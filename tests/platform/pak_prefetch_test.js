@@ -6,7 +6,7 @@
 // launcher prefetches is in tests/platform/browser/intro_test.js.
 
 import { assertJson } from "../support/assert.js";
-import { com_args_state } from "../../src/core/common/com_args_state.ts";
+import { comArgsState } from "../../src/core/common/com_args_state.ts";
 import {
   COM_AddEnginePak,
   COM_ENGINE_PAK_URL,
@@ -65,7 +65,7 @@ const TRANSFERS = {
 // Runs fn with fetch answering answer(url) and recording each request
 async function withFetch(answer, fn) {
   const saved = globalThis.fetch;
-  const modified = com_args_state.com_modified;
+  const modified = comArgsState.comModified;
   const log = [];
   globalThis.fetch = (url, init) => {
     log.push({ url, range: init?.headers?.Range ?? null });
@@ -76,7 +76,7 @@ async function withFetch(answer, fn) {
     await fn(log);
   } finally {
     globalThis.fetch = saved;
-    com_args_state.com_modified = modified;
+    comArgsState.comModified = modified;
     Pak_ForgetPrefetched();
   }
 }

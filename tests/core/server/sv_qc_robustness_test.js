@@ -50,7 +50,7 @@ const printed = [];
 
 const dprinted = [];
 
-common.Con_SetPrintFunctions(
+common.conSetPrintFunctions(
   (fmt, ...args) => printed.push([fmt, ...args].join(" ")),
   (fmt, ...args) => dprinted.push([fmt, ...args].join(" ")),
 );

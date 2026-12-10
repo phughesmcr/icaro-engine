@@ -28,9 +28,9 @@ const capture = (fmt, ...args) =>
   printed.push(
     args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
   );
-common.Con_SetPrintFunctions(capture, () => {});
+common.conSetPrintFunctions(capture, () => {});
 
-zone.Memory_Init();
+zone.memoryInit();
 cmd.cbufInit();
 cmd.cmdInit();
 host_cmd.Host_InitCommands(quakeGame);

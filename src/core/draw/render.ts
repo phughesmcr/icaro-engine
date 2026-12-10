@@ -3,9 +3,9 @@
 
 import { URL_SAFE } from "../../platform/trust.ts";
 import {
-  dlight_t,
-  efrag_t,
-  entity_t,
+  DLight,
+  Efrag,
+  Entity,
   LERP_FINISH,
   LERP_MOVESTEP,
   LERP_RESETANIM,
@@ -15,9 +15,9 @@ import {
 import { type CvarDesc, vrect_t } from "../../platform/vid_state.ts";
 
 export {
-  dlight_t,
-  efrag_t,
-  entity_t,
+  DLight,
+  Efrag,
+  Entity,
   LERP_FINISH,
   LERP_MOVESTEP,
   LERP_RESETANIM,

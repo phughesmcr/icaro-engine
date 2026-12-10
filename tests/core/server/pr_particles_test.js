@@ -6,7 +6,7 @@ const { CL_ParseServerMessage } = await import(
 );
 const { cl } = await import("../../../src/core/client/client.ts");
 const net = await import("../../../src/core/net/net.ts");
-const { msg_state } = await import("../../../src/core/common/msg_state.ts");
+const { msgState } = await import("../../../src/core/common/msg_state.ts");
 const common = await import("../../../src/core/common/common.ts");
 const { TC_InitClMain } = await import("../../support/client_bind.js");
 await TC_InitClMain();
@@ -51,11 +51,11 @@ const { svcdp_precache } = await import(
   "../../../src/core/common/protocol_defs.ts"
 );
 
-const { sizebuf_t, SZ_Alloc, SZ_Clear, SZ_Write } = common;
+const { SizeBuf, szAlloc, szClear, szWrite } = common;
 
 const buffer = (size) => {
-  const sb = new sizebuf_t();
-  SZ_Alloc(sb, size);
+  const sb = new SizeBuf();
+  szAlloc(sb, size);
   return sb;
 };
 
@@ -80,7 +80,7 @@ sv.datagram = buffer(1024);
 function level(state) {
   sv.state = state;
   sv.particle_precache = new Array(MAX_PARTICLETYPES).fill(null);
-  SZ_Clear(sv.datagram);
+  szClear(sv.datagram);
 }
 
 function effectnum(name) {
@@ -103,9 +103,9 @@ function pointparticles(effect, org, vel, count) {
 function parse(message) {
   net.net_message.data = new Uint8Array(1024);
   net.net_message.maxsize = 1024;
-  SZ_Clear(net.net_message);
-  SZ_Write(net.net_message, message.data, message.cursize);
-  msg_state.net_message = net.net_message;
+  szClear(net.net_message);
+  szWrite(net.net_message, message.data, message.cursize);
+  msgState.net_message = net.net_message;
   CL_ParseServerMessage();
 }
 
@@ -135,7 +135,7 @@ Deno.test("an effect the server numbers and sends is drawn by the client", () =>
   // numbered with the client already in the game
   const clients = svs.clients;
   svs.clients = [joiner];
-  SZ_Clear(joiner.message);
+  szClear(joiner.message);
   try {
     assertEqual(effectnum("weather.te_rain"), 2, "a late one is numbered");
   } finally {
@@ -153,7 +153,7 @@ Deno.test("an effect the server numbers and sends is drawn by the client", () =>
   assertNear(particles.org[0], 1, 0.2, "origin");
   assertNear(particles.vel[0], 10, 0.2, "velocity");
 
-  SZ_Clear(sv.datagram);
+  szClear(sv.datagram);
   pointparticles(puff, [1, 2, 3]);
   assertEqual(sv.datagram.cursize < 16, true, "the short form");
   particles.count = 0;
@@ -161,7 +161,7 @@ Deno.test("an effect the server numbers and sends is drawn by the client", () =>
   assertEqual(particles.count, 1, "one, standing still");
   assertEqual(particles.vel[0], 0, "no velocity");
 
-  SZ_Clear(sv.datagram);
+  szClear(sv.datagram);
   pointparticles(0, [1, 2, 3]);
   pointparticles(puff, [1, 2, 3], [0, 0, 0], 0);
   assertEqual(sv.datagram.cursize, 0, "no effect, no count");
@@ -176,7 +176,7 @@ Deno.test("a signing-on client gets the names over as many messages as they take
   joiner.message.maxsize = 24;
   assert(!SV_SendParticlePrecaches(joiner), "one fits");
   assertEqual(joiner.particleidx, 2, "resumes at the second");
-  SZ_Clear(joiner.message);
+  szClear(joiner.message);
   assert(SV_SendParticlePrecaches(joiner), "then the rest");
   assert(joiner.message.cursize > 0, "the second name");
 });
@@ -264,7 +264,7 @@ Deno.test("trailparticles draws along the line, in either argument order", () =>
   };
   const f = qcvm.pr_globals_float;
   for (const entityFirst of [false, true]) {
-    SZ_Clear(sv.datagram);
+    szClear(sv.datagram);
     // the entity is world, whose number reads the same as an int or a float
     f[entityFirst ? OFS_PARM0 : OFS_PARM1] = 0;
     f[entityFirst ? OFS_PARM1 : OFS_PARM0] = thread;

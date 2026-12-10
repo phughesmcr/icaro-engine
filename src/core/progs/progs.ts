@@ -7,9 +7,9 @@
  * @module
  */
 
-import { link_t } from "../common/link.ts";
+import { Link } from "../common/link.ts";
 import { Sys_Error } from "../../platform/sys.ts";
-import { entity_state_t } from "../common/engine_defs.ts";
+import { EntityState } from "../common/engine_defs.ts";
 import { OFS_RETURN } from "./pr_comp.ts";
 import type { dstatement_t } from "./pr_comp.ts";
 import type { ProgsProfile } from "../game/game_module.ts";
@@ -40,10 +40,10 @@ export class edict_t {
   declare index: number;
   declare free: boolean;
   /** linked to a division node or leaf */
-  declare area: link_t;
+  declare area: Link;
   declare num_leafs: number;
   declare leafnums: Int32Array;
-  declare baseline: entity_state_t;
+  declare baseline: EntityState;
   /** sv.time when the object was freed */
   declare freetime: number;
   /** johnfitz -- ENTALPHA_* byte, from the "alpha" key or field */
@@ -82,14 +82,14 @@ export class edict_t {
     this.index = index;
     this.free = false;
 
-    this.area = new link_t();
+    this.area = new Link();
 
     this.num_leafs = 0;
     // Deliberate deviation (Ironwail edict_t): int leaf numbers, since
     // BSP2 maps may have more than 32767 leafs. The C holds shorts.
     this.leafnums = new Int32Array(MAX_ENT_LEAFS);
 
-    this.baseline = new entity_state_t();
+    this.baseline = new EntityState();
 
     this.freetime = 0.0;
 

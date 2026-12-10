@@ -39,7 +39,7 @@ const { TR_BindClient } = await import("../../support/render_bind.js");
 TR_BindClient();
 
 const printed = [];
-common.Con_SetPrintFunctions(
+common.conSetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
       args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),

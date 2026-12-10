@@ -6,7 +6,7 @@ import {
   key_message,
 } from "../../../src/platform/ports/input_port.ts";
 import { Storage_RegisterSettings } from "../../../src/platform/ports/storage_port.ts";
-import { com_args_state } from "../../../src/core/common/com_args_state.ts";
+import { comArgsState } from "../../../src/core/common/com_args_state.ts";
 import { SizeBuf } from "../../../src/core/common/sizebuf.ts";
 import { ca_connected } from "../../../src/core/host/client_host.ts";
 import { game_client_state } from "../../../src/core/game/game_client.ts";
@@ -88,8 +88,8 @@ Deno.test("ConsoleSystem: isolated instance never reads or writes global key_sta
   const savedLinePos = keyState.keyLinePos;
   const savedEditLine = keyState.editLine;
   const savedRow = keyLines[savedEditLine].slice();
-  const savedArgc = com_args_state.com_argc;
-  const savedArgv = com_args_state.com_argv;
+  const savedArgc = comArgsState.comArgc;
+  const savedArgv = comArgsState.comArgv;
   const savedClient = game_client_state.client;
 
   let globalClientCalls = 0;
@@ -97,8 +97,8 @@ Deno.test("ConsoleSystem: isolated instance never reads or writes global key_sta
     keyState.keyDest = key_game;
     keyState.teamMessage = false;
     writeEditLine(keyLines, keyState, "global_prompt");
-    com_args_state.com_argc = 3;
-    com_args_state.com_argv = ["quake", "+echo", "global_arg"];
+    comArgsState.comArgc = 3;
+    comArgsState.comArgv = ["quake", "+echo", "global_arg"];
     game_client_state.client = {
       menuMain: () => globalClientCalls++,
       endLoadingPlaque: () => globalClientCalls++,
@@ -141,7 +141,7 @@ Deno.test("ConsoleSystem: isolated instance never reads or writes global key_sta
     );
     assertEqual(keyState.teamMessage, false, "global team_message untouched");
 
-    // stuffcmds reads injected comArgs (empty by default), not global com_args_state
+    // stuffcmds reads injected comArgs (empty by default), not global comArgsState
     sys.cmds.executeString("stuffcmds");
     assertEqual(sys.cmds.cbuf.isEmpty(), true, "global com_args_state ignored");
 
@@ -154,8 +154,8 @@ Deno.test("ConsoleSystem: isolated instance never reads or writes global key_sta
     keyState.keyLinePos = savedLinePos;
     keyState.editLine = savedEditLine;
     keyLines[savedEditLine].set(savedRow);
-    com_args_state.com_argc = savedArgc;
-    com_args_state.com_argv = savedArgv;
+    comArgsState.comArgc = savedArgc;
+    comArgsState.comArgv = savedArgv;
     game_client_state.client = savedClient;
   }
 });
@@ -186,8 +186,8 @@ Deno.test("ConsoleSystem: injected adapters wire storage, exec, stuffcmds, clien
       cls: { state: ca_connected, demoplayback: false, message: msg },
     }),
     comArgs: {
-      com_argc: 3,
-      com_argv: ["quake", "+echo", "from_cli"],
+      comArgc: 3,
+      comArgv: ["quake", "+echo", "from_cli"],
     },
     keyState,
     keyLines: keyTables.keyLines,

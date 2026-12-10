@@ -46,7 +46,7 @@ import {
 import { cmdState } from "../../../src/core/console/cmd_state.ts";
 import { pr_checkextension } from "../../../src/core/progs/pr_builtins.ts";
 import { host_state } from "../../../src/core/host/host_state.ts";
-import { msg_state } from "../../../src/core/common/msg_state.ts";
+import { msgState } from "../../../src/core/common/msg_state.ts";
 import * as net from "../../../src/core/net/net.ts";
 import * as net_loop from "../../../src/core/net/net_loop.ts";
 import { clc_stringcmd } from "../../../src/core/common/protocol_defs.ts";
@@ -59,7 +59,7 @@ const ENTITYFIELDS = 128;
 const SELF = 28; // progdefs.h globalvars_t
 const TIME = 31;
 
-common.Con_SetPrintFunctions(() => {}, () => {});
+common.conSetPrintFunctions(() => {}, () => {});
 
 /** Loads a server progs for body, with four edicts, and puts back the rest */
 function withServerProgs(data, body) {
@@ -111,7 +111,7 @@ function sendCommand(command) {
     data: net.net_message.data,
     maxsize: net.net_message.maxsize,
     cursize: net.net_message.cursize,
-    common: msg_state.net_message,
+    common: msgState.net_message,
     driver: net.net_drivers[0],
   };
   const sock = {
@@ -128,8 +128,8 @@ function sendCommand(command) {
     allowoverflow: false,
     overflowed: false,
   };
-  common.MSG_WriteByte(outgoing, clc_stringcmd);
-  common.MSG_WriteString(outgoing, command);
+  common.msgWriteByte(outgoing, clc_stringcmd);
+  common.msgWriteString(outgoing, command);
   net_loop.Loop_SendMessage({ driverdata: sock }, outgoing);
   const client = {
     active: true,
@@ -141,10 +141,10 @@ function sendCommand(command) {
   const restoreServer = SV_TestState({ client: null, sv: { time: 12.5 } });
   try {
     net.net_drivers[0] = { QGetMessage: net_loop.Loop_GetMessage };
-    msg_state.net_message = net.net_message;
+    msgState.net_message = net.net_message;
     net.net_message.data = new Uint8Array(net.NET_MAXMESSAGE);
     net.net_message.maxsize = net.NET_MAXMESSAGE;
-    common.SZ_Clear(net.net_message);
+    common.szClear(net.net_message);
     assertEqual(SV_ReadClientMessage(client), true, `${command}: read`);
     assertEqual(host_state.host_client, null, `${command}: host_client after`);
   } finally {
@@ -152,7 +152,7 @@ function sendCommand(command) {
     net.net_message.data = saved.data;
     net.net_message.maxsize = saved.maxsize;
     net.net_message.cursize = saved.cursize;
-    msg_state.net_message = saved.common;
+    msgState.net_message = saved.common;
     restoreServer();
   }
 }

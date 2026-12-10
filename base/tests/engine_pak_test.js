@@ -5,8 +5,8 @@
 
 import { assertEqual, assertThrows } from "../../tests/support/assert.js";
 import { fileURLToPath } from "node:url";
-import { com_args_state } from "../../src/core/common/com_args_state.ts";
-import { COM_Init, COM_SetContent } from "../../src/core/common/common.ts";
+import { comArgsState } from "../../src/core/common/com_args_state.ts";
+import { comInit, comSetContent } from "../../src/core/common/common.ts";
 import { quakeContent } from "../../src/games/quake/content.ts";
 import {
   COM_AddEnginePak,
@@ -28,7 +28,7 @@ import {
 import { Pak_Write } from "../../tools/formats/pak.js";
 import { Base_ReadSources } from "../gen/sources.js";
 
-COM_SetContent(quakeContent);
+comSetContent(quakeContent);
 
 const BASE_DIR = fileURLToPath(new URL("../", import.meta.url));
 const URL_ = "https://icaro.test/" + COM_ENGINE_PAK_URL;
@@ -103,7 +103,7 @@ Deno.test("engine pak: the Continue picture is a PNG of its source's pixels", as
   assertEqual(width + "x" + height, "240x21", "size");
 
   const pack = COM_LoadPackFile("engine.pak", built.slice().buffer);
-  com_args_state.com_modified = false;
+  comArgsState.comModified = false;
   const entry = pack.files.find((f) => f.name === M_CONTINUE_PIC);
   const png = new Uint8Array(pack.data, entry.filepos, entry.filelen);
   const view = new DataView(png.buffer, png.byteOffset, png.byteLength);
@@ -163,7 +163,7 @@ Deno.test("engine pak: a missing or bad one is a warning, not a Sys_Error", asyn
     "no such file",
   );
   assertEqual(COM_SearchPathLines().join(), before, "nothing mounted");
-  assertEqual(com_args_state.com_modified, false, "com_modified");
+  assertEqual(comArgsState.comModified, false, "com_modified");
   assertEqual(COM_FindFile(M_CONTINUE_PIC), null, "no picture");
 });
 
@@ -172,9 +172,9 @@ function gamePak(name, contents) {
   const pak = Pak_Write([
     { name, data: new TextEncoder().encode(contents) },
   ]);
-  const modified = com_args_state.com_modified;
+  const modified = comArgsState.comModified;
   const pack = COM_LoadPackFile("game.pak", pak.slice().buffer);
-  com_args_state.com_modified = modified;
+  comArgsState.comModified = modified;
   COM_AddPack(pack);
 }
 
@@ -182,12 +182,12 @@ Deno.test("engine pak: mounted below everything, leaving com_modified and path_i
   // mounted before it, and still above it
   gamePak(M_CONTINUE_PIC, "an earlier pak's");
 
-  com_args_state.com_modified = false;
+  comArgsState.comModified = false;
   assertEqual(await mount(serve(built)), true, "mounted");
-  assertEqual(com_args_state.com_modified, false, "unchanged");
+  assertEqual(comArgsState.comModified, false, "unchanged");
   // shareware (no gfx/pop.lmp anywhere): id1 modified would be a Sys_Error
-  COM_Init();
-  assertEqual(com_args_state.registered.value, 0, "shareware");
+  comInit();
+  assertEqual(comArgsState.registered.value, 0, "shareware");
 
   assertEqual(text(M_CONTINUE_PIC), "an earlier pak's", "below an earlier pak");
   gamePak(M_CONTINUE_PIC, "a later pak's");
@@ -206,22 +206,22 @@ Deno.test("engine pak: mounted below everything, leaving com_modified and path_i
 Deno.test("engine pak: it takes no path_id", () => {
   // the two game paks of the test above, and nothing for the engine's
   const pak = Pak_Write([{ name: "third", data: new Uint8Array(1) }]);
-  const modified = com_args_state.com_modified;
+  const modified = comArgsState.comModified;
   COM_AddPack(COM_LoadPackFile("third.pak", pak.slice().buffer));
-  com_args_state.com_modified = modified;
+  comArgsState.comModified = modified;
   assertEqual(COM_FindFile("third").path_id, 3, "third game pak");
 });
 
 Deno.test("engine pak: a true com_modified stays true; the same pak mounted as a game's sets it", async () => {
-  com_args_state.com_modified = true;
+  comArgsState.comModified = true;
   try {
     assertEqual(await mount(serve(built)), true, "mounted");
-    assertEqual(com_args_state.com_modified, true, "stays true");
+    assertEqual(comArgsState.comModified, true, "stays true");
     // the exemption is COM_AddEnginePak's, not the pak's
-    com_args_state.com_modified = false;
+    comArgsState.comModified = false;
     COM_LoadPackFile("engine.pak", built.slice().buffer);
-    assertEqual(com_args_state.com_modified, true, "unmarked pak");
+    assertEqual(comArgsState.comModified, true, "unmarked pak");
   } finally {
-    com_args_state.com_modified = false;
+    comArgsState.comModified = false;
   }
 });

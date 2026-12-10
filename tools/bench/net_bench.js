@@ -56,7 +56,7 @@ import {
 import { GD_BENCH_MAPS } from "../../gamedata/game_data.ts";
 import { host_state, host_timing } from "../../src/core/host/host_state.ts";
 import { qcvm } from "../../src/core/progs/progs_state.ts";
-import { msg_state } from "../../src/core/common/msg_state.ts";
+import { msgState } from "../../src/core/common/msg_state.ts";
 import { arg, median, mulberry32 } from "./args.js";
 import { bench_mount } from "./mount.js";
 
@@ -263,11 +263,11 @@ async function initClient() {
     common: await import("../../src/core/common/common.ts"),
     protocol: await import("../../src/games/shared/protocol.ts"),
   };
-  const msg = new C.common.sizebuf_t();
+  const msg = new C.common.SizeBuf();
   msg.data = new Uint8Array(65536);
   msg.maxsize = 65536;
   C.msg = msg;
-  msg_state.net_message = msg;
+  msgState.net_message = msg;
   C.pred.CL_InitPrediction(); // cvars and the pmove box hull
 }
 

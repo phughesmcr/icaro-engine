@@ -15,14 +15,14 @@ import {
   COM_EnsureFile,
   COM_LoadPackFile,
 } from "../../src/core/pak/pak.ts";
-import { COM_InitArgv } from "../../src/core/common/common.ts";
-import { LOC_Init } from "../../src/core/common/loc.ts";
+import { comInitArgv } from "../../src/core/common/common.ts";
+import { locInit } from "../../src/core/common/loc.ts";
 import { cbufInit, cmdInit } from "../../src/core/console/cmd.ts";
 import { Host_InitCommands } from "../../src/core/host/host_cmd.ts";
 import { campaign, horde, sv_cheats } from "../../src/core/host/host.ts";
 import { cvarRegisterVariable } from "../../src/core/console/cvar.ts";
 import { server_context } from "../../src/core/host/server_context.ts";
-import { Memory_Init } from "../../src/core/common/zone.ts";
+import { memoryInit } from "../../src/core/common/zone.ts";
 import { PR_Init } from "../../src/core/progs/pr_edict.ts";
 import { PR_GetString } from "../../src/core/progs/progs.ts";
 import {
@@ -360,9 +360,9 @@ const quiet = globalThis.__ICARO_QUIET_LOGS;
 globalThis.__ICARO_QUIET_LOGS = true;
 console.log = () => {};
 try {
-  COM_InitArgv(["base_maps_test"]);
+  comInitArgv(["base_maps_test"]);
   server_context.game = stubGame;
-  Memory_Init();
+  memoryInit();
   cbufInit();
   cmdInit(stubGame.defaultCfg);
   Host_InitCommands(stubGame);
@@ -377,7 +377,7 @@ try {
   cvarRegisterVariable(campaign);
   cvarRegisterVariable(horde);
   cvarRegisterVariable(sv_cheats);
-  LOC_Init();
+  locInit();
   // Mounted last, so its progs.dat is found first; the base has none yet
   const progs = buildProgs();
   const model = buildPlayerModel();

@@ -14,15 +14,15 @@ import {
 } from "../common/engine_defs.ts";
 import {
   conPrintf,
-  MSG_WriteByte,
-  MSG_WriteLong,
-  MSG_WriteShort,
-  MSG_WriteString,
-  sizebuf_t,
-  SZ_Alloc,
-  SZ_Clear,
+  msgWriteByte,
+  msgWriteLong,
+  msgWriteShort,
+  msgWriteString,
+  SizeBuf,
+  szAlloc,
+  szClear,
 } from "../common/common.ts";
-import { COM_DefaultExtension } from "../common/path.ts";
+import { comDefaultExtension } from "../common/path.ts";
 import {
   cmdArgc,
   cmdArgv,
@@ -43,7 +43,7 @@ import {
   svc_updatestat,
 } from "../common/protocol_defs.ts";
 import { Q_FormatFloat } from "../progs/pr_sprintf.ts";
-import { VectorCopy } from "../common/mathlib.ts";
+import { vectorCopy } from "../common/mathlib.ts";
 import {
   ca_connected,
   ca_disconnected,
@@ -59,7 +59,7 @@ import { UD_KeepDemo } from "../../platform/ports/userdata_port.ts";
 import { host_timing } from "../host/host_state.ts";
 import { cl_state } from "./cl_state.ts";
 import { cmdState } from "../console/cmd_state.ts";
-import { msg_state } from "../common/msg_state.ts";
+import { msgState } from "../common/msg_state.ts";
 
 // DEMO CODE
 //
@@ -165,8 +165,8 @@ const _demoWriteView = new DataView(new ArrayBuffer(16));
 const _demoWriteBytes = new Uint8Array(_demoWriteView.buffer);
 
 export function CL_WriteDemoMessage(
-  data: Uint8Array = msg_state.net_message.data,
-  size: number = msg_state.net_message.cursize,
+  data: Uint8Array = msgState.net_message.data,
+  size: number = msgState.net_message.cursize,
 ): void {
   if (demo_buffer == null) {
     return;
@@ -242,7 +242,7 @@ export function CL_GetMessage(): number {
     cls.demopos += 4;
 
     // read view angles (3 floats = 12 bytes)
-    VectorCopy(cl.mviewangles[0], cl.mviewangles[1]);
+    vectorCopy(cl.mviewangles[0], cl.mviewangles[1]);
     for (let i = 0; i < 3; i++) {
       if (cls.demopos + 4 > cls.demodata.length) {
         CL_StopPlayback();
@@ -269,7 +269,7 @@ export function CL_GetMessage(): number {
     }
     // Nothing below repoints net_message before the copy (CL_StopPlayback
     // returns straight away)
-    const msg = msg_state.net_message;
+    const msg = msgState.net_message;
     msg.cursize = msgsize;
 
     // read message data
@@ -300,8 +300,8 @@ export function CL_GetMessage(): number {
     }
     // discard nop keepalive message
     if (
-      msg_state.net_message.cursize === 1 &&
-      msg_state.net_message.data[0] === svc_nop
+      msgState.net_message.cursize === 1 &&
+      msgState.net_message.data[0] === svc_nop
     ) {
       conPrintf("<-- server to client keepalive\n");
     } else {
@@ -313,7 +313,7 @@ export function CL_GetMessage(): number {
     CL_WriteDemoMessage();
   }
   if (cls.signon < 2) {
-    const msg = msg_state.net_message;
+    const msg = msgState.net_message;
     demo_head.push(msg.data.slice(0, msg.cursize));
   }
   return r;
@@ -361,8 +361,8 @@ export function CL_Stop_f(): void {
   }
 
   // write a disconnect message to the demo file
-  SZ_Clear(msg_state.net_message);
-  MSG_WriteByte(msg_state.net_message, svc_disconnect);
+  szClear(msgState.net_message);
+  msgWriteByte(msgState.net_message, svc_disconnect);
   CL_WriteDemoMessage();
 
   // download the demo file
@@ -395,13 +395,13 @@ export function CL_Stop_f(): void {
 /** record <demoname> <map> [cd track] */
 /** Room left in a state message for the longest entry, a string stat */
 const STATE_ENTRY_ROOM = 2100;
-let state_msg: sizebuf_t | null = null;
+let state_msg: SizeBuf | null = null;
 
 /** Writes the state message out if it is nearly full, or if `all` */
-function CL_FlushStateMessage(sb: sizebuf_t, all: boolean): void {
+function CL_FlushStateMessage(sb: SizeBuf, all: boolean): void {
   if (!all && sb.cursize <= sb.maxsize - STATE_ENTRY_ROOM) return;
   CL_WriteDemoMessage(sb.data, sb.cursize);
-  SZ_Clear(sb);
+  szClear(sb);
 }
 
 /**
@@ -419,30 +419,30 @@ function CL_WriteConnectedState(): void {
   }
 
   if (state_msg === null) {
-    state_msg = new sizebuf_t();
-    SZ_Alloc(state_msg, MAX_MSGLEN);
+    state_msg = new SizeBuf();
+    szAlloc(state_msg, MAX_MSGLEN);
   }
   const sb = state_msg;
-  SZ_Clear(sb);
+  szClear(sb);
 
   for (let i = 0; i < cl.maxclients; i++) {
-    MSG_WriteByte(sb, svc_updatename);
-    MSG_WriteByte(sb, i);
-    MSG_WriteString(sb, cl.scores[i].name);
-    MSG_WriteByte(sb, svc_updatefrags);
-    MSG_WriteByte(sb, i);
-    MSG_WriteShort(sb, cl.scores[i].frags);
-    MSG_WriteByte(sb, svc_updatecolors);
-    MSG_WriteByte(sb, i);
-    MSG_WriteByte(sb, cl.scores[i].colors);
+    msgWriteByte(sb, svc_updatename);
+    msgWriteByte(sb, i);
+    msgWriteString(sb, cl.scores[i].name);
+    msgWriteByte(sb, svc_updatefrags);
+    msgWriteByte(sb, i);
+    msgWriteShort(sb, cl.scores[i].frags);
+    msgWriteByte(sb, svc_updatecolors);
+    msgWriteByte(sb, i);
+    msgWriteByte(sb, cl.scores[i].colors);
     CL_FlushStateMessage(sb, false);
   }
 
   for (let i = 0; i < cl_lightstyle.length; i++) {
     if (i >= MAX_LIGHTSTYLES && cl_lightstyle[i].map === "") continue;
-    MSG_WriteByte(sb, svc_lightstyle);
-    MSG_WriteByte(sb, i);
-    MSG_WriteString(sb, cl_lightstyle[i].map);
+    msgWriteByte(sb, svc_lightstyle);
+    msgWriteByte(sb, i);
+    msgWriteString(sb, cl_lightstyle[i].map);
     CL_FlushStateMessage(sb, false);
   }
 
@@ -453,40 +453,40 @@ function CL_WriteConnectedState(): void {
     STAT_MONSTERS,
   ];
   for (const stat of counts) {
-    MSG_WriteByte(sb, svc_updatestat);
-    MSG_WriteByte(sb, stat);
-    MSG_WriteLong(sb, cl.stats[stat]);
+    msgWriteByte(sb, svc_updatestat);
+    msgWriteByte(sb, stat);
+    msgWriteLong(sb, cl.stats[stat]);
   }
 
   for (let i = MAX_CL_BASE_STATS; i < MAX_CL_STATS; i++) {
     const value = cl.statsf[i];
     if (value !== 0) {
       if (value === Math.trunc(value)) {
-        MSG_WriteByte(sb, svc_updatestat);
-        MSG_WriteByte(sb, i);
-        MSG_WriteLong(sb, cl.stats[i]);
+        msgWriteByte(sb, svc_updatestat);
+        msgWriteByte(sb, i);
+        msgWriteLong(sb, cl.stats[i]);
       } else {
-        MSG_WriteByte(sb, svc_stufftext);
-        MSG_WriteString(
+        msgWriteByte(sb, svc_stufftext);
+        msgWriteString(
           sb,
           "//st " + i + " " + Q_FormatFloat("g", 0, -1, -1, value) + "\n",
         );
       }
     }
     if (cl.statss[i] !== "") {
-      MSG_WriteByte(sb, svc_stufftext);
+      msgWriteByte(sb, svc_stufftext);
       // no quote or newline may end the line early
       const s = cl.statss[i].replace(/["\r\n]/g, "'");
-      MSG_WriteString(sb, "//sts " + i + ' "' + s + '"\n');
+      msgWriteString(sb, "//sts " + i + ' "' + s + '"\n');
     }
     CL_FlushStateMessage(sb, false);
   }
 
-  MSG_WriteByte(sb, svc_setview);
-  MSG_WriteShort(sb, cl.viewentity);
+  msgWriteByte(sb, svc_setview);
+  msgWriteShort(sb, cl.viewentity);
 
-  MSG_WriteByte(sb, svc_signonnum);
-  MSG_WriteByte(sb, 3);
+  msgWriteByte(sb, svc_signonnum);
+  msgWriteByte(sb, 3);
   CL_FlushStateMessage(sb, true);
 }
 
@@ -530,7 +530,7 @@ export function CL_Record_f(): void {
     track = -1;
   }
 
-  const name = COM_DefaultExtension(cmdArgv(1), ".dem");
+  const name = comDefaultExtension(cmdArgv(1), ".dem");
 
   // start the map up
   if (c > 2) {
@@ -574,7 +574,7 @@ export function CL_PlayDemo_f(): void {
 
   // open the demo file
   let name = cmdArgv(1);
-  name = COM_DefaultExtension(name, ".dem");
+  name = comDefaultExtension(name, ".dem");
 
   conPrintf("Playing demo from %s.\n", name);
 

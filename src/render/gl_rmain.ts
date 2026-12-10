@@ -41,7 +41,7 @@ import {
 } from "./gl_rdebug.ts";
 import { VID_DynResInit } from "./vid_dynres.ts";
 import {
-  entity_t,
+  Entity,
   r_nolerp_list,
   r_origin,
   r_refdef,
@@ -51,16 +51,16 @@ import {
 } from "../core/draw/render.ts";
 import { cvarRegisterVariable, cvarSetValue } from "../core/console/cvar.ts";
 import {
-  AngleVectors,
-  DotProduct,
-  Length,
+  angleVectors,
+  dotProduct,
   M_PI,
-  RotatePointAroundVector,
+  rotatePointAroundVector,
   type Vec3Read,
-  VectorAdd,
-  VectorCopy,
-  VectorNormalize,
-  VectorSubtract,
+  vectorAdd,
+  vectorCopy,
+  vectorLength,
+  vectorNormalize,
+  vectorSubtract,
 } from "../core/common/mathlib.ts";
 import {
   GL_BuildLightmaps as GL_BuildLightmaps_rsurf,
@@ -279,35 +279,35 @@ export { d_lightstylevalue };
 export function R_SetFrustum(): void {
   if (r_refdef.fov_x === 90) {
     // front side is visible
-    VectorAdd(vpn, vright, frustum[0].normal);
-    VectorSubtract(vpn, vright, frustum[1].normal);
+    vectorAdd(vpn, vright, frustum[0].normal);
+    vectorSubtract(vpn, vright, frustum[1].normal);
 
-    VectorAdd(vpn, vup, frustum[2].normal);
-    VectorSubtract(vpn, vup, frustum[3].normal);
+    vectorAdd(vpn, vup, frustum[2].normal);
+    vectorSubtract(vpn, vup, frustum[3].normal);
   } else {
     // rotate VPN right by FOV_X/2 degrees
-    RotatePointAroundVector(
+    rotatePointAroundVector(
       frustum[0].normal,
       vup,
       vpn,
       -(90 - r_refdef.fov_x / 2),
     );
     // rotate VPN left by FOV_X/2 degrees
-    RotatePointAroundVector(
+    rotatePointAroundVector(
       frustum[1].normal,
       vup,
       vpn,
       90 - r_refdef.fov_x / 2,
     );
     // rotate VPN up by FOV_Y/2 degrees
-    RotatePointAroundVector(
+    rotatePointAroundVector(
       frustum[2].normal,
       vright,
       vpn,
       90 - r_refdef.fov_y / 2,
     );
     // rotate VPN down by FOV_Y/2 degrees
-    RotatePointAroundVector(
+    rotatePointAroundVector(
       frustum[3].normal,
       vright,
       vpn,
@@ -317,7 +317,7 @@ export function R_SetFrustum(): void {
 
   for (let i = 0; i < 4; i++) {
     frustum[i].type = PLANE_ANYZ;
-    frustum[i].dist = DotProduct(r_origin, frustum[i].normal);
+    frustum[i].dist = dotProduct(r_origin, frustum[i].normal);
     frustum[i].signbits = SignbitsForPlane(frustum[i]);
   }
 }
@@ -358,14 +358,14 @@ export function R_BeginView(vieworg: Vec3Read): number {
     const dx = vieworg[0] - _xr_lastvieworg[0];
     const dy = vieworg[1] - _xr_lastvieworg[1];
     const dz = vieworg[2] - _xr_lastvieworg[2];
-    VectorCopy(vieworg, _xr_lastvieworg);
+    vectorCopy(vieworg, _xr_lastvieworg);
     if (dx * dx + dy * dy + dz * dz > XR_ORIGIN_JUMP * XR_ORIGIN_JUMP) {
       XR_ResetHeadOrigin();
     }
   }
 
   if (isXRActive() === false || XR_GetHeadOrigin(r_origin) === false) {
-    VectorCopy(vieworg, r_origin);
+    vectorCopy(vieworg, r_origin);
   }
 
   // current viewleaf
@@ -393,7 +393,7 @@ export function R_SetupFrame(): void {
 
   // build the transformation matrix for the given view angles; r_origin
   // and the view leaf were set by R_BeginView
-  AngleVectors(r_refdef.viewangles, vpn, vright, vup);
+  angleVectors(r_refdef.viewangles, vpn, vright, vup);
 
   r_state.r_cache_thrash = false;
 
@@ -479,7 +479,7 @@ export function R_SetupGL(): void {
     r_refdef.vieworg[2],
   );
 
-  // Build orientation using AngleVectors to get forward/right/up
+  // Build orientation using angleVectors to get forward/right/up
   // Deviation (web-only): in XR the headset supplies pitch, so the rig takes
   // only yaw (and roll) from the body. cl.viewangles pitch can be non-zero
   // (svc_setangle, V_DriftPitch toward idealpitch, the chase camera) and
@@ -488,14 +488,14 @@ export function R_SetupGL(): void {
     _setupgl_angles[0] = 0;
     _setupgl_angles[1] = r_refdef.viewangles[1];
     _setupgl_angles[2] = r_refdef.viewangles[2];
-    AngleVectors(
+    angleVectors(
       _setupgl_angles,
       _setupgl_forward,
       _setupgl_right,
       _setupgl_up,
     );
   } else {
-    AngleVectors(
+    angleVectors(
       r_refdef.viewangles,
       _setupgl_forward,
       _setupgl_right,
@@ -1009,7 +1009,7 @@ export function R_VrectToViewport(
  * candles on some mod start maps), which id's C draws pitch black. The
  * model's maxs are its vertices' bounds, as Ironwail (Mod_LoadAliasModel).
  */
-export function R_AliasLightPoint(e: entity_t): number {
+export function R_AliasLightPoint(e: Entity): number {
   // r_world is not null: R_SetupAliasLighting checks it before calling this
   const cl = r_bound.r_world!;
   const shadow = r_shadows.value !== 0;
@@ -1065,7 +1065,7 @@ function R_ShadeSumFloor(floor: number): void {
  * alias shader).
  */
 export function R_SetupAliasLighting(
-  e: entity_t,
+  e: Entity,
 ): readonly number[] | null {
   const cl = r_bound.r_frame;
   if (cl === null || r_bound.r_world === null || !e.origin) return null;
@@ -1095,8 +1095,8 @@ export function R_SetupAliasLighting(
     const time = cl.time; // a getter: one read, not one per light
     for (let lnum = 0; lnum < MAX_DLIGHTS; lnum++) {
       if (cl_dlights[lnum].die >= time) {
-        VectorSubtract(e.origin, cl_dlights[lnum].origin, _dlightDist);
-        const add = cl_dlights[lnum].radius - Length(_dlightDist);
+        vectorSubtract(e.origin, cl_dlights[lnum].origin, _dlightDist);
+        const add = cl_dlights[lnum].radius - vectorLength(_dlightDist);
 
         if (add > 0) {
           ambientlight += add;
@@ -1323,7 +1323,7 @@ const _sprite_v_up = new Float32Array(3);
  */
 export function R_SpriteAxes(
   type: number,
-  e: entity_t,
+  e: Entity,
   up: Float32Array,
   right: Float32Array,
 ): boolean {
@@ -1332,8 +1332,8 @@ export function R_SpriteAxes(
       // vup straight up in worldspace, vright perpendicular to the
       // line from the viewer to the sprite
       const tvec = _sprite_v_forward;
-      VectorSubtract(e.origin, r_origin, tvec);
-      VectorNormalize(tvec);
+      vectorSubtract(e.origin, r_origin, tvec);
+      vectorNormalize(tvec);
       const dot = tvec[2];
       if ((dot > 0.999848) || (dot < -0.999848)) { // cos(1 degree) = 0.999848
         return false;
@@ -1344,13 +1344,13 @@ export function R_SpriteAxes(
       right[0] = tvec[1];
       right[1] = -tvec[0];
       right[2] = 0;
-      VectorNormalize(right);
+      vectorNormalize(right);
       return true;
     }
 
     case SPR_VP_PARALLEL:
-      VectorCopy(vup, up);
-      VectorCopy(vright, right);
+      vectorCopy(vup, up);
+      vectorCopy(vright, right);
       return true;
 
     case SPR_VP_PARALLEL_UPRIGHT: {
@@ -1365,13 +1365,13 @@ export function R_SpriteAxes(
       right[0] = vpn[1];
       right[1] = -vpn[0];
       right[2] = 0;
-      VectorNormalize(right);
+      vectorNormalize(right);
       return true;
     }
 
     case SPR_ORIENTED:
       // the sprite's world orientation (bullet marks on walls)
-      AngleVectors(e.angles, _sprite_v_forward, right, up);
+      angleVectors(e.angles, _sprite_v_forward, right, up);
       return true;
 
     case SPR_VP_PARALLEL_ORIENTED: {
@@ -1693,14 +1693,14 @@ function R_RenderSkyRoom(): THREE.Scene | null {
     return null;
   }
 
-  VectorCopy(r_refdef.vieworg, _skyroomSavedVieworg);
-  VectorCopy(r_refdef.viewangles, _skyroomSavedViewangles);
-  VectorCopy(r_origin, _skyroomSavedOrigin);
+  vectorCopy(r_refdef.vieworg, _skyroomSavedVieworg);
+  vectorCopy(r_refdef.viewangles, _skyroomSavedViewangles);
+  vectorCopy(r_origin, _skyroomSavedOrigin);
   const viewleaf = r_state.r_viewleaf;
   const numvisedicts = cl.numvisedicts;
 
   Sky_SkyRoomView(r_refdef.vieworg, r_refdef.viewangles, cl.time);
-  VectorCopy(r_refdef.vieworg, r_origin);
+  vectorCopy(r_refdef.vieworg, r_origin);
   r_state.r_viewleaf = Mod_PointInLeaf(r_origin, worldmodel);
   r_state.r_oldviewleaf = null; // mark its leaves
 
@@ -1711,9 +1711,9 @@ function R_RenderSkyRoom(): THREE.Scene | null {
   renderer.render(r_state.scene!, r_state.camera!);
   renderer.clear(false, true, false); // depth only: the view goes over it
 
-  VectorCopy(_skyroomSavedVieworg, r_refdef.vieworg);
-  VectorCopy(_skyroomSavedViewangles, r_refdef.viewangles);
-  VectorCopy(_skyroomSavedOrigin, r_origin);
+  vectorCopy(_skyroomSavedVieworg, r_refdef.vieworg);
+  vectorCopy(_skyroomSavedViewangles, r_refdef.viewangles);
+  vectorCopy(_skyroomSavedOrigin, r_origin);
   r_state.r_viewleaf = viewleaf;
   r_state.r_oldviewleaf = null; // and the view's again
   r_state.mirror = false;
@@ -1934,7 +1934,7 @@ export function R_Init(): void {
   conPrintf("R_Init\n");
 
   // Initialize r_worldentity here (deferred from module scope to avoid circular dep crash)
-  r_state.r_worldentity = new entity_t();
+  r_state.r_worldentity = new Entity();
 
   // johnfitz -- lerping; QS registers r_lerpmodels and r_lerpmove here too,
   // but CL_Init registers them: the client's relink reads them, and a host
@@ -1977,7 +1977,7 @@ export function R_NewMap(): void {
   // clear old data
   r_state.r_viewleaf = null;
   r_state.r_oldviewleaf = null;
-  const resetWorldEntity = new entity_t();
+  const resetWorldEntity = new Entity();
   if (r_state.r_worldentity == null) {
     r_state.r_worldentity = resetWorldEntity;
   } else {

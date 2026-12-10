@@ -8,7 +8,7 @@
 // game's client half (platform.game: its GameClient and temp entities), which
 // this module never imports.
 
-import { COM_CheckParm, conPrintf, Q_atof } from "../common/common.ts";
+import { comCheckParm, conPrintf, qAtof } from "../common/common.ts";
 import { cvarRegisterVariable } from "../console/cvar.ts";
 import { vid_dprcap, vid_vsync } from "../../platform/vid_state.ts";
 import { COM_LoadFile } from "../pak/pak.ts";
@@ -79,10 +79,10 @@ import {
 import { scr_state } from "../draw/scr_state.ts";
 import { R_Efrag_Init } from "../draw/gl_refrag.ts";
 import { Fog_Init } from "../draw/gl_fog.ts";
-import { vec3_origin, VectorCopy } from "../common/mathlib.ts";
+import { vec3Origin, vectorCopy } from "../common/mathlib.ts";
 import { cl_frame, cl_listener, cl_world } from "./cl_frame.ts";
 import { cl_state } from "./cl_state.ts";
-import { com_args_state } from "../common/com_args_state.ts";
+import { comArgsState } from "../common/com_args_state.ts";
 import {
   game_client_state,
   NO_AGENT_GAME,
@@ -238,9 +238,9 @@ export function CL_Host_Register(platform: ClientPlatform = {}): ClientHost {
       // gl_vidnt.c Check_Gamma reads -gamma itself; vid.ts takes it as an
       // argument. A missing or non-positive value would turn the palette white
       // (pow(x, 0) is 1; C has the same flaw), so fall back to the default.
-      const gammaparm = COM_CheckParm("-gamma");
+      const gammaparm = comCheckParm("-gamma");
       const gammaval = gammaparm !== 0 ?
-        Q_atof(com_args_state.com_argv[gammaparm + 1] || "") :
+        qAtof(comArgsState.comArgv[gammaparm + 1] || "") :
         0;
       cvarRegisterVariable(vid_dprcap);
       cvarRegisterVariable(vid_vsync);
@@ -334,10 +334,10 @@ export function CL_Host_Register(platform: ClientPlatform = {}): ClientHost {
         // renderer left r_origin, vpn, vright and vup (2.4).
         if (renderer !== null) {
           const fb = renderer.feedback;
-          VectorCopy(fb.r_origin, cl_listener.origin);
-          VectorCopy(fb.vpn, cl_listener.forward);
-          VectorCopy(fb.vright, cl_listener.right);
-          VectorCopy(fb.vup, cl_listener.up);
+          vectorCopy(fb.r_origin, cl_listener.origin);
+          vectorCopy(fb.vpn, cl_listener.forward);
+          vectorCopy(fb.vright, cl_listener.right);
+          vectorCopy(fb.vup, cl_listener.up);
         }
         sUpdate(
           cl_listener.origin,
@@ -347,7 +347,7 @@ export function CL_Host_Register(platform: ClientPlatform = {}): ClientHost {
         );
         CL_DecayLights();
       } else {
-        sUpdate(vec3_origin, vec3_origin, vec3_origin, vec3_origin);
+        sUpdate(vec3Origin, vec3Origin, vec3Origin, vec3Origin);
       }
       CDAudio_Update();
     },

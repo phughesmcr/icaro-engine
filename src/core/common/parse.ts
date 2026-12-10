@@ -1,23 +1,26 @@
 /**
  * Quake lexical helpers (`q_isspace`, `Q_SkipSpace`, `Q_atoi`, `Q_atof`) and
- * the `COM_Parse` / `ComParser` / `scanComToken` tokenizer.
+ * the `comParse` / `ComParser` / `scanComToken` tokenizer.
  *
  * Origin: WinQuake/common.c; QuakeSpasm Quake/common.c; Ironwail Quake/common.c
  *
  * @module
  */
 
-import type { parse_state_t } from "./parse_state.ts";
+import type { ParseState } from "./parse_state.ts";
 
-/** Returns true if character code `c` is ASCII whitespace (`' '` or `0x09..0x0D`). */
-export function q_isspace(c: number): boolean {
+/**
+ * Returns true if character code `c` is ASCII whitespace (`' '` or `0x09..0x0D`).
+ * @see QuakeSpasm Quake/q_ctype.h q_isspace
+ */
+export function qIsSpace(c: number): boolean {
   return c === 0x20 || (c >= 0x09 && c <= 0x0D);
 }
 
 /** Returns the index of the first non-whitespace character in `str`, or `str.length`. */
-export function Q_SkipSpace(str: string): number {
+export function qSkipSpace(str: string): number {
   let pos = 0;
-  while (pos < str.length && q_isspace(str.charCodeAt(pos))) {
+  while (pos < str.length && qIsSpace(str.charCodeAt(pos))) {
     pos++;
   }
   return pos;
@@ -42,9 +45,10 @@ function hexDigitValue(c: number): number {
  * Parses an integer using Quake's `Q_atoi` rules: leading whitespace, optional
  * leading `-`, `0x`/`0X` hex (with 32-bit `<< 4` wrap), single-quoted
  * character literal (`'A'`), or base-10 digits.
+ * @see WinQuake/common.c Q_atoi
  */
-export function Q_atoi(str: string): number {
-  let pos = Q_SkipSpace(str);
+export function qAtoi(str: string): number {
+  let pos = qSkipSpace(str);
   let sign = 1;
   let val = 0;
 
@@ -88,9 +92,10 @@ export function Q_atoi(str: string): number {
  * Parses a floating-point number using Quake's `Q_atof` rules: leading
  * whitespace, optional leading `-`, `0x`/`0X` hex, single-quoted character
  * literal (`'A'`), or decimal digits with optional `.`.
+ * @see WinQuake/common.c Q_atof
  */
-export function Q_atof(str: string): number {
-  let pos = Q_SkipSpace(str);
+export function qAtof(str: string): number {
+  let pos = qSkipSpace(str);
   let sign = 1;
   let val = 0;
 
@@ -262,7 +267,7 @@ export function scanComToken(
 
 /**
  * Cursor-based Quake token parser (`common.c` `COM_Parse` rules). Instantiable
- * for isolated parsing without touching ambient `parse_state.com_token` or
+ * for isolated parsing without touching ambient `parseState.comToken` or
  * slicing the input string on every token.
  */
 export class ComParser {
@@ -297,20 +302,20 @@ export class ComParser {
 }
 
 /**
- * Parses one token out of `data` into `state.com_token` and returns the
+ * Parses one token out of `data` into `state.comToken` and returns the
  * remaining unparsed tail, or `null` at EOF.
  */
-export function COM_Parse(
+export function comParse(
   data: string | null | undefined,
-  state: parse_state_t,
+  state: ParseState,
 ): string | null {
-  state.com_token = "";
+  state.comToken = "";
 
   if (data === null || data === undefined) {
     return null;
   }
 
   const scan = scanComToken(data, 0);
-  state.com_token = scan.token;
+  state.comToken = scan.token;
   return scan.nextPos === -1 ? null : data.substring(scan.nextPos);
 }

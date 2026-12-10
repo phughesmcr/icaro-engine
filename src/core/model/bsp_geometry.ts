@@ -22,12 +22,12 @@ import {
 } from "./bspfile.ts";
 import { Sys_Error } from "../../platform/sys.ts";
 import {
-  COM_HostError,
-  Con_Warning,
+  comHostError,
   conDPrintf,
   conPrintf,
+  conWarning,
 } from "../common/common.ts";
-import { Length } from "../common/mathlib.ts";
+import { vectorLength } from "../common/mathlib.ts";
 import {
   MAX_LIGHTMAP_SAMPLES,
   MAX_SURFACE_EXTENTS,
@@ -279,7 +279,7 @@ export function loadTextures(ctx: BspLoadContext, lump: lump_t): void {
     // the alignment; the mip offsets come from the file. Both skip it for
     // Quake 64.
     if (!quake64 && ((width & 15) !== 0 || (height & 15) !== 0)) {
-      Con_Warning(
+      conWarning(
         "Texture " + name + " (" + width + " x " + height +
           ") is not 16 aligned\n",
       );
@@ -507,8 +507,8 @@ export function loadTexinfo(ctx: BspLoadContext, lump: lump_t): void {
     }
 
     // Compute mipadjust from vector lengths
-    const len1 = Length(ti.vecs[0]); // only first 3 components matter
-    const len2 = Length(ti.vecs[1]);
+    const len1 = vectorLength(ti.vecs[0]); // only first 3 components matter
+    const len2 = vectorLength(ti.vecs[1]);
     const lenAvg = (len1 + len2) / 2;
     if (lenAvg < 0.32) {
       ti.mipadjust = 4;
@@ -592,14 +592,14 @@ export function calcSurfaceExtents(
     const e = surfedges[s.firstedge + i];
     const edge = e >= 0 ? e : -e;
     if (edge >= numedges) {
-      COM_HostError("CalcSurfaceExtents: bad edge " + e);
+      comHostError("CalcSurfaceExtents: bad edge " + e);
     }
     const vnum = e >= 0 ? edges[edge].v[0] : edges[edge].v[1];
     // the renderer reads edge 0's v[1] (lindex > 0), so check both of its
     if (
       vnum >= numvertexes || (e === 0 && edges[0].v[1] >= numvertexes)
     ) {
-      COM_HostError("CalcSurfaceExtents: bad vertex in edge " + e);
+      comHostError("CalcSurfaceExtents: bad vertex in edge " + e);
     }
     const v = vertexes[vnum];
 
@@ -632,7 +632,7 @@ export function calcSurfaceExtents(
       }
     } else if (bmaxs - bmins >= MAX_LIGHTMAP_SAMPLES) {
       // Quakespasm-Spiked shrinks the face's lightmap and carries on
-      Con_Warning("%s: Bad surface extents\n", loadmodel.name);
+      conWarning("%s: Bad surface extents\n", loadmodel.name);
       s.extents[i] = 0;
       fits = false;
     }
@@ -737,16 +737,16 @@ export function loadFaces(ctx: BspLoadContext, lump: lump_t): void {
     // point past the planes, texinfo or surfedges; FTEQW rejects a bad
     // texinfo. The edge and vertex numbers are checked in calcSurfaceExtents.
     if (planenum < 0 || planenum >= numplanes) {
-      COM_HostError("Mod_LoadFaces: bad planenum " + planenum);
+      comHostError("Mod_LoadFaces: bad planenum " + planenum);
     }
     if (texinfon < 0 || texinfon >= numtexinfo) {
-      COM_HostError("Mod_LoadFaces: bad texinfo " + texinfon);
+      comHostError("Mod_LoadFaces: bad texinfo " + texinfon);
     }
     if (
       s.firstedge < 0 || s.numedges < 0 ||
       s.firstedge + s.numedges > numsurfedges
     ) {
-      COM_HostError("Mod_LoadFaces: bad surfedges in face " + surfnum);
+      comHostError("Mod_LoadFaces: bad surfedges in face " + surfnum);
     }
     if (planes !== null) {
       s.plane = planes[planenum];
@@ -827,7 +827,7 @@ export function loadFaces(ctx: BspLoadContext, lump: lump_t): void {
 
 /**
  * Decodes `LUMP_MARKSURFACES` (`Mod_LoadMarksurfaces`) into `msurface_t`
- * references, throwing `COM_HostError` on misaligned sizes or out-of-range
+ * references, throwing `comHostError` on misaligned sizes or out-of-range
  * surface indices as in Ironwail.
  */
 export function loadMarksurfaces(ctx: BspLoadContext, lump: lump_t): void {
@@ -852,7 +852,7 @@ export function loadMarksurfaces(ctx: BspLoadContext, lump: lump_t): void {
   const fileofs = lump.fileofs;
   const filelen = lump.filelen;
   if (filelen % size !== 0) {
-    COM_HostError("MOD_LoadBmodel: funny lump size in " + loadmodel.name);
+    comHostError("MOD_LoadBmodel: funny lump size in " + loadmodel.name);
   }
 
   const count = filelen / size;
@@ -864,7 +864,7 @@ export function loadMarksurfaces(ctx: BspLoadContext, lump: lump_t): void {
 
   const surfaces = loadmodel.surfaces;
   if (count > 0 && surfaces === null) {
-    COM_HostError("Mod_ParseMarksurfaces: bad surface number");
+    comHostError("Mod_ParseMarksurfaces: bad surface number");
   }
 
   switch (ctx.format) {
@@ -872,7 +872,7 @@ export function loadMarksurfaces(ctx: BspLoadContext, lump: lump_t): void {
       for (let i = 0; i < count; i++) {
         const j = view.getUint16(fileofs + i * 2, true);
         if (j >= loadmodel.numsurfaces || surfaces === null) {
-          COM_HostError("Mod_ParseMarksurfaces: bad surface number");
+          comHostError("Mod_ParseMarksurfaces: bad surface number");
         }
         out[i] = surfaces[j];
       }
@@ -882,7 +882,7 @@ export function loadMarksurfaces(ctx: BspLoadContext, lump: lump_t): void {
       for (let i = 0; i < count; i++) {
         const j = view.getUint32(fileofs + i * 4, true);
         if (j >= loadmodel.numsurfaces || surfaces === null) {
-          COM_HostError("Mod_ParseMarksurfaces: bad surface number");
+          comHostError("Mod_ParseMarksurfaces: bad surface number");
         }
         out[i] = surfaces[j];
       }

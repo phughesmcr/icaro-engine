@@ -26,61 +26,91 @@ export const defaultLocalization: LocalizationStore = new LocalizationStore({
   conDPrintf,
 });
 
-/** Clears existing localization entries and loads strings from `file`. */
-export function LOC_LoadFile(file: string | null): boolean {
+/**
+ * Clears existing localization entries and loads strings from `file`.
+ * @see QuakeSpasm Quake/common.c LOC_LoadFile
+ */
+export function locLoadFile(file: string | null): boolean {
   return defaultLocalization.loadFile(file);
 }
 
 /** Merges mod localization overrides from `file` into the loaded table. */
-export function LOC_LoadModFile(file: string | null): boolean {
+export function locLoadModFile(file: string | null): boolean {
   return defaultLocalization.loadModFile(file);
 }
 
-/** Loads the active language's localization table, falling back to English. */
-export function LOC_Load(): void {
+/**
+ * Loads the active language's localization table, falling back to English.
+ * @see Ironwail Quake/common.c LOC_Load
+ */
+export function locLoad(): void {
   defaultLocalization.load();
 }
 
-/** Detects the preferred Quake language name from system/browser preferences. */
-export function LOC_GetSystemLanguage(): string {
+/**
+ * Detects the preferred Quake language name from system/browser preferences.
+ * @see Ironwail Quake/common.c LOC_GetSystemLanguage
+ */
+export function locGetSystemLanguage(): string {
   return defaultLocalization.getSystemLanguage();
 }
 
-/** Updates the active language from the `language` cvar and reloads strings. */
-export function LOC_Language_f(): void {
+/**
+ * Updates the active language from the `language` cvar and reloads strings.
+ * @see Ironwail Quake/common.c LOC_Language_f
+ */
+export function locLanguageF(): void {
   defaultLocalization.languageChanged();
 }
 
-/** Registers the `language` cvar and loads the initial localization table. */
-export function LOC_Init(): void {
+/**
+ * Registers the `language` cvar and loads the initial localization table.
+ * @see QuakeSpasm Quake/common.c LOC_Init
+ */
+export function locInit(): void {
   defaultLocalization.init();
 }
 
-/** Clears loaded localization entries and resets initialization state. */
-export function LOC_Shutdown(): void {
+/**
+ * Clears loaded localization entries and resets initialization state.
+ * @see QuakeSpasm Quake/common.c LOC_Shutdown
+ */
+export function locShutdown(): void {
   defaultLocalization.shutdown();
 }
 
-/** Looks up a `$key` localization entry, returning `null` if absent. */
-export function LOC_GetRawString(key: string | null): string | null {
+/**
+ * Looks up a `$key` localization entry, returning `null` if absent.
+ * @see QuakeSpasm Quake/common.c LOC_GetRawString
+ */
+export function locGetRawString(key: string | null): string | null {
   return defaultLocalization.getRawString(key);
 }
 
-/** Looks up a `$key` localization entry, falling back to `key` if absent. */
-export function LOC_GetString(key: string): string {
+/**
+ * Looks up a `$key` localization entry, falling back to `key` if absent.
+ * @see QuakeSpasm Quake/common.c LOC_GetString
+ */
+export function locGetString(key: string): string {
   return defaultLocalization.getString(key);
 }
 
-/** Returns true if `str` contains `{n}` localization placeholders while entries are loaded. */
-export function LOC_HasPlaceholders(str: string): boolean {
+/**
+ * Returns true if `str` contains `{n}` localization placeholders while entries are loaded.
+ * @see QuakeSpasm Quake/common.c LOC_HasPlaceholders
+ */
+export function locHasPlaceholders(str: string): boolean {
   return defaultLocalization.hasPlaceholders(str);
 }
 
-/** Formats `format` by substituting `{n}` placeholders via `getarg_fn`. */
-export function LOC_Format<T = unknown>(
+/**
+ * Formats `format` by substituting `{n}` placeholders via `getArgFn`.
+ * @see QuakeSpasm Quake/common.c LOC_Format
+ */
+export function locFormat<T = unknown>(
   format: string,
-  getarg_fn: (argindex: number, userdata: T) => string,
+  getArgFn: (argindex: number, userdata: T) => string,
   userdata: T,
 ): string {
-  return defaultLocalization.format(format, getarg_fn, userdata);
+  return defaultLocalization.format(format, getArgFn, userdata);
 }

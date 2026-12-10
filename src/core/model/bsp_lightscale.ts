@@ -9,7 +9,7 @@
  */
 
 import type { CvarDesc } from "../../platform/vid_state.ts";
-import { Con_Warning } from "../common/common.ts";
+import { conWarning } from "../common/common.ts";
 import { ComParser } from "../common/parse.ts";
 import { type BspLoadContext, findBspxLump } from "./bsp_bspx.ts";
 import { MAXLIGHTMAPS } from "./bspfile.ts";
@@ -76,7 +76,7 @@ function R_WorldspawnShift(entities: string | null): number {
   if (value === null || value === "") return VANILLA_LMSHIFT;
   const scale = /^\s*[+-]?\d+$/.test(value) ? parseInt(value, 10) : -1;
   if (scale < 0) {
-    Con_Warning(
+    conWarning(
       "Incorrect value for lightmap_scale field - %s - should be " +
         "texels-per-luxel (and power-of-two), use 16 (or omit) to match " +
         "vanilla quake.\n",

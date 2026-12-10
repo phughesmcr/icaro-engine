@@ -11,7 +11,7 @@
  */
 
 /** Unicode code point to 1- or 2-character ASCII transliteration pairs. */
-export const unicode_translit_src: readonly (readonly [number, string])[] = [
+export const unicodeTranslitSrc: readonly (readonly [number, string])[] = [
   [0x00A0, " "], // NO-BREAK SPACE
   [0x00A1, "!"], // INVERTED EXCLAMATION MARK
   [0x00A2, "C/"], // CENT SIGN

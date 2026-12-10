@@ -11,15 +11,15 @@ import {
   CONTENTS_SOLID,
 } from "../../../src/core/model/bspfile.ts";
 import {
-  MSG_BeginReading,
-  MSG_ReadAngle16,
-  MSG_WriteAngle16,
-  SZ_Clear,
+  msgBeginReading,
+  msgReadAngle16,
+  msgWriteAngle16,
+  szClear,
 } from "../../../src/core/common/common.ts";
 import {
-  AngleVectors,
-  DotProduct,
-  vec3_origin,
+  angleVectors,
+  dotProduct,
+  vec3Origin,
 } from "../../../src/core/common/mathlib.ts";
 import { edict_t } from "../../../src/core/progs/progs.ts";
 import {
@@ -55,7 +55,7 @@ import {
 } from "../../../src/core/client/cl_pred.ts";
 import { CL_QuantizeAngle } from "../../../src/core/client/cl_input.ts";
 import { host_state, host_timing } from "../../../src/core/host/host_state.ts";
-import { msg_state } from "../../../src/core/common/msg_state.ts";
+import { msgState } from "../../../src/core/common/msg_state.ts";
 
 // Synthetic map, in world units:
 //   - floor top at z = 0 for x < 64, lower floor at z = -200 beyond (a ledge)
@@ -242,8 +242,8 @@ const _roll_f = new Float32Array(3);
 const _roll_r = new Float32Array(3);
 const _roll_u = new Float32Array(3);
 function testV_CalcRoll(angles, velocity) {
-  AngleVectors(angles, _roll_f, _roll_r, _roll_u);
-  let side = DotProduct(velocity, _roll_r);
+  angleVectors(angles, _roll_f, _roll_r, _roll_u);
+  let side = dotProduct(velocity, _roll_r);
   const sign = side < 0 ? -1 : 1;
   side = Math.abs(side);
   side = side < 200 ? side * 2 / 200 : 2;
@@ -264,7 +264,7 @@ SV_TestState({
     SV_LinkEdict: () => {},
     EDICT_TO_PROG: () => 0,
   },
-  user: { V_CalcRoll: testV_CalcRoll },
+  user: { vCalcRoll: testV_CalcRoll },
   client: hostClient,
 });
 
@@ -277,15 +277,15 @@ const _anglebuf = {
   overflowed: false,
 };
 function netAngle(f) {
-  const old = msg_state.net_message;
-  msg_state.net_message = _anglebuf;
+  const old = msgState.net_message;
+  msgState.net_message = _anglebuf;
   try {
-    SZ_Clear(_anglebuf);
-    MSG_WriteAngle16(_anglebuf, f);
-    MSG_BeginReading();
-    return MSG_ReadAngle16();
+    szClear(_anglebuf);
+    msgWriteAngle16(_anglebuf, f);
+    msgBeginReading();
+    return msgReadAngle16();
   } finally {
-    msg_state.net_message = old;
+    msgState.net_message = old;
   }
 }
 
@@ -329,14 +329,14 @@ function qcWaterMove(ent, dt) {
 
 // client.qc CheckWaterJump. Its normalize ( v_forward ) discards the result.
 function qcCheckWaterJump(ent) {
-  AngleVectors(ent.v.angles, _qc_forward, _qc_right, _qc_up);
+  angleVectors(ent.v.angles, _qc_forward, _qc_right, _qc_up);
   _qc_start.set(ent.v.origin);
   _qc_start[2] = _qc_start[2] + 8;
   _qc_forward[2] = 0;
   for (let i = 0; i < 3; i++) {
     _qc_end[i] = _qc_start[i] + f32(_qc_forward[i] * 24);
   }
-  let trace = testSV_Move(_qc_start, vec3_origin, vec3_origin, _qc_end);
+  let trace = testSV_Move(_qc_start, vec3Origin, vec3Origin, _qc_end);
   if (f32(trace.fraction) < 1) {
     // solid at waist
     _qc_start[2] = f32(_qc_start[2] + ent.v.maxs[2]) - 8;
@@ -344,7 +344,7 @@ function qcCheckWaterJump(ent) {
       _qc_end[i] = _qc_start[i] + f32(_qc_forward[i] * 24);
       ent.v.movedir[i] = trace.plane.normal[i] * -50;
     }
-    trace = testSV_Move(_qc_start, vec3_origin, vec3_origin, _qc_end);
+    trace = testSV_Move(_qc_start, vec3Origin, vec3Origin, _qc_end);
     if (f32(trace.fraction) === 1) {
       // open at eye level
       ent.v.flags |= FL_WATERJUMP;

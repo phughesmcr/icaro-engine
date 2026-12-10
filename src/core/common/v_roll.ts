@@ -4,7 +4,7 @@
 
 import { URL_SAFE } from "../../platform/trust.ts";
 import { Cvar } from "../console/cvar.ts";
-import { AngleVectors, DotProduct, type Vec3Read } from "./mathlib.ts";
+import { angleVectors, dotProduct, type Vec3Read } from "./mathlib.ts";
 
 export const cl_rollspeed = new Cvar(
   "cl_rollspeed",
@@ -25,9 +25,10 @@ const _forward = new Float32Array(3);
 const _right = new Float32Array(3);
 const _up = new Float32Array(3);
 
-export function V_CalcRoll(angles: Vec3Read, velocity: Vec3Read): number {
-  AngleVectors(angles, _forward, _right, _up);
-  let side = DotProduct(velocity, _right);
+/** @see WinQuake/view.c V_CalcRoll */
+export function vCalcRoll(angles: Vec3Read, velocity: Vec3Read): number {
+  angleVectors(angles, _forward, _right, _up);
+  let side = dotProduct(velocity, _right);
   const sign = side < 0 ? -1 : 1;
   side = Math.abs(side);
 

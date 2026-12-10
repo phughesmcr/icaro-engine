@@ -93,10 +93,10 @@ no names per frame. That left 15 names in the baseline, all for 10.5.
 
 10.5 is done (#696): the mission packs (their arguments, directories and which
 have id's 1996 `default.cfg`) and the registered check's picture are a
-`GameContent`, which the entry points install with `COM_SetContent` before they
+`GameContent`, which the entry points install with `comSetContent` before they
 read the arguments. Quake's is in `src/games/quake/content.ts`, with the `rogue`,
 `hipnotic` and `standard_quake` flags. The engine keeps one flag,
-`com_args_state.mission_pack`, for how the active weapon is sent. With no picture
+`comArgsState.missionPack`, for how the active weapon is sent. With no picture
 to check, `registered` stays 0 and any game directory runs, from the arguments or
 the `game` command. The baseline has no names left.
 

@@ -1,5 +1,5 @@
 import { assertEqual } from "../../support/assert.js";
-import { msg_state } from "../../../src/core/common/msg_state.ts";
+import { msgState } from "../../../src/core/common/msg_state.ts";
 // Host_Error, Host_EndGame and Sys_Error take printf-style arguments, as in
 // C. A lone message is left as it is, whatever % it holds.
 
@@ -58,15 +58,15 @@ function parseServerMessage(write) {
     data: net.net_message.data,
     maxsize: net.net_message.maxsize,
     cursize: net.net_message.cursize,
-    common: msg_state.net_message,
+    common: msgState.net_message,
     state: cls.state,
     signon: cls.signon,
   };
   try {
-    msg_state.net_message = net.net_message; // Host_Init does this
+    msgState.net_message = net.net_message; // Host_Init does this
     net.net_message.data = new Uint8Array(64);
     net.net_message.maxsize = 64;
-    common.SZ_Clear(net.net_message);
+    common.szClear(net.net_message);
     write(net.net_message);
     cls.signon = 4;
     return capture(() => CL_ParseServerMessage());
@@ -74,7 +74,7 @@ function parseServerMessage(write) {
     net.net_message.data = saved.data;
     net.net_message.maxsize = saved.maxsize;
     net.net_message.cursize = saved.cursize;
-    msg_state.net_message = saved.common;
+    msgState.net_message = saved.common;
     cls.state = saved.state;
     cls.signon = saved.signon;
   }
@@ -92,19 +92,19 @@ function assertHostError(result, text) {
 
 Deno.test("a repeated svc_signonnum names both signon numbers", () => {
   const result = parseServerMessage((m) => {
-    common.MSG_WriteByte(m, svc_signonnum);
-    common.MSG_WriteByte(m, 1);
+    common.msgWriteByte(m, svc_signonnum);
+    common.msgWriteByte(m, 1);
   });
   assertHostError(result, "Received signon 1 when at 4");
 });
 
 Deno.test("a sound from an entity past MAX_EDICTS names the entity", () => {
   const result = parseServerMessage((m) => {
-    common.MSG_WriteByte(m, svc_sound);
-    common.MSG_WriteByte(m, SND_LARGEENTITY);
-    common.MSG_WriteShort(m, 0xFFFF); // entity
-    common.MSG_WriteByte(m, 0); // channel
-    common.MSG_WriteByte(m, 0); // sound
+    common.msgWriteByte(m, svc_sound);
+    common.msgWriteByte(m, SND_LARGEENTITY);
+    common.msgWriteShort(m, 0xFFFF); // entity
+    common.msgWriteByte(m, 0); // channel
+    common.msgWriteByte(m, 0); // sound
   });
   assertHostError(result, "CL_ParseStartSoundPacket: ent = 65535");
 });

@@ -14,7 +14,7 @@ const MAX_ARGS = 80;
 
 /**
  * Tokenized Quake command line (WinQuake cmd.c cmd_argc/cmd_argv/cmd_args).
- * Uses a zero-slice index scanner matching COM_Parse's exact grammar.
+ * Uses a zero-slice index scanner matching comParse's exact grammar.
  * Instantiable for isolated testing; `CommandSystem` owns the live instance.
  */
 export class CommandLine {
@@ -94,7 +94,7 @@ export class CommandLine {
         this.#args = text.substring(pos);
       }
 
-      // Scan one token using COM_Parse's exact grammar (no substring slices)
+      // Scan one token using comParse's exact grammar (no substring slices)
       const scan = scanComToken(text, pos, this.#scan);
       if (scan.nextPos === -1) return;
       pos = scan.nextPos;

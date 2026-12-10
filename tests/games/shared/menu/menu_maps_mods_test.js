@@ -8,7 +8,7 @@ await import("../../../../src/render/gl_rsurf.ts");
 
 const cmd = await import("../../../../src/core/console/cmd.ts");
 const common = await import("../../../../src/core/common/common.ts");
-common.COM_SetContent(
+common.comSetContent(
   (await import("../../../../src/games/quake/content.ts")).quakeContent,
 );
 const cvar = await import("../../../../src/core/console/cvar.ts");
@@ -21,7 +21,7 @@ import { menu_state } from "../../../../src/games/shared/menu/menu_state.ts";
 import { M_Maps_SetGame } from "../../../../src/games/shared/menu/menu_maps.ts";
 import { quakeMapsMenu } from "../../../../src/games/quake/menu_levels.ts";
 import { keyState } from "../../../../src/core/keys/key_state.ts";
-import { com_args_state } from "../../../../src/core/common/com_args_state.ts";
+import { comArgsState } from "../../../../src/core/common/com_args_state.ts";
 import { host_timing } from "../../../../src/core/host/host_state.ts";
 import { INPUT_RegisterDriver } from "../../../../src/platform/ports/input_port.ts";
 import {
@@ -124,8 +124,8 @@ function menuTest(name, fn) {
   Deno.test(name, async () => {
     const hadWindow = "window" in globalThis;
     if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };
-    const oldArgv = com_args_state.com_argv;
-    const oldRegistered = com_args_state.registered;
+    const oldArgv = comArgsState.comArgv;
+    const oldRegistered = comArgsState.registered;
     const oldRealtime = host_timing.realtime;
     try {
       cmd.cbufInit();
@@ -149,16 +149,16 @@ function menuTest(name, fn) {
       }
       menu.M_Init();
       TC_BindClient(services);
-      common.COM_InitArgv(["quake"]);
-      com_args_state.registered = new cvar.Cvar("registered", "1");
-      com_args_state.registered.value = 1;
+      common.comInitArgv(["quake"]);
+      comArgsState.registered = new cvar.Cvar("registered", "1");
+      comArgsState.registered.value = 1;
       host_cmd.Host_SetGameSwitcher(() => {});
       sounds.length = 0;
       await fn();
     } finally {
       host_cmd.Host_SetGameSwitcher(null);
-      com_args_state.registered = oldRegistered;
-      common.COM_InitArgv(oldArgv ?? []);
+      comArgsState.registered = oldRegistered;
+      common.comInitArgv(oldArgv ?? []);
       host_timing.realtime = oldRealtime;
       TC_RestoreState();
       menu_state.m_state = menu.m_none;
@@ -200,7 +200,7 @@ let mounted = null;
 /** id1 with its maps, mymod with more, and another game directory */
 function mount() {
   mounted ??= (async () => {
-    const modified = com_args_state.com_modified;
+    const modified = comArgsState.comModified;
     const gamedata = await Deno.makeTempDir();
     for (const dir of ["id1", "mymod", "other"]) {
       await Deno.mkdir(gamedata + "/" + dir);
@@ -216,7 +216,7 @@ function mount() {
     await Deno.writeFile(gamedata + "/other/pak0.pak", makePak([["a", 1]]));
     await pak.COM_AddPakSequence(gamedata + "/id1/pak0.pak");
     await pak.COM_AddPakSequence(gamedata + "/mymod/pak0.pak");
-    com_args_state.com_modified = modified; // test paks are not id's pak0
+    comArgsState.comModified = modified; // test paks are not id's pak0
   })();
   return mounted;
 }
@@ -249,7 +249,7 @@ menuTest("with no maps or mods the menus say so", () => {
 // under a mission pack, id1 is the only other row, as in #479's report
 for (const pack of ["hipnotic", "rogue"]) {
   menuTest(`under -${pack}, Mods doesn't say there are no others`, () => {
-    common.COM_InitArgv(["quake", "-" + pack]);
+    common.comInitArgv(["quake", "-" + pack]);
     cmd.cmdExecuteString("menu_mods");
     const shown = text();
     assertEqual(shown.includes("1-1 of 1"), true, "only id1: " + shown);
@@ -462,7 +462,7 @@ menuTest(
   "Mods lists the game directories and switches with game",
   async () => {
     await mount();
-    common.COM_InitArgv(["quake", "-game", "mymod"]);
+    common.comInitArgv(["quake", "-game", "mymod"]);
     cmd.cmdExecuteString("menu_mods");
     const shown = text();
     for (const name of ["Mods", "id1", "mymod", "other", "1-3 of 3"]) {
@@ -507,7 +507,7 @@ menuTest("Mods says why a switch would be refused", async () => {
   cmd.cmdExecuteString("menu_mods");
   assertEqual(text().includes("restart with -game <dir>"), true, text());
 
-  com_args_state.registered = null;
+  comArgsState.registered = null;
   cmd.cmdExecuteString("menu_mods");
   assertEqual(text().includes("registered version"), true, text());
 });

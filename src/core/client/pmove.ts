@@ -5,17 +5,17 @@
 import { INPUT_RegisterPort } from "../../platform/ports/input_port.ts";
 
 import {
-  AngleVectors,
-  CrossProduct,
-  DotProduct,
-  Length,
-  vec3_origin,
-  VectorAdd,
-  VectorCopy,
-  VectorMA,
-  VectorNormalize,
-  VectorScale,
-  VectorSubtract,
+  angleVectors,
+  crossProduct,
+  dotProduct,
+  vec3Origin,
+  vectorAdd,
+  vectorCopy,
+  vectorLength,
+  vectorMA,
+  vectorNormalize,
+  vectorScale,
+  vectorSubtract,
 } from "../common/mathlib.ts";
 import type { Vec3Read, Vec3Write } from "../common/mathlib.ts";
 import type { model_t } from "../model/mod_types.ts";
@@ -691,14 +691,14 @@ function pm_recursive_hull_check(
       if (!(frac >= 0)) {
         if (frac < 0) {
           trace.fraction = midf;
-          VectorCopy(mid, trace.endpos);
+          vectorCopy(mid, trace.endpos);
           return false;
         }
         // Deviation (FTEQW's "nan in traceline"): a non-finite start or end
         // makes frac NaN, which C's frac < 0 never catches, so the loop ran
         // forever. Stop at the segment's start instead.
         trace.fraction = 0;
-        VectorCopy(p1, trace.endpos);
+        vectorCopy(p1, trace.endpos);
         return false;
       }
       midf = p1f + (p2f - p1f) * frac;
@@ -708,7 +708,7 @@ function pm_recursive_hull_check(
     }
 
     trace.fraction = midf;
-    VectorCopy(mid, trace.endpos);
+    vectorCopy(mid, trace.endpos);
 
     return false;
   }
@@ -747,20 +747,20 @@ function insidePhysent(
   if (pe.model != null) {
     hull = pe.model.hulls[playerBox ? 1 : 0];
   } else {
-    VectorSubtract(
+    vectorSubtract(
       pe.mins,
-      playerBox ? player_maxs : vec3_origin,
+      playerBox ? player_maxs : vec3Origin,
       _pm_testpos_mins,
     );
-    VectorSubtract(
+    vectorSubtract(
       pe.maxs,
-      playerBox ? player_mins : vec3_origin,
+      playerBox ? player_mins : vec3Origin,
       _pm_testpos_maxs,
     );
     hull = PM_HullForBox(_pm_testpos_mins, _pm_testpos_maxs);
   }
 
-  VectorSubtract(pos, pe.origin, _pm_testpos_test);
+  vectorSubtract(pos, pe.origin, _pm_testpos_test);
   return PM_HullPointContents(hull, hull.firstclipnode, _pm_testpos_test) ===
     CONTENTS_SOLID;
 }
@@ -778,12 +778,12 @@ export function PM_TestPlayerPosition(pos: Vec3Read): boolean {
     if (pe.model != null) {
       hull = pe.model.hulls[1]; // hull 1 is player-sized
     } else {
-      VectorSubtract(pe.mins, player_maxs, _pm_testpos_mins);
-      VectorSubtract(pe.maxs, player_mins, _pm_testpos_maxs);
+      vectorSubtract(pe.mins, player_maxs, _pm_testpos_mins);
+      vectorSubtract(pe.maxs, player_mins, _pm_testpos_maxs);
       hull = PM_HullForBox(_pm_testpos_mins, _pm_testpos_maxs);
     }
 
-    VectorSubtract(pos, pe.origin, _pm_testpos_test);
+    vectorSubtract(pos, pe.origin, _pm_testpos_test);
 
     if (
       PM_HullPointContents(hull, hull.firstclipnode, _pm_testpos_test) ===
@@ -809,7 +809,7 @@ export function PM_PlayerMove(start: Vec3Read, end: Vec3Read): pmtrace_t {
   total.plane.normal[0] = 0;
   total.plane.normal[1] = 0;
   total.plane.normal[2] = 0;
-  VectorCopy(end, total.endpos);
+  vectorCopy(end, total.endpos);
 
   for (let i = 0; i < pmove.numphysent; i++) {
     const pe = pmove.physents[i];
@@ -822,18 +822,18 @@ export function PM_PlayerMove(start: Vec3Read, end: Vec3Read): pmtrace_t {
     if (pe.model != null) {
       hull = pe.model.hulls[1];
     } else {
-      VectorSubtract(pe.mins, player_maxs, _pm_move_mins);
-      VectorSubtract(pe.maxs, player_mins, _pm_move_maxs);
+      vectorSubtract(pe.mins, player_maxs, _pm_move_mins);
+      vectorSubtract(pe.maxs, player_mins, _pm_move_maxs);
       hull = PM_HullForBox(_pm_move_mins, _pm_move_maxs);
     }
 
     const offset = _pm_move_offset;
-    VectorCopy(pe.origin, offset);
+    vectorCopy(pe.origin, offset);
 
     const start_l = _pm_move_start_l;
     const end_l = _pm_move_end_l;
-    VectorSubtract(start, offset, start_l);
-    VectorSubtract(end, offset, end_l);
+    vectorSubtract(start, offset, start_l);
+    vectorSubtract(end, offset, end_l);
 
     // fill in a default trace
     const trace = _pm_move_trace;
@@ -847,7 +847,7 @@ export function PM_PlayerMove(start: Vec3Read, end: Vec3Read): pmtrace_t {
     trace.plane.normal[0] = 0;
     trace.plane.normal[1] = 0;
     trace.plane.normal[2] = 0;
-    VectorCopy(end, trace.endpos);
+    vectorCopy(end, trace.endpos);
 
     // trace a line through the apropriate clipping hull
     PM_RecursiveHullCheck(
@@ -870,14 +870,14 @@ export function PM_PlayerMove(start: Vec3Read, end: Vec3Read): pmtrace_t {
     // did we clip the move?
     if (trace.fraction < total.fraction) {
       // fix trace up by the offset
-      VectorAdd(trace.endpos, offset, trace.endpos);
+      vectorAdd(trace.endpos, offset, trace.endpos);
       total.allsolid = trace.allsolid;
       total.startsolid = trace.startsolid;
       total.inopen = trace.inopen;
       total.inwater = trace.inwater;
       total.fraction = trace.fraction;
-      VectorCopy(trace.endpos, total.endpos);
-      VectorCopy(trace.plane.normal, total.plane.normal);
+      vectorCopy(trace.endpos, total.endpos);
+      vectorCopy(trace.plane.normal, total.plane.normal);
       total.plane.dist = trace.plane.dist;
       total.ent = i;
     }
@@ -893,8 +893,8 @@ function PM_TraceCopy(src: pmtrace_t, dst: pmtrace_t): void {
   dst.inopen = src.inopen;
   dst.inwater = src.inwater;
   dst.fraction = src.fraction;
-  VectorCopy(src.endpos, dst.endpos);
-  VectorCopy(src.plane.normal, dst.plane.normal);
+  vectorCopy(src.endpos, dst.endpos);
+  vectorCopy(src.plane.normal, dst.plane.normal);
   dst.plane.dist = src.plane.dist;
   dst.ent = src.ent;
 }
@@ -926,7 +926,7 @@ export function PM_NQ_Move(
   total.ent = -1;
   total.plane.dist = 0;
   total.plane.normal.fill(0);
-  VectorCopy(end, total.endpos);
+  vectorCopy(end, total.endpos);
 
   let first = true;
   for (let i = 0; i < pmove.numphysent; i++) {
@@ -946,8 +946,8 @@ export function PM_NQ_Move(
       if (nomonsters) {
         continue; // MOVE_NOMONSTERS clips only SOLID_BSP
       }
-      VectorSubtract(pe.mins, player_maxs, _pm_move_mins);
-      VectorSubtract(pe.maxs, player_mins, _pm_move_maxs);
+      vectorSubtract(pe.mins, player_maxs, _pm_move_mins);
+      vectorSubtract(pe.maxs, player_mins, _pm_move_maxs);
       hull = PM_HullForBox(_pm_move_mins, _pm_move_maxs);
     }
 
@@ -966,10 +966,10 @@ export function PM_NQ_Move(
     trace.ent = -1;
     trace.plane.dist = 0;
     trace.plane.normal.fill(0);
-    VectorCopy(end, trace.endpos);
+    vectorCopy(end, trace.endpos);
 
-    VectorSubtract(start, pe.origin, _pm_point_start_l);
-    VectorSubtract(end, pe.origin, _pm_point_end_l);
+    vectorSubtract(start, pe.origin, _pm_point_start_l);
+    vectorSubtract(end, pe.origin, _pm_point_end_l);
 
     PM_RecursiveHullCheck(
       hull,
@@ -983,7 +983,7 @@ export function PM_NQ_Move(
 
     // fix trace up by the offset
     if (trace.fraction !== 1) {
-      VectorAdd(trace.endpos, pe.origin, trace.endpos);
+      vectorAdd(trace.endpos, pe.origin, trace.endpos);
     }
 
     // did we clip the move?
@@ -1029,7 +1029,7 @@ function PM_ClipVelocity(
     blocked |= 2; // step
   }
 
-  const backoff = DotProduct(inv, normal) * overbounce;
+  const backoff = dotProduct(inv, normal) * overbounce;
 
   for (let i = 0; i < 3; i++) {
     const change = normal[i] * backoff;
@@ -1050,8 +1050,8 @@ function PM_FlyMove() {
   // Use cached buffers instead of allocating per-call
   const original_velocity = _pm_flymove_original_velocity;
   const primal_velocity = _pm_flymove_primal_velocity;
-  VectorCopy(pmove.velocity, original_velocity);
-  VectorCopy(pmove.velocity, primal_velocity);
+  vectorCopy(pmove.velocity, original_velocity);
+  vectorCopy(pmove.velocity, primal_velocity);
 
   const planes = _pm_flymove_planes;
   let numplanes = 0;
@@ -1074,7 +1074,7 @@ function PM_FlyMove() {
 
     if (trace.fraction > 0) {
       // actually covered some distance
-      VectorCopy(trace.endpos, pmove.origin);
+      vectorCopy(trace.endpos, pmove.origin);
       numplanes = 0;
     }
 
@@ -1104,7 +1104,7 @@ function PM_FlyMove() {
       break;
     }
 
-    VectorCopy(trace.plane.normal, planes[numplanes]);
+    vectorCopy(trace.plane.normal, planes[numplanes]);
     numplanes++;
 
     // modify original_velocity so it parallels all of the clip planes
@@ -1114,7 +1114,7 @@ function PM_FlyMove() {
       let j;
       for (j = 0; j < numplanes; j++) {
         if (j !== i) {
-          if (DotProduct(pmove.velocity, planes[j]) < 0) {
+          if (dotProduct(pmove.velocity, planes[j]) < 0) {
             break; // not ok
           }
         }
@@ -1133,21 +1133,21 @@ function PM_FlyMove() {
         break;
       }
       const dir = _pm_flymove_dir;
-      CrossProduct(planes[0], planes[1], dir);
-      const d = DotProduct(dir, pmove.velocity);
-      VectorScale(dir, d, pmove.velocity);
+      crossProduct(planes[0], planes[1], dir);
+      const d = dotProduct(dir, pmove.velocity);
+      vectorScale(dir, d, pmove.velocity);
     }
 
     // if original velocity is against the original velocity, stop dead
     // to avoid tiny oscillations in sloping corners
-    if (DotProduct(pmove.velocity, primal_velocity) <= 0) {
+    if (dotProduct(pmove.velocity, primal_velocity) <= 0) {
       pmove.velocity.fill(0);
       break;
     }
   }
 
   if (pmove.waterjumptime > 0) {
-    VectorCopy(primal_velocity, pmove.velocity);
+    vectorCopy(primal_velocity, pmove.velocity);
   }
 
   return blocked;
@@ -1217,7 +1217,7 @@ function PM_Accelerate(wishdir: Vec3Read, wishspeed: number, accel: number) {
     return;
   }
 
-  const currentspeed = DotProduct(pmove.velocity, wishdir);
+  const currentspeed = dotProduct(pmove.velocity, wishdir);
   const addspeed = wishspeed - currentspeed;
   if (addspeed <= 0) {
     return;
@@ -1250,7 +1250,7 @@ function PM_AirAccelerate(
     wishspd = 30;
   }
 
-  const currentspeed = DotProduct(pmove.velocity, wishdir);
+  const currentspeed = dotProduct(pmove.velocity, wishdir);
   const addspeed = wishspd - currentspeed;
   if (addspeed <= 0) {
     return;
@@ -1285,11 +1285,11 @@ function PM_WaterMove() {
   }
 
   const wishdir = _pm_watermove_wishdir;
-  VectorCopy(wishvel, wishdir);
-  let wishspeed = VectorNormalize(wishdir);
+  vectorCopy(wishvel, wishdir);
+  let wishspeed = vectorNormalize(wishdir);
 
   if (wishspeed > movevars.maxspeed) {
-    VectorScale(wishvel, movevars.maxspeed / wishspeed, wishvel);
+    vectorScale(wishvel, movevars.maxspeed / wishspeed, wishvel);
     wishspeed = movevars.maxspeed;
   }
   wishspeed *= 0.7;
@@ -1299,15 +1299,15 @@ function PM_WaterMove() {
 
   // assume it is a stair or a slope, so press down from stepheight above
   const dest = _pm_watermove_dest;
-  VectorMA(pmove.origin, frametime, pmove.velocity, dest);
+  vectorMA(pmove.origin, frametime, pmove.velocity, dest);
   const start = _pm_watermove_start;
-  VectorCopy(dest, start);
+  vectorCopy(dest, start);
   start[2] += STEPSIZE + 1;
 
   const trace = PM_PlayerMove(start, dest);
   if (!trace.startsolid && !trace.allsolid) {
     // walked up the step
-    VectorCopy(trace.endpos, pmove.origin);
+    vectorCopy(trace.endpos, pmove.origin);
     return;
   }
 
@@ -1333,7 +1333,7 @@ function PM_GroundMove() {
   // first try moving directly to the next spot
   let trace = PM_PlayerMove(pmove.origin, dest);
   if (trace.fraction === 1) {
-    VectorCopy(trace.endpos, pmove.origin);
+    vectorCopy(trace.endpos, pmove.origin);
     return;
   }
 
@@ -1341,48 +1341,48 @@ function PM_GroundMove() {
   // take the move that goes farthest
   const original = _pm_groundmove_original;
   const originalvel = _pm_groundmove_originalvel;
-  VectorCopy(pmove.origin, original);
-  VectorCopy(pmove.velocity, originalvel);
+  vectorCopy(pmove.origin, original);
+  vectorCopy(pmove.velocity, originalvel);
 
   // slide move
   PM_FlyMove();
 
   const down = _pm_groundmove_down;
   const downvel = _pm_groundmove_downvel;
-  VectorCopy(pmove.origin, down);
-  VectorCopy(pmove.velocity, downvel);
+  vectorCopy(pmove.origin, down);
+  vectorCopy(pmove.velocity, downvel);
 
-  VectorCopy(original, pmove.origin);
-  VectorCopy(originalvel, pmove.velocity);
+  vectorCopy(original, pmove.origin);
+  vectorCopy(originalvel, pmove.velocity);
 
   // move up a stair height
-  VectorCopy(pmove.origin, dest);
+  vectorCopy(pmove.origin, dest);
   dest[2] += STEPSIZE;
   trace = PM_PlayerMove(pmove.origin, dest);
   if (!trace.startsolid && !trace.allsolid) {
-    VectorCopy(trace.endpos, pmove.origin);
+    vectorCopy(trace.endpos, pmove.origin);
   }
 
   // slide move
   PM_FlyMove();
 
   // press down the stepheight
-  VectorCopy(pmove.origin, dest);
+  vectorCopy(pmove.origin, dest);
   dest[2] -= STEPSIZE;
   trace = PM_PlayerMove(pmove.origin, dest);
   if (trace.plane.normal[2] < 0.7) {
     // use down move
-    VectorCopy(down, pmove.origin);
-    VectorCopy(downvel, pmove.velocity);
+    vectorCopy(down, pmove.origin);
+    vectorCopy(downvel, pmove.velocity);
     return;
   }
 
   if (!trace.startsolid && !trace.allsolid) {
-    VectorCopy(trace.endpos, pmove.origin);
+    vectorCopy(trace.endpos, pmove.origin);
   }
 
   const upMove = _pm_groundmove_up;
-  VectorCopy(pmove.origin, upMove);
+  vectorCopy(pmove.origin, upMove);
 
   // decide which one went farther
   const downdist = (down[0] - original[0]) * (down[0] - original[0]) +
@@ -1391,8 +1391,8 @@ function PM_GroundMove() {
     (upMove[1] - original[1]) * (upMove[1] - original[1]);
 
   if (downdist > updist) {
-    VectorCopy(down, pmove.origin);
-    VectorCopy(downvel, pmove.velocity);
+    vectorCopy(down, pmove.origin);
+    vectorCopy(downvel, pmove.velocity);
   } else {
     // copy z value from slide move
     pmove.velocity[2] = downvel[2];
@@ -1405,8 +1405,8 @@ function PM_AirMove() {
 
   forward[2] = 0;
   right[2] = 0;
-  VectorNormalize(forward);
-  VectorNormalize(right);
+  vectorNormalize(forward);
+  vectorNormalize(right);
 
   const wishvel = _pm_airmove_wishvel;
   for (let i = 0; i < 2; i++) {
@@ -1415,12 +1415,12 @@ function PM_AirMove() {
   wishvel[2] = 0;
 
   const wishdir = _pm_airmove_wishdir;
-  VectorCopy(wishvel, wishdir);
-  let wishspeed = VectorNormalize(wishdir);
+  vectorCopy(wishvel, wishdir);
+  let wishspeed = vectorNormalize(wishdir);
 
   // clamp to server defined max speed
   if (wishspeed > movevars.maxspeed) {
-    VectorScale(wishvel, movevars.maxspeed / wishspeed, wishvel);
+    vectorScale(wishvel, movevars.maxspeed / wishspeed, wishvel);
     wishspeed = movevars.maxspeed;
   }
 
@@ -1463,7 +1463,7 @@ function PM_CatagorizePosition() {
     if (onground !== -1) {
       pmove.waterjumptime = 0;
       if (!tr.startsolid && !tr.allsolid) {
-        VectorCopy(tr.endpos, pmove.origin);
+        vectorCopy(tr.endpos, pmove.origin);
       }
     }
 
@@ -1556,10 +1556,10 @@ function CheckWaterJump() {
   flatforward[0] = forward[0];
   flatforward[1] = forward[1];
   flatforward[2] = 0;
-  VectorNormalize(flatforward);
+  vectorNormalize(flatforward);
 
   const spot = _pm_waterjump_spot;
-  VectorMA(pmove.origin, 24, flatforward, spot);
+  vectorMA(pmove.origin, 24, flatforward, spot);
   spot[2] += 8;
   let cont = PM_PointContents(spot);
   if (cont !== CONTENTS_SOLID) {
@@ -1573,7 +1573,7 @@ function CheckWaterJump() {
   }
 
   // jump out of water
-  VectorScale(flatforward, 50, pmove.velocity);
+  vectorScale(flatforward, 50, pmove.velocity);
   pmove.velocity[2] = 310;
   pmove.waterjumptime = 2; // safety net
   pmove.oldbuttons |= BUTTON_JUMP; // don't jump again until released
@@ -1586,7 +1586,7 @@ function CheckWaterJump() {
  */
 function NudgePosition() {
   const base = _pm_nudge_base;
-  VectorCopy(pmove.origin, base);
+  vectorCopy(pmove.origin, base);
 
   for (let i = 0; i < 3; i++) {
     pmove.origin[i] = Math.floor(pmove.origin[i] * 8) * 0.125;
@@ -1607,12 +1607,12 @@ function NudgePosition() {
     }
   }
 
-  VectorCopy(base, pmove.origin);
+  vectorCopy(base, pmove.origin);
 }
 
 function SpectatorMove() {
   // friction
-  const speed = Length(pmove.velocity);
+  const speed = vectorLength(pmove.velocity);
   if (speed < 1) {
     pmove.velocity.fill(0);
   } else {
@@ -1627,15 +1627,15 @@ function SpectatorMove() {
     }
     newspeed /= speed;
 
-    VectorScale(pmove.velocity, newspeed, pmove.velocity);
+    vectorScale(pmove.velocity, newspeed, pmove.velocity);
   }
 
   // accelerate
   const fmove = pmove.cmd.forwardmove;
   const smove = pmove.cmd.sidemove;
 
-  VectorNormalize(forward);
-  VectorNormalize(right);
+  vectorNormalize(forward);
+  vectorNormalize(right);
 
   const wishvel = _pm_spectator_wishvel;
   for (let i = 0; i < 3; i++) {
@@ -1644,16 +1644,16 @@ function SpectatorMove() {
   wishvel[2] += pmove.cmd.upmove;
 
   const wishdir = _pm_spectator_wishdir;
-  VectorCopy(wishvel, wishdir);
-  let wishspeed = VectorNormalize(wishdir);
+  vectorCopy(wishvel, wishdir);
+  let wishspeed = vectorNormalize(wishdir);
 
   // clamp to server defined max speed
   if (wishspeed > movevars.spectatormaxspeed) {
-    VectorScale(wishvel, movevars.spectatormaxspeed / wishspeed, wishvel);
+    vectorScale(wishvel, movevars.spectatormaxspeed / wishspeed, wishvel);
     wishspeed = movevars.spectatormaxspeed;
   }
 
-  const currentspeed = DotProduct(pmove.velocity, wishdir);
+  const currentspeed = dotProduct(pmove.velocity, wishdir);
   const addspeed = wishspeed - currentspeed;
   if (addspeed <= 0) {
     return;
@@ -1669,7 +1669,7 @@ function SpectatorMove() {
   }
 
   // move
-  VectorMA(pmove.origin, frametime, pmove.velocity, pmove.origin);
+  vectorMA(pmove.origin, frametime, pmove.velocity, pmove.origin);
 }
 
 // NETQUAKE PHYSICS MODE
@@ -1731,8 +1731,8 @@ const _nq_side = new Float32Array(3);
  * tilts the right vector, so it changes strafe acceleration slightly.
  */
 function PM_NQ_CalcRoll(angles: Vec3Read, velocity: Vec3Read): number {
-  AngleVectors(angles, forward, right, up);
-  let side = DotProduct(velocity, right);
+  angleVectors(angles, forward, right, up);
+  let side = dotProduct(velocity, right);
   const sign = side < 0 ? -1 : 1;
   side = Math.abs(side);
 
@@ -1798,7 +1798,7 @@ function PM_NQ_WaterMove() {
   const wishvel = _nq_wishvel;
 
   // user intentions
-  AngleVectors(pmove.angles, forward, right, up);
+  angleVectors(pmove.angles, forward, right, up);
 
   for (let i = 0; i < 3; i++) {
     wishvel[i] = forward[i] * pmove.cmd.forwardmove +
@@ -1822,23 +1822,23 @@ function PM_NQ_WaterMove() {
     wishvel[2] += pmove.cmd.upmove;
   }
 
-  let wishspeed = Length(wishvel);
+  let wishspeed = vectorLength(wishvel);
   if (wishspeed > movevars.maxspeed) {
-    VectorScale(wishvel, movevars.maxspeed / wishspeed, wishvel);
+    vectorScale(wishvel, movevars.maxspeed / wishspeed, wishvel);
     wishspeed = movevars.maxspeed;
   }
   wishspeed *= 0.7;
 
   // water friction
   const vel = pmove.velocity;
-  const speed = Length(vel);
+  const speed = vectorLength(vel);
   let newspeed;
   if (speed !== 0) {
     newspeed = speed - frametime * speed * movevars.friction;
     if (newspeed < 0) {
       newspeed = 0;
     }
-    VectorScale(vel, newspeed / speed, vel);
+    vectorScale(vel, newspeed / speed, vel);
   } else {
     newspeed = 0;
   }
@@ -1853,7 +1853,7 @@ function PM_NQ_WaterMove() {
     return;
   }
 
-  VectorNormalize(wishvel);
+  vectorNormalize(wishvel);
   let accelspeed = movevars.accelerate * wishspeed * frametime;
   if (accelspeed > addspeed) {
     accelspeed = addspeed;
@@ -1877,13 +1877,13 @@ function PM_NQ_WaterMove() {
  */
 function PM_NQ_AirAccelerate(wishveloc: Vec3Read, wishspeed: number) {
   const wishvel = _nq_airaccel_wishvel;
-  VectorCopy(wishveloc, wishvel);
+  vectorCopy(wishveloc, wishvel);
 
-  let wishspd = VectorNormalize(wishvel);
+  let wishspd = vectorNormalize(wishvel);
   if (wishspd > 30) {
     wishspd = 30;
   }
-  const currentspeed = DotProduct(pmove.velocity, wishvel);
+  const currentspeed = dotProduct(pmove.velocity, wishvel);
   const addspeed = wishspd - currentspeed;
   if (addspeed <= 0) {
     return;
@@ -1899,7 +1899,7 @@ function PM_NQ_AirAccelerate(wishveloc: Vec3Read, wishspeed: number) {
 }
 
 function PM_NQ_AirMove() {
-  AngleVectors(pmove.entangles, forward, right, up);
+  angleVectors(pmove.entangles, forward, right, up);
 
   let fmove = pmove.cmd.forwardmove;
   const smove = pmove.cmd.sidemove;
@@ -1921,16 +1921,16 @@ function PM_NQ_AirMove() {
   }
 
   const wishdir = _nq_wishdir;
-  VectorCopy(wishvel, wishdir);
-  let wishspeed = VectorNormalize(wishdir);
+  vectorCopy(wishvel, wishdir);
+  let wishspeed = vectorNormalize(wishdir);
   if (wishspeed > movevars.maxspeed) {
-    VectorScale(wishvel, movevars.maxspeed / wishspeed, wishvel);
+    vectorScale(wishvel, movevars.maxspeed / wishspeed, wishvel);
     wishspeed = movevars.maxspeed;
   }
 
   if (pmove.movetype === PM_MOVETYPE_NOCLIP) {
     // noclip
-    VectorCopy(wishvel, pmove.velocity);
+    vectorCopy(wishvel, pmove.velocity);
   } else if (pmove.onground) {
     PM_NQ_UserFriction();
     PM_Accelerate(wishdir, wishspeed, movevars.accelerate); // SV_Accelerate
@@ -1946,7 +1946,7 @@ function PM_NQ_AirMove() {
  * capped at sv_maxspeed.
  */
 function PM_NQ_NoclipMove() {
-  AngleVectors(pmove.angles, forward, right, up);
+  angleVectors(pmove.angles, forward, right, up);
 
   const velocity = pmove.velocity;
   const fmove = pmove.cmd.forwardmove;
@@ -1956,9 +1956,9 @@ function PM_NQ_NoclipMove() {
   velocity[2] = forward[2] * fmove + right[2] * smove;
   velocity[2] += pmove.cmd.upmove * 2; // doubled to match running speed
 
-  if (Length(velocity) > movevars.maxspeed) {
-    VectorNormalize(velocity);
-    VectorScale(velocity, movevars.maxspeed, velocity);
+  if (vectorLength(velocity) > movevars.maxspeed) {
+    vectorNormalize(velocity);
+    vectorScale(velocity, movevars.maxspeed, velocity);
   }
 }
 
@@ -1970,12 +1970,12 @@ function PM_NQ_ClientThink() {
   // DropPunchAngle. The start value is the punchangle of the last
   // svc_clientdata; the QC may set a new one later, which is not predicted.
   const punch = pmove.punchangle;
-  let punchlen = VectorNormalize(punch);
+  let punchlen = vectorNormalize(punch);
   punchlen -= 10 * frametime;
   if (punchlen < 0) {
     punchlen = 0;
   }
-  VectorScale(punch, punchlen, punch);
+  vectorScale(punch, punchlen, punch);
 
   // show 1/3 the pitch angle and all the roll angle, of v_angle +
   // punchangle (a float32 vector in SV_ClientThink, so the sum is rounded
@@ -2040,7 +2040,7 @@ function PM_NQ_ClientThink() {
  */
 function PM_NQ_CheckWaterJump() {
   // makevectors ( self.angles ); v_forward_z = 0
-  AngleVectors(pmove.entangles, forward, right, up);
+  angleVectors(pmove.entangles, forward, right, up);
   const flat = _nq_flatforward;
   flat[0] = forward[0];
   flat[1] = forward[1];
@@ -2048,7 +2048,7 @@ function PM_NQ_CheckWaterJump() {
 
   const start = _nq_start;
   const end = _nq_stop;
-  VectorCopy(pmove.origin, start);
+  vectorCopy(pmove.origin, start);
   start[2] += 8;
   for (let i = 0; i < 3; i++) {
     end[i] = start[i] + Math.fround(flat[i] * 24);
@@ -2061,7 +2061,7 @@ function PM_NQ_CheckWaterJump() {
     for (let i = 0; i < 3; i++) {
       end[i] = start[i] + Math.fround(flat[i] * 24);
     }
-    VectorScale(trace.plane.normal, -50, pmove.movedir);
+    vectorScale(trace.plane.normal, -50, pmove.movedir);
     trace = PM_NQ_Move(start, end, true);
     if (Math.fround(trace.fraction) === 1) {
       // open at eye level
@@ -2157,7 +2157,7 @@ function ladderAheadOfPlayer(yaw: number): boolean {
   }
 
   const ahead = _nq_ladder_ahead;
-  VectorCopy(pmove.origin, ahead);
+  vectorCopy(pmove.origin, ahead);
   ahead[0] += 24 * Math.cos((Math.PI / 180) * yaw);
   ahead[1] += 24 * Math.sin((Math.PI / 180) * yaw);
   return PM_NQ_Move(pmove.origin, ahead, false).fraction < 1;
@@ -2187,8 +2187,8 @@ function PM_NQ_FlyMove(time: number, savestep: boolean): number {
   const new_velocity = _nq_new_velocity;
   const planes = _nq_planes;
   const end = _nq_end;
-  VectorCopy(pmove.velocity, original_velocity);
-  VectorCopy(pmove.velocity, primal_velocity);
+  vectorCopy(pmove.velocity, original_velocity);
+  vectorCopy(pmove.velocity, primal_velocity);
   let numplanes = 0;
 
   let time_left = time;
@@ -2215,8 +2215,8 @@ function PM_NQ_FlyMove(time: number, savestep: boolean): number {
 
     if (trace.fraction > 0) {
       // actually covered some distance
-      VectorCopy(trace.endpos, pmove.origin);
-      VectorCopy(pmove.velocity, original_velocity);
+      vectorCopy(trace.endpos, pmove.origin);
+      vectorCopy(pmove.velocity, original_velocity);
       numplanes = 0;
     }
 
@@ -2235,7 +2235,7 @@ function PM_NQ_FlyMove(time: number, savestep: boolean): number {
     if (trace.plane.normal[2] === 0) {
       blocked |= 2; // step
       if (savestep) {
-        VectorCopy(trace.plane.normal, _nq_steptrace_normal);
+        vectorCopy(trace.plane.normal, _nq_steptrace_normal);
       }
     }
 
@@ -2248,7 +2248,7 @@ function PM_NQ_FlyMove(time: number, savestep: boolean): number {
       return 3;
     }
 
-    VectorCopy(trace.plane.normal, planes[numplanes]);
+    vectorCopy(trace.plane.normal, planes[numplanes]);
     numplanes++;
 
     // modify original_velocity so it parallels all of the clip planes
@@ -2258,7 +2258,7 @@ function PM_NQ_FlyMove(time: number, savestep: boolean): number {
       let j;
       for (j = 0; j < numplanes; j++) {
         if (j !== i) {
-          if (DotProduct(new_velocity, planes[j]) < 0) {
+          if (dotProduct(new_velocity, planes[j]) < 0) {
             break; // not ok
           }
         }
@@ -2270,21 +2270,21 @@ function PM_NQ_FlyMove(time: number, savestep: boolean): number {
 
     if (i !== numplanes) {
       // go along this plane
-      VectorCopy(new_velocity, pmove.velocity);
+      vectorCopy(new_velocity, pmove.velocity);
     } else {
       // go along the crease
       if (numplanes !== 2) {
         pmove.velocity.fill(0);
         return 7;
       }
-      CrossProduct(planes[0], planes[1], _nq_dir);
-      const d = DotProduct(_nq_dir, pmove.velocity);
-      VectorScale(_nq_dir, d, pmove.velocity);
+      crossProduct(planes[0], planes[1], _nq_dir);
+      const d = dotProduct(_nq_dir, pmove.velocity);
+      vectorScale(_nq_dir, d, pmove.velocity);
     }
 
     // if original velocity is against the original velocity, stop dead
     // to avoid tiny occilations in sloping corners
-    if (DotProduct(pmove.velocity, primal_velocity) <= 0) {
+    if (dotProduct(pmove.velocity, primal_velocity) <= 0) {
       pmove.velocity.fill(0);
       return blocked;
     }
@@ -2298,9 +2298,9 @@ function PM_NQ_FlyMove(time: number, savestep: boolean): number {
  * push and take the end position, even when the trace starts in solid.
  */
 function PM_NQ_PushEntity(push: Vec3Read): pmtrace_t {
-  VectorAdd(pmove.origin, push, _nq_end);
+  vectorAdd(pmove.origin, push, _nq_end);
   const trace = PM_NQ_Move(pmove.origin, _nq_end, false);
-  VectorCopy(trace.endpos, pmove.origin);
+  vectorCopy(trace.endpos, pmove.origin);
   return trace;
 }
 
@@ -2309,8 +2309,8 @@ function PM_NQ_PushEntity(push: Vec3Read): pmtrace_t {
  * a wall, based on the full-pitch view angle.
  */
 function PM_NQ_WallFriction() {
-  AngleVectors(pmove.angles, forward, right, up);
-  let d = DotProduct(_nq_steptrace_normal, forward);
+  angleVectors(pmove.angles, forward, right, up);
+  let d = dotProduct(_nq_steptrace_normal, forward);
 
   d += 0.5;
   if (d >= 0) {
@@ -2318,9 +2318,9 @@ function PM_NQ_WallFriction() {
   }
 
   // cut the tangential velocity
-  const i = DotProduct(_nq_steptrace_normal, pmove.velocity);
-  VectorScale(_nq_steptrace_normal, i, _nq_into);
-  VectorSubtract(pmove.velocity, _nq_into, _nq_side);
+  const i = dotProduct(_nq_steptrace_normal, pmove.velocity);
+  vectorScale(_nq_steptrace_normal, i, _nq_into);
+  vectorSubtract(pmove.velocity, _nq_into, _nq_side);
 
   pmove.velocity[0] = _nq_side[0] * (1 + d);
   pmove.velocity[1] = _nq_side[1] * (1 + d);
@@ -2330,7 +2330,7 @@ function PM_NQ_WallFriction() {
 function PM_NQ_TryUnstick(oldvel: Vec3Read): number {
   const oldorg = _nq_unstick_oldorg;
   const dir = _nq_unstick_dir;
-  VectorCopy(pmove.origin, oldorg);
+  vectorCopy(pmove.origin, oldorg);
   dir.fill(0);
 
   for (let i = 0; i < 8; i++) {
@@ -2386,7 +2386,7 @@ function PM_NQ_TryUnstick(oldvel: Vec3Read): number {
     }
 
     // go back to the original pos and try again
-    VectorCopy(oldorg, pmove.origin);
+    vectorCopy(oldorg, pmove.origin);
   }
 
   pmove.velocity.fill(0);
@@ -2401,13 +2401,13 @@ function PM_NQ_TryUnstick(oldvel: Vec3Read): number {
  */
 function PM_NQ_CheckStuck() {
   if (PM_TestPlayerPosition(pmove.origin)) {
-    VectorCopy(pmove.origin, pmove.oldorigin);
+    vectorCopy(pmove.origin, pmove.oldorigin);
     return;
   }
 
   const org = _nq_stuck_org;
-  VectorCopy(pmove.origin, org);
-  VectorCopy(pmove.oldorigin, pmove.origin);
+  vectorCopy(pmove.origin, org);
+  vectorCopy(pmove.oldorigin, pmove.origin);
   if (PM_TestPlayerPosition(pmove.origin)) {
     return; // Unstuck.
   }
@@ -2425,7 +2425,7 @@ function PM_NQ_CheckStuck() {
     }
   }
 
-  VectorCopy(org, pmove.origin); // player is stuck.
+  vectorCopy(org, pmove.origin); // player is stuck.
 }
 
 /** SV_WalkMove (WinQuake sv_phys.c) */
@@ -2441,8 +2441,8 @@ function PM_NQ_WalkMove() {
   const oldonground = pmove.onground;
   pmove.onground = false;
 
-  VectorCopy(pmove.origin, oldorg);
-  VectorCopy(pmove.velocity, oldvel);
+  vectorCopy(pmove.origin, oldorg);
+  vectorCopy(pmove.velocity, oldvel);
 
   let clip = PM_NQ_FlyMove(frametime, true);
 
@@ -2464,11 +2464,11 @@ function PM_NQ_WalkMove() {
     return; // FL_WATERJUMP
   }
 
-  VectorCopy(pmove.origin, _nq_nosteporg);
-  VectorCopy(pmove.velocity, _nq_nostepvel);
+  vectorCopy(pmove.origin, _nq_nosteporg);
+  vectorCopy(pmove.velocity, _nq_nostepvel);
 
   // try moving up and forward to go up a step
-  VectorCopy(oldorg, pmove.origin); // back to start pos
+  vectorCopy(oldorg, pmove.origin); // back to start pos
 
   _nq_upmove.fill(0);
   _nq_downmove.fill(0);
@@ -2512,8 +2512,8 @@ function PM_NQ_WalkMove() {
     // if the push down didn't end up on good ground, use the move without
     // the step up.  This happens near wall / slope combinations, and can
     // cause the player to hop up higher on a slope too steep to climb
-    VectorCopy(_nq_nosteporg, pmove.origin);
-    VectorCopy(_nq_nostepvel, pmove.velocity);
+    vectorCopy(_nq_nosteporg, pmove.origin);
+    vectorCopy(_nq_nostepvel, pmove.velocity);
   }
 }
 
@@ -2556,7 +2556,7 @@ function PM_NQ_PlayerMove() {
   if (pmove.movetype === PM_MOVETYPE_NOCLIP) {
     // SV_AirMove sets velocity to wishvel; SV_Physics_Client then
     // moves without clipping
-    VectorCopy(pmove.cmd.angles, pmove.angles);
+    vectorCopy(pmove.cmd.angles, pmove.angles);
     if (pmove.waterlevel < 0) {
       waterlevel = 0;
       watertype = CONTENTS_EMPTY;
@@ -2566,7 +2566,7 @@ function PM_NQ_PlayerMove() {
     }
     onladder = false;
     PM_NQ_ClientThink();
-    VectorMA(pmove.origin, frametime, pmove.velocity, pmove.origin);
+    vectorMA(pmove.origin, frametime, pmove.velocity, pmove.origin);
     pmove.nqvalid = true;
     onground = pmove.onground ? 0 : -1;
     return;
@@ -2575,7 +2575,7 @@ function PM_NQ_PlayerMove() {
   NudgePosition();
 
   // v_angle is the command's angles
-  VectorCopy(pmove.cmd.angles, pmove.angles);
+  vectorCopy(pmove.cmd.angles, pmove.angles);
 
   // last frame's SV_CheckWater result
   if (pmove.waterlevel < 0) {
@@ -2587,7 +2587,7 @@ function PM_NQ_PlayerMove() {
   }
 
   if (pmove.nqvalid !== true) {
-    VectorCopy(pmove.origin, pmove.oldorigin);
+    vectorCopy(pmove.origin, pmove.oldorigin);
   }
 
   // SV_RunClients -> SV_ClientThink
@@ -2702,7 +2702,7 @@ export function PlayerMove(): void {
     return;
   }
 
-  AngleVectors(pmove.angles, forward, right, up);
+  angleVectors(pmove.angles, forward, right, up);
 
   if (pmove.spectator) {
     SpectatorMove();
@@ -2712,7 +2712,7 @@ export function PlayerMove(): void {
   NudgePosition();
 
   // take angles directly from command
-  VectorCopy(pmove.cmd.angles, pmove.angles);
+  vectorCopy(pmove.cmd.angles, pmove.angles);
 
   // set onground, watertype, and waterlevel
   PM_CatagorizePosition();

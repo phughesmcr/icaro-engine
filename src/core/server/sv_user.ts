@@ -13,7 +13,7 @@ import {
 } from "../console/cmd.ts";
 import { NET_GetMessage } from "../net/net_main.ts";
 import { server_context } from "../host/server_context.ts";
-import { V_CalcRoll as _V_CalcRoll } from "../common/v_roll.ts";
+import { vCalcRoll as _V_CalcRoll } from "../common/v_roll.ts";
 import {
   clc_delta,
   clc_disconnect,
@@ -25,26 +25,26 @@ import {
 } from "../common/protocol_defs.ts";
 import {
   conDPrintf,
-  MSG_BeginReading,
-  MSG_ReadAngle16,
-  MSG_ReadByte,
-  MSG_ReadChar,
-  MSG_ReadFloat,
-  MSG_ReadShort,
-  MSG_ReadString,
+  msgBeginReading,
+  msgReadAngle16,
+  msgReadByte,
+  msgReadChar,
+  msgReadFloat,
+  msgReadShort,
+  msgReadString,
 } from "../common/common.ts";
 import {
-  AngleVectors,
-  DotProduct,
-  Length,
+  angleVectors,
+  dotProduct,
   M_PI,
-  vec3_origin,
+  vec3Origin,
   type Vec3Read,
-  VectorAdd,
-  VectorCopy,
-  VectorMA,
-  VectorNormalize,
-  VectorScale,
+  vectorAdd,
+  vectorCopy,
+  vectorLength,
+  vectorMA,
+  vectorNormalize,
+  vectorScale,
 } from "../common/mathlib.ts";
 import { ON_EPSILON, PITCH, ROLL, YAW } from "../common/engine_defs.ts";
 import {
@@ -61,7 +61,7 @@ import {
 } from "./sv_phys.ts";
 import { host_state, host_timing } from "../host/host_state.ts";
 import { localClient } from "../host/local_client.ts";
-import { msg_state } from "../common/msg_state.ts";
+import { msgState } from "../common/msg_state.ts";
 import { OFS_PARM0 } from "../progs/pr_comp.ts";
 import {
   CLIENT_COMMAND_SIZE,
@@ -135,24 +135,24 @@ export { srcClient } from "../console/cmd.ts";
 
 // The roll a client's view gets (v_roll.ts), a call target tests stub
 // (SV_User_TestHooks). In C it is a plain call; production binds it once, here.
-let V_CalcRoll = _V_CalcRoll;
+let vCalcRoll = _V_CalcRoll;
 
 /** The call targets SV_User_TestHooks can replace. */
 export interface sv_user_hooks_t {
-  V_CalcRoll?: typeof _V_CalcRoll;
+  vCalcRoll?: typeof _V_CalcRoll;
 }
 
 /**
- * Test-only: replaces V_CalcRoll and returns the one it replaced, for the test
+ * Test-only: replaces vCalcRoll and returns the one it replaced, for the test
  * to pass back in its finally. Production code never calls it.
  */
 export function SV_User_TestHooks(
   hooks: sv_user_hooks_t,
 ): sv_user_hooks_t {
   const prev: sv_user_hooks_t = {};
-  if (hooks.V_CalcRoll !== undefined) {
-    prev.V_CalcRoll = V_CalcRoll;
-    V_CalcRoll = hooks.V_CalcRoll;
+  if (hooks.vCalcRoll !== undefined) {
+    prev.vCalcRoll = vCalcRoll;
+    vCalcRoll = hooks.vCalcRoll;
   }
   return prev;
 }
@@ -167,7 +167,7 @@ function SV_EnsureClientCmd(client: client_t): client_t["cmd"] {
 
 /**
  * Whether s begins with the command word name, in any case: what follows must
- * end the word as COM_Parse would
+ * end the word as comParse would
  */
 function SV_CommandIs(s: string, name: string): boolean {
   if (!Q_strncasecmp(s, name, name.length)) return false;
@@ -259,8 +259,8 @@ export function SV_SetIdealPitch(ent: edict_t): void {
 
     const tr = SV_Move(
       top,
-      vec3_origin,
-      vec3_origin,
+      vec3Origin,
+      vec3Origin,
       bottom,
       1,
       ent,
@@ -322,8 +322,8 @@ export function SV_UserFriction(ent: edict_t): void {
 
   const trace = SV_Move(
     start,
-    vec3_origin,
-    vec3_origin,
+    vec3Origin,
+    vec3Origin,
     stop,
     MOVE_NOMONSTERS,
     ent,
@@ -351,7 +351,7 @@ export function SV_UserFriction(ent: edict_t): void {
 }
 
 export function SV_Accelerate(): void {
-  const currentspeed = DotProduct(velocity, wishdir);
+  const currentspeed = dotProduct(velocity, wishdir);
   const addspeed = wishspeed - currentspeed;
   if (addspeed <= 0) {
     return;
@@ -372,11 +372,11 @@ export function SV_AirAccelerate(wishveloc: ArrayLike<number>): void {
   _airaccel_wishvel[1] = wishveloc[1];
   _airaccel_wishvel[2] = wishveloc[2];
 
-  let wishspd = VectorNormalize(_airaccel_wishvel);
+  let wishspd = vectorNormalize(_airaccel_wishvel);
   if (wishspd > 30) {
     wishspd = 30;
   }
-  const currentspeed = DotProduct(velocity, _airaccel_wishvel);
+  const currentspeed = dotProduct(velocity, _airaccel_wishvel);
   const addspeed = wishspd - currentspeed;
   if (addspeed <= 0) {
     return;
@@ -393,13 +393,13 @@ export function SV_AirAccelerate(wishveloc: ArrayLike<number>): void {
 }
 
 function DropPunchAngle(ent: edict_t): void {
-  let len = VectorNormalize(ent.v.punchangle);
+  let len = vectorNormalize(ent.v.punchangle);
 
   len -= 10 * host_timing.host_frametime;
   if (len < 0) {
     len = 0;
   }
-  VectorScale(
+  vectorScale(
     ent.v.punchangle,
     len,
     ent.v.punchangle,
@@ -411,7 +411,7 @@ export function SV_WaterMove(ent: edict_t, onladder = false): void {
   const wishvel = _watermove_wishvel;
 
   // user intentions
-  AngleVectors(ent.v.v_angle, forward, right, up);
+  angleVectors(ent.v.v_angle, forward, right, up);
 
   for (let i = 0; i < 3; i++) {
     wishvel[i] = forward[i] * cmd.forwardmove + right[i] * cmd.sidemove;
@@ -434,23 +434,23 @@ export function SV_WaterMove(ent: edict_t, onladder = false): void {
     wishvel[2] += cmd.upmove;
   }
 
-  let _wishspeed = Length(wishvel);
+  let _wishspeed = vectorLength(wishvel);
   if (_wishspeed > sv_maxspeed.value) {
-    VectorScale(wishvel, sv_maxspeed.value / _wishspeed, wishvel);
+    vectorScale(wishvel, sv_maxspeed.value / _wishspeed, wishvel);
     _wishspeed = sv_maxspeed.value;
   }
 
   _wishspeed *= 0.7;
 
   // water friction
-  const speed = Length(velocity);
+  const speed = vectorLength(velocity);
   let newspeed;
   if (speed) {
     newspeed = speed - host_timing.host_frametime * speed * sv_friction.value;
     if (newspeed < 0) {
       newspeed = 0;
     }
-    VectorScale(velocity, newspeed / speed, velocity);
+    vectorScale(velocity, newspeed / speed, velocity);
   } else {
     newspeed = 0;
   }
@@ -465,7 +465,7 @@ export function SV_WaterMove(ent: edict_t, onladder = false): void {
     return;
   }
 
-  VectorNormalize(wishvel);
+  vectorNormalize(wishvel);
   let accelspeed = sv_accelerate.value * _wishspeed *
     host_timing.host_frametime;
   if (accelspeed > addspeed) {
@@ -495,16 +495,16 @@ function SV_WaterJump(ent: edict_t): void {
 //
 // new, alternate noclip. old noclip is still handled in SV_AirMove
 export function SV_NoclipMove(ent: edict_t): void {
-  AngleVectors(ent.v.v_angle, forward, right, up);
+  angleVectors(ent.v.v_angle, forward, right, up);
 
   velocity[0] = forward[0] * cmd.forwardmove + right[0] * cmd.sidemove;
   velocity[1] = forward[1] * cmd.forwardmove + right[1] * cmd.sidemove;
   velocity[2] = forward[2] * cmd.forwardmove + right[2] * cmd.sidemove;
   velocity[2] += cmd.upmove * 2; // doubled to match running speed
 
-  if (Length(velocity) > sv_maxspeed.value) {
-    VectorNormalize(velocity);
-    VectorScale(velocity, sv_maxspeed.value, velocity);
+  if (vectorLength(velocity) > sv_maxspeed.value) {
+    vectorNormalize(velocity);
+    vectorScale(velocity, sv_maxspeed.value, velocity);
   }
 }
 
@@ -512,7 +512,7 @@ export function SV_AirMove(ent: edict_t): void {
   // Use cached buffer instead of allocating per-call
   const wishvel = _airmove_wishvel;
 
-  AngleVectors(ent.v.angles, forward, right, up);
+  angleVectors(ent.v.angles, forward, right, up);
 
   let fmove = cmd.forwardmove;
   const smove = cmd.sidemove;
@@ -532,16 +532,16 @@ export function SV_AirMove(ent: edict_t): void {
     wishvel[2] = 0;
   }
 
-  VectorCopy(wishvel, wishdir);
-  wishspeed = VectorNormalize(wishdir);
+  vectorCopy(wishvel, wishdir);
+  wishspeed = vectorNormalize(wishdir);
   if (wishspeed > sv_maxspeed.value) {
-    VectorScale(wishvel, sv_maxspeed.value / wishspeed, wishvel);
+    vectorScale(wishvel, sv_maxspeed.value / wishspeed, wishvel);
     wishspeed = sv_maxspeed.value;
   }
 
   if (ent.v.movetype === MOVETYPE_NOCLIP) {
     // noclip
-    VectorCopy(wishvel, velocity);
+    vectorCopy(wishvel, velocity);
   } else if (onground) {
     SV_UserFriction(ent);
     SV_Accelerate();
@@ -581,12 +581,12 @@ export function SV_ClientThink(client: client_t): void {
   cmd = SV_EnsureClientCmd(client);
   angles = ent.v.angles;
 
-  VectorAdd(
+  vectorAdd(
     ent.v.v_angle,
     ent.v.punchangle,
     v_angle,
   );
-  angles[ROLL] = V_CalcRoll(
+  angles[ROLL] = vCalcRoll(
     ent.v.angles,
     ent.v.velocity,
   ) *
@@ -766,7 +766,7 @@ function SV_SetExtInputs(ent: edict_t, m: sv_move_t): void {
 /** Puts move m's view angles, buttons, impulse and movement on the client */
 function SV_ApplyMove(client: client_t, m: sv_move_t, impulse: number): void {
   const ent = client.edict!;
-  VectorCopy(m.angles, ent.v.v_angle);
+  vectorCopy(m.angles, ent.v.v_angle);
   ent.v.button0 = m.buttons & 1;
   ent.v.button2 = (m.buttons & 2) >> 1;
   SV_SetExtInputs(ent, m);
@@ -835,30 +835,30 @@ export function SV_RunCmd(client: client_t, m: sv_move_t): number {
  * set the sequence the server acknowledges and the client's buttons.
  */
 export function SV_ReadClientMove(client: client_t): void {
-  const ping = MSG_ReadFloat();
-  const count = MSG_ReadByte();
+  const ping = msgReadFloat();
+  const count = msgReadByte();
   if (count < 1 || count > CLC_MOVE_BACKUP) {
-    msg_state.msg_badread = true;
+    msgState.msgBadRead = true;
     return;
   }
   for (let i = 0; i < count; i++) {
     const m = _moves[i];
-    m.sequence = MSG_ReadShort() & 0xffff;
-    m.msec = MSG_ReadFloat();
+    m.sequence = msgReadShort() & 0xffff;
+    m.msec = msgReadFloat();
     // Deliberate deviation from WinQuake's MSG_ReadAngle: CL_SendMove sends
     // 16-bit angles, as FitzQuake's protocol does
     // (johnfitz -- 16-bit angles for PROTOCOL_FITZQUAKE).
     for (let j = 0; j < 3; j++) {
-      m.angles[j] = MSG_ReadAngle16();
+      m.angles[j] = msgReadAngle16();
     }
-    m.forwardmove = MSG_ReadShort();
-    m.sidemove = MSG_ReadShort();
-    m.upmove = MSG_ReadShort();
-    m.buttons = MSG_ReadByte();
-    m.impulse = MSG_ReadByte();
-    m.viewtime = MSG_ReadFloat(); // revision 6; NaN rewinds nothing
+    m.forwardmove = msgReadShort();
+    m.sidemove = msgReadShort();
+    m.upmove = msgReadShort();
+    m.buttons = msgReadByte();
+    m.impulse = msgReadByte();
+    m.viewtime = msgReadFloat(); // revision 6; NaN rewinds nothing
   }
-  if (msg_state.msg_badread) {
+  if (msgState.msgBadRead) {
     return;
   }
 
@@ -907,7 +907,7 @@ export function SV_ReadClientMove(client: client_t): void {
       impulse: 0,
     };
   }
-  VectorCopy(newest.angles, client.lastcmd.angles);
+  vectorCopy(newest.angles, client.lastcmd.angles);
   client.lastcmd.forwardmove = newest.forwardmove;
   client.lastcmd.sidemove = newest.sidemove;
   client.lastcmd.upmove = newest.upmove;
@@ -926,7 +926,7 @@ function SV_FillMoves(client: client_t): void {
   if (!(behind > 0)) return;
   const m = _fillmove;
   const ent = client.edict!;
-  VectorCopy(ent.v.v_angle, m.angles);
+  vectorCopy(ent.v.v_angle, m.angles);
   const last = SV_EnsureClientCmd(client);
   m.forwardmove = last.forwardmove;
   m.sidemove = last.sidemove;
@@ -997,7 +997,7 @@ export function SV_ReadClientMessage(client: client_t): boolean {
     if (ret === 2) unreliableProcessed++;
     else reliableProcessed++;
 
-    MSG_BeginReading();
+    msgBeginReading();
 
     // Mark message time so PF_MSEC reflects how old this client's move is.
     client.localtime = sv.time;
@@ -1011,12 +1011,12 @@ export function SV_ReadClientMessage(client: client_t): boolean {
         return false; // a command caused an error
       }
 
-      if (msg_state.msg_badread) {
+      if (msgState.msgBadRead) {
         Sys_Printf("SV_ReadClientMessage: badread\n");
         return false;
       }
 
-      const cmdByte = MSG_ReadChar();
+      const cmdByte = msgReadChar();
 
       switch (cmdByte) {
         case -1:
@@ -1034,30 +1034,30 @@ export function SV_ReadClientMessage(client: client_t): boolean {
           break;
 
         case clc_delta:
-          client.delta_sequence = MSG_ReadByte();
+          client.delta_sequence = msgReadByte();
           break;
 
         case clc_icaro_ext: {
           // Not in C: an Icaro extension (protocol.ts). Revision 1 defines
           // no ids, so each one is skipped by its length. A length past the
           // end of the message is a bad client.
-          MSG_ReadShort(); // id
-          const length = MSG_ReadShort() & 0xffff;
+          msgReadShort(); // id
+          const length = msgReadShort() & 0xffff;
           if (
-            msg_state.msg_badread ||
-            msg_state.msg_readcount + length > msg_state.net_message.cursize
+            msgState.msgBadRead ||
+            msgState.msgReadCount + length > msgState.net_message.cursize
           ) {
             Sys_Printf("SV_ReadClientMessage: bad clc_icaro_ext\n");
             return false;
           }
           for (let i = 0; i < length; i++) {
-            MSG_ReadByte();
+            msgReadByte();
           }
           break;
         }
 
         case clc_stringcmd:
-          SV_ExecuteUserCommand(client, MSG_ReadString(), false);
+          SV_ExecuteUserCommand(client, msgReadString(), false);
           break;
 
         case clc_disconnect:
@@ -1184,9 +1184,9 @@ export function SV_PlayerTickOrigin(client: client_t): Vec3Read {
   const out = client.tick_origin;
   if (client.tick_origin_time === sv.time) return out;
   client.tick_origin_time = sv.time;
-  VectorMA(ent.v.origin, age, v, _tickEnd);
+  vectorMA(ent.v.origin, age, v, _tickEnd);
   if (ent.v.movetype === MOVETYPE_NOCLIP) {
-    VectorCopy(_tickEnd, out);
+    vectorCopy(_tickEnd, out);
     return out;
   }
   const trace = SV_MoveInto(
@@ -1198,6 +1198,6 @@ export function SV_PlayerTickOrigin(client: client_t): Vec3Read {
     ent,
     _tickTrace,
   );
-  VectorCopy(trace.allsolid ? ent.v.origin : trace.endpos, out);
+  vectorCopy(trace.allsolid ? ent.v.origin : trace.endpos, out);
   return out;
 }

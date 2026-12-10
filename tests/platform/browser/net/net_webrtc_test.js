@@ -1,6 +1,6 @@
 import { assert, assertEqual } from "../../../support/assert.js";
 import { freeSocketCount } from "../../../support/net_sockets.js";
-import { msg_state } from "../../../../src/core/common/msg_state.ts";
+import { msgState } from "../../../../src/core/common/msg_state.ts";
 // WebRTC driver tests (src/platform/browser/net/net_webrtc.ts): a joiner and a
 // host, both roles of
 // the one driver in this process, connected through in-memory peer
@@ -1465,7 +1465,7 @@ Deno.test("RTC: a guest whose map download is slow, and whose first rejoin fails
     demonum: cls.demonum,
     data: cls.message.data,
     maxsize: cls.message.maxsize,
-    commonMessage: msg_state.net_message,
+    commonMessage: msgState.net_message,
     readFile: Deno.readFile,
   };
 
@@ -1515,18 +1515,18 @@ Deno.test("RTC: a guest whose map download is slow, and whose first rejoin fails
     cls.netcon = sock;
     cls.signon = 0;
     cls.demonum = -1;
-    common.SZ_Alloc(cls.message, 1024);
+    common.szAlloc(cls.message, 1024);
     COM_SetLooseFileBasePath("__slow_rejoin_base/");
-    msg_state.net_message = net_message;
-    common.SZ_Clear(net_message);
-    common.MSG_WriteByte(net_message, svc_serverinfo);
-    common.MSG_WriteLong(net_message, PROTOCOL_VERSION);
-    common.MSG_WriteByte(net_message, 4);
-    common.MSG_WriteByte(net_message, 1);
-    common.MSG_WriteString(net_message, "Slow map");
-    common.MSG_WriteString(net_message, MAP);
-    common.MSG_WriteByte(net_message, 0);
-    common.MSG_WriteByte(net_message, 0);
+    msgState.net_message = net_message;
+    common.szClear(net_message);
+    common.msgWriteByte(net_message, svc_serverinfo);
+    common.msgWriteLong(net_message, PROTOCOL_VERSION);
+    common.msgWriteByte(net_message, 4);
+    common.msgWriteByte(net_message, 1);
+    common.msgWriteString(net_message, "Slow map");
+    common.msgWriteString(net_message, MAP);
+    common.msgWriteByte(net_message, 0);
+    common.msgWriteByte(net_message, 0);
 
     FakeRTCPeerConnection.neverLink = 1;
     FakeRTCPeerConnection.instances.length = 0;
@@ -1595,7 +1595,7 @@ Deno.test("RTC: a guest whose map download is slow, and whose first rejoin fails
     FakeRTCPeerConnection.neverLink = 0;
     Deno.readFile = saved.readFile;
     COM_SetLooseFileBasePaths(basePaths);
-    msg_state.net_message = saved.commonMessage;
+    msgState.net_message = saved.commonMessage;
     cls.state = saved.state;
     cls.netcon = saved.netcon;
     cls.signon = saved.signon;

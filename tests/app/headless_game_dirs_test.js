@@ -27,9 +27,9 @@ import {
 import { host_state } from "../../src/core/host/host_state.ts";
 import { qcvm } from "../../src/core/progs/progs_state.ts";
 import {
-  CRC_Init,
-  CRC_ProcessByte,
-  CRC_Value,
+  crcInit,
+  crcProcessByte,
+  crcValue,
 } from "../../src/core/common/crc.ts";
 import { TD_BasePakBytes } from "../support/test_data.js";
 
@@ -264,7 +264,7 @@ Deno.test("headless game dirs: the server ran the -game directory's loose progs.
   );
   assert(
     qcvm.pr_crc ===
-      CRC_Value(FIXTURE_PROGS.reduce(CRC_ProcessByte, CRC_Init())),
+      crcValue(FIXTURE_PROGS.reduce(crcProcessByte, crcInit())),
     "the server loaded another progs.dat",
   );
 });

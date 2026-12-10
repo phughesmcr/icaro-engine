@@ -5,32 +5,32 @@
 
 import { SV_BroadcastPrintf } from "./sv_send.ts";
 import {
-  Con_Warning,
   conDPrintf,
   conPrintf,
-  MSG_WriteAngle,
-  MSG_WriteByte,
-  MSG_WriteChar,
-  MSG_WriteCoord,
-  MSG_WriteLong,
-  MSG_WriteShort,
-  MSG_WriteString,
-  type sizebuf_t,
+  conWarning,
+  msgWriteAngle,
+  msgWriteByte,
+  msgWriteChar,
+  msgWriteCoord,
+  msgWriteLong,
+  msgWriteShort,
+  msgWriteString,
+  type SizeBuf,
 } from "../common/common.ts";
-import { LOC_GetString } from "../common/loc.ts";
+import { locGetString } from "../common/loc.ts";
 import {
   anglemod,
-  AngleVectors,
-  DotProduct,
-  Length,
+  angleVectors,
+  dotProduct,
   M_PI,
-  vec3_origin,
-  VectorAdd,
-  VectorCopy,
-  VectorMA,
-  VectorNormalize,
-  VectorScale,
-  VectorSubtract,
+  vec3Origin,
+  vectorAdd,
+  vectorCopy,
+  vectorLength,
+  vectorMA,
+  vectorNormalize,
+  vectorScale,
+  vectorSubtract,
 } from "../common/mathlib.ts";
 import {
   ENTALPHA_ZERO,
@@ -308,14 +308,14 @@ function PF_makevectors(): void {
   const forward = globals.v_forward;
   const right = globals.v_right;
   const up = globals.v_up;
-  AngleVectors(ang, forward, right, up);
+  angleVectors(ang, forward, right, up);
 }
 
 /** setorigin (entity, origin) */
 function PF_setorigin(): void {
   const e = G_EDICT(OFS_PARM0);
   const org = G_VECTOR(OFS_PARM1);
-  VectorCopy(org, e.v.origin);
+  vectorCopy(org, e.v.origin);
   SV_LinkEdict(e, false);
 }
 
@@ -335,9 +335,9 @@ function PF_setsize(): void {
     }
   }
 
-  VectorCopy(min, e.v.mins);
-  VectorCopy(max, e.v.maxs);
-  VectorSubtract(max, min, e.v.size);
+  vectorCopy(min, e.v.mins);
+  vectorCopy(max, e.v.maxs);
+  vectorSubtract(max, min, e.v.size);
 
   SV_LinkEdict(e, false);
 }
@@ -375,13 +375,13 @@ function PF_setmodel(): void {
   if (mod !== null) {
     const mins = mod.type === mod_brush ? mod.clipmins : mod.mins;
     const maxs = mod.type === mod_brush ? mod.clipmaxs : mod.maxs;
-    VectorCopy(mins, e.v.mins);
-    VectorCopy(maxs, e.v.maxs);
-    VectorSubtract(maxs, mins, e.v.size);
+    vectorCopy(mins, e.v.mins);
+    vectorCopy(maxs, e.v.maxs);
+    vectorSubtract(maxs, mins, e.v.size);
   } else {
-    VectorCopy(vec3_origin, e.v.mins);
-    VectorCopy(vec3_origin, e.v.maxs);
-    VectorCopy(vec3_origin, e.v.size);
+    vectorCopy(vec3Origin, e.v.mins);
+    vectorCopy(vec3Origin, e.v.maxs);
+    vectorCopy(vec3Origin, e.v.size);
   }
 
   SV_LinkEdict(e, false);
@@ -413,8 +413,8 @@ function PF_sprint(): void {
 
   const client = svs.clients[entnum - 1];
   if (client) {
-    MSG_WriteByte(client.message, svc_print);
-    MSG_WriteString(client.message, s);
+    msgWriteByte(client.message, svc_print);
+    msgWriteString(client.message, s);
   }
 }
 
@@ -434,8 +434,8 @@ function PF_centerprint(): void {
 
   const client = svs.clients[entnum - 1];
   if (client) {
-    MSG_WriteByte(client.message, svc_centerprint);
-    MSG_WriteString(client.message, s);
+    msgWriteByte(client.message, svc_centerprint);
+    msgWriteString(client.message, s);
   }
 }
 
@@ -451,14 +451,14 @@ function sendWeather(type: number): void {
   // 43: more than the message takes
   const { datagram } = SV_Server();
   if (count < 1 || datagram.cursize > datagram.maxsize - 43) return;
-  MSG_WriteByte(datagram, svc_temp_entity);
-  MSG_WriteByte(datagram, type);
+  msgWriteByte(datagram, svc_temp_entity);
+  msgWriteByte(datagram, type);
   for (let parm = OFS_PARM0; parm <= OFS_PARM2; parm += 3) {
     const v = G_VECTOR(parm);
-    for (let i = 0; i < 3; i++) MSG_WriteCoord(datagram, v[i]);
+    for (let i = 0; i < 3; i++) msgWriteCoord(datagram, v[i]);
   }
-  MSG_WriteShort(datagram, count | 0);
-  MSG_WriteByte(datagram, G_FLOAT(OFS_PARM4) | 0);
+  msgWriteShort(datagram, count | 0);
+  msgWriteByte(datagram, G_FLOAT(OFS_PARM4) | 0);
 }
 
 /** te_particlerain = #409 */
@@ -481,7 +481,7 @@ function PF_particle(): void {
 }
 
 /** sv.signon, the buffer being filled; SV_SpawnServer makes the first one */
-function PF_Signon(): sizebuf_t {
+function PF_Signon(): SizeBuf {
   const signon = SV_Server().signon;
   if (signon === null) throw new Error("PF_Signon: no map loaded");
   return signon;
@@ -513,14 +513,14 @@ function PF_ambientsound(): void {
 
   // write it to the signon buffer
   const signon = PF_Signon();
-  MSG_WriteByte(signon, svc_spawnstaticsound2);
+  msgWriteByte(signon, svc_spawnstaticsound2);
   for (let i = 0; i < 3; i++) {
-    MSG_WriteCoord(signon, pos[i]);
+    msgWriteCoord(signon, pos[i]);
   }
 
-  MSG_WriteShort(signon, soundnum); // C: a byte
-  MSG_WriteByte(signon, (vol * 255) | 0);
-  MSG_WriteByte(signon, (attenuation * 64) | 0);
+  msgWriteShort(signon, soundnum); // C: a byte
+  msgWriteByte(signon, (vol * 255) | 0);
+  msgWriteByte(signon, (attenuation * 64) | 0);
 }
 
 /**
@@ -596,8 +596,8 @@ function PF_traceline(): void {
   // (sv_antilag.ts)
   const trace = SV_AntilagMoveInto(
     v1,
-    vec3_origin,
-    vec3_origin,
+    vec3Origin,
+    vec3Origin,
     v2,
     nomonsters,
     ent,
@@ -613,8 +613,8 @@ function PR_SetTraceGlobals(trace: trace_t): void {
   globals.trace_allsolid = trace.allsolid ? 1 : 0;
   globals.trace_startsolid = trace.startsolid ? 1 : 0;
   globals.trace_fraction = trace.fraction;
-  VectorCopy(trace.endpos, globals.trace_endpos);
-  VectorCopy(trace.plane.normal, globals.trace_plane_normal);
+  vectorCopy(trace.endpos, globals.trace_endpos);
+  vectorCopy(trace.plane.normal, globals.trace_plane_normal);
   globals.trace_plane_dist = trace.plane.dist;
   if (trace.ent != null) {
     globals.trace_ent = EDICT_TO_PROG(trace.ent);
@@ -637,7 +637,7 @@ function PR_SetTraceGlobals(trace: trace_t): void {
 function PF_tracetoss(): void {
   const ent = G_EDICT(OFS_PARM0);
   if (ent === PR_Edicts()[0]) {
-    Con_Warning("tracetoss: can not use world entity\n");
+    conWarning("tracetoss: can not use world entity\n");
   }
   const ignore = G_EDICT(OFS_PARM1);
 
@@ -654,15 +654,15 @@ function PF_tracetoss(): void {
   let trace!: trace_t;
   for (let i = 0; i < 200; i++) {
     velocity[2] -= gravity;
-    VectorScale(velocity, 0.05, move);
-    VectorAdd(origin, move, end);
+    vectorScale(velocity, 0.05, move);
+    vectorAdd(origin, move, end);
     trace = SV_Move(origin, ent.v.mins, ent.v.maxs, end, MOVE_NORMAL, ent);
-    VectorCopy(trace.endpos, origin);
+    vectorCopy(trace.endpos, origin);
     if (trace.fraction < 1 && trace.ent !== null && trace.ent !== ignore) break;
 
     const speed = Math.hypot(velocity[0], velocity[1], velocity[2]);
     if (speed > sv_maxvelocity.value) {
-      VectorScale(velocity, sv_maxvelocity.value / speed, velocity);
+      vectorScale(velocity, sv_maxvelocity.value / speed, velocity);
     }
   }
 
@@ -797,7 +797,7 @@ function PF_newcheckclient(check: number): number {
   const worldmodel = SV_Server().worldmodel;
   if (worldmodel !== null) {
     const org = newcheck_org;
-    VectorAdd(ent.v.origin, ent.v.view_ofs, org);
+    vectorAdd(ent.v.origin, ent.v.view_ofs, org);
     const leaf = Mod_PointInLeaf(org, worldmodel);
     const pvs = Mod_LeafPVS(leaf, worldmodel);
     const numBytes = (worldmodel.numleafs + 7) >> 3;
@@ -832,7 +832,7 @@ function PF_checkclient(): void {
   if (sv.worldmodel !== null && checkpvs) {
     const self = PR_BuiltinEdict(PR_GlobalStruct().self);
     const view = checkclient_view;
-    VectorAdd(self.v.origin, self.v.view_ofs, view);
+    vectorAdd(self.v.origin, self.v.view_ofs, view);
     // get leaf index: leaf._leafIndex is set during BSP load
     const l = PF_LeafIndexForPoint(view, sv.worldmodel, self.index) -
       1;
@@ -860,8 +860,8 @@ function PF_stuffcmd(): void {
   const str = G_STRING(OFS_PARM1);
   const client = svs.clients[entnum - 1];
   if (client) {
-    MSG_WriteByte(client.message, svc_stufftext);
-    MSG_WriteString(client.message, str);
+    msgWriteByte(client.message, svc_stufftext);
+    msgWriteString(client.message, str);
   }
 }
 
@@ -890,7 +890,7 @@ function PF_findradius(): void {
       eorg[j] = org[j] -
         (ent.v.origin[j] + (ent.v.mins[j] + ent.v.maxs[j]) * 0.5);
     }
-    if (Length(eorg) > rad) {
+    if (vectorLength(eorg) > rad) {
       continue;
     }
 
@@ -1006,7 +1006,7 @@ function PF_precache_model(): void {
         // Quakespasm-Spiked: only the world (model 1) has to load
         SV_Server().models[i] = Mod_ForName(s, i === 1);
         if (SV_Server().models[i] === null) {
-          Con_Warning("Mod_LoadModel: " + s + " not found\n");
+          conWarning("Mod_LoadModel: " + s + " not found\n");
         }
         return;
       }
@@ -1062,7 +1062,7 @@ function PF_droptofloor(): void {
   const ent = PR_BuiltinEdict(PR_GlobalStruct().self);
 
   const end = droptofloor_end;
-  VectorCopy(ent.v.origin, end);
+  vectorCopy(ent.v.origin, end);
   end[2] -= 256;
 
   const trace = SV_Move(
@@ -1077,7 +1077,7 @@ function PF_droptofloor(): void {
   if (trace.fraction === 1 || trace.allsolid) {
     G_FLOAT_SET(OFS_RETURN, 0);
   } else {
-    VectorCopy(trace.endpos, ent.v.origin);
+    vectorCopy(trace.endpos, ent.v.origin);
     SV_LinkEdict(ent, false);
     ent.v.flags = (ent.v.flags | 0) | FL_ONGROUND;
     // the trace hit something (fraction < 1), so it has an ent; C reads it
@@ -1113,9 +1113,9 @@ function PF_lightstyle(): void {
     const client = svs.clients[j];
     if (!client) continue;
     if (client.active || client.spawned) {
-      MSG_WriteChar(client.message, svc_lightstyle);
-      MSG_WriteChar(client.message, style);
-      MSG_WriteString(client.message, val);
+      msgWriteChar(client.message, svc_lightstyle);
+      msgWriteChar(client.message, style);
+      msgWriteString(client.message, val);
     }
   }
 }
@@ -1165,19 +1165,19 @@ function PF_aim(): void {
   const end = aim_end;
   const bestdir = aim_bestdir;
 
-  VectorCopy(ent.v.origin, start);
+  vectorCopy(ent.v.origin, start);
   start[2] += 20;
 
   // try sending a trace straight
   const globals = PR_GlobalStruct();
-  VectorCopy(globals.v_forward, dir);
-  VectorMA(start, 2048, dir, end);
+  vectorCopy(globals.v_forward, dir);
+  vectorMA(start, 2048, dir, end);
   // Not in C: a player's aim, like its traceline, finds the others where its
   // frame drew them (sv_antilag.ts)
   const tr = SV_AntilagMoveInto(
     start,
-    vec3_origin,
-    vec3_origin,
+    vec3Origin,
+    vec3Origin,
     end,
     MOVE_NORMAL,
     ent,
@@ -1188,12 +1188,12 @@ function PF_aim(): void {
     (teamplayValue === 0 || ent.v.team <= 0 || ent.v.team !== tr.ent.v.team)
   ) {
     const ret = G_VECTOR(OFS_RETURN);
-    VectorCopy(globals.v_forward, ret);
+    vectorCopy(globals.v_forward, ret);
     return;
   }
 
   // try all possible entities
-  VectorCopy(dir, bestdir);
+  vectorCopy(dir, bestdir);
   let bestdist = sv_aim.value;
   let bestent = null;
 
@@ -1213,16 +1213,16 @@ function PF_aim(): void {
     for (let j = 0; j < 3; j++) {
       end[j] = origin[j] + 0.5 * (check.v.mins[j] + check.v.maxs[j]);
     }
-    VectorSubtract(end, start, dir);
-    VectorNormalize(dir);
-    const dist = DotProduct(dir, globals.v_forward);
+    vectorSubtract(end, start, dir);
+    vectorNormalize(dir);
+    const dist = dotProduct(dir, globals.v_forward);
     if (dist < bestdist) {
       continue; // too far to turn
     }
     const tr2 = SV_AntilagMoveInto(
       start,
-      vec3_origin,
-      vec3_origin,
+      vec3Origin,
+      vec3Origin,
       end,
       MOVE_NORMAL,
       ent,
@@ -1237,14 +1237,14 @@ function PF_aim(): void {
 
   const ret = G_VECTOR(OFS_RETURN);
   if (bestent != null) {
-    VectorSubtract(SV_AntilagOrigin(bestent, ent), ent.v.origin, dir);
-    const dist = DotProduct(dir, globals.v_forward);
-    VectorScale(globals.v_forward, dist, end);
+    vectorSubtract(SV_AntilagOrigin(bestent, ent), ent.v.origin, dir);
+    const dist = dotProduct(dir, globals.v_forward);
+    vectorScale(globals.v_forward, dist, end);
     end[2] = dir[2];
-    VectorNormalize(end);
-    VectorCopy(end, ret);
+    vectorNormalize(end);
+    vectorCopy(end, ret);
   } else {
-    VectorCopy(bestdir, ret);
+    vectorCopy(bestdir, ret);
   }
 }
 
@@ -1290,7 +1290,7 @@ const MSG_ONE = 1; // reliable to one (msg_entity)
 const MSG_ALL = 2; // reliable to all
 const MSG_INIT = 3; // write to the init string
 
-function WriteDest(): sizebuf_t | null {
+function WriteDest(): SizeBuf | null {
   const dest = G_FLOAT(OFS_PARM0) | 0;
 
   switch (dest) {
@@ -1320,43 +1320,43 @@ function WriteDest(): sizebuf_t | null {
 
 function PF_WriteByte(): void {
   const dest = WriteDest();
-  if (dest) MSG_WriteByte(dest, G_FLOAT(OFS_PARM1) | 0);
+  if (dest) msgWriteByte(dest, G_FLOAT(OFS_PARM1) | 0);
 }
 
 function PF_WriteChar(): void {
   const dest = WriteDest();
-  if (dest) MSG_WriteChar(dest, G_FLOAT(OFS_PARM1) | 0);
+  if (dest) msgWriteChar(dest, G_FLOAT(OFS_PARM1) | 0);
 }
 
 function PF_WriteShort(): void {
   const dest = WriteDest();
-  if (dest) MSG_WriteShort(dest, G_FLOAT(OFS_PARM1) | 0);
+  if (dest) msgWriteShort(dest, G_FLOAT(OFS_PARM1) | 0);
 }
 
 function PF_WriteLong(): void {
   const dest = WriteDest();
-  if (dest) MSG_WriteLong(dest, G_FLOAT(OFS_PARM1) | 0);
+  if (dest) msgWriteLong(dest, G_FLOAT(OFS_PARM1) | 0);
 }
 
 function PF_WriteCoord(): void {
   const dest = WriteDest();
-  if (dest) MSG_WriteCoord(dest, G_FLOAT(OFS_PARM1));
+  if (dest) msgWriteCoord(dest, G_FLOAT(OFS_PARM1));
 }
 
 function PF_WriteAngle(): void {
   const dest = WriteDest();
-  if (dest) MSG_WriteAngle(dest, G_FLOAT(OFS_PARM1));
+  if (dest) msgWriteAngle(dest, G_FLOAT(OFS_PARM1));
 }
 
 function PF_WriteString(): void {
   const dest = WriteDest();
   // Ironwail localizes this too: svc_finale "$qc_finale_end"
-  if (dest) MSG_WriteString(dest, LOC_GetString(G_STRING(OFS_PARM1)));
+  if (dest) msgWriteString(dest, locGetString(G_STRING(OFS_PARM1)));
 }
 
 function PF_WriteEntity(): void {
   const dest = WriteDest();
-  if (dest) MSG_WriteShort(dest, NUM_FOR_EDICT(G_EDICT(OFS_PARM1)));
+  if (dest) msgWriteShort(dest, NUM_FOR_EDICT(G_EDICT(OFS_PARM1)));
 }
 
 function PF_makestatic(): void {
@@ -1374,17 +1374,17 @@ function PF_makestatic(): void {
   SV_ReserveSignonSpace(1 + 1 + 2 + 2 + 2 + 3 * (4 + 1) + 1);
 
   const signon = PF_Signon();
-  MSG_WriteByte(signon, svc_spawnstatic2);
-  MSG_WriteByte(signon, ICARO_BASELINE_BITS);
-  MSG_WriteShort(signon, ent.v.modelindex | 0);
-  MSG_WriteShort(signon, ent.v.frame | 0);
-  MSG_WriteByte(signon, ent.v.colormap | 0);
-  MSG_WriteByte(signon, ent.v.skin | 0);
+  msgWriteByte(signon, svc_spawnstatic2);
+  msgWriteByte(signon, ICARO_BASELINE_BITS);
+  msgWriteShort(signon, ent.v.modelindex | 0);
+  msgWriteShort(signon, ent.v.frame | 0);
+  msgWriteByte(signon, ent.v.colormap | 0);
+  msgWriteByte(signon, ent.v.skin | 0);
   for (let i = 0; i < 3; i++) {
-    MSG_WriteCoord(signon, ent.v.origin[i]);
-    MSG_WriteAngle(signon, ent.v.angles[i]);
+    msgWriteCoord(signon, ent.v.origin[i]);
+    msgWriteAngle(signon, ent.v.angles[i]);
   }
-  MSG_WriteByte(signon, ent.alpha); //johnfitz -- alpha
+  msgWriteByte(signon, ent.alpha); //johnfitz -- alpha
   SV_WriteStaticScale(ent); // QuakeSpasm B_SCALE, as an Icaro extension
   SV_WriteStaticEffects(ent);
 
@@ -1719,9 +1719,9 @@ function PF_setcolors(): void {
   G_EDICT(OFS_PARM0).v.team = (colors & 15) + 1;
 
   const datagram = SV_Server().reliable_datagram;
-  MSG_WriteByte(datagram, svc_updatecolors);
-  MSG_WriteByte(datagram, i);
-  MSG_WriteByte(datagram, colors);
+  msgWriteByte(datagram, svc_updatecolors);
+  msgWriteByte(datagram, i);
+  msgWriteByte(datagram, colors);
 }
 
 // Builtin dispatch table

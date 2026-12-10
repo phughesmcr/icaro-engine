@@ -9,7 +9,7 @@
  * @module
  */
 
-import { Q_atof } from "../common/parse.ts";
+import { qAtof } from "../common/parse.ts";
 import type { CmdAddCommand } from "./cmd_state.ts";
 import type { Cvar, CvarSource } from "./cvar_registry.ts";
 
@@ -126,7 +126,7 @@ function cvarIncF(ops: CvarCommandOps): void {
     const name = ops.argv(1);
     ops.setValue(
       name,
-      ops.variableValue(name) + Q_atof(ops.argv(2)),
+      ops.variableValue(name) + qAtof(ops.argv(2)),
       ops.textSource(),
     );
   } else {

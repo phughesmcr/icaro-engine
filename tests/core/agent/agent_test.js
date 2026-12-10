@@ -319,7 +319,7 @@ Deno.test("agent: entities are listed nearest first with the yaw that faces them
     maxs: new Float32Array([16, 16, 40]),
   });
   const ent = (mdl, x, y, z) => {
-    const e = new client.entity_t();
+    const e = new client.Entity();
     e.model = mdl === null ? null : model(mdl);
     e.origin.set([x, y, z]);
     e.msgtime = 5;

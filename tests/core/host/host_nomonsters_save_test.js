@@ -23,16 +23,16 @@ function output(fn) {
   return printed.join("");
 }
 
-zone.Memory_Init();
+zone.memoryInit();
 cmd.cbufInit();
 cmd.cmdInit();
 host_cmd.Host_InitCommands(quakeGame);
-common.Con_SetPrintFunctions(() => {}, () => {});
+common.conSetPrintFunctions(() => {}, () => {});
 if (cvar.cvarFindVar("nomonsters") === null) {
   cvar.cvarRegisterVariable(pr_edict.nomonsters);
 }
 
-common.Con_SetPrintFunctions(
+common.conSetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
       args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),

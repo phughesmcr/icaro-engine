@@ -1,7 +1,7 @@
 // .lit coloured lighting, on surfaces and water.
 import { assertEqual } from "../../support/assert.js";
 import { r_state } from "../../../src/render/r_state.ts";
-import { com_args_state } from "../../../src/core/common/com_args_state.ts";
+import { comArgsState } from "../../../src/core/common/com_args_state.ts";
 import * as THREE from "three";
 
 const gl_rsurf = await import("../../../src/render/gl_rsurf.ts");
@@ -182,7 +182,7 @@ function stubFetch(files, log) {
 }
 
 async function withStubFetch(files, fn) {
-  const wasModified = com_args_state.com_modified;
+  const wasModified = comArgsState.comModified;
   const realFetch = globalThis.fetch;
   const log = [];
   COM_SetLazyPakSize(0);
@@ -193,7 +193,7 @@ async function withStubFetch(files, fn) {
     COM_SetLazyPakSize(COM_LAZY_PAK_SIZE);
     COM_SetLooseFileBasePaths(["static/"]);
     globalThis.fetch = realFetch;
-    com_args_state.com_modified = wasModified; // test paks are not the original pak0
+    comArgsState.comModified = wasModified; // test paks are not the original pak0
   }
 }
 

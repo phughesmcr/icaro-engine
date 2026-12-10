@@ -8,7 +8,7 @@ import { server_context } from "../../../src/core/host/server_context.ts";
 import { qcvm } from "../../../src/core/progs/progs_state.ts";
 const common = await import("../../../src/core/common/common.ts");
 const { quakeContent } = await import("../../../src/games/quake/content.ts");
-common.COM_SetContent(quakeContent);
+common.comSetContent(quakeContent);
 const cmd = await import("../../../src/core/console/cmd.ts");
 const cvar = await import("../../../src/core/console/cvar.ts");
 const progs = await import("../../../src/core/progs/progs.ts");
@@ -27,7 +27,7 @@ const { quakeGame } = await import("../../../src/games/quake/game.ts");
 const printed = [];
 const consolejs = await import("../../../src/core/console/console.ts");
 const { TC_BindClientHost } = await import("../../support/client_host_bind.js");
-common.Con_SetPrintFunctions(
+common.conSetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
       args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
@@ -43,7 +43,7 @@ function output(fn) {
 
 cmd.cbufInit();
 cmd.cmdInit();
-zone.Memory_Init();
+zone.memoryInit();
 host_cmd.Host_InitCommands(quakeGame);
 
 Deno.test("sv_gravity, sv_friction and sv_maxspeed are server cvars and announce changes", () => {
@@ -257,7 +257,7 @@ Deno.test("serverprofile prints the average frame time every 1000 frames", () =>
 // one without a pak0.pak.
 
 const pak = await import("../../../src/core/pak/pak.ts");
-const { com_args_state } = await import(
+const { comArgsState } = await import(
   "../../../src/core/common/com_args_state.ts"
 );
 
@@ -281,7 +281,7 @@ function makePak(entries) {
 }
 
 const MAP = 40000; // over ExtraMaps_Init's 32k
-const modified = com_args_state.com_modified;
+const modified = comArgsState.comModified;
 const gamedata = await Deno.makeTempDir();
 for (const dir of ["id1", "mymod/maps", "other", "empty", "music"]) {
   await Deno.mkdir(gamedata + "/" + dir, { recursive: true });
@@ -305,25 +305,25 @@ await Deno.writeFile(gamedata + "/mymod/maps/loose.bsp", new Uint8Array(8));
 await pak.COM_AddPakSequence(gamedata + "/id1/pak0.pak");
 await pak.COM_AddPakSequence(gamedata + "/mymod/pak0.pak");
 pak.COM_SetLooseFileBasePaths([gamedata + "/mymod/", gamedata + "/id1/"]);
-com_args_state.com_modified = modified; // test paks are not id's pak0
+comArgsState.comModified = modified; // test paks are not id's pak0
 
 const run = (text) => output(() => cmd.cmdExecuteString(text, cmd.srcCommand));
 
 /** Runs fn with `-game mymod` on the command line and `registered` set */
 async function withGame(registered, fn) {
-  const argv = com_args_state.com_argv;
-  const oldRegistered = com_args_state.registered;
+  const argv = comArgsState.comArgv;
+  const oldRegistered = comArgsState.registered;
   const switches = [];
-  common.COM_InitArgv(["quake", "-game", "mymod"]);
-  com_args_state.registered = new cvar.Cvar("registered", registered);
-  com_args_state.registered.value = Number(registered);
+  common.comInitArgv(["quake", "-game", "mymod"]);
+  comArgsState.registered = new cvar.Cvar("registered", registered);
+  comArgsState.registered.value = Number(registered);
   host_cmd.Host_SetGameSwitcher((dirs) => switches.push(dirs));
   try {
     await fn(switches);
   } finally {
     host_cmd.Host_SetGameSwitcher(null);
-    com_args_state.registered = oldRegistered;
-    common.COM_InitArgv(argv ?? []);
+    comArgsState.registered = oldRegistered;
+    common.comInitArgv(argv ?? []);
   }
 }
 
@@ -438,7 +438,7 @@ Deno.test("path prints each game directory above its paks, first searched first 
 Deno.test("game with no argument prints the current game (COM_Game_f)", async () => {
   await withGame("1", () => {
     assertEqual(run("game"), '"game" is "mymod"\n', "-game");
-    common.COM_InitArgv(["quake"]);
+    common.comInitArgv(["quake"]);
     assertEqual(run("game"), '"game" is "id1"\n', "no game directory");
   });
 });
@@ -448,10 +448,10 @@ Deno.test("game needs no registered version when the content has none", async ()
     const shareware = "Mods need the registered version.";
     assertEqual(host_cmd.Host_GameSwitchRefusal(), shareware, "Quake's");
     try {
-      common.COM_SetContent({ ...quakeContent, registeredPic: null });
+      common.comSetContent({ ...quakeContent, registeredPic: null });
       assertEqual(host_cmd.Host_GameSwitchRefusal(), null, "no picture");
     } finally {
-      common.COM_SetContent(quakeContent);
+      common.comSetContent(quakeContent);
     }
   });
 });

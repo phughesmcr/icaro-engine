@@ -35,7 +35,7 @@ These rules are for work on the engine. Helping someone make their own game in a
 - `deno task netplay <script>` runs one room on `127.0.0.1` and headless clients with injected latency and loss, and prints what each measured (`tools/netplay/README.md`). Nothing the game or the servers run may import `tools/netplay/`.
 - Benchmark checksums in `tools/bench/` change only when behaviour does.
 - **No DOM at import time**: `src/` modules reached by `server/` or `tests/` must not touch `window`/`document` at import time.
-- **Mission-pack flags** (`rogue`, `hipnotic`, `standard_quake`) are `quake_args_state` fields (`src/games/quake/content.ts`), written only through `COM_InitArgv` (`src/core/common/com_args.ts`). The engine reads `com_args_state.mission_pack` (C's `!standard_quake`). The packs' names and the registered check's picture are a `GameContent` (`game_module.ts`): an entry point, or a test that uses them, calls `COM_SetContent` before `COM_InitArgv`.
+- **Mission-pack flags** (`rogue`, `hipnotic`, `standard_quake`) are `quake_args_state` fields (`src/games/quake/content.ts`), written only through `comInitArgv` (`src/core/common/com_args.ts`). The engine reads `comArgsState.missionPack` (C's `!standard_quake`). The packs' names and the registered check's picture are a `GameContent` (`game_module.ts`): an entry point, or a test that uses them, calls `comSetContent` before `comInitArgv`.
 - **State objects**: when module globals (`export let` + `set_*`) move into an owned state object, its fields take TypeScript names, each citing its C global or field with `@see` (Names, above).
 
 ## Game data

@@ -9,16 +9,16 @@ import { Sys_Error } from "../../platform/sys.ts";
 import { server_context } from "../host/server_context.ts";
 import { conDPrintf } from "../common/common.ts";
 import {
-  ClearLink,
-  InsertLinkBefore,
-  link_t,
-  RemoveLink,
+  clearLink,
+  insertLinkBefore,
+  Link,
+  removeLink,
 } from "../common/link.ts";
 import {
-  BoxOnPlaneSide,
-  VectorAdd,
-  VectorCopy,
-  VectorSubtract,
+  boxOnPlaneSide,
+  vectorAdd,
+  vectorCopy,
+  vectorSubtract,
 } from "../common/mathlib.ts";
 import { FL_ITEM, FL_MONSTER, sv } from "./server.ts";
 import {
@@ -46,7 +46,7 @@ import { EDICT_TO_PROG, PROG_TO_EDICT } from "../progs/progs.ts";
 import { PR_GlobalStruct } from "../progs/progs_state.ts";
 import type { edict_t } from "../progs/progs.ts";
 import type { mleaf_t, mnode_t, model_t } from "../model/mod_types.ts";
-import { vec3_origin } from "../common/mathlib.ts";
+import { vec3Origin } from "../common/mathlib.ts";
 import type { Vec3Read, Vec3Write } from "../common/mathlib.ts";
 
 // Pre-allocated scratch vectors for SV_RecursiveHullCheck (indexed by recursion depth).
@@ -296,7 +296,7 @@ export function SV_HullForEntity(
   if (model !== null && model !== undefined && model.type === 0) { // mod_brush
     // explicit hulls in the BSP model
     const size = hull_size;
-    VectorSubtract(maxs, mins, size);
+    vectorSubtract(maxs, mins, size);
     if (size[0] < 3) {
       hull = model.hulls[0];
     } else if (size[0] <= 32) {
@@ -306,17 +306,17 @@ export function SV_HullForEntity(
     }
 
     // calculate an offset value to center the origin
-    VectorSubtract(hull.clip_mins, mins, offset);
-    VectorAdd(offset, origin, offset);
+    vectorSubtract(hull.clip_mins, mins, offset);
+    vectorAdd(offset, origin, offset);
   } else {
     // create a temp hull from bounding box sizes
     const hullmins = hull_hullmins;
     const hullmaxs = hull_hullmaxs;
-    VectorSubtract(ent.v.mins, maxs, hullmins);
-    VectorSubtract(ent.v.maxs, mins, hullmaxs);
+    vectorSubtract(ent.v.mins, maxs, hullmins);
+    vectorSubtract(ent.v.maxs, mins, hullmaxs);
     hull = SV_HullForBox(hullmins, hullmaxs);
 
-    VectorCopy(origin, offset);
+    vectorCopy(origin, offset);
   }
 
   return hull;
@@ -331,15 +331,15 @@ class areanode_t {
   declare axis: number;
   declare dist: number;
   declare children: (areanode_t | null)[];
-  declare trigger_edicts: link_t;
-  declare solid_edicts: link_t;
+  declare trigger_edicts: Link;
+  declare solid_edicts: Link;
 
   constructor() {
     this.axis = -1; // -1 = leaf node
     this.dist = 0;
     this.children = [null, null];
-    this.trigger_edicts = new link_t();
-    this.solid_edicts = new link_t();
+    this.trigger_edicts = new Link();
+    this.solid_edicts = new Link();
   }
 }
 
@@ -358,8 +358,8 @@ function SV_CreateAreaNode(
   const anode = sv_areanodes[sv_numareanodes];
   sv_numareanodes++;
 
-  ClearLink(anode.trigger_edicts);
-  ClearLink(anode.solid_edicts);
+  clearLink(anode.trigger_edicts);
+  clearLink(anode.solid_edicts);
 
   if (depth === AREA_DEPTH) {
     anode.axis = -1;
@@ -369,7 +369,7 @@ function SV_CreateAreaNode(
   }
 
   const size = new Float32Array(3);
-  VectorSubtract(maxs, mins, size);
+  vectorSubtract(maxs, mins, size);
   if (size[0] > size[1]) {
     anode.axis = 0;
   } else {
@@ -382,10 +382,10 @@ function SV_CreateAreaNode(
   const mins2 = new Float32Array(3);
   const maxs1 = new Float32Array(3);
   const maxs2 = new Float32Array(3);
-  VectorCopy(mins, mins1);
-  VectorCopy(mins, mins2);
-  VectorCopy(maxs, maxs1);
-  VectorCopy(maxs, maxs2);
+  vectorCopy(mins, mins1);
+  vectorCopy(mins, mins2);
+  vectorCopy(maxs, maxs1);
+  vectorCopy(maxs, maxs2);
 
   maxs1[anode.axis] = anode.dist;
   mins2[anode.axis] = anode.dist;
@@ -419,13 +419,13 @@ export function SV_UnlinkEdict(ent: edict_t): void {
   if (!ent.area.prev || ent.area.prev === ent.area) {
     return; // not linked in anywhere
   }
-  RemoveLink(ent.area);
+  removeLink(ent.area);
   ent.area.prev = ent.area;
   ent.area.next = ent.area;
 }
 
-/** link_t with the edict SV_LinkEdict sets on it (EDICT_FROM_AREA) */
-interface area_link_t extends link_t {
+/** Link with the edict SV_LinkEdict sets on it (EDICT_FROM_AREA) */
+interface area_link_t extends Link {
   _owner?: edict_t;
 }
 
@@ -676,7 +676,7 @@ export function SV_LeafTree(model: model_t): leaftree_t | null {
 }
 
 // SV_FindTouchedLeafs( ent, sv.worldmodel.nodes[ 0 ] ) over the flat tree.
-// node is a node number from SV_LeafTree; BoxOnPlaneSide is open coded.
+// node is a node number from SV_LeafTree; boxOnPlaneSide is open coded.
 export function SV_FindTouchedLeafs_flat(
   ent: edict_t,
   tree: leaftree_t,
@@ -700,7 +700,7 @@ export function SV_FindTouchedLeafs_flat(
     }
   } else {
     // general case: the far corner for dist1 and the near one for dist2
-    // are picked per axis by the sign of the normal, as BoxOnPlaneSide's
+    // are picked per axis by the sign of the normal, as boxOnPlaneSide's
     // signbits cases do
     const s = tree.signbits[node];
     const nx = tree.plane[o], ny = tree.plane[o + 1], nz = tree.plane[o + 2];
@@ -775,7 +775,7 @@ function SV_FindTouchedLeafs_r(
 
   // NODE_MIXED
   const splitplane = (node as mnode_t).plane!;
-  const sides = BoxOnPlaneSide(absmin, absmax, splitplane);
+  const sides = boxOnPlaneSide(absmin, absmax, splitplane);
 
   // recurse down the contacted sides
   if (sides & 1) {
@@ -801,8 +801,8 @@ export function SV_LinkEdict(ent: edict_t, touch_triggers: boolean): void {
   }
 
   // set the abs box
-  VectorAdd(ent.v.origin, ent.v.mins, ent.v.absmin);
-  VectorAdd(ent.v.origin, ent.v.maxs, ent.v.absmax);
+  vectorAdd(ent.v.origin, ent.v.mins, ent.v.absmin);
+  vectorAdd(ent.v.origin, ent.v.maxs, ent.v.absmax);
 
   // to make items easier to pick up and allow them to be grabbed off
   // of shelves, the abs sizes are expanded
@@ -856,9 +856,9 @@ export function SV_LinkEdict(ent: edict_t, touch_triggers: boolean): void {
   // We use _owner on the link to reference back to the edict (EDICT_FROM_AREA)
   (ent.area as area_link_t)._owner = ent;
   if (ent.v.solid === SOLID_TRIGGER || ent.v.solid === SOLID_BSPTRIGGER) {
-    InsertLinkBefore(ent.area, node.trigger_edicts);
+    insertLinkBefore(ent.area, node.trigger_edicts);
   } else {
-    InsertLinkBefore(ent.area, node.solid_edicts);
+    insertLinkBefore(ent.area, node.solid_edicts);
   }
 
   // if touch_triggers, touch all entities at this node and descend for more
@@ -1112,8 +1112,8 @@ export function SV_EntityContents(p: Vec3Read): number | null {
   return entityContentsInNode(
     sv_areanodes[0],
     p,
-    vec3_origin,
-    vec3_origin,
+    vec3Origin,
+    vec3Origin,
     false,
   );
 }
@@ -1307,7 +1307,7 @@ function hull_recursive_check(
       if (!(frac >= 0)) {
         if (frac < 0) {
           trace.fraction = midf;
-          VectorCopy(mid, trace.endpos);
+          vectorCopy(mid, trace.endpos);
           conDPrintf("backup past 0\n");
           return false;
         }
@@ -1315,7 +1315,7 @@ function hull_recursive_check(
         // makes frac NaN, which C's frac < 0 never catches, so the loop ran
         // forever. Stop at the segment's start instead.
         trace.fraction = 0;
-        VectorCopy(p1, trace.endpos);
+        vectorCopy(p1, trace.endpos);
         conDPrintf("nan in traceline\n");
         return false;
       }
@@ -1327,7 +1327,7 @@ function hull_recursive_check(
     }
 
     trace.fraction = midf;
-    VectorCopy(mid, trace.endpos);
+    vectorCopy(mid, trace.endpos);
 
     return false;
   }
@@ -1383,7 +1383,7 @@ export function SV_ClipMoveToEntity(
   trace.inopen = false;
   trace.inwater = false;
   trace.fraction = 1;
-  VectorCopy(end, trace.endpos);
+  vectorCopy(end, trace.endpos);
   trace.plane.normal[0] = 0;
   trace.plane.normal[1] = 0;
   trace.plane.normal[2] = 0;
@@ -1396,15 +1396,15 @@ export function SV_ClipMoveToEntity(
 
   const start_l = clip_start_l;
   const end_l = clip_end_l;
-  VectorSubtract(start, offset, start_l);
-  VectorSubtract(end, offset, end_l);
+  vectorSubtract(start, offset, start_l);
+  vectorSubtract(end, offset, end_l);
 
   // trace a line through the apropriate clipping hull
   SV_RecursiveHullCheck(hull, hull.firstclipnode, 0, 1, start_l, end_l, trace);
 
   // fix trace up by the offset
   if (trace.fraction !== 1) {
-    VectorAdd(trace.endpos, offset, trace.endpos);
+    vectorAdd(trace.endpos, offset, trace.endpos);
   }
 
   // did we clip the move?
@@ -1426,8 +1426,8 @@ function TraceCopy(src: trace_t, dst: trace_t): void {
   dst.inopen = src.inopen;
   dst.inwater = src.inwater;
   dst.fraction = src.fraction;
-  VectorCopy(src.endpos, dst.endpos);
-  VectorCopy(src.plane.normal, dst.plane.normal);
+  vectorCopy(src.endpos, dst.endpos);
+  vectorCopy(src.plane.normal, dst.plane.normal);
   dst.plane.dist = src.plane.dist;
   dst.ent = src.ent;
 }
@@ -1694,8 +1694,8 @@ export function SV_MoveInto(
       clip.maxs2[i] = 15;
     }
   } else {
-    VectorCopy(mins, clip.mins2);
-    VectorCopy(maxs, clip.maxs2);
+    vectorCopy(mins, clip.mins2);
+    vectorCopy(maxs, clip.maxs2);
   }
 
   // create the bounding box of the entire move

@@ -3,7 +3,7 @@ import { assert, assertEqual } from "../../support/assert.js";
 import { openSocket, useSockets } from "../../support/net_sockets.js";
 import {
   MSG_COORD_INT32_8,
-  msg_state,
+  msgState,
 } from "../../../src/core/common/msg_state.ts";
 import { withSound } from "../../support/fake_audio.js";
 
@@ -36,7 +36,7 @@ const { server_context } = await import(
   "../../../src/core/host/server_context.ts"
 );
 const { quakeGame } = await import("../../../src/games/quake/game.ts");
-const { SZ_Alloc } = await import("../../../src/core/common/common.ts");
+const { szAlloc } = await import("../../../src/core/common/common.ts");
 const { COM_SetLooseFileBasePath } = await import(
   "../../../src/core/pak/pak.ts"
 );
@@ -52,7 +52,7 @@ const {
 } = await import("../../../src/games/shared/protocol.ts");
 const client = await import("../../../src/core/client/client.ts");
 
-const { MSG_WriteByte, MSG_WriteLong, MSG_WriteString, SZ_Clear } = common;
+const { msgWriteByte, msgWriteLong, msgWriteString, szClear } = common;
 
 const { svc_achievement, svc_updatestat } = await import(
   "../../../src/games/shared/protocol.ts"
@@ -68,22 +68,22 @@ Deno.test("svc_achievement is read and ignored, and the next message still parse
     maxsize: net.net_message.maxsize,
     cursize: net.net_message.cursize,
   };
-  const savedCommonMessage = msg_state.net_message;
+  const savedCommonMessage = msgState.net_message;
   const savedStat = cl.stats[STAT_TOTALSECRETS];
 
   try {
-    msg_state.net_message = net.net_message; // Host_Init does this
+    msgState.net_message = net.net_message; // Host_Init does this
     net.net_message.data = new Uint8Array(256);
     net.net_message.maxsize = 256;
-    SZ_Clear(net.net_message);
+    szClear(net.net_message);
 
     // multi_trigger on a secret: the achievement, then a stat update
     assertEqual(svc_achievement, 52, "svc_achievement number");
-    MSG_WriteByte(net.net_message, svc_achievement);
-    MSG_WriteString(net.net_message, "ACH_FIND_SECRET");
-    MSG_WriteByte(net.net_message, svc_updatestat);
-    MSG_WriteByte(net.net_message, STAT_TOTALSECRETS);
-    MSG_WriteLong(net.net_message, 7);
+    msgWriteByte(net.net_message, svc_achievement);
+    msgWriteString(net.net_message, "ACH_FIND_SECRET");
+    msgWriteByte(net.net_message, svc_updatestat);
+    msgWriteByte(net.net_message, STAT_TOTALSECRETS);
+    msgWriteLong(net.net_message, 7);
     cl.stats[STAT_TOTALSECRETS] = 0;
 
     CL_ParseServerMessage();
@@ -94,7 +94,7 @@ Deno.test("svc_achievement is read and ignored, and the next message still parse
     net.net_message.data = savedMessage.data;
     net.net_message.maxsize = savedMessage.maxsize;
     net.net_message.cursize = savedMessage.cursize;
-    msg_state.net_message = savedCommonMessage;
+    msgState.net_message = savedCommonMessage;
   }
 });
 
@@ -119,7 +119,7 @@ async function lazyMapCase(write, check) {
     maxsize: net.net_message.maxsize,
     cursize: net.net_message.cursize,
   };
-  const savedCommonMessage = msg_state.net_message;
+  const savedCommonMessage = msgState.net_message;
   const savedClientMessage = {
     data: cls.message.data,
     maxsize: cls.message.maxsize,
@@ -151,13 +151,13 @@ async function lazyMapCase(write, check) {
     cls.signon = 0;
     cls.demonum = -1;
     cls.demoplayback = false;
-    SZ_Alloc(cls.message, 1024); // CL_Init allocates it
+    szAlloc(cls.message, 1024); // CL_Init allocates it
     COM_SetLooseFileBasePath(tempDir + "/");
 
-    msg_state.net_message = net.net_message; // Host_Init does this
+    msgState.net_message = net.net_message; // Host_Init does this
     net.net_message.data = new Uint8Array(1024);
     net.net_message.maxsize = 1024;
-    SZ_Clear(net.net_message);
+    szClear(net.net_message);
     write(net.net_message);
 
     let thrown = null;
@@ -195,11 +195,11 @@ async function lazyMapCase(write, check) {
     cls.demoplayback = saved.demoplayback;
     cls.message.data = savedClientMessage.data;
     cls.message.maxsize = savedClientMessage.maxsize;
-    SZ_Clear(cls.message);
+    szClear(cls.message);
     net.net_message.data = savedMessage.data;
     net.net_message.maxsize = savedMessage.maxsize;
     net.net_message.cursize = savedMessage.cursize;
-    msg_state.net_message = savedCommonMessage;
+    msgState.net_message = savedCommonMessage;
     COM_SetLooseFileBasePath("static/");
     await Deno.remove(tempDir, { recursive: true });
   }
@@ -209,17 +209,17 @@ Deno.test("a missing map drops the connection before it is fetched", async () =>
   // SV_SendServerinfo's layout: the serverinfo, then signon 1 in the same
   // message (here NetQuake 15's, with no hello)
   await lazyMapCase((m) => {
-    MSG_WriteByte(m, svc_serverinfo);
-    MSG_WriteLong(m, PROTOCOL_VERSION);
-    MSG_WriteByte(m, 4);
-    MSG_WriteByte(m, GAME_DEATHMATCH);
-    MSG_WriteString(m, "Lazy test");
-    MSG_WriteString(m, "maps/__lazy_missing.bsp");
-    MSG_WriteString(m, "progs/player.mdl");
-    MSG_WriteByte(m, 0);
-    MSG_WriteByte(m, 0);
-    MSG_WriteByte(m, svc_signonnum);
-    MSG_WriteByte(m, 1);
+    msgWriteByte(m, svc_serverinfo);
+    msgWriteLong(m, PROTOCOL_VERSION);
+    msgWriteByte(m, 4);
+    msgWriteByte(m, GAME_DEATHMATCH);
+    msgWriteString(m, "Lazy test");
+    msgWriteString(m, "maps/__lazy_missing.bsp");
+    msgWriteString(m, "progs/player.mdl");
+    msgWriteByte(m, 0);
+    msgWriteByte(m, 0);
+    msgWriteByte(m, svc_signonnum);
+    msgWriteByte(m, 1);
   }, () => {
     assertEqual(cl.protocol, PROTOCOL_VERSION, "protocol");
     assertEqual(cl.maxclients, 4, "maxclients");
@@ -230,14 +230,14 @@ Deno.test("a missing map drops the connection before it is fetched", async () =>
 Deno.test("a level name keeps 127 characters, as in QuakeSpasm", async () => {
   const name = "x".repeat(140);
   await lazyMapCase((m) => {
-    MSG_WriteByte(m, svc_serverinfo);
-    MSG_WriteLong(m, PROTOCOL_VERSION);
-    MSG_WriteByte(m, 4);
-    MSG_WriteByte(m, GAME_DEATHMATCH);
-    MSG_WriteString(m, name);
-    MSG_WriteString(m, "maps/__lazy_missing.bsp");
-    MSG_WriteByte(m, 0);
-    MSG_WriteByte(m, 0);
+    msgWriteByte(m, svc_serverinfo);
+    msgWriteLong(m, PROTOCOL_VERSION);
+    msgWriteByte(m, 4);
+    msgWriteByte(m, GAME_DEATHMATCH);
+    msgWriteString(m, name);
+    msgWriteString(m, "maps/__lazy_missing.bsp");
+    msgWriteByte(m, 0);
+    msgWriteByte(m, 0);
   }, () => {
     assertEqual(cl.levelname, name.slice(0, 127), "levelname");
   });
@@ -268,7 +268,7 @@ Deno.test("the client reads SV_SendServerinfo's versioned hello", async () => {
     SV_SendServerinfo(client);
 
     await lazyMapCase((m) => {
-      common.SZ_Write(
+      common.szWrite(
         m,
         client.message.data.subarray(0, client.message.cursize),
         client.message.cursize,
@@ -322,11 +322,11 @@ Deno.test("svc_clientdata stops pitch drift during signon", () => {
       maxsize: net.net_message.maxsize,
       cursize: net.net_message.cursize,
     },
-    commonMessage: msg_state.net_message,
+    commonMessage: msgState.net_message,
   };
 
   try {
-    msg_state.net_message = net.net_message;
+    msgState.net_message = net.net_message;
     net.net_message.data = new Uint8Array(64);
     net.net_message.maxsize = 64;
 
@@ -339,7 +339,7 @@ Deno.test("svc_clientdata stops pitch drift during signon", () => {
       // bits 0: items, health, ammo, four ammo counts and the weapon
       net.net_message.cursize = 16;
       net.net_message.data.fill(0);
-      common.MSG_BeginReading();
+      common.msgBeginReading();
 
       CL_ParseClientdata(0);
 
@@ -368,7 +368,7 @@ Deno.test("svc_clientdata stops pitch drift during signon", () => {
     net.net_message.data = saved.message.data;
     net.net_message.maxsize = saved.message.maxsize;
     net.net_message.cursize = saved.message.cursize;
-    msg_state.net_message = saved.commonMessage;
+    msgState.net_message = saved.commonMessage;
   }
 });
 
@@ -376,7 +376,7 @@ const { svc_lightstyle } = await import(
   "../../../src/games/shared/protocol.ts"
 );
 
-const { MSG_WriteShort } = common;
+const { msgWriteShort } = common;
 const { ENTALPHA_ENCODE } = await import(
   "../../../src/core/common/engine_defs.ts"
 );
@@ -404,19 +404,19 @@ function withServerMessage(write, fn) {
     maxsize: net.net_message.maxsize,
     cursize: net.net_message.cursize,
   };
-  const savedCommon = msg_state.net_message;
+  const savedCommon = msgState.net_message;
   try {
-    msg_state.net_message = net.net_message; // Host_Init does this
+    msgState.net_message = net.net_message; // Host_Init does this
     net.net_message.data = new Uint8Array(1024);
     net.net_message.maxsize = 1024;
-    SZ_Clear(net.net_message);
+    szClear(net.net_message);
     write(net.net_message);
     fn();
   } finally {
     net.net_message.data = saved.data;
     net.net_message.maxsize = saved.maxsize;
     net.net_message.cursize = saved.cursize;
-    msg_state.net_message = savedCommon;
+    msgState.net_message = savedCommon;
   }
 }
 
@@ -432,9 +432,9 @@ Deno.test("svc_lightstyle stores a style past 63", () => {
   try {
     withServerMessage(
       (m) => {
-        MSG_WriteByte(m, svc_lightstyle);
-        MSG_WriteByte(m, 255);
-        MSG_WriteString(m, "mz");
+        msgWriteByte(m, svc_lightstyle);
+        msgWriteByte(m, 255);
+        msgWriteString(m, "mz");
       },
       () => CL_ParseServerMessage(),
     );
@@ -452,7 +452,7 @@ Deno.test("a bad svc_updatestat index is a Host_Error", () => {
     // every byte is a stat (MAX_CL_STATS 256), so only a cut message is bad
     withServerMessage(
       (m) => {
-        MSG_WriteByte(m, svc_updatestat);
+        msgWriteByte(m, svc_updatestat);
       },
       () =>
         expectHostError(
@@ -471,7 +471,7 @@ function withServerBytes(protocol, bytes, fn) {
   try {
     assert(CL_SetProtocol(protocol, 0), "unknown protocol");
     withServerMessage(
-      (m) => common.SZ_Write(m, new Uint8Array(bytes), bytes.length),
+      (m) => common.szWrite(m, new Uint8Array(bytes), bytes.length),
       fn,
     );
   } finally {
@@ -520,7 +520,7 @@ Deno.test("a message without svc_clientdata leaves cl.onground alone", () => {
   try {
     cl.onground = true;
     withServerMessage(
-      (m) => MSG_WriteByte(m, 1), // svc_nop
+      (m) => msgWriteByte(m, 1), // svc_nop
       () => CL_ParseServerMessage(),
     );
     assertEqual(cl.onground, true, "onground");
@@ -603,9 +603,9 @@ Deno.test("a bad serverinfo is a Host_Error, not a half-connected client", () =>
   try {
     withServerMessage(
       (m) => {
-        MSG_WriteByte(m, svc_serverinfo);
-        MSG_WriteLong(m, PROTOCOL_VERSION);
-        MSG_WriteByte(m, 0); // maxclients
+        msgWriteByte(m, svc_serverinfo);
+        msgWriteLong(m, PROTOCOL_VERSION);
+        msgWriteByte(m, 0); // maxclients
       },
       () =>
         expectHostError(
@@ -623,16 +623,16 @@ Deno.test("a bad serverinfo is a Host_Error, not a half-connected client", () =>
  * 0, so a client that reads the whole hello stops at "Bad maxclients (0)"
  */
 function writeHello(m, revision, game, required, optional) {
-  MSG_WriteByte(m, svc_serverinfo);
-  MSG_WriteLong(m, PROTOCOL_ICARO);
-  MSG_WriteByte(m, 0); // marker
-  MSG_WriteShort(m, revision);
-  MSG_WriteString(m, game);
-  MSG_WriteByte(m, required.length);
-  for (const word of required) MSG_WriteLong(m, word);
-  MSG_WriteByte(m, optional.length);
-  for (const word of optional) MSG_WriteLong(m, word);
-  MSG_WriteByte(m, 0); // maxclients
+  msgWriteByte(m, svc_serverinfo);
+  msgWriteLong(m, PROTOCOL_ICARO);
+  msgWriteByte(m, 0); // marker
+  msgWriteShort(m, revision);
+  msgWriteString(m, game);
+  msgWriteByte(m, required.length);
+  for (const word of required) msgWriteLong(m, word);
+  msgWriteByte(m, optional.length);
+  for (const word of optional) msgWriteLong(m, word);
+  msgWriteByte(m, 0); // maxclients
 }
 
 /**
@@ -671,8 +671,8 @@ Deno.test("a serverinfo naming FTE protocol extensions is refused, naming them",
   const FTE1 = 0x58455446;
   const FTE2 = 0x32455446;
   const hello = (...longs) => (m) => {
-    MSG_WriteByte(m, svc_serverinfo);
-    for (const long of longs) MSG_WriteLong(m, long);
+    msgWriteByte(m, svc_serverinfo);
+    for (const long of longs) msgWriteLong(m, long);
   };
   expectServerinfoError(
     hello(FTE2, 0x6a),
@@ -731,9 +731,9 @@ Deno.test("a 1015 serverinfo without the hello is revision 0 (an old Icaro demo)
   // the byte after 1015 is maxclients, as the first 1015 builds sent it
   expectServerinfoError(
     (m) => {
-      MSG_WriteByte(m, svc_serverinfo);
-      MSG_WriteLong(m, PROTOCOL_ICARO);
-      MSG_WriteByte(m, 255); // maxclients
+      msgWriteByte(m, svc_serverinfo);
+      msgWriteLong(m, PROTOCOL_ICARO);
+      msgWriteByte(m, 255); // maxclients
     },
     "Bad maxclients (255) from server",
     () => {
@@ -755,11 +755,11 @@ function serverCorpus(fuzz, protocol, flags, defs) {
   const int32 = (flags & defs.PRFL_INT32COORD) !== 0;
   const shortAngle = (flags & defs.PRFL_SHORTANGLE) !== 0;
 
-  const byte = (v) => (m) => MSG_WriteByte(m, v);
-  const short = (v) => (m) => MSG_WriteShort(m, v);
-  const long = (v) => (m) => MSG_WriteLong(m, v);
-  const text = (v) => (m) => MSG_WriteString(m, v);
-  const float = (v) => (m) => common.MSG_WriteFloat(m, v);
+  const byte = (v) => (m) => msgWriteByte(m, v);
+  const short = (v) => (m) => msgWriteShort(m, v);
+  const long = (v) => (m) => msgWriteLong(m, v);
+  const text = (v) => (m) => msgWriteString(m, v);
+  const float = (v) => (m) => common.msgWriteFloat(m, v);
   const coord = icaro ? long(64 * 8) : int32 ? long(64 * 16) : short(64 * 8);
   const coord3 = [coord, coord, coord];
   const angle = shortAngle ? short(8192) : byte(32);
@@ -933,25 +933,25 @@ function fuzzClient() {
  */
 function serverinfo(fuzz, protocol, flags, level, defs) {
   return fuzz.FZ_Bytes((m) => {
-    MSG_WriteByte(m, svc_serverinfo);
-    MSG_WriteLong(m, protocol);
-    if (protocol === defs.PROTOCOL_RMQ) MSG_WriteLong(m, flags);
+    msgWriteByte(m, svc_serverinfo);
+    msgWriteLong(m, protocol);
+    if (protocol === defs.PROTOCOL_RMQ) msgWriteLong(m, flags);
     if (protocol === PROTOCOL_ICARO) {
-      MSG_WriteByte(m, 0); // marker
-      MSG_WriteShort(m, 1); // revision
-      MSG_WriteString(m, "quake");
-      MSG_WriteByte(m, 0); // required words
-      MSG_WriteByte(m, 1); // optional words
-      MSG_WriteLong(m, ICAP_OPT_LERPFINISH);
+      msgWriteByte(m, 0); // marker
+      msgWriteShort(m, 1); // revision
+      msgWriteString(m, "quake");
+      msgWriteByte(m, 0); // required words
+      msgWriteByte(m, 1); // optional words
+      msgWriteLong(m, ICAP_OPT_LERPFINISH);
     }
-    MSG_WriteByte(m, 1); // maxclients
-    MSG_WriteByte(m, 0); // gametype
-    MSG_WriteString(m, "fuzz");
+    msgWriteByte(m, 1); // maxclients
+    msgWriteByte(m, 0); // gametype
+    msgWriteString(m, "fuzz");
     for (const list of [level.model_precache, level.sound_precache]) {
       for (let i = 1; i < 4 && list[i]; i++) {
-        MSG_WriteString(m, list[i].name);
+        msgWriteString(m, list[i].name);
       }
-      MSG_WriteByte(m, 0);
+      msgWriteByte(m, 0);
     }
   });
 }
@@ -968,7 +968,7 @@ async function fuzzServerMessages(protocol, flagList, count) {
   const { SIGNONS } = await import("../../../src/core/client/client.ts");
 
   const quiet = fuzz.FZ_Quiet();
-  const guard = fuzz.FZ_BoundReads(msg_state);
+  const guard = fuzz.FZ_BoundReads(msgState);
   let sock = null;
   let dirty = true;
 
@@ -994,7 +994,7 @@ async function fuzzServerMessages(protocol, flagList, count) {
     cls.netcon = sock;
     cls.signon = SIGNONS;
     cls.demonum = -1;
-    SZ_Clear(cls.message);
+    szClear(cls.message);
   }
 
   const savedDriver = net.net_drivers[net.MAX_NET_DRIVERS - 1];
@@ -1013,8 +1013,8 @@ async function fuzzServerMessages(protocol, flagList, count) {
     guard.reset();
     connect();
     assert(CL_SetProtocol(protocol, flags), "unknown protocol");
-    SZ_Clear(net.net_message);
-    common.SZ_Write(net.net_message, bytes, bytes.length);
+    szClear(net.net_message);
+    common.szWrite(net.net_message, bytes, bytes.length);
     try {
       CL_ParseServerMessage();
     } catch (e) {
@@ -1027,7 +1027,7 @@ async function fuzzServerMessages(protocol, flagList, count) {
   }
 
   try {
-    msg_state.net_message = net.net_message;
+    msgState.net_message = net.net_message;
     for (const flags of flagList) {
       const corpus = serverCorpus(fuzz, protocol, flags, defs);
       // every command has to be one the client reads to the end, or
@@ -1035,12 +1035,12 @@ async function fuzzServerMessages(protocol, flagList, count) {
       for (const bytes of corpus.commands) {
         const error = parse(bytes, flags);
         assertEqual(error, null, "valid command " + bytes);
-        assertEqual(msg_state.msg_readcount, bytes.length, "read " + bytes);
-        assertEqual(msg_state.msg_badread, true, "stopped early " + bytes);
+        assertEqual(msgState.msgReadCount, bytes.length, "read " + bytes);
+        assertEqual(msgState.msgBadRead, true, "stopped early " + bytes);
       }
       const info = serverinfo(fuzz, protocol, flags, level, defs);
       assertEqual(parse(info, flags), null, "valid serverinfo");
-      assertEqual(msg_state.msg_readcount, info.length, "read serverinfo");
+      assertEqual(msgState.msgReadCount, info.length, "read serverinfo");
       dirty = true;
       // the server writes only Icaro, so only its reader has captures; each
       // reader's serverinfo is a third of what it mutates whole
@@ -1104,32 +1104,32 @@ Deno.test("a static sound number past MAX_SOUNDS is skipped, not thrown", () => 
     maxsize: net.net_message.maxsize,
     cursize: net.net_message.cursize,
   };
-  const savedCommonMessage = msg_state.net_message;
-  const savedCoordMode = msg_state.msg_coordmode;
+  const savedCommonMessage = msgState.net_message;
+  const savedCoordMode = msgState.msgCoordMode;
   try {
-    msg_state.net_message = net.net_message;
-    msg_state.msg_coordmode = MSG_COORD_INT32_8;
+    msgState.net_message = net.net_message;
+    msgState.msgCoordMode = MSG_COORD_INT32_8;
     net.net_message.data = new Uint8Array(64);
     net.net_message.maxsize = 64;
     for (const sound_num of [2048, 0xffff]) {
-      SZ_Clear(net.net_message);
-      for (let i = 0; i < 3; i++) MSG_WriteLong(net.net_message, 0);
-      MSG_WriteShort(net.net_message, sound_num);
-      MSG_WriteByte(net.net_message, 255);
-      MSG_WriteByte(net.net_message, 64);
-      MSG_WriteByte(net.net_message, 0x42);
-      common.MSG_BeginReading();
+      szClear(net.net_message);
+      for (let i = 0; i < 3; i++) msgWriteLong(net.net_message, 0);
+      msgWriteShort(net.net_message, sound_num);
+      msgWriteByte(net.net_message, 255);
+      msgWriteByte(net.net_message, 64);
+      msgWriteByte(net.net_message, 0x42);
+      common.msgBeginReading();
       withSound(() => {
         CL_ParseStaticSound(2); // VERSION_FITZ: svc_spawnstaticsound2
       });
-      assertEqual(common.MSG_ReadByte(), 0x42, `after sound ${sound_num}`);
+      assertEqual(common.msgReadByte(), 0x42, `after sound ${sound_num}`);
     }
   } finally {
     net.net_message.data = savedMessage.data;
     net.net_message.maxsize = savedMessage.maxsize;
     net.net_message.cursize = savedMessage.cursize;
-    msg_state.net_message = savedCommonMessage;
-    msg_state.msg_coordmode = savedCoordMode;
+    msgState.net_message = savedCommonMessage;
+    msgState.msgCoordMode = savedCoordMode;
   }
 });
 
@@ -1145,13 +1145,13 @@ Deno.test("svc_updatename and svc_lightstyle keep QuakeSpasm's 31 and 63 charact
     const name = "n".repeat(31);
     const style = "m".repeat(63);
     withServerBytes(PROTOCOL_ICARO, [], () => {
-      SZ_Clear(net.net_message);
-      MSG_WriteByte(net.net_message, svc_updatename);
-      MSG_WriteByte(net.net_message, 0);
-      MSG_WriteString(net.net_message, name + "xyz");
-      MSG_WriteByte(net.net_message, svc_lightstyle);
-      MSG_WriteByte(net.net_message, 5);
-      MSG_WriteString(net.net_message, style + "z".repeat(500));
+      szClear(net.net_message);
+      msgWriteByte(net.net_message, svc_updatename);
+      msgWriteByte(net.net_message, 0);
+      msgWriteString(net.net_message, name + "xyz");
+      msgWriteByte(net.net_message, svc_lightstyle);
+      msgWriteByte(net.net_message, 5);
+      msgWriteString(net.net_message, style + "z".repeat(500));
       CL_ParseServerMessage();
     });
     assertEqual(cl.scores[0].name, name, "name");
@@ -1160,13 +1160,13 @@ Deno.test("svc_updatename and svc_lightstyle keep QuakeSpasm's 31 and 63 charact
 
     // shorter ones are kept whole
     withServerBytes(PROTOCOL_ICARO, [], () => {
-      SZ_Clear(net.net_message);
-      MSG_WriteByte(net.net_message, svc_updatename);
-      MSG_WriteByte(net.net_message, 0);
-      MSG_WriteString(net.net_message, "player");
-      MSG_WriteByte(net.net_message, svc_lightstyle);
-      MSG_WriteByte(net.net_message, 5);
-      MSG_WriteString(net.net_message, "amza");
+      szClear(net.net_message);
+      msgWriteByte(net.net_message, svc_updatename);
+      msgWriteByte(net.net_message, 0);
+      msgWriteString(net.net_message, "player");
+      msgWriteByte(net.net_message, svc_lightstyle);
+      msgWriteByte(net.net_message, 5);
+      msgWriteString(net.net_message, "amza");
       CL_ParseServerMessage();
     });
     assertEqual(cl.scores[0].name, "player", "short name");
@@ -1199,17 +1199,17 @@ const {
 function parsePacket(seq, from, remove = -1) {
   withServerBytes(PROTOCOL_ICARO, [], () => {
     const m = net.net_message;
-    SZ_Clear(m);
-    MSG_WriteByte(m, svc_serversequence);
-    MSG_WriteLong(m, seq);
+    szClear(m);
+    msgWriteByte(m, svc_serversequence);
+    msgWriteLong(m, seq);
     if (from === -1) {
-      MSG_WriteByte(m, svc_packetentities);
+      msgWriteByte(m, svc_packetentities);
     } else {
-      MSG_WriteByte(m, svc_deltapacketentities);
-      MSG_WriteByte(m, from & 255);
+      msgWriteByte(m, svc_deltapacketentities);
+      msgWriteByte(m, from & 255);
     }
-    if (remove !== -1) MSG_WriteShort(m, PE_REMOVE | remove);
-    MSG_WriteShort(m, 0);
+    if (remove !== -1) msgWriteShort(m, PE_REMOVE | remove);
+    msgWriteShort(m, 0);
     CL_ParseServerMessage();
   });
 }

@@ -19,9 +19,9 @@ import { SERVER_OK } from "../../platform/trust.ts";
 import {
   ComParser,
   conPrintf,
-  MSG_ReadByte,
-  MSG_ReadShort,
-  Q_atof,
+  msgReadByte,
+  msgReadShort,
+  qAtof,
 } from "../common/common.ts";
 import { cmdAddCommand, cmdArgc, cmdArgv } from "../console/cmd.ts";
 import { Cvar, cvarRegisterVariable } from "../console/cvar.ts";
@@ -136,11 +136,11 @@ export function Fog_Update(
 
 /** handle an SVC_FOG message from server */
 export function Fog_ParseServerMessage(): void {
-  const density = MSG_ReadByte() / 255.0;
-  const red = MSG_ReadByte() / 255.0;
-  const green = MSG_ReadByte() / 255.0;
-  const blue = MSG_ReadByte() / 255.0;
-  let time = MSG_ReadShort() / 100.0;
+  const density = msgReadByte() / 255.0;
+  const red = msgReadByte() / 255.0;
+  const green = msgReadByte() / 255.0;
+  const blue = msgReadByte() / 255.0;
+  let time = msgReadShort() / 100.0;
   if (time < 0.0) time = 0.0;
 
   Fog_Update(density, red, green, blue, time);
@@ -168,15 +168,15 @@ export function Fog_FogCommand_f(): void {
       conPrintf('   "blue"    is "' + _g(fog_blue) + '"\n');
       return;
     case 2:
-      d = Q_atof(cmdArgv(1));
+      d = qAtof(cmdArgv(1));
       t = 0.0;
       r = fog_red;
       g = fog_green;
       b = fog_blue;
       break;
     case 3: // TEST
-      d = Q_atof(cmdArgv(1));
-      t = Q_atof(cmdArgv(2));
+      d = qAtof(cmdArgv(1));
+      t = qAtof(cmdArgv(2));
       r = fog_red;
       g = fog_green;
       b = fog_blue;
@@ -184,23 +184,23 @@ export function Fog_FogCommand_f(): void {
     case 4:
       d = fog_density;
       t = 0.0;
-      r = Q_atof(cmdArgv(1));
-      g = Q_atof(cmdArgv(2));
-      b = Q_atof(cmdArgv(3));
+      r = qAtof(cmdArgv(1));
+      g = qAtof(cmdArgv(2));
+      b = qAtof(cmdArgv(3));
       break;
     case 5:
-      d = Q_atof(cmdArgv(1));
-      r = Q_atof(cmdArgv(2));
-      g = Q_atof(cmdArgv(3));
-      b = Q_atof(cmdArgv(4));
+      d = qAtof(cmdArgv(1));
+      r = qAtof(cmdArgv(2));
+      g = qAtof(cmdArgv(3));
+      b = qAtof(cmdArgv(4));
       t = 0.0;
       break;
     case 6: // TEST
-      d = Q_atof(cmdArgv(1));
-      r = Q_atof(cmdArgv(2));
-      g = Q_atof(cmdArgv(3));
-      b = Q_atof(cmdArgv(4));
-      t = Q_atof(cmdArgv(5));
+      d = qAtof(cmdArgv(1));
+      r = qAtof(cmdArgv(2));
+      g = qAtof(cmdArgv(3));
+      b = qAtof(cmdArgv(4));
+      t = qAtof(cmdArgv(5));
       break;
   }
 

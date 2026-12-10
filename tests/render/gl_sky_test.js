@@ -18,7 +18,7 @@ import {
   COM_GetLooseFileBasePaths,
   COM_SetLooseFileBasePaths,
 } from "../../src/core/pak/pak.ts";
-import { Con_SetPrintFunctions } from "../../src/core/common/common.ts";
+import { conSetPrintFunctions } from "../../src/core/common/common.ts";
 import { cmdTokenizeString } from "../../src/core/console/cmd.ts";
 import { r_state } from "../../src/render/r_state.ts";
 
@@ -503,7 +503,7 @@ function settle() {
 
 Deno.test("The sky command reports, loads, and retries a box that failed", async () => {
   const printed = [];
-  Con_SetPrintFunctions((fmt) => printed.push(fmt), () => {});
+  conSetPrintFunctions((fmt) => printed.push(fmt), () => {});
   const loosePaths = COM_GetLooseFileBasePaths();
   COM_SetLooseFileBasePaths([]); // the missing faces fail without a disk read
   try {
@@ -533,7 +533,7 @@ Deno.test("The sky command reports, loads, and retries a box that failed", async
     Sky_SkyCommand_f();
     assertEqual(printed.join(""), "usage: sky <skyname>\n", "usage");
   } finally {
-    Con_SetPrintFunctions(null, null);
+    conSetPrintFunctions(null, null);
     COM_SetLooseFileBasePaths(loosePaths);
     Sky_ClearAll();
   }
@@ -548,7 +548,7 @@ Deno.test("a skybox name that could leave gfx/env/ is never fetched", async () =
     read.push(url);
     return Promise.reject(new Deno.errors.NotFound());
   };
-  Con_SetPrintFunctions(() => {}, () => {});
+  conSetPrintFunctions(() => {}, () => {});
   try {
     await Sky_LoadSkyBox("__test_a/a_");
     for (
@@ -582,7 +582,7 @@ Deno.test("a skybox name that could leave gfx/env/ is never fetched", async () =
     );
   } finally {
     Deno.readFile = readFile;
-    Con_SetPrintFunctions(null, null);
+    conSetPrintFunctions(null, null);
     COM_SetLooseFileBasePaths(loosePaths);
     Sky_ClearAll();
   }
@@ -759,7 +759,7 @@ Deno.test("a brush entity's sky faces are drawn in world space", () => {
 // Quakespasm-Spiked gl_sky.c Sky_SkyRoomCommand_f and gl_rmain.c's camera
 Deno.test("skyroom: the worldspawn key, the command and the camera", () => {
   const printed = [];
-  Con_SetPrintFunctions((s) => printed.push(s), () => {});
+  conSetPrintFunctions((s) => printed.push(s), () => {});
   const command = (line) => {
     printed.length = 0;
     cmdTokenizeString(line);
@@ -798,6 +798,6 @@ Deno.test("skyroom: the worldspawn key, the command and the camera", () => {
     Sky_NewMap('{\n"classname" "worldspawn"\n}');
     assertEqual(skyroom.enabled, false, "a new map has none");
   } finally {
-    Con_SetPrintFunctions(() => {}, () => {});
+    conSetPrintFunctions(() => {}, () => {});
   }
 });

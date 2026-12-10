@@ -2,11 +2,7 @@
 // entity fragment functions
 
 import { CONTENTS_SOLID } from "../model/bspfile.ts";
-import {
-  efrag_t,
-  type entity_t,
-  ENTSCALE_DECODE,
-} from "../common/engine_defs.ts";
+import { Efrag, type Entity, ENTSCALE_DECODE } from "../common/engine_defs.ts";
 import type {
   mleaf_t,
   mnode_t,
@@ -17,14 +13,14 @@ import type {
 // ENTITY FRAGMENT FUNCTIONS
 
 let r_pefragtopnode: mnode_t | null = null;
-let lastlink: efrag_t | null = null;
+let lastlink: Efrag | null = null;
 const r_emins = new Float32Array(3);
 const r_emaxs = new Float32Array(3);
 
 /** The parts of the client's cl the efrag code reads and writes */
 export interface EfragClientState {
   readonly worldmodel: model_t | null;
-  free_efrags: efrag_t | null;
+  free_efrags: Efrag | null;
 }
 
 /** The client state, set once by R_Efrag_Init; efrags are skipped until then */
@@ -140,7 +136,7 @@ export function R_ClearLeafEfrags(
 /**
  * Call when removing an object from the world or moving it to another position
  */
-export function R_RemoveEfrags(ent: entity_t): void {
+export function R_RemoveEfrags(ent: Entity): void {
   if (_cl == null) return;
 
   let ef = ent.efrag;
@@ -152,7 +148,7 @@ export function R_RemoveEfrags(ent: entity_t): void {
       if (leaf.efrags === ef) {
         leaf.efrags = ef.leafnext;
       } else {
-        let prev: efrag_t | null = leaf.efrags;
+        let prev: Efrag | null = leaf.efrags;
         while (prev != null && prev.leafnext !== ef) {
           prev = prev.leafnext;
         }
@@ -183,12 +179,12 @@ export function R_RemoveEfrags(ent: entity_t): void {
 // efrags last until the next map, as QuakeSpasm's hunk allocations do.
 const EXTRA_EFRAGS = 128;
 
-function R_GetEfrag(cl: EfragClientState): efrag_t {
+function R_GetEfrag(cl: EfragClientState): Efrag {
   let ef = cl.free_efrags;
   if (ef === null) {
-    ef = new efrag_t();
+    ef = new Efrag();
     for (let i = 1; i < EXTRA_EFRAGS; i++) {
-      const next = new efrag_t();
+      const next = new Efrag();
       next.entnext = ef;
       ef = next;
     }
@@ -201,7 +197,7 @@ function R_GetEfrag(cl: EfragClientState): efrag_t {
 // C's r_addent global is the ent parameter here, and the client state rides along
 function R_SplitEntityOnNode(
   node: mnode_t | mleaf_t | null,
-  ent: entity_t,
+  ent: Entity,
   cl: EfragClientState,
 ): void {
   if (node == null) return;
@@ -259,7 +255,7 @@ function R_SplitEntityOnNode(
   }
 }
 
-export function R_AddEfrags(ent: entity_t): void {
+export function R_AddEfrags(ent: Entity): void {
   const cl = _cl;
   if (cl === null) return;
   // undefined too: a model index past cl.model_precache, as a bad message sends
@@ -291,8 +287,8 @@ export function R_AddEfrags(ent: entity_t): void {
 
 /** Add efrags to the visible entity list */
 export function R_StoreEfrags(
-  ppefrag: efrag_t | null,
-  cl_visedicts: (entity_t | null)[],
+  ppefrag: Efrag | null,
+  cl_visedicts: (Entity | null)[],
   cl_numvisedicts: number,
   MAX_VISEDICTS: number,
   r_framecount: number,

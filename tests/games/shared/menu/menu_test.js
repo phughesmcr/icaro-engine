@@ -2,7 +2,7 @@
 import { assertEqual } from "../../../support/assert.js";
 import { keyState } from "../../../../src/core/keys/key_state.ts";
 import { menu_state } from "../../../../src/games/shared/menu/menu_state.ts";
-import { com_args_state } from "../../../../src/core/common/com_args_state.ts";
+import { comArgsState } from "../../../../src/core/common/com_args_state.ts";
 import {
   TC_BindClient,
   TC_RestoreState,
@@ -87,23 +87,23 @@ Deno.test("customize controls has Ironwail's zoom rows after center view", () =>
 
 Deno.test("the game options menu offers the registered episodes only when registered", async () => {
   const common = await import("../../../../src/core/common/common.ts");
-  common.COM_Init(); // creates the registered cvar
-  const old = com_args_state.registered.value;
+  common.comInit(); // creates the registered cvar
+  const old = comArgsState.registered.value;
   try {
-    com_args_state.registered.value = 0;
+    comArgsState.registered.value = 0;
     assertEqual(
       menu.M_NumEpisodes(),
       2,
       "shareware: Welcome, Doomed Dimension",
     );
-    com_args_state.registered.value = 1;
+    comArgsState.registered.value = 1;
     assertEqual(
       menu.M_NumEpisodes(),
       7,
       "registered adds E2-E4, the end and the id1 DM maps",
     );
   } finally {
-    com_args_state.registered.value = old;
+    comArgsState.registered.value = old;
   }
 });
 
@@ -361,9 +361,9 @@ Deno.test("touch taps on dense menus select first, then act; taps just outside a
 Deno.test("the game options menu offers LibreQuake's levels once it is mounted, only those that exist", async () => {
   const pak = await import("../../../../src/core/pak/pak.ts");
   const common = await import("../../../../src/core/common/common.ts");
-  common.COM_Init();
-  const registered = com_args_state.registered.value;
-  com_args_state.registered.value = 1;
+  common.comInit();
+  const registered = comArgsState.registered.value;
+  comArgsState.registered.value = 1;
   // the virtual maps stay: pak.ts has no way to remove one
   try {
     menu.M_Init();
@@ -405,7 +405,7 @@ Deno.test("the game options menu offers LibreQuake's levels once it is mounted, 
     // the third right wrapped round
     assertEqual(menu.M_StartLevel().name, "lq_e0m1", "the level list wraps");
   } finally {
-    com_args_state.registered.value = registered;
+    comArgsState.registered.value = registered;
   }
 });
 

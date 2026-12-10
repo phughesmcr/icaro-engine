@@ -8,7 +8,7 @@
  * @module
  */
 
-import { CRC_Init, CRC_ProcessByte, CRC_Value } from "../common/crc.ts";
+import { crcInit, crcProcessByte, crcValue } from "../common/crc.ts";
 import {
   ddef_t,
   DEF_SAVEGLOBAL,
@@ -31,7 +31,7 @@ const DFUNCTION_SIZE = 7 * 4 + MAX_PARMS;
 /** A progs file's tables */
 export interface progs_file_t {
   header: dprograms_t;
-  /** CRC_Block of the whole file */
+  /** crcBlock of the whole file */
   crc: number;
   /** a view of the file's bytes */
   strings: Uint8Array;
@@ -45,12 +45,12 @@ export interface progs_file_t {
 
 function PR_FileCRC(fileData: ArrayBuffer): number {
   const bytes = new Uint8Array(fileData);
-  let crc = CRC_Init();
+  let crc = crcInit();
   for (let i = 0; i < bytes.length; i++) {
-    crc = CRC_ProcessByte(crc, bytes[i]);
+    crc = crcProcessByte(crc, bytes[i]);
   }
 
-  return CRC_Value(crc);
+  return crcValue(crc);
 }
 
 export function PR_ParseHeader(fileData: ArrayBuffer): dprograms_t {

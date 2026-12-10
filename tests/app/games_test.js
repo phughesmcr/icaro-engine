@@ -5,11 +5,11 @@
 
 import { assertEqual, assertThrows } from "../support/assert.js";
 import { chooseGame, gameContent } from "../../src/app/games.ts";
-import { Con_SetPrintFunctions } from "../../src/core/common/con_print.ts";
-import { com_args_state } from "../../src/core/common/com_args_state.ts";
+import { conSetPrintFunctions } from "../../src/core/common/con_print.ts";
+import { comArgsState } from "../../src/core/common/com_args_state.ts";
 import {
-  COM_CheckRegistered,
-  COM_SetContent,
+  comCheckRegistered,
+  comSetContent,
 } from "../../src/core/common/common.ts";
 import {
   COM_AddPack,
@@ -19,7 +19,7 @@ import {
 import { BASE_PATH_ID } from "../../src/core/pak/pak_format.ts";
 import { Pak_Write } from "../../tools/formats/pak.js";
 
-COM_SetContent(gameContent);
+comSetContent(gameContent);
 
 /** Mounts a pak whose icaro-module.txt holds text (null: it has none) */
 function mount(text, path_id) {
@@ -38,9 +38,9 @@ Deno.test("content that names no module gets Quake's", () => {
   assertEqual(chooseGame(), "quake", "nothing mounted");
   assertEqual(COM_BaseIsOwnData(), false, "nothing mounted");
   mount(null);
-  com_args_state.com_modified = false; // as id's own pak0
+  comArgsState.comModified = false; // as id's own pak0
   assertEqual(chooseGame(), "quake", "a base without the file");
-  COM_CheckRegistered(); // shareware, unmodified
+  comCheckRegistered(); // shareware, unmodified
 });
 
 Deno.test("a game directory chooses its module but not whether id's check holds", () => {
@@ -48,7 +48,7 @@ Deno.test("a game directory chooses its module but not whether id's check holds"
   assertEqual(chooseGame(), "icaro", "the game");
   assertEqual(COM_BaseIsOwnData(), false, "the base is still id's");
   assertThrows(
-    () => COM_CheckRegistered(),
+    () => comCheckRegistered(),
     /registered version to use modified games/,
     "a modified game on shareware",
   );
@@ -61,7 +61,7 @@ Deno.test("a pak added beside id's pak0 doesn't make the base its own", () => {
 
 Deno.test("the name is the file's first line, in any case, and must be in the table", () => {
   const printed = [];
-  Con_SetPrintFunctions((fmt) => printed.push(fmt), () => {});
+  conSetPrintFunctions((fmt) => printed.push(fmt), () => {});
   for (
     const [text, game] of [
       ["quake", "quake"],

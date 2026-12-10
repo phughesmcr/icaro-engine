@@ -4,14 +4,14 @@
 import { URL_SAFE } from "../platform/trust.ts";
 import * as THREE from "three";
 import {
-  VectorCopy,
-  VectorNormalize,
-  VectorSubtract,
+  vectorCopy,
+  vectorNormalize,
+  vectorSubtract,
 } from "../core/common/mathlib.ts";
 import { r_avertexnormals } from "./anorm_dots.ts";
 import { d_8to24table, isXRActive, XR_SCALE } from "../platform/vid_state.ts";
 import { GL_RegisterTexture } from "./glquake.ts";
-import type { entity_t } from "../core/common/engine_defs.ts";
+import type { Entity } from "../core/common/engine_defs.ts";
 import {
   GL_CreateParticleMaterial,
   GL_SetParticleMaterialSize,
@@ -19,13 +19,13 @@ import {
   GL_SetParticleUnits,
 } from "./gl_materials.ts";
 import type { ParticleNodeMaterial } from "./gl_materials.ts";
-import { COM_CheckParm, conPrintf, Q_atoi } from "../core/common/common.ts";
-import { COM_StripExtension } from "../core/common/path.ts";
+import { comCheckParm, conPrintf, qAtoi } from "../core/common/common.ts";
+import { comStripExtension } from "../core/common/path.ts";
 import { COM_EnsureFile, COM_LoadFileAsString } from "../core/pak/pak.ts";
 import { r_bound } from "../core/draw/r_bind.ts";
 import { PScript_ClearParticles } from "../core/client/part_script.ts";
 import { MAX_PARTICLES, r_state } from "./r_state.ts";
-import { com_args_state } from "../core/common/com_args_state.ts";
+import { comArgsState } from "../core/common/com_args_state.ts";
 
 // MAX_PARTICLES (16384, Ironwail's limit, not id's 2048) is defined in
 // r_state.ts, which sizes r_state.r_numparticles from it.
@@ -206,10 +206,10 @@ function R_InitParticleTexture(): void {
  * is Ironwail's.
  */
 export function R_InitParticles(): void {
-  const i = COM_CheckParm("-particles");
+  const i = comCheckParm("-particles");
 
-  if (i !== 0 && i < com_args_state.com_argc - 1) {
-    r_state.r_numparticles = Q_atoi(com_args_state.com_argv[i + 1]);
+  if (i !== 0 && i < comArgsState.comArgc - 1) {
+    r_state.r_numparticles = qAtoi(comArgsState.comArgv[i + 1]);
     if (r_state.r_numparticles < ABSOLUTE_MIN_PARTICLES) {
       r_state.r_numparticles = ABSOLUTE_MIN_PARTICLES;
     }
@@ -362,7 +362,7 @@ export function R_ReadPointFile_f(): void {
     return;
   }
 
-  const name = COM_StripExtension(r_bound.r_world.worldmodel.name) + ".pts";
+  const name = comStripExtension(r_bound.r_world.worldmodel.name) + ".pts";
   const worldmodel = r_bound.r_world.worldmodel;
 
   COM_EnsureFile(name).then((found) => {
@@ -537,7 +537,7 @@ export function R_LavaSplash(org: Float32Array): void {
       pOrg[p * 3 + 1] = org[1] + dir[1];
       pOrg[p * 3 + 2] = org[2] + (Math.random() * 64 | 0);
 
-      VectorNormalize(dir);
+      vectorNormalize(dir);
       const vel = 50 + (Math.random() * 64 | 0);
       pVel[p * 3] = dir[0] * vel;
       pVel[p * 3 + 1] = dir[1] * vel;
@@ -573,7 +573,7 @@ export function R_TeleportSplash(org: Float32Array): void {
         pOrg[p * 3 + 1] = org[1] + j + (Math.random() * 4 | 0);
         pOrg[p * 3 + 2] = org[2] + k + (Math.random() * 4 | 0);
 
-        VectorNormalize(dir);
+        vectorNormalize(dir);
         const vel = 50 + (Math.random() * 64 | 0);
         pVel[p * 3] = dir[0] * vel;
         pVel[p * 3 + 1] = dir[1] * vel;
@@ -600,9 +600,9 @@ export function R_RocketTrail(
 
   const vec = _rockettrail_vec;
   const s = _rockettrail_s;
-  VectorCopy(start, s);
-  VectorSubtract(end, s, vec);
-  let len = VectorNormalize(vec);
+  vectorCopy(start, s);
+  vectorSubtract(end, s, vec);
+  let len = vectorNormalize(vec);
 
   let dec;
   if (type < 128) {
@@ -708,7 +708,7 @@ let _avelocitiesInitialized = false;
 const _epForward = new Float32Array(3);
 const beamlength = 16;
 
-export function R_EntityParticles(ent: entity_t): void {
+export function R_EntityParticles(ent: Entity): void {
   const cl = r_bound.r_frame;
   if (cl === null) return;
   const time = cl.time;

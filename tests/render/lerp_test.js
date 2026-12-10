@@ -10,7 +10,7 @@ const { R_SetupAliasFrame, R_SetupEntityTransform, lerpdata_t } = await import(
   "../../src/render/gl_mesh.ts"
 );
 const { CL_RelinkEntities } = await import("../../src/core/client/cl_main.ts");
-const { cl, cls, cl_entities, entity_t } = await import(
+const { cl, cls, cl_entities, Entity } = await import(
   "../../src/core/client/client.ts"
 );
 const { sv } = await import("../../src/core/server/server.ts");
@@ -83,7 +83,7 @@ function makeHdr() {
 }
 
 function makeEntity(name = "progs/ogre.mdl") {
-  const e = new entity_t();
+  const e = new Entity();
   e.model = { name, type: mod_alias, flags: 0, extraflags_list: null };
   return e;
 }
@@ -505,16 +505,16 @@ Deno.test("CL_RelinkEntities (NQ) resets the lerp on teleport and removal", () =
       e.msgtime = 1.1;
       e.forcelink = false;
       e.lerpflags = 0;
-      e.msg_origins[1][0] = 0;
-      e.msg_origins[0][0] = 500;
+      e.msgOrigins[1][0] = 0;
+      e.msgOrigins[0][0] = 500;
       CL_RelinkEntities();
       assertEqual(e.lerpflags & LERP_RESETMOVE, LERP_RESETMOVE, "teleport");
       assertNear(e.origin[0], 500, 1e-4, "teleport snaps");
 
       // a MOVETYPE_STEP entity isn't cl_lerped when r_lerpmove will lerp it
       e.lerpflags = LERP_MOVESTEP;
-      e.msg_origins[1][0] = 0;
-      e.msg_origins[0][0] = 8;
+      e.msgOrigins[1][0] = 0;
+      e.msgOrigins[0][0] = 8;
       CL_RelinkEntities();
       assertNear(e.origin[0], 8, 1e-4, "MOVESTEP not cl_lerped");
       e.lerpflags = 0;
@@ -630,10 +630,10 @@ async function lerpFinishRoundTrip(
   );
   const { cl_state } = await import("../../src/core/client/cl_state.ts");
   const common = await import("../../src/core/common/common.ts");
-  const { msg_state } = await import("../../src/core/common/msg_state.ts");
+  const { msgState } = await import("../../src/core/common/msg_state.ts");
   const net = await import("../../src/core/net/net.ts");
   const protocol = await import("../../src/games/shared/protocol.ts");
-  const { packet_entities_t } = await import(
+  const { PacketEntities } = await import(
     "../../src/games/quake/quakedef.ts"
   );
 
@@ -653,7 +653,7 @@ async function lerpFinishRoundTrip(
     msgData: net.net_message.data,
     msgMax: net.net_message.maxsize,
     msgSize: net.net_message.cursize,
-    common: msg_state.net_message,
+    common: msgState.net_message,
     optional: [...cl_icaro.optional],
     protocol: cl.protocol,
     signon: cls.signon,
@@ -749,17 +749,17 @@ async function lerpFinishRoundTrip(
 
     SV_Physics();
 
-    const msg = new common.sizebuf_t();
+    const msg = new common.SizeBuf();
     msg.data = new Uint8Array(4096);
     msg.maxsize = 4096;
-    common.MSG_WriteByte(msg, protocol.svc_time);
-    common.MSG_WriteFloat(msg, sv.time);
-    common.MSG_WriteByte(msg, protocol.svc_serversequence);
-    common.MSG_WriteLong(msg, 1);
+    common.msgWriteByte(msg, protocol.svc_time);
+    common.msgWriteFloat(msg, sv.time);
+    common.msgWriteByte(msg, protocol.svc_serversequence);
+    common.msgWriteLong(msg, 1);
     const client = {
       frames: Array.from(
         { length: 64 },
-        () => ({ entities: new packet_entities_t() }),
+        () => ({ entities: new PacketEntities() }),
       ),
       outgoing_sequence: 1,
       delta_sequence: -1,
@@ -782,7 +782,7 @@ async function lerpFinishRoundTrip(
       flags: 0,
       synctype: 0,
     };
-    msg_state.net_message = net.net_message;
+    msgState.net_message = net.net_message;
     net.net_message.data = new Uint8Array(4096);
     net.net_message.maxsize = 4096;
     CL_SetProtocol(protocol.PROTOCOL_ICARO, 0);
@@ -799,11 +799,11 @@ async function lerpFinishRoundTrip(
       cl.mtime[0] = sv.time - 0.0125;
       cl_icaro.optional.length = 0;
       cl_icaro.optional.push(...optional);
-      common.SZ_Clear(net.net_message);
-      common.SZ_Write(net.net_message, bytes, bytes.length);
+      common.szClear(net.net_message);
+      common.szWrite(net.net_message, bytes, bytes.length);
       CL_ParseServerMessage();
       assertEqual(
-        msg_state.msg_readcount,
+        msgState.msgReadCount,
         bytes.length,
         "the client read the whole message",
       );
@@ -826,7 +826,7 @@ async function lerpFinishRoundTrip(
     net.net_message.data = saved.msgData;
     net.net_message.maxsize = saved.msgMax;
     net.net_message.cursize = saved.msgSize;
-    msg_state.net_message = saved.common;
+    msgState.net_message = saved.common;
     cl_icaro.optional.length = 0;
     cl_icaro.optional.push(...saved.optional);
     cl.protocol = saved.protocol;
@@ -978,7 +978,7 @@ Deno.test("the view weapon blends over the time to the player's lerpfinish", asy
           viewangles: Float32Array.from(r_refdef.viewangles),
         };
         try {
-          const view = cl.viewent = new entity_t();
+          const view = cl.viewent = new Entity();
           // a stale flag, and the reset flags the gun must keep
           view.lerpflags = LERP_FINISH | LERP_RESETANIM2;
           const hdr = makeHdr();

@@ -14,7 +14,7 @@ import {
   Draw_SetClipRect,
   Draw_SetExternals,
 } from "../../core/draw/gl_draw.ts";
-import { COM_SkipPath, COM_StripExtension } from "../../core/common/path.ts";
+import { comSkipPath, comStripExtension } from "../../core/common/path.ts";
 import { scr_viewsize } from "../../core/draw/scr_state.ts";
 import { vid, VID_GetPixelRatio } from "../../platform/vid_state.ts";
 import { INPUT_RegisterPort } from "../../platform/ports/input_port.ts";
@@ -730,7 +730,7 @@ export function Sbar_SoloScoreboard(): void {
     solo_levelname = cl.levelname;
     solo_worldmodel = worldmodel;
     const mapname = worldmodel !== null ?
-      COM_StripExtension(COM_SkipPath(worldmodel.name)) :
+      comStripExtension(comSkipPath(worldmodel.name)) :
       "";
     if (solo_levelname.length > 0) {
       solo_title = Sbar_SanitizeMapDescription(solo_levelname) + " (" +

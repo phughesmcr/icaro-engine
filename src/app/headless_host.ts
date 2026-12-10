@@ -65,10 +65,10 @@
 // The process holds one host: Host_Init can't run twice.
 
 import {
-  COM_GameDirArgs,
   COM_GameDirIsValid,
-  COM_InitArgv,
-  COM_SetContent,
+  comGameDirArgs,
+  comInitArgv,
+  comSetContent,
 } from "../core/common/common.ts";
 import {
   COM_AddGameDirectory,
@@ -393,7 +393,7 @@ export function headless_search_paths(
       throw new Error("headless_init: bad -game directory " + name);
     }
   }
-  const gameDirs = COM_GameDirArgs(argv).map((name) => basedir + "/" + name);
+  const gameDirs = comGameDirArgs(argv).map((name) => basedir + "/" + name);
   for (const dir of opts.game_dirs !== undefined ? opts.game_dirs : []) {
     gameDirs.push(_trimSlash(dir));
   }
@@ -458,14 +458,14 @@ export async function headless_init(
   }
 
   // before the arguments are read: it names the mission packs
-  COM_SetContent(choice.content);
+  comSetContent(choice.content);
   const { pak, pak_sequence, argv, game_dirs, loose_dirs } =
     headless_search_paths(opts);
 
   headless_initialized = true;
 
   headless_install_globals();
-  COM_InitArgv(argv);
+  comInitArgv(argv);
 
   if (pak_sequence === true) {
     if (await COM_AddPakSequence(pak) === 0) {

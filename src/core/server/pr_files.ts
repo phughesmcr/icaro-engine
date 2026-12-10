@@ -8,7 +8,7 @@
  * @module
  */
 
-import { Con_Warning, conPrintf } from "../common/common.ts";
+import { conPrintf, conWarning } from "../common/common.ts";
 import { USER_FILE_PREFIX } from "../console/console_host.ts";
 import { COM_FindFile, COM_ModDirs } from "../pak/pak.ts";
 import {
@@ -96,14 +96,14 @@ function PR_ReadFile(path: string, written: boolean): string | null {
 function PR_WriteFile(file: qc_file_t): void {
   if (file.key === null) return;
   if (Storage_SetSetting(file.key, file.data) === false) {
-    Con_Warning("PF_fclose: couldn't save " + file.key + "\n");
+    conWarning("PF_fclose: couldn't save " + file.key + "\n");
   }
 }
 
 // the open file of the handle in the first parameter, or null with a warning
 function PR_GetFile(builtin: string): qc_file_t | null {
   const file = files[Math.trunc(G_FLOAT(OFS_PARM0)) - 1] ?? null;
-  if (file === null) Con_Warning(builtin + ": file not open\n");
+  if (file === null) conWarning(builtin + ": file not open\n");
   return file;
 }
 
@@ -136,7 +136,7 @@ export function PF_fopen(): void {
     file = { key, data, offset: 0 };
     PR_WriteFile(file); // the file exists from now, as fopen makes it
   } else {
-    Con_Warning("PF_fopen: unsupported mode: " + mode + "\n");
+    conWarning("PF_fopen: unsupported mode: " + mode + "\n");
     return;
   }
 
@@ -156,7 +156,7 @@ export function PF_fgets(): void {
   const file = PR_GetFile("PF_fgets");
   if (file === null) return;
   if (file.key !== null) {
-    Con_Warning("PF_fgets: file not open for reading\n");
+    conWarning("PF_fgets: file not open for reading\n");
     return;
   }
   const { data, offset } = file;
@@ -178,7 +178,7 @@ export function PF_fputs(): void {
   const text = PF_VarString(1);
   if (file === null) return;
   if (file.key === null) {
-    Con_Warning("PF_fputs: file not open for writing\n");
+    conWarning("PF_fputs: file not open for writing\n");
     return;
   }
   // as fputs, up to the first NUL

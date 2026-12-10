@@ -43,9 +43,9 @@ import {
 } from "../../../src/core/progs/pr_comp.ts";
 import { qcvm } from "../../../src/core/progs/progs_state.ts";
 import {
-  ClearLink,
-  InsertLinkBefore,
-  link_t,
+  clearLink,
+  insertLinkBefore,
+  Link,
 } from "../../../src/core/common/link.ts";
 import * as common from "../../../src/core/common/common.ts";
 import "../../../src/core/server/sv_phys.ts";
@@ -186,7 +186,7 @@ function withVM(fn) {
     sv: server_context.sv,
   };
   const printed = [];
-  common.Con_SetPrintFunctions(
+  common.conSetPrintFunctions(
     (fmt, ...args) => printed.push([fmt, ...args].join(" ")),
     () => {},
   );
@@ -209,7 +209,7 @@ function withVM(fn) {
     qcvm.pr_globals = saved.pr_globals;
     qcvm.pr_globals_int = saved.pr_globals_int;
     server_context.sv = saved.sv;
-    common.Con_SetPrintFunctions(null, null);
+    common.conSetPrintFunctions(null, null);
   }
 }
 
@@ -369,7 +369,7 @@ Deno.test("PR_LoadProgs raises a Sys_Error when progs.dat is missing", () => {
 // Host_Loadgame_f can go on to parse the edicts from there.
 Deno.test("ED_ParseGlobals returns the text after the closing brace", () => {
   const printed = [];
-  common.Con_SetPrintFunctions(
+  common.conSetPrintFunctions(
     (fmt, ...args) => printed.push(fmt.replace("%s", String(args[0]))),
     () => {},
   );
@@ -383,7 +383,7 @@ Deno.test("ED_ParseGlobals returns the text after the closing brace", () => {
       "unknown keys",
     );
   } finally {
-    common.Con_SetPrintFunctions(null, null);
+    common.conSetPrintFunctions(null, null);
   }
 });
 
@@ -394,7 +394,7 @@ Deno.test("ED_ParseGlobals raises a Host_Error on EOF or a } in the value positi
     errors.push(message);
     throw new Error("host error");
   };
-  common.Con_SetPrintFunctions(() => {}, () => {});
+  common.conSetPrintFunctions(() => {}, () => {});
   try {
     for (const text of ['"a" "1"\n', '"a"\n', '"a" }\n']) {
       assertThrows(
@@ -411,7 +411,7 @@ Deno.test("ED_ParseGlobals raises a Host_Error on EOF or a } in the value positi
     );
   } finally {
     server_context.Host_Error = oldHostError;
-    common.Con_SetPrintFunctions(null, null);
+    common.conSetPrintFunctions(null, null);
   }
 });
 
@@ -460,12 +460,12 @@ Deno.test("EDICT_NUM and NUM_FOR_EDICT raise Host_Error", () => {
 Deno.test("ED_Free unlinks the edict from the area node list", () => {
   const oldSV = server_context.sv;
   const edicts = PR_AllocEdicts(4, 105);
-  const head = new link_t();
-  ClearLink(head);
+  const head = new Link();
+  clearLink(head);
 
   try {
     server_context.sv = { time: 5, num_edicts: 4, max_edicts: 4, edicts };
-    InsertLinkBefore(edicts[2].area, head);
+    insertLinkBefore(edicts[2].area, head);
     assertEqual(head.next, edicts[2].area, "linked before free");
 
     ED_Free(edicts[2]);

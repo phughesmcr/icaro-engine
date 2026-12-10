@@ -101,7 +101,7 @@ function withLedgeWorld(below, fn) {
     },
     globals: { self: 0, other: 0, time: 1 },
     frametime: 0.1,
-    user: { V_CalcRoll: () => 0 },
+    user: { vCalcRoll: () => 0 },
   });
   try {
     server_context.sv = sv;

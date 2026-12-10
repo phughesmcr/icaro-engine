@@ -22,7 +22,7 @@ import { qcvm } from "../../../src/core/progs/progs_state.ts";
 import { server_context } from "../../../src/core/host/server_context.ts";
 
 const dprinted = [];
-common.Con_SetPrintFunctions(
+common.conSetPrintFunctions(
   () => {},
   (fmt, ...args) => dprinted.push(fmt.replace("%i", String(args[0]))),
 );
@@ -99,8 +99,8 @@ function loadEntities(nomonstersSet) {
     sv.time = 1;
     sv.nomonsters = nomonstersSet;
     // ED_LoadFromFile reserves signon space before each spawn function
-    const signon = new common.sizebuf_t();
-    common.SZ_Alloc(signon, 4000);
+    const signon = new common.SizeBuf();
+    common.szAlloc(signon, 4000);
     sv.signon = signon;
     sv.signon_buffers = [signon];
     sv.num_signon_buffers = 1;

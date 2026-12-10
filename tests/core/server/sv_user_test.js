@@ -24,7 +24,7 @@ import {
 } from "../../../src/core/server/server.ts";
 import { CLIENT_OK } from "../../../src/platform/trust.ts";
 import { SV_TestState } from "../../support/sv_test_state.js";
-import { sizebuf_t, SZ_Clear } from "../../../src/core/common/common.ts";
+import { SizeBuf, szClear } from "../../../src/core/common/common.ts";
 import {
   cmdAddCommand,
   cmdExecuteString,
@@ -70,7 +70,7 @@ function think(client, setup = () => {}) {
     sv: { time: 10, edicts: [], num_edicts: 1 },
     globals: { self: 0, other: 0, time: 0 },
     phys: { SV_LinkEdict: () => {}, EDICT_TO_PROG: () => 0 },
-    user: { V_CalcRoll: () => 0 },
+    user: { vCalcRoll: () => 0 },
     client,
     player: ent,
     frametime: 1 / 72,
@@ -132,7 +132,7 @@ function setupServer() {
     sv: { time: 10, edicts: [], num_edicts: 1 },
     globals: { self: 0, other: 0, time: 0 },
     phys: { SV_LinkEdict: () => {}, EDICT_TO_PROG: () => 0 },
-    user: { V_CalcRoll: () => 0 },
+    user: { vCalcRoll: () => 0 },
     client: hostClient,
   });
 }
@@ -148,7 +148,7 @@ function makeNoclipPlayer(origin) {
 }
 
 // The view angles used below are multiples of 360 / 65536 degrees, so the
-// MSG_WriteAngle16 round trip and CL_QuantizeAngle leave them unchanged.
+// msgWriteAngle16 round trip and CL_QuantizeAngle leave them unchanged.
 function serverFrame(ent, viewangles, move, dt) {
   host_timing.host_frametime = dt;
   host_state.sv_player = ent;
@@ -290,7 +290,7 @@ Deno.test("the client takes sv_altnoclip from _movevars, and an older server's l
   const oldCvar = sv_altnoclip.value;
   const oldMovevar = movevars.altnoclip;
   try {
-    const msg = new sizebuf_t();
+    const msg = new SizeBuf();
     msg.data = new Uint8Array(256);
     msg.maxsize = 256;
 
@@ -307,7 +307,7 @@ Deno.test("the client takes sv_altnoclip from _movevars, and an older server's l
     cmdExecuteString(args.slice(0, 13).join(" "), srcCommand);
     assert(movevars.altnoclip === 1, "short _movevars changed altnoclip");
 
-    SZ_Clear(msg);
+    szClear(msg);
     sv_altnoclip.value = 0;
     SV_WriteMovevars(msg);
     cmdExecuteString(stufftextOf(msg), srcCommand);
@@ -325,35 +325,34 @@ Deno.test("the client takes sv_altnoclip from _movevars, and an older server's l
 const FUZZ_ARGS = ["", " 1", " -1", " 99999999999", ' "', " a b c", " %s%n"];
 
 function clientCorpus({ FZ_Bytes }, common, protocol, names) {
-  const { MSG_WriteByte, MSG_WriteShort, MSG_WriteFloat, MSG_WriteString } =
-    common;
+  const { msgWriteByte, msgWriteShort, msgWriteFloat, msgWriteString } = common;
   const stringcmd = (text) =>
     FZ_Bytes((m) => {
-      MSG_WriteByte(m, protocol.clc_stringcmd);
-      MSG_WriteString(m, text);
+      msgWriteByte(m, protocol.clc_stringcmd);
+      msgWriteString(m, text);
     });
   let sequence = 0x1234;
   const move = () =>
     FZ_Bytes((m) => {
-      MSG_WriteByte(m, protocol.clc_move);
-      MSG_WriteFloat(m, 1);
-      MSG_WriteByte(m, 2); // two moves
+      msgWriteByte(m, protocol.clc_move);
+      msgWriteFloat(m, 1);
+      msgWriteByte(m, 2); // two moves
       for (let k = 0; k < 2; k++) {
-        MSG_WriteShort(m, sequence++ & 0xffff);
-        MSG_WriteFloat(m, 14);
-        for (let i = 0; i < 3; i++) MSG_WriteShort(m, 8192);
-        for (let i = 0; i < 3; i++) MSG_WriteShort(m, 200);
-        MSG_WriteByte(m, 3);
-        MSG_WriteByte(m, 10);
-        MSG_WriteFloat(m, 0.5); // view time
+        msgWriteShort(m, sequence++ & 0xffff);
+        msgWriteFloat(m, 14);
+        for (let i = 0; i < 3; i++) msgWriteShort(m, 8192);
+        for (let i = 0; i < 3; i++) msgWriteShort(m, 200);
+        msgWriteByte(m, 3);
+        msgWriteByte(m, 10);
+        msgWriteFloat(m, 0.5); // view time
       }
     });
   const ext = (length, payload) =>
     FZ_Bytes((m) => {
-      MSG_WriteByte(m, protocol.clc_icaro_ext);
-      MSG_WriteShort(m, 7);
-      MSG_WriteShort(m, length);
-      for (let i = 0; i < payload; i++) MSG_WriteByte(m, i);
+      msgWriteByte(m, protocol.clc_icaro_ext);
+      msgWriteShort(m, 7);
+      msgWriteShort(m, length);
+      for (let i = 0; i < payload; i++) msgWriteByte(m, i);
     });
   const commands = [
     Uint8Array.of(protocol.clc_nop),
@@ -400,7 +399,7 @@ function clientCorpus({ FZ_Bytes }, common, protocol, names) {
 // (NET_GetMessage 2) and anything else here is reliable (1).
 async function reader() {
   const net = await import("../../../src/core/net/net.ts");
-  const { SZ_Write } = await import("../../../src/core/common/common.ts");
+  const { szWrite } = await import("../../../src/core/common/common.ts");
   const { SV_ReadClientMessage } = await import(
     "../../../src/core/server/sv_user.ts"
   );
@@ -440,8 +439,8 @@ async function reader() {
         QGetMessage() {
           if (queue.length === 0) return 0;
           const bytes = queue.shift();
-          SZ_Clear(net.net_message);
-          SZ_Write(net.net_message, bytes, bytes.length);
+          szClear(net.net_message);
+          szWrite(net.net_message, bytes, bytes.length);
           return bytes[0] === clc_move ? 2 : 1;
         },
       };
@@ -585,8 +584,8 @@ async function startMapClient(address) {
     QGetMessage() {
       if (queue.length === 0) return 0;
       const bytes = queue.shift();
-      SZ_Clear(net.net_message);
-      common.SZ_Write(net.net_message, bytes, bytes.length);
+      szClear(net.net_message);
+      common.szWrite(net.net_message, bytes, bytes.length);
       return bytes[0] === clc_move ? 2 : 1;
     },
     QSendMessage: () => 1,
@@ -628,12 +627,12 @@ Deno.test("fuzzed client messages never throw, and a bad client is dropped", asy
   const { cmdClientNames } = await import("../../../src/core/console/cmd.ts");
   const { sv } = await import("../../../src/core/server/server.ts");
   const { SV_RunClients } = await import("../../../src/core/server/sv_user.ts");
-  const { msg_state } = await import("../../../src/core/common/msg_state.ts");
+  const { msgState } = await import("../../../src/core/common/msg_state.ts");
 
   const corpus = clientCorpus(fuzz, common, protocol, cmdClientNames());
 
   const quiet = fuzz.FZ_Quiet();
-  const guard = fuzz.FZ_BoundReads(msg_state);
+  const guard = fuzz.FZ_BoundReads(msgState);
   try {
     connect();
     let dropped = 0;
@@ -651,7 +650,7 @@ Deno.test("fuzzed client messages never throw, and a bad client is dropped", asy
       queue.length = 0;
       // a second message in the same frame checks that reading goes on
       queue.push(c.bytes, corpus.commands[0]);
-      SZ_Clear(client.message);
+      szClear(client.message);
       SV_RunClients();
       if (client.active) {
         assert(!c.mustFail, "the bad client was not dropped");
@@ -717,7 +716,7 @@ Deno.test("a client's command must be a listed word, not only start with one", (
   cmdAddCommand("say", () => {}, CLIENT_OK);
   cmdAddCommand("say_team", () => {}, CLIENT_OK);
   for (const text of ["say hi", "SAY hi", "say", 'say"', "say\n", "ban x"]) {
-    // COM_Parse ends a word at white space and at {}()':
+    // comParse ends a word at white space and at {}()':
     const expected = text !== 'say"';
     assert(SV_ClientCommandAllowed(text) === expected, JSON.stringify(text));
   }

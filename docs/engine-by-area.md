@@ -48,9 +48,9 @@ Origin headers. December 2026.
 
 | Folder | Quake pieces |
 | --- | --- |
-| `src/core/console/console.ts`, `console_host.ts`, `console_system.ts`, `con_buffer.ts`, `con_tab.ts`, `con_draw.ts`, `conState.ts`, `sprintf.ts` | conPrintf, Con_Draw, notify, tab completion, scrollback buffer, `ConsoleSystem` container, and `sprintf`. |
+| `src/core/console/console.ts`, `console_host.ts`, `console_system.ts`, `con_buffer.ts`, `con_tab.ts`, `con_draw.ts`, `con_state.ts`, `sprintf.ts` | conPrintf, Con_Draw, notify, tab completion, scrollback buffer, `ConsoleSystem` container, and `sprintf`. |
 | `src/core/console/cmd.ts`, `cmd_system.ts`, `cbuf.ts`, `cmd_args.ts`, `cmd_state.ts` | cbufAddText, cbufExecute, tokenized args, and cmdAddCommand. |
-| `src/core/console/cvar.ts`, `cvar_registry.ts`, `cvar_cmds.ts`, `cvarState.ts` | cvarRegisterVariable, cvarSet, cvarCommand, and cvar console commands. |
+| `src/core/console/cvar.ts`, `cvar_registry.ts`, `cvar_cmds.ts`, `cvar_state.ts` | cvarRegisterVariable, cvarSet, cvarCommand, and cvar console commands. |
 | `src/core/draw/` | Console draw primitives (`Draw_Character`, `Draw_ConsoleBackground`). Console drawing orchestration lives in `src/core/console/con_draw.ts`. |
 
 ### Files and status
@@ -682,11 +682,11 @@ Origin headers. December 2026.
 | `src/platform/sys.ts` | Sys_Printf, Sys_Error and Sys_FloatTime. The Windows process layer is the browser host. |
 | `src/platform/browser/vid.ts` | VID_Init, the window, and the GL context. Three.js owns the context. |
 | `src/platform/browser/in_web.ts` | IN_Init, IN_Move, mouse, and joystick. Pointer lock replaces the OS input layer. |
-| `src/core/common/` | COM_Init (`common.ts`), COM_Parse / `ComParser` (`parse.ts`, `parse_state.ts`), `SizeBuf` (`sizebuf.ts`), `MSG_Read*` (`msg.ts`), `MSG_Write*` (`msg_io.ts`), `msg_state.ts`, `CommandArgs` (`com_args_host.ts`, `com_args.ts`, `com_args_state.ts`). |
+| `src/core/common/` | comInit (`common.ts`), comParse / `ComParser` (`parse.ts`, `parse_state.ts`), `SizeBuf` (`sizebuf.ts`), `msgRead*` (`msg.ts`), `msgWrite*` (`msg_io.ts`), `msg_state.ts`, `CommandArgs` (`com_args_host.ts`, `com_args.ts`, `com_args_state.ts`). |
 | `src/core/pak/` | Virtual filesystem (`PakFileSystem`, binary `.pak` format/validation, lazy disk/Range/Blob readers) + thin `COM_*` facade (`pak.ts`). Search order as Quakespasm-Spiked's `COM_AddGameDirectory`: each game directory's loose files above its own paks, its paks are those in `pak.lst`, `pakN.pak` and every other `*.pak` (`-nowildpaks`), and a game directory needs no pak; over HTTP a directory's loose files come from its `icaro-files.json` listing. |
-| `src/core/common/mathlib.ts` | AngleVectors, BoxOnPlaneSide, and anglemod. |
-| `src/core/common/loc_store.ts`, `loc.ts`, `unicode_translit.ts` | Localization strings (`LocalizationStore` + thin `LOC_*` facade, `UTF8_ToQuake`). |
-| `src/core/common/zone.ts` | Only `Memory_Init` and the no-op `flush` command; the JS heap replaces the C zone, hunk, and cache allocators. |
+| `src/core/common/mathlib.ts` | angleVectors, boxOnPlaneSide, and anglemod. |
+| `src/core/common/loc_store.ts`, `loc.ts`, `unicode_translit.ts` | Localization strings (`LocalizationStore` + thin `loc*` facade, `utf8ToQuake`). |
+| `src/core/common/zone.ts` | Only `memoryInit` and the no-op `flush` command; the JS heap replaces the C zone, hunk, and cache allocators. |
 | `src/games/quake/default_cfg.ts` | Stock default configuration. |
 
 ### Files and status
@@ -702,8 +702,8 @@ andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
 | Replaced | gl_vidnt.c | VID_Init, the window, and the GL context. | `src/platform/browser/vid.ts`, `src/platform/vid_state.ts` (vid_t, vid_vsync), `src/platform/browser/vid_vsync.ts` | GLQuake | Three.js owns the context (WebGPU, with a WebGL2 fallback). Also: The source map lists this with the renderer. It is the window the renderer draws into. |
 | Replaced | in_win.c, in_sdl.c | IN_Init, IN_Move, mouse, and joystick. | `src/platform/browser/in_web.ts` | WinQuake | Pointer lock and browser mouse events replace the OS input layer. Also: The source map lists this with the client. IN_Move feeds client movement. |
 | Split | common.c | COM_Init, COM_Parse, pak search, SZ_*, and MSG_Read / MSG_Write, split across those modules. | `src/core/common/` (`common.ts`, `sizebuf.ts`, `msg_io.ts`, `msg.ts`, `msg_state.ts`, `com_args_host.ts`, `com_args.ts`, `com_args_state.ts`, `parse.ts`, `parse_state.ts`, `link.ts`, `path.ts`, `wordwrap.ts`, `con_print.ts`), `src/core/pak/` (`pak.ts`, `pak_format.ts`, `pak_readers.ts`, `pak_fs.ts`) | WinQuake | Also: MSG_Read and MSG_Write also serve net. pak search serves every area. The row stays with common. |
-| Ported | mathlib.c | AngleVectors, BoxOnPlaneSide, and anglemod. | `src/core/common/mathlib.ts` | WinQuake |  |
-| Split | common.c (LOC_*) | Localization strings (`LocalizationStore` + thin `LOC_*` facade, `UTF8_ToQuake`). | `src/core/common/loc_store.ts`, `loc.ts`, `unicode_translit.ts` | Ironwail |  |
+| Ported | mathlib.c | angleVectors, boxOnPlaneSide, and anglemod. | `src/core/common/mathlib.ts` | WinQuake |  |
+| Split | common.c (LOC_*) | Localization strings (`LocalizationStore` + thin `loc*` facade, `utf8ToQuake`). | `src/core/common/loc_store.ts`, `loc.ts`, `unicode_translit.ts` | Ironwail |  |
 | Ported | default.cfg | Stock default configuration. | `src/games/quake/default_cfg.ts` | Ironwail | Ironwail's embedded default_cfg.h (QuakeSpasm's qs_pak default.cfg), run when no pak has a default.cfg; id's ships in pak0, not in the source. Leaves out scr_autoscale, bind F11 zoom_in, and contrast 1.2. |
 | Replaced | zone.c | Zone, hunk, and cache allocators (`Z_Malloc`, `Hunk_Alloc`, `Cache_Alloc`). | `src/core/common/zone.ts` | WinQuake | Replaced by the JS garbage-collected heap; `zone.ts` keeps only `Memory_Init` and the no-op `flush` command for console/config parity. |
 | Replaced | sys_win.c | Sys_Printf, Sys_Error and Sys_FloatTime. | `src/platform/sys.ts` | WinQuake | The Windows process layer is the browser host. |
@@ -746,7 +746,7 @@ rows.
 QuakeSpasm-Spiked: ex_centerprint, ex_bprint, and ex_sprint placeholders. The
 "{#}" in QSS's pr_ext.c descriptions means {N}: its LOC_ParseArg accepts {} and
 {N}, as parseArg (src/core/common/loc_store.ts) does. The builtins map to
-PF_centerprint, PF_bprint, and PF_sprint, whose PF_VarString runs LOC_Format
+PF_centerprint, PF_bprint, and PF_sprint, whose PF_VarString runs locFormat
 when the string has placeholders, as Ironwail's does.
 
 Source: Ironwail /tmp/ironwail/Quake and QuakeSpasm /tmp/quakespasm/Quake,

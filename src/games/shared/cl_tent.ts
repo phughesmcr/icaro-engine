@@ -4,10 +4,10 @@
 import { conPrintf } from "../../core/common/common.ts";
 import { Host_Error } from "../../core/host/host.ts";
 import {
-  MSG_ReadByte,
-  MSG_ReadCoord,
-  MSG_ReadShort,
-  MSG_ReadString,
+  msgReadByte,
+  msgReadCoord,
+  msgReadShort,
+  msgReadString,
 } from "../../core/common/common.ts";
 import {
   TE_BEAM,
@@ -58,10 +58,10 @@ import { CL_AllocDlight } from "../../core/client/cl_main.ts";
 import { PScript_RunEffect } from "../../core/client/part_script.ts";
 import {
   M_PI,
-  vec3_origin,
-  VectorCopy,
-  VectorNormalize,
-  VectorSubtract,
+  vec3Origin,
+  vectorCopy,
+  vectorNormalize,
+  vectorSubtract,
 } from "../../core/common/mathlib.ts";
 import { sPrecacheSound, sStartSound } from "../../core/sound/snd_dma.ts";
 import { cl_particles } from "../../core/client/cl_frame.ts";
@@ -95,15 +95,15 @@ function CL_ParseBeam(m: model_t | null) {
   const start = new Float32Array(3);
   const end = new Float32Array(3);
 
-  const ent = MSG_ReadShort();
+  const ent = msgReadShort();
 
-  start[0] = MSG_ReadCoord();
-  start[1] = MSG_ReadCoord();
-  start[2] = MSG_ReadCoord();
+  start[0] = msgReadCoord();
+  start[1] = msgReadCoord();
+  start[2] = msgReadCoord();
 
-  end[0] = MSG_ReadCoord();
-  end[1] = MSG_ReadCoord();
-  end[2] = MSG_ReadCoord();
+  end[0] = msgReadCoord();
+  end[1] = msgReadCoord();
+  end[2] = msgReadCoord();
 
   // cl_tent.c CL_ParseBeam: b->endtime = cl.time + 0.2. Prediction runs
   // on its own clock and leaves cl.time alone, so the C timing works.
@@ -116,8 +116,8 @@ function CL_ParseBeam(m: model_t | null) {
       b.entity = ent;
       b.model = m;
       b.endtime = beamTime + 0.2;
-      VectorCopy(start, b.start);
-      VectorCopy(end, b.end);
+      vectorCopy(start, b.start);
+      vectorCopy(end, b.end);
       return;
     }
   }
@@ -129,8 +129,8 @@ function CL_ParseBeam(m: model_t | null) {
       b.entity = ent;
       b.model = m;
       b.endtime = beamTime + 0.2;
-      VectorCopy(start, b.start);
-      VectorCopy(end, b.end);
+      vectorCopy(start, b.start);
+      vectorCopy(end, b.end);
       return;
     }
   }
@@ -143,11 +143,11 @@ const _maxs = new Float32Array(3);
 const _dir = new Float32Array(3);
 
 function CL_ReadCoords(out: Float32Array) {
-  for (let i = 0; i < 3; i++) out[i] = MSG_ReadCoord();
+  for (let i = 0; i < 3; i++) out[i] = msgReadCoord();
 }
 
 function CL_SkipCoords(count: number) {
-  for (let i = 0; i < count; i++) MSG_ReadCoord();
+  for (let i = 0; i < count; i++) msgReadCoord();
 }
 
 /**
@@ -162,37 +162,37 @@ function scripted(name: string, pos: Float32Array, count = 1): boolean {
 export function CL_ParseTEnt(): void {
   const pos = new Float32Array(3);
 
-  const type = MSG_ReadByte();
+  const type = msgReadByte();
   switch (type) {
     case TE_WIZSPIKE: // spike hitting wall
-      pos[0] = MSG_ReadCoord();
-      pos[1] = MSG_ReadCoord();
-      pos[2] = MSG_ReadCoord();
+      pos[0] = msgReadCoord();
+      pos[1] = msgReadCoord();
+      pos[2] = msgReadCoord();
       if (!scripted("te_wizspike", pos)) {
-        cl_particles.runParticleEffect(pos, vec3_origin, 20, 30);
+        cl_particles.runParticleEffect(pos, vec3Origin, 20, 30);
       }
       sStartSound(-1, 0, cl_sfx_wizhit, pos, 1, 1);
       break;
 
     case TE_KNIGHTSPIKE: // spike hitting wall
-      pos[0] = MSG_ReadCoord();
-      pos[1] = MSG_ReadCoord();
-      pos[2] = MSG_ReadCoord();
+      pos[0] = msgReadCoord();
+      pos[1] = msgReadCoord();
+      pos[2] = msgReadCoord();
       if (!scripted("te_knightspike", pos)) {
-        cl_particles.runParticleEffect(pos, vec3_origin, 226, 20);
+        cl_particles.runParticleEffect(pos, vec3Origin, 226, 20);
       }
       sStartSound(-1, 0, cl_sfx_knighthit, pos, 1, 1);
       break;
 
     case TEDP_SPIKEQUAD:
     case TE_SPIKE: // spike hitting wall
-      pos[0] = MSG_ReadCoord();
-      pos[1] = MSG_ReadCoord();
-      pos[2] = MSG_ReadCoord();
+      pos[0] = msgReadCoord();
+      pos[1] = msgReadCoord();
+      pos[2] = msgReadCoord();
       if (
         !scripted(type === TE_SPIKE ? "te_spike" : "te_spikequad", pos)
       ) {
-        cl_particles.runParticleEffect(pos, vec3_origin, 0, 10);
+        cl_particles.runParticleEffect(pos, vec3Origin, 0, 10);
       }
       if (Math.random() * 5 | 0) {
         sStartSound(-1, 0, cl_sfx_tink1, pos, 1, 1);
@@ -211,16 +211,16 @@ export function CL_ParseTEnt(): void {
 
     case TEDP_SUPERSPIKEQUAD:
     case TE_SUPERSPIKE: // super spike hitting wall
-      pos[0] = MSG_ReadCoord();
-      pos[1] = MSG_ReadCoord();
-      pos[2] = MSG_ReadCoord();
+      pos[0] = msgReadCoord();
+      pos[1] = msgReadCoord();
+      pos[2] = msgReadCoord();
       if (
         !scripted(
           type === TE_SUPERSPIKE ? "te_superspike" : "te_superspikequad",
           pos,
         )
       ) {
-        cl_particles.runParticleEffect(pos, vec3_origin, 0, 20);
+        cl_particles.runParticleEffect(pos, vec3Origin, 0, 20);
       }
       if (Math.random() * 5 | 0) {
         sStartSound(-1, 0, cl_sfx_tink1, pos, 1, 1);
@@ -240,13 +240,13 @@ export function CL_ParseTEnt(): void {
     case TEDP_GUNSHOTQUAD:
     case TEFTE_GUNSHOT_COUNT: // a [byte] of shots, before the origin
     case TE_GUNSHOT: { // bullet hitting wall
-      const count = type === TEFTE_GUNSHOT_COUNT ? 20 * MSG_ReadByte() : 20;
-      pos[0] = MSG_ReadCoord();
-      pos[1] = MSG_ReadCoord();
-      pos[2] = MSG_ReadCoord();
+      const count = type === TEFTE_GUNSHOT_COUNT ? 20 * msgReadByte() : 20;
+      pos[0] = msgReadCoord();
+      pos[1] = msgReadCoord();
+      pos[2] = msgReadCoord();
       const name = type === TEDP_GUNSHOTQUAD ? "te_gunshotquad" : "te_gunshot";
       if (!scripted(name, pos, count)) {
-        cl_particles.runParticleEffect(pos, vec3_origin, 0, count);
+        cl_particles.runParticleEffect(pos, vec3Origin, 0, count);
       }
       break;
     }
@@ -255,30 +255,30 @@ export function CL_ParseTEnt(): void {
     case TEDP_EXPLOSIONQUAD:
     case TENEH_EXPLOSION3:
     case TE_EXPLOSION: { // rocket explosion
-      pos[0] = MSG_ReadCoord();
-      pos[1] = MSG_ReadCoord();
-      pos[2] = MSG_ReadCoord();
+      pos[0] = msgReadCoord();
+      pos[1] = msgReadCoord();
+      pos[2] = msgReadCoord();
       const name = type === TEDP_EXPLOSIONQUAD ?
         "te_explosionquad" :
         "te_explosion";
       if (!scripted(name, pos)) cl_particles.particleExplosion(pos);
       const dl = CL_AllocDlight(0);
-      VectorCopy(pos, dl.origin);
+      vectorCopy(pos, dl.origin);
       dl.radius = 350;
       dl.die = cl.time + 0.5;
       dl.decay = 300;
       if (type === TENEH_EXPLOSION3) {
         // twice the value, as DarkPlaces expects (Quakespasm-Spiked)
-        for (let i = 0; i < 3; i++) dl.color[i] = MSG_ReadCoord() * 2;
+        for (let i = 0; i < 3; i++) dl.color[i] = msgReadCoord() * 2;
       }
       sStartSound(-1, 0, cl_sfx_r_exp3, pos, 1, 1);
       break;
     }
 
     case TE_TAREXPLOSION: // tarbaby explosion
-      pos[0] = MSG_ReadCoord();
-      pos[1] = MSG_ReadCoord();
-      pos[2] = MSG_ReadCoord();
+      pos[0] = msgReadCoord();
+      pos[1] = msgReadCoord();
+      pos[2] = msgReadCoord();
       if (!scripted("te_tarexplosion", pos)) cl_particles.blobExplosion(pos);
       sStartSound(-1, 0, cl_sfx_r_exp3, pos, 1, 1);
       break;
@@ -302,30 +302,30 @@ export function CL_ParseTEnt(): void {
     // PGM 01/21/97
 
     case TE_LAVASPLASH:
-      pos[0] = MSG_ReadCoord();
-      pos[1] = MSG_ReadCoord();
-      pos[2] = MSG_ReadCoord();
+      pos[0] = msgReadCoord();
+      pos[1] = msgReadCoord();
+      pos[2] = msgReadCoord();
       if (!scripted("te_lavasplash", pos)) cl_particles.lavaSplash(pos);
       break;
 
     case TE_TELEPORT:
-      pos[0] = MSG_ReadCoord();
-      pos[1] = MSG_ReadCoord();
-      pos[2] = MSG_ReadCoord();
+      pos[0] = msgReadCoord();
+      pos[1] = msgReadCoord();
+      pos[2] = msgReadCoord();
       if (!scripted("te_teleport", pos)) cl_particles.teleportSplash(pos);
       break;
 
     case TE_EXPLOSION2: { // color mapped explosion
-      pos[0] = MSG_ReadCoord();
-      pos[1] = MSG_ReadCoord();
-      pos[2] = MSG_ReadCoord();
-      const colorStart = MSG_ReadByte();
-      const colorLength = MSG_ReadByte();
+      pos[0] = msgReadCoord();
+      pos[1] = msgReadCoord();
+      pos[2] = msgReadCoord();
+      const colorStart = msgReadByte();
+      const colorLength = msgReadByte();
       if (!scripted(`te_explosion2_${colorStart}_${colorLength}`, pos)) {
         cl_particles.particleExplosion2(pos, colorStart, colorLength);
       }
       const dl2 = CL_AllocDlight(0);
-      VectorCopy(pos, dl2.origin);
+      vectorCopy(pos, dl2.origin);
       dl2.radius = 350;
       dl2.die = cl.time + 0.5;
       dl2.decay = 300;
@@ -334,17 +334,17 @@ export function CL_ParseTEnt(): void {
     }
 
     case TENEH_LIGHTNING4:
-      CL_ParseBeam(Mod_ForName(MSG_ReadString(), false));
+      CL_ParseBeam(Mod_ForName(msgReadString(), false));
       break;
 
     case TEDP_CUSTOMFLASH: {
       const dl = CL_AllocDlight(0);
-      for (let i = 0; i < 3; i++) dl.origin[i] = MSG_ReadCoord();
-      dl.radius = 8 * MSG_ReadByte();
-      const life = (MSG_ReadByte() + 1) / 256;
+      for (let i = 0; i < 3; i++) dl.origin[i] = msgReadCoord();
+      dl.radius = 8 * msgReadByte();
+      const life = (msgReadByte() + 1) / 256;
       dl.decay = dl.radius / life;
       dl.die = cl.time + life;
-      for (let i = 0; i < 3; i++) dl.color[i] = MSG_ReadByte() / 127;
+      for (let i = 0; i < 3; i++) dl.color[i] = msgReadByte() / 127;
       break;
     }
 
@@ -355,8 +355,8 @@ export function CL_ParseTEnt(): void {
       CL_ReadCoords(_mins);
       CL_ReadCoords(_maxs);
       CL_ReadCoords(_dir);
-      const count = MSG_ReadShort() & 0xffff;
-      const colour = MSG_ReadByte();
+      const count = msgReadShort() & 0xffff;
+      const colour = msgReadByte();
       cl_particles.particleWeather(
         _mins,
         _maxs,
@@ -371,7 +371,7 @@ export function CL_ParseTEnt(): void {
     case TEDP_BLOOD:
     case TEDP_SPARK:
       CL_SkipCoords(3);
-      for (let i = 0; i < 4; i++) MSG_ReadByte(); // direction, count
+      for (let i = 0; i < 4; i++) msgReadByte(); // direction, count
       break;
 
     case TEDP_SMALLFLASH:
@@ -381,25 +381,25 @@ export function CL_ParseTEnt(): void {
 
     case TEDP_BLOODSHOWER:
       CL_SkipCoords(7); // mins, maxs, speed
-      MSG_ReadShort(); // count
+      msgReadShort(); // count
       break;
 
     case TEDP_EXPLOSIONRGB:
       CL_SkipCoords(3);
-      for (let i = 0; i < 3; i++) MSG_ReadByte(); // colour
+      for (let i = 0; i < 3; i++) msgReadByte(); // colour
       break;
 
     case TEDP_PARTICLECUBE:
       CL_SkipCoords(9); // mins, maxs, direction
-      MSG_ReadShort(); // count
-      MSG_ReadByte(); // first colour
-      MSG_ReadByte(); // random colours
+      msgReadShort(); // count
+      msgReadByte(); // first colour
+      msgReadByte(); // random colours
       CL_SkipCoords(1); // speed
       break;
 
     case TEDP_FLAMEJET:
       CL_SkipCoords(6); // origin, direction
-      MSG_ReadByte(); // count
+      msgReadByte(); // count
       break;
 
     default:
@@ -477,12 +477,12 @@ export function CL_UpdateTEnts(): void {
 
     // if coming from the player, update the start position
     if (b.entity === cl.viewentity) {
-      VectorCopy(cl_entities[cl.viewentity].origin, b.start);
+      vectorCopy(cl_entities[cl.viewentity].origin, b.start);
     }
 
     // calculate pitch and yaw
     const dist = _beam_dist;
-    VectorSubtract(b.end, b.start, dist);
+    vectorSubtract(b.end, b.start, dist);
 
     let yaw, pitch;
     if (dist[1] === 0 && dist[0] === 0) {
@@ -507,14 +507,14 @@ export function CL_UpdateTEnts(): void {
 
     // add new entities for the lightning
     const org = _beam_org;
-    VectorCopy(b.start, org);
-    let d = VectorNormalize(dist);
+    vectorCopy(b.start, org);
+    let d = vectorNormalize(dist);
     while (d > 0) {
       const ent = CL_NewTempEntity();
       if (ent === null) {
         return;
       }
-      VectorCopy(org, ent.origin);
+      vectorCopy(org, ent.origin);
       ent.model = b.model;
       ent.angles[0] = pitch;
       ent.angles[1] = yaw;

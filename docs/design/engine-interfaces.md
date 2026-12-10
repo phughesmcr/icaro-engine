@@ -1117,7 +1117,7 @@ halves after mounting.
 `games.ts` also has the `GameContent`: the mission packs and the registered
 version's picture. It isn't in a row of the table, because it belongs to the data
 and not to the module that runs on it. Each entry point installs it with
-`COM_SetContent` before `COM_InitArgv`. `COM_InitArgv` hands it the game
+`comSetContent` before `comInitArgv`. `comInitArgv` hands it the game
 directories, from which Quake sets `rogue`, `hipnotic` and `standard_quake`.
 
 Where each half goes at run time:

@@ -6,7 +6,7 @@
 // temp-entity table and the game profile id) is
 // src/games/shared/protocol.ts.
 
-import { entity_state_t } from "./engine_defs.ts";
+import { EntityState } from "./engine_defs.ts";
 
 export const PROTOCOL_VERSION = 15;
 
@@ -25,7 +25,7 @@ export const SV_RATE_DEFAULT = 100000;
 // Not in id's C: the version Icaro's server sends. Client and server ship
 // together, so instead of Ironwail's 666/999 formats it has its own, chosen
 // for the 2021 rerelease limits:
-// - coordinates are int32 in 1/8 units (MSG_WriteCoord), not shorts, so
+// - coordinates are int32 in 1/8 units (msgWriteCoord), not shorts, so
 //   positions past +-4096 don't wrap; the 1/8 grid prediction snaps to is
 //   unchanged;
 // - model indexes are shorts in svc_spawnbaseline2, svc_spawnstatic2, the
@@ -433,7 +433,7 @@ export const PE_ALPHA = 1 << 13;
 // with PE_FRAME, which carries the low byte.
 export const PE_FRAME2 = 1 << 14;
 
-// PS_* bits: the byte that follows PE_SOLID (entity_state_t.solid)
+// PS_* bits: the byte that follows PE_SOLID (EntityState.solid)
 export const PS_BSP = 1 << 0; // collide with the entity's brush model hull
 export const PS_BOX = 1 << 1; // collide with the box that follows
 export const PS_NOLERP = 1 << 2; // MOVETYPE_STEP: don't interpolate (NQ U_NOLERP)
@@ -442,20 +442,21 @@ export const PS_NOLERP = 1 << 2; // MOVETYPE_STEP: don't interpolate (NQ U_NOLER
 // NetQuake has no entity count cap, only the datagram size, so the cap is
 // the edict limit (MAX_EDICTS in engine_defs.ts) and never binds: entity
 // numbers are below it and the world and players are not in the packet.
-// The frame arrays grow on demand (packet_entities_t.state).
+// The frame arrays grow on demand (PacketEntities.state).
 export const MAX_PACKET_ENTITIES = 32000; // MAX_EDICTS
 export const PE_UPDATE_BACKUP = 64; // must be power of 2
 export const PE_UPDATE_MASK = PE_UPDATE_BACKUP - 1;
 
 /**
- * packet_entities_t - QW-style delta compressed entity snapshot
+ * PacketEntities - QW-style delta compressed entity snapshot
  * Ported from: QW/client/protocol.h. QW preallocates MAX_PACKET_ENTITIES
  * states; this grows on demand, since the cap is the edict limit and each
  * client keeps PE_UPDATE_BACKUP of these on the server.
+ * @see QW/client/protocol.h packet_entities_t
  */
-export class packet_entities_t {
+export class PacketEntities {
   num_entities: number;
-  entities: entity_state_t[];
+  entities: EntityState[];
 
   constructor() {
     this.num_entities = 0;
@@ -463,10 +464,10 @@ export class packet_entities_t {
   }
 
   /** entities[ i ], allocating the states up to it on first use */
-  state(i: number): entity_state_t {
+  state(i: number): EntityState {
     const entities = this.entities;
     while (entities.length <= i) {
-      entities.push(new entity_state_t());
+      entities.push(new EntityState());
     }
     return entities[i];
   }

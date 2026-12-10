@@ -24,9 +24,9 @@ import {
   srcCommand,
 } from "../../../src/core/console/cmd.ts";
 import {
-  MSG_WriteByte,
-  MSG_WriteString,
-  SZ_Clear,
+  msgWriteByte,
+  msgWriteString,
+  szClear,
 } from "../../../src/core/common/common.ts";
 import { net_message } from "../../../src/core/net/net.ts";
 import { svc_stufftext } from "../../../src/games/shared/protocol.ts";
@@ -143,9 +143,9 @@ Deno.test("a short message flushes stufftext that never sends a newline", () => 
   try {
     net_message.data = new Uint8Array(1024);
     net_message.maxsize = 1024;
-    SZ_Clear(net_message);
-    MSG_WriteByte(net_message, svc_stufftext);
-    MSG_WriteString(net_message, "stufftest g");
+    szClear(net_message);
+    msgWriteByte(net_message, svc_stufftext);
+    msgWriteString(net_message, "stufftest g");
     CL_ParseServerMessage();
   } finally {
     Object.assign(net_message, saved);
@@ -227,7 +227,7 @@ Deno.test("stufftext: a remote host can't slip a command past the allowlist", ()
       "bf;bf;bind F11 quit\n",
       '"bind" F11 quit\n', // quoted name
       "BIND F11 quit\n", // case
-      "/* x */bind F11 quit\n", // a comment COM_Parse skips
+      "/* x */bind F11 quit\n", // a comment comParse skips
       " \tbind F11 quit\n",
       "bf\nbind F11 quit\n",
       "bi", // split across messages

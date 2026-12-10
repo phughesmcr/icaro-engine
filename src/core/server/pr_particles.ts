@@ -4,16 +4,16 @@
 // and the names' way to late joiners and savegames.
 
 import {
-  Con_Warning,
-  MSG_WriteByte,
-  MSG_WriteCoord,
-  MSG_WriteShort,
-  MSG_WriteString,
+  conWarning,
+  msgWriteByte,
+  msgWriteCoord,
+  msgWriteShort,
+  msgWriteString,
 } from "../common/common.ts";
 import { COM_LoadFileAsString } from "../pak/pak.ts";
-import { Q_atoi, scanComToken } from "../common/parse.ts";
+import { qAtoi, scanComToken } from "../common/parse.ts";
 import { cvarVariableString } from "../console/cvar.ts";
-import { vec3_origin } from "../common/mathlib.ts";
+import { vec3Origin } from "../common/mathlib.ts";
 import { MAX_EDICTS, MAX_PARTICLETYPES } from "../common/engine_defs.ts";
 import {
   svcdp_pointparticles,
@@ -87,7 +87,7 @@ let warnings = 0;
 
 function warnLate(name: string): void {
   if (warnings++ < 3) {
-    Con_Warning(
+    conWarning(
       `particleeffectnum(${name}): Precache should only be done in spawn functions\n`,
     );
   }
@@ -130,7 +130,7 @@ export function SV_ParseEffectKey(
   if (!trail && key !== "emiteffect" && key !== "emiteffectnum") return false;
   let num: number;
   if (key.endsWith("num")) {
-    num = Q_atoi(value);
+    num = qAtoi(value);
   } else {
     // only a map's names; a client's own edicts number nothing
     if (SV_Server().state !== ss_loading) return false;
@@ -227,11 +227,11 @@ export function PF_trailparticles(): void {
   const end = G_VECTOR(OFS_PARM3);
   const { datagram } = SV_Server();
   if (effect <= 0 || datagram.cursize > datagram.maxsize - 32) return;
-  MSG_WriteByte(datagram, svcdp_trailparticles);
-  MSG_WriteShort(datagram, entity);
-  MSG_WriteShort(datagram, effect);
-  for (let i = 0; i < 3; i++) MSG_WriteCoord(datagram, start[i]);
-  for (let i = 0; i < 3; i++) MSG_WriteCoord(datagram, end[i]);
+  msgWriteByte(datagram, svcdp_trailparticles);
+  msgWriteShort(datagram, entity);
+  msgWriteShort(datagram, effect);
+  for (let i = 0; i < 3; i++) msgWriteCoord(datagram, start[i]);
+  for (let i = 0; i < 3; i++) msgWriteCoord(datagram, end[i]);
 }
 
 /**
@@ -242,7 +242,7 @@ export function PF_trailparticles(): void {
 export function PF_pointparticles(): void {
   const effect = G_FLOAT(OFS_PARM0) | 0;
   const org = G_VECTOR(OFS_PARM1);
-  const vel = qcvm.pr_argc < 3 ? vec3_origin : G_VECTOR(OFS_PARM2);
+  const vel = qcvm.pr_argc < 3 ? vec3Origin : G_VECTOR(OFS_PARM2);
   const count = Math.min(
     qcvm.pr_argc < 4 ? 1 : G_FLOAT(OFS_PARM3) | 0,
     65535,
@@ -253,12 +253,12 @@ export function PF_pointparticles(): void {
     return;
   }
   const one = count === 1 && vel[0] === 0 && vel[1] === 0 && vel[2] === 0;
-  MSG_WriteByte(datagram, one ? svcdp_pointparticles1 : svcdp_pointparticles);
-  MSG_WriteShort(datagram, effect);
-  for (let i = 0; i < 3; i++) MSG_WriteCoord(datagram, org[i]);
+  msgWriteByte(datagram, one ? svcdp_pointparticles1 : svcdp_pointparticles);
+  msgWriteShort(datagram, effect);
+  for (let i = 0; i < 3; i++) msgWriteCoord(datagram, org[i]);
   if (one) return;
-  for (let i = 0; i < 3; i++) MSG_WriteCoord(datagram, vel[i]);
-  MSG_WriteShort(datagram, count);
+  for (let i = 0; i < 3; i++) msgWriteCoord(datagram, vel[i]);
+  msgWriteShort(datagram, count);
 }
 
 /**
@@ -274,9 +274,9 @@ export function SV_SendParticlePrecaches(client: client_t): boolean {
     const name = particle_precache[client.particleidx];
     if (name === null) continue;
     if (msg.cursize + name.length + 4 > msg.maxsize) return false;
-    MSG_WriteByte(msg, svcdp_precache);
-    MSG_WriteShort(msg, client.particleidx | 0x4000);
-    MSG_WriteString(msg, name);
+    msgWriteByte(msg, svcdp_precache);
+    msgWriteShort(msg, client.particleidx | 0x4000);
+    msgWriteString(msg, name);
   }
   return true;
 }

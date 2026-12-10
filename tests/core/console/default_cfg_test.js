@@ -27,7 +27,7 @@ const { Host_QueueStartupConfigs } = await import(
 );
 
 const printed = [];
-common.Con_SetPrintFunctions(
+common.conSetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
       args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),

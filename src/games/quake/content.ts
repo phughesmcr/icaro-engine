@@ -1,7 +1,7 @@
 // Origin: Icaro; WinQuake/common.c; QuakeSpasm Quake/common.c
 // Quake's GameContent (src/core/game/game_module.ts): id's mission packs and Quoth,
 // and the picture that only the registered version has. The entry points
-// install it before they read the arguments (COM_SetContent), whichever game
+// install it before they read the arguments (comSetContent), whichever game
 // module then runs.
 
 import type { GameContent } from "../../core/game/game_module.ts";
@@ -17,7 +17,7 @@ export interface quake_args_state_t {
 }
 
 /**
- * The mission-pack flags. COM_InitArgv writes them, through setGameDirs. Plain
+ * The mission-pack flags. comInitArgv writes them, through setGameDirs. Plain
  * data, with no accessor: the menus and the status bar read it every frame.
  */
 export const quake_args_state: quake_args_state_t = {

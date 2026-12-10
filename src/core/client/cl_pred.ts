@@ -2,9 +2,9 @@
 // Client-side prediction for smooth movement with low server tick rates
 
 import { SERVER_OK } from "../../platform/trust.ts";
-import { VectorCopy, VectorSubtract } from "../common/mathlib.ts";
+import { vectorCopy, vectorSubtract } from "../common/mathlib.ts";
 import type { Vec3Read } from "../common/mathlib.ts";
-import { conPrintf, Q_atof } from "../common/common.ts";
+import { conPrintf, qAtof } from "../common/common.ts";
 import { Cvar, cvarRegisterVariable } from "../console/cvar.ts";
 import { cmdAddCommand, cmdArgc, cmdArgv } from "../console/cmd.ts";
 import {
@@ -31,7 +31,7 @@ import {
   cl,
   cl_entities,
   cls,
-  packet_entities_t,
+  PacketEntities,
 } from "./client.ts";
 import { keyState } from "../keys/key_state.ts";
 import { key_console, key_menu } from "../../platform/ports/input_port.ts";
@@ -220,9 +220,9 @@ export class player_state_t {
   }
 
   copyFrom(other: player_state_t): void {
-    VectorCopy(other.origin, this.origin);
-    VectorCopy(other.velocity, this.velocity);
-    VectorCopy(other.viewangles, this.viewangles);
+    vectorCopy(other.origin, this.origin);
+    vectorCopy(other.velocity, this.velocity);
+    vectorCopy(other.viewangles, this.viewangles);
     this.onground = other.onground;
     this.oldbuttons = other.oldbuttons;
     this.waterjumptime = other.waterjumptime;
@@ -230,12 +230,12 @@ export class player_state_t {
     this.waterlevel = other.waterlevel;
     this.watertype = other.watertype;
     this.onladder = other.onladder;
-    VectorCopy(other.entangles, this.entangles);
-    VectorCopy(other.oldorigin, this.oldorigin);
+    vectorCopy(other.entangles, this.entangles);
+    vectorCopy(other.oldorigin, this.oldorigin);
     this.nqvalid = other.nqvalid;
-    VectorCopy(other.movedir, this.movedir);
+    vectorCopy(other.movedir, this.movedir);
     this.teleporttime = other.teleporttime;
-    VectorCopy(other.punchangle, this.punchangle);
+    vectorCopy(other.punchangle, this.punchangle);
     this.movertime = other.movertime;
   }
 
@@ -298,12 +298,12 @@ export class frame_t {
 // Entity frame structure - stores packet entity snapshots from server
 // Separate from prediction frames because they use different sequence namespaces
 class entity_frame_t {
-  declare packet_entities: packet_entities_t;
+  declare packet_entities: PacketEntities;
   declare invalid: boolean;
   declare server_sequence: number;
 
   constructor() {
-    this.packet_entities = new packet_entities_t();
+    this.packet_entities = new PacketEntities();
     this.invalid = false; // set if parse error
     // server's outgoing sequence for this frame, -1 until one arrives
     // (FTEQW's frameid)
@@ -492,7 +492,7 @@ export function CL_AcknowledgeCommand(sequence: number): void {
   incoming_sequence = sequence;
 
   if (_predicted_sequence[sequence & UPDATE_MASK] === sequence) {
-    VectorCopy(frame.playerstate.origin, _ackorigin);
+    vectorCopy(frame.playerstate.origin, _ackorigin);
     _acksequence = sequence;
   } else {
     _acksequence = -1; // never predicted: nothing to compare
@@ -749,7 +749,7 @@ export function CL_StoreCommand(
 
   // Copy command
   frame.cmd.msec = cmd.msec;
-  VectorCopy(cmd.angles, frame.cmd.angles);
+  vectorCopy(cmd.angles, frame.cmd.angles);
   frame.cmd.forwardmove = cmd.forwardmove;
   frame.cmd.sidemove = cmd.sidemove;
   frame.cmd.upmove = cmd.upmove;
@@ -851,18 +851,18 @@ export function CL_SetUpPlayerPrediction(
     // For the local player, use our predicted position
     if (j + 1 === cl.viewentity) {
       if (cl_state.cl_prediction_active) {
-        VectorCopy(cl_simorg, pplayer.origin);
-        VectorCopy(cl_simvel, pplayer.velocity);
+        vectorCopy(cl_simorg, pplayer.origin);
+        vectorCopy(cl_simvel, pplayer.velocity);
       } else {
-        VectorCopy(pplayer.state_origin, pplayer.origin);
-        VectorCopy(pplayer.state_velocity, pplayer.velocity);
+        vectorCopy(pplayer.state_origin, pplayer.origin);
+        vectorCopy(pplayer.state_velocity, pplayer.velocity);
       }
       continue;
     }
 
-    VectorCopy(pplayer.state_origin, pplayer.origin);
-    VectorCopy(pplayer.state_velocity, pplayer.velocity);
-    VectorCopy(pplayer.cmd.angles, pplayer.angles);
+    vectorCopy(pplayer.state_origin, pplayer.origin);
+    vectorCopy(pplayer.state_velocity, pplayer.velocity);
+    vectorCopy(pplayer.cmd.angles, pplayer.angles);
 
     if (dopred === false) {
       continue;
@@ -903,9 +903,9 @@ export function CL_SetUpPlayerPrediction(
 
     // Build player state from svc_playerinfo data
     _predFrom.clear();
-    VectorCopy(pplayer.state_origin, _predFrom.origin);
-    VectorCopy(pplayer.state_velocity, _predFrom.velocity);
-    VectorCopy(pplayer.cmd.angles, _predFrom.viewangles);
+    vectorCopy(pplayer.state_origin, _predFrom.origin);
+    vectorCopy(pplayer.state_velocity, _predFrom.velocity);
+    vectorCopy(pplayer.cmd.angles, _predFrom.viewangles);
     _predFrom.weaponframe = pplayer.weaponframe;
     // FL_ONGROUND is not sent for other players; estimate it
     if (nq) {
@@ -922,7 +922,7 @@ export function CL_SetUpPlayerPrediction(
     CL_PredictUsercmd(_predFrom, _predTo, pplayer.cmd, false, false);
 
     // Use the predicted result
-    VectorCopy(_predTo.origin, pplayer.origin);
+    vectorCopy(_predTo.origin, pplayer.origin);
   }
 }
 
@@ -1124,7 +1124,7 @@ function CL_DrawMovers(count: number, msec: number) {
       continue; // not drawn this frame
     }
     CL_PlaceMover(i, msec);
-    VectorCopy(pent.origin, ent.origin);
+    vectorCopy(pent.origin, ent.origin);
     CL_PlaceMover(i, 0);
   }
 }
@@ -1148,7 +1148,7 @@ function CL_RunMovers(from: number, to: number) {
     // gravity to reach the floor again leaves that unset
     let carried = false;
     if (pmove.velocity[2] <= 180) {
-      VectorCopy(pmove.origin, _mover_point);
+      vectorCopy(pmove.origin, _mover_point);
       _mover_point[2] -= 1;
       const trace = PM_PlayerMove(pmove.origin, _mover_point);
       carried = trace.ent === index && trace.plane.normal[2] >= 0.7;
@@ -1158,7 +1158,7 @@ function CL_RunMovers(from: number, to: number) {
     const pent = pmove.physents[index];
     if (!carried) {
       const hull = pent.model!.hulls[1];
-      VectorSubtract(pmove.origin, pent.origin, _mover_point);
+      vectorSubtract(pmove.origin, pent.origin, _mover_point);
       if (
         PM_HullPointContents(hull, hull.firstclipnode, _mover_point) !==
           CONTENTS_SOLID
@@ -1181,7 +1181,7 @@ function CL_RunMovers(from: number, to: number) {
     pmove.physents[index] = pent;
     pmove.numphysent++;
     if (!trace.allsolid) {
-      VectorCopy(trace.endpos, pmove.origin);
+      vectorCopy(trace.endpos, pmove.origin);
     }
   }
 }
@@ -1271,7 +1271,7 @@ function CL_SetSolidEntities() {
 
     const pent = pmove.physents[pmove.numphysent];
     pent.model = model;
-    VectorCopy(state.origin, pent.origin);
+    vectorCopy(state.origin, pent.origin);
     pent.info = state.number;
     pent.contents = skinContents(state.skin);
     pmove.numphysent++;
@@ -1289,9 +1289,9 @@ function CL_SetSolidEntities() {
 
     const pent = pmove.physents[pmove.numphysent];
     pent.model = null; // SOLID_BBOX / SOLID_SLIDEBOX: box collision
-    VectorCopy(state.origin, pent.origin);
-    VectorCopy(state.mins, pent.mins);
-    VectorCopy(state.maxs, pent.maxs);
+    vectorCopy(state.origin, pent.origin);
+    vectorCopy(state.mins, pent.mins);
+    vectorCopy(state.maxs, pent.maxs);
     pent.info = state.number;
     pent.contents = skinContents(state.skin);
     pmove.numphysent++;
@@ -1342,9 +1342,9 @@ function CL_SetSolidPlayers(playernum: number) {
     // Add as a solid physics entity using the server position
     const pent = pmove.physents[pmove.numphysent];
     pent.model = null; // Use box collision, not BSP
-    VectorCopy(pplayer.state_origin, pent.origin);
-    VectorCopy(player_mins, pent.mins);
-    VectorCopy(player_maxs, pent.maxs);
+    vectorCopy(pplayer.state_origin, pent.origin);
+    vectorCopy(player_mins, pent.mins);
+    vectorCopy(player_maxs, pent.maxs);
     pent.info = j; // Store player number
     pent.contents = 0;
 
@@ -1414,8 +1414,8 @@ export function CL_SetPlayerInfo(
   const repeat = pplayer.mtime === cl.mtime[0];
   const snap = repeat === false && CL_PlayerSnaps(pplayer, origin);
   if (repeat === false && snap === false) {
-    VectorCopy(pplayer.state_origin, pplayer.prev_origin);
-    VectorCopy(pplayer.cmd.angles, pplayer.prev_angles);
+    vectorCopy(pplayer.state_origin, pplayer.prev_origin);
+    vectorCopy(pplayer.cmd.angles, pplayer.prev_angles);
   }
 
   pplayer.active = true;
@@ -1434,10 +1434,10 @@ export function CL_SetPlayerInfo(
       0;
   }
 
-  VectorCopy(origin, pplayer.state_origin);
-  VectorCopy(velocity, pplayer.state_velocity);
-  VectorCopy(origin, pplayer.origin);
-  VectorCopy(velocity, pplayer.velocity);
+  vectorCopy(origin, pplayer.state_origin);
+  vectorCopy(velocity, pplayer.state_velocity);
+  vectorCopy(origin, pplayer.origin);
+  vectorCopy(velocity, pplayer.velocity);
   pplayer.frame = frame;
   pplayer.flags = flags;
   pplayer.skin = skin;
@@ -1452,7 +1452,7 @@ export function CL_SetPlayerInfo(
   // Copy movement command if provided
   if (cmd != null) {
     pplayer.cmd.msec = cmd.msec;
-    VectorCopy(cmd.angles, pplayer.cmd.angles);
+    vectorCopy(cmd.angles, pplayer.cmd.angles);
     pplayer.cmd.forwardmove = cmd.forwardmove;
     pplayer.cmd.sidemove = cmd.sidemove;
     pplayer.cmd.upmove = cmd.upmove;
@@ -1469,8 +1469,8 @@ export function CL_SetPlayerInfo(
   );
 
   if (snap) {
-    VectorCopy(origin, pplayer.prev_origin);
-    VectorCopy(pplayer.cmd.angles, pplayer.prev_angles);
+    vectorCopy(origin, pplayer.prev_origin);
+    vectorCopy(pplayer.cmd.angles, pplayer.prev_angles);
   }
 
   // If this is the local player, bridge QW-style svc_playerinfo data
@@ -1485,12 +1485,12 @@ export function CL_SetPlayerInfo(
     // for the camera position in single player (sv.active).
     // CL_RelinkEntities may skip this entity (null model), so we
     // can't rely on it to interpolate msg_origins into ent.origin.
-    VectorCopy(origin, ent.origin);
+    vectorCopy(origin, ent.origin);
 
     // Also update msg_origins for interpolation if CL_RelinkEntities
     // does process the entity (e.g., after model is set)
-    VectorCopy(ent.msg_origins[0], ent.msg_origins[1]);
-    VectorCopy(origin, ent.msg_origins[0]);
+    vectorCopy(ent.msgOrigins[0], ent.msgOrigins[1]);
+    vectorCopy(origin, ent.msgOrigins[0]);
 
     // Update msgtime so CL_RelinkEntities doesn't cull the entity
     ent.msgtime = cl.mtime[0];
@@ -1827,7 +1827,7 @@ function CL_PredictStep(
   pressed: number,
 ) {
   _stepcmd.msec = msec;
-  VectorCopy(cmd.angles, _stepcmd.angles);
+  vectorCopy(cmd.angles, _stepcmd.angles);
   _stepcmd.forwardmove = cmd.forwardmove;
   _stepcmd.sidemove = cmd.sidemove;
   _stepcmd.upmove = cmd.upmove;
@@ -1889,9 +1889,9 @@ function CL_PredictUsercmdStep(
   dead: boolean,
   nq: boolean,
 ) {
-  VectorCopy(from.origin, pmove.origin);
-  VectorCopy(cmd.angles, pmove.angles);
-  VectorCopy(from.velocity, pmove.velocity);
+  vectorCopy(from.origin, pmove.origin);
+  vectorCopy(cmd.angles, pmove.angles);
+  vectorCopy(from.velocity, pmove.velocity);
 
   pmove.oldbuttons = from.oldbuttons;
   pmove.waterjumptime = from.waterjumptime;
@@ -1904,15 +1904,15 @@ function CL_PredictUsercmdStep(
   pmove.waterlevel = from.waterlevel;
   pmove.watertype = from.watertype;
   pmove.onladder = from.onladder;
-  VectorCopy(from.entangles, pmove.entangles);
-  VectorCopy(from.oldorigin, pmove.oldorigin);
+  vectorCopy(from.entangles, pmove.entangles);
+  vectorCopy(from.oldorigin, pmove.oldorigin);
   pmove.nqvalid = from.nqvalid;
-  VectorCopy(from.movedir, pmove.movedir);
+  vectorCopy(from.movedir, pmove.movedir);
   pmove.teleporttime = from.teleporttime;
-  VectorCopy(from.punchangle, pmove.punchangle);
+  vectorCopy(from.punchangle, pmove.punchangle);
 
   pmove.cmd.msec = msec;
-  VectorCopy(cmd.angles, pmove.cmd.angles);
+  vectorCopy(cmd.angles, pmove.cmd.angles);
   pmove.cmd.forwardmove = cmd.forwardmove;
   pmove.cmd.sidemove = cmd.sidemove;
   pmove.cmd.upmove = cmd.upmove;
@@ -1932,9 +1932,9 @@ function CL_PredictUsercmdStep(
   }
 
   to.waterjumptime = pmove.waterjumptime;
-  VectorCopy(pmove.origin, to.origin);
-  VectorCopy(pmove.angles, to.viewangles);
-  VectorCopy(pmove.velocity, to.velocity);
+  vectorCopy(pmove.origin, to.origin);
+  vectorCopy(pmove.angles, to.viewangles);
+  vectorCopy(pmove.velocity, to.velocity);
   to.weaponframe = from.weaponframe;
 
   if (nq) {
@@ -1945,12 +1945,12 @@ function CL_PredictUsercmdStep(
     to.waterlevel = pmove.waterlevel;
     to.watertype = pmove.watertype;
     to.onladder = pmove.onladder;
-    VectorCopy(pmove.entangles, to.entangles);
-    VectorCopy(pmove.oldorigin, to.oldorigin);
+    vectorCopy(pmove.entangles, to.entangles);
+    vectorCopy(pmove.oldorigin, to.oldorigin);
     to.nqvalid = pmove.nqvalid;
-    VectorCopy(pmove.movedir, to.movedir);
+    vectorCopy(pmove.movedir, to.movedir);
     to.teleporttime = pmove.teleporttime;
-    VectorCopy(pmove.punchangle, to.punchangle);
+    vectorCopy(pmove.punchangle, to.punchangle);
   } else {
     to.oldbuttons = pmove.cmd.buttons;
     to.onground = PM_GetOnGround() !== -1; // Use proper onground from pmove
@@ -1958,9 +1958,9 @@ function CL_PredictUsercmdStep(
     to.watertype = PM_GetWaterType();
     to.onladder = false;
     to.nqvalid = false;
-    VectorCopy(from.movedir, to.movedir);
+    vectorCopy(from.movedir, to.movedir);
     to.teleporttime = from.teleporttime;
-    VectorCopy(from.punchangle, to.punchangle);
+    vectorCopy(from.punchangle, to.punchangle);
   }
 }
 
@@ -1991,7 +1991,7 @@ function CL_Movevars_f() {
   const v = movevars_args;
   const count = argc < 14 ? argc - 1 : 13;
   for (let i = 0; i < count; i++) {
-    let x = Q_atof(cmdArgv(i + 1));
+    let x = qAtof(cmdArgv(i + 1));
     if (Number.isNaN(x)) {
       conPrintf("_movevars: ignored a value that is not a number\n");
       return;
@@ -2168,10 +2168,10 @@ function CL_RecordView(
   _view_mode = mode;
   _view_seq = seq;
   _view_param = param;
-  VectorCopy(origin, _view_origin);
+  vectorCopy(origin, _view_origin);
   if (cmd !== null) {
     _view_cmd.msec = cmd.msec;
-    VectorCopy(cmd.angles, _view_cmd.angles);
+    vectorCopy(cmd.angles, _view_cmd.angles);
     _view_cmd.forwardmove = cmd.forwardmove;
     _view_cmd.sidemove = cmd.sidemove;
     _view_cmd.upmove = cmd.upmove;
@@ -2220,7 +2220,7 @@ function CL_ViewMoved(last: number, step: number) {
       elapsed + _view_param - _step_phase,
       _view_cmd,
     );
-    VectorSubtract(_partialstate.origin, _view_origin, _view_moved);
+    vectorSubtract(_partialstate.origin, _view_origin, _view_moved);
     return;
   }
 
@@ -2228,9 +2228,9 @@ function CL_ViewMoved(last: number, step: number) {
   if (_view_mode === VIEW_PARTIAL) {
     const to = _view_states[(seq + 1) & 1];
     CL_PredictUsercmd(state, to, _view_cmd, false);
-    VectorSubtract(to.origin, _view_origin, _view_moved);
+    vectorSubtract(to.origin, _view_origin, _view_moved);
   } else if (seq === incoming_sequence) {
-    VectorSubtract(state.origin, _view_origin, _view_moved);
+    vectorSubtract(state.origin, _view_origin, _view_moved);
   } else {
     const from = frames[(seq - 1) & UPDATE_MASK].playerstate.origin;
     for (let i = 0; i < 3; i++) {
@@ -2318,7 +2318,7 @@ export function CL_PredictMove(): void {
     return;
   }
 
-  VectorCopy(cl.viewangles, cl_simangles);
+  vectorCopy(cl.viewangles, cl_simangles);
 
   // Get the last acknowledged frame from server
   const from = frames[incoming_sequence & UPDATE_MASK];
@@ -2332,8 +2332,8 @@ export function CL_PredictMove(): void {
     cl_nopred.value !== 0 || localServer().active ||
     (nq && cl.stats[STAT_HEALTH] <= 0)
   ) {
-    VectorCopy(from.playerstate.velocity, cl_simvel);
-    VectorCopy(from.playerstate.origin, cl_simorg);
+    vectorCopy(from.playerstate.velocity, cl_simvel);
+    vectorCopy(from.playerstate.origin, cl_simorg);
     cl_state.cl_simonground = from.playerstate.onground ? 0 : -1;
     cl_state.cl_prediction_active = true;
     CL_DropView();
@@ -2510,8 +2510,8 @@ export function CL_PredictMove(): void {
       }
     }
     CL_DrawMovers(movers, _partialstate.movertime);
-    VectorCopy(_partialstate.velocity, cl_simvel);
-    VectorCopy(_partialstate.origin, cl_simorg);
+    vectorCopy(_partialstate.velocity, cl_simvel);
+    vectorCopy(_partialstate.origin, cl_simorg);
     cl_state.cl_simonground = _partialstate.onground ? 0 : -1;
     cl_state.cl_prediction_active = true;
     return;
@@ -2544,8 +2544,8 @@ export function CL_PredictMove(): void {
     ) {
       // Teleported, so don't lerp
       CL_DrawMovers(movers, to.playerstate.movertime);
-      VectorCopy(to.playerstate.velocity, cl_simvel);
-      VectorCopy(to.playerstate.origin, cl_simorg);
+      vectorCopy(to.playerstate.velocity, cl_simvel);
+      vectorCopy(to.playerstate.origin, cl_simorg);
       cl_state.cl_simonground = to.playerstate.onground ? 0 : -1;
       cl_state.cl_prediction_active = true;
       CL_DropView();
@@ -2582,14 +2582,14 @@ export function CL_SetServerState(
   onground: boolean,
 ): void {
   const frame = frames[incoming_sequence & UPDATE_MASK];
-  VectorCopy(origin, frame.playerstate.origin);
-  VectorCopy(velocity, frame.playerstate.velocity);
+  vectorCopy(origin, frame.playerstate.origin);
+  vectorCopy(velocity, frame.playerstate.velocity);
   frame.playerstate.onground = onground;
   // waterlevel belongs to the predicted origin, not the server's
   frame.playerstate.waterlevel = -1;
   // the server's teleport_time and punchangle for the acknowledged move
   frame.playerstate.teleporttime = _cl_serverteleport;
-  VectorCopy(cl.punchangle, frame.playerstate.punchangle);
+  vectorCopy(cl.punchangle, frame.playerstate.punchangle);
   has_server_state = true;
   _view_snapshot = true;
   frame.playerstate.movertime = 0;

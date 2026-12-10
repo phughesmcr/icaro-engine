@@ -3,7 +3,7 @@
 // sends a prespawning client one buffer per message, then svc_signonnum 2.
 
 import { assert } from "../../support/assert.js";
-import { sizebuf_t, SZ_Write } from "../../../src/core/common/common.ts";
+import { SizeBuf, szWrite } from "../../../src/core/common/common.ts";
 import { MAX_MSGLEN } from "../../../src/games/quake/quakedef.ts";
 import * as net from "../../../src/core/net/net.ts";
 import {
@@ -45,7 +45,7 @@ import { server_context } from "../../../src/core/host/server_context.ts";
 import { quakeGame } from "../../../src/games/quake/game.ts";
 
 function makeBuffer(size) {
-  const sb = new sizebuf_t();
+  const sb = new SizeBuf();
   sb.data = new Uint8Array(size);
   sb.maxsize = size;
   return sb;
@@ -83,7 +83,7 @@ Deno.test("SV_ReserveSignonSpace starts a new buffer rather than split a message
     const records = perBuffer * 2 + 10;
     for (let i = 0; i < records; i++) {
       SV_ReserveSignonSpace(RECORD);
-      SZ_Write(sv.signon, filler(RECORD, i & 0xff), RECORD);
+      szWrite(sv.signon, filler(RECORD, i & 0xff), RECORD);
     }
 
     assert(
@@ -176,7 +176,7 @@ function fillSignon(sizes) {
     if (i > 0) {
       SV_ReserveSignonSpace(SIGNON_SIZE); // force a new buffer
     }
-    SZ_Write(sv.signon, filler(sizes[i], i + 10), sizes[i]);
+    szWrite(sv.signon, filler(sizes[i], i + 10), sizes[i]);
   }
   assert(
     sv.num_signon_buffers === sizes.length,
@@ -232,7 +232,7 @@ Deno.test("a prespawning client gets one signon buffer per message, then svc_sig
     );
 
     // done: queued data waits for the next signon stage
-    SZ_Write(client.message, filler(4, 1), 4);
+    szWrite(client.message, filler(4, 1), 4);
     SV_SendClientMessages();
     assert(sent.length === 3, "sent a non-signon message before spawn");
   });
@@ -245,7 +245,7 @@ Deno.test("svc_signonnum 2 waits for the next message when only the last buffer 
     client.signonidx = 0;
     // the buffer fits exactly, the 2 bytes of svc_signonnum don't
     const pending = MAX_MSGLEN - SIGNON_SIZE - 1;
-    SZ_Write(client.message, filler(pending, 1), pending);
+    szWrite(client.message, filler(pending, 1), pending);
 
     SV_SendClientMessages();
     assert(
@@ -275,7 +275,7 @@ Deno.test("pending reliable data is sent first when a signon buffer does not fit
     fillSignon([SIGNON_SIZE]);
     client.sendsignon = PRESPAWN_SIGNONBUFS;
     client.signonidx = 0;
-    SZ_Write(client.message, filler(MAX_MSGLEN - 100, 1), MAX_MSGLEN - 100);
+    szWrite(client.message, filler(MAX_MSGLEN - 100, 1), MAX_MSGLEN - 100);
 
     SV_SendClientMessages();
     assert(
@@ -303,7 +303,7 @@ Deno.test("pending reliable data is sent first when a signon buffer does not fit
 Deno.test("PRESPAWN_FLUSH (SV_SendServerinfo, Host_Spawn_f) flushes once", () => {
   withClient((client, sent) => {
     client.sendsignon = PRESPAWN_FLUSH;
-    SZ_Write(client.message, filler(10, 1), 10);
+    szWrite(client.message, filler(10, 1), 10);
     SV_SendClientMessages();
     assert(sent.length === 1, "message not sent");
     assert(
@@ -311,7 +311,7 @@ Deno.test("PRESPAWN_FLUSH (SV_SendServerinfo, Host_Spawn_f) flushes once", () =>
       `sendsignon ${client.sendsignon}`,
     );
 
-    SZ_Write(client.message, filler(10, 1), 10);
+    szWrite(client.message, filler(10, 1), 10);
     SV_SendClientMessages();
     assert(sent.length === 1, "sent again before the next signon stage");
   });
@@ -343,7 +343,7 @@ Deno.test("PF_ambientsound reserves signon space before writing", () => {
     sv.sound_precache = ["", "ambience/wind2.wav"];
 
     withSignon(() => {
-      SZ_Write(sv.signon, filler(SIGNON_SIZE - 16, 1), SIGNON_SIZE - 16);
+      szWrite(sv.signon, filler(SIGNON_SIZE - 16, 1), SIGNON_SIZE - 16);
       qcvm.pr_globals_float.set([64, 128, 32], OFS_PARM0);
       qcvm.pr_globals_int[OFS_PARM1] = 1;
       qcvm.pr_globals_float[OFS_PARM2] = 1;

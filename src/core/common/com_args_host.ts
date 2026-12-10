@@ -8,7 +8,7 @@
  */
 
 import { COM_GameDirIsValid } from "../../platform/sys.ts";
-import { type com_args_state_t, createComArgsState } from "./com_args_state.ts";
+import { type ComArgsState, createComArgsState } from "./com_args_state.ts";
 import type { GameContent, MissionPack } from "../game/game_module.ts";
 
 export type { GameContent, MissionPack };
@@ -20,14 +20,14 @@ const NO_PACKS: readonly MissionPack[] = [];
 /**
  * Instantiable command-line argument and mission-pack host (`WinQuake/common.c`).
  * Operates exclusively on its own `state` without touching ambient
- * `com_args_state`.
+ * `comArgsState`.
  */
 export class CommandArgs {
   /** Backing command-line and registration state. */
-  readonly state: com_args_state_t;
+  readonly state: ComArgsState;
 
-  /** Creates a `CommandArgs` backed by `state` (defaults to a fresh isolated `com_args_state_t`). */
-  constructor(state: com_args_state_t = createComArgsState()) {
+  /** Creates a `CommandArgs` backed by `state` (defaults to a fresh isolated `ComArgsState`). */
+  constructor(state: ComArgsState = createComArgsState()) {
     this.state = state;
   }
 
@@ -52,10 +52,10 @@ export class CommandArgs {
 
   /**
    * Returns the game directories a command line (`argv`, defaulting to
-   * `state.com_argv`, program name first) mounts after the base directory, in
+   * `state.comArgv`, program name first) mounts after the base directory, in
    * mount order.
    */
-  gameDirArgs(argv: readonly string[] = this.state.com_argv): string[] {
+  gameDirArgs(argv: readonly string[] = this.state.comArgv): string[] {
     const dirs: string[] = [];
     for (const { dir } of this.missionPacks()) {
       if (argv.indexOf("-" + dir, 1) > 0) dirs.push(dir);
@@ -72,12 +72,12 @@ export class CommandArgs {
   }
 
   /**
-   * Populates `state` from `argv` (program name first), builds `com_cmdline`,
-   * and updates `mission_pack` and the active `GameContent`.
+   * Populates `state` from `argv` (program name first), builds `comCmdLine`,
+   * and updates `missionPack` and the active `GameContent`.
    */
   initArgv(argv: readonly string[]): void {
-    this.state.com_argc = argv.length;
-    this.state.com_argv = argv;
+    this.state.comArgc = argv.length;
+    this.state.comArgv = argv;
 
     let n = "";
     for (let j = 0; j < argv.length; j++) {
@@ -90,29 +90,29 @@ export class CommandArgs {
       n += " ";
     }
 
-    this.state.com_cmdline = n;
+    this.state.comCmdLine = n;
 
     // WinQuake/common.c COM_InitFilesystem: -game alone marks the game
     // modified, so a mod with no pak of its own still needs the registered
-    // data (COM_CheckRegistered)
+    // data (comCheckRegistered)
     const game = this.checkParm("-game");
-    if (game > 0 && game < argv.length - 1) this.state.com_modified = true;
+    if (game > 0 && game < argv.length - 1) this.state.comModified = true;
 
     const dirs = this.gameDirArgs(argv).map((dir) => dir.toLowerCase());
     // Set from a pack's own argument, and from -game
-    this.state.mission_pack = dirs.some((dir) => this.isMissionPack(dir));
+    this.state.missionPack = dirs.some((dir) => this.isMissionPack(dir));
     const content = this.state.content;
     if (content !== null) content.setGameDirs(dirs);
   }
 
   /**
-   * Returns the 1-based index of `parm` in `state.com_argv`, or `0` if not
+   * Returns the 1-based index of `parm` in `state.comArgv`, or `0` if not
    * present (WinQuake `common.c` `COM_CheckParm`).
    */
   checkParm(parm: string): number {
-    const { com_argc, com_argv } = this.state;
-    for (let i = 1; i < com_argc; i++) {
-      const arg: string | undefined = com_argv[i];
+    const { comArgc, comArgv } = this.state;
+    for (let i = 1; i < comArgc; i++) {
+      const arg: string | undefined = comArgv[i];
       if (arg === undefined || arg.length === 0) continue;
       if (arg === parm) return i;
     }
@@ -120,16 +120,16 @@ export class CommandArgs {
     return 0;
   }
 
-  /** Returns true if `parm` is present in `state.com_argv`. */
+  /** Returns true if `parm` is present in `state.comArgv`. */
   has(parm: string): boolean {
     return this.checkParm(parm) > 0;
   }
 
-  /** Returns the argument immediately following `parm` in `state.com_argv`, or `null` if absent. */
+  /** Returns the argument immediately following `parm` in `state.comArgv`, or `null` if absent. */
   value(parm: string): string | null {
     const idx = this.checkParm(parm);
-    if (idx === 0 || idx + 1 >= this.state.com_argc) return null;
-    const next: string | undefined = this.state.com_argv[idx + 1];
+    if (idx === 0 || idx + 1 >= this.state.comArgc) return null;
+    const next: string | undefined = this.state.comArgv[idx + 1];
     return next !== undefined ? next : null;
   }
 }

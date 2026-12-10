@@ -59,7 +59,7 @@ import { host_state } from "../../../src/core/host/host_state.ts";
 
 const printed = [];
 const dprinted = [];
-common.Con_SetPrintFunctions(
+common.conSetPrintFunctions(
   (fmt, ...args) =>
     printed.push(args.length > 0 ? String(args[0]) : String(fmt)),
   (fmt, ...args) => dprinted.push([fmt, ...args].join("|")),
@@ -1460,8 +1460,8 @@ Deno.test("setcolors sets a player's colours and team and tells the clients (#40
   const savedMax = server.svs.maxclients;
   const client = { colors: 0 };
   const ed = { index: 1, v: { team: 0 } };
-  const datagram = new common.sizebuf_t();
-  common.SZ_Alloc(datagram, 64);
+  const datagram = new common.SizeBuf();
+  common.szAlloc(datagram, 64);
   server_context.sv = {
     edicts: [{ index: 0, v: {} }, ed],
     num_edicts: 2,

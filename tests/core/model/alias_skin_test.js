@@ -9,7 +9,7 @@ const shared_mod = await import("../../../src/core/model/mod_shared.ts");
 const alias_mod = await import("../../../src/core/model/mod_alias.ts");
 const model_mod = await import("../../../src/core/model/model.ts");
 const gl_mesh = await import("../../../src/render/gl_mesh.ts");
-const { entity_t } = await import("../../../src/core/client/client.ts");
+const { Entity } = await import("../../../src/core/client/client.ts");
 const { COM_AddPack } = await import("../../../src/core/pak/pak.ts");
 const { d_8to24table, vid } = await import(
   "../../../src/platform/browser/vid.ts"
@@ -131,7 +131,7 @@ Deno.test("alias skins keep fullbright pixels and get a fullbright mask", () => 
 
 Deno.test("alias TSL materials wire fullbright mask, GPU lighting, and preserve state on clone", () => {
   const { mod, hdr } = loadMdl(buildMdl(skinWithFullbright()));
-  const e = new entity_t();
+  const e = new Entity();
   e.model = mod;
   const material = gl_mesh.R_GetAliasMaterial(hdr, e, true, null);
   assertEqual(material instanceof gl_mesh.AliasMaterial, true, "AliasMaterial");
@@ -163,7 +163,7 @@ Deno.test("alias TSL materials wire fullbright mask, GPU lighting, and preserve 
   const { mod: plainMod, hdr: plainHdr } = loadMdl(
     buildMdl(new Uint8Array(64).fill(NORMAL)),
   );
-  const p = new entity_t();
+  const p = new Entity();
   p.model = plainMod;
   const plainMaterial = gl_mesh.R_GetAliasMaterial(plainHdr, p, true, null);
   assertEqual(plainMaterial.fullbrightMap, null, "no fullbright map");
@@ -243,7 +243,7 @@ Deno.test("player skins and per-entity lerp materials carry the model skin mask"
   const mask = hdr.gl_texturenum[0][0]._fullbright;
 
   // a translated player skin takes the model skin's mask
-  const e = new entity_t();
+  const e = new Entity();
   e.model = mod;
   const translated = new THREE.DataTexture(
     new Uint8Array(4),
@@ -265,7 +265,7 @@ Deno.test("player skins and per-entity lerp materials carry the model skin mask"
     map: translated,
     hasLighting: true,
   });
-  const l = new entity_t();
+  const l = new Entity();
   const lerp = gl_mesh.R_GetAliasLerpMaterial(l, base, 0.25);
   assertEqual(lerp.fullbrightMap, mask, "lerp mask");
   assertEqual(lerp.lerpBlend, 0.25, "lerp blend");
@@ -330,7 +330,7 @@ function load(flags) {
   });
   const mod = model_mod.Mod_ForName(name, true);
   const hdr = model_mod.Mod_Extradata(mod);
-  const e = new entity_t();
+  const e = new Entity();
   e.model = mod;
   return { mod, hdr, e };
 }
@@ -381,7 +381,7 @@ Deno.test("r_lerpmodels materials follow their base alpha test", () => {
     return this;
   };
   try {
-    const e = new entity_t();
+    const e = new Entity();
     assertEqual(
       gl_mesh.R_GetAliasLerpMaterial(e, holeyBase, 0.5).alphaTest,
       0.666,

@@ -94,7 +94,7 @@ import {
   sv_qcvm,
 } from "../progs/progs_state.ts";
 import { GAME_COOP } from "../common/protocol_defs.ts";
-import { Q_atof } from "../common/parse.ts";
+import { qAtof } from "../common/parse.ts";
 import { d_8to24table } from "../../platform/vid_state.ts";
 import { cl } from "./client.ts";
 import { CL_StuffTextIsLocal } from "./cl_parse.ts";
@@ -490,7 +490,7 @@ function PF_cl_getplayerkeyfloat(): void {
     Math.trunc(G_FLOAT(OFS_PARM0)),
     G_STRING(OFS_PARM1),
   );
-  G_FLOAT_SET(OFS_RETURN, s === null ? 0 : Q_atof(s));
+  G_FLOAT_SET(OFS_RETURN, s === null ? 0 : qAtof(s));
 }
 
 /**

@@ -2,7 +2,7 @@
 // pr_cmds.c), against canvases that record what is drawn on them.
 
 import { assertJson } from "../../support/assert.js";
-import { com_args_state } from "../../../src/core/common/com_args_state.ts";
+import { comArgsState } from "../../../src/core/common/com_args_state.ts";
 import { TD_MountBase } from "../../support/test_data.js";
 
 await import("../../../src/render/gl_rsurf.ts");
@@ -557,7 +557,7 @@ Deno.test("Draw_CachePicQC: no pic until a lazy pak's image is fetched", async (
   draw.Draw_ClearCachePicQC();
   const bytes = makePak("gfx/lazy.tga", tga(1, 1, [[1, 2, 3, 4]]));
   const realFetch = globalThis.fetch;
-  const modified = com_args_state.com_modified;
+  const modified = comArgsState.comModified;
   // honours Range requests, as a lazily opened pak needs
   globalThis.fetch = (url, init) => {
     if (url !== "http://pak.test/pics/pak0.pak") {
@@ -591,6 +591,6 @@ Deno.test("Draw_CachePicQC: no pic until a lazy pak's image is fetched", async (
   } finally {
     pak.COM_SetLazyPakSize(COM_LAZY_PAK_SIZE);
     globalThis.fetch = realFetch;
-    com_args_state.com_modified = modified;
+    comArgsState.comModified = modified;
   }
 });

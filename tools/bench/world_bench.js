@@ -23,7 +23,7 @@ import {
   vright,
   vup,
 } from "../../src/core/draw/render.ts";
-import { AngleVectors } from "../../src/core/common/mathlib.ts";
+import { angleVectors } from "../../src/core/common/mathlib.ts";
 import { GD_BENCH_MAPS } from "../../gamedata/game_data.ts";
 import { r_state } from "../../src/render/r_state.ts";
 import { arg, median } from "./args.js";
@@ -136,7 +136,7 @@ for (const map of MAPS) {
     }
     for (let yaw = 0; yaw < 360; yaw += 90) {
       angles[1] = yaw;
-      AngleVectors(angles, vpn, vright, vup);
+      angleVectors(angles, vpn, vright, vup);
       gl_rmain.R_SetFrustum();
       r_state.r_viewleaf = leaf;
       r_state.r_oldviewleaf = null;

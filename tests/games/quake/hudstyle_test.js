@@ -92,7 +92,7 @@ Deno.test("LibreQuake's hudstyle line is a known command", () => {
   cmd.cbufInit();
   cmd.cmdInit();
   const printed = [];
-  common.Con_SetPrintFunctions(
+  common.conSetPrintFunctions(
     (fmt, ...args) =>
       printed.push(
         args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
@@ -108,7 +108,7 @@ Deno.test("LibreQuake's hudstyle line is a known command", () => {
     assertEqual(sbar_common.scr_hudstyle.value, 2, "hudstyle set");
   } finally {
     cvarSet("hudstyle", old);
-    common.Con_SetPrintFunctions(null, null);
+    common.conSetPrintFunctions(null, null);
   }
 });
 

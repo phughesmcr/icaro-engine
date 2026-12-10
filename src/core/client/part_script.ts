@@ -16,7 +16,7 @@ import {
   COM_FileExists,
   COM_LoadFileAsString,
 } from "../pak/pak.ts";
-import { COM_Parse } from "../common/common.ts";
+import { comParse } from "../common/common.ts";
 import { createParseState } from "../common/parse_state.ts";
 import { conDPrintf } from "../common/con_print.ts";
 import { Cvar } from "../console/cvar.ts";
@@ -28,8 +28,8 @@ import {
 import { CL_AllocDlight } from "./cl_main.ts";
 import { cl, cl_visedicts } from "./client.ts";
 import { cl_state } from "./cl_state.ts";
-import { vec3_origin } from "../common/mathlib.ts";
-import type { entity_t } from "../common/engine_defs.ts";
+import { vec3Origin } from "../common/mathlib.ts";
+import type { Entity } from "../common/engine_defs.ts";
 import { d_8to24table } from "../../platform/vid_state.ts";
 import { Mod_PointInLeaf } from "../model/model.ts";
 import { mod_brush, type model_t } from "../model/mod_types.ts";
@@ -262,8 +262,8 @@ export function PScript_ParseParticleEffectFile(
   for (const line of text.split("\n")) {
     const tokens: string[] = [];
     let data: string | null = line;
-    while ((data = COM_Parse(data, state)) !== null) {
-      tokens.push(state.com_token);
+    while ((data = comParse(data, state)) !== null) {
+      tokens.push(state.comToken);
     }
     if (tokens.length === 0) continue;
 
@@ -906,7 +906,7 @@ function underwater(world: model_t, o: number): boolean {
 }
 
 /** The brush entities of this frame, gathered by the first trace that asks */
-const brushes: entity_t[] = [];
+const brushes: Entity[] = [];
 let brushCount = -1;
 
 function gatherBrushes(world: model_t): void {
@@ -957,7 +957,7 @@ function traceModel(
 }
 
 /** Whether the segment's box meets the entity's */
-function nearBrush(ent: entity_t): boolean {
+function nearBrush(ent: Entity): boolean {
   const model = ent.model!;
   for (let j = 0; j < 3; j++) {
     const lo = Math.min(_start[j], _end[j]) - ent.origin[j];
@@ -974,7 +974,7 @@ function nearBrush(ent: entity_t): boolean {
  */
 function traceBrushes(world: model_t): boolean {
   if (brushCount < 0) gatherBrushes(world);
-  let frac = traceModel(world, vec3_origin, 1);
+  let frac = traceModel(world, vec3Origin, 1);
   for (let i = 0; i < brushCount; i++) {
     const ent = brushes[i];
     if (nearBrush(ent)) frac = traceModel(ent.model!, ent.origin, frac);

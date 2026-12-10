@@ -12,19 +12,19 @@ import { EF_BLUE, EF_MUZZLEFLASH, EF_RED } from "../model/mod_types.ts";
 import {
   conDPrintf,
   conPrintf,
-  MSG_WriteAngle,
-  MSG_WriteAngle16,
-  MSG_WriteByte,
-  MSG_WriteChar,
-  MSG_WriteCoord,
-  MSG_WriteFloat,
-  MSG_WriteLong,
-  MSG_WriteShort,
-  MSG_WriteString,
-  Q_atof,
-  sizebuf_t,
-  SZ_Clear,
-  SZ_Write,
+  msgWriteAngle,
+  msgWriteAngle16,
+  msgWriteByte,
+  msgWriteChar,
+  msgWriteCoord,
+  msgWriteFloat,
+  msgWriteLong,
+  msgWriteShort,
+  msgWriteString,
+  qAtof,
+  SizeBuf,
+  szClear,
+  szWrite,
 } from "../common/common.ts";
 import { parseWorldspawn } from "../common/worldspawn.ts";
 import { cmdExecuteString, srcCommand } from "../console/cmd.ts";
@@ -208,7 +208,7 @@ import { server_context } from "../host/server_context.ts";
 import { ca_dedicated, client_host_state } from "../host/client_host.ts";
 import { SV_ClearDatagramMarks, SV_CopyServerDatagram } from "./sv_send.ts";
 import { COM_LoadFile } from "../pak/pak.ts";
-import { DotProduct, VectorAdd, VectorCopy } from "../common/mathlib.ts";
+import { dotProduct, vectorAdd, vectorCopy } from "../common/mathlib.ts";
 import { Mod_ForName } from "../model/model.ts";
 import { Mod_LeafPVS } from "../model/mod_shared.ts";
 import {
@@ -266,11 +266,11 @@ import {
 import { host_state, host_timing } from "../host/host_state.ts";
 import { Perf_Mark, Perf_Measure } from "../../platform/perf_marks.ts";
 import { PR_GlobalStruct, qcvm } from "../progs/progs_state.ts";
-import { com_args_state } from "../common/com_args_state.ts";
+import { comArgsState } from "../common/com_args_state.ts";
 import type { edict_t } from "../progs/progs.ts";
-import type { entity_state_t } from "../common/engine_defs.ts";
+import type { EntityState } from "../common/engine_defs.ts";
 import { R_SetDebugServerHooks } from "../draw/r_bind.ts";
-import type { packet_entities_t } from "../common/protocol_defs.ts";
+import type { PacketEntities } from "../common/protocol_defs.ts";
 import type { server_t } from "./server.ts";
 import type { mleaf_t, mnode_t, model_t } from "../model/mod_types.ts";
 import type { qsocket_t } from "../net/net.ts";
@@ -376,9 +376,9 @@ server_context.SV_DropClient = SV_DropClient;
  * This will be sent on the initial connection and upon each server load.
  */
 export function SV_SendServerinfo(client: client_t): void {
-  MSG_WriteByte(client.message, svc_print);
+  msgWriteByte(client.message, svc_print);
   const message = "\x02\nVERSION 1.09 SERVER (" + qcvm.pr_crc + " CRC)";
-  MSG_WriteString(client.message, message);
+  msgWriteString(client.message, message);
 
   // the client restarts its move sequences with the level
   client.move_sequence = -1;
@@ -388,68 +388,68 @@ export function SV_SendServerinfo(client: client_t): void {
   client.cleartime = 0;
   client.chokecount = 0;
 
-  MSG_WriteByte(client.message, svc_serverinfo);
-  MSG_WriteLong(client.message, PROTOCOL_ICARO); // C: PROTOCOL_VERSION (see protocol.ts)
+  msgWriteByte(client.message, svc_serverinfo);
+  msgWriteLong(client.message, PROTOCOL_ICARO); // C: PROTOCOL_VERSION (see protocol.ts)
   // Not in C: the versioned hello (protocol.ts). A client from before it
   // reads the marker as maxclients and stops with "Bad maxclients (0)".
-  MSG_WriteByte(client.message, ICARO_HELLO_MARKER);
-  MSG_WriteShort(client.message, ICARO_REVISION);
+  msgWriteByte(client.message, ICARO_HELLO_MARKER);
+  msgWriteShort(client.message, ICARO_REVISION);
   // The game module's profile id. With no module installed (only unit tests;
   // Host_Init and game_server.ts install one) the id is deliberately "": the
   // engine names no game, and a client expects "" only when it has none too.
   const game = server_context.game;
-  MSG_WriteString(client.message, game !== null ? game.protocolId : "");
-  MSG_WriteByte(client.message, 0); // required capability words: none in use
+  msgWriteString(client.message, game !== null ? game.protocolId : "");
+  msgWriteByte(client.message, 0); // required capability words: none in use
   // optional capability words: ICAP_OPT_LERPFINISH always, and
   // ICAP_OPT_ENTSCALE when the progs has "scale"
-  MSG_WriteByte(client.message, 1);
-  MSG_WriteLong(
+  msgWriteByte(client.message, 1);
+  msgWriteLong(
     client.message,
     ICAP_OPT_LERPFINISH | ICAP_OPT_ENTEFFECTS |
       (SV_EntScaleInUse() ? ICAP_OPT_ENTSCALE : 0),
   );
-  MSG_WriteByte(client.message, svs.maxclients);
+  msgWriteByte(client.message, svs.maxclients);
 
   if (!coop.value && deathmatch.value) {
-    MSG_WriteByte(client.message, GAME_DEATHMATCH);
+    msgWriteByte(client.message, GAME_DEATHMATCH);
   } else {
-    MSG_WriteByte(client.message, GAME_COOP);
+    msgWriteByte(client.message, GAME_COOP);
   }
 
   // world message
   const worldEdict = sv.edicts![0];
-  MSG_WriteString(
+  msgWriteString(
     client.message,
     worldEdict && worldEdict.v ? PR_GetString(worldEdict.v.message) : "",
   );
 
   // model precache list
   for (let i = 1; i < MAX_MODELS && sv.model_precache[i]; i++) {
-    MSG_WriteString(client.message, sv.model_precache[i]);
+    msgWriteString(client.message, sv.model_precache[i]);
   }
-  MSG_WriteByte(client.message, 0);
+  msgWriteByte(client.message, 0);
 
   // sound precache list
   for (let i = 1; i < MAX_SOUNDS && sv.sound_precache[i]; i++) {
-    MSG_WriteString(client.message, sv.sound_precache[i]);
+    msgWriteString(client.message, sv.sound_precache[i]);
   }
-  MSG_WriteByte(client.message, 0);
+  msgWriteByte(client.message, 0);
 
   // send music
-  MSG_WriteByte(client.message, svc_cdtrack);
-  MSG_WriteByte(client.message, sv.edicts![0].v.sounds);
-  MSG_WriteByte(client.message, sv.edicts![0].v.sounds);
+  msgWriteByte(client.message, svc_cdtrack);
+  msgWriteByte(client.message, sv.edicts![0].v.sounds);
+  msgWriteByte(client.message, sv.edicts![0].v.sounds);
 
   // set view
-  MSG_WriteByte(client.message, svc_setview);
+  msgWriteByte(client.message, svc_setview);
   const clientnum = svs.clients.indexOf(client);
-  MSG_WriteShort(client.message, clientnum + 1);
+  msgWriteShort(client.message, clientnum + 1);
 
   // send movevars for client-side prediction (matches QW sv_user.c:98-108)
   SV_WriteMovevars(client.message);
 
-  MSG_WriteByte(client.message, svc_signonnum);
-  MSG_WriteByte(client.message, 1);
+  msgWriteByte(client.message, svc_signonnum);
+  msgWriteByte(client.message, 1);
 
   client.onladder = false;
   client.sendsignon = PRESPAWN_FLUSH;
@@ -470,8 +470,8 @@ export function SV_SendServerinfo(client: client_t): void {
  * NetQuake-physics mode.
  */
 export function SV_WriteMovevars(msg: SizeBufLike): void {
-  MSG_WriteByte(msg, svc_stufftext);
-  MSG_WriteString(
+  msgWriteByte(msg, svc_stufftext);
+  msgWriteString(
     msg,
     "_movevars" +
       " " + sv_gravity.value +
@@ -608,7 +608,7 @@ export function SV_CheckForNewClients() {
 // FRAME UPDATES
 
 export function SV_ClearDatagram() {
-  SZ_Clear(sv.datagram);
+  szClear(sv.datagram);
   sv.datagram.overflowed = false;
   SV_ClearDatagramMarks(); // PROTO-1
 }
@@ -674,7 +674,7 @@ export function SV_SendClientMessages() {
           if (
             client.message.cursize + signon.cursize <= client.message.maxsize
           ) {
-            SZ_Write(client.message, signon.data, signon.cursize);
+            szWrite(client.message, signon.data, signon.cursize);
             client.signonidx++;
           }
         }
@@ -690,8 +690,8 @@ export function SV_SendClientMessages() {
         SV_SendParticlePrecaches(client)
       ) {
         if (client.message.cursize + 2 < client.message.maxsize) {
-          MSG_WriteByte(client.message, svc_signonnum);
-          MSG_WriteByte(client.message, 2);
+          msgWriteByte(client.message, svc_signonnum);
+          msgWriteByte(client.message, 2);
           client.sendsignon = PRESPAWN_FLUSH;
         }
       }
@@ -721,7 +721,7 @@ export function SV_SendClientMessages() {
         } else if (client.spawned) {
           SV_RateCharge(client, length);
         }
-        SZ_Clear(client.message);
+        szClear(client.message);
         client.last_message = host_timing.realtime;
         if (client.sendsignon === PRESPAWN_FLUSH) {
           client.sendsignon = PRESPAWN_DONE;
@@ -821,18 +821,18 @@ function SV_WriteStats(client: client_t): void {
 
       if (statsi !== statsf && statsf !== 0) {
         // didn't round nicely, so send as a float
-        MSG_WriteByte(client.message, svc_stufftext);
-        MSG_WriteString(
+        msgWriteByte(client.message, svc_stufftext);
+        msgWriteString(
           client.message,
           "//st " + i + " " + Q_FormatFloat("g", 0, -1, -1, statsf) + "\n",
         );
       } else if (i < MAX_CL_BASE_STATS) {
-        MSG_WriteByte(client.message, svc_updatestat);
-        MSG_WriteByte(client.message, i);
-        MSG_WriteLong(client.message, statsi);
+        msgWriteByte(client.message, svc_updatestat);
+        msgWriteByte(client.message, i);
+        msgWriteLong(client.message, statsi);
       } else {
-        MSG_WriteByte(client.message, svc_stufftext);
-        MSG_WriteString(client.message, "//st " + i + " " + statsi + "\n");
+        msgWriteByte(client.message, svc_stufftext);
+        msgWriteString(client.message, "//st " + i + " " + statsi + "\n");
       }
     }
 
@@ -842,8 +842,8 @@ function SV_WriteStats(client: client_t): void {
       // early and a long one would not fit the client's buffer.
       const value = sv_statss[i].replaceAll('"', "'")
         .substring(0, MAX_STAT_STRING);
-      MSG_WriteByte(client.message, svc_stufftext);
-      MSG_WriteString(client.message, "//sts " + i + ' "' + value + '"\n');
+      msgWriteByte(client.message, svc_stufftext);
+      msgWriteString(client.message, "//sts " + i + ' "' + value + '"\n');
     }
   }
 }
@@ -859,8 +859,8 @@ function SV_WriteUnderwaterOverride(client: client_t): void {
   }
 
   ent.sendforcewater = false;
-  MSG_WriteByte(client.message, svc_stufftext);
-  MSG_WriteString(client.message, `//v_water ${ent.forcewater ? 1 : 0}\n`);
+  msgWriteByte(client.message, svc_stufftext);
+  msgWriteString(client.message, `//v_water ${ent.forcewater ? 1 : 0}\n`);
 }
 
 export function SV_UpdateToReliableMessages() {
@@ -876,9 +876,9 @@ export function SV_UpdateToReliableMessages() {
         if (!client.active) {
           continue;
         }
-        MSG_WriteByte(client.message, svc_updatefrags);
-        MSG_WriteByte(client.message, i);
-        MSG_WriteShort(client.message, hclient.edict.v.frags);
+        msgWriteByte(client.message, svc_updatefrags);
+        msgWriteByte(client.message, i);
+        msgWriteShort(client.message, hclient.edict.v.frags);
       }
 
       hclient.old_frags = hclient.edict.v.frags;
@@ -891,24 +891,24 @@ export function SV_UpdateToReliableMessages() {
       continue;
     }
     // Deviation: Ironwail writes stats from serverinfo on, where
-    // Host_Spawn_f's SZ_Clear can drop one it has recorded as sent. Here
+    // Host_Spawn_f's szClear can drop one it has recorded as sent. Here
     // they wait for "begin". Nothing is written when nothing is registered.
     if (client.spawned && sv_customstats.length > 0) {
       SV_WriteStats(client);
     }
     // The same deviation as the stats: Ironwail writes this before "begin"
-    // too, where it could be lost to that SZ_Clear.
+    // too, where it could be lost to that szClear.
     if (client.spawned) {
       SV_WriteUnderwaterOverride(client);
     }
-    SZ_Write(
+    szWrite(
       client.message,
       sv.reliable_datagram.data,
       sv.reliable_datagram.cursize,
     );
   }
 
-  SZ_Clear(sv.reliable_datagram);
+  szClear(sv.reliable_datagram);
   sv.reliable_datagram.overflowed = false;
 }
 
@@ -933,7 +933,7 @@ function SV_AddToFatPVS(org: Vec3Read, node: mnode_t | mleaf_t): void {
     }
 
     const plane = (node as mnode_t).plane!;
-    const d = DotProduct(org, plane.normal) - plane.dist;
+    const d = dotProduct(org, plane.normal) - plane.dist;
 
     if (d > 8) {
       node = (node as mnode_t).children[0]!;
@@ -961,7 +961,7 @@ export function SV_ParseSkyRoom(
     if (key !== "skyroom") return;
     const args = value.trim().split(/\s+/);
     room = new Float32Array(4);
-    for (let i = 0; i < 4 && i < args.length; i++) room[i] = Q_atof(args[i]);
+    for (let i = 0; i < 4 && i < args.length; i++) room[i] = qAtof(args[i]);
   });
   return room;
 }
@@ -999,8 +999,8 @@ export function SV_FatPVS(org: Vec3Read): Uint8Array {
  * Ported from: QW/server/sv_ents.c
  */
 function SV_WriteDelta(
-  from: entity_state_t,
-  to: entity_state_t,
+  from: EntityState,
+  to: EntityState,
   msg: SizeBufLike,
   force: boolean,
 ): void {
@@ -1079,65 +1079,65 @@ function SV_WriteDelta(
   }
 
   // the entity number, then the bits (see PE_* in protocol.ts)
-  MSG_WriteShort(msg, to.number);
-  MSG_WriteByte(msg, bits & 0xFF);
+  msgWriteShort(msg, to.number);
+  msgWriteByte(msg, bits & 0xFF);
   if (bits & PE_MOREBITS) {
-    MSG_WriteByte(msg, bits >> 8);
+    msgWriteByte(msg, bits >> 8);
   }
 
   if (bits & PE_MODEL) {
-    MSG_WriteShort(msg, to.modelindex);
+    msgWriteShort(msg, to.modelindex);
   }
   if (bits & PE_FRAME) {
-    MSG_WriteByte(msg, to.frame);
+    msgWriteByte(msg, to.frame);
   }
   if (bits & PE_COLORMAP) {
-    MSG_WriteByte(msg, to.colormap);
+    msgWriteByte(msg, to.colormap);
   }
   if (bits & PE_SKIN) {
-    MSG_WriteByte(msg, to.skin);
+    msgWriteByte(msg, to.skin);
   }
   if (bits & PE_EFFECTS) {
-    MSG_WriteByte(msg, to.effects);
+    msgWriteByte(msg, to.effects);
   }
   if (bits & PE_ORIGIN1) {
-    MSG_WriteCoord(msg, to.origin[0]);
+    msgWriteCoord(msg, to.origin[0]);
   }
   if (bits & PE_ANGLE1) {
-    MSG_WriteAngle(msg, to.angles[0]);
+    msgWriteAngle(msg, to.angles[0]);
   }
   if (bits & PE_ORIGIN2) {
-    MSG_WriteCoord(msg, to.origin[1]);
+    msgWriteCoord(msg, to.origin[1]);
   }
   if (bits & PE_ANGLE2) {
-    MSG_WriteAngle(msg, to.angles[1]);
+    msgWriteAngle(msg, to.angles[1]);
   }
   if (bits & PE_ORIGIN3) {
-    MSG_WriteCoord(msg, to.origin[2]);
+    msgWriteCoord(msg, to.origin[2]);
   }
   if (bits & PE_ANGLE3) {
-    MSG_WriteAngle(msg, to.angles[2]);
+    msgWriteAngle(msg, to.angles[2]);
   }
   if (bits & PE_SOLID) {
-    MSG_WriteByte(msg, to.solid);
+    msgWriteByte(msg, to.solid);
     if (to.solid & PS_BOX) {
       for (let i = 0; i < 3; i++) {
-        MSG_WriteCoord(msg, to.mins[i]);
+        msgWriteCoord(msg, to.mins[i]);
       }
       for (let i = 0; i < 3; i++) {
-        MSG_WriteCoord(msg, to.maxs[i]);
+        msgWriteCoord(msg, to.maxs[i]);
       }
     }
   }
   if (bits & PE_ALPHA) {
-    MSG_WriteByte(msg, to.alpha);
+    msgWriteByte(msg, to.alpha);
   }
   if (bits & PE_FRAME2) {
-    MSG_WriteByte(msg, (to.frame | 0) >> 8);
+    msgWriteByte(msg, (to.frame | 0) >> 8);
   }
 }
 
-function SV_SameBox(a: entity_state_t, b: entity_state_t): boolean {
+function SV_SameBox(a: EntityState, b: EntityState): boolean {
   return a.mins[0] === b.mins[0] && a.mins[1] === b.mins[1] &&
     a.mins[2] === b.mins[2] &&
     a.maxs[0] === b.maxs[0] && a.maxs[1] === b.maxs[1] &&
@@ -1158,7 +1158,7 @@ function SV_SameBox(a: entity_state_t, b: entity_state_t): boolean {
  * (misc_explobox is 0..32 x 0..64, Chthon is 256 wide and 280 tall).
  */
 export function SV_SetStateSolid(
-  state: entity_state_t,
+  state: EntityState,
   ent: edict_t,
   clent: edict_t,
 ): void {
@@ -1201,7 +1201,7 @@ export function SV_SetStateSolid(
 
 // Largest single entry SV_WriteDelta can write: entity number short + 2
 // bytes of bits + model short + frame, colormap, skin, effects + 3 coords
-// (4 bytes each, MSG_WriteCoord) + 3 angles + PE_SOLID byte and box
+// (4 bytes each, msgWriteCoord) + 3 angles + PE_SOLID byte and box
 // (6 coords) + alpha + frame high byte (PE_FRAME2)
 const MAX_PACKETENTITY_BYTES = 2 + 2 + 2 + 4 + 3 * 4 + 3 + 1 + 6 * 4 + 1 + 1;
 
@@ -1220,15 +1220,15 @@ const MIN_PACKETENTITIES_BYTES = 2 + 2;
 const PE_NUM_END = MAX_EDICTS;
 
 /**
- * Writes a delta update of a packet_entities_t to the message.
+ * Writes a delta update of a PacketEntities to the message.
  * Ported from: QW/server/sv_ents.c
  */
 export function SV_EmitPacketEntities(
   client: client_t,
-  to: packet_entities_t,
+  to: PacketEntities,
   msg: SizeBufLike,
 ): void {
-  let from: packet_entities_t | null;
+  let from: PacketEntities | null;
   let oldmax;
 
   // QW SV_EmitPacketEntities: the frame to delta from must still be in the
@@ -1249,13 +1249,13 @@ export function SV_EmitPacketEntities(
     from = fromframe.entities;
     oldmax = from.num_entities;
 
-    MSG_WriteByte(msg, svc_deltapacketentities);
-    MSG_WriteByte(msg, client.delta_sequence);
+    msgWriteByte(msg, svc_deltapacketentities);
+    msgWriteByte(msg, client.delta_sequence);
   } else {
     oldmax = 0; // no delta update
     from = null;
 
-    MSG_WriteByte(msg, svc_packetentities);
+    msgWriteByte(msg, svc_packetentities);
   }
 
   // Entities numbered below `cursor` are deferred this frame: the client keeps
@@ -1327,7 +1327,7 @@ export function SV_EmitPacketEntities(
       newindex++;
     } else {
       // the old entity isn't present in the new message
-      MSG_WriteShort(msg, oldnum | PE_REMOVE);
+      msgWriteShort(msg, oldnum | PE_REMOVE);
       oldindex++;
     }
 
@@ -1362,7 +1362,7 @@ export function SV_EmitPacketEntities(
     client.pe_cursor = 0;
   }
 
-  MSG_WriteShort(msg, 0); // end of packetentities
+  msgWriteShort(msg, 0); // end of packetentities
 }
 
 /**
@@ -1642,11 +1642,11 @@ function SV_WriteEntEffects(msg: SizeBufLike): void {
   if (count === 0) {
     return;
   }
-  MSG_WriteByte(msg, svc_icaro_ext);
-  MSG_WriteShort(msg, ICARO_EXT_ENTEFFECTS);
-  MSG_WriteShort(msg, count * 6);
+  msgWriteByte(msg, svc_icaro_ext);
+  msgWriteShort(msg, ICARO_EXT_ENTEFFECTS);
+  msgWriteShort(msg, count * 6);
   for (let i = 0; i < 3 * count; i++) {
-    MSG_WriteShort(msg, sv_effects[i]);
+    msgWriteShort(msg, sv_effects[i]);
   }
 }
 
@@ -1657,10 +1657,10 @@ export function SV_WriteStaticEffects(ent: edict_t): void {
     return;
   }
   SV_ReserveSignonSpace(ICARO_EXT_HEADER_BYTES + 2);
-  MSG_WriteByte(sv.signon!, svc_icaro_ext);
-  MSG_WriteShort(sv.signon!, ICARO_EXT_STATICEFFECTS);
-  MSG_WriteShort(sv.signon!, 2);
-  MSG_WriteShort(sv.signon!, emit);
+  msgWriteByte(sv.signon!, svc_icaro_ext);
+  msgWriteShort(sv.signon!, ICARO_EXT_STATICEFFECTS);
+  msgWriteShort(sv.signon!, 2);
+  msgWriteShort(sv.signon!, emit);
 }
 
 /**
@@ -1697,12 +1697,12 @@ function SV_WriteLerpFinish(msg: SizeBufLike): void {
   if (count === 0) {
     return;
   }
-  MSG_WriteByte(msg, svc_icaro_ext);
-  MSG_WriteShort(msg, ICARO_EXT_LERPFINISH);
-  MSG_WriteShort(msg, count * 3);
+  msgWriteByte(msg, svc_icaro_ext);
+  msgWriteShort(msg, ICARO_EXT_LERPFINISH);
+  msgWriteShort(msg, count * 3);
   for (let i = 0; i < count; i++) {
-    MSG_WriteShort(msg, sv_lerp_nums[i]);
-    MSG_WriteByte(msg, sv_lerp_vals[i]);
+    msgWriteShort(msg, sv_lerp_nums[i]);
+    msgWriteByte(msg, sv_lerp_vals[i]);
   }
 }
 
@@ -1746,12 +1746,12 @@ function SV_WriteEntScale(msg: SizeBufLike): void {
   if (count === 0) {
     return;
   }
-  MSG_WriteByte(msg, svc_icaro_ext);
-  MSG_WriteShort(msg, ICARO_EXT_ENTSCALE);
-  MSG_WriteShort(msg, count * 3);
+  msgWriteByte(msg, svc_icaro_ext);
+  msgWriteShort(msg, ICARO_EXT_ENTSCALE);
+  msgWriteShort(msg, count * 3);
   for (let i = 0; i < count; i++) {
-    MSG_WriteShort(msg, sv_scale_nums[i]);
-    MSG_WriteByte(msg, sv_scale_vals[i]);
+    msgWriteShort(msg, sv_scale_nums[i]);
+    msgWriteByte(msg, sv_scale_vals[i]);
   }
 }
 
@@ -1766,10 +1766,10 @@ export function SV_WriteStaticScale(ent: edict_t): void {
     return;
   }
   SV_ReserveSignonSpace(ICARO_EXT_HEADER_BYTES + 1);
-  MSG_WriteByte(sv.signon!, svc_icaro_ext);
-  MSG_WriteShort(sv.signon!, ICARO_EXT_STATICSCALE);
-  MSG_WriteShort(sv.signon!, 1);
-  MSG_WriteByte(sv.signon!, scale);
+  msgWriteByte(sv.signon!, svc_icaro_ext);
+  msgWriteShort(sv.signon!, ICARO_EXT_STATICSCALE);
+  msgWriteShort(sv.signon!, 1);
+  msgWriteByte(sv.signon!, scale);
 }
 
 /**
@@ -1798,11 +1798,11 @@ export function SV_WriteClientdataToMessage(
     if (other === undefined) {
       PR_HostError("bad dmg_inflictor edict number " + ent.v.dmg_inflictor);
     }
-    MSG_WriteByte(msg, svc_damage);
-    MSG_WriteByte(msg, ent.v.dmg_save);
-    MSG_WriteByte(msg, ent.v.dmg_take);
+    msgWriteByte(msg, svc_damage);
+    msgWriteByte(msg, ent.v.dmg_save);
+    msgWriteByte(msg, ent.v.dmg_take);
     for (let i = 0; i < 3; i++) {
-      MSG_WriteCoord(
+      msgWriteCoord(
         msg,
         other.v.origin[i] + 0.5 * (other.v.mins[i] + other.v.maxs[i]),
       );
@@ -1818,9 +1818,9 @@ export function SV_WriteClientdataToMessage(
 
   // a fixangle might get lost in a dropped packet. Oh well.
   if (ent.v.fixangle !== 0) {
-    MSG_WriteByte(msg, svc_setangle);
+    msgWriteByte(msg, svc_setangle);
     for (let i = 0; i < 3; i++) {
-      MSG_WriteAngle(msg, ent.v.angles[i]);
+      msgWriteAngle(msg, ent.v.angles[i]);
     }
     ent.v.fixangle = 0;
   }
@@ -1896,64 +1896,64 @@ export function SV_WriteClientdataToMessage(
   //johnfitz
 
   // send the data
-  MSG_WriteByte(msg, svc_clientdata);
-  MSG_WriteShort(msg, bits & 0xFFFF);
+  msgWriteByte(msg, svc_clientdata);
+  msgWriteShort(msg, bits & 0xFFFF);
 
   //johnfitz -- PROTOCOL_FITZQUAKE
   if (bits & SU_EXTEND1) {
-    MSG_WriteByte(msg, (bits >> 16) & 0xFF);
+    msgWriteByte(msg, (bits >> 16) & 0xFF);
   }
   if (bits & SU_EXTEND2) {
-    MSG_WriteByte(msg, (bits >> 24) & 0xFF);
+    msgWriteByte(msg, (bits >> 24) & 0xFF);
   }
   //johnfitz
 
   if (bits & SU_VIEWHEIGHT) {
-    MSG_WriteChar(msg, ent.v.view_ofs[2]);
+    msgWriteChar(msg, ent.v.view_ofs[2]);
   }
 
   if (bits & SU_IDEALPITCH) {
-    MSG_WriteChar(msg, ent.v.idealpitch);
+    msgWriteChar(msg, ent.v.idealpitch);
   }
 
   for (let i = 0; i < 3; i++) {
     if (bits & (SU_PUNCH1 << i)) {
-      MSG_WriteChar(msg, ent.v.punchangle[i]);
+      msgWriteChar(msg, ent.v.punchangle[i]);
     }
     if (bits & (SU_VELOCITY1 << i)) {
-      MSG_WriteChar(msg, ent.v.velocity[i] / 16);
+      msgWriteChar(msg, ent.v.velocity[i] / 16);
     }
   }
 
   // [always sent] if (bits & SU_ITEMS)
-  MSG_WriteLong(msg, items);
+  msgWriteLong(msg, items);
 
   if (bits & SU_WEAPONFRAME) {
-    MSG_WriteByte(msg, ent.v.weaponframe);
+    msgWriteByte(msg, ent.v.weaponframe);
   }
   if (bits & SU_ARMOR) {
-    MSG_WriteByte(msg, ent.v.armorvalue);
+    msgWriteByte(msg, ent.v.armorvalue);
   }
   // C writes a byte; PROTOCOL_ICARO a short (MAX_MODELS 4096). Ironwail
   // sends the high byte with SU_WEAPON2 instead.
   if (bits & SU_WEAPON) {
-    MSG_WriteShort(msg, SV_ModelIndex(PR_GetString(ent.v.weaponmodel)));
+    msgWriteShort(msg, SV_ModelIndex(PR_GetString(ent.v.weaponmodel)));
   }
 
-  MSG_WriteShort(msg, ent.v.health);
-  MSG_WriteByte(msg, ent.v.currentammo);
-  MSG_WriteByte(msg, ent.v.ammo_shells);
-  MSG_WriteByte(msg, ent.v.ammo_nails);
-  MSG_WriteByte(msg, ent.v.ammo_rockets);
-  MSG_WriteByte(msg, ent.v.ammo_cells);
+  msgWriteShort(msg, ent.v.health);
+  msgWriteByte(msg, ent.v.currentammo);
+  msgWriteByte(msg, ent.v.ammo_shells);
+  msgWriteByte(msg, ent.v.ammo_nails);
+  msgWriteByte(msg, ent.v.ammo_rockets);
+  msgWriteByte(msg, ent.v.ammo_cells);
 
-  if (com_args_state.mission_pack === false) {
-    MSG_WriteByte(msg, ent.v.weapon);
+  if (comArgsState.missionPack === false) {
+    msgWriteByte(msg, ent.v.weapon);
   } else {
     // Mission pack: send weapon as bit index
     for (let i = 0; i < 32; i++) {
       if ((ent.v.weapon | 0) & (1 << i)) {
-        MSG_WriteByte(msg, i);
+        msgWriteByte(msg, i);
         break;
       }
     }
@@ -1961,10 +1961,10 @@ export function SV_WriteClientdataToMessage(
 
   //johnfitz -- PROTOCOL_FITZQUAKE
   if (bits & SU_WEAPONFRAME2) {
-    MSG_WriteByte(msg, (ent.v.weaponframe | 0) >> 8);
+    msgWriteByte(msg, (ent.v.weaponframe | 0) >> 8);
   }
   if (bits & SU_WEAPONALPHA) {
-    MSG_WriteByte(msg, ent.alpha); //for now, weaponalpha = client entity alpha
+    msgWriteByte(msg, ent.alpha); //for now, weaponalpha = client entity alpha
   }
   //johnfitz
 }
@@ -2026,31 +2026,31 @@ function MSG_WriteDeltaUsercmd(
     bits |= CM_IMPULSE;
   }
 
-  MSG_WriteByte(buf, bits);
+  msgWriteByte(buf, bits);
 
   if (bits & CM_ANGLE1) {
-    MSG_WriteAngle16(buf, cmd.angles[0]);
+    msgWriteAngle16(buf, cmd.angles[0]);
   }
   if (bits & CM_ANGLE2) {
-    MSG_WriteAngle16(buf, cmd.angles[1]);
+    msgWriteAngle16(buf, cmd.angles[1]);
   }
   if (bits & CM_ANGLE3) {
-    MSG_WriteAngle16(buf, cmd.angles[2]);
+    msgWriteAngle16(buf, cmd.angles[2]);
   }
   if (bits & CM_FORWARD) {
-    MSG_WriteShort(buf, cmd.forwardmove);
+    msgWriteShort(buf, cmd.forwardmove);
   }
   if (bits & CM_SIDE) {
-    MSG_WriteShort(buf, cmd.sidemove);
+    msgWriteShort(buf, cmd.sidemove);
   }
   if (bits & CM_UP) {
-    MSG_WriteShort(buf, cmd.upmove);
+    msgWriteShort(buf, cmd.upmove);
   }
   if (bits & CM_BUTTONS) {
-    MSG_WriteByte(buf, cmd.buttons);
+    msgWriteByte(buf, cmd.buttons);
   }
   if (bits & CM_IMPULSE) {
-    MSG_WriteByte(buf, cmd.impulse);
+    msgWriteByte(buf, cmd.impulse);
   }
 }
 
@@ -2200,18 +2200,18 @@ export function SV_WritePlayersToClient(
       }
     }
 
-    MSG_WriteByte(msg, svc_playerinfo);
-    MSG_WriteByte(msg, j);
-    MSG_WriteShort(msg, pflags);
+    msgWriteByte(msg, svc_playerinfo);
+    msgWriteByte(msg, j);
+    msgWriteShort(msg, pflags);
 
     // Not in QW: other players at this tick's time, however many of their
     // moves it holds (sv_user.ts SV_PlayerTickOrigin)
     const origin = ent === clent ? ent.v.origin : SV_PlayerTickOrigin(cl);
     for (let i = 0; i < 3; i++) {
-      MSG_WriteCoord(msg, origin[i]);
+      msgWriteCoord(msg, origin[i]);
     }
 
-    MSG_WriteShort(msg, ent.v.frame); // QW: a byte (Ironwail's U_FRAME2)
+    msgWriteShort(msg, ent.v.frame); // QW: a byte (Ironwail's U_FRAME2)
 
     if (pflags & PF_MSEC) {
       // how old the state sent is: none once moved to the tick
@@ -2224,7 +2224,7 @@ export function SV_WritePlayersToClient(
       if (msec < 0) {
         msec = 0;
       }
-      MSG_WriteByte(msg, msec);
+      msgWriteByte(msg, msec);
     }
 
     if (pflags & PF_COMMAND) {
@@ -2260,35 +2260,35 @@ export function SV_WritePlayersToClient(
 
     for (let i = 0; i < 3; i++) {
       if (pflags & (PF_VELOCITY1 << i)) {
-        MSG_WriteShort(msg, ent.v.velocity[i]);
+        msgWriteShort(msg, ent.v.velocity[i]);
       }
     }
 
     if (pflags & PF_MODEL) {
-      MSG_WriteShort(msg, ent.v.modelindex); // QW: a byte (MAX_MODELS 4096 here)
+      msgWriteShort(msg, ent.v.modelindex); // QW: a byte (MAX_MODELS 4096 here)
     }
 
     if (pflags & PF_SKINNUM) {
-      MSG_WriteByte(msg, ent.v.skin);
+      msgWriteByte(msg, ent.v.skin);
     }
 
     if (pflags & PF_EFFECTS) {
-      MSG_WriteByte(msg, effects);
+      msgWriteByte(msg, effects);
     }
 
     if (pflags & PF_WEAPONFRAME) {
-      MSG_WriteShort(msg, ent.v.weaponframe); // QW: a byte
+      msgWriteShort(msg, ent.v.weaponframe); // QW: a byte
     }
 
     if (pflags & PF_TELEPORT) {
-      MSG_WriteByte(
+      msgWriteByte(
         msg,
         Math.min(255, Math.ceil((ent.v.teleport_time - sv.time) * 100)),
       );
     }
 
     if (pflags & PF_ALPHA) {
-      MSG_WriteByte(msg, ent.alpha);
+      msgWriteByte(msg, ent.alpha);
     }
   }
 }
@@ -2426,23 +2426,23 @@ function SV_SendClientDatagram(client: client_t): boolean {
   // its first messages as fit (SV_CopyServerDatagram, PROTO-1).
   _scdMsg.maxsize = SV_ClientDatagramSize(client.netconnection!);
 
-  MSG_WriteByte(_scdMsg, svc_time);
-  MSG_WriteFloat(_scdMsg, sv.time);
+  msgWriteByte(_scdMsg, svc_time);
+  msgWriteFloat(_scdMsg, sv.time);
 
   // Write server sequence number for delta compression
-  MSG_WriteByte(_scdMsg, svc_serversequence);
-  MSG_WriteLong(_scdMsg, client.outgoing_sequence);
+  msgWriteByte(_scdMsg, svc_serversequence);
+  msgWriteLong(_scdMsg, client.outgoing_sequence);
 
   // before svc_clientdata, whose reader takes the acknowledgement
   if (client.move_sequence >= 0) {
-    MSG_WriteByte(_scdMsg, svc_moveack);
-    MSG_WriteShort(_scdMsg, client.move_sequence);
+    msgWriteByte(_scdMsg, svc_moveack);
+    msgWriteShort(_scdMsg, client.move_sequence);
   }
 
   // Not in a loopback stream: nothing there counts it
   if (client.chokecount > 0) {
-    MSG_WriteByte(_scdMsg, svc_chokecount);
-    MSG_WriteByte(_scdMsg, Math.min(client.chokecount, 255));
+    msgWriteByte(_scdMsg, svc_chokecount);
+    msgWriteByte(_scdMsg, Math.min(client.chokecount, 255));
     client.chokecount = 0;
   }
 
@@ -2458,15 +2458,15 @@ function SV_SendClientDatagram(client: client_t): boolean {
 
     const pingMs = Math.round((totalPing / count) * 1000);
     if (pingMs !== client.old_ping) {
-      MSG_WriteByte(_scdMsg, svc_updatestat);
-      MSG_WriteByte(_scdMsg, STAT_PING);
-      MSG_WriteLong(_scdMsg, pingMs);
+      msgWriteByte(_scdMsg, svc_updatestat);
+      msgWriteByte(_scdMsg, STAT_PING);
+      msgWriteLong(_scdMsg, pingMs);
       client.old_ping = pingMs;
     }
   }
 
   // Send player info for other players (QuakeWorld-style prediction)
-  VectorAdd(client.edict!.v.origin, client.edict!.v.view_ofs, _scdOrg);
+  vectorAdd(client.edict!.v.origin, client.edict!.v.view_ofs, _scdOrg);
   const pvs = SV_FatPVS(_scdOrg);
   SV_AddSkyRoomToPVS(_scdOrg);
   SV_WritePlayersToClient(client, client.edict!, pvs, _scdMsg);
@@ -2504,7 +2504,7 @@ function SV_SendNop(client: client_t): void {
   // Use cached buffer instead of allocating per-call
   _sendNopMsg.cursize = 0;
 
-  MSG_WriteChar(_sendNopMsg, svc_nop);
+  msgWriteChar(_sendNopMsg, svc_nop);
 
   if (NET_SendUnreliableMessage(client.netconnection, _sendNopMsg) === -1) {
     SV_DropClient(client, true);
@@ -2535,7 +2535,7 @@ export function SV_DropClient(client: client_t, crash: boolean): void {
   if (!crash) {
     // send any final messages (only if connection didn't crash)
     if (NET_CanSendMessage(client.netconnection)) {
-      MSG_WriteByte(client.message, svc_disconnect);
+      msgWriteByte(client.message, svc_disconnect);
       NET_SendMessage(client.netconnection, client.message);
     }
   }
@@ -2578,17 +2578,17 @@ export function SV_DropClient(client: client_t, crash: boolean): void {
       continue;
     }
 
-    MSG_WriteByte(other.message, svc_updatename);
-    MSG_WriteByte(other.message, clientnum);
-    MSG_WriteString(other.message, "");
+    msgWriteByte(other.message, svc_updatename);
+    msgWriteByte(other.message, clientnum);
+    msgWriteString(other.message, "");
 
-    MSG_WriteByte(other.message, svc_updatefrags);
-    MSG_WriteByte(other.message, clientnum);
-    MSG_WriteShort(other.message, 0);
+    msgWriteByte(other.message, svc_updatefrags);
+    msgWriteByte(other.message, clientnum);
+    msgWriteShort(other.message, 0);
 
-    MSG_WriteByte(other.message, svc_updatecolors);
-    MSG_WriteByte(other.message, clientnum);
-    MSG_WriteByte(other.message, 0);
+    msgWriteByte(other.message, svc_updatecolors);
+    msgWriteByte(other.message, clientnum);
+    msgWriteByte(other.message, 0);
   }
 }
 
@@ -2618,8 +2618,8 @@ function SV_SendReconnect() {
   // Use cached buffer instead of allocating per-call
   _sendReconnectMsg.cursize = 0;
 
-  MSG_WriteChar(_sendReconnectMsg, svc_stufftext);
-  MSG_WriteString(_sendReconnectMsg, "reconnect\n");
+  msgWriteChar(_sendReconnectMsg, svc_stufftext);
+  msgWriteString(_sendReconnectMsg, "reconnect\n");
   NET_SendToAll(_sendReconnectMsg, 5);
 
   // sv_main.c: run now, not queued, so the local client draws the loading
@@ -2668,7 +2668,7 @@ function SV_AddSignonBuffer() {
     server_context.Host_Error("SV_AddSignonBuffer overflow\n");
   }
 
-  const sb = new sizebuf_t();
+  const sb = new SizeBuf();
   sb.data = new Uint8Array(SIGNON_SIZE);
   sb.maxsize = SIGNON_SIZE;
   sv.signon_buffers[sv.num_signon_buffers++] = sb;
@@ -2697,8 +2697,8 @@ function SV_CreateBaseline() {
 
     // create entity baseline
     if (svent.v) {
-      VectorCopy(svent.v.origin, svent.baseline.origin);
-      VectorCopy(svent.v.angles, svent.baseline.angles);
+      vectorCopy(svent.v.origin, svent.baseline.origin);
+      vectorCopy(svent.v.angles, svent.baseline.angles);
       svent.baseline.frame = svent.v.frame;
       svent.baseline.skin = svent.v.skin;
 
@@ -2721,19 +2721,19 @@ function SV_CreateBaseline() {
     // svc + entnum + bits + model + frame + colormap, skin + 3 coords and
     // angles + alpha.
     SV_ReserveSignonSpace(1 + 2 + 1 + 2 + 2 + 2 + 3 * (4 + 1) + 1);
-    MSG_WriteByte(sv.signon!, svc_spawnbaseline2);
-    MSG_WriteShort(sv.signon!, entnum);
-    MSG_WriteByte(sv.signon!, ICARO_BASELINE_BITS);
+    msgWriteByte(sv.signon!, svc_spawnbaseline2);
+    msgWriteShort(sv.signon!, entnum);
+    msgWriteByte(sv.signon!, ICARO_BASELINE_BITS);
 
-    MSG_WriteShort(sv.signon!, svent.baseline.modelindex);
-    MSG_WriteShort(sv.signon!, svent.baseline.frame);
-    MSG_WriteByte(sv.signon!, svent.baseline.colormap);
-    MSG_WriteByte(sv.signon!, svent.baseline.skin);
+    msgWriteShort(sv.signon!, svent.baseline.modelindex);
+    msgWriteShort(sv.signon!, svent.baseline.frame);
+    msgWriteByte(sv.signon!, svent.baseline.colormap);
+    msgWriteByte(sv.signon!, svent.baseline.skin);
     for (let i = 0; i < 3; i++) {
-      MSG_WriteCoord(sv.signon!, svent.baseline.origin[i]);
-      MSG_WriteAngle(sv.signon!, svent.baseline.angles[i]);
+      msgWriteCoord(sv.signon!, svent.baseline.origin[i]);
+      msgWriteAngle(sv.signon!, svent.baseline.angles[i]);
     }
-    MSG_WriteByte(sv.signon!, svent.baseline.alpha);
+    msgWriteByte(sv.signon!, svent.baseline.alpha);
   }
 }
 

@@ -10,11 +10,11 @@ import {
   Sys_ParseLobbyURL,
 } from "../../platform/sys.ts";
 import {
-  COM_CheckParm,
+  comCheckParm,
   conDPrintf,
   conPrintf,
-  Q_atoi,
-  SZ_Alloc,
+  qAtoi,
+  szAlloc,
 } from "../common/common.ts";
 import { NET_RegisterPort } from "../../platform/net/net_framing.ts";
 import { NetChannel_IsNewerSequence } from "../../platform/net/net_channel.ts";
@@ -74,8 +74,8 @@ import {
 } from "./net_loop.ts";
 
 import { MAX_SCOREBOARD } from "../common/engine_defs.ts";
-import { com_args_state } from "../common/com_args_state.ts";
-import { msg_state } from "../common/msg_state.ts";
+import { comArgsState } from "../common/com_args_state.ts";
+import { msgState } from "../common/msg_state.ts";
 
 // Module-level state
 
@@ -618,7 +618,7 @@ function NET_Listen_f() {
     return;
   }
 
-  net_state.listening = Q_atoi(cmdArgv(1)) ? true : false;
+  net_state.listening = qAtoi(cmdArgv(1)) ? true : false;
 
   // Web-only: a server in a Worker listens there too. Here, the page's
   // WebRTC driver answers a room's joiners and relays them to it.
@@ -640,7 +640,7 @@ function MaxPlayers_f() {
   if (localServerLink() !== null) {
     localServerForward();
     if (cmdArgc() !== 2 || localServer().active === true) return;
-    const n = Q_atoi(cmdArgv(1));
+    const n = qAtoi(cmdArgv(1));
     if (n <= 1 && net_state.listening) cbufAddText("listen 0\n");
     if (n > 1 && !net_state.listening) cbufAddText("listen 1\n");
     return;
@@ -658,7 +658,7 @@ function MaxPlayers_f() {
     return;
   }
 
-  let n = Q_atoi(cmdArgv(1));
+  let n = qAtoi(cmdArgv(1));
   if (n < 1) {
     n = 1;
   }
@@ -689,7 +689,7 @@ function NET_Port_f() {
     return;
   }
 
-  const n = Q_atoi(cmdArgv(1));
+  const n = qAtoi(cmdArgv(1));
   if (n < 1 || n > 65534) {
     conPrintf("Bad value, must be between 1 and 65534\n");
     return;
@@ -1706,17 +1706,17 @@ function NET_Stats_f(): void {
 }
 
 export function NET_Init(): void {
-  let i = COM_CheckParm("-port");
+  let i = comCheckParm("-port");
   if (i === 0) {
-    i = COM_CheckParm("-udpport");
+    i = comCheckParm("-udpport");
   }
   if (i === 0) {
-    i = COM_CheckParm("-ipxport");
+    i = comCheckParm("-ipxport");
   }
 
   if (i !== 0) {
-    if (i < com_args_state.com_argc - 1) {
-      net_state.DEFAULTnet_hostport = Q_atoi(com_args_state.com_argv[i + 1]);
+    if (i < comArgsState.comArgc - 1) {
+      net_state.DEFAULTnet_hostport = qAtoi(comArgsState.comArgv[i + 1]);
     } else {
       Sys_Error("NET_Init: you must specify a number after -port");
     }
@@ -1724,7 +1724,7 @@ export function NET_Init(): void {
 
   net_state.net_hostport = net_state.DEFAULTnet_hostport;
 
-  if (COM_CheckParm("-listen")) {
+  if (comCheckParm("-listen")) {
     net_state.listening = true;
   }
 
@@ -1737,10 +1737,10 @@ export function NET_Init(): void {
   SetNetTime();
 
   // allocate space for network message buffer
-  SZ_Alloc(net_message, NET_MAXMESSAGE);
+  szAlloc(net_message, NET_MAXMESSAGE);
 
   // Share the canonical net_message with common.ts (MSG_Read* functions)
-  msg_state.net_message = net_message;
+  msgState.net_message = net_message;
 
   cvarRegisterVariable(net_messagetimeout);
   cvarRegisterVariable(hostname);

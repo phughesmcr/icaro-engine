@@ -1,7 +1,7 @@
 // r_part.ts: particles and their limit.
 import { assertEqual, assertNear } from "../support/assert.js";
 import { r_state } from "../../src/render/r_state.ts";
-import { com_args_state } from "../../src/core/common/com_args_state.ts";
+import { comArgsState } from "../../src/core/common/com_args_state.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../src/render/gl_rsurf.ts");
@@ -185,14 +185,14 @@ function fillAndDraw(scene) {
 }
 
 Deno.test("-particles sizes the pool like r_part.c R_InitParticles", () => {
-  const oldArgv = com_args_state.com_argv;
+  const oldArgv = comArgsState.comArgv;
   const oldTime = cl.time;
   const oldOldtime = cl.oldtime;
   const oldTextures = glquake._allGameTextures.slice();
 
   try {
     // Default: MAX_PARTICLES
-    common.COM_InitArgv(["quake"]);
+    common.comInitArgv(["quake"]);
     R_InitParticles();
     const small = fillAndDraw(new THREE.Scene());
     assertEqual(r_state.r_numparticles, 16384, "default size");
@@ -203,7 +203,7 @@ Deno.test("-particles sizes the pool like r_part.c R_InitParticles", () => {
     );
 
     // Below ABSOLUTE_MIN_PARTICLES: raised to 512
-    common.COM_InitArgv(["quake", "-particles", "100"]);
+    common.comInitArgv(["quake", "-particles", "100"]);
     R_InitParticles();
     assertEqual(r_state.r_numparticles, 512, "clamped to the minimum");
     assertEqual(small.parent, null, "the old mesh left the scene");
@@ -218,7 +218,7 @@ Deno.test("-particles sizes the pool like r_part.c R_InitParticles", () => {
     );
 
     // No upper cap; the upload buffers follow the pool
-    common.COM_InitArgv(["quake", "-particles", "20000"]);
+    common.comInitArgv(["quake", "-particles", "20000"]);
     R_InitParticles();
     const big = fillAndDraw(new THREE.Scene());
     assertEqual(r_state.r_numparticles, 20000, "no maximum");
@@ -244,11 +244,11 @@ Deno.test("-particles sizes the pool like r_part.c R_InitParticles", () => {
     );
 
     // Ironwail: no number after -particles keeps the default
-    common.COM_InitArgv(["quake", "-particles"]);
+    common.comInitArgv(["quake", "-particles"]);
     R_InitParticles();
     assertEqual(r_state.r_numparticles, 16384, "trailing -particles");
   } finally {
-    common.COM_InitArgv(oldArgv);
+    common.comInitArgv(oldArgv);
     R_InitParticles();
     R_ClearParticles();
     R_DrawParticles();

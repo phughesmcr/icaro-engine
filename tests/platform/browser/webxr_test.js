@@ -10,7 +10,7 @@ await import("../../../src/render/gl_rsurf.ts");
 const webxr = await import("../../../src/platform/browser/webxr.ts");
 const gl_rmain = await import("../../../src/render/gl_rmain.ts");
 const render = await import("../../../src/core/draw/render.ts");
-const { AngleVectors } = await import("../../../src/core/common/mathlib.ts");
+const { angleVectors } = await import("../../../src/core/common/mathlib.ts");
 const glquake = await import("../../../src/render/glquake.ts");
 const { TR_BindClient, cl_frame } = await import(
   "../../support/render_bind.js"
@@ -324,7 +324,7 @@ function eyeWorld(angles, origin, side = 0) {
   const f = new Float32Array(3),
     r = new Float32Array(3),
     u = new Float32Array(3);
-  AngleVectors(angles, f, r, u);
+  angleVectors(angles, f, r, u);
   return [
     r[0],
     r[1],
@@ -384,7 +384,7 @@ function withBodyView(angles, origin, fov_x, fov_y, fn) {
     render.r_refdef.fov_x = fov_x;
     render.r_refdef.fov_y = fov_y;
     render.r_origin.set(origin);
-    AngleVectors(angles, render.vpn, render.vright, render.vup);
+    angleVectors(angles, render.vpn, render.vright, render.vup);
     gl_rmain.R_SetFrustum();
     fn();
   } finally {

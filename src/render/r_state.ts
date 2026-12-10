@@ -13,7 +13,7 @@
 // loops read a field into a local once, where no callee writes it.
 
 import type { PerspectiveCamera, Scene } from "three";
-import type { entity_t } from "../core/common/engine_defs.ts";
+import type { Entity } from "../core/common/engine_defs.ts";
 import type { mleaf_t, mplane_t } from "../core/model/mod_types.ts";
 
 /**
@@ -31,10 +31,10 @@ interface r_state_t {
   // gl_rmain.c
 
   /**
-   * The world's entity. Set in R_Init, since entity_t may not be available at
+   * The world's entity. Set in R_Init, since Entity may not be available at
    * module load time (the gl_rmain/gl_model/gl_mesh/gl_rmisc import cycle).
    */
-  r_worldentity: entity_t | null;
+  r_worldentity: Entity | null;
   /** compatability */
   r_cache_thrash: boolean;
   /** bumped when going to a new PVS */

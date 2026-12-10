@@ -49,7 +49,7 @@ export type DevOpenOptions = {
   backend?: string; // "headless" (default) or "browser"
   base?: string; // "id1", "rerelease", "librequake" (default) or "icaro"
   game?: string | string[]; // game directories, as -game
-  args?: string[]; // further engine arguments (com_argv); headless only
+  args?: string[]; // further engine arguments (comArgv); headless only
   // browser only:
   renderer?: "webgpu" | "webgl"; // default: the engine's choice
   size?: [number, number]; // viewport, default [1280, 720]

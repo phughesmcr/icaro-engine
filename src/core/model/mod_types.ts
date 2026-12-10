@@ -14,9 +14,9 @@
 import type { LightGrid } from "./bsp_lightgrid.ts";
 import { URL_SAFE } from "../../platform/trust.ts";
 import {
-  type efrag_t,
-  type entity_state_t,
-  type entity_t,
+  type Efrag,
+  type Entity,
+  type EntityState,
   MAX_DLIGHTS,
 } from "../common/engine_defs.ts";
 import {
@@ -34,10 +34,10 @@ import type {
 } from "../draw/render_port.ts";
 
 export type {
-  efrag_t,
-  entity_state_t,
-  entity_t,
+  Efrag,
+  Entity,
   EntitySlots,
+  EntityState,
   GpuTexture,
   gpuTexture,
   GpuTextureSlots,
@@ -654,8 +654,8 @@ export class mleaf_t {
   compressed_vis: Uint8Array | null = null;
   /** Byte offset into `compressed_vis` where this leaf's RLE PVS row begins. */
   compressed_vis_offset = 0;
-  /** Linked list of static entity fragments (`efrag_t`) touching this leaf. */
-  efrags: efrag_t | null = null;
+  /** Linked list of static entity fragments (`Efrag`) touching this leaf. */
+  efrags: Efrag | null = null;
 
   // C: a pointer into marksurfaces; Mod_LoadLeafs stores the leaf's slice
   /** Slice of surfaces touching this leaf (`0` before `Mod_LoadLeafs` populates it). */

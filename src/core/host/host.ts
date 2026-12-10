@@ -11,17 +11,17 @@ import {
 } from "../../platform/ports/storage_port.ts";
 import { STORAGE_RegisterPort } from "../../platform/ports/userdata_port.ts";
 import {
-  COM_CheckParm,
-  COM_Init,
-  COM_SetHostError,
-  Con_SetPrintFunctions,
+  comCheckParm,
+  comInit,
+  comSetHostError,
   conDPrintf,
   conPrintf,
-  MSG_WriteByte,
-  Q_atoi,
-  SZ_Clear,
+  conSetPrintFunctions,
+  msgWriteByte,
+  qAtoi,
+  szClear,
 } from "../common/common.ts";
-import { LOC_Init, LOC_Shutdown } from "../common/loc.ts";
+import { locInit, locShutdown } from "../common/loc.ts";
 import { svc_disconnect } from "../common/protocol_defs.ts";
 import { MAX_SCOREBOARD } from "../common/engine_defs.ts";
 import {
@@ -45,7 +45,7 @@ import {
   cmdInit,
   cmdSetExecFilter,
 } from "../console/cmd.ts";
-import { Memory_Init } from "../common/zone.ts";
+import { memoryInit } from "../common/zone.ts";
 import { HostEndGame, HostError } from "./host_error.ts";
 import {
   COM_FindFile,
@@ -121,8 +121,8 @@ import {
 } from "../progs/progs_state.ts";
 import { localClient } from "./local_client.ts";
 import { localServer, localServerLink } from "./local_server.ts";
-import { COM_MissionPacks } from "../common/com_args.ts";
-import { com_args_state } from "../common/com_args_state.ts";
+import { comMissionPacks } from "../common/com_args.ts";
+import { comArgsState } from "../common/com_args_state.ts";
 
 // A server can always be started, even if the system started out as a client
 // to a remote system.
@@ -283,10 +283,10 @@ function Host_InitLocal(game: GameModule): void {
 export function Host_FindMaxClients() {
   svs.maxclients = 1;
 
-  const i = COM_CheckParm("-listen");
+  const i = comCheckParm("-listen");
   if (i !== 0) {
-    if (i !== com_args_state.com_argc - 1) {
-      svs.maxclients = Q_atoi(com_args_state.com_argv[i + 1]);
+    if (i !== comArgsState.comArgc - 1) {
+      svs.maxclients = qAtoi(comArgsState.comArgv[i + 1]);
     } else {
       svs.maxclients = 8;
     }
@@ -439,7 +439,7 @@ function Host_ExecFilter(name: string, text: string | null): string | null {
     // may have no default.cfg of its own
     const dir = COM_ModDirs().find((d) => d.path_id === file.path_id);
     return dir !== undefined &&
-        COM_MissionPacks().some((p) => p.stockConfig && p.dir === dir.name) ?
+        comMissionPacks().some((p) => p.stockConfig && p.dir === dir.name) ?
       text + "\n" + WEB_DEFAULTS :
       WEB_DEFAULTS + text;
   }
@@ -558,11 +558,11 @@ export async function Host_Init(
   server_context.game = game;
   client_host_state.host = clhost;
 
-  Memory_Init();
+  memoryInit();
   cbufInit();
   cmdInit(game.defaultCfg);
   if (clhost !== null) clhost.initPreLocal();
-  COM_Init(); // registers "registered" and runs COM_CheckRegistered
+  comInit(); // registers "registered" and runs COM_CheckRegistered
   Host_InitLocal(game);
 
   conPrintf("Icaro Engine Version 1.09\n");
@@ -574,7 +574,7 @@ export async function Host_Init(
   conInit();
 
   // Wire up the real console print functions so all modules use the actual console
-  Con_SetPrintFunctions(RealConPrintf, RealConDPrintf);
+  conSetPrintFunctions(RealConPrintf, RealConDPrintf);
 
   // M_Init: the game client's menus
   const client = game_client_state.client;
@@ -630,7 +630,7 @@ export async function Host_Init(
     Host_AddPageListeners(window, document);
   }
 
-  LOC_Init(); // for 2021 rerelease support (Ironwail host.c)
+  locInit(); // for 2021 rerelease support (Ironwail host.c)
 
   host_state.host_initialized = true;
 
@@ -1272,7 +1272,7 @@ export function Host_Error(error: string, ...args: unknown[]): never {
 // common.ts can't import this module, so SZ_GetSpace reaches Host_Error
 // through this hook. Installed at load so the room server, which doesn't run
 // Host_Init, has it too.
-COM_SetHostError(Host_Error);
+comSetHostError(Host_Error);
 
 // The host services the server modules call up into (core/server_context.ts)
 server_context.Host_Error = Host_Error;
@@ -1365,7 +1365,7 @@ export function Host_ShutdownServer(crash: boolean): void {
       if (client.active && client.message.cursize > 0) {
         if (NET_CanSendMessage(client.netconnection)) {
           NET_SendMessage(client.netconnection, client.message);
-          SZ_Clear(client.message);
+          szClear(client.message);
         } else {
           NET_GetMessage(client.netconnection);
           count++;
@@ -1380,7 +1380,7 @@ export function Host_ShutdownServer(crash: boolean): void {
 
   // make sure all the clients know we're disconnecting
   _shutdownMsg.cursize = 0;
-  MSG_WriteByte(_shutdownMsg, svc_disconnect);
+  msgWriteByte(_shutdownMsg, svc_disconnect);
   count = NET_SendToAll(_shutdownMsg, Host_ShutdownNoWait() ? 0 : 5);
   if (count > 0) {
     conPrintf(
@@ -1500,7 +1500,7 @@ export function Host_Shutdown() {
     clhost.shutdownClient();
   }
   NET_Shutdown();
-  LOC_Shutdown(); // Ironwail host.c
+  locShutdown(); // Ironwail host.c
 
   conPrintf("Host_Shutdown complete\n");
 }

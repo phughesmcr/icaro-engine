@@ -30,8 +30,8 @@ const driver = {
     if (message === undefined) return 0;
     if (message.reliable) sock.receiveSequence = message.sequence;
     else sock.unreliableReceiveSequence = message.sequence;
-    common.SZ_Clear(net.net_message);
-    common.SZ_Write(net.net_message, new Uint8Array(8), 8);
+    common.szClear(net.net_message);
+    common.szWrite(net.net_message, new Uint8Array(8), 8);
     return message.reliable ? 1 : 2;
   },
   QSendMessage: (sock) => number(sock),
@@ -48,7 +48,7 @@ function number(sock) {
 }
 
 const printed = [];
-common.Con_SetPrintFunctions(
+common.conSetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
       args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),

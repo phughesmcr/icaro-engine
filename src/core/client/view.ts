@@ -11,7 +11,7 @@ import {
   STAT_WEAPONFRAME,
   YAW,
 } from "../common/engine_defs.ts";
-import { MSG_ReadByte, MSG_ReadCoord } from "../common/common.ts";
+import { msgReadByte, msgReadCoord } from "../common/common.ts";
 import { cmdAddCommand, cmdArgv } from "../console/cmd.ts";
 import {
   Cvar,
@@ -21,13 +21,13 @@ import {
 } from "../console/cvar.ts";
 import {
   anglemod,
-  AngleVectors,
-  DotProduct,
+  angleVectors,
+  dotProduct,
   M_PI,
-  VectorAdd,
-  VectorCopy,
-  VectorNormalize,
-  VectorSubtract,
+  vectorAdd,
+  vectorCopy,
+  vectorNormalize,
+  vectorSubtract,
 } from "../common/mathlib.ts";
 import type { Vec3Read, Vec3Write } from "../common/mathlib.ts";
 import { localServer } from "../host/local_server.ts";
@@ -79,9 +79,9 @@ const scr_ofsx = new Cvar("scr_ofsx", "0", false);
 const scr_ofsy = new Cvar("scr_ofsy", "0", false);
 const scr_ofsz = new Cvar("scr_ofsz", "0", false);
 
-import { cl_rollangle, cl_rollspeed, V_CalcRoll } from "../common/v_roll.ts";
+import { cl_rollangle, cl_rollspeed, vCalcRoll } from "../common/v_roll.ts";
 import { host_state, host_timing } from "../host/host_state.ts";
-export { cl_rollangle, cl_rollspeed, V_CalcRoll };
+export { cl_rollangle, cl_rollspeed, vCalcRoll };
 
 // Ironwail view.c and gl_screen.c archive cl_bob, the gl_cshiftpercent cvars,
 // cl_rollangle and fov; id and QuakeSpasm do not
@@ -311,7 +311,7 @@ export function V_UpdatePunchAngles(): void {
 /** The weapon kick from Ironwail's V_CalcRefdef (johnfitz v_gunkick) */
 export function V_AddPunchAngles(angles: Vec3Write): void {
   if (v_gunkick.value === 1) { // original quake kick
-    VectorAdd(angles, cl.punchangle, angles);
+    vectorAdd(angles, cl.punchangle, angles);
   } else if (v_gunkick.value === 2) { // lerped kick
     let punchblend = (cl.time - v_punchtime) / 0.1;
     if (punchblend < 0) punchblend = 0;
@@ -461,12 +461,12 @@ function V_CheckGamma() {
 }
 
 export function V_ParseDamage(): void {
-  const armor = MSG_ReadByte();
-  const blood = MSG_ReadByte();
+  const armor = msgReadByte();
+  const blood = msgReadByte();
   // Use cached buffer to avoid per-call allocations (Golden Rule #4)
   const from = _damage_from;
   for (let i = 0; i < 3; i++) {
-    from[i] = MSG_ReadCoord();
+    from[i] = msgReadCoord();
   }
 
   let count = blood * 0.5 + armor * 0.5;
@@ -504,19 +504,19 @@ export function V_ParseDamage(): void {
   const usePrediction = V_UsePrediction();
   const ent = cl_entities[cl.viewentity];
 
-  VectorSubtract(from, usePrediction ? cl_simorg : ent.origin, from);
-  VectorNormalize(from);
+  vectorSubtract(from, usePrediction ? cl_simorg : ent.origin, from);
+  vectorNormalize(from);
 
   // Use cached buffers to avoid per-call allocations (Golden Rule #4)
   const forward = _damage_forward;
   const right = _damage_right;
   const up = _damage_up;
-  AngleVectors(usePrediction ? cl_simangles : ent.angles, forward, right, up);
+  angleVectors(usePrediction ? cl_simangles : ent.angles, forward, right, up);
 
-  let side = DotProduct(from, right);
+  let side = dotProduct(from, right);
   v_dmg_roll = count * side * v_kickroll.value;
 
-  side = DotProduct(from, forward);
+  side = dotProduct(from, forward);
   v_dmg_pitch = count * side * v_kickpitch.value;
 
   v_dmg_time = v_kicktime.value;
@@ -776,8 +776,8 @@ export function V_CalcViewRoll(): void {
   // WinQuake uses cl_entities[cl.viewentity].angles and cl.velocity
   if (xr === false) {
     const side = V_UsePrediction() ?
-      V_CalcRoll(cl_simangles, cl_simvel) :
-      V_CalcRoll(cl_entities[cl.viewentity].angles, cl.velocity);
+      vCalcRoll(cl_simangles, cl_simvel) :
+      vCalcRoll(cl_entities[cl.viewentity].angles, cl.velocity);
     r_refdef.viewangles[ROLL] += side;
   }
 
@@ -804,7 +804,7 @@ export function V_CalcIntermissionRefdef(): void {
   const view = cl.viewent;
 
   // Use entity origin (server moves player to intermission camera position)
-  VectorCopy(ent.origin, r_refdef.vieworg);
+  vectorCopy(ent.origin, r_refdef.vieworg);
   // C uses ent->angles: the server's player angles, which QuakeC sets to the
   // intermission camera's mangle (MOVETYPE_NONE keeps them there).
   // cl.viewangles can't be used: the mouse still moves them.
@@ -812,7 +812,7 @@ export function V_CalcIntermissionRefdef(): void {
   // packet-entity path players carry no angles and V_CalcRefdef rewrites
   // ent.angles from cl.viewangles, so use the angles of the last
   // svc_setangle, which QuakeC sends with the same mangle (fixangle).
-  VectorCopy(
+  vectorCopy(
     CL_GetValidSequence() === 0 ? ent.angles : cl.setangles,
     r_refdef.viewangles,
   );
@@ -857,7 +857,7 @@ export function V_CalcRefdef(): void {
   // a prediction correction decays in the view (Icaro, cl_pred.ts)
   let playerorg = ent.origin;
   if (usePrediction) {
-    VectorAdd(cl_simorg, cl_simsmooth, _calcrefdef_origin);
+    vectorAdd(cl_simorg, cl_simsmooth, _calcrefdef_origin);
     playerorg = _calcrefdef_origin;
   }
   const xr = isXRActive();
@@ -871,7 +871,7 @@ export function V_CalcRefdef(): void {
   const bob = xr ? 0 : V_CalcBob();
 
   // refresh position
-  VectorCopy(playerorg, r_refdef.vieworg);
+  vectorCopy(playerorg, r_refdef.vieworg);
   r_refdef.vieworg[2] += cl.viewheight + bob;
 
   // never let it sit exactly on a node line, because a water plane can
@@ -881,7 +881,7 @@ export function V_CalcRefdef(): void {
   r_refdef.vieworg[1] += 1.0 / 32;
   r_refdef.vieworg[2] += 1.0 / 32;
 
-  VectorCopy(cl.viewangles, r_refdef.viewangles);
+  vectorCopy(cl.viewangles, r_refdef.viewangles);
   V_CalcViewRoll();
   if (xr === false) {
     V_AddIdle();
@@ -892,14 +892,14 @@ export function V_CalcRefdef(): void {
   const right = _calcrefdef_right;
   const up = _calcrefdef_up;
   if (usePrediction) {
-    AngleVectors(cl_simangles, forward, right, up);
+    angleVectors(cl_simangles, forward, right, up);
   } else {
     // Use entity angles like WinQuake for local play
     const angles = _calcrefdef_angles;
     angles[PITCH] = -ent.angles[PITCH]; // because entity pitches are actually backward
     angles[YAW] = ent.angles[YAW];
     angles[ROLL] = ent.angles[ROLL];
-    AngleVectors(angles, forward, right, up);
+    angleVectors(angles, forward, right, up);
   }
 
   for (let i = 0; i < 3; i++) {
@@ -912,14 +912,14 @@ export function V_CalcRefdef(): void {
 
   // set up gun position - QuakeWorld uses simangles for prediction
   if (usePrediction) {
-    VectorCopy(cl_simangles, view.angles);
+    vectorCopy(cl_simangles, view.angles);
   } else {
-    VectorCopy(cl.viewangles, view.angles);
+    vectorCopy(cl.viewangles, view.angles);
   }
 
   CalcGunAngle();
 
-  VectorCopy(playerorg, view.origin);
+  vectorCopy(playerorg, view.origin);
   view.origin[2] += cl.viewheight;
 
   for (let i = 0; i < 3; i++) {

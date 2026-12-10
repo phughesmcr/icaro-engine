@@ -15,7 +15,7 @@ const consolejs = await import("../../../src/core/console/console.ts");
 
 // Collects conPrintf output, formatted the way console.ts does
 const printed = [];
-common.Con_SetPrintFunctions(
+common.conSetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
       args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),

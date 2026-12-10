@@ -15,7 +15,7 @@ and names, not structure").
   demo and save formats do not change.
 - **A new check is a behaviour change**: one that rejects content `dev` accepts
   needs a reference that rejects it too, or a reason in a comment and the PR
-  body. Damaged content raises `COM_HostError`, not `Sys_Error`, unless the
+  body. Damaged content raises `comHostError`, not `Sys_Error`, unless the
   reference's own check is fatal.
 - **No `src/` layer regressions**: every refactor respects the five layers
   (`platform/`, `core/`, `render/`, `games/`, `app/`) checked by
@@ -48,8 +48,8 @@ Deferred or excluded options:
 ## Idiomatic TypeScript conventions
 
 1. **Preserve V8 layouts with `declare` on hot structs**: classes instantiated
-   frequently or populated from plain descriptors (`cvar_t`, `edict_t`,
-   `entity_t`, BSP/model structs) keep `declare` field declarations so TS emits
+   frequently or populated from plain descriptors (`Cvar`, `edict_t`,
+   `Entity`, BSP/model structs) keep `declare` field declarations so TS emits
    no `defineProperty` initializers that perturb hidden classes or clobber
    descriptor fields.
 2. **Zero hot-path allocations (Golden Rule #4)**: pre-allocate module-level
@@ -126,7 +126,7 @@ lowest-coupling core modules outward to the browser and renderer:
 | Wave | Order | Scope | Main refactor targets |
 | --- | --- | --- | --- |
 | 1 | 1.1 Console (done) | `src/core/console/` (`cbuf`, `cmd`, `cmd_args`, `cmd_state`, `cmd_system`, `cvar`, `cvar_cmds`, `cvar_registry`, `cvar_state`, `con_buffer`, `con_tab`, `con_draw`, `con_state`, `console`, `console_host`, `console_system`, `sprintf`) | `ConsoleSystem` container (`CvarRegistry`, `CommandSystem`, `ConsoleHost`) + thin facades, `Map`s + `CaseInsensitiveIndex`, chunk-deque `CommandBuffer`, zero-slice `CommandLine`, `cmd_source_t` + `CbufMark` unions, `Cvar_Init(addCommand)` + `cvar_cmds`, `Uint8Array` `ConsoleBuffer`, binary-search `TabCompleter`, DOM-free `ConExternals` |
-| 1 | 1.2 Core Common (done) | `src/core/common/` (`common`, `sizebuf`, `msg`, `msg_io`, `msg_state`, `com_args`, `com_args_host`, `com_args_state`, `parse`, `parse_state`, `loc`, `loc_store`, `unicode_translit`, `link`, `path`, `wordwrap`, `con_print`) + `src/core/pak/` (`pak`, `pak_format`, `pak_readers`, `pak_fs`) + `src/core/keys/` (`keys`, `key_state`, `key_tables`, `key_bindings`, `key_editor`, `key_system`) + `host_error`, `mathlib`, `crc`, `zone` | `SizeBuf`, `MSG_Read*`/`MSG_Write*`, `CommandArgs`, `ComParser`, `LocalizationStore`, `PakFileSystem` (`PakError`, O(1) pack index, lazy readers), `KeySystem`/`KeyBindings`/`KeyEditor` (`keydest_t` union, `Uint8Array` `key_lines`, `ReadonlyMap` key lookup, DOM-free clipboard host, tightened `KeyExternals`) + thin C facades, `HostError`/`HostEndGame` classes, `sizebuf_t` bounds, `CRC_Block`, `mathlib`/`zone` cleanup |
+| 1 | 1.2 Core Common (done) | `src/core/common/` (`common`, `sizebuf`, `msg`, `msg_io`, `msg_state`, `com_args`, `com_args_host`, `com_args_state`, `parse`, `parse_state`, `loc`, `loc_store`, `unicode_translit`, `link`, `path`, `wordwrap`, `con_print`) + `src/core/pak/` (`pak`, `pak_format`, `pak_readers`, `pak_fs`) + `src/core/keys/` (`keys`, `key_state`, `key_tables`, `key_bindings`, `key_editor`, `key_system`) + `host_error`, `mathlib`, `crc`, `zone` | `SizeBuf`, `msgRead*`/`msgWrite*`, `CommandArgs`, `ComParser`, `LocalizationStore`, `PakFileSystem` (`PakError`, O(1) pack index, lazy readers), `KeySystem`/`KeyBindings`/`KeyEditor` (`keydest_t` union, `Uint8Array` `key_lines`, `ReadonlyMap` key lookup, DOM-free clipboard host, tightened `KeyExternals`) + thin C facades, `HostError`/`HostEndGame` classes, `SizeBuf` bounds, `crcBlock`, `mathlib`/`zone` cleanup |
 | 1 | 1.3 Model (done) | `src/core/model/` (`mod_types`, `model_state`, `model_cache`, `mod_shared`, `model`, `mod_alias`, `mod_sprite`, `bsp_bspx`, `bsp_external`, `bsp_geometry`, `bsp_tree`, `mod_brush`), `bspfile`, `image`, `client/wad` | `ModelCache` with a `Map` from names to slots, `WadFile`, `Image_LoadTGA`/`Image_LoadExternal`, `BspFormat` + `BspLoadContext` + bounds-checked BSP29/`2PSB`/`BSP2`/BSPX/external loaders, discriminated `modtype_t`/`aliasframetype_t` unions, zero `any`/casts/`!` |
 | 2 | 2.1 Net (done) | `src/core/net/`, `protocol_defs`, `net_channel` | Two PRs. Driver contracts (done): `net_driver_t` is an interface every driver fills completely, `Init(level)` and `NET_NewQSocket(driver)` replace the `net_driverlevel` global, return codes are `NetReceived`/`NetSent`. Sockets (done): a `Set` of open sockets and a new `qsocket_t` per connection replace the pool's `.next` lists, and `slist`'s two timers replace `PollProcedure`. Left as they are: `svc_`/`clc_` (a byte off the wire can be anything, and the handler table and `default` case cover it), `net_channel` and the wire format |
 | 2 | 2.2 Sound (done) | `snd_dma`, `snd_mem`, `cd_audio`, `bgm_tracker` | Two PRs. Sound effects (done): one nullable `SoundOutput` and a `voice` per channel replace separately nullable globals and fields, sounds are found by name in a `Map`, the WAV parser takes its file and offset as parameters, `SoundCallbacks` is complete, and the fake DMA buffer is gone. Music (done; `cd_audio`, `bgm_tracker`, `audio_port`): one `MusicPlayer` (the media element or a tracker module) replaces separate flags and duplicated pause, resume and stop code, the driver starts in one place, the port registers without casts, and the CD drive emulation (`cd`, `-nocdaudio`) is gone. Renaming `cd_audio.ts` waits for a mechanical PR |

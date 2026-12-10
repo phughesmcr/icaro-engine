@@ -16,7 +16,7 @@
 // calls, which do nothing until the server loads. Tests swap a member and
 // restore it in finally.
 
-import { COM_HostError } from "../common/sizebuf.ts";
+import { comHostError } from "../common/sizebuf.ts";
 import type { GameModule } from "../game/game_module.ts";
 import type { edict_t } from "../progs/progs.ts";
 import type { client_t, server_static_t, server_t } from "../server/server.ts";
@@ -85,7 +85,7 @@ export const server_context: ServerContext = {
   // COM_HostError calls host.ts's Host_Error once it has loaded, and
   // otherwise throws a HostError (unit tests)
   Host_Error(error: string, ...args: unknown[]): never {
-    return COM_HostError(
+    return comHostError(
       args.length === 0 ? String(error) : [error, ...args].join(" "),
     );
   },

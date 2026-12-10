@@ -36,9 +36,9 @@ import {
 } from "../src/core/common/engine_defs.ts";
 import { svc_stufftext, svc_updatestat } from "../src/games/shared/protocol.ts";
 import {
-  MSG_WriteByte,
-  MSG_WriteLong,
-  MSG_WriteString,
+  msgWriteByte,
+  msgWriteLong,
+  msgWriteString,
 } from "../src/core/common/common.ts";
 import { Base_Build, Base_Progs } from "../base/gen/build.js";
 import { Base_ReadSources } from "../base/gen/sources.js";
@@ -173,9 +173,9 @@ Deno.test("custom stats: stat items mirrors the clientdata, ping keeps its field
 
   assertEqual(STAT_PING, STAT_ITEMS, "the numbers collide");
   const { message } = svs.clients[0];
-  MSG_WriteByte(message, svc_updatestat);
-  MSG_WriteByte(message, STAT_PING);
-  MSG_WriteLong(message, 250);
+  msgWriteByte(message, svc_updatestat);
+  msgWriteByte(message, STAT_PING);
+  msgWriteLong(message, 250);
   step(1);
   assertEqual(cl.server_ping, 250, "server_ping");
   assertEqual(cl.stats[STAT_ITEMS], 4097, "items kept");
@@ -212,8 +212,8 @@ Deno.test("custom stats: a field outside the edict is skipped", () => {
 
 Deno.test('custom stats: "//st" lines never reach the command buffer', () => {
   const stuff = (text) => {
-    MSG_WriteByte(svs.clients[0].message, svc_stufftext);
-    MSG_WriteString(svs.clients[0].message, text);
+    msgWriteByte(svs.clients[0].message, svc_stufftext);
+    msgWriteString(svs.clients[0].message, text);
     step(5);
   };
   // the server is local, so anything it stuffs would run

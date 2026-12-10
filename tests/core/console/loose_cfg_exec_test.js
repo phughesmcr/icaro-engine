@@ -21,7 +21,7 @@ const { GD_ID1_DIR } = await import("../../../gamedata/game_data.ts");
 
 const printed = [];
 function capture() {
-  common.Con_SetPrintFunctions(
+  common.conSetPrintFunctions(
     (fmt, ...args) =>
       printed.push(
         args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),

@@ -20,7 +20,7 @@ import {
 } from "../console/cvar.ts";
 import { cmdAddCommand, cmdArgc, cmdArgv, cmdExists } from "../console/cmd.ts";
 import { conDPrintf, conPrintf } from "../console/console.ts";
-import { Q_atof } from "../common/common.ts";
+import { qAtof } from "../common/common.ts";
 import { COM_GetLooseFileBasePaths } from "../pak/pak.ts";
 import { umxFindMusic } from "./snd_umx.ts";
 import {
@@ -43,7 +43,7 @@ import {
   volume,
 } from "./sound.ts";
 import { sLoadSound } from "./snd_mem.ts";
-import { vec3_origin } from "../common/mathlib.ts";
+import { vec3Origin } from "../common/mathlib.ts";
 import { Mod_PointInLeaf } from "../model/model.ts";
 import {
   AMBIENT_SKY,
@@ -640,7 +640,7 @@ function sndSpatialize(ch: Channel): void {
   let sourceVec1 = source[1] - listenerOrigin[1];
   let sourceVec2 = source[2] - listenerOrigin[2];
 
-  // VectorNormalize: get length then normalize
+  // vectorNormalize: get length then normalize
   let dist = Math.sqrt(
     sourceVec0 * sourceVec0 + sourceVec1 * sourceVec1 +
       sourceVec2 * sourceVec2,
@@ -997,7 +997,7 @@ export function sLocalSound(name: string): void {
     listener !== null ? listener.viewentity : 0,
     -1,
     sfx,
-    vec3_origin,
+    vec3Origin,
     1,
     1,
   );
@@ -1078,7 +1078,7 @@ function sPlayVol(): void {
     }
 
     const sfx = sPrecacheSound(name);
-    const vol = Q_atof(cmdArgv(i + 1));
+    const vol = qAtof(cmdArgv(i + 1));
     sStartSound(sPlayVolHash++, 0, sfx, listenerOrigin, vol, 1.0);
   }
 }

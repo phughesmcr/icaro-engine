@@ -9,7 +9,7 @@ const glquake = await import("../../src/render/glquake.ts");
 const { GL_AliasLight, cl_gun_fovscale, R_GunFovScale } = await import(
   "../../src/render/gl_mesh.ts"
 );
-const { cl, entity_t } = await import("../../src/core/client/client.ts");
+const { cl, Entity } = await import("../../src/core/client/client.ts");
 const { TR_BindClient } = await import("../support/render_bind.js");
 TR_BindClient();
 const {
@@ -183,7 +183,7 @@ Deno.test("GL_AliasLight clamps like glColor3f and stays in display space", () =
 // as cl.time advances; an animated skin still cycles.
 function materialsOverTime(skinGroup, hasLighting) {
   const paliashdr = { gl_texturenum: [skinGroup] };
-  const entity = new entity_t();
+  const entity = new Entity();
   entity.model = { flags: 0 };
   const result = [];
   for (let i = 0; i < 4; i++) {
@@ -215,7 +215,7 @@ Deno.test("an animated alias skin cycles its materials and keeps lit and unlit a
   try {
     const texs = [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }];
     const paliashdr = { gl_texturenum: [texs] };
-    const entity = new entity_t();
+    const entity = new Entity();
     entity.model = { flags: 0 };
 
     const seen = new Set();

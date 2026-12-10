@@ -21,12 +21,12 @@
 
 import { SERVER_OK } from "../platform/trust.ts";
 import * as THREE from "three";
-import { conPrintf, Q_atof } from "../core/common/common.ts";
+import { conPrintf, qAtof } from "../core/common/common.ts";
 import { parseWorldspawn } from "../core/common/worldspawn.ts";
 import {
-  AngleVectors,
-  RotatePointAroundVector,
-  VectorNormalize,
+  angleVectors,
+  rotatePointAroundVector,
+  vectorNormalize,
 } from "../core/common/mathlib.ts";
 import { cmdAddCommand, cmdArgc, cmdArgv } from "../core/console/cmd.ts";
 import {} from "../core/console/cvar.ts";
@@ -279,7 +279,7 @@ export const skyroom = {
 
 // origin x y z paralax, then speed axis_x axis_y axis_z; the rest are 0
 function Sky_SetSkyRoom(args: readonly string[]): void {
-  const arg = (i: number) => i < args.length ? Q_atof(args[i]) : 0;
+  const arg = (i: number) => i < args.length ? qAtof(args[i]) : 0;
   for (let i = 0; i < 4; i++) skyroom.origin[i] = arg(i);
   skyroom.orientation[3] = arg(4);
   for (let i = 0; i < 3; i++) skyroom.orientation[i] = arg(5 + i);
@@ -341,12 +341,12 @@ export function Sky_SkyRoomView(
   if (_skyAxis[0] === 0 && _skyAxis[1] === 0 && _skyAxis[2] === 0) {
     _skyAxis[2] = 1;
   }
-  VectorNormalize(_skyAxis);
+  vectorNormalize(_skyAxis);
   // the C turns the last drawn view's axes; these are this view's
-  AngleVectors(viewangles, _skyForward, _skyRight, _skyUp);
+  angleVectors(viewangles, _skyForward, _skyRight, _skyUp);
   const degrees = speed * time;
-  RotatePointAroundVector(_skyTurnedForward, _skyAxis, _skyForward, degrees);
-  RotatePointAroundVector(_skyTurnedUp, _skyAxis, _skyUp, degrees);
+  rotatePointAroundVector(_skyTurnedForward, _skyAxis, _skyForward, degrees);
+  rotatePointAroundVector(_skyTurnedUp, _skyAxis, _skyUp, degrees);
   Sky_VectorAngles(_skyTurnedForward, _skyTurnedUp, viewangles);
 }
 

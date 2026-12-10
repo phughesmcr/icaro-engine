@@ -10,7 +10,7 @@
 
 import type { CvarDesc } from "../../platform/vid_state.ts";
 import { SERVER_OK, type TrustFlags, URL_SAFE } from "../../platform/trust.ts";
-import { Q_atof } from "../common/parse.ts";
+import { qAtof } from "../common/parse.ts";
 import type { CommandLine } from "./cmd_args.ts";
 import type { CmdAddCommand, CmdExecutionContext } from "./cmd_state.ts";
 import { createCvarState, type CvarState } from "./cvar_state.ts";
@@ -94,7 +94,7 @@ export class Cvar {
   declare rom: boolean;
   /** Web-only trust flags (`platform/trust.ts`: `SERVER_OK`, `URL_SAFE`). */
   declare flags: TrustFlags;
-  /** Numeric value parsed from `string` via `Q_atof`. */
+  /** Numeric value parsed from `string` via `qAtof`. */
   declare value: number;
   /**
    * Initial value restored by `reset`, captured at `Cvar_RegisterVariable` (QuakeSpasm).
@@ -135,7 +135,7 @@ export class Cvar {
     this.server = server;
     this.rom = false;
     this.flags = flags;
-    this.value = Q_atof(this.string);
+    this.value = qAtof(this.string);
     this.defaultString = null;
     this.userdefined = false;
     this.seta = false;
@@ -320,7 +320,7 @@ export class CvarRegistry {
     if (cvar === null) {
       return 0;
     }
-    return Q_atof(cvar.string);
+    return qAtof(cvar.string);
   }
 
   /** Returns a cvar's string value, or `""` if not registered (WinQuake `cvar.c`). */
@@ -367,7 +367,7 @@ export class CvarRegistry {
       if (cvar === null) continue;
       const changed = cvar.string !== string;
       cvar.string = string;
-      cvar.value = Q_atof(string);
+      cvar.value = qAtof(string);
       cvar.source = cvar.sourceBeforeServer;
       if (changed) this.#notifyChanged(cvar);
     }
@@ -417,7 +417,7 @@ export class CvarRegistry {
     }
 
     cvar.string = value;
-    cvar.value = Q_atof(cvar.string);
+    cvar.value = qAtof(cvar.string);
     cvar.source = fromServer ? "stuffcmd" : source;
 
     if (cvar.server === true && changed) {
@@ -483,7 +483,7 @@ export class CvarRegistry {
     this.#serverSaved.delete(cvar.name);
     const changed = cvar.string !== value;
     cvar.string = value;
-    cvar.value = Q_atof(cvar.string);
+    cvar.value = qAtof(cvar.string);
     cvar.source = "url";
     if (changed) this.#notifyChanged(cvar);
   }
@@ -510,7 +510,7 @@ export class CvarRegistry {
         source,
       );
     } else if (Number.isFinite(value) === true) {
-      // never scientific notation, which Q_atof cannot parse
+      // never scientific notation, which qAtof cannot parse
       this.#setInternal(
         varName,
         value.toFixed(6).replace(TRAILING_ZEROS, "$1"),
@@ -552,7 +552,7 @@ export class CvarRegistry {
         variable.archive = true;
         variable.seta = true;
       }
-      variable.value = Q_atof(variable.string);
+      variable.value = qAtof(variable.string);
       variable.autocvar = existing.autocvar;
       variable.source = existing.source;
       variable.sourceBeforeServer = existing.sourceBeforeServer;
@@ -590,7 +590,7 @@ export class CvarRegistry {
     }
 
     // parse the value
-    variable.value = Q_atof(variable.string);
+    variable.value = qAtof(variable.string);
 
     this.state.cvarVars.set(variable.name, variable);
   }

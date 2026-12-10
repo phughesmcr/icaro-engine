@@ -42,8 +42,8 @@ import {
   MAX_MAP_HULLS,
 } from "./bspfile.ts";
 import { Sys_Error } from "../../platform/sys.ts";
-import { COM_HostError, conDPrintf } from "../common/common.ts";
-import { Length, VectorCopy } from "../common/mathlib.ts";
+import { comHostError, conDPrintf } from "../common/common.ts";
+import { vectorCopy, vectorLength } from "../common/mathlib.ts";
 import {
   dclipnode_t,
   isLeafNode,
@@ -282,7 +282,7 @@ export function RadiusFromBounds(
     radiusCorner[i] = absMin > absMax ? absMin : absMax;
   }
 
-  return Length(radiusCorner);
+  return vectorLength(radiusCorner);
 }
 
 /** Maps a BSP header magic version integer to a closed `BspFormat` discriminant. */
@@ -313,7 +313,7 @@ function parseBspFormat(version: number, modName: string): BspFormat {
  */
 export function Mod_LoadBrushModel(mod: model_t, buffer: ArrayBuffer): void {
   if (buffer.byteLength < BSP_HEADER_SIZE) {
-    COM_HostError(
+    comHostError(
       "Mod_LoadBrushModel: " + mod.name + " is truncated (" +
         buffer.byteLength + " bytes)",
     );
@@ -409,8 +409,8 @@ export function Mod_LoadBrushModel(mod: model_t, buffer: ArrayBuffer): void {
         current.firstmodelsurface = bm.firstface;
         current.nummodelsurfaces = bm.numfaces;
 
-        VectorCopy(bm.maxs, current.maxs);
-        VectorCopy(bm.mins, current.mins);
+        vectorCopy(bm.maxs, current.maxs);
+        vectorCopy(bm.mins, current.mins);
 
         current.radius = RadiusFromBounds(current.mins, current.maxs);
 
@@ -422,8 +422,8 @@ export function Mod_LoadBrushModel(mod: model_t, buffer: ArrayBuffer): void {
         // here every submodel gets one, as model loading doesn't know which
         // map the server runs.
         // @see Ironwail Quake/gl_model.c Mod_LoadBrushModel
-        VectorCopy(current.maxs, current.clipmaxs);
-        VectorCopy(current.mins, current.clipmins);
+        vectorCopy(current.maxs, current.clipmaxs);
+        vectorCopy(current.mins, current.clipmins);
 
         current.numleafs = bm.visleafs;
 
@@ -439,12 +439,12 @@ export function Mod_LoadBrushModel(mod: model_t, buffer: ArrayBuffer): void {
           nextmodel.numframes = current.numframes;
           nextmodel.synctype = current.synctype;
           nextmodel.flags = current.flags;
-          VectorCopy(current.mins, nextmodel.mins);
-          VectorCopy(current.maxs, nextmodel.maxs);
+          vectorCopy(current.mins, nextmodel.mins);
+          vectorCopy(current.maxs, nextmodel.maxs);
           nextmodel.radius = current.radius;
           nextmodel.clipbox = current.clipbox;
-          VectorCopy(current.clipmins, nextmodel.clipmins);
-          VectorCopy(current.clipmaxs, nextmodel.clipmaxs);
+          vectorCopy(current.clipmins, nextmodel.clipmins);
+          vectorCopy(current.clipmaxs, nextmodel.clipmaxs);
           nextmodel.firstmodelsurface = current.firstmodelsurface;
           nextmodel.nummodelsurfaces = current.nummodelsurfaces;
           nextmodel.numsubmodels = current.numsubmodels;
@@ -474,11 +474,11 @@ export function Mod_LoadBrushModel(mod: model_t, buffer: ArrayBuffer): void {
             nextmodel.hulls[h].planes = current.hulls[h].planes;
             nextmodel.hulls[h].firstclipnode = current.hulls[h].firstclipnode;
             nextmodel.hulls[h].lastclipnode = current.hulls[h].lastclipnode;
-            VectorCopy(
+            vectorCopy(
               current.hulls[h].clip_mins,
               nextmodel.hulls[h].clip_mins,
             );
-            VectorCopy(
+            vectorCopy(
               current.hulls[h].clip_maxs,
               nextmodel.hulls[h].clip_maxs,
             );

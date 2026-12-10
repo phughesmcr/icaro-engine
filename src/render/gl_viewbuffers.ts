@@ -26,7 +26,7 @@ import { r_bound } from "../core/draw/r_bind.ts";
 import { isXRActive, vid_state } from "../platform/vid_state.ts";
 import { r_state } from "./r_state.ts";
 import { R_WarmupPending } from "./gl_warmup.ts";
-import type { entity_t } from "../core/common/engine_defs.ts";
+import type { Entity } from "../core/common/engine_defs.ts";
 import type { ViewBuffers } from "../core/draw/render_port.ts";
 import type { QuakeObject3D } from "./glquake.ts";
 
@@ -143,9 +143,9 @@ function R_StandInMaterial(source: SourceMaterial): MeshBasicNodeMaterial {
 // it. `owner` is the entity an ancestor draws for (_quakeOwner).
 function R_SwapMaterials(
   object: THREE.Object3D,
-  owner: entity_t | null,
-  numbers: Map<entity_t, number>,
-  viewent: entity_t | null,
+  owner: Entity | null,
+  numbers: Map<Entity, number>,
+  viewent: Entity | null,
   swaps: Swap[],
 ): void {
   if (object.visible === false) return;
@@ -231,7 +231,7 @@ export function R_ReadViewBuffers(
     });
   }
 
-  const numbers = new Map<entity_t, number>();
+  const numbers = new Map<Entity, number>();
   for (let i = 1; i < world.entities.length; i++) {
     numbers.set(world.entities[i], i);
   }
