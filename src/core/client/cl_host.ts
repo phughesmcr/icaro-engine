@@ -13,6 +13,7 @@ import { cvarRegisterVariable } from "../console/cvar.ts";
 import { vid_dprcap, vid_vsync } from "../../platform/vid_state.ts";
 import { COM_LoadFile } from "../pak/pak.ts";
 import { W_LoadWadFile } from "../draw/wad.ts";
+import { Sys_Error } from "../../platform/sys.ts";
 import { keySetExternals } from "../keys/keys.ts";
 import { conSetExternals } from "../console/console.ts";
 import {
@@ -220,14 +221,19 @@ export function CL_Host_Register(platform: ClientPlatform = {}): ClientHost {
       Chase_Init();
     },
 
+    /** @see WinQuake/wad.c W_LoadWadFile */
     loadWad: () => {
       const wadData = COM_LoadFile("gfx.wad");
-      if (wadData !== null) {
-        W_LoadWadFile(wadData);
-        conPrintf("Loaded gfx.wad\n");
-      } else {
-        conPrintf("Warning: gfx.wad not found in pak\n");
+      // as in C, fatal here: Draw_Init would fail on the first lump instead
+      if (wadData === null) {
+        Sys_Error(
+          "W_LoadWadFile: couldn't load gfx.wad\n\n" +
+            "The game's data did not load: it may be missing,\n" +
+            "or the server could not be reached.",
+        );
       }
+      W_LoadWadFile(wadData);
+      conPrintf("Loaded gfx.wad\n");
     },
 
     initClient: async ({
