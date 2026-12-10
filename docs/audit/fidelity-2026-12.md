@@ -869,7 +869,7 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 - **Content:** jam maps for vanilla progs; inferred.
 - **Size:** S.
 
-#### N20. Riders on a pusher lose `FL_ONGROUND` **Fixed (#)**
+#### N20. Riders on a pusher lose `FL_ONGROUND` **Fixed (#839)**
 
 - **Area:** Server. **Kind:** extension (id and Ironwail do what `src/` does).
 - **`src/`:** `src/core/server/sv_phys.ts` `SV_PushMove`, `SV_PushRotate`
