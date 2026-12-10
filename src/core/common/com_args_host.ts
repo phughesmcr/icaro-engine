@@ -92,6 +92,12 @@ export class CommandArgs {
 
     this.state.com_cmdline = n;
 
+    // WinQuake/common.c COM_InitFilesystem: -game alone marks the game
+    // modified, so a mod with no pak of its own still needs the registered
+    // data (COM_CheckRegistered)
+    const game = this.checkParm("-game");
+    if (game > 0 && game < argv.length - 1) this.state.com_modified = true;
+
     const dirs = this.gameDirArgs(argv).map((dir) => dir.toLowerCase());
     // Set from a pack's own argument, and from -game
     this.state.mission_pack = dirs.some((dir) => this.isMissionPack(dir));

@@ -1,0 +1,38 @@
+// What ModelCache does with a file that is no model it can load.
+
+import { assertEqual, assertThrows } from "../../support/assert.js";
+import { ModelCache } from "../../../src/core/model/model_cache.ts";
+import { mod_ext_invalid } from "../../../src/core/model/mod_types.ts";
+
+const bytes = (tag) => new TextEncoder().encode(tag + "\0\0\0\0").buffer;
+
+Deno.test("a model in a format the engine knows but can't load only warns", () => {
+  let printed = "";
+  const cache = new ModelCache({
+    loaders: {
+      loadFile: (name) => bytes(name.endsWith(".iqm") ? "INTE" : "IDP3"),
+      loadBrush: () => {
+        throw new Error("taken for a bsp");
+      },
+    },
+    printf: (text) => printed += text,
+    hostError: (message) => {
+      throw new Error(message);
+    },
+  });
+
+  const mod = cache.forName("progs/gun.md3", false);
+  assertEqual(mod.type, mod_ext_invalid, "marked");
+  assertEqual(mod.needload, false, "not read again");
+  assertEqual(
+    printed,
+    "Warning: progs/gun.md3 is an unsupported md3\n",
+    "warning",
+  );
+  assertEqual(cache.forName("progs/gun.md3", true), mod, "cached");
+  assertThrows(
+    () => cache.forName("progs/ogre.iqm", true),
+    /unsupported iqm/,
+    "fatal where the model is needed",
+  );
+});

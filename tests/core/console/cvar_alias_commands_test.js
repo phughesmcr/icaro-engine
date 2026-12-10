@@ -255,10 +255,15 @@ Deno.test("alias lists aliases newest-first and unalias restores a differently-c
     run("alias cac_first echo one");
     run("alias cac_second echo two");
     const list = run("alias");
-    assert(
-      list.indexOf("cac_second :") < list.indexOf("cac_first :"),
-      "newest-first order: " + list,
+    // Ironwail cmd.c Cmd_Alias_f: newest first, then the count
+    assertEqual(
+      list,
+      "   cac_second: echo two \n   cac_first: echo one \n" +
+        "2 alias command(s)\n",
+      "listing",
     );
+    run("unaliasall");
+    assertEqual(run("alias"), "no alias commands found\n", "none");
 
     run("alias Cac_Twin echo older");
     run("alias cac_twin echo newer");
@@ -283,20 +288,21 @@ Deno.test("alias lists aliases newest-first and unalias restores a differently-c
   }
 });
 
-Deno.test("Cvar_WriteVariables outputs newest-first and prefixes seta cvars", () => {
-  const first = new cvar.cvar_t("test_cac_order_a", "1", true);
-  const second = new cvar.cvar_t("test_cac_order_b", "2", true);
-  cvar.Cvar_RegisterVariable(first);
-  cvar.Cvar_RegisterVariable(second);
-  run("seta test_cac_order_c 3");
+Deno.test("Cvar_WriteVariables sorts by name and prefixes seta cvars", () => {
+  const b = new cvar.cvar_t("test_cac_order_b", "2", true);
+  const upper = new cvar.cvar_t("test_cac_order_Z", "1", true);
+  cvar.Cvar_RegisterVariable(b);
+  cvar.Cvar_RegisterVariable(upper);
+  run("seta test_cac_order_a 3");
 
-  const written = cvar.Cvar_WriteVariables();
-  const idxC = written.indexOf('seta test_cac_order_c "3"\n');
-  const idxB = written.indexOf('test_cac_order_b "2"\n');
-  const idxA = written.indexOf('test_cac_order_a "1"\n');
-  assert(
-    idxC !== -1 && idxB !== -1 && idxA !== -1 && idxC < idxB && idxB < idxA,
-    "newest-first with seta prefix:\n" + written,
+  const written = cvar.Cvar_WriteVariables()
+    .split("\n")
+    .filter((line) => line.includes("test_cac_order_"));
+  // Ironwail cvar.c keeps its list in strcmp order, so Z sorts before a
+  assertEqual(
+    written.join("|"),
+    'test_cac_order_Z "1"|seta test_cac_order_a "3"|test_cac_order_b "2"',
+    "strcmp order with seta prefix",
   );
 });
 
@@ -323,6 +329,29 @@ Deno.test("Cvar_SetServerBroadcast and Cvar_SetAutocvarCallback accept null tear
     cvar.Cvar_SetServerBroadcast(null);
     cvar.Cvar_SetAutocvarCallback(null);
     cvar.Cvar_Set("test_cac_srv_cb", "0");
+  }
+});
+
+Deno.test("Cvar_SetChangeListener hears every change of value, and only changes", () => {
+  const plain = new cvar.cvar_t("test_cac_change", "0");
+  cvar.Cvar_RegisterVariable(plain);
+  const heard = [];
+  try {
+    cvar.Cvar_SetChangeListener((v) => heard.push(v.name + "=" + v.string));
+    cvar.Cvar_Set("test_cac_change", "1");
+    cvar.Cvar_Set("test_cac_change", "1");
+    run("test_cac_change 2");
+    cvar.Cvar_SetValue("test_cac_change", 3);
+    assertEqual(
+      heard.join(","),
+      "test_cac_change=1,test_cac_change=2,test_cac_change=3",
+    );
+    cvar.Cvar_SetChangeListener(null);
+    cvar.Cvar_Set("test_cac_change", "4");
+    assertEqual(heard.length, 3, "cleared");
+  } finally {
+    cvar.Cvar_SetChangeListener(null);
+    cvar.Cvar_Set("test_cac_change", "0");
   }
 });
 

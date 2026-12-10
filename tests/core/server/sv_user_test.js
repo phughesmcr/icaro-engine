@@ -62,8 +62,9 @@ function makeAirbornePlayer() {
   return ent;
 }
 
-function think(client) {
+function think(client, setup = () => {}) {
   const ent = makeAirbornePlayer();
+  setup(ent);
   client.edict = ent;
   const restore = SV_TestState({
     sv: { time: 10, edicts: [], num_edicts: 1 },
@@ -96,6 +97,19 @@ Deno.test("SV_ClientThink runs a spawned client that has sent no clc_move", () =
   // no movement asked for: the air branch leaves the velocity alone
   assert(ent.v.velocity[0] === 30, "velocity x " + ent.v.velocity[0]);
   assert(ent.v.velocity[1] === -20, "velocity y " + ent.v.velocity[1]);
+});
+
+Deno.test("on a ladder jump climbs, and nothing sinks the player", () => {
+  const climber = new client_t();
+  climber.onladder = true;
+  const up = think(climber, (ent) => {
+    ent.v.velocity.fill(0);
+    ent.v.button2 = 1;
+  });
+  assert(up.v.velocity[2] > 0, "climbs: " + up.v.velocity[2]);
+
+  const still = think(climber, (ent) => ent.v.velocity.fill(0));
+  assert(still.v.velocity[2] === 0, "holds: " + still.v.velocity[2]);
 });
 
 Deno.test("SV_ClientThink runs a hand-built client whose cmd is null", () => {
@@ -990,4 +1004,27 @@ Deno.test("a player standing still is sent where it is", async () => {
       "moved a player standing still",
     );
   });
+});
+
+Deno.test("a move sets button3 to button8 and .movement where the progs has them", async () => {
+  const { queue, client, read } = await reader();
+  const edict = client.edict = new edict_t(1, 114);
+  const { pr_extfields } = await import("../../../src/core/progs/pr_edict.ts");
+  const saved = { ...pr_extfields };
+  const names = [3, 4, 5, 6, 7, 8].map((n) => "button" + n);
+  names.forEach((name, i) => pr_extfields[name] = 105 + i);
+  pr_extfields.movement = 111;
+
+  try {
+    // button3, button5 and button8, with attack held too
+    queue.push(move({ sequence: 1, forwardmove: 200, buttons: 0x95 }));
+    assert(read(), "client kept");
+    const field = (ofs) => edict._fieldAccessor.getFloat(ofs);
+    const pressed = names.map((name) => field(pr_extfields[name])).join("");
+    assert(pressed === "101001", "buttons " + pressed);
+    assert(edict.v.button0 === 1, "attack");
+    assert(field(111) === 200 && field(112) === 0, "movement " + field(111));
+  } finally {
+    Object.assign(pr_extfields, saved);
+  }
 });

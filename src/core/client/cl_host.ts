@@ -41,7 +41,7 @@ import {
 } from "./cl_main.ts";
 import { CL_ShutdownCSProgs } from "./cl_csqc.ts";
 import { CL_AccumulateCmd } from "./cl_input.ts";
-import { CL_StopPlayback } from "./cl_demo.ts";
+import { CL_ClearSignons, CL_StopPlayback } from "./cl_demo.ts";
 import { V_Init } from "./view.ts";
 import { Chase_Init } from "./chase.ts";
 import {
@@ -62,6 +62,7 @@ import {
   Draw_Init,
   Draw_Pic,
   Draw_PicFromWad,
+  Draw_SetAlpha,
   Draw_SetCanvasScale,
   Draw_SetExternals,
   Draw_String,
@@ -281,6 +282,7 @@ export function CL_Host_Register(platform: ClientPlatform = {}): ClientHost {
         Draw_Character: Draw_Character,
         Draw_String: Draw_String,
         Draw_ConsoleBackground: Draw_ConsoleBackground,
+        Draw_SetAlpha: Draw_SetAlpha,
         Draw_GetVirtualWidth: Draw_GetVirtualWidth,
         Draw_GetVirtualHeight: Draw_GetVirtualHeight,
         S_LocalSound: S_LocalSound,
@@ -370,5 +372,6 @@ export function CL_Host_Register(platform: ClientPlatform = {}): ClientHost {
     CL_EstablishConnection,
     CL_NextDemo,
     CL_StopPlayback,
+    CL_ClearSignons,
   };
 }

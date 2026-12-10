@@ -140,7 +140,7 @@ async function main() {
     const base = await Intro_Gate(introParams);
     let withGame = true;
     if (
-      base === "librequake" && urlCfg.game !== null && urlCfg.base === null
+      base === "librequake" && urlCfg.games.length > 0 && urlCfg.base === null
     ) {
       // the link asked for a pack of id's data, which isn't in this browser
       // (the intro page said so): play LibreQuake without the pack

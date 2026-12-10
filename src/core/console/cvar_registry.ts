@@ -216,6 +216,7 @@ export class CvarRegistry {
   readonly #urlSaved = new Map<string, string>();
   #serverBroadcast: ((msg: string) => void) | null = null;
   #autocvarChanged: ((variable: cvar_t) => void) | null = null;
+  #changeListener: ((variable: cvar_t) => void) | null = null;
   #cmdExists: (name: string) => boolean;
   #getCmdLine: () => CommandLine | null;
   #isFromServer: () => boolean;
@@ -258,10 +259,20 @@ export class CvarRegistry {
     this.#autocvarChanged = fn;
   }
 
+  /**
+   * Web-only: registers or clears the callback invoked when any cvar's value
+   * changes, which mirrors cvars between the page and a server Worker
+   * (docs/design/server-worker.md).
+   */
+  setChangeListener(fn: ((variable: cvar_t) => void) | null): void {
+    this.#changeListener = fn;
+  }
+
   #notifyChanged(variable: cvar_t): void {
     if (variable.autocvar === true && this.#autocvarChanged !== null) {
       this.#autocvarChanged(variable);
     }
+    if (this.#changeListener !== null) this.#changeListener(variable);
   }
 
   #saveToStorage(cvar: cvar_t): void {
@@ -621,14 +632,17 @@ export class CvarRegistry {
 
   /**
    * Writes lines containing archived variables (and `seta` prefixes for
-   * user-defined/seta cvars), newest first (WinQuake `Cvar_WriteVariables`).
+   * user-defined/seta cvars), sorted by name as in QuakeSpasm and Ironwail,
+   * whose cvar list is kept sorted (id's is newest first).
+   * @see Ironwail Quake/cvar.c Cvar_WriteVariables
    */
   writeVariables(): string {
     const lines: string[] = [];
-    // Newest first, matching WinQuake's prepended cvar_vars list
-    const vars = Array.from(this.state.cvar_vars.values());
-    for (let i = vars.length - 1; i >= 0; i--) {
-      const cvar = vars[i];
+    // strcmp order, not the locale's
+    const vars = Array.from(this.state.cvar_vars.values()).sort((a, b) =>
+      a.name < b.name ? -1 : a.name > b.name ? 1 : 0
+    );
+    for (const cvar of vars) {
       if (cvar.archive === true) {
         // Quakespasm-Spiked: a cvar made by set or seta exists only once seta
         // runs again

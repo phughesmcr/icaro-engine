@@ -50,7 +50,7 @@ Products_Set(quakeProducts);
 
 Deno.test("URLCfg_Parse: no parameters means nothing to pass", () => {
   const cfg = URLCfg_Parse("");
-  assertJson(cfg.game, null, "game");
+  assertJson(cfg.games, [], "game");
   assertJson(cfg.base, null, "base");
   assertJson(cfg.cvars, [], "cvars");
   assertJson(cfg.messages, [], "messages");
@@ -71,15 +71,15 @@ Deno.test("URLCfg_Parse: ?game= mission packs and rerelease add-ons", () => {
     "-quoth",
   ], "quoth");
   assertJson(
-    URLCfg_Parse("?game=ROGUE").game,
+    URLCfg_Parse("?game=ROGUE").games[0],
     { dir: "rogue", mission: true },
     "mission packs in any case",
   );
   const mod = URLCfg_Parse("?game=My-Mod_2");
-  assertJson(mod.game, { dir: "My-Mod_2", mission: false }, "any safe mod");
+  assertJson(mod.games[0], { dir: "My-Mod_2", mission: false }, "any safe mod");
   assertJson(URLCfg_Argv(mod), ["quake", "-game", "My-Mod_2"], "mod argv");
   const mg1 = URLCfg_Parse("?game=mg1");
-  assertJson(mg1.game, { dir: "mg1", mission: false }, "mg1");
+  assertJson(mg1.games[0], { dir: "mg1", mission: false }, "mg1");
   assertJson(URLCfg_Argv(mg1), ["quake", "-game", "mg1"], "mg1 argv");
   assertJson(URLCfg_Argv(mg1, false), [], "game left out");
 });
@@ -104,7 +104,7 @@ Deno.test("URLCfg_Parse: an unknown or unsafe ?game= is ignored", () => {
     ]
   ) {
     const cfg = URLCfg_Parse(new URLSearchParams({ game: bad }));
-    assertJson(cfg.game, null, bad);
+    assertJson(cfg.games, [], bad);
     assert(cfg.messages.length === 1, bad + ": one message");
     assertJson(URLCfg_Argv(cfg), [], bad + ": argv");
   }
@@ -146,6 +146,21 @@ Deno.test("URLCfg_Parse: ?agent=, ?map= and ?skill=", () => {
   const bad = URLCfg_Parse("?agent=evil&map=e1m1;quit&skill=9");
   assertJson([bad.agent, bad.map, bad.skill], [null, null, 1], "bad");
   assertJson(bad.messages.length, 2, "agent and map messages");
+});
+
+Deno.test("URLCfg_Parse: ?serverworker= is 0, 1 or ignored", () => {
+  assertJson(URLCfg_Parse("").serverWorker, null, "absent");
+  assertJson(URLCfg_Parse("?serverworker=1").serverWorker, true, "1");
+  assertJson(URLCfg_Parse("?serverworker=0").serverWorker, false, "0");
+  const bad = URLCfg_Parse("?serverworker=yes");
+  assertJson(bad.serverWorker, null, "bad");
+  assertJson(bad.messages.length, 1, "bad message");
+  assertJson(URLCfg_Argv(URLCfg_Parse("?serverworker=1")), [], "no argv");
+  assertJson(
+    URLCfg_GameSwitchSearch("?serverworker=0", null, []),
+    "?base=id1&serverworker=0",
+    "a game switch keeps it",
+  );
 });
 
 Deno.test("URLCfg_PixelRatio and URLCfg_RenderScale", () => {
@@ -538,7 +553,7 @@ Deno.test("?launcher=1 is the only launcher value", () => {
     assertJson(URLCfg_Parse(params).messages.length, 1, "says " + value);
   }
   assertJson(
-    URLCfg_GameSwitchSearch("?launcher=1", "icaro", null),
+    URLCfg_GameSwitchSearch("?launcher=1", "icaro", []),
     "?base=icaro",
     "`game` drops it",
   );
@@ -567,12 +582,12 @@ Deno.test("URLCfg_DefaultGameSearch: a built game fills in a URL that names no c
 
 Deno.test("URLCfg_GameSwitchSearch: `game` keeps the base and the safe parameters", () => {
   assertJson(
-    URLCfg_GameSwitchSearch("", null, "hipnotic"),
+    URLCfg_GameSwitchSearch("", null, ["hipnotic"]),
     "?base=id1&game=hipnotic",
     "id's data is pinned, so the intro page doesn't pick LibreQuake",
   );
   assertJson(
-    URLCfg_GameSwitchSearch("?game=hipnotic", null, null),
+    URLCfg_GameSwitchSearch("?game=hipnotic", null, []),
     "?base=id1",
     "game id1 drops ?game=",
   );
@@ -582,14 +597,14 @@ Deno.test("URLCfg_GameSwitchSearch: `game` keeps the base and the safe parameter
         "&transport=ws&evil=1&particles=100&listen&agent=lockstep&dpr=native" +
         "&scale=0.5&renderer=webgl&sw=off&cfg.fov=100&cfg.rcon_password=x",
       "rerelease",
-      "dopa",
+      ["dopa"],
     ),
     "?base=rerelease&game=dopa&particles=100&listen=&agent=lockstep" +
       "&dpr=native&scale=0.5&renderer=webgl&sw=off&cfg.fov=100",
     "only what URLCfg_Parse accepts and still applies",
   );
   assertJson(
-    URLCfg_GameSwitchSearch("?dpr=x&scale=y&renderer=z", "nosuch", "../x"),
+    URLCfg_GameSwitchSearch("?dpr=x&scale=y&renderer=z", "nosuch", ["../x"]),
     "?base=id1",
     "bad values, an unknown base and a bad directory are left out",
   );
@@ -597,7 +612,7 @@ Deno.test("URLCfg_GameSwitchSearch: `game` keeps the base and the safe parameter
 
 Deno.test("URLCfg_Parse: a link can't run the game command", () => {
   const cfg = URLCfg_Parse("?%2Bgame=hipnotic&cfg.game=x&game=a%3Bquit");
-  assertJson(cfg.game, null, "game");
+  assertJson(cfg.games, [], "game");
   assertJson(cfg.cvars, [], "cvars");
   assertJson(URLCfg_Argv(cfg), [], "argv");
 });
@@ -632,9 +647,28 @@ Deno.test("URLCfg_Game matches URLCfg_Parse's game", () => {
   ) {
     const p = new URLSearchParams(q);
     const got = JSON.stringify(URLCfg_Game(p.get("game")));
-    const want = JSON.stringify(URLCfg_Parse(p).game);
+    const want = JSON.stringify(URLCfg_Parse(p).games[0] ?? null);
     assert(got === want, q + ": " + got + " vs " + want);
   }
   assert(URLCfg_Game(null) === null, "absent");
   assert(URLCfg_Game("Rogue").dir === "rogue", "mission packs in any case");
+});
+
+Deno.test("each ?game= is a directory, as QSS's `game a b -quoth`", () => {
+  const argv = (search) => URLCfg_Argv(URLCfg_Parse(search));
+  assertJson(
+    argv("?game=quoth&game=mymod&game=MyMod&game=../x"),
+    ["quake", "-quoth", "-game", "mymod"],
+    "a leading pack is its flag; repeats and bad names are dropped",
+  );
+  assertJson(
+    argv("?game=mymod&game=quoth"),
+    ["quake", "-game", "mymod", "-game", "quoth"],
+    "a pack named after a mod stays on top",
+  );
+  assertJson(
+    URLCfg_GameSwitchSearch("", null, ["quoth", "mymod"]),
+    "?base=id1&game=quoth&game=mymod",
+    "game's reload",
+  );
 });
