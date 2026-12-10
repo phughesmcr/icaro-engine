@@ -16,8 +16,8 @@ import {
   key_message,
 } from "../../platform/ports/input_port.ts";
 import { ca_connected, SIGNONS } from "../host/client_host.ts";
-import { createKeyState, type key_state_t } from "../keys/key_state.ts";
-import { createKeyTables, type key_tables_t } from "../keys/key_tables.ts";
+import { createKeyState, type KeyState } from "../keys/key_state.ts";
+import { createKeyTables, type KeyTables } from "../keys/key_tables.ts";
 import { type con_state_t, createConState } from "./con_state.ts";
 import { sprintf } from "./sprintf.ts";
 import { ConsoleBuffer } from "./con_buffer.ts";
@@ -137,9 +137,9 @@ export interface ConGameClient {
 export interface ConsoleHostOptions {
   /** Backing console layout/init state (defaults to a fresh isolated `con_state_t`). */
   state?: con_state_t;
-  /** Key/edit-line state shared with keyboard input and tab completion (defaults to a fresh isolated `key_state_t`). */
-  keyState?: key_state_t;
-  /** Console edit-line ring buffer (defaults to fresh isolated `key_lines`). */
+  /** Key/edit-line state shared with keyboard input and tab completion (defaults to a fresh isolated `KeyState`). */
+  keyState?: KeyState;
+  /** Console edit-line ring buffer (defaults to fresh isolated `keyLines`). */
   keyLines?: readonly Uint8Array[];
   /** Keybinding table for `bind`/`unbind` tab completion (defaults to fresh isolated `keybindings`). */
   keyBindings?: readonly (string | null)[];
@@ -196,7 +196,7 @@ export class ConsoleHost {
   /** `con_notifytime` cvar (seconds to show transparent notify lines). */
   readonly notifytime: cvar_t;
   /** Key/edit-line state bound to this console host. */
-  readonly keyState: key_state_t;
+  readonly keyState: KeyState;
   /** Console edit-line ring buffer bound to this console host. */
   readonly keyLines: readonly Uint8Array[];
   readonly #cmds: CommandSystem;
@@ -209,13 +209,13 @@ export class ConsoleHost {
     this.#cmds = deps.cmds;
     this.#cvars = deps.cvars;
     this.state = options.state ?? createConState();
-    let defaultTables: key_tables_t | null = null;
-    const getDefaultTables = (): key_tables_t => {
+    let defaultTables: KeyTables | null = null;
+    const getDefaultTables = (): KeyTables => {
       if (defaultTables === null) defaultTables = createKeyTables();
       return defaultTables;
     };
     this.keyState = options.keyState ?? createKeyState();
-    this.keyLines = options.keyLines ?? getDefaultTables().key_lines;
+    this.keyLines = options.keyLines ?? getDefaultTables().keyLines;
     const keyBindings = options.keyBindings ?? getDefaultTables().keybindings;
     this.#getGameClient = options.getGameClient ?? (() => null);
     this.#setSetting = options.setSetting ?? (() => false);
@@ -305,19 +305,19 @@ export class ConsoleHost {
   toggleConsole(): void {
     const client = this.#getGameClient();
     const keyState = this.keyState;
-    if (keyState.key_dest === key_console) {
+    if (keyState.keyDest === key_console) {
       if (this.ext.cls.state === ca_connected) {
-        keyState.key_dest = key_game;
+        keyState.keyDest = key_game;
 
-        this.keyLines[keyState.edit_line][1] = 0; // clear any typing
-        keyState.key_linepos = 1;
-        keyState.history_line = keyState.edit_line; // johnfitz -- it should also return you to the bottom of the command history
+        this.keyLines[keyState.editLine][1] = 0; // clear any typing
+        keyState.keyLinePos = 1;
+        keyState.historyLine = keyState.editLine; // johnfitz -- it should also return you to the bottom of the command history
         this.resetTabComplete();
       } else if (client !== null) {
         client.menuMain();
       }
     } else {
-      keyState.key_dest = key_console;
+      keyState.keyDest = key_console;
     }
 
     if (client !== null) client.endLoadingPlaque();
@@ -353,14 +353,14 @@ export class ConsoleHost {
 
   /** Switches keyboard input into global chat (`messagemode`, WinQuake `console.c`). */
   messageMode(): void {
-    this.keyState.key_dest = key_message;
-    this.keyState.team_message = false;
+    this.keyState.keyDest = key_message;
+    this.keyState.teamMessage = false;
   }
 
   /** Switches keyboard input into team chat (`messagemode2`, WinQuake `console.c`). */
   messageMode2(): void {
-    this.keyState.key_dest = key_message;
-    this.keyState.team_message = true;
+    this.keyState.keyDest = key_message;
+    this.keyState.teamMessage = true;
   }
 
   /** Reformats the console scrollback buffer if the line width has changed (WinQuake `console.c`). */

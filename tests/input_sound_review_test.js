@@ -1,6 +1,6 @@
 import { assertEqual } from "./support/assert.js";
 import { addFakePack, makeWav, withSound } from "./support/fake_audio.js";
-import { key_state } from "../src/core/keys/key_state.ts"; // Tests for the input and sound fixes from the second Ironwail review:
+import { keyState } from "../src/core/keys/key_state.ts"; // Tests for the input and sound fixes from the second Ironwail review:
 // stray key-ups, menu key repeat, GetWavinfo checks and the offset for an
 // identical sound started twice in one frame.
 
@@ -20,7 +20,7 @@ const { K_DOWNARROW, K_UPARROW, K_ENTER, K_ESCAPE } = keys;
 
 cmd.Cbuf_Init();
 cmd.Cmd_Init();
-keys.Key_Init();
+keys.keyInit();
 menu.M_Init();
 
 const FILE_STATE = {
@@ -29,7 +29,7 @@ const FILE_STATE = {
 
 // Every test runs with FILE_STATE set and restores it after
 const stateTest = (name, fn) => TC_StateTest(name, FILE_STATE, fn);
-keys.Key_SetExternals({ cls });
+keys.keySetExternals({ cls });
 
 let localSounds = 0;
 TC_BindClient({
@@ -55,90 +55,90 @@ function runBuffer() {
 
 // KEYS
 
-stateTest("Key_Event drops key-ups for keys that were never down", () => {
+stateTest("keyEvent drops key-ups for keys that were never down", () => {
   const oldBindings = keybindings.slice();
 
   try {
-    keys.Key_ClearStates();
-    key_state.key_dest = keys.key_game;
-    keys.Key_SetBinding(119, "+trace"); // 'w'
+    keys.keyClearStates();
+    keyState.keyDest = keys.key_game;
+    keys.keySetBinding(119, "+trace"); // 'w'
     runBuffer();
 
-    const count = key_state.key_count;
-    keys.Key_Event(119, false); // stray: e.g. released after alt-tabbing back
+    const count = keyState.keyCount;
+    keys.keyEvent(119, false); // stray: e.g. released after alt-tabbing back
     assertEqual(runBuffer(), "", "a stray key-up sends no -command");
-    assertEqual(key_state.key_count, count, "a stray key-up is not a keypress");
+    assertEqual(keyState.keyCount, count, "a stray key-up is not a keypress");
 
-    keys.Key_Event(119, true);
-    keys.Key_Event(119, false);
+    keys.keyEvent(119, true);
+    keys.keyEvent(119, false);
     assertEqual(
       runBuffer(),
       "+trace 119,-trace 119",
       "a real press and release still work",
     );
 
-    keys.Key_Event(119, false);
+    keys.keyEvent(119, false);
     assertEqual(runBuffer(), "", "a second key-up is stray too");
   } finally {
     keybindings.splice(0, keybindings.length, ...oldBindings);
-    keys.Key_ClearStates();
+    keys.keyClearStates();
   }
 });
 
 stateTest("a stray key-up does not answer a modal prompt", () => {
-  keys.Key_ClearStates();
+  keys.keyClearStates();
   let answer = null;
-  keys.Key_BeginModal((yes) => {
+  keys.keyBeginModal((yes) => {
     answer = yes;
   });
 
   try {
-    keys.Key_Event(121, false); // stray 'y' up
-    assertEqual(keys.Key_ModalActive(), true, "the prompt is still waiting");
-    keys.Key_Event(110, true); // 'n'
-    keys.Key_Event(110, false);
+    keys.keyEvent(121, false); // stray 'y' up
+    assertEqual(keys.keyModalActive(), true, "the prompt is still waiting");
+    keys.keyEvent(110, true); // 'n'
+    keys.keyEvent(110, false);
     assertEqual(answer, false, "the next real key answers it");
   } finally {
-    if (keys.Key_ModalActive()) {
-      keys.Key_Event(K_ESCAPE, true);
-      keys.Key_Event(K_ESCAPE, false);
+    if (keys.keyModalActive()) {
+      keys.keyEvent(K_ESCAPE, true);
+      keys.keyEvent(K_ESCAPE, false);
     }
 
-    keys.Key_ClearStates();
+    keys.keyClearStates();
   }
 });
 
 stateTest("menus let held arrow keys repeat but not Enter", () => {
-  keys.Key_ClearStates();
+  keys.keyClearStates();
   menu.M_Menu_Main_f();
-  assertEqual(key_state.key_dest, keys.key_menu, "main menu open");
+  assertEqual(keyState.keyDest, keys.key_menu, "main menu open");
 
   try {
     localSounds = 0;
-    keys.Key_Event(K_DOWNARROW, true);
-    keys.Key_Event(K_DOWNARROW, true); // browser autorepeat
-    keys.Key_Event(K_DOWNARROW, true);
-    keys.Key_Event(K_DOWNARROW, false);
+    keys.keyEvent(K_DOWNARROW, true);
+    keys.keyEvent(K_DOWNARROW, true); // browser autorepeat
+    keys.keyEvent(K_DOWNARROW, true);
+    keys.keyEvent(K_DOWNARROW, false);
     assertEqual(localSounds, 3, "each arrow repeat moves the cursor");
 
     // Back up to Single Player, then hold Enter: one press only, so the
     // repeat doesn't also pick the single player menu's first item
     for (let i = 0; i < 3; i++) {
-      keys.Key_Event(K_UPARROW, true);
-      keys.Key_Event(K_UPARROW, false);
+      keys.keyEvent(K_UPARROW, true);
+      keys.keyEvent(K_UPARROW, false);
     }
 
-    keys.Key_Event(K_ENTER, true);
-    keys.Key_Event(K_ENTER, true); // repeat, ignored
-    keys.Key_Event(K_ENTER, false);
+    keys.keyEvent(K_ENTER, true);
+    keys.keyEvent(K_ENTER, true); // repeat, ignored
+    keys.keyEvent(K_ENTER, false);
     assertEqual(
       menu_state.m_state,
       menu.m_singleplayer,
       "Enter did not repeat",
     );
   } finally {
-    keys.Key_ClearStates();
-    key_state.key_dest = keys.key_game;
+    keys.keyClearStates();
+    keyState.keyDest = keys.key_game;
   }
 });
 
@@ -146,20 +146,20 @@ stateTest(
   "a held arrow just bound in the keys menu does not repeat into the list",
   () => {
     const oldBindings = keybindings.slice();
-    keys.Key_ClearStates();
+    keys.keyClearStates();
     cmd.Cmd_ExecuteString("menu_keys");
     assertEqual(menu_state.m_state, menu.m_keys, "keys menu open");
 
     try {
-      keys.Key_Event(K_ENTER, true); // start the grab
-      keys.Key_Event(K_ENTER, false);
+      keys.keyEvent(K_ENTER, true); // start the grab
+      keys.keyEvent(K_ENTER, false);
 
       localSounds = 0;
-      keys.Key_Event(K_UPARROW, true); // bound
-      keys.Key_Event(K_UPARROW, true); // held past the repeat delay
-      keys.Key_Event(K_UPARROW, true);
+      keys.keyEvent(K_UPARROW, true); // bound
+      keys.keyEvent(K_UPARROW, true); // held past the repeat delay
+      keys.keyEvent(K_UPARROW, true);
       assertEqual(localSounds, 1, "only the grab itself");
-      keys.Key_Event(K_UPARROW, false);
+      keys.keyEvent(K_UPARROW, false);
       cmd.Cbuf_Execute();
       assertEqual(
         keybindings[K_UPARROW],
@@ -169,14 +169,14 @@ stateTest(
 
       // A fresh press of the same key navigates and repeats again
       localSounds = 0;
-      keys.Key_Event(K_UPARROW, true);
-      keys.Key_Event(K_UPARROW, true);
-      keys.Key_Event(K_UPARROW, false);
+      keys.keyEvent(K_UPARROW, true);
+      keys.keyEvent(K_UPARROW, true);
+      keys.keyEvent(K_UPARROW, false);
       assertEqual(localSounds, 2, "press and repeat both move the cursor");
     } finally {
       keybindings.splice(0, keybindings.length, ...oldBindings);
-      keys.Key_ClearStates();
-      key_state.key_dest = keys.key_game;
+      keys.keyClearStates();
+      keyState.keyDest = keys.key_game;
     }
   },
 );

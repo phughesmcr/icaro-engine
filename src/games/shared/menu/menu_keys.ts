@@ -15,11 +15,11 @@ import {
   K_RIGHTARROW,
   K_UPARROW,
   key_menu,
-  Key_SetBinding,
+  keySetBinding,
 } from "../../../core/keys/keys.ts";
 import {
-  Key_KeynumToString,
   keybindings,
+  keyKeynumToString,
 } from "../../../core/keys/key_tables.ts";
 import { M_UpdateHover } from "./menu_dispatch.ts";
 import {
@@ -111,7 +111,7 @@ function M_UnbindCommand(command: string) {
       continue;
     }
     if (b === command) {
-      Key_SetBinding(j, "");
+      keySetBinding(j, "");
     }
   }
 }
@@ -199,12 +199,12 @@ function M_Keys_Draw() {
     if (keys[0] === -1) {
       M_Print(140, y, "???");
     } else {
-      const name = Key_KeynumToString(keys[0]);
+      const name = keyKeynumToString(keys[0]);
       M_Print(140, y, name);
       const x = name.length * 8;
       if (keys[1] !== -1) {
         M_Print(140 + x + 8, y, "or");
-        M_Print(140 + x + 32, y, Key_KeynumToString(keys[1]));
+        M_Print(140 + x + 32, y, keyKeynumToString(keys[1]));
       }
     }
   }
@@ -232,7 +232,7 @@ function M_Keys_Key(key: number) {
     } else if (key !== 96) { // '`'
       // Set the binding via Cbuf
       Cbuf_AddText(
-        'bind "' + Key_KeynumToString(key) + '" "' +
+        'bind "' + keyKeynumToString(key) + '" "' +
           menu_game.bindnames[m_keys_cursor][0] + '"\n',
       );
     }
@@ -290,8 +290,8 @@ function M_KeysRow([command, label]: MenuBind) {
   const keys = M_FindKeysForCommand(command);
   let value = "???";
   if (keys[0] !== -1) {
-    value = Key_KeynumToString(keys[0]);
-    if (keys[1] !== -1) value += " or " + Key_KeynumToString(keys[1]);
+    value = keyKeynumToString(keys[0]);
+    if (keys[1] !== -1) value += " or " + keyKeynumToString(keys[1]);
   }
   // "+attack" is keys.attack, "impulse 10" keys.impulse_10
   const id = "keys." + command.replace(/^\+/, "").replaceAll(" ", "_");

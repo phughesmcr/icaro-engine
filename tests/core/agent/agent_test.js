@@ -1,5 +1,5 @@
 import { assert, assertRejects, assertThrows } from "../../support/assert.js";
-import { key_state } from "../../../src/core/keys/key_state.ts"; // Tests for src/core/agent/agent.ts, the web-only agent API (docs/design/agent-interface.md):
+import { keyState } from "../../../src/core/keys/key_state.ts"; // Tests for src/core/agent/agent.ts, the web-only agent API (docs/design/agent-interface.md):
 // console and centerprint events, held buttons, lockstep cvars, call
 // ordering, menu text and the egocentric entity list.
 
@@ -258,7 +258,7 @@ Deno.test("agent: menus are described as text", () => {
       "json ui: " + JSON.stringify(ui),
     );
   } finally {
-    key_state.key_dest = keys.key_game;
+    keyState.keyDest = keys.key_game;
     TC_RestoreState();
   }
 
@@ -292,7 +292,7 @@ Deno.test("agent: menu rows are read and selected by id or label", () => {
     );
     menu.M_Keydown(keys.K_ESCAPE);
   } finally {
-    key_state.key_dest = keys.key_game;
+    keyState.keyDest = keys.key_game;
     TC_RestoreState();
   }
 

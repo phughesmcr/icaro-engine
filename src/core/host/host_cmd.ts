@@ -121,7 +121,7 @@ import {
   MAX_DEMOS,
   SIGNONS,
 } from "./client_host.ts";
-import { key_game, Key_ModalActive } from "../keys/keys.ts";
+import { key_game, keyModalActive } from "../keys/keys.ts";
 import { MAXCMDLINE } from "../keys/key_tables.ts";
 import { hostname } from "../net/net_main.ts";
 import { NET_DiagChoke, NET_DiagLoss } from "../net/net_diag.ts";
@@ -146,7 +146,7 @@ import { Host_CommandClient, host_state } from "./host_state.ts";
 import { localClient } from "./local_client.ts";
 import { PR_GlobalStruct, qcvm } from "../progs/progs_state.ts";
 import { cmd_state } from "../console/cmd_state.ts";
-import { key_state } from "../keys/key_state.ts";
+import { keyState } from "../keys/key_state.ts";
 import { game_client_state } from "../game/game_client.ts";
 import type { GameModule } from "../game/game_module.ts";
 
@@ -881,7 +881,7 @@ function Host_Map_f() {
   if (clhost !== null) clhost.CL_Disconnect();
   server_context.Host_ShutdownServer(false);
 
-  key_state.key_dest = key_game; // remove console or menu
+  keyState.keyDest = key_game; // remove console or menu
   SCR_BeginLoadingPlaque();
 
   if (clhost !== null) {
@@ -955,7 +955,7 @@ function Host_AutoLoad(command: string): boolean {
     // with no screen to ask on, yes, as C's dedicated SCR_ModalMessage
     if (client !== null) {
       // the dead player's progs can queue restart again while we ask
-      if (Key_ModalActive()) return true;
+      if (keyModalActive()) return true;
       const spawncount = svs.spawncount;
       client.modalMessage("Load last save? (y/n)", function (yes) {
         // a game that has moved on meanwhile is left alone
@@ -2033,7 +2033,7 @@ export function Host_MaybeOfferContinue() {
     connected: sv.active === true ||
       (Host_ClientConnected() && Host_DemoPlayback() === false), // a title demo is not a game
     dedicated: Host_Dedicated(),
-    modalActive: Key_ModalActive(),
+    modalActive: keyModalActive(),
     ready: offer_frames > 3, // the config and the title demo have started
   });
 
@@ -2046,7 +2046,7 @@ export function Host_MaybeOfferContinue() {
     autosave.Autosave_Consume();
     if (yes !== true) return;
 
-    key_state.key_dest = key_game;
+    keyState.keyDest = key_game;
     SCR_BeginLoadingPlaque();
     Cbuf_AddText("load " + autosave.AUTOSAVE_SLOT + "\n");
   });

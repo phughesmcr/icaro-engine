@@ -1,6 +1,6 @@
 import { assert, assertEqual } from "../../../support/assert.js";
 import { freeSocketCount } from "../../../support/net_sockets.js";
-import { key_state } from "../../../../src/core/keys/key_state.ts"; // Lifecycle tests for the browser driver (src/platform/browser/net/net_webtransport.ts), connected
+import { keyState } from "../../../../src/core/keys/key_state.ts"; // Lifecycle tests for the browser driver (src/platform/browser/net/net_webtransport.ts), connected
 // to the real server driver through in-memory WebTransport pairs.
 
 const {
@@ -199,7 +199,7 @@ Deno.test("an accepted connection clears the Join menu error return", async () =
     client.WT_Close(sock);
   } finally {
     cmd.Cbuf_Init();
-    key_state.key_dest = keys.key_game;
+    keyState.keyDest = keys.key_game;
     for (const name of Object.keys(saved)) {
       if (saved[name] === undefined) delete globalThis[name];
       else globalThis[name] = saved[name];
@@ -213,7 +213,7 @@ Deno.test("a full server rejects with a reason and the client frees everything",
   try {
     const first = await connectClient();
     const free = freeSocketCount();
-    key_state.key_dest = keys.key_game;
+    keyState.keyDest = keys.key_game;
 
     const pairs = useServerDriver();
     const { result, output } = await captureOutput(() =>
@@ -222,7 +222,7 @@ Deno.test("a full server rejects with a reason and the client frees everything",
     assertEqual(result, null, "connect result");
     assert(output.includes("Server is full"), "reason shown: " + output);
     assertEqual(freeSocketCount(), free, "no client socket leaked");
-    assertEqual(key_state.key_dest, keys.key_menu, "back in the menu");
+    assertEqual(keyState.keyDest, keys.key_menu, "back in the menu");
     await waitFor(
       () => pairs[0].session.isClosed,
       2000,

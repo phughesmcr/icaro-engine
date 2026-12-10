@@ -350,7 +350,7 @@ Deno.test("advanced menu: Options row, page list, slider taps, wrapping, scrolli
   try {
     cmd.Cbuf_Init();
     cmd.Cmd_Init();
-    keys.Key_Init();
+    keys.keyInit();
     menu.M_Init();
     for (const item of items) {
       if (

@@ -1,7 +1,7 @@
 // Port-inventory gaps G2 (Help screen) and G4 (Game Options frag and time
 // limit rows) against WinQuake/menu.c.
 import { assertEqual } from "../../../support/assert.js";
-import { key_state } from "../../../../src/core/keys/key_state.ts";
+import { keyState } from "../../../../src/core/keys/key_state.ts";
 
 const cmd = await import("../../../../src/core/console/cmd.ts");
 const cvar = await import("../../../../src/core/console/cvar.ts");
@@ -17,7 +17,7 @@ const host = await import("../../../../src/core/host/host.ts");
 
 cmd.Cbuf_Init();
 cmd.Cmd_Init();
-keys.Key_Init();
+keys.keyInit();
 for (const v of [host.fraglimit, host.timelimit, host.teamplay]) {
   if (cvar.Cvar_FindVar(v.name) === null) cvar.Cvar_RegisterVariable(v);
 }
@@ -74,7 +74,7 @@ function withMenu(fn) {
   try {
     fn();
   } finally {
-    key_state.key_dest = keys.key_game;
+    keyState.keyDest = keys.key_game;
     if (!hadWindow) delete globalThis.window;
   }
 }
@@ -294,7 +294,7 @@ stateTest(
     } finally {
       cvar.Cvar_Set("fraglimit", oldFrag);
       cvar.Cvar_Set("timelimit", oldTime);
-      key_state.key_dest = keys.key_game;
+      keyState.keyDest = keys.key_game;
     }
   },
 );

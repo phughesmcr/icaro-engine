@@ -12,7 +12,7 @@ const cmd = await import("../../../src/core/console/cmd.ts");
 const cvar = await import("../../../src/core/console/cvar.ts");
 const consolejs = await import("../../../src/core/console/console.ts");
 const keys = await import("../../../src/core/keys/keys.ts");
-const { Key_StringToKeynum, keybindings } = await import(
+const { keyStringToKeynum, keybindings } = await import(
   "../../../src/core/keys/key_tables.ts"
 );
 const { CL_InitInput, in_mlook } = await import(
@@ -37,7 +37,7 @@ common.Con_SetPrintFunctions(
 
 cmd.Cbuf_Init();
 cmd.Cmd_Init(quakeGame.defaultCfg); // as Host_Init does
-keys.Key_Init();
+keys.keyInit();
 CL_InitInput();
 
 // The cvars the config sets, registered by modules this test doesn't load
@@ -96,17 +96,17 @@ Deno.test("exec default.cfg with no default.cfg runs the embedded one without er
     assertEqual(cvar.Cvar_VariableString("gamma"), "0.95", "gamma");
     assertEqual(cvar.Cvar_VariableString("viewsize"), "110", "viewsize");
     assertEqual(
-      keybindings[Key_StringToKeynum("1")],
+      keybindings[keyStringToKeynum("1")],
       "impulse 1",
       "weapon key",
     );
     assertEqual(
-      keybindings[Key_StringToKeynum("F6")],
+      keybindings[keyStringToKeynum("F6")],
       "echo Quicksaving...; wait; save quick",
       "quicksave key",
     );
     assertEqual(
-      keybindings[Key_StringToKeynum("\\")],
+      keybindings[keyStringToKeynum("\\")],
       "+mlook",
       "backslash key",
     );
@@ -179,7 +179,7 @@ function addPak(filename, files, path_id) {
 const QUAKE_RC = "exec default.cfg\nexec config.cfg\nexec autoexec.cfg\n" +
   "stuffcmds\n";
 
-const bind = (key) => keybindings[Key_StringToKeynum(key)] || "";
+const bind = (key) => keybindings[keyStringToKeynum(key)] || "";
 
 // Runs the startup configs as Host_Init does, from the engine's start state
 function startup(saved, check) {
@@ -192,7 +192,7 @@ function startup(saved, check) {
   try {
     if (saved === null) localStorage.removeItem(STORAGE_KEY);
     else localStorage.setItem(STORAGE_KEY, saved);
-    for (let i = 0; i < 256; i++) keys.Key_SetBinding(i, "");
+    for (let i = 0; i < 256; i++) keys.keySetBinding(i, "");
     for (const [name] of speeds) cvar.Cvar_Set(name, "200");
 
     printed.length = 0;

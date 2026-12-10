@@ -20,7 +20,7 @@ const menu = await import("../../../../src/games/quake/menu.ts");
 import { menu_state } from "../../../../src/games/shared/menu/menu_state.ts";
 import { M_Maps_SetGame } from "../../../../src/games/shared/menu/menu_maps.ts";
 import { quakeMapsMenu } from "../../../../src/games/quake/menu_levels.ts";
-import { key_state } from "../../../../src/core/keys/key_state.ts";
+import { keyState } from "../../../../src/core/keys/key_state.ts";
 import { com_args_state } from "../../../../src/core/common/com_args_state.ts";
 import { host_timing } from "../../../../src/core/host/host_state.ts";
 import { INPUT_RegisterDriver } from "../../../../src/platform/ports/input_port.ts";
@@ -162,7 +162,7 @@ function menuTest(name, fn) {
       host_timing.realtime = oldRealtime;
       TC_RestoreState();
       menu_state.m_state = menu.m_none;
-      key_state.key_dest = keys.key_game;
+      keyState.keyDest = keys.key_game;
       if (!hadWindow) delete globalThis.window;
     }
   });
@@ -282,7 +282,7 @@ menuTest(
     assertEqual(menu_state.m_state, menu.m_none, "menu closed");
     cmd.Cmd_ExecuteString("menu_mods");
     press(keys.K_ESCAPE);
-    assertEqual(key_state.key_dest, keys.key_game, "from the game: back to it");
+    assertEqual(keyState.keyDest, keys.key_game, "from the game: back to it");
   },
 );
 
@@ -396,7 +396,7 @@ menuTest(
     cmd.Cmd_ExecuteString("menu_maps");
     press(keys.K_DOWNARROW, keys.K_ENTER);
     assertEqual(menu_state.m_state, menu.m_none, "menu closed");
-    assertEqual(key_state.key_dest, keys.key_game, "back in the game");
+    assertEqual(keyState.keyDest, keys.key_game, "back in the game");
     assertEqual(
       sent(),
       "disconnect; maxplayers 1; deathmatch 0; coop 0; campaign 0; map m01",

@@ -479,14 +479,14 @@ Deno.test("isolated ConsoleSystem instances do not interfere with each other or 
     }
   });
   defaultConsole.con.tab.clearList();
-  const editRow = a.con.keyLines[a.con.keyState.edit_line];
+  const editRow = a.con.keyLines[a.con.keyState.editLine];
   const inputLine = "iso_var m";
   editRow[0] = 93; // ']'
   for (let i = 0; i < inputLine.length; i++) {
     editRow[1 + i] = inputLine.charCodeAt(i);
   }
   editRow[1 + inputLine.length] = 0;
-  a.con.keyState.key_linepos = 1 + inputLine.length;
+  a.con.keyState.keyLinePos = 1 + inputLine.length;
 
   a.con.tab.buildList("m");
   assertEqual(
