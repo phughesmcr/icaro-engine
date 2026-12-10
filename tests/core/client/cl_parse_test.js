@@ -274,7 +274,7 @@ Deno.test("the client reads SV_SendServerinfo's versioned hello", async () => {
       );
     }, () => {
       assertEqual(cl.protocol, PROTOCOL_ICARO, "protocol");
-      assertEqual(cl_icaro.revision, 7, "revision");
+      assertEqual(cl_icaro.revision, 8, "revision");
       assertEqual(cl_icaro.game, "quake", "game profile");
       assertEqual(cl_icaro.required.length, 0, "required words");
       assertEqual(cl_icaro.optional.length, 1, "optional words");
@@ -476,6 +476,40 @@ function withServerBytes(protocol, bytes, fn) {
   }
 }
 
+Deno.test("stat 15 is the items outside PROTOCOL_ICARO", () => {
+  const ping = cl.server_ping;
+  const items = cl.stats[15];
+  try {
+    // svc_updatestat 15, 4097
+    withServerBytes(15, [3, 15, 1, 16, 0, 0], () => {
+      cl.server_ping = 0;
+      CL_ParseServerMessage();
+      assertEqual(cl.stats[15], 4097, "stats[15]");
+      assertEqual(cl.server_ping, 0, "server_ping");
+    });
+  } finally {
+    cl.server_ping = ping;
+    cl.stats[15] = items;
+  }
+});
+
+Deno.test("a static entity past 4096 is added, not an error", () => {
+  const numStatics = cl.num_statics;
+  const length = client.cl_static_entities.length;
+  try {
+    cl.num_statics = length;
+    // svc_spawnstatic: model, frame, colormap, skin, then 3 coord/angle pairs
+    withServerBytes(15, [20, 0, 0, 0, 0, ...new Array(9).fill(0)], () => {
+      CL_ParseServerMessage();
+      assertEqual(cl.num_statics, length + 1, "num_statics");
+      assertEqual(client.cl_static_entities.length, length + 1, "grown");
+    });
+  } finally {
+    client.cl_static_entities.length = length;
+    cl.num_statics = numStatics;
+  }
+});
+
 Deno.test("a message without svc_clientdata leaves cl.onground alone", () => {
   const onground = cl.onground;
   try {
@@ -616,10 +650,10 @@ function expectServerinfoError(write, prefix, check = () => {}) {
 }
 
 Deno.test("the versioned hello refuses a revision or game profile it can't read", () => {
-  for (const revision of [0, 8, -1]) {
+  for (const revision of [0, 9, -1]) {
     expectServerinfoError(
       (m) => writeHello(m, revision, "quake", [], []),
-      "Server uses Icaro revision " + revision + ", not 7. Update the client.",
+      "Server uses Icaro revision " + revision + ", not 8. Update the client.",
     );
   }
   expectServerinfoError(

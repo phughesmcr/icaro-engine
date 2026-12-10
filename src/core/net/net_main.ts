@@ -710,11 +710,18 @@ function PrintSlist() {
   for (let n = slistLastShown; n < count; n++) {
     if (hostcache[n].maxusers) {
       Con_Printf(
-        hostcache[n].name + " " + hostcache[n].map + " " + hostcache[n].users +
-          "/" + hostcache[n].maxusers + "\n",
+        "%-15.15s %-15.15s %2u/%2u\n",
+        hostcache[n].name,
+        hostcache[n].map,
+        hostcache[n].users,
+        hostcache[n].maxusers,
       );
     } else {
-      Con_Printf(hostcache[n].name + " " + hostcache[n].map + "\n");
+      Con_Printf(
+        "%-15.15s %-15.15s\n",
+        hostcache[n].name,
+        hostcache[n].map,
+      );
     }
   }
 

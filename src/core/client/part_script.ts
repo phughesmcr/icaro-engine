@@ -26,6 +26,7 @@ import {
   PScript_ParseParticleFont,
 } from "./part_effectinfo.ts";
 import { CL_AllocDlight } from "./cl_main.ts";
+import { cl } from "./client.ts";
 import { d_8to24table } from "../../platform/vid_state.ts";
 import { Mod_PointInLeaf } from "../model/model.ts";
 import type { model_t } from "../model/mod_types.ts";
@@ -290,6 +291,30 @@ export function PScript_ParseParticleEffectFile(
   forgetLookups();
 }
 
+/**
+ * Configs that "config.effect" precaches name, loaded beside the others. As in
+ * QSS they last until r_particledesc changes, across maps and servers.
+ */
+const implicit = new Set<string>();
+
+/**
+ * Readies the effect a server precached. A dotted name carries its config,
+ * which is loaded if it isn't.
+ * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_FindParticleType
+ */
+export function PScript_PrecacheEffect(name: string): void {
+  const dot = name.indexOf(".");
+  if (dot <= 0) return;
+  const config = name.slice(0, dot);
+  if (implicit.has(config)) return;
+  implicit.add(config);
+  // else PScript_EnsureConfigs takes it with the rest
+  if (loadedDesc === null || loadedDesc.split(/\s+/).includes(config)) return;
+  loadConfigs([config], loadGeneration).catch((e) =>
+    Con_DPrintf("particle configs: %s\n", String(e))
+  );
+}
+
 /** What the types were loaded for: r_particledesc's value and the map */
 let loadedDesc: string | null = null;
 let loadedWorld: model_t | null = null;
@@ -348,6 +373,14 @@ async function loadConfigs(
 export function PScript_EnsureConfigs(world: model_t | null): void {
   const desc = r_particledesc.string;
   if (desc === loadedDesc && world === loadedWorld) return;
+  if (loadedDesc !== null && desc !== loadedDesc) {
+    // QSS's R_Particles_KillAllEffects, then this level's precaches again
+    implicit.clear();
+    cl.particle_precache.forEach((name) => {
+      const dot = name.indexOf(".");
+      if (dot > 0) implicit.add(name.slice(0, dot));
+    });
+  }
   PScript_ClearParticles();
   loadedDesc = desc;
   loadedWorld = world;
@@ -356,6 +389,9 @@ export function PScript_EnsureConfigs(world: model_t | null): void {
     world.name.slice(world.name.lastIndexOf("/") + 1).replace(/\.\w+$/, "");
   const names = r_particledesc.string.split(/\s+/).filter((n) => n !== "");
   if (map !== "") names.push("map_" + map);
+  for (const config of implicit) {
+    if (!names.includes(config)) names.push(config);
+  }
   loadConfigs(names, loadGeneration).catch((e) =>
     Con_DPrintf("particle configs: %s\n", String(e))
   );
@@ -630,8 +666,8 @@ const _trailOrg = new Float32Array(3);
 
 /**
  * Draws the loaded effect of this name along an entity's last move, if there
- * is one; else the caller draws id's. `key` names the trail, `name` is lower
- * case.
+ * is one; else the caller draws id's. `key` names the trail, `lightKey` its
+ * dynamic light (0 any free one), `name` is lower case.
  * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_ParticleTrail
  */
 export function PScript_Trail(
@@ -642,6 +678,7 @@ export function PScript_Trail(
   end: Float32Array,
   frametime: number,
   time: number,
+  lightKey = key,
 ): boolean {
   PScript_EnsureConfigs(world);
   const head = PScript_FindParticleType(name);
@@ -672,7 +709,7 @@ export function PScript_Trail(
       wet ??= inFluid(loadedWorld, start);
       if (wet ? t.notUnderwater : t.underwaterOnly) continue;
     }
-    if (t.lightRadius > 0) spawnLight(start, t, time, key);
+    if (t.lightRadius > 0) spawnLight(start, t, time, lightKey);
     if (t.invisible) continue;
 
     let count = 0;

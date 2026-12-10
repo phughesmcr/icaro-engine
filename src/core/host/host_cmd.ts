@@ -1,6 +1,10 @@
 /// <reference lib="dom" />
 // Origin: WinQuake/host_cmd.c; QW/server/sv_ccmds.c; QW/server/sv_main.c; QW/server/sv_user.c; QuakeSpasm Quake/host_cmd.c; Ironwail Quake/host_cmd.c
 
+import {
+  SV_LoadParticlePrecaches,
+  SV_SaveParticlePrecaches,
+} from "../server/pr_particles.ts";
 import { CLIENT_OK, SERVER_OK } from "../../platform/trust.ts";
 import {
   COM_GameDirIsValid,
@@ -151,6 +155,7 @@ import {
 } from "./local_server.ts";
 import { PR_GlobalStruct, qcvm } from "../progs/progs_state.ts";
 import { cmd_state } from "../console/cmd_state.ts";
+import { sprintf } from "../console/sprintf.ts";
 import { keyState } from "../keys/key_state.ts";
 import { game_client_state } from "../game/game_client.ts";
 import type { GameModule } from "../game/game_module.ts";
@@ -1594,13 +1599,17 @@ function Host_Fly_f() {
     return;
   }
 
-  if (host_state.sv_player!.v.movetype !== MOVETYPE_FLY) {
-    host_state.sv_player!.v.movetype = MOVETYPE_FLY;
-    SV_ClientPrintf(Host_CommandClient(), "flymode ON\n");
-  } else {
-    host_state.sv_player!.v.movetype = MOVETYPE_WALK;
-    SV_ClientPrintf(Host_CommandClient(), "flymode OFF\n");
-  }
+  const player = host_state.sv_player!;
+  const on = Host_CheatArgument(
+    player.v.movetype !== MOVETYPE_FLY,
+    "fly [value] : toggle fly mode. values: 0 = off, 1 = on\n",
+  );
+  if (on === null) return;
+  player.v.movetype = on ? MOVETYPE_FLY : MOVETYPE_WALK;
+  SV_ClientPrintf(
+    Host_CommandClient(),
+    on ? "flymode ON\n" : "flymode OFF\n",
+  );
 }
 
 function Host_Noclip_f() {
@@ -1613,14 +1622,31 @@ function Host_Noclip_f() {
     return;
   }
 
-  if (host_state.sv_player!.v.movetype !== MOVETYPE_NOCLIP) {
-    host_state.noclip_anglehack = true;
-    host_state.sv_player!.v.movetype = MOVETYPE_NOCLIP;
-    SV_ClientPrintf(Host_CommandClient(), "noclip ON\n");
-  } else {
-    host_state.noclip_anglehack = false;
-    host_state.sv_player!.v.movetype = MOVETYPE_WALK;
-    SV_ClientPrintf(Host_CommandClient(), "noclip OFF\n");
+  const player = host_state.sv_player!;
+  const on = Host_CheatArgument(
+    player.v.movetype !== MOVETYPE_NOCLIP,
+    "noclip [value] : toggle noclip mode. values: 0 = off, 1 = on\n",
+  );
+  if (on === null) return;
+  host_state.noclip_anglehack = on;
+  player.v.movetype = on ? MOVETYPE_NOCLIP : MOVETYPE_WALK;
+  SV_ClientPrintf(Host_CommandClient(), on ? "noclip ON\n" : "noclip OFF\n");
+}
+
+/**
+ * What `fly` or `noclip` sets: `toggled` with no argument, else the argument
+ * (0 off); null, after printing `usage`, with more.
+ * @see QuakeSpasm Quake/host_cmd.c Host_Noclip_f
+ */
+function Host_CheatArgument(toggled: boolean, usage: string): boolean | null {
+  switch (Cmd_Argc()) {
+    case 1:
+      return toggled;
+    case 2:
+      return Q_atof(Cmd_Argv(1)) !== 0;
+    default:
+      Con_Printf(usage);
+      return null;
   }
 }
 
@@ -1709,7 +1735,7 @@ function Host_Ping_f() {
     total /= NUM_PING_TIMES;
     SV_ClientPrintf(
       Host_CommandClient(),
-      "  " + ((total * 1000) | 0) + " " + client.name + "\n",
+      sprintf("%4i %s\n", (total * 1000) | 0, client.name),
     );
   }
 }
@@ -1985,6 +2011,8 @@ function Host_WriteSave(name: string): boolean {
   for (let i = 0; i < sv.num_edicts; i++) {
     ED_Write(lines, EDICT_NUM(i));
   }
+
+  SV_SaveParticlePrecaches(lines);
 
   // Store in persistent settings
   const saveData = lines.join("\n") + "\n";
@@ -2287,6 +2315,8 @@ function Host_Loadgame_f() {
     entnum++;
   }
 
+  SV_LoadParticlePrecaches(allLines);
+
   sv.num_edicts = entnum;
   sv.time = time;
   sv.autosave.time = time;
@@ -2500,6 +2530,7 @@ function Host_PreSpawn_f() {
   // one per message, then svc_signonnum 2
   host_client.sendsignon = PRESPAWN_SIGNONBUFS;
   host_client.signonidx = 0;
+  host_client.particleidx = 1;
 }
 
 function Host_Spawn_f() {
@@ -2515,6 +2546,7 @@ function Host_Spawn_f() {
   }
 
   // run the entrance script
+  host_client.knowntoqc = true; // QSS Host_Spawn_f
   if (sv.loadgame) {
     // loaded games are fully inited allready
     // if this is the last client to be connected, unpause

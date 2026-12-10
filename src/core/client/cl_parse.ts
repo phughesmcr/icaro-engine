@@ -1,12 +1,18 @@
 // Origin: WinQuake/cl_parse.c; QW/client/cl_ents.c; QuakeSpasm Quake/cl_parse.c; Ironwail Quake/cl_parse.c; Quakespasm-Spiked Quake/cl_parse.c
 // parse a message received from the server
 
+import {
+  PScript_PrecacheEffect,
+  PScript_RunEffect,
+  PScript_Trail,
+} from "./part_script.ts";
+import { MAX_PARTICLETYPES } from "../common/engine_defs.ts";
 import { CL_LerpAddSnapshot } from "./cl_lerp.ts";
 import {
   ENTALPHA_DEFAULT,
   ENTALPHA_ENCODE,
   entity_state_t,
-  type entity_t,
+  entity_t,
   ENTSCALE_DEFAULT,
   MAX_CL_STATS,
   MAX_EDICTS,
@@ -246,7 +252,6 @@ import {
   cl_lightstyle,
   cl_static_entities,
   cls,
-  MAX_STATIC_ENTITIES,
   scoreboard_t,
   SIGNONS,
 } from "./client.ts";
@@ -2036,10 +2041,10 @@ export function CL_NewTranslation(slot: number): void {
 }
 
 export function CL_ParseStatic(version: number): void { // Ironwail added the argument
+  // No cap: QuakeSpasm-Spiked and FTEQW grow the list (cl_parse.c
+  // CL_ParseStatic), where id's and Ironwail's stop at MAX_STATIC_ENTITIES
   const i = cl.num_statics;
-  if (i >= MAX_STATIC_ENTITIES) {
-    Host_Error("Too many static entities");
-  }
+  if (i === cl_static_entities.length) cl_static_entities.push(new entity_t());
   const ent = cl_static_entities[i];
   cl.num_statics++;
   CL_ParseBaseline(ent, version);
@@ -2522,20 +2527,33 @@ function CL_Parse_svc_foundsecret(_cmd: number) {
   cl.statsf[STAT_SECRETS] = cl.stats[STAT_SECRETS];
 }
 
-function CL_Parse_svc_updatestat(_cmd: number) {
-  const i = MSG_ReadByte();
-  // Deviation: Sys_Error in id's C and Ironwail; Host_Error keeps the page
+// Deviation: Sys_Error in id's C and Ironwail; Host_Error keeps the page
+function CL_CheckStat(i: number): number {
   if (i < 0 || i >= MAX_CL_STATS) {
     Host_Error("svc_updatestat: " + i + " is invalid");
   }
-  const value = MSG_ReadLong();
-  // The server's ping keeps its own field: cl.stats[STAT_ITEMS] has its number
-  if (i === STAT_PING) {
-    cl.server_ping = value;
-    return;
-  }
+  return i;
+}
+
+function CL_Parse_svc_updatestat(_cmd: number) {
+  const i = CL_CheckStat(MSG_ReadByte());
+  CL_SetStat(i, MSG_ReadLong());
+}
+
+function CL_SetStat(i: number, value: number) {
   cl.stats[i] = value;
   cl.statsf[i] = value;
+}
+
+// Icaro's server sends its ping under STAT_ITEMS's number, which other
+// servers and QuakeSpasm's mid-map demos mean as the items
+function CL_Parse_svc_updatestat_icaro(_cmd: number) {
+  const i = MSG_ReadByte();
+  if (i !== STAT_PING) {
+    CL_SetStat(CL_CheckStat(i), MSG_ReadLong());
+    return;
+  }
+  cl.server_ping = MSG_ReadLong();
 }
 
 function CL_Parse_svc_spawnstaticsound(_cmd: number) {
@@ -2817,8 +2835,7 @@ function CL_Parse_svcdp_hidepic(_cmd: number) {
 
 // A precache sent during a level, as QuakeSpasm-Spiked's server and its
 // mid-map demos do (cl_parse.c CL_ParsePrecache). Deviation: QSS refuses it
-// without its protocol extensions, which no Icaro stream negotiates. There
-// are no scripted particles here, so particle names are dropped.
+// without its protocol extensions, which no Icaro stream negotiates.
 function CL_Parse_svcdp_precache(_cmd: number) {
   const code = MSG_ReadShort() & 0xffff;
   const index = code & 0x3fff;
@@ -2827,25 +2844,63 @@ function CL_Parse_svcdp_precache(_cmd: number) {
   if (index === 0) return;
   if (kind === 0 && index < MAX_MODELS) {
     cl.model_precache[index] = Mod_ForName(name, false);
+  } else if (kind === 1 && index < MAX_PARTICLETYPES) {
+    cl.particle_precache[index] = name.toLowerCase();
+    PScript_PrecacheEffect(name);
   } else if (kind === 2 && index < MAX_SOUNDS) {
     cl.sound_precache[index] = S_PrecacheSound(name);
   }
 }
 
-// DarkPlaces' scripted particle effects: read, not drawn (QuakeSpasm-Spiked
-// cl_parse.c CL_ParseParticles)
+const _effectOrg = new Float32Array(3);
+const _effectVel = new Float32Array(3);
+
+// A scripted particle effect at a point (QuakeSpasm-Spiked cl_parse.c
+// CL_ParseParticles)
 function CL_Parse_svcdp_pointparticles(cmd: number) {
-  MSG_ReadShort(); // effect
-  for (let i = 0; i < 3; i++) MSG_ReadCoord(); // origin
-  if (cmd === svcdp_pointparticles1) return;
-  for (let i = 0; i < 3; i++) MSG_ReadCoord(); // velocity
-  MSG_ReadShort(); // count
+  const effect = MSG_ReadShort();
+  for (let i = 0; i < 3; i++) _effectOrg[i] = MSG_ReadCoord();
+  let count = 1;
+  if (cmd === svcdp_pointparticles1) {
+    _effectVel.fill(0);
+  } else {
+    for (let i = 0; i < 3; i++) _effectVel[i] = MSG_ReadCoord();
+    count = MSG_ReadShort();
+  }
+  const name = cl.particle_precache[effect];
+  if (name === undefined || name === "") return;
+  PScript_RunEffect(
+    cl.worldmodel,
+    name,
+    _effectOrg,
+    _effectVel,
+    count,
+    cl.time,
+  );
 }
 
+/**
+ * QuakeC's trailparticles: an effect drawn from one point to another, as the
+ * trail of an entity
+ * @see Quakespasm-Spiked Quake/cl_parse.c CL_ParseParticles
+ */
 function CL_Parse_svcdp_trailparticles(_cmd: number) {
-  MSG_ReadShort(); // entity
-  MSG_ReadShort(); // effect
-  for (let i = 0; i < 6; i++) MSG_ReadCoord(); // start and end
+  const entity = MSG_ReadShort();
+  const effect = MSG_ReadShort();
+  for (let i = 0; i < 3; i++) _effectOrg[i] = MSG_ReadCoord();
+  for (let i = 0; i < 3; i++) _effectVel[i] = MSG_ReadCoord(); // the end
+  const name = cl.particle_precache[effect];
+  if (name === undefined || name === "") return;
+  PScript_Trail(
+    cl.worldmodel,
+    name,
+    entity,
+    _effectOrg,
+    _effectVel,
+    1,
+    cl.time,
+    0,
+  );
 }
 
 /** An svc handler; it takes the command byte */
@@ -3018,6 +3073,7 @@ const cl_reader_rmq: cl_reader_t = {
 function CL_IcaroHandlers(): [number, svc_handler_t][] {
   return [
     ...CL_SharedHandlers(),
+    [svc_updatestat, CL_Parse_svc_updatestat_icaro],
     [svc_clientdata, CL_Parse_svc_clientdata_icaro],
   ];
 }
@@ -3084,14 +3140,11 @@ const cl_reader_icaro_wide: cl_reader_t = {
 };
 
 /**
- * Revision 7, the one the server sends: id's layouts under their own numbers,
- * for QuakeC that writes them, and FitzQuake's *2 messages for the wide fields
+ * Revision 7 on: id's layouts under their own numbers, for QuakeC that writes
+ * them, and FitzQuake's *2 messages for the wide fields
  */
-const cl_reader_icaro: cl_reader_t = {
-  protocol: PROTOCOL_ICARO,
-  revision: 7,
-  setmodes: CL_SetCoordModesIcaro,
-  handlers: CL_BuildHandlers([
+function CL_IcaroIdHandlers(): [number, svc_handler_t][] {
+  return [
     ...CL_IcaroHandlers(),
     [svc_spawnbaseline, CL_Parse_svc_spawnbaseline],
     [svc_spawnstatic, CL_Parse_svc_spawnstatic],
@@ -3100,6 +3153,28 @@ const cl_reader_icaro: cl_reader_t = {
     [svc_spawnstatic2, CL_Parse_svc_spawnstatic2],
     [svc_spawnstaticsound2, CL_Parse_svc_spawnstaticsound2],
     ...CL_IcaroEngineHandlers(),
+  ];
+}
+
+/** PROTOCOL_ICARO revision 7, for demos */
+const cl_reader_icaro_v7: cl_reader_t = {
+  protocol: PROTOCOL_ICARO,
+  revision: 7,
+  setmodes: CL_SetCoordModesIcaro,
+  handlers: CL_BuildHandlers(CL_IcaroIdHandlers(), CL_ParseIllegible),
+};
+
+/** Revision 8, the one the server sends: 7 with the particle effect messages */
+const cl_reader_icaro: cl_reader_t = {
+  protocol: PROTOCOL_ICARO,
+  revision: 8,
+  setmodes: CL_SetCoordModesIcaro,
+  handlers: CL_BuildHandlers([
+    ...CL_IcaroIdHandlers(),
+    [svcdp_precache, CL_Parse_svcdp_precache],
+    [svcdp_pointparticles, CL_Parse_svcdp_pointparticles],
+    [svcdp_pointparticles1, CL_Parse_svcdp_pointparticles],
+    [svcdp_trailparticles, CL_Parse_svcdp_trailparticles],
   ], CL_ParseIllegible),
 };
 
@@ -3134,6 +3209,9 @@ function CL_FindReader(
       // change only clc_move
       if (revision === ICARO_REVISION) {
         return cl_reader_icaro;
+      }
+      if (revision === 7) {
+        return cl_reader_icaro_v7;
       }
       return revision >= 1 && revision <= 6 ? cl_reader_icaro_wide : null;
     default:

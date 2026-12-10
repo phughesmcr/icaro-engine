@@ -2,15 +2,19 @@
 import { assert, assertEqual, assertNear } from "../../support/assert.js";
 import { edict_t, PR_SetStatements } from "../../../src/core/progs/progs.ts";
 import {
+  setPhysicsSoundDefaults,
   SV_AddGravity,
   SV_CheckWater,
   SV_CheckWaterTransition,
   sv_edgefriction,
   sv_freezenonclients,
+  sv_gameplayfix_bouncedownslopes,
+  sv_gameplayfix_spawnbeforethinks,
   sv_gravity,
   SV_Phys_TestHooks,
   SV_Physics,
   SV_Physics_Client,
+  SV_Physics_Follow,
   SV_Physics_Pusher,
   SV_Physics_Step,
   SV_Physics_Toss,
@@ -49,6 +53,7 @@ import {
   client_t,
   FL_ONGROUND,
   FL_WATERJUMP,
+  MOVETYPE_BOUNCE,
   MOVETYPE_BOUNCEMISSILE,
   MOVETYPE_FOLLOW,
   MOVETYPE_NONE,
@@ -276,6 +281,69 @@ Deno.test("SV_Physics freezes non-clients and time when sv_freezenonclients is s
   // StartFrame, the world and the client still run; entity 2 is past the cap
   assertEqual(frozen.ran, "0 0 1 1", "cvar on: only the world and clients");
   assertEqual(frozen.time, 1.1, "cvar on: time stands still");
+});
+
+Deno.test("sv_gameplayfix_bouncedownslopes keeps a grenade bouncing down a slope", () => {
+  withSavedServer(() => {
+    const ent = setupWorld(4)[1];
+    const restore = SV_TestState({
+      globals: { self: 0, other: 0, time: 0 },
+      frametime: 0,
+      phys: {
+        SV_Move: (start) => ({
+          fraction: 0.5,
+          endpos: start,
+          plane: { normal: [0.6, 0, 0.8] },
+          ent: ent,
+        }),
+        SV_PointContents: () => CONTENTS_EMPTY,
+      },
+    });
+    const saved = sv_gameplayfix_bouncedownslopes.value;
+    try {
+      for (const [cvar, grounded] of [[0, true], [1, false]]) {
+        sv_gameplayfix_bouncedownslopes.value = cvar;
+        setBox(ent, [0, 0, 0], 8);
+        ent.v.movetype = MOVETYPE_BOUNCE;
+        ent.v.flags = 0;
+        ent.v.velocity[0] = 100;
+        ent.v.velocity[2] = -300;
+        SV_Physics_Toss(ent);
+        assertEqual((ent.v.flags & FL_ONGROUND) !== 0, grounded, `${cvar}`);
+      }
+    } finally {
+      sv_gameplayfix_bouncedownslopes.value = saved;
+      restore();
+    }
+  });
+});
+
+// As Quakespasm-Spiked; id's QUAKE2 code only adds v_angle to the origin
+Deno.test("a MOVETYPE_FOLLOW entity turns with its aiment", () => {
+  withSavedServer(() => {
+    const edicts = setupWorld(4);
+    const restore = SV_TestState({ globals: { self: 0, other: 0, time: 0 } });
+    try {
+      const aiment = edicts[1];
+      const ent = edicts[2];
+      aiment.v.origin[0] = 100;
+      ent.v.aiment = aiment.index;
+      ent.v.view_ofs[0] = 16; // 16 ahead when attached
+      ent.v.v_angle[1] = 5;
+
+      SV_Physics_Follow(ent);
+      assertNear(ent.v.origin[0], 116, 0.001, "ahead");
+      assertNear(ent.v.angles[1], 5, 0.001, "relative yaw");
+
+      aiment.v.angles[1] = 90;
+      SV_Physics_Follow(ent);
+      assertNear(ent.v.origin[0], 100, 0.001, "x after the turn");
+      assertNear(ent.v.origin[1], 16, 0.001, "y after the turn");
+      assertNear(ent.v.angles[1], 95, 0.001, "yaw after the turn");
+    } finally {
+      restore();
+    }
+  });
 });
 
 Deno.test("movetype 11 bounces off walls, but is tossed for the rerelease's progs", () => {
@@ -581,6 +649,29 @@ Deno.test("a player already at waterlevel 3 before PostThink is not forced", () 
   });
 });
 
+Deno.test("sv_gameplayfix_spawnbeforethinks holds PreThink until the spawn", () => {
+  withServer(({ client, player, frame }) => {
+    const saved = sv_gameplayfix_spawnbeforethinks.value;
+    try {
+      for (
+        const [cvar, known, level] of [[0, false, 3], [1, false, 0], [
+          1,
+          true,
+          3,
+        ]]
+      ) {
+        sv_gameplayfix_spawnbeforethinks.value = cvar;
+        client.knowntoqc = known;
+        player.v.waterlevel = 0;
+        frame(3, null);
+        assertEqual(player.v.waterlevel, level, `${cvar} ${known}`);
+      }
+    } finally {
+      sv_gameplayfix_spawnbeforethinks.value = saved;
+    }
+  });
+});
+
 Deno.test("a player with movetype 11 is tossed, as in Ironwail", () => {
   withServer(({ player, frame }) => {
     const hooks = SV_Phys_TestHooks({
@@ -855,6 +946,7 @@ function soundsOf(game, fn) {
   };
   try {
     server_context.game = game;
+    setPhysicsSoundDefaults(game);
     sv.sound_precache = ["", "demon/dland2.wav", "misc/h2ohit1.wav", null];
     sv.datagram.data = new Uint8Array(1024);
     sv.datagram.maxsize = 1024;
@@ -867,6 +959,7 @@ function soundsOf(game, fn) {
     return sounds.join();
   } finally {
     server_context.game = old.game;
+    setPhysicsSoundDefaults(null);
     sv.sound_precache = old.precache;
     sv.datagram.data = old.data;
     sv.datagram.maxsize = old.maxsize;

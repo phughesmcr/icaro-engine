@@ -1,6 +1,7 @@
 // Origin: WinQuake/sv_main.c; QW/server/sv_ents.c; QW/server/sv_send.c; QW/client/net_chan.c; QuakeSpasm Quake/sv_main.c; Ironwail Quake/sv_main.c; Quakespasm-Spiked Quake/pr_cmds.c; Quakespasm-Spiked Quake/sv_main.c
 // server main program
 
+import { SV_SendParticlePrecaches } from "./pr_particles.ts";
 import { Sys_Error, Sys_Printf } from "../../platform/sys.ts";
 import type { SizeBufLike } from "../../platform/net/net_framing.ts";
 import { EF_BLUE, EF_MUZZLEFLASH, EF_RED } from "../model/mod_types.ts";
@@ -43,6 +44,7 @@ import {
   MAX_EDICTS,
   MAX_MODELS,
   MAX_MSGLEN,
+  MAX_PARTICLETYPES,
   MAX_SOUNDS,
   MIN_EDICTS,
   SOLID_BBOX,
@@ -224,16 +226,21 @@ import {
 } from "../progs/progs.ts";
 import { SV_ClearWorld } from "./world.ts";
 import {
+  setPhysicsSoundDefaults,
   sv_accelerate,
   sv_edgefriction,
   sv_freezenonclients,
   sv_friction,
+  sv_gameplayfix_bouncedownslopes,
+  sv_gameplayfix_spawnbeforethinks,
   sv_gravity,
   sv_idealpitchscale,
   sv_maxspeed,
   sv_maxvelocity,
   sv_nostep,
   SV_Physics,
+  sv_sound_land,
+  sv_sound_watersplash,
   sv_stopspeed,
 } from "./sv_phys.ts";
 import { PR_ExecuteProgram } from "../progs/pr_exec.ts";
@@ -330,6 +337,11 @@ export function SV_Init() {
   Cvar_RegisterVariable(sv_nostep);
   Cvar_RegisterVariable(sv_altnoclip); // johnfitz
   Cvar_RegisterVariable(sv_freezenonclients);
+  Cvar_RegisterVariable(sv_gameplayfix_spawnbeforethinks);
+  Cvar_RegisterVariable(sv_gameplayfix_bouncedownslopes);
+  setPhysicsSoundDefaults(server_context.game);
+  Cvar_RegisterVariable(sv_sound_watersplash);
+  Cvar_RegisterVariable(sv_sound_land);
   Cvar_RegisterVariable(max_edicts); //johnfitz
   PR_SetDeathmatch(deathmatch);
 
@@ -434,6 +446,7 @@ export function SV_SendServerinfo(client: client_t): void {
   client.onladder = false;
   client.sendsignon = PRESPAWN_FLUSH;
   client.spawned = false; // need prespawn, spawn, etc
+  client.knowntoqc = false;
 
   // The client clears its stats on serverinfo, so send them all again.
   // Deviation: Ironwail clears these only with the client_t, on connect.
@@ -535,6 +548,7 @@ export function SV_ConnectClient(clientnum: number): void {
   client.name = "unconnected";
   client.active = true;
   client.spawned = false;
+  client.knowntoqc = false;
   client.edict = EDICT_NUM(edictnum);
   client.message.data = client.msgbuf;
   client.message.maxsize = MAX_MSGLEN;
@@ -623,6 +637,10 @@ export function SV_SendClientMessages() {
     }
 
     if (client.spawned) {
+      // effect names numbered since this client signed on
+      if (client.particleidx < MAX_PARTICLETYPES) {
+        SV_SendParticlePrecaches(client);
+      }
       if (!SV_SendClientDatagram(client)) {
         continue;
       }
@@ -658,7 +676,11 @@ export function SV_SendClientMessages() {
         }
       }
 
-      if (client.sendsignon === PRESPAWN_SIGNONMSG) {
+      // QSS's particle precaches, over as many messages as they take
+      if (
+        client.sendsignon === PRESPAWN_SIGNONMSG &&
+        SV_SendParticlePrecaches(client)
+      ) {
         if (client.message.cursize + 2 < client.message.maxsize) {
           MSG_WriteByte(client.message, svc_signonnum);
           MSG_WriteByte(client.message, 2);
