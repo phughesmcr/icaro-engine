@@ -3,7 +3,7 @@
  * DarkPlaces `effectinfo.txt`, read into scripted particle types as QSS reads
  * it. Not ported, so those keys do nothing: stains and the decals blood leaves,
  * liquidfriction, lightshadow, lightcubemapnum, lightcorona. Clipped decals
- * and beams are imported but not drawn.
+ * are imported but not drawn.
  */
 
 import { comParse } from "../common/common.ts";
@@ -95,7 +95,7 @@ function finishBlock(b: Block): void {
     // DarkPlaces's size is a radius
     size = b.stretch / Math.SQRT2;
     t.scaleDelta *= size;
-  } else if (!t.spark) {
+  } else if (!t.spark && !t.beam) {
     size = 2 * b.stretch;
     t.scaleDelta *= 4 * b.stretch;
   } else {
@@ -118,6 +118,7 @@ function setKind(t: ParticleType, kind: string): void {
   t.spark = false;
   t.flat = false;
   t.invisible = false;
+  t.beam = false;
   t.blend = "add";
   switch (kind) {
     case "static":
@@ -143,8 +144,10 @@ function setKind(t: ParticleType, kind: string): void {
       break;
     case "decal":
     case "cdecal":
-    case "beam":
       t.invisible = true;
+      break;
+    case "beam":
+      t.beam = true;
       break;
     default:
       conDPrintf("effectinfo type %s not supported\n", kind);
@@ -254,7 +257,7 @@ function parseKey(
     case "orientation":
       t.spark = args[0] === "spark";
       t.flat = args[0] === "oriented" && !t.invisible;
-      t.invisible ||= args[0] === "beam";
+      t.beam ||= args[0] === "beam";
       break;
     case "lightradius":
       t.lightRadius = a;

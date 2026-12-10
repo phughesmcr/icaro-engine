@@ -160,7 +160,7 @@ import {
   R_SetParticleScene,
 } from "./r_part.ts";
 import { R_DrawScriptParticles } from "./r_part_script.ts";
-import { r_particledesc } from "../core/client/part_script.ts";
+import { r_part_beams, r_particledesc } from "../core/client/part_script.ts";
 import {
   d_lightstylevalue,
   gl_affinemodels,
@@ -1950,6 +1950,7 @@ export function R_Init(): void {
   cvarRegisterVariable(r_particlecap);
   cvarRegisterVariable(r_particles); // QuakeSpasm registers it in R_InitParticles
   cvarRegisterVariable(r_particledesc);
+  cvarRegisterVariable(r_part_beams);
   cvarRegisterVariable(gl_dlightcap);
   cvarRegisterVariable(r_showtris); // Ironwail registers these in R_Init
   cvarRegisterVariable(r_showbboxes);

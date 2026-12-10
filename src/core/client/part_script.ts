@@ -6,9 +6,10 @@
  * (render/r_part_script.ts).
  *
  * A part of QSS's r_part_fte.c: the keys that falling and splashing particles
- * use, ramps, and the `r_effect`/`r_trail` lines that give models effects. Not
- * ported: trails, beams, clipped decals, sounds, emitters (rain from sky
- * surfaces among them) and `+name` chains in `r_part` configs.
+ * use, ramps, beams, and the `r_effect`/`r_trail` lines that give models
+ * effects. Not ported: the trails particles emit themselves, clipped decals,
+ * sounds, emitters (rain from sky surfaces among them) and `+name` chains in
+ * `r_part` configs.
  * Unknown keys are ignored.
  */
 
@@ -63,6 +64,8 @@ function addRampColour(
 
 /** @see Quakespasm-Spiked Quake/r_part_fte.c r_particledesc */
 export const r_particledesc = new Cvar("r_particledesc", "classic");
+/** 0 draws no beams. @see Quakespasm-Spiked Quake/r_part_fte.c r_part_beams */
+export const r_part_beams = new Cvar("r_part_beams", "1");
 
 /** Live scripted particles at most (their own pool, apart from id's) */
 export const MAX_SCRIPT_PARTICLES = 8192;
@@ -184,6 +187,10 @@ function parseKey(t: ParticleType, key: string, args: string[]): void {
   switch (key) {
     case "type":
       t.spark = args[0] === "texturedspark";
+      t.beam = args[0] === "beam";
+      break;
+    case "isbeam": // deprecated by QSS for "type beam"
+      t.beam = true;
       break;
     case "rgb":
       t.rgb.fill(a / 255);
@@ -540,6 +547,14 @@ export function PScript_Generation(): number {
 /** The live particles, indices 0 to count-1; the renderer reads them */
 export const particles = {
   count: 0,
+  /** the particle a beam runs to from this one, or -1 */
+  beamNext: new Int16Array(MAX_SCRIPT_PARTICLES),
+  /** the particle whose beam runs to this one, or -1 */
+  beamPrev: new Int16Array(MAX_SCRIPT_PARTICLES),
+  /** a beam's direction on arriving here, which its width is across */
+  beamDir: new Float32Array(MAX_SCRIPT_PARTICLES * 3),
+  /** how far along its chain, which `angle` turns into a texture's s */
+  beamS: new Float32Array(MAX_SCRIPT_PARTICLES),
   org: new Float32Array(MAX_SCRIPT_PARTICLES * 3),
   vel: new Float32Array(MAX_SCRIPT_PARTICLES * 3),
   /** where the last clip trace ended */
@@ -600,7 +615,7 @@ function runEffect(
       if (wet ? t.notUnderwater : t.underwaterOnly) continue;
     }
     if (t.lightRadius > 0) spawnLight(org, t, time, 0);
-    if (!t.invisible) {
+    if (!t.invisible && !(t.beam && r_part_beams.value <= 0)) {
       spawn(org, dir, count, t, palette < 0 ? t.colorIndex : palette, time);
     }
   }
@@ -675,6 +690,11 @@ function spawnOne(
   const p = particles;
   const n = p.count++;
   const o = n * 3;
+  p.beamNext[n] = -1;
+  p.beamPrev[n] = -1;
+  p.beamDir[o] = p.beamDir[o + 1] = p.beamDir[o + 2] = 0;
+  p.beamS[n] = 0;
+  tailOf[n] = null;
 
   let sx = 0, sy = 0, sz = 0;
   if (t.spawnMode === 0) {
@@ -770,6 +790,10 @@ function spawn(
   const p = particles;
   for (let i = 0; i < pcount && p.count < MAX_SCRIPT_PARTICLES; i++) {
     spawnOne(org, velScale, t, colorIndex, time);
+    if (t.beam) {
+      p.beamS[p.count - 1] = i;
+      if (i > 0) linkBeam(p.count - 2, p.count - 1);
+    }
   }
 }
 
@@ -825,8 +849,45 @@ export function PScript_RunEffect(
   return true;
 }
 
-/** Per trail, per type of the chain: what the next particle is still owed */
-const trails = new Map<number, number[]>();
+/**
+ * What a trail carries from one call to the next, each array per type of the
+ * chain
+ * @see Quakespasm-Spiked Quake/r_part_fte.c trailstate_t
+ */
+interface TrailState {
+  /** what the next particle is still owed */
+  readonly owed: number[];
+  /** the particle its beam goes on from, or -1 */
+  readonly tail: number[];
+  /** how far along its beam has come */
+  readonly dist: number[];
+  /** when it was last drawn */
+  at: number;
+}
+
+const trails = new Map<number, TrailState>();
+
+/** Per particle: the trail whose beam goes on from it, and its type there */
+const tailOf: (TrailState | null)[] = new Array(MAX_SCRIPT_PARTICLES).fill(
+  null,
+);
+const tailSlot = new Uint8Array(MAX_SCRIPT_PARTICLES);
+
+function setTail(state: TrailState, i: number, n: number): void {
+  const old = state.tail[i] ?? -1;
+  if (old >= 0) tailOf[old] = null;
+  state.tail[i] = n;
+  if (n >= 0) {
+    tailOf[n] = state;
+    tailSlot[n] = i;
+  }
+}
+
+/** Runs a beam from particle `from` to `to` */
+function linkBeam(from: number, to: number): void {
+  particles.beamNext[from] = to;
+  particles.beamPrev[to] = from;
+}
 
 /** Per emitter, per type of the chain: the fraction of a particle owed */
 const emitters = new Map<number, number[]>();
@@ -864,7 +925,7 @@ export function PScript_Emit(
       if (wet ? t.notUnderwater : t.underwaterOnly) continue;
     }
     if (t.lightRadius > 0) spawnLight(org, t, time, key);
-    if (t.invisible) continue;
+    if (t.invisible || (t.beam && r_part_beams.value <= 0)) continue;
     const count = t.countExtra +
       frametime * (t.count + t.countRand * Math.random()) + (owed[i] ?? 0);
     setFrame(dir, dirLength);
@@ -872,6 +933,10 @@ export function PScript_Emit(
     let n = 0;
     for (; n < count && p.count < MAX_SCRIPT_PARTICLES; n++) {
       spawnOne(org, dirLength, t, t.colorIndex, time);
+      if (t.beam) {
+        p.beamS[p.count - 1] = n;
+        if (n > 0) linkBeam(p.count - 2, p.count - 1);
+      }
     }
     owed[i] = Math.min(0, count - n);
   }
@@ -902,11 +967,20 @@ export function PScript_Trail(
   if (head === null) return false;
   // paused: no trail at all
   if (frametime <= 0) return true;
-  let owed = trails.get(key);
-  if (owed === undefined) {
-    owed = [];
-    trails.set(key, owed);
+  let state = trails.get(key);
+  if (state === undefined) {
+    state = { owed: [], tail: [], dist: [], at: time };
+    trails.set(key, state);
   }
+  // a key not drawn last frame may be another entity's by now: its beam starts
+  // afresh. QSS joins it to the old one's end, across the map.
+  if (time - state.at > frametime + 0.001) {
+    for (let i = 0; i < state.tail.length; i++) setTail(state, i, -1);
+    state.dist.length = 0;
+  }
+  state.at = time;
+  const owed = state.owed;
+  const p = particles;
   for (let j = 0; j < 3; j++) _trailDir[j] = end[j] - start[j];
   const length = Math.hypot(_trailDir[0], _trailDir[1], _trailDir[2]);
   if (length > 0) {
@@ -927,7 +1001,7 @@ export function PScript_Trail(
       if (wet ? t.notUnderwater : t.underwaterOnly) continue;
     }
     if (t.lightRadius > 0) spawnLight(start, t, time, lightKey);
-    if (t.invisible) continue;
+    if (t.invisible || (t.beam && r_part_beams.value <= 0)) continue;
 
     let count = 0;
     let step = 0;
@@ -943,6 +1017,9 @@ export function PScript_Trail(
       owed[i] = due - count;
       if (count > 0) step = length / count;
     }
+    // a type that lives one frame has nothing to join on to
+    let tail = t.die > 0 ? state.tail[i] ?? -1 : -1;
+    const dist = state.dist[i] ?? 0;
     for (let k = 0; k < count; k++) {
       if (particles.count >= MAX_SCRIPT_PARTICLES) break;
       for (let j = 0; j < 3; j++) {
@@ -950,6 +1027,16 @@ export function PScript_Trail(
       }
       // a trail's veladd is against its direction
       spawnOne(_trailOrg, -1, t, t.colorIndex, time);
+      if (!t.beam) continue;
+      const n = p.count - 1;
+      p.beamDir.set(_trailDir, n * 3);
+      p.beamS[n] = dist + step * (k + 1);
+      if (tail >= 0) linkBeam(tail, n);
+      tail = n;
+    }
+    if (t.beam) {
+      state.dist[i] = dist + step * count;
+      setTail(state, i, t.die > 0 ? tail : -1);
     }
   }
   return true;
@@ -1009,6 +1096,12 @@ export function PScript_RunParticleWeather(
 function remove(n: number): void {
   const p = particles;
   const last = --p.count;
+  // a beam breaks where a particle dies
+  const before = p.beamPrev[n], after = p.beamNext[n];
+  if (before >= 0) p.beamNext[before] = -1;
+  if (after >= 0) p.beamPrev[after] = -1;
+  const ended = tailOf[n];
+  if (ended !== null) ended.tail[tailSlot[n]] = -1;
   if (n !== last) {
     const o = n * 3, lo = last * 3;
     for (let j = 0; j < 3; j++) {
@@ -1023,7 +1116,17 @@ function remove(n: number): void {
     p.spin[n] = p.spin[last];
     p.tex[n] = p.tex[last];
     p.type[n] = p.type[last];
+    p.beamNext[n] = p.beamPrev[n] = -1;
+    if (p.beamNext[last] >= 0) linkBeam(n, p.beamNext[last]);
+    if (p.beamPrev[last] >= 0) linkBeam(p.beamPrev[last], n);
+    for (let j = 0; j < 3; j++) p.beamDir[o + j] = p.beamDir[lo + j];
+    p.beamS[n] = p.beamS[last];
+    tailOf[n] = tailOf[last];
+    tailSlot[n] = tailSlot[last];
+    const moved = tailOf[n];
+    if (moved !== null) moved.tail[tailSlot[n]] = n;
   }
+  tailOf[last] = null;
   p.type[last] = null;
 }
 
