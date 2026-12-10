@@ -1,0 +1,147 @@
+// BSPX lightmap scale lumps (Quakespasm-Spiked Mod_LoadFaces). Every map here
+// is synthetic: commercial data must never be committed.
+
+import { assertEqual } from "../../support/assert.js";
+
+// Bootstrap the renderer's existing circular module graph in its safe order.
+await import("../../../src/render/gl_rsurf.ts");
+
+const model_mod = await import("../../../src/core/model/model.ts");
+await import("../../../src/core/client/client.ts");
+const { COM_AddPack } = await import("../../../src/core/pak/pak.ts");
+const { writeMap, smallMap } = await import(
+  "../../../tools/formats/synthetic_bsp.js"
+);
+const { mod_ignorelmscale, worldspawnKey } = await import(
+  "../../../src/core/model/bsp_lightscale.ts"
+);
+const { TR_BindClient } = await import("../../support/render_bind.js");
+TR_BindClient();
+
+let mapSerial = 0;
+
+function load(bspx, opts = {}) {
+  const map = smallMap();
+  map.lighting = new Uint8Array(opts.light ?? 512);
+  map.bspx = bspx;
+  if (opts.entities !== undefined) map.entities = opts.entities;
+  const bytes = writeMap(false, map);
+  const name = "maps/__lmscale_" + (mapSerial++) + ".bsp";
+  COM_AddPack({
+    files: [{ name: name, filepos: 0, filelen: bytes.length }],
+    data: bytes.buffer,
+  });
+  return model_mod.Mod_ForName(name, true);
+}
+
+function ints(values) {
+  return new Uint8Array(new Int32Array(values).buffer);
+}
+
+function shorts(values) {
+  return new Uint8Array(new Uint16Array(values).buffer);
+}
+
+function worldspawn(key, value) {
+  return '{\n"classname" "worldspawn"\n"' + key + '" "' + value + '"\n}\n';
+}
+
+// struct decoupled_lm_info_s for each of smallMap's two faces
+function decoupled(faces) {
+  const out = new Uint8Array(faces.length * 40);
+  const view = new DataView(out.buffer);
+  faces.forEach((f, i) => {
+    view.setUint16(i * 40, f.size[0], true);
+    view.setUint16(i * 40 + 2, f.size[1], true);
+    view.setInt32(i * 40 + 4, f.offset, true);
+    f.vecs.forEach((v, j) => view.setFloat32(i * 40 + 8 + j * 4, v, true));
+  });
+  return out;
+}
+
+const lit = (mod, i) =>
+  mod.surfaces[i].samples === null ? null : mod.surfaces[i].sampleOffset;
+
+Deno.test("LMSHIFT and LMOFFSET give a face smaller samples at its own offset", () => {
+  const mod = load([
+    ["LMSHIFT", new Uint8Array([3, 5])],
+    ["LMOFFSET", ints([0, 200])],
+  ]);
+  const [square, triangle] = mod.surfaces;
+  assertEqual(square.lmshift, 3, "8 texels a sample");
+  assertEqual(Array.from(square.extents).join(), "64,64", "64 texel square");
+  assertEqual(lit(mod, 0), 0, "LMOFFSET replaces lightofs -1");
+  assertEqual(triangle.lmshift, 5, "32 texels a sample");
+  assertEqual(lit(mod, 1), 200, "second offset");
+});
+
+Deno.test("a face whose samples would end outside the light data is unlit", () => {
+  const mod = load([["LMOFFSET", ints([-1, 510])]]);
+  assertEqual(lit(mod, 0), null, "-1");
+  assertEqual(lit(mod, 1), null, "past the end");
+});
+
+Deno.test("worldspawn lightmap_scale sets the sample size, with or without _", () => {
+  for (const key of ["lightmap_scale", "_lightmap_scale"]) {
+    const mod = load([], { entities: worldspawn(key, "8") });
+    assertEqual(mod.surfaces[0].lmshift, 3, key);
+  }
+  for (const value of ["", "0", "eight", "-8"]) {
+    const mod = load([], { entities: worldspawn("lightmap_scale", value) });
+    assertEqual(mod.surfaces[0].lmshift, 4, "default for " + value);
+  }
+  assertEqual(worldspawnKey('{ "a" "}" "b" "2" }', "b"), "2", "quoted brace");
+});
+
+Deno.test("DECOUPLED_LM gives a face its own vectors and size, over LMSHIFT", () => {
+  const face = {
+    size: [3, 5],
+    offset: 8,
+    vecs: [0.03125, 0, 0, 1, 0, 0.0625, 0, 2],
+  };
+  const mod = load([
+    ["DECOUPLED_LM", decoupled([face, { ...face, offset: -1 }])],
+    ["LMSHIFT", new Uint8Array([3, 3])],
+  ], { entities: worldspawn("lightmap_scale", "8") });
+  const s = mod.surfaces[0];
+  assertEqual(s.lmshift, 4, "texels are 16 a sample");
+  assertEqual(Array.from(s.texturemins).join(), "0,0", "no texture minimum");
+  assertEqual(Array.from(s.extents).join(), "32,64", "3 by 5 samples");
+  assertEqual(Array.from(s.lmvecs[0]).join(), "0.5,0,0,16", "s vector");
+  assertEqual(Array.from(s.lmvecs[1]).join(), "0,1,0,32", "t vector");
+  assertEqual(lit(mod, 0), 8, "its offset");
+  assertEqual(lit(mod, 1), null, "no samples");
+});
+
+Deno.test("LMSTYLE16, else LMSTYLE, replaces a face's styles", () => {
+  const wide = load([
+    ["LMSTYLE16", shorts([3, 0xffff, 300, 2])],
+    ["LMSTYLE", new Uint8Array([9, 9])],
+  ]);
+  assertEqual(Array.from(wide.surfaces[0].styles).join(), "3,255,255,255");
+  assertEqual(Array.from(wide.surfaces[1].styles).join(), "254,2,255,255");
+
+  const narrow = load([
+    ["LMSTYLE", new Uint8Array([1, 2, 3, 4, 5, 6, 7, 255, 255, 255, 255, 255])],
+  ]);
+  assertEqual(
+    Array.from(narrow.surfaces[0].styles).join(),
+    "1,2,3,4",
+    "four of the six",
+  );
+  assertEqual(Array.from(narrow.surfaces[1].styles).join(), "7,255,255,255");
+});
+
+Deno.test("mod_ignorelmscale loads the map as vanilla would", () => {
+  const old = mod_ignorelmscale.value;
+  try {
+    mod_ignorelmscale.value = 1;
+    const mod = load([["LMSHIFT", new Uint8Array([3, 3])]], {
+      entities: worldspawn("lightmap_scale", "8"),
+    });
+    assertEqual(mod.surfaces[0].lmshift, 4);
+    assertEqual(mod.surfaces[1].lmshift, 4);
+  } finally {
+    mod_ignorelmscale.value = old;
+  }
+});

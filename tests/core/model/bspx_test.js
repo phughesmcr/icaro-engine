@@ -98,7 +98,7 @@ Deno.test("RGBLIGHTING is used as RGB lightdata when there is no .lit", () => {
 
 Deno.test("RGBLIGHTING is found among unknown lumps, which are ignored", () => {
   const mod = loadBytes(mapWith([
-    ["LMSHIFT", new Uint8Array(2)],
+    ["LIGHTINGDIR", new Uint8Array(2)],
     ["SOMETHING_NEW", new Uint8Array(13)],
     ["RGBLIGHTING", rgbLighting(LIGHT_LEN)],
     ["LIGHTING_E5BGR9", new Uint8Array(LIGHT_LEN * 4)],

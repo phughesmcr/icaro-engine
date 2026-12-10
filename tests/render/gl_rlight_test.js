@@ -40,6 +40,7 @@ function nodeSurface(planeDist, fields) {
       ],
     },
     texturemins: new Int32Array([-128, -128]),
+    lmshift: 4,
     extents: new Int16Array([256, 256]),
     ...fields,
   };
@@ -391,6 +392,7 @@ function buildDynamicBlock() {
       name: "maps/__dlight.bsp",
       numsurfaces: 1,
       surfaces: [nodeSurface(0, {
+        lmshift: 4,
         extents: new Int16Array([0, 0]),
         styles: new Uint8Array([255, 255, 255, 255]),
         samples: null,
@@ -434,6 +436,7 @@ Deno.test("lightmap dynamic lighting reads light 40, not light 8", () => {
 
   try {
     const surface = {
+      lmshift: 4,
       extents: new Int16Array([0, 0]),
       texturemins: new Int16Array([0, 0]),
       styles: new Uint8Array([255, 255, 255, 255]),
@@ -489,6 +492,7 @@ Deno.test("R_PushDlights marks only the node surfaces a light can reach", () => 
     const at = (s, t) =>
       nodeSurface(0, {
         texturemins: new Int32Array([s, t]),
+        lmshift: 4,
         extents: new Int16Array([64, 64]),
         dlightframe: -1,
         dlightbits: new Uint32Array(2),
@@ -567,6 +571,7 @@ Deno.test("surfaces R_PushDlights skips would not have been lit", () => {
           16 * Math.floor(random(-20, 20)),
           16 * Math.floor(random(-20, 20)),
         ]),
+        lmshift: 4,
         extents: new Int16Array([
           16 * Math.floor(random(1, 17)),
           16 * Math.floor(random(1, 17)),

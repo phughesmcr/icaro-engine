@@ -764,16 +764,20 @@ export function BuildSurfaceDisplayList(fa: msurface_t, model: model_t): void {
 
       // lightmap texture coordinates
       s = DotProduct(vec, vecS) + vecS[3];
+      const lm = fa.lmvecs;
+      const step = 1 << fa.lmshift;
+      if (lm != null) s = DotProduct(vec, lm[0]) + lm[0][3];
       s -= fa.texturemins[0];
-      s += fa.light_s * 16;
-      s += 8;
-      s /= BLOCK_WIDTH * 16;
+      s += fa.light_s * step;
+      s += step / 2;
+      s /= BLOCK_WIDTH * step;
 
       t = DotProduct(vec, vecT) + vecT[3];
+      if (lm != null) t = DotProduct(vec, lm[1]) + lm[1][3];
       t -= fa.texturemins[1];
-      t += fa.light_t * 16;
-      t += 8;
-      t /= BLOCK_HEIGHT * 16;
+      t += fa.light_t * step;
+      t += step / 2;
+      t /= BLOCK_HEIGHT * step;
 
       poly.verts[vi + 5] = s;
       poly.verts[vi + 6] = t;
