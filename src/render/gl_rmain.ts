@@ -160,7 +160,11 @@ import {
   R_SetParticleScene,
 } from "./r_part.ts";
 import { R_DrawScriptParticles } from "./r_part_script.ts";
-import { r_part_beams, r_particledesc } from "../core/client/part_script.ts";
+import {
+  r_part_beams,
+  r_part_maxparticles,
+  r_particledesc,
+} from "../core/client/part_script.ts";
 import { r_decal_noperpendicular } from "../core/client/part_decal.ts";
 import {
   r_part_rain,
@@ -1956,6 +1960,7 @@ export function R_Init(): void {
   cvarRegisterVariable(r_particles); // QuakeSpasm registers it in R_InitParticles
   cvarRegisterVariable(r_particledesc);
   cvarRegisterVariable(r_part_beams);
+  cvarRegisterVariable(r_part_maxparticles);
   cvarRegisterVariable(r_decal_noperpendicular);
   cvarRegisterVariable(r_part_rain);
   cvarRegisterVariable(r_part_rain_quantity);
