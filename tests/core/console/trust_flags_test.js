@@ -51,6 +51,7 @@ const OLD_SERVER_ALLOWED = Object.freeze([
   "teamplay",
   "v_cshift",
   "sky",
+  "skyroom",
   "sizeup",
   "sizedown",
   "-forward",

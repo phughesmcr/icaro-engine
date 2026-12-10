@@ -16,10 +16,12 @@ import {
   MSG_WriteLong,
   MSG_WriteShort,
   MSG_WriteString,
+  Q_atof,
   sizebuf_t,
   SZ_Clear,
   SZ_Write,
 } from "../common/common.ts";
+import { parseWorldspawn } from "../common/worldspawn.ts";
 import { Cmd_ExecuteString, src_command } from "../console/cmd.ts";
 import {
   Cvar_RegisterVariable,
@@ -908,6 +910,40 @@ function SV_AddToFatPVS(org: Vec3Read, node: mnode_t | mleaf_t): void {
       node = (node as mnode_t).children[1]!;
     }
   }
+}
+
+/**
+ * The map's skyroom for the server: worldspawn "skyroom" or "_skyroom",
+ * "x y z paralax" (the rest is the renderer's), or null.
+ *
+ * @see Quakespasm-Spiked Quake/sv_main.c SV_SetupSkyRoom
+ */
+export function SV_ParseSkyRoom(
+  entities: string | null | undefined,
+): Float32Array | null {
+  let room: Float32Array | null = null;
+  parseWorldspawn(entities, (key, value) => {
+    if (key !== "skyroom") return;
+    const args = value.trim().split(/\s+/);
+    room = new Float32Array(4);
+    for (let i = 0; i < 4 && i < args.length; i++) room[i] = Q_atof(args[i]);
+  });
+  return room;
+}
+
+const _skyroomOrg = new Float32Array(3);
+
+/**
+ * Adds what the skyroom's camera sees to the PVS SV_FatPVS(org) returned, so
+ * the entities in it are sent.
+ *
+ * @see Quakespasm-Spiked Quake/sv_main.c SV_WriteEntitiesToClient
+ */
+export function SV_AddSkyRoomToPVS(org: Vec3Read): void {
+  const room = sv.skyroomPos;
+  if (room === null) return;
+  for (let i = 0; i < 3; i++) _skyroomOrg[i] = room[i] + room[3] * org[i];
+  SV_AddToFatPVS(_skyroomOrg, sv.worldmodel!.nodes![0]);
 }
 
 /**
@@ -2255,6 +2291,7 @@ function SV_SendClientDatagram(client: client_t): boolean {
   // Send player info for other players (QuakeWorld-style prediction)
   VectorAdd(client.edict!.v.origin, client.edict!.v.view_ofs, _scdOrg);
   const pvs = SV_FatPVS(_scdOrg);
+  SV_AddSkyRoomToPVS(_scdOrg);
   SV_WritePlayersToClient(client, client.edict!, pvs, _scdMsg);
 
   // QW-style delta-compressed entity updates
@@ -2677,6 +2714,8 @@ export function SV_SpawnServer(server: string): void {
   if (qcvm.pr_global_struct) {
     qcvm.pr_global_struct.serverflags = svs.serverflags;
   }
+
+  sv.skyroomPos = SV_ParseSkyRoom(sv.worldmodel?.entities);
 
   if (sv.worldmodel && sv.worldmodel.entities) {
     ED_LoadFromFile(sv.worldmodel.entities);

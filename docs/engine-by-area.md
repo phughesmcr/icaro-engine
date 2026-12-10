@@ -510,6 +510,7 @@ andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
 | Split | gl_rsurf.c | World surfaces, texture chains, lightmaps, brush models, and water. | `src/render/gl_rsurf.ts, gl_world_meshes.ts, gl_lightmap.ts, gl_brush.ts, gl_water.ts, gl_surf_state.ts, gl_surf_anim.ts, gl_surf_polys.ts, gl_mirrorchain.ts, gl_rmirror.ts, gl_materials.ts` | GLQuake | Also: Collision for this world is Server world.ts. Model load is the Model area. |
 | Split | gl_warp.c | Water warp and R_DrawSkyChain. | `src/render/gl_warp.ts, gl_skychain.ts, gl_water.ts, gl_surf_state.ts, gl_surf_anim.ts, gl_materials.ts` | GLQuake |  |
 | Ported | Skyboxes | Sky_LoadSkyBox. | `src/render/gl_sky.ts` | Ironwail |  |
+| Ported | Skyrooms | The worldspawn `skyroom` key, the `skyroom` command and the server's PVS. Not in WebXR. | `src/render/gl_sky.ts, gl_rmain.ts, gl_skychain.ts, src/core/server/sv_main.ts` | Quakespasm-Spiked |  |
 | Ported | gl_rlight.c | R_AnimateLight, dynamic lights, and lightstyles. | `src/render/gl_rlight.ts` | GLQuake |  |
 | Ported | gl_mesh.c | Alias-model draw. | `src/render/gl_mesh.ts` | GLQuake | Also: Alias load is the Model area. This row is the draw. |
 | Merged | r_sprite.c | Sprite orientations, folded into R_DrawSpriteModel. | `src/render/gl_rmain.ts` | GLQuake |  |
