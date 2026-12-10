@@ -63,11 +63,14 @@ import {
   clTimeDemoF,
 } from "./cl_demo.ts";
 import {
+  clCancelMapWait,
   clClearStuffText,
   clEntityEmitEffect,
   clEntityLerpFinish,
   clEntityScale,
   clEntityTrailEffect,
+  clMapPending,
+  clMapWait,
   clParseServerMessage,
 } from "./cl_parse.ts";
 import {
@@ -331,6 +334,7 @@ let clConnectId = 0;
 export function clDisconnect(retry = false): void {
   // Web-only: a connect still in flight is no longer wanted
   clConnectId++;
+  clCancelMapWait();
   NET_SetQuietConnect(false);
   NET_AbortConnect();
 
@@ -1808,8 +1812,14 @@ export function clReadFromServer(): number {
     }
 
     cl.lastReceivedMessage = host_timing.realtime;
+    // web-only: while a signon waits for its map the server sends an
+    // unspawned client only nops; a late datagram has no world to go to
+    if (ret === 2 && clMapPending() === true) continue;
+
     clParseServerMessage();
   } while (ret !== 0 && cls.state === ca_connected);
+  // web-only: after the read, so a newer serverinfo replaces the wait first
+  if (cls.state === ca_connected && clMapWait() === true) return 0;
 
   if (cl_shownet.value !== 0) {
     conPrintf("\n");

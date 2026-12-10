@@ -126,7 +126,7 @@ let demoBuffer: Uint8Array | null = null;
 let demoBufferPos = 0;
 let demoName = "";
 
-function demobufferInit(name: string): void {
+function demoBufferInit(name: string): void {
   demoBuffer = new Uint8Array(65536);
   demoBufferPos = 0;
   demoName = name;
@@ -134,7 +134,7 @@ function demobufferInit(name: string): void {
 
 // The DemoBuffer_ writers run only while recording, after DemoBuffer_Init (C
 // writes to cls.demofile unchecked), so they read demoBuffer with `!`.
-function demobufferGrow(needed: number): void {
+function demoBufferGrow(needed: number): void {
   if (demoBufferPos + needed <= demoBuffer!.length) return;
 
   let newSize = demoBuffer!.length;
@@ -147,19 +147,19 @@ function demobufferGrow(needed: number): void {
   demoBuffer = newBuf;
 }
 
-function demobufferWriteBytes(
+function demoBufferWriteBytes(
   data: ArrayLike<number>,
   offset: number,
   length: number,
 ): void {
-  demobufferGrow(length);
+  demoBufferGrow(length);
   for (let i = 0; i < length; i++) {
     demoBuffer![demoBufferPos++] = data[offset + i];
   }
 }
 
-function demobufferWriteString(str: string): void {
-  demobufferGrow(str.length);
+function demoBufferWriteString(str: string): void {
+  demoBufferGrow(str.length);
   for (let i = 0; i < str.length; i++) {
     demoBuffer![demoBufferPos++] = str.charCodeAt(i);
   }
@@ -185,10 +185,10 @@ export function clWriteDemoMessage(
     _demoWriteView.setFloat32(4 + i * 4, cl.viewangles[i], true);
   }
 
-  demobufferWriteBytes(_demoWriteBytes, 0, 16);
+  demoBufferWriteBytes(_demoWriteBytes, 0, 16);
 
   // Write message data
-  demobufferWriteBytes(data, 0, size);
+  demoBufferWriteBytes(data, 0, size);
 }
 
 /**
@@ -552,12 +552,12 @@ export function clRecordF(): void {
   conPrintf("recording to %s.\n", name);
 
   // Create in-memory buffer for demo data
-  demobufferInit(name);
+  demoBufferInit(name);
 
   cls.forcetrack = track;
 
   // Write forced track header (text line)
-  demobufferWriteString(String(cls.forcetrack) + "\n");
+  demoBufferWriteString(String(cls.forcetrack) + "\n");
 
   cls.demofile = true; // flag that recording is active (checked by clWriteDemoMessage)
   cls.demorecording = true;

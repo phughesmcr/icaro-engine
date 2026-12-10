@@ -329,7 +329,6 @@ import {
 } from "../net/net_diag.ts";
 import { clDemoFetchFile, clGetMessage } from "./cl_demo.ts";
 import { cl_shownet } from "./cl_shared.ts";
-import { clrPrepareRejoin } from "./cl_reconnect.ts";
 import { game_client_state } from "../game/game_client.ts";
 import {
   Fog_FillFrame,
@@ -353,7 +352,7 @@ import {
   Con_LogCenterPrint,
   SCR_CenterPrint,
 } from "../draw/gl_screen.ts";
-import { host_state } from "../host/host_state.ts";
+import { host_state, host_timing } from "../host/host_state.ts";
 import { comArgsState } from "../common/com_args_state.ts";
 import { msgState } from "../common/msg_state.ts";
 import { Perf_Mark, Perf_Measure } from "../../platform/perf_marks.ts";
@@ -641,11 +640,77 @@ function clParseIcaroHello() {
   }
 }
 
+/**
+ * Web-only: a server's signon waiting for its map (clParseServerInfo). The
+ * server waits for this client's prespawn, as for a slow load in C.
+ */
+interface MapWait {
+  readonly name: string;
+  /** null while the fetch runs, then whether the map is here */
+  arrived: boolean | null;
+  load: () => void;
+  /** what the serverinfo message held after its precache lists */
+  readonly rest: Uint8Array;
+  /** realtime of the last keepalive */
+  nopTime: number;
+}
+let clPendingMap: MapWait | null = null;
+
+/** True while a signon waits for its map */
+export function clMapPending(): boolean {
+  return clPendingMap !== null;
+}
+
+/** Forgets a signon waiting for its map (clDisconnect) */
+export function clCancelMapWait(): void {
+  clPendingMap = null;
+}
+
+/**
+ * Goes on with a signon that waits for its map, called each frame after the
+ * server is read. Once the map is here it loads the level and parses the rest
+ * of the serverinfo message; a map that can't be fetched ends the connection.
+ * True while there is no level to show: still waiting, or disconnected.
+ */
+export function clMapWait(): boolean {
+  const wait = clPendingMap;
+  if (wait === null) return false;
+
+  if (wait.arrived === null) {
+    // keep the connection alive (the server's net_messagetimeout)
+    if (
+      host_timing.realtime - wait.nopTime >= 5 && cls.message.cursize === 0
+    ) {
+      msgWriteByte(cls.message, clc_nop);
+      wait.nopTime = host_timing.realtime;
+    }
+    return true;
+  }
+
+  clPendingMap = null;
+  if (wait.arrived === false) {
+    conPrintf("Couldn't fetch %s\n", wait.name);
+    clState.clDisconnect();
+    return true;
+  }
+
+  wait.load();
+  szClear(msgState.net_message);
+  msgState.net_message.data.set(wait.rest);
+  msgState.net_message.cursize = wait.rest.length;
+  cl.lastReceivedMessage = host_timing.realtime;
+  clParseServerMessage();
+  return false;
+}
+
 /** @see WinQuake/cl_parse.c CL_ParseServerInfo */
 export function clParseServerInfo(): void {
   conDPrintf("Serverinfo packet received.\n");
 
-  // wipe the ClientState struct
+  // a newer level replaces a signon still waiting for its map
+  clCancelMapWait();
+
+  // wipe the client_state_t struct
   clState.clClearState();
   clNehahra.warn = true;
 
@@ -782,8 +847,8 @@ export function clParseServerInfo(): void {
 
   // now we try to load everything else until a cache allocation fails
 
-  // Lazy-load (web-only): if the world BSP isn't cached yet, leave the
-  // server, fetch it on demand and rejoin
+  // Lazy-load (web-only): if the world BSP isn't cached yet, fetch it on
+  // demand and go on when it is here (clMapWait)
   if (nummodels > 1 && COM_FindFile(modelPrecache[1]) === null) {
     // The server names the file: fetch only a plain maps/*.bsp path
     if (!URLCfg_MapPathIsSafe(modelPrecache[1])) Host_Error("Bad map name");
@@ -798,32 +863,38 @@ export function clParseServerInfo(): void {
       return;
     }
 
-    const addr = cls.netcon != null ? cls.netcon.address : null;
-
-    // Disconnect for the download. Staying connected let the rest of this
-    // message (svc_signonnum) sign on a player with no map, holding a server
-    // slot until the reconnect. clDisconnect sends clc_disconnect; it comes
-    // first because disconnecting cancels a rejoin prepared before it.
-    clState.clDisconnect();
-
-    // Retried (cl_reconnect.ts): one failed connect must not leave us out
-    const rejoin = addr !== null ? clrPrepareRejoin(addr) : null;
-    COM_EnsureFile(modelPrecache[1]).then((success) => {
-      if (success !== true) {
-        conPrintf("Couldn't fetch %s\n", modelPrecache[1]);
-      } else if (rejoin !== null) {
-        rejoin();
-      } else if (addr !== null) {
-        cbufAddText('connect "' + addr + '"\n');
-      }
+    // A server's message isn't read again: its rest (signon 1) waits here,
+    // and the connection stays up
+    const wait: MapWait = {
+      name: modelPrecache[1],
+      arrived: null,
+      load: () => clLoadPrecache(modelPrecache, soundPrecache),
+      rest: msgState.net_message.data.slice(
+        msgState.msgReadCount,
+        msgState.net_message.cursize,
+      ),
+      nopTime: host_timing.realtime,
+    };
+    clPendingMap = wait;
+    msgState.net_message.cursize = 0;
+    COM_EnsureFile(wait.name).catch(() => false).then((success) => {
+      wait.arrived = success === true;
     });
-
-    // Discards the rest of the message, as C's longjmp does
-    Host_EndGame("fetching " + modelPrecache[1] + "\n");
+    return;
   }
 
+  clLoadPrecache(modelPrecache, soundPrecache);
+}
+
+/**
+ * The rest of CL_ParseServerInfo, once the world's BSP is here: loads the
+ * precached models and sounds and sets up the level.
+ * @see WinQuake/cl_parse.c CL_ParseServerInfo
+ */
+function clLoadPrecache(modelPrecache: string[], soundPrecache: string[]) {
+  let i;
   Perf_Mark("map-models-start");
-  for (i = 1; i < nummodels; i++) {
+  for (i = 1; i < modelPrecache.length; i++) {
     cl.modelPrecache[i] = Mod_ForName(modelPrecache[i], false);
     if (cl.modelPrecache[i] === null) {
       Host_Error("Model " + modelPrecache[i] + " not found"); // QS: was Con_Printf + return
@@ -837,7 +908,7 @@ export function clParseServerInfo(): void {
 
   Perf_Mark("map-sounds-start");
   conDPrintf("Sound precache list:\n");
-  for (i = 1; i < numsounds; i++) {
+  for (i = 1; i < soundPrecache.length; i++) {
     cl.soundPrecache[i] = sPrecacheSound(soundPrecache[i]);
     conDPrintf("  %d: %s\n", i, soundPrecache[i]);
     clKeepaliveMessage();

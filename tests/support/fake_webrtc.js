@@ -12,8 +12,7 @@
 // since a 1 ms timer can fire after a 2 ms one set later under load. close()
 // on a peer connection closes its channels without local events, and the
 // remote ends see their channels close. send() throws, as browsers do, for a
-// message over MAX_MESSAGE_SIZE. FakeRTCPeerConnection.neverLink makes that
-// many of the next connections never open, as when ICE finds no path.
+// message over MAX_MESSAGE_SIZE.
 // An ICE restart (restartIce, then an offer and answer) reconnects the same
 // pair with the same channels. fail() and disconnect() change one end's state
 // and leave the channels carrying; pathDown on a channel drops what it sends,
@@ -221,9 +220,7 @@ export class FakeRTCPeerConnection {
 
     if (description.type === "answer") {
       const answerer = bySdp.get(description.sdp);
-      if (FakeRTCPeerConnection.neverLink > 0) {
-        FakeRTCPeerConnection.neverLink--;
-      } else if (answerer !== undefined) {
+      if (answerer !== undefined) {
         setTimeout(() => _link(this, answerer), this.delayMs);
       }
     }
@@ -269,7 +266,6 @@ export class FakeRTCPeerConnection {
 }
 
 FakeRTCPeerConnection.instances = [];
-FakeRTCPeerConnection.neverLink = 0;
 
 function _link(offerer, answerer) {
   if (offerer.closed === true || answerer.closed === true) return;

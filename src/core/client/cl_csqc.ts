@@ -163,7 +163,10 @@ function csqcIsTrusted(): boolean {
 
 // builtins -- Ironwail pr_cmds.c
 
-/** break #6. Deviation: prints; Ironwail's crashes on purpose */
+/**
+ * break #6. Deviation: prints; Ironwail's crashes on purpose
+ * @see Ironwail Quake/pr_cmds.c PF_break
+ */
 function pfClBreak(): void {
   conPrintf("break statement\n");
 }
@@ -171,6 +174,7 @@ function pfClBreak(): void {
 /**
  * localcmd #46. A server that isn't the player's own gets whole lines only,
  * run as its stuffed text is, with "cmd" allowed.
+ * @see Ironwail Quake/pr_cmds.c PF_localcmd
  */
 function pfClLocalcmd(): void {
   const str = G_STRING(OFS_PARM0);
@@ -189,7 +193,10 @@ function pfClLocalcmd(): void {
   }
 }
 
-/** cvar_set #72, as a stuffed command for a server that isn't ours */
+/**
+ * cvar_set #72, as a stuffed command for a server that isn't ours
+ * @see Ironwail Quake/pr_cmds.c PF_cvar_set
+ */
 function pfClCvarSet(): void {
   const name = G_STRING(OFS_PARM0);
   const value = G_STRING(OFS_PARM1);

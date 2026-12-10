@@ -20,6 +20,7 @@ const r_emaxs = new Float32Array(3);
 /** The parts of the client's cl the efrag code reads and writes */
 export interface EfragClientState {
   readonly worldmodel: model_t | null;
+  /** @see WinQuake/client.h client_state_t.free_efrags */
   freeEfrags: Efrag | null;
 }
 
