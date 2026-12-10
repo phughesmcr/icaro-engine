@@ -28,12 +28,12 @@ rows, 9 areas.
 | Client | 22 | 15 | 0 | 2 | 5 |
 | Server | 23 | 11 | 0 | 4 | 8 |
 | QuakeC | 24 | 7 | 0 | 2 | 15 |
-| Net | 12 | 4 | 1 | 0 | 7 |
+| Net | 12 | 4 | 1 | 1 | 6 |
 | Renderer | 29 | 12 | 1 | 4 | 12 |
 | Sound | 7 | 2 | 2 | 0 | 3 |
 | Platform | 16 | 4 | 4 | 2 | 6 |
 | Model | 10 | 4 | 0 | 3 | 3 |
-| All | 147 | 62 | 8 | 18 | 59 |
+| All | 147 | 62 | 8 | 19 | 58 |
 
 ## Console
 
@@ -441,7 +441,7 @@ Ironwail, and sezero QuakeSpasm passes.
 
 | Engine | Status | Where | Gap | In src/ |
 | --- | --- | --- | --- | --- |
-| QSS and FTE | Not ported | cl_parse.ts | No FTE PEXT handshake, no replacement entity deltas, and no PROTOCOL_VERSION_FTE. A serverinfo that names an extension is refused by name. Also: CL_FindReader is the client parser. The gap is the protocol handshake. | Protocols are 15, 666, 999, and PROTOCOL_ICARO (1015). CL_FindReader picks the reader. |
+| QSS and FTE | Partial | cl_parse.ts, cl_fte.ts | No FTE PEXT handshake, so Icaro joins no server with extensions and never sends them. A serverinfo naming an extension QSS's client would refuse is an error, and so is a CSQC entity or game packet. Also: CL_FindReader is the client parser. | A demo with FTE extensions plays: replacement entity deltas, their stats and PROTOCOL_VERSION_FTE baselines (QSS's defaults). Protocols are 15, 666, 999, and PROTOCOL_ICARO (1015). |
 | QuakeSpasm-Spiked | Not ported | cmd.c, protocol.h | Protocols BJP3 (10002) and DP7 (3504), plus the cmd pext and cmd protocols handshake. Also: The cmd pext handshake is the command buffer. The protocol numbers are this row. | Not in the protocol set. |
 | QuakeSpasm-Spiked | Not ported | cl_nopext | cl_nopext. Also: It would be a client cvar. It disables protocol extensions, so it stays with net. | Not in src/. |
 | FTE | Not ported | protocol extensions | PEXT_CHUNKEDDOWNLOADS, PEXT_SHOWPIC, and PEXT_CUSTOMTEMPEFFECTS / CSQC_Parse_TempEntity. Also: SHOWPIC and custom temp entities would be drawn on the client. The row is the protocol bits. | Not in src/. |
@@ -554,7 +554,7 @@ Ironwail, and sezero QuakeSpasm passes.
 
 | Engine | Status | Where | Gap | In src/ |
 | --- | --- | --- | --- | --- |
-| QuakeSpasm-Spiked | Partial | r_part_fte.c | effectinfo .cfg particle scripts and r_particledesc. Ported: r_part configs named by r_particledesc and the map's particles/map_<name>.cfg, the keys falling and splashing particles use, DarkPlaces rain and snow, DarkPlaces effectinfo.txt (with its particlefont atlas, chains and lights), temp entities and svc_particle drawn by loaded effects, clipping against brush entities, model trails drawn by the loaded TR_* effects, the particleeffectnum, pointparticles and trailparticles builtins, and entities' .traileffectnum and .emiteffectnum with their map keys. Left: per-model trails, beams, clipped decals and stains, ramps, emitters. | `src/core/client/part_script.ts, src/core/client/part_effectinfo.ts, src/render/r_part_script.ts` |
+| QuakeSpasm-Spiked | Partial | r_part_fte.c | effectinfo .cfg particle scripts and r_particledesc. Ported: r_part configs named by r_particledesc and the map's particles/map_<name>.cfg, the keys falling and splashing particles use, DarkPlaces rain and snow, DarkPlaces effectinfo.txt (with its particlefont atlas, chains and lights), temp entities and svc_particle drawn by loaded effects, clipping against brush entities, model trails drawn by the loaded TR_* effects, the particleeffectnum, pointparticles and trailparticles builtins, entities' .traileffectnum and .emiteffectnum with their map keys, ramps, beams, and models' r_effect and r_trail. Left: clipped decals and stains, emitters. | `src/core/client/part_script.ts, src/core/client/part_effectinfo.ts, src/render/r_part_script.ts` |
 | FTE | Partial | client/p_script.c, p_classic.c | svc_particle and QC particle() go through the scripted system (PScript_RunParticleEffect): a loaded config's `pe_<colour>` effect, else pe_size3 (count over 130), pe_size2 (over 20) or pe_default, colour & ~7 with 8 random; count 255 runs pt_explosion. With no config, the defaults of a PSET_CLASSIC build (r_particlesystem "script", r_particledesc "classic"; without PSET_CLASSIC r_particledesc is "") hand everything to p_classic.c Classic_RunParticleEffect, id's NQ maths scaled by r_part_density (1). Per-map `particles/map_<name>.cfg`, r_part, particleeffectnum, pointparticles and trailparticles restyle or add effects. | As QSS: a loaded config's `pe_*` effects (`te_explosion` for count 255) take svc_particle, else id's (cl_parse.ts CL_ParseParticleEffect, part_script.ts PScript_RunParticle, r_part.ts R_RunParticleEffect), without r_part_density. No svcfte_particle2/3/4. |
 
 ### Already in src/
