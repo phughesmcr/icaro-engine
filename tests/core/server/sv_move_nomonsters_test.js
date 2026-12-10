@@ -16,6 +16,7 @@ import {
   SOLID_SLIDEBOX,
 } from "../../../src/core/common/engine_defs.ts";
 import {
+  FL_FLY,
   FL_ONGROUND,
   MOVETYPE_PUSH,
   MOVETYPE_STEP,
@@ -23,7 +24,10 @@ import {
   sv,
 } from "../../../src/core/server/server.ts";
 import { SV_ClearWorld, SV_LinkEdict } from "../../../src/core/server/world.ts";
-import { SV_CheckBottom } from "../../../src/core/server/sv_move.ts";
+import {
+  SV_CheckBottom,
+  SV_NewChaseDir,
+} from "../../../src/core/server/sv_move.ts";
 import { SV_ClientThink } from "../../../src/core/server/sv_user.ts";
 import { server_context } from "../../../src/core/host/server_context.ts";
 import { SV_TestState } from "../../support/sv_test_state.js";
@@ -130,6 +134,34 @@ function checkBottomAt(origin, below) {
   });
   return result;
 }
+
+Deno.test("SV_NewChaseDir compares whole units, so near-equal axes don't swap", () => {
+  const oldRandom = Math.random;
+  const oldChangeYaw = server_context.PF_changeyaw;
+  let yaw = null;
+  withLedgeWorld(false, (monster) => {
+    Math.random = () => 0;
+    server_context.PF_changeyaw = () => {};
+    try {
+      placeBox(monster, [200, 0, 200], MONSTER_MINS, MONSTER_MAXS);
+      monster.v.solid = SOLID_SLIDEBOX;
+      monster.v.movetype = MOVETYPE_STEP;
+      monster.v.flags = FL_FLY;
+      monster.v.ideal_yaw = 225; // so the direct route, 45, is the turnaround
+      SV_LinkEdict(monster, false);
+
+      const enemy = sv.edicts[2];
+      placeBox(enemy, [300.2, 100.8, 200], MONSTER_MINS, MONSTER_MAXS);
+      SV_NewChaseDir(monster, enemy, 8);
+      yaw = monster.v.ideal_yaw;
+    } finally {
+      Math.random = oldRandom;
+      server_context.PF_changeyaw = oldChangeYaw;
+    }
+  });
+  // 100.8 against 100.2 truncates to 100 against 100: x is still tried first
+  assert(yaw === 0, `tried ${yaw} first`);
+});
 
 Deno.test("SV_CheckBottom does not stand a monster at a ledge on the monster below it", () => {
   // feet on the floor (z = 0), well back from the edge

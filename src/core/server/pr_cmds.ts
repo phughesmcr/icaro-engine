@@ -84,6 +84,7 @@ import {
   ED_PrintNum,
   pr_extfields,
 } from "../progs/pr_edict.ts";
+import { PF_particleeffectnum, PF_pointparticles } from "./pr_particles.ts";
 import { sv_gravity } from "../common/phys_cvars.ts";
 import { SV_CheckVelocity, sv_maxvelocity } from "./sv_phys.ts";
 import { ED_Print } from "../progs/pr_print.ts";
@@ -118,6 +119,21 @@ import {
 import { Cbuf_AddText } from "../console/cmd.ts";
 import { SV_ExecuteUserCommand } from "./sv_user.ts";
 import {
+  PF_getsurfaceclippedpoint,
+  PF_getsurfacenearpoint,
+  PF_getsurfacenormal,
+  PF_getsurfacenumpoints,
+  PF_getsurfacepoint,
+  PF_getsurfacetexture,
+} from "./pr_surfaces.ts";
+import {
+  PF_fclose,
+  PF_fgets,
+  PF_fopen,
+  PF_fputs,
+  PR_CloseFiles,
+} from "./pr_files.ts";
+import {
   customstat_t,
   FL_FLY,
   FL_ONGROUND,
@@ -133,13 +149,17 @@ import {
 import { Mod_ForName, Mod_PointInLeaf } from "../model/model.ts";
 import { Mod_LeafPVS } from "../model/mod_shared.ts";
 import {
+  ICARO_BASELINE_BITS,
   svc_centerprint,
   svc_lightstyle,
   svc_print,
-  svc_spawnstatic,
-  svc_spawnstaticsound,
+  svc_spawnstatic2,
+  svc_spawnstaticsound2,
   svc_stufftext,
+  svc_temp_entity,
   svc_updatecolors,
+  TEDP_PARTICLERAIN,
+  TEDP_PARTICLESNOW,
 } from "../common/protocol_defs.ts";
 import { type builtin_t, PR_GlobalStruct, qcvm } from "../progs/progs_state.ts";
 import { PR_ParmKey } from "./progdefs.ts";
@@ -414,6 +434,38 @@ function PF_centerprint(): void {
   }
 }
 
+/**
+ * DarkPlaces' rain and snow: (vector min, vector max, vector velocity,
+ * float count, float colour), unreliably to every client. Quakespasm-Spiked
+ * leaves out the clients without FTE's protocol extensions; all of Icaro's
+ * speak PROTOCOL_ICARO.
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_sv_te_particlerain
+ */
+function sendWeather(type: number): void {
+  const count = Math.min(G_FLOAT(OFS_PARM3), 65535);
+  // 43: more than the message takes
+  const { datagram } = SV_Server();
+  if (count < 1 || datagram.cursize > datagram.maxsize - 43) return;
+  MSG_WriteByte(datagram, svc_temp_entity);
+  MSG_WriteByte(datagram, type);
+  for (let parm = OFS_PARM0; parm <= OFS_PARM2; parm += 3) {
+    const v = G_VECTOR(parm);
+    for (let i = 0; i < 3; i++) MSG_WriteCoord(datagram, v[i]);
+  }
+  MSG_WriteShort(datagram, count | 0);
+  MSG_WriteByte(datagram, G_FLOAT(OFS_PARM4) | 0);
+}
+
+/** te_particlerain = #409 */
+function PF_te_particlerain(): void {
+  sendWeather(TEDP_PARTICLERAIN);
+}
+
+/** te_particlesnow = #410 */
+function PF_te_particlesnow(): void {
+  sendWeather(TEDP_PARTICLESNOW);
+}
+
 /** particle(origin, color, count) */
 function PF_particle(): void {
   const org = G_VECTOR(OFS_PARM0);
@@ -450,12 +502,13 @@ function PF_ambientsound(): void {
     return;
   }
 
-  // PROTOCOL_ICARO (protocol.ts): 4-byte coords and a short sound index
+  // PROTOCOL_ICARO (protocol.ts): 4-byte coords and, in
+  // svc_spawnstaticsound2, a short sound index
   SV_ReserveSignonSpace(1 + 3 * 4 + 2 + 1 + 1);
 
   // write it to the signon buffer
   const signon = PF_Signon();
-  MSG_WriteByte(signon, svc_spawnstaticsound);
+  MSG_WriteByte(signon, svc_spawnstaticsound2);
   for (let i = 0; i < 3; i++) {
     MSG_WriteCoord(signon, pos[i]);
   }
@@ -1311,13 +1364,13 @@ function PF_makestatic(): void {
   }
   //johnfitz
 
-  // PROTOCOL_ICARO (protocol.ts): a short model index, a short frame,
-  // 4-byte coords and an alpha byte (Ironwail's svc_spawnstatic2 sends
-  // them with B_LARGEMODEL, B_LARGEFRAME and B_ALPHA)
-  SV_ReserveSignonSpace(1 + 2 + 2 + 2 + 3 * (4 + 1) + 1);
+  // svc_spawnstatic2 with a short model index, a short frame and an alpha
+  // byte (ICARO_BASELINE_BITS), and PROTOCOL_ICARO's 4-byte coords
+  SV_ReserveSignonSpace(1 + 1 + 2 + 2 + 2 + 3 * (4 + 1) + 1);
 
   const signon = PF_Signon();
-  MSG_WriteByte(signon, svc_spawnstatic);
+  MSG_WriteByte(signon, svc_spawnstatic2);
+  MSG_WriteByte(signon, ICARO_BASELINE_BITS);
   MSG_WriteShort(signon, ent.v.modelindex | 0);
   MSG_WriteShort(signon, ent.v.frame | 0);
   MSG_WriteByte(signon, ent.v.colormap | 0);
@@ -1882,6 +1935,10 @@ export const pr_extbuiltins: pr_extbuiltin_t[] = [
   ["bound", PF_bound, 96, "DP_QC_MINMAXBOUND"], // float(float minimum, float val, float maximum)
   ["pow", PF_pow, 97, "DP_QC_SINCOSSQRTPOW"], // float(float value, float exp)
   ["checkextension", PF_checkextension, 99, null], // float(string extname)
+  ["fopen", PF_fopen, 110, "FRIK_FILE"], // float(string filename, float mode)
+  ["fclose", PF_fclose, 111, "FRIK_FILE"], // void(float fhandle)
+  ["fgets", PF_fgets, 112, "FRIK_FILE"], // string(float fhandle)
+  ["fputs", PF_fputs, 113, "FRIK_FILE"], // void(float fhandle, string s, ...)
   ["strlen", PF_strlen, 114, "FRIK_FILE"], // float(string s)
   ["strcat", PF_strcat, 115, "FRIK_FILE"], // string(string s1, ...)
   ["substring", PF_substring, 116, "FRIK_FILE"], // string(string s, float start, float length)
@@ -1916,6 +1973,12 @@ export const pr_extbuiltins: pr_extbuiltin_t[] = [
   ["registercommand", PF_Fixme, 352, null],
   ["vectorvectors", PF_vectorvectors, 432, "DP_QC_VECTORVECTORS"], // void(vector dir)
   ["setcolors", PF_setcolors, 401, null], // void(entity e, float colors)
+  ["getsurfacenumpoints", PF_getsurfacenumpoints, 434, null], // float(entity e, float s)
+  ["getsurfacepoint", PF_getsurfacepoint, 435, null], // vector(entity e, float s, float n)
+  ["getsurfacenormal", PF_getsurfacenormal, 436, null], // vector(entity e, float s)
+  ["getsurfacetexture", PF_getsurfacetexture, 437, null], // string(entity e, float s)
+  ["getsurfacenearpoint", PF_getsurfacenearpoint, 438, null], // float(entity e, vector p)
+  ["getsurfaceclippedpoint", PF_getsurfaceclippedpoint, 439, null], // vector(entity e, float s, vector p)
   ["clientcommand", PF_clientcommand, 440, "KRIMZON_SV_PARSECLIENTCOMMAND"], // void(entity e, string s)
   ["tokenize", PF_Tokenize, 441, "KRIMZON_SV_PARSECLIENTCOMMAND"], // float(string s)
   ["argv", PF_ArgV, 442, "KRIMZON_SV_PARSECLIENTCOMMAND"], // string(float n)
@@ -1925,6 +1988,10 @@ export const pr_extbuiltins: pr_extbuiltin_t[] = [
   ["atan", PF_atan, 473, "DP_QC_ASINACOSATANATAN2TAN"], // float(float t)
   ["atan2", PF_atan2, 474, "DP_QC_ASINACOSATANATAN2TAN"], // float(float c, float s)
   ["tan", PF_tan, 475, "DP_QC_ASINACOSATANATAN2TAN"], // float(float a)
+  ["te_particlerain", PF_te_particlerain, 409, null], // void(vector min, vector max, vector vel, float count, float color)
+  ["te_particlesnow", PF_te_particlesnow, 410, null], // void(vector min, vector max, vector vel, float count, float color)
+  ["particleeffectnum", PF_particleeffectnum, 335, null], // float(string effectname)
+  ["pointparticles", PF_pointparticles, 337, null], // void(float effectnum, vector origin, optional vector dir, optional float count)
   ["tokenize_console", PF_tokenize_console, 514, "DP_QC_TOKENIZE_CONSOLE"], // float(string str)
   ["sprintf", PF_sprintf, 627, "DP_QC_SPRINTF"], // string(string fmt, ...)
   // Quakespasm-Spiked, numberless: last, so the slots above keep Ironwail's
@@ -2023,6 +2090,7 @@ export function PR_InitProgsBuiltins(): void {
 
   PR_ClearQCTokens();
   sv_customstats.length = 0;
+  PR_CloseFiles();
 }
 
 /** Registers the builtin function table. Called during PR_Init. */

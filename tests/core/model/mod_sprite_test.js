@@ -33,15 +33,16 @@ function buildSpr({
   frames = [],
   numframesOverride = null,
 } = {}) {
+  const texelBytes = version === types_mod.SPRITE32_VERSION ? 4 : 1;
   let totalSize = 36;
   for (const f of frames) {
     totalSize += 4; // frametype
     if (f.type === types_mod.SPR_SINGLE) {
-      totalSize += 16 + f.width * f.height;
+      totalSize += 16 + f.width * f.height * texelBytes;
     } else {
       totalSize += 4 + f.intervals.length * 4;
       for (const sf of f.frames) {
-        totalSize += 16 + sf.width * sf.height;
+        totalSize += 16 + sf.width * sf.height * texelBytes;
       }
     }
   }
@@ -69,7 +70,7 @@ function buildSpr({
     view.setInt32(pos + 8, sf.width, true);
     view.setInt32(pos + 12, sf.height, true);
     pos += 16;
-    const size = sf.width * sf.height;
+    const size = sf.width * sf.height * texelBytes;
     if (sf.pixels !== undefined) {
       bytes.set(sf.pixels.subarray(0, size), pos);
     } else {
@@ -302,6 +303,51 @@ Deno.test("Mod_LoadSpriteModel works when called directly and restores model_sta
   }
 });
 
+Deno.test("Mod_LoadSpriteModel loads a 32-bit sprite's RGBA frames, as Quakespasm-Spiked", () => {
+  // two 2x1 frames: a red texel beside a transparent one, then two green
+  const bytes = buildSpr({
+    version: types_mod.SPRITE32_VERSION,
+    frames: [
+      {
+        type: types_mod.SPR_SINGLE,
+        origin: [-1, 0],
+        width: 2,
+        height: 1,
+        pixels: new Uint8Array([255, 0, 0, 128, 0, 0, 0, 0]),
+      },
+      {
+        type: types_mod.SPR_SINGLE,
+        origin: [-1, 0],
+        width: 2,
+        height: 1,
+        pixels: new Uint8Array([0, 255, 0, 255, 0, 255, 0, 255]),
+      },
+    ],
+  });
+  const { sprite } = loadSprViaPack(bytes);
+
+  const red = sprite.frames[0].frameptr.gl_texturenum.image.data;
+  assertEqual([...red.slice(0, 4)].join(), "255,0,0,128", "alpha is kept");
+  assertEqual(red[7], 0, "transparent texel");
+  assertEqual(red[4], 255, "transparent texel takes its neighbour's colour");
+  const green = sprite.frames[1].frameptr.gl_texturenum.image.data;
+  assertEqual(green[1], 255, "the second frame starts after 4 bytes a texel");
+});
+
+Deno.test("Mod_LoadSpriteModel warns about another version and loads no frames", () => {
+  const { mod, sprite } = loadSprViaPack(buildSpr({
+    version: 2,
+    frames: [{
+      type: types_mod.SPR_SINGLE,
+      origin: [0, 0],
+      width: 2,
+      height: 2,
+    }],
+  }));
+  assertEqual(mod.type, types_mod.mod_sprite, "still a sprite");
+  assertEqual(sprite.frames.length, 0, "nothing to draw");
+});
+
 Deno.test("Mod_LoadSpriteModel validates header, version, intervals, and buffer bounds", () => {
   const makeMod = (name) => {
     const m = new types_mod.model_t();
@@ -314,24 +360,6 @@ Deno.test("Mod_LoadSpriteModel validates header, version, intervals, and buffer 
       sprite_mod.Mod_LoadSpriteModel(makeMod("short.spr"), new ArrayBuffer(20)),
     /^Host_Error: .*truncated/,
     "header shorter than 36 bytes",
-  );
-
-  assertThrows(
-    () =>
-      sprite_mod.Mod_LoadSpriteModel(
-        makeMod("badver.spr"),
-        buildSpr({
-          version: 2,
-          frames: [{
-            type: types_mod.SPR_SINGLE,
-            origin: [0, 0],
-            width: 2,
-            height: 2,
-          }],
-        }).buffer,
-      ),
-    /wrong version number \(2 should be 1\)/,
-    "invalid version",
   );
 
   // As in C, the loader takes any type; the renderer skips one it doesn't know

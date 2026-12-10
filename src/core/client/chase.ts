@@ -66,11 +66,12 @@ export function Chase_Reset(): void {
   // start position 12 units behind head
 }
 
-function TraceLine(
+/** True if the trace stopped short of end. */
+export function TraceLine(
   start: Float32Array,
   end: Float32Array,
   impact: Float32Array,
-) {
+): boolean {
   // Use BSP collision if available (ported from chase.c)
   if (cl.worldmodel != null && cl.worldmodel.hulls != null) {
     // Reset trace
@@ -94,10 +95,12 @@ function TraceLine(
     );
 
     VectorCopy(_chase_trace.endpos, impact);
-  } else {
-    // Fallback: just copy end to impact
-    VectorCopy(end, impact);
+    return _chase_trace.fraction < 1;
   }
+
+  // Fallback: just copy end to impact
+  VectorCopy(end, impact);
+  return false;
 }
 
 export function Chase_Update(): void {

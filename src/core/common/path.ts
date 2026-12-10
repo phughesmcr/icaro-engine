@@ -2,7 +2,7 @@
  * Path manipulation utilities (`COM_SkipPath`, `COM_StripExtension`,
  * `COM_FileExtension`, `COM_FileBase`, `COM_DefaultExtension`).
  *
- * Origin: WinQuake/common.c
+ * Origin: WinQuake/common.c; QuakeSpasm Quake/common.c
  *
  * @module
  */
@@ -13,11 +13,18 @@ export function COM_SkipPath(pathname: string): string {
   return slash === -1 ? pathname : pathname.substring(slash + 1);
 }
 
-/** Returns `path` with its final `.ext` suffix removed, or `path` unchanged if none. */
+/**
+ * Returns `path` without its final `.ext`, or unchanged if its filename has
+ * none. A leading dot is no extension.
+ * @see QuakeSpasm Quake/common.c COM_StripExtension
+ */
 export function COM_StripExtension(path: string): string {
-  const dot = path.lastIndexOf(".");
-  if (dot === -1) return path;
-  return path.substring(0, dot);
+  let i = path.length - 1;
+  while (i > 0 && path[i] !== ".") {
+    i--;
+    if (path[i] === "/" || path[i] === "\\") return path;
+  }
+  return i > 0 ? path.substring(0, i) : path;
 }
 
 /** Returns the extension after the final `.` in `path`, or `""` if none. */
@@ -27,13 +34,20 @@ export function COM_FileExtension(path: string): string {
   return path.substring(dot + 1);
 }
 
-/** Returns the base filename of `path` without directory prefix or final extension. */
+/**
+ * Returns the filename of `path` without its directory or final extension, or
+ * `"?model?"` when under two characters are left.
+ * @see QuakeSpasm Quake/common.c COM_FileBase
+ */
 export function COM_FileBase(path: string): string {
-  const slash = path.lastIndexOf("/");
-  const dot = path.lastIndexOf(".");
-  const start = slash >= 0 ? slash + 1 : 0;
-  const end = dot > start ? dot : path.length;
-  return path.substring(start, end);
+  let slash = 0;
+  let dot = -1;
+  for (let i = 0; i < path.length; i++) {
+    if (path[i] === "/" || path[i] === "\\") slash = i + 1;
+    if (path[i] === ".") dot = i;
+  }
+  if (dot === -1) dot = path.length;
+  return dot - slash < 2 ? "?model?" : path.substring(slash, dot);
 }
 
 /** Appends `extension` to `path` unless the filename component already contains a `.`. */

@@ -441,7 +441,9 @@ type QcExtensionGate =
   /** when entities carry alpha (PR_Can_Ent_Alpha) */
   | 2
   /** when entities carry scale (PR_Can_Ent_Scale) */
-  | 3;
+  | 3
+  /** while the rerelease's effect bits are translated (PR_Can_EX_EXTENDED_EF) */
+  | 4;
 
 /** One extension checkextension offers */
 interface QcExtension {
@@ -464,11 +466,10 @@ function qcExtension(
 /**
  * The extensions checkextension offers: Quakespasm-Spiked's list, less every
  * name Icaro can't keep the whole promise of (FTEQW's QSG_Extensions gives
- * each name's builtins). Not offered: `FRIK_FILE` (no fopen, fgets, fputs or
- * fclose), `DP_QC_TOKENIZE_CONSOLE` (no argv_start_index or argv_end_index),
- * `EXT_CSQC` (no server side), `DP_SV_ROTATINGBMODEL` (see
- * PF_checkextension), and the names whose builtins, fields or engine features
- * aren't ported.
+ * each name's builtins). Not offered: `DP_QC_TOKENIZE_CONSOLE` (no
+ * argv_start_index or argv_end_index), `EXT_CSQC` (no server side),
+ * `DP_SV_ROTATINGBMODEL` (see PF_checkextension), and the names whose
+ * builtins, fields or engine features aren't ported.
  * @see Quakespasm-Spiked Quake/pr_ext.c qcextensions
  * @see FTEQW engine/common/pr_bgcmd.c QSG_Extensions
  */
@@ -476,6 +477,8 @@ export const pr_qcextensions: readonly QcExtension[] = [
   qcExtension("DP_CON_SET", []),
   qcExtension("DP_CON_SETA", []),
   qcExtension("DP_EF_NOSHADOW", []),
+  qcExtension("DP_EF_BLUE", []),
+  qcExtension("DP_EF_RED", []),
   qcExtension("DP_INPUTBUTTONS", []),
   qcExtension("DP_ENT_ALPHA", [], 2),
   qcExtension("DP_ENT_SCALE", [], 3),
@@ -485,6 +488,7 @@ export const pr_qcextensions: readonly QcExtension[] = [
   qcExtension("DP_QC_CVAR_STRING", [448]),
   qcExtension("DP_QC_CVAR_TYPE", [495]),
   qcExtension("DP_QC_ETOS", [65]),
+  qcExtension("DP_QC_GETSURFACE", [434, 435, 436, 437, 438, 439]),
   qcExtension("DP_QC_MINMAXBOUND", [94, 95, 96], 1),
   qcExtension("DP_QC_MULTIPLETEMPSTRINGS", []),
   qcExtension("DP_QC_RANDOMVEC", [91], 1),
@@ -498,8 +502,20 @@ export const pr_qcextensions: readonly QcExtension[] = [
   qcExtension("DP_QC_TRACETOSS", [64]),
   qcExtension("DP_QC_VECTOANGLES_WITH_ROLL", [51]),
   qcExtension("DP_QC_VECTORVECTORS", [432]),
+  qcExtension("DP_SV_CUSTOMIZEENTITYFORCLIENT", []),
+  qcExtension("DP_SV_DRAWONLYTOCLIENT", []),
+  qcExtension("DP_SV_NODRAWTOCLIENT", []),
   qcExtension("DP_SV_SETCOLOR", [401]),
   qcExtension("DP_SV_SPAWNFUNC_PREFIX", []),
+  // drawn by the scripted particles, once r_particledesc names a config
+  qcExtension("DP_TE_PARTICLERAIN", [409]),
+  qcExtension("DP_TE_PARTICLESNOW", [410]),
+  qcExtension("EX_EXTENDED_EF", [], 4),
+  qcExtension(
+    "FRIK_FILE",
+    [81, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119],
+    1,
+  ),
   qcExtension("FTE_QC_CHECKCOMMAND", [294]),
   qcExtension("FTE_QC_CROSSPRODUCT", []),
   qcExtension("FTE_QC_INFOKEY", [80, 81], 1),
@@ -527,6 +543,8 @@ function PR_ExtensionGateOpen(gate: QcExtensionGate): boolean {
     case 3:
       return qcvm.protocol === PROTOCOL_RMQ ||
         qcvm.protocol === PROTOCOL_ICARO;
+    case 4:
+      return qcvm.brokenEffects;
   }
 }
 
@@ -547,13 +565,20 @@ function PR_ExtensionGateOpen(gate: QcExtensionGate): boolean {
  * where Quakespasm-Spiked says true, because world.ts doesn't clip against
  * a rotated brush model (Quakespasm-Spiked's world.c does), so a mod that
  * trusts it would get rotating doors that collide unrotated.
+ *
+ * Asking for DP_EF_RED or DP_EF_BLUE says the progs means those lights by
+ * bits 128 and 64, so the server stops translating the rerelease's bits.
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_checkextension
  * @see Quakespasm-Spiked Quake/pr_ext.c PR_CanPushRotate
+ * @see Quakespasm-Spiked Quake/pr_ext.c PR_Can_EF_Red_Blue
  */
 export function PF_checkextension(): void {
   const name = G_STRING(OFS_PARM0);
   if (name === "DP_SV_ROTATINGBMODEL") {
     qcvm.rotatingBmodel = true;
+  }
+  if (name === "DP_EF_RED" || name === "DP_EF_BLUE") {
+    qcvm.brokenEffects = false;
   }
   G_FLOAT_SET(OFS_RETURN, PR_OffersExtension(name) ? 1 : 0);
 }

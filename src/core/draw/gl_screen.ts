@@ -74,6 +74,9 @@ import {
 } from "../../platform/vid_state.ts";
 import {
   cl_gun_fovscale,
+  cl_gun_x,
+  cl_gun_y,
+  cl_gun_z,
   r_refdef as _r_refdef,
   r_waterwarp,
 } from "./render.ts";
@@ -686,6 +689,9 @@ export function SCR_Init(): void {
   Cvar_RegisterVariable(scr_usekfont); // 2021 re-release
   Cvar_RegisterVariable(r_waterwarp);
   Cvar_RegisterVariable(cl_gun_fovscale); // Ironwail: SCR_Init
+  Cvar_RegisterVariable(cl_gun_x);
+  Cvar_RegisterVariable(cl_gun_y);
+  Cvar_RegisterVariable(cl_gun_z);
 
   // register our commands
   Cmd_AddCommand("screenshot", SCR_ScreenShot_f);

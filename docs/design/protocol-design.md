@@ -98,8 +98,9 @@ as Hexen II and custom Icaro games.
   - `svc_playerinfo` sends its `PF_*` flags as a short
     (`src/core/server/sv_main.ts`). Bits 0 to 14 are taken, so only
     bit 15 is free (`src/core/common/protocol_defs.ts:167-186`).
-  - `svc_spawnbaseline` has a fixed layout: short entity, short model, short
-    frame, colormap, skin, coords and angles, and alpha
+  - `svc_spawnbaseline2` is sent with a fixed layout: short entity, the three
+    `B_*` bits, short model, short frame, colormap, skin, coords and angles,
+    and alpha
     (`src/core/server/sv_main.ts`). A new entity field can't get a
     baseline without a new layout.
 - **The server never sends fast updates.** No `src/core/server/sv_*` file writes
@@ -441,6 +442,20 @@ string  sounds[]...   then a 0 byte
   `src/core/server/sv_antilag.ts`), so a modified client can pick its rewind
   within that window. The server-to-client stream is revision 4's; the client
   writes the view time only on a revision 6 stream.
+- **Revision 7 gives three signon messages back id's layout.** Revisions 1 to 6
+  widened `svc_spawnbaseline`, `svc_spawnstatic` and `svc_spawnstaticsound` in
+  place, so QuakeC that writes them byte by byte misparsed. Revision 7 reads
+  them as id's (with Icaro's 32-bit coordinates), and the server sends its own
+  as `svc_spawnbaseline2`, `svc_spawnstatic2` and `svc_spawnstaticsound2` (42
+  to 44), always with `B_LARGEMODEL`, `B_LARGEFRAME` and `B_ALPHA`, as
+  QuakeSpasm's new numbers do. Revisions 1 to 6 keep their own table, for
+  demos.
+- **Revision 8 adds particle effects.** `svcdp_precache` (54) numbers an effect
+  name, `svcdp_pointparticles` (60) and `svcdp_pointparticles1` (61) draw one at
+  a point, and `svcdp_trailparticles` (62) is read and not yet drawn, all in
+  QuakeSpasm-Spiked's layouts. The server sends them for QuakeC's
+  `particleeffectnum` and `pointparticles`. The client keeps revision 7's table
+  for demos.
 - **Revision 1 has today's features**, on the new numbers. It includes 32-bit
   coordinates, short model and sound indexes, packet entities, `svc_playerinfo`,
   the SU and SND extension bits, and entity alpha. These are not capabilities.
@@ -489,7 +504,7 @@ Allocated engine escape ids:
 | Id       | Name                    | Capability            | Payload                                                        |
 | -------- | ----------------------- | --------------------- | -------------------------------------------------------------- |
 | `0x0001` | `ICARO_EXT_ENTSCALE`    | `ICAP_OPT_ENTSCALE`   | `[short entnum][byte scale]` pairs, before the packet entities |
-| `0x0002` | `ICARO_EXT_STATICSCALE` | `ICAP_OPT_ENTSCALE`   | `[byte scale]` for the `svc_spawnstatic` just before it        |
+| `0x0002` | `ICARO_EXT_STATICSCALE` | `ICAP_OPT_ENTSCALE`   | `[byte scale]` for the static entity just before it            |
 | `0x0003` | `ICARO_EXT_LERPFINISH`  | `ICAP_OPT_LERPFINISH` | `[short entnum][byte time]` pairs, before the packet entities  |
 
 `ICAP_OPT_ENTSCALE` carries QuakeSpasm's `U_SCALE` and `B_SCALE` (`ENTSCALE_*`
@@ -532,8 +547,8 @@ as 1.
   (101) send an entity as a packet-entity delta from a null state, the way
   `SVFTE_EmitBaseline` does (`fteqw/engine/server/sv_ents.c:1453`). Every field
   added to `PE_*` then has a baseline without a new message. Under 1015 the
-  server stops sending `svc_spawnbaseline` (22) and `svc_spawnstatic` (20). The
-  15, 666 and 999 readers keep them.
+  server stops sending `svc_spawnbaseline2` (42) and `svc_spawnstatic2` (43).
+  The 15, 666 and 999 readers keep them.
 
 Bits on these paths have no lengths, so every one of them is either part of a
 revision or behind a required capability. Rule 4 below says so.

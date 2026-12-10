@@ -515,11 +515,20 @@ function EmitWaterPolysQuake(
           // BuildSurfaceDisplayList's lightmap coordinates: os/ot are the
           // texture's s/t without the vecs[3] offset (gl_warp.ts
           // SubdividePolygon, as in C)
+          // a DECOUPLED_LM face's coordinates come from the position
+          const lm = fa.lmvecs;
+          const step = 1 << fa.lmshift;
+          const ls = lm == null ?
+            os + info.vecs[0][3] :
+            vx * lm[0][0] + vy * lm[0][1] + vz * lm[0][2] + lm[0][3];
+          const lt = lm == null ?
+            ot + info.vecs[1][3] :
+            vx * lm[1][0] + vy * lm[1][1] + vz * lm[1][2] + lm[1][3];
           lmArr.push(
-            (os + info.vecs[0][3] - fa.texturemins[0] +
-              fa.light_s * 16 + 8) / (BLOCK_WIDTH * 16),
-            (ot + info.vecs[1][3] - fa.texturemins[1] +
-              fa.light_t * 16 + 8) / (BLOCK_HEIGHT * 16),
+            (ls - fa.texturemins[0] + fa.light_s * step + step / 2) /
+              (BLOCK_WIDTH * step),
+            (lt - fa.texturemins[1] + fa.light_t * step + step / 2) /
+              (BLOCK_HEIGHT * step),
           );
         }
         vertexCount++;
@@ -801,8 +810,12 @@ export function R_WaterSurfaceGeometry(
   if (info === null) {
     throw new Error("R_WaterSurfaceGeometry: surface without a texinfo");
   }
-  const sOffset = info.vecs[0][3] - surf.texturemins[0] + surf.light_s * 16 + 8;
-  const tOffset = info.vecs[1][3] - surf.texturemins[1] + surf.light_t * 16 + 8;
+  const step = 1 << surf.lmshift;
+  const lm = surf.lmvecs; // a DECOUPLED_LM face's own, from the position
+  const sOffset = info.vecs[0][3] - surf.texturemins[0] +
+    surf.light_s * step + step / 2;
+  const tOffset = info.vecs[1][3] - surf.texturemins[1] +
+    surf.light_t * step + step / 2;
 
   let v = 0; // output vertex
   for (let p: glpoly_t | null = surf.polys; p; p = p.next) {
@@ -837,8 +850,16 @@ export function R_WaterSurfaceGeometry(
         if (lmUvs !== null) {
           // os/ot are the texture's s/t without the vecs[3] offset (gl_warp.ts
           // SubdividePolygon, as in C)
-          lmUvs[v * 2] = (os + sOffset) / (BLOCK_WIDTH * 16);
-          lmUvs[v * 2 + 1] = (ot + tOffset) / (BLOCK_HEIGHT * 16);
+          const ls = lm == null ?
+            os + sOffset :
+            vx * lm[0][0] + vy * lm[0][1] + vz * lm[0][2] + lm[0][3] +
+            surf.light_s * step + step / 2;
+          const lt = lm == null ?
+            ot + tOffset :
+            vx * lm[1][0] + vy * lm[1][1] + vz * lm[1][2] + lm[1][3] +
+            surf.light_t * step + step / 2;
+          lmUvs[v * 2] = ls / (BLOCK_WIDTH * step);
+          lmUvs[v * 2 + 1] = lt / (BLOCK_HEIGHT * step);
         }
         v++;
       }

@@ -274,7 +274,7 @@ Deno.test("the client reads SV_SendServerinfo's versioned hello", async () => {
       );
     }, () => {
       assertEqual(cl.protocol, PROTOCOL_ICARO, "protocol");
-      assertEqual(cl_icaro.revision, 6, "revision");
+      assertEqual(cl_icaro.revision, 8, "revision");
       assertEqual(cl_icaro.game, "quake", "game profile");
       assertEqual(cl_icaro.required.length, 0, "required words");
       assertEqual(cl_icaro.optional.length, 1, "optional words");
@@ -493,6 +493,37 @@ Deno.test("stat 15 is the items outside PROTOCOL_ICARO", () => {
   }
 });
 
+Deno.test("a static entity past 4096 is added, not an error", () => {
+  const numStatics = cl.num_statics;
+  const length = client.cl_static_entities.length;
+  try {
+    cl.num_statics = length;
+    // svc_spawnstatic: model, frame, colormap, skin, then 3 coord/angle pairs
+    withServerBytes(15, [20, 0, 0, 0, 0, ...new Array(9).fill(0)], () => {
+      CL_ParseServerMessage();
+      assertEqual(cl.num_statics, length + 1, "num_statics");
+      assertEqual(client.cl_static_entities.length, length + 1, "grown");
+    });
+  } finally {
+    client.cl_static_entities.length = length;
+    cl.num_statics = numStatics;
+  }
+});
+
+Deno.test("a message without svc_clientdata leaves cl.onground alone", () => {
+  const onground = cl.onground;
+  try {
+    cl.onground = true;
+    withServerMessage(
+      (m) => MSG_WriteByte(m, 1), // svc_nop
+      () => CL_ParseServerMessage(),
+    );
+    assertEqual(cl.onground, true, "onground");
+  } finally {
+    cl.onground = onground;
+  }
+});
+
 Deno.test("protocol 15 reads Nehahra's U_TRANS floats as the entity's alpha", () => {
   const signon = cls.signon;
   const floats = (
@@ -619,10 +650,10 @@ function expectServerinfoError(write, prefix, check = () => {}) {
 }
 
 Deno.test("the versioned hello refuses a revision or game profile it can't read", () => {
-  for (const revision of [0, 7, -1]) {
+  for (const revision of [0, 9, -1]) {
     expectServerinfoError(
       (m) => writeHello(m, revision, "quake", [], []),
-      "Server uses Icaro revision " + revision + ", not 6. Update the client.",
+      "Server uses Icaro revision " + revision + ", not 8. Update the client.",
     );
   }
   expectServerinfoError(
@@ -732,13 +763,14 @@ function serverCorpus(fuzz, protocol, flags, defs) {
     fuzz.FZ_Bytes((m) => fields.flat().forEach((field) => field(m)));
   const svc = (name, ...fields) => command(byte(defs[name]), ...fields);
 
-  // model and frame are shorts, with an alpha byte, in Icaro's baseline
-  const baseline = icaro ?
-    [short(1), short(0), byte(0), byte(0)] :
-    [byte(1), byte(0), byte(0), byte(0)];
+  const baseline = [byte(1), byte(0), byte(0), byte(0)];
   for (let i = 0; i < 3; i++) baseline.push(coord, angle);
-  if (icaro) baseline.push(byte(255));
-  const soundNum = (v) => icaro ? short(v) : byte(v);
+  // Icaro's server sets B_LARGEMODEL, B_LARGEFRAME and B_ALPHA in its *2
+  // messages
+  const bits = byte(icaro ? 7 : 0);
+  const baseline2 = icaro ?
+    [short(1), short(0), ...baseline.slice(2), byte(255)] :
+    baseline;
 
   const commands = [
     svc("svc_nop"),
@@ -771,7 +803,7 @@ function serverCorpus(fuzz, protocol, flags, defs) {
     ),
     svc("svc_spawnbaseline", short(5), baseline),
     svc("svc_spawnstatic", baseline),
-    svc("svc_spawnstaticsound", coord3, soundNum(1), byte(255), byte(64)),
+    svc("svc_spawnstaticsound", coord3, byte(1), byte(255), byte(64)),
     svc("svc_cdtrack", byte(2), byte(2)),
     svc("svc_intermission"),
     svc("svc_finale", text("fuzz")),
@@ -792,11 +824,14 @@ function serverCorpus(fuzz, protocol, flags, defs) {
       svc("svc_skybox", text("fuzz")),
       svc("svc_bf"),
       svc("svc_fog", byte(20), byte(80), byte(80), byte(80), short(100)),
-      svc("svc_spawnbaseline2", short(6), byte(0), baseline),
-      svc("svc_spawnstatic2", byte(0), baseline),
-      svc("svc_spawnstaticsound2", coord3, short(1), byte(255), byte(64)),
     );
   }
+  // every protocol reads the *2 messages
+  commands.push(
+    svc("svc_spawnbaseline2", short(6), bits, baseline2),
+    svc("svc_spawnstatic2", bits, baseline2),
+    svc("svc_spawnstaticsound2", coord3, short(1), byte(255), byte(64)),
+  );
   if (icaro) {
     commands.push(
       svc("svc_serversequence", long(9)),

@@ -1,12 +1,14 @@
 // Origin: WinQuake/cl_parse.c; QW/client/cl_ents.c; QuakeSpasm Quake/cl_parse.c; Ironwail Quake/cl_parse.c; Quakespasm-Spiked Quake/cl_parse.c
 // parse a message received from the server
 
+import { PScript_PrecacheEffect, PScript_RunEffect } from "./part_script.ts";
+import { MAX_PARTICLETYPES } from "../common/engine_defs.ts";
 import { CL_LerpAddSnapshot } from "./cl_lerp.ts";
 import {
   ENTALPHA_DEFAULT,
   ENTALPHA_ENCODE,
   entity_state_t,
-  type entity_t,
+  entity_t,
   ENTSCALE_DEFAULT,
   MAX_CL_STATS,
   MAX_EDICTS,
@@ -85,6 +87,7 @@ import {
   ICAP_OPT_ENTSCALE,
   ICAP_OPT_LERPFINISH,
   ICAP_REQUIRED_KNOWN,
+  ICARO_BASELINE_BITS,
   ICARO_EXT_ENTSCALE,
   ICARO_EXT_LERPFINISH,
   ICARO_EXT_STATICSCALE,
@@ -245,7 +248,6 @@ import {
   cl_lightstyle,
   cl_static_entities,
   cls,
-  MAX_STATIC_ENTITIES,
   scoreboard_t,
   SIGNONS,
 } from "./client.ts";
@@ -1604,9 +1606,6 @@ const VERSION_FITZ = 2;
 /** PROTOCOL_ICARO's wide layouts (protocol.ts). Not in C. */
 const VERSION_ICARO = 3;
 
-/** PROTOCOL_ICARO's baselines: Fitz's B_* fields, always present, no byte */
-const B_ICARO = B_LARGEMODEL | B_LARGEFRAME | B_ALPHA;
-
 /**
  * Ironwail added the version argument. Version 2 (FitzQuake) starts with a
  * byte of B_* bits; PROTOCOL_ICARO always has a short model index and frame
@@ -1619,7 +1618,7 @@ export function CL_ParseBaseline(ent: entity_t, version: number): void {
   if (version === VERSION_FITZ) {
     bits = MSG_ReadByte();
   } else if (version === VERSION_ICARO) {
-    bits = B_ICARO;
+    bits = ICARO_BASELINE_BITS; // revisions 0 to 6 send no byte
   }
   ent.baseline.modelindex = (bits & B_LARGEMODEL) !== 0 ?
     (MSG_ReadShort() & 0xFFFF) :
@@ -2038,10 +2037,10 @@ export function CL_NewTranslation(slot: number): void {
 }
 
 export function CL_ParseStatic(version: number): void { // Ironwail added the argument
+  // No cap: QuakeSpasm-Spiked and FTEQW grow the list (cl_parse.c
+  // CL_ParseStatic), where id's and Ironwail's stop at MAX_STATIC_ENTITIES
   const i = cl.num_statics;
-  if (i >= MAX_STATIC_ENTITIES) {
-    Host_Error("Too many static entities");
-  }
+  if (i === cl_static_entities.length) cl_static_entities.push(new entity_t());
   const ent = cl_static_entities[i];
   cl.num_statics++;
   CL_ParseBaseline(ent, version);
@@ -2832,8 +2831,7 @@ function CL_Parse_svcdp_hidepic(_cmd: number) {
 
 // A precache sent during a level, as QuakeSpasm-Spiked's server and its
 // mid-map demos do (cl_parse.c CL_ParsePrecache). Deviation: QSS refuses it
-// without its protocol extensions, which no Icaro stream negotiates. There
-// are no scripted particles here, so particle names are dropped.
+// without its protocol extensions, which no Icaro stream negotiates.
 function CL_Parse_svcdp_precache(_cmd: number) {
   const code = MSG_ReadShort() & 0xffff;
   const index = code & 0x3fff;
@@ -2842,21 +2840,42 @@ function CL_Parse_svcdp_precache(_cmd: number) {
   if (index === 0) return;
   if (kind === 0 && index < MAX_MODELS) {
     cl.model_precache[index] = Mod_ForName(name, false);
+  } else if (kind === 1 && index < MAX_PARTICLETYPES) {
+    cl.particle_precache[index] = name.toLowerCase();
+    PScript_PrecacheEffect(name);
   } else if (kind === 2 && index < MAX_SOUNDS) {
     cl.sound_precache[index] = S_PrecacheSound(name);
   }
 }
 
-// DarkPlaces' scripted particle effects: read, not drawn (QuakeSpasm-Spiked
-// cl_parse.c CL_ParseParticles)
+const _effectOrg = new Float32Array(3);
+const _effectVel = new Float32Array(3);
+
+// A scripted particle effect at a point (QuakeSpasm-Spiked cl_parse.c
+// CL_ParseParticles)
 function CL_Parse_svcdp_pointparticles(cmd: number) {
-  MSG_ReadShort(); // effect
-  for (let i = 0; i < 3; i++) MSG_ReadCoord(); // origin
-  if (cmd === svcdp_pointparticles1) return;
-  for (let i = 0; i < 3; i++) MSG_ReadCoord(); // velocity
-  MSG_ReadShort(); // count
+  const effect = MSG_ReadShort();
+  for (let i = 0; i < 3; i++) _effectOrg[i] = MSG_ReadCoord();
+  let count = 1;
+  if (cmd === svcdp_pointparticles1) {
+    _effectVel.fill(0);
+  } else {
+    for (let i = 0; i < 3; i++) _effectVel[i] = MSG_ReadCoord();
+    count = MSG_ReadShort();
+  }
+  const name = cl.particle_precache[effect];
+  if (name === undefined || name === "") return;
+  PScript_RunEffect(
+    cl.worldmodel,
+    name,
+    _effectOrg,
+    _effectVel,
+    count,
+    cl.time,
+  );
 }
 
+// trails are read, not drawn
 function CL_Parse_svcdp_trailparticles(_cmd: number) {
   MSG_ReadShort(); // entity
   MSG_ReadShort(); // effect
@@ -3029,12 +3048,19 @@ const cl_reader_rmq: cl_reader_t = {
   handlers: cl_handlers_fitz,
 };
 
-/** PROTOCOL_ICARO's wide layouts (protocol.ts), in every revision */
+/** What every PROTOCOL_ICARO revision reads (protocol.ts) */
 function CL_IcaroHandlers(): [number, svc_handler_t][] {
   return [
     ...CL_SharedHandlers(),
     [svc_updatestat, CL_Parse_svc_updatestat_icaro],
     [svc_clientdata, CL_Parse_svc_clientdata_icaro],
+  ];
+}
+
+/** Revisions 0 to 6: three of id's signon messages, widened in place */
+function CL_IcaroWideHandlers(): [number, svc_handler_t][] {
+  return [
+    ...CL_IcaroHandlers(),
     [svc_spawnbaseline, CL_Parse_svc_spawnbaseline_icaro],
     [svc_spawnstatic, CL_Parse_svc_spawnstatic_icaro],
     [svc_spawnstaticsound, CL_Parse_svc_spawnstaticsound_icaro],
@@ -3052,7 +3078,7 @@ const cl_reader_icaro_rev0: cl_reader_t = {
   revision: 0,
   setmodes: CL_SetCoordModesIcaro,
   handlers: CL_BuildHandlers([
-    ...CL_IcaroHandlers(),
+    ...CL_IcaroWideHandlers(),
     [svc_playerinfo_rev0, CL_Parse_svc_playerinfo],
     [svc_packetentities_rev0, CL_Parse_svc_packetentities],
     [svc_deltapacketentities_rev0, CL_Parse_svc_deltapacketentities],
@@ -3061,17 +3087,11 @@ const cl_reader_icaro_rev0: cl_reader_t = {
 };
 
 /**
- * PROTOCOL_ICARO revisions 1 to 4 (4 is the one the server sends): Icaro's
- * svcs in the engine layer (96 to 127, protocol.ts), with the svc_icaro_ext escape. The
- * server never sends fast updates, so 128 to 255 are illegible
- * (docs/design/protocol-design.md, "Two layers").
+ * Icaro's svcs in the engine layer (96 to 127, protocol.ts), with the
+ * svc_icaro_ext escape, from revision 1 on
  */
-const cl_reader_icaro: cl_reader_t = {
-  protocol: PROTOCOL_ICARO,
-  revision: 4,
-  setmodes: CL_SetCoordModesIcaro,
-  handlers: CL_BuildHandlers([
-    ...CL_IcaroHandlers(),
+function CL_IcaroEngineHandlers(): [number, svc_handler_t][] {
+  return [
     [svc_version, CL_Parse_svc_version_icaro],
     [svc_playerinfo, CL_Parse_svc_playerinfo],
     [svc_packetentities, CL_Parse_svc_packetentities],
@@ -3080,6 +3100,60 @@ const cl_reader_icaro: cl_reader_t = {
     [svc_moveack, CL_Parse_svc_moveack],
     [svc_chokecount, CL_Parse_svc_chokecount],
     [svc_icaro_ext, CL_Parse_svc_icaro_ext],
+  ];
+}
+
+/**
+ * PROTOCOL_ICARO revisions 1 to 6, for demos. The server never sends fast
+ * updates, so 128 to 255 are illegible (docs/design/protocol-design.md, "Two
+ * layers").
+ */
+const cl_reader_icaro_wide: cl_reader_t = {
+  protocol: PROTOCOL_ICARO,
+  revision: 6,
+  setmodes: CL_SetCoordModesIcaro,
+  handlers: CL_BuildHandlers([
+    ...CL_IcaroWideHandlers(),
+    ...CL_IcaroEngineHandlers(),
+  ], CL_ParseIllegible),
+};
+
+/**
+ * Revision 7 on: id's layouts under their own numbers, for QuakeC that writes
+ * them, and FitzQuake's *2 messages for the wide fields
+ */
+function CL_IcaroIdHandlers(): [number, svc_handler_t][] {
+  return [
+    ...CL_IcaroHandlers(),
+    [svc_spawnbaseline, CL_Parse_svc_spawnbaseline],
+    [svc_spawnstatic, CL_Parse_svc_spawnstatic],
+    [svc_spawnstaticsound, CL_Parse_svc_spawnstaticsound],
+    [svc_spawnbaseline2, CL_Parse_svc_spawnbaseline2],
+    [svc_spawnstatic2, CL_Parse_svc_spawnstatic2],
+    [svc_spawnstaticsound2, CL_Parse_svc_spawnstaticsound2],
+    ...CL_IcaroEngineHandlers(),
+  ];
+}
+
+/** PROTOCOL_ICARO revision 7, for demos */
+const cl_reader_icaro_v7: cl_reader_t = {
+  protocol: PROTOCOL_ICARO,
+  revision: 7,
+  setmodes: CL_SetCoordModesIcaro,
+  handlers: CL_BuildHandlers(CL_IcaroIdHandlers(), CL_ParseIllegible),
+};
+
+/** Revision 8, the one the server sends: 7 with the particle effect messages */
+const cl_reader_icaro: cl_reader_t = {
+  protocol: PROTOCOL_ICARO,
+  revision: 8,
+  setmodes: CL_SetCoordModesIcaro,
+  handlers: CL_BuildHandlers([
+    ...CL_IcaroIdHandlers(),
+    [svcdp_precache, CL_Parse_svcdp_precache],
+    [svcdp_pointparticles, CL_Parse_svcdp_pointparticles],
+    [svcdp_pointparticles1, CL_Parse_svcdp_pointparticles],
+    [svcdp_trailparticles, CL_Parse_svcdp_trailparticles],
   ], CL_ParseIllegible),
 };
 
@@ -3110,9 +3184,15 @@ function CL_FindReader(
       if (revision === 0) {
         return cl_reader_icaro_rev0;
       }
-      // demos use revisions 1 to 3: 4 only adds to them, and 5 and 6
+      // demos use revisions 1 to 6: 4 only adds to 1 to 3, and 5 and 6
       // change only clc_move
-      return revision >= 1 && revision <= 6 ? cl_reader_icaro : null;
+      if (revision === ICARO_REVISION) {
+        return cl_reader_icaro;
+      }
+      if (revision === 7) {
+        return cl_reader_icaro_v7;
+      }
+      return revision >= 1 && revision <= 6 ? cl_reader_icaro_wide : null;
     default:
       return null;
   }
@@ -3182,7 +3262,8 @@ export function CL_ParseServerMessage(): void {
     Con_Printf("------------------\n");
   }
 
-  cl.onground = false; // unless the server says otherwise
+  // cl.onground stays as the last svc_clientdata left it. id cleared it here;
+  // QuakeSpasm and Ironwail (CL_ParseServerMessage) don't.
   cl_moveack = -1;
 
   // parse the message

@@ -1,10 +1,15 @@
 // 6d: the 2021 rerelease's EF_QUADLIGHT, EF_PENTALIGHT and EF_CANDLELIGHT
-// (16, 32, 64). Ironwail's PR_FindSupportedEffects turns them on only for a
-// progs that defines them, the server masks them out of the effects byte
-// otherwise, and the client gives quad and pent coloured dlights.
+// (16, 32, 64) and the coloured effect lights. The server sends the
+// rerelease's quad and pent as EF_BLUE and EF_RED (Quakespasm-Spiked), masks
+// bits 16 and 32 for any other progs (Ironwail), and the client lights 64 blue
+// and 128 red.
 
 import { assert } from "../../support/assert.js";
-import { EF_DIMLIGHT } from "../../../src/core/model/mod_types.ts";
+import {
+  EF_BLUE,
+  EF_DIMLIGHT,
+  EF_RED,
+} from "../../../src/core/model/mod_types.ts";
 import { sizebuf_t } from "../../../src/core/common/common.ts";
 import {
   ddef_t,
@@ -38,9 +43,10 @@ import { server_context } from "../../../src/core/host/server_context.ts";
 
 // Bootstrap the client renderer graph in its established safe import order.
 await import("../../../src/render/gl_rsurf.ts");
-const { CL_AllocDlight, CL_QexEffectLights, CL_RelinkEntities } = await import(
-  "../../../src/core/client/cl_main.ts"
-);
+const { CL_AllocDlight, CL_ColorEffectLights, CL_RelinkEntities } =
+  await import(
+    "../../../src/core/client/cl_main.ts"
+  );
 const { cl, cls, cl_dlights } = await import(
   "../../../src/core/client/client.ts"
 );
@@ -52,6 +58,39 @@ const {
 } = await import("../../../src/core/client/cl_pred.ts");
 
 const QEX_BITS = EF_QEX_QUADLIGHT | EF_QEX_PENTALIGHT | EF_QEX_CANDLELIGHT;
+
+// what another progs loses: 64 is EF_BLUE there
+const STRIPPED_BITS = EF_QEX_QUADLIGHT | EF_QEX_PENTALIGHT;
+
+// what the server does with a progs' bits: [ label, translate, mask, sent ]
+const WIRE_CASES = [
+  [
+    "rerelease progs",
+    true,
+    -1,
+    [
+      [EF_DIMLIGHT | QEX_BITS, EF_DIMLIGHT | EF_BLUE | EF_RED],
+      [EF_QEX_QUADLIGHT, EF_BLUE],
+      [EF_QEX_PENTALIGHT, EF_RED],
+    ],
+  ],
+  [
+    "other progs",
+    false,
+    -1 & ~STRIPPED_BITS,
+    [
+      [EF_DIMLIGHT | QEX_BITS, EF_DIMLIGHT | EF_BLUE],
+      [EF_DIMLIGHT | EF_BLUE | EF_RED, EF_DIMLIGHT | EF_BLUE | EF_RED],
+      [EF_DIMLIGHT | EF_QEX_PENTALIGHT, EF_DIMLIGHT],
+    ],
+  ],
+  [
+    "rerelease progs that asked for DP_EF_RED",
+    false,
+    -1,
+    [[EF_DIMLIGHT | QEX_BITS, EF_DIMLIGHT | QEX_BITS]],
+  ],
+];
 
 function makeMsg(size) {
   const msg = new sizebuf_t();
@@ -120,23 +159,25 @@ Deno.test("PR_FindSupportedEffects enables the 2021 light bits only for a progs 
 
   for (const [label, defs, isqex] of cases) {
     const mask = withGlobals(defs, PR_FindSupportedEffects);
-    const expected = isqex ? -1 : -1 & ~QEX_BITS;
+    const expected = isqex ? -1 : -1 & ~STRIPPED_BITS;
     assert(mask === expected, `${label}: mask ${mask}, expected ${expected}`);
   }
 });
 
 // Save and restore what the server tests change
-function withServer(mask, fn) {
+function withServer(mask, translate, fn) {
   const saved = Object.assign({}, sv);
   const old = {
     progsSV: server_context.sv,
     clients: svs.clients,
     maxclients: svs.maxclients,
     mask: qcvm.pr_effects_mask,
+    broken: qcvm.brokenEffects,
     strings: qcvm.pr_strings_data,
   };
   try {
     qcvm.pr_effects_mask = mask;
+    qcvm.brokenEffects = translate;
     // v.model = 0 must name a model: give offset 0 a one-letter string
     PR_SetStringsData(new Uint8Array([0x61, 0]));
     return fn();
@@ -146,123 +187,123 @@ function withServer(mask, fn) {
     svs.clients = old.clients;
     svs.maxclients = old.maxclients;
     qcvm.pr_effects_mask = old.mask;
+    qcvm.brokenEffects = old.broken;
     PR_SetStringsData(old.strings);
   }
 }
 
-Deno.test("SV_WriteEntitiesToClient masks the effects with PR_FindSupportedEffects", () => {
-  for (
-    const [mask, expected] of [[-1, EF_DIMLIGHT | QEX_BITS], [
-      -1 & ~QEX_BITS,
-      EF_DIMLIGHT,
-    ]]
-  ) {
-    withServer(mask, () => {
-      const edicts = PR_AllocEdicts(8, 105);
-      server_context.sv = { max_edicts: 8, num_edicts: 8, edicts };
-      sv.num_edicts = 4;
-      sv.model_precache = ["", "maps/x.bsp", "progs/a.mdl"];
-      svs.maxclients = 1;
+Deno.test("SV_WriteEntitiesToClient translates the rerelease's effect bits, or masks them", () => {
+  for (const [label, translate, mask, cases] of WIRE_CASES) {
+    for (const [qc, wire] of cases) {
+      withServer(mask, translate, () => {
+        const edicts = PR_AllocEdicts(8, 105);
+        server_context.sv = { max_edicts: 8, num_edicts: 8, edicts };
+        sv.num_edicts = 4;
+        sv.model_precache = ["", "maps/x.bsp", "progs/a.mdl"];
+        svs.maxclients = 1;
 
-      // 2 is visible with lights; 3 is invisible with only 2021 bits
-      for (const e of [2, 3]) {
-        edicts[e].v.modelindex = 2;
-        edicts[e].v.model = 0;
-        edicts[e].num_leafs = 1;
-        edicts[e].leafnums[0] = 0;
+        // 2 is visible with lights; 3 is invisible with only the candle bit
+        for (const e of [2, 3]) {
+          edicts[e].v.modelindex = 2;
+          edicts[e].v.model = 0;
+          edicts[e].num_leafs = 1;
+          edicts[e].leafnums[0] = 0;
+        }
+
+        edicts[2].v.effects = qc;
+        edicts[3].v.effects = EF_QEX_CANDLELIGHT;
+        edicts[3].alpha = ENTALPHA_ZERO;
+
+        const client = new client_t();
+        SV_WriteEntitiesToClient(
+          client,
+          edicts[1],
+          new Uint8Array([1]),
+          makeMsg(1024),
+        );
+        const pack = client.frames[0].entities;
+        const sent = [];
+        for (let i = 0; i < pack.num_entities; i++) {
+          sent.push(pack.state(i).number);
+        }
+
+        assert(
+          pack.state(0).number === 2 && pack.state(0).effects === wire,
+          `${label}, ${qc}: effects ${pack.state(0).effects}, not ${wire}`,
+        );
+        assert(
+          sent.includes(3) === !translate,
+          `${label}: sent ${sent} with an invisible candle entity`,
+        );
+      });
+    }
+  }
+});
+
+Deno.test("SV_WritePlayersToClient translates the rerelease's effect bits, or masks them", () => {
+  // The other player's effects byte is written only when a bit survives
+  // (PF_EFFECTS), and ends the message here (no skin or weaponframe).
+  const write = (effects) => {
+    const edicts = PR_AllocEdicts(4, 105);
+    sv.model_precache = ["", "progs/player.mdl"];
+    sv.time = 1;
+    svs.maxclients = 2;
+    svs.clients = [];
+    for (let i = 0; i < 2; i++) {
+      edicts[i + 1].v.modelindex = 1;
+      edicts[i + 1].v.health = 100;
+      edicts[i + 1].num_leafs = 1;
+      edicts[i + 1].leafnums[0] = 0;
+      svs.clients.push({
+        active: true,
+        spawned: true,
+        edict: edicts[i + 1],
+        localtime: 0,
+        lastcmd: {
+          forwardmove: 0,
+          sidemove: 0,
+          upmove: 0,
+          angles: [0, 0, 0],
+        },
+      });
+    }
+
+    edicts[2].v.effects = effects;
+    const msg = makeMsg(1024);
+    SV_WritePlayersToClient(
+      svs.clients[0],
+      edicts[1],
+      new Uint8Array([1]),
+      msg,
+    );
+    return msg;
+  };
+
+  for (const [label, translate, mask, cases] of WIRE_CASES) {
+    withServer(mask, translate, () => {
+      const none = write(0).cursize;
+      for (const [qc, wire] of cases) {
+        const msg = write(qc);
+        assert(
+          msg.cursize === none + 1 && msg.data[msg.cursize - 1] === wire,
+          `${label}, ${qc}: byte ${msg.data[msg.cursize - 1]}, not ${wire}`,
+        );
       }
-
-      edicts[2].v.effects = EF_DIMLIGHT | QEX_BITS;
-      edicts[3].v.effects = EF_QEX_QUADLIGHT;
-      edicts[3].alpha = ENTALPHA_ZERO;
-
-      const client = new client_t();
-      SV_WriteEntitiesToClient(
-        client,
-        edicts[1],
-        new Uint8Array([1]),
-        makeMsg(1024),
-      );
-      const pack = client.frames[0].entities;
-      const sent = [];
-      for (let i = 0; i < pack.num_entities; i++) {
-        sent.push(pack.state(i).number);
-      }
-
-      assert(
-        pack.state(0).number === 2 && pack.state(0).effects === expected,
-        `mask ${mask}: effects ${pack.state(0).effects}, expected ${expected}`,
-      );
-      const sendsInvisible = mask === -1;
-      assert(
-        sent.includes(3) === sendsInvisible,
-        `mask ${mask}: sent ${sent}, invisible quad entity ${
-          sendsInvisible ? "should" : "should not"
-        } be sent`,
-      );
     });
   }
 });
 
-Deno.test("SV_WritePlayersToClient masks the effects with PR_FindSupportedEffects", () => {
-  // The other player's effects byte is written only when a bit survives the
-  // mask (PF_EFFECTS), so the message is one byte shorter without it.
-  const sizes = {};
-  for (
-    const [mask, effects] of [[-1, 0], [-1, EF_QEX_QUADLIGHT], [
-      -1 & ~QEX_BITS,
-      EF_QEX_QUADLIGHT,
-    ]]
-  ) {
-    withServer(mask, () => {
-      const edicts = PR_AllocEdicts(4, 105);
-      sv.model_precache = ["", "progs/player.mdl"];
-      sv.time = 1;
-      svs.maxclients = 2;
-      svs.clients = [];
-      for (let i = 0; i < 2; i++) {
-        edicts[i + 1].v.modelindex = 1;
-        edicts[i + 1].v.health = 100;
-        edicts[i + 1].num_leafs = 1;
-        edicts[i + 1].leafnums[0] = 0;
-        svs.clients.push({
-          active: true,
-          spawned: true,
-          edict: edicts[i + 1],
-          localtime: 0,
-          lastcmd: {
-            forwardmove: 0,
-            sidemove: 0,
-            upmove: 0,
-            angles: [0, 0, 0],
-          },
-        });
-      }
-
-      edicts[2].v.effects = effects;
-      const msg = makeMsg(1024);
-      SV_WritePlayersToClient(
-        svs.clients[0],
-        edicts[1],
-        new Uint8Array([1]),
-        msg,
-      );
-      sizes[`${mask}/${effects}`] = msg.cursize;
-    });
+Deno.test("PR_FindSupportedEffects keeps every bit for a progs that is the rerelease's by name", () => {
+  const old = qcvm.qexProgs;
+  try {
+    qcvm.qexProgs = true;
+    assert(withGlobals([], PR_FindSupportedEffects) === -1, "mask");
+  } finally {
+    qcvm.qexProgs = old;
   }
-
-  const none = sizes[`-1/0`];
-  assert(
-    sizes[`-1/${EF_QEX_QUADLIGHT}`] === none + 1,
-    `rerelease progs: ${JSON.stringify(sizes)}`,
-  );
-  assert(
-    sizes[`${-1 & ~QEX_BITS}/${EF_QEX_QUADLIGHT}`] === none,
-    `other progs: ${JSON.stringify(sizes)}`,
-  );
 });
 
-Deno.test("CL_QexEffectLights gives quad a blue and pent a red dlight, and none for candle", () => {
+Deno.test("CL_ColorEffectLights lights 64 blue, 128 red, and both as one light", () => {
   const oldTime = cl.time;
   const saved = cl_dlights.map((dl) => ({ key: dl.key, die: dl.die }));
   try {
@@ -273,9 +314,52 @@ Deno.test("CL_QexEffectLights gives quad a blue and pent a red dlight, and none 
     }
 
     const origin = new Float32Array([1, 2, 3]);
-    CL_QexEffectLights(EF_QEX_QUADLIGHT, 5, origin);
-    CL_QexEffectLights(EF_QEX_PENTALIGHT, 6, origin);
-    CL_QexEffectLights(EF_QEX_CANDLELIGHT, 7, origin);
+    const cases = [
+      [5, EF_BLUE, [0, 0, 1]],
+      [6, EF_RED, [1, 0, 0]],
+      [7, EF_BLUE | EF_RED | EF_DIMLIGHT, [1, 0, 1]],
+    ];
+    for (const [key, effects, color] of cases) {
+      // the dim light that EF_DIMLIGHT took first
+      if (effects & EF_DIMLIGHT) CL_AllocDlight(key).die = cl.time + 0.001;
+      CL_ColorEffectLights(effects, key, origin);
+      const lights = cl_dlights.filter((l) =>
+        l.key === key && l.die >= cl.time
+      );
+      assert(lights.length === 1, `key ${key}: ${lights.length} lights`);
+      const dl = lights[0];
+      assert(
+        dl.color.every((c, i) => c === color[i]),
+        `key ${key}: color ${dl.color}`,
+      );
+      assert(
+        dl.radius >= 200 && dl.radius < 232 && dl.origin[2] === 3,
+        `key ${key}: radius ${dl.radius}, origin ${dl.origin}`,
+      );
+    }
+  } finally {
+    cl.time = oldTime;
+    saved.forEach((d, i) => {
+      cl_dlights[i].key = d.key;
+      cl_dlights[i].die = d.die;
+      cl_dlights[i].color.fill(1);
+    });
+  }
+});
+
+Deno.test("CL_ColorEffectLights gives bits 16 and 32 Ironwail's quad and pent colours", () => {
+  const oldTime = cl.time;
+  const saved = cl_dlights.map((dl) => ({ key: dl.key, die: dl.die }));
+  try {
+    cl.time = 10;
+    for (const dl of cl_dlights) {
+      dl.key = 0;
+      dl.die = 0;
+    }
+
+    const origin = new Float32Array([1, 2, 3]);
+    CL_ColorEffectLights(EF_QEX_QUADLIGHT, 5, origin);
+    CL_ColorEffectLights(EF_QEX_PENTALIGHT, 6, origin);
 
     const lights = cl_dlights.filter((dl) => dl.die >= cl.time);
     assert(lights.length === 2, `expected 2 dlights, got ${lights.length}`);
