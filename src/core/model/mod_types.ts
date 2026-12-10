@@ -103,6 +103,12 @@ export const MAX_LBM_HEIGHT: number = 480;
 /** Sprite model (`.spr`) format version number. */
 export const SPRITE_VERSION: number = 1;
 
+/**
+ * A 32-bit sprite's version: frames hold RGBA texels.
+ * @see Quakespasm-Spiked Quake/gl_model.c Mod_LoadSpriteModel
+ */
+export const SPRITE32_VERSION: number = 32;
+
 /** Sprite billboard facing the view plane while staying vertically upright. */
 export const SPR_VP_PARALLEL_UPRIGHT = 0 as const;
 

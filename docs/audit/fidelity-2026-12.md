@@ -718,7 +718,7 @@ relative to `Quake/` and FTE paths to `engine/`.
   five arguments). Inferred.
 - **Size:** S.
 
-#### N11. 32-bit sprites are a fatal error
+#### N11. 32-bit sprites are a fatal error **Fixed (#818)**
 
 - **Area:** Model. **Kind:** extension (QuakeSpasm and Ironwail lack it).
 - **`src/`:** `src/core/model/mod_sprite.ts` `Mod_LoadSpriteModel`:
