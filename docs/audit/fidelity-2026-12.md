@@ -156,7 +156,7 @@ regressions.
   protocol instead of choosing the reader by protocol.
 - **Size:** S. **Confidence:** read.
 
-### B4. Alias models past QuakeSpasm's limits stop the game; Ironwail loads them
+### B4. Alias models past QuakeSpasm's limits stop the game; Ironwail loads them **Fixed (#813)**
 
 - **Where:** Model. `src/core/model/mod_alias.ts` `Mod_LoadAliasModel`;
   limits in `src/core/model/mod_types.ts`. Reference: Ironwail
