@@ -61,6 +61,11 @@ export interface HostHiddenPort {
   msgWriteString: (sb: SizeBufLike, s: string | null | undefined) => void;
   svcPrint: number;
   svs: HostHiddenServerLike | null;
+  /**
+   * The room's server runs in a Worker (server_worker_link.ts): its joiners
+   * are told there, and `svs` has none
+   */
+  tellJoiners: ((msg: string) => void) | null;
   dynresResetTiming: (st: DynResStateLike) => void;
   dynresState: DynResStateLike;
   dynresSteps: readonly number[];
@@ -74,6 +79,7 @@ export const host_hidden_port: HostHiddenPort = {
   msgWriteString: (_sb: SizeBufLike, _s: string | null | undefined) => {},
   svcPrint: 8,
   svs: null,
+  tellJoiners: null,
   dynresResetTiming: (_st: DynResStateLike) => {},
   dynresState: {
     level: 0,

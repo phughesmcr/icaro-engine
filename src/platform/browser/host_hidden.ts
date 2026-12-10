@@ -24,6 +24,11 @@
 // a row have come on time. The clamp is as in C, and single player and joiners
 // have no ticker.
 //
+// A room whose server runs in the server Worker (server_worker_link.ts) keeps
+// its own clock there; the ticker still runs the page's frames, which the
+// host's own client needs to read what the server sends it, and the notices
+// to the joiners are sent there (host_hidden_port.tellJoiners).
+//
 // Phones freeze a hidden page, Workers and all, so nothing here keeps a room
 // alive on a locked phone. For those this module holds a Screen Wake Lock
 // while hosting (so the screen doesn't lock by itself), warns the host when
@@ -96,6 +101,14 @@ export const HOSTHIDDEN_WAKE_REASON = "host";
 export const HOSTHIDDEN_WARNING =
   "Keep this tab in front and the screen on while you host: in the " +
   "background the game slows or stops for everyone, and a phone stops it " +
+  "when the screen locks.\n";
+
+/**
+ * The warning when the room's server runs in a Worker, whose clock keeps
+ * going in a background tab: only a locked phone stops it.
+ */
+export const HOSTHIDDEN_WORKER_WARNING =
+  "Keep the screen on while you host: a phone stops the game for everyone " +
   "when the screen locks.\n";
 
 /** What the joiners are told when the host's tab is hidden. */
@@ -301,7 +314,13 @@ export function HostHidden_SetHosting(on: boolean): void {
   if (on === true) {
     Object.assign(hosthidden_stall, HostStall_New(performance.now()));
     WakeLock_Hold(HOSTHIDDEN_WAKE_REASON);
-    conPrintf("%s", HOSTHIDDEN_WARNING);
+    // tellJoiners is set while the server runs in a Worker
+    conPrintf(
+      "%s",
+      host_hidden_port.tellJoiners !== null ?
+        HOSTHIDDEN_WORKER_WARNING :
+        HOSTHIDDEN_WARNING,
+    );
     // The room was listed after the tab was hidden: count the time away
     // from now, so the return is reported as for a hide while hosting
     if (hosthidden_hidden === true) {
@@ -360,9 +379,14 @@ export function HostHidden_SetHidden(hidden: boolean): void {
 /**
  * svc_print msg to every spawned remote client, as SV_BroadcastPrintf does
  * but without the host's own player (the loopback connection, driver 0),
- * which gets HostHidden_ReturnMessage instead. Returns how many were told.
+ * which gets HostHidden_ReturnMessage instead. Returns how many were told:
+ * 0 when the server runs in a Worker, which tells them itself.
  */
 export function HostHidden_TellJoiners(msg: string): number {
+  if (host_hidden_port.tellJoiners !== null) {
+    host_hidden_port.tellJoiners(msg);
+    return 0;
+  }
   let told = 0;
   const svs = host_hidden_port.svs;
   if (svs === null || svs.clients.length === 0) return 0;

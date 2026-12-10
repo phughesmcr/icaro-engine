@@ -14,6 +14,7 @@
 
 import { USER_FILE_PREFIX } from "../core/console/console_host.ts";
 import { SAVE_STORAGE_PREFIX } from "../core/host/host_cmd.ts";
+import type { RTCRelayMessage } from "../platform/browser/net/net_rtcrelay.ts";
 
 /** How long the page waits for `ready` before it runs the server itself. */
 export const SW_READY_TIMEOUT_MS = 10000;
@@ -103,7 +104,14 @@ export type SW_PageMessage =
   /** Host_AutoSaveServer: answered by `autosaved` */
   | { readonly t: "autosave"; readonly id: number }
   /** The answer to the Worker's `fetch`: whether the page has the file */
-  | { readonly t: "fetched"; readonly id: number; readonly ok: boolean };
+  | { readonly t: "fetched"; readonly id: number; readonly ok: boolean }
+  /**
+   * svc_print to the room's joiners, not the host's own player
+   * (host_hidden.ts HostHidden_TellJoiners)
+   */
+  | { readonly t: "tell"; readonly text: string }
+  /** A joiner's WebRTC channels, which the page holds (net_rtcrelay.ts) */
+  | RTCRelayMessage;
 
 /** The local server as the page reads it (local_server.ts's LocalServer). */
 export interface SW_Status {
@@ -147,4 +155,6 @@ export type SW_WorkerMessage =
    * A map a changelevel fetches (Host_SetChangelevelFetch), which the page's
    * client needs as well: answered by `fetched`
    */
-  | { readonly t: "fetch"; readonly id: number; readonly file: string };
+  | { readonly t: "fetch"; readonly id: number; readonly file: string }
+  /** What the server sends a joiner, and its closes (net_rtcrelay.ts) */
+  | RTCRelayMessage;

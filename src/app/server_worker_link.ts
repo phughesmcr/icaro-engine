@@ -37,6 +37,10 @@ import {
   createMsgPortDriver,
   type MsgPortDriver,
 } from "../platform/net/net_msgport.ts";
+import { client_host_state } from "../core/host/client_host.ts";
+import { RTC_SetHostRelay } from "../platform/browser/net/net_webrtc.ts";
+import { RTCRelay_Page } from "../platform/browser/net/net_rtcrelay.ts";
+import { host_hidden_port } from "../platform/ports/host_hidden_port.ts";
 import {
   Storage_GetSetting,
   Storage_ListSettingKeys,
@@ -53,7 +57,7 @@ import {
 } from "./server_worker_protocol.ts";
 
 /**
- * host_serverworker 1 runs the local server (single player) in a Worker
+ * host_serverworker 1 runs the local server (single player and rooms) in a Worker
  * from the next page load. Off by default while the Worker is new.
  */
 export const host_serverworker = new Cvar("host_serverworker", "0", true);
@@ -64,13 +68,11 @@ export interface ServerWorkerChoice {
   readonly url: boolean | null;
   /** ?agent=: the agent API steps the server on the page */
   readonly agent: boolean;
-  /** com_argv: -listen hosts rooms, which the Worker doesn't yet */
-  readonly argv: readonly string[];
 }
 
 /**
  * Whether this load runs the server in a Worker and, when it was asked for
- * but the agent or -listen rules it out, why (for the console).
+ * but the agent rules it out, why (for the console).
  */
 export function ServerWorker_Wanted(
   choice: ServerWorkerChoice,
@@ -81,9 +83,6 @@ export function ServerWorker_Wanted(
   if (asked === false) return { use: false, why: null };
   if (choice.agent === true) {
     return { use: false, why: "the agent API runs the server on the page" };
-  }
-  if (choice.argv.includes("-listen")) {
-    return { use: false, why: "-listen hosts rooms on the page" };
   }
   return { use: true, why: null };
 }
@@ -249,6 +248,26 @@ function createServerWorker(
     driver.postControl(message);
   };
 
+  // A room's joiners: their peer connections are here, the server there
+  const relay = RTCRelay_Page((message, transfer) =>
+    driver.postControl(message, transfer)
+  );
+  const tellJoiners = (text: string): void => {
+    if (stopped === false) post({ t: "tell", text });
+  };
+
+  /**
+   * The room hosted here, if any, ends with the server: Host_ShutdownServer
+   * runs in the Worker, so the page's own (host.ts) doesn't get to
+   * onServerShutdown (net_rtclobby.ts RTCLobby_ServerShutdown). Before the
+   * room's map is up, as for the menu's "disconnect" ahead of it, that does
+   * nothing.
+   */
+  const roomEnded = (): void => {
+    const clhost = client_host_state.host;
+    if (clhost !== null) clhost.onServerShutdown();
+  };
+
   const sendTick = (): void => {
     const client = localClient();
     tickClient.inGame = client.inGame;
@@ -277,6 +296,9 @@ function createServerWorker(
     workerServer.active = false;
     workerServer.name = "";
     workerServer.activeClients = 0;
+    // no one there will close the joiners' connections now
+    relay.closeAll();
+    roomEnded();
     if (wasActive === true) cbufAddText("disconnect\n");
     const pending = spawnDone;
     spawnDone = null;
@@ -284,7 +306,6 @@ function createServerWorker(
   };
 
   const link: LocalServerLink = {
-    rooms: false,
     command(text) {
       if (stopped === true) {
         conPrintf("The server Worker stopped; reload to play\n");
@@ -311,6 +332,7 @@ function createServerWorker(
       workerServer.name = "";
       workerServer.activeClients = 0;
       post({ t: "shutdown", id, crash });
+      roomEnded();
     },
     autosave(done) {
       if (stopped === true) {
@@ -349,14 +371,20 @@ function createServerWorker(
         // one sent before the page's latest request is out of date
         if (message.id !== requestId) return;
         const status = message.status;
+        // the server stopped by itself (a Host_Error, a QuakeC quit)
+        const ended = workerServer.active === true && status.active === false;
         workerServer.active = status.active;
         workerServer.name = status.name;
         workerServer.maxClients = status.maxClients;
         workerServer.maxClientsLimit = status.maxClientsLimit;
         workerServer.spawnCount = status.spawnCount;
         workerServer.activeClients = status.activeClients;
+        if (ended === true) roomEnded();
         return;
       }
+      case "rtc":
+        relay.handle(message);
+        return;
       case "spawned": {
         const pending = spawnDone;
         if (pending === null || pending.id !== message.id) return;
@@ -409,6 +437,8 @@ function createServerWorker(
       NET_SetLocalDriver(driver);
       setLocalServerLink(workerServer, link);
       Host_SetWorkerTicker(ticker);
+      RTC_SetHostRelay(relay.relay);
+      host_hidden_port.tellJoiners = tellJoiners;
       worker.onerror = (event) => {
         event.preventDefault();
         serverStopped(event.message !== "" ? event.message : "an error");
@@ -429,6 +459,10 @@ function createServerWorker(
       Host_SetWorkerTicker(null);
       setLocalServerLink(null, null);
       NET_SetLocalDriver(null);
+      RTC_SetHostRelay(null);
+      host_hidden_port.tellJoiners = null;
+      relay.closeAll();
+      roomEnded();
       worker.terminate();
       port.close();
       workerServer.active = false;

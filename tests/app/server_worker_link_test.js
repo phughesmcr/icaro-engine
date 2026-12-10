@@ -20,7 +20,7 @@ function withFlag(value, fn) {
 }
 
 Deno.test("host_serverworker decides, and ?serverworker= overrides it", () => {
-  const none = { url: null, agent: false, argv: [] };
+  const none = { url: null, agent: false };
   withFlag("0", () => {
     assertEqual(ServerWorker_Wanted(none).use, false, "off");
     assertEqual(ServerWorker_Wanted({ ...none, url: true }).use, true, "?=1");
@@ -32,21 +32,14 @@ Deno.test("host_serverworker decides, and ?serverworker= overrides it", () => {
   });
 });
 
-Deno.test("the agent API and -listen keep the server on the page, saying why", () => {
+Deno.test("the agent API keeps the server on the page, saying why", () => {
   withFlag("1", () => {
-    const agent = ServerWorker_Wanted({ url: null, agent: true, argv: [] });
+    const agent = ServerWorker_Wanted({ url: null, agent: true });
     assertEqual(agent.use, false, "agent");
     assertEqual(agent.why !== null, true, "agent says why");
-    const listen = ServerWorker_Wanted({
-      url: true,
-      agent: false,
-      argv: ["-listen", "4"],
-    });
-    assertEqual(listen.use, false, "-listen");
-    assertEqual(listen.why !== null, true, "-listen says why");
   });
   withFlag("0", () => {
-    const off = ServerWorker_Wanted({ url: null, agent: true, argv: [] });
+    const off = ServerWorker_Wanted({ url: null, agent: true });
     assertEqual(off.why, null, "not asked for, nothing to say");
   });
 });

@@ -154,13 +154,13 @@ Deno.test("a server in a Worker runs single player for the page's client", async
       "no autosave slot",
     );
 
-    // rooms stay on the page until the Worker hosts them
+    // maxplayers reaches the Worker, whose running server refuses it, as C's
     cbufAddText("maxplayers 4\n");
     for (let i = 0; i < 20; i++) {
       headless_frame();
       await nextTask();
     }
-    assertEqual(localServer().maxClients, 1, "maxplayers reached the Worker");
+    assertEqual(localServer().maxClients, 1, "not while a server runs");
 
     // a missing map leaves the game running
     cbufAddText("map sw_no_such_map\n");

@@ -3,9 +3,12 @@
  * The local server in a module Worker (docs/design/server-worker.md): host.ts's
  * Host_Init with no client, over the paks the page mounted, connected to the
  * page's client by a MessagePort driver in loopback's place. The page drives
- * its clock with `tick`s and runs the server half of `map`, `load` and the
- * other server commands here (server_worker_link.ts); cvars, console text and
- * save slots cross as control messages (server_worker_protocol.ts).
+ * single player's clock with `tick`s; a room (maxplayers above 1) keeps its
+ * own, and its WebRTC joiners, whose peer connections the page holds, come
+ * through the relay (net_rtcrelay.ts). The page runs the server half of `map`,
+ * `load` and the other server commands here (server_worker_link.ts); cvars,
+ * console text and save slots cross as control messages
+ * (server_worker_protocol.ts).
  *
  * Loads no client, renderer, sound or `three`:
  * server/tests/dedicated_server_graph_test.js walks its imports.
@@ -39,6 +42,8 @@ import {
 } from "../core/console/cvar.ts";
 import {
   Host_Init,
+  host_maxfps,
+  HOST_NETINTERVAL,
   Host_SetShutdownNoWait,
   Host_ShutdownServer,
   Host_WorkerFrame,
@@ -48,13 +53,38 @@ import {
   Host_SetChangelevelFetch,
 } from "../core/host/host_cmd.ts";
 import { type LocalClient, setLocalClient } from "../core/host/local_client.ts";
+import {
+  type room_clock_t,
+  Room_ClockStart,
+  Room_NextTickIn,
+  Room_TickLength,
+  Room_TicksDue,
+} from "../core/host/room_clock.ts";
+import { MSG_WriteByte, MSG_WriteString } from "../core/common/common.ts";
+import { svc_print } from "../core/common/protocol_defs.ts";
 import { Mod_SetLoadClientAssets } from "../core/model/mod_shared.ts";
-import { NET_SetLocalDriver } from "../core/net/net_main.ts";
+import {
+  NET_SetBrowserTransports,
+  NET_SetLocalDriver,
+} from "../core/net/net_main.ts";
 import { sv, svs } from "../core/server/server.ts";
 import {
   createMsgPortDriver,
   type MsgPortDriver,
 } from "../platform/net/net_msgport.ts";
+import {
+  RTC_CanSendMessage,
+  RTC_CanSendUnreliableMessage,
+  RTC_CheckNewConnections,
+  RTC_Close,
+  RTC_Init,
+  RTC_Listen,
+  RTC_QGetMessage,
+  RTC_QSendMessage,
+  RTC_SendUnreliableMessage,
+  RTC_Shutdown,
+} from "../platform/browser/net/net_webrtc.ts";
+import { RTCRelay_Worker } from "../platform/browser/net/net_rtcrelay.ts";
 import {
   type SettingsStore,
   Storage_RegisterSettings,
@@ -79,6 +109,8 @@ interface WorkerScope {
 const scope = globalThis as unknown as WorkerScope;
 
 let driver: MsgPortDriver | null = null;
+/** The room's joiners, whose channels the page holds */
+let relay: ReturnType<typeof RTCRelay_Worker> | null = null;
 let ready = false;
 // the page's last spawn or shutdown request: a status says which it follows
 let requestId = 0;
@@ -207,6 +239,7 @@ async function start(init: SW_Init): Promise<void> {
   // Acks come only between frames, so a shutdown can't wait for them
   Host_SetShutdownNoWait(true);
   Host_SetChangelevelFetch(changelevelFetch);
+  registerRoomDriver();
 
   await Host_Init(
     { argv, argc: argv.length, basedir: "" },
@@ -220,6 +253,119 @@ async function start(init: SW_Init): Promise<void> {
   cvarSetChangeListener(cvarChanged);
   ready = true;
   post({ t: "ready" });
+}
+
+/** Matches no room code: this server never connects out. */
+const NO_ROOM_CODE = /(?!)/;
+
+/**
+ * The WebRTC driver for a room's joiners, with no peer connections of its
+ * own (RTC_Init's `peers` false): the page holds those and relays their
+ * channels (net_rtcrelay.ts), and RTCRelay_Worker adopts each here. No
+ * lobby: the page registers the room.
+ */
+function registerRoomDriver(): void {
+  NET_SetBrowserTransports({
+    rtc: {
+      available: () => true,
+      driver: {
+        name: "WebRTC",
+        initialized: false,
+        Init: (level: number) => RTC_Init(level, false),
+        Listen: RTC_Listen,
+        SearchForHosts: () => {},
+        Connect: () => null,
+        CheckNewConnections: RTC_CheckNewConnections,
+        QGetMessage: RTC_QGetMessage,
+        QSendMessage: RTC_QSendMessage,
+        SendUnreliableMessage: RTC_SendUnreliableMessage,
+        CanSendMessage: RTC_CanSendMessage,
+        CanSendUnreliableMessage: RTC_CanSendUnreliableMessage,
+        Close: RTC_Close,
+        Shutdown: RTC_Shutdown,
+      },
+      isRoomAddress: () => false,
+      initLobby: () => {},
+      canHost: () => false,
+      hostRoom: () => Promise.reject(new Error("no lobby in a server Worker")),
+      roomCodePattern: NO_ROOM_CODE,
+    },
+  });
+}
+
+/**
+ * svc_print to every spawned joiner, not the host's own player (the
+ * MessagePort connection, driver 0): host_hidden.ts's HostHidden_TellJoiners,
+ * for the page whose server runs here.
+ */
+function tellJoiners(text: string): void {
+  const max = Math.min(svs.maxclients, svs.clients.length);
+  for (let i = 0; i < max; i++) {
+    const client = svs.clients[i];
+    if (client.active !== true || client.spawned !== true) continue;
+    const sock = client.netconnection;
+    if (sock === null || sock.driver === 0) continue;
+    MSG_WriteByte(client.message, svc_print);
+    MSG_WriteString(client.message, text);
+  }
+}
+
+/**
+ * A room (maxplayers above 1) runs on its own clock, as the dedicated
+ * server does (server/game_server.ts runServerLoop), so a hidden or stalled
+ * page doesn't stop it; single player runs on the page's ticks, as the
+ * listen server it replaces did. Each tick is as long as the page's own
+ * server frame would be: HOST_NETINTERVAL (1/72 s) when host_maxfps (the
+ * page's, mirrored) turns renderer/network isolation on, else 1/host_maxfps
+ * clamped to 10 or more, as _Host_FilterTime caps frames. The Worker has no
+ * renderer, so its own host_netinterval stays 0.
+ */
+const room_clock: room_clock_t = { start: 0, step: 0, n: 0, dropped: 0 };
+let roomTimer: ReturnType<typeof setTimeout> | null = null;
+
+function roomStep(): number {
+  const maxfps = host_maxfps.value;
+  if (maxfps > 72 || maxfps <= 0) return HOST_NETINTERVAL;
+  return Room_TickLength(1 / Math.max(10, maxfps));
+}
+
+function isRoom(): boolean {
+  return svs.maxclients > 1;
+}
+
+/** Starts or stops the room's clock as maxplayers says, after any frame. */
+function updateRoomClock(): void {
+  if (isRoom() === true) {
+    if (roomTimer !== null) return;
+    Room_ClockStart(room_clock, performance.now() / 1000, roomStep());
+    roomTimer = setTimeout(roomWake, 0);
+  } else if (roomTimer !== null) {
+    clearTimeout(roomTimer);
+    roomTimer = null;
+  }
+}
+
+function roomWake(): void {
+  roomTimer = null;
+  if (ready === false || isRoom() === false) return;
+  const step = roomStep();
+  const due = Room_TicksDue(room_clock, performance.now() / 1000, step);
+  for (let i = 0; i < due; i++) {
+    try {
+      Host_WorkerFrame(step);
+    } catch (e) {
+      // Host_WorkerFrame catches the host's own errors; this is anything else
+      printf("Server Worker: %s\n", e instanceof Error ? e.message : String(e));
+    }
+    afterFrame();
+    if (isRoom() === false) break;
+  }
+  if (isRoom() === false) return;
+  // Timers take whole milliseconds: round up, so the wake isn't early
+  const delay = Math.ceil(
+    Room_NextTickIn(room_clock, performance.now() / 1000) * 1000,
+  );
+  roomTimer = setTimeout(roomWake, delay);
 }
 
 /** The page's answers to `fetch`, by id. */
@@ -346,9 +492,19 @@ function onControl(data: unknown): void {
     switch (message.t) {
       case "tick":
         setClient(message.client);
-        Host_WorkerFrame(message.frametime);
-        afterFrame();
+        // a room's frames run on its own clock (roomWake)
+        if (isRoom() === false) {
+          Host_WorkerFrame(message.frametime);
+          afterFrame();
+        }
+        updateRoomClock();
         post(TOCK);
+        return;
+      case "rtc":
+        if (relay !== null) relay.handle(message);
+        return;
+      case "tell":
+        tellJoiners(message.text);
         return;
       case "cmd":
         cbufAddText(message.text + "\n");
@@ -413,6 +569,10 @@ scope.onmessage = (event: MessageEvent) => {
     onControl,
   });
   NET_SetLocalDriver(driver);
+  const port = driver;
+  relay = RTCRelay_Worker((message, transfer) =>
+    port.postControl(message, transfer)
+  );
   start(init).catch((e) => {
     post({
       t: "failed",
