@@ -1,7 +1,9 @@
 # Fidelity audit, December 2026
 
 A check of `engine-by-area.md` against the code and of ported behaviour against
-its reference, area by area. Snapshot of `dev` at `ed534fa` (2026-12-10).
+its reference, area by area. Snapshot of `dev` at `ed534fa` (2026-12-10);
+the doc's paths and every function named below were checked again at
+`de1dcb7`.
 Nothing here is fixed yet; each finding is a candidate PR.
 
 References, shallow clones:
