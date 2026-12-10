@@ -156,7 +156,8 @@ Deno.test("sv_antilag 0, no view time or a NaN one rewinds nothing", async () =>
 Deno.test("only the shooter's own traces at monsters are rewound", async () => {
   await withPlayers(({ s, shooter, target, start, then, now, t1 }) => {
     s.SV_AntilagBegin(shooter, t1);
-    // a trace that ignores someone else, as a monster's would
+    // a trace that isn't the shooter's. It ignores nothing: ignoring the
+    // world would pass every player (no owner), as in id's SV_ClipToLinks
     const trace = new s.trace_t();
     const other = s.SV_AntilagMoveInto(
       start,
@@ -164,7 +165,7 @@ Deno.test("only the shooter's own traces at monsters are rewound", async () => {
       [0, 0, 0],
       now,
       s.MOVE_NORMAL,
-      s.sv.edicts[0],
+      null,
       trace,
     );
     assertEqual(other.ent, target, "someone else's trace: where it is");

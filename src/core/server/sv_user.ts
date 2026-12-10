@@ -1,4 +1,4 @@
-// Origin: WinQuake/sv_user.c; QuakeSpasm Quake/sv_user.c; Ironwail Quake/sv_user.c
+// Origin: WinQuake/sv_user.c; QuakeSpasm Quake/sv_user.c; Ironwail Quake/sv_user.c; Quakespasm-Spiked Quake/sv_user.c; QW/server/sv_user.c
 // server code for moving users
 
 import { Sys_Printf } from "../../platform/sys.ts";
@@ -63,7 +63,11 @@ import { host_state, host_timing } from "../host/host_state.ts";
 import { localClient } from "../host/local_client.ts";
 import { msg_state } from "../common/msg_state.ts";
 import { OFS_PARM0 } from "../progs/pr_comp.ts";
-import { CLIENT_COMMAND_SIZE, pr_extfuncs } from "../progs/pr_edict.ts";
+import {
+  CLIENT_COMMAND_SIZE,
+  pr_extfields,
+  pr_extfuncs,
+} from "../progs/pr_edict.ts";
 import { PR_ExecuteProgram } from "../progs/pr_exec.ts";
 import { type edict_t, EDICT_TO_PROG, G_INT_SET } from "../progs/progs.ts";
 import { PR_GlobalStruct, qcvm } from "../progs/progs_state.ts";
@@ -402,7 +406,7 @@ function DropPunchAngle(ent: edict_t): void {
   );
 }
 
-export function SV_WaterMove(ent: edict_t): void {
+export function SV_WaterMove(ent: edict_t, onladder = false): void {
   // Use cached buffer instead of allocating per-call
   const wishvel = _watermove_wishvel;
 
@@ -413,7 +417,18 @@ export function SV_WaterMove(ent: edict_t): void {
     wishvel[i] = forward[i] * cmd.forwardmove + right[i] * cmd.sidemove;
   }
 
-  if (cmd.forwardmove === 0 && cmd.sidemove === 0 && cmd.upmove === 0) {
+  // Quakespasm-Spiked sv_user.c SV_WaterMove: climbing
+  if (onladder) {
+    wishvel[2] *= 1 + Math.abs(wishvel[2] / 200) * 9; // exaggerate vertical
+    if (ent.v.button2) {
+      wishvel[2] += 400; // jump climbs (turn around and move off to fall)
+    }
+  }
+
+  if (
+    cmd.forwardmove === 0 && cmd.sidemove === 0 && cmd.upmove === 0 &&
+    !onladder
+  ) {
     wishvel[2] -= 60; // drift towards bottom
   } else {
     wishvel[2] += cmd.upmove;
@@ -598,10 +613,10 @@ export function SV_ClientThink(client: client_t): void {
   }
 
   if (
-    (ent.v.waterlevel >= 2) &&
+    (ent.v.waterlevel >= 2 || client.onladder === true) &&
     (ent.v.movetype !== MOVETYPE_NOCLIP)
   ) {
-    SV_WaterMove(ent);
+    SV_WaterMove(ent, client.onladder === true);
     return;
   }
 
@@ -725,12 +740,36 @@ function SV_MovesRun(client: client_t): boolean {
     (svs.maxclients > 1 || localClient().inGame);
 }
 
+/**
+ * DP_INPUTBUTTONS: button3 to button8 and .movement, for a progs that
+ * declares them.
+ * @see Quakespasm-Spiked Quake/sv_user.c SV_ReadClientMove
+ */
+function SV_SetExtInputs(ent: edict_t, m: sv_move_t): void {
+  const fields = pr_extfields;
+  const accessor = ent._fieldAccessor;
+  const bits = m.buttons;
+  if (fields.button3 >= 0) accessor.setFloat(fields.button3, (bits >> 2) & 1);
+  if (fields.button4 >= 0) accessor.setFloat(fields.button4, (bits >> 3) & 1);
+  if (fields.button5 >= 0) accessor.setFloat(fields.button5, (bits >> 4) & 1);
+  if (fields.button6 >= 0) accessor.setFloat(fields.button6, (bits >> 5) & 1);
+  if (fields.button7 >= 0) accessor.setFloat(fields.button7, (bits >> 6) & 1);
+  if (fields.button8 >= 0) accessor.setFloat(fields.button8, (bits >> 7) & 1);
+  const movement = fields.movement;
+  if (movement >= 0) {
+    accessor.setFloat(movement, m.forwardmove);
+    accessor.setFloat(movement + 1, m.sidemove);
+    accessor.setFloat(movement + 2, m.upmove);
+  }
+}
+
 /** Puts move m's view angles, buttons, impulse and movement on the client */
 function SV_ApplyMove(client: client_t, m: sv_move_t, impulse: number): void {
   const ent = client.edict!;
   VectorCopy(m.angles, ent.v.v_angle);
   ent.v.button0 = m.buttons & 1;
   ent.v.button2 = (m.buttons & 2) >> 1;
+  SV_SetExtInputs(ent, m);
   if (impulse !== 0) {
     ent.v.impulse = impulse;
   }

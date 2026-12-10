@@ -6,16 +6,22 @@ import {
   PR_SetStringsData,
 } from "../../../src/core/progs/progs.ts";
 import {
+  setPhysicsSoundDefaults,
   SV_AddGravity,
+  SV_CheckWater,
   SV_CheckWaterTransition,
   sv_edgefriction,
   sv_freezenonclients,
+  sv_gameplayfix_bouncedownslopes,
+  sv_gameplayfix_spawnbeforethinks,
   sv_gravity,
   SV_Phys_TestHooks,
   SV_Physics,
   SV_Physics_Client,
+  SV_Physics_Follow,
   SV_Physics_Pusher,
   SV_Physics_Step,
+  SV_Physics_Toss,
   SV_PushMove,
   SV_PushRotate,
   SV_WalkMove,
@@ -46,13 +52,17 @@ import {
   SOLID_SLIDEBOX,
   SOLID_TRIGGER,
 } from "../../../src/core/common/engine_defs.ts";
+import { pr_checkextension } from "../../../src/core/progs/pr_builtins.ts";
 import {
   client_t,
   FL_ONGROUND,
   FL_WATERJUMP,
+  MOVETYPE_BOUNCE,
+  MOVETYPE_BOUNCEMISSILE,
   MOVETYPE_FOLLOW,
   MOVETYPE_NONE,
   MOVETYPE_PUSH,
+  MOVETYPE_TOSS,
   MOVETYPE_WALK,
   sv,
   sv as server_sv,
@@ -74,6 +84,7 @@ import {
 import { svc_stufftext } from "../../../src/games/shared/protocol.ts";
 import {
   CONTENTS_EMPTY,
+  CONTENTS_SOLID,
   CONTENTS_WATER,
 } from "../../../src/core/model/bspfile.ts";
 import { quakeGame } from "../../../src/games/quake/game.ts";
@@ -277,6 +288,102 @@ Deno.test("SV_Physics freezes non-clients and time when sv_freezenonclients is s
   assertEqual(frozen.time, 1.1, "cvar on: time stands still");
 });
 
+Deno.test("sv_gameplayfix_bouncedownslopes keeps a grenade bouncing down a slope", () => {
+  withSavedServer(() => {
+    const ent = setupWorld(4)[1];
+    const restore = SV_TestState({
+      globals: { self: 0, other: 0, time: 0 },
+      frametime: 0,
+      phys: {
+        SV_Move: (start) => ({
+          fraction: 0.5,
+          endpos: start,
+          plane: { normal: [0.6, 0, 0.8] },
+          ent: ent,
+        }),
+        SV_PointContents: () => CONTENTS_EMPTY,
+      },
+    });
+    const saved = sv_gameplayfix_bouncedownslopes.value;
+    try {
+      for (const [cvar, grounded] of [[0, true], [1, false]]) {
+        sv_gameplayfix_bouncedownslopes.value = cvar;
+        setBox(ent, [0, 0, 0], 8);
+        ent.v.movetype = MOVETYPE_BOUNCE;
+        ent.v.flags = 0;
+        ent.v.velocity[0] = 100;
+        ent.v.velocity[2] = -300;
+        SV_Physics_Toss(ent);
+        assertEqual((ent.v.flags & FL_ONGROUND) !== 0, grounded, `${cvar}`);
+      }
+    } finally {
+      sv_gameplayfix_bouncedownslopes.value = saved;
+      restore();
+    }
+  });
+});
+
+// As Quakespasm-Spiked; id's QUAKE2 code only adds v_angle to the origin
+Deno.test("a MOVETYPE_FOLLOW entity turns with its aiment", () => {
+  withSavedServer(() => {
+    const edicts = setupWorld(4);
+    const restore = SV_TestState({ globals: { self: 0, other: 0, time: 0 } });
+    try {
+      const aiment = edicts[1];
+      const ent = edicts[2];
+      aiment.v.origin[0] = 100;
+      ent.v.aiment = aiment.index;
+      ent.v.view_ofs[0] = 16; // 16 ahead when attached
+      ent.v.v_angle[1] = 5;
+
+      SV_Physics_Follow(ent);
+      assertNear(ent.v.origin[0], 116, 0.001, "ahead");
+      assertNear(ent.v.angles[1], 5, 0.001, "relative yaw");
+
+      aiment.v.angles[1] = 90;
+      SV_Physics_Follow(ent);
+      assertNear(ent.v.origin[0], 100, 0.001, "x after the turn");
+      assertNear(ent.v.origin[1], 16, 0.001, "y after the turn");
+      assertNear(ent.v.angles[1], 95, 0.001, "yaw after the turn");
+    } finally {
+      restore();
+    }
+  });
+});
+
+Deno.test("movetype 11 bounces off walls, but is tossed for the rerelease's progs", () => {
+  withSavedServer(() => {
+    const ent = setupWorld(4)[1];
+    const restore = SV_TestState({
+      globals: { self: 0, other: 0, time: 0 },
+      frametime: 0.1,
+      phys: {
+        SV_Move: (start) => ({
+          fraction: 0.5,
+          endpos: start,
+          plane: { normal: [-1, 0, 0] },
+          ent: null,
+        }),
+        SV_PointContents: () => CONTENTS_EMPTY,
+      },
+    });
+    const qex = qcvm.qexProgs;
+    try {
+      for (const [rerelease, speed] of [[false, -100], [true, 0]]) {
+        qcvm.qexProgs = rerelease;
+        setBox(ent, [0, 0, 0], 8);
+        ent.v.movetype = MOVETYPE_BOUNCEMISSILE;
+        ent.v.velocity[0] = 100;
+        SV_Physics_Toss(ent);
+        assertNear(ent.v.velocity[0], speed, 0.001, `rerelease ${rerelease}`);
+      }
+    } finally {
+      qcvm.qexProgs = qex;
+      restore();
+    }
+  });
+});
+
 // Deviation from id's SV_Physics (FTEQW WPhys_RunEntity): a bad movetype
 // skips the entity for the frame instead of ending the server
 Deno.test("SV_Physics skips a non-client with a bad movetype", () => {
@@ -300,6 +407,26 @@ Deno.test("an entity's .customphysics runs instead of its movetype", () => {
   } finally {
     PR_SetStringsData(oldStrings);
     qcvm.pr_fielddefs = oldFields;
+  }
+});
+
+// As Quakespasm-Spiked and FTEQW; id's SV_Physics has no such case
+Deno.test("a MOVETYPE_WALK non-client thinks, falls and moves", () => {
+  const ends = [];
+  const hooks = SV_Phys_TestHooks({
+    SV_Move: (_start, _mins, _maxs, end) => {
+      ends.push(end[2]);
+      return { fraction: 1, allsolid: false, endpos: end, ent: null };
+    },
+    SV_PointContents: () => CONTENTS_EMPTY,
+    SV_TestEntityPosition: () => null,
+  });
+  try {
+    const [normal] = runFrames(MOVETYPE_WALK);
+    assertEqual(normal.ran, "0 0 1 1 2", "it thinks");
+    assert(ends.length > 0 && ends[0] < 0, "moved, downwards");
+  } finally {
+    SV_Phys_TestHooks(hooks);
   }
 });
 
@@ -545,6 +672,50 @@ Deno.test("a player already at waterlevel 3 before PostThink is not forced", () 
   });
 });
 
+Deno.test("sv_gameplayfix_spawnbeforethinks holds PreThink until the spawn", () => {
+  withServer(({ client, player, frame }) => {
+    const saved = sv_gameplayfix_spawnbeforethinks.value;
+    try {
+      for (
+        const [cvar, known, level] of [[0, false, 3], [1, false, 0], [
+          1,
+          true,
+          3,
+        ]]
+      ) {
+        sv_gameplayfix_spawnbeforethinks.value = cvar;
+        client.knowntoqc = known;
+        player.v.waterlevel = 0;
+        frame(3, null);
+        assertEqual(player.v.waterlevel, level, `${cvar} ${known}`);
+      }
+    } finally {
+      sv_gameplayfix_spawnbeforethinks.value = saved;
+    }
+  });
+});
+
+Deno.test("a player with movetype 11 is tossed, as in Ironwail", () => {
+  withServer(({ player, frame }) => {
+    const hooks = SV_Phys_TestHooks({
+      SV_Move: (_start, _mins, _maxs, end) => ({
+        fraction: 1,
+        endpos: end,
+        ent: null,
+      }),
+    });
+    try {
+      player.v.movetype = MOVETYPE_BOUNCEMISSILE;
+      player.v.velocity[0] = 100;
+      frame(null, null);
+      assertNear(player.v.origin[0], 10, 0.001, "moved");
+      assert(player.v.velocity[2] < 0, "gravity");
+    } finally {
+      SV_Phys_TestHooks(hooks);
+    }
+  });
+});
+
 Deno.test("a client with a bad movetype still runs PreThink and PostThink", () => {
   withServer(({ player, frame, flush }) => {
     player.v.movetype = MOVETYPE_PUSH; // not a client movetype
@@ -684,6 +855,42 @@ Deno.test("SV_PushMove and SV_PushRotate leave a pusher with its own solid", () 
   });
 });
 
+// As Quakespasm-Spiked; id's SV_PushMove clears it for riders too
+Deno.test("a rider on a pusher keeps FL_ONGROUND unless pr_checkextension is 0", () => {
+  withSavedServer(() => {
+    const edicts = setupWorld(8);
+    const restore = SV_TestState({ globals: { self: 0, other: 0, time: 0 } });
+    const saved = pr_checkextension.value;
+    try {
+      const pusher = edicts[1];
+      const rider = edicts[2];
+      for (const [cvar, kept] of [[1, FL_ONGROUND], [0, 0]]) {
+        pr_checkextension.value = cvar;
+        setBox(pusher, [0, 0, 0], 8);
+        pusher.v.solid = SOLID_BBOX;
+        pusher.v.movetype = MOVETYPE_NONE; // not skipped as a pusher is
+        pusher.v.velocity[0] = 100;
+        SV_LinkEdict(pusher, false);
+
+        setBox(rider, [20, 0, 40], 8);
+        rider.v.solid = SOLID_TRIGGER; // as an item
+        rider.v.movetype = MOVETYPE_TOSS;
+        rider.v.flags = FL_ONGROUND;
+        rider.v.groundentity = pusher.index;
+        SV_LinkEdict(rider, false);
+
+        SV_PushMove(pusher, 0.1);
+
+        assertNear(rider.v.origin[0], 30, 0.001, "carried");
+        assertEqual(rider.v.flags & FL_ONGROUND, kept, `cvar ${cvar}`);
+      }
+    } finally {
+      pr_checkextension.value = saved;
+      restore();
+    }
+  });
+});
+
 // Quakespasm-Spiked's SV_PushMove: avelocity turns a pusher only for a progs
 // that asked checkextension for DP_SV_ROTATINGBMODEL (qcvm.rotatingBmodel);
 // otherwise it is ignored, with one warning, and the pusher moves as id's.
@@ -762,6 +969,7 @@ function soundsOf(game, fn) {
   };
   try {
     server_context.game = game;
+    setPhysicsSoundDefaults(game);
     sv.sound_precache = ["", "demon/dland2.wav", "misc/h2ohit1.wav", null];
     sv.datagram.data = new Uint8Array(1024);
     sv.datagram.maxsize = 1024;
@@ -774,6 +982,7 @@ function soundsOf(game, fn) {
     return sounds.join();
   } finally {
     server_context.game = old.game;
+    setPhysicsSoundDefaults(null);
     sv.sound_precache = old.precache;
     sv.datagram.data = old.data;
     sv.datagram.maxsize = old.maxsize;
@@ -898,5 +1107,118 @@ Deno.test("SV_WalkMove's water jump is the walker's own, with or without an sv_p
       "stepped",
       "another client's water jump doesn't stop the walker's step",
     );
+  });
+});
+
+// A brush entity solid throughout its box, with the contents of skin
+function brushVolume(ent, origin, mins, maxs, skin) {
+  const hull = {
+    firstclipnode: CONTENTS_SOLID,
+    lastclipnode: CONTENTS_SOLID,
+    clipnodes: [],
+    planes: [],
+    clip_mins: new Float32Array(3),
+  };
+  sv.models[2] = { type: 0, hulls: [hull, hull, hull] };
+  ent.v.origin.set(origin);
+  ent.v.mins.set(mins);
+  ent.v.maxs.set(maxs);
+  ent.v.solid = SOLID_BSP;
+  ent.v.modelindex = 2;
+  ent.v.skin = skin;
+  SV_LinkEdict(ent, false);
+}
+
+Deno.test("a water brush entity is swum in, and a ladder one with a wall ahead stops gravity", () => {
+  withSavedServer(() => {
+    withServer(({ client }) => {
+      const edicts = setupWorld(4);
+      const player = edicts[1];
+      client.edict = player;
+      edicts[0].v.solid = SOLID_BSP; // or traces hit a box at the origin
+      edicts[0].v.modelindex = 1;
+      // the world has no brushes to look a point up in
+      const hooks = SV_Phys_TestHooks({
+        SV_PointContents: () => CONTENTS_EMPTY,
+      });
+      try {
+        player.v.movetype = MOVETYPE_WALK;
+        player.v.mins.set([-16, -16, -24]);
+        player.v.maxs.set([16, 16, 32]);
+        player.v.view_ofs.set([0, 0, 22]);
+
+        brushVolume(edicts[2], [0, 0, 0], [-64, -64, -64], [20, 64, 64], -3);
+        assert(SV_CheckWater(player), "swimming");
+        assertEqual(player.v.waterlevel, 3, "waterlevel");
+        assertEqual(player.v.watertype, CONTENTS_WATER, "watertype");
+        assert(!client.onladder, "water is no ladder");
+
+        edicts[2].v.skin = -16; // CONTENTS_LADDER
+        assert(!SV_CheckWater(player), "a ladder is not water");
+        assert(!client.onladder, "nothing ahead");
+
+        // a wall: a brush solid from x = 20 for a player's hull
+        const wall = edicts[3];
+        sv.models[3] = {
+          type: 0,
+          hulls: [null, {
+            firstclipnode: 0,
+            lastclipnode: 0,
+            clipnodes: [{
+              planenum: 0,
+              children: new Int16Array([CONTENTS_SOLID, CONTENTS_EMPTY]),
+            }],
+            planes: [{ type: 0, dist: -10, normal: [1, 0, 0], signbits: 0 }],
+            clip_mins: new Float32Array([-16, -16, -24]),
+          }],
+        };
+        wall.v.origin.set([30, 0, 0]);
+        wall.v.mins.set([-10, -64, -64]);
+        wall.v.maxs.set([10, 64, 64]);
+        wall.v.solid = SOLID_BSP;
+        wall.v.modelindex = 3;
+        SV_LinkEdict(wall, false);
+        player.v.velocity.fill(0);
+        SV_Physics_Client(player, 1);
+        assert(client.onladder, "a wall ahead");
+        assertEqual(player.v.velocity[2], 0, "no gravity");
+
+        edicts[2].v.skin = -3;
+        edicts[2].v.solid = SOLID_NOT;
+        SV_LinkEdict(edicts[2], false);
+        player.v.velocity.fill(0);
+        SV_Physics_Client(player, 1);
+        assert(player.v.velocity[2] < 0, "falls without the ladder");
+      } finally {
+        SV_Phys_TestHooks(hooks);
+      }
+    });
+  });
+});
+
+Deno.test("a moving water brush carries the swimmer inside it", () => {
+  withSavedServer(() => {
+    const edicts = setupWorld(4);
+    const restore = SV_TestState({ globals: { self: 0, other: 0, time: 0 } });
+    try {
+      const water = edicts[1];
+      const swimmer = edicts[2];
+      brushVolume(water, [0, 0, 0], [-64, -64, -64], [64, 64, 64], -3);
+      water.v.movetype = MOVETYPE_PUSH;
+      water.v.velocity.set([100, 0, 0]);
+      water.v.ltime = 0;
+      setBox(swimmer, [0, 0, 0], 8);
+      swimmer.v.solid = SOLID_SLIDEBOX;
+      swimmer.v.movetype = MOVETYPE_WALK;
+      SV_LinkEdict(swimmer, false);
+
+      SV_PushMove(water, 0.1);
+
+      assertNear(swimmer.v.origin[0], 10, 0.001, "carried");
+      assertNear(water.v.origin[0], 10, 0.001, "not blocked");
+      assertEqual(water.v.solid, SOLID_BSP, "solid restored");
+    } finally {
+      restore();
+    }
   });
 });

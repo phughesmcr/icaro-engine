@@ -19,7 +19,7 @@ import {
 import { r_origin } from "../core/draw/render.ts";
 import { type SkySurface, VERTEXSIZE } from "./glquake.ts";
 import { model_state } from "../core/model/model_state.ts";
-import type { MeshBasicNodeMaterial } from "three/webgpu";
+import { MeshBasicNodeMaterial } from "three/webgpu";
 import { R_WarpTime } from "./gl_surf_anim.ts";
 import {
   _turbSkySurfaces,
@@ -148,8 +148,42 @@ export function R_EnsureSkyMaterials(): void {
   }
 }
 
+// Skyrooms (Quakespasm-Spiked): while one is drawn behind the sky, the view's
+// sky surfaces only write depth, from this scene, which gl_rmain.ts draws
+// before the world (the renderer does not sort by renderOrder).
+let _skyMaskScene: THREE.Scene | null = null;
+let _skyMaskMaterial: MeshBasicNodeMaterial | null = null;
+let _skyMasking = false;
+let _skySeen = false;
+
+/** Whether a sky surface was drawn since the last call. */
+export function R_TakeSkySeen(): boolean {
+  const seen = _skySeen;
+  _skySeen = false;
+  return seen;
+}
+
+/** Starts or stops masking the sky; returns the scene holding the mask. */
+export function R_SetSkyMask(on: boolean): THREE.Scene {
+  if (_skyMaskScene === null) {
+    _skyMaskScene = new THREE.Scene();
+  }
+  if (_skyMaskMaterial === null) {
+    // two-sided, as the sky materials
+    _skyMaskMaterial = new MeshBasicNodeMaterial({
+      side: THREE.DoubleSide,
+      fog: false,
+    });
+    _skyMaskMaterial.colorWrite = false;
+  }
+  _skyMasking = on;
+  return _skyMaskScene;
+}
+
 export function R_DrawSkyChain(s: SkySurface): void {
   if (!worldGroup) return;
+  _skySeen = true;
+  const parent = _skyMasking ? _skyMaskScene! : worldGroup;
 
   R_EnsureSkyMaterials();
 
@@ -180,10 +214,11 @@ export function R_DrawSkyChain(s: SkySurface): void {
         if (mesh.geometry !== geometry) mesh.geometry = geometry;
         mesh.material = solidMaterial;
       }
+      if (_skyMasking) mesh.material = _skyMaskMaterial!;
 
-      if (mesh.parent !== worldGroup) {
+      if (mesh.parent !== parent) {
         if (mesh.parent) mesh.parent.remove(mesh);
-        worldGroup.add(mesh);
+        parent.add(mesh);
       }
 
       _waterMeshesThisFrame.add(mesh);
@@ -192,7 +227,7 @@ export function R_DrawSkyChain(s: SkySurface): void {
   }
 
   // Alpha sky layer (overlay, speed = time*16)
-  if (alphaSkyMaterial && sky === null) {
+  if (alphaSkyMaterial && sky === null && !_skyMasking) {
     let alphaSpeed = time * 16;
     alphaSpeed -= (alphaSpeed | 0) & ~127;
     GL_SetAlphaSkySpeed(alphaSpeed);
@@ -211,9 +246,9 @@ export function R_DrawSkyChain(s: SkySurface): void {
           mesh.material = alphaSkyMaterial;
         }
 
-        if (mesh.parent !== worldGroup) {
+        if (mesh.parent !== parent) {
           if (mesh.parent) mesh.parent.remove(mesh);
-          worldGroup.add(mesh);
+          parent.add(mesh);
         }
 
         _waterMeshesThisFrame.add(mesh);

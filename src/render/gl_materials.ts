@@ -1177,6 +1177,70 @@ export type ParticleNodeMaterial = SpriteNodeMaterial & {
 };
 
 /**
+ * Scripted particles (r_part_script.ts): quads in Quake units with an RGBA
+ * "tint" per vertex, shaped by Quakespasm-Spiked's ball texture, whose alpha
+ * is 1 - r^2, worked out here instead.
+ * @see Quakespasm-Spiked Quake/r_part_fte.c P_LoadTexture
+ */
+export function GL_CreateScriptParticleMaterial(): MeshBasicNodeMaterial {
+  const material = new MeshBasicNodeMaterial({
+    depthWrite: false,
+    transparent: true,
+    side: THREE.DoubleSide,
+    fog: true,
+  });
+  const tint = attribute("tint", "vec4");
+  const centred = uv().mul(2.0).sub(1.0);
+  material.colorNode = tint.rgb;
+  material.opacityNode = clamp(
+    float(1.0).sub(centred.dot(centred)),
+    0.0,
+    1.0,
+  ).mul(tint.a);
+  return material;
+}
+
+/**
+ * The scripted particles textured from DarkPlaces's atlas, with the colour
+ * already multiplied by the particle's alpha. Alpha and additive types share
+ * ONE, ONE_MINUS_SRC_ALPHA (an alpha of 0 adds); "invmod" ones darken by the
+ * colour with ZERO, ONE_MINUS_SRC_COLOR. The scene's fog would paint an added
+ * quad's corners, so these fade into it themselves.
+ * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_DrawParticles
+ */
+export function GL_CreateAtlasParticleMaterial(
+  map: THREE.Texture,
+  invmod: boolean,
+): { material: MeshBasicNodeMaterial; setMap: (map: THREE.Texture) => void } {
+  const material = new MeshBasicNodeMaterial({
+    depthWrite: false,
+    transparent: true,
+    side: THREE.DoubleSide,
+    fog: false,
+    blending: THREE.CustomBlending,
+    blendSrc: invmod ? THREE.ZeroFactor : THREE.OneFactor,
+    blendDst: invmod ?
+      THREE.OneMinusSrcColorFactor :
+      THREE.OneMinusSrcAlphaFactor,
+  });
+  const picture = texture(map, uv());
+  const tint = attribute("tint", "vec4");
+  const colour = picture.rgb.mul(picture.a).mul(tint.rgb);
+  const alpha = picture.a.mul(tint.a);
+  const fog = densityFogFactor(_uSceneFogDensity);
+  const fogged = invmod ?
+    colour.mul(float(1.0).sub(fog)) :
+    mix(colour, _fromSRGB(_uSceneFogColor).mul(alpha), fog);
+  material.colorNode = vec4(fogged, alpha);
+  return {
+    material,
+    setMap: (next) => {
+      picture.value = next;
+    },
+  };
+}
+
+/**
  * Creates a TSL SpriteNodeMaterial for instanced Quake particle billboards
  * (r_part.ts). Using instanced THREE.Sprite quads with uv() instead of
  * PointsNodeMaterial + pointUV avoids WebGPU's 1px point-primitive cap and

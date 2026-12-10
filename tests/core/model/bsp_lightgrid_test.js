@@ -1,0 +1,181 @@
+// The BSPX LIGHTGRID_OCTREE lump (Quakespasm-Spiked gl_rlight.c): parsing,
+// sampling, and entities lit from it.
+import { assertEqual, assertNear } from "../../support/assert.js";
+
+await import("../../../src/render/gl_rsurf.ts");
+const { parseLightGrid, sampleLightGrid } = await import(
+  "../../../src/core/model/bsp_lightgrid.ts"
+);
+const model_mod = await import("../../../src/core/model/model.ts");
+const gl_rlight = await import("../../../src/render/gl_rlight.ts");
+const glquake = await import("../../../src/render/glquake.ts");
+const { COM_AddPack } = await import("../../../src/core/pak/pak.ts");
+const { writeMap, smallMap } = await import(
+  "../../../tools/formats/synthetic_bsp.js"
+);
+const { TR_AsDedicated, TR_BindClient } = await import(
+  "../../support/render_bind.js"
+);
+TR_BindClient();
+
+const LEAF = 0x80000000;
+const MISSING = 0x40000000;
+
+// A lump: grid step 32 from the origin, `nodes` ({ mid, children }) and
+// `leafs` ({ mins, size, samples }); a sample is null (occluded) or a list of
+// [style, r, g, b]
+function makeGrid({ nodes = [], leafs, root = LEAF, mins = [0, 0, 0] }) {
+  const bytes = [];
+  const int = (v) => bytes.push(...new Uint8Array(new Int32Array([v]).buffer));
+  const float = (v) =>
+    bytes.push(...new Uint8Array(new Float32Array([v]).buffer));
+  [32, 32, 32].forEach(float);
+  [2, 2, 2].forEach(int);
+  mins.forEach(float);
+  bytes.push(4); // numstyles
+  int(root);
+  int(nodes.length);
+  for (const n of nodes) {
+    n.mid.forEach(int);
+    n.children.forEach(int);
+  }
+  int(leafs.length);
+  for (const leaf of leafs) {
+    leaf.mins.forEach(int);
+    leaf.size.forEach(int);
+    for (const sample of leaf.samples) {
+      if (sample === null) {
+        bytes.push(255);
+        continue;
+      }
+      bytes.push(sample.length, ...sample.flat());
+    }
+  }
+  return new Uint8Array(bytes);
+}
+
+const NORMAL = new Int32Array(256).fill(256);
+
+function sample(lump, x, y, z, styles = NORMAL) {
+  const out = new Float32Array(3);
+  sampleLightGrid(parseLightGrid(lump), x, y, z, styles, out);
+  return [...out];
+}
+
+// A 2x2x2 leaf lit 0 on the low x side and 200 on the high, in style 0
+const RAMP = makeGrid({
+  leafs: [{
+    mins: [0, 0, 0],
+    size: [2, 2, 2],
+    samples: [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [[0, (i & 1) * 200, 10, 20]]),
+  }],
+});
+
+Deno.test("sampleLightGrid interpolates the eight samples around the point", () => {
+  const [r, g, b] = sample(RAMP, 8, 5, 20);
+  assertNear(r, 50, 1e-4, "a quarter of the way along x");
+  assertNear(g, 10, 1e-4, "g");
+  assertNear(b, 20, 1e-4, "b");
+});
+
+Deno.test("sampleLightGrid scales each style by its lightstyle value", () => {
+  const lump = makeGrid({
+    leafs: [{
+      mins: [0, 0, 0],
+      size: [1, 1, 1],
+      samples: [[[0, 10, 0, 0], [7, 0, 20, 0]]],
+    }],
+  });
+  const styles = new Int32Array(256).fill(256);
+  styles[7] = 128;
+  const [r, g] = sample(lump, 0, 0, 0, styles);
+  assertNear(r, 10, 1e-4, "style 0");
+  assertNear(g, 10, 1e-4, "style 7 at half");
+});
+
+Deno.test("sampleLightGrid averages over the samples the grid has", () => {
+  // one sample only, the others outside the leaf
+  const lump = makeGrid({
+    leafs: [{ mins: [0, 0, 0], size: [1, 1, 1], samples: [[[0, 80, 80, 80]]] }],
+  });
+  assertNear(sample(lump, 16, 16, 16)[0], 80, 1e-4, "outside samples skipped");
+  assertEqual(sample(lump, 200, 0, 0)[0], 0, "no samples: black");
+});
+
+Deno.test("sampleLightGrid walks the octree and skips missing children", () => {
+  // split at cell 1: the child for x >= 1 is a leaf, the others are missing
+  const children = new Array(8).fill(MISSING);
+  children[0] = LEAF | 0;
+  children[4] = LEAF | 1;
+  const lump = makeGrid({
+    root: 0,
+    nodes: [{ mid: [1, 4, 4], children }],
+    leafs: [
+      { mins: [0, 0, 0], size: [1, 1, 1], samples: [[[0, 100, 0, 0]]] },
+      { mins: [1, 0, 0], size: [1, 1, 1], samples: [[[0, 0, 100, 0]]] },
+    ],
+  });
+  const [r, g] = sample(lump, 16, 0, 0);
+  assertNear(r, 50, 1e-4, "low leaf");
+  assertNear(g, 50, 1e-4, "high leaf");
+});
+
+Deno.test("parseLightGrid rejects a truncated lump or one with bytes left over", () => {
+  assertEqual(parseLightGrid(RAMP) === null, false, "whole");
+  for (const length of [0, 20, 45, RAMP.length - 1]) {
+    assertEqual(parseLightGrid(RAMP.subarray(0, length)), null, "" + length);
+  }
+  const long = new Uint8Array(RAMP.length + 1);
+  long.set(RAMP);
+  assertEqual(parseLightGrid(long), null, "trailing byte");
+});
+
+let mapSerial = 0;
+
+function loadMap(lump) {
+  const name = "maps/__grid_" + (mapSerial++) + ".bsp";
+  const map = smallMap();
+  map.lighting = new Uint8Array(128).fill(30);
+  map.bspx = [["LIGHTGRID_OCTREE", lump]];
+  const bytes = writeMap(false, map);
+  COM_AddPack({
+    files: [{ name, filepos: 0, filelen: bytes.length }],
+    data: bytes.buffer,
+  });
+  return model_mod.Mod_ForName(name, true);
+}
+
+Deno.test("R_LightPoint lights from the map's grid unless mod_lightgrid is 0", () => {
+  const lump = makeGrid({
+    mins: [0, 0, 100],
+    leafs: [{
+      mins: [0, 0, 0],
+      size: [1, 1, 1],
+      samples: [[[0, 90, 60, 30]]],
+    }],
+  });
+  const worldmodel = loadMap(lump);
+  const old = glquake.mod_lightgrid.value;
+  const style = glquake.d_lightstylevalue[0];
+  try {
+    glquake.d_lightstylevalue[0] = 256;
+    glquake.mod_lightgrid.value = 1;
+    // a point in mid-air, where the floor trace would not be asked
+    const p = [0, 0, 100];
+    assertEqual(gl_rlight.R_LightPoint(p, { worldmodel }), 60, "grid mean");
+    assertEqual([...gl_rlight.lightcolor].join(), "90,60,30", "grid colour");
+
+    glquake.mod_lightgrid.value = 0;
+    gl_rlight.R_LightPoint(p, { worldmodel });
+    assertEqual(gl_rlight.lightcolor[0] === 90, false, "floor trace");
+  } finally {
+    glquake.mod_lightgrid.value = old;
+    glquake.d_lightstylevalue[0] = style;
+  }
+});
+
+Deno.test("a dedicated server does not read the light grid", () => {
+  TR_AsDedicated(() => {
+    assertEqual(loadMap(RAMP).lightgrid, null, "no grid");
+  });
+});

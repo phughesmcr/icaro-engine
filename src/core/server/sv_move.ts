@@ -378,7 +378,12 @@ export function SV_NewChaseDir(actor: edict_t, enemy: edict_t, dist: number) {
   }
 
   // try other directions
-  if (((Sys_Random() * 4 | 0) & 1) || Math.abs(deltay) > Math.abs(deltax)) {
+  // C: abs() takes ints, so the floats are truncated before comparing
+  // (QuakeSpasm sv_move.c: abs((int)deltay) > abs((int)deltax))
+  if (
+    ((Sys_Random() * 4 | 0) & 1) ||
+    Math.abs(deltay | 0) > Math.abs(deltax | 0)
+  ) {
     tdir = d[1];
     d[1] = d[2];
     d[2] = tdir;

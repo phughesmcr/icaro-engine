@@ -8,7 +8,6 @@ import {
   MAX_CL_STATS,
   MAX_DLIGHTS,
   MAX_EDICTS,
-  MAX_LIGHTSTYLES,
   MAX_MODELS,
   MAX_SOUNDS,
   MAX_VISEDICTS,
@@ -43,7 +42,8 @@ export {
 export const MAX_BEAMS = 32;
 export const MAX_EFRAGS = 640; // more are allocated on demand (gl_refrag.ts R_GetEfrag)
 export const MAX_TEMP_ENTITIES = 256; // lightning bolts, etc
-export const MAX_STATIC_ENTITIES = 4096; // torches, etc
+// torches, etc: made at start; CL_ParseStatic adds more as a map needs them
+export const MAX_STATIC_ENTITIES = 4096;
 
 export const MAX_MAPSTRING = 2048;
 export const MAX_DEMONAME = 16;
@@ -160,6 +160,13 @@ export class client_static_t {
   declare demonum: number;
   declare demos: string[];
   declare demorecording: boolean;
+  /**
+   * Recording started mid-game under PROTOCOL_ICARO: ask for no delta until a
+   * full packetentities arrives
+   *
+   * @see QW/client/client.h client_static_t.demowaiting
+   */
+  declare demowaiting: boolean;
   declare demoplayback: boolean;
   declare timedemo: boolean;
   declare demopaused: boolean;
@@ -189,6 +196,7 @@ export class client_static_t {
     // demo recording info must be here, because record is started before
     // entering a map (and clearing client_state_t)
     this.demorecording = false;
+    this.demowaiting = false;
     this.demoplayback = false;
     this.timedemo = false;
     this.demopaused = false; // Ironwail client.h: demo playback paused (cl_demo.ts, host_cmd.ts)
@@ -259,6 +267,11 @@ export class client_state_t {
   declare last_received_message: number;
   declare model_precache: (model_t | null)[];
   declare sound_precache: (sfx_t | null)[];
+  /**
+   * Scripted particle effect names by the server's numbers, sparse.
+   * @see Quakespasm-Spiked Quake/client.h client_state_t.particle_precache
+   */
+  declare particle_precache: string[];
   declare levelname: string;
   declare viewentity: number;
   declare maxclients: number;
@@ -342,6 +355,7 @@ export class client_state_t {
     // information that is static for the entire time connected to a server
     this.model_precache = new Array(MAX_MODELS).fill(null);
     this.sound_precache = new Array(MAX_SOUNDS).fill(null);
+    this.particle_precache = [];
 
     this.levelname = ""; // for display on solo scoreboard
     this.viewentity = 0; // cl_entities[cl.viewentity] = player
@@ -397,8 +411,14 @@ for (let i = 0; i < MAX_STATIC_ENTITIES; i++) {
   cl_static_entities.push(new entity_t());
 }
 
+/**
+ * Every style svc_lightstyle's byte can name. Those from MAX_LIGHTSTYLES (64)
+ * up are stored, and R_AnimateLight leaves them at normal light, as in
+ * Ironwail; QuakeSpasm-Spiked and FTEQW animate them.
+ */
+export const MAX_CL_LIGHTSTYLES = 256;
 export const cl_lightstyle: lightstyle_t[] = [];
-for (let i = 0; i < MAX_LIGHTSTYLES; i++) {
+for (let i = 0; i < MAX_CL_LIGHTSTYLES; i++) {
   cl_lightstyle.push(new lightstyle_t());
 }
 

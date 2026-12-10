@@ -10,6 +10,7 @@
  * @module
  */
 
+import { COM_Parse } from "../common/parse.ts";
 import { COM_SkipPath } from "../common/path.ts";
 import {
   BASE_PATH_ID,
@@ -26,6 +27,7 @@ import {
   LOOSE_LISTING_FILE,
   pack_t,
   packfile_t,
+  PAK_LIST_FILE,
   PakError,
   type PakErrorCode,
   type PakFileRead,
@@ -125,6 +127,8 @@ export interface PakFileSystemOptions {
   userPaks?: Map<string, Blob>;
   /** Initial player-stored loose files keyed by lower-case URL. */
   userFiles?: Map<string, Blob>;
+  /** Whether paks not named `pakN.pak` mount (`false` for `-nowildpaks`). */
+  wildPaks?: () => boolean;
 }
 
 /**
@@ -292,6 +296,7 @@ export class PakFileSystem {
   readonly #searchpaths: SearchPathEntry[] = [];
   readonly #gamedirs: GameDirEntry[] = [];
   #lastPathId = 0;
+  readonly #wildPaks: () => boolean;
   readonly #virtualFiles = new Map<string, Uint8Array>();
   readonly #warnedUnfetched = new Set<string>();
   readonly #pendingFetches = new Map<packfile_t, Promise<Uint8Array>>();
@@ -375,6 +380,7 @@ export class PakFileSystem {
     this.#userFiles = options.userFiles !== undefined ?
       options.userFiles :
       new Map<string, Blob>();
+    this.#wildPaks = options.wildPaks ?? (() => true);
     this.#packOptions = {
       onModified: () => this.#setModified(true),
       conPrintf: this.#conPrintf,
@@ -1120,6 +1126,16 @@ export class PakFileSystem {
     this.#userFiles = files;
   }
 
+  /** The player's stored paks, as setUserPaks set them. */
+  get userPaks(): ReadonlyMap<string, Blob> {
+    return this.#userPaks;
+  }
+
+  /** The player's stored loose files, as setUserFiles set them. */
+  get userFiles(): ReadonlyMap<string, Blob> {
+    return this.#userFiles;
+  }
+
   /**
    * Ensures `filename` is synchronously readable via `findFile`, fetching
    * deferred lazy-pak entries or loose files on demand. For `maps/<name>.bsp`,
@@ -1379,7 +1395,11 @@ export class PakFileSystem {
    * host has none), and other loose files only when no pak has them. On disk
    * only the player's stored files are read: `#findLoose` looks for the rest.
    */
-  async #loadLooseFiles(gamedir: GameDirEntry, base: boolean): Promise<void> {
+  async #loadLooseFiles(
+    gamedir: GameDirEntry,
+    base: boolean,
+    listing: [string, number][] | null,
+  ): Promise<void> {
     const dir = gamedir.dir;
     const prefix = dir.toLowerCase();
     // Another game directory or base inside this one's URLs (static/ is
@@ -1400,7 +1420,9 @@ export class PakFileSystem {
       if (match !== null) inner.add(match[1]);
     }
     const mine = (name: string) =>
-      !inner.has(name.split("/")[0]) && name !== LOOSE_LISTING_FILE;
+      !inner.has(name.split("/")[0]) && name !== LOOSE_LISTING_FILE &&
+      // mounted, or read, by addPakSequence
+      name !== PAK_LIST_FILE && !name.endsWith(".pak");
 
     for (const [url, blob] of this.#userFiles) {
       if (!url.startsWith(prefix)) continue;
@@ -1409,7 +1431,6 @@ export class PakFileSystem {
       gamedir.files.set(name, { url, size: blob.size, blob, data: null });
     }
 
-    const listing = gamedir.disk ? null : await this.#fetchLooseListing(dir);
     if (listing !== null) {
       gamedir.listed = true;
       for (const [file, size] of listing) {
@@ -1721,11 +1742,15 @@ export class PakFileSystem {
   }
 
   /**
-   * Mounts the game directory of `pak0Url`: its `pak0.pak`, `pak1.pak`, ...
-   * (trying stored user paks, lower-case, then upper-case names), then the
-   * directory's loose files above them, all under one `path_id`. Returns the
-   * number of paks; a directory with none is still mounted, as in C (callers
-   * check that it exists, `gameDirPathExists`). A URL not named `pak0.pak` is
+   * Mounts the game directory of `pak0Url`, each pak above the ones before:
+   * those its `pak.lst` names, its `pak0.pak`, `pak1.pak`, ... (trying stored
+   * user paks, lower-case, then upper-case names), then every other `*.pak`
+   * unless `-nowildpaks`, then the directory's loose files, all under one
+   * `path_id`. A pak with no files is ignored and ends the `pakN` run.
+   * `pak.lst` and other names are seen only where the folder can be listed
+   * (disk, stored files, a host with an icaro-files.json). Returns the number
+   * of paks; a directory with none is still mounted, as in C (callers check
+   * that it exists, `gameDirPathExists`). A URL not named `pak0.pak` is
    * mounted alone, as a pak of its own.
    * @see Quakespasm-Spiked Quake/common.c COM_AddGameDirectory
    */
@@ -1752,9 +1777,45 @@ export class PakFileSystem {
       listed: false,
     };
     this.#gamedirs.push(gamedir);
+
+    const listing = gamedir.disk ? null : await this.#fetchLooseListing(dir);
+    const names = await this.#topLevelNames(dir, listing);
+    const mounted = new Set<string>();
     let count = 0;
+    const mount = (pak: pack_t, name: string) => {
+      this.addPack(pak, path_id, dir + name);
+      mounted.add(name.toLowerCase());
+      count++;
+    };
+    // a pak named by pak.lst or found in the folder; none that fails to load
+    const mountNamed = async (name: string) => {
+      if (mounted.has(name.toLowerCase())) return;
+      const user = this.#userPaks.get((dir + name).toLowerCase());
+      let pak = user !== undefined ?
+        await this.openBlobPak(user, name, onProgress) :
+        null;
+      pak ??= (await this.#fetchPakInternal(dir + name, name, onProgress, true))
+        .pack;
+      if (pak !== null && pak.files.length > 0) mount(pak, name);
+    };
+
+    const list = names.find((n) => n.toLowerCase() === PAK_LIST_FILE);
+    if (list !== undefined) {
+      let data = await this.#readPakList(dir + list);
+      // "any reordering of paks should be frowned upon"
+      if (data !== null) this.#setModified(true);
+      const state = { com_token: "" };
+      while (data !== null) {
+        data = COM_Parse(data, state);
+        const name = state.com_token;
+        if (name === "" || /[/\\:]/.test(name)) continue;
+        await mountNamed(name);
+      }
+    }
+
     for (let i = 0;; i++) {
       const name = "pak" + i + ".pak";
+      if (mounted.has(name)) continue;
       const user = this.#userPaks.get((dir + name).toLowerCase());
       let pak = user !== undefined ?
         await this.openBlobPak(user, name, onProgress) :
@@ -1781,15 +1842,65 @@ export class PakFileSystem {
       } else if (pak === null && i === 0) {
         this.#fatalError(dir + name + " is not a packfile", "not_packfile");
       }
-      if (pak === null) break;
-      this.addPack(pak, path_id, dir + name);
-      count++;
+      if (pak === null || pak.files.length === 0) break;
+      mount(pak, name);
+    }
+
+    if (this.#wildPaks()) {
+      // QuakeSpasm-Spiked takes them in the folder's own order; sorted here,
+      // so every platform mounts them alike
+      const wild = names.filter((n) => /\.pak$/i.test(n)).sort((a, b) =>
+        a.toLowerCase() < b.toLowerCase() ? -1 : 1
+      );
+      for (const name of wild) await mountNamed(name);
     }
 
     // "spike -- moved this last": the directory goes above its own paks
     this.#searchpaths.unshift({ pack: null, path: dir, path_id, gamedir });
-    await this.#loadLooseFiles(gamedir, base);
+    await this.#loadLooseFiles(gamedir, base, listing);
 
     return count;
+  }
+
+  /** The file names at the top of `dir` that can be listed. */
+  async #topLevelNames(
+    dir: string,
+    listing: [string, number][] | null,
+  ): Promise<string[]> {
+    const names = new Set<string>();
+    if (isDiskPath(dir) && typeof Deno !== "undefined") {
+      try {
+        for await (const entry of Deno.readDir(dir === "" ? "." : dir)) {
+          if (!entry.isDirectory) names.add(entry.name);
+        }
+      } catch {
+        // no such directory
+      }
+    }
+    for (const [name] of listing ?? []) {
+      if (!name.includes("/")) names.add(name);
+    }
+    const prefix = dir.toLowerCase();
+    for (const url of [...this.#userPaks.keys(), ...this.#userFiles.keys()]) {
+      if (!url.startsWith(prefix)) continue;
+      const name = url.substring(prefix.length);
+      if (!name.includes("/")) names.add(name);
+    }
+    return [...names];
+  }
+
+  /** The text of a `pak.lst`, or `null` when it can't be read. */
+  async #readPakList(url: string): Promise<string | null> {
+    const stored = this.#userFiles.get(url.toLowerCase());
+    if (stored !== undefined) return await stored.text();
+    try {
+      if (isDiskPath(url) && typeof Deno !== "undefined") {
+        return await Deno.readTextFile(url);
+      }
+      const response = await this.#fetch(url);
+      return response.ok ? await response.text() : null;
+    } catch {
+      return null;
+    }
   }
 }

@@ -14,7 +14,12 @@
  * @module
  */
 
-import { MAXLIGHTMAPS, MIPLEVELS, TEX_SPECIAL } from "./bspfile.ts";
+import {
+  BSPVERSION_QUAKE64,
+  MAXLIGHTMAPS,
+  MIPLEVELS,
+  TEX_SPECIAL,
+} from "./bspfile.ts";
 import { Sys_Error } from "../../platform/sys.ts";
 import {
   COM_HostError,
@@ -24,6 +29,7 @@ import {
 } from "../common/common.ts";
 import { Length } from "../common/mathlib.ts";
 import {
+  MAX_LIGHTMAP_SAMPLES,
   MAX_SURFACE_EXTENTS,
   medge_t,
   MSURFACE_SLAB_BYTES,
@@ -41,6 +47,11 @@ import {
   texture_t,
 } from "./mod_types.ts";
 import {
+  applyFaceLightmaps,
+  faceSamplesFit,
+  parseFaceLightmaps,
+} from "./bsp_lightscale.ts";
+import {
   GL_LoadTexture,
   Mod_InitSkyHook,
   Mod_LoadClientAssets,
@@ -56,7 +67,11 @@ import {
   type BspLoadContext,
   type lump_t,
 } from "./bsp_bspx.ts";
-import { loadExternalTexture, loadLightingData } from "./bsp_external.ts";
+import {
+  loadExternalTexture,
+  loadLightGrid,
+  loadLightingData,
+} from "./bsp_external.ts";
 import { validateLumpBounds } from "./bsp_tree.ts";
 
 // On-disk structure sizes (must match the BSP file layout)
@@ -71,6 +86,8 @@ const SIZEOF_TEXINFO = 40; // float vecs[2][4], int miptex, int flags
 
 // miptex header size is 16 (name) + 4 (width) + 4 (height) + 4*4 (offsets) = 40
 const SIZEOF_MIPTEX = 40;
+// Quake 64's miptex64_t has a shift before the offsets
+const SIZEOF_MIPTEX64 = SIZEOF_MIPTEX + 4;
 const ANIM_CYCLE = 2;
 const FLT_MAX = 3.4028234663852886e+38;
 
@@ -113,6 +130,7 @@ function linkAnimRing(
 export function sequenceAnimatedTextures(
   textures: readonly (texture_t | null)[],
   nummiptex: number,
+  quake64 = false,
 ): void {
   for (let i = 0; i < nummiptex; i++) {
     const tx = textures[i];
@@ -155,6 +173,10 @@ export function sequenceAnimatedTextures(
         Sys_Error("Bad animating texture " + tx.name);
       }
     }
+
+    // QuakeSpasm Mod_CheckAnimTextureArrayQ64: a Quake 64 set with a frame
+    // missing stays unanimated instead of stopping the load
+    if (quake64 && anims.slice(0, max).includes(null)) continue;
 
     // link them all together
     linkAnimRing(anims, max, altmax !== 0 ? altanims[0] : null, tx.name);
@@ -204,6 +226,8 @@ export function loadTextures(ctx: BspLoadContext, lump: lump_t): void {
   const textures = new Array<texture_t | null>(nummiptex);
   loadmodel.textures = textures;
   const loadClientAssets = Mod_LoadClientAssets();
+  const quake64 = loadmodel.bspversion === BSPVERSION_QUAKE64;
+  const headerSize = quake64 ? SIZEOF_MIPTEX64 : SIZEOF_MIPTEX;
 
   for (let i = 0; i < nummiptex; i++) {
     const dataofs = view.getInt32(fileofs + 4 + i * 4, true);
@@ -212,7 +236,7 @@ export function loadTextures(ctx: BspLoadContext, lump: lump_t): void {
       continue;
     }
 
-    if (dataofs < 0 || dataofs + SIZEOF_MIPTEX > filelen) {
+    if (dataofs < 0 || dataofs + headerSize > filelen) {
       Con_Printf(
         "Mod_LoadTextures: miptex " + i + " offset " + dataofs +
           " outside lump in " + loadmodel.name + "\n",
@@ -253,8 +277,8 @@ export function loadTextures(ctx: BspLoadContext, lump: lump_t): void {
     // QuakeSpasm and Ironwail gl_model.c Mod_LoadTextures: a Con_Warning,
     // not id's Sys_Error, after the zero size check. Nothing here depends on
     // the alignment; the mip offsets come from the file. Both skip it for
-    // BSPVERSION_QUAKE64, which Mod_LoadBrushModel never loads.
-    if ((width & 15) !== 0 || (height & 15) !== 0) {
+    // Quake 64.
+    if (!quake64 && ((width & 15) !== 0 || (height & 15) !== 0)) {
       Con_Warning(
         "Texture " + name + " (" + width + " x " + height +
           ") is not 16 aligned\n",
@@ -269,8 +293,10 @@ export function loadTextures(ctx: BspLoadContext, lump: lump_t): void {
     tx.name = name;
     tx.width = width;
     tx.height = height;
+    // @see QuakeSpasm Quake/bspfile.h miptex64_t.shift
+    if (quake64) tx.shift = view.getUint32(mtOfs + 24, true);
     for (let j = 0; j < MIPLEVELS; j++) {
-      tx.offsets[j] = view.getUint32(mtOfs + 24 + j * 4, true);
+      tx.offsets[j] = view.getUint32(mtOfs + headerSize - 16 + j * 4, true);
     }
 
     // Copy the pixel data (follows the miptex header in the file)
@@ -278,14 +304,16 @@ export function loadTextures(ctx: BspLoadContext, lump: lump_t): void {
 
     // Deliberate deviation (QuakeSpasm, ericw): pixels running past the
     // end of the lump are copied up to the lump's end; the rest stay 0.
-    let copy = totalPixels;
-    if (dataofs + SIZEOF_MIPTEX + totalPixels > filelen) {
+    // QuakeSpasm copies only the first mip of a Quake 64 texture.
+    const stored = quake64 ? width * height : totalPixels;
+    let copy = stored;
+    if (dataofs + headerSize + stored > filelen) {
       Con_DPrintf("Texture " + name + " extends past end of lump\n");
-      copy = Math.max(0, filelen - (dataofs + SIZEOF_MIPTEX));
+      copy = Math.max(0, filelen - (dataofs + headerSize));
     }
 
     if (copy > 0) {
-      const srcStart = mtOfs + SIZEOF_MIPTEX;
+      const srcStart = mtOfs + headerSize;
       tx.pixels.set(bytes.subarray(srcStart, srcStart + copy));
     }
 
@@ -316,7 +344,7 @@ export function loadTextures(ctx: BspLoadContext, lump: lump_t): void {
     }
   }
 
-  sequenceAnimatedTextures(textures, nummiptex);
+  sequenceAnimatedTextures(textures, nummiptex, quake64);
 }
 
 /**
@@ -327,6 +355,7 @@ export function loadTextures(ctx: BspLoadContext, lump: lump_t): void {
 export function loadLighting(ctx: BspLoadContext, lump: lump_t): void {
   validateLumpBounds(ctx.bytes, lump, "MOD_LoadBmodel", ctx.mod.name);
   loadLightingData(ctx, lump.fileofs, lump.filelen);
+  loadLightGrid(ctx);
 }
 
 /** Decodes `LUMP_VERTEXES` into slab-packed `mvertex_t` entries (`Mod_LoadVertexes`). */
@@ -516,13 +545,16 @@ export function loadTexinfo(ctx: BspLoadContext, lump: lump_t): void {
 
 /**
  * Computes `s.texturemins` and `s.extents` from the surface's projected vertex
- * coordinates (`Ironwail` `gl_model.c` `CalcSurfaceExtents` with `±FLT_MAX`
- * seeds and `MAX_SURFACE_EXTENTS` cap).
+ * coordinates, rounded to its lightmap samples (`s.lmshift`) (`Ironwail`
+ * `gl_model.c` `CalcSurfaceExtents` with `±FLT_MAX` seeds and
+ * `MAX_SURFACE_EXTENTS` cap; the sample size is `Quakespasm-Spiked`'s). A face
+ * with its own lightmap vectors has its size already: only its edges are
+ * checked. Returns `false` for a scaled face with too many samples to light.
  */
 export function calcSurfaceExtents(
   ctx: BspLoadContext,
   s: msurface_t,
-): void {
+): boolean {
   const loadmodel = ctx.mod;
   // id seeds 999999 / -99999. Ironwail (gl_model.c CalcSurfaceExtents) uses
   // +/-FLT_MAX. Both give the same result for any face inside the old seeds
@@ -580,22 +612,32 @@ export function calcSurfaceExtents(
     if (val1 > maxs1) maxs1 = val1;
   }
 
-  for (let i = 0; i < 2; i++) {
-    const bmins = Math.floor((i === 0 ? mins0 : mins1) / 16);
-    const bmaxs = Math.ceil((i === 0 ? maxs0 : maxs1) / 16);
+  if (s.lmvecs !== null) return true;
 
-    s.texturemins[i] = bmins * 16;
-    s.extents[i] = (bmaxs - bmins) * 16;
+  let fits = true;
+  const scale = 1 << s.lmshift;
+  for (let i = 0; i < 2; i++) {
+    const bmins = Math.floor((i === 0 ? mins0 : mins1) / scale);
+    const bmaxs = Math.ceil((i === 0 ? maxs0 : maxs1) / scale);
+
+    s.texturemins[i] = bmins * scale;
+    s.extents[i] = (bmaxs - bmins) * scale;
     // Deliberate deviation (QuakeSpasm/Ironwail): was 512 in GLQuake.
     // 2000 gives at most 126 luxels a side, which still fits one
     // BLOCK_WIDTH x BLOCK_HEIGHT lightmap and blocklights (gl_lightmap.ts).
-    if (
-      (tex.flags & TEX_SPECIAL) === 0 &&
-      s.extents[i] > MAX_SURFACE_EXTENTS
-    ) {
-      Sys_Error("Bad surface extents");
+    if ((tex.flags & TEX_SPECIAL) !== 0) continue;
+    if (s.lmshift === 4) {
+      if (s.extents[i] > MAX_SURFACE_EXTENTS) {
+        Sys_Error("Bad surface extents");
+      }
+    } else if (bmaxs - bmins >= MAX_LIGHTMAP_SAMPLES) {
+      // Quakespasm-Spiked shrinks the face's lightmap and carries on
+      Con_Warning("%s: Bad surface extents\n", loadmodel.name);
+      s.extents[i] = 0;
+      fits = false;
     }
   }
+  return fits;
 }
 
 /**
@@ -648,6 +690,11 @@ export function loadFaces(ctx: BspLoadContext, lump: lump_t): void {
 
   const slabBytes = MSURFACE_SLAB_BYTES();
   const slab = new ArrayBuffer(count * slabBytes);
+  // BSPX lightmap scale lumps, and how many samples their offsets may reach
+  const lightmaps = parseFaceLightmaps(ctx, count);
+  const numsamples = loadmodel.lightdata === null ?
+    0 :
+    loadmodel.lightdata.length / (loadmodel.litfile === true ? 3 : 1);
   for (let surfnum = 0; surfnum < count; surfnum++) {
     const s = new msurface_t(slab, surfnum * slabBytes);
     const base = fileofs + surfnum * size;
@@ -708,11 +755,28 @@ export function loadFaces(ctx: BspLoadContext, lump: lump_t): void {
       s.texinfo = texinfos[texinfon];
     }
 
-    calcSurfaceExtents(ctx, s);
-
     // lighting info
     for (let i = 0; i < MAXLIGHTMAPS; i++) {
       s.styles[i] = bytes[base + stylesofs + i];
+    }
+    if (lightmaps !== null) {
+      lightofs = applyFaceLightmaps(ctx, lightmaps, surfnum, s, lightofs);
+    }
+
+    // Deliberate deviation: Quakespasm-Spiked leaves a face it cannot light
+    // with the samples; this one gets none, as does one whose BSPX offset
+    // points outside the light data.
+    if (
+      !calcSurfaceExtents(ctx, s) ||
+      (lightmaps !== null && !faceSamplesFit(s, lightofs, numsamples))
+    ) {
+      lightofs = -1;
+    }
+
+    // Deliberate deviation: QuakeSpasm halves a Quake 64 offset (its samples
+    // are 16 bits) before testing for -1, which C's division turns into 0.
+    if (lightofs !== -1 && loadmodel.bspversion === BSPVERSION_QUAKE64) {
+      lightofs = (lightofs / 2) | 0;
     }
 
     if (lightofs === -1) {

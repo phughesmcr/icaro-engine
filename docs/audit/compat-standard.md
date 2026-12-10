@@ -271,7 +271,8 @@ demos, still reads 42 as `svc_playerinfo`.
 - Recommendation: parse 37, 40, 41 (cheap, mirrors IW `Fog_ParseServerMessage`
   and `Sky_LoadSkyBox`) in the new per-protocol table. Document in the QC author
   notes that a hand-written `svc_spawnstatic*`/`svc_spawnbaseline` is
-  protocol-dependent.
+  protocol-dependent. **Done (#880)** for the layouts: Icaro revision 7 reads
+  all three in id's, so QuakeC's writes parse (with the stream's coordinates).
 
 ### 9. Music, sound and external assets (Low, S to M)
 
