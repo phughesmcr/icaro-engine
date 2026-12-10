@@ -39,18 +39,22 @@ Two hosts in one tab, the C's client/server split with a thread between them:
 
 - **Page**: the host as today, with its `ClientHost`, but `sv.active` is never
   true there. Its client connects to `local` as before.
-- **Server Worker** (`src/app/server_worker.ts`, a module Worker): `Host_Init`
-  with no `ClientHost` (the path the dedicated server's split already allows),
-  the game module's server half, the progs, and the same paks. It loads no
-  client, renderer, sound or `three`, so the layer rule that keeps
-  `server/game_server.ts` free of client code applies to it too.
+- **Server Worker** (`src/app/server_worker.ts`, a module Worker): `host.ts`'s
+  `Host_Init` with no `ClientHost`, and a flag that skips `quake.rc` and the
+  saved config (the page sends its cvars instead). Not the dedicated server's
+  `Host_Init_Server`: single player needs `host.ts`'s listen-server frame (the
+  menu pause, the periodic autosave, the isolation tick). It mounts the same
+  paks and runs the game module's server half. It loads no client, renderer,
+  sound or `three`: `host.ts` imports only `client_host.ts`'s types, and the
+  entry gets a `LAYERS` row like `server/game_server.ts` so
+  `deno task layers` keeps it that way.
 
 The in-thread server stays, selected at start: `headless_host.ts`, the tests,
 the agent API's lockstep mode and the dev functions need synchronous access to
 `sv` and the edicts, and a page whose Worker fails to start (CSP, an old
 browser) falls back to it. One flag, read once at start: the cvar
-`host_serverworker` (default 1 in the browser, archived), and the allowlisted URL
-parameter `?serverworker=0`. The agent API and `?dev` force 0.
+`host_serverworker` (archived), and the allowlisted URL parameter
+`?serverworker=0`. `?agent=lockstep` forces 0.
 
 ## Transport: a MessagePort driver in place of loopback
 
@@ -114,6 +118,61 @@ one bundle.
   `status`, `say`) need nothing new: the page isn't the server, so
   `Cmd_ForwardToServer` sends them as it does to a remote server.
 
+## The rest of the coupling, site by site
+
+Surveyed on `ed534fa`; each line is what the site becomes in Worker mode.
+
+- **"Server in my frame" reads** (`cl_pred.ts:2312` no prediction,
+  `cl_main.ts:759` no lerp, `:1381` packet entities, `view.ts:199`): read
+  `local_server.inFrame`, true only in-thread. In Worker mode single player
+  keeps no prediction (the reply is at most one tick old) and lerps between
+  ticks as isolation already does, so replies that land 0 or 2 to a frame
+  don't judder.
+- **"Server in this tab" reads** (menus' save gating, Continue, quit and new
+  game confirms, `menu_gameoptions.ts`, `menu_advanced.ts`, `in_web.ts`'s
+  auto-Escape, `touch.ts`'s bar, `cl_main.ts:1568,1686` no reconnect,
+  `cl_parse.ts:482` keepalive, `net_rtclobby.ts`'s room polling through
+  `net_port.getServer()`): read `local_server`, filled by `status`
+  (`spawncount`, `name`, `maxclients`, `maxclientslimit`, client count).
+- **Trust**: `cl_parse.ts:2067` trusts the local server's `stufftext`
+  (`sv.active` and `Loop_IsClientSocket`). The Worker's connection is driver 0,
+  so a mod's `stuffcmd` in single player stays trusted, as now.
+- **Client actions that end the server**: `disconnect`, `Host_Error` and
+  `Host_EndGame` on the page, `pagehide` (`Host_PageHide`) and `game` post
+  `shutdown`. `game` remounts paks, so it restarts the Worker with the new
+  mount list. A Worker `Host_Error` drops its clients as now, so the page
+  sees `svc_disconnect`, and the message comes as `print`.
+- **Failure**: a `map` that fails in the Worker (no such map, a fetch that
+  rejects) closes the queued `connect`, so the page leaves the loading plaque
+  as a failed `connect` does. A Worker that crashes (`error`, or no answer to
+  `init` within 10 s) drops the page's client with a console message and the
+  next `map` starts a fresh one; a Worker that never loads falls back to
+  in-thread for the session.
+- **`SV_SpawnServer`'s direct `reconnect`** of the local client and
+  `Host_ClearMemory`'s client half don't run in the Worker (no `ClientHost`);
+  the page gets `reconnect` by `stufftext` and clears its models on the new
+  signon, as a joiner does.
+- **Server-set client globals**: `noclip_anglehack` goes in `status`.
+- **Cvars**: the page sends every cvar it has, with flags, in `init`, and the
+  Worker registers the ones it lacks, so QuakeC's `cvar()` of a client cvar
+  reads the page's value and `cvar_set` of one is mirrored back. `localcmd`
+  in the Worker runs in its own `Cbuf`; text it can't run (a client command)
+  is posted as `cmd` to the page.
+- **CSQC**: `CSQC_CanCall` compares `qcvm` with the server's VM; on the page
+  in Worker mode there is only the CSQC VM, which is simpler.
+- **Server-only debugging on the page** (deviations, printed when used in
+  Worker mode): `r_showbboxes` draws the client's entities' boxes, not the
+  server's; `viewmodel`/`viewframe`/`viewnext`/`viewprev` and the dev
+  functions (`src/app/dev/`) need `host_serverworker 0`.
+- **Agent API**: it already falls back to the client's view when
+  `sv.active` is false (its `truth` paths), so `observe`, `cmd`, `goto`,
+  `new_game` and `screen_rgba`, which `deno task smoke` and the browser
+  check use, work in Worker mode. `icaro.cmd` waits for the Worker's `print`
+  of a forwarded command before it returns. `truth` observations, the state
+  hash and lockstep need the in-thread server: `?agent` and `?dev` pick it.
+- **Room messages**: `HostHidden_TellJoiners` writes `svc_print` into the
+  clients' buffers; it becomes a `cmd` the Worker runs.
+
 ## Save and load
 
 The Worker has no `localStorage`. Its storage port is a `Map` of the
@@ -131,7 +190,8 @@ it was hidden. Measured before shipping.
 
 ## Timing
 
-**Single player** stays paced by the page, so it plays exactly as now:
+**Single player** stays paced by the page, so the server runs the same ticks
+as now:
 `_Host_FilterTime` on the page decides the frame time and the 72 Hz net tick
 (renderer/network isolation), and each frame with a tick posts `tick`
 (frame time, `key_dest` is game) with the player's move. The Worker runs
@@ -198,8 +258,9 @@ connections stay on the page (`net_rtclobby.ts`, `net_webrtc.ts`). Two steps:
 
 ## PRs, each on its own
 
-1. **Seams, no behaviour change**: `local_server` (client side) and
-   `local_client` (server side); the save comment from QuakeC globals; tests.
+1. **Seams, no behaviour change**: `local_server` (client side, with
+   `active` and `inFrame`) and `local_client` (server side); the save comment
+   from QuakeC globals; tests.
 2. **Port driver**: `net_port.ts` and its control messages, with Deno tests
    over a `MessageChannel` (connect before spawn, reliable/unreliable order,
    ack flow, close, buffer pooling). Not wired in.
@@ -214,6 +275,6 @@ connections stay on the page (`net_rtclobby.ts`, `net_webrtc.ts`). Two steps:
 
 ## Not decided here
 
-- Whether the agent API should drive a Worker server (async steps) instead of
-  forcing the in-thread one.
+- An agent API that steps a Worker server (async `step`), so lockstep and
+  `truth` work in Worker mode.
 - Memory on low-end phones with two engine copies [unmeasured].
