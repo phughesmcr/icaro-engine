@@ -31,6 +31,7 @@ import {
   PR_GetString,
   PROG_TO_EDICT,
 } from "../progs/progs.ts";
+import type { GameModule } from "../game/game_module.ts";
 import { pr_extfields } from "../progs/pr_edict.ts";
 import { PR_ExecuteProgram } from "../progs/pr_exec.ts";
 import { qcvm } from "../progs/progs_state.ts";
@@ -201,6 +202,36 @@ export const sv_idealpitchscale = new cvar_t("sv_idealpitchscale", "0.8");
 // Ironwail: when set, only the world and the clients run physics and sv.time
 // stands still, freezing monsters, doors and projectiles. Default 0 (id)
 export const sv_freezenonclients = new cvar_t("sv_freezenonclients", "0");
+/** @see Quakespasm-Spiked Quake/sv_phys.c sv_gameplayfix_spawnbeforethinks */
+export const sv_gameplayfix_spawnbeforethinks = new cvar_t(
+  "sv_gameplayfix_spawnbeforethinks",
+  "0",
+);
+/** @see Quakespasm-Spiked Quake/sv_phys.c sv_gameplayfix_bouncedownslopes */
+export const sv_gameplayfix_bouncedownslopes = new cvar_t(
+  "sv_gameplayfix_bouncedownslopes",
+  "0",
+);
+/**
+ * The sound of a tossed entity entering or leaving water; empty for none. The
+ * game gives the default (setPhysicsSoundDefaults).
+ * @see Quakespasm-Spiked Quake/sv_phys.c sv_sound_watersplash
+ */
+export const sv_sound_watersplash = new cvar_t("sv_sound_watersplash", "");
+/**
+ * The sound of a monster landing after a fall; empty for none.
+ * @see Quakespasm-Spiked Quake/sv_phys.c sv_sound_land
+ */
+export const sv_sound_land = new cvar_t("sv_sound_land", "");
+
+/**
+ * Gives sv_sound_watersplash and sv_sound_land the game's own samples, before
+ * SV_Init registers them.
+ */
+export function setPhysicsSoundDefaults(game: GameModule | null): void {
+  sv_sound_watersplash.string = game?.assets.splashSound ?? "";
+  sv_sound_land.string = game?.assets.landSound ?? "";
+}
 
 // sv and svs belong to server.ts; re-exported here for the modules that import
 // them from this one. host_frametime and sv_player are host_timing's and
@@ -1285,6 +1316,14 @@ export function SV_Physics_Client(ent: edict_t, num: number): void {
   if (!svs.clients[num - 1].active) {
     return; // unconnected slot
   }
+  // Not in id's: as QSS, no PlayerPreThink before PutClientInServer when
+  // sv_gameplayfix_spawnbeforethinks is set
+  if (
+    svs.clients[num - 1].knowntoqc === false &&
+    sv_gameplayfix_spawnbeforethinks.value !== 0
+  ) {
+    return;
+  }
 
   // call standard client pre-think
   const globals = PR_GlobalStruct();
@@ -1419,14 +1458,9 @@ export function SV_Physics_Noclip(ent: edict_t): void {
   SV_LinkEdict(ent, false);
 }
 
-/** Plays one of the game's own sounds, which C names here, if it has it. */
-function SV_StartGameSound(
-  ent: edict_t,
-  which: "landSound" | "splashSound",
-): void {
-  const game = server_context.game;
-  const sample = game !== null ? game.assets[which] : null;
-  if (sample !== null) SV_StartSound(ent, 0, sample, 255, 1);
+/** Plays the sound a cvar names, if it names one. */
+function SV_StartPhysicsSound(ent: edict_t, sound: cvar_t): void {
+  if (sound.string !== "") SV_StartSound(ent, 0, sound.string, 255, 1);
 }
 
 // TOSS / BOUNCE
@@ -1444,7 +1478,7 @@ export function SV_CheckWaterTransition(ent: edict_t): void {
   if (cont <= CONTENTS_WATER) {
     if (ent.v.watertype === CONTENTS_EMPTY) {
       // just crossed into water
-      SV_StartGameSound(ent, "splashSound");
+      SV_StartPhysicsSound(ent, sv_sound_watersplash);
     }
 
     ent.v.watertype = cont;
@@ -1452,7 +1486,7 @@ export function SV_CheckWaterTransition(ent: edict_t): void {
   } else {
     if (ent.v.watertype !== CONTENTS_EMPTY) {
       // just crossed into water
-      SV_StartGameSound(ent, "splashSound");
+      SV_StartPhysicsSound(ent, sv_sound_watersplash);
     }
 
     ent.v.watertype = CONTENTS_EMPTY;
@@ -1513,7 +1547,13 @@ export function SV_Physics_Toss(ent: edict_t): void {
 
   // stop if on ground
   if (trace.plane.normal[2] > 0.7) {
-    if (ent.v.velocity[2] < 60 || ent.v.movetype !== MOVETYPE_BOUNCE) {
+    // Not in id's: as QSS, sv_gameplayfix_bouncedownslopes measures the
+    // bounce off the surface, so grenades stop sliding noisily down slopes
+    // @see Quakespasm-Spiked Quake/sv_phys.c SV_Physics_Toss
+    const rise = sv_gameplayfix_bouncedownslopes.value !== 0 ?
+      DotProduct(trace.plane.normal, ent.v.velocity) :
+      ent.v.velocity[2];
+    if (rise < 60 || ent.v.movetype !== MOVETYPE_BOUNCE) {
       ent.v.flags = (ent.v.flags | 0) | FL_ONGROUND;
       ent.v.groundentity = EDICT_TO_PROG(trace.ent!);
       VectorCopy(vec3_origin, ent.v.velocity);
@@ -1578,7 +1618,7 @@ export function SV_Physics_Step(ent: edict_t): void {
     if ((ent.v.flags | 0) & FL_ONGROUND) {
       // just hit ground
       if (hitsound) {
-        SV_StartGameSound(ent, "landSound");
+        SV_StartPhysicsSound(ent, sv_sound_land);
       }
     }
   }

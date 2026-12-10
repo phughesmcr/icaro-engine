@@ -218,16 +218,21 @@ import {
 } from "../progs/progs.ts";
 import { SV_ClearWorld } from "./world.ts";
 import {
+  setPhysicsSoundDefaults,
   sv_accelerate,
   sv_edgefriction,
   sv_freezenonclients,
   sv_friction,
+  sv_gameplayfix_bouncedownslopes,
+  sv_gameplayfix_spawnbeforethinks,
   sv_gravity,
   sv_idealpitchscale,
   sv_maxspeed,
   sv_maxvelocity,
   sv_nostep,
   SV_Physics,
+  sv_sound_land,
+  sv_sound_watersplash,
   sv_stopspeed,
 } from "./sv_phys.ts";
 import { PR_ExecuteProgram } from "../progs/pr_exec.ts";
@@ -324,6 +329,11 @@ export function SV_Init() {
   Cvar_RegisterVariable(sv_nostep);
   Cvar_RegisterVariable(sv_altnoclip); // johnfitz
   Cvar_RegisterVariable(sv_freezenonclients);
+  Cvar_RegisterVariable(sv_gameplayfix_spawnbeforethinks);
+  Cvar_RegisterVariable(sv_gameplayfix_bouncedownslopes);
+  setPhysicsSoundDefaults(server_context.game);
+  Cvar_RegisterVariable(sv_sound_watersplash);
+  Cvar_RegisterVariable(sv_sound_land);
   Cvar_RegisterVariable(max_edicts); //johnfitz
   PR_SetDeathmatch(deathmatch);
 
@@ -427,6 +437,7 @@ export function SV_SendServerinfo(client: client_t): void {
 
   client.sendsignon = PRESPAWN_FLUSH;
   client.spawned = false; // need prespawn, spawn, etc
+  client.knowntoqc = false;
 
   // The client clears its stats on serverinfo, so send them all again.
   // Deviation: Ironwail clears these only with the client_t, on connect.
@@ -528,6 +539,7 @@ export function SV_ConnectClient(clientnum: number): void {
   client.name = "unconnected";
   client.active = true;
   client.spawned = false;
+  client.knowntoqc = false;
   client.edict = EDICT_NUM(edictnum);
   client.message.data = client.msgbuf;
   client.message.maxsize = MAX_MSGLEN;

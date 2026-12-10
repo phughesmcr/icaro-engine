@@ -211,6 +211,11 @@ export const NUM_SPAWN_PARMS = 16;
 export class client_t {
   declare active: boolean;
   declare spawned: boolean;
+  /**
+   * PutClientInServer has been asked for since the last serverinfo.
+   * @see Quakespasm-Spiked Quake/server.h client_t.knowntoqc
+   */
+  declare knowntoqc: boolean;
   declare dropasap: boolean;
   declare privileged: boolean;
   declare sendsignon: number;
@@ -296,6 +301,7 @@ export class client_t {
   constructor() {
     this.active = false; // false = client is free
     this.spawned = false; // false = don't send datagrams
+    this.knowntoqc = false;
     this.dropasap = false; // has been told to go to another level
     this.privileged = false; // can execute any host command
     this.sendsignon = PRESPAWN_DONE; // only valid before spawned
