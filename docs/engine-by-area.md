@@ -163,9 +163,9 @@ searches, December 2026.
 
 ### Already in src/
 
-Ironwail and QuakeSpasm: Chase camera, Viewmodel cvars (r_viewmodel_quake and
-cl_gun_fovscale; Ironwail's cl_gun_x, cl_gun_y and cl_gun_z are not ported),
-Demo pause (cls.demopaused). These are in src/, so they are confirmation items, not gap
+Ironwail and QuakeSpasm: Chase camera, Viewmodel cvars (r_viewmodel_quake,
+cl_gun_fovscale and Ironwail's cl_gun_x, cl_gun_y and cl_gun_z), Demo pause
+(cls.demopaused). These are in src/, so they are confirmation items, not gap
 rows.
 
 Source: Ironwail /tmp/ironwail/Quake and QuakeSpasm /tmp/quakespasm/Quake,

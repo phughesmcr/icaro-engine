@@ -45,6 +45,9 @@ export { AliasMaterial };
 import { r_avertexnormals } from "./anorm_dots.ts";
 import { VectorCompare, VectorCopy } from "../core/common/mathlib.ts";
 import {
+  cl_gun_x,
+  cl_gun_y,
+  cl_gun_z,
   LERP_FINISH,
   LERP_MOVESTEP,
   LERP_RESETANIM,
@@ -54,6 +57,9 @@ import {
   r_lerpmove,
   r_nolerp_list,
   r_refdef,
+  vpn,
+  vright,
+  vup,
 } from "../core/draw/render.ts";
 import { Mod_SetExtraFlags } from "../core/model/mod_alias.ts";
 import { r_bound } from "../core/draw/r_bind.ts";
@@ -981,6 +987,24 @@ export function R_GunFovScale(): number {
 
   return 1 + (fovscale - 1) * cl_gun_fovscale.value;
 }
+
+/**
+ * Moves the view model by cl_gun_x, cl_gun_y and cl_gun_z along the view's
+ * right, up and forward, in units of the model's vertex scale.
+ * @see Ironwail Quake/r_alias.c R_DrawAliasModel_Real
+ */
+export function R_GunOffset(
+  position: { x: number; y: number; z: number },
+  scale: ArrayLike<number>,
+  fovscale: number,
+): void {
+  const x = cl_gun_x.value * scale[0] * fovscale;
+  const y = cl_gun_y.value * scale[1] * fovscale;
+  const z = cl_gun_z.value * scale[2];
+  position.x += x * vright[0] + y * vup[0] + z * vpn[0];
+  position.y += x * vright[1] + y * vup[1] + z * vpn[1];
+  position.z += x * vright[2] + y * vup[2] + z * vpn[2];
+}
 const _DEG2RAD = Math.PI / 180;
 
 /** The mesh R_DrawAliasModel builds for an entity. */
@@ -1212,6 +1236,7 @@ export function R_DrawAliasModel(
       // so scaling the mesh's local y and z does both.
       const fovscale = R_GunFovScale();
       mesh.scale.set(entscale, fovscale * entscale, fovscale * entscale);
+      R_GunOffset(mesh.position, paliashdr.scale, fovscale);
     } else {
       mesh.scale.setScalar(entscale);
     }
