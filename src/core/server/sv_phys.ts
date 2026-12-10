@@ -68,7 +68,6 @@ import {
 } from "./world.ts";
 import { SV_StartSound } from "./sv_send.ts";
 import { host_timing } from "../host/host_state.ts";
-import { server_context } from "../host/server_context.ts";
 import { PR_GlobalStruct } from "../progs/progs_state.ts";
 import type { edict_t } from "../progs/progs.ts";
 import type { trace_t } from "./world.ts";
