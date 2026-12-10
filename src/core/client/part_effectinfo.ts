@@ -208,6 +208,7 @@ function parseKey(
         t.rgb[i] = lo / 255;
         t.rgbRand[i] = (((to >>> shift) & 255) - lo) / 255;
       }
+      t.rgbRandSync.fill(1);
       break;
     }
     case "alpha":

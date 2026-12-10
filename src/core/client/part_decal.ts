@@ -16,7 +16,11 @@ import {
   SURF_DRAWTURB,
   SURF_PLANEBACK,
 } from "../model/mod_types.ts";
-import { applyRamp, type ParticleType } from "./part_type.ts";
+import {
+  addColourVariation,
+  applyRamp,
+  type ParticleType,
+} from "./part_type.ts";
 
 /**
  * 1 marks only surfaces that face the impact, and doesn't fade a mark with
@@ -165,11 +169,9 @@ function addTriangle(
     decals.rgba[o + 1] = ((rgb >>> 8) & 255) / 255;
     decals.rgba[o + 2] = ((rgb >>> 16) & 255) / 255;
   } else {
-    const shade = Math.random();
-    for (let j = 0; j < 3; j++) {
-      decals.rgba[o + j] = t.rgb[j] + shade * t.rgbRand[j];
-    }
+    decals.rgba.set(t.rgb, o);
   }
+  addColourVariation(t, age, decals.rgba, o);
   decals.die[n] = _mark.time + t.die - age;
   decals.type[n] = t;
   decals.entity[n] = _mark.entity;

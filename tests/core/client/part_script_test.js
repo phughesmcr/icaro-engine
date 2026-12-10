@@ -336,6 +336,46 @@ Deno.test("areaspreadvert spreads a level trail up and down, not along it", () =
   );
 });
 
+Deno.test("the colour keys set a particle's colour and its change", () => {
+  const block = (name, ...lines) =>
+    `r_part ${name}\n{\n  count 1\n  die 2\n  ${lines.join("\n  ")}\n}\n`;
+  withEffects(
+    block("parts", "red 255", "green 51", "bluedelta 102") +
+      block("float", "rgbf 0.5 0.25 1", "rgbdeltaf -0.12", "rgbdeltatime 0.5") +
+      block("rand", "rgbrand 255", "rgbrandsync 1") +
+      block("own", "rgbrandf 1 1 1") +
+      block("faded", "alpha 0.5", "alpharand 0.25", "alphachange 0.1"),
+    (_world, run) => {
+      const spawn = (name) => {
+        particles.count = 0;
+        run(name, 1);
+        return particles.rgba.subarray(0, 4);
+      };
+      const colour = () =>
+        Array.from(particles.rgba.subarray(0, 3), (v) => v.toFixed(2)).join();
+      spawn("parts");
+      assertEqual(colour(), "1.00,0.20,0.00");
+      pscriptUpdateParticles(null, 0.5, 1.5);
+      assertEqual(colour(), "1.00,0.20,0.20", "bluedelta over die");
+
+      spawn("float");
+      assertEqual(colour(), "0.50,0.25,1.00");
+      pscriptUpdateParticles(null, 0.25, 1.25);
+      assertEqual(colour(), "0.47,0.22,0.97");
+      pscriptUpdateParticles(null, 0.5, 1.75);
+      assertEqual(colour(), "0.47,0.22,0.97", "past rgbdeltatime");
+
+      const together = spawn("rand");
+      assertEqual(together[0], together[1], "synced");
+      const apart = spawn("own");
+      assert(apart[0] !== apart[1], "each its own");
+
+      const alpha = spawn("faded")[3];
+      assert(alpha >= 0.5 && alpha < 0.75, `${alpha}`);
+    },
+  );
+});
+
 Deno.test("inwater starts the effect from the type it names, in a liquid", () => {
   const spark = (name, line = "") =>
     `r_part ${name}\n{\n  step 8\n  die 1\n  ${line}\n}\n`;

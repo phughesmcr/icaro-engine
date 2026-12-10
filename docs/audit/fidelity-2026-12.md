@@ -861,6 +861,9 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 - **Part 22 (#947):** one-value `randomvel` spreads z too; `areaspreadvert` on trails is the
   world's z; colour out of range is clamped; `TEDP_BLOOD`, `SPARK`, `SMALLFLASH`,
   `FLAMEJET` and `PLASMABURN` run their `TE_` effects.
+- **Part 23:** the colour keys of `r_part` (`red`, `green`, `blue`, `rgbf`, the
+  `*delta`, `*rand` and `*randsync` forms, `alpharand`, `alphachange`, `colorrand`);
+  the random part and change now apply to palette colours too.
 
 #### N16. Rain and snow (`DP_TE_PARTICLERAIN`, `DP_TE_PARTICLESNOW`) **Fixed (#878, #892)**
 
