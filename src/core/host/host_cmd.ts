@@ -1106,8 +1106,9 @@ function Host_Name_f() {
     newName = Cmd_Args()!; // three or more tokens
   }
 
-  // Sanitize name: only printable ASCII, max 15 chars
-  newName = newName.replace(/[^\x20-\x7E]/g, ""); // Remove non-printable chars
+  // Max 15 chars. Bytes 128 to 255 are Quake's gold and red glyphs, which C
+  // keeps; control characters and anything wider than a byte are removed.
+  newName = newName.replace(/[^\x20-\x7E\x80-\xFF]/g, "");
   if (newName.length > 15) {
     newName = newName.substring(0, 15);
   }
