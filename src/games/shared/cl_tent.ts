@@ -213,18 +213,15 @@ export function CL_ParseTEnt(): void {
       break;
 
     case TEDP_GUNSHOTQUAD:
-    case TEFTE_GUNSHOT_COUNT: // a [byte] of shots follows
-    case TE_GUNSHOT: // bullet hitting wall
+    case TEFTE_GUNSHOT_COUNT: // a [byte] of shots, before the origin
+    case TE_GUNSHOT: { // bullet hitting wall
+      const count = type === TEFTE_GUNSHOT_COUNT ? 20 * MSG_ReadByte() : 20;
       pos[0] = MSG_ReadCoord();
       pos[1] = MSG_ReadCoord();
       pos[2] = MSG_ReadCoord();
-      cl_particles.runParticleEffect(
-        pos,
-        vec3_origin,
-        0,
-        type === TEFTE_GUNSHOT_COUNT ? 20 * MSG_ReadByte() : 20,
-      );
+      cl_particles.runParticleEffect(pos, vec3_origin, 0, count);
       break;
+    }
 
     case TEFTE_EXPLOSION_SPRITE: // without its sprite
     case TEDP_EXPLOSIONQUAD:
