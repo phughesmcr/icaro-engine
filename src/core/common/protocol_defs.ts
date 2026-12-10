@@ -428,3 +428,8 @@ export class packet_entities_t {
     return entities[i];
   }
 }
+
+// DarkPlaces' rain and snow temp entities: here with the engine, because its
+// builtins send them (the rest are in games/shared/protocol.ts)
+export const TEDP_PARTICLERAIN = 55;
+export const TEDP_PARTICLESNOW = 56;

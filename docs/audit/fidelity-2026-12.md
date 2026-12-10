@@ -1378,7 +1378,7 @@ is the same question.
 
 **Decided (2026-12-10): as QSS, for the names `src/` can keep.** Icaro
 supports only the latest Arcane Dimensions, so Ironwail's 1.42 workaround
-goes. `pr_qcextensions` (`pr_builtins.ts`) offers 16 names, each only when
+goes. `pr_qcextensions` (`pr_builtins.ts`) offers 18 names, each only when
 every builtin it promises is bound in the asking VM, behind QSS's
 `PR_NotQEX` and protocol gates and its `pr_ext_<name>` cvars.
 `DP_SV_ROTATINGBMODEL` still says no (D9). Moved here from the second

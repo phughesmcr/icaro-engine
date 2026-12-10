@@ -129,6 +129,9 @@ import {
   svc_spawnstatic,
   svc_spawnstaticsound,
   svc_stufftext,
+  svc_temp_entity,
+  TEDP_PARTICLERAIN,
+  TEDP_PARTICLESNOW,
 } from "../common/protocol_defs.ts";
 import { type builtin_t, PR_GlobalStruct, qcvm } from "../progs/progs_state.ts";
 import { PR_ParmKey } from "./progdefs.ts";
@@ -376,6 +379,38 @@ function PF_centerprint(): void {
     MSG_WriteByte(client.message, svc_centerprint);
     MSG_WriteString(client.message, s);
   }
+}
+
+/**
+ * DarkPlaces' rain and snow: (vector min, vector max, vector velocity,
+ * float count, float colour), unreliably to every client. Quakespasm-Spiked
+ * leaves out the clients without FTE's protocol extensions; all of Icaro's
+ * speak PROTOCOL_ICARO.
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_sv_te_particlerain
+ */
+function sendWeather(type: number): void {
+  const count = Math.min(G_FLOAT(OFS_PARM3), 65535);
+  // 43: more than the message takes
+  const { datagram } = SV_Server();
+  if (count < 1 || datagram.cursize > datagram.maxsize - 43) return;
+  MSG_WriteByte(datagram, svc_temp_entity);
+  MSG_WriteByte(datagram, type);
+  for (const parm of [OFS_PARM0, OFS_PARM1, OFS_PARM2]) {
+    const v = G_VECTOR(parm);
+    for (let i = 0; i < 3; i++) MSG_WriteCoord(datagram, v[i]);
+  }
+  MSG_WriteShort(datagram, count | 0);
+  MSG_WriteByte(datagram, G_FLOAT(OFS_PARM4) | 0);
+}
+
+/** te_particlerain = #409 */
+function PF_te_particlerain(): void {
+  sendWeather(TEDP_PARTICLERAIN);
+}
+
+/** te_particlesnow = #410 */
+function PF_te_particlesnow(): void {
+  sendWeather(TEDP_PARTICLESNOW);
 }
 
 /** particle(origin, color, count) */
@@ -1745,6 +1780,8 @@ export const pr_extbuiltins: pr_extbuiltin_t[] = [
   ["atan", PF_atan, 473, "DP_QC_ASINACOSATANATAN2TAN"], // float(float t)
   ["atan2", PF_atan2, 474, "DP_QC_ASINACOSATANATAN2TAN"], // float(float c, float s)
   ["tan", PF_tan, 475, "DP_QC_ASINACOSATANATAN2TAN"], // float(float a)
+  ["te_particlerain", PF_te_particlerain, 409, null], // void(vector min, vector max, vector vel, float count, float color)
+  ["te_particlesnow", PF_te_particlesnow, 410, null], // void(vector min, vector max, vector vel, float count, float color)
   ["tokenize_console", PF_tokenize_console, 514, "DP_QC_TOKENIZE_CONSOLE"], // float(string str)
   ["sprintf", PF_sprintf, 627, "DP_QC_SPRINTF"], // string(string fmt, ...)
   // Quakespasm-Spiked, numberless: last, so the slots above keep Ironwail's

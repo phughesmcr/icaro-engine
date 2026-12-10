@@ -480,6 +480,9 @@ export const pr_qcextensions: readonly QcExtension[] = [
   qcExtension("DP_QC_SINCOSSQRTPOW", [60, 61, 62, 97], 1),
   qcExtension("DP_QC_SPRINTF", [627]),
   qcExtension("DP_QC_VECTORVECTORS", [432]),
+  // drawn by the scripted particles, once r_particledesc names a config
+  qcExtension("DP_TE_PARTICLERAIN", [409]),
+  qcExtension("DP_TE_PARTICLESNOW", [410]),
   qcExtension("FTE_QC_CHECKCOMMAND", [294]),
   qcExtension("FTE_QC_INFOKEY", [80, 81], 1),
   qcExtension("KRIMZON_SV_PARSECLIENTCOMMAND", [440, 441, 442]),
