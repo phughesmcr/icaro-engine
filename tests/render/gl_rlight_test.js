@@ -714,6 +714,14 @@ Deno.test("empty lightstyles are 256 and a changed map is read at once", () => {
   assertValues(animate(0.025, ["a"], [1, 1, 1]), [0], "switched off");
 });
 
+Deno.test("lightstyles past the first 64 animate", () => {
+  const maps = new Array(255).fill("m");
+  maps[64] = "a";
+  maps[254] = "z";
+  const values = animate(0.025, maps, [1, 1, 1]);
+  assertValues([values[64], values[254]], [0, 550], "styles 64 and 254");
+});
+
 // r_dynamic is archived, as in QuakeSpasm. Its own file: it registers the
 // cvar, which can happen only once per module instance.
 Deno.test("r_dynamic defaults to 1 and keeps a saved 0", () => {

@@ -70,7 +70,7 @@ export interface RenderFrame {
   readonly visedicts: (Entity | null)[]; // capacity MAX_VISEDICTS
   numvisedicts: number; // get/set accessor over cl_state.cl_numvisedicts
   readonly dlights: readonly DLight[]; // MAX_DLIGHTS
-  readonly lightstyles: readonly LightStyle[]; // MAX_LIGHTSTYLES
+  readonly lightstyles: readonly LightStyle[]; // MAX_CL_LIGHTSTYLES
   readonly fog: RenderFog;
 }
 

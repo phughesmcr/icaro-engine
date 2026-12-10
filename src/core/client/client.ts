@@ -412,9 +412,9 @@ for (let i = 0; i < MAX_STATIC_ENTITIES; i++) {
 }
 
 /**
- * Every style svc_lightstyle's byte can name. Those from MAX_LIGHTSTYLES (64)
- * up are stored, and R_AnimateLight leaves them at normal light, as in
- * Ironwail; QuakeSpasm-Spiked and FTEQW animate them.
+ * Every style svc_lightstyle's byte can name, all animated, as in
+ * QuakeSpasm-Spiked and FTEQW. The server keeps MAX_LIGHTSTYLES (64), as
+ * QuakeSpasm and Ironwail do.
  */
 export const MAX_CL_LIGHTSTYLES = 256;
 export const cl_lightstyle: lightstyle_t[] = [];
