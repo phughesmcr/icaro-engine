@@ -45,7 +45,9 @@ Deno.test("effectinfo blocks of one name make a chain, as QSS imports them", () 
   const spark = decal.next;
   const blood = spark.next;
   assertEqual(blood.next, null);
-  assertEqual(decal.invisible, true, "clipped decals are not drawn");
+  assertEqual(decal.decal, true);
+  assertEqual(decal.blend, "invmod");
+  assertEqual(decal.die, 20, "a decal with no time lasts 20 seconds");
 
   assertEqual(spark.scaleFactor, 1, "no growing with distance");
   assertEqual(blood.scaleFactor, 1, "no growing with distance");

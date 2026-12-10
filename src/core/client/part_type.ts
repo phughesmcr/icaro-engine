@@ -29,8 +29,10 @@ export class ParticleType {
   beam = false;
   /** lies flat in the world (FTE's "udecal"), else faces the view */
   flat = false;
-  /** takes part in its effect's chain, but nothing draws it (decals) */
-  invisible = false;
+  /** marks the surfaces where it spawns (FTE's "cdecal") */
+  decal = false;
+  /** leaves a decal where it hits, if its bounce clips (DP's blood) */
+  splat = false;
   /** how it is blended; a "ball" type is always "alpha" */
   blend: ParticleBlend = "alpha";
   /** textured from particles/particlefont, else a soft ball */
@@ -110,5 +112,42 @@ export class ParticleType {
 
   constructor(readonly config: string, readonly name: string) {
     this.key = config + "." + name;
+  }
+}
+
+/**
+ * Colour and alpha at `c` of `rgba`, and the size at `n` of `scale`, from the
+ * type's ramp, a step for each part of its `die`. `left` is the time to live.
+ * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_DrawParticleTypes
+ */
+export function applyRamp(
+  t: ParticleType,
+  left: number,
+  frametime: number,
+  rgba: Float32Array,
+  c: number,
+  scale: Float32Array,
+  n: number,
+): void {
+  const ramp = t.ramp;
+  const steps = ramp.length / RAMP_STRIDE;
+  const at = steps * (t.die - left) / t.die;
+  const step = Math.max(0, Math.min(Math.trunc(at), steps - 1));
+  const r = step * RAMP_STRIDE;
+  if (t.rampMode === "nearest") {
+    for (let i = 0; i < 4; i++) rgba[c + i] = ramp[r + i];
+    scale[n] = ramp[r + 4];
+  } else if (t.rampMode === "lerp") {
+    // as C, past the last step the fraction runs on, with both ends the last
+    const next = Math.min(step + 1, steps - 1) * RAMP_STRIDE;
+    const frac = at - step;
+    for (let i = 0; i < 4; i++) {
+      rgba[c + i] = ramp[r + i] + (ramp[next + i] - ramp[r + i]) * frac;
+    }
+    scale[n] = ramp[r + 4] + (ramp[next + 4] - ramp[r + 4]) * frac;
+  } else {
+    for (let i = 0; i < 3; i++) rgba[c + i] += frametime * ramp[r + i];
+    rgba[c + 3] -= frametime * ramp[r + 3];
+    scale[n] += frametime * ramp[r + 4];
   }
 }
