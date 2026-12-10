@@ -8,7 +8,9 @@ import { withInputDom } from "../../support/fake_input_dom.js";
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../../../src/render/gl_rsurf.ts");
 
-const { host_timing } = await import("../../../src/core/host/host_state.ts");
+const { host_state, host_timing } = await import(
+  "../../../src/core/host/host_state.ts"
+);
 const { keyState } = await import("../../../src/core/keys/key_state.ts");
 const cmd = await import("../../../src/core/console/cmd.ts");
 const cvar = await import("../../../src/core/console/cvar.ts");
@@ -272,6 +274,30 @@ Deno.test("freelook 1 looks with the mouse without +mlook, freelook 0 doesn't", 
       r = moveMouse(body);
       assertEqual(r.yaw, 0, "lookstrafe with freelook doesn't turn");
       assertNear(r.sidemove, 24, 1e-4, "lookstrafe with freelook (m_side)");
+    });
+  });
+});
+
+Deno.test("+strafe in noclip moves up and down with mouse Y", () => {
+  const { noclip_anglehack } = host_state;
+  withState(() => {
+    cl_input.in_mlook.state = 0;
+    cvar.Cvar_Set("freelook", "0");
+    withPointerLock((body) => {
+      exec("+strafe");
+      try {
+        host_state.noclip_anglehack = true;
+        let r = moveMouse(body);
+        assertNear(r.upmove, -30, 1e-4, "noclip climbs and dives");
+        assertEqual(r.forwardmove, 0, "noclip doesn't walk");
+        host_state.noclip_anglehack = false;
+        r = moveMouse(body);
+        assertEqual(r.upmove, 0, "walking doesn't climb");
+        assertNear(r.forwardmove, -30, 1e-4, "walking walks");
+      } finally {
+        exec("-strafe");
+        host_state.noclip_anglehack = noclip_anglehack;
+      }
     });
   });
 });
