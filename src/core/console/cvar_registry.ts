@@ -621,14 +621,17 @@ export class CvarRegistry {
 
   /**
    * Writes lines containing archived variables (and `seta` prefixes for
-   * user-defined/seta cvars), newest first (WinQuake `Cvar_WriteVariables`).
+   * user-defined/seta cvars), sorted by name as in QuakeSpasm and Ironwail,
+   * whose cvar list is kept sorted (id's is newest first).
+   * @see Ironwail Quake/cvar.c Cvar_WriteVariables
    */
   writeVariables(): string {
     const lines: string[] = [];
-    // Newest first, matching WinQuake's prepended cvar_vars list
-    const vars = Array.from(this.state.cvar_vars.values());
-    for (let i = vars.length - 1; i >= 0; i--) {
-      const cvar = vars[i];
+    // strcmp order, not the locale's
+    const vars = Array.from(this.state.cvar_vars.values()).sort((a, b) =>
+      a.name < b.name ? -1 : a.name > b.name ? 1 : 0
+    );
+    for (const cvar of vars) {
       if (cvar.archive === true) {
         // Quakespasm-Spiked: a cvar made by set or seta exists only once seta
         // runs again
