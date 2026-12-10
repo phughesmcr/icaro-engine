@@ -3,7 +3,7 @@
 Design notes, 2026-12-10, against `dev` at `ed534fa` (the #796 merge). Status:
 approved by the maintainer on 2026-12-10, with option (a) for single-player
 timing and a host client that lerps without prediction (see Timing; changed the
-same day to one that predicts). Built:
+same day to one that predicts, **Done (#941)**). Built:
 the seams (**Done (#799)**), the port driver (**Done (#800)**), the engine
 hooks the Worker needs (**Done (#825)**) and single player in the Worker, off
 by default (**Done (#883)**), the seams rooms need (**Done (#891)**) and
