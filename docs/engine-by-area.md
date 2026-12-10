@@ -32,8 +32,8 @@ rows, 9 areas.
 | Renderer | 29 | 12 | 1 | 4 | 12 |
 | Sound | 7 | 2 | 2 | 0 | 3 |
 | Platform | 16 | 4 | 4 | 2 | 6 |
-| Model | 10 | 3 | 0 | 4 | 3 |
-| All | 147 | 61 | 8 | 19 | 59 |
+| Model | 10 | 4 | 0 | 3 | 3 |
+| All | 147 | 62 | 8 | 18 | 59 |
 
 ## Console
 
@@ -100,7 +100,7 @@ Ironwail, and sezero QuakeSpasm passes.
 
 Client state, parse, input, view, screen, HUD, menu, and demo. pmove.ts and
 cl_pred.ts are QuakeWorld prediction. cl_demo.ts matches WinQuake and has
-QuakeSpasm's demo pause, but not QuakeSpasm's recording while connected.
+QuakeSpasm's demo pause and recording while connected.
 
 ### Where it lives
 
@@ -130,7 +130,7 @@ andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
 | Ported | cl_parse.c | CL_ParseServerMessage and the svc_* handlers. | `src/core/client/cl_parse.ts` | WinQuake |  |
 | Ported | cl_input.c | CL_SendMove, CL_BaseMove, CL_AdjustAngles, and +forward. | `src/core/client/cl_input.ts` | WinQuake |  |
 | Ported | cl_tent.c | CL_ParseTEnt, beams, and temp-entity effects. | `src/games/shared/cl_tent.ts` | WinQuake |  |
-| Ported | cl_demo.c | Forward play and pause via demopaused. Matches WinQuake. QuakeSpasm's record while connected is not ported: CL_Record_f still refuses. Rewind is Ironwail-only. | `src/core/client/cl_demo.ts` | WinQuake; QuakeSpasm |  |
+| Ported | cl_demo.c | Forward play and pause via demopaused. Matches WinQuake. `record` also starts while connected, from the signon the client kept (QuakeSpasm). Rewind is Ironwail-only. | `src/core/client/cl_demo.ts` | WinQuake; QuakeSpasm |  |
 | Split | view.c | V_RenderView, V_CalcRefdef, bob, kick, and blend. Roll is v_roll.ts. | `src/core/client/view.ts, src/core/common/v_roll.ts` | WinQuake |  |
 | Ported | chase.c | Chase camera. This is WinQuake chase.c, not QuakeWorld cl_cam.c. | `src/core/client/chase.ts` | WinQuake |  |
 | Ported | gl_screen.c | SCR_UpdateScreen, centerprint, loading plaque, and refdef size. | `src/core/draw/gl_screen.ts` | GLQuake |  |
@@ -441,7 +441,7 @@ Ironwail, and sezero QuakeSpasm passes.
 
 | Engine | Status | Where | Gap | In src/ |
 | --- | --- | --- | --- | --- |
-| QSS and FTE | Not ported | cl_parse.ts | No FTE PEXT handshake, no replacement entity deltas, and no PROTOCOL_VERSION_FTE. Also: CL_FindReader is the client parser. The gap is the protocol handshake. | Protocols are 15, 666, 999, and PROTOCOL_ICARO (1015). CL_FindReader picks the reader. |
+| QSS and FTE | Not ported | cl_parse.ts | No FTE PEXT handshake, no replacement entity deltas, and no PROTOCOL_VERSION_FTE. A serverinfo that names an extension is refused by name. Also: CL_FindReader is the client parser. The gap is the protocol handshake. | Protocols are 15, 666, 999, and PROTOCOL_ICARO (1015). CL_FindReader picks the reader. |
 | QuakeSpasm-Spiked | Not ported | cmd.c, protocol.h | Protocols BJP3 (10002) and DP7 (3504), plus the cmd pext and cmd protocols handshake. Also: The cmd pext handshake is the command buffer. The protocol numbers are this row. | Not in the protocol set. |
 | QuakeSpasm-Spiked | Not ported | cl_nopext | cl_nopext. Also: It would be a client cvar. It disables protocol extensions, so it stays with net. | Not in src/. |
 | FTE | Not ported | protocol extensions | PEXT_CHUNKEDDOWNLOADS, PEXT_SHOWPIC, and PEXT_CUSTOMTEMPEFFECTS / CSQC_Parse_TempEntity. Also: SHOWPIC and custom temp entities would be drawn on the client. The row is the protocol bits. | Not in src/. |
@@ -800,7 +800,7 @@ searches, December 2026.
 | Tree | Status | C file | What that tree does | What src/ does |
 | --- | --- | --- | --- | --- |
 | Ironwail | Not ported | gl_model.c | Mod_LoadMD3Model, and r_enhancedmodels_priority "md3,md5". | MD5 is ported. MD3 is not, in mod_alias.ts. |
-| QuakeSpasm | Partial | gl_model.c | MOD_FBRIGHTHACK forces flames bright. | progs/boss.mdl is missing from src/games/quake/assets.ts fullLightModels. Also: The brighter draw is the renderer. The missing piece is the model list. QuakeSpasm applies the hack only with gl_overbright_models 0, where gl_rmain.ts keeps id's flame-only rule on purpose. |
+| QuakeSpasm | Ported | gl_model.c | MOD_FBRIGHTHACK forces flames and Chthon bright. | progs/flame.mdl, flame2.mdl and boss.mdl are in src/games/quake/assets.ts fullLightModels; gl_rmain.ts applies it with gl_overbright_models 0. |
 | QuakeSpasm | Partial | gl_model.c | external_textures can disable loose texture lookup. | bsp_external.ts always uses Icaro's external rules. Intentional. |
 
 QuakeSpasm-Spiked and FTE. A gap both share is one row tagged QSS and FTE.

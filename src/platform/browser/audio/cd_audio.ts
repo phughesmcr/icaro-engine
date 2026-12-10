@@ -1000,4 +1000,5 @@ AUDIO_RegisterDriver({
   play: CDAudio_Play,
   pause: CDAudio_Pause,
   resume: CDAudio_Resume,
+  stop: BGM_Stop,
 });
