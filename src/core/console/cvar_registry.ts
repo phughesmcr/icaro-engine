@@ -41,7 +41,7 @@ export type CvarSource =
 // one). The saved config runs later and wins for the cvars it lists. Each game
 // directory has its own, as it has its own config
 // (host.ts): one without a value reads the directory below's, down to id1's,
-// whose keys are the ones from before there was one per directory.
+// whose keys carry no directory.
 
 /** The settings key of a directory's saved cvar; null is id1. */
 export function cvarStorageKey(dir: string | null, name: string): string {

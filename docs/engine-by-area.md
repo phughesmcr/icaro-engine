@@ -538,7 +538,6 @@ searches, December 2026.
 | --- | --- | --- | --- | --- |
 | Ironwail | Not ported | gl_sky.c | r_skyalpha, r_fastsky, and skywind. | Skybox load is ported in gl_sky.ts. Those commands are not. |
 | Ironwail | Not ported | gl_rmain.c | r_oit, r_alphasort, and gl_zfix. | No those cvars under src/render/. Three.js transparency is used instead. |
-| Ironwail | Partial | gl_fullbrights | A cvar controls fullbright textures. | The behaviour is always on. There is no cvar. |
 | Ironwail | Partial | image.c | png, jpg, tga, pcx, and lmp, including loose server files. Skybox load is not limited to tga. | png, jpg, and tga from paks, and from a game directory's loose files the engine knows of (on disk, stored, or in the web server's `icaro-files.json`). No pcx or lmp. Image_FindExternal asks the server for no unlisted name. Sync skybox load is tga only. |
 | Ironwail | Partial | r_showbboxes | Filters, links, and health colors on entity boxes. | Basic 0/1/2 in gl_rdebug.ts. Those extras are not. |
 | QuakeSpasm | Not ported | gl_warp.c, r_world.c | r_oldwater. | r_litwater is ported in gl_water.ts. r_oldwater is not. |

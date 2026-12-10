@@ -11,9 +11,6 @@ export class SysError extends Error {
   readonly sysError = true as const;
 }
 
-/** Alias for `SysError` preserved for existing callers. */
-export type SysFatalError = SysError;
-
 /** Console print callback signature (`Con_Printf` / `Con_DPrintf`). */
 export type PrintFn = (fmt: string, ...args: unknown[]) => void;
 export type ErrorDisplayFn = (message: string) => void;
@@ -157,10 +154,8 @@ export function URLCfg_AssetPathIsSafe(name: string): boolean {
 }
 
 /** True for what Sys_Error throws (the browser's; the server's exits). */
-export function Sys_IsFatalError(error: unknown): error is SysFatalError {
-  return error instanceof SysError ||
-    (typeof error === "object" && error !== null &&
-      (error as { sysError?: unknown }).sysError === true);
+export function Sys_IsFatalError(error: unknown): error is SysError {
+  return error instanceof SysError;
 }
 
 // LOBBY ADDRESS (web only, no C counterpart)

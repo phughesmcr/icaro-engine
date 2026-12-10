@@ -51,6 +51,7 @@ const {
   ICAP_OPT_LERPFINISH,
 } = await import("../../../src/games/shared/protocol.ts");
 const client = await import("../../../src/core/client/client.ts");
+const { Sys_SetClockOverride } = await import("../../../src/platform/sys.ts");
 
 const { msgWriteByte, msgWriteLong, msgWriteString, szClear } = common;
 
@@ -997,6 +998,11 @@ async function fuzzServerMessages(protocol, flagList, count) {
     szClear(cls.message);
   }
 
+  // The clock stands still: the fuzz socket never hears from its driver, so by
+  // the wall clock NET_GetMessage times it out (net_messagetimeout) once a
+  // slow run has been going that long, in CL_KeepaliveMessage
+  Sys_SetClockOverride(() => 1);
+
   const savedDriver = net.net_drivers[net.MAX_NET_DRIVERS - 1];
   net.net_drivers[net.MAX_NET_DRIVERS - 1] = {
     initialized: true,
@@ -1064,6 +1070,7 @@ async function fuzzServerMessages(protocol, flagList, count) {
       );
     }
   } finally {
+    Sys_SetClockOverride(null);
     guard.restore();
     quiet();
     net.net_drivers[net.MAX_NET_DRIVERS - 1] = savedDriver;
