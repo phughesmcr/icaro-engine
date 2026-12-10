@@ -11,6 +11,7 @@ import {
   K_ALT,
   K_BACKSPACE,
   K_BBUTTON,
+  K_CAPSLOCK,
   K_CTRL,
   K_DEL,
   K_DOWNARROW,
@@ -34,6 +35,7 @@ import {
   K_LEFTARROW,
   K_LSHOULDER,
   K_LTHUMB,
+  K_LTHUMB_ALT,
   K_LTRIGGER,
   K_MOUSE1,
   K_MOUSE2,
@@ -42,6 +44,7 @@ import {
   K_MOUSE5,
   K_MWHEELDOWN,
   K_MWHEELUP,
+  K_NUMLOCK,
   K_PAUSE,
   K_PGDN,
   K_PGUP,
@@ -50,6 +53,7 @@ import {
   K_RSHOULDER,
   K_RTHUMB,
   K_RTRIGGER,
+  K_SCROLLLOCK,
   K_SHIFT,
   K_SPACE,
   K_TAB,
@@ -703,10 +707,31 @@ function GP_KeyEdge(
  * is unbound the button sends the port's older keyboard key instead, so a
  * config without gamepad binds (id1's default.cfg, saved configs) keeps
  * A = jump, RT = fire and the others.
+ *
+ * While +altmodifier is held, a button bound to something else sends its _ALT
+ * key, unless only the plain key is bound (Ironwail keys.c Key_EventWithKeycode).
  */
 function GP_GameKey(padKey: number, fallback: number): number {
-  const binding = input_port.getKeybindings()[padKey];
-  return binding !== null && binding.length > 0 ? padKey : fallback;
+  const bindings = input_port.getKeybindings();
+  const binding = bindings[padKey];
+  const bound = binding !== null && binding.length > 0;
+  if (joyAltModifierPressed && binding !== "+altmodifier") {
+    const altKey = padKey - K_LTHUMB + K_LTHUMB_ALT;
+    const altBinding = bindings[altKey];
+    if (altBinding !== null && altBinding.length > 0) return altKey;
+  }
+  return bound ? padKey : fallback;
+}
+
+// Ironwail in_sdl.c joy_altmodifier_pressed
+let joyAltModifierPressed = false;
+
+function IN_JoyAltModifierDown(): void {
+  joyAltModifierPressed = true;
+}
+
+function IN_JoyAltModifierUp(): void {
+  joyAltModifierPressed = false;
 }
 
 // Gamepad rumble: Ironwail in_sdl.c, the end of IN_Commands. The strength
@@ -873,8 +898,18 @@ function GP_PollButtons(): void {
   GP_KeyEdge(K_ESCAPE, GP_ButtonDown(gp, 9), _gpPrev, "start");
 
   // Stick clicks: only their controller keys, in game
-  GP_KeyEdge(inGame ? K_LTHUMB : 0, GP_ButtonDown(gp, 10), _gpPrev, "ls");
-  GP_KeyEdge(inGame ? K_RTHUMB : 0, GP_ButtonDown(gp, 11), _gpPrev, "rs");
+  GP_KeyEdge(
+    inGame ? GP_GameKey(K_LTHUMB, K_LTHUMB) : 0,
+    GP_ButtonDown(gp, 10),
+    _gpPrev,
+    "ls",
+  );
+  GP_KeyEdge(
+    inGame ? GP_GameKey(K_RTHUMB, K_RTHUMB) : 0,
+    GP_ButtonDown(gp, 11),
+    _gpPrev,
+    "rs",
+  );
 
   // D-pad: arrow keys
   GP_KeyEdge(K_UPARROW, GP_ButtonDown(gp, 12), _gpPrev, "du");
@@ -1790,6 +1825,11 @@ export function IN_Init(element?: HTMLElement | null): void {
     Home: K_HOME,
     End: K_END,
     Pause: K_PAUSE,
+    // Ironwail's lock keys. macOS browsers send CapsLock down when the lock
+    // turns on and up when it turns off.
+    CapsLock: K_CAPSLOCK,
+    NumLock: K_NUMLOCK,
+    ScrollLock: K_SCROLLLOCK,
     // Ironwail's PRINTSCREEN. Browsers often send no keydown for it (Windows
     // sends only the keyup), so a bind may never fire.
     PrintScreen: K_PRINTSCREEN,
@@ -1835,6 +1875,8 @@ export function IN_Init(element?: HTMLElement | null): void {
 
   // Register commands
   Cmd_AddCommand("force_centerview", IN_ForceCenterView);
+  Cmd_AddCommand("+altmodifier", IN_JoyAltModifierDown);
+  Cmd_AddCommand("-altmodifier", IN_JoyAltModifierUp);
   TE_Init(); // touch_editlayout, touch_layout (web-only)
 
   // Set up event listeners
