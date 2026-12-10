@@ -1129,9 +1129,9 @@ function Host_Connect_f() {
     }
   }
 
-  // Use cmdArgv(1) to get the server address
-  // When quoted (e.g., connect "wts://host:port"), cmdArgv(1) properly returns the unquoted URL
-  // cmdArgs() would include the quotes which breaks URL parsing
+  // Use Cmd_Argv(1) to get the server address
+  // When quoted (e.g., connect "wts://host:port"), Cmd_Argv(1) properly returns the unquoted URL
+  // Cmd_Args() would include the quotes which breaks URL parsing
   const name = cmdArgv(1);
   if (!name || name.length === 0) {
     conPrintf("usage: connect <server>\n");
@@ -1318,7 +1318,7 @@ function Host_Say(teamonly: boolean): void {
   const save = fromServer ? null : Host_CommandClient();
   if (save !== null && Host_ChatFlooded(save)) return;
 
-  let p = cmdArgs()!; // cmdArgc() checked above
+  let p = cmdArgs()!; // Cmd_Argc() checked above
 
   // remove quotes if present
   let quoted = false;
@@ -1373,7 +1373,7 @@ function Host_Tell_f() {
   // Icaro: tell shares say's flood protection (QW has no tell)
   if (Host_ChatFlooded(Host_CommandClient())) return;
 
-  let p = cmdArgs()!; // cmdArgc() checked above
+  let p = cmdArgs()!; // Cmd_Argc() checked above
 
   // remove quotes if present
   let quoted = false;

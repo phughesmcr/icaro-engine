@@ -20,12 +20,12 @@ export interface dev_cvar_t {
   /** what "reset" restores: the value it was registered with */
   default?: string | null;
   archive?: boolean;
-  /** Cvar.server: a change is announced to players */
+  /** cvar_t.server: a change is announced to players */
   server?: boolean;
   /** made by set or seta, not by the engine's or a game's code */
   userDefined?: boolean;
   /**
-   * who set the value last (cvar.ts Cvar.source, step 8.8): "code",
+   * who set the value last (cvar.ts cvar_t.source, step 8.8): "code",
    * "stored", "console", "stuffcmd", "url", or the exec'd file's name
    */
   source?: string;
@@ -68,7 +68,7 @@ function Dev_Cvar(v: Cvar): dev_cvar_t {
   };
 }
 
-/** The cvar named name, matched with case as cvarFindVar matches it */
+/** The cvar named name, matched with case as Cvar_FindVar matches it */
 export function get(name: string): dev_cvar_t {
   const v = cvarFindVar(name);
   return v === null ? { name, registered: false } : Dev_Cvar(v);

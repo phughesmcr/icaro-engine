@@ -2122,7 +2122,7 @@ export function CL_ParseStaticSound(version: number): void { // Ironwail added t
 // buffer, from any server. Other "//" lines still do, where they are comments.
 //
 // Deviation (web-only): only the player's own local server is trusted. Lines
-// from a remote host or a demo go to cbufAddServerText, which runs only the
+// from a remote host or a demo go to Cbuf_AddServerText, which runs only the
 // commands cmd.ts allows and keeps the cvars they change out of the saved
 // config.
 let cl_stuffcmdbuf = "";
@@ -2264,7 +2264,7 @@ function CL_SetWaterLine(text: string): void {
 /**
  * Applies the "//st", "//sts" and "//v_water" lines of whole lines of stuffed
  * text and returns the rest, in order. Ironwail runs them as server commands
- * (cmdExecuteString with src_server), so a ";" doesn't end one.
+ * (Cmd_ExecuteString with src_server), so a ";" doesn't end one.
  */
 function CL_TakeServerLines(text: string): string {
   let rest = "";

@@ -381,7 +381,7 @@ STORAGE_RegisterPort({
  */
 function Host_DropUnknownCvars(config: string): string {
   return config.split("\n").filter((line) => {
-    const cvar = /^([^\s"]+) "[^"]*"$/.exec(line); // as cvarWriteVariables
+    const cvar = /^([^\s"]+) "[^"]*"$/.exec(line); // as Cvar_WriteVariables
     return cvar === null || cvarFindVar(cvar[1]) !== null ||
       cmdExists(cvar[1]);
   }).join("\n");
@@ -411,7 +411,7 @@ function Host_StoredFile(
 }
 
 /**
- * Web-only: what exec runs for the startup configs (cmdSetExecFilter).
+ * Web-only: what exec runs for the startup configs (Cmd_SetExecFilter).
  *
  * default.cfg gets WEB_DEFAULTS after the base's copy (or the embedded one),
  * which unbinds all and binds id's keys, and before a game directory's own, so

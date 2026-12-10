@@ -139,7 +139,7 @@ export function setLocalServerLink(
 }
 
 /**
- * The command being run (cmdArgv), each argument quoted, as text the
+ * The command being run (Cmd_Argv), each argument quoted, as text the
  * server's command buffer reads back the same.
  */
 export function localServerCommandText(): string {

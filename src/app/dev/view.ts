@@ -268,7 +268,7 @@ function drawFrozen(hide: boolean): void {
     [...FROZEN_CVARS, ...HIDDEN_CVARS] :
     FROZEN_CVARS;
   const restore: (() => void)[] = [];
-  // the field, not cvarSet, which would save an archived cvar
+  // the field, not Cvar_Set, which would save an archived cvar
   for (const [name, value] of cvars) {
     const cvar = cvarFindVar(name);
     if (cvar === null) continue;

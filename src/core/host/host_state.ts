@@ -89,7 +89,7 @@ export const host_state: host_state_t = {
 };
 
 /**
- * Thrown when code that runs for a client's command (srcClient) finds no
+ * Thrown when code that runs for a client's command (src_client) finds no
  * client's command running: a console path that reached a client-only read.
  */
 export class NoCommandClientError extends Error {

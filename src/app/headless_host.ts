@@ -25,7 +25,7 @@
 // Client state is then in src/core/client/client.ts (cl.time, cl.stats,
 // cl_entities) and
 // server state in src/core/server/server.ts (sv, svs). Commands go in with
-// cbufAddText (src/core/console/cmd.ts) and run on the next frame.
+// Cbuf_AddText (src/core/console/cmd.ts) and run on the next frame.
 //
 // What is turned off, and how:
 // - Video: VID_Init runs in headless mode (no WebGLRenderer), and the client

@@ -65,7 +65,7 @@ export interface hostguard_externals_t {
   framecount?: () => number;
   /** Host_Error */
   hostError?: (error: string) => void;
-  /** conSafePrintf */
+  /** Con_SafePrintf */
   print?: (fmt: string, ...args: unknown[]) => void;
   /** performance.now() */
   now?: () => number;
@@ -83,7 +83,7 @@ export function HostGuard_Create(
   const run = externals.frame ?? Host_Frame;
   const framecount = externals.framecount ?? HostGuard_FrameCount;
   const hostError = externals.hostError ?? Host_Error;
-  // Not conPrintf: before signon it redraws the screen, which may be what
+  // Not Con_Printf: before signon it redraws the screen, which may be what
   // is throwing
   const print = externals.print ?? conSafePrintf;
   const now = externals.now ?? HostGuard_Now;

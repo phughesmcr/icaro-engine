@@ -385,7 +385,7 @@ export type keydest_t =
   | typeof key_message
   | typeof key_menu;
 
-/** Helper to create a plain cvar descriptor compatible with cvarRegisterVariable. */
+/** Helper to create a plain cvar descriptor compatible with Cvar_RegisterVariable. */
 export function makeCvarDesc(
   name: string,
   string: string,
