@@ -194,8 +194,8 @@ function R_MarkLightmapRect(fa: msurface_t): void {
     theRect.l = fa.light_s;
   }
 
-  const smax = (fa.extents[0] >> 4) + 1;
-  const tmax = (fa.extents[1] >> 4) + 1;
+  const smax = (fa.extents[0] >> fa.lmshift) + 1;
+  const tmax = (fa.extents[1] >> fa.lmshift) + 1;
   if ((theRect.w + theRect.l) < (fa.light_s + smax)) {
     theRect.w = (fa.light_s - theRect.l) + smax;
   }
@@ -225,8 +225,8 @@ export function R_AddDynamicLights(surf: msurface_t): void {
   const cl_dlights = r_bound.r_frame !== null ? r_bound.r_frame.dlights : null;
   if (!cl_dlights) return;
 
-  const smax = (surf.extents[0] >> 4) + 1;
-  const tmax = (surf.extents[1] >> 4) + 1;
+  const smax = (surf.extents[0] >> surf.lmshift) + 1;
+  const tmax = (surf.extents[1] >> surf.lmshift) + 1;
   // C reads surf->texinfo and surf->plane unchecked: R_MarkLights only
   // marks faces, which have both
   const tex = surf.texinfo ?? null;
@@ -254,20 +254,33 @@ export function R_AddDynamicLights(surf: msurface_t): void {
     }
 
     const local = _dlight_local;
-    local[0] = DotProduct(impact, tex.vecs[0]) + tex.vecs[0][3];
-    local[1] = DotProduct(impact, tex.vecs[1]) + tex.vecs[1][3];
+    const lmvecs = surf.lmvecs ?? tex.vecs;
+    local[0] = DotProduct(impact, lmvecs[0]) + lmvecs[0][3];
+    local[1] = DotProduct(impact, lmvecs[1]) + lmvecs[1][3];
 
     local[0] -= surf.texturemins[0];
     local[1] -= surf.texturemins[1];
 
+    // texels a sample, and world units a texel. QSS measures every face
+    // without DECOUPLED_LM in texture texels (mod_lightscale_broken, as
+    // vanilla), but takes a sample for 16 of them even when LMSHIFT says
+    // otherwise; this measures the texels the face has.
+    const step = 1 << surf.lmshift;
+    let sunits = 1;
+    let tunits = 1;
+    if (surf.lmvecs != null) {
+      sunits = 1 / Math.hypot(lmvecs[0][0], lmvecs[0][1], lmvecs[0][2]);
+      tunits = 1 / Math.hypot(lmvecs[1][0], lmvecs[1][1], lmvecs[1][2]);
+    }
+
     for (let t = 0; t < tmax; t++) {
       // gl_rsurf.c R_AddDynamicLights: sd and td are int, so the float
       // difference truncates toward zero.
-      let td = (local[1] - t * 16) | 0;
+      let td = ((local[1] - t * step) * tunits) | 0;
       if (td < 0) td = -td;
 
       for (let s = 0; s < smax; s++) {
-        let sd = (local[0] - s * 16) | 0;
+        let sd = ((local[0] - s * step) * sunits) | 0;
         if (sd < 0) sd = -sd;
 
         if (sd > td) {
@@ -309,8 +322,8 @@ export function R_BuildDynamicLightmap(surf: msurface_t): void {
   const dest = _lightmapShared[LM_DLIGHT];
   if (dest === null) return;
 
-  const smax = (surf.extents[0] >> 4) + 1;
-  const tmax = (surf.extents[1] >> 4) + 1;
+  const smax = (surf.extents[0] >> surf.lmshift) + 1;
+  const tmax = (surf.extents[1] >> surf.lmshift) + 1;
   const channels = lightmap_bytes === 4 ? 3 : 1;
   if (lit) {
     blocklights.fill(0, 0, smax * tmax * channels);
@@ -359,8 +372,8 @@ function R_StyleCount(surf: msurface_t): number {
 function R_FillSurfaceLightmap(surf: msurface_t): void {
   const samples = surf.samples;
   if (samples == null) return;
-  const smax = (surf.extents[0] >> 4) + 1;
-  const tmax = (surf.extents[1] >> 4) + 1;
+  const smax = (surf.extents[0] >> surf.lmshift) + 1;
+  const tmax = (surf.extents[1] >> surf.lmshift) + 1;
   const size = smax * tmax;
   const offset = surf.sampleOffset || 0;
   const styles = R_StyleCount(surf);
@@ -675,8 +688,8 @@ export function GL_CreateSurfaceLightmap(surf: msurface_t): void {
     return;
   }
 
-  const smax = (surf.extents[0] >> 4) + 1;
-  const tmax = (surf.extents[1] >> 4) + 1;
+  const smax = (surf.extents[0] >> surf.lmshift) + 1;
+  const tmax = (surf.extents[1] >> surf.lmshift) + 1;
 
   const outX = { value: 0 };
   const outY = { value: 0 };

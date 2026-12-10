@@ -92,6 +92,10 @@ export const BSPVERSION = 29 as const;
 /** BSP2 magic version (`('B' << 0) | ('S' << 8) | ('P' << 16) | ('2' << 24)`). */
 export const BSP2VERSION_BSP2 = 0x32505342 as const;
 
+/** "Q64 ", the Quake 64 maps: BSP29 lumps with their own miptex header and
+ * 16-bit RGB lightmaps (@see QuakeSpasm Quake/bspfile.h BSPVERSION_QUAKE64). */
+export const BSPVERSION_QUAKE64 = 0x51363420 as const;
+
 // Deliberate addition (Ironwail bspfile.h BSP2VERSION_2PSB): RMQ's first
 // version of BSP2, with 32-bit fields like BSP2 but short node and leaf
 // bounding boxes (dl1node_t, dl1leaf_t). Old RMQ-era maps use it.
@@ -102,6 +106,7 @@ export const BSP2VERSION_2PSB = 0x42535032 as const;
 export type bsp_version_t =
   | typeof BSPVERSION
   | typeof BSP2VERSION_BSP2
+  | typeof BSPVERSION_QUAKE64
   | typeof BSP2VERSION_2PSB;
 
 /** Version identifier for Quake BSP map compiler tools. */
@@ -232,6 +237,8 @@ export const CONTENTS_ORIGIN: number = -7;
 
 /** Clip brush contents (converted to `CONTENTS_SOLID` during compile). */
 export const CONTENTS_CLIP: number = -8;
+/** @see Quakespasm-Spiked Quake/bspfile.h CONTENTS_LADDER */
+export const CONTENTS_LADDER: number = -16;
 
 /** Water current flowing along 0 degrees. */
 export const CONTENTS_CURRENT_0: number = -9;

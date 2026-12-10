@@ -16,6 +16,8 @@
 //   ?particles=<n>       -particles <n>
 //   ?listen[=<n>]        -listen [n]
 //   ?agent=<mode>        attach the agent API (docs/design/agent-interface.md)
+//   ?serverworker=<0|1>  run the local server in a Worker, or on the page
+//                        (host_serverworker, docs/design/server-worker.md)
 //   ?map=<name>          start this map, with ?skill=<0-3>
 //   ?launcher=1          show the launcher (intro.ts) where it would be
 //                        skipped; 1 is its only value and it loads nothing
@@ -79,11 +81,14 @@ export interface URLCfg_GameArg {
 
 /** URLCfg_Parse's result (see there) */
 export interface URLCfg_Config {
-  readonly game: URLCfg_GameArg | null;
+  /** one per ?game=, in mount order */
+  readonly games: readonly URLCfg_GameArg[];
   readonly base: string | null;
   readonly particles: string | null;
   readonly listen: string | null;
   readonly agent: string | null;
+  /** ?serverworker=: true for 1, false for 0, null when absent */
+  readonly serverWorker: boolean | null;
   readonly map: string | null;
   readonly skill: number;
   readonly cvars: readonly (readonly [string, string])[];
@@ -131,6 +136,12 @@ const AGENT_MODES = ["lockstep", "realtime"];
 const AGENT_MAP_ARG = /^[A-Za-z0-9_]{1,32}$/;
 const SKILL_ARG = /^[0-3]$/;
 
+// ?serverworker= overrides host_serverworker for this page load
+const SERVERWORKER_ARGS: Readonly<Record<string, boolean>> = Object.freeze({
+  "0": false,
+  "1": true,
+});
+
 /** A plain decimal number: no hex, exponent, Infinity or empty string */
 const DECIMAL = /^-?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)$/;
 
@@ -138,6 +149,8 @@ const DECIMAL = /^-?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)$/;
 export const URLCFG_MAX_CVARS = 64;
 /** A ?cfg. value longer than this is ignored without being parsed */
 export const URLCFG_MAX_VALUE_LENGTH = 64;
+// each ?game= is probed on the server, and a link is untrusted
+const URLCFG_MAX_GAMES = 8;
 
 // Which cvars a link may set is the URL_SAFE flag on each cvar
 // (platform/trust.ts), and Cvar_SetTransient refuses any cvar without it.
@@ -465,6 +478,23 @@ export function URLCfg_Game(gameArg: string | null): URLCfg_GameArg | null {
 }
 
 /**
+ * Every ?game= that URLCfg_Game accepts, in order and each once: the
+ * directories QSS's `game a b` takes. At most URLCFG_MAX_GAMES of them.
+ */
+export function URLCfg_Games(params: URLSearchParams): URLCfg_GameArg[] {
+  const games: URLCfg_GameArg[] = [];
+  for (const value of params.getAll("game")) {
+    const game = URLCfg_Game(value);
+    if (game === null) continue;
+    const lower = game.dir.toLowerCase();
+    if (games.some((g) => g.dir.toLowerCase() === lower)) continue;
+    games.push(game);
+    if (games.length === URLCFG_MAX_GAMES) break;
+  }
+  return games;
+}
+
+/**
  * Not in Quake. The search string a page built for a fork's game directory
  * starts with (game: the name web/build/bundle.js Client_GamePage
  * writes into its <meta name="icaro-game">, null for none): search with
@@ -504,6 +534,7 @@ export function URLCfg_Launcher(params: URLSearchParams): boolean {
  * - particles: the -particles count as a string, or null
  * - listen: null, "" (-listen alone) or the count as a string
  * - agent: "lockstep", "realtime" or null; map: a checked map name or null;
+ * - serverWorker: ?serverworker= as true (1), false (0) or null
  *   skill: 0-3 (1 when absent or invalid)
  * - cvars: [[name, value]] from ?cfg. (URLCfg_ParseCvars)
  * - messages: what was ignored, for the console
@@ -514,11 +545,11 @@ export function URLCfg_Parse(search: string | URLSearchParams): URLCfg_Config {
     new URLSearchParams(search);
   const messages: string[] = [];
 
-  const gameArg = params.get("game");
-  const game = URLCfg_Game(gameArg);
-  if (game === null && gameArg !== null) {
+  const games = URLCfg_Games(params);
+  for (const value of params.getAll("game").slice(0, URLCFG_MAX_GAMES)) {
+    if (URLCfg_Game(value) !== null) continue;
     messages.push(
-      'Ignoring game "' + gameArg.slice(0, URLCFG_MAX_VALUE_LENGTH) +
+      'Ignoring game "' + value.slice(0, URLCFG_MAX_VALUE_LENGTH) +
         '" (expected a directory name: up to 32 letters, digits, _ and -,' +
         " not id1 or a base)",
     );
@@ -552,6 +583,20 @@ export function URLCfg_Parse(search: string | URLSearchParams): URLCfg_Config {
       'Ignoring agent "' + agentArg + '" (expected ' + AGENT_MODES.join(", ") +
         ")",
     );
+  }
+
+  const serverWorkerArg = params.get("serverworker");
+  let serverWorker: boolean | null = null;
+  if (serverWorkerArg !== null) {
+    if (Object.hasOwn(SERVERWORKER_ARGS, serverWorkerArg)) {
+      serverWorker = SERVERWORKER_ARGS[serverWorkerArg];
+    } else {
+      messages.push(
+        'Ignoring serverworker "' +
+          serverWorkerArg.slice(0, URLCFG_MAX_VALUE_LENGTH) +
+          '" (expected 0 or 1)',
+      );
+    }
   }
 
   let map = params.get("map");
@@ -596,11 +641,12 @@ export function URLCfg_Parse(search: string | URLSearchParams): URLCfg_Config {
   messages.push(...cfg.messages);
 
   return Object.freeze({
-    game,
+    games: Object.freeze(games),
     base: params.get("base"),
     particles,
     listen,
     agent,
+    serverWorker,
     map,
     skill,
     cvars: Object.freeze(cfg.cvars),
@@ -615,13 +661,18 @@ export function URLCfg_Parse(search: string | URLSearchParams): URLCfg_Config {
  * id's data that this browser doesn't have, so LibreQuake plays without it).
  */
 export function URLCfg_Argv(
-  cfg: Pick<URLCfg_Config, "game" | "particles" | "listen">,
+  cfg: Pick<URLCfg_Config, "games" | "particles" | "listen">,
   withGame = true,
 ): string[] {
   const args: string[] = [];
-  if (withGame === true && cfg.game !== null) {
-    if (cfg.game.mission === true) args.push("-" + cfg.game.dir);
-    else args.push("-game", cfg.game.dir);
+  if (withGame === true) {
+    // a pack's own flag mounts first, so after a mod it takes -game
+    let flags = true;
+    for (const { dir, mission } of cfg.games) {
+      if (mission === false) flags = false;
+      if (flags) args.push("-" + dir);
+      else args.push("-game", dir);
+    }
   }
   if (cfg.particles !== null) args.push("-particles", cfg.particles);
   if (cfg.listen === "") args.push("-listen");
@@ -659,7 +710,7 @@ export function URLCfg_BaseDirs(base: string | null): URLCfg_Dirs {
 
 /**
  * The search string `game <dir>` reloads the page with (host_cmd.ts
- * Host_Game_f; dir null for id1 alone): the running base (Intro_Gate's, null
+ * Host_Game_f; dirs empty for id1 alone): the running base (Intro_Gate's, null
  * for id's data), so the intro page doesn't pick another, then ?game= and the
  * parameters of search that still apply, each only as URLCfg_Parse accepts it.
  * ?map=, ?skill=, ?room=, ?server= and ?transport= are dropped: they belong to
@@ -668,7 +719,7 @@ export function URLCfg_BaseDirs(base: string | null): URLCfg_Dirs {
 export function URLCfg_GameSwitchSearch(
   search: string,
   base: string | null,
-  dir: string | null,
+  dirs: readonly string[],
 ): string {
   const old = new URLSearchParams(search);
   const cfg = URLCfg_Parse(old);
@@ -677,12 +728,17 @@ export function URLCfg_GameSwitchSearch(
     (Object.hasOwn(productDirs, base) || Object.hasOwn(URLCFG_BASE_DIRS, base));
   const out = new URLSearchParams();
   out.set("base", knownBase ? base : "id1");
-  const game = URLCfg_Game(dir);
-  if (game !== null) out.set("game", game.dir);
+  for (const dir of dirs) {
+    const game = URLCfg_Game(dir);
+    if (game !== null) out.append("game", game.dir);
+  }
 
   if (cfg.particles !== null) out.set("particles", cfg.particles);
   if (cfg.listen !== null) out.set("listen", cfg.listen);
   if (cfg.agent !== null) out.set("agent", cfg.agent);
+  if (cfg.serverWorker !== null) {
+    out.set("serverworker", cfg.serverWorker ? "1" : "0");
+  }
   const dpr = URLCfg_PixelRatio(old);
   if (dpr !== null) out.set("dpr", String(dpr));
   if (Number.isFinite(parseFloat(old.get("scale") ?? ""))) {

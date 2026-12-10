@@ -49,6 +49,7 @@ import {
   showpackets,
 } from "./net_diag.ts";
 import { server_context } from "../host/server_context.ts";
+import { localServerForward, localServerLink } from "../host/local_server.ts";
 
 export { hostname, NET_FreeQSocket, NET_NewQSocket };
 import {
@@ -59,6 +60,8 @@ import {
   Loop_Connect,
   Loop_GetMessage,
   Loop_Init,
+  Loop_IsClientSocket,
+  Loop_IsServerSocket,
   Loop_Listen,
   Loop_SearchForHosts,
   Loop_SendMessage,
@@ -138,6 +141,54 @@ export interface net_browser_transports_t {
   getTurnstileToken:
     | ((sitekey: string, action: string) => Promise<string>)
     | null;
+}
+
+/**
+ * Web-only: a driver that takes loopback's place as net_drivers[0] when the
+ * tab's server runs in a Worker (docs/design/server-worker.md): one end of
+ * the MessagePort connection (src/platform/net/net_msgport.ts).
+ */
+export interface net_local_driver_t extends net_driver_t {
+  /** "client" on the page, "server" in the Worker */
+  readonly side: "client" | "server";
+  /** whether sock is this driver's current connection */
+  isConnection(sock: qsocket_t | null): boolean;
+}
+
+let net_localdriver: net_local_driver_t | null = null;
+
+/**
+ * Web-only: puts driver in loopback's place, or loopback back with null.
+ * NET_Init reads it, so call it first.
+ */
+export function NET_SetLocalDriver(driver: net_local_driver_t | null): void {
+  net_localdriver = driver;
+}
+
+/**
+ * Whether sock is the client's end of the connection to this tab's server:
+ * loopback's, or the local driver's on the page (net_loop.c's
+ * loop_client).
+ */
+export function NET_IsLocalClientSocket(sock: qsocket_t | null): boolean {
+  if (net_localdriver !== null) {
+    return net_localdriver.side === "client" &&
+      net_localdriver.isConnection(sock);
+  }
+  return Loop_IsClientSocket(sock);
+}
+
+/**
+ * Whether sock is the server's end of the connection to this tab's player:
+ * loopback's, or the local driver's in the Worker (net_loop.c's
+ * loop_server).
+ */
+export function NET_IsLocalServerSocket(sock: qsocket_t | null): boolean {
+  if (net_localdriver !== null) {
+    return net_localdriver.side === "server" &&
+      net_localdriver.isConnection(sock);
+  }
+  return Loop_IsServerSocket(sock);
 }
 
 let _browser: net_browser_transports_t = {
@@ -575,6 +626,20 @@ function NET_Listen_f() {
 }
 
 function MaxPlayers_f() {
+  // Web-only: a server in a Worker takes it, while it runs single player only
+  const link = localServerLink();
+  if (link !== null) {
+    if (Cmd_Argc() === 2 && Q_atoi(Cmd_Argv(1)) > 1 && link.rooms === false) {
+      Con_Printf(
+        "maxplayers above 1 needs host_serverworker 0: the server Worker " +
+          "runs single player only\n",
+      );
+      return;
+    }
+    localServerForward();
+    return;
+  }
+
   const { sv, svs } = server_context;
   if (sv === null || svs === null) return;
   if (Cmd_Argc() !== 2) {
@@ -645,11 +710,18 @@ function PrintSlist() {
   for (let n = slistLastShown; n < count; n++) {
     if (hostcache[n].maxusers) {
       Con_Printf(
-        hostcache[n].name + " " + hostcache[n].map + " " + hostcache[n].users +
-          "/" + hostcache[n].maxusers + "\n",
+        "%-15.15s %-15.15s %2u/%2u\n",
+        hostcache[n].name,
+        hostcache[n].map,
+        hostcache[n].users,
+        hostcache[n].maxusers,
       );
     } else {
-      Con_Printf(hostcache[n].name + " " + hostcache[n].map + "\n");
+      Con_Printf(
+        "%-15.15s %-15.15s\n",
+        hostcache[n].name,
+        hostcache[n].map,
+      );
     }
   }
 
@@ -1684,7 +1756,7 @@ export function NET_Init(): void {
   net_wsdriverlevel = -1;
   net_rtcdriverlevel = -1;
   net_state.net_numdrivers = 1;
-  net_drivers[0] = {
+  net_drivers[0] = net_localdriver !== null ? net_localdriver : {
     name: "Loopback",
     initialized: false,
     Init: Loop_Init,

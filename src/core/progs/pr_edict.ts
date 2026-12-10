@@ -86,16 +86,13 @@ import {
 } from "./pr_file.ts";
 import { ED_Print, PR_UglyValueString } from "./pr_print.ts";
 import { globalvars_t } from "../server/progdefs.ts";
-import {
-  EF_QEX_CANDLELIGHT,
-  EF_QEX_PENTALIGHT,
-  EF_QEX_QUADLIGHT,
-} from "../server/server.ts";
+import { EF_QEX_PENTALIGHT, EF_QEX_QUADLIGHT } from "../server/server.ts";
 import {
   server_context,
   SV_Server,
   SV_ServerStatic,
 } from "../host/server_context.ts";
+import { localServerCommand } from "../host/local_server.ts";
 
 // Module state
 
@@ -141,7 +138,28 @@ export function ED_ClearEdict(e: edict_t): void {
  * finds gravity and items2 by name on each read (GetEdictFieldValueByName);
  * the result is the same, as the fields can't change while a program runs.
  */
-export const pr_extfields = { alpha: -1, scale: -1, gravity: -1, items2: -1 };
+export const pr_extfields = {
+  alpha: -1,
+  scale: -1,
+  traileffectnum: -1,
+  emiteffectnum: -1,
+  gravity: -1,
+  items2: -1,
+  // a client's extra buttons and move, for QuakeC (sv_user.ts)
+  button3: -1,
+  button4: -1,
+  button5: -1,
+  button6: -1,
+  button7: -1,
+  button8: -1,
+  movement: -1,
+  // which clients an entity is sent to (sv_main.ts)
+  nodrawtoclient: -1,
+  drawonlytoclient: -1,
+  viewmodelforclient: -1,
+  exteriormodeltoclient: -1,
+  customizeentityforclient: -1,
+};
 
 /**
  * Either finds a free edict, or allocates a new one.
@@ -208,6 +226,8 @@ export function ED_Free(ed: edict_t): void {
   ed.v.nextthink = -1;
   ed.v.solid = 0;
   ed.alpha = ENTALPHA_DEFAULT; //johnfitz -- reset alpha for next entity
+  ed.traileffectnum = 0;
+  ed.emiteffectnum = 0;
 
   ed.freetime = SV_Server().time;
 }
@@ -310,6 +330,14 @@ export function ED_Write(lines: string[], ed: edict_t): void {
     lines.push('"alpha" "' + ENTALPHA_TOSAVE(ed.alpha).toFixed(6) + '"');
   }
   //johnfitz
+
+  // and the particle effects, likewise
+  if (pr_extfields.traileffectnum < 0 && ed.traileffectnum !== 0) {
+    lines.push('"traileffectnum" "' + ed.traileffectnum + '"');
+  }
+  if (pr_extfields.emiteffectnum < 0 && ed.emiteffectnum !== 0) {
+    lines.push('"emiteffectnum" "' + ed.emiteffectnum + '"');
+  }
 
   lines.push("}");
 }
@@ -466,6 +494,17 @@ export function ED_NewString(string: string): number {
   return PR_AppendString(chars.join(""));
 }
 
+// C's atof: 0 where there is no number, but "inf" and "nan", which %f writes
+// to a save, read back (parseFloat knows neither)
+function ED_atof(s: string): number {
+  const v = parseFloat(s);
+  if (!Number.isNaN(v)) return v;
+  const m = /^\s*([+-]?)(inf|nan)/i.exec(s);
+  if (m === null) return 0;
+  if (m[2].toLowerCase() === "nan") return NaN;
+  return m[1] === "-" ? -Infinity : Infinity;
+}
+
 /**
  * Can parse either fields or globals
  * returns false if error
@@ -484,15 +523,14 @@ export function ED_ParseEpair(
       break;
 
     case ev_float:
-      // atof() gives 0 where parseFloat gives NaN (e.g. "wait" "")
-      accessor.setFloat(ofs, parseFloat(s) || 0);
+      accessor.setFloat(ofs, ED_atof(s));
       break;
 
     case ev_vector: {
       const parts = s.split(" ");
-      accessor.setFloat(ofs, parseFloat(parts[0]) || 0);
-      accessor.setFloat(ofs + 1, parseFloat(parts[1]) || 0);
-      accessor.setFloat(ofs + 2, parseFloat(parts[2]) || 0);
+      accessor.setFloat(ofs, ED_atof(parts[0] ?? ""));
+      accessor.setFloat(ofs + 1, ED_atof(parts[1] ?? ""));
+      accessor.setFloat(ofs + 2, ED_atof(parts[2] ?? ""));
       break;
     }
 
@@ -599,6 +637,10 @@ export function ED_ParseEdictFromParser(
 
     const key = ED_FindField(keyname);
     if (key === null) {
+      // a particle effect, named by a map or saved by number
+      if (server_context.SV_ParseEffectKey(ent, keyname, parser.token)) {
+        continue;
+      }
       // Deviation from id's C (Con_Printf): Ironwail/FitzQuake print this
       // only with developer set, and stay silent for the sky, fog and
       // alpha keys that map editors add but defs.qc may not declare.
@@ -719,10 +761,16 @@ export function ED_LoadFromFile(data: string | null): void {
       continue;
     }
 
-    // look for the spawn function
-    const func = ED_FindFunction(classname);
+    // look for the spawn function, a spawnfunc_<classname> one first
+    // (DP_SV_SPAWNFUNC_PREFIX, as Quakespasm-Spiked)
+    let func = ED_FindFunctionIndex("spawnfunc_" + classname);
+    if (func < 0) func = ED_FindFunctionIndex(classname);
 
-    if (func == null) {
+    if (func < 0) {
+      // not the world, which can't become anything else
+      if (ent !== EDICT_NUM(0)) {
+        if (server_context.PF_SpawnFallback(ent, classname)) continue;
+      }
       Con_Printf("No spawn function for:\n");
       ED_Print(ent);
       ED_Free(ent);
@@ -734,7 +782,7 @@ export function ED_LoadFromFile(data: string | null): void {
     server_context.SV_ReserveSignonSpace(512);
 
     PR_GlobalStruct().self = EDICT_TO_PROG(ent);
-    PR_ExecuteProgram(ED_FindFunctionIndex(classname));
+    PR_ExecuteProgram(func);
   }
 
   Con_DPrintf("%i entities inhibited\n", inhibit);
@@ -812,10 +860,26 @@ export function PR_LoadProgs(fileData: ArrayBuffer | null): void {
   // Ironwail PR_LoadProgs (QCEXTFIELD)
   pr_extfields.alpha = ED_FindFieldOffset("alpha");
   pr_extfields.scale = ED_FindFieldOffset("scale");
+  pr_extfields.traileffectnum = ED_FindFieldOffset("traileffectnum");
+  pr_extfields.emiteffectnum = ED_FindFieldOffset("emiteffectnum");
   pr_extfields.gravity = ED_FindFieldOffset("gravity");
   pr_extfields.items2 = ED_FindFieldOffset("items2");
-
-  qcvm.pr_effects_mask = PR_FindSupportedEffects();
+  pr_extfields.button3 = ED_FindFieldOffset("button3");
+  pr_extfields.button4 = ED_FindFieldOffset("button4");
+  pr_extfields.button5 = ED_FindFieldOffset("button5");
+  pr_extfields.button6 = ED_FindFieldOffset("button6");
+  pr_extfields.button7 = ED_FindFieldOffset("button7");
+  pr_extfields.button8 = ED_FindFieldOffset("button8");
+  pr_extfields.movement = ED_FindFieldOffset("movement");
+  pr_extfields.nodrawtoclient = ED_FindFieldOffset("nodrawtoclient");
+  pr_extfields.drawonlytoclient = ED_FindFieldOffset("drawonlytoclient");
+  pr_extfields.viewmodelforclient = ED_FindFieldOffset("viewmodelforclient");
+  pr_extfields.exteriormodeltoclient = ED_FindFieldOffset(
+    "exteriormodeltoclient",
+  );
+  pr_extfields.customizeentityforclient = ED_FindFieldOffset(
+    "customizeentityforclient",
+  );
 
   // Quakespasm-Spiked PR_ClearProgs clears the whole qcvm_t: a new progs
   // rotates pushers only once it asks for DP_SV_ROTATINGBMODEL
@@ -825,6 +889,9 @@ export function PR_LoadProgs(fileData: ArrayBuffer | null): void {
   // ex_centerprint and not centerprint
   qcvm.qexProgs = ED_FindFunctionIndex("ex_centerprint") > 0 &&
     ED_FindFunctionIndex("centerprint") <= 0;
+  qcvm.pr_effects_mask = PR_FindSupportedEffects();
+  // -1 is a rerelease progs: its quad and pent bits are translated instead
+  qcvm.brokenEffects = qcvm.pr_effects_mask === -1;
   qcvm.protocol = PROTOCOL_ICARO; // the server speaks only this (sv_main.ts)
 
   // Ironwail PR_EnableExtensions, for the server's progs
@@ -1027,18 +1094,19 @@ function PR_HasGlobal(name: string, value: number): boolean {
 }
 
 /**
- * Ironwail pr_edict.c: checks for the presence of Quake 2021 release effects
- * flags and returns a mask with the corresponding bits either on or off
- * depending on the result, in order to avoid conflicts (e.g. Arcane Dimensions
- * uses bit 32 for its explosions)
+ * Ironwail's test for the 2021 rerelease's effect bits: a progs that doesn't
+ * define them loses quad and pent (e.g. Arcane Dimensions uses bit 32 for its
+ * explosions). Deviations: bit 64 stays, being `EF_BLUE` as in
+ * Quakespasm-Spiked, and the rerelease's progs by Quakespasm-Spiked's test
+ * (`qexProgs`) counts too, so its candle bit never glows blue.
+ * @see Ironwail Quake/pr_edict.c PR_FindSupportedEffects
  */
 export function PR_FindSupportedEffects(): number {
-  const isqex = PR_HasGlobal("EF_QUADLIGHT", EF_QEX_QUADLIGHT) &&
-    (PR_HasGlobal("EF_PENTLIGHT", EF_QEX_PENTALIGHT) ||
-      PR_HasGlobal("EF_PENTALIGHT", EF_QEX_PENTALIGHT));
-  return isqex ?
-    -1 :
-    -1 & ~(EF_QEX_QUADLIGHT | EF_QEX_PENTALIGHT | EF_QEX_CANDLELIGHT);
+  const isqex = qcvm.qexProgs ||
+    PR_HasGlobal("EF_QUADLIGHT", EF_QEX_QUADLIGHT) &&
+      (PR_HasGlobal("EF_PENTLIGHT", EF_QEX_PENTALIGHT) ||
+        PR_HasGlobal("EF_PENTALIGHT", EF_QEX_PENTALIGHT));
+  return isqex ? -1 : -1 & ~(EF_QEX_QUADLIGHT | EF_QEX_PENTALIGHT);
 }
 
 function PR_Profile_f(): void {
@@ -1078,10 +1146,11 @@ export function PR_Init(progs: ProgsProfile): void {
   pr_profile.headerCrc = progs.headerCrc;
   pr_profile.initProgsBuiltins = progs.initProgsBuiltins;
 
-  Cmd_AddCommand("edict", ED_PrintEdict_f);
-  Cmd_AddCommand("edicts", ED_PrintEdicts);
-  Cmd_AddCommand("edictcount", ED_Count);
-  Cmd_AddCommand("profile", PR_Profile_f);
+  // Web-only: with the server in a Worker they print its edicts, there
+  Cmd_AddCommand("edict", localServerCommand(ED_PrintEdict_f));
+  Cmd_AddCommand("edicts", localServerCommand(ED_PrintEdicts));
+  Cmd_AddCommand("edictcount", localServerCommand(ED_Count));
+  Cmd_AddCommand("profile", localServerCommand(PR_Profile_f));
 
   Cvar_RegisterVariable(nomonsters);
   Cvar_RegisterVariable(gamecfg);

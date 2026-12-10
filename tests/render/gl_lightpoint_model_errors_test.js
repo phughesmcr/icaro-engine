@@ -184,6 +184,7 @@ function surface(plane, value) {
     plane: plane,
     texinfo: { vecs: [[1, 0, 0, 0], [0, 1, 0, 0]] },
     texturemins: [-64, -64],
+    lmshift: 4,
     extents: [128, 128],
     samples: value === null ? null : new Uint8Array(9 * 9).fill(value),
     sampleOffset: 0,

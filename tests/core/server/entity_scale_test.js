@@ -24,12 +24,13 @@ const {
   ICAP_OPT_ENTSCALE,
   ICAP_OPT_LERPFINISH,
   ICARO_EXT_ENTSCALE,
+  ICARO_BASELINE_BITS,
   ICARO_EXT_STATICSCALE,
   PROTOCOL_ICARO,
   svc_icaro_ext,
   svc_packetentities,
   svc_serversequence,
-  svc_spawnstatic,
+  svc_spawnstatic2,
   svc_version,
 } = await import("../../../src/games/shared/protocol.ts");
 const client = await import("../../../src/core/client/client.ts");
@@ -52,8 +53,15 @@ const {
   SV_SendServerinfo,
   SV_WriteEntitiesToClient,
   SV_WritePlayersToClient,
+  SV_WriteStaticEffects,
   SV_WriteStaticScale,
 } = await import("../../../src/core/server/sv_main.ts");
+const { ICAP_OPT_ENTEFFECTS } = await import(
+  "../../../src/core/common/protocol_defs.ts"
+);
+const { CL_EntityEmitEffect, CL_EntityTrailEffect } = await import(
+  "../../../src/core/client/cl_parse.ts"
+);
 const { quakeGame } = await import("../../../src/games/quake/game.ts");
 
 function makeMsg(size) {
@@ -77,6 +85,23 @@ function withScaleField(ofs, fn) {
   } finally {
     pr_extfields.scale = saved;
   }
+}
+
+// .traileffectnum and .emiteffectnum, after "scale"
+function withEffectFields(fn) {
+  const saved = [pr_extfields.traileffectnum, pr_extfields.emiteffectnum];
+  try {
+    pr_extfields.traileffectnum = SCALE_OFS + 1;
+    pr_extfields.emiteffectnum = SCALE_OFS + 2;
+    return fn();
+  } finally {
+    [pr_extfields.traileffectnum, pr_extfields.emiteffectnum] = saved;
+  }
+}
+
+function setEffects(ed, trail, emit) {
+  ed._fieldAccessor.setFloat(SCALE_OFS + 1, trail);
+  ed._fieldAccessor.setFloat(SCALE_OFS + 2, emit);
 }
 
 // Run the client parser over one PROTOCOL_ICARO message (svc_version, then
@@ -226,14 +251,18 @@ Deno.test("the hello sets ICAP_OPT_ENTSCALE only for a progs with scale", () => 
     withScaleField(-1, () => {
       const [n, word] = hello();
       assertEqual(n, 1, "one optional word");
-      assertEqual(word, ICAP_OPT_LERPFINISH, "no ICAP_OPT_ENTSCALE");
+      assertEqual(
+        word,
+        ICAP_OPT_LERPFINISH | ICAP_OPT_ENTEFFECTS,
+        "no ICAP_OPT_ENTSCALE",
+      );
     });
     withScaleField(SCALE_OFS, () => {
       const [n, word] = hello();
       assertEqual(n, 1, "one optional word");
       assertEqual(
         word,
-        ICAP_OPT_ENTSCALE | ICAP_OPT_LERPFINISH,
+        ICAP_OPT_ENTSCALE | ICAP_OPT_LERPFINISH | ICAP_OPT_ENTEFFECTS,
         "ICAP_OPT_ENTSCALE",
       );
     });
@@ -269,7 +298,7 @@ function withServer(fn) {
 
 // One server datagram's entities: a player (edict 1) and edicts 2-4 with
 // the given scale field values, all visible
-function writeEntities(scales, playerScale) {
+function writeEntities(scales, playerScale, setup) {
   const edicts = PR_AllocEdicts(8, 105);
   server_context.sv = { max_edicts: 8, num_edicts: 8, edicts };
   sv.num_edicts = 8;
@@ -292,6 +321,7 @@ function writeEntities(scales, playerScale) {
     ed.leafnums[0] = 0;
     ed._fieldAccessor.setFloat(SCALE_OFS, scales[i]);
   }
+  setup?.(edicts);
   const pvs = new Uint8Array([1]);
   const msg = makeMsg(MAX_MSGLEN);
   SV_WritePlayersToClient(c, edicts[1], pvs, msg);
@@ -396,7 +426,8 @@ Deno.test("ICARO_EXT_STATICSCALE follows a makestatic and scales that static", (
 
     // PF_makestatic's layout, then the escape
     const spawnstatic = (m) => {
-      common.MSG_WriteByte(m, svc_spawnstatic);
+      common.MSG_WriteByte(m, svc_spawnstatic2);
+      common.MSG_WriteByte(m, ICARO_BASELINE_BITS);
       common.MSG_WriteShort(m, 2);
       common.MSG_WriteShort(m, 0);
       common.MSG_WriteByte(m, 0);
@@ -424,6 +455,83 @@ Deno.test("ICARO_EXT_STATICSCALE follows a makestatic and scales that static", (
     }, () => {
       const a = cl_static_entities[cl.num_statics - 1];
       assertEqual(a.scale, ENTSCALE_DEFAULT, "skipped without the cap");
+    });
+  });
+});
+
+Deno.test("particle effect fields reach the client with the entities", () => {
+  withServer(() => {
+    const msg = withEffectFields(() =>
+      writeEntities([0, 0, 0], 0, (edicts) => {
+        setEffects(edicts[1], 0, 7);
+        setEffects(edicts[2], 3, 4);
+        setEffects(edicts[3], 0, 0);
+        setEffects(edicts[4], 5, -1);
+      })
+    );
+    const datagram = (seq) => (m) => {
+      cls.signon = SIGNONS;
+      cl.maxclients = 1;
+      common.MSG_WriteByte(m, svc_serversequence);
+      common.MSG_WriteLong(m, seq);
+      copyInto(m, msg);
+    };
+    const effects = () =>
+      [1, 2, 3, 4].map((e) =>
+        `${CL_EntityTrailEffect(e)}/${CL_EntityEmitEffect(e)}`
+      ).join(" ");
+
+    clientParse([ICAP_OPT_ENTEFFECTS], datagram(5), () => {
+      assertEqual(effects(), "0/7 3/4 0/0 5/0", "trail/emit by entity");
+    });
+    // a datagram without the message: nothing has an effect
+    clientParse([ICAP_OPT_ENTEFFECTS], (m) => {
+      cls.signon = SIGNONS;
+      writeEmptyPacket(m, 6);
+    }, () => assertEqual(effects(), "0/0 0/0 0/0 0/0", "reset"));
+    // without the capability it is skipped over
+    clientParse([], datagram(7), () => {
+      assertEqual(effects(), "0/0 0/0 0/0 0/0", "skipped");
+    });
+  });
+});
+
+Deno.test("a static entity keeps its emit effect", () => {
+  withServer(() => {
+    const signon = makeMsg(1024);
+    sv.signon = signon;
+    sv.signon_buffers = [signon];
+    sv.num_signon_buffers = 1;
+    const ed = PR_AllocEdicts(2, 105)[1];
+    withEffectFields(() => {
+      setEffects(ed, 3, 0);
+      SV_WriteStaticEffects(ed);
+      assertEqual(sv.signon.cursize, 0, "a static has no trail");
+      setEffects(ed, 3, 9);
+      SV_WriteStaticEffects(ed);
+    });
+    const spawnstatic = (m) => {
+      common.MSG_WriteByte(m, svc_spawnstatic2);
+      common.MSG_WriteByte(m, ICARO_BASELINE_BITS);
+      common.MSG_WriteShort(m, 2);
+      common.MSG_WriteShort(m, 0);
+      common.MSG_WriteByte(m, 0);
+      common.MSG_WriteByte(m, 0);
+      for (let i = 0; i < 3; i++) {
+        common.MSG_WriteCoord(m, 64);
+        common.MSG_WriteAngle(m, 0);
+      }
+      common.MSG_WriteByte(m, 0);
+    };
+    clientParse([ICAP_OPT_ENTEFFECTS], (m) => {
+      spawnstatic(m);
+      copyInto(m, sv.signon);
+      spawnstatic(m);
+    }, () => {
+      const a = cl_static_entities[cl.num_statics - 2];
+      const b = cl_static_entities[cl.num_statics - 1];
+      assertEqual(a.emiteffectnum, 9, "emitting static");
+      assertEqual(b.emiteffectnum, 0, "the next static");
     });
   });
 });

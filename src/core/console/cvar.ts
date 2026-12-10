@@ -35,6 +35,16 @@ export function Cvar_SetAutocvarCallback(
   defaultConsole.cvars.setAutocvarCallback(fn);
 }
 
+/**
+ * Web-only: registers or clears the callback invoked when any cvar's value
+ * changes (the server Worker's cvar mirror).
+ */
+export function Cvar_SetChangeListener(
+  fn: ((variable: cvar_t) => void) | null,
+): void {
+  defaultConsole.cvars.setChangeListener(fn);
+}
+
 /** Finds a registered cvar by exact name, or returns null (WinQuake `cvar.c`). */
 export function Cvar_FindVar(var_name: string): cvar_t | null {
   return defaultConsole.cvars.findVar(var_name);
@@ -94,6 +104,11 @@ export function Cvar_Set(
   defaultConsole.cvars.set(var_name, value, options);
 }
 
+/** Sets a cvar even if it is read-only (QuakeSpasm `cvar.c` `Cvar_SetROM`). */
+export function Cvar_SetROM(var_name: string, value: string): void {
+  defaultConsole.cvars.setRom(var_name, value);
+}
+
 /**
  * Web-only: sets a `URL_SAFE` cvar for this page load without saving it
  * (`Cvar_SetTransient`).
@@ -134,7 +149,7 @@ export function Cvar_Command(ctx?: CmdExecutionContext): boolean {
 
 /**
  * Writes lines containing archived variables (and `seta` prefixes for
- * user-defined/seta cvars), newest first (WinQuake `cvar.c`).
+ * user-defined/seta cvars), sorted by name (Ironwail `cvar.c`).
  */
 export function Cvar_WriteVariables(): string {
   return defaultConsole.cvars.writeVariables();

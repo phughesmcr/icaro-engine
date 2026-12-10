@@ -32,8 +32,8 @@ rows, 9 areas.
 | Renderer | 29 | 12 | 1 | 4 | 12 |
 | Sound | 7 | 2 | 2 | 0 | 3 |
 | Platform | 16 | 4 | 4 | 2 | 6 |
-| Model | 10 | 3 | 0 | 4 | 3 |
-| All | 147 | 61 | 8 | 19 | 59 |
+| Model | 10 | 4 | 0 | 3 | 3 |
+| All | 147 | 62 | 8 | 18 | 59 |
 
 ## Console
 
@@ -100,7 +100,7 @@ Ironwail, and sezero QuakeSpasm passes.
 
 Client state, parse, input, view, screen, HUD, menu, and demo. pmove.ts and
 cl_pred.ts are QuakeWorld prediction. cl_demo.ts matches WinQuake and has
-QuakeSpasm's demo pause, but not QuakeSpasm's recording while connected.
+QuakeSpasm's demo pause and recording while connected.
 
 ### Where it lives
 
@@ -130,7 +130,7 @@ andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
 | Ported | cl_parse.c | CL_ParseServerMessage and the svc_* handlers. | `src/core/client/cl_parse.ts` | WinQuake |  |
 | Ported | cl_input.c | CL_SendMove, CL_BaseMove, CL_AdjustAngles, and +forward. | `src/core/client/cl_input.ts` | WinQuake |  |
 | Ported | cl_tent.c | CL_ParseTEnt, beams, and temp-entity effects. | `src/games/shared/cl_tent.ts` | WinQuake |  |
-| Ported | cl_demo.c | Forward play and pause via demopaused. Matches WinQuake. QuakeSpasm's record while connected is not ported: CL_Record_f still refuses. Rewind is Ironwail-only. | `src/core/client/cl_demo.ts` | WinQuake; QuakeSpasm |  |
+| Ported | cl_demo.c | Forward play and pause via demopaused. Matches WinQuake. `record` also starts while connected, from the signon the client kept (QuakeSpasm). Rewind is Ironwail-only. | `src/core/client/cl_demo.ts` | WinQuake; QuakeSpasm |  |
 | Split | view.c | V_RenderView, V_CalcRefdef, bob, kick, and blend. Roll is v_roll.ts. | `src/core/client/view.ts, src/core/common/v_roll.ts` | WinQuake |  |
 | Ported | chase.c | Chase camera. This is WinQuake chase.c, not QuakeWorld cl_cam.c. | `src/core/client/chase.ts` | WinQuake |  |
 | Ported | gl_screen.c | SCR_UpdateScreen, centerprint, loading plaque, and refdef size. | `src/core/draw/gl_screen.ts` | GLQuake |  |
@@ -163,9 +163,9 @@ searches, December 2026.
 
 ### Already in src/
 
-Ironwail and QuakeSpasm: Chase camera, Viewmodel cvars (r_viewmodel_quake and
-cl_gun_fovscale; Ironwail's cl_gun_x, cl_gun_y and cl_gun_z are not ported),
-Demo pause (cls.demopaused). These are in src/, so they are confirmation items, not gap
+Ironwail and QuakeSpasm: Chase camera, Viewmodel cvars (r_viewmodel_quake,
+cl_gun_fovscale and Ironwail's cl_gun_x, cl_gun_y and cl_gun_z), Demo pause
+(cls.demopaused). These are in src/, so they are confirmation items, not gap
 rows.
 
 Source: Ironwail /tmp/ironwail/Quake and QuakeSpasm /tmp/quakespasm/Quake,
@@ -341,16 +341,16 @@ Ironwail, and sezero QuakeSpasm passes.
 
 | Engine | Status | Where | Gap | In src/ |
 | --- | --- | --- | --- | --- |
-| QSS and FTE | Partial | pr_builtins.ts | PF_checkextension answers as QSS for the 16 names whose builtins src/ has, in the asking VM, with QSS's rerelease and protocol gates and pr_ext_<name> cvars (D10). It still says no to FRIK_FILE, FTE_STRINGS, EXT_CSQC, DP_SV_ROTATINGBMODEL and the names whose builtins aren't ported, so mods that gate on those take the fallback. Also: The rotating push is server physics and is already in. This row is the extension check. | Many of those builtins already exist. Rotating .avelocity push is in sv_phys.ts. As in QSS (PR_CanPushRotate), a progs that asks for DP_SV_ROTATINGBMODEL turns it on; otherwise avelocity is ignored, with one warning. The check still answers false, because world.ts doesn't clip rotated brush models. |
+| QSS and FTE | Partial | pr_builtins.ts | PF_checkextension answers as QSS for the names whose builtins src/ has, in the asking VM, with QSS's rerelease and protocol gates and pr_ext_<name> cvars (D10). It still says no to EXT_CSQC, DP_SV_ROTATINGBMODEL and the names whose builtins aren't ported, so mods that gate on those take the fallback. Also: The rotating push is server physics and is already in. This row is the extension check. | Many of those builtins already exist. Rotating .avelocity push is in sv_phys.ts. As in QSS (PR_CanPushRotate), a progs that asks for DP_SV_ROTATINGBMODEL turns it on; otherwise avelocity is ignored, with one warning. The check still answers false, because world.ts doesn't clip rotated brush models. |
 | QSS and FTE | Not ported | pr_cmds.ts | tracebox (#90; QSS pr_ext.c PF_tracebox, FTE PF_traceboxdp), and FTE's PF_svtraceline, which passes its third argument whole to World_Move as MOVE_* bits (3 world only, 4 model meshes, 16 triggers, 32 everything, 64 lag-compensated, 128 entity chain, 256 other only), takes self as the ignore entity in a 3-argument call and mins/maxs in a 6-argument call, and sets trace_endcontents, trace_surfaceflags, trace_dphittexturename and the other DP/FTE trace globals. Also: QSS keeps id's four arguments (SV_Move uses type & 3, plus MOVE_HITALLCONTENTS 1<<9). The trace runs in server world collision. The missing piece is the builtin. | traceline takes id's four arguments (v1, v2, nomonsters, ignore entity) and zeroes NaN vectors, as QuakeSpasm does; nomonsters goes to SV_Move unmasked, whose === tests make 3, or 1 with a higher bit set, a normal trace that hits monsters (FTE: world only). Only id's trace globals are set. No tracebox. |
-| QSS and FTE | Not ported | file builtins | fopen, whichpack, and search_begin. | No file-IO builtins of that set. |
+| QSS and FTE | Not ported | file builtins | whichpack and search_begin. | FRIK_FILE's fopen, fgets, fputs and fclose are in pr_files.ts. |
 | QSS and FTE | Not ported | find builtins | findfloat, findchain, findflags, findradius_list, and copyentity. | findradius still uses .chain. |
 | QSS and FTE | Not ported | bitshift | bitshift. | Not in the builtin set. |
 | QSS and FTE | Partial | cl_csqc.ts | Missing renderscene, setproperty, getentity, getinputstate, runstandardplayerphysics, UpdateView, InputEvent, Parse_Event, Parse_Damage, Parse_Print, particleeffectnum, setattachment, and getentitytoken. Also: renderscene would be the renderer, and input would be the client. The missing calls are the client progs VM. | CSQC is HUD-only: CSQC_Init, DrawHud, DrawScores, Shutdown, plus draw and stat builtins. |
 | QuakeSpasm-Spiked | Not ported | pr_ext.c | multicast, registercvar, forceinfokey, and globalstat. Also: registercvar writes a cvar. The row is the builtin set. | Not in the builtin set. infokey (#80, as QSS) and infokeyf are in pr_cmds.ts. |
-| QuakeSpasm-Spiked | Not ported | pr_ext.c | infoadd, infoget, strncmp, strpad, checkbuiltin, and builtin_find. | Not in the builtin set. |
+| QuakeSpasm-Spiked | Not ported | pr_ext.c | checkbuiltin and builtin_find. | Not in the builtin set. |
 | QuakeSpasm-Spiked | Not ported | menu.c | MenuQC, a third VM (cls.menu_qcvm, m_draw, m_toggle). Also: The client menu under Client stays the C menu. This row is the third progs VM. | No menu_qcvm in src/. |
-| QSS and FTE | Not ported | QSS pr_ext.c, FTE pr_cmds.c | te_gunshot, te_spark, and the other QC temp-entity helpers (QSS registers #405 to 433 as well as FTE). Also: The effects would be temp entities on the client. The gap is the builtin set. | Not in the builtin set. |
+| QSS and FTE | Not ported | QSS pr_ext.c, FTE pr_cmds.c | te_gunshot, te_spark, and the other QC temp-entity helpers (QSS registers #405 to 433 as well as FTE), except te_particlerain and te_particlesnow (#409, #410), which are in. Also: The effects would be temp entities on the client. The gap is the builtin set. | Not in the builtin set. |
 | FTE | Not ported | pr_cmds.c | addprogs and externcall (FTE_MULTIPROGS), isbackbuffered, uri_get, digest_hex, and sleep, fork, and abort. | Not in the builtin set. |
 | FTE | Not ported | pr_cmds.c | PF_lightstyle RGB vector (PEXT_LIGHTSTYLECOL). Also: The renderer applies lightstyles. The missing argument is the builtin. PEXT_LIGHTSTYLECOL is the net flag. | PF_lightstyle is 2-arg. |
 | FTE | Not ported | pr_cmds.ts | String clientstat. PR_CustomStat rejects ev_string. Also: SV_WriteStats is the server send path. This row is the QC stat type. | SV_WriteStats can send strings. Numeric clientstat is ported. |
@@ -441,7 +441,7 @@ Ironwail, and sezero QuakeSpasm passes.
 
 | Engine | Status | Where | Gap | In src/ |
 | --- | --- | --- | --- | --- |
-| QSS and FTE | Not ported | cl_parse.ts | No FTE PEXT handshake, no replacement entity deltas, and no PROTOCOL_VERSION_FTE. Also: CL_FindReader is the client parser. The gap is the protocol handshake. | Protocols are 15, 666, 999, and PROTOCOL_ICARO (1015). CL_FindReader picks the reader. |
+| QSS and FTE | Not ported | cl_parse.ts | No FTE PEXT handshake, no replacement entity deltas, and no PROTOCOL_VERSION_FTE. A serverinfo that names an extension is refused by name. Also: CL_FindReader is the client parser. The gap is the protocol handshake. | Protocols are 15, 666, 999, and PROTOCOL_ICARO (1015). CL_FindReader picks the reader. |
 | QuakeSpasm-Spiked | Not ported | cmd.c, protocol.h | Protocols BJP3 (10002) and DP7 (3504), plus the cmd pext and cmd protocols handshake. Also: The cmd pext handshake is the command buffer. The protocol numbers are this row. | Not in the protocol set. |
 | QuakeSpasm-Spiked | Not ported | cl_nopext | cl_nopext. Also: It would be a client cvar. It disables protocol extensions, so it stays with net. | Not in src/. |
 | FTE | Not ported | protocol extensions | PEXT_CHUNKEDDOWNLOADS, PEXT_SHOWPIC, and PEXT_CUSTOMTEMPEFFECTS / CSQC_Parse_TempEntity. Also: SHOWPIC and custom temp entities would be drawn on the client. The row is the protocol bits. | Not in src/. |
@@ -510,6 +510,7 @@ andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
 | Split | gl_rsurf.c | World surfaces, texture chains, lightmaps, brush models, and water. | `src/render/gl_rsurf.ts, gl_world_meshes.ts, gl_lightmap.ts, gl_brush.ts, gl_water.ts, gl_surf_state.ts, gl_surf_anim.ts, gl_surf_polys.ts, gl_mirrorchain.ts, gl_rmirror.ts, gl_materials.ts` | GLQuake | Also: Collision for this world is Server world.ts. Model load is the Model area. |
 | Split | gl_warp.c | Water warp and R_DrawSkyChain. | `src/render/gl_warp.ts, gl_skychain.ts, gl_water.ts, gl_surf_state.ts, gl_surf_anim.ts, gl_materials.ts` | GLQuake |  |
 | Ported | Skyboxes | Sky_LoadSkyBox. | `src/render/gl_sky.ts` | Ironwail |  |
+| Ported | Skyrooms | The worldspawn `skyroom` key, the `skyroom` command and the server's PVS. Not in WebXR. | `src/render/gl_sky.ts, gl_rmain.ts, gl_skychain.ts, src/core/server/sv_main.ts` | Quakespasm-Spiked |  |
 | Ported | gl_rlight.c | R_AnimateLight, dynamic lights, and lightstyles. | `src/render/gl_rlight.ts` | GLQuake |  |
 | Ported | gl_mesh.c | Alias-model draw. | `src/render/gl_mesh.ts` | GLQuake | Also: Alias load is the Model area. This row is the draw. |
 | Merged | r_sprite.c | Sprite orientations, folded into R_DrawSpriteModel. | `src/render/gl_rmain.ts` | GLQuake |  |
@@ -554,7 +555,7 @@ Ironwail, and sezero QuakeSpasm passes.
 
 | Engine | Status | Where | Gap | In src/ |
 | --- | --- | --- | --- | --- |
-| QuakeSpasm-Spiked | Not ported | r_part_fte.c | effectinfo .cfg particle scripts and r_particledesc. | Particles are classic r_part.ts only. |
+| QuakeSpasm-Spiked | Partial | r_part_fte.c | effectinfo .cfg particle scripts and r_particledesc. Ported: r_part configs named by r_particledesc and the map's particles/map_<name>.cfg, the keys falling and splashing particles use, DarkPlaces rain and snow, DarkPlaces effectinfo.txt (with its particlefont atlas, chains and lights), temp entities drawn by a loaded effect of their name, model trails drawn by the loaded TR_* effects, the particleeffectnum, pointparticles and trailparticles builtins, and entities' .traileffectnum and .emiteffectnum with their map keys. Left: per-model trails, beams, clipped decals and stains, ramps, emitters, and clipping against entities. | `src/core/client/part_script.ts, src/core/client/part_effectinfo.ts, src/render/r_part_script.ts` |
 | FTE | Not ported | client/p_script.c, p_classic.c | svc_particle and QC particle() go through the scripted system (PScript_RunParticleEffect): a loaded config's `pe_<colour>` effect, else pe_size3 (count over 130), pe_size2 (over 20) or pe_default, colour & ~7 with 8 random; count 255 runs pt_explosion. With no config, the defaults of a PSET_CLASSIC build (r_particlesystem "script", r_particledesc "classic"; without PSET_CLASSIC r_particledesc is "") hand everything to p_classic.c Classic_RunParticleEffect, id's NQ maths scaled by r_part_density (1). Per-map `particles/map_<name>.cfg`, r_part, particleeffectnum, pointparticles and trailparticles restyle or add effects. | id's svc_particle and particle(origin, dir, color, count), direction included (cl_parse.ts CL_ParseParticleEffect, r_part.ts R_RunParticleEffect), which matches FTE's classic fallback without r_part_density. No scripted effects: no pe_* or te_* overrides, no particle configs, no svcfte_particle2/3/4. |
 
 ### Already in src/
@@ -642,7 +643,7 @@ searches, December 2026.
 
 | Tree | Status | C file | What that tree does | What src/ does |
 | --- | --- | --- | --- | --- |
-| Ironwail | Not ported | snd_dma.c | snd_filterquality. | Not in snd_dma.ts. Nor are sndspeed, snd_mixspeed, and _snd_mixahead, which tune a mixer the port does not have. |
+| Ironwail | Not ported | snd_dma.c | snd_filterquality. | Not in snd_dma.ts. Nor are sndspeed and snd_mixspeed, which tune a mixer the port does not have; _snd_mixahead is registered, for configs, and does nothing. |
 
 QuakeSpasm-Spiked and FTE. A gap both share is one row tagged QSS and FTE.
 Source: Shpoike/Quakespasm qsrebase and fte-team/fteqw, compared with src/,
@@ -682,7 +683,7 @@ Origin headers. December 2026.
 | `src/platform/browser/vid.ts` | VID_Init, the window, and the GL context. Three.js owns the context. |
 | `src/platform/browser/in_web.ts` | IN_Init, IN_Move, mouse, and joystick. Pointer lock replaces the OS input layer. |
 | `src/core/common/` | COM_Init (`common.ts`), COM_Parse / `ComParser` (`parse.ts`, `parse_state.ts`), `SizeBuf` (`sizebuf.ts`), `MSG_Read*` (`msg.ts`), `MSG_Write*` (`msg_io.ts`), `msg_state.ts`, `CommandArgs` (`com_args_host.ts`, `com_args.ts`, `com_args_state.ts`). |
-| `src/core/pak/` | Virtual filesystem (`PakFileSystem`, binary `.pak` format/validation, lazy disk/Range/Blob readers) + thin `COM_*` facade (`pak.ts`). Search order as Quakespasm-Spiked's `COM_AddGameDirectory`: each game directory's loose files above its own paks, and a game directory needs no pak; over HTTP a directory's loose files come from its `icaro-files.json` listing. |
+| `src/core/pak/` | Virtual filesystem (`PakFileSystem`, binary `.pak` format/validation, lazy disk/Range/Blob readers) + thin `COM_*` facade (`pak.ts`). Search order as Quakespasm-Spiked's `COM_AddGameDirectory`: each game directory's loose files above its own paks, its paks are those in `pak.lst`, `pakN.pak` and every other `*.pak` (`-nowildpaks`), and a game directory needs no pak; over HTTP a directory's loose files come from its `icaro-files.json` listing. |
 | `src/core/common/mathlib.ts` | AngleVectors, BoxOnPlaneSide, and anglemod. |
 | `src/core/common/loc_store.ts`, `loc.ts`, `unicode_translit.ts` | Localization strings (`LocalizationStore` + thin `LOC_*` facade, `UTF8_ToQuake`). |
 | `src/core/common/zone.ts` | Only `Memory_Init` and the no-op `flush` command; the JS heap replaces the C zone, hunk, and cache allocators. |
@@ -800,7 +801,7 @@ searches, December 2026.
 | Tree | Status | C file | What that tree does | What src/ does |
 | --- | --- | --- | --- | --- |
 | Ironwail | Not ported | gl_model.c | Mod_LoadMD3Model, and r_enhancedmodels_priority "md3,md5". | MD5 is ported. MD3 is not, in mod_alias.ts. |
-| QuakeSpasm | Partial | gl_model.c | MOD_FBRIGHTHACK forces flames bright. | progs/boss.mdl is missing from src/games/quake/assets.ts fullLightModels. Also: The brighter draw is the renderer. The missing piece is the model list. QuakeSpasm applies the hack only with gl_overbright_models 0, where gl_rmain.ts keeps id's flame-only rule on purpose. |
+| QuakeSpasm | Ported | gl_model.c | MOD_FBRIGHTHACK forces flames and Chthon bright. | progs/flame.mdl, flame2.mdl and boss.mdl are in src/games/quake/assets.ts fullLightModels; gl_rmain.ts applies it with gl_overbright_models 0. |
 | QuakeSpasm | Partial | gl_model.c | external_textures can disable loose texture lookup. | bsp_external.ts always uses Icaro's external rules. Intentional. |
 
 QuakeSpasm-Spiked and FTE. A gap both share is one row tagged QSS and FTE.
@@ -810,7 +811,7 @@ Ironwail, and sezero QuakeSpasm passes.
 
 | Engine | Status | Where | Gap | In src/ |
 | --- | --- | --- | --- | --- |
-| QSS and FTE | Partial | bsp_bspx.ts, bsp_external.ts | BSPX lumps past RGBLIGHTING: LMSHIFT / LMOFFSET, DECOUPLED_LM, LMSTYLE16, LIGHTING_E5BGR9, LIGHTINGDIR, LIGHTGRID_OCTREE, BRUSHLIST, VERTEXNORMALS / FACENORMALS, and ENVMAP. Also: The renderer would consume the extra lighting. The lumps are ignored at model load. | Those lumps are ignored. RGBLIGHTING is ported. |
+| QSS and FTE | Partial | bsp_bspx.ts, bsp_external.ts, bsp_lightscale.ts | BSPX lumps past RGBLIGHTING, LIGHTING_E5BGR9 and LIGHTGRID_OCTREE: LIGHTINGDIR, BRUSHLIST, VERTEXNORMALS / FACENORMALS, and ENVMAP. Also: The renderer would consume the extra lighting. The lumps are ignored at model load. | Those lumps are ignored. RGBLIGHTING, LIGHTGRID_OCTREE (mod_lightgrid), LMSHIFT / LMOFFSET, DECOUPLED_LM, LMSTYLE16 / LMSTYLE (four styles a face), LIGHTING_E5BGR9 and the HDR .lit (version 0x10001) are ported, the HDR ones clipped to 8-bit lightmaps. |
 | QuakeSpasm-Spiked | Not ported | gl_model.c | MAX_MOD_KNOWN 8192. | src/core/model/model_cache.ts uses 2048, on purpose (QuakeSpasm and Ironwail use 4096). |
 | QuakeSpasm-Spiked | Not ported | gl_model.c | IQM and r_replacemodels. | MD5 is ported. MD3 is already the Ironwail gl_model.c row, so it is not repeated here. |
 | QuakeSpasm-Spiked | Partial | gl_model_upload.ts | gl_load24bit, and _pants and _shirt skin groups. Also: The upload file is under src/render/. The skins belong to model load. | _glow and _luma are ported. |

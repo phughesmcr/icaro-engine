@@ -1,5 +1,5 @@
 // Gamepads: deadzones and rumble.
-import { assert, assertNear } from "../../support/assert.js";
+import { assert, assertEqual, assertNear } from "../../support/assert.js";
 import { makeInputDom, withInputDom } from "../../support/fake_input_dom.js";
 import { host_timing } from "../../../src/core/host/host_state.ts";
 import { keyState } from "../../../src/core/keys/key_state.ts";
@@ -14,6 +14,9 @@ const input = await import("../../../src/platform/browser/in_web.ts");
 const { cl } = await import("../../../src/core/client/client.ts");
 const { YAW } = await import("../../../src/games/quake/quakedef.ts");
 const snd = await import("../../../src/core/sound/snd_dma.ts");
+const { keybindings, keyStringToKeynum } = await import(
+  "../../../src/core/keys/key_tables.ts"
+);
 
 cmd.Cbuf_Init();
 
@@ -527,5 +530,48 @@ Deno.test("a pad without a vibration actuator is left alone", () => {
     });
   } finally {
     pad_rumble.vibrationActuator = actuator;
+  }
+});
+
+Deno.test("while +altmodifier is held a bound pad button sends its _ALT key (Ironwail)", () => {
+  const used = ["LSHOULDER", "ABUTTON", "ABUTTON_ALT", "BBUTTON"].map(
+    (name) => keyStringToKeynum(name),
+  );
+  const [modifier, a, aAlt, b] = used;
+  const saved = used.map((key) => keybindings[key]);
+  const log = [];
+  for (const name of ["plain", "alt", "b"]) {
+    cmd.Cmd_AddCommand("+t_" + name, () => log.push("+" + name));
+    cmd.Cmd_AddCommand("-t_" + name, () => log.push("-" + name));
+  }
+  const press = (index, down) => {
+    pad.buttons[index] = { pressed: down, value: down ? 1 : 0 };
+    log.length = 0;
+    input.IN_Commands();
+    cmd.Cbuf_Execute();
+    return log.join(" ");
+  };
+  try {
+    withPad({}, () => {
+      keybindings[modifier] = "+altmodifier";
+      keybindings[a] = "+t_plain";
+      keybindings[aAlt] = "+t_alt";
+      keybindings[b] = "+t_b";
+
+      press(4, true); // the left shoulder: +altmodifier
+      assertEqual(press(0, true), "+alt", "A sends ABUTTON_ALT");
+      assertEqual(press(1, true), "+b", "no B_ALT bind: BBUTTON");
+      press(1, false);
+
+      // releasing the modifier first still releases the key that went down
+      press(4, false);
+      assertEqual(press(0, false), "-alt", "ABUTTON_ALT released");
+
+      assertEqual(press(0, true), "+plain", "A alone");
+      press(0, false);
+    });
+  } finally {
+    input.IN_ClearAllStates();
+    used.forEach((key, i) => keybindings[key] = saved[i]);
   }
 });

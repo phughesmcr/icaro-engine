@@ -378,7 +378,11 @@ Deno.test("slist drives slistInProgress and hostCacheCount, then resets the flag
     );
     assertEqual(net_state.hostCacheCount > 0, true, "driver 1 found a host");
     const out = printed.join("");
-    assertEqual(out.includes("remote e1m1 2/8\n"), true, "PrintSlist row");
+    assertEqual(
+      out.includes("remote          e1m1             2/ 8\n"),
+      true,
+      "PrintSlist row",
+    );
     assertEqual(out.includes("== end list =="), true, "trailer");
     assertEqual(net_state.slistSilent, false, "slistSilent reset");
     assertEqual(net_state.slistLocal, true, "slistLocal reset");
@@ -484,5 +488,48 @@ Deno.test("NET_Shutdown closes the open sockets, newest first", () => {
     });
   } finally {
     restoreSockets();
+  }
+});
+
+Deno.test("NET_SetLocalDriver puts a driver in loopback's place for NET_Init and the local-socket checks", () => {
+  const saved = net.net_drivers[0];
+  const ours = { address: "page" };
+  const local = {
+    name: "MessagePort",
+    initialized: false,
+    side: "client",
+    Init: () => true,
+    Listen: () => {},
+    SearchForHosts: () => {},
+    Connect: () => null,
+    CheckNewConnections: () => null,
+    QGetMessage: () => 0,
+    QSendMessage: () => 1,
+    SendUnreliableMessage: () => 1,
+    CanSendMessage: () => true,
+    CanSendUnreliableMessage: () => true,
+    Close: () => {},
+    Shutdown: () => {},
+    isConnection: (sock) => sock === ours,
+  };
+  try {
+    netMain.NET_SetLocalDriver(local);
+    netMain.NET_Init();
+    assertEqual(net.net_drivers[0] === local, true, "driver 0");
+    assertEqual(local.initialized, true, "initialized");
+    assertEqual(netMain.NET_IsLocalClientSocket(ours), true, "client end");
+    assertEqual(netMain.NET_IsLocalServerSocket(ours), false, "not a server");
+    assertEqual(netMain.NET_IsLocalClientSocket({}), false, "another socket");
+    local.side = "server";
+    assertEqual(netMain.NET_IsLocalServerSocket(ours), true, "server end");
+    assertEqual(netMain.NET_IsLocalClientSocket(ours), false, "not a client");
+
+    netMain.NET_SetLocalDriver(null);
+    netMain.NET_Init();
+    assertEqual(net.net_drivers[0].name, "Loopback", "loopback back");
+    assertEqual(netMain.NET_IsLocalClientSocket(ours), false, "loopback's");
+  } finally {
+    netMain.NET_SetLocalDriver(null);
+    net.net_drivers[0] = saved;
   }
 });

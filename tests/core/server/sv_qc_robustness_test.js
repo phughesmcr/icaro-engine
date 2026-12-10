@@ -577,16 +577,16 @@ Deno.test("map and QuakeC errors that Ironwail made recoverable use Host_Error",
   withSavedServer(() => {
     sv.active = false; // no server to shut down
     expectHostError(
-      () => SV_StartSound(null, 0, "x.wav", 300, 1),
-      "SV_StartSound: volume = 300",
+      () => SV_StartSound(null, 0, "x.wav", -1, 1),
+      "SV_StartSound: volume = -1",
     );
     expectHostError(
       () => SV_StartSound(null, 0, "x.wav", 255, 5),
       "SV_StartSound: attenuation = 5",
     );
     expectHostError(
-      () => SV_StartSound(null, 8, "x.wav", 255, 1),
-      "SV_StartSound: channel = 8",
+      () => SV_StartSound(null, 256, "x.wav", 255, 1),
+      "SV_StartSound: channel = 256",
     );
   });
 });

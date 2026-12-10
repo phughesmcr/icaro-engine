@@ -16,7 +16,7 @@ export const cl_rollspeed = new cvar_t(
 export const cl_rollangle = new cvar_t(
   "cl_rollangle",
   "2.0",
-  false,
+  true,
   false,
   URL_SAFE,
 );
