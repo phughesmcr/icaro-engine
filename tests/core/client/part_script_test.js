@@ -1,3 +1,4 @@
+import { addFakePack, makeWav, withSound } from "../../support/fake_audio.js";
 import { assert, assertEqual, assertNear } from "../../support/assert.js";
 import {
   particles,
@@ -53,10 +54,6 @@ r_part weather.rainsplash
   die 0.4
   scale 50
   gravity 800
-}
-r_part +te_rain
-{
-  count 99
 }
 `;
 
@@ -225,6 +222,186 @@ Deno.test("r_part_maxparticles sizes the pool, and a change empties it", () => {
   } finally {
     r_part_maxparticles.value = saved;
   }
+});
+
+/** `fn` with `config` loaded as test.cfg over an empty world */
+function withEffects(config, fn) {
+  const world = floorWorld();
+  withConfig(world, () => {
+    particles.count = 0;
+    PScript_ParseParticleEffectFile("test", config);
+    fn(world, (name, count, at = [0, 0, 100]) =>
+      PScript_RunEffect(
+        world,
+        name,
+        new Float32Array(at),
+        null,
+        count,
+        1,
+      ));
+  });
+}
+
+const typeNames = () =>
+  Array.from({ length: particles.count }, (_, n) => particles.type[n].name)
+    .sort().join();
+
+Deno.test("+name adds a type to an effect, and redefining the name drops it", () => {
+  withEffects(
+    `
+r_part puff
+{
+  count 1
+  die 1
+}
+r_part +puff
+{
+  count 2
+  die 1
+}
+r_part +puff
+{
+  count 1
+  die 1
+}
+`,
+    (_world, run) => {
+      run("puff", 1);
+      assertEqual(typeNames(), "+0puff,+0puff,+1puff,puff");
+      particles.count = 0;
+      PScript_ParseParticleEffectFile("test", "r_part puff\n{\ncount 1\n}\n");
+      run("puff", 1);
+      assertEqual(typeNames(), "puff");
+    },
+  );
+});
+
+Deno.test("spawnmode uniformcircle spaces its particles evenly", () => {
+  withEffects(
+    `
+r_part ring
+{
+  count 4
+  die 1
+  spawnmode uniformcircle
+  spawnorg 10
+}
+`,
+    (_world, run) => {
+      run("ring", 1);
+      const at = Array.from(
+        { length: particles.count },
+        (_, n) =>
+          [0, 1].map((j) => Math.round(particles.org[n * 3 + j]) + 0).join(" "),
+      );
+      assertEqual(at.join(), "10 0,0 10,-10 0,0 -10");
+    },
+  );
+});
+
+Deno.test("a type's particles emit its emit type, every interval or along each move", () => {
+  withEffects(
+    `
+r_part spark
+{
+  count 1
+  die 10
+  velbias 100 0 0
+  emit smoke
+  emitinterval 0.5
+  emitstart 0.25
+}
+r_part rocket
+{
+  count 1
+  die 10
+  velbias 100 0 0
+  emit line
+  emitinterval -1
+}
+r_part smoke
+{
+  count 1
+  die 10
+}
+r_part line
+{
+  step 5
+  die 10
+}
+r_part flash
+{
+  count 1
+  die 0
+  emit smoke
+}
+`,
+    (world, run) => {
+      const smoke = () => typeNames().split("smoke").length - 1;
+      run("spark", 1);
+      PScript_UpdateParticles(world, 0.2, 1.2);
+      assertEqual(smoke(), 0, "not before emitstart");
+      PScript_UpdateParticles(world, 0.1, 1.3);
+      assertEqual(smoke(), 1);
+      PScript_UpdateParticles(world, 0.4, 1.7);
+      assertEqual(smoke(), 1, "not within the interval");
+      PScript_UpdateParticles(world, 0.2, 1.9);
+      assertEqual(smoke(), 2);
+
+      particles.count = 0;
+      run("rocket", 1);
+      PScript_UpdateParticles(world, 0.2, 1.2);
+      assertEqual(particles.count, 5, "a particle each 5 units of 20");
+
+      particles.count = 0;
+      run("flash", 1);
+      PScript_UpdateParticles(world, 0.1, 1.1);
+      assertEqual(typeNames(), "smoke", "a one-frame type emits as it goes");
+    },
+  );
+});
+
+Deno.test("a type with sounds plays one at each spawn, as its volume and weight say", () => {
+  addFakePack([{ name: "sound/fx/pop.wav", data: makeWav(400) }]);
+  withSound((ctx) => {
+    withEffects(
+      `
+r_part pop
+{
+  count 1
+  die 1
+  sound fx/pop.wav vol=0.5 attn=none
+}
+r_part mute
+{
+  count 1
+  die 1
+  sound fx/pop.wav weight=0
+  sound fx/pop.wav vol=0 weight=1000000
+}
+r_part quirk
+{
+  count 1
+  die 1
+  sound fx/pop.wav 1 0
+}
+`,
+      (_world, run) => {
+        run("mute", 1);
+        assertEqual(ctx.playing.length, 0, "the heavy pick has no volume");
+        run("pop", 1);
+        assertEqual(ctx.playing.length, 1);
+        const { left, right } = ctx.playing[0].ears;
+        assertEqual(
+          left.toFixed(1) + " " + right.toFixed(1),
+          "0.5 0.5",
+          "half volume, however far off",
+        );
+        run("quirk", 1);
+        assertEqual(ctx.playing.length, 2, "positional, zeros as defaults");
+      },
+    );
+  });
 });
 
 Deno.test("DarkPlaces blood that hits the world stays as a decal", () => {

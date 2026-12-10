@@ -15,6 +15,18 @@ export type ParticleBlend = "alpha" | "add" | "invmod";
  */
 export type RampMode = "none" | "nearest" | "lerp" | "delta";
 
+/**
+ * One of the sounds a type picks from when it spawns
+ * @see Quakespasm-Spiked Quake/r_part_fte.c partsounds_t
+ */
+export interface ParticleSound {
+  name: string;
+  volume: number;
+  attenuation: number;
+  /** its share of the pick */
+  weight: number;
+}
+
 /** Numbers a ramp step takes in `ParticleType.ramp`: r, g, b, alpha, scale */
 export const RAMP_STRIDE = 5;
 
@@ -70,8 +82,10 @@ export class ParticleType {
   randomVelAdd = 0;
   orgAdd = 0;
   randomOrgAdd = 0;
-  /** 0 box, 1 circle, 2 ball */
+  /** 0 box, 1 circle, 2 ball, 3 spaced evenly round a circle */
   spawnMode = 0;
+  /** turns mode 3's circle by this many times, unless 0 */
+  spawnParam1 = 0;
   spawnVel = 0;
   spawnVelVert = 0;
   areaSpread = 0;
@@ -88,6 +102,13 @@ export class ParticleType {
   /** the type this one turns into where it hits the world, or itself */
   clipType: string | null = null;
   notUnderwater = false;
+  /** the type each particle emits as it goes, by key */
+  emit: string | null = null;
+  /** seconds between its bursts; below 0, a trail along each move */
+  emitTime = 0;
+  emitRand = 0;
+  /** seconds from the spawn to the first burst */
+  emitStart = 0;
   /** spawns only in water, slime or lava */
   underwaterOnly = false;
   /** added to rgb, by one random for all three channels */
@@ -101,6 +122,8 @@ export class ParticleType {
   spinStartRand = 2 * Math.PI;
   spin = 0;
   spinRand = 0;
+  /** one of them plays at each spawn */
+  readonly sounds: ParticleSound[] = [];
   /** a dynamic light at each spawn, none while the radius is 0 */
   lightRadius = 0;
   lightDecay = 0;

@@ -13,6 +13,7 @@
  * Unknown keys are ignored.
  */
 
+import { sPrecacheSound, sStartSound } from "../sound/snd_dma.ts";
 import {
   COM_EnsureFile,
   COM_FileExists,
@@ -22,7 +23,7 @@ import { comParse } from "../common/common.ts";
 import { createParseState } from "../common/parse_state.ts";
 import { conDPrintf, conPrintf } from "../common/con_print.ts";
 import { Cvar } from "../console/cvar.ts";
-import { applyRamp, ParticleType } from "./part_type.ts";
+import { applyRamp, type ParticleSound, ParticleType } from "./part_type.ts";
 import {
   PScript_ImportEffectInfo,
   PScript_ParseParticleFont,
@@ -203,6 +204,53 @@ function setVec3(out: Float32Array, args: string[]): void {
   for (let i = 0; i < 3; i++) out[i] = Number(args[i] ?? 0) || 0;
 }
 
+/** The `spawnmode`s drawn apart from the box, in `spawnMode`'s order from 1 */
+const SPAWN_MODES = ["circle", "ball", "uniformcircle"];
+
+/**
+ * `sound name [volume attenuation pitch delay weight]`, or `name=value` for
+ * any of them; pitch and delay are read and unused, as in QSS
+ * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_ParseParticleEffectFile
+ */
+function addSound(t: ParticleType, args: string[]): void {
+  const sound = {
+    name: args[0] ?? "",
+    volume: 1,
+    attenuation: 1,
+    weight: 0,
+  };
+  // C: positional when the second argument is a whole number or missing
+  if (/^\s*(?:[-+]?(?:0x[\da-f]+|\d+))?\s*$/i.test(args[1] ?? "")) {
+    sound.volume = Number(args[1]) || 1;
+    sound.attenuation = Number(args[2]) || 1;
+    sound.weight = Number(args[5]) || 0;
+  } else {
+    for (const arg of args.slice(1)) {
+      const at = arg.indexOf("=");
+      const key = arg.slice(0, at).toLowerCase();
+      const value = arg.slice(at + 1);
+      if (key === "vol" || key === "volume") {
+        sound.volume = Number(value) || 0;
+      } else if (
+        key === "attn" || key === "atten" || key === "attenuation"
+      ) {
+        sound.attenuation = value === "none" ?
+          0 :
+          value === "normal" ?
+          1 :
+          Number(value) || 0;
+      } else if (key === "weight") {
+        sound.weight = Number(value) || 0;
+      } else if (key !== "pitch" && key !== "delay") {
+        conPrintf("Bad named argument: " + arg + "\n");
+      }
+    }
+  }
+  sound.weight ||= 1;
+  if (sound.name !== "") sPrecacheSound(sound.name);
+  t.sounds.push(sound);
+}
+
 function parseKey(t: ParticleType, key: string, args: string[]): void {
   const n = args.length;
   const a = Number(args[0] ?? 0) || 0;
@@ -214,7 +262,7 @@ function parseKey(t: ParticleType, key: string, args: string[]): void {
       t.decal = args[0] === "decal" || args[0] === "cdecal";
       t.flat = args[0] === "udecal";
       break;
-    case "clippeddecal": // its surface flags' mask and match are ignored
+    case "clippeddecal": // QSS compiles out its mask and match test
       t.decal = true;
       break;
     case "isbeam": // deprecated by QSS for "type beam"
@@ -322,7 +370,26 @@ function parseKey(t: ParticleType, key: string, args: string[]): void {
       t.randomOrgAdd = n > 1 ? b - a : 0;
       break;
     case "spawnmode":
-      t.spawnMode = args[0] === "circle" ? 1 : args[0] === "ball" ? 2 : 0;
+      t.spawnMode = SPAWN_MODES.indexOf(args[0] ?? "") + 1;
+      if (n > 1) t.spawnParam1 = b;
+      break;
+    case "sound":
+      addSound(t, args);
+      break;
+    case "spawnparam1":
+      t.spawnParam1 = a;
+      break;
+    case "emit":
+      t.emit = typeKey(t.config, args[0] ?? "");
+      break;
+    case "emitinterval":
+      t.emitTime = a;
+      break;
+    case "emitintervalrand":
+      t.emitRand = a;
+      break;
+    case "emitstart":
+      t.emitStart = a;
       break;
     case "spawnorg":
       t.areaSpread = a;
@@ -413,8 +480,32 @@ function finishType(t: ParticleType): void {
 }
 
 /**
- * Adds the `r_part` blocks of one config file. A name already defined by this
- * config is replaced; `+name` (a chain of effects) is not ported.
+ * The type a block defines, replacing any of its name and chain. `+name` adds
+ * to the end of `name`'s chain, so that the effect spawns both.
+ * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_ParseParticleEffectFile
+ */
+function defineType(config: string, name: string): ParticleType {
+  const chained = name.startsWith("+");
+  const key = typeKey(config, chained ? name.slice(1) : name);
+  const dot = key.indexOf(".");
+  const space = key.slice(0, dot), base = key.slice(dot + 1);
+  let tail = chained ? types.get(key) : undefined;
+  let links = 0;
+  while (tail !== undefined && tail.next !== null) {
+    tail = tail.next;
+    links++;
+  }
+  const t = new ParticleType(
+    space,
+    tail === undefined ? base : `+${links}${base}`,
+  );
+  types.set(t.key, t);
+  if (tail !== undefined) tail.next = t;
+  return t;
+}
+
+/**
+ * Adds the `r_part` blocks of one config file.
  * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_ParseParticleEffectFile
  */
 export function PScript_ParseParticleEffectFile(
@@ -438,10 +529,7 @@ export function PScript_ParseParticleEffectFile(
     if (first === "{") {
       depth++;
       if (depth === 1 && pending !== null) {
-        const key = typeKey(config, pending);
-        const dot = key.indexOf(".");
-        type = new ParticleType(key.slice(0, dot), key.slice(dot + 1));
-        types.set(key, type);
+        type = defineType(config, pending);
       }
       pending = null;
     } else if (first === "}") {
@@ -453,8 +541,7 @@ export function PScript_ParseParticleEffectFile(
     } else if (depth === 1 && type !== null) {
       parseKey(type, first.toLowerCase(), tokens.slice(1));
     } else if (depth === 0) {
-      const block = first === "r_part" && tokens.length === 2 &&
-        !tokens[1].startsWith("+");
+      const block = first === "r_part" && tokens.length === 2;
       pending = block ? tokens[1] : null;
       if (first === "r_effect" || first === "r_trail") {
         associateEffect(first, tokens.slice(1));
@@ -588,6 +675,10 @@ export const particles = {
   beamDir: new Float32Array(0),
   /** how far along its chain, which `angle` turns into a texture's s */
   beamS: new Float32Array(0),
+  /** when its type's `emit` is next due */
+  nextEmit: new Float64Array(0),
+  /** the state of the trail it emits, kept by the slot for the next one */
+  emitTrail: [] as (TrailState | null)[],
   org: new Float32Array(0),
   vel: new Float32Array(0),
   /** where the last clip trace ended */
@@ -620,6 +711,8 @@ function sizePool(): void {
   p.beamPrev = new Int32Array(size);
   p.beamDir = new Float32Array(size * 3);
   p.beamS = new Float32Array(size);
+  p.nextEmit = new Float64Array(size);
+  p.emitTrail = new Array<TrailState | null>(size).fill(null);
   p.org = new Float32Array(size * 3);
   p.vel = new Float32Array(size * 3);
   p.oldOrg = new Float32Array(size * 3);
@@ -639,6 +732,7 @@ function sizePool(): void {
 export function PScript_ClearParticles(): void {
   particles.count = 0;
   particles.type.fill(null);
+  particles.emitTrail.fill(null);
   trails.clear();
   emitters.clear();
   PScript_ClearDecals();
@@ -790,7 +884,7 @@ function runEffect(
       const wet = inFluid(world, org);
       if (wet ? t.notUnderwater : t.underwaterOnly) continue;
     }
-    if (t.lightRadius > 0) spawnLight(org, t, time, 0);
+    effectSpawned(org, t, time, 0);
     if (t.decal) spawnDecal(org, dir, t, time);
     else if (!(t.beam && r_part_beams.value <= 0)) {
       spawn(org, dir, count, t, palette < 0 ? t.colorIndex : palette, time);
@@ -798,7 +892,43 @@ function runEffect(
   }
 }
 
-/** @see Quakespasm-Spiked Quake/r_part_fte.c PScript_EffectSpawned */
+/**
+ * What a type does at each spawn besides its particles: a light and a sound
+ * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_EffectSpawned
+ */
+function effectSpawned(
+  org: Float32Array,
+  t: ParticleType,
+  time: number,
+  key: number,
+): void {
+  if (t.lightRadius > 0) spawnLight(org, t, time, key);
+  if (t.sounds.length > 0) playSound(org, t.sounds);
+}
+
+/** One of `sounds`, picked by weight */
+function playSound(org: Float32Array, sounds: ParticleSound[]): void {
+  let total = 0;
+  for (let i = 0; i < sounds.length; i++) total += sounds[i].weight;
+  let pick = Math.random() * total;
+  for (let i = 0; i < sounds.length; i++) {
+    const s = sounds[i];
+    pick -= s.weight;
+    if (pick > 0) continue;
+    if (s.name !== "" && s.volume > 0) {
+      sStartSound(
+        0,
+        0,
+        sPrecacheSound(s.name),
+        org,
+        s.volume,
+        s.attenuation,
+      );
+    }
+    return;
+  }
+}
+
 /** `key` is the entity's, so that its trail keeps to one light; else 0 */
 function spawnLight(
   org: Float32Array,
@@ -813,6 +943,14 @@ function spawnLight(
   light.die = time + t.lightTime;
   light.decay = t.lightDecay;
   light.color.set(t.lightColor);
+}
+
+/** The angle between `count` particles of mode 3, or null for other modes */
+function circleStep(t: ParticleType, count: number): number | null {
+  if (t.spawnMode !== 3) return null;
+  const gaps = t.beam ? count - 1 : count;
+  const step = gaps < 1 ? 0 : 2 * Math.PI / gaps;
+  return t.spawnParam1 !== 0 ? step * t.spawnParam1 : step;
 }
 
 /** One type's particles */
@@ -863,6 +1001,7 @@ function spawnOne(
   t: ParticleType,
   colorIndex: number,
   time: number,
+  angle: number | null = null,
 ): void {
   const p = particles;
   const n = p.count++;
@@ -874,7 +1013,11 @@ function spawnOne(
   tailOf[n] = null;
 
   let sx = 0, sy = 0, sz = 0;
-  if (t.spawnMode === 0) {
+  if (angle !== null) {
+    sx = Math.cos(angle);
+    sy = Math.sin(angle);
+  } else if (t.spawnMode === 0 || t.spawnMode === 3) {
+    // QSS's trails have no even circle: they fill the box
     sx = crandom();
     sy = crandom();
     sz = crandom();
@@ -921,6 +1064,7 @@ function spawnOne(
 
   const age = t.randDie * Math.random();
   p.die[n] = time + t.die - age;
+  p.nextEmit[n] = time + t.emitStart - age;
   p.scale[n] = t.scale + t.scaleRand * Math.random();
   p.angle[n] = t.spinStart + t.spinStartRand * Math.random();
   p.spin[n] = t.spin + t.spinRand * Math.random();
@@ -965,8 +1109,10 @@ function spawn(
 
   setFrame(dir, dirLength);
   const p = particles;
+  const step = circleStep(t, pcount);
   for (let i = 0; i < pcount && p.count < p.capacity; i++) {
-    spawnOne(org, velScale, t, colorIndex, time);
+    const angle = step === null ? null : step * i;
+    spawnOne(org, velScale, t, colorIndex, time, angle);
     if (t.beam) {
       p.beamS[p.count - 1] = i;
       if (i > 0) linkBeam(p.count - 2, p.count - 1);
@@ -1134,7 +1280,7 @@ export function PScript_Emit(
       wet ??= inFluid(loadedWorld, org);
       if (wet ? t.notUnderwater : t.underwaterOnly) continue;
     }
-    if (t.lightRadius > 0) spawnLight(org, t, time, key);
+    effectSpawned(org, t, time, key);
     if (t.decal) {
       spawnDecal(org, dir, t, time);
       continue;
@@ -1144,9 +1290,11 @@ export function PScript_Emit(
       frametime * (t.count + t.countRand * Math.random()) + (owed[i] ?? 0);
     setFrame(dir, dirLength);
     const p = particles;
+    const step = circleStep(t, count);
     let n = 0;
     for (; n < count && p.count < p.capacity; n++) {
-      spawnOne(org, dirLength, t, t.colorIndex, time);
+      const angle = step === null ? null : step * n;
+      spawnOne(org, dirLength, t, t.colorIndex, time, angle);
       if (t.beam) {
         p.beamS[p.count - 1] = n;
         if (n > 0) linkBeam(p.count - 2, p.count - 1);
@@ -1191,9 +1339,23 @@ export function PScript_Trail(
   // afresh. QSS joins it to the old one's end, across the map.
   if (time - state.at > frametime + 0.001) {
     for (let i = 0; i < state.tail.length; i++) setTail(state, i, -1);
-    state.dist.length = 0;
+    state.dist.fill(0);
   }
   state.at = time;
+  drawTrail(head, state, start, end, frametime, time, lightKey);
+  return true;
+}
+
+/** `head`'s chain from `start` to `end`, going on from where `state` left off */
+function drawTrail(
+  head: ParticleType,
+  state: TrailState,
+  start: Float32Array,
+  end: Float32Array,
+  frametime: number,
+  time: number,
+  lightKey: number,
+): void {
   const owed = state.owed;
   const p = particles;
   for (let j = 0; j < 3; j++) _trailDir[j] = end[j] - start[j];
@@ -1215,7 +1377,7 @@ export function PScript_Trail(
       wet ??= inFluid(loadedWorld, start);
       if (wet ? t.notUnderwater : t.underwaterOnly) continue;
     }
-    if (t.lightRadius > 0) spawnLight(start, t, time, lightKey);
+    effectSpawned(start, t, time, lightKey);
     if (t.decal || (t.beam && r_part_beams.value <= 0)) continue;
 
     let count = 0;
@@ -1254,7 +1416,13 @@ export function PScript_Trail(
       setTail(state, i, t.die > 0 ? tail : -1);
     }
   }
-  return true;
+}
+
+/** Forgets a trail's beam and what it owes, for the next to use its state */
+function resetTrail(state: TrailState): void {
+  for (let i = 0; i < state.tail.length; i++) setTail(state, i, -1);
+  state.owed.fill(0);
+  state.dist.fill(0);
 }
 
 /** `palette`: the type is not this colour's own, so the caller's colours it */
@@ -1318,6 +1486,8 @@ function remove(n: number): void {
   if (after >= 0) p.beamPrev[after] = -1;
   const ended = tailOf[n];
   if (ended !== null) ended.tail[tailSlot[n]] = -1;
+  const emitted = p.emitTrail[n];
+  if (emitted !== null) resetTrail(emitted);
   if (n !== last) {
     const o = n * 3, lo = last * 3;
     for (let j = 0; j < 3; j++) {
@@ -1337,6 +1507,9 @@ function remove(n: number): void {
     if (p.beamPrev[last] >= 0) linkBeam(p.beamPrev[last], n);
     for (let j = 0; j < 3; j++) p.beamDir[o + j] = p.beamDir[lo + j];
     p.beamS[n] = p.beamS[last];
+    p.nextEmit[n] = p.nextEmit[last];
+    p.emitTrail[n] = p.emitTrail[last];
+    p.emitTrail[last] = emitted;
     tailOf[n] = tailOf[last];
     tailSlot[n] = tailSlot[last];
     const moved = tailOf[n];
@@ -1442,6 +1615,53 @@ function traceBrushes(world: model_t): boolean {
   return frac < 1;
 }
 
+const _emitFrom = new Float32Array(3);
+const _emitAt = new Float32Array(3);
+const _emitVel = new Float32Array(3);
+
+/** One of `head` where particle `n` is, going its way */
+function emitBurst(
+  n: number,
+  head: ParticleType | undefined,
+  time: number,
+): void {
+  if (head === undefined) return;
+  for (let j = 0; j < 3; j++) {
+    _emitAt[j] = particles.org[n * 3 + j];
+    _emitVel[j] = particles.vel[n * 3 + j];
+  }
+  runEffect(_emitAt, _emitVel, 1, head, -1, time);
+}
+
+/**
+ * What particle `n` emits as it moves from `_emitFrom`: a trail over the
+ * move, or a burst every so often
+ * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_DrawParticleTypes
+ */
+function emitFrom(
+  n: number,
+  t: ParticleType,
+  frametime: number,
+  time: number,
+): void {
+  const head = types.get(t.emit!);
+  if (head === undefined) return;
+  const p = particles;
+  if (t.emitTime < 0) {
+    for (let j = 0; j < 3; j++) _emitAt[j] = p.org[n * 3 + j];
+    const state = p.emitTrail[n] ??= {
+      owed: [],
+      tail: [],
+      dist: [],
+      at: time,
+    };
+    drawTrail(head, state, _emitFrom, _emitAt, frametime, time, 0);
+  } else if (p.nextEmit[n] < time) {
+    p.nextEmit[n] = time + t.emitTime + Math.random() * t.emitRand;
+    emitBurst(n, head, time);
+  }
+}
+
 /**
  * Moves the particles on by `frametime`, and bounces or splashes those whose
  * type clips against the world and its brush entities.
@@ -1469,10 +1689,18 @@ export function PScript_UpdateParticles(
     const t = p.type[n]!;
     const o = n * 3;
     if (p.die[n] < time) {
+      // a type that lives one frame gets no update to emit in
+      if (t.die === 0 && t.emit !== null && t.emitStart <= 0) {
+        emitBurst(n, types.get(t.emit), time);
+      }
       remove(n);
       continue;
     }
 
+    const emits = t.emit !== null && t.die !== 0;
+    if (emits) {
+      for (let j = 0; j < 3; j++) _emitFrom[j] = p.org[o + j];
+    }
     p.org[o] += p.vel[o] * frametime;
     p.org[o + 1] += p.vel[o + 1] * frametime;
     p.org[o + 2] += p.vel[o + 2] * frametime;
@@ -1492,6 +1720,7 @@ export function PScript_UpdateParticles(
       p.scale[n] += t.scaleDelta * frametime;
     }
     p.angle[n] += p.spin[n] * frametime;
+    if (emits) emitFrom(n, t, frametime, time);
 
     if (world === null) continue;
     // effectinfo's is only checked at the spawn, as QSS checks it
