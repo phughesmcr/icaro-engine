@@ -434,94 +434,6 @@ Deno.test("CLR stall: a lost connection clears the notice for the retry", async 
   r.CLR_Cancel();
 });
 
-Deno.test("a rejoin after a map download connects at once and retries", async () => {
-  const env = makeEnv({ results: [false, true] });
-  const rejoin = r.CLR_PrepareRejoin("rtc:ABCD");
-  assertEqual(env.timers.length, 0, "nothing until the map is here");
-  rejoin();
-
-  assertEqual(await env.fire(), 0, "no delay before the first attempt");
-  assertEqual(r.CLR_Phase(), "waiting", "retry scheduled");
-  assertEqual(await env.fire(), 2000, "backoff");
-  assertEqual(env.connects.join(), "rtc:ABCD,rtc:ABCD", "same room");
-  assertEqual(r.CLR_Phase(), "idle", "connected");
-  assertEqual(env.giveUps.length, 0, "no give up");
-});
-
-Deno.test("a rejoin gives up after the maximum, saying it was a rejoin", async () => {
-  const env = makeEnv();
-  r.CLR_PrepareRejoin("rtc:ABCD")();
-  for (let i = 0; i < r.CLR_MAX_ATTEMPTS; i++) await env.fire();
-
-  assertEqual(env.connects.length, r.CLR_MAX_ATTEMPTS, "attempts");
-  assertEqual(
-    env.giveUps.join(),
-    "Downloaded the map, but could not rejoin the server",
-    "reason",
-  );
-  assertEqual(env.timers.length, 0, "no timer left");
-
-  // A later lost connection has its own reason
-  r.CLR_Connected("rtc:ABCD");
-  r.CLR_ConnectionLost();
-  for (let i = 0; i < r.CLR_MAX_ATTEMPTS; i++) await env.fire();
-  assertEqual(
-    env.giveUps[1],
-    "Lost connection to the server and could not reconnect",
-    "lost reason",
-  );
-});
-
-Deno.test("a rejoin starts with a full set of attempts", async () => {
-  const env = makeEnv({ results: [true] });
-  r.CLR_Connected("rtc:ABCD");
-  r.CLR_ConnectionLost();
-  await env.fire();
-  assertEqual(r.CLR_Attempts(), 1, "one used");
-
-  r.CLR_Cancel(); // the disconnect for the download
-  r.CLR_PrepareRejoin("rtc:ABCD")();
-  assertEqual(r.CLR_Attempts(), 0, "fresh");
-});
-
-Deno.test("a disconnect or new connect during the download drops the rejoin", () => {
-  const env = makeEnv();
-  const cancelled = r.CLR_PrepareRejoin("rtc:ABCD");
-  r.CLR_Cancel();
-  cancelled();
-  assertEqual(env.timers.length, 0, "after disconnect");
-  assertEqual(r.CLR_HasSession(), false, "no session");
-
-  // A connect elsewhere that succeeded, then was cancelled or not
-  const replaced = r.CLR_PrepareRejoin("rtc:ABCD");
-  r.CLR_Cancel(); // CL_EstablishConnection
-  r.CLR_Connected("wss://host/mp");
-  replaced();
-  assertEqual(env.timers.length, 0, "the new connection is left alone");
-});
-
-Deno.test("no rejoin into a local game or demo, or to a local address", () => {
-  const env = makeEnv();
-  const rejoin = r.CLR_PrepareRejoin("rtc:ABCD");
-  env.allowed = false;
-  rejoin();
-  assertEqual(env.timers.length, 0, "nothing scheduled");
-  assertEqual(r.CLR_PrepareRejoin("local"), null, "local");
-});
-
-Deno.test("a rejoin in a hidden page waits until it is shown", async () => {
-  const env = makeEnv({ results: [true] });
-  env.hidden = true;
-  r.CLR_PrepareRejoin("rtc:ABCD")();
-  await env.fire();
-  assertEqual(env.connects.length, 0, "waits");
-
-  env.hidden = false;
-  r.CLR_OnWake();
-  await Promise.resolve();
-  assertEqual(env.connects.length, 1, "connects when shown");
-});
-
 // A disconnect while a reconnect's connect is in flight (cl_reconnect.ts): the
 // socket that arrives afterwards is closed, not adopted. Runs the real
 // CL_EstablishConnection (cl_main.ts) over a WebSocket driver whose Connect
@@ -602,9 +514,10 @@ async function withPendingDriver(body) {
   }
 }
 
-/** Starts a rejoin and leaves its connect in flight. */
+/** Starts a reconnect and leaves its connect in flight. */
 async function startRetry(env) {
-  r.CLR_PrepareRejoin(HOST)();
+  r.CLR_Connected(HOST);
+  r.CLR_ConnectionLost();
   await env.fire();
   assertEqual(env.connects.length, 1, "retry connecting");
   assertEqual(r.CLR_Phase(), "connecting", "phase");
@@ -622,7 +535,7 @@ async function assertCancelled(env, sock) {
   assertEqual(env.timers.size, 0, "no retry scheduled");
 }
 
-Deno.test("rejoin: the disconnect command cancels the connect in flight", async () => {
+Deno.test("reconnect: the disconnect command cancels the connect in flight", async () => {
   await withPendingDriver(async (env) => {
     await startRetry(env);
     const sock = env.socket();
@@ -632,7 +545,7 @@ Deno.test("rejoin: the disconnect command cancels the connect in flight", async 
 });
 
 // playdemo, map, load, demos and stopdemo disconnect without connecting
-Deno.test("rejoin: any other disconnect cancels the connect in flight", async () => {
+Deno.test("reconnect: any other disconnect cancels the connect in flight", async () => {
   await withPendingDriver(async (env) => {
     await startRetry(env);
     const sock = env.socket();
@@ -641,7 +554,7 @@ Deno.test("rejoin: any other disconnect cancels the connect in flight", async ()
   });
 });
 
-Deno.test("rejoin: a failure after the disconnect shows nothing", async () => {
+Deno.test("reconnect: a failure after the disconnect shows nothing", async () => {
   await withPendingDriver(async (env) => {
     const connected = CL_EstablishConnection(HOST); // the player's own
     CL_Disconnect_f();
@@ -652,7 +565,7 @@ Deno.test("rejoin: a failure after the disconnect shows nothing", async () => {
   });
 });
 
-Deno.test("rejoin: a connect elsewhere replaces the connect in flight", async () => {
+Deno.test("reconnect: a connect elsewhere replaces the connect in flight", async () => {
   await withPendingDriver(async (env) => {
     await startRetry(env);
     const stale = env.socket();
@@ -669,7 +582,7 @@ Deno.test("rejoin: a connect elsewhere replaces the connect in flight", async ()
   });
 });
 
-Deno.test("rejoin: a retry that is not interrupted still connects", async () => {
+Deno.test("reconnect: a retry that is not interrupted still connects", async () => {
   await withPendingDriver(async (env) => {
     await startRetry(env);
     const sock = env.socket();
