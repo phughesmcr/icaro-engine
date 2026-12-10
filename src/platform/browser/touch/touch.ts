@@ -2156,8 +2156,7 @@ function Touch_CheckQuickSave(): void {
 function Touch_UpdateBar(): void {
   const cl = input_port.cl;
   const cls = input_port.cls;
-  const sv = input_port.sv;
-  const svs = input_port.svs;
+  const server = input_port.server;
   const ca_connected = input_port.ca_connected;
   if (
     overlay === null || cls === null || cl === null ||
@@ -2165,8 +2164,8 @@ function Touch_UpdateBar(): void {
   ) return;
 
   const playing = cls.demoplayback === false;
-  const singleplayer = playing && sv !== null && svs !== null &&
-    sv.active === true && svs.maxclients === 1 &&
+  const singleplayer = playing && server !== null &&
+    server.active === true && server.maxClients === 1 &&
     cl.intermission === 0;
   const multiplayer = playing && singleplayer === false &&
     cl.intermission === 0;

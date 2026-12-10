@@ -1645,12 +1645,11 @@ function handleVisibilityChange(): void {
     // desktop; whichever runs first leaves key_dest at key_menu, so the
     // other does nothing. Never in multiplayer or demos, or while an
     // agent drives the game (agents often run in a background tab).
-    const sv = input_port.sv;
-    const svs = input_port.svs;
+    const server = input_port.server;
     const cls = input_port.cls;
     if (
-      _keyDest() === key_game && sv !== null && svs !== null &&
-      sv.active === true && svs.maxclients === 1 &&
+      _keyDest() === key_game && server !== null &&
+      server.active === true && server.maxClients === 1 &&
       in_agent_driven === false &&
       cls !== null && cls.state === ca_connected && !cls.demoplayback
     ) {

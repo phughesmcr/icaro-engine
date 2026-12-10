@@ -143,6 +143,7 @@ import { com_args_state } from "../common/com_args_state.ts";
 import { mod_alias, type model_t } from "../model/mod_types.ts";
 import { Mod_Extradata, Mod_ForName, Mod_Print } from "../model/model.ts";
 import { Host_CommandClient, host_state } from "./host_state.ts";
+import { localClient } from "./local_client.ts";
 import { PR_GlobalStruct, qcvm } from "../progs/progs_state.ts";
 import { cmd_state } from "../console/cmd_state.ts";
 import { key_state } from "../keys/key_state.ts";
@@ -944,10 +945,9 @@ function Host_LoadLastSave(): boolean {
  * lastsave and queues the command again.
  */
 function Host_AutoLoad(command: string): boolean {
-  const clhost = client_host_state.host;
   if (
     sv_autoload.value === 0 || sv.lastsave === "" || svs.maxclients !== 1 ||
-    (clhost !== null && clhost.cl.intermission !== 0)
+    localClient().intermission !== 0
   ) return false;
 
   if (sv_autoload.value < 2) {
@@ -1774,15 +1774,15 @@ function Host_SavegameComment() {
   // message (cl.mapname there; saving needs a local server, so sv.name is
   // the same map), and turn CRs and LFs into spaces: a level name with a
   // newline (autumn_sp) would otherwise break the line-based save file.
-  // With no client, cl's zeroed fields
-  const clhost = client_host_state.host;
-  const cl = clhost !== null ? clhost.cl : null;
-  let text = cl !== null && cl.levelname !== "" ? cl.levelname : sv.name;
+  // With no client, cl's zeroed fields. localClient(): the client may run
+  // on another thread than this server (docs/design/server-worker.md).
+  const local = localClient();
+  let text = local.levelName !== "" ? local.levelName : sv.name;
   text = text.substring(0, 22).replace(/[\r\n]/g, " ");
   while (text.length < 22) text += " ";
 
-  const monsters = cl !== null ? cl.stats[STAT_MONSTERS] : 0;
-  const totalmonsters = cl !== null ? cl.stats[STAT_TOTALMONSTERS] : 0;
+  const monsters = local.killedMonsters;
+  const totalmonsters = local.totalMonsters;
   const kills = "kills:" + String(monsters).padStart(3, " ") +
     "/" + String(totalmonsters).padStart(3, " ");
   text += kills;
@@ -1873,8 +1873,7 @@ function Host_SaveRefusal() {
   // the loaded game
   if (sv.nomonsters) return 'Can\'t save when using "nomonsters".\n';
 
-  const clhost = client_host_state.host;
-  if (clhost !== null && clhost.cl.intermission !== 0) {
+  if (localClient().intermission !== 0) {
     return "Can't save in intermission.\n";
   }
 

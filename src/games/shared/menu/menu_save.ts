@@ -16,7 +16,7 @@ import {
   key_game,
   key_menu,
 } from "../../../core/keys/keys.ts";
-import { sv, svs } from "../../../core/server/server.ts";
+import { localServer } from "../../../core/host/local_server.ts";
 import { Storage_GetSetting } from "../../../platform/ports/storage_port.ts";
 import { M_DrawCharacter, M_DrawPic, M_Print, M_RowAt } from "./menu_draw.ts";
 import { menu_game } from "./menu_game.ts";
@@ -73,13 +73,13 @@ export function M_Menu_Load_f(): void {
 }
 
 export function M_Menu_Save_f(): void {
-  if (!sv.active) {
+  if (!localServer().active) {
     return;
   }
   if (cl.intermission !== 0) {
     return;
   }
-  if (svs.maxclients !== 1) {
+  if (localServer().maxClients !== 1) {
     return;
   }
 

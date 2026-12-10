@@ -279,7 +279,8 @@ import {
   R_RemoveEfrags,
 } from "../draw/render.ts";
 import { R_ClearLeafEfrags } from "../draw/gl_refrag.ts";
-import { Host_EndGame, Host_Error, sv } from "../host/host.ts";
+import { Host_EndGame, Host_Error } from "../host/host.ts";
+import { localServer } from "../host/local_server.ts";
 import { Q_FloatToInt } from "../progs/pr_sprintf.ts";
 import { NET_SendMessage } from "../net/net_main.ts";
 import {
@@ -479,7 +480,7 @@ let _keepalive_lastmsg = 0;
 let _keepalive_olddata: Uint8Array | null = null;
 
 export function CL_KeepaliveMessage(): void {
-  if (sv.active) {
+  if (localServer().active) {
     return; // no need if server is local
   }
   if (cls.demoplayback) {
@@ -2064,7 +2065,7 @@ let cl_stuffcmdbuf_local = false; // whose text cl_stuffcmdbuf holds
  * single-player game or a room it hosts, both reached over the loopback
  */
 export function CL_StuffTextIsLocal(): boolean {
-  return cls.demoplayback === false && sv.active === true &&
+  return cls.demoplayback === false && localServer().active === true &&
     Loop_IsClientSocket(cls.netcon) === true;
 }
 
