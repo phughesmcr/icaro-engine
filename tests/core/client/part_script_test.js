@@ -391,6 +391,12 @@ r_part quirk
         assertEqual(ctx.playing.length, 0, "the heavy pick has no volume");
         run("pop", 1);
         assertEqual(ctx.playing.length, 1);
+        const { left, right } = ctx.playing[0].ears;
+        assertEqual(
+          left.toFixed(1) + " " + right.toFixed(1),
+          "0.5 0.5",
+          "half volume, however far off",
+        );
         run("quirk", 1);
         assertEqual(ctx.playing.length, 2, "positional, zeros as defaults");
       },
