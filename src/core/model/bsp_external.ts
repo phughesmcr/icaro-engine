@@ -27,6 +27,7 @@ import {
   Mod_LoadExternalTextureHook,
 } from "./mod_shared.ts";
 import { readString } from "./model_cache.ts";
+import { parseLightGrid } from "./bsp_lightgrid.ts";
 import {
   BSP_FORMAT_29,
   type BspLoadContext,
@@ -112,6 +113,22 @@ export function loadExternalTexture(
   }
 
   Mod_LoadExternalTextureHook(tx.gl_texture, base, glow, false);
+}
+
+/**
+ * Loads the BSPX `LIGHTGRID_OCTREE` lump, which entities are lit from. Hosts
+ * with client-asset loading disabled skip it.
+ *
+ * @see Quakespasm-Spiked Quake/gl_model.c Mod_LoadFaces
+ */
+export function loadLightGrid(ctx: BspLoadContext): void {
+  ctx.mod.lightgrid = null;
+  if (Mod_LoadClientAssets() === false) return;
+  const lump = findBspxLump(ctx, "LIGHTGRID_OCTREE");
+  if (lump === null) return;
+  ctx.mod.lightgrid = parseLightGrid(
+    ctx.bytes.subarray(lump.fileofs, lump.fileofs + lump.filelen),
+  );
 }
 
 /**
