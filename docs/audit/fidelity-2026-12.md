@@ -772,7 +772,7 @@ server still hosts 16.
 
 Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 
-#### N15. Point particles and scripted effects **Fixed (#878, #884, #886, #887, #889, #892, #893, #909, #912, #916, #919, #920, #922, #927, #929, #930, #937, #938, #939, #943, #944, #947)**
+#### N15. Point particles and scripted effects **Fixed (#878, #884, #886, #887, #889, #892, #893, #909, #912, #916, #919, #920, #922, #927, #929, #930, #937, #938, #939, #943, #944, #947, #948)**
 
 - **Area:** QuakeC, Client and Renderer. **Kind:** extension. Merges the
   QuakeC (`FTE_SV_POINTPARTICLES`, `DP_ENT_TRAILEFFECTNUM`) and renderer
@@ -861,6 +861,9 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 - **Part 22 (#947):** one-value `randomvel` spreads z too; `areaspreadvert` on trails is the
   world's z; colour out of range is clamped; `TEDP_BLOOD`, `SPARK`, `SMALLFLASH`,
   `FLAMEJET` and `PLASMABURN` run their `TE_` effects.
+- **Part 23 (#948):** the colour keys of `r_part` (`red`, `green`, `blue`, `rgbf`, the
+  `*delta`, `*rand` and `*randsync` forms, `alpharand`, `alphachange`, `colorrand`);
+  the random part and change now apply to palette colours too.
 
 #### N16. Rain and snow (`DP_TE_PARTICLERAIN`, `DP_TE_PARTICLESNOW`) **Fixed (#878, #892)**
 

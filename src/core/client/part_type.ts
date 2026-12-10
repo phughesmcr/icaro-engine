@@ -127,8 +127,13 @@ export class ParticleType {
   emitStart = 0;
   /** spawns only in the contents of `fluidMask` */
   underwaterOnly = false;
-  /** added to rgb, by one random for all three channels */
+  /** how far the colour may be from `rgb` at the spawn */
   readonly rgbRand = new Float32Array(3);
+  /** per channel: 1 takes `rgbRand` by one random for all, 0 by its own */
+  readonly rgbRandSync = new Float32Array(3);
+  /** added to the colour each second, for the first `rgbChangeTime` */
+  readonly rgbChange = new Float32Array(3);
+  rgbChangeTime = 0;
   scaleDelta = 0;
   rampMode: RampMode = "none";
   /** the steps, `RAMP_STRIDE` numbers each */
@@ -194,5 +199,27 @@ export function applyRamp(
     for (let i = 0; i < 3; i++) rgba[c + i] += frametime * ramp[r + i];
     rgba[c + 3] -= frametime * ramp[r + 3];
     scale[n] += frametime * ramp[r + 4];
+  }
+}
+
+/**
+ * Adds to the colour at `at` what one particle of `t` has of its own at the
+ * spawn: its random part and `age` seconds of its change
+ * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_RunParticleEffectState
+ */
+export function addColourVariation(
+  t: ParticleType,
+  age: number,
+  rgba: Float32Array,
+  at: number,
+): void {
+  const shade = Math.random();
+  for (let j = 0; j < 3; j++) {
+    const range = t.rgbRand[j], sync = t.rgbRandSync[j];
+    let own = shade;
+    if (range !== 0 && sync !== 1) {
+      own = shade * sync + Math.random() * (1 - sync);
+    }
+    rgba[at + j] += own * range + t.rgbChange[j] * age;
   }
 }
