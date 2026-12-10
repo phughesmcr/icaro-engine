@@ -418,7 +418,9 @@ Deno.test("an .md5mesh replaces the .mdl for drawing only", () =>
     // the .mdl is still what everything else reads
     assertEqual(mod.cache.data, mdl, "cache.data is the .mdl");
     assertEqual(mdl.numframes, 1, ".mdl numframes");
-    assertEqual(mod.mins[0], -16, ".mdl bounds");
+    // its vertex bounds (Mod_CalcAliasBounds), not the MD5's
+    assertEqual(Array.from(mod.mins).join(), "0,0,0", ".mdl mins");
+    assertEqual(Array.from(mod.maxs).join(), "4,4,0", ".mdl maxs");
     // the skin, at the lmp's size, with texels for the colormap
     assertEqual(hdr.numskins, 1, "numskins");
     assertEqual(hdr.skinwidth, 16, "skinwidth");
