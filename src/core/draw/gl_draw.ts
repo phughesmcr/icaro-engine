@@ -973,6 +973,15 @@ export function Draw_EndDisc(): void {
   // Nothing to do in GL mode
 }
 
+/**
+ * Sets the alpha of the 2D drawing that follows (the console's fading notify
+ * lines); the caller puts 1 back.
+ * @see Ironwail Quake/gl_draw.c GL_SetCanvasColor
+ */
+export function Draw_SetAlpha(alpha: number): void {
+  if (overlayCtx !== null) overlayCtx.globalAlpha = alpha;
+}
+
 // Draw_SetClipRect -- Ironwail
 //
 // Restricts 2D drawing to a rectangle in virtual coordinates. Ironwail sets a GL
