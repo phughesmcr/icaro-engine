@@ -1004,6 +1004,7 @@ function CL_ParsePacketEntities(delta: boolean) {
     // this is a full update that we can start delta compressing from now
     oldp = _emptyPacket;
     CL_SetValidSequence(seq);
+    cls.demowaiting = false;
     full = true;
   }
   eframe.invalid = false;

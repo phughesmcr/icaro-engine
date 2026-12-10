@@ -341,7 +341,7 @@ regressions.
 - **Size:** S for the aliases, M for gamepad names that need new key codes.
   **Confidence:** read.
 
-### V6. `record` while connected is refused
+### V6. `record` while connected is refused **Fixed (#863)**
 
 - **Where:** Client. `src/core/client/cl_demo.ts` `CL_Record_f`. Reference:
   `QuakeSpasm Quake/cl_demo.c` `CL_Record_f` (id's refusal is `#if 0`; it

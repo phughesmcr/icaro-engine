@@ -41,7 +41,7 @@ import {
 } from "./cl_main.ts";
 import { CL_ShutdownCSProgs } from "./cl_csqc.ts";
 import { CL_AccumulateCmd } from "./cl_input.ts";
-import { CL_StopPlayback } from "./cl_demo.ts";
+import { CL_ClearSignons, CL_StopPlayback } from "./cl_demo.ts";
 import { V_Init } from "./view.ts";
 import { Chase_Init } from "./chase.ts";
 import {
@@ -370,5 +370,6 @@ export function CL_Host_Register(platform: ClientPlatform = {}): ClientHost {
     CL_EstablishConnection,
     CL_NextDemo,
     CL_StopPlayback,
+    CL_ClearSignons,
   };
 }
