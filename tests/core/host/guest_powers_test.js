@@ -89,7 +89,7 @@ async function setupOnce() {
   }
 
   printed.length = 0;
-  pr_edict.PR_Init(quakeGame.progs);
+  pr_edict.prInit(quakeGame.progs);
   model_mod.Mod_Init();
   sv_main.SV_Init();
   cmd.cmdExecuteString("map start", cmd.srcCommand);
@@ -172,7 +172,7 @@ Deno.test("Host_ClientIsGuest: the loopback player isn't a guest, a network clie
 
 Deno.test("a guest can't kick the host (or anyone) in co-op", async () => {
   await setup();
-  const pr = qcvm.pr_global_struct;
+  const pr = qcvm.prGlobalStruct;
   const oldDeathmatch = pr.deathmatch;
   try {
     for (const deathmatch of [0, 1]) {
@@ -351,7 +351,7 @@ Deno.test("a guest can't pause; the loopback player can", async () => {
 
 Deno.test("guests get no cheats in co-op unless sv_guestcheats is 1", async () => {
   await setup();
-  const pr = qcvm.pr_global_struct;
+  const pr = qcvm.prGlobalStruct;
   const oldDeathmatch = pr.deathmatch;
   const oldGuestCheats = cvar.cvarVariableString("sv_guestcheats");
   try {

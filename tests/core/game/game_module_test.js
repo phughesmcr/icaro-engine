@@ -9,7 +9,7 @@ const { cvarFindVar, Cvar } = await import(
   "../../../src/core/console/cvar.ts"
 );
 const zone = await import("../../../src/core/common/zone.ts");
-const { pr_profile } = await import("../../../src/core/progs/progs.ts");
+const { prProfile } = await import("../../../src/core/progs/progs.ts");
 const pr_edict = await import("../../../src/core/progs/pr_edict.ts");
 const host_cmd = await import("../../../src/core/host/host_cmd.ts");
 const { quakeGame } = await import("../../../src/games/quake/game.ts");
@@ -84,17 +84,17 @@ Deno.test("Host_InitCommands registers the game's give where host_cmd.c did", ()
 });
 
 Deno.test("PR_Init installs the game's progs profile", () => {
-  const saved = { ...pr_profile };
+  const saved = { ...prProfile };
   const extensions = new Cvar("test_checkextension", "1");
   let builtins = 0;
   try {
-    pr_edict.PR_Init({
+    pr_edict.prInit({
       headerCrc: 1234,
       initBuiltins: () => builtins++,
       initProgsBuiltins: () => {},
       checkextensionCvar: extensions,
     });
-    assertEqual(pr_profile.headerCrc, 1234, "headerCrc");
+    assertEqual(prProfile.headerCrc, 1234, "headerCrc");
     assertEqual(builtins, 1, "initBuiltins ran");
     assertEqual(
       cvarFindVar("test_checkextension"),
@@ -102,6 +102,6 @@ Deno.test("PR_Init installs the game's progs profile", () => {
       "checkextensionCvar registered",
     );
   } finally {
-    Object.assign(pr_profile, saved);
+    Object.assign(prProfile, saved);
   }
 });

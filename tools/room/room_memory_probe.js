@@ -55,7 +55,7 @@ const { cvarRegisterVariable } = await import(
   "../../src/core/console/cvar.ts"
 );
 const { memoryInit } = await import("../../src/core/common/zone.ts");
-const { PR_Init } = await import("../../src/core/progs/pr_edict.ts");
+const { prInit } = await import("../../src/core/progs/pr_edict.ts");
 const { SV_Init, SV_SpawnServer } = await import(
   "../../src/core/server/sv_main.ts"
 );
@@ -85,7 +85,7 @@ svs.maxclientslimit = 16;
 svs.clients = [];
 for (let i = 0; i < 16; i++) svs.clients[i] = new client_t();
 NET_Init();
-PR_Init(quakeGame.progs);
+prInit(quakeGame.progs);
 Mod_Init();
 R_InitTextures();
 SV_Init();

@@ -287,8 +287,8 @@ function R_EmitWireBox(
 }
 
 function R_EdictInPVS(ed: DebugEdict, pvs: Uint8Array): boolean {
-  if (ed.num_leafs === 0 || ed.num_leafs >= MAX_ENT_LEAFS) return true;
-  for (let i = 0; i < ed.num_leafs; i++) {
+  if (ed.numLeafs === 0 || ed.numLeafs >= MAX_ENT_LEAFS) return true;
+  for (let i = 0; i < ed.numLeafs; i++) {
     const leafnum = ed.leafnums[i];
     if ((pvs[leafnum >> 3] & (1 << (leafnum & 7))) !== 0) return true;
   }

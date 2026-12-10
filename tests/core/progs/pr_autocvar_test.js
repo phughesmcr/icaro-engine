@@ -16,23 +16,23 @@ import {
   OP_STORE_S,
 } from "../../../src/core/progs/pr_comp.ts";
 import {
-  PR_AllocEdicts,
-  PR_EnableAutocvars,
-  PR_LoadClientProgs,
-  PR_LoadProgs,
+  prAllocEdicts,
+  prEnableAutocvars,
+  prLoadClientProgs,
+  prLoadProgs,
 } from "../../../src/core/progs/pr_edict.ts";
 import {
   EDICT_NUM,
   EDICT_TO_PROG,
-  PR_GetString,
-  pr_profile,
+  prGetString,
+  prProfile,
 } from "../../../src/core/progs/progs.ts";
 import {
-  cl_qcvm,
-  PR_ClearProgs,
-  PR_SwitchQCVM,
+  clQcvm,
+  prClearProgs,
+  prSwitchQCVM,
   qcvm,
-  sv_qcvm,
+  svQcvm,
 } from "../../../src/core/progs/progs_state.ts";
 import { server_context } from "../../../src/core/host/server_context.ts";
 import {
@@ -65,23 +65,23 @@ common.conSetPrintFunctions(() => {}, () => {});
 function withServerProgs(data, body) {
   const saved = {
     sv: server_context.sv,
-    crc: pr_profile.headerCrc,
+    crc: prProfile.headerCrc,
   };
   try {
-    pr_profile.headerCrc = CRC;
-    PR_LoadProgs(data);
+    prProfile.headerCrc = CRC;
+    prLoadProgs(data);
     server_context.sv = {
-      edicts: PR_AllocEdicts(4, ENTITYFIELDS),
+      edicts: prAllocEdicts(4, ENTITYFIELDS),
       num_edicts: 4,
       max_edicts: 4,
       state: 1,
     };
     body();
   } finally {
-    PR_SwitchQCVM(null);
-    PR_ClearProgs(cl_qcvm);
+    prSwitchQCVM(null);
+    prClearProgs(clQcvm);
     server_context.sv = saved.sv;
-    pr_profile.headerCrc = saved.crc;
+    prProfile.headerCrc = saved.crc;
   }
 }
 
@@ -160,19 +160,19 @@ function sendCommand(command) {
 Deno.test("SV_ParseClientCommand gets a client's commands", () => {
   const progs = hookProgs();
   withServerProgs(progs.data, () => {
-    const command = () => PR_GetString(qcvm.pr_globals_int[progs.out.command]);
-    const runs = () => qcvm.pr_globals_float[progs.out.runs];
+    const command = () => prGetString(qcvm.prGlobalsInt[progs.out.command]);
+    const runs = () => qcvm.prGlobalsFloat[progs.out.runs];
 
     // a command the engine would refuse reaches the progs too
     sendCommand("csqc_ping 1");
     assertEqual(runs(), 1, "ran");
     assertEqual(command(), "csqc_ping 1", "the whole command");
     assertEqual(
-      qcvm.pr_globals_int[progs.out.self],
+      qcvm.prGlobalsInt[progs.out.self],
       EDICT_TO_PROG(EDICT_NUM(1)),
       "self is the client's edict",
     );
-    assertEqual(qcvm.pr_globals_float[progs.out.time], 12.5, "time");
+    assertEqual(qcvm.prGlobalsFloat[progs.out.time], 12.5, "time");
 
     // longer than a temp string, and then shorter again
     const long = "say " + "x".repeat(1500);
@@ -190,7 +190,7 @@ Deno.test("spawn, begin and prespawn stay the engine's", () => {
     for (const s of ["spawn", "SPAWN 1", "begin", "Begin", "prespawn"]) {
       sendCommand(s);
     }
-    assertEqual(qcvm.pr_globals_float[progs.out.runs], 0, "never ran");
+    assertEqual(qcvm.prGlobalsFloat[progs.out.runs], 0, "never ran");
   });
 });
 
@@ -201,7 +201,7 @@ Deno.test("without pr_checkextension there is no hook", () => {
   try {
     withServerProgs(progs.data, () => {
       sendCommand("csqc_ping");
-      assertEqual(qcvm.pr_globals_float[progs.out.runs], 0, "never ran");
+      assertEqual(qcvm.prGlobalsFloat[progs.out.runs], 0, "never ran");
     });
   } finally {
     pr_checkextension.value = saved;
@@ -235,14 +235,14 @@ Deno.test("autocvar_ globals follow their cvars in both VMs", () => {
   const client = autocvarProgs(names, 99);
 
   withServerProgs(server.data, () => {
-    const float = (name) => qcvm.pr_globals_float[server.out[name]];
-    const text = () => PR_GetString(qcvm.pr_globals_int[server.out.text]);
+    const float = (name) => qcvm.prGlobalsFloat[server.out[name]];
+    const text = () => prGetString(qcvm.prGlobalsInt[server.out.text]);
     const inClient = (fn) => {
-      PR_SwitchQCVM(cl_qcvm);
+      prSwitchQCVM(clQcvm);
       try {
         return fn();
       } finally {
-        PR_SwitchQCVM(null);
+        prSwitchQCVM(null);
       }
     };
 
@@ -258,13 +258,13 @@ Deno.test("autocvar_ globals follow their cvars in both VMs", () => {
 
     inClient(() => {
       assertEqual(
-        PR_LoadClientProgs(client.data, "csprogs.dat"),
+        prLoadClientProgs(client.data, "csprogs.dat"),
         true,
         "client load",
       );
-      PR_EnableAutocvars();
+      prEnableAutocvars();
       assertEqual(
-        qcvm.pr_globals_float[client.out.made],
+        qcvm.prGlobalsFloat[client.out.made],
         3,
         "the server's cvar sets the client's global",
       );
@@ -273,7 +273,7 @@ Deno.test("autocvar_ globals follow their cvars in both VMs", () => {
     cvarSet(names.made, "5");
     assertEqual(float("made"), 5, "server follows");
     assertEqual(
-      cl_qcvm.pr_globals_float[client.out.made],
+      clQcvm.prGlobalsFloat[client.out.made],
       5,
       "client follows",
     );
@@ -281,23 +281,23 @@ Deno.test("autocvar_ globals follow their cvars in both VMs", () => {
     // a change while the client's VM runs, as from its cvar_set
     inClient(() => {
       cvarSet(names.made, "6");
-      assertEqual(qcvm, cl_qcvm, "the client's VM is still active");
+      assertEqual(qcvm, clQcvm, "the client's VM is still active");
     });
-    assertEqual(qcvm, sv_qcvm, "the server's VM is active again");
+    assertEqual(qcvm, svQcvm, "the server's VM is active again");
     assertEqual(float("made"), 6, "server follows");
 
     // strings are rezoned: the table doesn't grow
     cvarSet(names.text, "second value");
     cvarSet(names.text, "third value!");
-    const size = sv_qcvm.pr_strings_size;
+    const size = svQcvm.prStringsSize;
     for (let i = 0; i < 50; i++) {
       cvarSet(names.text, i % 2 === 0 ? "second value" : "third value!");
     }
-    assertEqual(sv_qcvm.pr_strings_size, size, "string table size");
+    assertEqual(svQcvm.prStringsSize, size, "string table size");
     assertEqual(text(), "third value!", "string follows");
     inClient(() => {
       assertEqual(
-        PR_GetString(qcvm.pr_globals_int[client.out.text]),
+        prGetString(qcvm.prGlobalsInt[client.out.text]),
         "third value!",
         "client string follows",
       );
@@ -348,16 +348,16 @@ Deno.test("an autocvar_ function or field global with a bad value loads in both 
     const made = (name) => cvarFindVar("test_autocvar_" + name).string;
     assertEqual(made("badfn"), "bad function 99", "function");
     assertEqual(made("badfld"), "bad field 12345", "field");
-    assertEqual(qcvm.pr_globals_int[fn], 99, "function global kept");
-    assertEqual(qcvm.pr_globals_int[fld], 12345, "field global kept");
+    assertEqual(qcvm.prGlobalsInt[fn], 99, "function global kept");
+    assertEqual(qcvm.prGlobalsInt[fld], 12345, "field global kept");
 
-    PR_SwitchQCVM(cl_qcvm);
+    prSwitchQCVM(clQcvm);
     try {
-      assertEqual(PR_LoadClientProgs(data, "csprogs.dat"), true, "client");
-      PR_EnableAutocvars();
-      assertEqual(qcvm.pr_globals_int[fn], 99, "client function global");
+      assertEqual(prLoadClientProgs(data, "csprogs.dat"), true, "client");
+      prEnableAutocvars();
+      assertEqual(qcvm.prGlobalsInt[fn], 99, "client function global");
     } finally {
-      PR_SwitchQCVM(null);
+      prSwitchQCVM(null);
     }
   });
 });

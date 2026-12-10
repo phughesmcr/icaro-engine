@@ -40,7 +40,7 @@ import {
   svc_playerinfo,
 } from "../../../src/games/shared/protocol.ts";
 import "../../../src/core/progs/progs.ts";
-import { PR_AllocEdicts } from "../../../src/core/progs/pr_edict.ts";
+import { prAllocEdicts } from "../../../src/core/progs/pr_edict.ts";
 import {
   SOLID_BBOX,
   SOLID_BSP,
@@ -209,7 +209,7 @@ function withServer(fn) {
   const server = {
     max_edicts: 1024,
     num_edicts: 1024,
-    edicts: PR_AllocEdicts(1024, 105),
+    edicts: prAllocEdicts(1024, 105),
   };
 
   try {
@@ -569,7 +569,7 @@ Deno.test("SV_WritePlayersToClient leaves out the model number of the game's pla
     maxclients: svs.maxclients,
     precache: sv.model_precache,
   };
-  const ent = PR_AllocEdicts(3, 105)[1];
+  const ent = prAllocEdicts(3, 105)[1];
   try {
     sv.model_precache = ["", "progs/player.mdl", "progs/eyes.mdl"];
     svs.maxclients = 1;
@@ -598,7 +598,7 @@ Deno.test("SV_WritePlayersToClient sends the view player teleport_time left (PF_
   const oldMaxclients = svs.maxclients;
   const oldPrecache = sv.model_precache;
   const oldTime = sv.time;
-  const edicts = PR_AllocEdicts(3, 105);
+  const edicts = prAllocEdicts(3, 105);
 
   try {
     sv.model_precache = ["", "progs/player.mdl"];
@@ -653,7 +653,7 @@ Deno.test("SV_WritePlayersToClient leaves room for packet entities", () => {
   const oldMaxclients = svs.maxclients;
   const oldPrecache = sv.model_precache;
   const oldTime = sv.time;
-  const edicts = PR_AllocEdicts(17, 105);
+  const edicts = prAllocEdicts(17, 105);
 
   try {
     sv.model_precache = ["", "progs/player.mdl"];
@@ -689,7 +689,7 @@ Deno.test("SV_WritePlayersToClient leaves room for packet entities", () => {
     // in 200 bytes, and the message does not allow overflow, so writing
     // past the end would throw
     for (let i = 0; i < 16; i++) {
-      edicts[i + 1].num_leafs = 1;
+      edicts[i + 1].numLeafs = 1;
       edicts[i + 1].leafnums[0] = 0;
     }
 

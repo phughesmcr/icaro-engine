@@ -18,8 +18,8 @@ import {
   trace_t,
 } from "../../../src/core/server/world.ts";
 import { OP_CALL0, OP_DONE } from "../../../src/core/progs/pr_comp.ts";
-import { ED_Free, PR_AllocEdicts } from "../../../src/core/progs/pr_edict.ts";
-import { PR_SetStatements } from "../../../src/core/progs/progs.ts";
+import { edFree, prAllocEdicts } from "../../../src/core/progs/pr_edict.ts";
+import { prSetStatements } from "../../../src/core/progs/progs.ts";
 import {
   SOLID_BBOX,
   SOLID_BSP,
@@ -409,7 +409,7 @@ function setupWorld(numEdicts) {
     maxs: new Float32Array([4096, 4096, 4096]),
   };
 
-  sv.edicts = PR_AllocEdicts(numEdicts, 105);
+  sv.edicts = prAllocEdicts(numEdicts, 105);
   sv.num_edicts = numEdicts;
   sv.max_edicts = numEdicts;
   sv.models = new Array(256).fill(null);
@@ -432,23 +432,23 @@ function setBox(ent, origin, size) {
 // QuakeC functions 1..n that each call JS callback i, through a builtin:
 // function i is "builtin_i(); done", function n + i is builtin #i.
 function withTouchFunctions(callbacks, fn) {
-  const oldFunctions = qcvm.pr_functions;
-  const oldStatements = qcvm.pr_statements;
-  const oldGlobalStruct = qcvm.pr_global_struct;
-  const oldGlobalsFloat = qcvm.pr_globals_float;
-  const oldGlobalsInt = qcvm.pr_globals_int;
-  const oldBuiltins = qcvm.pr_builtins;
-  const oldNumBuiltins = qcvm.pr_numbuiltins;
+  const oldFunctions = qcvm.prFunctions;
+  const oldStatements = qcvm.prStatements;
+  const oldGlobalStruct = qcvm.prGlobalStruct;
+  const oldGlobalsFloat = qcvm.prGlobalsFloat;
+  const oldGlobalsInt = qcvm.prGlobalsInt;
+  const oldBuiltins = qcvm.prBuiltins;
+  const oldNumBuiltins = qcvm.prNumbuiltins;
 
   const n = callbacks.length;
   const buffer = new ArrayBuffer(128 * 4);
   const globalsInt = new Int32Array(buffer);
   const functions = [{
-    first_statement: 0,
-    parm_start: 0,
+    firstStatement: 0,
+    parmStart: 0,
     locals: 0,
     numparms: 0,
-    parm_size: [],
+    parmSize: [],
   }];
   const statements = [{ op: OP_DONE, a: 0, b: 0, c: 0 }];
   const builtins = [null];
@@ -457,11 +457,11 @@ function withTouchFunctions(callbacks, fn) {
     const global = 64 + i;
     globalsInt[global] = n + i;
     functions[i] = {
-      first_statement: statements.length,
-      parm_start: 0,
+      firstStatement: statements.length,
+      parmStart: 0,
       locals: 0,
       numparms: 0,
-      parm_size: [],
+      parmSize: [],
     };
     statements.push({ op: OP_CALL0, a: global, b: 0, c: 0 });
     statements.push({ op: OP_DONE, a: 0, b: 0, c: 0 });
@@ -470,31 +470,31 @@ function withTouchFunctions(callbacks, fn) {
 
   for (let i = 1; i <= n; i++) {
     functions[n + i] = {
-      first_statement: -i,
-      parm_start: 0,
+      firstStatement: -i,
+      parmStart: 0,
       locals: 0,
       numparms: 0,
-      parm_size: [],
+      parmSize: [],
     };
   }
 
   try {
-    qcvm.pr_functions = functions;
-    PR_SetStatements(statements);
-    qcvm.pr_global_struct = { self: 0, other: 0, time: 0 };
-    qcvm.pr_globals_float = new Float32Array(buffer);
-    qcvm.pr_globals_int = globalsInt;
-    qcvm.pr_builtins = builtins;
-    qcvm.pr_numbuiltins = builtins.length;
+    qcvm.prFunctions = functions;
+    prSetStatements(statements);
+    qcvm.prGlobalStruct = { self: 0, other: 0, time: 0 };
+    qcvm.prGlobalsFloat = new Float32Array(buffer);
+    qcvm.prGlobalsInt = globalsInt;
+    qcvm.prBuiltins = builtins;
+    qcvm.prNumbuiltins = builtins.length;
     fn();
   } finally {
-    qcvm.pr_functions = oldFunctions;
-    PR_SetStatements(oldStatements);
-    qcvm.pr_global_struct = oldGlobalStruct;
-    qcvm.pr_globals_float = oldGlobalsFloat;
-    qcvm.pr_globals_int = oldGlobalsInt;
-    qcvm.pr_builtins = oldBuiltins;
-    qcvm.pr_numbuiltins = oldNumBuiltins;
+    qcvm.prFunctions = oldFunctions;
+    prSetStatements(oldStatements);
+    qcvm.prGlobalStruct = oldGlobalStruct;
+    qcvm.prGlobalsFloat = oldGlobalsFloat;
+    qcvm.prGlobalsInt = oldGlobalsInt;
+    qcvm.prBuiltins = oldBuiltins;
+    qcvm.prNumbuiltins = oldNumBuiltins;
   }
 }
 
@@ -516,7 +516,7 @@ Deno.test("SV_TouchLinks skips a trigger that an earlier touch removed", () => {
     withTouchFunctions([
       () => {
         touched.push("a");
-        ED_Free(b);
+        edFree(b);
       },
       () => touched.push("b"),
     ], () => {
@@ -584,7 +584,7 @@ Deno.test("SV_TouchLinks keeps its list across a nested SV_TouchLinks", () => {
       // a's or b's touch relinks a monster onto the far trigger, which
       // runs a nested SV_TouchLinks with its own list
       () => {
-        touched.push("near:" + qcvm.pr_global_struct.self);
+        touched.push("near:" + qcvm.prGlobalStruct.self);
         if (touched.length === 1) {
           SV_LinkEdict(monster, true);
         }

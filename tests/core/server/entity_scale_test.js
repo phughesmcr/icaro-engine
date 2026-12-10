@@ -42,10 +42,10 @@ const { CL_EntityScale, CL_ParseServerMessage, CL_SetProtocol, cl_icaro } =
 const { CL_GetEntityFrame, CL_ResetPrediction } = await import(
   "../../../src/core/client/cl_pred.ts"
 );
-const { PR_AllocEdicts, pr_extfields } = await import(
+const { prAllocEdicts, prExtfields } = await import(
   "../../../src/core/progs/pr_edict.ts"
 );
-const { PR_SetStringsData } = await import("../../../src/core/progs/progs.ts");
+const { prSetStringsData } = await import("../../../src/core/progs/progs.ts");
 const { client_t, sv, svs } = await import(
   "../../../src/core/server/server.ts"
 );
@@ -75,28 +75,28 @@ function copyInto(dst, src) {
   common.szWrite(dst, src.data.subarray(0, src.cursize), src.cursize);
 }
 
-// An edict field offset for "scale" inside PR_AllocEdicts(n, 105)
+// An edict field offset for "scale" inside prAllocEdicts(n, 105)
 const SCALE_OFS = 100;
 
 function withScaleField(ofs, fn) {
-  const saved = pr_extfields.scale;
+  const saved = prExtfields.scale;
   try {
-    pr_extfields.scale = ofs;
+    prExtfields.scale = ofs;
     return fn();
   } finally {
-    pr_extfields.scale = saved;
+    prExtfields.scale = saved;
   }
 }
 
 // .traileffectnum and .emiteffectnum, after "scale"
 function withEffectFields(fn) {
-  const saved = [pr_extfields.traileffectnum, pr_extfields.emiteffectnum];
+  const saved = [prExtfields.traileffectnum, prExtfields.emiteffectnum];
   try {
-    pr_extfields.traileffectnum = SCALE_OFS + 1;
-    pr_extfields.emiteffectnum = SCALE_OFS + 2;
+    prExtfields.traileffectnum = SCALE_OFS + 1;
+    prExtfields.emiteffectnum = SCALE_OFS + 2;
     return fn();
   } finally {
-    [pr_extfields.traileffectnum, pr_extfields.emiteffectnum] = saved;
+    [prExtfields.traileffectnum, prExtfields.emiteffectnum] = saved;
   }
 }
 
@@ -206,7 +206,7 @@ Deno.test("entities and entity states default to ENTSCALE_DEFAULT", () => {
 });
 
 Deno.test("SV_EntScale reads the scale field only when the progs has one", () => {
-  const ed = PR_AllocEdicts(2, 105)[1];
+  const ed = prAllocEdicts(2, 105)[1];
   ed._fieldAccessor.setFloat(SCALE_OFS, 2);
   withScaleField(-1, () => {
     assertEqual(SV_EntScale(ed), ENTSCALE_DEFAULT, "no scale field");
@@ -283,24 +283,24 @@ function withServer(fn) {
   const oldProgsSV = server_context.sv;
   const oldClients = svs.clients;
   const oldMaxclients = svs.maxclients;
-  const oldStrings = qcvm.pr_strings_data;
+  const oldStrings = qcvm.prStringsData;
   try {
     // offset 0 is a one-letter string, so v.model = 0 names a model
-    PR_SetStringsData(new Uint8Array([0x61, 0]));
+    prSetStringsData(new Uint8Array([0x61, 0]));
     return fn();
   } finally {
     Object.assign(sv, saved);
     server_context.sv = oldProgsSV;
     svs.clients = oldClients;
     svs.maxclients = oldMaxclients;
-    PR_SetStringsData(oldStrings);
+    prSetStringsData(oldStrings);
   }
 }
 
 // One server datagram's entities: a player (edict 1) and edicts 2-4 with
 // the given scale field values, all visible
 function writeEntities(scales, playerScale, setup) {
-  const edicts = PR_AllocEdicts(8, 105);
+  const edicts = prAllocEdicts(8, 105);
   server_context.sv = { max_edicts: 8, num_edicts: 8, edicts };
   sv.num_edicts = 8;
   sv.time = 1;
@@ -318,7 +318,7 @@ function writeEntities(scales, playerScale, setup) {
     const ed = edicts[2 + i];
     ed.v.modelindex = 2;
     ed.v.model = 0;
-    ed.num_leafs = 1;
+    ed.numLeafs = 1;
     ed.leafnums[0] = 0;
     ed._fieldAccessor.setFloat(SCALE_OFS, scales[i]);
   }
@@ -411,7 +411,7 @@ Deno.test("ICARO_EXT_STATICSCALE follows a makestatic and scales that static", (
     sv.signon = signon;
     sv.signon_buffers = [signon];
     sv.num_signon_buffers = 1;
-    const ed = PR_AllocEdicts(2, 105)[1];
+    const ed = prAllocEdicts(2, 105)[1];
     withScaleField(SCALE_OFS, () => {
       ed._fieldAccessor.setFloat(SCALE_OFS, 1);
       SV_WriteStaticScale(ed);
@@ -506,7 +506,7 @@ Deno.test("without the effects capability the messages are skipped and the rest 
     sv.signon = signon;
     sv.signon_buffers = [signon];
     sv.num_signon_buffers = 1;
-    const ed = PR_AllocEdicts(2, 105)[1];
+    const ed = prAllocEdicts(2, 105)[1];
     const datagram = withEffectFields(() => {
       setEffects(ed, 0, 9);
       SV_WriteStaticEffects(ed);
@@ -565,7 +565,7 @@ Deno.test("a static entity keeps its emit effect", () => {
     sv.signon = signon;
     sv.signon_buffers = [signon];
     sv.num_signon_buffers = 1;
-    const ed = PR_AllocEdicts(2, 105)[1];
+    const ed = prAllocEdicts(2, 105)[1];
     withEffectFields(() => {
       setEffects(ed, 3, 0);
       SV_WriteStaticEffects(ed);

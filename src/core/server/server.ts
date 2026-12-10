@@ -17,7 +17,7 @@ import {
   SV_RATE_DEFAULT,
 } from "../common/protocol_defs.ts";
 import { SizeBuf } from "../common/common.ts";
-import type { edict_t } from "../progs/progs.ts";
+import type { Edict } from "../progs/progs.ts";
 import type { model_t } from "../model/mod_types.ts";
 import type { qsocket_t } from "../net/net.ts";
 import { server_context } from "../host/server_context.ts";
@@ -128,7 +128,7 @@ export class server_t {
   declare lightstyles: (string | null)[];
   declare num_edicts: number;
   declare max_edicts: number;
-  declare edicts: edict_t[] | null;
+  declare edicts: Edict[] | null;
   declare state: number;
   declare datagram: SizeBuf;
   declare datagram_buf: Uint8Array;
@@ -243,7 +243,7 @@ export class client_t {
   declare wishdir: Float32Array;
   declare message: SizeBuf;
   declare msgbuf: Uint8Array;
-  declare edict: edict_t | null;
+  declare edict: Edict | null;
   declare name: string;
   declare colors: number;
   declare ping_times: Float32Array;

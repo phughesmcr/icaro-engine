@@ -9,7 +9,7 @@
  */
 
 import { conWarning } from "../common/common.ts";
-import { PR_GetString } from "./progs.ts";
+import { prGetString } from "./progs.ts";
 import { OFS_PARM0 } from "./pr_comp.ts";
 import { qcvm } from "./progs_state.ts";
 
@@ -24,14 +24,14 @@ const MAX_JS_DIGITS = 100;
 
 // C's (int) and (unsigned int) casts of a float. Out-of-range values are
 // undefined in C; x86 gives INT_MIN for (int), so we do too.
-export function Q_FloatToInt(f: number): number {
+export function qFloatToInt(f: number): number {
   if (!(f > -2147483649 && f < 2147483648)) {
     return -2147483648;
   }
   return Math.trunc(f) | 0;
 }
 
-function Q_FloatToUint(f: number): number {
+function qFloatToUint(f: number): number {
   if (!Number.isFinite(f)) {
     return 0;
   }
@@ -137,7 +137,7 @@ function stripZeros(s: string): string {
  * from zero where glibc rounds them to even (printf( "%.0f", 2.5 ) gives "2"
  * in C and "3" here); other values match.
  */
-export function Q_FormatFloat(
+export function qFormatFloat(
   conv: string,
   flags: number,
   width: number,
@@ -211,7 +211,7 @@ export function Q_FormatFloat(
 }
 
 /** C printf %d %i (signed) and %o %u %x %X (unsigned) of one 32-bit integer */
-export function Q_FormatInt(
+export function qFormatInt(
   conv: string,
   flags: number,
   width: number,
@@ -266,8 +266,9 @@ export function Q_FormatInt(
 /**
  * Formats the QuakeC arguments from firstarg on with the format s, and
  * returns the result cut to outbuflen - 1 characters.
+ * @see Ironwail Quake/pr_cmds.c PF_sprintf_internal
  */
-export function PF_sprintf_internal(
+export function pfSprintfInternal(
   s: string,
   firstarg: number,
   outbuflen: number,
@@ -278,24 +279,24 @@ export function PF_sprintf_internal(
   const max = outbuflen - 1;
 
   const GETARG_FLOAT = (a: number): number =>
-    (a >= firstarg && a < qcvm.pr_argc) ?
-      qcvm.pr_globals_float[OFS_PARM0 + 3 * a] :
+    (a >= firstarg && a < qcvm.prArgc) ?
+      qcvm.prGlobalsFloat[OFS_PARM0 + 3 * a] :
       0;
   const GETARG_INT = (a: number): number =>
-    (a >= firstarg && a < qcvm.pr_argc) ?
-      qcvm.pr_globals_int[OFS_PARM0 + 3 * a] :
+    (a >= firstarg && a < qcvm.prArgc) ?
+      qcvm.prGlobalsInt[OFS_PARM0 + 3 * a] :
       0;
   const GETARG_STRING = (a: number): string =>
-    (a >= firstarg && a < qcvm.pr_argc) ?
-      PR_GetString(qcvm.pr_globals_int[OFS_PARM0 + 3 * a]) :
+    (a >= firstarg && a < qcvm.prArgc) ?
+      prGetString(qcvm.prGlobalsInt[OFS_PARM0 + 3 * a]) :
       "";
   const GETARG_VECTOR = (a: number, j: number): number =>
-    (a >= firstarg && a < qcvm.pr_argc) ?
-      qcvm.pr_globals_float[OFS_PARM0 + 3 * a + j] :
+    (a >= firstarg && a < qcvm.prArgc) ?
+      qcvm.prGlobalsFloat[OFS_PARM0 + 3 * a + j] :
       0;
   const GETARG_INTVECTOR = (a: number, j: number): number =>
-    (a >= firstarg && a < qcvm.pr_argc) ?
-      qcvm.pr_globals_int[OFS_PARM0 + 3 * a + j] :
+    (a >= firstarg && a < qcvm.prArgc) ?
+      qcvm.prGlobalsInt[OFS_PARM0 + 3 * a + j] :
       0;
 
   // strtol at i: [ value, index after the digits ]
@@ -401,7 +402,7 @@ export function PF_sprintf_internal(
           width = argpos++;
         }
 
-        width = Q_FloatToInt(GETARG_FLOAT(width));
+        width = qFloatToInt(GETARG_FLOAT(width));
         if (width < 0) {
           flags |= PRINTF_LEFT;
           width = -width;
@@ -433,7 +434,7 @@ export function PF_sprintf_internal(
           precision = argpos++;
         }
 
-        precision = Q_FloatToInt(GETARG_FLOAT(precision));
+        precision = qFloatToInt(GETARG_FLOAT(precision));
       } else if (s[i] >= "0" && s[i] <= "9") {
         const [value, err] = strtol();
         precision = value;
@@ -505,12 +506,12 @@ export function PF_sprintf_internal(
       case "d":
       case "i":
         emit(
-          Q_FormatInt(
+          qFormatInt(
             conv,
             flags,
             width,
             precision,
-            isfloat ? Q_FloatToInt(GETARG_FLOAT(thisarg)) : GETARG_INT(thisarg),
+            isfloat ? qFloatToInt(GETARG_FLOAT(thisarg)) : GETARG_INT(thisarg),
           ),
         );
         break;
@@ -520,13 +521,13 @@ export function PF_sprintf_internal(
       case "x":
       case "X":
         emit(
-          Q_FormatInt(
+          qFormatInt(
             conv,
             flags,
             width,
             precision,
             isfloat ?
-              Q_FloatToUint(GETARG_FLOAT(thisarg)) :
+              qFloatToUint(GETARG_FLOAT(thisarg)) :
               GETARG_INT(thisarg) >>> 0,
           ),
         );
@@ -539,7 +540,7 @@ export function PF_sprintf_internal(
       case "g":
       case "G":
         emit(
-          Q_FormatFloat(
+          qFormatFloat(
             conv,
             flags,
             width,
@@ -555,7 +556,7 @@ export function PF_sprintf_internal(
         const parts: string[] = [];
         for (let j = 0; j < 3; j++) {
           parts.push(
-            Q_FormatFloat(
+            qFormatFloat(
               g,
               flags,
               width,
@@ -572,7 +573,7 @@ export function PF_sprintf_internal(
 
       case "c": {
         const c = isfloat ?
-          Q_FloatToUint(GETARG_FLOAT(thisarg)) :
+          qFloatToUint(GETARG_FLOAT(thisarg)) :
           GETARG_INT(thisarg) >>> 0;
         emit(pad(String.fromCharCode(c & 0xff), width, flags));
         break;

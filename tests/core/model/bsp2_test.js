@@ -24,7 +24,7 @@ const { SV_HullPointContents, SV_FindTouchedLeafs } = await import(
 const { PM_HullPointContents } = await import(
   "../../../src/core/client/pmove.ts"
 );
-const { edict_t } = await import("../../../src/core/progs/progs.ts");
+const { Edict } = await import("../../../src/core/progs/progs.ts");
 const { model_state } = await import(
   "../../../src/core/model/model_state.ts"
 );
@@ -477,14 +477,14 @@ Deno.test("BSP2 has no leaf limit, BSP29 keeps MAX_MAP_LEAFS", () => {
   assertEqual(mod.leafs.length, count, "leafs");
   assertEqual(mod.nodes[1].children[0], mod.leafs[far], "leaf past 32767");
 
-  // an edict touching that leaf keeps its number (edict_t.leafnums is int)
-  const ent = new edict_t(1, 0);
+  // an edict touching that leaf keeps its number (Edict.leafnums is int)
+  const ent = new Edict(1, 0);
   ent.v = {
     absmin: new Float32Array([8, 16, -8]),
     absmax: new Float32Array([12, 20, 8]),
   };
   SV_FindTouchedLeafs(ent, mod.nodes[0]);
-  assertEqual(ent.num_leafs, 1, "one leaf touched");
+  assertEqual(ent.numLeafs, 1, "one leaf touched");
   assertEqual(ent.leafnums[0], far - 1, "leaf number past 32767");
 });
 

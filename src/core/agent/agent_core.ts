@@ -15,7 +15,7 @@ import {
   K_TAB,
   K_UPARROW,
 } from "../keys/keys.ts";
-import { type edict_t, PR_GetString } from "../progs/progs.ts";
+import { type Edict, prGetString } from "../progs/progs.ts";
 import { qcvm } from "../progs/progs_state.ts";
 import type { model_t } from "../model/mod_types.ts";
 import type { NavGraph } from "./nav.ts";
@@ -293,12 +293,12 @@ export const BRUSH_KINDS: Record<string, string | undefined> = {
 };
 
 /** A brush entity's kind from server truth; undefined to skip it. */
-export function Agent_BrushKind(ed: edict_t): string | undefined {
-  const name = PR_GetString(ed.v.classname);
+export function Agent_BrushKind(ed: Edict): string | undefined {
+  const name = prGetString(ed.v.classname);
   // A renamed secret door keeps its use function (doors.qc)
   if (name === "door" && ed.v.use !== 0) {
-    const use = qcvm.pr_functions[ed.v.use]; // loaded with the server
-    if (PR_GetString(use.s_name) === "fd_secret_use") return "secret_door";
+    const use = qcvm.prFunctions[ed.v.use]; // loaded with the server
+    if (prGetString(use.sName) === "fd_secret_use") return "secret_door";
   }
   return BRUSH_KINDS[name];
 }

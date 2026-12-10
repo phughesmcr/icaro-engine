@@ -16,11 +16,7 @@ import {
   vectorLength,
   vectorSubtract,
 } from "../core/common/mathlib.ts";
-import {
-  DLight,
-  MAX_DLIGHTS,
-  MAX_LIGHTSTYLES,
-} from "../core/common/engine_defs.ts";
+import { DLight, MAX_DLIGHTS } from "../core/common/engine_defs.ts";
 import {
   d_lightstylevalue,
   gl_flashblend,
@@ -127,7 +123,9 @@ export function R_AnimateLight(
   // Ironwail also fills a float array for its GPU lightmaps; here
   // R_BlendLightmaps scales d_lightstylevalue into the world shader's
   // (GL_SetLightstyles)
-  for (let j = 0; j < MAX_LIGHTSTYLES; j++) {
+  // every style a svc_lightstyle or a surface can name, as QuakeSpasm-Spiked
+  // (id and Ironwail animate the first 64)
+  for (let j = 0; j < d_lightstylevalue.length; j++) {
     const style = cl_lightstyle[j];
     if (!style || !style.length) {
       d_lightstylevalue[j] = 256;

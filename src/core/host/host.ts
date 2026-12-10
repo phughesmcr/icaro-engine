@@ -62,7 +62,7 @@ import {
   sprintf,
 } from "../console/console.ts";
 import { USER_FILE_PREFIX } from "../console/console_host.ts";
-import { PR_Init } from "../progs/pr_edict.ts";
+import { prInit } from "../progs/pr_edict.ts";
 import { Mod_ClearAll, Mod_Init, R_InitTextures } from "../model/model.ts";
 import {
   NET_CanSendMessage,
@@ -112,12 +112,12 @@ import { game_client_state } from "../game/game_client.ts";
 import { Host_InitCommands, Host_MaybeOfferContinue } from "./host_cmd.ts";
 import { host_state, host_timing, type quakeparms_t } from "./host_state.ts";
 import {
-  cl_qcvm,
-  PR_ClearProgs,
-  PR_GlobalStruct,
-  PR_SwitchQCVM,
+  clQcvm,
+  prClearProgs,
+  prGlobalStruct,
+  prSwitchQCVM,
   qcvm,
-  sv_qcvm,
+  svQcvm,
 } from "../progs/progs_state.ts";
 import { localClient } from "./local_client.ts";
 import { localServer, localServerLink } from "./local_server.ts";
@@ -578,7 +578,7 @@ export async function Host_Init(
   // M_Init: the game client's menus
   const client = game_client_state.client;
   if (clhost !== null && client !== null) client.initMenus();
-  PR_Init(game.progs);
+  prInit(game.progs);
   Mod_Init();
   NET_Init();
   SV_Init();
@@ -660,7 +660,7 @@ export function Host_CheckAutosave(): void {
 
   if (local.signedOn) {
     // track new secrets
-    const secrets = PR_GlobalStruct().found_secrets;
+    const secrets = prGlobalStruct().found_secrets;
     if (secrets !== state.prev_secrets) {
       state.prev_secrets = secrets;
       state.secret_boost = 1;
@@ -739,8 +739,8 @@ export function Host_CheckAutosave(): void {
 /** Runs server simulation for the current frame */
 export function Host_ServerFrame() {
   // run the world state
-  if (qcvm.pr_global_struct) {
-    qcvm.pr_global_struct.frametime = host_timing.host_frametime;
+  if (qcvm.prGlobalStruct) {
+    qcvm.prGlobalStruct.frametime = host_timing.host_frametime;
   }
 
   // set the time and clear the general datagram
@@ -1240,9 +1240,9 @@ export function Host_Error(error: string, ...args: unknown[]): never {
     // below runs the server's. The client program is dropped without running
     // more of it (CSQC_Shutdown's error here would be a recursive Host_Error);
     // CL_Disconnect tidies up after it.
-    PR_SwitchQCVM(null);
-    sv_qcvm.pr_depth = 0;
-    if (cl_qcvm.progs !== null) PR_ClearProgs(cl_qcvm);
+    prSwitchQCVM(null);
+    svQcvm.prDepth = 0;
+    if (clQcvm.progs !== null) prClearProgs(clQcvm);
 
     const clhost = client_host_state.host;
     if (clhost !== null) {

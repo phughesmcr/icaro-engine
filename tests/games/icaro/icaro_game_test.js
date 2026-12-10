@@ -39,7 +39,7 @@ import {
 import { Host_WriteConfiguration } from "../../../src/core/host/host.ts";
 import { keyState } from "../../../src/core/keys/key_state.ts";
 import { OP_ADD_F, OP_DONE } from "../../../src/core/progs/pr_comp.ts";
-import { cl_qcvm } from "../../../src/core/progs/progs_state.ts";
+import { clQcvm } from "../../../src/core/progs/progs_state.ts";
 import { PROGHEADER_CRC } from "../../../src/core/server/progdefs.ts";
 import { sv, svs } from "../../../src/core/server/server.ts";
 import { input_port } from "../../../src/platform/ports/input_port.ts";
@@ -347,7 +347,7 @@ Deno.test("icaro: a csprogs.dat HUD replaces it", () => {
     w.function(name, {}, () => [[OP_ADD_F, ofs, one, ofs], [OP_DONE]]);
   }
   const data = w.build({ crc: PROGHEADER_CRC });
-  const ran = (name) => cl_qcvm.pr_globals_float[runs[name]];
+  const ran = (name) => clQcvm.prGlobalsFloat[runs[name]];
 
   assert(CL_LoadCSProgsFrom((f) => f === "csprogs.dat" ? data : null), "load");
   try {
