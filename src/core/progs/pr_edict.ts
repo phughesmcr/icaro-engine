@@ -141,7 +141,18 @@ export function ED_ClearEdict(e: edict_t): void {
  * finds gravity and items2 by name on each read (GetEdictFieldValueByName);
  * the result is the same, as the fields can't change while a program runs.
  */
-export const pr_extfields = { alpha: -1, scale: -1, gravity: -1, items2: -1 };
+export const pr_extfields = {
+  alpha: -1,
+  scale: -1,
+  gravity: -1,
+  items2: -1,
+  // which clients an entity is sent to (sv_main.ts)
+  nodrawtoclient: -1,
+  drawonlytoclient: -1,
+  viewmodelforclient: -1,
+  exteriormodeltoclient: -1,
+  customizeentityforclient: -1,
+};
 
 /**
  * Either finds a free edict, or allocates a new one.
@@ -814,6 +825,15 @@ export function PR_LoadProgs(fileData: ArrayBuffer | null): void {
   pr_extfields.scale = ED_FindFieldOffset("scale");
   pr_extfields.gravity = ED_FindFieldOffset("gravity");
   pr_extfields.items2 = ED_FindFieldOffset("items2");
+  pr_extfields.nodrawtoclient = ED_FindFieldOffset("nodrawtoclient");
+  pr_extfields.drawonlytoclient = ED_FindFieldOffset("drawonlytoclient");
+  pr_extfields.viewmodelforclient = ED_FindFieldOffset("viewmodelforclient");
+  pr_extfields.exteriormodeltoclient = ED_FindFieldOffset(
+    "exteriormodeltoclient",
+  );
+  pr_extfields.customizeentityforclient = ED_FindFieldOffset(
+    "customizeentityforclient",
+  );
 
   qcvm.pr_effects_mask = PR_FindSupportedEffects();
 

@@ -11,6 +11,7 @@ import {
 import * as common from "../../../src/core/common/common.ts";
 import {
   edict_t,
+  EDICT_TO_PROG,
   MAX_ENT_LEAFS,
   PR_SetStringsData,
 } from "../../../src/core/progs/progs.ts";
@@ -743,6 +744,86 @@ Deno.test("SV_WritePlayersToClient sends a player in MAX_ENT_LEAFS leafs even if
         (before > alone.cursize) === expectSent,
         `${count} leafs: sent ${before} bytes, ${alone.cursize} without the other player`,
       );
+    }
+  });
+});
+
+Deno.test("nodrawtoclient and its kin keep an entity or player from a client", () => {
+  withSavedServer(() => {
+    const edicts = PR_AllocEdicts(10, 125);
+    server_context.sv = { max_edicts: 10, num_edicts: 10, edicts };
+    sv.num_edicts = 10;
+    sv.model_precache = ["", "progs/player.mdl", "progs/a.mdl"];
+    svs.maxclients = 2;
+    const clientOf = (i) => ({
+      active: true,
+      spawned: true,
+      edict: edicts[i],
+      localtime: 0,
+      lastcmd: { forwardmove: 0, sidemove: 0, upmove: 0, angles: [0, 0, 0] },
+    });
+    svs.clients = [clientOf(1), clientOf(2)];
+    const viewer = EDICT_TO_PROG(edicts[1]);
+    const other = EDICT_TO_PROG(edicts[2]);
+
+    const fields = [
+      "nodrawtoclient",
+      "drawonlytoclient",
+      "viewmodelforclient",
+      "exteriormodeltoclient",
+    ];
+    const saved = { ...pr_extfields };
+    fields.forEach((name, i) => pr_extfields[name] = 105 + i);
+    pr_extfields.customizeentityforclient = -1;
+
+    // entity number: field set on it, its value, and whether the viewer gets it
+    const cases = [
+      [3, "nodrawtoclient", viewer, false],
+      [4, "nodrawtoclient", other, true],
+      [5, "drawonlytoclient", viewer, true],
+      [6, "drawonlytoclient", other, false],
+      [7, "viewmodelforclient", other, false],
+      [8, "exteriormodeltoclient", viewer, false],
+      [9, "exteriormodeltoclient", other, true],
+    ];
+    try {
+      for (const [e, name, value] of cases) {
+        edicts[e].v.modelindex = 2;
+        edicts[e]._fieldAccessor.setInt32(pr_extfields[name], value);
+      }
+      for (let e = 1; e < 10; e++) {
+        edicts[e].num_leafs = 1;
+        edicts[e].leafnums[0] = 0;
+      }
+      const pvs = new Uint8Array([1]);
+
+      withStrings(() => {
+        const client = new client_t();
+        SV_WriteEntitiesToClient(client, edicts[1], pvs, makeMsg(1024));
+        const pack = client.frames[0].entities;
+        const sent = [];
+        for (let i = 0; i < pack.num_entities; i++) {
+          sent.push(pack.state(i).number);
+        }
+        assert(
+          sent.join() === cases.filter((c) => c[3]).map((c) => c[0]).join(),
+          "sent " + sent.join(),
+        );
+      });
+
+      const both = makeMsg(1024);
+      SV_WritePlayersToClient(svs.clients[0], edicts[1], pvs, both);
+      edicts[2]._fieldAccessor.setInt32(pr_extfields.nodrawtoclient, viewer);
+      const hidden = makeMsg(1024);
+      SV_WritePlayersToClient(svs.clients[0], edicts[1], pvs, hidden);
+      assert(hidden.cursize < both.cursize, "the other player is hidden");
+
+      edicts[1]._fieldAccessor.setInt32(pr_extfields.nodrawtoclient, viewer);
+      const own = makeMsg(1024);
+      SV_WritePlayersToClient(svs.clients[0], edicts[1], pvs, own);
+      assert(own.cursize === hidden.cursize, "a player still gets themself");
+    } finally {
+      Object.assign(pr_extfields, saved);
     }
   });
 });
