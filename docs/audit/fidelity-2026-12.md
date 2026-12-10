@@ -932,7 +932,7 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 - **Content:** AD declares it, Copper defines it (use inferred).
 - **Size:** S.
 
-#### N24. A non-client `MOVETYPE_WALK` entity freezes **Fixed (#PR)**
+#### N24. A non-client `MOVETYPE_WALK` entity freezes **Fixed (#832)**
 
 - **Area:** Server. **Kind:** extension, but `src/` matches no engine.
 - **`src/`:** `src/core/server/sv_phys.ts` `SV_Physics`: no case for WALK on a
