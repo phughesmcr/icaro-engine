@@ -815,7 +815,7 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 - **Content:** Arcane Dimensions 1.80 (read).
 - **Size:** M.
 
-#### N17. Surface queries (`DP_QC_GETSURFACE`, #434 to 439)
+#### N17. Surface queries (`DP_QC_GETSURFACE`, #434 to 439) **Fixed (#864)**
 
 - **Area:** QuakeC. **Kind:** extension.
 - **`src/`:** absent.
@@ -945,7 +945,7 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 - **Content:** inferred (QC bots, DP-style NPCs).
 - **Size:** S.
 
-#### N25. Per-client entity visibility fields
+#### N25. Per-client entity visibility fields **Fixed (#867)**, except drawing a `viewmodelforclient` entity on its view
 
 - **Area:** Server and QuakeC. **Kind:** extension.
 - **`src/`:** absent (`nodrawtoclient`, `drawonlytoclient`,
