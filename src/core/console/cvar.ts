@@ -94,6 +94,11 @@ export function Cvar_Set(
   defaultConsole.cvars.set(var_name, value, options);
 }
 
+/** Sets a cvar even if it is read-only (QuakeSpasm `cvar.c` `Cvar_SetROM`). */
+export function Cvar_SetROM(var_name: string, value: string): void {
+  defaultConsole.cvars.setRom(var_name, value);
+}
+
 /**
  * Web-only: sets a `URL_SAFE` cvar for this page load without saving it
  * (`Cvar_SetTransient`).

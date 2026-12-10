@@ -47,6 +47,7 @@ import { CRC_Init, CRC_ProcessByte } from "../../../src/core/common/crc.ts";
 import "../../../src/core/server/sv_phys.ts";
 import "../../../src/core/host/host.ts";
 import { GD_PAK_PATH } from "../../../gamedata/game_data.ts";
+import { Cvar_Set } from "../../../src/core/console/cvar.ts";
 
 COM_SetContent(quakeContent);
 
@@ -898,6 +899,9 @@ Deno.test("COM_CheckRegistered sets registered from gfx/pop.lmp", () => {
     COM_InitArgv(["quake", "-game", "x"]);
     COM_Init();
     assertEqual(com_args_state.registered.value, 1, "registered");
+    // QuakeSpasm common.c: CVAR_ROM
+    Cvar_Set("registered", "0");
+    assertEqual(com_args_state.registered.value, 1, "read-only");
     assertEqual(
       com_args_state.cmdline.string,
       "quake -game x ",
