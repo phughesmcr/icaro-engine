@@ -11,7 +11,13 @@
  * @module
  */
 
-import { ComParser, Con_DPrintf, Con_Printf } from "../common/common.ts";
+import {
+  ComParser,
+  Con_DPrintf,
+  Con_Printf,
+  Con_Warning,
+} from "../common/common.ts";
+import { COM_ModDirs } from "../pak/pak.ts";
 import {
   LOC_Format,
   LOC_GetString,
@@ -23,7 +29,13 @@ import {
   VectorCopy,
   VectorNormalize,
 } from "../common/mathlib.ts";
-import { OFS_PARM0, OFS_PARM1, OFS_PARM2, OFS_RETURN } from "./pr_comp.ts";
+import {
+  OFS_PARM0,
+  OFS_PARM1,
+  OFS_PARM2,
+  OFS_PARM3,
+  OFS_RETURN,
+} from "./pr_comp.ts";
 import {
   G_EDICTNUM,
   G_FLOAT,
@@ -141,10 +153,24 @@ export function PF_vectoyaw(): void {
   G_FLOAT_SET(OFS_RETURN, yaw);
 }
 
-/** vector vectoangles(vector) */
+/**
+ * vector(vector fwd, optional vector up) vectoangles = #51
+ *
+ * One argument is id's builtin: whole degrees in 0..360. With `up` (Dp
+ * extension DP_QC_VECTOANGLES_WITH_ROLL) it is Quakespasm-Spiked's, which
+ * gives roll too. Deviation: Quakespasm-Spiked gives one argument its new
+ * form as well (untruncated, -180..180); QuakeSpasm and Ironwail don't.
+ * @see WinQuake/pr_cmds.c PF_vectoangles
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_ext_vectoangles
+ */
 export function PF_vectoangles(): void {
   const value1 = G_VECTOR(OFS_PARM0);
   let yaw, pitch;
+
+  if (qcvm.pr_argc >= 2) {
+    PF_VectorAnglesUp(value1, G_VECTOR(OFS_PARM1), G_VECTOR(OFS_RETURN));
+    return;
+  }
 
   if (value1[1] === 0 && value1[0] === 0) {
     yaw = 0;
@@ -169,6 +195,35 @@ export function PF_vectoangles(): void {
   G_FLOAT_SET(OFS_RETURN, pitch);
   G_FLOAT_SET(OFS_RETURN + 1, yaw);
   G_FLOAT_SET(OFS_RETURN + 2, 0);
+}
+
+// Quakespasm-Spiked's VectorAngles, with the pitch negated as
+// PF_ext_vectoangles does for models
+function PF_VectorAnglesUp(
+  forward: Float32Array,
+  up: Float32Array,
+  angles: Float32Array,
+): void {
+  const toDegrees = 180 / M_PI;
+  const x = forward[0], y = forward[1], z = forward[2];
+  const upx = up[0], upy = up[1], upz = up[2];
+  if (x === 0 && y === 0) {
+    // straight up or down
+    const s = z > 0 ? -1 : 1;
+    angles[0] = z > 0 ? 90 : -90;
+    angles[1] = Math.atan2(s * upy, s * upx) * toDegrees;
+    angles[2] = 0;
+    return;
+  }
+  const pitch = -Math.atan2(z, Math.sqrt(x * x + y * y));
+  const yaw = Math.atan2(y, x);
+  const cp = Math.cos(pitch), sp = Math.sin(pitch);
+  const cy = Math.cos(yaw), sy = Math.sin(yaw);
+  const left = upx * -sy + upy * cy;
+  const above = upx * sp * cy + upy * sp * sy + upz * cp;
+  angles[0] = -pitch * toDegrees;
+  angles[1] = yaw * toDegrees;
+  angles[2] = -Math.atan2(left, above) * toDegrees;
 }
 
 // PF_Random
@@ -409,10 +464,10 @@ function qcExtension(
 /**
  * The extensions checkextension offers: Quakespasm-Spiked's list, less every
  * name Icaro can't keep the whole promise of (FTEQW's QSG_Extensions gives
- * each name's builtins). Not offered: `FRIK_FILE` (no fopen, fgets, fputs or
- * fclose), `FTE_STRINGS` (only str2chr, chr2str and strconv), `EXT_CSQC`
- * (no server side), `DP_SV_ROTATINGBMODEL` (see PF_checkextension), and the
- * names whose builtins, fields or engine features aren't ported.
+ * each name's builtins). Not offered: `DP_QC_TOKENIZE_CONSOLE` (no
+ * argv_start_index or argv_end_index), `EXT_CSQC` (no server side),
+ * `DP_SV_ROTATINGBMODEL` (see PF_checkextension), and the names whose
+ * builtins, fields or engine features aren't ported.
  * @see Quakespasm-Spiked Quake/pr_ext.c qcextensions
  * @see FTEQW engine/common/pr_bgcmd.c QSG_Extensions
  */
@@ -425,19 +480,43 @@ export const pr_qcextensions: readonly QcExtension[] = [
   qcExtension("DP_ENT_SCALE", [], 3),
   qcExtension("DP_QC_AUTOCVARS", []),
   qcExtension("DP_QC_ASINACOSATANATAN2TAN", [471, 472, 473, 474, 475]),
+  qcExtension("DP_QC_CVAR_DEFSTRING", [482]),
+  qcExtension("DP_QC_CVAR_STRING", [448]),
+  qcExtension("DP_QC_CVAR_TYPE", [495]),
   qcExtension("DP_QC_ETOS", [65]),
+  qcExtension("DP_QC_GETSURFACE", [434, 435, 436, 437, 438, 439]),
   qcExtension("DP_QC_MINMAXBOUND", [94, 95, 96], 1),
   qcExtension("DP_QC_MULTIPLETEMPSTRINGS", []),
+  qcExtension("DP_QC_RANDOMVEC", [91], 1),
   qcExtension("DP_QC_SINCOSSQRTPOW", [60, 61, 62, 97], 1),
   qcExtension("DP_QC_SPRINTF", [627]),
+  qcExtension("DP_QC_STRFTIME", [478]),
+  qcExtension("DP_QC_STRING_CASE_FUNCTIONS", [480, 481]),
+  qcExtension("DP_QC_STRINGCOLORFUNCTIONS", [476, 477]),
+  qcExtension("DP_QC_STRREPLACE", [484, 485]),
+  qcExtension("DP_QC_TOKENIZEBYSEPARATOR", [479]),
+  qcExtension("DP_QC_TRACETOSS", [64]),
+  qcExtension("DP_QC_VECTOANGLES_WITH_ROLL", [51]),
   qcExtension("DP_QC_VECTORVECTORS", [432]),
   qcExtension("DP_SV_CUSTOMIZEENTITYFORCLIENT", []),
   qcExtension("DP_SV_DRAWONLYTOCLIENT", []),
   qcExtension("DP_SV_NODRAWTOCLIENT", []),
   qcExtension("DP_SV_SETCOLOR", [401]),
   qcExtension("DP_SV_SPAWNFUNC_PREFIX", []),
+  qcExtension(
+    "FRIK_FILE",
+    [81, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119],
+    1,
+  ),
   qcExtension("FTE_QC_CHECKCOMMAND", [294]),
+  qcExtension("FTE_QC_CROSSPRODUCT", []),
   qcExtension("FTE_QC_INFOKEY", [80, 81], 1),
+  qcExtension("FTE_QC_INTCONV", [259, 260, 261, 262]),
+  qcExtension(
+    "FTE_STRINGS",
+    [221, 222, 223, 224, 225, 226, 227, 228, 229, 230],
+    1,
+  ),
   qcExtension("KRIMZON_SV_PARSECLIENTCOMMAND", [440, 441, 442]),
 ];
 
@@ -974,6 +1053,535 @@ export function PF_checkcommand(): void {
   } else {
     G_FLOAT_SET(OFS_RETURN, 0);
   }
+}
+
+// Quakespasm-Spiked's string, cvar and maths extensions (pr_ext.c). Strings
+// hold one byte per character, so index and length are the C's.
+
+const MAXSTRINGLENGTH = STRINGTEMP_LENGTH - 1;
+
+// q_tolower: ASCII only
+function PR_ToLower(s: string): string {
+  return s.replace(/[A-Z]+/g, (c) => c.toLowerCase());
+}
+
+function PR_ToUpper(s: string): string {
+  return s.replace(/[a-z]+/g, (c) => c.toUpperCase());
+}
+
+// C's atoi, and strtoul with base 16: leading space, a sign, digits (0x
+// allowed in hex), 0 for anything else; wrapped to 32 bits
+function PR_ParseInt(s: string, radix: 10 | 16): number {
+  const m =
+    (radix === 10 ?
+      /^[\t-\r ]*([+-]?)([0-9]+)/ :
+      /^[\t-\r ]*([+-]?)(?:0[xX](?=[0-9a-fA-F]))?([0-9a-fA-F]+)/).exec(s);
+  if (m === null) return 0;
+  let value = 0;
+  for (const digit of m[2]) {
+    value = (value * radix + parseInt(digit, radix)) >>> 0;
+  }
+  return (m[1] === "-" ? -value : value) | 0;
+}
+
+// compares up to len characters as unsigned bytes, with the end of a string
+// as 0 (common.c q_strcasecmp, q_strncasecmp); a negative len is no limit, as
+// the C's size_t makes it
+function PR_CompareCase(a: string, b: string, len: number): number {
+  a = PR_ToLower(a);
+  b = PR_ToLower(b);
+  for (let i = 0; len < 0 || i < len; i++) {
+    const c1 = i < a.length ? a.charCodeAt(i) : 0;
+    const c2 = i < b.length ? b.charCodeAt(i) : 0;
+    if (c1 === 0 || c1 !== c2) return c1 - c2;
+  }
+  return 0;
+}
+
+// the s1 offset of strncmp and strncasecmp: a bad one compares from the end.
+// The C works out the s2 offset too and then ignores it.
+function PR_CompareOffset(a: string): number {
+  const ofs = qcvm.pr_argc > 3 ? Q_FloatToInt(G_FLOAT(OFS_PARM3)) : 0;
+  return ofs < 0 || ofs > a.length ? a.length : ofs;
+}
+
+/** float(string s1, string s2, optional float len, ...) strncmp = #228 */
+export function PF_strncmp(): void {
+  const a = G_STRING(OFS_PARM0);
+  const b = G_STRING(OFS_PARM1);
+  let equal: boolean;
+  if (qcvm.pr_argc > 2) {
+    const len = Q_FloatToInt(G_FLOAT(OFS_PARM2));
+    const from = a.substring(PR_CompareOffset(a));
+    equal = len < 0 ?
+      from === b :
+      from.substring(0, len) === b.substring(0, len);
+  } else {
+    equal = a === b;
+  }
+  // Q_strcmp and Q_strncmp answer only 0 or -1
+  G_FLOAT_SET(OFS_RETURN, equal ? 0 : -1);
+}
+
+/** float(string s1, string s2, ...) strcasecmp = #229, strncasecmp = #230 */
+export function PF_strncasecmp(): void {
+  const a = G_STRING(OFS_PARM0);
+  const b = G_STRING(OFS_PARM1);
+  if (qcvm.pr_argc > 2) {
+    const len = Q_FloatToInt(G_FLOAT(OFS_PARM2));
+    const from = a.substring(PR_CompareOffset(a));
+    G_FLOAT_SET(OFS_RETURN, PR_CompareCase(from, b, len));
+  } else {
+    G_FLOAT_SET(OFS_RETURN, PR_CompareCase(a, b, -1));
+  }
+}
+
+/** float(string str, string sub, optional float start) strstrofs = #221 */
+export function PF_strstrofs(): void {
+  const str = G_STRING(OFS_PARM0);
+  const sub = G_STRING(OFS_PARM1);
+  const first = qcvm.pr_argc > 2 ? Q_FloatToInt(G_FLOAT(OFS_PARM2)) : 0;
+  const found = first < 0 || first > str.length ? -1 : str.indexOf(sub, first);
+  G_FLOAT_SET(OFS_RETURN, found);
+}
+
+/**
+ * string(float pad, string s, ...) strpad = #225: spaces to the width, on the
+ * right, or on the left for a negative width
+ */
+export function PF_strpad(): void {
+  let pad = Q_FloatToInt(G_FLOAT(OFS_PARM0));
+  const src = PF_VarString(1);
+  const left = pad < 0;
+  pad = left ? -pad - src.length : Math.min(pad, MAXSTRINGLENGTH) - src.length;
+  const spaces = " ".repeat(Math.max(0, Math.min(pad, MAXSTRINGLENGTH)));
+  G_INT_SET(OFS_RETURN, PR_SetTempString(left ? spaces + src : src + spaces));
+}
+
+/**
+ * string(infostring old, string key, string value, ...) infoadd = #226: the
+ * `\key\value` string with the key set, or dropped for an empty value
+ */
+export function PF_infoadd(): void {
+  const info = G_STRING(OFS_PARM0);
+  const key = G_STRING(OFS_PARM1);
+  const value = PF_VarString(2);
+  if (key === "") {
+    G_INT_SET(OFS_RETURN, G_INT(OFS_PARM0));
+    return;
+  }
+
+  // copy every other pair
+  let out = "";
+  let i = 0;
+  while (i < info.length) {
+    const start = i;
+    if (info[i++] !== "\\") break;
+    if (info.startsWith(key + "\\", i)) {
+      i += key.length + 1;
+      while (i < info.length && info[i] !== "\\") i++;
+    } else {
+      while (i < info.length && info[i] !== "\\") i++;
+      if (info[i++] !== "\\") break;
+      while (i < info.length && info[i] !== "\\") i++;
+      if (out.length + (i - start) >= MAXSTRINGLENGTH) break;
+      out += info.substring(start, i);
+    }
+  }
+
+  if (i < info.length) {
+    Con_Warning("PF_infoadd: invalid source info\n");
+  } else if (value !== "") {
+    if (key.includes("\\") || value.includes("\\")) {
+      Con_Warning("PF_infoadd: invalid key/value\n");
+    } else if (out.length + 2 + key.length + value.length >= MAXSTRINGLENGTH) {
+      Con_Warning("PF_infoadd: length exceeds max\n");
+    } else {
+      out += "\\" + key + "\\" + value;
+    }
+  }
+  G_INT_SET(OFS_RETURN, PR_SetTempString(out));
+}
+
+/** string(infostring info, string key) infoget = #227 */
+export function PF_infoget(): void {
+  const info = G_STRING(OFS_PARM0);
+  const key = G_STRING(OFS_PARM1);
+  let i = 0;
+  while (i < info.length) {
+    if (info[i++] !== "\\") break;
+    if (info.startsWith(key + "\\", i)) {
+      i += key.length + 1;
+      const end = info.indexOf("\\", i);
+      const value = info.substring(i, end < 0 ? info.length : end);
+      G_INT_SET(OFS_RETURN, PR_SetTempString(value));
+      return;
+    }
+    while (i < info.length && info[i] !== "\\") i++;
+    if (info[i++] !== "\\") break;
+    while (i < info.length && info[i] !== "\\") i++;
+  }
+  G_INT_SET(OFS_RETURN, 0);
+}
+
+/** int(string) stoi = #259 */
+export function PF_stoi(): void {
+  G_INT_SET(OFS_RETURN, PR_ParseInt(G_STRING(OFS_PARM0), 10));
+}
+
+/** string(int) itos = #260 */
+export function PF_itos(): void {
+  G_INT_SET(OFS_RETURN, PR_SetTempString(String(G_INT(OFS_PARM0))));
+}
+
+/** int(string) stoh = #261 */
+export function PF_stoh(): void {
+  G_INT_SET(OFS_RETURN, PR_ParseInt(G_STRING(OFS_PARM0), 16));
+}
+
+/** string(int) htos = #262 */
+export function PF_htos(): void {
+  const hex = (G_INT(OFS_PARM0) >>> 0).toString(16);
+  G_INT_SET(OFS_RETURN, PR_SetTempString(hex));
+}
+
+/** void(string s, ...) print = #339: to the console, developer or not */
+export function PF_print(): void {
+  for (let i = 0; i < qcvm.pr_argc; i++) {
+    Con_Printf("%s", G_STRING(OFS_PARM0 + i * 3));
+  }
+}
+
+/**
+ * string(string cvarname) cvar_string = #448. "game", which is no cvar, gives
+ * the game directories, as `id1;mymod`.
+ */
+export function PF_cvar_string(): void {
+  const name = G_STRING(OFS_PARM0);
+  const variable = Cvar_FindVar(name);
+  if (variable !== null) {
+    G_INT_SET(OFS_RETURN, PR_SetTempString(variable.string));
+  } else if (name === "game") {
+    const dirs = COM_ModDirs().map((dir) => dir.name).reverse();
+    G_INT_SET(OFS_RETURN, PR_SetTempString(["id1", ...dirs].join(";")));
+  } else {
+    G_INT_SET(OFS_RETURN, 0);
+  }
+}
+
+/** string(string cvarname) cvar_defstring = #482 */
+export function PF_cvar_defstring(): void {
+  const value = Cvar_FindVar(G_STRING(OFS_PARM0))?.default_string ?? null;
+  G_INT_SET(OFS_RETURN, value === null ? 0 : PR_SetTempString(value));
+}
+
+/** float(string cvarname) cvar_type = #495: 1 exists, 2 saved, 8 the engine's */
+export function PF_cvar_type(): void {
+  const variable = Cvar_FindVar(G_STRING(OFS_PARM0));
+  let type = 0;
+  if (variable !== null) {
+    type = 1;
+    if (variable.archive === true || variable.seta === true) type |= 2;
+    if (variable.userdefined !== true) type |= 8;
+  }
+  G_FLOAT_SET(OFS_RETURN, type);
+}
+
+/** string(string s, ...) strtolower = #480 */
+export function PF_strtolower(): void {
+  G_INT_SET(OFS_RETURN, PR_SetTempString(PR_ToLower(G_STRING(OFS_PARM0))));
+}
+
+/** string(string s, ...) strtoupper = #481 */
+export function PF_strtoupper(): void {
+  G_INT_SET(OFS_RETURN, PR_SetTempString(PR_ToUpper(G_STRING(OFS_PARM0))));
+}
+
+/**
+ * float(string s, string separator1, ...) tokenizebyseparator = #479: up to
+ * seven separators, tokens read with argv. The character after a separator
+ * always starts the next token.
+ */
+export function PF_tokenizebyseparator(): void {
+  const str = G_STRING(OFS_PARM0);
+  const separators: string[] = [];
+  for (let i = 1; i < qcvm.pr_argc && i <= 7; i++) {
+    separators.push(G_STRING(OFS_PARM0 + i * 3));
+  }
+
+  const qctoken = qcvm.qctoken;
+  qctoken.length = 0;
+  let start = 0;
+  for (let i = 0; str.length > 0; i++) {
+    const separator = separators.find((s) => str.startsWith(s, i));
+    if (i < str.length && separator === undefined) continue;
+    qctoken.push(str.substring(start, i));
+    if (i < str.length) i += separator!.length;
+    if (i >= str.length || qctoken.length >= MAXQCTOKENS) break;
+    start = i;
+  }
+  G_FLOAT_SET(OFS_RETURN, qctoken.length);
+}
+
+// strreplace and strireplace, stopping where the result would no longer fit
+function PF_replace(ignoreCase: boolean): void {
+  const search = G_STRING(OFS_PARM0);
+  const replace = G_STRING(OFS_PARM1);
+  const subject = G_STRING(OFS_PARM2);
+  if (search === "") {
+    G_INT_SET(OFS_RETURN, PR_SetTempString(subject));
+    return;
+  }
+  const needle = ignoreCase ? PR_ToLower(search) : search;
+  const haystack = ignoreCase ? PR_ToLower(subject) : subject;
+  const limit = STRINGTEMP_LENGTH - replace.length - 2;
+  let out = "";
+  for (let i = 0; i < subject.length && out.length < limit;) {
+    if (haystack.startsWith(needle, i)) {
+      out += replace;
+      i += search.length;
+    } else {
+      out += subject[i++];
+    }
+  }
+  G_INT_SET(OFS_RETURN, PR_SetTempString(out));
+}
+
+/** string(string search, string replace, string subject) strreplace = #484 */
+export function PF_strreplace(): void {
+  PF_replace(false);
+}
+
+/**
+ * string(string search, string replace, string subject) strireplace = #485.
+ * Deviation: Quakespasm-Spiked compares only a pointer's size of characters.
+ */
+export function PF_strireplace(): void {
+  PF_replace(true);
+}
+
+// The characters a string draws, without its FTE/DP `^` colour markup; a
+// leading \1 or \2 and ^a or ^m set the high bit. Deviation: `^d` draws
+// nothing, where Quakespasm-Spiked returns a stray "^" and eats a character.
+// Quakespasm-Spiked pr_ext.c PR_Markup_Begin, PR_Markup_Parse
+function PR_Decolorize(text: string): string {
+  let mask = 0;
+  let i = 0;
+  if (text.charCodeAt(0) === 1 || text.charCodeAt(0) === 2) {
+    mask = 128;
+    i = 1;
+  }
+  const markup = pr_checkextension.value !== 0;
+  const codepoint = (hex: string): number => {
+    const c = parseInt(hex || "0", 16);
+    if (c >= 0xe000 && c <= 0xe0ff) return c & 0xff;
+    return c >= 0x20 && c <= 0x7f ? c : 63; // "?"
+  };
+  const skip = /^\^(?:[0-9hbsrd]|x[0-9a-fA-F]{3}|&[0-9a-fA-F-]{2})/;
+  const unicode = /^\^(?:U([0-9a-fA-F]{4})|\{([0-9a-fA-F]*)\}?)/;
+  let out = "";
+  while (i < text.length) {
+    if (markup && text[i] === "^") {
+      const rest = text.substring(i);
+      const code = skip.exec(rest);
+      if (code !== null) {
+        if (code[0] === "^d") mask = 0;
+        i += code[0].length;
+        continue;
+      }
+      if (rest[1] === "a" || rest[1] === "m") {
+        mask ^= 128;
+        i += 2;
+        continue;
+      }
+      const u = unicode.exec(rest);
+      if (u !== null) {
+        const c = codepoint(u[1] ?? u[2]);
+        if (c === 0) break;
+        out += String.fromCharCode(c);
+        i += u[0].length;
+        continue;
+      }
+      if (rest[1] === "^") i++;
+    }
+    out += String.fromCharCode(text.charCodeAt(i++) | mask);
+  }
+  return out;
+}
+
+/** float(string s) strlennocol = #476 */
+export function PF_strlennocol(): void {
+  G_FLOAT_SET(OFS_RETURN, PR_Decolorize(G_STRING(OFS_PARM0)).length);
+}
+
+/** string(string s) strdecolorize = #477 */
+export function PF_strdecolorize(): void {
+  const text = PR_Decolorize(G_STRING(OFS_PARM0));
+  G_INT_SET(OFS_RETURN, PR_SetTempString(text));
+}
+
+const WEEKDAYS = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+];
+const MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+/**
+ * C's strftime in the "C" locale, less the ISO week years (%g %G %V) and the
+ * week numbers (%U %W), which stay as written.
+ */
+export function PR_Strftime(format: string, date: Date, utc: boolean): string {
+  const year = utc ? date.getUTCFullYear() : date.getFullYear();
+  const month = utc ? date.getUTCMonth() : date.getMonth();
+  const day = utc ? date.getUTCDate() : date.getDate();
+  const weekday = utc ? date.getUTCDay() : date.getDay();
+  const hours = utc ? date.getUTCHours() : date.getHours();
+  const minutes = utc ? date.getUTCMinutes() : date.getMinutes();
+  const seconds = utc ? date.getUTCSeconds() : date.getSeconds();
+  const pad = (n: number, width = 2, fill = "0") =>
+    String(n).padStart(width, fill);
+  const offset = utc ? 0 : -date.getTimezoneOffset();
+
+  const convert = (spec: string): string => {
+    switch (spec) {
+      case "a":
+        return WEEKDAYS[weekday].substring(0, 3);
+      case "A":
+        return WEEKDAYS[weekday];
+      case "b":
+      case "h":
+        return MONTHS[month].substring(0, 3);
+      case "B":
+        return MONTHS[month];
+      case "c":
+        return PR_Strftime("%a %b %e %H:%M:%S %Y", date, utc);
+      case "C":
+        return pad(Math.floor(year / 100));
+      case "d":
+        return pad(day);
+      case "D":
+      case "x":
+        return PR_Strftime("%m/%d/%y", date, utc);
+      case "e":
+        return pad(day, 2, " ");
+      case "F":
+        return PR_Strftime("%Y-%m-%d", date, utc);
+      case "H":
+        return pad(hours);
+      case "I":
+        return pad(hours % 12 || 12);
+      case "j": {
+        const days = (Date.UTC(year, month, day) - Date.UTC(year, 0, 1)) /
+          86400000;
+        return pad(days + 1, 3);
+      }
+      case "m":
+        return pad(month + 1);
+      case "M":
+        return pad(minutes);
+      case "n":
+        return "\n";
+      case "p":
+        return hours < 12 ? "AM" : "PM";
+      case "r":
+        return PR_Strftime("%I:%M:%S %p", date, utc);
+      case "R":
+        return PR_Strftime("%H:%M", date, utc);
+      case "S":
+        return pad(seconds);
+      case "t":
+        return "\t";
+      case "T":
+      case "X":
+        return PR_Strftime("%H:%M:%S", date, utc);
+      case "u":
+        return String(weekday || 7);
+      case "w":
+        return String(weekday);
+      case "y":
+        return pad(year % 100);
+      case "Y":
+        return String(year);
+      case "z": {
+        const away = Math.abs(offset);
+        return (offset < 0 ? "-" : "+") + pad(Math.floor(away / 60)) +
+          pad(away % 60);
+      }
+      case "Z": {
+        if (utc) return "GMT";
+        const parts = new Intl.DateTimeFormat("en-US", {
+          timeZoneName: "short",
+        }).formatToParts(date);
+        return parts.find((p) => p.type === "timeZoneName")?.value ?? "";
+      }
+      case "%":
+        return "%";
+      default:
+        return "%" + spec;
+    }
+  };
+  return format.replace(/%([\s\S])/g, (_match, spec) => convert(spec));
+}
+
+/** string(float uselocaltime, string format, ...) strftime = #478 */
+export function PF_strftime(): void {
+  const text = PR_Strftime(
+    G_STRING(OFS_PARM1),
+    new Date(),
+    G_FLOAT(OFS_PARM0) === 0,
+  );
+  G_INT_SET(OFS_RETURN, PR_SetTempString(text));
+}
+
+/** vector() randomvec = #91: a point inside the unit sphere */
+export function PF_randomvec(): void {
+  const ret = G_VECTOR(OFS_RETURN);
+  let x, y, z;
+  do {
+    x = Sys_Random() * 2 - 1;
+    y = Sys_Random() * 2 - 1;
+    z = Sys_Random() * 2 - 1;
+  } while (x * x + y * y + z * z >= 1);
+  ret[0] = x;
+  ret[1] = y;
+  ret[2] = z;
+}
+
+/** float(float value) anglemod = #102 */
+export function PF_anglemod(): void {
+  let v = G_FLOAT(OFS_PARM0);
+  // in float32, as the C; stop where a turn is too small to change v (the C
+  // would never return)
+  while (v >= 360 && Math.fround(v - 360) !== v) v = Math.fround(v - 360);
+  while (v < 0 && Math.fround(v + 360) !== v) v = Math.fround(v + 360);
+  G_FLOAT_SET(OFS_RETURN, v);
+}
+
+/** vector(vector v1, vector v2) crossproduct */
+export function PF_crossproduct(): void {
+  CrossProduct(
+    G_VECTOR(OFS_PARM0),
+    G_VECTOR(OFS_PARM1),
+    G_VECTOR(OFS_RETURN),
+  );
 }
 
 export function PF_Fixme(): void {

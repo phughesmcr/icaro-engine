@@ -38,11 +38,10 @@ FTE, are the section under those filters. Demo rewind is the Ironwail
 rasterizer.
 
 PF_Fixme slot #5 `setabssize` and slots #63–66 `changepitch`, `TraceToss`, and
-`WaterMove` match WinQuake `pr_cmds.c`. The Quake 2 bodies are behind
-`#ifdef QUAKE2`. `setcolor` is not an id Quake builtin. `DP_QC_STRFTIME` is an
-extension name only, in Ironwail and QuakeSpasm too; Icaro lists it and does not
-implement `PF_strftime`. `PF_checkextension` answers as Quakespasm-Spiked for
-the names whose builtins Icaro has (`pr_qcextensions`).
+`WaterMove` match WinQuake `pr_cmds.c`, whose bodies are behind `#ifdef QUAKE2`;
+Icaro's #64 is Quakespasm-Spiked's `tracetoss`. `setcolor` is not an id Quake
+builtin. `PF_checkextension` answers as Quakespasm-Spiked for the names whose
+builtins Icaro has (`pr_qcextensions`).
 
 ## Counts
 
@@ -127,10 +126,10 @@ Not-ported and partial rows share this table.
 
 | Tag | Status | Where | Gap | In src/ |
 | --- | --- | --- | --- | --- |
-| QSS and FTE | partial | pr_builtins.ts | PF_checkextension answers as QSS for the names whose builtins src/ has (D10). Mods that gate on FRIK_FILE, FTE_STRINGS, EXT_CSQC, or DP_SV_ROTATINGBMODEL still take the fallback. | Many of those builtins already exist. Rotating .avelocity push is in sv_phys.ts. As in QSS (PR_CanPushRotate), a progs that asks for DP_SV_ROTATINGBMODEL turns it on; otherwise avelocity is ignored, with one warning. The check still answers false, because world.ts doesn't clip rotated brush models. |
+| QSS and FTE | partial | pr_builtins.ts | PF_checkextension answers as QSS for the names whose builtins src/ has (D10). Mods that gate on EXT_CSQC, or DP_SV_ROTATINGBMODEL still take the fallback. | Many of those builtins already exist. Rotating .avelocity push is in sv_phys.ts. As in QSS (PR_CanPushRotate), a progs that asks for DP_SV_ROTATINGBMODEL turns it on; otherwise avelocity is ignored, with one warning. The check still answers false, because world.ts doesn't clip rotated brush models. |
 | QSS and FTE | not ported | pr_cmds.ts | tracebox (#90; QSS pr_ext.c PF_tracebox, FTE PF_traceboxdp), and FTE's PF_svtraceline, which passes its third argument whole to World_Move as MOVE_* bits (3 world only, 4 model meshes, 16 triggers, 32 everything, 64 lag-compensated, 128 entity chain, 256 other only), takes self as the ignore entity in a 3-argument call and mins/maxs in a 6-argument call, and sets trace_endcontents, trace_surfaceflags, trace_dphittexturename and the other DP/FTE trace globals. Also: QSS keeps id's four arguments (SV_Move uses type & 3, plus MOVE_HITALLCONTENTS 1<<9). The trace runs in server world collision. The missing piece is the builtin. | traceline takes id's four arguments (v1, v2, nomonsters, ignore entity) and zeroes NaN vectors, as QuakeSpasm does; nomonsters goes to SV_Move unmasked, whose === tests make 3, or 1 with a higher bit set, a normal trace that hits monsters (FTE: world only). Only id's trace globals are set. No tracebox. |
 | QSS and FTE | not ported | QSS pr_ext.c, FTE pr_cmds.c | te_gunshot, te_spark, and the other QC temp-entity helpers (QSS registers #405 to 433 as well as FTE). Also: The effects would be temp entities on the client. The gap is the builtin set. | Not in the builtin set. |
-| QSS and FTE | not ported | file builtins | fopen, whichpack, and search_begin. | No file-IO builtins of that set. |
+| QSS and FTE | not ported | file builtins | whichpack and search_begin. | FRIK_FILE's fopen, fgets, fputs and fclose are in pr_files.ts. |
 | QSS and FTE | not ported | find builtins | findfloat, findchain, findflags, findradius_list, and copyentity. | findradius still uses .chain. |
 | QSS and FTE | not ported | bitshift | bitshift. | Not in the builtin set. |
 | QSS and FTE | partial | bsp_bspx.ts, bsp_external.ts | BSPX lumps past RGBLIGHTING: LMSHIFT / LMOFFSET, DECOUPLED_LM, LMSTYLE16, LIGHTING_E5BGR9, LIGHTINGDIR, LIGHTGRID_OCTREE, BRUSHLIST, VERTEXNORMALS / FACENORMALS, and ENVMAP. | Those lumps are ignored. RGBLIGHTING is ported. |
@@ -150,7 +149,7 @@ gl_model.c row.
 | not ported | cmd.c, protocol.h | Protocols BJP3 (10002) and DP7 (3504), plus the cmd pext and cmd protocols handshake. | Not in the protocol set. |
 | not ported | cl_nopext | cl_nopext. | Not in src/. |
 | not ported | pr_ext.c | multicast, registercvar, forceinfokey, and globalstat. | Not in the builtin set. infokey (#80, as QSS) and infokeyf are in pr_cmds.ts. |
-| not ported | pr_ext.c | infoadd, infoget, strncmp, strpad, checkbuiltin, and builtin_find. | Not in the builtin set. |
+| not ported | pr_ext.c | checkbuiltin and builtin_find. | Not in the builtin set. |
 | not ported | r_part_fte.c | effectinfo .cfg particle scripts and r_particledesc. | Particles are classic r_part.ts only. |
 | not ported | menu.c | MenuQC, a third VM (cls.menu_qcvm, m_draw, m_toggle). | No menu_qcvm in src/. |
 | not ported | fs_zip.c | pakN.pk3, .kpf, and zip mounts. | pak.ts is .pak only. The QuakeEX.kpf loc fallback is already the sezero QuakeSpasm partial. This row is the general archive mount. |
