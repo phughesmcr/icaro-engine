@@ -9,7 +9,7 @@
  */
 
 import { Sys_Error } from "../../platform/sys.ts";
-import { Cvar_RegisterVariable, Cvar_Set, cvar_t } from "../console/cvar.ts";
+import { Cvar_RegisterVariable, Cvar_SetROM, cvar_t } from "../console/cvar.ts";
 import { COM_BaseIsOwnData, COM_LoadFile } from "../pak/pak.ts";
 import { Con_Printf } from "./con_print.ts";
 import { com_args_state } from "./com_args_state.ts";
@@ -118,8 +118,8 @@ export function COM_CheckRegistered(): void {
     }
   }
 
-  Cvar_Set("cmdline", com_args_state.com_cmdline);
-  Cvar_Set("registered", "1");
+  Cvar_SetROM("cmdline", com_args_state.com_cmdline);
+  Cvar_SetROM("registered", "1");
   com_args_state.static_registered = 1;
   Con_Printf("Playing registered version.\n");
 }
@@ -128,8 +128,10 @@ export function COM_CheckRegistered(): void {
 export function COM_Init(): void {
   if (com_args_state.registered === null) {
     com_args_state.registered = new cvar_t("registered", "0");
+    com_args_state.registered.rom = true; // QuakeSpasm common.c
     Cvar_RegisterVariable(com_args_state.registered);
     com_args_state.cmdline = new cvar_t("cmdline", "0", false, true);
+    com_args_state.cmdline.rom = true;
     Cvar_RegisterVariable(com_args_state.cmdline);
   }
 

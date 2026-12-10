@@ -756,3 +756,18 @@ Deno.test("cvar_t constructor tolerates undefined or null initial string", () =>
   assertEqual(fromNull.string, "", "null defaults to empty string");
   assertEqual(fromNull.value, 0, "null numeric value is 0");
 });
+
+Deno.test("a read-only cvar ignores the console and cvar_set", () => {
+  const rom = new cvar.cvar_t("test_cac_rom", "1");
+  rom.rom = true;
+  cvar.Cvar_RegisterVariable(rom);
+
+  run("test_cac_rom 2");
+  run("set test_cac_rom 3");
+  run("toggle test_cac_rom");
+  cvar.Cvar_Set("test_cac_rom", "4"); // as QC's cvar_set does
+  assertEqual(rom.string, "1", "unchanged");
+
+  cvar.Cvar_SetROM("test_cac_rom", "5");
+  assertEqual(rom.value, 5, "the engine's own write");
+});
