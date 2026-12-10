@@ -507,7 +507,7 @@ relative to `Quake/` and FTE paths to `engine/`.
 
 ### Content-breaking
 
-#### N1. QSS's default demos start with an `FTE2` serverinfo prefix **Fixed (#NNN)**
+#### N1. QSS's default demos start with an `FTE2` serverinfo prefix **Fixed (#914)**
 
 Demos play: `src/core/client/cl_fte.ts` reads replacement deltas, their stats
 and `PROTOCOL_VERSION_FTE` baselines (#865 first refused the prefix by name).
