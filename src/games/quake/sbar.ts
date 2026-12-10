@@ -1077,10 +1077,11 @@ function Sbar_DrawPing() {
 function Sbar_DeathmatchOverlay() {
   const pic = qc_services.Draw_CachePic("gfx/ranking.lmp");
   if (pic != null) {
-    // M_DrawPic centers on 320x200
+    // as C's M_DrawPic: centred across, not down, so the title stays above
+    // the rows
     qc_services.Draw_Pic(
       ((320 - pic.width) / 2) + ((_vid.width - 320) >> 1),
-      8 + ((_vid.height - 200) >> 1),
+      8,
       pic,
     );
   }
@@ -1245,7 +1246,7 @@ function Sbar_IntermissionNumber(
   digits: number,
   color: number,
 ) {
-  const str = String(Math.abs(num));
+  const str = String(num); // C Sbar_itoa keeps the minus sign
   let ptr = 0;
 
   if (str.length > digits) {

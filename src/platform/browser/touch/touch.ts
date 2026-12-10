@@ -41,12 +41,18 @@ import {
   tl_state,
 } from "./touch_layout.ts";
 import { WakeLock_Hold, WakeLock_Release } from "../wake_lock.ts";
+import {
+  Touch_AimAssistCone,
+  Touch_AimAssistLevel,
+} from "../../ports/aim_assist.ts";
+
+export { Touch_AimAssistCone, Touch_AimAssistLevel };
 
 // CVARS (archived, set from the Touch Controls menu)
 
 // Web-only: how wide the server's autoaim cone is, 0 (off) to 4. See
 // Touch_AimAssistFrame.
-export const touch_aimassist = makeCvarDesc("touch_aimassist", "2", true);
+export const touch_aimassist = makeCvarDesc("touch_aimassist", "0", true);
 export const touch_sensitivity = makeCvarDesc("touch_sensitivity", "1", true); // drag look speed
 // gyro aiming: 0 off, 1 always, 2 while a finger is aiming (the look area or a
 // hold button, so lifting it ratchets the view), 3 while FIRE is held
@@ -2088,32 +2094,12 @@ export function Touch_Frame(): void {
 // (single player and games this browser hosts, where it applies to every
 // player); an online room runs its own.
 
-// sv_aim for each level, about 0, 14, 22, 30 and 37 degrees each side;
-// level 2 is id's default (0.93). sv_aim itself defaults to 1, autoaim off,
-// as QuakeSpasm-Spiked (sv_main.ts)
-const AIM_ASSIST_CONES = [1, 0.97, 0.93, 0.87, 0.8];
-const AIM_ASSIST_DEFAULT = 2;
-
-// The level last written to sv_aim. Starting at the default means a player
-// who never moves the slider keeps sv_aim as the console or a config set it
-// (so autoaim stays off while the slider shows level 2), and a saved level
-// other than the default is applied on the first frame.
+// The level last written to sv_aim. Level 0, the default, matches sv_aim's
+// default of 1, so nothing is written until the slider or a config says
+// otherwise; a saved level is applied on the first frame.
 // The Local game page's Autoaim row (menu_cvars.ts) writes sv_aim too; the
-// one changed last wins, as with a console sv_aim.
-let aimAssistApplied = AIM_ASSIST_DEFAULT;
-
-/** touch_aimassist's value as a level, rounded and clamped */
-export function Touch_AimAssistLevel(v: number): number {
-  const level = Math.round(v);
-  if (level < 0) return 0;
-  if (level >= AIM_ASSIST_CONES.length) return AIM_ASSIST_CONES.length - 1;
-  return level;
-}
-
-/** sv_aim for a touch_aimassist level */
-export function Touch_AimAssistCone(level: number): number {
-  return AIM_ASSIST_CONES[Touch_AimAssistLevel(level)];
-}
+// one changed last wins, as with a console sv_aim. The slider shows sv_aim.
+let aimAssistApplied = 0;
 
 /**
  * Writes sv_aim when touch_aimassist changes (from the menu or the console).
@@ -2125,7 +2111,7 @@ export function Touch_AimAssistFrame(): void {
   if (level === aimAssistApplied) return;
   if (input_port.cvarFindVar("sv_aim") === null) return;
   aimAssistApplied = level;
-  input_port.cvarSetValue("sv_aim", AIM_ASSIST_CONES[level]);
+  input_port.cvarSetValue("sv_aim", Touch_AimAssistCone(level));
 }
 
 /**

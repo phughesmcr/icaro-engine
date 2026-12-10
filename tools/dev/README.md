@@ -146,8 +146,8 @@ config), so one script can hold several.
 `base: "icaro"` is built from the checkout's `base/` when the session opens; the
 other bases are read from the data folder. With `base: "icaro"`, `game` is
 looked for in `<data>/icaro/<game>/`, beside the built base, as `-base icaro`
-does; headless needs only the folder, a browser session its `pak0.pak`
-(`GAMEDEV.md`). Headless has no renderer and
+does; headless needs only the folder, a browser session one of its
+`pak0.pak`, listing or `progs.dat` (`GAMEDEV.md`). Headless has no renderer and
 no sound
 (`src/app/headless_host.ts`). On both backends the game is in lockstep: it
 advances only inside `map`, `cmd` and `step`.
@@ -169,10 +169,12 @@ options:
 | `checkout` | Serve this checkout instead (an absolute path, with its modules)  |
 
 The page takes its command line from the URL, so there are no `args`, and `game`
-is one directory with a `pak0.pak`, looked for under the base (for `librequake`,
-`<data>/librequake/<game>`; for `icaro`, `<data>/icaro/<game>`). `open` throws, naming the data folder, when a pak
-is missing, so the launcher never downloads one. A `ref` whose
-`package-lock.json` differs from the installed modules runs `npm ci`.
+is one directory, with a `pak0.pak`, loose files or a `progs.dat`, looked for
+under the base (for `librequake`, `<data>/librequake/<game>`; for `icaro`,
+`<data>/icaro/<game>`). `open` throws, naming the data folder, when the base's
+pak or the game directory is missing, so the launcher never downloads one. A
+`ref` whose `package-lock.json` differs from the installed modules runs
+`npm ci`.
 
 `HEADED=1` shows the window, and `CHANNEL` and `SWIFTSHADER` work as for the
 smoke test (`tools/browser/README.md`). `ICARO_URL` uses a server that is

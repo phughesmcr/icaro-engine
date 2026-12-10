@@ -434,6 +434,7 @@ export const pr_qcextensions: readonly QcExtension[] = [
   qcExtension("DP_SV_CUSTOMIZEENTITYFORCLIENT", []),
   qcExtension("DP_SV_DRAWONLYTOCLIENT", []),
   qcExtension("DP_SV_NODRAWTOCLIENT", []),
+  qcExtension("DP_SV_SETCOLOR", [401]),
   qcExtension("DP_SV_SPAWNFUNC_PREFIX", []),
   qcExtension("FTE_QC_CHECKCOMMAND", [294]),
   qcExtension("FTE_QC_INFOKEY", [80, 81], 1),
