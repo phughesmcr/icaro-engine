@@ -246,6 +246,19 @@ export const gl_overbright_models: CvarDesc = {
   value: 1,
   archive: true,
 };
+/**
+ * 0 lights the palette's fullbright colours (224 up) like any other, drops
+ * external glow images and turns off the flames' full light. 1 by default and
+ * archived, as in QuakeSpasm and Ironwail.
+ *
+ * @see QuakeSpasm Quake/gl_rmain.c gl_fullbrights
+ */
+export const gl_fullbrights: CvarDesc = {
+  name: "gl_fullbrights",
+  string: "1",
+  value: 1,
+  archive: true,
+};
 export const r_shadows: CvarDesc = {
   name: "r_shadows",
   string: "0",

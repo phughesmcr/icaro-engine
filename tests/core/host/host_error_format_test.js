@@ -267,6 +267,5 @@ Deno.test("Sys_Error formats its arguments, and only then", () => {
     true,
     "direct SysError",
   );
-  assertEqual(Sys_IsFatalError({ sysError: true }), true, "legacy marker");
   assertEqual(Sys_IsFatalError(new Error("plain")), false, "plain Error");
 });

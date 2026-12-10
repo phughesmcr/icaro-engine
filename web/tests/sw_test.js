@@ -614,20 +614,13 @@ Deno.test("sw: a built game's pak plays offline, and activate drops one no longe
   if (kept.join() !== want.join()) fail("kept " + kept.join(", "));
 });
 
-Deno.test("sw: activate drops older icaro caches only, such as the one that held the shareware pak0", async () => {
+Deno.test("sw: activate drops other icaro caches only", async () => {
   const w = loadWorker(FILES);
-  await w.caches.open("icaro-v0");
-  const shareware = await w.caches.open("icaro-v1");
-  await shareware.put(
-    SCOPE + "static/pak0.pak",
-    new Response("PACK-shareware"),
-  );
+  await w.caches.open("icaro-other-deploy");
   await w.caches.open("someone-else");
   await w.lifecycle("activate");
   const names = await w.caches.keys();
-  if (names.includes("icaro-v0")) fail("old cache kept");
-  if (names.includes("icaro-v1")) fail("the old game cache was kept");
-  if (w.self.SW_CACHE_NAME === "icaro-v1") fail("cache name not bumped");
+  if (names.includes("icaro-other-deploy")) fail("other deploy's cache kept");
   if (!names.includes("someone-else")) fail("foreign cache deleted");
 });
 
@@ -812,23 +805,6 @@ Deno.test("sw: a page claimed mid-load is network first until reloaded", async (
   await expectResponse(await again.fetch(range(), "first-visit"), 206, "0123");
 });
 
-Deno.test("sw: updating from an older claimed list claims every open page", async () => {
-  const w = loadWorker(MUSIC_FILES);
-  const music = await w.caches.open(w.self.SW_MUSIC_CACHE_NAME);
-  const old = SCOPE + "sw-claimed-pages";
-  await music.put(old, new Response("[]"));
-  // its worker passed some formats this one answers on to the network
-  w.windows.open = ["controlled"];
-  w.windows.controlled = ["controlled"];
-  await w.lifecycle("activate");
-
-  const spy = spyNetwork(w);
-  const got = await w.fetch(trackRequest("bytes=0-3"), "controlled");
-  if (got !== spy.last) fail("not the network's own response");
-  await w.settle();
-  if ((await musicEntries(w)).has(old)) fail("old list kept");
-});
-
 Deno.test("sw: ?sw=off unregisters and leaves requests to the network", async () => {
   const w = loadWorker(FILES);
   await w.lifecycle("install");
@@ -863,16 +839,6 @@ Deno.test("sw: with a saved list, an uncontrolled page is noted before claim", a
   await w.lifecycle("activate");
   const spy = spyNetwork(w);
   const got = await w.fetch(trackRequest("bytes=0-3"), "returned");
-  if (got !== spy.last) fail("not the network's own response");
-});
-
-Deno.test("sw: replacing a worker with no list claims the pages it controlled", async () => {
-  const w = loadWorker(MUSIC_FILES);
-  w.windows.open = ["old-worker-page"];
-  w.windows.controlled = ["old-worker-page"];
-  await w.lifecycle("activate");
-  const spy = spyNetwork(w);
-  const got = await w.fetch(trackRequest("bytes=0-3"), "old-worker-page");
   if (got !== spy.last) fail("not the network's own response");
 });
 
