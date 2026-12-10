@@ -840,6 +840,9 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
   particles emit themselves (`emit`), sounds and `+name` chains.
 - **Part 13 (#922):** `r_part_maxparticles`, with QSS's default of 65536 (the pool
   was 8192, which AD's `ad_sepulcher` filled, stopping its rain).
+- **Part 14:** beams' particle effects: `te_lightning1` to `te_lightning4` and
+  `te_beam` as trails in place of the bolt models, and their `_end` effects
+  where a beam hits the map.
 
 #### N16. Rain and snow (`DP_TE_PARTICLERAIN`, `DP_TE_PARTICLESNOW`) **Fixed (#878, #892)**
 

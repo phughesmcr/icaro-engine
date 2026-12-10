@@ -1026,6 +1026,40 @@ export function PScript_RunEffect(
   return true;
 }
 
+const _impactAt = new Float32Array(3);
+const _impactNormal = new Float32Array(3);
+
+/**
+ * Runs the loaded effect of this name where a beam from `start` to `end`, and
+ * 4 units past it, first hits the map
+ * @see Quakespasm-Spiked Quake/cl_tent.c CL_UpdateBeam
+ */
+export function PScript_BeamImpact(
+  world: model_t | null,
+  name: string,
+  start: Float32Array,
+  end: Float32Array,
+  time: number,
+): void {
+  PScript_EnsureConfigs(world);
+  if (world === null || PScript_FindParticleType(name) === null) return;
+  const length = Math.hypot(
+    end[0] - start[0],
+    end[1] - start[1],
+    end[2] - start[2],
+  ) || 1;
+  for (let j = 0; j < 3; j++) {
+    _start[j] = start[j];
+    _end[j] = end[j] + (end[j] - start[j]) / length * 4;
+  }
+  brushCount = -1;
+  if (!traceBrushes(world)) return;
+  // the effect's own traces would overwrite them
+  _impactAt.set(_hit);
+  _impactNormal.set(_normal);
+  PScript_RunEffect(world, name, _impactAt, _impactNormal, 1, time);
+}
+
 /**
  * What a trail carries from one call to the next, each array per type of the
  * chain
