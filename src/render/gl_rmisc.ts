@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { Con_Printf } from "../core/common/common.ts";
 import { Cmd_AddCommand } from "../core/console/cmd.ts";
 import { Sys_FloatTime } from "../platform/sys.ts";
-import { r_refdef } from "../core/render.ts";
+import { r_refdef } from "../core/draw/render.ts";
 import { Cvar_RegisterVariable } from "../core/console/cvar.ts";
 import {
   d_lightstylevalue,
@@ -50,12 +50,12 @@ import { r_flatlightstyles, r_lerplightstyles } from "./gl_rlight.ts";
 import { GL_ModelUpload_Init } from "./gl_model_upload.ts";
 import { R_ReadPointFile_f } from "./r_part.ts";
 import { Sky_Init, Sky_NewMap } from "./gl_sky.ts";
-import { R_ClearLeafEfrags } from "../core/gl_refrag.ts";
+import { R_ClearLeafEfrags } from "../core/draw/gl_refrag.ts";
 import { type RendererContextLike, vid_state } from "../platform/vid_state.ts";
 import { r_state } from "./r_state.ts";
-import { r_bound } from "../core/r_bind.ts";
-import type { entity_t } from "../core/engine_defs.ts";
-import type { RenderWorld } from "../core/render_port.ts";
+import { r_bound } from "../core/draw/r_bind.ts";
+import type { entity_t } from "../core/common/engine_defs.ts";
+import type { RenderWorld } from "../core/draw/render_port.ts";
 // R_TranslatePlayerSkin lives in gl_playerskin.ts, which gl_mesh.ts imports
 // without importing this module
 export {

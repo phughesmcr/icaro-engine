@@ -20,7 +20,7 @@ import {
   CL_CalcPing,
   CL_GetPredictedPlayer,
 } from "../../src/core/client/cl_pred.ts";
-import { ca_connected } from "../../src/core/client_host.ts";
+import { ca_connected } from "../../src/core/host/client_host.ts";
 import { net_counts } from "../../src/core/net/net.ts";
 import { NET_SendUnreliableMessage } from "../../src/core/net/net_main.ts";
 import {
@@ -28,13 +28,13 @@ import {
   sizebuf_t,
   SZ_Alloc,
 } from "../../src/core/common/common.ts";
-import { clc_move } from "../../src/core/protocol_defs.ts";
+import { clc_move } from "../../src/core/common/protocol_defs.ts";
 import { NET_DiagGet } from "../../src/core/net/net_diag.ts";
 import {
   MAX_SCOREBOARD,
   STAT_ACTIVEWEAPON,
   STAT_HEALTH,
-} from "../../src/core/engine_defs.ts";
+} from "../../src/core/common/engine_defs.ts";
 import {
   drawn_steps,
   type netplay_drawn_t,

@@ -25,17 +25,17 @@ import {
   cls,
   SIGNONS,
 } from "./client.ts";
-import { sv_gravity } from "../phys_cvars.ts";
-import { r_refdef } from "../render.ts";
-import { cl_fog } from "./gl_fog.ts";
-import { host_timing } from "../host_state.ts";
+import { sv_gravity } from "../common/phys_cvars.ts";
+import { r_refdef } from "../draw/render.ts";
+import { cl_fog } from "../draw/gl_fog.ts";
+import { host_timing } from "../host/host_state.ts";
 import { cl_state } from "./cl_state.ts";
 import type {
   ParticleSink,
   RenderFrame,
   RenderWorld,
   SoundListener,
-} from "../render_port.ts";
+} from "../draw/render_port.ts";
 
 /** RGBA screen blend (view.c v_blend): V_CalcBlend writes it. */
 export const v_blend = new Float32Array(4);

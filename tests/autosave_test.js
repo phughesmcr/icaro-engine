@@ -31,9 +31,9 @@ import {
   Host_AutoSave,
   Host_AutosaveVisible,
   Host_MaybeOfferContinue,
-} from "../src/core/host_cmd.ts";
-import { Host_CheckAutosave } from "../src/core/host.ts";
-import { host_timing } from "../src/core/host_state.ts";
+} from "../src/core/host/host_cmd.ts";
+import { Host_CheckAutosave } from "../src/core/host/host.ts";
+import { host_timing } from "../src/core/host/host_state.ts";
 import { qcvm } from "../src/core/progs/progs_state.ts";
 import { Key_Event, Key_ModalActive } from "../src/core/keys/keys.ts";
 import {

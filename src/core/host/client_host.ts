@@ -12,9 +12,9 @@
 // This module imports only types, so the host, cmd.ts and the client can all
 // import it without joining a cycle or changing which modules load.
 
-import type { sizebuf_t } from "./common/sizebuf.ts";
-import type { qsocket_t } from "./net/net.ts";
-import type { model_t } from "./model/mod_types.ts";
+import type { sizebuf_t } from "../common/sizebuf.ts";
+import type { qsocket_t } from "../net/net.ts";
+import type { model_t } from "../model/mod_types.ts";
 
 // client.h cactive_t, the connection state (client.ts re-exports them)
 export const ca_dedicated = 0; // a dedicated server with no ability to start a client

@@ -48,13 +48,13 @@ import {
   trace_t,
 } from "../server/world.ts";
 import type { hull_t, model_t, msurface_t } from "../model/mod_types.ts";
-import type { Vec3Read } from "../mathlib.ts";
+import type { Vec3Read } from "../common/mathlib.ts";
 import {
   CONTENTS_LAVA,
   CONTENTS_SLIME,
   CONTENTS_SOLID,
   CONTENTS_WATER,
-} from "../bspfile.ts";
+} from "../model/bspfile.ts";
 
 // Node flags
 export const NAV_NODE_WATER = 1; // origin is in liquid

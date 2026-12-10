@@ -2,10 +2,10 @@
 // the Load and Save menus
 
 import { cl } from "../../core/client/client.ts";
-import { SCR_BeginLoadingPlaque } from "../../core/client/gl_screen.ts";
+import { SCR_BeginLoadingPlaque } from "../../core/draw/gl_screen.ts";
 import { Cbuf_AddText } from "../../core/console/cmd.ts";
-import { SAVEGAME_COMMENT_LENGTH } from "../../core/engine_defs.ts";
-import { host_timing } from "../../core/host_state.ts";
+import { SAVEGAME_COMMENT_LENGTH } from "../../core/common/engine_defs.ts";
+import { host_timing } from "../../core/host/host_state.ts";
 import {
   K_DOWNARROW,
   K_ENTER,

@@ -1,7 +1,7 @@
 // Origin: WinQuake/render.h; QuakeSpasm Quake/gl_rmain.c; Ironwail Quake/gl_rmain.c
 // public interface to refresh functions
 
-import { URL_SAFE } from "../platform/trust.ts";
+import { URL_SAFE } from "../../platform/trust.ts";
 import {
   dlight_t,
   efrag_t,
@@ -11,8 +11,8 @@ import {
   LERP_RESETANIM,
   LERP_RESETANIM2,
   LERP_RESETMOVE,
-} from "./engine_defs.ts";
-import { type CvarDesc, vrect_t } from "../platform/vid_state.ts";
+} from "../common/engine_defs.ts";
+import { type CvarDesc, vrect_t } from "../../platform/vid_state.ts";
 
 export {
   dlight_t,

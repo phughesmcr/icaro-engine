@@ -27,8 +27,8 @@ const cl_input = await import("../src/core/client/cl_input.ts");
 const input = await import("../src/platform/browser/in_web.ts");
 const touch = await import("../src/platform/browser/touch.ts");
 const webxr = await import("../src/platform/browser/webxr.ts");
-const sound = await import("../src/core/client/snd_dma.ts");
-const { sound_state } = await import("../src/core/client/sound_state.ts");
+const sound = await import("../src/core/sound/snd_dma.ts");
+const { sound_state } = await import("../src/core/sound/sound_state.ts");
 
 function makeEvent(props) {
   const event = {
@@ -1486,7 +1486,7 @@ Deno.test("every numpad code maps as WinQuake scantokey does", () => {
 
 // Residual coverage: touch menu, fullscreen race, touch run speed
 
-await import("../src/core/host.ts");
+await import("../src/core/host/host.ts");
 
 function deferred() {
   let resolve, reject;

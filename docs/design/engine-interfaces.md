@@ -14,7 +14,7 @@ layers and the seams G1 to G6. The layer checker (`deno task layers`) reports 0
 upward imports today, because the file-level violations have already been cut by
 hook setters. What remains is what this doc addresses:
 
-- `r_scene` (`src/core/engine_defs.ts`), an untyped bag of client state the
+- `r_scene` (`src/core/common/engine_defs.ts`), an untyped bag of client state the
   renderer and sound code read (`cl: unknown`, `cls: unknown`);
 - the hook setters, which wire game code into core at import time;
 - game-side files that import renderer modules directly;
@@ -312,7 +312,7 @@ that, so the console reaches them without a port method.
 ## 2. Interfaces
 
 These are written as TypeScript in `src/core/` (proposed file
-`src/core/render_port.ts`, plus `src/core/game_module.ts`). Every block below
+`src/core/draw/render_port.ts`, plus `src/core/game/game_module.ts`). Every block below
 type-checked with `deno check` against the current `mod_types.ts`,
 `engine_defs.ts` and `progs.js` while this doc was written. The types are
 structural: core `.ts` files can't import `client.js` or `render.js` without
@@ -931,12 +931,12 @@ why. A game hands the engine two objects, and the engine hands the host a third:
   `CL_Host_Register`. It is engine code, not game code, and no `ClientHost`
   means a dedicated server.
 
-`src/core/game_module.ts` holds the game types (`GameModule`, `ProgsProfile`,
+`src/core/game/game_module.ts` holds the game types (`GameModule`, `ProgsProfile`,
 `RoomRules`, `ClientGame`, `ClientServices`, `GameClient`, `TempEntities`) and
 `GameContent`, what the engine must know of the content before a pak is mounted.
-`src/core/game_client.ts` declares no game type: it holds `game_client_state`,
+`src/core/game/game_client.ts` declares no game type: it holds `game_client_state`,
 where `CL_Host_Register` installs the game's client half.
-`src/core/client_host.ts` holds the `ClientHost` port and `client_host_state`.
+`src/core/host/client_host.ts` holds the `ClientHost` port and `client_host_state`.
 All three import only types, so any module can import them without joining a
 cycle.
 
@@ -1186,7 +1186,7 @@ export const quakeClientGame = {
 };
 ```
 
-**The `ClientHost` port** (`src/core/client_host.ts`) is what the host,
+**The `ClientHost` port** (`src/core/host/client_host.ts`) is what the host,
 `host_cmd.js` and `cmd.js` call or read of the engine client. It replaced three
 setters, all deleted: `Host_SetClientHooks` (`host.js`),
 `Host_Cmd_SetClientHooks` (`host_cmd.js`) and `Cmd_SetClientCallbacks`
@@ -1241,7 +1241,7 @@ export interface ClientHost {
 **Sound stays injected, with types** (the plan's "Still injected, with a type"
 row):
 
-- **`SoundListener`** (`src/core/render_port.ts`, 2.4), bound with
+- **`SoundListener`** (`src/core/draw/render_port.ts`, 2.4), bound with
   `S_SetListener` (`snd_dma.js`). `CL_Host_Register` binds the client's
   `cl_listener` (`cl_frame.js`); a host with no client leaves it `null`.
 - **`SoundCallbacks`** (`src/platform/audio_port.ts`): `S_SetCallbacks` takes
@@ -1340,7 +1340,7 @@ Neither 2D nor 2E renames or moves a file; that is 2F.
 
 **2D: renderer behind the port.**
 
-- Add `src/core/render_port.ts` with 2.1 to 2.4, and `createThreeRenderer` in an
+- Add `src/core/draw/render_port.ts` with 2.1 to 2.4, and `createThreeRenderer` in an
   existing renderer module (proposed: a new `src/core/three_renderer.js` that 2F
   moves).
 - The client fills the frame and the sound listener; the renderer and sound read

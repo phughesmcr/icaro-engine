@@ -1,7 +1,7 @@
 // Origin: WinQuake/menu.c
 // the Multiplayer menu: join a room, start one, or set up the player
 
-import { host_timing } from "../../core/host_state.ts";
+import { host_timing } from "../../core/host/host_state.ts";
 import {
   K_DOWNARROW,
   K_ENTER,

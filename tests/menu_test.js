@@ -17,8 +17,8 @@ const { keybindings } = await import("../src/core/keys/key_tables.ts");
 const menu = await import("../src/games/quake/menu.ts");
 globalThis.window = { devicePixelRatio: 1 };
 const cvar = await import("../src/core/console/cvar.ts");
-const draw = await import("../src/core/client/gl_draw.ts");
-const screen = await import("../src/core/client/gl_screen.ts");
+const draw = await import("../src/core/draw/gl_draw.ts");
+const screen = await import("../src/core/draw/gl_screen.ts");
 cmd.Cbuf_Init();
 cmd.Cmd_Init();
 keys.Key_Init();
@@ -110,8 +110,8 @@ Deno.test("the game options menu offers the registered episodes only when regist
 Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async () => {
   const cvar = await import("../src/core/console/cvar.ts");
   const touch = await import("../src/platform/browser/touch.ts");
-  const sound = await import("../src/core/client/sound.ts");
-  const draw = await import("../src/core/client/gl_draw.ts");
+  const sound = await import("../src/core/sound/sound.ts");
+  const draw = await import("../src/core/draw/gl_draw.ts");
 
   const hadWindow = "window" in globalThis;
   if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };
@@ -257,8 +257,8 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
 Deno.test("touch taps on dense menus select first, then act; taps just outside a list snap to it", async () => {
   const cvar = await import("../src/core/console/cvar.ts");
   const touch = await import("../src/platform/browser/touch.ts");
-  const sound = await import("../src/core/client/sound.ts");
-  const draw = await import("../src/core/client/gl_draw.ts");
+  const sound = await import("../src/core/sound/sound.ts");
+  const draw = await import("../src/core/draw/gl_draw.ts");
 
   const hadWindow = "window" in globalThis;
   if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };
@@ -625,7 +625,7 @@ function cursorTo(id) {
 
 // The rows the open menu draws in its label column, top to bottom
 async function drawnLabels() {
-  const gl_draw = await import("../src/core/client/gl_draw.ts");
+  const gl_draw = await import("../src/core/draw/gl_draw.ts");
   const lines = new Map();
   TC_BindClient({
     Draw_CachePic: () => ({ width: 0, height: 0 }),

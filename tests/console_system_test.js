@@ -8,8 +8,8 @@ import {
 import { Storage_RegisterSettings } from "../src/platform/storage_port.ts";
 import { com_args_state } from "../src/core/common/com_args_state.ts";
 import { SizeBuf } from "../src/core/common/sizebuf.ts";
-import { ca_connected } from "../src/core/client_host.ts";
-import { game_client_state } from "../src/core/game_client.ts";
+import { ca_connected } from "../src/core/host/client_host.ts";
+import { game_client_state } from "../src/core/game/game_client.ts";
 import { createKeyState, key_state } from "../src/core/keys/key_state.ts";
 import {
   createKeyTables,

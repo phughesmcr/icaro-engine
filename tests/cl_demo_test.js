@@ -36,8 +36,8 @@ const {
   COM_SetLooseFileBasePath,
 } = await import("../src/core/pak/pak.ts");
 const { COM_LAZY_PAK_SIZE } = await import("../src/core/pak/pak_readers.ts");
-const zone = await import("../src/core/zone.ts");
-const host_cmd = await import("../src/core/host_cmd.ts");
+const zone = await import("../src/core/common/zone.ts");
+const host_cmd = await import("../src/core/host/host_cmd.ts");
 const { quakeGame } = await import("../src/games/quake/game.ts");
 const client = await import("../src/core/client/client.ts");
 const { TC_BindClientHost } = await import("./support/client_host_bind.js");

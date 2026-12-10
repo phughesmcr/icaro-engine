@@ -6,8 +6,8 @@ await import("../src/render/gl_rsurf.ts");
 
 const common = await import("../src/core/common/common.ts");
 const cmd = await import("../src/core/console/cmd.ts");
-const zone = await import("../src/core/zone.ts");
-const host_cmd = await import("../src/core/host_cmd.ts");
+const zone = await import("../src/core/common/zone.ts");
+const host_cmd = await import("../src/core/host/host_cmd.ts");
 const { quakeGame } = await import("../src/games/quake/game.ts");
 const netMain = await import("../src/core/net/net_main.ts");
 const { NET_RegisterBrowserTransports } = await import(

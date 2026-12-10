@@ -5,13 +5,13 @@
 // types are structural, so the client's own objects satisfy them without core
 // importing game code.
 
-import type { dlight_t, entity_t } from "./engine_defs.ts";
+import type { dlight_t, entity_t } from "../common/engine_defs.ts";
 import type {
   aliashdr_t,
   model_t,
   msurface_t,
   texture_t,
-} from "./model/mod_types.ts";
+} from "../model/mod_types.ts";
 
 /** Structural view of `refdef_t` (render.ts); `r_refdef` satisfies it. */
 export interface RefDef {

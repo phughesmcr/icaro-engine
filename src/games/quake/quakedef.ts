@@ -2,8 +2,8 @@
 // primary header for client
 // The game half of quakedef.h: Quake's default game directory and item bits
 // (IT_*, RIT_*, HIT_*). The engine half (limits, the stats layout,
-// quakeparms_t) is src/core/engine_defs.ts; packet_entities_t is in
-// src/core/protocol_defs.ts. Both are re-exported here for game code and
+// quakeparms_t) is src/core/common/engine_defs.ts; packet_entities_t is in
+// src/core/common/protocol_defs.ts. Both are re-exported here for game code and
 // tests; engine files import them from core.
 
 export {
@@ -48,8 +48,8 @@ export {
   STAT_WEAPONFRAME,
   VERSION,
   YAW,
-} from "../../core/engine_defs.ts";
-export { packet_entities_t } from "../../core/protocol_defs.ts";
+} from "../../core/common/engine_defs.ts";
+export { packet_entities_t } from "../../core/common/protocol_defs.ts";
 
 export const GAMENAME = "id1"; // directory to look in by default
 

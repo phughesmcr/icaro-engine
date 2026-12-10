@@ -5,8 +5,8 @@
 // menu_levels.ts.
 
 import { Cmd_AddCommand, Cmd_Exists } from "../../core/console/cmd.ts";
-import { type ClientPic } from "../../core/game_module.ts";
-import { host_timing } from "../../core/host_state.ts";
+import { type ClientPic } from "../../core/game/game_module.ts";
+import { host_timing } from "../../core/host/host_state.ts";
 import {
   K_DOWNARROW,
   K_ENTER,

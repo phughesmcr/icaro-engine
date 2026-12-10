@@ -8,7 +8,7 @@
  */
 
 import { PITCH, ROLL, YAW } from "./engine_defs.ts";
-import { Sys_Error } from "../platform/sys.ts";
+import { Sys_Error } from "../../platform/sys.ts";
 
 /** Read-only 3-component vector view. */
 export type Vec3Read = ArrayLike<number>;

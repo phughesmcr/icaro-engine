@@ -4,7 +4,7 @@
 
 import { Cbuf_AddText } from "../../core/console/cmd.ts";
 import { Con_Printf } from "../../core/console/console.ts";
-import { host_timing } from "../../core/host_state.ts";
+import { host_timing } from "../../core/host/host_state.ts";
 import {
   K_BACKSPACE,
   K_DOWNARROW,

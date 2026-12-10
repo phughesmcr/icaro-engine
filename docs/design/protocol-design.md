@@ -21,7 +21,7 @@ yet.
 
 ## Already decided
 
-- Keep `PROTOCOL_ICARO` (1015, `src/core/protocol_defs.ts:26`) as the base.
+- Keep `PROTOCOL_ICARO` (1015, `src/core/common/protocol_defs.ts:26`) as the base.
 - Add a capability word to the server hello.
 - Move Icaro's private svcs into a reserved range. Today `svc_playerinfo` 42 is
   Fitz `svc_spawnbaseline2`, and 47 to 49 are KEX `svc_updatesocial`,
@@ -82,22 +82,22 @@ as Hexen II and custom Icaro games.
   `src/core/client/cl_parse.js:1106`, `:1199-1200`, `:1453-1454`). A command
   byte with the high bit set is a NetQuake fast update
   (`src/core/client/cl_parse.js:1527-1533`).
-- **Private numbers.** `svc_playerinfo` 42 (`src/core/protocol_defs.ts:162`),
+- **Private numbers.** `svc_playerinfo` 42 (`src/core/common/protocol_defs.ts:162`),
   `svc_packetentities` 47, `svc_deltapacketentities` 48 and `svc_serversequence`
-  49 (`src/core/protocol_defs.ts:208-210`). There is also `clc_delta` 5
-  (`src/core/protocol_defs.ts:212`, repeated in
+  49 (`src/core/common/protocol_defs.ts:208-210`). There is also `clc_delta` 5
+  (`src/core/common/protocol_defs.ts:212`, repeated in
   `src/core/server/sv_user.js:105`).
 - **KEX numbers already used.** `svc_achievement` 52 and `svc_localsound` 56
-  (`src/core/protocol_defs.ts:132`, `:135`) match Ironwail
+  (`src/core/common/protocol_defs.ts:132`, `:135`) match Ironwail
   (`ironwail/Quake/protocol.h:221`, `:225`).
 - **Extension room is nearly gone.**
   - Packet entities use a byte of `PE_*` bits, then a second byte when
     `PE_MOREBITS` is set. Bits 8 to 14 are taken, so only bit 15 is free
-    (`src/core/protocol_defs.ts:220-244`, writer
+    (`src/core/common/protocol_defs.ts:220-244`, writer
     `src/core/server/sv_main.js:1034-1036`).
   - `svc_playerinfo` sends its `PF_*` flags as a short
     (`src/core/server/sv_main.js:1796-1798`). Bits 0 to 14 are taken, so only
-    bit 15 is free (`src/core/protocol_defs.ts:167-186`).
+    bit 15 is free (`src/core/common/protocol_defs.ts:167-186`).
   - `svc_spawnbaseline` has a fixed layout: short entity, short model, short
     frame, colormap, skin, coords and angles, and alpha
     (`src/core/server/sv_main.js:2216-2231`). A new entity field can't get a
@@ -116,7 +116,7 @@ as Hexen II and custom Icaro games.
 - **Demos.** Recording must start before connecting
   (`src/core/client/cl_demo.js:297-302`), so a demo always starts with
   `svc_serverinfo`. Demos from builds before 1015 stopped playing when 1015
-  arrived (`src/core/protocol_defs.ts:24-25`).
+  arrived (`src/core/common/protocol_defs.ts:24-25`).
 
 ## What other engines do
 
@@ -518,7 +518,7 @@ as 1.
   for a further byte so this word doesn't fill up like RMQ's.
 - **Client data.** Icaro sends only `SU_EXTEND1`, `SU_EXTEND2`,
   `SU_WEAPONFRAME2` and `SU_WEAPONALPHA` of Ironwail's set
-  (`src/core/protocol_defs.ts:62-68`). Bit 31 is Ironwail's `SU_EXTEND3`.
+  (`src/core/common/protocol_defs.ts:62-68`). Bit 31 is Ironwail's `SU_EXTEND3`.
   `svc_clientdata` is a game-layer message, so a profile that needs a different
   layout defines its own (see Hexen II).
 - **Baselines (a later revision).** `svc_icaro_baseline` (100) and `svc_icaro_static`
@@ -542,7 +542,7 @@ profile defines:
 - its temp-entity table, since TE numbers are game-layer too;
 - the entity and player bits it uses in the profile ranges (`PE` 24 to 30, `PF`
   20 to 22), with the fields they fill;
-- its stats: how many (`MAX_CL_STATS` is 32 in `src/core/engine_defs.ts:54`) and
+- its stats: how many (`MAX_CL_STATS` is 32 in `src/core/common/engine_defs.ts:54`) and
   which are strings;
 - its `svc_clientdata` layout;
 - its escape ids from `0x8000` up;
@@ -698,8 +698,8 @@ the PR can't play together, and a demo recorded before it may stop playing.
    - Add the 666/999 `CL_ParseUpdate`, baseline, static, static-sound and
      clientdata variants, the `PRFL_*` coordinate and angle modes, and handlers
      for 37, 40, 41 and 42 to 44.
-   - Files: `src/core/protocol_defs.ts`, `src/core/client/cl_parse.ts`,
-     `src/core/common/msg.ts`, `src/core/common/msg_io.ts`, `src/core/client/gl_fog.ts`
+   - Files: `src/core/common/protocol_defs.ts`, `src/core/client/cl_parse.ts`,
+     `src/core/common/msg.ts`, `src/core/common/msg_io.ts`, `src/core/draw/gl_fog.ts`
      (41), `src/render/gl_sky.ts` (37), `src/core/client/view.ts` (40); new
      tests with hand-built 666 and 999 messages. The audit's finding 1 (PR #251)
      is this step.
@@ -710,7 +710,7 @@ the PR can't play together, and a demo recorded before it may stop playing.
    - Add `svc_icaro_ext` and `clc_icaro_ext` with the skip rule.
    - Bump `WT_PROTOCOL_VERSION`.
    - Files:
-     - `src/core/protocol_defs.ts`;
+     - `src/core/common/protocol_defs.ts`;
      - `src/core/server/sv_main.ts` (`SV_SendServerinfo`, the playerinfo,
        packet-entity and sequence writers);
      - `src/core/client/cl_parse.ts` (hello reader, revision 1 table, revision 0
@@ -743,7 +743,7 @@ the PR can't play together, and a demo recorded before it may stop playing.
    - Add `svc_icaro_baseline` and `svc_icaro_static`, `PE_EXTEND2` and
      `PF_EXTEND`, and `ICAP_ENTITY_EXTRAS` with scale and colormod.
    - The client keeps the older table, so revision 1 and 2 demos still play.
-   - Files: `src/core/protocol_defs.ts`, `src/core/server/sv_main.ts`
+   - Files: `src/core/common/protocol_defs.ts`, `src/core/server/sv_main.ts`
      (`SV_CreateBaseline`, `SV_WriteEntitiesToClient`, the player writer),
      `src/core/client/cl_parse.ts`, the renderer (scale),
      `tests/sv_packetentities_test.js`, `tests/sv_signon_test.js`,

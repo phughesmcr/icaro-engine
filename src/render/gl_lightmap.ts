@@ -23,7 +23,7 @@ import {
   GL_SetLightstyles,
   type LightmapTextures,
 } from "./gl_materials.ts";
-import { MAX_DLIGHTS, MAX_MODELS } from "../core/engine_defs.ts";
+import { MAX_DLIGHTS, MAX_MODELS } from "../core/common/engine_defs.ts";
 import {
   d_lightstylevalue,
   gl_overbright,
@@ -39,7 +39,7 @@ import {
   SURF_DRAWTILED,
   SURF_DRAWTURB,
 } from "../core/model/mod_types.ts";
-import { DotProduct } from "../core/mathlib.ts";
+import { DotProduct } from "../core/common/mathlib.ts";
 import {
   type RendererBackendLike,
   type RendererLike,
@@ -47,7 +47,7 @@ import {
   vid_state,
 } from "../platform/vid_state.ts";
 import { r_state } from "./r_state.ts";
-import { r_bound } from "../core/r_bind.ts";
+import { r_bound } from "../core/draw/r_bind.ts";
 
 /** three's WebGLBackend, whose copyTextureToTexture R_UploadLightmapRect calls. */
 interface WebGLLightmapBackend extends RendererBackendLike {

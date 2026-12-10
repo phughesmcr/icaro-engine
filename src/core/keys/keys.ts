@@ -58,7 +58,7 @@ import {
   Con_Scroll,
   Con_TabComplete,
 } from "../console/console.ts";
-import { game_client_state } from "../game_client.ts";
+import { game_client_state } from "../game/game_client.ts";
 import { key_state } from "./key_state.ts";
 import { key_lines, keybindings } from "./key_tables.ts";
 import {

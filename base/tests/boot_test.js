@@ -15,11 +15,11 @@ import { fixedGame } from "../../src/app/client_games.ts";
 import { Con_SetAgentHook } from "../../src/core/console/console.ts";
 import { con_state } from "../../src/core/console/con_state.ts";
 import { COM_FindFile } from "../../src/core/pak/pak.ts";
-import { GetWavinfo } from "../../src/core/client/snd_mem.ts";
+import { GetWavinfo } from "../../src/core/sound/snd_mem.ts";
 import { TD_BasePakBytes } from "../../tests/support/test_data.js";
 import { BASE_SOUND_NAMES } from "../gen/sound.js";
-import { W_GetLumpName } from "../../src/core/client/wad.ts";
-import { Draw_PicFromWad } from "../../src/core/client/gl_draw.ts";
+import { W_GetLumpName } from "../../src/core/draw/wad.ts";
+import { Draw_PicFromWad } from "../../src/core/draw/gl_draw.ts";
 import { Sys_SetErrorDisplay } from "../../src/platform/sys.ts";
 
 // Lines that name a problem, in the engine's own words

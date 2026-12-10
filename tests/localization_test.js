@@ -24,7 +24,7 @@ import {
 import { svs } from "../src/core/server/server.ts";
 import { svc_centerprint, svc_print } from "../src/games/shared/protocol.ts";
 import { qcvm } from "../src/core/progs/progs_state.ts";
-import { server_context } from "../src/core/server_context.ts";
+import { server_context } from "../src/core/host/server_context.ts";
 
 // %s and %d are the only conversions these messages use
 const format = (fmt, args) =>

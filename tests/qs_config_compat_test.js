@@ -32,7 +32,7 @@ const { Key_KeynumToString, Key_StringToKeynum, keybindings } = await import(
 );
 const cl_input = await import("../src/core/client/cl_input.ts");
 const client = await import("../src/core/client/client.ts");
-const draw = await import("../src/core/client/gl_draw.ts");
+const draw = await import("../src/core/draw/gl_draw.ts");
 const glquake = await import("../src/render/glquake.ts");
 const part = await import("../src/render/r_part.ts");
 const { TR_BindClient } = await import("./support/render_bind.js");

@@ -8,8 +8,8 @@
  * @module
  */
 
-import { Cmd_AddCommand } from "./console/cmd.ts";
-import { Con_Printf } from "./common/con_print.ts";
+import { Cmd_AddCommand } from "../console/cmd.ts";
+import { Con_Printf } from "./con_print.ts";
 
 /**
  * Registers the no-op `flush` command (from `zone.c` `Cache_Init`) and prints

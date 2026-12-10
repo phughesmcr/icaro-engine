@@ -6,7 +6,7 @@
 // and SCR_SetExternals; they now set that state (cl, cls, sv, host_timing)
 // directly, with TC_Set.
 
-import { game_client_state } from "../../src/core/game_client.ts";
+import { game_client_state } from "../../src/core/game/game_client.ts";
 import {
   createQuakeClient,
   quakeClientGame,
@@ -15,7 +15,7 @@ import { quakeTempEntities } from "../../src/games/shared/cl_tent.ts";
 import { qc_services } from "../../src/games/shared/qc_services.ts";
 import { cl, cls } from "../../src/core/client/client.ts";
 import { sv } from "../../src/core/server/server.ts";
-import { host_timing } from "../../src/core/host_state.ts";
+import { host_timing } from "../../src/core/host/host_state.ts";
 import { cl_state } from "../../src/core/client/cl_state.ts";
 
 const defaults = { ...qc_services };

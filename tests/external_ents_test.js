@@ -3,7 +3,7 @@
 // synthetic.
 
 import { assertEqual } from "./support/assert.js";
-import * as bspfile from "../src/core/bspfile.ts";
+import * as bspfile from "../src/core/model/bspfile.ts";
 import { Mod_ForName, Mod_Init } from "../src/core/model/model.ts";
 import { Mod_SetLoadClientAssets } from "../src/core/model/mod_shared.ts";
 import {
@@ -15,7 +15,7 @@ import {
 } from "../src/core/pak/pak.ts";
 import { COM_EntFileCRCName } from "../src/core/pak/pak_format.ts";
 import { Cvar_FindVar, Cvar_Set } from "../src/core/console/cvar.ts";
-import { server_context } from "../src/core/server_context.ts";
+import { server_context } from "../src/core/host/server_context.ts";
 import { smallMap, writeMap } from "../tools/formats/synthetic_bsp.js";
 
 Mod_SetLoadClientAssets(false);

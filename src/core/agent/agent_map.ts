@@ -4,8 +4,8 @@
 
 import { MAP_DEFAULT_SIZE, MAP_MAX_SIZE } from "./agent_limits.ts";
 import { cl, cl_entities } from "../client/client.ts";
-import { game_client_state } from "../game_client.ts";
-import { SOLID_BSP, YAW } from "../engine_defs.ts";
+import { game_client_state } from "../game/game_client.ts";
+import { SOLID_BSP, YAW } from "../common/engine_defs.ts";
 import { FL_MONSTER, sv } from "../server/server.ts";
 import { PR_GetString } from "../progs/progs.ts";
 import { SV_HullPointContents } from "../server/world.ts";
@@ -15,9 +15,9 @@ import {
   CONTENTS_SLIME,
   CONTENTS_SOLID,
   CONTENTS_WATER,
-} from "../bspfile.ts";
+} from "../model/bspfile.ts";
 import { NAV_NODE_SLIME, NAV_NODE_WATER } from "./nav.ts";
-import type { Vec3Read } from "../mathlib.ts";
+import type { Vec3Read } from "../common/mathlib.ts";
 import {
   Agent_BrushKind,
   type AgentMapView,

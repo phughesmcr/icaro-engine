@@ -2,7 +2,7 @@
 // chase camera code
 
 import { URL_SAFE } from "../../platform/trust.ts";
-import { PITCH } from "../engine_defs.ts";
+import { PITCH } from "../common/engine_defs.ts";
 import { Cvar_RegisterVariable, cvar_t } from "../console/cvar.ts";
 import {
   AngleVectors,
@@ -11,9 +11,9 @@ import {
   VectorCopy,
   VectorMA,
   VectorSubtract,
-} from "../mathlib.ts";
+} from "../common/mathlib.ts";
 import { cl } from "./client.ts";
-import { r_refdef } from "../render.ts";
+import { r_refdef } from "../draw/render.ts";
 import { PM_RecursiveHullCheck, pmtrace_t } from "./pmove.ts";
 
 export const chase_back = new cvar_t(

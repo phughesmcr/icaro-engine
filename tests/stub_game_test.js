@@ -1,8 +1,8 @@
 // Phase 4E (docs/archive/architecture-phases-2026-12.md): the engine boots and
-// runs a map with a stub GameModule (src/core/game_module.ts) and no src/games/
+// runs a map with a stub GameModule (src/core/game/game_module.ts) and no src/games/
 // code. The test brings the server up as server/game_server.ts's
 // Host_Init_Server does, minus the network, with no ClientHost
-// (src/core/client_host.ts), so it is a dedicated server. The map is Icaro's
+// (src/core/host/client_host.ts), so it is a dedicated server. The map is Icaro's
 // base's (docs/base-content.md), so no data folder is needed. The stub's
 // progs.dat is built here in memory: the engine's field layout (entvars_t and
 // globalvars_t from progdefs.ts), empty functions for every entry point the
@@ -22,12 +22,12 @@ import {
   Cmd_FindCommand,
   Cmd_Init,
 } from "../src/core/console/cmd.ts";
-import { Host_InitCommands } from "../src/core/host_cmd.ts";
-import { campaign, horde, sv_cheats } from "../src/core/host.ts";
+import { Host_InitCommands } from "../src/core/host/host_cmd.ts";
+import { campaign, horde, sv_cheats } from "../src/core/host/host.ts";
 import { Cvar_RegisterVariable } from "../src/core/console/cvar.ts";
-import { server_context } from "../src/core/server_context.ts";
-import { client_host_state } from "../src/core/client_host.ts";
-import { Memory_Init } from "../src/core/zone.ts";
+import { server_context } from "../src/core/host/server_context.ts";
+import { client_host_state } from "../src/core/host/client_host.ts";
+import { Memory_Init } from "../src/core/common/zone.ts";
 import { PR_Init } from "../src/core/progs/pr_edict.ts";
 import {
   PR_InitBuiltins,
@@ -65,7 +65,7 @@ import {
 import { Mod_Init, R_InitTextures } from "../src/core/model/model.ts";
 import { Mod_SetLoadClientAssets } from "../src/core/model/mod_shared.ts";
 import { qcvm } from "../src/core/progs/progs_state.ts";
-import { host_timing } from "../src/core/host_state.ts";
+import { host_timing } from "../src/core/host/host_state.ts";
 import { GD_BASE_MAPS } from "../gamedata/game_data.ts";
 import { TD_MountBase } from "./support/test_data.js";
 
@@ -377,7 +377,7 @@ Deno.test("the stub game test's import graph has no src/games/ module", () => {
   // helper's own imports
   for (
     const f of [
-      "src/core/host.ts",
+      "src/core/host/host.ts",
       "src/core/server/sv_main.ts",
       "tests/support/test_data.js",
       "src/core/pak/pak.ts",

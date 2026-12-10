@@ -9,17 +9,17 @@ import {
   MAX_MODELS,
   MAX_MSGLEN,
   MAX_SOUNDS,
-} from "../engine_defs.ts";
+} from "../common/engine_defs.ts";
 import {
   packet_entities_t,
   PE_UPDATE_BACKUP,
   SV_RATE_DEFAULT,
-} from "../protocol_defs.ts";
+} from "../common/protocol_defs.ts";
 import { sizebuf_t } from "../common/common.ts";
 import type { edict_t } from "../progs/progs.ts";
 import type { model_t } from "../model/mod_types.ts";
 import type { qsocket_t } from "../net/net.ts";
-import { server_context } from "../server_context.ts";
+import { server_context } from "../host/server_context.ts";
 import { cvar_t } from "../console/cvar.ts";
 import { SERVER_OK } from "../../platform/trust.ts";
 import { INPUT_RegisterPort } from "../../platform/input_port.ts";

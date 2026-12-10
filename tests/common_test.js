@@ -36,7 +36,7 @@ import {
   CRC_Init,
   CRC_ProcessByte,
   CRC_Value,
-} from "../src/core/crc.ts";
+} from "../src/core/common/crc.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
@@ -44,8 +44,8 @@ const common = await import("../src/core/common/common.ts");
 const { defaultComArgs } = await import("../src/core/common/com_args.ts");
 await import("../src/core/pak/pak.ts");
 const cmd = await import("../src/core/console/cmd.ts");
-const zone = await import("../src/core/zone.ts");
-const host_cmd = await import("../src/core/host_cmd.ts");
+const zone = await import("../src/core/common/zone.ts");
+const host_cmd = await import("../src/core/host/host_cmd.ts");
 const { quakeGame } = await import("../src/games/quake/game.ts");
 await import("../src/core/server/sv_phys.ts");
 const client = await import("../src/core/client/client.ts");

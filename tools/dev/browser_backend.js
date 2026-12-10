@@ -404,7 +404,7 @@ async function evaluate([source, ...rest]) {
 async function redraw(has_view) {
   const src = globalThis.__icaroDevSrc;
   const warmup = await import(src + "render/gl_warmup.ts");
-  const { scr_state } = await import(src + "core/client/scr_state.ts");
+  const { scr_state } = await import(src + "core/draw/scr_state.ts");
   const deadline = performance.now() + 5000;
   while (
     warmup.R_WarmupPending() === true ||
@@ -419,7 +419,7 @@ async function redraw(has_view) {
     view.draw();
   } else {
     const screen = await import(
-      globalThis.__icaroDevSrc + "core/client/gl_screen.ts"
+      globalThis.__icaroDevSrc + "core/draw/gl_screen.ts"
     );
     screen.SCR_UpdateScreen();
   }

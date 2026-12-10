@@ -5,7 +5,7 @@
 // tools that load renderer modules without a client keep the same early
 // returns. Three-free, so the renderer modules can share it without a cycle.
 
-import type { model_t } from "./model/mod_types.ts";
+import type { model_t } from "../model/mod_types.ts";
 import type {
   DebugEdict,
   DebugServerView,

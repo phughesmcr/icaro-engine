@@ -8,16 +8,16 @@ import {
   m_pitch,
   sensitivity,
 } from "../../core/client/cl_main.ts";
-import { SCR_ModalMessage } from "../../core/client/gl_screen.ts";
-import { scr_viewsize } from "../../core/client/scr_state.ts";
-import { bgmvolume, volume } from "../../core/client/sound.ts";
+import { SCR_ModalMessage } from "../../core/draw/gl_screen.ts";
+import { scr_viewsize } from "../../core/draw/scr_state.ts";
+import { bgmvolume, volume } from "../../core/sound/sound.ts";
 import { v_gamma } from "../../core/client/view.ts";
 import { Cbuf_AddText } from "../../core/console/cmd.ts";
 import { Con_ToggleConsole_f } from "../../core/console/console.ts";
 import { Cvar_SetValue, Cvar_VariableValue } from "../../core/console/cvar.ts";
-import { GL_LINEAR } from "../../core/gl_texfilter.ts";
-import { gl_texfilter } from "../../core/gl_texfilter_state.ts";
-import { host_timing } from "../../core/host_state.ts";
+import { GL_LINEAR } from "../../core/draw/gl_texfilter.ts";
+import { gl_texfilter } from "../../core/draw/gl_texfilter_state.ts";
+import { host_timing } from "../../core/host/host_state.ts";
 import {
   K_DOWNARROW,
   K_ENTER,

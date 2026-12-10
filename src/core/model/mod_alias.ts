@@ -57,7 +57,7 @@ import { COM_StripExtension } from "../common/path.ts";
 import { COM_EnsureFile, COM_FileExists, COM_FindFile } from "../pak/pak.ts";
 import { COM_ErrorMessage } from "../pak/pak_format.ts";
 import { model_state } from "./model_state.ts";
-import { game_client_state } from "../game_client.ts";
+import { game_client_state } from "../game/game_client.ts";
 
 const SIZEOF_MDL = 84;
 const SIZEOF_DALIASSKINTYPE = 4;

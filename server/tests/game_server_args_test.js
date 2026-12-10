@@ -304,7 +304,7 @@ Deno.test("room options are parsed as clamped integers and applied as cvars befo
   const { Room_ApplyGameOptions: applyGameOptions } = await import(
     "../../src/games/shared/room_rules.ts"
   );
-  const host = await import("../../src/core/host.ts");
+  const host = await import("../../src/core/host/host.ts");
   const cvar = await import("../../src/core/console/cvar.ts");
   const names = ["coop", "teamplay", "skill", "fraglimit", "timelimit"];
 
@@ -558,6 +558,6 @@ Deno.test("sys_ticrate sets the tick, 0.001 to 0.1 s, and a change restarts the 
 });
 
 Deno.test("sys_ticrate defaults to exactly 1/60 s", async () => {
-  const { sys_ticrate } = await import("../../src/core/host.ts");
+  const { sys_ticrate } = await import("../../src/core/host/host.ts");
   assertEqual(sys_ticrate.value, 1 / 60);
 });

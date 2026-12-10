@@ -2,8 +2,8 @@
 // Client-side prediction for smooth movement with low server tick rates
 
 import { SERVER_OK } from "../../platform/trust.ts";
-import { VectorCopy, VectorSubtract } from "../mathlib.ts";
-import type { Vec3Read } from "../mathlib.ts";
+import { VectorCopy, VectorSubtract } from "../common/mathlib.ts";
+import type { Vec3Read } from "../common/mathlib.ts";
 import { Con_Printf, Q_atof } from "../common/common.ts";
 import { Cvar_RegisterVariable, cvar_t } from "../console/cvar.ts";
 import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "../console/cmd.ts";
@@ -25,7 +25,7 @@ import {
   Pmove_Init,
 } from "./pmove.ts";
 import type { pm_usercmd_t } from "./pmove.ts";
-import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../bspfile.ts";
+import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../model/bspfile.ts";
 import {
   ca_connected,
   cl,
@@ -36,7 +36,7 @@ import {
 import { key_state } from "../keys/key_state.ts";
 import { key_console, key_menu } from "../../platform/input_port.ts";
 import { NET_DiagChoke, NET_DiagLoss } from "../net/net_diag.ts";
-import { STAT_HEALTH } from "../engine_defs.ts";
+import { STAT_HEALTH } from "../common/engine_defs.ts";
 import {
   PF_DEAD,
   PF_FLY,
@@ -44,10 +44,10 @@ import {
   PF_TELEPORT,
   PS_BOX,
   PS_BSP,
-} from "../protocol_defs.ts";
-import { sv } from "../host.ts";
+} from "../common/protocol_defs.ts";
+import { sv } from "../host/host.ts";
 import { isXRActive, XR_GetAimAngles } from "../../platform/vid_state.ts";
-import { host_timing } from "../host_state.ts";
+import { host_timing } from "../host/host_state.ts";
 import { cl_state } from "./cl_state.ts";
 import {
   CL_LerpFromSequence,

@@ -13,7 +13,7 @@ import {
 } from "../../core/keys/keys.ts";
 import { m_pitch } from "../../core/client/cl_main.ts";
 import { Cvar_SetValue, Cvar_VariableValue } from "../../core/console/cvar.ts";
-import { host_timing } from "../../core/host_state.ts";
+import { host_timing } from "../../core/host/host_state.ts";
 import { qc_services } from "./qc_services.ts";
 import {
   M_OnOff,

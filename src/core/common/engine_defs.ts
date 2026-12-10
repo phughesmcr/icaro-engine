@@ -9,8 +9,8 @@ import type {
   mleaf_t,
   mnode_t,
   model_t,
-} from "./model/mod_types.ts";
-import type { EntitySlots } from "./render_port.ts";
+} from "../model/mod_types.ts";
+import type { EntitySlots } from "../draw/render_port.ts";
 
 export const VERSION = 1.09;
 export const GLQUAKE_VERSION = 1.00;

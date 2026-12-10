@@ -8,7 +8,7 @@
 // window.icaro. Nothing here touches window or document at import time.
 // The code is in the agent_*.ts modules beside this one, which it re-exports.
 
-import { game_client_state } from "../game_client.ts";
+import { game_client_state } from "../game/game_client.ts";
 import { AGENT_BUTTONS } from "./agent_core.ts";
 
 export {

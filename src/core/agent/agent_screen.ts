@@ -3,10 +3,10 @@
 // Icaro Engine: agent interface, screen tier
 // Web-only: the view buffers and the view and menu images.
 
-import { SCR_UpdateScreen } from "../client/gl_screen.ts";
+import { SCR_UpdateScreen } from "../draw/gl_screen.ts";
 import { cl_state } from "../client/cl_state.ts";
-import { r_refdef } from "../render.ts";
-import type { ViewBuffers } from "../render_port.ts";
+import { r_refdef } from "../draw/render.ts";
+import type { ViewBuffers } from "../draw/render_port.ts";
 import {
   Agent_Loading,
   Agent_Ready,

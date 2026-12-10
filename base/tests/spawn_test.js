@@ -14,7 +14,7 @@ import { headless_init, headless_map } from "../../src/app/headless_host.ts";
 import { contentGame } from "../../src/app/client_games.ts";
 import { Cvar_SetValue } from "../../src/core/console/cvar.ts";
 import { Con_SetAgentHook } from "../../src/core/console/console.ts";
-import { host_state } from "../../src/core/host_state.ts";
+import { host_state } from "../../src/core/host/host_state.ts";
 import { EDICT_TO_PROG, PR_GetString } from "../../src/core/progs/progs.ts";
 import { ED_NewString } from "../../src/core/progs/pr_edict.ts";
 import { PR_ExecuteProgram } from "../../src/core/progs/pr_exec.ts";

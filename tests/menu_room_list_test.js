@@ -11,7 +11,7 @@ const menu = await import("../src/games/quake/menu.ts");
 const { cl_name } = await import("../src/core/client/cl_main.ts");
 import { TC_BindClient, TC_StateTest } from "./support/client_bind.js";
 const sys = await import("../src/platform/sys.ts");
-const draw = await import("../src/core/client/gl_draw.ts");
+const draw = await import("../src/core/draw/gl_draw.ts");
 
 // Replace a global for the length of fn, then put it back.
 async function withGlobals(globals, fn) {

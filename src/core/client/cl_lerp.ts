@@ -24,8 +24,8 @@
  */
 
 import { Cvar_RegisterVariable, cvar_t } from "../console/cvar.ts";
-import { host_timing } from "../host_state.ts";
-import type { Vec3Read } from "../mathlib.ts";
+import { host_timing } from "../host/host_state.ts";
+import type { Vec3Read } from "../common/mathlib.ts";
 
 /** Snapshots kept: a power of two, 0.5 s at 60 Hz */
 const LERP_SNAPSHOTS = 32;

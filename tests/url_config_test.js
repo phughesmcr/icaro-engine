@@ -39,7 +39,7 @@ import {
   Cbuf_Execute,
   Cbuf_IsEmpty,
 } from "../src/core/console/cmd.ts";
-import { Host_SetConfigDoneCallback } from "../src/core/host.ts";
+import { Host_SetConfigDoneCallback } from "../src/core/host/host.ts";
 import { Products_Set } from "../src/platform/products_port.ts";
 import { quakeProducts } from "../src/games/quake/products.ts";
 

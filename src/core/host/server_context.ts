@@ -16,11 +16,11 @@
 // calls, which do nothing until the server loads. Tests swap a member and
 // restore it in finally.
 
-import { COM_HostError } from "./common/sizebuf.ts";
-import type { GameModule } from "./game_module.ts";
-import type { edict_t } from "./progs/progs.ts";
-import type { client_t, server_static_t, server_t } from "./server/server.ts";
-import { Sys_Error } from "../platform/sys.ts";
+import { COM_HostError } from "../common/sizebuf.ts";
+import type { GameModule } from "../game/game_module.ts";
+import type { edict_t } from "../progs/progs.ts";
+import type { client_t, server_static_t, server_t } from "../server/server.ts";
+import { Sys_Error } from "../../platform/sys.ts";
 
 export interface ServerContext {
   /**

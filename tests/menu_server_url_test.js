@@ -1,4 +1,4 @@
-import { scr_state } from "../src/core/client/scr_state.ts";
+import { scr_state } from "../src/core/draw/scr_state.ts";
 import { assertEqual } from "./support/assert.js";
 import { key_state } from "../src/core/keys/key_state.ts"; // The web multiplayer menus and the page's ?server= link: the lobby address
 // is checked before it reaches the command buffer, it is kept in the page
@@ -423,7 +423,7 @@ Deno.test("a failed Start Game stays on the menu and lets Enter try again", asyn
 
 Deno.test("Start Game sends the Game Options rows in the room request", async () => {
   const cvar = await import("../src/core/console/cvar.ts");
-  const host = await import("../src/core/host.ts");
+  const host = await import("../src/core/host/host.ts");
   const names = ["coop", "teamplay", "skill", "fraglimit", "timelimit"];
   // The client registers these in Host_InitLocal, which this test doesn't run
   for (const n of names) {

@@ -7,7 +7,7 @@
 import {
   Draw_GetVirtualHeight,
   Draw_GetVirtualWidth,
-} from "../../core/client/gl_draw.ts";
+} from "../../core/draw/gl_draw.ts";
 import { URL_SAFE } from "../../platform/trust.ts";
 import {
   HIT_LASER_CANNON_BIT,
@@ -41,7 +41,7 @@ import {
 import { sbar_state } from "./sbar_state.ts";
 import { cl } from "../../core/client/client.ts";
 import { quake_args_state } from "./content.ts";
-import type { ClientPic } from "../../core/game_module.ts";
+import type { ClientPic } from "../../core/game/game_module.ts";
 
 // STATUS BAR CONSTANTS
 

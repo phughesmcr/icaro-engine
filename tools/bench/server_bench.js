@@ -14,9 +14,9 @@
 
 import { COM_EnsureFile } from "../../src/core/pak/pak.ts";
 import { Cmd_Init } from "../../src/core/console/cmd.ts";
-import { Host_InitCommands } from "../../src/core/host_cmd.ts";
+import { Host_InitCommands } from "../../src/core/host/host_cmd.ts";
 import { quakeGame } from "../../src/games/quake/game.ts";
-import { server_context } from "../../src/core/server_context.ts";
+import { server_context } from "../../src/core/host/server_context.ts";
 import {
   campaign,
   coop,
@@ -24,7 +24,7 @@ import {
   horde,
   skill,
   sv_cheats,
-} from "../../src/core/host.ts";
+} from "../../src/core/host/host.ts";
 import { Cvar_RegisterVariable } from "../../src/core/console/cvar.ts";
 import { PR_Init } from "../../src/core/progs/pr_edict.ts";
 import {
@@ -38,7 +38,7 @@ import { sv } from "../../src/core/server/server.ts";
 import { Mod_SetLoadClientAssets } from "../../src/core/model/mod_shared.ts";
 import { Mod_Init, R_InitTextures } from "../../src/core/model/model.ts";
 import { GD_BENCH_MAPS } from "../../gamedata/game_data.ts";
-import { host_timing } from "../../src/core/host_state.ts";
+import { host_timing } from "../../src/core/host/host_state.ts";
 import { arg, median, mulberry32 } from "./args.js";
 import { bench_mount } from "./mount.js";
 

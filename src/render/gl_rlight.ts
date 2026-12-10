@@ -11,8 +11,12 @@ import {
   type Vec3Read,
   VectorCopy,
   VectorSubtract,
-} from "../core/mathlib.ts";
-import { dlight_t, MAX_DLIGHTS, MAX_LIGHTSTYLES } from "../core/engine_defs.ts";
+} from "../core/common/mathlib.ts";
+import {
+  dlight_t,
+  MAX_DLIGHTS,
+  MAX_LIGHTSTYLES,
+} from "../core/common/engine_defs.ts";
 import {
   d_lightstylevalue,
   gl_flashblend,
@@ -21,9 +25,9 @@ import {
 } from "./glquake.ts";
 import type { CvarDesc } from "../platform/vid_state.ts";
 import { GL_CreateDlightCoronaMaterial } from "./gl_materials.ts";
-import { r_origin } from "../core/render.ts";
+import { r_origin } from "../core/draw/render.ts";
 import { r_state } from "./r_state.ts";
-import { r_bound } from "../core/r_bind.ts";
+import { r_bound } from "../core/draw/r_bind.ts";
 import type {
   mleaf_t,
   mnode_t,
@@ -34,7 +38,7 @@ import type {
   LightStyle,
   RenderFrame,
   RenderWorld,
-} from "../core/render_port.ts";
+} from "../core/draw/render_port.ts";
 
 // canonical definitions in engine_defs.js
 export { dlight_t, MAX_DLIGHTS };

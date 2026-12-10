@@ -43,16 +43,18 @@ const { COM_AddPakSequence, COM_EnsureFile, COM_SetLazyPakSize } = await import(
   "../../src/core/pak/pak.ts"
 );
 const { Cbuf_Init, Cmd_Init } = await import("../../src/core/console/cmd.ts");
-const { Host_InitCommands } = await import("../../src/core/host_cmd.ts");
+const { Host_InitCommands } = await import("../../src/core/host/host_cmd.ts");
 const { quakeGame } = await import("../../src/games/quake/game.ts");
-const { server_context } = await import("../../src/core/server_context.ts");
+const { server_context } = await import(
+  "../../src/core/host/server_context.ts"
+);
 const { deathmatch, campaign, horde, sv_cheats } = await import(
-  "../../src/core/host.ts"
+  "../../src/core/host/host.ts"
 );
 const { Cvar_RegisterVariable } = await import(
   "../../src/core/console/cvar.ts"
 );
-const { Memory_Init } = await import("../../src/core/zone.ts");
+const { Memory_Init } = await import("../../src/core/common/zone.ts");
 const { PR_Init } = await import("../../src/core/progs/pr_edict.ts");
 const { SV_Init, SV_SpawnServer } = await import(
   "../../src/core/server/sv_main.ts"

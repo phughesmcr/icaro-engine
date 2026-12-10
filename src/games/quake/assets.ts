@@ -1,9 +1,9 @@
 // Origin: Icaro; WinQuake/sv_main.c; WinQuake/sv_phys.c; WinQuake/gl_rmain.c; WinQuake/gl_draw.c; QW/client/cl_parse.c; QuakeSpasm Quake/gl_rmain.c
 // The models, picture and sounds of Quake's that the engine treats specially
-// (GameAssets and ClientAssets, src/core/game_module.ts). In C the engine
+// (GameAssets and ClientAssets, src/core/game/game_module.ts). In C the engine
 // compares and looks up these names itself.
 
-import type { ClientAssets, GameAssets } from "../../core/game_module.ts";
+import type { ClientAssets, GameAssets } from "../../core/game/game_module.ts";
 
 const PLAYER_MODEL = "progs/player.mdl";
 

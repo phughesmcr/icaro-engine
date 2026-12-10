@@ -3,15 +3,15 @@
 // open menu's screen (MenuScreen), which the game lists in its MenuGame
 
 import { cls } from "../../core/client/client.ts";
-import { Draw_SetCanvasScale } from "../../core/client/gl_draw.ts";
-import { SCR_ModalYesNoAt } from "../../core/client/gl_screen.ts";
-import { scr_state } from "../../core/client/scr_state.ts";
+import { Draw_SetCanvasScale } from "../../core/draw/gl_draw.ts";
+import { SCR_ModalYesNoAt } from "../../core/draw/gl_screen.ts";
+import { scr_state } from "../../core/draw/scr_state.ts";
 import { Con_ToggleConsole_f } from "../../core/console/console.ts";
 import {
   Cvar_FindVar,
   Cvar_RegisterVariable,
 } from "../../core/console/cvar.ts";
-import { host_timing } from "../../core/host_state.ts";
+import { host_timing } from "../../core/host/host_state.ts";
 import {
   K_DOWNARROW,
   K_ESCAPE,

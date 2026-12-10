@@ -1,9 +1,18 @@
 // Origin: WinQuake/gl_refrag.c; WinQuake/gl_rmisc.c; QuakeSpasm Quake/gl_refrag.c
 // entity fragment functions
 
-import { CONTENTS_SOLID } from "./bspfile.ts";
-import { efrag_t, type entity_t, ENTSCALE_DECODE } from "./engine_defs.ts";
-import type { mleaf_t, mnode_t, model_t, mplane_t } from "./model/mod_types.ts";
+import { CONTENTS_SOLID } from "../model/bspfile.ts";
+import {
+  efrag_t,
+  type entity_t,
+  ENTSCALE_DECODE,
+} from "../common/engine_defs.ts";
+import type {
+  mleaf_t,
+  mnode_t,
+  model_t,
+  mplane_t,
+} from "../model/mod_types.ts";
 
 // ENTITY FRAGMENT FUNCTIONS
 

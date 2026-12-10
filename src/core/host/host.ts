@@ -1,15 +1,15 @@
 // Origin: WinQuake/host.c; QuakeSpasm Quake/host.c; Ironwail Quake/host.c
 // coordinates spawning and killing of local servers
 
-import { URL_SAFE } from "../platform/trust.ts";
-import { CONTENTS_LAVA, CONTENTS_SLIME } from "./bspfile.ts";
-import { Sys_Error, Sys_FloatTime, Sys_Printf } from "../platform/sys.ts";
-import { INPUT_RegisterPort } from "../platform/input_port.ts";
+import { URL_SAFE } from "../../platform/trust.ts";
+import { CONTENTS_LAVA, CONTENTS_SLIME } from "../model/bspfile.ts";
+import { Sys_Error, Sys_FloatTime, Sys_Printf } from "../../platform/sys.ts";
+import { INPUT_RegisterPort } from "../../platform/input_port.ts";
 import {
   Storage_GetSetting,
   Storage_SetSetting,
-} from "../platform/storage_port.ts";
-import { STORAGE_RegisterPort } from "../platform/userdata_port.ts";
+} from "../../platform/storage_port.ts";
+import { STORAGE_RegisterPort } from "../../platform/userdata_port.ts";
 import {
   COM_CheckParm,
   COM_Init,
@@ -20,10 +20,10 @@ import {
   MSG_WriteByte,
   Q_atoi,
   SZ_Clear,
-} from "./common/common.ts";
-import { LOC_Init, LOC_Shutdown } from "./common/loc.ts";
-import { svc_disconnect } from "./protocol_defs.ts";
-import { MAX_SCOREBOARD } from "./engine_defs.ts";
+} from "../common/common.ts";
+import { LOC_Init, LOC_Shutdown } from "../common/loc.ts";
+import { svc_disconnect } from "../common/protocol_defs.ts";
+import { MAX_SCOREBOARD } from "../common/engine_defs.ts";
 import {
   Cvar_FindVar,
   Cvar_RegisterVariable,
@@ -31,7 +31,7 @@ import {
   Cvar_SetValue,
   cvar_t,
   Cvar_WriteVariables,
-} from "./console/cvar.ts";
+} from "../console/cvar.ts";
 import {
   Cbuf_AddText,
   Cbuf_Execute,
@@ -44,26 +44,26 @@ import {
   Cmd_Exists,
   Cmd_Init,
   Cmd_SetExecFilter,
-} from "./console/cmd.ts";
-import { Memory_Init } from "./zone.ts";
+} from "../console/cmd.ts";
+import { Memory_Init } from "../common/zone.ts";
 import { HostEndGame, HostError } from "./host_error.ts";
 import {
   COM_FindFile,
   COM_LoadFile,
   COM_ModDirs,
   COM_PreloadLooseConfigs,
-} from "./pak/pak.ts";
-import { BASE_PATH_ID } from "./pak/pak_format.ts";
-import { key_game, Key_Init, Key_WriteBindings } from "./keys/keys.ts";
+} from "../pak/pak.ts";
+import { BASE_PATH_ID } from "../pak/pak_format.ts";
+import { key_game, Key_Init, Key_WriteBindings } from "../keys/keys.ts";
 import {
   Con_DPrintf as RealConDPrintf,
   Con_Init,
   Con_Printf as RealConPrintf,
   sprintf,
-} from "./console/console.ts";
-import { USER_FILE_PREFIX } from "./console/console_host.ts";
-import { PR_Init } from "./progs/pr_edict.ts";
-import { Mod_ClearAll, Mod_Init, R_InitTextures } from "./model/model.ts";
+} from "../console/console.ts";
+import { USER_FILE_PREFIX } from "../console/console_host.ts";
+import { PR_Init } from "../progs/pr_edict.ts";
+import { Mod_ClearAll, Mod_Init, R_InitTextures } from "../model/model.ts";
 import {
   NET_CanSendMessage,
   NET_GetMessage,
@@ -72,16 +72,16 @@ import {
   NET_SendMessage,
   NET_SendToAll,
   NET_Shutdown,
-} from "./net/net_main.ts";
+} from "../net/net_main.ts";
 import {
   SV_CheckForNewClients,
   SV_ClearDatagram,
   SV_DropClient,
   SV_Init,
   SV_SendClientMessages,
-} from "./server/sv_main.ts";
-import { SV_RunClients } from "./server/sv_user.ts";
-import { SV_Physics } from "./server/sv_phys.ts";
+} from "../server/sv_main.ts";
+import { SV_RunClients } from "../server/sv_user.ts";
+import { SV_Physics } from "../server/sv_phys.ts";
 import {
   client_t,
   coop,
@@ -97,9 +97,9 @@ import {
   svs,
   teamplay,
   timelimit,
-} from "./server/server.ts";
+} from "../server/server.ts";
 import { server_context } from "./server_context.ts";
-import { SV_BroadcastPrintf } from "./server/sv_send.ts";
+import { SV_BroadcastPrintf } from "../server/sv_send.ts";
 import {
   ca_connected,
   ca_disconnected,
@@ -107,8 +107,8 @@ import {
   type ClientHost,
   SIGNONS,
 } from "./client_host.ts";
-import type { GameModule } from "./game_module.ts";
-import { game_client_state } from "./game_client.ts";
+import type { GameModule } from "../game/game_module.ts";
+import { game_client_state } from "../game/game_client.ts";
 import { Host_InitCommands, Host_MaybeOfferContinue } from "./host_cmd.ts";
 import { host_state, host_timing, type quakeparms_t } from "./host_state.ts";
 import {
@@ -118,10 +118,10 @@ import {
   PR_SwitchQCVM,
   qcvm,
   sv_qcvm,
-} from "./progs/progs_state.ts";
-import { key_state } from "./keys/key_state.ts";
-import { COM_MissionPacks } from "./common/com_args.ts";
-import { com_args_state } from "./common/com_args_state.ts";
+} from "../progs/progs_state.ts";
+import { key_state } from "../keys/key_state.ts";
+import { COM_MissionPacks } from "../common/com_args.ts";
+import { com_args_state } from "../common/com_args_state.ts";
 
 // A server can always be started, even if the system started out as a client
 // to a remote system.
@@ -210,9 +210,9 @@ export {
   sv,
   teamplay,
   timelimit,
-} from "./server/server.ts";
+} from "../server/server.ts";
 // Host.c's, moved to sv_send.ts so the server needn't import this module
-export { SV_BroadcastPrintf, SV_ClientPrintf } from "./server/sv_send.ts";
+export { SV_BroadcastPrintf, SV_ClientPrintf } from "../server/sv_send.ts";
 
 /**
  * This clears all the memory used by both the client and server, but does

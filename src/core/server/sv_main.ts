@@ -48,7 +48,7 @@ import {
   SOLID_SLIDEBOX,
   STAT_NONCLIENT,
   STAT_PING,
-} from "../engine_defs.ts";
+} from "../common/engine_defs.ts";
 import {
   ev_entity,
   ev_ext_integer,
@@ -153,7 +153,7 @@ import {
   svc_updatefrags,
   svc_updatename,
   svc_updatestat,
-} from "../protocol_defs.ts";
+} from "../common/protocol_defs.ts";
 import {
   client_t,
   coop,
@@ -189,11 +189,11 @@ import {
   NET_SendUnreliableMessage,
 } from "../net/net_main.ts";
 import { net_state } from "../net/net_state.ts";
-import { server_context } from "../server_context.ts";
-import { ca_dedicated, client_host_state } from "../client_host.ts";
+import { server_context } from "../host/server_context.ts";
+import { ca_dedicated, client_host_state } from "../host/client_host.ts";
 import { SV_ClearDatagramMarks, SV_CopyServerDatagram } from "./sv_send.ts";
 import { COM_LoadFile } from "../pak/pak.ts";
-import { DotProduct, VectorAdd, VectorCopy } from "../mathlib.ts";
+import { DotProduct, VectorAdd, VectorCopy } from "../common/mathlib.ts";
 import { Mod_ForName } from "../model/model.ts";
 import { Mod_LeafPVS } from "../model/mod_shared.ts";
 import {
@@ -237,18 +237,18 @@ import {
   SV_PlayerTickOrigin,
   SV_SetIdealPitch,
 } from "./sv_user.ts";
-import { host_state, host_timing } from "../host_state.ts";
+import { host_state, host_timing } from "../host/host_state.ts";
 import { Perf_Mark, Perf_Measure } from "../../platform/perf_marks.ts";
 import { PR_GlobalStruct, qcvm } from "../progs/progs_state.ts";
 import { com_args_state } from "../common/com_args_state.ts";
 import type { edict_t } from "../progs/progs.ts";
-import type { entity_state_t } from "../engine_defs.ts";
-import { R_SetDebugServerHooks } from "../r_bind.ts";
-import type { packet_entities_t } from "../protocol_defs.ts";
+import type { entity_state_t } from "../common/engine_defs.ts";
+import { R_SetDebugServerHooks } from "../draw/r_bind.ts";
+import type { packet_entities_t } from "../common/protocol_defs.ts";
 import type { server_t } from "./server.ts";
 import type { mleaf_t, mnode_t, model_t } from "../model/mod_types.ts";
 import type { qsocket_t } from "../net/net.ts";
-import type { Vec3Read } from "../mathlib.ts";
+import type { Vec3Read } from "../common/mathlib.ts";
 
 // Moved to sv_send.ts; re-exported under their old home
 export {

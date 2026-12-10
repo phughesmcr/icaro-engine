@@ -17,7 +17,7 @@ import {
   Con_Printf,
   Con_SetExternals,
 } from "../console/console.ts";
-import { GAME_DEATHMATCH } from "../protocol_defs.ts";
+import { GAME_DEATHMATCH } from "../common/protocol_defs.ts";
 import { COM_WordWrap } from "../common/wordwrap.ts";
 import { COM_ErrorMessage } from "../pak/pak_format.ts";
 import {
@@ -65,7 +65,7 @@ import {
   Key_ModalYes,
   Key_SetExternals,
 } from "../keys/keys.ts";
-import { host_timescale } from "../host.ts";
+import { host_timescale } from "../host/host.ts";
 import {
   GL_ContextLoss_Init,
   GL_ContextLost,
@@ -76,15 +76,15 @@ import {
   cl_gun_fovscale,
   r_refdef as _r_refdef,
   r_waterwarp,
-} from "../render.ts";
-import { S_StopAllSounds } from "./snd_dma.ts";
-import { cl, cls } from "./client.ts";
-import { V_RenderView, V_UpdatePalette } from "./view.ts";
-import { game_client_state } from "../game_client.ts";
-import { cl_frame } from "./cl_frame.ts";
-import { cl_state } from "./cl_state.ts";
+} from "./render.ts";
+import { S_StopAllSounds } from "../sound/snd_dma.ts";
+import { cl, cls } from "../client/client.ts";
+import { V_RenderView, V_UpdatePalette } from "../client/view.ts";
+import { game_client_state } from "../game/game_client.ts";
+import { cl_frame } from "../client/cl_frame.ts";
+import { cl_state } from "../client/cl_state.ts";
 import { scr_state, scr_viewsize } from "./scr_state.ts";
-import { host_timing } from "../host_state.ts";
+import { host_timing } from "../host/host_state.ts";
 import { con_state } from "../console/con_state.ts";
 import { key_state } from "../keys/key_state.ts";
 import { INPUT_RegisterPort } from "../../platform/input_port.ts";

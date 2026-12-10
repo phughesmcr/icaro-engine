@@ -20,7 +20,10 @@ import {
 } from "./glquake.ts";
 import { R_MergeBatchDraws } from "./gl_world_batch.ts";
 import { GL_CreateTurbMaterial, GL_SetTurbTime } from "./gl_materials.ts";
-import { ENTALPHA_DECODE, ENTALPHA_DEFAULT } from "../core/engine_defs.ts";
+import {
+  ENTALPHA_DECODE,
+  ENTALPHA_DEFAULT,
+} from "../core/common/engine_defs.ts";
 import {
   glpoly_t,
   type mleaf_t,
@@ -39,7 +42,7 @@ import {
 } from "../core/model/mod_types.ts";
 import { ComParser } from "../core/common/common.ts";
 import { r_state } from "./r_state.ts";
-import { r_bound } from "../core/r_bind.ts";
+import { r_bound } from "../core/draw/r_bind.ts";
 import type { MeshBasicNodeMaterial } from "three/webgpu";
 import {
   r_clock,

@@ -10,8 +10,8 @@ import {
   type entity_t,
   SIGNONS,
 } from "../client/client.ts";
-import { game_client_state } from "../game_client.ts";
-import type { ClientMenuState } from "../game_module.ts";
+import { game_client_state } from "../game/game_client.ts";
+import type { ClientMenuState } from "../game/game_module.ts";
 import {
   PITCH,
   STAT_HEALTH,
@@ -20,13 +20,13 @@ import {
   STAT_TOTALMONSTERS,
   STAT_TOTALSECRETS,
   YAW,
-} from "../engine_defs.ts";
+} from "../common/engine_defs.ts";
 import { key_console, key_menu, key_message } from "../keys/keys.ts";
 import { FL_MONSTER, sv } from "../server/server.ts";
 import { type edict_t, PR_GetString } from "../progs/progs.ts";
 import { SV_RecursiveHullCheck, trace_t } from "../server/world.ts";
 import { key_state } from "../keys/key_state.ts";
-import type { Vec3Read } from "../mathlib.ts";
+import type { Vec3Read } from "../common/mathlib.ts";
 import {
   Agent_BrushKind,
   Agent_MapName,

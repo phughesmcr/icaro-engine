@@ -206,7 +206,7 @@ Deno.test("parseBspxTable and findBspxLump validate bounds and handle corrupt ta
     parseBspxTable,
   } = await import("../src/core/model/bsp_bspx.ts");
   const { HEADER_LUMPS, LUMP_ENTITIES } = await import(
-    "../src/core/bspfile.ts"
+    "../src/core/model/bspfile.ts"
   );
 
   // Build a minimal valid BSPX buffer with two entries, including duplicate name

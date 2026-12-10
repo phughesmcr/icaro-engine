@@ -12,7 +12,7 @@
  * @module
  */
 
-import { HEADER_LUMPS, LUMP_ENTITIES } from "../bspfile.ts";
+import { HEADER_LUMPS, LUMP_ENTITIES } from "./bspfile.ts";
 import type { model_t } from "./mod_types.ts";
 import { readString } from "./model_cache.ts";
 

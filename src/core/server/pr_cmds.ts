@@ -30,14 +30,14 @@ import {
   VectorNormalize,
   VectorScale,
   VectorSubtract,
-} from "../mathlib.ts";
+} from "../common/mathlib.ts";
 import {
   ENTALPHA_ZERO,
   MAX_CL_STATS,
   MAX_LIGHTSTYLES,
   MAX_MODELS,
   MAX_SOUNDS,
-} from "../engine_defs.ts";
+} from "../common/engine_defs.ts";
 import {
   ev_entity,
   ev_ext_integer,
@@ -125,10 +125,10 @@ import {
   svc_spawnstatic,
   svc_spawnstaticsound,
   svc_stufftext,
-} from "../protocol_defs.ts";
+} from "../common/protocol_defs.ts";
 import { type builtin_t, PR_GlobalStruct, qcvm } from "../progs/progs_state.ts";
 import { PR_ParmKey } from "./progdefs.ts";
-import { server_context, SV_Server } from "../server_context.ts";
+import { server_context, SV_Server } from "../host/server_context.ts";
 import {
   PF_acos,
   PF_ArgC,

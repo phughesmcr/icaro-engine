@@ -117,7 +117,7 @@ Each map was started at skill 1 with a loopback client and run for 10 seconds of
 game time, one host per content set unless noted. **run**
 
 - **Every message over 8000 bytes fails: one fix unblocks AD and a LibreQuake
-  demo.** Icaro keeps id's `MAX_MSGLEN` of 8000 (`src/core/engine_defs.ts:18`)
+  demo.** Icaro keeps id's `MAX_MSGLEN` of 8000 (`src/core/common/engine_defs.ts:18`)
   and `NET_MAXMESSAGE` of 8192 (`src/core/net.js:10`); QuakeSpasm uses 64000
   and 65536.
   - AD: all 21 of its maps tried after `start` fail to sign on with

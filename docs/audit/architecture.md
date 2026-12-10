@@ -55,7 +55,7 @@ the `innerHTML` and B2 notes at `409254d`, and the A1 and B2 notes since #341 at
   helpers, `VERTEXSIZE` and `MAXLIGHTMAPS` are still defined in both files, and
   the duplicate-export test wasn't added. Still so at `a04d782`, where both
   files are in `src/render/` and `src/core/mod_types.ts` and
-  `src/core/bspfile.ts` hold a third copy of `VERTEXSIZE` and `MAXLIGHTMAPS`
+  `src/core/model/bspfile.ts` hold a third copy of `VERTEXSIZE` and `MAXLIGHTMAPS`
   respectively. **Since (#672, #673):** `VERTEXSIZE` and `MAXLIGHTMAPS` are each
   defined once, in those two files; `glquake.ts` re-exports them and
   `gl_rmain.ts`'s unused copies are gone (#672). No constant is exported from

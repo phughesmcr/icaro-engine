@@ -14,8 +14,8 @@ import {
   Draw_GetCanvasScale,
   Draw_GetOverlayCanvas,
   Draw_SetCanvasScale,
-} from "../../core/client/gl_draw.ts";
-import { scr_viewsize } from "../../core/client/scr_state.ts";
+} from "../../core/draw/gl_draw.ts";
+import { scr_viewsize } from "../../core/draw/scr_state.ts";
 import { vid, VID_GetPixelRatio } from "../../platform/vid_state.ts";
 import {
   HIT_PROXIMITY_GUN,
@@ -33,7 +33,7 @@ import { sbar_state } from "./sbar_state.ts";
 import { cl } from "../../core/client/client.ts";
 import { quake_args_state } from "./content.ts";
 import { qc_services } from "../shared/qc_services.ts";
-import type { ClientPic } from "../../core/game_module.ts";
+import type { ClientPic } from "../../core/game/game_module.ts";
 import {
   _vid,
   fragsort,

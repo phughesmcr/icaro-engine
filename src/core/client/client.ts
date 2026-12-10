@@ -12,14 +12,18 @@ import {
   MAX_MODELS,
   MAX_SOUNDS,
   MAX_VISEDICTS,
-} from "../engine_defs.ts";
+} from "../common/engine_defs.ts";
 import { INPUT_RegisterPort } from "../../platform/input_port.ts";
-import { packet_entities_t } from "../protocol_defs.ts";
+import { packet_entities_t } from "../common/protocol_defs.ts";
 import { sizebuf_t } from "../common/common.ts";
 import type { model_t } from "../model/mod_types.ts";
 import type { qsocket_t } from "../net/net.ts";
-import type { sfx_t } from "./sound.ts";
-import { ca_connected, ca_disconnected, MAX_DEMOS } from "../client_host.ts";
+import type { sfx_t } from "../sound/sound.ts";
+import {
+  ca_connected,
+  ca_disconnected,
+  MAX_DEMOS,
+} from "../host/client_host.ts";
 
 export { dlight_t, efrag_t, entity_t, MAX_DLIGHTS, MAX_VISEDICTS };
 
@@ -31,7 +35,7 @@ export {
   ca_disconnected,
   MAX_DEMOS,
   SIGNONS,
-} from "../client_host.ts";
+} from "../host/client_host.ts";
 
 // Deliberate deviation: the limits below are raised to Ironwail's values
 // (id: MAX_BEAMS 24, MAX_TEMP_ENTITIES 64, MAX_STATIC_ENTITIES 128,

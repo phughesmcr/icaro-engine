@@ -12,7 +12,7 @@ import {
   RL_MAX_TICS,
 } from "./agent_limits.ts";
 import { cl, cl_entities, type entity_t } from "../client/client.ts";
-import { game_client_state } from "../game_client.ts";
+import { game_client_state } from "../game/game_client.ts";
 import {
   PITCH,
   STAT_HEALTH,
@@ -21,7 +21,7 @@ import {
   STAT_TOTALMONSTERS,
   STAT_TOTALSECRETS,
   YAW,
-} from "../engine_defs.ts";
+} from "../common/engine_defs.ts";
 import { Cmd_ExecuteString, src_command } from "../console/cmd.ts";
 import { FL_MONSTER, sv } from "../server/server.ts";
 import { PR_GetString } from "../progs/progs.ts";

@@ -312,7 +312,7 @@ Deno.test("advanced menu: Options row, page list, slider taps, wrapping, scrolli
   const keys = await import("../src/core/keys/keys.ts");
   const menu = await import("../src/games/quake/menu.ts");
   const cvar = await import("../src/core/console/cvar.ts");
-  const draw = await import("../src/core/client/gl_draw.ts");
+  const draw = await import("../src/core/draw/gl_draw.ts");
 
   // A test page of throwaway cvars, long enough to scroll: a slider, a
   // choice, a toggle and 17 more toggles. One row's cvar is never

@@ -1,7 +1,7 @@
 // cl_main.ts: demo commands, entity lerp and nolerp.
 import { assert, assertEqual, assertNear } from "./support/assert.js";
 import { openSocket, useSockets } from "./support/net_sockets.js";
-import { host_timing } from "../src/core/host_state.ts";
+import { host_timing } from "../src/core/host/host_state.ts";
 import { cl_state } from "../src/core/client/cl_state.ts";
 import { msg_state } from "../src/core/common/msg_state.ts";
 
@@ -24,7 +24,7 @@ const { sv } = await import("../src/core/server/server.ts");
 const { cls, cl, cl_entities } = await import("../src/core/client/client.ts");
 const { TC_BindClientHost } = await import("./support/client_host_bind.js");
 const cmd = await import("../src/core/console/cmd.ts");
-const { HOST_NETINTERVAL } = await import("../src/core/host.ts");
+const { HOST_NETINTERVAL } = await import("../src/core/host/host.ts");
 const {
   CL_GetEntityFrame,
   CL_ResetPrediction,

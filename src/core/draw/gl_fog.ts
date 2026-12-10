@@ -27,7 +27,7 @@ import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "../console/cmd.ts";
 import { Cvar_RegisterVariable, cvar_t } from "../console/cvar.ts";
 import { Q_FormatFloat } from "../progs/pr_sprintf.ts";
 import type { model_t } from "../model/mod_types.ts";
-import type { RenderFog } from "../render_port.ts";
+import type { RenderFog } from "./render_port.ts";
 
 //  GLOBAL FOG
 

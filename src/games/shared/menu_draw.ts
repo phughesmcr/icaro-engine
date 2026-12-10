@@ -8,9 +8,9 @@ import {
   Draw_GetVirtualHeight,
   Draw_GetVirtualWidth,
   Draw_SetCanvasScale,
-} from "../../core/client/gl_draw.ts";
+} from "../../core/draw/gl_draw.ts";
 import { qc_services } from "./qc_services.ts";
-import type { ClientPic } from "../../core/game_module.ts";
+import type { ClientPic } from "../../core/game/game_module.ts";
 
 // The virtual screen the menus are laid out on (the UI canvas)
 export const _vid = {

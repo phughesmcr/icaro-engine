@@ -39,7 +39,7 @@ import {
   SCR_EndLoadingPlaque,
   SCR_ModalMessage,
   SCR_UpdateScreen,
-} from "../../core/client/gl_screen.ts";
+} from "../../core/draw/gl_screen.ts";
 import { qc_services } from "../shared/qc_services.ts";
 import { quakeTempEntities } from "../shared/cl_tent.ts";
 import { ICARO_GAME_QUAKE } from "../shared/protocol.ts";
@@ -50,7 +50,7 @@ import type {
   ClientGame,
   ClientServices,
   GameClient,
-} from "../../core/game_module.ts";
+} from "../../core/game/game_module.ts";
 
 /**
  * view.c V_CalcPowerupCshift's item checks: the powerup colour shift for the

@@ -5,7 +5,7 @@
 // share is sbar_common.ts.
 
 import { Cmd_AddCommand } from "../../core/console/cmd.ts";
-import { skill, teamplay } from "../../core/host.ts";
+import { skill, teamplay } from "../../core/host/host.ts";
 import {
   Draw_GetCanvasScale,
   Draw_GetOverlayCanvas,
@@ -13,9 +13,9 @@ import {
   Draw_SetCanvasScale,
   Draw_SetClipRect,
   Draw_SetExternals,
-} from "../../core/client/gl_draw.ts";
+} from "../../core/draw/gl_draw.ts";
 import { COM_SkipPath, COM_StripExtension } from "../../core/common/path.ts";
-import { scr_viewsize } from "../../core/client/scr_state.ts";
+import { scr_viewsize } from "../../core/draw/scr_state.ts";
 import { vid, VID_GetPixelRatio } from "../../platform/vid_state.ts";
 import { INPUT_RegisterPort } from "../../platform/input_port.ts";
 import { CL_GetDisplayPing } from "../../core/client/cl_pred.ts";
@@ -36,7 +36,7 @@ import {
   STAT_TOTALMONSTERS,
   STAT_TOTALSECRETS,
 } from "./quakedef.ts";
-import { host_timing } from "../../core/host_state.ts";
+import { host_timing } from "../../core/host/host_state.ts";
 import { sbar_state } from "./sbar_state.ts";
 import { cl, cls } from "../../core/client/client.ts";
 import { NET_DiagLoss } from "../../core/net/net_diag.ts";
@@ -51,7 +51,7 @@ import { key_menu } from "../../core/keys/keys.ts";
 import { key_state } from "../../core/keys/key_state.ts";
 import { quake_args_state } from "./content.ts";
 import { qc_services } from "../shared/qc_services.ts";
-import type { ClientPic } from "../../core/game_module.ts";
+import type { ClientPic } from "../../core/game/game_module.ts";
 import type { model_t } from "../../core/model/mod_types.ts";
 import {
   _vid,

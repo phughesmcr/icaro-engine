@@ -5,7 +5,7 @@
 
 import { assertEqual } from "./support/assert.js";
 import * as cmd from "../src/core/console/cmd.ts";
-import { server_context } from "../src/core/server_context.ts";
+import { server_context } from "../src/core/host/server_context.ts";
 import * as common from "../src/core/common/common.ts";
 import { Cvar_RegisterVariable, cvar_t } from "../src/core/console/cvar.ts";
 import {
@@ -41,7 +41,7 @@ import {
   STRINGTEMP_LENGTH,
 } from "../src/core/progs/progs.ts";
 import { qcvm } from "../src/core/progs/progs_state.ts";
-import { host_state } from "../src/core/host_state.ts";
+import { host_state } from "../src/core/host/host_state.ts";
 
 const printed = [];
 const dprinted = [];

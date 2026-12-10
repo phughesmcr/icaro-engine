@@ -14,7 +14,7 @@
  * @module
  */
 
-import { MAXLIGHTMAPS, MIPLEVELS, TEX_SPECIAL } from "../bspfile.ts";
+import { MAXLIGHTMAPS, MIPLEVELS, TEX_SPECIAL } from "./bspfile.ts";
 import { Sys_Error } from "../../platform/sys.ts";
 import {
   COM_HostError,
@@ -22,7 +22,7 @@ import {
   Con_Printf,
   Con_Warning,
 } from "../common/common.ts";
-import { Length } from "../mathlib.ts";
+import { Length } from "../common/mathlib.ts";
 import {
   MAX_SURFACE_EXTENTS,
   medge_t,

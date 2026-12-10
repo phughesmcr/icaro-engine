@@ -28,7 +28,7 @@ import {
 } from "./menu_cvars.ts";
 import { sv } from "../../core/server/server.ts";
 import { cl, cls } from "../../core/client/client.ts";
-import { host_timing } from "../../core/host_state.ts";
+import { host_timing } from "../../core/host/host_state.ts";
 import { qc_services } from "./qc_services.ts";
 import {
   m_advanced,

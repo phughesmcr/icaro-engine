@@ -28,12 +28,12 @@ import {
   cl_visedicts,
   cls,
 } from "../../core/client/client.ts";
-import { ca_connected, SIGNONS } from "../../core/client_host.ts";
+import { ca_connected, SIGNONS } from "../../core/host/client_host.ts";
 import {
   ENTALPHA_ENCODE,
   type entity_state_t,
   type entity_t,
-} from "../../core/engine_defs.ts";
+} from "../../core/common/engine_defs.ts";
 import {
   type ddef_t,
   DEF_SAVEGLOBAL,

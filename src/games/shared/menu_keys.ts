@@ -2,7 +2,7 @@
 // the Customize controls menu
 
 import { Cbuf_AddText } from "../../core/console/cmd.ts";
-import { host_timing } from "../../core/host_state.ts";
+import { host_timing } from "../../core/host/host_state.ts";
 import {
   K_BACKSPACE,
   K_DEL,

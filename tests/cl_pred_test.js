@@ -5,7 +5,7 @@ import {
   assertJson,
   assertNear,
 } from "./support/assert.js";
-import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../src/core/bspfile.ts";
+import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../src/core/model/bspfile.ts";
 import {
   ca_connected,
   cl,
@@ -61,8 +61,8 @@ import {
   _Host_NetFrame,
   host_maxfps,
   host_timescale,
-} from "../src/core/host.ts";
-import { host_timing } from "../src/core/host_state.ts";
+} from "../src/core/host/host.ts";
+import { host_timing } from "../src/core/host/host_state.ts";
 import { key_state } from "../src/core/keys/key_state.ts";
 import { key_console, key_game } from "../src/platform/input_port.ts";
 import { Cmd_ExecuteString, src_command } from "../src/core/console/cmd.ts";

@@ -8,21 +8,21 @@ import { withInputDom } from "./support/fake_input_dom.js";
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/render/gl_rsurf.ts");
 
-const { host_timing } = await import("../src/core/host_state.ts");
+const { host_timing } = await import("../src/core/host/host_state.ts");
 const { key_state } = await import("../src/core/keys/key_state.ts");
 const cmd = await import("../src/core/console/cmd.ts");
 const cvar = await import("../src/core/console/cvar.ts");
 const keys = await import("../src/core/keys/keys.ts");
-await import("../src/core/host.ts");
+await import("../src/core/host/host.ts");
 const cl_main = await import("../src/core/client/cl_main.ts");
 const cl_input = await import("../src/core/client/cl_input.ts");
-const scr = await import("../src/core/client/gl_screen.ts");
+const scr = await import("../src/core/draw/gl_screen.ts");
 const view = await import("../src/core/client/view.ts");
 const client = await import("../src/core/client/client.ts");
-const { r_refdef } = await import("../src/core/render.ts");
+const { r_refdef } = await import("../src/core/draw/render.ts");
 const input = await import("../src/platform/browser/in_web.ts");
 const touch = await import("../src/platform/browser/touch.ts");
-const { PITCH, YAW } = await import("../src/core/engine_defs.ts");
+const { PITCH, YAW } = await import("../src/core/common/engine_defs.ts");
 const console_ = await import("../src/core/console/console.ts");
 
 const { cl, cls } = client;

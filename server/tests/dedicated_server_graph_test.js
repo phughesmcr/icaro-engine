@@ -2,7 +2,7 @@
 // 2026-12-01"): the dedicated server's import graph has no client module. It
 // walks every static and dynamic (string-literal import()) edge
 // tools/layer_graph.js reads, from server/game_server.ts. The host reaches the
-// client only through the ClientHost port (src/core/client_host.ts), which
+// client only through the ClientHost port (src/core/host/client_host.ts), which
 // game_server.ts leaves unset. The agent (src/core/agent/) is the same: the
 // dedicated server doesn't load it. The lobby server and gamedata/fetch_data.js
 // (the fetch-data graph) import no three module either.
@@ -140,8 +140,8 @@ Deno.test("the dedicated server's import graph has no client or agent module", (
   // The walk itself works: it reaches the host and the server
   for (
     const f of [
-      "src/core/host.ts",
-      "src/core/host_cmd.ts",
+      "src/core/host/host.ts",
+      "src/core/host/host_cmd.ts",
       "src/core/server/sv_main.ts",
       "src/core/server/world.ts",
       "src/games/icaro/game.ts",
@@ -209,9 +209,9 @@ Deno.test("the dedicated server graph check catches an injected client or agent 
     ],
     // a dynamic import() deep in the host, reached through the walk
     [
-      "src/core/host.ts",
-      'export const v = () => import("./client/view.ts");',
-      "src/core/host.ts -> src/core/client/view.ts",
+      "src/core/host/host.ts",
+      'export const v = () => import("../client/view.ts");',
+      "src/core/host/host.ts -> src/core/client/view.ts",
     ],
     // the agent. agent_limits.ts imports nothing in src/core/client/, so this
     // fails on the agent rule and not because the walk then reaches the client

@@ -10,7 +10,7 @@ import {
   CONTENTS_EMPTY,
   CONTENTS_SOLID,
   CONTENTS_WATER,
-} from "../src/core/bspfile.ts";
+} from "../src/core/model/bspfile.ts";
 import {
   PM_HullForBox,
   PM_HullPointContents,

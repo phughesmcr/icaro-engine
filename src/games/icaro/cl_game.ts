@@ -1,5 +1,5 @@
 // Origin: Icaro
-// Icaro's own game, the client half (ClientGame, src/core/game_module.ts): its
+// Icaro's own game, the client half (ClientGame, src/core/game/game_module.ts): its
 // menus (menu.ts) and HUD (hud.ts). It is its row in src/app/client_games.ts.
 // Other games' client halves are loaded beside it, so nothing here acts at
 // import: it all starts with the init members.
@@ -9,13 +9,13 @@ import {
   SCR_EndLoadingPlaque,
   SCR_ModalMessage,
   SCR_UpdateScreen,
-} from "../../core/client/gl_screen.ts";
+} from "../../core/draw/gl_screen.ts";
 import type {
   ClientCshift,
   ClientGame,
   ClientServices,
   GameClient,
-} from "../../core/game_module.ts";
+} from "../../core/game/game_module.ts";
 import { quakeTempEntities } from "../shared/cl_tent.ts";
 import {
   M_AgentState,

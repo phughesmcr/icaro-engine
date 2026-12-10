@@ -11,7 +11,7 @@ const { cl, cls, cl_dlights } = await import("../src/core/client/client.ts");
 const { sv } = await import("../src/core/server/server.ts");
 const { cl_state } = await import("../src/core/client/cl_state.ts");
 const { cl_nopred } = await import("../src/core/client/cl_pred.ts");
-const { r_origin } = await import("../src/core/render.ts");
+const { r_origin } = await import("../src/core/draw/render.ts");
 const { TR_BindClient, cl_frame } = await import("./support/render_bind.js");
 TR_BindClient();
 

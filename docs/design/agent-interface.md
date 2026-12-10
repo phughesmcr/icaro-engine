@@ -21,7 +21,7 @@ usage). How it differs from the design below:
   reserved key number, and look changes write `cl.viewangles`. So there is no
   hook in `CL_SendCmd`.
 - Events come from two hooks, `Con_SetAgentHook` (`src/core/console/console.ts`) and
-  `SCR_SetAgentHook` (`src/core/client/gl_screen.ts`), plus stat changes
+  `SCR_SetAgentHook` (`src/core/draw/gl_screen.ts`), plus stat changes
   compared after each tic. There is no hook in `cl_parse.js`.
 - `cmd( text )` returns its own call's output (#286). It runs the text at once;
   in a game it then runs one tic in lockstep (or waits for a host frame in

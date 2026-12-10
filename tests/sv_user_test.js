@@ -41,7 +41,7 @@ import {
   pmove,
 } from "../src/core/client/pmove.ts";
 import { CL_InitPrediction } from "../src/core/client/cl_pred.ts";
-import { host_state, host_timing } from "../src/core/host_state.ts";
+import { host_state, host_timing } from "../src/core/host/host_state.ts";
 
 // A client's usercmd_t is a struct inside client_t in C (server.h), zeroed by
 // SV_ConnectClient's memset, so SV_ClientThink can always read it. A client

@@ -11,7 +11,7 @@ import {
   CONTENTS_LAVA,
   CONTENTS_SLIME,
   CONTENTS_WATER,
-} from "../core/bspfile.ts";
+} from "../core/model/bspfile.ts";
 import { GL_CreateScreenWarpMaterial } from "./gl_materials.ts";
 import {
   R_PostprocessBeginWarp,

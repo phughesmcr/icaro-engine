@@ -60,7 +60,7 @@ import {
   server_context,
   SV_Server,
   SV_ServerStatic,
-} from "../src/core/server_context.ts";
+} from "../src/core/host/server_context.ts";
 import { parm, ProgsWriter } from "./support/synthetic_progs.js";
 
 const printed = [];

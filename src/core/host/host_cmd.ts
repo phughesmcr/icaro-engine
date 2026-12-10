@@ -1,21 +1,21 @@
 /// <reference lib="dom" />
 // Origin: WinQuake/host_cmd.c; QW/server/sv_ccmds.c; QW/server/sv_main.c; QW/server/sv_user.c; QuakeSpasm Quake/host_cmd.c; Ironwail Quake/host_cmd.c
 
-import { CLIENT_OK, SERVER_OK } from "../platform/trust.ts";
+import { CLIENT_OK, SERVER_OK } from "../../platform/trust.ts";
 import {
   COM_GameDirIsValid,
   Sys_FloatTime,
   Sys_Printf,
   URLCfg_MapPathIsSafe,
-} from "../platform/sys.ts";
-import { INPUT_RegisterPort } from "../platform/input_port.ts";
+} from "../../platform/sys.ts";
+import { INPUT_RegisterPort } from "../../platform/input_port.ts";
 import {
   Storage_GetSetting,
   Storage_ListSettingKeys,
   Storage_RemoveSetting,
   Storage_RequestPersistence,
   Storage_SetSetting,
-} from "../platform/storage_port.ts";
+} from "../../platform/storage_port.ts";
 import {
   ComParser,
   Con_DPrintf,
@@ -28,8 +28,8 @@ import {
   MSG_WriteShort,
   MSG_WriteString,
   SZ_Clear,
-} from "./common/common.ts";
-import { COM_StripExtension } from "./common/path.ts";
+} from "../common/common.ts";
+import { COM_StripExtension } from "../common/path.ts";
 import {
   SV_RATE_DEFAULT,
   SV_RATE_MAX,
@@ -43,8 +43,8 @@ import {
   svc_updatefrags,
   svc_updatename,
   svc_updatestat,
-} from "./protocol_defs.ts";
-import { Q_atof, Q_atoi } from "./common/common.ts";
+} from "../common/protocol_defs.ts";
+import { Q_atof, Q_atoi } from "../common/common.ts";
 import {
   MAX_LIGHTSTYLES,
   SAVEGAME_COMMENT_LENGTH,
@@ -53,16 +53,16 @@ import {
   STAT_TOTALMONSTERS,
   STAT_TOTALSECRETS,
   VERSION,
-} from "./engine_defs.ts";
+} from "../common/engine_defs.ts";
 import {
   EDICT_NUM,
   type edict_t,
   EDICT_TO_PROG,
   NUM_FOR_EDICT,
   PR_GetString,
-} from "./progs/progs.ts";
-import { PR_ExecuteProgram } from "./progs/pr_exec.ts";
-import { PR_ParmKey } from "./server/progdefs.ts";
+} from "../progs/progs.ts";
+import { PR_ExecuteProgram } from "../progs/pr_exec.ts";
+import { PR_ParmKey } from "../server/progdefs.ts";
 import {
   ED_NewString,
   ED_ParseEdictFromParser,
@@ -70,7 +70,7 @@ import {
   ED_Write,
   ED_WriteGlobals,
   nomonsters,
-} from "./progs/pr_edict.ts";
+} from "../progs/pr_edict.ts";
 import {
   Cvar_FindVar,
   Cvar_RegisterVariable,
@@ -79,8 +79,8 @@ import {
   cvar_t,
   Cvar_VariableString,
   Cvar_VariableValue,
-} from "./console/cvar.ts";
-import { net_state } from "./net/net_state.ts";
+} from "../console/cvar.ts";
+import { net_state } from "../net/net_state.ts";
 import {
   Cbuf_AddText,
   Cbuf_Execute,
@@ -92,13 +92,13 @@ import {
   Cmd_ForwardToServer,
   src_client,
   src_command,
-} from "./console/cmd.ts";
+} from "../console/cmd.ts";
 import {
   SV_DropClient,
   SV_SaveSpawnparms,
   SV_SpawnServer,
   SV_WriteClientdataToMessage,
-} from "./server/sv_main.ts";
+} from "../server/sv_main.ts";
 import {
   type client_t,
   FL_GODMODE,
@@ -112,7 +112,7 @@ import {
   PRESPAWN_SIGNONBUFS,
   sv,
   svs,
-} from "./server/server.ts";
+} from "../server/server.ts";
 import {
   ca_connected,
   ca_dedicated,
@@ -121,14 +121,14 @@ import {
   MAX_DEMOS,
   SIGNONS,
 } from "./client_host.ts";
-import { key_game, Key_ModalActive } from "./keys/keys.ts";
-import { MAXCMDLINE } from "./keys/key_tables.ts";
-import { hostname } from "./net/net_main.ts";
-import { NET_DiagChoke, NET_DiagLoss } from "./net/net_diag.ts";
-import { SV_LinkEdict } from "./server/world.ts";
-import { SV_BroadcastPrintf, SV_ClientPrintf } from "./server/sv_send.ts";
+import { key_game, Key_ModalActive } from "../keys/keys.ts";
+import { MAXCMDLINE } from "../keys/key_tables.ts";
+import { hostname } from "../net/net_main.ts";
+import { NET_DiagChoke, NET_DiagLoss } from "../net/net_diag.ts";
+import { SV_LinkEdict } from "../server/world.ts";
+import { SV_BroadcastPrintf, SV_ClientPrintf } from "../server/sv_send.ts";
 import { server_context } from "./server_context.ts";
-import { Loop_IsServerSocket } from "./net/net_loop.ts";
+import { Loop_IsServerSocket } from "../net/net_loop.ts";
 import {
   COM_BaseIsOwnData,
   COM_EnsureFile,
@@ -137,17 +137,17 @@ import {
   COM_ListGameDirs,
   COM_ListMaps,
   COM_SearchPathLines,
-} from "./pak/pak.ts";
-import { COM_GameDirArgs, COM_IsMissionPack } from "./common/com_args.ts";
-import { com_args_state } from "./common/com_args_state.ts";
-import { mod_alias, type model_t } from "./model/mod_types.ts";
-import { Mod_Extradata, Mod_ForName, Mod_Print } from "./model/model.ts";
+} from "../pak/pak.ts";
+import { COM_GameDirArgs, COM_IsMissionPack } from "../common/com_args.ts";
+import { com_args_state } from "../common/com_args_state.ts";
+import { mod_alias, type model_t } from "../model/mod_types.ts";
+import { Mod_Extradata, Mod_ForName, Mod_Print } from "../model/model.ts";
 import { Host_CommandClient, host_state } from "./host_state.ts";
-import { PR_GlobalStruct, qcvm } from "./progs/progs_state.ts";
-import { cmd_state } from "./console/cmd_state.ts";
-import { key_state } from "./keys/key_state.ts";
-import { game_client_state } from "./game_client.ts";
-import type { GameModule } from "./game_module.ts";
+import { PR_GlobalStruct, qcvm } from "../progs/progs_state.ts";
+import { cmd_state } from "../console/cmd_state.ts";
+import { key_state } from "../keys/key_state.ts";
+import { game_client_state } from "../game/game_client.ts";
+import type { GameModule } from "../game/game_module.ts";
 
 // The engine client is client_host_state.host (client_host.ts), null on a
 // dedicated server. The screen (the loading plaque, modal prompts) is the

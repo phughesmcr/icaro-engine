@@ -8,16 +8,16 @@ const keys = await import("../src/core/keys/keys.ts");
 const { key_lines, keybindings } = await import(
   "../src/core/keys/key_tables.ts"
 );
-const sound = await import("../src/core/client/sound.ts");
+const sound = await import("../src/core/sound/sound.ts");
 const console_ = await import("../src/core/console/console.ts");
 const sbar = await import("../src/games/quake/sbar.ts");
-const gl_screen = await import("../src/core/client/gl_screen.ts");
+const gl_screen = await import("../src/core/draw/gl_screen.ts");
 import { menu_state } from "../src/games/shared/menu_state.ts";
 const menu = await import("../src/games/quake/menu.ts");
-const draw = await import("../src/core/client/gl_draw.ts");
+const draw = await import("../src/core/draw/gl_draw.ts");
 const { cl, cls } = await import("../src/core/client/client.ts");
 const { sv } = await import("../src/core/server/server.ts");
-const { host_timing } = await import("../src/core/host_state.ts");
+const { host_timing } = await import("../src/core/host/host_state.ts");
 import { TC_BindClient, TC_Set } from "./support/client_bind.js";
 
 cmd.Cbuf_Init();

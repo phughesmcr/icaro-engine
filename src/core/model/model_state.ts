@@ -13,7 +13,7 @@
  */
 
 import type { model_t, texture_t } from "./mod_types.ts";
-import type { GpuTexture, ModelUploader } from "../render_port.ts";
+import type { GpuTexture, ModelUploader } from "../draw/render_port.ts";
 
 export type { ModelUploader };
 

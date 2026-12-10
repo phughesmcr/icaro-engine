@@ -26,10 +26,10 @@
 //   so it is rethrown and no more frames run.
 
 import { Con_SafePrintf } from "../core/console/console.ts";
-import { HostError } from "../core/host_error.ts";
-import { Host_Error, Host_Frame } from "../core/host.ts";
+import { HostError } from "../core/host/host_error.ts";
+import { Host_Error, Host_Frame } from "../core/host/host.ts";
 import { Sys_IsFatalError } from "../platform/sys.ts";
-import { host_timing } from "../core/host_state.ts";
+import { host_timing } from "../core/host/host_state.ts";
 
 /** Failed frames, with no clean run between them, before Host_Error. */
 export const HOSTGUARD_MAX_FAILURES = 30;

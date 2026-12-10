@@ -26,10 +26,10 @@ import {
   cl_static_entities,
 } from "../../core/client/client.ts";
 import { cl_state } from "../../core/client/cl_state.ts";
-import { SCR_UpdateScreen } from "../../core/client/gl_screen.ts";
+import { SCR_UpdateScreen } from "../../core/draw/gl_screen.ts";
 import { Cvar_FindVar, Cvar_SetValue } from "../../core/console/cvar.ts";
-import { host_state, host_timing } from "../../core/host_state.ts";
-import { r_refdef } from "../../core/render.ts";
+import { host_state, host_timing } from "../../core/host/host_state.ts";
+import { r_refdef } from "../../core/draw/render.ts";
 import { FL_ONGROUND, MOVETYPE_NOCLIP, svs } from "../../core/server/server.ts";
 import { SV_LinkEdict, SV_PointContents } from "../../core/server/world.ts";
 import { Agent_Lockstep, Agent_Step } from "../../core/agent/agent.ts";

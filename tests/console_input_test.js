@@ -2,7 +2,7 @@
 import { assertEqual } from "./support/assert.js";
 import { key_state } from "../src/core/keys/key_state.ts";
 import { con_state } from "../src/core/console/con_state.ts";
-import { game_client_state } from "../src/core/game_client.ts";
+import { game_client_state } from "../src/core/game/game_client.ts";
 import { defaultViewportHeightCss } from "../src/core/console/con_draw.ts";
 import { ConsoleSystem } from "../src/core/console/console_system.ts";
 
@@ -30,8 +30,8 @@ const { ConsoleBuffer } = await import("../src/core/console/con_buffer.ts");
 const { TabCompleter } = await import("../src/core/console/con_tab.ts");
 const { COM_AddPack, COM_ListFiles } = await import("../src/core/pak/pak.ts");
 globalThis.window = { devicePixelRatio: 1 };
-const scr = await import("../src/core/client/gl_screen.ts");
-const draw = await import("../src/core/client/gl_draw.ts");
+const scr = await import("../src/core/draw/gl_screen.ts");
+const draw = await import("../src/core/draw/gl_draw.ts");
 cmd.Cbuf_Init();
 cmd.Cmd_Init();
 keys.Key_Init();

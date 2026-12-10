@@ -26,7 +26,7 @@ import {
   ENTALPHA_DEFAULT,
   ENTALPHA_ENCODE,
   ENTALPHA_TOSAVE,
-} from "../engine_defs.ts";
+} from "../common/engine_defs.ts";
 import {
   ddef_t,
   DEF_SAVEGLOBAL,
@@ -43,7 +43,7 @@ import {
   PR_DefType,
   PROG_VERSION,
 } from "./pr_comp.ts";
-import type { ProgsProfile } from "../game_module.ts";
+import type { ProgsProfile } from "../game/game_module.ts";
 import {
   ED_GrowEdicts,
   EDICT_NUM,
@@ -94,7 +94,7 @@ import {
   server_context,
   SV_Server,
   SV_ServerStatic,
-} from "../server_context.ts";
+} from "../host/server_context.ts";
 
 // Module state
 

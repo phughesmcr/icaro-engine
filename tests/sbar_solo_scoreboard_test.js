@@ -3,16 +3,16 @@
 // centred above, scrolling when it is wider than the bar.
 
 import { assertEqual } from "./support/assert.js";
-import { host_timing } from "../src/core/host_state.ts";
+import { host_timing } from "../src/core/host/host_state.ts";
 await import("../src/render/gl_rsurf.ts");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the virtual screen from it
 
 const sbar = await import("../src/games/quake/sbar.ts");
 const { cl } = await import("../src/core/client/client.ts");
 import { TC_BindClient, TC_StateTest } from "./support/client_bind.js";
-const host = await import("../src/core/host.ts");
+const host = await import("../src/core/host/host.ts");
 const { Draw_GetVirtualWidth, Draw_GetVirtualHeight } = await import(
-  "../src/core/client/gl_draw.ts"
+  "../src/core/draw/gl_draw.ts"
 );
 const { STAT_MONSTERS, STAT_TOTALMONSTERS, STAT_SECRETS, STAT_TOTALSECRETS } =
   await import("../src/games/quake/quakedef.ts");
@@ -141,7 +141,7 @@ stateTest(
   "Sbar_DrawScrollString clips to the bar and keeps save/restore balanced",
   async () => {
     const { Draw_Init, Draw_SetClipRect, Draw_ResetClipping } = await import(
-      "../src/core/client/gl_draw.ts"
+      "../src/core/draw/gl_draw.ts"
     );
     const calls = [];
     const ctx = {

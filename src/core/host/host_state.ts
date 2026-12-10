@@ -9,8 +9,8 @@
 // order. Both objects are plain data, every field initialised here and none
 // behind an accessor: the frame loop and the physics read them every frame.
 
-import type { client_t } from "./server/server.ts";
-import type { edict_t } from "./progs/progs.ts";
+import type { client_t } from "../server/server.ts";
+import type { edict_t } from "../progs/progs.ts";
 
 /** quakedef.h quakeparms_t, as Host_Init's caller fills it */
 export interface quakeparms_t {

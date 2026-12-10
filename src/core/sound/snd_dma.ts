@@ -48,7 +48,7 @@ import {
 } from "./sound.ts";
 import { sound_state } from "./sound_state.ts";
 import { S_LoadSound } from "./snd_mem.ts";
-import { vec3_origin } from "../mathlib.ts";
+import { vec3_origin } from "../common/mathlib.ts";
 import { Mod_PointInLeaf } from "../model/model.ts";
 import {
   AMBIENT_SKY,
@@ -57,8 +57,8 @@ import {
   CONTENTS_SLIME,
   CONTENTS_WATER,
   NUM_AMBIENTS,
-} from "../bspfile.ts";
-import type { SoundListener } from "../render_port.ts";
+} from "../model/bspfile.ts";
+import type { SoundListener } from "../draw/render_port.ts";
 
 /** What S_Init starts and S_Shutdown closes */
 interface SoundOutput {

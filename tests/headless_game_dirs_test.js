@@ -15,7 +15,7 @@ import {
   COM_LoadFile,
   COM_LoadFileAsString,
 } from "../src/core/pak/pak.ts";
-import "../src/core/host.ts";
+import "../src/core/host/host.ts";
 import { sv } from "../src/core/server/server.ts";
 import {
   GD_BASE_MAPS,
@@ -24,9 +24,13 @@ import {
   GD_PAK_PATH,
   GD_PAK_SEQUENCE,
 } from "../gamedata/game_data.ts";
-import { host_state } from "../src/core/host_state.ts";
+import { host_state } from "../src/core/host/host_state.ts";
 import { qcvm } from "../src/core/progs/progs_state.ts";
-import { CRC_Init, CRC_ProcessByte, CRC_Value } from "../src/core/crc.ts";
+import {
+  CRC_Init,
+  CRC_ProcessByte,
+  CRC_Value,
+} from "../src/core/common/crc.ts";
 import { TD_BasePakBytes } from "./support/test_data.js";
 
 function same(actual, expected, what) {

@@ -31,7 +31,7 @@ import {
   SV_WritePlayersToClient,
 } from "../src/core/server/sv_main.ts";
 import { EdictFieldAccessor, qcvm } from "../src/core/progs/progs_state.ts";
-import { server_context } from "../src/core/server_context.ts";
+import { server_context } from "../src/core/host/server_context.ts";
 
 // Bootstrap the client renderer graph in its established safe import order.
 await import("../src/render/gl_rsurf.ts");

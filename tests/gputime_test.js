@@ -14,7 +14,7 @@ import {
   R_GPUTime_EndFrame,
 } from "../src/render/gl_gputime.ts";
 import { r_state } from "../src/render/r_state.ts";
-import { SCR_FormatGPU } from "../src/core/client/gl_screen.ts";
+import { SCR_FormatGPU } from "../src/core/draw/gl_screen.ts";
 
 function stub({ supported }) {
   const log = { resolves: 0, trackAtResolve: null };

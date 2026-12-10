@@ -5,7 +5,7 @@ import { msg_state } from "../src/core/common/msg_state.ts"; // Tests for con_lo
 await import("../src/render/gl_rsurf.ts");
 const cmd = await import("../src/core/console/cmd.ts");
 const con = await import("../src/core/console/console.ts");
-const scr = await import("../src/core/client/gl_screen.ts");
+const scr = await import("../src/core/draw/gl_screen.ts");
 const { GAME_DEATHMATCH, svc_centerprint, svc_finale, svc_cutscene } =
   await import("../src/games/shared/protocol.ts");
 const { CL_ParseServerMessage } = await import(

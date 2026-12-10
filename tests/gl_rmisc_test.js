@@ -26,7 +26,7 @@ const { Cmd_ExecuteString, src_command } = await import(
   "../src/core/console/cmd.ts"
 );
 const { Cvar_FindVar, Cvar_Set } = await import("../src/core/console/cvar.ts");
-const { r_refdef } = await import("../src/core/render.ts");
+const { r_refdef } = await import("../src/core/draw/render.ts");
 
 function captureRendererState() {
   const worldEntity = r_state.r_worldentity;

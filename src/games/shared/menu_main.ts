@@ -5,9 +5,9 @@
 
 import { CL_NextDemo } from "../../core/client/cl_main.ts";
 import { cls } from "../../core/client/client.ts";
-import { SCR_ModalMessage } from "../../core/client/gl_screen.ts";
+import { SCR_ModalMessage } from "../../core/draw/gl_screen.ts";
 import { Cbuf_AddText } from "../../core/console/cmd.ts";
-import { host_timing } from "../../core/host_state.ts";
+import { host_timing } from "../../core/host/host_state.ts";
 import { key_game, key_menu } from "../../core/keys/keys.ts";
 import { sv } from "../../core/server/server.ts";
 import { Touch_ExitFullscreen } from "../../platform/input_port.ts";

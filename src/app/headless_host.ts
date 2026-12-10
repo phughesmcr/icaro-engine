@@ -77,9 +77,9 @@ import {
   COM_FetchPak,
   COM_SetLooseFileBasePaths,
 } from "../core/pak/pak.ts";
-import { Host_Frame, Host_Init } from "../core/host.ts";
+import { Host_Frame, Host_Init } from "../core/host/host.ts";
 import { CL_Host_Register } from "../core/client/cl_host.ts";
-import type { GameChoice } from "../core/game_module.ts";
+import type { GameChoice } from "../core/game/game_module.ts";
 import { Cbuf_AddText } from "../core/console/cmd.ts";
 import { Mod_SetLoadClientAssets } from "../core/model/mod_shared.ts";
 import { ca_connected, cls, SIGNONS } from "../core/client/client.ts";
@@ -134,7 +134,7 @@ import {
   GD_PAK_PATH,
   GD_PAK_SEQUENCE,
 } from "../../gamedata/game_data.ts";
-import { host_timing } from "../core/host_state.ts";
+import { host_timing } from "../core/host/host_state.ts";
 
 // One host frame per 72 Hz game tick. The margin keeps a frame whose summed
 // realtime came out a rounding error short of 1/72 from being skipped (with

@@ -19,7 +19,7 @@ import {
   Host_ClientMapName,
   Host_GameName,
   Host_GameSwitchRefusal,
-} from "../../core/host_cmd.ts";
+} from "../../core/host/host_cmd.ts";
 import {
   M_List_CenterCursor,
   M_List_Char,
@@ -40,7 +40,7 @@ import {
   type menuticker_t,
 } from "./menu_list.ts";
 import { cl, cls } from "../../core/client/client.ts";
-import { host_timing } from "../../core/host_state.ts";
+import { host_timing } from "../../core/host/host_state.ts";
 import { qc_services } from "./qc_services.ts";
 import {
   getKeyDest,

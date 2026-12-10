@@ -1,6 +1,6 @@
 // cl_lerp.ts: the render time of other players and packet entities.
 import { assert, assertNear } from "./support/assert.js";
-import { host_timing } from "../src/core/host_state.ts";
+import { host_timing } from "../src/core/host/host_state.ts";
 import {
   cl_interp_ratio,
   CL_LerpAddSnapshot,

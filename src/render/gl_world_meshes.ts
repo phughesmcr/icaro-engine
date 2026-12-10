@@ -40,8 +40,8 @@ import {
   SURF_UNDERWATER,
   type texture_t,
 } from "../core/model/mod_types.ts";
-import { r_bound } from "../core/r_bind.ts";
-import type { Vec3Read } from "../core/mathlib.ts";
+import { r_bound } from "../core/draw/r_bind.ts";
+import type { Vec3Read } from "../core/common/mathlib.ts";
 import {
   R_ReadFrameClock,
   R_TextureAnimationFrame,

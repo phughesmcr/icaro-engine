@@ -543,7 +543,7 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
 ### Game Simulation (`game_server.ts`)
 
 - Runs headless as a dedicated server (no `ClientHost`, so no client module
-  loads; `src/core/client_host.ts`) using the shared engine code in `src/`:
+  loads; `src/core/host/client_host.ts`) using the shared engine code in `src/`:
   - Full QuakeC VM (`PR_Init`, `progs.dat`)
   - Full server physics and collision (`SV_Physics`, `Mod_Init`, BSP hulls)
   - Full Quake client/server protocol (`SV_SpawnServer`, `SV_RunClients`,

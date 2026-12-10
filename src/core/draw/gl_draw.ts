@@ -23,7 +23,7 @@ import {
   DrawTint_Style,
 } from "./draw_tint.ts";
 import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "../console/cmd.ts";
-import { GLQUAKE_VERSION, VERSION } from "../engine_defs.ts";
+import { GLQUAKE_VERSION, VERSION } from "../common/engine_defs.ts";
 import {
   GL_LINEAR,
   GL_LINEAR_MIPMAP_LINEAR,
@@ -31,12 +31,12 @@ import {
   GL_NEAREST,
   GL_NEAREST_MIPMAP_LINEAR,
   GL_NEAREST_MIPMAP_NEAREST,
-} from "../gl_texfilter.ts";
-import { gl_texfilter } from "../gl_texfilter_state.ts";
+} from "./gl_texfilter.ts";
+import { gl_texfilter } from "./gl_texfilter_state.ts";
 import { con_state } from "../console/con_state.ts";
-import { game_client_state } from "../game_client.ts";
-import { Image_FindExternal, Image_LoadExternal } from "../image.ts";
-import { Image_LoadTGA, type image_t } from "../image.ts";
+import { game_client_state } from "../game/game_client.ts";
+import { Image_FindExternal, Image_LoadExternal } from "./image.ts";
+import { Image_LoadTGA, type image_t } from "./image.ts";
 
 /**
  * gl_draw.c qpic_t as the port keeps it: the pic's size and the canvas its

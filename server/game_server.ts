@@ -21,7 +21,7 @@ import {
 } from "../src/core/common/common.ts";
 import { LOC_Init } from "../src/core/common/loc.ts";
 import { Cbuf_Execute, Cbuf_Init, Cmd_Init } from "../src/core/console/cmd.ts";
-import { Host_InitCommands } from "../src/core/host_cmd.ts";
+import { Host_InitCommands } from "../src/core/host/host_cmd.ts";
 import {
   campaign,
   coop,
@@ -32,15 +32,15 @@ import {
   sv_cheats,
   sys_ticrate,
   teamplay,
-} from "../src/core/host.ts";
+} from "../src/core/host/host.ts";
 import {
   Cvar_FindVar,
   Cvar_RegisterVariable,
   Cvar_SetValue,
 } from "../src/core/console/cvar.ts";
 import { chooseGame, gameContent, games } from "../src/app/games.ts";
-import { server_context } from "../src/core/server_context.ts";
-import { Memory_Init } from "../src/core/zone.ts";
+import { server_context } from "../src/core/host/server_context.ts";
+import { Memory_Init } from "../src/core/common/zone.ts";
 import { PR_Init } from "../src/core/progs/pr_edict.ts";
 import {
   SV_CheckForNewClients,
@@ -114,7 +114,7 @@ import {
 } from "../gamedata/game_data.ts";
 import { Room_IsRogue } from "./room_config.ts";
 import type { GameOptionName, GameOptions } from "./room_config.ts";
-import { host_timing } from "../src/core/host_state.ts";
+import { host_timing } from "../src/core/host/host_state.ts";
 import { com_args_state } from "../src/core/common/com_args_state.ts";
 
 /** The game flags that load <basedir>/<name> (COM_GameDirArgs). */
@@ -781,7 +781,7 @@ export function Room_RunFrame(
 
 /**
  * The tick's length when sys_ticrate isn't usable: 60 Hz, as sys_ticrate's
- * default (src/core/host.ts)
+ * default (src/core/host/host.ts)
  */
 export const ROOM_TICK_DEFAULT = 1 / 60;
 

@@ -19,7 +19,7 @@ const net = await import("../src/core/net/net.ts");
 const { SV_ReadClientMessage } = await import(
   "../src/core/server/sv_user.ts"
 );
-const { host_state } = await import("../src/core/host_state.ts");
+const { host_state } = await import("../src/core/host/host_state.ts");
 const keys = await import("../src/core/keys/keys.ts");
 const { svc_disconnect, clc_disconnect, clc_move, clc_nop } = await import(
   "../src/games/shared/protocol.ts"

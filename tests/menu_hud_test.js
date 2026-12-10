@@ -7,10 +7,10 @@ const keys = await import("../src/core/keys/keys.ts");
 const { keybindings } = await import("../src/core/keys/key_tables.ts");
 import { menu_state } from "../src/games/shared/menu_state.ts";
 const menu = await import("../src/games/quake/menu.ts");
-const draw = await import("../src/core/client/gl_draw.ts");
-const screen = await import("../src/core/client/gl_screen.ts");
+const draw = await import("../src/core/draw/gl_draw.ts");
+const screen = await import("../src/core/draw/gl_screen.ts");
 const screenwarp = await import("../src/render/gl_screenwarp.ts");
-const bspfile = await import("../src/core/bspfile.ts");
+const bspfile = await import("../src/core/model/bspfile.ts");
 
 // Runs fn with the menu set up and a window stub for gl_draw's virtual size
 function withMenu(fn) {

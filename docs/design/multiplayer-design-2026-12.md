@@ -29,7 +29,7 @@ by `src/app/net_browser.ts` only, though `tools/room/room_bench.js` already
 drives a room from Deno through `src/platform/browser/net_websocket.ts`.
 
 **Protocol.** `PROTOCOL_ICARO` is 1015, revision 5
-(`src/core/protocol_defs.ts`): QW-style `svc_playerinfo`,
+(`src/core/common/protocol_defs.ts`): QW-style `svc_playerinfo`,
 `svc_packetentities` and `svc_deltapacketentities` with PVS culling
 (`sv_main.ts`, `PE_UPDATE_BACKUP` 64), `clc_delta`, and length-prefixed
 extensions. `clc_move` carries the newest move and up to two before it, each

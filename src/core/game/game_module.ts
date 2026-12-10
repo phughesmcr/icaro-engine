@@ -12,8 +12,8 @@
 // server, which imports the GameModule, loads no client module.
 
 import type { AgentGame } from "./agent_game.ts";
-import type { cvar_t } from "./console/cvar.ts";
-import type { qpic_t } from "./client/gl_draw.ts";
+import type { cvar_t } from "../console/cvar.ts";
+import type { qpic_t } from "../draw/gl_draw.ts";
 import type {
   NET_CanHostInBrowser,
   NET_CreateRoom,
@@ -24,8 +24,8 @@ import type {
   NET_MultiplayerAvailable,
   NET_QueryRooms,
   NET_RoomURL,
-} from "./net/net_main.ts";
-import type { Renderer } from "./render_port.ts";
+} from "../net/net_main.ts";
+import type { Renderer } from "../draw/render_port.ts";
 
 /**
  * The game's part of the QuakeC VM profile (pr_profile in progs.ts, G3): the

@@ -48,7 +48,7 @@ import {
   showdrop,
   showpackets,
 } from "./net_diag.ts";
-import { server_context } from "../server_context.ts";
+import { server_context } from "../host/server_context.ts";
 
 export { hostname, NET_FreeQSocket, NET_NewQSocket };
 import {
@@ -66,7 +66,7 @@ import {
   Loop_Shutdown,
 } from "./net_loop.ts";
 
-import { MAX_SCOREBOARD } from "../engine_defs.ts";
+import { MAX_SCOREBOARD } from "../common/engine_defs.ts";
 import { com_args_state } from "../common/com_args_state.ts";
 import { msg_state } from "../common/msg_state.ts";
 
