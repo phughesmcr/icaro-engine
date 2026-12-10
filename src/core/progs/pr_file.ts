@@ -10,11 +10,11 @@
 
 import { crcInit, crcProcessByte, crcValue } from "../common/crc.ts";
 import {
-  ddef_t,
+  DDef,
   DEF_SAVEGLOBAL,
-  dfunction_t,
-  dprograms_t,
-  dstatement_t,
+  DFunction,
+  DPrograms,
+  DStatement,
   MAX_PARMS,
   OP_GOTO,
   OP_IF,
@@ -29,21 +29,21 @@ const DDEF_SIZE = 8;
 const DFUNCTION_SIZE = 7 * 4 + MAX_PARMS;
 
 /** A progs file's tables */
-export interface progs_file_t {
-  header: dprograms_t;
+export interface ProgsFile {
+  header: DPrograms;
   /** crcBlock of the whole file */
   crc: number;
   /** a view of the file's bytes */
   strings: Uint8Array;
-  statements: dstatement_t[];
-  functions: dfunction_t[];
-  globaldefs: ddef_t[];
-  fielddefs: ddef_t[];
+  statements: DStatement[];
+  functions: DFunction[];
+  globaldefs: DDef[];
+  fielddefs: DDef[];
   /** a copy, which the program writes to */
   globals: ArrayBuffer;
 }
 
-function PR_FileCRC(fileData: ArrayBuffer): number {
+function prFileCRC(fileData: ArrayBuffer): number {
   const bytes = new Uint8Array(fileData);
   let crc = crcInit();
   for (let i = 0; i < bytes.length; i++) {
@@ -53,24 +53,24 @@ function PR_FileCRC(fileData: ArrayBuffer): number {
   return crcValue(crc);
 }
 
-export function PR_ParseHeader(fileData: ArrayBuffer): dprograms_t {
+export function prParseHeader(fileData: ArrayBuffer): DPrograms {
   const view = new DataView(fileData);
   const int = (index: number): number => view.getInt32(index * 4, true);
 
-  const header = new dprograms_t();
+  const header = new DPrograms();
   header.version = int(0);
   header.crc = int(1);
-  header.ofs_statements = int(2);
+  header.ofsStatements = int(2);
   header.numstatements = int(3);
-  header.ofs_globaldefs = int(4);
+  header.ofsGlobaldefs = int(4);
   header.numglobaldefs = int(5);
-  header.ofs_fielddefs = int(6);
+  header.ofsFielddefs = int(6);
   header.numfielddefs = int(7);
-  header.ofs_functions = int(8);
+  header.ofsFunctions = int(8);
   header.numfunctions = int(9);
-  header.ofs_strings = int(10);
+  header.ofsStrings = int(10);
   header.numstrings = int(11);
-  header.ofs_globals = int(12);
+  header.ofsGlobals = int(12);
   header.numglobals = int(13);
   header.entityfields = int(14);
   return header;
@@ -83,20 +83,20 @@ export function PR_ParseHeader(fileData: ArrayBuffer): dprograms_t {
  * fields (entvars_t), and the globals must hold the parms and the system
  * globals (globalvars_t). The engine reads and writes both without checking.
  */
-export function PR_HeaderError(
-  header: dprograms_t,
+export function prHeaderError(
+  header: DPrograms,
   size: number,
 ): string | null {
   const fits = (ofs: number, count: number, bytes: number): boolean =>
     ofs >= 0 && count >= 0 && ofs + count * bytes <= size;
 
   if (
-    !fits(header.ofs_statements, header.numstatements, DSTATEMENT_SIZE) ||
-    !fits(header.ofs_globaldefs, header.numglobaldefs, DDEF_SIZE) ||
-    !fits(header.ofs_fielddefs, header.numfielddefs, DDEF_SIZE) ||
-    !fits(header.ofs_functions, header.numfunctions, DFUNCTION_SIZE) ||
-    !fits(header.ofs_strings, header.numstrings, 1) ||
-    !fits(header.ofs_globals, header.numglobals, 4) ||
+    !fits(header.ofsStatements, header.numstatements, DSTATEMENT_SIZE) ||
+    !fits(header.ofsGlobaldefs, header.numglobaldefs, DDEF_SIZE) ||
+    !fits(header.ofsFielddefs, header.numfielddefs, DDEF_SIZE) ||
+    !fits(header.ofsFunctions, header.numfunctions, DFUNCTION_SIZE) ||
+    !fits(header.ofsStrings, header.numstrings, 1) ||
+    !fits(header.ofsGlobals, header.numglobals, 4) ||
     header.entityfields < 0 || header.entityfields > 0x10000
   ) {
     return "is truncated or malformed";
@@ -117,14 +117,14 @@ export function PR_HeaderError(
  * are unsigned, as in QuakeSpasm and Ironwail (pr_exec.c OPA, OPB, OPC), so a
  * progs can have 65536 globals. Branch offsets stay signed.
  */
-function PR_ParseStatements(
+function prParseStatements(
   view: DataView,
   ofs: number,
   count: number,
-): dstatement_t[] {
-  const statements: dstatement_t[] = [];
+): DStatement[] {
+  const statements: DStatement[] = [];
   for (let i = 0; i < count; i++, ofs += DSTATEMENT_SIZE) {
-    const st = new dstatement_t();
+    const st = new DStatement();
     st.op = view.getUint16(ofs, true);
     st.a = st.op === OP_GOTO ?
       view.getInt16(ofs + 2, true) :
@@ -139,23 +139,23 @@ function PR_ParseStatements(
   return statements;
 }
 
-function PR_ParseFunctions(
+function prParseFunctions(
   view: DataView,
   ofs: number,
   count: number,
-): dfunction_t[] {
-  const functions: dfunction_t[] = [];
+): DFunction[] {
+  const functions: DFunction[] = [];
   for (let i = 0; i < count; i++, ofs += DFUNCTION_SIZE) {
-    const f = new dfunction_t();
-    f.first_statement = view.getInt32(ofs, true);
-    f.parm_start = view.getInt32(ofs + 4, true);
+    const f = new DFunction();
+    f.firstStatement = view.getInt32(ofs, true);
+    f.parmStart = view.getInt32(ofs + 4, true);
     f.locals = view.getInt32(ofs + 8, true);
     f.profile = view.getInt32(ofs + 12, true);
-    f.s_name = view.getInt32(ofs + 16, true);
-    f.s_file = view.getInt32(ofs + 20, true);
+    f.sName = view.getInt32(ofs + 16, true);
+    f.sFile = view.getInt32(ofs + 20, true);
     f.numparms = view.getInt32(ofs + 24, true);
     for (let j = 0; j < MAX_PARMS; j++) {
-      f.parm_size[j] = view.getUint8(ofs + 28 + j);
+      f.parmSize[j] = view.getUint8(ofs + 28 + j);
     }
     functions.push(f);
   }
@@ -163,13 +163,13 @@ function PR_ParseFunctions(
   return functions;
 }
 
-function PR_ParseDefs(view: DataView, ofs: number, count: number): ddef_t[] {
-  const defs: ddef_t[] = [];
+function prParseDefs(view: DataView, ofs: number, count: number): DDef[] {
+  const defs: DDef[] = [];
   for (let i = 0; i < count; i++, ofs += DDEF_SIZE) {
-    const def = new ddef_t();
+    const def = new DDef();
     def.type = view.getUint16(ofs, true);
     def.ofs = view.getUint16(ofs + 2, true);
-    def.s_name = view.getInt32(ofs + 4, true);
+    def.sName = view.getInt32(ofs + 4, true);
     defs.push(def);
   }
 
@@ -180,15 +180,15 @@ function PR_ParseDefs(view: DataView, ofs: number, count: number): ddef_t[] {
  * The tables of a progs file whose header the caller has checked, or the
  * message of the error in them
  */
-export function PR_ParseProgs(
+export function prParseProgs(
   fileData: ArrayBuffer,
-  header: dprograms_t,
-): progs_file_t | string {
+  header: DPrograms,
+): ProgsFile | string {
   const view = new DataView(fileData);
 
-  const fielddefs = PR_ParseDefs(
+  const fielddefs = prParseDefs(
     view,
-    header.ofs_fielddefs,
+    header.ofsFielddefs,
     header.numfielddefs,
   );
   if (fielddefs.some((def) => (def.type & DEF_SAVEGLOBAL) !== 0)) {
@@ -197,27 +197,27 @@ export function PR_ParseProgs(
 
   return {
     header,
-    crc: PR_FileCRC(fileData),
-    strings: new Uint8Array(fileData, header.ofs_strings, header.numstrings),
-    statements: PR_ParseStatements(
+    crc: prFileCRC(fileData),
+    strings: new Uint8Array(fileData, header.ofsStrings, header.numstrings),
+    statements: prParseStatements(
       view,
-      header.ofs_statements,
+      header.ofsStatements,
       header.numstatements,
     ),
-    functions: PR_ParseFunctions(
+    functions: prParseFunctions(
       view,
-      header.ofs_functions,
+      header.ofsFunctions,
       header.numfunctions,
     ),
-    globaldefs: PR_ParseDefs(
+    globaldefs: prParseDefs(
       view,
-      header.ofs_globaldefs,
+      header.ofsGlobaldefs,
       header.numglobaldefs,
     ),
     fielddefs,
     globals: new Uint8Array(
       fileData,
-      header.ofs_globals,
+      header.ofsGlobals,
       header.numglobals * 4,
     ).slice().buffer,
   };

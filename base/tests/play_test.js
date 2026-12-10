@@ -18,7 +18,7 @@ import {
 import { contentGame } from "../../src/app/client_games.ts";
 import { cbufAddText } from "../../src/core/console/cmd.ts";
 import { conSetAgentHook } from "../../src/core/console/console.ts";
-import { PR_GetString } from "../../src/core/progs/progs.ts";
+import { prGetString } from "../../src/core/progs/progs.ts";
 import { FL_ONGROUND, sv, svs } from "../../src/core/server/server.ts";
 import { Base_Build, Base_Progs } from "../gen/build.js";
 import { Base_ReadSources } from "../gen/sources.js";
@@ -81,10 +81,10 @@ Deno.test("base play: map start spawns the player at info_player_start, standing
   assertEqual(svs.clients[0].spawned, true, "the client has spawned");
 
   const p = player();
-  assertEqual(PR_GetString(p.v.classname), "player", "classname");
+  assertEqual(prGetString(p.v.classname), "player", "classname");
   assertEqual(p.v.health, 100, "health from SetNewParms");
   assertEqual(p.v.movetype, 3, "MOVETYPE_WALK");
-  assertEqual(PR_GetString(p.v.model), "progs/player.mdl", "model");
+  assertEqual(prGetString(p.v.model), "progs/player.mdl", "model");
 
   step(30);
   assert((p.v.flags & FL_ONGROUND) !== 0, "the player is on the ground");
@@ -153,7 +153,7 @@ Deno.test("base play: walking into the exit changes the map to next", async () =
   // the player came along: spawned in the new map with its parms
   step(30);
   const q = player();
-  assertEqual(PR_GetString(q.v.classname), "player", "classname in next");
+  assertEqual(prGetString(q.v.classname), "player", "classname in next");
   assertEqual(q.v.health, 100, "health through SetChangeParms");
   assert((q.v.flags & FL_ONGROUND) !== 0, "standing in next");
   assertEqual(problems().join("\n"), "", "no problem lines changing map");

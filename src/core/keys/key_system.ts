@@ -11,9 +11,14 @@
 
 import {
   K_BACKSPACE,
+  K_COMMAND,
   K_CTRL,
   K_DEL,
   K_DOWNARROW,
+  K_DPAD_DOWN,
+  K_DPAD_LEFT,
+  K_DPAD_RIGHT,
+  K_DPAD_UP,
   K_END,
   K_ENTER,
   K_ESCAPE,
@@ -309,6 +314,11 @@ export class KeySystem {
     return this.#modalCallback !== null;
   }
 
+  /** True while `key` is held. */
+  isDown(key: number): boolean {
+    return this.#keyDown[key] === 1;
+  }
+
   /** Returns the currently highlighted modal choice (`true` = YES, `false` = NO). */
   modalYes(): boolean {
     return this.#modalYes;
@@ -458,7 +468,12 @@ export class KeySystem {
     this.#consoleKeys[K_RIGHTARROW] = 1;
     this.#consoleKeys[K_UPARROW] = 1;
     this.#consoleKeys[K_DOWNARROW] = 1;
+    this.#consoleKeys[K_DPAD_UP] = 1;
+    this.#consoleKeys[K_DPAD_DOWN] = 1;
+    this.#consoleKeys[K_DPAD_LEFT] = 1;
+    this.#consoleKeys[K_DPAD_RIGHT] = 1;
     this.#consoleKeys[K_BACKSPACE] = 1;
+    this.#consoleKeys[K_COMMAND] = 1; // Ironwail
     this.#consoleKeys[K_CTRL] = 1; // QuakeSpasm: Ctrl, Ins, Del, Home and End edit the line
     this.#consoleKeys[K_INS] = 1;
     this.#consoleKeys[K_DEL] = 1;

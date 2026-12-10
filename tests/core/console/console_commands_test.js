@@ -162,11 +162,11 @@ Deno.test("name keeps Quake's high characters and drops control ones", () => {
 
 Deno.test("setpos follows the cheat commands' deathmatch rule", () => {
   const before = origin();
-  const old = qcvm.pr_global_struct.deathmatch;
+  const old = qcvm.prGlobalStruct.deathmatch;
   const oldClient = host_state.host_client;
   const oldPlayer = host_state.sv_player;
   try {
-    qcvm.pr_global_struct.deathmatch = 1;
+    qcvm.prGlobalStruct.deathmatch = 1;
     // run it as the server does a client's command: a frame's QuakeC would
     // put deathmatch back
     host_state.host_client = svs.clients[0];
@@ -174,11 +174,11 @@ Deno.test("setpos follows the cheat commands' deathmatch rule", () => {
     const command = () => cmdExecuteString("setpos 1 2 300", srcClient);
     output(command);
     assertJson(origin(), before, "refused in deathmatch");
-    qcvm.pr_global_struct.deathmatch = 0;
+    qcvm.prGlobalStruct.deathmatch = 0;
     output(command);
     assertJson(origin(), [1, 2, 300], "allowed outside it");
   } finally {
-    qcvm.pr_global_struct.deathmatch = old;
+    qcvm.prGlobalStruct.deathmatch = old;
     host_state.host_client = oldClient;
     host_state.sv_player = oldPlayer;
   }

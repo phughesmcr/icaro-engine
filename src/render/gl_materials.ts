@@ -143,9 +143,25 @@ const _uSolidSkySpeed: FloatUniform = uniform(0);
 const _uAlphaSkySpeed: FloatUniform = uniform(0);
 const _uSkyFog: Vec4Uniform = uniform(new THREE.Vector4(0, 0, 0, 0));
 const _uParticleUnits: FloatUniform = uniform(1);
+const _uFullbrights: FloatUniform = uniform(1).setGroup(renderGroup);
 
 export function GL_SetLightmapOnly(value: number): void {
   _uLightmapOnly.value = value;
+}
+
+/** gl_fullbrights, 0 or 1 */
+export function GL_SetFullbrights(value: number): void {
+  _uFullbrights.value = value;
+}
+
+// A world texture's base has black where its fullbright layer has the colour.
+// With gl_fullbrights 0 the layer is added back before the light, as
+// QuakeSpasm reloads the texture with the whole palette. The layer's alpha is
+// 1 for that split and 0 for an external glow image, which is dropped.
+function _worldTexel(base: Vec3Node, layer: TexNode): Vec3Node {
+  return base.add(
+    layer.rgb.mul(layer.a).mul(float(1.0).sub(_uFullbrights)),
+  ) as unknown as Vec3Node;
 }
 
 export function GL_SetLightmapScale(value: number): void {
@@ -492,12 +508,15 @@ export function GL_CreateWorldMaterial(
     const diffuseAlpha = mix(float(1.0), diffuseTexNode.a, uHasDiffuse);
 
     const encodedTexel = mix(
-      _toSRGB(diffuseRgb),
+      _toSRGB(
+        _worldTexel(diffuseRgb as unknown as Vec3Node, fullbrightTexNode),
+      ),
       vec3(1.0),
       _uLightmapOnly,
     );
     const fbEncoded = _toSRGB(fullbrightTexNode.rgb)
       .mul(uHasFullbright)
+      .mul(_uFullbrights)
       .mul(float(1.0).sub(_uLightmapOnly));
     const combined = min(
       encodedTexel.mul(quakeLight).add(fbEncoded),
@@ -589,14 +608,17 @@ export function GL_CreateWorldArrayMaterial(
   if (lightmapArray !== null) {
     const page = varying(int(attribute("lmPage", "float").add(0.5)));
     const quakeLight = _quakeLightNode(lightmapArray, page).light;
-    const encodedTexel = mix(_toSRGB(diffuseRgb), vec3(1.0), _uLightmapOnly);
+    let texel = diffuseRgb as unknown as Vec3Node;
     let fbEncoded: Vec3Node = vec3(0.0) as unknown as Vec3Node;
     if (options.fullbrightArray !== null) {
       const fullbrightTexNode: TexNode = texture(options.fullbrightArray, uv())
         .depth(layer);
+      texel = _worldTexel(texel, fullbrightTexNode);
       fbEncoded = _toSRGB(fullbrightTexNode.rgb)
+        .mul(_uFullbrights)
         .mul(float(1.0).sub(_uLightmapOnly));
     }
+    const encodedTexel = mix(_toSRGB(texel), vec3(1.0), _uLightmapOnly);
     const combined = min(
       encodedTexel.mul(quakeLight).add(fbEncoded),
       vec3(1.0),
@@ -972,7 +994,8 @@ export class AliasMaterial extends MeshBasicNodeMaterial {
     const texAlpha = mix(float(1.0), this._diffuseTexNode.a, this._uHasMap);
     const encodedTex = _toSRGB(texRgb);
     const modulated = min(encodedTex.mul(vAliasShade), vec3(1.0));
-    const fbAlpha = this._fullbrightTexNode.a.mul(this._uHasFullbright);
+    const fbAlpha = this._fullbrightTexNode.a.mul(this._uHasFullbright)
+      .mul(_uFullbrights);
     const finalEncoded = mix(modulated, encodedTex, fbAlpha);
     this.colorNode = vec4(_fromSRGB(finalEncoded), texAlpha);
 
@@ -1194,6 +1217,28 @@ export function GL_CreateScriptParticleMaterial(): MeshBasicNodeMaterial {
   material.colorNode = tint.rgb;
   material.opacityNode = clamp(
     float(1.0).sub(centred.dot(centred)),
+    0.0,
+    1.0,
+  ).mul(tint.a);
+  return material;
+}
+
+/**
+ * Untextured beams: solid along their length, fading to their edges
+ * @see Quakespasm-Spiked Quake/r_part_fte.c P_LoadTexture
+ */
+export function GL_CreateBeamParticleMaterial(): MeshBasicNodeMaterial {
+  const material = new MeshBasicNodeMaterial({
+    depthWrite: false,
+    transparent: true,
+    side: THREE.DoubleSide,
+    fog: true,
+  });
+  const tint = attribute("tint", "vec4");
+  const across = uv().y.mul(2.0).sub(1.0);
+  material.colorNode = tint.rgb;
+  material.opacityNode = clamp(
+    float(1.0).sub(across.mul(across)),
     0.0,
     1.0,
   ).mul(tint.a);

@@ -50,7 +50,7 @@ function makeSocket(messages) {
 
 /**
  * Runs one side's WT_QGetMessage through both lanes, a stale datagram, a
- * legacy packet and the int32 wrap. Only the client tracks hasAck (cl_parse
+ * headerless packet and the int32 wrap. Only the client tracks hasAck (cl_parse
  * reads it); the server leaves it alone.
  */
 function exerciseReceiveLanes(getMessage, label, tracksAck) {
@@ -103,12 +103,10 @@ function exerciseReceiveLanes(getMessage, label, tracksAck) {
     `${label} stale same-lane datagram`,
   );
 
-  const legacy = makeSocket([
+  const headerless = makeSocket([
     { reliable: true, data: new Uint8Array([0x55]) },
   ]);
-  assertEqual(getMessage(legacy), 1, `${label} legacy reliable result`);
-  assertEqual(net_message.data[0], 0x55, `${label} legacy payload`);
-  assertEqual(legacy.receiveSequence, -1, `${label} legacy sequence state`);
+  assertEqual(getMessage(headerless), 0, `${label} headerless dropped`);
 
   const wrapped = makeSocket([
     {

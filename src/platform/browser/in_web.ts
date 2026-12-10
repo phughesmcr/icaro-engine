@@ -5,6 +5,7 @@
 
 import { URL_SAFE } from "../trust.ts";
 import {
+  gamepadAltKey,
   input_port,
   INPUT_RegisterDriver,
   K_ABUTTON,
@@ -12,9 +13,14 @@ import {
   K_BACKSPACE,
   K_BBUTTON,
   K_CAPSLOCK,
+  K_COMMAND,
   K_CTRL,
   K_DEL,
   K_DOWNARROW,
+  K_DPAD_DOWN,
+  K_DPAD_LEFT,
+  K_DPAD_RIGHT,
+  K_DPAD_UP,
   K_END,
   K_ENTER,
   K_ESCAPE,
@@ -35,8 +41,8 @@ import {
   K_LEFTARROW,
   K_LSHOULDER,
   K_LTHUMB,
-  K_LTHUMB_ALT,
   K_LTRIGGER,
+  K_MISC1,
   K_MOUSE1,
   K_MOUSE2,
   K_MOUSE3,
@@ -57,6 +63,7 @@ import {
   K_SHIFT,
   K_SPACE,
   K_TAB,
+  K_TOUCHPAD,
   K_UPARROW,
   K_XBUTTON,
   K_YBUTTON,
@@ -393,6 +400,9 @@ interface DocumentWebkit extends Document {
 // Gamepad button edge detection (standard mapping)
 let _gpPrev: GamepadEdgeState | null = null;
 
+// Sony's USB vendor id (Chrome, Firefox) or the product name (Safari)
+const SONY_PAD = /054c|dualsense|dualshock/i;
+
 // The gamepad buttons GP_PollButtons reads, each with the Quake key it sent down
 // (0 while up) in _gpPrev
 const GP_BUTTONS = [
@@ -412,6 +422,7 @@ const GP_BUTTONS = [
   "dd",
   "dl",
   "dr",
+  "extra",
 ];
 
 // Only called while _gpPrev is set (hence the !)
@@ -716,11 +727,22 @@ function GP_GameKey(padKey: number, fallback: number): number {
   const binding = bindings[padKey];
   const bound = binding !== null && binding.length > 0;
   if (joyAltModifierPressed && binding !== "+altmodifier") {
-    const altKey = padKey - K_LTHUMB + K_LTHUMB_ALT;
+    const altKey = gamepadAltKey(padKey);
     const altBinding = bindings[altKey];
     if (altBinding !== null && altBinding.length > 0) return altKey;
   }
   return bound ? padKey : fallback;
+}
+
+// Set by GP_PollButtons for GP_Key
+let gpInGame = false;
+let gpBindGrab = false;
+
+// The key a pad button sends now: its own while a key is being bound, its
+// game key in game, else the key menus and the console know
+function GP_Key(padKey: number, gameKey: number, menuKey: number): number {
+  if (gpBindGrab) return padKey;
+  return gpInGame ? GP_GameKey(padKey, gameKey) : menuKey;
 }
 
 // Ironwail in_sdl.c joy_altmodifier_pressed
@@ -828,21 +850,22 @@ function GP_PollButtons(): void {
   // Standard mapping: 0 A, 1 B, 2 X, 3 Y, 4 LB, 5 RB, 6 LT, 7 RT, 8 Back, 9 Start,
   // 10 LS, 11 RS, 12-15 D-pad.
   const inMenu = _keyDest() === key_menu;
-  // In game the face buttons, shoulders, triggers and stick clicks send
-  // QuakeSpasm's controller keys (GP_GameKey). Menus, the console and
-  // SCR_ModalMessage keep the keyboard keys they navigate with.
-  const inGame = _keyDest() === key_game && !keyModalActive();
+  // In game the buttons send QuakeSpasm's and Ironwail's controller keys
+  // (GP_GameKey). Menus, the console and SCR_ModalMessage keep the keyboard
+  // keys they navigate with, except while the keys menu waits for a key.
+  gpInGame = _keyDest() === key_game && !keyModalActive();
+  gpBindGrab = inMenu && input_port.menuBindGrab();
 
   // A: Enter in menu, Jump in game
   GP_KeyEdge(
-    inGame ? GP_GameKey(K_ABUTTON, K_SPACE) : (inMenu ? K_ENTER : K_SPACE),
+    GP_Key(K_ABUTTON, K_SPACE, inMenu ? K_ENTER : K_SPACE),
     GP_ButtonDown(gp, 0),
     _gpPrev,
     "a",
   );
   // B: Escape
   GP_KeyEdge(
-    inGame ? GP_GameKey(K_BBUTTON, K_ESCAPE) : K_ESCAPE,
+    GP_Key(K_BBUTTON, K_ESCAPE, K_ESCAPE),
     GP_ButtonDown(gp, 1),
     _gpPrev,
     "b",
@@ -850,14 +873,14 @@ function GP_PollButtons(): void {
   // X: Reload (default 'r')
   const keyR = "r".charCodeAt(0);
   GP_KeyEdge(
-    inGame ? GP_GameKey(K_XBUTTON, keyR) : keyR,
+    GP_Key(K_XBUTTON, keyR, keyR),
     GP_ButtonDown(gp, 2),
     _gpPrev,
     "x",
   );
   // Y: Toggle score (default Tab)
   GP_KeyEdge(
-    inGame ? GP_GameKey(K_YBUTTON, K_TAB) : K_TAB,
+    GP_Key(K_YBUTTON, K_TAB, K_TAB),
     GP_ButtonDown(gp, 3),
     _gpPrev,
     "y",
@@ -865,13 +888,13 @@ function GP_PollButtons(): void {
 
   // LB/RB: Shift/Ctrl (often bound to run/crouch in configs; harmless if unbound)
   GP_KeyEdge(
-    inGame ? GP_GameKey(K_LSHOULDER, K_SHIFT) : K_SHIFT,
+    GP_Key(K_LSHOULDER, K_SHIFT, K_SHIFT),
     GP_ButtonDown(gp, 4),
     _gpPrev,
     "lb",
   );
   GP_KeyEdge(
-    inGame ? GP_GameKey(K_RSHOULDER, K_CTRL) : K_CTRL,
+    GP_Key(K_RSHOULDER, K_CTRL, K_CTRL),
     GP_ButtonDown(gp, 5),
     _gpPrev,
     "rb",
@@ -881,13 +904,13 @@ function GP_PollButtons(): void {
   const ltDown = GP_ButtonValue(gp, 6) > 0.5;
   const rtDown = GP_ButtonValue(gp, 7) > 0.5;
   GP_KeyEdge(
-    inGame ? GP_GameKey(K_LTRIGGER, K_SPACE) : (inMenu ? K_ENTER : K_SPACE),
+    GP_Key(K_LTRIGGER, K_SPACE, inMenu ? K_ENTER : K_SPACE),
     ltDown,
     _gpPrev,
     "lt",
   );
   GP_KeyEdge(
-    inGame ? GP_GameKey(K_RTRIGGER, K_MOUSE1) : K_MOUSE1,
+    GP_Key(K_RTRIGGER, K_MOUSE1, K_MOUSE1),
     rtDown,
     _gpPrev,
     "rt",
@@ -899,23 +922,55 @@ function GP_PollButtons(): void {
 
   // Stick clicks: only their controller keys, in game
   GP_KeyEdge(
-    inGame ? GP_GameKey(K_LTHUMB, K_LTHUMB) : 0,
+    GP_Key(K_LTHUMB, K_LTHUMB, 0),
     GP_ButtonDown(gp, 10),
     _gpPrev,
     "ls",
   );
   GP_KeyEdge(
-    inGame ? GP_GameKey(K_RTHUMB, K_RTHUMB) : 0,
+    GP_Key(K_RTHUMB, K_RTHUMB, 0),
     GP_ButtonDown(gp, 11),
     _gpPrev,
     "rs",
   );
 
-  // D-pad: arrow keys
-  GP_KeyEdge(K_UPARROW, GP_ButtonDown(gp, 12), _gpPrev, "du");
-  GP_KeyEdge(K_DOWNARROW, GP_ButtonDown(gp, 13), _gpPrev, "dd");
-  GP_KeyEdge(K_LEFTARROW, GP_ButtonDown(gp, 14), _gpPrev, "dl");
-  GP_KeyEdge(K_RIGHTARROW, GP_ButtonDown(gp, 15), _gpPrev, "dr");
+  // The one button Chrome adds after the standard 17 (Chromium
+  // gamepad_standard_mappings.h): the touchpad's click on Sony pads, Share on
+  // Xbox Series and Capture on Switch Pro, which SDL calls MISC1. No browser
+  // reports paddles, so PADDLE1-4 are never sent.
+  const extraKey = SONY_PAD.test(gp.id) ? K_TOUCHPAD : K_MISC1;
+  GP_KeyEdge(
+    gp.mapping === "standard" ? GP_Key(extraKey, extraKey, 0) : 0,
+    GP_ButtonDown(gp, 17),
+    _gpPrev,
+    "extra",
+  );
+
+  // D-pad: Ironwail's DPAD_* keys in game where bound, else the arrow keys
+  GP_KeyEdge(
+    GP_Key(K_DPAD_UP, K_UPARROW, K_UPARROW),
+    GP_ButtonDown(gp, 12),
+    _gpPrev,
+    "du",
+  );
+  GP_KeyEdge(
+    GP_Key(K_DPAD_DOWN, K_DOWNARROW, K_DOWNARROW),
+    GP_ButtonDown(gp, 13),
+    _gpPrev,
+    "dd",
+  );
+  GP_KeyEdge(
+    GP_Key(K_DPAD_LEFT, K_LEFTARROW, K_LEFTARROW),
+    GP_ButtonDown(gp, 14),
+    _gpPrev,
+    "dl",
+  );
+  GP_KeyEdge(
+    GP_Key(K_DPAD_RIGHT, K_RIGHTARROW, K_RIGHTARROW),
+    GP_ButtonDown(gp, 15),
+    _gpPrev,
+    "dr",
+  );
 }
 
 /**
@@ -1209,7 +1264,8 @@ function isDevToolsShortcut(event: KeyboardEvent): boolean {
  * Always the browser's:
  * - Escape (leaves pointer lock and fullscreen), F12 and the developer tools
  *   shortcuts (Ctrl+Shift+I/J/C, Cmd+Opt+I/J/C).
- * - Cmd/Meta shortcuts, except while pointer lock is held in game.
+ * - Cmd/Meta shortcuts, except while pointer lock is held in game. With
+ *   COMMAND bound, other keys pressed with it then reach the game.
  * - Ctrl/Alt chords on keys that map to nothing in Quake.
  *
  * Ctrl is +attack and Alt is +strafe by default, so a chord such as Ctrl+W, Ctrl+R
@@ -1239,6 +1295,16 @@ function gameOwnsKeyboard(): boolean {
   if (typeof document === "undefined") return false;
   const doc: DocumentWebkit = document;
   return doc.fullscreenElement != null || doc.webkitFullscreenElement != null;
+}
+
+/**
+ * COMMAND is bound and the game has the locked pointer, so keys pressed with
+ * it are game keys, not browser shortcuts.
+ */
+function IN_CommandPlays(): boolean {
+  const binding = input_port.getKeybindings()[K_COMMAND];
+  return binding !== null && binding.length > 0 && pointerLocked &&
+    _keyDest() === key_game;
 }
 
 function shouldPreventDefault(event: KeyboardEvent, qkey: number): boolean {
@@ -1304,15 +1370,20 @@ function handleKeyDown(event: KeyboardEvent): void {
   S_UnlockAudio();
   gamepadLastActive = false;
 
-  // macOS does not send keyup for keys released while Cmd is held, so
-  // anything down when Cmd goes down could stick. Cmd is not a Quake key.
+  // Cmd/Windows is COMMAND (Ironwail). macOS does not send keyup for keys
+  // released while Cmd is held, so anything down when Cmd goes down could
+  // stick: release it, unless the player plays with COMMAND.
   if (isMetaKey(event)) {
-    IN_ClearAllStates();
+    const code = event.code || "Meta";
+    if (keyForCode.has(code)) return;
+    if (!IN_CommandPlays()) IN_ClearAllStates();
+    keyForCode.set(code, K_COMMAND);
+    keyEvent(K_COMMAND, true);
     return;
   }
 
   // Cmd+key is a browser/OS shortcut: don't press the key in the game
-  if (event.metaKey) {
+  if (event.metaKey && !IN_CommandPlays()) {
     if (shouldPreventDefault(event, 0)) event.preventDefault();
     return;
   }
@@ -1369,7 +1440,12 @@ function handleKeyUp(event: KeyboardEvent): void {
   // A key the game saw go down is still released, wherever focus went
   if (isControlKey(event) && !keyForCode.has(event.code)) return;
   gamepadLastActive = false;
-  if (isMetaKey(event)) return;
+  // Any key still down may have been released unheard while Cmd was held
+  if (isMetaKey(event)) {
+    for (const key of keyForCode.values()) keyEvent(key, false);
+    keyForCode.clear();
+    return;
+  }
 
   let qkey = keyForCode.get(event.code);
   if (qkey !== undefined) {

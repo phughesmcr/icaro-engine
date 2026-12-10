@@ -1,8 +1,9 @@
 // Navigation graph (src/core/agent/nav.ts) on the data's level map
 // (GD_MAPS.level in
-// gamedata/game_data.ts; the expectations are LibreQuake's lq_e1m1): build
-// time, paths from the player start to the exit and to items, and waypoint
-// sanity. The teleporter is on another map, TELEPORT_MAP.
+// gamedata/game_data.ts; the expectations are LibreQuake's lq_e1m1): the built
+// graph, paths from the player start to the exit and to items, and waypoint
+// sanity. The teleporter is on another map, TELEPORT_MAP. Build time is
+// tools/bench/nav_bench.js's.
 
 // nav.ts first: it must load on its own, as the browser and tools use it
 import { assert } from "../../support/assert.js";
@@ -118,16 +119,9 @@ function checkWaypoints(g, path, label) {
   }
 }
 
-Deno.test("Nav_Build: lq_e1m1 builds quickly into a connected graph", async () => {
+Deno.test("Nav_Build: lq_e1m1 builds into a connected graph", async () => {
   const w = await loadLevel();
   const g = await build();
-  console.log(
-    `${MAP} nav: ${g.node_count} nodes, ${g.link_count} links, ${
-      g.build_ms.toFixed(1)
-    } ms (first build)`,
-  );
-  // generous for CI machines; about 0.1 s on an M-series Mac
-  assert(g.build_ms < 3000, `build took ${g.build_ms.toFixed(0)} ms`);
   assert(
     g.node_count > 2000 && g.node_count < 20000,
     `node count ${g.node_count}`,

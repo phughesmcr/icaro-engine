@@ -51,6 +51,7 @@ const {
   ICAP_OPT_LERPFINISH,
 } = await import("../../../src/games/shared/protocol.ts");
 const client = await import("../../../src/core/client/client.ts");
+const { Sys_SetClockOverride } = await import("../../../src/platform/sys.ts");
 
 const { msgWriteByte, msgWriteLong, msgWriteString, szClear } = common;
 
@@ -667,7 +668,7 @@ Deno.test("the versioned hello refuses a revision or game profile it can't read"
   );
 });
 
-Deno.test("a serverinfo naming FTE protocol extensions is refused, naming them", () => {
+Deno.test("a serverinfo names the FTE extensions of its stream; unknown ones are refused", () => {
   const FTE1 = 0x58455446;
   const FTE2 = 0x32455446;
   const hello = (...longs) => (m) => {
@@ -675,16 +676,16 @@ Deno.test("a serverinfo naming FTE protocol extensions is refused, naming them",
     for (const long of longs) msgWriteLong(m, long);
   };
   expectServerinfoError(
-    hello(FTE2, 0x6a),
-    "Server returned FTE2 protocol extensions that are not supported (0x6a)",
+    hello(FTE2, 0x16b),
+    "Server returned FTE2 protocol extensions that are not supported (0x16b)",
   );
   expectServerinfoError(
-    hello(FTE1, 0x40000000, FTE2, 0x6a),
-    "Server returned FTE1 protocol extensions that are not supported (0x40000000)",
+    hello(FTE1, 0x1, FTE2, 0x6b),
+    "Server returned FTE1 protocol extensions that are not supported (0x1)",
   );
-  // an empty mask changes nothing: the protocol number follows
+  // QSS's default demo masks: the protocol number follows and is read
   expectServerinfoError(
-    hello(FTE1, 0, FTE2, 0, 12345),
+    hello(FTE1, 0x40000000, FTE2, 0x6b, 12345),
     "Server returned version 12345",
   );
 });
@@ -728,19 +729,33 @@ Deno.test("the versioned hello accepts empty words and unknown optional capabili
 });
 
 Deno.test("a 1015 serverinfo without the hello is revision 0 (an old Icaro demo)", () => {
-  // the byte after 1015 is maxclients, as the first 1015 builds sent it
-  expectServerinfoError(
-    (m) => {
-      msgWriteByte(m, svc_serverinfo);
-      msgWriteLong(m, PROTOCOL_ICARO);
-      msgWriteByte(m, 255); // maxclients
-    },
-    "Bad maxclients (255) from server",
-    () => {
-      assertEqual(cl_icaro.revision, 0, "revision 0");
-      assertEqual(cl.protocol, PROTOCOL_ICARO, "protocol");
-    },
-  );
+  // the byte after 1015 is maxclients, as the first 1015 builds sent it; a map
+  // that is no maps/*.bsp stops the parse before anything is loaded
+  const saved = { maxclients: cl.maxclients, scores: cl.scores };
+  try {
+    expectServerinfoError(
+      (m) => {
+        msgWriteByte(m, svc_serverinfo);
+        msgWriteLong(m, PROTOCOL_ICARO);
+        msgWriteByte(m, 255); // maxclients, QSS's most
+        msgWriteByte(m, 0); // gametype
+        msgWriteString(m, ""); // level name
+        msgWriteString(m, "nomap"); // the map
+        msgWriteString(m, ""); // end of models
+        msgWriteString(m, ""); // end of sounds
+      },
+      "Bad map name",
+      () => {
+        assertEqual(cl_icaro.revision, 0, "revision 0");
+        assertEqual(cl.protocol, PROTOCOL_ICARO, "protocol");
+        assertEqual(cl.maxclients, 255, "maxclients");
+        assertEqual(cl.scores.length, 255, "scoreboard slots");
+      },
+    );
+  } finally {
+    cl.maxclients = saved.maxclients;
+    cl.scores = saved.scores;
+  }
 });
 
 // Fuzzed server messages (S10): CL_ParseServerMessage on a client connected
@@ -997,6 +1012,11 @@ async function fuzzServerMessages(protocol, flagList, count) {
     szClear(cls.message);
   }
 
+  // The clock stands still: the fuzz socket never hears from its driver, so by
+  // the wall clock NET_GetMessage times it out (net_messagetimeout) once a
+  // slow run has been going that long, in CL_KeepaliveMessage
+  Sys_SetClockOverride(() => 1);
+
   const savedDriver = net.net_drivers[net.MAX_NET_DRIVERS - 1];
   net.net_drivers[net.MAX_NET_DRIVERS - 1] = {
     initialized: true,
@@ -1064,6 +1084,7 @@ async function fuzzServerMessages(protocol, flagList, count) {
       );
     }
   } finally {
+    Sys_SetClockOverride(null);
     guard.restore();
     quiet();
     net.net_drivers[net.MAX_NET_DRIVERS - 1] = savedDriver;

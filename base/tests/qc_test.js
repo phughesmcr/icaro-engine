@@ -9,8 +9,8 @@ import { fileURLToPath } from "node:url";
 import { comInitArgv } from "../../src/core/common/common.ts";
 import { cbufInit, cmdInit } from "../../src/core/console/cmd.ts";
 import { memoryInit } from "../../src/core/common/zone.ts";
-import { PR_Init, PR_LoadProgs } from "../../src/core/progs/pr_edict.ts";
-import { PR_GetString } from "../../src/core/progs/progs.ts";
+import { prInit, prLoadProgs } from "../../src/core/progs/pr_edict.ts";
+import { prGetString } from "../../src/core/progs/progs.ts";
 import { qcvm } from "../../src/core/progs/progs_state.ts";
 import { quakeGame } from "../../src/games/quake/game.ts";
 import {
@@ -64,8 +64,8 @@ function load() {
     memoryInit();
     cbufInit();
     cmdInit(null);
-    PR_Init(quakeGame.progs);
-    PR_LoadProgs(progsBuffer());
+    prInit(quakeGame.progs);
+    prLoadProgs(progsBuffer());
   } finally {
     console.log = realLog;
   }
@@ -116,7 +116,7 @@ Deno.test("base qc: progs.dat loads through the engine's loader with the engine'
 Deno.test("base qc: the system globals and fields sit where the engine expects them", () => {
   load();
   const globals = new Map(
-    qcvm.pr_globaldefs.map((d) => [PR_GetString(d.s_name), d]),
+    qcvm.prGlobaldefs.map((d) => [prGetString(d.sName), d]),
   );
   for (const [name, ofs] of globalvars_t_fields) {
     const def = globals.get(name);
@@ -124,7 +124,7 @@ Deno.test("base qc: the system globals and fields sit where the engine expects t
     assertEqual(def.ofs, ofs, "global " + name);
   }
   const fields = new Map(
-    qcvm.pr_fielddefs.map((d) => [PR_GetString(d.s_name), d]),
+    qcvm.prFielddefs.map((d) => [prGetString(d.sName), d]),
   );
   for (const [name, ofs] of entvars_t_fields) {
     const def = fields.get(name);
@@ -139,12 +139,12 @@ Deno.test("base qc: the system globals and fields sit where the engine expects t
   );
 
   const functions = new Map(
-    qcvm.pr_functions.map((f) => [PR_GetString(f.s_name), f]),
+    qcvm.prFunctions.map((f) => [prGetString(f.sName), f]),
   );
   for (const name of REQUIRED_FUNCTIONS) {
     const f = functions.get(name);
     assert(f !== undefined, "function " + name + " is defined");
-    assert(f.first_statement > 0, name + " is QuakeC, not a builtin");
+    assert(f.firstStatement > 0, name + " is QuakeC, not a builtin");
   }
 });
 

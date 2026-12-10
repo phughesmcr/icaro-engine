@@ -28,12 +28,12 @@ rows, 9 areas.
 | Client | 22 | 15 | 0 | 2 | 5 |
 | Server | 23 | 11 | 0 | 4 | 8 |
 | QuakeC | 24 | 7 | 0 | 2 | 15 |
-| Net | 12 | 4 | 1 | 0 | 7 |
+| Net | 12 | 4 | 1 | 1 | 6 |
 | Renderer | 29 | 12 | 1 | 4 | 12 |
 | Sound | 7 | 2 | 2 | 0 | 3 |
 | Platform | 16 | 4 | 4 | 2 | 6 |
 | Model | 10 | 4 | 0 | 3 | 3 |
-| All | 147 | 62 | 8 | 18 | 59 |
+| All | 147 | 62 | 8 | 19 | 58 |
 
 ## Console
 
@@ -297,7 +297,7 @@ Origin headers. December 2026.
 
 | Folder | Quake pieces |
 | --- | --- |
-| `src/core/progs/` | Interpreter, edicts, progs.dat, shared builtins, sv_qcvm and cl_qcvm. |
+| `src/core/progs/` | Interpreter, edicts, progs.dat, shared builtins, svQcvm and clQcvm. |
 | `src/core/server/progdefs.ts` | entvars_t, globalvars_t, and PROGHEADER_CRC 5927. |
 | `src/core/server/pr_cmds.ts` | Server builtins from pr_cmds.c. |
 | `src/core/client/cl_csqc.ts` | Client progs VM and CSQC builtins. Draw helpers live in gl_draw.ts. |
@@ -332,7 +332,7 @@ searches, December 2026.
 
 | Tree | Status | C file | What that tree does | What src/ does |
 | --- | --- | --- | --- | --- |
-| Ironwail | Not ported | pr_cmds.c | sv_gameplayfix_random and the PF_random formula. | PF_random uses Sys_Random() in pr_builtins.ts. Also: The cvar is server gameplay. The missing piece is the builtin, so the row stays with QuakeC. |
+| Ironwail | Not ported | pr_cmds.c | sv_gameplayfix_random and the PF_random formula. | pfRandom uses Sys_Random() in pr_builtins.ts. Also: The cvar is server gameplay. The missing piece is the builtin, so the row stays with QuakeC. |
 
 QuakeSpasm-Spiked and FTE. A gap both share is one row tagged QSS and FTE.
 Source: Shpoike/Quakespasm qsrebase and fte-team/fteqw, compared with src/,
@@ -341,7 +341,7 @@ Ironwail, and sezero QuakeSpasm passes.
 
 | Engine | Status | Where | Gap | In src/ |
 | --- | --- | --- | --- | --- |
-| QSS and FTE | Partial | pr_builtins.ts | PF_checkextension answers as QSS for the names whose builtins src/ has, in the asking VM, with QSS's rerelease and protocol gates and pr_ext_<name> cvars (D10). It still says no to EXT_CSQC, DP_SV_ROTATINGBMODEL and the names whose builtins aren't ported, so mods that gate on those take the fallback. Also: The rotating push is server physics and is already in. This row is the extension check. | Many of those builtins already exist. Rotating .avelocity push is in sv_phys.ts. As in QSS (PR_CanPushRotate), a progs that asks for DP_SV_ROTATINGBMODEL turns it on; otherwise avelocity is ignored, with one warning. The check still answers false, because world.ts doesn't clip rotated brush models. |
+| QSS and FTE | Partial | pr_builtins.ts | pfCheckextension answers as QSS for the names whose builtins src/ has, in the asking VM, with QSS's rerelease and protocol gates and pr_ext_<name> cvars (D10). It still says no to EXT_CSQC, DP_SV_ROTATINGBMODEL and the names whose builtins aren't ported, so mods that gate on those take the fallback. Also: The rotating push is server physics and is already in. This row is the extension check. | Many of those builtins already exist. Rotating .avelocity push is in sv_phys.ts. As in QSS (PR_CanPushRotate), a progs that asks for DP_SV_ROTATINGBMODEL turns it on; otherwise avelocity is ignored, with one warning. The check still answers false, because world.ts doesn't clip rotated brush models. |
 | QSS and FTE | Not ported | pr_cmds.ts | tracebox (#90; QSS pr_ext.c PF_tracebox, FTE PF_traceboxdp), and FTE's PF_svtraceline, which passes its third argument whole to World_Move as MOVE_* bits (3 world only, 4 model meshes, 16 triggers, 32 everything, 64 lag-compensated, 128 entity chain, 256 other only), takes self as the ignore entity in a 3-argument call and mins/maxs in a 6-argument call, and sets trace_endcontents, trace_surfaceflags, trace_dphittexturename and the other DP/FTE trace globals. Also: QSS keeps id's four arguments (SV_Move uses type & 3, plus MOVE_HITALLCONTENTS 1<<9). The trace runs in server world collision. The missing piece is the builtin. | traceline takes id's four arguments (v1, v2, nomonsters, ignore entity) and zeroes NaN vectors, as QuakeSpasm does; nomonsters goes to SV_Move unmasked, whose === tests make 3, or 1 with a higher bit set, a normal trace that hits monsters (FTE: world only). Only id's trace globals are set. No tracebox. |
 | QSS and FTE | Not ported | file builtins | whichpack and search_begin. | FRIK_FILE's fopen, fgets, fputs and fclose are in pr_files.ts. |
 | QSS and FTE | Not ported | find builtins | findfloat, findchain, findflags, findradius_list, and copyentity. | findradius still uses .chain. |
@@ -441,7 +441,7 @@ Ironwail, and sezero QuakeSpasm passes.
 
 | Engine | Status | Where | Gap | In src/ |
 | --- | --- | --- | --- | --- |
-| QSS and FTE | Not ported | cl_parse.ts | No FTE PEXT handshake, no replacement entity deltas, and no PROTOCOL_VERSION_FTE. A serverinfo that names an extension is refused by name. Also: CL_FindReader is the client parser. The gap is the protocol handshake. | Protocols are 15, 666, 999, and PROTOCOL_ICARO (1015). CL_FindReader picks the reader. |
+| QSS and FTE | Partial | cl_parse.ts, cl_fte.ts | No FTE PEXT handshake, so Icaro joins no server with extensions and never sends them. A serverinfo naming an extension QSS's client would refuse is an error, and so is a CSQC entity or game packet. Also: CL_FindReader is the client parser. | A demo with FTE extensions plays: replacement entity deltas, their stats and PROTOCOL_VERSION_FTE baselines (QSS's defaults). Protocols are 15, 666, 999, and PROTOCOL_ICARO (1015). |
 | QuakeSpasm-Spiked | Not ported | cmd.c, protocol.h | Protocols BJP3 (10002) and DP7 (3504), plus the cmd pext and cmd protocols handshake. Also: The cmd pext handshake is the command buffer. The protocol numbers are this row. | Not in the protocol set. |
 | QuakeSpasm-Spiked | Not ported | cl_nopext | cl_nopext. Also: It would be a client cvar. It disables protocol extensions, so it stays with net. | Not in src/. |
 | FTE | Not ported | protocol extensions | PEXT_CHUNKEDDOWNLOADS, PEXT_SHOWPIC, and PEXT_CUSTOMTEMPEFFECTS / CSQC_Parse_TempEntity. Also: SHOWPIC and custom temp entities would be drawn on the client. The row is the protocol bits. | Not in src/. |
@@ -538,7 +538,6 @@ searches, December 2026.
 | --- | --- | --- | --- | --- |
 | Ironwail | Not ported | gl_sky.c | r_skyalpha, r_fastsky, and skywind. | Skybox load is ported in gl_sky.ts. Those commands are not. |
 | Ironwail | Not ported | gl_rmain.c | r_oit, r_alphasort, and gl_zfix. | No those cvars under src/render/. Three.js transparency is used instead. |
-| Ironwail | Partial | gl_fullbrights | A cvar controls fullbright textures. | The behaviour is always on. There is no cvar. |
 | Ironwail | Partial | image.c | png, jpg, tga, pcx, and lmp, including loose server files. Skybox load is not limited to tga. | png, jpg, and tga from paks, and from a game directory's loose files the engine knows of (on disk, stored, or in the web server's `icaro-files.json`). No pcx or lmp. Image_FindExternal asks the server for no unlisted name. Sync skybox load is tga only. |
 | Ironwail | Partial | r_showbboxes | Filters, links, and health colors on entity boxes. | Basic 0/1/2 in gl_rdebug.ts. Those extras are not. |
 | QuakeSpasm | Not ported | gl_warp.c, r_world.c | r_oldwater. | r_litwater is ported in gl_water.ts. r_oldwater is not. |
@@ -555,7 +554,7 @@ Ironwail, and sezero QuakeSpasm passes.
 
 | Engine | Status | Where | Gap | In src/ |
 | --- | --- | --- | --- | --- |
-| QuakeSpasm-Spiked | Partial | r_part_fte.c | effectinfo .cfg particle scripts and r_particledesc. Ported: r_part configs named by r_particledesc and the map's particles/map_<name>.cfg, the keys falling and splashing particles use, DarkPlaces rain and snow, DarkPlaces effectinfo.txt (with its particlefont atlas, chains and lights), temp entities and svc_particle drawn by loaded effects, clipping against brush entities, model trails drawn by the loaded TR_* effects, the particleeffectnum, pointparticles and trailparticles builtins, and entities' .traileffectnum and .emiteffectnum with their map keys. Left: per-model trails, beams, clipped decals and stains, ramps, emitters. | `src/core/client/part_script.ts, src/core/client/part_effectinfo.ts, src/render/r_part_script.ts` |
+| QuakeSpasm-Spiked | Partial | r_part_fte.c | effectinfo .cfg particle scripts and r_particledesc. Ported: r_part configs named by r_particledesc and the map's particles/map_<name>.cfg, the keys falling and splashing particles use, DarkPlaces rain and snow, DarkPlaces effectinfo.txt (with its particlefont atlas, chains and lights), temp entities and svc_particle drawn by loaded effects, clipping against brush entities, model trails drawn by the loaded TR_* effects, the particleeffectnum, pointparticles and trailparticles builtins, entities' .traileffectnum and .emiteffectnum with their map keys, ramps, beams, clipped decals, and models' r_effect and r_trail. Left: emitters (stains are compiled out of QSS). | `src/core/client/part_script.ts, src/core/client/part_effectinfo.ts, src/core/client/part_decal.ts, src/render/r_part_script.ts` |
 | FTE | Partial | client/p_script.c, p_classic.c | svc_particle and QC particle() go through the scripted system (PScript_RunParticleEffect): a loaded config's `pe_<colour>` effect, else pe_size3 (count over 130), pe_size2 (over 20) or pe_default, colour & ~7 with 8 random; count 255 runs pt_explosion. With no config, the defaults of a PSET_CLASSIC build (r_particlesystem "script", r_particledesc "classic"; without PSET_CLASSIC r_particledesc is "") hand everything to p_classic.c Classic_RunParticleEffect, id's NQ maths scaled by r_part_density (1). Per-map `particles/map_<name>.cfg`, r_part, particleeffectnum, pointparticles and trailparticles restyle or add effects. | As QSS: a loaded config's `pe_*` effects (`te_explosion` for count 255) take svc_particle, else id's (cl_parse.ts CL_ParseParticleEffect, part_script.ts PScript_RunParticle, r_part.ts R_RunParticleEffect), without r_part_density. No svcfte_particle2/3/4. |
 
 ### Already in src/
@@ -746,7 +745,7 @@ rows.
 QuakeSpasm-Spiked: ex_centerprint, ex_bprint, and ex_sprint placeholders. The
 "{#}" in QSS's pr_ext.c descriptions means {N}: its LOC_ParseArg accepts {} and
 {N}, as parseArg (src/core/common/loc_store.ts) does. The builtins map to
-PF_centerprint, PF_bprint, and PF_sprint, whose PF_VarString runs locFormat
+PF_centerprint, PF_bprint, and PF_sprint, whose pfVarString runs locFormat
 when the string has placeholders, as Ironwail's does.
 
 Source: Ironwail /tmp/ironwail/Quake and QuakeSpasm /tmp/quakespasm/Quake,

@@ -160,7 +160,8 @@ import {
   R_SetParticleScene,
 } from "./r_part.ts";
 import { R_DrawScriptParticles } from "./r_part_script.ts";
-import { r_particledesc } from "../core/client/part_script.ts";
+import { r_part_beams, r_particledesc } from "../core/client/part_script.ts";
+import { r_decal_noperpendicular } from "../core/client/part_decal.ts";
 import {
   d_lightstylevalue,
   gl_affinemodels,
@@ -169,6 +170,7 @@ import {
   gl_doubleeyes,
   gl_finish,
   gl_flashblend,
+  gl_fullbrights,
   gl_keeptjunctions,
   gl_max_size,
   gl_nocolors,
@@ -1149,10 +1151,13 @@ export function R_SetupAliasLighting(
 
   // HACK HACK HACK -- no fullbright colors, so make torches full light.
   // QuakeSpasm and Ironwail skip it with gl_overbright_models, as the
-  // fullbright pixels light the flames.
+  // fullbright pixels light the flames, and with gl_fullbrights 0.
   // model is not null: only entities with a model are drawn
   const clmodel = e.model!;
-  if (overbright === false && clmodel.fulllight === true) {
+  if (
+    overbright === false && gl_fullbrights.value !== 0 &&
+    clmodel.fulllight === true
+  ) {
     ambientlight = shadelight = 256;
     shadecolor[0] = shadecolor[1] = shadecolor[2] = 256;
   }
@@ -1946,6 +1951,8 @@ export function R_Init(): void {
   cvarRegisterVariable(r_particlecap);
   cvarRegisterVariable(r_particles); // QuakeSpasm registers it in R_InitParticles
   cvarRegisterVariable(r_particledesc);
+  cvarRegisterVariable(r_part_beams);
+  cvarRegisterVariable(r_decal_noperpendicular);
   cvarRegisterVariable(gl_dlightcap);
   cvarRegisterVariable(r_showtris); // Ironwail registers these in R_Init
   cvarRegisterVariable(r_showbboxes);

@@ -21,7 +21,7 @@ import {
   dotProduct,
   vec3Origin,
 } from "../../../src/core/common/mathlib.ts";
-import { edict_t } from "../../../src/core/progs/progs.ts";
+import { Edict } from "../../../src/core/progs/progs.ts";
 import {
   SV_RecursiveHullCheck,
   trace_t,
@@ -201,7 +201,7 @@ const ledgePoolWorld = {
 let worldmodel = dryWorld;
 
 // Server side: the real sv_user / sv_phys code with SV_Move over the hulls
-const worldEdict = new edict_t(0, 106);
+const worldEdict = new Edict(0, 106);
 worldEdict.v.solid = SOLID_BSP;
 
 function testSV_Move(start, mins, maxs, end) {
@@ -290,7 +290,7 @@ function netAngle(f) {
 }
 
 function makePlayer(origin, velocity, viewangles, onground) {
-  const ent = new edict_t(1, 106);
+  const ent = new Edict(1, 106);
   ent.v.origin.set(origin);
   ent.v.velocity.set(velocity);
   ent.v.mins.set([-16, -16, -24]);

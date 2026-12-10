@@ -26,12 +26,12 @@ import {
   sv_cheats,
 } from "../../src/core/host/host.ts";
 import { cvarRegisterVariable } from "../../src/core/console/cvar.ts";
-import { PR_Init } from "../../src/core/progs/pr_edict.ts";
-import { PR_ExecuteProgram } from "../../src/core/progs/pr_exec.ts";
+import { prInit } from "../../src/core/progs/pr_edict.ts";
+import { prExecuteProgram } from "../../src/core/progs/pr_exec.ts";
 import {
   EDICT_NUM,
   EDICT_TO_PROG,
-  PR_GetString,
+  prGetString,
 } from "../../src/core/progs/progs.ts";
 import {
   SV_ClearDatagram,
@@ -77,7 +77,7 @@ await bench_mount(args, () => {
   server_context.game = quakeGame;
   cmdInit(quakeGame.defaultCfg);
   Host_InitCommands(quakeGame);
-  PR_Init(quakeGame.progs);
+  prInit(quakeGame.progs);
   Mod_Init();
   R_InitTextures();
   SV_Init();
@@ -147,7 +147,7 @@ function visibleFrom(x, y, z) {
     if (ent.free === true || ent.v.modelindex === 0) {
       continue;
     }
-    for (let i = 0; i < ent.num_leafs; i++) {
+    for (let i = 0; i < ent.numLeafs; i++) {
       const l = ent.leafnums[i];
       if (pvs[l >> 3] & (1 << (l & 7))) {
         n++;
@@ -166,7 +166,7 @@ function placeClients() {
     if (
       ent.free !== true && ent.v.modelindex !== 0 &&
       /^(item_|weapon_|monster_|info_player)/.test(
-        PR_GetString(ent.v.classname),
+        prGetString(ent.v.classname),
       )
     ) {
       spots.push({
@@ -231,10 +231,10 @@ function connectClients() {
     ent.clearFields();
     ent.v.colormap = i + 1;
     ent.v.team = (i & 3) + 1;
-    qcvm.pr_global_struct.time = sv.time;
-    qcvm.pr_global_struct.self = EDICT_TO_PROG(ent);
-    PR_ExecuteProgram(qcvm.pr_global_struct.ClientConnect);
-    PR_ExecuteProgram(qcvm.pr_global_struct.PutClientInServer);
+    qcvm.prGlobalStruct.time = sv.time;
+    qcvm.prGlobalStruct.self = EDICT_TO_PROG(ent);
+    prExecuteProgram(qcvm.prGlobalStruct.ClientConnect);
+    prExecuteProgram(qcvm.prGlobalStruct.PutClientInServer);
   }
 }
 

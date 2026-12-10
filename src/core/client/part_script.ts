@@ -6,8 +6,10 @@
  * (render/r_part_script.ts).
  *
  * A part of QSS's r_part_fte.c: the keys that falling and splashing particles
- * use. Not ported: trails, beams, clipped decals, ramps, sounds, emitters
- * (rain from sky surfaces among them) and `+name` chains in `r_part` configs.
+ * use, ramps, beams, clipped decals (part_decal.ts), and the
+ * `r_effect`/`r_trail` lines that give models effects. Not ported: the trails
+ * particles emit themselves, sounds, emitters (rain from sky surfaces among
+ * them) and `+name` chains in `r_part` configs.
  * Unknown keys are ignored.
  */
 
@@ -18,9 +20,9 @@ import {
 } from "../pak/pak.ts";
 import { comParse } from "../common/common.ts";
 import { createParseState } from "../common/parse_state.ts";
-import { conDPrintf } from "../common/con_print.ts";
+import { conDPrintf, conPrintf } from "../common/con_print.ts";
 import { Cvar } from "../console/cvar.ts";
-import { ParticleType } from "./part_type.ts";
+import { applyRamp, ParticleType } from "./part_type.ts";
 import {
   PScript_ImportEffectInfo,
   PScript_ParseParticleFont,
@@ -28,7 +30,17 @@ import {
 import { CL_AllocDlight } from "./cl_main.ts";
 import { cl, cl_visedicts } from "./client.ts";
 import { cl_state } from "./cl_state.ts";
-import { vec3Origin } from "../common/mathlib.ts";
+import {
+  crossProduct,
+  rotatePointAroundVector,
+  vec3Origin,
+  vectorNormalize,
+} from "../common/mathlib.ts";
+import {
+  PScript_ClearDecals,
+  PScript_ClipDecal,
+  PScript_UpdateDecals,
+} from "./part_decal.ts";
 import type { Entity } from "../common/engine_defs.ts";
 import { d_8to24table } from "../../platform/vid_state.ts";
 import { Mod_PointInLeaf } from "../model/model.ts";
@@ -40,14 +52,98 @@ import {
   CONTENTS_WATER,
 } from "../model/bspfile.ts";
 
+/**
+ * One ramp step. `index` is a palette colour; above 255 it is half transparent
+ * (Hexen II's).
+ */
+function addRampColour(
+  t: ParticleType,
+  index: number,
+  alpha: number,
+  scale: number,
+): void {
+  const rgb = d_8to24table[index & 255];
+  t.ramp.push(
+    (rgb & 255) / 255,
+    ((rgb >>> 8) & 255) / 255,
+    ((rgb >>> 16) & 255) / 255,
+    index > 255 ? alpha / 2 : alpha,
+    scale,
+  );
+}
+
 /** @see Quakespasm-Spiked Quake/r_part_fte.c r_particledesc */
 export const r_particledesc = new Cvar("r_particledesc", "classic");
+/** 0 draws no beams. @see Quakespasm-Spiked Quake/r_part_fte.c r_part_beams */
+export const r_part_beams = new Cvar("r_part_beams", "1");
 
 /** Live scripted particles at most (their own pool, apart from id's) */
 export const MAX_SCRIPT_PARTICLES = 8192;
 
 /** Loaded types by "config.name" in lower case, in load order */
 const types = new Map<string, ParticleType>();
+
+/**
+ * The effects `r_effect` and `r_trail` give every entity with a model.
+ * @see Quakespasm-Spiked Quake/r_part_fte.c associatedeffect_t
+ */
+export interface ModelEffects {
+  /** drawn in place of the model's id trail and rocket light */
+  trail: string | null;
+  /** emitted every frame */
+  emit: string | null;
+  /** the model itself isn't drawn */
+  replace: boolean;
+  /** emitted the way the entity faces, else downwards */
+  forwards: boolean;
+}
+
+/** By model name */
+const modelEffects = new Map<string, ModelEffects>();
+
+/** Models that take none, as a large effect would show them through walls */
+const NO_MODEL_EFFECTS = ["player", "eyes", "flag", "tf_stan", ".bsp", "turr"];
+
+export function PScript_ModelEffects(
+  model: string,
+): ModelEffects | undefined {
+  return modelEffects.size === 0 ? undefined : modelEffects.get(model);
+}
+
+/**
+ * `r_trail model effect` or `r_effect model effect [replace] [forwards]`
+ * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_AssociateEffect_f
+ */
+function associateEffect(command: string, args: string[]): void {
+  const model = args[0] ?? "";
+  const effect = (args[1] ?? "").toLowerCase();
+  if (NO_MODEL_EFFECTS.some((part) => model.includes(part))) {
+    conPrintf(
+      'Sorry: Not allowed to attach effects to model "' + model + '"\n',
+    );
+    return;
+  }
+  let effects = modelEffects.get(model);
+  if (effects === undefined) {
+    effects = { trail: null, emit: null, replace: false, forwards: false };
+    modelEffects.set(model, effects);
+  }
+  if (command === "r_trail") {
+    effects.trail = effect;
+  } else {
+    effects.emit = effect;
+    effects.replace = effects.forwards = false;
+    for (const flag of args.slice(2)) {
+      if (flag === "replace" || flag === "1") effects.replace = true;
+      else if (flag === "forwards" || flag === "forward") {
+        effects.forwards = true;
+      } else if (flag !== "0") {
+        conDPrintf(command + " " + model + ": unknown flag " + flag + "\n");
+      }
+    }
+  }
+  PScript_PrecacheEffect(effect);
+}
 
 /** What each name without a config resolved to, looked up once */
 const named = new Map<string, ParticleType | null>();
@@ -101,6 +197,15 @@ function parseKey(t: ParticleType, key: string, args: string[]): void {
   switch (key) {
     case "type":
       t.spark = args[0] === "texturedspark";
+      t.beam = args[0] === "beam";
+      t.decal = args[0] === "decal" || args[0] === "cdecal";
+      t.flat = args[0] === "udecal";
+      break;
+    case "clippeddecal": // its surface flags' mask and match are ignored
+      t.decal = true;
+      break;
+    case "isbeam": // deprecated by QSS for "type beam"
+      t.beam = true;
       break;
     case "rgb":
       t.rgb.fill(a / 255);
@@ -127,6 +232,47 @@ function parseKey(t: ParticleType, key: string, args: string[]): void {
     case "scalefactor":
       t.scaleFactor = a;
       break;
+    case "scaledelta":
+      t.scaleDelta = a;
+      break;
+    case "rampmode":
+      switch (args[0]) {
+        case "none":
+        case "nearest":
+        case "lerp":
+          t.rampMode = args[0];
+          break;
+        case "absolute": // FTE's old name
+          t.rampMode = "nearest";
+          break;
+        default:
+          t.rampMode = "delta";
+      }
+      break;
+    case "rampindexlist":
+      for (const arg of args) addRampColour(t, Number(arg) | 0, 1, t.scale);
+      break;
+    case "rampindex":
+      addRampColour(
+        t,
+        a | 0,
+        n > 1 ? b : 1,
+        n > 2 ? Number(args[2]) || 0 : t.scale,
+      );
+      break;
+    case "ramp": {
+      // C: a step with no scale of its own takes scaledelta
+      const green = n > 2 ? b : a;
+      const blue = n > 2 ? Number(args[2]) || 0 : a;
+      t.ramp.push(
+        a / 255,
+        green / 255,
+        blue / 255,
+        n > 3 ? Number(args[3]) || 0 : t.alpha,
+        n > 4 ? Number(args[4]) || 0 : t.scaleDelta,
+      );
+      break;
+    }
     case "stretchfactor":
       t.stretch = a;
       t.minStretch = n > 1 ? b : 0;
@@ -243,6 +389,11 @@ function finishType(t: ParticleType): void {
     t.scaleFactor = 1;
   }
   if (t.spark && t.stretch === 0) t.stretch = 0.05;
+  // the ramps' scales stay as parsed: C doesn't scale them by scalefactor
+  if (t.rampMode !== "none" && t.ramp.length === 0) {
+    conDPrintf(t.key + ": Particle has a ramp mode but no ramp\n");
+    t.rampMode = "none";
+  }
 }
 
 /**
@@ -289,6 +440,9 @@ export function PScript_ParseParticleEffectFile(
       const block = first === "r_part" && tokens.length === 2 &&
         !tokens[1].startsWith("+");
       pending = block ? tokens[1] : null;
+      if (first === "r_effect" || first === "r_trail") {
+        associateEffect(first, tokens.slice(1));
+      }
     }
   }
   forgetLookups();
@@ -408,6 +562,14 @@ export function PScript_Generation(): number {
 /** The live particles, indices 0 to count-1; the renderer reads them */
 export const particles = {
   count: 0,
+  /** the particle a beam runs to from this one, or -1 */
+  beamNext: new Int16Array(MAX_SCRIPT_PARTICLES),
+  /** the particle whose beam runs to this one, or -1 */
+  beamPrev: new Int16Array(MAX_SCRIPT_PARTICLES),
+  /** a beam's direction on arriving here, which its width is across */
+  beamDir: new Float32Array(MAX_SCRIPT_PARTICLES * 3),
+  /** how far along its chain, which `angle` turns into a texture's s */
+  beamS: new Float32Array(MAX_SCRIPT_PARTICLES),
   org: new Float32Array(MAX_SCRIPT_PARTICLES * 3),
   vel: new Float32Array(MAX_SCRIPT_PARTICLES * 3),
   /** where the last clip trace ended */
@@ -430,6 +592,8 @@ export function PScript_ClearParticles(): void {
   particles.type.fill(null);
   trails.clear();
   emitters.clear();
+  PScript_ClearDecals();
+  modelEffects.clear();
   types.clear();
   forgetLookups();
   loadedDesc = null;
@@ -452,6 +616,105 @@ function inFluid(world: model_t, point: Float32Array): boolean {
  * own count, moving along `dir`. `palette` colours them all, unless -1.
  * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_RunParticleEffectState
  */
+const _splash = new Float32Array(3);
+const _decalOrg = new Float32Array(3);
+const _decalDir = new Float32Array(3);
+const _into = new Float32Array(3);
+const _tangent1 = new Float32Array(3);
+const _tangent2 = new Float32Array(3);
+/** Any direction a surface isn't likely to face, to make tangents from */
+const _skew = new Float32Array(3).fill(1 / Math.sqrt(3));
+
+/**
+ * Cuts a mark about `_decalOrg` into the surface that `_decalDir` points out
+ * of, with the texture turned any way
+ */
+function cutMark(
+  t: ParticleType,
+  world: model_t,
+  entity: Entity | null,
+  size: number,
+  time: number,
+  anyCell = true,
+): void {
+  if (entity !== null) {
+    for (let j = 0; j < 3; j++) _decalOrg[j] -= entity.origin[j];
+  }
+  const len = Math.hypot(_decalDir[0], _decalDir[1], _decalDir[2]) || 1;
+  for (let j = 0; j < 3; j++) _into[j] = -_decalDir[j] / len;
+  crossProduct(_into, _skew, _tangent1);
+  rotatePointAroundVector(_tangent2, _into, _tangent1, Math.random() * 360);
+  crossProduct(_into, _tangent2, _tangent1);
+  vectorNormalize(_tangent1);
+  vectorNormalize(_tangent2);
+
+  PScript_ClipDecal(
+    t,
+    entity?.model ?? world,
+    entity,
+    _decalOrg,
+    _into,
+    _tangent1,
+    _tangent2,
+    size,
+    time,
+    anyCell,
+  );
+}
+
+/**
+ * Marks the surface along `dir` from the point, else the nearest one within 16
+ * units of it, once whatever the count
+ * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_RunParticleEffectState
+ */
+function spawnDecal(
+  org: Float32Array,
+  dir: Float32Array | null,
+  t: ParticleType,
+  time: number,
+): void {
+  const world = loadedWorld;
+  if (world === null) return;
+  brushCount = -1;
+  let entity: Entity | null = null;
+  _decalOrg.set(org);
+  if (dir === null || dir[0] === 0 && dir[1] === 0 && dir[2] === 0) {
+    _decalDir[0] = 0;
+    _decalDir[1] = _decalDir[2] = Math.SQRT1_2;
+    let best = 1;
+    for (let i = 0; i < 6; i++) {
+      for (let j = 0; j < 3; j++) {
+        const reach = i % 3 === j ? (i < 3 ? 16 : -16) : 0;
+        _start[j] = org[j] + reach;
+        _end[j] = org[j] - reach;
+      }
+      if (!traceBrushes(world)) continue;
+      let frac = 0;
+      for (let j = 0; j < 3; j++) {
+        frac += (_hit[j] - _start[j]) * (_end[j] - _start[j]);
+      }
+      frac /= 32 * 32;
+      if (frac >= best) continue;
+      best = frac;
+      _decalDir.set(_normal);
+      _decalOrg.set(_hit);
+      entity = hitEntity;
+    }
+  } else {
+    // onto the plane: the point may be further off it than the mark reaches
+    for (let j = 0; j < 3; j++) {
+      _start[j] = org[j] - dir[j];
+      _end[j] = org[j] + dir[j];
+    }
+    if (traceBrushes(world)) {
+      _decalOrg.set(_hit);
+      entity = hitEntity;
+    } else _decalOrg.set(_end);
+    _decalDir.set(dir);
+  }
+  cutMark(t, world, entity, t.scale + Math.random() * t.scaleRand, time);
+}
+
 function runEffect(
   org: Float32Array,
   dir: Float32Array | null,
@@ -467,7 +730,8 @@ function runEffect(
       if (wet ? t.notUnderwater : t.underwaterOnly) continue;
     }
     if (t.lightRadius > 0) spawnLight(org, t, time, 0);
-    if (!t.invisible) {
+    if (t.decal) spawnDecal(org, dir, t, time);
+    else if (!(t.beam && r_part_beams.value <= 0)) {
       spawn(org, dir, count, t, palette < 0 ? t.colorIndex : palette, time);
     }
   }
@@ -542,6 +806,11 @@ function spawnOne(
   const p = particles;
   const n = p.count++;
   const o = n * 3;
+  p.beamNext[n] = -1;
+  p.beamPrev[n] = -1;
+  p.beamDir[o] = p.beamDir[o + 1] = p.beamDir[o + 2] = 0;
+  p.beamS[n] = 0;
+  tailOf[n] = null;
 
   let sx = 0, sy = 0, sz = 0;
   if (t.spawnMode === 0) {
@@ -637,6 +906,10 @@ function spawn(
   const p = particles;
   for (let i = 0; i < pcount && p.count < MAX_SCRIPT_PARTICLES; i++) {
     spawnOne(org, velScale, t, colorIndex, time);
+    if (t.beam) {
+      p.beamS[p.count - 1] = i;
+      if (i > 0) linkBeam(p.count - 2, p.count - 1);
+    }
   }
 }
 
@@ -692,8 +965,45 @@ export function PScript_RunEffect(
   return true;
 }
 
-/** Per trail, per type of the chain: what the next particle is still owed */
-const trails = new Map<number, number[]>();
+/**
+ * What a trail carries from one call to the next, each array per type of the
+ * chain
+ * @see Quakespasm-Spiked Quake/r_part_fte.c trailstate_t
+ */
+interface TrailState {
+  /** what the next particle is still owed */
+  readonly owed: number[];
+  /** the particle its beam goes on from, or -1 */
+  readonly tail: number[];
+  /** how far along its beam has come */
+  readonly dist: number[];
+  /** when it was last drawn */
+  at: number;
+}
+
+const trails = new Map<number, TrailState>();
+
+/** Per particle: the trail whose beam goes on from it, and its type there */
+const tailOf: (TrailState | null)[] = new Array(MAX_SCRIPT_PARTICLES).fill(
+  null,
+);
+const tailSlot = new Uint8Array(MAX_SCRIPT_PARTICLES);
+
+function setTail(state: TrailState, i: number, n: number): void {
+  const old = state.tail[i] ?? -1;
+  if (old >= 0) tailOf[old] = null;
+  state.tail[i] = n;
+  if (n >= 0) {
+    tailOf[n] = state;
+    tailSlot[n] = i;
+  }
+}
+
+/** Runs a beam from particle `from` to `to` */
+function linkBeam(from: number, to: number): void {
+  particles.beamNext[from] = to;
+  particles.beamPrev[to] = from;
+}
 
 /** Per emitter, per type of the chain: the fraction of a particle owed */
 const emitters = new Map<number, number[]>();
@@ -731,7 +1041,11 @@ export function PScript_Emit(
       if (wet ? t.notUnderwater : t.underwaterOnly) continue;
     }
     if (t.lightRadius > 0) spawnLight(org, t, time, key);
-    if (t.invisible) continue;
+    if (t.decal) {
+      spawnDecal(org, dir, t, time);
+      continue;
+    }
+    if (t.beam && r_part_beams.value <= 0) continue;
     const count = t.countExtra +
       frametime * (t.count + t.countRand * Math.random()) + (owed[i] ?? 0);
     setFrame(dir, dirLength);
@@ -739,6 +1053,10 @@ export function PScript_Emit(
     let n = 0;
     for (; n < count && p.count < MAX_SCRIPT_PARTICLES; n++) {
       spawnOne(org, dirLength, t, t.colorIndex, time);
+      if (t.beam) {
+        p.beamS[p.count - 1] = n;
+        if (n > 0) linkBeam(p.count - 2, p.count - 1);
+      }
     }
     owed[i] = Math.min(0, count - n);
   }
@@ -769,11 +1087,20 @@ export function PScript_Trail(
   if (head === null) return false;
   // paused: no trail at all
   if (frametime <= 0) return true;
-  let owed = trails.get(key);
-  if (owed === undefined) {
-    owed = [];
-    trails.set(key, owed);
+  let state = trails.get(key);
+  if (state === undefined) {
+    state = { owed: [], tail: [], dist: [], at: time };
+    trails.set(key, state);
   }
+  // a key not drawn last frame may be another entity's by now: its beam starts
+  // afresh. QSS joins it to the old one's end, across the map.
+  if (time - state.at > frametime + 0.001) {
+    for (let i = 0; i < state.tail.length; i++) setTail(state, i, -1);
+    state.dist.length = 0;
+  }
+  state.at = time;
+  const owed = state.owed;
+  const p = particles;
   for (let j = 0; j < 3; j++) _trailDir[j] = end[j] - start[j];
   const length = Math.hypot(_trailDir[0], _trailDir[1], _trailDir[2]);
   if (length > 0) {
@@ -794,7 +1121,7 @@ export function PScript_Trail(
       if (wet ? t.notUnderwater : t.underwaterOnly) continue;
     }
     if (t.lightRadius > 0) spawnLight(start, t, time, lightKey);
-    if (t.invisible) continue;
+    if (t.decal || (t.beam && r_part_beams.value <= 0)) continue;
 
     let count = 0;
     let step = 0;
@@ -810,6 +1137,9 @@ export function PScript_Trail(
       owed[i] = due - count;
       if (count > 0) step = length / count;
     }
+    // a type that lives one frame has nothing to join on to
+    let tail = t.die > 0 ? state.tail[i] ?? -1 : -1;
+    const dist = state.dist[i] ?? 0;
     for (let k = 0; k < count; k++) {
       if (particles.count >= MAX_SCRIPT_PARTICLES) break;
       for (let j = 0; j < 3; j++) {
@@ -817,6 +1147,16 @@ export function PScript_Trail(
       }
       // a trail's veladd is against its direction
       spawnOne(_trailOrg, -1, t, t.colorIndex, time);
+      if (!t.beam) continue;
+      const n = p.count - 1;
+      p.beamDir.set(_trailDir, n * 3);
+      p.beamS[n] = dist + step * (k + 1);
+      if (tail >= 0) linkBeam(tail, n);
+      tail = n;
+    }
+    if (t.beam) {
+      state.dist[i] = dist + step * count;
+      setTail(state, i, t.die > 0 ? tail : -1);
     }
   }
   return true;
@@ -876,6 +1216,12 @@ export function PScript_RunParticleWeather(
 function remove(n: number): void {
   const p = particles;
   const last = --p.count;
+  // a beam breaks where a particle dies
+  const before = p.beamPrev[n], after = p.beamNext[n];
+  if (before >= 0) p.beamNext[before] = -1;
+  if (after >= 0) p.beamPrev[after] = -1;
+  const ended = tailOf[n];
+  if (ended !== null) ended.tail[tailSlot[n]] = -1;
   if (n !== last) {
     const o = n * 3, lo = last * 3;
     for (let j = 0; j < 3; j++) {
@@ -890,7 +1236,17 @@ function remove(n: number): void {
     p.spin[n] = p.spin[last];
     p.tex[n] = p.tex[last];
     p.type[n] = p.type[last];
+    p.beamNext[n] = p.beamPrev[n] = -1;
+    if (p.beamNext[last] >= 0) linkBeam(n, p.beamNext[last]);
+    if (p.beamPrev[last] >= 0) linkBeam(p.beamPrev[last], n);
+    for (let j = 0; j < 3; j++) p.beamDir[o + j] = p.beamDir[lo + j];
+    p.beamS[n] = p.beamS[last];
+    tailOf[n] = tailOf[last];
+    tailSlot[n] = tailSlot[last];
+    const moved = tailOf[n];
+    if (moved !== null) moved.tail[tailSlot[n]] = n;
   }
+  tailOf[last] = null;
   p.type[last] = null;
 }
 
@@ -921,6 +1277,8 @@ function gatherBrushes(world: model_t): void {
 
 const _relStart = new Float32Array(3);
 const _relEnd = new Float32Array(3);
+/** The brush entity of the nearest hit, or null for the world */
+let hitEntity: Entity | null = null;
 /** Where the nearest hit of the last traceBrushes was */
 const _hit = new Float32Array(3);
 
@@ -975,9 +1333,15 @@ function nearBrush(ent: Entity): boolean {
 function traceBrushes(world: model_t): boolean {
   if (brushCount < 0) gatherBrushes(world);
   let frac = traceModel(world, vec3Origin, 1);
+  hitEntity = null;
   for (let i = 0; i < brushCount; i++) {
     const ent = brushes[i];
-    if (nearBrush(ent)) frac = traceModel(ent.model!, ent.origin, frac);
+    if (!nearBrush(ent)) continue;
+    const nearer = traceModel(ent.model!, ent.origin, frac);
+    if (nearer < frac) {
+      frac = nearer;
+      hitEntity = ent;
+    }
   }
   return frac < 1;
 }
@@ -994,6 +1358,7 @@ export function PScript_UpdateParticles(
 ): void {
   const p = particles;
   if (frametime <= 0) return;
+  PScript_UpdateDecals(frametime, time);
 
   brushCount = -1;
   flurryTime -= frametime;
@@ -1021,8 +1386,13 @@ export function PScript_UpdateParticles(
       p.vel[o] += crandom() * t.flurry;
       p.vel[o + 1] += crandom() * t.flurry;
     }
-    p.rgba[n * 4 + 3] += t.alphaChange * frametime;
-    p.scale[n] += t.scaleDelta * frametime;
+    // C divides by die; a type that lives one frame keeps its spawn colour
+    if (t.rampMode !== "none" && t.die > 0) {
+      applyRamp(t, p.die[n] - time, frametime, p.rgba, n * 4, p.scale, n);
+    } else {
+      p.rgba[n * 4 + 3] += t.alphaChange * frametime;
+      p.scale[n] += t.scaleDelta * frametime;
+    }
     p.angle[n] += p.spin[n] * frametime;
 
     if (world === null) continue;
@@ -1045,7 +1415,15 @@ export function PScript_UpdateParticles(
     }
     if (!traceBrushes(world)) continue;
 
-    if (t.clipBounce < 0) {
+    if (t.splat) {
+      // as QSS, about where the particle got to, which may be past the surface
+      // by more than the mark reaches; and a little bigger, "for some reason"
+      const size = p.scale[n] * (1.5 + Math.random() * 0.5) * 0.5;
+      for (let j = 0; j < 3; j++) _decalOrg[j] = p.org[o + j];
+      _decalDir.set(_normal);
+      cutMark(t, world, hitEntity, size, time, false);
+      remove(n);
+    } else if (t.clipBounce < 0) {
       remove(n);
     } else if (t.clipType === t.key) {
       const into = (p.vel[o] * _normal[0] + p.vel[o + 1] * _normal[1] +
@@ -1064,8 +1442,10 @@ export function PScript_UpdateParticles(
       }
       remove(n);
       if (splash !== undefined && splash.count > 0) {
+        // the effect's own traces would overwrite _hit
+        _splash.set(_hit);
         runEffect(
-          _hit,
+          _splash,
           _dir,
           t.clipCount / splash.count,
           splash,

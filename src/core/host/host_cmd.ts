@@ -59,20 +59,20 @@ import {
   VERSION,
 } from "../common/engine_defs.ts";
 import {
+  type Edict,
   EDICT_NUM,
-  type edict_t,
   EDICT_TO_PROG,
   NUM_FOR_EDICT,
-  PR_GetString,
+  prGetString,
 } from "../progs/progs.ts";
-import { PR_ExecuteProgram } from "../progs/pr_exec.ts";
+import { prExecuteProgram } from "../progs/pr_exec.ts";
 import { PR_ParmKey } from "../server/progdefs.ts";
 import {
-  ED_NewString,
-  ED_ParseEdictFromParser,
-  ED_ParseGlobalsFromParser,
-  ED_Write,
-  ED_WriteGlobals,
+  edNewString,
+  edParseEdictFromParser,
+  edParseGlobalsFromParser,
+  edWrite,
+  edWriteGlobals,
   nomonsters,
 } from "../progs/pr_edict.ts";
 import {
@@ -153,7 +153,7 @@ import {
   type LocalServerLink,
   localServerLink,
 } from "./local_server.ts";
-import { PR_GlobalStruct, qcvm } from "../progs/progs_state.ts";
+import { prGlobalStruct, qcvm } from "../progs/progs_state.ts";
 import { cmdState } from "../console/cmd_state.ts";
 import { sprintf } from "../console/sprintf.ts";
 import { keyState } from "../keys/key_state.ts";
@@ -280,7 +280,7 @@ export function Host_ClientIsGuest(client: client_t): boolean {
 export function Host_CheatAllowed(): boolean {
   const host_client = Host_CommandClient();
   if (
-    PR_GlobalStruct().deathmatch !== 0 &&
+    prGlobalStruct().deathmatch !== 0 &&
     host_client.privileged === false
   ) {
     return false; // id's C refuses silently
@@ -1214,7 +1214,7 @@ function Host_Name_f() {
 
   // Set the netname on the edict
   if (host_client.edict != null) {
-    host_client.edict.v.netname = ED_NewString(newName);
+    host_client.edict.v.netname = edNewString(newName);
   }
 
   // Send notification to all clients
@@ -1256,12 +1256,12 @@ function Host_Pause_f() {
     if (sv.paused) {
       SV_BroadcastPrintf(
         "%s paused the game\n",
-        PR_GetString(host_state.sv_player!.v.netname),
+        prGetString(host_state.sv_player!.v.netname),
       );
     } else {
       SV_BroadcastPrintf(
         "%s unpaused the game\n",
-        PR_GetString(host_state.sv_player!.v.netname),
+        prGetString(host_state.sv_player!.v.netname),
       );
     }
 
@@ -1502,9 +1502,9 @@ function Host_Kill_f() {
     return;
   }
 
-  PR_GlobalStruct().time = sv.time;
-  PR_GlobalStruct().self = EDICT_TO_PROG(host_state.sv_player!);
-  PR_ExecuteProgram(PR_GlobalStruct().ClientKill);
+  prGlobalStruct().time = sv.time;
+  prGlobalStruct().self = EDICT_TO_PROG(host_state.sv_player!);
+  prExecuteProgram(prGlobalStruct().ClientKill);
 }
 
 function Host_God_f() {
@@ -1747,7 +1747,7 @@ function Host_Kick_f() {
       return;
     }
   } else if (
-    PR_GlobalStruct().deathmatch !== 0 &&
+    prGlobalStruct().deathmatch !== 0 &&
     Host_CommandClient().privileged === false
   ) {
     return;
@@ -2005,11 +2005,11 @@ function Host_WriteSave(name: string): boolean {
   }
 
   // write globals
-  ED_WriteGlobals(lines);
+  edWriteGlobals(lines);
 
   // write all edicts
   for (let i = 0; i < sv.num_edicts; i++) {
-    ED_Write(lines, EDICT_NUM(i));
+    edWrite(lines, EDICT_NUM(i));
   }
 
   SV_SaveParticlePrecaches(lines);
@@ -2299,12 +2299,12 @@ function Host_Loadgame_f() {
 
     if (entnum === -1) {
       // parse the global vars
-      ED_ParseGlobalsFromParser(parser);
+      edParseGlobalsFromParser(parser);
     } else {
       // parse an edict
       const ent = EDICT_NUM(entnum);
       ent.free = false;
-      ED_ParseEdictFromParser(parser, ent);
+      edParseEdictFromParser(parser, ent);
 
       // link it into the bsp tree
       if (ent.free === false) {
@@ -2403,7 +2403,7 @@ export function Host_Version_f() {
 export function FindViewthing() {
   for (let i = 0; i < sv.num_edicts; i++) {
     const e = EDICT_NUM(i);
-    if (PR_GetString(e.v.classname) === "viewthing") {
+    if (prGetString(e.v.classname) === "viewthing") {
       return e;
     }
   }
@@ -2446,7 +2446,7 @@ export function Host_Viewframe_f() {
 
 // cl.model_precache[e.v.modelindex]; null with no client, which the
 // commands below dereference as C dereferences the empty slot
-function Host_ViewthingModel(e: edict_t): model_t | null {
+function Host_ViewthingModel(e: Edict): model_t | null {
   const clhost = client_host_state.host;
   return clhost !== null ?
     clhost.cl.model_precache[Math.trunc(e.v.modelindex)] :
@@ -2563,18 +2563,18 @@ function Host_Spawn_f() {
     const team = (host_client.colors & 15) + 1;
     ent.v.colormap = colormap;
     ent.v.team = team;
-    ent.v.netname = ED_NewString(host_client.name);
+    ent.v.netname = edNewString(host_client.name);
 
     // copy spawn parms out of the client_t
-    if (qcvm.pr_global_struct) {
+    if (qcvm.prGlobalStruct) {
       for (let i = 0; i < NUM_SPAWN_PARMS; i++) {
-        qcvm.pr_global_struct[PR_ParmKey(i)] = host_client.spawn_parms[i];
+        qcvm.prGlobalStruct[PR_ParmKey(i)] = host_client.spawn_parms[i];
       }
 
       // call the spawn function
-      qcvm.pr_global_struct.time = sv.time;
-      qcvm.pr_global_struct.self = EDICT_TO_PROG(host_state.sv_player!);
-      PR_ExecuteProgram(qcvm.pr_global_struct.ClientConnect);
+      qcvm.prGlobalStruct.time = sv.time;
+      qcvm.prGlobalStruct.self = EDICT_TO_PROG(host_state.sv_player!);
+      prExecuteProgram(qcvm.prGlobalStruct.ClientConnect);
 
       if (
         (Sys_FloatTime() -
@@ -2584,7 +2584,7 @@ function Host_Spawn_f() {
         Sys_Printf("%s entered the game\n", host_client.name);
       }
 
-      PR_ExecuteProgram(qcvm.pr_global_struct.PutClientInServer);
+      prExecuteProgram(qcvm.prGlobalStruct.PutClientInServer);
     }
   }
 
@@ -2620,28 +2620,28 @@ function Host_Spawn_f() {
   msgWriteByte(host_client.message, STAT_TOTALSECRETS);
   msgWriteLong(
     host_client.message,
-    qcvm.pr_global_struct ? qcvm.pr_global_struct.total_secrets : 0,
+    qcvm.prGlobalStruct ? qcvm.prGlobalStruct.total_secrets : 0,
   );
 
   msgWriteByte(host_client.message, svc_updatestat);
   msgWriteByte(host_client.message, STAT_TOTALMONSTERS);
   msgWriteLong(
     host_client.message,
-    qcvm.pr_global_struct ? qcvm.pr_global_struct.total_monsters : 0,
+    qcvm.prGlobalStruct ? qcvm.prGlobalStruct.total_monsters : 0,
   );
 
   msgWriteByte(host_client.message, svc_updatestat);
   msgWriteByte(host_client.message, STAT_SECRETS);
   msgWriteLong(
     host_client.message,
-    qcvm.pr_global_struct ? qcvm.pr_global_struct.found_secrets : 0,
+    qcvm.prGlobalStruct ? qcvm.prGlobalStruct.found_secrets : 0,
   );
 
   msgWriteByte(host_client.message, svc_updatestat);
   msgWriteByte(host_client.message, STAT_MONSTERS);
   msgWriteLong(
     host_client.message,
-    qcvm.pr_global_struct ? qcvm.pr_global_struct.killed_monsters : 0,
+    qcvm.prGlobalStruct ? qcvm.prGlobalStruct.killed_monsters : 0,
   );
 
   // send a fixangle

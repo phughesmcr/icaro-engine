@@ -320,7 +320,8 @@ export class NetChannel_Sequencer {
 
   /**
    * Strips the 9-byte sequencing header, updates socket sequence/ack state,
-   * and drops stale or reordered packets. Returns the Quake payload or null.
+   * and drops stale, reordered or headerless packets. Returns the Quake
+   * payload or null.
    */
   parseIncoming(
     sock: SequencedSocket,
@@ -331,7 +332,7 @@ export class NetChannel_Sequencer {
     if (
       packet.length < WT_PACKET_HEADER_BYTES || packet[0] !== WT_PACKET_MAGIC
     ) {
-      return packet;
+      return null;
     }
 
     const view = new DataView(
@@ -445,20 +446,12 @@ export class NetChannel_Sequencer {
 
   /**
    * Allocates an owned sequenced packet (used by async stream/datagram writers).
-   * When forceHeader is false and the peer has never sent a sequenced header,
-   * returns a legacy headerless copy.
    */
   buildPacket(
     sock: SequencedSocket,
     payload: Uint8Array,
     length: number,
-    forceHeader = false,
   ): Uint8Array {
-    if (!forceHeader && !this.peerSequenced) {
-      const legacy = new Uint8Array(length);
-      legacy.set(payload.subarray(0, length), 0);
-      return legacy;
-    }
     const packet = new Uint8Array(WT_PACKET_HEADER_BYTES + length);
     const view = new DataView(
       packet.buffer,

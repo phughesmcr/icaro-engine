@@ -46,6 +46,10 @@ export interface TabCompleterSources {
   listFiles: (dir: string, ext: string, minsize: number) => string[];
   /** Prints tab-completion match listings without triggering a screen redraw. */
   safePrintf: (fmt: string, ...args: unknown[]) => void;
+  /** Characters in a console line (`con_linewidth`). */
+  lineWidth: () => number;
+  /** The `con_maxcols` value. */
+  maxCols: () => number;
   /** Key/edit-line state read and updated during tab completion. */
   keyState: KeyState;
   /** Console edit-line ring buffer (`keyLines`). */
@@ -56,6 +60,8 @@ export interface TabCompleterSources {
 
 const EMPTY_LIST: readonly never[] = [];
 const NOOP_PRINTF = (): void => {};
+// a completer without a console: Con_Init's 320 pixels
+const DEFAULT_LINE_WIDTH = 38;
 
 function matchesPrefixLower(str: string, partialLower: string): boolean {
   const len = partialLower.length;
@@ -121,6 +127,8 @@ export class TabCompleter {
       aliases: sources?.aliases ?? (() => EMPTY_LIST),
       listFiles: sources?.listFiles ?? (() => []),
       safePrintf: sources?.safePrintf ?? NOOP_PRINTF,
+      lineWidth: sources?.lineWidth ?? (() => DEFAULT_LINE_WIDTH),
+      maxCols: sources?.maxCols ?? (() => 0),
       keyState: sources?.keyState ?? createKeyState(),
       keyLines: sources?.keyLines ?? getDefaultTables().keyLines,
       keyBindings: sources?.keyBindings ?? getDefaultTables().keybindings,
@@ -370,13 +378,37 @@ export class TabCompleter {
     }
   }
 
+  /**
+   * Prints the matches in columns, a single one under six matches.
+   * @see Ironwail Quake/console.c Con_PrintTabList
+   */
   #printList(): void {
     const safePrintf = this.#sources.safePrintf;
+    const matches = this.tablist.map((t) =>
+      t.type !== null ? `${t.name} (${t.type})` : t.name
+    );
+    let longest = 0;
+    for (const match of matches) longest = Math.max(longest, match.length);
+
+    // indented, at least 8 wide, rounded up to a multiple of 4
+    const width = (Math.max(longest + 3, 8) + 3) & ~3;
+    let cols = Math.trunc(
+      Math.max(this.#sources.lineWidth(), width) / width,
+    );
+    const maxCols = this.#sources.maxCols();
+    if (maxCols >= 1) cols = Math.min(cols, Math.trunc(maxCols));
+    if (matches.length < 6) cols = 1;
+
     safePrintf("\n");
-    for (let i = 0; i < this.tablist.length; i++) {
-      const t = this.tablist[i];
-      const suffix = t.type !== null ? ` (${t.type})` : "";
-      safePrintf(`   ${t.name}${suffix}\n`);
+    // a row per call: the same text as Ironwail's cell by cell
+    let row = "";
+    for (let i = 0; i < matches.length; i++) {
+      if ((i + 1) % cols === 0 || i === matches.length - 1) {
+        safePrintf("%s\n", `${row}   ${matches[i]}`);
+        row = "";
+      } else {
+        row += `   ${matches[i].padEnd(width - 3)}`;
+      }
     }
     safePrintf("\n");
   }
