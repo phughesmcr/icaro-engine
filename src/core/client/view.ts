@@ -83,7 +83,9 @@ import { cl_rollangle, cl_rollspeed, V_CalcRoll } from "../common/v_roll.ts";
 import { host_state, host_timing } from "../host/host_state.ts";
 export { cl_rollangle, cl_rollspeed, V_CalcRoll };
 
-const cl_bob = new cvar_t("cl_bob", "0.02", false, false, URL_SAFE);
+// Ironwail view.c and gl_screen.c archive cl_bob, the gl_cshiftpercent cvars,
+// cl_rollangle and fov; id and QuakeSpasm do not
+const cl_bob = new cvar_t("cl_bob", "0.02", true, false, URL_SAFE);
 const cl_bobcycle = new cvar_t("cl_bobcycle", "0.6", false, false, URL_SAFE);
 const cl_bobup = new cvar_t("cl_bobup", "0.5", false, false, URL_SAFE);
 
@@ -107,7 +109,7 @@ export const cl_crossy = new cvar_t("cl_crossy", "0", false);
 const gl_cshiftpercent = new cvar_t(
   "gl_cshiftpercent",
   "100",
-  false,
+  true,
   false,
   URL_SAFE,
 );
@@ -115,28 +117,28 @@ const gl_cshiftpercent = new cvar_t(
 const gl_cshiftpercent_contents = new cvar_t(
   "gl_cshiftpercent_contents",
   "100",
-  false,
+  true,
   false,
   URL_SAFE,
 );
 const gl_cshiftpercent_damage = new cvar_t(
   "gl_cshiftpercent_damage",
   "100",
-  false,
+  true,
   false,
   URL_SAFE,
 );
 const gl_cshiftpercent_bonus = new cvar_t(
   "gl_cshiftpercent_bonus",
   "100",
-  false,
+  true,
   false,
   URL_SAFE,
 );
 const gl_cshiftpercent_powerup = new cvar_t(
   "gl_cshiftpercent_powerup",
   "100",
-  false,
+  true,
   false,
   URL_SAFE,
 );
