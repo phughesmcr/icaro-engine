@@ -404,14 +404,9 @@ QW's 255 doesn't apply.
 
 ## Differences that need no change
 
-- `MSG_ReadString` stops at byte 0xFF (`src/core/common/msg.ts:154`) under
-  every protocol, as id's signed `MSG_ReadChar` does; QuakeSpasm, Ironwail and
-  FTEQW read through it, and `tests/core/common/common_test.js` pins id's behaviour. A
-  remote client can't use it against other clients: the server's strings never
-  hold a 0xFF byte, and `Host_Name_f` keeps only printable ASCII. Against a
-  QuakeSpasm or FTEQW server that sends 0xFF in text, an Icaro client would end
-  the string early and parse the rest as svc commands. Following QuakeSpasm
-  under 666 and 999 would close that.
+- **Superseded (#810)** (fidelity-2026-12 B3): `MSG_ReadString` stopped at
+  byte 0xFF, as id's signed `MSG_ReadChar` does. It now reads it as a
+  character on every protocol, as QuakeSpasm and Ironwail do.
 - Clipnode children aren't checked for range or cycles
   (`src/core/model/bsp_tree.ts:548-566`); a cyclic hull hangs the hull walks.
   id, QuakeSpasm, Ironwail and FTEQW are the same.
