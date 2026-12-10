@@ -369,6 +369,9 @@ export class Entity {
    * @see Quakespasm-Spiked Quake/quakedef.h entity_state_t.emiteffectnum
    */
   emiteffectnum = 0;
+
+  /** A static entity its model's `r_effect` stands in for: not drawn */
+  replacedByEffect = false;
   /** Last frame in which this entity appeared in an active leaf. */
   visframe = 0;
 

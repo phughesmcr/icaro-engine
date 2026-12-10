@@ -772,7 +772,7 @@ server still hosts 16.
 
 Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 
-#### N15. Point particles and scripted effects **Partly fixed (#878, #884, #886, #887, #889, #892, #893, #909)**: beams, decals and sky-surface rain are not drawn
+#### N15. Point particles and scripted effects **Partly fixed (#878, #884, #886, #887, #889, #892, #893, #909, #912)**: beams, decals and sky-surface rain are not drawn
 
 - **Area:** QuakeC, Client and Renderer. **Kind:** extension. Merges the
   QuakeC (`FTE_SV_POINTPARTICLES`, `DP_ENT_TRAILEFFECTNUM`) and renderer
@@ -821,6 +821,10 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 - **Part 7 (#893):** `svc_particle` drawn by a config's `pe_*` effects, and particles
   clip against brush entities. Not ported: ramps, beams, decals and stains,
   rain from sky surfaces and `r_effect`/`r_trail` model assignments.
+- **Part 8 (#909):** particle ramps (`rampmode`, `ramp`, `rampindex`,
+  `rampindexlist`) and `scaledelta`.
+- **Part 9 (#912):** `r_effect` and `r_trail` in a particle config give models
+  effects, an emit that can replace the model among them.
 
 #### N16. Rain and snow (`DP_TE_PARTICLERAIN`, `DP_TE_PARTICLESNOW`) **Fixed (#878, #892)**
 
