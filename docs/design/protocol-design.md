@@ -739,7 +739,7 @@ the PR can't play together, and a demo recorded before it may stop playing.
      - `src/core/server/sv_user.ts` (its copy of the `clc_*` constants, lines
        99-105, and the `clc_delta` case at 613);
      - `src/core/client/cl_input.ts` (`clc_delta`);
-     - `src/core/net/net.ts` (`WT_PROTOCOL_VERSION`).
+     - `src/platform/net/net_framing.ts` (`WT_PROTOCOL_VERSION`).
    - Tests that build or read these messages:
      - `tests/games/shared/protocol_icaro_test.js`
      - `tests/core/server/sv_signon_test.js`
