@@ -155,8 +155,8 @@ Built (**Done (#896)**), and the default since #898 (`host_serverworker 1`;
 `server-worker.md`),
 with differences: the Worker runs the room on the dedicated room's clock at
 `host_netinterval` (72 Hz), the page relays the joiners' data channels to it
-rather than transferring them, and the host's client lerps without
-prediction. A host tab in the background no longer slows the room.
+rather than transferring them, and the host's client predicts as a joiner
+does. A host tab in the background no longer slows the room.
 
 - `RTCDataChannel` is transferable in Chrome 130 and Firefox 144. WebKit fixed
   it in 2021, but the Safari release isn't named [docs]
