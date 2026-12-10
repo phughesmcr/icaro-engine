@@ -675,6 +675,7 @@ Deno.test("SV_WritePlayersToClient leaves room for packet entities", () => {
         spawned: true,
         edict: ent,
         localtime: 0,
+        move_age: 0, // moves not run as they arrive: sent where it is
         lastcmd: {
           forwardmove: 400,
           sidemove: 350,
