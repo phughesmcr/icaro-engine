@@ -297,7 +297,7 @@ status above for its limits.
   (`src/platform/browser/net_webrtc.js:85-106`). Game datagrams capped:
   unreliable 1200 bytes, reliable `NET_MAXMESSAGE`, buffer caps 16 KB and 256
   KB. These look sound. **Done (#601)**: both message parsers are fuzzed
-  (`tests/sv_user_test.js`, `tests/cl_parse_test.js`). Open: the client's two
+  (`tests/core/server/sv_user_test.js`, `tests/core/client/cl_parse_test.js`). Open: the client's two
   `TypeError`s (Phase 9 step 9.16). The lobby and RTC framing limits are still
   not fuzzed.
 - A joiner can send a QuakeC-visible `clc_stringcmd` of any length up to the
@@ -443,7 +443,7 @@ One namespace, no free-form command string:
    the length of each value (64).
 4. Joining links (`?room=`) may carry `cfg.` for the friend's preferences only;
    the link-sharing UI should not add them automatically.
-5. Tests in `tests/url_config_test.js`: every unsafe name rejected, clamping,
+5. Tests in `tests/platform/browser/url_config_test.js`: every unsafe name rejected, clamping,
    injection strings (`;quit`, newline, quotes), unknown cvars, `bind` of
    non-allowed commands, and the "saved config untouched" property.
 

@@ -1470,11 +1470,11 @@ in `gl_fog.js`:
 `R_Efrag_SetExternals` (1) and `Mod_SetRendererHooks(null)` in `net_bench.js`.
 Also these, which reach state the port replaces:
 
-- `tests/gl_rmain_test.js:6` and `:25` import `r_scene` and check that
+- `tests/render/gl_rmain_test.js:6` and `:25` import `r_scene` and check that
   `r_scene.chase_active` is the registered `chase_active` cvar. When
   `drawviewmodel` replaces the hook, 2D rewrites the test to check the frame bit
   under chase cam.
-- `tests/lq_style_cvars_test.js:349` calls `r_scene.getSvPlayer()` after
+- `tests/render/lq_style_cvars_test.js:349` calls `r_scene.getSvPlayer()` after
   `SV_SetPlayer`. When the debug hooks become a `DebugServerView`, the test
   reads the view's player instead.
 - `tools/bench/build_bench.js:161`, `world_bench.js:81` and `net_bench.js:362`
@@ -1482,7 +1482,7 @@ Also these, which reach state the port replaces:
   keep working unchanged; if 2D copies instead, they need `session.newMap`, and
   their checksums must not change either way.
 
-- `tests/external_textures_test.js:11` and `gl_model_test.js` import
+- `tests/core/draw/external_textures_test.js:11` and `gl_model_test.js` import
   `gl_model_upload.js`, whose import today registers the uploader
   (`gl_model_upload.js:527`). When 2D removes that (2.2), a test that needs draw
   data registers the uploader itself with `Mod_RegisterUploader`.

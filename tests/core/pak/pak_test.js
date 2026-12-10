@@ -1,0 +1,1416 @@
+// pak.ts: game dirs and loose files, lazy paks, .lit rejection and pak
+// order.
+import { assertEqual, assertThrows } from "../../support/assert.js";
+import {
+  COM_AddGameDirectory,
+  COM_AddPack,
+  COM_AddPakSequence,
+  COM_AddVirtualFile,
+  COM_EnsureFile,
+  COM_FileExists,
+  COM_FindFile,
+  COM_LoadFileAsString,
+  COM_LoadPackFile,
+  COM_PakEntryIsDeferred,
+  COM_SetLazyPakSize,
+  COM_SetLooseFileBasePath,
+  COM_SetLooseFileBasePaths,
+  COM_SetUserFiles,
+  defaultPakFs,
+} from "../../../src/core/pak/pak.ts";
+import {
+  BASE_PATH_ID,
+  decodeLatin1,
+  GAME_MODULE_FILE,
+  loadPackFile,
+  PakError,
+  pakValidationMessage,
+  validatePack,
+} from "../../../src/core/pak/pak_format.ts";
+import {
+  COM_LAZY_PAK_SIZE,
+  createBlobReader,
+  createFileReader,
+  createRangeReader,
+  openBlobPak,
+} from "../../../src/core/pak/pak_readers.ts";
+import { PakFileSystem } from "../../../src/core/pak/pak_fs.ts";
+import { com_args_state } from "../../../src/core/common/com_args_state.ts";
+import {
+  COM_Init,
+  COM_InitArgv,
+  COM_SetContent,
+} from "../../../src/core/common/common.ts";
+import { quakeContent } from "../../../src/games/quake/content.ts";
+import { CRC_Init, CRC_ProcessByte } from "../../../src/core/common/crc.ts";
+import "../../../src/core/server/sv_phys.ts";
+import "../../../src/core/host/host.ts";
+import { GD_PAK_PATH } from "../../../gamedata/game_data.ts";
+
+COM_SetContent(quakeContent);
+
+// A game directory's loose progs.dat and csprogs.dat take common.c's place in
+// the search path: its paks, then the loose file, then the directory below.
+// The directories are built in a temp directory: no pak may be tracked.
+// A pack of files, a map of name to text
+function makePak(files) {
+  const enc = new TextEncoder();
+  const entries = Object.entries(files).map((
+    [name, text],
+  ) => [name, enc.encode(text)]);
+  const dirofs = entries.reduce((size, [, data]) => size + data.length, 12);
+  const out = new Uint8Array(dirofs + entries.length * 64);
+  const view = new DataView(out.buffer);
+  out.set(enc.encode("PACK"), 0);
+  view.setInt32(4, dirofs, true);
+  view.setInt32(8, entries.length * 64, true);
+  let pos = 12;
+  entries.forEach(([name, data], i) => {
+    const entry = dirofs + i * 64;
+    out.set(data, pos);
+    out.set(enc.encode(name), entry);
+    view.setInt32(entry + 56, pos, true);
+    view.setInt32(entry + 60, data.length, true);
+    pos += data.length;
+  });
+  return out;
+}
+
+const tmp = await Deno.makeTempDir({ prefix: "pak_gamedir_loose_" });
+globalThis.addEventListener("unload", () => {
+  Deno.removeSync(tmp, { recursive: true });
+});
+
+/** Writes <tmp>/<name>/pak0.pak holding packed, and the loose files beside it */
+async function gameDir(name, packed, loose = {}) {
+  const dir = tmp + "/" + name;
+  await Deno.mkdir(dir);
+  await Deno.writeFile(dir + "/pak0.pak", makePak(packed));
+  for (const [file, text] of Object.entries(loose)) {
+    await Deno.writeTextFile(dir + "/" + file, text);
+  }
+  return dir;
+}
+
+/** The search path's progs.dat and csprogs.dat, as text */
+function progs() {
+  return [
+    COM_LoadFileAsString("progs.dat"),
+    COM_LoadFileAsString("csprogs.dat"),
+  ].join(", ");
+}
+
+// Test paks are not the original pak0
+const wasModified = com_args_state.com_modified;
+
+// The search path only grows, so the tests run in order
+
+Deno.test("loose progs: a directory's paks beat its own loose file", async () => {
+  const id1 = await gameDir("id1", { "progs.dat": "id1 pak" }, {
+    "progs.dat": "id1 loose",
+    "other.dat": "id1 other",
+  });
+  await COM_AddPakSequence(id1 + "/pak0.pak");
+  assertEqual(progs(), "id1 pak, ", "id1");
+});
+
+Deno.test("loose progs: a mod's loose files beat the paks below", async () => {
+  const mod = await gameDir("mod", { "a.txt": "mod" }, {
+    "progs.dat": "mod loose",
+    "csprogs.dat": "mod hud",
+  });
+  await COM_AddGameDirectory(mod);
+  assertEqual(progs(), "mod loose, mod hud", "mod");
+  assertEqual(
+    COM_FileExists("progs.dat"),
+    COM_FileExists("a.txt"),
+    "the loose file has its directory's path_id",
+  );
+  // a loose file of any other name still comes after every pak
+  COM_AddVirtualFile("a.txt", new TextEncoder().encode("loose"));
+  assertEqual(COM_LoadFileAsString("a.txt"), "mod", "other names unchanged");
+});
+
+Deno.test("loose progs: a higher directory's pak beats a lower loose file", async () => {
+  const upper = await gameDir("upper", { "progs.dat": "upper pak" }, {
+    "progs.dat": "upper loose",
+  });
+  await COM_AddGameDirectory(upper);
+  assertEqual(progs(), "upper pak, mod hud", "upper");
+});
+
+Deno.test("loose progs: a web server's page for a missing file is no file", async () => {
+  const soft = await gameDir("soft", { "b.txt": "soft" }, {
+    "progs.dat": "<!doctype html>",
+    "csprogs.dat": "<!doctype html>",
+  });
+  await COM_AddGameDirectory(soft);
+  assertEqual(progs(), "upper pak, mod hud", "soft 404");
+});
+
+Deno.test("loose progs: the player's stored file is read first", async () => {
+  const stored = await gameDir("stored", { "c.txt": "stored" });
+  COM_SetUserFiles(
+    new Map([[
+      (stored + "/csprogs.dat").toLowerCase(),
+      new Blob(["stored hud"]),
+    ]]),
+  );
+  try {
+    await COM_AddGameDirectory(stored);
+    assertEqual(progs(), "upper pak, stored hud", "stored");
+  } finally {
+    COM_SetUserFiles(new Map());
+    com_args_state.com_modified = wasModified; // the last loose progs test
+  }
+});
+
+// Lazily opened paks: COM_FetchPak reads only the directory of a pak bigger
+// than com_lazypaksize, then reads entries from disk (Deno) or with HTTP
+// Range requests (browser).
+const MAP_SIZE = 40000;
+
+// over the 32k that keeps b_*.bsp item models eager
+
+// A pack of entries [ name, Uint8Array ]: header, bodies, then the directory
+function makePakLazy(entries) {
+  let dirofs = 12;
+  for (const [, body] of entries) dirofs += body.length;
+  const bytes = new Uint8Array(dirofs + 64 * entries.length);
+  const view = new DataView(bytes.buffer);
+  bytes.set([0x50, 0x41, 0x43, 0x4B], 0); // 'PACK'
+  view.setInt32(4, dirofs, true);
+  view.setInt32(8, 64 * entries.length, true);
+  let pos = 12;
+  entries.forEach(([name, body], i) => {
+    bytes.set(body, pos);
+    const e = dirofs + i * 64;
+    bytes.set(new TextEncoder().encode(name), e);
+    view.setInt32(e + 56, pos, true);
+    view.setInt32(e + 60, body.length, true);
+    pos += body.length;
+  });
+  return bytes;
+}
+
+function testEntries(prefix) {
+  const map = new Uint8Array(MAP_SIZE).fill(7);
+  return [
+    [prefix + "/progs.dat", new TextEncoder().encode("progs")],
+    ["maps/" + prefix + ".bsp", map],
+    ["maps/b_" + prefix + ".bsp", new TextEncoder().encode("item")],
+    [prefix + "/sound/a.wav", new TextEncoder().encode("wav")],
+  ];
+}
+
+function text(name) {
+  const file = COM_FindFile(name);
+  return file === null ? null : new TextDecoder().decode(file.data);
+}
+
+// Stub fetch serving files by URL; honourRange false acts like
+// python3 -m http.server, which ignores Range.
+function stubFetch(files, honourRange, log) {
+  return (url, init) => {
+    const body = files.get(url);
+    const range = init !== undefined && init.headers !== undefined ?
+      init.headers.Range :
+      undefined;
+    log.push(range === undefined ? "GET" : range);
+    if (body === undefined) {
+      return Promise.resolve(new Response("missing", { status: 404 }));
+    }
+    if (range === undefined || !honourRange) {
+      return Promise.resolve(
+        new Response(body, {
+          status: 200,
+          headers: { "content-length": String(body.length) },
+        }),
+      );
+    }
+    const m = /^bytes=(\d+)-(\d+)$/.exec(range);
+    const start = parseInt(m[1], 10);
+    const end = Math.min(parseInt(m[2], 10), body.length - 1);
+    return Promise.resolve(
+      new Response(body.slice(start, end + 1), {
+        status: 206,
+        headers: { "content-range": `bytes ${start}-${end}/${body.length}` },
+      }),
+    );
+  };
+}
+
+async function withLazyPaks(fn) {
+  const wasModified = com_args_state.com_modified;
+  const realFetch = globalThis.fetch;
+  COM_SetLazyPakSize(0);
+  try {
+    await fn();
+  } finally {
+    COM_SetLazyPakSize(COM_LAZY_PAK_SIZE);
+    globalThis.fetch = realFetch;
+    com_args_state.com_modified = wasModified; // test paks are not the original pak0
+  }
+}
+
+Deno.test("COM_PakEntryIsDeferred: maps and unread rerelease files are deferred, engine files are not", () => {
+  assertEqual(COM_PakEntryIsDeferred("maps/e1m1.bsp", 500000), true, "map");
+  assertEqual(
+    COM_PakEntryIsDeferred("maps/b_shell0.bsp", 2000),
+    false,
+    "item model",
+  );
+  // LibreQuake's b_bh100.bsp is 42004 bytes
+  assertEqual(
+    COM_PakEntryIsDeferred("maps/b_bh100.bsp", 42004),
+    false,
+    "item model over 32k",
+  );
+  assertEqual(
+    COM_PakEntryIsDeferred("maps/bigmap.bsp", 42004),
+    true,
+    "map over 32k that isn't an item model",
+  );
+  assertEqual(
+    COM_PakEntryIsDeferred("maps/ad_brk/rock25.bsp", 89516),
+    false,
+    "brush model in a subdirectory",
+  );
+  assertEqual(
+    COM_PakEntryIsDeferred("maps/test/test_door.bsp", 99580),
+    true,
+    "rerelease test map",
+  );
+  assertEqual(
+    COM_PakEntryIsDeferred("maps/vault/tim14.bsp", 5364724),
+    true,
+    "rerelease vault map",
+  );
+  assertEqual(COM_PakEntryIsDeferred("maps/e1m1.lit", 100), true, ".lit");
+  assertEqual(
+    COM_PakEntryIsDeferred("gfx/medieval.wad", 100),
+    true,
+    "texture wad",
+  );
+  assertEqual(COM_PakEntryIsDeferred("gfx.wad", 100), false, "gfx.wad");
+  assertEqual(COM_PakEntryIsDeferred("gfx/palette.lmp", 768), false, "palette");
+  assertEqual(
+    COM_PakEntryIsDeferred("sound/misc/menu1.wav", 100),
+    false,
+    "sound",
+  );
+  assertEqual(COM_PakEntryIsDeferred("progs/player.mdl", 100), false, "model");
+  assertEqual(COM_PakEntryIsDeferred("progs/player.md5mesh", 100), true, "md5");
+  assertEqual(COM_PakEntryIsDeferred("vault/x.png", 100), true, "vault");
+  assertEqual(
+    COM_PakEntryIsDeferred("archive/Worldcraft/ctf.wad", 100),
+    true,
+    "ctf archive",
+  );
+  assertEqual(
+    COM_PakEntryIsDeferred("archive/ctf1.bsp", 100),
+    true,
+    "ctf archive map",
+  );
+});
+
+Deno.test("COM_FetchPak in Deno reads a big pak's entries from disk on demand", async () => {
+  const dir = await Deno.makeTempDir();
+  try {
+    await withLazyPaks(async () => {
+      await Deno.writeFile(
+        dir + "/pak0.pak",
+        makePakLazy(testEntries("lazyfs")),
+      );
+      assertEqual(await COM_AddPakSequence(dir + "/pak0.pak"), 1, "pak added");
+      assertEqual(
+        text("lazyfs/progs.dat"),
+        "progs",
+        "progs read synchronously",
+      );
+      assertEqual(
+        COM_FindFile("maps/lazyfs.bsp").size,
+        MAP_SIZE,
+        "map read synchronously too",
+      );
+      assertEqual(
+        COM_FindFile("maps/lazyfs.bsp").data[MAP_SIZE - 1],
+        7,
+        "map bytes",
+      );
+    });
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});
+
+Deno.test("COM_FetchPak over HTTP with Range: directory and engine files at load, maps on COM_EnsureFile", async () => {
+  await withLazyPaks(async () => {
+    const log = [];
+    const files = new Map([[
+      "http://pak.test/a/pak0.pak",
+      makePakLazy(testEntries("lazyhttp")),
+    ]]);
+    globalThis.fetch = stubFetch(files, true, log);
+
+    assertEqual(
+      await COM_AddPakSequence("http://pak.test/a/pak0.pak"),
+      1,
+      "pak added",
+    );
+    assertEqual(text("lazyhttp/progs.dat"), "progs", "progs fetched at load");
+    assertEqual(
+      text("maps/b_lazyhttp.bsp"),
+      "item",
+      "item model fetched at load",
+    );
+    assertEqual(text("lazyhttp/sound/a.wav"), "wav", "sound fetched at load");
+    assertEqual(
+      COM_FindFile("maps/lazyhttp.bsp"),
+      null,
+      "map not fetched yet; requests: " + log.join(", "),
+    );
+    // header, directory, one coalesced range for the three engine files (the
+    // 40000-byte map between them is under RANGE_GAP), then the 404s for
+    // pak1.pak and PAK1.PAK
+    assertEqual(log.length, 5, "requests at load: " + log.join(", "));
+    assertEqual(log[0], "bytes=0-11", "header first");
+
+    assertEqual(await COM_EnsureFile("maps/lazyhttp.bsp"), true, "map fetched");
+    assertEqual(
+      COM_FindFile("maps/lazyhttp.bsp").size,
+      MAP_SIZE,
+      "map available",
+    );
+  });
+});
+
+Deno.test("COM_FetchPak over HTTP falls back to the whole pak when Range is ignored", async () => {
+  await withLazyPaks(async () => {
+    const log = [];
+    const files = new Map([[
+      "http://pak.test/b/pak0.pak",
+      makePakLazy(testEntries("norange")),
+    ]]);
+    globalThis.fetch = stubFetch(files, false, log);
+
+    assertEqual(
+      await COM_AddPakSequence("http://pak.test/b/pak0.pak"),
+      1,
+      "pak added",
+    );
+    assertEqual(
+      COM_FindFile("maps/norange.bsp").size,
+      MAP_SIZE,
+      "whole pak loaded, map included",
+    );
+    assertEqual(
+      log.length,
+      3,
+      "one request for pak0, two for pak1 (both cases): " + log.join(", "),
+    );
+  });
+});
+
+Deno.test("COM_FetchPak over HTTP treats an optional non-PACK 206 body as missing", async () => {
+  await withLazyPaks(async () => {
+    const log = [];
+    const files = new Map([
+      ["http://pak.test/c/pak0.pak", makePakLazy(testEntries("html"))],
+      [
+        "http://pak.test/c/pak1.pak",
+        new TextEncoder().encode("<!doctype html><html></html>"),
+      ],
+    ]);
+    globalThis.fetch = stubFetch(files, true, log);
+
+    assertEqual(
+      await COM_AddPakSequence("http://pak.test/c/pak0.pak"),
+      1,
+      "only pak0 added",
+    );
+  });
+});
+
+Deno.test("A deferred map in a later lazy pak shadows an earlier copy until COM_EnsureFile fetches it", async () => {
+  await withLazyPaks(async () => {
+    const log = [];
+    const id1 = new Uint8Array(MAP_SIZE).fill(1);
+    const game = new Uint8Array(MAP_SIZE).fill(2);
+    const files = new Map([
+      ["http://pak.test/d/pak0.pak", makePakLazy([["maps/shadow.bsp", id1]])],
+      [
+        "http://pak.test/d/game/pak0.pak",
+        makePakLazy([["maps/shadow.bsp", game]]),
+      ],
+    ]);
+    globalThis.fetch = stubFetch(files, true, log);
+
+    assertEqual(
+      await COM_AddPakSequence("http://pak.test/d/pak0.pak"),
+      1,
+      "id1",
+    );
+    assertEqual(
+      await COM_EnsureFile("maps/shadow.bsp"),
+      true,
+      "id1 copy fetched",
+    );
+    assertEqual(
+      await COM_AddGameDirectory("http://pak.test/d/game"),
+      1,
+      "game dir",
+    );
+    assertEqual(
+      COM_FindFile("maps/shadow.bsp"),
+      null,
+      "game copy not fetched: no fall-through to id1",
+    );
+    const [a, b] = await Promise.all([
+      COM_EnsureFile("maps/shadow.bsp"),
+      COM_EnsureFile("maps/shadow.bsp"),
+    ]);
+    assertEqual(a && b, true, "both callers succeed");
+    assertEqual(
+      log.filter((r) => r === "bytes=12-" + (11 + MAP_SIZE)).length,
+      2,
+      "one fetch per pak, not per caller",
+    );
+    assertEqual(COM_FindFile("maps/shadow.bsp").data[0], 2, "game copy wins");
+  });
+});
+
+Deno.test("COM_EnsureFile returns false when the Range fetch fails", async () => {
+  await withLazyPaks(async () => {
+    const log = [];
+    const files = new Map([[
+      "http://pak.test/e/pak0.pak",
+      makePakLazy([["maps/gone.bsp", new Uint8Array(MAP_SIZE)]]),
+    ]]);
+    globalThis.fetch = stubFetch(files, true, log);
+    assertEqual(
+      await COM_AddPakSequence("http://pak.test/e/pak0.pak"),
+      1,
+      "pak added",
+    );
+    globalThis.fetch = stubFetch(new Map(), true, log); // the server lost the pak
+    assertEqual(await COM_EnsureFile("maps/gone.bsp"), false, "fetch failed");
+    assertEqual(COM_FindFile("maps/gone.bsp"), null, "still not available");
+  });
+});
+
+Deno.test("COM_FetchPak splits eager entries farther apart than RANGE_GAP and reports progress to 1", async () => {
+  await withLazyPaks(async () => {
+    const log = [];
+    const progress = [];
+    const files = new Map([[
+      "http://pak.test/f/pak0.pak",
+      makePakLazy([
+        ["gapa/progs.dat", new Uint8Array(10)],
+        ["maps/gap.bsp", new Uint8Array(300 * 1024)], // deferred, wider than RANGE_GAP
+        ["gapa/b.wav", new Uint8Array(10)],
+        ["gapa/empty.cfg", new Uint8Array(0)],
+      ]),
+    ]]);
+    globalThis.fetch = stubFetch(files, true, log);
+
+    assertEqual(
+      await COM_AddPakSequence(
+        "http://pak.test/f/pak0.pak",
+        (v) => progress.push(v),
+      ),
+      1,
+      "pak added",
+    );
+    // header, directory, two entry ranges, pak1.pak and PAK1.PAK probes
+    assertEqual(log.length, 6, "requests: " + log.join(", "));
+    assertEqual(COM_FindFile("gapa/b.wav").size, 10, "second range");
+    assertEqual(COM_FindFile("gapa/empty.cfg").size, 0, "empty entry found");
+    assertEqual(progress[progress.length - 1], 1, "progress ends at 1");
+  });
+});
+
+// COM_EnsureFile starts maps/<name>.lit's fetch before the map's. A failure of
+// the .lit fetch must never surface as an unhandled rejection, even when the
+// map's own load throws first (not in id's C; web-only fetch).
+const LIT_SIZE = 1000;
+
+const MAP_START = 12;
+
+const LIT_START = 12 + MAP_SIZE;
+
+// A pack of [ name, Uint8Array ]: header, bodies, then the directory
+function makePakLitRejection(entries) {
+  let dirofs = 12;
+  for (const [, body] of entries) dirofs += body.length;
+  const bytes = new Uint8Array(dirofs + 64 * entries.length);
+  const view = new DataView(bytes.buffer);
+  bytes.set([0x50, 0x41, 0x43, 0x4B], 0); // 'PACK'
+  view.setInt32(4, dirofs, true);
+  view.setInt32(8, 64 * entries.length, true);
+  let pos = 12;
+  entries.forEach(([name, body], i) => {
+    bytes.set(body, pos);
+    const e = dirofs + i * 64;
+    bytes.set(new TextEncoder().encode(name), e);
+    view.setInt32(e + 56, pos, true);
+    view.setInt32(e + 60, body.length, true);
+    pos += body.length;
+  });
+  return bytes;
+}
+
+// Serves the pak with Range support. A Range starting at an offset in
+// `failing` rejects with null after that many ms. A null rejection value makes
+// COM_EnsureOneFile's `e.message` throw inside its catch, so the rejection
+// escapes it.
+function stubFetchLitRejection(pakurl, body, failing) {
+  return (url, init) => {
+    // only pak0.pak exists; the pak1.pak probes get a 404
+    if (url !== pakurl) {
+      return Promise.resolve(new Response("missing", { status: 404 }));
+    }
+
+    const range = init !== undefined && init.headers !== undefined ?
+      init.headers.Range :
+      undefined;
+    const m = range === undefined ? null : /^bytes=(\d+)-(\d+)$/.exec(range);
+    if (m === null) {
+      return Promise.resolve(
+        new Response(body, {
+          status: 200,
+          headers: { "content-length": String(body.length) },
+        }),
+      );
+    }
+    const start = parseInt(m[1], 10);
+    const end = Math.min(parseInt(m[2], 10), body.length - 1);
+    const delay = failing.get(start);
+    if (delay !== undefined) {
+      return new Promise((_res, rej) => setTimeout(() => rej(null), delay));
+    }
+    return Promise.resolve(
+      new Response(body.slice(start, end + 1), {
+        status: 206,
+        headers: { "content-range": `bytes ${start}-${end}/${body.length}` },
+      }),
+    );
+  };
+}
+
+async function run(name, failing, check) {
+  const wasModified = com_args_state.com_modified;
+  const realFetch = globalThis.fetch;
+  const unhandled = [];
+  const onUnhandled = (ev) => {
+    ev.preventDefault();
+    unhandled.push(ev.reason);
+  };
+  globalThis.addEventListener("unhandledrejection", onUnhandled);
+  COM_SetLazyPakSize(0);
+  try {
+    const body = makePakLitRejection([
+      ["maps/" + name + ".bsp", new Uint8Array(MAP_SIZE)],
+      ["maps/" + name + ".lit", new Uint8Array(LIT_SIZE)],
+    ]);
+    const pakurl = "http://pak.test/" + name + "/pak0.pak";
+    globalThis.fetch = stubFetchLitRejection(pakurl, body, new Map());
+    assertEqual(await COM_AddPakSequence(pakurl), 1, "pak added");
+    globalThis.fetch = stubFetchLitRejection(pakurl, body, failing);
+    await check();
+    // let a late rejection settle
+    await new Promise((r) => setTimeout(r, 100));
+    assertEqual(unhandled.length, 0, "unhandled rejections");
+  } finally {
+    globalThis.removeEventListener("unhandledrejection", onUnhandled);
+    COM_SetLazyPakSize(COM_LAZY_PAK_SIZE);
+    globalThis.fetch = realFetch;
+    com_args_state.com_modified = wasModified;
+  }
+}
+
+Deno.test("A .lit fetch that rejects after the map load threw is not an unhandled rejection", async () => {
+  await run("litrej1", new Map([[MAP_START, 0], [LIT_START, 30]]), async () => {
+    let threw = false;
+    try {
+      await COM_EnsureFile("maps/litrej1.bsp");
+    } catch {
+      threw = true;
+    }
+    assertEqual(threw, true, "the map load failure reaches the caller");
+  });
+});
+
+Deno.test("A .lit fetch that rejects does not fail a map that loaded", async () => {
+  await run("litrej2", new Map([[LIT_START, 0]]), async () => {
+    assertEqual(await COM_EnsureFile("maps/litrej2.bsp"), true, "map fetched");
+  });
+});
+
+// COM_AddPakSequence: pak0.pak, pak1.pak, ... as COM_AddGameDirectory loads them
+// A pack with one file: 12-byte header, the file's bytes, then a 64-byte
+// directory entry (56-byte name, filepos, filelen).
+function makePakSequence(name, text) {
+  const body = new TextEncoder().encode(text);
+  const dirofs = 12 + body.length;
+  const bytes = new Uint8Array(dirofs + 64);
+  const view = new DataView(bytes.buffer);
+  bytes.set([0x50, 0x41, 0x43, 0x4B], 0); // 'PACK'
+  view.setInt32(4, dirofs, true);
+  view.setInt32(8, 64, true);
+  bytes.set(body, 12);
+  bytes.set(new TextEncoder().encode(name), dirofs);
+  view.setInt32(dirofs + 56, 12, true);
+  view.setInt32(dirofs + 60, body.length, true);
+  return bytes;
+}
+
+function readText(name) {
+  const file = COM_FindFile(name);
+  return file === null ? null : new TextDecoder().decode(file.data);
+}
+
+Deno.test("COM_AddPakSequence loads pak0 then pak1, pak1 first in the search path, and stops at a gap", async () => {
+  const dir = await Deno.makeTempDir();
+  const wasModified = com_args_state.com_modified;
+  try {
+    await Deno.writeFile(
+      dir + "/pak0.pak",
+      makePakSequence("pakseq/a.txt", "shareware"),
+    );
+    await Deno.writeFile(
+      dir + "/pak1.pak",
+      makePakSequence("pakseq/a.txt", "registered"),
+    );
+    await Deno.writeFile(
+      dir + "/pak3.pak",
+      makePakSequence("pakseq/b.txt", "after a gap"),
+    );
+
+    const count = await COM_AddPakSequence(dir + "/pak0.pak");
+    assertEqual(
+      count,
+      2,
+      "pak0 and pak1 added, pak3 skipped after missing pak2",
+    );
+    assertEqual(readText("pakseq/a.txt"), "registered", "pak1 overrides pak0");
+    assertEqual(readText("pakseq/b.txt"), null, "pak3 not loaded");
+  } finally {
+    com_args_state.com_modified = wasModified; // test paks are not the original pak0
+    await Deno.remove(dir, { recursive: true });
+  }
+});
+
+Deno.test("COM_AddPakSequence treats a pak1 that is not a PACK (e.g. an index.html fallback) as missing", async () => {
+  const dir = await Deno.makeTempDir();
+  const wasModified = com_args_state.com_modified;
+  try {
+    await Deno.writeFile(
+      dir + "/pak0.pak",
+      makePakSequence("pakseq/d.txt", "pak0"),
+    );
+    await Deno.writeFile(
+      dir + "/pak1.pak",
+      new TextEncoder().encode("<!doctype html><html></html>"),
+    );
+    assertEqual(
+      await COM_AddPakSequence(dir + "/pak0.pak"),
+      1,
+      "only pak0 added, no Sys_Error",
+    );
+    assertEqual(readText("pakseq/d.txt"), "pak0", "pak0 loaded");
+  } finally {
+    com_args_state.com_modified = wasModified;
+    await Deno.remove(dir, { recursive: true });
+  }
+});
+
+Deno.test("COM_AddPakSequence loads a URL not named pak0.pak on its own", async () => {
+  const dir = await Deno.makeTempDir();
+  const wasModified = com_args_state.com_modified;
+  try {
+    await Deno.writeFile(
+      dir + "/quake.pak",
+      makePakSequence("pakseq/e.txt", "other name"),
+    );
+    await Deno.writeFile(
+      dir + "/pak1.pak",
+      makePakSequence("pakseq/f.txt", "not probed"),
+    );
+    assertEqual(
+      await COM_AddPakSequence(dir + "/quake.pak"),
+      1,
+      "one pak added",
+    );
+    assertEqual(readText("pakseq/e.txt"), "other name", "quake.pak loaded");
+    assertEqual(readText("pakseq/f.txt"), null, "no sequence probe");
+  } finally {
+    com_args_state.com_modified = wasModified;
+    await Deno.remove(dir, { recursive: true });
+  }
+});
+
+Deno.test("COM_AddPakSequence returns 0 when pak0 is missing", async () => {
+  const dir = await Deno.makeTempDir();
+  try {
+    await Deno.writeFile(
+      dir + "/pak1.pak",
+      makePakSequence("pakseq/c.txt", "orphan"),
+    );
+    assertEqual(
+      await COM_AddPakSequence(dir + "/pak0.pak"),
+      0,
+      "nothing added",
+    );
+    assertEqual(readText("pakseq/c.txt"), null, "pak1 not loaded without pak0");
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});
+
+Deno.test("COM_AddPakSequence finds upper-case PAK0.PAK and PAK1.PAK, as copied from a Windows install", async () => {
+  const dir = await Deno.makeTempDir();
+  const wasModified = com_args_state.com_modified;
+  try {
+    await Deno.writeFile(
+      dir + "/PAK0.PAK",
+      makePakSequence("pakseq/upper0.txt", "upper pak0"),
+    );
+    await Deno.writeFile(
+      dir + "/PAK1.PAK",
+      makePakSequence("pakseq/upper1.txt", "upper pak1"),
+    );
+    assertEqual(
+      await COM_AddPakSequence(dir + "/pak0.pak"),
+      2,
+      "both paks added",
+    );
+    assertEqual(readText("pakseq/upper1.txt"), "upper pak1", "pak1 loaded");
+  } finally {
+    com_args_state.com_modified = wasModified;
+    await Deno.remove(dir, { recursive: true });
+  }
+});
+
+Deno.test("COM_AddPakSequence: a pak0.pak that is not a PACK is an error, not a PAK0.PAK probe", async () => {
+  const dir = await Deno.makeTempDir();
+  try {
+    await Deno.writeFile(
+      dir + "/pak0.pak",
+      new TextEncoder().encode("<!doctype html><html></html>"),
+    );
+    let error = null;
+    try {
+      await COM_AddPakSequence(dir + "/pak0.pak");
+    } catch (e) {
+      error = e.message;
+    }
+
+    assertEqual(
+      error !== null && error.includes("is not a packfile"),
+      true,
+      "Sys_Error: " + error,
+    );
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});
+
+Deno.test("COM_EnsureFile looks for loose files in each base path in order", async () => {
+  const dir = await Deno.makeTempDir();
+  try {
+    await Deno.mkdir(dir + "/game/maps", { recursive: true });
+    await Deno.mkdir(dir + "/id1/maps", { recursive: true });
+    await Deno.writeTextFile(dir + "/game/maps/loosea.bsp", "game");
+    await Deno.writeTextFile(dir + "/id1/maps/loosea.bsp", "id1");
+    await Deno.writeTextFile(dir + "/id1/maps/looseb.bsp", "id1 only");
+    COM_SetLooseFileBasePaths([dir + "/game/", dir + "/id1/"]);
+    assertEqual(await COM_EnsureFile("maps/loosea.bsp"), true, "a found");
+    assertEqual(readText("maps/loosea.bsp"), "game", "game dir first");
+    assertEqual(await COM_EnsureFile("maps/looseb.bsp"), true, "b found");
+    assertEqual(
+      readText("maps/looseb.bsp"),
+      "id1 only",
+      "falls through to id1",
+    );
+    assertEqual(
+      await COM_EnsureFile("maps/loosec.bsp"),
+      false,
+      "missing everywhere",
+    );
+  } finally {
+    COM_SetLooseFileBasePath("static/");
+    await Deno.remove(dir, { recursive: true });
+  }
+});
+
+Deno.test("COM_CheckRegistered sets registered from gfx/pop.lmp", () => {
+  // big-endian dump of the pop[] table from common.c, as stored in pak1
+  // A table kept in rows: deno fmt would give each entry its own line
+  // deno-fmt-ignore
+  const popShorts = [
+		0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000,
+		0x0000, 0x0000, 0x6600, 0x0000, 0x0000, 0x0000, 0x6600, 0x0000,
+		0x0000, 0x0066, 0x0000, 0x0000, 0x0000, 0x0000, 0x0067, 0x0000,
+		0x0000, 0x6665, 0x0000, 0x0000, 0x0000, 0x0000, 0x0065, 0x6600,
+		0x0063, 0x6561, 0x0000, 0x0000, 0x0000, 0x0000, 0x0061, 0x6563,
+		0x0064, 0x6561, 0x0000, 0x0000, 0x0000, 0x0000, 0x0061, 0x6564,
+		0x0064, 0x6564, 0x0000, 0x6469, 0x6969, 0x6400, 0x0064, 0x6564,
+		0x0063, 0x6568, 0x6200, 0x0064, 0x6864, 0x0000, 0x6268, 0x6563,
+		0x0000, 0x6567, 0x6963, 0x0064, 0x6764, 0x0063, 0x6967, 0x6500,
+		0x0000, 0x6266, 0x6769, 0x6a68, 0x6768, 0x6a69, 0x6766, 0x6200,
+		0x0000, 0x0062, 0x6566, 0x6666, 0x6666, 0x6666, 0x6562, 0x0000,
+		0x0000, 0x0000, 0x0062, 0x6364, 0x6664, 0x6362, 0x0000, 0x0000,
+		0x0000, 0x0000, 0x0000, 0x0062, 0x6662, 0x0000, 0x0000, 0x0000,
+		0x0000, 0x0000, 0x0000, 0x0061, 0x6661, 0x0000, 0x0000, 0x0000,
+		0x0000, 0x0000, 0x0000, 0x0000, 0x6500, 0x0000, 0x0000, 0x0000,
+		0x0000, 0x0000, 0x0000, 0x0000, 0x6400, 0x0000, 0x0000, 0x0000
+	];
+  const data = new Uint8Array(256);
+  for (let i = 0; i < 128; i++) {
+    data[2 * i] = popShorts[i] >> 8;
+    data[2 * i + 1] = popShorts[i] & 0xff;
+  }
+
+  const pack = { files: [], data: data.buffer };
+
+  try {
+    COM_Init(); // shareware: no pop.lmp
+    assertEqual(com_args_state.registered.value, 0, "shareware");
+
+    COM_AddPack(pack);
+    pack.files = [{ name: "gfx/pop.lmp", filepos: 0, filelen: 256 }];
+    COM_InitArgv(["quake", "-game", "x"]);
+    COM_Init();
+    assertEqual(com_args_state.registered.value, 1, "registered");
+    assertEqual(
+      com_args_state.cmdline.string,
+      "quake -game x ",
+      "cmdline cvar",
+    );
+
+    data[21] ^= 1;
+    assertThrows(
+      () => COM_Init(),
+      /Corrupted data file/,
+      "corrupted pop.lmp is a Sys_Error",
+    );
+  } finally {
+    pack.files = [];
+    COM_InitArgv([]);
+  }
+});
+
+Deno.test("content with no registered version runs modified and stays at 0", () => {
+  const modified = com_args_state.com_modified;
+  const registered = com_args_state.registered.value;
+  try {
+    com_args_state.registered.value = 0; // an earlier test's check sets it
+    com_args_state.com_modified = true;
+    for (const content of [null, { ...quakeContent, registeredPic: null }]) {
+      COM_SetContent(content);
+      COM_Init(); // a Sys_Error with Quake's content
+      assertEqual(com_args_state.registered.value, 0, "registered");
+      assertEqual(com_args_state.static_registered, 0, "static_registered");
+    }
+  } finally {
+    COM_SetContent(quakeContent);
+    com_args_state.com_modified = modified;
+    com_args_state.registered.value = registered;
+  }
+});
+
+Deno.test("a modified pak is a Sys_Error on shareware (common.c com_modified)", () => {
+  try {
+    com_args_state.com_modified = false;
+    COM_Init(); // shareware (no gfx/pop.lmp), unmodified: fine
+
+    // any pak that isn't the id1 pak0.pak sets com_modified
+    const buf = new ArrayBuffer(12 + 64);
+    const view = new DataView(buf);
+    view.setUint32(0, 0x5041434b); // "PACK"
+    view.setInt32(4, 12, true);
+    view.setInt32(8, 64, true);
+    COM_LoadPackFile("mod.pak", buf);
+    assertEqual(com_args_state.com_modified, true, "mod pak sets com_modified");
+
+    assertThrows(
+      () => COM_Init(),
+      /registered version to use modified games/,
+      "shareware + modified is a Sys_Error",
+    );
+  } finally {
+    com_args_state.com_modified = false;
+  }
+});
+
+// id1's pak0.pak isn't in the repository, so build a directory with its file
+// count and directory CRC (pak.ts PAK0_COUNT 339 and PAK0_CRC 32981, from
+// common.c). Two name bytes of the last entry are chosen to reach the CRC;
+// the names are otherwise empty. A player's own id1 pak0 must not count as
+// modified, or the registered check refuses it.
+Deno.test("a pak with id1 pak0's directory is not modified", () => {
+  const count = 339;
+  const dirlen = count * 64;
+  const buf = new Uint8Array(12 + dirlen);
+  const view = new DataView(buf.buffer);
+  buf.set([0x50, 0x41, 0x43, 0x4b], 0); // "PACK"
+  view.setInt32(4, 12, true);
+  view.setInt32(8, dirlen, true);
+  const at = buf.length - 64 + 54; // the last entry's name bytes 54 and 55
+  let prefix = CRC_Init();
+  for (let i = 12; i < at; i++) prefix = CRC_ProcessByte(prefix, buf[i]);
+  let found = false;
+  for (let v = 0; v < 65536 && found === false; v++) {
+    let crc = CRC_ProcessByte(CRC_ProcessByte(prefix, v >> 8), v & 255);
+    for (let i = at + 2; i < buf.length; i++) {
+      crc = CRC_ProcessByte(crc, buf[i]);
+    }
+    if (crc === 32981) {
+      buf[at] = v >> 8;
+      buf[at + 1] = v & 255;
+      found = true;
+    }
+  }
+  assertEqual(found, true, "a directory with the CRC exists");
+  com_args_state.com_modified = false;
+  try {
+    COM_LoadPackFile("pak0.pak", buf.buffer);
+    assertEqual(
+      com_args_state.com_modified,
+      false,
+      "pak0.pak count and directory CRC",
+    );
+  } finally {
+    com_args_state.com_modified = false;
+  }
+});
+
+// The repository has no id1 pak, so the pak0 count and directory CRC check
+// is shown from the other side: the data's pak0.pak (LibreQuake) has its
+// own directory, so it counts as modified, as in Quake. Icaro's base can't
+// stand in: its marker file exempts its pak from this check.
+const haveLibreQuake = (() => {
+  try {
+    return Deno.statSync(GD_PAK_PATH).isFile;
+  } catch {
+    return false;
+  }
+})();
+
+Deno.test({
+  name: "LibreQuake's pak0.pak is not id1's (com_modified)",
+  ignore: !haveLibreQuake,
+}, () => {
+  com_args_state.com_modified = false;
+  try {
+    COM_LoadPackFile("pak0.pak", Deno.readFileSync(GD_PAK_PATH).buffer);
+    assertEqual(
+      com_args_state.com_modified,
+      true,
+      "pak0.pak count and directory CRC",
+    );
+  } finally {
+    com_args_state.com_modified = false;
+  }
+});
+
+Deno.test("PakFileSystem: multiple instances are isolated from each other and defaultPakFs", () => {
+  const fsA = new PakFileSystem();
+  const fsB = new PakFileSystem();
+
+  const pakA = fsA.loadPackFile(
+    "a.pak",
+    makePak({ "only_a.txt": "alpha" }).buffer,
+  );
+  const pakB = fsB.loadPackFile(
+    "b.pak",
+    makePak({ "only_b.txt": "beta" }).buffer,
+  );
+  fsA.addPack(pakA);
+  fsB.addPack(pakB);
+  fsA.addVirtualFile("shared.txt", new TextEncoder().encode("from-a"));
+  fsB.addVirtualFile("shared.txt", new TextEncoder().encode("from-b"));
+
+  assertEqual(
+    fsA.loadFileAsString("only_a.txt"),
+    "alpha",
+    "fsA reads its own pak",
+  );
+  assertEqual(fsA.findFile("only_b.txt"), null, "fsA does not see fsB pak");
+  assertEqual(
+    fsB.loadFileAsString("only_b.txt"),
+    "beta",
+    "fsB reads its own pak",
+  );
+  assertEqual(fsB.findFile("only_a.txt"), null, "fsB does not see fsA pak");
+  assertEqual(fsA.loadFileAsString("shared.txt"), "from-a", "fsA virtual file");
+  assertEqual(fsB.loadFileAsString("shared.txt"), "from-b", "fsB virtual file");
+
+  assertEqual(
+    defaultPakFs.findFile("only_a.txt"),
+    null,
+    "defaultPakFs isolated from fsA",
+  );
+  assertEqual(
+    defaultPakFs.findFile("only_b.txt"),
+    null,
+    "defaultPakFs isolated from fsB",
+  );
+  assertEqual(fsA.modified, true, "fsA tracks its own modified flag");
+  assertEqual(
+    com_args_state.com_modified,
+    false,
+    "global com_modified untouched",
+  );
+});
+
+Deno.test("PakFileSystem: O(1) pack index keeps first-entry-wins duplicates and supports plain mock packs + post-mount mutation", () => {
+  const fs = new PakFileSystem();
+
+  // Duplicate entries inside one pak: first entry must win
+  const dupBytes = makePakLazy([
+    ["dup.txt", new TextEncoder().encode("first")],
+    ["dup.txt", new TextEncoder().encode("second")],
+  ]);
+  fs.addPack(fs.loadPackFile("dup.pak", dupBytes.buffer));
+  assertEqual(fs.loadFileAsString("dup.txt"), "first", "first duplicate wins");
+
+  // Plain-object mock pack with undefined filename, reader, and file.data
+  const payload = new TextEncoder().encode("mock-one|mock-two");
+  const mockPack = {
+    files: [{ name: "mock1.txt", filepos: 0, filelen: 8 }],
+    data: payload.buffer,
+  };
+  fs.addPack(mockPack);
+  assertEqual(
+    fs.loadFileAsString("mock1.txt"),
+    "mock-one",
+    "plain mock pack lookup",
+  );
+
+  // Mutating pack.files via push after mount invalidates cached index
+  mockPack.files.push({ name: "mock2.txt", filepos: 9, filelen: 8 });
+  assertEqual(
+    fs.loadFileAsString("mock2.txt"),
+    "mock-two",
+    "post-mount push visible",
+  );
+
+  // Reassigning pack.files after mount invalidates cached index
+  mockPack.files = [{ name: "mock3.txt", filepos: 0, filelen: 4 }];
+  assertEqual(
+    fs.findFile("mock1.txt"),
+    null,
+    "removed entry gone after reassign",
+  );
+  assertEqual(
+    fs.loadFileAsString("mock3.txt"),
+    "mock",
+    "reassigned entry visible",
+  );
+});
+
+Deno.test("PakFileSystem: progs.dat/csprogs.dat loose priority vs normal loose files", async () => {
+  const dir = await Deno.makeTempDir({ prefix: "pak_fs_iso_progs_" });
+  try {
+    const mkDir = async (name, packed, loose = {}) => {
+      const p = dir + "/" + name;
+      await Deno.mkdir(p);
+      await Deno.writeFile(p + "/pak0.pak", makePak(packed));
+      for (const [k, v] of Object.entries(loose)) {
+        await Deno.writeTextFile(p + "/" + k, v);
+      }
+      return p;
+    };
+
+    const fs = new PakFileSystem();
+    const base = await mkDir("id1", {
+      "progs.dat": "base-pak-progs",
+      "normal.txt": "base-pak-normal",
+    }, {
+      "progs.dat": "base-loose-progs",
+    });
+    const mod = await mkDir("mod", {
+      "mod_only.txt": "mod-pak",
+    }, {
+      "progs.dat": "mod-loose-progs",
+      "csprogs.dat": "mod-loose-csprogs",
+    });
+
+    await fs.addPakSequence(base + "/pak0.pak");
+    assertEqual(
+      fs.loadFileAsString("progs.dat"),
+      "base-pak-progs",
+      "directory pak beats its own loose progs.dat",
+    );
+
+    await fs.addGameDirectory(mod);
+    assertEqual(
+      fs.loadFileAsString("progs.dat"),
+      "mod-loose-progs",
+      "mod loose progs.dat beats lower base pak",
+    );
+    assertEqual(
+      fs.loadFileAsString("csprogs.dat"),
+      "mod-loose-csprogs",
+      "mod loose csprogs.dat found",
+    );
+    assertEqual(
+      fs.fileExists("progs.dat"),
+      fs.fileExists("mod_only.txt"),
+      "loose progs.dat shares mod path_id",
+    );
+
+    // Normal loose files always rank below all paks (path_id: 0)
+    fs.addVirtualFile("normal.txt", new TextEncoder().encode("loose-normal"));
+    assertEqual(
+      fs.loadFileAsString("normal.txt"),
+      "base-pak-normal",
+      "pak beats normal virtual loose file",
+    );
+    fs.addVirtualFile("loose_only.txt", new TextEncoder().encode("only-loose"));
+    assertEqual(
+      fs.fileExists("loose_only.txt"),
+      0,
+      "normal loose file has path_id 0",
+    );
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});
+
+Deno.test("PakFileSystem: baseIsOwnData only checks base pak0.pak (BASE_PATH_ID)", async () => {
+  const fs = new PakFileSystem();
+  assertEqual(fs.baseIsOwnData(), false, "empty fs");
+
+  // Engine pak (path_id 0) with marker must NOT lift check
+  const engineBytes = makePak({ [GAME_MODULE_FILE]: "icaro\n" });
+  const engineFs = new PakFileSystem({
+    fetchFn: () => Promise.resolve(new Response(engineBytes)),
+  });
+  assertEqual(await engineFs.addEnginePak("https://pak.test/engine.pak"), true);
+  assertEqual(
+    engineFs.baseIsOwnData(),
+    false,
+    "engine pak cannot lift base check",
+  );
+
+  // Base pak0 without marker, followed by base pak1 and mod pak WITH marker: still false
+  const plainBase0 = fs.loadPackFile(
+    "pak0.pak",
+    makePak({ "a.txt": "a" }).buffer,
+  );
+  const markedBase1 = fs.loadPackFile(
+    "pak1.pak",
+    makePak({ [GAME_MODULE_FILE]: "icaro\n" }).buffer,
+  );
+  const markedMod = fs.loadPackFile(
+    "mod.pak",
+    makePak({ [GAME_MODULE_FILE]: "icaro\n" }).buffer,
+  );
+  fs.addPack(plainBase0, BASE_PATH_ID);
+  fs.addPack(markedBase1, BASE_PATH_ID);
+  fs.addPack(markedMod, BASE_PATH_ID + 1);
+  assertEqual(
+    fs.baseIsOwnData(),
+    false,
+    "pak1 or mod pak with marker does not lift base check",
+  );
+
+  // Base pak0 WITH GAME_MODULE_FILE lifts check
+  const ownFs = new PakFileSystem();
+  ownFs.addPack(
+    ownFs.loadPackFile(
+      "pak0.pak",
+      makePak({ [GAME_MODULE_FILE]: "icaro\n" }).buffer,
+    ),
+    BASE_PATH_ID,
+  );
+  assertEqual(ownFs.baseIsOwnData(), true, "base pak0 with GAME_MODULE_FILE");
+  assertEqual(ownFs.gameModuleName(), "icaro", "module name read from base");
+});
+
+Deno.test("decodeLatin1 and loadFileAsString preserve raw 0x80..0xFF Quake charset bytes", () => {
+  // All 256 byte values (0..255)
+  const all256 = new Uint8Array(256);
+  for (let i = 0; i < 256; i++) all256[i] = i;
+  const decoded = decodeLatin1(all256);
+  assertEqual(decoded.length, 256, "length 256");
+  for (let i = 0; i < 256; i++) {
+    assertEqual(decoded.charCodeAt(i), i, "byte " + i);
+  }
+
+  // Multi-chunk (> 8192 bytes) preserving high-bit Quake bytes
+  const big = new Uint8Array(20000);
+  for (let i = 0; i < big.length; i++) big[i] = (i * 7 + 0x80) & 0xff;
+  const fs = new PakFileSystem();
+  fs.addVirtualFile("high.cfg", big);
+  const str = fs.loadFileAsString("high.cfg");
+  assertEqual(str.length, big.length, "chunked length");
+  for (let i = 0; i < big.length; i++) {
+    if (str.charCodeAt(i) !== big[i]) {
+      throw new Error(`mismatch at ${i}: ${str.charCodeAt(i)} !== ${big[i]}`);
+    }
+  }
+});
+
+// A pak whose second entry, bad.txt, reaches past the end of the file
+function makePakBadEntry() {
+  const enc = new TextEncoder();
+  const bytes = makePakLazy([
+    ["good.txt", enc.encode("good")],
+    ["bad.txt", enc.encode("bad")],
+  ]);
+  const view = new DataView(bytes.buffer);
+  view.setInt32(view.getInt32(4, true) + 64 + 60, 9999, true);
+  return bytes;
+}
+
+Deno.test("a pak entry outside the pak is skipped with a warning and the rest mount, whole or lazy", async () => {
+  const printed = [];
+  const conPrintf = (fmt, ...args) => {
+    let i = 0;
+    printed.push(String(fmt).replace(/%s/g, () => String(args[i++])));
+  };
+  const warning = (name) =>
+    "Warning: " + name + ": bad.txt is outside the pak, skipped\n";
+  const check = (fs, pack, name) => {
+    assertEqual(pack !== null, true, name + " mounted");
+    fs.addPack(pack);
+    assertEqual(fs.loadFileAsString("good.txt"), "good", name + " good.txt");
+    assertEqual(fs.findFile("bad.txt"), null, name + " bad.txt dropped");
+    assertEqual(printed.includes(warning(name)), true, name + " warning");
+  };
+  const bytes = makePakBadEntry();
+
+  // Whole, in memory
+  const whole = new PakFileSystem({ conPrintf });
+  check(
+    whole,
+    whole.loadPackFile("whole.pak", bytes.slice().buffer),
+    "whole.pak",
+  );
+
+  // Lazy, from a file on disk
+  const path = tmp + "/bad_entry.pak";
+  await Deno.writeFile(path, bytes);
+  const disk = new PakFileSystem({ conPrintf, lazyPakSize: 0 });
+  check(disk, await disk.fetchPak(path, path), path);
+
+  // Lazy, over HTTP Range
+  const url = "https://pak.test/bad_entry.pak";
+  const range = new PakFileSystem({
+    conPrintf,
+    lazyPakSize: 0,
+    fetchFn: stubFetch(new Map([[url, bytes]]), true, []),
+  });
+  check(range, await range.fetchPak(url, "range.pak"), "range.pak");
+
+  // Lazy, from a Blob (a player's own pak)
+  const blob = new PakFileSystem({ conPrintf });
+  check(
+    blob,
+    await openBlobPak(new Blob([bytes]), "blob.pak", {
+      conPrintf,
+      lazyPakSize: 0,
+    }),
+    "blob.pak",
+  );
+});
+
+Deno.test("a pak directory outside the pak is a PakError, as QuakeSpasm's COM_LoadPackFile errors", () => {
+  const bytes = makePak({ "a.txt": "a" });
+  const view = new DataView(bytes.buffer);
+  view.setInt32(4, bytes.length, true); // directory starts at the end
+  assertThrows(
+    () => loadPackFile("far.pak", bytes.buffer),
+    /^Error reading far\.pak$/,
+    "past the end",
+  );
+  view.setInt32(4, -64, true);
+  assertThrows(
+    () => loadPackFile("neg.pak", bytes.buffer),
+    /^Invalid packfile neg\.pak \(dirlen: 64, dirofs: -64\)$/,
+    "negative",
+  );
+});
+
+Deno.test("PakError carries structured codes and validatePack / readers throw PakError", async () => {
+  // loadPackFile on non-PACK bytes throws PakError("not_packfile")
+  let caught = null;
+  try {
+    loadPackFile("bad.pak", new Uint8Array(16).buffer);
+  } catch (e) {
+    caught = e;
+  }
+  assertEqual(caught instanceof PakError, true, "instanceof PakError");
+  assertEqual(caught.code, "not_packfile", "not_packfile code");
+  assertEqual(caught.message, "bad.pak is not a packfile", "exact message");
+
+  // validatePack codes and exhaustive messages
+  assertEqual(validatePack(new Uint8Array(4)), "not_packfile");
+  assertEqual(pakValidationMessage("not_packfile"), "not a packfile");
+
+  const badDir = new Uint8Array(16);
+  badDir.set([0x50, 0x41, 0x43, 0x4b], 0);
+  new DataView(badDir.buffer).setInt32(4, 12, true);
+  new DataView(badDir.buffer).setInt32(8, 63, true);
+  assertEqual(validatePack(badDir), "bad_directory");
+  assertEqual(pakValidationMessage("bad_directory"), "a bad directory");
+
+  const tooMany = new Uint8Array(12 + 2049 * 64);
+  tooMany.set([0x50, 0x41, 0x43, 0x4b], 0);
+  new DataView(tooMany.buffer).setInt32(4, 12, true);
+  new DataView(tooMany.buffer).setInt32(8, 2049 * 64, true);
+  assertEqual(validatePack(tooMany), "too_many_files");
+  assertEqual(pakValidationMessage("too_many_files"), "too many files");
+
+  const outside = new Uint8Array(12 + 64);
+  outside.set([0x50, 0x41, 0x43, 0x4b], 0);
+  const ov = new DataView(outside.buffer);
+  ov.setInt32(4, 12, true);
+  ov.setInt32(8, 64, true);
+  ov.setInt32(12 + 56, 12, true);
+  ov.setInt32(12 + 60, 9999, true);
+  assertEqual(validatePack(outside), "file_outside_pak");
+  assertEqual(
+    pakValidationMessage("file_outside_pak"),
+    "a file outside the pak",
+  );
+
+  // Blob reader short read -> PakError("short_read")
+  let blobErr = null;
+  try {
+    await createBlobReader(new Blob([new Uint8Array(4)])).read(0, 10);
+  } catch (e) {
+    blobErr = e;
+  }
+  assertEqual(blobErr instanceof PakError, true, "blob short_read instanceof");
+  assertEqual(blobErr.code, "short_read", "blob short_read code");
+
+  // HTTP Range non-206 -> PakError("http_range")
+  let rangeErr = null;
+  try {
+    await createRangeReader(
+      "https://pak.test/x.pak",
+      () => Promise.resolve(new Response("nope", { status: 404 })),
+    ).read(0, 4);
+  } catch (e) {
+    rangeErr = e;
+  }
+  assertEqual(rangeErr instanceof PakError, true, "http_range instanceof");
+  assertEqual(rangeErr.code, "http_range", "http_range code");
+
+  // File reader EOF -> PakError("unexpected_eof")
+  const eofFile = tmp + "/short_eof.bin";
+  await Deno.writeFile(eofFile, new Uint8Array(2));
+  let eofErr = null;
+  try {
+    createFileReader(eofFile).readSync(0, 8);
+  } catch (e) {
+    eofErr = e;
+  }
+  assertEqual(eofErr instanceof PakError, true, "unexpected_eof instanceof");
+  assertEqual(eofErr.code, "unexpected_eof", "unexpected_eof code");
+});

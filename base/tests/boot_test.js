@@ -6,7 +6,7 @@
 // Sys_Error fails. The sounds of tiers 1 to 3 (step 4) are found through the
 // booted engine's own search path and read with its GetWavinfo; headless has no
 // Web Audio, so none is played. The pak here is booted with Quake's module,
-// whose files are the most. tests/icaro_game_test.js boots the base with
+// whose files are the most. tests/games/icaro/icaro_game_test.js boots the base with
 // Icaro's module.
 
 import { assertEqual } from "../../tests/support/assert.js";

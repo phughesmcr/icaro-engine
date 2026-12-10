@@ -55,7 +55,7 @@ usage). How it differs from the design below:
   item, ...). With a local server and `truth`, brush entities get their kind
   (`D`, `L`, `B`; a secret door stays `#`) and exits and teleporters are drawn;
   without it every brush entity is `#`. A 41x41 map takes about 0.4 ms headless;
-  the text form cuts blank rows and columns. `tests/agent_map_test.js` covers it
+  the text form cuts blank rows and columns. `tests/core/agent/agent_map_test.js` covers it
   on LibreQuake's lq_e1m1 and lq_e1m2, and doors and lifts on lq_e3m1 and
   lq_e4m1.
 - The `screen` tier, in the browser only (#246): `icaro.screenshot( width )` (a
@@ -148,7 +148,7 @@ Parts of phases 2 and 3 are built too (status checked against the code at `dev`
   `level done (intermission)` or `timeout` (default 10 s). The kill check runs
   first, so a killing shot reads `killed`. It aims for the agent, so it is aim
   assistance; the benchmark profile that would turn it off isn't built.
-  `tests/agent_attack_test.js` covers both on LibreQuake's lq_e1m2.
+  `tests/core/agent/agent_attack_test.js` covers both on LibreQuake's lq_e1m2.
 - Navigation: `src/core/agent/nav.ts` builds a walk graph from the BSP and
   answers A* path queries; `tools/agent/nav_build.js` builds graphs offline
   (#194). `agent_nav_graph.ts` marks the graph stale on each level event
@@ -178,7 +178,7 @@ Parts of phases 2 and 3 are built too (status checked against the code at `dev`
   the macro starts count as known, the macro's own target is never reported, and
   `(+N more)` counts others that appeared on the same tic.
   `stop_on_enemy: false` turns it off (on `attack` too). Not built: realtime
-  mode. `tests/agent_goto_test.js` covers it on LibreQuake's lq_e1m1 and
+  mode. `tests/core/agent/agent_goto_test.js` covers it on LibreQuake's lq_e1m1 and
   lq_e1m2; before the tests moved to LibreQuake, a scripted id1 e1m1 run with
   god and notarget (goto the exit; on a block, press the named button or shoot
   the monster) reached the far water rooms but not the exit. Stalls left: from
@@ -214,7 +214,7 @@ Parts of phases 2 and 3 are built too (status checked against the code at `dev`
     `why` is `died`, `level done`, `level changed` or `level restarted` when the
     episode ends.
   - The PR measured about 2,600 steps/s headless at 4 tics a step, and about 43
-    µs an observation (101 µs with a 21x21 map). `tests/agent_rl_test.js` covers
+    µs an observation (101 µs with a 21x21 map). `tests/core/agent/agent_rl_test.js` covers
     it; the `secret` weight, weapon impulses, the strafe and look signs and held
     buttons have no test.
 - Gymnasium env (#244): `tools/agent/icaro_env.py` (Python: gymnasium, numpy and

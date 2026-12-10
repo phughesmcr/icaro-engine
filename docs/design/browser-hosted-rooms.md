@@ -446,7 +446,7 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
   can't start rooms refuses a _Lobby server_ game, and the menu then switches to
   _This browser_, listed.
   `NET_MultiplayerAvailable` counts the WebRTC driver too
-  (`tests/net_main_test.js`).
+  (`tests/core/net/net_main_test.js`).
 - **Ending the game:** when the host quits or hits `Host_Error`,
   `Host_ShutdownServer( false )` runs, as in the C, so joiners get
   `svc_disconnect`. Then `RTCLobby_ServerShutdown` closes the lobby socket,
@@ -668,7 +668,7 @@ Decided by the maintainer on 2026-11-25:
 - Whether TURN needs a billing method on file.
 - Current rates of connections needing TURN, especially on mobile data.
 - Whether every single-player start path runs `maxplayers 1` (the menu's new
-  game does; `-listen` itself is covered by `tests/listen_server_test.js`).
+  game does; `-listen` itself is covered by `tests/core/host/listen_server_test.js`).
 - Deno desktop: WebRTC on the OS-webview backend, `Deno.listenDatagram` and QUIC
   in a desktop build, timer throttling in a hidden window, and the absence of
   WebRTC in Deno itself.

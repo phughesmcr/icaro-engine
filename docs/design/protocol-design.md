@@ -699,7 +699,7 @@ the PR can't play together, and a demo recorded before it may stop playing.
    - Replace `MSG_SetCoord32` with a reader's coordinate and angle modes.
    - 15 and 1015 behave as before; the net bench checksum must not change.
    - Files: `src/core/client/cl_parse.ts`, `src/core/common/msg.ts`,
-     `src/core/common/msg_io.ts`; tests in `tests/protocol_icaro_test.js`.
+     `src/core/common/msg_io.ts`; tests in `tests/games/shared/protocol_icaro_test.js`.
 2. **666 and 999 demo readers.** Client only, no wire break.
    - Add the Fitz `U_*`, `B_*` and `PRFL_*` constants.
    - Add the 666/999 `CL_ParseUpdate`, baseline, static, static-sound and
@@ -727,13 +727,13 @@ the PR can't play together, and a demo recorded before it may stop playing.
      - `src/core/client/cl_input.ts` (`clc_delta`);
      - `src/core/net/net.ts` (`WT_PROTOCOL_VERSION`).
    - Tests that build or read these messages:
-     - `tests/protocol_icaro_test.js`
-     - `tests/sv_signon_test.js`
-     - `tests/sv_packetentities_test.js`
-     - `tests/cl_pred_nq_test.js`
-     - `tests/cl_main_test.js`
-     - `tests/cl_parse_test.js`
-     - `tests/cl_tent_test.js`
+     - `tests/games/shared/protocol_icaro_test.js`
+     - `tests/core/server/sv_signon_test.js`
+     - `tests/core/server/sv_packetentities_test.js`
+     - `tests/core/client/cl_pred_nq_test.js`
+     - `tests/core/client/cl_main_test.js`
+     - `tests/core/client/cl_parse_test.js`
+     - `tests/games/shared/cl_tent_test.js`
    - Tools:
      - `tools/room/room_bench.js` checks for `svc_serversequence` (49)
        in each bot's unreliable messages.
@@ -753,7 +753,7 @@ the PR can't play together, and a demo recorded before it may stop playing.
    - Files: `src/core/common/protocol_defs.ts`, `src/core/server/sv_main.ts`
      (`SV_CreateBaseline`, `SV_WriteEntitiesToClient`, the player writer),
      `src/core/client/cl_parse.ts`, the renderer (scale),
-     `tests/sv_packetentities_test.js`, `tests/sv_signon_test.js`,
+     `tests/core/server/sv_packetentities_test.js`, `tests/core/server/sv_signon_test.js`,
      `tools/bench/net_bench.js` (checksum).
 6. **Hexen II profile.** Later, and not protocol-only. The protocol part is a
    `"hexen2"` profile:
