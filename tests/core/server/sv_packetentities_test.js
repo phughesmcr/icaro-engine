@@ -330,7 +330,7 @@ Deno.test("SV_EmitPacketEntities sends everything when it fits", () => {
   });
 });
 
-// deltaSequence age check (QW svEmitPacketEntities)
+// deltaSequence age check (QW SV_EmitPacketEntities)
 
 function emitWithAge(outgoing, delta) {
   let header = -1;

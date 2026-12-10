@@ -52,6 +52,7 @@ export interface PrStack {
 
 /**
  * GlobalVars (progdefs.ts): the progs' global variables, over prGlobals
+ * @see WinQuake/progdefs.q1 globalvars_t
  */
 export type GlobalVars = ProgdefsGlobalVars;
 

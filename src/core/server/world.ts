@@ -1128,7 +1128,7 @@ function entityContentsInNode(
 /**
  * The water, slime, lava or sky volume an entity's negative `skin` makes at
  * `p`, or null. Unlike QSS, a ladder volume isn't water (as FTEQW
- * svCheckWater, which counts only fluids).
+ * SV_CheckWater, which counts only fluids).
  * @see Quakespasm-Spiked Quake/world.c SV_PointContentsAllBsps
  */
 export function svEntityContents(p: Vec3Read): number | null {

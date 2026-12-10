@@ -157,7 +157,7 @@ Deno.test("only the shooter's own traces at monsters are rewound", async () => {
   await withPlayers(({ s, shooter, target, start, then, now, t1 }) => {
     s.svAntilagBegin(shooter, t1);
     // a trace that isn't the shooter's. It ignores nothing: ignoring the
-    // world would pass every player (no owner), as in id's svClipToLinks
+    // world would pass every player (no owner), as in id's SV_ClipToLinks
     const trace = new s.Trace();
     const other = s.svAntilagMoveInto(
       start,

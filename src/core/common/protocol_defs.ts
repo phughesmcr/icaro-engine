@@ -61,7 +61,7 @@ export const PROTOCOL_ICARO = 1015;
 // CLC_MOVE_BACKUP) and that many moves, oldest first, each its sequence
 // (short), its length in milliseconds (float), angles, forward/side/up,
 // buttons and impulse; the server runs each new move on its own, as QW's
-// svRunCmd does (sv_user.ts). Revision 6 ends each move with the server
+// SV_RunCmd does (sv_user.ts). Revision 6 ends each move with the server
 // time its frame drew other players at (float, -1 for none), which the
 // server rewinds the player's hitscan to (sv_antilag.ts). The client reads
 // revisions 1 to 6 with one table (1 and 2 hold no svc_moveack, 1 to 3 no

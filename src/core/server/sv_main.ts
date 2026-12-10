@@ -287,7 +287,7 @@ export {
 // Module-level state
 
 // The edicts svSpawnServer allocates up front; more are added on demand
-// (progs.ts ED_GrowEdicts). Not in C, which allocates sv.max_edicts.
+// (progs.ts edGrowEdicts). Not in C, which allocates sv.max_edicts.
 const SV_INITIAL_EDICTS = 1024;
 
 const localmodels = new Array(MAX_MODELS);
@@ -1247,7 +1247,7 @@ export function svEmitPacketEntities(
   let from: PacketEntities | null;
   let oldmax;
 
-  // QW svEmitPacketEntities: the frame to delta from must still be in the
+  // QW SV_EmitPacketEntities: the frame to delta from must still be in the
   // client's backup. clc_delta carries the sequence as one byte, so compare
   // modulo 256 (as CL_ParsePacketEntities does); too old means a full update.
   let useDelta = client.deltaSequence !== -1;

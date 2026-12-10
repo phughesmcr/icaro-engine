@@ -1898,7 +1898,7 @@ export function svPhysics(): void {
 
     if (i > 0 && i <= svs.maxclients) {
       // Revision 5 (not in C): a client whose moves run as they arrive moved
-      // in svRunClients (sv_user.ts svRunCmd), as QW's svPhysics skips
+      // in svRunClients (sv_user.ts svRunCmd), as QW's SV_Physics skips
       // clients ("clients are run directly from packets")
       if (!svs.clients[i - 1].runsMoves) {
         svPhysicsClient(ent, i);
@@ -1937,7 +1937,7 @@ export function svPhysics(): void {
         svLinkEdict(ent, true);
       }
     }
-    // id's svPhysics calls Sys_Error for any other movetype. Deviation
+    // id's SV_Physics calls Sys_Error for any other movetype. Deviation
     // (FTEQW WPhys_RunEntity): the entity neither moves nor thinks this frame.
 
     svSetSendInterval(ent);
