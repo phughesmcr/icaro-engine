@@ -133,6 +133,8 @@ export class ParticleType {
   next: ParticleType | null = null;
   /** `assoc`: a type of this name takes the place of `next` */
   assoc: string | null = null;
+  /** `inwater`: the type of this name an effect starts from in a liquid */
+  inWater: string | null = null;
 
   /** "config.name", the key it is stored and referred to by */
   readonly key: string;

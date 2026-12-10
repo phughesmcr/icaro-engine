@@ -853,6 +853,8 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 - **Part 18 (#938):** `assoc` in `r_part` configs, refused when it would loop.
 - **Part 19 (#939):** drawing again at the same time, as `timerefresh` does, no longer
   moves scripted particles (QSS's own `oldtime`).
+- **Part 20:** `inwater` in `r_part` configs, and `r_part_contentswitch`, which also
+  gates `underwater` and `notunderwater` at the spawn.
 
 #### N16. Rain and snow (`DP_TE_PARTICLERAIN`, `DP_TE_PARTICLESNOW`) **Fixed (#878, #892)**
 
