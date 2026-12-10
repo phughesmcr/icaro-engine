@@ -468,6 +468,7 @@ export function Host_InitCommands(game: GameModule): void {
   // No flags: neither a client nor a remote server's stuffcmd may run these
   // (platform/trust.ts)
   Cmd_AddCommand("game", Host_Game_f);
+  Cmd_AddCommand("gamedir", Host_Game_f); // Quakespasm-Spiked, FTEQW
   Cmd_AddCommand("games", Host_Mods_f); // QuakeSpasm: an alias of "mods"
   Cmd_AddCommand("mods", Host_Mods_f);
   Cmd_AddCommand("maps", Host_Maps_f);
@@ -691,7 +692,7 @@ function COM_Path_f(): void {
  * Web-only: restarts the game with the game directory dir, or with id1 alone
  * when null. The browser's reloads the page with ?game= (app/engine_start.ts).
  */
-export type host_gameswitch_t = (dir: string | null) => void;
+export type host_gameswitch_t = (dirs: readonly string[]) => void;
 
 let host_gameswitch: host_gameswitch_t | null = null;
 
@@ -734,14 +735,15 @@ export function Host_GameSwitchRefusal(): string | null {
 }
 
 /**
- * QuakeSpasm common.c COM_Game_f: game [directory].
+ * game [directory ...] [-pack ...], also `gamedir`: "-" arguments (mission
+ * packs) are mounted first, then the directories in the order given.
  *
  * Deliberate deviation: C switches the file system in place. The browser
- * reloads the page with ?game=<directory> instead (Host_SetGameSwitcher), so
- * one game directory can be asked for: not QuakeSpasm's second, different
- * mission pack argument, nor Ironwail's list of directories. With no switcher
- * (a dedicated server, the desktop app) it only says what to do. Over a
- * base that isn't id's data it switches without the registered version (Host_GameNeedsRegistered).
+ * reloads the page with one ?game= per directory instead
+ * (Host_SetGameSwitcher). With no switcher (a dedicated server, the desktop
+ * app) it only says what to do. Over a base that isn't id's data it switches
+ * without the registered version (Host_GameNeedsRegistered).
+ * @see Quakespasm-Spiked Quake/common.c COM_Game_f
  */
 function Host_Game_f(): void {
   // not C: a client's or a remote server's command never reloads the page
@@ -759,40 +761,35 @@ function Host_Game_f(): void {
     return;
   }
 
-  let p = Cmd_Argv(1);
-  if (p === "" || p === "." || /\.\.|[/\\:]/.test(p)) {
-    Con_Printf("gamedir should be a single directory name, not a path\n");
-    return;
-  }
-
-  const lower = p.toLowerCase();
-  if (COM_IsMissionPack(lower)) p = lower;
-
-  if (Cmd_Argc() > 2) {
-    const p2 = Cmd_Argv(2).toLowerCase();
-    if (
-      p2.startsWith("-") === false || !COM_IsMissionPack(p2.slice(1))
-    ) {
-      Con_Printf('invalid mission pack argument to "game"\n');
+  const packs: string[] = [];
+  const named: string[] = [];
+  for (let i = 1; i < Cmd_Argc(); i++) {
+    let p = Cmd_Argv(i);
+    const pack = p.startsWith("-");
+    if (pack) p = p.slice(1);
+    if (p === "" || p === "." || /\.\.|[/\\:]/.test(p)) {
+      Con_Printf("gamedir should be a single directory name, not a path\n");
       return;
     }
-    if (lower === "id1") {
-      Con_Printf("no mission pack arguments to id1 game\n");
+    const lower = p.toLowerCase();
+    if (lower === "id1") continue; // always there
+    if (COM_IsMissionPack(lower)) p = lower;
+    if (COM_GameDirIsValid(p) === false) {
+      Con_Printf('No such game directory "%s"\n', p);
       return;
     }
-    if (p2.slice(1) !== lower) {
-      Con_Printf('"game" can\'t add a mission pack to another game here\n');
-      return;
-    }
+    (pack ? packs : named).push(p);
   }
 
-  const dir = lower === "id1" ? null : p;
-  if (dir !== null && COM_GameDirIsValid(dir) === false) {
-    Con_Printf('No such game directory "%s"\n', p);
-    return;
-  }
-
-  if (lower === Host_GameName().toLowerCase()) {
+  const seen = new Set<string>();
+  const dirs = [...packs, ...named].filter((dir) => {
+    const lower = dir.toLowerCase();
+    if (seen.has(lower)) return false;
+    seen.add(lower);
+    return true;
+  });
+  const current = COM_GameDirArgs(com_args_state.com_argv);
+  if (dirs.join(";").toLowerCase() === current.join(";").toLowerCase()) {
     Con_Printf('"game" is already "%s"\n', Host_GameName());
     return;
   }
@@ -805,10 +802,10 @@ function Host_Game_f(): void {
     return;
   }
 
-  const exists = dir === null ? Promise.resolve(true) : COM_GameDirExists(dir);
-  host_gamecheck = exists.then((found) => {
-    if (found === false) {
-      Con_Printf('No such game directory "%s"\n', p);
+  host_gamecheck = Promise.all(dirs.map(COM_GameDirExists)).then((found) => {
+    const missing = found.indexOf(false);
+    if (missing !== -1) {
+      Con_Printf('No such game directory "%s"\n', dirs[missing]);
       return;
     }
 
@@ -817,8 +814,8 @@ function Host_Game_f(): void {
     if (clhost !== null) clhost.CL_Disconnect();
     server_context.Host_ShutdownServer(true);
 
-    Con_Printf('"game" changed to "%s"\n', dir ?? "id1");
-    gameswitch(dir);
+    Con_Printf('"game" changed to "%s"\n', dirs.join(";") || "id1");
+    gameswitch(dirs);
   });
 }
 
