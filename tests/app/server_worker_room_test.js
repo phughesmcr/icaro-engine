@@ -20,6 +20,9 @@ const {
 const { contentGame } = await import("../../src/app/client_games.ts");
 const { cl, cls, SIGNONS } = await import("../../src/core/client/client.ts");
 const { Cbuf_AddText } = await import("../../src/core/console/cmd.ts");
+const { client_host_state } = await import(
+  "../../src/core/host/client_host.ts"
+);
 const { localServer } = await import("../../src/core/host/local_server.ts");
 const { net_state } = await import("../../src/core/net/net_state.ts");
 const rtc = await import("../../src/platform/browser/net/net_webrtc.ts");
@@ -96,6 +99,15 @@ Deno.test("a room's server in a Worker keeps its own time and takes joiners the 
   // The headless page registers no browser transports: its WebRTC driver
   // is started here, as NET_Init would
   assertEqual(rtc.RTC_Init(5), true, "the page's WebRTC driver");
+  // The page ends a lobby room through onServerShutdown; count the calls
+  const clhost = client_host_state.host;
+  assert(clhost !== null, "no client host");
+  const onServerShutdown = clhost.onServerShutdown;
+  let roomEnds = 0;
+  clhost.onServerShutdown = () => {
+    roomEnds++;
+    onServerShutdown();
+  };
   try {
     Cbuf_AddText("maxplayers 2\n");
     await framesUntil(
@@ -152,6 +164,17 @@ Deno.test("a room's server in a Worker keeps its own time and takes joiners the 
       "the server dropped the joiner",
     );
 
+    // A level change keeps the room: the page doesn't end it
+    const spawns = localServer().spawnCount;
+    const endsBefore = roomEnds;
+    Cbuf_AddText("changelevel " + GD_BASE_MAPS.hub + "\n");
+    await framesUntil(
+      () => localServer().spawnCount > spawns && cls.signon === SIGNONS,
+      3000,
+      "changelevel didn't finish",
+    );
+    assertEqual(roomEnds, endsBefore, "a changelevel ended the room");
+
     // Back to single player: the page's frames run the server again
     Cbuf_AddText("disconnect\nmaxplayers 1\n");
     await framesUntil(
@@ -161,6 +184,7 @@ Deno.test("a room's server in a Worker keeps its own time and takes joiners the 
       400,
       "maxplayers 1 didn't stop the room",
     );
+    assert(roomEnds > endsBefore, "disconnect didn't end the room");
     await headless_map(GD_BASE_MAPS.hub, 3000);
     const before = cl.mtime[0];
     await delay(300);
@@ -173,6 +197,7 @@ Deno.test("a room's server in a Worker keeps its own time and takes joiners the 
       "single player keeps the page's time: " + (cl.mtime[0] - before),
     );
   } finally {
+    clhost.onServerShutdown = onServerShutdown;
     worker.stop();
     rtc.RTC_SetSignaller(null);
     rtc.RTC_Shutdown();

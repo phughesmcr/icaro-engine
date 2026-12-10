@@ -3,9 +3,12 @@
  * The local server in a module Worker (docs/design/server-worker.md): host.ts's
  * Host_Init with no client, over the paks the page mounted, connected to the
  * page's client by a MessagePort driver in loopback's place. The page drives
- * its clock with `tick`s and runs the server half of `map`, `load` and the
- * other server commands here (server_worker_link.ts); cvars, console text and
- * save slots cross as control messages (server_worker_protocol.ts).
+ * single player's clock with `tick`s; a room (maxplayers above 1) keeps its
+ * own, and its WebRTC joiners, whose peer connections the page holds, come
+ * through the relay (net_rtcrelay.ts). The page runs the server half of `map`,
+ * `load` and the other server commands here (server_worker_link.ts); cvars,
+ * console text and save slots cross as control messages
+ * (server_worker_protocol.ts).
  *
  * Loads no client, renderer, sound or `three`:
  * server/tests/dedicated_server_graph_test.js walks its imports.
@@ -39,6 +42,8 @@ import {
 } from "../core/console/cvar.ts";
 import {
   Host_Init,
+  host_maxfps,
+  HOST_NETINTERVAL,
   Host_SetShutdownNoWait,
   Host_ShutdownServer,
   Host_WorkerFrame,
@@ -48,7 +53,6 @@ import {
   Host_SetChangelevelFetch,
 } from "../core/host/host_cmd.ts";
 import { type LocalClient, setLocalClient } from "../core/host/local_client.ts";
-import { host_timing } from "../core/host/host_state.ts";
 import {
   type room_clock_t,
   Room_ClockStart,
@@ -310,14 +314,19 @@ function tellJoiners(text: string): void {
  * A room (maxplayers above 1) runs on its own clock, as the dedicated
  * server does (server/game_server.ts runServerLoop), so a hidden or stalled
  * page doesn't stop it; single player runs on the page's ticks, as the
- * listen server it replaces did. Each tick is host_netinterval long (1/72 s,
- * the page's own server rate), else ROOM_TICK_DEFAULT.
+ * listen server it replaces did. Each tick is as long as the page's own
+ * server frame would be: HOST_NETINTERVAL (1/72 s) when host_maxfps (the
+ * page's, mirrored) turns renderer/network isolation on, else 1/host_maxfps
+ * clamped to 10 or more, as _Host_FilterTime caps frames. The Worker has no
+ * renderer, so its own host_netinterval stays 0.
  */
 const room_clock: room_clock_t = { start: 0, step: 0, n: 0, dropped: 0 };
 let roomTimer: ReturnType<typeof setTimeout> | null = null;
 
 function roomStep(): number {
-  return Room_TickLength(host_timing.host_netinterval);
+  const maxfps = host_maxfps.value;
+  if (maxfps > 72 || maxfps <= 0) return HOST_NETINTERVAL;
+  return Room_TickLength(1 / Math.max(10, maxfps));
 }
 
 function isRoom(): boolean {

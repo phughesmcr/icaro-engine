@@ -57,7 +57,7 @@ import {
 } from "./server_worker_protocol.ts";
 
 /**
- * host_serverworker 1 runs the local server (single player) in a Worker
+ * host_serverworker 1 runs the local server (single player and rooms) in a Worker
  * from the next page load. Off by default while the Worker is new.
  */
 export const host_serverworker = new cvar_t("host_serverworker", "0", true);

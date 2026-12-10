@@ -116,6 +116,8 @@ one bundle.
 | `tick`: frame time and `key_dest` is game (single player) | `status`: `sv.active`, `sv.name`, `sv.paused`, `svs.maxclients`, active players, and the id of the request it answers |
 | `spawn`: `map` or `load` text, the map file, a `load`'s save text | `spawned`: whether the map started, after the Worker's next frame |
 | `shutdown`, `autosave`                 | `tock` (a tick ran), `autosaved` (the map, or none) |
+| `tell`: a notice for the room's joiners | |
+| `rtc`: a joiner's channel and its events (the relay) | `rtc`: the Worker's sends and closes (the relay) |
 | `fetched`: whether the page has the file | `fetch`: a map a `changelevel` must fetch, which the page fetches too, so its client finds it on the reconnect |
 |                                        | `storage`: a save or autosave the server wrote |
 
@@ -263,8 +265,8 @@ Demos, `timedemo` and demo recording are client-side and don't change.
 **Rooms** (`maxplayers` above 1) run on the Worker's own clock at the rate
 they tick at now (`host_netinterval`, 72 Hz by default), with the dedicated
 room's fixed-tick clock (`Room_TicksDue`, in `src/core/host/room_clock.ts` so
-both use it; else `ROOM_TICK_DEFAULT` when `host_maxfps` turns the interval
-off), so a hidden or stalled host tab no longer stops the room. The Worker
+both use it; at `host_maxfps` 72 or below, which turns the interval off, a
+tick is `1/host_maxfps`, as the page's server frames are), so a hidden or stalled host tab no longer stops the room. The Worker
 starts the clock when a frame leaves `maxplayers` above 1 and stops it when
 one leaves it at 1; meanwhile the page's `tick`s run no server frame. The
 host's own client lerps as a listen host with `host_netinterval` does,
@@ -306,7 +308,8 @@ connections stay on the page (`net_rtclobby.ts`, `net_webrtc.ts`). Two steps:
    failed Worker's joiners are closed on the page. A host tab that goes away
    (`Host_PageHide`) asks the Worker to end the game, but its
    `svc_disconnect` would have to come back through the page, which doesn't
-   wait: joiners see their connection close instead.
+   wait: joiners see their connection close as the page unloads (a browser
+   that keeps the page frozen, rather than unloading it, is unverified).
 2. **Transfer** (where the browser allows it): the joiner's two data channels
    are transferred to the Worker (Chromium 130+, Firefox 144+; measured in
    Chromium 156 by the spike), so packets skip the page. A `DataCloneError`

@@ -1415,7 +1415,7 @@ export function Host_ShutdownServer(crash: boolean): void {
  * deliberate, since a frozen page can't serve its players. A server in a
  * Worker is asked to end the game there and the page's lobby room closes,
  * but its svc_disconnect has to come back through this page, which won't
- * wait for it: joiners see their connection close.
+ * wait for it: joiners see their connection close as the page unloads.
  */
 export function Host_PageHide() {
   const link = localServerLink();
