@@ -415,7 +415,7 @@ and skip rereading.
 | `ents`   | nearest N entities, egocentric: id, kind, distance, bearing L/R, up/down, visible flag, hp if known                                                                                                                 | ~5 to 10 tokens each   | `cl_entities` and `cl.model_precache` names, plus a line-of-sight trace                                      |
 | `events` | damage taken (from `svc_damage`), pickups, centerprints (`SCR_CenterPrint`, `src/core/draw/gl_screen.ts`), console and notify lines (`Con_Printf`, `src/core/console/console.ts`), deaths and kills, level change | varies                 | ring buffer with a cursor                                                                                    |
 | `map`    | egocentric ASCII grid (for example 21x21 cells of 32 units, player at centre and facing up), with walls from hull traces and entity glyphs                                                                          | ~150 to 250 tokens     | world model hull traces (`SV_Move`, `src/core/server/world.ts` at `ad9a0fb`, or pmove traces)                       |
-| `ui`     | current menu name, items as text, cursor; console visible or not; last N console lines                                                                                                                              | ~30 tokens             | `m_state` (`src/games/quake/menu.ts`), plus the cursor getter `M_AgentState` (`src/games/quake/menu.ts`) |
+| `ui`     | current menu name, items as text, cursor; console visible or not; last N console lines                                                                                                                              | ~30 tokens             | `menu_state.m_state` (`src/games/shared/menu/menu_state.ts`), plus the cursor getter `M_AgentState` (`src/games/shared/menu/menu_dispatch.ts`) |
 | `screen` | PNG or JPEG of the composited 3D canvas and 2D overlay at a chosen size                                                                                                                                             | ~100 tokens at 320x240 | read back right after render, since there is no `preserveDrawingBuffer` (`src/platform/browser/vid.ts`)  |
 | `rl`     | typed arrays: RGB, depth, per-pixel entity-id labels, automap                                                                                                                                                       | binary                 | RGB is `screen_rgba`, depth and labels `view_buffers` (Adapters); no automap                                 |
 
@@ -542,7 +542,7 @@ document it. A useful `goto` needs a graph. Options, in order:
     visible text, `button`, `toggle`, `slider`, `choice` or `binding`, and what
     the row shows or `null`. `menu( x )` takes an id or label text. Covered:
     main, single player, multiplayer, quit, options, Customize controls, Touch
-    controls, Advanced and its pages (`M_MenuRows` in `menu.ts`).
+    controls, Advanced and its pages (`M_MenuRows` in `menu_dispatch.ts`).
   - Typical use: one `javascript_tool` call does `icaro.step(...)` and gets the
     next observation back, so each turn is one round trip.
   - URL flags (as built): `window.icaro` is always present. `?agent=lockstep` or
