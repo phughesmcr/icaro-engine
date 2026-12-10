@@ -263,7 +263,8 @@ days, L a week or more.
   `rogue`, `hipnotic`, `quoth` or any other name `COM_GameDirIsValid` accepts,
   and `-quoth` exists. The headless host mounts every `-game`, as does the
   browser's command line, though a URL names one `?game=`. The servers still
-  take one. There is no `lq1` directory. A directory needs a `pak0.pak`. No
+  take one. There is no `lq1` directory. **Done (#807):** a directory needs no
+  `pak0.pak`, and its loose files come before its paks, as in Quakespasm-Spiked. No
   Quoth or mod data was run in #277; the browser check ran Arcane Dimensions,
   and #306 later loaded 11 of Quoth's 12 maps in a browser.
 - **Protocol dispatch and the 666 and 999 demo readers.** **Done (#274, #278):**
