@@ -329,8 +329,7 @@ export function Sys_PageURL(roomId?: string | null): string {
     params.set("room", roomId);
   }
   const current = new URLSearchParams(globalThis.location.search);
-  const game = current.get("game");
-  if (game !== null) params.set("game", game);
+  for (const game of current.getAll("game")) params.append("game", game);
   const server = current.get("server");
   if (server !== null && Sys_ParseLobbyURL(server) !== null) {
     params.set("server", server);
