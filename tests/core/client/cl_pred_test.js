@@ -14,17 +14,17 @@ import {
 import {
   ca_connected,
   cl,
-  cl_entities,
+  clEntities,
   cls,
   SIGNONS,
 } from "../../../src/core/client/client.ts";
 import {
   movevars,
-  PlayerMove,
-  PM_NQ_Move,
-  PM_PointContents,
-  PM_TestPlayerPosition,
+  playerMove,
+  pmNQMove,
   pmove,
+  pmPointContents,
+  pmTestPlayerPosition,
 } from "../../../src/core/client/pmove.ts";
 import {
   PF_FLY,
@@ -34,34 +34,34 @@ import {
   PS_NOLERP,
 } from "../../../src/games/shared/protocol.ts";
 import {
-  CL_AcknowledgeCommand,
-  CL_AcknowledgeMove,
-  CL_CalcPing,
-  CL_GetDisplayPing,
-  CL_GetEntityFrame,
-  CL_GetFrame,
-  CL_GetIncomingSequence,
-  CL_GetOutgoingSequence,
-  CL_GetPredictedPlayer,
-  CL_InitPrediction,
-  CL_NetStats,
   cl_nopred,
-  cl_playermoves,
-  cl_prederrors,
   cl_predict_players,
-  CL_PredictMove,
-  CL_PredictUsercmd,
-  CL_ResetPrediction,
-  CL_SetPlayerInfo,
-  CL_SetServerSequence,
-  CL_SetServerState,
-  CL_SetUpPlayerPrediction,
-  CL_SetValidSequence,
-  cl_simorg,
-  cl_simsmooth,
-  CL_StoreCommand,
-  cl_viewcorrections,
-  player_state_t,
+  clAcknowledgeCommand,
+  clAcknowledgeMove,
+  clCalcPing,
+  clGetDisplayPing,
+  clGetEntityFrame,
+  clGetFrame,
+  clGetIncomingSequence,
+  clGetOutgoingSequence,
+  clGetPredictedPlayer,
+  clInitPrediction,
+  clNetStats,
+  clPlayermoves,
+  clPrederrors,
+  clPredictMove,
+  clPredictUsercmd,
+  clResetPrediction,
+  clSetPlayerInfo,
+  clSetServerSequence,
+  clSetServerState,
+  clSetUpPlayerPrediction,
+  clSetValidSequence,
+  clSimorg,
+  clSimsmooth,
+  clStoreCommand,
+  clViewcorrections,
+  PlayerState,
 } from "../../../src/core/client/cl_pred.ts";
 import { read as readNetplay } from "../../../src/app/dev/netplay.ts";
 import {
@@ -80,17 +80,17 @@ import { cmdExecuteString, srcCommand } from "../../../src/core/console/cmd.ts";
 import { conSetPrintFunctions } from "../../../src/core/common/common.ts";
 import { sprintf } from "../../../src/core/console/console.ts";
 import { NET_DiagIncoming } from "../../../src/core/net/net_diag.ts";
-import { CL_SendCmd } from "../../../src/core/client/cl_main.ts";
-import { CL_SendMove } from "../../../src/core/client/cl_input.ts";
+import { clSendCmd } from "../../../src/core/client/cl_main.ts";
+import { clSendMove } from "../../../src/core/client/cl_input.ts";
 import {
-  CL_LerpAddSnapshot,
-  CL_LerpReset,
-  CL_LerpTime,
-  CL_LerpUpdate,
+  clLerpAddSnapshot,
+  clLerpReset,
+  clLerpTime,
+  clLerpUpdate,
 } from "../../../src/core/client/cl_lerp.ts";
 import { TC_BindClientHost } from "../../support/client_host_bind.js";
 
-// CL_PredictMove / CL_SetUpPlayerPrediction state handling (PRED-1, -4, -5)
+// clPredictMove / clSetUpPlayerPrediction state handling (PRED-1, -4, -5)
 // Floor with its top at z = 0 (hull 1: origin z >= 24)
 function floorHull(z) {
   return {
@@ -133,12 +133,12 @@ function withClient(fn) {
   const oldView = cl.viewentity;
   const oldHealth = cl.stats[0];
   try {
-    CL_ResetPrediction();
+    clResetPrediction();
     cl.worldmodel = worldmodel;
     cl.viewentity = 1;
     fn();
   } finally {
-    CL_ResetPrediction();
+    clResetPrediction();
     cl.worldmodel = oldWorld;
     for (let i = 0; i < oldPrecache.length; i++) {
       cl.modelPrecache[i] = oldPrecache[i];
@@ -157,7 +157,7 @@ function init() {
   }
   initialised = true;
   try {
-    CL_InitPrediction();
+    clInitPrediction();
   } catch (e) {
     // cvar / command registration may already have happened in this isolate
     void e;
@@ -184,7 +184,7 @@ function snapshot(previous, time, origin, yaw = 0) {
   cmd.angles[1] = yaw;
   cl.mtime[1] = previous;
   cl.mtime[0] = time;
-  CL_SetPlayerInfo(1, origin, [0, 0, 0], 0, 0, 0, 0, 0, 0, cmd, 1, 0);
+  clSetPlayerInfo(1, origin, [0, 0, 0], 0, 0, 0, 0, 0, 0, cmd, 1, 0);
 }
 
 Deno.test("other players are drawn between the last two snapshots by default", () => {
@@ -192,8 +192,8 @@ Deno.test("other players are drawn between the last two snapshots by default", (
   withClient(() => {
     const oldMtime = cl.mtime.slice();
     const draw = (frac) => {
-      CL_SetUpPlayerPrediction(true, frac);
-      return CL_GetPredictedPlayer(1);
+      clSetUpPlayerPrediction(true, frac);
+      return clGetPredictedPlayer(1);
     };
     try {
       snapshot(0.95, 1, [0, 0, 500], 350);
@@ -205,14 +205,14 @@ Deno.test("other players are drawn between the last two snapshots by default", (
       assertNear(draw(0.25).angles[1], 355, 1e-5, "yaw, the short way");
       assertNear(draw(1).origin[0], 20, 0, "the newest snapshot");
       assertEqual(
-        CL_GetPredictedPlayer(1).state_origin[0],
+        clGetPredictedPlayer(1).stateOrigin[0],
         20,
         "state_origin stays the server's",
       );
 
       // demo playback passes dopred false
-      CL_SetUpPlayerPrediction(false, 0.25);
-      assertEqual(CL_GetPredictedPlayer(1).origin[0], 20, "not in demos");
+      clSetUpPlayerPrediction(false, 0.25);
+      assertEqual(clGetPredictedPlayer(1).origin[0], 20, "not in demos");
 
       // the same server time again (paused) keeps what it lerps from
       snapshot(1.05, 1.05, [20, 0, 500], 10);
@@ -239,8 +239,8 @@ Deno.test("a snapshot is stamped with the acknowledged command's send time", () 
       host_timing.realtime = 9.9;
       const sequence = forwardCommand(9.9);
       host_timing.realtime = 10; // 100 ms round trip
-      CL_AcknowledgeCommand(sequence);
-      CL_SetPlayerInfo(
+      clAcknowledgeCommand(sequence);
+      clSetPlayerInfo(
         1,
         [0, 0, 500],
         [300, 0, 0],
@@ -255,16 +255,16 @@ Deno.test("a snapshot is stamped with the acknowledged command's send time", () 
         0,
       );
       assertNear(
-        CL_GetPredictedPlayer(1).msgtime,
+        clGetPredictedPlayer(1).msgtime,
         9.87,
         1e-9,
         "send time less msec",
       );
       withPredictPlayers(1, () => {
-        CL_SetUpPlayerPrediction(true);
+        clSetUpPlayerPrediction(true);
         // half of the 50 ms since then, less latency, plus QW's 20 ms
         assert(
-          CL_GetPredictedPlayer(1).origin[0] > 0,
+          clGetPredictedPlayer(1).origin[0] > 0,
           "extrapolated at latency",
         );
       });
@@ -281,7 +281,7 @@ Deno.test("CL_SetUpPlayerPrediction extrapolates from the server state every cal
       const cmd = idleCmd();
       cmd.forwardmove = 0;
       // player 2, in the air moving +x, last update 100 ms ago
-      CL_SetPlayerInfo(
+      clSetPlayerInfo(
         1,
         new Float32Array([0, 0, 500]),
         new Float32Array([300, 0, 0]),
@@ -295,11 +295,11 @@ Deno.test("CL_SetUpPlayerPrediction extrapolates from the server state every cal
         1,
       );
 
-      CL_SetUpPlayerPrediction(true);
-      const first = CL_GetPredictedPlayer(1).origin.slice();
-      CL_SetUpPlayerPrediction(true);
-      CL_SetUpPlayerPrediction(true);
-      const third = CL_GetPredictedPlayer(1).origin;
+      clSetUpPlayerPrediction(true);
+      const first = clGetPredictedPlayer(1).origin.slice();
+      clSetUpPlayerPrediction(true);
+      clSetUpPlayerPrediction(true);
+      const third = clGetPredictedPlayer(1).origin;
 
       if (first[0] <= 0) {
         throw new Error(`expected forward extrapolation, got x ${first[0]}`);
@@ -309,8 +309,8 @@ Deno.test("CL_SetUpPlayerPrediction extrapolates from the server state every cal
       }
 
       // dopred = false gives back the server position
-      CL_SetUpPlayerPrediction(false);
-      assertNear(CL_GetPredictedPlayer(1).origin[0], 0, 0, "unpredicted x");
+      clSetUpPlayerPrediction(false);
+      assertNear(clGetPredictedPlayer(1).origin[0], 0, 0, "unpredicted x");
     })
   );
 });
@@ -321,10 +321,10 @@ Deno.test("CL_PredictMove leaves cl.time alone and survives a full physents list
     // solid brush entities: more than pmove.physents can hold
     const brush = { name: "*1", hulls: [floorHull(-1000), floorHull(-1000)] };
     cl.modelPrecache[1] = brush;
-    CL_SetValidSequence(1);
-    const pak = CL_GetEntityFrame(1).packet_entities;
+    clSetValidSequence(1);
+    const pak = clGetEntityFrame(1).packetEntities;
     const count = pmove.physents.length + 10;
-    pak.num_entities = count;
+    pak.numEntities = count;
     for (let i = 0; i < count; i++) {
       const s = pak.state(i);
       s.number = i + 2;
@@ -333,9 +333,9 @@ Deno.test("CL_PredictMove leaves cl.time alone and survives a full physents list
       s.origin.fill(0);
     }
 
-    // other players, so CL_SetSolidPlayers runs with the list full
+    // other players, so clSetSolidPlayers runs with the list full
     for (let p = 1; p < 6; p++) {
-      CL_SetPlayerInfo(
+      clSetPlayerInfo(
         p,
         new Float32Array([p * 100, 0, 24]),
         new Float32Array(3),
@@ -351,16 +351,16 @@ Deno.test("CL_PredictMove leaves cl.time alone and survives a full physents list
     }
 
     cl.stats[0] = 100; // STAT_HEALTH
-    CL_SetServerState(new Float32Array([0, 0, 24]), new Float32Array(3), true);
+    clSetServerState(new Float32Array([0, 0, 24]), new Float32Array(3), true);
     // sequence 0 is the acknowledged frame; sequence 1 gets predicted
     const cmd = idleCmd();
     cmd.msec = 13;
     cmd.forwardmove = 200;
-    CL_StoreCommand(cmd, -1);
-    CL_StoreCommand(cmd, -0.5);
+    clStoreCommand(cmd, -1);
+    clStoreCommand(cmd, -0.5);
 
     cl.time = 1234.5;
-    CL_PredictMove();
+    clPredictMove();
 
     if (cl.time !== 1234.5) {
       throw new Error(`cl.time changed to ${cl.time}`);
@@ -368,9 +368,9 @@ Deno.test("CL_PredictMove leaves cl.time alone and survives a full physents list
     if (pmove.numphysent > pmove.physents.length) {
       throw new Error(`numphysent ${pmove.numphysent} past the array`);
     }
-    if (cl_simorg[0] <= 0) {
+    if (clSimorg[0] <= 0) {
       throw new Error(
-        `expected the player to move forward, got ${cl_simorg[0]}`,
+        `expected the player to move forward, got ${clSimorg[0]}`,
       );
     }
   });
@@ -379,12 +379,12 @@ Deno.test("CL_PredictMove leaves cl.time alone and survives a full physents list
 Deno.test("CL_ResetPrediction clears carried player state", () => {
   init();
   withClient(() => {
-    const ps = CL_GetFrame(0).playerstate;
+    const ps = clGetFrame(0).playerstate;
     ps.oldbuttons = 2;
     ps.onground = true;
     ps.waterjumptime = 1;
     ps.waterlevel = 3;
-    CL_SetPlayerInfo(
+    clSetPlayerInfo(
       1,
       new Float32Array([1, 2, 3]),
       new Float32Array(3),
@@ -398,7 +398,7 @@ Deno.test("CL_ResetPrediction clears carried player state", () => {
       1,
     );
 
-    CL_ResetPrediction();
+    clResetPrediction();
 
     if (
       ps.oldbuttons !== 0 || ps.onground !== false || ps.waterjumptime !== 0 ||
@@ -407,9 +407,9 @@ Deno.test("CL_ResetPrediction clears carried player state", () => {
       throw new Error("frame player state survived the reset");
     }
 
-    // server_sequence is 0 again; the old player must not match it
-    CL_SetUpPlayerPrediction(false);
-    if (CL_GetPredictedPlayer(1) !== null) {
+    // serverSequence is 0 again; the old player must not match it
+    clSetUpPlayerPrediction(false);
+    if (clGetPredictedPlayer(1) !== null) {
       throw new Error("predicted player survived the reset");
     }
   });
@@ -426,14 +426,14 @@ Deno.test("CL_SetSolidEntities uses the PE_SOLID info, brush entities first", ()
     const monster = { name: "progs/ogre.mdl" }; // alias model: no hulls
     cl.modelPrecache[1] = monster;
     cl.modelPrecache[2] = door;
-    CL_SetValidSequence(1);
-    const pak = CL_GetEntityFrame(1).packet_entities;
+    clSetValidSequence(1);
+    const pak = clGetEntityFrame(1).packetEntities;
 
     // a corpse, then more live monsters than physents, then a door last
     const monsters = pmove.physents.length + 5;
-    pak.num_entities = 0;
+    pak.numEntities = 0;
     const add = (number, modelindex, solid) => {
-      const s = pak.state(pak.num_entities++);
+      const s = pak.state(pak.numEntities++);
       s.number = number;
       s.modelindex = modelindex;
       s.solid = solid;
@@ -453,12 +453,12 @@ Deno.test("CL_SetSolidEntities uses the PE_SOLID info, brush entities first", ()
     add(11 + monsters, 2, PS_BSP);
 
     cl.stats[0] = 100; // STAT_HEALTH
-    CL_SetServerState(new Float32Array([0, 0, 24]), new Float32Array(3), true);
+    clSetServerState(new Float32Array([0, 0, 24]), new Float32Array(3), true);
     const cmd = idleCmd();
     cmd.msec = 13;
-    CL_StoreCommand(cmd, -1);
-    CL_StoreCommand(cmd, -0.5);
-    CL_PredictMove();
+    clStoreCommand(cmd, -1);
+    clStoreCommand(cmd, -0.5);
+    clPredictMove();
 
     const ents = pmove.physents.slice(1, pmove.numphysent);
     if (ents[0].info !== 11 + monsters || ents[0].model !== door) {
@@ -484,11 +484,11 @@ Deno.test("CL_SetSolidEntities uses the PE_SOLID info, brush entities first", ()
 Deno.test("the view player's PF_FLY / PF_NOCLIP select the predicted movetype", () => {
   init();
   const predictFrom = (origin, flags, move) => {
-    CL_ResetPrediction();
+    clResetPrediction();
     cl.worldmodel = worldmodel;
     cl.stats[0] = 100; // STAT_HEALTH
     // the view player is player 0 (cl.viewentity 1)
-    CL_SetPlayerInfo(
+    clSetPlayerInfo(
       0,
       new Float32Array(origin),
       new Float32Array(3),
@@ -506,10 +506,10 @@ Deno.test("the view player's PF_FLY / PF_NOCLIP select the predicted movetype", 
     cmd.forwardmove = move[0];
     cmd.upmove = move[2];
     for (let i = 0; i < 4; i++) {
-      CL_StoreCommand(cmd, -1 + i * 0.05);
+      clStoreCommand(cmd, -1 + i * 0.05);
     }
-    CL_PredictMove();
-    return cl_simorg.slice();
+    clPredictMove();
+    return clSimorg.slice();
   };
 
   withClient(() => {
@@ -533,7 +533,7 @@ Deno.test("the view player's PF_FLY / PF_NOCLIP select the predicted movetype", 
   });
 });
 
-// HUD ping measured on the client (CL_CalcPing / CL_GetDisplayPing), the
+// HUD ping measured on the client (clCalcPing / clGetDisplayPing), the
 // QW way: senttime of a command to the arrival of the server's ack for it.
 function idleCmdClPing() {
   return {
@@ -547,82 +547,82 @@ function idleCmdClPing() {
 }
 
 Deno.test("CL_CalcPing: averages senttime to ack, QW SV_CalcPing style", () => {
-  CL_ResetPrediction();
+  clResetPrediction();
   try {
     const cmd = idleCmdClPing();
     // realtime is the ack's arrival time
-    CL_StoreCommand(cmd, host_timing.realtime - 0.050); // sequence 0
-    CL_StoreCommand(cmd, host_timing.realtime - 0.040); // sequence 1
-    CL_StoreCommand(cmd, host_timing.realtime - 0.030); // sequence 2
-    assertEqual(CL_CalcPing(), -1, "no ack yet");
+    clStoreCommand(cmd, host_timing.realtime - 0.050); // sequence 0
+    clStoreCommand(cmd, host_timing.realtime - 0.040); // sequence 1
+    clStoreCommand(cmd, host_timing.realtime - 0.030); // sequence 2
+    assertEqual(clCalcPing(), -1, "no ack yet");
 
     // The ack names move 1, so move 0 is never stamped
-    CL_AcknowledgeMove(1);
+    clAcknowledgeMove(1);
     assertEqual(
-      CL_GetFrame(0).receivedtime,
+      clGetFrame(0).receivedtime,
       -1,
       "command 0 was superseded, never stamped",
     );
     assertEqual(
-      CL_GetFrame(1).receivedtime,
+      clGetFrame(1).receivedtime,
       host_timing.realtime,
       "command 1 stamped",
     );
-    assertEqual(CL_CalcPing(), 40, "one sample");
+    assertEqual(clCalcPing(), 40, "one sample");
 
     // A later datagram acking the same move doesn't restamp it
-    CL_GetFrame(1).receivedtime = host_timing.realtime - 0.001;
-    CL_AcknowledgeMove(1);
+    clGetFrame(1).receivedtime = host_timing.realtime - 0.001;
+    clAcknowledgeMove(1);
     assertEqual(
-      CL_GetFrame(1).receivedtime,
+      clGetFrame(1).receivedtime,
       host_timing.realtime - 0.001,
       "not restamped",
     );
-    CL_GetFrame(1).receivedtime = host_timing.realtime;
+    clGetFrame(1).receivedtime = host_timing.realtime;
 
-    CL_AcknowledgeMove(2);
-    assertEqual(CL_CalcPing(), 35, "average of 40 and 30 ms");
+    clAcknowledgeMove(2);
+    assertEqual(clCalcPing(), 35, "average of 40 and 30 ms");
   } finally {
-    CL_ResetPrediction();
+    clResetPrediction();
   }
 });
 
 Deno.test("CL_CalcPing: QW odd-latency samples are ignored", () => {
-  CL_ResetPrediction();
+  clResetPrediction();
   try {
     const cmd = idleCmdClPing();
-    CL_StoreCommand(cmd, host_timing.realtime - 2); // sequence 0 counts as acknowledged
-    CL_StoreCommand(cmd, host_timing.realtime - 1.5);
-    CL_AcknowledgeMove(1);
-    assertEqual(CL_GetFrame(1).receivedtime, host_timing.realtime, "stamped");
-    assertEqual(CL_CalcPing(), -1, "over 1 s is dropped");
+    clStoreCommand(cmd, host_timing.realtime - 2); // sequence 0 counts as acknowledged
+    clStoreCommand(cmd, host_timing.realtime - 1.5);
+    clAcknowledgeMove(1);
+    assertEqual(clGetFrame(1).receivedtime, host_timing.realtime, "stamped");
+    assertEqual(clCalcPing(), -1, "over 1 s is dropped");
 
-    CL_StoreCommand(cmd, host_timing.realtime - 0.020);
-    CL_AcknowledgeMove(2);
-    assertEqual(CL_CalcPing(), 20, "only the sane sample");
+    clStoreCommand(cmd, host_timing.realtime - 0.020);
+    clAcknowledgeMove(2);
+    assertEqual(clCalcPing(), 20, "only the sane sample");
   } finally {
-    CL_ResetPrediction();
+    clResetPrediction();
   }
 });
 
 Deno.test("CL_ResetPrediction clears the measurement and the HUD value", () => {
-  CL_ResetPrediction();
+  clResetPrediction();
   try {
     // sequence 0 counts as acknowledged from the start
-    CL_StoreCommand(idleCmdClPing(), host_timing.realtime - 0.025);
-    CL_StoreCommand(idleCmdClPing(), host_timing.realtime - 0.025);
-    CL_AcknowledgeMove(1);
-    assertEqual(CL_GetDisplayPing(10), 25, "measured");
+    clStoreCommand(idleCmdClPing(), host_timing.realtime - 0.025);
+    clStoreCommand(idleCmdClPing(), host_timing.realtime - 0.025);
+    clAcknowledgeMove(1);
+    assertEqual(clGetDisplayPing(10), 25, "measured");
 
-    CL_ResetPrediction();
-    assertEqual(CL_CalcPing(), -1, "CL_CalcPing after reset");
+    clResetPrediction();
+    assertEqual(clCalcPing(), -1, "CL_CalcPing after reset");
     assertEqual(
-      CL_GetDisplayPing(10.5),
+      clGetDisplayPing(10.5),
       -1,
       "display after reset, inside the old 2 s window",
     );
   } finally {
-    CL_ResetPrediction();
+    clResetPrediction();
   }
 });
 
@@ -632,7 +632,7 @@ Deno.test("CL_ResetPrediction clears the measurement and the HUD value", () => {
 // The old NQ sample (sv.time minus the echoed svc_time) is 0 or 50 ms here,
 // so the readout jumped between ~0 and ~45.
 Deno.test("CL_GetDisplayPing: steady on a 30 ms link with a 20 Hz server", () => {
-  CL_ResetPrediction();
+  clResetPrediction();
   try {
     const rtt = 0.030;
     const sendInterval = 1 / 72;
@@ -658,17 +658,17 @@ Deno.test("CL_GetDisplayPing: steady on a 30 ms link with a 20 Hz server", () =>
     for (let now = 0; now < 20; now += readInterval) {
       // client reads replies that have arrived (once per frame)
       while (replies.length > 0 && replies[0][1] <= now) {
-        CL_AcknowledgeMove(replies.shift()[0], now);
+        clAcknowledgeMove(replies.shift()[0], now);
       }
 
       if (now > 4) {
-        shown.push(CL_GetDisplayPing(now));
+        shown.push(clGetDisplayPing(now));
       }
 
       // client sends its moves for this frame
       while (nextSend <= now) {
         const move = sent.length;
-        CL_StoreCommand(cmd, nextSend);
+        clStoreCommand(cmd, nextSend);
         sent.push([move, nextSend + rtt / 2 + jitter()]);
         nextSend += sendInterval;
       }
@@ -710,11 +710,11 @@ Deno.test("CL_GetDisplayPing: steady on a 30 ms link with a 20 Hz server", () =>
       throw new Error(`readout changed ${changes} times`);
     }
   } finally {
-    CL_ResetPrediction();
+    clResetPrediction();
   }
 });
 
-// CL_SendMove stores the tick's full length for prediction, past QW's
+// clSendMove stores the tick's full length for prediction, past QW's
 // 255 ms byte, so prediction runs the same time host_timescale gives the
 // server after a hitch.
 function setCvar(v, value) {
@@ -725,13 +725,13 @@ function setCvar(v, value) {
 // Runs one network frame of dt real seconds and returns the stored msec
 function sendFrame(dt) {
   _Host_FilterTime(dt);
-  cl.movemessages = 0; // CL_SendMove drops the first two: nothing is sent
-  const before = CL_GetOutgoingSequence();
+  cl.movemessages = 0; // clSendMove drops the first two: nothing is sent
+  const before = clGetOutgoingSequence();
   _Host_NetFrame();
-  if (CL_GetOutgoingSequence() === before) {
+  if (clGetOutgoingSequence() === before) {
     throw new Error("no command stored");
   }
-  return CL_GetFrame(CL_GetOutgoingSequence() - 1).cmd.msec;
+  return clGetFrame(clGetOutgoingSequence() - 1).cmd.msec;
 }
 
 function withConnected(fn) {
@@ -744,7 +744,7 @@ function withConnected(fn) {
     timescale: host_timescale.string,
   };
   // _Host_NetFrame sends the command through the ClientHost
-  const unbind = TC_BindClientHost({ sendCmd: CL_SendCmd });
+  const unbind = TC_BindClientHost({ sendCmd: clSendCmd });
   try {
     cls.state = ca_connected;
     cls.signon = SIGNONS;
@@ -784,9 +784,9 @@ Deno.test("a timescaled hitch is predicted for its whole length, past 255 ms", (
 
 Deno.test("the predicted command holds the move shorts the server reads", () => {
   withConnected(() => {
-    cl.movemessages = 0; // CL_SendMove drops the first two: nothing is sent
-    CL_SendMove({ forwardmove: 200.7, sidemove: -100.6, upmove: 40000.5 });
-    const cmd = CL_GetFrame(CL_GetOutgoingSequence() - 1).cmd;
+    cl.movemessages = 0; // clSendMove drops the first two: nothing is sent
+    clSendMove({ forwardmove: 200.7, sidemove: -100.6, upmove: 40000.5 });
+    const cmd = clGetFrame(clGetOutgoingSequence() - 1).cmd;
     // msgWriteShort truncates toward zero and keeps 16 bits
     assertJson(
       [cmd.forwardmove, cmd.sidemove, cmd.upmove],
@@ -800,26 +800,26 @@ Deno.test("a command keeps the time its frame drew the others at, or -1", () => 
   withConnected(() => {
     const realtime = host_timing.realtime;
     try {
-      CL_LerpReset();
+      clLerpReset();
       cl.movemessages = 0;
-      CL_SendMove({ forwardmove: 0, sidemove: 0, upmove: 0 });
-      const none = CL_GetFrame(CL_GetOutgoingSequence() - 1).viewtime;
+      clSendMove({ forwardmove: 0, sidemove: 0, upmove: 0 });
+      const none = clGetFrame(clGetOutgoingSequence() - 1).viewtime;
       assertEqual(none, -1, "not drawn at a render time");
 
       for (let n = 1; n <= 8; n++) {
         host_timing.realtime = n / 60;
-        CL_LerpAddSnapshot(n, 10 + n / 60);
+        clLerpAddSnapshot(n, 10 + n / 60);
       }
-      assertEqual(CL_LerpUpdate(true), true, "drawn at a render time");
-      const drawn = CL_LerpTime();
+      assertEqual(clLerpUpdate(true), true, "drawn at a render time");
+      const drawn = clLerpTime();
       assert(drawn > 10 && drawn < 10 + 8 / 60, "render time " + drawn);
       cl.movemessages = 0;
-      CL_SendMove({ forwardmove: 0, sidemove: 0, upmove: 0 });
-      const frame = CL_GetFrame(CL_GetOutgoingSequence() - 1);
+      clSendMove({ forwardmove: 0, sidemove: 0, upmove: 0 });
+      const frame = clGetFrame(clGetOutgoingSequence() - 1);
       assertEqual(frame.viewtime, drawn, "the frame's render time");
     } finally {
       host_timing.realtime = realtime;
-      CL_LerpReset();
+      clLerpReset();
     }
   });
 });
@@ -832,20 +832,20 @@ Deno.test("unscaled ticks still cap at 100 ms", () => {
 
 // Netcode metrics (Phase 9 step 9.3)
 
-/** A svc_playerinfo, as CL_ParsePlayerInfo hands it over */
+/** A svc_playerinfo, as clParsePlayerInfo hands it over */
 function playerInfo(playernum, origin) {
   const zero = [0, 0, 0];
-  CL_SetPlayerInfo(playernum, origin, zero, 0, 0, 0, 0, 0, 0, null, 1, 0);
+  clSetPlayerInfo(playernum, origin, zero, 0, 0, 0, 0, 0, 0, null, 1, 0);
 }
 
 /**
  * One server datagram acknowledging a command, in cl_parse.ts's order:
- * clientdata (the ack, then CL_SetServerState with the previous origin), then
+ * clientdata (the ack, then clSetServerState with the previous origin), then
  * the view player's playerinfo.
  */
 function serverAck(sequence, previous, origin) {
-  CL_AcknowledgeCommand(sequence);
-  CL_SetServerState(previous, [0, 0, 0], true);
+  clAcknowledgeCommand(sequence);
+  clSetServerState(previous, [0, 0, 0], true);
   playerInfo(0, origin);
 }
 
@@ -853,7 +853,7 @@ function forwardCommand(senttime) {
   const cmd = idleCmd();
   cmd.msec = 14;
   cmd.forwardmove = 200;
-  return CL_StoreCommand(cmd, senttime);
+  return clStoreCommand(cmd, senttime);
 }
 
 Deno.test("an acknowledged move records predicted against server origin", () => {
@@ -864,18 +864,18 @@ Deno.test("an acknowledged move records predicted against server origin", () => 
       cl.stats[0] = 100; // STAT_HEALTH: the dead aren't predicted
       const since = readNetplay().next;
       const start = [0, 0, 24];
-      CL_SetServerState(start, [0, 0, 0], true);
+      clSetServerState(start, [0, 0, 0], true);
       for (let i = 0; i < 3; i++) {
         forwardCommand(99 + i * 0.01);
       }
       // sequence 0 is the baseline's own slot, so 1 and 2 are predicted
-      CL_PredictMove();
-      const first = Array.from(CL_GetFrame(1).playerstate.origin);
+      clPredictMove();
+      const first = Array.from(clGetFrame(1).playerstate.origin);
       assert(first[0] > 0, "the command moved the player");
 
       serverAck(1, start, first); // an exact replay
-      CL_PredictMove();
-      const second = Array.from(CL_GetFrame(2).playerstate.origin);
+      clPredictMove();
+      const second = Array.from(clGetFrame(2).playerstate.origin);
       const off = [second[0] + 3, second[1] + 4, second[2]];
       serverAck(2, first, off);
       // the same move acknowledged again: no new record
@@ -902,17 +902,17 @@ Deno.test("a move that was never predicted records no error", () => {
     cl.stats[0] = 100;
     const since = readNetplay().next;
     const start = [0, 0, 24];
-    CL_SetServerState(start, [0, 0, 0], true);
+    clSetServerState(start, [0, 0, 0], true);
     forwardCommand(1);
     forwardCommand(1.01);
-    serverAck(1, start, [50, 0, 24]); // acknowledged before CL_PredictMove
+    serverAck(1, start, [50, 0, 24]); // acknowledged before clPredictMove
 
     // a slot predicted before a reset doesn't count for the new sequence
     forwardCommand(1.02);
-    CL_PredictMove();
-    assert(CL_GetFrame(2).playerstate.origin[0] > 0, "slot 2 was predicted");
-    CL_ResetPrediction();
-    CL_SetServerState(start, [0, 0, 0], true);
+    clPredictMove();
+    assert(clGetFrame(2).playerstate.origin[0] > 0, "slot 2 was predicted");
+    clResetPrediction();
+    clSetServerState(start, [0, 0, 0], true);
     for (let i = 0; i < 3; i++) {
       forwardCommand(2 + i * 0.01);
     }
@@ -926,7 +926,7 @@ Deno.test("a snapshot records how far each other player moved", () => {
   withClient(() => {
     const since = readNetplay().next;
     const snapshot = (sequence, x, y) => {
-      CL_SetServerSequence(sequence);
+      clSetServerSequence(sequence);
       playerInfo(0, [x, y, 24]); // the view player: not a remote move
       playerInfo(2, [x, y, 24]);
     };
@@ -941,7 +941,7 @@ Deno.test("a snapshot records how far each other player moved", () => {
       [[2, 11, 1, 5], [2, 14, 3, 0]],
     );
 
-    CL_ResetPrediction();
+    clResetPrediction();
     snapshot(1, 100, 0); // a new level's first sight
     assertEqual(readNetplay(since).moves.length, 2);
   });
@@ -949,23 +949,23 @@ Deno.test("a snapshot records how far each other player moved", () => {
 
 Deno.test("the metric rings keep the newest records in the same buffers", () => {
   withClient(() => {
-    const buffers = [cl_prederrors.data, cl_playermoves.data];
+    const buffers = [clPrederrors.data, clPlayermoves.data];
     const since = readNetplay().next;
-    const count = cl_playermoves.capacity + 5;
+    const count = clPlayermoves.capacity + 5;
     for (let i = 0; i <= count; i++) {
-      CL_SetServerSequence(i + 1);
+      clSetServerSequence(i + 1);
       playerInfo(2, [i, 0, 24]);
     }
 
     const { moves, dropped, next } = readNetplay(since);
-    assertEqual(moves.length, cl_playermoves.capacity);
+    assertEqual(moves.length, clPlayermoves.capacity);
     assertEqual(dropped.moves, 5);
     assertEqual(moves[0].serverSequence, 7);
     assertEqual(moves.at(-1).serverSequence, count + 1);
     assertEqual(next.moves, since.moves + count);
     assertEqual(readNetplay(next).moves.length, 0);
-    assert(cl_prederrors.data === buffers[0], "no new error buffer");
-    assert(cl_playermoves.data === buffers[1], "no new move buffer");
+    assert(clPrederrors.data === buffers[0], "no new error buffer");
+    assert(clPlayermoves.data === buffers[1], "no new move buffer");
   });
 });
 
@@ -977,14 +977,14 @@ function fillRings(errors, corrections, moves) {
       write(ring.data, ring.next(), time, value);
     }
   };
-  fill(cl_prederrors, errors, (data, at, time, value) => {
+  fill(clPrederrors, errors, (data, at, time, value) => {
     // predicted (1, 2, 3), the server's value units away along x
     data.set([0, time, 1, 2, 3, 1 + value, 2, 3], at);
   });
-  fill(cl_viewcorrections, corrections, (data, at, time, value) => {
+  fill(clViewcorrections, corrections, (data, at, time, value) => {
     data.set([time, value, 1000], at); // the replay's figure isn't summed
   });
-  fill(cl_playermoves, moves, (data, at, time, value) => {
+  fill(clPlayermoves, moves, (data, at, time, value) => {
     data.set([1, 0, time, 1, value], at);
   });
 }
@@ -997,17 +997,17 @@ function ramp(count) {
 Deno.test("netstats gives count, mean, p95 and span of each ring", () => {
   withClient(() => {
     fillRings([], [], []);
-    const buffer = CL_NetStats();
+    const buffer = clNetStats();
     assertJson([...buffer], new Array(12).fill(0));
 
     // wrapped: the first 5 moves are overwritten
-    const capacity = cl_playermoves.capacity;
+    const capacity = clPlayermoves.capacity;
     const moves = Array.from(
       { length: capacity + 5 },
       (_, i) => [i, i < 5 ? 1e6 : 2],
     );
     fillRings(ramp(20), [[10, 4]], moves);
-    const stats = CL_NetStats();
+    const stats = clNetStats();
     assert(stats === buffer, "no new buffer");
     assertJson([...stats], [
       ...[20, 10.5, 19, 19],
@@ -1017,7 +1017,7 @@ Deno.test("netstats gives count, mean, p95 and span of each ring", () => {
 
     // fewer records than last time: nothing is left over from them
     fillRings(ramp(2), [], []);
-    assertJson([...CL_NetStats().slice(0, 4)], [2, 1.5, 2, 1]);
+    assertJson([...clNetStats().slice(0, 4)], [2, 1.5, 2, 1]);
   });
 });
 
@@ -1085,10 +1085,10 @@ Deno.test("netstats leaves out what is recorded behind the console", () => {
       fillRings([], [], []);
       let sequence = 10;
       const move = (x) => {
-        CL_SetServerSequence(sequence++);
+        clSetServerSequence(sequence++);
         playerInfo(2, [x, 0, 24]);
       };
-      const moves = () => [...CL_NetStats().slice(8, 10)];
+      const moves = () => [...clNetStats().slice(8, 10)];
 
       keyState.keyDest = key_game;
       move(0); // first sight
@@ -1126,8 +1126,8 @@ function withSnapshot(fn) {
       host_timing.realtime = 100;
       host_timing.host_netinterval = 0;
       cl.stats[0] = 100;
-      CL_SetServerState(START, [0, 0, 0], true);
-      CL_StoreCommand(idleCmd(), 98); // the baseline's own slot
+      clSetServerState(START, [0, 0, 0], true);
+      clStoreCommand(idleCmd(), 98); // the baseline's own slot
       fn();
     } finally {
       host_timing.realtime = oldRealtime;
@@ -1142,12 +1142,12 @@ function runMove(msec = 1000 / 72, buttons = 0) {
   cmd.msec = msec;
   cmd.forwardmove = 200;
   cmd.buttons = buttons;
-  return CL_StoreCommand(cmd, 99);
+  return clStoreCommand(cmd, 99);
 }
 
 /** The state after moving forward through moves of these lengths */
 function moved(...lengths) {
-  let state = new player_state_t();
+  let state = new PlayerState();
   state.origin.set(START);
   state.onground = true;
   state.waterlevel = -1;
@@ -1155,24 +1155,24 @@ function moved(...lengths) {
     const cmd = idleCmd();
     cmd.msec = msec;
     cmd.forwardmove = 200;
-    const to = new player_state_t();
-    CL_PredictUsercmd(state, to, cmd, false, false);
+    const to = new PlayerState();
+    clPredictUsercmd(state, to, cmd, false, false);
     state = to;
   }
   return state;
 }
 
-/** One CL_PredictUsercmd of msec, forward from START, and the end origin */
+/** One clPredictUsercmd of msec, forward from START, and the end origin */
 function predictOnce(msec, spectator) {
-  const from = new player_state_t();
+  const from = new PlayerState();
   from.origin.set(START);
   from.onground = true;
   from.waterlevel = -1;
   const cmd = idleCmd();
   cmd.msec = msec;
   cmd.forwardmove = 200;
-  const to = new player_state_t();
-  CL_PredictUsercmd(from, to, cmd, spectator, false);
+  const to = new PlayerState();
+  clPredictUsercmd(from, to, cmd, spectator, false);
   return Array.from(to.origin);
 }
 
@@ -1195,7 +1195,7 @@ Deno.test("a move longer than a second is predicted as one second, not halved fo
 });
 
 function originOf(sequence) {
-  return Array.from(CL_GetFrame(sequence).playerstate.origin);
+  return Array.from(clGetFrame(sequence).playerstate.origin);
 }
 
 Deno.test("each move replays for its own length", () => {
@@ -1204,7 +1204,7 @@ Deno.test("each move replays for its own length", () => {
       runMove();
     }
     runMove(150);
-    CL_PredictMove();
+    clPredictMove();
     const t = 1000 / 72;
     assertJson(originOf(1), Array.from(moved(t).origin));
     assertJson(originOf(4), Array.from(moved(t, t, t, t).origin));
@@ -1216,17 +1216,17 @@ Deno.test("a move acknowledgement names the move by its low 16 bits", () => {
   withClient(() => {
     // across the 16-bit wrap: moves 0 to 65539
     for (let i = 0; i < 65540; i++) {
-      CL_StoreCommand(idleCmd(), 99);
+      clStoreCommand(idleCmd(), 99);
     }
-    CL_AcknowledgeMove(65534, 100);
-    assertEqual(CL_GetIncomingSequence(), 65534, "before the wrap");
-    CL_AcknowledgeMove(2, 100);
-    assertEqual(CL_GetIncomingSequence(), 65538, "past the wrap");
-    assertEqual(CL_GetFrame(65538).receivedtime, 100, "stamped");
+    clAcknowledgeMove(65534, 100);
+    assertEqual(clGetIncomingSequence(), 65534, "before the wrap");
+    clAcknowledgeMove(2, 100);
+    assertEqual(clGetIncomingSequence(), 65538, "past the wrap");
+    assertEqual(clGetFrame(65538).receivedtime, 100, "stamped");
     // an older one, and one from before a level change, change nothing
-    CL_AcknowledgeMove(65535, 101);
-    CL_AcknowledgeMove(400, 101);
-    assertEqual(CL_GetIncomingSequence(), 65538, "stale");
+    clAcknowledgeMove(65535, 101);
+    clAcknowledgeMove(400, 101);
+    assertEqual(clGetIncomingSequence(), 65538, "stale");
   });
 });
 
@@ -1236,10 +1236,10 @@ function corrected(y, fn) {
     for (let i = 0; i < 3; i++) {
       runMove();
     }
-    CL_PredictMove();
+    clPredictMove();
     const since = readNetplay().next;
-    CL_SetServerState([START[0], START[1] + y, START[2]], [0, 0, 0], true);
-    CL_PredictMove();
+    clSetServerState([START[0], START[1] + y, START[2]], [0, 0, 0], true);
+    clPredictMove();
     fn(() => readNetplay(since).corrections);
   });
 }
@@ -1247,14 +1247,14 @@ function corrected(y, fn) {
 Deno.test("a correction decays in the view instead of snapping", () => {
   corrected(4, (records) => {
     // the prediction takes it at once, the drawn view not yet
-    assertNear(cl_simorg[1], START[1] + 4, 1e-3);
-    assertNear(cl_simsmooth[1], -4, 1e-3);
+    assertNear(clSimorg[1], START[1] + 4, 1e-3);
+    assertNear(clSimsmooth[1], -4, 1e-3);
     assertNear(records()[0].replay, 4, 1e-3);
     assertNear(records()[0].distance, 0, 1e-3);
 
     host_timing.realtime += 0.1; // one time constant
-    CL_PredictMove();
-    assertNear(cl_simsmooth[1], -4 / Math.E, 1e-3);
+    clPredictMove();
+    assertNear(clSimsmooth[1], -4 / Math.E, 1e-3);
     assertNear(records()[1].replay, 0, 1e-3);
     assertNear(records()[1].distance, 4 - 4 / Math.E, 1e-3);
   });
@@ -1262,7 +1262,7 @@ Deno.test("a correction decays in the view instead of snapping", () => {
 
 Deno.test("a correction too large to smooth snaps", () => {
   corrected(100, (records) => {
-    assertEqual(cl_simsmooth[1], 0, "no offset");
+    assertEqual(clSimsmooth[1], 0, "no offset");
     assertNear(records()[0].distance, 100, 1e-3);
   });
 });
@@ -1270,12 +1270,12 @@ Deno.test("a correction too large to smooth snaps", () => {
 Deno.test("a reset or a dead player leaves no view offset", () => {
   corrected(4, () => {
     cl.stats[0] = 0;
-    CL_PredictMove();
-    assertEqual(cl_simsmooth[1], 0, "dead");
+    clPredictMove();
+    assertEqual(clSimsmooth[1], 0, "dead");
   });
   corrected(4, () => {
-    CL_ResetPrediction();
-    assertEqual(cl_simsmooth[1], 0, "reset");
+    clResetPrediction();
+    assertEqual(clSimsmooth[1], 0, "reset");
   });
 });
 
@@ -1303,28 +1303,28 @@ function brushModel(axis, reach) {
 function brushMessage(seq, time, player, brush) {
   cl.mtime[1] = cl.mtime[0];
   cl.mtime[0] = time;
-  CL_SetServerState(player, [0, 0, 0], true);
-  CL_SetValidSequence(seq);
-  const pak = CL_GetEntityFrame(seq).packet_entities;
-  pak.num_entities = 1;
+  clSetServerState(player, [0, 0, 0], true);
+  clSetValidSequence(seq);
+  const pak = clGetEntityFrame(seq).packetEntities;
+  pak.numEntities = 1;
   const state = pak.state(0);
   state.number = 2;
   state.modelindex = 1;
   state.solid = PS_BSP;
   state.origin.set(brush);
   // the client frame that reads the message predicts from it
-  CL_PredictMove();
+  clPredictMove();
 }
 
 /** Predicts three idle moves of 14 ms, and returns the third's origin */
 function idleThree() {
-  while (CL_GetOutgoingSequence() < 4) {
+  while (clGetOutgoingSequence() < 4) {
     const cmd = idleCmd();
     cmd.msec = 14;
-    CL_StoreCommand(cmd, -1);
+    clStoreCommand(cmd, -1);
   }
-  CL_PredictMove();
-  return Array.from(CL_GetFrame(3).playerstate.origin);
+  clPredictMove();
+  return Array.from(clGetFrame(3).playerstate.origin);
 }
 
 /** A client standing on, or beside, a brush entity of model */
@@ -1388,13 +1388,13 @@ Deno.test("a fast lift is moved on 48 units at most", () => {
     brushMessage(1, 1, onLift(0), [0, 0, 0]);
     brushMessage(2, 1.05, onLift(20), [0, 0, 20]);
     // 400 u/s, and 20 moves of 14 ms ahead
-    while (CL_GetOutgoingSequence() < 21) {
+    while (clGetOutgoingSequence() < 21) {
       const cmd = idleCmd();
       cmd.msec = 14;
-      CL_StoreCommand(cmd, -1);
+      clStoreCommand(cmd, -1);
     }
-    CL_PredictMove();
-    assertNear(CL_GetFrame(20).playerstate.origin[2], onLift(68)[2], 0.1);
+    clPredictMove();
+    assertNear(clGetFrame(20).playerstate.origin[2], onLift(68)[2], 0.1);
   });
 });
 
@@ -1415,11 +1415,11 @@ Deno.test("a closing door is predicted to push the player", () => {
  * view stands on; returns its height
  */
 function drawnLift() {
-  const ent = cl_entities[2];
+  const ent = clEntities[2];
   ent.model = cl.modelPrecache[1];
-  ent.origin.fill(0); // where CL_RelinkEntities would have lerped it
-  CL_PredictMove();
-  assertNear(cl_simorg[2] - ent.origin[2], onLift(0)[2], 0.1);
+  ent.origin.fill(0); // where clRelinkEntities would have lerped it
+  clPredictMove();
+  assertNear(clSimorg[2] - ent.origin[2], onLift(0)[2], 0.1);
   return ent.origin[2];
 }
 
@@ -1438,24 +1438,24 @@ Deno.test("a rider's lift is drawn where the view stands on it", () => {
       for (const senttime of [99, 99, 99, 101]) {
         const cmd = idleCmd();
         cmd.msec = 14;
-        CL_StoreCommand(cmd, senttime);
+        clStoreCommand(cmd, senttime);
       }
       assertNear(drawnLift(), 5 + 100 * 0.035, 0.1);
 
       // all three moves, and 7 ms of the next
-      for (let seq = 1; seq <= 3; seq++) CL_GetFrame(seq).senttime = 99;
+      for (let seq = 1; seq <= 3; seq++) clGetFrame(seq).senttime = 99;
       host_timing.host_netinterval = 1 / 72;
       host_timing.host_netaccum = 0.007;
       assertNear(drawnLift(), 5 + 100 * 0.049, 0.1);
 
       // not predicting: left where it was linked
       cl_nopred.value = 1;
-      cl_entities[2].origin.fill(0);
-      CL_PredictMove();
-      assertNear(cl_entities[2].origin[2], 0, 0);
+      clEntities[2].origin.fill(0);
+      clPredictMove();
+      assertNear(clEntities[2].origin[2], 0, 0);
     } finally {
       cl_nopred.value = 0;
-      cl_entities[2].model = null;
+      clEntities[2].model = null;
       host_timing.realtime = realtime;
       host_timing.host_netaccum = accum;
       host_timing.host_netinterval = interval;
@@ -1474,11 +1474,11 @@ Deno.test("a lift is drawn with the view against a 20 Hz server", () => {
       for (let i = 0; i < 3; i++) {
         const cmd = idleCmd();
         cmd.msec = 14;
-        CL_StoreCommand(cmd, -1);
+        clStoreCommand(cmd, -1);
       }
       assert(drawnLift() > 30, "moved on past the snapshot");
     } finally {
-      cl_entities[2].model = null;
+      clEntities[2].model = null;
       host_timing.host_netinterval = interval;
     }
   });
@@ -1510,16 +1510,16 @@ Deno.test("a brush entity with a water skin is predicted as water, not a floor",
     // the brush's top is at its origin, 8 above the player's
     brushMessage(1, 1, [0, 0, 0], [0, 0, 8]);
     assertEqual(pmove.physents[1].contents, 0, "a plain brush");
-    CL_GetEntityFrame(1).packet_entities.state(0).skin = 253; // water
-    CL_PredictMove();
+    clGetEntityFrame(1).packetEntities.state(0).skin = 253; // water
+    clPredictMove();
     assertEqual(pmove.physents[1].contents, CONTENTS_WATER, "from the byte");
     assertEqual(
-      PM_PointContents(new Float32Array([0, 0, 0])),
+      pmPointContents(new Float32Array([0, 0, 0])),
       CONTENTS_WATER,
       "inside it",
     );
-    assert(PM_TestPlayerPosition(new Float32Array(3)), "not solid");
-    const down = PM_NQ_Move(
+    assert(pmTestPlayerPosition(new Float32Array(3)), "not solid");
+    const down = pmNQMove(
       new Float32Array([0, 0, 100]),
       new Float32Array([0, 0, -100]),
       false,
@@ -1558,7 +1558,7 @@ Deno.test("a ladder volume with a wall ahead is climbed with jump", () => {
     pmove.angles.set([0, 180, 0]);
     pmove.cmd.forwardmove = pmove.cmd.sidemove = pmove.cmd.upmove = 0;
     pmove.cmd.buttons = 2; // jump
-    PlayerMove();
+    playerMove();
     assert(pmove.onladder, "on the ladder");
     assert(pmove.velocity[2] > 0, `climbs: ${pmove.velocity[2]}`);
 
@@ -1567,7 +1567,7 @@ Deno.test("a ladder volume with a wall ahead is climbed with jump", () => {
     pmove.cmd.buttons = 0;
     pmove.waterlevel = -1;
     pmove.velocity.fill(0);
-    PlayerMove();
+    playerMove();
     assert(!pmove.onladder, "off the ladder");
     assert(pmove.velocity[2] < 0, `falls: ${pmove.velocity[2]}`);
   });

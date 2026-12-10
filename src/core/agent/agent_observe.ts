@@ -1,7 +1,7 @@
 // Origin: Icaro
 // Icaro Engine: agent interface, observe and step
 
-import { cl, cl_entities } from "../client/client.ts";
+import { cl, clEntities } from "../client/client.ts";
 import { cmdExecuteString, srcCommand } from "../console/cmd.ts";
 import { sv } from "../server/server.ts";
 import { qcvm } from "../progs/progs_state.ts";
@@ -113,7 +113,7 @@ async function Agent_StepNow(
 
   // where the player starts, for a json observation's moved
   const world = cl.worldmodel;
-  const before = cl_entities[cl.viewentity];
+  const before = clEntities[cl.viewentity];
   const known = world !== null && before !== undefined && before !== null;
   const x0 = known ? before.origin[0] : 0;
   const y0 = known ? before.origin[1] : 0;
@@ -158,7 +158,7 @@ async function Agent_StepNow(
   }
   const obs = Agent_Observe(opts);
   if (typeof obs !== "string" && known && cl.worldmodel === world) {
-    const after = cl_entities[cl.viewentity];
+    const after = clEntities[cl.viewentity];
     if (after !== undefined && after !== null) {
       obs.moved = Math.hypot(after.origin[0] - x0, after.origin[1] - y0);
     }

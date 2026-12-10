@@ -1,6 +1,6 @@
 // gl_rmisc.ts: R_Init's cvars, player skins and the far clip.
 import { assert, assertEqual } from "../support/assert.js";
-import { cl_state } from "../../src/core/client/cl_state.ts";
+import { clState } from "../../src/core/client/cl_state.ts";
 import { r_state } from "../../src/render/r_state.ts";
 
 // Load the renderer's module cycle in its safe order.
@@ -12,13 +12,13 @@ const { mod_alias, mod_sprite } = await import(
 const gl_rmisc = await import("../../src/render/gl_rmisc.ts");
 const gl_rsurf = await import("../../src/render/gl_rsurf.ts");
 const gl_brush = await import("../../src/render/gl_brush.ts");
-const { cl, cl_static_entities, cl_visedicts, cl_entities } = await import(
+const { cl, clStaticEntities, clVisedicts, clEntities } = await import(
   "../../src/core/client/client.ts"
 );
 const { SPR_SINGLE } = await import(
   "../../src/core/model/mod_types.ts"
 );
-const { TR_BindClient, cl_world } = await import("../support/render_bind.js");
+const { TR_BindClient, clWorld } = await import("../support/render_bind.js");
 TR_BindClient();
 const glquake = await import("../../src/render/glquake.ts");
 const { d_8to24table } = await import("../../src/platform/vid_state.ts");
@@ -88,7 +88,7 @@ Deno.test("map setup runs the canonical renderer reset", () => {
     r_state.r_viewleaf = {};
     r_state.r_oldviewleaf = {};
 
-    const result = gl_rmisc.R_NewMap(cl_world);
+    const result = gl_rmisc.R_NewMap(clWorld);
     const worldEntity = r_state.r_worldentity;
 
     assertEqual(r_state.r_framecount, 1, "renderer frame reset");
@@ -114,7 +114,7 @@ Deno.test("map setup runs the canonical renderer reset", () => {
       textures: [{ name: "stone", texturechain: {} }],
     };
     cl.worldmodel = nextWorldmodel;
-    const nextResult = gl_rmisc.R_NewMap(cl_world);
+    const nextResult = gl_rmisc.R_NewMap(clWorld);
 
     assertEqual(
       r_state.r_worldentity,
@@ -156,7 +156,7 @@ Deno.test("map setup runs the canonical renderer reset", () => {
 
 Deno.test("map teardown clears persistent entity mesh caches", () => {
   const rendererState = captureRendererState();
-  const entity = cl_static_entities[0];
+  const entity = clStaticEntities[0];
   const oldDescriptors = Object.getOwnPropertyDescriptors(entity);
   const oldWorldmodel = cl.worldmodel;
   const oldModels = cl.modelPrecache.slice();
@@ -262,8 +262,8 @@ Deno.test("map teardown clears persistent entity mesh caches", () => {
 
 Deno.test("map teardown retains owners after entities leave the PVS", () => {
   const rendererState = captureRendererState();
-  const oldVisedicts = cl_visedicts.slice();
-  const oldNumVisedicts = cl_state.cl_numvisedicts;
+  const oldVisedicts = clVisedicts.slice();
+  const oldNumVisedicts = clState.clNumvisedicts;
   const oldWorldmodel = cl.worldmodel;
   const oldModels = cl.modelPrecache.slice();
   const texture = {};
@@ -301,9 +301,9 @@ Deno.test("map teardown retains owners after entities leave the PVS", () => {
   let geometryDisposals = 0;
 
   try {
-    cl_visedicts.fill(null);
-    cl_visedicts[0] = entity;
-    cl_state.cl_numvisedicts = 1;
+    clVisedicts.fill(null);
+    clVisedicts[0] = entity;
+    clState.clNumvisedicts = 1;
     gl_rmain.R_DrawEntitiesOnList();
     const mesh = entity._spriteMesh;
     if (mesh == null) throw new Error("sprite owner fixture was not rendered");
@@ -311,9 +311,9 @@ Deno.test("map teardown retains owners after entities leave the PVS", () => {
       geometryDisposals++;
     };
 
-    // Simulate CL_ClearState replacing the entity after it left the PVS.
-    cl_visedicts[0] = null;
-    cl_state.cl_numvisedicts = 0;
+    // Simulate clClearState replacing the entity after it left the PVS.
+    clVisedicts[0] = null;
+    clState.clNumvisedicts = 0;
     entity._spriteMesh._quakeOwner = null;
     cl.worldmodel = worldmodel;
     cl.modelPrecache.fill(null);
@@ -325,9 +325,9 @@ Deno.test("map teardown retains owners after entities leave the PVS", () => {
     gl_rmain.R_NewMap();
     restoreRendererState(rendererState);
     for (let i = 0; i < oldVisedicts.length; i++) {
-      cl_visedicts[i] = oldVisedicts[i];
+      clVisedicts[i] = oldVisedicts[i];
     }
-    cl_state.cl_numvisedicts = oldNumVisedicts;
+    clState.clNumvisedicts = oldNumVisedicts;
     cl.worldmodel = oldWorldmodel;
     for (let i = 0; i < oldModels.length; i++) {
       cl.modelPrecache[i] = oldModels[i];
@@ -460,8 +460,8 @@ Deno.test("timerefresh reports and skips when no map is loaded", () => {
 
 Deno.test("player skin translation recolours alias skins and leaves other models alone", () => {
   const oldScores = cl.scores;
-  const oldModel = cl_entities[1].model;
-  const oldSkinNum = cl_entities[1].skinnum;
+  const oldModel = clEntities[1].model;
+  const oldSkinNum = clEntities[1].skinnum;
   const oldPalette = [d_8to24table[64], d_8to24table[48]];
 
   try {
@@ -469,8 +469,8 @@ Deno.test("player skin translation recolours alias skins and leaves other models
     d_8to24table[48] = 0x00060504;
     // colors 0x43: shirt range (16..31) to 64.., pants range (96..111) to 48..
     cl.scores = [{ colors: 0x43 }];
-    cl_entities[1].skinnum = 0;
-    cl_entities[1].model = {
+    clEntities[1].skinnum = 0;
+    clEntities[1].model = {
       type: mod_alias,
       cache: {
         data: {
@@ -491,7 +491,7 @@ Deno.test("player skin translation recolours alias skins and leaves other models
       "translated texels",
     );
 
-    cl_entities[1].model = {
+    clEntities[1].model = {
       type: mod_sprite,
       cache: {
         data: {
@@ -512,8 +512,8 @@ Deno.test("player skin translation recolours alias skins and leaves other models
     d_8to24table[64] = oldPalette[0];
     d_8to24table[48] = oldPalette[1];
     cl.scores = oldScores;
-    cl_entities[1].model = oldModel;
-    cl_entities[1].skinnum = oldSkinNum;
+    clEntities[1].model = oldModel;
+    clEntities[1].skinnum = oldSkinNum;
   }
 });
 

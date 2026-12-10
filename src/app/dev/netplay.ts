@@ -7,10 +7,10 @@
 // room server loads may import src/app/dev/.
 
 import {
-  cl_playermoves,
-  cl_prederrors,
-  cl_viewcorrections,
-  type netmetric_ring_t,
+  clPlayermoves,
+  clPrederrors,
+  clViewcorrections,
+  type NetMetricRing,
 } from "../../core/client/cl_pred.ts";
 
 /** Records already read: a read's next, passed back, skips them */
@@ -61,7 +61,7 @@ export interface netplay_read_t {
 }
 
 function readRing<T>(
-  ring: netmetric_ring_t,
+  ring: NetMetricRing,
   since: number,
   record: (data: Float64Array, at: number) => T,
 ): { records: T[]; dropped: number } {
@@ -104,10 +104,10 @@ function moveRecord(data: Float64Array, at: number): netplay_move_t {
 export function read(
   since: netplay_cursor_t = { errors: 0, moves: 0, corrections: 0 },
 ): netplay_read_t {
-  const errors = readRing(cl_prederrors, since.errors, errorRecord);
-  const moves = readRing(cl_playermoves, since.moves, moveRecord);
+  const errors = readRing(clPrederrors, since.errors, errorRecord);
+  const moves = readRing(clPlayermoves, since.moves, moveRecord);
   const corrections = readRing(
-    cl_viewcorrections,
+    clViewcorrections,
     since.corrections,
     (data, at) => ({
       time: data[at],
@@ -125,9 +125,9 @@ export function read(
       corrections: corrections.dropped,
     },
     next: {
-      errors: cl_prederrors.total,
-      moves: cl_playermoves.total,
-      corrections: cl_viewcorrections.total,
+      errors: clPrederrors.total,
+      moves: clPlayermoves.total,
+      corrections: clViewcorrections.total,
     },
   };
 }

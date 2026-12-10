@@ -515,7 +515,7 @@ export class msurface_t {
   dlightbits: Uint32Array;
   /** Surface S/T extents in lightmap texels (texture texels unless `lmvecs`). */
   extents: Int32Array;
-  /** Lightstyle indices for up to `MAXLIGHTMAPS` lighting layers (`255` = unused). */
+  /** LightStyle indices for up to `MAXLIGHTMAPS` lighting layers (`255` = unused). */
   styles: Uint8Array;
 
   /**

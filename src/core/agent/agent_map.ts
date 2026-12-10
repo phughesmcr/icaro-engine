@@ -3,7 +3,7 @@
 // Web-only: the ASCII map over the walk grid.
 
 import { MAP_DEFAULT_SIZE, MAP_MAX_SIZE } from "./agent_limits.ts";
-import { cl, cl_entities } from "../client/client.ts";
+import { cl, clEntities } from "../client/client.ts";
 import { game_client_state } from "../game/game_client.ts";
 import { SOLID_BSP, YAW } from "../common/engine_defs.ts";
 import { FL_MONSTER, sv } from "../server/server.ts";
@@ -181,7 +181,7 @@ export function Agent_Map(
  */
 export function Agent_MapFill(size: number, truth: boolean): number {
   if (Agent_Ready() === false) return 0;
-  const me = cl_entities[cl.viewentity];
+  const me = clEntities[cl.viewentity];
   const world = cl.worldmodel;
   if (me === undefined || me === null || world === null) return 0;
   if (world.hulls === undefined) return 0;
@@ -271,8 +271,8 @@ export function Agent_MapFill(size: number, truth: boolean): number {
 
   // Brush entities: closed doors, lifts and func_walls fill cells. Their
   // client boxes work without a local server; truth names their kind
-  for (let e = 1; e < cl.num_entities; e++) {
-    const ent = cl_entities[e];
+  for (let e = 1; e < cl.numEntities; e++) {
+    const ent = clEntities[e];
     if (ent === undefined || ent === null || ent.model === null) continue;
     if (ent.msgtime !== cl.mtime[0]) continue;
     if (ent.model.name.charCodeAt(0) !== 42) continue; // '*'
@@ -345,9 +345,9 @@ export function Agent_MapFill(size: number, truth: boolean): number {
   }
 
   // Point entities in view, on cells the flood reached
-  for (let e = 1; e < cl.num_entities; e++) {
+  for (let e = 1; e < cl.numEntities; e++) {
     if (e === cl.viewentity) continue;
-    const ent = cl_entities[e];
+    const ent = clEntities[e];
     if (ent === undefined || ent === null || ent.model === null) continue;
     if (ent.msgtime !== cl.mtime[0]) continue;
     const kind = Agent_ModelKind(ent);

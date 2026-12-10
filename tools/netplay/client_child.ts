@@ -14,16 +14,16 @@ import {
 import { contentGame } from "../../src/app/client_games.ts";
 import { read } from "../../src/app/dev/netplay.ts";
 import { cbufAddText } from "../../src/core/console/cmd.ts";
-import { cl_event_counts } from "../../src/core/client/cl_parse.ts";
+import { clEventCounts } from "../../src/core/client/cl_parse.ts";
 import {
-  CL_LerpFromSequence,
-  CL_LerpTime,
+  clLerpFromSequence,
+  clLerpTime,
 } from "../../src/core/client/cl_lerp.ts";
 import { cl, cls } from "../../src/core/client/client.ts";
 import {
-  CL_CalcPing,
-  CL_GetPredictedPlayer,
-  cl_simorg,
+  clCalcPing,
+  clGetPredictedPlayer,
+  clSimorg,
 } from "../../src/core/client/cl_pred.ts";
 import { ca_connected } from "../../src/core/host/client_host.ts";
 import { net_counts } from "../../src/core/net/net.ts";
@@ -138,7 +138,7 @@ export interface netplay_client_result_t {
   replays: number[];
   /**
    * The client's own round trip estimate at the window's end, ms, from the
-   * move acks (CL_CalcPing); -1 without one
+   * move acks (clCalcPing); -1 without one
    */
   ping: number;
   /** Frames the client ran in the window */
@@ -260,17 +260,17 @@ function lossCounts() {
  * from the predicted eye (QuakeC's FireBullets shoots from about 16 units up)
  */
 function face(target: number): void {
-  const other = CL_GetPredictedPlayer(target);
+  const other = clGetPredictedPlayer(target);
   if (other === null || target + 1 === cl.viewentity) return;
-  const dx = other.origin[0] - cl_simorg[0];
-  const dy = other.origin[1] - cl_simorg[1];
-  const dz = other.origin[2] - (cl_simorg[2] + 16);
+  const dx = other.origin[0] - clSimorg[0];
+  const dy = other.origin[1] - clSimorg[1];
+  const dz = other.origin[2] - (clSimorg[2] + 16);
   cl.viewangles[1] = Math.atan2(dy, dx) * 180 / Math.PI;
   cl.viewangles[0] = -Math.atan2(dz, Math.hypot(dx, dy)) * 180 / Math.PI;
 }
 
 /**
- * One message of `count` empty clc_moves (cl_input.ts CL_SendMove's revision
+ * One message of `count` empty clc_moves (cl_input.ts clSendMove's revision
  * 6 layout: the ping time, a count of 1, then a move of sequence 0 and no
  * length, movement or view time), for a client that floods the server, or
  * null for none
@@ -337,13 +337,13 @@ async function measure(
   /** The last frame's drawn and server origins of the other players */
   const sample = (time: number) => {
     for (let j = 0; j < MAX_SCOREBOARD; j++) {
-      const player = CL_GetPredictedPlayer(j);
+      const player = clGetPredictedPlayer(j);
       if (player === null) continue;
       if (j + 1 === cl.viewentity) {
         const commands = probe?.frame(
           time,
           cl.stats[STAT_ACTIVEWEAPON],
-          player.state_origin[2],
+          player.stateOrigin[2],
         );
         for (const command of commands ?? []) cbufAddText(command + "\n");
         continue;
@@ -353,9 +353,9 @@ async function measure(
         time,
         serverTime: cl.mtime[0],
         drawn: Array.from(player.origin),
-        server: Array.from(player.state_origin),
-        speed: Math.hypot(...player.state_velocity),
-        drawnTime: CL_LerpFromSequence() >= 0 ? CL_LerpTime() : cl.time,
+        server: Array.from(player.stateOrigin),
+        speed: Math.hypot(...player.stateVelocity),
+        drawnTime: clLerpFromSequence() >= 0 ? clLerpTime() : cl.time,
       });
     }
     frames++;
@@ -366,7 +366,7 @@ async function measure(
 
   const choked = NET_DiagGet(cls.netcon)?.choked ?? 0;
   const counts = lossCounts();
-  const events = { ...cl_event_counts };
+  const events = { ...clEventCounts };
   const parsedStart = net_counts.unreliableMessagesReceived;
   let parsedLast = parsedStart;
   let maxPerFrame = 0;
@@ -401,8 +401,8 @@ async function measure(
   const parsed: netplay_parsed_t = {
     snapshots: net_counts.unreliableMessagesReceived - parsedStart,
     maxPerFrame,
-    sounds: cl_event_counts.sounds - events.sounds,
-    tempents: cl_event_counts.tempents - events.tempents,
+    sounds: clEventCounts.sounds - events.sounds,
+    tempents: clEventCounts.tempents - events.tempents,
   };
   collect();
   if (cls.state !== ca_connected) {
@@ -428,7 +428,7 @@ async function measure(
     corrections: corrections.map((c) => Math.round(c * 1000) / 1000),
     replayCorrection: summary(replays, dropped.corrections),
     replays: replays.map((c) => Math.round(c * 1000) / 1000),
-    ping: CL_CalcPing(),
+    ping: clCalcPing(),
     frames,
     snapshots: snapshot_gaps(snapshot_times, seconds),
     choked: (NET_DiagGet(cls.netcon)?.choked ?? 0) - choked,

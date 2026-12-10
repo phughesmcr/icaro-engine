@@ -360,7 +360,7 @@ export class CvarRegistry {
     variable.completion = func;
   }
 
-  /** Web-only: restores every cvar a remote server changed (`CL_Disconnect`). */
+  /** Web-only: restores every cvar a remote server changed (`clDisconnect`). */
   restoreServerChanges(): void {
     for (const [name, string] of this.#serverSaved) {
       const cvar = this.findVar(name);

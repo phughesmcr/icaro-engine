@@ -11,20 +11,20 @@ import { TD_WithBasePak } from "../../support/test_data.js";
 import { parm, ProgsWriter } from "../../support/synthetic_progs.js";
 import { TC_BindClient } from "../../support/client_bind.js";
 import {
-  CL_CanDrawCSQCHud,
-  CL_CanDrawCSQCScores,
-  CL_DrawCSQCHud,
-  CL_HasCSQCHud,
-  CL_LoadCSProgs,
-  CL_LoadCSProgsFrom,
   cl_nocsqc,
-  CL_ShutdownCSProgs,
+  clCanDrawCSQCHud,
+  clCanDrawCSQCScores,
+  clDrawCSQCHud,
+  clHasCSQCHud,
+  clLoadCSProgs,
+  clLoadCSProgsFrom,
+  clShutdownCSProgs,
 } from "../../../src/core/client/cl_csqc.ts";
 import { cl, cls } from "../../../src/core/client/client.ts";
-import { cl_state } from "../../../src/core/client/cl_state.ts";
+import { clState } from "../../../src/core/client/cl_state.ts";
 import {
-  CL_ClearStuffText,
-  CL_ParseStuffText,
+  clClearStuffText,
+  clParseStuffText,
 } from "../../../src/core/client/cl_parse.ts";
 import {
   cbufExecute,
@@ -129,7 +129,7 @@ function program(functions, { crc = PROGHEADER_CRC } = {}) {
 function load(functions) {
   const p = program(functions);
   assert(
-    CL_LoadCSProgsFrom((f) => f === "csprogs.dat" ? p.data : null),
+    clLoadCSProgsFrom((f) => f === "csprogs.dat" ? p.data : null),
     "the program didn't load",
   );
   return (name) => clQcvm.prGlobalsFloat[p.ofs[name]];
@@ -182,7 +182,7 @@ function runInit(calls, remote) {
     return { out, forwarded };
   } finally {
     cls.message.cursize = before;
-    CL_ShutdownCSProgs();
+    clShutdownCSProgs();
   }
 }
 
@@ -233,13 +233,13 @@ Deno.test("csqc: Sbar_Draw is the program's with one, the engine's without", () 
     // no call while the server's progs run
     svQcvm.prDepth = 1;
     try {
-      assert(CL_CanDrawCSQCHud() === false, "callable inside server QC");
-      assert(CL_CanDrawCSQCScores() === false, "callable inside server QC");
+      assert(clCanDrawCSQCHud() === false, "callable inside server QC");
+      assert(clCanDrawCSQCScores() === false, "callable inside server QC");
     } finally {
       svQcvm.prDepth = 0;
     }
   } finally {
-    CL_ShutdownCSProgs();
+    clShutdownCSProgs();
   }
 });
 
@@ -256,7 +256,7 @@ Deno.test("csqc: without CSQC_DrawScores the engine draws deathmatch scores", ()
     withHud({ gametype: 1, health: 100 }, () => Sbar_Draw());
     assertEqual(engineDraws.length, 0, "scores while alive");
   } finally {
-    CL_ShutdownCSProgs();
+    clShutdownCSProgs();
   }
 });
 
@@ -269,7 +269,7 @@ Deno.test("csqc: the intermission is CSQC_DrawScores' only if there is one", () 
     withHud({}, () => Sbar_IntermissionOverlay());
     assert(engineDraws.includes("gfx/complete.lmp"), "no engine intermission");
   } finally {
-    CL_ShutdownCSProgs();
+    clShutdownCSProgs();
   }
 
   const g = load({ CSQC_DrawHud: [], CSQC_DrawScores: [] });
@@ -278,7 +278,7 @@ Deno.test("csqc: the intermission is CSQC_DrawScores' only if there is one", () 
     assertEqual(g("n_scores"), 1, "CSQC_DrawScores runs");
     assertEqual(engineDraws.length, 0, "engine draws");
   } finally {
-    CL_ShutdownCSProgs();
+    clShutdownCSProgs();
   }
 });
 
@@ -298,7 +298,7 @@ Deno.test("csqc: the view is full height and the footprint empty with a HUD", ()
     assertEqual(sbar_state.sb_lines, 0, "status bar lines");
     withHud({ health: 100 }, () => assertEqual(footprint(), 0, "footprint"));
   } finally {
-    CL_ShutdownCSProgs();
+    clShutdownCSProgs();
   }
   assert(SCR_HudLayoutChanged(), "unloading didn't change the layout");
   SCR_HudLines(100, 1);
@@ -312,10 +312,10 @@ Deno.test("csqc: shutdown runs once and unloads", () => {
   // counters have the same offsets in every program
   const globals = clQcvm.prGlobalsFloat;
   const ran = () => globals[program({}).ofs.n_shutdown];
-  CL_ShutdownCSProgs();
+  clShutdownCSProgs();
   assertEqual(ran(), 1, "CSQC_Shutdown ran");
-  assert(clQcvm.progs === null && CL_HasCSQCHud() === false, "still loaded");
-  CL_ShutdownCSProgs(); // safe with none
+  assert(clQcvm.progs === null && clHasCSQCHud() === false, "still loaded");
+  clShutdownCSProgs(); // safe with none
   assertEqual(ran(), 1, "CSQC_Shutdown ran once");
 });
 
@@ -326,12 +326,12 @@ Deno.test("csqc: which file loads", () => {
   const badCrc = program({ CSQC_DrawHud: [] }, { crc: 22390 }).data;
   const tried = (files) => {
     const read = [];
-    const loaded = CL_LoadCSProgsFrom((f) => {
+    const loaded = clLoadCSProgsFrom((f) => {
       read.push(f);
       return files[f] ?? null;
     });
-    assertEqual(loaded, CL_HasCSQCHud(), "return value");
-    CL_ShutdownCSProgs();
+    assertEqual(loaded, clHasCSQCHud(), "return value");
+    clShutdownCSProgs();
     assert(clQcvm.progs === null, "left loaded");
     return `${loaded} ${read.join(" ")}`;
   };
@@ -385,9 +385,9 @@ Deno.test("csqc trust: a remote server's localcmd is filtered, cmd allowed", () 
   // a server's stuffcmd still may not use cmd, whatever it begins with
   const before = cls.message.cursize;
   asRemote(() => {
-    CL_ClearStuffText();
+    clClearStuffText();
     const out = captured(() => {
-      CL_ParseStuffText("cmd say x\n\x02cmd say y\nbf;\x02cmd say z\n");
+      clParseStuffText("cmd say x\n\x02cmd say y\nbf;\x02cmd say z\n");
       cbufExecute();
     });
     assert(out.includes("Server tried to"), out);
@@ -417,11 +417,11 @@ Deno.test("csqc trust: local at load and at the call, or untrusted", () => {
     at(remoteAtLoad, () => load({ CSQC_DrawHud: calls }));
     try {
       at(!remoteAtLoad, () => {
-        CL_DrawCSQCHud(false, false);
+        clDrawCSQCHud(false, false);
         cbufExecute();
       });
     } finally {
-      CL_ShutdownCSProgs();
+      clShutdownCSProgs();
     }
     assertEqual(keybindings[K_F11], binding, "remote at load " + remoteAtLoad);
   }
@@ -488,7 +488,7 @@ Deno.test("csqc trust: registercommand takes no existing name", () => {
         );
         assert(out.includes("gamecode not running"), out);
       } finally {
-        CL_ShutdownCSProgs();
+        clShutdownCSProgs();
       }
       assert(cmdFindCommand("csqctest_new") === null, "not removed");
     }
@@ -507,7 +507,7 @@ Deno.test("csqc trust: break prints, and cvars read", () => {
   try {
     assertEqual(g("result"), cvarFindVar("sensitivity").value, "cvar");
   } finally {
-    CL_ShutdownCSProgs();
+    clShutdownCSProgs();
   }
 });
 
@@ -516,31 +516,31 @@ Deno.test("csqc: a client with no renderer, cl_nocsqc or no extensions loads non
     "csprogs.dat",
     new Uint8Array(program({ CSQC_DrawHud: [] }).data),
   );
-  assert(cl_state.cl_renderer === null, "headless has a renderer");
-  CL_LoadCSProgs();
+  assert(clState.clRenderer === null, "headless has a renderer");
+  clLoadCSProgs();
   assert(clQcvm.progs === null, "headless loaded a program");
 
-  cl_state.cl_renderer = {};
+  clState.clRenderer = {};
   try {
     for (const [cvar, off] of [[cl_nocsqc, "1"], [pr_checkextension, "0"]]) {
       const was = cvar.string;
       cvarSet(cvar.name, off);
       try {
-        CL_LoadCSProgs();
+        clLoadCSProgs();
         assert(clQcvm.progs === null, cvar.name + " didn't block");
       } finally {
         cvarSet(cvar.name, was);
       }
     }
-    CL_LoadCSProgs();
-    assert(CL_HasCSQCHud(), "the file wasn't loadable");
+    clLoadCSProgs();
+    assert(clHasCSQCHud(), "the file wasn't loadable");
   } finally {
-    CL_ShutdownCSProgs();
-    cl_state.cl_renderer = null;
+    clShutdownCSProgs();
+    clState.clRenderer = null;
   }
 });
 
-// the join's CL_LoadCSProgs must not throw before prespawn is sent
+// the join's clLoadCSProgs must not throw before prespawn is sent
 Deno.test("csqc: an autocvar_ function global with a bad value still loads", () => {
   const w = new ProgsWriter();
   const ofs = w.global("autocvar_csqctest_badfn", ev_function);
@@ -549,7 +549,7 @@ Deno.test("csqc: an autocvar_ function global with a bad value still loads", () 
   const data = w.build({ crc: PROGHEADER_CRC });
   try {
     assert(
-      CL_LoadCSProgsFrom((f) => f === "csprogs.dat" ? data : null),
+      clLoadCSProgsFrom((f) => f === "csprogs.dat" ? data : null),
       "the program didn't load",
     );
     assertEqual(
@@ -558,7 +558,7 @@ Deno.test("csqc: an autocvar_ function global with a bad value still loads", () 
       "the cvar's default",
     );
   } finally {
-    CL_ShutdownCSProgs();
+    clShutdownCSProgs();
   }
 });
 
@@ -579,7 +579,7 @@ for (const where of ["CSQC_Init", "CSQC_DrawHud", "CSQC_Shutdown"]) {
       try {
         load(functions);
         if (where === "CSQC_DrawHud") Sbar_Draw();
-        else CL_ShutdownCSProgs();
+        else clShutdownCSProgs();
       } catch (e) {
         thrown = e;
       }
@@ -588,7 +588,7 @@ for (const where of ["CSQC_Init", "CSQC_DrawHud", "CSQC_Shutdown"]) {
       /Program error/.test(String(thrown)),
       "not a program error: " + thrown,
     );
-    assert(clQcvm.progs === null && CL_HasCSQCHud() === false, "loaded");
+    assert(clQcvm.progs === null && clHasCSQCHud() === false, "loaded");
     assert(cmdFindCommand("csqctest_error") === null, "command left");
     assert(qcvm === svQcvm && svQcvm.prDepth === 0, "VM state left");
   });
@@ -601,7 +601,7 @@ Deno.test("csqc: a builtin given an edict there is none of is a program error", 
   let thrown = null;
   captured(() => {
     try {
-      CL_DrawCSQCHud(false, false);
+      clDrawCSQCHud(false, false);
     } catch (e) {
       thrown = e;
     }
@@ -610,7 +610,7 @@ Deno.test("csqc: a builtin given an edict there is none of is a program error", 
     /Program error/.test(String(thrown)),
     "not a program error: " + thrown,
   );
-  assert(clQcvm.progs === null && CL_HasCSQCHud() === false, "loaded");
+  assert(clQcvm.progs === null && clHasCSQCHud() === false, "loaded");
   assert(qcvm === svQcvm && svQcvm.prDepth === 0, "VM state left");
 });
 
@@ -627,22 +627,22 @@ Deno.test("csqc: any other throw unloads too, and the next program runs", async 
 
   let thrown = null;
   try {
-    CL_DrawCSQCHud(false, false);
+    clDrawCSQCHud(false, false);
   } catch (e) {
     thrown = e;
   } finally {
     builtins[BUILTINS.etos] = etos;
   }
   assert(thrown instanceof TypeError, "not a TypeError: " + thrown);
-  assert(clQcvm.progs === null && CL_HasCSQCHud() === false, "loaded");
+  assert(clQcvm.progs === null && clHasCSQCHud() === false, "loaded");
   assert(qcvm === svQcvm && svQcvm.prDepth === 0, "VM state left");
 
   const g = load({ CSQC_DrawHud: [] });
   try {
     assertEqual(clQcvm.prDepth, 0, "stack depth kept");
-    CL_DrawCSQCHud(false, false);
+    clDrawCSQCHud(false, false);
     assertEqual(g("n_hud"), 1, "the next program draws");
   } finally {
-    CL_ShutdownCSProgs();
+    clShutdownCSProgs();
   }
 });

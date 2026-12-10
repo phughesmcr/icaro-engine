@@ -152,7 +152,7 @@ export const advancedPages: MenuCvarPage[] = [
 			{ label: 'Chase distance', cvar: 'chase_back', min: 0, max: 300, step: 10 },
 			{ label: 'Chase height', cvar: 'chase_up', min: - 32, max: 96, step: 8 },
 			{ label: 'Chase side', cvar: 'chase_right', min: - 64, max: 64, step: 8 },
-			// Single player only: V_RenderView zeroes these in multiplayer,
+			// Single player only: vRenderView zeroes these in multiplayer,
 			// as the C does ("don't allow cheats in multiplayer")
 			{ label: 'View offset X', cvar: 'scr_ofsx', min: - 32, max: 32, step: 2 },
 			{ label: 'View offset Y', cvar: 'scr_ofsy', min: - 32, max: 32, step: 2 },

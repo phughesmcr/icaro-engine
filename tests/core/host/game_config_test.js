@@ -17,7 +17,7 @@ const keys = await import("../../../src/core/keys/keys.ts");
 const { keyStringToKeynum, keybindings } = await import(
   "../../../src/core/keys/key_tables.ts"
 );
-const { CL_InitInput } = await import("../../../src/core/client/cl_input.ts");
+const { clInitInput } = await import("../../../src/core/client/cl_input.ts");
 const { COM_AddGameDirectory } = await import("../../../src/core/pak/pak.ts");
 const { quakeGame } = await import("../../../src/games/quake/game.ts");
 const {
@@ -36,7 +36,7 @@ common.conSetPrintFunctions(() => {}, () => {});
 cmd.cbufInit();
 cmd.cmdInit(quakeGame.defaultCfg);
 keys.keyInit();
-CL_InitInput();
+clInitInput();
 for (
   const [name, value] of [
     ["gamma", "1"],

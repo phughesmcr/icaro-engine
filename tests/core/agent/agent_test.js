@@ -28,7 +28,7 @@ globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the console fro
 cmd.cbufInit();
 cmd.cmdInit();
 con.conInit();
-input.CL_InitInput();
+input.clInitInput();
 menu.M_Init();
 
 Deno.test("agent: console lines and centerprints become events", () => {
@@ -90,12 +90,12 @@ Deno.test("agent: held buttons press and release the client buttons", async () =
       ents: 0,
     });
     assert(
-      (input.in_forward.state & 1) === 1 && (input.in_attack.state & 1) === 1,
+      (input.inForward.state & 1) === 1 && (input.inAttack.state & 1) === 1,
       "forward and attack down",
     );
     await agent.Agent_Step({ buttons: ["attack"], hold: true }, 0, { ents: 0 });
-    assert((input.in_forward.state & 1) === 0, "forward released");
-    assert((input.in_attack.state & 1) === 1, "attack still down");
+    assert((input.inForward.state & 1) === 0, "forward released");
+    assert((input.inAttack.state & 1) === 1, "attack still down");
     await assertRejects(
       () => agent.Agent_Step({ buttons: "fly" }, 0, { ents: 0 }),
       /"fly"/,
@@ -103,18 +103,18 @@ Deno.test("agent: held buttons press and release the client buttons", async () =
     );
     // a step that names no buttons leaves the held ones down
     await agent.Agent_Step({ yaw: 10 }, 0, { ents: 0 });
-    assert((input.in_attack.state & 1) === 1, "a step without buttons keeps");
+    assert((input.inAttack.state & 1) === 1, "a step without buttons keeps");
     await agent.Agent_Step({ buttons: "attack" }, 0, { ents: 0 });
-    assert((input.in_attack.state & 1) === 0, "released when not held");
+    assert((input.inAttack.state & 1) === 0, "released when not held");
     await agent.Agent_Step({ buttons: "attack", hold: true }, 0, { ents: 0 });
     await agent.Agent_Step({ buttons: "" }, 0, { ents: 0 });
-    assert((input.in_attack.state & 1) === 0, 'buttons "" releases');
+    assert((input.inAttack.state & 1) === 0, 'buttons "" releases');
     await agent.Agent_Step({ buttons: "jump", hold: true }, 0, { ents: 0 });
   } finally {
     agent.Agent_Detach();
   }
 
-  assert((input.in_jump.state & 1) === 0, "detach releases held buttons");
+  assert((input.inJump.state & 1) === 0, "detach releases held buttons");
 });
 
 Deno.test("agent: lockstep pins the frame cvars without saving them, detach restores them", () => {
@@ -300,19 +300,19 @@ Deno.test("agent: menu rows are read and selected by id or label", () => {
 });
 
 Deno.test("agent: entities are listed nearest first with the yaw that faces them", () => {
-  const { cl, cls, cl_entities } = client;
+  const { cl, cls, clEntities } = client;
   const saved = {
     state: cls.state,
     signon: cls.signon,
     demo: cls.demoplayback,
     world: cl.worldmodel,
     view: cl.viewentity,
-    num: cl.num_entities,
+    num: cl.numEntities,
     mtime: cl.mtime[0],
     yaw: cl.viewangles[1],
     pitch: cl.viewangles[0],
   };
-  const ents = cl_entities.slice(0, 4);
+  const ents = clEntities.slice(0, 4);
   const model = (name) => ({
     name,
     mins: new Float32Array([-16, -16, -24]),
@@ -332,13 +332,13 @@ Deno.test("agent: entities are listed nearest first with the yaw that faces them
     cls.demoplayback = false;
     cl.worldmodel = { name: "maps/test.bsp" }; // no hulls: everything counts as visible
     cl.viewentity = 1;
-    cl.num_entities = 4;
+    cl.numEntities = 4;
     cl.mtime[0] = 5;
     cl.viewangles[1] = 90; // facing +y
     cl.viewangles[0] = 0;
-    cl_entities[1] = ent("progs/player.mdl", 0, 0, 0);
-    cl_entities[2] = ent("progs/soldier.mdl", 300, 0, 0); // to the right: turn -90
-    cl_entities[3] = ent("maps/b_shell0.bsp", 0, 100, 0); // straight ahead
+    clEntities[1] = ent("progs/player.mdl", 0, 0, 0);
+    clEntities[2] = ent("progs/soldier.mdl", 300, 0, 0); // to the right: turn -90
+    clEntities[3] = ent("maps/b_shell0.bsp", 0, 100, 0); // straight ahead
 
     const list = agent.Agent_Entities(10, false);
     assert(list.length === 2, "two entities, got " + list.length);
@@ -351,7 +351,7 @@ Deno.test("agent: entities are listed nearest first with the yaw that faces them
       "grunt to the right: " + JSON.stringify(list[1]),
     );
 
-    cl_entities[3].msgtime = 4; // not in the latest update
+    clEntities[3].msgtime = 4; // not in the latest update
     assert(
       agent.Agent_Entities(10, false).length === 1,
       "stale entity dropped",
@@ -361,8 +361,8 @@ Deno.test("agent: entities are listed nearest first with the yaw that faces them
     assert(text.includes("#2 grunt 300u yaw-90"), text);
 
     // json: the same facts as fields, the player's unrounded
-    cl_entities[1].origin.set([0.25, -0.5, 24.125]);
-    cl_entities[2].angles[1] = -90;
+    clEntities[1].origin.set([0.25, -0.5, 24.125]);
+    clEntities[2].angles[1] = -90;
     const obs = agent.Agent_Observe({ events: false, format: "json" });
     assert(obs.state === "game" && obs.ui.focus === "game", "in game");
     assert(obs.level.map === "test", "level: " + JSON.stringify(obs.level));
@@ -387,10 +387,10 @@ Deno.test("agent: entities are listed nearest first with the yaw that faces them
     cls.demoplayback = saved.demo;
     cl.worldmodel = saved.world;
     cl.viewentity = saved.view;
-    cl.num_entities = saved.num;
+    cl.numEntities = saved.num;
     cl.mtime[0] = saved.mtime;
     cl.viewangles[1] = saved.yaw;
     cl.viewangles[0] = saved.pitch;
-    for (let i = 0; i < 4; i++) cl_entities[i] = ents[i];
+    for (let i = 0; i < 4; i++) clEntities[i] = ents[i];
   }
 });

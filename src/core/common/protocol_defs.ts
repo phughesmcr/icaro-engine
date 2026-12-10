@@ -62,7 +62,7 @@ export const PROTOCOL_ICARO = 1015;
 // are svcdp_precache, svcdp_pointparticles, svcdp_pointparticles1 and
 // svcdp_trailparticles.
 export const ICARO_REVISION = 8;
-/** The most moves one clc_move carries: QW's three (CL_SendCmd) */
+/** The most moves one clc_move carries: QW's three (clSendCmd) */
 export const CLC_MOVE_BACKUP = 3;
 export const ICARO_HELLO_MARKER = 0;
 // The capability bits this build knows, one 32-bit word per entry, word 0
@@ -199,7 +199,7 @@ export const GAME_COOP = 0;
 export const GAME_DEATHMATCH = 1;
 
 // note that there are some defs.qc that mirror to these numbers
-// also related to svc_strings[] in cl_parse
+// also related to svcStrings[] in cl_parse
 
 // server to client
 export const svc_bad = 0;
@@ -389,7 +389,7 @@ export const PF_TELEPORT = 1 << 13;
 // ENTALPHA_DEFAULT. Ironwail sends player entities with U_ALPHA.
 export const PF_ALPHA = 1 << 14;
 
-// command move bits (for delta compression of usercmd_t)
+// command move bits (for delta compression of Usercmd)
 export const CM_ANGLE1 = 1 << 0;
 export const CM_ANGLE3 = 1 << 1;
 export const CM_FORWARD = 1 << 2;
@@ -518,11 +518,12 @@ export const PE_UPDATE_MASK = PE_UPDATE_BACKUP - 1;
  * @see QW/client/protocol.h packet_entities_t
  */
 export class PacketEntities {
-  num_entities: number;
+  /** @see QW/client/protocol.h packet_entities_t.num_entities */
+  numEntities: number;
   entities: EntityState[];
 
   constructor() {
-    this.num_entities = 0;
+    this.numEntities = 0;
     this.entities = [];
   }
 

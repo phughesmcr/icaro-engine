@@ -297,13 +297,13 @@ function makeHoldButton(
 const fireButton = makeHoldButton(
   "touch-fire",
   "FIRE",
-  () => input_port.in_attack,
+  () => input_port.inAttack,
   "255, 90, 90",
 );
 const jumpButton = makeHoldButton(
   "touch-jump",
   "JUMP",
-  () => input_port.in_jump,
+  () => input_port.inJump,
   "110, 160, 255",
 );
 const weaponNextButton: TapButton = {
@@ -324,7 +324,7 @@ tapButtons.push(weaponNextButton, weaponPrevButton);
 const downButton = makeHoldButton(
   "touch-movedown",
   "DOWN",
-  () => input_port.in_down,
+  () => input_port.inDown,
   "110, 220, 200",
 );
 

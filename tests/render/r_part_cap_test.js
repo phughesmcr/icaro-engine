@@ -3,14 +3,14 @@
 import { assertEqual } from "../support/assert.js";
 import {
   particles,
-  PScript_ParseParticleEffectFile,
-  PScript_ParticleCount,
-  PScript_RunEffect,
+  pscriptParseParticleEffectFile,
+  pscriptParticleCount,
+  pscriptRunEffect,
 } from "../../src/core/client/part_script.ts";
 import {
   PARTCAP_MIN,
+  partCapFrame,
   r_part_adaptive,
-  R_PartCapFrame,
 } from "../../src/render/r_part_cap.ts";
 import { vid_state } from "../../src/platform/vid_state.ts";
 
@@ -18,7 +18,7 @@ let now = 0;
 
 /** Spawns what the limit lets through of `count` particles */
 function spawn(count) {
-  PScript_RunEffect(
+  pscriptRunEffect(
     null,
     "test.cap",
     new Float32Array(3),
@@ -30,7 +30,7 @@ function spawn(count) {
 
 /** `seconds` of frames `dt` apart */
 function run(seconds, dt, hold = false) {
-  for (let t = 0; t < seconds; t += dt) R_PartCapFrame(0, hold, now += dt);
+  for (let t = 0; t < seconds; t += dt) partCapFrame(0, hold, now += dt);
 }
 
 /** Slow frames until the cap next steps down, or `seconds` pass */
@@ -43,10 +43,10 @@ function slowFor(seconds) {
  * holds. The live particles are all alike, so refilling their slots loses none.
  */
 function measureLimit() {
-  const live = PScript_ParticleCount();
+  const live = pscriptParticleCount();
   particles.count = 0;
   spawn(1e6);
-  const limit = PScript_ParticleCount();
+  const limit = pscriptParticleCount();
   particles.count = live;
   return limit;
 }
@@ -57,10 +57,10 @@ function withCap(fn) {
   vid_state.touch_primary = true;
   r_part_adaptive.value = 1;
   try {
-    R_PartCapFrame(0, true, now); // back to the full limit
+    partCapFrame(0, true, now); // back to the full limit
     // the first call loads the configs for this map, dropping any types
     spawn(0);
-    PScript_ParseParticleEffectFile(
+    pscriptParseParticleEffectFile(
       "test",
       "r_part cap\n{\ncount 1\ndie 1000\n}\n",
     );
@@ -69,7 +69,7 @@ function withCap(fn) {
     run(4, 1 / 60); // the refresh estimate
     fn();
   } finally {
-    R_PartCapFrame(0, true, now);
+    partCapFrame(0, true, now);
     particles.count = 0;
     vid_state.touch_primary = touch;
     r_part_adaptive.value = value;

@@ -13,7 +13,7 @@ import { fixedGame } from "../../src/app/client_games.ts";
 import {
   ca_connected,
   cl,
-  cl_entities,
+  clEntities,
   cls,
   SIGNONS,
 } from "../../src/core/client/client.ts";
@@ -29,11 +29,11 @@ import { r_nolerp_list } from "../../src/core/draw/render.ts";
 import { game_client_state } from "../../src/core/game/game_client.ts";
 import { createQuakeClient } from "../../src/games/quake/cl_game.ts";
 import { quakeTempEntities } from "../../src/games/shared/cl_tent.ts";
-import { cl_state } from "../../src/core/client/cl_state.ts";
+import { clState } from "../../src/core/client/cl_state.ts";
 import {
-  CL_ClearState,
-  CL_Disconnect,
-  CL_SignonReply,
+  clClearState,
+  clDisconnect,
+  clSignonReply,
 } from "../../src/core/client/cl_main.ts";
 
 // Host_Init runs once per process, so every test shares this host and they
@@ -50,7 +50,7 @@ function stepFrames(count) {
 }
 
 function playerOrigin() {
-  const ent = cl_entities[cl.viewentity];
+  const ent = clEntities[cl.viewentity];
   return [ent.origin[0], ent.origin[1], ent.origin[2]];
 }
 
@@ -66,9 +66,9 @@ Deno.test("headless: CL_Host_Register installs Quake's GameClient", () => {
     "game_client_state.tempEntities is not cl_tent.ts's",
   );
   // CL_Init gave cl_state the cl_main.c calls the client's lower modules make
-  assert(cl_state.CL_Disconnect === CL_Disconnect, "CL_Disconnect");
-  assert(cl_state.CL_ClearState === CL_ClearState, "CL_ClearState");
-  assert(cl_state.CL_SignonReply === CL_SignonReply, "CL_SignonReply");
+  assert(clState.clDisconnect === clDisconnect, "CL_Disconnect");
+  assert(clState.clClearState === clClearState, "CL_ClearState");
+  assert(clState.clSignonReply === clSignonReply, "CL_SignonReply");
   // initMenus, initScreen and initHud ran in Host_Init
   for (const name of ["menu_main", "menu_quit", "+showscores"]) {
     assert(cmdExists(name), name + " not registered");
@@ -137,19 +137,19 @@ Deno.test("headless: frames advance client time, stats and entities", () => {
   // rooms that is the player alone (the exit trigger has none)
   let baselines = 0;
   let seen = 0;
-  for (let i = 1; i < cl.num_entities; i++) {
-    if (cl_entities[i].baseline.modelindex !== 0) baselines++;
-    if (cl_entities[i].model !== null) seen++;
+  for (let i = 1; i < cl.numEntities; i++) {
+    if (clEntities[i].baseline.modelindex !== 0) baselines++;
+    if (clEntities[i].model !== null) seen++;
   }
 
-  const player = cl_entities[cl.viewentity];
+  const player = clEntities[cl.viewentity];
   assert(baselines === 1, baselines + " entity baselines with a model");
   assert(seen === 1, seen + " entities with a model");
   assert(
     player.model !== null && player.model.name === "progs/player.mdl",
     "player model",
   );
-  // CL_Host_Register gives the cvar the game's list before it registers
+  // clHostRegister gives the cvar the game's list before it registers
   assert(
     r_nolerp_list.string.startsWith("progs/flame.mdl,progs/flame2.mdl,"),
     "r_nolerp_list: " + r_nolerp_list.string,

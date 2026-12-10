@@ -531,7 +531,7 @@ export async function UD_MountPaks(
 }
 
 /**
- * Keeps a recorded demo (CL_Stop_f): as a loose file in memory, so playdemo
+ * Keeps a recorded demo (clStopF): as a loose file in memory, so playdemo
  * finds it while the game runs, and in the store, if there is one, for the
  * next start. The headless host has no store.
  */

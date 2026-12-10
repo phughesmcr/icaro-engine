@@ -10,17 +10,23 @@ import { withSound } from "../../support/fake_audio.js";
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/gl_rsurf.ts");
 const {
-  CL_ClearStuffText,
-  CL_EntityNum,
-  CL_ParseServerMessage,
-  CL_ParseStaticSound,
-  cl_icaro,
-  CL_SetProtocol,
+  clCancelMapWait,
+  clClearStuffText,
+  clEntityNum,
+  clMapPending,
+  clMapWait,
+  clParseServerMessage,
+  clParseStaticSound,
+  clIcaro,
+  clSetProtocol,
 } = await import("../../../src/core/client/cl_parse.ts");
 const { cl, cls, ca_connected, ca_disconnected } = await import(
   "../../../src/core/client/client.ts"
 );
 const net = await import("../../../src/core/net/net.ts");
+const { smallMap, writeMap } = await import(
+  "../../../tools/formats/synthetic_bsp.js"
+);
 const common = await import("../../../src/core/common/common.ts");
 const { TC_BindClient, TC_InitClMain } = await import(
   "../../support/client_bind.js"
@@ -88,7 +94,7 @@ Deno.test("svc_achievement is read and ignored, and the next message still parse
     msgWriteLong(net.net_message, 7);
     cl.stats[STAT_TOTALSECRETS] = 0;
 
-    CL_ParseServerMessage();
+    clParseServerMessage();
 
     assertEqual(cl.stats[STAT_TOTALSECRETS], 7, "stat after the achievement");
   } finally {
@@ -102,10 +108,10 @@ Deno.test("svc_achievement is read and ignored, and the next message still parse
 
 /**
  * Connects the client over a fake driver, parses the message `write` puts in
- * net_message, checks that the client dropped the connection for the map
- * fetch, then runs `check` and restores the state it touched.
+ * net_message and checks that the client stayed connected to wait for the
+ * map. Then runs `check({ sent })` and restores the state it touched.
  */
-async function lazyMapCase(write, check) {
+async function lazyMapCase(write, check, prepare = null) {
   const FAKE_DRIVER = net.MAX_NET_DRIVERS - 1;
   const savedDriver = net.net_drivers[FAKE_DRIVER];
   const restoreSockets = useSockets(1);
@@ -127,6 +133,7 @@ async function lazyMapCase(write, check) {
     maxsize: cls.message.maxsize,
   };
   const tempDir = await Deno.makeTempDir();
+  if (prepare !== null) await prepare(tempDir);
 
   const sent = [];
   let closes = 0;
@@ -138,6 +145,10 @@ async function lazyMapCase(write, check) {
     },
     Close() {
       closes++;
+    },
+    // nothing from the server while the level loads (CL_KeepaliveMessage)
+    QGetMessage() {
+      return 0;
     },
   };
 
@@ -153,7 +164,7 @@ async function lazyMapCase(write, check) {
     cls.signon = 0;
     cls.demonum = -1;
     cls.demoplayback = false;
-    szAlloc(cls.message, 1024); // CL_Init allocates it
+    szAlloc(cls.message, 1024); // clInit allocates it
     COM_SetLooseFileBasePath(tempDir + "/");
 
     msgState.net_message = net.net_message; // Host_Init does this
@@ -162,32 +173,20 @@ async function lazyMapCase(write, check) {
     szClear(net.net_message);
     write(net.net_message);
 
-    let thrown = null;
-    try {
-      CL_ParseServerMessage();
-    } catch (e) {
-      thrown = e;
-    }
+    clParseServerMessage();
 
-    // Host_EndGame unwinds to Host_Frame, as C's longjmp does.
-    assertEqual(
-      thrown !== null && thrown.message.startsWith("Host_EndGame:"),
-      true,
-      "parse ended with Host_EndGame",
-    );
-    assertEqual(cls.state, ca_disconnected, "client state");
-    assertEqual(cls.netcon, null, "netcon");
-    assertEqual(closes, 1, "NET_Close calls");
-    assertEqual(sent.length, 1, "unreliable messages sent");
-    assertEqual(sent[0][0], clc_disconnect, "clc_disconnect sent");
-    // The rest of the message (signon 1) was discarded: no "prespawn" queued.
+    assertEqual(cls.state, ca_connected, "client state");
+    assertEqual(closes, 0, "NET_Close calls");
+    assertEqual(sent.length, 0, "unreliable messages sent");
+    assertEqual(clMapPending(), true, "waiting for the map");
+    // The rest of the message (signon 1) is held: no "prespawn" queued yet
     assertEqual(cls.message.cursize, 0, "queued client message bytes");
 
-    check();
-
-    // Let the (failing) fetch settle before the test ends.
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await check({ sent });
   } finally {
+    // a case that still waits for its map: let the fetch settle, then drop it
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    clCancelMapWait();
     net.net_drivers[FAKE_DRIVER] = savedDriver;
     restoreSockets();
     cls.state = saved.state;
@@ -207,7 +206,7 @@ async function lazyMapCase(write, check) {
   }
 }
 
-Deno.test("a missing map drops the connection before it is fetched", async () => {
+Deno.test("a missing map is fetched without leaving the server", async () => {
   // svSendServerinfo's layout: the serverinfo, then signon 1 in the same
   // message (here NetQuake 15's, with no hello)
   await lazyMapCase((m) => {
@@ -227,6 +226,70 @@ Deno.test("a missing map drops the connection before it is fetched", async () =>
     assertEqual(cl.maxclients, 4, "maxclients");
     assertEqual(cl.levelname, "Lazy test", "levelname");
   });
+});
+
+/** A NetQuake 15 signon naming map: serverinfo, then svc_signonnum 1 */
+const signonNaming = (map) => (m) => {
+  msgWriteByte(m, svc_serverinfo);
+  msgWriteLong(m, PROTOCOL_VERSION);
+  msgWriteByte(m, 4);
+  msgWriteByte(m, GAME_DEATHMATCH);
+  msgWriteString(m, "Lazy test");
+  msgWriteString(m, map);
+  msgWriteByte(m, 0);
+  msgWriteByte(m, 0);
+  msgWriteByte(m, svc_signonnum);
+  msgWriteByte(m, 1);
+};
+
+/** Waits for the fetch's answer, then goes on as a client frame does */
+async function untilMapWaitEnds() {
+  for (let i = 0; i < 200 && clMapPending(); i++) {
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    clMapWait();
+  }
+  assertEqual(clMapPending(), false, "still waiting");
+}
+
+Deno.test("the signon goes on once the map has arrived", async () => {
+  const map = "maps/__late.bsp";
+  await lazyMapCase(signonNaming(map), async () => {
+    await untilMapWaitEnds();
+
+    assertEqual(cls.state, ca_connected, "client state");
+    assertEqual(cl.worldmodel?.name, map, "world loaded");
+    assertEqual(cls.signon, 1, "the held svc_signonnum was read");
+  }, async (dir) => {
+    await Deno.mkdir(dir + "/maps");
+    await Deno.writeFile(dir + "/" + map, writeMap(false, smallMap()));
+  });
+});
+
+Deno.test("a newer serverinfo replaces the signon that waits", async () => {
+  await lazyMapCase(
+    signonNaming("maps/__lazy_first.bsp"),
+    () => {
+      szClear(net.net_message);
+      signonNaming("maps/__lazy_second.bsp")(net.net_message);
+      clParseServerMessage();
+
+      assertEqual(cls.state, ca_connected, "client state");
+      assertEqual(clMapPending(), true, "waiting for the second map");
+      assertEqual(cls.signon, 0, "the first signon was discarded");
+    },
+  );
+});
+
+Deno.test("a map that can't be fetched ends the connection", async () => {
+  await lazyMapCase(
+    signonNaming("maps/__lazy_unfetchable.bsp"),
+    async ({ sent }) => {
+      await untilMapWaitEnds();
+
+      assertEqual(cls.state, ca_disconnected, "client state");
+      assertEqual(sent[0][0], clc_disconnect, "clc_disconnect sent");
+    },
+  );
 });
 
 Deno.test("a level name keeps 127 characters, as in QuakeSpasm", async () => {
@@ -277,11 +340,11 @@ Deno.test("the client reads SV_SendServerinfo's versioned hello", async () => {
       );
     }, () => {
       assertEqual(cl.protocol, PROTOCOL_ICARO, "protocol");
-      assertEqual(cl_icaro.game, "quake", "game profile");
-      assertEqual(cl_icaro.required.length, 0, "required words");
-      assertEqual(cl_icaro.optional.length, 1, "optional words");
+      assertEqual(clIcaro.game, "quake", "game profile");
+      assertEqual(clIcaro.required.length, 0, "required words");
+      assertEqual(clIcaro.optional.length, 1, "optional words");
       assertEqual(
-        cl_icaro.optional[0],
+        clIcaro.optional[0],
         ICAP_OPT_LERPFINISH | ICAP_OPT_ENTEFFECTS,
         "lerpfinish and effects",
       );
@@ -298,7 +361,7 @@ Deno.test("the client reads SV_SendServerinfo's versioned hello", async () => {
   }
 });
 
-const { CL_ParseClientdata } = await import(
+const { clParseClientdata } = await import(
   "../../../src/core/client/cl_parse.ts"
 );
 
@@ -342,7 +405,7 @@ Deno.test("svc_clientdata stops pitch drift during signon", () => {
       net.net_message.data.fill(0);
       common.msgBeginReading();
 
-      CL_ParseClientdata(0);
+      clParseClientdata(0);
 
       assertEqual(cl.nodrift, !drifting, "nodrift at signon " + signon);
       assertEqual(
@@ -423,13 +486,13 @@ function withServerMessage(write, fn) {
 
 Deno.test("CL_EntityNum rejects a negative entity number", () => {
   expectHostError(
-    () => CL_EntityNum(-1),
+    () => clEntityNum(-1),
     "CL_EntityNum: -1 is an invalid number",
   );
 });
 
 Deno.test("svc_lightstyle stores a style past 63", () => {
-  const map = client.cl_lightstyle[255].map;
+  const map = client.clLightstyle[255].map;
   try {
     withServerMessage(
       (m) => {
@@ -437,13 +500,13 @@ Deno.test("svc_lightstyle stores a style past 63", () => {
         msgWriteByte(m, 255);
         msgWriteString(m, "mz");
       },
-      () => CL_ParseServerMessage(),
+      () => clParseServerMessage(),
     );
-    assertEqual(client.cl_lightstyle[255].map, "mz", "map");
-    assertEqual(client.cl_lightstyle[255].length, 2, "length");
+    assertEqual(client.clLightstyle[255].map, "mz", "map");
+    assertEqual(client.clLightstyle[255].length, 2, "length");
   } finally {
-    client.cl_lightstyle[255].map = map;
-    client.cl_lightstyle[255].length = map.length;
+    client.clLightstyle[255].map = map;
+    client.clLightstyle[255].length = map.length;
   }
 });
 
@@ -457,7 +520,7 @@ Deno.test("a bad svc_updatestat index is a Host_Error", () => {
       },
       () =>
         expectHostError(
-          () => CL_ParseServerMessage(),
+          () => clParseServerMessage(),
           "svc_updatestat: -1 is invalid",
         ),
     );
@@ -470,49 +533,49 @@ Deno.test("a bad svc_updatestat index is a Host_Error", () => {
 function withServerBytes(protocol, bytes, fn) {
   const saved = { state: cls.state, viewentity: cl.viewentity };
   try {
-    assert(CL_SetProtocol(protocol, 0), "unknown protocol");
+    assert(clSetProtocol(protocol, 0), "unknown protocol");
     withServerMessage(
       (m) => common.szWrite(m, new Uint8Array(bytes), bytes.length),
       fn,
     );
   } finally {
-    CL_SetProtocol(PROTOCOL_ICARO, 0);
+    clSetProtocol(PROTOCOL_ICARO, 0);
     cls.state = saved.state;
     cl.viewentity = saved.viewentity;
   }
 }
 
 Deno.test("stat 15 is the items outside PROTOCOL_ICARO", () => {
-  const ping = cl.server_ping;
+  const ping = cl.serverPing;
   const items = cl.stats[15];
   try {
     // svc_updatestat 15, 4097
     withServerBytes(15, [3, 15, 1, 16, 0, 0], () => {
-      cl.server_ping = 0;
-      CL_ParseServerMessage();
+      cl.serverPing = 0;
+      clParseServerMessage();
       assertEqual(cl.stats[15], 4097, "stats[15]");
-      assertEqual(cl.server_ping, 0, "server_ping");
+      assertEqual(cl.serverPing, 0, "server_ping");
     });
   } finally {
-    cl.server_ping = ping;
+    cl.serverPing = ping;
     cl.stats[15] = items;
   }
 });
 
 Deno.test("a static entity past 4096 is added, not an error", () => {
-  const numStatics = cl.num_statics;
-  const length = client.cl_static_entities.length;
+  const numStatics = cl.numStatics;
+  const length = client.clStaticEntities.length;
   try {
-    cl.num_statics = length;
+    cl.numStatics = length;
     // svc_spawnstatic: model, frame, colormap, skin, then 3 coord/angle pairs
     withServerBytes(15, [20, 0, 0, 0, 0, ...new Array(9).fill(0)], () => {
-      CL_ParseServerMessage();
-      assertEqual(cl.num_statics, length + 1, "num_statics");
-      assertEqual(client.cl_static_entities.length, length + 1, "grown");
+      clParseServerMessage();
+      assertEqual(cl.numStatics, length + 1, "num_statics");
+      assertEqual(client.clStaticEntities.length, length + 1, "grown");
     });
   } finally {
-    client.cl_static_entities.length = length;
-    cl.num_statics = numStatics;
+    client.clStaticEntities.length = length;
+    cl.numStatics = numStatics;
   }
 });
 
@@ -522,7 +585,7 @@ Deno.test("a message without svc_clientdata leaves cl.onground alone", () => {
     cl.onground = true;
     withServerMessage(
       (m) => msgWriteByte(m, 1), // svc_nop
-      () => CL_ParseServerMessage(),
+      () => clParseServerMessage(),
     );
     assertEqual(cl.onground, true, "onground");
   } finally {
@@ -544,8 +607,8 @@ Deno.test("protocol 15 reads Nehahra's U_TRANS floats as the entity's alpha", ()
     const style = [svc_lightstyle, 1, "z".charCodeAt(0), 0];
     for (const values of [[1, 0.5], [2, 0.5, 1]]) {
       withServerBytes(15, [...update(...values), ...style], () => {
-        CL_ParseServerMessage();
-        assertEqual(CL_EntityNum(num).alpha, ENTALPHA_ENCODE(0.5), "alpha");
+        clParseServerMessage();
+        assertEqual(clEntityNum(num).alpha, ENTALPHA_ENCODE(0.5), "alpha");
       });
     }
   } finally {
@@ -568,7 +631,7 @@ Deno.test("a message that ends where an index goes is a Host_Error", () => {
     withServerBytes(
       protocol,
       bytes,
-      () => expectHostError(() => CL_ParseServerMessage(), error),
+      () => expectHostError(() => clParseServerMessage(), error),
     );
   }
 });
@@ -585,7 +648,7 @@ Deno.test("svc_setview refuses a number no entity can have", () => {
   ) {
     withServerBytes(15, setviewThenDamage(lo, hi), () =>
       expectHostError(
-        () => CL_ParseServerMessage(),
+        () => clParseServerMessage(),
         "svc_setview: " + num + " is an invalid entity number",
       ));
   }
@@ -593,9 +656,9 @@ Deno.test("svc_setview refuses a number no entity can have", () => {
 
 Deno.test("svc_setview may name an entity no update has reached yet", () => {
   withServerBytes(15, setviewThenDamage(0x88, 0x13), () => {
-    CL_ParseServerMessage(); // V_ParseDamage reads the entity's origin
+    clParseServerMessage(); // vParseDamage reads the entity's origin
     assertEqual(cl.viewentity, 5000, "view entity");
-    assert(client.cl_entities[5000] !== undefined, "no entity 5000");
+    assert(client.clEntities[5000] !== undefined, "no entity 5000");
   });
 });
 
@@ -610,7 +673,7 @@ Deno.test("a bad serverinfo is a Host_Error, not a half-connected client", () =>
       },
       () =>
         expectHostError(
-          () => CL_ParseServerMessage(),
+          () => clParseServerMessage(),
           "Bad maxclients (0) from server",
         ),
     );
@@ -646,12 +709,12 @@ function expectServerinfoError(write, prefix, check = () => {}) {
   try {
     withServerMessage(
       write,
-      () => expectHostError(() => CL_ParseServerMessage(), prefix),
+      () => expectHostError(() => clParseServerMessage(), prefix),
     );
     check();
   } finally {
     cls.state = savedState;
-    CL_SetProtocol(PROTOCOL_ICARO, 0);
+    clSetProtocol(PROTOCOL_ICARO, 0);
   }
 }
 
@@ -699,7 +762,7 @@ Deno.test("the versioned hello refuses unknown required capabilities, naming the
   expectServerinfoError(
     (m) => writeHello(m, ICARO_REVISION, "quake", [0, 1 << 31, 1], []),
     "Server uses Icaro features this client lacks (required 1:0x80000000, 2:0x00000001).",
-    () => assertEqual(cl_icaro.required[1], 0x80000000, "word 1 unsigned"),
+    () => assertEqual(clIcaro.required[1], 0x80000000, "word 1 unsigned"),
   );
 });
 
@@ -711,10 +774,10 @@ Deno.test("the versioned hello accepts empty words and unknown optional capabili
     "Bad maxclients (0) from server",
     () => {
       assertEqual(cl.protocol, PROTOCOL_ICARO, "protocol");
-      assertEqual(cl_icaro.required.length, 2, "required words");
-      assertEqual(cl_icaro.optional.length, 2, "optional words");
-      assertEqual(cl_icaro.optional[0], 0xffffffff, "optional word 0");
-      assertEqual(cl_icaro.optional[1], 0x80000000, "optional word 1");
+      assertEqual(clIcaro.required.length, 2, "required words");
+      assertEqual(clIcaro.optional.length, 2, "optional words");
+      assertEqual(clIcaro.optional[0], 0xffffffff, "optional word 0");
+      assertEqual(clIcaro.optional[1], 0x80000000, "optional word 1");
     },
   );
 
@@ -722,8 +785,8 @@ Deno.test("the versioned hello accepts empty words and unknown optional capabili
     (m) => writeHello(m, ICARO_REVISION, "quake", [], []),
     "Bad maxclients (0) from server",
     () => {
-      assertEqual(cl_icaro.required.length, 0, "no required words");
-      assertEqual(cl_icaro.optional.length, 0, "no optional words");
+      assertEqual(clIcaro.required.length, 0, "no required words");
+      assertEqual(clIcaro.optional.length, 0, "no optional words");
     },
   );
 });
@@ -764,7 +827,7 @@ Deno.test("a hello with 255 maxclients, QSS's most, gets as many slots", () => {
   }
 });
 
-// Fuzzed server messages (S10): CL_ParseServerMessage on a client connected
+// Fuzzed server messages (S10): clParseServerMessage on a client connected
 // over a fake driver, with the base's start map's precaches.
 
 /**
@@ -985,7 +1048,7 @@ async function fuzzServerMessages(protocol, flagList, count) {
   const fuzz = await import("../../support/fuzz.js");
   const { captured, level } = await fuzzClient();
   const defs = await import("../../../src/games/shared/protocol.ts");
-  const { CL_ClearState } = await import("../../../src/core/client/cl_main.ts");
+  const { clClearState } = await import("../../../src/core/client/cl_main.ts");
   const { SIGNONS } = await import("../../../src/core/client/client.ts");
 
   const quiet = fuzz.FZ_Quiet();
@@ -996,19 +1059,19 @@ async function fuzzServerMessages(protocol, flagList, count) {
   /** The client as it is in a level on a remote server */
   function connect() {
     // as after a real drop, a refused message leaves nothing behind;
-    // CL_ClearState takes about 1 ms, so the cases the client read share it
-    if (dirty) CL_ClearState();
+    // clClearState takes about 1 ms, so the cases the client read share it
+    if (dirty) clClearState();
     dirty = false;
-    CL_ClearStuffText();
-    cl.num_statics = 0;
+    clClearStuffText();
+    cl.numStatics = 0;
     cl.modelPrecache.splice(0, Infinity, ...level.modelPrecache);
     cl.soundPrecache.splice(0, Infinity, ...level.soundPrecache);
     cl.worldmodel = level.worldmodel;
     cl.maxclients = 1;
-    cl.scores = [new client.scoreboard_t()];
+    cl.scores = [new client.Scoreboard()];
     cl.viewentity = 1;
     if (sock === null || sock.disconnected) {
-      // CL_Disconnect closes it
+      // clDisconnect closes it
       sock = openSocket({ driver: net.MAX_NET_DRIVERS - 1, address: "fuzz" });
     }
     cls.state = ca_connected;
@@ -1020,13 +1083,13 @@ async function fuzzServerMessages(protocol, flagList, count) {
 
   // The clock stands still: the fuzz socket never hears from its driver, so by
   // the wall clock NET_GetMessage times it out (net_messagetimeout) once a
-  // slow run has been going that long, in CL_KeepaliveMessage
+  // slow run has been going that long, in clKeepaliveMessage
   Sys_SetClockOverride(() => 1);
 
   const savedDriver = net.net_drivers[net.MAX_NET_DRIVERS - 1];
   net.net_drivers[net.MAX_NET_DRIVERS - 1] = {
     initialized: true,
-    // CL_KeepaliveMessage reads and writes while a serverinfo loads
+    // clKeepaliveMessage reads and writes while a serverinfo loads
     QGetMessage: () => 0,
     CanSendMessage: () => true,
     QSendMessage: () => 1,
@@ -1038,11 +1101,11 @@ async function fuzzServerMessages(protocol, flagList, count) {
   function parse(bytes, flags) {
     guard.reset();
     connect();
-    assert(CL_SetProtocol(protocol, flags), "unknown protocol");
+    assert(clSetProtocol(protocol, flags), "unknown protocol");
     szClear(net.net_message);
     common.szWrite(net.net_message, bytes, bytes.length);
     try {
-      CL_ParseServerMessage();
+      clParseServerMessage();
     } catch (e) {
       // what _Host_Frame catches; anything else would escape the frame
       if (!/^Host_(Error|EndGame):/.test(e.message)) throw e;
@@ -1094,7 +1157,7 @@ async function fuzzServerMessages(protocol, flagList, count) {
     guard.restore();
     quiet();
     net.net_drivers[net.MAX_NET_DRIVERS - 1] = savedDriver;
-    CL_SetProtocol(PROTOCOL_ICARO, 0);
+    clSetProtocol(PROTOCOL_ICARO, 0);
   }
 }
 
@@ -1147,7 +1210,7 @@ Deno.test("a static sound number past MAX_SOUNDS is skipped, not thrown", () => 
       msgWriteByte(net.net_message, 0x42);
       common.msgBeginReading();
       withSound(() => {
-        CL_ParseStaticSound(2); // VERSION_FITZ: svc_spawnstaticsound2
+        clParseStaticSound(2); // VERSION_FITZ: svc_spawnstaticsound2
       });
       assertEqual(common.msgReadByte(), 0x42, `after sound ${sound_num}`);
     }
@@ -1163,12 +1226,12 @@ Deno.test("a static sound number past MAX_SOUNDS is skipped, not thrown", () => 
 Deno.test("svc_updatename and svc_lightstyle keep QuakeSpasm's 31 and 63 characters", () => {
   const saved = { maxclients: cl.maxclients, scores: cl.scores };
   const savedStyle = {
-    map: client.cl_lightstyle[5].map,
-    length: client.cl_lightstyle[5].length,
+    map: client.clLightstyle[5].map,
+    length: client.clLightstyle[5].length,
   };
   try {
     cl.maxclients = 1;
-    cl.scores = [new client.scoreboard_t()];
+    cl.scores = [new client.Scoreboard()];
     const name = "n".repeat(31);
     const style = "m".repeat(63);
     withServerBytes(PROTOCOL_ICARO, [], () => {
@@ -1179,11 +1242,11 @@ Deno.test("svc_updatename and svc_lightstyle keep QuakeSpasm's 31 and 63 charact
       msgWriteByte(net.net_message, svc_lightstyle);
       msgWriteByte(net.net_message, 5);
       msgWriteString(net.net_message, style + "z".repeat(500));
-      CL_ParseServerMessage();
+      clParseServerMessage();
     });
     assertEqual(cl.scores[0].name, name, "name");
-    assertEqual(client.cl_lightstyle[5].map, style, "lightstyle");
-    assertEqual(client.cl_lightstyle[5].length, 63, "lightstyle length");
+    assertEqual(client.clLightstyle[5].map, style, "lightstyle");
+    assertEqual(client.clLightstyle[5].length, 63, "lightstyle length");
 
     // shorter ones are kept whole
     withServerBytes(PROTOCOL_ICARO, [], () => {
@@ -1194,22 +1257,22 @@ Deno.test("svc_updatename and svc_lightstyle keep QuakeSpasm's 31 and 63 charact
       msgWriteByte(net.net_message, svc_lightstyle);
       msgWriteByte(net.net_message, 5);
       msgWriteString(net.net_message, "amza");
-      CL_ParseServerMessage();
+      clParseServerMessage();
     });
     assertEqual(cl.scores[0].name, "player", "short name");
-    assertEqual(client.cl_lightstyle[5].map, "amza", "short lightstyle");
+    assertEqual(client.clLightstyle[5].map, "amza", "short lightstyle");
   } finally {
     cl.maxclients = saved.maxclients;
     cl.scores = saved.scores;
-    client.cl_lightstyle[5].map = savedStyle.map;
-    client.cl_lightstyle[5].length = savedStyle.length;
+    client.clLightstyle[5].map = savedStyle.map;
+    client.clLightstyle[5].length = savedStyle.length;
   }
 });
 
 const {
-  CL_GetEntityFrame,
-  CL_GetValidSequence,
-  CL_ResetPrediction,
+  clGetEntityFrame,
+  clGetValidSequence,
+  clResetPrediction,
 } = await import("../../../src/core/client/cl_pred.ts");
 const {
   PE_REMOVE,
@@ -1237,51 +1300,51 @@ function parsePacket(seq, from, remove = -1) {
     }
     if (remove !== -1) msgWriteShort(m, PE_REMOVE | remove);
     msgWriteShort(m, 0);
-    CL_ParseServerMessage();
+    clParseServerMessage();
   });
 }
 
 function withPacketClient(fn) {
   const saved = { signon: cls.signon };
-  CL_ResetPrediction();
+  clResetPrediction();
   try {
     cls.signon = client.SIGNONS;
     fn();
   } finally {
     cls.signon = saved.signon;
-    CL_ResetPrediction();
+    clResetPrediction();
   }
 }
 
 Deno.test("a delta from a frame that never arrived or was flushed asks for a full update", () => {
   withPacketClient(() => {
     parsePacket(5, -1);
-    assertEqual(CL_GetValidSequence(), 5, "full update");
+    assertEqual(clGetValidSequence(), 5, "full update");
 
     // frame 7 never arrived: its slot holds entities from some other frame
-    const stale = CL_GetEntityFrame(7).packet_entities;
+    const stale = clGetEntityFrame(7).packetEntities;
     stale.state(0).number = 42;
-    stale.num_entities = 1;
+    stale.numEntities = 1;
     parsePacket(8, 7);
-    assertEqual(CL_GetValidSequence(), 0, "no delta from a missing frame");
-    assertEqual(CL_GetEntityFrame(8).invalid, true, "frame 8 flushed");
+    assertEqual(clGetValidSequence(), 0, "no delta from a missing frame");
+    assertEqual(clGetEntityFrame(8).invalid, true, "frame 8 flushed");
 
     // a full update that removes an entity arrives but is flushed (QW's
     // "U_REMOVE on full update"), and no delta may use it
     parsePacket(9, -1, 3);
-    assertEqual(CL_GetEntityFrame(9).invalid, true, "frame 9 flushed");
+    assertEqual(clGetEntityFrame(9).invalid, true, "frame 9 flushed");
     parsePacket(10, 9);
-    assertEqual(CL_GetValidSequence(), 0, "no delta from a flushed frame");
-    assertEqual(CL_GetEntityFrame(10).invalid, true, "frame 10 flushed");
+    assertEqual(clGetValidSequence(), 0, "no delta from a flushed frame");
+    assertEqual(clGetEntityFrame(10).invalid, true, "frame 10 flushed");
 
     // the full update the next clc_move asks for restores it
     parsePacket(10, -1);
-    assertEqual(CL_GetValidSequence(), 10, "full update after the flush");
+    assertEqual(clGetValidSequence(), 10, "full update after the flush");
     parsePacket(11, 10);
-    assertEqual(CL_GetValidSequence(), 11, "delta from the full update");
-    assertEqual(CL_GetEntityFrame(11).invalid, false, "frame 11 valid");
+    assertEqual(clGetValidSequence(), 11, "delta from the full update");
+    assertEqual(clGetEntityFrame(11).invalid, false, "frame 11 valid");
     assertEqual(
-      CL_GetEntityFrame(11).packet_entities.num_entities,
+      clGetEntityFrame(11).packetEntities.numEntities,
       0,
       "no stale entity",
     );
@@ -1290,9 +1353,9 @@ Deno.test("a delta from a frame that never arrived or was flushed asks for a ful
     for (let seq = 12; seq <= 100; seq++) {
       if (seq !== 90) parsePacket(seq, seq === 91 ? 89 : seq - 1);
     }
-    assertEqual(CL_GetValidSequence(), 100, "chain past the lost frame");
+    assertEqual(clGetValidSequence(), 100, "chain past the lost frame");
     parsePacket(101, 90);
-    assertEqual(CL_GetValidSequence(), 0, "no delta from the lost frame 90");
+    assertEqual(clGetValidSequence(), 0, "no delta from the lost frame 90");
   });
 });
 
@@ -1302,7 +1365,7 @@ Deno.test("deltas from valid frames run on past 64 and 256 sequences", () => {
     for (let seq = 2; seq <= 600; seq++) {
       // every third delta skips a frame, as when the newest wasn't acked yet
       parsePacket(seq, seq % 3 === 0 && seq > 2 ? seq - 2 : seq - 1);
-      if (CL_GetValidSequence() !== seq) {
+      if (clGetValidSequence() !== seq) {
         throw new Error(`delta to ${seq} was flushed`);
       }
     }

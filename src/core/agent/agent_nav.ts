@@ -9,7 +9,7 @@ import {
   GOTO_DEFAULT_TICS,
   GOTO_MAX_TICS,
 } from "./agent_limits.ts";
-import { cl, cl_entities, cls, type Entity } from "../client/client.ts";
+import { cl, clEntities, cls, type Entity } from "../client/client.ts";
 import {
   MAX_EDICTS,
   PITCH,
@@ -30,7 +30,7 @@ import { K_DOWNARROW, K_ENTER, keyEvent } from "../keys/keys.ts";
 import { FL_MONSTER, sv } from "../server/server.ts";
 import { type Edict, prGetString } from "../progs/progs.ts";
 import { MOVE_NORMAL, svMoveInto, Trace } from "../server/world.ts";
-import { CL_ClampPitch } from "../client/cl_input.ts";
+import { clClampPitch } from "../client/cl_input.ts";
 import { COM_EnsureFile } from "../pak/pak.ts";
 import {
   Nav_FindPath,
@@ -127,7 +127,7 @@ function Agent_PlayerOrigin(out: Float32Array) {
   const ed = Agent_Edict(1);
   const src = ed !== null && sv.active === true && cl.viewentity === 1 ?
     ed.v.origin :
-    cl_entities[cl.viewentity].origin;
+    clEntities[cl.viewentity].origin;
   out[0] = src[0];
   out[1] = src[1];
   out[2] = src[2];
@@ -190,7 +190,7 @@ function Agent_GotoEntityPos(num: number): boolean {
   }
 
   if (sv.active === true) return false;
-  const ent = cl_entities[num];
+  const ent = clEntities[num];
   if (ent === undefined || ent === null || ent.model === null) return false;
   goto_goal[0] = ent.origin[0];
   goto_goal[1] = ent.origin[1];
@@ -387,7 +387,7 @@ function Agent_GotoBlocked(k: number): string {
   const m = Agent_GotoMonsterNear();
   if (m > 0) {
     // Agent_GotoMonsterNear got m from Agent_Edict, so the edict is there
-    const ent = cl_entities[m];
+    const ent = clEntities[m];
     const kind = ent !== undefined && ent.model !== null ?
       Agent_ModelKind(ent) :
       null;
@@ -522,7 +522,7 @@ async function Agent_GotoNow(
 
   let touch_tics = 0; // use: tics spent against the target without it firing
   let health = cl.stats[STAT_HEALTH];
-  let face = cl.faceanimtime; // V_ParseDamage moves it: hurt, not megahealth wearing off
+  let face = cl.faceanimtime; // vParseDamage moves it: hurt, not megahealth wearing off
   const planned = new Float32Array(goto_goal); // once per call: the goal the path was planned to
   let best = 0, best_k = -1, still_tics = 0; // closest yet to the waypoint, and for how long not closer
   let stuck = 0, stuck_x = 0, stuck_y = 0; // escalation, and where it began
@@ -947,8 +947,8 @@ function Agent_IsMonsterModel(ent: Entity): boolean {
 // (func_illusionary) don't block. A box holding either end doesn't block, so
 // a player standing inside a door's or lift's box sees through it.
 function Agent_BrushBlocks(a: Vec3Read, b: Vec3Read, truth: boolean): boolean {
-  for (let i = 1; i < cl.num_entities; i++) {
-    const ent = cl_entities[i];
+  for (let i = 1; i < cl.numEntities; i++) {
+    const ent = clEntities[i];
     if (ent === undefined || ent === null || ent.model === null) continue;
     if (ent.msgtime !== cl.mtime[0]) continue;
     const m = ent.model;
@@ -995,7 +995,7 @@ function Agent_EnemyScan(
   skip: number,
   truth: boolean,
 ): number {
-  const me = cl_entities[cl.viewentity];
+  const me = clEntities[cl.viewentity];
   if (me === undefined || me === null) return 0;
   enemy_eye[0] = me.origin[0];
   enemy_eye[1] = me.origin[1];
@@ -1003,10 +1003,10 @@ function Agent_EnemyScan(
   const use_truth = truth && sv.active === true;
   let best = 0, best_d = Infinity;
   enemy_new = 0;
-  const n = Math.min(cl.num_entities, MAX_EDICTS);
+  const n = Math.min(cl.numEntities, MAX_EDICTS);
   for (let i = 1; i < n; i++) {
     if (i === cl.viewentity || i === skip || enemy_known[i] !== 0) continue;
-    const ent = cl_entities[i];
+    const ent = clEntities[i];
     if (ent === undefined || ent === null || ent.model === null) continue;
     if (ent.msgtime !== cl.mtime[0]) continue; // not in view
     if (Agent_IsMonsterModel(ent) === false) continue;
@@ -1048,7 +1048,7 @@ function Agent_EnemyReason(num: number, truth: boolean): string {
     Agent_EntityLine(
       Agent_Describe(
         num,
-        Agent_ModelKind(cl_entities[num]),
+        Agent_ModelKind(clEntities[num]),
         enemy_best_at,
         hp,
         true,
@@ -1068,7 +1068,7 @@ const aim_at = new Float32Array(3);
 // The centre of entity num as the client sees it (aim_at); false if the
 // client has no model for it
 function Agent_AimPoint(num: number): boolean {
-  const ent = cl_entities[num];
+  const ent = clEntities[num];
   if (ent === undefined || ent === null || ent.model === null) return false;
   // origin plus the middle of the model's bounds (a brush entity's too)
   const m = ent.model;
@@ -1091,7 +1091,7 @@ function Agent_AimView() {
   }
   // Quake pitch is positive looking down
   cl.viewangles[PITCH] = -Math.atan2(dz, flat) * 180 / Math.PI;
-  CL_ClampPitch();
+  clClampPitch();
   return Math.hypot(flat, dz);
 }
 
@@ -1197,7 +1197,7 @@ async function Agent_AttackNow(target: number, opts: AgentAttackOpts) {
           break;
         }
       }
-      const ent = cl_entities[target];
+      const ent = clEntities[target];
       if (
         ent === undefined || ent === null || ent.model === null ||
         ent.msgtime !== cl.mtime[0]

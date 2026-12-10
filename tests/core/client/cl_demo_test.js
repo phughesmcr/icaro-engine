@@ -23,7 +23,7 @@ const {
   svc_cutscene,
 } = await import("../../../src/games/shared/protocol.ts");
 const consolejs = await import("../../../src/core/console/console.ts");
-const { CL_ParseServerMessage } = await import(
+const { clParseServerMessage } = await import(
   "../../../src/core/client/cl_parse.ts"
 );
 const { TC_InitClMain } = await import("../../support/client_bind.js");
@@ -44,7 +44,7 @@ const { quakeGame } = await import("../../../src/games/quake/game.ts");
 const client = await import("../../../src/core/client/client.ts");
 const { TC_BindClientHost } = await import("../../support/client_host_bind.js");
 // Host_Pause_f reads cls through the ClientHost Host_Init installs
-TC_BindClientHost({ CL_StopPlayback: demo.CL_StopPlayback });
+TC_BindClientHost({ clStopPlayback: demo.clStopPlayback });
 common.conSetPrintFunctions(
   (
     fmt,
@@ -60,10 +60,10 @@ await import("../../../src/core/pak/pak.ts");
 await import("../../../src/core/server/sv_phys.ts");
 const cl_main = await import("../../../src/core/client/cl_main.ts");
 TC_BindClientHost({
-  CL_Disconnect: cl_main.CL_Disconnect,
-  CL_EstablishConnection: cl_main.CL_EstablishConnection,
-  CL_NextDemo: cl_main.CL_NextDemo,
-  CL_StopPlayback: demo.CL_StopPlayback,
+  clDisconnect: cl_main.clDisconnect,
+  clEstablishConnection: cl_main.clEstablishConnection,
+  clNextDemo: cl_main.clNextDemo,
+  clStopPlayback: demo.clStopPlayback,
 });
 
 Deno.test("demo recording writes each received non-keepalive message", async () => {
@@ -138,13 +138,13 @@ Deno.test("demo recording writes each received non-keepalive message", async () 
     };
 
     cmd.cmdTokenizeString("record capture");
-    demo.CL_Record_f();
+    demo.clRecordF();
     recordingStarted = true;
-    assertEqual(demo.CL_GetMessage(), 2, "unreliable network message result");
+    assertEqual(demo.clGetMessage(), 2, "unreliable network message result");
     cl.viewangles.set([-1.5, 2.25, 180]);
-    assertEqual(demo.CL_GetMessage(), 1, "reliable network message result");
+    assertEqual(demo.clGetMessage(), 1, "reliable network message result");
     cmd.cmdTokenizeString("stop");
-    demo.CL_Stop_f();
+    demo.clStopF();
     recordingStarted = false;
 
     if (capturedBlob === null) {
@@ -184,7 +184,7 @@ Deno.test("demo recording writes each received non-keepalive message", async () 
   } finally {
     if (recordingStarted === true) {
       cmd.cmdTokenizeString("stop");
-      demo.CL_Stop_f();
+      demo.clStopF();
     }
     net.net_drivers[7] = oldDriver;
     net.net_message.data = oldNetData;
@@ -295,12 +295,12 @@ function stubFetch(url, body) {
   };
 }
 
-/** Waits until the demo stops holding (CL_GetMessage reads again) */
+/** Waits until the demo stops holding (clGetMessage reads again) */
 async function untilRead(timeoutMs) {
   const end = Date.now() + timeoutMs;
   while (Date.now() < end) {
     await new Promise((resolve) => setTimeout(resolve, 5));
-    const r = demo.CL_GetMessage();
+    const r = demo.clGetMessage();
     if (r !== 0 || cls.demoplayback !== true) {
       return r;
     }
@@ -315,19 +315,19 @@ async function untilRead(timeoutMs) {
 function startDemo(map, second) {
   const messages = [serverinfo(map)];
   if (second !== undefined) messages.push(second);
-  demo.CL_PlayDemoFromData(demoData(messages));
+  demo.clPlayDemoFromData(demoData(messages));
   cls.signon = 0; // always grab until fully connected
   cls.demonum = 0; // in the attract loop
   printed.length = 0;
 
   const start = cls.demopos;
-  assertEqual(demo.CL_GetMessage(), 1, "serverinfo message read");
+  assertEqual(demo.clGetMessage(), 1, "serverinfo message read");
   vid.recalc_refdef = 0;
-  CL_ParseServerMessage();
+  clParseServerMessage();
   return start;
 }
 
-/** The checks after CL_ParseServerMessage for a map that isn't there yet */
+/** The checks after clParseServerMessage for a map that isn't there yet */
 function assertHolding(start, map) {
   assertEqual(cls.demoplayback, true, "still playing");
   assertEqual(cls.demopos, start, "rewound to the serverinfo message");
@@ -338,7 +338,7 @@ function assertHolding(start, map) {
     true,
     "fetch announced: " + printed.join(""),
   );
-  assertEqual(demo.CL_GetMessage(), 0, "no message while the map is fetched");
+  assertEqual(demo.clGetMessage(), 0, "no message while the map is fetched");
   assertEqual(cls.demopos, start, "nothing read while holding");
 }
 
@@ -353,7 +353,7 @@ async function withDemo(fn) {
   try {
     await fn(tempDir);
   } finally {
-    demo.CL_StopPlayback();
+    demo.clStopPlayback();
     cls.demonum = saved.demonum;
     cls.signon = saved.signon;
     msgState.net_message = oldMessage;
@@ -447,7 +447,7 @@ Deno.test("a fetch that ends after the demo was replaced leaves the new demo alo
     assertHolding(start, map);
 
     // Another demo starts before the (failing) fetch ends
-    demo.CL_PlayDemoFromData(demoData([[1]])); // svc_nop
+    demo.clPlayDemoFromData(demoData([[1]])); // svc_nop
     cls.demonum = 0;
     cls.signon = 0;
     const failed = "Couldn't fetch " + map + "\n";
@@ -458,7 +458,7 @@ Deno.test("a fetch that ends after the demo was replaced leaves the new demo alo
     assertEqual(printed.includes(failed), true, "the old fetch ended");
     assertEqual(cls.demoplayback, true, "new demo still playing");
     assertEqual(cls.demonum, 0, "demo loop untouched");
-    assertEqual(demo.CL_GetMessage(), 1, "new demo reads");
+    assertEqual(demo.clGetMessage(), 1, "new demo reads");
   });
 });
 
@@ -479,7 +479,7 @@ Deno.test("intermission, finale and cutscene recalc the refdef", () => {
       vid.recalc_refdef = 0;
       message.data.set(bytes);
       message.cursize = bytes.length;
-      CL_ParseServerMessage();
+      clParseServerMessage();
       assertEqual(Boolean(vid.recalc_refdef), true, name);
     }
   } finally {
@@ -510,7 +510,7 @@ Deno.test("pause during a demo freezes it, and a second pause resumes", () => {
   message.maxsize = 16;
   msgState.net_message = message;
   try {
-    demo.CL_PlayDemoFromData(demoDataDemoPause());
+    demo.clPlayDemoFromData(demoDataDemoPause());
     assertEqual(cls.demoplayback, true, "playing");
     assertEqual(cls.demopaused, false, "starts unpaused");
     cls.signon = 0; // always grab until fully connected
@@ -519,22 +519,22 @@ Deno.test("pause during a demo freezes it, and a second pause resumes", () => {
     assertEqual(cls.demopaused, true, "paused");
     assertEqual(Boolean(cl.paused), true, "cl.paused shows the plaque");
 
-    // CL_ReadFromServer has just advanced cl.time; a paused demo undoes it
+    // clReadFromServer has just advanced cl.time; a paused demo undoes it
     cl.oldtime = 1;
     cl.time = 1.5;
     const pos = cls.demopos;
-    assertEqual(demo.CL_GetMessage(), 0, "no message while paused");
+    assertEqual(demo.clGetMessage(), 0, "no message while paused");
     assertEqual(cl.time, 1, "cl.time held");
     assertEqual(cls.demopos, pos, "nothing read");
 
     cmd.cmdExecuteString("pause", cmd.srcCommand);
     assertEqual(cls.demopaused, false, "resumed");
     assertEqual(Boolean(cl.paused), false, "plaque gone");
-    assertEqual(demo.CL_GetMessage(), 1, "reads again");
+    assertEqual(demo.clGetMessage(), 1, "reads again");
 
     // stopping a paused demo clears the pause
     cmd.cmdExecuteString("pause", cmd.srcCommand);
-    demo.CL_StopPlayback();
+    demo.clStopPlayback();
     assertEqual(cls.demopaused, false, "stop clears demopaused");
     assertEqual(Boolean(cl.paused), false, "stop clears cl.paused");
   } finally {
@@ -584,7 +584,7 @@ Deno.test("a demo message with a negative or oversized length is a Host_Error, n
       client.cls.state = client.ca_connected;
       output(() =>
         assertThrows(
-          () => demo.CL_GetMessage(),
+          () => demo.clGetMessage(),
           /^Host_Error: Demo message/,
           "size " + size,
         )

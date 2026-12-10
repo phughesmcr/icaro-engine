@@ -20,8 +20,8 @@ import {
   srcCommand,
 } from "../../../src/core/console/cmd.ts";
 import { conSetAgentHook } from "../../../src/core/console/console.ts";
-import { cl, cl_entities, cls } from "../../../src/core/client/client.ts";
-import { CL_Disconnect } from "../../../src/core/client/cl_main.ts";
+import { cl, clEntities, cls } from "../../../src/core/client/client.ts";
+import { clDisconnect } from "../../../src/core/client/cl_main.ts";
 import {
   MOVETYPE_FLY,
   MOVETYPE_NOCLIP,
@@ -186,7 +186,7 @@ Deno.test("setpos follows the cheat commands' deathmatch rule", () => {
 
 Deno.test("viewpos prints the player's position and angles (QS CL_Viewpos_f)", () => {
   run("setpos 40 -24 320 5 45 0", 8);
-  const o = cl_entities[cl.viewentity].origin;
+  const o = clEntities[cl.viewentity].origin;
   const a = cl.viewangles;
   assertJson([o[0] | 0, o[1] | 0, o[2] | 0], [40, -24, 320], "client origin");
   assertJson(
@@ -201,7 +201,7 @@ Deno.test("tracepos prints where the view hits a wall (QS CL_Tracepos_f)", () =>
   const forward = Array.from(vpn);
   try {
     run("setpos 40 -24 320 0 0 0", 8);
-    vectorCopy(cl_entities[cl.viewentity].origin, r_refdef.vieworg);
+    vectorCopy(clEntities[cl.viewentity].origin, r_refdef.vieworg);
     vpn.set([0, 0, -1]);
     const down = /^Tracepos: \((-?\d+) (-?\d+) (-?\d+)\)\n$/.exec(
       run("tracepos"),
@@ -337,7 +337,7 @@ Deno.test("a remote stuffcmd can't write a file or move the player", () => {
     }
     if (saved === null) localStorage.removeItem(CONFIG_KEY);
     else localStorage.setItem(CONFIG_KEY, saved);
-    CL_Disconnect();
+    clDisconnect();
   }
 });
 

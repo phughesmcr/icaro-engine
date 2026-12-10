@@ -1,7 +1,7 @@
 // Client prediction against the NetQuake server's player physics.
 //
 // The differential tests run the server's own svClientThink / svWalkMove
-// (sv_user.ts, sv_phys.ts) and the client's CL_PredictUsercmd in
+// (sv_user.ts, sv_phys.ts) and the client's clPredictUsercmd in
 // NetQuake-physics mode over the same synthetic map, frame by frame, and
 // require the same origin and velocity.
 
@@ -47,10 +47,10 @@ import { SV_TestState } from "../../support/sv_test_state.js";
 import { movevars, pmove } from "../../../src/core/client/pmove.ts";
 import {
   cl_nqpmove,
-  CL_PredictUsercmd,
-  player_state_t,
+  clPredictUsercmd,
+  PlayerState,
 } from "../../../src/core/client/cl_pred.ts";
-import { CL_QuantizeAngle } from "../../../src/core/client/cl_input.ts";
+import { clQuantizeAngle } from "../../../src/core/client/cl_input.ts";
 import { host_state, host_timing } from "../../../src/core/host/host_state.ts";
 import { msgState } from "../../../src/core/common/msg_state.ts";
 
@@ -324,7 +324,7 @@ function qcWaterMove(ent, dt) {
   }
 }
 
-// client.qc CheckWaterJump. Its normalize ( v_forward ) discards the result.
+// client.qc checkWaterJump. Its normalize ( v_forward ) discards the result.
 function qcCheckWaterJump(ent) {
   angleVectors(ent.v.angles, _qc_forward, _qc_right, _qc_up);
   _qc_start.set(ent.v.origin);
@@ -369,7 +369,7 @@ function qcPlayerJump(ent) {
 
 // One server frame for a client: svRunClients, then svPhysicsClient
 // with id1's PlayerPreThink reduced to its movement (WaterMove's drag,
-// CheckWaterJump, PlayerJump).
+// checkWaterJump, PlayerJump).
 function serverFrame(ent, viewangles, move, buttons, dt) {
   host_timing.host_frametime = dt;
   host_state.sv_player = ent;
@@ -430,8 +430,8 @@ function runDifferential(name, opts) {
   if (opts.teleport) ent.v.teleport_time = sv.time + opts.teleport; // QC: time + 0.7
   if (opts.punch) ent.v.punchangle.set(opts.punch);
 
-  let from = new player_state_t();
-  let to = new player_state_t();
+  let from = new PlayerState();
+  let to = new PlayerState();
   from.origin.set(opts.origin);
   from.velocity.set(opts.velocity);
   from.onground = opts.onground;
@@ -454,13 +454,13 @@ function runDifferential(name, opts) {
     cmd.buttons = buttons;
     const viewangles = viewanglesAt(frame);
     for (let i = 0; i < 3; i++) {
-      cmd.angles[i] = CL_QuantizeAngle(viewangles[i]);
+      cmd.angles[i] = clQuantizeAngle(viewangles[i]);
     }
     if (opts.before) opts.before(frame, ent, from);
 
     serverFrame(ent, viewangles, opts.move, buttons, dt);
     sv.time += dt; // sv.time advances after svPhysics
-    CL_PredictUsercmd(from, to, cmd, false, false);
+    clPredictUsercmd(from, to, cmd, false, false);
 
     for (let i = 0; i < 3; i++) {
       assertNear(
@@ -682,7 +682,7 @@ Deno.test("NQ prediction: swimming matches the server (SV_WaterMove, QC drag)", 
 
 Deno.test("CL_QuantizeAngle matches the MSG_WriteAngle16 / MSG_ReadAngle16 round trip", () => {
   for (let f = -400; f <= 400; f += 0.37) {
-    assertNear(CL_QuantizeAngle(f), netAngle(f), 0, `angle ${f}`);
+    assertNear(clQuantizeAngle(f), netAngle(f), 0, `angle ${f}`);
   }
 });
 
@@ -693,8 +693,8 @@ Deno.test("QW-mode split runs a 255 ms command as 8 steps of 31 ms", () => {
     cl_nqpmove.value = 0;
     pmove.numphysent = 0; // open space: no collisions
 
-    const from = new player_state_t();
-    const to = new player_state_t();
+    const from = new PlayerState();
+    const to = new PlayerState();
     from.velocity.set([100, 0, 0]);
     const cmd = {
       msec: 255,
@@ -705,7 +705,7 @@ Deno.test("QW-mode split runs a 255 ms command as 8 steps of 31 ms", () => {
       buttons: 0,
     };
 
-    CL_PredictUsercmd(from, to, cmd, false, false);
+    clPredictUsercmd(from, to, cmd, false, false);
 
     // 8 x 31 ms of free fall: x = 100 * 0.248; vz = -800 * 0.248
     assertNear(to.origin[0], 100 * 0.248, 0.001, "distance covered");
@@ -722,8 +722,8 @@ Deno.test("QW-mode split runs a 255 ms command as 8 steps of 31 ms", () => {
 Deno.test("NQ-mode split keeps fractional msec over the 100 ms limit", () => {
   withNQ(() => {
     pmove.numphysent = 0;
-    const from = new player_state_t();
-    const to = new player_state_t();
+    const from = new PlayerState();
+    const to = new PlayerState();
     from.origin.set([0, 0, 1000]);
     from.velocity.set([100, 0, 0]);
     const cmd = {
@@ -735,7 +735,7 @@ Deno.test("NQ-mode split keeps fractional msec over the 100 ms limit", () => {
       buttons: 0,
     };
 
-    CL_PredictUsercmd(from, to, cmd, false, false);
+    clPredictUsercmd(from, to, cmd, false, false);
     assertNear(to.origin[0], 100 * 0.2505, 0.001, "distance covered");
   });
 });
@@ -805,8 +805,8 @@ Deno.test("NQ prediction: the teleport time and punchangle run down per step, al
   withNQ(() => {
     worldmodel = dryWorld;
     setupClientWorld(worldmodel);
-    const from = new player_state_t();
-    const to = new player_state_t();
+    const from = new PlayerState();
+    const to = new PlayerState();
     from.origin.set([-400, -200, 24]);
     from.onground = true;
     from.teleporttime = 0.5;
@@ -819,7 +819,7 @@ Deno.test("NQ prediction: the teleport time and punchangle run down per step, al
       upmove: 0,
       buttons: 0,
     };
-    CL_PredictUsercmd(from, to, cmd, false, false); // 3 steps of 83 ms
+    clPredictUsercmd(from, to, cmd, false, false); // 3 steps of 83 ms
     assertNear(to.teleporttime, 0.25, 0.001, "teleporttime after 250 ms");
     // DropPunchAngle: 10 degrees a second
     assertNear(to.punchangle[0], -1.5, 0.001, "punch pitch after 250 ms");

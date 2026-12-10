@@ -308,7 +308,7 @@ function makeEventTarget() {
 }
 
 Deno.test("mouse input reads cl_main's sensitivity cvar", () => {
-  // CL_Init registers it in the game
+  // clInit registers it in the game
   if (cvar.cvarFindVar("sensitivity") === null) {
     cvar.cvarRegisterVariable(sensitivity);
   }

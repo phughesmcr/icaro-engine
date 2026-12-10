@@ -20,7 +20,7 @@ import { conSetAgentHook } from "../console/console.ts";
 import { SCR_SetAgentHook } from "../draw/gl_screen.ts";
 import { scr_state } from "../draw/scr_state.ts";
 import { sv } from "../server/server.ts";
-import { CL_ClampPitch } from "../client/cl_input.ts";
+import { clClampPitch } from "../client/cl_input.ts";
 import {
   AGENT_BUTTONS,
   Agent_CenterHook,
@@ -47,7 +47,7 @@ let prev_valid = false;
 
 // Buttons held for the current step (names from AGENT_BUTTONS)
 export const held_buttons = new Set<string>();
-export const AGENT_KEYNUM = "4095"; // a key number no real key uses, so KeyUp matches our KeyDown
+export const AGENT_KEYNUM = "4095"; // a key number no real key uses, so keyUp matches our keyDown
 
 // cvars that lockstep pins, with the values to restore on detach
 const LOCKSTEP_CVARS = [["host_framerate", String(AGENT_TIC)], [
@@ -316,7 +316,7 @@ export function Agent_ApplyLook(action: AgentAction): void {
   }
   if (typeof action.pitch === "number" && Number.isFinite(action.pitch)) {
     cl.viewangles[PITCH] += action.pitch;
-    CL_ClampPitch();
+    clClampPitch();
   }
 
   if (typeof action.face === "number" && Number.isFinite(action.face)) {

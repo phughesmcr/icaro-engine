@@ -20,7 +20,7 @@ const {
 } = await import("../../src/render/glquake.ts");
 const gl_rmisc = await import("../../src/render/gl_rmisc.ts");
 const { mod_alias } = await import("../../src/core/model/mod_types.ts");
-const { cl, cl_entities } = await import("../../src/core/client/client.ts");
+const { cl, clEntities } = await import("../../src/core/client/client.ts");
 const { TR_BindClient } = await import("../support/render_bind.js");
 TR_BindClient();
 
@@ -102,13 +102,13 @@ Deno.test("gl_cull switches registered materials between FrontSide and DoubleSid
 
 Deno.test("player skin translation honours gl_max_size and gl_playermip", () => {
   const oldScores = cl.scores;
-  const oldModel = cl_entities[1].model;
-  const oldSkinNum = cl_entities[1].skinnum;
+  const oldModel = clEntities[1].model;
+  const oldSkinNum = clEntities[1].skinnum;
 
   try {
     cl.scores = [{ colors: 0 }];
-    cl_entities[1].skinnum = 0;
-    cl_entities[1].model = {
+    clEntities[1].skinnum = 0;
+    clEntities[1].model = {
       type: mod_alias,
       cache: {
         data: {
@@ -143,7 +143,7 @@ Deno.test("player skin translation honours gl_max_size and gl_playermip", () => 
     });
   } finally {
     cl.scores = oldScores;
-    cl_entities[1].model = oldModel;
-    cl_entities[1].skinnum = oldSkinNum;
+    clEntities[1].model = oldModel;
+    clEntities[1].skinnum = oldSkinNum;
   }
 });

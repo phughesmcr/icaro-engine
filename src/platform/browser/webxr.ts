@@ -126,7 +126,7 @@ let hudCanvasWidth = 0;
 let hudCanvasHeight = 0;
 let hudOffset: THREE.Matrix4 | null = null; // head space → quad
 let hudUploadTime = -Infinity; // seconds; -Infinity forces the next upload
-let blendMesh: XRQuad | null = null; // R_PolyBlend's v_blend quad, drawn before the HUD quad
+let blendMesh: XRQuad | null = null; // R_PolyBlend's vBlend quad, drawn before the HUD quad
 let blendOffset: THREE.Matrix4 | null = null; // head space → blend quad
 
 // Input state — polled each frame by XR_PollInput(), consumed by in_web.ts
@@ -742,7 +742,7 @@ export function XR_GetControllerWorldPose(
 // rotation) gives us the forward direction in Quake world space.
 // We then reverse AngleVectors to get pitch and yaw.
 //
-// Used by CL_SendMove to send aim direction to the server so weapons
+// Used by clSendMove to send aim direction to the server so weapons
 // fire where the controller points, not where the head looks.
 //
 // Returns false if XR is not active.

@@ -12,7 +12,7 @@ const gl_rmain = await import("../../../src/render/gl_rmain.ts");
 const render = await import("../../../src/core/draw/render.ts");
 const { angleVectors } = await import("../../../src/core/common/mathlib.ts");
 const glquake = await import("../../../src/render/glquake.ts");
-const { TR_BindClient, cl_frame } = await import(
+const { TR_BindClient, clFrame } = await import(
   "../../support/render_bind.js"
 );
 TR_BindClient();
@@ -294,7 +294,7 @@ Deno.test("webxr: ENTER VR button alongside offerSession, first session wins", a
 
 // WebXR render path. XR-1: R_CullBox culls with the headset's eye frusta,
 // not the body's frustum from r_refdef.viewangles. XR-2: R_PolyBlend draws
-// v_blend in the headset.
+// vBlend in the headset.
 const S = webxr.XR_SCALE;
 
 function newPlanes() {
@@ -729,7 +729,7 @@ Deno.test("R_PolyBlend draws v_blend in XR, under the HUD, with its C gates", ()
     renders.push({ scene, camera, blendVisible: three.meshes[1].visible });
   webxr.XR_SetTestOverrides({ renderer: fake, THREE: three.THREE });
 
-  const savedBlend = Float32Array.from(cl_frame.v_blend);
+  const savedBlend = Float32Array.from(clFrame.vBlend);
   const savedPolyblend = glquake.gl_polyblend.value;
   const camera = {};
 
@@ -737,8 +737,8 @@ Deno.test("R_PolyBlend draws v_blend in XR, under the HUD, with its C gates", ()
     webxr.XR_Init(new three.THREE.Group());
 
     // Outside a session nothing is drawn
-    cl_frame.v_blend.set([1, 0, 0, 0.5]);
-    webxr.XR_PolyBlend(cl_frame.v_blend);
+    clFrame.vBlend.set([1, 0, 0, 0.5]);
+    webxr.XR_PolyBlend(clFrame.vBlend);
     webxr.XR_RenderHUD(camera);
     assert(renders.length === 0, "no draw outside a session");
 
@@ -758,13 +758,13 @@ Deno.test("R_PolyBlend draws v_blend in XR, under the HUD, with its C gates", ()
     assert(blend.frustumCulled === false, "blend quad never culled");
 
     // No blend and no HUD upload yet: nothing to draw
-    cl_frame.v_blend[3] = 0;
+    clFrame.vBlend[3] = 0;
     gl_rmain.R_PolyBlend();
     webxr.XR_RenderHUD(camera);
     assert(renders.length === 0, "no draw with v_blend[ 3 ] 0 and no HUD");
 
     // gl_polyblend 0 draws no blend
-    cl_frame.v_blend.set([1, 0.5, 0.25, 0.5]);
+    clFrame.vBlend.set([1, 0.5, 0.25, 0.5]);
     glquake.gl_polyblend.value = 0;
     gl_rmain.R_PolyBlend();
     webxr.XR_RenderHUD(camera);
@@ -806,7 +806,7 @@ Deno.test("R_PolyBlend draws v_blend in XR, under the HUD, with its C gates", ()
     assert(blend.visible === false, "blend hidden at session start");
   } finally {
     if (webxr.isXRActive()) fake.fire("sessionend");
-    cl_frame.v_blend.set(savedBlend);
+    clFrame.vBlend.set(savedBlend);
     glquake.gl_polyblend.value = savedPolyblend;
     webxr.XR_SetTestOverrides();
   }

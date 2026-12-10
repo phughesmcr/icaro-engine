@@ -70,7 +70,7 @@ export const MAX_UNRELIABLE_RUN_SERVER = 32;
 /**
  * Server updates a client queues between two reads, the newest: 0.4 s of a
  * 60 Hz server, so a client drawing at 3 frames a second or more still parses
- * every snapshot, with its sounds and temp entities. CL_ReadFromServer parses
+ * every snapshot, with its sounds and temp entities. clReadFromServer parses
  * all that are queued, so this is also the most snapshots one frame parses.
  * Past it (a stall, a hidden tab) the oldest are dropped, with their events.
  */
@@ -188,7 +188,7 @@ export interface SequencerOptions {
   /**
    * Unreliables queued at once, 0 (the default) for no limit. A client keeps
    * every server update up to this many (MAX_QUEUED_UNRELIABLE_CLIENT), so the
-   * events in each reach CL_ParseServerMessage. Past it the oldest queued one
+   * events in each reach clParseServerMessage. Past it the oldest queued one
    * is dropped. Reliables are never dropped, and keep their order.
    */
   maxQueuedUnreliable?: number;

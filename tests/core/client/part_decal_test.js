@@ -1,9 +1,9 @@
 import { assert, assertEqual, assertNear } from "../../support/assert.js";
 import {
   decals,
-  PScript_ClearDecals,
-  PScript_ClipDecal,
-  PScript_UpdateDecals,
+  pscriptClearDecals,
+  pscriptClipDecal,
+  pscriptUpdateDecals,
   r_decal_noperpendicular,
 } from "../../../src/core/client/part_decal.ts";
 import { ParticleType } from "../../../src/core/client/part_type.ts";
@@ -46,7 +46,7 @@ function mark(model, size, center = [0, 0, 0]) {
   const saved = r_decal_noperpendicular.value;
   try {
     r_decal_noperpendicular.value = 1; // its default
-    PScript_ClipDecal(
+    pscriptClipDecal(
       decalType(),
       model,
       null,
@@ -81,7 +81,7 @@ function cover() {
 }
 
 Deno.test("a decal is the surface cut to the mark's box", () => {
-  PScript_ClearDecals();
+  pscriptClearDecals();
   mark(floor(), 8);
   assertEqual(decals.count, 2);
   const whole = cover();
@@ -94,13 +94,13 @@ Deno.test("a decal is the surface cut to the mark's box", () => {
   }
 
   // over the floor's edge: only what is on it
-  PScript_ClearDecals();
+  pscriptClearDecals();
   mark(floor(), 8, [62, 0, 0]);
   assertNear(cover().area, 48, 1e-3);
 });
 
 Deno.test("water takes no decals, nor a surface facing away", () => {
-  PScript_ClearDecals();
+  pscriptClearDecals();
   mark(floor(SURF_DRAWTURB), 8);
   assertEqual(decals.count, 0);
   const back = floor();
@@ -110,10 +110,10 @@ Deno.test("water takes no decals, nor a surface facing away", () => {
 });
 
 Deno.test("a decal fades over its life and then goes", () => {
-  PScript_ClearDecals();
+  pscriptClearDecals();
   mark(floor(), 8);
-  PScript_UpdateDecals(5, 5);
+  pscriptUpdateDecals(5, 5);
   assertNear(decals.rgba[3], 0.5, 1e-6);
-  PScript_UpdateDecals(6, 11);
+  pscriptUpdateDecals(6, 11);
   assertEqual(decals.count, 0);
 });

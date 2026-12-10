@@ -13,8 +13,8 @@ import {
 } from "../../../src/app/headless_host.ts";
 import { contentGame } from "../../../src/app/client_games.ts";
 import {
-  CL_LoadCSProgsFrom,
-  CL_ShutdownCSProgs,
+  clLoadCSProgsFrom,
+  clShutdownCSProgs,
 } from "../../../src/core/client/cl_csqc.ts";
 import { cl, cls } from "../../../src/core/client/client.ts";
 import { ca_connected, SIGNONS } from "../../../src/core/host/client_host.ts";
@@ -349,7 +349,7 @@ Deno.test("icaro: a csprogs.dat HUD replaces it", () => {
   const data = w.build({ crc: PROGHEADER_CRC });
   const ran = (name) => clQcvm.prGlobalsFloat[runs[name]];
 
-  assert(CL_LoadCSProgsFrom((f) => f === "csprogs.dat" ? data : null), "load");
+  assert(clLoadCSProgsFrom((f) => f === "csprogs.dat" ? data : null), "load");
   try {
     assertEqual(drawn(client.drawHud).pics, 0, "the game's pictures");
     assertEqual(ran("CSQC_DrawHud"), 1, "CSQC_DrawHud runs");
@@ -362,7 +362,7 @@ Deno.test("icaro: a csprogs.dat HUD replaces it", () => {
     assertEqual(ran("CSQC_DrawScores"), before + 1, "CSQC_DrawScores runs");
   } finally {
     cl.intermission = 0;
-    CL_ShutdownCSProgs();
+    clShutdownCSProgs();
   }
   assert(drawn(client.drawHud).pics > 0, "the health is back without it");
 });

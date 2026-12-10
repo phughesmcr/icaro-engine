@@ -20,7 +20,8 @@ const r_emaxs = new Float32Array(3);
 /** The parts of the client's cl the efrag code reads and writes */
 export interface EfragClientState {
   readonly worldmodel: model_t | null;
-  free_efrags: Efrag | null;
+  /** @see WinQuake/client.h client_state_t.free_efrags */
+  freeEfrags: Efrag | null;
 }
 
 /** The client state, set once by R_Efrag_Init; efrags are skipped until then */
@@ -120,7 +121,7 @@ function BOX_ON_PLANE_SIDE(
  * gl_rmisc.c R_NewMap: "clear out efrags in case the level hasn't been
  * reloaded". Split out so a client with no renderer (the headless host) still
  * clears them: Mod_ForName keeps the world model across a reload of the same
- * map, and a leaf list left pointing at efrags CL_ClearState has recycled
+ * map, and a leaf list left pointing at efrags clClearState has recycled
  * could link an efrag to itself.
  */
 export function R_ClearLeafEfrags(
@@ -163,8 +164,8 @@ export function R_RemoveEfrags(ent: Entity): void {
     ef = ef.entnext;
 
     // Put it on the free list
-    old.entnext = _cl.free_efrags;
-    _cl.free_efrags = old;
+    old.entnext = _cl.freeEfrags;
+    _cl.freeEfrags = old;
   }
 
   ent.efrag = null;
@@ -175,12 +176,12 @@ export function R_RemoveEfrags(ent: Entity): void {
 // Deliberate deviation, from QuakeSpasm (gl_refrag.c R_GetEfrag): id stops
 // with "Too many efrags!" once its MAX_EFRAGS pool is used up. With
 // MAX_STATIC_ENTITIES raised to 4096, grow the free list in batches instead.
-// CL_ClearState rebuilds the free list from cl_efrags only, so the extra
+// clClearState rebuilds the free list from clEfrags only, so the extra
 // efrags last until the next map, as QuakeSpasm's hunk allocations do.
 const EXTRA_EFRAGS = 128;
 
 function R_GetEfrag(cl: EfragClientState): Efrag {
-  let ef = cl.free_efrags;
+  let ef = cl.freeEfrags;
   if (ef === null) {
     ef = new Efrag();
     for (let i = 1; i < EXTRA_EFRAGS; i++) {
@@ -190,7 +191,7 @@ function R_GetEfrag(cl: EfragClientState): Efrag {
     }
   }
 
-  cl.free_efrags = ef.entnext;
+  cl.freeEfrags = ef.entnext;
   return ef;
 }
 
@@ -288,8 +289,8 @@ export function R_AddEfrags(ent: Entity): void {
 /** Add efrags to the visible entity list */
 export function R_StoreEfrags(
   ppefrag: Efrag | null,
-  cl_visedicts: (Entity | null)[],
-  cl_numvisedicts: number,
+  clVisedicts: (Entity | null)[],
+  clNumvisedicts: number,
   MAX_VISEDICTS: number,
   r_framecount: number,
 ): number {
@@ -302,13 +303,13 @@ export function R_StoreEfrags(
 
     if (
       clmodel != null && pent.visframe !== r_framecount &&
-      cl_numvisedicts < MAX_VISEDICTS
+      clNumvisedicts < MAX_VISEDICTS
     ) {
       // QSS: a model its r_effect replaces is only its particles
-      // (CL_EmitStatics sets the flag, and goes by visframe)
+      // (clEmitStatics sets the flag, and goes by visframe)
       if (!pent.replacedByEffect) {
-        cl_visedicts[cl_numvisedicts] = pent;
-        cl_numvisedicts++;
+        clVisedicts[clNumvisedicts] = pent;
+        clNumvisedicts++;
       }
 
       // Mark that we've recorded this entity for this frame
@@ -318,5 +319,5 @@ export function R_StoreEfrags(
     pefrag = pefrag.leafnext;
   }
 
-  return cl_numvisedicts;
+  return clNumvisedicts;
 }

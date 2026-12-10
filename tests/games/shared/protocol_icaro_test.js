@@ -126,9 +126,9 @@ const {
   ENTALPHA_TOSAVE,
   ENTSCALE_DEFAULT,
 } = await import("../../../src/games/shared/protocol.ts");
-const { cl, cls, cl_entities, cl_static_entities, scoreboard_t, SIGNONS } =
+const { cl, cls, clEntities, clStaticEntities, Scoreboard, SIGNONS } =
   await import("../../../src/core/client/client.ts");
-const { CL_ParseServerMessage, CL_SetProtocol } = await import(
+const { clParseServerMessage, clSetProtocol } = await import(
   "../../../src/core/client/cl_parse.ts"
 );
 const { LERP_FINISH } = await import("../../../src/core/draw/render.ts");
@@ -138,14 +138,14 @@ const { Fog_GetState, Fog_Update } = await import(
 const { Sky_GetSkyBox, Sky_LoadSkyBox } = await import(
   "../../../src/render/gl_sky.ts"
 );
-const { V_Init } = await import("../../../src/core/client/view.ts");
+const { vInit } = await import("../../../src/core/client/view.ts");
 const { CSHIFT_BONUS } = await import("../../../src/core/client/client.ts");
 const { cvarFindVar } = await import("../../../src/core/console/cvar.ts");
 const {
-  CL_GetEntityFrame,
-  CL_GetPredictedPlayer,
-  CL_GetServerSequence,
-  CL_ResetPrediction,
+  clGetEntityFrame,
+  clGetPredictedPlayer,
+  clGetServerSequence,
+  clResetPrediction,
 } = await import("../../../src/core/client/cl_pred.ts");
 const { cl_shownet } = await import("../../../src/core/client/cl_main.ts");
 const {
@@ -205,9 +205,9 @@ function clientParse(
     common: msgState.net_message,
     protocol: cl.protocol,
     signon: cls.signon,
-    num_entities: cl.num_entities,
-    entities: cl_entities.length,
-    num_statics: cl.num_statics,
+    numEntities: cl.numEntities,
+    entities: clEntities.length,
+    numStatics: cl.numStatics,
     maxclients: cl.maxclients,
     scores: cl.scores,
   };
@@ -217,13 +217,13 @@ function clientParse(
     net.net_message.data = new Uint8Array(net.NET_MAXMESSAGE);
     net.net_message.maxsize = net.NET_MAXMESSAGE;
     common.szClear(net.net_message);
-    if (CL_SetProtocol(protocol, flags) === false) {
-      CL_SetProtocol(PROTOCOL_ICARO, flags);
+    if (clSetProtocol(protocol, flags) === false) {
+      clSetProtocol(PROTOCOL_ICARO, flags);
     }
     common.msgWriteByte(net.net_message, svc_version);
     common.msgWriteLong(net.net_message, protocol);
     write(net.net_message);
-    CL_ParseServerMessage();
+    clParseServerMessage();
     assertEqual(
       msgState.msgReadCount,
       net.net_message.cursize,
@@ -235,15 +235,15 @@ function clientParse(
     net.net_message.maxsize = saved.maxsize;
     net.net_message.cursize = saved.cursize;
     msgState.net_message = saved.common;
-    CL_SetProtocol(PROTOCOL_ICARO, 0);
+    clSetProtocol(PROTOCOL_ICARO, 0);
     cl.protocol = saved.protocol;
     cls.signon = saved.signon;
-    cl.num_entities = saved.num_entities;
-    cl_entities.length = saved.entities;
-    cl.num_statics = saved.num_statics;
+    cl.numEntities = saved.numEntities;
+    clEntities.length = saved.entities;
+    cl.numStatics = saved.numStatics;
     cl.maxclients = saved.maxclients;
     cl.scores = saved.scores;
-    CL_ResetPrediction();
+    clResetPrediction();
   }
 }
 
@@ -327,19 +327,19 @@ Deno.test("svc_version switches the client from NetQuake 15 to PROTOCOL_ICARO", 
       PROTOCOL_ICARO,
       "protocol after the second svc_version",
     );
-    const b7 = cl_entities[7].baseline;
+    const b7 = clEntities[7].baseline;
     assertEqual(b7.modelindex, 200, "NQ baseline model");
     assertEqual(b7.frame, 3, "NQ baseline frame");
     assertEqual(b7.origin[2], -3998, "NQ baseline coord");
     assertEqual(b7.alpha, ENTALPHA_DEFAULT, "NQ baseline alpha");
-    const b = cl_entities[9999].baseline;
+    const b = clEntities[9999].baseline;
     assertEqual(b.modelindex, 3000, "baseline model");
     assertEqual(b.frame, 300, "baseline frame");
     assertEqual(b.skin, 2, "baseline skin after the short frame");
     assertEqual(b.origin[0], -5000.5, "baseline coord");
     assertEqual(b.origin[2], 5000.5, "baseline coord");
     assertEqual(b.alpha, 128, "baseline alpha");
-    assertEqual(cl.num_entities, 10000, "cl.num_entities");
+    assertEqual(cl.numEntities, 10000, "cl.num_entities");
   });
 });
 
@@ -357,8 +357,8 @@ Deno.test("an unknown protocol is a Host_Error, and CL_SetProtocol keeps the rea
 
   const savedProtocol = cl.protocol;
   try {
-    assertEqual(CL_SetProtocol(PROTOCOL_VERSION, 0), true, "15");
-    assertEqual(CL_SetProtocol(1234, 0), false, "unknown protocol");
+    assertEqual(clSetProtocol(PROTOCOL_VERSION, 0), true, "15");
+    assertEqual(clSetProtocol(1234, 0), false, "unknown protocol");
     assertEqual(cl.protocol, PROTOCOL_VERSION, "cl.protocol unchanged");
     assertEqual(
       msgState.msgCoordMode,
@@ -366,7 +366,7 @@ Deno.test("an unknown protocol is a Host_Error, and CL_SetProtocol keeps the rea
       "modes unchanged",
     );
   } finally {
-    CL_SetProtocol(PROTOCOL_ICARO, 0);
+    clSetProtocol(PROTOCOL_ICARO, 0);
     cl.protocol = savedProtocol;
   }
 });
@@ -442,7 +442,7 @@ Deno.test("svc_version under PROTOCOL_ICARO must name 1015", () => {
     common.msgWriteByte(m, svc_serversequence);
     common.msgWriteLong(m, 77);
   }, () => {
-    assertEqual(CL_GetServerSequence(), 77, "sequence");
+    assertEqual(clGetServerSequence(), 77, "sequence");
   });
 });
 
@@ -584,16 +584,16 @@ Deno.test("a fast update reads short coords under 15 and is illegible under PROT
   clientParse(
     PROTOCOL_VERSION,
     (m) => {
-      cls.signon = SIGNONS; // past the signon CL_ParseUpdate completes
+      cls.signon = SIGNONS; // past the signon clParseUpdate completes
       common.msgWriteByte(m, 128 | U_ORIGIN1 | U_ORIGIN3);
       common.msgWriteByte(m, 20); // entity
       common.msgWriteCoord16(m, -1234.5);
       common.msgWriteCoord16(m, 2047.875);
     },
     () => {
-      const org = cl_entities[20].msgOrigins[0];
+      const org = clEntities[20].msgOrigins[0];
       assertEqual(org[0], -1234.5, "origin x");
-      assertEqual(org[1], cl_entities[20].baseline.origin[1], "origin y");
+      assertEqual(org[1], clEntities[20].baseline.origin[1], "origin y");
       assertEqual(org[2], 2047.875, "origin z");
     },
   );
@@ -658,7 +658,7 @@ Deno.test("PROTOCOL_RMQ's flags pick Ironwail's coordinate and angle modes", () 
   ];
   try {
     for (const [protocol, flags, coordmode, anglemode] of cases) {
-      assertEqual(CL_SetProtocol(protocol, flags), true, `${protocol} read`);
+      assertEqual(clSetProtocol(protocol, flags), true, `${protocol} read`);
       assertEqual(
         msgState.msgCoordMode,
         coordmode,
@@ -671,7 +671,7 @@ Deno.test("PROTOCOL_RMQ's flags pick Ironwail's coordinate and angle modes", () 
       );
     }
   } finally {
-    CL_SetProtocol(PROTOCOL_ICARO, 0);
+    clSetProtocol(PROTOCOL_ICARO, 0);
     cl.protocol = savedProtocol;
   }
 });
@@ -695,7 +695,7 @@ Deno.test("PROTOCOL_RMQ reads 24-bit, float and short-angle baselines", () => {
       common.msgWriteAngle(m, i * 90);
     });
   }, () => {
-    const b = cl_entities[40].baseline;
+    const b = clEntities[40].baseline;
     assertEqual(b.origin[0], Math.fround(-9000 + 51 / 255), "24-bit coord");
     assertEqual(b.origin[2], Math.fround(-8998 + 51 / 255), "24-bit coord");
     assertEqual(b.angles[1], 90, "byte angle");
@@ -706,7 +706,7 @@ Deno.test("PROTOCOL_RMQ reads 24-bit, float and short-angle baselines", () => {
       common.msgWriteFloat(m, 12.25);
     });
   }, () => {
-    const b = cl_entities[41].baseline;
+    const b = clEntities[41].baseline;
     assertEqual(b.origin[0], -40000.5, "float coord");
     assertEqual(b.origin[2], 40000.5, "float coord");
     assertEqual(b.angles[2], 12.25, "float angle");
@@ -742,7 +742,7 @@ Deno.test("svc_spawnbaseline2 reads FitzQuake's B_* fields under PROTOCOL_RMQ", 
       writeAngleShort(m, 45);
     }
   }, () => {
-    const b = cl_entities[300].baseline;
+    const b = clEntities[300].baseline;
     assertEqual(b.modelindex, 700, "B_LARGEMODEL");
     assertEqual(b.frame, 400, "B_LARGEFRAME");
     assertEqual(b.skin, 3, "skin");
@@ -751,7 +751,7 @@ Deno.test("svc_spawnbaseline2 reads FitzQuake's B_* fields under PROTOCOL_RMQ", 
     assertEqual(b.angles[0], -90, "short angle");
     assertEqual(b.angles[2], 90, "short angle");
     assertEqual(b.alpha, ENTALPHA_ENCODE(0.5), "B_ALPHA");
-    const b2 = cl_entities[301].baseline;
+    const b2 = clEntities[301].baseline;
     assertEqual(b2.modelindex, 9, "byte model");
     assertEqual(b2.frame, 8, "byte frame");
     assertEqual(b2.origin[1], 1.0625, "int32 sixteenths");
@@ -791,7 +791,7 @@ Deno.test("svc_spawnstatic2 and svc_spawnstaticsound2 under PROTOCOL_FITZQUAKE",
     common.msgWriteByte(m, 255);
     common.msgWriteByte(m, 64);
   }, () => {
-    const ent = cl_static_entities[cl.num_statics - 1];
+    const ent = clStaticEntities[cl.numStatics - 1];
     assertEqual(ent.baseline.modelindex, 4, "static model");
     assertEqual(ent.frame, 513, "static frame");
     assertEqual(ent.skinnum, 1, "static skin after the short frame");
@@ -872,7 +872,7 @@ Deno.test("a Fitz fast update reads U_EXTEND1, alpha, frame2, model2 and lerpfin
       cl.mtime[0] = 10;
       write(m, 0x02, true);
     }, () => {
-      const ent = cl_entities[3000];
+      const ent = clEntities[3000];
       assertEqual(ent.msgOrigins[0][0], 6000.25, "int32 coord");
       assertEqual(ent.msgAngles[0][1], -90, "short angle");
       assertEqual(ent.frame, 0x110, "U_FRAME2");
@@ -887,7 +887,7 @@ Deno.test("a Fitz fast update reads U_EXTEND1, alpha, frame2, model2 and lerpfin
       cls.signon = SIGNONS;
       write(m, 0x02, false);
     }, () => {
-      const ent = cl_entities[3000];
+      const ent = clEntities[3000];
       assertEqual((ent.lerpflags & LERP_FINISH) !== 0, false, "cleared");
     }, PRFL_SHORTANGLE | PRFL_INT32COORD);
 
@@ -917,7 +917,7 @@ Deno.test("a Fitz fast update reads U_EXTEND1, alpha, frame2, model2 and lerpfin
 
 Deno.test("svc_fog, svc_bf and svc_skybox under PROTOCOL_FITZQUAKE", async () => {
   if (cvarFindVar("gl_cshiftpercent_damage") === null) {
-    V_Init(); // registers "bf"
+    vInit(); // registers "bf"
   }
   const bonus = cl.cshifts[CSHIFT_BONUS];
   const savedPercent = bonus.percent;
@@ -1037,7 +1037,7 @@ Deno.test("Icaro's statics read short indexes, frames and alpha", () => {
       common.msgWriteByte(m, 64);
     },
     () => {
-      const ent = cl_static_entities[cl.num_statics - 1];
+      const ent = clStaticEntities[cl.numStatics - 1];
       assertEqual(ent.baseline.modelindex, MAX_MODELS - 1, "static model");
       assertEqual(ent.frame, 777, "static frame");
       assertEqual(ent.skinnum, 1, "static skin after the short frame");
@@ -1075,12 +1075,12 @@ Deno.test("QuakeC's static, sound and baseline in id's layout parse under PROTOC
     common.msgWriteByte(m, svc_serversequence);
     common.msgWriteLong(m, 777);
   }, () => {
-    assertEqual(cl_entities[30].baseline.modelindex, 9, "baseline model");
-    const ent = cl_static_entities[cl.num_statics - 1];
+    assertEqual(clEntities[30].baseline.modelindex, 9, "baseline model");
+    const ent = clStaticEntities[cl.numStatics - 1];
     assertEqual(ent.baseline.modelindex, 9, "static model");
     assertEqual(ent.frame, 2, "static frame");
     assertEqual(ent.origin[0], 5000, "static origin");
-    assertEqual(CL_GetServerSequence(), 777, "sequence");
+    assertEqual(clGetServerSequence(), 777, "sequence");
   });
 });
 
@@ -1089,7 +1089,7 @@ Deno.test("QuakeC's static, sound and baseline in id's layout parse under PROTOC
 const NUMBERS = [1023, 1024, 8191, 9999, MAX_EDICTS - 1];
 
 function fillPacket(p, alpha) {
-  p.num_entities = NUMBERS.length;
+  p.numEntities = NUMBERS.length;
   for (let i = 0; i < NUMBERS.length; i++) {
     const s = p.state(i);
     s.number = NUMBERS[i];
@@ -1123,7 +1123,7 @@ Deno.test("packet entities carry 15-bit numbers, short models, wide coords and a
     fillPacket(first, [0, 128, ENTALPHA_ZERO, ENTALPHA_ONE, 2]);
     const full = makeMsg(2048);
     svEmitPacketEntities({ deltaSequence: -1, frames: [] }, first, full);
-    assertEqual(first.num_entities, NUMBERS.length, "server sent every entity");
+    assertEqual(first.numEntities, NUMBERS.length, "server sent every entity");
 
     // the next frame deltas from the first: alpha changes alone on one
     // entity, another is removed
@@ -1131,7 +1131,7 @@ Deno.test("packet entities carry 15-bit numbers, short models, wide coords and a
     fillPacket(second, [0, 200, ENTALPHA_ZERO, ENTALPHA_ONE, 2]);
     second.state(2).copyFrom(second.state(3));
     second.state(3).copyFrom(second.state(4));
-    second.num_entities = 4; // 8191 is gone
+    second.numEntities = 4; // 8191 is gone
     const frames = [];
     for (let i = 0; i < 64; i++) {
       frames.push({ entities: new PacketEntities() });
@@ -1153,8 +1153,8 @@ Deno.test("packet entities carry 15-bit numbers, short models, wide coords and a
       common.msgWriteLong(m, 11);
       copyInto(m, delta);
     }, () => {
-      const a = CL_GetEntityFrame(10).packet_entities;
-      assertEqual(a.num_entities, NUMBERS.length, "full update entity count");
+      const a = clGetEntityFrame(10).packetEntities;
+      assertEqual(a.numEntities, NUMBERS.length, "full update entity count");
       for (let i = 0; i < NUMBERS.length; i++) {
         const s = a.entities[i], w = first.entities[i];
         assertEqual(s.number, w.number, `number ${i}`);
@@ -1165,8 +1165,8 @@ Deno.test("packet entities carry 15-bit numbers, short models, wide coords and a
         assertEqual(s.alpha, w.alpha, `alpha ${i}`);
       }
 
-      const b = CL_GetEntityFrame(11).packet_entities;
-      assertEqual(b.num_entities, 4, "delta entity count");
+      const b = clGetEntityFrame(11).packetEntities;
+      assertEqual(b.numEntities, 4, "delta entity count");
       assertEqual(
         [...Array(4).keys()].map((i) => b.entities[i].number).join(","),
         [1023, 1024, 9999, MAX_EDICTS - 1].join(","),
@@ -1179,9 +1179,9 @@ Deno.test("packet entities carry 15-bit numbers, short models, wide coords and a
         256 + 4 * 900,
         "unchanged model kept",
       );
-      if (cl_entities.length < MAX_EDICTS) {
+      if (clEntities.length < MAX_EDICTS) {
         throw new Error(
-          `cl_entities did not grow to ${MAX_EDICTS}: ${cl_entities.length}`,
+          `cl_entities did not grow to ${MAX_EDICTS}: ${clEntities.length}`,
         );
       }
     });
@@ -1225,8 +1225,8 @@ Deno.test("packet entities send frames above 255 with PE_FRAME2", () => {
       common.msgWriteLong(m, 21);
       copyInto(m, delta);
     }, () => {
-      const a = CL_GetEntityFrame(20).packet_entities;
-      const b = CL_GetEntityFrame(21).packet_entities;
+      const a = clGetEntityFrame(20).packetEntities;
+      const b = clGetEntityFrame(21).packetEntities;
       for (let i = 0; i < FIRST.length; i++) {
         assertEqual(a.entities[i].frame, FIRST[i], `full frame ${i}`);
         assertEqual(b.entities[i].frame, SECOND[i], `delta frame ${i}`);
@@ -1343,7 +1343,7 @@ Deno.test("svc_sound uses SND_LARGEENTITY and SND_LARGESOUND past 8191 and 255",
     );
 
     cl.soundPrecache[1300] = { name: "test/large.wav" };
-    cl_shownet.value = 2; // CL_ParseStartSoundPacket prints what it parsed
+    cl_shownet.value = 2; // clParseStartSoundPacket prints what it parsed
     printed.length = 0;
     clientParse(PROTOCOL_ICARO, (m) => copyInto(m, sv.datagram), () => {});
     const line = printed.find((s) => s.startsWith("svc_sound:"));
@@ -1418,7 +1418,7 @@ Deno.test("svc_playerinfo carries a short model index and wide coords", () => {
       cl.maxclients = 1;
       copyInto(m, msg);
     }, () => {
-      const p = CL_GetPredictedPlayer(0);
+      const p = clGetPredictedPlayer(0);
       assertEqual(p.modelindex, 3001, "player model");
       assertEqual(p.origin[0], -7000.5, "player origin x");
       assertEqual(p.origin[1], 9000, "player origin y");
@@ -1575,7 +1575,7 @@ Deno.test("another player's usercmd carries the jump button while it can act", (
           copyInto(m, msg);
         },
         () => {
-          const p = CL_GetPredictedPlayer(1);
+          const p = clGetPredictedPlayer(1);
           assertEqual(p.cmd.buttons, buttons, what);
           assertEqual(p.cmd.forwardmove, 200, `${what}: forwardmove`);
         },
@@ -1629,11 +1629,11 @@ Deno.test("svc_playerinfo carries short frames and PF_ALPHA", () => {
       cl.maxclients = 2;
       copyInto(m, msg);
     }, () => {
-      const p = CL_GetPredictedPlayer(0);
+      const p = clGetPredictedPlayer(0);
       assertEqual(p.frame, 400, "player frame");
       assertEqual(p.weaponframe, 600, "player weaponframe");
       assertEqual(p.alpha, 64, "player alpha");
-      const q = CL_GetPredictedPlayer(1);
+      const q = clGetPredictedPlayer(1);
       assertEqual(q.frame, 12, "other frame");
       assertEqual(q.alpha, ENTALPHA_DEFAULT, "other alpha");
     });
@@ -1706,8 +1706,8 @@ async function demoParses(name, protocol, flags) {
     protocol: cl.protocol,
     maxclients: cl.maxclients,
     scores: cl.scores,
-    num_entities: cl.num_entities,
-    num_statics: cl.num_statics,
+    numEntities: cl.numEntities,
+    numStatics: cl.numStatics,
   };
 
   let messages = 0;
@@ -1727,7 +1727,7 @@ async function demoParses(name, protocol, flags) {
       let msg = data.subarray(pos, pos + len);
       pos += len;
 
-      // CL_ParseServerInfo loads the map and builds the renderer's
+      // clParseServerInfo loads the map and builds the renderer's
       // world, which the headless shim can't. Read the serverinfo here
       // and hand the parser svc_version in its place.
       if (messages === 0) msg = replaceServerinfo(msg, protocol, flags);
@@ -1735,7 +1735,7 @@ async function demoParses(name, protocol, flags) {
       net.net_message.data.set(msg, 0);
       net.net_message.cursize = msg.length;
       try {
-        CL_ParseServerMessage();
+        clParseServerMessage();
       } catch (e) {
         ended = e;
         break;
@@ -1760,11 +1760,11 @@ async function demoParses(name, protocol, flags) {
     cls.signon = saved.signon;
     cl.maxclients = saved.maxclients;
     cl.scores = saved.scores;
-    cl.num_entities = saved.num_entities;
-    cl.num_statics = saved.num_statics;
-    CL_SetProtocol(PROTOCOL_ICARO, 0);
+    cl.numEntities = saved.numEntities;
+    cl.numStatics = saved.numStatics;
+    clSetProtocol(PROTOCOL_ICARO, 0);
     cl.protocol = saved.protocol;
-    CL_ResetPrediction();
+    clResetPrediction();
   }
 
   // the demo ends with svc_disconnect
@@ -1778,7 +1778,7 @@ async function demoParses(name, protocol, flags) {
 }
 
 // The first demo message is svc_serverinfo and the signon that follows it.
-// Returns svc_version plus the rest, and sets what CL_ParseServerInfo would
+// Returns svc_version plus the rest, and sets what clParseServerInfo would
 // (with PROTOCOL_RMQ's flags, which svc_version keeps).
 function replaceServerinfo(msg, protocol, flags) {
   let p = 0;
@@ -1798,10 +1798,10 @@ function replaceServerinfo(msg, protocol, flags) {
     assertEqual(view.getInt32(p, true), flags, "demo protocol flags");
     p += 4;
   }
-  CL_SetProtocol(protocol, flags);
+  clSetProtocol(protocol, flags);
   cl.maxclients = msg[p++];
   cl.scores = [];
-  for (let i = 0; i < cl.maxclients; i++) cl.scores.push(new scoreboard_t());
+  for (let i = 0; i < cl.maxclients; i++) cl.scores.push(new Scoreboard());
   p++; // gametype
   while (msg[p] !== 0) p++; // level name
   p++;
@@ -1833,7 +1833,7 @@ Deno.test("PROTOCOL_ICARO reads svc_moveack and svc_chokecount", () => {
       common.msgWriteShort(m, 0xfffe);
     },
     () => {
-      assertEqual(CL_GetServerSequence(), 4000, "sequence");
+      assertEqual(clGetServerSequence(), 4000, "sequence");
     },
   );
 });

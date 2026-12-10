@@ -7,19 +7,19 @@ const glquake = await import("../../src/render/glquake.ts");
 const gl_rlight = await import("../../src/render/gl_rlight.ts");
 const view = await import("../../src/core/client/view.ts");
 const THREE = await import("three");
-const { cl, cls, cl_dlights } = await import("../../src/core/client/client.ts");
+const { cl, cls, clDlights } = await import("../../src/core/client/client.ts");
 const { sv } = await import("../../src/core/server/server.ts");
-const { cl_state } = await import("../../src/core/client/cl_state.ts");
+const { clState } = await import("../../src/core/client/cl_state.ts");
 const { cl_nopred } = await import("../../src/core/client/cl_pred.ts");
 const { r_origin } = await import("../../src/core/draw/render.ts");
-const { TR_BindClient, cl_frame } = await import("../support/render_bind.js");
+const { TR_BindClient, clFrame } = await import("../support/render_bind.js");
 TR_BindClient();
 
 Deno.test("dynamic light corona scale comes from radius, not time left, with zero PointLights", () => {
   const oldFlashblend = glquake.gl_flashblend.value;
   const oldTime = cl.time;
   const oldOrigin = new Float32Array(r_origin);
-  const oldLights = cl_dlights.map((light) => ({
+  const oldLights = clDlights.map((light) => ({
     die: light.die,
     radius: light.radius,
     minlight: light.minlight,
@@ -31,18 +31,18 @@ Deno.test("dynamic light corona scale comes from radius, not time left, with zer
     glquake.gl_flashblend.value = 1;
     cl.time = 10;
     r_origin.set([1000, 1000, 1000]);
-    for (const light of cl_dlights) {
+    for (const light of clDlights) {
       light.die = 0;
       light.radius = 0;
     }
 
-    const light = cl_dlights[0];
+    const light = clDlights[0];
     light.origin.fill(0);
     light.radius = 200;
     light.minlight = 32;
 
     light.die = 10.1;
-    gl_rlight.R_RenderDlights(cl_frame, scene);
+    gl_rlight.R_RenderDlights(clFrame, scene);
     assertEqual(scene.children.length, 1, "corona attached");
     const corona = scene.children[0];
     assertEqual(corona instanceof THREE.Sprite, true, "additive corona sprite");
@@ -55,7 +55,7 @@ Deno.test("dynamic light corona scale comes from radius, not time left, with zer
     );
 
     light.die = 10.5;
-    gl_rlight.R_RenderDlights(cl_frame, scene);
+    gl_rlight.R_RenderDlights(clFrame, scene);
     assertNear(
       corona.scale.x,
       shortLivedScale,
@@ -64,7 +64,7 @@ Deno.test("dynamic light corona scale comes from radius, not time left, with zer
     );
 
     light.radius = 100;
-    gl_rlight.R_RenderDlights(cl_frame, scene);
+    gl_rlight.R_RenderDlights(clFrame, scene);
     assertNear(
       corona.scale.x,
       shortLivedScale / 2,
@@ -73,7 +73,7 @@ Deno.test("dynamic light corona scale comes from radius, not time left, with zer
     );
 
     light.radius = 30;
-    gl_rlight.R_RenderDlights(cl_frame, scene);
+    gl_rlight.R_RenderDlights(clFrame, scene);
     assertEqual(
       scene.children.length,
       0,
@@ -83,13 +83,13 @@ Deno.test("dynamic light corona scale comes from radius, not time left, with zer
     glquake.gl_flashblend.value = oldFlashblend;
     cl.time = oldTime;
     r_origin.set(oldOrigin);
-    cl_dlights.forEach((light, i) => {
+    clDlights.forEach((light, i) => {
       light.die = oldLights[i].die;
       light.radius = oldLights[i].radius;
       light.minlight = oldLights[i].minlight;
       light.origin.set(oldLights[i].origin);
     });
-    gl_rlight.R_RenderDlights(cl_frame, scene);
+    gl_rlight.R_RenderDlights(clFrame, scene);
   }
 });
 
@@ -113,33 +113,33 @@ Deno.test("view effects use prediction only on a remote connection that predicts
   const oldActive = sv.active;
   const oldDemo = cls.demoplayback;
   const oldNopred = cl_nopred.value;
-  const oldPredicting = cl_state.cl_prediction_active;
+  const oldPredicting = clState.clPredictionActive;
 
   try {
     sv.active = false;
     cls.demoplayback = false;
     cl_nopred.value = 0;
-    cl_state.cl_prediction_active = true;
-    assertEqual(view.V_UsePrediction(), true, "remote client");
+    clState.clPredictionActive = true;
+    assertEqual(view.vUsePrediction(), true, "remote client");
 
     sv.active = true;
-    assertEqual(view.V_UsePrediction(), false, "local server");
+    assertEqual(view.vUsePrediction(), false, "local server");
 
     sv.active = false;
     cls.demoplayback = true;
-    assertEqual(view.V_UsePrediction(), false, "demo playback");
+    assertEqual(view.vUsePrediction(), false, "demo playback");
 
     cls.demoplayback = false;
     cl_nopred.value = 1;
-    assertEqual(view.V_UsePrediction(), false, "cl_nopred 1");
+    assertEqual(view.vUsePrediction(), false, "cl_nopred 1");
 
     cl_nopred.value = 0;
-    cl_state.cl_prediction_active = false;
-    assertEqual(view.V_UsePrediction(), false, "prediction not running");
+    clState.clPredictionActive = false;
+    assertEqual(view.vUsePrediction(), false, "prediction not running");
   } finally {
     sv.active = oldActive;
     cls.demoplayback = oldDemo;
     cl_nopred.value = oldNopred;
-    cl_state.cl_prediction_active = oldPredicting;
+    clState.clPredictionActive = oldPredicting;
   }
 });

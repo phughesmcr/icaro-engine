@@ -18,7 +18,7 @@ export type ParticleFont = Float32Array;
  * by 8 grid.
  * @see Quakespasm-Spiked Quake/r_part_fte.c P_ImportEffectInfo teximages
  */
-export function PScript_ParseParticleFont(text: string | null): ParticleFont {
+export function pscriptParseParticleFont(text: string | null): ParticleFont {
   const font = new Float32Array(256 * 4);
   for (let i = 0; i < 256; i++) {
     font[i * 4] = (i & 7) / 8;
@@ -294,7 +294,7 @@ function parseKey(
  * later blocks of the same name chained to it.
  * @see Quakespasm-Spiked Quake/r_part_fte.c P_ImportEffectInfo
  */
-export function PScript_ImportEffectInfo(
+export function pscriptImportEffectInfo(
   config: string,
   text: string,
   font: ParticleFont,

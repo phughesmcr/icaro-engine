@@ -4,7 +4,7 @@
 // Web-only: the view buffers and the view and menu images.
 
 import { SCR_UpdateScreen } from "../draw/gl_screen.ts";
-import { cl_state } from "../client/cl_state.ts";
+import { clState } from "../client/cl_state.ts";
 import { r_refdef } from "../draw/render.ts";
 import type { ViewBuffers } from "../draw/render_port.ts";
 import {
@@ -30,7 +30,7 @@ export function Agent_ViewBuffers(
   height = 0,
 ): Promise<ViewBuffers> {
   return Agent_Serial(async () => {
-    const renderer = cl_state.cl_renderer;
+    const renderer = clState.clRenderer;
     if (renderer === null) {
       throw new Error("view_buffers needs the browser's renderer");
     }

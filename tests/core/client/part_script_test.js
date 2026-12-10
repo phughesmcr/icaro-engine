@@ -2,17 +2,17 @@ import { addFakePack, makeWav, withSound } from "../../support/fake_audio.js";
 import { assert, assertEqual, assertNear } from "../../support/assert.js";
 import {
   particles,
-  PScript_AddEffectInfo,
-  PScript_ClearParticles,
-  PScript_Emit,
-  PScript_FindParticleType,
-  PScript_ModelEffects,
-  PScript_ParseParticleEffectFile,
-  PScript_RunEffect,
-  PScript_RunParticle,
-  PScript_RunParticleWeather,
-  PScript_Trail,
-  PScript_UpdateParticles,
+  pscriptAddEffectInfo,
+  pscriptClearParticles,
+  pscriptEmit,
+  pscriptFindParticleType,
+  pscriptModelEffects,
+  pscriptParseParticleEffectFile,
+  pscriptRunEffect,
+  pscriptRunParticle,
+  pscriptRunParticleWeather,
+  pscriptTrail,
+  pscriptUpdateParticles,
   r_part_beams,
   r_part_maxparticles,
   r_particledesc,
@@ -21,8 +21,8 @@ import {
   decals,
   r_decal_noperpendicular,
 } from "../../../src/core/client/part_decal.ts";
-import { cl_visedicts } from "../../../src/core/client/client.ts";
-import { cl_state } from "../../../src/core/client/cl_state.ts";
+import { clVisedicts } from "../../../src/core/client/client.ts";
+import { clState } from "../../../src/core/client/cl_state.ts";
 import { mod_brush } from "../../../src/core/model/mod_types.ts";
 import {
   CONTENTS_EMPTY,
@@ -80,7 +80,7 @@ function floorWorld() {
 
 /** Rain from one point, `speed` units a second downwards */
 function rain(world, count, { z = 100, speed = 400, colour = 0 } = {}) {
-  PScript_RunParticleWeather(
+  pscriptRunParticleWeather(
     world,
     new Float32Array([8, 8, z]),
     new Float32Array([8, 8, z]),
@@ -98,39 +98,39 @@ function withConfig(world, fn) {
   const savedBeams = r_part_beams.value;
   try {
     r_part_beams.value = 1; // its default, which registration would set
-    PScript_ClearParticles();
+    pscriptClearParticles();
     r_particledesc.string = "classic";
     // the first call loads for this r_particledesc and map, dropping the types
     rain(world, 1);
-    PScript_ParseParticleEffectFile("test", RAIN);
+    pscriptParseParticleEffectFile("test", RAIN);
     fn();
   } finally {
     r_particledesc.string = saved;
     r_part_beams.value = savedBeams;
-    PScript_ClearParticles();
+    pscriptClearParticles();
   }
 }
 
 Deno.test("r_part blocks become particle types, dotted names too", () => {
   withConfig(null, () => {
-    const t = PScript_FindParticleType("TE_RAIN");
+    const t = pscriptFindParticleType("TE_RAIN");
     assert(t !== null, "te_rain");
     assert(t.spark, "texturedspark");
     assertEqual(t.count, 1, "the +te_rain chain is not ported");
     assertEqual(t.stretch, -40, "stretchfactor");
     assertEqual(t.clipType, "weather.rainsplash", "cliptype");
     assertNear(t.alphaChange, -0.25, 1e-6, "fades out over die");
-    const splash = PScript_FindParticleType("weather.rainsplash");
+    const splash = pscriptFindParticleType("weather.rainsplash");
     assertEqual(splash?.config, "weather", "the dot names the config");
     assertEqual(splash?.velWRand[2], 50, "randomvel's vertical range");
   });
 });
 
 Deno.test("rain spawns nothing until a config defines it", () => {
-  PScript_ClearParticles();
+  pscriptClearParticles();
   rain(null, 10);
   assertEqual(particles.count, 0, "r_particledesc classic");
-  PScript_ClearParticles();
+  pscriptClearParticles();
 });
 
 Deno.test("rain spawns its count along the velocity, in palette colour", () => {
@@ -155,14 +155,14 @@ Deno.test("rain that reaches the world turns into its splash", () => {
   const world = floorWorld();
   withConfig(world, () => {
     rain(world, 1, { z: 20 });
-    PScript_UpdateParticles(world, 0.025, 1.025);
+    pscriptUpdateParticles(world, 0.025, 1.025);
     assertEqual(particles.count, 1, "still falling");
     assertEqual(particles.type[0]?.name, "te_rain", "still falling");
-    PScript_UpdateParticles(world, 0.05, 1.075);
+    pscriptUpdateParticles(world, 0.05, 1.075);
     assertEqual(particles.count, 5, "clipcount splashes");
     assertEqual(particles.type[0]?.name, "rainsplash", "splash");
     assertNear(particles.org[2], 0, 0.1, "where it hit");
-    PScript_UpdateParticles(world, 0.5, 2);
+    pscriptUpdateParticles(world, 0.5, 2);
     assertEqual(particles.count, 0, "the splash dies");
   });
 });
@@ -183,25 +183,25 @@ velocitymultiplier 5
 `;
 
 Deno.test("a loaded effect spawns its whole chain, else the caller draws id's", () => {
-  PScript_ClearParticles();
+  pscriptClearParticles();
   const desc = r_particledesc.string;
   r_particledesc.string = "classic";
   try {
     const org = new Float32Array([1, 2, 3]);
-    assertEqual(PScript_RunEffect(null, "te_gunshot", org, null, 1, 10), false);
-    PScript_AddEffectInfo("effectinfo", GUNSHOT, null);
-    assertEqual(PScript_RunEffect(null, "te_gunshot", org, null, 1, 10), true);
+    assertEqual(pscriptRunEffect(null, "te_gunshot", org, null, 1, 10), false);
+    pscriptAddEffectInfo("effectinfo", GUNSHOT, null);
+    assertEqual(pscriptRunEffect(null, "te_gunshot", org, null, 1, 10), true);
     assertEqual(particles.count, 5, "3 sparks and 2 smoke");
     assertEqual(particles.type[0].spark, true);
     assertEqual(particles.vel[3 * 3 + 2], -5, "veladd down, without a dir");
 
     const scale = particles.scale[3], angle = particles.angle[3];
-    PScript_UpdateParticles(null, 0.1, 10.1);
+    pscriptUpdateParticles(null, 0.1, 10.1);
     assert(particles.scale[3] > scale, "sizeincrease");
     assertNear(particles.angle[3], angle + particles.spin[3] * 0.1, 1e-5);
   } finally {
     r_particledesc.string = desc;
-    PScript_ClearParticles();
+    pscriptClearParticles();
   }
 });
 
@@ -214,7 +214,7 @@ Deno.test("r_part_maxparticles sizes the pool, and a change empties it", () => {
       assertEqual(particles.capacity, 65536, "QSS's default");
       assertEqual(particles.org.length, 65536 * 3);
       r_part_maxparticles.value = 3;
-      PScript_UpdateParticles(null, 0.01, 1.01);
+      pscriptUpdateParticles(null, 0.01, 1.01);
       assertEqual(particles.count, 0, "the change drops the live ones");
       rain(world, 5);
       assertEqual(particles.count, 3, "no more than fit");
@@ -229,9 +229,9 @@ function withEffects(config, fn) {
   const world = floorWorld();
   withConfig(world, () => {
     particles.count = 0;
-    PScript_ParseParticleEffectFile("test", config);
+    pscriptParseParticleEffectFile("test", config);
     fn(world, (name, count, at = [0, 0, 100]) =>
-      PScript_RunEffect(
+      pscriptRunEffect(
         world,
         name,
         new Float32Array(at),
@@ -269,7 +269,7 @@ r_part +puff
       run("puff", 1);
       assertEqual(typeNames(), "+0puff,+0puff,+1puff,puff");
       particles.count = 0;
-      PScript_ParseParticleEffectFile("test", "r_part puff\n{\ncount 1\n}\n");
+      pscriptParseParticleEffectFile("test", "r_part puff\n{\ncount 1\n}\n");
       run("puff", 1);
       assertEqual(typeNames(), "puff");
     },
@@ -339,23 +339,23 @@ r_part flash
     (world, run) => {
       const smoke = () => typeNames().split("smoke").length - 1;
       run("spark", 1);
-      PScript_UpdateParticles(world, 0.2, 1.2);
+      pscriptUpdateParticles(world, 0.2, 1.2);
       assertEqual(smoke(), 0, "not before emitstart");
-      PScript_UpdateParticles(world, 0.1, 1.3);
+      pscriptUpdateParticles(world, 0.1, 1.3);
       assertEqual(smoke(), 1);
-      PScript_UpdateParticles(world, 0.4, 1.7);
+      pscriptUpdateParticles(world, 0.4, 1.7);
       assertEqual(smoke(), 1, "not within the interval");
-      PScript_UpdateParticles(world, 0.2, 1.9);
+      pscriptUpdateParticles(world, 0.2, 1.9);
       assertEqual(smoke(), 2);
 
       particles.count = 0;
       run("rocket", 1);
-      PScript_UpdateParticles(world, 0.2, 1.2);
+      pscriptUpdateParticles(world, 0.2, 1.2);
       assertEqual(particles.count, 5, "a particle each 5 units of 20");
 
       particles.count = 0;
       run("flash", 1);
-      PScript_UpdateParticles(world, 0.1, 1.1);
+      pscriptUpdateParticles(world, 0.1, 1.1);
       assertEqual(typeNames(), "smoke", "a one-frame type emits as it goes");
     },
   );
@@ -429,26 +429,26 @@ Deno.test("DarkPlaces blood that hits the world stays as a decal", () => {
   try {
     r_particledesc.string = "classic";
     r_decal_noperpendicular.value = 1; // its default
-    PScript_ClearParticles();
+    pscriptClearParticles();
     const at = new Float32Array([0, 0, 20]);
     // the first run loads for this r_particledesc, dropping the types
-    PScript_RunEffect(null, "drip", at, null, 1, 1);
-    PScript_AddEffectInfo(
+    pscriptRunEffect(null, "drip", at, null, 1, 1);
+    pscriptAddEffectInfo(
       "effectinfo",
       "effect drip\ncountabsolute 1\ntype blood\nbounce -1\nsize 4 4\nvelocityoffset 0 0 -400\n",
       null,
     );
-    PScript_RunEffect(null, "drip", at, null, 1, 1);
+    pscriptRunEffect(null, "drip", at, null, 1, 1);
     assertEqual(particles.count, 1);
     // the mark is cut where the particle got to, so end it just past the floor
-    PScript_UpdateParticles(world, 0.055, 1.055);
+    pscriptUpdateParticles(world, 0.055, 1.055);
     assertEqual(particles.count, 0, "gone where it hit");
     assert(decals.count > 0, "and left its mark");
     assertEqual(decals.vertex[2], 0, "on the floor");
   } finally {
     r_particledesc.string = desc;
     r_decal_noperpendicular.value = facing;
-    PScript_ClearParticles();
+    pscriptClearParticles();
   }
 });
 
@@ -457,14 +457,14 @@ Deno.test("a loaded trail effect spaces its particles along the move", () => {
   const savedBeams = r_part_beams.value;
   try {
     r_part_beams.value = 1; // its default, which registration would set
-    PScript_ClearParticles();
+    pscriptClearParticles();
     r_particledesc.string = "classic";
     const org = new Float32Array(3);
     const to = (x) => new Float32Array([x, 0, 0]);
     const draw = (from, end) =>
-      PScript_Trail(null, "tr_test", 1, from, end, 0.1, 1);
+      pscriptTrail(null, "tr_test", 1, from, end, 0.1, 1);
     assert(!draw(org, to(10)), "no effect of the name: the caller draws");
-    PScript_ParseParticleEffectFile(
+    pscriptParseParticleEffectFile(
       "test",
       "r_part tr_test\n{\n step 10\n die 5\n}\n",
     );
@@ -481,7 +481,7 @@ Deno.test("a loaded trail effect spaces its particles along the move", () => {
   } finally {
     r_particledesc.string = saved;
     r_part_beams.value = savedBeams;
-    PScript_ClearParticles();
+    pscriptClearParticles();
   }
 });
 
@@ -490,14 +490,14 @@ Deno.test("an emitter's count is per second, however short the frames", () => {
   const savedBeams = r_part_beams.value;
   try {
     r_part_beams.value = 1; // its default, which registration would set
-    PScript_ClearParticles();
+    pscriptClearParticles();
     r_particledesc.string = "classic";
     const org = new Float32Array(3);
     const up = new Float32Array([0, 0, 1]);
     const emit = (key, frametime) =>
-      PScript_Emit(null, "em_test", key, org, up, frametime, 1);
+      pscriptEmit(null, "em_test", key, org, up, frametime, 1);
     assert(!emit(1, 0.1), "no effect of the name");
-    PScript_ParseParticleEffectFile(
+    pscriptParseParticleEffectFile(
       "test",
       "r_part em_test\n{\n count 5\n die 5\n}\n",
     );
@@ -509,7 +509,7 @@ Deno.test("an emitter's count is per second, however short the frames", () => {
   } finally {
     r_particledesc.string = saved;
     r_part_beams.value = savedBeams;
-    PScript_ClearParticles();
+    pscriptClearParticles();
   }
 });
 
@@ -519,19 +519,19 @@ Deno.test("rain splashes on a brush entity above the floor", () => {
   plat.type = mod_brush;
   plat.mins = new Float32Array([-32, -32, -4]);
   plat.maxs = new Float32Array([32, 32, 0]);
-  const saved = cl_state.cl_numvisedicts;
+  const saved = clState.clNumvisedicts;
   try {
-    cl_visedicts[0] = { model: plat, origin: new Float32Array([0, 0, 50]) };
-    cl_state.cl_numvisedicts = 1;
+    clVisedicts[0] = { model: plat, origin: new Float32Array([0, 0, 50]) };
+    clState.clNumvisedicts = 1;
     withConfig(world, () => {
       rain(world, 1, { z: 70 });
-      PScript_UpdateParticles(world, 0.075, 1.075);
+      pscriptUpdateParticles(world, 0.075, 1.075);
       assertEqual(particles.type[0]?.name, "rainsplash", "splashed");
       assertNear(particles.org[2], 50, 0.1, "on the entity");
     });
   } finally {
-    cl_state.cl_numvisedicts = saved;
-    cl_visedicts[0] = null;
+    clState.clNumvisedicts = saved;
+    clVisedicts[0] = null;
   }
 });
 
@@ -540,17 +540,17 @@ Deno.test("svc_particle takes the loaded pe_ effects, by colour then count", () 
   const savedBeams = r_part_beams.value;
   try {
     r_part_beams.value = 1; // its default, which registration would set
-    PScript_ClearParticles();
+    pscriptClearParticles();
     r_particledesc.string = "classic";
     const org = new Float32Array(3);
     const up = new Float32Array([0, 0, 1]);
     const run = (colour, count) => {
       particles.count = 0;
-      const taken = PScript_RunParticle(null, org, up, colour, count, 1);
+      const taken = pscriptRunParticle(null, org, up, colour, count, 1);
       return taken ? particles.type[0]?.name : "id's";
     };
     assertEqual(run(73, 20), "id's", "no config");
-    PScript_ParseParticleEffectFile(
+    pscriptParseParticleEffectFile(
       "test",
       ["pe_73", "pe_default", "pe_size2", "pe_size3"].map((name) =>
         `r_part ${name}\n{\n count 1\n die 5\n}\n`
@@ -564,7 +564,7 @@ Deno.test("svc_particle takes the loaded pe_ effects, by colour then count", () 
   } finally {
     r_particledesc.string = saved;
     r_part_beams.value = savedBeams;
-    PScript_ClearParticles();
+    pscriptClearParticles();
   }
 });
 
@@ -605,13 +605,13 @@ r_part bare
 
 /** One particle of the effect after `age` seconds in one step */
 function aged(name, age) {
-  PScript_ClearParticles();
+  pscriptClearParticles();
   r_particledesc.string = "classic";
   rain(null, 1);
-  PScript_ParseParticleEffectFile("test", RAMPS);
+  pscriptParseParticleEffectFile("test", RAMPS);
   const org = new Float32Array(3);
-  assert(PScript_RunEffect(null, name, org, null, 1, 1), name);
-  PScript_UpdateParticles(null, age, 1 + age);
+  assert(pscriptRunEffect(null, name, org, null, 1, 1), name);
+  pscriptUpdateParticles(null, age, 1 + age);
   return {
     rgba: Array.from(particles.rgba.subarray(0, 4)),
     scale: particles.scale[0],
@@ -636,7 +636,7 @@ Deno.test("a particle follows its type's ramp over its life", () => {
     assertEqual(aged("bare", 0.5).scale, 3, "a mode without a ramp is none");
   } finally {
     r_particledesc.string = saved;
-    PScript_ClearParticles();
+    pscriptClearParticles();
   }
 });
 
@@ -670,7 +670,7 @@ function beams() {
 }
 
 function beamTrail(world, from, to, time, key = 1) {
-  PScript_Trail(
+  pscriptTrail(
     world,
     "test.beam",
     key,
@@ -684,7 +684,7 @@ function beamTrail(world, from, to, time, key = 1) {
 Deno.test("a beam trail joins on to where it was the frame before", () => {
   const world = floorWorld();
   withConfig(world, () => {
-    PScript_ParseParticleEffectFile("test", BEAMS);
+    pscriptParseParticleEffectFile("test", BEAMS);
     beamTrail(world, 0, 30, 1);
     beamTrail(world, 30, 50, 1.1);
     assertEqual(
@@ -701,10 +701,10 @@ Deno.test("a beam trail joins on to where it was the frame before", () => {
 Deno.test("a beam breaks where a particle dies, and keeps the rest", () => {
   const world = floorWorld();
   withConfig(world, () => {
-    PScript_ParseParticleEffectFile("test", BEAMS);
+    pscriptParseParticleEffectFile("test", BEAMS);
     beamTrail(world, 0, 50, 1);
     particles.die[1] = 0; // the one at x 10
-    PScript_UpdateParticles(null, 0.01, 1.01);
+    pscriptUpdateParticles(null, 0.01, 1.01);
     assertEqual(particles.count, 4);
     assertEqual(
       JSON.stringify(beams()),
@@ -720,13 +720,13 @@ Deno.test("a beam breaks where a particle dies, and keeps the rest", () => {
 Deno.test("an effect's beam runs through its particles, unless r_part_beams is 0", () => {
   const world = floorWorld();
   withConfig(world, () => {
-    PScript_ParseParticleEffectFile("test", BEAMS);
+    pscriptParseParticleEffectFile("test", BEAMS);
     const org = new Float32Array([0, 0, 100]);
-    PScript_RunEffect(world, "test.spoke", org, null, 1, 1);
+    pscriptRunEffect(world, "test.spoke", org, null, 1, 1);
     assertEqual(particles.count, 4);
     assertEqual(beams().length, 3);
     r_part_beams.value = 0;
-    PScript_RunEffect(world, "test.spoke", org, null, 1, 1);
+    pscriptRunEffect(world, "test.spoke", org, null, 1, 1);
     assertEqual(particles.count, 4);
   });
 });
@@ -747,25 +747,25 @@ r_effect progs/player.mdl flame replace`;
 Deno.test("r_effect and r_trail give models their effects", () => {
   const saved = r_particledesc.string;
   try {
-    PScript_ClearParticles();
+    pscriptClearParticles();
     r_particledesc.string = "classic";
     rain(null, 1);
-    PScript_ParseParticleEffectFile("test", ASSIGNED);
+    pscriptParseParticleEffectFile("test", ASSIGNED);
 
-    const flame = PScript_ModelEffects("progs/flame.mdl");
+    const flame = pscriptModelEffects("progs/flame.mdl");
     assertEqual(flame?.emit, "flame", "emit");
     assertEqual(flame?.trail, "flame", "trail");
     assertEqual(flame?.forwards, false, "downwards unless asked");
-    assertEqual(PScript_ModelEffects("progs/lamp.mdl")?.forwards, true, "lamp");
-    assertEqual(PScript_ModelEffects("progs/player.mdl"), undefined, "refused");
+    assertEqual(pscriptModelEffects("progs/lamp.mdl")?.forwards, true, "lamp");
+    assertEqual(pscriptModelEffects("progs/player.mdl"), undefined, "refused");
 
     assertEqual(flame?.replace, true, "replace");
-    assertEqual(PScript_ModelEffects("progs/lamp.mdl")?.replace, false, "lamp");
+    assertEqual(pscriptModelEffects("progs/lamp.mdl")?.replace, false, "lamp");
 
-    PScript_ClearParticles();
-    assertEqual(PScript_ModelEffects("progs/flame.mdl"), undefined, "cleared");
+    pscriptClearParticles();
+    assertEqual(pscriptModelEffects("progs/flame.mdl"), undefined, "cleared");
   } finally {
     r_particledesc.string = saved;
-    PScript_ClearParticles();
+    pscriptClearParticles();
   }
 });

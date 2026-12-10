@@ -389,8 +389,8 @@ export const cl_fog: RenderFog = { density: 0, color: _fogColor, skyfog: 0.5 };
 
 /**
  * Ironwail Fog_SetupFrame, steps 1 and 2: the r_skyfog change and this
- * frame's density and colour, into cl_fog. V_RenderView calls it before
- * renderView, and CL_ParseServerInfo before the warm-up, so the warm-up
+ * frame's density and colour, into cl_fog. vRenderView calls it before
+ * renderView, and clParseServerInfo before the warm-up, so the warm-up
  * compiles with the first frame's fog. The renderer applies cl_fog
  * (gl_rmain.ts R_SetupFog: GL_SetSkyFog and the scene's FogExp2).
  */

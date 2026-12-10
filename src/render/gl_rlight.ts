@@ -111,7 +111,7 @@ function R_FlatLightStyle(style: LightStyle, peak: boolean): number {
 
 export function R_AnimateLight(
   cl: { time: number },
-  cl_lightstyle: readonly LightStyle[],
+  clLightstyle: readonly LightStyle[],
 ): void {
   // light animations
   // 'm' is normal light, 'a' is no light, 'z' is double bright
@@ -126,7 +126,7 @@ export function R_AnimateLight(
   // every style a svc_lightstyle or a surface can name, as QuakeSpasm-Spiked
   // (id and Ironwail animate the first 64)
   for (let j = 0; j < d_lightstylevalue.length; j++) {
-    const style = cl_lightstyle[j];
+    const style = clLightstyle[j];
     if (!style || !style.length) {
       d_lightstylevalue[j] = 256;
       continue;
@@ -160,7 +160,7 @@ export function R_AnimateLight(
 
 // DYNAMIC LIGHTS BLEND RENDERING
 
-// Blends into the frame's v_blend (the client's one array, V_CalcBlend's
+// Blends into the frame's vBlend (the client's one array, vCalcBlend's
 // output), as C's AddLightBlend writes view.c's v_blend.
 function AddLightBlend(
   r: number,
@@ -169,16 +169,16 @@ function AddLightBlend(
   a2: number,
 ): void {
   if (r_bound.r_frame === null) return;
-  const v_blend = r_bound.r_frame.v_blend;
+  const vBlend = r_bound.r_frame.vBlend;
   let a: number;
 
-  v_blend[3] = a = v_blend[3] + a2 * (1 - v_blend[3]);
+  vBlend[3] = a = vBlend[3] + a2 * (1 - vBlend[3]);
 
   const a2f = a2 / a;
 
-  v_blend[0] = v_blend[0] * (1 - a2f) + r * a2f;
-  v_blend[1] = v_blend[1] * (1 - a2f) + g * a2f;
-  v_blend[2] = v_blend[2] * (1 - a2f) + b * a2f;
+  vBlend[0] = vBlend[0] * (1 - a2f) + r * a2f;
+  vBlend[1] = vBlend[1] * (1 - a2f) + g * a2f;
+  vBlend[2] = vBlend[2] * (1 - a2f) + b * a2f;
 }
 
 // R_RenderDlight
@@ -286,11 +286,11 @@ export function R_RenderDlights(
 
   let rendered = 0;
 
-  const cl_dlights = frame.dlights;
+  const clDlights = frame.dlights;
   const time = frame.time; // a getter: one read, not one per light
 
   for (let i = 0; i < MAX_DLIGHTS; i++) {
-    const l = cl_dlights[i];
+    const l = clDlights[i];
     const pooled = _dlightCoronaPool[i];
 
     const isActive = l != null && l.die >= time && l.radius > 0 &&
@@ -431,11 +431,11 @@ export function R_PushDlights(
     return;
   }
 
-  const cl_dlights = frame.dlights;
+  const clDlights = frame.dlights;
   const time = frame.time; // a getter: one read, not one per light
 
   for (let i = 0; i < MAX_DLIGHTS; i++) {
-    const l = cl_dlights[i];
+    const l = clDlights[i];
     if (!l) continue;
     if (l.die < time || !l.radius) {
       continue;

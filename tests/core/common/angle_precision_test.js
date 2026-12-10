@@ -3,9 +3,9 @@
 // MSG_WriteAngle rounds to the nearest 1/256 of a turn (FitzQuake's Q_rint)
 // instead of dropping the fraction of a degree first. msgWriteAngle16
 // quantises the angle itself, as QW's common.c does. clc_move carries its
-// view angles as angle16, and CL_QuantizeAngle (the angle client prediction
+// view angles as angle16, and clQuantizeAngle (the angle client prediction
 // uses) must equal what svReadClientMove stores in v_angle. The sweep of
-// CL_QuantizeAngle against the angle16 round trip is in cl_pred_nq_test.js.
+// clQuantizeAngle against the angle16 round trip is in cl_pred_nq_test.js.
 
 import { assertNear } from "../../support/assert.js";
 import {
@@ -18,8 +18,8 @@ import {
   szClear,
 } from "../../../src/core/common/common.ts";
 import {
-  CL_QuantizeAngle,
-  CL_SendMove,
+  clQuantizeAngle,
+  clSendMove,
 } from "../../../src/core/client/cl_input.ts";
 import { cl, cls } from "../../../src/core/client/client.ts";
 import { MAX_NET_DRIVERS, net_drivers } from "../../../src/core/net/net.ts";
@@ -94,7 +94,7 @@ Deno.test("MSG_WriteAngle16 keeps the fraction of a degree", () => {
 });
 
 Deno.test("SV_ReadClientMove reads the angles CL_SendMove predicts with", () => {
-  // Capture what CL_SendMove sends through a stub net driver
+  // Capture what clSendMove sends through a stub net driver
   const DRIVER = MAX_NET_DRIVERS - 1;
   const oldDriver = net_drivers[DRIVER];
   const sent = {
@@ -148,7 +148,7 @@ Deno.test("SV_ReadClientMove reads the angles CL_SendMove predicts with", () => 
       cl.movemessages = 10;
       cl.viewangles.set(view);
       sent.cursize = 0;
-      CL_SendMove({ forwardmove: 200, sidemove: -100, upmove: 0 });
+      clSendMove({ forwardmove: 200, sidemove: -100, upmove: 0 });
       if (sent.cursize === 0) {
         throw new Error("CL_SendMove sent nothing");
       }
@@ -166,7 +166,7 @@ Deno.test("SV_ReadClientMove reads the angles CL_SendMove predicts with", () => 
       for (let i = 0; i < 3; i++) {
         assertNear(
           edict.v.v_angle[i],
-          CL_QuantizeAngle(cl.viewangles[i]),
+          clQuantizeAngle(cl.viewangles[i]),
           0,
           `v_angle[${i}] for ${view}`,
         );

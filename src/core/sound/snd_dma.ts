@@ -377,7 +377,7 @@ export function sGetUnderwaterIntensity(): number {
 
 /**
  * Binds the client's SoundListener (2.4), or null to unbind (tests).
- * CL_Host_Register injects it; a host with no client leaves it null.
+ * clHostRegister injects it; a host with no client leaves it null.
  */
 export function sSetListener(to: SoundListener | null): void {
   listener = to;

@@ -12,9 +12,9 @@ const { cl } = await import("../../../src/core/client/client.ts");
 const { cls, ca_connected, ca_disconnected } = await import(
   "../../../src/core/client/client.ts"
 );
-const { cl_listener } = await import("../../../src/core/client/cl_frame.ts");
+const { clListener } = await import("../../../src/core/client/cl_frame.ts");
 const cl_main = await import("../../../src/core/client/cl_main.ts");
-const { CL_ParseStuffText } = await import(
+const { clParseStuffText } = await import(
   "../../../src/core/client/cl_parse.ts"
 );
 
@@ -274,9 +274,9 @@ Deno.test('"//v_water" sets and clears cl.forceunderwater', () => {
   const old = cl.forceunderwater;
   try {
     const stuff = (text, expected, message) => {
-      CL_ParseStuffText(text);
+      clParseStuffText(text);
       assertEqual(cl.forceunderwater, expected, message);
-      assertEqual(cl_listener.forceunderwater, expected, message + " (sound)");
+      assertEqual(clListener.forceunderwater, expected, message + " (sound)");
     };
     cl.forceunderwater = false;
     stuff("//v_water 1\n", true, "set");
@@ -288,7 +288,7 @@ Deno.test('"//v_water" sets and clears cl.forceunderwater', () => {
     stuff("//v_water off\n", false, "atoi of a word is 0");
 
     cl.forceunderwater = true;
-    cl_main.CL_ClearState();
+    cl_main.clClearState();
     assertEqual(cl.forceunderwater, false, "cleared with the client state");
   } finally {
     cl.forceunderwater = old;
@@ -302,9 +302,9 @@ Deno.test("the client's listener has no world unless connected", () => {
   try {
     cl.worldmodel = world;
     cls.state = ca_connected;
-    assertEqual(cl_listener.worldmodel, world, "connected");
+    assertEqual(clListener.worldmodel, world, "connected");
     cls.state = ca_disconnected;
-    assertEqual(cl_listener.worldmodel, null, "disconnected");
+    assertEqual(clListener.worldmodel, null, "disconnected");
   } finally {
     cls.state = oldState;
     cl.worldmodel = oldWorld;

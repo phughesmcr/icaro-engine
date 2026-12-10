@@ -9,10 +9,10 @@ const { headless_init, headless_frame } = await import(
   "../../../src/app/headless_host.ts"
 );
 const { contentGame } = await import("../../../src/app/client_games.ts");
-const { CL_PlayDemoFromData } = await import(
+const { clPlayDemoFromData } = await import(
   "../../../src/core/client/cl_demo.ts"
 );
-const { cl, cls, cl_entities, SIGNONS } = await import(
+const { cl, cls, clEntities, SIGNONS } = await import(
   "../../../src/core/client/client.ts"
 );
 const { STAT_AMMO, STAT_HEALTH } = await import(
@@ -25,7 +25,7 @@ Deno.test("a Quakespasm-Spiked demo at its default settings plays to the end", a
   const bytes = Deno.readFileSync(
     new URL("./fixtures/qss_midmap.dem", import.meta.url),
   );
-  CL_PlayDemoFromData(bytes.slice().buffer);
+  clPlayDemoFromData(bytes.slice().buffer);
 
   // what the last frame of playback saw; stopping clears the client
   let last = null;
@@ -34,17 +34,17 @@ Deno.test("a Quakespasm-Spiked demo at its default settings plays to the end", a
     await new Promise((resolve) => setTimeout(resolve, 0));
     if (!cls.demoplayback || cls.signon !== SIGNONS) continue;
     let drawn = 0;
-    for (let n = 1; n < cl.num_entities; n++) {
-      if (cl_entities[n].model !== null) drawn++;
+    for (let n = 1; n < cl.numEntities; n++) {
+      if (clEntities[n].model !== null) drawn++;
     }
-    const player = cl_entities[cl.viewentity];
+    const player = clEntities[cl.viewentity];
     last = {
       time: cl.mtime[0],
       health: cl.stats[STAT_HEALTH],
       ammo: cl.stats[STAT_AMMO],
       items: cl.items,
       viewheight: cl.viewheight,
-      statics: cl.num_statics,
+      statics: cl.numStatics,
       drawn,
       origin: Array.from(player.msgOrigins[0]),
       yaw: player.msgAngles[0][1],

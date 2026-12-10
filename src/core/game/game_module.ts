@@ -236,7 +236,7 @@ export interface GameClient {
   initMenus(): void;
   /** The HUD's cvars, registered from SCR_Init where gl_screen.c had them */
   initScreen(): void;
-  /** Sbar_Init (CL_Host_Register's initClient, after sInit) */
+  /** Sbar_Init (clHostRegister's initClient, after sInit) */
   initHud(): void;
 
   /** M_Keydown (Key_Event, key_menu) */
@@ -257,9 +257,9 @@ export interface GameClient {
    */
   loadPics(load: (path: string) => Promise<ClientPic>): Promise<void>;
 
-  /** Web-only M_ShouldReturnOnError: a failed connect goes back to a menu */
+  /** Web-only mShouldReturnOnError: a failed connect goes back to a menu */
   shouldReturnOnError(): boolean;
-  /** Web-only M_ConnectionError: the menu shows why the connect failed */
+  /** Web-only mConnectionError: the menu shows why the connect failed */
   connectionError(reason: string): void;
 
   /**
@@ -310,11 +310,11 @@ export interface GameClient {
 
 /** Temp entities: the game's TE numbers (protocol-design.md) */
 export interface TempEntities {
-  /** CL_InitTEnts: precache the beam models */
+  /** clInitTEnts: precache the beam models */
   init(): void;
   /** CL_ParseTEnt: reads svc_temp_entity's payload */
   parse(): void;
-  /** CL_UpdateTEnts: beams into the visedicts */
+  /** clUpdateTEnts: beams into the visedicts */
   update(): void;
 }
 
@@ -340,7 +340,7 @@ export interface ClientAssets {
 
 /**
  * The game's client half, which the browser and headless entry points pass
- * to CL_Host_Register. Not a GameModule member: server/game_server.ts
+ * to clHostRegister. Not a GameModule member: server/game_server.ts
  * imports the GameModule, and the dedicated server loads no client module
  * (docs/archive/architecture-phases-2026-12.md, "Phase 4 is done when").
  */

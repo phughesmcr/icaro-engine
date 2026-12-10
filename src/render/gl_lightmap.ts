@@ -224,8 +224,8 @@ export function R_UpdateSurfaceLightmap(fa: msurface_t): void {
 // R_AddDynamicLights
 
 export function R_AddDynamicLights(surf: msurface_t): void {
-  const cl_dlights = r_bound.r_frame !== null ? r_bound.r_frame.dlights : null;
-  if (!cl_dlights) return;
+  const clDlights = r_bound.r_frame !== null ? r_bound.r_frame.dlights : null;
+  if (!clDlights) return;
 
   const smax = (surf.extents[0] >> surf.lmshift) + 1;
   const tmax = (surf.extents[1] >> surf.lmshift) + 1;
@@ -239,7 +239,7 @@ export function R_AddDynamicLights(surf: msurface_t): void {
       continue; // not lit by this light
     }
 
-    const dl = cl_dlights[lnum];
+    const dl = clDlights[lnum];
     let rad = dl.radius;
     let dist = dotProduct(dl.origin, surf.plane!.normal) - surf.plane!.dist;
     rad -= Math.abs(dist);

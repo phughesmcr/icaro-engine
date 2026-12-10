@@ -19,9 +19,9 @@
 
 import { cvarRegisterVariable } from "../core/console/cvar.ts";
 import {
-  PScript_ParticleCount,
-  PScript_SetParticleLimit,
-  PScript_TrimParticles,
+  pscriptParticleCount,
+  pscriptSetParticleLimit,
+  pscriptTrimParticles,
   r_part_maxparticles,
 } from "../core/client/part_script.ts";
 import { vid_state } from "../platform/vid_state.ts";
@@ -54,10 +54,10 @@ let held = Infinity;
 
 function setLimit(n: number): void {
   limit = n;
-  PScript_SetParticleLimit(n);
+  pscriptSetParticleLimit(n);
 }
 
-export function R_PartCapInit(): void {
+export function partCapInit(): void {
   cvarRegisterVariable(r_part_adaptive);
 }
 
@@ -65,7 +65,7 @@ export function R_PartCapInit(): void {
  * Once a frame, with VID_DynResFrame's arguments: `hold` (DynRes_Held) keeps
  * the full limit, so timedemos draw the same particles every run.
  */
-export function R_PartCapFrame(
+export function partCapFrame(
   maxfps: number,
   hold: boolean,
   now: number,
@@ -80,7 +80,7 @@ export function R_PartCapFrame(
     return;
   }
 
-  const live = PScript_ParticleCount();
+  const live = pscriptParticleCount();
   // so few particles aren't what slows a frame
   if (state.level === 0 && live <= PARTCAP_MIN) {
     state.slow = 0;
@@ -104,7 +104,7 @@ export function R_PartCapFrame(
       setLimit(held);
     } else if (live > limit) {
       // refusing spawns wasn't enough
-      PScript_TrimParticles(limit);
+      pscriptTrimParticles(limit);
       state.level = from;
     } else {
       const base = limit === Infinity ? live : limit;
