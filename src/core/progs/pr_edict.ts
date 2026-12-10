@@ -141,7 +141,20 @@ export function ED_ClearEdict(e: edict_t): void {
  * finds gravity and items2 by name on each read (GetEdictFieldValueByName);
  * the result is the same, as the fields can't change while a program runs.
  */
-export const pr_extfields = { alpha: -1, scale: -1, gravity: -1, items2: -1 };
+export const pr_extfields = {
+  alpha: -1,
+  scale: -1,
+  gravity: -1,
+  items2: -1,
+  // a client's extra buttons and move, for QuakeC (sv_user.ts)
+  button3: -1,
+  button4: -1,
+  button5: -1,
+  button6: -1,
+  button7: -1,
+  button8: -1,
+  movement: -1,
+};
 
 /**
  * Either finds a free edict, or allocates a new one.
@@ -814,6 +827,13 @@ export function PR_LoadProgs(fileData: ArrayBuffer | null): void {
   pr_extfields.scale = ED_FindFieldOffset("scale");
   pr_extfields.gravity = ED_FindFieldOffset("gravity");
   pr_extfields.items2 = ED_FindFieldOffset("items2");
+  pr_extfields.button3 = ED_FindFieldOffset("button3");
+  pr_extfields.button4 = ED_FindFieldOffset("button4");
+  pr_extfields.button5 = ED_FindFieldOffset("button5");
+  pr_extfields.button6 = ED_FindFieldOffset("button6");
+  pr_extfields.button7 = ED_FindFieldOffset("button7");
+  pr_extfields.button8 = ED_FindFieldOffset("button8");
+  pr_extfields.movement = ED_FindFieldOffset("movement");
 
   qcvm.pr_effects_mask = PR_FindSupportedEffects();
 
