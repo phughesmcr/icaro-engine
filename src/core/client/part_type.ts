@@ -90,6 +90,12 @@ export class ParticleType {
   count = 0;
   countRand = 0;
   countExtra = 0;
+  /** `count` is per frame where the effect spawns at a point */
+  perFrame = false;
+  /** the odds that a spawn happens at all */
+  spawnChance = 1;
+  /** how long a trail or a model's effect waits before it spawns again */
+  spawnTime = 0;
   /** units a trail travels per particle; 0 spawns trails by time */
   countSpacing = 0;
   velAdd = 0;

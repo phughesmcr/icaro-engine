@@ -42,12 +42,12 @@ function decalType() {
 }
 
 /** A mark of side `size` on the floor, from above */
-function mark(model, size, center = [0, 0, 0]) {
+function mark(model, size, center = [0, 0, 0], type = decalType()) {
   const saved = r_decal_noperpendicular.value;
   try {
     r_decal_noperpendicular.value = 1; // its default
     pscriptClipDecal(
-      decalType(),
+      type,
       model,
       null,
       new Float32Array(center),
@@ -116,4 +116,16 @@ Deno.test("a decal fades over its life and then goes", () => {
   assertNear(decals.rgba[3], 0.5, 1e-6);
   pscriptUpdateDecals(6, 11);
   assertEqual(decals.count, 0);
+});
+
+Deno.test("a decal changes colour for its type's change time", () => {
+  pscriptClearDecals();
+  const type = decalType();
+  type.rgbChange[0] = 0.1;
+  type.rgbChangeTime = 5;
+  mark(floor(), 8, [0, 0, 0], type);
+  pscriptUpdateDecals(4, 4);
+  assertNear(decals.rgba[0], 0.4, 1e-6);
+  pscriptUpdateDecals(4, 8);
+  assertNear(decals.rgba[0], 0.4, 1e-6);
 });

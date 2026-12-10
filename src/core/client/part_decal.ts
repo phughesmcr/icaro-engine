@@ -315,6 +315,11 @@ export function pscriptUpdateDecals(frametime: number, time: number): void {
       const left = decals.die[n] - time;
       applyRamp(t, left, frametime, decals.rgba, n * 4, _scale, 0);
     } else {
+      if (time < decals.die[n] - t.die + t.rgbChangeTime) {
+        decals.rgba[n * 4] += t.rgbChange[0] * frametime;
+        decals.rgba[n * 4 + 1] += t.rgbChange[1] * frametime;
+        decals.rgba[n * 4 + 2] += t.rgbChange[2] * frametime;
+      }
       decals.rgba[n * 4 + 3] += t.alphaChange * frametime;
     }
   }
