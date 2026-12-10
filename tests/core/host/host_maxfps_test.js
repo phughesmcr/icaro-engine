@@ -1,7 +1,7 @@
 // host_maxfps: renderer/network isolation timing (host.ts) and the partial
 // command prediction runs between ticks (cl_pred.ts)
 
-import { assertNear } from "../../support/assert.js";
+import { assertEqual, assertNear } from "../../support/assert.js";
 import {
   CONTENTS_EMPTY,
   CONTENTS_SOLID,
@@ -16,10 +16,13 @@ import { cl_state } from "../../../src/core/client/cl_state.ts";
 import {
   _Host_FilterTime,
   _Host_NetFrame,
+  Host_Frame,
   host_maxfps,
   HOST_NETINTERVAL,
   HOST_NETTICK_SLACK,
   Host_NetTickTime,
+  Host_SetWorkerTicker,
+  Host_WorkerFrame,
 } from "../../../src/core/host/host.ts";
 import {
   CL_AccumulateCmd,
@@ -569,4 +572,40 @@ Deno.test("prediction ignores host_netaccum while isolation is off", () => {
     const b = predictAt(I / 2);
     assertNear(b, a, 0, "single loop view");
   });
+});
+
+Deno.test("a server Worker's page posts one tick per network tick, with its frame time", () => {
+  const ticks = [];
+  Host_SetWorkerTicker((frametime) => ticks.push(frametime));
+  try {
+    withMaxfps(0, () => {
+      Host_Frame(1); // a 1 s frame: one capped tick
+      ticks.length = 0;
+      for (const dt of frameTimes(144, 0, 1)) Host_Frame(dt);
+    });
+    if (Math.abs(ticks.length - 72) > 1) {
+      throw new Error(`${ticks.length} ticks in a second at 144 Hz`);
+    }
+    for (const t of ticks) assertNear(t, I, 1e-9, "tick length");
+
+    ticks.length = 0;
+    withMaxfps(72, () => {
+      for (const dt of frameTimes(60, 0, 1)) Host_Frame(dt);
+    });
+    if (Math.abs(ticks.length - 60) > 1) {
+      throw new Error(`${ticks.length} ticks at 60 Hz in the single loop`);
+    }
+    for (const t of ticks) assertNear(t, 1 / 60, 1e-9, "frame time");
+  } finally {
+    Host_SetWorkerTicker(null);
+  }
+});
+
+Deno.test("Host_WorkerFrame advances the Worker's clocks by the page's frame time", () => {
+  const realtime = host_timing.realtime;
+  const hostTime = host_timing.host_time;
+  assertEqual(Host_WorkerFrame(I), true, "ran");
+  assertNear(host_timing.host_frametime, I, 0, "frame time");
+  assertNear(host_timing.realtime - realtime, I, 1e-12, "realtime");
+  assertNear(host_timing.host_time - hostTime, I, 1e-12, "host_time");
 });

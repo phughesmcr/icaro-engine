@@ -130,6 +130,8 @@ export interface MsgPortDriverOptions {
 /** A net_driver_t (core/net/net.ts) over a MessagePort, plus control. */
 export interface MsgPortDriver {
   name: string;
+  /** "client" on the page, "server" in the Worker */
+  readonly side: "client" | "server";
   initialized: boolean;
   Init(level: number): boolean;
   Listen(state: boolean): void;
@@ -354,6 +356,7 @@ export function createMsgPortDriver(
 
   const driver: MsgPortDriver = {
     name: "MessagePort",
+    side: options.side,
     initialized: false,
 
     Init(driverLevel: number): boolean {
