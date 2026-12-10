@@ -14,7 +14,7 @@ import type {
 } from "../core/model/mod_types.ts";
 import type { SkySurface } from "./glquake.ts";
 
-/** A cached water or sky geometry (EmitWaterPolysQuake, EmitSkyPolysQuake). */
+/** A cached water or sky geometry (emitWaterPolysQuake, emitSkyPolysQuake). */
 interface TurbGeometryCache {
   geometry: THREE.BufferGeometry;
   vertexCount: number;
@@ -86,8 +86,8 @@ export const worldBatchedMeshes: THREE.BatchedMesh[] = [];
 export let _waterMeshesInScene = new Set<THREE.Mesh>();
 export const _waterMeshesThisFrame = new Set<THREE.Mesh>();
 
-// Surfaces holding a cached water or sky geometry (EmitWaterPolysQuake,
-// EmitSkyPolysQuake). The renderer keeps a geometry's GL buffers until
+// Surfaces holding a cached water or sky geometry (emitWaterPolysQuake,
+// emitSkyPolysQuake). The renderer keeps a geometry's GL buffers until
 // dispose(), so glBuildLightmaps disposes them all, not just the meshes
 // still in the scene at the map change.
 export const _turbSkySurfaces = new Set<

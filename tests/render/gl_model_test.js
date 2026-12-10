@@ -356,7 +356,7 @@ Deno.test("gl_subdivide_size console cvar controls surface subdivision", () => {
 });
 
 // gl_model_upload.ts rInitSky hands the sky texture's size and name to gl_warp.ts
-// R_InitSky (QuakeSpasm Sky_LoadTexture), which splits it at any size and
+// rInitSky (QuakeSpasm Sky_LoadTexture), which splits it at any size and
 // returns null when it is too small to split.
 function buildBsp(lumps) {
   const header = 4 + bspfile.HEADER_LUMPS * 8;

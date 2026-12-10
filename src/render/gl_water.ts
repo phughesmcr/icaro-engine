@@ -466,7 +466,7 @@ function _getWaterMesh(
   return mesh;
 }
 
-// EmitWaterPolysQuake
+// emitWaterPolysQuake
 //
 // Builds water geometry with warped UVs in Quake coordinate space.
 // Unlike gl_warp.ts version, keeps coordinates in Quake space to match
@@ -521,7 +521,7 @@ function emitWaterPolysQuake(
         if (lmArr !== null) {
           // buildSurfaceDisplayList's lightmap coordinates: os/ot are the
           // texture's s/t without the vecs[3] offset (gl_warp.ts
-          // SubdividePolygon, as in C)
+          // subdividePolygon, as in C)
           // a DECOUPLED_LM face's coordinates come from the position
           const lm = fa.lmvecs;
           const step = 1 << fa.lmshift;
@@ -764,7 +764,7 @@ const _waterScratchGeoms = new Map<number, THREE.BufferGeometry>();
  * polygons as drawGLPoly's non-indexed triangle list (the winding the world
  * batches use): position, the unwarped s/t that the material's vertex shader
  * turbulates, and for a lit surface its lightmap coordinates (uv1, as
- * EmitWaterPolysQuake computes them). BatchedMesh.addGeometry copies it.
+ * emitWaterPolysQuake computes them). BatchedMesh.addGeometry copies it.
  */
 export function rWaterSurfaceGeometry(
   surf: msurface_t,
@@ -856,7 +856,7 @@ export function rWaterSurfaceGeometry(
         uvs[v * 2 + 1] = ot;
         if (lmUvs !== null) {
           // os/ot are the texture's s/t without the vecs[3] offset (gl_warp.ts
-          // SubdividePolygon, as in C)
+          // subdividePolygon, as in C)
           const ls = lm == null ?
             os + sOffset :
             vx * lm[0][0] + vy * lm[0][1] + vz * lm[0][2] + lm[0][3] +

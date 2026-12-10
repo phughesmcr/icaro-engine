@@ -1,5 +1,5 @@
 // Origin: WinQuake/gl_rsurf.c; QuakeSpasm Quake/gl_rmain.c; QuakeSpasm Quake/gl_sky.c; Ironwail Quake/r_brush.c
-// rDrawBrushModel
+// R_DrawBrushModel
 // Culling and rotation: QuakeSpasm Quake/gl_rmain.c (R_CullModelForEntity,
 // R_RotateForEntity)
 // Brush sky: QuakeSpasm Quake/gl_sky.c Sky_ProcessEntities, scaled as Ironwail
@@ -417,7 +417,7 @@ function rDisposeBrushSky(sky: BrushSky): void {
   }
 }
 
-/** Copies moved polys into a geometry EmitSkyPolysQuake built from them. */
+/** Copies moved polys into a geometry emitSkyPolysQuake built from them. */
 function rMoveSkyGeometry(
   geometry: THREE.BufferGeometry,
   polys: glpoly_t | null,

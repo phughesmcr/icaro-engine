@@ -135,7 +135,7 @@ export interface BrushLiquid {
   surfaces: msurface_t[];
 }
 
-/** A cached sky geometry (gl_skychain.ts EmitSkyPolysQuake). */
+/** A cached sky geometry (gl_skychain.ts emitSkyPolysQuake). */
 interface SkyGeometryCache {
   geometry: THREE.BufferGeometry;
   vertexCount: number;

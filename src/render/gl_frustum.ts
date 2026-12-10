@@ -1,6 +1,6 @@
 // Origin: WinQuake/gl_rmain.c
-// frustum culling (frustum, rCullBox,
-// signbitsForPlane) and modelorg, plus the WebXR per-eye frusta
+// frustum culling (frustum, R_CullBox,
+// SignbitsForPlane) and modelorg, plus the WebXR per-eye frusta
 // Split out of gl_rmain.ts so gl_rsurf.ts and gl_rdebug.ts can cull without
 // importing gl_rmain.ts, which imports them (the renderer import cycle).
 // gl_rmain.ts still builds

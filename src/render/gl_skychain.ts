@@ -44,7 +44,7 @@ export function rSkyBoxMaterial(
   return skyBoxMaterial;
 }
 
-// EmitSkyPolysQuake
+// emitSkyPolysQuake
 //
 // Builds sky geometry in Quake coordinate space.
 // layer: 0 = solid layer, 1 = alpha layer

@@ -1,5 +1,5 @@
 // Origin: WinQuake/gl_rmisc.c
-// rTranslatePlayerSkin
+// R_TranslatePlayerSkin
 // Split out of gl_rmisc.ts so gl_mesh.ts can read and retranslate player
 // skins without importing gl_rmisc.ts, which imports gl_rmain.ts (the
 // renderer import cycle).
