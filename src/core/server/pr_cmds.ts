@@ -811,6 +811,15 @@ function PR_CheckEmptyString(s: string | null): void {
   }
 }
 
+// After loading, only a name already precached is accepted: a client has no
+// way to learn a new one (Quakespasm-Spiked pr_cmds.c adds it and sends
+// svcdp_precache). id errors for both.
+function PR_CheckLatePrecache(names: (string | null)[], name: string): void {
+  if (SV_Server().state !== ss_loading && !names?.includes(name)) {
+    PR_RunError("PF_Precache_*: Precache can only be done in spawn functions");
+  }
+}
+
 function PF_precache_file(): void {
   // precache_file is only used to copy files with qcc, it does nothing
   G_INT_SET(OFS_RETURN, G_INT(OFS_PARM0));
@@ -821,9 +830,7 @@ function PF_precache_sound(): void {
   G_INT_SET(OFS_RETURN, G_INT(OFS_PARM0));
   PR_CheckEmptyString(s);
 
-  if (SV_Server().state !== ss_loading) {
-    PR_RunError("PF_Precache_*: Precache can only be done in spawn functions");
-  }
+  PR_CheckLatePrecache(SV_Server().sound_precache, s);
 
   if (SV_Server().sound_precache) {
     for (let i = 0; i < MAX_SOUNDS; i++) {
@@ -846,9 +853,7 @@ function PF_precache_model(): void {
   G_INT_SET(OFS_RETURN, G_INT(OFS_PARM0));
   PR_CheckEmptyString(s);
 
-  if (SV_Server().state !== ss_loading) {
-    PR_RunError("PF_Precache_*: Precache can only be done in spawn functions");
-  }
+  PR_CheckLatePrecache(SV_Server().model_precache, s);
 
   if (SV_Server().model_precache) {
     for (let i = 0; i < MAX_MODELS; i++) {
