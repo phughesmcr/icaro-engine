@@ -390,7 +390,7 @@ function expectParseError(protocol, revision, write, text, what) {
 }
 
 Deno.test("Icaro's own svcs are illegible under protocol 15", () => {
-  for (const svc of [96, 97, 98, 99, 127, 42, 47, 48, 49]) {
+  for (const svc of [96, 97, 98, 99, 127, 47, 48, 49]) {
     expectParseError(
       PROTOCOL_VERSION,
       ICARO_REVISION,
@@ -1044,10 +1044,8 @@ Deno.test("svc_fog, svc_bf and svc_skybox under PROTOCOL_FITZQUAKE", async () =>
   }
 });
 
-Deno.test("FitzQuake's svcs are illegible under 15 and PROTOCOL_ICARO", () => {
+Deno.test("FitzQuake's svcs are illegible under PROTOCOL_ICARO", () => {
   const cases = [
-    // 42 under 15 is in "Icaro's own svcs are illegible under protocol 15"
-    [PROTOCOL_VERSION, [svc_skybox, svc_bf, svc_fog, 43, 44]],
     [PROTOCOL_ICARO, [svc_skybox, svc_bf, svc_fog, 43, 44]],
     [PROTOCOL_RMQ, [38, 45, 47, 48, 49]],
   ];
@@ -1063,6 +1061,49 @@ Deno.test("FitzQuake's svcs are illegible under 15 and PROTOCOL_ICARO", () => {
         throw new Error(`svc ${svc} under ${protocol}: got ${error}`);
       }
     }
+  }
+});
+
+Deno.test("protocol 15 reads FitzQuake's svcs and Nehahra's pictures", () => {
+  clientParse(PROTOCOL_VERSION, (m) => {
+    common.MSG_WriteByte(m, 35); // svcdp_showpic
+    common.MSG_WriteString(m, "slot");
+    common.MSG_WriteString(m, "gfx/pic");
+    common.MSG_WriteByte(m, 1);
+    common.MSG_WriteByte(m, 2);
+    common.MSG_WriteByte(m, 36); // svcdp_hidepic
+    common.MSG_WriteString(m, "slot");
+    common.MSG_WriteByte(m, svc_fog);
+    for (const v of [20, 80, 80, 80]) common.MSG_WriteByte(m, v);
+    common.MSG_WriteShort(m, 100);
+    common.MSG_WriteByte(m, 1); // svc_nop
+  }, () => {});
+});
+
+Deno.test("DP's precache and particle svcs are read under 15, 666 and 999", () => {
+  for (
+    const protocol of [PROTOCOL_VERSION, PROTOCOL_FITZQUAKE, PROTOCOL_RMQ]
+  ) {
+    clientParse(protocol, (m) => {
+      const coords = (n) => {
+        for (let i = 0; i < n; i++) common.MSG_WriteShort(m, 8);
+      };
+      common.MSG_WriteByte(m, 54); // svcdp_precache, a particle
+      common.MSG_WriteShort(m, 0x4001);
+      common.MSG_WriteString(m, "effectinfo.TE_SPARK");
+      common.MSG_WriteByte(m, 60);
+      common.MSG_WriteShort(m, 1);
+      coords(6);
+      common.MSG_WriteShort(m, 10);
+      common.MSG_WriteByte(m, 61);
+      common.MSG_WriteShort(m, 1);
+      coords(3);
+      common.MSG_WriteByte(m, 62);
+      common.MSG_WriteShort(m, 1);
+      common.MSG_WriteShort(m, 1);
+      coords(6);
+      common.MSG_WriteByte(m, 1); // svc_nop
+    }, () => {});
   }
 });
 
