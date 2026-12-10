@@ -682,7 +682,7 @@ relative to `Quake/` and FTE paths to `engine/`.
   csprogs defines `pointparticles`. Use in a recorded demo inferred.
 - **Size:** S to parse and drop; L to draw.
 
-#### N9. `svc_lightstyle` index 64 and up stops the demo **Fixed (#PR)**
+#### N9. `svc_lightstyle` index 64 and up stops the demo **Fixed (#834)**
 
 - **Area:** Client. **Kind:** extension (Ironwail keeps 64, as `src/` does).
 - **`src/`:** `src/core/client/cl_parse.ts` `CL_Parse_svc_lightstyle`:
