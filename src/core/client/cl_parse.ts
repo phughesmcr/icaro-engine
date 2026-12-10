@@ -1,6 +1,7 @@
 // Origin: WinQuake/cl_parse.c; QW/client/cl_ents.c; QuakeSpasm Quake/cl_parse.c; Ironwail Quake/cl_parse.c
 // parse a message received from the server
 
+import { CL_LerpAddSnapshot } from "./cl_lerp.ts";
 import {
   ENTALPHA_DEFAULT,
   entity_state_t,
@@ -1097,6 +1098,9 @@ function CL_ParsePacketEntities(delta: boolean) {
   }
 
   newp.num_entities = newindex;
+  // sorted by number, as the delta above needs: CL_LinkPacketEntities looks
+  // them up in the snapshots each side of the render time
+  CL_LerpAddSnapshot(seq, cl.mtime[0]);
 }
 
 // QW's 9999 sentinel: past every entity number (PE_ENT_MASK is 32767)
