@@ -1,4 +1,4 @@
-// Origin: Icaro; WinQuake/sv_main.c; WinQuake/sv_phys.c; WinQuake/gl_rmain.c; WinQuake/gl_draw.c; QW/client/cl_parse.c; QuakeSpasm Quake/gl_rmain.c
+// Origin: Icaro; WinQuake/sv_main.c; WinQuake/sv_phys.c; WinQuake/gl_rmain.c; WinQuake/gl_draw.c; QW/client/cl_parse.c; QuakeSpasm Quake/gl_rmain.c; QuakeSpasm Quake/gl_model.c
 // The models, picture and sounds of Quake's that the engine treats specially
 // (GameAssets and ClientAssets, src/core/game/game_module.ts). In C the engine
 // compares and looks up these names itself.
@@ -21,7 +21,8 @@ export const quakeAssets: GameAssets = {
 export const quakeClientAssets: ClientAssets = {
   playerModel: PLAYER_MODEL,
   doubleSizeModels: ["progs/eyes.mdl"],
-  fullLightModels: ["progs/flame2.mdl", "progs/flame.mdl"],
+  // Mod_SetExtraFlags (QuakeSpasm gl_model.c): id's flames, and Chthon
+  fullLightModels: ["progs/flame2.mdl", "progs/flame.mdl", "progs/boss.mdl"],
   // QuakeSpasm's r_nolerp_list default
   noLerpModels: [
     "progs/flame.mdl",

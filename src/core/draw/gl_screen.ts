@@ -103,7 +103,13 @@ let oldbasefov = 0;
 let oldscreensize = 0;
 let oldconscale = 0; // console canvas scale scr_con_current was last measured in
 
-const scr_fov = { name: "fov", string: "90", value: 90, flags: URL_SAFE };
+const scr_fov = {
+  name: "fov",
+  string: "90",
+  value: 90,
+  archive: true,
+  flags: URL_SAFE,
+};
 // Ironwail gl_screen.c: the +zoom fov (10 to 170) and how much of the way
 // there a second takes (0 or less: at once)
 const scr_zoomfov = {

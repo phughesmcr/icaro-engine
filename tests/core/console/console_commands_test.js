@@ -110,6 +110,26 @@ Deno.test("setpos moves the player in noclip (QS Host_SetPos_f)", () => {
   assertJson(origin(), [-16, 8.5, 280], "usage moves nothing");
 });
 
+Deno.test("name keeps Quake's high characters and drops control ones", () => {
+  const client = svs.clients[0];
+  const { name } = client;
+  const oldClient = host_state.host_client;
+  try {
+    // as the server runs a client's own command
+    host_state.host_client = client;
+    output(() =>
+      Cmd_ExecuteString(
+        'name "\xd0\x01l\x7fa\u0100\xa0\x8d"',
+        src_client,
+      )
+    );
+    assertJson(client.name, "\xd0la\xa0\x8d", "name");
+  } finally {
+    client.name = name;
+    host_state.host_client = oldClient;
+  }
+});
+
 Deno.test("setpos follows the cheat commands' deathmatch rule", () => {
   const before = origin();
   const old = qcvm.pr_global_struct.deathmatch;
