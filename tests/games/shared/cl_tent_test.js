@@ -9,6 +9,7 @@ const { CL_ParseTEnt, CL_TEntSRand, CL_TEntRand, CL_UpdateTEnts } =
     "../../../src/games/shared/cl_tent.ts"
   );
 const client = await import("../../../src/core/client/client.ts");
+const { cl_particles } = await import("../../../src/core/client/cl_frame.ts");
 
 const { cl } = client;
 const common = await import("../../../src/core/common/common.ts");
@@ -83,7 +84,7 @@ Deno.test("the temp entities of Nehahra, FTE and DarkPlaces are read whole", () 
   const name = (m) => common.MSG_WriteString(m, "progs/none.mdl");
   const layouts = [
     [te.TENEH_LIGHTNING4, name, short, c(6)],
-    [te.TEFTE_GUNSHOT_COUNT, c(3), b(1)],
+    [te.TEFTE_GUNSHOT_COUNT, b(1), c(3)],
     [te.TEDP_PARTICLERAIN, c(9), short, b(1)],
     [te.TEDP_PARTICLESNOW, c(9), short, b(1)],
     [te.TEDP_BLOOD, c(3), b(4)],
@@ -114,6 +115,29 @@ Deno.test("the temp entities of Nehahra, FTE and DarkPlaces are read whole", () 
   } finally {
     msg_state.net_message = saved;
     client.cl_dlights.forEach((dl, i) => dl.die = dlights[i]);
+  }
+});
+
+// Quakespasm-Spiked cl_tent.c: the count comes before the origin
+Deno.test("FTE's counted gunshot reads its count, then its origin", () => {
+  const saved = msg_state.net_message;
+  const run = cl_particles.runParticleEffect;
+  const calls = [];
+  try {
+    cl_particles.runParticleEffect = (org, _dir, color, count) =>
+      calls.push([...org, color, count].join());
+    const sb = new common.sizebuf_t();
+    common.SZ_Alloc(sb, 32);
+    msg_state.net_message = sb;
+    common.MSG_WriteByte(sb, te.TEFTE_GUNSHOT_COUNT);
+    common.MSG_WriteByte(sb, 3);
+    for (const v of [8, 16, 24]) common.MSG_WriteCoord(sb, v);
+    common.MSG_BeginReading();
+    CL_ParseTEnt();
+    assertEqual(calls.join(";"), "8,16,24,0,60", "origin, color, count");
+  } finally {
+    cl_particles.runParticleEffect = run;
+    msg_state.net_message = saved;
   }
 });
 
