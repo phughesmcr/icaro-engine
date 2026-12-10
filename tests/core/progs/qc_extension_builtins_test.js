@@ -1198,11 +1198,11 @@ Deno.test("setcolors sets a player's colours and team and tells the clients (#40
   const savedClients = server.svs.clients;
   const savedMax = server.svs.maxclients;
   const client = { colors: 0 };
-  const ed = { v: { team: 0 } };
+  const ed = { index: 1, v: { team: 0 } };
   const datagram = new common.sizebuf_t();
   common.SZ_Alloc(datagram, 64);
   server_context.sv = {
-    edicts: [{ v: {} }, ed],
+    edicts: [{ index: 0, v: {} }, ed],
     num_edicts: 2,
     max_edicts: 2,
     reliable_datagram: datagram,
