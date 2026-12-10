@@ -125,9 +125,6 @@ import { MENUPLYR_PIC } from "./assets.ts";
 import { quake_args_state } from "./content.ts";
 import { quakeMapsMenu, quakeRoomMenu } from "./menu_levels.ts";
 
-// The tests read these as menu.ts's own; the engine imports them from the files
-// that define them.
-
 // MAIN MENU
 
 let m_main_cursor = 0;

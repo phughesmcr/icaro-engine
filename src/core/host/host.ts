@@ -201,8 +201,6 @@ let host_rawframetime = 0;
 // render time since the view last turned (clAccumulateCmd)
 let host_lookframetime = 0;
 
-// Host.c's, moved to sv_send.ts so the server needn't import this module
-
 /**
  * This clears all the memory used by both the client and server, but does
  * not reinitialize anything.

@@ -41,8 +41,6 @@ import type {
   RenderWorld,
 } from "../core/draw/render_port.ts";
 
-// canonical definitions in engine_defs.js
-
 // Plane types for axial optimization
 const PLANE_X = 0;
 const PLANE_Y = 1;

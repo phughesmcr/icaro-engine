@@ -169,12 +169,8 @@ export type RenderEntity = Entity;
 
 // GL DEFINITIONS AND STATE
 
-// glpoly_t and lightmap sizes, defined in core with the types that use them
-
 /** glquake.h */
 export const BACKFACE_EPSILON = 0.01;
-
-// POLYGON STRUCTURE (canonical definition in mod_types.js)
 
 // RENDER STATE VARIABLES
 
@@ -208,8 +204,6 @@ export const r_drawviewmodel: CvarDesc = {
   flags: URL_SAFE,
 };
 export const r_speeds: CvarDesc = { name: "r_speeds", string: "0", value: 0 };
-// r_waterwarp and cl_gun_fovscale live in render.ts (three-free), so SCR_Init
-// can register them on a host with no renderer.
 export const r_fullbright: CvarDesc = {
   name: "r_fullbright",
   string: "0",

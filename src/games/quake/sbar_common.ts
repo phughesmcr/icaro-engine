@@ -92,8 +92,6 @@ export function SCR_ModernHud(): boolean {
   return style === HUD_MODERN_CENTERAMMO || style === HUD_MODERN_SIDEAMMO;
 }
 
-// every game's HUD has this one
-
 // PICS, loaded by Sbar_Init (sbar.ts)
 
 export const sb_nums: ClientPic[][] = [

@@ -2077,9 +2077,6 @@ import {
 import { host_timing } from "../host/host_state.ts";
 import { keyState } from "../keys/key_state.ts";
 
-// cl_main.c's cvars, defined in cl_shared.ts so the client's lower modules
-// needn't import this one
-
 INPUT_RegisterPort({
   freelook,
   lookstrafe,

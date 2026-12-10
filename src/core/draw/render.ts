@@ -161,5 +161,3 @@ export const r_origin = new Float32Array(3);
 export const vpn = new Float32Array(3); // view plane normal (forward)
 export const vright = new Float32Array(3); // view right vector
 export const vup = new Float32Array(3); // view up vector
-
-// R_AddEfrags and R_RemoveEfrags implemented in gl_refrag.ts

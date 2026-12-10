@@ -28,8 +28,6 @@ import { COM_GameDirIsValid } from "../src/core/common/common.ts";
 export const BASE_PORT = 4434;
 export const MAX_ROOMS = 10;
 
-// Room config limits, in room_config.ts so the Cloudflare lobby shares them
-
 // Structured status channel: game_server.ts writes one line per status update
 // to stdout, bypassing the quiet-log filter:
 //   @@ICARO_STATUS <nonce> {"players":N,"active":true|false}
@@ -134,8 +132,6 @@ export function RoomManager_SetConfig(config: {
 }
 
 // ROOM CONFIG VALIDATION
-
-// GameOptions is in room_config.ts, which the Cloudflare lobby shares
 
 /**
  * Room_SanitizeGameOptions in room_config.ts, with teamplay's range widened

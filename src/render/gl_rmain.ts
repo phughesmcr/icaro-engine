@@ -197,16 +197,9 @@ export const gl_farclip: CvarDesc = {
   flags: URL_SAFE,
 };
 
-// plane types for fast side tests (canonical values in bspfile.ts)
-
-// max dlights; MAX_DLIGHTS and MAX_VISEDICTS are defined in engine_defs.ts
-
 // Globals from gl_rmain.c (the mutable ones, r_worldentity, r_viewleaf and the
 // rest, are fields of r_state in r_state.ts). currententity is gone: the
 // drawing functions take the entity, as in Ironwail
-
-// frustum planes, modelorg and R_CullBox live in gl_frustum.ts, which
-// gl_rsurf.ts and gl_rdebug.ts import without importing this module
 
 // Cvars
 
