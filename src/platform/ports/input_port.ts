@@ -219,6 +219,22 @@ export const K_PADDLE3 = 160;
 export const K_PADDLE4 = 161;
 /** TOUCHPAD (`Ironwail Quake/keys.h` `K_TOUCHPAD`). */
 export const K_TOUCHPAD = 162;
+/** DPAD_UP (`Ironwail Quake/keys.h` `K_DPAD_UP`). */
+export const K_DPAD_UP = 163;
+/** DPAD_DOWN (`Ironwail Quake/keys.h` `K_DPAD_DOWN`). */
+export const K_DPAD_DOWN = 164;
+/** DPAD_LEFT (`Ironwail Quake/keys.h` `K_DPAD_LEFT`). */
+export const K_DPAD_LEFT = 165;
+/** DPAD_RIGHT (`Ironwail Quake/keys.h` `K_DPAD_RIGHT`). */
+export const K_DPAD_RIGHT = 166;
+/** DPAD_UP with +altmodifier held (`Ironwail Quake/keys.h` `K_DPAD_UP_ALT`). */
+export const K_DPAD_UP_ALT = 167;
+/** DPAD_DOWN with +altmodifier held (`Ironwail Quake/keys.h` `K_DPAD_DOWN_ALT`). */
+export const K_DPAD_DOWN_ALT = 168;
+/** DPAD_LEFT with +altmodifier held (`Ironwail Quake/keys.h` `K_DPAD_LEFT_ALT`). */
+export const K_DPAD_LEFT_ALT = 169;
+/** DPAD_RIGHT with +altmodifier held (`Ironwail Quake/keys.h` `K_DPAD_RIGHT_ALT`). */
+export const K_DPAD_RIGHT_ALT = 170;
 // A pad button pressed while +altmodifier is held. The first ten follow
 // K_LTHUMB..K_RTRIGGER in order (in_web.ts GP_GameKey).
 /** LTHUMB with +altmodifier held (`Ironwail Quake/keys.h` `K_LTHUMB_ALT`). */

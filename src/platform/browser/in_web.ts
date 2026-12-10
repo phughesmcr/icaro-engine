@@ -16,6 +16,11 @@ import {
   K_CTRL,
   K_DEL,
   K_DOWNARROW,
+  K_DPAD_DOWN,
+  K_DPAD_LEFT,
+  K_DPAD_RIGHT,
+  K_DPAD_UP,
+  K_DPAD_UP_ALT,
   K_END,
   K_ENTER,
   K_ESCAPE,
@@ -724,13 +729,22 @@ function GP_GameKey(padKey: number, fallback: number): number {
   const binding = bindings[padKey];
   const bound = binding !== null && binding.length > 0;
   if (joyAltModifierPressed && binding !== "+altmodifier") {
-    const altKey = padKey >= K_MISC1 && padKey <= K_TOUCHPAD ?
-      padKey - K_MISC1 + K_MISC1_ALT :
-      padKey - K_LTHUMB + K_LTHUMB_ALT;
+    const altKey = GP_AltKey(padKey);
     const altBinding = bindings[altKey];
     if (altBinding !== null && altBinding.length > 0) return altKey;
   }
   return bound ? padKey : fallback;
+}
+
+// The key a pad button sends with +altmodifier held
+function GP_AltKey(padKey: number): number {
+  if (padKey >= K_DPAD_UP && padKey <= K_DPAD_RIGHT) {
+    return padKey - K_DPAD_UP + K_DPAD_UP_ALT;
+  }
+  if (padKey >= K_MISC1 && padKey <= K_TOUCHPAD) {
+    return padKey - K_MISC1 + K_MISC1_ALT;
+  }
+  return padKey - K_LTHUMB + K_LTHUMB_ALT;
 }
 
 // Ironwail in_sdl.c joy_altmodifier_pressed
@@ -933,11 +947,31 @@ function GP_PollButtons(): void {
     "extra",
   );
 
-  // D-pad: arrow keys
-  GP_KeyEdge(K_UPARROW, GP_ButtonDown(gp, 12), _gpPrev, "du");
-  GP_KeyEdge(K_DOWNARROW, GP_ButtonDown(gp, 13), _gpPrev, "dd");
-  GP_KeyEdge(K_LEFTARROW, GP_ButtonDown(gp, 14), _gpPrev, "dl");
-  GP_KeyEdge(K_RIGHTARROW, GP_ButtonDown(gp, 15), _gpPrev, "dr");
+  // D-pad: Ironwail's DPAD_* keys in game where bound, else the arrow keys
+  GP_KeyEdge(
+    inGame ? GP_GameKey(K_DPAD_UP, K_UPARROW) : K_UPARROW,
+    GP_ButtonDown(gp, 12),
+    _gpPrev,
+    "du",
+  );
+  GP_KeyEdge(
+    inGame ? GP_GameKey(K_DPAD_DOWN, K_DOWNARROW) : K_DOWNARROW,
+    GP_ButtonDown(gp, 13),
+    _gpPrev,
+    "dd",
+  );
+  GP_KeyEdge(
+    inGame ? GP_GameKey(K_DPAD_LEFT, K_LEFTARROW) : K_LEFTARROW,
+    GP_ButtonDown(gp, 14),
+    _gpPrev,
+    "dl",
+  );
+  GP_KeyEdge(
+    inGame ? GP_GameKey(K_DPAD_RIGHT, K_RIGHTARROW) : K_RIGHTARROW,
+    GP_ButtonDown(gp, 15),
+    _gpPrev,
+    "dr",
+  );
 }
 
 /**
