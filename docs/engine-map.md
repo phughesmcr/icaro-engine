@@ -38,11 +38,10 @@ FTE, are the section under those filters. Demo rewind is the Ironwail
 rasterizer.
 
 PF_Fixme slot #5 `setabssize` and slots #63–66 `changepitch`, `TraceToss`, and
-`WaterMove` match WinQuake `pr_cmds.c`. The Quake 2 bodies are behind
-`#ifdef QUAKE2`. `setcolor` is not an id Quake builtin. `DP_QC_STRFTIME` is an
-extension name only, in Ironwail and QuakeSpasm too; Icaro lists it and does not
-implement `PF_strftime`. `PF_checkextension` answers as Quakespasm-Spiked for
-the names whose builtins Icaro has (`pr_qcextensions`).
+`WaterMove` match WinQuake `pr_cmds.c`, whose bodies are behind `#ifdef QUAKE2`;
+Icaro's #64 is Quakespasm-Spiked's `tracetoss`. `setcolor` is not an id Quake
+builtin. `PF_checkextension` answers as Quakespasm-Spiked for the names whose
+builtins Icaro has (`pr_qcextensions`).
 
 ## Counts
 
@@ -127,7 +126,7 @@ Not-ported and partial rows share this table.
 
 | Tag | Status | Where | Gap | In src/ |
 | --- | --- | --- | --- | --- |
-| QSS and FTE | partial | pr_builtins.ts | PF_checkextension answers as QSS for the names whose builtins src/ has (D10). Mods that gate on FRIK_FILE, FTE_STRINGS, EXT_CSQC, or DP_SV_ROTATINGBMODEL still take the fallback. | Many of those builtins already exist. Rotating .avelocity push is in sv_phys.ts. As in QSS (PR_CanPushRotate), a progs that asks for DP_SV_ROTATINGBMODEL turns it on; otherwise avelocity is ignored, with one warning. The check still answers false, because world.ts doesn't clip rotated brush models. |
+| QSS and FTE | partial | pr_builtins.ts | PF_checkextension answers as QSS for the names whose builtins src/ has (D10). Mods that gate on FRIK_FILE, EXT_CSQC, or DP_SV_ROTATINGBMODEL still take the fallback. | Many of those builtins already exist. Rotating .avelocity push is in sv_phys.ts. As in QSS (PR_CanPushRotate), a progs that asks for DP_SV_ROTATINGBMODEL turns it on; otherwise avelocity is ignored, with one warning. The check still answers false, because world.ts doesn't clip rotated brush models. |
 | QSS and FTE | not ported | pr_cmds.ts | tracebox and 4-arg traceline (ignore entity, MOVE_*). PF_svtraceline extra flags are this same gap. | traceline is 3-arg. |
 | QSS and FTE | not ported | file builtins | fopen, whichpack, and search_begin. | No file-IO builtins of that set. |
 | QSS and FTE | not ported | find builtins | findfloat, findchain, findflags, findradius_list, and copyentity. | findradius still uses .chain. |
