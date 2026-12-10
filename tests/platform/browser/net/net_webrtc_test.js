@@ -299,7 +299,6 @@ Deno.test("RTC: joiner and host handshake, signal, and exchange reliable and unr
       "host got both",
     );
     assertEqual(serverSock.ackSequence, 1, "host saw the ack");
-    assertEqual(serverSock.hasAck, true, "host has an ack");
   } finally {
     await teardown();
   }

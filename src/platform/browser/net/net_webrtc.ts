@@ -1366,7 +1366,7 @@ function _RTC_OnHello(conn: RTCConnection, raw: unknown) {
   sock.driverdata = conn;
   sock.connecttime = now;
   sock.lastMessageTime = now;
-  NetChannel_InitSocketSequence(sock, true);
+  NetChannel_InitSocketSequence(sock);
   sock.maxdatagram = RTC_HOST_MAXDATAGRAM;
   conn.sock = sock;
 
@@ -1646,7 +1646,7 @@ async function _RTC_ConnectAttempt(
     }
 
     sock.address = host;
-    NetChannel_InitSocketSequence(sock, true);
+    NetChannel_InitSocketSequence(sock);
 
     conn.accepted = true;
     conn.connected = true;
@@ -1826,7 +1826,7 @@ export function RTC_QGetMessage(sock: QSocket): NetReceived {
   }
 
   for (;;) {
-    const next = seq.nextPacket(sock, true);
+    const next = seq.nextPacket(sock);
     if (next === null) break;
 
     // Never let a peer-sized payload overflow net_message (SZ_Write

@@ -131,7 +131,6 @@ const { cl, cls, cl_entities, cl_static_entities, scoreboard_t, SIGNONS } =
 const { CL_ParseServerMessage, CL_SetProtocol } = await import(
   "../../../src/core/client/cl_parse.ts"
 );
-const pred = await import("../../../src/core/client/cl_pred.ts");
 const { LERP_FINISH } = await import("../../../src/core/draw/render.ts");
 const { Fog_GetState, Fog_Update } = await import(
   "../../../src/core/draw/gl_fog.ts"
@@ -1822,7 +1821,7 @@ function replaceServerinfo(msg, protocol, flags) {
   return out;
 }
 
-Deno.test("PROTOCOL_ICARO reads svc_moveack and svc_chokecount, and numbers moves", () => {
+Deno.test("PROTOCOL_ICARO reads svc_moveack and svc_chokecount", () => {
   clientParse(
     PROTOCOL_ICARO,
     (m) => {
@@ -1835,16 +1834,8 @@ Deno.test("PROTOCOL_ICARO reads svc_moveack and svc_chokecount, and numbers move
     },
     () => {
       assertEqual(CL_GetServerSequence(), 4000, "sequence");
-      assertEqual(pred.cl_moveacks, true, "move sequences");
-      assertEqual(pred.cl_movemsec, true, "move lengths");
-      assertEqual(pred.cl_moveviewtime, true, "view times");
     },
   );
-  CL_SetProtocol(PROTOCOL_VERSION, 0);
-  assertEqual(pred.cl_moveacks, false, "no move sequences under 15");
-  assertEqual(pred.cl_movemsec, false, "no move lengths under 15");
-  assertEqual(pred.cl_moveviewtime, false, "no view times under 15");
-  CL_SetProtocol(PROTOCOL_ICARO, 0);
 });
 
 Deno.test("PROTOCOL_ICARO reads the particle messages", () => {

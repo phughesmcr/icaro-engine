@@ -37,7 +37,6 @@ export interface QSocket {
   /** the driver's own connection state (C: void *driverdata) */
   driverdata: unknown;
   ackSequence: number;
-  hasAck: boolean;
   sendSequence: number;
   receiveSequence: number;
   unreliableReceiveSequence: number;

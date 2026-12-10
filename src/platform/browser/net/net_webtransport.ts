@@ -1072,7 +1072,7 @@ async function _WT_ConnectDirect(
     }
 
     sock.address = originalHost;
-    NetChannel_InitSocketSequence(sock, true);
+    NetChannel_InitSocketSequence(sock);
 
     conn.connected = true;
     conn.sock = sock;
@@ -1453,7 +1453,7 @@ export function WT_QGetMessage(sock: QSocket): NetReceived {
   }
 
   for (;;) {
-    const next = seq.nextPacket(sock, true, _WT_ResumeAfterShift, conn);
+    const next = seq.nextPacket(sock, _WT_ResumeAfterShift, conn);
     if (next === null) break;
 
     // Never let a server-sized payload overflow net_message (SZ_Write
