@@ -395,6 +395,11 @@ function setUvs(
   uvs[u + 7] = t.t1;
 }
 
+/** A colour channel as GL takes it, clamped as ramps and deltas leave it */
+function byte(v: number): number {
+  return v <= 0 ? 0 : v >= 1 ? 255 : (v * 255) | 0;
+}
+
 /** Colours `corners` corners from float `at` as the colour at `c` of `rgba` */
 function tint(
   batch: Batch,
@@ -406,9 +411,9 @@ function tint(
   add: boolean,
   fade = 1,
 ): void {
-  let r = srgbToLinear[(rgba[c] * 255) & 255];
-  let g = srgbToLinear[(rgba[c + 1] * 255) & 255];
-  let b = srgbToLinear[(rgba[c + 2] * 255) & 255];
+  let r = srgbToLinear[byte(rgba[c])];
+  let g = srgbToLinear[byte(rgba[c + 1])];
+  let b = srgbToLinear[byte(rgba[c + 2])];
   let a = Math.max(0, Math.min(rgba[c + 3], 1));
   if (premultiply) {
     // an alpha of 0 adds

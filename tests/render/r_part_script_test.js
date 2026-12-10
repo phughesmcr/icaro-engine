@@ -50,3 +50,32 @@ Deno.test("particles move with the client's time, not with each draw", () => {
     cl.oldtime = oldtime;
   }
 });
+
+Deno.test("a colour a ramp or delta took out of range is clamped, not wrapped", () => {
+  const { time, oldtime } = cl;
+  const scene = new THREE.Scene();
+  const spawn = (count) =>
+    pscriptRunEffect(null, "test.dim", new Float32Array(3), null, count, 10);
+  try {
+    spawn(0);
+    pscriptParseParticleEffectFile(
+      "test",
+      "r_part dim\n{\ncount 1\ndie 100\nrgb 255 255 255\n}\n",
+    );
+    cl.oldtime = cl.time = 10;
+    spawn(1);
+    particles.rgba.set([-0.5, 2, 0.5, 1]);
+    R_DrawScriptParticles(scene);
+    let tint = null;
+    scene.traverse((o) => {
+      tint ??= o.geometry?.getAttribute("tint")?.array ?? null;
+    });
+    assertEqual(tint !== null, true, "drawn");
+    assertEqual(tint[0], 0, "below 0");
+    assertEqual(tint[1], 1, "above 1");
+  } finally {
+    pscriptClearParticles();
+    cl.time = time;
+    cl.oldtime = oldtime;
+  }
+});

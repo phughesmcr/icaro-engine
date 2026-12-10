@@ -5,6 +5,7 @@ import { conPrintf } from "../../core/common/common.ts";
 import { hostError } from "../../core/host/host.ts";
 import {
   msgReadByte,
+  msgReadChar,
   msgReadCoord,
   msgReadShort,
   msgReadString,
@@ -168,8 +169,28 @@ function CL_SkipCoords(count: number) {
  * none, and the caller draws id's.
  * @see Quakespasm-Spiked Quake/cl_tent.c CL_ParseTEnt
  */
-function scripted(name: string, pos: Float32Array, count = 1): boolean {
-  return pscriptRunEffect(cl.worldmodel, name, pos, null, count, cl.time);
+function scripted(
+  name: string,
+  pos: Float32Array,
+  count = 1,
+  dir: Float32Array | null = null,
+): boolean {
+  return pscriptRunEffect(cl.worldmodel, name, pos, dir, count, cl.time);
+}
+
+/**
+ * A DarkPlaces temp entity, which only a scripted effect of its name draws:
+ * `TEDP_BLOOD` runs `TE_BLOOD`
+ * @see Quakespasm-Spiked Quake/cl_tent.c CL_ParseTEnt
+ */
+function darkPlaces(
+  name: string,
+  pos: Float32Array,
+  count = 1,
+  dir: Float32Array | null = null,
+): void {
+  if (scripted(name, pos, count, dir)) return;
+  conPrintf("CL_ParseTEnt: TEDP_" + name.slice(3) + " unavailable\n");
 }
 
 export function CL_ParseTEnt(): void {
@@ -403,13 +424,23 @@ export function CL_ParseTEnt(): void {
 
     case TEDP_BLOOD:
     case TEDP_SPARK:
-      CL_SkipCoords(3);
-      for (let i = 0; i < 4; i++) msgReadByte(); // direction, count
+      CL_ReadCoords(pos);
+      for (let i = 0; i < 3; i++) _dir[i] = msgReadChar();
+      darkPlaces(
+        type === TEDP_BLOOD ? "TE_BLOOD" : "TE_SPARK",
+        pos,
+        msgReadByte(),
+        _dir,
+      );
       break;
 
     case TEDP_SMALLFLASH:
     case TEDP_PLASMABURN:
-      CL_SkipCoords(3);
+      CL_ReadCoords(pos);
+      darkPlaces(
+        type === TEDP_SMALLFLASH ? "TE_SMALLFLASH" : "TE_PLASMABURN",
+        pos,
+      );
       break;
 
     case TEDP_BLOODSHOWER:
@@ -431,8 +462,9 @@ export function CL_ParseTEnt(): void {
       break;
 
     case TEDP_FLAMEJET:
-      CL_SkipCoords(6); // origin, direction
-      msgReadByte(); // count
+      CL_ReadCoords(pos);
+      CL_ReadCoords(_dir);
+      darkPlaces("TE_FLAMEJET", pos, msgReadByte(), _dir);
       break;
 
     default:

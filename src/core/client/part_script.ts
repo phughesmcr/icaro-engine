@@ -24,6 +24,7 @@ import { createParseState } from "../common/parse_state.ts";
 import { conDPrintf, conPrintf } from "../common/con_print.ts";
 import { Cvar } from "../console/cvar_registry.ts";
 import {
+  addColourVariation,
   applyRamp,
   FTECONTENTS_EMPTY,
   FTECONTENTS_FLUID,
@@ -329,6 +330,19 @@ function parseFluids(t: ParticleType, under: boolean, args: string[]): void {
   }
 }
 
+const CHANNEL: Record<string, number> = { r: 0, g: 1, b: 2 };
+
+/** One value for all three channels, or one each, over `scale` */
+function setChannels(
+  out: Float32Array,
+  args: string[],
+  scale: number,
+): void {
+  for (let j = 0; j < 3; j++) {
+    out[j] = (Number(args[args.length > 2 ? j : 0]) || 0) / scale;
+  }
+}
+
 function parseKey(t: ParticleType, key: string, args: string[]): void {
   const n = args.length;
   const a = Number(args[0] ?? 0) || 0;
@@ -347,14 +361,63 @@ function parseKey(t: ParticleType, key: string, args: string[]): void {
       t.beam = true;
       break;
     case "rgb":
-      t.rgb.fill(a / 255);
-      if (n > 2) {
-        t.rgb[1] = b / 255;
-        t.rgb[2] = (Number(args[2]) || 0) / 255;
-      }
+      setChannels(t.rgb, args, 255);
+      break;
+    case "red":
+      t.rgb[0] = a / 255;
+      break;
+    case "green":
+      t.rgb[1] = a / 255;
+      break;
+    case "blue":
+      t.rgb[2] = a / 255;
+      break;
+    case "rgbf":
+      setChannels(t.rgb, args, 1);
+      break;
+    // C: a change set before `die` lasts no time
+    case "reddelta":
+    case "greendelta":
+    case "bluedelta":
+      t.rgbChange[CHANNEL[key[0]]] = a / 255;
+      t.rgbChangeTime ||= t.die;
+      break;
+    case "rgbdelta":
+    case "rgbdeltaf":
+      setChannels(t.rgbChange, args, key === "rgbdelta" ? 255 : 1);
+      t.rgbChangeTime ||= t.die;
+      break;
+    case "rgbdeltatime":
+      t.rgbChangeTime = a;
+      break;
+    case "redrand":
+    case "greenrand":
+    case "bluerand":
+      t.rgbRand[CHANNEL[key[0]]] = a / 255;
+      break;
+    case "rgbrand":
+    case "rgbrandf":
+      setChannels(t.rgbRand, args, key === "rgbrand" ? 255 : 1);
+      break;
+    case "rgbrandsync":
+      setChannels(t.rgbRandSync, args, 1);
+      break;
+    case "redrandsync":
+    case "greenrandsync":
+    case "bluerandsync":
+      t.rgbRandSync[CHANNEL[key[0]]] = a;
       break;
     case "alpha":
       t.alpha = a;
+      break;
+    case "alpharand":
+      t.alphaRand = a;
+      break;
+    case "alphachange": // deprecated by QSS: faded over `die`, see finishType
+      t.alphaChange = a;
+      break;
+    case "colorrand": // obsolete in QSS
+      t.colorRand = a | 0;
       break;
     case "alphadelta":
       t.alphaChange = a;
@@ -502,8 +565,10 @@ function parseKey(t: ParticleType, key: string, args: string[]): void {
         const c = Number(args[2]) || 0;
         t.velWRand[2] = (c - b) / 2;
         t.velBias[2] = b + t.velWRand[2];
-      } else if (n > 1) {
-        t.velWRand[2] = b;
+      } else {
+        // one value spreads z by it too
+        t.velWRand[2] = n > 1 ? b : a;
+        t.velBias[2] = 0;
       }
       break;
     case "friction":
@@ -1196,16 +1261,17 @@ function spawnOne(
     sy *= r;
     sz *= r;
   }
-  const orgAdd = t.orgAdd + Math.random() * t.randomOrgAdd +
-    sz * t.areaSpreadVert;
+  const orgAdd = t.orgAdd + Math.random() * t.randomOrgAdd;
+  // up the effect's axis, which for a trail is the world's z, not its path
+  const z = sz * t.areaSpreadVert;
   const velAdd = (t.velAdd + Math.random() * t.randomVelAdd) * velScale;
   const x = sx * t.areaSpread, y = sy * t.areaSpread;
   const vx = sx * t.spawnVel, vy = sy * t.spawnVel;
   const vz = sz * t.spawnVelVert;
 
-  p.org[o] = org[0] + rx * x + ux * y + fx * orgAdd;
-  p.org[o + 1] = org[1] + ry * x + uy * y + fy * orgAdd;
-  p.org[o + 2] = org[2] + rz * x + uz * y + fz * orgAdd;
+  p.org[o] = org[0] + rx * x + ux * y + ax * z + fx * orgAdd;
+  p.org[o + 1] = org[1] + ry * x + uy * y + ay * z + fy * orgAdd;
+  p.org[o + 2] = org[2] + rz * x + uz * y + az * z + fz * orgAdd;
   p.vel[o] = rx * vx + ux * vy + ax * vz + fx * velAdd;
   p.vel[o + 1] = ry * vx + uy * vy + ay * vz + fy * velAdd;
   p.vel[o + 2] = rz * vx + uz * vy + az * vz + fz * velAdd;
@@ -1251,11 +1317,9 @@ function spawnOne(
     p.rgba[c + 1] = ((rgb >>> 8) & 255) / 255;
     p.rgba[c + 2] = ((rgb >>> 16) & 255) / 255;
   } else {
-    const shade = Math.random();
-    p.rgba[c] = t.rgb[0] + shade * t.rgbRand[0];
-    p.rgba[c + 1] = t.rgb[1] + shade * t.rgbRand[1];
-    p.rgba[c + 2] = t.rgb[2] + shade * t.rgbRand[2];
+    p.rgba.set(t.rgb, c);
   }
+  addColourVariation(t, age, p.rgba, c);
 }
 
 function spawn(
@@ -1883,6 +1947,12 @@ export function pscriptUpdateParticles(
     if (t.rampMode !== "none" && t.die > 0) {
       applyRamp(t, p.die[n] - time, frametime, p.rgba, n * 4, p.scale, n);
     } else {
+      // `time` is short of the particle's birth plus `rgbChangeTime`
+      if (time < p.die[n] - t.die + t.rgbChangeTime) {
+        p.rgba[n * 4] += t.rgbChange[0] * frametime;
+        p.rgba[n * 4 + 1] += t.rgbChange[1] * frametime;
+        p.rgba[n * 4 + 2] += t.rgbChange[2] * frametime;
+      }
       p.rgba[n * 4 + 3] += t.alphaChange * frametime;
       p.scale[n] += t.scaleDelta * frametime;
     }
