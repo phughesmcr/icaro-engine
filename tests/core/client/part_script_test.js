@@ -5,7 +5,9 @@ import {
   PScript_ClearParticles,
   PScript_Emit,
   PScript_FindParticleType,
+  PScript_ModelEffects,
   PScript_ParseParticleEffectFile,
+  PScript_ReplacesModel,
   PScript_RunEffect,
   PScript_RunParticle,
   PScript_RunParticleWeather,
@@ -371,6 +373,47 @@ Deno.test("a particle follows its type's ramp over its life", () => {
     assertEqual(add.scale, 6, "scale grows");
 
     assertEqual(aged("bare", 0.5).scale, 3, "a mode without a ramp is none");
+  } finally {
+    r_particledesc.string = saved;
+    PScript_ClearParticles();
+  }
+});
+
+const ASSIGNED = `r_part flame
+{
+  count 100
+  die 1
+  scale 1
+  veladd 100
+}
+r_effect progs/flame.mdl FLAME replace
+r_effect progs/lamp.mdl flame forwards
+r_effect progs/missing.mdl nothing replace
+r_trail progs/flame.mdl flame
+r_effect progs/player.mdl flame replace`;
+
+Deno.test("r_effect and r_trail give models their effects", () => {
+  const saved = r_particledesc.string;
+  try {
+    PScript_ClearParticles();
+    r_particledesc.string = "classic";
+    rain(null, 1);
+    PScript_ParseParticleEffectFile("test", ASSIGNED);
+
+    const flame = PScript_ModelEffects("progs/flame.mdl");
+    assertEqual(flame?.emit, "flame", "emit");
+    assertEqual(flame?.trail, "flame", "trail");
+    assertEqual(flame?.forwards, false, "downwards unless asked");
+    assertEqual(PScript_ModelEffects("progs/lamp.mdl")?.forwards, true, "lamp");
+    assertEqual(PScript_ModelEffects("progs/player.mdl"), undefined, "refused");
+
+    assert(PScript_ReplacesModel("progs/flame.mdl", 0), "replaced");
+    assert(!PScript_ReplacesModel("progs/flame.mdl", 3), "own effect first");
+    assert(!PScript_ReplacesModel("progs/lamp.mdl", 0), "not asked");
+    assert(!PScript_ReplacesModel("progs/missing.mdl", 0), "no such effect");
+
+    PScript_ClearParticles();
+    assertEqual(PScript_ModelEffects("progs/flame.mdl"), undefined, "cleared");
   } finally {
     r_particledesc.string = saved;
     PScript_ClearParticles();

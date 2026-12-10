@@ -1,6 +1,7 @@
 // Origin: WinQuake/gl_refrag.c; WinQuake/gl_rmisc.c; QuakeSpasm Quake/gl_refrag.c
 // entity fragment functions
 
+import { PScript_ReplacesModel } from "../client/part_script.ts";
 import { CONTENTS_SOLID } from "../model/bspfile.ts";
 import { Efrag, type Entity, ENTSCALE_DECODE } from "../common/engine_defs.ts";
 import type {
@@ -304,8 +305,12 @@ export function R_StoreEfrags(
       clmodel != null && pent.visframe !== r_framecount &&
       cl_numvisedicts < MAX_VISEDICTS
     ) {
-      cl_visedicts[cl_numvisedicts] = pent;
-      cl_numvisedicts++;
+      // QSS: a model its r_effect replaces is only its particles
+      // (CL_EmitStatics goes by visframe)
+      if (!PScript_ReplacesModel(clmodel.name, pent.emiteffectnum)) {
+        cl_visedicts[cl_numvisedicts] = pent;
+        cl_numvisedicts++;
+      }
 
       // Mark that we've recorded this entity for this frame
       pent.visframe = r_framecount;
