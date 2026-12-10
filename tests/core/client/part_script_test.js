@@ -303,6 +303,39 @@ Deno.test("underwater and notunderwater look for the contents they name", () => 
   );
 });
 
+Deno.test("randomvel with one value spreads up and down by it too", () => {
+  withEffects(
+    "r_part one\n{\n  randomvel 50\n}\nr_part two\n{\n  randomvel 50 20\n}\n",
+    () => {
+      const spread = (name) => {
+        const t = pscriptFindParticleType(name);
+        return [t.velWRand.join(), t.velBias.join()];
+      };
+      assertEqual(spread("one").join(";"), "50,50,50;0,0,0");
+      assertEqual(spread("two").join(";"), "50,50,20;0,0,0");
+    },
+  );
+});
+
+Deno.test("areaspreadvert spreads a level trail up and down, not along it", () => {
+  withEffects(
+    "r_part column\n{\n  step 1\n  die 1\n  areaspread 0\n  areaspreadvert 100\n}\n",
+    (world) => {
+      particles.count = 0;
+      const from = new Float32Array([0, 0, 200]);
+      const to = new Float32Array([32, 0, 200]);
+      pscriptTrail(world, "column", 1, from, to, 0.1, 1);
+      let high = 0;
+      for (let n = 0; n < particles.count; n++) {
+        high = Math.max(high, Math.abs(particles.org[n * 3 + 2] - 200));
+        const x = particles.org[n * 3];
+        assert(x >= 0 && x <= 32, `along the trail, ${x}`);
+      }
+      assert(high > 10, `up and down, ${high}`);
+    },
+  );
+});
+
 Deno.test("inwater starts the effect from the type it names, in a liquid", () => {
   const spark = (name, line = "") =>
     `r_part ${name}\n{\n  step 8\n  die 1\n  ${line}\n}\n`;

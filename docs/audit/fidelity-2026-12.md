@@ -858,6 +858,9 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
   spawn (and effectinfo's `underwater`).
 - **Part 21 (#944):** `underwater` and the contents named after it or `notunderwater`, sky
   counting as a fluid. Both are checked only at the spawn, as QSS does.
+- **Part 22:** one-value `randomvel` spreads z too; `areaspreadvert` on trails is the
+  world's z; colour out of range is clamped; `TEDP_BLOOD`, `SPARK`, `SMALLFLASH`,
+  `FLAMEJET` and `PLASMABURN` run their `TE_` effects.
 
 #### N16. Rain and snow (`DP_TE_PARTICLERAIN`, `DP_TE_PARTICLESNOW`) **Fixed (#878, #892)**
 

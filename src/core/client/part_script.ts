@@ -502,8 +502,10 @@ function parseKey(t: ParticleType, key: string, args: string[]): void {
         const c = Number(args[2]) || 0;
         t.velWRand[2] = (c - b) / 2;
         t.velBias[2] = b + t.velWRand[2];
-      } else if (n > 1) {
-        t.velWRand[2] = b;
+      } else {
+        // one value spreads z by it too
+        t.velWRand[2] = n > 1 ? b : a;
+        t.velBias[2] = 0;
       }
       break;
     case "friction":
@@ -1196,16 +1198,17 @@ function spawnOne(
     sy *= r;
     sz *= r;
   }
-  const orgAdd = t.orgAdd + Math.random() * t.randomOrgAdd +
-    sz * t.areaSpreadVert;
+  const orgAdd = t.orgAdd + Math.random() * t.randomOrgAdd;
+  // up the effect's axis, which for a trail is the world's z, not its path
+  const z = sz * t.areaSpreadVert;
   const velAdd = (t.velAdd + Math.random() * t.randomVelAdd) * velScale;
   const x = sx * t.areaSpread, y = sy * t.areaSpread;
   const vx = sx * t.spawnVel, vy = sy * t.spawnVel;
   const vz = sz * t.spawnVelVert;
 
-  p.org[o] = org[0] + rx * x + ux * y + fx * orgAdd;
-  p.org[o + 1] = org[1] + ry * x + uy * y + fy * orgAdd;
-  p.org[o + 2] = org[2] + rz * x + uz * y + fz * orgAdd;
+  p.org[o] = org[0] + rx * x + ux * y + ax * z + fx * orgAdd;
+  p.org[o + 1] = org[1] + ry * x + uy * y + ay * z + fy * orgAdd;
+  p.org[o + 2] = org[2] + rz * x + uz * y + az * z + fz * orgAdd;
   p.vel[o] = rx * vx + ux * vy + ax * vz + fx * velAdd;
   p.vel[o + 1] = ry * vx + uy * vy + ay * vz + fy * velAdd;
   p.vel[o + 2] = rz * vx + uz * vy + az * vz + fz * velAdd;
