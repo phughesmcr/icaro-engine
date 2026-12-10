@@ -99,7 +99,7 @@ regressions.
 
 ## Content-breaking
 
-### B2. Nehahra's `U_TRANS` is not read on protocol 15
+### B2. Nehahra's `U_TRANS` is not read on protocol 15 **Fixed (#817)**
 
 - **Where:** Client. `src/core/client/cl_parse.ts` `CL_ParseUpdate`.
   Reference: `QuakeSpasm Quake/cl_parse.c` and Ironwail `CL_ParseUpdate`

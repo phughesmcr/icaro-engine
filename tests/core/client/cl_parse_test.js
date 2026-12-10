@@ -356,6 +356,9 @@ const { svc_lightstyle } = await import(
 );
 
 const { MSG_WriteShort } = common;
+const { ENTALPHA_ENCODE } = await import(
+  "../../../src/core/common/engine_defs.ts"
+);
 
 function expectHostError(fn, prefix) {
   let thrown = null;
@@ -450,6 +453,29 @@ function withServerBytes(protocol, bytes, fn) {
     cl.viewentity = saved.viewentity;
   }
 }
+
+Deno.test("protocol 15 reads Nehahra's U_TRANS floats as the entity's alpha", () => {
+  const signon = cls.signon;
+  const floats = (
+    ...values
+  ) => [...new Uint8Array(Float32Array.from(values).buffer)];
+  const num = 3;
+  try {
+    cls.signon = 0;
+    // U_SIGNAL | U_MOREBITS, then U_TRANS's high byte; the lightstyle after
+    // each update parses only if every float was read
+    const update = (...values) => [0x81, 0x80, num, ...floats(...values)];
+    const style = [svc_lightstyle, 1, "z".charCodeAt(0), 0];
+    for (const values of [[1, 0.5], [2, 0.5, 1]]) {
+      withServerBytes(15, [...update(...values), ...style], () => {
+        CL_ParseServerMessage();
+        assertEqual(CL_EntityNum(num).alpha, ENTALPHA_ENCODE(0.5), "alpha");
+      });
+    }
+  } finally {
+    cls.signon = signon;
+  }
+});
 
 Deno.test("a message that ends where an index goes is a Host_Error", () => {
   const colormap = "CL_ParseUpdate: colormap -1";
