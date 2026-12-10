@@ -7,11 +7,15 @@ import {
   PScript_FindParticleType,
   PScript_ParseParticleEffectFile,
   PScript_RunEffect,
+  PScript_RunParticle,
   PScript_RunParticleWeather,
   PScript_Trail,
   PScript_UpdateParticles,
   r_particledesc,
 } from "../../../src/core/client/part_script.ts";
+import { cl_visedicts } from "../../../src/core/client/client.ts";
+import { cl_state } from "../../../src/core/client/cl_state.ts";
+import { mod_brush } from "../../../src/core/model/mod_types.ts";
 import {
   CONTENTS_EMPTY,
   CONTENTS_SOLID,
@@ -243,6 +247,58 @@ Deno.test("an emitter's count is per second, however short the frames", () => {
     assertEqual(particles.count, 10, "5 a second over 2 seconds");
     emit(1, 0);
     assertEqual(particles.count, 10, "paused");
+  } finally {
+    r_particledesc.string = saved;
+    PScript_ClearParticles();
+  }
+});
+
+Deno.test("rain splashes on a brush entity above the floor", () => {
+  const world = floorWorld();
+  const plat = floorWorld(); // solid below its origin, within its bounds
+  plat.type = mod_brush;
+  plat.mins = new Float32Array([-32, -32, -4]);
+  plat.maxs = new Float32Array([32, 32, 0]);
+  const saved = cl_state.cl_numvisedicts;
+  try {
+    cl_visedicts[0] = { model: plat, origin: new Float32Array([0, 0, 50]) };
+    cl_state.cl_numvisedicts = 1;
+    withConfig(world, () => {
+      rain(world, 1, { z: 70 });
+      PScript_UpdateParticles(world, 0.075, 1.075);
+      assertEqual(particles.type[0]?.name, "rainsplash", "splashed");
+      assertNear(particles.org[2], 50, 0.1, "on the entity");
+    });
+  } finally {
+    cl_state.cl_numvisedicts = saved;
+    cl_visedicts[0] = null;
+  }
+});
+
+Deno.test("svc_particle takes the loaded pe_ effects, by colour then count", () => {
+  const saved = r_particledesc.string;
+  try {
+    PScript_ClearParticles();
+    r_particledesc.string = "classic";
+    const org = new Float32Array(3);
+    const up = new Float32Array([0, 0, 1]);
+    const run = (colour, count) => {
+      particles.count = 0;
+      const taken = PScript_RunParticle(null, org, up, colour, count, 1);
+      return taken ? particles.type[0]?.name : "id's";
+    };
+    assertEqual(run(73, 20), "id's", "no config");
+    PScript_ParseParticleEffectFile(
+      "test",
+      ["pe_73", "pe_default", "pe_size2", "pe_size3"].map((name) =>
+        `r_part ${name}\n{\n count 1\n die 5\n}\n`
+      ).join(""),
+    );
+    assertEqual(run(73, 200), "pe_73", "the colour's own");
+    assertEqual(run(40, 20), "pe_default");
+    assertEqual(run(40, 21), "pe_size2");
+    assertEqual(run(40, 131), "pe_size3");
+    assertEqual(particles.count, 131, "all of them");
   } finally {
     r_particledesc.string = saved;
     PScript_ClearParticles();

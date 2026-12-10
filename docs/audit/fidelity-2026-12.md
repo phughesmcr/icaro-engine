@@ -766,7 +766,7 @@ than 16 slots. Inferred rare; FTE not checked.
 
 Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 
-#### N15. Point particles and scripted effects
+#### N15. Point particles and scripted effects **Partly fixed (#878, #884, #886, #887, #889, #892, #893)**: ramps, beams, decals and sky-surface rain are not drawn
 
 - **Area:** QuakeC, Client and Renderer. **Kind:** extension. Merges the
   QuakeC (`FTE_SV_POINTPARTICLES`, `DP_ENT_TRAILEFFECTNUM`) and renderer
@@ -812,8 +812,9 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
   `emiteffect` map keys, and `checkextension` for `DP_ENT_TRAILEFFECTNUM`,
   `FTE_PART_NAMESPACES`, `FTE_PART_NAMESPACE_EFFECTINFO` and
   `FTE_SV_POINTPARTICLES`. As in QSS, an entity without a model emits nothing.
-  Open: `svc_particle` through a config's `pe_*` effects, and further `r_part`
-  keys.
+- **Part 7 (#893):** `svc_particle` drawn by a config's `pe_*` effects, and particles
+  clip against brush entities. Not ported: ramps, beams, decals and stains,
+  rain from sky surfaces and `r_effect`/`r_trail` model assignments.
 
 #### N16. Rain and snow (`DP_TE_PARTICLERAIN`, `DP_TE_PARTICLESNOW`) **Fixed (#878, #892)**
 
