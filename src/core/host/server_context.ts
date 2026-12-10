@@ -62,6 +62,11 @@ export interface ServerContext {
    * writes (pr_edict.ts ED_LoadFromFile)
    */
   SV_ReserveSignonSpace(numbytes: number): void;
+  /**
+   * Spawns an entity the progs has no spawn function for, if the engine can
+   * (pr_edict.ts ED_LoadFromFile). False leaves it to be freed.
+   */
+  PF_SpawnFallback(ent: edict_t, classname: string): boolean;
   /** pr_cmds.c: the changeyaw builtin, which sv_move.c calls directly */
   PF_changeyaw(): void;
 }
@@ -88,6 +93,7 @@ export const server_context: ServerContext = {
   SV_DropClient: () => _notRegistered("SV_DropClient"),
   SV_UnlinkEdict: () => {},
   SV_ReserveSignonSpace: () => {},
+  PF_SpawnFallback: () => false,
   PF_changeyaw: () => _notRegistered("PF_changeyaw"),
 };
 
