@@ -43,6 +43,7 @@ import {
   PS_BSP,
 } from "../common/protocol_defs.ts";
 import { localServer } from "../host/local_server.ts";
+import { sv } from "../server/server.ts";
 import { isXRActive, XR_GetAimAngles } from "../../platform/vid_state.ts";
 import { host_timing } from "../host/host_state.ts";
 import { clState } from "./cl_state.ts";
@@ -1886,6 +1887,17 @@ function clDropView() {
 }
 
 /**
+ * Web-only: whether the client is in step with its own server, which is then
+ * not predicted: single player's, or any server in this thread. A room hosted
+ * in a server Worker ticks on the Worker's own clock, so its host predicts and
+ * interpolates as a joiner does (docs/design/server-worker.md, Timing).
+ */
+export function clServerInStep(): boolean {
+  const server = localServer();
+  return server.active && (sv.active || server.maxClients === 1);
+}
+
+/**
  * Main prediction function - called each frame to predict local player position
  * @see QW/client/cl_pred.c CL_PredictMove
  */
@@ -1933,7 +1945,7 @@ export function clPredictMove(): void {
   // gets no user control on the NQ server (svClientThink returns early)
   // and the QC tosses the body, so use the server position then too.
   if (
-    cl_nopred.value !== 0 || localServer().active ||
+    cl_nopred.value !== 0 || clServerInStep() ||
     (nq && cl.stats[STAT_HEALTH] <= 0)
   ) {
     vectorCopy(from.playerstate.velocity, clSimvel);

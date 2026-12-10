@@ -2,7 +2,8 @@
 
 Design notes, 2026-12-10, against `dev` at `ed534fa` (the #796 merge). Status:
 approved by the maintainer on 2026-12-10, with option (a) for single-player
-timing and a host client that lerps without prediction (see Timing). Built:
+timing and a host client that lerps without prediction (see Timing; changed the
+same day to one that predicts, **Done (#941)**). Built:
 the seams (**Done (#799)**), the port driver (**Done (#800)**), the engine
 hooks the Worker needs (**Done (#825)**) and single player in the Worker, off
 by default (**Done (#883)**), the seams rooms need (**Done (#891)**) and
@@ -173,13 +174,15 @@ Surveyed on `ed534fa`; each line is what the site becomes in Worker mode.
   (PR 3 adds the Worker's). In Worker mode the page's client therefore lerps
   between ticks, as isolation already does, so replies that land 0 or 2 to a
   frame don't judder.
-- **"Server in this tab" reads** read `localServer()`: no prediction
-  (`cl_pred.ts`, `view.ts`'s `vUsePrediction`, `cl_main.ts`'s
-  `clPredictMove` call), no render-time lerp buffer, no reconnect, no
+- **"Server in this tab" reads** read `localServer()`: no reconnect, no
   keepalive (`cl_parse.ts`), the menus' save gating, Continue, quit and new
   game confirms, `menu_gameoptions.ts`, `menu_advanced.ts`, `in_web.ts`'s
   auto-Escape and `touch.ts`'s bar (`input_port.server`), and
   `net_rtclobby.ts`'s room polling (`net_port.getServer()`).
+- **"Server in step with the client" reads** read `clServerInStep()`
+  (`cl_pred.ts`): a server in this thread, or single player's. Then there is
+  no prediction (`clPredictMove`, `view.ts`'s `vUsePrediction`) and no
+  render-time lerp buffer. A room's host in Worker mode has both.
 - **Trust**: `cl_parse.ts:2067` trusts the local server's `stufftext`
   (`sv.active` and `Loop_IsClientSocket`). The Worker's connection is driver 0,
   so a mod's `stuffcmd` in single player stays trusted, as now.
@@ -283,8 +286,11 @@ both use it; at `host_maxfps` 72 or below, which turns the interval off, a
 tick is `1/host_maxfps`, as the page's server frames are), so a hidden or stalled host tab no longer stops the room. The Worker
 starts the clock when a frame leaves `maxplayers` above 1 and stops it when
 one leaves it at 1; meanwhile the page's `tick`s run no server frame. The
-host's own client lerps as a listen host with `host_netinterval` does,
-without prediction: its round trip is a `postMessage`.
+host's own client predicts and interpolates as a joiner does (QW pmove,
+`cl_pred.ts`; decided 2026-12-10): lerping between two snapshots left its view
+uneven, since the Worker's clock beats against the display's frames. The
+server's NetQuake physics stays authoritative. With `?serverworker=0` the host
+is as before.
 
 `host_hidden.ts` keeps its ticker while a room is hosted: it now runs only
 the page's frames, which the host's own client still needs, since a reliable
@@ -392,8 +398,10 @@ In desktop Chromium, with LibreQuake and a local lobby (2026-12-10):
   3 s, or for 8 s while loading a map (`map`, `changelevel`, `restart`), a
   page busy for 10 s and a tab hidden for 20 s.
 - The host's own view: single player moves as evenly as with
-  `?serverworker=0`. A room host's does not: noclipping on a 60 Hz display,
-  22% of frames barely moved the view (12% on the page).
+  `?serverworker=0`. A room host's did not while it lerped: noclipping on a
+  60 Hz display, 22% of frames barely moved the view (12% on the page). With
+  prediction, 11%. Walking, noclip, fly, death, `changelevel` and hitting a
+  moving joiner behaved.
 - `tools/browser/perf.js`, single player: with the production bundle and the
   low-end profile (spin path, four runs a side), frame times and load time
   are no worse than with `?serverworker=0`, and the page's heap is about
@@ -410,13 +418,11 @@ hidden host outside Chromium.
 Decided 2026-12-10: the page watches for a hung Worker and treats it as a
 crash, with no restart (Failure, above).
 
+Decided 2026-12-10: a room's host predicts its own movement as a joiner does
+(Timing, above), for the uneven view that lerping gave.
+
 ## Not decided here
 
-- The room host's uneven view. The Worker's 72 Hz clock beats against the
-  display's frames, and the host lerps two snapshots without prediction.
-  Either pace a room's ticks from the host's frames while its tab is visible
-  (keeping the Worker's clock for when it isn't), let the host predict as a
-  joiner does, delay its lerp over more snapshots, or accept it.
 - An agent API that steps a Worker server (async `step`), so lockstep and
   `truth` work in Worker mode.
 - Memory on low-end phones with two engine copies [unmeasured].

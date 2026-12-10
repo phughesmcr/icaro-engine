@@ -103,7 +103,7 @@ about a quarter with it off.
 host keep NetQuake's `CL_LerpPoint` between the last two messages. With
 `cl_predict_players` 1 other players are extrapolated half their age instead, as `QW/client/cl_ents.c` `CL_LinkPlayers` does
 (`CL_SetUpPlayerPrediction`, `cl_pred.ts`). Weapons, projectiles and the view
-model aren't predicted, as in QW. Prediction is off on a listen host and for
+model aren't predicted, as in QW. Prediction is off on a listen host whose server runs in its own thread and for
 dead players. There is no error smoothing and no error counter. Debug cvars:
 `cl_nopred`, `pushlatency`, `cl_nolerp`, `cl_interp_ratio`.
 

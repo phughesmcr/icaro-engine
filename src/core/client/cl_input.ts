@@ -675,7 +675,7 @@ export function clSendMove(cmd: Usercmd): void {
   // the time the frame on screen drew the other players at
   // (clSendCmd runs before this frame's clLerpUpdate), which the server
   // rewinds this move's shots to (sv_antilag.ts); -1 when they weren't
-  // drawn at one (a listen host, demos, cl_nolerp)
+  // drawn at one (a server in step with us, demos, cl_nolerp)
   const viewtime = clLerpFromSequence() >= 0 ? clLerpTime() : -1;
   const cmdSequence = clStoreCommand(
     _sendmovePredCmd,
