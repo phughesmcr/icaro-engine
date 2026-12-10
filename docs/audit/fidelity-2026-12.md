@@ -812,7 +812,7 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
   `emiteffect` map keys, and `checkextension` for `DP_ENT_TRAILEFFECTNUM`,
   `FTE_PART_NAMESPACES`, `FTE_PART_NAMESPACE_EFFECTINFO` and
   `FTE_SV_POINTPARTICLES`. As in QSS, an entity without a model emits nothing.
-- **Part 7:** `svc_particle` drawn by a config's `pe_*` effects, and particles
+- **Part 7 (#893):** `svc_particle` drawn by a config's `pe_*` effects, and particles
   clip against brush entities. Not ported: ramps, beams, decals and stains,
   rain from sky surfaces and `r_effect`/`r_trail` model assignments.
 
