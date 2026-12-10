@@ -191,10 +191,12 @@ Surveyed on `ed534fa`; each line is what the site becomes in Worker mode.
 - **Failure**: a `map` or `load` that fails in the Worker (no such map, a
   fetch that rejects) says so in a control message, and the page drops the
   `connect` it queued and leaves the loading plaque, as a failed `connect`
-  does. (A closed connection only reads nothing, as loopback's does.) A Worker that crashes (`error`, or no answer to
-  `init` within 10 s) drops the page's client with a console message and the
-  next `map` starts a fresh one; a Worker that never loads falls back to
-  in-thread for the session.
+  does. (A closed connection only reads nothing, as loopback's does.) A Worker
+  that can't start (an error, or no answer to `init` within 10 s) leaves the
+  server on the page's thread for that load. One that fails after starting
+  (`error`, or `failed`) disconnects the page's client and closes the room,
+  with a console message; the server then needs a page reload. A Worker that
+  hangs without an error is not detected.
 - **`SV_SpawnServer`'s direct `reconnect`** of the local client and
   `Host_ClearMemory`'s client half don't run in the Worker (no `ClientHost`);
   the page gets `reconnect` by `stufftext` and clears its models on the new
@@ -370,8 +372,37 @@ connections stay on the page (`net_rtclobby.ts`, `net_webrtc.ts`). Two steps:
    `browser-hosted-rooms.md`, `architecture-plan.md`).
 6. **Later**: transferred data channels.
 
+## Checked at the default
+
+In desktop Chromium, with LibreQuake and a local lobby (2026-12-10):
+
+- Hosting from Online, Start Game, with a second tab joining: works. So does
+  `?listen=4`.
+- A host tab that is truly hidden for 6 minutes (driven over raw CDP, since
+  Playwright keeps every page visible): the joiner's clock keeps real time,
+  chat arrives, a late joiner gets in, and the host recovers.
+- An error thrown in the Worker with a joiner connected: the host says that
+  the server needs a reload, and the joiner's connection closes.
+- A Worker stuck in a loop: host and joiner freeze with no message.
+- The host's own view: single player moves as evenly as with
+  `?serverworker=0`. A room host's does not: noclipping on a 60 Hz display,
+  22% of frames barely moved the view (12% on the page).
+- `tools/browser/perf.js`, single player: with the production bundle and the
+  low-end profile (spin path, four runs a side), frame times and load time
+  are no worse than with `?serverworker=0`, and the page's heap is about
+  4 MB smaller. It runs no rooms and doesn't count the Worker's memory.
+
+Not checked: Safari, Firefox, real phones (so `perf.js`'s Android mode has not
+run), and a hidden host outside Chromium.
+
 ## Not decided here
 
+- The room host's uneven view. The Worker's 72 Hz clock beats against the
+  display's frames, and the host lerps two snapshots without prediction.
+  Either pace a room's ticks from the host's frames while its tab is visible
+  (keeping the Worker's clock for when it isn't), let the host predict as a
+  joiner does, delay its lerp over more snapshots, or accept it.
+- Whether the page should watch for a hung Worker, and what it does then.
 - An agent API that steps a Worker server (async `step`), so lockstep and
   `truth` work in Worker mode.
 - Memory on low-end phones with two engine copies [unmeasured].
