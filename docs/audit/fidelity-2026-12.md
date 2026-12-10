@@ -758,7 +758,8 @@ relative to `Quake/` and FTE paths to `engine/`.
 Not ranked by its reader: `MAX_SCOREBOARD` is 16 in `src/`
 (`engine_defs.ts`), as in Ironwail, and 255 in QSS (`Quake/quakedef.h`), so
 `CL_ParseServerInfo`'s "Bad maxclients" stops a QSS demo recorded with more
-than 16 slots. Inferred rare; FTE not checked.
+than 16 slots. Inferred rare; FTE not checked. **Fixed (#913)**: the client reads 255 slots; the
+server still hosts 16.
 
 ### Visible
 
@@ -766,7 +767,7 @@ than 16 slots. Inferred rare; FTE not checked.
 
 Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 
-#### N15. Point particles and scripted effects **Partly fixed (#878, #884, #886, #887, #889, #892, #893, #909)**: beams, decals and sky-surface rain are not drawn
+#### N15. Point particles and scripted effects **Partly fixed (#878, #884, #886, #887, #889, #892, #893, #909, #912, #BEAMS)**: decals and sky-surface rain are not drawn
 
 - **Area:** QuakeC, Client and Renderer. **Kind:** extension. Merges the
   QuakeC (`FTE_SV_POINTPARTICLES`, `DP_ENT_TRAILEFFECTNUM`) and renderer
@@ -815,6 +816,15 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 - **Part 7 (#893):** `svc_particle` drawn by a config's `pe_*` effects, and particles
   clip against brush entities. Not ported: ramps, beams, decals and stains,
   rain from sky surfaces and `r_effect`/`r_trail` model assignments.
+- **Part 8 (#909):** particle ramps (`rampmode`, `ramp`, `rampindex`,
+  `rampindexlist`) and `scaledelta`.
+- **Part 9 (#912):** `r_effect` and `r_trail` in a particle config give models
+  effects, an emit that can replace the model among them.
+- **Part 10 (#BEAMS):** beams (`type beam`, effectinfo's `type`/`orientation
+  beam` and `r_part_beams`), for point effects and trails. As QSS draws them,
+  a textured one's s runs across the whole atlas and its colour isn't
+  multiplied by its alpha, so an effectinfo beam is no longer additive where
+  the atlas is opaque.
 
 #### N16. Rain and snow (`DP_TE_PARTICLERAIN`, `DP_TE_PARTICLESNOW`) **Fixed (#878, #892)**
 

@@ -5,6 +5,7 @@ import {
   PScript_ClearParticles,
   PScript_Emit,
   PScript_FindParticleType,
+  PScript_ModelEffects,
   PScript_ParseParticleEffectFile,
   PScript_RunEffect,
   PScript_RunParticle,
@@ -479,4 +480,43 @@ Deno.test("an effect's beam runs through its particles, unless r_part_beams is 0
     PScript_RunEffect(world, "test.spoke", org, null, 1, 1);
     assertEqual(particles.count, 4);
   });
+});
+
+const ASSIGNED = `r_part flame
+{
+  count 100
+  die 1
+  scale 1
+  veladd 100
+}
+r_effect progs/flame.mdl FLAME replace
+r_effect progs/lamp.mdl flame forwards
+r_effect progs/missing.mdl nothing replace
+r_trail progs/flame.mdl flame
+r_effect progs/player.mdl flame replace`;
+
+Deno.test("r_effect and r_trail give models their effects", () => {
+  const saved = r_particledesc.string;
+  try {
+    PScript_ClearParticles();
+    r_particledesc.string = "classic";
+    rain(null, 1);
+    PScript_ParseParticleEffectFile("test", ASSIGNED);
+
+    const flame = PScript_ModelEffects("progs/flame.mdl");
+    assertEqual(flame?.emit, "flame", "emit");
+    assertEqual(flame?.trail, "flame", "trail");
+    assertEqual(flame?.forwards, false, "downwards unless asked");
+    assertEqual(PScript_ModelEffects("progs/lamp.mdl")?.forwards, true, "lamp");
+    assertEqual(PScript_ModelEffects("progs/player.mdl"), undefined, "refused");
+
+    assertEqual(flame?.replace, true, "replace");
+    assertEqual(PScript_ModelEffects("progs/lamp.mdl")?.replace, false, "lamp");
+
+    PScript_ClearParticles();
+    assertEqual(PScript_ModelEffects("progs/flame.mdl"), undefined, "cleared");
+  } finally {
+    r_particledesc.string = saved;
+    PScript_ClearParticles();
+  }
 });

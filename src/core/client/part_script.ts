@@ -6,9 +6,10 @@
  * (render/r_part_script.ts).
  *
  * A part of QSS's r_part_fte.c: the keys that falling and splashing particles
- * use, ramps and beams. Not ported: the trails particles emit themselves,
- * clipped decals, sounds, emitters (rain from sky surfaces among them) and
- * `+name` chains in `r_part` configs.
+ * use, ramps, beams, and the `r_effect`/`r_trail` lines that give models
+ * effects. Not ported: the trails particles emit themselves, clipped decals,
+ * sounds, emitters (rain from sky surfaces among them) and `+name` chains in
+ * `r_part` configs.
  * Unknown keys are ignored.
  */
 
@@ -19,7 +20,7 @@ import {
 } from "../pak/pak.ts";
 import { comParse } from "../common/common.ts";
 import { createParseState } from "../common/parse_state.ts";
-import { conDPrintf } from "../common/con_print.ts";
+import { conDPrintf, conPrintf } from "../common/con_print.ts";
 import { Cvar } from "../console/cvar.ts";
 import { ParticleType, RAMP_STRIDE } from "./part_type.ts";
 import {
@@ -71,6 +72,68 @@ export const MAX_SCRIPT_PARTICLES = 8192;
 
 /** Loaded types by "config.name" in lower case, in load order */
 const types = new Map<string, ParticleType>();
+
+/**
+ * The effects `r_effect` and `r_trail` give every entity with a model.
+ * @see Quakespasm-Spiked Quake/r_part_fte.c associatedeffect_t
+ */
+export interface ModelEffects {
+  /** drawn in place of the model's id trail and rocket light */
+  trail: string | null;
+  /** emitted every frame */
+  emit: string | null;
+  /** the model itself isn't drawn */
+  replace: boolean;
+  /** emitted the way the entity faces, else downwards */
+  forwards: boolean;
+}
+
+/** By model name */
+const modelEffects = new Map<string, ModelEffects>();
+
+/** Models that take none, as a large effect would show them through walls */
+const NO_MODEL_EFFECTS = ["player", "eyes", "flag", "tf_stan", ".bsp", "turr"];
+
+export function PScript_ModelEffects(
+  model: string,
+): ModelEffects | undefined {
+  return modelEffects.size === 0 ? undefined : modelEffects.get(model);
+}
+
+/**
+ * `r_trail model effect` or `r_effect model effect [replace] [forwards]`
+ * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_AssociateEffect_f
+ */
+function associateEffect(command: string, args: string[]): void {
+  const model = args[0] ?? "";
+  const effect = (args[1] ?? "").toLowerCase();
+  if (NO_MODEL_EFFECTS.some((part) => model.includes(part))) {
+    conPrintf(
+      'Sorry: Not allowed to attach effects to model "' + model + '"\n',
+    );
+    return;
+  }
+  let effects = modelEffects.get(model);
+  if (effects === undefined) {
+    effects = { trail: null, emit: null, replace: false, forwards: false };
+    modelEffects.set(model, effects);
+  }
+  if (command === "r_trail") {
+    effects.trail = effect;
+  } else {
+    effects.emit = effect;
+    effects.replace = effects.forwards = false;
+    for (const flag of args.slice(2)) {
+      if (flag === "replace" || flag === "1") effects.replace = true;
+      else if (flag === "forwards" || flag === "forward") {
+        effects.forwards = true;
+      } else if (flag !== "0") {
+        conDPrintf(command + " " + model + ": unknown flag " + flag + "\n");
+      }
+    }
+  }
+  PScript_PrecacheEffect(effect);
+}
 
 /** What each name without a config resolved to, looked up once */
 const named = new Map<string, ParticleType | null>();
@@ -362,6 +425,9 @@ export function PScript_ParseParticleEffectFile(
       const block = first === "r_part" && tokens.length === 2 &&
         !tokens[1].startsWith("+");
       pending = block ? tokens[1] : null;
+      if (first === "r_effect" || first === "r_trail") {
+        associateEffect(first, tokens.slice(1));
+      }
     }
   }
   forgetLookups();
@@ -511,6 +577,7 @@ export function PScript_ClearParticles(): void {
   particles.type.fill(null);
   trails.clear();
   emitters.clear();
+  modelEffects.clear();
   types.clear();
   forgetLookups();
   loadedDesc = null;
