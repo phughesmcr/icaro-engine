@@ -6,6 +6,9 @@ import { keyState } from "../../../src/core/keys/key_state.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/gl_rsurf.ts");
+const { input_port } = await import(
+  "../../../src/platform/ports/input_port.ts"
+);
 const cmd = await import("../../../src/core/console/cmd.ts");
 const cvar = await import("../../../src/core/console/cvar.ts");
 const keys = await import("../../../src/core/keys/keys.ts");
@@ -671,5 +674,34 @@ Deno.test("a bound d-pad direction sends DPAD_*, an unbound one its arrow key", 
   } finally {
     input.IN_ClearAllStates();
     used.forEach((key, i) => keybindings[key] = saved[i]);
+  }
+});
+
+Deno.test("while the keys menu waits for a key, a pad button sends its own", () => {
+  const { menuBindGrab, keyEvent } = input_port;
+  const sent = [];
+  const tap = (index) => {
+    sent.length = 0;
+    for (const isDown of [true, false]) {
+      pad.buttons[index] = { pressed: isDown, value: isDown ? 1 : 0 };
+      input.IN_Commands();
+    }
+    return sent.join();
+  };
+  const name = (key) => String(keyStringToKeynum(key));
+  try {
+    withPad({}, () => {
+      input_port.keyEvent = (key, down) => down && sent.push(key);
+      keyState.keyDest = keys.key_menu;
+      assertEqual(tap(0), name("ENTER"), "A moves the menu");
+      input_port.menuBindGrab = () => true;
+      assertEqual(tap(0), name("ABUTTON"), "A");
+      assertEqual(tap(12), name("DPAD_UP"), "d-pad");
+      assertEqual(tap(10), name("LTHUMB"), "stick click");
+      assertEqual(tap(9), name("ESCAPE"), "Start still cancels");
+    });
+  } finally {
+    Object.assign(input_port, { menuBindGrab, keyEvent });
+    input.IN_ClearAllStates();
   }
 });

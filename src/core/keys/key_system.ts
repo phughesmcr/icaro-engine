@@ -314,6 +314,11 @@ export class KeySystem {
     return this.#modalCallback !== null;
   }
 
+  /** True while `key` is held. */
+  isDown(key: number): boolean {
+    return this.#keyDown[key] === 1;
+  }
+
   /** Returns the currently highlighted modal choice (`true` = YES, `false` = NO). */
   modalYes(): boolean {
     return this.#modalYes;
