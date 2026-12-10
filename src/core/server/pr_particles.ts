@@ -11,11 +11,12 @@ import {
   MSG_WriteString,
 } from "../common/common.ts";
 import { COM_LoadFileAsString } from "../pak/pak.ts";
-import { scanComToken } from "../common/parse.ts";
+import { Q_atoi, scanComToken } from "../common/parse.ts";
 import { Cvar_VariableString } from "../console/cvar.ts";
 import { vec3_origin } from "../common/mathlib.ts";
 import { MAX_EDICTS, MAX_PARTICLETYPES } from "../common/engine_defs.ts";
 import {
+  PROTOCOL_ICARO,
   svcdp_pointparticles,
   svcdp_pointparticles1,
   svcdp_precache,
@@ -39,7 +40,9 @@ import {
 import { qcvm } from "../progs/progs_state.ts";
 import { PR_RunError } from "../progs/pr_exec.ts";
 import { pr_checkextension } from "../progs/pr_builtins.ts";
-import { SV_Server } from "../host/server_context.ts";
+import { server_context, SV_Server } from "../host/server_context.ts";
+import { pr_extfields } from "../progs/pr_edict.ts";
+import type { edict_t } from "../progs/progs.ts";
 import { type client_t, ss_loading, svs } from "./server.ts";
 
 /** The names effectinfo gives engine events, precached ahead of the file's */
@@ -111,6 +114,54 @@ function precache(name: string): number {
     return i;
   }
   return 0;
+}
+
+/**
+ * A map's `traileffect` and `emiteffect` keys name particle effects, and a
+ * savegame keeps their numbers, for progs without the fields. True if the key
+ * was one of these.
+ * @see Quakespasm-Spiked Quake/pr_edict.c ED_ParseEdict
+ */
+export function SV_ParseEffectKey(
+  ent: edict_t,
+  key: string,
+  value: string,
+): boolean {
+  const trail = key === "traileffect" || key === "traileffectnum";
+  if (!trail && key !== "emiteffect" && key !== "emiteffectnum") return false;
+  let num: number;
+  if (key.endsWith("num")) {
+    num = Q_atoi(value);
+  } else {
+    // only a map's names; a client's own edicts number nothing
+    if (SV_Server().state !== ss_loading) return false;
+    num = precache(value);
+  }
+  const ofs = trail ? pr_extfields.traileffectnum : pr_extfields.emiteffectnum;
+  if (ofs >= 0) ent._fieldAccessor.setFloat(ofs, num);
+  else if (trail) ent.traileffectnum = num;
+  else ent.emiteffectnum = num;
+  return true;
+}
+
+server_context.SV_ParseEffectKey = SV_ParseEffectKey;
+
+/** An entity's particle effect number, from its field if the progs has one */
+function effectNum(ent: edict_t, ofs: number, own: number): number {
+  // only PROTOCOL_ICARO carries them
+  if (SV_Server().protocol !== PROTOCOL_ICARO) return 0;
+  const num = ofs < 0 ? own : ent._fieldAccessor.getFloat(ofs) | 0;
+  return num > 0 && num < MAX_PARTICLETYPES ? num : 0;
+}
+
+/** @see Quakespasm-Spiked Quake/sv_main.c SVFTE_BuildSnapshotForClient */
+export function SV_TrailEffect(ent: edict_t): number {
+  return effectNum(ent, pr_extfields.traileffectnum, ent.traileffectnum);
+}
+
+/** @see Quakespasm-Spiked Quake/sv_main.c SVFTE_BuildSnapshotForClient */
+export function SV_EmitEffect(ent: edict_t): number {
+  return effectNum(ent, pr_extfields.emiteffectnum, ent.emiteffectnum);
 }
 
 /**

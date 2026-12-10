@@ -88,12 +88,15 @@ import {
   DEFAULT_SOUND_PACKET_ATTENUATION,
   DEFAULT_SOUND_PACKET_VOLUME,
   DEFAULT_VIEWHEIGHT,
+  ICAP_OPT_ENTEFFECTS,
   ICAP_OPT_ENTSCALE,
   ICAP_OPT_LERPFINISH,
   ICAP_REQUIRED_KNOWN,
   ICARO_BASELINE_BITS,
+  ICARO_EXT_ENTEFFECTS,
   ICARO_EXT_ENTSCALE,
   ICARO_EXT_LERPFINISH,
+  ICARO_EXT_STATICEFFECTS,
   ICARO_EXT_STATICSCALE,
   ICARO_HELLO_MARKER,
   ICARO_REVISION,
@@ -650,6 +653,9 @@ export function CL_ParseServerInfo(): void {
   cl_static_scalable = null;
   CL_ResetLerpFinish();
   cl_lerpfinish_fresh = false;
+  CL_ResetEntEffects();
+  cl_effects_fresh = false;
+  cl_static_emitter = null;
   if (i === PROTOCOL_RMQ) {
     // mh - read protocol flags from server so that we know what protocol
     // features to expect
@@ -987,6 +993,11 @@ function CL_ParsePacketEntities(delta: boolean) {
     CL_ResetLerpFinish();
   }
   cl_lerpfinish_fresh = false;
+  // and ICARO_EXT_ENTEFFECTS: without it, no entity has an effect
+  if (cl_effects_fresh === false) {
+    CL_ResetEntEffects();
+  }
+  cl_effects_fresh = false;
 
   const seq = CL_GetServerSequence();
   const eframe = CL_GetEntityFrame(seq);
@@ -2058,7 +2069,9 @@ export function CL_ParseStatic(version: number): void { // Ironwail added the ar
   ent.effects = ent.baseline.effects;
   ent.alpha = ent.baseline.alpha; //johnfitz -- alpha (Ironwail cl_parse.c)
   ent.scale = ent.baseline.scale; // QuakeSpasm cl_parse.c
+  ent.emiteffectnum = 0;
   cl_static_scalable = ent; // ICARO_EXT_STATICSCALE may follow
+  cl_static_emitter = ent; // and ICARO_EXT_STATICEFFECTS
 
   VectorCopy(ent.baseline.origin, ent.origin);
   VectorCopy(ent.baseline.angles, ent.angles);
@@ -2686,6 +2699,16 @@ function CL_Parse_svc_icaro_ext(_cmd: number) {
     (cl_icaro.optional[0] & ICAP_OPT_LERPFINISH) !== 0
   ) {
     CL_ParseLerpFinish(length);
+  } else if (
+    (id === ICARO_EXT_ENTEFFECTS || id === ICARO_EXT_STATICEFFECTS) &&
+    cl_icaro.optional.length > 0 &&
+    (cl_icaro.optional[0] & ICAP_OPT_ENTEFFECTS) !== 0
+  ) {
+    if (id === ICARO_EXT_ENTEFFECTS) {
+      CL_ParseEntEffects(length);
+    } else if (length >= 2 && cl_static_emitter !== null) {
+      cl_static_emitter.emiteffectnum = MSG_ReadShort() & 0x3fff;
+    }
   }
   while (msg_state.msg_readcount < end) {
     MSG_ReadByte();
@@ -2779,6 +2802,52 @@ function CL_ParseLerpFinish(length: number) {
     cl_lerpfinish[num] = time;
   }
   cl_lerpfinish_fresh = true;
+}
+
+// Particle effects under PROTOCOL_ICARO (ICARO_EXT_ENTEFFECTS): each entity
+// number's trail and emit effect for the latest datagram, kept as entity scale
+// is. CL_LinkPacketEntities draws them (cl_main.ts).
+const cl_trailnum = new Uint16Array(MAX_EDICTS);
+const cl_emitnum = new Uint16Array(MAX_EDICTS);
+const cl_effects_nums = new Uint16Array(MAX_EDICTS);
+let cl_effects_count = 0;
+let cl_effects_fresh = false; // set by the message until the packet entities
+let cl_static_emitter: entity_t | null = null;
+
+/** @see Quakespasm-Spiked Quake/quakedef.h entity_state_t.traileffectnum */
+export function CL_EntityTrailEffect(num: number): number {
+  return num < MAX_EDICTS ? cl_trailnum[num] : 0;
+}
+
+/** @see Quakespasm-Spiked Quake/quakedef.h entity_state_t.emiteffectnum */
+export function CL_EntityEmitEffect(num: number): number {
+  return num < MAX_EDICTS ? cl_emitnum[num] : 0;
+}
+
+function CL_ResetEntEffects() {
+  for (let i = 0; i < cl_effects_count; i++) {
+    cl_trailnum[cl_effects_nums[i]] = 0;
+    cl_emitnum[cl_effects_nums[i]] = 0;
+  }
+  cl_effects_count = 0;
+}
+
+/** ICARO_EXT_ENTEFFECTS: [short entnum] [short trail] [short emit], all */
+function CL_ParseEntEffects(length: number) {
+  CL_ResetEntEffects();
+  const count = (length / 6) | 0;
+  for (let i = 0; i < count; i++) {
+    const num = MSG_ReadShort() & PE_ENT_MASK;
+    const trail = MSG_ReadShort() & 0x3fff;
+    const emit = MSG_ReadShort() & 0x3fff;
+    if (num >= MAX_EDICTS) {
+      continue;
+    }
+    cl_effects_nums[cl_effects_count++] = num;
+    cl_trailnum[num] = trail;
+    cl_emitnum[num] = emit;
+  }
+  cl_effects_fresh = true;
 }
 
 /**

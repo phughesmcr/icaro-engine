@@ -327,6 +327,11 @@ export class entity_t {
   alpha = 0;
   /** `ENTSCALE_*` scale byte (`16` = `1.0`). */
   scale: number = ENTSCALE_DEFAULT;
+  /**
+   * A static entity's particle effect (`cl.particle_precache` number), or 0.
+   * @see Quakespasm-Spiked Quake/quakedef.h entity_state_t.emiteffectnum
+   */
+  emiteffectnum = 0;
   /** Last frame in which this entity appeared in an active leaf. */
   visframe = 0;
 
