@@ -50,9 +50,15 @@ export interface ServerContext {
   hostError(error: string, ...args: unknown[]): never;
   /** host.c: frees the map's memory before a new one loads */
   hostClearMemory(): void;
-  /** host.c: the quit command's shutdown */
+  /**
+   * host.c: the quit command's shutdown
+   * @see WinQuake/host.c Host_Shutdown
+   */
   hostShutdown(): void;
-  /** host.c: ends the local server, telling its clients */
+  /**
+   * host.c: ends the local server, telling its clients
+   * @see WinQuake/host.c Host_ShutdownServer
+   */
   hostShutdownServer(crash: boolean): void;
   /** host.c in C, sv_main.ts here: drops host_client */
   svDropClient(client: Client, crash: boolean): void;

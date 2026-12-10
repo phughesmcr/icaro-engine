@@ -69,6 +69,7 @@ let draw_disc: qpic_t | null = null;
 let draw_backtile: qpic_t | null = null;
 
 // Quake palette (256 colors, initialized externally)
+/** @see WinQuake/host.c host_basepal */
 let hostBasepal: Uint8Array | null = null;
 
 // d_8to24table for palette conversion

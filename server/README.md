@@ -577,7 +577,7 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
 - The lobby reaps rooms that have reported no players for 5 minutes, and rooms
   that send no status line for 30 seconds. Rooms that report players are never reaped as idle.
 - A room exits by itself after `-idletimeout` seconds with no players (whether
-  or not anyone ever joined), when its server shuts down after a `Host_Error`,
+  or not anyone ever joined), when its server shuts down after a `hostError`,
   or when the lobby goes away (its stdin pipe closes).
 - On SIGINT, SIGTERM or SIGHUP the lobby sends SIGTERM to all rooms and exits;
   rooms that don't stop on SIGTERM still exit when their stdin closes. A room

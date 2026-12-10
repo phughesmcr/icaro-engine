@@ -679,6 +679,7 @@ function countActivePlayers() {
 /**
  * Run one server tick of `step` seconds: hostFrametime is exactly the tick's
  * length, whenever the loop got to run it (roomTicksDue).
+ * @see WinQuake/host.c Host_ServerFrame
  */
 function hostServerFrame(step: number) {
   hostFrametime = step;
