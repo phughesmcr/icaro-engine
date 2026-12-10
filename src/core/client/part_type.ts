@@ -96,6 +96,15 @@ export class ParticleType {
   spawnChance = 1;
   /** how long a trail or a model's effect waits before it spawns again */
   spawnTime = 0;
+  /** nothing is carried from one spawn to the next, and `spawnTime` is off */
+  noState = false;
+  /** a trail's last particle is put on its end */
+  averageOut = false;
+  /** a trail's first, or last, particle takes no spread */
+  noSpreadFirst = false;
+  noSpreadLast = false;
+  /** a trail's palette colour goes by turns, as id's tracers do */
+  ciTracer = false;
   /** units a trail travels per particle; 0 spawns trails by time */
   countSpacing = 0;
   velAdd = 0;
@@ -106,6 +115,7 @@ export class ParticleType {
   spawnMode = 0;
   /** turns mode 3's circle by this many times, unless 0 */
   spawnParam1 = 0;
+  spawnParam2 = 0;
   spawnVel = 0;
   spawnVelVert = 0;
   areaSpread = 0;

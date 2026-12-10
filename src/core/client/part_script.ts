@@ -249,7 +249,26 @@ function setVec3(out: Float32Array, args: string[]): void {
 }
 
 /** The `spawnmode`s drawn apart from the box, in `spawnMode`'s order from 1 */
-const SPAWN_MODES = ["circle", "ball", "uniformcircle"];
+/** by `spawnMode`, from 1; 0 is the box */
+const SPAWN_MODES = [
+  "circle",
+  "ball",
+  "uniformcircle",
+  "spiral",
+  "tracer",
+  "telebox",
+  "lavasplash",
+  "distball",
+];
+const BOX = 0,
+  CIRCLE = 1,
+  BALL = 2,
+  UNICIRCLE = 3,
+  SPIRAL = 4,
+  TRACER = 5,
+  TELEBOX = 6,
+  LAVASPLASH = 7,
+  DISTBALL = 8;
 
 /**
  * `sound name [volume attenuation pitch delay weight]`, or `name=value` for
@@ -518,6 +537,7 @@ function parseKey(t: ParticleType, key: string, args: string[]): void {
     case "spawnmode":
       t.spawnMode = SPAWN_MODES.indexOf(args[0] ?? "") + 1;
       if (n > 1) t.spawnParam1 = b;
+      if (n > 2) t.spawnParam2 = Number(args[2]) || 0;
       break;
     case "spawnchance":
       t.spawnChance = a;
@@ -552,6 +572,24 @@ function parseKey(t: ParticleType, key: string, args: string[]): void {
       break;
     case "spawnparam1":
       t.spawnParam1 = a;
+      break;
+    case "spawnparam2":
+      t.spawnParam2 = a;
+      break;
+    case "nostate":
+      t.noState = true;
+      break;
+    case "averageout":
+      t.averageOut = true;
+      break;
+    case "nospreadfirst":
+      t.noSpreadFirst = true;
+      break;
+    case "nospreadlast":
+      t.noSpreadLast = true;
+      break;
+    case "citracer":
+      t.ciTracer = true;
       break;
     case "emit":
       t.emit = typeKey(t.config, args[0] ?? "");
@@ -1213,7 +1251,7 @@ function spawnLight(
 
 /** The angle between `count` particles of mode 3, or null for other modes */
 function circleStep(t: ParticleType, count: number): number | null {
-  if (t.spawnMode !== 3) return null;
+  if (t.spawnMode !== UNICIRCLE) return null;
   const gaps = t.beam ? count - 1 : count;
   const step = gaps < 1 ? 0 : 2 * Math.PI / gaps;
   return t.spawnParam1 !== 0 ? step * t.spawnParam1 : step;
@@ -1260,14 +1298,185 @@ function setFrame(dir: Float32Array | null, dirLength: number): void {
   fz = az;
 }
 
-/** One particle of `t` at `org`, in the frame `setFrame` left */
+/**
+ * Where the next particle is from its spawn point in the frame, and how it
+ * moves there: x y z, vx vy vz, then what goes along f, orgadd and veladd
+ */
+const _shape = new Float64Array(8);
+
+/** `t`'s spreads and speeds out along a direction of the frame's */
+function setShape(t: ParticleType, x: number, y: number, z: number): void {
+  _shape[0] = x * t.areaSpread;
+  _shape[1] = y * t.areaSpread;
+  _shape[2] = z * t.areaSpreadVert;
+  _shape[3] = x * t.spawnVel;
+  _shape[4] = y * t.spawnVel;
+  _shape[5] = z * t.spawnVelVert;
+}
+
+/** Anywhere in a ball, or on it for a circle */
+function sphereShape(t: ParticleType, flat: boolean): void {
+  const x = Math.random() - 0.5;
+  const y = Math.random() - 0.5;
+  const z = flat ? 0 : Math.random() - 0.5;
+  const len = Math.hypot(x, y, z) || 1;
+  const r = t.spawnMode === CIRCLE ? 1 / len : Math.random() / len;
+  setShape(t, x * r, y * r, z * r);
+}
+
+/** About `spawnparam2` out, scattered inwards by `spawnparam1` */
+function distBallShape(t: ParticleType, flat: boolean): void {
+  const out = t.spawnParam2 - crandom() * (1 - crandom() * t.spawnParam1);
+  const x = crandom(), y = crandom(), z = flat ? 0 : crandom();
+  const r = out / (Math.hypot(x, y, z) || 1);
+  setShape(t, x * r, y * r, z * r);
+}
+
+/**
+ * `telebox` and `lavasplash`: particle `i` of a grid, thrown away from the
+ * point as id's teleport and lava splashes are
+ */
+function gridShape(t: ParticleType, i: number): void {
+  const tele = t.spawnMode === TELEBOX;
+  const space = t.spawnParam2 !== 0 ?
+    Math.max(Math.trunc(t.spawnParam2), 1) :
+    tele ?
+    4 :
+    8;
+  // C walks j, k and l from -areaspread in steps of spawnspc
+  const start = Math.trunc(-t.areaSpread);
+  const across = Math.max(Math.ceil((t.areaSpread - start) / space), 1);
+  const j = (i % across) * space + start;
+  const k = (Math.trunc(i / across) % across) * space + start;
+  let vx = k, vy = j, vz = 256;
+  if (tele) {
+    const low = Math.trunc(-t.areaSpreadVert);
+    const high = Math.max(Math.ceil((t.areaSpreadVert - low) / space), 1);
+    const l = (Math.trunc(i / (across * across)) % high) * space + low;
+    vz = l + 4;
+    _shape[0] = j + Math.floor(Math.random() * space);
+    _shape[1] = k + Math.floor(Math.random() * space);
+    _shape[2] = l + Math.floor(Math.random() * space);
+  } else {
+    vx = k + Math.floor(Math.random() * space);
+    vy = j + Math.floor(Math.random() * space);
+    _shape[0] = vx;
+    _shape[1] = vy;
+    _shape[2] = Math.random() * t.areaSpreadVert;
+  }
+  // 0.55752: "default weird number for tele/lavasplash used in vanilla Q1"
+  const slow = t.spawnParam1 !== 0 ? t.spawnParam1 : 0.55752;
+  const speed = (1 - Math.random() * slow) / (Math.hypot(vx, vy, vz) || 1);
+  _shape[3] = vx * speed * t.spawnVel;
+  _shape[4] = vy * speed * t.spawnVel;
+  _shape[5] = vz * speed * t.spawnVelVert;
+}
+
+/**
+ * `_shape` for particle `i` of a spawn at a point; `angle` is its place on a
+ * `uniformcircle`
+ * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_RunParticleEffectState
+ */
+function pointShape(
+  t: ParticleType,
+  i: number,
+  angle: number | null,
+  velScale: number,
+): void {
+  _shape[6] = t.orgAdd + Math.random() * t.randomOrgAdd;
+  _shape[7] = (t.velAdd + Math.random() * t.randomVelAdd) * velScale;
+  const mode = t.spawnMode;
+  if (mode === TELEBOX || mode === LAVASPLASH) {
+    gridShape(t, i);
+  } else if (mode === DISTBALL) {
+    distBallShape(t, t.areaSpreadVert === 0);
+  } else if (angle !== null) {
+    setShape(t, Math.cos(angle), Math.sin(angle), 0);
+  } else if (mode === BOX || mode === UNICIRCLE) {
+    setShape(t, crandom(), crandom(), crandom());
+  } else {
+    sphereShape(t, t.areaSpreadVert === 0);
+  }
+}
+
+// across a trail's direction, for `spiral` and `circle`
+const _right = new Float32Array(3);
+const _up = new Float32Array(3);
+
+/** @see Quakespasm-Spiked Quake/r_part_fte.c VectorVectors */
+function acrossTrail(): void {
+  const x = _trailDir[0], y = _trailDir[1], z = _trailDir[2];
+  let a = 0, b = z !== 0 ? -1 : 0;
+  if (x !== 0 || y !== 0) {
+    const len = Math.hypot(x, y);
+    a = y / len;
+    b = -x / len;
+  }
+  _right[0] = a;
+  _right[1] = b;
+  _right[2] = 0;
+  _up[0] = b * z;
+  _up[1] = -a * z;
+  _up[2] = a * y - b * x;
+}
+
+/**
+ * `_shape` for a trail's particle `len` units along, in the world's axes;
+ * `step` is the spacing the trail started with
+ * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_ParticleTrailSpawn
+ */
+function trailShape(
+  t: ParticleType,
+  len: number,
+  step: number,
+  odd: boolean,
+  spread: boolean,
+): void {
+  // C: no random orgadd or veladd on a trail, and its veladd points back
+  _shape[6] = t.orgAdd;
+  _shape[7] = -t.velAdd;
+  const mode = t.spawnMode;
+  if (!spread) {
+    _shape.fill(0, 0, 7);
+  } else if (mode === TRACER) {
+    const x = odd ? _trailDir[1] : -_trailDir[1];
+    const y = odd ? -_trailDir[0] : _trailDir[0];
+    setShape(t, x, y, 0);
+  } else if (mode === SPIRAL || mode === CIRCLE) {
+    const spiral = mode === SPIRAL;
+    // units of trail to a turn, and the first turn's angle in degrees
+    const turn = spiral && t.spawnParam1 !== 0 ?
+      2 * Math.PI / t.spawnParam1 :
+      2 * Math.PI / 256;
+    const angle = len * turn + (spiral ? t.spawnParam2 * DEG : 0);
+    const c = Math.cos(angle), s = Math.sin(angle);
+    for (let j = 0; j < 3; j++) {
+      const out = _right[j] * c + _up[j] * s;
+      _shape[j] = out * t.areaSpread;
+      _shape[3 + j] = out * t.spawnVel;
+    }
+    if (!spiral) {
+      // as QSS: the ring runs ahead of the trail the further it has come, and
+      // fifty times as fast upwards
+      for (let j = 0; j < 3; j++) {
+        _shape[j] += _trailDir[j] * step * len * turn * (j === 2 ? 50 : 1);
+      }
+    }
+  } else if (mode === DISTBALL) {
+    distBallShape(t, false);
+  } else if (mode === BALL) {
+    sphereShape(t, false);
+  } else {
+    setShape(t, crandom(), crandom(), crandom());
+  }
+}
+
+/** One particle of `t` at `org`, in the frame `setFrame` left, as `_shape` */
 function spawnOne(
   org: Float32Array,
-  velScale: number,
   t: ParticleType,
   colorIndex: number,
   time: number,
-  angle: number | null = null,
 ): void {
   const p = particles;
   const n = p.count++;
@@ -1278,33 +1487,11 @@ function spawnOne(
   p.beamS[n] = 0;
   tailOf[n] = null;
 
-  let sx = 0, sy = 0, sz = 0;
-  if (angle !== null) {
-    sx = Math.cos(angle);
-    sy = Math.sin(angle);
-  } else if (t.spawnMode === 0 || t.spawnMode === 3) {
-    // QSS's trails have no even circle: they fill the box
-    sx = crandom();
-    sy = crandom();
-    sz = crandom();
-  } else {
-    sx = Math.random() - 0.5;
-    sy = Math.random() - 0.5;
-    sz = t.areaSpreadVert !== 0 ? Math.random() - 0.5 : 0;
-    const len = Math.hypot(sx, sy, sz) || 1;
-    const r = t.spawnMode === 2 ? Math.random() / len : 1 / len;
-    sx *= r;
-    sy *= r;
-    sz *= r;
-  }
-  const orgAdd = t.orgAdd + Math.random() * t.randomOrgAdd;
-  // up the effect's axis, which for a trail is the world's z, not its path
-  const z = sz * t.areaSpreadVert;
-  const velAdd = (t.velAdd + Math.random() * t.randomVelAdd) * velScale;
-  const x = sx * t.areaSpread, y = sy * t.areaSpread;
-  const vx = sx * t.spawnVel, vy = sy * t.spawnVel;
-  const vz = sz * t.spawnVelVert;
+  const x = _shape[0], y = _shape[1], z = _shape[2];
+  const vx = _shape[3], vy = _shape[4], vz = _shape[5];
+  const orgAdd = _shape[6], velAdd = _shape[7];
 
+  // up the effect's axis, which for a trail is the world's z, not its path
   p.org[o] = org[0] + rx * x + ux * y + ax * z + fx * orgAdd;
   p.org[o + 1] = org[1] + ry * x + uy * y + ay * z + fy * orgAdd;
   p.org[o + 2] = org[2] + rz * x + uz * y + az * z + fz * orgAdd;
@@ -1380,7 +1567,8 @@ function spawn(
   const step = circleStep(t, pcount);
   for (let i = 0; i < pcount && p.count < room(); i++) {
     const angle = step === null ? null : step * i;
-    spawnOne(org, velScale, t, colorIndex, time, angle);
+    pointShape(t, i, angle, velScale);
+    spawnOne(org, t, colorIndex, time);
     if (t.beam) {
       p.beamS[p.count - 1] = i;
       if (i > 0) linkBeam(p.count - 2, p.count - 1);
@@ -1516,8 +1704,8 @@ function linkBeam(from: number, to: number): void {
 
 /** Per emitter, per type of the chain: the fraction of a particle owed */
 const emitters = new Map<number, number[]>();
-/** when each emitter's `spawnTime` is up */
-const emitterWait = new Map<number, number>();
+/** when each link's `spawnTime` is up, for each emitter */
+const emitterWait = new Map<number, number[]>();
 
 /**
  * Emits this frame's share of the loaded effect of this name from a point, if
@@ -1548,6 +1736,8 @@ export function pscriptEmit(
   let mask: number | null = null;
   let i = 0;
   const first = switchInWater(head, org);
+  // `nostate` on the first link is the whole chain's, as its state is
+  const stateless = first?.noState === true;
   for (let t: ParticleType | null = first; t !== null; t = nextType(t), i++) {
     if (loadedWorld !== null && checksContents(t)) {
       mask ??= contentsMask(loadedWorld, org);
@@ -1559,23 +1749,26 @@ export function pscriptEmit(
       continue;
     }
     if (t.beam && r_part_beams.value <= 0) continue;
-    // one clock for the whole chain, which waits where a link finds it set
-    if (t.spawnTime !== 0) {
-      if ((emitterWait.get(key) ?? 0) > time) break;
-      emitterWait.set(key, time + t.spawnTime);
+    // each link has its own clock; one still waiting ends the chain
+    if (t.spawnTime !== 0 && !stateless) {
+      let wait = emitterWait.get(key);
+      if (wait === undefined) emitterWait.set(key, wait = []);
+      if ((wait[i] ?? 0) > time) break;
+      wait[i] = time + t.spawnTime;
     }
     if (t.spawnChance < 1 && t.spawnChance < Math.random()) break;
     let count = t.countExtra +
       frametime * (t.count + t.countRand * Math.random());
     if (t.perFrame) count /= frametime;
-    count += owed[i] ?? 0;
+    if (!stateless) count += owed[i] ?? 0;
     setFrame(dir, dirLength);
     const p = particles;
     const step = circleStep(t, count);
     let n = 0;
     for (; n < count && p.count < room(); n++) {
       const angle = step === null ? null : step * n;
-      spawnOne(org, dirLength, t, t.colorIndex, time, angle);
+      pointShape(t, n, angle, dirLength);
+      spawnOne(org, t, t.colorIndex, time);
       if (t.beam) {
         p.beamS[p.count - 1] = n;
         if (n > 0) linkBeam(p.count - 2, p.count - 1);
@@ -1653,6 +1846,8 @@ function drawTrail(
 
   let mask: number | null = null;
   let i = 0;
+  // QSS hands a `nostate` link's lack of state to all that follow it
+  let stateless = false;
   // an `inwater` that leads back up the chain would never end (QSS overflows
   // its stack), so no trail has more links than there are types
   for (
@@ -1660,16 +1855,17 @@ function drawTrail(
     t !== null && i < types.size;
     t = switchInWater(nextType(t), start), i++
   ) {
+    stateless ||= t.noState;
     if (loadedWorld !== null && checksContents(t)) {
       mask ??= contentsMask(loadedWorld, start);
       if (wrongContents(t, mask)) continue;
     }
     effectSpawned(start, t, time, lightKey);
     if (t.decal || (t.beam && r_part_beams.value <= 0)) continue;
-    // a type that waits goes on from nothing each time: no spacing owed, no beam
-    // to join
-    const waits = t.spawnTime !== 0;
-    if (waits) {
+    // a type that waits, keeps no state or lives one frame goes on from
+    // nothing each time: no distance come, no spacing owed, no beam to join
+    const fresh = stateless || t.spawnTime !== 0 || t.die === 0;
+    if (t.spawnTime !== 0 && !stateless) {
       if ((state.wait[i] ?? 0) > time) continue;
       state.wait[i] = time + t.spawnTime;
     }
@@ -1680,7 +1876,7 @@ function drawTrail(
     if (t.countSpacing > 0) {
       step = t.countSpacing;
       if (t.countExtra !== 0) step = length / (t.countExtra + length / step);
-      const pending = (waits ? 0 : owed[i] ?? 0) + length;
+      const pending = (fresh ? 0 : owed[i] ?? 0) + length;
       if (pending > 0 && step > 0) count = Math.ceil(pending / step);
       owed[i] = pending - count * step;
     } else {
@@ -1689,27 +1885,48 @@ function drawTrail(
       owed[i] = due - count;
       if (count > 0) step = length / count;
     }
-    // a type that lives one frame has nothing to join on to
-    let tail = t.die > 0 ? state.tail[i] ?? -1 : -1;
-    const dist = waits ? 0 : state.dist[i] ?? 0;
+    if (t.averageOut && count > 0 && length > 0 && step > 0) {
+      // even steps, with one particle more to reach the end
+      const gaps = Math.max(Math.ceil(length / step - 1e-6), 1);
+      step = length / gaps;
+      count = gaps + 1;
+    }
+    let tail = fresh ? -1 : state.tail[i] ?? -1;
+    let len = fresh ? 0 : state.dist[i] ?? 0;
+    // what `countrand` has added to the places and to the spacing
+    let ahead = 0;
+    let longer = 0;
+    if (t.spawnMode === SPIRAL || t.spawnMode === CIRCLE) acrossTrail();
     for (let k = 0; k < count; k++) {
       if (particles.count >= room()) break;
+      len += step + longer;
       for (let j = 0; j < 3; j++) {
-        _trailOrg[j] = start[j] + _trailDir[j] * step * k;
+        _trailOrg[j] = start[j] + _trailDir[j] * (step * k + ahead);
       }
-      // a trail's veladd is against its direction
-      spawnOne(_trailOrg, -1, t, t.colorIndex, time);
+      const turns = Math.trunc(
+        len * t.count / (t.spawnParam1 !== 0 ? t.spawnParam1 : 1),
+      );
+      const spread = !(t.noSpreadFirst && k === 0) &&
+        !(t.noSpreadLast && k === count - 1);
+      trailShape(t, len, step, (turns & 1) !== 0, spread);
+      const colour = t.ciTracer && t.colorIndex >= 0 ?
+        t.colorIndex + ((turns & 4) << 1) :
+        t.colorIndex;
+      spawnOne(_trailOrg, t, colour, time);
+      if (t.countRand !== 0) {
+        const jitter = Math.random() / t.countRand;
+        ahead += jitter;
+        longer += jitter;
+      }
       if (!t.beam) continue;
       const n = p.count - 1;
       p.beamDir.set(_trailDir, n * 3);
-      p.beamS[n] = dist + step * (k + 1);
+      p.beamS[n] = len;
       if (tail >= 0) linkBeam(tail, n);
       tail = n;
     }
-    if (t.beam) {
-      state.dist[i] = dist + step * count;
-      setTail(state, i, t.die > 0 && !waits ? tail : -1);
-    }
+    if (!fresh) state.dist[i] = len;
+    if (t.beam) setTail(state, i, fresh ? -1 : tail);
   }
 }
 
