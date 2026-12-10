@@ -11,6 +11,7 @@
 
 import {
   K_BACKSPACE,
+  K_COMMAND,
   K_CTRL,
   K_DEL,
   K_DOWNARROW,
@@ -459,6 +460,7 @@ export class KeySystem {
     this.#consoleKeys[K_UPARROW] = 1;
     this.#consoleKeys[K_DOWNARROW] = 1;
     this.#consoleKeys[K_BACKSPACE] = 1;
+    this.#consoleKeys[K_COMMAND] = 1; // Ironwail
     this.#consoleKeys[K_CTRL] = 1; // QuakeSpasm: Ctrl, Ins, Del, Home and End edit the line
     this.#consoleKeys[K_INS] = 1;
     this.#consoleKeys[K_DEL] = 1;
