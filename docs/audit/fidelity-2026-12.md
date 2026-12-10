@@ -44,7 +44,98 @@ is a feature.
 
 ## Content-breaking
 
-CONTENT_BREAKING_PLACEHOLDER
+### B1. `traceline` that ignores `world` still hits entities with no owner
+
+- **Where:** Server. `src/core/server/world.ts` `SV_ClipToLinks` (and the
+  same test in `SV_ClipToLagged`). Reference: `WinQuake/world.c`
+  `SV_ClipToLinks`; QuakeSpasm and Ironwail `Quake/world.c` the same.
+- **Differs:** C skips a touched entity when
+  `PROG_TO_EDICT(touch->v.owner) == clip->passedict`, with no zero test. When
+  the ignore entity is `world`, an owner of 0 is `world`, so C skips every
+  entity with no owner (doors, monsters, players): the trace sees the world
+  and owned entities only. `src/` adds `touch_owner !== 0 &&`, so the same
+  trace hits them. `PF_traceline` passes `world` through unchanged. Traces
+  that ignore `self` or another entity match C. The guard came from
+  three-quake and no comment or doc marks it as a deviation.
+- **Who notices:** any progs that calls `traceline(a, b, nomonsters, world)`:
+  `trace_ent` and `trace_fraction` differ whenever an unowned entity is in the
+  way. Which shipped mods do this is inferred.
+- **Size:** S. **Confidence:** read, and confirmed by the refute pass.
+
+### B2. Nehahra's `U_TRANS` is not read on protocol 15
+
+- **Where:** Client. `src/core/client/cl_parse.ts` `CL_ParseUpdate`.
+  Reference: `QuakeSpasm Quake/cl_parse.c` and Ironwail `CL_ParseUpdate`
+  (`if (bits & U_TRANS)`: two floats, a third when the first is 2, then
+  `ent->alpha = ENTALPHA_ENCODE(b)`).
+- **Differs:** `src/` reads the `U_MOREBITS` byte, so bit 15 can be set, but
+  never tests it; the two or three floats are then parsed as the next fields
+  and the message goes illegible.
+- **Who notices:** anyone playing a Nehahra demo or stream; the demo errors
+  out. Whether Nehahra also needs svc 37 and 40 to 44 under protocol 15
+  (which the protocol-15 reader refuses by a documented choice) was not
+  checked. No doc mentions Nehahra.
+- **Size:** S for `U_TRANS`. **Confidence:** read, and confirmed by the refute
+  pass.
+
+### B3. `MSG_ReadString` ends a string at byte 0xFF on protocols 666 and 999
+
+- **Where:** Net. `src/core/common/msg.ts` `MSG_ReadString`. Reference:
+  `WinQuake/common.c` `MSG_ReadString` (signed `MSG_ReadChar`, so 0xFF is -1
+  and stops it); `QuakeSpasm Quake/common.c` and Ironwail (`MSG_ReadByte`, so
+  0xFF is a character).
+- **Differs:** `src/` follows id on every protocol. A QuakeSpasm or Ironwail
+  demo whose print, centerprint, name, stufftext or lightstyle string holds
+  Quake character 255 is cut there, and the rest of the string is parsed as
+  messages (desync or `Host_Error`). `fteqw-review-2026-12.md` (Differences
+  that need no change) judged this harmless because the server never sends
+  0xFF, but `MSG_WriteString` writes QuakeC bytes unfiltered, so Icaro's own
+  server can send it too.
+- **Who notices:** players of 666 and 999 demos, or of mods whose text uses
+  character 255. Rare.
+- **Size:** S (choose the reader by protocol). **Confidence:** read.
+
+### B4. Alias models past QuakeSpasm's limits stop the game; Ironwail loads them
+
+- **Where:** Model. `src/core/model/mod_alias.ts` `Mod_LoadAliasModel`;
+  limits in `src/core/model/mod_types.ts`. Reference: Ironwail
+  `Quake/gl_model.c` `Mod_LoadAliasModel`, `Quake/gl_model.h`.
+- **Differs:** `src/` has QuakeSpasm's `MAXALIASVERTS` 2400 and
+  `MAXALIASTRIS` 4096 and calls `Sys_Error` past them, as QuakeSpasm does.
+  Ironwail allows 0x7fff vertices and only warns past 4096 triangles (under
+  `developer` or map checks). `mod_types.ts` comments the QuakeSpasm limits as
+  a deviation from GLQuake, not from Ironwail.
+- **Who notices:** players of mods made for Ironwail with dense `.mdl` files.
+  The rerelease's own models fit (`archive/rerelease-gaps.md`); no failing
+  content was found.
+- **Size:** M (`gl_mesh.ts` sizes its buffers from `MAXALIASTRIS`).
+  **Confidence:** read, and confirmed by the refute pass.
+
+### B5. Quake 64 BSPs don't load (known)
+
+- **Where:** Model. `src/core/model/mod_brush.ts` `parseBspFormat`.
+  Reference: `QuakeSpasm Quake/gl_model.c` `Mod_LoadBrushModel`
+  (`BSPVERSION_QUAKE64`, with 16-bit RGB lightmaps); Ironwail has no Q64 code.
+- **Differs:** `src/` accepts BSP29, 2PSB and BSP2 only and calls `Sys_Error`
+  on `Q64 `. Already recorded in `compat-standard.md` (finding 7 and its
+  matrix: QuakeSpasm yes, Ironwail no); `engine-by-area.md` has no row for it.
+- **Who notices:** players loading Quake 64 map ports.
+- **Size:** M. **Confidence:** read.
+
+### B6. QuakeC that writes static entities or sounds byte by byte misparses when Icaro hosts (known)
+
+- **Where:** Net and QuakeC. `src/core/common/protocol_defs.ts`
+  (`PROTOCOL_ICARO`), `src/core/server/pr_cmds.ts` `PF_WriteByte` to
+  `PF_WriteEntity`. Reference: `WinQuake/protocol.h`; QuakeSpasm keeps id's
+  layout for these and adds `svc_spawnstatic2` and `svc_spawnstaticsound2`.
+- **Differs:** `PROTOCOL_ICARO` widens `svc_spawnstatic`,
+  `svc_spawnstaticsound` and `svc_spawnbaseline` in place, and Icaro's server
+  always speaks it. Protocols 15, 666 and 999 keep the old layouts, so demos
+  and other servers are unaffected. Recorded in `compat-standard.md`, which
+  found no such writes in Arcane Dimensions or progs_dump.
+- **Who notices:** players of a mod that hand-builds these messages; none
+  known.
+- **Size:** M. **Confidence:** read for the layouts; the content is inferred.
 
 ## Visible
 
@@ -211,7 +302,13 @@ In each of these `src/` matches id (or a deliberate choice) and QuakeSpasm or
 Ironwail differ. They need a call on which reference governs before anyone
 changes code.
 
-DECISIONS_PLACEHOLDER
+| # | Area | `src/` | Icaro does | QuakeSpasm or Ironwail does | Who notices |
+| --- | --- | --- | --- | --- | --- |
+| D1 | Platform | `src/core/pak/pak_fs.ts` `PakFileSystem.findFile`, `#ensureOneFile`, `#ensureLitFile` | Every loose file ranks below every pak, apart from `progs.dat` and `csprogs.dat` (AGENTS.md, Game data). | C searches mod paks, mod dir, id1 paks, id1 dir (`WinQuake/common.c` `COM_AddGameDirectory`, `COM_FindFile`), so a mod's loose files beat id1's paks. | Mods that ship loose replacements (start maps, models, sounds, `quake.rc`: Copper's loses, `archive/architecture-phases-2026-12.md`), and loose `.lit` files for maps in a pak. This breaks content; size M. |
+| D2 | Server | `src/core/server/sv_main.ts` `sv_aim` | `"0.93"`, id's: vertical autoaim on. Touch aim assist sets it. | `"1"`, autoaim off ("ericw -- turn autoaim off by default"). | Every mouse player. Size S. |
+| D3 | Sound | `src/core/sound/sound.ts` `MAX_DYNAMIC_CHANNELS` | 8, id's, commented as how vanilla sounds. | 128 ("johnfitz -- was 8"). | Busy fights: sounds cut each other off. Size S. |
+| D4 | Model | `src/core/model/mod_alias.ts` `Mod_LoadAliasModel` | id's fixed -16..16 box for every alias model (`WinQuake/gl_model.c`). `PF_setmodel` is the same in all engines. | Real bounds from every pose (`Mod_CalcAliasBounds`). | An entity whose QC calls `setmodel` on a `.mdl` and never `setsize`: its touch box differs. id's progs always call `setsize`; no content found that relies on QuakeSpasm's. Size S. |
+| D5 | Sound | `src/platform/browser/audio/cd_audio.ts` `CDAudio_Play` | `svc_cdtrack 0` keeps the last map's music, as id's `cd_win.c` (commented). | `BGM_PlayCDtrack` stops the music first, so track 0 is silence (`bgmusic.c`, the reference for music files). | Going from a map with music to one with `sounds 0`. Size S. |
 
 ## Doc corrections in this PR
 
