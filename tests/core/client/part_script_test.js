@@ -304,3 +304,75 @@ Deno.test("svc_particle takes the loaded pe_ effects, by colour then count", () 
     PScript_ClearParticles();
   }
 });
+
+const RAMPS = `r_part near
+{
+  count 1
+  die 1
+  scale 2
+  rampmode nearest
+  ramp 255 0 0 1 4
+  ramp 0 255 0 0.5 8
+}
+r_part blend
+{
+  count 1
+  die 1
+  rampmode lerp
+  ramp 255 0 0 1 4
+  ramp 0 255 0 0 8
+}
+r_part add
+{
+  count 1
+  die 1
+  rgb 0 0 0
+  alpha 1
+  scale 1
+  rampmode delta
+  ramp 255 0 0 0.5 10
+}
+r_part bare
+{
+  count 1
+  die 1
+  scale 3
+  rampmode nearest
+}`;
+
+/** One particle of the effect after `age` seconds in one step */
+function aged(name, age) {
+  PScript_ClearParticles();
+  r_particledesc.string = "classic";
+  rain(null, 1);
+  PScript_ParseParticleEffectFile("test", RAMPS);
+  const org = new Float32Array(3);
+  assert(PScript_RunEffect(null, name, org, null, 1, 1), name);
+  PScript_UpdateParticles(null, age, 1 + age);
+  return {
+    rgba: Array.from(particles.rgba.subarray(0, 4)),
+    scale: particles.scale[0],
+  };
+}
+
+Deno.test("a particle follows its type's ramp over its life", () => {
+  const saved = r_particledesc.string;
+  try {
+    const near = aged("near", 0.75);
+    assertEqual(near.rgba.join(), "0,1,0,0.5", "the second step");
+    assertEqual(near.scale, 8, "the step's scale");
+
+    const blend = aged("blend", 0.25);
+    assertEqual(blend.rgba.join(), "0.5,0.5,0,0.5", "half way to the second");
+    assertEqual(blend.scale, 6, "scale blends too");
+
+    const add = aged("add", 0.5);
+    assertEqual(add.rgba.join(), "0.5,0,0,0.75", "added a second");
+    assertEqual(add.scale, 6, "scale grows");
+
+    assertEqual(aged("bare", 0.5).scale, 3, "a mode without a ramp is none");
+  } finally {
+    r_particledesc.string = saved;
+    PScript_ClearParticles();
+  }
+});

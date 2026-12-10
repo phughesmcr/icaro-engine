@@ -6,7 +6,7 @@
  * (render/r_part_script.ts).
  *
  * A part of QSS's r_part_fte.c: the keys that falling and splashing particles
- * use. Not ported: trails, beams, clipped decals, ramps, sounds, emitters
+ * use, and ramps. Not ported: trails, beams, clipped decals, sounds, emitters
  * (rain from sky surfaces among them) and `+name` chains in `r_part` configs.
  * Unknown keys are ignored.
  */
@@ -20,7 +20,7 @@ import { comParse } from "../common/common.ts";
 import { createParseState } from "../common/parse_state.ts";
 import { conDPrintf } from "../common/con_print.ts";
 import { Cvar } from "../console/cvar.ts";
-import { ParticleType } from "./part_type.ts";
+import { ParticleType, RAMP_STRIDE } from "./part_type.ts";
 import {
   PScript_ImportEffectInfo,
   PScript_ParseParticleFont,
@@ -39,6 +39,26 @@ import {
   CONTENTS_SLIME,
   CONTENTS_WATER,
 } from "../model/bspfile.ts";
+
+/**
+ * One ramp step. `index` is a palette colour; above 255 it is half transparent
+ * (Hexen II's).
+ */
+function addRampColour(
+  t: ParticleType,
+  index: number,
+  alpha: number,
+  scale: number,
+): void {
+  const rgb = d_8to24table[index & 255];
+  t.ramp.push(
+    (rgb & 255) / 255,
+    ((rgb >>> 8) & 255) / 255,
+    ((rgb >>> 16) & 255) / 255,
+    index > 255 ? alpha / 2 : alpha,
+    scale,
+  );
+}
 
 /** @see Quakespasm-Spiked Quake/r_part_fte.c r_particledesc */
 export const r_particledesc = new Cvar("r_particledesc", "classic");
@@ -127,6 +147,47 @@ function parseKey(t: ParticleType, key: string, args: string[]): void {
     case "scalefactor":
       t.scaleFactor = a;
       break;
+    case "scaledelta":
+      t.scaleDelta = a;
+      break;
+    case "rampmode":
+      switch (args[0]) {
+        case "none":
+        case "nearest":
+        case "lerp":
+          t.rampMode = args[0];
+          break;
+        case "absolute": // FTE's old name
+          t.rampMode = "nearest";
+          break;
+        default:
+          t.rampMode = "delta";
+      }
+      break;
+    case "rampindexlist":
+      for (const arg of args) addRampColour(t, Number(arg) | 0, 1, t.scale);
+      break;
+    case "rampindex":
+      addRampColour(
+        t,
+        a | 0,
+        n > 1 ? b : 1,
+        n > 2 ? Number(args[2]) || 0 : t.scale,
+      );
+      break;
+    case "ramp": {
+      // C: a step with no scale of its own takes scaledelta
+      const green = n > 2 ? b : a;
+      const blue = n > 2 ? Number(args[2]) || 0 : a;
+      t.ramp.push(
+        a / 255,
+        green / 255,
+        blue / 255,
+        n > 3 ? Number(args[3]) || 0 : t.alpha,
+        n > 4 ? Number(args[4]) || 0 : t.scaleDelta,
+      );
+      break;
+    }
     case "stretchfactor":
       t.stretch = a;
       t.minStretch = n > 1 ? b : 0;
@@ -243,6 +304,11 @@ function finishType(t: ParticleType): void {
     t.scaleFactor = 1;
   }
   if (t.spark && t.stretch === 0) t.stretch = 0.05;
+  // the ramps' scales stay as parsed: C doesn't scale them by scalefactor
+  if (t.rampMode !== "none" && t.ramp.length === 0) {
+    conDPrintf(t.key + ": Particle has a ramp mode but no ramp\n");
+    t.rampMode = "none";
+  }
 }
 
 /**
@@ -983,6 +1049,42 @@ function traceBrushes(world: model_t): boolean {
 }
 
 /**
+ * Colour, alpha and scale from the type's ramp, a step for each part of its
+ * `die`.
+ * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_DrawParticleTypes
+ */
+function applyRamp(
+  n: number,
+  t: ParticleType,
+  frametime: number,
+  time: number,
+): void {
+  const p = particles;
+  const ramp = t.ramp;
+  const steps = ramp.length / RAMP_STRIDE;
+  const at = steps * (t.die - (p.die[n] - time)) / t.die;
+  const step = Math.max(0, Math.min(Math.trunc(at), steps - 1));
+  const r = step * RAMP_STRIDE;
+  const c = n * 4;
+  if (t.rampMode === "nearest") {
+    for (let i = 0; i < 4; i++) p.rgba[c + i] = ramp[r + i];
+    p.scale[n] = ramp[r + 4];
+  } else if (t.rampMode === "lerp") {
+    // as C, past the last step the fraction runs on, with both ends the last
+    const next = Math.min(step + 1, steps - 1) * RAMP_STRIDE;
+    const frac = at - step;
+    for (let i = 0; i < 4; i++) {
+      p.rgba[c + i] = ramp[r + i] + (ramp[next + i] - ramp[r + i]) * frac;
+    }
+    p.scale[n] = ramp[r + 4] + (ramp[next + 4] - ramp[r + 4]) * frac;
+  } else {
+    for (let i = 0; i < 3; i++) p.rgba[c + i] += frametime * ramp[r + i];
+    p.rgba[c + 3] -= frametime * ramp[r + 3];
+    p.scale[n] += frametime * ramp[r + 4];
+  }
+}
+
+/**
  * Moves the particles on by `frametime`, and bounces or splashes those whose
  * type clips against the world and its brush entities.
  * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_DrawParticleTypes
@@ -1021,8 +1123,13 @@ export function PScript_UpdateParticles(
       p.vel[o] += crandom() * t.flurry;
       p.vel[o + 1] += crandom() * t.flurry;
     }
-    p.rgba[n * 4 + 3] += t.alphaChange * frametime;
-    p.scale[n] += t.scaleDelta * frametime;
+    // C divides by die; a type that lives one frame keeps its spawn colour
+    if (t.rampMode !== "none" && t.die > 0) {
+      applyRamp(n, t, frametime, time);
+    } else {
+      p.rgba[n * 4 + 3] += t.alphaChange * frametime;
+      p.scale[n] += t.scaleDelta * frametime;
+    }
     p.angle[n] += p.spin[n] * frametime;
 
     if (world === null) continue;
