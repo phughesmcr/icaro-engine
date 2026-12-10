@@ -25,10 +25,11 @@ read those.
   QuakeWorld), **QS** (QuakeSpasm), **IW** (Ironwail), **QSS**
   (Quakespasm-Spiked), **FTE** (FTEQW), or **Icaro**. It isn't a claim that
   the engines it leaves out lack the feature. `deno task ref <name>` looks a
-  name up in the pinned reference sources.
+  name up in the pinned id, QuakeSpasm and Ironwail sources.
 - **Status** is one of: **done**, **partial**, **missing** (a known gap, not
-  scheduled), **in progress**, **later** (wanted), **not planned**, or
-  **deviation** (differs from the reference on purpose).
+  scheduled), **in progress**, **later** (wanted), or **not planned**.
+  Deliberate differences from a reference go under **Decisions**, not in the
+  feature table.
 - A claim marked **(unchecked)** comes from an audit and hasn't been checked
   against `src/`.
 - Rows are gaps and notable ports, not every vanilla feature. Which file ports

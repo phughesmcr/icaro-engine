@@ -34,13 +34,10 @@ external skins follow Quakespasm-Spiked.
 | External textures and skins, `_glow` and `_luma` | QS, QSS | done | |
 | `external_textures`, `gl_load24bit`, `_pants` and `_shirt` skins | QS, QSS | missing | external textures are always looked up (deliberate); player colours keep the 8-bit skin |
 | MD3 models | IW | not planned | a precache warns (#870) |
-| MD16, IQM models, `r_replacemodels` | QSS | missing | a precache warns (#870); fatal only where the model is required |
-| 2048 cached models | IW | deviation | Ironwail and QuakeSpasm have 4096, QSS 8192, id 512 |
-| An over-tall alias skin warns | QS | deviation | id: `Sys_Error` |
+| MD16, IQM models, `r_replacemodels` | QSS | missing | N6: a precache warns (#870); fatal only where the model is required |
 
 ## Open issues
 
-- N6: MD16 models aren't loaded.
 - Allocations are bounded by header checks, but an MD5 pose buffer can still be
   large. (unchecked)
 - BSP2 maps with more than 32767 leafs haven't been checked in a browser;
@@ -57,6 +54,11 @@ that needs them.
 
 - Fullbright models with overbright off (flames and Chthon) are listed by the
   game module, not the engine (`fullLightModels`; #859).
+- The model cache holds 2048: id has 512, QuakeSpasm and Ironwail 4096,
+  Quakespasm-Spiked 8192.
+- An alias skin taller than 480 warns, as in QuakeSpasm and Ironwail; id stops
+  with `Sys_Error`.
+- Without a `.lit`, mono light data isn't expanded to RGB, unlike Ironwail.
 - The renderer registers a `ModelUploader`; a headless host loads no client
   assets.
 
