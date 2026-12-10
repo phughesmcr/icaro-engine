@@ -1282,3 +1282,44 @@ Deno.test("walkmove and movetogoal with an enemy or goalentity that names no edi
     restore();
   }
 });
+
+Deno.test("a precache after loading accepts a name already precached", () => {
+  const saved = {
+    builtins: qcvm.pr_builtins,
+    numbuiltins: qcvm.pr_numbuiltins,
+    float: qcvm.pr_globals_float,
+    int: qcvm.pr_globals_int,
+    strings: qcvm.pr_strings_data,
+    state: server.sv.state,
+    precache: server.sv.sound_precache,
+  };
+
+  try {
+    const buffer = new ArrayBuffer(64 * 4);
+    qcvm.pr_globals_float = new Float32Array(buffer);
+    qcvm.pr_globals_int = new Int32Array(buffer);
+    progs.PR_SetStringsData(
+      new TextEncoder().encode("\0misc/talk.wav\0misc/new.wav\0"),
+    );
+    PR_InitBuiltins();
+    const precache = qcvm.pr_builtins[19];
+    server.sv.state = ss_active;
+    server.sv.sound_precache = new Array(256).fill(null);
+    server.sv.sound_precache[1] = "misc/talk.wav";
+
+    qcvm.pr_globals_int[OFS_PARM0] = 1;
+    precache();
+    assertEqual(qcvm.pr_globals_int[OFS_RETURN], 1, "returns the name");
+    qcvm.pr_globals_int[OFS_PARM0] = 15;
+    assertThrows(precache, /./, "a new name");
+    assertEqual(server.sv.sound_precache[2], null, "not added");
+  } finally {
+    qcvm.pr_builtins = saved.builtins;
+    qcvm.pr_numbuiltins = saved.numbuiltins;
+    qcvm.pr_globals_float = saved.float;
+    qcvm.pr_globals_int = saved.int;
+    progs.PR_SetStringsData(saved.strings);
+    server.sv.state = saved.state;
+    server.sv.sound_precache = saved.precache;
+  }
+});

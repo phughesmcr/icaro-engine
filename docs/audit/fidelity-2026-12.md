@@ -575,7 +575,7 @@ relative to `Quake/` and FTE paths to `engine/`.
   `SNOW`; use in a demo inferred.
 - **Size:** M.
 
-#### N4. A late precache, or `setmodel` on an unprecached model, ends the map
+#### N4. A late precache, or `setmodel` on an unprecached model, ends the map **Partly fixed (#871)**: names already precached
 
 - **Area:** QuakeC, Net and Client. **Kind:** extension (`src/` matches id,
   QuakeSpasm and Ironwail `Quake/pr_cmds.c` `PF_precache_sound`).
