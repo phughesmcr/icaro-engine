@@ -38,7 +38,7 @@ Deno.test("touch_aimassist writes sv_aim only when it changes", () => {
   try {
     // At the default level, a console sv_aim stands
     cvar.Cvar_Set("sv_aim", "0.5");
-    level("2");
+    level("0");
     touch.Touch_AimAssistFrame();
     assertNear(sv_aim.value, 0.5, 1e-9, "default level leaves sv_aim alone");
 
@@ -78,13 +78,19 @@ Deno.test("the Touch Controls page's last row is the Aim Assist slider", async (
   const hadWindow = "window" in globalThis;
   if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };
   const oldLevel = touch.touch_aimassist.string;
+  let sv_aim = null;
+  let oldAim = "1";
   try {
     cmd.Cbuf_Init();
     cmd.Cmd_Init();
     keys.keyInit();
     menu.M_Init();
     registerCvars();
+    sv_aim = cvar.Cvar_FindVar("sv_aim");
+    oldAim = sv_aim.string;
+    // a saved level that isn't in use: the slider goes by sv_aim
     cvar.Cvar_Set("touch_aimassist", "2");
+    cvar.Cvar_Set("sv_aim", "1");
 
     // Options row 14 opens Touch Controls
     cmd.Cmd_ExecuteString("menu_options");
@@ -101,14 +107,23 @@ Deno.test("the Touch Controls page's last row is the Aim Assist slider", async (
     menu.M_Keydown(keys.K_UPARROW);
 
     menu.M_Keydown(keys.K_RIGHTARROW);
-    assertEqual(touch.touch_aimassist.value, 3, "right steps up");
+    assertEqual(touch.touch_aimassist.value, 1, "right steps up from off");
+    assertNear(sv_aim.value, 0.97, 1e-9, "and sets sv_aim");
+    // level 2, the one saved before, is written too
     menu.M_Keydown(keys.K_RIGHTARROW);
+    assertNear(sv_aim.value, 0.93, 1e-9, "level 2");
+
+    // sv_aim set elsewhere (console, Autoaim row) moves the slider
+    cvar.Cvar_Set("sv_aim", "0.87");
+    menu.M_Keydown(keys.K_RIGHTARROW);
+    assertEqual(touch.touch_aimassist.value, 4, "steps from sv_aim's level");
     menu.M_Keydown(keys.K_RIGHTARROW);
     assertEqual(touch.touch_aimassist.value, 4, "stops at the widest");
     for (let i = 0; i < 6; i++) menu.M_Keydown(keys.K_LEFTARROW);
     assertEqual(touch.touch_aimassist.value, 0, "stops at off");
   } finally {
     cvar.Cvar_Set("touch_aimassist", oldLevel);
+    if (sv_aim !== null) cvar.Cvar_Set("sv_aim", oldAim);
     keyState.keyDest = keys.key_game;
     if (!hadWindow) delete globalThis.window;
   }

@@ -114,9 +114,9 @@ as Hexen II and custom Icaro games.
   servers do the same). `NET_PROTOCOL_VERSION` and `CCREQ_CONNECT`
   (`src/core/net/net.ts`, `:26`) are defined but nothing uses them. Loopback
   games and demos have no transport hello at all.
-- **Demos.** Recording must start before connecting
-  (`src/core/client/cl_demo.ts`), so a demo always starts with
-  `svc_serverinfo`. Demos from builds before 1015 stopped playing when 1015
+- **Demos.** A demo always starts with the signon: `record` while connected
+  heads it with the signon messages the client kept and what has changed
+  since (`src/core/client/cl_demo.ts`). Demos from builds before 1015 stopped playing when 1015
   arrived (`src/core/common/protocol_defs.ts:24-25`).
 
 ## What other engines do
@@ -680,9 +680,9 @@ adds escape ids from `0x8000`, or registers its own profile id.
 
 | Reader      | Coords             | Fast updates   | Extra svcs                                    |
 | ----------- | ------------------ | -------------- | --------------------------------------------- |
-| 15          | short              | NetQuake `U_*` | none                                          |
-| 666         | short              | Fitz `U_*`     | 37, 40, 41, 42 to 44, 52, 56                  |
-| 999         | per `PRFL_*` flags | Fitz `U_*`     | as 666                                        |
+| 15          | short              | NetQuake `U_*` | 35 to 37, 40 to 44, 52, 54, 56, 60 to 62      |
+| 666         | short              | Fitz `U_*`     | as 15                                         |
+| 999         | per `PRFL_*` flags | Fitz `U_*`     | as 15                                         |
 | 1015 rev 0  | int32              | none           | 42, 47 to 49, 52, 56 (only if kept for demos) |
 | 1015 rev 1+ | int32              | none           | the profile's table, engine 96 to 127         |
 
@@ -693,8 +693,8 @@ adds escape ids from `0x8000`, or registers its own profile id.
 - **Rerelease-only numbers** (38, 45 to 51, 53 to 55) end the demo as Ironwail
   does (`ironwail/Quake/cl_parse.c:1124-1128`) unless a demo is found that needs
   them.
-- **Fog, skybox and `bf`.** The 37, 40 and 41 handlers are shared by the 666,
-  999 and Quake-profile tables. QuakeC that writes them by hand works on Icaro
+- **Fog, skybox and `bf`.** The 37, 40 and 41 handlers are shared by the 15,
+  666, 999 and Quake-profile tables. QuakeC that writes them by hand works on Icaro
   too.
 
 ## Migration plan

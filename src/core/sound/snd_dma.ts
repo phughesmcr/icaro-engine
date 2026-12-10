@@ -3,7 +3,7 @@
  * The sound system, on the Web Audio API. Where C mixes, each playing channel
  * has an `AudioBufferSourceNode` and a gain for each ear (`ChannelVoice`).
  *
- * Origin: WinQuake/snd_dma.c; WinQuake/sound.h; WinQuake/snd_win.c; Ironwail Quake/snd_dma.c; Ironwail Quake/snd_mix.c
+ * Origin: WinQuake/snd_dma.c; WinQuake/sound.h; WinQuake/snd_win.c; Ironwail Quake/snd_dma.c; Ironwail Quake/snd_mix.c; Quakespasm-Spiked Quake/snd_dma.c
  *
  * The underwater filter (`snd_waterfx`) is Ironwail's: `snd_dma.c`
  * `S_UnderwaterIntensityForContents` and `snd_mix.c` `S_SetUnderwaterIntensity`.
@@ -11,6 +11,7 @@
  * @module
  */
 
+import { MAX_SOUNDS } from "../common/engine_defs.ts";
 import { URL_SAFE } from "../../platform/trust.ts";
 import {
   Cvar_FindVar,
@@ -92,7 +93,8 @@ interface SoundOutput {
 /** Null unless sound has started: C's sound_started */
 let output: SoundOutput | null = null;
 
-const MAX_SFX = 1024; // QuakeSpasm/Ironwail; WinQuake has 512
+// Quakespasm-Spiked; WinQuake has 512, QuakeSpasm and Ironwail 1024
+const MAX_SFX = MAX_SOUNDS;
 /** The sounds by name, in the order they were first named (soundlist) */
 const known_sfx = new Map<string, sfx_t>();
 
@@ -129,6 +131,14 @@ const ambient_fade = {
 // snd_dma.c S_ExtraUpdate mixed during a load. Nothing here does, so the cvar
 // has no effect; it stays registered because configs set it.
 const snd_noextraupdate = { name: "snd_noextraupdate", string: "0", value: 0 };
+// How far ahead C's mixer painted. Web Audio mixes, so it has no effect either.
+/** @see WinQuake/snd_dma.c _snd_mixahead */
+const snd_mixahead = {
+  name: "_snd_mixahead",
+  string: "0.1",
+  value: 0.1,
+  archive: true,
+};
 const snd_show = { name: "snd_show", string: "0", value: 0 };
 // Ironwail snd_dma.c: scales the underwater filter, 0 (off) to 2
 const snd_waterfx = {
@@ -164,10 +174,12 @@ export function S_Init(): void {
   Cvar_RegisterVariable(ambient_level);
   Cvar_RegisterVariable(ambient_fade);
   Cvar_RegisterVariable(snd_noextraupdate);
+  Cvar_RegisterVariable(snd_mixahead);
   Cvar_RegisterVariable(snd_show);
   Cvar_RegisterVariable(snd_waterfx);
 
   Cmd_AddCommand("play", S_Play);
+  Cmd_AddCommand("play2", S_Play);
   Cmd_AddCommand("playvol", S_PlayVol);
   Cmd_AddCommand("stopsound", S_StopAllSounds);
   Cmd_AddCommand("soundlist", S_SoundList);
@@ -1003,7 +1015,12 @@ export function S_StaticSound(
 let s_play_hash = 345; // static int hash=345; in S_Play
 let s_playvol_hash = 543; // static int hash=543; in S_PlayVol
 
+/**
+ * `play`, and `play2`, which is heard at full volume anywhere.
+ * @see Quakespasm-Spiked Quake/snd_dma.c S_Play
+ */
 function S_Play(): void {
+  const attenuation = Cmd_Argv(0).toLowerCase() === "play2" ? 0 : 1;
   for (let i = 1; i < Cmd_Argc(); i++) {
     let name = Cmd_Argv(i);
     if (name.indexOf(".") === -1) {
@@ -1011,7 +1028,7 @@ function S_Play(): void {
     }
 
     const sfx = S_PrecacheSound(name);
-    S_StartSound(s_play_hash++, 0, sfx, listener_origin, 1.0, 1.0);
+    S_StartSound(s_play_hash++, 0, sfx, listener_origin, 1.0, attenuation);
   }
 }
 

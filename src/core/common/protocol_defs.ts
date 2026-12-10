@@ -95,6 +95,11 @@ export const ICAP_OPTIONAL_KNOWN = Object.freeze([
 export const PROTOCOL_FITZQUAKE = 666; //johnfitz -- added new protocol for fitzquake 0.85
 export const PROTOCOL_RMQ = 999;
 
+// from Quakespasm-Spiked and FTEQW: svc_serverinfo may name protocol
+// extensions, each a mask, before the protocol number
+export const PROTOCOL_FTE_PEXT1 = 0x58455446; // "FTEX"
+export const PROTOCOL_FTE_PEXT2 = 0x32455446; // "FTE2"
+
 // PROTOCOL_RMQ protocol flags: a long after the version in svc_serverinfo
 export const PRFL_SHORTANGLE = 1 << 1;
 export const PRFL_FLOATANGLE = 1 << 2;
@@ -123,6 +128,8 @@ export const U_COLORMAP = 1 << 11;
 export const U_SKIN = 1 << 12;
 export const U_EFFECTS = 1 << 13;
 export const U_LONGENTITY = 1 << 14;
+// Nehahra's, read only under protocol 15; 666 and 999 call the bit U_EXTEND1
+export const U_TRANS = 1 << 15;
 //johnfitz -- PROTOCOL_FITZQUAKE -- new bits (Ironwail protocol.h). Read only
 // under 666 and 999; Icaro's server sends no fast updates.
 export const U_EXTEND1 = 1 << 15;
@@ -235,9 +242,20 @@ export const svc_finale = 31; // [string] music [string] text
 export const svc_cdtrack = 32; // [byte] track [byte] looptrack
 export const svc_sellscreen = 33;
 export const svc_cutscene = 34;
+// DarkPlaces' numbers, which Nehahra sends. The client parses and drops them
+// (Quakespasm-Spiked cl_parse.c CL_ParseServerMessage).
+export const svcdp_showpic = 35; // [string] slot [string] pic [byte] x [byte] y
+export const svcdp_hidepic = 36; // [string] slot
+// [short] kind << 14 | index [string] name; kind 0 model, 1 particle, 2 sound
+export const svcdp_precache = 54;
+// DP particle effects; [short] effect, then org, and for 60 vel and [short]
+// count. 62 starts with a [short] entity and has start and end points.
+export const svcdp_pointparticles = 60;
+export const svcdp_pointparticles1 = 61;
+export const svcdp_trailparticles = 62;
 //johnfitz -- PROTOCOL_FITZQUAKE -- new server messages (Ironwail
-// protocol.h). The client reads them under 666 and 999 only (42 was Icaro's
-// svc_playerinfo under PROTOCOL_ICARO revision 0).
+// protocol.h). The client reads them under 15, 666 and 999, not under
+// PROTOCOL_ICARO (whose revision 0 used 42 for svc_playerinfo).
 export const svc_skybox = 37; // [string] name
 export const svc_bf = 40; // no data
 export const svc_fog = 41; // [byte] density [byte] red [byte] green [byte] blue [short] time (hundredths)

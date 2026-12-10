@@ -440,12 +440,12 @@ Deno.test("desktop files: handler enforces host, token, ranges, and blocks symli
     const escape = await get("/static/pak1.pak");
     assertJson(escape.status, 404, "symlink escape blocked");
 
-    // A game directory's listing of loose files: no paks, dotfiles or
-    // symlinks; any directory has one, a missing one none
+    // A game directory's listing of loose files: its top-level paks, no
+    // dotfiles or symlinks; any directory has one, a missing one none
     const id1 = await get("/static/" + DESKTOP_LOOSE_LISTING);
     assertJson(
       [id1.status, await id1.json()],
-      [200, { files: [["maps/e1m1.lit", 3]] }],
+      [200, { files: [["maps/e1m1.lit", 3], ["pak0.pak", 8]] }],
       "id1 listing",
     );
     const bare = await get("/static/bare/" + DESKTOP_LOOSE_LISTING);
