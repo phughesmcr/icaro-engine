@@ -98,7 +98,7 @@ const WT_HARD_PENDING_RELIABLE_WRITES = 256;
 
 // Client moves go out as datagrams, like QW's unreliable usercmds: a lost move
 // is replaced by the next one instead of stalling behind a retransmit. Load
-// test (tests/net_webtransport_test.js, and 300 real Deno 2.9.8
+// test (tests/platform/browser/net/net_webtransport_test.js, and 300 real Deno 2.9.8
 // loopback sessions at 60 moves/s): no starvation, no reordering, acks correct.
 // The reliable stream is the fallback: for sessions without datagram support or
 // moves larger than the datagram, and for everyone through

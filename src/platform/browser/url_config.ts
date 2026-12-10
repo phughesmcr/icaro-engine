@@ -143,7 +143,7 @@ export const URLCFG_MAX_VALUE_LENGTH = 64;
 // (platform/trust.ts), and Cvar_SetTransient refuses any cvar without it.
 // A link is read here before any cvar is registered, so these tables give
 // each URL_SAFE cvar its value check by name, and a name with no check is
-// refused. tests/trust_flags_test.js keeps the two declarations in step: a
+// refused. tests/core/console/trust_flags_test.js keeps the two declarations in step: a
 // cvar in MENU_CVARS or OWN_CVARS must be URL_SAFE, and a URL_SAFE cvar must
 // be in one of them.
 
@@ -254,7 +254,7 @@ const MENU_CVARS = [
 // Ranges follow the C's own clamps or menu sliders where it has them
 // (viewsize 30-120, volume 0-1, sensitivity's slider 1-11 widened for
 // high-resolution mice), otherwise a range that covers every sensible value.
-// Kept in step with the URL_SAFE flag by tests/trust_flags_test.js.
+// Kept in step with the URL_SAFE flag by tests/core/console/trust_flags_test.js.
 // A table kept in rows: deno fmt would split each entry
 // deno-fmt-ignore
 const OWN_CVARS: Readonly<Record<string, URLCfg_CvarSpec>> = {

@@ -1,0 +1,481 @@
+// snd_dma.ts: interrupted sounds and static sound combining.
+import { assert, assertEqual } from "../../support/assert.js";
+import { addFakePack, makeWav, withSound } from "../../support/fake_audio.js";
+
+const snd_dma = await import("../../../src/core/sound/snd_dma.ts");
+const cmd = await import("../../../src/core/console/cmd.ts");
+const cvar = await import("../../../src/core/console/cvar.ts");
+const console_ = await import("../../../src/core/console/console.ts");
+const sound = await import("../../../src/core/sound/sound.ts");
+const { NUM_AMBIENTS } = await import("../../../src/core/model/bspfile.ts");
+const { cl } = await import("../../../src/core/client/client.ts");
+cmd.Cbuf_Init();
+cmd.Cmd_Init();
+console_.Con_Init();
+
+// Web-only: S_UnlockAudio must resume an iOS 'interrupted' AudioContext.
+class FakeContext {
+  static last = null;
+
+  constructor() {
+    this.state = "running";
+    this.resumes = 0;
+    this.listeners = [];
+    this.sampleRate = 44100;
+    this.destination = {};
+    FakeContext.last = this;
+  }
+
+  createGain() {
+    return { gain: { value: 1 }, connect() {} };
+  }
+
+  addEventListener(type, fn) {
+    if (type === "statechange") this.listeners.push(fn);
+  }
+
+  resume() {
+    this.resumes++;
+    return Promise.resolve();
+  }
+
+  suspend() {
+    this.state = "suspended";
+    return Promise.resolve();
+  }
+
+  close() {
+    this.state = "closed";
+    return Promise.resolve();
+  }
+
+  setState(state) {
+    this.state = state;
+    for (const fn of this.listeners) fn();
+  }
+}
+
+async function withContext(fn) {
+  const hadWindow = "window" in globalThis;
+  const old = globalThis.window;
+  globalThis.window = { AudioContext: FakeContext, devicePixelRatio: 1 };
+  cmd.Cbuf_Init();
+  cmd.Cmd_Init();
+  try {
+    snd_dma.S_Init();
+    await fn(FakeContext.last);
+  } finally {
+    snd_dma.S_Shutdown();
+    if (hadWindow) globalThis.window = old;
+    else delete globalThis.window;
+  }
+}
+
+Deno.test("S_UnlockAudio resumes an interrupted or suspended context", async () => {
+  await withContext((ctx) => {
+    for (const state of ["interrupted", "suspended"]) {
+      ctx.state = state;
+      ctx.resumes = 0;
+      snd_dma.S_UnlockAudio();
+      assertEqual(ctx.resumes, 1, `resume count in ${state}`);
+    }
+
+    ctx.state = "running";
+    ctx.resumes = 0;
+    snd_dma.S_UnlockAudio();
+    assertEqual(ctx.resumes, 0, "no resume while running");
+  });
+});
+
+Deno.test("S_UnlockAudio does not resume a closed or blocked context", async () => {
+  await withContext((ctx) => {
+    ctx.state = "closed";
+    snd_dma.S_UnlockAudio();
+    assertEqual(ctx.resumes, 0, "no resume when closed");
+
+    snd_dma.S_BlockSound();
+    try {
+      ctx.state = "interrupted";
+      snd_dma.S_UnlockAudio();
+      assertEqual(ctx.resumes, 0, "no resume while blocked");
+    } finally {
+      snd_dma.S_UnblockSound();
+    }
+  });
+});
+
+Deno.test("statechange away from running tries to resume unless blocked", async () => {
+  await withContext((ctx) => {
+    assertEqual(
+      ctx.listeners.length,
+      1,
+      "statechange listener registered once",
+    );
+
+    ctx.setState("interrupted");
+    assertEqual(ctx.resumes, 1, "resume on interrupted");
+
+    ctx.setState("running");
+    assertEqual(ctx.resumes, 1, "no resume on running");
+
+    snd_dma.S_BlockSound();
+    try {
+      const before = ctx.resumes;
+      ctx.setState("suspended");
+      assertEqual(ctx.resumes, before, "no resume while blocked");
+    } finally {
+      snd_dma.S_UnblockSound();
+    }
+  });
+});
+
+// Tests for S_Update's static sound combining, ported from id's snd_dma.c:
+// audible static channels of the same sfx add their volumes into one
+// channel "so we don't mix five torches every frame".
+addFakePack([
+  { name: "sound/combine/torch.wav", data: makeWav(400, { loopstart: 0 }) },
+  { name: "sound/combine/hum.wav", data: makeWav(400, { loopstart: 0 }) },
+  { name: "sound/combine/shot.wav", data: makeWav(400) },
+]);
+
+const zero = new Float32Array(3);
+
+function staticChannel(n) {
+  return sound.channels[NUM_AMBIENTS + sound.MAX_DYNAMIC_CHANNELS + n];
+}
+
+Deno.test("a sound to the listener's right is louder in the right ear", () => {
+  const oldView = cl.viewentity;
+  cl.viewentity = 1;
+  try {
+    withSound((ctx) => {
+      const hum = snd_dma.S_PrecacheSound("combine/hum.wav");
+      // entity 2, 100 units along the listener's right (+Y)
+      snd_dma.S_StartSound(2, 1, hum, new Float32Array([0, 100, 0]), 1, 1);
+      snd_dma.S_Update(
+        zero,
+        new Float32Array([1, 0, 0]),
+        new Float32Array([0, 1, 0]),
+        new Float32Array([0, 0, 1]),
+      );
+      assertEqual(ctx.playing.length, 1, "the sound plays");
+      const { left, right } = ctx.playing[0].ears;
+      assert(right > left, "the right ear's gain is higher");
+    });
+  } finally {
+    cl.viewentity = oldView;
+  }
+});
+
+Deno.test("static sounds of one sfx combine into the first channel", () => {
+  withSound((ctx) => {
+    const torch = snd_dma.S_PrecacheSound("combine/torch.wav");
+    for (let i = 0; i < 3; i++) {
+      snd_dma.S_StaticSound(torch, zero, 255, 1);
+    }
+
+    snd_dma.S_Update(zero, zero, zero, zero);
+
+    assertEqual(
+      staticChannel(0).leftvol,
+      765,
+      "first channel has all three volumes",
+    );
+    assertEqual(staticChannel(0).rightvol, 765, "right too");
+    for (let i = 1; i < 3; i++) {
+      assertEqual(
+        staticChannel(i).leftvol + staticChannel(i).rightvol,
+        0,
+        `channel ${i} muted`,
+      );
+    }
+
+    assertEqual(ctx.playing.length, 1, "only the first channel plays");
+    const { left, right } = ctx.playing[0].ears;
+    assertEqual(left, 1, "summed volume clamped to 255 as the C mixer does");
+    assertEqual(right, 1, "each side clamped");
+  });
+});
+
+Deno.test("combining searches back past other sfx, and leaves dynamic channels alone", () => {
+  withSound(() => {
+    const torch = snd_dma.S_PrecacheSound("combine/torch.wav");
+    const hum = snd_dma.S_PrecacheSound("combine/hum.wav");
+    snd_dma.S_StaticSound(torch, zero, 100, 1);
+    snd_dma.S_StaticSound(hum, zero, 100, 1);
+    snd_dma.S_StaticSound(torch, zero, 100, 1);
+    snd_dma.S_StaticSound(hum, zero, 100, 1);
+
+    const shot = snd_dma.S_PrecacheSound("combine/shot.wav");
+    snd_dma.S_StartSound(101, 1, shot, zero, 1, 1);
+    snd_dma.S_StartSound(102, 1, shot, zero, 1, 1);
+
+    snd_dma.S_Update(zero, zero, zero, zero);
+
+    assertEqual(staticChannel(0).leftvol, 200, "torch: first and third");
+    assertEqual(staticChannel(1).leftvol, 200, "hum: second and fourth");
+    assertEqual(staticChannel(2).leftvol, 0, "third muted");
+    assertEqual(staticChannel(3).leftvol, 0, "fourth muted");
+
+    let dynamic = 0;
+    for (
+      let i = NUM_AMBIENTS;
+      i < NUM_AMBIENTS + sound.MAX_DYNAMIC_CHANNELS;
+      i++
+    ) {
+      const ch = sound.channels[i];
+      if (ch.sfx === shot) {
+        dynamic++;
+        assertEqual(ch.leftvol, 255, "dynamic channel keeps its own volume");
+      }
+    }
+
+    assertEqual(dynamic, 2, "two dynamic channels of the same sfx");
+  });
+});
+
+Deno.test("the search matches an earlier channel by sfx alone, even out of range, as in C", () => {
+  // statics are entnum -1: keep them off the full-volume view entity path
+  const oldView = cl.viewentity;
+  cl.viewentity = 1;
+
+  try {
+    withSound((ctx) => {
+      // attenuation 1 fades out at 64000 units
+      const torch = snd_dma.S_PrecacheSound("combine/torch.wav");
+      const far = new Float32Array([96000, 0, 0]);
+      snd_dma.S_StaticSound(torch, zero, 255, 1);
+      snd_dma.S_StaticSound(torch, far, 255, 1);
+
+      // at the second torch the first is out of range, but the second
+      // still combines into it: C's search tests sfx, not volume
+      snd_dma.S_Update(far, zero, zero, zero);
+      assertEqual(
+        staticChannel(0).leftvol,
+        255,
+        "first channel carries the second torch",
+      );
+      assertEqual(staticChannel(1).leftvol, 0, "second channel muted");
+      assertEqual(ctx.playing.length, 1, "only the first channel plays");
+
+      // halfway, both are audible and add up
+      snd_dma.S_Update(new Float32Array([48000, 0, 0]), zero, zero, zero);
+      assertEqual(
+        staticChannel(0).leftvol,
+        2 * 63,
+        "first channel carries both",
+      );
+      assertEqual(staticChannel(1).leftvol, 0, "second channel still muted");
+
+      // out of range of both: nothing combines and the nodes go silent
+      snd_dma.S_Update(new Float32Array([0, 200000, 0]), zero, zero, zero);
+      assertEqual(staticChannel(0).leftvol, 0, "silent");
+      assertEqual(ctx.playing.length, 1, "the source is kept");
+      assertEqual(ctx.playing[0].ears.left, 0, "and muted");
+    });
+  } finally {
+    cl.viewentity = oldView;
+  }
+});
+
+// SND_PickChannel, through S_StartSound: eight dynamic channels, each busy with
+// a sound of its own entity
+const LONG = 2000; // samples at 11025 Hz
+const SHORT = 400;
+
+addFakePack([
+  { name: "sound/pick/long.wav", data: makeWav(LONG) },
+  { name: "sound/pick/short.wav", data: makeWav(SHORT) },
+]);
+
+function play(entnum, entchannel, name) {
+  const sfx = snd_dma.S_PrecacheSound("pick/" + name + ".wav");
+  snd_dma.S_StartSound(entnum, entchannel, sfx, zero, 1, 0);
+}
+
+// Starts a ninth sound and returns the indices of the sources it stopped
+function stoppedByNinth(ctx) {
+  const before = ctx.sources.map((source) => source.playing);
+  const count = ctx.sources.length;
+  play(2, 1, "long");
+  assertEqual(ctx.sources.length, count + 1, "the new sound plays");
+  return ctx.sources.slice(0, count).flatMap((source, i) =>
+    before[i] && !source.playing ? [i] : []
+  ).join(" ");
+}
+
+function pickTest(name, fn) {
+  Deno.test(name, () => {
+    const listener = { viewentity: 1, worldmodel: null, frametime: 0 };
+    snd_dma.S_SetListener(listener);
+    try {
+      withSound((ctx) => {
+        snd_dma.S_Update(zero, zero, zero, zero); // paintedtime from this clock
+        fn(ctx);
+      });
+    } finally {
+      snd_dma.S_SetListener(null);
+    }
+  });
+}
+
+pickTest("a new sound replaces the one nearest its end", (ctx) => {
+  for (let i = 0; i < 8; i++) play(100 + i, 1, i === 5 ? "short" : "long");
+  assertEqual(stoppedByNinth(ctx), "5", "the short one");
+});
+
+pickTest("the time left counts from the audio clock", (ctx) => {
+  for (let i = 0; i < 7; i++) {
+    play(100 + i, 1, "long");
+    ctx.currentTime += 10 / 11025;
+    snd_dma.S_Update(zero, zero, zero, zero);
+  }
+  ctx.currentTime = (LONG - 100) / 11025;
+  snd_dma.S_Update(zero, zero, zero, zero);
+  play(107, 1, "short");
+  assertEqual(stoppedByNinth(ctx), "0", "the first long one");
+});
+
+pickTest("a looping sound's end moves on with each repeat", (ctx) => {
+  addFakePack([{
+    name: "sound/pick/loop.wav",
+    data: makeWav(SHORT, { loopstart: 0 }),
+  }]);
+  play(100, 1, "loop");
+  ctx.currentTime = (3 * SHORT - 10) / 11025; // 10 samples before a repeat
+  snd_dma.S_Update(zero, zero, zero, zero);
+  ctx.currentTime = (3 * SHORT + 10) / 11025; // 10 after it
+  snd_dma.S_Update(zero, zero, zero, zero);
+  play(101, 1, "short");
+  for (let i = 2; i < 8; i++) play(100 + i, 1, "long");
+  assertEqual(stoppedByNinth(ctx), "0", "ends 10 samples before the short one");
+});
+
+pickTest("a finished sound's channel is free", (ctx) => {
+  for (let i = 0; i < 8; i++) play(100 + i, 1, "long");
+  ctx.sources[7].end();
+  assertEqual(stoppedByNinth(ctx), "", "nothing stopped");
+});
+
+pickTest("a sound that could not start leaves its channel free", (ctx) => {
+  ctx.state = "suspended";
+  play(1, 1, "long"); // the player's, so protected if it were playing
+  ctx.state = "running";
+  for (let i = 0; i < 7; i++) play(100 + i, 1, "long");
+  assertEqual(stoppedByNinth(ctx), "", "nothing stopped");
+});
+
+pickTest("other entities don't replace the player's sounds", (ctx) => {
+  play(1, 1, "short"); // would go first
+  for (let i = 1; i < 7; i++) play(100 + i, 1, "long");
+  play(107, 1, "short");
+  assertEqual(stoppedByNinth(ctx), "7", "the next nearest its end");
+
+  // unless every channel has one
+  snd_dma.S_StopAllSounds();
+  for (let i = 0; i < 8; i++) play(1, 0, "long");
+  const count = ctx.sources.length;
+  play(2, 1, "long");
+  assertEqual(ctx.sources.length, count, "then the new sound is dropped");
+});
+
+pickTest(
+  "an entity's sound replaces its last one on the same channel",
+  (ctx) => {
+    play(7, 3, "long");
+    play(7, 4, "long");
+    play(7, 3, "short");
+    const playing = () => ctx.sources.map((s) => s.playing ? 1 : 0).join("");
+    assertEqual(playing(), "011", "channel 3 replaced");
+    play(7, 0, "long");
+    play(7, 0, "long");
+    assertEqual(playing(), "01111", "channel 0 never replaces");
+    play(7, -1, "long");
+    assertEqual(
+      ctx.playing.length,
+      4,
+      "-1 replaces one of the entity's sounds, whatever its channel",
+    );
+  },
+);
+
+Deno.test("S_StopSound and S_StopAllSounds stop what is playing", () => {
+  withSound((ctx) => {
+    play(7, 3, "long");
+    play(8, 3, "long");
+    snd_dma.S_StopSound(7, 3);
+    assertEqual(ctx.sources[0].playing, false, "entity 7 stopped");
+    assertEqual(ctx.sources[1].playing, true, "entity 8 not");
+    snd_dma.S_StopAllSounds();
+    assertEqual(ctx.playing.length, 0, "all stopped");
+  });
+});
+
+pickTest("a stopped sound's ended event leaves its successor alone", (ctx) => {
+  play(7, 3, "long");
+  play(7, 3, "long");
+  ctx.sources[0].end(); // browsers report the end after stop() too
+  snd_dma.S_StopSound(7, 3);
+  assertEqual(ctx.playing.length, 0, "the second can still be stopped");
+});
+
+// The lines fn prints to the console
+function printed(fn) {
+  let text = "";
+  console_.Con_SetAgentHook((txt) => text += txt);
+  try {
+    fn();
+  } finally {
+    console_.Con_SetAgentHook(null);
+  }
+  return text.trimEnd().split("\n");
+}
+
+function command(text) {
+  return printed(() => cmd.Cmd_ExecuteString(text, cmd.src_command));
+}
+
+Deno.test("soundinfo and soundlist print the format and the loaded sounds", () => {
+  addFakePack([
+    { name: "sound/list/z.wav", data: makeWav(100, { bits: 16 }) },
+    { name: "sound/list/a.wav", data: makeWav(50, { loopstart: 0 }) },
+  ]);
+  assertEqual(command("soundinfo")[0], "sound system not started", "before");
+  withSound(() => {
+    assertEqual(command("soundinfo")[0], "16 bit, stereo, 11025 Hz", "started");
+    for (const name of ["z", "missing", "a", "z"]) {
+      snd_dma.S_PrecacheSound("list/" + name + ".wav");
+    }
+    assertEqual(
+      command("soundlist").join("|"),
+      "list/z.wav : 200 ( )|list/a.wav : 50 (L)|Total resident: 250",
+      "in the order they were first named",
+    );
+  });
+  withSound(() => {
+    assertEqual(command("soundlist").join(), "Total resident: 0", "cleared");
+  });
+});
+
+Deno.test("sound names are limited to 1024, and to 63 characters", () => {
+  withSound(() => {
+    cvar.Cvar_Set("precache", "0");
+    try {
+      let last = null;
+      // S_Init has named the two ambients
+      for (let i = 2; i < 1024; i++) last = snd_dma.S_PrecacheSound("n" + i);
+      assert(last !== null, "the 1024th");
+      const full = printed(() =>
+        assertEqual(snd_dma.S_PrecacheSound("one more"), null, "the 1025th")
+      );
+      assertEqual(full[0], "S_FindName: out of sfx_t", "says so");
+      assertEqual(snd_dma.S_PrecacheSound("n1023"), last, "known names work");
+      const long = printed(() =>
+        assertEqual(snd_dma.S_PrecacheSound("x".repeat(64)), null, "too long")
+      );
+      assertEqual(long[0], "Sound name too long: " + "x".repeat(64), "says so");
+    } finally {
+      cvar.Cvar_Set("precache", "1");
+    }
+  });
+});

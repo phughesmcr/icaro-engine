@@ -92,7 +92,7 @@ export const RTCLOBBY_ROOM_CODE = /^[A-HJ-NP-Z2-9]{8}$/;
 
 // How the lobby's LOBBY_ERROR for a missing room begins (lobby/lobby_rtc.ts
 // _join and _signal): the room's host has left, so a reconnect to it gives up
-// (net_webrtc.ts). tests/net_rtclobby_test.js checks it against the lobby.
+// (net_webrtc.ts). tests/platform/browser/net/net_rtclobby_test.js checks it against the lobby.
 export const RTCLOBBY_ROOM_GONE = "Room not found";
 
 // STUN only, until the lobby sends its list
