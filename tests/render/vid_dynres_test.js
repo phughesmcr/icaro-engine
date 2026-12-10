@@ -5,10 +5,10 @@
 // vid.ts alone hits a pre-existing import cycle (render.ts vrect_t TDZ)
 await import("../../src/render/gl_rsurf.ts");
 const {
-  DynRes_Expected,
-  DynRes_NewState,
-  DynRes_ResetTiming,
-  DynRes_Sample,
+  dynresExpected,
+  dynresNewState,
+  dynresResetTiming,
+  dynresSample,
   DYNRES_STEPS,
   DYNRES_TOUCH_REFRESH,
   DYNRES_UP_DELAY,
@@ -25,7 +25,7 @@ function run(st, clock, interval, seconds, maxfps, minRefresh = 0) {
   const end = clock.t + seconds;
   while (clock.t < end) {
     clock.t += typeof interval === "function" ? interval(st.level) : interval;
-    const level = DynRes_Sample(st, clock.t, maxfps, minRefresh);
+    const level = dynresSample(st, clock.t, maxfps, minRefresh);
     if (level !== -1) changes.push(level);
   }
   return changes;
@@ -36,16 +36,16 @@ function near(a, b) {
 }
 
 Deno.test("expected interval: the cap rounded up to whole refreshes", () => {
-  if (!near(DynRes_Expected(72, 1 / 60), 1 / 60)) throw new Error("72 @ 60");
-  if (!near(DynRes_Expected(72, 1 / 90), 2 / 90)) throw new Error("72 @ 90");
-  if (!near(DynRes_Expected(72, 1 / 120), 2 / 120)) {
+  if (!near(dynresExpected(72, 1 / 60), 1 / 60)) throw new Error("72 @ 60");
+  if (!near(dynresExpected(72, 1 / 90), 2 / 90)) throw new Error("72 @ 90");
+  if (!near(dynresExpected(72, 1 / 120), 2 / 120)) {
     throw new Error("72 @ 120");
   }
-  if (!near(DynRes_Expected(72, 1 / 72), 1 / 72)) throw new Error("72 @ 72");
-  if (!near(DynRes_Expected(30, 1 / 60), 2 / 60)) throw new Error("30 @ 60");
-  if (!near(DynRes_Expected(0, 1 / 60), 1 / 60)) throw new Error("0 @ 60");
-  if (!near(DynRes_Expected(144, 1 / 60), 1 / 60)) throw new Error("144 @ 60");
-  if (!near(DynRes_Expected(72, Infinity), 1 / 72)) {
+  if (!near(dynresExpected(72, 1 / 72), 1 / 72)) throw new Error("72 @ 72");
+  if (!near(dynresExpected(30, 1 / 60), 2 / 60)) throw new Error("30 @ 60");
+  if (!near(dynresExpected(0, 1 / 60), 1 / 60)) throw new Error("0 @ 60");
+  if (!near(dynresExpected(144, 1 / 60), 1 / 60)) throw new Error("144 @ 60");
+  if (!near(dynresExpected(72, Infinity), 1 / 72)) {
     throw new Error("no refresh seen yet: the cap");
   }
 });
@@ -61,7 +61,7 @@ Deno.test("frames at the expected rate never step down", () => {
       [144, 120, 1],
     ]
   ) {
-    const st = DynRes_NewState();
+    const st = dynresNewState();
     const changes = run(st, { t: 100 }, every / hz, 30, maxfps);
     if (changes.length !== 0) {
       throw new Error(`${maxfps} fps @ ${hz} Hz stepped: ${changes}`);
@@ -70,7 +70,7 @@ Deno.test("frames at the expected rate never step down", () => {
 });
 
 Deno.test("GPU-bound frames step down, one step per settle", () => {
-  const st = DynRes_NewState();
+  const st = dynresNewState();
   const clock = { t: 100 };
   run(st, clock, 1 / 60, 3, 72); // learn the refresh interval
   // frame time follows the pixels drawn, still too slow at the floor
@@ -100,7 +100,7 @@ function jittered60() {
 }
 
 Deno.test("jittered 60 Hz callbacks don't step down", () => {
-  const st = DynRes_NewState();
+  const st = dynresNewState();
   const changes = run(st, { t: 100 }, jittered60(), 60, 250);
   if (changes.length !== 0) throw new Error(`stepped: ${changes}`);
   if (st.vsync < 0.016) throw new Error(`refresh ${st.vsync}`);
@@ -110,7 +110,7 @@ Deno.test("a short 120 Hz burst doesn't make 60 Hz slow", () => {
   // from page load, and later in the game; bursts at various block phases
   for (const before of [0, 2, 3.1, 3.25, 3.43, 10.25]) {
     for (const burst of [0.1, 0.5, 1.05, 1.15, 1.3, 1.7]) {
-      const st = DynRes_NewState();
+      const st = dynresNewState();
       const clock = { t: 100 };
       const changes = [
         ...run(st, clock, 1 / 60, before, 250),
@@ -128,7 +128,7 @@ Deno.test("a short 120 Hz burst doesn't make 60 Hz slow", () => {
 });
 
 Deno.test("repeated brief touches don't add up to a faster rate", () => {
-  const st = DynRes_NewState();
+  const st = dynresNewState();
   const clock = { t: 100 };
   run(st, clock, 1 / 60, 3, 250);
   for (let i = 0; i < 40; i++) {
@@ -138,14 +138,14 @@ Deno.test("repeated brief touches don't add up to a faster rate", () => {
   // nor does a rate held on both sides of a gap (a hidden tab, a map load)
   run(st, clock, 1 / 120, 1.6, 250);
   clock.t += 5;
-  DynRes_Sample(st, clock.t, 250);
+  dynresSample(st, clock.t, 250);
   run(st, clock, 1 / 120, 1.6, 250);
   if (!near(st.vsync, 1 / 60)) throw new Error(`refresh ${st.vsync}`);
 });
 
 Deno.test("a floor under 10% faster is given back, a faster one kept", () => {
   for (const [floor, level] of [[0.037, 0], [0.032, 4]]) {
-    const st = DynRes_NewState();
+    const st = dynresNewState();
     const clock = { t: 100 };
     run(st, clock, 1 / 60, 3, 250);
     const gpu = (l) => (l === DYNRES_STEPS.length - 1 ? floor : 0.04);
@@ -155,7 +155,7 @@ Deno.test("a floor under 10% faster is given back, a faster one kept", () => {
 });
 
 Deno.test("a heavier scene at the floor stays at the floor", () => {
-  const st = DynRes_NewState();
+  const st = dynresNewState();
   const clock = { t: 100 };
   run(st, clock, 1 / 60, 3, 250);
   let full = 0.045;
@@ -169,7 +169,7 @@ Deno.test("a heavier scene at the floor stays at the floor", () => {
 });
 
 Deno.test("the rate dropping while a step down is given back too", () => {
-  const st = DynRes_NewState();
+  const st = dynresNewState();
   const clock = { t: 100 };
   run(st, clock, 1 / 120, 5, 250);
   // GPU-bound on 120 Hz: one step keeps up, with a failed probe behind it
@@ -186,7 +186,7 @@ Deno.test("the rate dropping while a step down is given back too", () => {
 
 Deno.test("touch: 120 Hz with drops to 60 Hz never steps down", () => {
   for (const [fast, slow] of [[4, 0.5], [4, 1], [4, 2], [10, 1], [30, 3]]) {
-    const st = DynRes_NewState();
+    const st = dynresNewState();
     const clock = { t: 100 };
     const min = DYNRES_TOUCH_REFRESH;
     const changes = run(st, clock, 1 / 120, 5, 250, min);
@@ -202,7 +202,7 @@ Deno.test("touch: 120 Hz with drops to 60 Hz never steps down", () => {
 });
 
 Deno.test("touch: under 48 fps steps down, and 60 steps back up", () => {
-  const st = DynRes_NewState();
+  const st = dynresNewState();
   const clock = { t: 100 };
   const min = DYNRES_TOUCH_REFRESH;
   run(st, clock, 1 / 120, 5, 250, min);
@@ -214,7 +214,7 @@ Deno.test("touch: under 48 fps steps down, and 60 steps back up", () => {
 });
 
 Deno.test("jitter doesn't stop a step back up", () => {
-  const st = DynRes_NewState();
+  const st = dynresNewState();
   const clock = { t: 100 };
   run(st, clock, 1 / 60, 3, 250);
   run(st, clock, 1 / 30, 1.6, 250);
@@ -224,7 +224,7 @@ Deno.test("jitter doesn't stop a step back up", () => {
 });
 
 Deno.test("a sustained 120 Hz is expected: 60 fps on it steps down", () => {
-  const st = DynRes_NewState();
+  const st = dynresNewState();
   const clock = { t: 100 };
   run(st, clock, 1 / 120, 5, 250);
   if (!near(st.vsync, 1 / 120)) throw new Error(`refresh ${st.vsync}`);
@@ -234,7 +234,7 @@ Deno.test("a sustained 120 Hz is expected: 60 fps on it steps down", () => {
 });
 
 Deno.test("steps that buy nothing are given back (120 Hz, then 60)", () => {
-  const st = DynRes_NewState();
+  const st = dynresNewState();
   const clock = { t: 100 };
   run(st, clock, 1 / 120, 5, 250);
   const changes = run(st, clock, 1 / 60, 60, 250);
@@ -246,7 +246,7 @@ Deno.test("steps that buy nothing are given back (120 Hz, then 60)", () => {
 });
 
 Deno.test("a really slow GPU steps down and stays down", () => {
-  const st = DynRes_NewState();
+  const st = dynresNewState();
   const clock = { t: 100 };
   run(st, clock, 1 / 60, 3, 250);
   // 30 fps at full scale and one step down, 60 from there
@@ -257,7 +257,7 @@ Deno.test("a really slow GPU steps down and stays down", () => {
 });
 
 Deno.test("a short hitch doesn't step down", () => {
-  const st = DynRes_NewState();
+  const st = dynresNewState();
   const clock = { t: 100 };
   run(st, clock, 1 / 60, 3, 72);
   const changes = [
@@ -268,7 +268,7 @@ Deno.test("a short hitch doesn't step down", () => {
 });
 
 Deno.test("gaps over a quarter second are not samples", () => {
-  const st = DynRes_NewState();
+  const st = dynresNewState();
   const clock = { t: 100 };
   run(st, clock, 1 / 60, 3, 72);
   // a hidden tab: one frame a second for a minute
@@ -281,14 +281,14 @@ function next(st, clock, interval, limit, maxfps) {
   const end = clock.t + limit;
   while (clock.t < end) {
     clock.t += interval(st.level);
-    const level = DynRes_Sample(st, clock.t, maxfps);
+    const level = dynresSample(st, clock.t, maxfps);
     if (level !== -1) return { t: clock.t, level };
   }
   return null;
 }
 
 Deno.test("steps up as a probe after the delay; a failed probe doubles it", () => {
-  const st = DynRes_NewState();
+  const st = dynresNewState();
   const clock = { t: 100 };
   run(st, clock, 1 / 60, 3, 72);
   // full scale too slow, one step down keeps up
@@ -317,7 +317,7 @@ Deno.test("steps up as a probe after the delay; a failed probe doubles it", () =
 });
 
 Deno.test("a probe that holds resets the back-off", () => {
-  const st = DynRes_NewState();
+  const st = dynresNewState();
   const clock = { t: 100 };
   run(st, clock, 1 / 60, 3, 72);
   let heavy = true;
@@ -335,24 +335,24 @@ Deno.test("a probe that holds resets the back-off", () => {
 });
 
 Deno.test("a reset keeps the level, the back-off and the refresh interval", () => {
-  const st = DynRes_NewState();
+  const st = dynresNewState();
   const clock = { t: 100 };
   run(st, clock, 1 / 60, 3, 72);
   run(st, clock, 1 / 30, 1.6, 72);
   const level = st.level;
-  DynRes_ResetTiming(st);
+  dynresResetTiming(st);
   if (st.level !== level || level === 0) throw new Error("level kept");
   if (!near(st.vsync, 1 / 60)) throw new Error("refresh interval kept");
   if (st.last !== 0 || st.ema !== 0) throw new Error("timing cleared");
   if (st.blockFrames !== 0 || st.held !== 0) throw new Error("blocks cleared");
   // the first frame after a reset is not a sample
-  if (DynRes_Sample(st, clock.t + 5, 72) !== -1) throw new Error("sampled");
+  if (dynresSample(st, clock.t + 5, 72) !== -1) throw new Error("sampled");
 });
 
 const { VID_SetTestRenderer } = await import(
   "../../src/platform/browser/vid.ts"
 );
-const { VID_DynResFrame, dynres_state, vid_dynres } = await import(
+const { vidDynResFrame, dynresState, vid_dynres } = await import(
   "../../src/render/vid_dynres.ts"
 );
 
@@ -373,7 +373,7 @@ function withRenderer(basescale, fn) {
   } finally {
     VID_SetTestRenderer(null, 1);
     vid_dynres.value = oldValue;
-    dynres_state.level = 0;
+    dynresState.level = 0;
     if (hadWindow) globalThis.window = oldWindow;
     else delete globalThis.window;
   }
@@ -400,20 +400,20 @@ Deno.test("VID_DynResFrame puts the full scale back when off or held", async () 
   const vid = await import("../../src/platform/browser/vid.ts");
   withRenderer(1, (_r, calls) => {
     vid_dynres.value = 0;
-    VID_DynResFrame(72, false, 1);
+    vidDynResFrame(72, false, 1);
     if (calls.length !== 0) throw new Error("off at full scale: no call");
 
     for (const [on, hold] of [[0, false], [1, true]]) {
       vid_dynres.value = on;
-      dynres_state.level = 3;
+      dynresState.level = 3;
       vid.VID_SetDynamicScale(DYNRES_STEPS[3]);
       calls.length = 0;
-      VID_DynResFrame(72, hold, 1);
-      if (dynres_state.level !== 0) throw new Error("level reset");
+      vidDynResFrame(72, hold, 1);
+      if (dynresState.level !== 0) throw new Error("level reset");
       if (calls.length !== 1 || !near(calls[0], 2)) {
         throw new Error(`full scale back: ${calls}`);
       }
-      if (dynres_state.last !== 0) throw new Error("timing dropped");
+      if (dynresState.last !== 0) throw new Error("timing dropped");
     }
   });
 });
@@ -424,21 +424,21 @@ Deno.test("VID_DynResFrame caps the expected rate on touch devices", () => {
     withRenderer(1, () => {
       vid_dynres.value = 1;
       vid_state.touch_primary = true;
-      Object.assign(dynres_state, DynRes_NewState());
+      Object.assign(dynresState, dynresNewState());
       let now = 100;
       for (const [hz, seconds] of [[120, 5], [60, 10]]) {
         for (let i = 0; i < hz * seconds; i++) {
           now += 1 / hz;
-          VID_DynResFrame(250, false, now);
+          vidDynResFrame(250, false, now);
         }
       }
-      if (dynres_state.level !== 0) {
-        throw new Error(`level ${dynres_state.level}`);
+      if (dynresState.level !== 0) {
+        throw new Error(`level ${dynresState.level}`);
       }
     });
   } finally {
     vid_state.touch_primary = touch;
-    Object.assign(dynres_state, DynRes_NewState());
+    Object.assign(dynresState, dynresNewState());
   }
 });
 
@@ -446,11 +446,11 @@ Deno.test("VID_DynResFrame does nothing without a renderer", () => {
   const oldValue = vid_dynres.value;
   try {
     vid_dynres.value = 1;
-    dynres_state.level = 2;
-    VID_DynResFrame(72, true, 1);
-    if (dynres_state.level !== 2) throw new Error("touched");
+    dynresState.level = 2;
+    vidDynResFrame(72, true, 1);
+    if (dynresState.level !== 2) throw new Error("touched");
   } finally {
     vid_dynres.value = oldValue;
-    dynres_state.level = 0;
+    dynresState.level = 0;
   }
 });

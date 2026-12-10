@@ -240,22 +240,22 @@ Deno.test("'{' textures make index 255 transparent and alpha-test it", () => {
     // the materials: lightmapped and unlit world batches
     for (const lm of [{}, null]) {
       assertEqual(
-        gl_world_meshes.R_CreateWorldMaterial(fence, lm, false).alphaTest,
+        gl_world_meshes.rCreateWorldMaterial(fence, lm, false).alphaTest,
         gl_world_meshes.FENCE_ALPHATEST,
         "fence material alpha-tests",
       );
       assertEqual(
-        gl_world_meshes.R_CreateWorldMaterial(fence, lm, true).alphaTest,
+        gl_world_meshes.rCreateWorldMaterial(fence, lm, true).alphaTest,
         gl_world_meshes.FENCE_ALPHATEST,
         "underwater fence material alpha-tests",
       );
       assertEqual(
-        gl_world_meshes.R_CreateWorldMaterial(plain, lm, false).alphaTest,
+        gl_world_meshes.rCreateWorldMaterial(plain, lm, false).alphaTest,
         0,
         "plain material does not",
       );
       assertEqual(
-        gl_world_meshes.R_CreateWorldMaterial(solid, lm, false).alphaTest,
+        gl_world_meshes.rCreateWorldMaterial(solid, lm, false).alphaTest,
         0,
         "opaque '{' material does not",
       );

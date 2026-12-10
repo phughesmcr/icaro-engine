@@ -42,7 +42,7 @@ Deno.test("dynamic light corona scale comes from radius, not time left, with zer
     light.minlight = 32;
 
     light.die = 10.1;
-    gl_rlight.R_RenderDlights(clFrame, scene);
+    gl_rlight.rRenderDlights(clFrame, scene);
     assertEqual(scene.children.length, 1, "corona attached");
     const corona = scene.children[0];
     assertEqual(corona instanceof THREE.Sprite, true, "additive corona sprite");
@@ -55,7 +55,7 @@ Deno.test("dynamic light corona scale comes from radius, not time left, with zer
     );
 
     light.die = 10.5;
-    gl_rlight.R_RenderDlights(clFrame, scene);
+    gl_rlight.rRenderDlights(clFrame, scene);
     assertNear(
       corona.scale.x,
       shortLivedScale,
@@ -64,7 +64,7 @@ Deno.test("dynamic light corona scale comes from radius, not time left, with zer
     );
 
     light.radius = 100;
-    gl_rlight.R_RenderDlights(clFrame, scene);
+    gl_rlight.rRenderDlights(clFrame, scene);
     assertNear(
       corona.scale.x,
       shortLivedScale / 2,
@@ -73,7 +73,7 @@ Deno.test("dynamic light corona scale comes from radius, not time left, with zer
     );
 
     light.radius = 30;
-    gl_rlight.R_RenderDlights(clFrame, scene);
+    gl_rlight.rRenderDlights(clFrame, scene);
     assertEqual(
       scene.children.length,
       0,
@@ -89,7 +89,7 @@ Deno.test("dynamic light corona scale comes from radius, not time left, with zer
       light.minlight = oldLights[i].minlight;
       light.origin.set(oldLights[i].origin);
     });
-    gl_rlight.R_RenderDlights(clFrame, scene);
+    gl_rlight.rRenderDlights(clFrame, scene);
   }
 });
 

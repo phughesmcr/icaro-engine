@@ -21,7 +21,7 @@
 import * as THREE from "three";
 import { RenderTarget } from "three/webgpu";
 import {
-  GL_CreateMirrorMaterial,
+  glCreateMirrorMaterial,
   type MirrorNodeMaterial,
 } from "./gl_materials.ts";
 import type { RendererLike } from "../platform/vid_state.ts";
@@ -40,13 +40,13 @@ interface MirrorRenderer extends RendererLike {
 
 // True when a mirror pass should run. GLQuake runs it for r_mirroralpha != 1;
 // values above 1 mean nothing, so only < 1 counts. No pass under WebXR.
-export function R_MirrorGate(alpha: number, xrActive: boolean): boolean {
+export function rMirrorGate(alpha: number, xrActive: boolean): boolean {
   return xrActive !== true && alpha < 1;
 }
 
 // Reflection maths. A plane is normal . p = dist, normal unit length.
 
-export function R_ReflectPoint(
+export function rReflectPoint(
   out: NumArray,
   p: NumArray,
   normal: NumArray,
@@ -59,7 +59,7 @@ export function R_ReflectPoint(
   return out;
 }
 
-export function R_ReflectVector(
+export function rReflectVector(
   out: NumArray,
   v: NumArray,
   normal: NumArray,
@@ -71,8 +71,8 @@ export function R_ReflectVector(
   return out;
 }
 
-// Scratch for R_MirrorCameraWorld (reflected in place: R_ReflectPoint and
-// R_ReflectVector read the input before writing the output).
+// Scratch for rMirrorCameraWorld (reflected in place: rReflectPoint and
+// rReflectVector read the input before writing the output).
 const _mcPos = new Float64Array(3);
 const _mcUp = new Float64Array(3);
 const _mcFwd = new Float64Array(3);
@@ -82,7 +82,7 @@ const _mcFwd = new Float64Array(3);
 // forward x up to keep a proper rotation (the image comes out flipped, which
 // the projective texture lookup in the mirror shader undoes).
 // cam is a column-major camera world matrix: x = right, y = up, z = -forward.
-export function R_MirrorCameraWorld(
+export function rMirrorCameraWorld(
   out: NumArray,
   cam: NumArray,
   normal: NumArray,
@@ -97,9 +97,9 @@ export function R_MirrorCameraWorld(
   _mcFwd[0] = -cam[8];
   _mcFwd[1] = -cam[9];
   _mcFwd[2] = -cam[10];
-  const pos = R_ReflectPoint(_mcPos, _mcPos, normal, dist);
-  const up = R_ReflectVector(_mcUp, _mcUp, normal);
-  const fwd = R_ReflectVector(_mcFwd, _mcFwd, normal);
+  const pos = rReflectPoint(_mcPos, _mcPos, normal, dist);
+  const up = rReflectVector(_mcUp, _mcUp, normal);
+  const fwd = rReflectVector(_mcFwd, _mcFwd, normal);
 
   // right = forward x up
   const rx = fwd[1] * up[2] - fwd[2] * up[1];
@@ -126,7 +126,7 @@ export function R_MirrorCameraWorld(
 }
 
 // Rigid-body inverse of a column-major matrix with orthonormal axes.
-export function R_RigidInverse(out: NumArray, m: NumArray): NumArray {
+export function rRigidInverse(out: NumArray, m: NumArray): NumArray {
   out[0] = m[0];
   out[1] = m[4];
   out[2] = m[8];
@@ -149,7 +149,7 @@ export function R_RigidInverse(out: NumArray, m: NumArray): NumArray {
 // Express the world plane (normal . p = dist, kept side positive) in camera
 // space as [ a, b, c, d ] with a*x + b*y + c*z + d >= 0 on the kept side.
 // view is the column-major world->camera matrix.
-export function R_PlaneToCameraSpace(
+export function rPlaneToCameraSpace(
   out: NumArray,
   normal: NumArray,
   dist: number,
@@ -177,7 +177,7 @@ export function R_PlaneToCameraSpace(
 // space, kept side positive, camera on the clipped side). Same as
 // THREE.Reflector. zeroToOne is for a projection with a 0..1 depth range
 // (THREE.WebGPUCoordinateSystem); the default is GL's -1..1.
-export function R_ObliqueProjection(
+export function rObliqueProjection(
   proj: NumArray,
   clipPlane: NumArray,
   bias = 0,
@@ -205,7 +205,7 @@ export function R_ObliqueProjection(
 // Render pass (TSL NodeMaterial from gl_materials.ts)
 
 // Everything the pass needs per frame is allocated once here or on first use
-// (Golden Rule #4): R_MirrorPass and R_MirrorCleanup allocate nothing after
+// (Golden Rule #4): rMirrorPass and rMirrorCleanup allocate nothing after
 // the first frame, except when a map has more visible mirror surfaces than
 // any frame before it, which grows the pools below.
 let _target: RenderTarget | null = null;
@@ -218,9 +218,9 @@ const _keepNormal = new Float64Array(3);
 const _clipPlane = new Float64Array(4);
 
 // Overlay meshes, one per visible mirror surface, kept in _group. They take
-// their surface's geometry for the frame and give it back in R_MirrorCleanup
+// their surface's geometry for the frame and give it back in rMirrorCleanup
 // (pointing at _emptyGeometry), so a disposed geometry from an earlier map
-// (R_ClearMirrors) is never kept alive by the pool.
+// (rClearMirrors) is never kept alive by the pool.
 const _meshes: THREE.Mesh[] = [];
 let _emptyGeometry: THREE.BufferGeometry | null = null;
 
@@ -256,9 +256,9 @@ function _ensureTarget(w: number, h: number): RenderTarget {
 // Render the reflected scene and put the mirror overlay into the scene.
 // items: [ { geom, texture, batch, instanceId } ] for the visible mirror
 // surfaces on `plane` ({ normal, dist }). hide: objects to hide in the
-// reflection (the view weapon). Call R_MirrorCleanup after the main render.
+// reflection (the view weapon). Call rMirrorCleanup after the main render.
 // Returns false when nothing was drawn.
-export function R_MirrorPass(
+export function rMirrorPass(
   renderer: MirrorRenderer,
   scene: THREE.Scene,
   camera: THREE.PerspectiveCamera,
@@ -312,8 +312,8 @@ export function R_MirrorPass(
   vc.matrixAutoUpdate = false;
   vc.matrixWorldAutoUpdate = false;
   const world = vc.matrixWorld.elements;
-  R_MirrorCameraWorld(world, cam, _keepNormal, keepDist);
-  R_RigidInverse(vc.matrixWorldInverse.elements, world);
+  rMirrorCameraWorld(world, cam, _keepNormal, keepDist);
+  rRigidInverse(vc.matrixWorldInverse.elements, world);
 
   // projective texture matrix: bias * projection * view, before the
   // oblique modification
@@ -338,13 +338,13 @@ export function R_MirrorPass(
   _textureMatrix.multiply(vc.projectionMatrix);
   _textureMatrix.multiply(vc.matrixWorldInverse);
 
-  R_PlaneToCameraSpace(
+  rPlaneToCameraSpace(
     _clipPlane,
     _keepNormal,
     keepDist,
     vc.matrixWorldInverse.elements,
   );
-  R_ObliqueProjection(vc.projectionMatrix.elements, _clipPlane, 0, zeroToOne);
+  rObliqueProjection(vc.projectionMatrix.elements, _clipPlane, 0, zeroToOne);
   vc.projectionMatrixInverse.copy(vc.projectionMatrix).invert();
 
   // render target at the size of the main viewport
@@ -391,12 +391,12 @@ export function R_MirrorPass(
 
   // overlay: the mirror surface drawn with the reflection mixed in. No
   // lightmap, as in GLQuake: R_Mirror's overlay loop calls R_RenderBrushPoly,
-  // which draws the texture and only chains the poly onto lightmap_polys.
+  // which draws the texture and only chains the poly onto lightmapPolys.
   // Both R_BlendLightmaps calls (gl_rsurf.c R_DrawBrushModel :1169 and
   // R_DrawWorld :1336) have already run for the frame, and the next
   // R_DrawWorld clears the chains, so the overlay is never lightmapped.
   const material = _material === null ?
-    (_material = GL_CreateMirrorMaterial(_textureMatrix)) :
+    (_material = glCreateMirrorMaterial(_textureMatrix)) :
     _material;
   const emptyGeometry = _emptyGeometry === null ?
     (_emptyGeometry = new THREE.BufferGeometry()) :
@@ -435,8 +435,8 @@ export function R_MirrorPass(
   return true;
 }
 
-// Undo R_MirrorPass after the main render. Safe to call every frame.
-export function R_MirrorCleanup(): void {
+// Undo rMirrorPass after the main render. Safe to call every frame.
+export function rMirrorCleanup(): void {
   if (_restoreCount < 0) {
     return;
   }

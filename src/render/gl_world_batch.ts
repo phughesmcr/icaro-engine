@@ -9,8 +9,8 @@
 // multi-draw, and merges only consecutive instances of the *same* geometry
 // range). A world batch holds surfaces that sit one after another in its
 // vertex buffer (addGeometry gives each the next range), and
-// R_MergeWorldBatchGroups orders them by leaf, so the surfaces the PVS shows
-// are mostly neighbours. R_MergeBatchDraws joins each run of visible instances
+// rMergeWorldBatchGroups orders them by leaf, so the surfaces the PVS shows
+// are mostly neighbours. rMergeBatchDraws joins each run of visible instances
 // whose ranges touch into one draw. Every world instance has the identity
 // matrix and no per-instance colour, so a run drawn under its first
 // instance's id looks the same as the instances drawn one by one.
@@ -48,7 +48,7 @@ type DrawParameters = (
 
 /**
  * BatchedMesh._updateDrawParameters for a batch that neither sorts nor tests
- * its instances (R_NameWorldBatch turns both off): one draw per run of
+ * its instances (rNameWorldBatch turns both off): one draw per run of
  * visible instances whose ranges are adjacent, in the format the backend
  * wants ("merged" on WebGPU, "multiDraw" otherwise). A batch that does sort
  * or cull, or draws as wireframe, takes Three.js's own.
@@ -114,7 +114,7 @@ const mergedUpdate: DrawParameters = function (
  * Makes batch draw each run of neighbouring visible instances as one draw
  * (mergedUpdate). Call it once, right after creating the batch.
  */
-export function R_MergeBatchDraws(batch: THREE.BatchedMesh): void {
+export function rMergeBatchDraws(batch: THREE.BatchedMesh): void {
   (batch as unknown as { _updateDrawParameters: DrawParameters })
     ._updateDrawParameters = mergedUpdate;
 }

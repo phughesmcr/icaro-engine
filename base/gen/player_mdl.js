@@ -11,7 +11,7 @@
 // 128x96 picture; each face of each box has a tile of it, laid out by planar
 // projection, and the shirt (indices 16-31) and the trousers (96-111) are
 // drawn in the ranges the engine translates for the player's colours
-// (R_TranslatePlayerSkin, and the menu's player preview).
+// (rTranslatePlayerSkin, and the menu's player preview).
 
 import { Dither, Image, inCircle } from "./raster.js";
 
@@ -47,7 +47,7 @@ const OUTLINE = 1;
 
 /**
  * Lighting normals: for each direction (x, y, z in -1..1) the index of the
- * engine's table of 162 normals (r_avertexnormals, anorm_dots.ts) that comes
+ * engine's table of 162 normals (rAvertexNormals, anorm_dots.ts) that comes
  * closest to it, found once by comparing the table with each direction.
  */
 const NORMALS = [

@@ -1,16 +1,16 @@
 // Origin: WinQuake/gl_rsurf.c; QuakeSpasm Quake/gl_sky.c
 // surface-related refresh code: the world
-// walk (R_RecursiveWorldNode, R_DrawWorld, DrawTextureChains, R_MarkLeaves),
-// R_RenderBrushPoly, R_DrawSequentialPoly, R_DrawWaterSurfaces,
-// BuildSurfaceDisplayList and GL_BuildLightmaps
+// walk (rRecursiveWorldNode, rDrawWorld, drawTextureChains, rMarkLeaves),
+// rRenderBrushPoly, rDrawSequentialPoly, rDrawWaterSurfaces,
+// buildSurfaceDisplayList and glBuildLightmaps
 //
 // Its caches are in gl_lightmap.ts, gl_world_meshes.ts, gl_water.ts,
-// gl_skychain.ts, gl_brush.ts and gl_mirrorchain.ts. R_WarmupMeshes is
+// gl_skychain.ts, gl_brush.ts and gl_mirrorchain.ts. rWarmupMeshes is
 // web-only (gl_warmup.ts).
 
 import * as THREE from "three";
-import { Sky_GetSkyBox } from "./gl_sky.ts";
-import { GL_SetWaterWarpTime } from "./gl_materials.ts";
+import { skyGetSkyBox } from "./gl_sky.ts";
+import { glSetWaterWarpTime } from "./gl_materials.ts";
 import { MAX_MODELS, MAX_VISEDICTS } from "../core/common/engine_defs.ts";
 import { R_StoreEfrags } from "../core/draw/gl_refrag.ts";
 import { r_refdef } from "../core/draw/render.ts";
@@ -23,7 +23,7 @@ import {
   r_mirroralpha,
   r_novis,
 } from "./glquake.ts";
-import { modelorg, R_CullBox } from "./gl_frustum.ts";
+import { modelorg, rCullBox } from "./gl_frustum.ts";
 import { PLANE_X, PLANE_Y, PLANE_Z } from "../core/model/bspfile.ts";
 import {
   type mleaf_t,
@@ -43,70 +43,67 @@ import {
   vectorNormalize,
 } from "../core/common/mathlib.ts";
 import { Mod_LeafPVS } from "../core/model/mod_shared.ts";
-import { GL_CheckAnisotropy } from "./gl_model_upload.ts";
-import { R_MirrorGate } from "./gl_rmirror.ts";
+import { glCheckAnisotropy } from "./gl_model_upload.ts";
+import { rMirrorGate } from "./gl_rmirror.ts";
 import { isXRActive } from "../platform/vid_state.ts";
-import { r_state } from "./r_state.ts";
+import { rState } from "./r_state.ts";
 import { r_bound } from "../core/draw/r_bind.ts";
 import {
-  r_clock,
-  R_ReadFrameClock,
-  R_TextureAnimationFrame,
-  R_WaterWarpTime,
+  rClock,
+  rReadFrameClock,
+  rTextureAnimationFrame,
+  rWaterWarpTime,
 } from "./gl_surf_anim.ts";
 import {
   _waterMeshesInScene,
   _waterMeshesThisFrame,
-  R_DisposeTurbSkyMeshes,
-  R_EnsureWorldGroup,
+  rDisposeTurbSkyMeshes,
+  rEnsureWorldGroup,
   worldGroup,
 } from "./gl_surf_state.ts";
 import {
   BLOCK_HEIGHT,
   BLOCK_WIDTH,
-  GL_CreateSurfaceLightmap,
-  lightmap_polys,
-  R_BlendLightmaps,
-  R_BuildLightmapPlanes,
-  R_DisposeLightmapAtlas,
-  R_RenderDynamicLightmaps,
-  R_SetLightmapFormat,
-  R_UpdateLightmapUniforms,
-  R_UpdateSurfaceLightmap,
+  glCreateSurfaceLightmap,
+  lightmapPolys,
+  rBlendLightmaps,
+  rBuildLightmapPlanes,
+  rDisposeLightmapAtlas,
+  rRenderDynamicLightmaps,
+  rSetLightmapFormat,
+  rUpdateLightmapUniforms,
+  rUpdateSurfaceLightmap,
 } from "./gl_lightmap.ts";
-import { R_MirrorChain } from "./gl_mirrorchain.ts";
+import { rMirrorChain } from "./gl_mirrorchain.ts";
 import {
-  R_BuildWorldMeshes,
-  R_DisposeWorldBatches,
-  R_UpdateWorldBatchVisibility,
-  R_UpdateWorldTextureAnimations,
+  rBuildWorldMeshes,
+  rDisposeWorldBatches,
+  rUpdateWorldBatchVisibility,
+  rUpdateWorldTextureAnimations,
 } from "./gl_world_meshes.ts";
 import {
   _getWaterMaterial,
-  GL_WaterAlphaForSurface,
-  R_AnyLiquidTranslucent,
-  R_DisposeWaterMaterials,
-  R_DrawTurbSurface,
-  R_LitWaterActive,
-  R_ResetLiquidAlpha,
-  R_UpdateWaterBatches,
+  glWaterAlphaForSurface,
+  rAnyLiquidTranslucent,
+  rDisposeWaterMaterials,
+  rDrawTurbSurface,
+  rLitWaterActive,
+  rResetLiquidAlpha,
+  rUpdateWaterBatches,
 } from "./gl_water.ts";
 import {
   alphaSkyMaterial,
-  R_DisposeSkyMaterials,
-  R_DrawSkyChain,
-  R_EnsureSkyMaterials,
-  R_SkyBoxMaterial,
+  rDisposeSkyMaterials,
+  rDrawSkyChain,
+  rEnsureSkyMaterials,
+  rSkyBoxMaterial,
   solidSkyMaterial,
 } from "./gl_skychain.ts";
-import {
-  R_DisposeBrushEntities,
-  R_RemoveBrushEntityGroups,
-} from "./gl_brush.ts";
+import { rDisposeBrushEntities, rRemoveBrushEntityGroups } from "./gl_brush.ts";
 
-// Cached buffers for BuildSurfaceDisplayList colinear elimination (Golden Rule #4)
-const _colinear_v1 = new Float32Array(3);
-const _colinear_v2 = new Float32Array(3);
+// Cached buffers for buildSurfaceDisplayList colinear elimination (Golden Rule #4)
+const _colinearV1 = new Float32Array(3);
+const _colinearV2 = new Float32Array(3);
 
 // Flag to track if PVS changed and visibility needs update
 let _visibilityNeedsUpdate = true;
@@ -121,23 +118,24 @@ let waterchain: msurface_t | null = null;
 let nColinElim = 0;
 
 // Pre-allocated scratch arrays to avoid per-frame allocations
-const _cullBoxMaxs = new Float32Array(3); // for R_CullBox in R_RecursiveWorldNode
+const _cullBoxMaxs = new Float32Array(3); // for rCullBox in rRecursiveWorldNode
 
 // Brush entity rendering support
 // currentRenderGroup is the THREE.Group that surface renderers add meshes to.
 // Defaults to worldGroup, but temporarily swapped to a brush entity group
-// during R_DrawBrushModel (equivalent of glPushMatrix/glPopMatrix).
+// during rDrawBrushModel (equivalent of glPushMatrix/glPopMatrix).
 let currentRenderGroup: THREE.Group | null = null;
 
-// R_DrawSequentialPoly
+// rDrawSequentialPoly
 //
 // Systems that have fast state and texture changes can just do everything
 // as it passes with no need to sort
 
-export function R_DrawSequentialPoly(s: msurface_t): void {
+/** @see WinQuake/gl_rsurf.c R_DrawSequentialPoly */
+export function rDrawSequentialPoly(s: msurface_t): void {
   // normal lightmaped poly
   if (!(s.flags & (SURF_DRAWSKY | SURF_DRAWTURB | SURF_UNDERWATER))) {
-    R_RenderDynamicLightmaps(s);
+    rRenderDynamicLightmaps(s);
     return;
   }
 
@@ -148,10 +146,10 @@ export function R_DrawSequentialPoly(s: msurface_t): void {
       // a drawn surface has a texture (Mod_LoadTexinfo)
       const texture = s.texinfo?.texture ?? null;
       if (texture !== null) {
-        R_ReadFrameClock(); // the engine sends turb surfaces to waterchain
-        R_DrawTurbSurface(
+        rReadFrameClock(); // the engine sends turb surfaces to waterchain
+        rDrawTurbSurface(
           s,
-          R_TextureAnimationFrame(texture, 0), // the world's frame
+          rTextureAnimationFrame(texture, 0), // the world's frame
           renderGroup,
         );
       }
@@ -167,59 +165,61 @@ export function R_DrawSequentialPoly(s: msurface_t): void {
   }
 
   // underwater warped with lightmap
-  // (the warp itself is in the world material: see DrawGLWaterPoly)
-  R_RenderDynamicLightmaps(s);
+  // (the warp itself is in the world material: see drawGLWaterPoly)
+  rRenderDynamicLightmaps(s);
 }
 
-// R_RenderBrushPoly
+// rRenderBrushPoly
 
-export function R_RenderBrushPoly(fa: msurface_t): void {
-  ++r_state.c_brush_polys;
+/** @see WinQuake/gl_rsurf.c R_RenderBrushPoly */
+export function rRenderBrushPoly(fa: msurface_t): void {
+  ++rState.cBrushPolys;
 
   if (fa.flags & SURF_DRAWSKY) {
-    // Sky surfaces are rendered via skychain in R_DrawSkyChain, not here
+    // Sky surfaces are rendered via skychain in rDrawSkyChain, not here
     return;
   }
 
   // a drawn surface has a texture (Mod_LoadTexinfo)
-  // (the clock is the one R_DrawWorld read for this frame)
-  // only the world draws through here, and its frame is 0 (R_DrawWorld)
+  // (the clock is the one rDrawWorld read for this frame)
+  // only the world draws through here, and its frame is 0 (rDrawWorld)
   const faTexture = fa.texinfo?.texture ?? null;
   if (faTexture === null) return;
-  const t = R_TextureAnimationFrame(faTexture, 0);
+  const t = rTextureAnimationFrame(faTexture, 0);
 
   if (fa.flags & SURF_DRAWTURB) {
     const renderGroup = currentRenderGroup || worldGroup;
     if (fa.polys && renderGroup) {
-      R_DrawTurbSurface(fa, t, renderGroup);
+      rDrawTurbSurface(fa, t, renderGroup);
     }
 
     return;
   }
 
   // C draws the texture pass here: DrawGLWaterPoly for SURF_UNDERWATER,
-  // else DrawGLPoly. The port's world geometry is built once in
-  // R_BuildWorldMeshes, which makes that choice per surface.
+  // else drawGLPoly. The port's world geometry is built once in
+  // rBuildWorldMeshes, which makes that choice per surface.
 
   // add the poly to the proper lightmap chain
   if (fa.polys) {
-    fa.polys.chain = lightmap_polys[fa.lightmaptexturenum];
-    lightmap_polys[fa.lightmaptexturenum] = fa.polys;
+    fa.polys.chain = lightmapPolys[fa.lightmaptexturenum];
+    lightmapPolys[fa.lightmaptexturenum] = fa.polys;
   }
 
-  R_UpdateSurfaceLightmap(fa);
+  rUpdateSurfaceLightmap(fa);
 }
 
-// R_RecursiveWorldNode
+// rRecursiveWorldNode
 
-export function R_RecursiveWorldNode(node: mnode_t | mleaf_t | null): void {
+/** @see WinQuake/gl_rsurf.c R_RecursiveWorldNode */
+export function rRecursiveWorldNode(node: mnode_t | mleaf_t | null): void {
   if (!node) return;
 
   if (node.contents === -2) { // CONTENTS_SOLID
     return;
   }
 
-  if (node.visframe !== r_state.r_visframecount) {
+  if (node.visframe !== rState.rVisFrameCount) {
     return;
   }
 
@@ -227,7 +227,7 @@ export function R_RecursiveWorldNode(node: mnode_t | mleaf_t | null): void {
   _cullBoxMaxs[0] = node.minmaxs[3];
   _cullBoxMaxs[1] = node.minmaxs[4];
   _cullBoxMaxs[2] = node.minmaxs[5];
-  if (R_CullBox(node.minmaxs, _cullBoxMaxs)) {
+  if (rCullBox(node.minmaxs, _cullBoxMaxs)) {
     return;
   }
 
@@ -235,7 +235,7 @@ export function R_RecursiveWorldNode(node: mnode_t | mleaf_t | null): void {
   if (node.contents < 0) {
     const pleaf = node as mleaf_t; // C: pleaf = (mleaf_t *)node
 
-    const framecount = r_state.r_framecount;
+    const framecount = rState.rFrameCount;
     if (pleaf.firstmarksurface && pleaf.nummarksurfaces) {
       for (let c = 0; c < pleaf.nummarksurfaces; c++) {
         pleaf.firstmarksurface[c].visframe = framecount;
@@ -282,14 +282,14 @@ export function R_RecursiveWorldNode(node: mnode_t | mleaf_t | null): void {
   const side = dot >= 0 ? 0 : 1;
 
   // recurse down the children, front side first
-  R_RecursiveWorldNode((node as mnode_t).children[side]);
+  rRecursiveWorldNode((node as mnode_t).children[side]);
 
   // draw stuff
   const c = (node as mnode_t).numsurfaces;
 
   if (c) {
-    const cl_ref = r_bound.r_world;
-    const worldmodel = cl_ref ? cl_ref.worldmodel : null;
+    const clRef = r_bound.r_world;
+    const worldmodel = clRef ? clRef.worldmodel : null;
 
     if (worldmodel && worldmodel.surfaces) {
       // Only render surfaces within the world model's surface range.
@@ -298,9 +298,9 @@ export function R_RecursiveWorldNode(node: mnode_t | mleaf_t | null): void {
       const worldSurfEnd = worldmodel.firstmodelsurface +
         worldmodel.nummodelsurfaces;
       // nothing in the loop writes these
-      const framecount = r_state.r_framecount;
-      const mirror = r_state.mirror;
-      const mirrortexturenum = r_state.mirrortexturenum;
+      const framecount = rState.rFrameCount;
+      const mirror = rState.mirror;
+      const mirrortexturenum = rState.mirrortexturenum;
 
       for (let ci = 0; ci < c; ci++) {
         const surfIdx = (node as mnode_t).firstsurface + ci;
@@ -343,64 +343,65 @@ export function R_RecursiveWorldNode(node: mnode_t | mleaf_t | null): void {
           surf.texturechain = waterchain;
           waterchain = surf;
         } else {
-          R_DrawSequentialPoly(surf);
+          rDrawSequentialPoly(surf);
         }
       }
     }
   }
 
   // recurse down the back side
-  R_RecursiveWorldNode((node as mnode_t).children[side ? 0 : 1]);
+  rRecursiveWorldNode((node as mnode_t).children[side ? 0 : 1]);
 }
 
-// R_DrawWorld
+// rDrawWorld
 
-export function R_DrawWorld(): void {
-  const cl_ref = r_bound.r_world;
-  if (!cl_ref || !cl_ref.worldmodel) return;
-  // R_Init creates the world entity before any frame
-  r_state.r_worldentity!.model = cl_ref.worldmodel;
-  r_state.r_worldentity!.frame = 0;
+/** @see WinQuake/gl_rsurf.c R_DrawWorld */
+export function rDrawWorld(): void {
+  const clRef = r_bound.r_world;
+  if (!clRef || !clRef.worldmodel) return;
+  // rInit creates the world entity before any frame
+  rState.rWorldEntity!.model = clRef.worldmodel;
+  rState.rWorldEntity!.frame = 0;
 
   vectorCopy(r_refdef.vieworg, modelorg);
-  GL_CheckAnisotropy();
-  R_UpdateWorldTextureAnimations(); // reads the frame clock into r_clock
-  GL_SetWaterWarpTime(R_WaterWarpTime(r_clock[1]));
+  glCheckAnisotropy();
+  rUpdateWorldTextureAnimations(); // reads the frame clock into rClock
+  glSetWaterWarpTime(rWaterWarpTime(rClock[1]));
 
-  r_state.currenttexture = -1;
+  rState.currenttexture = -1;
 
   // clear lightmap polys
-  for (let i = 0; i < r_state.lightmap_count; i++) {
-    lightmap_polys[i] = null;
+  for (let i = 0; i < rState.lightmapCount; i++) {
+    lightmapPolys[i] = null;
   }
 
   // create world group if needed
-  const root = R_EnsureWorldGroup();
+  const root = rEnsureWorldGroup();
 
   // Begin new water/sky frame: clear "this frame" set
   _waterMeshesThisFrame.clear();
 
-  R_RemoveBrushEntityGroups();
+  rRemoveBrushEntityGroups();
 
   // Set currentRenderGroup to worldGroup for world surface rendering
   currentRenderGroup = root;
 
-  R_RecursiveWorldNode(cl_ref.worldmodel.nodes![0]); // a loaded map has nodes
+  rRecursiveWorldNode(clRef.worldmodel.nodes![0]); // a loaded map has nodes
 
-  // Update mesh visibility based on PVS (leaf visframe set by R_MarkLeaves)
-  R_UpdateWorldVisibility();
-  R_UpdateWaterBatches();
+  // Update mesh visibility based on PVS (leaf visframe set by rMarkLeaves)
+  rUpdateWorldVisibility();
+  rUpdateWaterBatches();
 
-  DrawTextureChains();
+  drawTextureChains();
 
-  R_BlendLightmaps();
+  rBlendLightmaps();
 }
 
 /**
  * Remove water/sky meshes that were in the scene last frame but not rendered
- * this frame. Called from R_RenderView after all water rendering is done.
+ * this frame. Called from rRenderView after all water rendering is done.
  */
-export function R_CleanupWaterMeshes(): void {
+export function rCleanupWaterMeshes(): void {
   for (const mesh of _waterMeshesInScene) {
     if (!_waterMeshesThisFrame.has(mesh)) {
       if (mesh.parent) mesh.parent.remove(mesh);
@@ -409,23 +410,24 @@ export function R_CleanupWaterMeshes(): void {
   }
 }
 
-// DrawTextureChains
+// drawTextureChains
 
-export function DrawTextureChains(): void {
-  const cl_ref = r_bound.r_world;
-  if (!cl_ref || !cl_ref.worldmodel) return;
+/** @see WinQuake/gl_rsurf.c DrawTextureChains */
+export function drawTextureChains(): void {
+  const clRef = r_bound.r_world;
+  if (!clRef || !clRef.worldmodel) return;
 
   if (!gl_texsort.value) {
     if (skychain) {
-      R_DrawSkyChain(skychain);
+      rDrawSkyChain(skychain);
       skychain = null;
     }
 
     return;
   }
 
-  const worldmodel = cl_ref.worldmodel;
-  const mirrortexturenum = r_state.mirrortexturenum;
+  const worldmodel = clRef.worldmodel;
+  const mirrortexturenum = rState.mirrortexturenum;
   for (let i = 0; i < worldmodel.numtextures; i++) {
     const t = worldmodel.textures![i]; // set when numtextures > 0
     if (!t) continue;
@@ -439,19 +441,19 @@ export function DrawTextureChains(): void {
     // cloud pair, the last sky texture loaded (Sky_LoadTexture); Ironwail
     // keeps a pair per texture.
     if (s.flags & SURF_DRAWSKY) {
-      R_DrawSkyChain(s);
+      rDrawSkyChain(s);
     } else if (
       i === mirrortexturenum &&
-      R_MirrorGate(r_mirroralpha.value, isXRActive())
+      rMirrorGate(r_mirroralpha.value, isXRActive())
     ) {
-      R_MirrorChain(s);
+      rMirrorChain(s);
     } else {
-      if ((s.flags & SURF_DRAWTURB) && GL_WaterAlphaForSurface(s) !== 1.0) {
+      if ((s.flags & SURF_DRAWTURB) && glWaterAlphaForSurface(s) !== 1.0) {
         continue; // draw translucent water later
       }
 
       for (; s; s = s.texturechain) {
-        R_RenderBrushPoly(s);
+        rRenderBrushPoly(s);
       }
     }
 
@@ -459,13 +461,14 @@ export function DrawTextureChains(): void {
   }
 }
 
-// R_DrawWaterSurfaces
+// rDrawWaterSurfaces
 
-export function R_DrawWaterSurfaces(): void {
-  const cl_ref = r_bound.r_world;
-  R_ReadFrameClock();
+/** @see WinQuake/gl_rsurf.c R_DrawWaterSurfaces */
+export function rDrawWaterSurfaces(): void {
+  const clRef = r_bound.r_world;
+  rReadFrameClock();
 
-  if (!R_AnyLiquidTranslucent() && gl_texsort.value) {
+  if (!rAnyLiquidTranslucent() && gl_texsort.value) {
     return;
   }
 
@@ -476,14 +479,14 @@ export function R_DrawWaterSurfaces(): void {
 
     for (let s: msurface_t | null = waterchain; s; s = s.texturechain) {
       if (s.polys && worldGroup) {
-        R_DrawTurbSurface(s, s.texinfo?.texture ?? null, worldGroup); // a face
+        rDrawTurbSurface(s, s.texinfo?.texture ?? null, worldGroup); // a face
       }
     }
 
     waterchain = null;
   } else {
     // r_world.worldmodel is a getter: read it once, not per texture
-    const worldmodel = cl_ref !== null ? cl_ref.worldmodel : null;
+    const worldmodel = clRef !== null ? clRef.worldmodel : null;
     if (worldmodel === null || worldmodel === undefined) return;
 
     for (let i = 0; i < worldmodel.numtextures; i++) {
@@ -499,7 +502,7 @@ export function R_DrawWaterSurfaces(): void {
 
       for (; s; s = s.texturechain) {
         if (s.polys && worldGroup) {
-          R_DrawTurbSurface(s, t, worldGroup);
+          rDrawTurbSurface(s, t, worldGroup);
         }
       }
 
@@ -507,19 +510,20 @@ export function R_DrawWaterSurfaces(): void {
     }
   }
 
-  // R_DrawWorld uploaded the lightmaps before these were drawn: upload what
+  // rDrawWorld uploaded the lightmaps before these were drawn: upload what
   // lit water changed this frame, not next
-  if (R_LitWaterActive()) {
-    R_BlendLightmaps();
+  if (rLitWaterActive()) {
+    rBlendLightmaps();
   }
 }
 
-// R_MarkLeaves
+// rMarkLeaves
 
 // Cached buffer for r_novis solid visibility (matches C's static byte solid[4096])
-let _markleaves_solid = new Uint8Array(4096);
+let _markleavesSolid = new Uint8Array(4096);
 
-export function R_MarkLeaves(): void {
+/** @see WinQuake/gl_rsurf.c R_MarkLeaves */
+export function rMarkLeaves(): void {
   // r_world.worldmodel is a getter (cl_frame.ts clWorld): read it once, not
   // twice per leaf in the loop below.
   const worldmodel = r_bound.r_world !== null ?
@@ -527,33 +531,33 @@ export function R_MarkLeaves(): void {
     null;
   if (worldmodel === null || worldmodel === undefined) return;
 
-  if (r_state.r_oldviewleaf === r_state.r_viewleaf && !r_novis.value) {
+  if (rState.rOldViewLeaf === rState.rViewLeaf && !r_novis.value) {
     _visibilityNeedsUpdate = false;
     return;
   }
 
-  if (r_state.mirror) {
+  if (rState.mirror) {
     // Mirror rendering - keep visibility from main view, don't update
     _visibilityNeedsUpdate = false;
     return;
   }
 
   _visibilityNeedsUpdate = true;
-  const visframecount = ++r_state.r_visframecount;
-  r_state.r_oldviewleaf = r_state.r_viewleaf;
+  const visframecount = ++rState.rVisFrameCount;
+  rState.rOldViewLeaf = rState.rViewLeaf;
 
   let vis;
-  if (r_novis.value || r_state.r_viewleaf == null) {
-    // mark everything visible (also when r_viewleaf is null - player outside map)
+  if (r_novis.value || rState.rViewLeaf == null) {
+    // mark everything visible (also when rViewLeaf is null - player outside map)
     const numBytes = (worldmodel.numleafs + 7) >> 3;
-    if (_markleaves_solid.length < numBytes) {
-      _markleaves_solid = new Uint8Array(numBytes);
+    if (_markleavesSolid.length < numBytes) {
+      _markleavesSolid = new Uint8Array(numBytes);
     }
 
-    _markleaves_solid.fill(0xff, 0, numBytes);
-    vis = _markleaves_solid;
+    _markleavesSolid.fill(0xff, 0, numBytes);
+    vis = _markleavesSolid;
   } else {
-    vis = Mod_LeafPVS(r_state.r_viewleaf, worldmodel);
+    vis = Mod_LeafPVS(rState.rViewLeaf, worldmodel);
   }
 
   if (!vis) return;
@@ -575,7 +579,7 @@ export function R_MarkLeaves(): void {
   }
 }
 
-// R_WarmupMeshes
+// rWarmupMeshes
 //
 // Web-only (gl_warmup.ts). Three.js builds a water or sky program the first
 // time one is drawn, and the world's sky and water meshes only exist once a
@@ -583,15 +587,15 @@ export function R_MarkLeaves(): void {
 // level's textures will use, with the geometry attributes the real meshes
 // have, so gl_warmup.ts can compile their programs behind the loading
 // plaque. The meshes are never added to the scene. The water materials are
-// the ones DrawGLWaterPoly will use (cached by texture); the sky ones are
-// the ones R_DrawSkyChain will use.
+// the ones drawGLWaterPoly will use (cached by texture); the sky ones are
+// the ones rDrawSkyChain will use.
 
 let _warmWaterGeometry: THREE.BufferGeometry | null = null;
 let _warmWaterBatch: THREE.BatchedMesh | null = null;
 let _warmSkyGeometry: THREE.BufferGeometry | null = null;
 const _warmMeshes: THREE.Mesh[] = [];
 
-function R_WarmupGeometry(withNormals: boolean): THREE.BufferGeometry {
+function rWarmupGeometry(withNormals: boolean): THREE.BufferGeometry {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute(
     "position",
@@ -616,7 +620,7 @@ function R_WarmupGeometry(withNormals: boolean): THREE.BufferGeometry {
   return geometry;
 }
 
-function R_WarmupMesh(
+function rWarmupMesh(
   geometry: THREE.BufferGeometry,
   material: THREE.Material,
 ): THREE.Mesh {
@@ -625,7 +629,7 @@ function R_WarmupMesh(
   return mesh;
 }
 
-export function R_WarmupMeshes(
+export function rWarmupMeshes(
   worldmodel: model_t | null | undefined,
 ): THREE.Mesh[] {
   _warmMeshes.length = 0;
@@ -650,14 +654,14 @@ export function R_WarmupMeshes(
 
   if (water !== null) {
     if (_warmWaterGeometry === null) {
-      _warmWaterGeometry = R_WarmupGeometry(true);
+      _warmWaterGeometry = rWarmupGeometry(true);
     }
     // the opaque and the r_wateralpha < 1 (transparent) variants
     _warmMeshes.push(
-      R_WarmupMesh(_warmWaterGeometry, _getWaterMaterial(water, 1)),
+      rWarmupMesh(_warmWaterGeometry, _getWaterMaterial(water, 1)),
     );
     _warmMeshes.push(
-      R_WarmupMesh(_warmWaterGeometry, _getWaterMaterial(water, 0.5)),
+      rWarmupMesh(_warmWaterGeometry, _getWaterMaterial(water, 0.5)),
     );
     // the world's liquids are BatchedMeshes with a FrontSide material (a
     // program of their own); the real batches cover the opaque variant
@@ -667,7 +671,7 @@ export function R_WarmupMeshes(
         "position",
         new THREE.BufferAttribute(new Float32Array(9), 3),
       );
-      // as R_WaterSurfaceGeometry's: BatchedMesh's shader needs it
+      // as rWaterSurfaceGeometry's: BatchedMesh's shader needs it
       geometry.setAttribute(
         "normal",
         new THREE.BufferAttribute(new Float32Array(9), 3),
@@ -685,30 +689,31 @@ export function R_WarmupMeshes(
   }
 
   if (hasSky === true) {
-    if (_warmSkyGeometry === null) _warmSkyGeometry = R_WarmupGeometry(false);
-    R_EnsureSkyMaterials();
-    const sky = Sky_GetSkyBox();
+    if (_warmSkyGeometry === null) _warmSkyGeometry = rWarmupGeometry(false);
+    rEnsureSkyMaterials();
+    const sky = skyGetSkyBox();
     _warmMeshes.push(
-      R_WarmupMesh(
+      rWarmupMesh(
         _warmSkyGeometry,
-        // R_EnsureSkyMaterials made solidSkyMaterial
-        sky !== null ? R_SkyBoxMaterial(sky.cubemap) : solidSkyMaterial!,
+        // rEnsureSkyMaterials made solidSkyMaterial
+        sky !== null ? rSkyBoxMaterial(sky.cubemap) : solidSkyMaterial!,
       ),
     );
     if (sky === null && alphaSkyMaterial !== null) {
-      _warmMeshes.push(R_WarmupMesh(_warmSkyGeometry, alphaSkyMaterial));
+      _warmMeshes.push(rWarmupMesh(_warmSkyGeometry, alphaSkyMaterial));
     }
   }
 
   return _warmMeshes;
 }
 
-// BuildSurfaceDisplayList
+// buildSurfaceDisplayList
 //
 // Reconstructs polygon from BSP edges and computes texture coordinates.
 // In Three.js, we build BufferGeometry instead of glpoly_t display lists.
 
-export function BuildSurfaceDisplayList(fa: msurface_t, model: model_t): void {
+/** @see WinQuake/gl_rsurf.c BuildSurfaceDisplayList */
+export function buildSurfaceDisplayList(fa: msurface_t, model: model_t): void {
   // the model, which C reads from currentmodel and r_pcurrentvertbase, is a
   // loaded brush model; Mod_LoadFaces gives every face a texinfo with a texture
   const pedges = model.edges!;
@@ -741,11 +746,11 @@ export function BuildSurfaceDisplayList(fa: msurface_t, model: model_t): void {
       let vec;
 
       if (lindex > 0) {
-        const r_pedge = pedges[lindex];
-        vec = vertexes[r_pedge.v[0]].position;
+        const rPedge = pedges[lindex];
+        vec = vertexes[rPedge.v[0]].position;
       } else {
-        const r_pedge = pedges[-lindex];
-        vec = vertexes[r_pedge.v[1]].position;
+        const rPedge = pedges[-lindex];
+        vec = vertexes[rPedge.v[1]].position;
       }
 
       // texture coordinates
@@ -799,8 +804,8 @@ export function BuildSurfaceDisplayList(fa: msurface_t, model: model_t): void {
       const nextIdx = ((i + 1) % numverts) * VERTEXSIZE;
 
       // Use cached buffers to avoid per-iteration allocations (Golden Rule #4)
-      const v1 = _colinear_v1;
-      const v2 = _colinear_v2;
+      const v1 = _colinearV1;
+      const v2 = _colinearV2;
 
       v1[0] = poly.verts[thisIdx + 0] - poly.verts[prevIdx + 0];
       v1[1] = poly.verts[thisIdx + 1] - poly.verts[prevIdx + 1];
@@ -836,46 +841,47 @@ export function BuildSurfaceDisplayList(fa: msurface_t, model: model_t): void {
   }
 }
 
-// R_UpdateWorldVisibility
+// rUpdateWorldVisibility
 //
-// Called each frame after R_MarkLeaves. Uses BatchedMesh.setVisibleAt() to
+// Called each frame after rMarkLeaves. Uses BatchedMesh.setVisibleAt() to
 // toggle visibility. A surface is visible if ANY of its containing leaves
-// is in the PVS (has visframe === r_visframecount). A batch with no visible
-// instance is hidden whole (R_SetWorldBatchVisibility).
+// is in the PVS (has visframe === rVisFrameCount). A batch with no visible
+// instance is hidden whole (rSetWorldBatchVisibility).
 
-function R_UpdateWorldVisibility(): void {
+function rUpdateWorldVisibility(): void {
   // Skip update if viewleaf hasn't changed (PVS is the same)
   if (!_visibilityNeedsUpdate) return;
 
-  R_UpdateWorldBatchVisibility(r_state.r_visframecount);
+  rUpdateWorldBatchVisibility(rState.rVisFrameCount);
 }
 
-export function GL_BuildLightmaps(): void {
+/** @see WinQuake/gl_rsurf.c GL_BuildLightmaps */
+export function glBuildLightmaps(): void {
   // a new map: reparse its worldspawn's liquid alpha (QS R_NewMap)
-  R_ResetLiquidAlpha();
+  rResetLiquidAlpha();
 
-  const cl_ref = r_bound.r_world;
-  if (!cl_ref) return;
+  const clRef = r_bound.r_world;
+  if (!clRef) return;
 
-  R_DisposeWorldBatches();
+  rDisposeWorldBatches();
 
   // Force visibility update on first frame after map load
   _visibilityNeedsUpdate = true;
 
-  R_DisposeTurbSkyMeshes();
-  R_DisposeWaterMaterials();
-  R_DisposeBrushEntities();
-  R_DisposeSkyMaterials();
-  R_DisposeLightmapAtlas();
+  rDisposeTurbSkyMeshes();
+  rDisposeWaterMaterials();
+  rDisposeBrushEntities();
+  rDisposeSkyMaterials();
+  rDisposeLightmapAtlas();
 
-  r_state.r_framecount = 1; // no dlightcache
+  rState.rFrameCount = 1; // no dlightcache
 
   // set lightmap format -- use luminance (1 byte per texel), or RGBA for
   // .lit coloured lighting (QuakeSpasm keeps every map RGBA; this port only
   // those that need it). The blocks always hold 4 bytes a texel.
   let litfile = false;
   for (let j = 1; j < MAX_MODELS; j++) {
-    const m = cl_ref.modelPrecache ? cl_ref.modelPrecache[j] : null;
+    const m = clRef.modelPrecache ? clRef.modelPrecache[j] : null;
     if (!m) break;
     if (m.litfile === true) {
       litfile = true;
@@ -883,11 +889,11 @@ export function GL_BuildLightmaps(): void {
     }
   }
 
-  R_SetLightmapFormat(litfile);
+  rSetLightmapFormat(litfile);
 
   // build lightmaps for all brush models
   for (let j = 1; j < MAX_MODELS; j++) {
-    const m = cl_ref.modelPrecache ? cl_ref.modelPrecache[j] : null;
+    const m = clRef.modelPrecache ? clRef.modelPrecache[j] : null;
     if (!m) break;
     if (m.name && m.name.charAt(0) === "*") {
       continue;
@@ -899,7 +905,7 @@ export function GL_BuildLightmaps(): void {
       // surfaces (doors, platforms, buttons) which also need polys built.
       // This matches the original C: for (i=0; i<m->numsurfaces; i++)
       for (let i = 0; i < m.numsurfaces; i++) {
-        GL_CreateSurfaceLightmap(m.surfaces[i]);
+        glCreateSurfaceLightmap(m.surfaces[i]);
 
         if (m.surfaces[i].flags & SURF_DRAWTURB) {
           continue;
@@ -908,15 +914,15 @@ export function GL_BuildLightmaps(): void {
           continue;
         }
 
-        BuildSurfaceDisplayList(m.surfaces[i], m);
+        buildSurfaceDisplayList(m.surfaces[i], m);
       }
     }
   }
 
-  R_BuildLightmapPlanes(cl_ref, litfile);
+  rBuildLightmapPlanes(clRef, litfile);
 
-  R_UpdateLightmapUniforms();
+  rUpdateLightmapUniforms();
 
   // Build cached meshes for all world surfaces (after lightmap textures are ready)
-  R_BuildWorldMeshes();
+  rBuildWorldMeshes();
 }

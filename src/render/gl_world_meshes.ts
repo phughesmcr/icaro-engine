@@ -1,28 +1,28 @@
 // Origin: WinQuake/gl_rsurf.c; Ironwail Quake/gl_shaders.h; QuakeSpasm Quake/r_world.c
-// The world's BatchedMeshes: R_BuildWorldMeshes builds them from the world
-// model's surfaces, R_UpdateWorldTextureAnimations and
-// R_UpdateWorldBatchVisibility update them each frame and R_DisposeWorldBatches
+// The world's BatchedMeshes: rBuildWorldMeshes builds them from the world
+// model's surfaces, rUpdateWorldTextureAnimations and
+// rUpdateWorldBatchVisibility update them each frame and rDisposeWorldBatches
 // disposes them. Split out of gl_rsurf.ts.
 //
 // No C counterpart as a whole: GLQuake (WinQuake/gl_rsurf.c) draws a surface
-// at a time. The underwater and mirror choices are its R_RenderBrushPoly's and
+// at a time. The underwater and mirror choices are its rRenderBrushPoly's and
 // DrawTextureChains'. Fence textures: Ironwail Quake/gl_shaders.h
 // (WORLDSHADER_ALPHATEST), QuakeSpasm Quake/r_world.c (SURF_DRAWFENCE).
 
 import * as THREE from "three";
-import { GL_RegisterCullMaterial, type QuakeTexture } from "./glquake.ts";
+import { glRegisterCullMaterial, type QuakeTexture } from "./glquake.ts";
 import {
   WORLD_ARRAY_MAX_LAYERS,
-  WorldArrays_Add,
-  WorldArrays_Animate,
-  WorldArrays_Build,
-  WorldArrays_Reset,
+  worldarraysAdd,
+  worldarraysAnimate,
+  worldarraysBuild,
+  worldarraysReset,
   type WorldTextureRef,
 } from "./gl_world_arrays.ts";
-import { R_MergeBatchDraws } from "./gl_world_batch.ts";
+import { rMergeBatchDraws } from "./gl_world_batch.ts";
 import {
-  GL_CreateWorldArrayMaterial,
-  GL_CreateWorldMaterial,
+  glCreateWorldArrayMaterial,
+  glCreateWorldMaterial,
   type LightmapTextures,
   type WorldNodeMaterial,
 } from "./gl_materials.ts";
@@ -40,44 +40,44 @@ import {
 import { r_bound } from "../core/draw/r_bind.ts";
 import type { Vec3Read } from "../core/common/mathlib.ts";
 import {
-  R_ReadFrameClock,
-  R_TextureAnimationFrame,
-  R_UpdateAnimatedMaterialFrame,
+  rReadFrameClock,
+  rTextureAnimationFrame,
+  rUpdateAnimatedMaterialFrame,
 } from "./gl_surf_anim.ts";
 import {
-  DrawGLPoly,
-  R_FillLightStyles,
-  R_FillPolyArrays,
-  R_LightStylesAttribute,
+  drawGLPoly,
+  rFillLightStyles,
+  rFillPolyArrays,
+  rLightStylesAttribute,
 } from "./gl_surf_polys.ts";
 import {
   _leafNumbers,
   type BatchTexture,
   instanceVisInfo,
-  R_BatchTextureId,
-  R_EnsureWorldGroup,
-  R_NumberLeaves,
-  R_SetStatic,
-  R_SurfaceOrder,
+  rBatchTextureId,
+  rEnsureWorldGroup,
+  rNumberLeaves,
+  rSetStatic,
+  rSurfaceOrder,
   worldBatchedMeshes,
   worldGroup,
   type WorldInstanceVis,
 } from "./gl_surf_state.ts";
 import {
-  lightmap_gpu_used,
+  lightmapGpuUsed,
   lightmapTextures,
-  R_ArrayLightmap,
-  R_BlockLightmap,
+  rArrayLightmap,
+  rBlockLightmap,
 } from "./gl_lightmap.ts";
 import {
-  R_ClearMirrors,
-  R_IsMirrorTexture,
+  rClearMirrors,
+  rIsMirrorTexture,
   worldMirrors,
 } from "./gl_mirrorchain.ts";
 import {
-  R_BuildWaterBatches,
-  R_ClearWaterBatches,
-  R_IsWaterBatch,
+  rBuildWaterBatches,
+  rClearWaterBatches,
+  rIsWaterBatch,
 } from "./gl_water.ts";
 
 /**
@@ -90,10 +90,10 @@ export const FENCE_ALPHATEST = 0.666;
 
 /**
  * The alphaTest for a world or brush material drawn with diffuse:
- * gl_model_upload.ts GL_LoadTexture sets _cutout on a fence texture that has
+ * gl_model_upload.ts glLoadTexture sets _cutout on a fence texture that has
  * transparent texels.
  */
-export function R_SurfaceAlphaTest(diffuse: QuakeTexture | null): number {
+export function rSurfaceAlphaTest(diffuse: QuakeTexture | null): number {
   return diffuse != null && diffuse._cutout === true ? FENCE_ALPHATEST : 0;
 }
 
@@ -107,23 +107,23 @@ export function createQuakeLightmapMaterial(
     -1 :
     lightmapTextures.indexOf(lightmapTex as THREE.DataTexture);
   const lightmap: LightmapTextures | null = block >= 0 ?
-    R_BlockLightmap(block) :
+    rBlockLightmap(block) :
     lightmapTex === null ?
     null :
     { mono: true, styles: [lightmapTex], dlight: null };
-  const material = GL_CreateWorldMaterial({
+  const material = glCreateWorldMaterial({
     diffuseMap,
     lightmap,
     fullbrightMap: diffuseMap != null && diffuseMap._fullbright != null ?
       diffuseMap._fullbright :
       null,
     underwater,
-    alphaTest: R_SurfaceAlphaTest(diffuseMap),
+    alphaTest: rSurfaceAlphaTest(diffuseMap),
   });
-  return GL_RegisterCullMaterial(material);
+  return glRegisterCullMaterial(material);
 }
 
-/** One surface of a world batch group (R_CollectWorldBatchGroups). */
+/** One surface of a world batch group (rCollectWorldBatchGroups). */
 export interface WorldSurfaceData {
   leaves: mleaf_t[];
   surf: msurface_t;
@@ -146,7 +146,7 @@ interface WorldBatchGroup {
 }
 
 // Visible instances per world batch (indexed like worldBatchedMeshes),
-// sized per map by R_BuildWorldMeshes and refilled by R_UpdateWorldVisibility
+// sized per map by rBuildWorldMeshes and refilled by rUpdateWorldVisibility
 let _worldBatchVisibleCount = new Uint32Array(0);
 
 // Animated materials within the cached world batches.
@@ -155,7 +155,7 @@ const worldAnimatedMeshes: {
   baseTexture: texture_t;
 }[] = [];
 
-// R_BuildWorldMeshes
+// rBuildWorldMeshes
 //
 // Surfaces whose textures fit a texture array (gl_world_arrays.ts) go into one
 // BatchedMesh per (texture size, lit, underwater, fence, map region), each
@@ -163,19 +163,19 @@ const worldAnimatedMeshes: {
 // attributes; the rest keep one BatchedMesh per (texture, lightmap) combo.
 // Visibility is toggled via setVisibleAt(). A batch's surfaces are in leaf
 // order (WorldSurfaceData.order), so the ones the PVS shows sit side by side
-// and R_MergeBatchDraws (gl_world_batch.ts) draws each run as one call.
+// and rMergeBatchDraws (gl_world_batch.ts) draws each run as one call.
 
-export function R_BuildWorldMeshes(): void {
-  const cl_ref = r_bound.r_world;
-  if (!cl_ref || !cl_ref.worldmodel) return;
+export function rBuildWorldMeshes(): void {
+  const clRef = r_bound.r_world;
+  if (!clRef || !clRef.worldmodel) return;
 
-  const root = R_EnsureWorldGroup();
+  const root = rEnsureWorldGroup();
 
-  const worldmodel = cl_ref.worldmodel;
+  const worldmodel = clRef.worldmodel;
 
   // Clear previous batch data
   instanceVisInfo.length = 0;
-  R_ClearMirrors();
+  rClearMirrors();
   worldBatchedMeshes.length = 0;
   worldAnimatedMeshes.length = 0;
 
@@ -203,7 +203,7 @@ export function R_BuildWorldMeshes(): void {
   }
 
   // First pass: collect geometry data per (texture, lightmap)
-  const batchGroups = R_CollectWorldBatchGroups(worldmodel, surfaceToLeaves);
+  const batchGroups = rCollectWorldBatchGroups(worldmodel, surfaceToLeaves);
 
   // Identity matrix for all geometries (already in world space)
   const identityMatrix = new THREE.Matrix4();
@@ -211,16 +211,16 @@ export function R_BuildWorldMeshes(): void {
   // Second pass: the surfaces whose textures fit texture arrays go to merged
   // batches (a few dozen for a map), the rest to a batch a (texture, lightmap
   // block) as before
-  R_ReadFrameClock();
-  const merge = R_MergeWorldBatchGroups(batchGroups);
-  WorldArrays_Build();
-  WorldArrays_Animate(R_WorldArrayFrame);
+  rReadFrameClock();
+  const merge = rMergeWorldBatchGroups(batchGroups);
+  worldarraysBuild();
+  worldarraysAnimate(rWorldArrayFrame);
   for (const m of merge.merged) {
-    const material = GL_RegisterCullMaterial(GL_CreateWorldArrayMaterial({
+    const material = glRegisterCullMaterial(glCreateWorldArrayMaterial({
       diffuseArray: m.ref.cls.diffuseArray!,
       fullbrightArray: m.ref.cls.fullbrightArray,
       layerMap: m.ref.cls.layerMap,
-      lightmapArray: m.lit ? R_ArrayLightmap(m.lightmapArray) : null,
+      lightmapArray: m.lit ? rArrayLightmap(m.lightmapArray) : null,
       underwater: m.underwater,
       alphaTest: m.cutout ? FENCE_ALPHATEST : 0,
     }));
@@ -230,7 +230,7 @@ export function R_BuildWorldMeshes(): void {
       0, // no indices (non-indexed geometry)
       material,
     );
-    R_NameWorldBatch(
+    rNameWorldBatch(
       batchedMesh,
       "world_" + m.ref.cls.w + "x" + m.ref.cls.h + "_c" + m.ref.cls.id +
         (m.lit ? "_lit" : "_unlit") + (m.cutout ? "_fence" : "") +
@@ -239,7 +239,7 @@ export function R_BuildWorldMeshes(): void {
     );
     for (const item of m.items) {
       const geoId = batchedMesh.addGeometry(
-        R_WorldSurfaceGeometry(
+        rWorldSurfaceGeometry(
           item.sd,
           item.ref.code,
           item.sd.surf.lightmaptexturenum % WORLD_ARRAY_MAX_LAYERS,
@@ -247,7 +247,7 @@ export function R_BuildWorldMeshes(): void {
       );
       const instanceId = batchedMesh.addInstance(geoId);
       batchedMesh.setMatrixAt(instanceId, identityMatrix);
-      R_AddWorldInstance(batchedMesh, instanceId, item.sd, item.t);
+      rAddWorldInstance(batchedMesh, instanceId, item.sd, item.t);
     }
     root.add(batchedMesh);
     worldBatchedMeshes.push(batchedMesh);
@@ -255,13 +255,13 @@ export function R_BuildWorldMeshes(): void {
 
   for (const group of merge.rest) {
     const t = group.texture;
-    const animTex = R_TextureAnimationFrame(t, 0);
+    const animTex = rTextureAnimationFrame(t, 0);
     const diffuse = animTex != null && animTex.gl_texture != null ?
       animTex.gl_texture :
       t.gl_texture;
     const lmTex = lightmapTextures[group.lmNum];
-    if (lmTex != null) lightmap_gpu_used[group.lmNum] = 1;
-    const material = R_CreateWorldMaterial(diffuse, lmTex, group.underwater);
+    if (lmTex != null) lightmapGpuUsed[group.lmNum] = 1;
+    const material = rCreateWorldMaterial(diffuse, lmTex, group.underwater);
 
     // Create BatchedMesh with capacity for all geometries in this group
     const batchedMesh = new THREE.BatchedMesh(
@@ -273,16 +273,16 @@ export function R_BuildWorldMeshes(): void {
 
     // Name for debugging (texture name + lightmap number); underwater
     // batches skip frustum culling
-    R_InitWorldBatch(batchedMesh, group);
+    rInitWorldBatch(batchedMesh, group);
 
     // Add each surface's geometry to the batch
     for (const surfData of group.surfaceData) {
       // Add geometry, then create an instance of it. addGeometry copies the
       // vertices, so a scratch geometry carries them.
-      const geoId = batchedMesh.addGeometry(R_WorldSurfaceGeometry(surfData));
+      const geoId = batchedMesh.addGeometry(rWorldSurfaceGeometry(surfData));
       const instanceId = batchedMesh.addInstance(geoId);
       batchedMesh.setMatrixAt(instanceId, identityMatrix);
-      R_AddWorldInstance(batchedMesh, instanceId, surfData, t);
+      rAddWorldInstance(batchedMesh, instanceId, surfData, t);
     }
 
     root.add(batchedMesh);
@@ -293,14 +293,14 @@ export function R_BuildWorldMeshes(): void {
   }
 
   // The liquids (a group of their own: see waterGroup)
-  R_BuildWaterBatches(worldmodel, surfaceToLeaves);
+  rBuildWaterBatches(worldmodel, surfaceToLeaves);
 
-  // Batches stay visible until R_UpdateWorldVisibility first runs for this map
+  // Batches stay visible until rUpdateWorldVisibility first runs for this map
   _worldBatchVisibleCount = new Uint32Array(worldBatchedMeshes.length);
 }
 
 /** Registers a world instance for the PVS pass and, on a mirror, gl_rmirror. */
-function R_AddWorldInstance(
+function rAddWorldInstance(
   batchedMesh: THREE.BatchedMesh,
   instanceId: number,
   surfData: WorldSurfaceData,
@@ -326,16 +326,16 @@ function R_AddWorldInstance(
   }
 }
 
-/** The texture of base's animation on the clock R_ReadFrameClock last read. */
-function R_WorldArrayFrame(base: texture_t): QuakeTexture | null {
-  return R_TextureAnimationFrame(base, 0).gl_texture;
+/** The texture of base's animation on the clock rReadFrameClock last read. */
+function rWorldArrayFrame(base: texture_t): QuakeTexture | null {
+  return rTextureAnimationFrame(base, 0).gl_texture;
 }
 
 /** A merged world batch: surfaces of many textures, and so of many groups. */
 interface WorldMergedBatch {
   ref: WorldTextureRef;
   lit: boolean;
-  /** the lightmap array its blocks are in (R_LightmapArray), 0 when unlit */
+  /** the lightmap array its blocks are in (rLightmapArray), 0 when unlit */
   lightmapArray: number;
   underwater: boolean;
   cutout: boolean;
@@ -347,7 +347,7 @@ interface WorldMergedBatch {
 }
 
 /**
- * The edge of a map region (R_MergeWorldBatchGroups), in map units. A merged
+ * The edge of a map region (rMergeWorldBatchGroups), in map units. A merged
  * batch spans one region, so Three.js's whole-batch frustum test still drops
  * the ones off screen: a batch spanning the map is never culled, and the
  * prototype (docs/perf/perf-world-batches-2026-12.md) then drew every surface
@@ -358,16 +358,16 @@ export const WORLD_REGION_MIN_EDGE = 512;
 const WORLD_REGIONS_PER_SIDE = 6;
 
 /**
- * Second pass of R_BuildWorldMeshes: merges the groups of
- * R_CollectWorldBatchGroups whose textures fit texture arrays by (array,
+ * Second pass of rBuildWorldMeshes: merges the groups of
+ * rCollectWorldBatchGroups whose textures fit texture arrays by (array,
  * lit, lightmap array, underwater, fence, map region) and returns the groups
  * that don't. It leaves every batch's surfaces in WorldSurfaceData.order.
  * The region is a cell of a grid over the surfaces' centres, taken in surface
  * order, so the batches and their instances come out in the same order every
  * time. An underwater batch is not split: it skips the frustum test anyway
- * (R_InitWorldBatch).
+ * (rInitWorldBatch).
  */
-export function R_MergeWorldBatchGroups(
+export function rMergeWorldBatchGroups(
   batchGroups: Map<number, WorldBatchGroup>,
 ): { merged: WorldMergedBatch[]; rest: WorldBatchGroup[] } {
   const rest: WorldBatchGroup[] = [];
@@ -380,14 +380,14 @@ export function R_MergeWorldBatchGroups(
   let max2 = -Infinity;
 
   for (const group of batchGroups.values()) {
-    const ref = WorldArrays_Add(group.texture);
+    const ref = worldarraysAdd(group.texture);
     if (ref === null) {
       rest.push(group);
       continue;
     }
     kept.push({ group, ref });
     for (const sd of group.surfaceData) {
-      R_SurfaceCenter(sd.surf, _regionCenter);
+      rSurfaceCenter(sd.surf, _regionCenter);
       if (_regionCenter[0] < min0) min0 = _regionCenter[0];
       if (_regionCenter[1] < min1) min1 = _regionCenter[1];
       if (_regionCenter[2] < min2) min2 = _regionCenter[2];
@@ -408,8 +408,8 @@ export function R_MergeWorldBatchGroups(
   const byKey = new Map<number, Map<number, WorldMergedBatch>>();
   for (const { group, ref } of kept) {
     const t = group.texture;
-    const diffuse = R_TextureAnimationFrame(t, 0).gl_texture ?? t.gl_texture;
-    const cutout = R_SurfaceAlphaTest(diffuse) !== 0;
+    const diffuse = rTextureAnimationFrame(t, 0).gl_texture ?? t.gl_texture;
+    const cutout = rSurfaceAlphaTest(diffuse) !== 0;
     const lit = lightmapTextures[group.lmNum] != null;
     const lightmapArray = lit ?
       Math.floor(group.lmNum / WORLD_ARRAY_MAX_LAYERS) :
@@ -425,7 +425,7 @@ export function R_MergeWorldBatchGroups(
     for (const sd of group.surfaceData) {
       let cell = 0;
       if (!group.underwater) {
-        R_SurfaceCenter(sd.surf, _regionCenter);
+        rSurfaceCenter(sd.surf, _regionCenter);
         // up to 255 cells a side
         const ix = Math.min(255, ((_regionCenter[0] - min0) / edge) | 0);
         const iy = Math.min(255, ((_regionCenter[1] - min1) / edge) | 0);
@@ -465,8 +465,8 @@ export function R_MergeWorldBatchGroups(
 const _regionCenter = new Float32Array(3);
 
 /** The mean of a surface's polygon vertices, into out. */
-function R_SurfaceCenter(surf: msurface_t, out: Float32Array): void {
-  const p = surf.polys!; // R_CollectWorldBatchGroups kept surfaces with polys
+function rSurfaceCenter(surf: msurface_t, out: Float32Array): void {
+  const p = surf.polys!; // rCollectWorldBatchGroups kept surfaces with polys
   const verts = p.verts as Float32Array;
   let x = 0;
   let y = 0;
@@ -482,12 +482,12 @@ function R_SurfaceCenter(surf: msurface_t, out: Float32Array): void {
 }
 
 /**
- * First pass of R_BuildWorldMeshes: group the world's drawn surfaces by
+ * First pass of rBuildWorldMeshes: group the world's drawn surfaces by
  * (texture, lightmap). SURF_UNDERWATER surfaces get their own groups, because
  * gl_rsurf.c draws them with DrawGLWaterPoly and here their batch takes the
  * warping material.
  */
-export function R_CollectWorldBatchGroups(
+export function rCollectWorldBatchGroups(
   worldmodel: model_t,
   surfaceToLeaves: Map<msurface_t, mleaf_t[]>,
 ): Map<number, WorldBatchGroup> {
@@ -495,7 +495,7 @@ export function R_CollectWorldBatchGroups(
   // Structure: batchGroups: Map<texKey, { texture, lmNum, totalVerts, totalGeoms, surfaceData: Array<{geom, leaves}> }>
   const batchGroups = new Map<number, WorldBatchGroup>();
 
-  R_NumberLeaves(worldmodel);
+  rNumberLeaves(worldmodel);
 
   const surfStart = worldmodel.firstmodelsurface || 0;
   const surfEnd = surfStart +
@@ -515,23 +515,23 @@ export function R_CollectWorldBatchGroups(
     const leaves = surfaceToLeaves.get(surf);
     if (!leaves || leaves.length === 0) continue;
 
-    // DrawGLPoly draws nothing for fewer than 3 vertices
+    // drawGLPoly draws nothing for fewer than 3 vertices
     if (surf.polys.numverts < 3) continue;
 
     // gl_rsurf.c R_RenderBrushPoly: SURF_UNDERWATER surfaces take
-    // DrawGLWaterPoly (the same static geometry as DrawGLPoly), and their
-    // batch gets the warping material. R_BuildWorldMeshes writes the
-    // vertices into the batch (R_WorldSurfaceGeometry), so no per-surface
+    // drawGLWaterPoly (the same static geometry as drawGLPoly), and their
+    // batch gets the warping material. rBuildWorldMeshes writes the
+    // vertices into the batch (rWorldSurfaceGeometry), so no per-surface
     // BufferGeometry is built here.
     const underwater = (surf.flags & SURF_UNDERWATER) !== 0;
 
     // by name: mirrortexturenum is only set after the world meshes are built
-    const isMirrorTexture = R_IsMirrorTexture(t);
+    const isMirrorTexture = rIsMirrorTexture(t);
 
     const lmNum = surf.lightmaptexturenum;
     // numeric key (texture id, lightmap block < 2^20, underwater bit): no
     // string built per surface
-    const texKey = R_BatchTextureId(t) * 2097152 +
+    const texKey = rBatchTextureId(t) * 2097152 +
       lmNum * 2 +
       (underwater ? 1 : 0);
 
@@ -555,9 +555,9 @@ export function R_CollectWorldBatchGroups(
     group.surfaceData.push({
       leaves: leaves,
       surf: surf,
-      order: R_SurfaceOrder(leaves, k),
+      order: rSurfaceOrder(leaves, k),
       mirrorGeom: isMirrorTexture ?
-        DrawGLPoly(surf.polys, R_SurfacePlaneNormal(surf, _surfNormal)) :
+        drawGLPoly(surf.polys, rSurfacePlaneNormal(surf, _surfNormal)) :
         null,
     });
   }
@@ -566,15 +566,15 @@ export function R_CollectWorldBatchGroups(
   return batchGroups;
 }
 
-// R_SurfacePlaneNormal scratch (read before the next call)
+// rSurfacePlaneNormal scratch (read before the next call)
 const _surfNormal = new Float32Array(3);
 
 /**
- * The flat-shading normal DrawGLPoly takes for surf: its plane's normal,
+ * The flat-shading normal drawGLPoly takes for surf: its plane's normal,
  * flipped into out for SURF_PLANEBACK (the surface faces away from the
  * plane), or null without a plane.
  */
-function R_SurfacePlaneNormal(
+function rSurfacePlaneNormal(
   surf: msurface_t,
   out: Float32Array,
 ): Vec3Read | null {
@@ -587,26 +587,26 @@ function R_SurfacePlaneNormal(
   return out;
 }
 
-// Scratch BufferGeometry per triangle count for R_WorldSurfaceGeometry; kept
+// Scratch BufferGeometry per triangle count for rWorldSurfaceGeometry; kept
 // across map loads (world polygons have few distinct vertex counts)
 const _worldScratchGeoms = new Map<number, THREE.BufferGeometry>();
 // the same with texLayer and lmPage attributes (merged batches)
 const _worldLayerScratchGeoms = new Map<number, THREE.BufferGeometry>();
 
 /**
- * Fills and returns a scratch geometry holding DrawGLPoly's vertices for a
+ * Fills and returns a scratch geometry holding drawGLPoly's vertices for a
  * collected world surface. Building a BufferGeometry and four BufferAttributes
  * per surface (each with an id property and a UUID) cost more than the rest of
  * the world mesh build; BatchedMesh.addGeometry copies the arrays, so one
  * geometry per triangle count serves every surface.
  */
-export function R_WorldSurfaceGeometry(
+export function rWorldSurfaceGeometry(
   surfData: { surf: msurface_t },
   texLayer: number | null = null,
   lmPage = 0,
 ): THREE.BufferGeometry {
   const surf = surfData.surf;
-  const p = surf.polys!; // R_CollectWorldBatchGroups kept surfaces with polys
+  const p = surf.polys!; // rCollectWorldBatchGroups kept surfaces with polys
   const numTriangles = p.numverts - 2;
   // a merged batch's vertices also carry the texture layer and lightmap block
   const scratch = texLayer !== null ?
@@ -634,7 +634,7 @@ export function R_WorldSurfaceGeometry(
     );
     geometry.setAttribute(
       "lmStyles",
-      R_LightStylesAttribute(new Uint8Array(n * 4)),
+      rLightStylesAttribute(new Uint8Array(n * 4)),
     );
     if (texLayer !== null) {
       geometry.setAttribute(
@@ -653,10 +653,10 @@ export function R_WorldSurfaceGeometry(
     geometry.attributes.lmPage.array.fill(lmPage < 0 ? 0 : lmPage);
   }
 
-  const n = R_SurfacePlaneNormal(surf, _surfNormal);
+  const n = rSurfacePlaneNormal(surf, _surfNormal);
   const attrs = geometry.attributes;
-  R_FillLightStyles(surf, attrs.lmStyles.array, 0, numTriangles * 3);
-  R_FillPolyArrays(
+  rFillLightStyles(surf, attrs.lmStyles.array, 0, numTriangles * 3);
+  rFillPolyArrays(
     p,
     n !== null ? n[0] : 0,
     n !== null ? n[1] : 0,
@@ -679,8 +679,8 @@ export function R_WorldSurfaceGeometry(
  * the surfaces, so with both off BatchedMesh does that work only when visibility
  * changes. In E1M1 this halved the frame time of a busy view (GPU included).
  * A batch with no instance in the PVS is hidden whole by
- * R_SetWorldBatchVisibility. What is left shown draws as one call per run of
- * neighbouring instances (R_MergeBatchDraws), not one per instance: on WebGPU
+ * rSetWorldBatchVisibility. What is left shown draws as one call per run of
+ * neighbouring instances (rMergeBatchDraws), not one per instance: on WebGPU
  * every instance was a draw.
  * C culls BSP nodes, not single surfaces, against the frustum (R_CullBox in
  * R_RecursiveWorldNode); the whole-batch bounding-sphere test stays on.
@@ -689,34 +689,34 @@ export function R_WorldSurfaceGeometry(
  * units past the static bounds Three.js culls with, so culling could drop a
  * surface still on screen.
  */
-export function R_InitWorldBatch(
+export function rInitWorldBatch(
   batchedMesh: THREE.BatchedMesh,
   group: WorldBatchGroup,
 ): void {
   const texName = group.texture.name || "";
-  R_NameWorldBatch(
+  rNameWorldBatch(
     batchedMesh,
     `world_${texName}_lm${group.lmNum}`,
     group.underwater,
   );
 }
 
-/** R_InitWorldBatch for a batch named name. */
-function R_NameWorldBatch(
+/** rInitWorldBatch for a batch named name. */
+function rNameWorldBatch(
   batchedMesh: THREE.BatchedMesh,
   name: string,
   underwater: boolean,
 ): void {
-  R_SetStatic(batchedMesh);
+  rSetStatic(batchedMesh);
   batchedMesh.name = name + (underwater ? "_underwater" : "");
 
   batchedMesh.sortObjects = false;
   batchedMesh.perObjectFrustumCulled = false;
-  R_MergeBatchDraws(batchedMesh);
+  rMergeBatchDraws(batchedMesh);
   if (underwater) batchedMesh.frustumCulled = false;
 }
 
-export function R_CreateWorldMaterial(
+export function rCreateWorldMaterial(
   diffuse: QuakeTexture | null,
   lmTex: THREE.Texture | null | undefined,
   underwater: boolean,
@@ -725,21 +725,21 @@ export function R_CreateWorldMaterial(
     return createQuakeLightmapMaterial(diffuse, lmTex, underwater);
   }
 
-  const material = GL_CreateWorldMaterial({
+  const material = glCreateWorldMaterial({
     diffuseMap: diffuse,
     underwater: underwater === true,
-    alphaTest: R_SurfaceAlphaTest(diffuse),
+    alphaTest: rSurfaceAlphaTest(diffuse),
   });
 
-  return GL_RegisterCullMaterial(material);
+  return glRegisterCullMaterial(material);
 }
 
-export function R_UpdateWorldTextureAnimations(): void {
-  R_ReadFrameClock();
-  WorldArrays_Animate(R_WorldArrayFrame);
+export function rUpdateWorldTextureAnimations(): void {
+  rReadFrameClock();
+  worldarraysAnimate(rWorldArrayFrame);
   for (let i = 0; i < worldAnimatedMeshes.length; i++) {
     const animated = worldAnimatedMeshes[i];
-    R_UpdateAnimatedMaterialFrame(
+    rUpdateAnimatedMaterialFrame(
       animated.mesh.material,
       animated.baseTexture,
       0,
@@ -747,9 +747,9 @@ export function R_UpdateWorldTextureAnimations(): void {
   }
 }
 
-/** R_UpdateWorldVisibility's pass over this map's batches. */
-export function R_UpdateWorldBatchVisibility(visframecount: number): void {
-  R_SetWorldBatchVisibility(
+/** rUpdateWorldVisibility's pass over this map's batches. */
+export function rUpdateWorldBatchVisibility(visframecount: number): void {
+  rSetWorldBatchVisibility(
     instanceVisInfo,
     worldBatchedMeshes,
     _worldBatchVisibleCount,
@@ -767,7 +767,7 @@ export function R_UpdateWorldBatchVisibility(visframecount: number): void {
  * whose instances are all hidden; on big maps most batches are empty, and
  * that cost several milliseconds a frame. counts holds one slot per batch.
  */
-export function R_SetWorldBatchVisibility(
+export function rSetWorldBatchVisibility(
   visInfo: WorldInstanceVis[],
   batches: THREE.BatchedMesh[],
   counts: Uint32Array,
@@ -798,23 +798,23 @@ export function R_SetWorldBatchVisibility(
 }
 
 /**
- * GL_BuildLightmaps: disposes the world and water batches, the world group's
+ * glBuildLightmaps: disposes the world and water batches, the world group's
  * other meshes and the mirrors.
  */
-export function R_DisposeWorldBatches(): void {
+export function rDisposeWorldBatches(): void {
   // Dispose old BatchedMesh objects. A water batch's material is shared (the
-  // water material caches dispose it: R_DisposeWaterMaterials).
+  // water material caches dispose it: rDisposeWaterMaterials).
   for (const batchedMesh of worldBatchedMeshes) {
-    const isWater = R_IsWaterBatch(batchedMesh);
+    const isWater = rIsWaterBatch(batchedMesh);
     if (batchedMesh.parent) batchedMesh.parent.remove(batchedMesh);
     batchedMesh.dispose();
     if (batchedMesh.material && !isWater) batchedMesh.material.dispose();
   }
 
-  R_ClearWaterBatches();
+  rClearWaterBatches();
   worldBatchedMeshes.length = 0;
   worldAnimatedMeshes.length = 0;
-  WorldArrays_Reset();
+  worldarraysReset();
 
   // Dispose any other children in worldGroup (water/sky meshes added dynamically)
   if (worldGroup) {
@@ -832,5 +832,5 @@ export function R_DisposeWorldBatches(): void {
 
   // Clear PVS instance visibility info
   instanceVisInfo.length = 0;
-  R_ClearMirrors();
+  rClearMirrors();
 }

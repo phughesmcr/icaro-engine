@@ -292,7 +292,7 @@ export function R_StoreEfrags(
   clVisedicts: (Entity | null)[],
   clNumvisedicts: number,
   MAX_VISEDICTS: number,
-  r_framecount: number,
+  rFrameCount: number,
 ): number {
   let pefrag = ppefrag;
 
@@ -302,7 +302,7 @@ export function R_StoreEfrags(
     const clmodel = pent.model;
 
     if (
-      clmodel != null && pent.visframe !== r_framecount &&
+      clmodel != null && pent.visframe !== rFrameCount &&
       clNumvisedicts < MAX_VISEDICTS
     ) {
       // QSS: a model its r_effect replaces is only its particles
@@ -313,7 +313,7 @@ export function R_StoreEfrags(
       }
 
       // Mark that we've recorded this entity for this frame
-      pent.visframe = r_framecount;
+      pent.visframe = rFrameCount;
     }
 
     pefrag = pefrag.leafnext;

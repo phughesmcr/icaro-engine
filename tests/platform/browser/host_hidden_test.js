@@ -26,7 +26,7 @@ import {
   HostStall_TickDue,
   HostStall_TickFrame,
 } from "../../../src/platform/browser/host_hidden.ts";
-import { dynres_state } from "../../../src/render/vid_dynres.ts";
+import { dynresState } from "../../../src/render/vid_dynres.ts";
 import { SizeBuf, szAlloc } from "../../../src/core/common/common.ts";
 import { svc_print } from "../../../src/games/shared/protocol.ts";
 import { svs } from "../../../src/core/server/server.ts";
@@ -207,7 +207,7 @@ Deno.test("HostHidden: hosting holds the wake lock and drives hidden frames", as
   const frames = [];
   const loopFrame = HostHidden_Init((t) => {
     frames.push(t);
-    dynres_state.last = t / 1000; // as a rendered frame samples
+    dynresState.last = t / 1000; // as a rendered frame samples
   });
   // an animation loop that keeps up, for ms
   const animate = async (ms) => {
@@ -246,8 +246,8 @@ Deno.test("HostHidden: hosting holds the wake lock and drives hidden frames", as
     }
 
     // shown with no animation frames, the ticks run them
-    dynres_state.level = 0;
-    dynres_state.vsync = Infinity;
+    dynresState.level = 0;
+    dynresState.vsync = Infinity;
     // waits for two ticks, however late a loaded machine runs them
     const until = performance.now() + 2000;
     while (frames.length < 2 && performance.now() < until) {
@@ -256,7 +256,7 @@ Deno.test("HostHidden: hosting holds the wake lock and drives hidden frames", as
     if (frames.length < 2) {
       throw new Error("stalled loop, ticks ran frames: " + frames.length);
     }
-    assertEqual(dynres_state.last, 0, "vid_dynres doesn't time tick frames");
+    assertEqual(dynresState.last, 0, "vid_dynres doesn't time tick frames");
     // beside a loop that keeps up, they stop
     await animate(HOSTHIDDEN_TICK_MS * 2);
     let before = frames.length;

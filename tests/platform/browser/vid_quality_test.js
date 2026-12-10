@@ -1,5 +1,5 @@
 import { assertEqual } from "../../support/assert.js";
-import { r_state } from "../../../src/render/r_state.ts";
+import { rState } from "../../../src/render/r_state.ts";
 // vid_quality presets (web-only), the vid_dprcap pixel-ratio cap, the
 // dlight bucket cap and the particle limit.
 
@@ -18,7 +18,7 @@ const { r_origin } = await import("../../../src/core/draw/render.ts");
 const { cvarRegisterVariable, cvarFindVar, cvarSet } = await import(
   "../../../src/core/console/cvar.ts"
 );
-const { R_SetParticleLimit, R_GetParticleLimit } = await import(
+const { rSetParticleLimit, rGetParticleLimit } = await import(
   "../../../src/render/r_part.ts"
 );
 const { advancedPages } = await import(
@@ -29,7 +29,7 @@ const { TR_BindClient, clFrame } = await import(
 );
 TR_BindClient();
 
-// The cvars a preset writes: the real objects (R_Init isn't run here), and
+// The cvars a preset writes: the real objects (rInit isn't run here), and
 // stand-ins for host_maxfps and gl_texture_anisotropy.
 for (
   const name of [
@@ -71,7 +71,7 @@ function withSavedCvars(fn) {
     fn();
   } finally {
     for (const [n, v] of saved) cvarSet(n, v);
-    gl_rmain.R_ResetQuality();
+    gl_rmain.rResetQuality();
   }
 }
 
@@ -105,7 +105,7 @@ Deno.test("VID_CheckPixelRatio fires a resize when vid_dprcap changes", () => {
 
 Deno.test("vid_quality presets write the underlying cvars", () => {
   withSavedCvars(() => {
-    gl_rmain.R_ApplyQualityPreset(0);
+    gl_rmain.rApplyQualityPreset(0);
     assertEqual(cvarFindVar("vid_dprcap").value, 1, "battery dprcap");
     assertEqual(cvarFindVar("host_maxfps").value, 30, "battery maxfps");
     assertEqual(cvarFindVar("gl_dlightcap").value, 4, "battery dlights");
@@ -116,18 +116,18 @@ Deno.test("vid_quality presets write the underlying cvars", () => {
       "battery anisotropy",
     );
 
-    gl_rmain.R_ApplyQualityPreset(1);
+    gl_rmain.rApplyQualityPreset(1);
     assertEqual(cvarFindVar("host_maxfps").value, 60, "balanced maxfps");
     assertEqual(cvarFindVar("vid_dprcap").value, 1.5, "balanced dprcap");
 
-    gl_rmain.R_ApplyQualityPreset(2);
+    gl_rmain.rApplyQualityPreset(2);
     assertEqual(cvarFindVar("host_maxfps").value, 250, "high maxfps");
     assertEqual(cvarFindVar("vid_dprcap").value, 0, "high dprcap");
     assertEqual(cvarFindVar("gl_dlightcap").value, 64, "high dlights");
     assertEqual(cvarFindVar("r_particlecap").value, 0, "high particles");
 
     cvarSet("host_maxfps", "45");
-    gl_rmain.R_ApplyQualityPreset(3);
+    gl_rmain.rApplyQualityPreset(3);
     assertEqual(cvarFindVar("host_maxfps").value, 45, "custom writes nothing");
   });
 });
@@ -139,8 +139,8 @@ Deno.test("R_CheckQuality applies a change once and leaves later hand edits alon
     try {
       cvarSet("vid_quality", "1"); // medium: host_maxfps 60
       cvarSet("host_maxfps", "72");
-      gl_rmain.R_ResetQuality();
-      gl_rmain.R_CheckQuality(); // first frame: records, applies nothing
+      gl_rmain.rResetQuality();
+      gl_rmain.rCheckQuality(); // first frame: records, applies nothing
       assertEqual(
         cvarFindVar("host_maxfps").value,
         72,
@@ -148,12 +148,12 @@ Deno.test("R_CheckQuality applies a change once and leaves later hand edits alon
       );
 
       cvarSet("vid_quality", "0");
-      gl_rmain.R_CheckQuality();
+      gl_rmain.rCheckQuality();
       assertEqual(cvarFindVar("host_maxfps").value, 30, "preset applied");
 
       cvarSet("host_maxfps", "60");
-      gl_rmain.R_CheckQuality();
-      gl_rmain.R_CheckQuality();
+      gl_rmain.rCheckQuality();
+      gl_rmain.rCheckQuality();
       assertEqual(cvarFindVar("host_maxfps").value, 60, "hand edit kept");
       // the startup case is "a saved vid_quality is adopted at the first check"
     } finally {
@@ -165,24 +165,24 @@ Deno.test("R_CheckQuality applies a change once and leaves later hand edits alon
 
 Deno.test("R_SetParticleLimit bounds the limit by the pool", () => {
   try {
-    R_SetParticleLimit(0);
+    rSetParticleLimit(0);
     assertEqual(
-      R_GetParticleLimit(),
-      r_state.r_numparticles,
+      rGetParticleLimit(),
+      rState.rNumParticles,
       "zero = whole pool",
     );
-    R_SetParticleLimit(2048);
-    assertEqual(R_GetParticleLimit(), 2048, "set");
-    R_SetParticleLimit(10);
-    assertEqual(R_GetParticleLimit(), 512, "floor is the C minimum");
-    R_SetParticleLimit(1e9);
+    rSetParticleLimit(2048);
+    assertEqual(rGetParticleLimit(), 2048, "set");
+    rSetParticleLimit(10);
+    assertEqual(rGetParticleLimit(), 512, "floor is the C minimum");
+    rSetParticleLimit(1e9);
     assertEqual(
-      R_GetParticleLimit(),
-      r_state.r_numparticles,
+      rGetParticleLimit(),
+      rState.rNumParticles,
       "capped at the pool",
     );
   } finally {
-    R_SetParticleLimit(0);
+    rSetParticleLimit(0);
   }
 });
 
@@ -205,9 +205,9 @@ Deno.test("a saved vid_quality is adopted at the first check without writing its
       cvarSet("host_maxfps", "72");
       cvarSet("gl_dlightcap", "32");
       cvarSet("r_particlecap", "4096");
-      gl_rmain.R_ResetQuality();
+      gl_rmain.rResetQuality();
 
-      gl_rmain.R_CheckQuality(); // first frame
+      gl_rmain.rCheckQuality(); // first frame
       assertEqual(cvarFindVar("host_maxfps").value, 72, "maxfps kept");
       assertEqual(cvarFindVar("gl_dlightcap").value, 32, "dlightcap kept");
       assertEqual(
@@ -216,23 +216,23 @@ Deno.test("a saved vid_quality is adopted at the first check without writing its
         "particlecap kept",
       );
       assertEqual(
-        R_GetParticleLimit(),
+        rGetParticleLimit(),
         4096,
         "the live particle limit follows the cvar",
       );
 
-      gl_rmain.R_CheckQuality();
+      gl_rmain.rCheckQuality();
       assertEqual(cvarFindVar("host_maxfps").value, 72, "still kept");
 
       cvarSet("vid_quality", "1");
-      gl_rmain.R_CheckQuality();
+      gl_rmain.rCheckQuality();
       assertEqual(
         cvarFindVar("host_maxfps").value,
         60,
         "a later change applies",
       );
     } finally {
-      R_SetParticleLimit(0);
+      rSetParticleLimit(0);
       if (oldWindow === undefined) delete globalThis.window;
       else globalThis.window = oldWindow;
     }
@@ -250,28 +250,28 @@ Deno.test("particle live count follows the limit, dying particles and R_ClearPar
   function explodeAndDraw(explosions, time) {
     cl.time = time;
     cl.oldtime = time;
-    for (let i = 0; i < explosions; i++) r_part.R_ParticleExplosion(org);
-    r_part.R_DrawParticles();
+    for (let i = 0; i < explosions; i++) r_part.rParticleExplosion(org);
+    r_part.rDrawParticles();
     return scene.children.length > 0 ? scene.children[0].count : 0;
   }
 
   try {
-    r_part.R_InitParticles();
-    r_part.R_SetParticleScene(scene);
+    r_part.rInitParticles();
+    r_part.rSetParticleScene(scene);
 
-    R_SetParticleLimit(2048);
+    rSetParticleLimit(2048);
     assertEqual(explodeAndDraw(5, 10), 2048, "allocation stops at the limit");
 
-    // the particles die; the free paths in R_DrawParticles give the count back
-    r_part.R_DrawParticles(); // same time: nothing dies, nothing allocates
+    // the particles die; the free paths in rDrawParticles give the count back
+    r_part.rDrawParticles(); // same time: nothing dies, nothing allocates
     cl.time = 100;
     cl.oldtime = 100;
-    r_part.R_DrawParticles();
+    r_part.rDrawParticles();
     assertEqual(scene.children.length, 0, "all dead, mesh removed");
     assertEqual(explodeAndDraw(5, 100), 2048, "room again after they died");
 
-    // R_ClearParticles resets the count, with no draw in between
-    r_part.R_ClearParticles();
+    // rClearParticles resets the count, with no draw in between
+    r_part.rClearParticles();
     assertEqual(
       explodeAndDraw(1, 100),
       1024,
@@ -279,18 +279,18 @@ Deno.test("particle live count follows the limit, dying particles and R_ClearPar
     );
 
     // raising the limit lets more in, lowering stops new ones only
-    R_SetParticleLimit(3072);
+    rSetParticleLimit(3072);
     assertEqual(explodeAndDraw(5, 100), 3072, "raised limit");
-    R_SetParticleLimit(512);
+    rSetParticleLimit(512);
     assertEqual(
       explodeAndDraw(1, 100),
       3072,
       "lowered limit allocates nothing, keeps the live ones",
     );
   } finally {
-    R_SetParticleLimit(0);
-    r_part.R_ClearParticles();
-    r_part.R_DrawParticles();
+    rSetParticleLimit(0);
+    r_part.rClearParticles();
+    r_part.rDrawParticles();
     cl.time = oldTime;
     cl.oldtime = oldOldtime;
     glquake._allGameTextures.splice(
@@ -332,23 +332,23 @@ Deno.test("R_RenderDlights adds at most the dlight cap of coronas, live", () => 
     const count = () =>
       scene.children.filter((c) => c instanceof THREE.Sprite).length;
 
-    gl_rlight.R_SetDlightLimit(64);
-    gl_rlight.R_RenderDlights(clFrame, scene);
+    gl_rlight.rSetDlightLimit(64);
+    gl_rlight.rRenderDlights(clFrame, scene);
     assertEqual(count(), 6, "cap above the count: all drawn");
 
-    gl_rlight.R_SetDlightLimit(4);
-    gl_rlight.R_RenderDlights(clFrame, scene);
+    gl_rlight.rSetDlightLimit(4);
+    gl_rlight.rRenderDlights(clFrame, scene);
     assertEqual(count(), 4, "cap below the count: min( N, cap )");
 
-    gl_rlight.R_SetDlightLimit(2);
-    gl_rlight.R_RenderDlights(clFrame, scene);
+    gl_rlight.rSetDlightLimit(2);
+    gl_rlight.rRenderDlights(clFrame, scene);
     assertEqual(count(), 2, "shrinking the cap removes the extras");
 
-    gl_rlight.R_SetDlightLimit(64);
-    gl_rlight.R_RenderDlights(clFrame, scene);
+    gl_rlight.rSetDlightLimit(64);
+    gl_rlight.rRenderDlights(clFrame, scene);
     assertEqual(count(), 6, "growing it brings them back");
   } finally {
-    gl_rlight.R_SetDlightLimit(64);
+    gl_rlight.rSetDlightLimit(64);
     glquake.gl_flashblend.value = oldFlashblend;
     cl.time = oldTime;
     r_origin.set(oldOrigin);
@@ -358,6 +358,6 @@ Deno.test("R_RenderDlights adds at most the dlight cap of coronas, live", () => 
       light.minlight = oldLights[i].minlight;
       light.origin.set(oldLights[i].origin);
     });
-    gl_rlight.R_RemoveDlights();
+    gl_rlight.rRemoveDlights();
   }
 });

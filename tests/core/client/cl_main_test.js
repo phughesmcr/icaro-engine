@@ -388,7 +388,7 @@ Deno.test("packet entities are drawn where their snapshots put them at the rende
   }
 });
 
-// R_Mirror draws clEntities[cl.viewentity] in reflections, so clLinkPlayers
+// rMirror draws clEntities[cl.viewentity] in reflections, so clLinkPlayers
 // fills it in from svc_playerinfo even though it doesn't add it to the
 // visedicts list (cl_main.c CL_RelinkEntities does the same).
 Deno.test("CL_LinkPlayers fills in the view entity without drawing it", async () => {

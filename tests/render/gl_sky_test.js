@@ -2,16 +2,16 @@
 import { assert, assertEqual } from "../support/assert.js";
 import { Image_LoadImage, Image_LoadTGA } from "../../src/core/draw/image.ts";
 import {
-  cubemap_order,
-  Sky_ClearAll,
-  Sky_GetSkyBox,
-  Sky_LoadSkyBox,
-  Sky_LoadSkyBoxFaces,
-  Sky_NewMap,
-  Sky_SkyCommand_f,
-  Sky_SkyRoomCommand_f,
-  Sky_SkyRoomView,
+  cubemapOrder,
+  skyClearAll,
+  skyGetSkyBox,
+  skyLoadSkyBox,
+  skyLoadSkyBoxFaces,
+  skyNewMap,
   skyroom,
+  skySkyCommandF,
+  skySkyRoomCommandF,
+  skySkyRoomView,
 } from "../../src/render/gl_sky.ts";
 import {
   COM_AddPack,
@@ -20,7 +20,7 @@ import {
 } from "../../src/core/pak/pak.ts";
 import { conSetPrintFunctions } from "../../src/core/common/common.ts";
 import { cmdTokenizeString } from "../../src/core/console/cmd.ts";
-import { r_state } from "../../src/render/r_state.ts";
+import { rState } from "../../src/render/r_state.ts";
 
 const gl_rsurf = await import("../../src/render/gl_rsurf.ts");
 const gl_brush = await import("../../src/render/gl_brush.ts");
@@ -399,11 +399,11 @@ Deno.test("Image_LoadImage loads name.tga from the search path", () => {
 });
 
 Deno.test("Sky_LoadSkyBoxFaces orders the faces ft bk up dn rt lf", () => {
-  const loaded = Sky_LoadSkyBoxFaces("__test_a/a_");
+  const loaded = skyLoadSkyBoxFaces("__test_a/a_");
   assertEqual(loaded.size, 2, "size");
   const names = ["ft", "bk", "up", "dn", "rt", "lf"];
   for (let i = 0; i < 6; i++) {
-    assertEqual(cubemap_order[i], SUF.indexOf(names[i]), "cubemap_order " + i);
+    assertEqual(cubemapOrder[i], SUF.indexOf(names[i]), "cubemap_order " + i);
     assertEqual(
       loaded.faces[i][0],
       SUF.indexOf(names[i]) + 1,
@@ -413,17 +413,17 @@ Deno.test("Sky_LoadSkyBoxFaces orders the faces ft bk up dn rt lf", () => {
 
   // a missing face is null (drawn black); none at all, or mixed sizes, give
   // the scrolling sky
-  const partial = Sky_LoadSkyBoxFaces("__test_b/b_");
+  const partial = skyLoadSkyBoxFaces("__test_b/b_");
   assertEqual(partial.faces[2], null, "missing up face");
   assertEqual(partial.faces[0][0], 4, "ft still loaded");
-  assertEqual(Sky_LoadSkyBoxFaces("__test_none/n_"), null, "no faces");
-  assertEqual(Sky_LoadSkyBoxFaces("__test_c/c_"), null, "mixed sizes");
+  assertEqual(skyLoadSkyBoxFaces("__test_none/n_"), null, "no faces");
+  assertEqual(skyLoadSkyBoxFaces("__test_c/c_"), null, "mixed sizes");
 });
 
 Deno.test("Sky_NewMap loads the worldspawn _sky box and resets without one", async () => {
   try {
-    await Sky_NewMap(worldspawn('"_sky" "__test_a/a_"'));
-    const sky = Sky_GetSkyBox();
+    await skyNewMap(worldspawn('"_sky" "__test_a/a_"'));
+    const sky = skyGetSkyBox();
     if (sky === null) throw new Error("_sky: expected a skybox");
     assertEqual(sky.name, "__test_a/a_", "name");
     const images = sky.cubemap.image;
@@ -432,66 +432,66 @@ Deno.test("Sky_NewMap loads the worldspawn _sky box and resets without one", asy
     assertEqual(images[4].image.data[0], 1, "+Z is rt");
 
     // the same box on the next map is reused
-    await Sky_NewMap(worldspawn('"sky " "__test_a/a_"'));
+    await skyNewMap(worldspawn('"sky " "__test_a/a_"'));
     assertEqual(
-      Sky_GetSkyBox(),
+      skyGetSkyBox(),
       sky,
       'reused for "sky " with a trailing space',
     );
 
     // no key: the scrolling sky. The info_null's "sky" is not worldspawn's.
-    await Sky_NewMap(worldspawn('"wad" "gfx.wad"'));
-    assertEqual(Sky_GetSkyBox(), null, "no sky key");
+    await skyNewMap(worldspawn('"wad" "gfx.wad"'));
+    assertEqual(skyGetSkyBox(), null, "no sky key");
 
-    await Sky_NewMap(worldspawn('"skyname" "__test_a/a_"'));
-    assertEqual(Sky_GetSkyBox() !== null, true, "skyname");
-    await Sky_NewMap(worldspawn('"qlsky" "__test_none/n_"'));
-    assertEqual(Sky_GetSkyBox(), null, "qlsky with no faces");
-    await Sky_NewMap(null);
-    assertEqual(Sky_GetSkyBox(), null, "no entities");
+    await skyNewMap(worldspawn('"skyname" "__test_a/a_"'));
+    assertEqual(skyGetSkyBox() !== null, true, "skyname");
+    await skyNewMap(worldspawn('"qlsky" "__test_none/n_"'));
+    assertEqual(skyGetSkyBox(), null, "qlsky with no faces");
+    await skyNewMap(null);
+    assertEqual(skyGetSkyBox(), null, "no entities");
   } finally {
-    Sky_ClearAll();
+    skyClearAll();
   }
 });
 
 Deno.test("Sky_NewMap drops a box whose faces arrive after the next map loaded", async () => {
   try {
-    const pending = Sky_NewMap(worldspawn('"sky" "__test_b/b_"'));
-    await Sky_NewMap(worldspawn(""));
+    const pending = skyNewMap(worldspawn('"sky" "__test_b/b_"'));
+    await skyNewMap(worldspawn(""));
     await pending;
-    assertEqual(Sky_GetSkyBox(), null, "stale box installed");
+    assertEqual(skyGetSkyBox(), null, "stale box installed");
 
     // the sky command, and "" turning the box off
-    await Sky_LoadSkyBox("__test_b/b_");
-    assertEqual(Sky_GetSkyBox().name, "__test_b/b_", "loaded");
-    await Sky_LoadSkyBox("");
-    assertEqual(Sky_GetSkyBox(), null, "off");
+    await skyLoadSkyBox("__test_b/b_");
+    assertEqual(skyGetSkyBox().name, "__test_b/b_", "loaded");
+    await skyLoadSkyBox("");
+    assertEqual(skyGetSkyBox(), null, "off");
   } finally {
-    Sky_ClearAll();
+    skyClearAll();
   }
 });
 
 Deno.test("Sky_NewMap frees the cached box when the next map uses another one", async () => {
   try {
-    await Sky_NewMap(worldspawn('"sky" "__test_a/a_"'));
-    const first = Sky_GetSkyBox();
+    await skyNewMap(worldspawn('"sky" "__test_a/a_"'));
+    const first = skyGetSkyBox();
     let disposed = 0;
     first.cubemap.dispose = () => disposed++;
 
     // turning the box off keeps it cached, and asking again reuses it
-    await Sky_LoadSkyBox("");
-    await Sky_LoadSkyBox("__test_a/a_");
-    assertEqual(Sky_GetSkyBox(), first, 'reused after sky ""');
+    await skyLoadSkyBox("");
+    await skyLoadSkyBox("__test_a/a_");
+    assertEqual(skyGetSkyBox(), first, 'reused after sky ""');
     assertEqual(disposed, 0, "disposed while cached");
 
-    await Sky_NewMap(worldspawn('"sky" "__test_b/b_"'));
+    await skyNewMap(worldspawn('"sky" "__test_b/b_"'));
     assertEqual(disposed, 1, "old box disposed for another box");
-    const second = Sky_GetSkyBox();
+    const second = skyGetSkyBox();
     second.cubemap.dispose = () => disposed++;
-    await Sky_NewMap(worldspawn(""));
+    await skyNewMap(worldspawn(""));
     assertEqual(disposed, 2, "old box disposed for no box");
   } finally {
-    Sky_ClearAll();
+    skyClearAll();
   }
 });
 
@@ -508,34 +508,34 @@ Deno.test("The sky command reports, loads, and retries a box that failed", async
   COM_SetLooseFileBasePaths([]); // the missing faces fail without a disk read
   try {
     cmdTokenizeString("sky __test_none/n_");
-    Sky_SkyCommand_f();
+    skySkyCommandF();
     await settle(); // the command's fetch
-    assertEqual(Sky_GetSkyBox(), null, "no faces");
+    assertEqual(skyGetSkyBox(), null, "no faces");
 
     // a failed load clears the name, so the query shows "" and asking again retries
     printed.length = 0;
     cmdTokenizeString("sky");
-    Sky_SkyCommand_f();
+    skySkyCommandF();
     assertEqual(printed.join(""), '"sky" is ""\n', "query after failure");
 
     cmdTokenizeString("sky __test_a/a_");
-    Sky_SkyCommand_f();
+    skySkyCommandF();
     await settle();
-    assertEqual(Sky_GetSkyBox().name, "__test_a/a_", "loaded by the command");
+    assertEqual(skyGetSkyBox().name, "__test_a/a_", "loaded by the command");
 
     printed.length = 0;
     cmdTokenizeString("sky");
-    Sky_SkyCommand_f();
+    skySkyCommandF();
     assertEqual(printed.join(""), '"sky" is "__test_a/a_"\n', "query");
 
     printed.length = 0;
     cmdTokenizeString("sky a b");
-    Sky_SkyCommand_f();
+    skySkyCommandF();
     assertEqual(printed.join(""), "usage: sky <skyname>\n", "usage");
   } finally {
     conSetPrintFunctions(null, null);
     COM_SetLooseFileBasePaths(loosePaths);
-    Sky_ClearAll();
+    skyClearAll();
   }
 });
 
@@ -550,7 +550,7 @@ Deno.test("a skybox name that could leave gfx/env/ is never fetched", async () =
   };
   conSetPrintFunctions(() => {}, () => {});
   try {
-    await Sky_LoadSkyBox("__test_a/a_");
+    await skyLoadSkyBox("__test_a/a_");
     for (
       const name of [
         "../../secret",
@@ -562,19 +562,19 @@ Deno.test("a skybox name that could leave gfx/env/ is never fetched", async () =
         "https://evil.example/x",
       ]
     ) {
-      await Sky_LoadSkyBox(name); // the sky command and a server's stuffcmd
-      await Sky_NewMap(worldspawn('"sky" "' + name + '"')); // a map's key
-      assertEqual(Sky_GetSkyBox(), null, name);
+      await skyLoadSkyBox(name); // the sky command and a server's stuffcmd
+      await skyNewMap(worldspawn('"sky" "' + name + '"')); // a map's key
+      assertEqual(skyGetSkyBox(), null, name);
     }
     assertEqual(read.join(), "", "nothing read");
 
-    await Sky_LoadSkyBox("night");
+    await skyLoadSkyBox("night");
     assertEqual(
       read.includes("static/__sky/gfx/env/nightrt.tga"),
       true,
       "a plain name still is",
     );
-    await Sky_LoadSkyBox("folder/");
+    await skyLoadSkyBox("folder/");
     assertEqual(
       read.includes("static/__sky/gfx/env/folder/rt.tga"),
       true,
@@ -584,7 +584,7 @@ Deno.test("a skybox name that could leave gfx/env/ is never fetched", async () =
     Deno.readFile = readFile;
     conSetPrintFunctions(null, null);
     COM_SetLooseFileBasePaths(loosePaths);
-    Sky_ClearAll();
+    skyClearAll();
   }
 });
 
@@ -611,13 +611,13 @@ function makeSkySurface(texture) {
 /** Runs fn with a world of nothing but the given textures. */
 function withWorld(textures, fn) {
   const oldWorldmodel = cl.worldmodel;
-  const oldWorldentity = r_state.r_worldentity;
-  const oldSkyTextureNum = r_state.skytexturenum;
+  const oldWorldentity = rState.rWorldEntity;
+  const oldSkyTextureNum = rState.skytexturenum;
   const oldTexsort = gl_texsort.value;
 
   try {
     gl_texsort.value = 1;
-    r_state.r_worldentity = { model: null, frame: 0 };
+    rState.rWorldEntity = { model: null, frame: 0 };
     cl.worldmodel = {
       nodes: [{ contents: -2 }], // CONTENTS_SOLID: nothing to recurse into
       numleafs: 0,
@@ -631,10 +631,10 @@ function withWorld(textures, fn) {
     };
     fn();
   } finally {
-    gl_rsurf.GL_BuildLightmaps(); // drops the sky meshes and their geometry
+    gl_rsurf.glBuildLightmaps(); // drops the sky meshes and their geometry
     gl_texsort.value = oldTexsort;
-    r_state.skytexturenum = oldSkyTextureNum;
-    r_state.r_worldentity = oldWorldentity;
+    rState.skytexturenum = oldSkyTextureNum;
+    rState.rWorldEntity = oldWorldentity;
     cl.worldmodel = oldWorldmodel;
   }
 }
@@ -649,9 +649,9 @@ Deno.test("every sky texture's chain is drawn, not only the last one's", () => {
   withWorld(textures, () => {
     const surfaces = textures.map(makeSkySurface);
     textures.forEach((t, i) => t.texturechain = surfaces[i]);
-    r_state.skytexturenum = 1; // R_NewMap keeps the last sky texture
+    rState.skytexturenum = 1; // rNewMap keeps the last sky texture
 
-    gl_rsurf.R_DrawWorld();
+    gl_rsurf.rDrawWorld();
 
     surfaces.forEach((s, i) => {
       assert(
@@ -701,10 +701,10 @@ Deno.test("a brush entity's sky faces are drawn in world space", () => {
     try {
       cl.modelPrecache.fill(null);
       r_refdef.vieworg.set([100, 10, 10]);
-      gl_rsurf.R_DrawWorld(); // creates the world group
+      gl_rsurf.rDrawWorld(); // creates the world group
 
       const entity = makeEntity(100);
-      gl_brush.R_DrawBrushModel(entity);
+      gl_brush.rDrawBrushModel(entity);
       const mesh = meshOf(entity, 0);
       assert(mesh != null && mesh.parent !== null, "sky face is not drawn");
       assert(meshOf(entity, 1) == null, "back-facing sky face was drawn");
@@ -714,7 +714,7 @@ Deno.test("a brush entity's sky faces are drawn in world space", () => {
       // a second entity of the same model has geometry of its own
       const other = makeEntity(300);
       r_refdef.vieworg.set([300, 10, 10]);
-      gl_brush.R_DrawBrushModel(other);
+      gl_brush.rDrawBrushModel(other);
       assert(meshOf(other, 0) !== mesh, "entities share a sky mesh");
       assert(vertex(mesh, 2) === "164 0 0", "first entity's sky moved");
 
@@ -722,7 +722,7 @@ Deno.test("a brush entity's sky faces are drawn in world space", () => {
       entity.origin[0] = 200;
       entity.angles[1] = 90; // yaw
       r_refdef.vieworg.set([200, 10, 10]);
-      gl_brush.R_DrawBrushModel(entity);
+      gl_brush.rDrawBrushModel(entity);
       assert(mesh.geometry === geometry, "moving rebuilt the geometry");
       assert(vertex(mesh, 2) === "200 64 0", `moved: ${vertex(mesh, 2)}`);
       const center = geometry.boundingSphere.center;
@@ -731,7 +731,7 @@ Deno.test("a brush entity's sky faces are drawn in world space", () => {
       // the entity's scale, as on its other faces (Ironwail
       // R_InitBModelInstance); a change of scale alone moves them
       entity.scale = ENTSCALE_ENCODE(2);
-      gl_brush.R_DrawBrushModel(entity);
+      gl_brush.rDrawBrushModel(entity);
       assert(vertex(mesh, 2) === "200 128 0", `scaled: ${vertex(mesh, 2)}`);
 
       // seen from between the face's plane and the scaled face's: behind it
@@ -739,13 +739,13 @@ Deno.test("a brush entity's sky faces are drawn in world space", () => {
       raised.scale = ENTSCALE_ENCODE(2);
       front.plane.dist = 8;
       r_refdef.vieworg.set([0, 0, 12]);
-      gl_brush.R_DrawBrushModel(raised);
+      gl_brush.rDrawBrushModel(raised);
       assert(meshOf(raised, 0) == null, "face behind its scaled plane drawn");
       front.plane.dist = 0;
 
       // a frame without the entity takes its sky out of the scene
-      gl_rsurf.R_DrawWorld();
-      gl_rsurf.R_CleanupWaterMeshes();
+      gl_rsurf.rDrawWorld();
+      gl_rsurf.rCleanupWaterMeshes();
       assert(mesh.parent === null, "sky of an undrawn entity stayed");
     } finally {
       r_refdef.vieworg.set(oldVieworg);
@@ -763,11 +763,11 @@ Deno.test("skyroom: the worldspawn key, the command and the camera", () => {
   const command = (line) => {
     printed.length = 0;
     cmdTokenizeString(line);
-    Sky_SkyRoomCommand_f();
+    skySkyRoomCommandF();
     return printed.join("");
   };
   try {
-    Sky_NewMap('{\n"_skyroom" "100 200 300 0.5 90 0 0 1"\n}');
+    skyNewMap('{\n"_skyroom" "100 200 300 0.5 90 0 0 1"\n}');
     assertEqual(
       command("skyroom"),
       '"skyroom" is "100.000000 200.000000 300.000000 0.500000 90.000000 ' +
@@ -777,7 +777,7 @@ Deno.test("skyroom: the worldspawn key, the command and the camera", () => {
     // origin + paralax * view, turned 90 degrees a second about z
     const org = new Float32Array([10, 20, 30]);
     const angles = new Float32Array([20, 30, 40]);
-    Sky_SkyRoomView(org, angles, 1);
+    skySkyRoomView(org, angles, 1);
     assertEqual([...org].join(), "105,210,315");
     assertEqual([...angles].map(Math.round).join(), "20,120,40");
 
@@ -785,7 +785,7 @@ Deno.test("skyroom: the worldspawn key, the command and the camera", () => {
     command("skyroom 1 2 3");
     angles.set([20, 30, 40]);
     org.set([10, 20, 30]);
-    Sky_SkyRoomView(org, angles, 1);
+    skySkyRoomView(org, angles, 1);
     assertEqual([...org].join(), "1,2,3");
     assertEqual([...angles].join(), "20,30,40");
 
@@ -795,7 +795,7 @@ Deno.test("skyroom: the worldspawn key, the command and the camera", () => {
     assertEqual(command("skyroom"), '"skyroom" is ""\n');
 
     command("skyroom 1 2 3");
-    Sky_NewMap('{\n"classname" "worldspawn"\n}');
+    skyNewMap('{\n"classname" "worldspawn"\n}');
     assertEqual(skyroom.enabled, false, "a new map has none");
   } finally {
     conSetPrintFunctions(() => {}, () => {});

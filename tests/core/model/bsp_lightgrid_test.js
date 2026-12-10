@@ -156,21 +156,21 @@ Deno.test("R_LightPoint lights from the map's grid unless mod_lightgrid is 0", (
   });
   const worldmodel = loadMap(lump);
   const old = glquake.mod_lightgrid.value;
-  const style = glquake.d_lightstylevalue[0];
+  const style = glquake.dLightStyleValue[0];
   try {
-    glquake.d_lightstylevalue[0] = 256;
+    glquake.dLightStyleValue[0] = 256;
     glquake.mod_lightgrid.value = 1;
     // a point in mid-air, where the floor trace would not be asked
     const p = [0, 0, 100];
-    assertEqual(gl_rlight.R_LightPoint(p, { worldmodel }), 60, "grid mean");
+    assertEqual(gl_rlight.rLightPoint(p, { worldmodel }), 60, "grid mean");
     assertEqual([...gl_rlight.lightcolor].join(), "90,60,30", "grid colour");
 
     glquake.mod_lightgrid.value = 0;
-    gl_rlight.R_LightPoint(p, { worldmodel });
+    gl_rlight.rLightPoint(p, { worldmodel });
     assertEqual(gl_rlight.lightcolor[0] === 90, false, "floor trace");
   } finally {
     glquake.mod_lightgrid.value = old;
-    glquake.d_lightstylevalue[0] = style;
+    glquake.dLightStyleValue[0] = style;
   }
 });
 

@@ -180,7 +180,7 @@ const BUCKET_S = 10;
 // Runs in the page: what is in the scene and what the last frame drew. The
 // census counts the whole scene graph and, separately, what three.js visits
 // as visible (traverseVisible respects hidden parents), as the baseline did:
-// R_SetWorldBatchVisibility hides the world batches the PVS doesn't need, so
+// rSetWorldBatchVisibility hides the world batches the PVS doesn't need, so
 // a BatchedMesh is "visible" when it is drawn.
 function census() {
   const renderer = globalThis.renderer;
@@ -374,7 +374,7 @@ function describe() {
 // vid_vsync 0 loop; the dev server's module can (not the production bundle).
 async function engineFrameCount() {
   const m = await import(globalThis.__icaroDevSrc + "render/r_state.ts");
-  return m.r_state.r_framecount;
+  return m.rState.rFrameCount;
 }
 
 /**

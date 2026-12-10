@@ -5,7 +5,7 @@
 import { assertEqual } from "../support/assert.js";
 await import("../../src/render/gl_rsurf.ts");
 const { gl_flashblend } = await import("../../src/render/glquake.ts");
-const { R_CountRenderedDlights } = await import("../../src/render/gl_rmain.ts");
+const { rCountRenderedDlights } = await import("../../src/render/gl_rmain.ts");
 const { cvarRegisterVariable, cvarReset, cvarWriteVariables } = await import(
   "../../src/core/console/cvar.ts"
 );
@@ -16,7 +16,7 @@ Deno.test("gl_flashblend defaults to 0, is archived and keeps a saved 1", () => 
   assertEqual(gl_flashblend.string, "0", "default string");
   assertEqual(gl_flashblend.value, 0, "default value");
   assertEqual(gl_flashblend.archive, true, "archived, as in QuakeSpasm");
-  assertEqual(R_CountRenderedDlights(), 0, "no coronas by default");
+  assertEqual(rCountRenderedDlights(), 0, "no coronas by default");
 
   const store = new Map([["quake_cvar_gl_flashblend", "1"]]);
   const oldStorage = Object.getOwnPropertyDescriptor(

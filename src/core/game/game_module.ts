@@ -328,9 +328,9 @@ export interface ClientAssets {
    * GameAssets.playerModel
    */
   readonly playerModel: string | null;
-  /** R_DrawAliasModel: drawn at double size with gl_doubleeyes */
+  /** rDrawAliasModel: drawn at double size with gl_doubleeyes */
   readonly doubleSizeModels: readonly string[];
-  /** R_DrawAliasModel: drawn fully lit without gl_overbright_models */
+  /** rDrawAliasModel: drawn fully lit without gl_overbright_models */
   readonly fullLightModels: readonly string[];
   /** The default of r_nolerp_list: models whose frames aren't blended */
   readonly noLerpModels: readonly string[];

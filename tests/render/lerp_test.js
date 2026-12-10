@@ -1,12 +1,12 @@
 // r_lerpmodels and r_lerpmove: FitzQuake/QuakeSpasm interpolation of
-// alias-model animation (R_SetupAliasFrame) and MOVETYPE_STEP movement
-// (R_SetupEntityTransform), and the lerpflags the client sets for them.
+// alias-model animation (rSetupAliasFrame) and MOVETYPE_STEP movement
+// (rSetupEntityTransform), and the lerpflags the client sets for them.
 import { assertEqual, assertNear } from "../support/assert.js";
 
 // Bootstrap the client renderer graph in its established safe import order.
 await import("../../src/render/gl_rsurf.ts");
 
-const { R_SetupAliasFrame, R_SetupEntityTransform, lerpdata_t } = await import(
+const { rSetupAliasFrame, rSetupEntityTransform, LerpData } = await import(
   "../../src/render/gl_mesh.ts"
 );
 const { clRelinkEntities } = await import("../../src/core/client/cl_main.ts");
@@ -90,14 +90,14 @@ function makeEntity(name = "progs/ogre.mdl") {
 function frame(e, hdr, f, time, ld) {
   cl.time = time;
   e.frame = f;
-  R_SetupAliasFrame(e, hdr, f, ld);
+  rSetupAliasFrame(e, hdr, f, ld);
 }
 
 Deno.test("R_SetupAliasFrame blends to a new pose over 0.1 s", () =>
   withLerp(1, 0, () => {
     const hdr = makeHdr();
     const e = makeEntity();
-    const ld = new lerpdata_t();
+    const ld = new LerpData();
 
     // a new entity starts with LERP_RESETANIM: nothing to lerp from
     frame(e, hdr, 0, 10.0, ld);
@@ -130,7 +130,7 @@ Deno.test("R_SetupAliasFrame with r_lerpmodels 0 draws id's pose", () =>
   withLerp(0, 0, () => {
     const hdr = makeHdr();
     const e = makeEntity();
-    const ld = new lerpdata_t();
+    const ld = new LerpData();
     frame(e, hdr, 0, 10.0, ld);
     frame(e, hdr, 1, 10.01, ld);
     assertEqual(ld.pose1, 1, "pose1");
@@ -145,7 +145,7 @@ Deno.test("LERP_RESETANIM, LERP_RESETANIM2 and model changes stop the blend", ()
   withLerp(1, 0, () => {
     const hdr = makeHdr();
     const e = makeEntity();
-    const ld = new lerpdata_t();
+    const ld = new LerpData();
     frame(e, hdr, 0, 10.0, ld);
 
     e.lerpflags |= LERP_RESETANIM;
@@ -198,7 +198,7 @@ Deno.test("r_nolerp_list models (MOD_NOLERP) lerp only with r_lerpmodels 2", () 
     withLerp(1, 0, () => {
       const hdr = makeHdr();
       const e = makeEntity("progs/flame2.mdl");
-      const ld = new lerpdata_t();
+      const ld = new LerpData();
       frame(e, hdr, 0, 10.0, ld);
       frame(e, hdr, 1, 10.05, ld);
       if ((e.model.flags & MOD_NOLERP) === 0) {
@@ -255,32 +255,32 @@ Deno.test("nameInList matches whole comma-separated entries", () => {
 Deno.test("R_SetupEntityTransform slides MOVETYPE_STEP entities over 0.1 s", () =>
   withLerp(0, 1, () => {
     const e = makeEntity();
-    const ld = new lerpdata_t();
+    const ld = new LerpData();
     e.lerpflags |= LERP_MOVESTEP;
     e.origin[0] = 100;
     e.angles[1] = 350;
     cl.time = 5.0;
-    R_SetupEntityTransform(e, ld); // LERP_RESETMOVE from the constructor
+    rSetupEntityTransform(e, ld); // LERP_RESETMOVE from the constructor
     assertEqual(e.lerpflags & LERP_RESETMOVE, 0, "reset flag cleared");
     assertNear(ld.origin[0], 100, 1e-4, "first origin");
 
     // the server moves it a step
     e.origin[0] = 108;
     e.angles[1] = 10;
-    R_SetupEntityTransform(e, ld);
+    rSetupEntityTransform(e, ld);
     assertNear(ld.origin[0], 100, 1e-4, "start origin");
     cl.time = 5.05;
-    R_SetupEntityTransform(e, ld);
+    rSetupEntityTransform(e, ld);
     assertNear(ld.origin[0], 104, 1e-4, "halfway origin");
     assertNear(ld.angles[1], 360, 1e-4, "halfway angle turns through 0");
     cl.time = 5.5;
-    R_SetupEntityTransform(e, ld);
+    rSetupEntityTransform(e, ld);
     assertNear(ld.origin[0], 108, 1e-4, "finished origin");
 
     // a teleport (LERP_RESETMOVE) snaps
     e.origin[0] = 900;
     e.lerpflags |= LERP_RESETMOVE;
-    R_SetupEntityTransform(e, ld);
+    rSetupEntityTransform(e, ld);
     assertNear(ld.origin[0], 900, 1e-4, "teleport snaps");
     assertNear(
       e.previousorigin[0],
@@ -292,7 +292,7 @@ Deno.test("R_SetupEntityTransform slides MOVETYPE_STEP entities over 0.1 s", () 
     // r_lerpmove 0 draws the entity where it is
     e.origin[0] = 908;
     setCvar(r_lerpmove, 0);
-    R_SetupEntityTransform(e, ld);
+    rSetupEntityTransform(e, ld);
     assertNear(ld.origin[0], 908, 1e-4, "r_lerpmove 0");
 
     // only MOVETYPE_STEP entities lerp, and never the gun
@@ -300,7 +300,7 @@ Deno.test("R_SetupEntityTransform slides MOVETYPE_STEP entities over 0.1 s", () 
     e.lerpflags &= ~LERP_MOVESTEP;
     cl.time = 6.0;
     e.origin[0] = 916;
-    R_SetupEntityTransform(e, ld);
+    rSetupEntityTransform(e, ld);
     assertNear(ld.origin[0], 916, 1e-4, "not MOVESTEP");
 
     const oldViewent = cl.viewent;
@@ -308,7 +308,7 @@ Deno.test("R_SetupEntityTransform slides MOVETYPE_STEP entities over 0.1 s", () 
       cl.viewent = e;
       e.lerpflags |= LERP_MOVESTEP;
       e.origin[0] = 924;
-      R_SetupEntityTransform(e, ld);
+      rSetupEntityTransform(e, ld);
       assertNear(ld.origin[0], 924, 1e-4, "viewent");
     } finally {
       cl.viewent = oldViewent;
@@ -940,7 +940,7 @@ Deno.test("R_SetupAliasFrame blends over the time to lerpfinish", () =>
   withLerp(1, 1, () => {
     const e = makeEntity();
     const hdr = makeHdr();
-    const ld = new lerpdata_t();
+    const ld = new LerpData();
     frame(e, hdr, 0, 1.0, ld);
     e.lerpflags |= LERP_FINISH;
     e.lerpfinish = 1.2;
@@ -981,7 +981,7 @@ Deno.test("the view weapon blends over the time to the player's lerpfinish", asy
           // a stale flag, and the reset flags the gun must keep
           view.lerpflags = LERP_FINISH | LERP_RESETANIM2;
           const hdr = makeHdr();
-          const ld = new lerpdata_t();
+          const ld = new LerpData();
           const t0 = cl.time;
           cl.stats[STAT_WEAPON] = 1;
           cl.stats[STAT_WEAPONFRAME] = 0;
@@ -1001,12 +1001,12 @@ Deno.test("the view weapon blends over the time to the player's lerpfinish", asy
 
           view.lerpflags &= ~LERP_RESETANIM2;
           view.lerpflags |= LERP_RESETANIM;
-          R_SetupAliasFrame(view, hdr, view.frame, ld);
+          rSetupAliasFrame(view, hdr, view.frame, ld);
           cl.stats[STAT_WEAPONFRAME] = 1;
           vCalcRefdef();
-          R_SetupAliasFrame(view, hdr, view.frame, ld); // the blend starts
+          rSetupAliasFrame(view, hdr, view.frame, ld); // the blend starts
           cl.time = t0 + 0.1;
-          R_SetupAliasFrame(view, hdr, view.frame, ld);
+          rSetupAliasFrame(view, hdr, view.frame, ld);
           // The player thought one server frame before this datagram, so
           // 0.19 s of the 0.2 s are left; without lerpfinish it is 0.1 s.
           assertNear(

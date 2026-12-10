@@ -13,12 +13,12 @@ globalThis.window = { devicePixelRatio: 1 };
 const THREE = await import("three");
 const { cl } = await import("../../src/core/client/client.ts");
 const {
-  R_InitParticles,
-  R_SetParticleScene,
-  R_ClearParticles,
-  R_RocketTrail,
-  R_ParticleExplosion,
-  R_DrawParticles,
+  rInitParticles,
+  rSetParticleScene,
+  rClearParticles,
+  rRocketTrail,
+  rParticleExplosion,
+  rDrawParticles,
 } = await import("../../src/render/r_part.ts");
 const draw = await import("../../src/core/draw/gl_draw.ts");
 // What clHostRegister does through Renderer.bind: particles read the clock
@@ -55,8 +55,8 @@ function bench(name, iters, fn, setup = null) {
 //------------------------------------------------------------------ particles
 
 const scene = new THREE.Scene();
-R_InitParticles();
-R_SetParticleScene(scene);
+rInitParticles();
+rSetParticleScene(scene);
 const a = new Float32Array([0, 0, 0]);
 const b = new Float32Array([300, 0, 0]);
 const org = new Float32Array([0, 0, 0]);
@@ -66,51 +66,51 @@ cl.oldtime = 9.99;
 
 // the full 16384 pool of long-lived static particles: the walk and the pack
 function fillStatic() {
-  R_ClearParticles();
+  rClearParticles();
   cl.time = 10;
   cl.oldtime = 9.99;
-  for (let i = 0; i < 160; i++) R_RocketTrail(a, b, 128 + 3); // tracers: 300 each, die in 0.5 s
+  for (let i = 0; i < 160; i++) rRocketTrail(a, b, 128 + 3); // tracers: 300 each, die in 0.5 s
   cl.time = 10;
 }
 
 // pt_grav particles that live for 2 s (blood): physics, no death
 function fillBlood() {
-  R_ClearParticles();
+  rClearParticles();
   cl.time = 10;
-  for (let i = 0; i < 40; i++) R_RocketTrail(a, b, 128 + 2);
+  for (let i = 0; i < 40; i++) rRocketTrail(a, b, 128 + 2);
 }
 
 bench("R_DrawParticles, 12000 blood", 200, () => {
   cl.oldtime = cl.time;
   cl.time += 0.001; // never reach the 2 s lifetime
-  R_DrawParticles();
+  rDrawParticles();
 }, fillBlood);
 
 bench("R_DrawParticles, 2000 explosion (mixed)", 200, () => {
   cl.oldtime = cl.time;
   cl.time += 0.0005;
-  R_DrawParticles();
+  rDrawParticles();
 }, () => {
-  R_ClearParticles();
+  rClearParticles();
   cl.time = 10;
   cl.oldtime = 9.99;
-  for (let i = 0; i < 2; i++) R_ParticleExplosion(org);
+  for (let i = 0; i < 2; i++) rParticleExplosion(org);
 });
 
 bench("R_RocketTrail 300u (alloc + fill 100)", 100, () => {
-  R_RocketTrail(a, b, 0);
+  rRocketTrail(a, b, 0);
 }, () => {
-  R_ClearParticles();
+  rClearParticles();
   cl.time = 10;
 });
 
 bench("alloc/free churn: trail + draw (4 rockets)", 500, (i) => {
   cl.oldtime = cl.time;
   cl.time += 0.016;
-  for (let k = 0; k < 4; k++) R_RocketTrail(a, b, 0);
-  R_DrawParticles();
+  for (let k = 0; k < 4; k++) rRocketTrail(a, b, 0);
+  rDrawParticles();
 }, () => {
-  R_ClearParticles();
+  rClearParticles();
   cl.time = 10;
 });
 

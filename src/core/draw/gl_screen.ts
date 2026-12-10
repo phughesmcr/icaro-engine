@@ -710,7 +710,7 @@ function SCR_DrawRam() {
     return;
   }
 
-  // r_cache_thrash is not applicable in Three.js port
+  // rCacheThrash is not applicable in Three.js port
 }
 
 // SCR_DrawTurtle
@@ -1148,7 +1148,7 @@ function SCR_DrawBottomRight(str: string, line: number) {
 // SCR_DrawFPS -- johnfitz
 //
 // Ported from QuakeSpasm Quake/gl_screen.c. Frames are counted with
-// r_framecount, so the rate is of 3D frames, as in QS.
+// rFrameCount, so the rate is of 3D frames, as in QS.
 let fps_oldtime = 0;
 let fps_lastfps = 0;
 let fps_oldframecount = 0;
@@ -1156,15 +1156,15 @@ let fps_string = "";
 let fps_string_value = -1;
 
 function SCR_DrawFPS() {
-  const r_framecount = clState.clRenderer !== null ?
-    clState.clRenderer.feedback.r_framecount :
+  const rFrameCount = clState.clRenderer !== null ?
+    clState.clRenderer.feedback.rFrameCount :
     0;
   const elapsed_time = hostTiming.realtime - fps_oldtime;
-  const frames = r_framecount - fps_oldframecount;
+  const frames = rFrameCount - fps_oldframecount;
 
   if (elapsed_time < 0 || frames < 0) {
     fps_oldtime = hostTiming.realtime;
-    fps_oldframecount = r_framecount;
+    fps_oldframecount = rFrameCount;
     return;
   }
 
@@ -1172,7 +1172,7 @@ function SCR_DrawFPS() {
   if (elapsed_time > 0.75) {
     fps_lastfps = frames / elapsed_time;
     fps_oldtime = hostTiming.realtime;
-    fps_oldframecount = r_framecount;
+    fps_oldframecount = rFrameCount;
   }
 
   if (scr_showfps.value !== 0) {
