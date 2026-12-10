@@ -195,6 +195,62 @@ export const K_HOME = 151;
 export const K_END = 152;
 /** Key code for Print Screen (`Ironwail Quake/keys.h`). */
 export const K_PRINTSCREEN = 173;
+
+// Ironwail keys.h names that no WinQuake config has. The values are Icaro's.
+/** CAPSLOCK (`Ironwail Quake/keys.h` `K_CAPSLOCK`). */
+export const K_CAPSLOCK = 153;
+/** NUMLOCK (`Ironwail Quake/keys.h` `K_NUMLOCK`). */
+export const K_NUMLOCK = 154;
+/** SCROLLLOCK (`Ironwail Quake/keys.h` `K_SCROLLLOCK`). */
+export const K_SCROLLLOCK = 155;
+/** COMMAND (`Ironwail Quake/keys.h` `K_COMMAND`). */
+export const K_COMMAND = 156;
+/** MISC1 (`Ironwail Quake/keys.h` `K_MISC1`). */
+export const K_MISC1 = 157;
+/** PADDLE1 (`Ironwail Quake/keys.h` `K_PADDLE1`). */
+export const K_PADDLE1 = 158;
+/** PADDLE2 (`Ironwail Quake/keys.h` `K_PADDLE2`). */
+export const K_PADDLE2 = 159;
+/** PADDLE3 (`Ironwail Quake/keys.h` `K_PADDLE3`). */
+export const K_PADDLE3 = 160;
+/** PADDLE4 (`Ironwail Quake/keys.h` `K_PADDLE4`). */
+export const K_PADDLE4 = 161;
+/** TOUCHPAD (`Ironwail Quake/keys.h` `K_TOUCHPAD`). */
+export const K_TOUCHPAD = 162;
+// A pad button pressed while +altmodifier is held. The first ten follow
+// K_LTHUMB..K_RTRIGGER in order (in_web.ts GP_GameKey).
+/** LTHUMB with +altmodifier held (`Ironwail Quake/keys.h` `K_LTHUMB_ALT`). */
+export const K_LTHUMB_ALT = 174;
+/** RTHUMB with +altmodifier held (`Ironwail Quake/keys.h` `K_RTHUMB_ALT`). */
+export const K_RTHUMB_ALT = 175;
+/** LSHOULDER with +altmodifier held (`Ironwail Quake/keys.h` `K_LSHOULDER_ALT`). */
+export const K_LSHOULDER_ALT = 176;
+/** RSHOULDER with +altmodifier held (`Ironwail Quake/keys.h` `K_RSHOULDER_ALT`). */
+export const K_RSHOULDER_ALT = 177;
+/** ABUTTON with +altmodifier held (`Ironwail Quake/keys.h` `K_ABUTTON_ALT`). */
+export const K_ABUTTON_ALT = 178;
+/** BBUTTON with +altmodifier held (`Ironwail Quake/keys.h` `K_BBUTTON_ALT`). */
+export const K_BBUTTON_ALT = 179;
+/** XBUTTON with +altmodifier held (`Ironwail Quake/keys.h` `K_XBUTTON_ALT`). */
+export const K_XBUTTON_ALT = 180;
+/** YBUTTON with +altmodifier held (`Ironwail Quake/keys.h` `K_YBUTTON_ALT`). */
+export const K_YBUTTON_ALT = 181;
+/** LTRIGGER with +altmodifier held (`Ironwail Quake/keys.h` `K_LTRIGGER_ALT`). */
+export const K_LTRIGGER_ALT = 182;
+/** RTRIGGER with +altmodifier held (`Ironwail Quake/keys.h` `K_RTRIGGER_ALT`). */
+export const K_RTRIGGER_ALT = 183;
+/** MISC1 with +altmodifier held (`Ironwail Quake/keys.h` `K_MISC1_ALT`). */
+export const K_MISC1_ALT = 184;
+/** PADDLE1 with +altmodifier held (`Ironwail Quake/keys.h` `K_PADDLE1_ALT`). */
+export const K_PADDLE1_ALT = 185;
+/** PADDLE2 with +altmodifier held (`Ironwail Quake/keys.h` `K_PADDLE2_ALT`). */
+export const K_PADDLE2_ALT = 186;
+/** PADDLE3 with +altmodifier held (`Ironwail Quake/keys.h` `K_PADDLE3_ALT`). */
+export const K_PADDLE3_ALT = 187;
+/** PADDLE4 with +altmodifier held (`Ironwail Quake/keys.h` `K_PADDLE4_ALT`). */
+export const K_PADDLE4_ALT = 188;
+/** TOUCHPAD with +altmodifier held (`Ironwail Quake/keys.h` `K_TOUCHPAD_ALT`). */
+export const K_TOUCHPAD_ALT = 189;
 /** Key code for Pause (`WinQuake/keys.h`). */
 export const K_PAUSE = 255;
 
