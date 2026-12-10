@@ -122,6 +122,7 @@ import {
 } from "../draw/render.ts";
 import { TraceLine } from "./chase.ts";
 import { cl_particles } from "./cl_frame.ts";
+import { PScript_Trail } from "./part_script.ts";
 import { cl_state } from "./cl_state.ts";
 import { CL_LoadCSProgs, cl_nocsqc, CL_ShutdownCSProgs } from "./cl_csqc.ts";
 import { game_client_state } from "../game/game_client.ts";
@@ -831,6 +832,26 @@ export function CL_NoLerpMuzzleFlash(num: number): void {
 // Ported from: QW/client/cl_ents.c
 
 // Cached vectors for CL_LinkPacketEntities (avoid per-frame allocations)
+/** A model's trail: the loaded effect of this name, else id's particles */
+function trail(
+  name: string,
+  type: number,
+  key: number,
+  start: Float32Array,
+  end: Float32Array,
+): void {
+  const drawn = PScript_Trail(
+    cl.worldmodel,
+    name,
+    key,
+    start,
+    end,
+    cl.time - cl.oldtime,
+    cl.time,
+  );
+  if (!drawn) cl_particles.rocketTrail(start, end, type);
+}
+
 const _peOldorg = new Float32Array(3);
 const _peDelta = new Float32Array(3);
 const _peFv = new Float32Array(3);
@@ -1146,23 +1167,23 @@ function CL_LinkPacketEntities(frac: number): void {
 
       if (!skipTrail) {
         if (model.flags & 0x01) { // EF_ROCKET
-          cl_particles.rocketTrail(_peOldorg, ent.origin, 0);
+          trail("tr_rocket", 0, s1.number, _peOldorg, ent.origin);
           const dl = CL_AllocDlight(s1.number);
           VectorCopy(ent.origin, dl.origin);
           dl.radius = 200;
           dl.die = cl.time + 0.01;
         } else if (model.flags & 0x02) { // EF_GRENADE
-          cl_particles.rocketTrail(_peOldorg, ent.origin, 1);
+          trail("tr_grenade", 1, s1.number, _peOldorg, ent.origin);
         } else if (model.flags & 0x04) { // EF_GIB
-          cl_particles.rocketTrail(_peOldorg, ent.origin, 2);
+          trail("tr_blood", 2, s1.number, _peOldorg, ent.origin);
         } else if (model.flags & 0x10) { // EF_TRACER
-          cl_particles.rocketTrail(_peOldorg, ent.origin, 3);
+          trail("tr_wizspike", 3, s1.number, _peOldorg, ent.origin);
         } else if (model.flags & 0x20) { // EF_ZOMGIB
-          cl_particles.rocketTrail(_peOldorg, ent.origin, 4);
+          trail("tr_slightblood", 4, s1.number, _peOldorg, ent.origin);
         } else if (model.flags & 0x40) { // EF_TRACER2
-          cl_particles.rocketTrail(_peOldorg, ent.origin, 5);
+          trail("tr_knightspike", 5, s1.number, _peOldorg, ent.origin);
         } else if (model.flags & 0x80) { // EF_TRACER3
-          cl_particles.rocketTrail(_peOldorg, ent.origin, 6);
+          trail("tr_vorespike", 6, s1.number, _peOldorg, ent.origin);
         }
       }
     }
@@ -1538,23 +1559,23 @@ export function CL_RelinkEntities(): void {
     // Ported from WinQuake/cl_main.c:587-606
     if (ent.model != null) {
       if (ent.model.flags & 0x04) { // EF_GIB
-        cl_particles.rocketTrail(_relinkOldorg, ent.origin, 2);
+        trail("tr_blood", 2, i, _relinkOldorg, ent.origin);
       } else if (ent.model.flags & 0x20) { // EF_ZOMGIB
-        cl_particles.rocketTrail(_relinkOldorg, ent.origin, 4);
+        trail("tr_slightblood", 4, i, _relinkOldorg, ent.origin);
       } else if (ent.model.flags & 0x10) { // EF_TRACER
-        cl_particles.rocketTrail(_relinkOldorg, ent.origin, 3);
+        trail("tr_wizspike", 3, i, _relinkOldorg, ent.origin);
       } else if (ent.model.flags & 0x40) { // EF_TRACER2
-        cl_particles.rocketTrail(_relinkOldorg, ent.origin, 5);
+        trail("tr_knightspike", 5, i, _relinkOldorg, ent.origin);
       } else if (ent.model.flags & 0x01) { // EF_ROCKET
-        cl_particles.rocketTrail(_relinkOldorg, ent.origin, 0);
+        trail("tr_rocket", 0, i, _relinkOldorg, ent.origin);
         const dl = CL_AllocDlight(i);
         VectorCopy(ent.origin, dl.origin);
         dl.radius = 200;
         dl.die = cl.time + 0.01;
       } else if (ent.model.flags & 0x02) { // EF_GRENADE
-        cl_particles.rocketTrail(_relinkOldorg, ent.origin, 1);
+        trail("tr_grenade", 1, i, _relinkOldorg, ent.origin);
       } else if (ent.model.flags & 0x80) { // EF_TRACER3
-        cl_particles.rocketTrail(_relinkOldorg, ent.origin, 6);
+        trail("tr_vorespike", 6, i, _relinkOldorg, ent.origin);
       }
     }
 

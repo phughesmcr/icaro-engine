@@ -169,6 +169,10 @@ function parseKey(
     case "count":
       t.count = a;
       break;
+    case "trailspacing":
+      t.countSpacing = a;
+      t.count = a !== 0 ? 1 / a : 0;
+      break;
     case "type":
       setKind(t, args[0] ?? "");
       break;
