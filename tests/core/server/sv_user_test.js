@@ -62,8 +62,9 @@ function makeAirbornePlayer() {
   return ent;
 }
 
-function think(client) {
+function think(client, setup = () => {}) {
   const ent = makeAirbornePlayer();
+  setup(ent);
   client.edict = ent;
   const restore = SV_TestState({
     sv: { time: 10, edicts: [], num_edicts: 1 },
@@ -96,6 +97,19 @@ Deno.test("SV_ClientThink runs a spawned client that has sent no clc_move", () =
   // no movement asked for: the air branch leaves the velocity alone
   assert(ent.v.velocity[0] === 30, "velocity x " + ent.v.velocity[0]);
   assert(ent.v.velocity[1] === -20, "velocity y " + ent.v.velocity[1]);
+});
+
+Deno.test("on a ladder jump climbs, and nothing sinks the player", () => {
+  const climber = new client_t();
+  climber.onladder = true;
+  const up = think(climber, (ent) => {
+    ent.v.velocity.fill(0);
+    ent.v.button2 = 1;
+  });
+  assert(up.v.velocity[2] > 0, "climbs: " + up.v.velocity[2]);
+
+  const still = think(climber, (ent) => ent.v.velocity.fill(0));
+  assert(still.v.velocity[2] === 0, "holds: " + still.v.velocity[2]);
 });
 
 Deno.test("SV_ClientThink runs a hand-built client whose cmd is null", () => {

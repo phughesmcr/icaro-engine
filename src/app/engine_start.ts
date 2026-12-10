@@ -41,8 +41,17 @@ import {
   COM_FindFile,
   COM_GameDirPathExists,
   COM_SetLooseFileBasePaths,
+  COM_UserFiles,
+  COM_UserPaks,
 } from "../core/pak/pak.ts";
 import { Pak_DropPrefetched } from "../platform/pak_prefetch.ts";
+import {
+  host_serverworker,
+  type ServerWorker,
+  ServerWorker_Start,
+  ServerWorker_Wanted,
+} from "./server_worker_link.ts";
+import type { SW_Mount } from "./server_worker_protocol.ts";
 import { SCR_ModalMessage, SCR_SetA11yHook } from "../core/draw/gl_screen.ts";
 import { CL_SetPrintHook } from "../core/client/cl_parse.ts";
 import { keyState } from "../core/keys/key_state.ts";
@@ -448,6 +457,46 @@ export async function Engine_Start(
   const musicDirs = [...gameDirs, id1dir];
   CDAudio_SetTrackURLProvider((track) => CDAudio_TrackURLs(track, musicDirs));
 
+  // docs/design/server-worker.md: host_serverworker 1 (or ?serverworker=1)
+  // runs the local server in a Worker that mounts what this page did.
+  // Registered here, the cvar has its saved value already. Not on desktop
+  // yet, whose files the Worker can't fetch the page's way.
+  Cvar_RegisterVariable(host_serverworker);
+  // The console prints only from Host_Init on, so why the server stays on
+  // the page waits for it
+  let serverWorker: ServerWorker | null = null;
+  const wanted = ServerWorker_Wanted({
+    url: urlCfg.serverWorker,
+    agent: urlCfg.agent !== null,
+    argv: parms.argv,
+  });
+  let serverWorkerNote = wanted.why;
+  if (wanted.use === true && desktop !== null) {
+    serverWorkerNote = "not in the desktop app yet";
+  } else if (wanted.use === true) {
+    const mounts: SW_Mount[] = [
+      { kind: "engine", url: COM_ENGINE_PAK_URL },
+      { kind: "sequence", url: id1dir + "/pak0.pak" },
+    ];
+    for (const path of gameDirs) mounts.push({ kind: "gamedir", path });
+    const started = await ServerWorker_Start({
+      baseURL: location.href,
+      argv: parms.argv,
+      game: game.name,
+      mounts,
+      userPaks: COM_UserPaks(),
+      userFiles: COM_UserFiles(),
+      looseDirs,
+    });
+    if (typeof started === "string") {
+      serverWorkerNote = "its Worker didn't start (" + started + ")";
+      Sys_Printf("Server Worker didn't start: %s\n", started);
+    } else {
+      serverWorker = started;
+      serverWorker.install();
+    }
+  }
+
   // Register browser remote transports and client host before Host_Init
   NET_RegisterBrowserTransports();
   // The Renderer port (docs/design/engine-interfaces.md 2.5), plus the three.js
@@ -494,6 +543,10 @@ export async function Engine_Start(
 
   Perf_Mark("host-init-start");
   await Host_Init(parms, game, clhost);
+  if (serverWorker !== null) serverWorker.afterHostInit();
+  if (serverWorkerNote !== null) {
+    Con_Printf("The server runs on the page: %s\n", serverWorkerNote);
+  }
   Perf_Measure("host-init", "host-init-start");
   UD_Init();
 

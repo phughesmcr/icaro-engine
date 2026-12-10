@@ -237,6 +237,8 @@ export const CONTENTS_ORIGIN: number = -7;
 
 /** Clip brush contents (converted to `CONTENTS_SOLID` during compile). */
 export const CONTENTS_CLIP: number = -8;
+/** @see Quakespasm-Spiked Quake/bspfile.h CONTENTS_LADDER */
+export const CONTENTS_LADDER: number = -16;
 
 /** Water current flowing along 0 degrees. */
 export const CONTENTS_CURRENT_0: number = -9;

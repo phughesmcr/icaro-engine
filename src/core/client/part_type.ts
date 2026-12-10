@@ -1,0 +1,97 @@
+// Origin: Quakespasm-Spiked Quake/r_part_fte.c
+/** The particle type of scripted particles, shared by its two parsers. */
+
+/**
+ * "alpha" and "add" share a premultiplied blend; "invmod" darkens by the
+ * colour (DarkPlaces blood).
+ * @see Quakespasm-Spiked Quake/r_part_fte.c blendmode_t
+ */
+export type ParticleBlend = "alpha" | "add" | "invmod";
+
+/**
+ * One particle type: an `r_part` block, or an effectinfo `effect` block.
+ * @see Quakespasm-Spiked Quake/r_part_fte.c part_type_t
+ */
+export class ParticleType {
+  /** "texturedspark" draws a streak along the velocity; else a billboard */
+  spark = false;
+  /** lies flat in the world (FTE's "udecal"), else faces the view */
+  flat = false;
+  /** takes part in its effect's chain, but nothing draws it (decals, beams) */
+  invisible = false;
+  /** how it is blended; a "ball" type is always "alpha" */
+  blend: ParticleBlend = "alpha";
+  /** textured from particles/particlefont, else a soft ball */
+  atlas = false;
+  /** the atlas rectangle, with t1 the bottom edge */
+  s1 = 0;
+  t1 = 1;
+  s2 = 1;
+  t2 = 0;
+  /** `texCount` pictures, `texStride` apart in s, one picked per particle */
+  texCount = 1;
+  texStride = 0;
+  readonly rgb = new Float32Array([0, 0, 0]);
+  alpha = 1;
+  alphaChange = 1;
+  alphaDelta = false;
+  alphaRand = 0;
+  colorIndex = -1;
+  colorRand = 0;
+  scale = 0;
+  scaleRand = 0;
+  scaleFactor = 0;
+  stretch = 0.05;
+  minStretch = 0;
+  die = 0;
+  randDie = 0;
+  count = 0;
+  countRand = 0;
+  countExtra = 0;
+  velAdd = 0;
+  randomVelAdd = 0;
+  orgAdd = 0;
+  randomOrgAdd = 0;
+  /** 0 box, 1 circle, 2 ball */
+  spawnMode = 0;
+  spawnVel = 0;
+  spawnVelVert = 0;
+  areaSpread = 0;
+  areaSpreadVert = 0;
+  readonly orgBias = new Float32Array(3);
+  readonly velBias = new Float32Array(3);
+  readonly orgWRand = new Float32Array(3);
+  readonly velWRand = new Float32Array(3);
+  readonly friction = new Float32Array(3);
+  gravity = 0;
+  flurry = 0;
+  clipBounce = 0.8;
+  clipCount = 1;
+  /** the type this one turns into where it hits the world, or itself */
+  clipType: string | null = null;
+  notUnderwater = false;
+  /** spawns only in water, slime or lava */
+  underwaterOnly = false;
+  /** added to rgb, by one random for all three channels */
+  readonly rgbRand = new Float32Array(3);
+  scaleDelta = 0;
+  /** radians: the angle at spawn, and the turn per second */
+  spinStart = -Math.PI;
+  spinStartRand = 2 * Math.PI;
+  spin = 0;
+  spinRand = 0;
+  /** a dynamic light at each spawn, none while the radius is 0 */
+  lightRadius = 0;
+  lightDecay = 0;
+  lightTime = 0;
+  readonly lightColor = new Float32Array([1, 1, 1]);
+  /** the next type of the same effect, spawned along with this one */
+  next: ParticleType | null = null;
+
+  /** "config.name", the key it is stored and referred to by */
+  readonly key: string;
+
+  constructor(readonly config: string, readonly name: string) {
+    this.key = config + "." + name;
+  }
+}

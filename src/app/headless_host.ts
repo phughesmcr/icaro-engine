@@ -77,7 +77,11 @@ import {
   COM_FetchPak,
   COM_GameDirPathExists,
   COM_SetLooseFileBasePaths,
+  COM_UserFiles,
+  COM_UserPaks,
 } from "../core/pak/pak.ts";
+import { type ServerWorker, ServerWorker_Start } from "./server_worker_link.ts";
+import type { SW_Mount } from "./server_worker_protocol.ts";
 import { Host_Frame, Host_Init } from "../core/host/host.ts";
 import { CL_Host_Register } from "../core/client/cl_host.ts";
 import type { GameChoice } from "../core/game/game_module.ts";
@@ -146,6 +150,15 @@ export const HEADLESS_FRAMETIME = 1 / 72 + 1e-9;
 const STATIC_DIR = GD_DATA_DIR + "id1/";
 
 let headless_initialized = false;
+let headless_serverworker: ServerWorker | null = null;
+
+/**
+ * The server Worker headless_init started (opts.server_worker), or null.
+ * A test stops it (stop()) when it is done, so its port and thread end.
+ */
+export function headless_server_worker(): ServerWorker | null {
+  return headless_serverworker;
+}
 
 /** headless_init's and headless_search_paths' options (see headless_init). */
 export interface HeadlessOptions {
@@ -155,6 +168,7 @@ export interface HeadlessOptions {
   argv?: string[];
   game_dirs?: string[];
   websocket?: boolean;
+  server_worker?: boolean;
 }
 
 /**
@@ -422,6 +436,9 @@ export function headless_search_paths(
  *   list order, so each is searched before the ones before it.
  * opts.websocket: also register the client's WebSocket driver, for
  *   headless_connect. Off by default (loopback only).
+ * opts.server_worker: run the server in a module Worker
+ *   (server_worker_link.ts), as a page with host_serverworker 1 does; the
+ *   frames then need the event loop between them for its replies.
  *
  * Every game directory must exist, with or without paks (pak0.pak, pak1.pak...
  * are mounted if there). All of them are mounted before Host_Init, which loads
@@ -498,11 +515,36 @@ export async function headless_init(
 
   if (opts.websocket === true) _registerWebSocket();
 
+  if (opts.server_worker === true) {
+    const mounts: SW_Mount[] = [{
+      kind: pak_sequence === true ? "sequence" : "pak",
+      url: pak,
+    }];
+    for (const path of game_dirs) mounts.push({ kind: "gamedir", path });
+    const serverWorker = await ServerWorker_Start({
+      baseURL: "",
+      argv,
+      game: game.name,
+      mounts,
+      userPaks: COM_UserPaks(),
+      userFiles: COM_UserFiles(),
+      looseDirs: loose_dirs,
+    });
+    if (typeof serverWorker === "string") {
+      throw new Error(
+        "headless_init: the server Worker didn't start: " + serverWorker,
+      );
+    }
+    serverWorker.install();
+    headless_serverworker = serverWorker;
+  }
+
   await Host_Init(
     { argv, argc: argv.length, basedir: "" },
     game,
     clhost,
   );
+  if (headless_serverworker !== null) headless_serverworker.afterHostInit();
 
   // quake.rc ends in startdemos; as with +map, the demo loop never starts
   cls.demonum = -1;

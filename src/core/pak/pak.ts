@@ -297,6 +297,16 @@ export function COM_SetUserFiles(files: Map<string, Blob>): void {
   defaultPakFs.setUserFiles(files);
 }
 
+/** The player-stored paks, keyed by lower-case URL (a server Worker's too). */
+export function COM_UserPaks(): ReadonlyMap<string, Blob> {
+  return defaultPakFs.userPaks;
+}
+
+/** The player-stored loose files, keyed by lower-case URL. */
+export function COM_UserFiles(): ReadonlyMap<string, Blob> {
+  return defaultPakFs.userFiles;
+}
+
 /** Fetches a `.pak` from disk (Deno) or HTTP (browser/URL). */
 export function COM_FetchPak(
   url: string,

@@ -1,6 +1,7 @@
 // Browser smoke test in headless Chromium on the WebGPU and WebGL2 backends.
 // First Icaro's own base from the built client, which needs no game data: its
-// map, the console, the menu, the status bar, and a reload with the server
+// map, the console, the menu, the status bar, the same map with the server in
+// a Worker (?serverworker=1), and a reload of that with the web server
 // stopped. Then LibreQuake maps, changing map and turning fog on and off
 // through the console. It fails on any console error, page error, unexpected
 // failed request or WebGPU validation error. See README.md.
@@ -222,6 +223,62 @@ async function playBase(page, problems, renderer) {
   });
 }
 
+/**
+ * "Continue your last game?" (host_cmd.ts), for an earlier visit's autosave:
+ * no. A page whose server ran in a Worker may have left none: its autosave on
+ * pagehide doesn't finish (docs/design/server-worker.md, Save and load), and
+ * a key with no question would go to the console.
+ */
+async function declineContinue(page) {
+  // the accessibility mirror's alert region holds a y/n question's text
+  const asked = await page.evaluate(() => {
+    const alert = document.getElementById("a11y-alert");
+    return alert !== null && alert.textContent.includes("Continue");
+  });
+  if (asked) await page.keyboard.press("KeyN");
+}
+
+/** That the map runs in the server Worker, not on the page. */
+async function checkServerWorker(page, problems) {
+  const inWorker = page.workers().some((worker) =>
+    new URL(worker.url()).pathname.includes("server_worker")
+  );
+  if (inWorker === false) problems.push("no server Worker started");
+  if (await page.evaluate(() => globalThis.sv.active) !== false) {
+    problems.push("the page runs the server, not the Worker");
+  }
+}
+
+/**
+ * The base again with ?serverworker=1 (docs/design/server-worker.md): the
+ * page's client plays a map the server Worker runs, and saves in it. The
+ * offline reload after it then also needs the Worker's script precached.
+ */
+async function playBaseInWorker(page, problems, renderer) {
+  await baseStep(
+    `${renderer}: base server Worker`,
+    problems,
+    page,
+    async () => {
+      await page.goto(
+        `${ORIGIN}/?base=icaro&renderer=${renderer}&serverworker=1`,
+      );
+      // a second visit skips the intro page
+      await waitForEngine(page);
+      await declineContinue(page);
+      await consoleCommand(page, "map start", { closes: true });
+      await waitForMap(page, "start", 60_000);
+      await checkServerWorker(page, problems);
+      await consoleCommand(page, "save smoke_worker");
+      await page.waitForFunction(
+        () => localStorage.getItem("quake_save_smoke_worker") !== null,
+        null,
+        { timeout: 10_000, polling: 100 },
+      );
+    },
+  );
+}
+
 /** The same page reloaded with the server gone: sw.js answers everything. */
 async function replayOffline(page, problems, renderer) {
   await baseStep(
@@ -236,11 +293,12 @@ async function replayOffline(page, problems, renderer) {
       });
       await page.reload();
       await waitForEngine(page);
-      // "Continue your last game?" (host_cmd.ts), for the first visit's
-      // autosave: no. Without the question, the key does nothing.
-      await page.keyboard.press("KeyN");
+      await declineContinue(page);
       await consoleCommand(page, "map start", { closes: true });
       await waitForMap(page, "start", 60_000);
+      // the reload keeps ?serverworker=1, so the Worker's script came from
+      // the service worker too
+      await checkServerWorker(page, problems);
       for (const path of ICARO_PAKS) {
         if (fromWorker.has(path) === false) {
           problems.push(`${path} didn't come from the service worker`);
@@ -289,7 +347,10 @@ async function runBase(browser) {
       visit.ok = await attempt(
         renderer,
         page,
-        () => playBase(page, problems, renderer),
+        async () => {
+          await playBase(page, problems, renderer);
+          await playBaseInWorker(page, problems, renderer);
+        },
       );
       visits.push(visit);
     }
