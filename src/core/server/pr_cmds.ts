@@ -118,6 +118,13 @@ import {
 import { Cbuf_AddText } from "../console/cmd.ts";
 import { SV_ExecuteUserCommand } from "./sv_user.ts";
 import {
+  PF_fclose,
+  PF_fgets,
+  PF_fopen,
+  PF_fputs,
+  PR_CloseFiles,
+} from "./pr_files.ts";
+import {
   customstat_t,
   FL_FLY,
   FL_ONGROUND,
@@ -1882,6 +1889,10 @@ export const pr_extbuiltins: pr_extbuiltin_t[] = [
   ["bound", PF_bound, 96, "DP_QC_MINMAXBOUND"], // float(float minimum, float val, float maximum)
   ["pow", PF_pow, 97, "DP_QC_SINCOSSQRTPOW"], // float(float value, float exp)
   ["checkextension", PF_checkextension, 99, null], // float(string extname)
+  ["fopen", PF_fopen, 110, "FRIK_FILE"], // float(string filename, float mode)
+  ["fclose", PF_fclose, 111, "FRIK_FILE"], // void(float fhandle)
+  ["fgets", PF_fgets, 112, "FRIK_FILE"], // string(float fhandle)
+  ["fputs", PF_fputs, 113, "FRIK_FILE"], // void(float fhandle, string s, ...)
   ["strlen", PF_strlen, 114, "FRIK_FILE"], // float(string s)
   ["strcat", PF_strcat, 115, "FRIK_FILE"], // string(string s1, ...)
   ["substring", PF_substring, 116, "FRIK_FILE"], // string(string s, float start, float length)
@@ -2023,6 +2034,7 @@ export function PR_InitProgsBuiltins(): void {
 
   PR_ClearQCTokens();
   sv_customstats.length = 0;
+  PR_CloseFiles();
 }
 
 /** Registers the builtin function table. Called during PR_Init. */
