@@ -9,7 +9,7 @@
  * use, ramps, beams, clipped decals (part_decal.ts), and the
  * `r_effect`/`r_trail` lines that give models effects, and the rain surfaces
  * emit (part_surface.ts), the trails and bursts particles emit, sounds, and
- * `assoc` and `+name` chains. Not ported: `inwater`.
+ * `assoc` and `+name` chains, and the `inwater` switch.
  * Unknown keys are ignored.
  */
 
@@ -23,7 +23,19 @@ import { comParse } from "../common/common.ts";
 import { createParseState } from "../common/parse_state.ts";
 import { conDPrintf, conPrintf } from "../common/con_print.ts";
 import { Cvar } from "../console/cvar_registry.ts";
-import { applyRamp, type ParticleSound, ParticleType } from "./part_type.ts";
+import {
+  applyRamp,
+  FTECONTENTS_EMPTY,
+  FTECONTENTS_FLUID,
+  FTECONTENTS_LAVA,
+  FTECONTENTS_PLAYERCLIP,
+  FTECONTENTS_SKY,
+  FTECONTENTS_SLIME,
+  FTECONTENTS_SOLID,
+  FTECONTENTS_WATER,
+  type ParticleSound,
+  ParticleType,
+} from "./part_type.ts";
 import {
   pscriptImportEffectInfo,
   pscriptParseParticleFont,
@@ -48,9 +60,11 @@ import { Mod_PointInLeaf } from "../model/model.ts";
 import { mod_brush, type model_t } from "../model/mod_types.ts";
 import { pmRecursiveHullCheck, PmTrace } from "./pmove.ts";
 import {
+  CONTENTS_EMPTY,
   CONTENTS_LAVA,
+  CONTENTS_SKY,
   CONTENTS_SLIME,
-  CONTENTS_WATER,
+  CONTENTS_SOLID,
 } from "../model/bspfile.ts";
 
 /**
@@ -75,6 +89,12 @@ function addRampColour(
 
 /** @see Quakespasm-Spiked Quake/r_part_fte.c r_particledesc */
 export const r_particledesc = new Cvar("r_particledesc", "classic");
+/**
+ * 0 ignores `inwater`, `underwater` and `notunderwater` at the spawn
+ * @see Quakespasm-Spiked Quake/r_part_fte.c r_part_contentswitch
+ */
+export const r_part_contentswitch = new Cvar("r_part_contentswitch", "1");
+
 /** 0 draws no beams. @see Quakespasm-Spiked Quake/r_part_fte.c r_part_beams */
 export const r_part_beams = new Cvar("r_part_beams", "1");
 
@@ -175,19 +195,17 @@ function nextType(t: ParticleType): ParticleType | null {
 }
 
 /**
- * `assoc name`, refused if `name`'s own chain leads back to `t`
+ * The key `assoc name` or `inwater name` gives `t`: null, with a warning, if
+ * `name`'s own chain leads back to `t`
  * @see Quakespasm-Spiked Quake/r_part_fte.c CheckAssosiation
  */
-function setAssoc(t: ParticleType, name: string): void {
+function assocKey(t: ParticleType, name: string): string | null {
   const key = typeKey(t.config, name);
   let u = types.get(key) ?? null;
   while (u !== null && u !== t) u = nextType(u);
-  if (u === null) {
-    t.assoc = key;
-    return;
-  }
+  if (u === null) return key;
   conPrintf("Association of " + name + " would cause an infinite loop\n");
-  t.assoc = null;
+  return null;
 }
 
 /**
@@ -273,6 +291,42 @@ function addSound(t: ParticleType, args: string[]): void {
   sound.weight ||= 1;
   if (sound.name !== "") sPrecacheSound(sound.name);
   t.sounds.push(sound);
+}
+
+const FLUID_NAMES = new Map([
+  ["water", FTECONTENTS_WATER],
+  ["slime", FTECONTENTS_SLIME],
+  ["lava", FTECONTENTS_LAVA],
+  ["sky", FTECONTENTS_SKY],
+  ["fluid", FTECONTENTS_FLUID],
+  ["solid", FTECONTENTS_SOLID],
+  ["playerclip", FTECONTENTS_PLAYERCLIP],
+  ["none", FTECONTENTS_EMPTY],
+]);
+
+/**
+ * `underwater` and `notunderwater`: where the type spawns, in any liquid or the
+ * sky unless names follow. A type with both keeps `notunderwater`.
+ * @see Quakespasm-Spiked Quake/r_part_fte.c pscriptParseParticleEffectFile
+ */
+function parseFluids(t: ParticleType, under: boolean, args: string[]): void {
+  if (under) t.underwaterOnly = true;
+  else t.notUnderwater = true;
+  if (t.underwaterOnly && t.notUnderwater) {
+    t.underwaterOnly = false;
+    conPrintf(t.key + ": both over and under water\n");
+  }
+  if (args.length === 0) {
+    t.fluidMask = FTECONTENTS_FLUID;
+    return;
+  }
+  t.fluidMask = 0;
+  for (const name of args) {
+    const bits = FLUID_NAMES.get(name);
+    if (bits === undefined) {
+      conPrintf(t.key + ": unknown contents: " + name + "\n");
+    } else t.fluidMask |= bits;
+  }
 }
 
 function parseKey(t: ParticleType, key: string, args: string[]): void {
@@ -475,13 +529,17 @@ function parseKey(t: ParticleType, key: string, args: string[]): void {
       t.clipCount = a;
       break;
     case "assoc":
-      setAssoc(t, args[0] ?? "");
+      t.assoc = assocKey(t, args[0] ?? "");
+      break;
+    case "inwater":
+      t.inWater = assocKey(t, args[0] ?? "");
       break;
     case "cliptype":
       t.clipType = typeKey(t.config, args[0] ?? "");
       break;
+    case "underwater":
     case "notunderwater":
-      t.notUnderwater = true;
+      parseFluids(t, key === "underwater", args);
       break;
   }
 }
@@ -808,10 +866,57 @@ const crandom = () => Math.random() * 2 - 1;
 
 const _dir = new Float32Array(3);
 
-function inFluid(world: model_t, point: Float32Array): boolean {
-  const contents = Mod_PointInLeaf(point, world).contents;
-  return contents === CONTENTS_WATER || contents === CONTENTS_SLIME ||
-    contents === CONTENTS_LAVA;
+/**
+ * The `FTECONTENTS_*` bit at a point. Contents QSS has no name for, a current's
+ * or a clip's, are water.
+ * @see Quakespasm-Spiked Quake/r_part_fte.c CL_PointContentsMask
+ */
+function contentsMask(world: model_t, point: Float32Array): number {
+  switch (Mod_PointInLeaf(point, world).contents) {
+    case CONTENTS_EMPTY:
+      return FTECONTENTS_EMPTY;
+    case CONTENTS_SOLID:
+      return FTECONTENTS_SOLID;
+    case CONTENTS_SLIME:
+      return FTECONTENTS_SLIME;
+    case CONTENTS_LAVA:
+      return FTECONTENTS_LAVA;
+    case CONTENTS_SKY:
+      return FTECONTENTS_SKY;
+    default:
+      return FTECONTENTS_WATER;
+  }
+}
+
+/** Whether the type's `underwater` or `notunderwater` keeps it from `mask` */
+function wrongContents(t: ParticleType, mask: number): boolean {
+  const found = (mask & t.fluidMask) !== 0;
+  return found ? t.notUnderwater : t.underwaterOnly;
+}
+
+/**
+ * The type to spawn at `org`: `t`, or in a liquid or the sky its `inwater`
+ * one, switched only once. A point effect asks for its first type, a trail for
+ * every link. null spawns nothing, as the empty type QSS makes for a name no
+ * config defines.
+ * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_RunParticleEffectState
+ * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_ParticleTrail
+ */
+function switchInWater(
+  t: ParticleType | null,
+  org: Float32Array,
+): ParticleType | null {
+  const world = loadedWorld;
+  if (t === null || t.inWater === null || world === null) return t;
+  if (r_part_contentswitch.value === 0) return t;
+  if ((contentsMask(world, org) & FTECONTENTS_FLUID) === 0) return t;
+  return types.get(t.inWater) ?? null;
+}
+
+/** Whether a type's `underwater` and `notunderwater` are to be checked */
+function checksContents(t: ParticleType): boolean {
+  return (t.underwaterOnly || t.notUnderwater) &&
+    r_part_contentswitch.value !== 0;
 }
 
 /**
@@ -938,11 +1043,11 @@ function runEffect(
   time: number,
 ): void {
   sizePool();
-  for (let t: ParticleType | null = type; t !== null; t = nextType(t)) {
+  const first = switchInWater(type, org);
+  for (let t: ParticleType | null = first; t !== null; t = nextType(t)) {
     const world = loadedWorld;
-    if (world !== null && (t.underwaterOnly || t.notUnderwater)) {
-      const wet = inFluid(world, org);
-      if (wet ? t.notUnderwater : t.underwaterOnly) continue;
+    if (world !== null && checksContents(t)) {
+      if (wrongContents(t, contentsMask(world, org))) continue;
     }
     effectSpawned(org, t, time, 0);
     if (t.decal) spawnDecal(org, dir, t, time);
@@ -1333,12 +1438,13 @@ export function pscriptEmit(
     emitters.set(key, owed);
   }
   const dirLength = Math.hypot(dir[0], dir[1], dir[2]);
-  let wet: boolean | null = null;
+  let mask: number | null = null;
   let i = 0;
-  for (let t: ParticleType | null = head; t !== null; t = nextType(t), i++) {
-    if (loadedWorld !== null && (t.underwaterOnly || t.notUnderwater)) {
-      wet ??= inFluid(loadedWorld, org);
-      if (wet ? t.notUnderwater : t.underwaterOnly) continue;
+  const first = switchInWater(head, org);
+  for (let t: ParticleType | null = first; t !== null; t = nextType(t), i++) {
+    if (loadedWorld !== null && checksContents(t)) {
+      mask ??= contentsMask(loadedWorld, org);
+      if (wrongContents(t, mask)) continue;
     }
     effectSpawned(org, t, time, key);
     if (t.decal) {
@@ -1430,12 +1536,18 @@ function drawTrail(
   fy = _trailDir[1];
   fz = _trailDir[2];
 
-  let wet: boolean | null = null;
+  let mask: number | null = null;
   let i = 0;
-  for (let t: ParticleType | null = head; t !== null; t = nextType(t), i++) {
-    if (loadedWorld !== null && (t.underwaterOnly || t.notUnderwater)) {
-      wet ??= inFluid(loadedWorld, start);
-      if (wet ? t.notUnderwater : t.underwaterOnly) continue;
+  // an `inwater` that leads back up the chain would never end (QSS overflows
+  // its stack), so no trail has more links than there are types
+  for (
+    let t = switchInWater(head, start);
+    t !== null && i < types.size;
+    t = switchInWater(nextType(t), start), i++
+  ) {
+    if (loadedWorld !== null && checksContents(t)) {
+      mask ??= contentsMask(loadedWorld, start);
+      if (wrongContents(t, mask)) continue;
     }
     effectSpawned(start, t, time, lightKey);
     if (t.decal || (t.beam && r_part_beams.value <= 0)) continue;
@@ -1584,11 +1696,6 @@ const _start = new Float32Array(3);
 const _end = new Float32Array(3);
 const _normal = new Float32Array(3);
 let flurryTime = 0;
-
-function underwater(world: model_t, o: number): boolean {
-  for (let j = 0; j < 3; j++) _start[j] = particles.org[o + j];
-  return inFluid(world, _start);
-}
 
 /** The brush entities of this frame, gathered by the first trace that asks */
 const brushes: Entity[] = [];
@@ -1783,11 +1890,6 @@ export function pscriptUpdateParticles(
     if (emits) emitFrom(n, t, frametime, time);
 
     if (world === null) continue;
-    // effectinfo's is only checked at the spawn, as QSS checks it
-    if (t.notUnderwater && !t.atlas && underwater(world, o)) {
-      remove(n);
-      continue;
-    }
     if (t.clipType === null) continue;
 
     // trace once the particle has moved far enough to be worth it
