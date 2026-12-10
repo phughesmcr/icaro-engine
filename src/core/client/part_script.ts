@@ -426,7 +426,7 @@ function runEffect(
       const wet = inFluid(world, org);
       if (wet ? t.notUnderwater : t.underwaterOnly) continue;
     }
-    if (t.lightRadius > 0) spawnLight(org, t, time);
+    if (t.lightRadius > 0) spawnLight(org, t, time, 0);
     if (!t.invisible) {
       spawn(org, dir, count, t, palette < 0 ? t.colorIndex : palette, time);
     }
@@ -434,8 +434,14 @@ function runEffect(
 }
 
 /** @see Quakespasm-Spiked Quake/r_part_fte.c PScript_EffectSpawned */
-function spawnLight(org: Float32Array, t: ParticleType, time: number): void {
-  const light = CL_AllocDlight(0);
+/** `key` is the entity's, so that its trail keeps to one light; else 0 */
+function spawnLight(
+  org: Float32Array,
+  t: ParticleType,
+  time: number,
+  key: number,
+): void {
+  const light = CL_AllocDlight(key);
   light.origin.set(org);
   light.radius = t.lightRadius;
   light.minlight = 0;
@@ -445,7 +451,9 @@ function spawnLight(org: Float32Array, t: ParticleType, time: number): void {
 }
 
 /** One type's particles */
-// the frame particles spawn in: axis 2 is dir, 0 and 1 are across it
+// the frame particles spawn in: axis 2 is dir, 0 and 1 are across it, and
+// orgadd and veladd go along f
+let fx = 0, fy = 0, fz = -1;
 let rx = 1, ry = 0, rz = 0;
 let ux = 0, uy = 1, uz = 0;
 let ax = 0, ay = 0, az = -1;
@@ -478,6 +486,9 @@ function setFrame(dir: Float32Array | null, dirLength: number): void {
     uy = az * rx - ax * rz;
     uz = ax * ry - ay * rx;
   }
+  fx = ax;
+  fy = ay;
+  fz = az;
 }
 
 /** One particle of `t` at `org`, in the frame `setFrame` left */
@@ -512,14 +523,14 @@ function spawnOne(
   const velAdd = (t.velAdd + Math.random() * t.randomVelAdd) * velScale;
   const x = sx * t.areaSpread, y = sy * t.areaSpread;
   const vx = sx * t.spawnVel, vy = sy * t.spawnVel;
-  const vz = velAdd + sz * t.spawnVelVert;
+  const vz = sz * t.spawnVelVert;
 
-  p.org[o] = org[0] + rx * x + ux * y + ax * orgAdd;
-  p.org[o + 1] = org[1] + ry * x + uy * y + ay * orgAdd;
-  p.org[o + 2] = org[2] + rz * x + uz * y + az * orgAdd;
-  p.vel[o] = rx * vx + ux * vy + ax * vz;
-  p.vel[o + 1] = ry * vx + uy * vy + ay * vz;
-  p.vel[o + 2] = rz * vx + uz * vy + az * vz;
+  p.org[o] = org[0] + rx * x + ux * y + fx * orgAdd;
+  p.org[o + 1] = org[1] + ry * x + uy * y + fy * orgAdd;
+  p.org[o + 2] = org[2] + rz * x + uz * y + fz * orgAdd;
+  p.vel[o] = rx * vx + ux * vy + ax * vz + fx * velAdd;
+  p.vel[o + 1] = ry * vx + uy * vy + ay * vz + fy * velAdd;
+  p.vel[o + 2] = rz * vx + uz * vy + az * vz + fz * velAdd;
 
   // a random point in the unit sphere, for the world-axis randomness
   let wx = 0, wy = 0, wz = 0;
@@ -635,6 +646,8 @@ export function PScript_Trail(
   PScript_EnsureConfigs(world);
   const head = PScript_FindParticleType(name);
   if (head === null) return false;
+  // paused: no trail at all
+  if (frametime <= 0) return true;
   let owed = trails.get(key);
   if (owed === undefined) {
     owed = [];
@@ -645,15 +658,21 @@ export function PScript_Trail(
   if (length > 0) {
     for (let j = 0; j < 3; j++) _trailDir[j] /= length;
   }
-  setFrame(_trailDir, length > 0 ? 1 : 0);
+  // a trail's spread is along the world's axes, its orgadd and veladd along it
+  setFrame(null, 0);
+  az = 1;
+  fx = _trailDir[0];
+  fy = _trailDir[1];
+  fz = _trailDir[2];
 
+  let wet: boolean | null = null;
   let i = 0;
   for (let t: ParticleType | null = head; t !== null; t = t.next, i++) {
     if (loadedWorld !== null && (t.underwaterOnly || t.notUnderwater)) {
-      const wet = inFluid(loadedWorld, start);
+      wet ??= inFluid(loadedWorld, start);
       if (wet ? t.notUnderwater : t.underwaterOnly) continue;
     }
-    if (t.lightRadius > 0) spawnLight(start, t, time);
+    if (t.lightRadius > 0) spawnLight(start, t, time, key);
     if (t.invisible) continue;
 
     let count = 0;
