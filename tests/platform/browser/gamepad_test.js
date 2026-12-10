@@ -18,9 +18,9 @@ const { keybindings, keyStringToKeynum } = await import(
   "../../../src/core/keys/key_tables.ts"
 );
 
-cmd.Cbuf_Init();
+cmd.cbufInit();
 
-cmd.Cmd_Init();
+cmd.cmdInit();
 
 const JOY_CVARS = {
   joy_deadzone_look: "0.12",
@@ -70,13 +70,13 @@ function withPad(settings, fn) {
     keyState.keyDest = keys.key_game;
     host_timing.host_frametime = 1;
     for (const name of Object.keys(JOY_CVARS)) {
-      saved[name] = cvar.Cvar_FindVar(name).string;
-      cvar.Cvar_Set(name, settings[name] ?? JOY_CVARS[name]);
+      saved[name] = cvar.cvarFindVar(name).string;
+      cvar.cvarSet(name, settings[name] ?? JOY_CVARS[name]);
     }
 
     fn();
   } finally {
-    for (const name of Object.keys(saved)) cvar.Cvar_Set(name, saved[name]);
+    for (const name of Object.keys(saved)) cvar.cvarSet(name, saved[name]);
     host_timing.host_frametime = oldFrametime;
     keyState.keyDest = oldDest;
     cl.viewangles[YAW] = oldYaw;
@@ -91,7 +91,7 @@ withInputDom(input, () => {});
 
 Deno.test("gamepad cvars are registered with Ironwail's names and the old feel as default", () => {
   for (const [name, value] of Object.entries(JOY_CVARS)) {
-    const v = cvar.Cvar_FindVar(name);
+    const v = cvar.cvarFindVar(name);
     if (v === null) throw new Error(`${name} not registered`);
     if (v.string !== value) {
       throw new Error(`${name} default: expected ${value}, got ${v.string}`);
@@ -266,9 +266,9 @@ function handlersFor(type) {
   );
 }
 
-cmd.Cbuf_Init();
+cmd.cbufInit();
 
-cmd.Cmd_Init();
+cmd.cmdInit();
 
 // IN_Init registers in_web.ts's cvars and lets IN_Commands run; do it once,
 // with no IN_Shutdown
@@ -307,9 +307,9 @@ function withPadAndSound(fn) {
   try {
     snd.S_Init();
     // a saved volume (localStorage outlives a test run) must not decide this
-    const volume = cvar.Cvar_FindVar("volume");
+    const volume = cvar.cvarFindVar("volume");
     savedVolume = volume.string;
-    cvar.Cvar_Set("volume", "0.7");
+    cvar.cvarSet("volume", "0.7");
     keyState.keyDest = keys.key_game;
     const ctx = FakeContext.last;
     // one frame: 60 ms of audio and wall clock
@@ -332,7 +332,7 @@ function withPadAndSound(fn) {
   } finally {
     input.IN_ClearAllStates();
     pad_rumble.axes = [0, 0, 0, 0];
-    if (savedVolume !== null) cvar.Cvar_Set("volume", savedVolume);
+    if (savedVolume !== null) cvar.cvarSet("volume", savedVolume);
     snd.S_Shutdown();
     performance.now = oldNow;
     keyState.keyDest = oldDest;
@@ -352,10 +352,10 @@ function useStick() {
 
 Deno.test("the level meter follows the output and divides the volume out", () => {
   withPadAndSound((ctx) => {
-    const volume = cvar.Cvar_FindVar("volume");
+    const volume = cvar.cvarFindVar("volume");
     const saved = volume.string;
     try {
-      cvar.Cvar_Set("volume", "0.5");
+      cvar.cvarSet("volume", "0.5");
       snd.S_UpdateLevels(); // creates the analyser
       ctx.amplitude = 0.2;
       for (let i = 0; i < 20; i++) {
@@ -373,7 +373,7 @@ Deno.test("the level meter follows the output and divides the volume out", () =>
       snd.S_UpdateLevels();
       assert(snd.S_GetLoFreqLevel() === 0, "silent context reads 0");
     } finally {
-      cvar.Cvar_Set("volume", saved);
+      cvar.cvarSet("volume", saved);
     }
   });
 });
@@ -498,7 +498,7 @@ Deno.test("loud sound rumbles the pad once it is the last device used", () => {
 
 Deno.test("joy_rumble 0 and clearing the input states stop the rumble", () => {
   withPadAndSound((ctx, frame) => {
-    const rumble = cvar.Cvar_FindVar("joy_rumble");
+    const rumble = cvar.cvarFindVar("joy_rumble");
     const saved = rumble.string;
     try {
       ctx.amplitude = 0.7;
@@ -509,12 +509,12 @@ Deno.test("joy_rumble 0 and clearing the input states stop the rumble", () => {
       input.IN_ClearAllStates();
       assert(resets === 1, "clearing states must reset the actuator");
 
-      cvar.Cvar_Set("joy_rumble", "0");
+      cvar.cvarSet("joy_rumble", "0");
       const count = effects.length;
       for (let i = 0; i < 5; i++) frame();
       assert(effects.length === count, "rumbled with joy_rumble 0");
     } finally {
-      cvar.Cvar_Set("joy_rumble", saved);
+      cvar.cvarSet("joy_rumble", saved);
     }
   });
 });
@@ -541,14 +541,14 @@ Deno.test("while +altmodifier is held a bound pad button sends its _ALT key (Iro
   const saved = used.map((key) => keybindings[key]);
   const log = [];
   for (const name of ["plain", "alt", "b"]) {
-    cmd.Cmd_AddCommand("+t_" + name, () => log.push("+" + name));
-    cmd.Cmd_AddCommand("-t_" + name, () => log.push("-" + name));
+    cmd.cmdAddCommand("+t_" + name, () => log.push("+" + name));
+    cmd.cmdAddCommand("-t_" + name, () => log.push("-" + name));
   }
   const press = (index, down) => {
     pad.buttons[index] = { pressed: down, value: down ? 1 : 0 };
     log.length = 0;
     input.IN_Commands();
-    cmd.Cbuf_Execute();
+    cmd.cbufExecute();
     return log.join(" ");
   };
   try {

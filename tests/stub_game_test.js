@@ -16,15 +16,15 @@ import { COM_AddPack, COM_EnsureFile } from "../src/core/pak/pak.ts";
 import { COM_InitArgv } from "../src/core/common/common.ts";
 import { LOC_Init } from "../src/core/common/loc.ts";
 import {
-  Cbuf_Execute,
-  Cbuf_Init,
-  Cmd_AddCommand,
-  Cmd_FindCommand,
-  Cmd_Init,
+  cbufExecute,
+  cbufInit,
+  cmdAddCommand,
+  cmdFindCommand,
+  cmdInit,
 } from "../src/core/console/cmd.ts";
 import { Host_InitCommands } from "../src/core/host/host_cmd.ts";
 import { campaign, horde, sv_cheats } from "../src/core/host/host.ts";
-import { Cvar_RegisterVariable } from "../src/core/console/cvar.ts";
+import { cvarRegisterVariable } from "../src/core/console/cvar.ts";
 import { server_context } from "../src/core/host/server_context.ts";
 import { client_host_state } from "../src/core/host/client_host.ts";
 import { Memory_Init } from "../src/core/common/zone.ts";
@@ -92,7 +92,7 @@ const stubGame = {
   defaultCfg: null,
   roomRules: null,
   initCommands() {
-    Cmd_AddCommand("stub_game", () => {});
+    cmdAddCommand("stub_game", () => {});
   },
 };
 
@@ -275,8 +275,8 @@ Deno.test({
       COM_InitArgv(["stub_game_test"]);
       server_context.game = stubGame;
       Memory_Init();
-      Cbuf_Init();
-      Cmd_Init(stubGame.defaultCfg);
+      cbufInit();
+      cmdInit(stubGame.defaultCfg);
       Host_InitCommands(stubGame);
       Mod_SetLoadClientAssets(false);
       svs.maxclients = 1;
@@ -286,9 +286,9 @@ Deno.test({
       Mod_Init();
       R_InitTextures();
       SV_Init();
-      Cvar_RegisterVariable(campaign);
-      Cvar_RegisterVariable(horde);
-      Cvar_RegisterVariable(sv_cheats);
+      cvarRegisterVariable(campaign);
+      cvarRegisterVariable(horde);
+      cvarRegisterVariable(sv_cheats);
 
       await TD_MountBase();
       LOC_Init();
@@ -301,7 +301,7 @@ Deno.test({
 
       assert(client_host_state.host === null, "a ClientHost is installed");
       assert(
-        Cmd_FindCommand("stub_game") !== null,
+        cmdFindCommand("stub_game") !== null,
         "Host_InitCommands didn't call the stub's initCommands",
       );
 
@@ -346,7 +346,7 @@ Deno.test({
       host_timing.host_frametime = 0.1;
       for (let f = 0; f < FRAMES; f++) {
         SV_ClearDatagram();
-        Cbuf_Execute();
+        cbufExecute();
         SV_RunClients();
         SV_Physics();
         SV_SendClientMessages();

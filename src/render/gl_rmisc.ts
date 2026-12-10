@@ -2,11 +2,11 @@
 // GL misc rendering functions
 
 import * as THREE from "three";
-import { Con_Printf } from "../core/common/common.ts";
-import { Cmd_AddCommand } from "../core/console/cmd.ts";
+import { conPrintf } from "../core/common/common.ts";
+import { cmdAddCommand } from "../core/console/cmd.ts";
 import { Sys_FloatTime } from "../platform/sys.ts";
 import { r_refdef } from "../core/draw/render.ts";
-import { Cvar_RegisterVariable } from "../core/console/cvar.ts";
+import { cvarRegisterVariable } from "../core/console/cvar.ts";
 import {
   d_lightstylevalue,
   gl_affinemodels,
@@ -112,7 +112,7 @@ export function R_TimeRefresh_f(): void {
   // R_RenderView draws nothing without a world or with r_norefresh set, so
   // the timing would be meaningless (gl_rmisc.c prints it anyway).
   if (cl === null || !cl.worldmodel || r_norefresh.value) {
-    Con_Printf("timerefresh: no map loaded or r_norefresh is set\n");
+    conPrintf("timerefresh: no map loaded or r_norefresh is set\n");
     return;
   }
 
@@ -147,7 +147,7 @@ export function R_TimeRefresh_f(): void {
   finish();
   const stop = Sys_FloatTime();
   const time = stop - start;
-  Con_Printf(
+  conPrintf(
     time.toFixed(6) + " seconds (" + (128 / time).toFixed(6) + " fps)\n",
   );
 }
@@ -155,61 +155,61 @@ export function R_TimeRefresh_f(): void {
 export function R_Init(): { particleTexture: THREE.DataTexture } {
   GL_ModelUpload_Init();
   // Register commands
-  Cmd_AddCommand("timerefresh", R_TimeRefresh_f);
-  Cmd_AddCommand("pointfile", R_ReadPointFile_f);
+  cmdAddCommand("timerefresh", R_TimeRefresh_f);
+  cmdAddCommand("pointfile", R_ReadPointFile_f);
   // envmap (R_Envmap_f) is not ported: it renders six 256x256 views and
   // writes them to env0.rgb ... env5.rgb with COM_WriteFile, a developer
   // tool with nowhere to write in the browser.
 
   // Register cvars
-  Cvar_RegisterVariable(r_norefresh);
-  Cvar_RegisterVariable(r_lightmap);
-  Cvar_RegisterVariable(r_fullbright);
+  cvarRegisterVariable(r_norefresh);
+  cvarRegisterVariable(r_lightmap);
+  cvarRegisterVariable(r_fullbright);
   // johnfitz (QuakeSpasm gl_rmisc.c R_Init); gl_lightmap.ts polls
   // gl_overbright for R_RebuildAllLightmaps instead of a cvar callback
-  Cvar_RegisterVariable(gl_overbright);
-  Cvar_RegisterVariable(gl_overbright_models);
-  Cvar_RegisterVariable(r_drawentities);
-  Cvar_RegisterVariable(r_drawviewmodel);
-  Cvar_RegisterVariable(r_shadows);
-  Cvar_RegisterVariable(r_mirroralpha);
-  Cvar_RegisterVariable(r_wateralpha);
-  Cvar_RegisterVariable(r_litwater); // QuakeSpasm/Ironwail gl_rmisc.c
-  Cvar_RegisterVariable(r_dynamic);
-  Cvar_RegisterVariable(r_flatlightstyles); // Ironwail gl_rmisc.c R_Init
-  Cvar_RegisterVariable(r_lerplightstyles);
-  Cvar_RegisterVariable(r_novis);
-  Cvar_RegisterVariable(r_speeds);
+  cvarRegisterVariable(gl_overbright);
+  cvarRegisterVariable(gl_overbright_models);
+  cvarRegisterVariable(r_drawentities);
+  cvarRegisterVariable(r_drawviewmodel);
+  cvarRegisterVariable(r_shadows);
+  cvarRegisterVariable(r_mirroralpha);
+  cvarRegisterVariable(r_wateralpha);
+  cvarRegisterVariable(r_litwater); // QuakeSpasm/Ironwail gl_rmisc.c
+  cvarRegisterVariable(r_dynamic);
+  cvarRegisterVariable(r_flatlightstyles); // Ironwail gl_rmisc.c R_Init
+  cvarRegisterVariable(r_lerplightstyles);
+  cvarRegisterVariable(r_novis);
+  cvarRegisterVariable(r_speeds);
 
-  Cvar_RegisterVariable(gl_clear);
-  Cvar_RegisterVariable(gl_texsort);
+  cvarRegisterVariable(gl_clear);
+  cvarRegisterVariable(gl_texsort);
 
-  Cvar_RegisterVariable(gl_finish);
-  Cvar_RegisterVariable(gl_cull);
+  cvarRegisterVariable(gl_finish);
+  cvarRegisterVariable(gl_cull);
   // gl_smoothmodels picked glShadeModel(GL_SMOOTH) and gl_affinemodels
   // set GL_PERSPECTIVE_CORRECTION_HINT for alias models. Both are
   // obsolete under WebGL/Three.js (shaders always interpolate smoothly
   // and perspective-correct); kept registered for config compatibility.
-  Cvar_RegisterVariable(gl_smoothmodels);
-  Cvar_RegisterVariable(gl_affinemodels);
-  Cvar_RegisterVariable(gl_polyblend);
-  Cvar_RegisterVariable(gl_flashblend);
-  Cvar_RegisterVariable(mod_lightgrid);
-  Cvar_RegisterVariable(gl_playermip);
-  Cvar_RegisterVariable(gl_nocolors);
+  cvarRegisterVariable(gl_smoothmodels);
+  cvarRegisterVariable(gl_affinemodels);
+  cvarRegisterVariable(gl_polyblend);
+  cvarRegisterVariable(gl_flashblend);
+  cvarRegisterVariable(mod_lightgrid);
+  cvarRegisterVariable(gl_playermip);
+  cvarRegisterVariable(gl_nocolors);
 
-  Cvar_RegisterVariable(gl_keeptjunctions);
+  cvarRegisterVariable(gl_keeptjunctions);
   // Never read in id's C either; kept registered for config compatibility.
-  Cvar_RegisterVariable(gl_reporttjunctions);
+  cvarRegisterVariable(gl_reporttjunctions);
 
-  Cvar_RegisterVariable(gl_doubleeyes);
+  cvarRegisterVariable(gl_doubleeyes);
 
   // C registers these two in Draw_Init (gl_draw.c) and gl_ztrick in
   // VID_Init (gl_vidnt.c); the port's 2D drawing and video setup don't
   // own GL cvars, so they are registered with the rest here.
-  Cvar_RegisterVariable(gl_max_size);
-  Cvar_RegisterVariable(gl_picmip);
-  Cvar_RegisterVariable(gl_ztrick);
+  cvarRegisterVariable(gl_max_size);
+  cvarRegisterVariable(gl_picmip);
+  cvarRegisterVariable(gl_ztrick);
 
   const particleTex = R_InitParticleTexture();
 

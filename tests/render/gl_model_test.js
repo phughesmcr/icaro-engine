@@ -14,13 +14,13 @@ const gl_surf_anim = await import("../../src/render/gl_surf_anim.ts");
 const THREE = await import("three");
 const { TR_BindClient } = await import("../support/render_bind.js");
 TR_BindClient();
-const { Cvar_FindVar, Cvar_RegisterVariable, Cvar_Set, Cvar_WriteVariables } =
+const { cvarFindVar, cvarRegisterVariable, cvarSet, cvarWriteVariables } =
   await import("../../src/core/console/cvar.ts");
 const { VID_SetPalette } = await import(
   "../../src/platform/browser/vid.ts"
 );
 const gl_warp = await import("../../src/render/gl_warp.ts");
-const { Cmd_ExecuteString, src_command } = await import(
+const { cmdExecuteString, srcCommand } = await import(
   "../../src/core/console/cmd.ts"
 );
 const { createModelState, model_state } = await import(
@@ -206,7 +206,7 @@ Deno.test("missing textures use the persistent checkerboard", () => {
 
 Deno.test("gl_texture_anisotropy is clamped and re-applied to mipmapped textures only", () => {
   const cvar = model_mod.gl_texture_anisotropy;
-  if (Cvar_FindVar(cvar.name) === null) Cvar_RegisterVariable(cvar);
+  if (cvarFindVar(cvar.name) === null) cvarRegisterVariable(cvar);
 
   const oldString = cvar.string;
   const oldArchive = cvar.archive;
@@ -226,7 +226,7 @@ Deno.test("gl_texture_anisotropy is clamped and re-applied to mipmapped textures
 
     // No renderer (Deno), so the driver maximum is 1: TexMgr_Anisotropy_f
     // clamps the cvar back and re-filters the mipmapped textures.
-    Cvar_Set(cvar.name, "8");
+    cvarSet(cvar.name, "8");
     shared_mod.GL_CheckAnisotropy();
     assertEqual(cvar.value, 1, "clamped to the driver maximum");
     assertEqual(mipmapped.anisotropy, 1, "mipmapped texture re-filtered");
@@ -238,18 +238,18 @@ Deno.test("gl_texture_anisotropy is clamped and re-applied to mipmapped textures
       "texture without mipmaps not re-uploaded",
     );
 
-    Cvar_Set(cvar.name, "0");
+    cvarSet(cvar.name, "0");
     shared_mod.GL_CheckAnisotropy();
     assertEqual(cvar.value, 1, "clamped to at least 1");
 
     // A driver maximum of 16: values within it reach the textures as set.
-    Cvar_Set(cvar.name, "8");
+    cvarSet(cvar.name, "8");
     shared_mod.GL_CheckAnisotropy(16);
     assertEqual(cvar.value, 8, "value within the maximum kept");
     assertEqual(mipmapped.anisotropy, 8, "mipmapped texture gets 8");
     assertEqual(flat.anisotropy, 4, "texture without mipmaps still untouched");
 
-    Cvar_Set(cvar.name, "32");
+    cvarSet(cvar.name, "32");
     shared_mod.GL_CheckAnisotropy(16);
     assertEqual(cvar.value, 16, "clamped to a maximum of 16");
     assertEqual(mipmapped.anisotropy, 16, "mipmapped texture gets 16");
@@ -262,7 +262,7 @@ Deno.test("gl_texture_anisotropy is clamped and re-applied to mipmapped textures
   } finally {
     glquake.GL_UnregisterTexture(mipmapped);
     glquake.GL_UnregisterTexture(flat);
-    Cvar_Set(cvar.name, oldString);
+    cvarSet(cvar.name, oldString);
     shared_mod.GL_CheckAnisotropy();
     cvar.archive = oldArchive;
   }
@@ -315,7 +315,7 @@ function countPolys(surface) {
 
 Deno.test("gl_subdivide_size console cvar controls surface subdivision", () => {
   const oldString = glquake.gl_subdivide_size.string;
-  const registered = Cvar_FindVar(glquake.gl_subdivide_size.name);
+  const registered = cvarFindVar(glquake.gl_subdivide_size.name);
   if (registered == null) model_mod.Mod_Init();
   else if (registered !== glquake.gl_subdivide_size) {
     throw new Error("gl_subdivide_size name is owned by another cvar");
@@ -323,7 +323,7 @@ Deno.test("gl_subdivide_size console cvar controls surface subdivision", () => {
 
   try {
     assertEqual(
-      Cvar_FindVar("gl_subdivide_size"),
+      cvarFindVar("gl_subdivide_size"),
       glquake.gl_subdivide_size,
       "subdivision cvar identity",
     );
@@ -334,12 +334,12 @@ Deno.test("gl_subdivide_size console cvar controls surface subdivision", () => {
     );
 
     gl_warp.GL_Warp_SetLoadmodel(makeModel());
-    Cmd_ExecuteString('gl_subdivide_size "128"', src_command);
+    cmdExecuteString('gl_subdivide_size "128"', srcCommand);
     const coarse = makeSurface();
     gl_warp.GL_SubdivideSurface(coarse);
     assertEqual(countPolys(coarse), 4, "128-unit subdivision count");
 
-    Cmd_ExecuteString('gl_subdivide_size "64"', src_command);
+    cmdExecuteString('gl_subdivide_size "64"', srcCommand);
     const fine = makeSurface();
     gl_warp.GL_SubdivideSurface(fine);
     assertEqual(countPolys(fine), 16, "64-unit subdivision count");
@@ -348,11 +348,11 @@ Deno.test("gl_subdivide_size console cvar controls surface subdivision", () => {
       64,
       "console subdivision value",
     );
-    if (Cvar_WriteVariables().includes('gl_subdivide_size "64"\n') === false) {
+    if (cvarWriteVariables().includes('gl_subdivide_size "64"\n') === false) {
       throw new Error("archived subdivision cvar was not written");
     }
   } finally {
-    Cvar_Set("gl_subdivide_size", oldString);
+    cvarSet("gl_subdivide_size", oldString);
     gl_warp.GL_Warp_SetLoadmodel(null);
   }
 });

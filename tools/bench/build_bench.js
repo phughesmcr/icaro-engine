@@ -10,7 +10,7 @@
 // for the rerelease, mission packs and -game dirs (see server_bench.js).
 
 import { COM_EnsureFile } from "../../src/core/pak/pak.ts";
-import { Cmd_Init } from "../../src/core/console/cmd.ts";
+import { cmdInit } from "../../src/core/console/cmd.ts";
 import {
   Mod_ForName,
   Mod_Init,
@@ -50,7 +50,7 @@ R_BindScene(cl_frame, cl_world);
 Mod_RegisterUploader(GL_ModelUploader);
 
 await bench_mount(args, () => {
-  Cmd_Init();
+  cmdInit();
   Mod_Init();
   R_InitTextures();
 });

@@ -1,7 +1,7 @@
 /**
  * Thin C-API facade for 2021 rerelease localization (`LOC_*`), owning
  * `defaultLocalization` (`src/core/common/loc_store.ts`) wired to `COM_LoadFile`,
- * `Sys_GetPreferredLanguages`, `Cvar_RegisterVariable`, and console printers.
+ * `Sys_GetPreferredLanguages`, `cvarRegisterVariable`, and console printers.
  *
  * Origin: Ironwail Quake/common.c
  *
@@ -9,9 +9,9 @@
  */
 
 import { Sys_GetPreferredLanguages } from "../../platform/sys.ts";
-import { Con_DPrintf, Con_Printf } from "./con_print.ts";
+import { conDPrintf, conPrintf } from "./con_print.ts";
 import { LocalizationStore } from "./loc_store.ts";
-import { Cvar_RegisterVariable } from "../console/cvar.ts";
+import { cvarRegisterVariable } from "../console/cvar.ts";
 import { COM_LoadFile } from "../pak/pak.ts";
 
 /**
@@ -21,9 +21,9 @@ import { COM_LoadFile } from "../pak/pak.ts";
 export const defaultLocalization: LocalizationStore = new LocalizationStore({
   loadFile: COM_LoadFile,
   preferredLanguages: Sys_GetPreferredLanguages,
-  registerCvar: Cvar_RegisterVariable,
-  conPrintf: Con_Printf,
-  conDPrintf: Con_DPrintf,
+  registerCvar: cvarRegisterVariable,
+  conPrintf,
+  conDPrintf,
 });
 
 /** Clears existing localization entries and loads strings from `file`. */

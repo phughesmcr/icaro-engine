@@ -20,10 +20,10 @@ import {
 } from "../common/engine_defs.ts";
 import { game_client_state } from "../game/game_client.ts";
 import {
-  Cbuf_AddText,
-  Cbuf_Execute,
-  Cmd_ExecuteString,
-  src_command,
+  cbufAddText,
+  cbufExecute,
+  cmdExecuteString,
+  srcCommand,
 } from "../console/cmd.ts";
 import { NET_CanSendMessage } from "../net/net_main.ts";
 import { K_DOWNARROW, K_ENTER, keyEvent } from "../keys/keys.ts";
@@ -113,9 +113,9 @@ let goto_hasbox = false;
 // Holds or releases one agent button, issuing the command only on a change
 function Agent_HoldButton(name: string, on: boolean) {
   if (held_buttons.has(name) === on) return;
-  Cmd_ExecuteString(
+  cmdExecuteString(
     (on ? "+" : "-") + AGENT_BUTTONS[name] + " " + AGENT_KEYNUM,
-    src_command,
+    srcCommand,
   );
   if (on) held_buttons.add(name);
   else held_buttons.delete(name);
@@ -1272,10 +1272,10 @@ async function Agent_CommandNow(input: unknown) {
   if (agent_state.mode === "off") Agent_Attach("realtime");
   const first = agent_state.event_seq;
   const text = String(input);
-  Cbuf_AddText(text + "\n");
+  cbufAddText(text + "\n");
   // Run it now in both modes: in realtime, leaving it to the next frame
   // returned before it had run
-  Cbuf_Execute();
+  cbufExecute();
   if (Agent_Ready()) {
     const forwarded = Agent_Forwarding();
     // One frame lets it take effect (an impulse rides on the next move)
@@ -1351,7 +1351,7 @@ async function Agent_NewGameNow(map: string, skill: number) {
   const first = Math.min(agent_state.event_seq, agent_state.event_read);
   // Disconnect first, so the level counts as loaded only once the new one is
   // (the same map reloaded keeps its cached world model)
-  Cmd_ExecuteString("disconnect", src_command);
+  cmdExecuteString("disconnect", srcCommand);
   await Agent_CommandNow(
     "skill " + skill + "\nmaxplayers 1\ndeathmatch 0\ncoop 0\nmap " + map,
   );

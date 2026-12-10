@@ -55,9 +55,9 @@ common.Con_SetPrintFunctions(
   () => {},
 );
 
-cmd.Cbuf_Init();
+cmd.cbufInit();
 
-cmd.Cmd_Init();
+cmd.cmdInit();
 
 zone.Memory_Init();
 
@@ -65,8 +65,8 @@ host_cmd.Host_InitCommands(quakeGame);
 
 function exec(text) {
   printed.length = 0;
-  cmd.Cbuf_AddText(text);
-  cmd.Cbuf_Execute();
+  cmd.cbufAddText(text);
+  cmd.cbufExecute();
   return printed.join("");
 }
 
@@ -107,9 +107,9 @@ function output(fn) {
 
 zone.Memory_Init();
 
-cmd.Cbuf_Init();
+cmd.cbufInit();
 
-cmd.Cmd_Init();
+cmd.cmdInit();
 
 host_cmd.Host_InitCommands(quakeGame);
 
@@ -125,7 +125,7 @@ Deno.test("god, notarget and give follow Ironwail on the base's start", async ()
       pr_edict.PR_Init(quakeGame.progs);
       model_mod.Mod_Init();
       sv_main.SV_Init();
-      cmd.Cmd_ExecuteString("map start", cmd.src_command);
+      cmd.cmdExecuteString("map start", cmd.srcCommand);
     });
     assertEqual(server.sv.active, true, "map start ran");
 
@@ -140,7 +140,7 @@ Deno.test("god, notarget and give follow Ironwail on the base's start", async ()
     host_state.sv_player = c.edict;
     const v = c.edict.v;
     const run = (text) =>
-      output(() => cmd.Cmd_ExecuteString(text, cmd.src_client));
+      output(() => cmd.cmdExecuteString(text, cmd.srcClient));
     const has = (flag) => ((v.flags | 0) & flag) !== 0;
 
     v.flags = 0;
@@ -233,18 +233,18 @@ common.Con_SetPrintFunctions(
 
 zone.Memory_Init();
 
-cmd.Cbuf_Init();
+cmd.cbufInit();
 
-cmd.Cmd_Init();
+cmd.cmdInit();
 
 host_cmd.Host_InitCommands(quakeGame);
 
 // a command that records its arguments
 const ran = [];
 
-cmd.Cmd_AddCommand(
+cmd.cmdAddCommand(
   "zz_record",
-  () => ran.push(cmd.Cmd_Args() === null ? "" : cmd.Cmd_Args()),
+  () => ran.push(cmd.cmdArgs() === null ? "" : cmd.cmdArgs()),
 );
 
 Deno.test("Host_ChatLine keeps MAXCMDLINE and strips the quote only when there is one (Ironwail)", () => {
@@ -287,7 +287,7 @@ Deno.test("reconnect does nothing during demo playback (Baker, QuakeSpasm/Ironwa
   try {
     client.cls.demoplayback = true;
     client.cls.signon = 2;
-    cmd.Cmd_ExecuteString("reconnect", cmd.src_command);
+    cmd.cmdExecuteString("reconnect", cmd.srcCommand);
     assertEqual(client.cls.signon, 2, "signon kept");
   } finally {
     client.cls.demoplayback = old.demoplayback;
@@ -300,7 +300,7 @@ Deno.test("map with no argument prints usage instead of starting a server (Ironw
   try {
     client.cls.state = client.ca_disconnected;
     assertEqual(
-      output(() => cmd.Cmd_ExecuteString("map", cmd.src_command)),
+      output(() => cmd.cmdExecuteString("map", cmd.srcCommand)),
       "map <levelname>: start a new server\n",
       "usage",
     );
@@ -352,7 +352,7 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
       pr_edict.PR_Init(quakeGame.progs);
       model_mod.Mod_Init();
       sv_main.SV_Init();
-      cmd.Cmd_ExecuteString("map start.bsp", cmd.src_command);
+      cmd.cmdExecuteString("map start.bsp", cmd.srcCommand);
     });
     assertEqual(server.sv.active, true, "map start.bsp ran");
     assertEqual(server.sv.name, "start", "sv.name");
@@ -368,7 +368,7 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
     const before = server.sv.num_edicts;
 
     assertEqual(persistCalls, 0, "no persist request before a save");
-    output(() => cmd.Cmd_ExecuteString("save t1", cmd.src_command));
+    output(() => cmd.cmdExecuteString("save t1", cmd.srcCommand));
     await new Promise((r) => setTimeout(r, 0));
     assertEqual(persistCalls, 1, "persist requested after the first save");
     const lines = store.get("quake_save_t1").split("\n");
@@ -376,7 +376,7 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
     assertEqual(lines[2].length > 0, true, "spawn parms on the next line");
 
     client.cl.levelname = "";
-    output(() => cmd.Cmd_ExecuteString("save t2", cmd.src_command));
+    output(() => cmd.cmdExecuteString("save t2", cmd.srcCommand));
     await new Promise((r) => setTimeout(r, 0));
     assertEqual(persistCalls, 1, "persist requested only once");
     assertEqual(
@@ -385,7 +385,7 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
       "map name fallback",
     );
 
-    output(() => cmd.Cmd_ExecuteString("load t1", cmd.src_command));
+    output(() => cmd.cmdExecuteString("load t1", cmd.srcCommand));
     assertEqual(server.sv.loadgame, true, "loaded");
     assertEqual(server.sv.num_edicts, before, "every edict loaded");
     assertEqual(
@@ -401,14 +401,14 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
     );
     output(() =>
       assertThrows(
-        () => cmd.Cmd_ExecuteString("load bad", cmd.src_command),
+        () => cmd.cmdExecuteString("load bad", cmd.srcCommand),
         /^Host_Error: First token isn't a brace/,
         "bad file",
       )
     );
 
     // spawn after a load sends the view angles, not the model's
-    output(() => cmd.Cmd_ExecuteString("load t1", cmd.src_command));
+    output(() => cmd.cmdExecuteString("load t1", cmd.srcCommand));
     const c = server.svs.clients[0];
     c.message.data = c.msgbuf;
     c.message.maxsize = c.msgbuf.length;
@@ -417,7 +417,7 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
     c.netconnection = { connecttime: 0 };
     host_state.host_client = c;
     host_state.sv_player = c.edict;
-    cmd.Cmd_ExecuteString("spawn", cmd.src_client);
+    cmd.cmdExecuteString("spawn", cmd.srcClient);
     const bytes = Array.from(c.message.data.subarray(0, c.message.cursize))
       .join(",");
     const want = [svc_setangle, 21, 64, 0].join(","); // 30 and 90 degrees
@@ -470,7 +470,7 @@ Deno.test("a level change asks for the loading plaque while still signed on (sv_
       pr_edict.PR_Init(quakeGame.progs);
       model_mod.Mod_Init();
       sv_main.SV_Init();
-      cmd.Cmd_ExecuteString("map start", cmd.src_command);
+      cmd.cmdExecuteString("map start", cmd.srcCommand);
     });
     client.cls.state = client.ca_connected;
     client.cls.signon = 4;
@@ -496,13 +496,13 @@ Deno.test("game switches on Icaro's base without the registered version", async 
   try {
     common.COM_SetContent(quakeContent); // it has a registered version
     common.COM_InitArgv(["quake", "-game", "mygame"]);
-    com_args_state.registered = new cvar.cvar_t("registered", "0");
+    com_args_state.registered = new cvar.Cvar("registered", "0");
     com_args_state.registered.value = 0;
     host_cmd.Host_SetGameSwitcher((dir) => switches.push(dir));
     assertEqual(pak.COM_BaseIsOwnData(), true, "not id's data");
     assertEqual(host_cmd.Host_GameSwitchRefusal(), null, "the Mods menu");
     printed.length = 0;
-    cmd.Cmd_ExecuteString("game id1", cmd.src_command);
+    cmd.cmdExecuteString("game id1", cmd.srcCommand);
     await host_cmd.Host_GameSettled();
     assertEqual(printed.join(""), '"game" changed to "id1"\n', "printed");
     assertEqual(JSON.stringify(switches), "[[]]", "switched");
@@ -525,11 +525,11 @@ Deno.test("rate sets a client's budget within the clamp (QW SV_Rate_f)", () => {
     for (
       const [text, rate] of [["2500", 2500], ["1", 500], ["9999999", 100000]]
     ) {
-      cmd.Cmd_ExecuteString("rate " + text, cmd.src_client);
+      cmd.cmdExecuteString("rate " + text, cmd.srcClient);
       assertEqual(client.rate, rate, "rate " + text);
     }
     assertEqual(client.message.cursize, 0, "setting it says nothing");
-    cmd.Cmd_ExecuteString("rate", cmd.src_client);
+    cmd.cmdExecuteString("rate", cmd.srcClient);
     assert(client.message.cursize > 0, "asking is answered");
   } finally {
     host_state.host_client = saved;

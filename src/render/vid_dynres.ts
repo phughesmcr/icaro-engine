@@ -44,7 +44,7 @@
 // samples.
 
 import { URL_SAFE } from "../platform/trust.ts";
-import { Cvar_RegisterVariable } from "../core/console/cvar.ts";
+import { cvarRegisterVariable } from "../core/console/cvar.ts";
 import {
   vid,
   VID_MaxScale,
@@ -309,8 +309,8 @@ let dynres_height = 0;
 
 /** Registers vid_dynres and r_scale (R_Init). */
 export function VID_DynResInit(): void {
-  Cvar_RegisterVariable(vid_dynres);
-  Cvar_RegisterVariable(r_scale);
+  cvarRegisterVariable(vid_dynres);
+  cvarRegisterVariable(r_scale);
 }
 
 /**

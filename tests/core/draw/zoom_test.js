@@ -30,14 +30,14 @@ const console_ = await import("../../../src/core/console/console.ts");
 const { cl, cls } = client;
 
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts reads it
-cmd.Cbuf_Init();
-cmd.Cmd_Init();
+cmd.cbufInit();
+cmd.cmdInit();
 cl_main.CL_Init();
 scr.SCR_Init();
 
 function exec(text) {
-  cmd.Cbuf_AddText(text + "\n");
-  cmd.Cbuf_Execute();
+  cmd.cbufAddText(text + "\n");
+  cmd.cbufExecute();
 }
 
 // Restores the cvars, zoom, view and look state a test changes
@@ -51,7 +51,7 @@ function withState(fn) {
     "lookstrafe",
     "viewsize",
   ];
-  const cvars = names.map((n) => [n, cvar.Cvar_VariableString(n)]);
+  const cvars = names.map((n) => [n, cvar.cvarVariableString(n)]);
   const saved = {
     zoom: cl.zoom,
     zoomdir: cl.zoomdir,
@@ -76,7 +76,7 @@ function withState(fn) {
     cl.zoomdir = 0;
     fn();
   } finally {
-    for (const [n, v] of cvars) cvar.Cvar_Set(n, v);
+    for (const [n, v] of cvars) cvar.cvarSet(n, v);
     cl.zoom = saved.zoom;
     cl.zoomdir = saved.zoomdir;
     cl.time = saved.time;
@@ -119,19 +119,19 @@ Deno.test("zoom cvars and commands have Ironwail's names and defaults", () => {
       "1",
     ]]
   ) {
-    const v = cvar.Cvar_FindVar(name);
+    const v = cvar.cvarFindVar(name);
     if (v === null) throw new Error(`${name} is not registered`);
     assertEqual(v.string, value, `${name} default`);
     assertEqual(v.archive, true, `${name} archived`);
   }
   for (const name of ["togglezoom", "+zoom", "-zoom"]) {
-    assertEqual(cmd.Cmd_Exists(name), true, name);
+    assertEqual(cmd.cmdExists(name), true, name);
   }
 });
 
 Deno.test("+zoom ramps to zoom_fov at zoom_speed and -zoom returns", () => {
   withState(() => {
-    cvar.Cvar_Set("fov", "90");
+    cvar.cvarSet("fov", "90");
     step(0);
     assertNear(baseFov(), 90, 1e-4, "unzoomed");
 
@@ -166,7 +166,7 @@ Deno.test("togglezoom reverses, and zoom_speed 0 is instant", () => {
     assertEqual(cl.zoom, 0.25, "reversed");
     step(1);
     exec("togglezoom"); // at rest unzoomed: in
-    cvar.Cvar_Set("zoom_speed", "0");
+    cvar.cvarSet("zoom_speed", "0");
     step(0.001);
     assertEqual(cl.zoom, 1, "instant");
     exec("togglezoom"); // at rest zoomed: out
@@ -177,23 +177,23 @@ Deno.test("togglezoom reverses, and zoom_speed 0 is instant", () => {
 
 Deno.test("the zoomed view follows fov and zoom_fov, and zoom_fov is bounded", () => {
   withState(() => {
-    cvar.Cvar_Set("fov", "110");
+    cvar.cvarSet("fov", "110");
     exec("+zoom");
     step(1 / 16);
     assertNear(baseFov(), 70, 1e-4, "halfway between 110 and 30");
-    cvar.Cvar_Set("fov", "100");
+    cvar.cvarSet("fov", "100");
     step(0);
     assertNear(baseFov(), 65, 1e-4, "fov changed mid-zoom");
     step(1);
-    cvar.Cvar_Set("zoom_fov", "50");
+    cvar.cvarSet("zoom_fov", "50");
     step(0);
     assertNear(baseFov(), 50, 1e-4, "zoom_fov");
-    cvar.Cvar_Set("zoom_fov", "5");
+    cvar.cvarSet("zoom_fov", "5");
     step(0);
-    assertEqual(cvar.Cvar_VariableString("zoom_fov"), "10", "lower bound");
-    cvar.Cvar_Set("zoom_fov", "200");
+    assertEqual(cvar.cvarVariableString("zoom_fov"), "10", "lower bound");
+    cvar.cvarSet("zoom_fov", "200");
     step(0);
-    assertEqual(cvar.Cvar_VariableString("zoom_fov"), "170", "upper bound");
+    assertEqual(cvar.cvarVariableString("zoom_fov"), "170", "upper bound");
   });
 });
 
@@ -224,7 +224,7 @@ function withPointerLock(fn) {
       document.pointerLockElement = null;
     }
   });
-  cmd.Cbuf_Execute();
+  cmd.cbufExecute();
 }
 
 // Moves the mouse by 10, 10 and runs IN_Move from level, facing yaw 90
@@ -248,13 +248,13 @@ Deno.test("freelook 1 looks with the mouse without +mlook, freelook 0 doesn't", 
   withState(() => {
     cl_input.in_mlook.state = 0;
     withPointerLock((body) => {
-      cvar.Cvar_Set("freelook", "1");
+      cvar.cvarSet("freelook", "1");
       let r = moveMouse(body);
       assertNear(r.pitch, TURN, 1e-4, "freelook 1 pitches");
       assertNear(r.yaw, -TURN, 1e-4, "freelook 1 turns");
       assertEqual(r.forwardmove, 0, "freelook 1 doesn't walk");
 
-      cvar.Cvar_Set("freelook", "0");
+      cvar.cvarSet("freelook", "0");
       r = moveMouse(body);
       assertEqual(r.pitch, 0, "freelook 0 doesn't pitch");
       assertNear(r.yaw, -TURN, 1e-4, "freelook 0 still turns");
@@ -268,9 +268,9 @@ Deno.test("freelook 1 looks with the mouse without +mlook, freelook 0 doesn't", 
       assertEqual(r.pitch, 0, "-mlook stops it");
 
       // lookstrafe strafes only while looking
-      cvar.Cvar_Set("lookstrafe", "1");
+      cvar.cvarSet("lookstrafe", "1");
       assertEqual(moveMouse(body).sidemove, 0, "lookstrafe, no look");
-      cvar.Cvar_Set("freelook", "1");
+      cvar.cvarSet("freelook", "1");
       r = moveMouse(body);
       assertEqual(r.yaw, 0, "lookstrafe with freelook doesn't turn");
       assertNear(r.sidemove, 24, 1e-4, "lookstrafe with freelook (m_side)");
@@ -282,7 +282,7 @@ Deno.test("+strafe in noclip moves up and down with mouse Y", () => {
   const { noclip_anglehack } = host_state;
   withState(() => {
     cl_input.in_mlook.state = 0;
-    cvar.Cvar_Set("freelook", "0");
+    cvar.cvarSet("freelook", "0");
     withPointerLock((body) => {
       exec("+strafe");
       try {
@@ -307,17 +307,17 @@ Deno.test("CL_AccumulateCmd turns the view between ticks only with mouse look", 
     cls.state = client.ca_connected;
     cls.signon = client.SIGNONS;
     cl_input.in_mlook.state = 0;
-    cvar.Cvar_Set("freelook", "1");
+    cvar.cvarSet("freelook", "1");
     assertEqual(cl_input.CL_AccumulateCmd(), true, "freelook 1");
-    cvar.Cvar_Set("freelook", "0");
+    cvar.cvarSet("freelook", "0");
     assertEqual(cl_input.CL_AccumulateCmd(), false, "freelook 0");
   });
 });
 
 Deno.test("mouse sensitivity scales with the zoomed fov (IN_FovScale)", () => {
   withState(() => {
-    cvar.Cvar_Set("fov", "90");
-    cvar.Cvar_Set("freelook", "1");
+    cvar.cvarSet("fov", "90");
+    cvar.cvarSet("freelook", "1");
     withPointerLock((body) => {
       cl.zoom = 1;
       const scale = Math.tan(15 * Math.PI / 180); // tan(30/2) / tan(90/2)
@@ -330,7 +330,7 @@ Deno.test("mouse sensitivity scales with the zoomed fov (IN_FovScale)", () => {
 
 Deno.test("pitch drift stops only when the mouse moves", () => {
   withState(() => {
-    cvar.Cvar_Set("freelook", "1");
+    cvar.cvarSet("freelook", "1");
     withPointerLock((body) => {
       cl.time = 5;
       cl.nodrift = false;
@@ -344,10 +344,10 @@ Deno.test("pitch drift stops only when the mouse moves", () => {
 
 Deno.test("releasing +mlook springs the view only without freelook", () => {
   withState(() => {
-    cvar.Cvar_Set("lookspring", "1");
+    cvar.cvarSet("lookspring", "1");
     cl.time = 5;
     for (const [freelook, drifting] of [["1", false], ["0", true]]) {
-      cvar.Cvar_Set("freelook", freelook);
+      cvar.cvarSet("freelook", freelook);
       cl.nodrift = true;
       cl.laststop = 0;
       exec("+mlook");
@@ -365,7 +365,7 @@ Deno.test("running recentres the view only with lookspring (V_DriftPitch)", () =
     try {
       cl.viewentity = 1;
       for (const [lookspring, drifting] of [["0", false], ["1", true]]) {
-        cvar.Cvar_Set("lookspring", lookspring);
+        cvar.cvarSet("lookspring", lookspring);
         cl.onground = true;
         cl.nodrift = true;
         cl.driftmove = 0;
@@ -398,7 +398,7 @@ Deno.test("gamepad look works with freelook 0 and isn't scaled by zoom", () => {
   });
   try {
     withState(() => {
-      cvar.Cvar_Set("freelook", "0");
+      cvar.cvarSet("freelook", "0");
       cl_input.in_mlook.state = 0;
       keyState.keyDest = keys.key_game;
       host_timing.host_frametime = 0.1;
@@ -429,8 +429,8 @@ function find(el, id) {
 
 Deno.test("touch drag looks with freelook 0, slower while zoomed", () => {
   withState(() => {
-    cvar.Cvar_Set("fov", "90");
-    cvar.Cvar_Set("freelook", "0");
+    cvar.cvarSet("fov", "90");
+    cvar.cvarSet("freelook", "0");
     cl_input.in_mlook.state = 0;
     withPointerLock((body) => {
       touch.Touch_Init(body);
@@ -477,7 +477,7 @@ Deno.test("touch drag looks with freelook 0, slower while zoomed", () => {
 
 Deno.test("SCR_UpdateScreen picks up a zoom change with no ramp running", () => {
   withState(() => {
-    console_.Con_Init();
+    console_.conInit();
     const warn = console.warn;
     console.warn = () => {};
     // The refdef is recalculated before any drawing; the 2D layer after it
@@ -490,11 +490,11 @@ Deno.test("SCR_UpdateScreen picks up a zoom change with no ramp running", () => 
       }
     };
     try {
-      cvar.Cvar_Set("fov", "90");
+      cvar.cvarSet("fov", "90");
       cl.zoom = 1; // held, ramp over
       frame();
       assertNear(baseFov(), 30, 1e-4, "zoomed");
-      cvar.Cvar_Set("zoom_fov", "50");
+      cvar.cvarSet("zoom_fov", "50");
       frame();
       assertNear(baseFov(), 50, 1e-4, "new zoom_fov");
       cl.zoom = 0; // CL_ClearState
@@ -507,5 +507,5 @@ Deno.test("SCR_UpdateScreen picks up a zoom change with no ramp running", () => 
 });
 
 Deno.test("fov is saved in config.cfg, as in Ironwail", () => {
-  assertEqual(cvar.Cvar_FindVar("fov")?.archive, true);
+  assertEqual(cvar.cvarFindVar("fov")?.archive, true);
 });

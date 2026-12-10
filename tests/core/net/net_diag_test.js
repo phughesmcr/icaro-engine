@@ -72,8 +72,8 @@ netMain.NET_SetBrowserTransports({
   },
 });
 capture(() => {
-  cmd.Cbuf_Init();
-  cmd.Cmd_Init();
+  cmd.cbufInit();
+  cmd.cmdInit();
   netMain.NET_Init();
 });
 
@@ -188,9 +188,9 @@ function withConnection(fn) {
   try {
     fn(sock);
   } finally {
-    cvar.Cvar_SetValue("net_fakeloss", 0);
-    cvar.Cvar_SetValue("showpackets", 0);
-    cvar.Cvar_SetValue("showdrop", 0);
+    cvar.cvarSetValue("net_fakeloss", 0);
+    cvar.cvarSetValue("showpackets", 0);
+    cvar.cvarSetValue("showdrop", 0);
     capture(() => netMain.NET_Close(sock));
   }
 }
@@ -220,7 +220,7 @@ Deno.test("NET_GetMessage counts what arrives", () => {
 
 Deno.test("what net_fakeloss takes counts as loss", () => {
   withConnection((sock) => {
-    cvar.Cvar_SetValue("net_fakeloss", 20);
+    cvar.cvarSetValue("net_fakeloss", 20);
     const got = deliver(sock, 250);
     const d = diag.NET_DiagGet(sock);
     assert(got < 230, "nothing was dropped");
@@ -232,8 +232,8 @@ Deno.test("what net_fakeloss takes counts as loss", () => {
 
 Deno.test("showdrop and showpackets print QW's lines", () => {
   withConnection((sock) => {
-    cvar.Cvar_SetValue("showdrop", 1);
-    cvar.Cvar_SetValue("showpackets", 1);
+    cvar.cvarSetValue("showdrop", 1);
+    cvar.cvarSetValue("showpackets", 1);
     const lines = capture(() => {
       inbox.push({ reliable: false, sequence: 0 });
       drain(sock);
@@ -259,12 +259,12 @@ Deno.test("held back snapshots are counted apart from loss and graphed", () => {
   diag.NET_DiagChoked(sock, 3); // no window yet: ignored
   arrive(sock, 0);
   arrive(sock, 2); // one lost
-  cvar.Cvar_Set("showdrop", "1");
+  cvar.cvarSet("showdrop", "1");
   let said;
   try {
     said = capture(() => diag.NET_DiagChoked(sock, 2));
   } finally {
-    cvar.Cvar_Set("showdrop", "0");
+    cvar.cvarSet("showdrop", "0");
   }
   assertEqual(said, "peer:Choked 2 packets at 2\n");
   const d = diag.NET_DiagGet(sock);

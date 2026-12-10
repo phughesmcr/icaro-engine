@@ -3,17 +3,17 @@
 // dedicated server does not import view.ts or the renderer.
 
 import { URL_SAFE } from "../../platform/trust.ts";
-import { cvar_t } from "../console/cvar.ts";
+import { Cvar } from "../console/cvar.ts";
 import { AngleVectors, DotProduct, type Vec3Read } from "./mathlib.ts";
 
-export const cl_rollspeed = new cvar_t(
+export const cl_rollspeed = new Cvar(
   "cl_rollspeed",
   "200",
   false,
   false,
   URL_SAFE,
 );
-export const cl_rollangle = new cvar_t(
+export const cl_rollangle = new Cvar(
   "cl_rollangle",
   "2.0",
   true,

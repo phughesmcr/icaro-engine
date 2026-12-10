@@ -29,10 +29,10 @@ import type { ClientPic } from "../core/game/game_module.ts";
 import { contentGame } from "./client_games.ts";
 import { HostGuard_Create } from "./host_guard.ts";
 import {
-  Cvar_RegisterVariable,
-  Cvar_SetTransient,
+  cvarRegisterVariable,
+  cvarSetTransient,
 } from "../core/console/cvar.ts";
-import { Con_Printf } from "../core/console/console.ts";
+import { conPrintf } from "../core/console/console.ts";
 import {
   COM_AddEnginePak,
   COM_AddGameDirectory,
@@ -72,7 +72,7 @@ import {
   A11y_ServerPrint,
 } from "../platform/browser/a11y_mirror.ts";
 import type { A11yGame } from "../platform/browser/a11y_mirror.ts";
-import { Cbuf_AddText } from "../core/console/cmd.ts";
+import { cbufAddText } from "../core/console/cmd.ts";
 import {
   NET_AcceptLobby,
   NET_LobbyJoinURL,
@@ -162,7 +162,7 @@ declare global {
     /** The agent API (Agent_API) */
     icaro: ReturnType<typeof Agent_API>;
     // Set for debugging from the browser's console (Engine_Start)
-    Cbuf_AddText: typeof Cbuf_AddText;
+    Cbuf_AddText: typeof cbufAddText;
     cls: typeof cls;
     cl: typeof cl;
     sv: typeof sv;
@@ -214,11 +214,11 @@ function WebMCP_Frame() {
   const result = WebMCP_Sync(window.icaro as WebMCP_Api, webmcp.value !== 0);
   if (result === null) return;
   if (result.enabled === false) {
-    Con_Printf("WebMCP: %d agent tools removed\n", result.registered);
+    conPrintf("WebMCP: %d agent tools removed\n", result.registered);
   } else if (result.supported === false) {
-    Con_Printf("WebMCP: this browser has no document.modelContext\n");
+    conPrintf("WebMCP: this browser has no document.modelContext\n");
   } else {
-    Con_Printf("WebMCP: %d agent tools registered\n", result.registered);
+    conPrintf("WebMCP: %d agent tools registered\n", result.registered);
   }
 }
 
@@ -364,11 +364,11 @@ export async function Engine_Start(
   if (urlCfg.cvars.length > 0 || desktopCommands.length > 0) {
     Host_SetConfigDoneCallback(() => {
       for (const [name, value] of urlCfg.cvars) {
-        Cvar_SetTransient(name, value);
-        Con_Printf('Link set %s "%s" (not saved)\n', name, value);
+        cvarSetTransient(name, value);
+        conPrintf('Link set %s "%s" (not saved)\n', name, value);
       }
       for (const command of desktopCommands) {
-        Cbuf_AddText(command + "\n");
+        cbufAddText(command + "\n");
       }
     });
   }
@@ -461,7 +461,7 @@ export async function Engine_Start(
   // runs the local server in a Worker that mounts what this page did.
   // Registered here, the cvar has its saved value already. Not on desktop
   // yet, whose files the Worker can't fetch the page's way.
-  Cvar_RegisterVariable(host_serverworker);
+  cvarRegisterVariable(host_serverworker);
   // The console prints only from Host_Init on, so why the server stays on
   // the page waits for it
   let serverWorker: ServerWorker | null = null;
@@ -538,13 +538,13 @@ export async function Engine_Start(
 
   // Opt-in WebMCP (webmcp.ts): registered before Host_Init so its saved
   // value is loaded before the config runs
-  Cvar_RegisterVariable(webmcp);
+  cvarRegisterVariable(webmcp);
 
   Perf_Mark("host-init-start");
   await Host_Init(parms, game, clhost);
   if (serverWorker !== null) serverWorker.afterHostInit();
   if (serverWorkerNote !== null) {
-    Con_Printf("The server runs on the page: %s\n", serverWorkerNote);
+    conPrintf("The server runs on the page: %s\n", serverWorkerNote);
   }
   Perf_Measure("host-init", "host-init-start");
   UD_Init();
@@ -568,7 +568,7 @@ export async function Engine_Start(
     const connectUrl = NET_LobbyJoinURL(NET_LobbyServer(), roomId);
     if (connectUrl !== null) {
       Sys_Printf("Auto-joining room: %s\n", roomId);
-      Cbuf_AddText('connect "' + connectUrl + '"\n');
+      cbufAddText('connect "' + connectUrl + '"\n');
     } else {
       Sys_Printf(
         "Not auto-joining: ?server= is not a valid lobby address (wts://, https://, or ws:// or wss:// with a path)\n",
@@ -584,7 +584,7 @@ export async function Engine_Start(
   } else {
     SCR_ModalMessage(URLCfg_LobbyPrompt(linkLobby), (yes) => {
       if (yes !== true) {
-        Con_Printf("Not using the link's lobby; reload to be asked again\n");
+        conPrintf("Not using the link's lobby; reload to be asked again\n");
         return;
       }
       NET_AcceptLobby(linkLobby);
@@ -604,7 +604,7 @@ export async function Engine_Start(
   }
 
   // Expose for debugging
-  window.Cbuf_AddText = Cbuf_AddText;
+  window.Cbuf_AddText = cbufAddText;
   window.cls = cls;
   window.cl = cl;
   window.sv = sv;

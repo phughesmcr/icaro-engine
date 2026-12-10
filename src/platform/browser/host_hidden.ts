@@ -48,7 +48,7 @@ import { VID_SetDynamicScale } from "./vid.ts";
 import { WakeLock_Hold, WakeLock_Release } from "./wake_lock.ts";
 import { isXRActive } from "./webxr.ts";
 
-const Con_Printf = (...args: [string, ...unknown[]]) =>
+const conPrintf = (...args: [string, ...unknown[]]) =>
   host_hidden_port.conPrintf(...args);
 const MSG_WriteByte = (sb: SizeBufLike, c: number) =>
   host_hidden_port.msgWriteByte(sb, c);
@@ -315,7 +315,7 @@ export function HostHidden_SetHosting(on: boolean): void {
     Object.assign(hosthidden_stall, HostStall_New(performance.now()));
     WakeLock_Hold(HOSTHIDDEN_WAKE_REASON);
     // tellJoiners is set while the server runs in a Worker
-    Con_Printf(
+    conPrintf(
       "%s",
       host_hidden_port.tellJoiners !== null ?
         HOSTHIDDEN_WORKER_WARNING :
@@ -362,7 +362,7 @@ export function HostHidden_SetHidden(hidden: boolean): void {
       // the notice now rather than on the next tick
       _HostHidden_RunFrame();
     } else if (hosthidden_away_since !== 0) {
-      Con_Printf(
+      conPrintf(
         "%s",
         HostHidden_ReturnMessage(
           performance.now() - hosthidden_away_since,

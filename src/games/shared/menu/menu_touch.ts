@@ -1,7 +1,7 @@
 // Origin: Icaro
 // The Options > Touch Controls menu (web-only)
 
-import { Cbuf_AddText } from "../../../core/console/cmd.ts";
+import { cbufAddText } from "../../../core/console/cmd.ts";
 import {
   K_DOWNARROW,
   K_ENTER,
@@ -12,10 +12,7 @@ import {
   key_menu,
 } from "../../../core/keys/keys.ts";
 import { m_pitch } from "../../../core/client/cl_main.ts";
-import {
-  Cvar_SetValue,
-  Cvar_VariableValue,
-} from "../../../core/console/cvar.ts";
+import { cvarSetValue, cvarVariableValue } from "../../../core/console/cvar.ts";
 import { host_timing } from "../../../core/host/host_state.ts";
 import { qc_services } from "../qc_services.ts";
 import {
@@ -162,7 +159,7 @@ const touchItems = [
     id: "invert_look",
     label: "           Invert Look",
     get: () => m_pitch.value < 0,
-    set: () => Cvar_SetValue("m_pitch", -m_pitch.value),
+    set: () => cvarSetValue("m_pitch", -m_pitch.value),
   },
   { label: "           Left-Handed", cvar: "touch_lefthanded" },
   { label: "      Look Screen-Size", cvar: "touch_look_screen" },
@@ -191,7 +188,7 @@ const touchItems = [
   {
     id: "edit_layout",
     label: "           Edit Layout",
-    set: () => Cbuf_AddText("touch_editlayout\n"),
+    set: () => cbufAddText("touch_editlayout\n"),
     link: true,
   },
   { label: "             Vibration", cvar: "touch_haptics" },
@@ -203,8 +200,8 @@ const touchItems = [
     max: AIM_ASSIST_MAX,
     step: 1,
     // the cone in use, which the console and the Autoaim row also set
-    read: () => Touch_AimAssistLevelOfCone(Cvar_VariableValue("sv_aim")),
-    write: (v) => Cvar_SetValue("sv_aim", Touch_AimAssistCone(v)),
+    read: () => Touch_AimAssistLevelOfCone(cvarVariableValue("sv_aim")),
+    write: (v) => cvarSetValue("sv_aim", Touch_AimAssistCone(v)),
   },
 ] satisfies TouchItem[];
 const TOUCH_ITEMS = touchItems.length;
@@ -227,7 +224,7 @@ function M_TouchItem_IsSlider(item: TouchItem): item is TouchSlider {
 }
 
 function M_TouchItem_Value(item: TouchSlider): number {
-  return item.read !== undefined ? item.read() : Cvar_VariableValue(item.cvar);
+  return item.read !== undefined ? item.read() : cvarVariableValue(item.cvar);
 }
 
 function M_TouchItem_Fraction(item: TouchSlider): number {
@@ -240,7 +237,7 @@ function M_TouchItem_SetFraction(item: TouchSlider, r: number) {
   const steps = Math.round(r * (item.max - item.min) / item.step);
   const v = item.min + steps * item.step;
   const value = Math.round(v * 100) / 100;
-  Cvar_SetValue(item.cvar, value);
+  cvarSetValue(item.cvar, value);
   item.write?.(value);
 }
 
@@ -255,10 +252,10 @@ function M_TouchItem_Adjust(item: TouchItem, dir: number) {
   } else if (item.names !== undefined) {
     // a choice: step through the names, wrapping
     const n = item.names.length;
-    const v = Math.trunc(Cvar_VariableValue(item.cvar));
-    Cvar_SetValue(item.cvar, (((v + dir) % n) + n) % n);
+    const v = Math.trunc(cvarVariableValue(item.cvar));
+    cvarSetValue(item.cvar, (((v + dir) % n) + n) % n);
   } else {
-    Cvar_SetValue(item.cvar, Cvar_VariableValue(item.cvar) !== 0 ? 0 : 1);
+    cvarSetValue(item.cvar, cvarVariableValue(item.cvar) !== 0 ? 0 : 1);
   }
 }
 
@@ -277,7 +274,7 @@ function M_Touch_Draw() {
     if (M_TouchItem_IsSlider(item)) {
       M_DrawSlider(220, y, M_TouchItem_Fraction(item));
     } else if (item.names !== undefined) {
-      const v = Math.trunc(Cvar_VariableValue(item.cvar));
+      const v = Math.trunc(cvarVariableValue(item.cvar));
       M_Print(220, y, item.names[v] !== undefined ? item.names[v] : String(v));
     } else {
       if (item.link === true) continue; // opens something: no value
@@ -286,7 +283,7 @@ function M_Touch_Draw() {
         y,
         item.get !== undefined ?
           item.get() :
-          Cvar_VariableValue(item.cvar) !== 0,
+          cvarVariableValue(item.cvar) !== 0,
       );
     }
   }
@@ -351,13 +348,13 @@ function M_TouchMenuRow(item: TouchItem) {
     );
   }
   if (item.names !== undefined) {
-    const v = Math.trunc(Cvar_VariableValue(item.cvar));
+    const v = Math.trunc(cvarVariableValue(item.cvar));
     return M_Row(id, item.label, "choice", item.names[v] ?? String(v));
   }
   if (item.link === true) return M_Row(id, item.label);
   const on = item.get !== undefined ?
     item.get() :
-    Cvar_VariableValue(item.cvar) !== 0;
+    cvarVariableValue(item.cvar) !== 0;
   return M_Row(id, item.label, "toggle", M_OnOff(on));
 }
 

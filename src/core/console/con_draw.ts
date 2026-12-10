@@ -11,9 +11,10 @@ import { key_console, key_message } from "../../platform/ports/input_port.ts";
 import { MAXCMDLINE } from "../keys/key_tables.ts";
 import type { KeyState } from "../keys/key_state.ts";
 import { type ConsoleBuffer, NUM_CON_TIMES } from "./con_buffer.ts";
-import type { con_state_t } from "./con_state.ts";
+import type { ConState } from "./con_state.ts";
 
-const con_cursorspeed = 4;
+/** @see WinQuake/console.c con_cursorspeed */
+const conCursorSpeed = 4;
 
 interface GlobalWindowLike {
   window?: { innerHeight?: number } | null;
@@ -58,12 +59,12 @@ export interface ConDrawExternals {
  * underscore in overwrite mode (QS has pictures for these).
  */
 export function conDrawInput(
-  state: con_state_t,
+  state: ConState,
   ext: ConDrawExternals,
   keyState: KeyState,
   keyLines: readonly Uint8Array[],
 ): void {
-  if (keyState.keyDest !== key_console && state.con_forcedup === false) {
+  if (keyState.keyDest !== key_console && state.conForcedUp === false) {
     return; // don't draw anything
   }
 
@@ -71,18 +72,18 @@ export function conDrawInput(
   if (drawChar === null) return;
 
   const text = keyLines[keyState.editLine];
-  const y = state.con_vislines - 16;
+  const y = state.conVisLines - 16;
 
   // prestep if horizontally scrolling
   let scrollOffset = 0;
-  if (keyState.keyLinePos >= state.con_linewidth) {
-    scrollOffset = 1 + keyState.keyLinePos - state.con_linewidth;
+  if (keyState.keyLinePos >= state.conLineWidth) {
+    scrollOffset = 1 + keyState.keyLinePos - state.conLineWidth;
   }
 
   // draw input string
   for (
     let i = 0;
-    i < state.con_linewidth && scrollOffset + i < MAXCMDLINE &&
+    i < state.conLineWidth && scrollOffset + i < MAXCMDLINE &&
     text[scrollOffset + i] !== 0;
     i++
   ) {
@@ -90,7 +91,7 @@ export function conDrawInput(
   }
 
   // draw the cursor
-  const blink = Math.floor(ext.getRealtime() * con_cursorspeed) & 1;
+  const blink = Math.floor(ext.getRealtime() * conCursorSpeed) & 1;
   const x = (keyState.keyLinePos - scrollOffset + 1) << 3;
   if (keyState.keyInsert !== 0 && text[keyState.keyLinePos] === 0) {
     drawChar(x, y, 10 + blink);
@@ -101,25 +102,25 @@ export function conDrawInput(
 
 /** QuakeSpasm: scrolls the console back (lines > 0) or forward */
 export function conScroll(
-  state: con_state_t,
+  state: ConState,
   virtualHeight: number,
   lines: number,
 ): void {
-  let backscroll = state.con_backscroll + lines;
-  const maxscroll = state.con_totallines - (virtualHeight >> 3) - 1;
+  let backscroll = state.conBackscroll + lines;
+  const maxscroll = state.conTotalLines - (virtualHeight >> 3) - 1;
   if (backscroll > maxscroll) {
     backscroll = maxscroll;
   }
   if (backscroll < 0) {
     backscroll = 0;
   }
-  state.con_backscroll = backscroll;
+  state.conBackscroll = backscroll;
 }
 
 /** Draws the last few lines of output transparently over the game top */
 export function conDrawNotify(
   buf: ConsoleBuffer,
-  state: con_state_t,
+  state: ConState,
   ext: ConDrawExternals,
   topCss: number,
   notifyTime: number,
@@ -142,8 +143,8 @@ export function conDrawNotify(
     }
   }
   const realtime = ext.getRealtime();
-  const linewidth = state.con_linewidth;
-  const totallines = state.con_totallines;
+  const linewidth = state.conLineWidth;
+  const totallines = state.conTotalLines;
   const text = buf.text;
 
   for (
@@ -204,14 +205,14 @@ export function conDrawNotify(
     drawChar(
       (x + 5) << 3,
       notifyY,
-      10 + (Math.floor(realtime * con_cursorspeed) & 1),
+      10 + (Math.floor(realtime * conCursorSpeed) & 1),
     );
 
     notifyY += 8;
   }
 
-  if (notifyY > state.con_notifylines) {
-    state.con_notifylines = notifyY;
+  if (notifyY > state.conNotifyLines) {
+    state.conNotifyLines = notifyY;
   }
 }
 
@@ -221,7 +222,7 @@ export function conDrawNotify(
  */
 export function conDrawConsole(
   buf: ConsoleBuffer,
-  state: con_state_t,
+  state: ConState,
   ext: ConDrawExternals,
   lines: number,
   drawinput: boolean,
@@ -236,13 +237,13 @@ export function conDrawConsole(
   if (ext.Draw_ConsoleBackground !== null) ext.Draw_ConsoleBackground(lines);
 
   // draw the text
-  state.con_vislines = lines;
+  state.conVisLines = lines;
 
   const rows = (lines - 16) >> 3; // rows of text to draw
   let y = lines - 16 - (rows << 3); // may start slightly negative
-  const linewidth = state.con_linewidth;
-  const totallines = state.con_totallines;
-  const backscroll = state.con_backscroll;
+  const linewidth = state.conLineWidth;
+  const totallines = state.conTotalLines;
+  const backscroll = state.conBackscroll;
   const drawChar = ext.Draw_Character;
   const text = buf.text;
 

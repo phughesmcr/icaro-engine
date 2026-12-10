@@ -118,7 +118,7 @@ Deno.test("a dead connection flags the socket lost", () => {
 // transport is WebRTC (rooms hosted in browsers) must count. Its own file
 // because NET_Init registers the drivers once per process, and
 // tests/platform/browser/net/net_webrtc_test.js relies on it not having run.
-// NET_Init and the drivers print through Con_Printf; keep the output quiet.
+// NET_Init and the drivers print through conPrintf; keep the output quiet.
 async function quietly(fn) {
   const original = console.log;
   console.log = () => {};
@@ -263,7 +263,7 @@ function withStubDrivers(found0, found1, fn) {
   net.net_drivers[0] = s0.driver;
   net.net_drivers[1] = s1.driver;
   net_state.net_numdrivers = 2;
-  cmd.Cbuf_Init();
+  cmd.cbufInit();
   printed.length = 0;
   try {
     fn(s0, s1);
@@ -284,12 +284,12 @@ function withStubDrivers(found0, found1, fn) {
     net_state.slistInProgress = false;
     net_state.slistSilent = false;
     net_state.slistLocal = true;
-    cmd.Cbuf_Init();
+    cmd.cbufInit();
   }
 }
 
 function run(line) {
-  cmd.Cmd_ExecuteString(line, cmd.src_command);
+  cmd.cmdExecuteString(line, cmd.srcCommand);
 }
 
 /** Steps the fake clock through NET_Poll until the slist has finished. */
@@ -329,7 +329,7 @@ Deno.test("port sets net_hostport and DEFAULTnet_hostport, and relistens", () =>
     assertEqual(net_state.net_hostport, 26010, "net_hostport");
     assertEqual(net_state.DEFAULTnet_hostport, 26010, "DEFAULTnet_hostport");
     assertEqual(
-      cmd.Cbuf_IsEmpty(),
+      cmd.cbufIsEmpty(),
       false,
       "a listening host queues listen 0 / listen 1 for the new port",
     );

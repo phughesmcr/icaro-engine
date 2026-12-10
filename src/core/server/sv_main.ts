@@ -10,8 +10,8 @@ import { Sys_Error, Sys_Printf } from "../../platform/sys.ts";
 import type { SizeBufLike } from "../../platform/net/net_framing.ts";
 import { EF_BLUE, EF_MUZZLEFLASH, EF_RED } from "../model/mod_types.ts";
 import {
-  Con_DPrintf,
-  Con_Printf,
+  conDPrintf,
+  conPrintf,
   MSG_WriteAngle,
   MSG_WriteAngle16,
   MSG_WriteByte,
@@ -27,12 +27,12 @@ import {
   SZ_Write,
 } from "../common/common.ts";
 import { parseWorldspawn } from "../common/worldspawn.ts";
-import { Cmd_ExecuteString, src_command } from "../console/cmd.ts";
+import { cmdExecuteString, srcCommand } from "../console/cmd.ts";
 import {
-  Cvar_RegisterVariable,
-  Cvar_Set,
-  Cvar_SetValue,
-  cvar_t,
+  Cvar,
+  cvarRegisterVariable,
+  cvarSet,
+  cvarSetValue,
 } from "../console/cvar.ts";
 import {
   DATAGRAM_MTU,
@@ -322,34 +322,34 @@ export function SV_AllocFatPVS(worldmodel: model_t): void {
  * autoaim off by default. was 0.93"), so shots go where the player looks.
  * @see Quakespasm-Spiked Quake/pr_cmds.c sv_aim
  */
-export const sv_aim = new cvar_t("sv_aim", "1");
+export const sv_aim = new Cvar("sv_aim", "1");
 
 // Ironwail host.c: read by SV_SpawnServer, so a change applies from the next
 // map. Deviation: registered in SV_Init, not Host_InitLocal, and without
 // Ironwail's Max_Edicts_f callback ("Changes to max_edicts will not take
 // effect until the next time a map is loaded."), as cvar.ts has no callbacks.
-export const max_edicts = new cvar_t("max_edicts", "16384"); //johnfitz //ericw -- changed from 2048 to 8192, removed CVAR_ARCHIVE
+export const max_edicts = new Cvar("max_edicts", "16384"); //johnfitz //ericw -- changed from 2048 to 8192, removed CVAR_ARCHIVE
 
 export function SV_Init() {
-  Cvar_RegisterVariable(sv_maxvelocity);
-  Cvar_RegisterVariable(sv_gravity);
-  Cvar_RegisterVariable(sv_friction);
-  Cvar_RegisterVariable(sv_edgefriction);
-  Cvar_RegisterVariable(sv_stopspeed);
-  Cvar_RegisterVariable(sv_maxspeed);
-  Cvar_RegisterVariable(sv_accelerate);
-  Cvar_RegisterVariable(sv_idealpitchscale);
-  Cvar_RegisterVariable(sv_aim);
+  cvarRegisterVariable(sv_maxvelocity);
+  cvarRegisterVariable(sv_gravity);
+  cvarRegisterVariable(sv_friction);
+  cvarRegisterVariable(sv_edgefriction);
+  cvarRegisterVariable(sv_stopspeed);
+  cvarRegisterVariable(sv_maxspeed);
+  cvarRegisterVariable(sv_accelerate);
+  cvarRegisterVariable(sv_idealpitchscale);
+  cvarRegisterVariable(sv_aim);
   SV_AntilagInit();
-  Cvar_RegisterVariable(sv_nostep);
-  Cvar_RegisterVariable(sv_altnoclip); // johnfitz
-  Cvar_RegisterVariable(sv_freezenonclients);
-  Cvar_RegisterVariable(sv_gameplayfix_spawnbeforethinks);
-  Cvar_RegisterVariable(sv_gameplayfix_bouncedownslopes);
+  cvarRegisterVariable(sv_nostep);
+  cvarRegisterVariable(sv_altnoclip); // johnfitz
+  cvarRegisterVariable(sv_freezenonclients);
+  cvarRegisterVariable(sv_gameplayfix_spawnbeforethinks);
+  cvarRegisterVariable(sv_gameplayfix_bouncedownslopes);
   setPhysicsSoundDefaults(server_context.game);
-  Cvar_RegisterVariable(sv_sound_watersplash);
-  Cvar_RegisterVariable(sv_sound_land);
-  Cvar_RegisterVariable(max_edicts); //johnfitz
+  cvarRegisterVariable(sv_sound_watersplash);
+  cvarRegisterVariable(sv_sound_land);
+  cvarRegisterVariable(max_edicts); //johnfitz
   PR_SetDeathmatch(deathmatch);
 
   for (let i = 0; i < MAX_MODELS; i++) {
@@ -534,7 +534,7 @@ export function SV_CheckMovevars() {
 export function SV_ConnectClient(clientnum: number): void {
   const client = svs.clients[clientnum];
 
-  Con_DPrintf("Client " + client.netconnection!.address + " connected\n");
+  conDPrintf("Client " + client.netconnection!.address + " connected\n");
 
   const edictnum = clientnum + 1;
 
@@ -1343,7 +1343,7 @@ export function SV_EmitPacketEntities(
   }
 
   if (overflow) {
-    Con_Printf("packet overflow\n");
+    conPrintf("packet overflow\n");
 
     // On the terminator the client keeps what it has read and copies the
     // rest of the old frame unchanged. Rewind to the last point where that
@@ -2136,7 +2136,7 @@ export function SV_WritePlayersToClient(
       msg.maxsize - msg.cursize <
         MAX_PLAYERINFO_BYTES + MIN_PACKETENTITIES_BYTES
     ) {
-      Con_Printf("packet overflow\n");
+      conPrintf("packet overflow\n");
       return;
     }
 
@@ -2484,7 +2484,7 @@ function SV_SendClientDatagram(client: client_t): boolean {
   // send the datagram
   const sendResult = NET_SendUnreliableMessage(client.netconnection, _scdMsg);
   if (sendResult === -1) {
-    Con_Printf(
+    conPrintf(
       "SV_SendClientDatagram: NET_SendUnreliableMessage returned -1, dropping client %s\n",
       client.name,
     );
@@ -2624,10 +2624,10 @@ function SV_SendReconnect() {
 
   // sv_main.c: run now, not queued, so the local client draws the loading
   // plaque while still signed on, before Host_ClearMemory resets signon. It
-  // re-tokenizes, so a caller reads no Cmd_Argv after SV_SpawnServer
+  // re-tokenizes, so a caller reads no cmdArgv after SV_SpawnServer
   const clhost = client_host_state.host;
   if (clhost !== null && clhost.cls.state !== ca_dedicated) {
-    Cmd_ExecuteString("reconnect", src_command);
+    cmdExecuteString("reconnect", srcCommand);
   }
 }
 
@@ -2742,10 +2742,10 @@ export function SV_SpawnServer(server: string): void {
   Perf_Mark("sv-spawn-start");
   // let's not have any servers with no name
   if (hostname.string.length === 0) {
-    Cvar_Set("hostname", "UNNAMED");
+    cvarSet("hostname", "UNNAMED");
   }
 
-  Con_DPrintf("SpawnServer: " + server + "\n");
+  conDPrintf("SpawnServer: " + server + "\n");
   svs.changelevel_issued = false; // now safe to issue another
 
   // Reset cached player model index so it's re-looked-up for the new map
@@ -2759,7 +2759,7 @@ export function SV_SpawnServer(server: string): void {
 
   // make cvars consistant
   if (coop.value) {
-    Cvar_SetValue("deathmatch", 0);
+    cvarSetValue("deathmatch", 0);
   }
   server_context.current_skill = (skill.value + 0.5) | 0;
   if (server_context.current_skill < 0) {
@@ -2769,7 +2769,7 @@ export function SV_SpawnServer(server: string): void {
     server_context.current_skill = 3;
   }
 
-  Cvar_SetValue("skill", server_context.current_skill);
+  cvarSetValue("skill", server_context.current_skill);
 
   // set up the new server
   server_context.Host_ClearMemory();
@@ -2837,7 +2837,7 @@ export function SV_SpawnServer(server: string): void {
   sv.worldmodel = Mod_ForName(sv.modelname, false);
   Perf_Measure("sv-bsp", "sv-bsp-start");
   if (!sv.worldmodel) {
-    Con_Printf("Couldn't spawn server " + sv.modelname + "\n");
+    conPrintf("Couldn't spawn server " + sv.modelname + "\n");
     sv.active = false;
     return;
   }
@@ -2928,12 +2928,12 @@ export function SV_SpawnServer(server: string): void {
     signonsize += sv.signon_buffers[i].cursize;
   }
   if (signonsize > 64000 - 2) {
-    Con_DPrintf(
+    conDPrintf(
       "\x02Warning: %i byte signon buffer exceeds QS limit of 63998.\n",
       signonsize,
     );
   } else if (signonsize > 8000 - 2) { // max size that will fit into 8000-sized client->message buffer with 2 extra bytes on the end
-    Con_DPrintf(
+    conDPrintf(
       "\x02Warning: %i byte signon buffer exceeds standard limit of 7998.\n",
       signonsize,
     );
@@ -2948,5 +2948,5 @@ export function SV_SpawnServer(server: string): void {
     }
   }
 
-  Con_DPrintf("Server spawned.\n");
+  conDPrintf("Server spawned.\n");
 }

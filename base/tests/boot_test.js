@@ -12,8 +12,8 @@
 import { assertEqual } from "../../tests/support/assert.js";
 import { headless_frame, headless_init } from "../../src/app/headless_host.ts";
 import { fixedGame } from "../../src/app/client_games.ts";
-import { Con_SetAgentHook } from "../../src/core/console/console.ts";
-import { con_state } from "../../src/core/console/con_state.ts";
+import { conSetAgentHook } from "../../src/core/console/console.ts";
+import { conState } from "../../src/core/console/con_state.ts";
 import { COM_FindFile } from "../../src/core/pak/pak.ts";
 import { GetWavinfo } from "../../src/core/sound/snd_mem.ts";
 import { TD_BasePakBytes } from "../../tests/support/test_data.js";
@@ -33,7 +33,7 @@ const HEADLESS_ONLY = /^Failed to initialize Web Audio API/;
 
 const lines = [];
 const sysErrors = [];
-Con_SetAgentHook((text) => lines.push(text));
+conSetAgentHook((text) => lines.push(text));
 Sys_SetErrorDisplay((message) => sysErrors.push(message));
 
 // The pak is built in memory and written to a temp folder (the layout
@@ -66,7 +66,7 @@ Deno.test("base boot: the capture is live", () => {
   // none), so the boot got as far as the console's first frames
   assertEqual(lines.includes("execing quake.rc\n"), true, "quake.rc ran");
   assertEqual(lines.includes("execing default.cfg\n"), true, "default.cfg ran");
-  assertEqual(con_state.con_initialized, true, "the console is up");
+  assertEqual(conState.conInitialized, true, "the console is up");
 });
 
 Deno.test("base boot: tiers 1 to 3 load with nothing missing", () => {

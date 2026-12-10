@@ -36,14 +36,14 @@ import {
 } from "../../../src/core/progs/progs_state.ts";
 import { server_context } from "../../../src/core/host/server_context.ts";
 import {
-  Cvar_FindVar,
-  Cvar_RegisterVariable,
-  Cvar_RestoreServerChanges,
-  Cvar_Set,
-  Cvar_SetValue,
-  cvar_t,
+  Cvar,
+  cvarFindVar,
+  cvarRegisterVariable,
+  cvarRestoreServerChanges,
+  cvarSet,
+  cvarSetValue,
 } from "../../../src/core/console/cvar.ts";
-import { cmd_state } from "../../../src/core/console/cmd_state.ts";
+import { cmdState } from "../../../src/core/console/cmd_state.ts";
 import { pr_checkextension } from "../../../src/core/progs/pr_builtins.ts";
 import { host_state } from "../../../src/core/host/host_state.ts";
 import { msg_state } from "../../../src/core/common/msg_state.ts";
@@ -230,7 +230,7 @@ Deno.test("autocvar_ globals follow their cvars in both VMs", () => {
     read: "test_autocvar_read",
     text: "test_autocvar_text",
   };
-  Cvar_RegisterVariable(new cvar_t(names.read, "7"));
+  cvarRegisterVariable(new Cvar(names.read, "7"));
   const server = autocvarProgs(names, 3);
   const client = autocvarProgs(names, 99);
 
@@ -246,7 +246,7 @@ Deno.test("autocvar_ globals follow their cvars in both VMs", () => {
       }
     };
 
-    const made = Cvar_FindVar(names.made);
+    const made = cvarFindVar(names.made);
     assertEqual(
       made.string,
       "3.000000",
@@ -270,7 +270,7 @@ Deno.test("autocvar_ globals follow their cvars in both VMs", () => {
       );
     });
 
-    Cvar_Set(names.made, "5");
+    cvarSet(names.made, "5");
     assertEqual(float("made"), 5, "server follows");
     assertEqual(
       cl_qcvm.pr_globals_float[client.out.made],
@@ -280,18 +280,18 @@ Deno.test("autocvar_ globals follow their cvars in both VMs", () => {
 
     // a change while the client's VM runs, as from its cvar_set
     inClient(() => {
-      Cvar_Set(names.made, "6");
+      cvarSet(names.made, "6");
       assertEqual(qcvm, cl_qcvm, "the client's VM is still active");
     });
     assertEqual(qcvm, sv_qcvm, "the server's VM is active again");
     assertEqual(float("made"), 6, "server follows");
 
     // strings are rezoned: the table doesn't grow
-    Cvar_Set(names.text, "second value");
-    Cvar_Set(names.text, "third value!");
+    cvarSet(names.text, "second value");
+    cvarSet(names.text, "third value!");
     const size = sv_qcvm.pr_strings_size;
     for (let i = 0; i < 50; i++) {
-      Cvar_Set(names.text, i % 2 === 0 ? "second value" : "third value!");
+      cvarSet(names.text, i % 2 === 0 ? "second value" : "third value!");
     }
     assertEqual(sv_qcvm.pr_strings_size, size, "string table size");
     assertEqual(text(), "third value!", "string follows");
@@ -304,22 +304,22 @@ Deno.test("autocvar_ globals follow their cvars in both VMs", () => {
     });
 
     // a server's temporary value, and its removal at disconnect
-    cmd_state.cmd_server_text = true;
+    cmdState.cmdServerText = true;
     try {
-      Cvar_Set(names.read, "8");
+      cvarSet(names.read, "8");
     } finally {
-      cmd_state.cmd_server_text = false;
+      cmdState.cmdServerText = false;
     }
     assertEqual(float("read"), 8, "a server's value");
-    Cvar_RestoreServerChanges();
+    cvarRestoreServerChanges();
     assertEqual(float("read"), 7, "restored");
   });
 });
 
 Deno.test("Cvar_SetValue writes numbers as Ironwail does", () => {
   const name = "test_setvalue";
-  Cvar_RegisterVariable(new cvar_t(name, "0"));
-  const variable = Cvar_FindVar(name);
+  cvarRegisterVariable(new Cvar(name, "0"));
+  const variable = cvarFindVar(name);
   for (
     const [value, string] of [
       [1, "1"],
@@ -330,7 +330,7 @@ Deno.test("Cvar_SetValue writes numbers as Ironwail does", () => {
       [1.0000001, "1.0"],
     ]
   ) {
-    Cvar_SetValue(name, value);
+    cvarSetValue(name, value);
     assertEqual(variable.string, string, `${value}`);
   }
 });
@@ -345,7 +345,7 @@ Deno.test("an autocvar_ function or field global with a bad value loads in both 
   const data = p.build({ crc: CRC, entityfields: ENTITYFIELDS });
 
   withServerProgs(data, () => {
-    const made = (name) => Cvar_FindVar("test_autocvar_" + name).string;
+    const made = (name) => cvarFindVar("test_autocvar_" + name).string;
     assertEqual(made("badfn"), "bad function 99", "function");
     assertEqual(made("badfld"), "bad field 12345", "field");
     assertEqual(qcvm.pr_globals_int[fn], 99, "function global kept");

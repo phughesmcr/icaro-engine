@@ -18,83 +18,115 @@ import { defaultConsole } from "./console_system.ts";
 export { sprintf };
 
 /** Replaces any provided console external callbacks or state references. */
-export function Con_SetExternals(externals: ConExternals): void {
+export function conSetExternals(externals: ConExternals): void {
   defaultConsole.con.setExternals(externals);
 }
 
 /**
  * Toggles the console open or closed (WinQuake / QuakeSpasm `console.c`).
  * When closing while connected, clears the edit line and resets history and tab completion.
+ * @see WinQuake/console.c Con_ToggleConsole_f
  */
-export function Con_ToggleConsole_f(): void {
+export function conToggleConsoleF(): void {
   defaultConsole.con.toggleConsole();
 }
 
-/** Clears the console scrollback text (`clear` command, WinQuake `console.c`). */
-export function Con_Clear_f(): void {
+/**
+ * Clears the console scrollback text (`clear` command, WinQuake `console.c`).
+ * @see WinQuake/console.c Con_Clear_f
+ */
+export function conClearF(): void {
   defaultConsole.con.clear();
 }
 
-/** Clears all active top-of-screen notify timestamps (WinQuake `console.c`). */
-export function Con_ClearNotify(): void {
+/**
+ * Clears all active top-of-screen notify timestamps (WinQuake `console.c`).
+ * @see WinQuake/console.c Con_ClearNotify
+ */
+export function conClearNotify(): void {
   defaultConsole.con.clearNotify();
 }
 
-/** Switches keyboard input into global chat (`messagemode`, WinQuake `console.c`). */
-export function Con_MessageMode_f(): void {
+/**
+ * Switches keyboard input into global chat (`messagemode`, WinQuake `console.c`).
+ * @see WinQuake/console.c Con_MessageMode_f
+ */
+export function conMessageModeF(): void {
   defaultConsole.con.messageMode();
 }
 
-/** Switches keyboard input into team chat (`messagemode2`, WinQuake `console.c`). */
-export function Con_MessageMode2_f(): void {
+/**
+ * Switches keyboard input into team chat (`messagemode2`, WinQuake `console.c`).
+ * @see WinQuake/console.c Con_MessageMode2_f
+ */
+export function conMessageMode2F(): void {
   defaultConsole.con.messageMode2();
 }
 
-/** Reformats the console scrollback buffer if the line width has changed (WinQuake `console.c`). */
-export function Con_CheckResize(): void {
+/**
+ * Reformats the console scrollback buffer if the line width has changed (WinQuake `console.c`).
+ * @see WinQuake/console.c Con_CheckResize
+ */
+export function conCheckResize(): void {
   defaultConsole.con.checkResize();
 }
 
-/** Initializes the console buffer, `con_notifytime`, and console commands (WinQuake `console.c`). */
-export function Con_Init(externals?: ConExternals): void {
+/**
+ * Initializes the console buffer, `con_notifytime`, and console commands (WinQuake `console.c`).
+ * @see WinQuake/console.c Con_Init
+ */
+export function conInit(externals?: ConExternals): void {
   defaultConsole.con.init(externals);
 }
 
-/** Web-only: registers or clears the agent callback notified on every `Con_Print` call. */
-export function Con_SetAgentHook(fn: ((txt: string) => void) | null): void {
+/** Web-only: registers or clears the agent callback notified on every `conPrint` call. */
+export function conSetAgentHook(fn: ((txt: string) => void) | null): void {
   defaultConsole.con.setAgentHook(fn);
 }
 
-/** Appends a pre-formatted string directly to the console buffer (WinQuake `console.c`). */
-export function Con_Print(txt: string): void {
+/**
+ * Appends a pre-formatted string directly to the console buffer (WinQuake `console.c`).
+ * @see WinQuake/console.c Con_Print
+ */
+export function conPrint(txt: string): void {
   defaultConsole.con.print(txt);
 }
 
 /**
  * Formats and prints a message to the console (WinQuake `console.c`).
- * Triggers an immediate screen update while signing on unless suppressed by `Con_SafePrintf`.
+ * Triggers an immediate screen update while signing on unless suppressed by `conSafePrintf`.
+ * @see WinQuake/console.c Con_Printf
  */
-export function Con_Printf(...args: [fmt: string, ...unknown[]]): void {
+export function conPrintf(...args: [fmt: string, ...unknown[]]): void {
   defaultConsole.con.printf(...args);
 }
 
-/** A `Con_Printf` that only shows up if the `developer` cvar is set. */
-export function Con_DPrintf(...args: [fmt: string, ...unknown[]]): void {
+/**
+ * A `conPrintf` that only shows up if the `developer` cvar is set.
+ * @see WinQuake/console.c Con_DPrintf
+ */
+export function conDPrintf(...args: [fmt: string, ...unknown[]]): void {
   defaultConsole.con.dprintf(...args);
 }
 
-/** Okay to call even when the screen can't be updated. */
-export function Con_SafePrintf(...args: [fmt: string, ...unknown[]]): void {
+/**
+ * Okay to call even when the screen can't be updated.
+ * @see WinQuake/console.c Con_SafePrintf
+ */
+export function conSafePrintf(...args: [fmt: string, ...unknown[]]): void {
   defaultConsole.con.safePrintf(...args);
 }
 
 /** Resets the console's tab-completion cycle (QuakeSpasm `console.c`). */
-export function Con_ResetTabComplete(): void {
+export function conResetTabComplete(): void {
   defaultConsole.con.resetTabComplete();
 }
 
-/** Adds a completion candidate to the active tab-completion list (QuakeSpasm `console.c`). */
-export function Con_AddToTabList(
+/**
+ * Adds a completion candidate to the active tab-completion list (QuakeSpasm `console.c`).
+ * @see Ironwail Quake/console.c Con_AddToTabList
+ */
+export function conAddToTabList(
   name: string,
   partial: string,
   type: string | null,
@@ -102,48 +134,61 @@ export function Con_AddToTabList(
   defaultConsole.con.addToTabList(name, partial, type);
 }
 
-/** Runs tab completion on the current console edit line (QuakeSpasm / Ironwail `console.c`). */
-export function Con_TabComplete(): void {
+/**
+ * Runs tab completion on the current console edit line (QuakeSpasm / Ironwail `console.c`).
+ * @see QuakeSpasm Quake/console.c Con_TabComplete
+ */
+export function conTabComplete(): void {
   defaultConsole.con.tabComplete();
 }
 
-/** QuakeSpasm: scrolls the console back (`lines > 0`) or forward. */
-export function Con_Scroll(lines: number): void {
+/**
+ * QuakeSpasm: scrolls the console back (`lines > 0`) or forward.
+ * @see Ironwail Quake/console.c Con_Scroll
+ */
+export function conScroll(lines: number): void {
   defaultConsole.con.scroll(lines);
 }
 
-/** Keep the notify lines below `css_px` CSS pixels from the window top. */
-export function Con_SetNotifyTop(css_px: number): void {
-  defaultConsole.con.setNotifyTop(css_px);
+/** Keep the notify lines below `cssPx` CSS pixels from the window top. */
+export function conSetNotifyTop(cssPx: number): void {
+  defaultConsole.con.setNotifyTop(cssPx);
 }
 
-/** Draws the last few lines of output transparently over the game top. */
-export function Con_DrawNotify(): void {
+/**
+ * Draws the last few lines of output transparently over the game top.
+ * @see WinQuake/console.c Con_DrawNotify
+ */
+export function conDrawNotify(): void {
   defaultConsole.con.drawNotify();
 }
 
 /**
  * Draws the console with the solid background.
  * The typing input line at the bottom should only be drawn if typing is allowed.
+ * @see WinQuake/console.c Con_DrawConsole
  */
-export function Con_DrawConsole(lines: number, drawinput: boolean): void {
+export function conDrawConsole(lines: number, drawinput: boolean): void {
   defaultConsole.con.drawConsole(lines, drawinput);
 }
 
-/** Prints a framed startup notification box to the console (WinQuake `console.c`). */
-export function Con_NotifyBox(text: string): void {
+/**
+ * Prints a framed startup notification box to the console (WinQuake `console.c`).
+ * @see WinQuake/console.c Con_NotifyBox
+ */
+export function conNotifyBox(text: string): void {
   defaultConsole.con.notifyBox(text);
 }
 
 INPUT_RegisterPort({
-  conPrintf: Con_Printf,
-  conSetNotifyTop: Con_SetNotifyTop,
+  conPrintf,
+  conSetNotifyTop,
 });
 
 STORAGE_RegisterPort({
-  conPrintf: Con_Printf,
+  conPrintf,
 });
 
 HOSTHIDDEN_RegisterPort({
-  conPrintf: Con_Printf,
+  conPrintf,
 });

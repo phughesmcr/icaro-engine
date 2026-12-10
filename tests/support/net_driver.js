@@ -19,8 +19,8 @@ export function message(bytes) {
 }
 
 /**
- * Captures console output (Con_Printf, Sys_Printf) while `fn` runs, with
- * Con_Printf's %s and %d filled in as the console formats them.
+ * Captures console output (conPrintf, Sys_Printf) while `fn` runs, with
+ * conPrintf's %s and %d filled in as the console formats them.
  */
 export async function captureOutput(fn) {
   const lines = [];

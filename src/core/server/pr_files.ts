@@ -8,7 +8,7 @@
  * @module
  */
 
-import { Con_Printf, Con_Warning } from "../common/common.ts";
+import { Con_Warning, conPrintf } from "../common/common.ts";
 import { USER_FILE_PREFIX } from "../console/console_host.ts";
 import { COM_FindFile, COM_ModDirs } from "../pak/pak.ts";
 import {
@@ -120,7 +120,7 @@ export function PF_fopen(): void {
 
   const fixed = PR_FixFileName(name);
   if (fixed === null) {
-    Con_Printf("qcfopen: Access denied: " + name + "\n");
+    conPrintf("qcfopen: Access denied: " + name + "\n");
     return;
   }
 

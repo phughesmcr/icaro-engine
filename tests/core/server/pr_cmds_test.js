@@ -9,9 +9,9 @@ import {
 import { CONTENTS_EMPTY } from "../../../src/core/model/bspfile.ts";
 import { mod_alias, mod_brush } from "../../../src/core/model/mod_types.ts";
 import {
-  Cvar_FindVar,
-  Cvar_RegisterVariable,
-  Cvar_Set,
+  cvarFindVar,
+  cvarRegisterVariable,
+  cvarSet,
 } from "../../../src/core/console/cvar.ts";
 import {
   PF_LeafIndexForPoint,
@@ -1227,18 +1227,18 @@ Deno.test("infokey reads a player's keys, and the serverinfo for world", () => {
   assertEqual(infokey(0, "nokey"), null, "no serverinfo key");
 
   for (const cvar of [server.deathmatch, sv_aim]) {
-    if (Cvar_FindVar(cvar.name) === null) Cvar_RegisterVariable(cvar);
+    if (cvarFindVar(cvar.name) === null) cvarRegisterVariable(cvar);
   }
   assertEqual(infokey(0, "sv_aim"), null, "a cvar that isn't serverinfo");
   const old = server.deathmatch.string;
   try {
-    Cvar_Set("deathmatch", "2");
+    cvarSet("deathmatch", "2");
     assertEqual(infokey(0, "deathmatch"), "2", "serverinfo cvar");
     assertEqual(infokey(0, "deathmatch", true), 2, "infokeyf of a cvar");
-    Cvar_Set("deathmatch", "");
+    cvarSet("deathmatch", "");
     assertEqual(infokey(0, "deathmatch"), null, "an empty value is no key");
   } finally {
-    Cvar_Set("deathmatch", old);
+    cvarSet("deathmatch", old);
   }
 });
 

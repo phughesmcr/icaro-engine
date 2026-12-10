@@ -11,20 +11,20 @@ import {
 } from "../../platform/sys.ts";
 import {
   COM_CheckParm,
-  Con_DPrintf,
-  Con_Printf,
+  conDPrintf,
+  conPrintf,
   Q_atoi,
   SZ_Alloc,
 } from "../common/common.ts";
 import { NET_RegisterPort } from "../../platform/net/net_framing.ts";
 import { NetChannel_IsNewerSequence } from "../../platform/net/net_channel.ts";
 import {
-  Cbuf_AddText,
-  Cmd_AddCommand,
-  Cmd_Argc,
-  Cmd_Argv,
+  cbufAddText,
+  cmdAddCommand,
+  cmdArgc,
+  cmdArgv,
 } from "../console/cmd.ts";
-import { Cvar_RegisterVariable, Cvar_Set, cvar_t } from "../console/cvar.ts";
+import { Cvar, cvarRegisterVariable, cvarSet } from "../console/cvar.ts";
 import {
   hostcache,
   hostname,
@@ -263,7 +263,7 @@ let slistSendTime = Infinity;
 let slistPollTime = Infinity;
 
 // QW/server/sv_main.c timeout (65 s); WinQuake's net_main.c has 300
-const net_messagetimeout = new cvar_t("net_messagetimeout", "65");
+const net_messagetimeout = new Cvar("net_messagetimeout", "65");
 // hostname is net.ts's (net.h extern's it), with net_message
 
 // Fake network conditions (Icaro; no reference in id, QuakeSpasm or Ironwail).
@@ -273,13 +273,13 @@ const net_messagetimeout = new cvar_t("net_messagetimeout", "65");
 // SERVER_OK (platform/trust.ts), so no link or remote server can set them.
 
 /** Delay in ms added to each message, each way (round trip: twice this) */
-const net_fakelag = new cvar_t("net_fakelag", "0");
+const net_fakelag = new Cvar("net_fakelag", "0");
 /** A further 0 to this many ms, random per message; order is kept */
-const net_fakejitter = new cvar_t("net_fakejitter", "0");
+const net_fakejitter = new Cvar("net_fakejitter", "0");
 /** Percent of unreliable messages lost, each way; reliables are never lost */
-const net_fakeloss = new cvar_t("net_fakeloss", "0");
+const net_fakeloss = new Cvar("net_fakeloss", "0");
 /** Seed of the jitter and loss sequences, restarted on each connection */
-const net_fakeseed = new cvar_t("net_fakeseed", "1");
+const net_fakeseed = new Cvar("net_fakeseed", "1");
 
 /** Cap on net_fakelag and net_fakejitter, in ms */
 const NET_FAKE_MAX_MS = 2000;
@@ -613,12 +613,12 @@ export function SetNetTime(): number {
 }
 
 function NET_Listen_f() {
-  if (Cmd_Argc() !== 2) {
-    Con_Printf('"listen" is "' + (net_state.listening ? 1 : 0) + '"\n');
+  if (cmdArgc() !== 2) {
+    conPrintf('"listen" is "' + (net_state.listening ? 1 : 0) + '"\n');
     return;
   }
 
-  net_state.listening = Q_atoi(Cmd_Argv(1)) ? true : false;
+  net_state.listening = Q_atoi(cmdArgv(1)) ? true : false;
 
   // Web-only: a server in a Worker listens there too. Here, the page's
   // WebRTC driver answers a room's joiners and relays them to it.
@@ -639,59 +639,59 @@ function MaxPlayers_f() {
   // room's joiners; the Worker's server, which checks the number, decides.
   if (localServerLink() !== null) {
     localServerForward();
-    if (Cmd_Argc() !== 2 || localServer().active === true) return;
-    const n = Q_atoi(Cmd_Argv(1));
-    if (n <= 1 && net_state.listening) Cbuf_AddText("listen 0\n");
-    if (n > 1 && !net_state.listening) Cbuf_AddText("listen 1\n");
+    if (cmdArgc() !== 2 || localServer().active === true) return;
+    const n = Q_atoi(cmdArgv(1));
+    if (n <= 1 && net_state.listening) cbufAddText("listen 0\n");
+    if (n > 1 && !net_state.listening) cbufAddText("listen 1\n");
     return;
   }
 
   const { sv, svs } = server_context;
   if (sv === null || svs === null) return;
-  if (Cmd_Argc() !== 2) {
-    Con_Printf('"maxplayers" is "' + svs.maxclients + '"\n');
+  if (cmdArgc() !== 2) {
+    conPrintf('"maxplayers" is "' + svs.maxclients + '"\n');
     return;
   }
 
   if (sv.active) {
-    Con_Printf("maxplayers can not be changed while a server is running.\n");
+    conPrintf("maxplayers can not be changed while a server is running.\n");
     return;
   }
 
-  let n = Q_atoi(Cmd_Argv(1));
+  let n = Q_atoi(cmdArgv(1));
   if (n < 1) {
     n = 1;
   }
   if (n > svs.maxclientslimit) {
     n = svs.maxclientslimit;
-    Con_Printf('"maxplayers" set to "' + n + '"\n');
+    conPrintf('"maxplayers" set to "' + n + '"\n');
   }
 
   if ((n === 1) && net_state.listening) {
-    Cbuf_AddText("listen 0\n");
+    cbufAddText("listen 0\n");
   }
 
   if ((n > 1) && (!net_state.listening)) {
-    Cbuf_AddText("listen 1\n");
+    cbufAddText("listen 1\n");
   }
 
   svs.maxclients = n;
   if (n === 1) {
-    Cvar_Set("deathmatch", "0");
+    cvarSet("deathmatch", "0");
   } else {
-    Cvar_Set("deathmatch", "1");
+    cvarSet("deathmatch", "1");
   }
 }
 
 function NET_Port_f() {
-  if (Cmd_Argc() !== 2) {
-    Con_Printf('"port" is "' + net_state.net_hostport + '"\n');
+  if (cmdArgc() !== 2) {
+    conPrintf('"port" is "' + net_state.net_hostport + '"\n');
     return;
   }
 
-  const n = Q_atoi(Cmd_Argv(1));
+  const n = Q_atoi(cmdArgv(1));
   if (n < 1 || n > 65534) {
-    Con_Printf("Bad value, must be between 1 and 65534\n");
+    conPrintf("Bad value, must be between 1 and 65534\n");
     return;
   }
 
@@ -700,14 +700,14 @@ function NET_Port_f() {
 
   if (net_state.listening) {
     // force a change to the new port
-    Cbuf_AddText("listen 0\n");
-    Cbuf_AddText("listen 1\n");
+    cbufAddText("listen 0\n");
+    cbufAddText("listen 1\n");
   }
 }
 
 function PrintSlistHeader() {
-  Con_Printf("Server          Map             Users\n");
-  Con_Printf("--------------- --------------- -----\n");
+  conPrintf("Server          Map             Users\n");
+  conPrintf("--------------- --------------- -----\n");
   slistLastShown = 0;
 }
 
@@ -715,7 +715,7 @@ function PrintSlist() {
   const count = net_state.hostCacheCount;
   for (let n = slistLastShown; n < count; n++) {
     if (hostcache[n].maxusers) {
-      Con_Printf(
+      conPrintf(
         "%-15.15s %-15.15s %2u/%2u\n",
         hostcache[n].name,
         hostcache[n].map,
@@ -723,7 +723,7 @@ function PrintSlist() {
         hostcache[n].maxusers,
       );
     } else {
-      Con_Printf(
+      conPrintf(
         "%-15.15s %-15.15s\n",
         hostcache[n].name,
         hostcache[n].map,
@@ -736,9 +736,9 @@ function PrintSlist() {
 
 function PrintSlistTrailer() {
   if (net_state.hostCacheCount) {
-    Con_Printf("== end list ==\n\n");
+    conPrintf("== end list ==\n\n");
   } else {
-    Con_Printf("No Quake servers found.\n\n");
+    conPrintf("No Quake servers found.\n\n");
   }
 }
 
@@ -748,7 +748,7 @@ export function NET_Slist_f(): void {
   }
 
   if (!net_state.slistSilent) {
-    Con_Printf("Looking for Quake servers...\n");
+    conPrintf("Looking for Quake servers...\n");
     PrintSlistHeader();
   }
 
@@ -856,7 +856,7 @@ function NET_WebSocketFallback(
 
     net_wt_unreachable = false;
     if (generation !== net_connectgeneration) return null; // given up
-    Con_Printf("WebTransport is unreachable, trying WebSocket...\n");
+    conPrintf("WebTransport is unreachable, trying WebSocket...\n");
     const wsUrl = _browser.ws !== null ?
       _browser.ws.toWebSocketURL(host) :
       host;
@@ -923,7 +923,7 @@ function _NET_Connect(
     (typeof host === "string" && /^rtc:/i.test(host) && host.length > 4);
   if (isRtcRoom === true) {
     if (_NET_DriverReady(net_rtcdriverlevel) === false) {
-      Con_Printf("NET_Connect: WebRTC not available for remote connection\n");
+      conPrintf("NET_Connect: WebRTC not available for remote connection\n");
       return null;
     }
 
@@ -941,7 +941,7 @@ function _NET_Connect(
       level < 0 || level >= net_state.net_numdrivers ||
       !net_drivers[level].initialized
     ) {
-      Con_Printf(
+      conPrintf(
         "NET_Connect: %s not available for remote connection\n",
         useWebSocket ? "WebSocket" : "WebTransport",
       );
@@ -962,7 +962,7 @@ function _NET_Connect(
     if (ret) return ret;
 
     // The driver failed to start connection
-    Con_Printf("NET_Connect: failed to connect to %s\n", host);
+    conPrintf("NET_Connect: failed to connect to %s\n", host);
     return null;
   }
 
@@ -1458,7 +1458,7 @@ export function NET_GetMessage(sock: qsocket_t | null): NetReceived {
   }
 
   if (sock.disconnected) {
-    Con_Printf("NET_GetMessage: disconnected socket\n");
+    conPrintf("NET_GetMessage: disconnected socket\n");
     return -1;
   }
 
@@ -1518,7 +1518,7 @@ export function NET_SendMessage(
   }
 
   if (sock.disconnected) {
-    Con_Printf("NET_SendMessage: disconnected socket\n");
+    conPrintf("NET_SendMessage: disconnected socket\n");
     return -1;
   }
 
@@ -1551,7 +1551,7 @@ export function NET_SendUnreliableMessage(
   }
 
   if (sock.disconnected) {
-    Con_Printf("NET_SendMessage: disconnected socket\n");
+    conPrintf("NET_SendMessage: disconnected socket\n");
     return -1;
   }
 
@@ -1697,12 +1697,12 @@ export function NET_SendToAll(data: SizeBufLike, blocktime: number): number {
  */
 function NET_Stats_f(): void {
   const c = net_counts;
-  Con_Printf("unreliable messages sent   = %i\n", c.unreliableMessagesSent);
-  Con_Printf("unreliable messages recv   = %i\n", c.unreliableMessagesReceived);
-  Con_Printf("reliable messages sent     = %i\n", c.messagesSent);
-  Con_Printf("reliable messages received = %i\n", c.messagesReceived);
-  Con_Printf("fake loss dropped sent     = %i\n", c.fakeDroppedSent);
-  Con_Printf("fake loss dropped recv     = %i\n", c.fakeDroppedReceived);
+  conPrintf("unreliable messages sent   = %i\n", c.unreliableMessagesSent);
+  conPrintf("unreliable messages recv   = %i\n", c.unreliableMessagesReceived);
+  conPrintf("reliable messages sent     = %i\n", c.messagesSent);
+  conPrintf("reliable messages received = %i\n", c.messagesReceived);
+  conPrintf("fake loss dropped sent     = %i\n", c.fakeDroppedSent);
+  conPrintf("fake loss dropped recv     = %i\n", c.fakeDroppedReceived);
 }
 
 export function NET_Init(): void {
@@ -1742,20 +1742,20 @@ export function NET_Init(): void {
   // Share the canonical net_message with common.ts (MSG_Read* functions)
   msg_state.net_message = net_message;
 
-  Cvar_RegisterVariable(net_messagetimeout);
-  Cvar_RegisterVariable(hostname);
-  Cvar_RegisterVariable(net_fakelag);
-  Cvar_RegisterVariable(net_fakejitter);
-  Cvar_RegisterVariable(net_fakeloss);
-  Cvar_RegisterVariable(net_fakeseed);
-  Cvar_RegisterVariable(showpackets);
-  Cvar_RegisterVariable(showdrop);
+  cvarRegisterVariable(net_messagetimeout);
+  cvarRegisterVariable(hostname);
+  cvarRegisterVariable(net_fakelag);
+  cvarRegisterVariable(net_fakejitter);
+  cvarRegisterVariable(net_fakeloss);
+  cvarRegisterVariable(net_fakeseed);
+  cvarRegisterVariable(showpackets);
+  cvarRegisterVariable(showdrop);
 
-  Cmd_AddCommand("slist", NET_Slist_f);
-  Cmd_AddCommand("listen", NET_Listen_f);
-  Cmd_AddCommand("maxplayers", MaxPlayers_f);
-  Cmd_AddCommand("port", NET_Port_f);
-  Cmd_AddCommand("net_stats", NET_Stats_f);
+  cmdAddCommand("slist", NET_Slist_f);
+  cmdAddCommand("listen", NET_Listen_f);
+  cmdAddCommand("maxplayers", MaxPlayers_f);
+  cmdAddCommand("port", NET_Port_f);
+  cmdAddCommand("net_stats", NET_Stats_f);
 
   // Set up the loopback driver (driver 0) for single-player
   net_wtdriverlevel = -1;
@@ -1815,7 +1815,7 @@ export function NET_Init(): void {
     }
   }
 
-  Con_Printf("NET_Init complete\n");
+  conPrintf("NET_Init complete\n");
 }
 
 export function NET_Shutdown(): void {
@@ -1846,13 +1846,13 @@ export function NET_Poll(): void {
 }
 
 NET_RegisterPort({
-  conPrintf: Con_Printf,
-  conDPrintf: Con_DPrintf,
+  conPrintf,
+  conDPrintf,
   newQSocket: NET_NewQSocket,
   freeQSocket: NET_FreeQSocket,
   quietConnect: NET_QuietConnect,
   lobbyVerifyError: NET_LobbyVerifyError,
   setTransportUnreachable: NET_SetTransportUnreachable,
   webSocketFallbackAvailable: NET_WebSocketFallbackAvailable,
-  cvarSet: Cvar_Set,
+  cvarSet,
 });

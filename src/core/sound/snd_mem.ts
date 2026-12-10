@@ -6,7 +6,7 @@
  * @module
  */
 
-import { Con_Printf } from "../console/console.ts";
+import { conPrintf } from "../console/console.ts";
 import { COM_LoadFile } from "../pak/pak.ts";
 import {
   loadas8bit,
@@ -68,7 +68,7 @@ export function GetWavinfo(name: string, wav: Uint8Array): wavinfo_t {
 
   const riff = FindChunk(wav, 0, "RIFF");
   if (riff < 0 || !HasTag(wav, riff + 8, "WAVE")) {
-    Con_Printf("Missing RIFF/WAVE chunks\n");
+    conPrintf("Missing RIFF/WAVE chunks\n");
     return info;
   }
 
@@ -76,12 +76,12 @@ export function GetWavinfo(name: string, wav: Uint8Array): wavinfo_t {
 
   const fmt = FindChunk(wav, chunks, "fmt ");
   if (fmt < 0) {
-    Con_Printf("Missing fmt chunk\n");
+    conPrintf("Missing fmt chunk\n");
     return info;
   }
 
   if (GetLittleShort(wav, fmt + 8) !== 1) {
-    Con_Printf("Microsoft PCM format only\n");
+    conPrintf("Microsoft PCM format only\n");
     return info;
   }
 
@@ -109,7 +109,7 @@ export function GetWavinfo(name: string, wav: Uint8Array): wavinfo_t {
 
   const data = FindChunk(wav, chunks, "data");
   if (data < 0) {
-    Con_Printf("Missing data chunk\n");
+    conPrintf("Missing data chunk\n");
     return info;
   }
 
@@ -119,7 +119,7 @@ export function GetWavinfo(name: string, wav: Uint8Array): wavinfo_t {
     // id, QuakeSpasm and Ironwail Sys_Error. Deviation: as FTEQW, print and
     // load the sound; like the loop start check below, it plays unlooped.
     if (samples < info.samples) {
-      Con_Printf("Sound %s has a bad loop length\n", name);
+      conPrintf("Sound %s has a bad loop length\n", name);
       info.loopstart = -1;
       info.samples = samples;
     }
@@ -129,7 +129,7 @@ export function GetWavinfo(name: string, wav: Uint8Array): wavinfo_t {
 
   // QuakeSpasm/Ironwail: a cue point at or past the end can't loop
   if (info.loopstart >= info.samples) {
-    Con_Printf("%s has loop start >= end\n", name);
+    conPrintf("%s has loop start >= end\n", name);
     info.loopstart = -1;
     info.samples = samples;
   }
@@ -256,7 +256,7 @@ async function DecodeSfx(s: sfx_t, file: Uint8Array): Promise<void> {
       await context.decodeAudioData(file.slice().buffer),
     );
   } catch {
-    Con_Printf("Couldn't load sound/%s\n", s.name);
+    conPrintf("Couldn't load sound/%s\n", s.name);
   } finally {
     decoding.delete(s);
   }
@@ -275,7 +275,7 @@ export function S_LoadSound(s: sfx_t): sfxcache_t | null {
   // Quakespasm-Spiked: then the name as it stands, from the game's root
   const file = COM_LoadFile(namebuffer) ?? COM_LoadFile(s.name);
   if (file === null) {
-    Con_Printf("Couldn't load %s\n", namebuffer);
+    conPrintf("Couldn't load %s\n", namebuffer);
     return null;
   }
 
@@ -290,13 +290,13 @@ export function S_LoadSound(s: sfx_t): sfxcache_t | null {
   const info = GetWavinfo(s.name, wav);
 
   if (info.channels !== 1 && info.channels !== 2) {
-    Con_Printf("%s is a stereo sample\n", s.name);
+    conPrintf("%s is a stereo sample\n", s.name);
     return null;
   }
 
   // QuakeSpasm/Ironwail S_LoadSound: refuse what the resampler can't read
   if (info.width !== 1 && info.width !== 2) {
-    Con_Printf("%s is not 8 or 16 bit\n", s.name);
+    conPrintf("%s is not 8 or 16 bit\n", s.name);
     return null;
   }
 
@@ -305,14 +305,14 @@ export function S_LoadSound(s: sfx_t): sfxcache_t | null {
   // MIN_WAV_RATE is refused too: resampling to SND_SPEED multiplies the
   // samples by SND_SPEED / rate, so a 1 Hz header would ask for gigabytes.
   if (info.rate < MIN_WAV_RATE) {
-    Con_Printf("%s has a bad sample rate\n", s.name);
+    conPrintf("%s has a bad sample rate\n", s.name);
     return null;
   }
 
   // <= 0: a negative cue point gives a negative loop end
   const frames = Math.floor(info.samples / info.channels);
   if (Math.floor(frames / (info.rate / SND_SPEED)) <= 0) {
-    Con_Printf("%s has zero samples\n", s.name);
+    conPrintf("%s has zero samples\n", s.name);
     return null;
   }
 

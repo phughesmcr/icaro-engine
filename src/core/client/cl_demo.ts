@@ -13,7 +13,7 @@ import {
   STAT_TOTALSECRETS,
 } from "../common/engine_defs.ts";
 import {
-  Con_Printf,
+  conPrintf,
   MSG_WriteByte,
   MSG_WriteLong,
   MSG_WriteShort,
@@ -24,10 +24,10 @@ import {
 } from "../common/common.ts";
 import { COM_DefaultExtension } from "../common/path.ts";
 import {
-  Cmd_Argc,
-  Cmd_Argv,
-  Cmd_ExecuteString,
-  src_command,
+  cmdArgc,
+  cmdArgv,
+  cmdExecuteString,
+  srcCommand,
 } from "../console/cmd.ts";
 import {
   PROTOCOL_ICARO,
@@ -58,7 +58,7 @@ import { COM_EnsureFile, COM_FindFile } from "../pak/pak.ts";
 import { UD_KeepDemo } from "../../platform/ports/userdata_port.ts";
 import { host_timing } from "../host/host_state.ts";
 import { cl_state } from "./cl_state.ts";
-import { cmd_state } from "../console/cmd_state.ts";
+import { cmdState } from "../console/cmd_state.ts";
 import { msg_state } from "../common/msg_state.ts";
 
 // DEMO CODE
@@ -303,7 +303,7 @@ export function CL_GetMessage(): number {
       msg_state.net_message.cursize === 1 &&
       msg_state.net_message.data[0] === svc_nop
     ) {
-      Con_Printf("<-- server to client keepalive\n");
+      conPrintf("<-- server to client keepalive\n");
     } else {
       break;
     }
@@ -331,7 +331,7 @@ export function CL_DemoFetchFile(filename: string): void {
   const id = ++demo_holdid;
   COM_EnsureFile(filename).catch(() => false).then((success) => {
     if (success !== true) {
-      Con_Printf("Couldn't fetch %s\n", filename);
+      conPrintf("Couldn't fetch %s\n", filename);
     }
     if (id !== demo_holdid) {
       return; // playback stopped or restarted meanwhile
@@ -351,12 +351,12 @@ export function CL_DemoFetchFile(filename: string): void {
 
 /** stop recording a demo */
 export function CL_Stop_f(): void {
-  if (cmd_state.cmd_source !== src_command) {
+  if (cmdState.cmdSource !== srcCommand) {
     return;
   }
 
   if (cls.demorecording === false) {
-    Con_Printf("Not recording a demo.\n");
+    conPrintf("Not recording a demo.\n");
     return;
   }
 
@@ -389,7 +389,7 @@ export function CL_Stop_f(): void {
   cls.demofile = null;
   cls.demorecording = false;
   cls.demowaiting = false;
-  Con_Printf("Completed demo\n");
+  conPrintf("Completed demo\n");
 }
 
 /** record <demoname> <map> [cd track] */
@@ -491,12 +491,12 @@ function CL_WriteConnectedState(): void {
 }
 
 export function CL_Record_f(): void {
-  if (cmd_state.cmd_source !== src_command) {
+  if (cmdState.cmdSource !== srcCommand) {
     return;
   }
 
   if (cls.demoplayback) {
-    Con_Printf("Can't record during demo playback\n");
+    conPrintf("Can't record during demo playback\n");
     return;
   }
 
@@ -504,40 +504,40 @@ export function CL_Record_f(): void {
     CL_Stop_f();
   }
 
-  const c = Cmd_Argc();
+  const c = cmdArgc();
   if (c !== 2 && c !== 3 && c !== 4) {
-    Con_Printf("record <demoname> [<map> [cd track]]\n");
+    conPrintf("record <demoname> [<map> [cd track]]\n");
     return;
   }
 
-  if (Cmd_Argv(1).indexOf("..") !== -1) {
-    Con_Printf("Relative pathnames are not allowed.\n");
+  if (cmdArgv(1).indexOf("..") !== -1) {
+    conPrintf("Relative pathnames are not allowed.\n");
     return;
   }
 
   const connected = c === 2 && cls.state === ca_connected;
   if (connected && cls.signon < 2) {
-    Con_Printf("Can't record - try again when connected\n");
+    conPrintf("Can't record - try again when connected\n");
     return;
   }
 
   // write the forced cd track number, or -1
   let track;
   if (c === 4) {
-    track = parseInt(Cmd_Argv(3));
-    Con_Printf("Forcing CD track to %i\n", track);
+    track = parseInt(cmdArgv(3));
+    conPrintf("Forcing CD track to %i\n", track);
   } else {
     track = -1;
   }
 
-  const name = COM_DefaultExtension(Cmd_Argv(1), ".dem");
+  const name = COM_DefaultExtension(cmdArgv(1), ".dem");
 
   // start the map up
   if (c > 2) {
-    Cmd_ExecuteString("map " + Cmd_Argv(2), src_command);
+    cmdExecuteString("map " + cmdArgv(2), srcCommand);
   }
 
-  Con_Printf("recording to %s.\n", name);
+  conPrintf("recording to %s.\n", name);
 
   // Create in-memory buffer for demo data
   DemoBuffer_Init(name);
@@ -560,12 +560,12 @@ export function CL_Record_f(): void {
 
 /** play [demoname] */
 export function CL_PlayDemo_f(): void {
-  if (cmd_state.cmd_source !== src_command) {
+  if (cmdState.cmdSource !== srcCommand) {
     return;
   }
 
-  if (Cmd_Argc() !== 2) {
-    Con_Printf("play <demoname> : plays a demo\n");
+  if (cmdArgc() !== 2) {
+    conPrintf("play <demoname> : plays a demo\n");
     return;
   }
 
@@ -573,14 +573,14 @@ export function CL_PlayDemo_f(): void {
   cl_state.CL_Disconnect();
 
   // open the demo file
-  let name = Cmd_Argv(1);
+  let name = cmdArgv(1);
   name = COM_DefaultExtension(name, ".dem");
 
-  Con_Printf("Playing demo from %s.\n", name);
+  conPrintf("Playing demo from %s.\n", name);
 
   const result = COM_FindFile(name);
   if (result === null) {
-    Con_Printf("ERROR: couldn't open %s.\n", name);
+    conPrintf("ERROR: couldn't open %s.\n", name);
     cls.demonum = -1;
     return;
   }
@@ -621,7 +621,7 @@ export function CL_PlayDemoFromData(data: ArrayBuffer): void {
     cls.forcetrack = -cls.forcetrack;
   }
 
-  Con_Printf("Playing demo (forcetrack %i)\n", cls.forcetrack);
+  conPrintf("Playing demo (forcetrack %i)\n", cls.forcetrack);
 }
 
 function CL_FinishTimeDemo() {
@@ -633,7 +633,7 @@ function CL_FinishTimeDemo() {
   if (time === 0) {
     time = 1;
   }
-  Con_Printf(
+  conPrintf(
     "%i frames %5.1f seconds %5.1f fps\n",
     frames,
     time,
@@ -643,12 +643,12 @@ function CL_FinishTimeDemo() {
 
 /** timedemo [demoname] */
 export function CL_TimeDemo_f(): void {
-  if (cmd_state.cmd_source !== src_command) {
+  if (cmdState.cmdSource !== srcCommand) {
     return;
   }
 
-  if (Cmd_Argc() !== 2) {
-    Con_Printf("timedemo <demoname> : gets demo speeds\n");
+  if (cmdArgc() !== 2) {
+    conPrintf("timedemo <demoname> : gets demo speeds\n");
     return;
   }
 

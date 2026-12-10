@@ -5,7 +5,7 @@
 import { URL_SAFE } from "../platform/trust.ts";
 import * as THREE from "three";
 import { Sys_FloatTime } from "../platform/sys.ts";
-import { Con_Printf } from "../core/common/common.ts";
+import { conPrintf } from "../core/common/common.ts";
 import {
   getXRRig,
   isXRActive,
@@ -49,7 +49,7 @@ import {
   vright,
   vup,
 } from "../core/draw/render.ts";
-import { Cvar_RegisterVariable, Cvar_SetValue } from "../core/console/cvar.ts";
+import { cvarRegisterVariable, cvarSetValue } from "../core/console/cvar.ts";
 import {
   AngleVectors,
   DotProduct,
@@ -1264,7 +1264,7 @@ function R_GetSpriteFrame(e: RenderEntity): mspriteframe_t {
   let frame = e.frame;
 
   if (frame >= psprite.numframes || frame < 0) {
-    Con_Printf("R_DrawSprite: no such frame " + frame + "\n");
+    conPrintf("R_DrawSprite: no such frame " + frame + "\n");
     frame = 0;
   }
 
@@ -1833,7 +1833,7 @@ export function R_RenderView(): void {
 
   if (r_speeds.value) {
     time2 = Sys_FloatTime();
-    Con_Printf(
+    conPrintf(
       (((time2 - time1!) * 1000) | 0) + " ms  " + r_state.c_brush_polys +
         " wpoly " +
         r_state.c_alias_polys + " epoly",
@@ -1931,7 +1931,7 @@ function _R_MirrorRemovePlayerMesh(mesh: THREE.Mesh | null | undefined): void {
 // Called at startup to initialize the renderer
 
 export function R_Init(): void {
-  Con_Printf("R_Init\n");
+  conPrintf("R_Init\n");
 
   // Initialize r_worldentity here (deferred from module scope to avoid circular dep crash)
   r_state.r_worldentity = new entity_t();
@@ -1939,18 +1939,18 @@ export function R_Init(): void {
   // johnfitz -- lerping; QS registers r_lerpmodels and r_lerpmove here too,
   // but CL_Init registers them: the client's relink reads them, and a host
   // with no renderer (headless) still runs it (docs/design/engine-interfaces.md 2.5)
-  Cvar_RegisterVariable(r_nolerp_list);
+  cvarRegisterVariable(r_nolerp_list);
   // QuakeSpasm and Ironwail register this in gl_rmisc.c R_Init
-  Cvar_RegisterVariable(gl_farclip);
-  Cvar_RegisterVariable(vid_quality);
-  Cvar_RegisterVariable(r_particlecap);
-  Cvar_RegisterVariable(r_particles); // QuakeSpasm registers it in R_InitParticles
-  Cvar_RegisterVariable(r_particledesc);
-  Cvar_RegisterVariable(gl_dlightcap);
-  Cvar_RegisterVariable(r_showtris); // Ironwail registers these in R_Init
-  Cvar_RegisterVariable(r_showbboxes);
-  Cvar_RegisterVariable(r_softemu); // Ironwail registers these in TexMgr_Init
-  Cvar_RegisterVariable(r_softemu_metric);
+  cvarRegisterVariable(gl_farclip);
+  cvarRegisterVariable(vid_quality);
+  cvarRegisterVariable(r_particlecap);
+  cvarRegisterVariable(r_particles); // QuakeSpasm registers it in R_InitParticles
+  cvarRegisterVariable(r_particledesc);
+  cvarRegisterVariable(gl_dlightcap);
+  cvarRegisterVariable(r_showtris); // Ironwail registers these in R_Init
+  cvarRegisterVariable(r_showbboxes);
+  cvarRegisterVariable(r_softemu); // Ironwail registers these in TexMgr_Init
+  cvarRegisterVariable(r_softemu_metric);
   VID_DynResInit(); // web-only: vid_dynres; Ironwail's r_scale
 
   // create the Three.js scene
@@ -1964,7 +1964,7 @@ export function R_Init(): void {
   R_InitParticles();
   R_SetParticleScene(r_state.scene);
 
-  Con_Printf("R_Init: Three.js renderer ready\n");
+  conPrintf("R_Init: Three.js renderer ready\n");
 }
 
 // R_NewMap
@@ -2154,11 +2154,11 @@ let _appliedQuality = -1;
 export function R_ApplyQualityPreset(preset: number): void {
   const row = VID_QUALITY_PRESETS[preset];
   if (row === undefined) return;
-  Cvar_SetValue("vid_dprcap", row[0]);
-  Cvar_SetValue("host_maxfps", row[1]);
-  Cvar_SetValue("gl_dlightcap", row[2]);
-  Cvar_SetValue("r_particlecap", row[3]);
-  Cvar_SetValue("gl_texture_anisotropy", row[4]);
+  cvarSetValue("vid_dprcap", row[0]);
+  cvarSetValue("host_maxfps", row[1]);
+  cvarSetValue("gl_dlightcap", row[2]);
+  cvarSetValue("r_particlecap", row[3]);
+  cvarSetValue("gl_texture_anisotropy", row[4]);
 }
 
 // Once a frame (Host_Frame calls it, so it also runs on the title screen): applies a changed vid_quality, and the live cvars it drives

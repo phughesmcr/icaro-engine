@@ -15,8 +15,9 @@ const { Host_EndGame, Host_Error, Host_Frame, host_maxfps } = await import(
 const { HostEndGame, HostError } = await import(
   "../../../src/core/host/host_error.ts"
 );
-const { Cbuf_AddText, Cbuf_Init, Cmd_AddCommand, Cmd_RemoveCommand } =
-  await import("../../../src/core/console/cmd.ts");
+const { cbufAddText, cbufInit, cmdAddCommand, cmdRemoveCommand } = await import(
+  "../../../src/core/console/cmd.ts"
+);
 const { Sys_Error, Sys_IsFatalError, SysError } = await import(
   "../../../src/platform/sys.ts"
 );
@@ -142,16 +143,16 @@ Deno.test("Host_EndGame formats its arguments, and only then", () => {
 });
 
 Deno.test("Host_Frame catches HostError and HostEndGame only", () => {
-  Cbuf_Init();
+  cbufInit();
   const savedMaxfps = host_maxfps.value;
   host_maxfps.value = 72;
   let thrown = null;
-  Cmd_AddCommand("hosterr_probe", () => {
+  cmdAddCommand("hosterr_probe", () => {
     if (thrown === "sys") Sys_Error("still fatal");
     throw thrown;
   });
   const run = () => {
-    Cbuf_AddText("hosterr_probe\n");
+    cbufAddText("hosterr_probe\n");
     Host_Frame(1);
   };
   try {
@@ -191,7 +192,7 @@ Deno.test("Host_Frame catches HostError and HostEndGame only", () => {
     assertEqual(escaped.message, "still fatal", "Sys_Error message");
   } finally {
     host_maxfps.value = savedMaxfps;
-    Cmd_RemoveCommand("hosterr_probe");
+    cmdRemoveCommand("hosterr_probe");
   }
 });
 

@@ -26,7 +26,7 @@
 //   only as .lmp (what the rerelease ships), not .png, .tga, .jpg or .pcx.
 
 import * as THREE from "three";
-import { Con_DPrintf, Con_Printf } from "../core/common/common.ts";
+import { conDPrintf, conPrintf } from "../core/common/common.ts";
 import { r_avertexnormals } from "./anorm_dots.ts";
 import { COM_FindFile } from "../core/pak/pak.ts";
 import { vid } from "../platform/vid_state.ts";
@@ -1137,7 +1137,7 @@ function Mod_LoadMD5Skins(
       slots[1] = slots[0];
     }
     if (f === 3) {
-      Con_Printf(
+      conPrintf(
         "Warning: progs/%s_%s_##: 3 skinframes found...\n",
         shader,
         String(s).padStart(2, "0"),
@@ -1169,7 +1169,7 @@ function MD5_LoadLMP(
   const width = view.getInt32(0, true);
   const height = view.getInt32(4, true);
   if (width <= 0 || height <= 0 || 8 + width * height > file.size) {
-    Con_Printf("Warning: %s is not a valid lmp\n", name);
+    conPrintf("Warning: %s is not a valid lmp\n", name);
     return null;
   }
 
@@ -1206,7 +1206,7 @@ export function Mod_LoadMD5MeshModel(
       animText,
     );
   } catch (e) {
-    Con_Printf("Warning: %s\n", (e as Error).message);
+    conPrintf("Warning: %s\n", (e as Error).message);
     return null;
   }
 
@@ -1230,8 +1230,8 @@ export function Mod_LoadMD5MeshModel(
   Mod_LoadMD5Skins(mod, hdr, md5.shader);
   if (md5.maxinfluences > MD5_MAXINFLUENCES) {
     // Ironwail's Con_DWarning (MD5_BakeInfluences); the port has no
-    // Con_DWarning, so Con_DPrintf with its prefix
-    Con_DPrintf(
+    // Con_DWarning, so conDPrintf with its prefix
+    conDPrintf(
       "\x02Warning: %s uses up to %d influences per vertex\n",
       mod.name,
       md5.maxinfluences,

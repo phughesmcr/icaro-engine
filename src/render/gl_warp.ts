@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { Sys_Error } from "../platform/sys.ts";
 import { gl_subdivide_size, glpoly_t, VERTEXSIZE } from "./glquake.ts";
-import { Con_DPrintf, Con_Printf } from "../core/common/common.ts";
+import { conDPrintf, conPrintf } from "../core/common/common.ts";
 import type { model_t, msurface_t } from "../core/model/mod_types.ts";
 
 // <float.h> FLT_MAX: the largest finite 32-bit float
@@ -275,7 +275,7 @@ export function R_InitSky(
 
   if (!quake64 && (width !== 256 || height !== 128)) {
     const name = mt.name !== undefined ? mt.name : "";
-    Con_Printf(
+    conPrintf(
       "Sky texture " + name + " is " + width + " x " + height +
         ", expected 256 x 128\n",
     );
@@ -286,7 +286,7 @@ export function R_InitSky(
 
   if (quake64 && (width !== 32 || height !== 64)) {
     const name = mt.name !== undefined ? mt.name : "";
-    Con_DPrintf(
+    conDPrintf(
       "Q64 sky texture " + name + " is " + width + " x " + height +
         ", expected 32 x 64\n",
     );

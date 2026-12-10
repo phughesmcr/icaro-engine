@@ -4,8 +4,8 @@ import {
   withFakeGlobals,
 } from "../../../support/fake_input_dom.js";
 import { menu_state } from "../../../../src/games/shared/menu/menu_state.ts";
-import { cmd_state } from "../../../../src/core/console/cmd_state.ts";
-import { cvar_state } from "../../../../src/core/console/cvar_state.ts";
+import { cmdState } from "../../../../src/core/console/cmd_state.ts";
+import { cvarState } from "../../../../src/core/console/cvar_state.ts";
 import { tl_state } from "../../../../src/platform/browser/touch/touch_layout.ts";
 import { keyState } from "../../../../src/core/keys/key_state.ts"; // Touch HUD layout profiles (touch_layout.ts), the touch controls placing
 // buttons from them (touch.ts), and the layout editor (touch_editor.ts)
@@ -184,15 +184,15 @@ function byId(id, root = body) {
 
 const executed = [];
 function registerTestCommands() {
-  if (cmd.Cmd_Exists("+tl")) return;
-  cmd.Cbuf_Init();
-  cmd.Cmd_AddCommand("+tl", () => executed.push("+tl " + cmd.Cmd_Argv(1)));
-  cmd.Cmd_AddCommand("-tl", () => executed.push("-tl " + cmd.Cmd_Argv(1)));
-  cmd.Cmd_AddCommand("tlsay", () => executed.push("tlsay"));
+  if (cmd.cmdExists("+tl")) return;
+  cmd.cbufInit();
+  cmd.cmdAddCommand("+tl", () => executed.push("+tl " + cmd.cmdArgv(1)));
+  cmd.cmdAddCommand("-tl", () => executed.push("-tl " + cmd.cmdArgv(1)));
+  cmd.cmdAddCommand("tlsay", () => executed.push("tlsay"));
 }
 
 function run() {
-  cmd.Cbuf_Execute();
+  cmd.cbufExecute();
   const out = executed.slice();
   executed.length = 0;
   return out;
@@ -228,7 +228,7 @@ function pointer(type, x, y, target) {
 }
 
 function setup() {
-  if (cvar.Cvar_FindVar("touch_size") === null) touch.Touch_RegisterCvars();
+  if (cvar.cvarFindVar("touch_size") === null) touch.Touch_RegisterCvars();
   registerTestCommands();
   run();
   touch.Touch_Init(body);
@@ -402,10 +402,10 @@ Deno.test("touch_layout switches profiles", () => {
   })));
   try {
     registerTestCommands();
-    if (!cmd.Cmd_Exists("touch_layout")) editor.TE_Init();
-    cmd.Cmd_ExecuteString("touch_layout Two Thumbs");
+    if (!cmd.cmdExists("touch_layout")) editor.TE_Init();
+    cmd.cmdExecuteString("touch_layout Two Thumbs");
     assertEqual(tl.TL_Store().active, "Two Thumbs", "switched");
-    cmd.Cmd_ExecuteString("touch_layout nope");
+    cmd.cmdExecuteString("touch_layout nope");
     assertEqual(tl.TL_Store().active, "Two Thumbs", "unknown name ignored");
   } finally {
     tl.TL_SetStore(tl.TL_Parse(null));
@@ -419,18 +419,18 @@ Deno.test("Touch Controls menu: Enter on Edit Layout opens the editor, the arrow
   if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };
   const savedCvars = [];
   try {
-    cmd.Cbuf_Init();
-    cmd.Cmd_Init();
+    cmd.cbufInit();
+    cmd.cmdInit();
     keys.keyInit();
     menu.M_Init();
-    if (cvar.Cvar_FindVar("touch_size") === null) touch.Touch_RegisterCvars();
+    if (cvar.cvarFindVar("touch_size") === null) touch.Touch_RegisterCvars();
     // Stands in for TE_Init's command, so the test sees what the row runs
     let opened = 0;
-    cmd.Cmd_AddCommand("touch_editlayout", () => {});
-    cmd_state.cmd_functions.get("touch_editlayout").fn = () => opened++;
+    cmd.cmdAddCommand("touch_editlayout", () => {});
+    cmdState.cmdFunctions.get("touch_editlayout").fn = () => opened++;
 
     // Options row 14 opens Touch Controls
-    cmd.Cmd_ExecuteString("menu_options");
+    cmd.cmdExecuteString("menu_options");
     for (let i = 0; i < 64 && menu.M_AgentState().cursor !== 14; i++) {
       menu.M_Keydown(keys.K_DOWNARROW);
     }
@@ -439,13 +439,13 @@ Deno.test("Touch Controls menu: Enter on Edit Layout opens the editor, the arrow
 
     // Find the row by what Enter does (other rows may come and go). Enter
     // steps the cvars of the rows it passes, put back in finally
-    for (const v of cvar_state.cvar_vars.values()) {
+    for (const v of cvarState.cvarVars.values()) {
       savedCvars.push([v.name, v.string]);
     }
     let row = -1;
     for (let i = 0; i < 64 && row < 0; i++) {
       menu.M_Keydown(keys.K_ENTER);
-      cmd.Cbuf_Execute();
+      cmd.cbufExecute();
       if (opened > 0) row = menu.M_AgentState().cursor;
       else menu.M_Keydown(keys.K_DOWNARROW);
     }
@@ -453,15 +453,15 @@ Deno.test("Touch Controls menu: Enter on Edit Layout opens the editor, the arrow
     assertEqual(menu_state.m_state, menu.m_touch, "still in Touch Controls");
     menu.M_Keydown(keys.K_LEFTARROW);
     menu.M_Keydown(keys.K_RIGHTARROW);
-    cmd.Cbuf_Execute();
+    cmd.cbufExecute();
     assertEqual(opened, 1, "arrows don't open it");
     assertEqual(menu.M_AgentState().cursor, row, "arrows don't move the row");
     menu.M_Keydown(keys.K_ENTER);
-    cmd.Cbuf_Execute();
+    cmd.cbufExecute();
     assertEqual(opened, 2, "Enter opens it again");
   } finally {
     for (const [name, value] of savedCvars) {
-      if (cvar.Cvar_VariableString(name) !== value) cvar.Cvar_Set(name, value);
+      if (cvar.cvarVariableString(name) !== value) cvar.cvarSet(name, value);
     }
     keyState.keyDest = keys.key_game;
     if (!hadWindow) delete globalThis.window;
@@ -516,7 +516,7 @@ Deno.test("layout editor: a mirrored layout drags the other way", () => {
     tl.TL_SetStore(tl.TL_Parse(null));
     const old = touch.touch_lefthanded.string;
     try {
-      cvar.Cvar_Set("touch_lefthanded", "1");
+      cvar.cvarSet("touch_lefthanded", "1");
       tl.TL_AddCustom("X", "tlsay");
       editor.TE_Open();
       const layer = byId("touch-layout-editor");
@@ -528,7 +528,7 @@ Deno.test("layout editor: a mirrored layout drags the other way", () => {
       assertEqual(tl.TL_Active().custom[0].cx, start - 20, "dragged left");
     } finally {
       editor.TE_Close();
-      cvar.Cvar_Set("touch_lefthanded", old);
+      cvar.cvarSet("touch_lefthanded", old);
       tl.TL_SetStore(tl.TL_Parse(null));
       touch.Touch_Relayout();
     }
@@ -641,8 +641,8 @@ Deno.test("default buttons overlap neither each other nor the HUD, on phones and
   withFakeDom(() => {
     setup();
     tl.TL_SetStore(tl.TL_Parse(null));
-    if (cvar.Cvar_FindVar("hudstyle") === null) {
-      cvar.Cvar_RegisterVariable(sbar_common.scr_hudstyle);
+    if (cvar.cvarFindVar("hudstyle") === null) {
+      cvar.cvarRegisterVariable(sbar_common.scr_hudstyle);
     }
     const restoreCl = TC_Set(cl, {
       intermission: 0,
@@ -675,9 +675,9 @@ Deno.test("default buttons overlap neither each other nor the HUD, on phones and
                   `${sbarscale} inset ${inset.side}/${inset.bottom}` +
                   (mirror === "1" ? " mirrored" : "");
                 hudScreen(vw, vh);
-                cvar.Cvar_Set("hudstyle", style);
+                cvar.cvarSet("hudstyle", style);
                 sbar_common.scr_sbarscale.value = sbarscale;
-                cvar.Cvar_Set("touch_lefthanded", mirror);
+                cvar.cvarSet("touch_lefthanded", mirror);
                 touch.Touch_Frame();
                 const side = mirror === "1" ? "left" : "right";
                 const hud = [];
@@ -725,8 +725,8 @@ Deno.test("default buttons overlap neither each other nor the HUD, on phones and
       }
     } finally {
       delete globalThis.getComputedStyle;
-      cvar.Cvar_Set("hudstyle", oldStyle);
-      cvar.Cvar_Set("touch_lefthanded", oldMirror);
+      cvar.cvarSet("hudstyle", oldStyle);
+      cvar.cvarSet("touch_lefthanded", oldMirror);
       sbar_common.scr_sbarscale.value = oldScale;
       sbar_state.sb_lines = oldLines;
       restoreCl();

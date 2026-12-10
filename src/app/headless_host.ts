@@ -85,7 +85,7 @@ import type { SW_Mount } from "./server_worker_protocol.ts";
 import { Host_Frame, Host_Init } from "../core/host/host.ts";
 import { CL_Host_Register } from "../core/client/cl_host.ts";
 import type { GameChoice } from "../core/game/game_module.ts";
-import { Cbuf_AddText } from "../core/console/cmd.ts";
+import { cbufAddText } from "../core/console/cmd.ts";
 import { Mod_SetLoadClientAssets } from "../core/model/mod_shared.ts";
 import { ca_connected, cls, SIGNONS } from "../core/client/client.ts";
 import { NET_SetBrowserTransports } from "../core/net/net_main.ts";
@@ -600,7 +600,7 @@ export async function headless_map(
   if (/["\s;]/.test(name) === true) {
     throw new Error("headless_map: bad map name " + JSON.stringify(name));
   }
-  Cbuf_AddText("map " + name + "\n");
+  cbufAddText("map " + name + "\n");
   for (let frames = 0; frames < max_frames; frames++) {
     headless_frame(dt);
     await _nextTask();
@@ -651,7 +651,7 @@ export async function headless_connect(
   if (WS_IsWebSocketURL(url) === false || /["\s;]/.test(url) === true) {
     throw new Error("headless_connect: bad address " + JSON.stringify(url));
   }
-  Cbuf_AddText('connect "' + url + '"\n');
+  cbufAddText('connect "' + url + '"\n');
   // Runs the command, whose CL_Disconnect leaves any level already running
   headless_frame();
   const signed_on = await headless_run(

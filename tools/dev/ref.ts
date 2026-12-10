@@ -145,7 +145,9 @@ function cvarsAndCommands(
     }
   }
   const command = new RegExp(
-    String.raw`\bCmd_AddCommand\w*\s*\(\s*"${escapeRegExp(name)}"\s*,`,
+    String.raw`\b(?:Cmd_AddCommand|cmdAddCommand)\w*\s*\(\s*"${
+      escapeRegExp(name)
+    }"\s*,`,
     "g",
   );
   for (const match of code.matchAll(command)) {
@@ -204,7 +206,7 @@ export function findInTs(
     .raw`(?:\b(?<variable>\w+)(?:\s*:\s*[\w.]+)?\s*=\s*)?`;
   const constructed = new RegExp(
     target +
-      String.raw`\bnew\s+cvar_t\(\s*"(?<cvar>[^"\n]*)"` +
+      String.raw`\bnew\s+Cvar\(\s*"(?<cvar>[^"\n]*)"` +
       String.raw`(?:\s*,\s*(?<value>${STRING}|[^,()"]+))?`,
     "g",
   );

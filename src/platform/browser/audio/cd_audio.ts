@@ -21,12 +21,12 @@ import type { CvarDesc } from "../../vid_state.ts";
 import { BGM_CreateTrackerPlayer, type MusicPlayer } from "./bgm_tracker.ts";
 
 // The port is filled in as the core modules load, so each call reads it
-const Con_Printf = (fmt: string, ...args: unknown[]) =>
+const conPrintf = (fmt: string, ...args: unknown[]) =>
   audio_port.conPrintf(fmt, ...args);
-const Con_DPrintf = (fmt: string, ...args: unknown[]) =>
+const conDPrintf = (fmt: string, ...args: unknown[]) =>
   audio_port.conDPrintf(fmt, ...args);
-const Cmd_Argc = () => audio_port.cmdArgc();
-const Cmd_Argv = (i: number) => audio_port.cmdArgv(i);
+const cmdArgc = () => audio_port.cmdArgc();
+const cmdArgv = (i: number) => audio_port.cmdArgv(i);
 
 /** bgmusic.c: whether CD tracks play from music files */
 export const bgm_extmusic: CvarDesc = {
@@ -422,9 +422,9 @@ function CDAudio_StartElement(out: MusicOutput): void {
 
     if (e.name === "NotAllowedError") {
       gestureRetry = true;
-      Con_DPrintf("CDAudio: music waits for a click or key press\n");
+      conDPrintf("CDAudio: music waits for a click or key press\n");
     } else {
-      Con_DPrintf("CDAudio_Play: playback failed: %s\n", e.message);
+      conDPrintf("CDAudio_Play: playback failed: %s\n", e.message);
     }
   });
 }
@@ -494,7 +494,7 @@ function CDAudio_OpenOutput(): MusicOutput {
       source.connect(output.gain);
       output.source = source;
     } catch {
-      Con_DPrintf("CDAudio: Web Audio routing failed, using direct playback\n");
+      conDPrintf("CDAudio: Web Audio routing failed, using direct playback\n");
     }
   }
 
@@ -533,12 +533,12 @@ function CDAudio_PlayURL(
 
   if (index >= urls.length) {
     if (playName !== "") {
-      Con_Printf("Couldn't handle music file %s\n", playName);
+      conPrintf("Couldn't handle music file %s\n", playName);
     } else {
       // Ironwail prints this with Con_Printf. Most players of the web build
       // have no music files, so keep it to developer mode, as WinQuake is
       // quiet about a missing CD.
-      Con_DPrintf("Couldn't find a cdrip for track %d\n", playTrack);
+      conDPrintf("Couldn't find a cdrip for track %d\n", playTrack);
     }
     playing = false;
     wasPlaying = false; // nothing for CDAudio_Resume to restart
@@ -642,7 +642,7 @@ async function CDAudio_PlayBytes(
     if (attempt !== playAttempt) {
       return;
     }
-    Con_DPrintf("CDAudio: %s failed: %s\n", url, String(e));
+    conDPrintf("CDAudio: %s failed: %s\n", url, String(e));
     next(false); // a network error may be transient
     return;
   }
@@ -658,12 +658,12 @@ async function CDAudio_PlayBytes(
   if (ext === "umx") {
     const music = audio_port.umxFindMusic(bytes);
     if (music === null) {
-      Con_DPrintf("%s: unrecognized umx\n", url);
+      conDPrintf("%s: unrecognized umx\n", url);
       next(true);
       return;
     }
 
-    Con_DPrintf(
+    conDPrintf(
       "%s: %s data @ 0x%s, %d bytes\n",
       url,
       music.type.toUpperCase(),
@@ -686,7 +686,7 @@ async function CDAudio_PlayBytes(
 
   const ctx = audio_port.getAudioContext();
   if (ctx === null || out.gain === null) {
-    Con_DPrintf("CDAudio: tracker music needs Web Audio\n");
+    conDPrintf("CDAudio: tracker music needs Web Audio\n");
     next(false);
     return;
   }
@@ -706,7 +706,7 @@ async function CDAudio_PlayBytes(
       () => {
         // bgmusic.c BGM_UpdateStream: a read error stops the music
         if (attempt === playAttempt) {
-          Con_Printf("Stream read error, stopping.\n");
+          conPrintf("Stream read error, stopping.\n");
           BGM_Stop();
         }
       },
@@ -715,7 +715,7 @@ async function CDAudio_PlayBytes(
     if (attempt !== playAttempt) {
       return;
     }
-    Con_Printf("Couldn't load the tracker music decoder: %s\n", String(e));
+    conPrintf("Couldn't load the tracker music decoder: %s\n", String(e));
     next(false);
     return;
   }
@@ -726,7 +726,7 @@ async function CDAudio_PlayBytes(
   }
 
   if (tracker === null) {
-    Con_DPrintf("%s: libopenmpt couldn't open it\n", url);
+    conDPrintf("%s: libopenmpt couldn't open it\n", url);
     next(true);
     return;
   }
@@ -788,13 +788,13 @@ export function CDAudio_Play(track: number, looping: boolean): void {
   }
 
   if (track < 1) {
-    Con_DPrintf("CDAudio_Play: Bad track number %d.\n", track);
+    conDPrintf("CDAudio_Play: Bad track number %d.\n", track);
     return;
   }
 
   const urls = getTrackURLs !== null ? getTrackURLs(track) : [];
   if (urls.length === 0) {
-    Con_DPrintf("CDAudio_Play: no URL for track %d\n", track);
+    conDPrintf("CDAudio_Play: no URL for track %d\n", track);
     return;
   }
 
@@ -873,18 +873,18 @@ export function BGM_Play(filename: string): void {
   }
 
   if (filename === "") {
-    Con_DPrintf("null music file name\n");
+    conDPrintf("null music file name\n");
     return;
   }
 
   const urls = CDAudio_MusicURLs(filename, CDAudio_GameDirs());
   if (urls === null) {
-    Con_Printf("Unhandled extension for %s\n", filename);
+    conPrintf("Unhandled extension for %s\n", filename);
     return;
   }
 
   if (urls.length === 0) {
-    Con_Printf("Couldn't handle music file %s\n", filename);
+    conPrintf("Couldn't handle music file %s\n", filename);
     return;
   }
 
@@ -894,10 +894,10 @@ export function BGM_Play(filename: string): void {
 }
 
 function BGM_Play_f(): void {
-  if (Cmd_Argc() === 2) {
-    BGM_Play(Cmd_Argv(1));
+  if (cmdArgc() === 2) {
+    BGM_Play(cmdArgv(1));
   } else {
-    Con_Printf("music <musicfile>\n");
+    conPrintf("music <musicfile>\n");
   }
 }
 
@@ -908,8 +908,8 @@ function BGM_Resume_f(): void {
 }
 
 function BGM_Loop_f(): void {
-  if (Cmd_Argc() === 2) {
-    const arg = Cmd_Argv(1).toLowerCase(); // q_strcasecmp
+  if (cmdArgc() === 2) {
+    const arg = cmdArgv(1).toLowerCase(); // q_strcasecmp
     if (arg === "0" || arg === "off") {
       bgmloop = false;
     } else if (arg === "1" || arg === "on") {
@@ -928,17 +928,17 @@ function BGM_Loop_f(): void {
   }
 
   if (bgmloop) {
-    Con_Printf("Music will be looped\n");
+    conPrintf("Music will be looped\n");
   } else {
-    Con_Printf("Music will not be looped\n");
+    conPrintf("Music will not be looped\n");
   }
 }
 
 function BGM_Jump_f(): void {
-  if (Cmd_Argc() !== 2) {
-    Con_Printf("music_jump <ordernum>\n");
+  if (cmdArgc() !== 2) {
+    conPrintf("music_jump <ordernum>\n");
   } else if (player !== null) {
-    player.jump(parseInt(Cmd_Argv(1)) || 0);
+    player.jump(parseInt(cmdArgv(1)) || 0);
   }
 }
 

@@ -124,16 +124,16 @@ netMain.NET_SetBrowserTransports({
   },
 });
 quietly(() => {
-  cmd.Cbuf_Init();
-  cmd.Cmd_Init();
+  cmd.cbufInit();
+  cmd.cmdInit();
   netMain.NET_Init();
 });
 
 function setFake(lag, jitter, loss, seed = 7) {
-  cvar.Cvar_SetValue("net_fakelag", lag);
-  cvar.Cvar_SetValue("net_fakejitter", jitter);
-  cvar.Cvar_SetValue("net_fakeloss", loss);
-  cvar.Cvar_SetValue("net_fakeseed", seed);
+  cvar.cvarSetValue("net_fakelag", lag);
+  cvar.cvarSetValue("net_fakejitter", jitter);
+  cvar.cvarSetValue("net_fakeloss", loss);
+  cvar.cvarSetValue("net_fakeseed", seed);
 }
 
 /** Runs fn with a fresh remote connection, then closes it and resets */
@@ -486,9 +486,7 @@ Deno.test("net_stats counts a remote connection's messages and fake drops", () =
     fakeDroppedReceived: 1,
   }, "counts");
 
-  const text = quietly(() =>
-    cmd.Cmd_ExecuteString("net_stats", cmd.src_command)
-  );
+  const text = quietly(() => cmd.cmdExecuteString("net_stats", cmd.srcCommand));
   const c = net.net_counts;
   for (
     const [label, value] of [
@@ -504,20 +502,20 @@ Deno.test("net_stats counts a remote connection's messages and fake drops", () =
 
 Deno.test("no link or remote server can set the fake network cvars", () => {
   for (const name of FAKE_CVARS) {
-    const v = cvar.Cvar_FindVar(name);
+    const v = cvar.cvarFindVar(name);
     const value = v.string;
     assertEqual(v.flags & (URL_SAFE | SERVER_OK), 0, name + ": flags");
     assertEqual(v.archive, false, name + ": not saved");
-    assertEqual(cmd.Cmd_ServerMayRun(name), false, name + ": stuffcmd");
+    assertEqual(cmd.cmdServerMayRun(name), false, name + ": stuffcmd");
     assertJson(URLCfg_Parse("?cfg." + name + "=50").cvars, [], name + ": URL");
 
     quietly(() => {
-      cvar.Cvar_SetTransient(name, "50");
-      cvar.Cvar_SetFromServer(name, "50");
-      cmd.Cbuf_AddServerText(
+      cvar.cvarSetTransient(name, "50");
+      cvar.cvarSetFromServer(name, "50");
+      cmd.cbufAddServerText(
         `${name} 50\nset ${name} 50\ninc ${name} 50\ntoggle ${name}\n`,
       );
-      cmd.Cbuf_Execute();
+      cmd.cbufExecute();
     });
     assertEqual(v.string, value, name + ": unchanged");
   }

@@ -10,13 +10,13 @@
  */
 
 import { Q_atof } from "../common/parse.ts";
-import type { cmd_add_command_t } from "./cmd_state.ts";
-import type { cvar_t, CvarSource } from "./cvar_registry.ts";
+import type { CmdAddCommand } from "./cmd_state.ts";
+import type { Cvar, CvarSource } from "./cvar_registry.ts";
 
 /** Operations provided by `CvarRegistry` so `cvar_cmds.ts` stays cycle-free and instance-scoped. */
 export interface CvarCommandOps {
   /** Looks up a registered cvar by exact name, or returns null. */
-  findVar(name: string): cvar_t | null;
+  findVar(name: string): Cvar | null;
   /** Returns a cvar's numeric value, or 0 if unregistered. */
   variableValue(name: string): number;
   /** Sets a cvar's string value with an optional recorded source label. */
@@ -24,11 +24,11 @@ export interface CvarCommandOps {
   /** Formats and sets a cvar's numeric value with an optional recorded source label. */
   setValue(name: string, value: number, source?: CvarSource): void;
   /** Creates a user-defined cvar if missing, or returns null if `name` is a command. */
-  create(name: string, value: string): cvar_t | null;
+  create(name: string, value: string): Cvar | null;
   /** Resets a cvar to its registered default value with an optional recorded source label. */
   reset(name: string, source?: CvarSource): void;
   /** Returns all registered cvars sorted lexicographically by name. */
-  sortedList(): cvar_t[];
+  sortedList(): Cvar[];
   /** Returns the number of tokens on the active command line. */
   argc(): number;
   /** Returns token `arg` from the active command line, or `""` when out of range. */
@@ -45,8 +45,9 @@ const CVAR_FLOAT_PREFIX = /^\s*[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?/;
  * Returns true if `value` matches `variable` (Ironwail `cvar.c` `Cvar_HasValue`).
  * Numeric strings compare as float32 against `variable.value`; non-numeric
  * strings (including `inf`, `nan`, and hex) compare against `variable.string`.
+ * @see Ironwail Quake/cvar.c Cvar_HasValue
  */
-export function Cvar_HasValue(variable: cvar_t, value: string): boolean {
+export function cvarHasValue(variable: Cvar, value: string): boolean {
   const m = CVAR_FLOAT_PREFIX.exec(value);
   if (m !== null) {
     return Math.fround(parseFloat(m[0])) === Math.fround(variable.value);
@@ -56,10 +57,11 @@ export function Cvar_HasValue(variable: cvar_t, value: string): boolean {
 
 /**
  * Handles the `set` and `seta` commands (Quakespasm-Spiked `cvar.c`
- * `Cvar_Set_f`). Creates the cvar if missing and archives it for `seta`;
+ * `cvarSetF`). Creates the cvar if missing and archives it for `seta`;
  * accepts name and value only (`setfl` flags are not ported).
+ * @see Quakespasm-Spiked Quake/cvar.c Cvar_Set_f
  */
-function Cvar_Set_f(ops: CvarCommandOps): void {
+function cvarSetF(ops: CvarCommandOps): void {
   // q2: set name value flags
   // dp: set name value description
   // fte: set name some freeform value with spaces or whatever //description
@@ -89,8 +91,11 @@ function Cvar_Set_f(ops: CvarCommandOps): void {
   ops.set(cvar.name, varvalue, ops.textSource());
 }
 
-/** Lists registered cvars and their values, optionally filtered by prefix (`cvarlist`, QuakeSpasm `cvar.c`). */
-function Cvar_List_f(ops: CvarCommandOps): void {
+/**
+ * Lists registered cvars and their values, optionally filtered by prefix (`cvarlist`, QuakeSpasm `cvar.c`).
+ * @see QuakeSpasm Quake/cvar.c Cvar_List_f
+ */
+function cvarListF(ops: CvarCommandOps): void {
   const partial = ops.argc() > 1 ? ops.argv(1) : null;
 
   let count = 0;
@@ -108,8 +113,11 @@ function Cvar_List_f(ops: CvarCommandOps): void {
   ops.printf(`${count} cvars${suffix}\n`);
 }
 
-/** Increments a cvar by 1 or a specified amount (`inc`, QuakeSpasm `cvar.c`). */
-function Cvar_Inc_f(ops: CvarCommandOps): void {
+/**
+ * Increments a cvar by 1 or a specified amount (`inc`, QuakeSpasm `cvar.c`).
+ * @see QuakeSpasm Quake/cvar.c Cvar_Inc_f
+ */
+function cvarIncF(ops: CvarCommandOps): void {
   const argc = ops.argc();
   if (argc === 2) {
     const name = ops.argv(1);
@@ -126,8 +134,11 @@ function Cvar_Inc_f(ops: CvarCommandOps): void {
   }
 }
 
-/** Toggles a boolean cvar between `"0"` and `"1"` (`toggle`, QuakeSpasm `cvar.c`). */
-function Cvar_Toggle_f(ops: CvarCommandOps): void {
+/**
+ * Toggles a boolean cvar between `"0"` and `"1"` (`toggle`, QuakeSpasm `cvar.c`).
+ * @see QuakeSpasm Quake/cvar.c Cvar_Toggle_f
+ */
+function cvarToggleF(ops: CvarCommandOps): void {
   if (ops.argc() !== 2) {
     ops.printf("toggle <cvar> : toggle cvar\n");
     return;
@@ -136,8 +147,11 @@ function Cvar_Toggle_f(ops: CvarCommandOps): void {
   ops.set(name, ops.variableValue(name) !== 0 ? "0" : "1", ops.textSource());
 }
 
-/** Cycles a cvar forward (`cycle`) or backward (`cycleback`) through a list of values (QuakeSpasm / Ironwail `cvar.c`). */
-function Cvar_Cycle_f(ops: CvarCommandOps): void {
+/**
+ * Cycles a cvar forward (`cycle`) or backward (`cycleback`) through a list of values (QuakeSpasm / Ironwail `cvar.c`).
+ * @see QuakeSpasm Quake/cvar.c Cvar_Cycle_f
+ */
+function cvarCycleF(ops: CvarCommandOps): void {
   const argc = ops.argc();
   if (argc < 3) {
     ops.printf(
@@ -161,7 +175,7 @@ function Cvar_Cycle_f(ops: CvarCommandOps): void {
   let i: number;
   if (ops.argv(0).toLowerCase() === "cycle") { // forward
     for (i = 2; i < argc; i++) {
-      if (Cvar_HasValue(cvar, ops.argv(i))) {
+      if (cvarHasValue(cvar, ops.argv(i))) {
         break;
       }
     }
@@ -170,7 +184,7 @@ function Cvar_Cycle_f(ops: CvarCommandOps): void {
     }
   } else { // backward
     for (i = argc - 1; i >= 2; i--) {
-      if (Cvar_HasValue(cvar, ops.argv(i))) {
+      if (cvarHasValue(cvar, ops.argv(i))) {
         break;
       }
     }
@@ -182,8 +196,11 @@ function Cvar_Cycle_f(ops: CvarCommandOps): void {
   ops.set(cvar.name, ops.argv(i), ops.textSource());
 }
 
-/** Resets a single cvar to its default value (`reset`, QuakeSpasm `cvar.c`). */
-function Cvar_Reset_f(ops: CvarCommandOps): void {
+/**
+ * Resets a single cvar to its default value (`reset`, QuakeSpasm `cvar.c`).
+ * @see QuakeSpasm Quake/cvar.c Cvar_Reset_f
+ */
+function cvarResetF(ops: CvarCommandOps): void {
   if (ops.argc() !== 2) {
     ops.printf("reset <cvar> : reset cvar to default\n");
     return;
@@ -192,16 +209,22 @@ function Cvar_Reset_f(ops: CvarCommandOps): void {
   ops.reset(name, ops.textSource());
 }
 
-/** Resets every registered cvar to its default value (`resetall`, QuakeSpasm `cvar.c`). */
-function Cvar_ResetAll_f(ops: CvarCommandOps): void {
+/**
+ * Resets every registered cvar to its default value (`resetall`, QuakeSpasm `cvar.c`).
+ * @see QuakeSpasm Quake/cvar.c Cvar_ResetAll_f
+ */
+function cvarResetAllF(ops: CvarCommandOps): void {
   const source = ops.textSource();
   for (const cvar of ops.sortedList()) {
     ops.reset(cvar.name, source);
   }
 }
 
-/** Resets all archived cvars saved by `config.cfg` (`resetcfg`, QuakeSpasm `cvar.c`). */
-function Cvar_ResetCfg_f(ops: CvarCommandOps): void {
+/**
+ * Resets all archived cvars saved by `config.cfg` (`resetcfg`, QuakeSpasm `cvar.c`).
+ * @see QuakeSpasm Quake/cvar.c Cvar_ResetCfg_f
+ */
+function cvarResetCfgF(ops: CvarCommandOps): void {
   const source = ops.textSource();
   for (const cvar of ops.sortedList()) {
     if (cvar.archive === true) {
@@ -214,20 +237,20 @@ function Cvar_ResetCfg_f(ops: CvarCommandOps): void {
  * Registers the cvar console commands (Ironwail Cvar_Init; id's cvar.c has
  * none).
  */
-export function Cvar_RegisterCommands(
-  addCommand: cmd_add_command_t,
+export function cvarRegisterCommands(
+  addCommand: CmdAddCommand,
   ops: CvarCommandOps,
 ): void {
-  const cycle = (): void => Cvar_Cycle_f(ops);
-  const set = (): void => Cvar_Set_f(ops);
-  addCommand("cvarlist", () => Cvar_List_f(ops));
-  addCommand("toggle", () => Cvar_Toggle_f(ops));
+  const cycle = (): void => cvarCycleF(ops);
+  const set = (): void => cvarSetF(ops);
+  addCommand("cvarlist", () => cvarListF(ops));
+  addCommand("toggle", () => cvarToggleF(ops));
   addCommand("cycle", cycle);
   addCommand("cycleback", cycle);
-  addCommand("inc", () => Cvar_Inc_f(ops));
-  addCommand("reset", () => Cvar_Reset_f(ops));
-  addCommand("resetall", () => Cvar_ResetAll_f(ops));
-  addCommand("resetcfg", () => Cvar_ResetCfg_f(ops));
+  addCommand("inc", () => cvarIncF(ops));
+  addCommand("reset", () => cvarResetF(ops));
+  addCommand("resetall", () => cvarResetAllF(ops));
+  addCommand("resetcfg", () => cvarResetCfgF(ops));
   addCommand("set", set); // Quakespasm-Spiked
   addCommand("seta", set); // Quakespasm-Spiked
 }

@@ -6,10 +6,10 @@ import { assertEqual } from "../support/assert.js";
 await import("../../src/render/gl_rsurf.ts");
 const { gl_flashblend } = await import("../../src/render/glquake.ts");
 const { R_CountRenderedDlights } = await import("../../src/render/gl_rmain.ts");
-const { Cvar_RegisterVariable, Cvar_Reset, Cvar_WriteVariables } = await import(
+const { cvarRegisterVariable, cvarReset, cvarWriteVariables } = await import(
   "../../src/core/console/cvar.ts"
 );
-const { Cmd_ExecuteString, src_command } = await import(
+const { cmdExecuteString, srcCommand } = await import(
   "../../src/core/console/cmd.ts"
 );
 
@@ -33,20 +33,20 @@ Deno.test("gl_flashblend defaults to 0, is archived and keeps a saved 1", () => 
   });
 
   try {
-    Cvar_RegisterVariable(gl_flashblend);
+    cvarRegisterVariable(gl_flashblend);
     assertEqual(gl_flashblend.value, 1, "saved 1 honoured");
     assertEqual(
-      Cvar_WriteVariables().includes('gl_flashblend "1"\n'),
+      cvarWriteVariables().includes('gl_flashblend "1"\n'),
       true,
       "written to the config",
     );
 
     // reset goes to the engine's default, not the saved value
-    Cvar_Reset("gl_flashblend");
+    cvarReset("gl_flashblend");
     assertEqual(gl_flashblend.value, 0, "reset");
 
     // a config line or the console sets and saves it
-    Cmd_ExecuteString("gl_flashblend 1", src_command);
+    cmdExecuteString("gl_flashblend 1", srcCommand);
     assertEqual(gl_flashblend.value, 1, "set by a config line");
     assertEqual(store.get("quake_cvar_gl_flashblend"), "1", "saved");
   } finally {

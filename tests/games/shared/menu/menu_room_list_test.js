@@ -64,12 +64,12 @@ function fakeQueryRooms(serverUrl) {
   return d.promise;
 }
 
-cmd.Cbuf_Init();
-cmd.Cmd_Init();
+cmd.cbufInit();
+cmd.cmdInit();
 for (const name of Object.keys(executed)) {
-  cmd.Cmd_AddCommand(name, () => {
+  cmd.cmdAddCommand(name, () => {
     const args = [];
-    for (let i = 1; i < cmd.Cmd_Argc(); i++) args.push(cmd.Cmd_Argv(i));
+    for (let i = 1; i < cmd.cmdArgc(); i++) args.push(cmd.cmdArgv(i));
     executed[name].push(args);
   });
 }
@@ -94,7 +94,7 @@ const FILE_STATE = { host_timing: { realtime: 0, host_time: 0 } };
 const stateTest = (name, fn) => TC_StateTest(name, FILE_STATE, fn);
 
 function reset() {
-  cmd.Cbuf_Init();
+  cmd.cbufInit();
   for (const name of Object.keys(executed)) executed[name].length = 0;
   queryCalls.length = 0;
   drawn = "";
@@ -130,7 +130,7 @@ const joinGlobals = () => ({
 // Press Enter on the room list and return the room id that reached `connect`.
 function joinSelected() {
   menu.M_Keydown(keys.K_ENTER);
-  cmd.Cbuf_Execute();
+  cmd.cbufExecute();
   if (executed.connect.length === 0) return null;
   const url = executed.connect[executed.connect.length - 1][0];
   return new URL(url).searchParams.get("room");
@@ -144,7 +144,7 @@ stateTest(
     await withGlobals(joinGlobals(), async () => {
       try {
         reset();
-        cmd.Cmd_ExecuteString("menu_lanconfig");
+        cmd.cmdExecuteString("menu_lanconfig");
         menu.M_Keydown(32); // Space: refresh while the first fetch runs
         assertEqual(queryCalls.length, 2, "two fetches");
 
@@ -174,7 +174,7 @@ stateTest(
     await withGlobals(joinGlobals(), async () => {
       try {
         reset();
-        cmd.Cmd_ExecuteString("menu_lanconfig");
+        cmd.cmdExecuteString("menu_lanconfig");
         menu.M_Keydown(32);
 
         queryCalls[0].d.reject(new Error("old failure"));
@@ -215,7 +215,7 @@ function tapRoom(i) {
   const x = 160 + (w - 320) / 2;
   const y = 58 + i * 12 + (h - 200) / 2;
   menu.M_TouchInput(x, y, w, h, true);
-  cmd.Cbuf_Execute();
+  cmd.cbufExecute();
 }
 
 stateTest(
@@ -224,7 +224,7 @@ stateTest(
     await withGlobals(joinGlobals(), async () => {
       try {
         reset();
-        cmd.Cmd_ExecuteString("menu_lanconfig");
+        cmd.cmdExecuteString("menu_lanconfig");
         queryCalls[0].d.resolve(rooms("A", "B"));
         await settle();
         tapRoom(1);
@@ -233,7 +233,7 @@ stateTest(
         assertEqual(executed.connect.length, 1, "second tap joins");
 
         reset();
-        cmd.Cmd_ExecuteString("menu_lanconfig");
+        cmd.cmdExecuteString("menu_lanconfig");
         queryCalls[0].d.resolve(rooms(..."ABCDEFGHI"));
         await settle();
         tapRoom(1);
@@ -251,7 +251,7 @@ stateTest(
     await withGlobals(joinGlobals(), async () => {
       try {
         reset();
-        cmd.Cmd_ExecuteString("menu_lanconfig");
+        cmd.cmdExecuteString("menu_lanconfig");
         queryCalls[0].d.resolve(rooms("A1", "A2", "A3"));
         await settle();
         menu.M_Keydown(keys.K_DOWNARROW);
@@ -273,7 +273,7 @@ stateTest("null and malformed room entries are skipped", async () => {
   await withGlobals(joinGlobals(), async () => {
     try {
       reset();
-      cmd.Cmd_ExecuteString("menu_lanconfig");
+      cmd.cmdExecuteString("menu_lanconfig");
       queryCalls[0].d.resolve([
         null,
         "ROOM",
@@ -298,7 +298,7 @@ stateTest("a reply that is not an array is an empty list", async () => {
   await withGlobals(joinGlobals(), async () => {
     try {
       reset();
-      cmd.Cmd_ExecuteString("menu_lanconfig");
+      cmd.cmdExecuteString("menu_lanconfig");
       queryCalls[0].d.resolve(null);
       await settle();
       assertEqual(drawMenu().includes("No games found"), true, "no games");
@@ -317,7 +317,7 @@ stateTest(
     await withGlobals(joinGlobals(), async () => {
       try {
         reset();
-        cmd.Cmd_ExecuteString("menu_lanconfig");
+        cmd.cmdExecuteString("menu_lanconfig");
         queryCalls[0].d.resolve(rooms("R1"));
         await settle();
         assertEqual(joinSelected(), "R1", "joined");
@@ -347,14 +347,14 @@ stateTest("Setup Accept sends name only when it changed", () => {
   try {
     reset();
     cl_name.string = "ranger";
-    cmd.Cmd_ExecuteString("menu_setup"); // cursor starts on Accept
+    cmd.cmdExecuteString("menu_setup"); // cursor starts on Accept
     menu.M_Keydown(keys.K_ENTER);
-    cmd.Cbuf_Execute();
+    cmd.cbufExecute();
     assertEqual(executed.name.length, 0, "unchanged name not sent");
     assertEqual(executed.color.length, 0, "unchanged colours not sent");
     assertEqual(menu_state.m_state, menu.m_multiplayer, "back to multiplayer");
 
-    cmd.Cmd_ExecuteString("menu_setup");
+    cmd.cmdExecuteString("menu_setup");
     menu.M_Keydown(keys.K_UPARROW);
     menu.M_Keydown(keys.K_UPARROW);
     menu.M_Keydown(keys.K_UPARROW); // name field
@@ -363,7 +363,7 @@ stateTest("Setup Accept sends name only when it changed", () => {
     menu.M_Keydown(keys.K_DOWNARROW);
     menu.M_Keydown(keys.K_DOWNARROW); // Accept
     menu.M_Keydown(keys.K_ENTER);
-    cmd.Cbuf_Execute();
+    cmd.cbufExecute();
     assertEqual(executed.name.length, 1, "changed name sent");
     assertEqual(executed.name[0][0], "rangers", "new name");
   } finally {

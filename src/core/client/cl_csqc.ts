@@ -15,17 +15,17 @@
  */
 
 import {
-  Cbuf_AddText,
-  Cbuf_AddUntrustedQCText,
-  Cmd_AddCommand,
-  Cmd_AliasExists,
-  Cmd_Argv,
-  Cmd_FindCommand,
-  Cmd_RemoveCommand,
+  cbufAddText,
+  cbufAddUntrustedQCText,
+  cmdAddCommand,
+  cmdAliasExists,
+  cmdArgv,
+  cmdFindCommand,
+  cmdRemoveCommand,
 } from "../console/cmd.ts";
-import { Con_DPrintf, Con_Printf } from "../common/con_print.ts";
-import { Cvar_Set, Cvar_SetFromServer, cvar_t } from "../console/cvar.ts";
-import { cvar_state } from "../console/cvar_state.ts";
+import { conDPrintf, conPrintf } from "../common/con_print.ts";
+import { Cvar, cvarSet, cvarSetFromServer } from "../console/cvar.ts";
+import { cvarState } from "../console/cvar_state.ts";
 import {
   MAX_SCOREBOARD,
   SOLID_BSP,
@@ -101,7 +101,7 @@ import { CL_StuffTextIsLocal } from "./cl_parse.ts";
 import { cl_state } from "./cl_state.ts";
 
 /** host.c: blocks the loading of any csqc modules */
-export const cl_nocsqc = new cvar_t("cl_nocsqc", "0");
+export const cl_nocsqc = new Cvar("cl_nocsqc", "0");
 
 // Ironwail's MAX_BUILTINS: every slot is filled, PF_Fixme where nothing is
 const MAX_BUILTINS = 1280;
@@ -165,7 +165,7 @@ function CSQC_IsTrusted(): boolean {
 
 /** break #6. Deviation: prints; Ironwail's crashes on purpose */
 function PF_cl_break(): void {
-  Con_Printf("break statement\n");
+  conPrintf("break statement\n");
 }
 
 /**
@@ -175,16 +175,16 @@ function PF_cl_break(): void {
 function PF_cl_localcmd(): void {
   const str = G_STRING(OFS_PARM0);
   if (CSQC_IsTrusted()) {
-    Cbuf_AddText(str);
+    cbufAddText(str);
     return;
   }
 
   const text = csqc.cmdline + str;
   const end = text.lastIndexOf("\n") + 1;
-  if (end > 0) Cbuf_AddUntrustedQCText(text.substring(0, end));
+  if (end > 0) cbufAddUntrustedQCText(text.substring(0, end));
   csqc.cmdline = text.substring(end);
   if (csqc.cmdline.length > MAX_CSQC_CMD_LINE) {
-    Con_DPrintf("CSQC: localcmd line too long\n");
+    conDPrintf("CSQC: localcmd line too long\n");
     csqc.cmdline = "";
   }
 }
@@ -194,23 +194,23 @@ function PF_cl_cvar_set(): void {
   const name = G_STRING(OFS_PARM0);
   const value = G_STRING(OFS_PARM1);
   if (CSQC_IsTrusted()) {
-    Cvar_Set(name, value);
+    cvarSet(name, value);
   } else {
-    Cvar_SetFromServer(name, value);
+    cvarSetFromServer(name, value);
   }
 }
 
 /** A registered command: this set has no CSQC_ConsoleCommand to take it */
 function CSQC_Command(): void {
-  Con_Printf('gamecode not running, cannot "%s"\n', Cmd_Argv(0));
+  conPrintf('gamecode not running, cannot "%s"\n', cmdArgv(0));
 }
 
 /** Whether a command, alias or cvar has name, in any case */
 function CSQC_NameTaken(name: string): boolean {
-  if (Cmd_FindCommand(name) !== null || Cmd_AliasExists(name)) return true;
+  if (cmdFindCommand(name) !== null || cmdAliasExists(name)) return true;
 
   const lower = name.toLowerCase();
-  for (const v of cvar_state.cvar_vars.values()) {
+  for (const v of cvarState.cvarVars.values()) {
     if (v.name.toLowerCase() === lower) return true;
   }
   return false;
@@ -227,11 +227,11 @@ function PF_cl_registercommand(): void {
     name === "" || /[\s";]/.test(name) ||
     csqc.commands.length >= MAX_CSQC_COMMANDS || CSQC_NameTaken(name)
   ) {
-    Con_DPrintf("CSQC: can't register command %s\n", name);
+    conDPrintf("CSQC: can't register command %s\n", name);
     return;
   }
 
-  Cmd_AddCommand(name, CSQC_Command);
+  cmdAddCommand(name, CSQC_Command);
   csqc.commands.push(name);
 }
 
@@ -785,7 +785,7 @@ export function CL_ClearCSProgs(): void {
   csqc.active = false;
 
   if (cl_qcvm.progs !== null) PR_ClearProgs(cl_qcvm);
-  for (const name of csqc.commands) Cmd_RemoveCommand(name);
+  for (const name of csqc.commands) cmdRemoveCommand(name);
   csqc.commands.length = 0;
   csqc.cmdline = "";
   csqc.trusted = false;

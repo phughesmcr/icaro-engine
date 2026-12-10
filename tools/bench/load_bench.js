@@ -5,7 +5,7 @@
 //   deno run --allow-read tools/bench/load_bench.js [-runs N]
 
 import { COM_EnsureFile } from "../../src/core/pak/pak.ts";
-import { Cmd_Init } from "../../src/core/console/cmd.ts";
+import { cmdInit } from "../../src/core/console/cmd.ts";
 import { Mod_FindName } from "../../src/core/model/mod_shared.ts";
 import {
   Mod_ForName,
@@ -23,7 +23,7 @@ const realLog = console.log;
 globalThis.__ICARO_QUIET_LOGS = true;
 console.log = () => {};
 await bench_mount([], () => {
-  Cmd_Init();
+  cmdInit();
   Mod_Init();
   R_InitTextures();
 });

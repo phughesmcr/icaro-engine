@@ -30,17 +30,17 @@ import {
 } from "../../../src/platform/browser/url_config.ts";
 import { URLCfg_AssetPathIsSafe } from "../../../src/platform/sys.ts";
 import {
-  Cvar_FindVar,
-  Cvar_RestoreServerChanges,
-  Cvar_Set,
-  Cvar_SetTransient,
-  Cvar_WriteVariables,
+  cvarFindVar,
+  cvarRestoreServerChanges,
+  cvarSet,
+  cvarSetTransient,
+  cvarWriteVariables,
 } from "../../../src/core/console/cvar.ts";
 import {
-  Cbuf_AddServerText,
-  Cbuf_AddText,
-  Cbuf_Execute,
-  Cbuf_IsEmpty,
+  cbufAddServerText,
+  cbufAddText,
+  cbufExecute,
+  cbufIsEmpty,
 } from "../../../src/core/console/cmd.ts";
 import { Host_SetConfigDoneCallback } from "../../../src/core/host/host.ts";
 import { Products_Set } from "../../../src/platform/ports/products_port.ts";
@@ -336,12 +336,12 @@ await (await import("../../../src/render/three_renderer.ts"))
   .createThreeRenderer()
   .renderer.init();
 // the startup configs queued by Host_Init run first (they hold a wait)
-for (let i = 0; i < 10 && !Cbuf_IsEmpty(); i++) headless_frame();
+for (let i = 0; i < 10 && !cbufIsEmpty(); i++) headless_frame();
 
 Deno.test("every URLCFG_CVARS name is a registered client cvar", () => {
   const missing = [];
   for (const name of Object.keys(URLCFG_CVARS)) {
-    const v = Cvar_FindVar(name);
+    const v = cvarFindVar(name);
     // in_web.ts, touch.ts and webxr.ts register theirs only in a browser
     if (v === null) {
       if (/^(joy_|gp_|xr_|in_rawmouse$|m_filter$)/.test(name)) continue;
@@ -355,47 +355,47 @@ Deno.test("every URLCFG_CVARS name is a registered client cvar", () => {
 
 Deno.test("Cvar_SetTransient: the URL's value is used but never saved", () => {
   // viewsize is archived: both save paths apply
-  const viewsize = Cvar_FindVar("viewsize");
+  const viewsize = cvarFindVar("viewsize");
   const before = viewsize.string;
   const key = "quake_cvar_viewsize";
   const storedBefore = localStorage.getItem(key);
   try {
-    Cvar_Set("viewsize", "95");
-    Cvar_SetTransient("viewsize", "120");
+    cvarSet("viewsize", "95");
+    cvarSetTransient("viewsize", "120");
     assertJson([viewsize.string, viewsize.value], ["120", 120], "live value");
     assertJson(localStorage.getItem(key), "95", "per-cvar storage untouched");
-    assert(Cvar_WriteVariables().includes('viewsize "95"'), "config keeps 95");
+    assert(cvarWriteVariables().includes('viewsize "95"'), "config keeps 95");
 
     // a second URL value still saves the player's
-    Cvar_SetTransient("viewsize", "110");
-    assert(Cvar_WriteVariables().includes('viewsize "95"'), "still 95");
+    cvarSetTransient("viewsize", "110");
+    assert(cvarWriteVariables().includes('viewsize "95"'), "still 95");
 
     // a remote server's change on top: the server's value is used, the
     // player's is still the one saved, and a disconnect puts the URL's back
     // (progs_dump's cutscenes stuff sizedown: viewsize 110 to 100)
-    Cbuf_AddServerText("sizedown\n");
-    Cbuf_Execute();
+    cbufAddServerText("sizedown\n");
+    cbufExecute();
     assertJson(viewsize.value, 100, "server value");
-    assert(Cvar_WriteVariables().includes('viewsize "95"'), "95 under server");
-    Cvar_RestoreServerChanges();
+    assert(cvarWriteVariables().includes('viewsize "95"'), "95 under server");
+    cvarRestoreServerChanges();
     assertJson(viewsize.string, "110", "URL value after disconnect");
-    assert(Cvar_WriteVariables().includes('viewsize "95"'), "95 after it");
+    assert(cvarWriteVariables().includes('viewsize "95"'), "95 after it");
 
     // the player's own change is saved as usual
-    Cvar_Set("viewsize", "100");
+    cvarSet("viewsize", "100");
     assertJson(localStorage.getItem(key), "100", "player's change stored");
-    assert(Cvar_WriteVariables().includes('viewsize "100"'), "config has 100");
+    assert(cvarWriteVariables().includes('viewsize "100"'), "config has 100");
   } finally {
-    Cvar_Set("viewsize", before);
+    cvarSet("viewsize", before);
     if (storedBefore === null) localStorage.removeItem(key);
     else localStorage.setItem(key, storedBefore);
   }
 });
 
 Deno.test("Host_SetConfigDoneCallback runs once the command buffer drains", () => {
-  assert(Cbuf_IsEmpty(), "startup configs ran");
+  assert(cbufIsEmpty(), "startup configs ran");
   let calls = 0;
-  Cbuf_AddText("wait\necho url_config_test\n");
+  cbufAddText("wait\necho url_config_test\n");
   Host_SetConfigDoneCallback(() => calls++);
   headless_frame(); // stops at the wait
   assertJson(calls, 0, "not while text waits");

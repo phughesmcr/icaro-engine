@@ -14,17 +14,12 @@
 import { MAX_SOUNDS } from "../common/engine_defs.ts";
 import { URL_SAFE } from "../../platform/trust.ts";
 import {
-  Cvar_FindVar,
-  Cvar_RegisterVariable,
-  Cvar_SetValue,
+  cvarFindVar,
+  cvarRegisterVariable,
+  cvarSetValue,
 } from "../console/cvar.ts";
-import {
-  Cmd_AddCommand,
-  Cmd_Argc,
-  Cmd_Argv,
-  Cmd_Exists,
-} from "../console/cmd.ts";
-import { Con_DPrintf, Con_Printf } from "../console/console.ts";
+import { cmdAddCommand, cmdArgc, cmdArgv, cmdExists } from "../console/cmd.ts";
+import { conDPrintf, conPrintf } from "../console/console.ts";
 import { Q_atof } from "../common/common.ts";
 import { COM_GetLooseFileBasePaths } from "../pak/pak.ts";
 import { UMX_FindMusic } from "./snd_umx.ts";
@@ -164,29 +159,29 @@ interface WebkitAudioWindow {
 }
 
 export function S_Init(): void {
-  Con_Printf("\nSound Initialization\n");
+  conPrintf("\nSound Initialization\n");
 
-  Cvar_RegisterVariable(nosound);
-  Cvar_RegisterVariable(volume);
-  Cvar_RegisterVariable(precache);
-  Cvar_RegisterVariable(loadas8bit);
-  Cvar_RegisterVariable(bgmvolume);
-  Cvar_RegisterVariable(ambient_level);
-  Cvar_RegisterVariable(ambient_fade);
-  Cvar_RegisterVariable(snd_noextraupdate);
-  Cvar_RegisterVariable(snd_mixahead);
-  Cvar_RegisterVariable(snd_show);
-  Cvar_RegisterVariable(snd_waterfx);
+  cvarRegisterVariable(nosound);
+  cvarRegisterVariable(volume);
+  cvarRegisterVariable(precache);
+  cvarRegisterVariable(loadas8bit);
+  cvarRegisterVariable(bgmvolume);
+  cvarRegisterVariable(ambient_level);
+  cvarRegisterVariable(ambient_fade);
+  cvarRegisterVariable(snd_noextraupdate);
+  cvarRegisterVariable(snd_mixahead);
+  cvarRegisterVariable(snd_show);
+  cvarRegisterVariable(snd_waterfx);
 
-  Cmd_AddCommand("play", S_Play);
-  Cmd_AddCommand("play2", S_Play);
-  Cmd_AddCommand("playvol", S_PlayVol);
-  Cmd_AddCommand("stopsound", S_StopAllSounds);
-  Cmd_AddCommand("soundlist", S_SoundList);
-  Cmd_AddCommand("soundinfo", S_SoundInfo_f);
+  cmdAddCommand("play", S_Play);
+  cmdAddCommand("play2", S_Play);
+  cmdAddCommand("playvol", S_PlayVol);
+  cmdAddCommand("stopsound", S_StopAllSounds);
+  cmdAddCommand("soundlist", S_SoundList);
+  cmdAddCommand("soundinfo", S_SoundInfo_f);
 
   if (nosound.value !== 0) {
-    Con_Printf("Sound disabled via nosound cvar\n");
+    conPrintf("Sound disabled via nosound cvar\n");
     return;
   }
 
@@ -216,15 +211,15 @@ export function S_Init(): void {
     if (sound_state.snd_blocked > 0) context.suspend();
 
     output = out;
-    Con_Printf("Web Audio API initialized (%d Hz)\n", context.sampleRate);
+    conPrintf("Web Audio API initialized (%d Hz)\n", context.sampleRate);
   } catch (e) {
-    Con_Printf("Failed to initialize Web Audio API: %s\n", S_ErrorMessage(e));
+    conPrintf("Failed to initialize Web Audio API: %s\n", S_ErrorMessage(e));
     return;
   }
 
   sound_state.total_channels = MAX_DYNAMIC_CHANNELS + NUM_AMBIENTS;
 
-  Con_Printf("Sound sampling rate: %d\n", SND_SPEED);
+  conPrintf("Sound sampling rate: %d\n", SND_SPEED);
 
   ambient_sfx[AMBIENT_WATER] = S_PrecacheSound("ambience/water1.wav");
   ambient_sfx[AMBIENT_SKY] = S_PrecacheSound("ambience/wind2.wav");
@@ -293,7 +288,7 @@ function S_LoadUnderwaterFilter(out: SoundOutput): void {
     // A processor that throws outputs silence from then on: go round it
     node.onprocessorerror = () => {
       if (output !== out) return; // shut down since
-      Con_DPrintf("The underwater sound filter failed\n");
+      conDPrintf("The underwater sound filter failed\n");
       out.underwater = null;
       node.disconnect();
       masterGain.disconnect();
@@ -301,7 +296,7 @@ function S_LoadUnderwaterFilter(out: SoundOutput): void {
       if (out.analyser !== null) masterGain.connect(out.analyser);
     };
   }).catch((e) => {
-    Con_DPrintf("No underwater sound filter: %s\n", S_ErrorMessage(e));
+    conDPrintf("No underwater sound filter: %s\n", S_ErrorMessage(e));
   });
 }
 
@@ -504,12 +499,12 @@ function S_ClearFilteredLevels(): void {
 // The references end the game with Sys_Error for all three refusals
 function S_FindName(name: string): sfx_t | null {
   if (name.length === 0) {
-    Con_Printf("S_FindName: NULL name\n");
+    conPrintf("S_FindName: NULL name\n");
     return null;
   }
 
   if (name.length >= 64) { // MAX_QPATH
-    Con_Printf("Sound name too long: %s\n", name);
+    conPrintf("Sound name too long: %s\n", name);
     return null;
   }
 
@@ -519,7 +514,7 @@ function S_FindName(name: string): sfx_t | null {
   }
 
   if (known_sfx.size >= MAX_SFX) {
-    Con_Printf("S_FindName: out of sfx_t\n");
+    conPrintf("S_FindName: out of sfx_t\n");
     return null;
   }
 
@@ -954,7 +949,7 @@ export function S_LocalSound(name: string): void {
 
   const sfx = S_PrecacheSound(name);
   if (sfx === null) {
-    Con_Printf("S_LocalSound: can't cache %s\n", name);
+    conPrintf("S_LocalSound: can't cache %s\n", name);
     return;
   }
 
@@ -979,7 +974,7 @@ export function S_StaticSound(
   }
 
   if (sound_state.total_channels >= MAX_CHANNELS) {
-    Con_Printf("total_channels == MAX_CHANNELS\n");
+    conPrintf("total_channels == MAX_CHANNELS\n");
     return;
   }
 
@@ -992,7 +987,7 @@ export function S_StaticSound(
   }
 
   if (sc.loopstart < 0) {
-    Con_Printf("Sound %s not looped\n", sfx.name);
+    conPrintf("Sound %s not looped\n", sfx.name);
     return;
   }
 
@@ -1020,9 +1015,9 @@ let s_playvol_hash = 543; // static int hash=543; in S_PlayVol
  * @see Quakespasm-Spiked Quake/snd_dma.c S_Play
  */
 function S_Play(): void {
-  const attenuation = Cmd_Argv(0).toLowerCase() === "play2" ? 0 : 1;
-  for (let i = 1; i < Cmd_Argc(); i++) {
-    let name = Cmd_Argv(i);
+  const attenuation = cmdArgv(0).toLowerCase() === "play2" ? 0 : 1;
+  for (let i = 1; i < cmdArgc(); i++) {
+    let name = cmdArgv(i);
     if (name.indexOf(".") === -1) {
       name += ".wav";
     }
@@ -1033,14 +1028,14 @@ function S_Play(): void {
 }
 
 function S_PlayVol(): void {
-  for (let i = 1; i < Cmd_Argc(); i += 2) {
-    let name = Cmd_Argv(i);
+  for (let i = 1; i < cmdArgc(); i += 2) {
+    let name = cmdArgv(i);
     if (name.indexOf(".") === -1) {
       name += ".wav";
     }
 
     const sfx = S_PrecacheSound(name);
-    const vol = Q_atof(Cmd_Argv(i + 1));
+    const vol = Q_atof(cmdArgv(i + 1));
     S_StartSound(s_playvol_hash++, 0, sfx, listener_origin, vol, 1.0);
   }
 }
@@ -1054,20 +1049,20 @@ function S_SoundList(): void {
     const size = cache.length * cache.width;
     total += size;
 
-    Con_Printf("%s : %d (%s)\n", name, size, cache.loopstart >= 0 ? "L" : " ");
+    conPrintf("%s : %d (%s)\n", name, size, cache.loopstart >= 0 ? "L" : " ");
   }
 
-  Con_Printf("Total resident: %d\n", total);
+  conPrintf("Total resident: %d\n", total);
 }
 
 function S_SoundInfo_f(): void {
   if (output === null) {
-    Con_Printf("sound system not started\n");
+    conPrintf("sound system not started\n");
     return;
   }
 
   // shm->samplebits, channels and speed
-  Con_Printf("%d bit, %s, %d Hz\n", 16, "stereo", SND_SPEED);
+  conPrintf("%d bit, %s, %d Hz\n", 16, "stereo", SND_SPEED);
 }
 
 // Smooth ramp time constant (10 ms) to eliminate zipper noise on live updates
@@ -1162,7 +1157,7 @@ function S_StartVoice(chan: channel_t, sc: sfxcache_t): void {
     source.start(0, chan.pos < sc.length ? chan.pos / SND_SPEED : 0);
     chan.voice = voice;
   } catch (e) {
-    Con_DPrintf("Web Audio playback error: %s\n", S_ErrorMessage(e));
+    conDPrintf("Web Audio playback error: %s\n", S_ErrorMessage(e));
   }
 }
 
@@ -1212,15 +1207,15 @@ function S_GetAudioContext(): AudioContext | null {
 }
 
 AUDIO_RegisterPort({
-  conPrintf: Con_Printf,
-  conDPrintf: Con_DPrintf,
-  cmdAddCommand: Cmd_AddCommand,
-  cmdArgc: Cmd_Argc,
-  cmdArgv: Cmd_Argv,
-  cmdExists: Cmd_Exists,
-  cvarFindVar: Cvar_FindVar,
-  cvarRegisterVariable: Cvar_RegisterVariable,
-  cvarSetValue: Cvar_SetValue,
+  conPrintf,
+  conDPrintf,
+  cmdAddCommand,
+  cmdArgc,
+  cmdArgv,
+  cmdExists,
+  cvarFindVar,
+  cvarRegisterVariable,
+  cvarSetValue,
   getLooseFileBasePaths: COM_GetLooseFileBasePaths,
   bgmvolume: bgmvolume,
   getAudioContext: S_GetAudioContext,

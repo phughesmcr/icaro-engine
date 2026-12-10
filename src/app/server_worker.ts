@@ -31,14 +31,14 @@ import {
 import { COM_InitArgv, COM_SetContent } from "../core/common/com_args.ts";
 import { Con_SetPrintFunctions } from "../core/common/con_print.ts";
 import { sprintf } from "../core/console/sprintf.ts";
-import { Cbuf_AddText } from "../core/console/cmd.ts";
+import { cbufAddText } from "../core/console/cmd.ts";
 import {
-  Cvar_Create,
-  Cvar_FindVar,
-  Cvar_Set,
-  Cvar_SetChangeListener,
-  type cvar_t,
-  Cvar_VariableValue,
+  type Cvar,
+  cvarCreate,
+  cvarFindVar,
+  cvarSet,
+  cvarSetChangeListener,
+  cvarVariableValue,
 } from "../core/console/cvar.ts";
 import {
   Host_Init,
@@ -146,7 +146,7 @@ function printf(fmt: string, ...args: unknown[]): void {
 
 /** Con_DPrintf here: the developer cvar is the page's, mirrored. */
 function dprintf(fmt: string, ...args: unknown[]): void {
-  if (Cvar_VariableValue("developer") !== 0) print(sprintf(fmt, ...args));
+  if (cvarVariableValue("developer") !== 0) print(sprintf(fmt, ...args));
 }
 
 /**
@@ -250,7 +250,7 @@ async function start(init: SW_Init): Promise<void> {
 
   // After Host_Init, which installs the console's own
   Con_SetPrintFunctions(printf, dprintf);
-  Cvar_SetChangeListener(cvarChanged);
+  cvarSetChangeListener(cvarChanged);
   ready = true;
   post({ t: "ready" });
 }
@@ -386,7 +386,7 @@ function changelevelFetch(filename: string): Promise<boolean> {
   );
 }
 
-function cvarChanged(variable: cvar_t): void {
+function cvarChanged(variable: Cvar): void {
   if (mirroring === false) {
     post({ t: "cvar", name: variable.name, value: variable.string });
   }
@@ -396,12 +396,12 @@ function cvarChanged(variable: cvar_t): void {
 function setCvar(name: string, value: string): void {
   mirroring = true;
   try {
-    const variable = Cvar_FindVar(name);
+    const variable = cvarFindVar(name);
     if (variable === null) {
       // QuakeC's cvar() of a client cvar reads the page's value
-      Cvar_Create(name, value);
+      cvarCreate(name, value);
     } else if (variable.string !== value) {
-      Cvar_Set(name, value);
+      cvarSet(name, value);
     }
   } finally {
     mirroring = false;
@@ -481,7 +481,7 @@ async function spawn(
     post({ t: "spawned", id: message.id, ok: false });
     return;
   }
-  Cbuf_AddText(message.text + "\n");
+  cbufAddText(message.text + "\n");
   spawnPending = { id: message.id, spawnCount: svs.spawncount };
 }
 
@@ -507,7 +507,7 @@ function onControl(data: unknown): void {
         tellJoiners(message.text);
         return;
       case "cmd":
-        Cbuf_AddText(message.text + "\n");
+        cbufAddText(message.text + "\n");
         return;
       case "cvar":
         setCvar(message.name, message.value);

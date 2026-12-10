@@ -344,7 +344,7 @@ Deno.test("room options are parsed as clamped integers and applied as cvars befo
 
   const saved = names.map((
     n,
-  ) => [n, cvar.Cvar_FindVar(n) === null ? null : cvar.Cvar_VariableString(n)]);
+  ) => [n, cvar.cvarFindVar(n) === null ? null : cvar.cvarVariableString(n)]);
   try {
     applyGameOptions(config.gameOptions);
     assertEqual(host.coop.value, 1, "coop");
@@ -355,8 +355,8 @@ Deno.test("room options are parsed as clamped integers and applied as cvars befo
   } finally {
     // registration can't be undone; an unregistered cvar goes back to its default
     for (const [n, v] of saved) {
-      const now = cvar.Cvar_FindVar(n);
-      if (now !== null) cvar.Cvar_Set(n, v === null ? now.default_string : v);
+      const now = cvar.cvarFindVar(n);
+      if (now !== null) cvar.cvarSet(n, v === null ? now.defaultString : v);
     }
   }
 });
@@ -367,17 +367,17 @@ Deno.test("a dedicated room's rule cvars are registered, so QuakeC reads a death
 
   try {
     Room_RegisterRuleCvars();
-    // PF_cvar reads Cvar_VariableValue, which is 0 for an unregistered cvar
+    // PF_cvar reads cvarVariableValue, which is 0 for an unregistered cvar
     assertEqual(
-      names.map((n) => cvar.Cvar_VariableValue(n)).join(),
+      names.map((n) => cvar.cvarVariableValue(n)).join(),
       "1,0,0,1",
       names.join(),
     );
   } finally {
     // registration can't be undone; put the defaults back
     for (const n of names) {
-      const found = cvar.Cvar_FindVar(n);
-      if (found !== null) cvar.Cvar_Set(n, found.default_string);
+      const found = cvar.cvarFindVar(n);
+      if (found !== null) cvar.cvarSet(n, found.defaultString);
     }
   }
 });
@@ -391,43 +391,43 @@ Deno.test("room exit rules reach QuakeC through the cvar list: noexit/samelevel 
 
   const saved = names.map((
     n,
-  ) => [n, cvar.Cvar_FindVar(n) === null ? null : cvar.Cvar_VariableString(n)]);
+  ) => [n, cvar.cvarFindVar(n) === null ? null : cvar.cvarVariableString(n)]);
   try {
-    // PF_cvar reads Cvar_VariableValue, which is 0 for an unregistered cvar
+    // PF_cvar reads cvarVariableValue, which is 0 for an unregistered cvar
     applyExitRules({});
     assertEqual(
-      cvar.Cvar_VariableValue("noexit"),
+      cvar.cvarVariableValue("noexit"),
       1,
       "deathmatch room: noexit",
     );
     assertEqual(
-      cvar.Cvar_VariableValue("samelevel"),
+      cvar.cvarVariableValue("samelevel"),
       2,
       "deathmatch room: samelevel",
     );
 
     applyExitRules({ coop: 1 });
-    assertEqual(cvar.Cvar_VariableValue("noexit"), 0, "co-op room: noexit");
+    assertEqual(cvar.cvarVariableValue("noexit"), 0, "co-op room: noexit");
     assertEqual(
-      cvar.Cvar_VariableValue("samelevel"),
+      cvar.cvarVariableValue("samelevel"),
       0,
       "co-op room: samelevel",
     );
 
     applyExitRules({ teamplay: 1 });
     assertEqual(
-      cvar.Cvar_VariableValue("noexit"),
+      cvar.cvarVariableValue("noexit"),
       1,
       "deathmatch again: noexit",
     );
     assertEqual(
-      cvar.Cvar_VariableValue("samelevel"),
+      cvar.cvarVariableValue("samelevel"),
       2,
       "deathmatch again: samelevel",
     );
   } finally {
     // registration can't be undone; an unregistered cvar goes back to its default
-    for (const [n, v] of saved) cvar.Cvar_Set(n, v === null ? "0" : v);
+    for (const [n, v] of saved) cvar.cvarSet(n, v === null ? "0" : v);
   }
 });
 

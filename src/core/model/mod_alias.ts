@@ -53,7 +53,7 @@ import {
 } from "./mod_shared.ts";
 import { readString } from "./model_cache.ts";
 import { Sys_Error, URLCfg_AssetPathIsSafe } from "../../platform/sys.ts";
-import { COM_HostError, Con_DPrintf, Con_Printf } from "../common/common.ts";
+import { COM_HostError, conDPrintf, conPrintf } from "../common/common.ts";
 import { COM_StripExtension } from "../common/path.ts";
 import { COM_EnsureFile, COM_FileExists, COM_FindFile } from "../pak/pak.ts";
 import { COM_ErrorMessage } from "../pak/pak_format.ts";
@@ -553,7 +553,7 @@ export function Mod_LoadAliasModel(mod: model_t, buffer: ArrayBuffer): void {
   // Deliberate deviation (QuakeSpasm): a developer warning, not Sys_Error.
   // No buffer in the port is sized by MAX_LBM_HEIGHT.
   if (header.skinheight > MAX_LBM_HEIGHT) {
-    Con_DPrintf(
+    conDPrintf(
       "model " + mod.name + " has a skin taller than " + MAX_LBM_HEIGHT + "\n",
     );
   }
@@ -564,7 +564,7 @@ export function Mod_LoadAliasModel(mod: model_t, buffer: ArrayBuffer): void {
     Sys_Error("model " + mod.name + " has too many vertices");
   }
   if (header.numverts > MAXALIASVERTS_QS) {
-    Con_DPrintf(
+    conDPrintf(
       "model " + mod.name + " vertex count of " + header.numverts +
         " exceeds QS limit of " + MAXALIASVERTS_QS + "\n",
     );
@@ -575,7 +575,7 @@ export function Mod_LoadAliasModel(mod: model_t, buffer: ArrayBuffer): void {
   // Ironwail: no triangle limit. The file's length bounds it (checked before
   // the buffers grow).
   if (header.numtris > MAXALIASTRIS_QS) {
-    Con_DPrintf(
+    conDPrintf(
       "model " + mod.name + " triangle count of " + header.numtris +
         " exceeds QS limit of " + MAXALIASTRIS_QS + "\n",
     );
@@ -818,7 +818,7 @@ export function Mod_LoadMD5Replacement(mod: model_t): void {
       mod.md5state = MD5_DONE;
       Mod_LoadMD5Files(mod, meshname, animname);
     }).catch((e: unknown) =>
-      Con_Printf("Warning: %s: %s\n", meshname, COM_ErrorMessage(e))
+      conPrintf("Warning: %s: %s\n", meshname, COM_ErrorMessage(e))
     );
     return;
   }
@@ -854,7 +854,7 @@ function Mod_LoadMD5Files(
   }
 
   if (mod.md5hdr !== null) {
-    Con_DPrintf("%s replaced by %s\n", mod.name, meshname);
+    conDPrintf("%s replaced by %s\n", mod.name, meshname);
   }
 }
 

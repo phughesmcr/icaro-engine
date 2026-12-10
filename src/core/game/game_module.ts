@@ -12,7 +12,7 @@
 // server, which imports the GameModule, loads no client module.
 
 import type { AgentGame } from "./agent_game.ts";
-import type { cvar_t } from "../console/cvar.ts";
+import type { Cvar } from "../console/cvar.ts";
 import type { qpic_t } from "../draw/gl_draw.ts";
 import type {
   NET_CanHostInBrowser,
@@ -43,7 +43,7 @@ export interface ProgsProfile {
   /** Per-progs builtin setup after a progs.dat loads (PR_LoadProgs) */
   initProgsBuiltins(): void;
   /** pr_checkextension, registered by PR_Init when not null */
-  readonly checkextensionCvar: cvar_t | null;
+  readonly checkextensionCvar: Cvar | null;
 }
 
 /** Lobby room options (room_rules.ts); only the ones given are applied. */
@@ -245,7 +245,7 @@ export interface GameClient {
   keyRepeats(key: number): boolean;
   /** M_ToggleMenu_f (Key_Event's escape) */
   toggleMenu(): void;
-  /** M_Menu_Main_f (Con_ToggleConsole_f with no map running) */
+  /** M_Menu_Main_f (conToggleConsoleF with no map running) */
   menuMain(): void;
   /** Web-only: the open menu's cursor (the accessibility mirror reads it) */
   menuState(): ClientMenuState;

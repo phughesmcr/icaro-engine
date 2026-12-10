@@ -8,13 +8,13 @@
 // game's client half (platform.game: its GameClient and temp entities), which
 // this module never imports.
 
-import { COM_CheckParm, Con_Printf, Q_atof } from "../common/common.ts";
-import { Cvar_RegisterVariable } from "../console/cvar.ts";
+import { COM_CheckParm, conPrintf, Q_atof } from "../common/common.ts";
+import { cvarRegisterVariable } from "../console/cvar.ts";
 import { vid_dprcap, vid_vsync } from "../../platform/vid_state.ts";
 import { COM_LoadFile } from "../pak/pak.ts";
 import { W_LoadWadFile } from "../draw/wad.ts";
 import { keySetExternals } from "../keys/keys.ts";
-import { Con_SetExternals } from "../console/console.ts";
+import { conSetExternals } from "../console/console.ts";
 import {
   NET_CanHostInBrowser,
   NET_CreateRoom,
@@ -224,9 +224,9 @@ export function CL_Host_Register(platform: ClientPlatform = {}): ClientHost {
       const wadData = COM_LoadFile("gfx.wad");
       if (wadData !== null) {
         W_LoadWadFile(wadData);
-        Con_Printf("Loaded gfx.wad\n");
+        conPrintf("Loaded gfx.wad\n");
       } else {
-        Con_Printf("Warning: gfx.wad not found in pak\n");
+        conPrintf("Warning: gfx.wad not found in pak\n");
       }
     },
 
@@ -242,8 +242,8 @@ export function CL_Host_Register(platform: ClientPlatform = {}): ClientHost {
       const gammaval = gammaparm !== 0 ?
         Q_atof(com_args_state.com_argv[gammaparm + 1] || "") :
         0;
-      Cvar_RegisterVariable(vid_dprcap);
-      Cvar_RegisterVariable(vid_vsync);
+      cvarRegisterVariable(vid_dprcap);
+      cvarRegisterVariable(vid_vsync);
       await VID_Init(host_basepal, gammaval > 0 ? gammaval : null);
 
       // Wire Draw externals before Draw_Init so overlay canvas gets correct size
@@ -276,7 +276,7 @@ export function CL_Host_Register(platform: ClientPlatform = {}): ClientHost {
       IN_Init();
 
       // Wire cross-module externals
-      Con_SetExternals({
+      conSetExternals({
         cls: cls,
         vid: vid,
         Draw_Character: Draw_Character,

@@ -26,8 +26,8 @@
 // is printed once and the overlay says so; three is never asked to resolve
 // (it would log a warning, which the browser harness counts as a problem).
 
-import { Con_Printf } from "../core/common/common.ts";
-import { Cvar_RegisterVariable } from "../core/console/cvar.ts";
+import { conPrintf } from "../core/common/common.ts";
+import { cvarRegisterVariable } from "../core/console/cvar.ts";
 import { vid_state } from "../platform/vid_state.ts";
 import type { CvarDesc } from "../platform/vid_state.ts";
 import { r_state } from "./r_state.ts";
@@ -62,7 +62,7 @@ let pending = false; // a resolve is out
 let frame_start = 0; // r_framecount when the frame began
 
 export function R_GPUTime_Init(): void {
-  Cvar_RegisterVariable(r_gputime);
+  cvarRegisterVariable(r_gputime);
   Object.defineProperty(globalThis, "gpu_time", {
     value: gputime,
     configurable: true,
@@ -95,7 +95,7 @@ export function R_GPUTime_BeginFrame(): void {
       gputime.status = GPU_TIMING;
     } else {
       gputime.status = GPU_UNAVAILABLE;
-      Con_Printf(
+      conPrintf(
         "r_gputime: this device can't time the GPU (WebGPU timestamp-query " +
           "or EXT_disjoint_timer_query_webgl2 is missing)\n",
       );
@@ -122,7 +122,7 @@ function GPUTime_Resolved(ms: unknown): void {
 function GPUTime_Failed(): void {
   pending = false;
   gputime.status = GPU_UNAVAILABLE;
-  Con_Printf("r_gputime: reading the GPU timer failed; timing stopped\n");
+  conPrintf("r_gputime: reading the GPU timer failed; timing stopped\n");
 }
 
 /** Once a frame, after its last render pass (the gamma pass). */

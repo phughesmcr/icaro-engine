@@ -42,7 +42,7 @@ import {
   MAX_MAP_HULLS,
 } from "./bspfile.ts";
 import { Sys_Error } from "../../platform/sys.ts";
-import { COM_HostError, Con_DPrintf } from "../common/common.ts";
+import { COM_HostError, conDPrintf } from "../common/common.ts";
 import { Length, VectorCopy } from "../common/mathlib.ts";
 import {
   dclipnode_t,
@@ -257,7 +257,7 @@ function Mod_CheckWaterVis(mod: model_t): void {
         ((1 << -CONTENTS_WATER) | (1 << -CONTENTS_SLIME) |
           (1 << -CONTENTS_LAVA))) !== 0
     ) {
-      Con_DPrintf(mod.name + " is not watervised\n");
+      conDPrintf(mod.name + " is not watervised\n");
     }
   }
 
@@ -339,7 +339,7 @@ export function Mod_LoadBrushModel(mod: model_t, buffer: ArrayBuffer): void {
     };
   }
 
-  const bspxLumps = parseBspxTable(bytes, view, lumps, mod.name, Con_DPrintf);
+  const bspxLumps = parseBspxTable(bytes, view, lumps, mod.name, conDPrintf);
   const ctx: BspLoadContext = { mod, bytes, view, format, lumps, bspxLumps };
 
   // Keep model_state.loadmodel synchronized for gl_model_upload.ts hooks

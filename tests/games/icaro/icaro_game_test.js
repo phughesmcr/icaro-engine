@@ -19,13 +19,13 @@ import {
 import { cl, cls } from "../../../src/core/client/client.ts";
 import { ca_connected, SIGNONS } from "../../../src/core/host/client_host.ts";
 import {
-  Cbuf_Execute,
-  Cmd_ExecuteString,
-  Cmd_Exists,
-  src_command,
+  cbufExecute,
+  cmdExecuteString,
+  cmdExists,
+  srcCommand,
 } from "../../../src/core/console/cmd.ts";
-import { Con_SetAgentHook } from "../../../src/core/console/console.ts";
-import { Cvar_FindVar, Cvar_Set } from "../../../src/core/console/cvar.ts";
+import { conSetAgentHook } from "../../../src/core/console/console.ts";
+import { cvarFindVar, cvarSet } from "../../../src/core/console/cvar.ts";
 import { STAT_HEALTH } from "../../../src/core/common/engine_defs.ts";
 import { game_client_state } from "../../../src/core/game/game_client.ts";
 import {
@@ -75,9 +75,9 @@ import {
 import { qc_services } from "../../../src/games/shared/qc_services.ts";
 
 const printed = [];
-Con_SetAgentHook((txt) => printed.push(txt));
+conSetAgentHook((txt) => printed.push(txt));
 await TD_WithBasePak((pak) => headless_init(contentGame, { pak }));
-Con_SetAgentHook(null);
+conSetAgentHook(null);
 // VID_GetPixelRatio reads it; after Host_Init, which adds listeners to a window
 globalThis.window ??= { devicePixelRatio: 1 };
 
@@ -92,7 +92,7 @@ const labels = () => M_MenuRows().map((row) => row.label).join(", ");
 
 /** Opens the main menu and chooses the row with this label. */
 function choose(label) {
-  Cmd_ExecuteString("menu_main", src_command);
+  cmdExecuteString("menu_main", srcCommand);
   const target = M_MenuRows().findIndex((row) => row.label === label);
   assert(target >= 0, "no row " + label + " in " + labels());
   for (let i = 0; i < 10 && M_AgentState().cursor !== target; i++) {
@@ -135,22 +135,22 @@ Deno.test("icaro: it starts with nothing unknown or missing", () => {
   const text = printed.join("");
   assert(!/unknown command|failed to load/i.test(text), text);
   for (const name of ["give", "menu_main", "+showscores"]) {
-    assert(Cmd_Exists(name), name + " is missing");
+    assert(cmdExists(name), name + " is missing");
   }
-  assert(Cvar_FindVar("hudstyle") === null, "Quake's HUD was registered");
+  assert(cvarFindVar("hudstyle") === null, "Quake's HUD was registered");
 });
 
 Deno.test("icaro: every command its default config binds exists", () => {
   for (const m of default_cfg.matchAll(/^bind \S+ "?([^"\n]+)"?$/gm)) {
     for (const command of m[1].split(";")) {
       const name = command.trim().split(" ")[0];
-      assert(Cmd_Exists(name), name + " is missing");
+      assert(cmdExists(name), name + " is missing");
     }
   }
 });
 
 Deno.test("icaro: the menu before a game has no Continue or Save", () => {
-  Cmd_ExecuteString("menu_main", src_command);
+  cmdExecuteString("menu_main", srcCommand);
   assertEqual(labels(), "New Game, Load, Rooms, Options, Quit", "rows");
   press(K_ESCAPE);
 });
@@ -166,7 +166,7 @@ Deno.test("icaro: it plays the base's maps", async () => {
   for (let i = 0; i < 72; i++) headless_frame();
   assert(cl.time - time > 0.9, "a second of frames ran " + (cl.time - time));
 
-  Cmd_ExecuteString("give h 42", src_command);
+  cmdExecuteString("give h 42", srcCommand);
   for (let i = 0; i < 10; i++) headless_frame();
   assertEqual(cl.stats[STAT_HEALTH], 42, "give h");
 });
@@ -212,7 +212,7 @@ Deno.test("icaro: the agent reports health and menus, and the rl spec matches", 
 });
 
 Deno.test("icaro: each main menu row opens its screen, and escape leaves it", () => {
-  Cmd_ExecuteString("menu_main", src_command);
+  cmdExecuteString("menu_main", srcCommand);
   assertEqual(
     labels(),
     "Continue, New Game, Load, Save, Rooms, Options, Quit",
@@ -239,7 +239,7 @@ Deno.test("icaro: each main menu row opens its screen, and escape leaves it", ()
   assertEqual(menu_state.m_state, m_none, "Continue closes the menu");
   assertEqual(keyState.keyDest, key_game, "and goes back to the game");
 
-  Cmd_ExecuteString("menu_credits", src_command);
+  cmdExecuteString("menu_credits", srcCommand);
   assertEqual(menu_state.m_state, m_credits, "credits");
   assert(
     drawn(() => client.drawMenu()).text.includes("Icaro Engine"),
@@ -253,7 +253,7 @@ Deno.test("icaro: each main menu row opens its screen, and escape leaves it", ()
 });
 
 Deno.test("icaro: the main menu draws the rows that show, from the base's art", () => {
-  Cmd_ExecuteString("menu_main", src_command);
+  cmdExecuteString("menu_main", srcCommand);
   let out = drawn(() => client.drawMenu());
   // Continue to Quit, 20 pixels each; Launcher is the app's
   assertEqual(out.subpics.join(), "0,20,40,60,80,100,120", "rows");
@@ -271,7 +271,7 @@ Deno.test("icaro: the main menu draws the rows that show, from the base's art", 
 });
 
 Deno.test("icaro: a room can start on any mounted map", () => {
-  Cmd_ExecuteString("menu_gameoptions", src_command);
+  cmdExecuteString("menu_gameoptions", srcCommand);
   assertEqual(menu_state.m_state, m_gameoptions, "screen");
   const { rooms } = menu_game;
   const [episode] = rooms.episodes();
@@ -296,13 +296,13 @@ Deno.test("icaro: the HUD is a face and the health's digits", () => {
   const rect = () => input_port.sbarGetFootprint()[0];
   assert(rect().w > 0 && rect().h > 0, "the touch controls know its place");
 
-  const viewsize = Cvar_FindVar("viewsize").string;
-  Cvar_Set("viewsize", "120");
+  const viewsize = cvarFindVar("viewsize").string;
+  cvarSet("viewsize", "120");
   try {
     assertEqual(pics(100), 0, "viewsize 120 hides it");
     assertEqual(rect().w, 0, "its place then");
   } finally {
-    Cvar_Set("viewsize", viewsize);
+    cvarSet("viewsize", viewsize);
   }
 });
 
@@ -318,12 +318,12 @@ Deno.test("icaro: +showscores lists the players, most frags first", () => {
   ];
   try {
     assertEqual(drawn(client.drawHud).strings.length, 0, "not held");
-    Cmd_ExecuteString("+showscores", src_command);
+    cmdExecuteString("+showscores", srcCommand);
     const out = drawn(client.drawHud);
     assertEqual(out.strings.join(), "bob,ann,cat", "names");
     // each number is drawn from its last digit
     assertEqual(out.text, "2131-", "frags");
-    Cmd_ExecuteString("-showscores", src_command);
+    cmdExecuteString("-showscores", srcCommand);
     assertEqual(drawn(client.drawHud).strings.length, 0, "released");
 
     cl.intermission = 1;
@@ -333,7 +333,7 @@ Deno.test("icaro: +showscores lists the players, most frags first", () => {
     assertEqual(over.pics, 1, "its title");
   } finally {
     cl.intermission = 0;
-    Cmd_ExecuteString("-showscores", src_command);
+    cmdExecuteString("-showscores", srcCommand);
     Object.assign(cl, saved);
   }
 });
@@ -371,32 +371,32 @@ Deno.test("icaro: New Game asks before it ends a game", () => {
   choose("New Game");
   assert(sv.active, "the game still runs");
   press(K_ESCAPE);
-  Cbuf_Execute();
+  cbufExecute();
   assert(sv.active, "and does after escape");
   assertEqual(keyState.keyDest, key_menu, "back at the menu");
   press(K_ESCAPE);
 });
 
 Deno.test("icaro: a config saved under Quake's module runs, and Quake's settings outlive this one's", () => {
-  const volume = Cvar_FindVar("volume").string;
+  const volume = cvarFindVar("volume").string;
   localStorage.setItem("quake_cvar_hudstyle", "2"); // as Quake's module leaves it
   localStorage.setItem(
     "quake_config",
     'bind "1" "impulse 1"\nhudstyle "2"\nvolume "0.25"\nscr_sbaralpha "1"\n',
   );
   const lines = [];
-  Con_SetAgentHook((txt) => lines.push(txt));
+  conSetAgentHook((txt) => lines.push(txt));
   try {
-    Cmd_ExecuteString("exec config.cfg", src_command);
-    Cbuf_Execute();
+    cmdExecuteString("exec config.cfg", srcCommand);
+    cbufExecute();
     assertEqual(/unknown/i.test(lines.join("")), false, lines.join(""));
-    assertEqual(Cvar_FindVar("volume").value, 0.25, "a setting both have");
+    assertEqual(cvarFindVar("volume").value, 0.25, "a setting both have");
     assertEqual(Host_WriteConfiguration(), true, "saved");
     const config = localStorage.getItem("quake_config");
     assert(config.includes('bind "1" "impulse 1"'), "Quake's key");
     assertEqual(localStorage.getItem("quake_cvar_hudstyle"), "2", "hudstyle");
   } finally {
-    Con_SetAgentHook(null);
-    Cvar_Set("volume", volume);
+    conSetAgentHook(null);
+    cvarSet("volume", volume);
   }
 });

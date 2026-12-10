@@ -26,7 +26,7 @@ import {
 import { STORAGE_RegisterPort } from "../../platform/ports/userdata_port.ts";
 import { COM_CheckParm } from "../common/com_args.ts";
 import { com_args_state } from "../common/com_args_state.ts";
-import { Con_Printf } from "../common/con_print.ts";
+import { conPrintf } from "../common/con_print.ts";
 import type {
   com_file_t,
   com_map_t,
@@ -53,7 +53,7 @@ export function COM_IsBasePakURL(url: string): boolean {
  * functions.
  */
 export const defaultPakFs: PakFileSystem = new PakFileSystem({
-  conPrintf: Con_Printf,
+  conPrintf,
   sysPrintf: Sys_Printf,
   fatalError: (message: string) => Sys_Error(message),
   takePrefetched: Pak_TakePrefetched,

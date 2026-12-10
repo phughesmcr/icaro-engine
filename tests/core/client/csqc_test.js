@@ -27,18 +27,18 @@ import {
   CL_ParseStuffText,
 } from "../../../src/core/client/cl_parse.ts";
 import {
-  Cbuf_Execute,
-  Cmd_ExecuteString,
-  Cmd_FindCommand,
-  src_command,
+  cbufExecute,
+  cmdExecuteString,
+  cmdFindCommand,
+  srcCommand,
 } from "../../../src/core/console/cmd.ts";
-import { cmd_state } from "../../../src/core/console/cmd_state.ts";
+import { cmdState } from "../../../src/core/console/cmd_state.ts";
 import {
-  Cvar_FindVar,
-  Cvar_RestoreServerChanges,
-  Cvar_Set,
+  cvarFindVar,
+  cvarRestoreServerChanges,
+  cvarSet,
 } from "../../../src/core/console/cvar.ts";
-import { Con_SetAgentHook } from "../../../src/core/console/console.ts";
+import { conSetAgentHook } from "../../../src/core/console/console.ts";
 import { COM_AddVirtualFile } from "../../../src/core/pak/pak.ts";
 import { pr_checkextension } from "../../../src/core/progs/pr_builtins.ts";
 import { cl_qcvm, qcvm, sv_qcvm } from "../../../src/core/progs/progs_state.ts";
@@ -150,13 +150,13 @@ function asRemote(fn) {
 /** The console text of fn, refusals included */
 function captured(fn) {
   const lines = [];
-  Cmd_ExecuteString("developer 1", src_command);
-  Con_SetAgentHook((txt) => lines.push(txt));
+  cmdExecuteString("developer 1", srcCommand);
+  conSetAgentHook((txt) => lines.push(txt));
   try {
     fn();
   } finally {
-    Con_SetAgentHook(null);
-    Cmd_ExecuteString("developer 0", src_command);
+    conSetAgentHook(null);
+    cmdExecuteString("developer 0", srcCommand);
   }
   return lines.join("");
 }
@@ -172,7 +172,7 @@ function runInit(calls, remote) {
   const run = () =>
     captured(() => {
       load({ CSQC_Init: calls, CSQC_DrawHud: [] });
-      Cbuf_Execute();
+      cbufExecute();
     });
   try {
     const out = remote ? asRemote(run) : run();
@@ -358,7 +358,7 @@ Deno.test("csqc trust: localcmd on the player's own server runs as typed", () =>
     runInit([["localcmd", 'bind F12 "impulse 9"\n']], false);
     assertEqual(keybindings[K_F12], "impulse 9", "local bind");
   } finally {
-    Cmd_ExecuteString("unbind F12", src_command);
+    cmdExecuteString("unbind F12", srcCommand);
   }
 });
 
@@ -388,7 +388,7 @@ Deno.test("csqc trust: a remote server's localcmd is filtered, cmd allowed", () 
     CL_ClearStuffText();
     const out = captured(() => {
       CL_ParseStuffText("cmd say x\n\x02cmd say y\nbf;\x02cmd say z\n");
-      Cbuf_Execute();
+      cbufExecute();
     });
     assert(out.includes("Server tried to"), out);
   });
@@ -418,7 +418,7 @@ Deno.test("csqc trust: local at load and at the call, or untrusted", () => {
     try {
       at(!remoteAtLoad, () => {
         CL_DrawCSQCHud(false, false);
-        Cbuf_Execute();
+        cbufExecute();
       });
     } finally {
       CL_ShutdownCSProgs();
@@ -428,8 +428,8 @@ Deno.test("csqc trust: local at load and at the call, or untrusted", () => {
 });
 
 Deno.test("csqc trust: cvar_set", () => {
-  const sensitivity = Cvar_FindVar("sensitivity");
-  const skyfog = Cvar_FindVar("r_skyfog");
+  const sensitivity = cvarFindVar("sensitivity");
+  const skyfog = cvarFindVar("r_skyfog");
   const saved = [sensitivity.string, skyfog.string];
   const calls = [["cvar_set", "sensitivity", "9"], [
     "cvar_set",
@@ -441,23 +441,23 @@ Deno.test("csqc trust: cvar_set", () => {
     assertEqual(sensitivity.string, saved[0], "not SERVER_OK");
     assert(r.out.includes("Server tried to set sensitivity"), r.out);
     assertEqual(skyfog.string, "0.125", "SERVER_OK");
-    assert(cmd_state.cmd_server_text === false, "flag left set");
-    Cvar_RestoreServerChanges();
+    assert(cmdState.cmdServerText === false, "flag left set");
+    cvarRestoreServerChanges();
     assertEqual(skyfog.string, saved[1], "not put back");
 
     runInit(calls, false);
     assertEqual(sensitivity.string, "9", "local");
-    Cvar_RestoreServerChanges();
+    cvarRestoreServerChanges();
     assertEqual(skyfog.string, "0.125", "a local change was undone");
   } finally {
-    Cvar_Set("sensitivity", saved[0]);
-    Cvar_Set("r_skyfog", saved[1]);
+    cvarSet("sensitivity", saved[0]);
+    cvarSet("r_skyfog", saved[1]);
   }
 });
 
 Deno.test("csqc trust: registercommand takes no existing name", () => {
-  const bind = Cmd_FindCommand("bind");
-  Cmd_ExecuteString('alias csqctest_alias "echo x"', src_command);
+  const bind = cmdFindCommand("bind");
+  cmdExecuteString('alias csqctest_alias "echo x"', srcCommand);
   try {
     for (const remote of [false, true]) {
       const run = () =>
@@ -477,23 +477,23 @@ Deno.test("csqc trust: registercommand takes no existing name", () => {
       if (remote) asRemote(run);
       else run();
       try {
-        assert(Cmd_FindCommand("csqctest_new") !== null, "not registered");
+        assert(cmdFindCommand("csqctest_new") !== null, "not registered");
         for (const name of ["Bind", "SENSITIVITY", "csqctest_alias", "a b"]) {
-          const found = Cmd_FindCommand(name);
+          const found = cmdFindCommand(name);
           assert(found === null || found === bind, "registered " + name);
         }
-        assertEqual(Cmd_FindCommand("bind"), bind, "bind replaced");
+        assertEqual(cmdFindCommand("bind"), bind, "bind replaced");
         const out = captured(() =>
-          Cmd_ExecuteString("csqctest_new", src_command)
+          cmdExecuteString("csqctest_new", srcCommand)
         );
         assert(out.includes("gamecode not running"), out);
       } finally {
         CL_ShutdownCSProgs();
       }
-      assert(Cmd_FindCommand("csqctest_new") === null, "not removed");
+      assert(cmdFindCommand("csqctest_new") === null, "not removed");
     }
   } finally {
-    Cmd_ExecuteString("unalias csqctest_alias", src_command);
+    cmdExecuteString("unalias csqctest_alias", srcCommand);
   }
 });
 
@@ -505,7 +505,7 @@ Deno.test("csqc trust: break prints, and cvars read", () => {
     load({ CSQC_Init: [["cvar", "sensitivity"]], CSQC_DrawHud: [] })
   );
   try {
-    assertEqual(g("result"), Cvar_FindVar("sensitivity").value, "cvar");
+    assertEqual(g("result"), cvarFindVar("sensitivity").value, "cvar");
   } finally {
     CL_ShutdownCSProgs();
   }
@@ -524,12 +524,12 @@ Deno.test("csqc: a client with no renderer, cl_nocsqc or no extensions loads non
   try {
     for (const [cvar, off] of [[cl_nocsqc, "1"], [pr_checkextension, "0"]]) {
       const was = cvar.string;
-      Cvar_Set(cvar.name, off);
+      cvarSet(cvar.name, off);
       try {
         CL_LoadCSProgs();
         assert(cl_qcvm.progs === null, cvar.name + " didn't block");
       } finally {
-        Cvar_Set(cvar.name, was);
+        cvarSet(cvar.name, was);
       }
     }
     CL_LoadCSProgs();
@@ -553,7 +553,7 @@ Deno.test("csqc: an autocvar_ function global with a bad value still loads", () 
       "the program didn't load",
     );
     assertEqual(
-      Cvar_FindVar("csqctest_badfn").string,
+      cvarFindVar("csqctest_badfn").string,
       "bad function 99",
       "the cvar's default",
     );
@@ -589,7 +589,7 @@ for (const where of ["CSQC_Init", "CSQC_DrawHud", "CSQC_Shutdown"]) {
       "not a program error: " + thrown,
     );
     assert(cl_qcvm.progs === null && CL_HasCSQCHud() === false, "loaded");
-    assert(Cmd_FindCommand("csqctest_error") === null, "command left");
+    assert(cmdFindCommand("csqctest_error") === null, "command left");
     assert(qcvm === sv_qcvm && sv_qcvm.pr_depth === 0, "VM state left");
   });
 }

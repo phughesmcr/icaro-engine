@@ -15,7 +15,7 @@ import {
   headless_wait_signon,
 } from "../src/app/headless_host.ts";
 import { contentGame } from "../src/app/client_games.ts";
-import { Cbuf_AddText, Cmd_AddCommand } from "../src/core/console/cmd.ts";
+import { cbufAddText, cmdAddCommand } from "../src/core/console/cmd.ts";
 import { cl, cls } from "../src/core/client/client.ts";
 import { CL_ParseStuffText } from "../src/core/client/cl_parse.ts";
 import * as net from "../src/core/net/net.ts";
@@ -68,7 +68,7 @@ try {
 }
 
 let probed = 0;
-Cmd_AddCommand("stats_probe", () => probed++);
+cmdAddCommand("stats_probe", () => probed++);
 
 function step(n) {
   for (let i = 0; i < n; i++) headless_frame();
@@ -185,7 +185,7 @@ Deno.test("custom stats: a new map gets the same values again", async () => {
   setValues();
   step(5);
   checkValues("before changelevel");
-  Cbuf_AddText("changelevel next\n");
+  cbufAddText("changelevel next\n");
   step(2);
   await headless_wait_signon();
   step(5);

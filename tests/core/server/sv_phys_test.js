@@ -27,14 +27,11 @@ import {
   SV_WalkMove,
 } from "../../../src/core/server/sv_phys.ts";
 import { host_timing } from "../../../src/core/host/host_state.ts";
+import { cmdExecuteString, srcCommand } from "../../../src/core/console/cmd.ts";
 import {
-  Cmd_ExecuteString,
-  src_command,
-} from "../../../src/core/console/cmd.ts";
-import {
-  Cvar_FindVar,
-  Cvar_RegisterVariable,
-  Cvar_Set,
+  cvarFindVar,
+  cvarRegisterVariable,
+  cvarSet,
 } from "../../../src/core/console/cvar.ts";
 import {
   OFS_RETURN,
@@ -137,31 +134,31 @@ Deno.test("SV_AddGravity reads a custom gravity field", () => {
 
 Deno.test("edgefriction console cvar updates the movement setting", () => {
   const oldString = sv_edgefriction.string;
-  const registered = Cvar_FindVar(sv_edgefriction.name);
+  const registered = cvarFindVar(sv_edgefriction.name);
 
   if (registered === null) {
-    Cvar_RegisterVariable(sv_edgefriction);
+    cvarRegisterVariable(sv_edgefriction);
   } else if (registered !== sv_edgefriction) {
     throw new Error("edgefriction name is owned by another cvar");
   }
 
-  if (Cvar_FindVar("edgefriction") !== sv_edgefriction) {
+  if (cvarFindVar("edgefriction") !== sv_edgefriction) {
     throw new Error("edgefriction is not the registered movement cvar");
   }
 
   try {
-    if (Cvar_FindVar("sv_edgefriction") !== null) {
+    if (cvarFindVar("sv_edgefriction") !== null) {
       throw new Error("obsolete sv_edgefriction cvar is still registered");
     }
 
-    Cmd_ExecuteString("edgefriction 1.25", src_command);
+    cmdExecuteString("edgefriction 1.25", srcCommand);
     if (sv_edgefriction.value !== 1.25) {
       throw new Error(
         `expected edge friction 1.25, got ${sv_edgefriction.value}`,
       );
     }
   } finally {
-    Cvar_Set(sv_edgefriction.name, oldString);
+    cvarSet(sv_edgefriction.name, oldString);
   }
 });
 

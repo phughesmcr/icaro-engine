@@ -483,7 +483,7 @@ async function agent_mcp_start(
     throw new Error('no map "' + map + '"');
   }
 
-  e.cmd.Cmd_ExecuteString("disconnect", e.cmd.src_command);
+  e.cmd.cmdExecuteString("disconnect", e.cmd.srcCommand);
   game_origin = e.agent.Agent_Tics();
   if (args.seed !== undefined) {
     e.sys.Sys_SetRandomSeed(args.seed);

@@ -164,7 +164,7 @@ Deno.test("advanced menu: every row is a real cvar whose default the row can rea
   // deno fmt's layout. Group 2 is the name and group 4 the default
   const patterns = [
     /name:\s*(['"])([A-Za-z0-9_]+)\1,\s*string:\s*(['"])([^'"]*)\3/g,
-    /new cvar_t\(\s*(['"])([A-Za-z0-9_]+)\1,\s*(['"])([^'"]*)\3/g,
+    /new Cvar\(\s*(['"])([A-Za-z0-9_]+)\1,\s*(['"])([^'"]*)\3/g,
   ];
   async function scanDir(dirURL) {
     for await (const entry of Deno.readDir(dirURL)) {
@@ -348,16 +348,16 @@ Deno.test("advanced menu: Options row, page list, slider taps, wrapping, scrolli
   const realLast = advancedPages[last];
   advancedPages[last] = page;
   try {
-    cmd.Cbuf_Init();
-    cmd.Cmd_Init();
+    cmd.cbufInit();
+    cmd.cmdInit();
     keys.keyInit();
     menu.M_Init();
     for (const item of items) {
       if (
         item.cvar !== "test_adv_missing" &&
-        cvar.Cvar_FindVar(item.cvar) === null
+        cvar.cvarFindVar(item.cvar) === null
       ) {
-        cvar.Cvar_RegisterVariable({
+        cvar.cvarRegisterVariable({
           name: item.cvar,
           string: item.min !== undefined ? "-70" : "0",
           value: 0,
@@ -365,8 +365,8 @@ Deno.test("advanced menu: Options row, page list, slider taps, wrapping, scrolli
       }
     }
 
-    cvar.Cvar_Set("test_adv_slider", "-70");
-    const value = (name) => cvar.Cvar_FindVar(name).value;
+    cvar.cvarSet("test_adv_slider", "-70");
+    const value = (name) => cvar.cvarFindVar(name).value;
 
     const w = draw.Draw_GetVirtualWidth();
     const h = draw.Draw_GetVirtualHeight();
@@ -375,7 +375,7 @@ Deno.test("advanced menu: Options row, page list, slider taps, wrapping, scrolli
     const row = (r) => 48 + r * 8 + 4;
 
     // Options row 15 opens the page list; the test page is its last row
-    cmd.Cmd_ExecuteString("menu_options");
+    cmd.cmdExecuteString("menu_options");
     tap(100, 32 + 15 * 8 + 4);
     assertEqual(
       menu_state.m_state,

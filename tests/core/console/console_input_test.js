@@ -1,7 +1,7 @@
 // Console input, scrolling and the console scale.
 import { assertEqual } from "../../support/assert.js";
 import { keyState } from "../../../src/core/keys/key_state.ts";
-import { con_state } from "../../../src/core/console/con_state.ts";
+import { conState } from "../../../src/core/console/con_state.ts";
 import { game_client_state } from "../../../src/core/game/game_client.ts";
 import { defaultViewportHeightCss } from "../../../src/core/console/con_draw.ts";
 import { ConsoleSystem } from "../../../src/core/console/console_system.ts";
@@ -36,16 +36,16 @@ const { COM_AddPack, COM_ListFiles } = await import(
 globalThis.window = { devicePixelRatio: 1 };
 const scr = await import("../../../src/core/draw/gl_screen.ts");
 const draw = await import("../../../src/core/draw/gl_draw.ts");
-cmd.Cbuf_Init();
-cmd.Cmd_Init();
+cmd.cbufInit();
+cmd.cmdInit();
 keys.keyInit();
-con.Con_Init();
+con.conInit();
 keys.keySetExternals({
   scr_conscale: scr.scr_conscale,
   Draw_GetVirtualHeight: draw.Draw_GetVirtualHeight,
   Draw_SetCanvasScale: draw.Draw_SetCanvasScale,
 });
-con.Con_SetExternals({
+con.conSetExternals({
   Draw_GetVirtualWidth: draw.Draw_GetVirtualWidth,
   Draw_GetVirtualHeight: draw.Draw_GetVirtualHeight,
 });
@@ -63,9 +63,9 @@ const {
   K_DOWNARROW,
 } = keys;
 
-cmd.Cbuf_Init();
+cmd.cbufInit();
 
-cmd.Cmd_Init();
+cmd.cmdInit();
 
 keys.keySetHistoryStorage(null);
 
@@ -77,12 +77,12 @@ keys.keySetExternals({ cls: { state: 2, demoplayback: false, signon: 0 } });
 globalThis.window = { devicePixelRatio: 1 };
 
 // gl_draw.ts sizes the console from it
-con.Con_Init();
+con.conInit();
 
 // Console output, read back by drawing the console
 const drawn = new Map();
 
-con.Con_SetExternals({
+con.conSetExternals({
   Draw_Character: (x, y, c) => {
     const row = drawn.get(y) ?? [];
     row[(x >> 3) - 1] = c;
@@ -93,7 +93,7 @@ con.Con_SetExternals({
 
 function consoleText() {
   drawn.clear();
-  con.Con_DrawConsole(8 * 200, false);
+  con.conDrawConsole(8 * 200, false);
   const rows = [...drawn.keys()].sort((a, b) => a - b);
   return rows.map((y) =>
     String.fromCharCode(...drawn.get(y).map((c) => c ?? 32)).trimEnd()
@@ -133,7 +133,7 @@ function reset() {
   keys.keySetHistoryStorage(null);
   keys.historyInit();
   keyState.keyDest = keys.key_console;
-  cmd.Cbuf_Init();
+  cmd.cbufInit();
   if (keyState.keyInsert === 0) press(K_INS);
 }
 
@@ -235,12 +235,12 @@ Deno.test("console: held editing keys autorepeat, other keys do not", () => {
   // in the game, repeats are still dropped
   keyState.keyDest = keys.key_game;
   let runs = 0;
-  cmd.Cmd_AddCommand("repeat_probe", () => runs++);
+  cmd.cmdAddCommand("repeat_probe", () => runs++);
   keys.keySetBinding(113, "repeat_probe"); // 'q'
   keys.keyEvent(113, true);
   keys.keyEvent(113, true);
   keys.keyEvent(113, false);
-  cmd.Cbuf_Execute();
+  cmd.cbufExecute();
   assertEqual(runs, 1, "game key ran once");
   keys.keySetBinding(113, "");
 
@@ -248,14 +248,14 @@ Deno.test("console: held editing keys autorepeat, other keys do not", () => {
   reset();
   type("abcd");
   keyState.keyDest = keys.key_game;
-  con_state.con_forcedup = true;
+  conState.conForcedUp = true;
   try {
     keys.keyEvent(K_LEFTARROW, true);
     keys.keyEvent(K_LEFTARROW, true);
     keys.keyEvent(K_LEFTARROW, false);
     assertEqual(lineWithCursor(), "ab|cd", "left repeated with con_forcedup");
   } finally {
-    con_state.con_forcedup = false;
+    conState.conForcedUp = false;
   }
 });
 
@@ -290,11 +290,11 @@ Deno.test("console: Up/Down walk the history of entered lines", () => {
 Deno.test("console: Enter adds the line to the command buffer", () => {
   reset();
   const ran = [];
-  cmd.Cmd_AddCommand("enter_probe", () => ran.push(cmd.Cmd_Argv(1)));
+  cmd.cmdAddCommand("enter_probe", () => ran.push(cmd.cmdArgv(1)));
   type("enter_probe ok");
   press(K_LEFTARROW); // the whole line runs, wherever the cursor is
   press(K_ENTER);
-  cmd.Cbuf_Execute();
+  cmd.cbufExecute();
   assertEqual(ran.join(), "ok", "ran");
   assertEqual(lineWithCursor(), "|", "new empty line");
 });
@@ -570,18 +570,18 @@ function setupCompletion() {
       "zzcmd_beta",
     ]
   ) {
-    cmd.Cmd_AddCommand(name, () => {});
+    cmd.cmdAddCommand(name, () => {});
   }
-  cvar.Cvar_RegisterVariable({ name: "zzcmd_gamma", string: "1", value: 1 });
+  cvar.cvarRegisterVariable({ name: "zzcmd_gamma", string: "1", value: 1 });
   const mode = { name: "zzmode", string: "a", value: 0 };
-  cvar.Cvar_RegisterVariable(mode);
-  cvar.Cvar_SetCompletion(mode, (_var, partial) => {
+  cvar.cvarRegisterVariable(mode);
+  cvar.cvarSetCompletion(mode, (_var, partial) => {
     for (const v of ["linear", "nearest", "next"]) {
-      con.Con_AddToTabList(v, partial, null);
+      con.conAddToTabList(v, partial, null);
     }
   });
-  cmd.Cbuf_AddText('alias zzcmd_delta "echo hi"\n');
-  cmd.Cbuf_Execute();
+  cmd.cbufAddText('alias zzcmd_delta "echo hi"\n');
+  cmd.cbufExecute();
 
   // a pack with two maps, an item model and a demo
   const files = [
@@ -697,7 +697,7 @@ Deno.test("console: drawing the input line leaves the line intact", () => {
   press(K_LEFTARROW);
   const copy = keyLines[keyState.editLine].slice();
   drawn.clear();
-  con.Con_DrawConsole(8 * 10, true);
+  con.conDrawConsole(8 * 10, true);
   const inputRow = drawn.get(8 * 10 - 16);
   assertEqual(String.fromCharCode(...inputRow.slice(0, 7)), "]abcdef", "drawn");
   for (let i = 0; i < copy.length; i++) {
@@ -716,12 +716,12 @@ function withConsole(conscale, fn) {
   try {
     scr.scr_conscale.value = conscale;
     keyState.keyDest = keys.key_console;
-    con_state.con_backscroll = 0;
+    conState.conBackscroll = 0;
     fn();
   } finally {
     scr.scr_conscale.value = oldScale;
     keyState.keyDest = oldDest;
-    con_state.con_backscroll = 0;
+    conState.conBackscroll = 0;
     keys.keyEvent(K_CTRL, false);
   }
 }
@@ -737,8 +737,8 @@ Deno.test("Ctrl+Home stops at the top on the automatic scale", () => {
   withConsole(0, () => {
     ctrlHome();
     assertEqual(
-      con_state.con_backscroll,
-      con_state.con_totallines - 30 - 1,
+      conState.conBackscroll,
+      conState.conTotalLines - 30 - 1,
       "top",
     );
   });
@@ -748,16 +748,16 @@ Deno.test("Ctrl+Home and PgUp stop at the top on the console canvas", () => {
   withConsole(1, () => {
     ctrlHome();
     assertEqual(
-      con_state.con_backscroll,
-      con_state.con_totallines - 60 - 1,
+      conState.conBackscroll,
+      conState.conTotalLines - 60 - 1,
       "Ctrl+Home: 60 rows fit",
     );
 
     keys.keyEvent(keys.K_PGUP, true);
     keys.keyEvent(keys.K_PGUP, false);
     assertEqual(
-      con_state.con_backscroll,
-      con_state.con_totallines - 60 - 1,
+      conState.conBackscroll,
+      conState.conTotalLines - 60 - 1,
       "PgUp clamps to the same top",
     );
   });
@@ -765,18 +765,18 @@ Deno.test("Ctrl+Home and PgUp stop at the top on the console canvas", () => {
 
 Deno.test("Con_CheckResize preserves lines across width shrinks and grows", () => {
   let virtualWidth = 320; // (320 >> 3) - 2 = 38 cols
-  con.Con_SetExternals({ Draw_GetVirtualWidth: () => virtualWidth });
+  con.conSetExternals({ Draw_GetVirtualWidth: () => virtualWidth });
   try {
-    con.Con_CheckResize();
-    assertEqual(con_state.con_linewidth, 38, "initial width");
-    con.Con_Clear_f();
-    con.Con_Printf("alpha 0123456789abcdefghij\n");
-    con.Con_Printf("beta line\n");
+    con.conCheckResize();
+    assertEqual(conState.conLineWidth, 38, "initial width");
+    con.conClearF();
+    con.conPrintf("alpha 0123456789abcdefghij\n");
+    con.conPrintf("beta line\n");
 
     // Shrink to 18 columns: (160 >> 3) - 2 = 18
     virtualWidth = 160;
-    con.Con_CheckResize();
-    assertEqual(con_state.con_linewidth, 18, "shrunk width");
+    con.conCheckResize();
+    assertEqual(conState.conLineWidth, 18, "shrunk width");
     const shrunk = consoleText();
     assertEqual(
       shrunk.includes("alpha 0123456789ab"),
@@ -791,8 +791,8 @@ Deno.test("Con_CheckResize preserves lines across width shrinks and grows", () =
 
     // Grow to 78 columns: (640 >> 3) - 2 = 78
     virtualWidth = 640;
-    con.Con_CheckResize();
-    assertEqual(con_state.con_linewidth, 78, "grown width");
+    con.conCheckResize();
+    assertEqual(conState.conLineWidth, 78, "grown width");
     const grown = consoleText();
     assertEqual(
       grown.includes("alpha 0123456789ab"),
@@ -805,19 +805,19 @@ Deno.test("Con_CheckResize preserves lines across width shrinks and grows", () =
       "second line preserved on grow",
     );
   } finally {
-    con.Con_SetExternals({ Draw_GetVirtualWidth: draw.Draw_GetVirtualWidth });
-    con.Con_CheckResize();
+    con.conSetExternals({ Draw_GetVirtualWidth: draw.Draw_GetVirtualWidth });
+    con.conCheckResize();
   }
 });
 
 Deno.test("Con_Clear_f resets the buffer to spaces", () => {
-  con.Con_Printf("marker before clear\n");
+  con.conPrintf("marker before clear\n");
   assertEqual(
     consoleText().includes("marker before clear"),
     true,
     "printed before clear",
   );
-  con.Con_Clear_f();
+  con.conClearF();
   assertEqual(
     consoleText().trim(),
     "",
@@ -833,28 +833,28 @@ Deno.test("Con_SafePrintf suppresses updateScreen and restores its guard on thro
     menuMain: () => {},
     endLoadingPlaque: () => {},
   };
-  con.Con_SetExternals({ cls: { state: 2, signon: 0 } });
+  con.conSetExternals({ cls: { state: 2, signon: 0 } });
   try {
-    con.Con_Printf("normal print\n");
+    con.conPrintf("normal print\n");
     assertEqual(updates, 1, "Con_Printf triggers updateScreen before signon");
 
-    con.Con_SafePrintf("safe print\n");
+    con.conSafePrintf("safe print\n");
     assertEqual(updates, 1, "Con_SafePrintf suppresses updateScreen");
 
-    con.Con_SetAgentHook(() => {
+    con.conSetAgentHook(() => {
       throw new Error("boom");
     });
     let threw = false;
     try {
-      con.Con_SafePrintf("throwing safe print\n");
+      con.conSafePrintf("throwing safe print\n");
     } catch {
       threw = true;
     } finally {
-      con.Con_SetAgentHook(null);
+      con.conSetAgentHook(null);
     }
     assertEqual(threw, true, "hook error propagated");
 
-    con.Con_Printf("after throw\n");
+    con.conPrintf("after throw\n");
     assertEqual(
       updates,
       2,
@@ -862,27 +862,27 @@ Deno.test("Con_SafePrintf suppresses updateScreen and restores its guard on thro
     );
   } finally {
     game_client_state.client = prevClient;
-    con.Con_SetExternals({ cls: { state: 0, signon: 0 } });
+    con.conSetExternals({ cls: { state: 0, signon: 0 } });
   }
 });
 
 Deno.test("ConsoleBuffer works as an isolated instance without touching con_state", () => {
   const buf = new ConsoleBuffer();
   const state = {
-    con_linewidth: -1,
-    con_forcedup: false,
-    con_totallines: 0,
-    con_backscroll: 5,
-    con_vislines: 0,
-    con_initialized: true,
-    con_notifylines: 0,
+    conLineWidth: -1,
+    conForcedUp: false,
+    conTotalLines: 0,
+    conBackscroll: 5,
+    conVisLines: 0,
+    conInitialized: true,
+    conNotifyLines: 0,
   };
   let now = 1.5;
   const sounds = [];
 
   buf.resize(state, 320); // 38 cols
-  assertEqual(state.con_linewidth, 38, "width");
-  assertEqual(state.con_backscroll, 0, "resize resets backscroll");
+  assertEqual(state.conLineWidth, 38, "width");
+  assertEqual(state.conBackscroll, 0, "resize resets backscroll");
 
   buf.print(state, "\x01hi\n", () => now, (s) => sounds.push(s));
   assertEqual(sounds.length, 1, "talk sound played");
@@ -910,20 +910,20 @@ Deno.test("TabCompleter works as an isolated instance for sorting, dedupe and ba
   assertEqual(completer.tablist.length, 2, "two unique matches");
   assertEqual(completer.tablist[0].name, "map_alpha", "sorted first");
   assertEqual(completer.tablist[1].name, "map_zeta", "sorted second");
-  assertEqual(completer.bash_singlematch, false, "multiple matches");
-  assertEqual(completer.bash_partial, "map_", "longest common prefix");
+  assertEqual(completer.bashSingleMatch, false, "multiple matches");
+  assertEqual(completer.bashPartial, "map_", "longest common prefix");
 
   completer.clearList();
   assertEqual(completer.tablist.length, 0, "cleared");
-  assertEqual(completer.bash_singlematch, true, "singlematch reset");
+  assertEqual(completer.bashSingleMatch, true, "singlematch reset");
 });
 
 Deno.test("ConsoleBuffer.print matches WinQuake character-by-character word-wrap across edge cases", () => {
   // Reference WinQuake O(N*W) character-by-character print algorithm
   function refPrint(state, buf, txt) {
-    state.con_backscroll = 0;
-    const lw = state.con_linewidth;
-    const total = state.con_totallines;
+    state.conBackscroll = 0;
+    const lw = state.conLineWidth;
+    const total = state.conTotalLines;
     let pos = 0;
     let mask = 0;
     if (txt.charCodeAt(0) === 1 || txt.charCodeAt(0) === 2) {
@@ -977,25 +977,25 @@ Deno.test("ConsoleBuffer.print matches WinQuake character-by-character word-wrap
   for (const vidWidth of [96, 160, 320]) { // linewidths: 10, 18, 38
     const actualBuf = new ConsoleBuffer();
     const actualState = {
-      con_linewidth: -1,
-      con_forcedup: false,
-      con_totallines: 0,
-      con_backscroll: 0,
-      con_vislines: 0,
-      con_initialized: true,
-      con_notifylines: 0,
+      conLineWidth: -1,
+      conForcedUp: false,
+      conTotalLines: 0,
+      conBackscroll: 0,
+      conVisLines: 0,
+      conInitialized: true,
+      conNotifyLines: 0,
     };
     actualBuf.resize(actualState, vidWidth);
 
     const refBuf = new ConsoleBuffer();
     const refState = {
-      con_linewidth: -1,
-      con_forcedup: false,
-      con_totallines: 0,
-      con_backscroll: 0,
-      con_vislines: 0,
-      con_initialized: true,
-      con_notifylines: 0,
+      conLineWidth: -1,
+      conForcedUp: false,
+      conTotalLines: 0,
+      conBackscroll: 0,
+      conVisLines: 0,
+      conInitialized: true,
+      conNotifyLines: 0,
     };
     refBuf.resize(refState, vidWidth);
 
@@ -1026,21 +1026,21 @@ Deno.test("ConsoleBuffer.print matches WinQuake character-by-character word-wrap
 Deno.test("ConsoleBuffer.resize preserves wrapped ring-buffer rows on shrink and grow", () => {
   const buf = new ConsoleBuffer();
   const state = {
-    con_linewidth: -1,
-    con_forcedup: false,
-    con_totallines: 0,
-    con_backscroll: 3,
-    con_vislines: 0,
-    con_initialized: true,
-    con_notifylines: 0,
+    conLineWidth: -1,
+    conForcedUp: false,
+    conTotalLines: 0,
+    conBackscroll: 3,
+    conVisLines: 0,
+    conInitialized: true,
+    conNotifyLines: 0,
   };
 
   // Uninitialized width (< 1 col) defaults to 38 cols
   buf.resize(state, 0);
-  assertEqual(state.con_linewidth, 38, "default width 38");
+  assertEqual(state.conLineWidth, 38, "default width 38");
 
-  // Wrap around the ring buffer past con_totallines
-  for (let i = 0; i < state.con_totallines + 5; i++) {
+  // Wrap around the ring buffer past conTotalLines
+  for (let i = 0; i < state.conTotalLines + 5; i++) {
     buf.print(
       state,
       `line_${String(i).padStart(4, "0")}_tail\n`,
@@ -1048,13 +1048,13 @@ Deno.test("ConsoleBuffer.resize preserves wrapped ring-buffer rows on shrink and
       null,
     );
   }
-  const lastIdx = state.con_totallines + 4;
+  const lastIdx = state.conTotalLines + 4;
   const lastMarker = `line_${String(lastIdx).padStart(4, "0")}`;
 
   // Shrink to 12 cols: (112 >> 3) - 2 = 12
   buf.resize(state, 112);
-  assertEqual(state.con_linewidth, 12, "shrunk to 12 cols");
-  assertEqual(state.con_backscroll, 0, "backscroll reset");
+  assertEqual(state.conLineWidth, 12, "shrunk to 12 cols");
+  assertEqual(state.conBackscroll, 0, "backscroll reset");
   assertEqual(
     buf.dumpText(state).includes(lastMarker),
     true,
@@ -1063,7 +1063,7 @@ Deno.test("ConsoleBuffer.resize preserves wrapped ring-buffer rows on shrink and
 
   // Grow to 60 cols: (496 >> 3) - 2 = 60
   buf.resize(state, 496);
-  assertEqual(state.con_linewidth, 60, "grown to 60 cols");
+  assertEqual(state.conLineWidth, 60, "grown to 60 cols");
   assertEqual(
     buf.dumpText(state).includes(lastMarker),
     true,
@@ -1091,7 +1091,7 @@ Deno.test("TabCompleter binary-search maintains sorted unique matches and suppor
     "m_a,m_b,m_c,m_d",
     "sorted and deduped",
   );
-  assertEqual(completer.bash_partial, "m_", "common prefix");
+  assertEqual(completer.bashPartial, "m_", "common prefix");
 
   // Injected sources via buildList
   reset();
@@ -1102,16 +1102,16 @@ Deno.test("TabCompleter binary-search maintains sorted unique matches and suppor
     "sv_aim:cvar,sv_alpha:alias,sv_beta:alias,sv_cmd:command,sv_gravity:cvar",
     "custom sources sorted and first-wins deduped",
   );
-  assertEqual(completer.bash_partial, "sv_", "custom common prefix");
+  assertEqual(completer.bashPartial, "sv_", "custom common prefix");
 });
 
 Deno.test("TabCompleter does not clobber global Cmd_Argc, Cmd_Argv, or Cmd_Args", () => {
   setupCompletion();
-  cmd.Cmd_TokenizeString("outer_cmd first_arg second_arg");
-  assertEqual(cmd.Cmd_Argc(), 3, "initial argc");
-  assertEqual(cmd.Cmd_Argv(0), "outer_cmd", "initial argv(0)");
-  assertEqual(cmd.Cmd_Argv(1), "first_arg", "initial argv(1)");
-  assertEqual(cmd.Cmd_Args(), "first_arg second_arg", "initial args");
+  cmd.cmdTokenizeString("outer_cmd first_arg second_arg");
+  assertEqual(cmd.cmdArgc(), 3, "initial argc");
+  assertEqual(cmd.cmdArgv(0), "outer_cmd", "initial argv(0)");
+  assertEqual(cmd.cmdArgv(1), "first_arg", "initial argv(1)");
+  assertEqual(cmd.cmdArgs(), "first_arg second_arg", "initial args");
 
   reset();
   type("map zze");
@@ -1123,29 +1123,29 @@ Deno.test("TabCompleter does not clobber global Cmd_Argc, Cmd_Argv, or Cmd_Args"
   });
   completer.buildList("zze");
   assertEqual(completer.tablist.length, 2, "buildList found maps");
-  assertEqual(cmd.Cmd_Argc(), 3, "argc preserved after buildList");
+  assertEqual(cmd.cmdArgc(), 3, "argc preserved after buildList");
   assertEqual(
-    cmd.Cmd_Argv(0),
+    cmd.cmdArgv(0),
     "outer_cmd",
     "argv(0) preserved after buildList",
   );
   assertEqual(
-    cmd.Cmd_Argv(2),
+    cmd.cmdArgv(2),
     "second_arg",
     "argv(2) preserved after buildList",
   );
   assertEqual(
-    cmd.Cmd_Args(),
+    cmd.cmdArgs(),
     "first_arg second_arg",
     "args preserved after buildList",
   );
 
   press(K_TAB);
   assertEqual(lineWithCursor(), "map zze1m|", "complete ran");
-  assertEqual(cmd.Cmd_Argc(), 3, "argc preserved after complete");
-  assertEqual(cmd.Cmd_Argv(0), "outer_cmd", "argv(0) preserved after complete");
+  assertEqual(cmd.cmdArgc(), 3, "argc preserved after complete");
+  assertEqual(cmd.cmdArgv(0), "outer_cmd", "argv(0) preserved after complete");
   assertEqual(
-    cmd.Cmd_Args(),
+    cmd.cmdArgs(),
     "first_arg second_arg",
     "args preserved after complete",
   );
@@ -1153,7 +1153,7 @@ Deno.test("TabCompleter does not clobber global Cmd_Argc, Cmd_Argv, or Cmd_Args"
 
 Deno.test("Con_SetNotifyTop uses injected getViewportHeightCss without touching window", () => {
   let top = -1;
-  con.Con_SetExternals({
+  con.conSetExternals({
     Draw_Character: (_x, y) => {
       if (top < 0 || y < top) top = y;
     },
@@ -1162,14 +1162,14 @@ Deno.test("Con_SetNotifyTop uses injected getViewportHeightCss without touching 
     getRealtime: () => 1,
   });
   try {
-    con.Con_ClearNotify();
-    con.Con_Printf("pickup shells\n");
-    con.Con_SetNotifyTop(50);
-    con.Con_DrawNotify();
+    con.conClearNotify();
+    con.conPrintf("pickup shells\n");
+    con.conSetNotifyTop(50);
+    con.conDrawNotify();
     assertEqual(top, Math.ceil(50 * 240 / 600), "custom viewport height");
   } finally {
-    con.Con_SetNotifyTop(0);
-    con.Con_SetExternals({
+    con.conSetNotifyTop(0);
+    con.conSetExternals({
       Draw_Character: (x, y, c) => {
         const row = drawn.get(y) ?? [];
         row[(x >> 3) - 1] = c;
@@ -1185,23 +1185,23 @@ Deno.test("notify lines fade and centre with Ironwail's cvars", () => {
   const glyphs = [];
   const alphas = [];
   let now = 0;
-  con.Con_SetExternals({
+  con.conSetExternals({
     Draw_Character: (x, y, c) => glyphs.push({ x, y, c }),
     Draw_SetAlpha: (alpha) => alphas.push(alpha),
     getRealtime: () => now,
   });
   const names = ["con_notifycenter", "con_notifyfade", "con_notifyfadetime"];
-  const saved = names.map((name) => cvar.Cvar_VariableString(name));
+  const saved = names.map((name) => cvar.cvarVariableString(name));
   try {
-    for (const name of names) cvar.Cvar_Set(name, "1");
+    for (const name of names) cvar.cvarSet(name, "1");
     now = 10;
-    con.Con_ClearNotify();
-    con.Con_Printf("ab\n");
+    con.conClearNotify();
+    con.conPrintf("ab\n");
 
     // 3 seconds of con_notifytime, then half way through a 1 second fade
     now = 13.5;
-    con.Con_DrawNotify();
-    const width = con_state.con_linewidth;
+    con.conDrawNotify();
+    const width = conState.conLineWidth;
     assertEqual(alphas.join(), "0.5,1", "half faded, then reset");
     assertEqual(
       glyphs.map((g) => g.x + "," + g.y).join(" "),
@@ -1211,11 +1211,11 @@ Deno.test("notify lines fade and centre with Ironwail's cvars", () => {
 
     glyphs.length = 0;
     now = 14.5;
-    con.Con_DrawNotify();
+    con.conDrawNotify();
     assertEqual(glyphs.length, 0, "gone after the fade");
   } finally {
-    names.forEach((name, i) => cvar.Cvar_Set(name, saved[i]));
-    con.Con_SetExternals({
+    names.forEach((name, i) => cvar.cvarSet(name, saved[i]));
+    con.conSetExternals({
       Draw_Character: (x, y, c) => {
         const row = drawn.get(y) ?? [];
         row[(x >> 3) - 1] = c;
@@ -1229,11 +1229,11 @@ Deno.test("notify lines fade and centre with Ironwail's cvars", () => {
 
 Deno.test("Con_Init accepts optional externals", () => {
   try {
-    con.Con_Init({ Draw_GetVirtualWidth: () => 480 });
-    assertEqual(con_state.con_linewidth, (480 >> 3) - 2, "width from Con_Init");
+    con.conInit({ Draw_GetVirtualWidth: () => 480 });
+    assertEqual(conState.conLineWidth, (480 >> 3) - 2, "width from Con_Init");
   } finally {
-    con.Con_SetExternals({ Draw_GetVirtualWidth: draw.Draw_GetVirtualWidth });
-    con.Con_CheckResize();
+    con.conSetExternals({ Draw_GetVirtualWidth: draw.Draw_GetVirtualWidth });
+    con.conCheckResize();
   }
 });
 

@@ -1,5 +1,5 @@
 import { assertEqual } from "../../support/assert.js";
-import { con_state } from "../../../src/core/console/con_state.ts"; // QuakeSpasm-family config compatibility, for configs written for those
+import { conState } from "../../../src/core/console/con_state.ts"; // QuakeSpasm-family config compatibility, for configs written for those
 // engines (LibreQuake's default.cfg and default_$generic.cfg): the
 // QuakeSpasm/Ironwail key names, Quakespasm-Spiked's set and seta, and the
 // cvars cl_alwaysrun, scr_conalpha and r_particles.
@@ -47,14 +47,14 @@ common.Con_SetPrintFunctions(
   () => {},
 );
 
-cmd.Cbuf_Init();
-cmd.Cmd_Init(); // registers set and seta (Cvar_Init)
+cmd.cbufInit();
+cmd.cmdInit(); // registers set and seta (cvarInit)
 keys.keyInit();
 
 function exec(text) {
   printed.length = 0;
-  cmd.Cbuf_AddText(text);
-  cmd.Cbuf_Execute();
+  cmd.cbufAddText(text);
+  cmd.cbufExecute();
   return printed.join("");
 }
 
@@ -103,7 +103,7 @@ Deno.test("QuakeSpasm's mouse and controller key names, and Ironwail's PRINTSCRE
 Deno.test("set creates a cvar or sets one, and refuses commands and extra arguments", () => {
   try {
     assertEqual(exec("set qcc_generic darkplaces\n"), "", "create quietly");
-    const v = cvar.Cvar_FindVar("qcc_generic");
+    const v = cvar.cvarFindVar("qcc_generic");
     if (v === null) throw new Error("set did not create the cvar");
     assertEqual(v.string, "darkplaces", "created value");
     assertEqual(v.userdefined, true, "user defined");
@@ -111,7 +111,7 @@ Deno.test("set creates a cvar or sets one, and refuses commands and extra argume
 
     exec("set qcc_generic fte\n");
     assertEqual(v.string, "fte", "set again");
-    assertEqual(cvar.Cvar_FindVar("qcc_generic"), v, "same cvar");
+    assertEqual(cvar.cvarFindVar("qcc_generic"), v, "same cvar");
 
     // A cvar query reads it like any other
     assertEqual(
@@ -139,24 +139,24 @@ Deno.test("set creates a cvar or sets one, and refuses commands and extra argume
       'set: "echo" is a command\n',
       "a command name",
     );
-    assertEqual(cvar.Cvar_FindVar("echo"), null, "no cvar named echo");
+    assertEqual(cvar.cvarFindVar("echo"), null, "no cvar named echo");
   } finally {
-    cvar.Cvar_Set("qcc_generic", "darkplaces");
+    cvar.cvarSet("qcc_generic", "darkplaces");
   }
 });
 
 Deno.test("seta archives, and the saved config brings the cvar back", () => {
-  const engine = new cvar.cvar_t("qcc_engine", "1");
-  cvar.Cvar_RegisterVariable(engine);
+  const engine = new cvar.Cvar("qcc_engine", "1");
+  cvar.cvarRegisterVariable(engine);
   try {
     exec("seta qcc_mine 7\n");
     exec("seta qcc_engine 3\n");
-    const mine = cvar.Cvar_FindVar("qcc_mine");
+    const mine = cvar.cvarFindVar("qcc_mine");
     assertEqual(mine.archive, true, "seta archives a new cvar");
     assertEqual(engine.archive, true, "seta archives an engine cvar");
     assertEqual(engine.string, "3", "engine cvar set");
 
-    const saved = cvar.Cvar_WriteVariables();
+    const saved = cvar.cvarWriteVariables();
     for (const line of ['seta qcc_mine "7"\n', 'seta qcc_engine "3"\n']) {
       if (!saved.includes(line)) {
         throw new Error("missing " + JSON.stringify(line) + " in " + saved);
@@ -164,35 +164,35 @@ Deno.test("seta archives, and the saved config brings the cvar back", () => {
     }
 
     // Loading the saved line sets it back
-    cvar.Cvar_Set("qcc_mine", "0");
+    cvar.cvarSet("qcc_mine", "0");
     exec(saved);
     assertEqual(mine.string, "7", "round trip");
   } finally {
-    cvar.Cvar_Set("qcc_mine", "7");
-    cvar.Cvar_Set("qcc_engine", "1");
+    cvar.cvarSet("qcc_mine", "7");
+    cvar.cvarSet("qcc_engine", "1");
   }
 });
 
 Deno.test("an engine cvar registered after set takes the value set gave it", () => {
   try {
     exec("seta qcc_late 5\n");
-    const late = new cvar.cvar_t("qcc_late", "1");
+    const late = new cvar.Cvar("qcc_late", "1");
     printed.length = 0;
-    cvar.Cvar_RegisterVariable(late);
+    cvar.cvarRegisterVariable(late);
     assertEqual(printed.join(""), "", "no 'already defined' message");
-    assertEqual(cvar.Cvar_FindVar("qcc_late"), late, "the engine cvar is live");
+    assertEqual(cvar.cvarFindVar("qcc_late"), late, "the engine cvar is live");
     assertEqual(late.string, "5", "value kept");
     assertEqual(late.value, 5, "numeric value");
-    assertEqual(late.default_string, "1", "engine default");
+    assertEqual(late.defaultString, "1", "engine default");
     assertEqual(late.archive, true, "seta's archive kept");
 
     let count = 0;
-    for (const line of cvar.Cvar_WriteVariables().split("\n")) {
+    for (const line of cvar.cvarWriteVariables().split("\n")) {
       if (line.includes("qcc_late")) count++;
     }
     assertEqual(count, 1, "written once");
   } finally {
-    cvar.Cvar_Set("qcc_late", "1");
+    cvar.cvarSet("qcc_late", "1");
   }
 });
 
@@ -208,17 +208,17 @@ Deno.test("cl_alwaysrun runs without +speed and walks with it", () => {
   const oldForward = cl_input.in_forward.state;
   const oldSpeed = cl_input.in_speed.state;
   const oldFs = cl_input.cl_forwardspeed.string;
-  if (cvar.Cvar_FindVar("cl_alwaysrun") === null) {
-    cvar.Cvar_RegisterVariable(cl_input.cl_alwaysrun);
+  if (cvar.cvarFindVar("cl_alwaysrun") === null) {
+    cvar.cvarRegisterVariable(cl_input.cl_alwaysrun);
   }
   for (const v of [cl_input.cl_forwardspeed, cl_input.cl_movespeedkey]) {
-    if (cvar.Cvar_FindVar(v.name) === null) cvar.Cvar_RegisterVariable(v);
+    if (cvar.cvarFindVar(v.name) === null) cvar.cvarRegisterVariable(v);
   }
 
   try {
     assertEqual(cl_input.cl_alwaysrun.string, "0", "QuakeSpasm's default");
     cls.signon = 4; // SIGNONS
-    cvar.Cvar_Set("cl_forwardspeed", "200");
+    cvar.cvarSet("cl_forwardspeed", "200");
     cl_input.in_forward.state = 1;
     const speedkey = cl_input.cl_movespeedkey.value;
 
@@ -226,7 +226,7 @@ Deno.test("cl_alwaysrun runs without +speed and walks with it", () => {
     cl_input.CL_BaseMove(cmdv);
     assertEqual(cmdv.forwardmove, 200, "walk by default");
 
-    cvar.Cvar_Set("cl_alwaysrun", "1");
+    cvar.cvarSet("cl_alwaysrun", "1");
     cl_input.CL_BaseMove(cmdv);
     assertEqual(cmdv.forwardmove, 200 * speedkey, "always run");
 
@@ -234,8 +234,8 @@ Deno.test("cl_alwaysrun runs without +speed and walks with it", () => {
     cl_input.CL_BaseMove(cmdv);
     assertEqual(cmdv.forwardmove, 200, "+speed walks");
   } finally {
-    cvar.Cvar_Set("cl_alwaysrun", "0");
-    cvar.Cvar_Set("cl_forwardspeed", oldFs);
+    cvar.cvarSet("cl_alwaysrun", "0");
+    cvar.cvarSet("cl_forwardspeed", oldFs);
     cl_input.in_forward.state = oldForward;
     cl_input.in_speed.state = oldSpeed;
     cls.signon = oldSignon;
@@ -259,8 +259,8 @@ Deno.test("scr_conalpha: id's fade by default, Ironwail's alpha when set", () =>
   } catch {
     // no WAD in tests; only the overlay context matters here
   }
-  if (cvar.Cvar_FindVar("scr_conalpha") === null) {
-    cvar.Cvar_RegisterVariable(draw.scr_conalpha);
+  if (cvar.cvarFindVar("scr_conalpha") === null) {
+    cvar.cvarRegisterVariable(draw.scr_conalpha);
   }
 
   const bg = (lines) => {
@@ -276,20 +276,20 @@ Deno.test("scr_conalpha: id's fade by default, Ironwail's alpha when set", () =>
     assertEqual(bg(h), 1, "full console is opaque");
     assertEqual(bg(y / 2), Math.min(1, 0.6), "half way down fades");
 
-    cvar.Cvar_Set("scr_conalpha", "0.5");
+    cvar.cvarSet("scr_conalpha", "0.5");
     assertEqual(bg(h), 0.5, "Ironwail alpha, full console");
     assertEqual(bg(y / 2), 0.5, "Ironwail alpha, half console");
 
-    con_state.con_forcedup = true;
+    conState.conForcedUp = true;
     assertEqual(bg(h), 1, "forced up is opaque");
-    con_state.con_forcedup = false;
+    conState.conForcedUp = false;
 
-    cvar.Cvar_Set("scr_conalpha", "0");
+    cvar.cvarSet("scr_conalpha", "0");
     assertEqual(bg(h), null, "0 draws no background");
     assertEqual(ctx.globalAlpha, 1, "alpha left alone");
   } finally {
-    con_state.con_forcedup = false;
-    cvar.Cvar_Set("scr_conalpha", "-1");
+    conState.conForcedUp = false;
+    cvar.cvarSet("scr_conalpha", "-1");
   }
 });
 
@@ -298,8 +298,8 @@ Deno.test("r_particles: 0 hides particles, 2 draws squares, 1 id's dot", () => {
   const oldOldtime = client.cl.oldtime;
   const oldTextures = glquake._allGameTextures.slice();
   const scene = new THREE.Scene();
-  if (cvar.Cvar_FindVar("r_particles") === null) {
-    cvar.Cvar_RegisterVariable(part.r_particles);
+  if (cvar.cvarFindVar("r_particles") === null) {
+    cvar.cvarRegisterVariable(part.r_particles);
   }
 
   try {
@@ -320,7 +320,7 @@ Deno.test("r_particles: 0 hides particles, 2 draws squares, 1 id's dot", () => {
     const dot = material.map;
     assertEqual(dot.magFilter, THREE.LinearFilter, "id's dot is linear");
 
-    cvar.Cvar_Set("r_particles", "2");
+    cvar.cvarSet("r_particles", "2");
     part.R_DrawParticles();
     const square = material.map;
     if (square === dot) throw new Error("r_particles 2 kept the dot");
@@ -331,16 +331,16 @@ Deno.test("r_particles: 0 hides particles, 2 draws squares, 1 id's dot", () => {
     assertEqual(a(3, 3), 255, "square solid");
     assertEqual(a(4, 0), 0, "outside clear");
 
-    cvar.Cvar_Set("r_particles", "0");
+    cvar.cvarSet("r_particles", "0");
     part.R_DrawParticles();
     assertEqual(scene.children.length, 0, "hidden at 0");
 
-    cvar.Cvar_Set("r_particles", "1");
+    cvar.cvarSet("r_particles", "1");
     part.R_DrawParticles();
     assertEqual(scene.children.length, 1, "back at 1");
     assertEqual(material.map, dot, "dot again");
   } finally {
-    cvar.Cvar_Set("r_particles", "1");
+    cvar.cvarSet("r_particles", "1");
     part.R_ClearParticles();
     part.R_DrawParticles();
     client.cl.time = oldTime;

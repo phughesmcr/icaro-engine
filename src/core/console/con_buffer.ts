@@ -7,7 +7,7 @@
  * @module
  */
 
-import type { con_state_t } from "./con_state.ts";
+import type { ConState } from "./con_state.ts";
 
 /** Size of the console character scrollback buffer in bytes (WinQuake `console.c`). */
 export const CON_TEXTSIZE = 16384;
@@ -31,59 +31,59 @@ export class ConsoleBuffer {
   /** True when a `\r` is pending so the next character overwrites the current line. */
   cr = false;
 
-  /** Fills the scrollback buffer with spaces (`Con_Clear_f`). */
+  /** Fills the scrollback buffer with spaces (`conClearF`). */
   clear(): void {
     this.text.fill(32); // ' '
   }
 
-  /** Clears all notify overlay timestamps (`Con_ClearNotify`). */
+  /** Clears all notify overlay timestamps (`conClearNotify`). */
   clearNotify(): void {
     this.times.fill(0);
   }
 
   /** Advances to the next line in the ring buffer and clears it (`Con_Linefeed`). */
-  linefeed(state: con_state_t): void {
+  linefeed(state: ConState): void {
     this.x = 0;
     this.current++;
 
-    const linewidth = state.con_linewidth;
-    const start = (this.current % state.con_totallines) * linewidth;
+    const linewidth = state.conLineWidth;
+    const start = (this.current % state.conTotalLines) * linewidth;
     this.text.fill(32, start, start + linewidth); // ' '
   }
 
-  /** Reformats the scrollback buffer when the virtual screen width changes (`Con_CheckResize`). */
-  resize(state: con_state_t, vidWidth: number): void {
+  /** Reformats the scrollback buffer when the virtual screen width changes (`conCheckResize`). */
+  resize(state: ConState, vidWidth: number): void {
     let width = (vidWidth >> 3) - 2;
 
-    if (width === state.con_linewidth) {
+    if (width === state.conLineWidth) {
       return;
     }
 
     if (width < 1) {
       // video hasn't been initialized yet
       width = 38;
-      state.con_linewidth = width;
-      state.con_totallines = Math.floor(
-        CON_TEXTSIZE / state.con_linewidth,
+      state.conLineWidth = width;
+      state.conTotalLines = Math.floor(
+        CON_TEXTSIZE / state.conLineWidth,
       );
       this.text.fill(32); // ' '
     } else {
-      const oldwidth = state.con_linewidth;
-      state.con_linewidth = width;
-      const oldtotallines = state.con_totallines;
-      state.con_totallines = Math.floor(
-        CON_TEXTSIZE / state.con_linewidth,
+      const oldwidth = state.conLineWidth;
+      state.conLineWidth = width;
+      const oldtotallines = state.conTotalLines;
+      state.conTotalLines = Math.floor(
+        CON_TEXTSIZE / state.conLineWidth,
       );
       let numlines = oldtotallines;
 
-      if (state.con_totallines < numlines) {
-        numlines = state.con_totallines;
+      if (state.conTotalLines < numlines) {
+        numlines = state.conTotalLines;
       }
 
       let numchars = oldwidth;
 
-      if (state.con_linewidth < numchars) {
-        numchars = state.con_linewidth;
+      if (state.conLineWidth < numchars) {
+        numchars = state.conLineWidth;
       }
 
       if (numlines > 0 && numchars > 0) {
@@ -94,7 +94,7 @@ export class ConsoleBuffer {
           const row = ((this.current - i) % oldtotallines + oldtotallines) %
             oldtotallines;
           const src = row * oldwidth;
-          const dst = (state.con_totallines - 1 - i) * state.con_linewidth;
+          const dst = (state.conTotalLines - 1 - i) * state.conLineWidth;
           this.text.set(oldText.subarray(src, src + numchars), dst);
         }
       } else {
@@ -104,8 +104,8 @@ export class ConsoleBuffer {
       this.clearNotify();
     }
 
-    state.con_backscroll = 0;
-    this.current = state.con_totallines - 1;
+    state.conBackscroll = 0;
+    this.current = state.conTotalLines - 1;
   }
 
   /**
@@ -113,16 +113,16 @@ export class ConsoleBuffer {
    * color prefix bytes (`\x01`/`\x02`), carriage returns, and notify timestamps.
    */
   print(
-    state: con_state_t,
+    state: ConState,
     txt: string,
     getRealtime: () => number,
     playSound: ((name: string) => void) | null,
   ): void {
-    state.con_backscroll = 0;
+    state.conBackscroll = 0;
 
     // Nothing this loop calls (linefeed, getRealtime) resizes the console
-    const linewidth = state.con_linewidth;
-    const totallines = state.con_totallines;
+    const linewidth = state.conLineWidth;
+    const totallines = state.conTotalLines;
     if (linewidth <= 0 || totallines <= 0) return;
 
     const len = txt.length;
@@ -206,9 +206,9 @@ export class ConsoleBuffer {
   }
 
   /** Formats the scrollback buffer as plain ASCII text with trailing spaces trimmed (`Con_Dump_f`). */
-  dumpText(state: con_state_t): string {
-    const width = state.con_linewidth;
-    const total = state.con_totallines;
+  dumpText(state: ConState): string {
+    const width = state.conLineWidth;
+    const total = state.conTotalLines;
     if (width <= 0 || total <= 0) return "";
 
     const rows: string[] = [];

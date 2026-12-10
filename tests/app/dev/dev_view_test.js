@@ -13,7 +13,7 @@ function state(s) {
   return s.eval(async (load) => {
     const { cl, cl_entities } = await load("src/core/client/client.ts");
     const { host_timing } = await load("src/core/host/host_state.ts");
-    const { Cvar_VariableValue } = await load("src/core/console/cvar.ts");
+    const { cvarVariableValue } = await load("src/core/console/cvar.ts");
     const kept = (globalThis.__random ??= Math.random);
     return {
       time: cl.time,
@@ -21,7 +21,7 @@ function state(s) {
       realtime: host_timing.realtime,
       frametime: host_timing.host_frametime,
       cvars: ["gl_clear", "r_drawviewmodel", "con_notifytime", "scr_showfps"]
-        .map(Cvar_VariableValue),
+        .map(cvarVariableValue),
       syncbases: cl_entities.filter((e) => e.syncbase !== 0).length,
       swapped: Math.random !== kept,
     };

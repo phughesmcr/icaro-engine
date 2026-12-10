@@ -31,8 +31,8 @@ const capture = (fmt, ...args) =>
 common.Con_SetPrintFunctions(capture, () => {});
 
 zone.Memory_Init();
-cmd.Cbuf_Init();
-cmd.Cmd_Init();
+cmd.cbufInit();
+cmd.cmdInit();
 host_cmd.Host_InitCommands(quakeGame);
 netMain.NET_Init();
 cls.state = ca_disconnected;
@@ -68,7 +68,7 @@ function assertOneLine(lines, host) {
 
 Deno.test("connect: a remote server prints Connecting to once", async () => {
   const lines = await connectingLines(() =>
-    cmd.Cmd_ExecuteString(`connect "${REMOTE}"`, cmd.src_command)
+    cmd.cmdExecuteString(`connect "${REMOTE}"`, cmd.srcCommand)
   );
   assertOneLine(lines, REMOTE);
 });
@@ -84,7 +84,7 @@ Deno.test("connect: a quiet retry prints Connecting to once", async () => {
 
 Deno.test("connect: a local server prints Connecting to once", async () => {
   const lines = await connectingLines(() =>
-    cmd.Cmd_ExecuteString("connect local", cmd.src_command)
+    cmd.cmdExecuteString("connect local", cmd.srcCommand)
   );
   assertOneLine(lines, "local");
 });

@@ -9,18 +9,13 @@
  */
 
 import { Sys_Error } from "../../platform/sys.ts";
+import { ComParser, conDPrintf, conPrintf, Q_atof } from "../common/common.ts";
+import { cmdAddCommand, cmdArgv } from "../console/cmd.ts";
 import {
-  ComParser,
-  Con_DPrintf,
-  Con_Printf,
-  Q_atof,
-} from "../common/common.ts";
-import { Cmd_AddCommand, Cmd_Argv } from "../console/cmd.ts";
-import {
-  Cvar_Create,
-  Cvar_RegisterVariable,
-  Cvar_SetAutocvarCallback,
-  cvar_t,
+  Cvar,
+  cvarCreate,
+  cvarRegisterVariable,
+  cvarSetAutocvarCallback,
 } from "../console/cvar.ts";
 import {
   ENTALPHA_DEFAULT,
@@ -98,17 +93,17 @@ import { localServerCommand } from "../host/local_server.ts";
 
 // Cvar stubs (will be replaced when cvar system is connected)
 
-export const nomonsters = new cvar_t("nomonsters", "0");
-const gamecfg = new cvar_t("gamecfg", "0");
-const scratch1 = new cvar_t("scratch1", "0");
-const scratch2 = new cvar_t("scratch2", "0");
-const scratch3 = new cvar_t("scratch3", "0");
-const scratch4 = new cvar_t("scratch4", "0");
-const savedgamecfg = new cvar_t("savedgamecfg", "0", true);
-const saved1 = new cvar_t("saved1", "0", true);
-const saved2 = new cvar_t("saved2", "0", true);
-const saved3 = new cvar_t("saved3", "0", true);
-const saved4 = new cvar_t("saved4", "0", true);
+export const nomonsters = new Cvar("nomonsters", "0");
+const gamecfg = new Cvar("gamecfg", "0");
+const scratch1 = new Cvar("scratch1", "0");
+const scratch2 = new Cvar("scratch2", "0");
+const scratch3 = new Cvar("scratch3", "0");
+const scratch4 = new Cvar("scratch4", "0");
+const savedgamecfg = new Cvar("savedgamecfg", "0", true);
+const saved1 = new Cvar("saved1", "0", true);
+const saved2 = new Cvar("saved2", "0", true);
+const saved3 = new Cvar("saved3", "0", true);
+const saved4 = new Cvar("saved4", "0", true);
 
 // Spawn flag constants
 const SPAWNFLAG_NOT_EASY = 256;
@@ -348,9 +343,9 @@ export function ED_PrintNum(ent: number): void {
 
 /** For debugging, prints a single edict */
 function ED_PrintEdict_f(): void {
-  const i = parseInt(Cmd_Argv(1)) || 0;
+  const i = parseInt(cmdArgv(1)) || 0;
   if (i >= SV_Server().num_edicts) {
-    Con_Printf("Bad edict number\n");
+    conPrintf("Bad edict number\n");
     return;
   }
 
@@ -359,7 +354,7 @@ function ED_PrintEdict_f(): void {
 
 /** For debugging, prints all the entities in the current server */
 export function ED_PrintEdicts(): void {
-  Con_Printf("%i entities\n", SV_Server().num_edicts);
+  conPrintf("%i entities\n", SV_Server().num_edicts);
   for (let i = 0; i < SV_Server().num_edicts; i++) {
     ED_PrintNum(i);
   }
@@ -386,11 +381,11 @@ export function ED_Count(): void {
     }
   }
 
-  Con_Printf("num_edicts:%3i\n", SV_Server().num_edicts);
-  Con_Printf("active    :%3i\n", active);
-  Con_Printf("view      :%3i\n", models);
-  Con_Printf("touch     :%3i\n", solid);
-  Con_Printf("step      :%3i\n", step);
+  conPrintf("num_edicts:%3i\n", SV_Server().num_edicts);
+  conPrintf("active    :%3i\n", active);
+  conPrintf("view      :%3i\n", models);
+  conPrintf("touch     :%3i\n", solid);
+  conPrintf("step      :%3i\n", step);
 }
 
 // ARCHIVING GLOBALS
@@ -450,7 +445,7 @@ export function ED_ParseGlobalsFromParser(parser: ComParser): void {
 
     const key = ED_FindGlobal(keyname);
     if (key === null) {
-      Con_Printf("'%s' is not a global\n", keyname);
+      conPrintf("'%s' is not a global\n", keyname);
       continue;
     }
 
@@ -542,7 +537,7 @@ export function ED_ParseEpair(
     case ev_field: {
       const def = ED_FindField(s);
       if (def === null) {
-        Con_Printf("Can't find field %s\n", s);
+        conPrintf("Can't find field %s\n", s);
         return false;
       }
 
@@ -553,7 +548,7 @@ export function ED_ParseEpair(
     case ev_function: {
       const func = ED_FindFunction(s);
       if (func === null) {
-        Con_Printf("Can't find function %s\n", s);
+        conPrintf("Can't find function %s\n", s);
         return false;
       }
 
@@ -647,7 +642,7 @@ export function ED_ParseEdictFromParser(
       if (
         !keyname.startsWith("sky") && keyname !== "fog" && keyname !== "alpha"
       ) {
-        Con_DPrintf("'%s' is not a field\n", keyname);
+        conDPrintf("'%s' is not a field\n", keyname);
       }
       continue;
     }
@@ -747,7 +742,7 @@ export function ED_LoadFromFile(data: string | null): void {
     // Check if classname string is empty (offset 0 points to empty string)
     const classname = PR_GetString(ent.v.classname);
     if (classname === "") {
-      Con_Printf("No classname for:\n");
+      conPrintf("No classname for:\n");
       ED_Print(ent);
       ED_Free(ent);
       continue;
@@ -771,7 +766,7 @@ export function ED_LoadFromFile(data: string | null): void {
       if (ent !== EDICT_NUM(0)) {
         if (server_context.PF_SpawnFallback(ent, classname)) continue;
       }
-      Con_Printf("No spawn function for:\n");
+      conPrintf("No spawn function for:\n");
       ED_Print(ent);
       ED_Free(ent);
       continue;
@@ -785,7 +780,7 @@ export function ED_LoadFromFile(data: string | null): void {
     PR_ExecuteProgram(func);
   }
 
-  Con_DPrintf("%i entities inhibited\n", inhibit);
+  conDPrintf("%i entities inhibited\n", inhibit);
 }
 
 /** Makes file the active VM's program, in place of any other */
@@ -824,7 +819,7 @@ export function PR_LoadProgs(fileData: ArrayBuffer | null): void {
     Sys_Error("PR_LoadProgs: couldn't load progs.dat");
   }
 
-  Con_DPrintf("Programs occupy %iK.\n", (fileData.byteLength / 1024) | 0);
+  conDPrintf("Programs occupy %iK.\n", (fileData.byteLength / 1024) | 0);
 
   // Not in C, which trusts the file: as PR_LoadClientProgs
   if (fileData.byteLength < DPROGRAMS_SIZE) {
@@ -954,10 +949,10 @@ function PR_SetAutocvar(def: ddef_t, value: string): void {
  * Ironwail PR_EnableExtensions' autocvars, for the active VM: each
  * "autocvar_name" global takes the value of the cvar name, which is created
  * from the global's value if there is none. A created cvar is never saved
- * (Cvar_Create).
+ * (cvarCreate).
  */
 export function PR_EnableAutocvars(): void {
-  Cvar_SetAutocvarCallback(PR_AutoCvarChanged);
+  cvarSetAutocvarCallback(PR_AutoCvarChanged);
 
   const defs = qcvm.pr_globaldefs;
   for (let i = 0; i < qcvm.pr_globaldefs.length; i++) {
@@ -970,7 +965,7 @@ export function PR_EnableAutocvars(): void {
       continue;
     }
 
-    const variable = Cvar_Create(
+    const variable = cvarCreate(
       name.slice(AUTOCVAR_PREFIX.length),
       PR_UglyValueString(def.type, qcvm.pr_globals, def.ofs),
     );
@@ -982,7 +977,7 @@ export function PR_EnableAutocvars(): void {
 }
 
 /** Sets the active VM's global for the cvar, if it has one */
-function PR_UpdateAutocvar(variable: cvar_t): void {
+function PR_UpdateAutocvar(variable: Cvar): void {
   const def = ED_FindGlobal(AUTOCVAR_PREFIX + variable.name);
   if (def !== null) PR_SetAutocvar(def, variable.string);
 }
@@ -991,7 +986,7 @@ function PR_UpdateAutocvar(variable: cvar_t): void {
  * Ironwail PR_AutoCvarChanged: updates the global in both VMs. Either may be
  * active (a QuakeC cvar_set), and is active again afterwards.
  */
-export function PR_AutoCvarChanged(variable: cvar_t): void {
+export function PR_AutoCvarChanged(variable: Cvar): void {
   const active = qcvm;
   if (active !== sv_qcvm) PR_SwitchQCVM(null);
   try {
@@ -1049,31 +1044,31 @@ export function PR_LoadClientProgs(
     return false;
   }
 
-  Con_DPrintf("Programs occupy %iK.\n", (fileData.byteLength / 1024) | 0);
+  conDPrintf("Programs occupy %iK.\n", (fileData.byteLength / 1024) | 0);
 
   if (fileData.byteLength < DPROGRAMS_SIZE) {
-    Con_Printf("%s is not a progs file\n", filename);
+    conPrintf("%s is not a progs file\n", filename);
     return false;
   }
 
   const header = PR_ParseHeader(fileData);
   if (header.version !== PROG_VERSION) {
-    Con_Printf("%s ABI set not supported\n", filename);
+    conPrintf("%s ABI set not supported\n", filename);
     return false;
   }
   if (header.crc !== pr_profile.headerCrc) {
-    Con_Printf("%s%s\n", filename, PR_UnsupportedCRC(header.crc));
+    conPrintf("%s%s\n", filename, PR_UnsupportedCRC(header.crc));
     return false;
   }
   const headerError = PR_HeaderError(header, fileData.byteLength);
   if (headerError !== null) {
-    Con_Printf("%s %s\n", filename, headerError);
+    conPrintf("%s %s\n", filename, headerError);
     return false;
   }
 
   const file = PR_ParseProgs(fileData, header);
   if (typeof file === "string") {
-    Con_Printf("%s: %s\n", filename, file);
+    conPrintf("%s: %s\n", filename, file);
     return false;
   }
   PR_InstallProgs(file);
@@ -1126,7 +1121,7 @@ function PR_Profile_f(): void {
 
     if (best != null) {
       if (num < 10) {
-        Con_Printf("%7i %s\n", best.profile, PR_GetString(best.s_name));
+        conPrintf("%7i %s\n", best.profile, PR_GetString(best.s_name));
       }
 
       num++;
@@ -1147,30 +1142,30 @@ export function PR_Init(progs: ProgsProfile): void {
   pr_profile.initProgsBuiltins = progs.initProgsBuiltins;
 
   // Web-only: with the server in a Worker they print its edicts, there
-  Cmd_AddCommand("edict", localServerCommand(ED_PrintEdict_f));
-  Cmd_AddCommand("edicts", localServerCommand(ED_PrintEdicts));
-  Cmd_AddCommand("edictcount", localServerCommand(ED_Count));
-  Cmd_AddCommand("profile", localServerCommand(PR_Profile_f));
+  cmdAddCommand("edict", localServerCommand(ED_PrintEdict_f));
+  cmdAddCommand("edicts", localServerCommand(ED_PrintEdicts));
+  cmdAddCommand("edictcount", localServerCommand(ED_Count));
+  cmdAddCommand("profile", localServerCommand(PR_Profile_f));
 
-  Cvar_RegisterVariable(nomonsters);
-  Cvar_RegisterVariable(gamecfg);
-  Cvar_RegisterVariable(scratch1);
-  Cvar_RegisterVariable(scratch2);
-  Cvar_RegisterVariable(scratch3);
-  Cvar_RegisterVariable(scratch4);
-  Cvar_RegisterVariable(savedgamecfg);
-  Cvar_RegisterVariable(saved1);
-  Cvar_RegisterVariable(saved2);
-  Cvar_RegisterVariable(saved3);
-  Cvar_RegisterVariable(saved4);
+  cvarRegisterVariable(nomonsters);
+  cvarRegisterVariable(gamecfg);
+  cvarRegisterVariable(scratch1);
+  cvarRegisterVariable(scratch2);
+  cvarRegisterVariable(scratch3);
+  cvarRegisterVariable(scratch4);
+  cvarRegisterVariable(savedgamecfg);
+  cvarRegisterVariable(saved1);
+  cvarRegisterVariable(saved2);
+  cvarRegisterVariable(saved3);
+  cvarRegisterVariable(saved4);
   // Ironwail registers it in SV_Init; it lives in pr_builtins.ts, shared by
   // both VMs
   if (progs.checkextensionCvar !== null) {
-    Cvar_RegisterVariable(progs.checkextensionCvar);
+    cvarRegisterVariable(progs.checkextensionCvar);
   }
   // FTEQW registers it with the other progs cvars (pr_bgcmd.c
   // PF_Common_RegisterCvars)
-  Cvar_RegisterVariable(pr_brokenfloatconvert);
+  cvarRegisterVariable(pr_brokenfloatconvert);
 
   progs.initBuiltins();
 }

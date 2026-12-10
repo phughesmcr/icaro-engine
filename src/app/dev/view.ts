@@ -27,7 +27,7 @@ import {
 } from "../../core/client/client.ts";
 import { cl_state } from "../../core/client/cl_state.ts";
 import { SCR_UpdateScreen } from "../../core/draw/gl_screen.ts";
-import { Cvar_FindVar, Cvar_SetValue } from "../../core/console/cvar.ts";
+import { cvarFindVar, cvarSetValue } from "../../core/console/cvar.ts";
 import { host_state, host_timing } from "../../core/host/host_state.ts";
 import { r_refdef } from "../../core/draw/render.ts";
 import { FL_ONGROUND, MOVETYPE_NOCLIP, svs } from "../../core/server/server.ts";
@@ -164,7 +164,7 @@ export async function set(view: dev_view_t): Promise<dev_view_result_t> {
   }
   if (angles !== null) v.fixangle = 1;
   SV_LinkEdict(edict, false);
-  if (fov !== null) Cvar_SetValue("fov", fov);
+  if (fov !== null) cvarSetValue("fov", fov);
 
   // buttons "": a held step's buttons would walk the player off the spot
   await Agent_Step({ buttons: "" }, SET_TICS);
@@ -193,7 +193,7 @@ export async function set(view: dev_view_t): Promise<dev_view_result_t> {
   return {
     origin: at,
     angles: facing,
-    fov: Cvar_FindVar("fov")?.value ?? 0,
+    fov: cvarFindVar("fov")?.value ?? 0,
     eye,
     contents: SV_PointContents(new Float32Array(eye)),
   };
@@ -270,7 +270,7 @@ function drawFrozen(hide: boolean): void {
   const restore: (() => void)[] = [];
   // the field, not Cvar_Set, which would save an archived cvar
   for (const [name, value] of cvars) {
-    const cvar = Cvar_FindVar(name);
+    const cvar = cvarFindVar(name);
     if (cvar === null) continue;
     const old = cvar.value;
     cvar.value = value;

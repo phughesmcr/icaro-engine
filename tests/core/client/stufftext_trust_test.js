@@ -16,12 +16,12 @@ import {
 import { CL_Disconnect } from "../../../src/core/client/cl_main.ts";
 import { cl, cls, CSHIFT_BONUS } from "../../../src/core/client/client.ts";
 import {
-  Cbuf_AddText,
-  Cbuf_Execute,
-  Cmd_AddCommand,
-  Cmd_Argv,
-  Cmd_ExecuteString,
-  src_command,
+  cbufAddText,
+  cbufExecute,
+  cmdAddCommand,
+  cmdArgv,
+  cmdExecuteString,
+  srcCommand,
 } from "../../../src/core/console/cmd.ts";
 import {
   MSG_WriteByte,
@@ -31,10 +31,10 @@ import {
 import { net_message } from "../../../src/core/net/net.ts";
 import { svc_stufftext } from "../../../src/games/shared/protocol.ts";
 import {
-  Cvar_FindVar,
-  Cvar_WriteVariables,
+  cvarFindVar,
+  cvarWriteVariables,
 } from "../../../src/core/console/cvar.ts";
-import { Con_SetAgentHook } from "../../../src/core/console/console.ts";
+import { conSetAgentHook } from "../../../src/core/console/console.ts";
 import { Host_WriteConfiguration } from "../../../src/core/host/host.ts";
 import { K_F11, K_F12 } from "../../../src/platform/ports/input_port.ts";
 import { keybindings } from "../../../src/core/keys/key_tables.ts";
@@ -43,14 +43,14 @@ import { Fog_GetState } from "../../../src/core/draw/gl_fog.ts";
 import { sv } from "../../../src/core/server/server.ts";
 import { GD_BASE_MAPS } from "../../../gamedata/game_data.ts";
 import { TD_WithBasePak } from "../../support/test_data.js";
-import { cmd_state } from "../../../src/core/console/cmd_state.ts";
+import { cmdState } from "../../../src/core/console/cmd_state.ts";
 
 // Host_Init runs once per process; the tests share this host and run in order
 await TD_WithBasePak((pak) => headless_init(contentGame, { pak }));
 await headless_map(GD_BASE_MAPS.hub);
 
 function aliasExists(name) {
-  for (const a of cmd_state.cmd_alias.values()) {
+  for (const a of cmdState.cmdAlias.values()) {
     if (a.name.toLowerCase() === name) return true;
   }
   return false;
@@ -81,14 +81,14 @@ function asRemote(fn) {
 // console lines (developer 1 shows the refusals)
 function stuff(...messages) {
   const lines = [];
-  Cmd_ExecuteString("developer 1", src_command);
-  Con_SetAgentHook((txt) => lines.push(txt));
+  cmdExecuteString("developer 1", srcCommand);
+  conSetAgentHook((txt) => lines.push(txt));
   try {
     for (const m of messages) CL_ParseStuffText(m);
-    Cbuf_Execute();
+    cbufExecute();
   } finally {
-    Con_SetAgentHook(null);
-    Cmd_ExecuteString("developer 0", src_command);
+    conSetAgentHook(null);
+    cmdExecuteString("developer 0", srcCommand);
   }
   return lines.join("");
 }
@@ -101,25 +101,25 @@ Deno.test("stufftext: the player's own server is local and fully trusted", () =>
     assert(keybindings[K_F12] === "impulse 9", "local bind ran");
     assert(aliasExists("stufftest_local") === true, "local alias ran");
   } finally {
-    Cmd_ExecuteString("unbind F12", src_command);
-    Cmd_ExecuteString("unalias stufftest_local", src_command);
+    cmdExecuteString("unbind F12", srcCommand);
+    cmdExecuteString("unalias stufftest_local", srcCommand);
   }
 });
 
-// Records the arguments of each "stufftest" command Cbuf_Execute runs
+// Records the arguments of each "stufftest" command cbufExecute runs
 const stuffed = [];
-Cmd_AddCommand("stufftest", () => stuffed.push(Cmd_Argv(1)));
+cmdAddCommand("stufftest", () => stuffed.push(cmdArgv(1)));
 
 Deno.test("stufftext runs a command split across messages only once whole", () => {
   stuffed.length = 0;
   CL_ClearStuffText();
 
   CL_ParseStuffText("stufftest ab");
-  Cbuf_Execute();
+  cbufExecute();
   assert(stuffed.length === 0, "half a command is held back");
 
   CL_ParseStuffText("cd\nstufftest e");
-  Cbuf_Execute();
+  cbufExecute();
   assert(
     stuffed.join(",") === "abcd",
     "the completed line runs, the next fragment waits: " + stuffed,
@@ -127,7 +127,7 @@ Deno.test("stufftext runs a command split across messages only once whole", () =
 
   CL_ClearStuffText(); // CL_ClearState: a new server starts clean
   CL_ParseStuffText("stufftest f\n");
-  Cbuf_Execute();
+  cbufExecute();
   assert(stuffed.join(",") === "abcd,f", "cleared fragment is dropped");
 });
 
@@ -151,7 +151,7 @@ Deno.test("a short message flushes stufftext that never sends a newline", () => 
     Object.assign(net_message, saved);
   }
 
-  Cbuf_Execute();
+  cbufExecute();
   assert(stuffed.join(",") === "g", "flushed at the end of the message");
 });
 
@@ -237,7 +237,7 @@ Deno.test("stufftext: a remote host can't slip a command past the allowlist", ()
   assert(keybindings[K_F11] === binding, "F11 was rebound");
 
   // an allowed cvar name never reaches the player's alias of that name
-  Cmd_ExecuteString('alias r_skyfog "bind F11 quit"', src_command);
+  cmdExecuteString('alias r_skyfog "bind F11 quit"', srcCommand);
   try {
     asRemote(() => {
       CL_ClearStuffText();
@@ -245,16 +245,16 @@ Deno.test("stufftext: a remote host can't slip a command past the allowlist", ()
     });
     assert(keybindings[K_F11] === binding, "the alias ran");
     assert(
-      Cvar_FindVar("r_skyfog").string === "0.25",
+      cvarFindVar("r_skyfog").string === "0.25",
       "the cvar was set instead",
     );
   } finally {
-    Cmd_ExecuteString("unalias r_skyfog", src_command);
+    cmdExecuteString("unalias r_skyfog", srcCommand);
   }
 
   // text left in the buffer without its newline doesn't take the host's
   // line into an unmarked command
-  Cbuf_AddText(" ");
+  cbufAddText(" ");
   asRemote(() => {
     CL_ClearStuffText();
     stuff("bind F11 quit\n");
@@ -278,11 +278,11 @@ Deno.test("stufftext: a remote host can't slip a command past the allowlist", ()
     "gl_texturemode, which a disconnect can't undo, ran",
   );
   try {
-    Cbuf_AddText('bind F12 "impulse 1"\n');
-    Cbuf_Execute();
+    cbufAddText('bind F12 "impulse 1"\n');
+    cbufExecute();
     assert(keybindings[K_F12] === "impulse 1", "the player's bind was refused");
   } finally {
-    Cmd_ExecuteString("unbind F12", src_command);
+    cmdExecuteString("unbind F12", srcCommand);
   }
 
   // a remote fragment is never completed by local text
@@ -307,12 +307,12 @@ Deno.test("stufftext: allowed commands from a remote host still run", () => {
 });
 
 Deno.test("stufftext: a remote host's settings aren't saved and go on disconnect", () => {
-  const color = Cvar_FindVar("_cl_color");
-  const viewsize = Cvar_FindVar("viewsize");
-  const skyfog = Cvar_FindVar("r_skyfog");
-  Cmd_ExecuteString("color 1 2", src_command); // the player's own
-  Cmd_ExecuteString("viewsize 100", src_command);
-  Cmd_ExecuteString("r_skyfog 0.5", src_command);
+  const color = cvarFindVar("_cl_color");
+  const viewsize = cvarFindVar("viewsize");
+  const skyfog = cvarFindVar("r_skyfog");
+  cmdExecuteString("color 1 2", srcCommand); // the player's own
+  cmdExecuteString("viewsize 100", srcCommand);
+  cmdExecuteString("r_skyfog 0.5", srcCommand);
   const storedColor = localStorage.getItem("quake_cvar__cl_color");
   assert(storedColor === color.string, "the player's colour is saved");
 
@@ -327,7 +327,7 @@ Deno.test("stufftext: a remote host's settings aren't saved and go on disconnect
     localStorage.getItem("quake_cvar__cl_color") === storedColor,
     "the host's colour reached localStorage",
   );
-  const vars = Cvar_WriteVariables();
+  const vars = cvarWriteVariables();
   assert(
     vars.includes('_cl_color "' + storedColor + '"'),
     "Cvar_WriteVariables wrote the host's colour",
@@ -345,9 +345,9 @@ Deno.test("stufftext: a remote host's settings aren't saved and go on disconnect
   );
 
   // the player's own change afterwards is saved as usual
-  Cmd_ExecuteString("viewsize 110", src_command);
+  cmdExecuteString("viewsize 110", srcCommand);
   assert(
-    Cvar_WriteVariables().includes('viewsize "110"'),
+    cvarWriteVariables().includes('viewsize "110"'),
     "the player's viewsize isn't saved",
   );
 

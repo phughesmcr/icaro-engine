@@ -7,7 +7,7 @@
  * @module
  */
 
-import { Con_Printf } from "../common/common.ts";
+import { conPrintf } from "../common/common.ts";
 import {
   PR_BadEdictError,
   PR_Edicts,
@@ -139,13 +139,13 @@ export function PR_PrintStatement(s: dstatement_t): void {
     }
   }
 
-  Con_Printf("%s\n", line);
+  conPrintf("%s\n", line);
 }
 
 export function PR_StackTrace(): void {
   const { pr_stack, pr_depth, pr_xfunction } = qcvm;
   if (pr_depth === 0) {
-    Con_Printf("<NO STACK>\n");
+    conPrintf("<NO STACK>\n");
     return;
   }
 
@@ -155,9 +155,9 @@ export function PR_StackTrace(): void {
     const f = pr_stack[i].f;
 
     if (!f) {
-      Con_Printf("<NO FUNCTION>\n");
+      conPrintf("<NO FUNCTION>\n");
     } else {
-      Con_Printf("%12s : %s\n", PR_GetString(f.s_file), PR_GetString(f.s_name));
+      conPrintf("%12s : %s\n", PR_GetString(f.s_file), PR_GetString(f.s_name));
     }
   }
 }
@@ -171,7 +171,7 @@ export function PR_RunError(message: string): never {
     PR_PrintStatement(st);
   }
   PR_StackTrace();
-  Con_Printf("%s\n", message);
+  conPrintf("%s\n", message);
 
   qcvm.pr_depth = 0; // dump the stack so host_error can shutdown functions
 

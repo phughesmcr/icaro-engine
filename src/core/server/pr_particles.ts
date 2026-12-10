@@ -12,7 +12,7 @@ import {
 } from "../common/common.ts";
 import { COM_LoadFileAsString } from "../pak/pak.ts";
 import { Q_atoi, scanComToken } from "../common/parse.ts";
-import { Cvar_VariableString } from "../console/cvar.ts";
+import { cvarVariableString } from "../console/cvar.ts";
 import { vec3_origin } from "../common/mathlib.ts";
 import { MAX_EDICTS, MAX_PARTICLETYPES } from "../common/engine_defs.ts";
 import {
@@ -197,7 +197,7 @@ export function PF_particleeffectnum(): void {
   if (
     sv.particle_precache[1] === null &&
     (s.startsWith("effectinfo.") ||
-      Cvar_VariableString("r_particledesc").includes("effectinfo"))
+      cvarVariableString("r_particledesc").includes("effectinfo"))
   ) {
     precacheEffectInfo();
   }

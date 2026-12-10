@@ -34,10 +34,10 @@ const { Con_SetPrintFunctions } = await import(
 );
 
 Deno.test("viewmodel uses the registered chase camera cvar", () => {
-  let registered = cvar.Cvar_FindVar("chase_active");
+  let registered = cvar.cvarFindVar("chase_active");
   if (registered === null) {
-    cvar.Cvar_RegisterVariable(chase.chase_active);
-    registered = cvar.Cvar_FindVar("chase_active");
+    cvar.cvarRegisterVariable(chase.chase_active);
+    registered = cvar.cvarFindVar("chase_active");
   }
   assertEqual(registered, chase.chase_active, "registered chase cvar binding");
 
@@ -65,13 +65,13 @@ Deno.test("viewmodel uses the registered chase camera cvar", () => {
     });
 
     // the client decides (V_RenderView fills the frame from V_DrawViewModel)
-    cvar.Cvar_Set("chase_active", "1");
+    cvar.cvarSet("chase_active", "1");
     assertEqual(view.V_DrawViewModel(), false, "chase view");
     cl_frame.drawviewmodel = view.V_DrawViewModel();
     gl_rmain.R_DrawViewModel();
     assertEqual(modelReads, 0, "chase viewmodel suppression");
 
-    cvar.Cvar_Set("chase_active", "0");
+    cvar.cvarSet("chase_active", "0");
     assertEqual(view.V_DrawViewModel(), true, "first person");
     cl_frame.drawviewmodel = view.V_DrawViewModel();
     gl_rmain.R_DrawViewModel();
@@ -87,7 +87,7 @@ Deno.test("viewmodel uses the registered chase camera cvar", () => {
     cl.stats[0] = 0;
     assertEqual(view.V_DrawViewModel(), false, "dead");
   } finally {
-    cvar.Cvar_Set("chase_active", oldChaseString);
+    cvar.cvarSet("chase_active", oldChaseString);
     glquake.r_drawviewmodel.value = oldDrawViewmodel;
     glquake.r_drawentities.value = oldDrawEntities;
     cl_frame.drawviewmodel = oldFrameViewmodel;

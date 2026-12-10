@@ -6,7 +6,7 @@
 import { CL_NextDemo } from "../../../core/client/cl_main.ts";
 import { cls } from "../../../core/client/client.ts";
 import { SCR_ModalMessage } from "../../../core/draw/gl_screen.ts";
-import { Cbuf_AddText } from "../../../core/console/cmd.ts";
+import { cbufAddText } from "../../../core/console/cmd.ts";
 import { host_timing } from "../../../core/host/host_state.ts";
 import { key_game, key_menu } from "../../../core/keys/keys.ts";
 import { localServer } from "../../../core/host/local_server.ts";
@@ -60,10 +60,10 @@ function M_StartNewGame() {
   setKeyDest(key_game);
   qc_services.IN_RequestPointerLock();
   if (localServer().active) {
-    Cbuf_AddText("disconnect\n");
+    cbufAddText("disconnect\n");
   }
-  Cbuf_AddText("maxplayers 1\n");
-  Cbuf_AddText("map start\n");
+  cbufAddText("maxplayers 1\n");
+  cbufAddText("map start\n");
 }
 
 /** M_SinglePlayer_Key's New Game: asks first if a game is running. */
@@ -97,6 +97,6 @@ export function M_Main_Launcher(): void {
   if (M_InGame()) {
     M_Menu_QuitToLauncher_f();
   } else {
-    Cbuf_AddText(LAUNCHER_COMMAND + "\n");
+    cbufAddText(LAUNCHER_COMMAND + "\n");
   }
 }

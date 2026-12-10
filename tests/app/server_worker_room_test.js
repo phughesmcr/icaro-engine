@@ -19,7 +19,7 @@ const {
 } = await import("../../src/app/headless_host.ts");
 const { contentGame } = await import("../../src/app/client_games.ts");
 const { cl, cls, SIGNONS } = await import("../../src/core/client/client.ts");
-const { Cbuf_AddText } = await import("../../src/core/console/cmd.ts");
+const { cbufAddText } = await import("../../src/core/console/cmd.ts");
 const { client_host_state } = await import(
   "../../src/core/host/client_host.ts"
 );
@@ -109,7 +109,7 @@ Deno.test("a room's server in a Worker keeps its own time and takes joiners the 
     onServerShutdown();
   };
   try {
-    Cbuf_AddText("maxplayers 2\n");
+    cbufAddText("maxplayers 2\n");
     await framesUntil(
       () => localServer().maxClients === 2 && net_state.listening === true,
       200,
@@ -167,7 +167,7 @@ Deno.test("a room's server in a Worker keeps its own time and takes joiners the 
     // A level change keeps the room: the page doesn't end it
     const spawns = localServer().spawnCount;
     const endsBefore = roomEnds;
-    Cbuf_AddText("changelevel " + GD_BASE_MAPS.hub + "\n");
+    cbufAddText("changelevel " + GD_BASE_MAPS.hub + "\n");
     await framesUntil(
       () => localServer().spawnCount > spawns && cls.signon === SIGNONS,
       3000,
@@ -176,7 +176,7 @@ Deno.test("a room's server in a Worker keeps its own time and takes joiners the 
     assertEqual(roomEnds, endsBefore, "a changelevel ended the room");
 
     // Back to single player: the page's frames run the server again
-    Cbuf_AddText("disconnect\nmaxplayers 1\n");
+    cbufAddText("disconnect\nmaxplayers 1\n");
     await framesUntil(
       () =>
         localServer().active === false && localServer().maxClients === 1 &&

@@ -12,7 +12,7 @@ import {
   headless_run,
 } from "../../src/app/headless_host.ts";
 import { contentGame } from "../../src/app/client_games.ts";
-import { Cbuf_AddText } from "../../src/core/console/cmd.ts";
+import { cbufAddText } from "../../src/core/console/cmd.ts";
 import { cl, cls } from "../../src/core/client/client.ts";
 import { ca_connected } from "../../src/core/host/client_host.ts";
 import {
@@ -124,7 +124,7 @@ Deno.test("a headless client joins a room over WebSocket, moves and predicts", a
 
       // The prediction runs ahead of the last move the server acknowledged
       let lead = 0;
-      Cbuf_AddText("+forward\n");
+      cbufAddText("+forward\n");
       await headless_run(0.5, () => {
         lead = Math.max(lead, distance(cl_simorg, ackedOrigin()));
         return false;
@@ -136,7 +136,7 @@ Deno.test("a headless client joins a room over WebSocket, moves and predicts", a
     } finally {
       // Close the client's socket before the room goes, pass or fail
       if (cls.state === ca_connected) {
-        Cbuf_AddText("-forward\ndisconnect\n");
+        cbufAddText("-forward\ndisconnect\n");
         await headless_run(0.2);
       }
       await room.stop();

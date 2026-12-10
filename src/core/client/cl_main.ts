@@ -11,8 +11,8 @@ import {
 } from "./cl_lerp.ts";
 import { SERVER_OK, URL_SAFE } from "../../platform/trust.ts";
 import {
-  Con_DPrintf,
-  Con_Printf,
+  conDPrintf,
+  conPrintf,
   MSG_WriteByte,
   MSG_WriteString,
   SZ_Alloc,
@@ -38,13 +38,13 @@ import {
   CLR_Phase,
 } from "./cl_reconnect.ts";
 import {
-  Cvar_RegisterVariable,
-  Cvar_RestoreServerChanges,
-  cvar_t,
-  Cvar_VariableValue,
+  Cvar,
+  cvarRegisterVariable,
+  cvarRestoreServerChanges,
+  cvarVariableValue,
 } from "../console/cvar.ts";
-import { Cmd_AddCommand } from "../console/cmd.ts";
-import { Cbuf_InsertText } from "../console/cmd.ts";
+import { cmdAddCommand } from "../console/cmd.ts";
+import { cbufInsertText } from "../console/cmd.ts";
 import {
   clc_disconnect,
   clc_stringcmd,
@@ -171,14 +171,14 @@ export { cl_nopred, cl_simangles, cl_simorg, cl_simvel };
 // references them even when on a unix system.
 
 // these two are not intended to be set directly
-export const cl_name = new cvar_t("_cl_name", "player", true);
-export const cl_color = new cvar_t("_cl_color", "0", true);
+export const cl_name = new Cvar("_cl_name", "player", true);
+export const cl_color = new Cvar("_cl_color", "0", true);
 // QW's rate, as NetQuake keeps name and color (host_cmd.ts Host_Rate_f)
-export const cl_rate = new cvar_t("_cl_rate", String(SV_RATE_DEFAULT), true);
+export const cl_rate = new Cvar("_cl_rate", String(SV_RATE_DEFAULT), true);
 
-export const cl_nolerp = new cvar_t("cl_nolerp", "0");
+export const cl_nolerp = new Cvar("cl_nolerp", "0");
 
-export const sensitivity = new cvar_t(
+export const sensitivity = new Cvar(
   "sensitivity",
   "3",
   true,
@@ -186,10 +186,10 @@ export const sensitivity = new cvar_t(
   URL_SAFE,
 );
 
-export const m_pitch = new cvar_t("m_pitch", "0.022", true, false, URL_SAFE);
-export const m_yaw = new cvar_t("m_yaw", "0.022", true, false, URL_SAFE);
-export const m_forward = new cvar_t("m_forward", "1", true, false, URL_SAFE);
-export const m_side = new cvar_t("m_side", "0.8", true, false, URL_SAFE);
+export const m_pitch = new Cvar("m_pitch", "0.022", true, false, URL_SAFE);
+export const m_yaw = new Cvar("m_yaw", "0.022", true, false, URL_SAFE);
+export const m_forward = new Cvar("m_forward", "1", true, false, URL_SAFE);
+export const m_side = new Cvar("m_side", "0.8", true, false, URL_SAFE);
 
 export function CL_ClearState(): void {
   // CSQC_Shutdown and unloading (cl_main.c); Host_ClearMemory does it too
@@ -336,7 +336,7 @@ export function CL_Disconnect(retry = false): void {
   // Deviation (Ironwail unloads CSQC in CL_ClearState only): here too, while
   // the connection is still known and before its cvar changes are undone
   CL_ShutdownCSProgs();
-  Cvar_RestoreServerChanges(); // web-only: a remote server's cvars don't stay
+  cvarRestoreServerChanges(); // web-only: a remote server's cvars don't stay
 
   // Deviation (web-only, no C equivalent; see cl_reconnect.ts): tell a lost
   // connection (the transport died, NET_GetMessage/NET_Send* flagged the
@@ -362,7 +362,7 @@ export function CL_Disconnect(retry = false): void {
       CL_Stop_f();
     }
 
-    Con_DPrintf("Sending clc_disconnect\n");
+    conDPrintf("Sending clc_disconnect\n");
     SZ_Clear(cls.message);
     MSG_WriteByte(cls.message, clc_disconnect);
     NET_SendUnreliableMessage(cls.netcon, cls.message);
@@ -457,7 +457,7 @@ export async function CL_EstablishConnection(
 
   // Web-only: WinQuake prints nothing here. Every connect passes through, so
   // this is the one place that prints it.
-  Con_Printf("Connecting to %s...\n", host);
+  conPrintf("Connecting to %s...\n", host);
 
   try {
     // NET_Connect may return a Promise for async connections (WebTransport)
@@ -501,7 +501,7 @@ export async function CL_EstablishConnection(
 
     // Connection failed with error
     const message = COM_ErrorMessage(error);
-    Con_Printf("CL_Connect: %s\n", message || "connection failed");
+    conPrintf("CL_Connect: %s\n", message || "connection failed");
 
     if (quiet === true) {
       return false;
@@ -532,7 +532,7 @@ export async function CL_EstablishConnection(
   NET_SetQuietConnect(false);
 
   if (cls.netcon === null) {
-    Con_Printf("CL_Connect: connect failed\n");
+    conPrintf("CL_Connect: connect failed\n");
 
     if (quiet === true) {
       return false;
@@ -547,7 +547,7 @@ export async function CL_EstablishConnection(
     return false;
   }
 
-  Con_DPrintf("CL_EstablishConnection: connected to %s\n", host);
+  conDPrintf("CL_EstablishConnection: connected to %s\n", host);
 
   // Update browser URL with room ID for sharing
   if (typeof window !== "undefined" && host.includes("?room=")) {
@@ -573,7 +573,7 @@ export async function CL_EstablishConnection(
 
 /** An svc_signonnum has been received, perform a client side setup */
 export function CL_SignonReply(): void {
-  Con_DPrintf("CL_SignonReply: %i\n", cls.signon);
+  conDPrintf("CL_SignonReply: %i\n", cls.signon);
 
   switch (cls.signon) {
     case 1:
@@ -633,27 +633,27 @@ export function CL_NextDemo(): void {
   if (!cls.demos[cls.demonum] || cls.demonum === MAX_DEMOS) {
     cls.demonum = 0;
     if (!cls.demos[cls.demonum]) {
-      Con_Printf("No demos listed with startdemos\n");
+      conPrintf("No demos listed with startdemos\n");
       cls.demonum = -1;
       return;
     }
   }
 
-  Cbuf_InsertText("playdemo " + cls.demos[cls.demonum] + "\n");
+  cbufInsertText("playdemo " + cls.demos[cls.demonum] + "\n");
   cls.demonum++;
 }
 
 function CL_PrintEntities_f() {
   for (let i = 0; i < cl.num_entities; i++) {
     const ent = cl_entities[i];
-    Con_Printf("%3i:", i);
+    conPrintf("%3i:", i);
     // undefined too: a model index past cl.model_precache, as a bad message sends
     if (ent.model === null || ent.model === undefined) {
-      Con_Printf("EMPTY\n");
+      conPrintf("EMPTY\n");
       continue;
     }
 
-    Con_Printf(
+    conPrintf(
       "%s:%2i  (%5.1f,%5.1f,%5.1f) [%5.1f %5.1f %5.1f]\n",
       ent.model.name,
       ent.frame,
@@ -1319,7 +1319,7 @@ function CL_LerpViewOrigin(ent: entity_t, frac: number): void {
 
 function CL_LinkPlayers(frac: number): void {
   const usePrediction = V_UsePrediction();
-  const chase = Cvar_VariableValue("chase_active") !== 0;
+  const chase = cvarVariableValue("chase_active") !== 0;
 
   for (let j = 0; j < cl.maxclients; j++) {
     const isView = j + 1 === cl.viewentity;
@@ -1673,7 +1673,7 @@ export function CL_RelinkEntities(): void {
 
     ent.forcelink = false;
 
-    if (i === cl.viewentity && Cvar_VariableValue("chase_active") === 0) {
+    if (i === cl.viewentity && cvarVariableValue("chase_active") === 0) {
       continue;
     }
 
@@ -1724,7 +1724,7 @@ export function CL_ReadFromServer(): number {
   } while (ret !== 0 && cls.state === ca_connected);
 
   if (cl_shownet.value !== 0) {
-    Con_Printf("\n");
+    conPrintf("\n");
   }
 
   CL_RelinkEntities();
@@ -1775,7 +1775,7 @@ export function CL_SendCmd(): void {
   }
 
   if (!NET_CanSendMessage(cls.netcon)) {
-    Con_DPrintf("CL_WriteToServer: can't send\n");
+    conDPrintf("CL_WriteToServer: can't send\n");
     return;
   }
 
@@ -1797,9 +1797,9 @@ function CL_Tracepos_f(): void {
 
   // C prints "didn't hit" for the zeroed endpos of a trace that hit nothing
   if (!TraceLine(r_refdef.vieworg, _tracepos_end, _tracepos_hit)) {
-    Con_Printf("Tracepos: trace didn't hit anything\n");
+    conPrintf("Tracepos: trace didn't hit anything\n");
   } else {
-    Con_Printf(
+    conPrintf(
       "Tracepos: (%i %i %i)\n",
       _tracepos_hit[0] | 0,
       _tracepos_hit[1] | 0,
@@ -1816,7 +1816,7 @@ function CL_Viewpos_f(): void {
   const ent = cl_entities[cl.viewentity];
   const o = ent === undefined ? null : ent.origin;
   const a = cl.viewangles;
-  Con_Printf(
+  conPrintf(
     "Viewpos: (%i %i %i) %i %i %i\n",
     o === null ? 0 : o[0] | 0,
     o === null ? 0 : o[1] | 0,
@@ -1849,14 +1849,14 @@ export function CL_Init(): void {
       cls.state !== ca_dedicated,
     isHidden: () =>
       typeof document !== "undefined" && document.visibilityState === "hidden",
-    print: (str: string) => Con_Printf("%s", str),
+    print: (str: string) => conPrintf("%s", str),
     notify: (str: string) => SCR_CenterPrint(str),
     messageAge: () =>
       cls.signon === SIGNONS && cls.netcon != null ?
         Sys_FloatTime() - cls.netcon.lastMessageTime :
         -1,
     giveUp: (reason: string) => {
-      Con_Printf("%s\n", reason);
+      conPrintf("%s\n", reason);
       M_ConnectionError(reason);
       keyState.keyDest = key_menu;
     },
@@ -1870,45 +1870,45 @@ export function CL_Init(): void {
   CL_InitPrediction();
 
   // register our commands
-  Cvar_RegisterVariable(cl_name);
-  Cvar_RegisterVariable(cl_color);
-  Cvar_RegisterVariable(cl_rate);
-  Cvar_RegisterVariable(cl_nocsqc); // host.c's
+  cvarRegisterVariable(cl_name);
+  cvarRegisterVariable(cl_color);
+  cvarRegisterVariable(cl_rate);
+  cvarRegisterVariable(cl_nocsqc); // host.c's
   // Deviation: QS registers these in gl_rmisc.c R_Init. CL_RelinkEntities
   // reads them, and the headless host has no renderer to register them.
-  Cvar_RegisterVariable(r_lerpmodels);
-  Cvar_RegisterVariable(r_lerpmove);
-  Cvar_RegisterVariable(cl_upspeed);
-  Cvar_RegisterVariable(cl_forwardspeed);
-  Cvar_RegisterVariable(cl_backspeed);
-  Cvar_RegisterVariable(cl_sidespeed);
-  Cvar_RegisterVariable(cl_movespeedkey);
-  Cvar_RegisterVariable(cl_yawspeed);
-  Cvar_RegisterVariable(cl_pitchspeed);
-  Cvar_RegisterVariable(cl_anglespeedkey);
-  Cvar_RegisterVariable(cl_alwaysrun); // QuakeSpasm
-  Cvar_RegisterVariable(cl_shownet);
-  Cvar_RegisterVariable(cl_nolerp);
+  cvarRegisterVariable(r_lerpmodels);
+  cvarRegisterVariable(r_lerpmove);
+  cvarRegisterVariable(cl_upspeed);
+  cvarRegisterVariable(cl_forwardspeed);
+  cvarRegisterVariable(cl_backspeed);
+  cvarRegisterVariable(cl_sidespeed);
+  cvarRegisterVariable(cl_movespeedkey);
+  cvarRegisterVariable(cl_yawspeed);
+  cvarRegisterVariable(cl_pitchspeed);
+  cvarRegisterVariable(cl_anglespeedkey);
+  cvarRegisterVariable(cl_alwaysrun); // QuakeSpasm
+  cvarRegisterVariable(cl_shownet);
+  cvarRegisterVariable(cl_nolerp);
   CL_LerpInit();
-  Cvar_RegisterVariable(freelook); // Ironwail
-  Cvar_RegisterVariable(lookspring);
-  Cvar_RegisterVariable(lookstrafe);
-  Cvar_RegisterVariable(sensitivity);
+  cvarRegisterVariable(freelook); // Ironwail
+  cvarRegisterVariable(lookspring);
+  cvarRegisterVariable(lookstrafe);
+  cvarRegisterVariable(sensitivity);
 
-  Cvar_RegisterVariable(m_pitch);
-  Cvar_RegisterVariable(m_yaw);
-  Cvar_RegisterVariable(m_forward);
-  Cvar_RegisterVariable(m_side);
+  cvarRegisterVariable(m_pitch);
+  cvarRegisterVariable(m_yaw);
+  cvarRegisterVariable(m_forward);
+  cvarRegisterVariable(m_side);
 
-  Cmd_AddCommand("entities", CL_PrintEntities_f);
-  Cmd_AddCommand("viewpos", CL_Viewpos_f);
-  Cmd_AddCommand("tracepos", CL_Tracepos_f);
+  cmdAddCommand("entities", CL_PrintEntities_f);
+  cmdAddCommand("viewpos", CL_Viewpos_f);
+  cmdAddCommand("tracepos", CL_Tracepos_f);
   // SERVER_OK: quakec_rogue and quakec_ctf teamplay.qc: team-change kick
-  Cmd_AddCommand("disconnect", CL_Disconnect_f, SERVER_OK);
-  Cmd_AddCommand("record", CL_Record_f);
-  Cmd_AddCommand("stop", CL_Stop_f);
-  Cmd_AddCommand("playdemo", CL_PlayDemo_f);
-  Cmd_AddCommand("timedemo", CL_TimeDemo_f);
+  cmdAddCommand("disconnect", CL_Disconnect_f, SERVER_OK);
+  cmdAddCommand("record", CL_Record_f);
+  cmdAddCommand("stop", CL_Stop_f);
+  cmdAddCommand("playdemo", CL_PlayDemo_f);
+  cmdAddCommand("timedemo", CL_TimeDemo_f);
 }
 
 // These are imported from cl_input.ts -- declared as stubs for now

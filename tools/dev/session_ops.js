@@ -40,7 +40,7 @@ export async function Dev_SessionOps(src, repo, line) {
     partial = partial.slice(end + 1);
   };
   // again before each op: Agent_Detach and Agent_Attach take the hook
-  const hook = () => con.Con_SetAgentHook(tap);
+  const hook = () => con.conSetAgentHook(tap);
 
   /** eval's load: an engine module by its path from the repository root */
   const load = (path) => {
@@ -75,7 +75,7 @@ export async function Dev_SessionOps(src, repo, line) {
       }
       const cmd = await engine("core/console/cmd.ts");
       // so that the level counts as loaded only once the new one is
-      cmd.Cmd_ExecuteString("disconnect", cmd.src_command);
+      cmd.cmdExecuteString("disconnect", cmd.srcCommand);
       await agent.Agent_Command("map " + name);
       const { sv } = await engine("core/server/server.ts");
       const client = await engine("core/client/client.ts");

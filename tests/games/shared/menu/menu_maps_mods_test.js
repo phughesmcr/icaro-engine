@@ -102,7 +102,7 @@ const type = (word) => press(...[...word].map((c) => c.charCodeAt(0)));
 /** Runs what the menu queued; the commands it sent */
 function sent() {
   ran.length = 0;
-  cmd.Cbuf_Execute();
+  cmd.cbufExecute();
   return ran.join("; ");
 }
 
@@ -128,8 +128,8 @@ function menuTest(name, fn) {
     const oldRegistered = com_args_state.registered;
     const oldRealtime = host_timing.realtime;
     try {
-      cmd.Cbuf_Init();
-      cmd.Cmd_Init();
+      cmd.cbufInit();
+      cmd.cmdInit();
       for (
         const command of [
           "disconnect",
@@ -141,16 +141,16 @@ function menuTest(name, fn) {
           "campaign",
         ]
       ) {
-        cmd.Cmd_AddCommand(command, () => {
+        cmd.cmdAddCommand(command, () => {
           const args = [];
-          for (let i = 0; i < cmd.Cmd_Argc(); i++) args.push(cmd.Cmd_Argv(i));
+          for (let i = 0; i < cmd.cmdArgc(); i++) args.push(cmd.cmdArgv(i));
           ran.push(args.join(" "));
         });
       }
       menu.M_Init();
       TC_BindClient(services);
       common.COM_InitArgv(["quake"]);
-      com_args_state.registered = new cvar.cvar_t("registered", "1");
+      com_args_state.registered = new cvar.Cvar("registered", "1");
       com_args_state.registered.value = 1;
       host_cmd.Host_SetGameSwitcher(() => {});
       sounds.length = 0;
@@ -227,7 +227,7 @@ const LIST_ROWS = 19;
 const rowY = (row) => LIST_TOP + row * 8 + 4;
 
 menuTest("with no maps or mods the menus say so", () => {
-  cmd.Cmd_ExecuteString("menu_maps");
+  cmd.cmdExecuteString("menu_maps");
   assertEqual(menu_state.m_state, menu.m_maps, "Levels menu");
   assertEqual(text().includes("No maps found"), true, text());
   press(keys.K_DOWNARROW, keys.K_END, keys.K_PGDN, keys.K_ENTER);
@@ -235,7 +235,7 @@ menuTest("with no maps or mods the menus say so", () => {
   assertEqual(sent(), "", "and sends nothing");
 
   press(keys.K_ESCAPE);
-  cmd.Cmd_ExecuteString("menu_mods");
+  cmd.cmdExecuteString("menu_mods");
   const shown = text();
   assertEqual(shown.includes("No other mods found."), true, shown);
   assertEqual(shown.includes("?game=<directory>"), true, shown);
@@ -250,7 +250,7 @@ menuTest("with no maps or mods the menus say so", () => {
 for (const pack of ["hipnotic", "rogue"]) {
   menuTest(`under -${pack}, Mods doesn't say there are no others`, () => {
     common.COM_InitArgv(["quake", "-" + pack]);
-    cmd.Cmd_ExecuteString("menu_mods");
+    cmd.cmdExecuteString("menu_mods");
     const shown = text();
     assertEqual(shown.includes("1-1 of 1"), true, "only id1: " + shown);
     assertEqual(shown.includes("No other mods"), false, shown);
@@ -262,7 +262,7 @@ for (const pack of ["hipnotic", "rogue"]) {
 menuTest(
   "Maps and Mods are rows of the Single Player and main menus",
   () => {
-    cmd.Cmd_ExecuteString("menu_main");
+    cmd.cmdExecuteString("menu_main");
     assertEqual(text().includes("MODS"), true, "the row without menumods.lmp");
     assertEqual(menu.M_MenuRowAt(100, 32 + 3 * 20 + 10), 3, "fourth row");
     press(keys.K_DOWNARROW, keys.K_DOWNARROW, keys.K_DOWNARROW, keys.K_ENTER);
@@ -270,7 +270,7 @@ menuTest(
     press(keys.K_ESCAPE);
     assertEqual(menu_state.m_state, menu.m_main, "Escape: where it came from");
 
-    cmd.Cmd_ExecuteString("menu_singleplayer");
+    cmd.cmdExecuteString("menu_singleplayer");
     assertEqual(text().includes("MAPS"), true, "the row without sp_maps.lmp");
     click(100, 32 + 3 * 20 + 10);
     assertEqual(menu_state.m_state, menu.m_maps, "Single Player: Maps");
@@ -278,9 +278,9 @@ menuTest(
     assertEqual(menu_state.m_state, menu.m_singleplayer, "Escape goes back");
 
     press(keys.K_ESCAPE);
-    cmd.Cmd_ExecuteString("togglemenu");
+    cmd.cmdExecuteString("togglemenu");
     assertEqual(menu_state.m_state, menu.m_none, "menu closed");
-    cmd.Cmd_ExecuteString("menu_mods");
+    cmd.cmdExecuteString("menu_mods");
     press(keys.K_ESCAPE);
     assertEqual(keyState.keyDest, keys.key_game, "from the game: back to it");
   },
@@ -290,7 +290,7 @@ menuTest(
   "Levels lists add-on maps by type, then id1's under a heading",
   async () => {
     await mount();
-    cmd.Cmd_ExecuteString("menu_maps");
+    cmd.cmdExecuteString("menu_maps");
     assertEqual(selected(), "mystart", "the cursor starts on a start map");
     let shown = text();
     assertEqual(shown.includes("Levels"), true, shown);
@@ -341,14 +341,14 @@ menuTest("Levels and Mods take their titles from the game", async () => {
     dirTitle: (dir) => dir === "other" ? "Another Game" : "",
   });
   try {
-    cmd.Cmd_ExecuteString("menu_maps");
+    cmd.cmdExecuteString("menu_maps");
     press(keys.K_END);
     const shown = text();
     for (const title of ["Our levels", "First Steps"]) {
       assertEqual(shown.includes(title), true, title + " in\n" + shown);
     }
     assertEqual(shown.includes("Quake"), false, shown);
-    cmd.Cmd_ExecuteString("menu_mods");
+    cmd.cmdExecuteString("menu_mods");
     assertEqual(text().includes("Another Game"), true, text());
     assertEqual(rechecks, 2, "once as each menu opens");
   } finally {
@@ -361,7 +361,7 @@ menuTest(
   async () => {
     await mount();
     host_timing.realtime = 100;
-    cmd.Cmd_ExecuteString("menu_maps");
+    cmd.cmdExecuteString("menu_maps");
     type("m1");
     assertEqual(selected(), "m10", "first name with m1 after the cursor");
     const inside = [...frame().keys()].every((y) => y >= 0 && y <= 192);
@@ -393,7 +393,7 @@ menuTest(
   async () => {
     await mount();
     TC_SetState({ sv: { active: true } });
-    cmd.Cmd_ExecuteString("menu_maps");
+    cmd.cmdExecuteString("menu_maps");
     press(keys.K_DOWNARROW, keys.K_ENTER);
     assertEqual(menu_state.m_state, menu.m_none, "menu closed");
     assertEqual(keyState.keyDest, keys.key_game, "back in the game");
@@ -407,14 +407,14 @@ menuTest(
 
 menuTest("menu_maps <map> selects that map", async () => {
   await mount();
-  cmd.Cmd_ExecuteString("menu_maps E1M2.bsp");
+  cmd.cmdExecuteString("menu_maps E1M2.bsp");
   assertEqual(selected(), "e1m2", "selected, any case, with .bsp");
-  cmd.Cmd_ExecuteString("menu_maps nosuchmap");
+  cmd.cmdExecuteString("menu_maps nosuchmap");
   assertEqual(selected(), "mystart", "unknown: the usual cursor");
 
   // the Single Player row ignores the last command's arguments
-  cmd.Cmd_ExecuteString("menu_singleplayer");
-  cmd.Cmd_ExecuteString("echo e1m2");
+  cmd.cmdExecuteString("menu_singleplayer");
+  cmd.cmdExecuteString("echo e1m2");
   click(100, 32 + 3 * 20 + 10);
   assertEqual(menu_state.m_state, menu.m_maps, "the Maps row");
   assertEqual(selected(), "mystart", "not echo's argument");
@@ -422,7 +422,7 @@ menuTest("menu_maps <map> selects that map", async () => {
 
 menuTest("Levels by mouse and touch", async () => {
   await mount();
-  cmd.Cmd_ExecuteString("menu_maps");
+  cmd.cmdExecuteString("menu_maps");
   move(100, rowY(3));
   assertEqual(selected(), "m03", "hover selects");
 
@@ -453,7 +453,7 @@ menuTest("Levels by mouse and touch", async () => {
   assertEqual(menu_state.m_state, menu.m_none, "second tap starts it");
   assertEqual(sent().endsWith("map m05"), true, ran.join("; "));
 
-  cmd.Cmd_ExecuteString("menu_maps");
+  cmd.cmdExecuteString("menu_maps");
   click(100, rowY(2));
   assertEqual(sent().endsWith("map m02"), true, "a mouse click starts it");
 });
@@ -463,7 +463,7 @@ menuTest(
   async () => {
     await mount();
     common.COM_InitArgv(["quake", "-game", "mymod"]);
-    cmd.Cmd_ExecuteString("menu_mods");
+    cmd.cmdExecuteString("menu_mods");
     const shown = text();
     for (const name of ["Mods", "id1", "mymod", "other", "1-3 of 3"]) {
       assertEqual(shown.includes(name), true, name + " in\n" + shown);
@@ -476,17 +476,17 @@ menuTest(
     assertEqual(sent(), "", "the running game: no command");
     assertEqual(menu_state.m_state, menu.m_main, "main menu");
 
-    cmd.Cmd_ExecuteString("menu_mods");
+    cmd.cmdExecuteString("menu_mods");
     press(keys.K_DOWNARROW, keys.K_ENTER);
     assertEqual(sent(), "game other", "game <dir>");
     assertEqual(menu_state.m_state, menu.m_main, "main menu");
 
-    cmd.Cmd_ExecuteString("menu_mods");
+    cmd.cmdExecuteString("menu_mods");
     type("id");
     press(keys.K_ENTER);
     assertEqual(sent(), "game id1", "typed, back to id1");
 
-    cmd.Cmd_ExecuteString("menu_mods");
+    cmd.cmdExecuteString("menu_mods");
     tap(100, shortRowY(2));
     tap(100, shortRowY(2));
     assertEqual(sent(), "game other", "two taps");
@@ -504,11 +504,11 @@ function shortRowY(row) {
 menuTest("Mods says why a switch would be refused", async () => {
   await mount();
   host_cmd.Host_SetGameSwitcher(null);
-  cmd.Cmd_ExecuteString("menu_mods");
+  cmd.cmdExecuteString("menu_mods");
   assertEqual(text().includes("restart with -game <dir>"), true, text());
 
   com_args_state.registered = null;
-  cmd.Cmd_ExecuteString("menu_mods");
+  cmd.cmdExecuteString("menu_mods");
   assertEqual(text().includes("registered version"), true, text());
 });
 
@@ -537,7 +537,7 @@ menuTest("touch: the list menus' rows are twice as tall", async () => {
   await withTouchMenu((setTouch) => {
     // opened before the overlay is up, as from the console
     setTouch(false);
-    cmd.Cmd_ExecuteString("menu_maps m05");
+    cmd.cmdExecuteString("menu_maps m05");
     frame();
     setTouch(true);
     assertEqual(selected(), "m05", "the cursor stays in view");

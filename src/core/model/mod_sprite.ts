@@ -29,7 +29,7 @@ import {
 import { GL_LoadSpriteRGBA, GL_LoadTexture } from "./mod_shared.ts";
 import { model_state } from "./model_state.ts";
 import { Sys_Error } from "../../platform/sys.ts";
-import { COM_HostError, Con_Printf } from "../common/common.ts";
+import { COM_HostError, conPrintf } from "../common/common.ts";
 
 const SIZEOF_DSPRITE = 36;
 const SIZEOF_DSPRITEFRAMETYPE = 4;
@@ -176,7 +176,7 @@ export function Mod_LoadSpriteModel(mod: model_t, buffer: ArrayBuffer): void {
   if (version !== SPRITE_VERSION && version !== SPRITE32_VERSION) {
     // QSS: "Spike -- made this more tolerant": warn and carry on with a
     // sprite that has no frames, so it is never drawn
-    Con_Printf(
+    conPrintf(
       "%s has wrong version number (%i should be %i)\n",
       mod.name,
       version,

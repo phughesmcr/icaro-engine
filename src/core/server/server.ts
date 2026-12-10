@@ -21,7 +21,7 @@ import type { edict_t } from "../progs/progs.ts";
 import type { model_t } from "../model/mod_types.ts";
 import type { qsocket_t } from "../net/net.ts";
 import { server_context } from "../host/server_context.ts";
-import { cvar_t } from "../console/cvar.ts";
+import { Cvar } from "../console/cvar.ts";
 import { SERVER_OK } from "../../platform/trust.ts";
 import { HOSTHIDDEN_RegisterPort } from "../../platform/ports/host_hidden_port.ts";
 
@@ -476,13 +476,13 @@ export const SPAWNFLAG_NOT_DEATHMATCH = 2048;
 // live here so the server modules needn't import host.ts, which registers
 // them (Host_InitLocal) and re-exports them under the same names.
 
-export const fraglimit = new cvar_t("fraglimit", "0", false, true);
-export const timelimit = new cvar_t("timelimit", "0", false, true);
+export const fraglimit = new Cvar("fraglimit", "0", false, true);
+export const timelimit = new Cvar("timelimit", "0", false, true);
 // SERVER_OK: quakec_rogue motd.qc
-export const teamplay = new cvar_t("teamplay", "0", false, true, SERVER_OK);
-export const skill = new cvar_t("skill", "1"); // 0 - 3
-export const deathmatch = new cvar_t("deathmatch", "0"); // 0, 1, or 2
-export const coop = new cvar_t("coop", "0"); // 0 or 1
+export const teamplay = new Cvar("teamplay", "0", false, true, SERVER_OK);
+export const skill = new Cvar("skill", "1"); // 0 - 3
+export const deathmatch = new Cvar("deathmatch", "0"); // 0, 1, or 2
+export const coop = new Cvar("coop", "0"); // 0 or 1
 
 // Global server state
 
