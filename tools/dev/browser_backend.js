@@ -137,27 +137,61 @@ export function Dev_BrowserOptions(options) {
   };
 }
 
-/** The paks the page must find and mount for a base and game directory */
-export function Dev_ContentPaks(base, game) {
+/**
+ * What the server must have for a base and game directory: of each list, one
+ * file. A game directory needs no pak0.pak (pak_fs.ts gameDirPathExists).
+ */
+export function Dev_ContentFiles(base, game) {
   // url_config.ts URLCfg_BaseDirs: id's data is static/ itself
   const basedir = base === "id1" ? "static" : "static/" + base;
   const id1dir = base === "id1" ? "static" : basedir + "/id1";
-  const paks = [id1dir + "/pak0.pak"];
-  if (game !== null) paks.push(basedir + "/" + game + "/pak0.pak");
-  return paks;
+  const needed = [[id1dir + "/pak0.pak"]];
+  if (game !== null) {
+    const dir = basedir + "/" + game + "/";
+    needed.push([
+      dir + "pak0.pak",
+      dir + "icaro-files.json",
+      dir + "progs.dat",
+    ]);
+  }
+  return needed;
+}
+
+/** Throws unless the page's search path has the base's pak and the game. */
+export function Dev_CheckMounted(mounted, base, game) {
+  // any case: url_config.ts matches the mission packs' names so
+  const paths = mounted.map((path) => path.toLowerCase());
+  for (const files of Dev_ContentFiles(base, game)) {
+    const file = files[0].toLowerCase();
+    const dir = file.slice(0, file.lastIndexOf("/"));
+    // the game directory mounts with or without a pak
+    const found = files.length === 1 ?
+      paths.includes(file) :
+      paths.some((path) => path === dir || path.startsWith(dir + "/"));
+    if (found === false) {
+      throw new Error(
+        "open: the page did not mount " + (files.length === 1 ? file : dir) +
+          " (it has " + mounted.join(", ") + ")",
+      );
+    }
+  }
 }
 
 /**
- * Throws unless the server at origin has the content's paks. Looked for before
- * the page opens, so that the launcher never offers to download one.
+ * Throws unless the server at origin has the content. Looked for before the
+ * page opens, so that the launcher never offers to download a pak.
  */
 export async function Dev_RequirePaks(origin, base, game, who = "open") {
-  for (const pak of Dev_ContentPaks(base, game)) {
-    const response = await fetch(origin + "/" + pak, { method: "HEAD" });
-    if (response.ok === false) {
+  for (const files of Dev_ContentFiles(base, game)) {
+    let found = false;
+    for (let i = 0; i < files.length && found === false; i++) {
+      const url = origin + "/" + files[i];
+      found = (await fetch(url, { method: "HEAD" })).ok;
+    }
+    if (found === false) {
       throw new Error(
-        who + ": the server has no " + pak + " (data folder " + DataDir_Get() +
-          ")",
+        who + ": the server has no " + files.join(" or ") + " (data folder " +
+          DataDir_Get() + ")",
       );
     }
   }
@@ -298,7 +332,6 @@ async function open(options, dir) {
   });
 
   await Dev_RequirePaks(lib.ORIGIN, opts.base, opts.game);
-  const paks = Dev_ContentPaks(opts.base, opts.game);
 
   browser = await lib.launchBrowser({
     headless: opts.headed === false && process.env.HEADED !== "1",
@@ -345,17 +378,9 @@ async function open(options, dir) {
   }
   const mounted = await page.evaluate(async () => {
     const pak = await import(globalThis.__icaroDevSrc + "core/pak/pak.ts");
-    return pak.COM_Mounts().packs.map((p) => p.path ?? p.pack.filename);
+    return pak.COM_Mounts().searchpath.map((p) => p.path ?? p.pack.filename);
   });
-  // any case: url_config.ts matches the mission packs' names so
-  for (const pak of paks) {
-    if (mounted.some((m) => m.toLowerCase() === pak.toLowerCase()) === false) {
-      throw new Error(
-        "open: the page did not mount " + pak + " (it has " +
-          mounted.join(", ") + ")",
-      );
-    }
-  }
+  Dev_CheckMounted(mounted, opts.base, opts.game);
 
   await setup();
 }

@@ -45,6 +45,8 @@ export interface ConDrawExternals {
   Draw_String: ((x: number, y: number, str: string) => void) | null;
   /** Draws the console background pic down to `lines` pixels, or null when headless. */
   Draw_ConsoleBackground: ((lines: number) => void) | null;
+  /** Sets the alpha of the 2D drawing that follows, or null when headless. */
+  Draw_SetAlpha: ((alpha: number) => void) | null;
 }
 
 /**
@@ -122,6 +124,8 @@ export function conDrawNotify(
   topCss: number,
   notifyTime: number,
   keyState: KeyState,
+  fadeTime = 0,
+  center = false,
 ): void {
   const drawChar = ext.Draw_Character;
   if (drawChar === null) return;
@@ -156,16 +160,35 @@ export function conDrawNotify(
       continue;
     }
 
-    const age = realtime - time;
-    if (age > notifyTime) {
+    // Ironwail console.c Con_NotifyAlpha: past notifyTime a line fades out
+    // over fadeTime
+    const left = time + notifyTime + fadeTime - realtime;
+    if (left < 0 || (fadeTime > 0 && left === 0)) {
       continue;
     }
 
     const textStart = (i % totallines) * linewidth;
 
-    for (let x = 0; x < linewidth; x++) {
-      drawChar((x + 1) << 3, notifyY, text[textStart + x]);
+    if (fadeTime > 0 && left < fadeTime) {
+      ext.Draw_SetAlpha?.(left / fadeTime);
     }
+    if (center) {
+      let len = linewidth;
+      while (len > 0 && text[textStart + len - 1] === 32) len--;
+      // 16 lower than the left-aligned lines, as in Ironwail
+      for (let x = 0; x < len; x++) {
+        drawChar(
+          (linewidth - len) * 4 + x * 8,
+          notifyY + 16,
+          text[textStart + x],
+        );
+      }
+    } else {
+      for (let x = 0; x < linewidth; x++) {
+        drawChar((x + 1) << 3, notifyY, text[textStart + x]);
+      }
+    }
+    ext.Draw_SetAlpha?.(1);
 
     notifyY += 8;
   }

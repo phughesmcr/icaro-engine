@@ -1,6 +1,7 @@
-// Tests for the Ironwail solo scoreboard layout (sbar.ts Sbar_SoloScoreboard):
-// kills and secrets either side, the skill between them, and the level title
-// centred above, scrolling when it is wider than the bar.
+// Tests for the scoreboards and intermission figures in sbar.ts. The solo
+// scoreboard has the Ironwail layout: kills and secrets either side, the skill
+// between them, and the level title centred above, scrolling when it is wider
+// than the bar.
 
 import { assertEqual } from "../../support/assert.js";
 import { host_timing } from "../../../src/core/host/host_state.ts";
@@ -193,3 +194,61 @@ stateTest(
     }
   },
 );
+
+stateTest("the deathmatch ranking title sits above its rows", () => {
+  const pics = [];
+  TC_BindClient({
+    Draw_Character: (x, y, c) => drawn.push({ x, y, c }),
+    Draw_CachePic: (name) => ({ name, width: 192, height: 24 }),
+    Draw_Pic: (x, y, pic) => pics.push({ x, y, name: pic.name }),
+  });
+  try {
+    cl.gametype = 1;
+    sbar.Sbar_IntermissionOverlay();
+    // WinQuake sbar.c Sbar_DeathmatchOverlay: title at y 8, rows from y 40
+    assertEqual(
+      JSON.stringify(pics),
+      JSON.stringify([{ x: 64 + XOFS, y: 8, name: "gfx/ranking.lmp" }]),
+      "title",
+    );
+  } finally {
+    cl.gametype = 0;
+    TC_BindClient({
+      Draw_Character: (x, y, c) => drawn.push({ x, y, c }),
+    });
+  }
+});
+
+stateTest("a negative intermission count keeps its minus sign", async () => {
+  const { sb_nums } = await import("../../../src/games/quake/sbar_common.ts");
+  const saved = sb_nums[0].slice();
+  const figures = [];
+  const bound = {
+    Draw_Character: (x, y, c) => drawn.push({ x, y, c }),
+  };
+  TC_BindClient({
+    ...bound,
+    Draw_CachePic: () => null,
+    Draw_TransPic: (x, y, pic) => figures.push({ x, y, pic }),
+  });
+  try {
+    for (let i = 0; i <= 10; i++) sb_nums[0][i] = "num" + i;
+    cl.stats[STAT_SECRETS] = -3;
+    sbar.Sbar_IntermissionOverlay();
+
+    const yofs = (Draw_GetVirtualHeight() - 200) >> 1;
+    const secrets = figures.filter((f) =>
+      f.y === yofs + 104 && f.x < XOFS + 232
+    );
+    // right-aligned in three 24-pixel places: "-" then "3"
+    assertEqual(
+      secrets.map((f) => f.pic).join(","),
+      "num10,num3",
+      "secrets found",
+    );
+  } finally {
+    sb_nums[0].length = 0;
+    sb_nums[0].push(...saved);
+    TC_BindClient(bound);
+  }
+});
