@@ -847,6 +847,7 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
   `+name` chains and `spawnmode uniformcircle`. `clippeddecal`'s surface mask
   needs nothing: QSS compiles it out.
 - **Part 16 (#930):** types' `sound`s, one picked by weight at each spawn.
+- **Part 18:** `assoc` in `r_part` configs, refused when it would loop.
 
 #### N16. Rain and snow (`DP_TE_PARTICLERAIN`, `DP_TE_PARTICLESNOW`) **Fixed (#878, #892)**
 

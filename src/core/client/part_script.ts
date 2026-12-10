@@ -8,8 +8,8 @@
  * A part of QSS's r_part_fte.c: the keys that falling and splashing particles
  * use, ramps, beams, clipped decals (part_decal.ts), and the
  * `r_effect`/`r_trail` lines that give models effects, and the rain surfaces
- * emit (part_surface.ts). Not ported: the trails particles emit themselves,
- * sounds and `+name` chains in `r_part` configs.
+ * emit (part_surface.ts), the trails and bursts particles emit, sounds, and
+ * `assoc` and `+name` chains. Not ported: `inwater`.
  * Unknown keys are ignored.
  */
 
@@ -164,6 +164,30 @@ const weatherTypes = new Map<
 function typeKey(config: string, name: string): string {
   const n = name.toLowerCase();
   return n.includes(".") ? n : config.toLowerCase() + "." + n;
+}
+
+/**
+ * What spawns along with `t`: the next of its `+` chain, or the type its
+ * `assoc` names
+ */
+function nextType(t: ParticleType): ParticleType | null {
+  return t.assoc === null ? t.next : types.get(t.assoc) ?? null;
+}
+
+/**
+ * `assoc name`, refused if `name`'s own chain leads back to `t`
+ * @see Quakespasm-Spiked Quake/r_part_fte.c CheckAssosiation
+ */
+function setAssoc(t: ParticleType, name: string): void {
+  const key = typeKey(t.config, name);
+  let u = types.get(key) ?? null;
+  while (u !== null && u !== t) u = nextType(u);
+  if (u === null) {
+    t.assoc = key;
+    return;
+  }
+  conPrintf("Association of " + name + " would cause an infinite loop\n");
+  t.assoc = null;
 }
 
 /**
@@ -450,6 +474,9 @@ function parseKey(t: ParticleType, key: string, args: string[]): void {
     case "clipcount":
       t.clipCount = a;
       break;
+    case "assoc":
+      setAssoc(t, args[0] ?? "");
+      break;
     case "cliptype":
       t.clipType = typeKey(t.config, args[0] ?? "");
       break;
@@ -500,7 +527,14 @@ function defineType(config: string, name: string): ParticleType {
     tail === undefined ? base : `+${links}${base}`,
   );
   types.set(t.key, t);
-  if (tail !== undefined) tail.next = t;
+  if (tail !== undefined) {
+    // C: the chain and assoc are one link
+    if (tail.assoc !== null) {
+      conPrintf("warning: assoc on particle chain " + base + " overridden\n");
+      tail.assoc = null;
+    }
+    tail.next = t;
+  }
   return t;
 }
 
@@ -881,7 +915,7 @@ function runEffect(
   time: number,
 ): void {
   sizePool();
-  for (let t: ParticleType | null = type; t !== null; t = t.next) {
+  for (let t: ParticleType | null = type; t !== null; t = nextType(t)) {
     const world = loadedWorld;
     if (world !== null && (t.underwaterOnly || t.notUnderwater)) {
       const wet = inFluid(world, org);
@@ -1278,7 +1312,7 @@ export function pscriptEmit(
   const dirLength = Math.hypot(dir[0], dir[1], dir[2]);
   let wet: boolean | null = null;
   let i = 0;
-  for (let t: ParticleType | null = head; t !== null; t = t.next, i++) {
+  for (let t: ParticleType | null = head; t !== null; t = nextType(t), i++) {
     if (loadedWorld !== null && (t.underwaterOnly || t.notUnderwater)) {
       wet ??= inFluid(loadedWorld, org);
       if (wet ? t.notUnderwater : t.underwaterOnly) continue;
@@ -1375,7 +1409,7 @@ function drawTrail(
 
   let wet: boolean | null = null;
   let i = 0;
-  for (let t: ParticleType | null = head; t !== null; t = t.next, i++) {
+  for (let t: ParticleType | null = head; t !== null; t = nextType(t), i++) {
     if (loadedWorld !== null && (t.underwaterOnly || t.notUnderwater)) {
       wet ??= inFluid(loadedWorld, start);
       if (wet ? t.notUnderwater : t.underwaterOnly) continue;
