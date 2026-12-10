@@ -247,7 +247,11 @@ Deno.test("autocvar_ globals follow their cvars in both VMs", () => {
     };
 
     const made = Cvar_FindVar(names.made);
-    assertEqual(made.string, "3", "a missing cvar takes the global's value");
+    assertEqual(
+      made.string,
+      "3.000000",
+      "a missing cvar takes the global's value",
+    );
     assertEqual(made.archive, false, "and is never saved");
     assertEqual(float("read"), 7, "an existing cvar sets the global");
     assertEqual(text(), "initial", "string");

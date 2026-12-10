@@ -296,8 +296,7 @@ let pakSerial = 0;
 // A synthetic MDL with one 8x8 skin and three vertices. tris: array of
 // [ facesfront, v0, v1, v2 ]. frames: array of either a pose (array of three
 // [ x, y, z ] byte triples) for a single frame, or { group: [ pose, ... ] }.
-function buildMdl(tris, frames, numtrisOverride) {
-  const numverts = 3;
+function buildMdl(tris, frames, numtrisOverride, numverts = 3) {
   const poseSize = 24 + numverts * 4; // daliasframe_t + trivertx_t[]
   let size = 84 + 4 + 64 + numverts * 12 + tris.length * 16;
   for (const f of frames) {
@@ -398,11 +397,32 @@ Deno.test("alias models past GLQuake's triangle and command buffers mesh whole",
   );
 });
 
-Deno.test("alias model triangle and frame counts are bounds checked", () => {
+Deno.test("alias models past QuakeSpasm's limits load, as in Ironwail", () => {
+  const numtris = types_mod.MAXALIASTRIS_QS + 1;
+  const numverts = 2401;
+  const pose = Array.from({ length: numverts }, () => [1, 2, 3]);
+  const tris = new Array(numtris).fill(TRI);
+  const hdr = loadMdl(buildMdl(tris, [pose], undefined, numverts));
+  assertEqual(hdr.numverts, numverts, "numverts");
+  assertEqual(hdr.commands.length, numtris * 7 + 1, "command list length");
+  assertEqual(hdr.posedata[0].length, numtris * 3 * 4, "reordered vertexes");
+
+  // a smaller model after it still meshes with the grown buffers
+  const small = loadMdl(buildMdl([TRI], [POSE]));
+  assertEqual(small.commands.length, 8, "one fan");
+});
+
+Deno.test("alias model vertex, triangle and frame counts are bounds checked", () => {
+  const verts = types_mod.MAXALIASVERTS + 1;
   assertThrows(
-    () => loadMdl(buildMdl([TRI], [POSE], types_mod.MAXALIASTRIS + 1)),
-    /too many triangles/,
-    "numtris",
+    () => loadMdl(buildMdl([TRI], [POSE], undefined, verts)),
+    /too many vertices/,
+    "numverts",
+  );
+  assertThrows(
+    () => loadMdl(buildMdl([TRI], [POSE], 0x7fffffff)),
+    /truncated in triangles/,
+    "numtris past the file",
   );
 
   const poses = new Array(types_mod.MAXALIASFRAMES + 1).fill(POSE);
@@ -464,9 +484,8 @@ Deno.test("alias cull sphere holds every pose, not just the first", () => {
 
 // Limits
 
-Deno.test("alias model limits match QuakeSpasm", () => {
-  assertEqual(types_mod.MAXALIASVERTS, 2400, "MAXALIASVERTS");
+Deno.test("alias model and surface limits match Ironwail", () => {
+  assertEqual(types_mod.MAXALIASVERTS, 0x7fff, "MAXALIASVERTS");
   assertEqual(types_mod.MAXALIASFRAMES, 1024, "MAXALIASFRAMES");
-  assertEqual(types_mod.MAXALIASTRIS, 4096, "MAXALIASTRIS");
   assertEqual(types_mod.MAX_SURFACE_EXTENTS, 2000, "surface extents");
 });

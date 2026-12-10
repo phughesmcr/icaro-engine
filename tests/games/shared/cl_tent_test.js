@@ -4,12 +4,16 @@ import { cl_state } from "../../../src/core/client/cl_state.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/gl_rsurf.ts");
-const { CL_TEntSRand, CL_TEntRand, CL_UpdateTEnts } = await import(
-  "../../../src/games/shared/cl_tent.ts"
-);
+const { CL_ParseTEnt, CL_TEntSRand, CL_TEntRand, CL_UpdateTEnts } =
+  await import(
+    "../../../src/games/shared/cl_tent.ts"
+  );
 const client = await import("../../../src/core/client/client.ts");
 
 const { cl } = client;
+const common = await import("../../../src/core/common/common.ts");
+const { msg_state } = await import("../../../src/core/common/msg_state.ts");
+const te = await import("../../../src/games/shared/protocol.ts");
 
 Deno.test("beam roll is fixed for a given cl.time", () => {
   CL_TEntSRand(1234);
@@ -65,5 +69,50 @@ Deno.test("CL_UpdateTEnts rolls a beam the same way while cl.time stands still",
     cl.time = saved.time;
     cl.viewentity = saved.viewentity;
     cl_state.cl_numvisedicts = 0;
+  }
+});
+
+Deno.test("the temp entities of Nehahra, FTE and DarkPlaces are read whole", () => {
+  const c = (n) => (m) => {
+    for (let i = 0; i < n; i++) common.MSG_WriteCoord(m, 8);
+  };
+  const b = (n) => (m) => {
+    for (let i = 0; i < n; i++) common.MSG_WriteByte(m, 1);
+  };
+  const short = (m) => common.MSG_WriteShort(m, 1);
+  const name = (m) => common.MSG_WriteString(m, "progs/none.mdl");
+  const layouts = [
+    [te.TENEH_LIGHTNING4, name, short, c(6)],
+    [te.TEFTE_GUNSHOT_COUNT, c(3), b(1)],
+    [te.TEDP_PARTICLERAIN, c(9), short, b(1)],
+    [te.TEDP_PARTICLESNOW, c(9), short, b(1)],
+    [te.TEDP_BLOOD, c(3), b(4)],
+    [te.TEDP_SPARK, c(3), b(4)],
+    [te.TEDP_SMALLFLASH, c(3)],
+    [te.TEDP_PLASMABURN, c(3)],
+    [te.TEDP_BLOODSHOWER, c(7), short],
+    [te.TEDP_EXPLOSIONRGB, c(3), b(3)],
+    [te.TEDP_PARTICLECUBE, c(9), short, b(2), c(1)],
+    [te.TEDP_FLAMEJET, c(6), b(1)],
+    [te.TEDP_CUSTOMFLASH, c(3), b(5)],
+  ];
+  const saved = msg_state.net_message;
+  const dlights = client.cl_dlights.map((dl) => dl.die);
+  try {
+    const sb = new common.sizebuf_t();
+    common.SZ_Alloc(sb, 256);
+    msg_state.net_message = sb;
+    for (const [type, ...fields] of layouts) {
+      common.SZ_Clear(sb);
+      common.MSG_WriteByte(sb, type);
+      for (const field of fields) field(sb);
+      common.MSG_BeginReading();
+      CL_ParseTEnt();
+      assertEqual(msg_state.msg_readcount, sb.cursize, `type ${type}`);
+      assertEqual(msg_state.msg_badread, false, `type ${type} badread`);
+    }
+  } finally {
+    msg_state.net_message = saved;
+    client.cl_dlights.forEach((dl, i) => dl.die = dlights[i]);
   }
 });

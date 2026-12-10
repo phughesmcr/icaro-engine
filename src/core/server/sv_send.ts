@@ -6,6 +6,7 @@
 // cycle. sv_main.ts and host.ts re-export them under their old homes.
 
 import {
+  Con_DPrintf,
   Con_Printf,
   MSG_WriteByte,
   MSG_WriteChar,
@@ -165,18 +166,24 @@ export function SV_StartSound(
   attenuation: number,
 ) {
   // C calls Sys_Error for these. Like Ironwail, Host_Error: a bad QuakeC
-  // sound() call ends the map, not the program.
+  // sound() call ends the map, not the program. Quakespasm-Spiked
+  // SV_StartSound2 clamps a loud one and takes channels 8 to 255.
 
-  if (volume < 0 || volume > 255) {
+  if (volume < 0) {
     server_context.Host_Error("SV_StartSound: volume = " + volume);
+  } else if (volume > 255) {
+    Con_Printf("SV_StartSound: volume = " + volume + "\n");
+    volume = 255;
   }
 
   if (attenuation < 0 || attenuation > 4) {
     server_context.Host_Error("SV_StartSound: attenuation = " + attenuation);
   }
 
-  if (channel < 0 || channel > 7) {
+  if (channel < 0 || channel > 255) {
     server_context.Host_Error("SV_StartSound: channel = " + channel);
+  } else if (channel > 7) {
+    Con_DPrintf("SV_StartSound: channel = " + channel + "\n");
   }
 
   // Ironwail's MAX_DATAGRAM-21, the largest svc_sound (C: -16)
@@ -212,12 +219,14 @@ export function SV_StartSound(
     field_mask |= SND_ATTENUATION;
   }
 
-  //johnfitz -- PROTOCOL_FITZQUAKE (Ironwail sv_main.c): entity numbers
-  // past 8191 and sound numbers past 255 don't fit NetQuake's fields
-  if (ent >= 8192) {
+  //johnfitz -- PROTOCOL_FITZQUAKE (Quakespasm-Spiked sv_main.c; Ironwail
+  // sets SND_LARGESOUND for a channel past 7, which loses it): entity numbers
+  // past 8191, channels past 7 and sound numbers past 255 don't fit
+  // NetQuake's fields
+  if (ent >= 8192 || channel >= 8) {
     field_mask |= SND_LARGEENTITY;
   }
-  if (sound_num >= 256 || channel >= 8) {
+  if (sound_num >= 256) {
     field_mask |= SND_LARGESOUND;
   }
   //johnfitz

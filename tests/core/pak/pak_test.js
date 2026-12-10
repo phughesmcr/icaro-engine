@@ -383,12 +383,12 @@ Deno.test("COM_FetchPak over HTTP with Range: directory and engine files at load
       null,
       "map not fetched yet; requests: " + log.join(", "),
     );
-    // header, directory, one coalesced range for the three engine files (the
+    // the directory's listing of loose files, header, directory, one coalesced range for the three engine files (the
     // 40000-byte map between them is under RANGE_GAP), then the 404s for
-    // pak1.pak and PAK1.PAK, the directory's listing of loose files and,
-    // without one, its loose progs.dat and csprogs.dat
+    // pak1.pak and PAK1.PAK and, without a listing, its loose progs.dat and
+    // csprogs.dat
     assertEqual(log.length, 8, "requests at load: " + log.join(", "));
-    assertEqual(log[0], "bytes=0-11", "header first");
+    assertEqual(log[1], "bytes=0-11", "header after the listing");
 
     assertEqual(await COM_EnsureFile("maps/lazyhttp.bsp"), true, "map fetched");
     assertEqual(
@@ -704,13 +704,9 @@ Deno.test("COM_AddPakSequence loads pak0 then pak1, pak1 first in the search pat
     );
 
     const count = await COM_AddPakSequence(dir + "/pak0.pak");
-    assertEqual(
-      count,
-      2,
-      "pak0 and pak1 added, pak3 skipped after missing pak2",
-    );
+    assertEqual(count, 3, "pak0 and pak1, then pak3 past the gap by name");
     assertEqual(readText("pakseq/a.txt"), "registered", "pak1 overrides pak0");
-    assertEqual(readText("pakseq/b.txt"), null, "pak3 not loaded");
+    assertEqual(readText("pakseq/b.txt"), "after a gap", "pak3 loaded");
   } finally {
     com_args_state.com_modified = wasModified; // test paks are not the original pak0
     await Deno.remove(dir, { recursive: true });
@@ -766,20 +762,20 @@ Deno.test("COM_AddPakSequence loads a URL not named pak0.pak on its own", async 
   }
 });
 
-Deno.test("COM_AddPakSequence returns 0 when pak0 is missing", async () => {
+Deno.test("without a pak0, a pak1 mounts only as a pak by name", async () => {
   const dir = await Deno.makeTempDir();
+  const wasModified = com_args_state.com_modified;
   try {
     await Deno.writeFile(
       dir + "/pak1.pak",
       makePakSequence("pakseq/c.txt", "orphan"),
     );
-    assertEqual(
-      await COM_AddPakSequence(dir + "/pak0.pak"),
-      0,
-      "nothing added",
-    );
-    assertEqual(readText("pakseq/c.txt"), null, "pak1 not loaded without pak0");
+    // Quakespasm-Spiked: the pakN run ends at pak0; pak1.pak is then found
+    // among the folder's other paks
+    assertEqual(await COM_AddPakSequence(dir + "/pak0.pak"), 1, "pak1 added");
+    assertEqual(readText("pakseq/c.txt"), "orphan", "pak1 loaded");
   } finally {
+    com_args_state.com_modified = wasModified;
     await Deno.remove(dir, { recursive: true });
   }
 });
@@ -1596,4 +1592,87 @@ Deno.test("PakError carries structured codes and validatePack / readers throw Pa
   }
   assertEqual(eofErr instanceof PakError, true, "unexpected_eof instanceof");
   assertEqual(eofErr.code, "unexpected_eof", "unexpected_eof code");
+});
+
+/** The lump "who" as the search path finds it, after mounting dir */
+async function mountWho(fs, dir) {
+  const count = await fs.addPakSequence(dir + "/pak0.pak");
+  return [count, fs.loadFileAsString("who.txt")];
+}
+
+Deno.test("paks not named pakN.pak mount above the numbered ones, in name order", async () => {
+  const dir = await gameDir("wild", { "who.txt": "pak0" });
+  for (const name of ["zeta", "alpha", "pak2"]) {
+    await Deno.writeFile(
+      dir + "/" + name + ".pak",
+      makePak({ "who.txt": name, [name + ".txt"]: name }),
+    );
+  }
+  const fs = new PakFileSystem();
+  const [count, who] = await mountWho(fs, dir);
+  assertEqual(count, 4, "pak2 past the gap mounts as any other");
+  assertEqual(who, "zeta", "last name wins");
+  assertEqual(fs.loadFileAsString("alpha.txt"), "alpha", "alpha mounted");
+
+  const plain = new PakFileSystem({ wildPaks: () => false });
+  assertEqual((await mountWho(plain, dir)).join(), "1,pak0", "-nowildpaks");
+});
+
+Deno.test("pak.lst mounts its paks below pak0 and marks the game modified", async () => {
+  const dir = await gameDir("listed", { "who.txt": "pak0" });
+  await Deno.writeFile(
+    dir + "/extra.pak",
+    makePak({ "who.txt": "extra", "extra.txt": "extra" }),
+  );
+  await Deno.writeTextFile(
+    dir + "/pak.lst",
+    '// comment\n"extra.pak"\n../outside.pak\nmissing.pak\n',
+  );
+  let modified = false;
+  const fs = new PakFileSystem({
+    getModified: () => modified,
+    setModified: (value) => {
+      modified = value;
+    },
+  });
+  const [count, who] = await mountWho(fs, dir);
+  assertEqual(count, 2, "pak0 and extra, once");
+  assertEqual(who, "pak0", "a listed pak is not wild-mounted above");
+  assertEqual(fs.loadFileAsString("extra.txt"), "extra", "extra mounted");
+  assertEqual(modified, true, "modified");
+});
+
+Deno.test("a pak with no files is ignored and ends the pakN run", async () => {
+  const dir = await gameDir("empty", { "who.txt": "pak0" });
+  await Deno.writeFile(dir + "/pak1.pak", makePak({}));
+  await Deno.writeFile(dir + "/pak2.pak", makePak({ "who.txt": "pak2" }));
+  const fs = new PakFileSystem({ wildPaks: () => false });
+  assertEqual((await mountWho(fs, dir)).join(), "1,pak0", "stops at pak1");
+
+  const first = await gameDir("empty0", {});
+  const bare = new PakFileSystem();
+  assertEqual(await bare.addPakSequence(first + "/pak0.pak"), 0, "no pak0");
+});
+
+Deno.test("over HTTP, the listing names the extra paks and pak.lst", async () => {
+  const log = [];
+  const files = new Map([
+    ["http://h.test/id1/pak0.pak", makePak({ "who.txt": "pak0" })],
+    ["http://h.test/id1/low.pak", makePak({ "low.txt": "low" })],
+    ["http://h.test/id1/mod.pak", makePak({ "who.txt": "mod" })],
+    ["http://h.test/id1/pak.lst", "low.pak\n"],
+    [
+      "http://h.test/id1/" + LOOSE_LISTING_FILE,
+      listing({ "mod.pak": 100, "low.pak": 100, "pak.lst": 8, "pak0.pak": 9 }),
+    ],
+  ]);
+  const fs = new PakFileSystem({ fetchFn: listedServer(files, log) });
+  assertEqual(await fs.addPakSequence("http://h.test/id1/pak0.pak"), 3, "paks");
+  assertEqual(fs.loadFileAsString("who.txt"), "mod", "extra pak on top");
+  assertEqual(fs.loadFileAsString("low.txt"), "low", "listed pak");
+  assertEqual(
+    log.filter((line) => line === "id1/mod.pak").length,
+    1,
+    "a pak is fetched as a pak only, not as a loose file too",
+  );
 });
