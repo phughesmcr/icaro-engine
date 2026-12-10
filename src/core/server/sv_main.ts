@@ -2776,11 +2776,19 @@ function svCreateBaseline() {
   }
 }
 
+let sv_spawn_notice: (() => void) | null = null;
+
+/** Web-only: called before a map loads (server_worker.ts). null stops it. */
+export function svSetSpawnNotice(notice: (() => void) | null): void {
+  sv_spawn_notice = notice;
+}
+
 /**
  * This is called at the start of each level
  * @see WinQuake/sv_main.c SV_SpawnServer
  */
 export function svSpawnServer(server: string): void {
+  if (sv_spawn_notice !== null) sv_spawn_notice();
   Perf_Mark("sv-spawn-start");
   // let's not have any servers with no name
   if (hostname.string.length === 0) {
