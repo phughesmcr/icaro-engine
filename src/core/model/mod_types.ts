@@ -239,10 +239,17 @@ export const mod_sprite = 1 as const;
 /** Alias (`.mdl`) model type discriminant. */
 export const mod_alias = 2 as const;
 
+/**
+ * A precached model in a format this engine doesn't load: nothing draws it
+ * and its bounds are empty. Quakespasm-Spiked's `mod_ext_invalid`.
+ */
+export const mod_ext_invalid = 3 as const;
+
 /** Discriminant union for `model_t.type` (`mod_brush`, `mod_sprite`, `mod_alias`). */
 export type modtype_t =
   | typeof mod_brush
   | typeof mod_sprite
+  | typeof mod_ext_invalid
   | typeof mod_alias;
 
 // MD5 replacement load states (model_t.md5state)
