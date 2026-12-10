@@ -1119,7 +1119,7 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 
 | # | Area | Kind | `src/` | QSS | FTEQW | Differs | Content | Size |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| N36 | QuakeC | Extension | absent: `setcolor` #401 (Ironwail lacks it) | `pr_ext.c` `PF_setcolors` | `server/pr_cmds.c` `PF_setcolors` | Rerelease CTF's `TeamSetColor` checks `DP_SV_SETCOLOR`, gets false, and stuffs `color` to the client, which works; QSS and FTE set it server-side, which also covers bots. | 2021 rerelease CTF (read) | S |
+| N36 **Fixed (#824)** | QuakeC | Extension | absent: `setcolor` #401 (Ironwail lacks it) | `pr_ext.c` `PF_setcolors` | `server/pr_cmds.c` `PF_setcolors` | Rerelease CTF's `TeamSetColor` checks `DP_SV_SETCOLOR`, gets false, and stuffs `color` to the client, which works; QSS and FTE set it server-side, which also covers bots. | 2021 rerelease CTF (read) | S |
 | N37 | Client | Extension | `src/core/client/cl_main.ts` `CL_QexEffectLights`; `pr_edict.ts` `PR_FindSupportedEffects` | `cl_main.c` `CL_RelinkEntities` (`EF_RED` 128, `EF_BLUE` 64, `EF_GREEN`) | `client/cl_ents.c` | DP-style coloured glows are dark. Bits 64 and 128 mean the rerelease's effects in Ironwail and colours in QSS. | Inferred | S |
 | N38 | Sound | Extension | `src/core/sound/snd_dma.ts` `MAX_SFX` 1024, per session | `snd_dma.c` `MAX_SFX` = `MAX_SOUNDS` 2048 | Not checked | A long session across sound-heavy maps loses every new sound past 1024 names. Ironwail has 1024 too. | Inferred | S |
 | N39 | Sound | Extension | absent: `play2` | `snd_dma.c` `S_Init` | `client/snd_dma.c` `S_Play_f` | `stuffcmd("play2 ...")` prints "Unknown command". QuakeSpasm and Ironwail lack it. | Inferred | S |
