@@ -3168,7 +3168,8 @@ export function CL_ParseServerMessage(): void {
     Con_Printf("------------------\n");
   }
 
-  cl.onground = false; // unless the server says otherwise
+  // cl.onground stays as the last svc_clientdata left it. id cleared it here;
+  // QuakeSpasm and Ironwail (CL_ParseServerMessage) don't.
   cl_moveack = -1;
 
   // parse the message

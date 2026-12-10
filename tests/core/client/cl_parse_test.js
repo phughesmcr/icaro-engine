@@ -476,6 +476,20 @@ function withServerBytes(protocol, bytes, fn) {
   }
 }
 
+Deno.test("a message without svc_clientdata leaves cl.onground alone", () => {
+  const onground = cl.onground;
+  try {
+    cl.onground = true;
+    withServerMessage(
+      (m) => MSG_WriteByte(m, 1), // svc_nop
+      () => CL_ParseServerMessage(),
+    );
+    assertEqual(cl.onground, true, "onground");
+  } finally {
+    cl.onground = onground;
+  }
+});
+
 Deno.test("protocol 15 reads Nehahra's U_TRANS floats as the entity's alpha", () => {
   const signon = cls.signon;
   const floats = (
