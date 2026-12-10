@@ -1,5 +1,5 @@
 // cl_main.ts: demo commands, entity lerp and nolerp.
-import { assertEqual, assertNear } from "./support/assert.js";
+import { assert, assertEqual, assertNear } from "./support/assert.js";
 import { openSocket, useSockets } from "./support/net_sockets.js";
 import { host_timing } from "../src/core/host_state.ts";
 import { cl_state } from "../src/core/client/cl_state.ts";
@@ -300,6 +300,81 @@ Deno.test("CL_LinkPacketEntities snaps PS_NOLERP entities", () => {
     cl.mtime[1] = old.m1;
     cls.demoplayback = old.demo;
     cls.timedemo = old.timedemo;
+  }
+});
+
+// cl_lerp.ts: against a remote PROTOCOL_ICARO server, packet entities are
+// drawn at the render time, between the snapshots each side of it, even when
+// a frame parses several.
+Deno.test("packet entities are drawn where their snapshots put them at the render time", async () => {
+  const lerp = await import("../src/core/client/cl_lerp.ts");
+  const old = {
+    active: sv.active,
+    maxclients: cl.maxclients,
+    num: cl.num_entities,
+    model: cl.model_precache[1],
+    demo: cls.demoplayback,
+    timedemo: cls.timedemo,
+    realtime: host_timing.realtime,
+    frametime: host_timing.host_frametime,
+  };
+  try {
+    CL_ResetPrediction();
+    lerp.CL_LerpReset();
+    sv.active = false;
+    cls.demoplayback = false;
+    cls.timedemo = false;
+    cl.maxclients = 1;
+    cl.num_entities = 4;
+    cl.model_precache[1] = { name: "progs/ogre.mdl", flags: 0, synctype: 0 };
+    host_timing.host_frametime = 0.1;
+
+    // snapshot n at server time 1 + n / 10 puts both entities at 10 n. It
+    // arrives at realtime n / 10, except that from the 20th two come in each
+    // frame
+    const frames = [];
+    for (let n = 1; n < 20; n++) frames.push([n / 10, [n]]);
+    for (let n = 20; n < 30; n += 2) frames.push([(n + 1) / 10, [n, n + 1]]);
+    for (const [frame, packets] of frames) {
+      host_timing.realtime = frame;
+      for (const n of packets) {
+        cl.mtime[1] = cl.mtime[0];
+        cl.mtime[0] = 1 + n / 10;
+        sendPacket(n, 10 * n);
+        CL_GetEntityFrame(n).server_sequence = n; // as parsed
+        CL_GetEntityFrame(n).invalid = false;
+        lerp.CL_LerpAddSnapshot(n, cl.mtime[0]);
+      }
+      CL_RelinkEntities();
+      // no earlier than the first snapshot
+      const time = Math.max(lerp.CL_LerpTime(), 1.1);
+      assertNear(
+        cl_entities[3].origin[0],
+        100 * (time - 1),
+        1e-3,
+        "at " + time,
+      );
+      const to = lerp.CL_LerpToSequence();
+      assertEqual(cl_entities[2].origin[0], 10 * to, "nolerp");
+    }
+    assertEqual(
+      lerp.CL_LerpToSequence() - lerp.CL_LerpFromSequence(),
+      1,
+      "not between two snapshots in a row",
+    );
+    const frac = lerp.CL_LerpFrac();
+    assert(frac > 0 && frac < 1, "not between them: " + frac);
+  } finally {
+    CL_ResetPrediction();
+    lerp.CL_LerpReset();
+    sv.active = old.active;
+    cl.maxclients = old.maxclients;
+    cl.num_entities = old.num;
+    cl.model_precache[1] = old.model;
+    cls.demoplayback = old.demo;
+    cls.timedemo = old.timedemo;
+    host_timing.realtime = old.realtime;
+    host_timing.host_frametime = old.frametime;
   }
 });
 

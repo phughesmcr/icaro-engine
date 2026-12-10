@@ -938,3 +938,49 @@ Deno.test("at a 60 Hz tick a 72 Hz client's moves all run, and the tick's length
     assert(client.edict.v.origin[0] - start > 100, "not moved");
   });
 });
+
+Deno.test("other clients are sent a 72 Hz client's player a tick's movement each 60 Hz tick", async () => {
+  await onStartMap("tickorigin", (client, queue, m) => {
+    const tick = 1 / 60;
+    const msec = 1000 / 72;
+    host_timing.host_frametime = tick;
+    let sequence = 0;
+    let sent = 0;
+    const raw = [];
+    const ticked = [];
+    let last = null;
+    for (let n = 1; n <= 110; n++) {
+      while (sent + msec / 1000 <= n * tick + 1e-9) {
+        queue.push(move({ sequence: ++sequence, msec, forwardmove: 200 }));
+        sent += Math.fround(msec) / 1000;
+      }
+      m.SV_RunClients();
+      m.SV_Physics();
+      const origin = m.SV_PlayerTickOrigin(client)[0];
+      const now = [client.edict.v.origin[0], origin];
+      // past the speed-up and SV_MOVE_LEAD_SMOOTH's settling, short of a wall
+      if (last !== null && n > 70) {
+        raw.push(now[0] - last[0]);
+        ticked.push(now[1] - last[1]);
+      }
+      last = now;
+    }
+    const spread = (steps) => Math.max(...steps) / Math.min(...steps);
+    assert(spread(raw) > 1.5, "the moves were even: " + spread(raw));
+    assert(spread(ticked) < 1.1, "steps sent: " + ticked.join(" "));
+    assert(Math.abs(client.move_age) <= m.SV_MOVE_AGE_MAX, "age");
+  });
+});
+
+Deno.test("a player standing still is sent where it is", async () => {
+  await onStartMap("tickstill", (client, queue, m) => {
+    queue.push(move({ sequence: 1, msec: 50 }));
+    m.SV_RunClients();
+    client.edict.v.velocity.fill(0);
+    client.move_age = 0.03;
+    assert(
+      m.SV_PlayerTickOrigin(client) === client.edict.v.origin,
+      "moved a player standing still",
+    );
+  });
+});

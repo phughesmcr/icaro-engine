@@ -232,7 +232,11 @@ import {
 } from "./sv_phys.ts";
 import { PR_ExecuteProgram } from "../progs/pr_exec.ts";
 import { PR_ParmKey } from "./progdefs.ts";
-import { sv_altnoclip, SV_SetIdealPitch } from "./sv_user.ts";
+import {
+  sv_altnoclip,
+  SV_PlayerTickOrigin,
+  SV_SetIdealPitch,
+} from "./sv_user.ts";
 import { host_state, host_timing } from "../host_state.ts";
 import { Perf_Mark, Perf_Measure } from "../../platform/perf_marks.ts";
 import { PR_GlobalStruct, qcvm } from "../progs/progs_state.ts";
@@ -1959,14 +1963,20 @@ export function SV_WritePlayersToClient(
     MSG_WriteByte(msg, j);
     MSG_WriteShort(msg, pflags);
 
+    // Not in QW: other players at this tick's time, however many of their
+    // moves it holds (sv_user.ts SV_PlayerTickOrigin)
+    const origin = ent === clent ? ent.v.origin : SV_PlayerTickOrigin(cl);
     for (let i = 0; i < 3; i++) {
-      MSG_WriteCoord(msg, ent.v.origin[i]);
+      MSG_WriteCoord(msg, origin[i]);
     }
 
     MSG_WriteShort(msg, ent.v.frame); // QW: a byte (Ironwail's U_FRAME2)
 
     if (pflags & PF_MSEC) {
-      let msec = (1000 * (sv.time - (cl.localtime || 0))) | 0;
+      // how old the state sent is: none once moved to the tick
+      let msec = cl.move_age !== 0 ?
+        0 :
+        (1000 * (sv.time - (cl.localtime || 0))) | 0;
       if (msec > 255) {
         msec = 255;
       }

@@ -127,6 +127,12 @@ export interface netplay_steps_t {
   ideal: number;
   /** Share of frames that moved under a quarter of that */
   stalled: number;
+  /**
+   * Each frame's step over that frame's ideal step, at the 5th and 95th
+   * percentile: 1 for both is even motion, whatever the frame times and speeds
+   */
+  ratioP5: number;
+  ratioP95: number;
 }
 
 export interface netplay_drawn_t {
@@ -159,6 +165,9 @@ function steps(
   const rank = (q: number) =>
     sorted.length > 0 ? sorted[Math.ceil(q * sorted.length) - 1] : 0;
   const n = disp.length || 1;
+  const ratios = disp.map((d, i) => d / ideal[i]).sort((a, b) => a - b);
+  const ratio = (q: number) =>
+    ratios.length > 0 ? ratios[Math.ceil(q * ratios.length) - 1] : 0;
   return {
     count: disp.length,
     p50: rank(0.5),
@@ -166,6 +175,8 @@ function steps(
     max: rank(1),
     ideal: ideal.reduce((a, b) => a + b, 0) / n,
     stalled: disp.filter((d, i) => d < ideal[i] / 4).length / n,
+    ratioP5: ratio(0.05),
+    ratioP95: ratio(0.95),
   };
 }
 
@@ -216,6 +227,7 @@ export function drawn_steps(
       const b = samples[i];
       if (b.frame !== a.frame + 1 || b.speed < MOVING_SPEED) continue;
       if (distance(a.server, b.server) > MAX_STEP) continue;
+      if (!(b.time > a.time)) continue;
       extrapolated.push(distance(a.drawn, b.drawn));
       interpolated.push(distance(lerped[i - 1], lerped[i]));
       ideal.push(b.speed * (b.time - a.time));

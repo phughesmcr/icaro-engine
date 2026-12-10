@@ -49,6 +49,11 @@ import { sv } from "../host.ts";
 import { isXRActive, XR_GetAimAngles } from "../../platform/vid_state.ts";
 import { host_timing } from "../host_state.ts";
 import { cl_state } from "./cl_state.ts";
+import {
+  CL_LerpFromSequence,
+  CL_LerpPlayer,
+  CL_LerpRecordPlayer,
+} from "./cl_lerp.ts";
 
 // Not in C: CL_QuantizeAngle and CL_MoveAngles belong with cl_input.c's
 // CL_SendMove (cl_input.ts re-exports them). Prediction must use the same
@@ -845,7 +850,12 @@ export function CL_SetUpPlayerPrediction(
     }
 
     if (cl_predict_players.value === 0) {
-      CL_InterpolatePlayer(pplayer, frac);
+      // at the render time (cl_lerp.ts); not in its snapshot yet, the newest
+      if (CL_LerpFromSequence() < 0) {
+        CL_InterpolatePlayer(pplayer, frac);
+      } else {
+        CL_LerpPlayer(j, pplayer.origin, pplayer.angles);
+      }
       continue;
     }
 
@@ -1417,6 +1427,14 @@ export function CL_SetPlayerInfo(
     pplayer.cmd.buttons = cmd.buttons;
     pplayer.cmd.impulse = cmd.impulse;
   }
+
+  CL_LerpRecordPlayer(
+    server_sequence,
+    playernum,
+    origin,
+    pplayer.cmd.angles,
+    snap,
+  );
 
   if (snap) {
     VectorCopy(origin, pplayer.prev_origin);

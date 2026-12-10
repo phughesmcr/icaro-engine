@@ -62,7 +62,13 @@ against 8.5, and a choked snapshot's sounds and temporary entities are lost to
 its client. A client keeps only the newest of the unreliable messages that
 arrive between its frames (`src/platform/net_channel.ts`), so one drawing
 below 60 fps also misses snapshots, and what they alone carried. QuakeC's `frametime` is the tick's (each
-move's while it runs). A browser-hosted (listen) server ticks with the host's
+move's while it runs). Moves arrive at the client's frame rate, not the
+tick's, so a tick runs zero, one or two of a 66 fps client's moves; other
+players are sent where each player's moves put it at the tick's time instead,
+its origin moved along its velocity by how far its newest move is from its
+usual lead and traced against the world (`sv_user.ts` `SV_PlayerTickOrigin`,
+as Quake III's `g_smoothClients` does; at most 50 ms), so the snapshots step
+evenly. A browser-hosted (listen) server ticks with the host's
 network tick, Ironwail's 72 Hz (`host.ts` `_Host_NetFrame`), and at 20 Hz while
 its tab is hidden.
 
@@ -85,14 +91,21 @@ runs past the acknowledged state by the time it holds beyond its move (a frame
 that read no move still moved the player). Each move carries a sequence that
 the server sends back (`svc_moveack`, revision 3); older streams use the
 transport ack plus a latency average. A correction decays in the drawn view
-(`cl_simsmooth`, about 100 ms; further than 64 units snaps). Other players are
-drawn one snapshot behind, between the last two (Ironwail `cl_main.c`
-`CL_LerpPoint`); with `cl_predict_players` 1 they are extrapolated half their
-age instead, as `QW/client/cl_ents.c` `CL_LinkPlayers` does
+(`cl_simsmooth`, about 100 ms; further than 64 units snaps). Other players and
+packet entities are drawn at one render time (`src/core/client/cl_lerp.ts`
+`CL_LerpTime`): on the server's clock (`svc_time`), `cl_interp_ratio` (1.5)
+mean snapshot intervals behind where the client estimates the server is, never
+past the newest snapshot, between the two snapshots that bracket it. The
+estimate averages each snapshot's time less its arrival, following early ones
+five times faster than late ones, so a late snapshot barely pulls it back; the render time slews at most 10 % off
+real time to follow it, and resets after a jump of 0.25 s. Lag compensation
+rewinds to this time. `cl_interp_ratio` 0, `cl_nolerp`, demos and a listen
+host keep NetQuake's `CL_LerpPoint` between the last two messages. With
+`cl_predict_players` 1 other players are extrapolated half their age instead, as `QW/client/cl_ents.c` `CL_LinkPlayers` does
 (`CL_SetUpPlayerPrediction`, `cl_pred.ts`). Weapons, projectiles and the view
 model aren't predicted, as in QW. Prediction is off on a listen host and for
 dead players. There is no error smoothing and no error counter. Debug cvars:
-`cl_nopred`, `pushlatency`, `cl_nolerp`.
+`cl_nopred`, `pushlatency`, `cl_nolerp`, `cl_interp_ratio`.
 
 **Servers and rooms.** `lobby/lobby_server.ts` (port 4433) spawns one Deno
 process per room (`room_process_manager.ts`, ports from 4434, `MAX_ROOMS` 10),
