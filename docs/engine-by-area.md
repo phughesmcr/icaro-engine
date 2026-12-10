@@ -349,7 +349,7 @@ Ironwail, and sezero QuakeSpasm passes.
 | QuakeSpasm-Spiked | Not ported | pr_ext.c | multicast, infokey, registercvar, forceinfokey, and globalstat. Also: registercvar writes a cvar. infokey reads net userinfo. The row is the builtin set. | Not in the builtin set. |
 | QuakeSpasm-Spiked | Not ported | pr_ext.c | infoadd, infoget, strncmp, strpad, checkbuiltin, and builtin_find. | Not in the builtin set. |
 | QuakeSpasm-Spiked | Not ported | menu.c | MenuQC, a third VM (cls.menu_qcvm, m_draw, m_toggle). Also: The client menu under Client stays the C menu. This row is the third progs VM. | No menu_qcvm in src/. |
-| FTE | Not ported | pr_cmds.c | te_gunshot, te_spark, and the other QC temp-entity helpers. Also: The effects would be temp entities on the client. The gap is the builtin set. | Not in the builtin set. |
+| QSS and FTE | Not ported | QSS pr_ext.c, FTE pr_cmds.c | te_gunshot, te_spark, and the other QC temp-entity helpers (QSS registers #405 to 433 as well as FTE). Also: The effects would be temp entities on the client. The gap is the builtin set. | Not in the builtin set. |
 | FTE | Not ported | pr_cmds.c | addprogs and externcall (FTE_MULTIPROGS), isbackbuffered, uri_get, digest_hex, and sleep, fork, and abort. | Not in the builtin set. |
 | FTE | Not ported | pr_cmds.c | PF_lightstyle RGB vector (PEXT_LIGHTSTYLECOL). Also: The renderer applies lightstyles. The missing argument is the builtin. PEXT_LIGHTSTYLECOL is the net flag. | PF_lightstyle is 2-arg. |
 | FTE | Not ported | pr_cmds.ts | String clientstat. PR_CustomStat rejects ev_string. Also: SV_WriteStats is the server send path. This row is the QC stat type. | SV_WriteStats can send strings. Numeric clientstat is ported. |

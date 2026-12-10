@@ -73,8 +73,8 @@ Rank changes (IDs kept; each tier lists its entries in the new order):
   agree against `src/`.
 - **V10:** tenth to seventh: Ironwail, QSS and FTE all toss movetype 11.
 - **V4:** fourth to ninth: FTE keeps id's 40-byte level name.
-- **V9:** ninth to tenth: rare, and FTE agrees only through a flag it never
-  sets.
+- **V9:** to cosmetic (C26): rare, and FTE agrees only through a flag it
+  never sets. V7's Ironwail-only names also go to cosmetic (C25).
 - **C1:** the format question is now [D8](#d8-ftos-and-vtos-number-format).
   **C2:** narrowed to `OP_MUL_V` and `walkmove`.
 
@@ -91,8 +91,11 @@ Corrections to the first pass:
   tosses it.
 
 Decisions: D1 to D5 now cover all five engines, each standalone and without a
-recommendation; D6 to D9 are new. The second pass also found 43 gaps, N1 to
-N43, most of them QSS and FTE extensions rather than regressions.
+recommendation; D6 to D9 are new, and D10 (`checkextension` answers) moved
+there from N14. The user decided D1 to D9 on 2026-12-10 (see the table at the
+top of [Decisions](#decisions)); D10 is undecided. The second pass also found
+43 gaps, N1 to N43, most of them QSS and FTE extensions rather than
+regressions.
 
 ## Content-breaking
 
@@ -332,8 +335,9 @@ N43, most of them QSS and FTE extensions rather than regressions.
 - **Second pass:** seventh to fourth, for the aliases (`BACKQUOTE`, `TILDE`,
   `COMMAND`): QuakeSpasm, Ironwail, QSS and FTE all accept them, and any
   pasted QuakeSpasm config hits them. `CAPSLOCK`, `SCROLLLOCK` and `NUMLOCK`
-  are in Ironwail and FTE. The Ironwail-only names are in neither QSS nor FTE
-  and could drop to cosmetic.
+  are in Ironwail and FTE, so they stay here. The Ironwail-only names
+  (`*_ALT`, `MISC1`, `PADDLE1`-`4`, `TOUCHPAD`) are in neither QSS nor FTE:
+  settled as cosmetic row C25.
 - **Size:** S for the aliases, M for gamepad names that need new key codes.
   **Confidence:** read.
 
@@ -442,25 +446,11 @@ N43, most of them QSS and FTE extensions rather than regressions.
   only makes sense with the longer buffer.
 - **Size:** S. **Confidence:** read.
 
-### V9. Mouse Y with +strafe in noclip moves forward, not up
+### V9. Moved to cosmetic
 
-- **Where:** Platform (input). `src/platform/browser/in_web.ts` `IN_Move`.
-  Reference: `WinQuake/in_win.c` `IN_MouseMove`; QuakeSpasm and Ironwail
-  `Quake/in_sdl.c` `IN_MouseMove`.
-- **Differs:** C does `cmd->upmove -= m_forward.value * dmy` when strafe is
-  held and `noclip_anglehack` is set; `src/` always changes `forwardmove`,
-  though `host_state.noclip_anglehack` exists and `noclip` sets it. Already
-  noted in `archive/port-review.md` as omitted, never fixed.
-- **Who notices:** players flying in noclip with +strafe or mouse look off.
-- **QSS / FTEQW:** QSS matches id (`Quake/in_sdl.c` `IN_MouseMove`, with
-  `noclip_anglehack` set by `Host_Noclip_f` in `Quake/host_cmd.c`). FTE has
-  the same branch in `engine/client/in_generic.c` `IN_MoveMouse`, but
-  `noclip_anglehack` is only declared (`engine/client/cl_main.c`, "remnant
-  from old quake") and never set, so in effect it behaves like `src/`.
-- **Second pass:** ninth to tenth. It needs noclip, +strafe and vertical
-  mouse movement at once; FTE's agreement comes from a flag nobody sets, so
-  the drop rests on rarity. It could also go to cosmetic.
-- **Size:** S. **Confidence:** read.
+Mouse Y with +strafe in noclip moving forward, not up, is now cosmetic row
+C26: it needs noclip, +strafe and vertical mouse movement at once, and FTE
+behaves like `src/` in practice.
 
 ## Cosmetic
 
@@ -494,6 +484,8 @@ the row names unless given.
 | C22 | Renderer | `src/render/r_part.ts` `R_DrawParticles` | `WinQuake/r_part.c` `R_DrawParticles` | Replaces a negative or over-0.5 s frametime with 0.016; C uses it as is. | Only after hitches and map changes. | =ref | Other: clamps to 0..1 | S |
 | C23 | Model | `src/games/quake/assets.ts` `fullLightModels` | `QuakeSpasm Quake/gl_model.c` `Mod_SetExtraFlags` | `boss.mdl` isn't in the fullbright list; only matters with `gl_overbright_models 0`, where `src/` follows id's flame-only list on purpose. | Fighting Chthon with overbright models off. | =ref | =src (flames only) | S |
 | C24 | Server | `src/core/server/sv_user.ts` header | `QW/server/sv_user.c` `SV_RunCmd` | The Origin line doesn't list QW, though the file ports `SV_RunCmd`'s per-move loop, so `deno task layers --origins` undercounts QW. | Maintainers. | n/a | n/a | S |
+| C25 | Client | `src/core/keys/key_tables.ts` `keynames` | Ironwail `Quake/keys.c` `keynames` | Ironwail's own names `*_ALT`, `MISC1`, `PADDLE1`-`4` and `TOUCHPAD` are missing (split from V7). | Players pasting an Ironwail config with gamepad binds. | =src (none of these) | =src (its own `GP_*` names instead) | M |
+| C26 | Platform | `src/platform/browser/in_web.ts` `IN_Move` | `WinQuake/in_win.c` `IN_MouseMove`; QuakeSpasm and Ironwail `Quake/in_sdl.c` | With +strafe in noclip, mouse Y changes `forwardmove`; C changes `upmove` when `noclip_anglehack` is set (was V9; noted in `archive/port-review.md`). | Players flying in noclip with +strafe or mouse look off. | =ref (`Quake/in_sdl.c` `IN_MouseMove`) | =src in effect (`engine/client/in_generic.c`: `noclip_anglehack` never set) | S |
 
 Second pass: C1's format question moved to Decisions, and C2 was narrowed.
 No other row changes tier. FTE sides with `src/` on C4, C5, C10, C12, C17,
@@ -772,34 +764,7 @@ than 16 slots. Inferred rare; FTE not checked.
 
 #### N14. `checkextension` answers
 
-- **Area:** QuakeC. **Kind:** extension; refines the existing shared
-  `checkextension` row, not a new gap.
-- **`src/`:** `src/core/progs/pr_builtins.ts` `PF_checkextension`: true only
-  for `FTE_QC_CHECKCOMMAND`, as Ironwail; `PF_checkcommand` matches QSS's.
-- **QSS:** `Quake/pr_ext.c` `qcextensions[]`, `PF_checkextension`: 89 names,
-  some gated by protocol or by rerelease progs (`PR_NotQEX`); each name has a
-  `pr_ext_<name>` cvar (default 1) to block it.
-- **FTEQW:** `engine/common/pr_bgcmd.c` `QSG_Extensions[]` (about 230);
-  `engine/server/pr_cmds.c` `PF_checkextension` checks the client's or
-  server's pext, the `pr_ext_<name>` cvars, and that every listed builtin
-  binds.
-- **Differs:** AD 1.80 asks for twelve names. QSS answers yes to
-  `FTE_SV_POINTPARTICLES`, `DP_TE_PARTICLERAIN`/`SNOW`,
-  `DP_SV_ROTATINGBMODEL`, `FRIK_FILE`, `FTE_STRINGS` (some gated), and to
-  `DP_QC_GETSURFACE`, `FTE_ENT_SKIN_CONTENTS`, `DP_QC_SPRINTF` and
-  `FTE_PART_NAMESPACE_EFFECTINFO`; `src/` says no to all. `src/` has every
-  builtin for `DP_QC_ETOS`, `DP_QC_MINMAXBOUND`, `DP_QC_SINCOSSQRTPOW`,
-  `DP_QC_ASINACOSATANATAN2TAN`, `DP_QC_VECTORVECTORS`, `DP_QC_SPRINTF`,
-  `DP_QC_TOKENIZE_CONSOLE`, `KRIMZON_SV_PARSECLIENTCOMMAND`,
-  `DP_QC_AUTOCVARS` and (by protocol) `DP_ENT_ALPHA`/`DP_ENT_SCALE`, and
-  declines them as Ironwail does (for AD 1.42's broken DP path). It can't yet
-  answer `FTE_STRINGS`, `FRIK_FILE`, `DP_QC_STRING_CASE_FUNCTIONS` or
-  `DP_QC_STRFTIME`, though its table tags them. AD 1.80 asks `DP_QC_SPRINTF`
-  and `FTE_STRINGS` with no version guard, so answering `DP_QC_SPRINTF` would
-  switch its string path. Whether to answer like Ironwail or like QSS is a
-  choice, not a fix.
-- **Content:** Arcane Dimensions 1.80 (read).
-- **Size:** S to answer the set `src/` supports.
+Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 
 #### N15. Point particles and scripted effects
 
@@ -845,8 +810,8 @@ than 16 slots. Inferred rare; FTE not checked.
 - **Differs:** AD's `worldspawn` sets `weathersys` from both extensions; its
   weather runs in QSS and FTE and is off in `src/`. The client half is
   among [N3](#n3-temp-entities-past-ids-0-to-13-stop-the-demo)'s `TEDP_*`
-  temp entities. `engine-by-area.md` tags the `te_*` row FTE only; QSS has
-  them too.
+  temp entities. QSS has the `te_*` builtins too; `engine-by-area.md`'s
+  `te_*` row now says so.
 - **Content:** Arcane Dimensions 1.80 (read).
 - **Size:** M.
 
@@ -1024,7 +989,7 @@ than 16 slots. Inferred rare; FTE not checked.
 - **FTEQW:** `engine/common/pr_bgcmd.c` the same set and `PF_randomvector`;
   `engine/server/pr_cmds.c` `PF_TraceToss`.
 - **Differs:** a mod that calls them without checking hits `PF_Fixme`'s
-  `PR_RunError`. `src/` can't answer `FTE_STRINGS` (N14) until it has them.
+  `PR_RunError`. `src/` can't answer `FTE_STRINGS` (D10) until it has them.
 - **Content:** AD calls `strstrofs` and `strncasecmp` behind its checks
   (read); mods reading `cvar_string`, inferred.
 - **Size:** S each; M for the set.
@@ -1166,12 +1131,30 @@ than 16 slots. Inferred rare; FTE not checked.
 ## Decisions
 
 In each of these, `src/` follows one engine (usually id) or a deliberate
-choice of its own, and the other engines differ. Each needs a call on which
-behaviour Icaro keeps before anyone changes code. Each stands alone; none is
-recommended here. Where a reader did not open an engine for an item, its row
-says so.
+choice of its own, and the other engines differ. Each section below stands
+alone and recommends nothing; the user's decision is recorded under its
+heading. Where a reader did not open an engine for an item, its row says so.
+The code changes go in their own PRs.
+
+| # | Question | Decided (2026-12-10) |
+| --- | --- | --- |
+| D1 | Loose files and paks | As QSS: a directory's loose files above its own paks |
+| D1 | A loose `.lit` beside a map in a pak | As QSS: it is used |
+| D2 | `sv_aim` default | As QSS: 1 |
+| D3 | Dynamic sound channels | As QSS: 128 |
+| D4 | Alias model box | As Ironwail: the model's real bounds |
+| D5 | CD track 0 | Silence |
+| D6 | Game directory with no `pak0.pak` | Allowed; the browser probes for `progs.dat` or `maps/` |
+| D7 | Builtins #79 and #80 | QSS numbering: #80 is `infokey`; the rerelease's names bind by name only |
+| D8 | `ftos` and `vtos` format | As FTEQW: `Q_ftoa`; `pr_brokenfloatconvert` (default 0) restores `%5.1f` |
+| D9 | Rotating pushers | As QSS: only with `DP_SV_ROTATINGBMODEL`, never for the rerelease's progs |
+| D10 | `checkextension` answers | Undecided |
 
 ### D1. Loose files and paks
+
+**Decided (2026-12-10):** as QSS. A game directory's loose files rank above its
+own paks, and a later game directory ranks above an earlier one. A loose `.lit`
+beside a map that is in a pak is used, as QSS.
 
 Every engine searches a list of search paths from the head and takes the
 first match. The question is where a game directory's loose files sit
@@ -1199,6 +1182,8 @@ Icaro; id has no `.lit` support. Related:
 
 ### D2. `sv_aim` default (vertical autoaim)
 
+**Decided (2026-12-10):** as QSS: `sv_aim` defaults to 1 (autoaim off).
+
 `PF_aim` (QuakeC `aim()`, which id1's weapons call before firing) keeps the
 heading and corrects only pitch toward a target whose direction has a dot
 product with the view of at least `sv_aim`. A value of 1 or more turns it
@@ -1222,6 +1207,8 @@ unaffected.
 
 ### D3. Number of dynamic sound channels
 
+**Decided (2026-12-10):** as QSS: 128 dynamic channels.
+
 Dynamic channels carry entity sounds (`svc_sound`); ambients and static
 sounds have their own. When every dynamic channel is busy, `SND_PickChannel`
 steals one.
@@ -1241,6 +1228,9 @@ Ironwail and QSS do so only past 128, and FTE never. It is client-only: no
 demo, save or gameplay outcome changes.
 
 ### D4. Alias model bounding box and `setmodel`
+
+**Decided (2026-12-10):** as Ironwail: an alias model gets its real bounds, so
+`setmodel` on a `.mdl` gives the model's own box.
 
 Two parts: the box `Mod_LoadAliasModel` gives a `.mdl`, and which box
 `PF_setmodel` copies into the entity's `mins`, `maxs` and `size`. Only
@@ -1266,6 +1256,9 @@ their own box in id, QuakeSpasm, Ironwail and QSS; only FTE at 0 gives them
 after `setmodel`.
 
 ### D5. CD track 0 (`svc_cdtrack 0`)
+
+**Decided (2026-12-10):** silence: `svc_cdtrack 0` stops the music that is
+playing.
 
 A server sends `svc_cdtrack` with worldspawn's `sounds` (track, then loop
 track; `WinQuake/sv_main.c` `SV_SendServerinfo`). A map with no `sounds` key
@@ -1293,6 +1286,10 @@ Ironwail and QSS stop music there; id and Icaro don't.
 
 #### D6. A game directory with no `pak0.pak`
 
+**Decided (2026-12-10):** allow it. In the browser, probe the directory for
+`progs.dat` or `maps/` first, so a mistyped `?game=` still doesn't silently
+play `id1`.
+
 Related to [D1](#d1-loose-files-and-paks): both decide what a mod shipped as
 loose files can do.
 
@@ -1314,6 +1311,9 @@ browser needs a probe or a manifest to keep the typo guard).
 
 #### D7. Builtins #79 and #80
 
+**Decided (2026-12-10):** QSS numbering: #80 is `infokey`. The rerelease's
+`finaleFinished` and `localsound` bind by name only.
+
 | Engine | File and function | What it does | Consequence for content |
 | --- | --- | --- | --- |
 | id | Not read for this. | | |
@@ -1331,6 +1331,9 @@ S.
 
 #### D8. `ftos` and `vtos` number format
 
+**Decided (2026-12-10):** as FTEQW: `Q_ftoa`, with a `pr_brokenfloatconvert`
+cvar (default 0) that brings back `%5.1f`.
+
 | Engine | File and function | What it does | Consequence for content |
 | --- | --- | --- | --- |
 | id | `WinQuake/pr_cmds.c` `PF_ftos`, `PF_vtos` | `%5.1f`. | One decimal. |
@@ -1347,6 +1350,9 @@ row keeps the tie, `-0` and `nan` details, which matter only while `%5.1f`
 stays.
 
 #### D9. Rotating pushers without the extension
+
+**Decided (2026-12-10):** as QSS: pushers rotate only when the progs checked
+`DP_SV_ROTATINGBMODEL`, and never for the rerelease's progs.
 
 The first pass's V1 also covered this; the linear-motion half stays in
 [V1](#v1-a-rotating-movetype_push-drops-its-linear-motion).
@@ -1367,6 +1373,39 @@ shipped mods do so is inferred. Arcane Dimensions 1.80 checks
 Ironwail, the rerelease reference, or in FTE. `engine-by-area.md`'s QuakeC
 Undecided note (whether a mod sets `.avelocity` only after `checkextension`)
 is the same question.
+
+#### D10. `checkextension` answers
+
+**Undecided.** Moved here from the second pass's gaps (it was N14).
+
+- **Area:** QuakeC. **Kind:** extension; refines the existing shared
+  `checkextension` row, not a new gap.
+- **`src/`:** `src/core/progs/pr_builtins.ts` `PF_checkextension`: true only
+  for `FTE_QC_CHECKCOMMAND`, as Ironwail; `PF_checkcommand` matches QSS's.
+- **QSS:** `Quake/pr_ext.c` `qcextensions[]`, `PF_checkextension`: 89 names,
+  some gated by protocol or by rerelease progs (`PR_NotQEX`); each name has a
+  `pr_ext_<name>` cvar (default 1) to block it.
+- **FTEQW:** `engine/common/pr_bgcmd.c` `QSG_Extensions[]` (about 230);
+  `engine/server/pr_cmds.c` `PF_checkextension` checks the client's or
+  server's pext, the `pr_ext_<name>` cvars, and that every listed builtin
+  binds.
+- **Differs:** AD 1.80 asks for twelve names. QSS answers yes to
+  `FTE_SV_POINTPARTICLES`, `DP_TE_PARTICLERAIN`/`SNOW`,
+  `DP_SV_ROTATINGBMODEL`, `FRIK_FILE`, `FTE_STRINGS` (some gated), and to
+  `DP_QC_GETSURFACE`, `FTE_ENT_SKIN_CONTENTS`, `DP_QC_SPRINTF` and
+  `FTE_PART_NAMESPACE_EFFECTINFO`; `src/` says no to all. `src/` has every
+  builtin for `DP_QC_ETOS`, `DP_QC_MINMAXBOUND`, `DP_QC_SINCOSSQRTPOW`,
+  `DP_QC_ASINACOSATANATAN2TAN`, `DP_QC_VECTORVECTORS`, `DP_QC_SPRINTF`,
+  `DP_QC_TOKENIZE_CONSOLE`, `KRIMZON_SV_PARSECLIENTCOMMAND`,
+  `DP_QC_AUTOCVARS` and (by protocol) `DP_ENT_ALPHA`/`DP_ENT_SCALE`, and
+  declines them as Ironwail does (for AD 1.42's broken DP path). It can't yet
+  answer `FTE_STRINGS`, `FRIK_FILE`, `DP_QC_STRING_CASE_FUNCTIONS` or
+  `DP_QC_STRFTIME`, though its table tags them. AD 1.80 asks `DP_QC_SPRINTF`
+  and `FTE_STRINGS` with no version guard, so answering `DP_QC_SPRINTF` would
+  switch its string path. Whether to answer like Ironwail or like QSS is a
+  choice, not a fix.
+- **Content:** Arcane Dimensions 1.80 (read).
+- **Size:** S to answer the set `src/` supports.
 
 ## Doc corrections in this PR
 
@@ -1425,8 +1464,10 @@ Not changed in `engine-by-area.md`, though the second pass bears on them:
 the Net row "No FTE PEXT handshake" and the Net Undecided note (FTE demo and
 server join without PEXT). N1 adds that the handshake gap also costs QSS
 demo playback, but the readers gave no replacement text and the question of
-joins without PEXT is still open. The QuakeC `te_*` row is tagged FTE only;
-QSS registers the SSQC `te_*` builtins #405 to 433 too (N16).
+joins without PEXT is still open.
+
+The QuakeC `te_*` row was tagged FTE only; QSS registers the SSQC `te_*`
+builtins #405 to 433 too (N16), so it is now QSS and FTE.
 
 ## Not covered
 
