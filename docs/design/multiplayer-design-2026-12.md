@@ -106,7 +106,8 @@ between ticks and at most 0.5 s back (`sv_antilag`, default 1,
 `src/core/server/sv_antilag.ts`). Players keep their current solidity, and
 monsters and projectiles aren't rewound. In the netplay A/B
 (`tools/netplay/scenarios/antilag.js`: a shooter at 100 ms tracking a strafing
-target with the shotgun) every pellet hit with it on, about 77 % with it off.
+target with the shotgun, about 230 ms ping) every pellet hit with it on and
+about a quarter with it off.
 `cl_interp_ratio` 0, `cl_nolerp`, demos and a listen
 host keep NetQuake's `CL_LerpPoint` between the last two messages. With
 `cl_predict_players` 1 other players are extrapolated half their age instead, as `QW/client/cl_ents.c` `CL_LinkPlayers` does

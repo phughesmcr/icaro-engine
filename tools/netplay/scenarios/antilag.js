@@ -43,7 +43,8 @@ const run = (antilag) => ({
       aim: 1,
       moves: [{ at: 0, cmd: "+attack" }, { at: SECONDS - 0.1, cmd: "-attack" }],
     },
-    { join: [{ at: 0, cmd: "god" }], moves: strafing(SECONDS) },
+    // faces the shooter, so its strafes cross the line of fire
+    { join: [{ at: 0, cmd: "god" }], aim: 0, moves: strafing(SECONDS) },
   ],
 });
 
