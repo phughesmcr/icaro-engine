@@ -131,7 +131,7 @@ regressions.
 - **Size:** S for `U_TRANS`. **Confidence:** read, and confirmed by the refute
   pass.
 
-### B3. `MSG_ReadString` ends a string at byte 0xFF on protocols 666 and 999
+### B3. `MSG_ReadString` ends a string at byte 0xFF on protocols 666 and 999 **Fixed (#PR)**
 
 - **Where:** Net. `src/core/common/msg.ts` `MSG_ReadString`. Reference:
   `WinQuake/common.c` `MSG_ReadString` (signed `MSG_ReadChar`, so 0xFF is -1
