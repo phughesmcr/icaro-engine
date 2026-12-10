@@ -96,7 +96,7 @@ import {
   K_UPARROW,
   K_XBUTTON,
   K_YBUTTON,
-} from "../../platform/input_port.ts";
+} from "../../platform/ports/input_port.ts";
 
 /** Maximum length (in bytes, including prompt and NUL terminator) of a console line. */
 export const MAXCMDLINE = 256;

@@ -11,7 +11,10 @@
  * @module
  */
 
-import { net_message, type SizeBufLike } from "../../platform/net_framing.ts";
+import {
+  net_message,
+  type SizeBufLike,
+} from "../../platform/net/net_framing.ts";
 
 /** NetQuake's 13.3 fixed-point short (Ironwail `MSG_ReadCoord16`). */
 export const MSG_COORD_16 = 0 as const;

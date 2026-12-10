@@ -4,7 +4,7 @@ import {
   CONTENTS_EMPTY,
   CONTENTS_SOLID,
   CONTENTS_WATER,
-} from "../src/core/bspfile.ts";
+} from "../src/core/model/bspfile.ts";
 import {
   SV_ClearWorld,
   SV_HullForBox,
@@ -23,14 +23,14 @@ import {
   SOLID_BSP,
   SOLID_SLIDEBOX,
   SOLID_TRIGGER,
-} from "../src/core/engine_defs.ts";
+} from "../src/core/common/engine_defs.ts";
 import {
   MOVETYPE_NONE,
   MOVETYPE_PUSH,
   sv,
   svs,
 } from "../src/core/server/server.ts";
-import { server_context } from "../src/core/server_context.ts";
+import { server_context } from "../src/core/host/server_context.ts";
 import { qcvm } from "../src/core/progs/progs_state.ts";
 
 Deno.test("SV_RecursiveHullCheck supports hulls deeper than the scratch pool", () => {

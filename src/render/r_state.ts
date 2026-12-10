@@ -13,7 +13,7 @@
 // loops read a field into a local once, where no callee writes it.
 
 import type { PerspectiveCamera, Scene } from "three";
-import type { entity_t } from "../core/engine_defs.ts";
+import type { entity_t } from "../core/common/engine_defs.ts";
 import type { mleaf_t, mplane_t } from "../core/model/mod_types.ts";
 
 /**

@@ -43,9 +43,21 @@ export interface netplay_room_stats_t {
    */
   sounds: number;
   tempents: number;
+  /**
+   * QuakeC's particle() calls in the window: the blood of each bullet that
+   * hit something that bleeds (SpawnBlood). A shotgun's misses are its
+   * TE_GUNSHOT temp entities.
+   */
+  particles: number;
 }
 
 const SVC_TEMPENTITY = 23; // protocol_defs.ts svc_temp_entity
+
+interface room_events_t {
+  sounds: number;
+  tempents: number;
+  particles: number;
+}
 
 /**
  * Counts what the sound and WriteByte builtins add to sv.datagram, by
@@ -53,13 +65,18 @@ const SVC_TEMPENTITY = 23; // protocol_defs.ts svc_temp_entity
  * imported once the room is running, so the preload doesn't evaluate them
  * ahead of game_server.ts.
  */
-async function countEvents(counts: { sounds: number; tempents: number }) {
+async function countEvents(counts: room_events_t) {
   const { sv } = await import("../../src/core/server/server.ts");
   const { sv_qcvm } = await import("../../src/core/progs/progs_state.ts");
   const table = sv_qcvm.pr_builtins;
   for (let i = 0; i < table.length; i++) {
     const builtin = table[i];
-    if (builtin?.name === "PF_sound") {
+    if (builtin?.name === "PF_particle") {
+      table[i] = () => {
+        counts.particles++;
+        builtin();
+      };
+    } else if (builtin?.name === "PF_sound") {
       table[i] = () => {
         const before = sv.datagram.cursize;
         builtin();
@@ -92,7 +109,7 @@ function install() {
   let peakIsolate = 0;
   let start = 0;
   let cpu = process.cpuUsage();
-  const events = { sounds: 0, tempents: 0 };
+  const events: room_events_t = { sounds: 0, tempents: 0, particles: 0 };
   let counting: Promise<void> | null = null;
 
   const memory = () => {
@@ -107,6 +124,7 @@ function install() {
     durations.length = 0;
     events.sounds = 0;
     events.tempents = 0;
+    events.particles = 0;
     start = performance.now();
     cpu = process.cpuUsage();
   };
@@ -131,6 +149,7 @@ function install() {
       peakIsolate,
       sounds: events.sounds,
       tempents: events.tempents,
+      particles: events.particles,
     };
     const line = ROOM_PREFIX + JSON.stringify(stats) + "\n";
     Deno.stdout.writeSync(new TextEncoder().encode(line));
@@ -139,6 +158,7 @@ function install() {
   const timer = (run: () => boolean) => {
     Deno.addSignalListener("SIGUSR1", begin);
     Deno.addSignalListener("SIGUSR2", end);
+    setCvars(); // before any client joins
     initMs = Math.round(performance.now() - loaded);
     init = memory();
     setInterval(memory, 1000);
@@ -162,6 +182,18 @@ function install() {
 function seedRandom() {
   const at = Deno.args.indexOf("-netplayseed");
   if (at !== -1) Sys_SetRandomSeed(Number(Deno.args[at + 1]));
+}
+
+/**
+ * Sets each -netplaycvar name value, before the first window (game_server.ts
+ * ignores the arguments)
+ */
+async function setCvars() {
+  const { Cvar_Set } = await import("../../src/core/console/cvar.ts");
+  const args = Deno.args;
+  for (let i = 0; i + 2 < args.length; i++) {
+    if (args[i] === "-netplaycvar") Cvar_Set(args[i + 1], args[i + 2]);
+  }
 }
 
 // Only as a preload: room.ts imports the types and the prefix

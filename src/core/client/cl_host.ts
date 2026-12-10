@@ -12,7 +12,7 @@ import { COM_CheckParm, Con_Printf, Q_atof } from "../common/common.ts";
 import { Cvar_RegisterVariable } from "../console/cvar.ts";
 import { vid_dprcap, vid_vsync } from "../../platform/vid_state.ts";
 import { COM_LoadFile } from "../pak/pak.ts";
-import { W_LoadWadFile } from "./wad.ts";
+import { W_LoadWadFile } from "../draw/wad.ts";
 import { Key_SetExternals } from "../keys/keys.ts";
 import { Con_SetExternals } from "../console/console.ts";
 import {
@@ -50,7 +50,7 @@ import {
   S_SetListener,
   S_Shutdown,
   S_Update,
-} from "./snd_dma.ts";
+} from "../sound/snd_dma.ts";
 import {
   Draw_CachePic,
   Draw_Character,
@@ -68,17 +68,17 @@ import {
   Draw_SubPic,
   Draw_TransPic,
   Draw_TransPicTranslate,
-} from "./gl_draw.ts";
+} from "../draw/gl_draw.ts";
 import {
   scr_conscale,
   SCR_EndLoadingPlaque,
   SCR_Init,
   SCR_UpdateScreen,
-} from "./gl_screen.ts";
-import { scr_state } from "./scr_state.ts";
-import { R_Efrag_Init } from "../gl_refrag.ts";
-import { Fog_Init } from "./gl_fog.ts";
-import { vec3_origin, VectorCopy } from "../mathlib.ts";
+} from "../draw/gl_screen.ts";
+import { scr_state } from "../draw/scr_state.ts";
+import { R_Efrag_Init } from "../draw/gl_refrag.ts";
+import { Fog_Init } from "../draw/gl_fog.ts";
+import { vec3_origin, VectorCopy } from "../common/mathlib.ts";
 import { cl_frame, cl_listener, cl_world } from "./cl_frame.ts";
 import { cl_state } from "./cl_state.ts";
 import { com_args_state } from "../common/com_args_state.ts";
@@ -86,12 +86,12 @@ import {
   game_client_state,
   NO_AGENT_GAME,
   NO_CLIENT_ASSETS,
-} from "../game_client.ts";
-import { r_nolerp_list } from "../render.ts";
-import type { DrawVid } from "./gl_draw.ts";
-import type { ClientAutosave, ClientHost } from "../client_host.ts";
-import type { ClientGame } from "../game_module.ts";
-import type { Renderer } from "../render_port.ts";
+} from "../game/game_client.ts";
+import { r_nolerp_list } from "../draw/render.ts";
+import type { DrawVid } from "../draw/gl_draw.ts";
+import type { ClientAutosave, ClientHost } from "../host/client_host.ts";
+import type { ClientGame } from "../game/game_module.ts";
+import type { Renderer } from "../draw/render_port.ts";
 
 function noop() {}
 

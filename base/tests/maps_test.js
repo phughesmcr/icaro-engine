@@ -18,11 +18,11 @@ import {
 import { COM_InitArgv } from "../../src/core/common/common.ts";
 import { LOC_Init } from "../../src/core/common/loc.ts";
 import { Cbuf_Init, Cmd_Init } from "../../src/core/console/cmd.ts";
-import { Host_InitCommands } from "../../src/core/host_cmd.ts";
-import { campaign, horde, sv_cheats } from "../../src/core/host.ts";
+import { Host_InitCommands } from "../../src/core/host/host_cmd.ts";
+import { campaign, horde, sv_cheats } from "../../src/core/host/host.ts";
 import { Cvar_RegisterVariable } from "../../src/core/console/cvar.ts";
-import { server_context } from "../../src/core/server_context.ts";
-import { Memory_Init } from "../../src/core/zone.ts";
+import { server_context } from "../../src/core/host/server_context.ts";
+import { Memory_Init } from "../../src/core/common/zone.ts";
 import { PR_Init } from "../../src/core/progs/pr_edict.ts";
 import { PR_GetString } from "../../src/core/progs/progs.ts";
 import {
@@ -37,7 +37,10 @@ import {
   SV_PointContents,
   SV_TestEntityPosition,
 } from "../../src/core/server/world.ts";
-import { SOLID_SLIDEBOX, SOLID_TRIGGER } from "../../src/core/engine_defs.ts";
+import {
+  SOLID_SLIDEBOX,
+  SOLID_TRIGGER,
+} from "../../src/core/common/engine_defs.ts";
 import {
   client_t,
   FL_ONGROUND,
@@ -76,8 +79,8 @@ import {
 import { Mod_Init, R_InitTextures } from "../../src/core/model/model.ts";
 import { Mod_SetLoadClientAssets } from "../../src/core/model/mod_shared.ts";
 import { qcvm } from "../../src/core/progs/progs_state.ts";
-import { host_state, host_timing } from "../../src/core/host_state.ts";
-import * as bspfile from "../../src/core/bspfile.ts";
+import { host_state, host_timing } from "../../src/core/host/host_state.ts";
+import * as bspfile from "../../src/core/model/bspfile.ts";
 import { SURF_PLANEBACK } from "../../src/core/model/mod_types.ts";
 import { Base_Build } from "../gen/build.js";
 import { BASE_MAP_NAMES, Map_Describe } from "../gen/map.js";

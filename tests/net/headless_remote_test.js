@@ -14,7 +14,7 @@ import {
 import { contentGame } from "../../src/app/client_games.ts";
 import { Cbuf_AddText } from "../../src/core/console/cmd.ts";
 import { cl, cls } from "../../src/core/client/client.ts";
-import { ca_connected } from "../../src/core/client_host.ts";
+import { ca_connected } from "../../src/core/host/client_host.ts";
 import {
   CL_GetFrame,
   CL_GetIncomingSequence,

@@ -1,5 +1,5 @@
 // Origin: Icaro; WinQuake/host_cmd.c
-// Icaro's own game, the server half (GameModule, src/core/game_module.ts): the
+// Icaro's own game, the server half (GameModule, src/core/game/game_module.ts): the
 // plain game that Icaro's base plays and that a fork copies. It is its row in
 // src/app/games.ts. The dedicated server loads this file, so it imports no
 // client module; the client half is cl_game.ts.
@@ -14,9 +14,9 @@ import {
   src_command,
 } from "../../core/console/cmd.ts";
 import { cmd_state } from "../../core/console/cmd_state.ts";
-import type { GameModule } from "../../core/game_module.ts";
-import { Host_CheatAllowed } from "../../core/host_cmd.ts";
-import { host_state } from "../../core/host_state.ts";
+import type { GameModule } from "../../core/game/game_module.ts";
+import { Host_CheatAllowed } from "../../core/host/host_cmd.ts";
+import { host_state } from "../../core/host/host_state.ts";
 import { pr_checkextension } from "../../core/progs/pr_builtins.ts";
 import {
   PR_InitBuiltins,

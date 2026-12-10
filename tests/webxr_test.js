@@ -1,7 +1,7 @@
 // webxr.ts: entering XR, rendering and the head origin.
 import { assert, assertEqual } from "./support/assert.js";
 import { withInputDom } from "./support/fake_input_dom.js";
-import { host_timing } from "../src/core/host_state.ts";
+import { host_timing } from "../src/core/host/host_state.ts";
 import { key_state } from "../src/core/keys/key_state.ts";
 import { r_state } from "../src/render/r_state.ts";
 
@@ -9,13 +9,13 @@ import { r_state } from "../src/render/r_state.ts";
 await import("../src/render/gl_rsurf.ts");
 const webxr = await import("../src/platform/browser/webxr.ts");
 const gl_rmain = await import("../src/render/gl_rmain.ts");
-const render = await import("../src/core/render.ts");
-const { AngleVectors } = await import("../src/core/mathlib.ts");
+const render = await import("../src/core/draw/render.ts");
+const { AngleVectors } = await import("../src/core/common/mathlib.ts");
 const glquake = await import("../src/render/glquake.ts");
 const { TR_BindClient, cl_frame } = await import("./support/render_bind.js");
 TR_BindClient();
 const { cl } = await import("../src/core/client/client.ts");
-await import("../src/core/host.ts");
+await import("../src/core/host/host.ts");
 const cvarModule = await import("../src/core/console/cvar.ts");
 const keys = await import("../src/core/keys/keys.ts");
 const input = await import("../src/platform/browser/in_web.ts");

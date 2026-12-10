@@ -17,20 +17,20 @@ import {
   type entity_state_t,
   type entity_t,
   MAX_DLIGHTS,
-} from "../engine_defs.ts";
+} from "../common/engine_defs.ts";
 import {
   MAX_MAP_HULLS,
   MAXLIGHTMAPS,
   MIPLEVELS,
   NUM_AMBIENTS,
-} from "../bspfile.ts";
+} from "./bspfile.ts";
 import type { CvarDesc } from "../../platform/vid_state.ts";
 import type {
   EntitySlots,
   GpuTexture,
   gpuTexture,
   GpuTextureSlots,
-} from "../render_port.ts";
+} from "../draw/render_port.ts";
 
 export type {
   efrag_t,

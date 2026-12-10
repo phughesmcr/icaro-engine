@@ -13,7 +13,7 @@
  * @module
  */
 
-import { CONTENTS_EMPTY, MAX_MAP_HULLS, MAX_MAP_LEAFS } from "../bspfile.ts";
+import { CONTENTS_EMPTY, MAX_MAP_HULLS, MAX_MAP_LEAFS } from "./bspfile.ts";
 import { Sys_Error } from "../../platform/sys.ts";
 import { COM_HostError, Con_Printf } from "../common/common.ts";
 import {

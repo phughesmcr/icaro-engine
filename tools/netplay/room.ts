@@ -25,6 +25,8 @@ export interface netplay_room_options_t {
   ticrate?: number;
   /** Seeds the room's random(), which picks deathmatch spawns; none without */
   seed?: number;
+  /** Cvars room_preload.ts sets before the first window, name to value */
+  cvars?: Record<string, string | number>;
 }
 
 export interface netplay_room_t {
@@ -81,6 +83,9 @@ export async function netplay_start_room(
   if (opts.ticrate !== undefined) args.push("-ticrate", String(opts.ticrate));
   if (opts.coop === true) args.push("-coop", "1");
   if (opts.seed !== undefined) args.push("-netplayseed", String(opts.seed));
+  for (const [name, value] of Object.entries(opts.cvars ?? {})) {
+    args.push("-netplaycvar", name, String(value));
+  }
 
   const child = new Deno.Command(Deno.execPath(), {
     args,

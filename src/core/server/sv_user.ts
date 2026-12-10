@@ -3,6 +3,7 @@
 
 import { Sys_Printf } from "../../platform/sys.ts";
 import { MOVE_NOMONSTERS, SV_MoveInto, trace_t } from "./world.ts";
+import { ANTILAG_NONE, SV_AntilagBegin, SV_AntilagEnd } from "./sv_antilag.ts";
 import { cvar_t } from "../console/cvar.ts";
 import {
   Cbuf_InsertText,
@@ -12,8 +13,8 @@ import {
 } from "../console/cmd.ts";
 import { key_game } from "../keys/keys.ts";
 import { NET_GetMessage } from "../net/net_main.ts";
-import { server_context } from "../server_context.ts";
-import { V_CalcRoll as _V_CalcRoll } from "../v_roll.ts";
+import { server_context } from "../host/server_context.ts";
+import { V_CalcRoll as _V_CalcRoll } from "../common/v_roll.ts";
 import {
   clc_delta,
   clc_disconnect,
@@ -22,7 +23,7 @@ import {
   CLC_MOVE_BACKUP,
   clc_nop,
   clc_stringcmd,
-} from "../protocol_defs.ts";
+} from "../common/protocol_defs.ts";
 import {
   Con_DPrintf,
   MSG_BeginReading,
@@ -45,8 +46,8 @@ import {
   VectorMA,
   VectorNormalize,
   VectorScale,
-} from "../mathlib.ts";
-import { ON_EPSILON, PITCH, ROLL, YAW } from "../engine_defs.ts";
+} from "../common/mathlib.ts";
+import { ON_EPSILON, PITCH, ROLL, YAW } from "../common/engine_defs.ts";
 import {
   sv,
   sv_accelerate,
@@ -59,7 +60,7 @@ import {
   sv_stopspeed,
   svs,
 } from "./sv_phys.ts";
-import { host_state, host_timing } from "../host_state.ts";
+import { host_state, host_timing } from "../host/host_state.ts";
 import { key_state } from "../keys/key_state.ts";
 import { msg_state } from "../common/msg_state.ts";
 import { OFS_PARM0 } from "../progs/pr_comp.ts";
@@ -641,6 +642,11 @@ interface sv_move_t {
   upmove: number;
   buttons: number;
   impulse: number;
+  /**
+   * Revision 6: the server time the move's frame drew other players at, or
+   * ANTILAG_NONE (sv_antilag.ts)
+   */
+  viewtime: number;
 }
 
 function SV_NewMove(): sv_move_t {
@@ -653,6 +659,7 @@ function SV_NewMove(): sv_move_t {
     upmove: 0,
     buttons: 0,
     impulse: 0,
+    viewtime: ANTILAG_NONE,
   };
 }
 
@@ -768,12 +775,15 @@ export function SV_RunCmd(client: client_t, m: sv_move_t): number {
   try {
     host_timing.host_frametime = step * 0.001;
     if (globals !== null) globals.frametime = host_timing.host_frametime;
+    // revision 6: its shots find the others where its frame drew them
+    SV_AntilagBegin(client.edict!, m.viewtime);
     for (let i = 0; i < steps && client.active; i++) {
       SV_ApplyMove(client, m, i === 0 ? m.impulse : 0);
       SV_ClientThink(client);
       SV_Physics_Client(client.edict!, num);
     }
   } finally {
+    SV_AntilagEnd();
     host_timing.host_frametime = frametime;
     if (globals !== null) globals.frametime = qcframetime;
   }
@@ -808,6 +818,7 @@ export function SV_ReadClientMove(client: client_t): void {
     m.upmove = MSG_ReadShort();
     m.buttons = MSG_ReadByte();
     m.impulse = MSG_ReadByte();
+    m.viewtime = MSG_ReadFloat(); // revision 6; NaN rewinds nothing
   }
   if (msg_state.msg_badread) {
     return;
@@ -884,6 +895,7 @@ function SV_FillMoves(client: client_t): void {
   m.upmove = last.upmove;
   m.buttons = 0;
   m.impulse = 0;
+  m.viewtime = ANTILAG_NONE;
   m.msec = behind * 1000;
   SV_RunCmd(client, m);
 }

@@ -48,7 +48,7 @@ import {
   vpn,
   vright,
   vup,
-} from "../core/render.ts";
+} from "../core/draw/render.ts";
 import { Cvar_RegisterVariable, Cvar_SetValue } from "../core/console/cvar.ts";
 import {
   AngleVectors,
@@ -61,7 +61,7 @@ import {
   VectorCopy,
   VectorNormalize,
   VectorSubtract,
-} from "../core/mathlib.ts";
+} from "../core/common/mathlib.ts";
 import {
   GL_BuildLightmaps as GL_BuildLightmaps_rsurf,
   R_CleanupWaterMeshes as R_CleanupWaterMeshes_rsurf,
@@ -83,13 +83,13 @@ import {
   PLANE_X,
   PLANE_Y,
   PLANE_Z,
-} from "../core/bspfile.ts";
+} from "../core/model/bspfile.ts";
 import {
   ENTALPHA_ZERO,
   ENTSCALE_DECODE,
   MAX_DLIGHTS,
   MAX_VISEDICTS,
-} from "../core/engine_defs.ts";
+} from "../core/common/engine_defs.ts";
 import {
   mod_alias,
   mod_brush,
@@ -107,7 +107,7 @@ import type {
   mspriteframe_t,
   mspritegroup_t,
 } from "../core/model/mod_types.ts";
-import type { RenderFog } from "../core/render_port.ts";
+import type { RenderFog } from "../core/draw/render_port.ts";
 import type {
   CvarDesc,
   RendererContextLike,
@@ -187,7 +187,7 @@ import {
   r_wateralpha,
   r_waterwarp,
 } from "./glquake.ts";
-import { r_bound } from "../core/r_bind.ts";
+import { r_bound } from "../core/draw/r_bind.ts";
 import { r_state } from "./r_state.ts";
 export { GL_BuildLightmaps_rsurf as GL_BuildLightmaps };
 export {

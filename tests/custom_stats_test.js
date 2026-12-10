@@ -28,12 +28,12 @@ import {
   ev_vector,
 } from "../src/core/progs/pr_comp.ts";
 import { sv, sv_customstats, svs } from "../src/core/server/server.ts";
-import { server_context } from "../src/core/server_context.ts";
+import { server_context } from "../src/core/host/server_context.ts";
 import {
   MAX_CL_STATS,
   STAT_ITEMS,
   STAT_PING,
-} from "../src/core/engine_defs.ts";
+} from "../src/core/common/engine_defs.ts";
 import { svc_stufftext, svc_updatestat } from "../src/games/shared/protocol.ts";
 import {
   MSG_WriteByte,

@@ -12,8 +12,8 @@ const { GL_AliasLight, cl_gun_fovscale, R_GunFovScale } = await import(
 const { cl, entity_t } = await import("../src/core/client/client.ts");
 const { TR_BindClient } = await import("./support/render_bind.js");
 TR_BindClient();
-const { r_refdef } = await import("../src/core/render.ts");
-const { SCR_Init } = await import("../src/core/client/gl_screen.ts");
+const { r_refdef } = await import("../src/core/draw/render.ts");
+const { SCR_Init } = await import("../src/core/draw/gl_screen.ts");
 const { r_waterwarp } = await import("../src/render/glquake.ts");
 const { Cvar_FindVar } = await import("../src/core/console/cvar.ts");
 const types_mod = await import("../src/core/model/mod_types.ts");

@@ -11,7 +11,7 @@ const { COM_EnsureFile } = await import("../src/core/pak/pak.ts");
 const { GD_MAPS } = await import("../gamedata/game_data.ts");
 const { TD_Mount } = await import("./support/test_data.js");
 const { COM_InitArgv } = await import("../src/core/common/common.ts");
-const { Memory_Init } = await import("../src/core/zone.ts");
+const { Memory_Init } = await import("../src/core/common/zone.ts");
 const { Mod_Init, Mod_ForName } = await import(
   "../src/core/model/model.ts"
 );

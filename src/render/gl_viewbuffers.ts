@@ -22,12 +22,12 @@ import {
   vec3,
   vec4,
 } from "three/tsl";
-import { r_bound } from "../core/r_bind.ts";
+import { r_bound } from "../core/draw/r_bind.ts";
 import { isXRActive, vid_state } from "../platform/vid_state.ts";
 import { r_state } from "./r_state.ts";
 import { R_WarmupPending } from "./gl_warmup.ts";
-import type { entity_t } from "../core/engine_defs.ts";
-import type { ViewBuffers } from "../core/render_port.ts";
+import type { entity_t } from "../core/common/engine_defs.ts";
+import type { ViewBuffers } from "../core/draw/render_port.ts";
 import type { QuakeObject3D } from "./glquake.ts";
 
 // The material fields the stand-in reads; node materials have the nodes

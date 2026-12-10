@@ -20,7 +20,7 @@ const { CL_InitInput, in_mlook } = await import(
 );
 const { COM_AddPack, COM_FindFile } = await import("../src/core/pak/pak.ts");
 const { quakeGame } = await import("../src/games/quake/game.ts");
-const { Host_QueueStartupConfigs } = await import("../src/core/host.ts");
+const { Host_QueueStartupConfigs } = await import("../src/core/host/host.ts");
 
 const printed = [];
 common.Con_SetPrintFunctions(

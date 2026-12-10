@@ -152,7 +152,7 @@ throw ends the room for every player.
   that message is dropped; repeated, the Host_Frame guard ends the game.
   `CL_ParseStartSoundPacket` already checks `=== undefined`.
 - **Icaro**: `src/core/client/cl_parse.ts:2003-2011`,
-  `src/core/client/snd_dma.ts:946-948`.
+  `src/core/sound/snd_dma.ts:946-948`.
 - **FTEQW**: `engine/client/cl_parse.c` `CL_ParseStaticSound` checks the
   number against the precache count.
 - **Primary reference**: Ironwail `cl_parse.c` `CL_ParseStaticSound` doesn't
@@ -255,7 +255,7 @@ Change them only if rooms should outlive mod bugs.
   `SV_ClipToLinks` the same), hit when QC sets `solid = SOLID_TRIGGER` on a
   linked solid without relinking. FTEQW filters on the current `solid`.
 - A WAV with an inconsistent cue/LIST loop: `Sys_Error("bad loop length")`
-  (`src/core/client/snd_mem.ts:130-134`; id, QuakeSpasm and Ironwail
+  (`src/core/sound/snd_mem.ts:130-134`; id, QuakeSpasm and Ironwail
   `GetWavinfo` the same). FTEQW `engine/client/snd_mem.c` prints and carries
   on. Icaro already downgraded the similar `S_FindName` errors.
 
@@ -317,14 +317,14 @@ globals, and call it from `PR_LoadProgs`.
 **Done (#777)**: a WAV under 1000 Hz, a miptex side over 8192, a targa too short for its stated size and an MD5 count its text can't hold are refused before their buffers are sized. The 1000 Hz and 8192 limits are Icaro's own; neither reference has one. The MD5 pose buffer can still be large, as in Ironwail.
 
 - A WAV with a sample rate of 1 to 100 Hz makes `ResampleSfx` allocate about
-  11025/rate times the file's samples (`src/core/client/snd_mem.ts:76-82`,
+  11025/rate times the file's samples (`src/core/sound/snd_mem.ts:76-82`,
   `:203-216`). The RangeError is caught; a size that still fits costs
   gigabytes.
 - Miptex width and height size the pixel buffer before the lump is checked
   (`src/core/model/bsp_geometry.ts:248-262`); a 16384x16384 header is about
   356 MB. FTEQW `Mod_LoadTextures` skips any over 0xffff.
 - A TGA header sizes the RGBA buffer before the file length is checked
-  (`src/core/image.ts:287`).
+  (`src/core/draw/image.ts:287`).
 - An MD5 mesh sizes typed arrays from its counts (`src/render/gl_md5.ts:805-811`);
   a RangeError falls back to the MDL.
 
@@ -388,7 +388,7 @@ QW's 255 doesn't apply.
   so an entry past the end of another pak throws a RangeError on each lookup
   (`src/core/pak/pak_format.ts:341`, `pak_fs.ts:438`); and an imported `.sav`'s
   map name is fetched without `URLCfg_MapPathIsSafe`
-  (`src/core/host_cmd.ts:2119-2126`). Fix: drop bad entries in
+  (`src/core/host/host_cmd.ts:2119-2126`). Fix: drop bad entries in
   `loadPackDirectory`; check the map name before the fetch.
 
   **Done (#786)**: `loadPackDirectory` takes the pak's size from every

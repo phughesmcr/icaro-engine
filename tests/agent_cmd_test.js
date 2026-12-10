@@ -11,9 +11,9 @@ import {
   Agent_Tics,
 } from "../src/core/agent/agent.ts";
 import { headless_frame } from "../src/app/headless_host.ts";
-import "../src/core/host.ts";
+import "../src/core/host/host.ts";
 import { GD_MAPS } from "../gamedata/game_data.ts";
-import { host_timing } from "../src/core/host_state.ts";
+import { host_timing } from "../src/core/host/host_state.ts";
 
 // One host per process, kept across tests (see agent_mcp_test.js)
 const ENGINE_TEST = { sanitizeResources: false, sanitizeOps: false };

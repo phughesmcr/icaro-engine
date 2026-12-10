@@ -1,7 +1,7 @@
 // model.ts, mod_shared.ts and gl_model_upload.ts: texture loading, filtering,
 // subdivision and sky sizes.
 import { assertEqual, assertThrows } from "./support/assert.js";
-import { gl_texfilter } from "../src/core/gl_texfilter_state.ts";
+import { gl_texfilter } from "../src/core/draw/gl_texfilter.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
@@ -29,7 +29,7 @@ const { createModelState, model_state } = await import(
 const { MAX_MOD_KNOWN, ModelCache, readString } = await import(
   "../src/core/model/model_cache.ts"
 );
-const bspfile = await import("../src/core/bspfile.ts");
+const bspfile = await import("../src/core/model/bspfile.ts");
 const { COM_AddPack } = await import("../src/core/pak/pak.ts");
 const { GL_LoadTexture } = await import("../src/render/gl_model_upload.ts");
 

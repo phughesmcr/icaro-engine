@@ -2,7 +2,7 @@
 // server main program
 
 import { Sys_Error, Sys_Printf } from "../../platform/sys.ts";
-import type { SizeBufLike } from "../../platform/net_framing.ts";
+import type { SizeBufLike } from "../../platform/net/net_framing.ts";
 import { EF_MUZZLEFLASH } from "../model/mod_types.ts";
 import {
   Con_DPrintf,
@@ -48,7 +48,7 @@ import {
   SOLID_SLIDEBOX,
   STAT_NONCLIENT,
   STAT_PING,
-} from "../engine_defs.ts";
+} from "../common/engine_defs.ts";
 import {
   ev_entity,
   ev_ext_integer,
@@ -153,7 +153,7 @@ import {
   svc_updatefrags,
   svc_updatename,
   svc_updatestat,
-} from "../protocol_defs.ts";
+} from "../common/protocol_defs.ts";
 import {
   client_t,
   coop,
@@ -189,11 +189,11 @@ import {
   NET_SendUnreliableMessage,
 } from "../net/net_main.ts";
 import { net_state } from "../net/net_state.ts";
-import { server_context } from "../server_context.ts";
-import { ca_dedicated, client_host_state } from "../client_host.ts";
+import { server_context } from "../host/server_context.ts";
+import { ca_dedicated, client_host_state } from "../host/client_host.ts";
 import { SV_ClearDatagramMarks, SV_CopyServerDatagram } from "./sv_send.ts";
 import { COM_LoadFile } from "../pak/pak.ts";
-import { DotProduct, VectorAdd, VectorCopy } from "../mathlib.ts";
+import { DotProduct, VectorAdd, VectorCopy } from "../common/mathlib.ts";
 import { Mod_ForName } from "../model/model.ts";
 import { Mod_LeafPVS } from "../model/mod_shared.ts";
 import {
@@ -237,18 +237,24 @@ import {
   SV_PlayerTickOrigin,
   SV_SetIdealPitch,
 } from "./sv_user.ts";
-import { host_state, host_timing } from "../host_state.ts";
+import {
+  SV_AntilagClear,
+  SV_AntilagInit,
+  SV_AntilagRecordPlayer,
+  SV_AntilagRecordTick,
+} from "./sv_antilag.ts";
+import { host_state, host_timing } from "../host/host_state.ts";
 import { Perf_Mark, Perf_Measure } from "../../platform/perf_marks.ts";
 import { PR_GlobalStruct, qcvm } from "../progs/progs_state.ts";
 import { com_args_state } from "../common/com_args_state.ts";
 import type { edict_t } from "../progs/progs.ts";
-import type { entity_state_t } from "../engine_defs.ts";
-import { R_SetDebugServerHooks } from "../r_bind.ts";
-import type { packet_entities_t } from "../protocol_defs.ts";
+import type { entity_state_t } from "../common/engine_defs.ts";
+import { R_SetDebugServerHooks } from "../draw/r_bind.ts";
+import type { packet_entities_t } from "../common/protocol_defs.ts";
 import type { server_t } from "./server.ts";
 import type { mleaf_t, mnode_t, model_t } from "../model/mod_types.ts";
 import type { qsocket_t } from "../net/net.ts";
-import type { Vec3Read } from "../mathlib.ts";
+import type { Vec3Read } from "../common/mathlib.ts";
 
 // Moved to sv_send.ts; re-exported under their old home
 export {
@@ -309,6 +315,7 @@ export function SV_Init() {
   Cvar_RegisterVariable(sv_accelerate);
   Cvar_RegisterVariable(sv_idealpitchscale);
   Cvar_RegisterVariable(sv_aim);
+  SV_AntilagInit();
   Cvar_RegisterVariable(sv_nostep);
   Cvar_RegisterVariable(sv_altnoclip); // johnfitz
   Cvar_RegisterVariable(sv_freezenonclients);
@@ -572,12 +579,28 @@ export function SV_ClearDatagram() {
   SV_ClearDatagramMarks(); // PROTO-1
 }
 
+/**
+ * Not in C: records where other clients are sent each player this tick, for
+ * sv_antilag.ts to rewind hitscan to (SV_WritePlayersToClient's origin)
+ */
+function SV_RecordPlayers(): void {
+  SV_AntilagRecordTick(sv.time);
+  for (let j = 0; j < svs.maxclients; j++) {
+    const cl = svs.clients[j];
+    if (cl.active === false || cl.spawned === false) continue;
+    const ent = cl.edict;
+    if (ent == null || ent.v == null) continue;
+    SV_AntilagRecordPlayer(j, SV_PlayerTickOrigin(cl));
+  }
+}
+
 export function SV_SendClientMessages() {
   // update frags, names, etc
   SV_UpdateToReliableMessages();
 
   SV_BuildEntityCandidates();
   sv_ec_valid = true;
+  SV_RecordPlayers();
 
   // build individual updates
   for (let i = 0; i < svs.maxclients; i++) {
@@ -2507,6 +2530,7 @@ export function SV_SpawnServer(server: string): void {
 
   // Reset cached player model index so it's re-looked-up for the new map
   sv_playermodel = 0;
+  SV_AntilagClear(); // not in C: the last level's players
 
   // tell all connected clients that we are going to a new level
   if (sv.active) {

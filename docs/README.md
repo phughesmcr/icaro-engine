@@ -75,8 +75,8 @@ decisions. Code cites them.
   steps are built.
 - `design/engine-interfaces.md`: Phase 2's interfaces (`RenderFrame`,
   `RenderSession`, the `Renderer` port, `SoundListener`, `GameModule`), measured
-  on `dev` `791098b`. Now in `src/core/render_port.ts` (#353) and
-  `src/core/game_module.ts` (#365, #366).
+  on `dev` `791098b`. Now in `src/core/draw/render_port.ts` (#353) and
+  `src/core/game/game_module.ts` (#365, #366).
 
 ## perf/
 

@@ -13,14 +13,16 @@ const glquake = await import("../src/render/glquake.ts");
 const gl_rlight = await import("../src/render/gl_rlight.ts");
 const r_part = await import("../src/render/r_part.ts");
 const { cl, cl_dlights } = await import("../src/core/client/client.ts");
-const { r_origin } = await import("../src/core/render.ts");
+const { r_origin } = await import("../src/core/draw/render.ts");
 const { Cvar_RegisterVariable, Cvar_FindVar, Cvar_Set } = await import(
   "../src/core/console/cvar.ts"
 );
 const { R_SetParticleLimit, R_GetParticleLimit } = await import(
   "../src/render/r_part.ts"
 );
-const { advancedPages } = await import("../src/games/shared/menu_cvars.ts");
+const { advancedPages } = await import(
+  "../src/games/shared/menu/menu_cvars.ts"
+);
 const { TR_BindClient, cl_frame } = await import("./support/render_bind.js");
 TR_BindClient();
 

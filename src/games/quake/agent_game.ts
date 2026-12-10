@@ -10,7 +10,7 @@ import type {
   AgentRLField,
   AgentText,
   AgentWeaponLimit,
-} from "../../core/agent_game.ts";
+} from "../../core/game/agent_game.ts";
 import {
   STAT_ACTIVEWEAPON,
   STAT_AMMO,
@@ -19,7 +19,7 @@ import {
   STAT_NAILS,
   STAT_ROCKETS,
   STAT_SHELLS,
-} from "../../core/engine_defs.ts";
+} from "../../core/common/engine_defs.ts";
 import {
   IT_ARMOR1,
   IT_ARMOR2,

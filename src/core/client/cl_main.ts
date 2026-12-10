@@ -10,7 +10,7 @@ import {
   CL_LerpUpdate,
 } from "./cl_lerp.ts";
 import { SERVER_OK, URL_SAFE } from "../../platform/trust.ts";
-import { MAX_LIGHTSTYLES } from "../engine_defs.ts";
+import { MAX_LIGHTSTYLES } from "../common/engine_defs.ts";
 import {
   Con_DPrintf,
   Con_Printf,
@@ -53,7 +53,7 @@ import {
   PROTOCOL_ICARO,
   PS_NOLERP,
   SV_RATE_DEFAULT,
-} from "../protocol_defs.ts";
+} from "../common/protocol_defs.ts";
 import {
   CL_GetMessage,
   CL_PlayDemo_f,
@@ -104,8 +104,8 @@ import {
   type Vec3Read,
   VectorCopy,
   VectorMA,
-} from "../mathlib.ts";
-import type { entity_state_t } from "../engine_defs.ts";
+} from "../common/mathlib.ts";
+import type { entity_state_t } from "../common/engine_defs.ts";
 import {
   LERP_FINISH,
   LERP_MOVESTEP,
@@ -115,25 +115,25 @@ import {
   r_lerpmodels,
   r_lerpmove,
   R_RemoveEfrags,
-} from "../render.ts";
+} from "../draw/render.ts";
 import { cl_particles } from "./cl_frame.ts";
 import { cl_state } from "./cl_state.ts";
 import { CL_LoadCSProgs, cl_nocsqc, CL_ShutdownCSProgs } from "./cl_csqc.ts";
-import { game_client_state } from "../game_client.ts";
+import { game_client_state } from "../game/game_client.ts";
 import { cl_shownet, freelook, lookspring, lookstrafe } from "./cl_shared.ts";
 import {
   Host_ClearMemory,
   Host_Error,
   Host_ShutdownServer,
   sv,
-} from "../host.ts";
+} from "../host/host.ts";
 import {
   SCR_BeginLoadingPlaque,
   SCR_CenterPrint,
   SCR_EndLoadingPlaque,
   SCR_UpdateZoom,
-} from "./gl_screen.ts";
-import { S_StopAllSounds } from "./snd_dma.ts";
+} from "../draw/gl_screen.ts";
+import { S_StopAllSounds } from "../sound/snd_dma.ts";
 import { key_menu } from "../keys/keys.ts";
 import { V_ResetEffects, V_ResetPunchAngles, V_UsePrediction } from "./view.ts";
 import { Sys_FloatTime, Sys_PageURL } from "../../platform/sys.ts";
@@ -1797,8 +1797,11 @@ import {
   cl_upspeed,
   cl_yawspeed,
 } from "./cl_input.ts";
-import { IN_Move, INPUT_RegisterPort } from "../../platform/input_port.ts";
-import { host_timing } from "../host_state.ts";
+import {
+  IN_Move,
+  INPUT_RegisterPort,
+} from "../../platform/ports/input_port.ts";
+import { host_timing } from "../host/host_state.ts";
 import { key_state } from "../keys/key_state.ts";
 
 // cl_main.c's cvars, defined in cl_shared.ts so the client's lower modules

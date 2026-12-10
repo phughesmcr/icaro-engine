@@ -19,9 +19,9 @@ const { URLCfg_Parse } = await import(
 const { cl, cls } = await import("../src/core/client/client.ts");
 const { CL_SendMove } = await import("../src/core/client/cl_input.ts");
 const pred = await import("../src/core/client/cl_pred.ts");
-const { host_timing } = await import("../src/core/host_state.ts");
-const { clc_move } = await import("../src/core/protocol_defs.ts");
-const { server_context } = await import("../src/core/server_context.ts");
+const { host_timing } = await import("../src/core/host/host_state.ts");
+const { clc_move } = await import("../src/core/common/protocol_defs.ts");
+const { server_context } = await import("../src/core/host/server_context.ts");
 
 const FAKE_CVARS = [
   "net_fakelag",

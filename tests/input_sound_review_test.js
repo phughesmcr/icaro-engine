@@ -7,14 +7,14 @@ import { key_state } from "../src/core/keys/key_state.ts"; // Tests for the inpu
 const cmd = await import("../src/core/console/cmd.ts");
 const keys = await import("../src/core/keys/keys.ts");
 const { keybindings } = await import("../src/core/keys/key_tables.ts");
-import { menu_state } from "../src/games/shared/menu_state.ts";
+import { menu_state } from "../src/games/shared/menu/menu_state.ts";
 const menu = await import("../src/games/quake/menu.ts");
 const { cls } = await import("../src/core/client/client.ts");
 import { TC_BindClient, TC_StateTest } from "./support/client_bind.js";
-import { sound_state } from "../src/core/client/sound_state.ts";
-const sound = await import("../src/core/client/sound.ts");
-const snd_dma = await import("../src/core/client/snd_dma.ts");
-const snd_mem = await import("../src/core/client/snd_mem.ts");
+import { sound_state } from "../src/core/sound/snd_dma.ts";
+const sound = await import("../src/core/sound/sound.ts");
+const snd_dma = await import("../src/core/sound/snd_dma.ts");
+const snd_mem = await import("../src/core/sound/snd_mem.ts");
 
 const { K_DOWNARROW, K_UPARROW, K_ENTER, K_ESCAPE } = keys;
 

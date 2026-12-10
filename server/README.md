@@ -200,7 +200,7 @@ so the per-IP limits are unchanged for them.
   and joins, refuses a public room whose name holds a link or a blocked word,
   and refuses to host for an IP listed in `BLOCKED_HOSTS` (comma-separated, read
   at startup; see `lobby/worker/README.md`). The client's WebRTC driver is
-  `src/platform/browser/net_webrtc.ts` and its lobby signaller `src/platform/browser/net_rtclobby.ts`; Start Game's _Host on: This
+  `src/platform/browser/net/net_webrtc.ts` and its lobby signaller `src/platform/browser/net/net_rtclobby.ts`; Start Game's _Host on: This
   browser_ hosts such a room and Join Game takes its code (see
   `docs/design/browser-hosted-rooms.md`). Over WebTransport, a `LOBBY_JOIN` of such a
   code only says to join over WebSocket, or that there is no such room; misses
@@ -260,7 +260,7 @@ works under any prefix:
 
 Trade-off: WebSocket is one ordered TCP stream, so there are no unreliable
 datagrams. Each message starts with a channel byte (reliable or unreliable; see
-`WS_CHANNEL_*` in `../src/platform/net_framing.ts`) so both sides keep Quake's split, but a lost
+`WS_CHANNEL_*` in `../src/platform/net/net_framing.ts`) so both sides keep Quake's split, but a lost
 TCP segment delays every later message (head-of-line blocking): on a lossy link
 the game stutters where WebTransport would drop the odd update. To stop stale
 updates piling up, senders drop unreliable messages while their socket is backed
@@ -516,7 +516,7 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
     acknowledgments. Client prediction takes its acknowledgement from the game
     stream (`svc_moveack`, `PROTOCOL_ICARO` revision 3), and from this header
     only for older revisions.
-  - **Connect handshake** (defined in `../src/platform/net_framing.ts`): the first reliable frame
+  - **Connect handshake** (defined in `../src/platform/net/net_framing.ts`): the first reliable frame
     each way. The client sends `"ICARO"` plus a version byte
     (`WT_PROTOCOL_VERSION`, currently 3; the
     `PROTOCOL_ICARO` revision is checked later, from `svc_serverinfo`). The server replies `"ICARO"`, its version, a
@@ -543,7 +543,7 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
 ### Game Simulation (`game_server.ts`)
 
 - Runs headless as a dedicated server (no `ClientHost`, so no client module
-  loads; `src/core/client_host.ts`) using the shared engine code in `src/`:
+  loads; `src/core/host/client_host.ts`) using the shared engine code in `src/`:
   - Full QuakeC VM (`PR_Init`, `progs.dat`)
   - Full server physics and collision (`SV_Physics`, `Mod_Init`, BSP hulls)
   - Full Quake client/server protocol (`SV_SpawnServer`, `SV_RunClients`,
@@ -785,7 +785,7 @@ When it is on:
 - `LOBBY_JOIN` for an expired 6-character room code no longer re-creates the
   room, since a join carries no token. The player gets "Room not found".
 - `LOBBY_HOST` (a room hosted in a browser) needs a token the same way. The
-  hosting tab (`src/platform/browser/net_rtclobby.ts`) shows the widget over its running game,
+  hosting tab (`src/platform/browser/net/net_rtclobby.ts`) shows the widget over its running game,
   then registers again with the token.
 
 Listing and joining live rooms need no token.

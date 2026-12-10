@@ -6,7 +6,7 @@ import {
   assertNear,
   assertThrows,
 } from "./support/assert.js";
-import { CONTENTS_EMPTY } from "../src/core/bspfile.ts";
+import { CONTENTS_EMPTY } from "../src/core/model/bspfile.ts";
 import {
   PF_LeafIndexForPoint,
   PR_InitBuiltins,
@@ -25,7 +25,7 @@ import {
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
 } from "../src/core/progs/progs.ts";
-import { SOLID_BBOX, SOLID_BSP } from "../src/core/engine_defs.ts";
+import { SOLID_BBOX, SOLID_BSP } from "../src/core/common/engine_defs.ts";
 import {
   MOVETYPE_PUSH,
   ss_active,
@@ -42,7 +42,7 @@ import {
   SV_LinkEdict,
 } from "../src/core/server/world.ts";
 import { qcvm } from "../src/core/progs/progs_state.ts";
-import { server_context } from "../src/core/server_context.ts";
+import { server_context } from "../src/core/host/server_context.ts";
 import { Mod_PointInLeaf } from "../src/core/model/model.ts";
 import { msg_state } from "../src/core/common/msg_state.ts";
 import { com_args_state } from "../src/core/common/com_args_state.ts";
@@ -51,7 +51,7 @@ import { sizebuf_t, SZ_Alloc } from "../src/core/common/common.ts";
 import { MAX_LIGHTSTYLES } from "../src/games/quake/quakedef.ts";
 import { PF_Format5_1f } from "../src/core/progs/pr_print.ts";
 import "../src/core/server/sv_phys.ts";
-import "../src/core/host.ts";
+import "../src/core/host/host.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");

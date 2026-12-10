@@ -2,8 +2,8 @@
 // Client-side prediction for smooth movement with low server tick rates
 
 import { SERVER_OK } from "../../platform/trust.ts";
-import { VectorCopy, VectorSubtract } from "../mathlib.ts";
-import type { Vec3Read } from "../mathlib.ts";
+import { VectorCopy, VectorSubtract } from "../common/mathlib.ts";
+import type { Vec3Read } from "../common/mathlib.ts";
 import { Con_Printf, Q_atof } from "../common/common.ts";
 import { Cvar_RegisterVariable, cvar_t } from "../console/cvar.ts";
 import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "../console/cmd.ts";
@@ -25,7 +25,7 @@ import {
   Pmove_Init,
 } from "./pmove.ts";
 import type { pm_usercmd_t } from "./pmove.ts";
-import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../bspfile.ts";
+import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../model/bspfile.ts";
 import {
   ca_connected,
   cl,
@@ -34,9 +34,9 @@ import {
   packet_entities_t,
 } from "./client.ts";
 import { key_state } from "../keys/key_state.ts";
-import { key_console, key_menu } from "../../platform/input_port.ts";
+import { key_console, key_menu } from "../../platform/ports/input_port.ts";
 import { NET_DiagChoke, NET_DiagLoss } from "../net/net_diag.ts";
-import { STAT_HEALTH } from "../engine_defs.ts";
+import { STAT_HEALTH } from "../common/engine_defs.ts";
 import {
   PF_DEAD,
   PF_FLY,
@@ -44,10 +44,10 @@ import {
   PF_TELEPORT,
   PS_BOX,
   PS_BSP,
-} from "../protocol_defs.ts";
-import { sv } from "../host.ts";
+} from "../common/protocol_defs.ts";
+import { sv } from "../host/host.ts";
 import { isXRActive, XR_GetAimAngles } from "../../platform/vid_state.ts";
-import { host_timing } from "../host_state.ts";
+import { host_timing } from "../host/host_state.ts";
 import { cl_state } from "./cl_state.ts";
 import {
   CL_LerpFromSequence,
@@ -265,6 +265,11 @@ export class frame_t {
   declare netsequence: number;
   declare senttime: number;
   declare receivedtime: number;
+  /**
+   * The server time the frame drew other players at (cl_lerp.ts
+   * CL_LerpTime), or -1: revision 6's clc_move sends it with the command
+   */
+  declare viewtime: number;
   declare playerstate: player_state_t;
 
   constructor() {
@@ -281,6 +286,7 @@ export class frame_t {
     this.netsequence = -1; // Transport-level packet sequence used to send this command
     this.senttime = 0; // Time command was sent
     this.receivedtime = -1; // time the ack for this command arrived, or -1 (QW frame_t)
+    this.viewtime = -1;
     this.playerstate = new player_state_t();
   }
 }
@@ -516,6 +522,13 @@ export function CL_SetMoveMsec(value: boolean): void {
   cl_movemsec = value;
 }
 
+// Whether each move carries the time its frame drew other players at
+// (PROTOCOL_ICARO revision 6, sv_antilag.ts): CL_SetProtocol sets it
+export let cl_moveviewtime = true;
+export function CL_SetMoveViewTime(value: boolean): void {
+  cl_moveviewtime = value;
+}
+
 /**
  * svc_moveack: the server names the newest move it read, as QW's netchan
  * acknowledges a sequence (QW/client/net_chan.c), so nothing is guessed.
@@ -724,6 +737,7 @@ export function CL_StoreCommand(
   senttime: number,
   netsequence: number = -1,
   impulse: number = 0,
+  viewtime: number = -1,
 ): number {
   const sequence = outgoing_sequence;
   const framenum = outgoing_sequence & UPDATE_MASK;
@@ -741,6 +755,7 @@ export function CL_StoreCommand(
   frame.netsequence = netsequence;
   frame.senttime = senttime;
   frame.receivedtime = -1; // we haven't gotten a reply yet (QW CL_SendCmd)
+  frame.viewtime = viewtime;
 
   outgoing_sequence++;
 

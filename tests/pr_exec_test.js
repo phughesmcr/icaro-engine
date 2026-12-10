@@ -1,7 +1,7 @@
 // pr_exec.ts: the QuakeC interpreter's opcodes and addresses.
 import { assert } from "./support/assert.js";
 import { PR_ExecuteProgram, PR_RunError } from "../src/core/progs/pr_exec.ts";
-import { server_context } from "../src/core/server_context.ts";
+import { server_context } from "../src/core/host/server_context.ts";
 import {
   PR_SetStatements,
   PR_SetStringsData,

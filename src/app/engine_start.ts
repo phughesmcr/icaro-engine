@@ -17,15 +17,15 @@ import {
   Host_Init,
   host_maxfps,
   Host_SetConfigDoneCallback,
-} from "../core/host.ts";
+} from "../core/host/host.ts";
 import { CL_Host_Register } from "../core/client/cl_host.ts";
-import { Host_SetGameSwitcher } from "../core/host_cmd.ts";
+import { Host_SetGameSwitcher } from "../core/host/host_cmd.ts";
 import {
   URLCfg_GameSwitchSearch,
   URLCfg_LobbyPrompt,
 } from "../platform/browser/url_config.ts";
-import { game_client_state } from "../core/game_client.ts";
-import type { ClientPic } from "../core/game_module.ts";
+import { game_client_state } from "../core/game/game_client.ts";
+import type { ClientPic } from "../core/game/game_module.ts";
 import { contentGame } from "./client_games.ts";
 import { HostGuard_Create } from "./host_guard.ts";
 import {
@@ -42,18 +42,18 @@ import {
   COM_SetLooseFileBasePaths,
 } from "../core/pak/pak.ts";
 import { Pak_DropPrefetched } from "../platform/pak_prefetch.ts";
-import { SCR_ModalMessage, SCR_SetA11yHook } from "../core/client/gl_screen.ts";
+import { SCR_ModalMessage, SCR_SetA11yHook } from "../core/draw/gl_screen.ts";
 import { CL_SetPrintHook } from "../core/client/cl_parse.ts";
 import { key_state } from "../core/keys/key_state.ts";
 import { key_menu } from "../core/keys/keys.ts";
-import { SIGNONS } from "../core/client_host.ts";
+import { SIGNONS } from "../core/host/client_host.ts";
 import {
   STAT_HEALTH,
   STAT_MONSTERS,
   STAT_SECRETS,
   STAT_TOTALMONSTERS,
   STAT_TOTALSECRETS,
-} from "../core/engine_defs.ts";
+} from "../core/common/engine_defs.ts";
 import {
   A11y_CenterPrint,
   A11y_Frame,
@@ -87,7 +87,7 @@ import {
 import {
   Draw_CachePicFromPNG,
   Draw_GetOverlayCanvas,
-} from "../core/client/gl_draw.ts";
+} from "../core/draw/gl_draw.ts";
 import "../platform/browser/gl_contextloss.ts";
 import { isXRActive, XR_Init } from "../platform/browser/webxr.ts";
 import {
@@ -97,7 +97,7 @@ import {
   IN_Shutdown,
   IN_UpdateTouch,
 } from "../platform/browser/in_web.ts";
-import { RTCLobby_ServerShutdown } from "../platform/browser/net_rtclobby.ts";
+import { RTCLobby_ServerShutdown } from "../platform/browser/net/net_rtclobby.ts";
 import {
   Autosave_Consume,
   Autosave_OfferDecision,
@@ -115,7 +115,7 @@ import {
   CDAudio_Shutdown,
   CDAudio_TrackURLs,
   CDAudio_Update,
-} from "../platform/browser/cd_audio.ts";
+} from "../platform/browser/audio/cd_audio.ts";
 import {
   Agent_Attach,
   Agent_Attack,

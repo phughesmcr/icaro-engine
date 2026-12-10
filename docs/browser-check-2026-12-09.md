@@ -103,7 +103,7 @@ With `resize_window`'s mobile preset (375 by 812, five touch points,
 A real click on the game view in the phone emulation didn't make anything
 fullscreen (`document.fullscreenElement` stayed null, nothing logged), though
 `document.fullscreenEnabled` was true. The request goes through
-`Touch_RequestFullscreen` (`src/platform/browser/touch.ts`) from
+`Touch_RequestFullscreen` (`src/platform/browser/touch/touch.ts`) from
 `in_web.ts`, only in game and only for a trusted gesture; the pane is an
 embedded view and probably refuses it. Not counted as a failure.
 

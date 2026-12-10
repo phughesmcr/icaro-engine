@@ -14,9 +14,9 @@
 
 import { assertEqual } from "./support/assert.js";
 import { TD_Mount } from "./support/test_data.js";
-import { server_context } from "../src/core/server_context.ts";
+import { server_context } from "../src/core/host/server_context.ts";
 import { qcvm } from "../src/core/progs/progs_state.ts";
-import { host_state } from "../src/core/host_state.ts";
+import { host_state } from "../src/core/host/host_state.ts";
 import {
   MSG_ANGLE_16,
   MSG_ANGLE_8,
@@ -136,9 +136,9 @@ const { CL_ParseServerMessage, CL_SetProtocol, cl_icaro } = await import(
   "../src/core/client/cl_parse.ts"
 );
 const pred = await import("../src/core/client/cl_pred.ts");
-const { LERP_FINISH } = await import("../src/core/render.ts");
+const { LERP_FINISH } = await import("../src/core/draw/render.ts");
 const { Fog_GetState, Fog_Update } = await import(
-  "../src/core/client/gl_fog.ts"
+  "../src/core/draw/gl_fog.ts"
 );
 const { Sky_GetSkyBox, Sky_LoadSkyBox } = await import(
   "../src/render/gl_sky.ts"
@@ -1861,10 +1861,15 @@ Deno.test("revision 3 reads svc_moveack; revisions 1 and 2 still parse", () => {
   // revision 5 sends move lengths; the server stream is revision 4's
   assertEqual(CL_SetProtocol(PROTOCOL_ICARO, 0, 5), true, "revision 5");
   assertEqual(pred.cl_movemsec, true, "move lengths at 5");
-  assertEqual(CL_SetProtocol(PROTOCOL_ICARO, 0, 6), false, "revision 6");
+  assertEqual(pred.cl_moveviewtime, false, "no view times at 5");
+  // revision 6 sends each move's view time (sv_antilag.ts)
+  assertEqual(CL_SetProtocol(PROTOCOL_ICARO, 0, 6), true, "revision 6");
+  assertEqual(pred.cl_moveviewtime, true, "view times at 6");
+  assertEqual(CL_SetProtocol(PROTOCOL_ICARO, 0, 7), false, "revision 7");
   CL_SetProtocol(PROTOCOL_VERSION, 0);
   assertEqual(pred.cl_moveacks, false, "no move sequences under 15");
   assertEqual(pred.cl_movemsec, false, "no move lengths under 15");
+  assertEqual(pred.cl_moveviewtime, false, "no view times under 15");
   CL_SetProtocol(PROTOCOL_ICARO, 0);
 });
 

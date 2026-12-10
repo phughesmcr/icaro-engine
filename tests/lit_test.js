@@ -30,7 +30,7 @@ const { TR_AsDedicated, TR_BindClient } = await import(
 );
 const { TL_PlaneData, TL_Texel } = await import("./support/lightmap_sample.js");
 TR_BindClient();
-const bspfile = await import("../src/core/bspfile.ts");
+const bspfile = await import("../src/core/model/bspfile.ts");
 
 // Mod_LoadLighting
 

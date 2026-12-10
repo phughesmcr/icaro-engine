@@ -4,7 +4,7 @@
 // host.c.
 
 import { assertEqual } from "./support/assert.js";
-import { server_context } from "../src/core/server_context.ts";
+import { server_context } from "../src/core/host/server_context.ts";
 import { qcvm } from "../src/core/progs/progs_state.ts";
 const common = await import("../src/core/common/common.ts");
 const { quakeContent } = await import("../src/games/quake/content.ts");
@@ -14,13 +14,13 @@ const cvar = await import("../src/core/console/cvar.ts");
 const progs = await import("../src/core/progs/progs.ts");
 const server = await import("../src/core/server/server.ts");
 const client = await import("../src/core/client/client.ts");
-const zone = await import("../src/core/zone.ts");
+const zone = await import("../src/core/common/zone.ts");
 await import("../src/core/client/view.ts");
 const sv_phys = await import("../src/core/server/sv_phys.ts");
 const types_mod = await import("../src/core/model/mod_types.ts");
 const shared_mod = await import("../src/core/model/mod_shared.ts");
-const host = await import("../src/core/host.ts");
-const host_cmd = await import("../src/core/host_cmd.ts");
+const host = await import("../src/core/host/host.ts");
+const host_cmd = await import("../src/core/host/host_cmd.ts");
 const { quakeGame } = await import("../src/games/quake/game.ts");
 
 // Collects Con_Printf output, formatted the way console.ts does

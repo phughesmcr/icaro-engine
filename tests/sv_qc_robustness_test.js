@@ -4,8 +4,8 @@
 // to Con_DPrintf, and SV_Move keeps C's by-value trace semantics.
 import { assert, assertEqual } from "./support/assert.js";
 import * as common from "../src/core/common/common.ts";
-import { server_context } from "../src/core/server_context.ts";
-import { CONTENTS_EMPTY } from "../src/core/bspfile.ts";
+import { server_context } from "../src/core/host/server_context.ts";
+import { CONTENTS_EMPTY } from "../src/core/model/bspfile.ts";
 import { PR_InitBuiltins } from "../src/core/server/pr_cmds.ts";
 import {
   ev_entity,
@@ -31,7 +31,7 @@ import {
   PR_SetStatements,
   PR_SetStringsData,
 } from "../src/core/progs/progs.ts";
-import { SOLID_BBOX } from "../src/core/engine_defs.ts";
+import { SOLID_BBOX } from "../src/core/common/engine_defs.ts";
 import { ss_active, sv, svs } from "../src/core/server/server.ts";
 import {
   MOVE_NORMAL,

@@ -17,7 +17,7 @@ import {
   CL_ShutdownCSProgs,
 } from "../src/core/client/cl_csqc.ts";
 import { cl, cls } from "../src/core/client/client.ts";
-import { ca_connected, SIGNONS } from "../src/core/client_host.ts";
+import { ca_connected, SIGNONS } from "../src/core/host/client_host.ts";
 import {
   Cbuf_Execute,
   Cmd_ExecuteString,
@@ -26,8 +26,8 @@ import {
 } from "../src/core/console/cmd.ts";
 import { Con_SetAgentHook } from "../src/core/console/console.ts";
 import { Cvar_FindVar, Cvar_Set } from "../src/core/console/cvar.ts";
-import { STAT_HEALTH } from "../src/core/engine_defs.ts";
-import { game_client_state } from "../src/core/game_client.ts";
+import { STAT_HEALTH } from "../src/core/common/engine_defs.ts";
+import { game_client_state } from "../src/core/game/game_client.ts";
 import {
   K_DOWNARROW,
   K_ENTER,
@@ -36,13 +36,13 @@ import {
   key_game,
   key_menu,
 } from "../src/core/keys/keys.ts";
-import { Host_WriteConfiguration } from "../src/core/host.ts";
+import { Host_WriteConfiguration } from "../src/core/host/host.ts";
 import { key_state } from "../src/core/keys/key_state.ts";
 import { OP_ADD_F, OP_DONE } from "../src/core/progs/pr_comp.ts";
 import { cl_qcvm } from "../src/core/progs/progs_state.ts";
 import { PROGHEADER_CRC } from "../src/core/server/progdefs.ts";
 import { sv, svs } from "../src/core/server/server.ts";
-import { input_port } from "../src/platform/input_port.ts";
+import { input_port } from "../src/platform/ports/input_port.ts";
 import {
   Agent_Attach,
   Agent_Detach,
@@ -55,8 +55,11 @@ import {
   Agent_Step,
 } from "../src/core/agent/agent.ts";
 import { default_cfg } from "../src/games/icaro/default_cfg.ts";
-import { M_AgentState, M_MenuRows } from "../src/games/shared/menu_dispatch.ts";
-import { menu_game } from "../src/games/shared/menu_game.ts";
+import {
+  M_AgentState,
+  M_MenuRows,
+} from "../src/games/shared/menu/menu_dispatch.ts";
+import { menu_game } from "../src/games/shared/menu/menu_game.ts";
 import {
   m_credits,
   m_gameoptions,
@@ -68,7 +71,7 @@ import {
   m_quit,
   m_save,
   menu_state,
-} from "../src/games/shared/menu_state.ts";
+} from "../src/games/shared/menu/menu_state.ts";
 import { qc_services } from "../src/games/shared/qc_services.ts";
 
 const printed = [];

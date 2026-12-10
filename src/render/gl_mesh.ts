@@ -23,7 +23,7 @@ import type {
   stvert_t,
 } from "../core/model/mod_types.ts";
 import { Con_DPrintf, Con_Printf } from "../core/common/common.ts";
-import { ENTSCALE_DECODE } from "../core/engine_defs.ts";
+import { ENTSCALE_DECODE } from "../core/common/engine_defs.ts";
 import {
   R_GetPlayerSkinTexture,
   R_RetranslatePlayerSkin,
@@ -43,7 +43,7 @@ import {
 } from "./gl_materials.ts";
 export { AliasMaterial };
 import { r_avertexnormals } from "./anorm_dots.ts";
-import { VectorCompare, VectorCopy } from "../core/mathlib.ts";
+import { VectorCompare, VectorCopy } from "../core/common/mathlib.ts";
 import {
   LERP_FINISH,
   LERP_MOVESTEP,
@@ -54,9 +54,9 @@ import {
   r_lerpmove,
   r_nolerp_list,
   r_refdef,
-} from "../core/render.ts";
+} from "../core/draw/render.ts";
 import { Mod_SetExtraFlags } from "../core/model/mod_alias.ts";
-import { r_bound } from "../core/r_bind.ts";
+import { r_bound } from "../core/draw/r_bind.ts";
 // ALIAS MODEL DISPLAY LIST GENERATION
 
 let paliashdr: RenderAliasHeader = new aliashdr_t(); // aliashdr_t *

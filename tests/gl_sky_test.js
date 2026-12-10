@@ -1,6 +1,6 @@
 // gl_sky.ts: sky textures, skyboxes and drawing the sky.
 import { assert, assertEqual } from "./support/assert.js";
-import { Image_LoadImage, Image_LoadTGA } from "../src/core/image.ts";
+import { Image_LoadImage, Image_LoadTGA } from "../src/core/draw/image.ts";
 import {
   cubemap_order,
   Sky_ClearAll,
@@ -27,14 +27,14 @@ const { cl } = await import("../src/core/client/client.ts");
 const { SURF_DRAWSKY, SURF_DRAWTILED, SURF_PLANEBACK } = await import(
   "../src/core/model/mod_types.ts"
 );
-const { r_refdef } = await import("../src/core/render.ts");
+const { r_refdef } = await import("../src/core/draw/render.ts");
 const { ENTSCALE_DEFAULT, ENTSCALE_ENCODE } = await import(
-  "../src/core/engine_defs.ts"
+  "../src/core/common/engine_defs.ts"
 );
 const { TR_BindClient } = await import("./support/render_bind.js");
 TR_BindClient();
 
-// Tests for src/core/image.ts (QuakeSpasm Image_LoadTGA) and
+// Tests for src/core/draw/image.ts (QuakeSpasm Image_LoadTGA) and
 // src/render/gl_sky.ts
 // (Ironwail skyboxes): targa decoding, the worldspawn "sky" key and loading
 // the six faces. Every image here is synthetic: commercial data must never be

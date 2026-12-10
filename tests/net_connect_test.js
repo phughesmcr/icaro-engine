@@ -3,7 +3,7 @@
 import { assert, assertEqual } from "./support/assert.js";
 
 const { ConnectTimeoutError, NetConnectAttempt } = await import(
-  "../src/platform/net_connect.ts"
+  "../src/platform/net/net_connect.ts"
 );
 
 function fakePipe() {

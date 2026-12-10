@@ -207,7 +207,7 @@ same npm package (`npm:three`), and zip.js comes from jsDelivr.
 - **libopenmpt 0.8.10, from chiptune3 0.8.10** (`libopenmpt.worklet.js`, an
   Emscripten build with the WebAssembly inlined). Plays tracker music (`.mod`,
   `.s3m`, `.xm`, `.it`, and the module in a `.umx`) through
-  [src/platform/browser/bgm_tracker.ts](src/platform/browser/bgm_tracker.ts); imported only when such a file is
+  [src/platform/browser/audio/bgm_tracker.ts](src/platform/browser/audio/bgm_tracker.ts); imported only when such a file is
   found. Icaro loads only this file, not chiptune3's player. Licences:
   libopenmpt is
   [BSD 3-clause](web/static/vendor/chiptune3-0.8.10/LICENSE-libopenmpt); chiptune3's

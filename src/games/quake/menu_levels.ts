@@ -9,8 +9,8 @@ import type {
   MenuEpisode,
   MenuLevel,
   RoomMenuGame,
-} from "../shared/menu_game.ts";
-import type { MapsMenuGame } from "../shared/menu_maps.ts";
+} from "../shared/menu/menu_game.ts";
+import type { MapsMenuGame } from "../shared/menu/menu_maps.ts";
 
 // Level data (menu.c levels[]): the shareware Episode 1, then registered
 const levels = [

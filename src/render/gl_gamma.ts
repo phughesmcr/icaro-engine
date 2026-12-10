@@ -37,7 +37,7 @@ import {
   R_PostprocessPresented,
   R_PostprocessSource,
 } from "./gl_postprocess.ts";
-import { r_bound } from "../core/r_bind.ts";
+import { r_bound } from "../core/draw/r_bind.ts";
 
 interface GammaPass {
   scene: THREE.Scene;

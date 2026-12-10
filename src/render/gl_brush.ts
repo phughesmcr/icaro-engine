@@ -27,9 +27,9 @@ import {
   GL_CreateWorldMaterial,
   type WorldNodeMaterial,
 } from "./gl_materials.ts";
-import { ENTSCALE_DECODE, MAX_DLIGHTS } from "../core/engine_defs.ts";
+import { ENTSCALE_DECODE, MAX_DLIGHTS } from "../core/common/engine_defs.ts";
 import { R_MarkLights } from "./gl_rlight.ts";
-import { r_refdef } from "../core/render.ts";
+import { r_refdef } from "../core/draw/render.ts";
 import { R_CullBox } from "./gl_frustum.ts";
 import {
   glpoly_t,
@@ -40,9 +40,9 @@ import {
   SURF_PLANEBACK,
   type texture_t,
 } from "../core/model/mod_types.ts";
-import { type Vec3Read, VectorMA } from "../core/mathlib.ts";
+import { type Vec3Read, VectorMA } from "../core/common/mathlib.ts";
 import { r_state } from "./r_state.ts";
-import { r_bound } from "../core/r_bind.ts";
+import { r_bound } from "../core/draw/r_bind.ts";
 import {
   r_clock,
   R_ReadFrameClock,

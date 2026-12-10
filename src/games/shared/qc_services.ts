@@ -9,7 +9,7 @@
 // is created every draw and sound member is a no-op, as a host with no screen
 // needs, and the lobby is null (menu_join.ts then says multiplayer is unavailable).
 
-import type { ClientServices } from "../../core/game_module.ts";
+import type { ClientServices } from "../../core/game/game_module.ts";
 
 function noop(): void {}
 function nopic(): null {

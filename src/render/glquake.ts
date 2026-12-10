@@ -10,17 +10,17 @@ import {
   GL_NEAREST,
   GL_NEAREST_MIPMAP_LINEAR,
   GL_NEAREST_MIPMAP_NEAREST,
-} from "../core/gl_texfilter.ts";
-import { gl_texfilter } from "../core/gl_texfilter_state.ts";
+  gl_texfilter,
+} from "../core/draw/gl_texfilter.ts";
 import type { CvarDesc } from "../platform/vid_state.ts";
-import type { entity_t } from "../core/engine_defs.ts";
+import type { entity_t } from "../core/common/engine_defs.ts";
 import type {
   aliashdr_t,
   glpoly_t,
   msurface_t,
   texture_t,
 } from "../core/model/mod_types.ts";
-import type { GpuTexture } from "../core/render_port.ts";
+import type { GpuTexture } from "../core/draw/render_port.ts";
 import type { AliasMaterial } from "./gl_materials.ts";
 import type { AliasPoseTemplate, MD5Model } from "./gl_md5.ts";
 import type { Node } from "three/webgpu";
@@ -33,7 +33,7 @@ import type { Node } from "three/webgpu";
 // entity_t read as the renderer's types wherever this module is in the
 // program, and nothing in core imports three or src/render/. Every field is
 // optional: a plain entity_t or Texture assigns to them.
-declare module "../core/render_port.ts" {
+declare module "../core/draw/render_port.ts" {
   /**
    * The three.js texture behind core's GpuTexture handle (gl_model_upload.ts,
    * gl_playerskin.ts). _cutout marks a fence texture gl_world_meshes.ts alpha-tests,
@@ -170,7 +170,7 @@ export type RenderEntity = entity_t;
 // GL DEFINITIONS AND STATE
 
 // glpoly_t and lightmap sizes, defined in core with the types that use them
-export { MAXLIGHTMAPS } from "../core/bspfile.ts";
+export { MAXLIGHTMAPS } from "../core/model/bspfile.ts";
 export { VERTEXSIZE } from "../core/model/mod_types.ts";
 
 /** glquake.h */
@@ -214,7 +214,7 @@ export const r_drawviewmodel: CvarDesc = {
 export const r_speeds: CvarDesc = { name: "r_speeds", string: "0", value: 0 };
 // r_waterwarp and cl_gun_fovscale live in render.ts (three-free), so SCR_Init
 // can register them on a host with no renderer.
-export { cl_gun_fovscale, r_waterwarp } from "../core/render.ts";
+export { cl_gun_fovscale, r_waterwarp } from "../core/draw/render.ts";
 export const r_fullbright: CvarDesc = {
   name: "r_fullbright",
   string: "0",
@@ -372,7 +372,7 @@ export {
   GL_NEAREST,
   GL_NEAREST_MIPMAP_LINEAR,
   GL_NEAREST_MIPMAP_NEAREST,
-} from "../core/gl_texfilter.ts";
+} from "../core/draw/gl_texfilter.ts";
 
 // The GL filter enum as the matching Three.js filter constant. Only the
 // modes[] values reach here (Draw_TextureMode_f rejects any other name).

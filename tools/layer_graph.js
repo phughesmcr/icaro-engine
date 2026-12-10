@@ -578,7 +578,7 @@ export function check(result, baselineText) {
     problems.push(
       `New Quake name in the engine: ${q.file} names ${q.name}. Keep it in ` +
         "src/games/quake/ and have the game module supply it " +
-        "(src/core/game_module.ts); see docs/architecture-plan.md, Phase 10. " +
+        "(src/core/game/game_module.ts); see docs/architecture-plan.md, Phase 10. " +
         "If every game needs it, add it to ENGINE_NAMES in " +
         "tools/layer_graph.js with the reason. If it can't be avoided yet, " +
         `record it with \`${UPDATE_COMMAND}\` and say why in the PR.`,

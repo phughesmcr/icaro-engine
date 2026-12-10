@@ -24,7 +24,7 @@ import {
   svc_stufftext,
 } from "../src/games/shared/protocol.ts";
 import { client_t, sv, svs } from "../src/core/server/server.ts";
-import { r_bound } from "../src/core/r_bind.ts";
+import { r_bound } from "../src/core/draw/r_bind.ts";
 import { net_state } from "../src/core/net/net_state.ts";
 import { PR_AllocEdicts, pr_extfields } from "../src/core/progs/pr_edict.ts";
 import { sv_edgefriction, sv_maxvelocity } from "../src/core/server/sv_phys.ts";
@@ -45,8 +45,8 @@ import {
   SV_WriteMovevars,
   SV_WritePlayersToClient,
 } from "../src/core/server/sv_main.ts";
-import { server_context } from "../src/core/server_context.ts";
-import { host_state } from "../src/core/host_state.ts";
+import { server_context } from "../src/core/host/server_context.ts";
+import { host_state } from "../src/core/host/host_state.ts";
 import { qcvm } from "../src/core/progs/progs_state.ts";
 import {
   DATAGRAM_MTU,
@@ -54,13 +54,13 @@ import {
   MAX_DATAGRAM_ID,
 } from "../src/games/quake/quakedef.ts";
 import { qsocket_t } from "../src/core/net/net.ts";
-import { CONTENTS_EMPTY } from "../src/core/bspfile.ts";
+import { CONTENTS_EMPTY } from "../src/core/model/bspfile.ts";
 import {
   Host_ClearMemory,
   Host_Error,
   Host_Shutdown,
   Host_ShutdownServer,
-} from "../src/core/host.ts";
+} from "../src/core/host/host.ts";
 import { SV_RunClients } from "../src/core/server/sv_user.ts";
 import { SV_TestState } from "./support/sv_test_state.js";
 
@@ -757,7 +757,7 @@ Deno.test("SV_FatPVS is sized from the world model, not a fixed MAX_MAP_LEAFS", 
   });
 });
 
-// server_context (src/core/server_context.ts) carries the calls that go up
+// server_context (src/core/host/server_context.ts) carries the calls that go up
 // the server's import graph. Its owners fill it when they load; a slot left
 // at its default raises "not registered" the first time the server needs it
 // (a client dropping, a map change).

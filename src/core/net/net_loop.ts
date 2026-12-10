@@ -14,9 +14,9 @@ import type {
   NetReceived,
   NetSent,
   SizeBufLike,
-} from "../../platform/net_framing.ts";
+} from "../../platform/net/net_framing.ts";
 import { net_state } from "./net_state.ts";
-import { server_context } from "../server_context.ts";
+import { server_context } from "../host/server_context.ts";
 import { NET_NewQSocket } from "./net_qsocket.ts";
 
 let localconnectpending = false;

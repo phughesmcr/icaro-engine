@@ -15,7 +15,7 @@ import {
   SV_PushRotate,
   SV_WalkMove,
 } from "../src/core/server/sv_phys.ts";
-import { host_timing } from "../src/core/host_state.ts";
+import { host_timing } from "../src/core/host/host_state.ts";
 import { Cmd_ExecuteString, src_command } from "../src/core/console/cmd.ts";
 import {
   Cvar_FindVar,
@@ -30,7 +30,7 @@ import {
   SOLID_NOT,
   SOLID_SLIDEBOX,
   SOLID_TRIGGER,
-} from "../src/core/engine_defs.ts";
+} from "../src/core/common/engine_defs.ts";
 import {
   client_t,
   FL_ONGROUND,
@@ -47,14 +47,14 @@ import {
 } from "../src/core/server/server.ts";
 import { SV_TestState } from "./support/sv_test_state.js";
 import { qcvm } from "../src/core/progs/progs_state.ts";
-import { server_context } from "../src/core/server_context.ts";
+import { server_context } from "../src/core/host/server_context.ts";
 import { sizebuf_t } from "../src/core/common/common.ts";
 import {
   SV_CheckMovevars,
   SV_UpdateToReliableMessages,
 } from "../src/core/server/sv_main.ts";
 import { svc_stufftext } from "../src/games/shared/protocol.ts";
-import { CONTENTS_EMPTY, CONTENTS_WATER } from "../src/core/bspfile.ts";
+import { CONTENTS_EMPTY, CONTENTS_WATER } from "../src/core/model/bspfile.ts";
 import { quakeGame } from "../src/games/quake/game.ts";
 import { SV_ClearWorld, SV_LinkEdict } from "../src/core/server/world.ts";
 

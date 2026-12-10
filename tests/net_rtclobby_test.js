@@ -1,5 +1,5 @@
 import { assert, assertEqual } from "./support/assert.js";
-import { key_state } from "../src/core/keys/key_state.ts"; // Lobby signaller tests (src/platform/browser/net_rtclobby.ts): this tab hosts a room and joins
+import { key_state } from "../src/core/keys/key_state.ts"; // Lobby signaller tests (src/platform/browser/net/net_rtclobby.ts): this tab hosts a room and joins
 // it, through the real lobby (lobby/lobby_rtc.ts) behind in-memory
 // WebSockets (tests/support/fake_websocket.js) and the WebRTC driver over in-memory
 // peer connections (tests/support/fake_webrtc.js).
@@ -7,7 +7,7 @@ import { key_state } from "../src/core/keys/key_state.ts"; // Lobby signaller te
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/render/gl_rsurf.ts");
 
-const rtc = await import("../src/platform/browser/net_webrtc.ts");
+const rtc = await import("../src/platform/browser/net/net_webrtc.ts");
 const netMain = await import("../src/core/net/net_main.ts");
 const { NET_RegisterBrowserTransports } = await import(
   "../src/app/net_browser.ts"
@@ -28,7 +28,7 @@ const {
   RTCLobby_GetStateForTest,
   RTCLobby_SetTurnstileTokenSource,
   RTCLOBBY_ROOM_CODE,
-} = await import("../src/platform/browser/net_rtclobby.ts");
+} = await import("../src/platform/browser/net/net_rtclobby.ts");
 const { RtcLobby } = await import("../lobby/lobby_rtc.ts");
 const { Lobby_DecodeFrame, Lobby_EncodeFrame } = await import(
   "../lobby/lobby_protocol.ts"

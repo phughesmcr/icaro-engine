@@ -15,7 +15,7 @@ import {
 } from "../src/core/progs/progs.ts";
 import { sv, svs } from "../src/core/server/server.ts";
 import { qcvm } from "../src/core/progs/progs_state.ts";
-import { server_context } from "../src/core/server_context.ts";
+import { server_context } from "../src/core/host/server_context.ts";
 
 const dprinted = [];
 common.Con_SetPrintFunctions(

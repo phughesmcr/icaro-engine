@@ -23,8 +23,9 @@ import { cl, cls } from "../../src/core/client/client.ts";
 import {
   CL_CalcPing,
   CL_GetPredictedPlayer,
+  cl_simorg,
 } from "../../src/core/client/cl_pred.ts";
-import { ca_connected } from "../../src/core/client_host.ts";
+import { ca_connected } from "../../src/core/host/client_host.ts";
 import { net_counts } from "../../src/core/net/net.ts";
 import { NET_SendUnreliableMessage } from "../../src/core/net/net_main.ts";
 import {
@@ -32,13 +33,13 @@ import {
   sizebuf_t,
   SZ_Alloc,
 } from "../../src/core/common/common.ts";
-import { clc_move } from "../../src/core/protocol_defs.ts";
+import { clc_move } from "../../src/core/common/protocol_defs.ts";
 import { NET_DiagGet } from "../../src/core/net/net_diag.ts";
 import {
   MAX_SCOREBOARD,
   STAT_ACTIVEWEAPON,
   STAT_HEALTH,
-} from "../../src/core/engine_defs.ts";
+} from "../../src/core/common/engine_defs.ts";
 import {
   drawn_steps,
   type netplay_drawn_t,
@@ -95,6 +96,8 @@ export interface netplay_client_config_t {
   ticrate: number;
   /** Frames a second the client runs once signed on; 0 for the default 72 */
   fps: number;
+  /** The player slot it faces in the window, where it is drawn; -1 for none */
+  aim: number;
   seconds: number;
   settle: number;
 }
@@ -253,19 +256,34 @@ function lossCounts() {
 }
 
 /**
+ * Turns the view to face player slot `target` where the last frame drew it,
+ * from the predicted eye (QuakeC's FireBullets shoots from about 16 units up)
+ */
+function face(target: number): void {
+  const other = CL_GetPredictedPlayer(target);
+  if (other === null || target + 1 === cl.viewentity) return;
+  const dx = other.origin[0] - cl_simorg[0];
+  const dy = other.origin[1] - cl_simorg[1];
+  const dz = other.origin[2] - (cl_simorg[2] + 16);
+  cl.viewangles[1] = Math.atan2(dy, dx) * 180 / Math.PI;
+  cl.viewangles[0] = -Math.atan2(dz, Math.hypot(dx, dy)) * 180 / Math.PI;
+}
+
+/**
  * One message of `count` empty clc_moves (cl_input.ts CL_SendMove's revision
- * 5 layout: the ping time, a count of 1, then a move of sequence 0 and no
- * length or movement), for a client that floods the server, or null for none
+ * 6 layout: the ping time, a count of 1, then a move of sequence 0 and no
+ * length, movement or view time), for a client that floods the server, or
+ * null for none
  */
 function flood_message(count: number): sizebuf_t | null {
   if (count === 0) return null;
   const buf = new sizebuf_t();
-  SZ_Alloc(buf, count * 26);
+  SZ_Alloc(buf, count * 30);
   for (let i = 0; i < count; i++) {
     MSG_WriteByte(buf, clc_move);
     for (let j = 0; j < 4; j++) MSG_WriteByte(buf, 0); // ping time
     MSG_WriteByte(buf, 1); // one move
-    for (let j = 0; j < 20; j++) MSG_WriteByte(buf, 0);
+    for (let j = 0; j < 24; j++) MSG_WriteByte(buf, 0);
   }
   return buf;
 }
@@ -359,6 +377,7 @@ async function measure(
   const flood = flood_message(config.flood);
   await play(config.moves, config.seconds, (time) => {
     if (flood !== null) NET_SendUnreliableMessage(cls.netcon, flood);
+    if (config.aim >= 0) face(config.aim);
     sample(time);
     // what the last frame parsed (each() runs before the frame)
     const parsedNow = net_counts.unreliableMessagesReceived;

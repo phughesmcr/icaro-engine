@@ -5,11 +5,13 @@ import { assertEqual } from "./support/assert.js";
 import { addFakePack, makeWav, withSound } from "./support/fake_audio.js";
 const cmd = await import("../src/core/console/cmd.ts");
 const cvar = await import("../src/core/console/cvar.ts");
-import { sound_state } from "../src/core/client/sound_state.ts";
-const sound = await import("../src/core/client/sound.ts");
-const { AMBIENT_WATER, NUM_AMBIENTS } = await import("../src/core/bspfile.ts");
-const snd_dma = await import("../src/core/client/snd_dma.ts");
-const snd_mem = await import("../src/core/client/snd_mem.ts");
+import { sound_state } from "../src/core/sound/snd_dma.ts";
+const sound = await import("../src/core/sound/sound.ts");
+const { AMBIENT_WATER, NUM_AMBIENTS } = await import(
+  "../src/core/model/bspfile.ts"
+);
+const snd_dma = await import("../src/core/sound/snd_dma.ts");
+const snd_mem = await import("../src/core/sound/snd_mem.ts");
 const { cl } = await import("../src/core/client/client.ts");
 
 cmd.Cbuf_Init();

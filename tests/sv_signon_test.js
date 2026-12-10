@@ -38,9 +38,9 @@ import {
   OFS_PARM3,
 } from "../src/core/progs/pr_comp.ts";
 import { PR_SetStringsData } from "../src/core/progs/progs.ts";
-import { host_state } from "../src/core/host_state.ts";
+import { host_state } from "../src/core/host/host_state.ts";
 import { qcvm } from "../src/core/progs/progs_state.ts";
-import { server_context } from "../src/core/server_context.ts";
+import { server_context } from "../src/core/host/server_context.ts";
 import { quakeGame } from "../src/games/quake/game.ts";
 
 function makeBuffer(size) {

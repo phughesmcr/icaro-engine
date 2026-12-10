@@ -9,8 +9,8 @@
  */
 
 import { Sys_ConPrintf, Sys_Error } from "../../platform/sys.ts";
-import type { SizeBufLike } from "../../platform/net_framing.ts";
-import { HostError } from "../host_error.ts";
+import type { SizeBufLike } from "../../platform/net/net_framing.ts";
+import { HostError } from "../host/host_error.ts";
 
 export type { SizeBufLike };
 

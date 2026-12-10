@@ -30,14 +30,14 @@ import {
   VectorNormalize,
   VectorScale,
   VectorSubtract,
-} from "../mathlib.ts";
+} from "../common/mathlib.ts";
 import {
   ENTALPHA_ZERO,
   MAX_CL_STATS,
   MAX_LIGHTSTYLES,
   MAX_MODELS,
   MAX_SOUNDS,
-} from "../engine_defs.ts";
+} from "../common/engine_defs.ts";
 import {
   ev_entity,
   ev_ext_integer,
@@ -84,11 +84,11 @@ import {
   SV_LeafTree,
   SV_LinkEdict,
   SV_Move,
-  SV_MoveInto,
   SV_PointContents,
   trace_t,
 } from "./world.ts";
 import type { leaftree_t } from "./world.ts";
+import { SV_AntilagMoveInto, SV_AntilagOrigin } from "./sv_antilag.ts";
 import type { model_t } from "../model/mod_types.ts";
 import {
   SV_CheckBottom,
@@ -125,10 +125,10 @@ import {
   svc_spawnstatic,
   svc_spawnstaticsound,
   svc_stufftext,
-} from "../protocol_defs.ts";
+} from "../common/protocol_defs.ts";
 import { type builtin_t, PR_GlobalStruct, qcvm } from "../progs/progs_state.ts";
 import { PR_ParmKey } from "./progdefs.ts";
-import { server_context, SV_Server } from "../server_context.ts";
+import { server_context, SV_Server } from "../host/server_context.ts";
 import {
   PF_acos,
   PF_ArgC,
@@ -486,7 +486,9 @@ function PF_traceline(): void {
   if (traceline_trace === null) {
     traceline_trace = new trace_t();
   }
-  const trace = SV_MoveInto(
+  // Not in C: a player's shots find the others where its frame drew them
+  // (sv_antilag.ts)
+  const trace = SV_AntilagMoveInto(
     v1,
     vec3_origin,
     vec3_origin,
@@ -533,6 +535,8 @@ const aim_start = new Float32Array(3);
 const aim_dir = new Float32Array(3);
 const aim_end = new Float32Array(3);
 const aim_bestdir = new Float32Array(3);
+// PF_aim's traces: each is read before the next and no QuakeC runs between
+const aim_trace = new trace_t();
 
 // PF_checkclient's per-call leaf lookup, which Mod_PointInLeaf spends a lot of
 // time on over the node objects ( every monster that is looking for a target
@@ -1005,7 +1009,17 @@ function PF_aim(): void {
   const globals = PR_GlobalStruct();
   VectorCopy(globals.v_forward, dir);
   VectorMA(start, 2048, dir, end);
-  const tr = SV_Move(start, vec3_origin, vec3_origin, end, MOVE_NORMAL, ent);
+  // Not in C: a player's aim, like its traceline, finds the others where its
+  // frame drew them (sv_antilag.ts)
+  const tr = SV_AntilagMoveInto(
+    start,
+    vec3_origin,
+    vec3_origin,
+    end,
+    MOVE_NORMAL,
+    ent,
+    aim_trace,
+  );
   if (
     tr.ent && tr.ent.v.takedamage === DAMAGE_AIM &&
     (teamplayValue === 0 || ent.v.team <= 0 || ent.v.team !== tr.ent.v.team)
@@ -1032,8 +1046,9 @@ function PF_aim(): void {
       continue; // don't aim at teammate
     }
 
+    const origin = SV_AntilagOrigin(check, ent);
     for (let j = 0; j < 3; j++) {
-      end[j] = check.v.origin[j] + 0.5 * (check.v.mins[j] + check.v.maxs[j]);
+      end[j] = origin[j] + 0.5 * (check.v.mins[j] + check.v.maxs[j]);
     }
     VectorSubtract(end, start, dir);
     VectorNormalize(dir);
@@ -1041,7 +1056,15 @@ function PF_aim(): void {
     if (dist < bestdist) {
       continue; // too far to turn
     }
-    const tr2 = SV_Move(start, vec3_origin, vec3_origin, end, MOVE_NORMAL, ent);
+    const tr2 = SV_AntilagMoveInto(
+      start,
+      vec3_origin,
+      vec3_origin,
+      end,
+      MOVE_NORMAL,
+      ent,
+      aim_trace,
+    );
     if (tr2.ent === check) {
       // can shoot at this one
       bestdist = dist;
@@ -1051,7 +1074,7 @@ function PF_aim(): void {
 
   const ret = G_VECTOR(OFS_RETURN);
   if (bestent != null) {
-    VectorSubtract(bestent.v.origin, ent.v.origin, dir);
+    VectorSubtract(SV_AntilagOrigin(bestent, ent), ent.v.origin, dir);
     const dist = DotProduct(dir, globals.v_forward);
     VectorScale(globals.v_forward, dist, end);
     end[2] = dir[2];

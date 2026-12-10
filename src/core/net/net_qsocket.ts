@@ -6,7 +6,7 @@
 
 import { Sys_Error } from "../../platform/sys.ts";
 import { net_state } from "./net_state.ts";
-import { server_context } from "../server_context.ts";
+import { server_context } from "../host/server_context.ts";
 import { qsocket_t } from "./net.ts";
 
 /**

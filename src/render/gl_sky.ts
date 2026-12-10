@@ -24,7 +24,7 @@ import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "../core/console/cmd.ts";
 import {} from "../core/console/cvar.ts";
 import { COM_EnsureFile } from "../core/pak/pak.ts";
 import { URLCfg_AssetPathIsSafe } from "../platform/sys.ts";
-import { Image_LoadImage, type image_t } from "../core/image.ts";
+import { Image_LoadImage, type image_t } from "../core/draw/image.ts";
 
 const suf = ["rt", "bk", "lf", "ft", "up", "dn"];
 

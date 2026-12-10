@@ -11,9 +11,9 @@
 import * as THREE from "three";
 import { Sky_GetSkyBox } from "./gl_sky.ts";
 import { GL_SetWaterWarpTime } from "./gl_materials.ts";
-import { MAX_MODELS, MAX_VISEDICTS } from "../core/engine_defs.ts";
-import { R_StoreEfrags } from "../core/gl_refrag.ts";
-import { r_refdef } from "../core/render.ts";
+import { MAX_MODELS, MAX_VISEDICTS } from "../core/common/engine_defs.ts";
+import { R_StoreEfrags } from "../core/draw/gl_refrag.ts";
+import { r_refdef } from "../core/draw/render.ts";
 // gl_rmain.c globals from their owners, not gl_rmain.ts, which imports this
 // module: the cvars and glquake.h constants from glquake.ts, frustum culling
 // and modelorg from gl_frustum.ts
@@ -25,7 +25,7 @@ import {
   VERTEXSIZE,
 } from "./glquake.ts";
 import { modelorg, R_CullBox } from "./gl_frustum.ts";
-import { PLANE_X, PLANE_Y, PLANE_Z } from "../core/bspfile.ts";
+import { PLANE_X, PLANE_Y, PLANE_Z } from "../core/model/bspfile.ts";
 import {
   type mleaf_t,
   type mnode_t,
@@ -37,13 +37,17 @@ import {
   SURF_UNDERWATER,
   type texture_t,
 } from "../core/model/mod_types.ts";
-import { DotProduct, VectorCopy, VectorNormalize } from "../core/mathlib.ts";
+import {
+  DotProduct,
+  VectorCopy,
+  VectorNormalize,
+} from "../core/common/mathlib.ts";
 import { Mod_LeafPVS } from "../core/model/mod_shared.ts";
 import { GL_CheckAnisotropy } from "./gl_model_upload.ts";
 import { R_MirrorGate } from "./gl_rmirror.ts";
 import { isXRActive } from "../platform/vid_state.ts";
 import { r_state } from "./r_state.ts";
-import { r_bound } from "../core/r_bind.ts";
+import { r_bound } from "../core/draw/r_bind.ts";
 import {
   r_clock,
   R_ReadFrameClock,

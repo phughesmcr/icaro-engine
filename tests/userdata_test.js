@@ -21,7 +21,7 @@ import {
   CDAudio_SetStoredTracks,
   CDAudio_TrackURLs,
   MUSIC_HANDLERS,
-} from "../src/platform/browser/cd_audio.ts";
+} from "../src/platform/browser/audio/cd_audio.ts";
 import {
   UD_ClassifyPak,
   UD_DemoName,
@@ -38,9 +38,9 @@ import {
 import {
   Storage_GetStoreOpener,
   Storage_RegisterStoreOpener,
-} from "../src/platform/storage_port.ts";
+} from "../src/platform/ports/storage_port.ts";
 import { com_args_state } from "../src/core/common/com_args_state.ts";
-import { Products_Set } from "../src/platform/products_port.ts";
+import { Products_Set } from "../src/platform/ports/products_port.ts";
 import { quakeProducts } from "../src/games/quake/products.ts";
 
 Products_Set(quakeProducts);

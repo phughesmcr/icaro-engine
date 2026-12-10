@@ -2,7 +2,7 @@
 // the pages driven by keys and taps.
 
 import { assertEqual } from "./support/assert.js";
-import { menu_state } from "../src/games/shared/menu_state.ts";
+import { menu_state } from "../src/games/shared/menu/menu_state.ts";
 import { TC_RestoreState, TC_SetState } from "./support/client_bind.js";
 import {
   ADV_WHEN,
@@ -15,7 +15,7 @@ import {
   M_CvarItem_Snap,
   M_CvarItem_Step,
   M_CvarWhen_Applies,
-} from "../src/games/shared/menu_cvars.ts";
+} from "../src/games/shared/menu/menu_cvars.ts";
 
 const bob = {
   label: "View bob",
@@ -312,7 +312,7 @@ Deno.test("advanced menu: Options row, page list, slider taps, wrapping, scrolli
   const keys = await import("../src/core/keys/keys.ts");
   const menu = await import("../src/games/quake/menu.ts");
   const cvar = await import("../src/core/console/cvar.ts");
-  const draw = await import("../src/core/client/gl_draw.ts");
+  const draw = await import("../src/core/draw/gl_draw.ts");
 
   // A test page of throwaway cvars, long enough to scroll: a slider, a
   // choice, a toggle and 17 more toggles. One row's cvar is never

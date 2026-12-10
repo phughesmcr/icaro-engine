@@ -1,8 +1,8 @@
 // Origin: Icaro
 // The files of Icaro's base (docs/base-content.md) that the engine treats
-// specially (GameAssets and ClientAssets, src/core/game_module.ts).
+// specially (GameAssets and ClientAssets, src/core/game/game_module.ts).
 
-import type { ClientAssets, GameAssets } from "../../core/game_module.ts";
+import type { ClientAssets, GameAssets } from "../../core/game/game_module.ts";
 
 const PLAYER_MODEL = "progs/player.mdl";
 

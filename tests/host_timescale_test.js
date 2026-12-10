@@ -6,16 +6,16 @@ import {
   host_maxfps,
   HOST_NETINTERVAL,
   host_timescale,
-} from "../src/core/host.ts";
-import { host_timing } from "../src/core/host_state.ts";
-import { scr_state } from "../src/core/client/scr_state.ts";
+} from "../src/core/host/host.ts";
+import { host_timing } from "../src/core/host/host_state.ts";
+import { scr_state } from "../src/core/draw/scr_state.ts";
 import { TC_RestoreState, TC_SetState } from "./support/client_bind.js";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
 globalThis.window = { devicePixelRatio: 1 };
-const scr = await import("../src/core/client/gl_screen.ts");
-const host = await import("../src/core/host.ts");
+const scr = await import("../src/core/draw/gl_screen.ts");
+const host = await import("../src/core/host/host.ts");
 const { cl } = await import("../src/core/client/client.ts");
 const cmd = await import("../src/core/console/cmd.ts");
 const con = await import("../src/core/console/console.ts");

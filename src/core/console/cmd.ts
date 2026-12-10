@@ -9,8 +9,8 @@
  */
 
 import type { TrustFlags } from "../../platform/trust.ts";
-import { INPUT_RegisterPort } from "../../platform/input_port.ts";
-import { STORAGE_RegisterPort } from "../../platform/userdata_port.ts";
+import { INPUT_RegisterPort } from "../../platform/ports/input_port.ts";
+import { STORAGE_RegisterPort } from "../../platform/ports/userdata_port.ts";
 import {
   type cmd_function_t,
   type cmd_source_t,

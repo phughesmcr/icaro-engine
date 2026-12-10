@@ -8,7 +8,7 @@ import {
   HOSTGUARD_LOG_REPEAT_MS,
   HOSTGUARD_MAX_FAILURES,
 } from "../src/app/host_guard.ts";
-import { HostError } from "../src/core/host_error.ts";
+import { HostError } from "../src/core/host/host_error.ts";
 import { Sys_Error, Sys_IsFatalError } from "../src/platform/sys.ts";
 import {
   VID_StartFrameLoop,

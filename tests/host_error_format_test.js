@@ -10,9 +10,11 @@ const { CL_ParseServerMessage } = await import(
   "../src/core/client/cl_parse.ts"
 );
 const { Host_EndGame, Host_Error, Host_Frame, host_maxfps } = await import(
-  "../src/core/host.ts"
+  "../src/core/host/host.ts"
 );
-const { HostEndGame, HostError } = await import("../src/core/host_error.ts");
+const { HostEndGame, HostError } = await import(
+  "../src/core/host/host_error.ts"
+);
 const { Cbuf_AddText, Cbuf_Init, Cmd_AddCommand, Cmd_RemoveCommand } =
   await import("../src/core/console/cmd.ts");
 const { Sys_Error, Sys_IsFatalError, SysError } = await import(

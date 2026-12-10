@@ -1,6 +1,6 @@
 import { assert, assertEqual } from "./support/assert.js";
 import { freeSocketCount } from "./support/net_sockets.js";
-import { key_state } from "../src/core/keys/key_state.ts"; // WebSocket transport tests: the browser driver (src/platform/browser/net_websocket.ts) and
+import { key_state } from "../src/core/keys/key_state.ts"; // WebSocket transport tests: the browser driver (src/platform/browser/net/net_websocket.ts) and
 // the server driver (server/net_websocket_server.ts), connected through
 // in-memory WebSocket pairs (tests/support/fake_websocket.js).
 
@@ -8,7 +8,7 @@ import { key_state } from "../src/core/keys/key_state.ts"; // WebSocket transpor
 await import("../src/render/gl_rsurf.ts");
 
 const server = await import("../server/net_websocket_server.ts");
-const client = await import("../src/platform/browser/net_websocket.ts");
+const client = await import("../src/platform/browser/net/net_websocket.ts");
 const netMain = await import("../src/core/net/net_main.ts");
 const { watchConnectFailure } = await import("./support/net_failure.js");
 const { NET_RegisterBrowserTransports } = await import(
@@ -19,7 +19,7 @@ const net = await import("../src/core/net/net.ts");
 const { SV_ReadClientMessage } = await import(
   "../src/core/server/sv_user.ts"
 );
-const { host_state } = await import("../src/core/host_state.ts");
+const { host_state } = await import("../src/core/host/host_state.ts");
 const keys = await import("../src/core/keys/keys.ts");
 const { svc_disconnect, clc_disconnect, clc_move, clc_nop } = await import(
   "../src/games/shared/protocol.ts"
@@ -315,8 +315,8 @@ Deno.test("WS: a client reads every unreliable message in order and drops stale 
   }
 });
 
-// One clc_move as CL_SendMove writes it (revision 5): the ping time and one
-// move of no length, look angles or movement
+// One clc_move as CL_SendMove writes it (revision 6): the ping time and one
+// move of no length, look angles, movement or view time
 function move(sequence, buttons, impulse) {
   return message([
     clc_move,
@@ -330,6 +330,7 @@ function move(sequence, buttons, impulse) {
     ...new Array(16).fill(0), // length, angles, movement
     buttons,
     impulse,
+    ...new Uint8Array(new Float32Array([-1]).buffer), // no view time
   ]);
 }
 

@@ -17,8 +17,8 @@ import {
   STAT_AMMO,
   STAT_HEALTH,
   YAW,
-} from "../engine_defs.ts";
-import { game_client_state } from "../game_client.ts";
+} from "../common/engine_defs.ts";
+import { game_client_state } from "../game/game_client.ts";
 import {
   Cbuf_AddText,
   Cbuf_Execute,
@@ -41,8 +41,8 @@ import {
   NAV_LINK_SWIM,
   type NavEnt,
 } from "./nav.ts";
-import { host_timing } from "../host_state.ts";
-import type { Vec3Read } from "../mathlib.ts";
+import { host_timing } from "../host/host_state.ts";
+import type { Vec3Read } from "../common/mathlib.ts";
 import {
   AGENT_BUTTONS,
   AGENT_KEYS,

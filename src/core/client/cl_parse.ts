@@ -29,7 +29,7 @@ import {
   STAT_SHELLS,
   STAT_WEAPON,
   STAT_WEAPONFRAME,
-} from "../engine_defs.ts";
+} from "../common/engine_defs.ts";
 import {
   Con_DPrintf,
   Con_Printf,
@@ -227,7 +227,7 @@ import {
   U_ORIGIN3,
   U_SCALE,
   U_SKIN,
-} from "../protocol_defs.ts";
+} from "../common/protocol_defs.ts";
 import {
   cl,
   CL_EnsureEntities,
@@ -239,7 +239,7 @@ import {
   scoreboard_t,
   SIGNONS,
 } from "./client.ts";
-import { VectorCopy } from "../mathlib.ts";
+import { VectorCopy } from "../common/mathlib.ts";
 import {
   V_ParseDamage,
   V_StopPitchDrift,
@@ -259,6 +259,7 @@ import {
   CL_SetChokeCount,
   CL_SetMoveAcks,
   CL_SetMoveMsec,
+  CL_SetMoveViewTime,
   CL_SetPlayerInfo,
   CL_SetServerSequence,
   CL_SetServerState,
@@ -276,9 +277,9 @@ import {
   LERP_RESETMOVE,
   R_AddEfrags,
   R_RemoveEfrags,
-} from "../render.ts";
-import { R_ClearLeafEfrags } from "../gl_refrag.ts";
-import { Host_EndGame, Host_Error, sv } from "../host.ts";
+} from "../draw/render.ts";
+import { R_ClearLeafEfrags } from "../draw/gl_refrag.ts";
+import { Host_EndGame, Host_Error, sv } from "../host/host.ts";
 import { Q_FloatToInt } from "../progs/pr_sprintf.ts";
 import { NET_SendMessage } from "../net/net_main.ts";
 import {
@@ -291,26 +292,30 @@ import { Loop_IsClientSocket } from "../net/net_loop.ts";
 import { CL_DemoFetchFile, CL_GetMessage } from "./cl_demo.ts";
 import { cl_shownet } from "./cl_shared.ts";
 import { CLR_PrepareRejoin } from "./cl_reconnect.ts";
-import { game_client_state } from "../game_client.ts";
-import { Fog_FillFrame, Fog_NewMap, Fog_ParseServerMessage } from "./gl_fog.ts";
+import { game_client_state } from "../game/game_client.ts";
+import {
+  Fog_FillFrame,
+  Fog_NewMap,
+  Fog_ParseServerMessage,
+} from "../draw/gl_fog.ts";
 import {
   S_LocalSound,
   S_PrecacheSound,
   S_StartSound,
   S_StaticSound,
   S_StopSound,
-} from "./snd_dma.ts";
+} from "../sound/snd_dma.ts";
 import {
   CDAudio_Pause,
   CDAudio_Play,
   CDAudio_Resume,
-} from "../../platform/audio_port.ts";
+} from "../../platform/ports/audio_port.ts";
 import {
   Con_ClearLastCenterString,
   Con_LogCenterPrint,
   SCR_CenterPrint,
-} from "./gl_screen.ts";
-import { host_state, host_timing } from "../host_state.ts";
+} from "../draw/gl_screen.ts";
+import { host_state, host_timing } from "../host/host_state.ts";
 import { com_args_state } from "../common/com_args_state.ts";
 import { msg_state } from "../common/msg_state.ts";
 import { Perf_Mark, Perf_Measure } from "../../platform/perf_marks.ts";
@@ -2989,9 +2994,9 @@ function CL_FindReader(
       if (revision === 0) {
         return cl_reader_icaro_rev0;
       }
-      // demos use revisions 1 to 3: 4 only adds to them, and 5 changes
-      // only clc_move
-      return revision >= 1 && revision <= 5 ? cl_reader_icaro : null;
+      // demos use revisions 1 to 3: 4 only adds to them, and 5 and 6
+      // change only clc_move
+      return revision >= 1 && revision <= 6 ? cl_reader_icaro : null;
     default:
       return null;
   }
@@ -3048,6 +3053,7 @@ export function CL_SetProtocol(
   }
   CL_SetMoveAcks(protocol === PROTOCOL_ICARO && revision >= 3);
   CL_SetMoveMsec(protocol === PROTOCOL_ICARO && revision >= 5);
+  CL_SetMoveViewTime(protocol === PROTOCOL_ICARO && revision >= 6);
   reader.setmodes(flags);
   return true;
 }

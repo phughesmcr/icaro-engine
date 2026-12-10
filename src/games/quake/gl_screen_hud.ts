@@ -15,8 +15,8 @@ import {
   Draw_GetVirtualWidth,
   Draw_SetCanvasScale,
   Draw_TileClear,
-} from "../../core/client/gl_draw.ts";
-import { GAME_DEATHMATCH } from "../../core/protocol_defs.ts";
+} from "../../core/draw/gl_draw.ts";
+import { GAME_DEATHMATCH } from "../../core/common/protocol_defs.ts";
 import { Sbar_Draw } from "./sbar.ts";
 import {
   scr_hudstyle,

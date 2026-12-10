@@ -2,7 +2,7 @@
 // Icaro Engine: agent interface, attach, clock and actions
 
 import { ca_connected, cl, cls, SIGNONS } from "../client/client.ts";
-import { game_client_state } from "../game_client.ts";
+import { game_client_state } from "../game/game_client.ts";
 import {
   PITCH,
   STAT_HEALTH,
@@ -11,14 +11,14 @@ import {
   STAT_TOTALMONSTERS,
   STAT_TOTALSECRETS,
   YAW,
-} from "../engine_defs.ts";
+} from "../common/engine_defs.ts";
 import { Cmd_ExecuteString, src_command } from "../console/cmd.ts";
 import { Cvar_FindVar, type cvar_t } from "../console/cvar.ts";
-import { IN_SetAgentDriven } from "../../platform/input_port.ts";
-import { Host_Frame } from "../host.ts";
+import { IN_SetAgentDriven } from "../../platform/ports/input_port.ts";
+import { Host_Frame } from "../host/host.ts";
 import { Con_SetAgentHook } from "../console/console.ts";
-import { SCR_SetAgentHook } from "../client/gl_screen.ts";
-import { scr_state } from "../client/scr_state.ts";
+import { SCR_SetAgentHook } from "../draw/gl_screen.ts";
+import { scr_state } from "../draw/scr_state.ts";
 import { sv } from "../server/server.ts";
 import { CL_ClampPitch } from "../client/cl_input.ts";
 import {

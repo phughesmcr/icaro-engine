@@ -8,7 +8,7 @@
  */
 
 import { SZ_GetSpace } from "./sizebuf.ts";
-import type { SizeBufLike } from "../../platform/net_framing.ts";
+import type { SizeBufLike } from "../../platform/net/net_framing.ts";
 
 // Cached scratch buffers to avoid per-call allocations (Golden Rule #4)
 const floatWriteBuf = new ArrayBuffer(4);

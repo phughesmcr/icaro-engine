@@ -2,15 +2,15 @@
 // WinQuake/cd_win.c, and for music tracks inside paks, against QuakeSpasm
 // bgmusic.c BGM_PlayCDtrack and BGM_Play.
 import { assertEqual } from "./support/assert.js";
-import { sound_state } from "../src/core/client/sound_state.ts";
+import { sound_state } from "../src/core/sound/snd_dma.ts";
 
 const cmd = await import("../src/core/console/cmd.ts");
 const cvar = await import("../src/core/console/cvar.ts");
-const cd_audio = await import("../src/platform/browser/cd_audio.ts");
-const snd_dma = await import("../src/core/client/snd_dma.ts");
+const cd_audio = await import("../src/platform/browser/audio/cd_audio.ts");
+const snd_dma = await import("../src/core/sound/snd_dma.ts");
 const pak = await import("../src/core/pak/pak.ts");
 const { COM_LAZY_PAK_SIZE } = await import("../src/core/pak/pak_readers.ts");
-const sound = await import("../src/core/client/sound.ts");
+const sound = await import("../src/core/sound/sound.ts");
 cmd.Cbuf_Init();
 cmd.Cmd_Init();
 

@@ -2,7 +2,7 @@
 // Quake's product facts for the browser launcher, URL configuration and game
 // data import (data only: no functions, no mutable state, no runtime imports).
 
-import type { PlatformProducts } from "../../platform/products_port.ts";
+import type { PlatformProducts } from "../../platform/ports/products_port.ts";
 
 /** Frozen product facts for Quake, its mission packs, rerelease and LibreQuake. */
 export const quakeProducts: PlatformProducts = Object.freeze({

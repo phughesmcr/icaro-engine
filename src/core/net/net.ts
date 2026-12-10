@@ -1,9 +1,9 @@
 // Origin: WinQuake/net.h; WinQuake/net_main.c
 // quake's interface to the networking layer
 
-import { MAX_DATAGRAM } from "../engine_defs.ts";
+import { MAX_DATAGRAM } from "../common/engine_defs.ts";
 import { SZ_Clear, SZ_Write } from "../common/common.ts";
-import { server_context } from "../server_context.ts";
+import { server_context } from "../host/server_context.ts";
 import { cvar_t } from "../console/cvar.ts";
 import {
   NET_MAXMESSAGE,
@@ -27,7 +27,7 @@ import {
   WT_ParseHandshakeReply,
   WT_ParseHello,
   WT_PROTOCOL_VERSION,
-} from "../../platform/net_framing.ts";
+} from "../../platform/net/net_framing.ts";
 
 export {
   NET_MAXMESSAGE,

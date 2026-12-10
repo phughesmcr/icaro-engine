@@ -25,7 +25,7 @@ const { TC_BindClient, TC_InitClMain } = await import(
 await TC_InitClMain();
 const { SV_SendServerinfo } = await import("../src/core/server/sv_main.ts");
 const { client_t, sv, svs } = await import("../src/core/server/server.ts");
-const { server_context } = await import("../src/core/server_context.ts");
+const { server_context } = await import("../src/core/host/server_context.ts");
 const { quakeGame } = await import("../src/games/quake/game.ts");
 const { SZ_Alloc } = await import("../src/core/common/common.ts");
 const { COM_SetLooseFileBasePath } = await import("../src/core/pak/pak.ts");
@@ -245,7 +245,7 @@ Deno.test("the client reads SV_SendServerinfo's versioned hello", async () => {
       );
     }, () => {
       assertEqual(cl.protocol, PROTOCOL_ICARO, "protocol");
-      assertEqual(cl_icaro.revision, 5, "revision");
+      assertEqual(cl_icaro.revision, 6, "revision");
       assertEqual(cl_icaro.game, "quake", "game profile");
       assertEqual(cl_icaro.required.length, 0, "required words");
       assertEqual(cl_icaro.optional.length, 1, "optional words");
@@ -537,10 +537,10 @@ function expectServerinfoError(write, prefix, check = () => {}) {
 }
 
 Deno.test("the versioned hello refuses a revision or game profile it can't read", () => {
-  for (const revision of [0, 6, -1]) {
+  for (const revision of [0, 7, -1]) {
     expectServerinfoError(
       (m) => writeHello(m, revision, "quake", [], []),
-      "Server uses Icaro revision " + revision + ", not 5. Update the client.",
+      "Server uses Icaro revision " + revision + ", not 6. Update the client.",
     );
   }
   expectServerinfoError(
@@ -1043,7 +1043,7 @@ const {
   svc_packetentities,
   svc_serversequence,
   svc_updatename,
-} = await import("../src/core/protocol_defs.ts");
+} = await import("../src/core/common/protocol_defs.ts");
 
 /**
  * Parses one datagram of packet entities, empty or with only the removal of

@@ -5,7 +5,7 @@
 // parser. The 666/999 U_SCALE and B_SCALE reads are in protocol_icaro_test.js.
 
 import { assertEqual } from "./support/assert.js";
-import { server_context } from "../src/core/server_context.ts";
+import { server_context } from "../src/core/host/server_context.ts";
 import { qcvm } from "../src/core/progs/progs_state.ts";
 import { msg_state } from "../src/core/common/msg_state.ts";
 
@@ -34,7 +34,7 @@ const {
 } = await import("../src/games/shared/protocol.ts");
 const client = await import("../src/core/client/client.ts");
 const { cl, cls, cl_static_entities, SIGNONS } = client;
-const render = await import("../src/core/render.ts");
+const render = await import("../src/core/draw/render.ts");
 const { CL_EntityScale, CL_ParseServerMessage, CL_SetProtocol, cl_icaro } =
   await import("../src/core/client/cl_parse.ts");
 const { CL_GetEntityFrame, CL_ResetPrediction } = await import(

@@ -46,7 +46,7 @@ import {
   SOLID_BSP,
   SOLID_NOT,
   SOLID_SLIDEBOX,
-} from "../src/core/engine_defs.ts";
+} from "../src/core/common/engine_defs.ts";
 import { MOVETYPE_STEP, sv, svs } from "../src/core/server/server.ts";
 import {
   SV_ClientDatagramSize,
@@ -59,7 +59,7 @@ import {
   Loop_SendMessage,
   Loop_SendUnreliableMessage,
 } from "../src/core/net/net_loop.ts";
-import { server_context } from "../src/core/server_context.ts";
+import { server_context } from "../src/core/host/server_context.ts";
 import { quakeGame } from "../src/games/quake/game.ts";
 
 server_context.game = quakeGame; // names the player model

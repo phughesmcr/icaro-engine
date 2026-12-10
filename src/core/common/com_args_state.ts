@@ -13,7 +13,7 @@
  */
 
 import type { cvar_t } from "../console/cvar_registry.ts";
-import type { GameContent } from "../game_module.ts";
+import type { GameContent } from "../game/game_module.ts";
 
 /** Command-line and registration globals (WinQuake `common.c` / `common.h`). */
 export interface com_args_state_t {

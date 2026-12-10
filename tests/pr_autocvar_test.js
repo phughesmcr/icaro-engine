@@ -34,7 +34,7 @@ import {
   qcvm,
   sv_qcvm,
 } from "../src/core/progs/progs_state.ts";
-import { server_context } from "../src/core/server_context.ts";
+import { server_context } from "../src/core/host/server_context.ts";
 import {
   Cvar_FindVar,
   Cvar_RegisterVariable,
@@ -45,11 +45,11 @@ import {
 } from "../src/core/console/cvar.ts";
 import { cmd_state } from "../src/core/console/cmd_state.ts";
 import { pr_checkextension } from "../src/core/progs/pr_builtins.ts";
-import { host_state } from "../src/core/host_state.ts";
+import { host_state } from "../src/core/host/host_state.ts";
 import { msg_state } from "../src/core/common/msg_state.ts";
 import * as net from "../src/core/net/net.ts";
 import * as net_loop from "../src/core/net/net_loop.ts";
-import { clc_stringcmd } from "../src/core/protocol_defs.ts";
+import { clc_stringcmd } from "../src/core/common/protocol_defs.ts";
 import { SV_ReadClientMessage } from "../src/core/server/sv_user.ts";
 import { SV_TestState } from "./support/sv_test_state.js";
 import { ProgsWriter } from "./support/synthetic_progs.js";

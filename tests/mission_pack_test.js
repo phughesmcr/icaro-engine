@@ -16,7 +16,7 @@ const sbar_common = await import("../src/games/quake/sbar_common.ts");
 const { cl: client_cl } = await import("../src/core/client/client.ts");
 import { TC_BindClient, TC_Set } from "./support/client_bind.js";
 const menu = await import("../src/games/quake/menu.ts");
-const host = await import("../src/core/host.ts");
+const host = await import("../src/core/host/host.ts");
 const q = await import("../src/games/quake/quakedef.ts");
 
 Deno.test("the mission packs' arguments and directories are the content's", () => {

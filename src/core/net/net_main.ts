@@ -16,8 +16,8 @@ import {
   Q_atoi,
   SZ_Alloc,
 } from "../common/common.ts";
-import { NET_RegisterPort } from "../../platform/net_framing.ts";
-import { NetChannel_IsNewerSequence } from "../../platform/net_channel.ts";
+import { NET_RegisterPort } from "../../platform/net/net_framing.ts";
+import { NetChannel_IsNewerSequence } from "../../platform/net/net_channel.ts";
 import {
   Cbuf_AddText,
   Cmd_AddCommand,
@@ -39,7 +39,7 @@ import type {
   NetReceived,
   NetSent,
   SizeBufLike,
-} from "../../platform/net_framing.ts";
+} from "../../platform/net/net_framing.ts";
 import { NET_FreeQSocket, NET_NewQSocket } from "./net_qsocket.ts";
 import { net_state } from "./net_state.ts";
 import {
@@ -48,7 +48,7 @@ import {
   showdrop,
   showpackets,
 } from "./net_diag.ts";
-import { server_context } from "../server_context.ts";
+import { server_context } from "../host/server_context.ts";
 
 export { hostname, NET_FreeQSocket, NET_NewQSocket };
 import {
@@ -66,7 +66,7 @@ import {
   Loop_Shutdown,
 } from "./net_loop.ts";
 
-import { MAX_SCOREBOARD } from "../engine_defs.ts";
+import { MAX_SCOREBOARD } from "../common/engine_defs.ts";
 import { com_args_state } from "../common/com_args_state.ts";
 import { msg_state } from "../common/msg_state.ts";
 
@@ -1188,7 +1188,7 @@ export function NET_LobbyJoinURL(
   if (serverUrl === null) return null;
 
   // A room hosted in a browser: the WebRTC driver joins it through the
-  // lobby (src/platform/browser/net_rtclobby.ts)
+  // lobby (src/platform/browser/net/net_rtclobby.ts)
   if (
     _browser.rtc !== null &&
     _browser.rtc.roomCodePattern.test(String(roomId))
@@ -1227,7 +1227,7 @@ export function NET_RtcLobbyURL(): string | null {
 // NET_CanHostInBrowser / NET_HostRoom
 //
 // Web addition: host a room in this browser
-// (src/platform/browser/net_rtclobby.ts). The caller
+// (src/platform/browser/net/net_rtclobby.ts). The caller
 // starts the listen server; NET_HostRoom registers it with the lobby once its
 // map is up.
 export function NET_CanHostInBrowser(): boolean {

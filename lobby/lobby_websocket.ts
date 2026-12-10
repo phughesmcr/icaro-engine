@@ -425,7 +425,7 @@ export function proxyGameSocket(
       return;
     }
     // The first byte of a game message is its channel
-    // (src/platform/net_framing.ts)
+    // (src/platform/net/net_framing.ts)
     if (
       buffered >= WS_PROXY_UNRELIABLE_BUFFERED && data.byteLength > 0 &&
       new Uint8Array(data, 0, 1)[0] === WS_CHANNEL_UNRELIABLE
