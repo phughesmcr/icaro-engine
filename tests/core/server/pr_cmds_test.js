@@ -891,9 +891,9 @@ Deno.test("PF_sound raises Host_Error for a bad volume, attenuation or channel",
     };
     PR_SetStringsData(new TextEncoder().encode("\0misc/null.wav\0"));
     const cases = [
-      [0, 2, 1, "SV_StartSound: volume = 510"],
+      [0, -1, 1, "SV_StartSound: volume = -255"],
       [0, 1, 5, "SV_StartSound: attenuation = 5.000000"],
-      [8, 1, 1, "SV_StartSound: channel = 8"],
+      [256, 1, 1, "SV_StartSound: channel = 256"],
     ];
 
     for (const [channel, volume, attenuation, expected] of cases) {
