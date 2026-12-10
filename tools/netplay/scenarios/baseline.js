@@ -397,6 +397,9 @@ function summarize(records) {
     extStall: 100 * mean(drawn("extrapolated", "stalled")),
     lerpP95: drawn("interpolated", "p95"),
     lerpStall: 100 * mean(drawn("interpolated", "stalled")),
+    // older results have no per-frame ratio
+    extRatio95: drawn("extrapolated", "ratioP95").filter((v) => v != null),
+    extRatio5: drawn("extrapolated", "ratioP5").filter((v) => v != null),
     up: perRun((_, r) => mean(r.clients.map((c) => c.bytes.up / c.seconds))),
     down: perRun((_, r) =>
       mean(r.clients.map((c) => c.bytes.down / c.seconds))
@@ -511,6 +514,8 @@ async function report(path) {
       "today stalled %",
       "one behind p95 (clients)",
       "one behind stalled %",
+      "per frame p95 (clients)",
+      "per frame p5 (clients)",
     ],
     of("move", "tick").map((c) => [
       ...key(c),
@@ -522,6 +527,10 @@ async function report(path) {
       fix(c.extStall, 0),
       fix(mean(c.lerpP95)) + " (" + range(c.lerpP95) + ")",
       fix(c.lerpStall, 0),
+      c.extRatio95.length === 0 ? "" : fix(mean(c.extRatio95), 2) + " (" +
+        range(c.extRatio95, 2) + ")",
+      c.extRatio5.length === 0 ? "" : fix(mean(c.extRatio5), 2) + " (" +
+        range(c.extRatio5, 2) + ")",
     ]),
   );
 
