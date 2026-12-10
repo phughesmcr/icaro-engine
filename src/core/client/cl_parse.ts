@@ -259,6 +259,7 @@ import {
   CL_SetChokeCount,
   CL_SetMoveAcks,
   CL_SetMoveMsec,
+  CL_SetMoveViewTime,
   CL_SetPlayerInfo,
   CL_SetServerSequence,
   CL_SetServerState,
@@ -2989,9 +2990,9 @@ function CL_FindReader(
       if (revision === 0) {
         return cl_reader_icaro_rev0;
       }
-      // demos use revisions 1 to 3: 4 only adds to them, and 5 changes
-      // only clc_move
-      return revision >= 1 && revision <= 5 ? cl_reader_icaro : null;
+      // demos use revisions 1 to 3: 4 only adds to them, and 5 and 6
+      // change only clc_move
+      return revision >= 1 && revision <= 6 ? cl_reader_icaro : null;
     default:
       return null;
   }
@@ -3048,6 +3049,7 @@ export function CL_SetProtocol(
   }
   CL_SetMoveAcks(protocol === PROTOCOL_ICARO && revision >= 3);
   CL_SetMoveMsec(protocol === PROTOCOL_ICARO && revision >= 5);
+  CL_SetMoveViewTime(protocol === PROTOCOL_ICARO && revision >= 6);
   reader.setmodes(flags);
   return true;
 }

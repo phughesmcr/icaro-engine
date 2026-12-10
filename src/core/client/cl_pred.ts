@@ -265,6 +265,11 @@ export class frame_t {
   declare netsequence: number;
   declare senttime: number;
   declare receivedtime: number;
+  /**
+   * The server time the frame drew other players at (cl_lerp.ts
+   * CL_LerpTime), or -1: revision 6's clc_move sends it with the command
+   */
+  declare viewtime: number;
   declare playerstate: player_state_t;
 
   constructor() {
@@ -281,6 +286,7 @@ export class frame_t {
     this.netsequence = -1; // Transport-level packet sequence used to send this command
     this.senttime = 0; // Time command was sent
     this.receivedtime = -1; // time the ack for this command arrived, or -1 (QW frame_t)
+    this.viewtime = -1;
     this.playerstate = new player_state_t();
   }
 }
@@ -516,6 +522,13 @@ export function CL_SetMoveMsec(value: boolean): void {
   cl_movemsec = value;
 }
 
+// Whether each move carries the time its frame drew other players at
+// (PROTOCOL_ICARO revision 6, sv_antilag.ts): CL_SetProtocol sets it
+export let cl_moveviewtime = true;
+export function CL_SetMoveViewTime(value: boolean): void {
+  cl_moveviewtime = value;
+}
+
 /**
  * svc_moveack: the server names the newest move it read, as QW's netchan
  * acknowledges a sequence (QW/client/net_chan.c), so nothing is guessed.
@@ -724,6 +737,7 @@ export function CL_StoreCommand(
   senttime: number,
   netsequence: number = -1,
   impulse: number = 0,
+  viewtime: number = -1,
 ): number {
   const sequence = outgoing_sequence;
   const framenum = outgoing_sequence & UPDATE_MASK;
@@ -741,6 +755,7 @@ export function CL_StoreCommand(
   frame.netsequence = netsequence;
   frame.senttime = senttime;
   frame.receivedtime = -1; // we haven't gotten a reply yet (QW CL_SendCmd)
+  frame.viewtime = viewtime;
 
   outgoing_sequence++;
 
