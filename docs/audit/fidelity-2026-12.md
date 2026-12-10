@@ -772,7 +772,7 @@ server still hosts 16.
 
 Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 
-#### N15. Point particles and scripted effects **Partly fixed (#878, #884, #886, #887, #889, #892, #893, #909, #912)**: beams, decals and sky-surface rain are not drawn
+#### N15. Point particles and scripted effects **Partly fixed (#878, #884, #886, #887, #889, #892, #893, #909, #912, #916)**: decals and sky-surface rain are not drawn
 
 - **Area:** QuakeC, Client and Renderer. **Kind:** extension. Merges the
   QuakeC (`FTE_SV_POINTPARTICLES`, `DP_ENT_TRAILEFFECTNUM`) and renderer
@@ -825,6 +825,11 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
   `rampindexlist`) and `scaledelta`.
 - **Part 9 (#912):** `r_effect` and `r_trail` in a particle config give models
   effects, an emit that can replace the model among them.
+- **Part 10 (#916):** beams (`type beam`, effectinfo's `type`/`orientation
+  beam` and `r_part_beams`), for point effects and trails. As QSS draws them,
+  a textured one's s runs across the whole atlas and its colour isn't
+  multiplied by its alpha, so an effectinfo beam is no longer additive where
+  the atlas is opaque.
 
 #### N16. Rain and snow (`DP_TE_PARTICLERAIN`, `DP_TE_PARTICLESNOW`) **Fixed (#878, #892)**
 
