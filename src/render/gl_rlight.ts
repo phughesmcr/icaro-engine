@@ -4,6 +4,10 @@
 // interpolation and flat lightstyles.
 
 import * as THREE from "three";
+import {
+  type LightGrid,
+  sampleLightGrid,
+} from "../core/model/bsp_lightgrid.ts";
 import { SURF_DRAWTILED } from "../core/model/mod_types.ts";
 import {
   DotProduct,
@@ -21,6 +25,7 @@ import {
   d_lightstylevalue,
   gl_flashblend,
   MAXLIGHTMAPS,
+  mod_lightgrid,
   r_dynamic,
 } from "./glquake.ts";
 import type { CvarDesc } from "../platform/vid_state.ts";
@@ -230,13 +235,14 @@ export function R_DlightDistance(light: dlight_t): number {
 function R_RenderDlight(
   light: dlight_t,
   dlightIndex: number,
-): THREE.Sprite {
+): THREE.Sprite | null {
   const rad = light.radius * 0.35;
 
   VectorSubtract(light.origin, r_origin, _dlightV);
   if (Length(_dlightV) < rad) {
-    // view is inside the dlight - add screen blend
+    // view is inside the dlight - add screen blend, and no corona
     AddLightBlend(1, 0.5, 0, light.radius * 0.0003);
+    return null;
   }
 
   const corona = _getDlightCorona(dlightIndex);
@@ -296,7 +302,11 @@ export function R_RenderDlights(
       rendered++;
 
       const corona = R_RenderDlight(l, i);
-      if (scene != null && corona.parent == null) {
+      if (corona === null) {
+        if (pooled != null && pooled.parent != null) {
+          pooled.parent.remove(pooled);
+        }
+      } else if (scene != null && corona.parent == null) {
         scene.add(corona);
       }
     } else if (pooled != null && pooled.parent != null) {
@@ -367,8 +377,9 @@ export function R_MarkLights(
     const ix = light.origin[0] - normal[0] * dist;
     const iy = light.origin[1] - normal[1] * dist;
     const iz = light.origin[2] - normal[2] * dist;
-    const sv = info.vecs[0];
-    const tv = info.vecs[1];
+    const lmvecs = surf.lmvecs ?? info.vecs;
+    const sv = lmvecs[0];
+    const tv = lmvecs[1];
     // C's s and t are ints, so both assignments truncate (`| 0`)
     let l = ix * sv[0] + iy * sv[1] + iz * sv[2] + sv[3] -
       surf.texturemins[0];
@@ -381,6 +392,11 @@ export function R_MarkLights(
     if (t < 0) t = 0;
     else if (t > surf.extents[1]) t = surf.extents[1];
     t = (l - t) | 0;
+    // a DECOUPLED_LM face's texels are not world units
+    if (surf.lmvecs != null) {
+      s /= Math.hypot(sv[0], sv[1], sv[2]);
+      t /= Math.hypot(tv[0], tv[1], tv[2]);
+    }
     // compare to minimum light
     if (s * s + t * t + dist * dist >= maxdist) continue;
 
@@ -528,8 +544,9 @@ function RecursiveLightPoint(
 
     // r_light.c RecursiveLightPoint declares s, t, ds and dt as int, so the
     // assignment truncates toward zero (`| 0`), as Ironwail's (int) casts do.
-    const s = (DotProduct(mid, tex.vecs[0]) + tex.vecs[0][3]) | 0;
-    const t = (DotProduct(mid, tex.vecs[1]) + tex.vecs[1][3]) | 0;
+    const lmvecs = surf.lmvecs ?? tex.vecs;
+    const s = (DotProduct(mid, lmvecs[0]) + lmvecs[0][3]) | 0;
+    const t = (DotProduct(mid, lmvecs[1]) + lmvecs[1][3]) | 0;
 
     if (s < surf.texturemins[0] || t < surf.texturemins[1]) {
       continue;
@@ -564,8 +581,9 @@ function RecursiveLightPoint(
       return 0;
     }
 
-    const ds4 = ds >> 4;
-    const dt4 = dt >> 4;
+    const shift = surf.lmshift;
+    const ds4 = ds >> shift;
+    const dt4 = dt >> shift;
 
     const lightmap = surf.samples;
     r = 0;
@@ -573,7 +591,7 @@ function RecursiveLightPoint(
       // QuakeSpasm (lit support via lordhavoc): *3 for colour. id's
       // point sample, not QuakeSpasm's bilinear filter, as for mono.
       let lightmapOffset = (surf.sampleOffset || 0) +
-        (dt4 * ((surf.extents[0] >> 4) + 1) + ds4) * 3;
+        (dt4 * ((surf.extents[0] >> shift) + 1) + ds4) * 3;
       let g = 0;
       let b = 0;
 
@@ -586,8 +604,8 @@ function RecursiveLightPoint(
         r += lightmap[lightmapOffset] * scale;
         g += lightmap[lightmapOffset + 1] * scale;
         b += lightmap[lightmapOffset + 2] * scale;
-        lightmapOffset += ((surf.extents[0] >> 4) + 1) *
-          ((surf.extents[1] >> 4) + 1) * 3;
+        lightmapOffset += ((surf.extents[0] >> shift) + 1) *
+          ((surf.extents[1] >> shift) + 1) * 3;
       }
 
       r >>= 8;
@@ -600,7 +618,7 @@ function RecursiveLightPoint(
       return ((r + g + b) / 3) | 0;
     } else if (lightmap) {
       let lightmapOffset = (surf.sampleOffset || 0) +
-        dt4 * ((surf.extents[0] >> 4) + 1) + ds4;
+        dt4 * ((surf.extents[0] >> shift) + 1) + ds4;
 
       for (
         let maps = 0;
@@ -609,8 +627,8 @@ function RecursiveLightPoint(
       ) {
         const scale = d_lightstylevalue[surf.styles[maps]];
         r += lightmap[lightmapOffset] * scale;
-        lightmapOffset += ((surf.extents[0] >> 4) + 1) *
-          ((surf.extents[1] >> 4) + 1);
+        lightmapOffset += ((surf.extents[0] >> shift) + 1) *
+          ((surf.extents[1] >> shift) + 1);
       }
 
       r >>= 8;
@@ -640,6 +658,7 @@ export function R_LightPoint(
   p: Vec3Read,
   cl: { readonly worldmodel: model_t | null },
   ofs = 0,
+  needSpot = false,
 ): number {
   if (!cl.worldmodel || !cl.worldmodel.lightdata) {
     lightcolor[0] = lightcolor[1] = lightcolor[2] = 255;
@@ -652,6 +671,16 @@ export function R_LightPoint(
   start[0] = p[0];
   start[1] = p[1];
   start[2] = p[2] + ofs;
+
+  // QSS: a map's light grid replaces the floor trace. The trace still runs
+  // for a shadow, which is drawn at lightspot (QSS leaves that stale).
+  // (?? for a hand-built worldmodel without the field)
+  const grid = mod_lightgrid.value !== 0 ?
+    cl.worldmodel.lightgrid ?? null :
+    null;
+  if (grid !== null && needSpot === false) {
+    return R_LightGridPoint(grid, start);
+  }
 
   // Deliberate deviation (QuakeSpasm/Ironwail): trace 8192 units, not 2048
   const end = _lightPointEnd;
@@ -674,5 +703,11 @@ export function R_LightPoint(
     r = 0;
   }
 
-  return r;
+  return grid !== null ? R_LightGridPoint(grid, start) : r;
+}
+
+// Leaves the light grid's light at the point in lightcolor; returns its mean
+function R_LightGridPoint(grid: LightGrid, p: Float32Array): number {
+  sampleLightGrid(grid, p[0], p[1], p[2], d_lightstylevalue, lightcolor);
+  return ((lightcolor[0] + lightcolor[1] + lightcolor[2]) / 3) | 0;
 }

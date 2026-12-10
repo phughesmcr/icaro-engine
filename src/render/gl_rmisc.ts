@@ -27,6 +27,7 @@ import {
   gl_smoothmodels,
   gl_texsort,
   gl_ztrick,
+  mod_lightgrid,
   r_drawentities,
   r_drawviewmodel,
   r_dynamic,
@@ -193,6 +194,7 @@ export function R_Init(): { particleTexture: THREE.DataTexture } {
   Cvar_RegisterVariable(gl_affinemodels);
   Cvar_RegisterVariable(gl_polyblend);
   Cvar_RegisterVariable(gl_flashblend);
+  Cvar_RegisterVariable(mod_lightgrid);
   Cvar_RegisterVariable(gl_playermip);
   Cvar_RegisterVariable(gl_nocolors);
 

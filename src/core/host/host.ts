@@ -82,6 +82,7 @@ import {
 } from "../server/sv_main.ts";
 import { SV_RunClients } from "../server/sv_user.ts";
 import { SV_Physics } from "../server/sv_phys.ts";
+import { PR_CloseFiles } from "../server/pr_files.ts";
 import {
   client_t,
   coop,
@@ -119,6 +120,7 @@ import {
   sv_qcvm,
 } from "../progs/progs_state.ts";
 import { localClient } from "./local_client.ts";
+import { localServer, localServerLink } from "./local_server.ts";
 import { COM_MissionPacks } from "../common/com_args.ts";
 import { com_args_state } from "../common/com_args_state.ts";
 
@@ -543,11 +545,14 @@ export function Host_AddPageListeners(
  * passes: Icaro's addition to the C signature, where the game was linked in.
  * clhost is the engine client (ClientHost, client_host.ts, which
  * CL_Host_Register makes), or null for a host with no client.
+ * options.startupConfigs false skips quake.rc and the saved config: a server
+ * Worker takes the page's cvars instead (docs/design/server-worker.md).
  */
 export async function Host_Init(
   parms: quakeparms_t,
   game: GameModule,
   clhost: ClientHost | null = null,
+  options: { readonly startupConfigs?: boolean } = {},
 ): Promise<void> {
   host_state.host_parms = parms;
   server_context.game = game;
@@ -616,9 +621,10 @@ export async function Host_Init(
 
   // Web-only: exec reads synchronously, and loose files are fetched on
   // demand, so the game directories' loose *.cfg files load first (pak.ts)
-  await COM_PreloadLooseConfigs();
-
-  Host_QueueStartupConfigs();
+  if (options.startupConfigs !== false) {
+    await COM_PreloadLooseConfigs();
+    Host_QueueStartupConfigs();
+  }
 
   if (typeof window !== "undefined") {
     Host_AddPageListeners(window, document);
@@ -826,6 +832,47 @@ let host_speeds_time3 = 0;
 
 let autosave_offer_done = false;
 
+/** Web-only: this frame's server tick, or -1 when it had none */
+let host_workertick = -1;
+let host_workerticker: ((frametime: number) => void) | null = null;
+
+/**
+ * Web-only: on a page whose server runs in a Worker, ticker is called at the
+ * end of every frame that would have run Host_ServerFrame here, with that
+ * tick's frame time, so the Worker runs the ticks this host would have
+ * (docs/design/server-worker.md, Timing). null stops it.
+ */
+export function Host_SetWorkerTicker(
+  ticker: ((frametime: number) => void) | null,
+): void {
+  host_workerticker = ticker;
+}
+
+/**
+ * Web-only: a server Worker's frame, run for each tick its page posts: what
+ * _Host_Frame does with no client and the frame time decided by the page.
+ * Returns false when Host_Error or Host_EndGame ended it.
+ */
+export function Host_WorkerFrame(frametime: number): boolean {
+  try {
+    host_timing.realtime += frametime;
+    host_timing.host_frametime = frametime;
+    host_timing.host_netframetime = frametime;
+    Cbuf_Execute();
+    NET_Poll();
+    if (sv.active) Host_ServerFrame();
+    host_timing.host_time += frametime;
+    return true;
+  } catch (e) {
+    if (e instanceof HostError) {
+      Con_Printf("%s\n", e.message);
+      return false;
+    }
+    if (e instanceof HostEndGame) return false;
+    throw e;
+  }
+}
+
 /** Web-only: run once by the first frame that empties the command buffer */
 let host_configdone: (() => void) | null = null;
 
@@ -893,6 +940,7 @@ function _Host_Frame_Internal(time: number): void {
     if (!sv.active && clhost !== null) {
       clhost.sendCmd();
     }
+    if (!sv.active) host_workertick = host_timing.host_netframetime;
   } else {
     _Host_NetFrame();
   }
@@ -902,6 +950,14 @@ function _Host_Frame_Internal(time: number): void {
   // fetch results from server
   if (clhost !== null && clhost.cls.state === ca_connected) {
     clhost.readFromServer();
+  }
+
+  // Web-only: the tick this frame ran for a server Worker, after the reads,
+  // so what it says was read goes first (docs/design/server-worker.md)
+  if (host_workertick >= 0) {
+    const tick = host_workertick;
+    host_workertick = -1;
+    if (host_workerticker !== null) host_workerticker(tick);
   }
 
   // update video
@@ -1139,6 +1195,7 @@ export function _Host_NetFrame() {
   // the incoming messages have been read
   if (!sv.active) {
     _Host_SendCmd(lookframetime);
+    host_workertick = host_timing.host_netframetime;
   }
 }
 
@@ -1195,7 +1252,7 @@ export function Host_Error(error: string, ...args: unknown[]): never {
 
     Con_Printf("Host_Error: " + message + "\n");
 
-    if (sv.active) {
+    if (localServer().active) {
       Host_ShutdownServer(false);
     }
 
@@ -1229,7 +1286,7 @@ export function Host_EndGame(format: string, ...args: unknown[]): never {
 
   Con_DPrintf("Host_EndGame: %s\n", message);
 
-  if (sv.active) {
+  if (localServer().active) {
     Host_ShutdownServer(false);
   }
 
@@ -1262,15 +1319,34 @@ const _shutdownMsg = {
 
 // Web addition: set by Host_PageHide. A closing tab can't wait up to 3 s for
 // a backed-up connection to drain and 5 s more in NET_SendToAll, so it tries
-// each send once.
+// each send once. A server Worker always does: what the page has read only
+// arrives between its frames, so it can't wait inside one.
 let host_shutdown_nowait = false;
+let host_shutdown_alwaysnowait = false;
+
+/**
+ * Web-only: a server Worker's host never waits in Host_ShutdownServer
+ * (docs/design/server-worker.md).
+ */
+export function Host_SetShutdownNoWait(nowait: boolean): void {
+  host_shutdown_alwaysnowait = nowait;
+}
+
+function Host_ShutdownNoWait(): boolean {
+  return host_shutdown_nowait === true || host_shutdown_alwaysnowait === true;
+}
 
 export function Host_ShutdownServer(crash: boolean): void {
   if (sv.active === false) {
+    // Web-only: a page whose server runs in a Worker ends it there
+    const link = localServerLink();
+    if (link !== null && localServer().active === true) link.shutdown(crash);
     return;
   }
 
   sv.active = false;
+
+  PR_CloseFiles(); // QuakeC's open files, saved
 
   // stop all client sounds immediately
   const clhost = client_host_state.host;
@@ -1297,7 +1373,7 @@ export function Host_ShutdownServer(crash: boolean): void {
       }
     }
 
-    if ((Sys_FloatTime() - start) > (host_shutdown_nowait === true ? 0 : 3.0)) {
+    if ((Sys_FloatTime() - start) > (Host_ShutdownNoWait() ? 0 : 3.0)) {
       break;
     }
   } while (count > 0);
@@ -1305,7 +1381,7 @@ export function Host_ShutdownServer(crash: boolean): void {
   // make sure all the clients know we're disconnecting
   _shutdownMsg.cursize = 0;
   MSG_WriteByte(_shutdownMsg, svc_disconnect);
-  count = NET_SendToAll(_shutdownMsg, host_shutdown_nowait === true ? 0 : 5);
+  count = NET_SendToAll(_shutdownMsg, Host_ShutdownNoWait() ? 0 : 5);
   if (count > 0) {
     Con_Printf(
       "Host_ShutdownServer: NET_SendToAll failed for " + count + " clients\n",

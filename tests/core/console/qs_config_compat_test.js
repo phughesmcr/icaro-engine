@@ -352,3 +352,21 @@ Deno.test("r_particles: 0 hides particles, 2 draws squares, 1 id's dot", () => {
     );
   }
 });
+
+Deno.test("Ironwail's key names and QuakeSpasm's BACKQUOTE, TILDE and COMMAND bind", () => {
+  const pad = ["LTHUMB", "RTHUMB", "LSHOULDER", "RSHOULDER", "ABUTTON"]
+    .concat(["BBUTTON", "XBUTTON", "YBUTTON", "LTRIGGER", "RTRIGGER"]);
+  const extra = ["MISC1", "PADDLE1", "PADDLE2", "PADDLE3", "PADDLE4"]
+    .concat(["TOUCHPAD"]);
+  const names = ["COMMAND", "CAPSLOCK", "NUMLOCK", "SCROLLLOCK", ...extra]
+    .concat([...pad, ...extra].map((name) => name + "_ALT"));
+  const seen = new Set();
+  for (const name of names) {
+    const num = keyStringToKeynum(name);
+    assertEqual(num > 0 && num < 256 && !seen.has(num), true, name);
+    seen.add(num);
+    assertEqual(keyKeynumToString(num), name, name + " writes back");
+  }
+  assertEqual(keyStringToKeynum("backquote"), 96, "BACKQUOTE");
+  assertEqual(keyStringToKeynum("TILDE"), 126, "TILDE");
+});
