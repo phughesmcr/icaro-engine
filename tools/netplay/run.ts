@@ -44,6 +44,11 @@ export interface netplay_client_t {
    * (72 frames a second): a client that floods the room
    */
   flood?: number;
+  /**
+   * Frames a second once signed on, 1 to 72; default 72. Below the room's
+   * tick rate, a frame has more than one snapshot to read: a slow device
+   */
+  fps?: number;
 }
 
 /** A script's default export (or each entry of it, if it is a list) */
@@ -126,15 +131,16 @@ function checkScript(script: netplay_script_t) {
     const { lag = 0, jitter = 0, loss = 0, ...unknown } = client.profile ?? {};
     const keys = Object.keys(unknown);
     if (keys.length > 0) fail("unknown profile key " + keys[0]);
-    const { join = [], moves = [], probe, flood = 0 } = client;
+    const { join = [], moves = [], probe, flood = 0, fps = 0 } = client;
     if (!(Number.isInteger(flood) && flood >= 0 && flood <= 32)) {
       fail("flood must be 0 to 32");
     }
+    if (fps !== 0 && !(fps >= 1 && fps <= 72)) fail("fps is 1 to 72");
     if (probe !== undefined && !(probe.every > 0)) fail("bad probe");
     for (const move of [...join, ...moves]) {
       if (!(move.at >= 0) || typeof move.cmd !== "string") fail("bad move");
     }
-    return { profile: { lag, jitter, loss }, join, moves, probe, flood };
+    return { profile: { lag, jitter, loss }, join, moves, probe, flood, fps };
   });
   return {
     map,
@@ -282,6 +288,7 @@ async function runOnce(
         moves: client.moves,
         probe: client.probe,
         flood: client.flood,
+        fps: client.fps,
         ticrate: script.ticrate,
         seconds: script.seconds,
         settle: script.settle,

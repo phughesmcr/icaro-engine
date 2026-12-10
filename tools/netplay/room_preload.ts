@@ -35,6 +35,47 @@ export interface netplay_room_stats_t {
    * the JS heap plus ArrayBuffers and other off-heap allocations
    */
   peakIsolate: number;
+  /**
+   * Sounds and temp entities QuakeC wrote to sv.datagram in the window, which
+   * every client's datagram carries unless choked: its sound() calls, and its
+   * WriteByte(MSG_BROADCAST, SVC_TEMPENTITY). The engine's own water splashes
+   * (sv_phys.ts) are not counted.
+   */
+  sounds: number;
+  tempents: number;
+}
+
+const SVC_TEMPENTITY = 23; // protocol_defs.ts svc_temp_entity
+
+/**
+ * Counts what the sound and WriteByte builtins add to sv.datagram, by
+ * wrapping them in the server VM's builtin table. The engine modules are
+ * imported once the room is running, so the preload doesn't evaluate them
+ * ahead of game_server.ts.
+ */
+async function countEvents(counts: { sounds: number; tempents: number }) {
+  const { sv } = await import("../../src/core/server/server.ts");
+  const { sv_qcvm } = await import("../../src/core/progs/progs_state.ts");
+  const table = sv_qcvm.pr_builtins;
+  for (let i = 0; i < table.length; i++) {
+    const builtin = table[i];
+    if (builtin?.name === "PF_sound") {
+      table[i] = () => {
+        const before = sv.datagram.cursize;
+        builtin();
+        if (sv.datagram.cursize > before) counts.sounds++;
+      };
+    } else if (builtin?.name === "PF_WriteByte") {
+      table[i] = () => {
+        const before = sv.datagram.cursize;
+        builtin();
+        const after = sv.datagram.cursize;
+        if (
+          after === before + 1 && sv.datagram.data[before] === SVC_TEMPENTITY
+        ) counts.tempents++;
+      };
+    }
+  }
 }
 
 /**
@@ -51,6 +92,8 @@ function install() {
   let peakIsolate = 0;
   let start = 0;
   let cpu = process.cpuUsage();
+  const events = { sounds: 0, tempents: 0 };
+  let counting: Promise<void> | null = null;
 
   const memory = () => {
     const m = Deno.memoryUsage();
@@ -58,8 +101,12 @@ function install() {
     peakIsolate = Math.max(peakIsolate, m.heapTotal + m.external);
     return m;
   };
-  const begin = () => {
+  const begin = async () => {
+    counting ??= countEvents(events);
+    await counting;
     durations.length = 0;
+    events.sounds = 0;
+    events.tempents = 0;
     start = performance.now();
     cpu = process.cpuUsage();
   };
@@ -82,6 +129,8 @@ function install() {
       memory: now,
       peakRss,
       peakIsolate,
+      sounds: events.sounds,
+      tempents: events.tempents,
     };
     const line = ROOM_PREFIX + JSON.stringify(stats) + "\n";
     Deno.stdout.writeSync(new TextEncoder().encode(line));

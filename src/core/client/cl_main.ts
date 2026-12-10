@@ -1,6 +1,14 @@
 // Origin: WinQuake/cl_main.c; QW/client/cl_ents.c; QuakeSpasm Quake/cl_main.c; Ironwail Quake/cl_main.c
 // client main loop
 
+import {
+  CL_LerpFrac,
+  CL_LerpFromSequence,
+  CL_LerpInit,
+  CL_LerpReset,
+  CL_LerpToSequence,
+  CL_LerpUpdate,
+} from "./cl_lerp.ts";
 import { SERVER_OK, URL_SAFE } from "../../platform/trust.ts";
 import { MAX_LIGHTSTYLES } from "../engine_defs.ts";
 import {
@@ -41,6 +49,7 @@ import { Cbuf_InsertText } from "../console/cmd.ts";
 import {
   clc_disconnect,
   clc_stringcmd,
+  type packet_entities_t,
   PROTOCOL_ICARO,
   PS_NOLERP,
   SV_RATE_DEFAULT,
@@ -89,7 +98,14 @@ import {
   SIGNONS,
   usercmd_t,
 } from "./client.ts";
-import { anglemod, AngleVectors, VectorCopy, VectorMA } from "../mathlib.ts";
+import {
+  anglemod,
+  AngleVectors,
+  type Vec3Read,
+  VectorCopy,
+  VectorMA,
+} from "../mathlib.ts";
+import type { entity_state_t } from "../engine_defs.ts";
 import {
   LERP_FINISH,
   LERP_MOVESTEP,
@@ -175,6 +191,7 @@ export function CL_ClearState(): void {
   CL_ResetPrediction();
   _peCurSeq = 0;
   _pePrevSeq = 0;
+  CL_LerpReset();
 
   // wipe the entire cl structure
   // In JS we reset the fields instead of memset
@@ -816,6 +833,31 @@ function CL_SetLerpFinish(ent: entity_t, num: number): void {
 let _peCurSeq = 0;
 let _pePrevSeq = 0;
 
+/** The entity numbered num in a packet (sorted by number), or null */
+function CL_FindPacketEntity(
+  pack: packet_entities_t,
+  num: number,
+): entity_state_t | null {
+  let lo = 0;
+  let hi = pack.num_entities - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const n = pack.entities[mid].number;
+    if (n === num) return pack.entities[mid];
+    if (n < num) lo = mid + 1;
+    else hi = mid - 1;
+  }
+  return null;
+}
+
+/** A snapshot's packet entities, if they are still the ones parsed for it */
+function CL_LerpPacket(seq: number): packet_entities_t | null {
+  if (seq < 0) return null;
+  const eframe = CL_GetEntityFrame(seq);
+  if (eframe.invalid || eframe.server_sequence !== seq) return null;
+  return eframe.packet_entities;
+}
+
 function CL_LinkPacketEntities(frac: number): void {
   const seq = CL_GetServerSequence();
   if (CL_GetValidSequence() === 0) {
@@ -837,12 +879,32 @@ function CL_LinkPacketEntities(frac: number): void {
     _peCurSeq = seq;
   }
 
+  // at cl_lerp.ts's render time, between the snapshots each side of it
+  const toPack = CL_LerpPacket(CL_LerpToSequence());
+  const fromPack = toPack === null ?
+    null :
+    CL_LerpPacket(CL_LerpFromSequence());
+  const lerpFrac = CL_LerpFrac();
+
   for (let pnum = 0; pnum < pack.num_entities; pnum++) {
     const s1 = pack.entities[pnum];
 
     // if set to invisible, skip
     if (s1.modelindex === 0) {
       continue;
+    }
+
+    // not yet there at the render time
+    let lerpTo: entity_state_t | null = null;
+    let lerpFrom: entity_state_t | null = null;
+    if (toPack !== null) {
+      lerpTo = CL_FindPacketEntity(toPack, s1.number);
+      if (lerpTo === null) {
+        continue;
+      }
+      lerpFrom = fromPack === null || fromPack === toPack ?
+        null :
+        CL_FindPacketEntity(fromPack, s1.number);
     }
 
     // spawn light flashes, even ones coming from invisible objects
@@ -989,6 +1051,25 @@ function CL_LinkPacketEntities(frac: number): void {
       ent.lerpflags &= ~LERP_MOVESTEP;
     }
 
+    // the two states lerped between: the render time's snapshots, or
+    // msg_origins (the last two linked) for CL_LerpPoint's frac
+    let fromOrigin: Vec3Read = ent.msg_origins[1];
+    let toOrigin: Vec3Read = ent.msg_origins[0];
+    let fromAngles: Vec3Read = ent.msg_angles[1];
+    let toAngles: Vec3Read = ent.msg_angles[0];
+    if (lerpTo !== null) {
+      toOrigin = lerpTo.origin;
+      toAngles = lerpTo.angles;
+      if (lerpFrom === null) {
+        fromOrigin = toOrigin;
+        fromAngles = toAngles;
+      } else {
+        fromOrigin = lerpFrom.origin;
+        fromAngles = lerpFrom.angles;
+      }
+      if ((s1.solid & PS_NOLERP) === 0) lerp = lerpFrac;
+    }
+
     // rotate binary objects locally
     if (model != null && (model.flags & 0x0008)) { // EF_ROTATE
       ent.angles[0] = 0;
@@ -998,13 +1079,13 @@ function CL_LinkPacketEntities(frac: number): void {
       // Interpolate angles with short-path wrapping
       const f = lerp;
       for (let i = 0; i < 3; i++) {
-        let d = ent.msg_angles[0][i] - ent.msg_angles[1][i];
+        let d = toAngles[i] - fromAngles[i];
         if (d > 180) {
           d -= 360;
         } else if (d < -180) {
           d += 360;
         }
-        ent.angles[i] = ent.msg_angles[1][i] + f * d;
+        ent.angles[i] = fromAngles[i] + f * d;
       }
     }
 
@@ -1012,7 +1093,7 @@ function CL_LinkPacketEntities(frac: number): void {
     {
       let f = lerp;
       for (let i = 0; i < 3; i++) {
-        _peDelta[i] = ent.msg_origins[0][i] - ent.msg_origins[1][i];
+        _peDelta[i] = toOrigin[i] - fromOrigin[i];
         if (_peDelta[i] > 100 || _peDelta[i] < -100) {
           f = 1; // assume a teleportation, not a motion
           ent.lerpflags |= LERP_RESETMOVE; //johnfitz -- don't lerp teleports
@@ -1020,7 +1101,7 @@ function CL_LinkPacketEntities(frac: number): void {
       }
 
       for (let i = 0; i < 3; i++) {
-        ent.origin[i] = ent.msg_origins[1][i] + f * _peDelta[i];
+        ent.origin[i] = fromOrigin[i] + f * _peDelta[i];
       }
     }
 
@@ -1291,6 +1372,15 @@ export function CL_RelinkEntities(): void {
   // by this port contain svc_packetentities/svc_playerinfo, so they use the
   // QW path during playback too (validsequence is reset by CL_ClearState).
   const usePacketEntities = CL_GetValidSequence() !== 0;
+
+  // Not in Ironwail: a remote PROTOCOL_ICARO server's players and packet
+  // entities are drawn at cl_lerp.ts's render time. CL_LerpPoint's frac
+  // still does for demos (the demo sets the pace), a listen host and
+  // cl_nolerp.
+  CL_LerpUpdate(
+    usePacketEntities && !cls.demoplayback && !cls.timedemo && !sv.active &&
+      cl_nolerp.value === 0,
+  );
 
   if (usePacketEntities) {
     // QW path: predict player positions and add them to visedicts.
@@ -1636,6 +1726,7 @@ export function CL_Init(): void {
   Cvar_RegisterVariable(cl_alwaysrun); // QuakeSpasm
   Cvar_RegisterVariable(cl_shownet);
   Cvar_RegisterVariable(cl_nolerp);
+  CL_LerpInit();
   Cvar_RegisterVariable(freelook); // Ironwail
   Cvar_RegisterVariable(lookspring);
   Cvar_RegisterVariable(lookstrafe);

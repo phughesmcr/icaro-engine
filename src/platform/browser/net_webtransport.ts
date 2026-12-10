@@ -34,6 +34,7 @@ import type { PendingPacket } from "../net_channel.ts";
 
 export { WT_GetTrustedCertHashes, WT_SetTrustedCertHashes };
 import {
+  MAX_QUEUED_UNRELIABLE_CLIENT,
   NetChannel_BuildHello,
   NetChannel_EnsureSequencer,
   NetChannel_FramePacket,
@@ -82,8 +83,8 @@ let WT_CLOSE_FLUSH_MS = 1000;
 
 // Inbound queue: the reliable reader pauses at this many queued messages (QUIC
 // flow control then throttles the server) and resumes below the lower mark.
-// Consecutive unreliable messages are coalesced, so a hidden tab cannot grow
-// the queue without bound.
+// At most MAX_QUEUED_UNRELIABLE_CLIENT unreliable messages are kept, the
+// newest, so a hidden tab cannot grow the queue without bound.
 const WT_MAX_PENDING_MESSAGES = 1024;
 const WT_RESUME_PENDING_MESSAGES = 512;
 
@@ -217,7 +218,12 @@ class WebTransportConnection {
     this.datagramReader = null;
     this.maxDatagramSize = 0;
 
-    this.sequencer = new NetChannel_Sequencer();
+    // Every server update is kept for CL_ReadFromServer, up to the newest
+    // MAX_QUEUED_UNRELIABLE_CLIENT, so none of their events is skipped
+    this.sequencer = new NetChannel_Sequencer({
+      maxUnreliableRun: 0,
+      maxQueuedUnreliable: MAX_QUEUED_UNRELIABLE_CLIENT,
+    });
     this.pendingMessages = this.sequencer.pendingMessages;
     this.connected = false;
     this.error = null;

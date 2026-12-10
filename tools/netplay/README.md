@@ -269,6 +269,7 @@ More that a script can ask for. All are off unless asked.
 | `ticrate`             | the room's `-ticrate`: seconds per server tick, 1/60 by default, as the room's own                                                                                                                                            |
 | `impair`              | where profiles are applied: `"cvars"` (default, as above) or `"socket"`                                                                                                                                                        |
 | client `probe`        | `{ every }`: sends an impulse or a jump every `every` seconds, which must exceed the round trip plus a server frame. For a player standing still, with no `moves`; needs an axe and a shotgun (LibreQuake, not Icaro's base) |
+| client `fps`          | frames a second once signed on, 1 to 72 (default 72): a device that draws slower than the room ticks. The process sleeps 1/`fps` s between frames, so it runs a little slower (28.4 frames a second at 30)                  |
 
 The two differ in where they act. `"cvars"` holds a move above the transport
 driver: the client records the sequence it goes with when it is sent, and holds
@@ -287,7 +288,10 @@ too high and too low respectively.
 Results also give `room` per run (`seconds`, `ticks`, `cpuMs`, `tickMeanMs`,
 `tickP95Ms`, `tickMaxMs`: the whole process's CPU time over the window, and the
 wall time inside each server tick; `room_preload.ts` also reports `tickP99Ms` and
-the room's memory, for `tools/room/room_bench.js`), and per client:
+the room's memory, for `tools/room/room_bench.js`; `sounds` and `tempents`: what
+QuakeC's `sound()` and `WriteByte(MSG_BROADCAST, SVC_TEMPENTITY)` put in
+`sv.datagram`, which every client's datagram carries unless `choked`; the
+engine's own water splashes aren't counted), and per client:
 
 | field    | what                                                                                                                                                  |
 | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -296,9 +300,14 @@ the room's memory, for `tools/room/room_bench.js`), and per client:
 | `replays` | every frame's value behind `replayCorrection` |
 | `ping`   | the client's own round trip estimate, ms (`CL_CalcPing`)                                                                                              |
 | `frames` | client frames in the window                                                                                                                           |
-| `drawn`  | units another moving player moved on screen per frame: `extrapolated` (as drawn, whatever `cl_predict_players` selects) and `interpolated` (worked out: one server frame behind), `metrics.ts` |
+| `parsed` | what the client parsed: `snapshots` (unreliable messages), `maxPerFrame` (the most in one frame), `sounds` and `tempents`. `snapshots.count` above is sampled once a frame, so it can't exceed `frames` |
+| `cpuMs`  | the client process's CPU time in the window, user plus system                                                                                         |
+| `drawn`  | units another moving player moved on screen per frame: `extrapolated` (as drawn, whatever `cl_predict_players` selects) and `interpolated` (worked out: one server frame behind), `metrics.ts`. Each also has `ratioP5` and `ratioP95`: each frame's step over that frame's ideal one (the player's speed times the frame's time), 1 for both when motion is even. The speed is the player's along the snapshots the client saw, at the server time it is drawn at (`drawnTime`, `CL_LerpTime` or `cl.time`); it is sampled once a frame, so below the tick rate it averages over the snapshots in between and a player changing speed fast spreads the ratios |
 | `inputs` | with a `probe`: `impulse`, `tap`, `hold` as `sent` and `arrived` (seen in the server's state), and `effects`, seconds to each, -1 if never             |
 
 `scenarios/baseline.js` is the Phase 9 baseline's matrix; its header says how to
 run it and print its tables. `scenarios/movers.js` measures prediction on a lift
 and at a pair of sliding doors; its header says how to run it.
+`scenarios/slow_client.js` runs a 72 and a 30 frames a second client, both
+shooting, against a 60 Hz room: compare each client's `parsed` with the room's
+`ticks`, `sounds` and `tempents`.

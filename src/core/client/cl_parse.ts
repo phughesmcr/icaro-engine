@@ -1,6 +1,7 @@
 // Origin: WinQuake/cl_parse.c; QW/client/cl_ents.c; QuakeSpasm Quake/cl_parse.c; Ironwail Quake/cl_parse.c
 // parse a message received from the server
 
+import { CL_LerpAddSnapshot } from "./cl_lerp.ts";
 import {
   ENTALPHA_DEFAULT,
   entity_state_t,
@@ -1097,6 +1098,9 @@ function CL_ParsePacketEntities(delta: boolean) {
   }
 
   newp.num_entities = newindex;
+  // sorted by number, as the delta above needs: CL_LinkPacketEntities looks
+  // them up in the snapshots each side of the render time
+  CL_LerpAddSnapshot(seq, cl.mtime[0]);
 }
 
 // QW's 9999 sentinel: past every entity number (PE_ENT_MASK is 32767)
@@ -2361,7 +2365,14 @@ function CL_Parse_svc_lightstyle(_cmd: number) {
   cl_lightstyle[i].length = cl_lightstyle[i].map.length;
 }
 
+/**
+ * Netcode metrics (Icaro, no reference): sounds and temp entities parsed, read
+ * by tools/netplay to compare with what the room sent.
+ */
+export const cl_event_counts = { sounds: 0, tempents: 0 };
+
 function CL_Parse_svc_sound(_cmd: number) {
+  cl_event_counts.sounds++;
   CL_ParseStartSoundPacket();
 }
 
@@ -2431,6 +2442,7 @@ function CL_Parse_svc_temp_entity(_cmd: number) {
   // cl_tent.c CL_ParseTEnt: the game's temp entities (protocol.tempEntities)
   const te = game_client_state.tempEntities;
   if (te === null) Host_Error("CL_ParseTEnt: no temp entities");
+  cl_event_counts.tempents++;
   te.parse();
 }
 

@@ -62,7 +62,13 @@ against 8.5, and a choked snapshot's sounds and temporary entities are lost to
 its client. A client keeps only the newest of the unreliable messages that
 arrive between its frames (`src/platform/net_channel.ts`), so one drawing
 below 60 fps also misses snapshots, and what they alone carried. QuakeC's `frametime` is the tick's (each
-move's while it runs). A browser-hosted (listen) server ticks with the host's
+move's while it runs). Moves arrive at the client's frame rate, not the
+tick's, so a tick runs zero, one or two of a 66 fps client's moves; other
+players are sent where each player's moves put it at the tick's time instead,
+its origin moved along its velocity by how far its newest move is from its
+usual lead and traced against the world (`sv_user.ts` `SV_PlayerTickOrigin`,
+as Quake III's `g_smoothClients` does; at most 50 ms), so the snapshots step
+evenly. A browser-hosted (listen) server ticks with the host's
 network tick, Ironwail's 72 Hz (`host.ts` `_Host_NetFrame`), and at 20 Hz while
 its tab is hidden.
 
@@ -85,14 +91,21 @@ runs past the acknowledged state by the time it holds beyond its move (a frame
 that read no move still moved the player). Each move carries a sequence that
 the server sends back (`svc_moveack`, revision 3); older streams use the
 transport ack plus a latency average. A correction decays in the drawn view
-(`cl_simsmooth`, about 100 ms; further than 64 units snaps). Other players are
-drawn one snapshot behind, between the last two (Ironwail `cl_main.c`
-`CL_LerpPoint`); with `cl_predict_players` 1 they are extrapolated half their
-age instead, as `QW/client/cl_ents.c` `CL_LinkPlayers` does
+(`cl_simsmooth`, about 100 ms; further than 64 units snaps). Other players and
+packet entities are drawn at one render time (`src/core/client/cl_lerp.ts`
+`CL_LerpTime`): on the server's clock (`svc_time`), `cl_interp_ratio` (1.5)
+mean snapshot intervals behind where the client estimates the server is, never
+past the newest snapshot, between the two snapshots that bracket it. The
+estimate averages each snapshot's time less its arrival, following early ones
+five times faster than late ones, so a late snapshot barely pulls it back; the render time slews at most 10 % off
+real time to follow it, and resets after a jump of 0.25 s. Lag compensation
+rewinds to this time. `cl_interp_ratio` 0, `cl_nolerp`, demos and a listen
+host keep NetQuake's `CL_LerpPoint` between the last two messages. With
+`cl_predict_players` 1 other players are extrapolated half their age instead, as `QW/client/cl_ents.c` `CL_LinkPlayers` does
 (`CL_SetUpPlayerPrediction`, `cl_pred.ts`). Weapons, projectiles and the view
 model aren't predicted, as in QW. Prediction is off on a listen host and for
 dead players. There is no error smoothing and no error counter. Debug cvars:
-`cl_nopred`, `pushlatency`, `cl_nolerp`.
+`cl_nopred`, `pushlatency`, `cl_nolerp`, `cl_interp_ratio`.
 
 **Servers and rooms.** `lobby/lobby_server.ts` (port 4433) spawns one Deno
 process per room (`room_process_manager.ts`, ports from 4434, `MAX_ROOMS` 10),
@@ -127,7 +140,7 @@ compare against lives.
 | gap | what                                                                                                                                                                                                                                                                                                                                                                                                                                 | reference                                                                                                                                                                        | Icaro                                                                                 |
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | G1  | **Input edges dropped.** The sequencer keeps only the newest of a run of unreliable packets, on the server's receive path too. The client sends about 3.6 moves per 20 Hz server tick and clears `in_impulse` and the button edges after each, so an impulse (weapon switch) or a short tap in any but the last move of a tick should be lost, even with no packet loss. NetQuake reads every datagram and keeps a non-zero impulse. **Confirmed** (9.5). **Fixed** (#615): a server no longer keeps only the newest move, and its read loop no longer stops at the first unreliable message. | `WinQuake/sv_user.c` `SV_ReadClientMessage`, `SV_ReadClientMove`; `QW/server/sv_user.c` `SV_ExecuteClientMessage` (three cmds a packet)                                          | `net_channel.ts:210,233`, `server/net_websocket_server.ts:562`, `cl_input.ts:571-584` |
-| G3  | **Remote players step.** Extrapolated by QW's formula (but 9.5 found `msgtime` is the arrival time, not QW's send time), but QW servers send 50 to 77 packets a second; Icaro's dedicated server sends 20, so every other player steps on each snapshot. Their `buttons` (jump) aren't sent. **Confirmed** (9.5); not extrapolated above a short round trip. | `QW/client/cl_ents.c` `CL_LinkPlayers`; Ironwail `cl_main.c` `CL_LerpPoint` (entity lerp between messages) **Fixed** (#620): drawn one snapshot behind by default. | `cl_pred.ts:619`, `cl_main.ts:1083`, `sv_main.ts:1923-1946`                           |
+| G3  | **Remote players step.** Extrapolated by QW's formula (but 9.5 found `msgtime` is the arrival time, not QW's send time), but QW servers send 50 to 77 packets a second; Icaro's dedicated server sends 20, so every other player steps on each snapshot. Their `buttons` (jump) aren't sent. **Confirmed** (9.5); not extrapolated above a short round trip. | `QW/client/cl_ents.c` `CL_LinkPlayers`; Ironwail `cl_main.c` `CL_LerpPoint` (entity lerp between messages) **Fixed** (#620): drawn one snapshot behind by default. **Fixed** (#793) against a 60 Hz room: other players are sent at the tick's time (`SV_PlayerTickOrigin`) and drawn at one render time (`cl_lerp.ts`). | `cl_pred.ts:619`, `cl_main.ts:1083`, `sv_main.ts:1923-1946`                           |
 | G2  | **Server and client step differently.** The server moves the player by one 50 ms dt (with `setInterval` jitter); the client replays 13.9 ms moves. Friction and gravity depend on dt, so a residual remains after every ack, and a listen host ticks at 72 Hz. QW runs each cmd with its msec on both sides. **Confirmed** (9.5). | `QW/server/sv_user.c` `SV_RunCmd`; `QW/client/cl_pred.c` `CL_PredictUsercmd` **Fixed** (#622): the client replays in server frames against a slow server (`cl_pred.ts` `CL_PredictMove`). **Fixed** at the source (#788, revision 5): the server runs each move for its own msec (`sv_user.ts` `SV_RunCmd`), and the client replays move by move. | `game_server.ts:629,752`, `cl_input.ts:598`, `cl_pred.ts:1167`                        |
 | G4  | **Inferred acks, no smoothing.** With no move sequence, the replay start is guessed from the transport ack and a latency average, the likeliest source of mispredictions under jitter. A correction snaps the view (`view.ts:499`); id's QW doesn't smooth either. **Symptom confirmed** (9.5); cause not isolated, snap unmeasured. | `QW/client/net_chan.c` (explicit sequences) **Fixed** (#623) for the drawn view: exact acks, and a correction decays instead of snapping. The error per acknowledged move at 72 Hz with jitter stays open: likely the server runs one frame a tick however many moves it read, and the client can't tell which frame read a move. | `cl_pred.ts:451,492`, `src/core/client/view.ts:499`                                   |
 | G5  | **No diagnostics.** No netgraph, loss or choke display, `showpackets` or `showdrop`; `net_stats` shows only message totals. **Confirmed** by reading (9.5). **Partly closed** (#616), for the client's inbound direction: a client that reads more slowly than the server sends still counts coalesced snapshots as lost (31 % at 15 fps against a 20 Hz room with no network loss); there is no choke display (there is no rate limit). | `QW/client/cl_parse.c` (packet loss), `QW/client/r_misc.c` and `gl_ngraph.c` `R_NetGraph`, `QW/client/net_chan.c` `showpackets`, `showdrop`; `WinQuake/net_dgrm.c` `NET_Stats_f` | `sbar.ts:1742`, `host_cmd.ts:1546`                                  |
