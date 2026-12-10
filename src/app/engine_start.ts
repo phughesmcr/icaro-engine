@@ -162,7 +162,7 @@ declare global {
     /** The agent API (Agent_API) */
     icaro: ReturnType<typeof Agent_API>;
     // Set for debugging from the browser's console (Engine_Start)
-    cbufAddText: typeof cbufAddText;
+    Cbuf_AddText: typeof cbufAddText;
     cls: typeof cls;
     cl: typeof cl;
     sv: typeof sv;
@@ -605,7 +605,7 @@ export async function Engine_Start(
   }
 
   // Expose for debugging
-  window.cbufAddText = cbufAddText;
+  window.Cbuf_AddText = cbufAddText;
   window.cls = cls;
   window.cl = cl;
   window.sv = sv;

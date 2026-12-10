@@ -61,7 +61,7 @@ const FILE_STATE = {
 const stateTest = (name, fn) => TC_StateTest(name, FILE_STATE, fn);
 const cl = client_cl;
 
-// Bars and centring use min( 40, conLineWidth ); the test console is 38 wide
+// Bars and centring use min( 40, con_linewidth ); the test console is 38 wide
 const W = Math.min(40, conState.conLineWidth);
 const BAR = "\x1d" + "\x1e".repeat(W - 2) + "\x1f";
 

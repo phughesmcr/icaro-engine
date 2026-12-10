@@ -559,7 +559,7 @@ export class KeySystem {
         }
       }
 
-      return; // just catching keys for conNotifyBox
+      return; // just catching keys for Con_NotifyBox
     }
 
     // Update auto-repeat status.

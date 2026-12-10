@@ -961,7 +961,7 @@ export function SCR_SetUpToDrawConsole(): void {
   } else if (clearnotify++ < _vid.numpages) {
     // nothing
   } else {
-    // conNotifyLines = 0; -- handled via console module
+    // con_notifylines = 0; -- handled via console module
   }
 }
 

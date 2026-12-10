@@ -49,7 +49,7 @@ Origin headers. December 2026.
 | Folder | Quake pieces |
 | --- | --- |
 | `src/core/console/console.ts`, `console_host.ts`, `console_system.ts`, `con_buffer.ts`, `con_tab.ts`, `con_draw.ts`, `conState.ts`, `sprintf.ts` | conPrintf, Con_Draw, notify, tab completion, scrollback buffer, `ConsoleSystem` container, and `sprintf`. |
-| `src/core/console/cmd.ts`, `cmd_system.ts`, `cbuf.ts`, `cmd_args.ts`, `cmd_state.ts` | Cbuf_AddText, Cbuf_Execute, tokenized args, and Cmd_AddCommand. |
+| `src/core/console/cmd.ts`, `cmd_system.ts`, `cbuf.ts`, `cmd_args.ts`, `cmd_state.ts` | cbufAddText, cbufExecute, tokenized args, and cmdAddCommand. |
 | `src/core/console/cvar.ts`, `cvar_registry.ts`, `cvar_cmds.ts`, `cvarState.ts` | cvarRegisterVariable, cvarSet, cvarCommand, and cvar console commands. |
 | `src/core/draw/` | Console draw primitives (`Draw_Character`, `Draw_ConsoleBackground`). Console drawing orchestration lives in `src/core/console/con_draw.ts`. |
 

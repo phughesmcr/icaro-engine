@@ -20,7 +20,7 @@ export interface ConState {
   conLineWidth: number;
   /**
    * True when the console is forced full-screen because no entities are active.
-   * @see WinQuake/console.h con_forcedup
+   * @see WinQuake/console.c con_forcedup
    */
   conForcedUp: boolean;
   /**
