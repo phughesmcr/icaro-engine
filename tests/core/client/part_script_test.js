@@ -3,6 +3,7 @@ import {
   particles,
   PScript_AddEffectInfo,
   PScript_ClearParticles,
+  PScript_Emit,
   PScript_FindParticleType,
   PScript_ParseParticleEffectFile,
   PScript_RunEffect,
@@ -217,6 +218,31 @@ Deno.test("a loaded trail effect spaces its particles along the move", () => {
     assertEqual(particles.count, 4, "crossed the next 10");
     draw(to(31), to(31));
     assertEqual(particles.count, 4, "standing still");
+  } finally {
+    r_particledesc.string = saved;
+    PScript_ClearParticles();
+  }
+});
+
+Deno.test("an emitter's count is per second, however short the frames", () => {
+  const saved = r_particledesc.string;
+  try {
+    PScript_ClearParticles();
+    r_particledesc.string = "classic";
+    const org = new Float32Array(3);
+    const up = new Float32Array([0, 0, 1]);
+    const emit = (key, frametime) =>
+      PScript_Emit(null, "em_test", key, org, up, frametime, 1);
+    assert(!emit(1, 0.1), "no effect of the name");
+    PScript_ParseParticleEffectFile(
+      "test",
+      "r_part em_test\n{\n count 5\n die 5\n}\n",
+    );
+    particles.count = 0;
+    for (let i = 0; i < 20; i++) emit(1, 0.1);
+    assertEqual(particles.count, 10, "5 a second over 2 seconds");
+    emit(1, 0);
+    assertEqual(particles.count, 10, "paused");
   } finally {
     r_particledesc.string = saved;
     PScript_ClearParticles();

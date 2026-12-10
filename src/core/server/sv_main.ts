@@ -1,7 +1,11 @@
 // Origin: WinQuake/sv_main.c; QW/server/sv_ents.c; QW/server/sv_send.c; QW/client/net_chan.c; QuakeSpasm Quake/sv_main.c; Ironwail Quake/sv_main.c; Quakespasm-Spiked Quake/pr_cmds.c; Quakespasm-Spiked Quake/sv_main.c
 // server main program
 
-import { SV_SendParticlePrecaches } from "./pr_particles.ts";
+import {
+  SV_EmitEffect,
+  SV_SendParticlePrecaches,
+  SV_TrailEffect,
+} from "./pr_particles.ts";
 import { Sys_Error, Sys_Printf } from "../../platform/sys.ts";
 import type { SizeBufLike } from "../../platform/net/net_framing.ts";
 import { EF_BLUE, EF_MUZZLEFLASH, EF_RED } from "../model/mod_types.ts";
@@ -75,12 +79,15 @@ import {
   DEFAULT_VIEWHEIGHT,
   GAME_COOP,
   GAME_DEATHMATCH,
+  ICAP_OPT_ENTEFFECTS,
   ICAP_OPT_ENTSCALE,
   ICAP_OPT_LERPFINISH,
   ICARO_BASELINE_BITS,
+  ICARO_EXT_ENTEFFECTS,
   ICARO_EXT_ENTSCALE,
   ICARO_EXT_HEADER_BYTES,
   ICARO_EXT_LERPFINISH,
+  ICARO_EXT_STATICEFFECTS,
   ICARO_EXT_STATICSCALE,
   ICARO_HELLO_MARKER,
   ICARO_REVISION,
@@ -398,7 +405,8 @@ export function SV_SendServerinfo(client: client_t): void {
   MSG_WriteByte(client.message, 1);
   MSG_WriteLong(
     client.message,
-    ICAP_OPT_LERPFINISH | (SV_EntScaleInUse() ? ICAP_OPT_ENTSCALE : 0),
+    ICAP_OPT_LERPFINISH | ICAP_OPT_ENTEFFECTS |
+      (SV_EntScaleInUse() ? ICAP_OPT_ENTSCALE : 0),
   );
   MSG_WriteByte(client.message, svs.maxclients);
 
@@ -1574,6 +1582,7 @@ export function SV_WriteEntitiesToClient(
     }
 
     SV_AddLerpFinish(ent, e);
+    SV_AddEntEffects(ent, e);
   }
 
   // Entity scale (ICARO_EXT_ENTSCALE), before the packet entities so that
@@ -1584,6 +1593,9 @@ export function SV_WriteEntitiesToClient(
   // and the think intervals (ICARO_EXT_LERPFINISH), for the same reason
   if (sv_lerp_count > 0) {
     SV_WriteLerpFinish(msg);
+  }
+  if (sv_effect_count > 0) {
+    SV_WriteEntEffects(msg);
   }
 
   // encode the packet entities as a delta from the
@@ -1602,6 +1614,54 @@ let sv_scale_count = 0;
 const sv_lerp_nums = new Uint16Array(MAX_EDICTS);
 const sv_lerp_vals = new Uint8Array(MAX_EDICTS);
 let sv_lerp_count = 0;
+
+// The entities and players this datagram sends that have a particle effect,
+// each its number, trail and emit effect (SV_WriteEntEffects)
+const sv_effects = new Uint16Array(MAX_EDICTS * 3);
+let sv_effect_count = 0;
+
+function SV_AddEntEffects(ent: edict_t, num: number): void {
+  const trail = SV_TrailEffect(ent);
+  const emit = SV_EmitEffect(ent);
+  if (trail === 0 && emit === 0) return;
+  const i = 3 * sv_effect_count++;
+  sv_effects[i] = num;
+  sv_effects[i + 1] = trail;
+  sv_effects[i + 2] = emit;
+}
+
+/** Writes ICARO_EXT_ENTEFFECTS (protocol.ts), as SV_WriteLerpFinish does */
+function SV_WriteEntEffects(msg: SizeBufLike): void {
+  const room = msg.maxsize - msg.cursize - ICARO_EXT_HEADER_BYTES -
+    MIN_PACKETENTITIES_BYTES;
+  let count = sv_effect_count;
+  if (count * 6 > room) {
+    count = room > 0 ? (room / 6) | 0 : 0;
+  }
+  sv_effect_count = 0;
+  if (count === 0) {
+    return;
+  }
+  MSG_WriteByte(msg, svc_icaro_ext);
+  MSG_WriteShort(msg, ICARO_EXT_ENTEFFECTS);
+  MSG_WriteShort(msg, count * 6);
+  for (let i = 0; i < 3 * count; i++) {
+    MSG_WriteShort(msg, sv_effects[i]);
+  }
+}
+
+/** A static entity's emit effect, right after its svc_spawnstatic2 */
+export function SV_WriteStaticEffects(ent: edict_t): void {
+  const emit = SV_EmitEffect(ent);
+  if (emit === 0) {
+    return;
+  }
+  SV_ReserveSignonSpace(ICARO_EXT_HEADER_BYTES + 2);
+  MSG_WriteByte(sv.signon!, svc_icaro_ext);
+  MSG_WriteShort(sv.signon!, ICARO_EXT_STATICEFFECTS);
+  MSG_WriteShort(sv.signon!, 2);
+  MSG_WriteShort(sv.signon!, emit);
+}
 
 /**
  * QuakeSpasm sv_main.c SV_WriteEntitiesToClient: U_LERPFINISH's byte for an
@@ -2035,6 +2095,7 @@ export function SV_WritePlayersToClient(
 
   sv_scale_count = 0; // the scale list starts here (SV_WriteEntScale)
   sv_lerp_count = 0; // and the think interval list (SV_WriteLerpFinish)
+  sv_effect_count = 0;
 
   for (let j = 0; j < svs.maxclients; j++) {
     const cl = svs.clients[j] as client_lastcmd_t;
@@ -2090,6 +2151,7 @@ export function SV_WritePlayersToClient(
       }
     }
     SV_AddLerpFinish(ent, j + 1);
+    SV_AddEntEffects(ent, j + 1);
 
     let pflags = PF_MSEC | PF_COMMAND;
 

@@ -118,6 +118,7 @@ import {
   SV_ReserveSignonSpace,
   SV_StartParticle,
   SV_StartSound,
+  SV_WriteStaticEffects,
   SV_WriteStaticScale,
 } from "./sv_main.ts";
 import { Cbuf_AddText } from "../console/cmd.ts";
@@ -1385,6 +1386,7 @@ function PF_makestatic(): void {
   }
   MSG_WriteByte(signon, ent.alpha); //johnfitz -- alpha
   SV_WriteStaticScale(ent); // QuakeSpasm B_SCALE, as an Icaro extension
+  SV_WriteStaticEffects(ent);
 
   // throw the entity away now
   ED_Free(ent);

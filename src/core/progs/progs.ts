@@ -49,6 +49,13 @@ export class edict_t {
   /** johnfitz -- ENTALPHA_* byte, from the "alpha" key or field */
   declare alpha: number;
   /**
+   * A map's traileffect and emiteffect, when the progs declares no
+   * .traileffectnum or .emiteffectnum to hold them (QSS adds the fields)
+   * @see Quakespasm-Spiked Quake/pr_edict.c ED_ParseEdict
+   */
+  declare traileffectnum: number;
+  declare emiteffectnum: number;
+  /**
    * Ironwail progs.h: mod overrides waterlevel (sv_phys.ts
    * SV_Physics_Client). As in the C, ED_ClearEdict leaves it and
    * sendforcewater alone; each SV_SpawnServer makes new edicts.
@@ -87,6 +94,8 @@ export class edict_t {
     this.freetime = 0.0;
 
     this.alpha = 0; // Ironwail edict_t
+    this.traileffectnum = 0;
+    this.emiteffectnum = 0;
     this.forcewater = false; // Ironwail edict_t
     this.sendforcewater = false;
     this.sendinterval = false; // QuakeSpasm progs.h edict_t
