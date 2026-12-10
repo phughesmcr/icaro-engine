@@ -8,6 +8,15 @@ const common = await import("../../../../src/core/common/common.ts");
 const keys = await import("../../../../src/core/keys/keys.ts");
 import { menu_state } from "../../../../src/games/shared/menu/menu_state.ts";
 const menu = await import("../../../../src/games/quake/menu.ts");
+const menu_dispatch = await import(
+  "../../../../src/games/shared/menu/menu_dispatch.ts"
+);
+const menu_join = await import(
+  "../../../../src/games/shared/menu/menu_join.ts"
+);
+const menu_state_ns = await import(
+  "../../../../src/games/shared/menu/menu_state.ts"
+);
 const { cl_name } = await import("../../../../src/core/client/cl_main.ts");
 import { TC_BindClient, TC_StateTest } from "../../../support/client_bind.js";
 const sys = await import("../../../../src/platform/sys.ts");
@@ -102,7 +111,7 @@ function reset() {
 
 function drawMenu() {
   drawn = "";
-  menu.M_Draw();
+  menu_dispatch.M_Draw();
   return drawn;
 }
 
@@ -129,7 +138,7 @@ const joinGlobals = () => ({
 
 // Press Enter on the room list and return the room id that reached `connect`.
 function joinSelected() {
-  menu.M_Keydown(keys.K_ENTER);
+  menu_dispatch.M_Keydown(keys.K_ENTER);
   cmd.cbufExecute();
   if (executed.connect.length === 0) return null;
   const url = executed.connect[executed.connect.length - 1][0];
@@ -145,7 +154,7 @@ stateTest(
       try {
         reset();
         cmd.cmdExecuteString("menu_lanconfig");
-        menu.M_Keydown(32); // Space: refresh while the first fetch runs
+        menu_dispatch.M_Keydown(32); // Space: refresh while the first fetch runs
         assertEqual(queryCalls.length, 2, "two fetches");
 
         // The newer reply arrives first.
@@ -175,7 +184,7 @@ stateTest(
       try {
         reset();
         cmd.cmdExecuteString("menu_lanconfig");
-        menu.M_Keydown(32);
+        menu_dispatch.M_Keydown(32);
 
         queryCalls[0].d.reject(new Error("old failure"));
         await settle();
@@ -214,7 +223,7 @@ function tapRoom(i) {
   const h = draw.Draw_GetVirtualHeight();
   const x = 160 + (w - 320) / 2;
   const y = 58 + i * 12 + (h - 200) / 2;
-  menu.M_TouchInput(x, y, w, h, true);
+  menu_dispatch.M_TouchInput(x, y, w, h, true);
   cmd.cbufExecute();
 }
 
@@ -254,10 +263,10 @@ stateTest(
         cmd.cmdExecuteString("menu_lanconfig");
         queryCalls[0].d.resolve(rooms("A1", "A2", "A3"));
         await settle();
-        menu.M_Keydown(keys.K_DOWNARROW);
-        menu.M_Keydown(keys.K_DOWNARROW); // cursor on A3
+        menu_dispatch.M_Keydown(keys.K_DOWNARROW);
+        menu_dispatch.M_Keydown(keys.K_DOWNARROW); // cursor on A3
 
-        menu.M_Keydown(32);
+        menu_dispatch.M_Keydown(32);
         queryCalls[1].d.resolve(rooms("B1"));
         await settle();
         drawMenu();
@@ -321,18 +330,22 @@ stateTest(
         queryCalls[0].d.resolve(rooms("R1"));
         await settle();
         assertEqual(joinSelected(), "R1", "joined");
-        assertEqual(menu.mShouldReturnOnError(), true, "set on Join");
+        assertEqual(menu_join.mShouldReturnOnError(), true, "set on Join");
 
-        menu.M_ClearReturnOnError();
+        menu_join.M_ClearReturnOnError();
         assertEqual(
-          menu.mShouldReturnOnError(),
+          menu_join.mShouldReturnOnError(),
           false,
           "cleared once connected",
         );
 
         // A later failed console connect falls back to Multiplayer, not the room list.
-        menu.mConnectionError("Connection refused");
-        assertEqual(menu_state.m_state, menu.m_multiplayer, "multiplayer menu");
+        menu_join.mConnectionError("Connection refused");
+        assertEqual(
+          menu_state.m_state,
+          menu_state_ns.m_multiplayer,
+          "multiplayer menu",
+        );
       } finally {
         keyState.keyDest = keys.key_game;
       }
@@ -348,21 +361,25 @@ stateTest("Setup Accept sends name only when it changed", () => {
     reset();
     cl_name.string = "ranger";
     cmd.cmdExecuteString("menu_setup"); // cursor starts on Accept
-    menu.M_Keydown(keys.K_ENTER);
+    menu_dispatch.M_Keydown(keys.K_ENTER);
     cmd.cbufExecute();
     assertEqual(executed.name.length, 0, "unchanged name not sent");
     assertEqual(executed.color.length, 0, "unchanged colours not sent");
-    assertEqual(menu_state.m_state, menu.m_multiplayer, "back to multiplayer");
+    assertEqual(
+      menu_state.m_state,
+      menu_state_ns.m_multiplayer,
+      "back to multiplayer",
+    );
 
     cmd.cmdExecuteString("menu_setup");
-    menu.M_Keydown(keys.K_UPARROW);
-    menu.M_Keydown(keys.K_UPARROW);
-    menu.M_Keydown(keys.K_UPARROW); // name field
-    menu.M_Keydown("s".charCodeAt(0));
-    menu.M_Keydown(keys.K_DOWNARROW);
-    menu.M_Keydown(keys.K_DOWNARROW);
-    menu.M_Keydown(keys.K_DOWNARROW); // Accept
-    menu.M_Keydown(keys.K_ENTER);
+    menu_dispatch.M_Keydown(keys.K_UPARROW);
+    menu_dispatch.M_Keydown(keys.K_UPARROW);
+    menu_dispatch.M_Keydown(keys.K_UPARROW); // name field
+    menu_dispatch.M_Keydown("s".charCodeAt(0));
+    menu_dispatch.M_Keydown(keys.K_DOWNARROW);
+    menu_dispatch.M_Keydown(keys.K_DOWNARROW);
+    menu_dispatch.M_Keydown(keys.K_DOWNARROW); // Accept
+    menu_dispatch.M_Keydown(keys.K_ENTER);
     cmd.cbufExecute();
     assertEqual(executed.name.length, 1, "changed name sent");
     assertEqual(executed.name[0][0], "rangers", "new name");

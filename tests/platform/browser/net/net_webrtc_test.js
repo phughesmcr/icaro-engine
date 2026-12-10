@@ -12,6 +12,7 @@ await import("../../../../src/render/gl_rsurf.ts");
 const { watchConnectFailure } = await import("../../../support/net_failure.js");
 const rtc = await import("../../../../src/platform/browser/net/net_webrtc.ts");
 const netMain = await import("../../../../src/core/net/net_main.ts");
+const net_qsocket = await import("../../../../src/core/net/net_qsocket.ts");
 const { NET_RegisterBrowserTransports } = await import(
   "../../../../src/app/net_browser.ts"
 );
@@ -907,7 +908,7 @@ Deno.test("RTC: a host close delivers the queued disconnect before the channels 
 
     rtc.RTC_QSendMessage(serverSock, message([svc_disconnect]));
     rtc.RTC_Close(serverSock);
-    netMain.NET_FreeQSocket(serverSock);
+    net_qsocket.NET_FreeQSocket(serverSock);
 
     await waitFor(
       () => sock.driverdata.dead === true,
@@ -938,7 +939,7 @@ Deno.test("RTC: a joiner close lets the host see the disconnect, and a reconnect
 
     rtc.RTC_QSendMessage(sock, message([clc_disconnect]));
     rtc.RTC_Close(sock);
-    netMain.NET_FreeQSocket(sock);
+    net_qsocket.NET_FreeQSocket(sock);
     assertEqual(rtc.RTC_GetStatsForTest().closing, 1, "close in progress");
 
     // A new connect starts only after the old close finishes
@@ -959,7 +960,7 @@ Deno.test("RTC: a joiner close lets the host see the disconnect, and a reconnect
 
     // Let the server drop the old client, as svDropClient would
     rtc.RTC_Close(serverSock);
-    netMain.NET_FreeQSocket(serverSock);
+    net_qsocket.NET_FreeQSocket(serverSock);
     svs.clients[0].active = false;
     net_state.net_activeconnections = 0;
 

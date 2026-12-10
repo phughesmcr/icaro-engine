@@ -12,7 +12,7 @@ const THREE = await import("three");
 const common = await import("../../../src/core/common/common.ts");
 const cmd = await import("../../../src/core/console/cmd.ts");
 const cvar = await import("../../../src/core/console/cvar.ts");
-const consolejs = await import("../../../src/core/console/console.ts");
+const sprintf_ns = await import("../../../src/core/console/sprintf.ts");
 const keys = await import("../../../src/core/keys/keys.ts");
 const {
   K_ABUTTON,
@@ -31,6 +31,7 @@ const { keyKeynumToString, keyStringToKeynum, keybindings } = await import(
   "../../../src/core/keys/key_tables.ts"
 );
 const cl_input = await import("../../../src/core/client/cl_input.ts");
+const cl_shared = await import("../../../src/core/client/cl_shared.ts");
 const client = await import("../../../src/core/client/client.ts");
 const draw = await import("../../../src/core/draw/gl_draw.ts");
 const glquake = await import("../../../src/render/glquake.ts");
@@ -42,7 +43,7 @@ const printed = [];
 common.conSetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
-      args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
+      args.length === 0 ? String(fmt) : sprintf_ns.sprintf(fmt, ...args),
     ),
   () => {},
 );
@@ -207,11 +208,11 @@ Deno.test("cl_alwaysrun runs without +speed and walks with it", () => {
   const oldSignon = cls.signon;
   const oldForward = cl_input.inForward.state;
   const oldSpeed = cl_input.inSpeed.state;
-  const oldFs = cl_input.cl_forwardspeed.string;
+  const oldFs = cl_shared.cl_forwardspeed.string;
   if (cvar.cvarFindVar("cl_alwaysrun") === null) {
     cvar.cvarRegisterVariable(cl_input.cl_alwaysrun);
   }
-  for (const v of [cl_input.cl_forwardspeed, cl_input.cl_movespeedkey]) {
+  for (const v of [cl_shared.cl_forwardspeed, cl_input.cl_movespeedkey]) {
     if (cvar.cvarFindVar(v.name) === null) cvar.cvarRegisterVariable(v);
   }
 

@@ -4,7 +4,7 @@
 // net_driver.js comes first: it bootstraps the module graph.
 const {
   net,
-  netMain,
+  netQsocket,
   net_message,
   setupNetServer,
   delay,
@@ -17,6 +17,7 @@ export {
   net_message,
   net_state,
   netMain,
+  netQsocket,
   svCheckForNewClients,
   svs,
 } from "./net_driver.js";
@@ -125,8 +126,10 @@ export function setupServer({ maxclients = 2, sockets = 8, config = {} } = {}) {
     sockets,
   });
 
-  server.WT_SetSocketAllocator((pending) => netMain.NET_NewQSocket(1, pending));
-  server.WT_SetSocketFreer(netMain.NET_FreeQSocket);
+  server.WT_SetSocketAllocator((pending) =>
+    netQsocket.NET_NewQSocket(1, pending)
+  );
+  server.WT_SetSocketFreer(netQsocket.NET_FreeQSocket);
   server.WT_SetConfig({
     ...DEFAULT_CONFIG,
     handshakeTimeoutMs: 300,

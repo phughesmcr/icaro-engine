@@ -93,7 +93,6 @@ export function SCR_ModernHud(): boolean {
 }
 
 // every game's HUD has this one
-export { scr_sbarscale } from "../shared/hud_cvars.ts";
 
 // PICS, loaded by Sbar_Init (sbar.ts)
 

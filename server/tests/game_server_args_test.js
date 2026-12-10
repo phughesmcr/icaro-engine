@@ -298,7 +298,7 @@ Deno.test("room options are parsed as clamped integers and applied as cvars befo
   const { Room_ApplyGameOptions: applyGameOptions } = await import(
     "../../src/games/shared/room_rules.ts"
   );
-  const host = await import("../../src/core/host/host.ts");
+  const server = await import("../../src/core/server/server.ts");
   const cvar = await import("../../src/core/console/cvar.ts");
   const names = ["coop", "teamplay", "skill", "fraglimit", "timelimit"];
 
@@ -347,11 +347,11 @@ Deno.test("room options are parsed as clamped integers and applied as cvars befo
   ) => [n, cvar.cvarFindVar(n) === null ? null : cvar.cvarVariableString(n)]);
   try {
     applyGameOptions(config.gameOptions);
-    assertEqual(host.coop.value, 1, "coop");
-    assertEqual(host.teamplay.value, 2, "teamplay");
-    assertEqual(host.skill.value, 2, "skill");
-    assertEqual(host.fraglimit.value, 40, "fraglimit");
-    assertEqual(host.timelimit.value, 0, "timelimit untouched");
+    assertEqual(server.coop.value, 1, "coop");
+    assertEqual(server.teamplay.value, 2, "teamplay");
+    assertEqual(server.skill.value, 2, "skill");
+    assertEqual(server.fraglimit.value, 40, "fraglimit");
+    assertEqual(server.timelimit.value, 0, "timelimit untouched");
   } finally {
     // registration can't be undone; an unregistered cvar goes back to its default
     for (const [n, v] of saved) {

@@ -9,6 +9,12 @@ const common = await import("../../../../src/core/common/common.ts");
 const keys = await import("../../../../src/core/keys/keys.ts");
 import { menu_state } from "../../../../src/games/shared/menu/menu_state.ts";
 const menu = await import("../../../../src/games/quake/menu.ts");
+const menu_dispatch = await import(
+  "../../../../src/games/shared/menu/menu_dispatch.ts"
+);
+const menu_state_ns = await import(
+  "../../../../src/games/shared/menu/menu_state.ts"
+);
 import { TC_BindClient } from "../../../support/client_bind.js";
 const sys = await import("../../../../src/platform/sys.ts");
 
@@ -329,8 +335,8 @@ Deno.test("Start Game ignores a second Enter while the room request is in flight
   await withGlobals(startGameGlobals(), async () => {
     try {
       initMenu();
-      menu.M_Keydown(keys.K_ENTER);
-      menu.M_Keydown(keys.K_ENTER);
+      menu_dispatch.M_Keydown(keys.K_ENTER);
+      menu_dispatch.M_Keydown(keys.K_ENTER);
       assertEqual(createCalls.length, 1, "one create request");
       assertEqual(
         createCalls[0].serverUrl,
@@ -348,7 +354,7 @@ Deno.test("Start Game ignores a second Enter while the room request is in flight
         "wts://lobby.example:4434",
         "connect to the room server",
       );
-      assertEqual(menu_state.m_state, menu.m_none, "menu closed");
+      assertEqual(menu_state.m_state, menu_state_ns.m_none, "menu closed");
       assertEqual(keyState.keyDest, keys.key_game, "in game");
       assertEqual(
         pageUrls[0],
@@ -365,11 +371,11 @@ Deno.test("Start Game drops a room reply that arrives after Escape", async () =>
   await withGlobals(startGameGlobals(), async () => {
     try {
       initMenu();
-      menu.M_Keydown(keys.K_ENTER);
-      menu.M_Keydown(keys.K_ESCAPE);
+      menu_dispatch.M_Keydown(keys.K_ENTER);
+      menu_dispatch.M_Keydown(keys.K_ESCAPE);
       assertEqual(
         menu_state.m_state,
-        menu.m_multiplayer,
+        menu_state_ns.m_multiplayer,
         "back on the multiplayer menu",
       );
 
@@ -381,14 +387,14 @@ Deno.test("Start Game drops a room reply that arrives after Escape", async () =>
       assertEqual(pageUrls.length, 0, "page URL untouched");
       assertEqual(
         menu_state.m_state,
-        menu.m_multiplayer,
+        menu_state_ns.m_multiplayer,
         "still on the multiplayer menu",
       );
       assertEqual(keyState.keyDest, keys.key_menu, "still in the menu");
 
       // Back on Start Game, Enter sends a new request.
       cmd.cmdExecuteString("menu_gameoptions");
-      menu.M_Keydown(keys.K_ENTER);
+      menu_dispatch.M_Keydown(keys.K_ENTER);
       assertEqual(createCalls.length, 2, "new request after returning");
     } finally {
       keyState.keyDest = keys.key_game;
@@ -400,7 +406,7 @@ Deno.test("a failed Start Game stays on the menu and lets Enter try again", asyn
   await withGlobals(startGameGlobals(), async () => {
     try {
       initMenu();
-      menu.M_Keydown(keys.K_ENTER);
+      menu_dispatch.M_Keydown(keys.K_ENTER);
       createCalls[0].d.reject(new Error("Room creation timed out"));
       await settle();
       cmd.cbufExecute();
@@ -408,12 +414,12 @@ Deno.test("a failed Start Game stays on the menu and lets Enter try again", asyn
       assertEqual(executed.connect.length, 0, "no connect");
       assertEqual(
         menu_state.m_state,
-        menu.m_gameoptions,
+        menu_state_ns.m_gameoptions,
         "still on Start Game",
       );
       assertEqual(keyState.keyDest, keys.key_menu, "still in the menu");
 
-      menu.M_Keydown(keys.K_ENTER);
+      menu_dispatch.M_Keydown(keys.K_ENTER);
       assertEqual(createCalls.length, 2, "Enter works again");
     } finally {
       keyState.keyDest = keys.key_game;
@@ -423,11 +429,11 @@ Deno.test("a failed Start Game stays on the menu and lets Enter try again", asyn
 
 Deno.test("Start Game sends the Game Options rows in the room request", async () => {
   const cvar = await import("../../../../src/core/console/cvar.ts");
-  const host = await import("../../../../src/core/host/host.ts");
+  const server = await import("../../../../src/core/server/server.ts");
   const names = ["coop", "teamplay", "skill", "fraglimit", "timelimit"];
   // The client registers these in Host_InitLocal, which this test doesn't run
   for (const n of names) {
-    if (cvar.cvarFindVar(n) === null) cvar.cvarRegisterVariable(host[n]);
+    if (cvar.cvarFindVar(n) === null) cvar.cvarRegisterVariable(server[n]);
   }
   const saved = names.map((n) => [n, cvar.cvarVariableString(n)]);
 
@@ -439,7 +445,7 @@ Deno.test("Start Game sends the Game Options rows in the room request", async ()
       cvar.cvarSet("skill", "3");
       cvar.cvarSet("fraglimit", "40");
       cvar.cvarSet("timelimit", "15");
-      menu.M_Keydown(keys.K_ENTER);
+      menu_dispatch.M_Keydown(keys.K_ENTER);
       assertEqual(createCalls.length, 1, "one create request");
       assertEqual(
         JSON.stringify(createCalls[0].config.options),
@@ -465,7 +471,7 @@ Deno.test("Start Game refuses an invalid ?server= without sending a request", as
   await withGlobals(globals, async () => {
     try {
       initMenu();
-      menu.M_Keydown(keys.K_ENTER);
+      menu_dispatch.M_Keydown(keys.K_ENTER);
       await settle();
       cmd.cbufExecute();
 
@@ -477,7 +483,7 @@ Deno.test("Start Game refuses an invalid ?server= without sending a request", as
       );
       assertEqual(
         menu_state.m_state,
-        menu.m_gameoptions,
+        menu_state_ns.m_gameoptions,
         "still on Start Game",
       );
     } finally {
@@ -490,7 +496,7 @@ Deno.test("a refused Start Game takes the loading plaque down", async () => {
   await withGlobals(startGameGlobals(), async () => {
     try {
       initMenu();
-      menu.M_Keydown(keys.K_ENTER);
+      menu_dispatch.M_Keydown(keys.K_ENTER);
       // SCR_BeginLoadingPlaque sets this only in a running game
       scr_state.scr_disabled_for_loading = true;
       createCalls[0].d.reject(new Error("This lobby can't start rooms."));

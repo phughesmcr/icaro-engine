@@ -11,11 +11,12 @@ await import("../../src/render/gl_rsurf.ts");
 const gl_rmisc = await import("../../src/render/gl_rmisc.ts");
 const common = await import("../../src/core/common/common.ts");
 const cmd = await import("../../src/core/console/cmd.ts");
-const consolejs = await import("../../src/core/console/console.ts");
+const sprintf_ns = await import("../../src/core/console/sprintf.ts");
 const { cvarFindVar, cvarSet } = await import(
   "../../src/core/console/cvar.ts"
 );
 const vid = await import("../../src/platform/browser/vid.ts");
+const vid_state_ns = await import("../../src/platform/vid_state.ts");
 const { R_ScaleDivisor, r_scale, VID_DynResFrame, vid_dynres } = await import(
   "../../src/render/vid_dynres.ts"
 );
@@ -71,7 +72,7 @@ Deno.test("LibreQuake's style and dev cvars are known commands", () => {
   common.conSetPrintFunctions(
     (fmt, ...args) =>
       printed.push(
-        args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
+        args.length === 0 ? String(fmt) : sprintf_ns.sprintf(fmt, ...args),
       ),
     () => {},
   );
@@ -115,9 +116,9 @@ Deno.test("r_scale: Ironwail's CLAMP (1, (int)r_scale, vid.maxscale)", () => {
     assertEqual(R_ScaleDivisor(value, max), expected, `r_scale ${value}`);
   }
   // gl_vidsdl.c: q_max (4, vid.height / 240)
-  assertEqual(vid.VID_MaxScale(480), 4, "480p");
-  assertEqual(vid.VID_MaxScale(1080), 4, "1080p");
-  assertEqual(vid.VID_MaxScale(2160), 9, "2160p");
+  assertEqual(vid_state_ns.VID_MaxScale(480), 4, "480p");
+  assertEqual(vid_state_ns.VID_MaxScale(1080), 4, "1080p");
+  assertEqual(vid_state_ns.VID_MaxScale(2160), 9, "2160p");
 });
 
 Deno.test("r_scale divides the drawing buffer with ?scale= and vid_dynres", () => {
@@ -132,10 +133,10 @@ Deno.test("r_scale divides the drawing buffer with ?scale= and vid_dynres", () =
   };
   const oldScale = r_scale.value;
   const oldDynres = vid_dynres.value;
-  const oldHeight = vid.vid.height;
+  const oldHeight = vid_state_ns.vid.height;
   try {
     vid.VID_SetTestRenderer(r, 0.5);
-    vid.vid.height = 540; // 1080 device pixels: maxscale 4
+    vid_state_ns.vid.height = 540; // 1080 device pixels: maxscale 4
     vid_dynres.value = 0;
 
     r_scale.value = 1;
@@ -165,7 +166,7 @@ Deno.test("r_scale divides the drawing buffer with ?scale= and vid_dynres", () =
     vid.VID_SetTestRenderer(null, 1);
     r_scale.value = oldScale;
     vid_dynres.value = oldDynres;
-    vid.vid.height = oldHeight;
+    vid_state_ns.vid.height = oldHeight;
     vid.VID_ResetPixelRatio();
     if (hadWindow) globalThis.window = oldWindow;
     else delete globalThis.window;

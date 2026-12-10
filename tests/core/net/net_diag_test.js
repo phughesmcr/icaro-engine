@@ -7,9 +7,10 @@ import { assert, assertEqual, assertJson } from "../../support/assert.js";
 await import("../../../src/render/gl_rsurf.ts");
 const net = await import("../../../src/core/net/net.ts");
 const netMain = await import("../../../src/core/net/net_main.ts");
+const net_qsocket = await import("../../../src/core/net/net_qsocket.ts");
 const diag = await import("../../../src/core/net/net_diag.ts");
 const common = await import("../../../src/core/common/common.ts");
-const consolejs = await import("../../../src/core/console/console.ts");
+const sprintf_ns = await import("../../../src/core/console/sprintf.ts");
 const cmd = await import("../../../src/core/console/cmd.ts");
 const cvar = await import("../../../src/core/console/cvar.ts");
 
@@ -22,7 +23,7 @@ const driver = {
   Init: () => true,
   Listen: () => {},
   SearchForHosts: () => {},
-  Connect: () => netMain.NET_NewQSocket(1),
+  Connect: () => net_qsocket.NET_NewQSocket(1),
   CheckNewConnections: () => null,
   // numbers the socket as NetChannel_Sequencer.parseIncoming does
   QGetMessage: (sock) => {
@@ -51,7 +52,7 @@ const printed = [];
 common.conSetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
-      args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
+      args.length === 0 ? String(fmt) : sprintf_ns.sprintf(fmt, ...args),
     ),
   () => {},
 );

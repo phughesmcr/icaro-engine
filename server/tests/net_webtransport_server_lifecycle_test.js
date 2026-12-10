@@ -5,7 +5,7 @@ import { openSockets } from "../../tests/support/net_sockets.js";
 
 const {
   server,
-  netMain,
+  netQsocket,
   net,
   net_state,
   svs,
@@ -320,7 +320,7 @@ Deno.test("a stale transport close does not touch the next connection", async ()
 
     // svDropClient -> NET_Close: driver close, then the socket is freed.
     server.WT_Close(sockA);
-    netMain.NET_FreeQSocket(sockA);
+    netQsocket.NET_FreeQSocket(sockA);
     svs.clients[0].active = false;
     net_state.net_activeconnections--;
 

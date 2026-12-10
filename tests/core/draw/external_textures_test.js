@@ -20,7 +20,7 @@ const {
   TexMgr_AlphaEdgeFix,
 } = await import("../../../src/core/draw/image.ts");
 const { COM_AddPack } = await import("../../../src/core/pak/pak.ts");
-const { vid } = await import("../../../src/platform/browser/vid.ts");
+const { vid } = await import("../../../src/platform/vid_state.ts");
 const { writeMap, smallMap } = await import(
   "../../../tools/formats/synthetic_bsp.js"
 );

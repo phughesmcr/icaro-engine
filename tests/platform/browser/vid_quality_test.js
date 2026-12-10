@@ -4,9 +4,10 @@ import { r_state } from "../../../src/render/r_state.ts";
 // dlight bucket cap and the particle limit.
 
 await import("../../../src/render/gl_rsurf.ts"); // load the renderer graph first (import cycle)
-const { vid_dprcap, VID_CheckPixelRatio } = await import(
+const { VID_CheckPixelRatio } = await import(
   "../../../src/platform/browser/vid.ts"
 );
+const { vid_dprcap } = await import("../../../src/platform/vid_state.ts");
 const gl_rmain = await import("../../../src/render/gl_rmain.ts");
 const THREE = await import("three");
 const glquake = await import("../../../src/render/glquake.ts");

@@ -10,6 +10,9 @@ const con = await import("../../../src/core/console/console.ts");
 const scr = await import("../../../src/core/draw/gl_screen.ts");
 const keys = await import("../../../src/core/keys/keys.ts");
 const menu = await import("../../../src/games/quake/menu.ts");
+const menu_dispatch = await import(
+  "../../../src/games/shared/menu/menu_dispatch.ts"
+);
 const input = await import("../../../src/core/client/cl_input.ts");
 const client = await import("../../../src/core/client/client.ts");
 const agent = await import("../../../src/core/agent/agent.ts");
@@ -238,13 +241,13 @@ Deno.test("agent: menus are described as text", () => {
       ),
       agent.Agent_UIText(),
     );
-    menu.M_Keydown(keys.K_DOWNARROW);
+    menu_dispatch.M_Keydown(keys.K_DOWNARROW);
     assert(
       agent.Agent_UIText().includes("[Single Player|>Multiplayer|"),
       agent.Agent_UIText(),
     );
-    menu.M_Keydown(keys.K_UPARROW);
-    menu.M_Keydown(keys.K_ENTER);
+    menu_dispatch.M_Keydown(keys.K_UPARROW);
+    menu_dispatch.M_Keydown(keys.K_ENTER);
     assert(
       agent.Agent_UIText().startsWith(
         "ui=menu:singleplayer items=[>New Game|Load|Save|Maps]",
@@ -290,7 +293,7 @@ Deno.test("agent: menu rows are read and selected by id or label", () => {
       /waiting for a key/,
       "selecting while a key is awaited",
     );
-    menu.M_Keydown(keys.K_ESCAPE);
+    menu_dispatch.M_Keydown(keys.K_ESCAPE);
   } finally {
     keyState.keyDest = keys.key_game;
     TC_RestoreState();

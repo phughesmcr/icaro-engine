@@ -48,9 +48,10 @@ const { quakeGame } = await import("../../src/games/quake/game.ts");
 const { server_context } = await import(
   "../../src/core/host/server_context.ts"
 );
-const { deathmatch, campaign, horde, sv_cheats } = await import(
+const { campaign, horde, sv_cheats } = await import(
   "../../src/core/host/host.ts"
 );
+const { deathmatch } = await import("../../src/core/server/server.ts");
 const { cvarRegisterVariable } = await import(
   "../../src/core/console/cvar.ts"
 );

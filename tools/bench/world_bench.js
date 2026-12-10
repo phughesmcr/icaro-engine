@@ -43,6 +43,7 @@ const gl_rsurf = await import("../../src/render/gl_rsurf.ts");
 const gl_water = await import("../../src/render/gl_water.ts");
 const gl_world_meshes = await import("../../src/render/gl_world_meshes.ts");
 const gl_rmain = await import("../../src/render/gl_rmain.ts");
+const gl_frustum = await import("../../src/render/gl_frustum.ts");
 // What clHostRegister and Renderer.init do (docs/design/engine-interfaces.md 2.1,
 // 2.2): bind the client's frame and world, register the model uploader
 const { R_BindScene } = await import("../../src/core/draw/r_bind.ts");
@@ -141,7 +142,7 @@ for (const map of MAPS) {
       r_state.r_viewleaf = leaf;
       r_state.r_oldviewleaf = null;
       gl_rsurf.R_MarkLeaves();
-      gl_rmain.modelorg.set(r_origin);
+      gl_frustum.modelorg.set(r_origin);
       ++r_state.r_framecount;
       gl_rsurf.R_RecursiveWorldNode(world.nodes[0]);
       views++;

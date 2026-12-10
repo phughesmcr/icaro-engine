@@ -13,23 +13,15 @@ import {
   type netplay_impair_t,
   type netplay_move_command_t,
   NETPLAY_PREFIX,
-  type netplay_probe_t,
   type netplay_profile_t,
 } from "./client_child.ts";
+import { NETPLAY_ROOT, netplay_start_room } from "./room.ts";
+import { type netplay_room_stats_t } from "./room_preload.ts";
 import {
-  type netplay_room_stats_t,
-  NETPLAY_ROOT,
-  netplay_start_room,
-} from "./room.ts";
-import { netplay_stable, type netplay_stable_client_t } from "./metrics.ts";
-
-export type {
-  netplay_client_result_t,
-  netplay_probe_t,
-  netplay_profile_t,
-  netplay_room_stats_t,
-  netplay_stable_client_t,
-};
+  type netplay_probe_t,
+  netplay_stable,
+  type netplay_stable_client_t,
+} from "./metrics.ts";
 
 export interface netplay_client_t {
   profile?: netplay_profile_t;

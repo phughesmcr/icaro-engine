@@ -12,6 +12,7 @@ const client = await import(
   "../../../../src/platform/browser/net/net_websocket.ts"
 );
 const netMain = await import("../../../../src/core/net/net_main.ts");
+const net_qsocket = await import("../../../../src/core/net/net_qsocket.ts");
 const { watchConnectFailure } = await import("../../../support/net_failure.js");
 const { NET_RegisterBrowserTransports } = await import(
   "../../../../src/app/net_browser.ts"
@@ -95,8 +96,10 @@ function setupServer({ maxclients = 2, sockets = 8, config = {} } = {}) {
     maxclients,
     sockets,
   });
-  server.WS_SetSocketAllocator((pending) => netMain.NET_NewQSocket(1, pending));
-  server.WS_SetSocketFreer(netMain.NET_FreeQSocket);
+  server.WS_SetSocketAllocator((pending) =>
+    net_qsocket.NET_NewQSocket(1, pending)
+  );
+  server.WS_SetSocketFreer(net_qsocket.NET_FreeQSocket);
   server.WS_SetConfig({
     ...DEFAULT_CONFIG,
     handshakeTimeoutMs: 300,

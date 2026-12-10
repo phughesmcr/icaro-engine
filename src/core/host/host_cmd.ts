@@ -127,7 +127,8 @@ import {
 } from "./client_host.ts";
 import { key_game, keyModalActive } from "../keys/keys.ts";
 import { MAXCMDLINE } from "../keys/key_tables.ts";
-import { hostname, NET_IsLocalServerSocket } from "../net/net_main.ts";
+import { NET_IsLocalServerSocket } from "../net/net_main.ts";
+import { hostname } from "../net/net.ts";
 import { NET_DiagChoke, NET_DiagLoss } from "../net/net_diag.ts";
 import { svLinkEdict } from "../server/world.ts";
 import { svBroadcastPrintf, svClientPrintf } from "../server/sv_send.ts";

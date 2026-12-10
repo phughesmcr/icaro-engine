@@ -45,19 +45,13 @@
 // imports are pure tables and functions used only after import, so vid.ts can
 // import it without an import-cycle problem.
 
-import {
-  COM_GameDirIsValid,
-  Sys_ParseLobbyURL,
-  URLCfg_MapPathIsSafe,
-} from "../sys.ts";
+import { COM_GameDirIsValid, Sys_ParseLobbyURL } from "../sys.ts";
 import { Products_Get } from "../ports/products_port.ts";
 import {
   URLCfg_OnMenuPages,
   type URLCfgMenuPage,
   type URLCfgMenuRow,
 } from "../ports/url_config_port.ts";
-
-export { URLCfg_MapPathIsSafe };
 
 /** A ?cfg. allowlist entry: a cvar's value type and range */
 export type URLCfg_CvarSpec =
@@ -829,5 +823,3 @@ export function URLCfg_LobbyPrompt(lobby: string): string {
   return "This link names its own lobby:\n\n" + lines +
     "\nConnect to it?\n";
 }
-
-// URLCfg_MapPathIsSafe is defined in sys.js and re-exported above.

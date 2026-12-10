@@ -154,8 +154,6 @@ const ws_sendbuf = new Uint8Array(
 );
 const ws_sendview = new DataView(ws_sendbuf.buffer);
 
-export { WS_ClientAddress };
-
 // Abort controller and server of the current Deno.serve listener
 let listenAbort: AbortController | null = null;
 let listenServer: Deno.HttpServer | null = null;

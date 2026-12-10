@@ -117,7 +117,7 @@ Parts of phases 2 and 3 are built too (status checked against the code at `dev`
   - `-rogue`, `-hipnotic`, `-quoth` and `-game <name>` (repeatable): common.c's
     game directories under the base, with their mission-pack flags. The mission
     packs are id's, so they need `-base id1` or `rerelease`.
-  - `-gamedir <name>` (repeatable): also mounts `static/<name>`, over the
+  - `-gamedir <name>` (repeatable): also mounts `<data>/<name>`, over the
     others, whatever the base. It sets no mission-pack flags.
 
   A name must pass `COM_GameDirIsValid`, so no argument can name a path. An

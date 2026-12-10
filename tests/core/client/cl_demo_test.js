@@ -22,13 +22,13 @@ const {
   svc_finale,
   svc_cutscene,
 } = await import("../../../src/games/shared/protocol.ts");
-const consolejs = await import("../../../src/core/console/console.ts");
+const sprintf_ns = await import("../../../src/core/console/sprintf.ts");
 const { clParseServerMessage } = await import(
   "../../../src/core/client/cl_parse.ts"
 );
 const { TC_InitClMain } = await import("../../support/client_bind.js");
 await TC_InitClMain();
-const { vid } = await import("../../../src/platform/browser/vid.ts");
+const { vid } = await import("../../../src/platform/vid_state.ts");
 const {
   COM_AddPakSequence,
   COM_FindFile,
@@ -49,7 +49,7 @@ common.conSetPrintFunctions(
   (
     fmt,
     ...args
-  ) => (args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args)),
+  ) => (args.length === 0 ? String(fmt) : sprintf_ns.sprintf(fmt, ...args)),
   () => {},
 );
 zone.memoryInit();
@@ -209,7 +209,9 @@ const printed = [];
 
 common.conSetPrintFunctions(
   (fmt, ...args) => {
-    const s = args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args);
+    const s = args.length === 0 ?
+      String(fmt) :
+      sprintf_ns.sprintf(fmt, ...args);
     printed.push(s);
     return s;
   },
@@ -548,7 +550,7 @@ Deno.test("pause during a demo freezes it, and a second pause resumes", () => {
 common.conSetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
-      args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
+      args.length === 0 ? String(fmt) : sprintf_ns.sprintf(fmt, ...args),
     ),
   () => {},
 );

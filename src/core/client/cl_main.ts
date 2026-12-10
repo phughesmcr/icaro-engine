@@ -105,7 +105,15 @@ import {
   Usercmd,
 } from "./client.ts";
 import { EF_BLUE, EF_RED, mod_alias } from "../model/mod_types.ts";
-import { MAX_EDICTS, MAX_SCOREBOARD } from "../common/engine_defs.ts";
+import {
+  LERP_FINISH,
+  LERP_MOVESTEP,
+  LERP_RESETANIM,
+  LERP_RESETANIM2,
+  LERP_RESETMOVE,
+  MAX_EDICTS,
+  MAX_SCOREBOARD,
+} from "../common/engine_defs.ts";
 import {
   anglemod,
   angleVectors,
@@ -114,18 +122,8 @@ import {
   vectorMA,
 } from "../common/mathlib.ts";
 import type { EntityState } from "../common/engine_defs.ts";
-import {
-  LERP_FINISH,
-  LERP_MOVESTEP,
-  LERP_RESETANIM,
-  LERP_RESETANIM2,
-  LERP_RESETMOVE,
-  r_lerpmodels,
-  r_lerpmove,
-  r_refdef,
-  R_RemoveEfrags,
-  vpn,
-} from "../draw/render.ts";
+import { r_lerpmodels, r_lerpmove, r_refdef, vpn } from "../draw/render.ts";
+import { R_RemoveEfrags } from "../draw/gl_refrag.ts";
 import { traceLine } from "./chase.ts";
 import { clParticles } from "./cl_frame.ts";
 import {
@@ -136,13 +134,19 @@ import {
 import { clState } from "./cl_state.ts";
 import { cl_nocsqc, clLoadCSProgs, clShutdownCSProgs } from "./cl_csqc.ts";
 import { game_client_state } from "../game/game_client.ts";
-import { cl_shownet, freelook, lookspring, lookstrafe } from "./cl_shared.ts";
+import {
+  cl_forwardspeed,
+  cl_shownet,
+  freelook,
+  lookspring,
+  lookstrafe,
+} from "./cl_shared.ts";
 import {
   Host_ClearMemory,
   Host_Error,
   Host_ShutdownServer,
-  sv,
 } from "../host/host.ts";
+import { sv } from "../server/server.ts";
 import { localServer } from "../host/local_server.ts";
 import {
   SCR_BeginLoadingPlaque,
@@ -156,7 +160,6 @@ import { key_menu } from "../keys/keys.ts";
 import { vResetEffects, vResetPunchAngles, vUsePrediction } from "./view.ts";
 import { Sys_FloatTime, Sys_PageURL } from "../../platform/sys.ts";
 import {
-  cl_nopred,
   clGetEntityFrame,
   clGetPredictedPlayer,
   clGetServerSequence,
@@ -165,13 +168,8 @@ import {
   clPredictMove,
   clResetPrediction,
   clSetUpPlayerPrediction,
-  clSimangles,
-  clSimorg,
   clSimvel,
 } from "./cl_pred.ts";
-
-// Re-export prediction state for view.ts to use
-export { cl_nopred, clSimangles, clSimorg, clSimvel };
 
 // we need to declare some mouse variables here, because the menu system
 // references them even when on a unix system.
@@ -2063,7 +2061,6 @@ import {
   cl_alwaysrun,
   cl_anglespeedkey,
   cl_backspeed,
-  cl_forwardspeed,
   cl_movespeedkey,
   cl_pitchspeed,
   cl_sidespeed,
@@ -2082,7 +2079,6 @@ import { keyState } from "../keys/key_state.ts";
 
 // cl_main.c's cvars, defined in cl_shared.ts so the client's lower modules
 // needn't import this one
-export { cl_shownet, freelook, lookspring, lookstrafe };
 
 INPUT_RegisterPort({
   freelook,

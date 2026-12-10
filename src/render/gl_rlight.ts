@@ -20,10 +20,10 @@ import { DLight, MAX_DLIGHTS } from "../core/common/engine_defs.ts";
 import {
   d_lightstylevalue,
   gl_flashblend,
-  MAXLIGHTMAPS,
   mod_lightgrid,
   r_dynamic,
 } from "./glquake.ts";
+import { MAXLIGHTMAPS } from "../core/model/bspfile.ts";
 import type { CvarDesc } from "../platform/vid_state.ts";
 import { GL_CreateDlightCoronaMaterial } from "./gl_materials.ts";
 import { r_origin } from "../core/draw/render.ts";
@@ -42,7 +42,6 @@ import type {
 } from "../core/draw/render_port.ts";
 
 // canonical definitions in engine_defs.js
-export { DLight, MAX_DLIGHTS };
 
 // Plane types for axial optimization
 const PLANE_X = 0;

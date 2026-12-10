@@ -32,13 +32,13 @@ const net = await import("../../../src/core/net/net.ts");
 const { net_state } = await import("../../../src/core/net/net_state.ts");
 const net_main = await import("../../../src/core/net/net_main.ts");
 const net_loop = await import("../../../src/core/net/net_loop.ts");
-const consolejs = await import("../../../src/core/console/console.ts");
+const sprintf_ns = await import("../../../src/core/console/sprintf.ts");
 
 const printed = [];
 common.conSetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
-      args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
+      args.length === 0 ? String(fmt) : sprintf_ns.sprintf(fmt, ...args),
     ),
   () => {},
 );

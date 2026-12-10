@@ -50,7 +50,7 @@ import {
 } from "./cl_lerp.ts";
 
 // Not in C: CL_QuantizeAngle and CL_MoveAngles belong with cl_input.c's
-// CL_SendMove (cl_input.ts re-exports them). Prediction must use the same
+// CL_SendMove. Prediction must use the same
 // angles, and they live here so this module needn't import cl_input.ts,
 // which imports it.
 

@@ -1,16 +1,13 @@
 // Origin: WinQuake/menu.c; QuakeSpasm Quake/menu.c
 // the Options menu, and the Video menu that stands in for C's
 
+import { cl_alwaysrun } from "../../../core/client/cl_input.ts";
 import {
-  cl_alwaysrun,
   cl_forwardspeed,
-} from "../../../core/client/cl_input.ts";
-import {
   lookspring,
   lookstrafe,
-  m_pitch,
-  sensitivity,
-} from "../../../core/client/cl_main.ts";
+} from "../../../core/client/cl_shared.ts";
+import { m_pitch, sensitivity } from "../../../core/client/cl_main.ts";
 import { SCR_ModalMessage } from "../../../core/draw/gl_screen.ts";
 import { scr_viewsize } from "../../../core/draw/scr_state.ts";
 import { bgmvolume, volume } from "../../../core/sound/sound.ts";

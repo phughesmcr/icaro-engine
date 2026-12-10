@@ -19,7 +19,7 @@ import {
   Draw_GetVirtualWidth,
   Draw_SetCanvasScale,
 } from "../../core/draw/gl_draw.ts";
-import { scr_viewsize } from "../../core/draw/gl_screen.ts";
+import { scr_viewsize } from "../../core/draw/scr_state.ts";
 import { cmdAddCommand } from "../../core/console/cmd.ts";
 import { cvarRegisterVariable } from "../../core/console/cvar.ts";
 import { MAX_SCOREBOARD, STAT_HEALTH } from "../../core/common/engine_defs.ts";

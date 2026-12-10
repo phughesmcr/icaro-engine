@@ -10,7 +10,7 @@ await import("../../../src/render/gl_rsurf.ts");
 
 const common = await import("../../../src/core/common/common.ts");
 const cmd = await import("../../../src/core/console/cmd.ts");
-const consolejs = await import("../../../src/core/console/console.ts");
+const sprintf_ns = await import("../../../src/core/console/sprintf.ts");
 const {
   COM_FindFile,
   COM_PreloadLooseConfigs,
@@ -24,7 +24,7 @@ function capture() {
   common.conSetPrintFunctions(
     (fmt, ...args) =>
       printed.push(
-        args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
+        args.length === 0 ? String(fmt) : sprintf_ns.sprintf(fmt, ...args),
       ),
     () => {},
   );

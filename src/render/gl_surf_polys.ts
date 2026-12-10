@@ -5,8 +5,12 @@
 // Split out of gl_rsurf.ts: BufferGeometry from glpoly_t vertices.
 
 import * as THREE from "three";
-import { MAXLIGHTMAPS, VERTEXSIZE } from "./glquake.ts";
-import { glpoly_t, type msurface_t } from "../core/model/mod_types.ts";
+import { MAXLIGHTMAPS } from "../core/model/bspfile.ts";
+import {
+  glpoly_t,
+  type msurface_t,
+  VERTEXSIZE,
+} from "../core/model/mod_types.ts";
 import type { Vec3Read } from "../core/common/mathlib.ts";
 
 // DrawGLPoly

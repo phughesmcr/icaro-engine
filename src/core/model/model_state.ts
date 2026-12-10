@@ -15,8 +15,6 @@
 import type { model_t, texture_t } from "./mod_types.ts";
 import type { GpuTexture, ModelUploader } from "../draw/render_port.ts";
 
-export type { ModelUploader };
-
 /** Shared model-loading state (GLQuake `gl_model.c`, `gl_rmain.c`, `gl_warp.c`). */
 export interface model_state_t {
   /** Model currently being loaded (`Mod_LoadModel` and the per-format loaders). */

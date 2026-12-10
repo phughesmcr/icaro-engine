@@ -13,7 +13,8 @@
 // none behind an accessor. The key handlers change m_state mid-event, so code
 // reads it afresh.
 
-import { type keydest_t, keyState } from "../../../core/keys/key_state.ts";
+import { keyState } from "../../../core/keys/key_state.ts";
+import { type keydest_t } from "../../../platform/ports/input_port.ts";
 
 // MENU STATES
 

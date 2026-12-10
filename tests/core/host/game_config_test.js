@@ -30,6 +30,9 @@ const { storage_port } = await import(
   "../../../src/platform/ports/userdata_port.ts"
 );
 const menu = await import("../../../src/games/quake/menu.ts");
+const menu_dispatch = await import(
+  "../../../src/games/shared/menu/menu_dispatch.ts"
+);
 const { TC_BindClient } = await import("../../support/client_bind.js");
 
 common.conSetPrintFunctions(() => {}, () => {});
@@ -298,14 +301,14 @@ Deno.test("a mod's default.cfg wins, at first run and on reset to defaults", asy
 
   const reset = (answer) => {
     cmd.cmdExecuteString("menu_options");
-    menu.M_Keydown(keys.K_DOWNARROW);
-    menu.M_Keydown(keys.K_DOWNARROW);
-    menu.M_Keydown(keys.K_ENTER); // Reset to defaults
+    menu_dispatch.M_Keydown(keys.K_DOWNARROW);
+    menu_dispatch.M_Keydown(keys.K_DOWNARROW);
+    menu_dispatch.M_Keydown(keys.K_ENTER); // Reset to defaults
     keys.keyEvent(answer.charCodeAt(0), true);
     keys.keyEvent(answer.charCodeAt(0), false);
     run("");
-    menu.M_Keydown(keys.K_UPARROW);
-    menu.M_Keydown(keys.K_UPARROW);
+    menu_dispatch.M_Keydown(keys.K_UPARROW);
+    menu_dispatch.M_Keydown(keys.K_UPARROW);
   };
 
   startup(

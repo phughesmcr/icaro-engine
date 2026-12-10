@@ -44,6 +44,7 @@ const { PS_NOLERP, PS_BOX } = await import(
   "../../../src/games/shared/protocol.ts"
 );
 const view = await import("../../../src/core/client/view.ts");
+const cl_frame = await import("../../../src/core/client/cl_frame.ts");
 const { clKeepaliveMessage } = await import(
   "../../../src/core/client/cl_parse.ts"
 );
@@ -540,7 +541,7 @@ Deno.test("CL_Disconnect clears the intermission and colour shifts", () => {
     signon: cls.signon,
     intermission: cl.intermission,
     cshift: view.cshiftEmpty.percent,
-    blend: Float32Array.from(view.vBlend),
+    blend: Float32Array.from(cl_frame.vBlend),
   };
 
   try {
@@ -548,14 +549,14 @@ Deno.test("CL_Disconnect clears the intermission and colour shifts", () => {
     cls.demoplayback = false;
     cl.intermission = 2;
     view.cshiftEmpty.percent = 50;
-    view.vBlend.set([1, 0.5, 0.25, 0.75]);
+    cl_frame.vBlend.set([1, 0.5, 0.25, 0.75]);
 
     clDisconnect();
 
     assertEqual(cl.intermission, 0, "intermission");
     assertEqual(view.cshiftEmpty.percent, 0, "v_cshift percent");
     for (let i = 0; i < 4; i++) {
-      assertEqual(view.vBlend[i], 0, "v_blend[" + i + "]");
+      assertEqual(cl_frame.vBlend[i], 0, "v_blend[" + i + "]");
     }
   } finally {
     cls.state = saved.state;
@@ -564,7 +565,7 @@ Deno.test("CL_Disconnect clears the intermission and colour shifts", () => {
     cls.signon = saved.signon;
     cl.intermission = saved.intermission;
     view.cshiftEmpty.percent = saved.cshift;
-    view.vBlend.set(saved.blend);
+    cl_frame.vBlend.set(saved.blend);
   }
 });
 

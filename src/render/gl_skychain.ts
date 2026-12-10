@@ -17,7 +17,8 @@ import {
   type SkyBoxNodeMaterial,
 } from "./gl_materials.ts";
 import { r_origin } from "../core/draw/render.ts";
-import { type SkySurface, VERTEXSIZE } from "./glquake.ts";
+import { type SkySurface } from "./glquake.ts";
+import { VERTEXSIZE } from "../core/model/mod_types.ts";
 import { model_state } from "../core/model/model_state.ts";
 import { MeshBasicNodeMaterial } from "three/webgpu";
 import { R_WarpTime } from "./gl_surf_anim.ts";

@@ -14,13 +14,14 @@ const net = await import("../../../src/core/net/net.ts");
 const { NET_GetMessage, NET_SendUnreliableMessage, NET_SendMessage } =
   await import("../../../src/core/net/net_main.ts");
 const netMain = await import("../../../src/core/net/net_main.ts");
+const net_qsocket = await import("../../../src/core/net/net_qsocket.ts");
 const { NET_RegisterBrowserTransports } = await import(
   "../../../src/app/net_browser.ts"
 );
 const { FakeRTCPeerConnection } = await import("../../support/fake_webrtc.js");
 NET_RegisterBrowserTransports();
 const common = await import("../../../src/core/common/common.ts");
-const consolejs = await import("../../../src/core/console/console.ts");
+const sprintf_ns = await import("../../../src/core/console/sprintf.ts");
 const cmd = await import("../../../src/core/console/cmd.ts");
 const sys = await import("../../../src/platform/sys.ts");
 const { net_state } = await import("../../../src/core/net/net_state.ts");
@@ -189,7 +190,7 @@ const printed = [];
 common.conSetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
-      args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
+      args.length === 0 ? String(fmt) : sprintf_ns.sprintf(fmt, ...args),
     ),
   () => {},
 );
@@ -460,13 +461,13 @@ Deno.test("a socket is refused once every one is open, until one is freed", () =
   const maxclients = svs.maxclients;
   svs.maxclients = 4;
   try {
-    const first = netMain.NET_NewQSocket(1);
-    const second = netMain.NET_NewQSocket(1);
+    const first = net_qsocket.NET_NewQSocket(1);
+    const second = net_qsocket.NET_NewQSocket(1);
     assertEqual(first !== null && second !== null, true, "two sockets");
-    assertEqual(netMain.NET_NewQSocket(1), null, "a third");
-    netMain.NET_FreeQSocket(first);
+    assertEqual(net_qsocket.NET_NewQSocket(1), null, "a third");
+    net_qsocket.NET_FreeQSocket(first);
     assertEqual(first.disconnected, true, "freed");
-    assertEqual(netMain.NET_NewQSocket(1) !== null, true, "room again");
+    assertEqual(net_qsocket.NET_NewQSocket(1) !== null, true, "room again");
   } finally {
     svs.maxclients = maxclients;
     restoreSockets();

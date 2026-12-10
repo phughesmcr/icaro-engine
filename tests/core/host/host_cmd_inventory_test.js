@@ -17,6 +17,7 @@ const client = await import("../../../src/core/client/client.ts");
 const zone = await import("../../../src/core/common/zone.ts");
 await import("../../../src/core/client/view.ts");
 const sv_phys = await import("../../../src/core/server/sv_phys.ts");
+const phys_cvars = await import("../../../src/core/common/phys_cvars.ts");
 const types_mod = await import("../../../src/core/model/mod_types.ts");
 const shared_mod = await import("../../../src/core/model/mod_shared.ts");
 const host = await import("../../../src/core/host/host.ts");
@@ -25,12 +26,12 @@ const { quakeGame } = await import("../../../src/games/quake/game.ts");
 
 // Collects conPrintf output, formatted the way console.ts does
 const printed = [];
-const consolejs = await import("../../../src/core/console/console.ts");
+const sprintf_ns = await import("../../../src/core/console/sprintf.ts");
 const { TC_BindClientHost } = await import("../../support/client_host_bind.js");
 common.conSetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
-      args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
+      args.length === 0 ? String(fmt) : sprintf_ns.sprintf(fmt, ...args),
     ),
   () => {},
 );
@@ -48,7 +49,11 @@ host_cmd.Host_InitCommands(quakeGame);
 
 Deno.test("sv_gravity, sv_friction and sv_maxspeed are server cvars and announce changes", () => {
   const announced = [];
-  const vars = [sv_phys.sv_gravity, sv_phys.sv_friction, sv_phys.sv_maxspeed];
+  const vars = [
+    phys_cvars.sv_gravity,
+    sv_phys.sv_friction,
+    sv_phys.sv_maxspeed,
+  ];
   const old = vars.map((v) => v.string);
   try {
     for (const v of vars) {

@@ -23,16 +23,16 @@ const {
   clSetServerSequence,
   clGetEntityFrame,
 } = await import("../../src/core/client/cl_pred.ts");
+const { r_lerpmodels, r_lerpmove, r_nolerp_list } = await import(
+  "../../src/core/draw/render.ts"
+);
 const {
-  r_lerpmodels,
-  r_lerpmove,
-  r_nolerp_list,
   LERP_FINISH,
   LERP_MOVESTEP,
   LERP_RESETANIM,
   LERP_RESETANIM2,
   LERP_RESETMOVE,
-} = await import("../../src/core/draw/render.ts");
+} = await import("../../src/core/common/engine_defs.ts");
 const { MOD_NOLERP, mod_alias } = await import(
   "../../src/core/model/mod_types.ts"
 );

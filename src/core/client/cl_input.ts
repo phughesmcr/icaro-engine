@@ -54,7 +54,6 @@ import { host_timing } from "../host/host_state.ts";
 
 // cl_input.c's, defined in cl_shared.ts and cl_pred.ts so the client's lower
 // modules needn't import this one
-export { cl_forwardspeed, clMoveAngles, clQuantizeAngle };
 
 // Cached buffers for clSendMove (Golden Rule #4)
 const _sendmoveData = new Uint8Array(128);

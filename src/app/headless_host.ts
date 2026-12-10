@@ -112,12 +112,8 @@ import {
   WS_Shutdown,
   WS_ToWebSocketURL,
 } from "../platform/browser/net/net_websocket.ts";
-import {
-  d_8to24table,
-  vid,
-  VID_Init,
-  VID_Shutdown,
-} from "../platform/browser/vid.ts";
+import { VID_Init, VID_Shutdown } from "../platform/browser/vid.ts";
+import { d_8to24table, vid } from "../platform/vid_state.ts";
 import {
   IN_Commands,
   IN_Init,

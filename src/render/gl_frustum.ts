@@ -3,7 +3,7 @@
 // SignbitsForPlane) and modelorg, plus the WebXR per-eye frusta
 // Split out of gl_rmain.ts so gl_rsurf.ts and gl_rdebug.ts can cull without
 // importing gl_rmain.ts, which imports them (the renderer import cycle).
-// gl_rmain.ts re-exports all of it but SignbitsForPlane, and still builds
+// gl_rmain.ts still builds
 // frustum[] in R_SetFrustum.
 
 import { isXRActive, XR_SetupFrusta } from "../platform/vid_state.ts";

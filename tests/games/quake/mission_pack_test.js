@@ -19,7 +19,14 @@ const sbar_common = await import("../../../src/games/quake/sbar_common.ts");
 const { cl: client_cl } = await import("../../../src/core/client/client.ts");
 import { TC_BindClient, TC_Set } from "../../support/client_bind.js";
 const menu = await import("../../../src/games/quake/menu.ts");
-const host = await import("../../../src/core/host/host.ts");
+const menu_dispatch = await import(
+  "../../../src/games/shared/menu/menu_dispatch.ts"
+);
+const menu_levels = await import("../../../src/games/quake/menu_levels.ts");
+const menu_gameoptions = await import(
+  "../../../src/games/shared/menu/menu_gameoptions.ts"
+);
+const server = await import("../../../src/core/server/server.ts");
 const q = await import("../../../src/games/quake/quakedef.ts");
 
 Deno.test("the mission packs' arguments and directories are the content's", () => {
@@ -383,9 +390,9 @@ Deno.test("Sbar: rogue invbar, powered-up weapon, items, armour and ammo icons, 
 });
 
 Deno.test("Sbar: rogue CTF draws the team border and frags instead of the face", () => {
-  const old = host.teamplay.value;
+  const old = server.teamplay.value;
   try {
-    host.teamplay.value = 4; // Capture the Flag
+    server.teamplay.value = 4; // Capture the Flag
     const { pics, chars, fills } = drawSbar("rogue", {
       maxclients: 4,
       scores: [{ name: "p", colors: 0x00, frags: 12 }],
@@ -402,7 +409,7 @@ Deno.test("Sbar: rogue CTF draws the team border and frags instead of the face",
     const frags = chars.filter(([, y]) => y === 3).map((c) => c[2]);
     assertEqual(frags.join(), [18 + 1, 18 + 2].join(), "frags");
 
-    host.teamplay.value = 2;
+    server.teamplay.value = 2;
     assertDrawn(
       drawSbar("rogue", {
         maxclients: 4,
@@ -412,7 +419,7 @@ Deno.test("Sbar: rogue CTF draws the team border and frags instead of the face",
       "face outside CTF modes",
     );
   } finally {
-    host.teamplay.value = old;
+    server.teamplay.value = old;
   }
 });
 
@@ -443,23 +450,23 @@ cmd.cbufInit();
 cmd.cmdInit();
 keys.keyInit();
 if (cvar.cvarFindVar("teamplay") === null) {
-  cvar.cvarRegisterVariable(host.teamplay);
+  cvar.cvarRegisterVariable(server.teamplay);
 }
 
 function gameOptionsKeys(...presses) {
   cmd.cmdExecuteString("menu_gameoptions");
-  for (const k of presses) menu.M_Keydown(k);
+  for (const k of presses) menu_dispatch.M_Keydown(k);
 }
 
 Deno.test("game options menu: hipnotic and rogue episode and level lists, rogue teamplay modes", () => {
   // The menu cursor is module state, so this is one test: it starts on row 0
-  const oldTeamplay = host.teamplay.value;
+  const oldTeamplay = server.teamplay.value;
   try {
     common.comInitArgv(["quake", "-hipnotic"]);
     menu.M_Init();
-    assertEqual(menu.M_NumEpisodes(), 6, "hipnotic episodes");
+    assertEqual(menu_levels.M_NumEpisodes(), 6, "hipnotic episodes");
     assertEqual(
-      menu.M_StartLevel().name,
+      menu_gameoptions.M_StartLevel().name,
       "start",
       "hipnotic starts at Command HQ",
     );
@@ -477,35 +484,39 @@ Deno.test("game options menu: hipnotic and rogue episode and level lists, rogue 
       keys.K_RIGHTARROW,
     );
     assertEqual(
-      menu.M_StartLevel().name,
+      menu_gameoptions.M_StartLevel().name,
       "hip1m2",
       "Fortress of the Dead, second level",
     );
-    menu.M_Keydown(keys.K_UPARROW);
-    menu.M_Keydown(keys.K_LEFTARROW);
-    menu.M_Keydown(keys.K_LEFTARROW);
+    menu_dispatch.M_Keydown(keys.K_UPARROW);
+    menu_dispatch.M_Keydown(keys.K_LEFTARROW);
+    menu_dispatch.M_Keydown(keys.K_LEFTARROW);
     assertEqual(
-      menu.M_StartLevel().name,
+      menu_gameoptions.M_StartLevel().name,
       "hipdm1",
       "wraps back to the Deathmatch Arena",
     );
 
     common.comInitArgv(["quake", "-rogue"]);
     menu.M_Init();
-    assertEqual(menu.M_NumEpisodes(), 4, "rogue episodes");
-    menu.M_Keydown(keys.K_LEFTARROW);
-    assertEqual(menu.M_StartLevel().name, "ctf1", "rogue Deathmatch Arena");
+    assertEqual(menu_levels.M_NumEpisodes(), 4, "rogue episodes");
+    menu_dispatch.M_Keydown(keys.K_LEFTARROW);
+    assertEqual(
+      menu_gameoptions.M_StartLevel().name,
+      "ctf1",
+      "rogue Deathmatch Arena",
+    );
 
     // up to Teamplay (row 3); one step left from Off wraps to the last mode
     cvar.cvarSetValue("teamplay", 0);
-    for (let i = 0; i < 4; i++) menu.M_Keydown(keys.K_UPARROW);
-    menu.M_Keydown(keys.K_LEFTARROW);
-    assertEqual(host.teamplay.value, 6, "rogue wraps to Three Team CTF");
+    for (let i = 0; i < 4; i++) menu_dispatch.M_Keydown(keys.K_UPARROW);
+    menu_dispatch.M_Keydown(keys.K_LEFTARROW);
+    assertEqual(server.teamplay.value, 6, "rogue wraps to Three Team CTF");
 
     common.comInitArgv([]);
     cvar.cvarSetValue("teamplay", 0);
-    menu.M_Keydown(keys.K_LEFTARROW);
-    assertEqual(host.teamplay.value, 2, "id1 wraps to Friendly Fire");
+    menu_dispatch.M_Keydown(keys.K_LEFTARROW);
+    assertEqual(server.teamplay.value, 2, "id1 wraps to Friendly Fire");
   } finally {
     common.comInitArgv([]);
     cvar.cvarSetValue("teamplay", oldTeamplay);
