@@ -807,8 +807,13 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
   (`PScript_ParticleTrail`).
 - **Part 4 (#887):** `particleeffectnum` and `pointparticles`, the names sent
   to clients and kept in savegames, and configs loaded by a dotted name.
-- **Part 5 (#889):** `trailparticles`, and `svcdp_trailparticles` drawn. The
-  rest of this finding is open.
+- **Part 5 (#889):** `trailparticles`, and `svcdp_trailparticles` drawn.
+- **Part 6:** `.traileffectnum` and `.emiteffectnum`, the `traileffect` and
+  `emiteffect` map keys, and `checkextension` for `DP_ENT_TRAILEFFECTNUM`,
+  `FTE_PART_NAMESPACES`, `FTE_PART_NAMESPACE_EFFECTINFO` and
+  `FTE_SV_POINTPARTICLES`. As in QSS, an entity without a model emits nothing.
+  Open: `svc_particle` through a config's `pe_*` effects, and further `r_part`
+  keys.
 
 #### N16. Rain and snow (`DP_TE_PARTICLERAIN`, `DP_TE_PARTICLESNOW`) **Partly fixed (#878)**: builtins, message and drawing; AD's weather waits for N15
 

@@ -16,7 +16,6 @@ import { Cvar_VariableString } from "../console/cvar.ts";
 import { vec3_origin } from "../common/mathlib.ts";
 import { MAX_EDICTS, MAX_PARTICLETYPES } from "../common/engine_defs.ts";
 import {
-  PROTOCOL_ICARO,
   svcdp_pointparticles,
   svcdp_pointparticles1,
   svcdp_precache,
@@ -148,8 +147,6 @@ server_context.SV_ParseEffectKey = SV_ParseEffectKey;
 
 /** An entity's particle effect number, from its field if the progs has one */
 function effectNum(ent: edict_t, ofs: number, own: number): number {
-  // only PROTOCOL_ICARO carries them
-  if (SV_Server().protocol !== PROTOCOL_ICARO) return 0;
   const num = ofs < 0 ? own : ent._fieldAccessor.getFloat(ofs) | 0;
   return num > 0 && num < MAX_PARTICLETYPES ? num : 0;
 }
