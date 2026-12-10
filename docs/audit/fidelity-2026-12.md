@@ -185,7 +185,7 @@ regressions.
 - **Size:** M (`gl_mesh.ts` sizes its buffers from `MAXALIASTRIS`).
   **Confidence:** read, and confirmed by the refute pass.
 
-### B1. `traceline` that ignores `world` still hits entities with no owner
+### B1. `traceline` that ignores `world` still hits entities with no owner **Fixed (#823)**
 
 - **Where:** Server. `src/core/server/world.ts` `SV_ClipToLinks` (and the
   same test in `SV_ClipToLagged`). Reference: `WinQuake/world.c`

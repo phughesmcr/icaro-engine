@@ -647,7 +647,7 @@ Deno.test("SV_RecursiveHullCheck stops at the start for a NaN end instead of han
 });
 
 // A point trace along +x from the origin
-function traceAlongX() {
+function traceAlongX(passedict = null) {
   const zero = new Float32Array(3);
   return SV_Move(
     zero,
@@ -655,7 +655,7 @@ function traceAlongX() {
     zero,
     new Float32Array([200, 0, 0]),
     0, // MOVE_NORMAL
-    null,
+    passedict,
   );
 }
 
@@ -705,6 +705,21 @@ Deno.test("a SOLID_BSP entity with no brush model clips as its box", () => {
       assert(trace.ent === ent, `${name}: hits the entity`);
       assertNear(trace.endpos[0], 100, 0.1, `${name}: stops at its box`);
     }
+  });
+});
+
+Deno.test("a trace that ignores the world passes entities with no owner", () => {
+  withSavedServer(() => {
+    const edicts = setupWorld(4);
+    const ent = edicts[1];
+    setBox(ent, [108, 0, 0], 8);
+    ent.v.solid = SOLID_BBOX;
+    SV_LinkEdict(ent, false);
+
+    assertEqual(traceAlongX(edicts[0]).ent, null, "owner is the world");
+    ent.v.owner = edicts[2].index;
+    assert(traceAlongX(edicts[0]).ent === ent, "an owned entity is hit");
+    assert(traceAlongX().ent === ent, "nothing ignored: hit");
   });
 });
 

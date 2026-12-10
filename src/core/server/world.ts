@@ -1413,10 +1413,10 @@ function SV_ClipToLinks(node: areanode_t, clip: moveclip_t): void {
     }
 
     if (passedict) {
-      // don't clip against own missiles
-      // owner field is an entity index, need PROG_TO_EDICT to get entity reference
-      const touch_owner = touch._intView[EV_OWNER];
-      if (touch_owner !== 0 && PROG_TO_EDICT(touch_owner) === passedict) {
+      // don't clip against own missiles. As id, no zero test: an owner of 0
+      // is the world, so a trace that ignores the world passes every entity
+      // with no owner. FTEQW (World_Move) hits them instead.
+      if (PROG_TO_EDICT(touch._intView[EV_OWNER]) === passedict) {
         l = next;
         continue;
       }
@@ -1610,8 +1610,8 @@ function SV_ClipToLagged(
     }
 
     if (passedict) {
-      const touch_owner = touch._intView[EV_OWNER];
-      if (touch_owner !== 0 && PROG_TO_EDICT(touch_owner) === passedict) {
+      // as SV_ClipToLinks
+      if (PROG_TO_EDICT(touch._intView[EV_OWNER]) === passedict) {
         continue;
       }
       const pass_owner = passedict._intView[EV_OWNER];
