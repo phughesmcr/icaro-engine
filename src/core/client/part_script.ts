@@ -7,8 +7,8 @@
  *
  * A part of QSS's r_part_fte.c: the keys that falling and splashing particles
  * use. Not ported: trails, beams, clipped decals, ramps, sounds, emitters
- * (rain from sky surfaces among them), `+name` chains in `r_part` configs and
- * clipping against entities. Unknown keys are ignored.
+ * (rain from sky surfaces among them) and `+name` chains in `r_part` configs.
+ * Unknown keys are ignored.
  */
 
 import {
@@ -26,10 +26,13 @@ import {
   PScript_ParseParticleFont,
 } from "./part_effectinfo.ts";
 import { CL_AllocDlight } from "./cl_main.ts";
-import { cl } from "./client.ts";
+import { cl, cl_visedicts } from "./client.ts";
+import { cl_state } from "./cl_state.ts";
+import { vec3_origin } from "../common/mathlib.ts";
+import type { entity_t } from "../common/engine_defs.ts";
 import { d_8to24table } from "../../platform/vid_state.ts";
 import { Mod_PointInLeaf } from "../model/model.ts";
-import type { model_t } from "../model/mod_types.ts";
+import { mod_brush, type model_t } from "../model/mod_types.ts";
 import { PM_RecursiveHullCheck, pmtrace_t } from "./pmove.ts";
 import {
   CONTENTS_LAVA,
@@ -638,6 +641,36 @@ function spawn(
 
 const _org = new Float32Array(3);
 
+const PE_COLOUR = Array.from({ length: 256 }, (_, i) => "pe_" + i);
+
+/**
+ * svc_particle through the loaded configs: `pe_<colour>`, else by count
+ * pe_size3, pe_size2 or pe_default in the colour's row of 8. False when none
+ * takes it, and the caller draws id's.
+ * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_RunParticleEffect
+ */
+export function PScript_RunParticle(
+  world: model_t | null,
+  org: Float32Array,
+  dir: Float32Array,
+  color: number,
+  count: number,
+  time: number,
+): boolean {
+  PScript_EnsureConfigs(world);
+  let t = PScript_FindParticleType(PE_COLOUR[color & 255]);
+  if (t === null) {
+    if (count > 130) t = PScript_FindParticleType("pe_size3");
+    if (t === null && count > 20) t = PScript_FindParticleType("pe_size2");
+    t ??= PScript_FindParticleType("pe_default");
+    if (t === null) return false;
+    t.colorIndex = color & ~7;
+    t.colorRand = 8;
+  }
+  runEffect(org, dir, count, t, -1, time);
+  return true;
+}
+
 /**
  * Spawns the loaded effect of this name, if there is one; else the caller
  * draws id's. `dir` null stands still.
@@ -821,9 +854,86 @@ function underwater(world: model_t, o: number): boolean {
   return inFluid(world, _start);
 }
 
+/** The brush entities of this frame, gathered by the first trace that asks */
+const brushes: entity_t[] = [];
+let brushCount = -1;
+
+function gatherBrushes(world: model_t): void {
+  brushCount = 0;
+  for (let i = 0; i < cl_state.cl_numvisedicts; i++) {
+    const ent = cl_visedicts[i];
+    const model = ent?.model;
+    if (model == null || model === world || model.type !== mod_brush) continue;
+    brushes[brushCount++] = ent!;
+  }
+}
+
+const _relStart = new Float32Array(3);
+const _relEnd = new Float32Array(3);
+/** Where the nearest hit of the last traceBrushes was */
+const _hit = new Float32Array(3);
+
+/** Traces `_start` to `_end` against `model` at `at`; the nearer fraction */
+function traceModel(
+  model: model_t,
+  at: ArrayLike<number>,
+  best: number,
+): number {
+  for (let j = 0; j < 3; j++) {
+    _relStart[j] = _start[j] - at[j];
+    _relEnd[j] = _end[j] - at[j];
+  }
+  _trace.allsolid = true;
+  _trace.startsolid = false;
+  _trace.inopen = false;
+  _trace.inwater = false;
+  _trace.fraction = 1;
+  _trace.endpos.set(_relEnd);
+  const hull = model.hulls[0];
+  PM_RecursiveHullCheck(
+    hull,
+    hull.firstclipnode,
+    0,
+    1,
+    _relStart,
+    _relEnd,
+    _trace,
+  );
+  if (_trace.fraction >= best) return best;
+  for (let j = 0; j < 3; j++) _hit[j] = _trace.endpos[j] + at[j];
+  _normal.set(_trace.plane.normal);
+  return _trace.fraction;
+}
+
+/** Whether the segment's box meets the entity's */
+function nearBrush(ent: entity_t): boolean {
+  const model = ent.model!;
+  for (let j = 0; j < 3; j++) {
+    const lo = Math.min(_start[j], _end[j]) - ent.origin[j];
+    const hi = Math.max(_start[j], _end[j]) - ent.origin[j];
+    if (lo > model.maxs[j] || hi < model.mins[j]) return false;
+  }
+  return true;
+}
+
+/**
+ * Traces `_start` to `_end` against the world and the brush entities (which
+ * don't turn, as in QSS), leaving the nearest hit in `_hit` and `_normal`.
+ * @see Quakespasm-Spiked Quake/r_part_fte.c CL_TraceLine
+ */
+function traceBrushes(world: model_t): boolean {
+  if (brushCount < 0) gatherBrushes(world);
+  let frac = traceModel(world, vec3_origin, 1);
+  for (let i = 0; i < brushCount; i++) {
+    const ent = brushes[i];
+    if (nearBrush(ent)) frac = traceModel(ent.model!, ent.origin, frac);
+  }
+  return frac < 1;
+}
+
 /**
  * Moves the particles on by `frametime`, and bounces or splashes those whose
- * type clips against the world.
+ * type clips against the world and its brush entities.
  * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_DrawParticleTypes
  */
 export function PScript_UpdateParticles(
@@ -834,6 +944,7 @@ export function PScript_UpdateParticles(
   const p = particles;
   if (frametime <= 0) return;
 
+  brushCount = -1;
   flurryTime -= frametime;
   const doFlurry = flurryTime < 0;
   if (doFlurry) flurryTime = 0.1 + Math.random() * 0.3;
@@ -881,15 +992,7 @@ export function PScript_UpdateParticles(
       _end[j] = p.org[o + j];
       p.oldOrg[o + j] = p.org[o + j];
     }
-    _trace.allsolid = true;
-    _trace.startsolid = false;
-    _trace.inopen = false;
-    _trace.inwater = false;
-    _trace.fraction = 1;
-    _trace.endpos.set(_end);
-    PM_RecursiveHullCheck(world.hulls[0], 0, 0, 1, _start, _end, _trace);
-    if (_trace.fraction >= 1) continue;
-    _normal.set(_trace.plane.normal);
+    if (!traceBrushes(world)) continue;
 
     if (t.clipBounce < 0) {
       remove(n);
@@ -898,7 +1001,7 @@ export function PScript_UpdateParticles(
         p.vel[o + 2] * _normal[2]) * -t.clipBounce;
       for (let j = 0; j < 3; j++) {
         p.vel[o + j] += into * _normal[j];
-        p.org[o + j] = p.oldOrg[o + j] = _trace.endpos[j];
+        p.org[o + j] = p.oldOrg[o + j] = _hit[j];
       }
     } else {
       const splash = types.get(t.clipType);
@@ -911,7 +1014,7 @@ export function PScript_UpdateParticles(
       remove(n);
       if (splash !== undefined && splash.count > 0) {
         runEffect(
-          _trace.endpos,
+          _hit,
           _dir,
           t.clipCount / splash.count,
           splash,

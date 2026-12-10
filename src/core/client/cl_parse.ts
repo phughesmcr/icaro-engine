@@ -4,6 +4,7 @@
 import {
   PScript_PrecacheEffect,
   PScript_RunEffect,
+  PScript_RunParticle,
   PScript_Trail,
 } from "./part_script.ts";
 import { MAX_PARTICLETYPES } from "../common/engine_defs.ts";
@@ -2027,6 +2028,15 @@ function CL_ParseParticleEffect() {
   const msgcount = MSG_ReadByte();
   const color = MSG_ReadByte();
 
+  // QSS r_part.c R_ParseParticleEffect: a loaded effect takes id's place
+  const world = cl.worldmodel;
+  if (msgcount === 255) {
+    if (
+      PScript_RunEffect(world, "te_explosion", _ppeOrg, _ppeDir, 1, cl.time)
+    ) return;
+  } else if (
+    PScript_RunParticle(world, _ppeOrg, _ppeDir, color, msgcount, cl.time)
+  ) return;
   const count = msgcount === 255 ? 1024 : msgcount;
   cl_particles.runParticleEffect(_ppeOrg, _ppeDir, color, count);
 }
