@@ -58,12 +58,12 @@ import {
 } from "../console/cvar.ts";
 import { Cmd_AddCommand } from "../console/cmd.ts";
 import {
-  Key_BeginModal,
   key_console,
   key_game,
   key_message,
-  Key_ModalYes,
-  Key_SetExternals,
+  keyBeginModal,
+  keyModalYes,
+  keySetExternals,
 } from "../keys/keys.ts";
 import { host_timescale } from "../host/host.ts";
 import {
@@ -86,7 +86,7 @@ import { cl_state } from "../client/cl_state.ts";
 import { scr_state, scr_viewsize } from "./scr_state.ts";
 import { host_timing } from "../host/host_state.ts";
 import { con_state } from "../console/con_state.ts";
-import { key_state } from "../keys/key_state.ts";
+import { keyState } from "../keys/key_state.ts";
 import { INPUT_RegisterPort } from "../../platform/ports/input_port.ts";
 
 export { scr_viewsize };
@@ -448,7 +448,7 @@ function SCR_CheckDrawCenterString() {
   if (scr_centertime_off <= 0 && cl.intermission === 0) {
     return;
   }
-  if (key_state.key_dest !== key_game) {
+  if (keyState.keyDest !== key_game) {
     return;
   }
   // Deviation (FitzQuake/Ironwail): not in id's C. The timer above keeps
@@ -647,7 +647,7 @@ function SCR_SizeDown_f() {
 }
 
 export function SCR_Init(): void {
-  Key_SetExternals({
+  keySetExternals({
     scr_conscale,
     Draw_GetVirtualHeight,
     Draw_SetCanvasScale,
@@ -917,7 +917,7 @@ export function SCR_SetUpToDrawConsole(): void {
   if (forcedup) {
     scr_conlines = _vid.height; // full screen
     scr_state.scr_con_current = scr_conlines;
-  } else if (key_state.key_dest === key_console) {
+  } else if (keyState.keyDest === key_console) {
     scr_conlines = _vid.height / 2; // half screen
   } else {
     scr_conlines = 0; // none visible
@@ -958,7 +958,7 @@ function SCR_DrawConsole() {
     Con_DrawConsole(scr_state.scr_con_current, true);
     clearconsole = 0;
   } else {
-    if (key_state.key_dest === key_game || key_state.key_dest === key_message) {
+    if (keyState.keyDest === key_game || keyState.keyDest === key_message) {
       Con_DrawNotify(); // only draw notify in game
     }
   }
@@ -984,7 +984,7 @@ export function SCR_ModalMessage(
   // draw a fresh screen
   scr_drawdialog = true;
 
-  Key_BeginModal(function (yes) {
+  keyBeginModal(function (yes) {
     if (scr_a11y_hook !== null) scr_a11y_hook("", true); // answered
     scr_drawdialog = false;
     callback(yes);
@@ -1026,7 +1026,7 @@ function SCR_DrawNotifyString() {
     start++; // skip the \n
   }
 
-  SCR_DrawYesNo(_vid.width >> 1, SCR_ModalYesNoTop(), Key_ModalYes());
+  SCR_DrawYesNo(_vid.width >> 1, SCR_ModalYesNoTop(), keyModalYes());
 }
 
 // Top of SCR_DrawNotifyString's YES / NO row: a blank line under the text
@@ -1456,9 +1456,9 @@ export function SCR_UpdateScreen(): void {
   } else if (scr_state.scr_drawloading) {
     SCR_DrawLoading();
     if (client !== null) client.drawHud();
-  } else if (cl.intermission === 1 && key_state.key_dest === key_game) {
+  } else if (cl.intermission === 1 && keyState.keyDest === key_game) {
     if (client !== null) client.drawIntermission();
-  } else if (cl.intermission === 2 && key_state.key_dest === key_game) {
+  } else if (cl.intermission === 2 && keyState.keyDest === key_game) {
     if (client !== null) client.drawFinale();
     SCR_CheckDrawCenterString();
   } else {

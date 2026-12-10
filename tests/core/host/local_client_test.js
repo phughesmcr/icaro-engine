@@ -9,7 +9,7 @@ const { localClient, setLocalClient } = await import(
 const { client_host_state } = await import(
   "../../../src/core/host/client_host.ts"
 );
-const { key_state } = await import("../../../src/core/keys/key_state.ts");
+const { keyState } = await import("../../../src/core/keys/key_state.ts");
 const { key_game, key_console } = await import(
   "../../../src/core/keys/keys.ts"
 );
@@ -19,20 +19,20 @@ const { STAT_MONSTERS, STAT_TOTALMONSTERS } = await import(
 
 function withClient(host, fn) {
   const savedHost = client_host_state.host;
-  const savedDest = key_state.key_dest;
+  const savedDest = keyState.keyDest;
   client_host_state.host = host;
   try {
     fn();
   } finally {
     client_host_state.host = savedHost;
-    key_state.key_dest = savedDest;
+    keyState.keyDest = savedDest;
     setLocalClient(null);
   }
 }
 
 Deno.test("with no client the server sees no one, always in the game", () => {
   withClient(null, () => {
-    key_state.key_dest = key_game;
+    keyState.keyDest = key_game;
     const local = localClient();
     assertEqual(local.present, false);
     assertEqual(local.inGame, true);
@@ -53,7 +53,7 @@ Deno.test("the default view reads the client on this thread", () => {
     cl: { intermission: 1, levelname: "the Slipgate Complex", stats },
   };
   withClient(host, () => {
-    key_state.key_dest = key_console;
+    keyState.keyDest = key_console;
     const local = localClient();
     assertEqual(local.present, true);
     assertEqual(local.inGame, false);
@@ -64,7 +64,7 @@ Deno.test("the default view reads the client on this thread", () => {
     assertEqual(local.totalMonsters, 12);
 
     host.cls.signon = 3;
-    key_state.key_dest = key_game;
+    keyState.keyDest = key_game;
     assertEqual(localClient().signedOn, false);
     assertEqual(localClient().inGame, true);
   });

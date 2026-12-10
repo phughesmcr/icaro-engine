@@ -36,7 +36,7 @@ export const LAUNCHER_COMMAND = "menu_launcher";
 // QUIT MENU
 
 // Deliberate deviation (web-only input): the quit prompt offers a YES / NO
-// choice like SCR_ModalMessage's (see keys.ts Key_BeginModal), so a gamepad
+// choice like SCR_ModalMessage's (see keys.ts keyBeginModal), so a gamepad
 // or touch can answer it. It starts on NO.
 let m_quit_yes = false;
 const QUIT_YESNO_X = 160; // centre and top of the choice, in menu space

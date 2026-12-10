@@ -32,12 +32,12 @@ import {
   K_DOWNARROW,
   K_ENTER,
   K_ESCAPE,
-  Key_Event,
   key_game,
   key_menu,
+  keyEvent,
 } from "../../../src/core/keys/keys.ts";
 import { Host_WriteConfiguration } from "../../../src/core/host/host.ts";
-import { key_state } from "../../../src/core/keys/key_state.ts";
+import { keyState } from "../../../src/core/keys/key_state.ts";
 import { OP_ADD_F, OP_DONE } from "../../../src/core/progs/pr_comp.ts";
 import { cl_qcvm } from "../../../src/core/progs/progs_state.ts";
 import { PROGHEADER_CRC } from "../../../src/core/server/progdefs.ts";
@@ -84,8 +84,8 @@ globalThis.window ??= { devicePixelRatio: 1 };
 const client = game_client_state.client;
 
 function press(key) {
-  Key_Event(key, true);
-  Key_Event(key, false);
+  keyEvent(key, true);
+  keyEvent(key, false);
 }
 
 const labels = () => M_MenuRows().map((row) => row.label).join(", ");
@@ -237,7 +237,7 @@ Deno.test("icaro: each main menu row opens its screen, and escape leaves it", ()
 
   choose("Continue");
   assertEqual(menu_state.m_state, m_none, "Continue closes the menu");
-  assertEqual(key_state.key_dest, key_game, "and goes back to the game");
+  assertEqual(keyState.keyDest, key_game, "and goes back to the game");
 
   Cmd_ExecuteString("menu_credits", src_command);
   assertEqual(menu_state.m_state, m_credits, "credits");
@@ -249,7 +249,7 @@ Deno.test("icaro: each main menu row opens its screen, and escape leaves it", ()
   assertEqual(menu_state.m_state, m_options, "credits go back to Options");
   press(K_ESCAPE);
   press(K_ESCAPE);
-  assertEqual(key_state.key_dest, key_game, "escape closes the main menu");
+  assertEqual(keyState.keyDest, key_game, "escape closes the main menu");
 });
 
 Deno.test("icaro: the main menu draws the rows that show, from the base's art", () => {
@@ -373,7 +373,7 @@ Deno.test("icaro: New Game asks before it ends a game", () => {
   press(K_ESCAPE);
   Cbuf_Execute();
   assert(sv.active, "and does after escape");
-  assertEqual(key_state.key_dest, key_menu, "back at the menu");
+  assertEqual(keyState.keyDest, key_menu, "back at the menu");
   press(K_ESCAPE);
 });
 

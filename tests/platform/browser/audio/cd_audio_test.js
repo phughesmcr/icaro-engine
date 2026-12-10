@@ -132,51 +132,65 @@ Deno.test("a track that ended without looping does not come back on unpause", as
   });
 });
 
-Deno.test("a bad track keeps the current music playing", async () => {
+/** Pause then resume: a play() only if music was playing. */
+function resumes(el) {
+  const plays = el.plays.length;
+  cd_audio.CDAudio_Pause();
+  cd_audio.CDAudio_Resume();
+  return el.plays.length > plays;
+}
+
+Deno.test("a bad track stops the current music", async () => {
   await withCD(() => {
     cd_audio.CDAudio_Play(2, true);
     const el = FakeAudio.last;
-    const pauses = el.pauses;
+    assertEqual(resumes(el), true, "playing");
 
-    // a map with sounds 0 sends svc_cdtrack 0
+    // a map with sounds 0 sends svc_cdtrack 0: silence, as in QuakeSpasm
     cd_audio.CDAudio_Play(0, false);
-    assertEqual(el.pauses, pauses, "not stopped");
-    assertEqual(el.src, "a/track02.ogg", "source unchanged");
+    assertEqual(resumes(el), false, "stopped");
 
-    // looping wasn't cleared, so the end of the track doesn't stop it
-    el.onended();
-    cd_audio.CDAudio_Pause();
-    assertEqual(el.pauses, pauses + 1, "still playing after onended");
+    // the next map's track starts afresh
+    cd_audio.CDAudio_Play(2, true);
+    assertEqual(FakeAudio.last.src, "a/track02.ogg", "plays again");
   });
 });
 
-Deno.test("a track with no URL keeps the current music playing", async () => {
+Deno.test("a track with no URL stops the current music", async () => {
   await withCD(() => {
     cd_audio.CDAudio_Play(2, true);
     const el = FakeAudio.last;
-    const pauses = el.pauses;
     cd_audio.CDAudio_SetTrackURLProvider((track) =>
       track === 2 ? trackURLs(track) : []
     );
     cd_audio.CDAudio_Play(3, false);
-    assertEqual(el.pauses, pauses, "not stopped");
-    assertEqual(el.src, "a/track02.ogg", "source unchanged");
+    assertEqual(resumes(el), false, "stopped");
+  });
+});
+
+Deno.test("the same track already playing continues", async () => {
+  await withCD(() => {
+    cd_audio.CDAudio_Play(2, true);
+    const el = FakeAudio.last;
+    const plays = el.plays.length;
+    cd_audio.CDAudio_Play(2, true);
+    assertEqual(FakeAudio.last, el, "same element");
+    assertEqual(el.plays.length, plays, "not restarted");
   });
 });
 
 Deno.test("the track number wraps to a byte, as in C", async () => {
   await withCD(() => {
     cd_audio.CDAudio_Play(258, true);
-    const el = FakeAudio.last;
-    assertEqual(el.src, "a/track02.ogg", "258 plays track 2");
+    assertEqual(FakeAudio.last.src, "a/track02.ogg", "258 plays track 2");
 
-    // 256 wraps to 0: a bad track
+    // 256 wraps to 0: a bad track, which stops the music
     cd_audio.CDAudio_Play(256, true);
-    assertEqual(el.src, "a/track02.ogg", "256 rejected");
+    assertEqual(resumes(FakeAudio.last), false, "256 is track 0");
 
     // -1 wraps to 255, a track like any other: bgmusic.c looks for its file
     cd_audio.CDAudio_Play(-1, true);
-    assertEqual(el.src, "a/track255.ogg", "-1 plays track 255");
+    assertEqual(FakeAudio.last.src, "a/track255.ogg", "-1 plays track 255");
   });
 });
 

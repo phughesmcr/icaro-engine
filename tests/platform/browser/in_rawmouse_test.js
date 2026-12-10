@@ -2,7 +2,7 @@
 // fullscreen fallback) and the browser input handlers.
 import { assertEqual } from "../../support/assert.js";
 import { makeInputDom, withInputDom } from "../../support/fake_input_dom.js";
-import { key_state } from "../../../src/core/keys/key_state.ts";
+import { keyState } from "../../../src/core/keys/key_state.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/gl_rsurf.ts");
@@ -53,7 +53,7 @@ async function withFakeDom(lockResult, fn) {
 
   try {
     await withInputDom(input, async () => {
-      key_state.key_dest = keys.key_game;
+      keyState.keyDest = keys.key_game;
       await fn({
         doc,
         body,

@@ -23,7 +23,7 @@ import { key_game } from "../../src/core/keys/keys.ts";
 import { IT_QUAD, STAT_HEALTH } from "../../src/games/quake/quakedef.ts";
 import { GD_BASE_MAPS } from "../../gamedata/game_data.ts";
 import { TD_WithBasePak } from "../support/test_data.js";
-import { key_state } from "../../src/core/keys/key_state.ts";
+import { keyState } from "../../src/core/keys/key_state.ts";
 import { Cvar_FindVar } from "../../src/core/console/cvar.ts";
 import { r_nolerp_list } from "../../src/core/draw/render.ts";
 import { game_client_state } from "../../src/core/game/game_client.ts";
@@ -110,8 +110,8 @@ Deno.test("headless: map start signs a loopback client on", async () => {
     "client world model",
   );
   assert(
-    key_state.key_dest === key_game,
-    "key_dest " + key_state.key_dest + ": the server would not run physics",
+    keyState.keyDest === key_game,
+    "key_dest " + keyState.keyDest + ": the server would not run physics",
   );
 });
 

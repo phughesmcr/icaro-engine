@@ -501,7 +501,7 @@ export async function CL_EstablishConnection(
           message :
           "Connection failed",
       );
-      key_state.key_dest = key_menu;
+      keyState.keyDest = key_menu;
     }
 
     return false;
@@ -528,7 +528,7 @@ export async function CL_EstablishConnection(
     // Return to menu if we should
     if (M_ShouldReturnOnError()) {
       M_ConnectionError("Connection refused");
-      key_state.key_dest = key_menu;
+      keyState.keyDest = key_menu;
     }
 
     return false;
@@ -1701,7 +1701,7 @@ export function CL_Init(): void {
     giveUp: (reason: string) => {
       Con_Printf("%s\n", reason);
       M_ConnectionError(reason);
-      key_state.key_dest = key_menu;
+      keyState.keyDest = key_menu;
     },
     now: () => Date.now(),
     setTimer: (fn: () => void, ms: number) => setTimeout(fn, ms),
@@ -1808,7 +1808,7 @@ import {
   INPUT_RegisterPort,
 } from "../../platform/ports/input_port.ts";
 import { host_timing } from "../host/host_state.ts";
-import { key_state } from "../keys/key_state.ts";
+import { keyState } from "../keys/key_state.ts";
 
 // cl_main.c's cvars, defined in cl_shared.ts so the client's lower modules
 // needn't import this one

@@ -1,8 +1,8 @@
 /**
- * Thin C-API facade for keyboard input, bindings, console line editing, and
- * chat prompts (`Key_*`, `History_Init`, `PasteToConsole`). Owns
- * `defaultKeySystem` (`src/core/keys/key_system.ts`) wired to `key_state`,
- * `key_lines`, `keybindings`, console/command ports, storage, and safe
+ * Function facade for keyboard input, bindings, console line editing, and
+ * chat prompts (`key*`, `historyInit`, `PasteToConsole`). Owns
+ * `defaultKeySystem` (`src/core/keys/key_system.ts`) wired to `keyState`,
+ * `keyLines`, `keybindings`, console/command ports, storage, and safe
  * structural paste/clipboard access without DOM library globals.
  *
  * Origin: Icaro; WinQuake/keys.c; WinQuake/keys.h; QuakeSpasm Quake/keys.c; Ironwail Quake/keys.c
@@ -59,8 +59,8 @@ import {
   Con_TabComplete,
 } from "../console/console.ts";
 import { game_client_state } from "../game/game_client.ts";
-import { key_state } from "./key_state.ts";
-import { key_lines, keybindings } from "./key_tables.ts";
+import { keyState } from "./key_state.ts";
+import { keybindings, keyLines } from "./key_tables.ts";
 import {
   HISTORY_STORAGE_KEY,
   type KeyHistoryDefaultStore,
@@ -163,8 +163,8 @@ const defaultMenuHooks: KeyMenuHooks = {
 
 /** Single default `KeySystem` instance backing the C-named `Key_*` facade. */
 export const defaultKeySystem: KeySystem = new KeySystem({
-  state: key_state,
-  tables: { key_lines, keybindings },
+  state: keyState,
+  tables: { keyLines, keybindings },
   conState: con_state,
   cbufAddText: Cbuf_AddText,
   addCommand: Cmd_AddCommand,
@@ -185,43 +185,49 @@ export const defaultKeySystem: KeySystem = new KeySystem({
   },
 });
 
-/** Auto-repeat counters per key slot (`0..255`), backed by `defaultKeySystem.keyRepeats`. */
-export const key_repeats: Int32Array = defaultKeySystem.keyRepeats;
+/**
+ * Auto-repeat counters per key slot (`0..255`), backed by `defaultKeySystem.keyRepeats`.
+ * @see WinQuake/keys.c key_repeats
+ */
+export const keyRepeats: Int32Array = defaultKeySystem.keyRepeats;
 
-/** Enters modal message capture mode until answered by key or UI choice (`Key_BeginModal`). */
-export function Key_BeginModal(callback: (yes: boolean) => void): void {
+/** Enters modal message capture mode until answered by key or UI choice. */
+export function keyBeginModal(callback: (yes: boolean) => void): void {
   defaultKeySystem.beginModal(callback);
 }
 
-/** Returns true while a modal message callback is awaiting an answer (`Key_ModalActive`). */
-export function Key_ModalActive(): boolean {
+/** Returns true while a modal message callback is awaiting an answer. */
+export function keyModalActive(): boolean {
   return defaultKeySystem.modalActive();
 }
 
 /** Returns the currently highlighted modal choice (`true` = YES, `false` = NO). */
-export function Key_ModalYes(): boolean {
+export function keyModalYes(): boolean {
   return defaultKeySystem.modalYes();
 }
 
-/** Sets the highlighted modal choice (`Key_SetModalYes`). */
-export function Key_SetModalYes(yes: boolean): void {
+/** Sets the highlighted modal choice. */
+export function keySetModalYes(yes: boolean): void {
   defaultKeySystem.setModalYes(yes);
 }
 
-/** Replaces any supplied client/screen external hooks (`Key_SetExternals`). */
-export function Key_SetExternals(externals: KeyExternals): void {
+/** Replaces any supplied client/screen external hooks. */
+export function keySetExternals(externals: KeyExternals): void {
   defaultKeySystem.setExternals(externals);
 }
 
 /** Overrides the console history persistence store (`null` disables, `undefined` restores default). */
-export function Key_SetHistoryStorage(
+export function keySetHistoryStorage(
   storage: KeyHistoryStorage | null | undefined,
 ): void {
   defaultKeySystem.editor.setHistoryStorage(storage);
 }
 
-/** Resets console edit lines and loads persisted history (`QuakeSpasm Quake/keys.c` `History_Init`). */
-export function History_Init(): void {
+/**
+ * Resets console edit lines and loads persisted history.
+ * @see QuakeSpasm Quake/keys.c History_Init
+ */
+export function historyInit(): void {
   defaultKeySystem.editor.historyInit();
 }
 
@@ -230,46 +236,61 @@ export function PasteToConsole(text: string): void {
   defaultKeySystem.editor.pasteToConsole(text);
 }
 
-/** Assigns `binding` to `keynum` in the default keybinding table (`WinQuake/keys.c` `Key_SetBinding`). */
-export function Key_SetBinding(keynum: number, binding: string): void {
+/**
+ * Assigns `binding` to `keynum` in the default keybinding table.
+ * @see WinQuake/keys.c Key_SetBinding
+ */
+export function keySetBinding(keynum: number, binding: string): void {
   defaultKeySystem.bindings.setBinding(keynum, binding);
 }
 
-/** Serializes all active keybindings as `bind "<key>" "<value>"\n` lines (`WinQuake/keys.c` `Key_WriteBindings`). */
-export function Key_WriteBindings(): string {
+/**
+ * Serializes all active keybindings as `bind "<key>" "<value>"\n` lines.
+ * @see WinQuake/keys.c Key_WriteBindings
+ */
+export function keyWriteBindings(): string {
   return defaultKeySystem.bindings.writeBindings();
 }
 
-/** Initializes the default key system, key tables, paste listener, and binding commands (`WinQuake/keys.c` `Key_Init`). */
-export function Key_Init(): void {
+/**
+ * Initializes the default key system, key tables, paste listener, and binding commands.
+ * @see WinQuake/keys.c Key_Init
+ */
+export function keyInit(): void {
   defaultKeySystem.init();
 }
 
-/** Processes a key-down or key-up event on the default key system (`WinQuake/keys.c` `Key_Event`). */
-export function Key_Event(key: number, down: boolean): void {
+/**
+ * Processes a key-down or key-up event on the default key system.
+ * @see WinQuake/keys.c Key_Event
+ */
+export function keyEvent(key: number, down: boolean): void {
   defaultKeySystem.keyEvent(key, down);
 }
 
-/** Clears all held key states and repeat counts on the default key system (`WinQuake/keys.c` `Key_ClearStates`). */
-export function Key_ClearStates(): void {
+/**
+ * Clears all held key states and repeat counts on the default key system.
+ * @see WinQuake/keys.c Key_ClearStates
+ */
+export function keyClearStates(): void {
   defaultKeySystem.clearStates();
 }
 
 NET_RegisterPort({
   setKeyDestMenu: () => {
-    key_state.key_dest = key_menu;
+    keyState.keyDest = key_menu;
   },
 });
 
 INPUT_RegisterPort({
-  keyEvent: Key_Event,
-  keyClearStates: Key_ClearStates,
-  keyModalActive: Key_ModalActive,
-  getKeyDest: () => key_state.key_dest,
+  keyEvent,
+  keyClearStates,
+  keyModalActive,
+  getKeyDest: () => keyState.keyDest,
   getKeybindings: () => keybindings,
 });
 
 STORAGE_RegisterPort({
-  getKeyDest: () => key_state.key_dest,
-  keyWriteBindings: Key_WriteBindings,
+  getKeyDest: () => keyState.keyDest,
+  keyWriteBindings,
 });

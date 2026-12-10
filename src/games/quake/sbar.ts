@@ -48,7 +48,7 @@ import {
   CL_HasCSQCHud,
 } from "../../core/client/cl_csqc.ts";
 import { key_menu } from "../../core/keys/keys.ts";
-import { key_state } from "../../core/keys/key_state.ts";
+import { keyState } from "../../core/keys/key_state.ts";
 import { quake_args_state } from "./content.ts";
 import { qc_services } from "../shared/qc_services.ts";
 import type { ClientPic } from "../../core/game/game_module.ts";
@@ -938,7 +938,7 @@ export function Sbar_Draw(): void {
   if (CL_CanDrawCSQCHud()) {
     const hasScores = CL_DrawCSQCHud(
       sbar_state.sb_showscores,
-      key_state.key_dest === key_menu,
+      keyState.keyDest === key_menu,
     );
     if (
       hasScores === false && cl.gametype === GAME_DEATHMATCH &&

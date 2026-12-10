@@ -66,7 +66,7 @@ import {
   host_timescale,
 } from "../../../src/core/host/host.ts";
 import { host_timing } from "../../../src/core/host/host_state.ts";
-import { key_state } from "../../../src/core/keys/key_state.ts";
+import { keyState } from "../../../src/core/keys/key_state.ts";
 import {
   key_console,
   key_game,
@@ -1097,7 +1097,7 @@ Deno.test("netstats adds loss and choke on a remote connection only", () => {
 
 Deno.test("netstats leaves out what is recorded behind the console", () => {
   withClient(() => {
-    const dest = key_state.key_dest;
+    const dest = keyState.keyDest;
     try {
       fillRings([], [], []);
       let sequence = 10;
@@ -1107,22 +1107,22 @@ Deno.test("netstats leaves out what is recorded behind the console", () => {
       };
       const moves = () => [...CL_NetStats().slice(8, 10)];
 
-      key_state.key_dest = key_game;
+      keyState.keyDest = key_game;
       move(0); // first sight
       move(8);
       move(16);
-      key_state.key_dest = key_console;
+      keyState.keyDest = key_console;
       assertJson(moves(), [2, 8]); // nothing recorded behind it yet
       move(16);
       move(16);
       assertJson(moves(), [2, 8]);
 
-      key_state.key_dest = key_game; // a bound key reads the rings as they are
+      keyState.keyDest = key_game; // a bound key reads the rings as they are
       assertJson(moves(), [4, 4]);
       move(16);
       assertJson(moves(), [5, 3.2]);
     } finally {
-      key_state.key_dest = dest;
+      keyState.keyDest = dest;
     }
   });
 });

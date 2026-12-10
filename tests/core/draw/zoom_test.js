@@ -9,7 +9,7 @@ import { withInputDom } from "../../support/fake_input_dom.js";
 await import("../../../src/render/gl_rsurf.ts");
 
 const { host_timing } = await import("../../../src/core/host/host_state.ts");
-const { key_state } = await import("../../../src/core/keys/key_state.ts");
+const { keyState } = await import("../../../src/core/keys/key_state.ts");
 const cmd = await import("../../../src/core/console/cmd.ts");
 const cvar = await import("../../../src/core/console/cvar.ts");
 const keys = await import("../../../src/core/keys/keys.ts");
@@ -67,7 +67,7 @@ function withState(fn) {
     mlook: cl_input.in_mlook.state,
     down: Array.from(cl_input.in_mlook.down),
     frametime: host_timing.host_frametime,
-    dest: key_state.key_dest,
+    dest: keyState.keyDest,
   };
   try {
     cl.zoom = 0;
@@ -91,7 +91,7 @@ function withState(fn) {
     cl_input.in_mlook.state = saved.mlook;
     cl_input.in_mlook.down.set(saved.down);
     host_timing.host_frametime = saved.frametime;
-    key_state.key_dest = saved.dest;
+    keyState.keyDest = saved.dest;
   }
 }
 
@@ -214,7 +214,7 @@ Deno.test("CL_RelinkEntities advances the zoom and CL_ClearState drops it", () =
 function withPointerLock(fn) {
   withInputDom(input, ({ document, body }) => {
     try {
-      key_state.key_dest = keys.key_game;
+      keyState.keyDest = keys.key_game;
       document.pointerLockElement = body;
       document.fire("pointerlockchange", {});
       fn(body);
@@ -374,7 +374,7 @@ Deno.test("gamepad look works with freelook 0 and isn't scaled by zoom", () => {
     withState(() => {
       cvar.Cvar_Set("freelook", "0");
       cl_input.in_mlook.state = 0;
-      key_state.key_dest = keys.key_game;
+      keyState.keyDest = keys.key_game;
       host_timing.host_frametime = 0.1;
       const pitch = () => {
         cl.viewangles[PITCH] = 0;
