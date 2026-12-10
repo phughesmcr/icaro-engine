@@ -21,10 +21,10 @@ const { TR_BindClient, cl_frame, cl_world } = await import(
 const { TL_PlaneData } = await import("../support/lightmap_sample.js");
 TR_BindClient();
 const { r_dynamic } = await import("../../src/render/glquake.ts");
-const { Cvar_RegisterVariable, Cvar_WriteVariables } = await import(
+const { cvarRegisterVariable, cvarWriteVariables } = await import(
   "../../src/core/console/cvar.ts"
 );
-const { Cmd_ExecuteString, src_command } = await import(
+const { cmdExecuteString, srcCommand } = await import(
   "../../src/core/console/cmd.ts"
 );
 
@@ -733,16 +733,16 @@ Deno.test("r_dynamic defaults to 1 and keeps a saved 0", () => {
   });
 
   try {
-    Cvar_RegisterVariable(r_dynamic);
+    cvarRegisterVariable(r_dynamic);
     assertEqual(r_dynamic.value, 0, "saved 0 honoured");
     assertEqual(
-      Cvar_WriteVariables().includes('r_dynamic "0"\n'),
+      cvarWriteVariables().includes('r_dynamic "0"\n'),
       true,
       "written to the config",
     );
 
     // a config line, the console or the menu sets and saves it
-    Cmd_ExecuteString("r_dynamic 1", src_command);
+    cmdExecuteString("r_dynamic 1", srcCommand);
     assertEqual(r_dynamic.value, 1, "set by a config line");
     assertEqual(store.get("quake_cvar_r_dynamic"), "1", "saved");
   } finally {

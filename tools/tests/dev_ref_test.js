@@ -80,9 +80,9 @@ Deno.test("builtins are read from both table forms of the pr_ files", () => {
 });
 
 const SCREEN_TS = [
-  '/** new cvar_t("zoom_fov", "1") */',
-  'export const sv_gravity = new cvar_t("sv_gravity", "800", false, true);',
-  "export const cl_rollspeed = new cvar_t(",
+  '/** new Cvar("zoom_fov", "1") */',
+  'export const sv_gravity = new Cvar("sv_gravity", "800", false, true);',
+  "export const cl_rollspeed = new Cvar(",
   '  "cl_rollspeed",',
   '  "200",',
   ");",
@@ -93,7 +93,7 @@ const SCREEN_TS = [
   "};",
   'const url = "http://example.test/*";',
   "export async function SCR_Init<T>(): void {",
-  '  Cmd_AddCommand("sizeup", SCR_SizeUp_f);',
+  '  cmdAddCommand("sizeup", SCR_SizeUp_f);',
   "}",
   "const SCR_SizeUp_f = (): void => {};",
 ].join("\n");

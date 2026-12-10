@@ -4,7 +4,7 @@
 // (src/games/shared/menu_*.ts) take from Quake (quakeMenus). Its levels are in
 // menu_levels.ts.
 
-import { Cmd_AddCommand, Cmd_Exists } from "../../core/console/cmd.ts";
+import { cmdAddCommand, cmdExists } from "../../core/console/cmd.ts";
 import { type ClientPic } from "../../core/game/game_module.ts";
 import { host_timing } from "../../core/host/host_state.ts";
 import {
@@ -179,7 +179,7 @@ const MAIN_SPLIT = 60;
 
 // The main menu's rows below Continue
 function M_Main_Count() {
-  return Cmd_Exists(LAUNCHER_COMMAND) ? MAIN_ITEMS + 1 : MAIN_ITEMS;
+  return cmdExists(LAUNCHER_COMMAND) ? MAIN_ITEMS + 1 : MAIN_ITEMS;
 }
 // Whether the content has the two rows Ironwail adds (M_CheckMods)
 let m_main_modsgfx = false;
@@ -276,7 +276,7 @@ function M_Main_Draw() {
     M_Main_DrawRows(32, mainPic);
   }
 
-  if (Cmd_Exists(LAUNCHER_COMMAND)) {
+  if (cmdExists(LAUNCHER_COMMAND)) {
     M_Print(74, (inGame ? 52 : 32) + MAIN_ITEMS * 20 + 6, "LAUNCHER");
   }
 
@@ -437,7 +437,7 @@ function M_MainRows() {
     M_Row("main.help", "Help"),
     M_Row("main.quit", "Quit"),
   );
-  if (Cmd_Exists(LAUNCHER_COMMAND)) {
+  if (cmdExists(LAUNCHER_COMMAND)) {
     rows.push(M_Row("main.launcher", "Launcher"));
   }
   return rows;
@@ -553,23 +553,23 @@ export function M_Init(): void {
   // tests do) may have left the selection past a mission pack's lists
   if (quake_args_state.standard_quake === false) M_GameOptions_ResetLevel();
 
-  Cmd_AddCommand("togglemenu", M_ToggleMenu_f);
-  Cmd_AddCommand("menu_main", M_Menu_Main_f);
-  Cmd_AddCommand("menu_singleplayer", M_Menu_SinglePlayer_f);
-  Cmd_AddCommand("menu_maps", M_MenuMaps_Cmd);
-  Cmd_AddCommand("menu_mods", M_Menu_Mods_f);
-  Cmd_AddCommand("menu_load", M_Menu_Load_f);
-  Cmd_AddCommand("menu_save", M_Menu_Save_f);
-  Cmd_AddCommand("menu_multiplayer", M_Menu_MultiPlayer_f);
-  Cmd_AddCommand("menu_setup", M_Menu_Setup_f);
-  Cmd_AddCommand("menu_options", M_Menu_Options_f);
-  Cmd_AddCommand("menu_keys", M_Menu_Keys_f);
-  Cmd_AddCommand("menu_video", M_Menu_Video_f);
-  Cmd_AddCommand("help", M_Menu_Help_f);
-  Cmd_AddCommand("menu_credits", M_Menu_Credits_f);
-  Cmd_AddCommand("menu_quit", M_Menu_Quit_f);
-  Cmd_AddCommand("menu_lanconfig", M_Menu_LanConfig_f);
-  Cmd_AddCommand("menu_gameoptions", M_Menu_GameOptions_f);
+  cmdAddCommand("togglemenu", M_ToggleMenu_f);
+  cmdAddCommand("menu_main", M_Menu_Main_f);
+  cmdAddCommand("menu_singleplayer", M_Menu_SinglePlayer_f);
+  cmdAddCommand("menu_maps", M_MenuMaps_Cmd);
+  cmdAddCommand("menu_mods", M_Menu_Mods_f);
+  cmdAddCommand("menu_load", M_Menu_Load_f);
+  cmdAddCommand("menu_save", M_Menu_Save_f);
+  cmdAddCommand("menu_multiplayer", M_Menu_MultiPlayer_f);
+  cmdAddCommand("menu_setup", M_Menu_Setup_f);
+  cmdAddCommand("menu_options", M_Menu_Options_f);
+  cmdAddCommand("menu_keys", M_Menu_Keys_f);
+  cmdAddCommand("menu_video", M_Menu_Video_f);
+  cmdAddCommand("help", M_Menu_Help_f);
+  cmdAddCommand("menu_credits", M_Menu_Credits_f);
+  cmdAddCommand("menu_quit", M_Menu_Quit_f);
+  cmdAddCommand("menu_lanconfig", M_Menu_LanConfig_f);
+  cmdAddCommand("menu_gameoptions", M_Menu_GameOptions_f);
 }
 
 // MENU SCREENS

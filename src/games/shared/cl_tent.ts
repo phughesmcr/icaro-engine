@@ -1,7 +1,7 @@
 // Origin: WinQuake/cl_tent.c; Quakespasm-Spiked Quake/cl_tent.c
 // client side temporary entities
 
-import { Con_Printf } from "../../core/common/common.ts";
+import { conPrintf } from "../../core/common/common.ts";
 import { Host_Error } from "../../core/host/host.ts";
 import {
   MSG_ReadByte,
@@ -135,7 +135,7 @@ function CL_ParseBeam(m: model_t | null) {
     }
   }
 
-  Con_Printf("beam list overflow!\n");
+  conPrintf("beam list overflow!\n");
 }
 
 const _mins = new Float32Array(3);

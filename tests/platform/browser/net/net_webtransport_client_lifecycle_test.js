@@ -169,8 +169,8 @@ Deno.test("an accepted connection clears the Join menu error return", async () =
 
   const teardown = setupServer({ maxclients: 4, sockets: 10 });
   try {
-    cmd.Cbuf_Init();
-    cmd.Cmd_Init();
+    cmd.cbufInit();
+    cmd.cmdInit();
     menu.M_Init();
     TC_BindClient({
       // The lobby helpers net_main.ts injects, as they behave over WebTransport
@@ -186,7 +186,7 @@ Deno.test("an accepted connection clears the Join menu error return", async () =
       NET_LobbyJoinURL: (lobby, roomId) =>
         sys.Sys_ConnectURL(lobby, roomId, null),
     });
-    cmd.Cmd_ExecuteString("menu_lanconfig");
+    cmd.cmdExecuteString("menu_lanconfig");
     await delay(0);
     menu.M_Keydown(keys.K_ENTER);
     assert(menu.M_ShouldReturnOnError() === true, "Join sets the error return");
@@ -198,7 +198,7 @@ Deno.test("an accepted connection clears the Join menu error return", async () =
     );
     client.WT_Close(sock);
   } finally {
-    cmd.Cbuf_Init();
+    cmd.cbufInit();
     keyState.keyDest = keys.key_game;
     for (const name of Object.keys(saved)) {
       if (saved[name] === undefined) delete globalThis[name];

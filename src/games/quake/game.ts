@@ -11,12 +11,12 @@
 import { CLIENT_OK } from "../../platform/trust.ts";
 import { quakeAssets } from "./assets.ts";
 import {
-  Cmd_AddCommand,
-  Cmd_Argv,
-  Cmd_ForwardToServer,
-  src_command,
+  cmdAddCommand,
+  cmdArgv,
+  cmdForwardToServer,
+  srcCommand,
 } from "../../core/console/cmd.ts";
-import { cmd_state } from "../../core/console/cmd_state.ts";
+import { cmdState } from "../../core/console/cmd_state.ts";
 import { quake_args_state } from "./content.ts";
 import { ED_FindFieldOffset } from "../../core/progs/pr_edict.ts";
 import {
@@ -73,13 +73,13 @@ export const quakeGame: GameModule = {
     applyExitRules: Room_ApplyExitRules,
   },
   initCommands() {
-    Cmd_AddCommand("give", Host_Give_f, CLIENT_OK);
+    cmdAddCommand("give", Host_Give_f, CLIENT_OK);
   },
 };
 
 function Host_Give_f() {
-  if (cmd_state.cmd_source === src_command) {
-    Cmd_ForwardToServer();
+  if (cmdState.cmdSource === srcCommand) {
+    cmdForwardToServer();
     return;
   }
 
@@ -89,8 +89,8 @@ function Host_Give_f() {
 
   // C reads sv_player unchecked; give is only reached from a client's command.
   const sv_player = host_state.sv_player!;
-  const t = Cmd_Argv(1);
-  const v = parseInt(Cmd_Argv(2)) || 0; // atoi
+  const t = cmdArgv(1);
+  const v = parseInt(cmdArgv(2)) || 0; // atoi
   const c0 = t.charAt(0);
   let ofs: number;
 

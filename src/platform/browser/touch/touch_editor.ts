@@ -52,11 +52,11 @@ import {
   Touch_ShownButton,
 } from "./touch.ts";
 
-const Cmd_AddCommand = (name: string, fn: () => void) =>
+const cmdAddCommand = (name: string, fn: () => void) =>
   input_port.cmdAddCommand(name, fn);
-const Cmd_Argc = () => input_port.cmdArgc();
-const Cmd_Argv = (i: number) => input_port.cmdArgv(i);
-const Con_Printf = (fmt: string, ...args: unknown[]) =>
+const cmdArgc = () => input_port.cmdArgc();
+const cmdArgv = (i: number) => input_port.cmdArgv(i);
+const conPrintf = (fmt: string, ...args: unknown[]) =>
   input_port.conPrintf(fmt, ...args);
 
 let open = false;
@@ -96,8 +96,8 @@ let confirmTime = 0;
 
 /** Registers touch_editlayout and touch_layout */
 export function TE_Init(): void {
-  Cmd_AddCommand("touch_editlayout", TE_EditLayout_f);
-  Cmd_AddCommand("touch_layout", TE_Layout_f);
+  cmdAddCommand("touch_editlayout", TE_EditLayout_f);
+  cmdAddCommand("touch_layout", TE_Layout_f);
 }
 
 function TE_EditLayout_f(): void {
@@ -108,18 +108,18 @@ function TE_EditLayout_f(): void {
 // touch_layout: list the profiles; touch_layout <name>: switch to one
 function TE_Layout_f(): void {
   const s = TL_Store();
-  if (Cmd_Argc() < 2) {
-    Con_Printf("Touch layouts (* in use):\n");
+  if (cmdArgc() < 2) {
+    conPrintf("Touch layouts (* in use):\n");
     for (const p of s.profiles) {
-      Con_Printf((p.name === s.active ? " * " : "   ") + p.name + "\n");
+      conPrintf((p.name === s.active ? " * " : "   ") + p.name + "\n");
     }
     return;
   }
 
-  let name = Cmd_Argv(1);
-  for (let i = 2; i < Cmd_Argc(); i++) name += " " + Cmd_Argv(i);
+  let name = cmdArgv(1);
+  for (let i = 2; i < cmdArgc(); i++) name += " " + cmdArgv(i);
   if (!TL_SetActive(name)) {
-    Con_Printf('No touch layout "' + name + '"\n');
+    conPrintf('No touch layout "' + name + '"\n');
     return;
   }
   if (Touch_IsInitialized()) Touch_Relayout();
@@ -135,7 +135,7 @@ export function TE_IsOpen(): boolean {
 export function TE_Open(): void {
   if (open) return;
   if (!Touch_IsInitialized() || typeof document === "undefined") {
-    Con_Printf("touch_editlayout: this device has no touch controls\n");
+    conPrintf("touch_editlayout: this device has no touch controls\n");
     return;
   }
 

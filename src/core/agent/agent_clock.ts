@@ -12,11 +12,11 @@ import {
   STAT_TOTALSECRETS,
   YAW,
 } from "../common/engine_defs.ts";
-import { Cmd_ExecuteString, src_command } from "../console/cmd.ts";
-import { Cvar_FindVar, type cvar_t } from "../console/cvar.ts";
+import { cmdExecuteString, srcCommand } from "../console/cmd.ts";
+import { type Cvar, cvarFindVar } from "../console/cvar.ts";
 import { IN_SetAgentDriven } from "../../platform/ports/input_port.ts";
 import { Host_Frame } from "../host/host.ts";
-import { Con_SetAgentHook } from "../console/console.ts";
+import { conSetAgentHook } from "../console/console.ts";
 import { SCR_SetAgentHook } from "../draw/gl_screen.ts";
 import { scr_state } from "../draw/scr_state.ts";
 import { sv } from "../server/server.ts";
@@ -120,15 +120,15 @@ export function Agent_Attach(mode: string = "realtime"): AgentMode {
     throw new Error('mode must be "realtime" or "lockstep"');
   }
 
-  Con_SetAgentHook(Agent_ConsoleHook);
+  conSetAgentHook(Agent_ConsoleHook);
   SCR_SetAgentHook(Agent_CenterHook);
 
   if (mode === "lockstep" && agent_state.mode !== "lockstep") {
-    // Set the fields directly: Cvar_Set would save the archived
+    // Set the fields directly: cvarSet would save the archived
     // host_maxfps to localStorage, losing the player's value if the page
     // closes before detach
     for (const [name, value] of LOCKSTEP_CVARS) {
-      const v = Cvar_FindVar(name);
+      const v = cvarFindVar(name);
       if (v === null) continue;
       saved_cvars.set(name, v.string);
       Agent_PinCvar(v, value);
@@ -141,13 +141,13 @@ export function Agent_Attach(mode: string = "realtime"): AgentMode {
   IN_SetAgentDriven(true);
   return agent_state.mode;
 }
-function Agent_PinCvar(v: cvar_t, value: string) {
+function Agent_PinCvar(v: Cvar, value: string) {
   v.string = value;
   v.value = Number.parseFloat(value) || 0;
 }
 function Agent_RestoreCvars() {
   for (const [name, value] of saved_cvars) {
-    const v = Cvar_FindVar(name);
+    const v = cvarFindVar(name);
     if (v !== null) Agent_PinCvar(v, value);
   }
 
@@ -156,7 +156,7 @@ function Agent_RestoreCvars() {
 export function Agent_Detach(): void {
   Agent_ReleaseButtons();
   if (agent_state.mode === "lockstep") Agent_RestoreCvars();
-  Con_SetAgentHook(null);
+  conSetAgentHook(null);
   SCR_SetAgentHook(null);
   agent_state.mode = "off";
   IN_SetAgentDriven(false);
@@ -269,18 +269,18 @@ export function Agent_Loading(): boolean {
 export function Agent_SetButtons(names: Set<string>): void {
   for (const name of held_buttons) {
     if (names.has(name)) continue;
-    Cmd_ExecuteString(
+    cmdExecuteString(
       "-" + AGENT_BUTTONS[name] + " " + AGENT_KEYNUM,
-      src_command,
+      srcCommand,
     );
     held_buttons.delete(name);
   }
 
   for (const name of names) {
     if (held_buttons.has(name)) continue;
-    Cmd_ExecuteString(
+    cmdExecuteString(
       "+" + AGENT_BUTTONS[name] + " " + AGENT_KEYNUM,
-      src_command,
+      srcCommand,
     );
     held_buttons.add(name);
   }

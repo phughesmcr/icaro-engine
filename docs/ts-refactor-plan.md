@@ -56,20 +56,20 @@ Deferred or excluded options:
    scratch buffers and typed arrays (`Uint8Array`, `Int32Array`, `Float32Array`)
    with integer indices instead of boxed `number[]` or per-frame objects.
 3. **`as const` literal unions + exhaustive `switch`**: prefer `const` values
-   plus union types (`export const src_client = 0 as const; export type
-   cmd_source_t = typeof src_client | typeof src_command;`) over TypeScript
+   plus union types (`export const srcClient = 0 as const; export type
+   CmdSource = typeof srcClient | typeof srcCommand;`) over TypeScript
    `enum`. In switches over closed unions, assert `never` in `default` so new
    variants fail at compile time.
 4. **Explicit parameters over ambient globals (wrapper-then-retire)**: replace
    globals that stand in for arguments (`host_client`, `com_token`,
-   `cmd_state.Cmd_AddCommand`) in two steps when callers are spread across
+   `cmdState.cmdAddCommand`) in two steps when callers are spread across
    modules: first add the explicit parameter with a thin compatibility wrapper
    (or default), migrate callers, then retire the wrapper and ambient slot.
 5. **`Map` / `Set` over intrusive `.next` lists**: replace singly-linked C lists
    and linear searches with `Map` or `Set` while preserving observable order
    where players, configs, or tests depend on it (newest-first for
-   `Cvar_WriteVariables` and `alias` listing, registration order for
-   `Cmd_ClientNames`, sorted output for `cmdlist`/`cvarlist`). Keep intrusive
+   `cvarWriteVariables` and `alias` listing, registration order for
+   `cmdClientNames`, sorted output for `cmdlist`/`cvarlist`). Keep intrusive
    links only where link order is the simulation behaviour (for example
    `world.ts` area links).
 6. **Typed dependency interfaces over mutable `*_SetExternals` bags**: prefer
@@ -87,7 +87,7 @@ Deferred or excluded options:
    typed objects (`ext`, `runtime`) rather than scattered `let`s. Add a class
    when the game needs more than one instance, or when it replaces the old code
    instead of wrapping it; being easier to unit-test is not enough. Keep
-   reference-named module exports (`Con_*`, `Cmd_*`, `Cvar_*`) and zero-import
+   the module exports (`con*`, `cmd*`, `cvar*`) and zero-import
    `*_state.ts` cycle-breakers; avoid `static`-only singleton wrapper classes.
    Wave 1 was written before this rule: simplify its classes where they get in
    the way, not in a sweep.

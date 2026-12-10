@@ -7,7 +7,7 @@
  * @module
  */
 
-import type { cvar_t } from "../console/cvar_registry.ts";
+import type { Cvar } from "../console/cvar_registry.ts";
 import type { PrintFn } from "./con_print.ts";
 import { q_isspace } from "./parse.ts";
 import { unicode_translit_src } from "./unicode_translit.ts";
@@ -170,9 +170,9 @@ export interface LocalizationStoreOptions {
   /** Prints developer console messages (defaults to a no-op). */
   conDPrintf?: PrintFn;
   /** Registers the `"language"` cvar on `init` (defaults to `null` for isolated instances). */
-  registerCvar?: ((variable: cvar_t) => void) | null;
+  registerCvar?: ((variable: Cvar) => void) | null;
   /** Pre-created `"language"` cvar to bind instead of creating one on `init`. */
-  languageCvar?: cvar_t | null;
+  languageCvar?: Cvar | null;
 }
 
 /**
@@ -187,8 +187,8 @@ export class LocalizationStore {
   readonly #preferredLanguages: () => readonly string[];
   readonly #conPrintf: PrintFn;
   readonly #conDPrintf: PrintFn;
-  readonly #registerCvar: ((variable: cvar_t) => void) | null;
-  #languageVar: cvar_t | null;
+  readonly #registerCvar: ((variable: Cvar) => void) | null;
+  #languageVar: Cvar | null;
   #userLang = "english";
   #initialized = false;
   #cvarString: string | null = null;
@@ -205,7 +205,7 @@ export class LocalizationStore {
   }
 
   /** Returns the `"language"` cvar owned by this store, or `null` before `init`. */
-  get languageCvar(): cvar_t | null {
+  get languageCvar(): Cvar | null {
     return this.#languageVar;
   }
 
@@ -438,12 +438,12 @@ export class LocalizationStore {
         rom: false,
         flags: 0,
         value: 0,
-        default_string: null,
+        defaultString: null,
         userdefined: false,
         seta: false,
         autocvar: false,
         source: "code",
-        source_before_server: "code",
+        sourceBeforeServer: "code",
       };
       if (this.#registerCvar !== null) {
         this.#registerCvar(this.#languageVar);

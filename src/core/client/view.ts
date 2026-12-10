@@ -12,12 +12,12 @@ import {
   YAW,
 } from "../common/engine_defs.ts";
 import { MSG_ReadByte, MSG_ReadCoord } from "../common/common.ts";
-import { Cmd_AddCommand, Cmd_Argv } from "../console/cmd.ts";
+import { cmdAddCommand, cmdArgv } from "../console/cmd.ts";
 import {
-  Cvar_RegisterVariable,
-  Cvar_Set,
-  cvar_t,
-  Cvar_VariableValue,
+  Cvar,
+  cvarRegisterVariable,
+  cvarSet,
+  cvarVariableValue,
 } from "../console/cvar.ts";
 import {
   anglemod,
@@ -44,7 +44,7 @@ import {
 } from "./client.ts";
 import { cl_forwardspeed, lookspring } from "./cl_shared.ts";
 import { Fog_FillFrame } from "../draw/gl_fog.ts";
-import { con_state } from "../console/con_state.ts";
+import { conState } from "../console/con_state.ts";
 import { scr_viewsize } from "../draw/scr_state.ts";
 import { game_client_state } from "../game/game_client.ts";
 import {
@@ -72,12 +72,12 @@ let _Chase_Update: (() => void) | null = null;
 // entities sent from the server may not include everything in the pvs, especially
 // when crossing a water boudnary.
 
-const lcd_x = new cvar_t("lcd_x", "0");
-const lcd_yaw = new cvar_t("lcd_yaw", "0");
+const lcd_x = new Cvar("lcd_x", "0");
+const lcd_yaw = new Cvar("lcd_yaw", "0");
 
-const scr_ofsx = new cvar_t("scr_ofsx", "0", false);
-const scr_ofsy = new cvar_t("scr_ofsy", "0", false);
-const scr_ofsz = new cvar_t("scr_ofsz", "0", false);
+const scr_ofsx = new Cvar("scr_ofsx", "0", false);
+const scr_ofsy = new Cvar("scr_ofsy", "0", false);
+const scr_ofsz = new Cvar("scr_ofsz", "0", false);
 
 import { cl_rollangle, cl_rollspeed, V_CalcRoll } from "../common/v_roll.ts";
 import { host_state, host_timing } from "../host/host_state.ts";
@@ -85,28 +85,28 @@ export { cl_rollangle, cl_rollspeed, V_CalcRoll };
 
 // Ironwail view.c and gl_screen.c archive cl_bob, the gl_cshiftpercent cvars,
 // cl_rollangle and fov; id and QuakeSpasm do not
-const cl_bob = new cvar_t("cl_bob", "0.02", true, false, URL_SAFE);
-const cl_bobcycle = new cvar_t("cl_bobcycle", "0.6", false, false, URL_SAFE);
-const cl_bobup = new cvar_t("cl_bobup", "0.5", false, false, URL_SAFE);
+const cl_bob = new Cvar("cl_bob", "0.02", true, false, URL_SAFE);
+const cl_bobcycle = new Cvar("cl_bobcycle", "0.6", false, false, URL_SAFE);
+const cl_bobup = new Cvar("cl_bobup", "0.5", false, false, URL_SAFE);
 
-const v_kicktime = new cvar_t("v_kicktime", "0.5", false, false, URL_SAFE);
-const v_kickroll = new cvar_t("v_kickroll", "0.6", false, false, URL_SAFE);
-const v_kickpitch = new cvar_t("v_kickpitch", "0.6", false, false, URL_SAFE);
+const v_kicktime = new Cvar("v_kicktime", "0.5", false, false, URL_SAFE);
+const v_kickroll = new Cvar("v_kickroll", "0.6", false, false, URL_SAFE);
+const v_kickpitch = new Cvar("v_kickpitch", "0.6", false, false, URL_SAFE);
 
-const v_iyaw_cycle = new cvar_t("v_iyaw_cycle", "2", false);
-const v_iroll_cycle = new cvar_t("v_iroll_cycle", "0.5", false);
-const v_ipitch_cycle = new cvar_t("v_ipitch_cycle", "1", false);
-const v_iyaw_level = new cvar_t("v_iyaw_level", "0.3", false);
-const v_iroll_level = new cvar_t("v_iroll_level", "0.1", false);
-const v_ipitch_level = new cvar_t("v_ipitch_level", "0.3", false);
+const v_iyaw_cycle = new Cvar("v_iyaw_cycle", "2", false);
+const v_iroll_cycle = new Cvar("v_iroll_cycle", "0.5", false);
+const v_ipitch_cycle = new Cvar("v_ipitch_cycle", "1", false);
+const v_iyaw_level = new Cvar("v_iyaw_level", "0.3", false);
+const v_iroll_level = new Cvar("v_iroll_level", "0.1", false);
+const v_ipitch_level = new Cvar("v_ipitch_level", "0.3", false);
 
-const v_idlescale = new cvar_t("v_idlescale", "0", false, false, URL_SAFE);
+const v_idlescale = new Cvar("v_idlescale", "0", false, false, URL_SAFE);
 
-export const crosshair = new cvar_t("crosshair", "0", true, false, URL_SAFE); // view.c: "0", archived
-export const cl_crossx = new cvar_t("cl_crossx", "0", false);
-export const cl_crossy = new cvar_t("cl_crossy", "0", false);
+export const crosshair = new Cvar("crosshair", "0", true, false, URL_SAFE); // view.c: "0", archived
+export const cl_crossx = new Cvar("cl_crossx", "0", false);
+export const cl_crossy = new Cvar("cl_crossy", "0", false);
 
-const gl_cshiftpercent = new cvar_t(
+const gl_cshiftpercent = new Cvar(
   "gl_cshiftpercent",
   "100",
   true,
@@ -114,28 +114,28 @@ const gl_cshiftpercent = new cvar_t(
   URL_SAFE,
 );
 // QuakeSpasm: per-type percentages, applied on top of gl_cshiftpercent
-const gl_cshiftpercent_contents = new cvar_t(
+const gl_cshiftpercent_contents = new Cvar(
   "gl_cshiftpercent_contents",
   "100",
   true,
   false,
   URL_SAFE,
 );
-const gl_cshiftpercent_damage = new cvar_t(
+const gl_cshiftpercent_damage = new Cvar(
   "gl_cshiftpercent_damage",
   "100",
   true,
   false,
   URL_SAFE,
 );
-const gl_cshiftpercent_bonus = new cvar_t(
+const gl_cshiftpercent_bonus = new Cvar(
   "gl_cshiftpercent_bonus",
   "100",
   true,
   false,
   URL_SAFE,
 );
-const gl_cshiftpercent_powerup = new cvar_t(
+const gl_cshiftpercent_powerup = new Cvar(
   "gl_cshiftpercent_powerup",
   "100",
   true,
@@ -152,10 +152,10 @@ const cshiftpercent_cvars = [
 
 // FitzQuake/Ironwail v_gunkick: 0 no kick, 1 id's kick, 2 kick lerped
 // between server updates. Ironwail defaults to 2; 1 keeps id's behaviour.
-export const v_gunkick = new cvar_t("v_gunkick", "1", true, false, URL_SAFE); //johnfitz
+export const v_gunkick = new Cvar("v_gunkick", "1", true, false, URL_SAFE); //johnfitz
 // QuakeSpasm/Ironwail (from MarkV): 1 keeps id's gun position fudging below.
 // Deviation: they default it to 0, which drops the fudge; 1 keeps id's view.
-export const r_viewmodel_quake = new cvar_t(
+export const r_viewmodel_quake = new Cvar(
   "r_viewmodel_quake",
   "1",
   true,
@@ -271,8 +271,8 @@ export function V_CalcBob(): number {
   return _bob;
 }
 
-const v_centermove = new cvar_t("v_centermove", "0.15", false, false, URL_SAFE);
-const v_centerspeed = new cvar_t(
+const v_centermove = new Cvar("v_centermove", "0.15", false, false, URL_SAFE);
+const v_centerspeed = new Cvar(
   "v_centerspeed",
   "500",
   false,
@@ -419,9 +419,9 @@ export const cshift_water = { destcolor: [130, 80, 50], percent: 128 };
 export const cshift_slime = { destcolor: [0, 25, 5], percent: 150 };
 export const cshift_lava = { destcolor: [255, 80, 0], percent: 150 };
 
-export const v_gamma = new cvar_t("gamma", "1", true, false, URL_SAFE);
+export const v_gamma = new Cvar("gamma", "1", true, false, URL_SAFE);
 /** QuakeSpasm gl_vidsdl.c vid_contrast; gl_gamma.ts applies both. */
-export const v_contrast = new cvar_t("contrast", "1", true, false, URL_SAFE);
+export const v_contrast = new Cvar("contrast", "1", true, false, URL_SAFE);
 
 const gammatable = new Uint8Array(256);
 
@@ -523,10 +523,10 @@ export function V_ParseDamage(): void {
 }
 
 function V_cshift_f() {
-  cshift_empty.destcolor[0] = parseInt(Cmd_Argv(1)) || 0;
-  cshift_empty.destcolor[1] = parseInt(Cmd_Argv(2)) || 0;
-  cshift_empty.destcolor[2] = parseInt(Cmd_Argv(3)) || 0;
-  cshift_empty.percent = parseInt(Cmd_Argv(4)) || 0;
+  cshift_empty.destcolor[0] = parseInt(cmdArgv(1)) || 0;
+  cshift_empty.destcolor[1] = parseInt(cmdArgv(2)) || 0;
+  cshift_empty.destcolor[2] = parseInt(cmdArgv(3)) || 0;
+  cshift_empty.percent = parseInt(cmdArgv(4)) || 0;
 }
 
 /** When you run over an item, the server sends this command */
@@ -989,7 +989,7 @@ export function V_CalcRefdef(): void {
     _oldz = playerorg[2];
   }
 
-  if (Cvar_VariableValue("chase_active") !== 0 && _Chase_Update != null) {
+  if (cvarVariableValue("chase_active") !== 0 && _Chase_Update != null) {
     _Chase_Update();
   }
 }
@@ -1002,7 +1002,7 @@ export function V_CalcRefdef(): void {
  */
 export function V_DrawViewModel(): boolean {
   const client = game_client_state.client;
-  return Cvar_VariableValue("chase_active") === 0 &&
+  return cvarVariableValue("chase_active") === 0 &&
     (client === null || !client.hidesViewModel(cl.items)) &&
     cl.stats[STAT_HEALTH] > 0;
 }
@@ -1012,15 +1012,15 @@ export function V_DrawViewModel(): boolean {
  * the entity origin, so any view position inside that will be valid
  */
 export function V_RenderView(): void {
-  if (con_state.con_forcedup) {
+  if (conState.conForcedUp) {
     return;
   }
 
   // don't allow cheats in multiplayer
   if (cl.maxclients > 1) {
-    Cvar_Set("scr_ofsx", "0");
-    Cvar_Set("scr_ofsy", "0");
-    Cvar_Set("scr_ofsz", "0");
+    cvarSet("scr_ofsx", "0");
+    cvarSet("scr_ofsy", "0");
+    cvarSet("scr_ofsz", "0");
   }
 
   if (cl.intermission !== 0) {
@@ -1059,53 +1059,53 @@ export function V_RenderView(): void {
 
 export function V_Init(): void {
   // SERVER_OK: AD, Copper t_void.qc, Alkaline and progs_dump cshift.qc
-  Cmd_AddCommand("v_cshift", V_cshift_f, SERVER_OK);
+  cmdAddCommand("v_cshift", V_cshift_f, SERVER_OK);
   // SERVER_OK: quakec items.qc and every mod: bonus flash on pickup
-  Cmd_AddCommand("bf", V_BonusFlash_f, SERVER_OK);
-  Cmd_AddCommand("centerview", V_StartPitchDrift);
+  cmdAddCommand("bf", V_BonusFlash_f, SERVER_OK);
+  cmdAddCommand("centerview", V_StartPitchDrift);
 
-  Cvar_RegisterVariable(lcd_x);
-  Cvar_RegisterVariable(lcd_yaw);
+  cvarRegisterVariable(lcd_x);
+  cvarRegisterVariable(lcd_yaw);
 
-  Cvar_RegisterVariable(v_centermove);
-  Cvar_RegisterVariable(v_centerspeed);
+  cvarRegisterVariable(v_centermove);
+  cvarRegisterVariable(v_centerspeed);
 
-  Cvar_RegisterVariable(v_iyaw_cycle);
-  Cvar_RegisterVariable(v_iroll_cycle);
-  Cvar_RegisterVariable(v_ipitch_cycle);
-  Cvar_RegisterVariable(v_iyaw_level);
-  Cvar_RegisterVariable(v_iroll_level);
-  Cvar_RegisterVariable(v_ipitch_level);
+  cvarRegisterVariable(v_iyaw_cycle);
+  cvarRegisterVariable(v_iroll_cycle);
+  cvarRegisterVariable(v_ipitch_cycle);
+  cvarRegisterVariable(v_iyaw_level);
+  cvarRegisterVariable(v_iroll_level);
+  cvarRegisterVariable(v_ipitch_level);
 
-  Cvar_RegisterVariable(v_idlescale);
-  Cvar_RegisterVariable(gl_cshiftpercent);
-  Cvar_RegisterVariable(gl_cshiftpercent_contents); // QuakeSpasm
-  Cvar_RegisterVariable(gl_cshiftpercent_damage); // QuakeSpasm
-  Cvar_RegisterVariable(gl_cshiftpercent_bonus); // QuakeSpasm
-  Cvar_RegisterVariable(gl_cshiftpercent_powerup); // QuakeSpasm
+  cvarRegisterVariable(v_idlescale);
+  cvarRegisterVariable(gl_cshiftpercent);
+  cvarRegisterVariable(gl_cshiftpercent_contents); // QuakeSpasm
+  cvarRegisterVariable(gl_cshiftpercent_damage); // QuakeSpasm
+  cvarRegisterVariable(gl_cshiftpercent_bonus); // QuakeSpasm
+  cvarRegisterVariable(gl_cshiftpercent_powerup); // QuakeSpasm
 
-  Cvar_RegisterVariable(scr_ofsx);
-  Cvar_RegisterVariable(scr_ofsy);
-  Cvar_RegisterVariable(scr_ofsz);
-  Cvar_RegisterVariable(cl_rollspeed);
-  Cvar_RegisterVariable(cl_rollangle);
-  Cvar_RegisterVariable(cl_bob);
-  Cvar_RegisterVariable(cl_bobcycle);
-  Cvar_RegisterVariable(cl_bobup);
+  cvarRegisterVariable(scr_ofsx);
+  cvarRegisterVariable(scr_ofsy);
+  cvarRegisterVariable(scr_ofsz);
+  cvarRegisterVariable(cl_rollspeed);
+  cvarRegisterVariable(cl_rollangle);
+  cvarRegisterVariable(cl_bob);
+  cvarRegisterVariable(cl_bobcycle);
+  cvarRegisterVariable(cl_bobup);
 
-  Cvar_RegisterVariable(v_kicktime);
-  Cvar_RegisterVariable(v_kickroll);
-  Cvar_RegisterVariable(v_kickpitch);
+  cvarRegisterVariable(v_kicktime);
+  cvarRegisterVariable(v_kickroll);
+  cvarRegisterVariable(v_kickpitch);
 
-  Cvar_RegisterVariable(crosshair);
-  Cvar_RegisterVariable(v_gunkick); //johnfitz
-  Cvar_RegisterVariable(r_viewmodel_quake);
-  Cvar_RegisterVariable(cl_crossx);
-  Cvar_RegisterVariable(cl_crossy);
+  cvarRegisterVariable(crosshair);
+  cvarRegisterVariable(v_gunkick); //johnfitz
+  cvarRegisterVariable(r_viewmodel_quake);
+  cvarRegisterVariable(cl_crossx);
+  cvarRegisterVariable(cl_crossy);
 
   BuildGammaTable(1.0); // no gamma yet
-  Cvar_RegisterVariable(v_gamma);
-  Cvar_RegisterVariable(v_contrast);
+  cvarRegisterVariable(v_gamma);
+  cvarRegisterVariable(v_contrast);
 
   // Lazy-load Chase_Update to avoid circular dependency
   import("./chase.ts").then((mod) => {

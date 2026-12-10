@@ -34,7 +34,7 @@ try {
 }
 
 for (const v of [view.crosshair, view.cl_crossx, view.cl_crossy]) {
-  if (cvar.Cvar_FindVar(v.name) === null) cvar.Cvar_RegisterVariable(v);
+  if (cvar.cvarFindVar(v.name) === null) cvar.cvarRegisterVariable(v);
 }
 
 // Draws the crosshair with these fields of client.ts's cl and cls
@@ -63,18 +63,18 @@ Deno.test("the crosshair is centred on scr_vrect, ignores cl_crossx/y and shows 
   const oldAlpha = sbar_common.scr_sbaralpha.value;
   sbar_common.scr_sbaralpha.value = 1; // an opaque bar takes lines from the view
   try {
-    cvar.Cvar_Set("crosshair", "0");
+    cvar.cvarSet("crosshair", "0");
     assertEqual(crosshairAt(cl, cls), "", "crosshair 0 draws nothing");
 
     // The default viewsize 100 on the 320x240 virtual screen: the 48-line status bar
     // leaves a 320x192 view, centred at ( 160, 96 )
-    cvar.Cvar_Set("crosshair", "1");
+    cvar.cvarSet("crosshair", "1");
     scr.SCR_CalcRefdef();
     assertEqual(r_refdef.vrect.height, 192, "test setup: view height");
     assertEqual(crosshairAt(cl, cls), "+@156,92", "centre of scr_vrect");
 
-    cvar.Cvar_Set("cl_crossx", "20");
-    cvar.Cvar_Set("cl_crossy", "-10");
+    cvar.cvarSet("cl_crossx", "20");
+    cvar.cvarSet("cl_crossy", "-10");
     assertEqual(
       crosshairAt(cl, cls),
       "+@156,92",
@@ -115,9 +115,9 @@ Deno.test("the crosshair is centred on scr_vrect, ignores cl_crossx/y and shows 
     );
   } finally {
     sbar_common.scr_sbaralpha.value = oldAlpha;
-    cvar.Cvar_Set("crosshair", old[0]);
-    cvar.Cvar_Set("cl_crossx", old[1]);
-    cvar.Cvar_Set("cl_crossy", old[2]);
+    cvar.cvarSet("crosshair", old[0]);
+    cvar.cvarSet("cl_crossx", old[1]);
+    cvar.cvarSet("cl_crossy", old[2]);
     restoreRefdef();
     restoreCl();
   }
@@ -128,32 +128,32 @@ Deno.test("Ironwail scr_crosshairscale draws on its own canvas, centred as befor
   const cls = { state: 2, signon: 4, demoplayback: false };
   const restoreCl = TC_Set(client.cl, cl);
   const restoreRefdef = TC_Set(r_refdef, { vrectScale: 1 });
-  if (cvar.Cvar_FindVar("scr_crosshairscale") === null) {
-    cvar.Cvar_RegisterVariable(scr.scr_crosshairscale);
+  if (cvar.cvarFindVar("scr_crosshairscale") === null) {
+    cvar.cvarRegisterVariable(scr.scr_crosshairscale);
   }
 
   const oldCrosshair = view.crosshair.string;
   const oldAlpha = sbar_common.scr_sbaralpha.value;
   sbar_common.scr_sbaralpha.value = 1; // an opaque bar takes lines from the view
   try {
-    cvar.Cvar_Set("crosshair", "1");
+    cvar.cvarSet("crosshair", "1");
     scr.SCR_CalcRefdef();
     assertEqual(scr.scr_crosshairscale.string, "0", "default: the UI scale");
     assertEqual(crosshairAt(cl, cls), "+@156,92", "UI scale (2)");
 
     // The centre ( 160, 96 ) is ( 320, 192 ) physical pixels on 640x480
-    cvar.Cvar_Set("scr_crosshairscale", "1");
+    cvar.cvarSet("scr_crosshairscale", "1");
     assertEqual(crosshairAt(cl, cls), "+@316,188", "scale 1");
-    cvar.Cvar_Set("scr_crosshairscale", "1.6");
+    cvar.cvarSet("scr_crosshairscale", "1.6");
     assertEqual(crosshairAt(cl, cls), "+@196,116", "scale 1.6");
     // Clamped to width / 320, as the other canvas scales are
-    cvar.Cvar_Set("scr_crosshairscale", "3");
+    cvar.cvarSet("scr_crosshairscale", "3");
     assertEqual(crosshairAt(cl, cls), "+@156,92", "scale 3 clamps to 2");
     assertEqual(draw.Draw_GetVirtualWidth(), 320, "canvas scale reset");
   } finally {
     sbar_common.scr_sbaralpha.value = oldAlpha;
-    cvar.Cvar_Set("scr_crosshairscale", "0");
-    cvar.Cvar_Set("crosshair", oldCrosshair);
+    cvar.cvarSet("scr_crosshairscale", "0");
+    cvar.cvarSet("crosshair", oldCrosshair);
     restoreRefdef();
     restoreCl();
   }

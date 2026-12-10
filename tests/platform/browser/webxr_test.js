@@ -1470,7 +1470,7 @@ Deno.test("XR snap turn needs the stick back near centre; smooth turn follows xr
       cl.viewangles[1] = 0;
 
       try {
-        cvarModule.Cvar_Set("xr_snapturn", "45");
+        cvarModule.cvarSet("xr_snapturn", "45");
         xr.lookX = 0;
         move();
         xr.lookX = 0.8;
@@ -1495,7 +1495,7 @@ Deno.test("XR snap turn needs the stick back near centre; smooth turn follows xr
         assertEqual(yaw(), 0, "exactly 0.7 does not trigger");
 
         // Smooth turn: 280 deg/s by default
-        cvarModule.Cvar_Set("xr_snapturn", "0");
+        cvarModule.cvarSet("xr_snapturn", "0");
         host_timing.host_frametime = 0.01;
         xr.lookX = 1;
         cl.viewangles[1] = 0;
@@ -1506,7 +1506,7 @@ Deno.test("XR snap turn needs the stick back near centre; smooth turn follows xr
           "default turn rate 280 deg/s",
         );
 
-        cvarModule.Cvar_Set("xr_turnspeed", "100");
+        cvarModule.cvarSet("xr_turnspeed", "100");
         cl.viewangles[1] = 0;
         move();
         assertEqual(Math.abs(yaw() + 1) < 1e-5, true, "xr_turnspeed 100");
@@ -1516,8 +1516,8 @@ Deno.test("XR snap turn needs the stick back near centre; smooth turn follows xr
         move();
         assertEqual(yaw(), 0, "inside the deadzone");
       } finally {
-        cvarModule.Cvar_Set("xr_snapturn", "0");
-        cvarModule.Cvar_Set("xr_turnspeed", "280");
+        cvarModule.cvarSet("xr_snapturn", "0");
+        cvarModule.cvarSet("xr_turnspeed", "280");
         host_timing.host_frametime = savedFrametime;
         cl.viewangles[1] = savedYaw;
         xr.lookX = 0;

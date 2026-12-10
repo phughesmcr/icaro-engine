@@ -84,9 +84,9 @@ function output(fn) {
 
 zone.Memory_Init();
 
-cmd.Cbuf_Init();
+cmd.cbufInit();
 
-cmd.Cmd_Init();
+cmd.cmdInit();
 
 host_cmd.Host_InitCommands(quakeGame);
 
@@ -106,10 +106,10 @@ Deno.test("COM_Parse: a colon splits only at the start of a token, and /* */ is 
     "tokens",
   );
 
-  cmd.Cmd_TokenizeString("connect wts://host:4433/room");
-  assertEqual(cmd.Cmd_Argc(), 2, "argc");
+  cmd.cmdTokenizeString("connect wts://host:4433/room");
+  assertEqual(cmd.cmdArgc(), 2, "argc");
   assertEqual(
-    cmd.Cmd_Argv(1),
+    cmd.cmdArgv(1),
     "wts://host:4433/room",
     "unquoted URL is one argument",
   );
@@ -229,10 +229,10 @@ Deno.test("COM_Parse with explicit state leaves ambient parse_state untouched", 
     "ambient parse_state preserved",
   );
 
-  // Cmd_TokenizeString also leaves ambient parse_state untouched
-  cmd.Cmd_TokenizeString("echo hello world");
-  assertEqual(cmd.Cmd_Argc(), 3, "Cmd_Argc");
-  assertEqual(cmd.Cmd_Argv(1), "hello", "Cmd_Argv(1)");
+  // cmdTokenizeString also leaves ambient parse_state untouched
+  cmd.cmdTokenizeString("echo hello world");
+  assertEqual(cmd.cmdArgc(), 3, "Cmd_Argc");
+  assertEqual(cmd.cmdArgv(1), "hello", "Cmd_Argv(1)");
   assertEqual(
     parse_state.com_token,
     "untouched",

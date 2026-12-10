@@ -1,7 +1,7 @@
 // Origin: WinQuake/menu.c; Ironwail Quake/menu.c
 // the Customize controls menu
 
-import { Cbuf_AddText } from "../../../core/console/cmd.ts";
+import { cbufAddText } from "../../../core/console/cmd.ts";
 import { host_timing } from "../../../core/host/host_state.ts";
 import {
   K_BACKSPACE,
@@ -231,7 +231,7 @@ function M_Keys_Key(key: number) {
       menu_state.bind_grab = false;
     } else if (key !== 96) { // '`'
       // Set the binding via Cbuf
-      Cbuf_AddText(
+      cbufAddText(
         'bind "' + keyKeynumToString(key) + '" "' +
           menu_game.bindnames[m_keys_cursor][0] + '"\n',
       );

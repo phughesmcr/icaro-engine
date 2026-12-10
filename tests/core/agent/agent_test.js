@@ -25,9 +25,9 @@ import {
 } from "../../support/client_bind.js";
 
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the console from it
-cmd.Cbuf_Init();
-cmd.Cmd_Init();
-con.Con_Init();
+cmd.cbufInit();
+cmd.cmdInit();
+con.conInit();
 input.CL_InitInput();
 menu.M_Init();
 
@@ -35,10 +35,10 @@ Deno.test("agent: console lines and centerprints become events", () => {
   agent.Agent_Attach("realtime");
   try {
     agent.Agent_Observe({ ents: 0 }); // drain
-    con.Con_Printf("You got the %s\n", "Shotgun");
-    con.Con_Printf("meshing progs/soldier.mdl...\n"); // loading chatter: dropped
-    con.Con_Printf("half a ");
-    con.Con_Printf("line\n");
+    con.conPrintf("You got the %s\n", "Shotgun");
+    con.conPrintf("meshing progs/soldier.mdl...\n"); // loading chatter: dropped
+    con.conPrintf("half a ");
+    con.conPrintf("line\n");
     scr.SCR_CenterPrint("This hall selects\nEASY skill");
     const events = agent.Agent_Observe({ ents: 0, format: "json" }).events;
     assert(
@@ -58,7 +58,7 @@ Deno.test("agent: console lines and centerprints become events", () => {
     agent.Agent_Detach();
   }
 
-  con.Con_Printf("after detach\n");
+  con.conPrintf("after detach\n");
   agent.Agent_Attach("realtime");
   try {
     assert(
@@ -131,10 +131,10 @@ Deno.test("agent: lockstep pins the frame cvars without saving them, detach rest
     "250",
   ]];
   const vars = values.map(([name, value]) => {
-    let v = cvar.Cvar_FindVar(name);
+    let v = cvar.cvarFindVar(name);
     if (v === null) {
-      v = new cvar.cvar_t(name, value, name === "host_maxfps");
-      cvar.Cvar_RegisterVariable(v);
+      v = new cvar.Cvar(name, value, name === "host_maxfps");
+      cvar.cvarRegisterVariable(v);
     }
 
     const old = v.string;

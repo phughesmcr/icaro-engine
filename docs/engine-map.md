@@ -170,7 +170,7 @@ part.
 
 ### QuakeSpasm-Spiked already in src/
 
-set, seta, and Cvar_Create (cvar.ts cites Quakespasm-Spiked cvar.c), BSPX
+set, seta, and cvarCreate (cvar.ts cites Quakespasm-Spiked cvar.c), BSPX
 RGBLIGHTING, protocols 666 and 999, clientstat, HUD CSQC draw, DP math and FRIK
 strings that pr_extbuiltins already implements, pr_checkextension cvar (default
 1), and checkextension's answers (see the shared row), external _glow and _luma, external images as

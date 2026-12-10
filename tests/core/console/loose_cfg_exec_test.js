@@ -30,13 +30,13 @@ function capture() {
   );
 }
 
-cmd.Cbuf_Init();
-cmd.Cmd_Init();
+cmd.cbufInit();
+cmd.cmdInit();
 
 function exec(text) {
   printed.length = 0;
-  cmd.Cbuf_AddText(text);
-  cmd.Cbuf_Execute();
+  cmd.cbufAddText(text);
+  cmd.cbufExecute();
   return printed.join("");
 }
 
@@ -55,7 +55,7 @@ Deno.test("Con_Printf before the console starts formats its arguments", () => {
   const lines = [];
   console.log = (...args) => lines.push(args);
   try {
-    common.Con_Printf("LibreQuake in %s\n", "OPFS");
+    common.conPrintf("LibreQuake in %s\n", "OPFS");
   } finally {
     console.log = log;
   }

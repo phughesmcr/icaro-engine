@@ -8,12 +8,12 @@
 // and messages, so the QuakeC profile and the protocol id are Quake's too.
 
 import {
-  Cmd_AddCommand,
-  Cmd_Argv,
-  Cmd_ForwardToServer,
-  src_command,
+  cmdAddCommand,
+  cmdArgv,
+  cmdForwardToServer,
+  srcCommand,
 } from "../../core/console/cmd.ts";
-import { cmd_state } from "../../core/console/cmd_state.ts";
+import { cmdState } from "../../core/console/cmd_state.ts";
 import type { GameModule } from "../../core/game/game_module.ts";
 import { Host_CheatAllowed } from "../../core/host/host_cmd.ts";
 import { host_state } from "../../core/host/host_state.ts";
@@ -50,20 +50,20 @@ export const icaroGame: GameModule = {
     applyExitRules: Room_ApplyExitRules,
   },
   initCommands() {
-    Cmd_AddCommand("give", Give_f, CLIENT_OK);
+    cmdAddCommand("give", Give_f, CLIENT_OK);
   },
 };
 
 /** give h <health>: Quake's cheat, for the one thing this game's player has. */
 function Give_f() {
-  if (cmd_state.cmd_source === src_command) {
-    Cmd_ForwardToServer();
+  if (cmdState.cmdSource === srcCommand) {
+    cmdForwardToServer();
     return;
   }
 
-  if (Host_CheatAllowed() === false || Cmd_Argv(1) !== "h") return;
+  if (Host_CheatAllowed() === false || cmdArgv(1) !== "h") return;
 
-  const health = parseInt(Cmd_Argv(2));
+  const health = parseInt(cmdArgv(2));
   // only a client's command gets here, so there is a player
   if (health > 0) host_state.sv_player!.v.health = health;
 }

@@ -13,9 +13,9 @@
 
 import {
   ComParser,
-  Con_DPrintf,
-  Con_Printf,
   Con_Warning,
+  conDPrintf,
+  conPrintf,
 } from "../common/common.ts";
 import { COM_ModDirs } from "../pak/pak.ts";
 import {
@@ -52,17 +52,13 @@ import {
 import { PF_sprintf_internal, Q_FloatToInt } from "./pr_sprintf.ts";
 import { PR_RunError } from "./pr_exec.ts";
 import { formatFloat32Fixed, PF_Format5_1f } from "./pr_print.ts";
+import { cbufAddText, cmdAliasExists, cmdFindCommand } from "../console/cmd.ts";
 import {
-  Cbuf_AddText,
-  Cmd_AliasExists,
-  Cmd_FindCommand,
-} from "../console/cmd.ts";
-import {
-  Cvar_Create,
-  Cvar_FindVar,
-  Cvar_Set,
-  cvar_t,
-  Cvar_VariableValue,
+  Cvar,
+  cvarCreate,
+  cvarFindVar,
+  cvarSet,
+  cvarVariableValue,
 } from "../console/cvar.ts";
 import { PR_GlobalStruct, qcvm } from "./progs_state.ts";
 import {
@@ -239,7 +235,7 @@ export function PF_random(): void {
 
 /** break() */
 export function PF_break(): void {
-  Con_Printf("break statement\n");
+  conPrintf("break statement\n");
   // In C this dumps to debugger; in JS we just log
   // deno-lint-ignore no-debugger
   debugger;
@@ -252,24 +248,24 @@ export function PF_break(): void {
  */
 export function PF_localcmd(): void {
   const str = G_STRING(OFS_PARM0);
-  Cbuf_AddText(str);
+  cbufAddText(str);
 }
 
 /** float cvar (string) */
 export function PF_cvar(): void {
   const str = G_STRING(OFS_PARM0);
-  G_FLOAT_SET(OFS_RETURN, Cvar_VariableValue(str));
+  G_FLOAT_SET(OFS_RETURN, cvarVariableValue(str));
 }
 
 /** float cvar (string) */
 export function PF_cvar_set(): void {
   const varName = G_STRING(OFS_PARM0);
   const val = G_STRING(OFS_PARM1);
-  Cvar_Set(varName, val);
+  cvarSet(varName, val);
 }
 
 export function PF_dprint(): void {
-  Con_DPrintf("%s", PF_VarString(0));
+  conDPrintf("%s", PF_VarString(0));
 }
 
 /**
@@ -278,7 +274,7 @@ export function PF_dprint(): void {
  * ftos: here it changes vtos too, as id's vtos is "%5.1f" as well.
  * @see FTEQW engine/common/pr_bgcmd.c pr_brokenfloatconvert
  */
-export const pr_brokenfloatconvert = new cvar_t("pr_brokenfloatconvert", "0");
+export const pr_brokenfloatconvert = new Cvar("pr_brokenfloatconvert", "0");
 
 /**
  * Prints a float32 (given by its bits) with as many decimals as its exponent
@@ -389,11 +385,11 @@ export function PF_ceil(): void {
 
 // Ironwail's Con_Warning and Con_DWarning
 function PF_Warning(msg: string): void {
-  Con_Printf("%s", "Warning: " + msg);
+  conPrintf("%s", "Warning: " + msg);
 }
 
 function PF_DWarning(msg: string): void {
-  Con_DPrintf("%s", "Warning: " + msg);
+  conDPrintf("%s", "Warning: " + msg);
 }
 
 // C's atof: like parseFloat, but 0 where nothing parses
@@ -407,7 +403,7 @@ function PF_atof(s: string): number {
  * with cvar("pr_checkextension") before calling checkextension (Ironwail's
  * pr_cmds.c; registered by PR_Init).
  */
-export const pr_checkextension = new cvar_t("pr_checkextension", "1");
+export const pr_checkextension = new Cvar("pr_checkextension", "1");
 
 /**
  * The extension names Ironwail knows (progs.h QCEXTENSIONS_ALL, in its order;
@@ -596,7 +592,7 @@ function PR_OffersExtension(name: string): boolean {
     const b = qcvm.pr_builtins[n];
     if (b === undefined || b === PF_Fixme) return false;
   }
-  const v = Cvar_Create(ext.cvar, "1");
+  const v = cvarCreate(ext.cvar, "1");
   return v === null || v.value !== 0;
 }
 
@@ -1065,11 +1061,11 @@ export function PF_itof(): void {
  */
 export function PF_checkcommand(): void {
   const name = G_STRING(OFS_PARM0);
-  if (Cmd_FindCommand(name) !== null) {
+  if (cmdFindCommand(name) !== null) {
     G_FLOAT_SET(OFS_RETURN, 1);
-  } else if (Cmd_AliasExists(name)) {
+  } else if (cmdAliasExists(name)) {
     G_FLOAT_SET(OFS_RETURN, 2);
-  } else if (Cvar_FindVar(name) !== null) {
+  } else if (cvarFindVar(name) !== null) {
     G_FLOAT_SET(OFS_RETURN, 3);
   } else {
     G_FLOAT_SET(OFS_RETURN, 0);
@@ -1269,7 +1265,7 @@ export function PF_htos(): void {
 /** void(string s, ...) print = #339: to the console, developer or not */
 export function PF_print(): void {
   for (let i = 0; i < qcvm.pr_argc; i++) {
-    Con_Printf("%s", G_STRING(OFS_PARM0 + i * 3));
+    conPrintf("%s", G_STRING(OFS_PARM0 + i * 3));
   }
 }
 
@@ -1279,7 +1275,7 @@ export function PF_print(): void {
  */
 export function PF_cvar_string(): void {
   const name = G_STRING(OFS_PARM0);
-  const variable = Cvar_FindVar(name);
+  const variable = cvarFindVar(name);
   if (variable !== null) {
     G_INT_SET(OFS_RETURN, PR_SetTempString(variable.string));
   } else if (name === "game") {
@@ -1292,13 +1288,13 @@ export function PF_cvar_string(): void {
 
 /** string(string cvarname) cvar_defstring = #482 */
 export function PF_cvar_defstring(): void {
-  const value = Cvar_FindVar(G_STRING(OFS_PARM0))?.default_string ?? null;
+  const value = cvarFindVar(G_STRING(OFS_PARM0))?.defaultString ?? null;
   G_INT_SET(OFS_RETURN, value === null ? 0 : PR_SetTempString(value));
 }
 
 /** float(string cvarname) cvar_type = #495: 1 exists, 2 saved, 8 the engine's */
 export function PF_cvar_type(): void {
-  const variable = Cvar_FindVar(G_STRING(OFS_PARM0));
+  const variable = cvarFindVar(G_STRING(OFS_PARM0));
   let type = 0;
   if (variable !== null) {
     type = 1;

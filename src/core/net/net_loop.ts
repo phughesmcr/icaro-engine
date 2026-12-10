@@ -1,7 +1,7 @@
 // Origin: WinQuake/net_loop.c; WinQuake/net_loop.h
 // loopback network driver
 
-import { Con_Printf, SZ_Clear, SZ_Write } from "../common/common.ts";
+import { conPrintf, SZ_Clear, SZ_Write } from "../common/common.ts";
 import { Sys_Error } from "../../platform/sys.ts";
 import {
   hostcache,
@@ -110,7 +110,7 @@ export function Loop_Connect(host: string | null): qsocket_t | null {
   if (!loop_client) {
     loop_client = NET_NewQSocket(LOOP_DRIVER);
     if (loop_client === null) {
-      Con_Printf("Loop_Connect: no qsocket available\n");
+      conPrintf("Loop_Connect: no qsocket available\n");
       return null;
     }
 
@@ -124,7 +124,7 @@ export function Loop_Connect(host: string | null): qsocket_t | null {
   if (!loop_server) {
     loop_server = NET_NewQSocket(LOOP_DRIVER);
     if (loop_server === null) {
-      Con_Printf("Loop_Connect: no qsocket available\n");
+      conPrintf("Loop_Connect: no qsocket available\n");
       return null;
     }
 

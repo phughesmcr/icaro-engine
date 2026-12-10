@@ -3,7 +3,7 @@
 
 import { URL_SAFE } from "../../platform/trust.ts";
 import { PITCH } from "../common/engine_defs.ts";
-import { Cvar_RegisterVariable, cvar_t } from "../console/cvar.ts";
+import { Cvar, cvarRegisterVariable } from "../console/cvar.ts";
 import {
   AngleVectors,
   DotProduct,
@@ -16,22 +16,22 @@ import { cl } from "./client.ts";
 import { r_refdef } from "../draw/render.ts";
 import { PM_RecursiveHullCheck, pmtrace_t } from "./pmove.ts";
 
-export const chase_back = new cvar_t(
+export const chase_back = new Cvar(
   "chase_back",
   "100",
   false,
   false,
   URL_SAFE,
 );
-export const chase_up = new cvar_t("chase_up", "16", false, false, URL_SAFE);
-export const chase_right = new cvar_t(
+export const chase_up = new Cvar("chase_up", "16", false, false, URL_SAFE);
+export const chase_right = new Cvar(
   "chase_right",
   "0",
   false,
   false,
   URL_SAFE,
 );
-export const chase_active = new cvar_t(
+export const chase_active = new Cvar(
   "chase_active",
   "0",
   false,
@@ -55,10 +55,10 @@ const _chase_stop = new Float32Array(3);
 const _chase_trace = new pmtrace_t();
 
 export function Chase_Init(): void {
-  Cvar_RegisterVariable(chase_back);
-  Cvar_RegisterVariable(chase_up);
-  Cvar_RegisterVariable(chase_right);
-  Cvar_RegisterVariable(chase_active);
+  cvarRegisterVariable(chase_back);
+  cvarRegisterVariable(chase_up);
+  cvarRegisterVariable(chase_right);
+  cvarRegisterVariable(chase_active);
 }
 
 export function Chase_Reset(): void {

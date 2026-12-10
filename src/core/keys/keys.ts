@@ -46,17 +46,17 @@ import {
 import { Sys_Error } from "../../platform/sys.ts";
 import { STORAGE_RegisterPort } from "../../platform/ports/userdata_port.ts";
 import {
-  Cbuf_AddText,
-  Cmd_AddCommand,
-  Cmd_Argc,
-  Cmd_Argv,
+  cbufAddText,
+  cmdAddCommand,
+  cmdArgc,
+  cmdArgv,
 } from "../console/cmd.ts";
-import { con_state } from "../console/con_state.ts";
+import { conState } from "../console/con_state.ts";
 import {
-  Con_Printf,
-  Con_ResetTabComplete,
-  Con_Scroll,
-  Con_TabComplete,
+  conPrintf,
+  conResetTabComplete,
+  conScroll,
+  conTabComplete,
 } from "../console/console.ts";
 import { game_client_state } from "../game/game_client.ts";
 import { keyState } from "./key_state.ts";
@@ -165,17 +165,17 @@ const defaultMenuHooks: KeyMenuHooks = {
 export const defaultKeySystem: KeySystem = new KeySystem({
   state: keyState,
   tables: { keyLines, keybindings },
-  conState: con_state,
-  cbufAddText: Cbuf_AddText,
-  addCommand: Cmd_AddCommand,
+  conState,
+  cbufAddText,
+  addCommand: cmdAddCommand,
   cmdArgs: {
-    argc: Cmd_Argc,
-    argv: Cmd_Argv,
+    argc: cmdArgc,
+    argv: cmdArgv,
   },
-  printf: Con_Printf,
-  conScroll: Con_Scroll,
-  tabComplete: Con_TabComplete,
-  resetTabComplete: Con_ResetTabComplete,
+  printf: conPrintf,
+  conScroll,
+  tabComplete: conTabComplete,
+  resetTabComplete: conResetTabComplete,
   menuHooks: defaultMenuHooks,
   fatalError: (message: string) => Sys_Error(message),
   defaultHistoryStore,

@@ -1,6 +1,6 @@
 /**
- * Printf-style formatter (`sprintf`) for console output (`Con_Printf` /
- * `Con_DPrintf`).
+ * Printf-style formatter (`sprintf`) for console output (`conPrintf` /
+ * `conDPrintf`).
  *
  * Origin: Icaro; WinQuake/console.c
  *

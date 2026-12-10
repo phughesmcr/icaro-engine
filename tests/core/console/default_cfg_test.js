@@ -35,8 +35,8 @@ common.Con_SetPrintFunctions(
   () => {},
 );
 
-cmd.Cbuf_Init();
-cmd.Cmd_Init(quakeGame.defaultCfg); // as Host_Init does
+cmd.cbufInit();
+cmd.cmdInit(quakeGame.defaultCfg); // as Host_Init does
 keys.keyInit();
 CL_InitInput();
 
@@ -47,15 +47,15 @@ for (
     "3",
   ], ["viewsize", "100"]]
 ) {
-  if (cvar.Cvar_FindVar(name) === null) {
-    cvar.Cvar_RegisterVariable(new cvar.cvar_t(name, value));
+  if (cvar.cvarFindVar(name) === null) {
+    cvar.cvarRegisterVariable(new cvar.Cvar(name, value));
   }
 }
 
 function exec(text) {
   printed.length = 0;
-  cmd.Cbuf_AddText(text);
-  cmd.Cbuf_Execute();
+  cmd.cbufAddText(text);
+  cmd.cbufExecute();
   return printed.join("");
 }
 
@@ -63,12 +63,12 @@ function exec(text) {
 function snapshot() {
   const values = ["gamma", "volume", "sensitivity", "viewsize"].map((
     name,
-  ) => [name, cvar.Cvar_VariableString(name)]);
+  ) => [name, cvar.cvarVariableString(name)]);
   const bindings = keybindings.slice();
   const mlook = { state: in_mlook.state, down: in_mlook.down.slice() };
   return () => {
     for (const [name, value] of values) {
-      cvar.Cvar_Set(name, value);
+      cvar.cvarSet(name, value);
     }
     for (let i = 0; i < bindings.length; i++) {
       keybindings[i] = bindings[i];
@@ -93,8 +93,8 @@ Deno.test("exec default.cfg with no default.cfg runs the embedded one without er
     const out = exec("exec default.cfg\n");
 
     assertEqual(out, "execing default.cfg\n", "console output");
-    assertEqual(cvar.Cvar_VariableString("gamma"), "0.95", "gamma");
-    assertEqual(cvar.Cvar_VariableString("viewsize"), "110", "viewsize");
+    assertEqual(cvar.cvarVariableString("gamma"), "0.95", "gamma");
+    assertEqual(cvar.cvarVariableString("viewsize"), "110", "viewsize");
     assertEqual(
       keybindings[keyStringToKeynum("1")],
       "impulse 1",
@@ -131,13 +131,13 @@ Deno.test("exec default.cfg runs a pak's default.cfg, and other names don't fall
       files: [{ name: "default.cfg", filepos: 0, filelen: text.length }],
       data: text.buffer,
     });
-    cvar.Cvar_Set("viewsize", "100");
+    cvar.cvarSet("viewsize", "100");
 
     exec("exec default.cfg\n");
 
-    assertEqual(cvar.Cvar_VariableString("gamma"), "0.5", "gamma from the pak");
+    assertEqual(cvar.cvarVariableString("gamma"), "0.5", "gamma from the pak");
     assertEqual(
-      cvar.Cvar_VariableString("viewsize"),
+      cvar.cvarVariableString("viewsize"),
       "100",
       "embedded config not run",
     );
@@ -154,8 +154,8 @@ const STORAGE_KEY = "quake_config";
 const MOVE_KEYS = ["w", "s", "a", "d", "SPACE", "MOUSE1"];
 
 for (const name of ["cl_forwardspeed", "cl_backspeed"]) {
-  if (cvar.Cvar_FindVar(name) === null) {
-    cvar.Cvar_RegisterVariable(new cvar.cvar_t(name, "200"));
+  if (cvar.cvarFindVar(name) === null) {
+    cvar.cvarRegisterVariable(new cvar.Cvar(name, "200"));
   }
 }
 
@@ -186,24 +186,24 @@ function startup(saved, check) {
   const restore = snapshot();
   const speeds = ["cl_forwardspeed", "cl_backspeed"].map((
     name,
-  ) => [name, cvar.Cvar_VariableString(name)]);
+  ) => [name, cvar.cvarVariableString(name)]);
   const oldSaved = localStorage.getItem(STORAGE_KEY);
 
   try {
     if (saved === null) localStorage.removeItem(STORAGE_KEY);
     else localStorage.setItem(STORAGE_KEY, saved);
     for (let i = 0; i < 256; i++) keys.keySetBinding(i, "");
-    for (const [name] of speeds) cvar.Cvar_Set(name, "200");
+    for (const [name] of speeds) cvar.cvarSet(name, "200");
 
     printed.length = 0;
     Host_QueueStartupConfigs();
-    while (!cmd.Cbuf_IsEmpty()) cmd.Cbuf_Execute();
+    while (!cmd.cbufIsEmpty()) cmd.cbufExecute();
     check(printed.join(""));
   } finally {
-    cmd.Cmd_SetExecFilter(null);
+    cmd.cmdSetExecFilter(null);
     if (oldSaved === null) localStorage.removeItem(STORAGE_KEY);
     else localStorage.setItem(STORAGE_KEY, oldSaved);
-    for (const [name, value] of speeds) cvar.Cvar_Set(name, value);
+    for (const [name, value] of speeds) cvar.cvarSet(name, value);
     restore();
   }
 }
@@ -238,12 +238,12 @@ Deno.test("startup: a first run on the base keeps WASD over id's default.cfg", (
     assertEqual(bind("t"), "messagemode", "the base's other binds");
     assertEqual(bind("MOUSE2"), "+forward", "the base's other binds");
     assertEqual(bind("z"), "+zoom", "zoom key");
-    assertEqual(cvar.Cvar_VariableString("cl_forwardspeed"), "400", "forward");
-    assertEqual(cvar.Cvar_VariableString("cl_backspeed"), "400", "back");
+    assertEqual(cvar.cvarVariableString("cl_forwardspeed"), "400", "forward");
+    assertEqual(cvar.cvarVariableString("cl_backspeed"), "400", "back");
   });
 });
 
-const source = (name) => cvar.Cvar_FindVar(name).source;
+const source = (name) => cvar.cvarFindVar(name).source;
 
 Deno.test("startup: a cvar's source names the config that set it last", () => {
   startup(null, () => {
@@ -259,8 +259,8 @@ Deno.test("startup: a game directory with no configs changes nothing", () => {
   const read = () =>
     JSON.stringify([
       keybindings.slice(),
-      cvar.Cvar_VariableString("cl_forwardspeed"),
-      cvar.Cvar_VariableString("cl_backspeed"),
+      cvar.cvarVariableString("cl_forwardspeed"),
+      cvar.cvarVariableString("cl_backspeed"),
     ]);
   let base = null;
   startup(null, () => base = read());
@@ -273,7 +273,7 @@ Deno.test("startup: the saved config wins over the base and the web defaults", (
   startup('bind "w" "+jump"\ncl_forwardspeed "250"\n', () => {
     assertEqual(bind("w"), "+jump", "saved bind");
     assertEqual(bind("a"), "+moveleft", "web default the save leaves alone");
-    assertEqual(cvar.Cvar_VariableString("cl_forwardspeed"), "250", "saved");
+    assertEqual(cvar.cvarVariableString("cl_forwardspeed"), "250", "saved");
   });
 });
 
@@ -302,7 +302,7 @@ Deno.test("startup: a mod's autoexec.cfg wins over the web defaults and, as in i
     startup(saved, () => {
       assertEqual(bind("w"), "impulse 20", "autoexec bind, saved " + saved);
       assertEqual(bind("a"), "+moveleft", "other web defaults stay");
-      assertEqual(cvar.Cvar_VariableString("cl_forwardspeed"), "300", "cvar");
+      assertEqual(cvar.cvarVariableString("cl_forwardspeed"), "300", "cvar");
       assertEqual(source("cl_forwardspeed"), "autoexec.cfg", "cvar source");
     });
   }
@@ -317,12 +317,12 @@ Deno.test("startup: a mod's default.cfg wins over the web defaults and loses to 
   startup(null, () => {
     assertEqual(bind("w"), "impulse 21", "the mod's bind");
     assertEqual(bind("a"), "+moveleft", "web default the mod leaves alone");
-    assertEqual(cvar.Cvar_VariableString("cl_backspeed"), "150", "the cvar");
-    assertEqual(cvar.Cvar_VariableString("cl_forwardspeed"), "400", "web");
+    assertEqual(cvar.cvarVariableString("cl_backspeed"), "150", "the cvar");
+    assertEqual(cvar.cvarVariableString("cl_forwardspeed"), "400", "web");
   });
 
   startup('bind "w" "+jump"\ncl_backspeed "250"\n', () => {
     assertEqual(bind("w"), "+jump", "saved bind");
-    assertEqual(cvar.Cvar_VariableString("cl_backspeed"), "250", "saved cvar");
+    assertEqual(cvar.cvarVariableString("cl_backspeed"), "250", "saved cvar");
   });
 });

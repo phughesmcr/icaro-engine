@@ -3,8 +3,8 @@
 
 import { Sys_Error } from "../../platform/sys.ts";
 import { CONTENTS_EMPTY, CONTENTS_WATER } from "../model/bspfile.ts";
-import { Con_DPrintf, Con_Printf, Con_Warning } from "../common/common.ts";
-import { cvar_t } from "../console/cvar.ts";
+import { Con_Warning, conDPrintf, conPrintf } from "../common/common.ts";
+import { Cvar } from "../console/cvar.ts";
 import { sv_gravity } from "../common/phys_cvars.ts";
 import {
   AngleVectors,
@@ -205,27 +205,27 @@ const _pushrotate_up = new Float32Array(3);
 const _pushrotate_moved_edict: (edict_t | null)[] = new Array(MAX_EDICTS);
 const _pushrotate_moved_from: Float32Array[] = [];
 
-// cvars (proper cvar_t instances, registered in sv_main.ts SV_Init)
-export const sv_maxvelocity = new cvar_t("sv_maxvelocity", "2000");
+// cvars (proper Cvar instances, registered in sv_main.ts SV_Init)
+export const sv_maxvelocity = new Cvar("sv_maxvelocity", "2000");
 // sv_gravity is defined in ../phys_cvars.ts (the client reads it too)
 export { sv_gravity };
-export const sv_nostep = new cvar_t("sv_nostep", "0");
-export const sv_friction = new cvar_t("sv_friction", "4", false, true);
-export const sv_edgefriction = new cvar_t("edgefriction", "2");
-export const sv_stopspeed = new cvar_t("sv_stopspeed", "100");
-export const sv_maxspeed = new cvar_t("sv_maxspeed", "320", false, true);
-export const sv_accelerate = new cvar_t("sv_accelerate", "10");
-export const sv_idealpitchscale = new cvar_t("sv_idealpitchscale", "0.8");
+export const sv_nostep = new Cvar("sv_nostep", "0");
+export const sv_friction = new Cvar("sv_friction", "4", false, true);
+export const sv_edgefriction = new Cvar("edgefriction", "2");
+export const sv_stopspeed = new Cvar("sv_stopspeed", "100");
+export const sv_maxspeed = new Cvar("sv_maxspeed", "320", false, true);
+export const sv_accelerate = new Cvar("sv_accelerate", "10");
+export const sv_idealpitchscale = new Cvar("sv_idealpitchscale", "0.8");
 // Ironwail: when set, only the world and the clients run physics and sv.time
 // stands still, freezing monsters, doors and projectiles. Default 0 (id)
-export const sv_freezenonclients = new cvar_t("sv_freezenonclients", "0");
+export const sv_freezenonclients = new Cvar("sv_freezenonclients", "0");
 /** @see Quakespasm-Spiked Quake/sv_phys.c sv_gameplayfix_spawnbeforethinks */
-export const sv_gameplayfix_spawnbeforethinks = new cvar_t(
+export const sv_gameplayfix_spawnbeforethinks = new Cvar(
   "sv_gameplayfix_spawnbeforethinks",
   "0",
 );
 /** @see Quakespasm-Spiked Quake/sv_phys.c sv_gameplayfix_bouncedownslopes */
-export const sv_gameplayfix_bouncedownslopes = new cvar_t(
+export const sv_gameplayfix_bouncedownslopes = new Cvar(
   "sv_gameplayfix_bouncedownslopes",
   "0",
 );
@@ -234,12 +234,12 @@ export const sv_gameplayfix_bouncedownslopes = new cvar_t(
  * game gives the default (setPhysicsSoundDefaults).
  * @see Quakespasm-Spiked Quake/sv_phys.c sv_sound_watersplash
  */
-export const sv_sound_watersplash = new cvar_t("sv_sound_watersplash", "");
+export const sv_sound_watersplash = new Cvar("sv_sound_watersplash", "");
 /**
  * The sound of a monster landing after a fall; empty for none.
  * @see Quakespasm-Spiked Quake/sv_phys.c sv_sound_land
  */
-export const sv_sound_land = new cvar_t("sv_sound_land", "");
+export const sv_sound_land = new Cvar("sv_sound_land", "");
 
 /**
  * Gives sv_sound_watersplash and sv_sound_land the game's own samples, before
@@ -366,7 +366,7 @@ export function SV_CheckAllEnts(): void {
     }
 
     if (SV_TestEntityPosition(check)) {
-      Con_Printf("entity in invalid position\n");
+      conPrintf("entity in invalid position\n");
     }
   }
 }
@@ -375,12 +375,12 @@ export function SV_CheckVelocity(ent: edict_t): void {
   // bound velocity
   for (let i = 0; i < 3; i++) {
     if (IS_NAN(ent.v.velocity[i])) {
-      Con_Printf("Got a NaN velocity on %s\n", PR_GetString(ent.v.classname));
+      conPrintf("Got a NaN velocity on %s\n", PR_GetString(ent.v.classname));
       ent.v.velocity[i] = 0;
     }
 
     if (IS_NAN(ent.v.origin[i])) {
-      Con_Printf("Got a NaN origin on %s\n", PR_GetString(ent.v.classname));
+      conPrintf("Got a NaN origin on %s\n", PR_GetString(ent.v.classname));
       ent.v.origin[i] = 0;
     }
 
@@ -1138,7 +1138,7 @@ export function SV_CheckStuck(ent: edict_t): void {
   VectorCopy(ent.v.origin, org);
   VectorCopy(ent.v.oldorigin, ent.v.origin);
   if (!SV_TestEntityPosition(ent)) {
-    Con_DPrintf("Unstuck.\n");
+    conDPrintf("Unstuck.\n");
     SV_LinkEdict(ent, true);
     return;
   }
@@ -1150,7 +1150,7 @@ export function SV_CheckStuck(ent: edict_t): void {
         ent.v.origin[1] = org[1] + j;
         ent.v.origin[2] = org[2] + z;
         if (!SV_TestEntityPosition(ent)) {
-          Con_DPrintf("Unstuck.\n");
+          conDPrintf("Unstuck.\n");
           SV_LinkEdict(ent, true);
           return;
         }
@@ -1159,7 +1159,7 @@ export function SV_CheckStuck(ent: edict_t): void {
   }
 
   VectorCopy(org, ent.v.origin);
-  Con_DPrintf("player is stuck.\n");
+  conDPrintf("player is stuck.\n");
 }
 
 /**
@@ -1645,7 +1645,7 @@ export function SV_Physics_Noclip(ent: edict_t): void {
 }
 
 /** Plays the sound a cvar names, if it names one. */
-function SV_StartPhysicsSound(ent: edict_t, sound: cvar_t): void {
+function SV_StartPhysicsSound(ent: edict_t, sound: Cvar): void {
   if (sound.string !== "") SV_StartSound(ent, 0, sound.string, 255, 1);
 }
 

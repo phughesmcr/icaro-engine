@@ -7,7 +7,7 @@
 
 import { Sys_Error } from "../../platform/sys.ts";
 import { server_context } from "../host/server_context.ts";
-import { Con_DPrintf } from "../common/common.ts";
+import { conDPrintf } from "../common/common.ts";
 import {
   ClearLink,
   InsertLinkBefore,
@@ -1308,7 +1308,7 @@ function hull_recursive_check(
         if (frac < 0) {
           trace.fraction = midf;
           VectorCopy(mid, trace.endpos);
-          Con_DPrintf("backup past 0\n");
+          conDPrintf("backup past 0\n");
           return false;
         }
         // Deviation (FTEQW's "nan in traceline"): a non-finite start or end
@@ -1316,7 +1316,7 @@ function hull_recursive_check(
         // forever. Stop at the segment's start instead.
         trace.fraction = 0;
         VectorCopy(p1, trace.endpos);
-        Con_DPrintf("nan in traceline\n");
+        conDPrintf("nan in traceline\n");
         return false;
       }
 

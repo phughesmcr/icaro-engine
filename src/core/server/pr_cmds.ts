@@ -5,9 +5,9 @@
 
 import { SV_BroadcastPrintf } from "./sv_send.ts";
 import {
-  Con_DPrintf,
-  Con_Printf,
   Con_Warning,
+  conDPrintf,
+  conPrintf,
   MSG_WriteAngle,
   MSG_WriteByte,
   MSG_WriteChar,
@@ -40,7 +40,7 @@ import {
   MAX_SOUNDS,
   VERSION,
 } from "../common/engine_defs.ts";
-import { Cvar_FindVar } from "../console/cvar.ts";
+import { cvarFindVar } from "../console/cvar.ts";
 import {
   ev_entity,
   ev_ext_integer,
@@ -121,7 +121,7 @@ import {
   SV_WriteStaticEffects,
   SV_WriteStaticScale,
 } from "./sv_main.ts";
-import { Cbuf_AddText } from "../console/cmd.ts";
+import { cbufAddText } from "../console/cmd.ts";
 import { SV_ExecuteUserCommand } from "./sv_user.ts";
 import {
   PF_getsurfaceclippedpoint,
@@ -265,7 +265,7 @@ import {
  */
 function PF_error(): void {
   const s = PF_VarString(0);
-  Con_Printf(
+  conPrintf(
     "======SERVER ERROR in %s:\n%s\n",
     PR_GetString(qcvm.pr_xfunction!.s_name),
     s,
@@ -284,7 +284,7 @@ function PF_error(): void {
  */
 function PF_objerror(): void {
   const s = PF_VarString(0);
-  Con_Printf(
+  conPrintf(
     "======OBJECT ERROR in %s:\n%s\n",
     PR_GetString(qcvm.pr_xfunction!.s_name),
     s,
@@ -407,7 +407,7 @@ function PF_sprint(): void {
   const s = PF_VarString(1);
 
   if (entnum < 1 || entnum > (svs.maxclients || 1)) {
-    Con_Printf("tried to sprint to a non-client\n");
+    conPrintf("tried to sprint to a non-client\n");
     return;
   }
 
@@ -428,7 +428,7 @@ function PF_centerprint(): void {
   const s = PF_VarString(1);
 
   if (entnum < 1 || entnum > (svs.maxclients || 1)) {
-    Con_Printf("tried to sprint to a non-client\n");
+    conPrintf("tried to sprint to a non-client\n");
     return;
   }
 
@@ -503,7 +503,7 @@ function PF_ambientsound(): void {
   if (
     soundnum >= MAX_SOUNDS || SV_Server().sound_precache[soundnum] == null
   ) {
-    Con_Printf("no precache: %s\n", samp);
+    conPrintf("no precache: %s\n", samp);
     return;
   }
 
@@ -572,7 +572,7 @@ function PF_traceline(): void {
   const v2nan = Number.isNaN(v2[0]) || Number.isNaN(v2[1]) ||
     Number.isNaN(v2[2]);
   if (v1nan || v2nan) {
-    Con_DPrintf(
+    conDPrintf(
       "NAN in traceline:\nv1(" + v1[0].toFixed(6) + " " + v1[1].toFixed(6) +
         " " + v1[2].toFixed(6) +
         ") v2(" + v2[0].toFixed(6) + " " + v2[1].toFixed(6) + " " +
@@ -914,7 +914,7 @@ function PF_Remove(): void {
   // (engine/server/pr_cmds.c) refuses both; it prints the player warning even
   // without developer, here both are developer prints.
   if (ed.index <= svs.maxclients) {
-    Con_DPrintf(
+    conDPrintf(
       ed.index === 0 ?
         "remove: cannot free the world entity\n" :
         "remove: cannot free player entities\n",
@@ -1095,7 +1095,7 @@ function PF_lightstyle(): void {
   // check the style, which id used unchecked to index sv.lightstyles and
   // sent to clients (whose CL_ParseServerMessage Sys_Errors on >= 64)
   if (style < 0 || style >= MAX_LIGHTSTYLES) {
-    Con_DPrintf("PF_lightstyle: invalid style " + style + "\n");
+    conDPrintf("PF_lightstyle: invalid style " + style + "\n");
     return;
   }
 
@@ -1425,7 +1425,7 @@ function PF_SpawnFallback(ent: edict_t, classname: string): boolean {
     Mod_ForName(name, false) :
     null;
   if (mod === null || (!isStatic && mod.type !== mod_brush)) {
-    if (name !== "") Con_Printf("%s: can't use model %s\n", classname, name);
+    if (name !== "") conPrintf("%s: can't use model %s\n", classname, name);
     ED_Free(ent);
     return true;
   }
@@ -1473,7 +1473,7 @@ function PF_changelevel(): void {
   svs.changelevel_issued = true;
 
   const s = G_STRING(OFS_PARM0);
-  Cbuf_AddText("changelevel " + s + "\n");
+  cbufAddText("changelevel " + s + "\n");
 }
 
 function SV_MoveToGoal(): void {
@@ -1520,7 +1520,7 @@ function PF_localsound(): void {
   const sample = G_STRING(OFS_PARM1);
 
   if (entnum < 1 || entnum > svs.maxclients) {
-    Con_Printf("tried to localsound to a non-client\n");
+    conPrintf("tried to localsound to a non-client\n");
     return;
   }
 
@@ -1563,7 +1563,7 @@ function infoKey(entnum: number, key: string): string | null {
       return "Icaro " + VERSION.toFixed(2); // QSS: ENGINE_NAME_AND_VER
     }
     if (SERVERINFO_CVARS.has(key) === false) return null;
-    const cvar = Cvar_FindVar(key);
+    const cvar = cvarFindVar(key);
     return cvar !== null && cvar.string !== "" ? cvar.string : null;
   }
   if (entnum > svs.maxclients || svs.clients[entnum - 1].active === false) {
@@ -1695,7 +1695,7 @@ function PF_clientcommand(): void {
   if (i >= 0 && i < svs.maxclients && svs.clients[i].active) {
     SV_ExecuteUserCommand(svs.clients[i], str, true);
   } else {
-    Con_Printf("PF_clientcommand: not a client\n");
+    conPrintf("PF_clientcommand: not a client\n");
   }
 }
 
@@ -1709,7 +1709,7 @@ function PF_setcolors(): void {
   const i = G_EDICTNUM(OFS_PARM0) - 1;
   const colors = Q_FloatToInt(G_FLOAT(OFS_PARM1)) & 255;
   if (i < 0 || i >= svs.maxclients) {
-    Con_Printf("tried to setcolor a non-client\n");
+    conPrintf("tried to setcolor a non-client\n");
     return;
   }
 

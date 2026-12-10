@@ -2,7 +2,7 @@
 // the player Setup menu: name and colours
 
 import { cl_color, cl_name } from "../../../core/client/cl_main.ts";
-import { Cbuf_AddText } from "../../../core/console/cmd.ts";
+import { cbufAddText } from "../../../core/console/cmd.ts";
 import { host_timing } from "../../../core/host/host_state.ts";
 import {
   K_BACKSPACE,
@@ -162,10 +162,10 @@ function M_Setup_Key(key: number) {
       // setup_cursor == 3 (Accept). As in C, send name only when it
       // changed (menu.c M_Setup_Key).
       if (cl_name.string !== setup_myname) {
-        Cbuf_AddText('name "' + setup_myname + '"\n');
+        cbufAddText('name "' + setup_myname + '"\n');
       }
       if (setup_top !== setup_oldtop || setup_bottom !== setup_oldbottom) {
-        Cbuf_AddText("color " + setup_top + " " + setup_bottom + "\n");
+        cbufAddText("color " + setup_top + " " + setup_bottom + "\n");
       }
       menu_state.m_entersound = true;
       menu_game.M_Menu_MultiPlayer_f();

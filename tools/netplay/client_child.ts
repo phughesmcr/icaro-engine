@@ -13,7 +13,7 @@ import {
 } from "../../src/app/headless_host.ts";
 import { contentGame } from "../../src/app/client_games.ts";
 import { read } from "../../src/app/dev/netplay.ts";
-import { Cbuf_AddText } from "../../src/core/console/cmd.ts";
+import { cbufAddText } from "../../src/core/console/cmd.ts";
 import { cl_event_counts } from "../../src/core/client/cl_parse.ts";
 import {
   CL_LerpFromSequence,
@@ -232,7 +232,7 @@ async function play(
   await headless_run(seconds, () => {
     const time = (performance.now() - start) / 1000;
     while (next < moves.length && moves[next].at <= time) {
-      Cbuf_AddText(moves[next++].cmd + "\n");
+      cbufAddText(moves[next++].cmd + "\n");
     }
     each(time);
     return false;
@@ -345,7 +345,7 @@ async function measure(
           cl.stats[STAT_ACTIVEWEAPON],
           player.state_origin[2],
         );
-        for (const command of commands ?? []) Cbuf_AddText(command + "\n");
+        for (const command of commands ?? []) cbufAddText(command + "\n");
         continue;
       }
       (samples[j] ??= []).push({
@@ -491,9 +491,9 @@ async function main() {
   });
 
   // Before connect: the seed restarts per connection, and signon is delayed too
-  Cbuf_AddText('name "' + config.name + '"\n');
+  cbufAddText('name "' + config.name + '"\n');
   if (config.impair === "cvars") {
-    Cbuf_AddText(
+    cbufAddText(
       "net_fakeseed " + config.seed + "\n" +
         "net_fakelag " + lag + "\n" +
         "net_fakejitter " + jitter + "\n" +
@@ -517,7 +517,7 @@ async function main() {
 
   // Stay in the game until every client has measured: it sees the others
   await headless_run(60, () => orders.quit, frametime);
-  Cbuf_AddText("disconnect\n");
+  cbufAddText("disconnect\n");
   await headless_run((lag + jitter) / 1000 + 0.2); // let it get there
   Deno.exit(0);
 }

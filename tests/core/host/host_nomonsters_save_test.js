@@ -24,12 +24,12 @@ function output(fn) {
 }
 
 zone.Memory_Init();
-cmd.Cbuf_Init();
-cmd.Cmd_Init();
+cmd.cbufInit();
+cmd.cmdInit();
 host_cmd.Host_InitCommands(quakeGame);
 common.Con_SetPrintFunctions(() => {}, () => {});
-if (cvar.Cvar_FindVar("nomonsters") === null) {
-  cvar.Cvar_RegisterVariable(pr_edict.nomonsters);
+if (cvar.cvarFindVar("nomonsters") === null) {
+  cvar.cvarRegisterVariable(pr_edict.nomonsters);
 }
 
 common.Con_SetPrintFunctions(
@@ -47,7 +47,7 @@ Deno.test("save is refused while the map was spawned with nomonsters", () => {
     server.sv.active = true;
     server.sv.nomonsters = true;
     assertEqual(
-      output(() => cmd.Cmd_ExecuteString("save t1", cmd.src_command)),
+      output(() => cmd.cmdExecuteString("save t1", cmd.srcCommand)),
       'Can\'t save when using "nomonsters".\n',
       "refused",
     );
@@ -72,9 +72,9 @@ Deno.test("load turns nomonsters off before loading", () => {
     },
   });
   try {
-    cvar.Cvar_SetValue("nomonsters", 1);
+    cvar.cvarSetValue("nomonsters", 1);
     const text = output(() =>
-      cmd.Cmd_ExecuteString("load missing", cmd.src_command)
+      cmd.cmdExecuteString("load missing", cmd.srcCommand)
     );
     assertEqual(
       text.startsWith(
@@ -87,11 +87,11 @@ Deno.test("load turns nomonsters off before loading", () => {
 
     // no warning when it is already off
     const again = output(() =>
-      cmd.Cmd_ExecuteString("load missing", cmd.src_command)
+      cmd.cmdExecuteString("load missing", cmd.srcCommand)
     );
     assertEqual(again.includes("nomonsters"), false, "no warning: " + again);
   } finally {
-    cvar.Cvar_SetValue("nomonsters", 0);
+    cvar.cvarSetValue("nomonsters", 0);
     client.cls.demonum = oldDemonum;
     if (oldStorage === undefined) {
       delete globalThis.localStorage;

@@ -6,10 +6,10 @@ import { cls } from "../../../core/client/client.ts";
 import { Draw_SetCanvasScale } from "../../../core/draw/gl_draw.ts";
 import { SCR_ModalYesNoAt } from "../../../core/draw/gl_screen.ts";
 import { scr_state } from "../../../core/draw/scr_state.ts";
-import { Con_ToggleConsole_f } from "../../../core/console/console.ts";
+import { conToggleConsoleF } from "../../../core/console/console.ts";
 import {
-  Cvar_FindVar,
-  Cvar_RegisterVariable,
+  cvarFindVar,
+  cvarRegisterVariable,
 } from "../../../core/console/cvar.ts";
 import { host_timing } from "../../../core/host/host_state.ts";
 import {
@@ -60,11 +60,11 @@ import { qc_services } from "../qc_services.ts";
 export function M_InitMenus(game: MenuGame): void {
   set_menu_game(game);
 
-  if (Cvar_FindVar(ui_mouse.name) === null) {
-    Cvar_RegisterVariable(ui_mouse);
+  if (cvarFindVar(ui_mouse.name) === null) {
+    cvarRegisterVariable(ui_mouse);
   }
-  if (Cvar_FindVar(scr_menuscale.name) === null) {
-    Cvar_RegisterVariable(scr_menuscale);
+  if (cvarFindVar(scr_menuscale.name) === null) {
+    cvarRegisterVariable(scr_menuscale);
   }
 }
 
@@ -98,7 +98,7 @@ export function M_ToggleMenu_f(): void {
   }
 
   if (getKeyDest() === key_console) {
-    Con_ToggleConsole_f();
+    conToggleConsoleF();
   } else {
     menu_game.M_Menu_Main_f();
   }

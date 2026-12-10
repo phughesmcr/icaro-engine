@@ -52,13 +52,13 @@ const COM_SetUserFiles = (files: Map<string, Blob>) =>
   storage_port.comSetUserFiles(files);
 const COM_SetUserPaks = (paks: Map<string, Blob>) =>
   storage_port.comSetUserPaks(paks);
-const Con_Printf = (...args: [string, ...unknown[]]) =>
+const conPrintf = (...args: [string, ...unknown[]]) =>
   storage_port.conPrintf(...args);
-const Cbuf_AddText = (text: string) => storage_port.cbufAddText(text);
-const Cmd_AddCommand = (name: string, fn: () => void) =>
+const cbufAddText = (text: string) => storage_port.cbufAddText(text);
+const cmdAddCommand = (name: string, fn: () => void) =>
   storage_port.cmdAddCommand(name, fn);
 const keyWriteBindings = () => storage_port.keyWriteBindings();
-const Cvar_WriteVariables = () => storage_port.cvarWriteVariables();
+const cvarWriteVariables = () => storage_port.cvarWriteVariables();
 
 // localStorage keys of host_cmd.ts (saves)
 const SAVE_STORAGE_PREFIX = "quake_save_";
@@ -457,7 +457,7 @@ export function UD_OpenStore(): Promise<StorageStore | null> {
           const store = await open();
           if (store !== null) return store;
         } catch (e) {
-          Con_Printf("Game data: %s\n", UD_ErrorProp(e, "message"));
+          conPrintf("Game data: %s\n", UD_ErrorProp(e, "message"));
         }
       }
       return null;
@@ -519,11 +519,11 @@ export async function UD_MountPaks(
     COM_SetUserFiles(files);
     CDAudio_SetStoredTracks(tracks);
     if (own > 0) {
-      Con_Printf("%d pak(s) of your own in %s\n", own, store.kind);
+      conPrintf("%d pak(s) of your own in %s\n", own, store.kind);
     }
-    if (lq) Con_Printf("LibreQuake in %s\n", store.kind);
+    if (lq) conPrintf("LibreQuake in %s\n", store.kind);
   } catch (e) {
-    Con_Printf(
+    conPrintf(
       "Couldn't read your game data: %s\n",
       UD_ErrorProp(e, "message"),
     );
@@ -546,7 +546,7 @@ export function UD_KeepDemo(
   COM_AddVirtualFile(demo, data);
   if (ud_store === null) return;
   ud_store.put(DEMO_PREFIX + demo, new Blob([data])).catch((e: Error) =>
-    Con_Printf("Couldn't keep %s: %s\n", demo, e.message)
+    conPrintf("Couldn't keep %s: %s\n", demo, e.message)
   );
 }
 
@@ -608,7 +608,7 @@ export async function UD_Import(
         continue;
       }
       if (lower.endsWith(".cfg")) {
-        Cbuf_AddText("\n" + await file.text() + "\n");
+        cbufAddText("\n" + await file.text() + "\n");
         lines.push(file.name + ": run");
         continue;
       }
@@ -847,8 +847,8 @@ function UD_Close(): void {
 // Closes the panel and the menu behind it, for a command that starts play
 function UD_CloseAndRun(text: string): void {
   UD_Close();
-  if (storage_port.getKeyDest() === key_menu) Cbuf_AddText("togglemenu\n");
-  Cbuf_AddText(text);
+  if (storage_port.getKeyDest() === key_menu) cbufAddText("togglemenu\n");
+  cbufAddText(text);
 }
 
 async function UD_Fill(body: HTMLElement, status: HTMLElement): Promise<void> {
@@ -943,7 +943,7 @@ async function UD_Fill(body: HTMLElement, status: HTMLElement): Promise<void> {
   UD_El("h3", "Config", body);
   UD_Button("Export config.cfg", body, async () => {
     // what Host_WriteConfiguration keeps (host.ts)
-    const text = keyWriteBindings() + Cvar_WriteVariables();
+    const text = keyWriteBindings() + cvarWriteVariables();
     Storage_SetSetting(storage_port.configKey(), text);
     status.textContent = "config.cfg " + await UD_Export("config.cfg", text);
   });
@@ -1120,8 +1120,8 @@ function UD_OpenLauncher(): void {
 
 /** Registers menu_gamedata and menu_launcher (src/app/main.ts, after Host_Init). */
 export function UD_Init(): void {
-  Cmd_AddCommand("menu_gamedata", UD_OpenPanel);
-  Cmd_AddCommand("menu_launcher", UD_OpenLauncher);
+  cmdAddCommand("menu_gamedata", UD_OpenPanel);
+  cmdAddCommand("menu_launcher", UD_OpenLauncher);
   UD_OpenStore();
 }
 

@@ -1,4 +1,4 @@
-import { con_state } from "../../../src/core/console/con_state.ts";
+import { conState } from "../../../src/core/console/con_state.ts";
 import { msg_state } from "../../../src/core/common/msg_state.ts"; // Tests for con_logcenterprint (johnfitz/Ironwail Con_LogCenterPrint):
 // centerprints echoed to the console between Quake bars.
 
@@ -17,13 +17,13 @@ const net = await import("../../../src/core/net/net.ts");
 const common = await import("../../../src/core/common/common.ts");
 
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the console from it
-cmd.Cbuf_Init();
-cmd.Cmd_Init();
-con.Con_Init();
+cmd.cbufInit();
+cmd.cmdInit();
+con.conInit();
 
 // Console output, read back by drawing the console
 const drawn = new Map();
-con.Con_SetExternals({
+con.conSetExternals({
   Draw_Character: (x, y, c) => {
     const row = drawn.get(y) ?? [];
     row[(x >> 3) - 1] = c;
@@ -35,7 +35,7 @@ let realtime = 0;
 
 function consoleText() {
   drawn.clear();
-  con.Con_DrawConsole(8 * 200, false);
+  con.conDrawConsole(8 * 200, false);
   const rows = [...drawn.keys()].sort((a, b) => a - b);
   return rows.map((y) =>
     String.fromCharCode(...drawn.get(y).map((c) => c ?? 32)).trimEnd()
@@ -62,13 +62,13 @@ const stateTest = (name, fn) => TC_StateTest(name, FILE_STATE, fn);
 const cl = client_cl;
 
 // Bars and centring use min( 40, con_linewidth ); the test console is 38 wide
-const W = Math.min(40, con_state.con_linewidth);
+const W = Math.min(40, conState.conLineWidth);
 const BAR = "\x1d" + "\x1e".repeat(W - 2) + "\x1f";
 
 stateTest("con_logcenterprint 0 keeps id behaviour: nothing is logged", () => {
   scr.con_logcenterprint.value = 0;
   scr.Con_ClearLastCenterString();
-  con.Con_Clear_f();
+  con.conClearF();
   scr.Con_LogCenterPrint("The Silver Key");
   if (consoleText().includes("The Silver Key")) {
     throw new Error("centerprint logged with con_logcenterprint 0");
@@ -82,7 +82,7 @@ stateTest(
       scr.con_logcenterprint.value = 1;
       cl.gametype = 0;
       scr.Con_ClearLastCenterString();
-      con.Con_Clear_f();
+      con.conClearF();
 
       scr.Con_LogCenterPrint("You got the\nSilver Key");
       let text = consoleText();
@@ -119,7 +119,7 @@ stateTest("con_logcenterprint skips deathmatch unless set to 2", () => {
   try {
     cl.gametype = GAME_DEATHMATCH;
     scr.Con_ClearLastCenterString();
-    con.Con_Clear_f();
+    con.conClearF();
 
     scr.con_logcenterprint.value = 1;
     scr.Con_LogCenterPrint("Fraglimit hit");
@@ -143,7 +143,7 @@ stateTest(
   () => {
     // no newline when the bar fills the console line
     const bar = scr.Con_Quakebar(60);
-    if (bar !== BAR + (W < con_state.con_linewidth ? "\n" : "")) {
+    if (bar !== BAR + (W < conState.conLineWidth ? "\n" : "")) {
       throw new Error(`unexpected bar ${JSON.stringify(bar)}`);
     }
     const short = scr.Con_Quakebar(5);
@@ -160,19 +160,19 @@ stateTest(
       scr.con_logcenterprint.value = 1;
       cl.gametype = 0;
       scr.Con_ClearLastCenterString();
-      con.Con_Clear_f();
+      con.conClearF();
 
       // QuakeC clears the centerprint with ""; Ironwail logs it as "\n".
       // Right after a reset "" matches the cleared last string, so log text first.
       scr.Con_LogCenterPrint("First");
-      con.Con_Clear_f();
+      con.conClearF();
       scr.Con_LogCenterPrint("");
       let text = consoleText();
       if (!text.includes(BAR + "\n\n" + BAR)) {
         throw new Error(`no blank line between bars:\n${text}`);
       }
 
-      con.Con_Clear_f();
+      con.conClearF();
       scr.Con_LogCenterPrint("Hello\n");
       text = consoleText();
       if (
@@ -190,7 +190,7 @@ stateTest("con_logcenterprint 0 still records the last string", () => {
   try {
     cl.gametype = 0;
     scr.Con_ClearLastCenterString();
-    con.Con_Clear_f();
+    con.conClearF();
 
     scr.con_logcenterprint.value = 0;
     scr.Con_LogCenterPrint("Recorded");
@@ -209,15 +209,15 @@ stateTest("logging clears the notify lines", () => {
     scr.con_logcenterprint.value = 1;
     cl.gametype = 0;
     scr.Con_ClearLastCenterString();
-    realtime = 100; // Con_Print stamps notify times with it
+    realtime = 100; // conPrint stamps notify times with it
 
     const notified = () => {
       drawn.clear();
-      con.Con_DrawNotify();
+      con.conDrawNotify();
       return drawn.size;
     };
 
-    con.Con_Printf("notify me\n");
+    con.conPrintf("notify me\n");
     if (notified() === 0) {
       throw new Error("test setup: Con_Printf drew no notify line");
     }
@@ -241,7 +241,7 @@ stateTest("svc_centerprint, svc_finale and svc_cutscene are logged", () => {
     scr.con_logcenterprint.value = 1;
     cl.gametype = 0;
     scr.Con_ClearLastCenterString();
-    con.Con_Clear_f();
+    con.conClearF();
 
     msg_state.net_message = net.net_message; // Host_Init does this
     net.net_message.data = new Uint8Array(1024);

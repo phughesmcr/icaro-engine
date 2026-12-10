@@ -24,7 +24,7 @@ import {
   RL_MAX_TICS,
   RL_REWARD,
 } from "../../../src/core/agent/agent.ts";
-import { Cbuf_AddText } from "../../../src/core/console/cmd.ts";
+import { cbufAddText } from "../../../src/core/console/cmd.ts";
 import { EDICT_NUM, PR_GetString } from "../../../src/core/progs/progs.ts";
 import { sv } from "../../../src/core/server/server.ts";
 import { SV_LinkEdict } from "../../../src/core/server/world.ts";
@@ -385,12 +385,12 @@ Deno.test({
     assert(again.obs[0] === 100, "health after the restart " + again.obs[0]);
 
     // The kill command restarts the level at once in single player
-    Cbuf_AddText("kill\n");
+    cbufAddText("kill\n");
     const k = await Agent_RLStep(NOOP, 8);
     assert(k.why === "level restarted", "kill: " + k.why);
 
     // not GD_MAPS.next: that is GRUNT_MAP, the map we are on
-    Cbuf_AddText("changelevel " + GD_MAPS.level + "\n");
+    cbufAddText("changelevel " + GD_MAPS.level + "\n");
     const c = await Agent_RLStep(NOOP, 8);
     assert(c.why === "level changed", "changelevel: " + c.why);
     assert(c.reward === RL_REWARD.exit, "exit reward " + c.reward);

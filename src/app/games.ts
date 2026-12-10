@@ -5,7 +5,7 @@
 // client_games.ts, so the dedicated server (server/game_server.ts), which
 // imports this file, loads no client module.
 
-import { Con_Printf } from "../core/common/con_print.ts";
+import { conPrintf } from "../core/common/con_print.ts";
 import type { GameContent, GameModule } from "../core/game/game_module.ts";
 import { COM_GameModuleName } from "../core/pak/pak.ts";
 import { GAME_MODULE_FILE } from "../core/pak/pak_format.ts";
@@ -40,7 +40,7 @@ export function chooseGame(): GameName {
   const name = COM_GameModuleName();
   if (name === null) return DEFAULT_GAME;
   if (isGameName(name)) return name;
-  Con_Printf(
+  conPrintf(
     'Warning: no game module "%s" (%s); using "%s"\n',
     name,
     GAME_MODULE_FILE,

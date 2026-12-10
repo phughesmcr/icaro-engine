@@ -18,11 +18,14 @@ import {
 } from "../keys/key_tables.ts";
 import { createKeyState, type KeyState } from "../keys/key_state.ts";
 import { CommandLine } from "./cmd_args.ts";
-import type { cmd_function_t, cmdalias_t } from "./cmd_state.ts";
-import type { cvar_t } from "./cvar_registry.ts";
+import type { CmdAlias, CmdFunction } from "./cmd_state.ts";
+import type { Cvar } from "./cvar_registry.ts";
 
-/** Ironwail's `tab_t`: a single tab-completion match. */
-export interface tab_t {
+/**
+ * Ironwail's `Tab`: a single tab-completion match.
+ * @see QuakeSpasm Quake/console.c tab_t
+ */
+export interface Tab {
   /** Matched command, cvar, alias, or argument name. */
   name: string;
   /** Label shown after the name (`"cvar"`, `"command"`, a key binding), or null. */
@@ -32,13 +35,13 @@ export interface tab_t {
 /** Lookup, edit-line, and output sources for `TabCompleter`. */
 export interface TabCompleterSources {
   /** Finds a registered cvar by exact name, or null if absent. */
-  findVar: (name: string) => cvar_t | null;
+  findVar: (name: string) => Cvar | null;
   /** Iterates all registered cvars. */
-  cvars: () => Iterable<cvar_t>;
+  cvars: () => Iterable<Cvar>;
   /** Iterates all registered commands. */
-  commands: () => Iterable<cmd_function_t>;
+  commands: () => Iterable<CmdFunction>;
   /** Iterates all defined aliases. */
-  aliases: () => Iterable<cmdalias_t>;
+  aliases: () => Iterable<CmdAlias>;
   /** Lists files in `dir` matching extension `ext` and minimum byte size `minsize`. */
   listFiles: (dir: string, ext: string, minsize: number) => string[];
   /** Prints tab-completion match listings without triggering a screen redraw. */
@@ -61,7 +64,7 @@ function matchesPrefixLower(str: string, partialLower: string): boolean {
   return str.substring(0, len).toLowerCase() === partialLower;
 }
 
-function lowerBound(list: readonly tab_t[], name: string): number {
+function lowerBound(list: readonly Tab[], name: string): number {
   let lo = 0;
   let hi = list.length;
   while (lo < hi) {
@@ -80,18 +83,27 @@ function lowerBound(list: readonly tab_t[], name: string): number {
  * Instantiable for isolated testing; `ConsoleHost` owns the live instance.
  */
 export class TabCompleter {
-  /** Word prefix being cycled through; empty before the first Tab press. */
-  key_tabpartial = "";
+  /**
+   * Word prefix being cycled through; empty before the first Tab press.
+   * @see QuakeSpasm Quake/console.c key_tabpartial
+   */
+  keyTabPartial = "";
   /** Start offset of the completed word in the active edit line (QuakeSpasm's static `c`). */
-  tab_start = 0;
+  tabStart = 0;
   /** Argument count up to the cursor, counting a trailing empty argument after a space. */
-  tab_argc = 0;
+  tabArgc = 0;
   /** Current sorted list of matching completions. */
-  readonly tablist: tab_t[] = [];
-  /** Longest common prefix across all matches (QuakeSpasm bash-style completion). */
-  bash_partial = "";
-  /** True when the current tab list contains only a single match. */
-  bash_singlematch = true;
+  readonly tablist: Tab[] = [];
+  /**
+   * Longest common prefix across all matches (QuakeSpasm bash-style completion).
+   * @see QuakeSpasm Quake/console.c bash_partial
+   */
+  bashPartial = "";
+  /**
+   * True when the current tab list contains only a single match.
+   * @see QuakeSpasm Quake/console.c bash_singlematch
+   */
+  bashSingleMatch = true;
   readonly #sources: TabCompleterSources;
   readonly #parseLine: CommandLine;
 
@@ -118,14 +130,14 @@ export class TabCompleter {
 
   /** Clears the active completion cycle so the next Tab starts a fresh search. */
   reset(): void {
-    this.key_tabpartial = "";
+    this.keyTabPartial = "";
   }
 
   /** Empties the candidate list and resets bash-style prefix tracking. */
   clearList(): void {
     this.tablist.length = 0;
-    this.bash_partial = "";
-    this.bash_singlematch = true;
+    this.bashPartial = "";
+    this.bashSingleMatch = true;
   }
 
   /**
@@ -152,20 +164,20 @@ export class TabCompleter {
     }
 
     if (this.tablist.length === 0) {
-      this.bash_partial = name;
+      this.bashPartial = name;
     } else {
-      this.bash_singlematch = false;
-      // find max common between bash_partial and name
-      const max = Math.min(this.bash_partial.length, name.length);
+      this.bashSingleMatch = false;
+      // find max common between bashPartial and name
+      const max = Math.min(this.bashPartial.length, name.length);
       let commonLen = 0;
       while (
         commonLen < max &&
-        this.bash_partial[commonLen].toLowerCase() ===
+        this.bashPartial[commonLen].toLowerCase() ===
           name[commonLen].toLowerCase()
       ) {
         commonLen++;
       }
-      this.bash_partial = this.bash_partial.substring(0, commonLen);
+      this.bashPartial = this.bashPartial.substring(0, commonLen);
     }
 
     this.tablist.splice(insert, 0, { name, type });
@@ -214,11 +226,11 @@ export class TabCompleter {
 
     const buf = str.substring(cmdStart);
     this.#parseLine.tokenize(buf);
-    this.tab_argc = this.#parseLine.argc;
+    this.tabArgc = this.#parseLine.argc;
     // last arg should always be the one we're trying to complete,
     // so we add a new empty one if the command ends with a space
     if (buf.length > 0 && buf.charCodeAt(buf.length - 1) === 32) {
-      this.tab_argc++;
+      this.tabArgc++;
     }
   }
 
@@ -237,14 +249,14 @@ export class TabCompleter {
   // maps over 32k, so not id's b_*.bsp item models (Ironwail ExtraMaps_Init);
   // LibreQuake's item models are up to 42k and are listed
   #completeMaps(partialLower: string): boolean {
-    if (this.tab_argc < 3) {
+    if (this.tabArgc < 3) {
       this.#completeFileList(partialLower, "maps", "bsp", 32 * 1024);
     }
     return true;
   }
 
   #completeDemos(partialLower: string): boolean {
-    if (this.tab_argc < 3) {
+    if (this.tabArgc < 3) {
       this.#completeFileList(partialLower, "", "dem", 0);
     }
     return true;
@@ -252,7 +264,7 @@ export class TabCompleter {
 
   #completeBindKeys(partialLower: string): boolean {
     // fall back to default tab completion after 1st arg (key name)
-    if (this.tab_argc > 2) {
+    if (this.tabArgc > 2) {
       return false;
     }
 
@@ -274,7 +286,7 @@ export class TabCompleter {
 
   #completeUnbindKeys(partialLower: string): boolean {
     // disable completion after 1st arg (key name)
-    if (this.tab_argc > 2) {
+    if (this.tabArgc > 2) {
       return true;
     }
 
@@ -323,12 +335,12 @@ export class TabCompleter {
 
     const partialLower = partial.toLowerCase();
 
-    if (this.tab_argc >= 2) {
+    if (this.tabArgc >= 2) {
       const name = this.#parseLine.argv(0);
       const cvar = this.#sources.findVar(name);
       if (cvar !== null) {
         // cvars can only have one argument
-        if (this.tab_argc === 2 && typeof cvar.completion === "function") {
+        if (this.tabArgc === 2 && typeof cvar.completion === "function") {
           cvar.completion(cvar, partial, (entry, p, type) => {
             this.add(entry, p, type);
           });
@@ -371,7 +383,7 @@ export class TabCompleter {
 
   /**
    * Completes the word at the console cursor (QuakeSpasm / Ironwail `console.c`
-   * `Con_TabComplete`). The first Tab lists all matches and expands to their
+   * `conTabComplete`). The first Tab lists all matches and expands to their
    * longest common prefix; subsequent Tabs cycle forward (or backward with Shift).
    */
   complete(): void {
@@ -385,8 +397,8 @@ export class TabCompleter {
 
     // get partial string (space -> cursor)
     if (
-      this.key_tabpartial.length === 0 ||
-      this.tab_start > keyState.keyLinePos
+      this.keyTabPartial.length === 0 ||
+      this.tabStart > keyState.keyLinePos
     ) {
       // first time through, find new insert point. (Otherwise, use previous.)
       // work back from cursor until you find a space, quote, semicolon, or prompt
@@ -397,24 +409,24 @@ export class TabCompleter {
       ) {
         cursor--;
       }
-      this.tab_start = cursor + 1;
+      this.tabStart = cursor + 1;
     }
 
     let partialEnd = keyState.keyLinePos;
     // trim trailing space because it screws up string comparisons
-    if (partialEnd > this.tab_start && line[partialEnd - 1] === 32) {
+    if (partialEnd > this.tabStart && line[partialEnd - 1] === 32) {
       partialEnd--;
     }
-    const partial = partialEnd > this.tab_start ?
-      String.fromCharCode(...line.subarray(this.tab_start, partialEnd)) :
+    const partial = partialEnd > this.tabStart ?
+      String.fromCharCode(...line.subarray(this.tabStart, partialEnd)) :
       "";
 
     // find a match
     let match: string;
-    if (this.key_tabpartial.length === 0) {
+    if (this.keyTabPartial.length === 0) {
       // first time through
-      this.key_tabpartial = partial;
-      this.buildList(this.key_tabpartial);
+      this.keyTabPartial = partial;
+      this.buildList(this.keyTabPartial);
 
       if (this.tablist.length === 0) {
         return;
@@ -426,9 +438,9 @@ export class TabCompleter {
       }
 
       // First time, just show maximum matching chars -- S.A.
-      match = this.bash_singlematch ? this.tablist[0].name : this.bash_partial;
+      match = this.bashSingleMatch ? this.tablist[0].name : this.bashPartial;
     } else {
-      this.buildList(this.key_tabpartial);
+      this.buildList(this.keyTabPartial);
 
       if (this.tablist.length === 0) {
         return;
@@ -452,24 +464,24 @@ export class TabCompleter {
 
     // insert new match into edit line, then the chars after the cursor
     const rest = match + keyLineString(line, keyState.keyLinePos);
-    let end = this.tab_start;
+    let end = this.tabStart;
     for (let i = 0; i < rest.length && end < MAXCMDLINE - 1; i++) {
       line[end++] = rest.charCodeAt(i);
     }
     line[end] = 0;
 
-    let linepos = Math.min(this.tab_start + match.length, end); // set new cursor position
+    let linepos = Math.min(this.tabStart + match.length, end); // set new cursor position
 
     // if cursor is at end of string, let's append a space to make life easier
     if (
       linepos < MAXCMDLINE - 1 && line[linepos] === 0 &&
-      this.bash_singlematch === true
+      this.bashSingleMatch === true
     ) {
       line[linepos] = 32; // ' '
       linepos++;
       line[linepos] = 0;
-      this.key_tabpartial = ""; // restart cycle (Ironwail)
-      this.tab_start = linepos;
+      this.keyTabPartial = ""; // restart cycle (Ironwail)
+      this.tabStart = linepos;
     }
 
     keyState.keyLinePos = linepos;

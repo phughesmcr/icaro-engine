@@ -12,7 +12,7 @@
  * @module
  */
 
-import type { cvar_t } from "../console/cvar_registry.ts";
+import type { Cvar } from "../console/cvar_registry.ts";
 import type { GameContent } from "../game/game_module.ts";
 
 /** Command-line and registration globals (WinQuake `common.c` / `common.h`). */
@@ -30,9 +30,9 @@ export interface com_args_state_t {
   /** `com_argv` joined with spaces, truncated to `CMDLINE_LENGTH - 1` characters. */
   com_cmdline: string;
   /** `"registered"` cvar, created by `COM_Init`. */
-  registered: cvar_t | null;
+  registered: Cvar | null;
   /** `"cmdline"` cvar, created by `COM_Init`. */
-  cmdline: cvar_t | null;
+  cmdline: Cvar | null;
   /** Startup registration flag set by `COM_CheckRegistered`. */
   static_registered: number;
 }

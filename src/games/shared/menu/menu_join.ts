@@ -2,8 +2,8 @@
 // the Join Game menu (menu.c's LAN config): the lobby's room list, a room code, and
 // where a failed connection goes back to
 
-import { Cbuf_AddText } from "../../../core/console/cmd.ts";
-import { Con_Printf } from "../../../core/console/console.ts";
+import { cbufAddText } from "../../../core/console/cmd.ts";
+import { conPrintf } from "../../../core/console/console.ts";
 import { host_timing } from "../../../core/host/host_state.ts";
 import {
   K_BACKSPACE,
@@ -115,7 +115,7 @@ async function M_FetchRooms() {
     slist_error = (error instanceof Error && error.message.length !== 0) ?
       error.message :
       "Failed to fetch rooms";
-    Con_Printf("Room fetch error: %s\n", slist_error);
+    conPrintf("Room fetch error: %s\n", slist_error);
   } else {
     slist_rooms = M_ValidRooms(reply);
   }
@@ -403,7 +403,7 @@ function M_LanConfig_Join(roomId: string) {
   // Close menu and connect
   setKeyDest(key_game);
   menu_state.m_state = m_none;
-  Cbuf_AddText('connect "' + connectUrl + '"\n');
+  cbufAddText('connect "' + connectUrl + '"\n');
 }
 
 const LAN_MAX_VISIBLE = 8; // rooms M_LanConfig_Draw shows

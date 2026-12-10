@@ -4,8 +4,8 @@
 import { assertEqual } from "../../support/assert.js";
 const common = await import("../../../src/core/common/common.ts");
 const cmd = await import("../../../src/core/console/cmd.ts");
-const { cmd_state } = await import("../../../src/core/console/cmd_state.ts");
-const { Cvar_FindVar, cvar_t } = await import(
+const { cmdState } = await import("../../../src/core/console/cmd_state.ts");
+const { cvarFindVar, Cvar } = await import(
   "../../../src/core/console/cvar.ts"
 );
 const zone = await import("../../../src/core/common/zone.ts");
@@ -19,8 +19,8 @@ const { default_cfg } = await import("../../../src/games/quake/default_cfg.ts");
 const room_rules = await import("../../../src/games/shared/room_rules.ts");
 
 common.Con_SetPrintFunctions(() => {}, () => {});
-cmd.Cbuf_Init();
-cmd.Cmd_Init(quakeGame.defaultCfg);
+cmd.cbufInit();
+cmd.cmdInit(quakeGame.defaultCfg);
 zone.Memory_Init();
 
 Deno.test("quakeGame carries Quake's default.cfg, progs CRC and room rules", () => {
@@ -75,17 +75,17 @@ Deno.test("Host_InitCommands registers the game's give where host_cmd.c did", ()
   host_cmd.Host_InitCommands(game);
   assertEqual(calls, 1, "initCommands calls");
 
-  // cmd_functions is in registration order: give sits between version and ping
-  const names = [...cmd_state.cmd_functions.keys()];
+  // cmdFunctions is in registration order: give sits between version and ping
+  const names = [...cmdState.cmdFunctions.keys()];
   const at = names.indexOf("give");
   assertEqual(names[at - 1], "version", "registered after version");
   assertEqual(names[at + 1], "ping", "registered before ping");
-  assertEqual(cmd.Cmd_ClientNames().includes("give"), true, "CLIENT_OK");
+  assertEqual(cmd.cmdClientNames().includes("give"), true, "CLIENT_OK");
 });
 
 Deno.test("PR_Init installs the game's progs profile", () => {
   const saved = { ...pr_profile };
-  const extensions = new cvar_t("test_checkextension", "1");
+  const extensions = new Cvar("test_checkextension", "1");
   let builtins = 0;
   try {
     pr_edict.PR_Init({
@@ -97,7 +97,7 @@ Deno.test("PR_Init installs the game's progs profile", () => {
     assertEqual(pr_profile.headerCrc, 1234, "headerCrc");
     assertEqual(builtins, 1, "initBuiltins ran");
     assertEqual(
-      Cvar_FindVar("test_checkextension"),
+      cvarFindVar("test_checkextension"),
       extensions,
       "checkextensionCvar registered",
     );

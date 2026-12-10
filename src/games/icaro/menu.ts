@@ -3,7 +3,7 @@
 // credits, and what the shared screens (src/games/shared/menu_*.ts) take from
 // the game (icaroMenus). The pictures are Icaro's base's (base/gen/menus.js).
 
-import { Cmd_AddCommand, Cmd_Exists } from "../../core/console/cmd.ts";
+import { cmdAddCommand, cmdExists } from "../../core/console/cmd.ts";
 import type { ClientPic } from "../../core/game/game_module.ts";
 import { host_timing } from "../../core/host/host_state.ts";
 import {
@@ -157,7 +157,7 @@ const mainRows: readonly MainRow[] = [
   {
     id: "main.launcher",
     label: "Launcher",
-    shown: () => Cmd_Exists(LAUNCHER_COMMAND),
+    shown: () => cmdExists(LAUNCHER_COMMAND),
     run: M_Main_Launcher,
   },
 ];
@@ -369,17 +369,17 @@ export function M_Init(): void {
   M_InitMenus(icaroMenus);
   M_Rooms_ListLevels();
 
-  Cmd_AddCommand("togglemenu", M_ToggleMenu_f);
-  Cmd_AddCommand("menu_main", M_Menu_Main_f);
-  Cmd_AddCommand("menu_load", M_Menu_Load_f);
-  Cmd_AddCommand("menu_save", M_Menu_Save_f);
-  Cmd_AddCommand("menu_multiplayer", M_Menu_MultiPlayer_f);
-  Cmd_AddCommand("menu_setup", M_Menu_Setup_f);
-  Cmd_AddCommand("menu_options", M_Menu_Options_f);
-  Cmd_AddCommand("menu_keys", M_Menu_Keys_f);
-  Cmd_AddCommand("menu_video", M_Menu_Video_f);
-  Cmd_AddCommand("menu_credits", M_Menu_Credits_f);
-  Cmd_AddCommand("menu_quit", M_Menu_Quit_f);
-  Cmd_AddCommand("menu_lanconfig", M_Menu_LanConfig_f);
-  Cmd_AddCommand("menu_gameoptions", M_Menu_GameOptions_f);
+  cmdAddCommand("togglemenu", M_ToggleMenu_f);
+  cmdAddCommand("menu_main", M_Menu_Main_f);
+  cmdAddCommand("menu_load", M_Menu_Load_f);
+  cmdAddCommand("menu_save", M_Menu_Save_f);
+  cmdAddCommand("menu_multiplayer", M_Menu_MultiPlayer_f);
+  cmdAddCommand("menu_setup", M_Menu_Setup_f);
+  cmdAddCommand("menu_options", M_Menu_Options_f);
+  cmdAddCommand("menu_keys", M_Menu_Keys_f);
+  cmdAddCommand("menu_video", M_Menu_Video_f);
+  cmdAddCommand("menu_credits", M_Menu_Credits_f);
+  cmdAddCommand("menu_quit", M_Menu_Quit_f);
+  cmdAddCommand("menu_lanconfig", M_Menu_LanConfig_f);
+  cmdAddCommand("menu_gameoptions", M_Menu_GameOptions_f);
 }

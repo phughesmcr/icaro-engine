@@ -29,7 +29,7 @@ function makeTexture(mipmap) {
 }
 
 function run(text) {
-  cmd.Cmd_TokenizeString(text);
+  cmd.cmdTokenizeString(text);
   gl_draw.Draw_TextureMode_f();
 }
 

@@ -44,15 +44,15 @@ const executed = { connect: [], bind: [] };
 let commandsReady = false;
 
 function initCommands() {
-  cmd.Cbuf_Init();
+  cmd.cbufInit();
   if (commandsReady === true) return;
-  cmd.Cmd_Init();
-  cmd.Cmd_AddCommand("connect", () => {
+  cmd.cmdInit();
+  cmd.cmdAddCommand("connect", () => {
     const args = [];
-    for (let i = 1; i < cmd.Cmd_Argc(); i++) args.push(cmd.Cmd_Argv(i));
+    for (let i = 1; i < cmd.cmdArgc(); i++) args.push(cmd.cmdArgv(i));
     executed.connect.push(args);
   });
-  cmd.Cmd_AddCommand("bind", () => executed.bind.push(cmd.Cmd_Args()));
+  cmd.cmdAddCommand("bind", () => executed.bind.push(cmd.cmdArgs()));
   commandsReady = true;
 }
 
@@ -187,8 +187,8 @@ Deno.test("Sys_ConnectURL output stays one connect argument through the command 
   const lobby = "https://lobby.example:4433";
   const room = 'x";bind w quit;"\nbind a quit';
   const connectUrl = sys.Sys_ConnectURL(lobby, room, null);
-  cmd.Cbuf_AddText('connect "' + connectUrl + '"\n');
-  cmd.Cbuf_Execute();
+  cmd.cbufAddText('connect "' + connectUrl + '"\n');
+  cmd.cbufExecute();
 
   assertEqual(executed.bind.length, 0, "no bind ran");
   assertEqual(executed.connect.length, 1, "one connect");
@@ -316,7 +316,7 @@ function initMenu() {
   createCalls.length = 0;
   pageUrls.length = 0;
   resetExecuted();
-  cmd.Cmd_ExecuteString("menu_gameoptions");
+  cmd.cmdExecuteString("menu_gameoptions");
 }
 
 const startGameGlobals = () => ({
@@ -340,7 +340,7 @@ Deno.test("Start Game ignores a second Enter while the room request is in flight
 
       createCalls[0].d.resolve({ id: "AB12CD", port: 4434 });
       await settle();
-      cmd.Cbuf_Execute();
+      cmd.cbufExecute();
 
       assertEqual(executed.connect.length, 1, "one connect");
       assertEqual(
@@ -375,7 +375,7 @@ Deno.test("Start Game drops a room reply that arrives after Escape", async () =>
 
       createCalls[0].d.resolve({ id: "AB12CD", port: 4434 });
       await settle();
-      cmd.Cbuf_Execute();
+      cmd.cbufExecute();
 
       assertEqual(executed.connect.length, 0, "no connect");
       assertEqual(pageUrls.length, 0, "page URL untouched");
@@ -387,7 +387,7 @@ Deno.test("Start Game drops a room reply that arrives after Escape", async () =>
       assertEqual(keyState.keyDest, keys.key_menu, "still in the menu");
 
       // Back on Start Game, Enter sends a new request.
-      cmd.Cmd_ExecuteString("menu_gameoptions");
+      cmd.cmdExecuteString("menu_gameoptions");
       menu.M_Keydown(keys.K_ENTER);
       assertEqual(createCalls.length, 2, "new request after returning");
     } finally {
@@ -403,7 +403,7 @@ Deno.test("a failed Start Game stays on the menu and lets Enter try again", asyn
       menu.M_Keydown(keys.K_ENTER);
       createCalls[0].d.reject(new Error("Room creation timed out"));
       await settle();
-      cmd.Cbuf_Execute();
+      cmd.cbufExecute();
 
       assertEqual(executed.connect.length, 0, "no connect");
       assertEqual(
@@ -427,18 +427,18 @@ Deno.test("Start Game sends the Game Options rows in the room request", async ()
   const names = ["coop", "teamplay", "skill", "fraglimit", "timelimit"];
   // The client registers these in Host_InitLocal, which this test doesn't run
   for (const n of names) {
-    if (cvar.Cvar_FindVar(n) === null) cvar.Cvar_RegisterVariable(host[n]);
+    if (cvar.cvarFindVar(n) === null) cvar.cvarRegisterVariable(host[n]);
   }
-  const saved = names.map((n) => [n, cvar.Cvar_VariableString(n)]);
+  const saved = names.map((n) => [n, cvar.cvarVariableString(n)]);
 
   await withGlobals(startGameGlobals(), () => {
     try {
       initMenu();
-      cvar.Cvar_Set("coop", "1");
-      cvar.Cvar_Set("teamplay", "2");
-      cvar.Cvar_Set("skill", "3");
-      cvar.Cvar_Set("fraglimit", "40");
-      cvar.Cvar_Set("timelimit", "15");
+      cvar.cvarSet("coop", "1");
+      cvar.cvarSet("teamplay", "2");
+      cvar.cvarSet("skill", "3");
+      cvar.cvarSet("fraglimit", "40");
+      cvar.cvarSet("timelimit", "15");
       menu.M_Keydown(keys.K_ENTER);
       assertEqual(createCalls.length, 1, "one create request");
       assertEqual(
@@ -453,7 +453,7 @@ Deno.test("Start Game sends the Game Options rows in the room request", async ()
         "options",
       );
     } finally {
-      for (const [n, v] of saved) cvar.Cvar_Set(n, v);
+      for (const [n, v] of saved) cvar.cvarSet(n, v);
       keyState.keyDest = keys.key_game;
     }
   });
@@ -467,7 +467,7 @@ Deno.test("Start Game refuses an invalid ?server= without sending a request", as
       initMenu();
       menu.M_Keydown(keys.K_ENTER);
       await settle();
-      cmd.Cbuf_Execute();
+      cmd.cbufExecute();
 
       assertEqual(createCalls.length, 0, "no request");
       assertEqual(

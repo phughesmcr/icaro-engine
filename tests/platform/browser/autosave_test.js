@@ -7,7 +7,7 @@
 
 import { assert } from "../../support/assert.js";
 import { Con_SetPrintFunctions } from "../../../src/core/common/common.ts";
-import { Con_DPrintf, Con_Printf } from "../../../src/core/console/console.ts";
+import { conDPrintf, conPrintf } from "../../../src/core/console/console.ts";
 import {
   headless_frame,
   headless_init,
@@ -25,8 +25,8 @@ import {
   sv,
   svs,
 } from "../../../src/core/server/server.ts";
-import { Cbuf_AddText, Cbuf_Execute } from "../../../src/core/console/cmd.ts";
-import { Cvar_FindVar, Cvar_SetValue } from "../../../src/core/console/cvar.ts";
+import { cbufAddText, cbufExecute } from "../../../src/core/console/cmd.ts";
+import { cvarFindVar, cvarSetValue } from "../../../src/core/console/cvar.ts";
 import {
   Host_AutoSave,
   Host_AutosaveVisible,
@@ -226,7 +226,7 @@ Deno.test("autosave: refusals match save, without printing", () => {
       );
       assert(printed.length === 0, what + ": printed " + printed.join(""));
     } finally {
-      Con_SetPrintFunctions(Con_Printf, Con_DPrintf); // as Host_Init set them
+      Con_SetPrintFunctions(conPrintf, conDPrintf); // as Host_Init set them
       restore();
     }
   };
@@ -282,10 +282,10 @@ Deno.test("autosave: refusals match save, without printing", () => {
     };
   });
   check("web_autosave 0", () => {
-    const old = Cvar_FindVar("web_autosave").value;
-    Cvar_SetValue("web_autosave", 0);
+    const old = cvarFindVar("web_autosave").value;
+    cvarSetValue("web_autosave", 0);
     return () => {
-      Cvar_SetValue("web_autosave", old);
+      cvarSetValue("web_autosave", old);
     };
   });
 });
@@ -362,7 +362,7 @@ Deno.test("autosave: no on declines and map consumes", () => {
 });
 
 function cbufRun(text) {
-  Cbuf_AddText(text + "\n");
+  cbufAddText(text + "\n");
   headless_frame();
 }
 
@@ -414,7 +414,7 @@ function calm(elapsed) {
 function checkSaves() {
   localStorage.removeItem(LEVEL_KEY);
   Host_CheckAutosave();
-  Cbuf_Execute();
+  cbufExecute();
   return localStorage.getItem(LEVEL_KEY) !== null;
 }
 
@@ -426,8 +426,8 @@ Deno.test("sv_autosave: Ironwail's cvars, defaults and archive flags", () => {
       ["sv_autoload", "2"],
     ]
   ) {
-    const cvar = Cvar_FindVar(name);
-    assert(cvar !== null && cvar.default_string === value, name + " default");
+    const cvar = cvarFindVar(name);
+    assert(cvar !== null && cvar.defaultString === value, name + " default");
     assert(cvar.archive === true, name + " is not archived");
   }
 });
@@ -463,9 +463,9 @@ Deno.test("sv_autosave: what holds a save back", async () => {
     }
   };
   const cvar = (name, value) => () => {
-    const old = Cvar_FindVar(name).value;
-    Cvar_SetValue(name, value);
-    return () => Cvar_SetValue(name, old);
+    const old = cvarFindVar(name).value;
+    cvarSetValue(name, value);
+    return () => cvarSetValue(name, old);
   };
 
   held("sv_autosave 0", cvar("sv_autosave", 0));
@@ -509,8 +509,8 @@ Deno.test("sv_autosave: what holds a save back", async () => {
     player().flags = (player().flags | 0) | FL_NOTARGET;
   });
   held("under 3 s", () => {
-    Cvar_SetValue("sv_autosave_interval", 1);
-    return () => Cvar_SetValue("sv_autosave_interval", 30);
+    cvarSetValue("sv_autosave_interval", 1);
+    return () => cvarSetValue("sv_autosave_interval", 30);
   }, 2);
   held("time with cheats", () => {
     sv.autosave.cheat = 80;
@@ -604,18 +604,18 @@ const mark = (n) => player().ammo_shells = n;
 
 async function die(command = "restart") {
   player().health = 0;
-  Cbuf_AddText(command + "\n");
-  Cbuf_Execute();
+  cbufAddText(command + "\n");
+  cbufExecute();
   await headless_wait_signon();
 }
 
 async function withAutoload(value, fn) {
-  const saved = Cvar_FindVar("sv_autoload").string;
-  Cvar_SetValue("sv_autoload", value);
+  const saved = cvarFindVar("sv_autoload").string;
+  cvarSetValue("sv_autoload", value);
   try {
     await fn();
   } finally {
-    Cvar_SetValue("sv_autoload", Number(saved));
+    cvarSetValue("sv_autoload", Number(saved));
   }
 }
 
@@ -688,8 +688,8 @@ Deno.test("sv_autoload: 1 asks, and no restarts the level", async () => {
       cbufRun("save s0");
       mark(3);
       player().health = 0;
-      Cbuf_AddText("restart\n");
-      Cbuf_Execute();
+      cbufAddText("restart\n");
+      cbufExecute();
       assert(keyModalActive() === true, "no prompt");
       expectShells(3, "did not wait for the answer");
       cbufRun("restart"); // the progs ask again while the prompt is up

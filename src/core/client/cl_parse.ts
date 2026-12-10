@@ -38,9 +38,9 @@ import {
   STAT_WEAPONFRAME,
 } from "../common/engine_defs.ts";
 import {
-  Con_DPrintf,
-  Con_Printf,
   Con_Warning,
+  conDPrintf,
+  conPrintf,
   MSG_BeginReading,
   MSG_ReadAngle,
   MSG_ReadAngle16,
@@ -69,9 +69,9 @@ import {
 import { Sys_FloatTime } from "../../platform/sys.ts";
 import { COM_EnsureFile, COM_FindFile } from "../pak/pak.ts";
 import { URLCfg_MapPathIsSafe } from "../../platform/sys.ts";
-import { Cbuf_AddServerText, Cbuf_AddText } from "../console/cmd.ts";
-import { Cmd_ExecuteString } from "../console/cmd.ts";
-import { src_command } from "../console/cmd.ts";
+import { cbufAddServerText, cbufAddText } from "../console/cmd.ts";
+import { cmdExecuteString } from "../console/cmd.ts";
+import { srcCommand } from "../console/cmd.ts";
 import {
   B_ALPHA,
   B_LARGEFRAME,
@@ -450,7 +450,7 @@ export function CL_ParseStartSoundPacket(): void {
 
   const sfx = cl.sound_precache[sound_num];
   if (sfx === undefined || sfx === null) {
-    Con_Printf(
+    conPrintf(
       "CL_ParseStartSoundPacket: sound_num %d not precached\n",
       sound_num,
     );
@@ -459,7 +459,7 @@ export function CL_ParseStartSoundPacket(): void {
 
   // Debug: log parsed sound packet
   if (cl_shownet.value >= 2) {
-    Con_Printf(
+    conPrintf(
       "svc_sound: %s (num=%d ent=%d ch=%d)\n",
       sfx.name,
       sound_num,
@@ -483,7 +483,7 @@ export function CL_ParseLocalSound(): void {
   const sfx = cl.sound_precache[sound_num];
   if (sfx == null) {
     // C dereferences the missing entry
-    Con_Printf("CL_ParseLocalSound: sound_num %d not precached\n", sound_num);
+    conPrintf("CL_ParseLocalSound: sound_num %d not precached\n", sound_num);
     return;
   }
 
@@ -534,7 +534,7 @@ export function CL_KeepaliveMessage(): void {
         // update sent before a level change can still arrive after
         // svc_serverinfo: drop it instead (deviation for our transport).
         if (msg_state.net_message.data[0] !== svc_nop) {
-          Con_DPrintf("CL_KeepaliveMessage: dropped a stale datagram\n");
+          conDPrintf("CL_KeepaliveMessage: dropped a stale datagram\n");
         }
         break;
       default:
@@ -555,7 +555,7 @@ export function CL_KeepaliveMessage(): void {
   // write out a nop
   // Precaching runs synchronously, so the transport only puts this on the
   // wire once control returns to the event loop.
-  Con_Printf("--> client to server keepalive\n");
+  conPrintf("--> client to server keepalive\n");
 
   MSG_WriteByte(cls.message, clc_nop);
   NET_SendMessage(cls.netcon, cls.message);
@@ -610,7 +610,7 @@ function CL_ParseIcaroHello() {
 }
 
 export function CL_ParseServerInfo(): void {
-  Con_DPrintf("Serverinfo packet received.\n");
+  conDPrintf("Serverinfo packet received.\n");
 
   // wipe the client_state_t struct
   cl_state.CL_ClearState();
@@ -662,7 +662,7 @@ export function CL_ParseServerInfo(): void {
     // features to expect
     protocolflags = MSG_ReadLong();
     if ((protocolflags & ~PRFL_SUPPORTED) !== 0) {
-      Con_Printf(
+      conPrintf(
         "\x02Warning: PROTOCOL_RMQ protocolflags %i contains unsupported flags\n",
         protocolflags,
       );
@@ -701,10 +701,10 @@ export function CL_ParseServerInfo(): void {
   cl.levelname = str.substring(0, 127);
 
   // seperate the printfs so the server message can have a color
-  Con_Printf(
+  conPrintf(
     "\n\n\x1d\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1f\n\n",
   );
-  Con_Printf("\x02%s\n", str);
+  conPrintf("\x02%s\n", str);
 
   // precache models
   cl.model_precache.fill(null);
@@ -752,7 +752,7 @@ export function CL_ParseServerInfo(): void {
   if (nummodels > 1 && COM_FindFile(model_precache[1]) === null) {
     // The server names the file: fetch only a plain maps/*.bsp path
     if (!URLCfg_MapPathIsSafe(model_precache[1])) Host_Error("Bad map name");
-    Con_Printf("Fetching %s...\n", model_precache[1]);
+    conPrintf("Fetching %s...\n", model_precache[1]);
 
     // A demo waits at this message for the map, then reads it again. The
     // rest of the message (svc_signonnum, sounds) is discarded: parsed now,
@@ -775,11 +775,11 @@ export function CL_ParseServerInfo(): void {
     const rejoin = addr !== null ? CLR_PrepareRejoin(addr) : null;
     COM_EnsureFile(model_precache[1]).then((success) => {
       if (success !== true) {
-        Con_Printf("Couldn't fetch %s\n", model_precache[1]);
+        conPrintf("Couldn't fetch %s\n", model_precache[1]);
       } else if (rejoin !== null) {
         rejoin();
       } else if (addr !== null) {
-        Cbuf_AddText('connect "' + addr + '"\n');
+        cbufAddText('connect "' + addr + '"\n');
       }
     });
 
@@ -801,10 +801,10 @@ export function CL_ParseServerInfo(): void {
   Perf_Measure("map-models", "map-models-start");
 
   Perf_Mark("map-sounds-start");
-  Con_DPrintf("Sound precache list:\n");
+  conDPrintf("Sound precache list:\n");
   for (i = 1; i < numsounds; i++) {
     cl.sound_precache[i] = S_PrecacheSound(sound_precache[i]);
-    Con_DPrintf("  %d: %s\n", i, sound_precache[i]);
+    conDPrintf("  %d: %s\n", i, sound_precache[i]);
     CL_KeepaliveMessage();
   }
   Perf_Measure("map-sounds", "map-sounds-start");
@@ -941,7 +941,7 @@ const _flushOlde = new entity_state_t();
 const _flushNewe = new entity_state_t();
 
 function FlushEntityPacket() {
-  Con_DPrintf("FlushEntityPacket\n");
+  conDPrintf("FlushEntityPacket\n");
 
   CL_SetValidSequence(0); // can't render a frame
 
@@ -1082,7 +1082,7 @@ function CL_ParsePacketEntities(delta: boolean) {
     // copy unchanged old entities that sort before this new entry
     while (newnum > oldnum) {
       if (full) {
-        Con_Printf("WARNING: oldcopy on full update");
+        conPrintf("WARNING: oldcopy on full update");
         FlushEntityPacket();
         return;
       }
@@ -1106,7 +1106,7 @@ function CL_ParsePacketEntities(delta: boolean) {
       if (word & PE_REMOVE) {
         if (full) {
           CL_SetValidSequence(0);
-          Con_Printf("WARNING: U_REMOVE on full update\n");
+          conPrintf("WARNING: U_REMOVE on full update\n");
           FlushEntityPacket();
           return;
         }
@@ -1128,7 +1128,7 @@ function CL_ParsePacketEntities(delta: boolean) {
       // delta from previous
       if (full) {
         CL_SetValidSequence(0);
-        Con_Printf("WARNING: delta on full update");
+        conPrintf("WARNING: delta on full update");
       }
 
       if (word & PE_REMOVE) {
@@ -2103,7 +2103,7 @@ export function CL_ParseStaticSound(version: number): void { // Ironwail added t
   // As FTEQW: the short can name a slot past MAX_SOUNDS, which Ironwail reads
   // out of bounds and Icaro read as undefined, so S_LoadSound threw
   if (sound_num >= MAX_SOUNDS) {
-    Con_DPrintf("CL_ParseStaticSound: sound_num %d out of range\n", sound_num);
+    conDPrintf("CL_ParseStaticSound: sound_num %d out of range\n", sound_num);
     return;
   }
 
@@ -2162,9 +2162,9 @@ export function CL_ParseStuffText(msg: string): void {
   }
 
   if (local === true) {
-    Cbuf_AddText(text);
+    cbufAddText(text);
   } else {
-    Cbuf_AddServerText(text);
+    cbufAddServerText(text);
   }
 }
 
@@ -2383,7 +2383,7 @@ export function CL_SetPrintHook(fn: ((str: string) => void) | null): void {
 function CL_Parse_svc_print(_cmd: number) {
   const str = MSG_ReadString();
   if (cl_print_hook !== null) cl_print_hook(str);
-  Con_Printf("%s", str);
+  conPrintf("%s", str);
 }
 
 function CL_Parse_svc_centerprint(_cmd: number) {
@@ -2595,7 +2595,7 @@ function CL_Parse_svc_skybox(_cmd: number) {
 }
 
 function CL_Parse_svc_bf(_cmd: number) {
-  Cmd_ExecuteString("bf", src_command);
+  cmdExecuteString("bf", srcCommand);
 }
 
 function CL_Parse_svc_fog(_cmd: number) {
@@ -2653,7 +2653,7 @@ function CL_Parse_svc_cutscene(_cmd: number) {
 }
 
 function CL_Parse_svc_sellscreen(_cmd: number) {
-  Cmd_ExecuteString("help", src_command);
+  cmdExecuteString("help", srcCommand);
 }
 
 function CL_Parse_svc_playerinfo(_cmd: number) {
@@ -2890,7 +2890,7 @@ function CL_ParseStaticScale() {
 // used by the 2021 re-release (Ironwail cl_parse.c). Ironwail hands the id
 // to Steam; there are no achievements here.
 function CL_Parse_svc_achievement(_cmd: number) {
-  Con_DPrintf("Ignoring svc_achievement (%s)\n", MSG_ReadString());
+  conDPrintf("Ignoring svc_achievement (%s)\n", MSG_ReadString());
 }
 
 function CL_Parse_svc_localsound(_cmd: number) {
@@ -2904,12 +2904,12 @@ function CL_Parse_svcdp_showpic(_cmd: number) {
   MSG_ReadString(); // picture
   MSG_ReadByte(); // x
   MSG_ReadByte(); // y
-  Con_DPrintf("Ignoring svcdp_showpic\n");
+  conDPrintf("Ignoring svcdp_showpic\n");
 }
 
 function CL_Parse_svcdp_hidepic(_cmd: number) {
   MSG_ReadString(); // slot
-  Con_DPrintf("Ignoring svcdp_hidepic\n");
+  conDPrintf("Ignoring svcdp_hidepic\n");
 }
 
 // A precache sent during a level, as QuakeSpasm-Spiked's server and its
@@ -3357,9 +3357,9 @@ export function CL_SetProtocol(
 export function CL_ParseServerMessage(): void {
   // if recording demos, copy the message out
   if (cl_shownet.value === 1) {
-    Con_Printf("%i ", msg_state.net_message.cursize);
+    conPrintf("%i ", msg_state.net_message.cursize);
   } else if (cl_shownet.value === 2) {
-    Con_Printf("------------------\n");
+    conPrintf("------------------\n");
   }
 
   // cl.onground stays as the last svc_clientdata left it. id cleared it here;
@@ -3378,7 +3378,7 @@ export function CL_ParseServerMessage(): void {
 
     if (cmd === -1) {
       if (cl_shownet.value === 2) {
-        Con_Printf("%3i:%s\n", msg_state.msg_readcount - 1, "END OF MESSAGE");
+        conPrintf("%3i:%s\n", msg_state.msg_readcount - 1, "END OF MESSAGE");
       }
 
       // QS/Ironwail: some mods never send the \n, so flush a pending
@@ -3393,7 +3393,7 @@ export function CL_ParseServerMessage(): void {
 
     if (cl_shownet.value === 2) {
       // if the high bit of the command byte is set, it is a fast update
-      Con_Printf(
+      conPrintf(
         "%3i:%s\n",
         msg_state.msg_readcount - 1,
         (cmd & 128) !== 0 ? "fast update" : (svc_strings[cmd] ?? "unknown"),

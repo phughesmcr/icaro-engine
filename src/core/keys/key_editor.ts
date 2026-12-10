@@ -75,7 +75,7 @@ export interface KeyEditorOptions {
   scrollConsole?: (lines: number, top: boolean) => void;
   /** Resets console backscroll to `0` (`Ctrl+End`). */
   resetBackscroll?: () => void;
-  /** Returns `con_vislines` in 2D pixels for `Ctrl+PgUp` / `Ctrl+PgDn` page jumps. */
+  /** Returns `conVisLines` in 2D pixels for `Ctrl+PgUp` / `Ctrl+PgDn` page jumps. */
   getConsoleVislines?: () => number;
   /** Invoked on `K_ENTER` so the host can flush the screen when disconnected. */
   onSubmit?: () => void;

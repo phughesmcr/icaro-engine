@@ -67,16 +67,16 @@ export interface KeyExternals {
   scr_conscale?: { value: number };
 }
 
-/** Subset of `con_state_t` read and written by keyboard dispatch and scrollback. */
+/** Subset of `ConState` read and written by keyboard dispatch and scrollback. */
 export interface KeyConsoleState {
   /** True while the console is forced open (e.g. disconnected). */
-  con_forcedup: boolean;
+  conForcedUp: boolean;
   /** Total lines available in the console scrollback buffer. */
-  con_totallines: number;
+  conTotalLines: number;
   /** Current scrollback offset in lines (`0` = bottom). */
-  con_backscroll: number;
+  conBackscroll: number;
   /** Visible console height in 2D pixels. */
-  con_vislines: number;
+  conVisLines: number;
 }
 
 /** Menu and screen callbacks invoked by keyboard dispatch (`GameClient` bridge). */
@@ -145,19 +145,19 @@ export interface KeySystemOptions {
   tables?: KeyTables;
   /** Backing console layout/scrollback state (defaults to fresh zeroed state). */
   conState?: KeyConsoleState;
-  /** Appends commands to the command buffer (`Cbuf_AddText`). */
+  /** Appends commands to the command buffer (`cbufAddText`). */
   cbufAddText?: (text: string) => void;
-  /** Registers console commands during `init()` (`Cmd_AddCommand`). */
+  /** Registers console commands during `init()` (`cmdAddCommand`). */
   addCommand?: (name: string, fn: () => void) => void;
   /** Command argument source for `bind` / `unbind` console commands. */
   cmdArgs?: KeyBindingCommandArgs;
-  /** Console diagnostic output sink (`Con_Printf`). */
+  /** Console diagnostic output sink (`conPrintf`). */
   printf?: (fmt: string, ...args: unknown[]) => void;
-  /** Relative console scroll handler (`Con_Scroll`). */
+  /** Relative console scroll handler (`conScroll`). */
   conScroll?: (lines: number) => void;
-  /** Tab completion handler (`Con_TabComplete`). */
+  /** Tab completion handler (`conTabComplete`). */
   tabComplete?: () => void;
-  /** Resets active tab-completion cycle (`Con_ResetTabComplete`). */
+  /** Resets active tab-completion cycle (`conResetTabComplete`). */
   resetTabComplete?: () => void;
   /** Menu and screen callbacks (`GameClient` hooks). */
   menuHooks?: KeyMenuHooks;
@@ -235,10 +235,10 @@ export class KeySystem {
     this.state = options.state ?? createKeyState();
     this.tables = options.tables ?? createKeyTables();
     this.#conState = options.conState ?? {
-      con_forcedup: false,
-      con_totallines: 0,
-      con_backscroll: 0,
-      con_vislines: 0,
+      conForcedUp: false,
+      conTotalLines: 0,
+      conBackscroll: 0,
+      conVisLines: 0,
     };
     this.#cbufAddText = options.cbufAddText ?? (() => {});
     this.#addCommand = options.addCommand ?? (() => {});
@@ -263,9 +263,9 @@ export class KeySystem {
       resetTabComplete: options.resetTabComplete,
       scrollConsole: (lines, top) => this.scrollConsole(lines, top),
       resetBackscroll: () => {
-        this.#conState.con_backscroll = 0;
+        this.#conState.conBackscroll = 0;
       },
-      getConsoleVislines: () => this.#conState.con_vislines,
+      getConsoleVislines: () => this.#conState.conVisLines,
       onSubmit: () => {
         // Force an update when disconnected, because the command may take time.
         if (this.#cls.state === 0) {
@@ -330,7 +330,7 @@ export class KeySystem {
   /** Returns true when console key editing is currently active. */
   isConsoleActive(): boolean {
     return this.state.keyDest === key_console ||
-      (this.state.keyDest === key_game && this.#conState.con_forcedup);
+      (this.state.keyDest === key_game && this.#conState.conForcedUp);
   }
 
   /**
@@ -417,7 +417,7 @@ export class KeySystem {
 
   /**
    * Scrolls console backscroll (`top === true` for `Ctrl+Home`, else relative
-   * `Con_Scroll(lines)`) under the console's own canvas scale (`scr_conscale`).
+   * `conScroll(lines)`) under the console's own canvas scale (`scr_conscale`).
    */
   scrollConsole(lines: number, top: boolean): void {
     if (this.#setCanvasScale !== null) {
@@ -425,9 +425,9 @@ export class KeySystem {
     }
     try {
       if (top) {
-        this.#conState.con_backscroll = Math.max(
+        this.#conState.conBackscroll = Math.max(
           0,
-          this.#conState.con_totallines - (this.#getVirtualHeight() >> 3) - 1,
+          this.#conState.conTotalLines - (this.#getVirtualHeight() >> 3) - 1,
         );
       } else {
         this.#conScroll(lines);
@@ -648,7 +648,7 @@ export class KeySystem {
       (this.state.keyDest === key_menu && this.#menuBound[key] === 1) ||
       (this.state.keyDest === key_console && this.#consoleKeys[key] !== 1) ||
       (this.state.keyDest === key_game &&
-        (!this.#conState.con_forcedup || this.#consoleKeys[key] !== 1))
+        (!this.#conState.conForcedUp || this.#consoleKeys[key] !== 1))
     ) {
       const kb = this.bindings.getBinding(key);
       if (kb !== null && kb.length > 0) {

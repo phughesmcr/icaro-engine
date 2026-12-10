@@ -42,7 +42,7 @@ const { LOC_Init } = await import("../../src/core/common/loc.ts");
 const { COM_AddPakSequence, COM_EnsureFile, COM_SetLazyPakSize } = await import(
   "../../src/core/pak/pak.ts"
 );
-const { Cbuf_Init, Cmd_Init } = await import("../../src/core/console/cmd.ts");
+const { cbufInit, cmdInit } = await import("../../src/core/console/cmd.ts");
 const { Host_InitCommands } = await import("../../src/core/host/host_cmd.ts");
 const { quakeGame } = await import("../../src/games/quake/game.ts");
 const { server_context } = await import(
@@ -51,7 +51,7 @@ const { server_context } = await import(
 const { deathmatch, campaign, horde, sv_cheats } = await import(
   "../../src/core/host/host.ts"
 );
-const { Cvar_RegisterVariable } = await import(
+const { cvarRegisterVariable } = await import(
   "../../src/core/console/cvar.ts"
 );
 const { Memory_Init } = await import("../../src/core/common/zone.ts");
@@ -74,8 +74,8 @@ console.log = () => {};
 COM_InitArgv(["game_server"]);
 server_context.game = quakeGame;
 Memory_Init();
-Cbuf_Init();
-Cmd_Init(quakeGame.defaultCfg);
+cbufInit();
+cmdInit(quakeGame.defaultCfg);
 Host_InitCommands(quakeGame);
 // as game_server.ts: no client assets (no ClientHost is installed, so the
 // host already runs as a dedicated server)
@@ -89,9 +89,9 @@ PR_Init(quakeGame.progs);
 Mod_Init();
 R_InitTextures();
 SV_Init();
-Cvar_RegisterVariable(campaign);
-Cvar_RegisterVariable(horde);
-Cvar_RegisterVariable(sv_cheats);
+cvarRegisterVariable(campaign);
+cvarRegisterVariable(horde);
+cvarRegisterVariable(sv_cheats);
 deathmatch.value = 1;
 deathmatch.string = "1";
 console.log = quiet;

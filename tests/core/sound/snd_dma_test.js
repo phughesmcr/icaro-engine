@@ -9,9 +9,9 @@ const console_ = await import("../../../src/core/console/console.ts");
 const sound = await import("../../../src/core/sound/sound.ts");
 const { NUM_AMBIENTS } = await import("../../../src/core/model/bspfile.ts");
 const { cl } = await import("../../../src/core/client/client.ts");
-cmd.Cbuf_Init();
-cmd.Cmd_Init();
-console_.Con_Init();
+cmd.cbufInit();
+cmd.cmdInit();
+console_.conInit();
 
 // Web-only: S_UnlockAudio must resume an iOS 'interrupted' AudioContext.
 class FakeContext {
@@ -59,8 +59,8 @@ async function withContext(fn) {
   const hadWindow = "window" in globalThis;
   const old = globalThis.window;
   globalThis.window = { AudioContext: FakeContext, devicePixelRatio: 1 };
-  cmd.Cbuf_Init();
-  cmd.Cmd_Init();
+  cmd.cbufInit();
+  cmd.cmdInit();
   try {
     snd_dma.S_Init();
     await fn(FakeContext.last);
@@ -430,17 +430,17 @@ pickTest("a stopped sound's ended event leaves its successor alone", (ctx) => {
 // The lines fn prints to the console
 function printed(fn) {
   let text = "";
-  console_.Con_SetAgentHook((txt) => text += txt);
+  console_.conSetAgentHook((txt) => text += txt);
   try {
     fn();
   } finally {
-    console_.Con_SetAgentHook(null);
+    console_.conSetAgentHook(null);
   }
   return text.trimEnd().split("\n");
 }
 
 function command(text) {
-  return printed(() => cmd.Cmd_ExecuteString(text, cmd.src_command));
+  return printed(() => cmd.cmdExecuteString(text, cmd.srcCommand));
 }
 
 Deno.test("soundinfo and soundlist print the format and the loaded sounds", () => {
@@ -467,7 +467,7 @@ Deno.test("soundinfo and soundlist print the format and the loaded sounds", () =
 
 Deno.test("sound names are limited to 2048, and to 63 characters", () => {
   withSound(() => {
-    cvar.Cvar_Set("precache", "0");
+    cvar.cvarSet("precache", "0");
     try {
       let last = null;
       // S_Init has named the two ambients
@@ -483,14 +483,14 @@ Deno.test("sound names are limited to 2048, and to 63 characters", () => {
       );
       assertEqual(long[0], "Sound name too long: " + "x".repeat(64), "says so");
     } finally {
-      cvar.Cvar_Set("precache", "1");
+      cvar.cvarSet("precache", "1");
     }
   });
 });
 
 Deno.test("S_Init registers play2 and _snd_mixahead, as configs and QC use them", async () => {
   await withContext(() => {
-    assert(cmd.Cmd_Exists("play2"), "play2");
-    assertEqual(cvar.Cvar_VariableString("_snd_mixahead"), "0.1", "default");
+    assert(cmd.cmdExists("play2"), "play2");
+    assertEqual(cvar.cvarVariableString("_snd_mixahead"), "0.1", "default");
   });
 });

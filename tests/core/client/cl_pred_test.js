@@ -80,10 +80,7 @@ import {
   key_console,
   key_game,
 } from "../../../src/platform/ports/input_port.ts";
-import {
-  Cmd_ExecuteString,
-  src_command,
-} from "../../../src/core/console/cmd.ts";
+import { cmdExecuteString, srcCommand } from "../../../src/core/console/cmd.ts";
 import { Con_SetPrintFunctions } from "../../../src/core/common/common.ts";
 import { sprintf } from "../../../src/core/console/console.ts";
 import { NET_DiagIncoming } from "../../../src/core/net/net_diag.ts";
@@ -1056,7 +1053,7 @@ function runNetStats() {
     null,
   );
   try {
-    Cmd_ExecuteString("netstats", src_command);
+    cmdExecuteString("netstats", srcCommand);
   } finally {
     Con_SetPrintFunctions(null, null);
   }
@@ -1709,9 +1706,9 @@ Deno.test("_movevars bounds a value too long to be finite", () => {
   const saved = { ...movevars };
   const huge = "9".repeat(400);
   try {
-    Cmd_ExecuteString(
+    cmdExecuteString(
       `_movevars ${huge} 100 320 500 10 0.7 10 4 4 1 2 -${huge} 0`,
-      src_command,
+      srcCommand,
     );
     assertEqual(movevars.gravity, 1e9, "gravity is bounded");
     assertEqual(movevars.stopspeed, 100, "stopspeed");

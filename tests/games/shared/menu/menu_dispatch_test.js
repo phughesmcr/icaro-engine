@@ -22,7 +22,7 @@ const gameoptions = await import(
   "../../../../src/games/shared/menu/menu_gameoptions.ts"
 );
 
-cmd.Cbuf_Init();
+cmd.cbufInit();
 
 const opened = [];
 const pics = new Set();

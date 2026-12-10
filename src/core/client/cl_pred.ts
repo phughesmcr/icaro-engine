@@ -4,9 +4,9 @@
 import { SERVER_OK } from "../../platform/trust.ts";
 import { VectorCopy, VectorSubtract } from "../common/mathlib.ts";
 import type { Vec3Read } from "../common/mathlib.ts";
-import { Con_Printf, Q_atof } from "../common/common.ts";
-import { Cvar_RegisterVariable, cvar_t } from "../console/cvar.ts";
-import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "../console/cmd.ts";
+import { conPrintf, Q_atof } from "../common/common.ts";
+import { Cvar, cvarRegisterVariable } from "../console/cvar.ts";
+import { cmdAddCommand, cmdArgc, cmdArgv } from "../console/cmd.ts";
 import {
   MAX_PHYSENTS,
   movevars,
@@ -87,19 +87,19 @@ export function CL_MoveAngles(): Float32Array {
 }
 
 // CVars
-export const cl_nopred = new cvar_t("cl_nopred", "0");
-export const cl_pushlatency = new cvar_t("pushlatency", "-999");
-export const cl_solid_players = new cvar_t("cl_solid_players", "1");
+export const cl_nopred = new Cvar("cl_nopred", "0");
+export const cl_pushlatency = new Cvar("pushlatency", "-999");
+export const cl_solid_players = new Cvar("cl_solid_players", "1");
 /**
  * QW's name. Deviation from QW, which defaults it to 1: at 0 other players are
  * drawn one snapshot behind, between the last two (Ironwail cl_main.c
  * CL_LerpPoint), since Icaro's server sends only 20 a second. At 1 they are
  * extrapolated from the newest, as QW's CL_LinkPlayers does.
  */
-export const cl_predict_players = new cvar_t("cl_predict_players", "0");
+export const cl_predict_players = new Cvar("cl_predict_players", "0");
 // 1 = predict with pmove's NetQuake-physics mode, which mirrors what the
 // server runs (sv_user.ts / sv_phys.ts). 0 = original QuakeWorld pmove.
-export const cl_nqpmove = new cvar_t("cl_nqpmove", "1");
+export const cl_nqpmove = new Cvar("cl_nqpmove", "1");
 
 /** QW usercmd_t as svc_playerinfo carries it: pmove's fields and the impulse */
 export interface player_usercmd_t extends pm_usercmd_t {
@@ -1599,20 +1599,20 @@ export function CL_NetStats(): Float64Array {
 
 function CL_NetStats_f() {
   const stats = CL_NetStats();
-  Con_Printf(
+  conPrintf(
     stats === _netstats_held ?
       "netcode, in units, before the menu\n" :
       "netcode, in units\n",
   );
-  Con_Printf("            count   mean    p95  secs\n");
+  conPrintf("            count   mean    p95  secs\n");
   for (let i = 0; i < NETSTATS_NAMES.length; i++) {
     const at = i * NETSTATS_STRIDE;
     if (stats[at] === 0) {
-      Con_Printf("%-11s%6i\n", NETSTATS_NAMES[i], 0);
+      conPrintf("%-11s%6i\n", NETSTATS_NAMES[i], 0);
       continue;
     }
 
-    Con_Printf(
+    conPrintf(
       "%-11s%6i%7.2f%7.2f%6.0f\n",
       NETSTATS_NAMES[i],
       stats[at],
@@ -1627,8 +1627,8 @@ function CL_NetStats_f() {
   const loss = NET_DiagLoss(cls.netcon);
   if (loss < 0) return;
   const ping = CL_CalcPing();
-  if (ping >= 0) Con_Printf("ping %i ms\n", ping);
-  Con_Printf("loss %i%%, choked %i%%\n", loss, NET_DiagChoke(cls.netcon));
+  if (ping >= 0) conPrintf("ping %i ms\n", ping);
+  conPrintf("loss %i%%, choked %i%%\n", loss, NET_DiagChoke(cls.netcon));
 }
 
 function CL_RecordPredictionError(origin: Vec3Read) {
@@ -1983,7 +1983,7 @@ const movevars_args = new Float64Array(13);
  * hull trace in prediction. QW's C trusts the server here.
  */
 function CL_Movevars_f() {
-  const argc = Cmd_Argc();
+  const argc = cmdArgc();
   if (argc < 11) {
     return;
   }
@@ -1991,9 +1991,9 @@ function CL_Movevars_f() {
   const v = movevars_args;
   const count = argc < 14 ? argc - 1 : 13;
   for (let i = 0; i < count; i++) {
-    let x = Q_atof(Cmd_Argv(i + 1));
+    let x = Q_atof(cmdArgv(i + 1));
     if (Number.isNaN(x)) {
-      Con_Printf("_movevars: ignored a value that is not a number\n");
+      conPrintf("_movevars: ignored a value that is not a number\n");
       return;
     }
     if (x > MOVEVARS_LIMIT) x = MOVEVARS_LIMIT;
@@ -2597,14 +2597,14 @@ export function CL_SetServerState(
 }
 
 export function CL_InitPrediction(): void {
-  Cvar_RegisterVariable(cl_pushlatency);
-  Cvar_RegisterVariable(cl_nopred);
-  Cvar_RegisterVariable(cl_solid_players);
-  Cvar_RegisterVariable(cl_predict_players);
-  Cvar_RegisterVariable(cl_nqpmove);
+  cvarRegisterVariable(cl_pushlatency);
+  cvarRegisterVariable(cl_nopred);
+  cvarRegisterVariable(cl_solid_players);
+  cvarRegisterVariable(cl_predict_players);
+  cvarRegisterVariable(cl_nqpmove);
   // SERVER_OK: sv_main.ts SV_WriteMovevars, every signon (prediction)
-  Cmd_AddCommand("_movevars", CL_Movevars_f, SERVER_OK);
-  Cmd_AddCommand("netstats", CL_NetStats_f);
+  cmdAddCommand("_movevars", CL_Movevars_f, SERVER_OK);
+  cmdAddCommand("netstats", CL_NetStats_f);
   Pmove_Init();
 }
 

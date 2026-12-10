@@ -16,15 +16,15 @@ import { MSG_WriteByte } from "../common/msg_io.ts";
 import { ca_connected } from "../host/client_host.ts";
 import { clc_stringcmd } from "../common/protocol_defs.ts";
 import {
-  type cmd_function_t,
-  type cmd_source_t,
-  type cmd_state_t,
-  type cmdalias_t,
+  type CmdAlias,
   type CmdExecutionContext,
+  type CmdFunction,
+  type CmdSource,
+  type CmdState,
   createCmdState,
-  src_client,
-  src_command,
-  type xcommand_t,
+  srcClient,
+  srcCommand,
+  type XCommand,
 } from "./cmd_state.ts";
 import { CommandLine } from "./cmd_args.ts";
 import {
@@ -43,7 +43,7 @@ const MAX_ALIAS_NAME = 32;
  * Not in id's C, QuakeSpasm, Ironwail or Quakespasm-Spiked, where `alias a a;
  * a`, or a config that execs itself, hangs the frame for good; FTEQW has only
  * a Shift+Ctrl+Alt chord that skips aliases while it is held. Icaro's own
- * limits: one outermost Cbuf_Execute (one frame) expands at most this many
+ * limits: one outermost cbufExecute (one frame) expands at most this many
  * aliases and runs at most CMD_MAX_EXECS execs. Past either, the rest are
  * skipped with one warning, which ends the loop. Plain command lines are not
  * counted, so no config is cut short, and a `wait` loop
@@ -65,7 +65,7 @@ export const CMD_MAX_EXECS = 256;
 // saved nor kept after disconnect (CvarRegistry.restoreServerChanges).
 
 /**
- * Web-only: pairs an exact-keyed Map on `cmd_state_t` with a lowercased lookup
+ * Web-only: pairs an exact-keyed Map on `CmdState` with a lowercased lookup
  * Map for O(1) case-insensitive matching. A later registration whose lowercased
  * name matches replaces the earlier, and deleting it restores the newest
  * remaining twin, matching WinQuake's prepended linked-list search.
@@ -156,8 +156,8 @@ export type CmdExecFilter = (
 
 /** Construction options for `CommandSystem`. */
 export interface CommandSystemOptions {
-  /** Backing command/alias state (defaults to a fresh isolated `cmd_state_t`). */
-  state?: cmd_state_t;
+  /** Backing command/alias state (defaults to a fresh isolated `CmdState`). */
+  state?: CmdState;
   /** Output sink for command output and diagnostics (defaults to a no-op). */
   printf?: (fmt: string, ...args: unknown[]) => void;
   /** Developer output sink for rejected remote/client commands (defaults to a no-op). */
@@ -178,7 +178,7 @@ export interface CommandSystemResetOptions {
 
 /** Mutable internal mirror of `CmdExecutionContext` reused as scratch state. */
 interface MutableCmdExecutionContext {
-  source: cmd_source_t;
+  source: CmdSource;
   textSource: string;
   fromServer: boolean;
   csqcUntrusted: boolean;
@@ -190,15 +190,15 @@ interface MutableCmdExecutionContext {
  * `cbuf`, and injected `CvarRegistry` without reading module globals.
  */
 export class CommandSystem {
-  /** Backing `cmd_state_t` owned or wrapped by this command system. */
-  readonly state: cmd_state_t;
-  /** Active tokenized command line (`Cmd_Argc`, `Cmd_Argv`, `Cmd_Args`, `Cmd_CheckParm`). */
+  /** Backing `CmdState` owned or wrapped by this command system. */
+  readonly state: CmdState;
+  /** Active tokenized command line (`cmdArgc`, `cmdArgv`, `cmdArgs`, `cmdCheckParm`). */
   readonly line: CommandLine;
   /** Queued command buffer (`Cbuf_*`). */
   readonly cbuf: CommandBuffer;
   readonly #cvars: CvarRegistry;
-  readonly #cmdIndex: CaseInsensitiveIndex<cmd_function_t>;
-  readonly #aliasIndex: CaseInsensitiveIndex<cmdalias_t>;
+  readonly #cmdIndex: CaseInsensitiveIndex<CmdFunction>;
+  readonly #aliasIndex: CaseInsensitiveIndex<CmdAlias>;
   // Web-only: names of CLIENT_OK commands in registration order, so
   // SV_ClientCommandAllowed doesn't walk every command for each stringcmd
   readonly #clientNames: string[] = [];
@@ -220,19 +220,19 @@ export class CommandSystem {
   // Golden Rule #4: pre-allocated scratch execution contexts; nested calls
   // save and restore primitive fields on the JS call stack.
   readonly #bufCtx: MutableCmdExecutionContext = {
-    source: src_command,
+    source: srcCommand,
     textSource: "console",
     fromServer: false,
     csqcUntrusted: false,
   };
   readonly #execCtx: MutableCmdExecutionContext = {
-    source: src_command,
+    source: srcCommand,
     textSource: "console",
     fromServer: false,
     csqcUntrusted: false,
   };
 
-  /** Creates a `CommandSystem` wired to `cvars` and a fresh or injected `cmd_state_t`. */
+  /** Creates a `CommandSystem` wired to `cvars` and a fresh or injected `CmdState`. */
   constructor(cvars: CvarRegistry, options: CommandSystemOptions = {}) {
     this.#cvars = cvars;
     this.state = options.state ?? createCmdState();
@@ -243,11 +243,11 @@ export class CommandSystem {
     this.#comArgs = options.comArgs ?? EMPTY_COM_ARGS;
     this.line = new CommandLine(this.#printf);
     this.cbuf = new CommandBuffer(undefined, this.#printf);
-    this.#cmdIndex = new CaseInsensitiveIndex<cmd_function_t>(
-      this.state.cmd_functions,
+    this.#cmdIndex = new CaseInsensitiveIndex<CmdFunction>(
+      this.state.cmdFunctions,
     );
-    this.#aliasIndex = new CaseInsensitiveIndex<cmdalias_t>(
-      this.state.cmd_alias,
+    this.#aliasIndex = new CaseInsensitiveIndex<CmdAlias>(
+      this.state.cmdAlias,
     );
     this.#runBufferedLineBound = (
       line: string,
@@ -260,23 +260,23 @@ export class CommandSystem {
 
   /** Web-only: whether the command running now came from a remote server. */
   fromServer(): boolean {
-    return this.state.cmd_server_text;
+    return this.state.cmdServerText;
   }
 
   /**
-   * Web-only: who the command running now came from, as `cvar_t.source` records
+   * Web-only: who the command running now came from, as `Cvar.source` records
    * it: `"stuffcmd"` for a remote server's, else the file `exec` read it from,
    * else `"console"`.
    */
   textSource(): string {
-    return this.state.cmd_server_text ? "stuffcmd" : this.state.cmd_text_source;
+    return this.state.cmdServerText ? "stuffcmd" : this.state.cmdTextSource;
   }
 
   /**
    * Inserts command text immediately after the current command, defaulting
    * `source` to the running command's text source (e.g. an alias expansion).
    */
-  insertText(text: string, source = this.state.cmd_text_source): void {
+  insertText(text: string, source = this.state.cmdTextSource): void {
     this.cbuf.insertText(text, source);
   }
 
@@ -311,12 +311,12 @@ export class CommandSystem {
     const prevBufTextSource = this.#bufCtx.textSource;
     const prevBufFromServer = this.#bufCtx.fromServer;
     const prevBufCsqc = this.#bufCtx.csqcUntrusted;
-    this.#bufCtx.source = src_command;
+    this.#bufCtx.source = srcCommand;
     this.#bufCtx.textSource = source;
     this.#bufCtx.fromServer = fromServer;
     this.#bufCtx.csqcUntrusted = csqcUntrusted;
     try {
-      this.executeString(line, src_command, this.#bufCtx);
+      this.executeString(line, srcCommand, this.#bufCtx);
     } finally {
       this.#bufCtx.source = prevBufSource;
       this.#bufCtx.textSource = prevBufTextSource;
@@ -364,7 +364,7 @@ export class CommandSystem {
     this.addCommand("find", apropos);
 
     // Ironwail calls Cvar_Init from Host_Init, after Cmd_Init. The room
-    // server (server/game_server.ts) calls Cmd_Init but not Host_Init, so the
+    // server (server/game_server.ts) calls cmdInit but not Host_Init, so the
     // cvar commands are registered here to reach both.
     this.#cvars.registerCommands((name, fn, flags) =>
       this.addCommand(name, fn, flags)
@@ -377,7 +377,7 @@ export class CommandSystem {
    */
   addCommand(
     cmdName: string,
-    fn: xcommand_t | null,
+    fn: XCommand | null,
     flags: TrustFlags = 0,
   ): void {
     // fail if the command is a variable name
@@ -392,7 +392,7 @@ export class CommandSystem {
       return;
     }
 
-    const cmd: cmd_function_t = {
+    const cmd: CmdFunction = {
       name: cmdName,
       fn,
       flags,
@@ -433,7 +433,7 @@ export class CommandSystem {
    * Ironwail's `Cmd_FindCommand` (`cmd.c`): returns the command with this name,
    * matched case-insensitively, or null.
    */
-  findCommand(cmdName: string): cmd_function_t | null {
+  findCommand(cmdName: string): CmdFunction | null {
     return this.#cmdIndex.getByLower(cmdName.toLowerCase()) ?? null;
   }
 
@@ -456,7 +456,7 @@ export class CommandSystem {
 
     // check functions (newest first, matching WinQuake's prepended list)
     let match: string | null = null;
-    for (const name of this.state.cmd_functions.keys()) {
+    for (const name of this.state.cmdFunctions.keys()) {
       if (name.startsWith(partial)) {
         match = name;
       }
@@ -471,12 +471,12 @@ export class CommandSystem {
    */
   executeString(
     text: string,
-    src: cmd_source_t = src_command,
+    src: CmdSource = srcCommand,
     ctx?: Partial<CmdExecutionContext>,
   ): void {
-    const prevSource = this.state.cmd_source;
-    const prevServerText = this.state.cmd_server_text;
-    const prevTextSource = this.state.cmd_text_source;
+    const prevSource = this.state.cmdSource;
+    const prevServerText = this.state.cmdServerText;
+    const prevTextSource = this.state.cmdTextSource;
 
     const prevCtxSource = this.#execCtx.source;
     const prevCtxTextSource = this.#execCtx.textSource;
@@ -484,8 +484,8 @@ export class CommandSystem {
     const prevCtxCsqc = this.#execCtx.csqcUntrusted;
 
     const resolvedSource = ctx?.source ?? src;
-    const fromServer = ctx?.fromServer ?? this.state.cmd_server_text;
-    const textSource = ctx?.textSource ?? this.state.cmd_text_source;
+    const fromServer = ctx?.fromServer ?? this.state.cmdServerText;
+    const textSource = ctx?.textSource ?? this.state.cmdTextSource;
     const csqcUntrusted = ctx?.csqcUntrusted ?? false;
 
     this.#execCtx.source = resolvedSource;
@@ -493,9 +493,9 @@ export class CommandSystem {
     this.#execCtx.fromServer = fromServer;
     this.#execCtx.csqcUntrusted = csqcUntrusted;
 
-    this.state.cmd_source = resolvedSource;
-    this.state.cmd_server_text = fromServer;
-    this.state.cmd_text_source = textSource;
+    this.state.cmdSource = resolvedSource;
+    this.state.cmdServerText = fromServer;
+    this.state.cmdTextSource = textSource;
 
     try {
       this.line.tokenize(text);
@@ -528,7 +528,7 @@ export class CommandSystem {
       // alias or sets a cvar. id's C does both, so a guest whose line passed
       // SV_ClientCommandAllowed's prefix check ("say..." or "ban", which is no
       // command) could run the host's alias with the host's powers.
-      if (resolvedSource === src_client) {
+      if (resolvedSource === srcClient) {
         this.#dprintf("Client tried to %s\n", text);
         return;
       }
@@ -562,9 +562,9 @@ export class CommandSystem {
         this.#printf(`Unknown command "${this.line.argv(0)}"\n`);
       }
     } finally {
-      this.state.cmd_source = prevSource;
-      this.state.cmd_server_text = prevServerText;
-      this.state.cmd_text_source = prevTextSource;
+      this.state.cmdSource = prevSource;
+      this.state.cmdServerText = prevServerText;
+      this.state.cmdTextSource = prevTextSource;
       this.#execCtx.source = prevCtxSource;
       this.#execCtx.textSource = prevCtxTextSource;
       this.#execCtx.fromServer = prevCtxFromServer;
@@ -577,7 +577,7 @@ export class CommandSystem {
     this.#execFilter = filter;
   }
 
-  /** Sends the entire command line over to the server (`Cmd_ForwardToServer`). */
+  /** Sends the entire command line over to the server (`cmdForwardToServer`). */
   forwardToServer(): void {
     // The client through the host's port (client_host.ts)
     const clhost = this.#getClientHost();
@@ -619,14 +619,14 @@ export class CommandSystem {
     this.line.tokenize("");
     this.#gameDefaultCfg = null;
     this.#execFilter = null;
-    this.state.cmd_source = src_command;
-    this.state.cmd_server_text = false;
-    this.state.cmd_text_source = "console";
-    this.#bufCtx.source = src_command;
+    this.state.cmdSource = srcCommand;
+    this.state.cmdServerText = false;
+    this.state.cmdTextSource = "console";
+    this.#bufCtx.source = srcCommand;
     this.#bufCtx.textSource = "console";
     this.#bufCtx.fromServer = false;
     this.#bufCtx.csqcUntrusted = false;
-    this.#execCtx.source = src_command;
+    this.#execCtx.source = srcCommand;
     this.#execCtx.textSource = "console";
     this.#execCtx.fromServer = false;
     this.#execCtx.csqcUntrusted = false;
@@ -698,7 +698,7 @@ export class CommandSystem {
     const argc = this.line.argc;
     if (argc === 1) {
       // Ironwail's listing, newest first
-      const aliases = Array.from(this.state.cmd_alias.values());
+      const aliases = Array.from(this.state.cmdAlias.values());
       for (let i = aliases.length - 1; i >= 0; i--) {
         this.#printf("   %s: %s", aliases[i].name, aliases[i].value);
       }
@@ -768,7 +768,7 @@ export class CommandSystem {
     const partial = this.line.argc > 1 ? this.line.argv(1) : null;
 
     const names: string[] = [];
-    for (const name of this.state.cmd_functions.keys()) {
+    for (const name of this.state.cmdFunctions.keys()) {
       if (partial === null || name.startsWith(partial)) {
         names.push(name);
       }
@@ -789,7 +789,7 @@ export class CommandSystem {
     let hits = 0;
 
     const names: string[] = [];
-    for (const name of this.state.cmd_functions.keys()) {
+    for (const name of this.state.cmdFunctions.keys()) {
       if (name.toLowerCase().includes(needle)) {
         names.push(name);
       }
@@ -801,7 +801,7 @@ export class CommandSystem {
     }
 
     const vars = [];
-    for (const cvar of this.#cvars.state.cvar_vars.values()) {
+    for (const cvar of this.#cvars.state.cvarVars.values()) {
       if (cvar.name.toLowerCase().includes(needle)) {
         vars.push(cvar);
       }

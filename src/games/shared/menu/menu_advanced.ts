@@ -11,10 +11,10 @@ import {
   key_menu,
 } from "../../../core/keys/keys.ts";
 import {
-  Cvar_FindVar,
-  Cvar_Reset,
-  Cvar_SetValue,
-  type cvar_t,
+  type Cvar,
+  cvarFindVar,
+  cvarReset,
+  cvarSetValue,
 } from "../../../core/console/cvar.ts";
 import {
   advancedPages,
@@ -58,7 +58,7 @@ import {
 // Web-only addition, no Quake equivalent. Phone and tablet players have no
 // console, so Options > Advanced lists pages of the player-facing cvars
 // (menu_cvars.ts) that they could otherwise only set there. Each row shows the
-// cvar's value; changes go through Cvar_SetValue like a console change, so the
+// cvar's value; changes go through cvarSetValue like a console change, so the
 // archived ones are saved with the config. Long pages scroll like the Keys
 // menu, with "more" rows that a tap pages.
 
@@ -82,7 +82,7 @@ for (const page of advancedPages) {
   ADV_MAX = Math.max(ADV_MAX, page.items.length + 1);
 }
 const adv_items: (MenuCvarItem | null)[] = new Array(ADV_MAX).fill(null);
-const adv_vars: (cvar_t | null)[] = new Array(ADV_MAX).fill(null);
+const adv_vars: (Cvar | null)[] = new Array(ADV_MAX).fill(null);
 // The value each row's text was made for, so the text is made only on a change
 const adv_shown_value = new Float64Array(ADV_MAX);
 const adv_shown_text: string[] = new Array(ADV_MAX).fill("");
@@ -190,7 +190,7 @@ function M_AdvPage_Open(i: number) {
     if (M_CvarWhen_Applies(items[j].when, remote, multiplayer) === false) {
       continue;
     }
-    const v = Cvar_FindVar(items[j].cvar);
+    const v = cvarFindVar(items[j].cvar);
     if (v === null) {
       continue;
     }
@@ -316,7 +316,7 @@ function M_AdvPage_Adjust(dir: number) {
   }
 
   qc_services.S_LocalSound("misc/menu3.wav");
-  Cvar_SetValue(
+  cvarSetValue(
     item.cvar,
     M_CvarItem_Step(item, adv_vars[adv_cursor]!.value, dir), // as item
   );
@@ -328,7 +328,7 @@ function M_AdvPage_Reset() {
   qc_services.S_LocalSound("misc/menu3.wav");
   for (let i = 0; i < adv_count; i++) {
     if (adv_vars[i] !== null) {
-      Cvar_Reset(adv_vars[i]!.name); // checked above
+      cvarReset(adv_vars[i]!.name); // checked above
     }
   }
 }
@@ -373,7 +373,7 @@ function M_AdvPage_Touch(vx: number, i: number) {
 
   if (item !== null && M_CvarItem_IsSlider(item) && vx >= SLIDER_TAP_LEFT) {
     qc_services.S_LocalSound("misc/menu3.wav");
-    Cvar_SetValue(
+    cvarSetValue(
       item.cvar,
       M_CvarItem_FromFraction(item, M_SliderTapFraction(vx)),
     );

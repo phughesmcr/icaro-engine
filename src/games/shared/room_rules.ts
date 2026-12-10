@@ -11,10 +11,10 @@
 
 import { Sys_Printf } from "../../platform/sys.ts";
 import {
-  Cvar_FindVar,
-  Cvar_RegisterVariable,
-  Cvar_SetValue,
-  type cvar_t,
+  type Cvar,
+  cvarFindVar,
+  cvarRegisterVariable,
+  cvarSetValue,
 } from "../../core/console/cvar.ts";
 import type { RoomOptions } from "../../core/game/game_module.ts";
 import {
@@ -40,10 +40,10 @@ const ROOM_GAME_OPTIONS: readonly (keyof RoomOptions)[] = [
  * menu.c M_GameOptions_Key sets coop, teamplay, skill, fraglimit and timelimit
  * before "map". Same here. Only the options given are touched; with none, the
  * room is exactly as before. Host_InitLocal never runs in the dedicated room,
- * so register any it hasn't, or Cvar_SetValue finds nothing.
+ * so register any it hasn't, or cvarSetValue finds nothing.
  */
 export function Room_ApplyGameOptions(options: RoomOptions): void {
-  const cvars: Record<keyof RoomOptions, cvar_t> = {
+  const cvars: Record<keyof RoomOptions, Cvar> = {
     coop,
     teamplay,
     skill,
@@ -52,8 +52,8 @@ export function Room_ApplyGameOptions(options: RoomOptions): void {
   };
   for (const name of ROOM_GAME_OPTIONS) {
     if (Object.hasOwn(options, name) === false) continue;
-    if (Cvar_FindVar(name) === null) Cvar_RegisterVariable(cvars[name]);
-    Cvar_SetValue(name, options[name]!); // given: hasOwn above
+    if (cvarFindVar(name) === null) cvarRegisterVariable(cvars[name]);
+    cvarSetValue(name, options[name]!); // given: hasOwn above
   }
 }
 
@@ -82,10 +82,10 @@ export function Room_ApplyExitRules(options: RoomOptions): void {
     const [cvar, value] of [[noexit, rules.noexit], [
       samelevel,
       rules.samelevel,
-    ]] satisfies [cvar_t, number][]
+    ]] satisfies [Cvar, number][]
   ) {
-    if (Cvar_FindVar(cvar.name) === null) Cvar_RegisterVariable(cvar);
-    Cvar_SetValue(cvar.name, value);
+    if (cvarFindVar(cvar.name) === null) cvarRegisterVariable(cvar);
+    cvarSetValue(cvar.name, value);
   }
 
   Sys_Printf(

@@ -2,7 +2,7 @@
 // Icaro Engine: agent interface, observe and step
 
 import { cl, cl_entities } from "../client/client.ts";
-import { Cmd_ExecuteString, src_command } from "../console/cmd.ts";
+import { cmdExecuteString, srcCommand } from "../console/cmd.ts";
 import { sv } from "../server/server.ts";
 import { qcvm } from "../progs/progs_state.ts";
 import {
@@ -106,7 +106,7 @@ async function Agent_StepNow(
   // tic whose move is sent, so a step right after a map doesn't lose it
   let impulse_due = impulse;
   if (impulse_due !== 0 && agent_state.mode !== "lockstep") {
-    Cmd_ExecuteString("impulse " + impulse_due, src_command);
+    cmdExecuteString("impulse " + impulse_due, srcCommand);
     impulse_due = 0;
   }
   if (names !== null) Agent_SetButtons(names);
@@ -121,7 +121,7 @@ async function Agent_StepNow(
   if (agent_state.mode === "lockstep") {
     for (let i = 0; i < tics; i++) {
       if (impulse_due !== 0 && cl.movemessages >= 2) {
-        Cmd_ExecuteString("impulse " + impulse_due, src_command);
+        cmdExecuteString("impulse " + impulse_due, srcCommand);
         impulse_due = 0;
       }
       Agent_Tic();
@@ -141,7 +141,7 @@ async function Agent_StepNow(
 
   // too few tics for a move to go out: it goes with the next one sent
   if (impulse_due !== 0) {
-    Cmd_ExecuteString("impulse " + impulse_due, src_command);
+    cmdExecuteString("impulse " + impulse_due, srcCommand);
     Agent_PushEvent("impulse " + impulse_due + ": not sent yet, step on");
   }
   if (names !== null && action.hold !== true) Agent_ReleaseButtons();

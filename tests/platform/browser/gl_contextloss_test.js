@@ -167,9 +167,9 @@ Deno.test("SCR_UpdateScreen draws nothing while the context is lost", () => {
     };
   }
 
-  cmd.Cbuf_Init();
-  cmd.Cmd_Init();
-  console_.Con_Init();
+  cmd.cbufInit();
+  cmd.cmdInit();
+  console_.conInit();
   gl_screen.SCR_Init();
 
   // SCR_UpdateScreen's GL_BeginRendering clears the renderer's colour buffer

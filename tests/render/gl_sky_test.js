@@ -19,7 +19,7 @@ import {
   COM_SetLooseFileBasePaths,
 } from "../../src/core/pak/pak.ts";
 import { Con_SetPrintFunctions } from "../../src/core/common/common.ts";
-import { Cmd_TokenizeString } from "../../src/core/console/cmd.ts";
+import { cmdTokenizeString } from "../../src/core/console/cmd.ts";
 import { r_state } from "../../src/render/r_state.ts";
 
 const gl_rsurf = await import("../../src/render/gl_rsurf.ts");
@@ -507,29 +507,29 @@ Deno.test("The sky command reports, loads, and retries a box that failed", async
   const loosePaths = COM_GetLooseFileBasePaths();
   COM_SetLooseFileBasePaths([]); // the missing faces fail without a disk read
   try {
-    Cmd_TokenizeString("sky __test_none/n_");
+    cmdTokenizeString("sky __test_none/n_");
     Sky_SkyCommand_f();
     await settle(); // the command's fetch
     assertEqual(Sky_GetSkyBox(), null, "no faces");
 
     // a failed load clears the name, so the query shows "" and asking again retries
     printed.length = 0;
-    Cmd_TokenizeString("sky");
+    cmdTokenizeString("sky");
     Sky_SkyCommand_f();
     assertEqual(printed.join(""), '"sky" is ""\n', "query after failure");
 
-    Cmd_TokenizeString("sky __test_a/a_");
+    cmdTokenizeString("sky __test_a/a_");
     Sky_SkyCommand_f();
     await settle();
     assertEqual(Sky_GetSkyBox().name, "__test_a/a_", "loaded by the command");
 
     printed.length = 0;
-    Cmd_TokenizeString("sky");
+    cmdTokenizeString("sky");
     Sky_SkyCommand_f();
     assertEqual(printed.join(""), '"sky" is "__test_a/a_"\n', "query");
 
     printed.length = 0;
-    Cmd_TokenizeString("sky a b");
+    cmdTokenizeString("sky a b");
     Sky_SkyCommand_f();
     assertEqual(printed.join(""), "usage: sky <skyname>\n", "usage");
   } finally {
@@ -762,7 +762,7 @@ Deno.test("skyroom: the worldspawn key, the command and the camera", () => {
   Con_SetPrintFunctions((s) => printed.push(s), () => {});
   const command = (line) => {
     printed.length = 0;
-    Cmd_TokenizeString(line);
+    cmdTokenizeString(line);
     Sky_SkyRoomCommand_f();
     return printed.join("");
   };

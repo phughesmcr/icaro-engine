@@ -8,10 +8,10 @@ import * as cmd from "../../../src/core/console/cmd.ts";
 import { server_context } from "../../../src/core/host/server_context.ts";
 import * as common from "../../../src/core/common/common.ts";
 import {
-  Cvar_FindVar,
-  Cvar_RegisterVariable,
-  Cvar_Set,
-  cvar_t,
+  Cvar,
+  cvarFindVar,
+  cvarRegisterVariable,
+  cvarSet,
 } from "../../../src/core/console/cvar.ts";
 import {
   PF_Fixme,
@@ -878,18 +878,18 @@ Deno.test("clientstat registers numeric stats, replacing one by index, and progs
   }
 });
 
-cmd.Cmd_Init();
+cmd.cmdInit();
 // the client command list is the CLIENT_OK commands (platform/trust.ts)
-cmd.Cmd_AddCommand("say", () => {}, CLIENT_OK);
+cmd.cmdAddCommand("say", () => {}, CLIENT_OK);
 const ran = [];
-cmd.Cmd_AddCommand("zz_qc_command", () => {});
-cmd.Cmd_AddCommand(
+cmd.cmdAddCommand("zz_qc_command", () => {});
+cmd.cmdAddCommand(
   "sayzz_qc",
-  () => ran.push([host_state.host_client, cmd.Cmd_Argv(1)]),
+  () => ran.push([host_state.host_client, cmd.cmdArgv(1)]),
   CLIENT_OK,
 );
-cmd.Cmd_ExecuteString("alias zz_qc_alias echo", cmd.src_command);
-Cvar_RegisterVariable(new cvar_t("zz_qc_cvar", "1"));
+cmd.cmdExecuteString("alias zz_qc_alias echo", cmd.srcCommand);
+cvarRegisterVariable(new Cvar("zz_qc_cvar", "1"));
 
 Deno.test("checkcommand: 1 command, 2 alias, 3 cvar, 0 none, ignoring case for commands and aliases (#294)", () => {
   const restore = setup();
@@ -1051,7 +1051,7 @@ function extState() {
     qcvm.brokenEffects = saved.broken;
     qcvm.protocol = saved.protocol;
     for (const e of pr_qcextensions) {
-      if (Cvar_FindVar(e.cvar) !== null) Cvar_Set(e.cvar, "1");
+      if (cvarFindVar(e.cvar) !== null) cvarSet(e.cvar, "1");
     }
   };
 }
@@ -1167,8 +1167,8 @@ Deno.test("checkextension needs the asking VM's builtins and honours pr_ext_ cva
 
     // the first question makes the cvar; 0 blocks the name
     assertEqual(offered(["DP_QC_ETOS"]).length, 1, "offered");
-    assertEqual(Cvar_FindVar("pr_ext_dp_qc_etos")?.string, "1", "made");
-    Cvar_Set("pr_ext_dp_qc_etos", "0");
+    assertEqual(cvarFindVar("pr_ext_dp_qc_etos")?.string, "1", "made");
+    cvarSet("pr_ext_dp_qc_etos", "0");
     assertEqual(offered(["DP_QC_ETOS"]).length, 0, "blocked");
   } finally {
     restoreExt();
@@ -1309,10 +1309,10 @@ Deno.test("cvar_string, cvar_defstring and cvar_type read a cvar", () => {
   const name = "test_qc_strings_cvar";
 
   try {
-    if (Cvar_FindVar(name) === null) {
-      Cvar_RegisterVariable(new cvar_t(name, "first", true));
+    if (cvarFindVar(name) === null) {
+      cvarRegisterVariable(new Cvar(name, "first", true));
     }
-    Cvar_Set(name, "second");
+    cvarSet(name, "second");
     call(448, name);
     assertEqual(retS(), "second", "cvar_string");
     call(482, name);
@@ -1327,7 +1327,7 @@ Deno.test("cvar_string, cvar_defstring and cvar_type read a cvar", () => {
     call(448, "game");
     assertEqual(retS().split(";")[0], "id1", "game");
   } finally {
-    Cvar_Set(name, "first");
+    cvarSet(name, "first");
     restore();
   }
 });

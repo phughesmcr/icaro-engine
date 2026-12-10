@@ -17,10 +17,10 @@ import {
 } from "../../src/core/pak/pak.ts";
 import { COM_InitArgv } from "../../src/core/common/common.ts";
 import { LOC_Init } from "../../src/core/common/loc.ts";
-import { Cbuf_Init, Cmd_Init } from "../../src/core/console/cmd.ts";
+import { cbufInit, cmdInit } from "../../src/core/console/cmd.ts";
 import { Host_InitCommands } from "../../src/core/host/host_cmd.ts";
 import { campaign, horde, sv_cheats } from "../../src/core/host/host.ts";
-import { Cvar_RegisterVariable } from "../../src/core/console/cvar.ts";
+import { cvarRegisterVariable } from "../../src/core/console/cvar.ts";
 import { server_context } from "../../src/core/host/server_context.ts";
 import { Memory_Init } from "../../src/core/common/zone.ts";
 import { PR_Init } from "../../src/core/progs/pr_edict.ts";
@@ -363,8 +363,8 @@ try {
   COM_InitArgv(["base_maps_test"]);
   server_context.game = stubGame;
   Memory_Init();
-  Cbuf_Init();
-  Cmd_Init(stubGame.defaultCfg);
+  cbufInit();
+  cmdInit(stubGame.defaultCfg);
   Host_InitCommands(stubGame);
   Mod_SetLoadClientAssets(false);
   svs.maxclients = 1;
@@ -374,9 +374,9 @@ try {
   Mod_Init();
   R_InitTextures();
   SV_Init();
-  Cvar_RegisterVariable(campaign);
-  Cvar_RegisterVariable(horde);
-  Cvar_RegisterVariable(sv_cheats);
+  cvarRegisterVariable(campaign);
+  cvarRegisterVariable(horde);
+  cvarRegisterVariable(sv_cheats);
   LOC_Init();
   // Mounted last, so its progs.dat is found first; the base has none yet
   const progs = buildProgs();

@@ -33,8 +33,8 @@ const menu = await import("../../../src/games/quake/menu.ts");
 const { TC_BindClient } = await import("../../support/client_bind.js");
 
 common.Con_SetPrintFunctions(() => {}, () => {});
-cmd.Cbuf_Init();
-cmd.Cmd_Init(quakeGame.defaultCfg);
+cmd.cbufInit();
+cmd.cmdInit(quakeGame.defaultCfg);
 keys.keyInit();
 CL_InitInput();
 for (
@@ -45,8 +45,8 @@ for (
     ["cl_backspeed", "200"],
   ]
 ) {
-  if (cvar.Cvar_FindVar(name) === null) {
-    cvar.Cvar_RegisterVariable(new cvar.cvar_t(name, value, true));
+  if (cvar.cvarFindVar(name) === null) {
+    cvar.cvarRegisterVariable(new cvar.Cvar(name, value, true));
   }
 }
 
@@ -103,8 +103,8 @@ function clearStorage() {
 }
 
 function run(text) {
-  cmd.Cbuf_AddText(text);
-  while (!cmd.Cbuf_IsEmpty()) cmd.Cbuf_Execute();
+  cmd.cbufAddText(text);
+  while (!cmd.cbufIsEmpty()) cmd.cbufExecute();
 }
 
 // A page load: the engine's start state, the stored configs, then quake.rc
@@ -117,14 +117,14 @@ function startup(stored, check) {
       localStorage.setItem(key, text);
     }
     for (let i = 0; i < 256; i++) keys.keySetBinding(i, "");
-    for (const name of speeds) cvar.Cvar_Set(name, "200");
+    for (const name of speeds) cvar.cvarSet(name, "200");
     Host_QueueStartupConfigs();
     run("");
     check();
   } finally {
-    cmd.Cmd_SetExecFilter(null);
+    cmd.cmdSetExecFilter(null);
     for (let i = 0; i < 256; i++) keybindings[i] = oldBinds[i];
-    for (const name of speeds) cvar.Cvar_Set(name, "200");
+    for (const name of speeds) cvar.cvarSet(name, "200");
     clearStorage();
   }
 }
@@ -170,7 +170,7 @@ Deno.test("a first run in hipnotic keeps WASD over its default.cfg", async () =>
   startup({}, () => {
     assertJson(moveBinds(), WEB, "web defaults after hipnotic's");
     assertJson(bind("t"), "messagemode", "hipnotic's other binds");
-    assertJson(cvar.Cvar_VariableString("cl_forwardspeed"), "400", "run");
+    assertJson(cvar.cvarVariableString("cl_forwardspeed"), "400", "run");
   });
 });
 
@@ -285,8 +285,8 @@ Deno.test("a mod's default.cfg wins, at first run and on reset to defaults", asy
   menu.M_Init();
   TC_BindClient({ S_LocalSound: () => {}, IN_RequestPointerLock: () => {} });
   // in no default.cfg: one archived, one not
-  cvar.Cvar_RegisterVariable(new cvar.cvar_t("test_reset_saved", "3", true));
-  cvar.Cvar_RegisterVariable(new cvar.cvar_t("test_reset_plain", "3"));
+  cvar.cvarRegisterVariable(new cvar.Cvar("test_reset_saved", "3", true));
+  cvar.cvarRegisterVariable(new cvar.Cvar("test_reset_plain", "3"));
   const changes = [
     ["gamma", "0.5", "1"],
     ["volume", "0.1", "0.7"],
@@ -294,10 +294,10 @@ Deno.test("a mod's default.cfg wins, at first run and on reset to defaults", asy
     ["cl_forwardspeed", "300", "400"],
     ["test_reset_saved", "9", "3"],
   ];
-  const values = () => changes.map(([name]) => cvar.Cvar_VariableString(name));
+  const values = () => changes.map(([name]) => cvar.cvarVariableString(name));
 
   const reset = (answer) => {
-    cmd.Cmd_ExecuteString("menu_options");
+    cmd.cmdExecuteString("menu_options");
     menu.M_Keydown(keys.K_DOWNARROW);
     menu.M_Keydown(keys.K_DOWNARROW);
     menu.M_Keydown(keys.K_ENTER); // Reset to defaults
@@ -312,8 +312,8 @@ Deno.test("a mod's default.cfg wins, at first run and on reset to defaults", asy
     { quake_config: 'bind "w" "+jump"\nbind "MOUSE1" "+attack"\n' },
     () => {
       try {
-        for (const [name, value] of changes) cvar.Cvar_Set(name, value);
-        cvar.Cvar_Set("test_reset_plain", "9");
+        for (const [name, value] of changes) cvar.cvarSet(name, value);
+        cvar.cvarSet("test_reset_plain", "9");
 
         reset("n");
         assertJson(values(), changes.map((c) => c[1]), "no: cvars kept");
@@ -323,13 +323,13 @@ Deno.test("a mod's default.cfg wins, at first run and on reset to defaults", asy
         check("reset: no web binds over the mod's");
         assertJson(values(), changes.map((c) => c[2]), "yes: reset");
         assertJson(
-          cvar.Cvar_VariableString("test_reset_plain"),
+          cvar.cvarVariableString("test_reset_plain"),
           "9",
           "not archived: kept",
         );
       } finally {
         for (const name of ["gamma", "volume", "test_reset_saved"]) {
-          cvar.Cvar_Reset(name);
+          cvar.cvarReset(name);
         }
       }
     },
@@ -339,8 +339,8 @@ Deno.test("a mod's default.cfg wins, at first run and on reset to defaults", asy
 Deno.test("a saved cvar belongs to its game directory and the ones above", () => {
   // quoth is searched first, hipnotic below it; elsewhere isn't mounted
   const register = (name) => {
-    const variable = new cvar.cvar_t(name, "1", true);
-    cvar.Cvar_RegisterVariable(variable);
+    const variable = new cvar.Cvar(name, "1", true);
+    cvar.cvarRegisterVariable(variable);
     return variable;
   };
   startup({
@@ -356,7 +356,7 @@ Deno.test("a saved cvar belongs to its game directory and the ones above", () =>
     assertJson(register("test_dir_below").string, "3", "the one below");
     assertJson(register("test_dir_own").string, "4", "its own");
 
-    cvar.Cvar_Set("test_dir_id1", "6");
+    cvar.cvarSet("test_dir_id1", "6");
     assertJson(
       localStorage.getItem("quake_cvar_quoth/test_dir_id1"),
       "6",

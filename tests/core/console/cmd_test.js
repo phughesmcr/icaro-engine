@@ -1,4 +1,4 @@
-// cmd.ts: the command buffer (Cbuf_InsertText, Cbuf_Execute and its size).
+// cmd.ts: the command buffer (cbufInsertText, cbufExecute and its size).
 import { assertEqual } from "../../support/assert.js";
 
 // Load the renderer's module cycle in its safe order.
@@ -25,9 +25,9 @@ const consolejs = await import("../../../src/core/console/console.ts");
 const cbuf = await import("../../../src/core/console/cbuf.ts");
 const cmdArgs = await import("../../../src/core/console/cmd_args.ts");
 const cvar = await import("../../../src/core/console/cvar.ts");
-const { cmd_state } = await import("../../../src/core/console/cmd_state.ts");
-const { cvar_state } = await import("../../../src/core/console/cvar_state.ts");
-const { con_state } = await import("../../../src/core/console/con_state.ts");
+const { cmdState } = await import("../../../src/core/console/cmd_state.ts");
+const { cvarState } = await import("../../../src/core/console/cvar_state.ts");
+const { conState } = await import("../../../src/core/console/con_state.ts");
 const { ConsoleSystem, defaultConsole } = await import(
   "../../../src/core/console/console_system.ts"
 );
@@ -51,32 +51,32 @@ function output(fn) {
 
 zone.Memory_Init();
 
-cmd.Cbuf_Init();
+cmd.cbufInit();
 
-cmd.Cmd_Init();
+cmd.cmdInit();
 
 host_cmd.Host_InitCommands(quakeGame);
 
 // a command that records its arguments
 const ran = [];
 
-cmd.Cmd_AddCommand(
+cmd.cmdAddCommand(
   "zz_record",
-  () => ran.push(cmd.Cmd_Args() === null ? "" : cmd.Cmd_Args()),
+  () => ran.push(cmd.cmdArgs() === null ? "" : cmd.cmdArgs()),
 );
 
 function execute(text) {
   ran.length = 0;
-  cmd.Cbuf_AddText(text);
-  cmd.Cbuf_Execute();
+  cmd.cbufAddText(text);
+  cmd.cbufExecute();
   return ran.slice();
 }
 
 Deno.test("Cbuf_InsertText adds a newline, so a file without one ends its last command (QuakeSpasm)", () => {
   ran.length = 0;
-  cmd.Cbuf_AddText("zz_record b\n");
-  cmd.Cbuf_InsertText("zz_record a");
-  cmd.Cbuf_Execute();
+  cmd.cbufAddText("zz_record b\n");
+  cmd.cbufInsertText("zz_record a");
+  cmd.cbufExecute();
   assertEqual(ran.join("|"), "a|b", "two commands");
 });
 
@@ -113,31 +113,31 @@ Deno.test("the command buffer holds 1<<18 bytes (QuakeSpasm/Ironwail)", () => {
 
 Deno.test("Cmd_FindCommand picks the newest registration ignoring case, and Cmd_RemoveCommand restores the older twin", () => {
   const hits = [];
-  cmd.Cmd_AddCommand("zz_CaseCmd", () => hits.push("older"));
-  cmd.Cmd_AddCommand("zz_casecmd", () => hits.push("newer"));
+  cmd.cmdAddCommand("zz_CaseCmd", () => hits.push("older"));
+  cmd.cmdAddCommand("zz_casecmd", () => hits.push("newer"));
   try {
     assertEqual(
-      cmd.Cmd_FindCommand("ZZ_CASECMD")?.name,
+      cmd.cmdFindCommand("ZZ_CASECMD")?.name,
       "zz_casecmd",
       "newest wins",
     );
-    cmd.Cmd_ExecuteString("ZZ_CASECMD", cmd.src_command);
+    cmd.cmdExecuteString("ZZ_CASECMD", cmd.srcCommand);
     assertEqual(hits.join(","), "newer", "runs newest");
 
-    cmd.Cmd_RemoveCommand("zz_casecmd");
+    cmd.cmdRemoveCommand("zz_casecmd");
     assertEqual(
-      cmd.Cmd_FindCommand("ZZ_CASECMD")?.name,
+      cmd.cmdFindCommand("ZZ_CASECMD")?.name,
       "zz_CaseCmd",
       "older twin restored",
     );
-    cmd.Cmd_ExecuteString("zz_casecmd", cmd.src_command);
+    cmd.cmdExecuteString("zz_casecmd", cmd.srcCommand);
     assertEqual(hits.join(","), "newer,older", "runs restored twin");
 
-    cmd.Cmd_RemoveCommand("zz_CaseCmd");
-    assertEqual(cmd.Cmd_FindCommand("zz_casecmd"), null, "removed completely");
+    cmd.cmdRemoveCommand("zz_CaseCmd");
+    assertEqual(cmd.cmdFindCommand("zz_casecmd"), null, "removed completely");
   } finally {
-    cmd.Cmd_RemoveCommand("zz_casecmd");
-    cmd.Cmd_RemoveCommand("zz_CaseCmd");
+    cmd.cmdRemoveCommand("zz_casecmd");
+    cmd.cmdRemoveCommand("zz_CaseCmd");
   }
 });
 
@@ -419,16 +419,16 @@ Deno.test("CommandBuffer wait pauses mid-chunk and insertText runs ahead of rema
 });
 
 Deno.test("defaultConsole preserves exact cmd_state, cvar_state, and con_state identity", () => {
-  assertEqual(defaultConsole.cmdState, cmd_state, "cmd_state identity");
-  assertEqual(defaultConsole.cvarState, cvar_state, "cvar_state identity");
-  assertEqual(defaultConsole.conState, con_state, "con_state identity");
+  assertEqual(defaultConsole.cmdState, cmdState, "cmd_state identity");
+  assertEqual(defaultConsole.cvarState, cvarState, "cvar_state identity");
+  assertEqual(defaultConsole.conState, conState, "con_state identity");
 });
 
 Deno.test("isolated ConsoleSystem instances do not interfere with each other or defaultConsole", () => {
-  const globalCmdCount = cmd_state.cmd_functions.size;
-  const globalAliasCount = cmd_state.cmd_alias.size;
-  const globalCvarCount = cvar_state.cvar_vars.size;
-  const globalConInit = con_state.con_initialized;
+  const globalCmdCount = cmdState.cmdFunctions.size;
+  const globalAliasCount = cmdState.cmdAlias.size;
+  const globalCvarCount = cvarState.cvarVars.size;
+  const globalConInit = conState.conInitialized;
   printed.length = 0;
 
   const a = new ConsoleSystem();
@@ -441,7 +441,7 @@ Deno.test("isolated ConsoleSystem instances do not interfere with each other or 
   a.cmds.addCommand("iso_cmd", () => {
     seenOnA.push(a.cmds.line.argv(1));
   });
-  const isoVar = new cvar.cvar_t("iso_var", "10");
+  const isoVar = new cvar.Cvar("iso_var", "10");
   a.cvars.registerVariable(isoVar);
   a.cmds.executeString('alias iso_alias "echo from_alias"');
 
@@ -501,31 +501,31 @@ Deno.test("isolated ConsoleSystem instances do not interfere with each other or 
   );
 
   // Sibling instance b remains completely untouched
-  assertEqual(b.cmdState.cmd_functions.size, 0, "b has no commands");
-  assertEqual(b.cmdState.cmd_alias.size, 0, "b has no aliases");
-  assertEqual(b.cvarState.cvar_vars.size, 0, "b has no cvars");
-  assertEqual(b.conState.con_initialized, false, "b console uninitialized");
+  assertEqual(b.cmdState.cmdFunctions.size, 0, "b has no commands");
+  assertEqual(b.cmdState.cmdAlias.size, 0, "b has no aliases");
+  assertEqual(b.cvarState.cvarVars.size, 0, "b has no cvars");
+  assertEqual(b.conState.conInitialized, false, "b console uninitialized");
   assertEqual(b.con.buffer.dumpText(b.con.state), "", "b console empty");
   b.con.tab.buildList("iso_");
   assertEqual(b.con.tab.tablist.length, 0, "b tab list empty");
 
   // Global defaultConsole and state objects remain completely untouched
-  assertEqual(cmd_state.cmd_functions.size, globalCmdCount, "global cmds");
-  assertEqual(cmd_state.cmd_alias.size, globalAliasCount, "global aliases");
-  assertEqual(cvar_state.cvar_vars.size, globalCvarCount, "global cvars");
-  assertEqual(con_state.con_initialized, globalConInit, "global con init");
-  assertEqual(cmd.Cmd_Exists("iso_cmd"), false, "global has no iso_cmd");
-  assertEqual(cmd.Cmd_AliasExists("iso_alias"), false, "global has no alias");
-  assertEqual(cvar.Cvar_FindVar("iso_var"), null, "global has no iso_var");
+  assertEqual(cmdState.cmdFunctions.size, globalCmdCount, "global cmds");
+  assertEqual(cmdState.cmdAlias.size, globalAliasCount, "global aliases");
+  assertEqual(cvarState.cvarVars.size, globalCvarCount, "global cvars");
+  assertEqual(conState.conInitialized, globalConInit, "global con init");
+  assertEqual(cmd.cmdExists("iso_cmd"), false, "global has no iso_cmd");
+  assertEqual(cmd.cmdAliasExists("iso_alias"), false, "global has no alias");
+  assertEqual(cvar.cvarFindVar("iso_var"), null, "global has no iso_var");
   assertEqual(printed.length, 0, "global Con_Printf untouched");
 
   // Resetting a clears a without affecting defaultConsole
   a.reset({ clearState: true });
-  assertEqual(a.cmdState.cmd_functions.size, 0, "a cmds cleared");
-  assertEqual(a.cmdState.cmd_alias.size, 0, "a aliases cleared");
-  assertEqual(a.cvarState.cvar_vars.size, 0, "a cvars cleared");
-  assertEqual(a.conState.con_initialized, false, "a con reset");
-  assertEqual(cmd_state.cmd_functions.size, globalCmdCount, "global kept");
+  assertEqual(a.cmdState.cmdFunctions.size, 0, "a cmds cleared");
+  assertEqual(a.cmdState.cmdAlias.size, 0, "a aliases cleared");
+  assertEqual(a.cvarState.cvarVars.size, 0, "a cvars cleared");
+  assertEqual(a.conState.conInitialized, false, "a con reset");
+  assertEqual(cmdState.cmdFunctions.size, globalCmdCount, "global kept");
 });
 
 Deno.test("CommandBuffer with injected printf routes overflow without leaking to Con_Printf", () => {
@@ -554,8 +554,8 @@ Deno.test("CommandBuffer with injected printf routes overflow without leaking to
 Deno.test("CommandSystem re-entrant cbufExecute preserves scratch buffer and execution contexts", () => {
   const sys = new ConsoleSystem();
   sys.cmds.init();
-  const localVar = new cvar.cvar_t("reent_local", "0");
-  const srvVar = new cvar.cvar_t("reent_srv", "0", false, false, SERVER_OK);
+  const localVar = new cvar.Cvar("reent_local", "0");
+  const srvVar = new cvar.Cvar("reent_srv", "0", false, false, SERVER_OK);
   sys.cvars.registerVariable(localVar);
   sys.cvars.registerVariable(srvVar);
 

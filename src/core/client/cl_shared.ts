@@ -6,19 +6,19 @@
 // import cycle. cl_main.ts and cl_input.ts re-export them under their own
 // names; the cl_main.c functions those modules call are cl_state's.
 
-import { cvar_t } from "../console/cvar.ts";
+import { Cvar } from "../console/cvar.ts";
 import { URL_SAFE } from "../../platform/trust.ts";
 
 /** cl_main.c cl_shownet: 0, 1 or 2 */
-export const cl_shownet = new cvar_t("cl_shownet", "0");
+export const cl_shownet = new Cvar("cl_shownet", "0");
 /** Ironwail cl_main.c freelook: the mouse looks without +mlook */
-export const freelook = new cvar_t("freelook", "1", true);
+export const freelook = new Cvar("freelook", "1", true);
 /** cl_main.c lookspring */
-export const lookspring = new cvar_t("lookspring", "0", true, false, URL_SAFE);
+export const lookspring = new Cvar("lookspring", "0", true, false, URL_SAFE);
 /** cl_main.c lookstrafe */
-export const lookstrafe = new cvar_t("lookstrafe", "0", true, false, URL_SAFE);
+export const lookstrafe = new Cvar("lookstrafe", "0", true, false, URL_SAFE);
 /** cl_input.c cl_forwardspeed */
-export const cl_forwardspeed = new cvar_t(
+export const cl_forwardspeed = new Cvar(
   "cl_forwardspeed",
   "200",
   true,

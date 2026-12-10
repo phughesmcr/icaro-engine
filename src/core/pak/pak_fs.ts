@@ -93,7 +93,7 @@ export interface PakModDir {
 
 /** Dependencies and configuration hooks injected into `PakFileSystem`. */
 export interface PakFileSystemOptions {
-  /** Console printf sink (`Con_Printf`). Defaults to silent no-op. */
+  /** Console printf sink (`conPrintf`). Defaults to silent no-op. */
   conPrintf?: PakPrintFn;
   /** System stdout/log printf sink (`Sys_Printf`). Defaults to silent no-op. */
   sysPrintf?: PakPrintFn;

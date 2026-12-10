@@ -8,7 +8,7 @@
 import { Sys_Printf } from "../sys.ts";
 import type { CvarDesc } from "../vid_state.ts";
 import type { usercmd_t } from "../../core/client/client.ts";
-import type { cvar_t } from "../../core/console/cvar.ts";
+import type { Cvar } from "../../core/console/cvar.ts";
 import type { model_t } from "../../core/model/mod_types.ts";
 import { Port_Register } from "./port_register.ts";
 
@@ -66,7 +66,7 @@ export interface InputPort {
   cmdAddCommand: (name: string, fn: () => void) => void;
   cmdArgc: () => number;
   cmdArgv: (i: number) => string;
-  cvarFindVar: (name: string) => cvar_t | null;
+  cvarFindVar: (name: string) => Cvar | null;
   cvarRegisterVariable: (v: CvarDesc) => void;
   cvarSetValue: (name: string, val: number) => void;
   conPrintf: (fmt: string, ...args: unknown[]) => void;

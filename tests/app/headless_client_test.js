@@ -18,13 +18,13 @@ import {
   SIGNONS,
 } from "../../src/core/client/client.ts";
 import { sv, svs } from "../../src/core/server/server.ts";
-import { Cbuf_AddText, Cmd_Exists } from "../../src/core/console/cmd.ts";
+import { cbufAddText, cmdExists } from "../../src/core/console/cmd.ts";
 import { key_game } from "../../src/core/keys/keys.ts";
 import { IT_QUAD, STAT_HEALTH } from "../../src/games/quake/quakedef.ts";
 import { GD_BASE_MAPS } from "../../gamedata/game_data.ts";
 import { TD_WithBasePak } from "../support/test_data.js";
 import { keyState } from "../../src/core/keys/key_state.ts";
-import { Cvar_FindVar } from "../../src/core/console/cvar.ts";
+import { cvarFindVar } from "../../src/core/console/cvar.ts";
 import { r_nolerp_list } from "../../src/core/draw/render.ts";
 import { game_client_state } from "../../src/core/game/game_client.ts";
 import { createQuakeClient } from "../../src/games/quake/cl_game.ts";
@@ -71,10 +71,10 @@ Deno.test("headless: CL_Host_Register installs Quake's GameClient", () => {
   assert(cl_state.CL_SignonReply === CL_SignonReply, "CL_SignonReply");
   // initMenus, initScreen and initHud ran in Host_Init
   for (const name of ["menu_main", "menu_quit", "+showscores"]) {
-    assert(Cmd_Exists(name), name + " not registered");
+    assert(cmdExists(name), name + " not registered");
   }
   for (const name of ["hudstyle", "scr_sbaralpha", "scr_sbarscale"]) {
-    assert(Cvar_FindVar(name) !== null, name + " not registered");
+    assert(cvarFindVar(name) !== null, name + " not registered");
   }
 
   // view.ts's powerup colour shift comes from the game
@@ -160,10 +160,10 @@ Deno.test("headless: frames advance client time, stats and entities", () => {
 Deno.test("headless: console commands move the player", () => {
   const start = playerOrigin();
   try {
-    Cbuf_AddText("+forward\n");
+    cbufAddText("+forward\n");
     stepFrames(72);
   } finally {
-    Cbuf_AddText("-forward\n");
+    cbufAddText("-forward\n");
     stepFrames(2);
   }
 

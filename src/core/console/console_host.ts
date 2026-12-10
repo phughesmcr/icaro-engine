@@ -18,7 +18,7 @@ import {
 import { ca_connected, SIGNONS } from "../host/client_host.ts";
 import { createKeyState, type KeyState } from "../keys/key_state.ts";
 import { createKeyTables, type KeyTables } from "../keys/key_tables.ts";
-import { type con_state_t, createConState } from "./con_state.ts";
+import { type ConState, createConState } from "./con_state.ts";
 import { sprintf } from "./sprintf.ts";
 import { ConsoleBuffer } from "./con_buffer.ts";
 import { TabCompleter } from "./con_tab.ts";
@@ -30,7 +30,7 @@ import {
   conScroll,
   defaultViewportHeightCss,
 } from "./con_draw.ts";
-import { cvar_t, type CvarRegistry } from "./cvar_registry.ts";
+import { Cvar, type CvarRegistry } from "./cvar_registry.ts";
 import type { CommandSystem } from "./cmd_system.ts";
 
 /**
@@ -59,7 +59,7 @@ export interface ConVid {
   height: number;
 }
 
-/** External callbacks and state passed to `Con_SetExternals` or `Con_Init`. */
+/** External callbacks and state passed to `conSetExternals` or `conInit`. */
 export interface ConExternals {
   /** Client connection/signon state (`cls`). */
   cls?: ConClientStatic;
@@ -75,7 +75,7 @@ export interface ConExternals {
   downloadTextFile?: (filename: string, text: string) => void;
   /** Returns engine realtime in seconds for notify timestamps and cursor blink. */
   getRealtime?: () => number;
-  /** `developer` cvar reference gating `Con_DPrintf`. */
+  /** `developer` cvar reference gating `conDPrintf`. */
   developer?: { value: number };
   /** Draws a single 8x8 font glyph at `(x, y)`. */
   Draw_Character?: (x: number, y: number, num: number) => void;
@@ -85,7 +85,7 @@ export interface ConExternals {
   Draw_ConsoleBackground?: (lines: number) => void;
   /** Sets the alpha of the 2D drawing that follows (fading notify lines). */
   Draw_SetAlpha?: (alpha: number) => void;
-  /** Plays a local UI sound (used for `\x01` chat prefix in `Con_Print`). */
+  /** Plays a local UI sound (used for `\x01` chat prefix in `conPrint`). */
   S_LocalSound?: (name: string) => void;
 }
 
@@ -137,8 +137,8 @@ export interface ConGameClient {
 
 /** Construction options for `ConsoleHost`. */
 export interface ConsoleHostOptions {
-  /** Backing console layout/init state (defaults to a fresh isolated `con_state_t`). */
-  state?: con_state_t;
+  /** Backing console layout/init state (defaults to a fresh isolated `ConState`). */
+  state?: ConState;
   /** Key/edit-line state shared with keyboard input and tab completion (defaults to a fresh isolated `KeyState`). */
   keyState?: KeyState;
   /** Console edit-line ring buffer (defaults to fresh isolated `keyLines`). */
@@ -185,8 +185,8 @@ function defaultDownloadTextFile(filename: string, text: string): void {
  * directly to the injected `CommandSystem` and `CvarRegistry`.
  */
 export class ConsoleHost {
-  /** Backing `con_state_t` layout and initialization state. */
-  readonly state: con_state_t;
+  /** Backing `ConState` layout and initialization state. */
+  readonly state: ConState;
   /** Scrollback ring buffer and notify timestamps owned by this host. */
   readonly buffer: ConsoleBuffer;
   /** Tab completer wired directly to this host's `cmds`, `cvars`, and `safePrintf`. */
@@ -196,16 +196,16 @@ export class ConsoleHost {
   /** Mutable runtime flags, agent hook, and touch notify inset. */
   readonly runtime: ConRuntimeState;
   /** `con_notifytime` cvar (seconds to show transparent notify lines). */
-  readonly notifytime: cvar_t;
+  readonly notifytime: Cvar;
   /** Ironwail `console.c`: centred notify lines, and fading them out. */
-  readonly notifycenter = new cvar_t("con_notifycenter", "0", true);
-  readonly notifyfade = new cvar_t("con_notifyfade", "0", true);
-  readonly notifyfadetime = new cvar_t("con_notifyfadetime", "0.5", true);
+  readonly notifycenter = new Cvar("con_notifycenter", "0", true);
+  readonly notifyfade = new Cvar("con_notifyfade", "0", true);
+  readonly notifyfadetime = new Cvar("con_notifyfadetime", "0.5", true);
   /**
    * Ironwail: the most columns of a completion listing. Registered so its
    * configs load; completion here lists one match per line.
    */
-  readonly maxcols = new cvar_t("con_maxcols", "0", true);
+  readonly maxcols = new Cvar("con_maxcols", "0", true);
   /** Key/edit-line state bound to this console host. */
   readonly keyState: KeyState;
   /** Console edit-line ring buffer bound to this console host. */
@@ -231,7 +231,7 @@ export class ConsoleHost {
     this.#getGameClient = options.getGameClient ?? (() => null);
     this.#setSetting = options.setSetting ?? (() => false);
     this.buffer = new ConsoleBuffer();
-    this.notifytime = new cvar_t(
+    this.notifytime = new Cvar(
       "con_notifytime",
       "3",
       false,
@@ -262,9 +262,9 @@ export class ConsoleHost {
     };
     this.tab = new TabCompleter({
       findVar: (name: string) => this.#cvars.findVar(name),
-      cvars: () => this.#cvars.state.cvar_vars.values(),
-      commands: () => this.#cmds.state.cmd_functions.values(),
-      aliases: () => this.#cmds.state.cmd_alias.values(),
+      cvars: () => this.#cvars.state.cvarVars.values(),
+      commands: () => this.#cmds.state.cmdFunctions.values(),
+      aliases: () => this.#cmds.state.cmdAlias.values(),
       listFiles: options.listFiles ?? (() => []),
       safePrintf: (fmt: string, ...args: unknown[]) =>
         this.safePrintf(fmt, ...args),
@@ -390,7 +390,7 @@ export class ConsoleHost {
     }
     this.buffer.clear();
 
-    this.state.con_linewidth = -1;
+    this.state.conLineWidth = -1;
     this.checkResize();
 
     // WinQuake console.c prints before con_initialized = true so the
@@ -409,7 +409,7 @@ export class ConsoleHost {
     this.#cmds.addCommand("messagemode2", () => this.messageMode2());
     this.#cmds.addCommand("clear", () => this.clear());
     this.#cmds.addCommand("condump", () => this.dump());
-    this.state.con_initialized = true;
+    this.state.conInitialized = true;
   }
 
   /** Web-only: registers or clears the agent callback notified on every `print` call. */
@@ -430,7 +430,7 @@ export class ConsoleHost {
 
   /**
    * Formats and prints a message to the console (WinQuake `console.c`).
-   * Requires `init()` to have run first (`con_initialized` gate) before output
+   * Requires `init()` to have run first (`conInitialized` gate) before output
    * writes to the scrollback buffer. Triggers an immediate screen update while
    * signing on unless suppressed by `safePrintf`.
    */
@@ -439,7 +439,7 @@ export class ConsoleHost {
       String(args[0]) :
       sprintf(args[0], ...args.slice(1));
 
-    if (this.state.con_initialized === false) {
+    if (this.state.conInitialized === false) {
       return;
     }
 
@@ -448,7 +448,7 @@ export class ConsoleHost {
 
     // update the screen if the console is displayed
     if (this.ext.cls.signon !== SIGNONS && this.runtime.safePrint === false) {
-      // protect against infinite loop if something in SCR_UpdateScreen calls Con_Printf
+      // protect against infinite loop if something in SCR_UpdateScreen calls conPrintf
       if (this.runtime.inUpdate === false) {
         this.runtime.inUpdate = true;
         try {
@@ -552,12 +552,12 @@ export class ConsoleHost {
     this.runtime.inUpdate = false;
     this.runtime.agentHook = null;
     this.runtime.notifyTopCss = 0;
-    this.state.con_linewidth = 0;
-    this.state.con_forcedup = false;
-    this.state.con_totallines = 0;
-    this.state.con_backscroll = 0;
-    this.state.con_vislines = 0;
-    this.state.con_initialized = false;
-    this.state.con_notifylines = 0;
+    this.state.conLineWidth = 0;
+    this.state.conForcedUp = false;
+    this.state.conTotalLines = 0;
+    this.state.conBackscroll = 0;
+    this.state.conVisLines = 0;
+    this.state.conInitialized = false;
+    this.state.conNotifyLines = 0;
   }
 }

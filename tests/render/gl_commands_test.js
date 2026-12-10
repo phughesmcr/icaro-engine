@@ -71,7 +71,7 @@ Deno.test("S_BlockSound suspends on the first block and resumes on the last unbl
   }
 
   globalThis.window = { AudioContext: FakeAudioContext };
-  cmd.Cmd_Init();
+  cmd.cmdInit();
 
   try {
     snd_dma.S_Init();

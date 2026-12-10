@@ -189,10 +189,10 @@ function seedRandom() {
  * ignores the arguments)
  */
 async function setCvars() {
-  const { Cvar_Set } = await import("../../src/core/console/cvar.ts");
+  const { cvarSet } = await import("../../src/core/console/cvar.ts");
   const args = Deno.args;
   for (let i = 0; i + 2 < args.length; i++) {
-    if (args[i] === "-netplaycvar") Cvar_Set(args[i + 1], args[i + 2]);
+    if (args[i] === "-netplaycvar") cvarSet(args[i + 1], args[i + 2]);
   }
 }
 

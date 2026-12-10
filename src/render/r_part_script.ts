@@ -23,7 +23,7 @@ import {
   GL_CreateScriptParticleMaterial,
 } from "./gl_materials.ts";
 import { Image_FindExternal, Image_LoadExternal } from "../core/draw/image.ts";
-import { Con_DPrintf } from "../core/common/con_print.ts";
+import { conDPrintf } from "../core/common/con_print.ts";
 import { r_origin, vpn, vright, vup } from "../core/draw/render.ts";
 import { srgbToLinear } from "./r_part.ts";
 
@@ -305,7 +305,7 @@ export function R_DrawScriptParticles(scene: THREE.Scene | null): void {
     if (t.atlas) {
       if (atlasGeneration !== PScript_Generation()) {
         atlasGeneration = PScript_Generation();
-        loadAtlas().catch((e) => Con_DPrintf("particlefont: %s\n", String(e)));
+        loadAtlas().catch((e) => conDPrintf("particlefont: %s\n", String(e)));
       }
       // without the atlas yet, or at all, a ball
       if (atlas !== null) kind = t.blend === "invmod" ? INVMOD : ATLAS;

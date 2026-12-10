@@ -111,7 +111,7 @@ one bundle.
 | Page to Worker                         | Worker to page                                   |
 | -------------------------------------- | ------------------------------------------------ |
 | `init`: argv, the mounted paks as `Blob`s in mount order, loose-file bases, the game module name | `ready`, or a start error (falls back to in-thread) |
-| `cmd`: server command text (`map`, `changelevel`, `restart`, `load`, `save`, `kick`, `maxplayers`, `edicts`...) | `print`: console text, `Con_Printf` and `Con_DPrintf`, shown by the page's console |
+| `cmd`: server command text (`map`, `changelevel`, `restart`, `load`, `save`, `kick`, `maxplayers`, `edicts`...) | `print`: console text, `conPrintf` and `conDPrintf`, shown by the page's console |
 | `cvar`: every cvar the page sets       | `cvar`: every cvar the server or QuakeC sets      |
 | `tick`: frame time and `key_dest` is game (single player) | `status`: `sv.active`, `sv.name`, `sv.paused`, `svs.maxclients`, active players, and the id of the request it answers |
 | `spawn`: `map` or `load` text, the map file, a `load`'s save text | `spawned`: whether the map started, after the Worker's next frame |
@@ -151,7 +151,7 @@ one bundle.
   the port's ordering holds until the Worker has spawned). Commands a joiner
   already forwards with `clc_stringcmd` (`god`, `give`, `kill`, `pause`,
   `status`, `say`) need nothing new: the page isn't the server, so
-  `Cmd_ForwardToServer` sends them as it does to a remote server.
+  `cmdForwardToServer` sends them as it does to a remote server.
 
 ## The rest of the coupling, site by site
 
@@ -322,7 +322,7 @@ connections stay on the page (`net_rtclobby.ts`, `net_webrtc.ts`). Two steps:
      local-socket checks, `Host_Init`'s `startupConfigs: false`,
      `Host_WorkerFrame`, the page's `Host_SetWorkerTicker` (called after the
      frame's reads, so the Worker hears what was read before the tick),
-     `Host_SetShutdownNoWait`, and `Cvar_SetChangeListener`.
+     `Host_SetShutdownNoWait`, and `cvarSetChangeListener`.
    - **3b**: `server_worker.ts`, the forwarders, cvar mirror, storage map,
      `tick` pacing, `host_serverworker` (default 0 in this PR), the build
      changes; smoke and browser check with it on.

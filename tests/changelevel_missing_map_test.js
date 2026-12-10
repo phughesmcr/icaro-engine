@@ -10,7 +10,7 @@ import {
 import { contentGame } from "../src/app/client_games.ts";
 import { ca_disconnected, cls } from "../src/core/client/client.ts";
 import { Con_SetPrintFunctions } from "../src/core/common/common.ts";
-import { Cbuf_AddText } from "../src/core/console/cmd.ts";
+import { cbufAddText } from "../src/core/console/cmd.ts";
 import { sv } from "../src/core/server/server.ts";
 import { GD_BASE_MAPS } from "../gamedata/game_data.ts";
 import { TD_WithBasePak } from "./support/test_data.js";
@@ -26,7 +26,7 @@ Deno.test("changelevel: a missing map ends the game with Host_Error", async () =
     () => {},
   );
   try {
-    Cbuf_AddText("changelevel nosuchmap\n");
+    cbufAddText("changelevel nosuchmap\n");
     // The browser build looks for the file first, so the error takes frames
     for (let i = 0; i < 500 && sv.active; i++) {
       headless_frame();

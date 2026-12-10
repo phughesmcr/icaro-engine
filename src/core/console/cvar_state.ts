@@ -1,6 +1,6 @@
 /**
- * Shared cvar registry state (`cvar_state`), exposing the `cvar_vars` global
- * from `cvar.c` / `cvar.h` on one object under its C name. Imports only types
+ * Shared cvar registry state (`cvarState`), exposing the `cvarVars` global
+ * from `cvar.c` / `cvar.h` on one object. Imports only types
  * so `cmd.ts`, `cvar.ts`, and `console.ts` can import it without altering
  * module load order or creating import cycles.
  *
@@ -9,20 +9,23 @@
  * @module
  */
 
-import type { cvar_t } from "./cvar_registry.ts";
+import type { Cvar } from "./cvar_registry.ts";
 
 /** Cvar registry state (WinQuake `cvar.h` / `cvar.c`). */
-export interface cvar_state_t {
-  /** Registered cvars keyed by exact name (insertion order is oldest first). */
-  cvar_vars: Map<string, cvar_t>;
+export interface CvarState {
+  /**
+   * Registered cvars keyed by exact name (insertion order is oldest first).
+   * @see WinQuake/cvar.c cvar_vars
+   */
+  cvarVars: Map<string, Cvar>;
 }
 
-/** Creates a fresh, empty `cvar_state_t` instance for isolated console systems. */
-export function createCvarState(): cvar_state_t {
+/** Creates a fresh, empty `CvarState` instance for isolated console systems. */
+export function createCvarState(): CvarState {
   return {
-    cvar_vars: new Map(),
+    cvarVars: new Map(),
   };
 }
 
 /** The cvar state (WinQuake cvar.h / cvar.c globals). */
-export const cvar_state: cvar_state_t = createCvarState();
+export const cvarState: CvarState = createCvarState();

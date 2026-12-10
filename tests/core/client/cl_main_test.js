@@ -37,7 +37,7 @@ const {
   CL_SetServerSequence,
   CL_SetValidSequence,
 } = await import("../../../src/core/client/cl_pred.ts");
-const { Cvar_FindVar, Cvar_RegisterVariable } = await import(
+const { cvarFindVar, cvarRegisterVariable } = await import(
   "../../../src/core/console/cvar.ts"
 );
 const { PS_NOLERP, PS_BOX } = await import(
@@ -93,13 +93,13 @@ Deno.test("remote client state changes invalidate map-owned models", () => {
 });
 
 Deno.test("client initialization registers all demo commands", () => {
-  cmd.Cbuf_Init();
-  cmd.Cmd_Init();
+  cmd.cbufInit();
+  cmd.cmdInit();
   CL_Init();
 
   for (const command of ["record", "stop", "playdemo", "timedemo"]) {
     assertEqual(
-      cmd.Cmd_Exists(command),
+      cmd.cmdExists(command),
       true,
       `${command} command registration`,
     );
@@ -107,8 +107,8 @@ Deno.test("client initialization registers all demo commands", () => {
 });
 
 Deno.test("entities lists an entity with an unknown model index", () => {
-  cmd.Cbuf_Init();
-  cmd.Cmd_Init();
+  cmd.cbufInit();
+  cmd.cmdInit();
   CL_Init();
   const saved = { num: cl.num_entities, model: cl_entities[0].model };
   try {
@@ -116,7 +116,7 @@ Deno.test("entities lists an entity with an unknown model index", () => {
     // what cl.model_precache[n] gives for an index past its end: printed as
     // EMPTY, not read as a model
     cl_entities[0].model = undefined;
-    cmd.Cmd_ExecuteString("entities", cmd.src_command);
+    cmd.cmdExecuteString("entities", cmd.srcCommand);
   } finally {
     cl.num_entities = saved.num;
     cl_entities[0].model = saved.model;
@@ -172,8 +172,8 @@ Deno.test("CL_LerpPoint lerps a local server only under isolation", () => {
 });
 
 Deno.test("the camera lerps between a local server's ticks under isolation", () => {
-  if (Cvar_FindVar("chase_active") === null) {
-    Cvar_RegisterVariable({ name: "chase_active", string: "0", value: 0 });
+  if (cvarFindVar("chase_active") === null) {
+    cvarRegisterVariable({ name: "chase_active", string: "0", value: 0 });
   }
   const old = {
     maxclients: cl.maxclients,
@@ -394,11 +394,11 @@ Deno.test("CL_LinkPlayers fills in the view entity without drawing it", async ()
   const client = await import("../../../src/core/client/client.ts");
   const { CL_SetPlayerInfo, CL_SetServerState, CL_PredictMove, cl_simorg } =
     await import("../../../src/core/client/cl_pred.ts");
-  const { Cvar_RegisterVariable, Cvar_Set, Cvar_FindVar } = await import(
+  const { cvarRegisterVariable, cvarSet, cvarFindVar } = await import(
     "../../../src/core/console/cvar.ts"
   );
-  if (Cvar_FindVar("chase_active") === null) {
-    Cvar_RegisterVariable({ name: "chase_active", string: "0", value: 0 });
+  if (cvarFindVar("chase_active") === null) {
+    cvarRegisterVariable({ name: "chase_active", string: "0", value: 0 });
   }
   const old = {
     active: sv.active,
@@ -408,7 +408,7 @@ Deno.test("CL_LinkPlayers fills in the view entity without drawing it", async ()
     model: cl.model_precache[1],
     m0: cl.mtime[0],
     demo: cls.demoplayback,
-    chase: Cvar_FindVar("chase_active").string,
+    chase: cvarFindVar("chase_active").string,
   };
   const ent = cl_entities[1];
   const oldEnt = {
@@ -474,10 +474,10 @@ Deno.test("CL_LinkPlayers fills in the view entity without drawing it", async ()
     }
 
     // chase camera: drawn, at the predicted origin
-    Cvar_Set("chase_active", "1");
+    cvarSet("chase_active", "1");
     serverFrame(2, 1);
     CL_RelinkEntities();
-    Cvar_Set("chase_active", "0");
+    cvarSet("chase_active", "0");
     if (cl_state.cl_numvisedicts !== 1 || client.cl_visedicts[0] !== ent) {
       throw new Error("chase: view entity not in cl_visedicts");
     }
@@ -506,7 +506,7 @@ Deno.test("CL_LinkPlayers fills in the view entity without drawing it", async ()
     }
   } finally {
     CL_ResetPrediction();
-    Cvar_Set("chase_active", old.chase);
+    cvarSet("chase_active", old.chase);
     sv.active = old.active;
     cl.maxclients = old.maxclients;
     cl.num_entities = old.num;

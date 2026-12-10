@@ -16,7 +16,7 @@ NET_RegisterBrowserTransports();
 const net = await import("../../../../src/core/net/net.ts");
 const { net_state } = await import("../../../../src/core/net/net_state.ts");
 const { sv, svs } = await import("../../../../src/core/server/server.ts");
-const { cvar_t, Cvar_FindVar, Cvar_RegisterVariable, Cvar_Set } = await import(
+const { Cvar, cvarFindVar, cvarRegisterVariable, cvarSet } = await import(
   "../../../../src/core/console/cvar.ts"
 );
 const {
@@ -69,7 +69,7 @@ const LOBBY_URL = "ws://lobby.test/lobby";
 
 // The exit rules RTCLobby_HostRoom resets; host.ts registers them in a page
 for (const name of ["noexit", "samelevel"]) {
-  if (Cvar_FindVar(name) === null) Cvar_RegisterVariable(new cvar_t(name, "0"));
+  if (cvarFindVar(name) === null) cvarRegisterVariable(new Cvar(name, "0"));
 }
 
 // The lobby, behind a WebSocket stub: each new WebSocket( url ) is the client
@@ -136,8 +136,8 @@ function setup({ maxclients = 2, turnstile = null, iceServers = null } = {}) {
 
   const lobbyServer = makeLobbyServer(turnstile, iceServers);
   RTCLobby_Init(() => LOBBY_URL, () => true); // net_main.ts passes its "listening"
-  Cvar_Set("noexit", "0");
-  Cvar_Set("samelevel", "0");
+  cvarSet("noexit", "0");
+  cvarSet("samelevel", "0");
 
   const teardown = async function () {
     rtc.RTC_Shutdown();
@@ -146,8 +146,8 @@ function setup({ maxclients = 2, turnstile = null, iceServers = null } = {}) {
     // Let the fakes' delivery and close timers run out
     await delay(30);
     delete globalThis.WebSocket;
-    Cvar_Set("noexit", "0");
-    Cvar_Set("samelevel", "0");
+    cvarSet("noexit", "0");
+    cvarSet("samelevel", "0");
 
     svs.spawncount = saved.spawncount;
     sv.active = saved.active;
@@ -582,8 +582,8 @@ Deno.test("RTC lobby: without a WebSocket lobby, joining and hosting fail and th
       "reason shown: " + output,
     );
 
-    Cvar_Set("noexit", "1");
-    Cvar_Set("samelevel", "2");
+    cvarSet("noexit", "1");
+    cvarSet("samelevel", "2");
     let error = null;
     await RTCLobby_HostRoom({ hostName: "Tester" }, svs.spawncount, true).catch(
       (e) => error = e,
@@ -592,8 +592,8 @@ Deno.test("RTC lobby: without a WebSocket lobby, joining and hosting fail and th
       error !== null && error.message.includes("WebSocket lobby"),
       "hosting refused",
     );
-    assertEqual(Cvar_FindVar("noexit").value, 0, "noexit reset");
-    assertEqual(Cvar_FindVar("samelevel").value, 0, "samelevel reset");
+    assertEqual(cvarFindVar("noexit").value, 0, "noexit reset");
+    assertEqual(cvarFindVar("samelevel").value, 0, "samelevel reset");
     assertEqual(lobbyServer.opened, 0, "no lobby socket");
   } finally {
     await teardown();
@@ -603,8 +603,8 @@ Deno.test("RTC lobby: without a WebSocket lobby, joining and hosting fail and th
 Deno.test("RTC lobby: the room's own disconnect doesn't end it, a new room replaces it, and its end resets the rules", async () => {
   const { lobbyServer, teardown } = setup();
   try {
-    Cvar_Set("noexit", "1");
-    Cvar_Set("samelevel", "2");
+    cvarSet("noexit", "1");
+    cvarSet("samelevel", "2");
     const spawnCount = svs.spawncount;
 
     let firstError = null;
@@ -615,7 +615,7 @@ Deno.test("RTC lobby: the room's own disconnect doesn't end it, a new room repla
     RTCLobby_ServerShutdown();
     await delay(20);
     assertEqual(firstError, null, "still waiting for the map");
-    assertEqual(Cvar_FindVar("noexit").value, 1, "rules kept");
+    assertEqual(cvarFindVar("noexit").value, 1, "rules kept");
 
     // Start Game again before the map is up: the first gives way
     const second = RTCLobby_HostRoom({ hostName: "Tester" }, spawnCount, true);
@@ -629,14 +629,14 @@ Deno.test("RTC lobby: the room's own disconnect doesn't end it, a new room repla
     const room = await second;
     assertEqual(lobbyServer.lobby.rooms.size, 1, "one room");
     assertEqual(
-      Cvar_FindVar("noexit").value,
+      cvarFindVar("noexit").value,
       1,
       "rules kept while the room runs",
     );
 
     RTCLobby_ServerShutdown();
-    assertEqual(Cvar_FindVar("noexit").value, 0, "noexit reset");
-    assertEqual(Cvar_FindVar("samelevel").value, 0, "samelevel reset");
+    assertEqual(cvarFindVar("noexit").value, 0, "noexit reset");
+    assertEqual(cvarFindVar("samelevel").value, 0, "samelevel reset");
     await waitFor(
       () => lobbyServer.lobby.hasRoom(room.id) === false,
       1000,
@@ -682,7 +682,7 @@ Deno.test("RTC lobby: a map that never spawns gives up and resets the rules", as
   const { teardown } = setup();
   try {
     RTCLobby_SetTimeouts({ spawnMs: 50 });
-    Cvar_Set("noexit", "1");
+    cvarSet("noexit", "1");
     let error = null;
     await RTCLobby_HostRoom({ hostName: "Tester" }, svs.spawncount, true).catch(
       (e) => error = e,
@@ -691,12 +691,12 @@ Deno.test("RTC lobby: a map that never spawns gives up and resets the rules", as
       error !== null && error.message === "The game did not start",
       "gave up: " + error,
     );
-    assertEqual(Cvar_FindVar("noexit").value, 0, "noexit reset");
+    assertEqual(cvarFindVar("noexit").value, 0, "noexit reset");
 
     // The map spawned but the server never took players (maxplayers 1):
     // the rules still go, since no room end will reset them
     svs.maxclients = 1;
-    Cvar_Set("noexit", "1");
+    cvarSet("noexit", "1");
     error = null;
     const hosting = RTCLobby_HostRoom(
       { hostName: "Tester" },
@@ -710,7 +710,7 @@ Deno.test("RTC lobby: a map that never spawns gives up and resets the rules", as
       "gave up again: " + error,
     );
     assertEqual(
-      Cvar_FindVar("noexit").value,
+      cvarFindVar("noexit").value,
       0,
       "noexit reset with the server up",
     );
@@ -724,7 +724,7 @@ Deno.test("RTC lobby: another game replacing the room before it is listed resets
   const { lobbyServer, teardown } = setup();
   try {
     // The room's game ended before its map spawned, and another map started
-    Cvar_Set("noexit", "1");
+    cvarSet("noexit", "1");
     let error = null;
     let hosting = RTCLobby_HostRoom(
       { map: "e1m2", hostName: "Tester" },
@@ -738,11 +738,11 @@ Deno.test("RTC lobby: another game replacing the room before it is listed resets
         error.message === "Another game started before the room was listed",
       "gave up: " + error,
     );
-    assertEqual(Cvar_FindVar("noexit").value, 0, "noexit reset");
+    assertEqual(cvarFindVar("noexit").value, 0, "noexit reset");
     assertEqual(lobbyServer.opened, 0, "never registered");
 
     // The same map, but spawned twice: the room's game, then another
-    Cvar_Set("noexit", "1");
+    cvarSet("noexit", "1");
     error = null;
     hosting = RTCLobby_HostRoom(
       { map: "e1m2", hostName: "Tester" },
@@ -757,7 +757,7 @@ Deno.test("RTC lobby: another game replacing the room before it is listed resets
         error.message === "Another game started before the room was listed",
       "gave up again: " + error,
     );
-    assertEqual(Cvar_FindVar("noexit").value, 0, "noexit reset again");
+    assertEqual(cvarFindVar("noexit").value, 0, "noexit reset again");
     assertEqual(lobbyServer.opened, 0, "still never registered");
 
     // A newer Start Game cancels the older one without calling it a failure
@@ -789,8 +789,8 @@ Deno.test("RTC lobby: a registration the lobby never answers leaves the shutdown
   try {
     RTCLobby_SetTimeouts({ requestMs: 50 });
     lobbyServer.delays.push(500);
-    Cvar_Set("noexit", "1");
-    Cvar_Set("samelevel", "1");
+    cvarSet("noexit", "1");
+    cvarSet("samelevel", "1");
     let error = null;
     const hosting = RTCLobby_HostRoom(
       { map: "e1m2", hostName: "Tester" },
@@ -801,15 +801,15 @@ Deno.test("RTC lobby: a registration the lobby never answers leaves the shutdown
     await hosting;
     assert(error !== null, "registration failed");
     assertEqual(
-      Cvar_FindVar("noexit").value,
+      cvarFindVar("noexit").value,
       1,
       "the game still runs with its rules",
     );
 
     // Host_ShutdownServer ends the unlisted game
     RTCLobby_ServerShutdown();
-    assertEqual(Cvar_FindVar("noexit").value, 0, "noexit reset");
-    assertEqual(Cvar_FindVar("samelevel").value, 0, "samelevel reset");
+    assertEqual(cvarFindVar("noexit").value, 0, "noexit reset");
+    assertEqual(cvarFindVar("samelevel").value, 0, "samelevel reset");
   } finally {
     RTCLobby_SetTimeouts({ requestMs: 1000 });
     await teardown();
@@ -915,8 +915,8 @@ Deno.test("RTC lobby: the server stopping while the widget is up cancels the hos
     RTCLobby_SetTurnstileTokenSource(() =>
       new Promise((resolve) => answer = resolve)
     );
-    Cvar_Set("noexit", "1");
-    Cvar_Set("samelevel", "1");
+    cvarSet("noexit", "1");
+    cvarSet("samelevel", "1");
     let error = null;
     const hosting = RTCLobby_HostRoom(
       { map: "e1m2", hostName: "Tester" },
@@ -927,8 +927,8 @@ Deno.test("RTC lobby: the server stopping while the widget is up cancels the hos
     await waitFor(() => answer !== null, 1000, "the widget");
 
     RTCLobby_ServerShutdown();
-    assertEqual(Cvar_FindVar("noexit").value, 0, "noexit reset");
-    assertEqual(Cvar_FindVar("samelevel").value, 0, "samelevel reset");
+    assertEqual(cvarFindVar("noexit").value, 0, "noexit reset");
+    assertEqual(cvarFindVar("samelevel").value, 0, "samelevel reset");
     answer("good");
     await hosting;
     assert(

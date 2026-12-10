@@ -103,12 +103,12 @@ const keyEvent = (key: number, down: boolean): void =>
   input_port.keyEvent(key, down);
 const keyClearStates = () => input_port.keyClearStates();
 const keyModalActive = () => input_port.keyModalActive();
-const Cvar_RegisterVariable = (v: CvarDesc): void =>
+const cvarRegisterVariable = (v: CvarDesc): void =>
   input_port.cvarRegisterVariable(v);
-const Cbuf_AddText = (t: string): void => input_port.cbufAddText(t);
-const Cmd_AddCommand = (n: string, fn: () => void): void =>
+const cbufAddText = (t: string): void => input_port.cbufAddText(t);
+const cmdAddCommand = (n: string, fn: () => void): void =>
   input_port.cmdAddCommand(n, fn);
-const Con_Printf = (...args: Parameters<typeof input_port.conPrintf>): void =>
+const conPrintf = (...args: Parameters<typeof input_port.conPrintf>): void =>
   input_port.conPrintf(...args);
 const CL_ClampPitch = () => input_port.clClampPitch();
 const V_StopPitchDrift = () => input_port.vStopPitchDrift();
@@ -486,7 +486,7 @@ function requestRawPointerLock(): void {
 
     if (error != null && error.name === "NotSupportedError") {
       rawMouseUnsupported = true;
-      Con_Printf(
+      conPrintf(
         "in_rawmouse: raw mouse input not supported, using normal pointer lock\n",
       );
       if (in_initialized && targetElement === element) requestPointerLock();
@@ -570,7 +570,7 @@ function IN_ArmBackGuard(event: Event & { key?: string } | null): void {
     history.pushState(BACK_GUARD_STATE, "");
     history.pushState(null, "");
   } catch (e) {
-    Con_Printf(
+    conPrintf(
       "Back button guard unavailable: " +
         (e instanceof Error ? e.message : String(e)) + "\n",
     );
@@ -1857,26 +1857,26 @@ export function IN_Init(element?: HTMLElement | null): void {
   };
 
   // Register cvars
-  Cvar_RegisterVariable(m_filter);
-  Cvar_RegisterVariable(gp_look_yaw);
-  Cvar_RegisterVariable(gp_look_pitch);
-  Cvar_RegisterVariable(joy_deadzone_look);
-  Cvar_RegisterVariable(joy_deadzone_move);
-  Cvar_RegisterVariable(joy_outer_threshold_look);
-  Cvar_RegisterVariable(joy_outer_threshold_move);
-  Cvar_RegisterVariable(joy_exponent);
-  Cvar_RegisterVariable(joy_exponent_move);
-  Cvar_RegisterVariable(joy_rumble);
-  Cvar_RegisterVariable(joy_enable);
-  Cvar_RegisterVariable(xr_snapturn);
-  Cvar_RegisterVariable(xr_turnspeed);
+  cvarRegisterVariable(m_filter);
+  cvarRegisterVariable(gp_look_yaw);
+  cvarRegisterVariable(gp_look_pitch);
+  cvarRegisterVariable(joy_deadzone_look);
+  cvarRegisterVariable(joy_deadzone_move);
+  cvarRegisterVariable(joy_outer_threshold_look);
+  cvarRegisterVariable(joy_outer_threshold_move);
+  cvarRegisterVariable(joy_exponent);
+  cvarRegisterVariable(joy_exponent_move);
+  cvarRegisterVariable(joy_rumble);
+  cvarRegisterVariable(joy_enable);
+  cvarRegisterVariable(xr_snapturn);
+  cvarRegisterVariable(xr_turnspeed);
   Touch_RegisterCvars();
-  Cvar_RegisterVariable(in_rawmouse);
+  cvarRegisterVariable(in_rawmouse);
 
   // Register commands
-  Cmd_AddCommand("force_centerview", IN_ForceCenterView);
-  Cmd_AddCommand("+altmodifier", IN_JoyAltModifierDown);
-  Cmd_AddCommand("-altmodifier", IN_JoyAltModifierUp);
+  cmdAddCommand("force_centerview", IN_ForceCenterView);
+  cmdAddCommand("+altmodifier", IN_JoyAltModifierDown);
+  cmdAddCommand("-altmodifier", IN_JoyAltModifierUp);
   TE_Init(); // touch_editlayout, touch_layout (web-only)
 
   // Set up event listeners
@@ -1939,7 +1939,7 @@ export function IN_Init(element?: HTMLElement | null): void {
   if (touchCapable || touchMode) {
     IN_InitTouch();
     if (touchMode) {
-      Con_Printf("Mobile device detected - touch controls available\n");
+      conPrintf("Mobile device detected - touch controls available\n");
     }
   }
 
@@ -1952,7 +1952,7 @@ export function IN_Init(element?: HTMLElement | null): void {
     IN_SoundActivate(false);
   }
 
-  Con_Printf("Browser input initialized\n");
+  conPrintf("Browser input initialized\n");
 }
 
 export function IN_Shutdown(): void {
@@ -2093,15 +2093,15 @@ export function IN_XR_Buttons(): void {
   IN_XR_KeyEdge("y", xrInput.buttonY, K_ESCAPE);
 
   // Weapon switch: impulse 10 / 12 (cycle next / previous)
-  if (inGame && xrInput.buttonB && !_xrWeaponNext) Cbuf_AddText("impulse 10\n");
+  if (inGame && xrInput.buttonB && !_xrWeaponNext) cbufAddText("impulse 10\n");
   _xrWeaponNext = xrInput.buttonB;
-  if (inGame && xrInput.buttonX && !_xrWeaponPrev) Cbuf_AddText("impulse 12\n");
+  if (inGame && xrInput.buttonX && !_xrWeaponPrev) cbufAddText("impulse 12\n");
   _xrWeaponPrev = xrInput.buttonX;
 
   // +use on either grip
   const useDown = inGame && (xrInput.leftSqueeze || xrInput.rightSqueeze);
   if (useDown !== _xrUseHeld) {
-    Cbuf_AddText(useDown ? "+use\n" : "-use\n");
+    cbufAddText(useDown ? "+use\n" : "-use\n");
     _xrUseHeld = useDown;
   }
 
@@ -2134,7 +2134,7 @@ function IN_XR_ReleaseAll(sendKeyUps: boolean = true): void {
   }
 
   if (_xrUseHeld) {
-    Cbuf_AddText("-use\n");
+    cbufAddText("-use\n");
     _xrUseHeld = false;
   }
 

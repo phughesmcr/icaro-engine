@@ -10,12 +10,12 @@
 
 import { SERVER_OK, URL_SAFE } from "../../platform/trust.ts";
 import {
-  Con_CheckResize,
-  Con_ClearNotify,
-  Con_DrawConsole,
-  Con_DrawNotify,
-  Con_Printf,
-  Con_SetExternals,
+  conCheckResize,
+  conClearNotify,
+  conDrawConsole,
+  conDrawNotify,
+  conPrintf,
+  conSetExternals,
 } from "../console/console.ts";
 import { GAME_DEATHMATCH } from "../common/protocol_defs.ts";
 import { COM_WordWrap } from "../common/wordwrap.ts";
@@ -50,13 +50,13 @@ import {
   scr_conalpha,
 } from "./gl_draw.ts";
 import {
-  Cvar_RegisterVariable,
-  Cvar_Set,
-  Cvar_SetValue,
-  cvar_t,
-  Cvar_VariableValue,
+  Cvar,
+  cvarRegisterVariable,
+  cvarSet,
+  cvarSetValue,
+  cvarVariableValue,
 } from "../console/cvar.ts";
-import { Cmd_AddCommand } from "../console/cmd.ts";
+import { cmdAddCommand } from "../console/cmd.ts";
 import {
   key_console,
   key_game,
@@ -88,7 +88,7 @@ import { cl_frame } from "../client/cl_frame.ts";
 import { cl_state } from "../client/cl_state.ts";
 import { scr_state, scr_viewsize } from "./scr_state.ts";
 import { host_timing } from "../host/host_state.ts";
-import { con_state } from "../console/con_state.ts";
+import { conState } from "../console/con_state.ts";
 import { keyState } from "../keys/key_state.ts";
 import { INPUT_RegisterPort } from "../../platform/ports/input_port.ts";
 
@@ -327,10 +327,10 @@ export function SCR_GetCenterString(): { text: string; lines: number } {
 let con_lastcenterstring = ""; //johnfitz
 
 // Con_Quakebar -- johnfitz -- returns a bar of the desired length, but never
-// wider than the console. Includes a newline, unless len >= con_linewidth.
+// wider than the console. Includes a newline, unless len >= conLineWidth.
 export function Con_Quakebar(len: number): string {
   len = Math.min(len, 40);
-  len = Math.min(len, con_state.con_linewidth);
+  len = Math.min(len, conState.conLineWidth);
 
   let bar = "\x1d";
   for (let i = 1; i < len - 1; i++) {
@@ -338,7 +338,7 @@ export function Con_Quakebar(len: number): string {
   }
   bar += "\x1f";
 
-  if (len < con_state.con_linewidth) {
+  if (len < conState.conLineWidth) {
     bar += "\n";
   }
 
@@ -347,7 +347,7 @@ export function Con_Quakebar(len: number): string {
 
 // Con_CenterPrintf -- pad each line with spaces to make it appear centered
 function Con_CenterPrintf(linewidth: number, msg: string) {
-  linewidth = Math.min(linewidth, con_state.con_linewidth);
+  linewidth = Math.min(linewidth, conState.conLineWidth);
   for (let src = 0; src < msg.length;) {
     let end = msg.indexOf("\n", src);
     if (end === -1) end = msg.length;
@@ -355,9 +355,9 @@ function Con_CenterPrintf(linewidth: number, msg: string) {
     src = end < msg.length ? end + 1 : end;
 
     if (line.length < linewidth) {
-      Con_Printf("%s%s\n", " ".repeat((linewidth - line.length) >> 1), line);
+      conPrintf("%s%s\n", " ".repeat((linewidth - line.length) >> 1), line);
     } else {
-      Con_Printf("%s\n", line);
+      conPrintf("%s\n", line);
     }
   }
 }
@@ -376,10 +376,10 @@ export function Con_LogCenterPrint(str: string): void {
 
   if (con_logcenterprint.value !== 0) {
     const trailing_newline = str.length > 0 && str[str.length - 1] === "\n";
-    Con_Printf("%s", Con_Quakebar(40));
+    conPrintf("%s", Con_Quakebar(40));
     Con_CenterPrintf(40, trailing_newline ? str : str + "\n");
-    Con_Printf("%s", Con_Quakebar(40));
-    Con_ClearNotify();
+    conPrintf("%s", Con_Quakebar(40));
+    conClearNotify();
   }
 }
 
@@ -556,24 +556,24 @@ export function SCR_CalcRefdef(): void {
 
   // bound viewsize
   if (scr_viewsize.value < 30) {
-    Cvar_Set("viewsize", "30");
+    cvarSet("viewsize", "30");
   }
   if (scr_viewsize.value > 120) {
-    Cvar_Set("viewsize", "120");
+    cvarSet("viewsize", "120");
   }
 
   // bound field of view
   if (scr_fov.value < 10) {
-    Cvar_Set("fov", "10");
+    cvarSet("fov", "10");
   }
   if (scr_fov.value > 170) {
-    Cvar_Set("fov", "170");
+    cvarSet("fov", "170");
   }
   if (scr_zoomfov.value < 10) {
-    Cvar_Set("zoom_fov", "10");
+    cvarSet("zoom_fov", "10");
   }
   if (scr_zoomfov.value > 170) {
-    Cvar_Set("zoom_fov", "170");
+    cvarSet("zoom_fov", "170");
   }
 
   // intermission is always full screen
@@ -645,13 +645,13 @@ export function SCR_CalcRefdef(): void {
 
 /** Keybinding command */
 function SCR_SizeUp_f() {
-  Cvar_SetValue("viewsize", scr_viewsize.value + 10);
+  cvarSetValue("viewsize", scr_viewsize.value + 10);
   _vid.recalc_refdef = true;
 }
 
 /** Keybinding command */
 function SCR_SizeDown_f() {
-  Cvar_SetValue("viewsize", scr_viewsize.value - 10);
+  cvarSetValue("viewsize", scr_viewsize.value - 10);
   _vid.recalc_refdef = true;
 }
 
@@ -661,47 +661,47 @@ export function SCR_Init(): void {
     Draw_GetVirtualHeight,
     Draw_SetCanvasScale,
   });
-  Con_SetExternals({ Draw_GetVirtualWidth, Draw_GetVirtualHeight });
+  conSetExternals({ Draw_GetVirtualWidth, Draw_GetVirtualHeight });
 
   GL_ContextLoss_Init(vid_state.renderer); // web-only: context loss and restore
 
-  Cvar_RegisterVariable(scr_fov);
-  Cvar_RegisterVariable(scr_zoomfov);
-  Cvar_RegisterVariable(scr_zoomspeed);
-  Cvar_RegisterVariable(scr_viewsize);
-  Cvar_RegisterVariable(scr_conspeed);
-  Cvar_RegisterVariable(scr_showram);
-  Cvar_RegisterVariable(scr_showturtle);
-  Cvar_RegisterVariable(con_logcenterprint); //johnfitz
-  Cvar_RegisterVariable(scr_showpause);
-  Cvar_RegisterVariable(scr_centertime);
-  Cvar_RegisterVariable(scr_printspeed);
-  Cvar_RegisterVariable(gl_triplebuffer);
-  Cvar_RegisterVariable(scr_showfps);
-  Cvar_RegisterVariable(scr_clock);
-  Cvar_RegisterVariable(r_netgraph);
+  cvarRegisterVariable(scr_fov);
+  cvarRegisterVariable(scr_zoomfov);
+  cvarRegisterVariable(scr_zoomspeed);
+  cvarRegisterVariable(scr_viewsize);
+  cvarRegisterVariable(scr_conspeed);
+  cvarRegisterVariable(scr_showram);
+  cvarRegisterVariable(scr_showturtle);
+  cvarRegisterVariable(con_logcenterprint); //johnfitz
+  cvarRegisterVariable(scr_showpause);
+  cvarRegisterVariable(scr_centertime);
+  cvarRegisterVariable(scr_printspeed);
+  cvarRegisterVariable(gl_triplebuffer);
+  cvarRegisterVariable(scr_showfps);
+  cvarRegisterVariable(scr_clock);
+  cvarRegisterVariable(r_netgraph);
   // The game's HUD cvars (Quake: scr_sbaralpha, scr_sbarscale, hudstyle)
   const client = game_client_state.client;
   if (client !== null) client.initScreen();
-  Cvar_RegisterVariable(scr_conscale);
-  Cvar_RegisterVariable(scr_crosshairscale);
-  Cvar_RegisterVariable(scr_conalpha); // Ironwail registers it in Draw_Init
-  Cvar_RegisterVariable(scr_usekfont); // 2021 re-release
-  Cvar_RegisterVariable(r_waterwarp);
-  Cvar_RegisterVariable(cl_gun_fovscale); // Ironwail: SCR_Init
-  Cvar_RegisterVariable(cl_gun_x);
-  Cvar_RegisterVariable(cl_gun_y);
-  Cvar_RegisterVariable(cl_gun_z);
+  cvarRegisterVariable(scr_conscale);
+  cvarRegisterVariable(scr_crosshairscale);
+  cvarRegisterVariable(scr_conalpha); // Ironwail registers it in Draw_Init
+  cvarRegisterVariable(scr_usekfont); // 2021 re-release
+  cvarRegisterVariable(r_waterwarp);
+  cvarRegisterVariable(cl_gun_fovscale); // Ironwail: SCR_Init
+  cvarRegisterVariable(cl_gun_x);
+  cvarRegisterVariable(cl_gun_y);
+  cvarRegisterVariable(cl_gun_z);
 
   // register our commands
-  Cmd_AddCommand("screenshot", SCR_ScreenShot_f);
+  cmdAddCommand("screenshot", SCR_ScreenShot_f);
   // SERVER_OK: progs_dump cutscene.qc
-  Cmd_AddCommand("sizeup", SCR_SizeUp_f, SERVER_OK);
-  Cmd_AddCommand("sizedown", SCR_SizeDown_f, SERVER_OK);
+  cmdAddCommand("sizeup", SCR_SizeUp_f, SERVER_OK);
+  cmdAddCommand("sizedown", SCR_SizeDown_f, SERVER_OK);
   // Ironwail. Not SERVER_OK: a remote server's stufftext can't zoom the view
-  Cmd_AddCommand("togglezoom", SCR_ToggleZoom_f);
-  Cmd_AddCommand("+zoom", SCR_ZoomDown_f);
-  Cmd_AddCommand("-zoom", SCR_ZoomUp_f);
+  cmdAddCommand("togglezoom", SCR_ToggleZoom_f);
+  cmdAddCommand("+zoom", SCR_ZoomDown_f);
+  cmdAddCommand("-zoom", SCR_ZoomUp_f);
 
   scr_net = Draw_PicFromWad("net");
   scr_turtle = Draw_PicFromWad("turtle");
@@ -750,7 +750,7 @@ function SCR_DrawNet() {
 }
 
 /** QW/client/gl_rmain.c r_netgraph */
-export const r_netgraph = new cvar_t("r_netgraph", "0");
+export const r_netgraph = new Cvar("r_netgraph", "0");
 
 const NET_GRAPHHEIGHT = 32;
 // QW/client/gl_ngraph.c R_LineGraph's palette colours
@@ -854,7 +854,7 @@ function SCR_DrawNetGraph() {
  *   (svc_cutscene) reaches this branch and drew it over the cutscene.
  */
 export function SCR_DrawCrosshair(): void {
-  if (Cvar_VariableValue("crosshair") === 0 || cl.intermission !== 0) {
+  if (cvarVariableValue("crosshair") === 0 || cl.intermission !== 0) {
     return;
   }
 
@@ -916,7 +916,7 @@ export function SCR_DrawLoading(): void {
 
 /** (exported for tests) */
 export function SCR_SetUpToDrawConsole(): void {
-  Con_CheckResize();
+  conCheckResize();
 
   if (scr_state.scr_drawloading) {
     return; // never a console with loading plaque
@@ -924,7 +924,7 @@ export function SCR_SetUpToDrawConsole(): void {
 
   // decide on the height of the console
   const forcedup = !cl.worldmodel || cls.signon !== SIGNONS;
-  con_state.con_forcedup = forcedup;
+  conState.conForcedUp = forcedup;
 
   if (forcedup) {
     scr_conlines = _vid.height; // full screen
@@ -967,11 +967,11 @@ export function SCR_SetUpToDrawConsole(): void {
 
 function SCR_DrawConsole() {
   if (scr_state.scr_con_current !== 0) {
-    Con_DrawConsole(scr_state.scr_con_current, true);
+    conDrawConsole(scr_state.scr_con_current, true);
     clearconsole = 0;
   } else {
     if (keyState.keyDest === key_game || keyState.keyDest === key_message) {
-      Con_DrawNotify(); // only draw notify in game
+      conDrawNotify(); // only draw notify in game
     }
   }
 }
@@ -1300,12 +1300,12 @@ let _screenshotPending = false;
 
 function SCR_ScreenShot_f() {
   _screenshotPending = true;
-  Con_Printf("Capturing screenshot...\n");
+  conPrintf("Capturing screenshot...\n");
 }
 
 function SCR_DoScreenShot() {
   if (vid_state.renderer == null) {
-    Con_Printf("Screenshot: renderer not initialized\n");
+    conPrintf("Screenshot: renderer not initialized\n");
     return;
   }
 
@@ -1321,9 +1321,9 @@ function SCR_DoScreenShot() {
     link.href = dataURL;
     link.click();
 
-    Con_Printf("Screenshot saved\n");
+    conPrintf("Screenshot saved\n");
   } catch (e) {
-    Con_Printf("Screenshot failed: " + COM_ErrorMessage(e) + "\n");
+    conPrintf("Screenshot failed: " + COM_ErrorMessage(e) + "\n");
   }
 }
 
@@ -1338,7 +1338,7 @@ export function SCR_BeginLoadingPlaque(): void {
   }
 
   // redraw with no console and the loading plaque
-  Con_ClearNotify();
+  conClearNotify();
   scr_centertime_off = 0;
   scr_state.scr_con_current = 0;
 
@@ -1354,7 +1354,7 @@ export function SCR_BeginLoadingPlaque(): void {
 
 export function SCR_EndLoadingPlaque(): void {
   scr_state.scr_disabled_for_loading = false;
-  Con_ClearNotify();
+  conClearNotify();
 }
 
 /**
@@ -1375,13 +1375,13 @@ export function SCR_UpdateScreen(): void {
   if (scr_state.scr_disabled_for_loading) {
     if (host_timing.realtime - scr_disabled_time > 60) {
       scr_state.scr_disabled_for_loading = false;
-      Con_Printf("load failed.\n");
+      conPrintf("load failed.\n");
     } else {
       return;
     }
   }
 
-  if (!scr_state.scr_initialized || !con_state.con_initialized) {
+  if (!scr_state.scr_initialized || !conState.conInitialized) {
     return; // not initialized yet
   }
 

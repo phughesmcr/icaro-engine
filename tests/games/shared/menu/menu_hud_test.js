@@ -20,8 +20,8 @@ function withMenu(fn) {
   const oldMouse = menu.ui_mouse.value;
 
   try {
-    cmd.Cbuf_Init();
-    cmd.Cmd_Init();
+    cmd.cbufInit();
+    cmd.cmdInit();
     keys.keyInit();
     menu.M_Init();
 
@@ -58,7 +58,7 @@ function keysSelect(move, row) {
 
 Deno.test("menu hit test maps rows and rejects points outside the menu", () => {
   withMenu(() => {
-    cmd.Cmd_ExecuteString("menu_main");
+    cmd.cmdExecuteString("menu_main");
     assertEqual(menu.M_MenuRowAt(100, 32 + 4), 0, "first main menu row");
     assertEqual(
       menu.M_MenuRowAt(100, 32 + 2 * 20 + 19),
@@ -70,14 +70,14 @@ Deno.test("menu hit test maps rows and rejects points outside the menu", () => {
     assertEqual(menu.M_MenuRowAt(-1, 40), -1, "left of the menu");
     assertEqual(menu.M_MenuRowAt(321, 40), -1, "right of the menu");
 
-    cmd.Cmd_ExecuteString("menu_options");
+    cmd.cmdExecuteString("menu_options");
     assertEqual(
       menu.M_MenuRowAt(100, 32 + 14 * 8 + 4),
       14,
       "options rows are 8 pixels",
     );
 
-    cmd.Cmd_ExecuteString("menu_setup");
+    cmd.cmdExecuteString("menu_setup");
     assertEqual(menu.M_MenuRowAt(100, 124), 3, "setup uses its cursor table");
     assertEqual(menu.M_MenuRowAt(100, 100), -1, "between setup rows");
   });
@@ -85,7 +85,7 @@ Deno.test("menu hit test maps rows and rejects points outside the menu", () => {
 
 Deno.test("hovering moves the cursor and MOUSE1 selects the hovered row", () => {
   withMenu((move, press) => {
-    cmd.Cmd_ExecuteString("menu_main");
+    cmd.cmdExecuteString("menu_main");
     move(100, 32 + 1 * 20 + 10); // Multiplayer
     menu.M_Keydown(keys.K_ENTER);
     assertEqual(
@@ -99,7 +99,7 @@ Deno.test("hovering moves the cursor and MOUSE1 selects the hovered row", () => 
 
     // Ironwail: the mouse back button (MOUSE4) goes back too; MOUSE5 does
     // nothing
-    cmd.Cmd_ExecuteString("menu_multiplayer");
+    cmd.cmdExecuteString("menu_multiplayer");
     menu.M_Keydown(keys.K_MOUSE5);
     assertEqual(menu_state.m_state, menu.m_multiplayer, "MOUSE5 does nothing");
     menu.M_Keydown(keys.K_MOUSE4);
@@ -149,7 +149,7 @@ Deno.test("hovering moves the cursor and MOUSE1 selects the hovered row", () => 
 // nothing and Down, Up and Enter stopped working until the next good hover.
 Deno.test("a mouse position without a surface size leaves the cursor alone", () => {
   withMenu((move) => {
-    cmd.Cmd_ExecuteString("menu_main");
+    cmd.cmdExecuteString("menu_main");
     assertEqual(menu.M_MenuRowAt(NaN, NaN), -1, "NaN point hits no row");
     assertEqual(menu.M_MenuRowAt(100, NaN), -1, "NaN y hits no row");
 
@@ -174,7 +174,7 @@ Deno.test("a mouse position without a surface size leaves the cursor alone", () 
 
 Deno.test("ui_mouse 0 ignores the mouse in menus", () => {
   withMenu((move, press) => {
-    cmd.Cmd_ExecuteString("menu_main");
+    cmd.cmdExecuteString("menu_main");
     move(100, 32 + 10); // cursor on Single Player
     menu.ui_mouse.value = 0;
     press(100, 32 + 2 * 20 + 10, keys.K_MOUSE1); // Options
@@ -192,7 +192,7 @@ Deno.test("ui_mouse 0 ignores the mouse in menus", () => {
 
 Deno.test("the mouse does not move the cursor behind a modal dialog", () => {
   withMenu((move) => {
-    cmd.Cmd_ExecuteString("menu_main");
+    cmd.cmdExecuteString("menu_main");
     move(100, 32 + 10); // cursor on Single Player
     let answer = null;
     keys.keyBeginModal((yes) => {
@@ -217,7 +217,7 @@ Deno.test("the mouse does not move the cursor behind a modal dialog", () => {
 
 Deno.test("key binding menu scrolls and has the weapon rows", () => {
   withMenu((move) => {
-    cmd.Cmd_ExecuteString("menu_keys");
+    cmd.cmdExecuteString("menu_keys");
     keysSelect(move, 0);
 
     // The wheel scrolls the list three rows at a time, up to the last page
@@ -261,7 +261,7 @@ Deno.test("key binding menu scrolls and has the weapon rows", () => {
     keysSelect(move, 3);
     menu.M_Keydown(keys.K_ENTER);
     menu.M_Keydown(52);
-    cmd.Cbuf_Execute();
+    cmd.cbufExecute();
     assertEqual(keybindings[52], "impulse 1", "axe bound");
     assertEqual(keybindings[50], "impulse 10", "next weapon kept");
     assertEqual(keybindings[51], "impulse 12", "prev weapon kept");
@@ -270,14 +270,14 @@ Deno.test("key binding menu scrolls and has the weapon rows", () => {
     keysSelect(move, 2);
     menu.M_Keydown(keys.K_ENTER);
     menu.M_Keydown(53);
-    cmd.Cbuf_Execute();
+    cmd.cbufExecute();
     assertEqual(keybindings[53], "impulse 12", "prev weapon bound");
 
     // Mouse buttons and the wheel can still be bound while grabbing
     keysSelect(move, 0);
     menu.M_Keydown(keys.K_ENTER);
     menu.M_Keydown(keys.K_MWHEELUP);
-    cmd.Cbuf_Execute();
+    cmd.cbufExecute();
     assertEqual(keybindings[keys.K_MWHEELUP], "+attack", "wheel bound");
     keysSelect(move, 0); // leave the cursor on row 0 for other tests
   });

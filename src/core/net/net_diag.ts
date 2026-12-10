@@ -13,12 +13,12 @@
  * server, that is most moves). Loopback has no sequences and isn't counted.
  */
 
-import { Con_Printf } from "../common/common.ts";
-import { cvar_t } from "../console/cvar.ts";
+import { conPrintf } from "../common/common.ts";
+import { Cvar } from "../console/cvar.ts";
 import type { qsocket_t } from "./net.ts";
 
-export const showpackets = new cvar_t("showpackets", "0");
-export const showdrop = new cvar_t("showdrop", "0");
+export const showpackets = new Cvar("showpackets", "0");
+export const showdrop = new Cvar("showdrop", "0");
 
 /** QW's NET_TIMINGS: the columns of the netgraph and the loss window */
 export const NET_TIMINGS = 256;
@@ -116,7 +116,7 @@ export function NET_DiagIncoming(
 
   const diag = NET_DiagFor(sock);
   if (showpackets.value !== 0) {
-    Con_Printf(
+    conPrintf(
       "<-- s=%i(%i) a=%i %i\n",
       sequence,
       r === 1 ? 1 : 0,
@@ -141,7 +141,7 @@ export function NET_DiagIncoming(
       diag.dropped--;
       diag.outOfOrder++;
       if (showdrop.value !== 0) {
-        Con_Printf(
+        conPrintf(
           "%s:Out of order packet %i at %i\n",
           sock.address,
           sequence,
@@ -156,7 +156,7 @@ export function NET_DiagIncoming(
   if (net_drop > 0) {
     diag.dropped += net_drop;
     if (showdrop.value !== 0) {
-      Con_Printf(
+      conPrintf(
         "%s:Dropped %i packets at %i\n",
         sock.address,
         net_drop,
@@ -186,7 +186,7 @@ export function NET_DiagChoked(sock: qsocket_t | null, count: number): void {
   diag.windowChoked += added;
   diag.choked += count;
   if (showdrop.value !== 0) {
-    Con_Printf(
+    conPrintf(
       "%s:Choked %i packets at %i\n",
       sock!.address,
       count,
@@ -244,7 +244,7 @@ export function NET_DiagSent(
   const diag = NET_DiagFor(sock);
   if (diag.sent === sequence) return; // still queued, or not sent
   diag.sent = sequence;
-  Con_Printf(
+  conPrintf(
     "--> s=%i(%i) a=%i %i\n",
     sequence,
     reliable === true ? 1 : 0,
