@@ -851,6 +851,8 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
   scripted particles' limit comes down below `r_part_maxparticles` while frames
   are slow. id's particles (`r_particlecap`) are unchanged.
 - **Part 18 (#938):** `assoc` in `r_part` configs, refused when it would loop.
+- **Part 19:** drawing again at the same time, as `timerefresh` does, no longer
+  moves scripted particles (QSS's own `oldtime`).
 
 #### N16. Rain and snow (`DP_TE_PARTICLERAIN`, `DP_TE_PARTICLESNOW`) **Fixed (#878, #892)**
 
