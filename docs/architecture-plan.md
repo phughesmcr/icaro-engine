@@ -343,6 +343,9 @@ and docs are merged by hand if two touch them).
     client replays in server-tick steps (9.10). 9.5 measured a p95 of about 5
     units, small next to a 32-unit player, and a 72 Hz room costs about 3.6
     times the CPU. Revisit only if 9.10 can't meet its threshold.
+    **Superseded** (#788, #790): the server runs each move for its own msec,
+    and the dedicated server runs a fixed 60 Hz tick (about 1.8 times the
+    20 Hz room's CPU and 2.9 times its bytes down).
 12. **G3 (decision 6) stands.** 9.9 also stamps `msgtime` with the server's
     send time, as QW does (`QW/client/cl_ents.c` `CL_ParsePlayerinfo`); 9.5
     found it uses the arrival time, so remote players are barely extrapolated.

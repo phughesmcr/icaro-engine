@@ -1,7 +1,7 @@
 // Web-only developer tool, no Quake equivalent: preloaded into the room of the
 // netplay harness (tools/netplay/room.ts) and of the load bench
 // (tools/room/room_bench.js) with deno run --preload. It times each server
-// frame and reads the process's CPU time and memory: SIGUSR1 starts a window,
+// tick and reads the process's CPU time and memory: SIGUSR1 starts a window,
 // SIGUSR2 ends it and prints one "@room {json}" line on stdout. Not used by the
 // game.
 
@@ -14,11 +14,11 @@ export const ROOM_PREFIX = "@room ";
 export interface netplay_room_stats_t {
   /** The window's length, wall clock */
   seconds: number;
-  /** Server frames in the window */
+  /** Server ticks in the window */
   ticks: number;
   /** The whole process's CPU time in the window, user plus system */
   cpuMs: number;
-  /** Wall time inside the server frame */
+  /** Wall time inside a server tick */
   tickMeanMs: number;
   tickP95Ms: number;
   tickP99Ms: number;
@@ -38,14 +38,11 @@ export interface netplay_room_stats_t {
 }
 
 /**
- * Wraps setInterval so that the server loop, the interval at -ticrate (or
- * sys_ticrate's default 50 ms), is timed. The signal listeners go in with it:
+ * Puts in the timer that server/game_server.ts runs each tick through
+ * (__ICARO_ROOM_TICK). The signal listeners go in when the server loop starts:
  * at the top level they would keep --preload from ending.
  */
 function install() {
-  const at = Deno.args.indexOf("-ticrate");
-  const period = at === -1 ? 50 : Number(Deno.args[at + 1]) * 1000;
-  const native = globalThis.setInterval;
   const loaded = performance.now();
   const durations: number[] = [];
   let initMs = 0;
@@ -90,23 +87,21 @@ function install() {
     Deno.stdout.writeSync(new TextEncoder().encode(line));
   };
 
-  globalThis.setInterval = ((
-    fn: (...args: unknown[]) => void,
-    ms?: number,
-    ...args: unknown[]
-  ) => {
-    if (ms !== period) return native(fn, ms, ...args);
+  const timer = (run: () => boolean) => {
     Deno.addSignalListener("SIGUSR1", begin);
     Deno.addSignalListener("SIGUSR2", end);
     initMs = Math.round(performance.now() - loaded);
     init = memory();
-    native(memory, 1000);
-    return native(() => {
+    setInterval(memory, 1000);
+    return () => {
       const before = performance.now();
-      fn(...args);
+      const exit = run();
       durations.push(performance.now() - before);
-    }, ms);
-  }) as typeof setInterval;
+      return exit;
+    };
+  };
+  (globalThis as { __ICARO_ROOM_TICK?: typeof timer }).__ICARO_ROOM_TICK =
+    timer;
 }
 
 /**

@@ -49,7 +49,7 @@ export interface netplay_client_t {
 /** A script's default export (or each entry of it, if it is a list) */
 export interface netplay_script_t {
   map?: string;
-  /** The room's -ticrate, seconds per server frame; 0.05 by default */
+  /** The room's -ticrate, seconds per server tick; 1/60 by default */
   ticrate?: number;
   /**
    * Where the profiles are applied: "cvars" (default) sets net_fakelag and
@@ -108,7 +108,7 @@ function checkScript(script: netplay_script_t) {
     seed = 1,
     runs = 1,
   } = script;
-  const { ticrate = 0.05 } = script;
+  const { ticrate = 1 / 60 } = script;
   const { impair = "cvars" } = script;
   const fail = (what: string) => {
     throw new Error("netplay script: " + what);
