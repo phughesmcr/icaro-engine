@@ -1420,7 +1420,7 @@ function clLinkPlayers(frac: number): void {
     }
 
     // clSetUpPlayerPrediction gives the local player clSimorg, which is
-    // only valid while clPredictMove runs. Otherwise (local server, demo
+    // only valid while clPredictMove runs. Otherwise (clServerInStep, demo
     // playback) clSetPlayerInfo has already put the server origin on the
     // view entity, which is what vCalcRefdef uses too.
     if (isView && usePrediction === false) {

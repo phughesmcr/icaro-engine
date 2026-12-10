@@ -18,7 +18,8 @@
  * (`sv_user.ts` `svPlayerTickOrigin`), so it can find them there.
  *
  * `cl.time` and `clLerpPoint` are left as they are: dlights, animation,
- * demos, the NetQuake protocols and a listen host still use them.
+ * demos, the NetQuake protocols and a client in step with its server still
+ * use them.
  *
  * @module
  */
