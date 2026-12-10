@@ -90,7 +90,10 @@ Deno.test("slow frames lower the particle limit, refusing before dropping, and i
 
     run(5, 1 / 60);
     assertEqual(measureLimit(), 12000, "one step back");
-    run(10, 1 / 60);
+    slowFor(1.2);
+    assertEqual(measureLimit(), 7200, "the step up failed: what held");
+    assertEqual(particles.count, 12000, "and nothing dropped");
+    run(30, 1 / 60);
     assertEqual(measureLimit(), full, "all of it back");
     assertEqual(particles.count, 12000, "growing drops nothing");
   });

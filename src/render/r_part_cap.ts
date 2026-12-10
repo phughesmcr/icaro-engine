@@ -12,6 +12,7 @@
 //
 // A step down first only refuses new particles. If frames are still slow when
 // the next one is taken, what the last limit hasn't cleared by then is dropped.
+// A step up that fails goes back to the limit that held, not below it.
 // With vid_dynres 1 both react to the same slow frames.
 
 import { cvarRegisterVariable } from "../core/console/cvar.ts";
@@ -67,6 +68,7 @@ export function R_PartCapFrame(
   if (hold === true || mode === 0 || (mode === 1 && touch === false)) {
     state.level = 0;
     state.last = 0;
+    state.probeAt = 0;
     PScript_SetParticleLimit(Infinity);
     return;
   }
@@ -78,6 +80,8 @@ export function R_PartCapFrame(
   }
 
   const from = state.level;
+  // a step up still on trial
+  const probing = state.probeAt !== 0;
   const level = DynRes_Sample(
     state,
     now,
@@ -90,14 +94,15 @@ export function R_PartCapFrame(
     PScript_SetParticleLimit(Infinity);
     return;
   }
-  if (level > from) {
-    const last = from === 0 ? Infinity : limits[from];
-    // refusing spawns wasn't enough
-    PScript_TrimParticles(last);
-    limits[level] = Math.max(
-      PARTCAP_MIN,
-      Math.floor(PARTCAP_STEP * Math.min(last, PScript_ParticleCount())),
-    );
+  if (level > from && probing === false) {
+    // from what is live, then from the last limit, whatever is live by now
+    let last = PScript_ParticleCount();
+    if (from > 0) {
+      last = limits[from];
+      // refusing spawns wasn't enough
+      PScript_TrimParticles(last);
+    }
+    limits[level] = Math.max(PARTCAP_MIN, Math.floor(PARTCAP_STEP * last));
   }
   PScript_SetParticleLimit(limits[level]);
 }
