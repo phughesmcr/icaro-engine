@@ -13,7 +13,8 @@ import {
 } from "../../src/app/headless_host.ts";
 import { contentGame } from "../../src/app/client_games.ts";
 import { Dev_WriteRefusal } from "../../src/app/dev/guard.ts";
-import { cl, cls, SIGNONS } from "../../src/core/client/client.ts";
+import { cl, cls } from "../../src/core/client/client.ts";
+import { SIGNONS } from "../../src/core/host/client_host.ts";
 import { cbufAddText } from "../../src/core/console/cmd.ts";
 import { cvarFindVar, cvarSet } from "../../src/core/console/cvar.ts";
 import { localServer } from "../../src/core/host/local_server.ts";

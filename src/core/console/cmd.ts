@@ -15,15 +15,12 @@ import {
   type CmdExecutionContext,
   type CmdFunction,
   type CmdSource,
-  srcClient,
   srcCommand,
   type XCommand,
 } from "./cmd_state.ts";
 import { type CbufRunLine, CMD_MARK_CSQC, CMD_MARK_SERVER } from "./cbuf.ts";
 import type { CmdExecFilter } from "./cmd_system.ts";
 import { defaultConsole } from "./console_system.ts";
-
-export { srcClient, srcCommand };
 
 /**
  * Resets the default command buffer and clears any pending `wait` (WinQuake `cmd.c`).

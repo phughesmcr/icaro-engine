@@ -12,9 +12,10 @@ const { contentGame } = await import("../../../src/app/client_games.ts");
 const { clPlayDemoFromData } = await import(
   "../../../src/core/client/cl_demo.ts"
 );
-const { cl, cls, clEntities, SIGNONS } = await import(
+const { cl, cls, clEntities } = await import(
   "../../../src/core/client/client.ts"
 );
+const { SIGNONS } = await import("../../../src/core/host/client_host.ts");
 const { STAT_AMMO, STAT_HEALTH } = await import(
   "../../../src/core/common/engine_defs.ts"
 );

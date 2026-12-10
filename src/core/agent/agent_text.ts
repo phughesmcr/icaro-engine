@@ -2,17 +2,12 @@
 // Icaro Engine: agent interface, what the caller reads
 // Web-only: the status line, ui and entity lines.
 
-import {
-  ca_connected,
-  cl,
-  clEntities,
-  cls,
-  type Entity,
-  SIGNONS,
-} from "../client/client.ts";
+import { cl, clEntities, cls } from "../client/client.ts";
+import { ca_connected, SIGNONS } from "../host/client_host.ts";
 import { game_client_state } from "../game/game_client.ts";
 import type { ClientMenuState } from "../game/game_module.ts";
 import {
+  type Entity,
   PITCH,
   STAT_HEALTH,
   STAT_MONSTERS,
@@ -21,7 +16,11 @@ import {
   STAT_TOTALSECRETS,
   YAW,
 } from "../common/engine_defs.ts";
-import { key_console, key_menu, key_message } from "../keys/keys.ts";
+import {
+  key_console,
+  key_menu,
+  key_message,
+} from "../../platform/ports/input_port.ts";
 import { FL_MONSTER, sv } from "../server/server.ts";
 import { type Edict, prGetString } from "../progs/progs.ts";
 import { svRecursiveHullCheck, Trace } from "../server/world.ts";

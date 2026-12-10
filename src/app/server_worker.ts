@@ -33,13 +33,13 @@ import { conSetPrintFunctions } from "../core/common/con_print.ts";
 import { sprintf } from "../core/console/sprintf.ts";
 import { cbufAddText } from "../core/console/cmd.ts";
 import {
-  type Cvar,
   cvarCreate,
   cvarFindVar,
   cvarSet,
   cvarSetChangeListener,
   cvarVariableValue,
 } from "../core/console/cvar.ts";
+import { type Cvar } from "../core/console/cvar_registry.ts";
 import {
   Host_Init,
   host_maxfps,

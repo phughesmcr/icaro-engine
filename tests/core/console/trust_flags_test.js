@@ -22,11 +22,11 @@ import {
   cmdTokenizeString,
 } from "../../../src/core/console/cmd.ts";
 import {
-  Cvar,
   cvarFindVar,
   cvarRegisterVariable,
   cvarSetTransient,
 } from "../../../src/core/console/cvar.ts";
+import { Cvar } from "../../../src/core/console/cvar_registry.ts";
 import { CLIENT_OK, SERVER_OK, URL_SAFE } from "../../../src/platform/trust.ts";
 import { svClientCommandAllowed } from "../../../src/core/server/sv_user.ts";
 import {

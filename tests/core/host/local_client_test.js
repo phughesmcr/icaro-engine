@@ -11,7 +11,7 @@ const { client_host_state } = await import(
 );
 const { keyState } = await import("../../../src/core/keys/key_state.ts");
 const { key_game, key_console } = await import(
-  "../../../src/core/keys/keys.ts"
+  "../../../src/platform/ports/input_port.ts"
 );
 const { STAT_MONSTERS, STAT_TOTALMONSTERS } = await import(
   "../../../src/core/common/engine_defs.ts"

@@ -8,7 +8,7 @@ import { keyState } from "../../../src/core/keys/key_state.ts";
 await import("../../../src/render/gl_rsurf.ts");
 const cmd = await import("../../../src/core/console/cmd.ts");
 const cvar = await import("../../../src/core/console/cvar.ts");
-const keys = await import("../../../src/core/keys/keys.ts");
+const input_port = await import("../../../src/platform/ports/input_port.ts");
 const input = await import("../../../src/platform/browser/in_web.ts");
 const { sensitivity } = await import("../../../src/core/client/cl_main.ts");
 
@@ -53,7 +53,7 @@ async function withFakeDom(lockResult, fn) {
 
   try {
     await withInputDom(input, async () => {
-      keyState.keyDest = keys.key_game;
+      keyState.keyDest = input_port.key_game;
       await fn({
         doc,
         body,

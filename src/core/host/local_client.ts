@@ -13,7 +13,7 @@
 
 import { client_host_state, SIGNONS } from "./client_host.ts";
 import { STAT_MONSTERS, STAT_TOTALMONSTERS } from "../common/engine_defs.ts";
-import { key_game } from "../keys/keys.ts";
+import { key_game } from "../../platform/ports/input_port.ts";
 import { keyState } from "../keys/key_state.ts";
 
 /** What the server reads of the local player's client. */

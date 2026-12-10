@@ -13,6 +13,12 @@ import { cbufAddText } from "../../../core/console/cmd.ts";
 import { conPrintf } from "../../../core/console/console.ts";
 import { cvarSetValue, cvarVariableValue } from "../../../core/console/cvar.ts";
 import { host_timing } from "../../../core/host/host_state.ts";
+import { type net_room_t } from "../../../core/net/net_main.ts";
+import { coop, skill, teamplay } from "../../../core/server/server.ts";
+import {
+  localServer,
+  localServerLink,
+} from "../../../core/host/local_server.ts";
 import {
   K_DOWNARROW,
   K_ENTER,
@@ -22,14 +28,8 @@ import {
   K_UPARROW,
   key_game,
   key_menu,
-} from "../../../core/keys/keys.ts";
-import { type net_room_t } from "../../../core/net/net_main.ts";
-import { coop, skill, teamplay } from "../../../core/server/server.ts";
-import {
-  localServer,
-  localServerLink,
-} from "../../../core/host/local_server.ts";
-import { Turnstile_Cancel } from "../../../platform/ports/input_port.ts";
+  Turnstile_Cancel,
+} from "../../../platform/ports/input_port.ts";
 import { Sys_PageURL } from "../../../platform/sys.ts";
 import {
   M_DrawCharacter,

@@ -7,6 +7,7 @@ await import("../../src/render/gl_rsurf.ts");
 
 export const netMain = await import("../../src/core/net/net_main.ts");
 export const net = await import("../../src/core/net/net.ts");
+const net_framing = await import("../../src/platform/net/net_framing.ts");
 export const netFraming = await import(
   "../../src/platform/net/net_framing.ts"
 );
@@ -16,7 +17,9 @@ export const { svs } = await import("../../src/core/server/server.ts");
 export const { delay, waitFor } = await import("./fake_webtransport.js");
 const { useSockets } = await import("./net_sockets.js");
 
-export const { net_message } = net;
+export const { net_message } = await import(
+  "../../src/platform/net/net_framing.ts"
+);
 
 export function message(bytes) {
   return { data: new Uint8Array(bytes), cursize: bytes.length };
@@ -73,8 +76,8 @@ export function setupNetServer(
     svs.clients.push({ active: false, netconnection: null });
   }
 
-  net_message.data = new Uint8Array(net.NET_MAXMESSAGE);
-  net_message.maxsize = net.NET_MAXMESSAGE;
+  net_message.data = new Uint8Array(net_framing.NET_MAXMESSAGE);
+  net_message.maxsize = net_framing.NET_MAXMESSAGE;
   net_message.cursize = 0;
 
   net_state.net_numdrivers = 2;

@@ -4,6 +4,6 @@
 // (src/core/client/cl_frame.ts, for particle fall) does not import the
 // server. svInit registers them.
 
-import { Cvar } from "../console/cvar.ts";
+import { Cvar } from "../console/cvar_registry.ts";
 
 export const sv_gravity = new Cvar("sv_gravity", "800", false, true);

@@ -25,13 +25,13 @@ import { locInit, locShutdown } from "../common/loc.ts";
 import { svc_disconnect } from "../common/protocol_defs.ts";
 import { MAX_SERVER_CLIENTS } from "../common/engine_defs.ts";
 import {
-  Cvar,
   cvarFindVar,
   cvarRegisterVariable,
   cvarSetServerBroadcast,
   cvarSetValue,
   cvarWriteVariables,
 } from "../console/cvar.ts";
+import { Cvar } from "../console/cvar_registry.ts";
 import {
   cbufAddText,
   cbufExecute,

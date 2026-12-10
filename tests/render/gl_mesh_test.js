@@ -11,7 +11,8 @@ const { GL_AliasLight, R_GunFovScale } = await import(
   "../../src/render/gl_mesh.ts"
 );
 const { cl_gun_fovscale } = await import("../../src/core/draw/render.ts");
-const { cl, Entity } = await import("../../src/core/client/client.ts");
+const { cl } = await import("../../src/core/client/client.ts");
+const { Entity } = await import("../../src/core/common/engine_defs.ts");
 const { TR_BindClient } = await import("../support/render_bind.js");
 TR_BindClient();
 const {

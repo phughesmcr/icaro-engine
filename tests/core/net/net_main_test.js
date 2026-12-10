@@ -11,6 +11,7 @@ import {
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/gl_rsurf.ts");
 const net = await import("../../../src/core/net/net.ts");
+const net_framing = await import("../../../src/platform/net/net_framing.ts");
 const { NET_GetMessage, NET_SendUnreliableMessage, NET_SendMessage } =
   await import("../../../src/core/net/net_main.ts");
 const netMain = await import("../../../src/core/net/net_main.ts");
@@ -23,6 +24,7 @@ NET_RegisterBrowserTransports();
 const common = await import("../../../src/core/common/common.ts");
 const sprintf_ns = await import("../../../src/core/console/sprintf.ts");
 const cmd = await import("../../../src/core/console/cmd.ts");
+const cmd_state = await import("../../../src/core/console/cmd_state.ts");
 const sys = await import("../../../src/platform/sys.ts");
 const { net_state } = await import("../../../src/core/net/net_state.ts");
 const { svs } = await import("../../../src/core/server/server.ts");
@@ -85,7 +87,7 @@ Deno.test("a dead connection flags the socket lost", () => {
     sock.driverdata = conn;
     sock.lost = false;
     assertEqual(
-      NET_SendMessage(sock, net.net_message),
+      NET_SendMessage(sock, net_framing.net_message),
       -1,
       "the failed send returns -1",
     );
@@ -97,7 +99,7 @@ Deno.test("a dead connection flags the socket lost", () => {
 
     conn.connected = false;
     assertEqual(
-      NET_SendUnreliableMessage(sock, net.net_message),
+      NET_SendUnreliableMessage(sock, net_framing.net_message),
       -1,
       "unreliable send fails",
     );
@@ -106,7 +108,11 @@ Deno.test("a dead connection flags the socket lost", () => {
     sock.lost = false;
     conn.connected = true;
     conn.error = new Error("reset");
-    assertEqual(NET_SendMessage(sock, net.net_message), -1, "send fails");
+    assertEqual(
+      NET_SendMessage(sock, net_framing.net_message),
+      -1,
+      "send fails",
+    );
     assertEqual(sock.lost, true, "send after a driver error marks lost");
   } finally {
     net.net_drivers[FAKE_DRIVER] = savedDriver;
@@ -290,7 +296,7 @@ function withStubDrivers(found0, found1, fn) {
 }
 
 function run(line) {
-  cmd.cmdExecuteString(line, cmd.srcCommand);
+  cmd.cmdExecuteString(line, cmd_state.srcCommand);
 }
 
 /** Steps the fake clock through NET_Poll until the slist has finished. */

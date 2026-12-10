@@ -19,8 +19,6 @@ import {
 import { type CvarDesc } from "../../platform/vid_state.ts";
 import { defaultConsole } from "./console_system.ts";
 
-export { Cvar };
-
 /** Registers or clears the callback used to broadcast `server`-flagged cvar changes to clients. */
 export function cvarSetServerBroadcast(
   fn: ((msg: string) => void) | null,
