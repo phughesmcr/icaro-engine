@@ -26,7 +26,7 @@ import {
   sv_cheats,
 } from "../../src/core/host/host.ts";
 import { cvarRegisterVariable } from "../../src/core/console/cvar.ts";
-import { PR_Init } from "../../src/core/progs/pr_edict.ts";
+import { prInit } from "../../src/core/progs/pr_edict.ts";
 import {
   SV_ClearDatagram,
   SV_Init,
@@ -65,7 +65,7 @@ await bench_mount(args, () => {
   server_context.game = quakeGame;
   cmdInit(quakeGame.defaultCfg);
   Host_InitCommands(quakeGame);
-  PR_Init(quakeGame.progs);
+  prInit(quakeGame.progs);
   Mod_Init();
   R_InitTextures();
   SV_Init();

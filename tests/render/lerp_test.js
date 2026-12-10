@@ -613,8 +613,8 @@ async function lerpFinishRoundTrip(
   const { OFS_RETURN, OP_CALL0, OP_DONE } = await import(
     "../../src/core/progs/pr_comp.ts"
   );
-  const { PR_AllocEdicts } = await import("../../src/core/progs/pr_edict.ts");
-  const { PR_SetStatements } = await import("../../src/core/progs/progs.ts");
+  const { prAllocEdicts } = await import("../../src/core/progs/pr_edict.ts");
+  const { prSetStatements } = await import("../../src/core/progs/progs.ts");
   const { qcvm } = await import("../../src/core/progs/progs_state.ts");
   const { server_context } = await import(
     "../../src/core/host/server_context.ts"
@@ -640,14 +640,14 @@ async function lerpFinishRoundTrip(
   const G_THINK = 30; // global holding the think builtin's function number
   const count = Math.max(...Object.keys(plans).map(Number)) + 1;
   const saved = {
-    builtins: qcvm.pr_builtins,
-    numbuiltins: qcvm.pr_numbuiltins,
-    functions: qcvm.pr_functions,
-    floats: qcvm.pr_globals_float,
-    ints: qcvm.pr_globals_int,
-    strings: qcvm.pr_strings_data,
-    stringsSize: qcvm.pr_strings_size,
-    statements: qcvm.pr_statements,
+    builtins: qcvm.prBuiltins,
+    numbuiltins: qcvm.prNumbuiltins,
+    functions: qcvm.prFunctions,
+    floats: qcvm.prGlobalsFloat,
+    ints: qcvm.prGlobalsInt,
+    strings: qcvm.prStringsData,
+    stringsSize: qcvm.prStringsSize,
+    statements: qcvm.prStatements,
     ctxSv: server_context.sv,
     ctxSvs: server_context.svs,
     msgData: net.net_message.data,
@@ -661,7 +661,7 @@ async function lerpFinishRoundTrip(
     playerindex: cl_state.cl_playerindex,
   };
   const old = saveClient();
-  const edicts = PR_AllocEdicts(count, 105);
+  const edicts = prAllocEdicts(count, 105);
   const gs = {
     self: 0,
     other: 0,
@@ -702,32 +702,32 @@ async function lerpFinishRoundTrip(
 
   try {
     const buffer = new ArrayBuffer(64 * 4);
-    qcvm.pr_globals_float = new Float32Array(buffer);
-    qcvm.pr_globals_int = new Int32Array(buffer);
-    qcvm.pr_globals_int[G_THINK] = 2;
-    qcvm.pr_builtins = [null, () => {
+    qcvm.prGlobalsFloat = new Float32Array(buffer);
+    qcvm.prGlobalsInt = new Int32Array(buffer);
+    qcvm.prGlobalsInt[G_THINK] = 2;
+    qcvm.prBuiltins = [null, () => {
       const e = edicts[gs.self];
       e.v.frame = e.v.frame + 1;
       e.v.nextthink = gs.time + plans[gs.self].interval;
     }];
-    qcvm.pr_numbuiltins = 2;
-    const fn = (first_statement) => ({
-      first_statement,
-      parm_start: 0,
+    qcvm.prNumbuiltins = 2;
+    const fn = (firstStatement) => ({
+      firstStatement,
+      parmStart: 0,
       locals: 0,
       profile: 0,
-      s_name: 0,
+      sName: 0,
       numparms: 0,
-      parm_size: [],
+      parmSize: [],
     });
     // 1: the think; 2: its builtin; 3: does nothing
-    qcvm.pr_functions = [null, fn(0), fn(-1), fn(1)];
-    PR_SetStatements([
+    qcvm.prFunctions = [null, fn(0), fn(-1), fn(1)];
+    prSetStatements([
       { op: OP_CALL0, a: G_THINK, b: 0, c: 0 },
       { op: OP_DONE, a: OFS_RETURN, b: 0, c: 0 },
     ]);
-    qcvm.pr_strings_data = new Uint8Array([0, 97, 0]); // v.model = 1: "a"
-    qcvm.pr_strings_size = 3;
+    qcvm.prStringsData = new Uint8Array([0, 97, 0]); // v.model = 1: "a"
+    qcvm.prStringsSize = 3;
     server_context.sv = sv;
     server_context.svs = svs;
 
@@ -743,7 +743,7 @@ async function lerpFinishRoundTrip(
       e.v.watertype = -1; // CONTENTS_EMPTY
       e.v.think = 1;
       e.v.nextthink = sv.time;
-      e.num_leafs = 1;
+      e.numLeafs = 1;
       e.leafnums[0] = 0;
     }
 
@@ -812,14 +812,14 @@ async function lerpFinishRoundTrip(
       check(bytes, optional, protocol);
     }
   } finally {
-    qcvm.pr_builtins = saved.builtins;
-    qcvm.pr_numbuiltins = saved.numbuiltins;
-    qcvm.pr_functions = saved.functions;
-    qcvm.pr_globals_float = saved.floats;
-    qcvm.pr_globals_int = saved.ints;
-    qcvm.pr_strings_data = saved.strings;
-    qcvm.pr_strings_size = saved.stringsSize;
-    PR_SetStatements(saved.statements);
+    qcvm.prBuiltins = saved.builtins;
+    qcvm.prNumbuiltins = saved.numbuiltins;
+    qcvm.prFunctions = saved.functions;
+    qcvm.prGlobalsFloat = saved.floats;
+    qcvm.prGlobalsInt = saved.ints;
+    qcvm.prStringsData = saved.strings;
+    qcvm.prStringsSize = saved.stringsSize;
+    prSetStatements(saved.statements);
     server_context.sv = saved.ctxSv;
     server_context.svs = saved.ctxSvs;
     restore();

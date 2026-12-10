@@ -12,16 +12,16 @@ import {
 } from "../../../src/core/model/mod_types.ts";
 import { SizeBuf } from "../../../src/core/common/common.ts";
 import {
-  ddef_t,
+  DDef,
   DEF_SAVEGLOBAL,
   ev_float,
   ev_string,
 } from "../../../src/core/progs/pr_comp.ts";
 import {
-  PR_AllocEdicts,
-  PR_FindSupportedEffects,
+  prAllocEdicts,
+  prFindSupportedEffects,
 } from "../../../src/core/progs/pr_edict.ts";
-import { PR_SetStringsData } from "../../../src/core/progs/progs.ts";
+import { prSetStringsData } from "../../../src/core/progs/progs.ts";
 import {
   client_t,
   EF_QEX_CANDLELIGHT,
@@ -102,9 +102,9 @@ function makeMsg(size) {
 // Fake a progs whose globals are `defs`: [ name, type, value ] each
 function withGlobals(defs, fn) {
   const old = {
-    defs: qcvm.pr_globaldefs,
-    globals: qcvm.pr_globals,
-    strings: qcvm.pr_strings_data,
+    defs: qcvm.prGlobaldefs,
+    globals: qcvm.prGlobals,
+    strings: qcvm.prStringsData,
   };
   try {
     const bytes = [0];
@@ -112,10 +112,10 @@ function withGlobals(defs, fn) {
     const buffer = new ArrayBuffer((defs.length + 1) * 4);
     const accessor = new EdictFieldAccessor(buffer, 0, defs.length + 1);
     defs.forEach(([name, type, value], i) => {
-      const def = new ddef_t();
+      const def = new DDef();
       def.type = type;
       def.ofs = i + 1;
-      def.s_name = bytes.length;
+      def.sName = bytes.length;
       for (const c of name) bytes.push(c.charCodeAt(0));
       bytes.push(0);
       // the value's float bits even for another type, so only the
@@ -124,14 +124,14 @@ function withGlobals(defs, fn) {
       globaldefs.push(def);
     });
 
-    qcvm.pr_globaldefs = globaldefs;
-    qcvm.pr_globals = accessor;
-    PR_SetStringsData(new Uint8Array(bytes));
+    qcvm.prGlobaldefs = globaldefs;
+    qcvm.prGlobals = accessor;
+    prSetStringsData(new Uint8Array(bytes));
     return fn();
   } finally {
-    qcvm.pr_globaldefs = old.defs;
-    qcvm.pr_globals = old.globals;
-    PR_SetStringsData(old.strings);
+    qcvm.prGlobaldefs = old.defs;
+    qcvm.prGlobals = old.globals;
+    prSetStringsData(old.strings);
   }
 }
 
@@ -158,7 +158,7 @@ Deno.test("PR_FindSupportedEffects enables the 2021 light bits only for a progs 
   ];
 
   for (const [label, defs, isqex] of cases) {
-    const mask = withGlobals(defs, PR_FindSupportedEffects);
+    const mask = withGlobals(defs, prFindSupportedEffects);
     const expected = isqex ? -1 : -1 & ~STRIPPED_BITS;
     assert(mask === expected, `${label}: mask ${mask}, expected ${expected}`);
   }
@@ -171,24 +171,24 @@ function withServer(mask, translate, fn) {
     progsSV: server_context.sv,
     clients: svs.clients,
     maxclients: svs.maxclients,
-    mask: qcvm.pr_effects_mask,
+    mask: qcvm.prEffectsMask,
     broken: qcvm.brokenEffects,
-    strings: qcvm.pr_strings_data,
+    strings: qcvm.prStringsData,
   };
   try {
-    qcvm.pr_effects_mask = mask;
+    qcvm.prEffectsMask = mask;
     qcvm.brokenEffects = translate;
     // v.model = 0 must name a model: give offset 0 a one-letter string
-    PR_SetStringsData(new Uint8Array([0x61, 0]));
+    prSetStringsData(new Uint8Array([0x61, 0]));
     return fn();
   } finally {
     Object.assign(sv, saved);
     server_context.sv = old.progsSV;
     svs.clients = old.clients;
     svs.maxclients = old.maxclients;
-    qcvm.pr_effects_mask = old.mask;
+    qcvm.prEffectsMask = old.mask;
     qcvm.brokenEffects = old.broken;
-    PR_SetStringsData(old.strings);
+    prSetStringsData(old.strings);
   }
 }
 
@@ -196,7 +196,7 @@ Deno.test("SV_WriteEntitiesToClient translates the rerelease's effect bits, or m
   for (const [label, translate, mask, cases] of WIRE_CASES) {
     for (const [qc, wire] of cases) {
       withServer(mask, translate, () => {
-        const edicts = PR_AllocEdicts(8, 105);
+        const edicts = prAllocEdicts(8, 105);
         server_context.sv = { max_edicts: 8, num_edicts: 8, edicts };
         sv.num_edicts = 4;
         sv.model_precache = ["", "maps/x.bsp", "progs/a.mdl"];
@@ -206,7 +206,7 @@ Deno.test("SV_WriteEntitiesToClient translates the rerelease's effect bits, or m
         for (const e of [2, 3]) {
           edicts[e].v.modelindex = 2;
           edicts[e].v.model = 0;
-          edicts[e].num_leafs = 1;
+          edicts[e].numLeafs = 1;
           edicts[e].leafnums[0] = 0;
         }
 
@@ -244,7 +244,7 @@ Deno.test("SV_WritePlayersToClient translates the rerelease's effect bits, or ma
   // The other player's effects byte is written only when a bit survives
   // (PF_EFFECTS), and ends the message here (no skin or weaponframe).
   const write = (effects) => {
-    const edicts = PR_AllocEdicts(4, 105);
+    const edicts = prAllocEdicts(4, 105);
     sv.model_precache = ["", "progs/player.mdl"];
     sv.time = 1;
     svs.maxclients = 2;
@@ -252,7 +252,7 @@ Deno.test("SV_WritePlayersToClient translates the rerelease's effect bits, or ma
     for (let i = 0; i < 2; i++) {
       edicts[i + 1].v.modelindex = 1;
       edicts[i + 1].v.health = 100;
-      edicts[i + 1].num_leafs = 1;
+      edicts[i + 1].numLeafs = 1;
       edicts[i + 1].leafnums[0] = 0;
       svs.clients.push({
         active: true,
@@ -297,7 +297,7 @@ Deno.test("PR_FindSupportedEffects keeps every bit for a progs that is the rerel
   const old = qcvm.qexProgs;
   try {
     qcvm.qexProgs = true;
-    assert(withGlobals([], PR_FindSupportedEffects) === -1, "mask");
+    assert(withGlobals([], prFindSupportedEffects) === -1, "mask");
   } finally {
     qcvm.qexProgs = old;
   }

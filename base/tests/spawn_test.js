@@ -15,9 +15,9 @@ import { contentGame } from "../../src/app/client_games.ts";
 import { cvarSetValue } from "../../src/core/console/cvar.ts";
 import { conSetAgentHook } from "../../src/core/console/console.ts";
 import { host_state } from "../../src/core/host/host_state.ts";
-import { EDICT_TO_PROG, PR_GetString } from "../../src/core/progs/progs.ts";
-import { ED_NewString } from "../../src/core/progs/pr_edict.ts";
-import { PR_ExecuteProgram } from "../../src/core/progs/pr_exec.ts";
+import { EDICT_TO_PROG, prGetString } from "../../src/core/progs/progs.ts";
+import { edNewString } from "../../src/core/progs/pr_edict.ts";
+import { prExecuteProgram } from "../../src/core/progs/pr_exec.ts";
 import { qcvm } from "../../src/core/progs/progs_state.ts";
 import { client_t, sv, svs } from "../../src/core/server/server.ts";
 import { SV_LinkEdict } from "../../src/core/server/world.ts";
@@ -69,9 +69,9 @@ function player(i) {
 
 function run_qc(i, func) {
   host_state.host_client = svs.clients[i];
-  qcvm.pr_global_struct.time = sv.time;
-  qcvm.pr_global_struct.self = EDICT_TO_PROG(player(i));
-  PR_ExecuteProgram(func);
+  qcvm.prGlobalStruct.time = sv.time;
+  qcvm.prGlobalStruct.self = EDICT_TO_PROG(player(i));
+  prExecuteProgram(func);
 }
 
 function join_guest(i) {
@@ -86,9 +86,9 @@ function join_guest(i) {
   client.edict = sv.edicts[i + 1];
   client.edict.clearFields();
   client.edict.v.colormap = i + 1;
-  client.edict.v.netname = ED_NewString(client.name);
-  run_qc(i, qcvm.pr_global_struct.ClientConnect);
-  run_qc(i, qcvm.pr_global_struct.PutClientInServer);
+  client.edict.v.netname = edNewString(client.name);
+  run_qc(i, qcvm.prGlobalStruct.ClientConnect);
+  run_qc(i, qcvm.prGlobalStruct.PutClientInServer);
   discard_messages();
 }
 
@@ -181,7 +181,7 @@ for (const map of ["start", "next"]) {
     }
     assertEqual(overlaps(), "", "overlapping players");
     for (let i = 0; i < MAX_PLAYERS; i++) {
-      assertEqual(PR_GetString(player(i).v.classname), "player", "classname");
+      assertEqual(prGetString(player(i).v.classname), "player", "classname");
     }
     // away from start's exit, which is to the east
     assert_all_walk([...Array(MAX_PLAYERS).keys()]);
@@ -194,7 +194,7 @@ Deno.test("base spawn: kill respawns a player clear of the others", async () => 
   join_guest(2);
   frames(2);
   for (let n = 0; n < 8; n++) {
-    run_qc(1, qcvm.pr_global_struct.ClientKill);
+    run_qc(1, qcvm.prGlobalStruct.ClientKill);
     frames(2);
     assertEqual(overlaps(), "", "overlapping players after kill " + n);
   }
@@ -229,10 +229,10 @@ Deno.test("base spawn: with every spawn point taken, the player on the one used 
 Deno.test("base spawn: a player who left doesn't hold a spawn point", async () => {
   await load("start", 1);
   join_guest(1);
-  run_qc(1, qcvm.pr_global_struct.ClientDisconnect);
+  run_qc(1, qcvm.prGlobalStruct.ClientDisconnect);
   svs.clients[1].active = false;
   assertEqual(player(1).v.solid, 0, "the empty slot is not solid");
-  run_qc(0, qcvm.pr_global_struct.ClientDisconnect);
+  run_qc(0, qcvm.prGlobalStruct.ClientDisconnect);
   join_guest(2);
   assert(at(2, start.start.origin), "the start is free again");
 });

@@ -5,19 +5,19 @@
 import { assertEqual } from "../../support/assert.js";
 import {
   floatToString,
-  PF_checkextension,
-  PF_ftos,
-  PF_vtos,
+  pfCheckextension,
+  pfFtos,
+  pfVtos,
   pr_brokenfloatconvert,
 } from "../../../src/core/progs/pr_builtins.ts";
 import {
   formatFloat32Fixed,
-  PF_Format5_1f,
+  pfFormat51f,
 } from "../../../src/core/progs/pr_print.ts";
 import { OFS_PARM0, OFS_RETURN } from "../../../src/core/progs/pr_comp.ts";
 import {
-  PR_GetString,
-  PR_SetStringsData,
+  prGetString,
+  prSetStringsData,
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
 } from "../../../src/core/progs/progs.ts";
@@ -27,14 +27,14 @@ import { qcvm } from "../../../src/core/progs/progs_state.ts";
 // restore function and the offset of each extra string
 function setup(strings = []) {
   const saved = {
-    float: qcvm.pr_globals_float,
-    int: qcvm.pr_globals_int,
-    strings: qcvm.pr_strings_data,
-    tempOfs: qcvm.pr_string_temp_ofs,
+    float: qcvm.prGlobalsFloat,
+    int: qcvm.prGlobalsInt,
+    strings: qcvm.prStringsData,
+    tempOfs: qcvm.prStringTempOfs,
   };
   const buffer = new ArrayBuffer(64 * 4);
-  qcvm.pr_globals_float = new Float32Array(buffer);
-  qcvm.pr_globals_int = new Int32Array(buffer);
+  qcvm.prGlobalsFloat = new Float32Array(buffer);
+  qcvm.prGlobalsInt = new Int32Array(buffer);
 
   const temp = STRINGTEMP_BUFFERS * STRINGTEMP_LENGTH;
   const encoded = strings.map((s) => new TextEncoder().encode(s + "\0"));
@@ -48,14 +48,14 @@ function setup(strings = []) {
     offsets.push(ofs);
     ofs += e.length;
   }
-  PR_SetStringsData(data);
-  qcvm.pr_string_temp_ofs = 1;
+  prSetStringsData(data);
+  qcvm.prStringTempOfs = 1;
 
   const restore = () => {
-    qcvm.pr_globals_float = saved.float;
-    qcvm.pr_globals_int = saved.int;
-    PR_SetStringsData(saved.strings);
-    qcvm.pr_string_temp_ofs = saved.tempOfs;
+    qcvm.prGlobalsFloat = saved.float;
+    qcvm.prGlobalsInt = saved.int;
+    prSetStringsData(saved.strings);
+    qcvm.prStringTempOfs = saved.tempOfs;
   };
   return { restore, offsets };
 }
@@ -73,15 +73,15 @@ function withBrokenFloatConvert(value, fn) {
 
 // ftos of a float32 given by its bits (so NaN keeps its sign)
 function ftos(bits) {
-  qcvm.pr_globals_int[OFS_PARM0] = bits;
-  PF_ftos();
-  return PR_GetString(qcvm.pr_globals_int[OFS_RETURN]);
+  qcvm.prGlobalsInt[OFS_PARM0] = bits;
+  pfFtos();
+  return prGetString(qcvm.prGlobalsInt[OFS_RETURN]);
 }
 
 function vtos(v) {
-  qcvm.pr_globals_float.set(v, OFS_PARM0);
-  PF_vtos();
-  return PR_GetString(qcvm.pr_globals_int[OFS_RETURN]);
+  qcvm.prGlobalsFloat.set(v, OFS_PARM0);
+  pfVtos();
+  return prGetString(qcvm.prGlobalsInt[OFS_RETURN]);
 }
 
 const bits = (f) => new Int32Array(new Float32Array([f]).buffer)[0];
@@ -173,15 +173,15 @@ Deno.test("checkextension records DP_SV_ROTATINGBMODEL and still answers false",
   const old = qcvm.rotatingBmodel;
   try {
     qcvm.rotatingBmodel = false;
-    qcvm.pr_globals_int[OFS_PARM0] = offsets[1];
-    PF_checkextension();
+    qcvm.prGlobalsInt[OFS_PARM0] = offsets[1];
+    pfCheckextension();
     assertEqual(qcvm.rotatingBmodel, false, "another name");
 
-    qcvm.pr_globals_int[OFS_PARM0] = offsets[0];
-    qcvm.pr_globals_float[OFS_RETURN] = 5;
-    PF_checkextension();
+    qcvm.prGlobalsInt[OFS_PARM0] = offsets[0];
+    qcvm.prGlobalsFloat[OFS_RETURN] = 5;
+    pfCheckextension();
     assertEqual(qcvm.rotatingBmodel, true, "recorded");
-    assertEqual(qcvm.pr_globals_float[OFS_RETURN], 0, "answer");
+    assertEqual(qcvm.prGlobalsFloat[OFS_RETURN], 0, "answer");
   } finally {
     qcvm.rotatingBmodel = old;
     restore();
@@ -197,5 +197,5 @@ Deno.test("PF_Format5_1f prints as C's %5.1f", () => {
     [Infinity, "  inf"],
     [-12345.5, "-12345.5"],
   ];
-  for (const [v, text] of cases) assertEqual(PF_Format5_1f(v), text, text);
+  for (const [v, text] of cases) assertEqual(pfFormat51f(v), text, text);
 });

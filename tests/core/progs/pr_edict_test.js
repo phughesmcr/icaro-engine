@@ -1,40 +1,40 @@
-// pr_edict.ts: edicts, their lookup and indices, and ED_ParseGlobals.
+// pr_edict.ts: edicts, their lookup and indices, and edParseGlobals.
 import { assertEqual, assertThrows } from "../../support/assert.js";
 import {
-  ED_Alloc,
-  ED_FindField,
-  ED_FindFieldOffset,
-  ED_FindFunction,
-  ED_FindGlobal,
-  ED_Free,
-  ED_NewString,
-  ED_ParseEdict,
-  ED_ParseEpair,
-  ED_ParseGlobals,
-  ED_Write,
-  PR_AllocEdicts,
-  PR_LoadProgs,
+  edAlloc,
+  edFindField,
+  edFindFieldOffset,
+  edFindFunction,
+  edFindGlobal,
+  edFree,
+  edNewString,
+  edParseEdict,
+  edParseEpair,
+  edParseGlobals,
+  edWrite,
+  prAllocEdicts,
+  prLoadProgs,
 } from "../../../src/core/progs/pr_edict.ts";
 import {
-  PR_GlobalString,
-  PR_GlobalStringNoContents,
-  PR_UglyValueString,
-  PR_ValueString,
+  prGlobalString,
+  prGlobalStringNoContents,
+  prUglyValueString,
+  prValueString,
 } from "../../../src/core/progs/pr_print.ts";
 import {
   EDICT_NUM,
   NUM_FOR_EDICT,
-  PR_GetString,
-  PR_SetStringsData,
+  prGetString,
+  prSetStringsData,
 } from "../../../src/core/progs/progs.ts";
 import * as pr from "../../../src/core/progs/progs.ts";
 import { server_context } from "../../../src/core/host/server_context.ts";
 // registers the effect keys' hook
 import "../../../src/core/server/pr_particles.ts";
 import {
-  ddef_t,
+  DDef,
   DEF_SAVEGLOBAL,
-  dfunction_t,
+  DFunction,
   ev_field,
   ev_float,
   ev_function,
@@ -58,7 +58,7 @@ Deno.test("ED_Alloc never reuses reserved client edicts", () => {
     max_edicts: 10,
     num_edicts: 6,
     time: 10,
-    edicts: PR_AllocEdicts(10, 105),
+    edicts: prAllocEdicts(10, 105),
   };
   const serverStatic = { maxclients: 4 };
 
@@ -71,7 +71,7 @@ Deno.test("ED_Alloc never reuses reserved client edicts", () => {
     server_context.sv = server;
     server_context.svs = serverStatic;
 
-    const allocated = ED_Alloc();
+    const allocated = edAlloc();
     if (allocated.index !== 5) {
       throw new Error(`expected edict 5, got ${allocated.index}`);
     }
@@ -95,72 +95,72 @@ const strings = new TextEncoder().encode("\0alpha\0beta\0alpha\0");
 
 const ALPHA = 1, BETA = 7, ALPHA2 = 12;
 
-function def(s_name, ofs) {
-  const d = new ddef_t();
-  d.s_name = s_name;
+function def(sName, ofs) {
+  const d = new DDef();
+  d.sName = sName;
   d.ofs = ofs;
   return d;
 }
 
-function func(s_name) {
-  const f = new dfunction_t();
-  f.s_name = s_name;
+function func(sName) {
+  const f = new DFunction();
+  f.sName = sName;
   return f;
 }
 
 Deno.test("ED_Find* give the first def of a name and follow a reloaded progs", () => {
   const old = {
-    fields: qcvm.pr_fielddefs,
-    globals: qcvm.pr_globaldefs,
-    functions: qcvm.pr_functions,
-    strings: qcvm.pr_strings_data,
+    fields: qcvm.prFielddefs,
+    globals: qcvm.prGlobaldefs,
+    functions: qcvm.prFunctions,
+    strings: qcvm.prStringsData,
   };
 
   try {
-    pr.PR_SetStringsData(strings);
-    qcvm.pr_fielddefs = [def(BETA, 10), def(ALPHA, 20), def(ALPHA2, 30)];
-    qcvm.pr_globaldefs = [def(BETA, 10), def(ALPHA, 20), def(ALPHA2, 30)];
+    pr.prSetStringsData(strings);
+    qcvm.prFielddefs = [def(BETA, 10), def(ALPHA, 20), def(ALPHA2, 30)];
+    qcvm.prGlobaldefs = [def(BETA, 10), def(ALPHA, 20), def(ALPHA2, 30)];
     const functions = [func(BETA), func(ALPHA), func(ALPHA2)];
-    qcvm.pr_functions = functions;
+    qcvm.prFunctions = functions;
 
-    if (ED_FindField("alpha").ofs !== 20) {
+    if (edFindField("alpha").ofs !== 20) {
       throw new Error("field: first duplicate must win");
     }
-    if (ED_FindField("beta").ofs !== 10) throw new Error("field beta");
-    if (ED_FindField("gamma") !== null) {
+    if (edFindField("beta").ofs !== 10) throw new Error("field beta");
+    if (edFindField("gamma") !== null) {
       throw new Error("field: a missing name gives null");
     }
-    if (ED_FindGlobal("alpha").ofs !== 20) {
+    if (edFindGlobal("alpha").ofs !== 20) {
       throw new Error("global: first duplicate must win");
     }
-    if (ED_FindGlobal("gamma") !== null) {
+    if (edFindGlobal("gamma") !== null) {
       throw new Error("global: a missing name gives null");
     }
-    if (ED_FindFunction("alpha") !== functions[1]) {
+    if (edFindFunction("alpha") !== functions[1]) {
       throw new Error("function: first duplicate must win");
     }
-    if (ED_FindFunction("gamma") !== null) {
+    if (edFindFunction("gamma") !== null) {
       throw new Error("function: a missing name gives null");
     }
 
     // a new progs replaces the tables
-    qcvm.pr_fielddefs = [def(ALPHA, 99)];
-    if (ED_FindField("alpha").ofs !== 99) {
+    qcvm.prFielddefs = [def(ALPHA, 99)];
+    if (edFindField("alpha").ofs !== 99) {
       throw new Error("field index went stale after a reload");
     }
-    if (ED_FindField("beta") !== null) {
+    if (edFindField("beta") !== null) {
       throw new Error("stale field index still finds beta");
     }
   } finally {
-    pr.PR_SetStringsData(old.strings);
-    qcvm.pr_fielddefs = old.fields;
-    qcvm.pr_globaldefs = old.globals;
-    qcvm.pr_functions = old.functions;
+    pr.prSetStringsData(old.strings);
+    qcvm.prFielddefs = old.fields;
+    qcvm.prGlobaldefs = old.globals;
+    qcvm.prFunctions = old.functions;
   }
 });
 
 // Assertions on pr_edict.c's null results and the locals around them: names
-// the lookups and parsers find or miss, the "angle" key hack, when ED_Alloc
+// the lookups and parsers find or miss, the "angle" key hack, when edAlloc
 // reuses a freed edict, and a missing progs.dat.
 // string table offsets
 const STRINGS = "\0angles\0origin\0g\0fn\0";
@@ -177,12 +177,12 @@ const S_FN = 17;
 // function, then restores the VM. fn gets what was printed.
 function withVM(fn) {
   const saved = {
-    pr_fielddefs: qcvm.pr_fielddefs,
-    pr_functions: qcvm.pr_functions,
-    pr_globaldefs: qcvm.pr_globaldefs,
-    pr_globals: qcvm.pr_globals,
-    pr_globals_int: qcvm.pr_globals_int,
-    pr_strings_data: qcvm.pr_strings_data,
+    prFielddefs: qcvm.prFielddefs,
+    prFunctions: qcvm.prFunctions,
+    prGlobaldefs: qcvm.prGlobaldefs,
+    prGlobals: qcvm.prGlobals,
+    prGlobalsInt: qcvm.prGlobalsInt,
+    prStringsData: qcvm.prStringsData,
     sv: server_context.sv,
   };
   const printed = [];
@@ -191,23 +191,23 @@ function withVM(fn) {
     () => {},
   );
   try {
-    PR_SetStringsData(new TextEncoder().encode(STRINGS));
-    qcvm.pr_fielddefs = [
-      { type: 0, ofs: 0, s_name: 0 },
-      { type: ev_vector, ofs: 1, s_name: S_ANGLES },
-      { type: ev_vector, ofs: 4, s_name: S_ORIGIN },
+    prSetStringsData(new TextEncoder().encode(STRINGS));
+    qcvm.prFielddefs = [
+      { type: 0, ofs: 0, sName: 0 },
+      { type: ev_vector, ofs: 1, sName: S_ANGLES },
+      { type: ev_vector, ofs: 4, sName: S_ORIGIN },
     ];
-    qcvm.pr_globaldefs = [{ type: ev_float, ofs: 28, s_name: S_G }];
-    qcvm.pr_functions = [{ s_name: 0 }, { s_name: S_FN }];
-    qcvm.pr_globals = { getFloat: () => 2 };
+    qcvm.prGlobaldefs = [{ type: ev_float, ofs: 28, sName: S_G }];
+    qcvm.prFunctions = [{ sName: 0 }, { sName: S_FN }];
+    qcvm.prGlobals = { getFloat: () => 2 };
     fn(printed);
   } finally {
-    PR_SetStringsData(saved.pr_strings_data);
-    qcvm.pr_fielddefs = saved.pr_fielddefs;
-    qcvm.pr_functions = saved.pr_functions;
-    qcvm.pr_globaldefs = saved.pr_globaldefs;
-    qcvm.pr_globals = saved.pr_globals;
-    qcvm.pr_globals_int = saved.pr_globals_int;
+    prSetStringsData(saved.prStringsData);
+    qcvm.prFielddefs = saved.prFielddefs;
+    qcvm.prFunctions = saved.prFunctions;
+    qcvm.prGlobaldefs = saved.prGlobaldefs;
+    qcvm.prGlobals = saved.prGlobals;
+    qcvm.prGlobalsInt = saved.prGlobalsInt;
     server_context.sv = saved.sv;
     common.conSetPrintFunctions(null, null);
   }
@@ -215,17 +215,17 @@ function withVM(fn) {
 
 Deno.test("ED_FindFieldOffset gives a field's offset, or -1 without one", () => {
   withVM(() => {
-    assertEqual(ED_FindFieldOffset("nope_field"), -1, "missing");
-    assertEqual(ED_FindFieldOffset("origin"), 4, "origin");
+    assertEqual(edFindFieldOffset("nope_field"), -1, "missing");
+    assertEqual(edFindFieldOffset("origin"), 4, "origin");
   });
 });
 
 Deno.test("values of a type the engine can't show print as a bad type", () => {
   withVM(() => {
-    const ed = PR_AllocEdicts(1, 8)[0];
+    const ed = prAllocEdicts(1, 8)[0];
     const show = (type) =>
-      PR_ValueString(type, ed._fieldAccessor, 0) + "|" +
-      PR_UglyValueString(type, ed._fieldAccessor, 0);
+      prValueString(type, ed._fieldAccessor, 0) + "|" +
+      prUglyValueString(type, ed._fieldAccessor, 0);
     assertEqual(show(ev_pointer), "pointer|bad type 7", "pointer");
     assertEqual(show(8), "bad type 8|bad type 8", "integer");
     assertEqual(show(9 | DEF_SAVEGLOBAL), "bad type 9|bad type 9", "unknown");
@@ -234,19 +234,19 @@ Deno.test("values of a type the engine can't show print as a bad type", () => {
 
 Deno.test("PR_GlobalString and PR_GlobalStringNoContents mark an unknown offset", () => {
   withVM(() => {
-    assertEqual(PR_GlobalString(5), "5(???)".padEnd(20) + " ", "unknown");
+    assertEqual(prGlobalString(5), "5(???)".padEnd(20) + " ", "unknown");
     assertEqual(
-      PR_GlobalStringNoContents(5),
+      prGlobalStringNoContents(5),
       "5(???)".padEnd(20) + " ",
       "unknown, no contents",
     );
     assertEqual(
-      PR_GlobalString(28),
+      prGlobalString(28),
       "28(g)  2.0".padEnd(20) + " ",
       "known",
     );
     assertEqual(
-      PR_GlobalStringNoContents(28),
+      prGlobalStringNoContents(28),
       "28(g)".padEnd(20) + " ",
       "known, no contents",
     );
@@ -255,27 +255,27 @@ Deno.test("PR_GlobalString and PR_GlobalStringNoContents mark an unknown offset"
 
 Deno.test("ED_ParseEpair finds field and function names or returns false", () => {
   withVM((printed) => {
-    const ed = PR_AllocEdicts(1, 8)[0];
+    const ed = prAllocEdicts(1, 8)[0];
     assertEqual(
-      ED_ParseEpair(ed._fieldAccessor, { type: ev_field, ofs: 0 }, "nope"),
+      edParseEpair(ed._fieldAccessor, { type: ev_field, ofs: 0 }, "nope"),
       false,
       "field",
     );
     assertEqual(
-      ED_ParseEpair(ed._fieldAccessor, { type: ev_function, ofs: 0 }, "nope"),
+      edParseEpair(ed._fieldAccessor, { type: ev_function, ofs: 0 }, "nope"),
       false,
       "function",
     );
     assertEqual(
-      ED_ParseEpair(ed._fieldAccessor, { type: ev_function, ofs: 0 }, "fn"),
+      edParseEpair(ed._fieldAccessor, { type: ev_function, ofs: 0 }, "fn"),
       true,
       "known function",
     );
     assertEqual(ed._fieldAccessor.getInt32(0), 1, "function number");
     // a field value is the global that holds the field's offset
-    qcvm.pr_globals_int = new Int32Array([0, 0, 0, 0, 123]);
+    qcvm.prGlobalsInt = new Int32Array([0, 0, 0, 0, 123]);
     assertEqual(
-      ED_ParseEpair(ed._fieldAccessor, { type: ev_field, ofs: 1 }, "origin"),
+      edParseEpair(ed._fieldAccessor, { type: ev_field, ofs: 1 }, "origin"),
       true,
       "known field",
     );
@@ -290,7 +290,7 @@ Deno.test("ED_ParseEpair finds field and function names or returns false", () =>
 
 Deno.test("ED_ParseGlobals raises a Host_Error when a known global fails to parse", () => {
   withVM(() => {
-    qcvm.pr_globaldefs = [{ type: ev_function, ofs: 0, s_name: S_G }];
+    qcvm.prGlobaldefs = [{ type: ev_function, ofs: 0, sName: S_G }];
     const errors = [];
     const oldHostError = server_context.Host_Error;
     server_context.Host_Error = (message) => {
@@ -299,7 +299,7 @@ Deno.test("ED_ParseGlobals raises a Host_Error when a known global fails to pars
     };
     try {
       try {
-        ED_ParseGlobals('"g" "nope" }');
+        edParseGlobals('"g" "nope" }');
       } catch (e) {
         if (e.message !== "host error") throw e;
       }
@@ -312,23 +312,23 @@ Deno.test("ED_ParseGlobals raises a Host_Error when a known global fails to pars
 
 Deno.test('ED_ParseEdict turns "angle" into a yaw and leaves the next key alone', () => {
   withVM(() => {
-    const edicts = PR_AllocEdicts(2, 8);
+    const edicts = prAllocEdicts(2, 8);
     server_context.sv = { edicts };
     const ent = edicts[1];
-    ED_ParseEdict('"angle" "90" "origin" "1 2 3" }', ent);
+    edParseEdict('"angle" "90" "origin" "1 2 3" }', ent);
     const f = (ofs) => ent._fieldAccessor.getFloat(ofs);
     assertEqual([f(1), f(2), f(3)].join(" "), "0 90 0", "angles");
     assertEqual([f(4), f(5), f(6)].join(" "), "1 2 3", "origin");
     assertEqual(ent.free, false, "in use");
 
-    ED_ParseEdict("}", ent);
+    edParseEdict("}", ent);
     assertEqual(ent.free, true, "an empty dictionary frees the edict");
   });
 });
 
 Deno.test("ED_Alloc reuses a freed edict only after half a second", () => {
   withVM(() => {
-    const edicts = PR_AllocEdicts(8, 8);
+    const edicts = prAllocEdicts(8, 8);
     const fake = { edicts, num_edicts: 4, max_edicts: 8, time: 10 };
     server_context.sv = fake;
     const oldSvs = server_context.svs;
@@ -338,10 +338,10 @@ Deno.test("ED_Alloc reuses a freed edict only after half a second", () => {
       edicts[2].freetime = 9.8; // too recent
       edicts[3].free = true;
       edicts[3].freetime = 9;
-      assertEqual(ED_Alloc(), edicts[3], "reused");
+      assertEqual(edAlloc(), edicts[3], "reused");
       assertEqual(edicts[3].free, false, "cleared");
       assertEqual(fake.num_edicts, 4, "no growth");
-      assertEqual(ED_Alloc(), edicts[4], "appended");
+      assertEqual(edAlloc(), edicts[4], "appended");
       assertEqual(fake.num_edicts, 5, "grown");
     } finally {
       server_context.svs = oldSvs;
@@ -355,7 +355,7 @@ Deno.test("PR_LoadProgs raises a Sys_Error when progs.dat is missing", () => {
   try {
     let message = null;
     try {
-      PR_LoadProgs(null);
+      prLoadProgs(null);
     } catch (e) {
       message = e.message;
     }
@@ -375,7 +375,7 @@ Deno.test("ED_ParseGlobals returns the text after the closing brace", () => {
   );
   try {
     // no global defs: every key is reported and skipped
-    const rest = ED_ParseGlobals('"a" "1"\n"b" "x } y"\n}\n{ "c" "d" }');
+    const rest = edParseGlobals('"a" "1"\n"b" "x } y"\n}\n{ "c" "d" }');
     assertEqual(rest.trim(), '{ "c" "d" }', "rest");
     assertEqual(
       printed.join(""),
@@ -398,7 +398,7 @@ Deno.test("ED_ParseGlobals raises a Host_Error on EOF or a } in the value positi
   try {
     for (const text of ['"a" "1"\n', '"a"\n', '"a" }\n']) {
       assertThrows(
-        () => ED_ParseGlobals(text),
+        () => edParseGlobals(text),
         /^host error$/,
         `Host_Error for ${JSON.stringify(text)}`,
       );
@@ -425,7 +425,7 @@ Deno.test("EDICT_NUM and NUM_FOR_EDICT raise Host_Error", () => {
   };
 
   try {
-    const edicts = PR_AllocEdicts(2, 105);
+    const edicts = prAllocEdicts(2, 105);
     server_context.sv = { num_edicts: 1, max_edicts: 2, edicts };
 
     let threw = false;
@@ -459,7 +459,7 @@ Deno.test("EDICT_NUM and NUM_FOR_EDICT raise Host_Error", () => {
 
 Deno.test("ED_Free unlinks the edict from the area node list", () => {
   const oldSV = server_context.sv;
-  const edicts = PR_AllocEdicts(4, 105);
+  const edicts = prAllocEdicts(4, 105);
   const head = new Link();
   clearLink(head);
 
@@ -468,49 +468,49 @@ Deno.test("ED_Free unlinks the edict from the area node list", () => {
     insertLinkBefore(edicts[2].area, head);
     assertEqual(head.next, edicts[2].area, "linked before free");
 
-    ED_Free(edicts[2]);
+    edFree(edicts[2]);
 
     assertEqual(head.next, head, "list empty after free");
     assertEqual(edicts[2].free, true, "edict freed");
-    ED_Free(edicts[3]); // never linked: must not throw
+    edFree(edicts[3]); // never linked: must not throw
   } finally {
     server_context.sv = oldSV;
   }
 });
 
 Deno.test("ED_NewString keeps bytes >= 0x80 as single bytes", () => {
-  const oldStrings = qcvm.pr_strings_data;
+  const oldStrings = qcvm.prStringsData;
 
   try {
-    PR_SetStringsData(new Uint8Array([0]));
+    prSetStringsData(new Uint8Array([0]));
     const gold = "\xc7\xef\xec\xe4\\nx";
-    const ofs = ED_NewString(gold);
-    assertEqual(PR_GetString(ofs), "\xc7\xef\xec\xe4\nx", "round trip");
-    assertEqual(qcvm.pr_strings_size, 1 + 6 + 1, "one byte per character");
+    const ofs = edNewString(gold);
+    assertEqual(prGetString(ofs), "\xc7\xef\xec\xe4\nx", "round trip");
+    assertEqual(qcvm.prStringsSize, 1 + 6 + 1, "one byte per character");
   } finally {
-    PR_SetStringsData(oldStrings);
+    prSetStringsData(oldStrings);
   }
 });
 
 Deno.test("ED_NewString grows the string table geometrically and keeps earlier offsets", () => {
-  const oldStrings = qcvm.pr_strings_data;
+  const oldStrings = qcvm.prStringsData;
 
   try {
-    PR_SetStringsData(new Uint8Array([0, 0x41, 0]));
+    prSetStringsData(new Uint8Array([0, 0x41, 0]));
     const offsets = [];
     let reallocations = 0;
-    let buffer = qcvm.pr_strings_data;
+    let buffer = qcvm.prStringsData;
     for (let i = 0; i < 1000; i++) {
-      offsets.push(ED_NewString("str" + i));
-      if (qcvm.pr_strings_data !== buffer) {
+      offsets.push(edNewString("str" + i));
+      if (qcvm.prStringsData !== buffer) {
         reallocations++;
-        buffer = qcvm.pr_strings_data;
+        buffer = qcvm.prStringsData;
       }
     }
 
-    assertEqual(PR_GetString(1), "A", "original strings survive growth");
+    assertEqual(prGetString(1), "A", "original strings survive growth");
     for (let i = 0; i < offsets.length; i++) {
-      assertEqual(PR_GetString(offsets[i]), "str" + i, "string " + i);
+      assertEqual(prGetString(offsets[i]), "str" + i, "string " + i);
     }
     assertEqual(
       offsets[1],
@@ -523,18 +523,18 @@ Deno.test("ED_NewString grows the string table geometrically and keeps earlier o
       "reallocations are logarithmic, got " + reallocations,
     );
     assertEqual(
-      PR_GetString(qcvm.pr_strings_size),
+      prGetString(qcvm.prStringsSize),
       "",
       "spare capacity reads as empty",
     );
   } finally {
-    PR_SetStringsData(oldStrings);
+    prSetStringsData(oldStrings);
   }
 });
 
-// id's PR_UglyValueString writes "%f", and ED_ParseEpair reads it with atof
+// id's prUglyValueString writes "%f", and edParseEpair reads it with atof
 Deno.test("saved floats are written as %f and read back", () => {
-  const accessor = PR_AllocEdicts(1, 105)[0]._fieldAccessor;
+  const accessor = prAllocEdicts(1, 105)[0]._fieldAccessor;
   const cases = [
     [0.1, "0.100000"],
     [1e-7, "0.000000"],
@@ -543,11 +543,11 @@ Deno.test("saved floats are written as %f and read back", () => {
     [Infinity, "inf"],
     [-Infinity, "-inf"],
   ];
-  const def = Object.assign(new ddef_t(), { type: ev_float });
+  const def = Object.assign(new DDef(), { type: ev_float });
   for (const [value, text] of cases) {
     accessor.setFloat(0, value);
-    assertEqual(PR_UglyValueString(ev_float, accessor, 0), text, "written");
-    ED_ParseEpair(accessor, def, text);
+    assertEqual(prUglyValueString(ev_float, accessor, 0), text, "written");
+    edParseEpair(accessor, def, text);
     const back = value === 1e-7 ? 0 : Math.fround(value);
     assertEqual(Object.is(accessor.getFloat(0), back), true, "read " + text);
   }
@@ -555,18 +555,18 @@ Deno.test("saved floats are written as %f and read back", () => {
 
 Deno.test("a savegame keeps effect numbers for progs without the fields", () => {
   withVM(() => {
-    const edicts = PR_AllocEdicts(3, 8);
+    const edicts = prAllocEdicts(3, 8);
     server_context.sv = { edicts };
-    ED_ParseEdict('"traileffectnum" "3" "emiteffectnum" "4" }', edicts[1]);
+    edParseEdict('"traileffectnum" "3" "emiteffectnum" "4" }', edicts[1]);
     const lines = [];
-    qcvm.pr_fielddefs = [{ type: 0, ofs: 0, s_name: 0 }];
-    ED_Write(lines, edicts[1]);
+    qcvm.prFielddefs = [{ type: 0, ofs: 0, sName: 0 }];
+    edWrite(lines, edicts[1]);
     assertEqual(
       lines.join(" "),
       '{ "traileffectnum" "3" "emiteffectnum" "4" }',
       "written",
     );
-    ED_ParseEdict(lines.slice(1).join("\n"), edicts[2]);
+    edParseEdict(lines.slice(1).join("\n"), edicts[2]);
     assertEqual(edicts[2].traileffectnum, 3, "read back");
     assertEqual(edicts[2].emiteffectnum, 4, "read back");
   });

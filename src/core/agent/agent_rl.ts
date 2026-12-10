@@ -24,7 +24,7 @@ import {
 } from "../common/engine_defs.ts";
 import { cmdExecuteString, srcCommand } from "../console/cmd.ts";
 import { FL_MONSTER, sv } from "../server/server.ts";
-import { PR_GetString } from "../progs/progs.ts";
+import { prGetString } from "../progs/progs.ts";
 import { CL_ClampPitch } from "../client/cl_input.ts";
 import {
   Agent_BrushKind,
@@ -417,7 +417,7 @@ function Agent_RLGather(k: number, use_truth: boolean) {
     for (let i = 1; i < sv.num_edicts; i++) {
       const ed = Agent_Edict(i);
       if (ed === null) continue;
-      const kind = TRIGGER_KINDS[PR_GetString(ed.v.classname)];
+      const kind = TRIGGER_KINDS[prGetString(ed.v.classname)];
       if (kind === undefined) continue;
       Agent_RLOffer(
         k,
