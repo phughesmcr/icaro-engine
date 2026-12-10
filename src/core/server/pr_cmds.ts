@@ -905,7 +905,7 @@ function PF_walkmove(): void {
     return;
   }
 
-  const yawRad = yaw * M_PI / 180;
+  const yawRad = Math.fround(yaw * M_PI * 2 / 360); // C's float yaw
   const move = walkmove_move;
   move[0] = Math.cos(yawRad) * dist;
   move[1] = Math.sin(yawRad) * dist;
