@@ -38,9 +38,9 @@ import {
   TL_HudEdges,
   TL_HudLift,
   TL_MOVABLE,
+  tl_state,
 } from "./touch_layout.ts";
 import { WakeLock_Hold, WakeLock_Release } from "../wake_lock.ts";
-import { tl_state } from "./touch_layout_state.ts";
 
 // CVARS (archived, set from the Touch Controls menu)
 

@@ -28,7 +28,7 @@ const input = await import("../src/platform/browser/in_web.ts");
 const touch = await import("../src/platform/browser/touch/touch.ts");
 const webxr = await import("../src/platform/browser/webxr.ts");
 const sound = await import("../src/core/sound/snd_dma.ts");
-const { sound_state } = await import("../src/core/sound/sound_state.ts");
+const { sound_state } = sound;
 
 function makeEvent(props) {
   const event = {

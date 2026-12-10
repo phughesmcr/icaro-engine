@@ -3,7 +3,7 @@
  * The sound system, on the Web Audio API. Where C mixes, each playing channel
  * has an `AudioBufferSourceNode` and a gain for each ear (`ChannelVoice`).
  *
- * Origin: WinQuake/snd_dma.c; WinQuake/snd_win.c; Ironwail Quake/snd_dma.c; Ironwail Quake/snd_mix.c
+ * Origin: WinQuake/snd_dma.c; WinQuake/sound.h; WinQuake/snd_win.c; Ironwail Quake/snd_dma.c; Ironwail Quake/snd_mix.c
  *
  * The underwater filter (`snd_waterfx`) is Ironwail's: `snd_dma.c`
  * `S_UnderwaterIntensityForContents` and `snd_mix.c` `S_SetUnderwaterIntensity`.
@@ -46,7 +46,6 @@ import {
   sound_nominal_clip_dist,
   volume,
 } from "./sound.ts";
-import { sound_state } from "./sound_state.ts";
 import { S_LoadSound } from "./snd_mem.ts";
 import { vec3_origin } from "../common/mathlib.ts";
 import { Mod_PointInLeaf } from "../model/model.ts";
@@ -59,6 +58,25 @@ import {
   NUM_AMBIENTS,
 } from "../model/bspfile.ts";
 import type { SoundListener } from "../draw/render_port.ts";
+
+export interface sound_state_t {
+  /** the channels in use: ambients, dynamics, then statics (S_StaticSound) */
+  total_channels: number;
+  /**
+   * the play clock in SND_SPEED sample frames; the port takes it from the
+   * AudioContext clock (S_UpdatePaintedtime), as it has no mixer
+   */
+  paintedtime: number;
+  /** S_BlockSound / S_UnblockSound nesting count; > 0 while suspended */
+  snd_blocked: number;
+}
+
+/** The sound globals of snd_dma.c and sound.h that more than one module reads. */
+export const sound_state: sound_state_t = {
+  total_channels: 0,
+  paintedtime: 0,
+  snd_blocked: 0,
+};
 
 /** What S_Init starts and S_Shutdown closes */
 interface SoundOutput {

@@ -2,7 +2,7 @@
 
 import { assertEqual, assertThrows } from "./support/assert.js";
 import { TD_MountBase } from "./support/test_data.js";
-import { gl_texfilter } from "../src/core/draw/gl_texfilter_state.ts";
+import { gl_texfilter } from "../src/core/draw/gl_texfilter.ts";
 import { com_args_state } from "../src/core/common/com_args_state.ts";
 
 // Bootstrap the renderer's circular module graph in its safe order.

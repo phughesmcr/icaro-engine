@@ -31,8 +31,8 @@ import {
   GL_NEAREST,
   GL_NEAREST_MIPMAP_LINEAR,
   GL_NEAREST_MIPMAP_NEAREST,
+  gl_texfilter,
 } from "./gl_texfilter.ts";
-import { gl_texfilter } from "./gl_texfilter_state.ts";
 import { con_state } from "../console/con_state.ts";
 import { game_client_state } from "../game/game_client.ts";
 import { Image_FindExternal, Image_LoadExternal } from "./image.ts";

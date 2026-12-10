@@ -1,7 +1,7 @@
 // model.ts, mod_shared.ts and gl_model_upload.ts: texture loading, filtering,
 // subdivision and sky sizes.
 import { assertEqual, assertThrows } from "./support/assert.js";
-import { gl_texfilter } from "../src/core/draw/gl_texfilter_state.ts";
+import { gl_texfilter } from "../src/core/draw/gl_texfilter.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");

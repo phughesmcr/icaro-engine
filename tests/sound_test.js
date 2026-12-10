@@ -5,7 +5,7 @@ import { assertEqual } from "./support/assert.js";
 import { addFakePack, makeWav, withSound } from "./support/fake_audio.js";
 const cmd = await import("../src/core/console/cmd.ts");
 const cvar = await import("../src/core/console/cvar.ts");
-import { sound_state } from "../src/core/sound/sound_state.ts";
+import { sound_state } from "../src/core/sound/snd_dma.ts";
 const sound = await import("../src/core/sound/sound.ts");
 const { AMBIENT_WATER, NUM_AMBIENTS } = await import(
   "../src/core/model/bspfile.ts"

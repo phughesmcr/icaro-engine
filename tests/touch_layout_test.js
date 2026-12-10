@@ -3,7 +3,7 @@ import { makeInputDom, withFakeGlobals } from "./support/fake_input_dom.js";
 import { menu_state } from "../src/games/shared/menu/menu_state.ts";
 import { cmd_state } from "../src/core/console/cmd_state.ts";
 import { cvar_state } from "../src/core/console/cvar_state.ts";
-import { tl_state } from "../src/platform/browser/touch/touch_layout_state.ts";
+import { tl_state } from "../src/platform/browser/touch/touch_layout.ts";
 import { key_state } from "../src/core/keys/key_state.ts"; // Touch HUD layout profiles (touch_layout.ts), the touch controls placing
 // buttons from them (touch.ts), and the layout editor (touch_editor.ts)
 

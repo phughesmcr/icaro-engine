@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 /**
  * Sound types, the channels, and the cvars other modules use.
- * `sound_state.ts` has the rest of sound.h's globals.
+ * `snd_dma.ts` (`sound_state`) has the rest of sound.h's globals.
  *
  * Origin: WinQuake/sound.h
  *
