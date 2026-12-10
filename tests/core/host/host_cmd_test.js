@@ -9,7 +9,7 @@ import { comArgsState } from "../../../src/core/common/com_args_state.ts";
 await import("../../../src/render/gl_rsurf.ts");
 const common = await import("../../../src/core/common/common.ts");
 const cmd = await import("../../../src/core/console/cmd.ts");
-const consolejs = await import("../../../src/core/console/console.ts");
+const sprintf_ns = await import("../../../src/core/console/sprintf.ts");
 const zone = await import("../../../src/core/common/zone.ts");
 const host_cmd = await import("../../../src/core/host/host_cmd.ts");
 const { quakeGame } = await import("../../../src/games/quake/game.ts");
@@ -50,7 +50,7 @@ const printed = [];
 common.conSetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
-      args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
+      args.length === 0 ? String(fmt) : sprintf_ns.sprintf(fmt, ...args),
     ),
   () => {},
 );
@@ -94,7 +94,7 @@ Deno.test("vibrate with or without arguments prints nothing", () => {
 common.conSetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
-      args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
+      args.length === 0 ? String(fmt) : sprintf_ns.sprintf(fmt, ...args),
     ),
   () => {},
 );
@@ -226,7 +226,7 @@ Deno.test("god, notarget and give follow Ironwail on the base's start", async ()
 common.conSetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
-      args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
+      args.length === 0 ? String(fmt) : sprintf_ns.sprintf(fmt, ...args),
     ),
   () => {},
 );

@@ -92,8 +92,6 @@ import { conState } from "../console/con_state.ts";
 import { keyState } from "../keys/key_state.ts";
 import { INPUT_RegisterPort } from "../../platform/ports/input_port.ts";
 
-export { scr_viewsize };
-
 // GL SCREEN STATE
 
 let scr_conlines = 0; // lines of console to display

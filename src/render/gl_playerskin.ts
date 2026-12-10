@@ -2,7 +2,7 @@
 // R_TranslatePlayerSkin
 // Split out of gl_rmisc.ts so gl_mesh.ts can read and retranslate player
 // skins without importing gl_rmisc.ts, which imports gl_rmain.ts (the
-// renderer import cycle). gl_rmisc.ts re-exports everything here.
+// renderer import cycle).
 
 import * as THREE from "three";
 import { gl_max_size, gl_playermip } from "./glquake.ts";

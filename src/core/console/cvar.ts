@@ -14,9 +14,9 @@ import type { CmdAddCommand, CmdExecutionContext } from "./cmd_state.ts";
 import {
   Cvar,
   type CvarCompletion,
-  type CvarDesc,
   type CvarSetOptions,
 } from "./cvar_registry.ts";
+import { type CvarDesc } from "../../platform/vid_state.ts";
 import { defaultConsole } from "./console_system.ts";
 
 export { Cvar };

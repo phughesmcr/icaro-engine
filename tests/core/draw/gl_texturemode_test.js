@@ -10,6 +10,7 @@ await import("../../../src/render/gl_rsurf.ts");
 
 const gl_draw = await import("../../../src/core/draw/gl_draw.ts");
 const glquake = await import("../../../src/render/glquake.ts");
+const gl_texfilter_ns = await import("../../../src/core/draw/gl_texfilter.ts");
 const cmd = await import("../../../src/core/console/cmd.ts");
 const THREE = await import("three");
 const { TR_BindClient } = await import("../../support/render_bind.js");
@@ -54,10 +55,14 @@ function withRegistry(fn) {
 Deno.test("gl_texturemode defaults to GL_LINEAR_MIPMAP_NEAREST like gl_draw.c", () => {
   assertEqual(
     gl_texfilter.gl_filter_min,
-    glquake.GL_LINEAR_MIPMAP_NEAREST,
+    gl_texfilter_ns.GL_LINEAR_MIPMAP_NEAREST,
     "gl_filter_min",
   );
-  assertEqual(gl_texfilter.gl_filter_max, glquake.GL_LINEAR, "gl_filter_max");
+  assertEqual(
+    gl_texfilter.gl_filter_max,
+    gl_texfilter_ns.GL_LINEAR,
+    "gl_filter_max",
+  );
 });
 
 Deno.test("each gl_texturemode name maps to its Three.js filters", () => {
@@ -127,12 +132,12 @@ Deno.test("gl_texturemode ignores a bad filter name and the old 0/1 values", () 
       run(`gl_texturemode ${bad}`);
       assertEqual(
         gl_texfilter.gl_filter_min,
-        glquake.GL_NEAREST,
+        gl_texfilter_ns.GL_NEAREST,
         `${bad} keeps min`,
       );
       assertEqual(
         gl_texfilter.gl_filter_max,
-        glquake.GL_NEAREST,
+        gl_texfilter_ns.GL_NEAREST,
         `${bad} keeps max`,
       );
       assertEqual(texture.needsUpdate, false, `${bad} re-filters nothing`);
@@ -142,7 +147,7 @@ Deno.test("gl_texturemode ignores a bad filter name and the old 0/1 values", () 
     run("gl_texturemode");
     assertEqual(
       gl_texfilter.gl_filter_min,
-      glquake.GL_NEAREST,
+      gl_texfilter_ns.GL_NEAREST,
       "query keeps the mode",
     );
     assertEqual(texture.needsUpdate, false, "query re-filters nothing");

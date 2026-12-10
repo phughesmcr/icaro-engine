@@ -21,7 +21,7 @@ TC_BindClientHost({
   clNextDemo: cl_main.clNextDemo,
   clStopPlayback: demo.clStopPlayback,
 });
-const consolejs = await import("../../../src/core/console/console.ts");
+const sprintf_ns = await import("../../../src/core/console/sprintf.ts");
 const cbuf = await import("../../../src/core/console/cbuf.ts");
 const cmdArgs = await import("../../../src/core/console/cmd_args.ts");
 const cvar = await import("../../../src/core/console/cvar.ts");
@@ -38,7 +38,7 @@ const printed = [];
 common.conSetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
-      args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
+      args.length === 0 ? String(fmt) : sprintf_ns.sprintf(fmt, ...args),
     ),
   () => {},
 );
@@ -532,7 +532,7 @@ Deno.test("CommandBuffer with injected printf routes overflow without leaking to
   const captured = [];
   const buf = new cbuf.CommandBuffer(16, (fmt, ...args) => {
     captured.push(
-      args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
+      args.length === 0 ? String(fmt) : sprintf_ns.sprintf(fmt, ...args),
     );
   });
 
@@ -594,7 +594,7 @@ const { CMD_MAX_ALIAS_EXPANSIONS, CMD_MAX_EXECS } = await import(
 function loopConsole(files = {}) {
   const lines = [];
   const sys = new ConsoleSystem({
-    printf: (fmt, ...args) => lines.push(consolejs.sprintf(fmt, ...args)),
+    printf: (fmt, ...args) => lines.push(sprintf_ns.sprintf(fmt, ...args)),
     dprintf: () => {},
     loadFileAsString: (path) => files[path] ?? null,
   });

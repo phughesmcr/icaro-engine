@@ -8,7 +8,7 @@ await import("../../src/render/gl_rsurf.ts");
 const THREE = await import("three");
 const { cl } = await import("../../src/core/client/client.ts");
 const glquake = await import("../../src/render/glquake.ts");
-const { sv_gravity } = await import("../../src/core/server/sv_phys.ts");
+const { sv_gravity } = await import("../../src/core/common/phys_cvars.ts");
 const { cvarFindVar, cvarRegisterVariable, cvarSet } = await import(
   "../../src/core/console/cvar.ts"
 );

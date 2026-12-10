@@ -2,28 +2,7 @@
 // public interface to refresh functions
 
 import { URL_SAFE } from "../../platform/trust.ts";
-import {
-  DLight,
-  Efrag,
-  Entity,
-  LERP_FINISH,
-  LERP_MOVESTEP,
-  LERP_RESETANIM,
-  LERP_RESETANIM2,
-  LERP_RESETMOVE,
-} from "../common/engine_defs.ts";
 import { type CvarDesc, vrect_t } from "../../platform/vid_state.ts";
-
-export {
-  DLight,
-  Efrag,
-  Entity,
-  LERP_FINISH,
-  LERP_MOVESTEP,
-  LERP_RESETANIM,
-  LERP_RESETANIM2,
-  LERP_RESETMOVE,
-};
 
 // Constants
 
@@ -182,6 +161,3 @@ export const r_origin = new Float32Array(3);
 export const vpn = new Float32Array(3); // view plane normal (forward)
 export const vright = new Float32Array(3); // view right vector
 export const vup = new Float32Array(3); // view up vector
-
-// R_AddEfrags and R_RemoveEfrags implemented in gl_refrag.ts
-export { R_AddEfrags, R_RemoveEfrags, R_StoreEfrags } from "./gl_refrag.ts";

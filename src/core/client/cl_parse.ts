@@ -7,7 +7,13 @@ import {
   pscriptRunParticle,
   pscriptTrail,
 } from "./part_script.ts";
-import { MAX_PARTICLETYPES } from "../common/engine_defs.ts";
+import {
+  LERP_FINISH,
+  LERP_MOVESTEP,
+  LERP_RESETANIM,
+  LERP_RESETMOVE,
+  MAX_PARTICLETYPES,
+} from "../common/engine_defs.ts";
 import { clLerpAddSnapshot } from "./cl_lerp.ts";
 import {
   ENTALPHA_DEFAULT,
@@ -309,14 +315,10 @@ import {
   fteSyncItems,
 } from "./cl_fte.ts";
 import {
-  LERP_FINISH,
-  LERP_MOVESTEP,
-  LERP_RESETANIM,
-  LERP_RESETMOVE,
   R_AddEfrags,
+  R_ClearLeafEfrags,
   R_RemoveEfrags,
-} from "../draw/render.ts";
-import { R_ClearLeafEfrags } from "../draw/gl_refrag.ts";
+} from "../draw/gl_refrag.ts";
 import { Host_EndGame, Host_Error } from "../host/host.ts";
 import { localServer } from "../host/local_server.ts";
 import { qFloatToInt } from "../progs/pr_sprintf.ts";

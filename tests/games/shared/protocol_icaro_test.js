@@ -131,7 +131,7 @@ const { cl, cls, clEntities, clStaticEntities, Scoreboard, SIGNONS } =
 const { clParseServerMessage, clSetProtocol } = await import(
   "../../../src/core/client/cl_parse.ts"
 );
-const { LERP_FINISH } = await import("../../../src/core/draw/render.ts");
+const { LERP_FINISH } = await import("../../../src/core/common/engine_defs.ts");
 const { Fog_GetState, Fog_Update } = await import(
   "../../../src/core/draw/gl_fog.ts"
 );
@@ -147,7 +147,7 @@ const {
   clGetServerSequence,
   clResetPrediction,
 } = await import("../../../src/core/client/cl_pred.ts");
-const { cl_shownet } = await import("../../../src/core/client/cl_main.ts");
+const { cl_shownet } = await import("../../../src/core/client/cl_shared.ts");
 const {
   Edict,
   prSetStringsData,
@@ -161,22 +161,22 @@ const { FL_JUMPRELEASED, sv, svs } = await import(
 const {
   svEmitPacketEntities,
   svWritePlayersToClient,
-  svStartSound,
   svWriteClientdataToMessage,
   max_edicts,
 } = await import("../../../src/core/server/sv_main.ts");
+const { svStartSound } = await import("../../../src/core/server/sv_send.ts");
 await import("../../../src/core/server/sv_phys.ts");
 const { svReadClientMessage } = await import(
   "../../../src/core/server/sv_user.ts"
 );
 const { SV_TestState } = await import("../../support/sv_test_state.js");
-const consolejs = await import("../../../src/core/console/console.ts");
+const sprintf_ns = await import("../../../src/core/console/sprintf.ts");
 
 const printed = [];
 common.conSetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
-      args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
+      args.length === 0 ? String(fmt) : sprintf_ns.sprintf(fmt, ...args),
     ),
   () => {},
 );

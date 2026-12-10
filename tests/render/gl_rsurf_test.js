@@ -11,7 +11,7 @@ const gl_surf_polys = await import("../../src/render/gl_surf_polys.ts");
 const gl_water = await import("../../src/render/gl_water.ts");
 const gl_world_meshes = await import("../../src/render/gl_world_meshes.ts");
 
-const gl_rmain = await import("../../src/render/gl_rmain.ts");
+const glquake = await import("../../src/render/glquake.ts");
 const { cl } = await import("../../src/core/client/client.ts");
 const gl_materials = await import("../../src/render/gl_materials.ts");
 const THREE = await import("three");
@@ -179,7 +179,7 @@ Deno.test("rebuilding lightmaps disposes old Three textures", () => {
 Deno.test("cached water materials track fractional opacity changes", () => {
   const oldWorldmodel = cl.worldmodel;
   const oldModels = cl.modelPrecache.slice();
-  const oldWaterAlpha = gl_rmain.r_wateralpha.value;
+  const oldWaterAlpha = glquake.r_wateralpha.value;
   const oldFrame = r_state.r_framecount;
   const geometry = {
     attributes: { uv: { needsUpdate: false } },
@@ -213,12 +213,12 @@ Deno.test("cached water materials track fractional opacity changes", () => {
     cl.modelPrecache.fill(null);
     gl_rsurf.GL_BuildLightmaps();
 
-    gl_rmain.r_wateralpha.value = 0.25;
+    glquake.r_wateralpha.value = 0.25;
     gl_rsurf.R_DrawSequentialPoly(surface);
     const material = surface._waterMesh.material;
     assertEqual(material.opacity, 0.25, "initial fractional opacity");
 
-    gl_rmain.r_wateralpha.value = 0.65;
+    glquake.r_wateralpha.value = 0.65;
     gl_rsurf.R_DrawSequentialPoly(surface);
     assertEqual(
       surface._waterMesh.material,
@@ -230,7 +230,7 @@ Deno.test("cached water materials track fractional opacity changes", () => {
     gl_rsurf.GL_BuildLightmaps();
     cl.worldmodel = oldWorldmodel;
     cl.modelPrecache.splice(0, cl.modelPrecache.length, ...oldModels);
-    gl_rmain.r_wateralpha.value = oldWaterAlpha;
+    glquake.r_wateralpha.value = oldWaterAlpha;
     r_state.r_framecount = oldFrame;
   }
 });
@@ -1105,7 +1105,7 @@ Deno.test("R_WaterSurfaceGeometry uses DrawGLPoly's winding and the unwarped s/t
 Deno.test("world liquids draw as batches whose material follows the alpha cvars", () => {
   const oldWorldmodel = cl.worldmodel;
   const oldModels = cl.modelPrecache.slice();
-  const oldWaterAlpha = gl_rmain.r_wateralpha.value;
+  const oldWaterAlpha = glquake.r_wateralpha.value;
   const oldLavaAlpha = mod_types.r_lavaalpha.value;
   const oldFrame = r_state.r_framecount;
   const { worldmodel, surfaces, leaf } = waterBatchWorld(
@@ -1135,7 +1135,7 @@ Deno.test("world liquids draw as batches whose material follows the alpha cvars"
     assertEqual(water.parent.name, "quake_water", "not in the hashed group");
     assertEqual(water.sortObjects, false, "no sort");
 
-    gl_rmain.r_wateralpha.value = 0.5;
+    glquake.r_wateralpha.value = 0.5;
     mod_types.r_lavaalpha.value = 0.25;
     gl_water.R_UpdateWaterBatches();
     assertEqual(water.material.transparent, true, "r_wateralpha 0.5");
@@ -1144,11 +1144,11 @@ Deno.test("world liquids draw as batches whose material follows the alpha cvars"
     assertEqual(lava.material.opacity, 0.25, "r_lavaalpha 0.25");
     const translucent = water.material;
 
-    gl_rmain.r_wateralpha.value = 1;
+    glquake.r_wateralpha.value = 1;
     gl_water.R_UpdateWaterBatches();
     assertEqual(water.material.transparent, false, "r_wateralpha 1");
     assertEqual(water.sortObjects, false, "opaque batch skips the sort");
-    gl_rmain.r_wateralpha.value = 0.5;
+    glquake.r_wateralpha.value = 0.5;
     gl_water.R_UpdateWaterBatches();
     assertEqual(water.material, translucent, "the cached material is reused");
 
@@ -1169,7 +1169,7 @@ Deno.test("world liquids draw as batches whose material follows the alpha cvars"
     gl_rsurf.GL_BuildLightmaps();
     cl.worldmodel = oldWorldmodel;
     cl.modelPrecache.splice(0, cl.modelPrecache.length, ...oldModels);
-    gl_rmain.r_wateralpha.value = oldWaterAlpha;
+    glquake.r_wateralpha.value = oldWaterAlpha;
     mod_types.r_lavaalpha.value = oldLavaAlpha;
     r_state.r_framecount = oldFrame;
   }

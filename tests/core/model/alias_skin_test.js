@@ -9,10 +9,11 @@ const shared_mod = await import("../../../src/core/model/mod_shared.ts");
 const alias_mod = await import("../../../src/core/model/mod_alias.ts");
 const model_mod = await import("../../../src/core/model/model.ts");
 const gl_mesh = await import("../../../src/render/gl_mesh.ts");
+const gl_materials = await import("../../../src/render/gl_materials.ts");
 const { Entity } = await import("../../../src/core/client/client.ts");
 const { COM_AddPack } = await import("../../../src/core/pak/pak.ts");
 const { d_8to24table, vid } = await import(
-  "../../../src/platform/browser/vid.ts"
+  "../../../src/platform/vid_state.ts"
 );
 const { TR_BindClient } = await import("../../support/render_bind.js");
 TR_BindClient();
@@ -134,7 +135,11 @@ Deno.test("alias TSL materials wire fullbright mask, GPU lighting, and preserve 
   const e = new Entity();
   e.model = mod;
   const material = gl_mesh.R_GetAliasMaterial(hdr, e, true, null);
-  assertEqual(material instanceof gl_mesh.AliasMaterial, true, "AliasMaterial");
+  assertEqual(
+    material instanceof gl_materials.AliasMaterial,
+    true,
+    "AliasMaterial",
+  );
   assertEqual(material.isMeshBasicNodeMaterial, true, "MeshBasicNodeMaterial");
   assertEqual(material.colorNode !== null, true, "TSL colorNode");
   assertEqual(material.positionNode !== null, true, "TSL positionNode");
@@ -151,7 +156,11 @@ Deno.test("alias TSL materials wire fullbright mask, GPU lighting, and preserve 
 
   // Clone preserves fullbright mask and shares TSL uniform nodes
   const cloned = material.clone();
-  assertEqual(cloned instanceof gl_mesh.AliasMaterial, true, "cloned type");
+  assertEqual(
+    cloned instanceof gl_materials.AliasMaterial,
+    true,
+    "cloned type",
+  );
   assertEqual(cloned.fullbrightMap, material.fullbrightMap, "cloned mask");
   assertEqual(
     cloned.userData.aliasUniforms,
@@ -176,7 +185,7 @@ Deno.test("alias TSL materials wire fullbright mask, GPU lighting, and preserve 
 
 Deno.test("a new fullbright map updates the TSL uniform without recompile", () => {
   const tex = new THREE.DataTexture(new Uint8Array(4), 1, 1, THREE.RGBAFormat);
-  const material = new gl_mesh.AliasMaterial({ map: tex });
+  const material = new gl_materials.AliasMaterial({ map: tex });
   const a = new THREE.DataTexture(new Uint8Array(4), 1, 1, THREE.RGBAFormat);
   const b = new THREE.DataTexture(new Uint8Array(4), 1, 1, THREE.RGBAFormat);
   const v0 = material.version;
@@ -261,7 +270,7 @@ Deno.test("player skins and per-entity lerp materials carry the model skin mask"
 
   // r_lerpmodels: the per-entity material follows its base without recompiling
   const base = gl_mesh.R_GetAliasMaterial(hdr, e, true, null);
-  const plainBase = new gl_mesh.AliasMaterial({
+  const plainBase = new gl_materials.AliasMaterial({
     map: translated,
     hasLighting: true,
   });

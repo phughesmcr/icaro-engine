@@ -11,7 +11,8 @@
  */
 
 import { CLIENT_OK, SERVER_OK, type TrustFlags } from "../../platform/trust.ts";
-import { type SizeBufLike, szPrint } from "../common/sizebuf.ts";
+import { szPrint } from "../common/sizebuf.ts";
+import { type SizeBufLike } from "../../platform/net/net_framing.ts";
 import { msgWriteByte } from "../common/msg_io.ts";
 import { ca_connected } from "../host/client_host.ts";
 import { clc_stringcmd } from "../common/protocol_defs.ts";

@@ -25,9 +25,9 @@ import {
 } from "../src/core/draw/gl_screen.ts";
 import {
   game_client_state,
-  NO_AGENT_GAME,
   NO_CLIENT_ASSETS,
 } from "../src/core/game/game_client.ts";
+import { NO_AGENT_GAME } from "../src/core/game/agent_game.ts";
 import {
   K_ESCAPE,
   key_game,

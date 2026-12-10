@@ -155,7 +155,7 @@ gl_model.c row.
 | not ported | fs_zip.c | pakN.pk3, .kpf, and zip mounts. | pak.ts is .pak only. The QuakeEX.kpf loc fallback is already the sezero QuakeSpasm partial. This row is the general archive mount. |
 | not ported | snd_voip.c | Opus voice and PEXT2_VOICECHAT. | Not in src/. |
 | not ported | protocol_defs.ts | SND_FTE_* sound fields: time offset, pitch, velocity, and loop. | Fitz SND_LARGEENTITY and SND_LARGESOUND only. |
-| not ported | movement cvars | sv_nqplayerphysics, pm_bunny*, pm_slidefix, and sv_airaccelerate. | cl_nopred is ported in cl_main.ts. Those cvars are not. |
+| not ported | movement cvars | sv_nqplayerphysics, pm_bunny*, pm_slidefix, and sv_airaccelerate. | cl_nopred is ported in cl_pred.ts. Those cvars are not. |
 | not ported | gl_model.c | MAX_MOD_KNOWN 8192. | src/core/model/model_cache.ts uses 2048, on purpose (QuakeSpasm and Ironwail use 4096). |
 | not ported | gl_model.c | IQM and r_replacemodels. | MD5 is ported. MD3 is already the Ironwail gl_model.c row, so it is not repeated here. |
 

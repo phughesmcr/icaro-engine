@@ -10,11 +10,7 @@
 // (WORLDSHADER_ALPHATEST), QuakeSpasm Quake/r_world.c (SURF_DRAWFENCE).
 
 import * as THREE from "three";
-import {
-  GL_RegisterCullMaterial,
-  type QuakeTexture,
-  VERTEXSIZE,
-} from "./glquake.ts";
+import { GL_RegisterCullMaterial, type QuakeTexture } from "./glquake.ts";
 import {
   WORLD_ARRAY_MAX_LAYERS,
   WorldArrays_Add,
@@ -39,6 +35,7 @@ import {
   SURF_PLANEBACK,
   SURF_UNDERWATER,
   type texture_t,
+  VERTEXSIZE,
 } from "../core/model/mod_types.ts";
 import { r_bound } from "../core/draw/r_bind.ts";
 import type { Vec3Read } from "../core/common/mathlib.ts";

@@ -84,8 +84,6 @@ import { ca_connected, cl, cls } from "../core/client/client.ts";
 import { sv } from "../core/server/server.ts";
 import { R_CreateBrowserRenderer } from "./render_browser.ts";
 import {
-  d_8to24table,
-  vid,
   VID_Init,
   VID_SetRendererOverride,
   VID_Shutdown,
@@ -152,7 +150,7 @@ import {
   Agent_Use,
   Agent_ViewBuffers,
 } from "../core/agent/agent.ts";
-import { vid_state } from "../platform/vid_state.ts";
+import { d_8to24table, vid, vid_state } from "../platform/vid_state.ts";
 import type { RendererLike } from "../platform/vid_state.ts";
 import type { DesktopSessionConfig } from "../platform/desktop/adapter.ts";
 import type { URLCfg_Config } from "../platform/browser/url_config.ts";

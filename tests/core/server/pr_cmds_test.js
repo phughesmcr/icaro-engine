@@ -88,7 +88,7 @@ const { svc_localsound } = await import(
 const { clParseServerMessage } = await import(
   "../../../src/core/client/cl_parse.ts"
 );
-const consolejs = await import("../../../src/core/console/console.ts");
+const sprintf_ns = await import("../../../src/core/console/sprintf.ts");
 const {
   COM_AddPakSequence,
   COM_FindFile,
@@ -359,7 +359,7 @@ const printed = [];
 common.conSetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
-      args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
+      args.length === 0 ? String(fmt) : sprintf_ns.sprintf(fmt, ...args),
     ),
   () => {},
 );

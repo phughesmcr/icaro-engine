@@ -5,8 +5,6 @@
 import { fileURLToPath } from "node:url";
 import { type netplay_room_stats_t, ROOM_PREFIX } from "./room_preload.ts";
 
-export type { netplay_room_stats_t };
-
 export const NETPLAY_ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
 /** The only address the harness listens on or connects to */

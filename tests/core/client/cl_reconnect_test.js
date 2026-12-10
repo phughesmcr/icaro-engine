@@ -12,6 +12,7 @@ const host_cmd = await import("../../../src/core/host/host_cmd.ts");
 const { quakeGame } = await import("../../../src/games/quake/game.ts");
 const net = await import("../../../src/core/net/net.ts");
 const netMain = await import("../../../src/core/net/net_main.ts");
+const net_qsocket = await import("../../../src/core/net/net_qsocket.ts");
 const { NET_RegisterBrowserTransports } = await import(
   "../../../src/app/net_browser.ts"
 );
@@ -481,7 +482,7 @@ async function withPendingDriver(body) {
   };
   driver.Close = (sock) => env.closed.push(sock);
 
-  env.socket = () => netMain.NET_NewQSocket(level);
+  env.socket = () => net_qsocket.NET_NewQSocket(level);
   env.fire = async () => {
     const [timer] = env.timers;
     env.timers.delete(timer);

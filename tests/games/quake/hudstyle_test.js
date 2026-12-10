@@ -10,10 +10,11 @@ const scr = await import("../../../src/core/draw/gl_screen.ts");
 import { sbar_state } from "../../../src/games/quake/sbar_state.ts";
 const sbar = await import("../../../src/games/quake/sbar.ts");
 const sbar_common = await import("../../../src/games/quake/sbar_common.ts");
+const hud_cvars = await import("../../../src/games/shared/hud_cvars.ts");
 const sbar2 = await import("../../../src/games/quake/sbar2.ts");
 const common = await import("../../../src/core/common/common.ts");
 const cmd = await import("../../../src/core/console/cmd.ts");
-const consolejs = await import("../../../src/core/console/console.ts");
+const sprintf_ns = await import("../../../src/core/console/sprintf.ts");
 const { cvarFindVar, cvarSet } = await import(
   "../../../src/core/console/cvar.ts"
 );
@@ -95,7 +96,7 @@ Deno.test("LibreQuake's hudstyle line is a known command", () => {
   common.conSetPrintFunctions(
     (fmt, ...args) =>
       printed.push(
-        args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
+        args.length === 0 ? String(fmt) : sprintf_ns.sprintf(fmt, ...args),
       ),
     () => {},
   );
@@ -121,10 +122,10 @@ Deno.test("the modern HUD takes no lines from the view", () => {
   });
   const restoreRefdef = TC_Set(r_refdef, { vrectScale: 1 });
   const old = sbar_common.scr_hudstyle.string;
-  const oldScale = sbar_common.scr_sbarscale.value;
+  const oldScale = hud_cvars.scr_sbarscale.value;
   const oldAlpha = sbar_common.scr_sbaralpha.value;
   try {
-    sbar_common.scr_sbarscale.value = 0;
+    hud_cvars.scr_sbarscale.value = 0;
     sbar_common.scr_sbaralpha.value = 1; // an opaque classic bar
     // 640x480 at the automatic 2x UI scale: a 320x240 virtual screen, the
     // classic bar 48 lines of it at viewsize 100
@@ -142,7 +143,7 @@ Deno.test("the modern HUD takes no lines from the view", () => {
     }
   } finally {
     cvarSet("hudstyle", old);
-    sbar_common.scr_sbarscale.value = oldScale;
+    hud_cvars.scr_sbarscale.value = oldScale;
     sbar_common.scr_sbaralpha.value = oldAlpha;
     restoreRefdef();
     restoreCl();
@@ -181,11 +182,11 @@ Deno.test("Sbar_GetFootprint gives the HUD's area in CSS pixels", () => {
   cl.stats[0] = 100; // STAT_HEALTH
   const restoreVid = TC_Set(vid, { width: 640, height: 480 });
   const old = sbar_common.scr_hudstyle.string;
-  const oldScale = sbar_common.scr_sbarscale.value;
+  const oldScale = hud_cvars.scr_sbarscale.value;
   const oldLines = sbar_state.sb_lines;
   const used = (rects) => rects.filter((r) => r.w > 0 && r.h > 0);
   try {
-    sbar_common.scr_sbarscale.value = 0;
+    hud_cvars.scr_sbarscale.value = 0;
 
     // classic at the automatic 2x scale: 320 x 48 centred at the bottom
     cvarSet("hudstyle", "0");
@@ -229,7 +230,7 @@ Deno.test("Sbar_GetFootprint gives the HUD's area in CSS pixels", () => {
     assertEqual(used(sbar.Sbar_GetFootprint()).length, 4, "the ammo strip");
   } finally {
     cvarSet("hudstyle", old);
-    sbar_common.scr_sbarscale.value = oldScale;
+    hud_cvars.scr_sbarscale.value = oldScale;
     sbar_state.sb_lines = oldLines;
     restoreVid();
     restoreCl();

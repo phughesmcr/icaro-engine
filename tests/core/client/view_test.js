@@ -9,7 +9,7 @@ import { msgState } from "../../../src/core/common/msg_state.ts";
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/gl_rsurf.ts");
 const view = await import("../../../src/core/client/view.ts");
-const { scr_viewsize } = await import("../../../src/core/draw/gl_screen.ts");
+const { scr_viewsize } = await import("../../../src/core/draw/scr_state.ts");
 const { chaseInit, chaseUpdate } = await import(
   "../../../src/core/client/chase.ts"
 );
@@ -18,12 +18,12 @@ const {
   vSetContentsColor,
   vCalcBlend,
   vInit,
-  vBlend,
   vAddPunchAngles,
   vUpdatePunchAngles,
   vResetPunchAngles,
   v_gunkick,
 } = await import("../../../src/core/client/view.ts");
+const { vBlend } = await import("../../../src/core/client/cl_frame.ts");
 const sbar = await import("../../../src/games/quake/sbar.ts");
 const { Draw_GetVirtualWidth, Draw_GetVirtualHeight } = await import(
   "../../../src/core/draw/gl_draw.ts"

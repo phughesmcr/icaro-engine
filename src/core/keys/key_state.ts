@@ -11,8 +11,6 @@
 
 import type { keydest_t } from "../../platform/ports/input_port.ts";
 
-export type { keydest_t };
-
 /** Key and line-edit state owned by `keys.ts` (`WinQuake/keys.h` globals). */
 export interface KeyState {
   /**

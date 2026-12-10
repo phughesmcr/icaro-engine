@@ -28,7 +28,7 @@ import { Sys_Error } from "../../platform/sys.ts";
 import { PROTOCOL_ICARO } from "../common/protocol_defs.ts";
 import type { DDef, DFunction, DPrograms, DStatement } from "./pr_comp.ts";
 import type { Edict } from "./progs.ts";
-import type { GlobalVars as ProgdefsGlobalVars } from "../server/progdefs.ts";
+import type { GlobalVars } from "../server/progdefs.ts";
 
 // Deliberate deviation from id (32 and 2048): Ironwail/QuakeSpasm's limits
 // (progs.h), so deeply recursive mods don't hit "stack overflow"
@@ -49,12 +49,6 @@ export interface PrStack {
   s: number;
   f: DFunction | null;
 }
-
-/**
- * GlobalVars (progdefs.ts): the progs' global variables, over prGlobals
- * @see WinQuake/progdefs.q1 globalvars_t
- */
-export type GlobalVars = ProgdefsGlobalVars;
 
 /**
  * A VM's edicts: Ironwail's qcvm->edicts, num_edicts and max_edicts. The

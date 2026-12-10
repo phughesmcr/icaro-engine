@@ -48,7 +48,6 @@ import {
 } from "../common/mathlib.ts";
 import { ON_EPSILON, PITCH, ROLL, YAW } from "../common/engine_defs.ts";
 import {
-  sv,
   sv_accelerate,
   sv_edgefriction,
   sv_friction,
@@ -57,7 +56,6 @@ import {
   sv_stopspeed,
   svMove,
   svPhysicsClient,
-  svs,
 } from "./sv_phys.ts";
 import { host_state, host_timing } from "../host/host_state.ts";
 import { localClient } from "../host/local_client.ts";
@@ -78,8 +76,10 @@ import {
   MOVETYPE_NOCLIP,
   MOVETYPE_NONE,
   MOVETYPE_WALK,
+  sv,
   SV_MOVE_FLOOD_BURST,
   SV_MOVE_FLOOD_RATE,
+  svs,
 } from "./server.ts";
 import { net_state } from "../net/net_state.ts";
 
@@ -127,11 +127,6 @@ let velocity: Float32Array = null!; // float *
 let onground: boolean | number = false;
 
 let cmd: Client["cmd"] = { forwardmove: 0, sidemove: 0, upmove: 0 };
-
-// key_game is keys.ts's and srcClient cmd.ts's; re-exported here
-
-export { key_game } from "../keys/keys.ts";
-export { srcClient } from "../console/cmd.ts";
 
 // The roll a client's view gets (v_roll.ts), a call target tests stub
 // (SV_User_TestHooks). In C it is a plain call; production binds it once, here.

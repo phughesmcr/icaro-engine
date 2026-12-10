@@ -15,8 +15,6 @@ import {
   Sys_SetConPrintFunctions,
 } from "../../platform/sys.ts";
 
-export type { PrintFn };
-
 /** Registers the real `conPrintf` and `conDPrintf` implementations (`console.ts`). */
 export function conSetPrintFunctions(
   conPrintf: PrintFn | null,

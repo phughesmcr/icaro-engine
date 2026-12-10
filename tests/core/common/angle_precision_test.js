@@ -17,10 +17,8 @@ import {
   msgWriteAngle16,
   szClear,
 } from "../../../src/core/common/common.ts";
-import {
-  clQuantizeAngle,
-  clSendMove,
-} from "../../../src/core/client/cl_input.ts";
+import { clSendMove } from "../../../src/core/client/cl_input.ts";
+import { clQuantizeAngle } from "../../../src/core/client/cl_pred.ts";
 import { cl, cls } from "../../../src/core/client/client.ts";
 import { MAX_NET_DRIVERS, net_drivers } from "../../../src/core/net/net.ts";
 import { clc_move } from "../../../src/games/shared/protocol.ts";

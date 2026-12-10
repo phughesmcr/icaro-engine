@@ -62,8 +62,6 @@ import { INPUT_RegisterPort } from "../../platform/ports/input_port.ts";
 import { clFrame, vBlend } from "./cl_frame.ts";
 import { clState } from "./cl_state.ts";
 
-export { vBlend };
-
 // Lazy-loaded chaseUpdate (avoids circular dependency: in_web.ts → view.ts → chase.ts → client.ts)
 let _chaseUpdate: (() => void) | null = null;
 
@@ -81,7 +79,6 @@ const scr_ofsz = new Cvar("scr_ofsz", "0", false);
 
 import { cl_rollangle, cl_rollspeed, vCalcRoll } from "../common/v_roll.ts";
 import { host_state, host_timing } from "../host/host_state.ts";
-export { cl_rollangle, cl_rollspeed, vCalcRoll };
 
 // Ironwail view.c and gl_screen.c archive cl_bob, the gl_cshiftpercent cvars,
 // cl_rollangle and fov; id and QuakeSpasm do not

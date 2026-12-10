@@ -36,7 +36,7 @@ const {
 } = await import("../../../src/games/shared/protocol.ts");
 const client = await import("../../../src/core/client/client.ts");
 const { cl, cls, clStaticEntities, SIGNONS } = client;
-const render = await import("../../../src/core/draw/render.ts");
+const engine_defs = await import("../../../src/core/common/engine_defs.ts");
 const { clEntityScale, clParseServerMessage, clSetProtocol, clIcaro } =
   await import("../../../src/core/client/cl_parse.ts");
 const { clGetEntityFrame, clResetPrediction } = await import(
@@ -196,7 +196,11 @@ Deno.test("ENTSCALE_ENCODE matches QuakeSpasm's macro, 0 meaning 1", () => {
 
 Deno.test("entities and entity states default to ENTSCALE_DEFAULT", () => {
   assertEqual(new client.Entity().scale, ENTSCALE_DEFAULT, "client entity");
-  assertEqual(new render.Entity().scale, ENTSCALE_DEFAULT, "render entity");
+  assertEqual(
+    new engine_defs.Entity().scale,
+    ENTSCALE_DEFAULT,
+    "render entity",
+  );
   const s = new EntityState();
   assertEqual(s.scale, ENTSCALE_DEFAULT, "entity state");
   s.scale = 40;

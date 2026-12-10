@@ -46,8 +46,6 @@ import {
   Touch_AimAssistLevel,
 } from "../../ports/aim_assist.ts";
 
-export { Touch_AimAssistCone, Touch_AimAssistLevel };
-
 // CVARS (archived, set from the Touch Controls menu)
 
 // Web-only: how wide the server's autoaim cone is, 0 (off) to 4. See

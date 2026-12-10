@@ -7,6 +7,7 @@ import { assert, assertEqual, assertJson } from "../../support/assert.js";
 await import("../../../src/render/gl_rsurf.ts");
 const net = await import("../../../src/core/net/net.ts");
 const netMain = await import("../../../src/core/net/net_main.ts");
+const net_qsocket = await import("../../../src/core/net/net_qsocket.ts");
 const { net_state } = await import("../../../src/core/net/net_state.ts");
 const common = await import("../../../src/core/common/common.ts");
 const cmd = await import("../../../src/core/console/cmd.ts");
@@ -42,7 +43,7 @@ const driver = {
   Init: () => true,
   Listen: () => {},
   SearchForHosts: () => {},
-  Connect: () => netMain.NET_NewQSocket(1),
+  Connect: () => net_qsocket.NET_NewQSocket(1),
   CheckNewConnections: () => {
     const sock = incoming;
     incoming = null;
@@ -294,7 +295,7 @@ Deno.test("delayed messages of any size arrive whole as the queue wraps", () => 
 
 Deno.test("a connection that completes later is faked too", async () => {
   const connect = driver.Connect;
-  driver.Connect = () => Promise.resolve(netMain.NET_NewQSocket(1));
+  driver.Connect = () => Promise.resolve(net_qsocket.NET_NewQSocket(1));
   setFake(50, 0, 0);
   outbox.length = 0;
   let sock = null;
@@ -331,7 +332,7 @@ Deno.test("a server's sockets are untouched", () => {
   // the player hosts a room: the guest's socket comes from the server side
   const listening = net_state.listening;
   net_state.listening = true;
-  incoming = netMain.NET_NewQSocket(1);
+  incoming = net_qsocket.NET_NewQSocket(1);
   setFake(500, 0, 100);
   outbox.length = 0;
   let guest = null;

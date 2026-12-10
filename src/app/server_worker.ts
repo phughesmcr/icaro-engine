@@ -68,6 +68,7 @@ import {
   NET_SetLocalDriver,
 } from "../core/net/net_main.ts";
 import { sv, svs } from "../core/server/server.ts";
+import { svSetSpawnNotice } from "../core/server/sv_main.ts";
 import {
   createMsgPortDriver,
   type MsgPortDriver,
@@ -239,6 +240,7 @@ async function start(init: SW_Init): Promise<void> {
   // Acks come only between frames, so a shutdown can't wait for them
   Host_SetShutdownNoWait(true);
   Host_SetChangelevelFetch(changelevelFetch);
+  svSetSpawnNotice(() => post(LOADING));
   registerRoomDriver();
 
   await Host_Init(
@@ -449,6 +451,7 @@ function sendStatus(force: boolean): void {
 }
 
 const TOCK: SW_WorkerMessage = Object.freeze({ t: "tock" });
+const LOADING: SW_WorkerMessage = Object.freeze({ t: "loading" });
 
 /** After a frame: the spawn its command buffer ran, then the state. */
 function afterFrame(): void {

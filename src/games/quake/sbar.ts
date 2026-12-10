@@ -5,7 +5,7 @@
 // share is sbar_common.ts.
 
 import { cmdAddCommand } from "../../core/console/cmd.ts";
-import { skill, teamplay } from "../../core/host/host.ts";
+import { skill, teamplay } from "../../core/server/server.ts";
 import {
   Draw_GetCanvasScale,
   Draw_GetOverlayCanvas,
@@ -83,9 +83,9 @@ import {
   scoreboardlines,
   SCR_HudStyle,
   scr_sbaralpha,
-  scr_sbarscale,
   STAT_MINUS,
 } from "./sbar_common.ts";
+import { scr_sbarscale } from "../shared/hud_cvars.ts";
 import {
   Sbar2_CanvasScale,
   Sbar2_Draw,

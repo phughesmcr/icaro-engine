@@ -11,7 +11,8 @@ const glquake = await import("../../src/render/glquake.ts");
 await import("../../src/render/gl_rmain.ts");
 const mod_types = await import("../../src/core/model/mod_types.ts");
 const gl_rlight = await import("../../src/render/gl_rlight.ts");
-const view = await import("../../src/core/client/view.ts");
+const engine_defs = await import("../../src/core/common/engine_defs.ts");
+const cl_frame = await import("../../src/core/client/cl_frame.ts");
 const THREE = await import("three");
 const { cl, clDlights } = await import("../../src/core/client/client.ts");
 const { r_origin } = await import("../../src/core/draw/render.ts");
@@ -59,7 +60,7 @@ Deno.test("dynamic lights add their proximity blend to the displayed overlay", (
   const scene = new THREE.Scene();
 
   try {
-    assertEqual(view.vBlend, clFrame.vBlend, "view blend is the frame's");
+    assertEqual(cl_frame.vBlend, clFrame.vBlend, "view blend is the frame's");
 
     glquake.gl_flashblend.value = 1;
     cl.time = 10;
@@ -321,7 +322,7 @@ Deno.test("light 40 marks only its own surfaces and bit", () => {
   const oldLights = saveLights();
 
   try {
-    assertEqual(gl_rlight.MAX_DLIGHTS > 40, true, "MAX_DLIGHTS above 40");
+    assertEqual(engine_defs.MAX_DLIGHTS > 40, true, "MAX_DLIGHTS above 40");
 
     // root (plane x = 0) holds surface A; its front child (plane
     // x = 1000) holds surface B.

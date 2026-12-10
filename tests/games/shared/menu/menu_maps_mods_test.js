@@ -17,6 +17,12 @@ const pak = await import("../../../../src/core/pak/pak.ts");
 const host_cmd = await import("../../../../src/core/host/host_cmd.ts");
 const draw = await import("../../../../src/core/draw/gl_draw.ts");
 const menu = await import("../../../../src/games/quake/menu.ts");
+const menu_dispatch = await import(
+  "../../../../src/games/shared/menu/menu_dispatch.ts"
+);
+const menu_state_ns = await import(
+  "../../../../src/games/shared/menu/menu_state.ts"
+);
 import { menu_state } from "../../../../src/games/shared/menu/menu_state.ts";
 import { M_Maps_SetGame } from "../../../../src/games/shared/menu/menu_maps.ts";
 import { quakeMapsMenu } from "../../../../src/games/quake/menu_levels.ts";
@@ -56,7 +62,7 @@ const originY = () => (draw.Draw_GetVirtualHeight() - 200) >> 1;
 /** Draws a frame; returns its rows of text by their y in the 320x200 menu */
 function frame() {
   screen.clear();
-  menu.M_Draw();
+  menu_dispatch.M_Draw();
   const rows = new Map();
   for (const [y, chars] of screen) {
     let text = "";
@@ -77,7 +83,7 @@ const text = () => [...frame().values()].join("\n");
 /** The name on the row with the arrow cursor (character 12 or 13) */
 function selected() {
   screen.clear();
-  menu.M_Draw();
+  menu_dispatch.M_Draw();
   for (const chars of screen.values()) {
     const xs = [...chars.keys()].sort((a, b) => a - b);
     const arrow = xs.find((x) => chars.get(x) === 12 || chars.get(x) === 13);
@@ -94,7 +100,7 @@ function selected() {
 }
 
 function press(...list) {
-  for (const key of list) menu.M_Keydown(key);
+  for (const key of list) menu_dispatch.M_Keydown(key);
 }
 
 const type = (word) => press(...[...word].map((c) => c.charCodeAt(0)));
@@ -112,12 +118,12 @@ function pointer(fn, vx, vy) {
   fn(vx + originX(), vy + originY(), w, h);
 }
 
-const move = (vx, vy) => pointer(menu.M_Mousemove, vx, vy);
+const move = (vx, vy) => pointer(menu_dispatch.M_Mousemove, vx, vy);
 const tap = (vx, vy) =>
-  pointer((x, y, w, h) => menu.M_TouchInput(x, y, w, h, true), vx, vy);
+  pointer((x, y, w, h) => menu_dispatch.M_TouchInput(x, y, w, h, true), vx, vy);
 function click(vx, vy) {
-  pointer(menu.M_MouseButton, vx, vy);
-  menu.M_Keydown(keys.K_MOUSE1);
+  pointer(menu_dispatch.M_MouseButton, vx, vy);
+  menu_dispatch.M_Keydown(keys.K_MOUSE1);
 }
 
 function menuTest(name, fn) {
@@ -161,7 +167,7 @@ function menuTest(name, fn) {
       common.comInitArgv(oldArgv ?? []);
       host_timing.realtime = oldRealtime;
       TC_RestoreState();
-      menu_state.m_state = menu.m_none;
+      menu_state.m_state = menu_state_ns.m_none;
       keyState.keyDest = keys.key_game;
       if (!hadWindow) delete globalThis.window;
     }
@@ -228,10 +234,10 @@ const rowY = (row) => LIST_TOP + row * 8 + 4;
 
 menuTest("with no maps or mods the menus say so", () => {
   cmd.cmdExecuteString("menu_maps");
-  assertEqual(menu_state.m_state, menu.m_maps, "Levels menu");
+  assertEqual(menu_state.m_state, menu_state_ns.m_maps, "Levels menu");
   assertEqual(text().includes("No maps found"), true, text());
   press(keys.K_DOWNARROW, keys.K_END, keys.K_PGDN, keys.K_ENTER);
-  assertEqual(menu_state.m_state, menu.m_maps, "Enter does nothing");
+  assertEqual(menu_state.m_state, menu_state_ns.m_maps, "Enter does nothing");
   assertEqual(sent(), "", "and sends nothing");
 
   press(keys.K_ESCAPE);
@@ -241,7 +247,11 @@ menuTest("with no maps or mods the menus say so", () => {
   assertEqual(shown.includes("?game=<directory>"), true, shown);
   assertEqual(selected(), "id1", "the running game is still listed");
   press(keys.K_ENTER);
-  assertEqual(menu_state.m_state, menu.m_main, "choosing it goes back");
+  assertEqual(
+    menu_state.m_state,
+    menu_state_ns.m_main,
+    "choosing it goes back",
+  );
   assertEqual(sent(), "", "without switching");
 });
 
@@ -264,22 +274,38 @@ menuTest(
   () => {
     cmd.cmdExecuteString("menu_main");
     assertEqual(text().includes("MODS"), true, "the row without menumods.lmp");
-    assertEqual(menu.M_MenuRowAt(100, 32 + 3 * 20 + 10), 3, "fourth row");
+    assertEqual(
+      menu_dispatch.M_MenuRowAt(100, 32 + 3 * 20 + 10),
+      3,
+      "fourth row",
+    );
     press(keys.K_DOWNARROW, keys.K_DOWNARROW, keys.K_DOWNARROW, keys.K_ENTER);
-    assertEqual(menu_state.m_state, menu.m_mods, "main menu: Mods");
+    assertEqual(menu_state.m_state, menu_state_ns.m_mods, "main menu: Mods");
     press(keys.K_ESCAPE);
-    assertEqual(menu_state.m_state, menu.m_main, "Escape: where it came from");
+    assertEqual(
+      menu_state.m_state,
+      menu_state_ns.m_main,
+      "Escape: where it came from",
+    );
 
     cmd.cmdExecuteString("menu_singleplayer");
     assertEqual(text().includes("MAPS"), true, "the row without sp_maps.lmp");
     click(100, 32 + 3 * 20 + 10);
-    assertEqual(menu_state.m_state, menu.m_maps, "Single Player: Maps");
+    assertEqual(
+      menu_state.m_state,
+      menu_state_ns.m_maps,
+      "Single Player: Maps",
+    );
     press(keys.K_ESCAPE);
-    assertEqual(menu_state.m_state, menu.m_singleplayer, "Escape goes back");
+    assertEqual(
+      menu_state.m_state,
+      menu_state_ns.m_singleplayer,
+      "Escape goes back",
+    );
 
     press(keys.K_ESCAPE);
     cmd.cmdExecuteString("togglemenu");
-    assertEqual(menu_state.m_state, menu.m_none, "menu closed");
+    assertEqual(menu_state.m_state, menu_state_ns.m_none, "menu closed");
     cmd.cmdExecuteString("menu_mods");
     press(keys.K_ESCAPE);
     assertEqual(keyState.keyDest, keys.key_game, "from the game: back to it");
@@ -378,7 +404,11 @@ menuTest(
     assertEqual([...frame().values()].includes("Search: m"), true, "backspace");
 
     press(keys.K_ESCAPE);
-    assertEqual(menu_state.m_state, menu.m_maps, "Escape clears the search");
+    assertEqual(
+      menu_state.m_state,
+      menu_state_ns.m_maps,
+      "Escape clears the search",
+    );
     assertEqual(text().includes("Search:"), false, "search gone");
 
     type("slip");
@@ -395,7 +425,7 @@ menuTest(
     TC_SetState({ sv: { active: true } });
     cmd.cmdExecuteString("menu_maps");
     press(keys.K_DOWNARROW, keys.K_ENTER);
-    assertEqual(menu_state.m_state, menu.m_none, "menu closed");
+    assertEqual(menu_state.m_state, menu_state_ns.m_none, "menu closed");
     assertEqual(keyState.keyDest, keys.key_game, "back in the game");
     assertEqual(
       sent(),
@@ -416,7 +446,7 @@ menuTest("menu_maps <map> selects that map", async () => {
   cmd.cmdExecuteString("menu_singleplayer");
   cmd.cmdExecuteString("echo e1m2");
   click(100, 32 + 3 * 20 + 10);
-  assertEqual(menu_state.m_state, menu.m_maps, "the Maps row");
+  assertEqual(menu_state.m_state, menu_state_ns.m_maps, "the Maps row");
   assertEqual(selected(), "mystart", "not echo's argument");
 });
 
@@ -428,29 +458,45 @@ menuTest("Levels by mouse and touch", async () => {
 
   press(keys.K_MWHEELDOWN);
   assertEqual(selected(), "m06", "the row now under the mouse");
-  assertEqual(menu.M_MenuRowAt(100, rowY(0)), 3, "first row shown");
+  assertEqual(menu_dispatch.M_MenuRowAt(100, rowY(0)), 3, "first row shown");
   press(keys.K_MWHEELUP);
 
   // the dots below the list page down, those above page up
   tap(100, LIST_TOP + LIST_ROWS * 8 + 4);
-  assertEqual(menu.M_MenuRowAt(100, rowY(18)) > 18, true, "paged down");
-  assertEqual(menu_state.m_state, menu.m_maps, "still in the menu");
+  assertEqual(
+    menu_dispatch.M_MenuRowAt(100, rowY(18)) > 18,
+    true,
+    "paged down",
+  );
+  assertEqual(menu_state.m_state, menu_state_ns.m_maps, "still in the menu");
   tap(100, LIST_TOP - 4);
-  assertEqual(menu.M_MenuRowAt(100, rowY(0)), 0, "paged up");
+  assertEqual(menu_dispatch.M_MenuRowAt(100, rowY(0)), 0, "paged up");
 
   // the scrollbar, in the last column: jumps to the click
   const barX = 8 + 37 * 8 + 4;
   click(barX, LIST_TOP + LIST_ROWS * 8 - 1);
-  assertEqual(menu.M_MenuRowAt(100, rowY(18)) >= 28, true, "scrolled to end");
+  assertEqual(
+    menu_dispatch.M_MenuRowAt(100, rowY(18)) >= 28,
+    true,
+    "scrolled to end",
+  );
   click(barX, LIST_TOP);
-  assertEqual(menu.M_MenuRowAt(100, rowY(0)), 0, "scrolled to the start");
+  assertEqual(
+    menu_dispatch.M_MenuRowAt(100, rowY(0)),
+    0,
+    "scrolled to the start",
+  );
 
   // touch: a tap on an unselected row selects it, a second one chooses it
   tap(100, rowY(5));
-  assertEqual(menu_state.m_state, menu.m_maps, "first tap only selects");
+  assertEqual(
+    menu_state.m_state,
+    menu_state_ns.m_maps,
+    "first tap only selects",
+  );
   assertEqual(selected(), "m05", "selected");
   tap(100, rowY(5));
-  assertEqual(menu_state.m_state, menu.m_none, "second tap starts it");
+  assertEqual(menu_state.m_state, menu_state_ns.m_none, "second tap starts it");
   assertEqual(sent().endsWith("map m05"), true, ran.join("; "));
 
   cmd.cmdExecuteString("menu_maps");
@@ -474,12 +520,12 @@ menuTest(
 
     press(keys.K_ENTER);
     assertEqual(sent(), "", "the running game: no command");
-    assertEqual(menu_state.m_state, menu.m_main, "main menu");
+    assertEqual(menu_state.m_state, menu_state_ns.m_main, "main menu");
 
     cmd.cmdExecuteString("menu_mods");
     press(keys.K_DOWNARROW, keys.K_ENTER);
     assertEqual(sent(), "game other", "game <dir>");
-    assertEqual(menu_state.m_state, menu.m_main, "main menu");
+    assertEqual(menu_state.m_state, menu_state_ns.m_main, "main menu");
 
     cmd.cmdExecuteString("menu_mods");
     type("id");
@@ -496,7 +542,7 @@ menuTest(
 // A short list is centred, its rows at their first y
 function shortRowY(row) {
   for (let y = 0; y < 200; y++) {
-    if (menu.M_MenuRowAt(100, y) === row) return y + 4;
+    if (menu_dispatch.M_MenuRowAt(100, y) === row) return y + 4;
   }
   throw new Error("no row " + row);
 }
@@ -529,7 +575,7 @@ const touchY = (row) => LIST_TOP + row * 16 + 8;
 const visibleRows = () =>
   Array.from(
     { length: TOUCH_ROWS },
-    (_, i) => menu.M_MenuRowAt(100, touchY(i)),
+    (_, i) => menu_dispatch.M_MenuRowAt(100, touchY(i)),
   );
 
 menuTest("touch: the list menus' rows are twice as tall", async () => {
@@ -544,8 +590,16 @@ menuTest("touch: the list menus' rows are twice as tall", async () => {
 
     press(keys.K_HOME);
     const rows = frame();
-    assertEqual(menu.M_MenuRowAt(100, LIST_TOP + 15), 0, "row 0 is 16 tall");
-    assertEqual(menu.M_MenuRowAt(100, LIST_TOP + 16 * TOUCH_ROWS), -1, "end");
+    assertEqual(
+      menu_dispatch.M_MenuRowAt(100, LIST_TOP + 15),
+      0,
+      "row 0 is 16 tall",
+    );
+    assertEqual(
+      menu_dispatch.M_MenuRowAt(100, LIST_TOP + 16 * TOUCH_ROWS),
+      -1,
+      "end",
+    );
     assertEqual(selected(), "mystart", "text drawn in its row");
     assertEqual(rows.get(LIST_TOP + 4)?.startsWith("mystart"), true, "centred");
     assertEqual(
@@ -556,7 +610,7 @@ menuTest("touch: the list menus' rows are twice as tall", async () => {
 
     // the Back button covers the menu from about x 247 on small phones
     screen.clear();
-    menu.M_Draw();
+    menu_dispatch.M_Draw();
     const right = Math.max(...screen.get(originY() + 8).keys()) - originX() + 8;
     assertEqual(right <= 240, true, "counter ends at " + right);
 
@@ -578,7 +632,11 @@ menuTest("touch: the list menus' rows are twice as tall", async () => {
     press(keys.K_HOME);
     tap(100, touchY(2));
     const name = selected();
-    assertEqual(menu_state.m_state, menu.m_maps, "first tap only selects");
+    assertEqual(
+      menu_state.m_state,
+      menu_state_ns.m_maps,
+      "first tap only selects",
+    );
     tap(100, touchY(2));
     assertEqual(sent().endsWith("map " + name), true, ran.join("; "));
   });

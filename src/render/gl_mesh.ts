@@ -22,14 +22,20 @@ import type {
   stvert_t,
 } from "../core/model/mod_types.ts";
 import { conDPrintf, conPrintf } from "../core/common/common.ts";
-import { ENTSCALE_DECODE } from "../core/common/engine_defs.ts";
+import {
+  ENTSCALE_DECODE,
+  LERP_FINISH,
+  LERP_MOVESTEP,
+  LERP_RESETANIM,
+  LERP_RESETANIM2,
+  LERP_RESETMOVE,
+} from "../core/common/engine_defs.ts";
 import {
   R_GetPlayerSkinTexture,
   R_RetranslatePlayerSkin,
 } from "./gl_playerskin.ts";
 import { GL_DrawMD5Frame } from "./gl_md5.ts";
 import {
-  cl_gun_fovscale,
   gl_doubleeyes,
   gl_nocolors,
   gl_overbright_models,
@@ -40,18 +46,13 @@ import {
   GL_CreateAliasMaterial,
   GL_CreateShadowMaterial,
 } from "./gl_materials.ts";
-export { AliasMaterial };
 import { r_avertexnormals } from "./anorm_dots.ts";
 import { vectorCompare, vectorCopy } from "../core/common/mathlib.ts";
 import {
+  cl_gun_fovscale,
   cl_gun_x,
   cl_gun_y,
   cl_gun_z,
-  LERP_FINISH,
-  LERP_MOVESTEP,
-  LERP_RESETANIM,
-  LERP_RESETANIM2,
-  LERP_RESETMOVE,
   r_lerpmodels,
   r_lerpmove,
   r_nolerp_list,
@@ -975,7 +976,6 @@ const _aliasShadeVec = new Float32Array(3);
  * this port defaults to 0, GLQuake's unscaled gun. Ironwail registers it in
  * SCR_Init; here model.ts Mod_Init does.
  */
-export { cl_gun_fovscale };
 
 // Ironwail r_alias.c R_DrawAliasModel_Real: fovscale for the view model.
 // Ironwail reads r_refdef.basefov, the fov cvar before the "Hor+" widening.

@@ -11,8 +11,6 @@
 
 import type { TrustFlags } from "../../platform/trust.ts";
 
-export type { TrustFlags };
-
 /**
  * Command came in over a net connection as a `clc_stringcmd` (WinQuake `cmd.h`).
  * @see WinQuake/cmd.h src_client

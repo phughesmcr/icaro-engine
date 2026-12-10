@@ -45,19 +45,21 @@ import {
   svCheckMovevars,
   svClearDatagram,
   svClientDatagramSize,
-  svCopyServerDatagram,
   svDropClient,
   svFatPVS,
   svParseSkyRoom,
   svRateCanPacket,
   svRateCharge,
-  svStartParticle,
-  svStartSound,
   svWriteClientdataToMessage,
   svWriteEntitiesToClient,
   svWriteMovevars,
   svWritePlayersToClient,
 } from "../../../src/core/server/sv_main.ts";
+import {
+  svCopyServerDatagram,
+  svStartParticle,
+  svStartSound,
+} from "../../../src/core/server/sv_send.ts";
 import { server_context } from "../../../src/core/host/server_context.ts";
 import { host_state } from "../../../src/core/host/host_state.ts";
 import { qcvm } from "../../../src/core/progs/progs_state.ts";

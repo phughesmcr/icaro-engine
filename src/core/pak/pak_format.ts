@@ -7,10 +7,7 @@
  * @module
  */
 
-import type { PakFileRead } from "../../platform/ports/audio_port.ts";
 import { crcBlock } from "../common/crc.ts";
-
-export type { PakFileRead };
 
 /** Maximum number of directory entries permitted in a single `.pak` file (`common.c`). */
 export const MAX_FILES_IN_PACK = 2048;

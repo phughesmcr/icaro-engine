@@ -21,7 +21,6 @@ import {
   type QuakeObject3D,
   type RenderEntity,
   type SkySurface,
-  VERTEXSIZE,
 } from "./glquake.ts";
 import {
   GL_CreateWorldMaterial,
@@ -39,6 +38,7 @@ import {
   SURF_DRAWTURB,
   SURF_PLANEBACK,
   type texture_t,
+  VERTEXSIZE,
 } from "../core/model/mod_types.ts";
 import { type Vec3Read, vectorMA } from "../core/common/mathlib.ts";
 import { r_state } from "./r_state.ts";

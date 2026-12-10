@@ -125,50 +125,6 @@ import { MENUPLYR_PIC } from "./assets.ts";
 import { quake_args_state } from "./content.ts";
 import { quakeMapsMenu, quakeRoomMenu } from "./menu_levels.ts";
 
-// The tests read these as menu.ts's own; the engine imports them from the files
-// that define them.
-export {
-  m_advanced,
-  m_advpage,
-  m_credits,
-  m_gameoptions,
-  m_help,
-  m_keys,
-  m_load,
-  m_main,
-  m_maps,
-  m_mods,
-  m_multiplayer,
-  m_none,
-  m_options,
-  m_quit,
-  m_setup,
-  m_singleplayer,
-  m_touch,
-} from "../shared/menu/menu_state.ts";
-
-export { scr_menuscale } from "../shared/menu/menu_draw.ts";
-
-export { M_NumEpisodes } from "./menu_levels.ts";
-export { M_TouchRow } from "../shared/menu/menu_touch.ts";
-export { M_StartLevel } from "../shared/menu/menu_gameoptions.ts";
-export {
-  M_ClearReturnOnError,
-  mConnectionError,
-  mShouldReturnOnError,
-} from "../shared/menu/menu_join.ts";
-export {
-  M_AgentState,
-  M_Draw,
-  M_Keydown,
-  M_MenuRowAt,
-  M_MenuRows,
-  M_MouseButton,
-  M_Mousemove,
-  M_TouchInput,
-  ui_mouse,
-} from "../shared/menu/menu_dispatch.ts";
-
 // MAIN MENU
 
 let m_main_cursor = 0;

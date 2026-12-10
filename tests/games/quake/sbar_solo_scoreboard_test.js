@@ -14,6 +14,7 @@ const { Sbar_SortFrags, fragsort } = common;
 const { cl } = await import("../../../src/core/client/client.ts");
 import { TC_BindClient, TC_StateTest } from "../../support/client_bind.js";
 const host = await import("../../../src/core/host/host.ts");
+const server = await import("../../../src/core/server/server.ts");
 const { Draw_GetVirtualWidth, Draw_GetVirtualHeight } = await import(
   "../../../src/core/draw/gl_draw.ts"
 );
@@ -67,9 +68,9 @@ function row(y) {
 }
 
 stateTest("Sbar_SoloScoreboard draws the Ironwail layout", () => {
-  const savedSkill = host.skill.value;
+  const savedSkill = server.skill.value;
   try {
-    host.skill.value = 2;
+    server.skill.value = 2;
     cl.stats[STAT_MONSTERS] = 5;
     cl.stats[STAT_TOTALMONSTERS] = 12;
     cl.stats[STAT_SECRETS] = 1;
@@ -103,7 +104,7 @@ stateTest("Sbar_SoloScoreboard draws the Ironwail layout", () => {
     sbar.Sbar_SoloScoreboard();
     assertEqual(row(12).text.startsWith("Kills: 6/12"), true, "kills updated");
   } finally {
-    host.skill.value = savedSkill;
+    server.skill.value = savedSkill;
   }
 });
 

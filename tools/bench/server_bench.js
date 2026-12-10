@@ -17,14 +17,7 @@ import { cmdInit } from "../../src/core/console/cmd.ts";
 import { Host_InitCommands } from "../../src/core/host/host_cmd.ts";
 import { quakeGame } from "../../src/games/quake/game.ts";
 import { server_context } from "../../src/core/host/server_context.ts";
-import {
-  campaign,
-  coop,
-  deathmatch,
-  horde,
-  skill,
-  sv_cheats,
-} from "../../src/core/host/host.ts";
+import { campaign, horde, sv_cheats } from "../../src/core/host/host.ts";
 import { cvarRegisterVariable } from "../../src/core/console/cvar.ts";
 import { prInit } from "../../src/core/progs/pr_edict.ts";
 import {
@@ -34,7 +27,7 @@ import {
 } from "../../src/core/server/sv_main.ts";
 import { svPhysics } from "../../src/core/server/sv_phys.ts";
 import { svMove } from "../../src/core/server/world.ts";
-import { sv } from "../../src/core/server/server.ts";
+import { coop, deathmatch, skill, sv } from "../../src/core/server/server.ts";
 import { Mod_SetLoadClientAssets } from "../../src/core/model/mod_shared.ts";
 import { Mod_Init, R_InitTextures } from "../../src/core/model/model.ts";
 import { GD_BENCH_MAPS } from "../../gamedata/game_data.ts";

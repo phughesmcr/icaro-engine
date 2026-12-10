@@ -29,7 +29,6 @@ import {
   type TurnstileFetch,
 } from "./turnstile.ts";
 import {
-  DEFAULT_MAP,
   MAX_ROOMS,
   RoomManager_CountRoomsByOwner,
   RoomManager_CreateRoom,
@@ -40,6 +39,7 @@ import {
   RoomManager_SanitizeGameOptions,
 } from "../server/room_process_manager.ts";
 import {
+  DEFAULT_MAP,
   Room_ClampMaxPlayers,
   Room_SanitizeHostName,
   Room_SanitizeMapName,

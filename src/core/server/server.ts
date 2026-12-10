@@ -510,7 +510,7 @@ export const SPAWNFLAG_NOT_DEATHMATCH = 2048;
 
 // Extern cvars. C defines them in host.c and extern's them in server.h; they
 // live here so the server modules needn't import host.ts, which registers
-// them (Host_InitLocal) and re-exports them under the same names.
+// them (Host_InitLocal).
 
 export const fraglimit = new Cvar("fraglimit", "0", false, true);
 export const timelimit = new Cvar("timelimit", "0", false, true);

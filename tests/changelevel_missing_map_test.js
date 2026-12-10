@@ -14,7 +14,7 @@ import { cbufAddText } from "../src/core/console/cmd.ts";
 import { sv } from "../src/core/server/server.ts";
 import { GD_BASE_MAPS } from "../gamedata/game_data.ts";
 import { TD_WithBasePak } from "./support/test_data.js";
-import { sprintf } from "../src/core/console/console.ts";
+import { sprintf } from "../src/core/console/sprintf.ts";
 
 Deno.test("changelevel: a missing map ends the game with Host_Error", async () => {
   await TD_WithBasePak((pak) => headless_init(contentGame, { pak }));
