@@ -1,0 +1,219 @@
+# The local server in a Worker (design)
+
+Design notes, 2026-12-10, against `dev` at `ed534fa` (the #796 merge). Status:
+proposed, not built. Option B of `browser-hosted-rooms.md` ("Where the host's
+server runs"), for single player as well as rooms.
+
+## Today
+
+A browser page runs one host (`src/core/host/host.ts`): `Host_Init` with a
+`ClientHost`, then `Host_Frame` from the animation loop (`src/app/main.ts`).
+Each frame sends the player's move, runs `Host_ServerFrame` when `sv.active`,
+then reads the server's reply, all on the main thread. Client and server talk
+through the loopback driver (`src/core/net/net_loop.ts`, `net_drivers[0]`),
+which copies bytes between two in-memory queues, but they also share one
+module graph, so either side reads the other's state directly:
+
+- The client reads `sv.active` to mean "the server is in this tab": no
+  prediction (`cl_pred.ts`), no lerp without isolation (`cl_main.ts`), the
+  skip-packet-entities and lost-connection paths, view and HUD choices, and
+  `Loop_IsClientSocket` in `cl_parse.ts`. Menus read `sv.active` and
+  `svs.maxclients` (save, end game, quit, game options, room rules).
+- The server reads the client: `Host_ServerFrame` pauses single player while
+  `key_dest` isn't `key_game`; `Host_SavegameComment` takes `cl.levelname` and
+  `cl.stats`; `Host_Savegame_f` refuses during `cl.intermission`;
+  `Host_AutoSave` checks `cls`.
+- Commands act on both: `map` disconnects the client, spawns the server and
+  runs `connect local`; `load` does the same from a save.
+- Saves are `localStorage` keys (`quake_save_*`, `host_cmd.ts`), written
+  synchronously, which is why `Host_AutoSave` can run inside `pagehide`.
+- The agent API (`window.icaro`, `src/core/agent/`) and the dev functions
+  (`src/app/dev/`) read edicts and step `Host_Frame` synchronously.
+- A hosted room's joiners arrive over WebRTC (`net_webrtc.ts`), whose
+  `RTCPeerConnection`s live on the page; `host_hidden.ts` keeps the frame loop
+  going from a Worker's 20 Hz tick while the tab is hidden.
+
+## Shape
+
+Two hosts in one tab, the C's client/server split with a thread between them:
+
+- **Page**: the host as today, with its `ClientHost`, but `sv.active` is never
+  true there. Its client connects to `local` as before.
+- **Server Worker** (`src/app/server_worker.ts`, a module Worker): `Host_Init`
+  with no `ClientHost` (the path the dedicated server's split already allows),
+  the game module's server half, the progs, and the same paks. It loads no
+  client, renderer, sound or `three`, so the layer rule that keeps
+  `server/game_server.ts` free of client code applies to it too.
+
+The in-thread server stays, selected at start: `headless_host.ts`, the tests,
+the agent API's lockstep mode and the dev functions need synchronous access to
+`sv` and the edicts, and a page whose Worker fails to start (CSP, an old
+browser) falls back to it. One flag, read once at start: the cvar
+`host_serverworker` (default 1 in the browser, archived), and the allowlisted URL
+parameter `?serverworker=0`. The agent API and `?dev` force 0.
+
+## Transport: a MessagePort driver in place of loopback
+
+`net_drivers[0]` stays "the local connection", with `net_loop.ts`'s semantics,
+so `connect local`, `Loop_SearchForHosts` and every `sock.driver === 0` check
+keep working. In Worker mode the page and the Worker each register a port
+driver (`src/core/net/net_port.ts`) in its place:
+
+- The page's `Connect("local")` returns a qsocket at once and posts a
+  `connect` on the port. The Worker's `CheckNewConnections` accepts it, as
+  `Loop_CheckNewConnections` does once a server is up. A `connect` that comes
+  before `map` has spawned waits in the Worker's queue; the port is ordered.
+- Messages are `{ reliable, bytes }` with the bytes in a pooled `ArrayBuffer`,
+  transferred and handed back once read, so the steady state allocates no
+  buffers (Golden Rule #4; `postMessage` itself allocates its envelope, which
+  no Web API avoids without `SharedArrayBuffer`, and the site isn't
+  cross-origin isolated).
+- `CanSendMessage` follows loopback: a reliable message waits until the other
+  side has read the last one (an `ack` on the port). Unreliable messages are
+  never dropped, as with loopback.
+- `Close` posts `close`; the other side sees `-1` from `GetMessage`, as from a
+  closed loopback.
+
+A second message type on the same port carries the host's control traffic
+(below). It is versioned with the page's build, so both ends always come from
+one bundle.
+
+## What crosses besides game messages
+
+| Page to Worker                         | Worker to page                                   |
+| -------------------------------------- | ------------------------------------------------ |
+| `init`: argv, the mounted paks as `Blob`s in mount order, loose-file bases, the game module name | `ready`, or a start error (falls back to in-thread) |
+| `cmd`: server command text (`map`, `changelevel`, `restart`, `load`, `save`, `kick`, `maxplayers`, `edicts`...) | `print`: console text, `Con_Printf` and `Con_DPrintf`, shown by the page's console |
+| `cvar`: every cvar the page sets       | `cvar`: every cvar the server or QuakeC sets      |
+| `tick`: frame time and `key_dest` is game (single player) | `status`: `sv.active`, `sv.name`, `sv.paused`, `svs.maxclients`, active players |
+| `storage`: save keys the page changed (import, delete) | `storage`: a save or autosave the server wrote |
+
+- **Server state the client reads** goes through one page-side object,
+  `local_server` (`src/core/host/local_server.ts`): `active`, `maxclients`,
+  `paused`, `name`. In-thread it reads `sv`/`svs`; in Worker mode the
+  `status` message fills it. The client's `sv.active` reads become
+  `local_server.active` where they mean "connected to this tab's server" (no
+  prediction, the lerp rule, menus) and `Loop_IsClientSocket` keeps meaning the
+  local connection. This is PR 1, with no change in behaviour.
+- **Client state the server reads** goes through a server-side
+  `local_client` (`key_dest` is game, `intermission`) that the in-thread host
+  fills from the client and the Worker fills from `tick`. The save comment takes
+  the level name from the world's `message` and the kills from
+  `killed_monsters`/`total_monsters`, which `cl.levelname` and the stats come
+  from anyway.
+- **Cvars** mirror both ways. A server cvar typed in the page's console
+  (`skill`, `deathmatch`, `sv_gravity`) reaches the Worker before the next
+  `cmd`; a QuakeC `cvar_set` of a client cvar reaches the page. Each side
+  applies the other's change without echoing it back. The page alone reads and
+  writes `config.cfg`.
+- **Commands**: the page registers the server-only commands as forwarders
+  that send their text as `cmd` and do the client half locally (`map`:
+  `CL_Disconnect`, `key_dest`, `cls.mapstring`, then `connect local`, which
+  the port's ordering holds until the Worker has spawned). Commands a joiner
+  already forwards with `clc_stringcmd` (`god`, `give`, `kill`, `pause`,
+  `status`, `say`) need nothing new: the page isn't the server, so
+  `Cmd_ForwardToServer` sends them as it does to a remote server.
+
+## Save and load
+
+The Worker has no `localStorage`. Its storage port is a `Map` of the
+`quake_save_*` keys, sent with `init` and kept current by the page's
+`storage` messages; a write updates the map and posts `storage`, and the page
+writes `localStorage` (the format, keys, import and export don't change).
+`load` runs in the Worker against its map, so it never waits on the page.
+
+The autosave on `pagehide` (`Host_AutoSave`) can't finish inside the event any
+more: the page posts `cmd autosave` and the Worker answers within a few
+milliseconds, which `visibilitychange` (hidden) allows but `pagehide` may not.
+Deviation: a page closed outright keeps the last periodic autosave
+(Ironwail's `Host_CheckAutosave`, which already runs) or the one written when
+it was hidden. Measured before shipping.
+
+## Timing
+
+**Single player** stays paced by the page, so it plays exactly as now:
+`_Host_FilterTime` on the page decides the frame time and the 72 Hz net tick
+(renderer/network isolation), and each frame with a tick posts `tick`
+(frame time, `key_dest` is game) with the player's move. The Worker runs
+`Host_ServerFrame` on it. A hidden tab sends no ticks, so the game stops, as
+today. Pausing in the menus and console is the same rule fed by `tick`.
+
+The move and the server's reply now cross a thread, so the reply the client
+reads is one tick old (one frame at up to 72 Hz). Options:
+
+- **(a) Post the tick at the end of the page's frame** (recommended): the
+  Worker runs while the page waits for vsync, and the next frame reads the
+  result. Mouse look stays immediate (the client turns `cl.viewangles`
+  itself); movement and firing show up to one frame later than now. The page
+  sheds the server's time from every frame.
+- **(b) Wait for the reply inside the frame**: no added latency, but the page
+  sits idle while the server runs, so single player gains nothing but the
+  Worker's own heap.
+
+Demos, `timedemo` and demo recording are client-side and don't change.
+
+**Rooms** (`maxplayers` above 1) run on the Worker's own clock at the rate
+they tick at now (`host_netinterval`, 72 Hz by default), with the dedicated
+room's fixed-tick clock (`Room_TicksDue` in `server/game_server.ts`, moved to
+`src/core/host/` so both use it), so a hidden or stalled host tab no longer
+stops the room; `host_hidden.ts` then only keeps the host's own client and the
+WebRTC signalling alive, and its Worker tick and stall detection go. The host's
+own client lerps as a joiner does (its server no longer runs on its frames),
+without prediction: its round trip is a `postMessage`. Phones still freeze a
+hidden tab, Worker and all.
+
+## WebRTC joiners (`-listen`, "Host on this browser")
+
+`RTCPeerConnection` isn't exposed to Workers, so signalling and the peer
+connections stay on the page (`net_rtclobby.ts`, `net_webrtc.ts`). Two steps:
+
+1. **Relay** (ships first, works everywhere): the host side of `net_webrtc.ts`
+   gets the narrow channel interface it was written against (`send`,
+   `onmessage`, `onclose`, `bufferedAmount`, `close`), and the Worker's
+   WebRTC driver runs the host side over a proxy of that interface. Each
+   channel event on the page is posted at once; nothing waits for a timer, so
+   a hidden tab's throttling doesn't delay it.
+2. **Transfer** (where the browser allows it): the joiner's two data channels
+   are transferred to the Worker (Chromium 130+, Firefox 144+; measured in
+   Chromium 156 by the spike), so packets skip the page. A `DataCloneError`
+   keeps the relay. ICE restarts (#618) and TURN renewals stay on the page,
+   which keeps the peer connection.
+
+## Build
+
+- `new Worker(new URL("./server_worker.ts", import.meta.url), { type:
+  "module" })`. Vite bundles the Worker with its imports resolved, so the
+  import map problem the spike found doesn't arise; the graph imports no
+  `three` anyway. Vite's `worker.format` is already `"es"`.
+- `CLIENT_WORKER_ASSETS` (`web/build/bundle.js`) gains `server_worker`, so the
+  service worker precaches it and the build fails if it's missing.
+- The dev server serves it as modules, as it does `host_tick_worker.ts`.
+- Paks: the page sends the Worker its mount list. Paks stored in OPFS or
+  IndexedDB go as the same `Blob`s, which structured clone shares without
+  copying. Fetched paks are `ArrayBuffer`s the page keeps, so the Worker
+  fetches the same URLs again, from the HTTP cache or the service worker,
+  and holds its own bytes. With its own BSPs and progs that is about the
+  60 MB the spike estimated for a second engine copy, plus the fetched paks'
+  size [estimate].
+
+## PRs, each on its own
+
+1. **Seams, no behaviour change**: `local_server` (client side) and
+   `local_client` (server side); the save comment from QuakeC globals; tests.
+2. **Port driver**: `net_port.ts` and its control messages, with Deno tests
+   over a `MessageChannel` (connect before spawn, reliable/unreliable order,
+   ack flow, close, buffer pooling). Not wired in.
+3. **Single player in the Worker**: `server_worker.ts`, the forwarders, cvar
+   mirror, storage map, `tick` pacing, `host_serverworker` (default 0 in this
+   PR), the build changes; smoke and browser check with it on.
+4. **Rooms in the Worker**: the shared room clock, the WebRTC relay,
+   `host_hidden.ts` slimmed; a two-browser check.
+5. **Default on**: `host_serverworker 1`, docs (this file's status,
+   `browser-hosted-rooms.md`, `architecture-plan.md`).
+6. **Later**: transferred data channels.
+
+## Not decided here
+
+- Whether the agent API should drive a Worker server (async steps) instead of
+  forcing the in-thread one.
+- Memory on low-end phones with two engine copies [unmeasured].
