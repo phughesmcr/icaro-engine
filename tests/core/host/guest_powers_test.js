@@ -78,7 +78,7 @@ async function setupOnce() {
   client.cls.state = client.ca_dedicated; // map doesn't connect a local client
   server.svs.maxclients = 2;
   server.svs.maxclientslimit = 2;
-  server.svs.clients = [new server.client_t(), new server.client_t()];
+  server.svs.clients = [new server.Client(), new server.Client()];
 
   const hadWindow = "window" in globalThis;
   if (hadWindow === false) globalThis.window = { addEventListener() {} };
@@ -91,7 +91,7 @@ async function setupOnce() {
   printed.length = 0;
   pr_edict.prInit(quakeGame.progs);
   model_mod.Mod_Init();
-  sv_main.SV_Init();
+  sv_main.svInit();
   cmd.cmdExecuteString("map start", cmd.srcCommand);
   assertEqual(server.sv.active, true, "map start ran");
 
@@ -124,7 +124,7 @@ function reset() {
   for (const c of server.svs.clients) {
     c.active = true;
     c.spawned = true;
-    c.name = c === hostClient ? "Host" : "Guest"; // SV_DropClient clears it
+    c.name = c === hostClient ? "Host" : "Guest"; // svDropClient clears it
     c.privileged = false;
     c.edict.v.flags = 0;
     c.edict.v.movetype = server.MOVETYPE_WALK;
@@ -142,7 +142,7 @@ function reset() {
 
 /** Runs text as client c's clc_stringcmd does once it is allowed. */
 function runAs(c, text) {
-  assertEqual(sv_user.SV_ClientCommandAllowed(text), true, "allowed " + text);
+  assertEqual(sv_user.svClientCommandAllowed(text), true, "allowed " + text);
   host_state.host_client = c;
   host_state.sv_player = c.edict;
   printed.length = 0;
@@ -155,7 +155,7 @@ function runAs(c, text) {
   }
 }
 
-/** The text SV_ClientPrintf has queued for c since the last reset. */
+/** The text svClientPrintf has queued for c since the last reset. */
 function queued(c) {
   const bytes = c.message.data.subarray(0, c.message.cursize);
   return new TextDecoder().decode(bytes);
@@ -213,7 +213,7 @@ Deno.test("the host can still kick a guest from the console", async () => {
     assertEqual(guestClient.active, false, "guest dropped");
     assertEqual(hostClient.active, true, "host stays");
   } finally {
-    guestClient.netconnection = guestSocket; // SV_DropClient cleared it
+    guestClient.netconnection = guestSocket; // svDropClient cleared it
     reset();
   }
 });
@@ -229,7 +229,7 @@ Deno.test("the console can kick the client whose messages were read last", async
     assertEqual(guestClient.active, false, "guest dropped");
     assertEqual(hostClient.active, true, "host stays");
   } finally {
-    guestClient.netconnection = guestSocket; // SV_DropClient cleared it
+    guestClient.netconnection = guestSocket; // svDropClient cleared it
     reset();
   }
 });
@@ -412,9 +412,9 @@ Deno.test("a client's command never runs an alias or sets a cvar (QuakeSpasm)", 
     cmd.cbufExecute();
     assertEqual(cvar.cvarVariableString("sv_guestcheats"), "0", "no alias");
 
-    // past SV_ClientCommandAllowed, cmdExecuteString still sets no cvar
+    // past svClientCommandAllowed, cmdExecuteString still sets no cvar
     assertEqual(
-      sv_user.SV_ClientCommandAllowed("sv_guestcheats 1"),
+      sv_user.svClientCommandAllowed("sv_guestcheats 1"),
       false,
       "a cvar isn't on the list",
     );
@@ -528,9 +528,9 @@ Deno.test("a guest's name changes are rate limited (QuakeWorld's name spam check
 
 /** Runs color as client c; returns the bytes it queued for every client. */
 function colorAs(c, args) {
-  common.szClear(server.sv.reliable_datagram);
+  common.szClear(server.sv.reliableDatagram);
   runAs(c, "color " + args);
-  return server.sv.reliable_datagram.cursize;
+  return server.sv.reliableDatagram.cursize;
 }
 
 Deno.test("a guest's color changes are rate limited like its name changes", async () => {
@@ -581,7 +581,7 @@ Deno.test("a guest's color changes are rate limited like its name changes", asyn
     for (let i = 1; i <= 10; i++) colorAs(guestClient, String(i));
     assertEqual(guestClient.colors, 10 * 17, "privileged unlimited");
   } finally {
-    common.szClear(server.sv.reliable_datagram);
+    common.szClear(server.sv.reliableDatagram);
     net_state.net_time = oldTime;
     server.svs.clients.forEach((c, i) => {
       c.colors = colors[i];

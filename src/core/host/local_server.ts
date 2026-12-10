@@ -28,7 +28,7 @@ export interface LocalServer {
   readonly maxClients: number;
   /** svs.maxclientslimit */
   readonly maxClientsLimit: number;
-  /** svs.spawncount, which each SV_SpawnServer raises */
+  /** svs.spawncount, which each svSpawnServer raises */
   readonly spawnCount: number;
   /** How many of its first maxClients client slots are active */
   readonly activeClients: number;

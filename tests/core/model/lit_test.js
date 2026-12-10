@@ -328,8 +328,8 @@ function dlightTexel(surf, s, t) {
 // restores the client's models and the renderer.
 function withLightmaps(litfile, surfaces, fn) {
   const oldFrame = r_state.r_framecount;
-  const oldModel = cl.model_precache[1];
-  const oldNext = cl.model_precache[2];
+  const oldModel = cl.modelPrecache[1];
+  const oldNext = cl.modelPrecache[2];
   const oldWorldmodel = cl.worldmodel;
   const oldStyle = glquake.d_lightstylevalue[0];
   const oldOverbright = glquake.gl_overbright.value;
@@ -349,14 +349,14 @@ function withLightmaps(litfile, surfaces, fn) {
       surfedges: [],
     };
     cl.worldmodel = world;
-    cl.model_precache[1] = world;
-    cl.model_precache[2] = null;
+    cl.modelPrecache[1] = world;
+    cl.modelPrecache[2] = null;
     gl_rsurf.GL_BuildLightmaps();
     fn();
   } finally {
     glquake.d_lightstylevalue[0] = oldStyle;
-    cl.model_precache[1] = oldModel;
-    cl.model_precache[2] = oldNext;
+    cl.modelPrecache[1] = oldModel;
+    cl.modelPrecache[2] = oldNext;
     cl.worldmodel = oldWorldmodel;
     gl_rsurf.GL_BuildLightmaps();
     glquake.gl_overbright.value = oldOverbright;
@@ -817,7 +817,7 @@ Deno.test("only a non-TEX_SPECIAL liquid with samples marks the map", () => {
 
 Deno.test("r_litwater draws lit water with its lightmap, else fullbright", () => {
   const oldWorldmodel = cl.worldmodel;
-  const oldModels = cl.model_precache.slice();
+  const oldModels = cl.modelPrecache.slice();
   const oldLitWater = gl_water.r_litwater.value;
   const oldFrame = r_state.r_framecount;
   const mod = loadMapWater(liquidMap());
@@ -826,8 +826,8 @@ Deno.test("r_litwater draws lit water with its lightmap, else fullbright", () =>
 
   try {
     cl.worldmodel = mod;
-    cl.model_precache.fill(null);
-    cl.model_precache[1] = mod;
+    cl.modelPrecache.fill(null);
+    cl.modelPrecache[1] = mod;
     gl_rsurf.GL_BuildLightmaps();
 
     assertEqual(water.lightmaptexturenum >= 0, true, "lit water lightmap");
@@ -909,7 +909,7 @@ Deno.test("r_litwater draws lit water with its lightmap, else fullbright", () =>
     mod.haslitwater = true;
     gl_water.r_litwater.value = oldLitWater;
     cl.worldmodel = oldWorldmodel;
-    cl.model_precache.splice(0, cl.model_precache.length, ...oldModels);
+    cl.modelPrecache.splice(0, cl.modelPrecache.length, ...oldModels);
     gl_rsurf.GL_BuildLightmaps();
     r_state.r_framecount = oldFrame;
   }

@@ -43,7 +43,7 @@ async function withPlayers(fn) {
   assert(svs.maxclients >= 2, "players " + svs.maxclients);
   const { prGetString } = await import("../../../src/core/progs/progs.ts");
   let start = null;
-  for (let i = 1; i < sv.num_edicts; i++) {
+  for (let i = 1; i < sv.numEdicts; i++) {
     const e = sv.edicts[i];
     if (!e.free && prGetString(e.v.classname) === "info_player_start") {
       start = Float32Array.from(e.v.origin);
@@ -64,7 +64,7 @@ async function withPlayers(fn) {
     ent.v.maxs.set([16, 16, 32]);
     ent.v.size.set([32, 32, 56]);
     ent.v.origin.set(origin);
-    s.SV_LinkEdict(ent, false);
+    s.svLinkEdict(ent, false);
   };
   const then = [start[0] + AHEAD, start[1], start[2]];
   const now = [start[0] + AHEAD, start[1] + SIDESTEP, start[2]];
@@ -78,7 +78,7 @@ async function withPlayers(fn) {
 
     // the world leaves both places open to the shooter
     for (const end of [then, now]) {
-      const tr = s.SV_Move(
+      const tr = s.svMove(
         start,
         [0, 0, 0],
         [0, 0, 0],
@@ -91,33 +91,33 @@ async function withPlayers(fn) {
 
     const t1 = sv.time - 0.2;
     const t2 = sv.time - 0.1;
-    s.SV_AntilagClear();
-    s.SV_AntilagRecordTick(t1);
-    s.SV_AntilagRecordPlayer(0, start);
-    s.SV_AntilagRecordPlayer(1, then);
-    s.SV_AntilagRecordTick(t2);
-    s.SV_AntilagRecordPlayer(0, start);
-    s.SV_AntilagRecordPlayer(1, now);
+    s.svAntilagClear();
+    s.svAntilagRecordTick(t1);
+    s.svAntilagRecordPlayer(0, start);
+    s.svAntilagRecordPlayer(1, then);
+    s.svAntilagRecordTick(t2);
+    s.svAntilagRecordPlayer(0, start);
+    s.svAntilagRecordPlayer(1, now);
 
     await fn({ s, shooter, target, start, then, now, t1, t2 });
   } finally {
-    s.SV_AntilagEnd();
-    s.SV_AntilagClear();
+    s.svAntilagEnd();
+    s.svAntilagClear();
     s.sv_antilag.value = 1;
     for (const i of [0, 1]) {
       svs.clients[i].active = saved[i].active;
       svs.clients[i].spawned = saved[i].spawned;
       const ent = sv.edicts[i + 1];
       ent.v.solid = s.SOLID_NOT;
-      s.SV_LinkEdict(ent, false);
+      s.svLinkEdict(ent, false);
     }
   }
 }
 
 /** What a shot from the shooter's origin at end hits, rewound or not */
 function shoot(s, shooter, start, end, type = s.MOVE_NORMAL) {
-  const trace = new s.trace_t();
-  return s.SV_AntilagMoveInto(
+  const trace = new s.Trace();
+  return s.svAntilagMoveInto(
     start,
     [0, 0, 0],
     [0, 0, 0],
@@ -130,11 +130,11 @@ function shoot(s, shooter, start, end, type = s.MOVE_NORMAL) {
 
 Deno.test("a shot hits a player where the shooter's frame drew it, not where it is", async () => {
   await withPlayers(({ s, shooter, target, start, then, now, t1 }) => {
-    s.SV_AntilagBegin(shooter, t1);
-    assert(s.SV_AntilagActive(shooter), "rewinding");
+    s.svAntilagBegin(shooter, t1);
+    assert(s.svAntilagActive(shooter), "rewinding");
     assertEqual(shoot(s, shooter, start, then), target, "where it was drawn");
     assert(shoot(s, shooter, start, now) !== target, "where it is now");
-    s.SV_AntilagEnd();
+    s.svAntilagEnd();
     assertEqual(shoot(s, shooter, start, now), target, "after the move");
     assert(shoot(s, shooter, start, then) !== target, "after: where it was");
   });
@@ -144,22 +144,22 @@ Deno.test("sv_antilag 0, no view time or a NaN one rewinds nothing", async () =>
   await withPlayers(({ s, shooter, target, start, then, now, t1 }) => {
     for (const [off, time] of [[true, t1], [false, -1], [false, NaN]]) {
       s.sv_antilag.value = off ? 0 : 1;
-      s.SV_AntilagBegin(shooter, time);
-      assert(!s.SV_AntilagActive(shooter), "not rewinding at " + time);
+      s.svAntilagBegin(shooter, time);
+      assert(!s.svAntilagActive(shooter), "not rewinding at " + time);
       assertEqual(shoot(s, shooter, start, now), target, "now at " + time);
       assert(shoot(s, shooter, start, then) !== target, "then at " + time);
-      s.SV_AntilagEnd();
+      s.svAntilagEnd();
     }
   });
 });
 
 Deno.test("only the shooter's own traces at monsters are rewound", async () => {
   await withPlayers(({ s, shooter, target, start, then, now, t1 }) => {
-    s.SV_AntilagBegin(shooter, t1);
+    s.svAntilagBegin(shooter, t1);
     // a trace that isn't the shooter's. It ignores nothing: ignoring the
-    // world would pass every player (no owner), as in id's SV_ClipToLinks
-    const trace = new s.trace_t();
-    const other = s.SV_AntilagMoveInto(
+    // world would pass every player (no owner), as in id's svClipToLinks
+    const trace = new s.Trace();
+    const other = s.svAntilagMoveInto(
       start,
       [0, 0, 0],
       [0, 0, 0],
@@ -173,16 +173,16 @@ Deno.test("only the shooter's own traces at monsters are rewound", async () => {
       shoot(s, shooter, start, then, s.MOVE_NOMONSTERS) !== target,
       "MOVE_NOMONSTERS hits no player",
     );
-    assertEqual(s.SV_AntilagOrigin(target, s.sv.edicts[0]), target.v.origin);
+    assertEqual(s.svAntilagOrigin(target, s.sv.edicts[0]), target.v.origin);
   });
 });
 
 Deno.test("the rewind lerps between ticks, and stays within the history", async () => {
   await withPlayers(({ s, shooter, target, then, now, t1, t2 }) => {
     const at = (time) => {
-      s.SV_AntilagBegin(shooter, time);
-      const o = Array.from(s.SV_AntilagOrigin(target, shooter));
-      s.SV_AntilagEnd();
+      s.svAntilagBegin(shooter, time);
+      const o = Array.from(s.svAntilagOrigin(target, shooter));
+      s.svAntilagEnd();
       return o;
     };
     const mid = at((t1 + t2) / 2);
@@ -193,10 +193,10 @@ Deno.test("the rewind lerps between ticks, and stays within the history", async 
     const t0 = s.sv.time - s.SV_ANTILAG_MAX - 0.2;
     assert(t0 >= 0, "the map's clock is too early: " + s.sv.time);
     const oldest = [then[0], then[1] - 40, then[2]];
-    s.SV_AntilagClear();
+    s.svAntilagClear();
     for (const [time, origin] of [[t0, oldest], [t1, then], [t2, now]]) {
-      s.SV_AntilagRecordTick(time);
-      s.SV_AntilagRecordPlayer(1, origin);
+      s.svAntilagRecordTick(time);
+      s.svAntilagRecordPlayer(1, origin);
     }
     const f = (s.sv.time - s.SV_ANTILAG_MAX - t0) / (t1 - t0);
     const y = oldest[1] + f * (then[1] - oldest[1]);
@@ -207,18 +207,18 @@ Deno.test("the rewind lerps between ticks, and stays within the history", async 
 Deno.test("a player that moved over 100 units between ticks isn't lerped", async () => {
   await withPlayers(({ s, shooter, target, start, then, t1, t2 }) => {
     const far = [then[0], then[1] + 150, then[2]];
-    s.SV_AntilagRecordTick(t2); // the last tick again, with a teleport
-    s.SV_AntilagRecordPlayer(0, start);
-    s.SV_AntilagRecordPlayer(1, far);
-    s.SV_AntilagBegin(shooter, (t1 + t2) / 2);
-    assertNear(s.SV_AntilagOrigin(target, shooter)[1], far[1], 0.01, "snap");
+    s.svAntilagRecordTick(t2); // the last tick again, with a teleport
+    s.svAntilagRecordPlayer(0, start);
+    s.svAntilagRecordPlayer(1, far);
+    s.svAntilagBegin(shooter, (t1 + t2) / 2);
+    assertNear(s.svAntilagOrigin(target, shooter)[1], far[1], 0.01, "snap");
   });
 });
 
 Deno.test("a player that isn't solid now isn't hit where it was", async () => {
   await withPlayers(({ s, shooter, target, start, then, t1 }) => {
     target.v.solid = s.SOLID_NOT;
-    s.SV_AntilagBegin(shooter, t1);
+    s.svAntilagBegin(shooter, t1);
     assert(shoot(s, shooter, start, then) !== target, "dead now");
   });
 });

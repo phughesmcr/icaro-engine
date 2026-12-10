@@ -65,7 +65,7 @@ Deno.test("map setup runs the canonical renderer reset", () => {
   const oldLightstyles = gl_rmain.d_lightstylevalue.slice();
   const oldSkyTextureNum = r_state.skytexturenum;
   const oldWorldmodel = cl.worldmodel;
-  const oldModels = cl.model_precache.slice();
+  const oldModels = cl.modelPrecache.slice();
   const efrag = {};
   const worldmodel = {
     numleafs: 1,
@@ -83,7 +83,7 @@ Deno.test("map setup runs the canonical renderer reset", () => {
 
   try {
     cl.worldmodel = worldmodel;
-    cl.model_precache.fill(null);
+    cl.modelPrecache.fill(null);
     r_state.r_framecount = 99;
     r_state.r_viewleaf = {};
     r_state.r_oldviewleaf = {};
@@ -147,7 +147,7 @@ Deno.test("map setup runs the canonical renderer reset", () => {
     restoreRendererState(rendererState);
     cl.worldmodel = oldWorldmodel;
     for (let i = 0; i < oldModels.length; i++) {
-      cl.model_precache[i] = oldModels[i];
+      cl.modelPrecache[i] = oldModels[i];
     }
     gl_rmain.d_lightstylevalue.set(oldLightstyles);
     r_state.skytexturenum = oldSkyTextureNum;
@@ -159,7 +159,7 @@ Deno.test("map teardown clears persistent entity mesh caches", () => {
   const entity = cl_static_entities[0];
   const oldDescriptors = Object.getOwnPropertyDescriptors(entity);
   const oldWorldmodel = cl.worldmodel;
-  const oldModels = cl.model_precache.slice();
+  const oldModels = cl.modelPrecache.slice();
   const disposalCounts = new Map();
   const detachCounts = new Map();
   function disposable(name) {
@@ -219,7 +219,7 @@ Deno.test("map teardown clears persistent entity mesh caches", () => {
     entity._playerMaterial = playerMaterial;
     entity._playerSkinTexture = {};
     cl.worldmodel = worldmodel;
-    cl.model_precache.fill(null);
+    cl.modelPrecache.fill(null);
 
     gl_rmain.R_NewMap();
     for (const [name, count] of disposalCounts) {
@@ -255,7 +255,7 @@ Deno.test("map teardown clears persistent entity mesh caches", () => {
     Object.defineProperties(entity, oldDescriptors);
     cl.worldmodel = oldWorldmodel;
     for (let i = 0; i < oldModels.length; i++) {
-      cl.model_precache[i] = oldModels[i];
+      cl.modelPrecache[i] = oldModels[i];
     }
   }
 });
@@ -265,7 +265,7 @@ Deno.test("map teardown retains owners after entities leave the PVS", () => {
   const oldVisedicts = cl_visedicts.slice();
   const oldNumVisedicts = cl_state.cl_numvisedicts;
   const oldWorldmodel = cl.worldmodel;
-  const oldModels = cl.model_precache.slice();
+  const oldModels = cl.modelPrecache.slice();
   const texture = {};
   const sprite = {
     type: 0,
@@ -316,7 +316,7 @@ Deno.test("map teardown retains owners after entities leave the PVS", () => {
     cl_state.cl_numvisedicts = 0;
     entity._spriteMesh._quakeOwner = null;
     cl.worldmodel = worldmodel;
-    cl.model_precache.fill(null);
+    cl.modelPrecache.fill(null);
 
     gl_rmain.R_NewMap();
     assertEqual(geometryDisposals, 1, "unreachable sprite geometry disposal");
@@ -330,7 +330,7 @@ Deno.test("map teardown retains owners after entities leave the PVS", () => {
     cl_state.cl_numvisedicts = oldNumVisedicts;
     cl.worldmodel = oldWorldmodel;
     for (let i = 0; i < oldModels.length; i++) {
-      cl.model_precache[i] = oldModels[i];
+      cl.modelPrecache[i] = oldModels[i];
     }
   }
 });
@@ -339,7 +339,7 @@ Deno.test("map teardown invalidates cached brush entity groups", () => {
   const rendererState = captureRendererState();
   const oldFrame = r_state.r_framecount;
   const oldBrushPolys = r_state.c_brush_polys;
-  const oldModels = cl.model_precache.slice();
+  const oldModels = cl.modelPrecache.slice();
   const poly = {
     numverts: 3,
     verts: new Float32Array([
@@ -398,7 +398,7 @@ Deno.test("map teardown invalidates cached brush entity groups", () => {
   let disposals = 0;
 
   try {
-    cl.model_precache.fill(null);
+    cl.modelPrecache.fill(null);
     gl_brush.R_DrawBrushModel(entity);
     oldGroup = entity._brushGroup;
     if (oldGroup == null || oldGroup.children.length !== 1) {
@@ -430,7 +430,7 @@ Deno.test("map teardown invalidates cached brush entity groups", () => {
     gl_rsurf.GL_BuildLightmaps();
     restoreRendererState(rendererState);
     for (let i = 0; i < oldModels.length; i++) {
-      cl.model_precache[i] = oldModels[i];
+      cl.modelPrecache[i] = oldModels[i];
     }
     r_state.r_framecount = oldFrame;
     r_state.c_brush_polys = oldBrushPolys;

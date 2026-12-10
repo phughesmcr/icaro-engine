@@ -691,8 +691,8 @@ Deno.test(
 );
 
 // One room-server tick in WinQuake order (host.c Host_ServerFrame): accept new
-// connections first (SV_CheckForNewClients), then read every client and drop
-// the ones whose connection is gone (SV_RunClients -> SV_DropClient). Returns
+// connections first (svCheckForNewClients), then read every client and drop
+// the ones whose connection is gone (svRunClients -> svDropClient). Returns
 // the slot each new connection got.
 function roomServerTick() {
   const slots = [];

@@ -56,7 +56,7 @@ export interface ClientState {
   /** a qboolean: svc_setpause stores the byte it reads (cl_parse.ts) */
   paused: boolean | number;
   /** host_cmd.c's viewthing commands swap a model in */
-  readonly model_precache: (model_t | null)[];
+  readonly modelPrecache: (model_t | null)[];
 }
 
 /** The page's autosave rules (autosave.ts), which host_cmd.ts calls. */

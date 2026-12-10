@@ -48,14 +48,16 @@ export const PRESPAWN_SIGNONMSG = 3;
 export const SV_MOVE_FLOOD_RATE = 90;
 export const SV_MOVE_FLOOD_BURST = 144;
 
-// server_static_t -- persistant server info
+// ServerStatic -- persistant server info
 
-export class server_static_t {
+/** @see WinQuake/server.h server_static_t */
+export class ServerStatic {
   declare maxclients: number;
   declare maxclientslimit: number;
-  declare clients: client_t[];
+  declare clients: Client[];
   declare serverflags: number;
-  declare changelevel_issued: boolean;
+  /** @see WinQuake/server.h server_static_t.changelevel_issued */
+  declare changelevelIssued: boolean;
   declare spawncount: number;
 
   constructor() {
@@ -65,7 +67,7 @@ export class server_static_t {
     // until then
     this.clients = [];
     this.serverflags = 0; // episode completion information
-    this.changelevel_issued = false; // cleared when at SV_SpawnServer
+    this.changelevelIssued = false; // cleared when at svSpawnServer
     // QW/server/server.h: servers spawned since start. NetQuake has no
     // such count; src/platform/browser/net/net_rtclobby.ts uses it to tell its
     // room's map
@@ -75,22 +77,31 @@ export class server_static_t {
 }
 
 /** Ironwail server.h server_t's autosave struct */
-export interface autosave_t {
-  secret_boost: number;
-  prev_health: number;
-  prev_secrets: number;
+export interface Autosave {
+  /** @see Ironwail Quake/server.h server_t.secret_boost */
+  secretBoost: number;
+  /** @see Ironwail Quake/server.h server_t.prev_health */
+  prevHealth: number;
+  /** @see Ironwail Quake/server.h server_t.prev_secrets */
+  prevSecrets: number;
   /** last autosave time */
   time: number;
-  /** last time the player was hurt */
-  hurt_time: number;
-  /** last time the player attacked */
-  shoot_time: number;
+  /**
+   * last time the player was hurt
+   * @see Ironwail Quake/server.h server_t.hurt_time
+   */
+  hurtTime: number;
+  /**
+   * last time the player attacked
+   * @see Ironwail Quake/server.h server_t.shoot_time
+   */
+  shootTime: number;
   /** time spent with cheats active since the last autosave */
   cheat: number;
 }
 
 /** One clientstat registration (Ironwail's sv.customstats entry). */
-export interface customstat_t {
+export interface CustomStat {
   idx: number;
   type: number;
   fld: number;
@@ -101,11 +112,12 @@ export interface customstat_t {
  * which SV_WriteStats (sv_main.ts) sends. Cleared when progs load (Ironwail
  * clears sv per map).
  */
-export const sv_customstats: customstat_t[] = [];
+export const svCustomstats: CustomStat[] = [];
 
-// server_t -- local server state
+// Server -- local server state
 
-export class server_t {
+/** @see WinQuake/server.h server_t */
+export class Server {
   declare active: boolean;
   /** false at spawn; Host_Pause_f toggles it with ^ 1, as C does its qboolean */
   declare paused: boolean | number;
@@ -117,26 +129,36 @@ export class server_t {
   declare name: string;
   declare modelname: string;
   declare worldmodel: model_t | null;
-  declare model_precache: (string | null)[];
+  /** @see WinQuake/server.h server_t.model_precache */
+  declare modelPrecache: (string | null)[];
   declare models: (model_t | null)[];
-  declare sound_precache: (string | null)[];
+  /** @see WinQuake/server.h server_t.sound_precache */
+  declare soundPrecache: (string | null)[];
   /**
    * Scripted particle effects by number, from 1.
    * @see Quakespasm-Spiked Quake/server.h server_t.particle_precache
+   * @see Quakespasm-Spiked Quake/server.h server_t.particle_precache
    */
-  declare particle_precache: (string | null)[];
+  declare particlePrecache: (string | null)[];
   declare lightstyles: (string | null)[];
-  declare num_edicts: number;
-  declare max_edicts: number;
+  /** @see WinQuake/server.h server_t.num_edicts */
+  declare numEdicts: number;
+  /** @see WinQuake/server.h server_t.max_edicts */
+  declare maxEdicts: number;
   declare edicts: Edict[] | null;
   declare state: number;
   declare datagram: SizeBuf;
-  declare datagram_buf: Uint8Array;
-  declare reliable_datagram: SizeBuf;
-  declare reliable_datagram_buf: Uint8Array;
+  /** @see WinQuake/server.h server_t.datagram_buf */
+  declare datagramBuf: Uint8Array;
+  /** @see WinQuake/server.h server_t.reliable_datagram */
+  declare reliableDatagram: SizeBuf;
+  /** @see WinQuake/server.h server_t.reliable_datagram_buf */
+  declare reliableDatagramBuf: Uint8Array;
   declare signon: SizeBuf | null;
-  declare num_signon_buffers: number;
-  declare signon_buffers: SizeBuf[];
+  /** @see Ironwail Quake/server.h server_t.num_signon_buffers */
+  declare numSignonBuffers: number;
+  /** @see Ironwail Quake/server.h server_t.signon_buffers */
+  declare signonBuffers: SizeBuf[];
   /** Ironwail server.h: the save autoload loads, "" for none */
   declare lastsave: string;
   /**
@@ -144,10 +166,10 @@ export class server_t {
    * @see Quakespasm-Spiked Quake/server.h server_t.skyroom_pos
    */
   declare skyroomPos: Float32Array | null;
-  /** set while Host_AutoLoad runs; the load's SV_SpawnServer clears it */
+  /** set while Host_AutoLoad runs; the load's svSpawnServer clears it */
   declare autoloading: boolean;
   /** Ironwail server.h: Host_CheckAutosave's state (host.ts) */
-  declare autosave: autosave_t;
+  declare autosave: Autosave;
 
   constructor() {
     this.active = false; // false if only a net client
@@ -158,55 +180,56 @@ export class server_t {
 
     this.time = 0;
 
-    this.lastcheck = 0; // used by PF_checkclient
+    this.lastcheck = 0; // used by pfCheckclient
     this.lastchecktime = 0;
 
     this.name = ""; // map name (max 64)
-    this.modelname = ""; // maps/<name>.bsp, for model_precache[0]
+    this.modelname = ""; // maps/<name>.bsp, for modelPrecache[0]
     this.worldmodel = null; // struct model_s *
     this.skyroomPos = null;
-    this.model_precache = new Array(MAX_MODELS).fill(null); // NULL terminated
+    this.modelPrecache = new Array(MAX_MODELS).fill(null); // NULL terminated
     this.models = new Array(MAX_MODELS).fill(null);
-    this.particle_precache = new Array(MAX_PARTICLETYPES).fill(null);
-    this.sound_precache = new Array(MAX_SOUNDS).fill(null); // NULL terminated
+    this.particlePrecache = new Array(MAX_PARTICLETYPES).fill(null);
+    this.soundPrecache = new Array(MAX_SOUNDS).fill(null); // NULL terminated
     this.lightstyles = new Array(MAX_LIGHTSTYLES).fill(null);
-    this.num_edicts = 0;
-    this.max_edicts = 0;
+    this.numEdicts = 0;
+    this.maxEdicts = 0;
     this.edicts = null; // edict_t * -- can NOT be array indexed (variable sized)
     this.state = ss_loading; // some actions are only valid during load
 
     this.datagram = new SizeBuf();
-    this.datagram_buf = new Uint8Array(MAX_DATAGRAM);
+    this.datagramBuf = new Uint8Array(MAX_DATAGRAM);
 
-    this.reliable_datagram = new SizeBuf(); // copied to all clients at end of frame
-    this.reliable_datagram_buf = new Uint8Array(MAX_DATAGRAM_ID); // id's size (quakedef.ts)
+    this.reliableDatagram = new SizeBuf(); // copied to all clients at end of frame
+    this.reliableDatagramBuf = new Uint8Array(MAX_DATAGRAM_ID); // id's size (quakedef.ts)
 
     // johnfitz/Ironwail: the signon is a list of buffers, filled by
-    // SV_ReserveSignonSpace and sent one per frame (SV_SendClientMessages).
-    // SV_SpawnServer adds the first one.
+    // svReserveSignonSpace and sent one per frame (svSendClientMessages).
+    // svSpawnServer adds the first one.
     this.signon = null; // sizebuf_t * -- the buffer being filled
-    this.num_signon_buffers = 0;
-    this.signon_buffers = []; // sizebuf_t *[MAX_SIGNON_BUFFERS]
+    this.numSignonBuffers = 0;
+    this.signonBuffers = []; // sizebuf_t *[MAX_SIGNON_BUFFERS]
 
     // SV_SpawnServer makes a new server_t, as C's memset of sv does
     this.lastsave = "";
     this.autoloading = false;
     this.autosave = {
-      secret_boost: 0,
-      prev_health: 0,
-      prev_secrets: 0,
+      secretBoost: 0,
+      prevHealth: 0,
+      prevSecrets: 0,
       time: 0,
-      hurt_time: 0,
-      shoot_time: 0,
+      hurtTime: 0,
+      shootTime: 0,
       cheat: 0,
     };
   }
 }
 
-// client_frame_t -- per-frame entity snapshot for delta compression
+// ClientFrame -- per-frame entity snapshot for delta compression
 // Ported from: QW/server/server.h
 
-export class client_frame_t {
+/** @see QW/server/server.h client_frame_t */
+export class ClientFrame {
   declare senttime: number;
   declare entities: PacketEntities;
 
@@ -216,12 +239,13 @@ export class client_frame_t {
   }
 }
 
-// client_t -- per-client state on the server
+// Client -- per-client state on the server
 
 export const NUM_PING_TIMES = 16;
 export const NUM_SPAWN_PARMS = 16;
 
-export class client_t {
+/** @see WinQuake/server.h client_t */
+export class Client {
   declare active: boolean;
   declare spawned: boolean;
   /**
@@ -235,9 +259,10 @@ export class client_t {
   declare privileged: boolean;
   declare sendsignon: number;
   declare signonidx: number;
-  /** the next sv.particle_precache entry to send while signing on */
+  /** the next sv.particlePrecache entry to send while signing on */
   declare particleidx: number;
-  declare last_message: number;
+  /** @see WinQuake/server.h client_t.last_message */
+  declare lastMessage: number;
   declare netconnection: qsocket_t | null;
   declare cmd: { forwardmove: number; sidemove: number; upmove: number };
   declare wishdir: Float32Array;
@@ -246,8 +271,10 @@ export class client_t {
   declare edict: Edict | null;
   declare name: string;
   declare colors: number;
-  declare ping_times: Float32Array;
-  declare num_pings: number;
+  /** @see WinQuake/server.h client_t.ping_times */
+  declare pingTimes: Float32Array;
+  /** @see WinQuake/server.h client_t.num_pings */
+  declare numPings: number;
   declare localtime: number;
   declare whensaid: Float64Array;
   declare whensaidhead: number;
@@ -256,38 +283,45 @@ export class client_t {
   declare lastnamecount: number;
   declare lastcolortime: number;
   declare lastcolorcount: number;
-  declare spawn_parms: Float32Array;
-  declare old_frags: number;
-  declare old_ping: number;
-  /** Ironwail server.h: the custom stats last sent (SV_WriteStats) */
-  declare oldstats_i: Int32Array;
-  declare oldstats_f: Float32Array;
-  declare oldstats_s: string[];
-  declare delta_sequence: number;
+  /** @see WinQuake/server.h client_t.spawn_parms */
+  declare spawnParms: Float32Array;
+  /** @see WinQuake/server.h client_t.old_frags */
+  declare oldFrags: number;
+  declare oldPing: number;
+  /**
+   * Ironwail server.h: the custom stats last sent (SV_WriteStats)
+   * @see Ironwail Quake/server.h client_t.oldstats_i
+   */
+  declare oldstatsI: Int32Array;
+  /** @see Ironwail Quake/server.h client_t.oldstats_f */
+  declare oldstatsF: Float32Array;
+  /** @see Ironwail Quake/server.h client_t.oldstats_s */
+  declare oldstatsS: string[];
+  declare deltaSequence: number;
   /** The newest clc_move's sequence (16 bits), or -1 before one */
-  declare move_sequence: number;
+  declare moveSequence: number;
   /**
    * Revision 5 (not in C): the client's moves run one by one as they arrive
-   * (sv_user.ts SV_RunCmd), so SV_Physics leaves its player alone. False
+   * (sv_user.ts svRunCmd), so svPhysics leaves its player alone. False
    * until its first move, and for a client that never sends any.
    */
-  declare runs_moves: boolean;
+  declare runsMoves: boolean;
   /** The seconds its moves have run, on sv_user.ts's move clock */
-  declare cmd_time: number;
+  declare cmdTime: number;
   /**
    * Not in C: how far cmd_time runs ahead of the move clock, averaged over
-   * about SV_MOVE_LEAD_SMOOTH seconds (sv_user.ts SV_RunClients)
+   * about SV_MOVE_LEAD_SMOOTH seconds (sv_user.ts svRunClients)
    */
-  declare move_lead: number;
+  declare moveLead: number;
   /**
    * Seconds its player's state is behind this tick, from where this tick's
-   * moves left cmd_time against move_lead: negative is ahead. 0 for a client
+   * moves left cmdTime against moveLead: negative is ahead. 0 for a client
    * whose moves don't run as they arrive.
    */
-  declare move_age: number;
+  declare moveAge: number;
   /** Where the other clients are sent its player this tick, and that tick */
-  declare tick_origin: Float32Array;
-  declare tick_origin_time: number;
+  declare tickOrigin: Float32Array;
+  declare tickOriginTime: number;
   /** The byte budget, bytes a second (the `rate` command) */
   declare rate: number;
   /** QW netchan_t.cleartime: when the bytes sent have drained, net_time */
@@ -295,16 +329,16 @@ export class client_t {
   /** Snapshots held back since the last one sent (svc_chokecount) */
   declare chokecount: number;
   /** The flood limit's bucket: moves allowed now, and when it was filled */
-  declare move_tokens: number;
-  declare move_time: number;
+  declare moveTokens: number;
+  declare moveTime: number;
   /** Moves the flood limit has ignored */
-  declare moves_limited: number;
-  declare outgoing_sequence: number;
-  declare pe_cursor: number;
-  declare frames: client_frame_t[];
+  declare movesLimited: number;
+  declare outgoingSequence: number;
+  declare peCursor: number;
+  declare frames: ClientFrame[];
   /**
-   * Web-only: the last move read, for SV_WritePlayersToClient. sv_user.ts
-   * SV_ReadClientMove adds it on the client's first clc_move.
+   * Web-only: the last move read, for svWritePlayersToClient. sv_user.ts
+   * svReadClientMove adds it on the client's first clc_move.
    */
   declare lastcmd?: {
     angles: Float32Array;
@@ -323,15 +357,15 @@ export class client_t {
     this.onladder = false;
     this.privileged = false; // can execute any host command
     this.sendsignon = PRESPAWN_DONE; // only valid before spawned
-    this.signonidx = 0; // next sv.signon_buffers entry to send
+    this.signonidx = 0; // next sv.signonBuffers entry to send
     this.particleidx = 1;
 
-    this.last_message = 0; // reliable messages must be sent periodically
+    this.lastMessage = 0; // reliable messages must be sent periodically
 
     this.netconnection = null; // struct qsocket_s * -- communications handle
 
     // usercmd_t -- movement. A struct inside client_t in C, zeroed by
-    // SV_ConnectClient's memset, so a client that spawns before its first
+    // svConnectClient's memset, so a client that spawns before its first
     // clc_move thinks with no movement rather than reading null.
     this.cmd = { forwardmove: 0, sidemove: 0, upmove: 0 };
     this.wishdir = new Float32Array(3); // intended motion calced from cmd
@@ -342,8 +376,8 @@ export class client_t {
     this.name = ""; // for printing to other people (max 32)
     this.colors = 0;
 
-    this.ping_times = new Float32Array(NUM_PING_TIMES);
-    this.num_pings = 0; // ping_times[num_pings%NUM_PING_TIMES]
+    this.pingTimes = new Float32Array(NUM_PING_TIMES);
+    this.numPings = 0; // pingTimes[numPings%NUM_PING_TIMES]
     this.localtime = 0; // server time of last message (for PF_MSEC)
 
     // Flood protection, from QW's client_t (QW/server/server.h) and its name
@@ -358,35 +392,35 @@ export class client_t {
     this.lastcolorcount = 0;
 
     // spawn parms are carried from level to level
-    this.spawn_parms = new Float32Array(NUM_SPAWN_PARMS);
+    this.spawnParms = new Float32Array(NUM_SPAWN_PARMS);
 
     // client known data for deltas
-    this.old_frags = 0;
-    this.old_ping = 0;
-    this.oldstats_i = new Int32Array(MAX_CL_STATS);
-    this.oldstats_f = new Float32Array(MAX_CL_STATS);
-    this.oldstats_s = new Array<string>(MAX_CL_STATS).fill("");
+    this.oldFrags = 0;
+    this.oldPing = 0;
+    this.oldstatsI = new Int32Array(MAX_CL_STATS);
+    this.oldstatsF = new Float32Array(MAX_CL_STATS);
+    this.oldstatsS = new Array<string>(MAX_CL_STATS).fill("");
 
     // QW-style delta compression
-    this.delta_sequence = -1; // -1 = no compression
-    this.move_sequence = -1;
-    this.runs_moves = false;
-    this.cmd_time = 0;
-    this.move_lead = 0;
-    this.move_age = 0;
-    this.tick_origin = new Float32Array(3);
-    this.tick_origin_time = -1;
+    this.deltaSequence = -1; // -1 = no compression
+    this.moveSequence = -1;
+    this.runsMoves = false;
+    this.cmdTime = 0;
+    this.moveLead = 0;
+    this.moveAge = 0;
+    this.tickOrigin = new Float32Array(3);
+    this.tickOriginTime = -1;
     this.rate = SV_RATE_DEFAULT;
     this.cleartime = 0;
     this.chokecount = 0;
-    this.move_tokens = SV_MOVE_FLOOD_BURST;
-    this.move_time = 0;
-    this.moves_limited = 0;
-    this.outgoing_sequence = 0; // incremented each frame we send to this client
-    this.pe_cursor = 0; // entity number the next packetentities starts at after an overflow
+    this.moveTokens = SV_MOVE_FLOOD_BURST;
+    this.moveTime = 0;
+    this.movesLimited = 0;
+    this.outgoingSequence = 0; // incremented each frame we send to this client
+    this.peCursor = 0; // entity number the next packetentities starts at after an overflow
     this.frames = [];
     for (let i = 0; i < PE_UPDATE_BACKUP; i++) {
-      this.frames.push(new client_frame_t());
+      this.frames.push(new ClientFrame());
     }
   }
 }
@@ -408,7 +442,7 @@ export const MOVETYPE_BOUNCEMISSILE = 11; // QUAKE2
 export const MOVETYPE_FOLLOW = 12; // QUAKE2 - stuck to aiment entity
 
 /** An edict's movetype, one of the MOVETYPE_ values */
-export type movetype_t =
+export type MoveType =
   | typeof MOVETYPE_NONE
   | typeof MOVETYPE_ANGLENOCLIP
   | typeof MOVETYPE_ANGLECLIP
@@ -427,10 +461,10 @@ export type movetype_t =
  * C's (int)ent->v.movetype, a QuakeC float, as a movetype_t, or -1 for a
  * value that names none (C's switches send it to their default).
  */
-export function SV_MoveType(movetype: number): movetype_t | -1 {
+export function svMoveType(movetype: number): MoveType | -1 {
   const m = movetype | 0;
   if (m < MOVETYPE_NONE || m > MOVETYPE_FOLLOW) return -1;
-  return m as movetype_t;
+  return m as MoveType;
 }
 
 // edict->deadflag values
@@ -486,8 +520,8 @@ export const coop = new Cvar("coop", "0"); // 0 or 1
 
 // Global server state
 
-export const svs = new server_static_t(); // persistant server info
-export const sv = new server_t(); // local server
+export const svs = new ServerStatic(); // persistant server info
+export const sv = new Server(); // local server
 
 // host_client and sv_player are host_state's, and the host timing
 // host_timing's (host_state.ts): those import nothing, so every module can

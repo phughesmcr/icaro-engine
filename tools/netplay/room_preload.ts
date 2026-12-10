@@ -71,18 +71,18 @@ async function countEvents(counts: room_events_t) {
   const table = svQcvm.prBuiltins;
   for (let i = 0; i < table.length; i++) {
     const builtin = table[i];
-    if (builtin?.name === "PF_particle") {
+    if (builtin?.name === "pfParticle") {
       table[i] = () => {
         counts.particles++;
         builtin();
       };
-    } else if (builtin?.name === "PF_sound") {
+    } else if (builtin?.name === "pfSound") {
       table[i] = () => {
         const before = sv.datagram.cursize;
         builtin();
         if (sv.datagram.cursize > before) counts.sounds++;
       };
-    } else if (builtin?.name === "PF_WriteByte") {
+    } else if (builtin?.name === "pfWriteByte") {
       table[i] = () => {
         const before = sv.datagram.cursize;
         builtin();

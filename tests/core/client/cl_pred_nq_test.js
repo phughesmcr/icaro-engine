@@ -1,6 +1,6 @@
 // Client prediction against the NetQuake server's player physics.
 //
-// The differential tests run the server's own SV_ClientThink / SV_WalkMove
+// The differential tests run the server's own svClientThink / svWalkMove
 // (sv_user.ts, sv_phys.ts) and the client's CL_PredictUsercmd in
 // NetQuake-physics mode over the same synthetic map, frame by frame, and
 // require the same origin and velocity.
@@ -22,19 +22,16 @@ import {
   vec3Origin,
 } from "../../../src/core/common/mathlib.ts";
 import { Edict } from "../../../src/core/progs/progs.ts";
+import { svRecursiveHullCheck, Trace } from "../../../src/core/server/world.ts";
 import {
-  SV_RecursiveHullCheck,
-  trace_t,
-} from "../../../src/core/server/world.ts";
-import {
-  SV_AddGravity,
-  SV_CheckStuck,
-  SV_CheckVelocity,
-  SV_CheckWater,
   sv_edgefriction,
-  SV_WalkMove,
+  svAddGravity,
+  svCheckStuck,
+  svCheckVelocity,
+  svCheckWater,
+  svWalkMove,
 } from "../../../src/core/server/sv_phys.ts";
-import { SV_ClientThink } from "../../../src/core/server/sv_user.ts";
+import { svClientThink } from "../../../src/core/server/sv_user.ts";
 import {
   SOLID_BSP,
   SOLID_SLIDEBOX,
@@ -93,8 +90,8 @@ function makeHull(wallY, ledgeX, floorZ, lowFloorZ) {
       axisPlane(2, floorZ),
       axisPlane(2, lowFloorZ),
     ],
-    clip_mins: new Float32Array(3),
-    clip_maxs: new Float32Array(3),
+    clipMins: new Float32Array(3),
+    clipMaxs: new Float32Array(3),
   };
 }
 
@@ -200,7 +197,7 @@ const ledgePoolWorld = {
 
 let worldmodel = dryWorld;
 
-// Server side: the real sv_user / sv_phys code with SV_Move over the hulls
+// Server side: the real sv_user / sv_phys code with svMove over the hulls
 const worldEdict = new Edict(0, 106);
 worldEdict.v.solid = SOLID_BSP;
 
@@ -209,11 +206,11 @@ function testSV_Move(start, mins, maxs, end) {
     maxs[0] === 0 && maxs[1] === 0 && maxs[2] === 0;
   const hull = worldmodel.hulls[point ? 0 : 1];
 
-  const trace = new trace_t();
+  const trace = new Trace();
   trace.fraction = 1;
   trace.allsolid = true;
   trace.endpos.set(end);
-  SV_RecursiveHullCheck(hull, hull.firstclipnode, 0, 1, start, end, trace);
+  svRecursiveHullCheck(hull, hull.firstclipnode, 0, 1, start, end, trace);
   if (trace.fraction !== 1 || trace.startsolid) {
     trace.ent = worldEdict;
   }
@@ -255,20 +252,20 @@ const hostClient = { cmd: { forwardmove: 0, sidemove: 0, upmove: 0 } };
 // The server state and the hand-built hulls every test in this file runs
 // over, set once for the whole file.
 SV_TestState({
-  sv: { time: 0, edicts: [worldEdict], num_edicts: 1 },
+  sv: { time: 0, edicts: [worldEdict], numEdicts: 1 },
   globals: { self: 0, other: 0, time: 0 },
   phys: {
-    SV_Move: testSV_Move,
-    SV_PointContents: testSV_PointContents,
-    SV_TestEntityPosition: testSV_TestEntityPosition,
-    SV_LinkEdict: () => {},
+    svMove: testSV_Move,
+    svPointContents: testSV_PointContents,
+    svTestEntityPosition: testSV_TestEntityPosition,
+    svLinkEdict: () => {},
     EDICT_TO_PROG: () => 0,
   },
   user: { vCalcRoll: testV_CalcRoll },
   client: hostClient,
 });
 
-// Read an angle back the way SV_ReadClientMove does
+// Read an angle back the way svReadClientMove does
 const _anglebuf = {
   maxsize: 4,
   cursize: 0,
@@ -302,7 +299,7 @@ function makePlayer(origin, velocity, viewangles, onground) {
   ent.v.flags = FL_JUMPRELEASED | (onground ? FL_ONGROUND : 0);
   ent.v.angles[0] = -netAngle(viewangles[0]) / 3;
   ent.v.angles[1] = netAngle(viewangles[1]);
-  ent.v.oldorigin.set(origin); // as its last SV_CheckStuck left it
+  ent.v.oldorigin.set(origin); // as its last svCheckStuck left it
   return ent;
 }
 
@@ -370,7 +367,7 @@ function qcPlayerJump(ent) {
   }
 }
 
-// One server frame for a client: SV_RunClients, then SV_Physics_Client
+// One server frame for a client: svRunClients, then svPhysicsClient
 // with id1's PlayerPreThink reduced to its movement (WaterMove's drag,
 // CheckWaterJump, PlayerJump).
 function serverFrame(ent, viewangles, move, buttons, dt) {
@@ -385,7 +382,7 @@ function serverFrame(ent, viewangles, move, buttons, dt) {
   hostClient.cmd.upmove = move[2];
   hostClient.edict = ent;
 
-  SV_ClientThink(hostClient);
+  svClientThink(hostClient);
 
   // QC PlayerPreThink
   qcWaterMove(ent, dt);
@@ -398,12 +395,12 @@ function serverFrame(ent, viewangles, move, buttons, dt) {
     ent.v.flags |= FL_JUMPRELEASED;
   }
 
-  SV_CheckVelocity(ent);
-  if (!SV_CheckWater(ent) && !(ent.v.flags & FL_WATERJUMP)) {
-    SV_AddGravity(ent);
+  svCheckVelocity(ent);
+  if (!svCheckWater(ent) && !(ent.v.flags & FL_WATERJUMP)) {
+    svAddGravity(ent);
   }
-  SV_CheckStuck(ent);
-  SV_WalkMove(ent);
+  svCheckStuck(ent);
+  svWalkMove(ent);
 }
 
 // Client side: CL_PredictUsercmd in NetQuake mode over the same hulls
@@ -428,7 +425,7 @@ function runDifferential(name, opts) {
     viewanglesAt(0),
     opts.onground,
   );
-  SV_CheckWater(ent); // last frame's waterlevel
+  svCheckWater(ent); // last frame's waterlevel
   sv.time = 10;
   if (opts.teleport) ent.v.teleport_time = sv.time + opts.teleport; // QC: time + 0.7
   if (opts.punch) ent.v.punchangle.set(opts.punch);
@@ -462,7 +459,7 @@ function runDifferential(name, opts) {
     if (opts.before) opts.before(frame, ent, from);
 
     serverFrame(ent, viewangles, opts.move, buttons, dt);
-    sv.time += dt; // sv.time advances after SV_Physics
+    sv.time += dt; // sv.time advances after svPhysics
     CL_PredictUsercmd(from, to, cmd, false, false);
 
     for (let i = 0; i < 3; i++) {
@@ -963,8 +960,8 @@ Deno.test("NQ prediction: a player pushed into the floor goes back to its last c
 
 Deno.test("NQ prediction: a player stuck beyond SV_CheckStuck's reach moves out of solid as SV_Move lets it", () => {
   withNQ(() => {
-    // 24 units into the floor, 10 from its edge: no spot SV_CheckStuck
-    // tries is clear, and SV_Move doesn't stop a trace that starts in solid
+    // 24 units into the floor, 10 from its edge: no spot svCheckStuck
+    // tries is clear, and svMove doesn't stop a trace that starts in solid
     const ent = runDifferential("deep stuck", {
       dt: 1 / 72,
       frames: 10,

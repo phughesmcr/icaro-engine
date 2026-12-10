@@ -377,7 +377,7 @@ export function HostHidden_SetHidden(hidden: boolean): void {
 }
 
 /**
- * svc_print msg to every spawned remote client, as SV_BroadcastPrintf does
+ * svc_print msg to every spawned remote client, as svBroadcastPrintf does
  * but without the host's own player (the loopback connection, driver 0),
  * which gets HostHidden_ReturnMessage instead. Returns how many were told:
  * 0 when the server runs in a Worker, which tells them itself.

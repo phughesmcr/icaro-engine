@@ -6,7 +6,7 @@
 // the menu's cvars, so both kinds of room behave alike.
 // Moved here from server/game_server.ts.
 //
-// Call these before SV_SpawnServer, while sv.active is false: noexit is a
+// Call these before svSpawnServer, while sv.active is false: noexit is a
 // server cvar, and setting it on a running server broadcasts the change.
 
 import { Sys_Printf } from "../../platform/sys.ts";

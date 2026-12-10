@@ -379,7 +379,7 @@ export function PScript_EnsureConfigs(world: model_t | null): void {
   if (loadedDesc !== null && desc !== loadedDesc) {
     // QSS's R_Particles_KillAllEffects, then this level's precaches again
     implicit.clear();
-    cl.particle_precache.forEach((name) => {
+    cl.particlePrecache.forEach((name) => {
       const dot = name.indexOf(".");
       if (dot > 0) implicit.add(name.slice(0, dot));
     });

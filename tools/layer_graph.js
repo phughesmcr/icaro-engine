@@ -143,7 +143,7 @@ const ENGINE_SOUND = "every game supplies it: the engine plays it in any game";
 /**
  * Names the check finds that the engine keeps, each with its reason. A game is
  * a Quake-format game (docs/architecture-plan.md, Phase 10, decision 1), so the
- * files that format needs stay. entvars_t, globalvars_t, STAT_* and the ammo and
+ * files that format needs stay. EntVars, GlobalVars, STAT_* and the ammo and
  * weapon fields stay too, but no pattern below matches them.
  */
 export const ENGINE_NAMES = {

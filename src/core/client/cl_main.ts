@@ -258,9 +258,9 @@ export function CL_ClearState(): void {
   cl.zoomdir = 0;
   cl.forceunderwater = false;
   cl.last_received_message = 0;
-  cl.model_precache.fill(null);
-  cl.sound_precache.fill(null);
-  cl.particle_precache.length = 0;
+  cl.modelPrecache.fill(null);
+  cl.soundPrecache.fill(null);
+  cl.particlePrecache.length = 0;
   cl.levelname = "";
   cl.viewentity = 0;
   cl.maxclients = 0;
@@ -647,7 +647,7 @@ function CL_PrintEntities_f() {
   for (let i = 0; i < cl.num_entities; i++) {
     const ent = cl_entities[i];
     conPrintf("%3i:", i);
-    // undefined too: a model index past cl.model_precache, as a bad message sends
+    // undefined too: a model index past cl.modelPrecache, as a bad message sends
     if (ent.model === null || ent.model === undefined) {
       conPrintf("EMPTY\n");
       continue;
@@ -872,7 +872,7 @@ function ownTrail(
   start: Float32Array,
   end: Float32Array,
 ): void {
-  const name = cl.particle_precache[effect];
+  const name = cl.particlePrecache[effect];
   if (name === undefined) return;
   const frametime = cl.time - cl.oldtime;
   PScript_Trail(cl.worldmodel, name, key, start, end, frametime, cl.time);
@@ -884,7 +884,7 @@ function ownTrail(
  * @see Quakespasm-Spiked Quake/cl_main.c CL_RelinkEntities
  */
 function emit(effect: number, key: number, ent: Entity): void {
-  const name = cl.particle_precache[effect];
+  const name = cl.particlePrecache[effect];
   if (name === undefined) return;
   _emitAngles.set(ent.angles);
   angleVectors(_emitAngles, _emitDir, _emitRight, _emitUp);
@@ -1069,7 +1069,7 @@ function CL_LinkPacketEntities(frac: number): void {
     const ent = cl_entities[s1.number];
 
     // Update entity fields from packet entity state
-    const model = cl.model_precache[s1.modelindex];
+    const model = cl.modelPrecache[s1.modelindex];
 
     if (model !== ent.model) {
       ent.model = model;
@@ -1348,7 +1348,7 @@ function CL_LinkPlayers(frac: number): void {
       pplayer.origin;
 
     // entity angles, as the NQ server sends them for players
-    // (SV_ClientThink: pitch is 1/3 of the view pitch).
+    // (svClientThink: pitch is 1/3 of the view pitch).
     // The local player's command is never sent back, so use the view angles.
     if (isView) {
       _lpAngles[0] = -cl.viewangles[0] / 3;
@@ -1407,7 +1407,7 @@ function CL_LinkPlayers(frac: number): void {
       continue;
     }
 
-    const model = cl.model_precache[pplayer.modelindex];
+    const model = cl.modelPrecache[pplayer.modelindex];
     if (model !== ent.model) {
       ent.lerpflags |= LERP_RESETANIM; //johnfitz -- don't lerp animation across model changes
     }

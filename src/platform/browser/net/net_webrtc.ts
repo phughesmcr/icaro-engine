@@ -10,7 +10,7 @@
 //     room's host and runs the usual ICARO hello on it.
 //   - host: while listening, each offer from a joiner gets a peer connection;
 //     a valid hello gets a qsocket, which RTC_CheckNewConnections hands to
-//     SV_CheckForNewClients like any network client.
+//     svCheckForNewClients like any network client.
 //
 // Each peer connection carries two data channels, as WebTransport has a
 // stream and datagrams:
@@ -242,9 +242,9 @@ const RTC_HARD_BUFFERED = 1024 * 1024;
 // reliable channel instead, as WebTransport does past its datagram limit.
 const RTC_MAX_UNRELIABLE_BYTES = 1200;
 
-// What the host tells SV_ClientDatagramSize a joiner can take: the largest
+// What the host tells svClientDatagramSize a joiner can take: the largest
 // payload that still fits RTC_MAX_UNRELIABLE_BYTES with its header.
-// SV_ClientDatagramSize clamps it to MAX_DATAGRAM_ID (1024) at least.
+// svClientDatagramSize clamps it to MAX_DATAGRAM_ID (1024) at least.
 const RTC_HOST_MAXDATAGRAM = RTC_MAX_UNRELIABLE_BYTES - WT_PACKET_HEADER_BYTES;
 
 // Room codes the client accepts in rtc:<code>
@@ -1794,7 +1794,7 @@ function _RTC_ProtocolError(conn: RTCConnection, reason: string) {
 /**
  * A channel closed or the peer connection failed. A socket the server or
  * client is using is left for RTC_QGetMessage to report: it delivers what is
- * queued, then -1 (leading to SV_DropClient, or the client's reconnect or
+ * queued, then -1 (leading to svDropClient, or the client's reconnect or
  * Host_Error, then NET_Close). A
  * host socket still pending is freed here.
  */
@@ -2043,7 +2043,7 @@ export function RTC_CanSendMessage(sock: QSocket): boolean {
 /**
  * Client: true while connected, as WS_CanSendUnreliableMessage: a message that
  * can't go out is dropped and still uses its sequence number. Host: false while
- * the unreliable channel can't take a message, so SV_SendClientDatagram skips
+ * the unreliable channel can't take a message, so svSendClientDatagram skips
  * building it (QW-style gating, as the server drivers do).
  */
 export function RTC_CanSendUnreliableMessage(sock: QSocket): boolean {

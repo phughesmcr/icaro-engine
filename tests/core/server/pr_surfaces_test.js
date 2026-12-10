@@ -2,12 +2,12 @@
 
 import { assertEqual } from "../../support/assert.js";
 import {
-  PF_getsurfaceclippedpoint,
-  PF_getsurfacenearpoint,
-  PF_getsurfacenormal,
-  PF_getsurfacenumpoints,
-  PF_getsurfacepoint,
-  PF_getsurfacetexture,
+  pfGetsurfaceclippedpoint,
+  pfGetsurfacenearpoint,
+  pfGetsurfacenormal,
+  pfGetsurfacenumpoints,
+  pfGetsurfacepoint,
+  pfGetsurfacetexture,
 } from "../../../src/core/server/pr_surfaces.ts";
 import {
   mod_brush,
@@ -82,7 +82,7 @@ function setup() {
   edicts[1].v.modelindex = 1;
   server_context.sv = {
     edicts,
-    max_edicts: 2,
+    maxEdicts: 2,
     models: [null, twoSquares()],
   };
   qcvm.prGlobalsInt[OFS_PARM0] = EDICT_TO_PROG(edicts[1]);
@@ -110,19 +110,19 @@ Deno.test("a surface's points, normal and texture", () => {
   const restore = setup();
 
   try {
-    assertEqual(float(PF_getsurfacenumpoints, 0), 4, "points");
-    assertEqual(float(PF_getsurfacenumpoints, 2), 0, "no such surface");
-    float(PF_getsurfacepoint, 0, 2);
+    assertEqual(float(pfGetsurfacenumpoints, 0), 4, "points");
+    assertEqual(float(pfGetsurfacenumpoints, 2), 0, "no such surface");
+    float(pfGetsurfacepoint, 0, 2);
     assertEqual(vector(), "64 64 0", "vertex 2");
-    float(PF_getsurfacepoint, 1, 1);
+    float(pfGetsurfacepoint, 1, 1);
     assertEqual(vector(), "64 0 100", "a reversed edge");
-    float(PF_getsurfacepoint, 0, 4);
+    float(pfGetsurfacepoint, 0, 4);
     assertEqual(vector(), "0 0 0", "no such vertex");
-    float(PF_getsurfacenormal, 0);
+    float(pfGetsurfacenormal, 0);
     assertEqual(vector(), "0 0 1", "normal");
-    float(PF_getsurfacenormal, 1);
+    float(pfGetsurfacenormal, 1);
     assertEqual(vector(), "0 0 -1", "a back face");
-    float(PF_getsurfacetexture, 1);
+    float(pfGetsurfacetexture, 1);
     assertEqual(
       prGetString(qcvm.prGlobalsInt[OFS_RETURN]),
       "sky1",
@@ -137,13 +137,13 @@ Deno.test("the surface near a point, and a point clipped into one", () => {
   const restore = setup();
   const near = (x, y, z) => {
     qcvm.prGlobalsFloat.set([x, y, z], OFS_PARM1);
-    PF_getsurfacenearpoint();
+    pfGetsurfacenearpoint();
     return qcvm.prGlobalsFloat[OFS_RETURN];
   };
   const clip = (surface, x, y, z) => {
     qcvm.prGlobalsFloat[OFS_PARM1] = surface;
     qcvm.prGlobalsFloat.set([x, y, z], OFS_PARM2);
-    PF_getsurfaceclippedpoint();
+    pfGetsurfaceclippedpoint();
     return vector();
   };
 

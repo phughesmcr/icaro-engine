@@ -311,7 +311,7 @@ class entity_frame_t {
   }
 }
 
-// Prediction frame buffer (indexed by client outgoing_sequence)
+// Prediction frame buffer (indexed by client outgoingSequence)
 const frames: frame_t[] = [];
 for (let i = 0; i < UPDATE_BACKUP; i++) {
   frames.push(new frame_t());
@@ -389,7 +389,7 @@ const _ackorigin = new Float32Array(3);
 let _acksequence = -1; // -1 = no comparison pending
 
 // Sequence tracking
-let outgoing_sequence = 0; // Next command to send
+let outgoingSequence = 0; // Next command to send
 let incoming_sequence = 0; // Last acknowledged command from server
 let validsequence = 0; // Last valid packet-entity server sequence (0 = no valid data yet)
 let server_sequence = 0; // Latest server frame sequence received (from svc_serversequence)
@@ -426,7 +426,7 @@ export function CL_GetLatency(): number {
 
 // CL_GetOutgoingSequence / CL_GetIncomingSequence
 export function CL_GetOutgoingSequence(): number {
-  return outgoing_sequence;
+  return outgoingSequence;
 }
 export function CL_GetIncomingSequence(): number {
   return incoming_sequence;
@@ -446,7 +446,7 @@ export function CL_GetValidSequence(): number {
   return validsequence;
 }
 
-/** Access the prediction frame buffer (indexed by client outgoing_sequence). */
+/** Access the prediction frame buffer (indexed by client outgoingSequence). */
 export function CL_GetFrame(seq: number): frame_t {
   return frames[seq & UPDATE_MASK];
 }
@@ -471,7 +471,7 @@ export function CL_SetServerSequence(seq: number): void {
 
 /** Called when server acknowledges a command */
 export function CL_AcknowledgeCommand(sequence: number): void {
-  const newestSent = outgoing_sequence - 1;
+  const newestSent = outgoingSequence - 1;
   if (newestSent < 0) {
     return;
   }
@@ -518,7 +518,7 @@ export function CL_SetMoveAcks(value: boolean): void {
 }
 
 // Whether the server runs each move for its own length as it reads it
-// (PROTOCOL_ICARO revision 5, sv_user.ts SV_RunCmd): CL_SendMove sends the
+// (PROTOCOL_ICARO revision 5, sv_user.ts svRunCmd): CL_SendMove sends the
 // lengths and repeats the last moves, and CL_PredictMove replays the moves
 // one by one, as QW's does, instead of modelling the server's frames
 export let cl_movemsec = true;
@@ -542,7 +542,7 @@ export function CL_AcknowledgeMove(
   low: number,
   now: number = host_timing.realtime,
 ): void {
-  const newestSent = outgoing_sequence - 1;
+  const newestSent = outgoingSequence - 1;
   // below the acknowledged one: stale, or from before a level change
   const sequence = newestSent - ((newestSent - low) & 0xffff);
   if (newestSent < 0 || sequence <= incoming_sequence) {
@@ -567,7 +567,7 @@ export function CL_AcknowledgeMove(
  * the reply is read: input-to-response time, as QW's ping also counts the
  * client's reply delay.
  *
- * The HUD can't use the server's NQ sample (SV_ReadClientMove's sv.time minus
+ * The HUD can't use the server's NQ sample (svReadClientMove's sv.time minus
  * the echoed svc_time): on a dedicated server both are tick times, so every
  * sample is 0 or 50 ms.
  *
@@ -628,14 +628,14 @@ export function CL_AcknowledgeTransportSequence(
   transportAckSequence: number,
   now: number = host_timing.realtime,
 ): void {
-  const newestSent = outgoing_sequence - 1;
+  const newestSent = outgoingSequence - 1;
   if (newestSent < 0) {
     return;
   }
 
   const searchEnd = Math.max(
     incoming_sequence + 1,
-    outgoing_sequence - UPDATE_BACKUP + 1,
+    outgoingSequence - UPDATE_BACKUP + 1,
   );
   for (let seq = newestSent; seq >= searchEnd; seq--) {
     const frame = frames[seq & UPDATE_MASK];
@@ -670,7 +670,7 @@ export function CL_FindAcknowledgedSequence(currentTime: number): number {
   // 1) only consider commands old enough to have likely completed a round trip
   // 2) never regress
   // 3) never jump past the newest command we have sent
-  const newestSent = outgoing_sequence - 1;
+  const newestSent = outgoingSequence - 1;
   if (newestSent <= incoming_sequence) {
     return -1;
   }
@@ -687,7 +687,7 @@ export function CL_FindAcknowledgedSequence(currentTime: number): number {
   const searchStart = newestSent;
   const searchEnd = Math.max(
     incoming_sequence + 1,
-    outgoing_sequence - UPDATE_BACKUP + 1,
+    outgoingSequence - UPDATE_BACKUP + 1,
   );
   for (let seq = searchStart; seq >= searchEnd; seq--) {
     const frame = frames[seq & UPDATE_MASK];
@@ -743,8 +743,8 @@ export function CL_StoreCommand(
   impulse: number = 0,
   viewtime: number = -1,
 ): number {
-  const sequence = outgoing_sequence;
-  const framenum = outgoing_sequence & UPDATE_MASK;
+  const sequence = outgoingSequence;
+  const framenum = outgoingSequence & UPDATE_MASK;
   const frame = frames[framenum];
 
   // Copy command
@@ -761,7 +761,7 @@ export function CL_StoreCommand(
   frame.receivedtime = -1; // we haven't gotten a reply yet (QW CL_SendCmd)
   frame.viewtime = viewtime;
 
-  outgoing_sequence++;
+  outgoingSequence++;
 
   return sequence;
 }
@@ -886,7 +886,7 @@ export function CL_SetUpPlayerPrediction(
     }
 
     // Dead players get no user control on the NQ server
-    // (SV_ClientThink) and the QC tosses the body; keep them where
+    // (svClientThink) and the QC tosses the body; keep them where
     // the server put them.
     if ((pplayer.flags & PF_DEAD) !== 0) {
       continue;
@@ -964,7 +964,7 @@ function CL_PlayerSnaps(pplayer: predicted_player_t, origin: Vec3Read) {
 // the last two snapshots give each one a velocity, and the replay moves it on
 // as the NQ server does (WinQuake sv_phys.c): the player moves first, then
 // the pusher, which takes along a rider or whatever it moves into
-// (SV_PushMove). Turning brushes (SV_PushRotate) are not predicted.
+// (svPushMove). Turning brushes (svPushRotate) are not predicted.
 
 // Server time of the packet entities in validsequence: CL_SetServerState runs
 // on svc_playerinfo, before they are parsed
@@ -1132,7 +1132,7 @@ function CL_DrawMovers(count: number, msec: number) {
 /**
  * After the player's move, from msec to msec past the snapshot: each brush
  * moves on, taking the player along if they stand on it or it moves into them.
- * Anything else stops the player where it is (SV_PushMove would reverse the
+ * Anything else stops the player where it is (svPushMove would reverse the
  * brush instead, which the next snapshot shows).
  */
 function CL_RunMovers(from: number, to: number) {
@@ -1167,7 +1167,7 @@ function CL_RunMovers(from: number, to: number) {
       }
     }
 
-    // SV_PushEntity: the move is traced without the pusher, so a player on
+    // svPushEntity: the move is traced without the pusher, so a player on
     // its very surface still goes with it
     const brush = 3 * _mover_brush[i];
     for (let j = 0; j < 3; j++) {
@@ -1208,7 +1208,7 @@ function CL_SetPhysentsWorld() {
 
 /**
  * The contents volume a solid entity's skin makes it (world.ts
- * SV_EntityContents), or 0. A negative skin arrives as its byte; no model has
+ * svEntityContents), or 0. A negative skin arrives as its byte; no model has
  * 128 skins.
  */
 function skinContents(skin: number): number {
@@ -1222,7 +1222,7 @@ function skinContents(skin: number): number {
  *
  * QW guesses from the model (hull 1 has a non-zero headnode) because its
  * server never sets U_SOLID. Here the server sends each entity's solidity
- * with PE_SOLID (sv_main.ts SV_SetStateSolid): PS_BSP for SOLID_BSP brush
+ * with PE_SOLID (sv_main.ts svSetStateSolid): PS_BSP for SOLID_BSP brush
  * entities, which collide with the model's hulls as in QW, and PS_BOX with
  * the entity's v.mins/v.maxs for SOLID_BBOX and SOLID_SLIDEBOX (monsters,
  * exploding boxes). Corpses are SOLID_NOT, so they are not sent as solid.
@@ -1251,7 +1251,7 @@ function CL_SetSolidEntities() {
       continue;
     }
 
-    const model = cl.model_precache[state.modelindex];
+    const model = cl.modelPrecache[state.modelindex];
     if (model == null || model.hulls == null) {
       continue;
     }
@@ -2205,7 +2205,7 @@ function CL_ViewMoved(last: number, step: number) {
   if (
     !snapshot || _view_mode === VIEW_NONE ||
     (_view_mode === VIEW_STEP) !== (step > 0) ||
-    seq < incoming_sequence || seq >= outgoing_sequence
+    seq < incoming_sequence || seq >= outgoingSequence
   ) {
     return;
   }
@@ -2313,7 +2313,7 @@ export function CL_PredictMove(): void {
   }
 
   // Check if we have valid frames to predict from
-  if (outgoing_sequence - incoming_sequence >= UPDATE_BACKUP - 1) {
+  if (outgoingSequence - incoming_sequence >= UPDATE_BACKUP - 1) {
     CL_DropView();
     return;
   }
@@ -2326,7 +2326,7 @@ export function CL_PredictMove(): void {
   const nq = cl_nqpmove.value !== 0;
 
   // If prediction is disabled, just use server position. A dead player
-  // gets no user control on the NQ server (SV_ClientThink returns early)
+  // gets no user control on the NQ server (svClientThink returns early)
   // and the QC tosses the body, so use the server position then too.
   if (
     cl_nopred.value !== 0 || localServer().active ||
@@ -2375,7 +2375,7 @@ export function CL_PredictMove(): void {
 
   for (
     i = 1;
-    i < UPDATE_BACKUP - 1 && incoming_sequence + i < outgoing_sequence;
+    i < UPDATE_BACKUP - 1 && incoming_sequence + i < outgoingSequence;
     i++
   ) {
     to = frames[(incoming_sequence + i) & UPDATE_MASK];
@@ -2456,7 +2456,7 @@ export function CL_PredictMove(): void {
   if (host_timing.host_netinterval > 0 && i !== UPDATE_BACKUP - 1) {
     const last = to !== null ? to : from;
     // sequence is -1 in a slot no command has used (after a reset)
-    if (last.sequence >= 0 && last.sequence === outgoing_sequence - 1) {
+    if (last.sequence >= 0 && last.sequence === outgoingSequence - 1) {
       if (step === 0) {
         CL_PredictPartialMove(last);
         partialMsec = Math.max(0, host_timing.host_netaccum * 1000);
@@ -2602,7 +2602,7 @@ export function CL_InitPrediction(): void {
   cvarRegisterVariable(cl_solid_players);
   cvarRegisterVariable(cl_predict_players);
   cvarRegisterVariable(cl_nqpmove);
-  // SERVER_OK: sv_main.ts SV_WriteMovevars, every signon (prediction)
+  // SERVER_OK: sv_main.ts svWriteMovevars, every signon (prediction)
   cmdAddCommand("_movevars", CL_Movevars_f, SERVER_OK);
   cmdAddCommand("netstats", CL_NetStats_f);
   Pmove_Init();
@@ -2611,7 +2611,7 @@ export function CL_InitPrediction(): void {
 /** Called on level change or disconnect */
 export function CL_ResetPrediction(): void {
   CL_ResetMovers();
-  outgoing_sequence = 0;
+  outgoingSequence = 0;
   incoming_sequence = 0;
   validsequence = 0;
   server_sequence = 0;

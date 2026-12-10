@@ -165,14 +165,14 @@ const { FL_JUMPRELEASED, sv, svs } = await import(
   "../../../src/core/server/server.ts"
 );
 const {
-  SV_EmitPacketEntities,
-  SV_WritePlayersToClient,
-  SV_StartSound,
-  SV_WriteClientdataToMessage,
+  svEmitPacketEntities,
+  svWritePlayersToClient,
+  svStartSound,
+  svWriteClientdataToMessage,
   max_edicts,
 } = await import("../../../src/core/server/sv_main.ts");
 await import("../../../src/core/server/sv_phys.ts");
-const { SV_ReadClientMessage } = await import(
+const { svReadClientMessage } = await import(
   "../../../src/core/server/sv_user.ts"
 );
 const { SV_TestState } = await import("../../support/sv_test_state.js");
@@ -554,7 +554,7 @@ Deno.test("svc_icaro_ext is skipped by its length, mid-message", () => {
 });
 
 /**
- * Runs SV_ReadClientMessage over one client message holding what `write`
+ * Runs svReadClientMessage over one client message holding what `write`
  * puts in, queued on a loopback socket (net_loop.ts) as a local client's
  * would be. Returns [its result, the client].
  */
@@ -582,7 +582,7 @@ function serverRead(write) {
   };
   write(outgoing);
   net_loop.Loop_SendMessage({ driverdata: sock }, outgoing);
-  const client = { active: true, netconnection: sock, delta_sequence: 0 };
+  const client = { active: true, netconnection: sock, deltaSequence: 0 };
   const restoreServer = SV_TestState({ client });
   try {
     // NET_Init sets this; these tests don't run it
@@ -591,7 +591,7 @@ function serverRead(write) {
     net.net_message.data = new Uint8Array(net.NET_MAXMESSAGE);
     net.net_message.maxsize = net.NET_MAXMESSAGE;
     common.szClear(net.net_message);
-    return [SV_ReadClientMessage(client), client];
+    return [svReadClientMessage(client), client];
   } finally {
     net.net_drivers[0] = saved.driver;
     net.net_message.data = saved.data;
@@ -618,7 +618,7 @@ Deno.test("clc_icaro_ext is skipped by its length, and clc_delta is 96", () => {
       common.msgWriteByte(m, clc_nop);
     });
     assertEqual(ok, true, `ext of ${length} bytes accepted`);
-    assertEqual(client.delta_sequence, 37, `clc_delta after ${length} bytes`);
+    assertEqual(client.deltaSequence, 37, `clc_delta after ${length} bytes`);
   }
 });
 
@@ -972,7 +972,7 @@ Deno.test("a Fitz fast update reads U_EXTEND1, alpha, frame2, model2 and lerpfin
       assertEqual(ent.msgOrigins[0][0], 6000.25, "int32 coord");
       assertEqual(ent.msgAngles[0][1], -90, "short angle");
       assertEqual(ent.frame, 0x110, "U_FRAME2");
-      assertEqual(ent.model, cl.model_precache[0x234], "U_MODEL2");
+      assertEqual(ent.model, cl.modelPrecache[0x234], "U_MODEL2");
       assertEqual(ent.alpha, 77, "U_ALPHA");
       assertEqual(ent.scale, 40, "U_SCALE");
       assertEqual(ent.lerpfinish, 10 + 51 / 255, "U_LERPFINISH");
@@ -1109,7 +1109,7 @@ Deno.test("DP's precache and particle svcs are read under 15, 666 and 999", () =
   }
 });
 
-// PF_makestatic's and PF_ambientsound's layout: revision 7 sends it as
+// pfMakestatic's and pfAmbientsound's layout: revision 7 sends it as
 // FitzQuake's *2 messages, revisions 1 to 6 under id's numbers
 Deno.test("Icaro's statics read short indexes, frames and alpha", () => {
   for (const revision of [ICARO_REVISION, 6]) {
@@ -1212,8 +1212,8 @@ function withServerEdicts(fn) {
   const oldSV = server_context.sv;
   try {
     server_context.sv = {
-      max_edicts: MAX_EDICTS,
-      num_edicts: MAX_EDICTS,
+      maxEdicts: MAX_EDICTS,
+      numEdicts: MAX_EDICTS,
       edicts: prAllocEdicts(64, 105),
     };
     fn();
@@ -1227,7 +1227,7 @@ Deno.test("packet entities carry 15-bit numbers, short models, wide coords and a
     const first = new PacketEntities();
     fillPacket(first, [0, 128, ENTALPHA_ZERO, ENTALPHA_ONE, 2]);
     const full = makeMsg(2048);
-    SV_EmitPacketEntities({ delta_sequence: -1, frames: [] }, first, full);
+    svEmitPacketEntities({ deltaSequence: -1, frames: [] }, first, full);
     assertEqual(first.num_entities, NUMBERS.length, "server sent every entity");
 
     // the next frame deltas from the first: alpha changes alone on one
@@ -1243,8 +1243,8 @@ Deno.test("packet entities carry 15-bit numbers, short models, wide coords and a
     }
     frames[10].entities = first;
     const delta = makeMsg(2048);
-    SV_EmitPacketEntities(
-      { delta_sequence: 10, outgoing_sequence: 11, frames },
+    svEmitPacketEntities(
+      { deltaSequence: 10, outgoingSequence: 11, frames },
       second,
       delta,
     );
@@ -1304,7 +1304,7 @@ Deno.test("packet entities send frames above 255 with PE_FRAME2", () => {
     fillPacket(first, [0, 0, 0, 0, 0]);
     for (let i = 0; i < FIRST.length; i++) first.state(i).frame = FIRST[i];
     const full = makeMsg(2048);
-    SV_EmitPacketEntities({ delta_sequence: -1, frames: [] }, first, full);
+    svEmitPacketEntities({ deltaSequence: -1, frames: [] }, first, full);
 
     const second = new PacketEntities();
     fillPacket(second, [0, 0, 0, 0, 0]);
@@ -1315,8 +1315,8 @@ Deno.test("packet entities send frames above 255 with PE_FRAME2", () => {
     }
     frames[20].entities = first;
     const delta = makeMsg(2048);
-    SV_EmitPacketEntities(
-      { delta_sequence: 20, outgoing_sequence: 21, frames },
+    svEmitPacketEntities(
+      { deltaSequence: 20, outgoingSequence: 21, frames },
       second,
       delta,
     );
@@ -1350,8 +1350,8 @@ Deno.test("ED_Alloc grows sv.edicts past its initial size and ED_Free resets alp
   const oldSVS = server_context.svs;
   try {
     const s = {
-      max_edicts: 2000,
-      num_edicts: 2,
+      maxEdicts: 2000,
+      numEdicts: 2,
       time: 0,
       edicts: prAllocEdicts(8, 105),
     };
@@ -1359,7 +1359,7 @@ Deno.test("ED_Alloc grows sv.edicts past its initial size and ED_Free resets alp
     server_context.svs = { maxclients: 1 };
     let last = null;
     for (let i = 0; i < 1030; i++) last = edAlloc();
-    assertEqual(s.num_edicts, 1032, "num_edicts after 1030 allocations");
+    assertEqual(s.numEdicts, 1032, "num_edicts after 1030 allocations");
     assertEqual(last.index, 1031, "last allocated edict number");
     assertEqual(s.edicts[1031], last, "edict stored at its number");
     // C's fixed array always has the edict after the last one
@@ -1374,7 +1374,7 @@ Deno.test("ED_Alloc grows sv.edicts past its initial size and ED_Free resets alp
     assertEqual(last.alpha, ENTALPHA_DEFAULT, "ED_Free resets alpha");
 
     // Ironwail's message names the cvar that raises the cap
-    s.max_edicts = s.num_edicts;
+    s.maxEdicts = s.numEdicts;
     assertEqual(edAlloc(), last, "the freed edict is reused first");
     let error = null;
     const oldHostError = server_context.Host_Error;
@@ -1414,32 +1414,32 @@ Deno.test("max_edicts is Ironwail's cvar, with its default and bounds", () => {
 
 Deno.test("svc_sound uses SND_LARGEENTITY and SND_LARGESOUND past 8191 and 255", () => {
   const oldProgsSV = server_context.sv;
-  const oldPrecache = sv.sound_precache;
-  const oldNum = sv.num_edicts;
-  const oldMax = sv.max_edicts;
+  const oldPrecache = sv.soundPrecache;
+  const oldNum = sv.numEdicts;
+  const oldMax = sv.maxEdicts;
   const savedDatagram = {
     data: sv.datagram.data,
     maxsize: sv.datagram.maxsize,
     cursize: sv.datagram.cursize,
   };
   const savedShownet = cl_shownet.value;
-  const savedClPrecache = cl.sound_precache[1300];
+  const savedClPrecache = cl.soundPrecache[1300];
 
   try {
     server_context.sv = sv;
-    sv.num_edicts = 9001;
-    sv.max_edicts = MAX_EDICTS;
-    // SV_StartSound's lookup stops at the first empty slot
-    sv.sound_precache = new Array(2048).fill(null);
-    for (let i = 1; i < 1300; i++) sv.sound_precache[i] = "test/s" + i + ".wav";
-    sv.sound_precache[1300] = "test/large.wav";
+    sv.numEdicts = 9001;
+    sv.maxEdicts = MAX_EDICTS;
+    // svStartSound's lookup stops at the first empty slot
+    sv.soundPrecache = new Array(2048).fill(null);
+    for (let i = 1; i < 1300; i++) sv.soundPrecache[i] = "test/s" + i + ".wav";
+    sv.soundPrecache[1300] = "test/large.wav";
     sv.datagram.data = new Uint8Array(256);
     sv.datagram.maxsize = 256;
     sv.datagram.cursize = 0;
 
     const entity = new Edict(9000, 105);
     entity.v.origin[0] = 6000;
-    SV_StartSound(entity, 5, "test/large.wav", 255, 1);
+    svStartSound(entity, 5, "test/large.wav", 255, 1);
     assertEqual(sv.datagram.data[0], svc_sound, "svc_sound written");
     assertEqual(
       sv.datagram.data[1],
@@ -1447,7 +1447,7 @@ Deno.test("svc_sound uses SND_LARGEENTITY and SND_LARGESOUND past 8191 and 255",
       "field mask",
     );
 
-    cl.sound_precache[1300] = { name: "test/large.wav" };
+    cl.soundPrecache[1300] = { name: "test/large.wav" };
     cl_shownet.value = 2; // CL_ParseStartSoundPacket prints what it parsed
     printed.length = 0;
     clientParse(PROTOCOL_ICARO, (m) => copyInto(m, sv.datagram), () => {});
@@ -1459,14 +1459,14 @@ Deno.test("svc_sound uses SND_LARGEENTITY and SND_LARGESOUND past 8191 and 255",
     );
   } finally {
     server_context.sv = oldProgsSV;
-    sv.sound_precache = oldPrecache;
-    sv.num_edicts = oldNum;
-    sv.max_edicts = oldMax;
+    sv.soundPrecache = oldPrecache;
+    sv.numEdicts = oldNum;
+    sv.maxEdicts = oldMax;
     sv.datagram.data = savedDatagram.data;
     sv.datagram.maxsize = savedDatagram.maxsize;
     sv.datagram.cursize = savedDatagram.cursize;
     cl_shownet.value = savedShownet;
-    cl.sound_precache[1300] = savedClPrecache;
+    cl.soundPrecache[1300] = savedClPrecache;
   }
 });
 
@@ -1502,12 +1502,12 @@ Deno.test("clientdata SU_WEAPON is a short under PROTOCOL_ICARO and a byte under
 Deno.test("svc_playerinfo carries a short model index and wide coords", () => {
   const oldClients = svs.clients;
   const oldMaxclients = svs.maxclients;
-  const oldPrecache = sv.model_precache;
+  const oldPrecache = sv.modelPrecache;
   const oldTime = sv.time;
   const edicts = prAllocEdicts(3, 105);
 
   try {
-    sv.model_precache = ["", "progs/player.mdl"];
+    sv.modelPrecache = ["", "progs/player.mdl"];
     sv.time = 1;
     svs.maxclients = 1;
     const ent = edicts[1];
@@ -1517,7 +1517,7 @@ Deno.test("svc_playerinfo carries a short model index and wide coords", () => {
     ent.v.origin[1] = 9000;
     svs.clients = [{ active: true, spawned: true, edict: ent, localtime: 0 }];
     const msg = makeMsg(200);
-    SV_WritePlayersToClient(svs.clients[0], ent, new Uint8Array([1]), msg);
+    svWritePlayersToClient(svs.clients[0], ent, new Uint8Array([1]), msg);
 
     clientParse(PROTOCOL_ICARO, (m) => {
       cl.maxclients = 1;
@@ -1531,12 +1531,12 @@ Deno.test("svc_playerinfo carries a short model index and wide coords", () => {
   } finally {
     svs.clients = oldClients;
     svs.maxclients = oldMaxclients;
-    sv.model_precache = oldPrecache;
+    sv.modelPrecache = oldPrecache;
     sv.time = oldTime;
   }
 });
 
-// SV_WriteClientdataToMessage needs a progs: no fields, an empty string
+// svWriteClientdataToMessage needs a progs: no fields, an empty string
 // table, serverflags 0 (as sv_main_test.js sets up)
 function withClientdataProgs(ent, fn) {
   const saved = {
@@ -1544,20 +1544,20 @@ function withClientdataProgs(ent, fn) {
     globals: qcvm.prGlobalStruct,
     strings: qcvm.prStringsData,
     player: host_state.sv_player,
-    precache: sv.model_precache,
+    precache: sv.modelPrecache,
   };
   try {
     qcvm.prFielddefs = [];
     prSetStringsData(new TextEncoder().encode("\0"));
     qcvm.prGlobalStruct = { serverflags: 0 };
-    sv.model_precache = [""];
+    sv.modelPrecache = [""];
     host_state.sv_player = ent;
     fn();
   } finally {
     qcvm.prFielddefs = saved.fielddefs;
     qcvm.prGlobalStruct = saved.globals;
     prSetStringsData(saved.strings);
-    sv.model_precache = saved.precache;
+    sv.modelPrecache = saved.precache;
     host_state.sv_player = saved.player;
   }
 }
@@ -1572,7 +1572,7 @@ Deno.test("clientdata SU_WEAPONFRAME2 and SU_WEAPONALPHA ride on SU_EXTEND1 and 
     ent.v.weaponframe = weaponframe;
     ent.alpha = alpha;
     const msg = makeMsg(64);
-    withClientdataProgs(ent, () => SV_WriteClientdataToMessage(ent, msg));
+    withClientdataProgs(ent, () => svWriteClientdataToMessage(ent, msg));
     return msg;
   };
 
@@ -1620,12 +1620,12 @@ Deno.test("clientdata SU_WEAPONFRAME2 and SU_WEAPONALPHA ride on SU_EXTEND1 and 
 Deno.test("another player's usercmd carries the jump button while it can act", () => {
   const oldClients = svs.clients;
   const oldMaxclients = svs.maxclients;
-  const oldPrecache = sv.model_precache;
+  const oldPrecache = sv.modelPrecache;
   const oldTime = sv.time;
   const edicts = prAllocEdicts(3, 105);
 
   try {
-    sv.model_precache = ["", "progs/player.mdl"];
+    sv.modelPrecache = ["", "progs/player.mdl"];
     sv.time = 1;
     svs.maxclients = 2;
     for (const e of [edicts[1], edicts[2]]) {
@@ -1668,7 +1668,7 @@ Deno.test("another player's usercmd carries the jump button while it can act", (
           health,
         });
         const msg = makeMsg(200);
-        SV_WritePlayersToClient(
+        svWritePlayersToClient(
           svs.clients[0],
           edicts[1],
           new Uint8Array([3]),
@@ -1693,7 +1693,7 @@ Deno.test("another player's usercmd carries the jump button while it can act", (
   } finally {
     svs.clients = oldClients;
     svs.maxclients = oldMaxclients;
-    sv.model_precache = oldPrecache;
+    sv.modelPrecache = oldPrecache;
     sv.time = oldTime;
   }
 });
@@ -1701,12 +1701,12 @@ Deno.test("another player's usercmd carries the jump button while it can act", (
 Deno.test("svc_playerinfo carries short frames and PF_ALPHA", () => {
   const oldClients = svs.clients;
   const oldMaxclients = svs.maxclients;
-  const oldPrecache = sv.model_precache;
+  const oldPrecache = sv.modelPrecache;
   const oldTime = sv.time;
   const edicts = prAllocEdicts(4, 105);
 
   try {
-    sv.model_precache = ["", "progs/player.mdl"];
+    sv.modelPrecache = ["", "progs/player.mdl"];
     sv.time = 1;
     svs.maxclients = 2;
     const self = edicts[1], other = edicts[2];
@@ -1726,7 +1726,7 @@ Deno.test("svc_playerinfo carries short frames and PF_ALPHA", () => {
     other.numLeafs = 1;
     other.leafnums[0] = 0;
     const msg = makeMsg(400);
-    SV_WritePlayersToClient(svs.clients[0], self, new Uint8Array([1]), msg);
+    svWritePlayersToClient(svs.clients[0], self, new Uint8Array([1]), msg);
     const flags = msg.data[2] | (msg.data[3] << 8);
     assertEqual(
       flags & PF_ALPHA,
@@ -1749,7 +1749,7 @@ Deno.test("svc_playerinfo carries short frames and PF_ALPHA", () => {
   } finally {
     svs.clients = oldClients;
     svs.maxclients = oldMaxclients;
-    sv.model_precache = oldPrecache;
+    sv.modelPrecache = oldPrecache;
     sv.time = oldTime;
   }
 });
@@ -2002,7 +2002,7 @@ Deno.test("revision 8 reads the particle messages, and 7 doesn't", () => {
   clientParse(
     PROTOCOL_ICARO,
     precache,
-    () => assertEqual(cl.particle_precache[3], "te_puff", "named"),
+    () => assertEqual(cl.particlePrecache[3], "te_puff", "named"),
   );
   let error = null;
   try {
@@ -2010,7 +2010,7 @@ Deno.test("revision 8 reads the particle messages, and 7 doesn't", () => {
   } catch (e) {
     error = e;
   } finally {
-    cl.particle_precache.length = 0;
+    cl.particlePrecache.length = 0;
   }
   assert(String(error?.message).includes("Illegible"), "not in 7");
 });

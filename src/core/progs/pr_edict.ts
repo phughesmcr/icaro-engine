@@ -80,7 +80,7 @@ import {
   prParseProgs,
 } from "./pr_file.ts";
 import { edPrint, prUglyValueString } from "./pr_print.ts";
-import { globalvars_t } from "../server/progdefs.ts";
+import { GlobalVars } from "../server/progdefs.ts";
 import { EF_QEX_PENTALIGHT, EF_QEX_QUADLIGHT } from "../server/server.ts";
 import {
   server_context,
@@ -173,7 +173,7 @@ export function edAlloc(): Edict {
   // skip clients + world entity
   for (
     i = SV_ServerStatic().maxclients + 1;
-    i < SV_Server().num_edicts;
+    i < SV_Server().numEdicts;
     i++
   ) {
     const e = EDICT_NUM(i);
@@ -188,15 +188,15 @@ export function edAlloc(): Edict {
   }
 
   // id compares with MAX_EDICTS; Ironwail with qcvm->max_edicts
-  if (i === SV_Server().max_edicts) {
+  if (i === SV_Server().maxEdicts) {
     prHostError(
       "ED_Alloc: no free edicts (max_edicts is " +
-        SV_Server().max_edicts + ")",
+        SV_Server().maxEdicts + ")",
     ); // id: Sys_Error; Ironwail's Host_Error (deliberate deviation)
   }
 
-  SV_Server().num_edicts++;
-  edGrowEdicts(SV_Server().num_edicts + 1); // keep NEXT_EDICT of the last one valid
+  SV_Server().numEdicts++;
+  edGrowEdicts(SV_Server().numEdicts + 1); // keep NEXT_EDICT of the last one valid
   const e = EDICT_NUM(i);
   edClearEdict(e);
 
@@ -208,7 +208,7 @@ export function edAlloc(): Edict {
  * @see WinQuake/pr_edict.c ED_Free
  */
 export function edFree(ed: Edict): void {
-  server_context.SV_UnlinkEdict(ed); // unlink from world bsp
+  server_context.svUnlinkEdict(ed); // unlink from world bsp
 
   ed.free = true;
   ed.v.model = 0;
@@ -362,7 +362,7 @@ export function edPrintNum(ent: number): void {
  */
 function edPrintEdictF(): void {
   const i = parseInt(cmdArgv(1)) || 0;
-  if (i >= SV_Server().num_edicts) {
+  if (i >= SV_Server().numEdicts) {
     conPrintf("Bad edict number\n");
     return;
   }
@@ -375,8 +375,8 @@ function edPrintEdictF(): void {
  * @see WinQuake/pr_edict.c ED_PrintEdicts
  */
 export function edPrintEdicts(): void {
-  conPrintf("%i entities\n", SV_Server().num_edicts);
-  for (let i = 0; i < SV_Server().num_edicts; i++) {
+  conPrintf("%i entities\n", SV_Server().numEdicts);
+  for (let i = 0; i < SV_Server().numEdicts; i++) {
     edPrintNum(i);
   }
 }
@@ -388,7 +388,7 @@ export function edPrintEdicts(): void {
 export function edCount(): void {
   let active = 0, models = 0, solid = 0, step = 0;
 
-  for (let i = 0; i < SV_Server().num_edicts; i++) {
+  for (let i = 0; i < SV_Server().numEdicts; i++) {
     const ent = EDICT_NUM(i);
     if (ent.free) {
       continue;
@@ -405,7 +405,7 @@ export function edCount(): void {
     }
   }
 
-  conPrintf("num_edicts:%3i\n", SV_Server().num_edicts);
+  conPrintf("num_edicts:%3i\n", SV_Server().numEdicts);
   conPrintf("active    :%3i\n", active);
   conPrintf("view      :%3i\n", models);
   conPrintf("touch     :%3i\n", solid);
@@ -661,7 +661,7 @@ export function edParseEdictFromParser(
     const key = edFindField(keyname);
     if (key === null) {
       // a particle effect, named by a map or saved by number
-      if (server_context.SV_ParseEffectKey(ent, keyname, parser.token)) {
+      if (server_context.svParseEffectKey(ent, keyname, parser.token)) {
         continue;
       }
       // Deviation from id's C (Con_Printf): Ironwail/FitzQuake print this
@@ -794,7 +794,7 @@ export function edLoadFromFile(data: string | null): void {
     if (func < 0) {
       // not the world, which can't become anything else
       if (ent !== EDICT_NUM(0)) {
-        if (server_context.PF_SpawnFallback(ent, classname)) continue;
+        if (server_context.pfSpawnFallback(ent, classname)) continue;
       }
       conPrintf("No spawn function for:\n");
       edPrint(ent);
@@ -804,7 +804,7 @@ export function edLoadFromFile(data: string | null): void {
 
     // Ironwail: room for the spawn function's MSG_INIT writes, so
     // they don't straddle two signon buffers
-    server_context.SV_ReserveSignonSpace(512);
+    server_context.svReserveSignonSpace(512);
 
     prGlobalStruct().self = EDICT_TO_PROG(ent);
     prExecuteProgram(func);
@@ -836,7 +836,7 @@ function prInstallProgs(file: ProgsFile): void {
   qcvm.prGlobals = globals;
   qcvm.prGlobalsFloat = globals._floatView;
   qcvm.prGlobalsInt = globals._intView;
-  qcvm.prGlobalStruct = new globalvars_t(globals);
+  qcvm.prGlobalStruct = new GlobalVars(globals);
 }
 
 /**
@@ -1107,8 +1107,8 @@ export function prLoadClientProgs(
 
   const table = prEdictTable();
   prEdicts().push(new Edict(0, header.entityfields));
-  table.num_edicts = 1;
-  table.max_edicts = 1;
+  table.numEdicts = 1;
+  table.maxEdicts = 1;
 
   return true;
 }

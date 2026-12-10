@@ -11,7 +11,7 @@ import { EntityState } from "./engine_defs.ts";
 export const PROTOCOL_VERSION = 15;
 
 /**
- * A client's byte budget (client_t.rate), bytes a second: the clamp on its
+ * A client's byte budget (Client.rate), bytes a second: the clamp on its
  * `rate` command, and the default for one that sends none. QW/server/sv_user.c
  * SV_Rate_f clamps to 500..10000 and QW's default is 2500; deliberate
  * deviation, as that would hold back an ordinary Icaro room (up to 15 KB/s a
@@ -54,14 +54,14 @@ export const PROTOCOL_ICARO = 1015;
 // versioned hello (svc_serverinfo had maxclients where the marker is now,
 // and Icaro's svcs had the *_rev0 numbers); the client still reads it for
 // demos. Revision 2 has revision 1's layout; svc_playerinfo's usercmd carries
-// the jump button (sv_main.ts SV_WritePlayersToClient), which revision 1
+// the jump button (sv_main.ts svWritePlayersToClient), which revision 1
 // never set. Revision 3 numbers the moves: clc_move ends with the move's
 // sequence and svc_moveack names the newest one read. Revision 4 adds svc_chokecount. Revision 5 gives each move its length and
 // repeats the last ones: clc_move is the ping time, a count byte (1 to
 // CLC_MOVE_BACKUP) and that many moves, oldest first, each its sequence
 // (short), its length in milliseconds (float), angles, forward/side/up,
 // buttons and impulse; the server runs each new move on its own, as QW's
-// SV_RunCmd does (sv_user.ts). Revision 6 ends each move with the server
+// svRunCmd does (sv_user.ts). Revision 6 ends each move with the server
 // time its frame drew other players at (float, -1 for none), which the
 // server rewinds the player's hitscan to (sv_antilag.ts). The client reads
 // revisions 1 to 6 with one table (1 and 2 hold no svc_moveack, 1 to 3 no

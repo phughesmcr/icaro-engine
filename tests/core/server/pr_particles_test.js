@@ -24,22 +24,22 @@ const { prSetStringsData } = await import("../../../src/core/progs/progs.ts");
 const { OFS_PARM0, OFS_PARM1, OFS_PARM2, OFS_PARM3, OFS_RETURN } = await import(
   "../../../src/core/progs/pr_comp.ts"
 );
-const { client_t, ss_active, ss_loading, sv, svs } = await import(
+const { Client, ss_active, ss_loading, sv, svs } = await import(
   "../../../src/core/server/server.ts"
 );
 const { server_context } = await import(
   "../../../src/core/host/server_context.ts"
 );
 const {
-  PF_particleeffectnum,
-  PF_pointparticles,
-  PF_trailparticles,
-  SV_EmitEffect,
-  SV_ParseEffectKey,
-  SV_TrailEffect,
-  SV_LoadParticlePrecaches,
-  SV_SaveParticlePrecaches,
-  SV_SendParticlePrecaches,
+  pfParticleeffectnum,
+  pfPointparticles,
+  pfTrailparticles,
+  svEmitEffect,
+  svParseEffectKey,
+  svTrailEffect,
+  svLoadParticlePrecaches,
+  svSaveParticlePrecaches,
+  svSendParticlePrecaches,
 } = await import("../../../src/core/server/pr_particles.ts");
 const { prAllocEdicts, prExtfields } = await import(
   "../../../src/core/progs/pr_edict.ts"
@@ -79,13 +79,13 @@ sv.datagram = buffer(1024);
 /** A new level's table, with nothing sent */
 function level(state) {
   sv.state = state;
-  sv.particle_precache = new Array(MAX_PARTICLETYPES).fill(null);
+  sv.particlePrecache = new Array(MAX_PARTICLETYPES).fill(null);
   szClear(sv.datagram);
 }
 
 function effectnum(name) {
   qcvm.prGlobalsInt[OFS_PARM0] = strings.indexOf(name);
-  PF_particleeffectnum();
+  pfParticleeffectnum();
   return qcvm.prGlobalsFloat[OFS_RETURN];
 }
 
@@ -96,7 +96,7 @@ function pointparticles(effect, org, vel, count) {
   f.set(vel ?? [0, 0, 0], OFS_PARM2);
   f[OFS_PARM3] = count ?? 1;
   qcvm.prArgc = vel === undefined ? 2 : 4;
-  PF_pointparticles();
+  pfPointparticles();
 }
 
 /** The client reads what the server wrote */
@@ -126,11 +126,11 @@ Deno.test("an effect the server numbers and sends is drawn by the client", () =>
   assertEqual(effectnum("spark.puff"), 1, "and the same again");
   sv.state = ss_active;
 
-  const joiner = new client_t();
+  const joiner = new Client();
   joiner.message = buffer(1024);
-  assert(SV_SendParticlePrecaches(joiner), "all fit");
+  assert(svSendParticlePrecaches(joiner), "all fit");
   parse(joiner.message);
-  assertEqual(cl.particle_precache[puff], "spark.puff", "named");
+  assertEqual(cl.particlePrecache[puff], "spark.puff", "named");
 
   // numbered with the client already in the game
   const clients = svs.clients;
@@ -141,10 +141,10 @@ Deno.test("an effect the server numbers and sends is drawn by the client", () =>
   } finally {
     svs.clients = clients;
   }
-  assert(SV_SendParticlePrecaches(joiner), "and sent");
+  assert(svSendParticlePrecaches(joiner), "and sent");
   assertEqual(joiner.message.data[0], svcdp_precache, "as a precache");
   parse(joiner.message);
-  assertEqual(cl.particle_precache[2], "weather.te_rain", "named too");
+  assertEqual(cl.particlePrecache[2], "weather.te_rain", "named too");
 
   pointparticles(puff, [1, 2, 3], [10, 0, 0], 4);
   particles.count = 0;
@@ -171,13 +171,13 @@ Deno.test("a signing-on client gets the names over as many messages as they take
   level(ss_loading);
   effectnum("spark.puff");
   effectnum("TE_PUFF");
-  const joiner = new client_t();
+  const joiner = new Client();
   joiner.message = buffer(256);
   joiner.message.maxsize = 24;
-  assert(!SV_SendParticlePrecaches(joiner), "one fits");
+  assert(!svSendParticlePrecaches(joiner), "one fits");
   assertEqual(joiner.particleidx, 2, "resumes at the second");
   szClear(joiner.message);
-  assert(SV_SendParticlePrecaches(joiner), "then the rest");
+  assert(svSendParticlePrecaches(joiner), "then the rest");
   assert(joiner.message.cursize > 0, "the second name");
 });
 
@@ -188,9 +188,9 @@ Deno.test("a dotted effect name loads the config it names", async () => {
   );
   level(ss_loading);
   effectnum("late.te_drop");
-  const joiner = new client_t();
+  const joiner = new Client();
   joiner.message = buffer(1024);
-  SV_SendParticlePrecaches(joiner);
+  svSendParticlePrecaches(joiner);
   parse(joiner.message);
   for (let i = 0; i < 20; i++) await Promise.resolve();
   assert(PScript_FindParticleType("late.te_drop") !== null, "loaded");
@@ -205,7 +205,7 @@ Deno.test("a dotted effect name loads the config it names", async () => {
   try {
     PScript_EnsureConfigs(null);
     assert(await reload("classic other"), "this level's precache reloads it");
-    cl.particle_precache.length = 0; // a level that doesn't name it
+    cl.particlePrecache.length = 0; // a level that doesn't name it
     assert(!await reload("classic"), "else r_particledesc drops it");
   } finally {
     r_particledesc.string = was;
@@ -221,27 +221,27 @@ Deno.test("an effectinfo name numbers the whole file", () => {
   );
   level(ss_loading);
   const own = effectnum("effectinfo.txt");
-  const puff = sv.particle_precache.indexOf("TE_PUFF");
-  assertEqual(sv.particle_precache[1], "TE_GUNSHOT", "engine events first");
+  const puff = sv.particlePrecache.indexOf("TE_PUFF");
+  assertEqual(sv.particlePrecache[1], "TE_GUNSHOT", "engine events first");
   assert(puff > 1 && puff < own, "then the file's, then the one asked for");
-  assert(!sv.particle_precache.includes("TE_OFF"), "not a commented one");
+  assert(!sv.particlePrecache.includes("TE_OFF"), "not a commented one");
 });
 
 Deno.test("savegames keep the effect numbers", () => {
   level(ss_loading);
   const lines = ["}"];
-  SV_SaveParticlePrecaches(lines);
+  svSaveParticlePrecaches(lines);
   assertEqual(lines.length, 1, "nothing to keep, nothing written");
   effectnum("spark.puff");
   effectnum("TE_PUFF");
-  SV_SaveParticlePrecaches(lines);
+  svSaveParticlePrecaches(lines);
   level(ss_loading);
-  SV_LoadParticlePrecaches(lines);
-  assertEqual(sv.particle_precache[2], "TE_PUFF", "restored by number");
-  assertEqual(sv.particle_precache[3], null, "no more");
+  svLoadParticlePrecaches(lines);
+  assertEqual(sv.particlePrecache[2], "TE_PUFF", "restored by number");
+  assertEqual(sv.particlePrecache[3], null, "no more");
   level(ss_loading);
-  SV_LoadParticlePrecaches(["}"]);
-  assertEqual(sv.particle_precache[1], null, "a save without them");
+  svLoadParticlePrecaches(["}"]);
+  assertEqual(sv.particlePrecache[1], null, "a save without them");
 });
 
 Deno.test("trailparticles draws along the line, in either argument order", () => {
@@ -252,15 +252,15 @@ Deno.test("trailparticles draws along the line, in either argument order", () =>
   );
   level(ss_active);
   const thread = effectnum("spark.thread");
-  const joiner = new client_t();
+  const joiner = new Client();
   joiner.message = buffer(1024);
-  SV_SendParticlePrecaches(joiner);
+  svSendParticlePrecaches(joiner);
   parse(joiner.message);
 
   qcvm.edictTable = {
     edicts: [{ index: 0 }],
-    num_edicts: 1,
-    max_edicts: 1,
+    numEdicts: 1,
+    maxEdicts: 1,
   };
   const f = qcvm.prGlobalsFloat;
   for (const entityFirst of [false, true]) {
@@ -270,7 +270,7 @@ Deno.test("trailparticles draws along the line, in either argument order", () =>
     f[entityFirst ? OFS_PARM1 : OFS_PARM0] = thread;
     f.set([0, 0, 0], OFS_PARM2);
     f.set([100, 0, 0], OFS_PARM3);
-    PF_trailparticles();
+    pfTrailparticles();
     particles.count = 0;
     cl.time += 1;
     parse(sv.datagram);
@@ -285,26 +285,26 @@ Deno.test("a map's effect keys name effects and a save's give numbers", () => {
   try {
     prExtfields.traileffectnum = prExtfields.emiteffectnum = -1;
     level(ss_loading);
-    assert(SV_ParseEffectKey(ed, "traileffect", "spark.puff"), "taken");
-    assert(SV_ParseEffectKey(ed, "emiteffect", "TE_PUFF"), "taken");
-    assertEqual(sv.particle_precache[1], "spark.puff", "precached");
-    assertEqual([SV_TrailEffect(ed), SV_EmitEffect(ed)].join(), "1,2");
-    assert(!SV_ParseEffectKey(ed, "message", "hi"), "another key");
+    assert(svParseEffectKey(ed, "traileffect", "spark.puff"), "taken");
+    assert(svParseEffectKey(ed, "emiteffect", "TE_PUFF"), "taken");
+    assertEqual(sv.particlePrecache[1], "spark.puff", "precached");
+    assertEqual([svTrailEffect(ed), svEmitEffect(ed)].join(), "1,2");
+    assert(!svParseEffectKey(ed, "message", "hi"), "another key");
 
-    SV_ParseEffectKey(ed, "emiteffectnum", "6");
-    assertEqual(SV_EmitEffect(ed), 6, "by number");
-    SV_ParseEffectKey(ed, "emiteffectnum", String(MAX_PARTICLETYPES));
-    assertEqual(SV_EmitEffect(ed), 0, "out of range");
+    svParseEffectKey(ed, "emiteffectnum", "6");
+    assertEqual(svEmitEffect(ed), 6, "by number");
+    svParseEffectKey(ed, "emiteffectnum", String(MAX_PARTICLETYPES));
+    assertEqual(svEmitEffect(ed), 0, "out of range");
 
     // the progs' own field holds it when there is one
     prExtfields.traileffectnum = 3;
-    SV_ParseEffectKey(ed, "traileffectnum", "4");
+    svParseEffectKey(ed, "traileffectnum", "4");
     assertEqual(ed._fieldAccessor.getFloat(3), 4, "in the field");
-    assertEqual(SV_TrailEffect(ed), 4, "read back");
+    assertEqual(svTrailEffect(ed), 4, "read back");
 
     // names mean nothing once the level runs
     sv.state = ss_active;
-    assert(!SV_ParseEffectKey(ed, "traileffect", "spark.puff"), "not loading");
+    assert(!svParseEffectKey(ed, "traileffect", "spark.puff"), "not loading");
   } finally {
     [prExtfields.traileffectnum, prExtfields.emiteffectnum] = saved;
   }

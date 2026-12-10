@@ -706,10 +706,16 @@ export class hull_t {
   firstclipnode = 0;
   /** Inclusive last valid clipnode index for this hull. */
   lastclipnode = 0;
-  /** Minimum bounding-box extent represented by this hull. */
-  clip_mins: Float32Array = new Float32Array(3);
-  /** Maximum bounding-box extent represented by this hull. */
-  clip_maxs: Float32Array = new Float32Array(3);
+  /**
+   * Minimum bounding-box extent represented by this hull.
+   * @see WinQuake/model.h hull_t.clip_mins
+   */
+  clipMins: Float32Array = new Float32Array(3);
+  /**
+   * Maximum bounding-box extent represented by this hull.
+   * @see WinQuake/model.h hull_t.clip_maxs
+   */
+  clipMaxs: Float32Array = new Float32Array(3);
 }
 
 // Sprite model structures

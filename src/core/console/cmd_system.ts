@@ -200,7 +200,7 @@ export class CommandSystem {
   readonly #cmdIndex: CaseInsensitiveIndex<CmdFunction>;
   readonly #aliasIndex: CaseInsensitiveIndex<CmdAlias>;
   // Web-only: names of CLIENT_OK commands in registration order, so
-  // SV_ClientCommandAllowed doesn't walk every command for each stringcmd
+  // svClientCommandAllowed doesn't walk every command for each stringcmd
   readonly #clientNames: string[] = [];
   // The game's fallback default.cfg (GameModule.defaultCfg), from init()
   #gameDefaultCfg: string | null = null;
@@ -282,7 +282,7 @@ export class CommandSystem {
 
   /**
    * Web-only: the names of the commands registered with `CLIENT_OK` (read-only;
-   * `sv_user.ts` `SV_ClientCommandAllowed` matches them as prefixes).
+   * `sv_user.ts` `svClientCommandAllowed` matches them as prefixes).
    */
   clientNames(): readonly string[] {
     return this.#clientNames;
@@ -526,7 +526,7 @@ export class CommandSystem {
 
       // QuakeSpasm (cmd.c Cmd_ExecuteString): a client's command never runs an
       // alias or sets a cvar. id's C does both, so a guest whose line passed
-      // SV_ClientCommandAllowed's prefix check ("say..." or "ban", which is no
+      // svClientCommandAllowed's prefix check ("say..." or "ban", which is no
       // command) could run the host's alias with the host's powers.
       if (resolvedSource === srcClient) {
         this.#dprintf("Client tried to %s\n", text);

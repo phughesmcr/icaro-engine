@@ -13,7 +13,7 @@ import { EntityState } from "../common/engine_defs.ts";
 import { OFS_RETURN } from "./pr_comp.ts";
 import type { DStatement } from "./pr_comp.ts";
 import type { ProgsProfile } from "../game/game_module.ts";
-import { entvars_t } from "../server/progdefs.ts";
+import { EntVars } from "../server/progdefs.ts";
 import { server_context, SV_Server } from "../host/server_context.ts";
 import { EdictFieldAccessor, type EdictTable, qcvm } from "./progs_state.ts";
 
@@ -60,7 +60,7 @@ export class Edict {
   /**
    * Ironwail progs.h: mod overrides waterlevel (sv_phys.ts
    * SV_Physics_Client). As in the C, ED_ClearEdict leaves it and
-   * sendforcewater alone; each SV_SpawnServer makes new edicts.
+   * sendforcewater alone; each svSpawnServer makes new edicts.
    */
   declare forcewater: boolean;
   /** Ironwail: forcewater has changed and needs to be sent to the client */
@@ -76,7 +76,7 @@ export class Edict {
   declare _intView: Int32Array;
   declare _floatView: Float32Array;
   /** C exported fields from progs (entvars_t) */
-  declare v: entvars_t;
+  declare v: EntVars;
   /** slots of field data, for clearing and edGrowEdicts */
   declare _entityfields: number;
 
@@ -116,7 +116,7 @@ export class Edict {
     this._intView = this._fieldAccessor._intView;
     this._floatView = this._fieldAccessor._floatView;
 
-    this.v = new entvars_t(this._fieldAccessor);
+    this.v = new EntVars(this._fieldAccessor);
 
     this._entityfields = entityfields;
   }
@@ -347,7 +347,7 @@ export function prGetString(ofs: number): string {
 }
 
 /**
- * strcmp( prGetString( a ), prGetString( b ) ) for OP_EQ_S, OP_NE_S and PF_Find,
+ * strcmp( prGetString( a ), prGetString( b ) ) for OP_EQ_S, OP_NE_S and pfFind,
  * comparing the bytes in prStringsData without building JS strings. An offset
  * outside the table reads as "", and so does a string with no NUL before the end
  * of the table, as in prGetString.
@@ -380,7 +380,7 @@ export function prStrcmpOfs(a: number, b: number): number {
 
 /**
  * The active VM's edicts (Ironwail's qcvm->edicts, num_edicts, max_edicts).
- * The server's are server.ts's server_t, which core reaches through
+ * The server's are server.ts's Server, which core reaches through
  * server_context.
  */
 export function prEdictTable(): EdictTable {
@@ -398,7 +398,7 @@ export function prEdicts(): Edict[] {
 export function EDICT_NUM(n: number): Edict {
   const sv = prEdictTable();
   // id has Sys_Error; Host_Error is Ironwail's (deliberate deviation)
-  if (n < 0 || n >= sv.max_edicts) {
+  if (n < 0 || n >= sv.maxEdicts) {
     prHostError("EDICT_NUM: bad number " + n);
   }
 
@@ -413,15 +413,15 @@ export function EDICT_NUM(n: number): Edict {
 /**
  * Not in C, which allocates all sv.max_edicts edicts at map load. With
  * MAX_EDICTS at 32000 (quakedef.ts) that would cost tens of megabytes per
- * map, so sv.edicts starts smaller (SV_SpawnServer) and grows here, up to
- * sv.max_edicts. edAlloc keeps one edict past sv.num_edicts, so NEXT_EDICT
+ * map, so sv.edicts starts smaller (svSpawnServer) and grows here, up to
+ * sv.max_edicts. edAlloc keeps one edict past sv.numEdicts, so NEXT_EDICT
  * of the last edict is a free one, as with C's fixed array.
  */
 export function edGrowEdicts(count: number): void {
-  const max_edicts = prEdictTable().max_edicts;
+  const maxEdicts = prEdictTable().maxEdicts;
   const edicts = prEdicts();
-  if (count > max_edicts) {
-    count = max_edicts;
+  if (count > maxEdicts) {
+    count = maxEdicts;
   }
   const entityfields = edicts[0]._entityfields;
   for (let i = edicts.length; i < count; i++) {
@@ -433,7 +433,7 @@ export function NUM_FOR_EDICT(e: Edict): number {
   const n = e.index;
 
   // id has Sys_Error; Host_Error is Ironwail's (deliberate deviation)
-  if (n < 0 || n >= prEdictTable().num_edicts) {
+  if (n < 0 || n >= prEdictTable().numEdicts) {
     prHostError("NUM_FOR_EDICT: bad pointer");
   }
 
@@ -462,7 +462,7 @@ export function PROG_TO_EDICT(e: number): Edict {
   const ed = edicts[e];
   if (
     ed !== undefined || e < edicts.length ||
-    e >= prEdictTable().max_edicts
+    e >= prEdictTable().maxEdicts
   ) {
     return ed;
   }

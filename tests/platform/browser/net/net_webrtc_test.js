@@ -959,7 +959,7 @@ Deno.test("RTC: a joiner close lets the host see the disconnect, and a reconnect
     assertEqual(got[1], -1, "then the connection ends");
     assertEqual(rtc.RTC_GetStatsForTest().closing, 0, "close finished");
 
-    // Let the server drop the old client, as SV_DropClient would
+    // Let the server drop the old client, as svDropClient would
     rtc.RTC_Close(serverSock);
     netMain.NET_FreeQSocket(serverSock);
     svs.clients[0].active = false;
@@ -1545,7 +1545,7 @@ Deno.test("RTC: a guest whose map download is slow, and whose first rejoin fails
       assertEqual(cls.state, ca_disconnected, "disconnected");
       assert(fetchStarted, "fetch started");
 
-      // The host drops the old player, as SV_DropClient would
+      // The host drops the old player, as svDropClient would
       await waitFor(
         () => serverSock.driverdata.dead === true,
         1000,

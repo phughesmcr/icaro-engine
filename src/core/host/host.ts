@@ -74,17 +74,17 @@ import {
   NET_Shutdown,
 } from "../net/net_main.ts";
 import {
-  SV_CheckForNewClients,
-  SV_ClearDatagram,
-  SV_DropClient,
-  SV_Init,
-  SV_SendClientMessages,
+  svCheckForNewClients,
+  svClearDatagram,
+  svDropClient,
+  svInit,
+  svSendClientMessages,
 } from "../server/sv_main.ts";
-import { SV_RunClients } from "../server/sv_user.ts";
-import { SV_Physics } from "../server/sv_phys.ts";
-import { PR_CloseFiles } from "../server/pr_files.ts";
+import { svRunClients } from "../server/sv_user.ts";
+import { svPhysics } from "../server/sv_phys.ts";
+import { prCloseFiles } from "../server/pr_files.ts";
 import {
-  client_t,
+  Client,
   coop,
   deathmatch,
   FL_GODMODE,
@@ -92,7 +92,7 @@ import {
   fraglimit,
   MOVETYPE_NOCLIP,
   MOVETYPE_NONE,
-  server_t,
+  Server,
   skill,
   sv,
   svs,
@@ -100,7 +100,7 @@ import {
   timelimit,
 } from "../server/server.ts";
 import { server_context } from "./server_context.ts";
-import { SV_BroadcastPrintf } from "../server/sv_send.ts";
+import { svBroadcastPrintf } from "../server/sv_send.ts";
 import {
   ca_connected,
   ca_disconnected,
@@ -213,7 +213,7 @@ export {
   timelimit,
 } from "../server/server.ts";
 // Host.c's, moved to sv_send.ts so the server needn't import this module
-export { SV_BroadcastPrintf, SV_ClientPrintf } from "../server/sv_send.ts";
+export { svBroadcastPrintf, svClientPrintf } from "../server/sv_send.ts";
 
 /**
  * This clears all the memory used by both the client and server, but does
@@ -230,7 +230,7 @@ export function Host_ClearMemory() {
   if (clhost !== null) clhost.cls.signon = 0;
 
   // Clear sv and cl structures - in JS we reset key fields
-  // sv is reset in SV_SpawnServer via Object.assign
+  // sv is reset in svSpawnServer via Object.assign
   // cl is reset in CL_ClearState
 }
 
@@ -306,7 +306,7 @@ export function Host_FindMaxClients() {
   // Allocate client slots
   svs.clients = [];
   for (let i = 0; i < svs.maxclientslimit; i++) {
-    svs.clients[i] = new client_t();
+    svs.clients[i] = new Client();
   }
 
   // C sets ca_dedicated here for -dedicated; with no client there's no cls
@@ -581,12 +581,12 @@ export async function Host_Init(
   prInit(game.progs);
   Mod_Init();
   NET_Init();
-  SV_Init();
+  svInit();
 
   // Wire up cvar server broadcast callback
   cvarSetServerBroadcast(function (msg) {
     if (sv.active) {
-      SV_BroadcastPrintf("%s", msg);
+      svBroadcastPrintf("%s", msg);
     }
   });
 
@@ -661,28 +661,28 @@ export function Host_CheckAutosave(): void {
   if (local.signedOn) {
     // track new secrets
     const secrets = prGlobalStruct().found_secrets;
-    if (secrets !== state.prev_secrets) {
-      state.prev_secrets = secrets;
-      state.secret_boost = 1;
+    if (secrets !== state.prevSecrets) {
+      state.prevSecrets = secrets;
+      state.secretBoost = 1;
     } else {
-      state.secret_boost = Math.max(0, state.secret_boost - frametime / 1.5);
+      state.secretBoost = Math.max(0, state.secretBoost - frametime / 1.5);
     }
   }
 
   // track health changes (0 is "not yet seen": the player is alive here)
-  if (state.prev_health === 0) state.prev_health = health;
-  const health_change = health - state.prev_health;
+  if (state.prevHealth === 0) state.prevHealth = health;
+  const health_change = health - state.prevHealth;
   if (
     health_change < 0 &&
     (health_change < -3 || health < 100 || v.watertype === CONTENTS_SLIME ||
       v.watertype === CONTENTS_LAVA)
   ) {
-    state.hurt_time = sv.time;
+    state.hurtTime = sv.time;
   }
-  state.prev_health = health;
+  state.prevHealth = health;
 
   // track attacking
-  if (v.button0 !== 0) state.shoot_time = sv.time;
+  if (v.button0 !== 0) state.shootTime = sv.time;
 
   // time spent with cheats active doesn't count
   if (
@@ -694,8 +694,8 @@ export function Host_CheckAutosave(): void {
   }
 
   // don't save if the player has been hurt or has fired recently
-  if (sv.time - state.hurt_time < 3) return;
-  if (sv.time - state.shoot_time < 3) return;
+  if (sv.time - state.hurtTime < 3) return;
+  if (sv.time - state.shootTime < 3) return;
 
   // only save when the player slows down a bit
   const velocity = v.velocity;
@@ -722,7 +722,7 @@ export function Host_CheckAutosave(): void {
   // favour standing still or slowing down
   score -= (speed / 100) * 0.25;
   // boost after finding a secret
-  score += state.secret_boost * 0.25;
+  score += state.secretBoost * 0.25;
   // boost after teleporting
   score += Math.min(
     1,
@@ -744,22 +744,22 @@ export function Host_ServerFrame() {
   }
 
   // set the time and clear the general datagram
-  SV_ClearDatagram();
+  svClearDatagram();
 
   // check for new clients
-  SV_CheckForNewClients();
+  svCheckForNewClients();
 
   // read client messages
-  SV_RunClients();
+  svRunClients();
 
   // move things around and think
   // always pause in single player if in console or menus
   if (!sv.paused && (svs.maxclients > 1 || localClient().inGame)) {
-    SV_Physics();
+    svPhysics();
   }
 
   // send all messages to the clients
-  SV_SendClientMessages();
+  svSendClientMessages();
 
   Host_CheckAutosave();
 }
@@ -1345,7 +1345,7 @@ export function Host_ShutdownServer(crash: boolean): void {
 
   sv.active = false;
 
-  PR_CloseFiles(); // QuakeC's open files, saved
+  prCloseFiles(); // QuakeC's open files, saved
 
   // stop all client sounds immediately
   const clhost = client_host_state.host;
@@ -1390,12 +1390,12 @@ export function Host_ShutdownServer(crash: boolean): void {
   // drop all active clients
   for (let i = 0; i < clients.length && i < svs.maxclients; i++) {
     if (clients[i] != null && clients[i].active) {
-      SV_DropClient(clients[i], crash);
+      svDropClient(clients[i], crash);
     }
   }
 
   // clear structures
-  Object.assign(sv, new server_t());
+  Object.assign(sv, new Server());
 
   // Web addition: a room hosted in this browser ends with its server
   if (clhost !== null) {

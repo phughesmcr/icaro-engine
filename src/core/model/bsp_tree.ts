@@ -531,12 +531,12 @@ export function loadClipnodes(ctx: BspLoadContext, lump: lump_t): void {
   hull1.firstclipnode = 0;
   hull1.lastclipnode = count - 1;
   hull1.planes = loadmodel.planes;
-  hull1.clip_mins[0] = -16;
-  hull1.clip_mins[1] = -16;
-  hull1.clip_mins[2] = -24;
-  hull1.clip_maxs[0] = 16;
-  hull1.clip_maxs[1] = 16;
-  hull1.clip_maxs[2] = 32;
+  hull1.clipMins[0] = -16;
+  hull1.clipMins[1] = -16;
+  hull1.clipMins[2] = -24;
+  hull1.clipMaxs[0] = 16;
+  hull1.clipMaxs[1] = 16;
+  hull1.clipMaxs[2] = 32;
 
   // hull 2 - shambler
   const hull2 = loadmodel.hulls[2];
@@ -544,12 +544,12 @@ export function loadClipnodes(ctx: BspLoadContext, lump: lump_t): void {
   hull2.firstclipnode = 0;
   hull2.lastclipnode = count - 1;
   hull2.planes = loadmodel.planes;
-  hull2.clip_mins[0] = -32;
-  hull2.clip_mins[1] = -32;
-  hull2.clip_mins[2] = -24;
-  hull2.clip_maxs[0] = 32;
-  hull2.clip_maxs[1] = 32;
-  hull2.clip_maxs[2] = 64;
+  hull2.clipMins[0] = -32;
+  hull2.clipMins[1] = -32;
+  hull2.clipMins[2] = -24;
+  hull2.clipMaxs[0] = 32;
+  hull2.clipMaxs[1] = 32;
+  hull2.clipMaxs[2] = 64;
 
   const slab = new ArrayBuffer(count * 8);
   for (let i = 0; i < count; i++) {

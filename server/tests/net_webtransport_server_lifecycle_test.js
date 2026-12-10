@@ -315,7 +315,7 @@ Deno.test("a stale transport close does not touch the next connection", async ()
     const first = await connectRaw();
     const [sockA] = svCheckForNewClients();
 
-    // SV_DropClient -> NET_Close: driver close, then the socket is freed.
+    // svDropClient -> NET_Close: driver close, then the socket is freed.
     server.WT_Close(sockA);
     netMain.NET_FreeQSocket(sockA);
     svs.clients[0].active = false;

@@ -29,7 +29,7 @@ import * as common from "../../../src/core/common/common.ts";
 import { prLoadProgs } from "../../../src/core/progs/pr_edict.ts";
 import { prProfile } from "../../../src/core/progs/progs.ts";
 import { ProgsWriter } from "../../support/synthetic_progs.js";
-import { PR_InitBuiltins } from "../../../src/core/server/pr_cmds.ts";
+import { prInitBuiltins } from "../../../src/core/server/pr_cmds.ts";
 
 function expectHostError(action, expectedMessage) {
   const sentinel = new Error("Host_Error sentinel");
@@ -380,7 +380,7 @@ function withProgs(p, body) {
   try {
     prProfile.headerCrc = CRC;
     prLoadProgs(p.build({ crc: CRC }));
-    server_context.sv = { edicts: [], num_edicts: 0, max_edicts: 0, state: 0 };
+    server_context.sv = { edicts: [], numEdicts: 0, maxEdicts: 0, state: 0 };
     body(printed);
   } finally {
     common.conSetPrintFunctions(null, null);
@@ -464,7 +464,7 @@ Deno.test("running off the end of the statements still reports the error", () =>
   ]);
   const f = p.function("unterminated", {}, () => [[OP_ADD_F, x, x, x]]);
   withProgs(p, (printed) => {
-    PR_InitBuiltins();
+    prInitBuiltins();
     for (const [fn, name] of [[f, "unterminated"], [traced, "traced"]]) {
       printed.length = 0;
       expectHostError(() => prExecuteProgram(fn.number), "Program error");

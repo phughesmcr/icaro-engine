@@ -2,7 +2,7 @@
 // than one: spawn selection and the telefrag. A file of its own because the
 // host needs 16 client slots (play_test.js plays alone). The loopback
 // client is player 0; the others are guests with no connection, spawned as
-// Host_Spawn_f does and moved by SV_ClientThink and SV_Physics, so no host
+// Host_Spawn_f does and moved by svClientThink and svPhysics, so no host
 // frame runs while they are in. Host_Init runs once per process, so the tests
 // run in order.
 
@@ -19,10 +19,10 @@ import { EDICT_TO_PROG, prGetString } from "../../src/core/progs/progs.ts";
 import { edNewString } from "../../src/core/progs/pr_edict.ts";
 import { prExecuteProgram } from "../../src/core/progs/pr_exec.ts";
 import { qcvm } from "../../src/core/progs/progs_state.ts";
-import { client_t, sv, svs } from "../../src/core/server/server.ts";
-import { SV_LinkEdict } from "../../src/core/server/world.ts";
-import { SV_Physics } from "../../src/core/server/sv_phys.ts";
-import { SV_ClientThink } from "../../src/core/server/sv_user.ts";
+import { Client, sv, svs } from "../../src/core/server/server.ts";
+import { svLinkEdict } from "../../src/core/server/world.ts";
+import { svPhysics } from "../../src/core/server/sv_phys.ts";
+import { svClientThink } from "../../src/core/server/sv_user.ts";
 import { Base_Build, Base_Progs } from "../gen/build.js";
 import { Base_ReadSources } from "../gen/sources.js";
 import { BASE_MAP_NAMES, Map_Describe } from "../gen/map.js";
@@ -76,7 +76,7 @@ function run_qc(i, func) {
 
 function join_guest(i) {
   const client = svs.clients[i];
-  Object.assign(client, new client_t());
+  Object.assign(client, new Client());
   client.active = true;
   client.spawned = true;
   client.name = "guest" + i;
@@ -96,7 +96,7 @@ function join_guest(i) {
 function discard_messages() {
   for (const client of svs.clients) client.message.cursize = 0;
   sv.datagram.cursize = 0;
-  sv.reliable_datagram.cursize = 0;
+  sv.reliableDatagram.cursize = 0;
 }
 
 /** Server frames with every player in `walking` holding forward, facing yaw */
@@ -112,9 +112,9 @@ function frames(n, walking = [], yaw = 180) {
       client.cmd.forwardmove = walking.includes(i) ? 200 : 0;
       client.cmd.sidemove = 0;
       client.cmd.upmove = 0;
-      SV_ClientThink(client);
+      svClientThink(client);
     }
-    SV_Physics();
+    svPhysics();
     discard_messages();
   }
 }
@@ -125,7 +125,7 @@ function place(i, x, y) {
   e.v.origin[0] = x;
   e.v.origin[1] = y;
   e.v.origin[2] = start.start.origin[2];
-  SV_LinkEdict(e, false);
+  svLinkEdict(e, false);
 }
 
 /** The pairs of active players whose hulls (32 x 32 x 56) overlap */

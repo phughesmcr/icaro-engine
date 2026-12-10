@@ -14,9 +14,9 @@ import {
   cvarSet,
 } from "../../../src/core/console/cvar.ts";
 import {
-  PF_LeafIndexForPoint,
-  pr_extbuiltins,
-  PR_InitBuiltins,
+  pfLeafIndexForPoint,
+  prExtbuiltins,
+  prInitBuiltins,
 } from "../../../src/core/server/pr_cmds.ts";
 import {
   ev_string,
@@ -50,11 +50,11 @@ import {
 } from "../../../src/core/server/server.ts";
 import { sv_aim } from "../../../src/core/server/sv_main.ts";
 import {
-  SV_ClearWorld,
-  SV_FindTouchedLeafs,
-  SV_FindTouchedLeafs_flat,
-  SV_LeafTree,
-  SV_LinkEdict,
+  svClearWorld,
+  svFindTouchedLeafs,
+  svFindTouchedLeafsFlat,
+  svLeafTree,
+  svLinkEdict,
 } from "../../../src/core/server/world.ts";
 import { qcvm } from "../../../src/core/progs/progs_state.ts";
 import { server_context } from "../../../src/core/host/server_context.ts";
@@ -116,8 +116,8 @@ Deno.test("PF_aim filters teammates with the engine teamplay cvar", () => {
   const oldGlobalsInt = qcvm.prGlobalsInt;
   const oldProgsSV = server_context.sv;
   const oldEdicts = sv.edicts;
-  const oldNumEdicts = sv.num_edicts;
-  const oldMaxEdicts = sv.max_edicts;
+  const oldNumEdicts = sv.numEdicts;
+  const oldMaxEdicts = sv.maxEdicts;
   const oldModels = sv.models;
   const oldWorldmodel = sv.worldmodel;
   const oldTeamplayString = teamplay.string;
@@ -137,7 +137,7 @@ Deno.test("PF_aim filters teammates with the engine teamplay cvar", () => {
     lastclipnode: CONTENTS_EMPTY,
     clipnodes: [],
     planes: [],
-    clip_mins: new Float32Array(3),
+    clipMins: new Float32Array(3),
   };
   const worldmodel = {
     type: 0,
@@ -148,8 +148,8 @@ Deno.test("PF_aim filters teammates with the engine teamplay cvar", () => {
 
   try {
     sv.edicts = prAllocEdicts(4, 105);
-    sv.num_edicts = 4;
-    sv.max_edicts = 4;
+    sv.numEdicts = 4;
+    sv.maxEdicts = 4;
     sv.models = new Array(256).fill(null);
     sv.models[1] = worldmodel;
     sv.worldmodel = worldmodel;
@@ -166,15 +166,15 @@ Deno.test("PF_aim filters teammates with the engine teamplay cvar", () => {
     configureTarget(teammate, [128, 0, 0], 1);
     configureTarget(enemy, [128, 16, 64], 2);
 
-    SV_ClearWorld();
-    SV_LinkEdict(teammate, false);
-    SV_LinkEdict(enemy, false);
+    svClearWorld();
+    svLinkEdict(teammate, false);
+    svLinkEdict(enemy, false);
 
     qcvm.prGlobalStruct = qcGlobals;
     qcvm.prGlobalsFloat = globalsFloat;
     qcvm.prGlobalsInt = globalsInt;
     globalsInt[OFS_PARM0] = 1;
-    PR_InitBuiltins();
+    prInitBuiltins();
     sv_aim.string = "0.9";
     sv_aim.value = 0.9;
 
@@ -203,11 +203,11 @@ Deno.test("PF_aim filters teammates with the engine teamplay cvar", () => {
     qcvm.prGlobalsInt = oldGlobalsInt;
     server_context.sv = oldProgsSV;
     sv.edicts = oldEdicts;
-    sv.num_edicts = oldNumEdicts;
-    sv.max_edicts = oldMaxEdicts;
+    sv.numEdicts = oldNumEdicts;
+    sv.maxEdicts = oldMaxEdicts;
     sv.models = oldModels;
     sv.worldmodel = oldWorldmodel;
-    SV_ClearWorld();
+    svClearWorld();
     teamplay.string = oldTeamplayString;
     teamplay.value = oldTeamplayValue;
     sv_aim.string = oldAimString;
@@ -276,7 +276,7 @@ Deno.test("PF_LeafIndexForPoint picks the leaf Mod_PointInLeaf picks", () => {
       p[1] = (random() - 0.5) * 2000;
       p[2] = (random() - 0.5) * 2000;
       const want = Mod_PointInLeaf(p, model)._leafIndex;
-      const got = PF_LeafIndexForPoint(p, model, i & 7);
+      const got = pfLeafIndexForPoint(p, model, i & 7);
       if (got !== want) {
         throw new Error(`seed ${seed}: leaf ${got}, want ${want}`);
       }
@@ -295,7 +295,7 @@ Deno.test("PF_LeafIndexForPoint remembers a point per entity, not across entitie
       for (const ent of [1, 2, 300]) {
         for (const point of [p, q, p]) {
           const want = Mod_PointInLeaf(point, model)._leafIndex;
-          const got = PF_LeafIndexForPoint(point, model, ent);
+          const got = pfLeafIndexForPoint(point, model, ent);
           if (got !== want) {
             throw new Error(
               `round ${round} ent ${ent}: leaf ${got}, want ${want}`,
@@ -307,8 +307,8 @@ Deno.test("PF_LeafIndexForPoint remembers a point per entity, not across entitie
   }
 });
 
-// SV_LinkEdict's flat walk collects the same leaves, in the same order, as the
-// object-tree SV_FindTouchedLeafs, including the cap of 16 leaves per entity.
+// svLinkEdict's flat walk collects the same leaves, in the same order, as the
+// object-tree svFindTouchedLeafs, including the cap of 16 leaves per entity.
 Deno.test("SV_FindTouchedLeafs_flat matches the object-tree walk", () => {
   const make_ent = () => ({
     numLeafs: 0,
@@ -319,7 +319,7 @@ Deno.test("SV_FindTouchedLeafs_flat matches the object-tree walk", () => {
   for (let seed = 21; seed <= 26; seed++) {
     const model = make_model(seed, 9);
     const random = seeded_random(seed + 1000);
-    const tree = SV_LeafTree(model);
+    const tree = svLeafTree(model);
     let capped = 0;
     for (let i = 0; i < 3000; i++) {
       const a = make_ent();
@@ -331,8 +331,8 @@ Deno.test("SV_FindTouchedLeafs_flat matches the object-tree walk", () => {
         a.v.absmax[k] = b.v.absmax[k] = lo + size;
       }
 
-      SV_FindTouchedLeafs(a, model.nodes[0]);
-      SV_FindTouchedLeafs_flat(b, tree, 0, b.v.absmin, b.v.absmax);
+      svFindTouchedLeafs(a, model.nodes[0]);
+      svFindTouchedLeafsFlat(b, tree, 0, b.v.absmin, b.v.absmax);
       if (a.numLeafs === 16) capped++;
       if (
         a.numLeafs !== b.numLeafs ||
@@ -366,8 +366,7 @@ common.conSetPrintFunctions(
 
 // The builtin a progs's "= #0" ex_localsound binds to (the 2021 re-release
 // has no number for it; #80 is infokey, as Quakespasm-Spiked)
-const exLocalsound =
-  pr_extbuiltins.find((row) => row[0] === "ex_localsound")[1];
+const exLocalsound = prExtbuiltins.find((row) => row[0] === "ex_localsound")[1];
 
 // Calls ex_localsound as QuakeC would: localsound( EDICT_NUM( entnum ), sample ).
 // Returns the bytes written to each client's message, joined.
@@ -382,7 +381,7 @@ function localsound(entnum, sample, left = null) {
     progs_svs: server_context.svs,
     maxclients: svs.maxclients,
     clients: svs.clients,
-    precache: server.sv.sound_precache,
+    precache: server.sv.soundPrecache,
   };
 
   try {
@@ -390,17 +389,17 @@ function localsound(entnum, sample, left = null) {
     qcvm.prGlobalsFloat = new Float32Array(buffer);
     qcvm.prGlobalsInt = new Int32Array(buffer);
     progs.prSetStringsData(new TextEncoder().encode("\0" + sample + "\0"));
-    PR_InitBuiltins();
+    prInitBuiltins();
 
     const edicts = [];
     for (let i = 0; i < 4; i++) {
       edicts.push({ index: i });
     }
-    server_context.sv = { edicts, num_edicts: 4 };
+    server_context.sv = { edicts, numEdicts: 4 };
     server_context.svs = svs;
 
     svs.maxclients = 2;
-    svs.clients = [new server.client_t(), new server.client_t()];
+    svs.clients = [new server.Client(), new server.Client()];
     for (const client of svs.clients) {
       common.szAlloc(client.message, 16);
       if (left !== null) {
@@ -408,9 +407,9 @@ function localsound(entnum, sample, left = null) {
       }
     }
 
-    server.sv.sound_precache = new Array(256).fill(null);
-    server.sv.sound_precache[1] = "misc/talk.wav";
-    server.sv.sound_precache[2] = "items/r_item1.wav";
+    server.sv.soundPrecache = new Array(256).fill(null);
+    server.sv.soundPrecache[1] = "misc/talk.wav";
+    server.sv.soundPrecache[2] = "items/r_item1.wav";
 
     qcvm.prGlobalsInt[OFS_PARM0] = entnum;
     qcvm.prGlobalsInt[OFS_PARM1] = 1;
@@ -431,7 +430,7 @@ function localsound(entnum, sample, left = null) {
     server_context.svs = saved.progs_svs;
     svs.maxclients = saved.maxclients;
     svs.clients = saved.clients;
-    server.sv.sound_precache = saved.precache;
+    server.sv.soundPrecache = saved.precache;
   }
 }
 
@@ -491,14 +490,14 @@ Deno.test("the client parses svc_localsound and goes on to the next message", ()
     cursize: net.net_message.cursize,
   };
   const savedCommon = msgState.net_message;
-  const savedPrecache = cl.sound_precache[2];
+  const savedPrecache = cl.soundPrecache[2];
   try {
     msgState.net_message = net.net_message;
     net.net_message.data = new Uint8Array(64);
     net.net_message.maxsize = 64;
 
     // a precached sound: sLocalSound returns at once, as sound isn't started
-    cl.sound_precache[2] = { name: "items/r_item1.wav" };
+    cl.soundPrecache[2] = { name: "items/r_item1.wav" };
     common.szClear(net.net_message);
     common.msgWriteByte(net.net_message, svc_localsound);
     common.msgWriteByte(net.net_message, 0);
@@ -515,7 +514,7 @@ Deno.test("the client parses svc_localsound and goes on to the next message", ()
       "second sound missing",
     );
   } finally {
-    cl.sound_precache[2] = savedPrecache;
+    cl.soundPrecache[2] = savedPrecache;
     net.net_message.data = saved.data;
     net.net_message.maxsize = saved.maxsize;
     net.net_message.cursize = saved.cursize;
@@ -585,7 +584,7 @@ function precacheModel(name) {
     strings: qcvm.prStringsData,
     sv: server_context.sv,
     state: sv.state,
-    precache: sv.model_precache,
+    precache: sv.modelPrecache,
     models: sv.models,
   };
   try {
@@ -593,10 +592,10 @@ function precacheModel(name) {
     qcvm.prGlobalsFloat = new Float32Array(globals);
     qcvm.prGlobalsInt = new Int32Array(globals);
     progs.prSetStringsData(new TextEncoder().encode("\0" + name + "\0"));
-    PR_InitBuiltins();
+    prInitBuiltins();
     server_context.sv = sv;
     sv.state = ss_loading;
-    sv.model_precache = [""];
+    sv.modelPrecache = [""];
     sv.models = [null];
     qcvm.prGlobalsInt[OFS_PARM0] = 1;
     qcvm.prBuiltins[PF_PRECACHE_MODEL]();
@@ -609,7 +608,7 @@ function precacheModel(name) {
     progs.prSetStringsData(old.strings);
     server_context.sv = old.sv;
     sv.state = old.state;
-    sv.model_precache = old.precache;
+    sv.modelPrecache = old.precache;
     sv.models = old.models;
   }
 }
@@ -694,21 +693,21 @@ Deno.test("ED_LoadFromFile prefers spawnfunc_ functions and spawns detail entiti
     server_context.svs = svs;
     svs.maxclients = 1;
     sv.edicts = prAllocEdicts(16, 128);
-    sv.num_edicts = 2;
-    sv.max_edicts = 16;
+    sv.numEdicts = 2;
+    sv.maxEdicts = 16;
     sv.time = 1;
     sv.state = ss_loading;
     sv.nomonsters = false;
     sv.protocol = PROTOCOL_ICARO;
     sv.worldmodel = Mod_ForName(ROOM, true);
-    sv.model_precache = [""];
+    sv.modelPrecache = [""];
     sv.models = [null];
     const signon = new common.SizeBuf();
     common.szAlloc(signon, 4000);
     sv.signon = signon;
-    sv.signon_buffers = [signon];
-    sv.num_signon_buffers = 1;
-    SV_ClearWorld();
+    sv.signonBuffers = [signon];
+    sv.numSignonBuffers = 1;
+    svClearWorld();
     printed.length = 0;
 
     edLoadFromFile(`
@@ -722,11 +721,11 @@ Deno.test("ED_LoadFromFile prefers spawnfunc_ functions and spawns detail entiti
     `);
 
     assertEqual(qcvm.prGlobalsFloat[total], 11, "spawn functions run");
-    assertEqual(sv.model_precache.join(), "," + ROOM, "precached once");
+    assertEqual(sv.modelPrecache.join(), "," + ROOM, "precached once");
     assertEqual(signon.data[0], svc_spawnstatic2, "misc_model is static");
     assertEqual(signon.data[1], ICARO_BASELINE_BITS, "wide indexes");
 
-    const left = sv.edicts.slice(2, sv.num_edicts).filter((e) => !e.free);
+    const left = sv.edicts.slice(2, sv.numEdicts).filter((e) => !e.free);
     const detail = left.filter((e) =>
       progs.prGetString(e.v.classname) === "func_detail"
     );
@@ -767,7 +766,7 @@ const PF_SETMODEL = 3;
 const PF_INFOKEY = 80;
 
 // numberless: called directly, not through a slot
-const PF_infokeyf = pr_extbuiltins.find((row) => row[0] === "infokeyf")[1];
+const pfInfokeyf = prExtbuiltins.find((row) => row[0] === "infokeyf")[1];
 
 // Install fresh globals and builtins for one test; returns a restore function.
 function setupGlobals(qcGlobals) {
@@ -784,7 +783,7 @@ function setupGlobals(qcGlobals) {
   qcvm.prGlobalStruct = qcGlobals;
   qcvm.prGlobalsFloat = new Float32Array(buffer);
   qcvm.prGlobalsInt = new Int32Array(buffer);
-  PR_InitBuiltins();
+  prInitBuiltins();
 
   return () => {
     qcvm.prBuiltins = oldBuiltins;
@@ -857,8 +856,8 @@ Deno.test("PF_traceline zeroes NaN start and end vectors", () => {
   };
   const restore = setupGlobals(qcGlobals);
   const oldEdicts = sv.edicts;
-  const oldNumEdicts = sv.num_edicts;
-  const oldMaxEdicts = sv.max_edicts;
+  const oldNumEdicts = sv.numEdicts;
+  const oldMaxEdicts = sv.maxEdicts;
   const oldModels = sv.models;
   const oldWorldmodel = sv.worldmodel;
 
@@ -867,7 +866,7 @@ Deno.test("PF_traceline zeroes NaN start and end vectors", () => {
     lastclipnode: CONTENTS_EMPTY,
     clipnodes: [],
     planes: [],
-    clip_mins: new Float32Array(3),
+    clipMins: new Float32Array(3),
   };
   const worldmodel = {
     type: 0,
@@ -878,8 +877,8 @@ Deno.test("PF_traceline zeroes NaN start and end vectors", () => {
 
   try {
     sv.edicts = prAllocEdicts(2, 105);
-    sv.num_edicts = 2;
-    sv.max_edicts = 2;
+    sv.numEdicts = 2;
+    sv.maxEdicts = 2;
     sv.models = new Array(256).fill(null);
     sv.models[1] = worldmodel;
     sv.worldmodel = worldmodel;
@@ -887,7 +886,7 @@ Deno.test("PF_traceline zeroes NaN start and end vectors", () => {
     sv.edicts[0].v.solid = SOLID_BSP;
     sv.edicts[0].v.movetype = MOVETYPE_PUSH;
     sv.edicts[0].v.modelindex = 1;
-    SV_ClearWorld();
+    svClearWorld();
 
     const gf = qcvm.prGlobalsFloat;
 
@@ -925,11 +924,11 @@ Deno.test("PF_traceline zeroes NaN start and end vectors", () => {
     );
   } finally {
     sv.edicts = oldEdicts;
-    sv.num_edicts = oldNumEdicts;
-    sv.max_edicts = oldMaxEdicts;
+    sv.numEdicts = oldNumEdicts;
+    sv.maxEdicts = oldMaxEdicts;
     sv.models = oldModels;
     sv.worldmodel = oldWorldmodel;
-    SV_ClearWorld();
+    svClearWorld();
     restore();
   }
 });
@@ -1005,8 +1004,8 @@ Deno.test("PF_sound raises Host_Error for a bad volume, attenuation or channel",
 
   try {
     server_context.sv = {
-      num_edicts: 1,
-      max_edicts: 1,
+      numEdicts: 1,
+      maxEdicts: 1,
       edicts: prAllocEdicts(1, 105),
     };
     prSetStringsData(new TextEncoder().encode("\0misc/null.wav\0"));
@@ -1047,8 +1046,8 @@ Deno.test("find() with an empty string matches an empty field", () => {
   const edicts = prAllocEdicts(4, 105);
 
   try {
-    PR_InitBuiltins();
-    server_context.sv = { time: 0, num_edicts: 4, max_edicts: 4, edicts };
+    prInitBuiltins();
+    server_context.sv = { time: 0, numEdicts: 4, maxEdicts: 4, edicts };
     prSetStringsData(new TextEncoder().encode("\0targ\0"));
     qcvm.prGlobalsInt = new Int32Array(32);
     edicts[1]._fieldAccessor.setInt32(field, 1); // "targ"
@@ -1057,7 +1056,7 @@ Deno.test("find() with an empty string matches an empty field", () => {
     qcvm.prGlobalsInt[OFS_PARM0] = 0; // world
     qcvm.prGlobalsInt[OFS_PARM1] = field;
     qcvm.prGlobalsInt[OFS_PARM2] = 0; // ""
-    qcvm.prBuiltins[18](); // PF_Find
+    qcvm.prBuiltins[18](); // pfFind
     assertEqual(qcvm.prGlobalsInt[OFS_RETURN], 2, "empty search");
 
     qcvm.prGlobalsInt[OFS_PARM2] = 1; // "targ"
@@ -1074,10 +1073,10 @@ Deno.test("find() with an empty string matches an empty field", () => {
 function setmodel(name, models) {
   const restore = setupGlobals({});
   const oldEdicts = sv.edicts;
-  const oldNumEdicts = sv.num_edicts;
-  const oldMaxEdicts = sv.max_edicts;
+  const oldNumEdicts = sv.numEdicts;
+  const oldMaxEdicts = sv.maxEdicts;
   const oldModels = sv.models;
-  const oldPrecache = sv.model_precache;
+  const oldPrecache = sv.modelPrecache;
   const oldWorldmodel = sv.worldmodel;
 
   const emptyHull = {
@@ -1085,7 +1084,7 @@ function setmodel(name, models) {
     lastclipnode: CONTENTS_EMPTY,
     clipnodes: [],
     planes: [],
-    clip_mins: new Float32Array(3),
+    clipMins: new Float32Array(3),
   };
   const worldmodel = {
     type: mod_brush,
@@ -1096,13 +1095,13 @@ function setmodel(name, models) {
 
   try {
     sv.edicts = prAllocEdicts(2, 105);
-    sv.num_edicts = 2;
-    sv.max_edicts = 2;
-    sv.model_precache = ["", "maps/test.bsp", ...Object.keys(models), null];
+    sv.numEdicts = 2;
+    sv.maxEdicts = 2;
+    sv.modelPrecache = ["", "maps/test.bsp", ...Object.keys(models), null];
     sv.models = [null, worldmodel, ...Object.values(models)];
     sv.worldmodel = worldmodel;
     server_context.sv = sv;
-    SV_ClearWorld();
+    svClearWorld();
     prSetStringsData(new TextEncoder().encode("\0" + name + "\0"));
 
     qcvm.prGlobalsInt[OFS_PARM0] = 1;
@@ -1113,12 +1112,12 @@ function setmodel(name, models) {
       .join(" / ");
   } finally {
     sv.edicts = oldEdicts;
-    sv.num_edicts = oldNumEdicts;
-    sv.max_edicts = oldMaxEdicts;
+    sv.numEdicts = oldNumEdicts;
+    sv.maxEdicts = oldMaxEdicts;
     sv.models = oldModels;
-    sv.model_precache = oldPrecache;
+    sv.modelPrecache = oldPrecache;
     sv.worldmodel = oldWorldmodel;
-    SV_ClearWorld();
+    svClearWorld();
     restore();
   }
 }
@@ -1173,16 +1172,16 @@ function infokey(entnum, key, asFloat = false) {
 
     const edicts = [];
     for (let i = 0; i < 5; i++) edicts.push({ index: i });
-    server_context.sv = { edicts, num_edicts: 5 };
+    server_context.sv = { edicts, numEdicts: 5 };
     server_context.svs = svs;
     svs.maxclients = 3;
-    svs.clients = [0, 1, 2].map(() => new server.client_t());
+    svs.clients = [0, 1, 2].map(() => new server.Client());
     const player = svs.clients[0];
     player.active = true;
     player.name = "Ranger";
     player.colors = (4 << 4) | 13;
     player.netconnection = { address: "198.51.100.7:26000" };
-    player.ping_times.fill(0.05);
+    player.pingTimes.fill(0.05);
     svs.clients[1].active = true; // no netconnection
     // client 3 is not active
 
@@ -1190,7 +1189,7 @@ function infokey(entnum, key, asFloat = false) {
     qcvm.prGlobalsInt[OFS_PARM1] = 1 + temp;
     qcvm.prGlobalsInt[OFS_RETURN] = 12345;
     if (asFloat) {
-      PF_infokeyf();
+      pfInfokeyf();
       return qcvm.prGlobalsFloat[OFS_RETURN];
     }
     qcvm.prBuiltins[PF_INFOKEY]();
@@ -1248,7 +1247,7 @@ Deno.test("infokey reads a player's keys, and the serverinfo for world", () => {
 Deno.test("builtin #80 is infokey and #79 is unassigned", () => {
   const restore = setupGlobals({});
   try {
-    const row = pr_extbuiltins.find((r) => r[0] === "infokey");
+    const row = prExtbuiltins.find((r) => r[0] === "infokey");
     assertEqual(row[2], 80, "infokey's number");
     assertEqual(qcvm.prBuiltins[80], row[1], "#80 is infokey");
     assertEqual(qcvm.prBuiltins[79], qcvm.prBuiltins[0], "#79 is PF_Fixme");
@@ -1267,8 +1266,8 @@ Deno.test("a builtin that reads an edict global with no edict throws PR_BadEdict
   const qcGlobals = { self: 0, msg_entity: 0 };
   const restore = setupGlobals(qcGlobals);
   const oldEdicts = sv.edicts;
-  const oldNumEdicts = sv.num_edicts;
-  const oldMaxEdicts = sv.max_edicts;
+  const oldNumEdicts = sv.numEdicts;
+  const oldMaxEdicts = sv.maxEdicts;
   const oldWorldmodel = sv.worldmodel;
   const oldTime = sv.time;
   const oldLastCheck = sv.lastcheck;
@@ -1281,8 +1280,8 @@ Deno.test("a builtin that reads an edict global with no edict throws PR_BadEdict
 
   try {
     sv.edicts = prAllocEdicts(2, 105);
-    sv.num_edicts = 2;
-    sv.max_edicts = 2;
+    sv.numEdicts = 2;
+    sv.maxEdicts = 2;
     sv.edicts[1].v.health = 100;
     sv.worldmodel = { nodes: [leaf], leafs: [leaf], numleafs: 1 };
     sv.time = 1;
@@ -1317,8 +1316,8 @@ Deno.test("a builtin that reads an edict global with no edict throws PR_BadEdict
     }
   } finally {
     sv.edicts = oldEdicts;
-    sv.num_edicts = oldNumEdicts;
-    sv.max_edicts = oldMaxEdicts;
+    sv.numEdicts = oldNumEdicts;
+    sv.maxEdicts = oldMaxEdicts;
     sv.worldmodel = oldWorldmodel;
     sv.time = oldTime;
     sv.lastcheck = oldLastCheck;
@@ -1333,13 +1332,13 @@ Deno.test("a builtin that reads an edict global with no edict throws PR_BadEdict
 Deno.test("remove refuses the world and client edicts", () => {
   const restore = setupGlobals({ self: 0 });
   const oldEdicts = sv.edicts;
-  const oldNumEdicts = sv.num_edicts;
-  const oldMaxEdicts = sv.max_edicts;
+  const oldNumEdicts = sv.numEdicts;
+  const oldMaxEdicts = sv.maxEdicts;
   const oldMaxclients = svs.maxclients;
   try {
     sv.edicts = prAllocEdicts(4, 105);
-    sv.num_edicts = 4;
-    sv.max_edicts = 4;
+    sv.numEdicts = 4;
+    sv.maxEdicts = 4;
     svs.maxclients = 2;
     server_context.sv = sv;
     for (const ed of sv.edicts) {
@@ -1356,8 +1355,8 @@ Deno.test("remove refuses the world and client edicts", () => {
     assertEqual(sv.edicts[3].free, true, "other entity freed");
   } finally {
     sv.edicts = oldEdicts;
-    sv.num_edicts = oldNumEdicts;
-    sv.max_edicts = oldMaxEdicts;
+    sv.numEdicts = oldNumEdicts;
+    sv.maxEdicts = oldMaxEdicts;
     svs.maxclients = oldMaxclients;
     restore();
   }
@@ -1367,12 +1366,12 @@ Deno.test("walkmove and movetogoal with an enemy or goalentity that names no edi
   const qcGlobals = { self: 1 };
   const restore = setupGlobals(qcGlobals);
   const oldEdicts = sv.edicts;
-  const oldNumEdicts = sv.num_edicts;
-  const oldMaxEdicts = sv.max_edicts;
+  const oldNumEdicts = sv.numEdicts;
+  const oldMaxEdicts = sv.maxEdicts;
   try {
     sv.edicts = prAllocEdicts(2, 105);
-    sv.num_edicts = 2;
-    sv.max_edicts = 2;
+    sv.numEdicts = 2;
+    sv.maxEdicts = 2;
     server_context.sv = sv;
     const ent = sv.edicts[1];
     for (const num of [-1, 2]) {
@@ -1397,14 +1396,14 @@ Deno.test("walkmove and movetogoal with an enemy or goalentity that names no edi
     }
   } finally {
     sv.edicts = oldEdicts;
-    sv.num_edicts = oldNumEdicts;
-    sv.max_edicts = oldMaxEdicts;
+    sv.numEdicts = oldNumEdicts;
+    sv.maxEdicts = oldMaxEdicts;
     restore();
   }
 });
 
 Deno.test("te_particlerain sends the box, velocity, count and colour", () => {
-  const rain = pr_extbuiltins.find((row) => row[2] === 409)[1];
+  const rain = prExtbuiltins.find((row) => row[2] === 409)[1];
   const saved = {
     float: qcvm.prGlobalsFloat,
     sv: server_context.sv,
@@ -1456,8 +1455,8 @@ Deno.test("tracetoss follows the toss path and leaves a fraction of 0", () => {
   };
   const restore = setupGlobals(qcGlobals);
   const oldEdicts = sv.edicts;
-  const oldNumEdicts = sv.num_edicts;
-  const oldMaxEdicts = sv.max_edicts;
+  const oldNumEdicts = sv.numEdicts;
+  const oldMaxEdicts = sv.maxEdicts;
   const oldModels = sv.models;
   const oldWorldmodel = sv.worldmodel;
 
@@ -1466,7 +1465,7 @@ Deno.test("tracetoss follows the toss path and leaves a fraction of 0", () => {
     lastclipnode: CONTENTS_EMPTY,
     clipnodes: [],
     planes: [],
-    clip_mins: new Float32Array(3),
+    clipMins: new Float32Array(3),
   };
   const worldmodel = {
     type: 0,
@@ -1477,8 +1476,8 @@ Deno.test("tracetoss follows the toss path and leaves a fraction of 0", () => {
 
   try {
     sv.edicts = prAllocEdicts(2, 105);
-    sv.num_edicts = 2;
-    sv.max_edicts = 2;
+    sv.numEdicts = 2;
+    sv.maxEdicts = 2;
     sv.models = new Array(256).fill(null);
     sv.models[1] = worldmodel;
     sv.worldmodel = worldmodel;
@@ -1486,7 +1485,7 @@ Deno.test("tracetoss follows the toss path and leaves a fraction of 0", () => {
     sv.edicts[0].v.solid = SOLID_BSP;
     sv.edicts[0].v.movetype = MOVETYPE_PUSH;
     sv.edicts[0].v.modelindex = 1;
-    SV_ClearWorld();
+    svClearWorld();
     sv.edicts[1].v.velocity.set([100, 0, 0]);
 
     qcvm.prGlobalsInt[OFS_PARM0] = EDICT_TO_PROG(sv.edicts[1]);
@@ -1505,11 +1504,11 @@ Deno.test("tracetoss follows the toss path and leaves a fraction of 0", () => {
     );
   } finally {
     sv.edicts = oldEdicts;
-    sv.num_edicts = oldNumEdicts;
-    sv.max_edicts = oldMaxEdicts;
+    sv.numEdicts = oldNumEdicts;
+    sv.maxEdicts = oldMaxEdicts;
     sv.models = oldModels;
     sv.worldmodel = oldWorldmodel;
-    SV_ClearWorld();
+    svClearWorld();
     restore();
   }
 });
@@ -1522,7 +1521,7 @@ Deno.test("a precache after loading accepts a name already precached", () => {
     int: qcvm.prGlobalsInt,
     strings: qcvm.prStringsData,
     state: server.sv.state,
-    precache: server.sv.sound_precache,
+    precache: server.sv.soundPrecache,
   };
 
   try {
@@ -1532,18 +1531,18 @@ Deno.test("a precache after loading accepts a name already precached", () => {
     progs.prSetStringsData(
       new TextEncoder().encode("\0misc/talk.wav\0misc/new.wav\0"),
     );
-    PR_InitBuiltins();
+    prInitBuiltins();
     const precache = qcvm.prBuiltins[19];
     server.sv.state = ss_active;
-    server.sv.sound_precache = new Array(256).fill(null);
-    server.sv.sound_precache[1] = "misc/talk.wav";
+    server.sv.soundPrecache = new Array(256).fill(null);
+    server.sv.soundPrecache[1] = "misc/talk.wav";
 
     qcvm.prGlobalsInt[OFS_PARM0] = 1;
     precache();
     assertEqual(qcvm.prGlobalsInt[OFS_RETURN], 1, "returns the name");
     qcvm.prGlobalsInt[OFS_PARM0] = 15;
     assertThrows(precache, /./, "a new name");
-    assertEqual(server.sv.sound_precache[2], null, "not added");
+    assertEqual(server.sv.soundPrecache[2], null, "not added");
   } finally {
     qcvm.prBuiltins = saved.builtins;
     qcvm.prNumbuiltins = saved.numbuiltins;
@@ -1551,6 +1550,6 @@ Deno.test("a precache after loading accepts a name already precached", () => {
     qcvm.prGlobalsInt = saved.int;
     progs.prSetStringsData(saved.strings);
     server.sv.state = saved.state;
-    server.sv.sound_precache = saved.precache;
+    server.sv.soundPrecache = saved.precache;
   }
 });

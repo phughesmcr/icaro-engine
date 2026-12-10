@@ -68,8 +68,8 @@ function floorWorld() {
       planes: [plane],
       firstclipnode: 0,
       lastclipnode: 0,
-      clip_mins: new Float32Array(3),
-      clip_maxs: new Float32Array(3),
+      clipMins: new Float32Array(3),
+      clipMaxs: new Float32Array(3),
     }],
   };
 }

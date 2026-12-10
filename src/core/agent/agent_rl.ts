@@ -414,7 +414,7 @@ function Agent_RLGather(k: number, use_truth: boolean) {
     );
   }
   if (use_truth) {
-    for (let i = 1; i < sv.num_edicts; i++) {
+    for (let i = 1; i < sv.numEdicts; i++) {
       const ed = Agent_Edict(i);
       if (ed === null) continue;
       const kind = TRIGGER_KINDS[prGetString(ed.v.classname)];

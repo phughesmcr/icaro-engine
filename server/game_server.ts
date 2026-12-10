@@ -52,16 +52,16 @@ import { server_context } from "../src/core/host/server_context.ts";
 import { memoryInit } from "../src/core/common/zone.ts";
 import { prInit } from "../src/core/progs/pr_edict.ts";
 import {
-  SV_CheckForNewClients,
-  SV_ClearDatagram,
-  SV_Init,
-  SV_SendClientMessages,
-  SV_SpawnServer,
+  svCheckForNewClients,
+  svClearDatagram,
+  svInit,
+  svSendClientMessages,
+  svSpawnServer,
 } from "../src/core/server/sv_main.ts";
-import { SV_Physics } from "../src/core/server/sv_phys.ts";
-import { SV_RunClients } from "../src/core/server/sv_user.ts";
+import { svPhysics } from "../src/core/server/sv_phys.ts";
+import { svRunClients } from "../src/core/server/sv_user.ts";
 import { qcvm } from "../src/core/progs/progs_state.ts";
-import { client_t, sv, svs } from "../src/core/server/server.ts";
+import { Client, sv, svs } from "../src/core/server/server.ts";
 import { Mod_Init, R_InitTextures } from "../src/core/model/model.ts";
 import { Mod_SetLoadClientAssets } from "../src/core/model/mod_shared.ts";
 import { NET_Init } from "../src/core/net/net_main.ts";
@@ -476,7 +476,7 @@ async function Host_Init_Server() {
   svs.maxclientslimit = CONFIG.maxClients;
   svs.clients = [];
   for (let i = 0; i < svs.maxclientslimit; i++) {
-    svs.clients[i] = new client_t();
+    svs.clients[i] = new Client();
   }
 
   // Initialize network
@@ -569,7 +569,7 @@ async function Host_Init_Server() {
   prInit(game.progs);
   Mod_Init();
   R_InitTextures();
-  SV_Init();
+  svInit();
 
   // The 2021 re-release QuakeC reads and writes these every frame. Host_InitLocal
   // registers them on the client; this process never calls it.
@@ -621,7 +621,7 @@ async function Host_Init_Server() {
   }
 
   // Ensure the default map file is available, then spawn. maxclients comes
-  // from -maxclients (set on svs above, before SV_SpawnServer, so clients
+  // from -maxclients (set on svs above, before svSpawnServer, so clients
   // receive it in svc_serverinfo).
   Sys_Printf("Spawning server for map: " + CONFIG.defaultMap + "\n");
   if (await COM_EnsureFile("maps/" + CONFIG.defaultMap + ".bsp") !== true) {
@@ -632,7 +632,7 @@ async function Host_Init_Server() {
     roomRules.applyGameOptions(CONFIG.gameOptions);
     roomRules.applyExitRules(CONFIG.gameOptions);
   }
-  SV_SpawnServer(CONFIG.defaultMap);
+  svSpawnServer(CONFIG.defaultMap);
   if (sv.active !== true) {
     throw new Error("Could not spawn map " + CONFIG.defaultMap);
   }
@@ -711,31 +711,31 @@ function Host_ServerFrame(step: number) {
   if (!sv.active) return;
 
   // host.c Host_ServerFrame: run the world state. QuakeC's frametime is the
-  // tick's length (SV_RunCmd sets it to each move's while it runs one).
+  // tick's length (svRunCmd sets it to each move's while it runs one).
   if (qcvm.prGlobalStruct !== null) {
     qcvm.prGlobalStruct.frametime = step;
   }
 
   // Set the time and clear the general datagram
-  SV_ClearDatagram();
+  svClearDatagram();
 
   // Run command buffer
   cbufExecute();
 
   // Check for new connections
-  SV_CheckForNewClients();
+  svCheckForNewClients();
 
   // Read client messages and run client commands
   const t0 = performance.now();
-  SV_RunClients();
+  svRunClients();
   const t1 = performance.now();
 
   // Run physics
-  SV_Physics();
+  svPhysics();
   const t2 = performance.now();
 
   // Send messages to all clients
-  SV_SendClientMessages();
+  svSendClientMessages();
   const t3 = performance.now();
 
   // Debug: log ticks that take longer than the tick

@@ -2087,8 +2087,8 @@ export function Touch_Frame(): void {
 // AIM ASSIST
 //
 // Web-only, no C counterpart. Touch aiming is coarse, so touch_aimassist
-// widens or narrows the cone PF_aim searches for a target, by setting the
-// server's sv_aim (the cosine of the cone's half-angle). PF_aim is unchanged:
+// widens or narrows the cone pfAim searches for a target, by setting the
+// server's sv_aim (the cosine of the cone's half-angle). pfAim is unchanged:
 // it keeps the view's heading and only takes the target's height, so a wider
 // cone helps with vertical aim. Only the browser's own server reads sv_aim
 // (single player and games this browser hosts, where it applies to every

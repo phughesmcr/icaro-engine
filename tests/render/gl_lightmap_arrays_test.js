@@ -91,13 +91,13 @@ Deno.test("lightmap blocks past the layer limit go in further arrays", () => {
   const oldFrame = r_state.r_framecount;
   const oldScene = r_state.scene;
   const oldWorldmodel = cl.worldmodel;
-  const oldModels = cl.model_precache.slice();
+  const oldModels = cl.modelPrecache.slice();
   try {
     const mod = bigWorld(count);
     r_state.scene = new THREE.Scene();
     cl.worldmodel = mod;
-    cl.model_precache.fill(null);
-    cl.model_precache[1] = mod;
+    cl.modelPrecache.fill(null);
+    cl.modelPrecache[1] = mod;
     gl_rsurf.GL_BuildLightmaps();
     assertEqual(r_state.lightmap_count, count, "blocks in use");
 
@@ -177,7 +177,7 @@ Deno.test("lightmap blocks past the layer limit go in further arrays", () => {
   } finally {
     cl.worldmodel = oldWorldmodel;
     for (let i = 0; i < oldModels.length; i++) {
-      cl.model_precache[i] = oldModels[i];
+      cl.modelPrecache[i] = oldModels[i];
     }
     r_state.scene = oldScene;
     r_state.r_framecount = oldFrame;

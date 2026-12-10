@@ -15,7 +15,7 @@
  * Lag compensation rewinds other players to this time, `CL_LerpTime()`: a
  * time on the server's clock (`svc_time`), the same for every entity drawn
  * in the frame. The server sends other players at each tick's time
- * (`sv_user.ts` `SV_PlayerTickOrigin`), so it can find them there.
+ * (`sv_user.ts` `svPlayerTickOrigin`), so it can find them there.
  *
  * `cl.time` and `CL_LerpPoint` are left as they are: dlights, animation,
  * demos, the NetQuake protocols and a listen host still use them.

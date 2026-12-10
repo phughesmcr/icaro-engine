@@ -366,7 +366,7 @@ export function prExecuteProgram(fnum: number): void {
   const prBuiltins = vm.prBuiltins;
   const prNumbuiltins = vm.prNumbuiltins;
   const prNumfunctions = prFunctions.length;
-  // prEdictTable (progs.ts), inline: server_t for the server's VM
+  // prEdictTable (progs.ts), inline: Server for the server's VM
   const sv = vm.edictTable !== null ? vm.edictTable : SV_Server();
   const edicts = sv.edicts!; // grows in place (edGrowEdicts)
   let xf = vm.prXfunction!; // prXfunction, which only prEnterFunction and prLeaveFunction change

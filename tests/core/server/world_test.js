@@ -7,15 +7,15 @@ import {
 } from "../../../src/core/model/bspfile.ts";
 import {
   inLadder,
-  SV_ClearWorld,
-  SV_EntityContents,
-  SV_HullForBox,
-  SV_HullPointContents,
-  SV_InitBoxHull,
-  SV_LinkEdict,
-  SV_Move,
-  SV_RecursiveHullCheck,
-  trace_t,
+  svClearWorld,
+  svEntityContents,
+  svHullForBox,
+  svHullPointContents,
+  svInitBoxHull,
+  svLinkEdict,
+  svMove,
+  svRecursiveHullCheck,
+  Trace,
 } from "../../../src/core/server/world.ts";
 import { OP_CALL0, OP_DONE } from "../../../src/core/progs/pr_comp.ts";
 import { edFree, prAllocEdicts } from "../../../src/core/progs/pr_edict.ts";
@@ -66,12 +66,12 @@ Deno.test("SV_RecursiveHullCheck supports hulls deeper than the scratch pool", (
   };
   const start = new Float32Array([100, 0, 0]);
   const end = new Float32Array([-100, 0, 0]);
-  const trace = new trace_t();
+  const trace = new Trace();
   trace.fraction = 1;
   trace.allsolid = true;
   trace.endpos.set(end);
 
-  const clear = SV_RecursiveHullCheck(
+  const clear = svRecursiveHullCheck(
     hull,
     hull.firstclipnode,
     0,
@@ -96,8 +96,8 @@ Deno.test("SV_RecursiveHullCheck supports hulls deeper than the scratch pool", (
   assertNear(trace.plane.dist, 27, 0.00001, "impact plane distance");
 });
 
-// Reference: the object-tree walk SV_RecursiveHullCheck and
-// SV_HullPointContents used before they read flat typed-array copies of the
+// Reference: the object-tree walk svRecursiveHullCheck and
+// svHullPointContents used before they read flat typed-array copies of the
 // hull. The flat walk must give bit-identical traces.
 const REF_DIST_EPSILON = 0.03125;
 
@@ -257,7 +257,7 @@ function makeRandomHull(rand, nodeCount) {
 }
 
 function newTrace(end) {
-  const trace = new trace_t();
+  const trace = new Trace();
   trace.fraction = 1;
   trace.allsolid = true;
   trace.endpos.set(end);
@@ -298,7 +298,7 @@ function compareTraces(hull, rand, count, span, label) {
     }
 
     const got = newTrace(end), want = newTrace(end);
-    const gotClear = SV_RecursiveHullCheck(
+    const gotClear = svRecursiveHullCheck(
       hull,
       hull.firstclipnode,
       0,
@@ -323,7 +323,7 @@ function compareTraces(hull, rand, count, span, label) {
     }
     assertSameTrace(got, want, `${label} trace ${n}`);
     if (
-      SV_HullPointContents(hull, hull.firstclipnode, start) !==
+      svHullPointContents(hull, hull.firstclipnode, start) !==
         refPointContents(hull, hull.firstclipnode, start)
     ) {
       throw new Error(`${label} point ${n}: contents differ`);
@@ -361,7 +361,7 @@ Deno.test("SV_RecursiveHullCheck sees new planes for the same clipnodes", () => 
 });
 
 Deno.test("SV_HullForBox traces match the object-tree walk for each box", () => {
-  SV_InitBoxHull();
+  svInitBoxHull();
   const rand = makeRandom(23);
   const mins = new Float32Array(3), maxs = new Float32Array(3);
   for (let b = 0; b < 50; b++) {
@@ -370,7 +370,7 @@ Deno.test("SV_HullForBox traces match the object-tree walk for each box", () => 
       maxs[i] = 1 + rand() * 40;
     }
 
-    const hull = SV_HullForBox(mins, maxs);
+    const hull = svHullForBox(mins, maxs);
     compareTraces(hull, rand, 100, 160, `box ${b}`);
   }
 });
@@ -400,7 +400,7 @@ function setupWorld(numEdicts) {
     lastclipnode: CONTENTS_EMPTY,
     clipnodes: [],
     planes: [],
-    clip_mins: new Float32Array(3),
+    clipMins: new Float32Array(3),
   };
   const worldmodel = {
     type: 0,
@@ -410,14 +410,14 @@ function setupWorld(numEdicts) {
   };
 
   sv.edicts = prAllocEdicts(numEdicts, 105);
-  sv.num_edicts = numEdicts;
-  sv.max_edicts = numEdicts;
+  sv.numEdicts = numEdicts;
+  sv.maxEdicts = numEdicts;
   sv.models = new Array(256).fill(null);
   sv.models[1] = worldmodel;
   sv.worldmodel = worldmodel;
   sv.time = 1;
   server_context.sv = sv;
-  SV_ClearWorld();
+  svClearWorld();
   return sv.edicts;
 }
 
@@ -502,7 +502,7 @@ function makeTrigger(ent, origin, size, touchFunction) {
   setBox(ent, origin, size);
   ent.v.solid = SOLID_TRIGGER;
   ent.v.touch = touchFunction;
-  SV_LinkEdict(ent, false);
+  svLinkEdict(ent, false);
 }
 
 Deno.test("SV_TouchLinks skips a trigger that an earlier touch removed", () => {
@@ -524,7 +524,7 @@ Deno.test("SV_TouchLinks skips a trigger that an earlier touch removed", () => {
       makeTrigger(b, [0, 0, 0], 32, 2);
       setBox(player, [0, 0, 0], 16);
       player.v.solid = SOLID_SLIDEBOX;
-      SV_LinkEdict(player, true);
+      svLinkEdict(player, true);
     });
 
     // insertLinkBefore the list head appends, so a, linked first, runs
@@ -546,7 +546,7 @@ Deno.test("SV_TouchLinks survives a touch that moves the next trigger to another
     // and never get back to this node's head.
     const moveAway = (ent) => {
       setBox(ent, [3000, 3000, 3000], 32);
-      SV_LinkEdict(ent, false);
+      svLinkEdict(ent, false);
     };
 
     withTouchFunctions([
@@ -563,7 +563,7 @@ Deno.test("SV_TouchLinks survives a touch that moves the next trigger to another
       makeTrigger(b, [0, 0, 0], 32, 2);
       setBox(player, [0, 0, 0], 16);
       player.v.solid = SOLID_SLIDEBOX;
-      SV_LinkEdict(player, true);
+      svLinkEdict(player, true);
     });
 
     assert(touched.length === 1, `touched ${touched.join()}`);
@@ -582,11 +582,11 @@ Deno.test("SV_TouchLinks keeps its list across a nested SV_TouchLinks", () => {
 
     withTouchFunctions([
       // a's or b's touch relinks a monster onto the far trigger, which
-      // runs a nested SV_TouchLinks with its own list
+      // runs a nested svTouchLinks with its own list
       () => {
         touched.push("near:" + qcvm.prGlobalStruct.self);
         if (touched.length === 1) {
-          SV_LinkEdict(monster, true);
+          svLinkEdict(monster, true);
         }
       },
       () => touched.push("far"),
@@ -598,7 +598,7 @@ Deno.test("SV_TouchLinks keeps its list across a nested SV_TouchLinks", () => {
       monster.v.solid = SOLID_SLIDEBOX;
       setBox(player, [0, 0, 0], 16);
       player.v.solid = SOLID_SLIDEBOX;
-      SV_LinkEdict(player, true);
+      svLinkEdict(player, true);
     });
 
     assert(touched.length === 3, `touched ${touched.join()}`);
@@ -631,11 +631,11 @@ function nanTrapHull() {
 Deno.test("SV_RecursiveHullCheck stops at the start for a NaN end instead of hanging", () => {
   const hull = nanTrapHull();
   const start = new Float32Array([-10, 0, 0]);
-  const trace = new trace_t();
+  const trace = new Trace();
   trace.allsolid = true;
   trace.fraction = 1;
   trace.endpos.fill(NaN);
-  SV_RecursiveHullCheck(
+  svRecursiveHullCheck(
     hull,
     0,
     0,
@@ -654,7 +654,7 @@ Deno.test("SV_RecursiveHullCheck stops at the start for a NaN end instead of han
 // A point trace along +x from the origin
 function traceAlongX(passedict = null) {
   const zero = new Float32Array(3);
-  return SV_Move(
+  return svMove(
     zero,
     zero,
     zero,
@@ -675,13 +675,13 @@ function setupBspEntity(movetype, model) {
   ent.v.movetype = movetype;
   ent.v.modelindex = 2;
   sv.models[2] = model;
-  SV_LinkEdict(ent, false);
+  svLinkEdict(ent, false);
   return ent;
 }
 
 // A brush model whose hulls are solid for x >= 0
 function halfSpaceModel() {
-  const hull = { ...nanTrapHull(), clip_mins: new Float32Array(3) };
+  const hull = { ...nanTrapHull(), clipMins: new Float32Array(3) };
   return { type: 0, hulls: [hull, hull, hull] };
 }
 
@@ -721,7 +721,7 @@ Deno.test("slideboxes and corpses pass through a corpse, boxes don't", () => {
     const mover = edicts[2];
     setBox(corpse, [108, 0, 0], 8);
     corpse.v.solid = SOLID_CORPSE;
-    SV_LinkEdict(corpse, false);
+    svLinkEdict(corpse, false);
 
     for (
       const [solid, hit] of [[SOLID_SLIDEBOX, false], [SOLID_CORPSE, false], [
@@ -746,7 +746,7 @@ Deno.test("a trace that ignores the world passes entities with no owner", () => 
     const ent = edicts[1];
     setBox(ent, [108, 0, 0], 8);
     ent.v.solid = SOLID_BBOX;
-    SV_LinkEdict(ent, false);
+    svLinkEdict(ent, false);
 
     assertEqual(traceAlongX(edicts[0]).ent, null, "owner is the world");
     ent.v.owner = edicts[2].index;
@@ -760,7 +760,7 @@ Deno.test("a solid made a trigger without relinking is skipped by traces", () =>
     const ent = setupWorld(4)[1];
     setBox(ent, [108, 0, 0], 8);
     ent.v.solid = SOLID_BBOX;
-    SV_LinkEdict(ent, false);
+    svLinkEdict(ent, false);
     assert(traceAlongX().ent === ent, "linked as a solid: hit");
 
     // QuakeC sets solid without setorigin: still in the solid list
@@ -790,18 +790,18 @@ Deno.test("SV_EntityContents gives a skin volume's contents inside its brushes o
     const ent = setupBspEntity(MOVETYPE_PUSH, halfSpaceModel());
     const inside = new Float32Array([120, 0, 0]);
     const outside = new Float32Array([50, 0, 0]);
-    assertEqual(SV_EntityContents(inside), null, "a plain brush");
+    assertEqual(svEntityContents(inside), null, "a plain brush");
 
     ent.v.skin = -4;
-    assertEqual(SV_EntityContents(inside), -4, "slime");
-    assertEqual(SV_EntityContents(outside), null, "outside");
+    assertEqual(svEntityContents(inside), -4, "slime");
+    assertEqual(svEntityContents(outside), null, "outside");
 
     ent.v.skin = -9; // a current is water
-    assertEqual(SV_EntityContents(inside), CONTENTS_WATER, "current");
+    assertEqual(svEntityContents(inside), CONTENTS_WATER, "current");
 
     ent.v.skin = -16; // a ladder is not a fluid
-    assertEqual(SV_EntityContents(inside), null, "ladder");
-    sv.models[2].hulls[1].clip_mins.set([-16, -16, -24]); // a player's hull
+    assertEqual(svEntityContents(inside), null, "ladder");
+    sv.models[2].hulls[1].clipMins.set([-16, -16, -24]); // a player's hull
     const player = sv.edicts[2];
     player.v.origin.set([110, 0, 0]);
     player.v.mins.set([-16, -16, -24]);
@@ -819,26 +819,26 @@ Deno.test("a SOLID_BSPTRIGGER is touched only inside its brushes and blocks noth
     const player = edicts[1];
     // solid for x >= 0 of the model, so the near half of its box is empty
     sv.models[2] = halfSpaceModel();
-    sv.models[2].hulls[1].clip_mins.fill(-16);
+    sv.models[2].hulls[1].clipMins.fill(-16);
     let touched = 0;
 
     withTouchFunctions([() => touched++], () => {
       makeTrigger(trigger, [100, 0, 0], 64, 1);
       trigger.v.modelindex = 2;
       trigger.v.solid = SOLID_BSPTRIGGER;
-      SV_LinkEdict(trigger, false);
+      svLinkEdict(trigger, false);
       player.v.solid = SOLID_SLIDEBOX;
 
       setBox(player, [60, 0, 0], 16);
-      SV_LinkEdict(player, true);
+      svLinkEdict(player, true);
       assertEqual(touched, 0, "in the box, outside the brushes");
 
       setBox(player, [110, 0, 0], 16);
-      SV_LinkEdict(player, true);
+      svLinkEdict(player, true);
       assertEqual(touched, 1, "inside the brushes");
     });
     player.v.solid = SOLID_NOT; // or the trace stops at the player
-    SV_LinkEdict(player, false);
+    svLinkEdict(player, false);
     assertEqual(traceAlongX().ent, null, "not clipped against");
   });
 });
