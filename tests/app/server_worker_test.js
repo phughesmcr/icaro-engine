@@ -12,6 +12,7 @@ import {
   headless_wait_signon,
 } from "../../src/app/headless_host.ts";
 import { contentGame } from "../../src/app/client_games.ts";
+import { Dev_WriteRefusal } from "../../src/app/dev/guard.ts";
 import { cl, cls, SIGNONS } from "../../src/core/client/client.ts";
 import { cbufAddText } from "../../src/core/console/cmd.ts";
 import { cvarFindVar, cvarSet } from "../../src/core/console/cvar.ts";
@@ -152,6 +153,14 @@ Deno.test("a server in a Worker runs single player for the page's client", async
     assert(
       Storage_GetSetting("quake_save_autosave") !== null,
       "no autosave slot",
+    );
+
+    // The dev functions write the server's state in this page: they point
+    // at ?serverworker=0
+    const refusal = Dev_WriteRefusal();
+    assert(
+      refusal !== null && refusal.includes("?serverworker=0"),
+      "dev write in Worker mode: " + refusal,
     );
 
     // maxplayers reaches the Worker, whose running server refuses it, as C's

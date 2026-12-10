@@ -471,7 +471,8 @@ export async function Engine_Start(
   });
   let serverWorkerNote = wanted.why;
   if (wanted.use === true && desktop !== null) {
-    serverWorkerNote = "not in the desktop app yet";
+    // The default asks for it, so the desktop app says nothing
+    serverWorkerNote = null;
   } else if (wanted.use === true) {
     const mounts: SW_Mount[] = [
       { kind: "engine", url: COM_ENGINE_PAK_URL },
