@@ -356,7 +356,7 @@ import {
   Con_LogCenterPrint,
   SCR_CenterPrint,
 } from "../draw/gl_screen.ts";
-import { host_state } from "../host/host_state.ts";
+import { host_state, host_timing } from "../host/host_state.ts";
 import { comArgsState } from "../common/com_args_state.ts";
 import { msgState } from "../common/msg_state.ts";
 import { Perf_Mark, Perf_Measure } from "../../platform/perf_marks.ts";
