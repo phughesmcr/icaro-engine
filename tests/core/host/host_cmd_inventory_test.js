@@ -220,9 +220,12 @@ Deno.test("host_speeds prints the frame timings each frame (host.c _Host_Frame)"
     assertEqual(lines.length, 3, "one line per frame");
     for (const line of lines.slice(0, 2)) {
       if (
-        /^[ \d]{2}\d tot [ \d]{2}\d server [ \d]{2}\d gfx [ \d]{2}\d snd$/.test(
-          line,
-        ) !== true
+        // %3i is a least width: the first line counts from time 0, so it is
+        // as wide as the run is long
+        /^[ \d]{2,}\d tot [ \d]{2,}\d server [ \d]{2,}\d gfx [ \d]{2,}\d snd$/
+          .test(
+            line,
+          ) !== true
       ) {
         throw new Error(
           '"%3i tot %3i server %3i gfx %3i snd", got ' + JSON.stringify(line),
