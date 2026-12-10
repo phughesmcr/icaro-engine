@@ -40,6 +40,7 @@ import {
 } from "../../../src/core/server/sv_phys.ts";
 import { sv_altnoclip } from "../../../src/core/server/sv_user.ts";
 import {
+  SV_AddSkyRoomToPVS,
   sv_aim,
   SV_CheckMovevars,
   SV_ClearDatagram,
@@ -47,6 +48,7 @@ import {
   SV_CopyServerDatagram,
   SV_DropClient,
   SV_FatPVS,
+  SV_ParseSkyRoom,
   SV_RateCanPacket,
   SV_RateCharge,
   SV_StartParticle,
@@ -1036,4 +1038,39 @@ Deno.test("loopback has no budget, and a paused server owes nothing", () => {
     sv.paused = paused;
   }
   assertEqual(client.cleartime, 101, "paused");
+});
+
+// Quakespasm-Spiked SV_SetupSkyRoom, SV_WriteEntitiesToClient
+Deno.test("the worldspawn skyroom's PVS is added to the viewer's", () => {
+  assert(SV_ParseSkyRoom('{\n"classname" "worldspawn"\n}') === null, "none");
+  const room = SV_ParseSkyRoom('{\n"_skyroom" "100 0 0 0.5 10 0 0 1"\n}');
+  assert(room !== null && room[0] === 100 && room[3] === 0.5, "x and paralax");
+
+  withSavedServer(() => {
+    const leaf = (bits) => ({
+      contents: CONTENTS_EMPTY,
+      compressed_vis: new Uint8Array([bits]),
+      compressed_vis_offset: 0,
+    });
+    // x > 50 is the room, which sees leaf 2; the viewer's side sees leaf 1
+    const node = {
+      contents: 0,
+      plane: { normal: new Float32Array([1, 0, 0]), dist: 50 },
+      children: [leaf(2), leaf(1)],
+    };
+    sv.worldmodel = { numleafs: 8, leafs: [{}], nodes: [node] };
+    const org = new Float32Array(3);
+
+    sv.skyroomPos = null;
+    let pvs = SV_FatPVS(org);
+    SV_AddSkyRoomToPVS(org);
+    assert(pvs[0] === 1, `no skyroom: ${pvs[0]}`);
+
+    sv.skyroomPos = room;
+    pvs = SV_FatPVS(org);
+    SV_AddSkyRoomToPVS(org);
+    assert(pvs[0] === 3, `with the skyroom: ${pvs[0]}`);
+    assert(org[0] === 0, "the view origin is left alone");
+    sv.skyroomPos = null;
+  });
 });

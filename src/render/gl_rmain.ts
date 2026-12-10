@@ -1,4 +1,4 @@
-// Origin: WinQuake/gl_rmain.c; WinQuake/glquake.h; WinQuake/r_sprite.c; QuakeSpasm Quake/gl_rmain.c; QuakeSpasm Quake/r_alias.c; QuakeSpasm Quake/r_sprite.c; Ironwail Quake/gl_rmain.c; Ironwail Quake/r_alias.c
+// Origin: WinQuake/gl_rmain.c; WinQuake/glquake.h; WinQuake/r_sprite.c; QuakeSpasm Quake/gl_rmain.c; QuakeSpasm Quake/r_alias.c; QuakeSpasm Quake/r_sprite.c; Ironwail Quake/gl_rmain.c; Ironwail Quake/r_alias.c; Quakespasm-Spiked Quake/gl_rmain.c
 // Main GL renderer, and the GL definitions.
 // gl_overbright_models: Ironwail Quake/r_alias.c (R_SetupAliasLighting)
 
@@ -79,6 +79,7 @@ import {
 } from "./gl_entalpha.ts";
 import {
   CONTENTS_EMPTY,
+  CONTENTS_SOLID,
   PLANE_ANYZ,
   PLANE_X,
   PLANE_Y,
@@ -137,9 +138,13 @@ import {
   R_AnimateLight as R_AnimateLight_impl,
   R_DlightDistance,
   R_LightPoint,
+  R_PushDlights,
   R_RenderDlights as R_RenderDlights_impl,
   R_SetDlightLimit,
 } from "./gl_rlight.ts";
+import { Sky_SkyRoomView, skyroom } from "./gl_sky.ts";
+import { R_SetSkyMask, R_TakeSkySeen } from "./gl_skychain.ts";
+import { _waterMeshesThisFrame } from "./gl_surf_state.ts";
 import {
   alias_lerpdata,
   GL_DrawAliasShadow,
@@ -1619,9 +1624,10 @@ export function R_SetupFog(scene: FogScene | null, fog: RenderFog): void {
 
 // R_RenderScene
 //
-// r_refdef must be set before the first call
+// r_refdef must be set before the first call. A skyroom's view draws no
+// dynamic light coronas and no particles: both move or change once a frame.
 
-function R_RenderScene(): void {
+function R_RenderScene(inSkyRoom = false): void {
   // Begin new frame: clear the "this frame" set
   _entityMeshesThisFrame.clear();
 
@@ -1654,9 +1660,71 @@ function R_RenderScene(): void {
     }
   }
 
+  if (inSkyRoom) return;
+
   R_RenderDlights();
 
   R_DrawParticles();
+}
+
+// The last view saw sky from outside a solid leaf, so this one draws the
+// skyroom behind it (a frame late, as Quakespasm-Spiked)
+let _skyroomVisible = false;
+const _skyroomSavedVieworg = new Float32Array(3);
+const _skyroomSavedViewangles = new Float32Array(3);
+const _skyroomSavedOrigin = new Float32Array(3);
+
+/**
+ * Draws the world from the skyroom's camera, then restores the view. Returns
+ * the scene the view's sky surfaces mask it with, or null for no skyroom (and
+ * none in WebXR).
+ *
+ * @see Quakespasm-Spiked Quake/gl_rmain.c R_RenderView
+ */
+function R_RenderSkyRoom(): THREE.Scene | null {
+  const renderer = vid_state.renderer;
+  const cl = r_bound.r_frame;
+  const worldmodel = r_bound.r_world?.worldmodel ?? null;
+  if (
+    !skyroom.enabled || !_skyroomVisible || isXRActive() ||
+    renderer === null || cl === null || worldmodel === null
+  ) {
+    return null;
+  }
+
+  VectorCopy(r_refdef.vieworg, _skyroomSavedVieworg);
+  VectorCopy(r_refdef.viewangles, _skyroomSavedViewangles);
+  VectorCopy(r_origin, _skyroomSavedOrigin);
+  const viewleaf = r_state.r_viewleaf;
+  const numvisedicts = cl.numvisedicts;
+
+  Sky_SkyRoomView(r_refdef.vieworg, r_refdef.viewangles, cl.time);
+  VectorCopy(r_refdef.vieworg, r_origin);
+  r_state.r_viewleaf = Mod_PointInLeaf(r_origin, worldmodel);
+  r_state.r_oldviewleaf = null; // mark its leaves
+
+  R_RenderScene(true);
+  R_DrawWaterSurfaces();
+  // R_RenderScene made both
+  r_state.scene!.background = null;
+  renderer.render(r_state.scene!, r_state.camera!);
+  renderer.clear(false, true, false); // depth only: the view goes over it
+
+  VectorCopy(_skyroomSavedVieworg, r_refdef.vieworg);
+  VectorCopy(_skyroomSavedViewangles, r_refdef.viewangles);
+  VectorCopy(_skyroomSavedOrigin, r_origin);
+  r_state.r_viewleaf = viewleaf;
+  r_state.r_oldviewleaf = null; // and the view's again
+  r_state.mirror = false;
+  // the room's water and sky meshes stay out of the view
+  _waterMeshesThisFrame.clear();
+  R_CleanupWaterMeshes_rsurf();
+  // static entities are added by each world walk
+  cl.numvisedicts = numvisedicts;
+  // each view is a frame to the dynamic lights' marks
+  R_PushDlights(cl, r_bound.r_world);
+
+  return R_SetSkyMask(true);
 }
 
 // R_RenderView
@@ -1712,8 +1780,14 @@ export function R_RenderView(): void {
 
   R_Clear();
 
+  const skyMask = R_RenderSkyRoom();
+
   // render normal view
+  R_TakeSkySeen();
   R_RenderScene();
+  R_SetSkyMask(false);
+  _skyroomVisible = R_TakeSkySeen() &&
+    r_state.r_viewleaf?.contents !== CONTENTS_SOLID;
   R_DrawViewModel();
   R_DrawWaterSurfaces();
 
@@ -1727,6 +1801,9 @@ export function R_RenderView(): void {
     // third time. In XR those clears don't reach the headset's eye
     // buffers, so the background does that.
     r_state.scene.background = isXRActive() ? _xrBackground : null;
+    if (skyMask !== null) {
+      vid_state.renderer.render(skyMask, r_state.camera);
+    }
     vid_state.renderer.render(r_state.scene, r_state.camera);
 
     // johnfitz debug views (Ironwail R_RenderScene); not drawn in WebXR
