@@ -5,12 +5,15 @@
 import { assertEqual } from "../../support/assert.js";
 import {
   floatToString,
-  formatFloat32Fixed,
   PF_checkextension,
   PF_ftos,
   PF_vtos,
   pr_brokenfloatconvert,
 } from "../../../src/core/progs/pr_builtins.ts";
+import {
+  formatFloat32Fixed,
+  PF_Format5_1f,
+} from "../../../src/core/progs/pr_print.ts";
 import { OFS_PARM0, OFS_RETURN } from "../../../src/core/progs/pr_comp.ts";
 import {
   PR_GetString,
@@ -183,4 +186,16 @@ Deno.test("checkextension records DP_SV_ROTATINGBMODEL and still answers false",
     qcvm.rotatingBmodel = old;
     restore();
   }
+});
+
+// glibc's "%5.1f": ties to even, the sign of -0, and "inf"
+Deno.test("PF_Format5_1f prints as C's %5.1f", () => {
+  const cases = [
+    [0.25, "  0.2"],
+    [0.75, "  0.8"],
+    [-0, " -0.0"],
+    [Infinity, "  inf"],
+    [-12345.5, "-12345.5"],
+  ];
+  for (const [v, text] of cases) assertEqual(PF_Format5_1f(v), text, text);
 });

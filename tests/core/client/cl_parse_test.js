@@ -226,6 +226,22 @@ Deno.test("a missing map drops the connection before it is fetched", async () =>
   });
 });
 
+Deno.test("a level name keeps 127 characters, as in QuakeSpasm", async () => {
+  const name = "x".repeat(140);
+  await lazyMapCase((m) => {
+    MSG_WriteByte(m, svc_serverinfo);
+    MSG_WriteLong(m, PROTOCOL_VERSION);
+    MSG_WriteByte(m, 4);
+    MSG_WriteByte(m, GAME_DEATHMATCH);
+    MSG_WriteString(m, name);
+    MSG_WriteString(m, "maps/__lazy_missing.bsp");
+    MSG_WriteByte(m, 0);
+    MSG_WriteByte(m, 0);
+  }, () => {
+    assertEqual(cl.levelname, name.slice(0, 127), "levelname");
+  });
+});
+
 // The server's own serverinfo, versioned hello included (protocol.ts), read
 // by the client up to the map fetch.
 Deno.test("the client reads SV_SendServerinfo's versioned hello", async () => {
@@ -356,6 +372,9 @@ const { svc_lightstyle } = await import(
 );
 
 const { MSG_WriteShort } = common;
+const { ENTALPHA_ENCODE } = await import(
+  "../../../src/core/common/engine_defs.ts"
+);
 
 function expectHostError(fn, prefix) {
   let thrown = null;
@@ -403,22 +422,28 @@ Deno.test("CL_EntityNum rejects a negative entity number", () => {
   );
 });
 
-Deno.test("bad svc_lightstyle and svc_updatestat indexes are Host_Errors", () => {
-  const savedState = cls.state;
+Deno.test("svc_lightstyle stores a style past 63", () => {
+  const map = client.cl_lightstyle[255].map;
   try {
     withServerMessage(
       (m) => {
         MSG_WriteByte(m, svc_lightstyle);
         MSG_WriteByte(m, 255);
-        MSG_WriteString(m, "m");
+        MSG_WriteString(m, "mz");
       },
-      () =>
-        expectHostError(
-          () => CL_ParseServerMessage(),
-          "svc_lightstyle > MAX_LIGHTSTYLES",
-        ),
+      () => CL_ParseServerMessage(),
     );
+    assertEqual(client.cl_lightstyle[255].map, "mz", "map");
+    assertEqual(client.cl_lightstyle[255].length, 2, "length");
+  } finally {
+    client.cl_lightstyle[255].map = map;
+    client.cl_lightstyle[255].length = map.length;
+  }
+});
 
+Deno.test("a bad svc_updatestat index is a Host_Error", () => {
+  const savedState = cls.state;
+  try {
     // every byte is a stat (MAX_CL_STATS 256), so only a cut message is bad
     withServerMessage(
       (m) => {
@@ -468,11 +493,34 @@ Deno.test("stat 15 is the items outside PROTOCOL_ICARO", () => {
   }
 });
 
+Deno.test("protocol 15 reads Nehahra's U_TRANS floats as the entity's alpha", () => {
+  const signon = cls.signon;
+  const floats = (
+    ...values
+  ) => [...new Uint8Array(Float32Array.from(values).buffer)];
+  const num = 3;
+  try {
+    cls.signon = 0;
+    // U_SIGNAL | U_MOREBITS, then U_TRANS's high byte; the lightstyle after
+    // each update parses only if every float was read
+    const update = (...values) => [0x81, 0x80, num, ...floats(...values)];
+    const style = [svc_lightstyle, 1, "z".charCodeAt(0), 0];
+    for (const values of [[1, 0.5], [2, 0.5, 1]]) {
+      withServerBytes(15, [...update(...values), ...style], () => {
+        CL_ParseServerMessage();
+        assertEqual(CL_EntityNum(num).alpha, ENTALPHA_ENCODE(0.5), "alpha");
+      });
+    }
+  } finally {
+    cls.signon = signon;
+  }
+});
+
 Deno.test("a message that ends where an index goes is a Host_Error", () => {
   const colormap = "CL_ParseUpdate: colormap -1";
   for (
     const [protocol, bytes, error] of [
-      [15, [0x0c], "svc_lightstyle > MAX_LIGHTSTYLES"],
+      [15, [0x0c], "svc_lightstyle: cut message"],
       [15, [0x0d], "CL_ParseServerMessage: svc_updatename"],
       [15, [0x0e], "CL_ParseServerMessage: svc_updatefrags"],
       [15, [0x11], "CL_ParseServerMessage: svc_updatecolors"],
@@ -583,6 +631,28 @@ Deno.test("the versioned hello refuses a revision or game profile it can't read"
   );
 });
 
+Deno.test("a serverinfo naming FTE protocol extensions is refused, naming them", () => {
+  const FTE1 = 0x58455446;
+  const FTE2 = 0x32455446;
+  const hello = (...longs) => (m) => {
+    MSG_WriteByte(m, svc_serverinfo);
+    for (const long of longs) MSG_WriteLong(m, long);
+  };
+  expectServerinfoError(
+    hello(FTE2, 0x6a),
+    "Server returned FTE2 protocol extensions that are not supported (0x6a)",
+  );
+  expectServerinfoError(
+    hello(FTE1, 0x40000000, FTE2, 0x6a),
+    "Server returned FTE1 protocol extensions that are not supported (0x40000000)",
+  );
+  // an empty mask changes nothing: the protocol number follows
+  expectServerinfoError(
+    hello(FTE1, 0, FTE2, 0, 12345),
+    "Server returned version 12345",
+  );
+});
+
 Deno.test("the versioned hello refuses unknown required capabilities, naming them", () => {
   expectServerinfoError(
     (m) => writeHello(m, 1, "quake", [1 << 2], []),
@@ -646,8 +716,6 @@ Deno.test("a 1015 serverinfo without the hello is revision 0 (an old Icaro demo)
  */
 function serverCorpus(fuzz, protocol, flags, defs) {
   const icaro = protocol === PROTOCOL_ICARO;
-  const fitz = protocol === defs.PROTOCOL_FITZQUAKE ||
-    protocol === defs.PROTOCOL_RMQ;
   const int32 = (flags & defs.PRFL_INT32COORD) !== 0;
   const shortAngle = (flags & defs.PRFL_SHORTANGLE) !== 0;
 
@@ -681,6 +749,7 @@ function serverCorpus(fuzz, protocol, flags, defs) {
     svc("svc_setview", short(1)),
     svc("svc_setangle", angle3),
     svc("svc_lightstyle", byte(3), text("amza")),
+    svc("svc_lightstyle", byte(255), text("m")),
     svc("svc_sound", byte(3), byte(200), byte(64), short(8), byte(1), coord3),
     svc("svc_stopsound", short(8)),
     svc("svc_updatename", byte(0), text("fuzz")),
@@ -712,8 +781,14 @@ function serverCorpus(fuzz, protocol, flags, defs) {
   ];
   // Icaro's svc_version carries its hello, which serverinfo covers
   if (!icaro) commands.push(svc("svc_version", long(protocol)));
-  if (fitz) {
+  if (!icaro) {
     commands.push(
+      svc("svcdp_showpic", text("a"), text("b"), byte(1), byte(2)),
+      svc("svcdp_hidepic", text("a")),
+      svc("svcdp_precache", short(0x4001), text("fuzz")),
+      svc("svcdp_pointparticles", short(1), coord3, coord3, short(2)),
+      svc("svcdp_pointparticles1", short(1), coord3),
+      svc("svcdp_trailparticles", short(1), short(1), coord3, coord3),
       svc("svc_skybox", text("fuzz")),
       svc("svc_bf"),
       svc("svc_fog", byte(20), byte(80), byte(80), byte(80), short(100)),
@@ -739,8 +814,6 @@ function serverCorpus(fuzz, protocol, flags, defs) {
     svc("svc_disconnect"),
     svc("svc_version", long(12345)),
     svc("svc_serverinfo", long(12345)),
-    svc("svc_lightstyle", byte(64), text("m")),
-    svc("svc_lightstyle", byte(255), text("m")),
     svc("svc_updatename", byte(1), text("fuzz")),
     svc("svc_updatefrags", byte(255), short(0)),
     svc("svc_updatecolors", byte(16), byte(0)),
@@ -758,7 +831,7 @@ function serverCorpus(fuzz, protocol, flags, defs) {
   }
 
   const numbers = new Set(
-    Object.keys(defs).filter((k) => k.startsWith("svc_")).map((k) => defs[k]),
+    Object.keys(defs).filter((k) => /^svc(dp)?_/.test(k)).map((k) => defs[k]),
   );
   numbers.delete(0); // svc_bad
   const opcodes = [];
