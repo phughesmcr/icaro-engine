@@ -120,6 +120,7 @@ import {
   sv_qcvm,
 } from "../progs/progs_state.ts";
 import { localClient } from "./local_client.ts";
+import { localServer, localServerLink } from "./local_server.ts";
 import { COM_MissionPacks } from "../common/com_args.ts";
 import { com_args_state } from "../common/com_args_state.ts";
 
@@ -1251,7 +1252,7 @@ export function Host_Error(error: string, ...args: unknown[]): never {
 
     Con_Printf("Host_Error: " + message + "\n");
 
-    if (sv.active) {
+    if (localServer().active) {
       Host_ShutdownServer(false);
     }
 
@@ -1285,7 +1286,7 @@ export function Host_EndGame(format: string, ...args: unknown[]): never {
 
   Con_DPrintf("Host_EndGame: %s\n", message);
 
-  if (sv.active) {
+  if (localServer().active) {
     Host_ShutdownServer(false);
   }
 
@@ -1337,6 +1338,9 @@ function Host_ShutdownNoWait(): boolean {
 
 export function Host_ShutdownServer(crash: boolean): void {
   if (sv.active === false) {
+    // Web-only: a page whose server runs in a Worker ends it there
+    const link = localServerLink();
+    if (link !== null && localServer().active === true) link.shutdown(crash);
     return;
   }
 
