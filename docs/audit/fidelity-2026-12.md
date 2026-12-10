@@ -801,7 +801,7 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
   `particles/map_<mapname>.cfg`, with the keys falling and splashing particles
   use. The rest of this finding is open.
 
-#### N16. Rain and snow (`DP_TE_PARTICLERAIN`, `DP_TE_PARTICLESNOW`) **Fixed (#878)**
+#### N16. Rain and snow (`DP_TE_PARTICLERAIN`, `DP_TE_PARTICLESNOW`) **Partly fixed (#878)**: builtins, message and drawing; AD's weather waits for N15
 
 - **Area:** QuakeC and Client. **Kind:** extension.
 - **`src/`:** absent (`te_particlerain` #409 and `te_particlesnow` #410).
