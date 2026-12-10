@@ -16,10 +16,10 @@ const { K_CTRL, K_INS, K_SHIFT, K_SPACE } = await import(
 );
 const {
   CMDLINES,
-  Key_KeynumToString,
+  keyKeynumToString,
   key_lines,
-  Key_LineString,
-  Key_StringToKeynum,
+  keyLineString,
+  keyStringToKeynum,
   keybindings,
   MAXCMDLINE,
 } = await import("../../../src/core/keys/key_tables.ts");
@@ -38,9 +38,9 @@ const scr = await import("../../../src/core/draw/gl_screen.ts");
 const draw = await import("../../../src/core/draw/gl_draw.ts");
 cmd.Cbuf_Init();
 cmd.Cmd_Init();
-keys.Key_Init();
+keys.keyInit();
 con.Con_Init();
-keys.Key_SetExternals({
+keys.keySetExternals({
   scr_conscale: scr.scr_conscale,
   Draw_GetVirtualHeight: draw.Draw_GetVirtualHeight,
   Draw_SetCanvasScale: draw.Draw_SetCanvasScale,
@@ -67,11 +67,11 @@ cmd.Cbuf_Init();
 
 cmd.Cmd_Init();
 
-keys.Key_SetHistoryStorage(null);
+keys.keySetHistoryStorage(null);
 
-keys.Key_Init();
+keys.keyInit();
 
-keys.Key_SetExternals({ cls: { state: 2, demoplayback: false, signon: 0 } });
+keys.keySetExternals({ cls: { state: 2, demoplayback: false, signon: 0 } });
 
 // no SCR_UpdateScreen on Enter
 globalThis.window = { devicePixelRatio: 1 };
@@ -101,14 +101,14 @@ function consoleText() {
 }
 
 function press(key) {
-  keys.Key_Event(key, true);
-  keys.Key_Event(key, false);
+  keys.keyEvent(key, true);
+  keys.keyEvent(key, false);
 }
 
 function withKey(mod, key) {
-  keys.Key_Event(mod, true);
+  keys.keyEvent(mod, true);
   press(key);
-  keys.Key_Event(mod, false);
+  keys.keyEvent(mod, false);
 }
 
 function type(text) {
@@ -119,7 +119,7 @@ function type(text) {
 
 // the edit line without the prompt
 function line() {
-  return Key_LineString(key_lines[key_state.edit_line], 1);
+  return keyLineString(key_lines[key_state.edit_line], 1);
 }
 
 // the edit line with '|' at the cursor
@@ -130,8 +130,8 @@ function lineWithCursor() {
 }
 
 function reset() {
-  keys.Key_SetHistoryStorage(null);
-  keys.History_Init();
+  keys.keySetHistoryStorage(null);
+  keys.historyInit();
   key_state.key_dest = keys.key_console;
   cmd.Cbuf_Init();
   if (key_state.key_insert === 0) press(K_INS);
@@ -226,23 +226,23 @@ Deno.test("console: Ctrl chords type nothing, Ctrl+C clears the line", () => {
 Deno.test("console: held editing keys autorepeat, other keys do not", () => {
   reset();
   type("abcd");
-  keys.Key_Event(K_LEFTARROW, true);
-  keys.Key_Event(K_LEFTARROW, true); // browser autorepeat
-  keys.Key_Event(K_LEFTARROW, true);
-  keys.Key_Event(K_LEFTARROW, false);
+  keys.keyEvent(K_LEFTARROW, true);
+  keys.keyEvent(K_LEFTARROW, true); // browser autorepeat
+  keys.keyEvent(K_LEFTARROW, true);
+  keys.keyEvent(K_LEFTARROW, false);
   assertEqual(lineWithCursor(), "a|bcd", "left repeated");
 
   // in the game, repeats are still dropped
   key_state.key_dest = keys.key_game;
   let runs = 0;
   cmd.Cmd_AddCommand("repeat_probe", () => runs++);
-  keys.Key_SetBinding(113, "repeat_probe"); // 'q'
-  keys.Key_Event(113, true);
-  keys.Key_Event(113, true);
-  keys.Key_Event(113, false);
+  keys.keySetBinding(113, "repeat_probe"); // 'q'
+  keys.keyEvent(113, true);
+  keys.keyEvent(113, true);
+  keys.keyEvent(113, false);
   cmd.Cbuf_Execute();
   assertEqual(runs, 1, "game key ran once");
-  keys.Key_SetBinding(113, "");
+  keys.keySetBinding(113, "");
 
   // a forced-up console (no map loaded) still edits with key_game
   reset();
@@ -250,9 +250,9 @@ Deno.test("console: held editing keys autorepeat, other keys do not", () => {
   key_state.key_dest = keys.key_game;
   con_state.con_forcedup = true;
   try {
-    keys.Key_Event(K_LEFTARROW, true);
-    keys.Key_Event(K_LEFTARROW, true);
-    keys.Key_Event(K_LEFTARROW, false);
+    keys.keyEvent(K_LEFTARROW, true);
+    keys.keyEvent(K_LEFTARROW, true);
+    keys.keyEvent(K_LEFTARROW, false);
     assertEqual(lineWithCursor(), "ab|cd", "left repeated with con_forcedup");
   } finally {
     con_state.con_forcedup = false;
@@ -307,7 +307,7 @@ Deno.test("console: history is saved to storage and loaded back", () => {
   };
 
   reset();
-  keys.Key_SetHistoryStorage(storage);
+  keys.keySetHistoryStorage(storage);
   submit("connect https://example.com:4433");
   press(K_ENTER); // empty lines aren't saved, nor do they hide later ones
   submit("map e1m1");
@@ -317,7 +317,7 @@ Deno.test("console: history is saved to storage and loaded back", () => {
     "saved",
   );
 
-  keys.History_Init();
+  keys.historyInit();
   assertEqual(lineWithCursor(), "|", "fresh line after load");
   press(K_UPARROW);
   assertEqual(line(), "map e1m1", "newest");
@@ -325,7 +325,7 @@ Deno.test("console: history is saved to storage and loaded back", () => {
   assertEqual(line(), "connect https://example.com:4433", "oldest");
 
   // a broken store is ignored
-  keys.Key_SetHistoryStorage({
+  keys.keySetHistoryStorage({
     getItem() {
       throw new Error("blocked");
     },
@@ -333,7 +333,7 @@ Deno.test("console: history is saved to storage and loaded back", () => {
       throw new Error("blocked");
     },
   });
-  keys.History_Init();
+  keys.historyInit();
   submit("echo still works");
   assertEqual(lineWithCursor(), "|", "enter with a failing store");
 });
@@ -358,8 +358,8 @@ Deno.test("console: history storage is off under Deno unless a store is set", ()
 
   try {
     reset();
-    keys.Key_SetHistoryStorage(undefined); // the default: localStorage, but not under Deno
-    keys.History_Init();
+    keys.keySetHistoryStorage(undefined); // the default: localStorage, but not under Deno
+    keys.historyInit();
     submit("echo not saved");
   } finally {
     Object.defineProperty(globalThis, "localStorage", {
@@ -367,7 +367,7 @@ Deno.test("console: history storage is off under Deno unless a store is set", ()
       configurable: true,
       writable: true,
     });
-    keys.Key_SetHistoryStorage(null);
+    keys.keySetHistoryStorage(null);
   }
 
   assertEqual(touched, false, "localStorage untouched");
@@ -451,9 +451,9 @@ Deno.test("console: Ctrl+V reads the clipboard when no paste event comes", async
     );
 
     // Shift+Ins too
-    keys.Key_Event(K_SHIFT, true);
+    keys.keyEvent(K_SHIFT, true);
     press(K_INS);
-    keys.Key_Event(K_SHIFT, false);
+    keys.keyEvent(K_SHIFT, false);
     await tick();
     assertEqual(reads, 2, "shift+ins read the clipboard");
     assertEqual(key_state.key_insert, 1, "shift+ins did not toggle insert");
@@ -512,7 +512,7 @@ Deno.test("console: the browser paste event pastes, and Ctrl+V then skips readTe
   }
 
   try {
-    keys.Key_Init(); // installs the listener on this document
+    keys.keyInit(); // installs the listener on this document
     reset();
     if (typeof listeners.paste !== "function") {
       throw new Error("no paste listener");
@@ -722,15 +722,15 @@ function withConsole(conscale, fn) {
     scr.scr_conscale.value = oldScale;
     key_state.key_dest = oldDest;
     con_state.con_backscroll = 0;
-    keys.Key_Event(K_CTRL, false);
+    keys.keyEvent(K_CTRL, false);
   }
 }
 
 function ctrlHome() {
-  keys.Key_Event(K_CTRL, true);
-  keys.Key_Event(keys.K_HOME, true);
-  keys.Key_Event(keys.K_HOME, false);
-  keys.Key_Event(K_CTRL, false);
+  keys.keyEvent(K_CTRL, true);
+  keys.keyEvent(keys.K_HOME, true);
+  keys.keyEvent(keys.K_HOME, false);
+  keys.keyEvent(K_CTRL, false);
 }
 
 Deno.test("Ctrl+Home stops at the top on the automatic scale", () => {
@@ -753,8 +753,8 @@ Deno.test("Ctrl+Home and PgUp stop at the top on the console canvas", () => {
       "Ctrl+Home: 60 rows fit",
     );
 
-    keys.Key_Event(keys.K_PGUP, true);
-    keys.Key_Event(keys.K_PGUP, false);
+    keys.keyEvent(keys.K_PGUP, true);
+    keys.keyEvent(keys.K_PGUP, false);
     assertEqual(
       con_state.con_backscroll,
       con_state.con_totallines - 60 - 1,
@@ -1194,7 +1194,7 @@ Deno.test("Con_Init accepts optional externals", () => {
 Deno.test("KeySystem: two isolated instances operate with zero cross-talk with defaultKeySystem", () => {
   const globalDest = key_state.key_dest;
   const globalEditLine = key_state.edit_line;
-  const globalLineBefore = Key_LineString(
+  const globalLineBefore = keyLineString(
     key_lines[key_state.edit_line],
     1,
   );
@@ -1268,7 +1268,7 @@ Deno.test("KeySystem: two isolated instances operate with zero cross-talk with d
     "global edit_line untouched",
   );
   assertEqual(
-    Key_LineString(key_lines[key_state.edit_line], 1),
+    keyLineString(key_lines[key_state.edit_line], 1),
     globalLineBefore,
     "global key_lines untouched",
   );
@@ -1295,7 +1295,7 @@ Deno.test("KeySystem: line editing, cursor movement, history wraparound, and cha
     for (let i = 0; i < s.length; i++) pressKey(s.charCodeAt(i));
   };
   const currentLine = () =>
-    Key_LineString(sys.tables.key_lines[sys.state.edit_line], 1);
+    keyLineString(sys.tables.key_lines[sys.state.edit_line], 1);
 
   // Edit line and cursor movement on Uint8Array key_lines
   assertEqual(
@@ -1400,37 +1400,37 @@ Deno.test("KeyBindings: setBinding, unbind, unbindAll, writeBindings, and findKe
   assertEqual(bindings.getBinding(65), null, "never-bound slot stays null");
 });
 
-Deno.test("Key_StringToKeynum and Key_KeynumToString preserve printable ASCII precedence and SEMICOLON", () => {
-  assertEqual(Key_StringToKeynum("SEMICOLON"), 59, "SEMICOLON -> 59");
+Deno.test("keyStringToKeynum and keyKeynumToString preserve printable ASCII precedence and SEMICOLON", () => {
+  assertEqual(keyStringToKeynum("SEMICOLON"), 59, "SEMICOLON -> 59");
   assertEqual(
-    Key_StringToKeynum("semicolon"),
+    keyStringToKeynum("semicolon"),
     59,
     "case-insensitive lookup",
   );
-  assertEqual(Key_StringToKeynum(";"), 59, "single ';' -> 59");
+  assertEqual(keyStringToKeynum(";"), 59, "single ';' -> 59");
   assertEqual(
-    Key_KeynumToString(59),
+    keyKeynumToString(59),
     ";",
     "59 formats as ';' before SEMICOLON map entry",
   );
-  assertEqual(Key_StringToKeynum("SPACE"), K_SPACE, "SPACE -> 32");
-  assertEqual(Key_KeynumToString(K_SPACE), "SPACE", "32 -> SPACE");
-  assertEqual(Key_StringToKeynum("a"), 97, "single char 'a'");
-  assertEqual(Key_KeynumToString(97), "a", "97 -> 'a'");
-  assertEqual(Key_KeynumToString(126), "~", "126 -> '~'");
+  assertEqual(keyStringToKeynum("SPACE"), K_SPACE, "SPACE -> 32");
+  assertEqual(keyKeynumToString(K_SPACE), "SPACE", "32 -> SPACE");
+  assertEqual(keyStringToKeynum("a"), 97, "single char 'a'");
+  assertEqual(keyKeynumToString(97), "a", "97 -> 'a'");
+  assertEqual(keyKeynumToString(126), "~", "126 -> '~'");
   assertEqual(
-    Key_KeynumToString(keys.K_BACKSPACE),
+    keyKeynumToString(keys.K_BACKSPACE),
     "BACKSPACE",
     "127 -> BACKSPACE",
   );
-  assertEqual(Key_KeynumToString(-1), "<KEY NOT FOUND>", "-1 sentinel");
+  assertEqual(keyKeynumToString(-1), "<KEY NOT FOUND>", "-1 sentinel");
   assertEqual(
-    Key_KeynumToString(999),
+    keyKeynumToString(999),
     "<UNKNOWN KEYNUM>",
     "unknown keynum sentinel",
   );
-  assertEqual(Key_StringToKeynum(""), -1, "empty string -> -1");
-  assertEqual(Key_StringToKeynum("NOPE"), -1, "unknown name -> -1");
+  assertEqual(keyStringToKeynum(""), -1, "empty string -> -1");
+  assertEqual(keyStringToKeynum("NOPE"), -1, "unknown name -> -1");
 });
 
 Deno.test("KeySystem: paste sanitization and structural KeyClipboardHost", async () => {
@@ -1461,7 +1461,7 @@ Deno.test("KeySystem: paste sanitization and structural KeyClipboardHost", async
   sys.state.key_dest = keys.key_console;
 
   const lineText = () =>
-    Key_LineString(sys.tables.key_lines[sys.state.edit_line], 1);
+    keyLineString(sys.tables.key_lines[sys.state.edit_line], 1);
 
   assertEqual(typeof pasteListener, "function", "paste listener registered");
 

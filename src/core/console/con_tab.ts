@@ -11,9 +11,9 @@
 
 import {
   createKeyTables,
-  Key_KeynumToString,
-  Key_LineString,
   type key_tables_t,
+  keyKeynumToString,
+  keyLineString,
   MAXCMDLINE,
 } from "../keys/key_tables.ts";
 import { createKeyState, type key_state_t } from "../keys/key_state.ts";
@@ -178,7 +178,7 @@ export class TabCompleter {
    */
   parseCommand(): void {
     const keyState = this.#sources.keyState;
-    const str = Key_LineString(
+    const str = keyLineString(
       this.#sources.keyLines[keyState.edit_line],
       1,
     ).substring(
@@ -258,7 +258,7 @@ export class TabCompleter {
 
     const bindings = this.#sources.keyBindings;
     for (let i = 0; i < 256; i++) {
-      const name = Key_KeynumToString(i);
+      const name = keyKeynumToString(i);
       if (name !== "<UNKNOWN KEYNUM>") {
         const binding = bindings[i];
         this.#addWithLower(
@@ -282,7 +282,7 @@ export class TabCompleter {
     for (let i = 0; i < 256; i++) {
       const binding = bindings[i];
       if (binding !== null && binding.length > 0) {
-        const name = Key_KeynumToString(i);
+        const name = keyKeynumToString(i);
         if (name !== "<UNKNOWN KEYNUM>") {
           this.#addWithLower(name, partialLower, binding);
         }
@@ -451,7 +451,7 @@ export class TabCompleter {
     }
 
     // insert new match into edit line, then the chars after the cursor
-    const rest = match + Key_LineString(line, keyState.key_linepos);
+    const rest = match + keyLineString(line, keyState.key_linepos);
     let end = this.tab_start;
     for (let i = 0; i < rest.length && end < MAXCMDLINE - 1; i++) {
       line[end++] = rest.charCodeAt(i);

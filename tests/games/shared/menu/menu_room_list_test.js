@@ -75,7 +75,7 @@ for (const name of Object.keys(executed)) {
 }
 
 common.COM_Init();
-keys.Key_Init();
+keys.keyInit();
 menu.M_Init();
 // The lobby helpers net_main.ts injects, as they behave over WebTransport
 TC_BindClient({

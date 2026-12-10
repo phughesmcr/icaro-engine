@@ -26,7 +26,7 @@ import {
   src_command,
 } from "../console/cmd.ts";
 import { NET_CanSendMessage } from "../net/net_main.ts";
-import { K_DOWNARROW, K_ENTER, Key_Event } from "../keys/keys.ts";
+import { K_DOWNARROW, K_ENTER, keyEvent } from "../keys/keys.ts";
 import { FL_MONSTER, sv } from "../server/server.ts";
 import { type edict_t, PR_GetString } from "../progs/progs.ts";
 import { MOVE_NORMAL, SV_MoveInto, trace_t } from "../server/world.ts";
@@ -1380,8 +1380,8 @@ export function Agent_Key(name: string, count: number = 1): string {
 
   count = Math.max(1, Math.min(64, Math.floor(Number(count) || 1)));
   for (let i = 0; i < count; i++) {
-    Key_Event(k, true);
-    Key_Event(k, false);
+    keyEvent(k, true);
+    keyEvent(k, false);
   }
 
   return Agent_UIText();
@@ -1421,11 +1421,11 @@ export function Agent_MenuSelect(label: unknown): string {
     guard < rows.length && Agent_MenuState().cursor !== target;
     guard++
   ) {
-    Key_Event(K_DOWNARROW, true);
-    Key_Event(K_DOWNARROW, false);
+    keyEvent(K_DOWNARROW, true);
+    keyEvent(K_DOWNARROW, false);
   }
 
-  Key_Event(K_ENTER, true);
-  Key_Event(K_ENTER, false);
+  keyEvent(K_ENTER, true);
+  keyEvent(K_ENTER, false);
   return Agent_UIText();
 }

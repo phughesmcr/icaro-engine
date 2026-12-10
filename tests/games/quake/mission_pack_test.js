@@ -441,7 +441,7 @@ Deno.test("Sbar: hipnotic keys on the status bar, proximity gun, items", () => {
 
 cmd.Cbuf_Init();
 cmd.Cmd_Init();
-keys.Key_Init();
+keys.keyInit();
 if (cvar.Cvar_FindVar("teamplay") === null) {
   cvar.Cvar_RegisterVariable(host.teamplay);
 }

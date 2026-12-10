@@ -27,7 +27,7 @@ const {
   K_XBUTTON,
   K_YBUTTON,
 } = await import("../../../src/platform/ports/input_port.ts");
-const { Key_KeynumToString, Key_StringToKeynum, keybindings } = await import(
+const { keyKeynumToString, keyStringToKeynum, keybindings } = await import(
   "../../../src/core/keys/key_tables.ts"
 );
 const cl_input = await import("../../../src/core/client/cl_input.ts");
@@ -49,7 +49,7 @@ common.Con_SetPrintFunctions(
 
 cmd.Cbuf_Init();
 cmd.Cmd_Init(); // registers set and seta (Cvar_Init)
-keys.Key_Init();
+keys.keyInit();
 
 function exec(text) {
   printed.length = 0;
@@ -79,24 +79,24 @@ Deno.test("QuakeSpasm's mouse and controller key names, and Ironwail's PRINTSCRE
   try {
     for (const [name, k, num] of PAD_KEYS) {
       assertEqual(k, num, name + " keynum");
-      assertEqual(Key_StringToKeynum(name), num, name + " by name");
+      assertEqual(keyStringToKeynum(name), num, name + " by name");
       assertEqual(
-        Key_StringToKeynum(name.toLowerCase()),
+        keyStringToKeynum(name.toLowerCase()),
         num,
         name + " lower case",
       );
-      assertEqual(Key_KeynumToString(num), name, name + " name");
+      assertEqual(keyKeynumToString(num), name, name + " name");
 
       const out = exec('bind "' + name + '" "+jump"\n');
       assertEqual(out, "", name + " is a valid key");
       assertEqual(keybindings[num], "+jump", name + " bound");
-      const written = keys.Key_WriteBindings();
+      const written = keys.keyWriteBindings();
       if (!written.includes('bind "' + name + '" "+jump"')) {
-        throw new Error(name + " missing from Key_WriteBindings");
+        throw new Error(name + " missing from keyWriteBindings");
       }
     }
   } finally {
-    PAD_KEYS.forEach(([, k], i) => keys.Key_SetBinding(k, saved[i] ?? ""));
+    PAD_KEYS.forEach(([, k], i) => keys.keySetBinding(k, saved[i] ?? ""));
   }
 });
 

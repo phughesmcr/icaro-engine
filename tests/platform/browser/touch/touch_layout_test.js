@@ -421,7 +421,7 @@ Deno.test("Touch Controls menu: Enter on Edit Layout opens the editor, the arrow
   try {
     cmd.Cbuf_Init();
     cmd.Cmd_Init();
-    keys.Key_Init();
+    keys.keyInit();
     menu.M_Init();
     if (cvar.Cvar_FindVar("touch_size") === null) touch.Touch_RegisterCvars();
     // Stands in for TE_Init's command, so the test sees what the row runs

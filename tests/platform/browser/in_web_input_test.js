@@ -83,14 +83,14 @@ function withFakeDom(fn) {
 }
 
 function bind(key, binding) {
-  keys.Key_SetBinding(
+  keys.keySetBinding(
     typeof key === "string" ? key.charCodeAt(0) : key,
     binding,
   );
 }
 
 function unbindAll() {
-  for (let i = 0; i < 256; i++) keys.Key_SetBinding(i, "");
+  for (let i = 0; i < 256; i++) keys.keySetBinding(i, "");
 }
 
 Deno.test("keyup releases the Quake key pressed on keydown (shifted punctuation)", () => {
@@ -1145,7 +1145,7 @@ Deno.test("touch: on-screen keyboard input is forwarded as Quake keys", () => {
   withFakeDom(() => {
     touch.Touch_Init(document.body);
     const field = byId("touch-keyboard-input");
-    keys.Key_Init(); // console key table
+    keys.keyInit(); // console key table
     key_state.key_dest = keys.key_console;
     const line = () =>
       String.fromCharCode(
@@ -2389,7 +2389,7 @@ Deno.test("QuakeSpasm: in game, pad buttons send the controller keys while they 
       assertEqual(run().join(","), "+ta,-ta,+tc,-tc", "controller keys");
 
       // Unbound: A falls back to Space
-      keys.Key_SetBinding(K_ABUTTON, "");
+      keys.keySetBinding(K_ABUTTON, "");
       press(0, true);
       press(0, false);
       assertEqual(run().join(","), "+tb,-tb", "keyboard fallback");

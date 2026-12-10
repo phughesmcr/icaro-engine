@@ -1,6 +1,6 @@
 /**
  * Shared key tables and key-name conversion helpers (`key_lines`,
- * `keybindings`, `Key_LineString`, `Key_StringToKeynum`, `Key_KeynumToString`).
+ * `keybindings`, `keyLineString`, `keyStringToKeynum`, `keyKeynumToString`).
  * Split out of `keys.ts` (which re-exports them) so console modules can read
  * the edit line and binding table without creating an import cycle with
  * `keys.ts`.
@@ -269,7 +269,7 @@ const keyNumToName: ReadonlyMap<number, string> = (() => {
 })();
 
 /** Decodes a NUL-terminated `key_lines` row from `start` into a JS string. */
-export function Key_LineString(line: ArrayLike<number>, start: number): string {
+export function keyLineString(line: ArrayLike<number>, start: number): string {
   let s = "";
   for (let i = start; i < MAXCMDLINE && line[i] !== 0; i++) {
     s += String.fromCharCode(line[i]);
@@ -279,9 +279,10 @@ export function Key_LineString(line: ArrayLike<number>, start: number): string {
 
 /**
  * Resolves a key name or single ASCII character to its `keybindings[]` index,
- * or `-1` when unknown (`WinQuake/keys.c` `Key_StringToKeynum`).
+ * or `-1` when unknown.
+ * @see WinQuake/keys.c Key_StringToKeynum
  */
-export function Key_StringToKeynum(str: string): number {
+export function keyStringToKeynum(str: string): number {
   if (typeof str !== "string" || str.length === 0) {
     return -1;
   }
@@ -295,11 +296,12 @@ export function Key_StringToKeynum(str: string): number {
 }
 
 /**
- * Formats a key number as a single printable ASCII character or a `K_*` name
- * (`WinQuake/keys.c` `Key_KeynumToString`). Printable ASCII (`33..126`) takes
- * precedence over named aliases so `59` formats as `";"`.
+ * Formats a key number as a single printable ASCII character or a `K_*` name.
+ * Printable ASCII (`33..126`) takes precedence over named aliases so `59`
+ * formats as `";"`.
+ * @see WinQuake/keys.c Key_KeynumToString
  */
-export function Key_KeynumToString(keynum: number): string {
+export function keyKeynumToString(keynum: number): string {
   if (keynum === -1) {
     return "<KEY NOT FOUND>";
   }

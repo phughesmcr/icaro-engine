@@ -32,9 +32,9 @@ import {
   K_DOWNARROW,
   K_ENTER,
   K_ESCAPE,
-  Key_Event,
   key_game,
   key_menu,
+  keyEvent,
 } from "../../../src/core/keys/keys.ts";
 import { Host_WriteConfiguration } from "../../../src/core/host/host.ts";
 import { key_state } from "../../../src/core/keys/key_state.ts";
@@ -84,8 +84,8 @@ globalThis.window ??= { devicePixelRatio: 1 };
 const client = game_client_state.client;
 
 function press(key) {
-  Key_Event(key, true);
-  Key_Event(key, false);
+  keyEvent(key, true);
+  keyEvent(key, false);
 }
 
 const labels = () => M_MenuRows().map((row) => row.label).join(", ");

@@ -17,7 +17,7 @@ const host = await import("../../../../src/core/host/host.ts");
 
 cmd.Cbuf_Init();
 cmd.Cmd_Init();
-keys.Key_Init();
+keys.keyInit();
 for (const v of [host.fraglimit, host.timelimit, host.teamplay]) {
   if (cvar.Cvar_FindVar(v.name) === null) cvar.Cvar_RegisterVariable(v);
 }

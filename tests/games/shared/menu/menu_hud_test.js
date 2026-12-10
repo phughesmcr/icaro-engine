@@ -22,7 +22,7 @@ function withMenu(fn) {
   try {
     cmd.Cbuf_Init();
     cmd.Cmd_Init();
-    keys.Key_Init();
+    keys.keyInit();
     menu.M_Init();
 
     const w = draw.Draw_GetVirtualWidth();
@@ -195,14 +195,14 @@ Deno.test("the mouse does not move the cursor behind a modal dialog", () => {
     cmd.Cmd_ExecuteString("menu_main");
     move(100, 32 + 10); // cursor on Single Player
     let answer = null;
-    keys.Key_BeginModal((yes) => {
+    keys.keyBeginModal((yes) => {
       answer = yes;
     });
     try {
       move(100, 32 + 2 * 20 + 10); // Options
     } finally {
-      keys.Key_Event(110, true); // 'n' ends the dialog
-      keys.Key_Event(110, false);
+      keys.keyEvent(110, true); // 'n' ends the dialog
+      keys.keyEvent(110, false);
     }
 
     assertEqual(answer, false, "dialog answered no");

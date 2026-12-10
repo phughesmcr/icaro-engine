@@ -121,7 +121,7 @@ import {
   MAX_DEMOS,
   SIGNONS,
 } from "./client_host.ts";
-import { key_game, Key_ModalActive } from "../keys/keys.ts";
+import { key_game, keyModalActive } from "../keys/keys.ts";
 import { MAXCMDLINE } from "../keys/key_tables.ts";
 import { hostname } from "../net/net_main.ts";
 import { NET_DiagChoke, NET_DiagLoss } from "../net/net_diag.ts";
@@ -955,7 +955,7 @@ function Host_AutoLoad(command: string): boolean {
     // with no screen to ask on, yes, as C's dedicated SCR_ModalMessage
     if (client !== null) {
       // the dead player's progs can queue restart again while we ask
-      if (Key_ModalActive()) return true;
+      if (keyModalActive()) return true;
       const spawncount = svs.spawncount;
       client.modalMessage("Load last save? (y/n)", function (yes) {
         // a game that has moved on meanwhile is left alone
@@ -2033,7 +2033,7 @@ export function Host_MaybeOfferContinue() {
     connected: sv.active === true ||
       (Host_ClientConnected() && Host_DemoPlayback() === false), // a title demo is not a game
     dedicated: Host_Dedicated(),
-    modalActive: Key_ModalActive(),
+    modalActive: keyModalActive(),
     ready: offer_frames > 3, // the config and the title demo have started
   });
 

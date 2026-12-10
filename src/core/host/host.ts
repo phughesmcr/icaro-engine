@@ -54,7 +54,7 @@ import {
   COM_PreloadLooseConfigs,
 } from "../pak/pak.ts";
 import { BASE_PATH_ID } from "../pak/pak_format.ts";
-import { Key_Init, Key_WriteBindings } from "../keys/keys.ts";
+import { keyInit, keyWriteBindings } from "../keys/keys.ts";
 import {
   Con_DPrintf as RealConDPrintf,
   Con_Init,
@@ -565,7 +565,7 @@ export async function Host_Init(
 
   if (clhost !== null) clhost.loadWad();
 
-  Key_Init();
+  keyInit();
   Con_Init();
 
   // Wire up the real console print functions so all modules use the actual console
@@ -1359,7 +1359,7 @@ export function Host_WriteConfiguration(): boolean {
     return false;
   }
 
-  const config = Key_WriteBindings() + Cvar_WriteVariables();
+  const config = keyWriteBindings() + Cvar_WriteVariables();
 
   if (Storage_SetSetting(Host_ConfigKey(), config) === false) {
     Con_Printf("Couldn't save config.\n");
@@ -1394,7 +1394,7 @@ function Host_WriteConfig_f(): void {
     lower !== "default.cfg" &&
     Storage_SetSetting(
       Host_UserFileKeyFor(COM_ModDirs()[0]?.name ?? null, lower),
-      Key_WriteBindings() + Cvar_WriteVariables(),
+      keyWriteBindings() + Cvar_WriteVariables(),
     );
   Con_Printf(written ? "Wrote %s.\n" : "Couldn't write %s.\n", name);
 }

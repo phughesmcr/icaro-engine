@@ -13,7 +13,7 @@ import { Cvar_RegisterVariable } from "../console/cvar.ts";
 import { vid_dprcap, vid_vsync } from "../../platform/vid_state.ts";
 import { COM_LoadFile } from "../pak/pak.ts";
 import { W_LoadWadFile } from "../draw/wad.ts";
-import { Key_SetExternals } from "../keys/keys.ts";
+import { keySetExternals } from "../keys/keys.ts";
 import { Con_SetExternals } from "../console/console.ts";
 import {
   NET_CanHostInBrowser,
@@ -288,7 +288,7 @@ export function CL_Host_Register(platform: ClientPlatform = {}): ClientHost {
         developer: developer,
       });
 
-      Key_SetExternals({
+      keySetExternals({
         cls: cls,
         Draw_GetVirtualHeight: Draw_GetVirtualHeight,
         Draw_SetCanvasScale: Draw_SetCanvasScale,

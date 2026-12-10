@@ -22,7 +22,7 @@ import { TC_BindClient, TC_Set } from "./support/client_bind.js";
 
 cmd.Cbuf_Init();
 cmd.Cmd_Init();
-keys.Key_Init();
+keys.keyInit();
 // keys.ts reaches the menus through the GameClient
 TC_BindClient();
 
@@ -220,21 +220,21 @@ Deno.test("New Game asks for confirmation while a server is active", () => {
     // answer no: nothing happens, menu stays up
     cmd.Cmd_ExecuteString("menu_singleplayer");
     menu.M_Keydown(keys.K_ENTER);
-    assertEqual(keys.Key_ModalActive(), true, "dialog shown");
-    keys.Key_Event(97, true); // 'a' is ignored
-    keys.Key_Event(97, false);
-    assertEqual(keys.Key_ModalActive(), true, "still waiting");
-    keys.Key_Event(110, true); // 'n'
-    keys.Key_Event(110, false);
-    assertEqual(keys.Key_ModalActive(), false, "dialog closed");
+    assertEqual(keys.keyModalActive(), true, "dialog shown");
+    keys.keyEvent(97, true); // 'a' is ignored
+    keys.keyEvent(97, false);
+    assertEqual(keys.keyModalActive(), true, "still waiting");
+    keys.keyEvent(110, true); // 'n'
+    keys.keyEvent(110, false);
+    assertEqual(keys.keyModalActive(), false, "dialog closed");
     cmd.Cbuf_Execute();
     assertEqual(issued.length, 0, "no new game on n");
     assertEqual(key_state.key_dest, keys.key_menu, "menu still up");
 
     // answer yes: the new game starts
     menu.M_Keydown(keys.K_ENTER);
-    keys.Key_Event(121, true); // 'y'
-    keys.Key_Event(121, false);
+    keys.keyEvent(121, true); // 'y'
+    keys.keyEvent(121, false);
     cmd.Cbuf_Execute();
     assertEqual(issued.join(","), "disconnect,maxplayers,map", "new game on y");
     assertEqual(key_state.key_dest, keys.key_game, "back in game");
@@ -251,10 +251,10 @@ Deno.test("Escape cancels the New Game confirmation", () => {
   try {
     cmd.Cmd_ExecuteString("menu_singleplayer");
     menu.M_Keydown(keys.K_ENTER);
-    keys.Key_Event(keys.K_ESCAPE, true);
-    keys.Key_Event(keys.K_ESCAPE, false);
+    keys.keyEvent(keys.K_ESCAPE, true);
+    keys.keyEvent(keys.K_ESCAPE, false);
     cmd.Cbuf_Execute();
-    assertEqual(keys.Key_ModalActive(), false, "dialog closed");
+    assertEqual(keys.keyModalActive(), false, "dialog closed");
     assertEqual(issued.length, 0, "no new game on escape");
     assertEqual(key_state.key_dest, keys.key_menu, "menu still up");
   } finally {
@@ -302,9 +302,9 @@ function withNewGameMenu(fn) {
   try {
     fn(clock);
   } finally {
-    if (keys.Key_ModalActive()) {
-      keys.Key_Event(keys.K_ESCAPE, true);
-      keys.Key_Event(keys.K_ESCAPE, false);
+    if (keys.keyModalActive()) {
+      keys.keyEvent(keys.K_ESCAPE, true);
+      keys.keyEvent(keys.K_ESCAPE, false);
     }
 
     if (!hadWindow) delete globalThis.window;
@@ -320,7 +320,7 @@ Deno.test("touch answers the dialog on YES or NO, but not straight after it open
 
     clock.now += 0.1; // second click of a double click
     tapModal(-30);
-    assertEqual(keys.Key_ModalActive(), true, "early tap ignored");
+    assertEqual(keys.keyModalActive(), true, "early tap ignored");
 
     clock.now += 1;
     const w = draw.Draw_GetVirtualWidth();
@@ -329,21 +329,21 @@ Deno.test("touch answers the dialog on YES or NO, but not straight after it open
     menu.M_TouchInput(w >> 1, h - 2, w, h); // bottom
     tapModal(-100); // left of YES
     assertEqual(
-      keys.Key_ModalActive(),
+      keys.keyModalActive(),
       true,
       "taps away from the choices ignored",
     );
 
     tapModal(20); // NO
     cmd.Cbuf_Execute();
-    assertEqual(keys.Key_ModalActive(), false, "NO tap answers");
+    assertEqual(keys.keyModalActive(), false, "NO tap answers");
     assertEqual(issued.length, 0, "no new game on NO");
 
     menu.M_Keydown(keys.K_ENTER);
     clock.now += 1;
     tapModal(-30); // YES
     cmd.Cbuf_Execute();
-    assertEqual(keys.Key_ModalActive(), false, "YES tap answers");
+    assertEqual(keys.keyModalActive(), false, "YES tap answers");
     assertEqual(
       issued.join(","),
       "disconnect,maxplayers,map",
@@ -358,32 +358,32 @@ Deno.test("arrows and Enter (gamepad d-pad and A) answer the dialog", () => {
 
     // The Enter that opens it, its autorepeat and its key-up don't answer;
     // a fresh Enter takes the choice, which starts on NO
-    keys.Key_Event(keys.K_ENTER, true);
-    assertEqual(keys.Key_ModalActive(), true, "dialog shown");
-    assertEqual(keys.Key_ModalYes(), false, "starts on NO");
-    keys.Key_Event(keys.K_ENTER, true); // autorepeat
-    keys.Key_Event(keys.K_ENTER, false);
-    assertEqual(keys.Key_ModalActive(), true, "opening Enter did not answer");
-    keys.Key_Event(keys.K_ENTER, true);
-    keys.Key_Event(keys.K_ENTER, false);
+    keys.keyEvent(keys.K_ENTER, true);
+    assertEqual(keys.keyModalActive(), true, "dialog shown");
+    assertEqual(keys.keyModalYes(), false, "starts on NO");
+    keys.keyEvent(keys.K_ENTER, true); // autorepeat
+    keys.keyEvent(keys.K_ENTER, false);
+    assertEqual(keys.keyModalActive(), true, "opening Enter did not answer");
+    keys.keyEvent(keys.K_ENTER, true);
+    keys.keyEvent(keys.K_ENTER, false);
     cmd.Cbuf_Execute();
-    assertEqual(keys.Key_ModalActive(), false, "Enter answers");
+    assertEqual(keys.keyModalActive(), false, "Enter answers");
     assertEqual(issued.length, 0, "NO by default");
     assertEqual(key_state.key_dest, keys.key_menu, "menu still up");
 
     // An arrow moves the choice to YES, Enter takes it
-    keys.Key_Event(keys.K_ENTER, true);
-    keys.Key_Event(keys.K_ENTER, false);
-    assertEqual(keys.Key_ModalYes(), false, "NO again on reopening");
-    keys.Key_Event(keys.K_RIGHTARROW, true);
-    keys.Key_Event(keys.K_RIGHTARROW, true); // autorepeat: no second move
-    keys.Key_Event(keys.K_RIGHTARROW, false);
-    assertEqual(keys.Key_ModalYes(), true, "arrow selects YES");
-    assertEqual(keys.Key_ModalActive(), true, "arrows do not answer");
-    keys.Key_Event(keys.K_ENTER, true);
-    keys.Key_Event(keys.K_ENTER, false);
+    keys.keyEvent(keys.K_ENTER, true);
+    keys.keyEvent(keys.K_ENTER, false);
+    assertEqual(keys.keyModalYes(), false, "NO again on reopening");
+    keys.keyEvent(keys.K_RIGHTARROW, true);
+    keys.keyEvent(keys.K_RIGHTARROW, true); // autorepeat: no second move
+    keys.keyEvent(keys.K_RIGHTARROW, false);
+    assertEqual(keys.keyModalYes(), true, "arrow selects YES");
+    assertEqual(keys.keyModalActive(), true, "arrows do not answer");
+    keys.keyEvent(keys.K_ENTER, true);
+    keys.keyEvent(keys.K_ENTER, false);
     cmd.Cbuf_Execute();
-    assertEqual(keys.Key_ModalActive(), false, "Enter answers YES");
+    assertEqual(keys.keyModalActive(), false, "Enter answers YES");
     assertEqual(
       issued.join(","),
       "disconnect,maxplayers,map",
@@ -479,12 +479,12 @@ Deno.test("yes/no prompts: the mouse selects YES or NO, the wheel does not", () 
       menu.M_Keydown(keys.K_ENTER);
       clock.now += 1;
       menu.M_Mousemove((w >> 1) - 30, modalChoiceY(), w, h);
-      assertEqual(keys.Key_ModalYes(), true, "hover YES");
+      assertEqual(keys.keyModalYes(), true, "hover YES");
       menu.M_Mousemove((w >> 1) + 20, modalChoiceY(), w, h);
-      assertEqual(keys.Key_ModalYes(), false, "hover NO");
+      assertEqual(keys.keyModalYes(), false, "hover NO");
       menu.M_Mousemove((w >> 1) - 30, 2, w, h);
       assertEqual(
-        keys.Key_ModalYes(),
+        keys.keyModalYes(),
         false,
         "hover elsewhere keeps the choice",
       );

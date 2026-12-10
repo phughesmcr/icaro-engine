@@ -21,7 +21,7 @@ const draw = await import("../../../../src/core/draw/gl_draw.ts");
 const screen = await import("../../../../src/core/draw/gl_screen.ts");
 cmd.Cbuf_Init();
 cmd.Cmd_Init();
-keys.Key_Init();
+keys.keyInit();
 menu.M_Init();
 TC_BindClient();
 
@@ -31,7 +31,7 @@ Deno.test("customize controls binds printable and named keys", () => {
   try {
     cmd.Cbuf_Init();
     cmd.Cmd_Init();
-    keys.Key_Init();
+    keys.keyInit();
     menu.M_Init();
     keybindings.fill(null);
 
@@ -60,7 +60,7 @@ Deno.test("customize controls has Ironwail's zoom rows after center view", () =>
   try {
     cmd.Cbuf_Init();
     cmd.Cmd_Init();
-    keys.Key_Init();
+    keys.keyInit();
     menu.M_Init();
     cmd.Cmd_ExecuteString("menu_keys");
 
@@ -120,7 +120,7 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
   try {
     cmd.Cbuf_Init();
     cmd.Cmd_Init();
-    keys.Key_Init();
+    keys.keyInit();
     menu.M_Init();
     if (cvar.Cvar_FindVar("touch_sensitivity") === null) {
       touch.Touch_RegisterCvars();
@@ -265,7 +265,7 @@ Deno.test("touch taps on dense menus select first, then act; taps just outside a
   try {
     cmd.Cbuf_Init();
     cmd.Cmd_Init();
-    keys.Key_Init();
+    keys.keyInit();
     menu.M_Init();
     if (cvar.Cvar_FindVar("touch_sensitivity") === null) {
       touch.Touch_RegisterCvars();
@@ -564,24 +564,24 @@ Deno.test("the modal YES/NO is hit by the mouse and by touch on the automatic sc
   withScale(1, () => {
     cmd.Cmd_ExecuteString("menu_main");
     let answer = null;
-    keys.Key_BeginModal((yes) => {
+    keys.keyBeginModal((yes) => {
       answer = yes;
     });
 
     try {
       const { yes, no } = modalYesNo();
       menu.M_Mousemove(no[0] * 2, no[1] * 2, W, H);
-      assertEqual(keys.Key_ModalYes(), false, "NO under the mouse");
+      assertEqual(keys.keyModalYes(), false, "NO under the mouse");
       menu.M_Mousemove(yes[0] * 2, yes[1] * 2, W, H);
-      assertEqual(keys.Key_ModalYes(), true, "YES under the mouse");
+      assertEqual(keys.keyModalYes(), true, "YES under the mouse");
 
       menu.M_TouchInput(yes[0] * 2, yes[1] * 2, W, H);
-      assertEqual(keys.Key_ModalActive(), false, "answered by touch");
+      assertEqual(keys.keyModalActive(), false, "answered by touch");
       assertEqual(answer, true, "YES");
     } finally {
-      if (keys.Key_ModalActive()) {
-        keys.Key_Event(keys.K_ESCAPE, true);
-        keys.Key_Event(keys.K_ESCAPE, false);
+      if (keys.keyModalActive()) {
+        keys.keyEvent(keys.K_ESCAPE, true);
+        keys.keyEvent(keys.K_ESCAPE, false);
       }
       TC_RestoreState();
     }

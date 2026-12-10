@@ -39,8 +39,8 @@ import { createKeyState, type key_state_t } from "./key_state.ts";
 import {
   createKeyTables,
   KEY_COUNT,
-  Key_KeynumToString,
   type key_tables_t,
+  keyKeynumToString,
 } from "./key_tables.ts";
 import { type KeyBindingCommandArgs, KeyBindings } from "./key_bindings.ts";
 import { KeyEditor, type KeyHistoryDefaultStore } from "./key_editor.ts";
@@ -55,7 +55,7 @@ export interface KeyClientStatic {
   signon: number;
 }
 
-/** Optional client/screen hooks supplied to `KeySystem.setExternals` (`Key_SetExternals`). */
+/** Optional client/screen hooks supplied to `KeySystem.setExternals` (`keySetExternals`). */
 export interface KeyExternals {
   /** Client connection and demo-playback state. */
   cls?: KeyClientStatic;
@@ -281,7 +281,7 @@ export class KeySystem {
     };
   }
 
-  /** Replaces any supplied client/screen external hooks (`Key_SetExternals`). */
+  /** Replaces any supplied client/screen external hooks. */
   setExternals(externals: KeyExternals): void {
     if (externals.cls !== undefined) {
       this.#cls = externals.cls;
@@ -297,14 +297,14 @@ export class KeySystem {
     }
   }
 
-  /** Enters modal message capture mode until answered by key or UI choice (`Key_BeginModal`). */
+  /** Enters modal message capture mode until answered by key or UI choice. */
   beginModal(callback: (yes: boolean) => void): void {
     this.#modalCallback = callback;
     this.#modalYes = false;
     this.state.key_count = -1; // wait for a key down and up
   }
 
-  /** Returns true while a modal message callback is awaiting an answer (`Key_ModalActive`). */
+  /** Returns true while a modal message callback is awaiting an answer. */
   modalActive(): boolean {
     return this.#modalCallback !== null;
   }
@@ -314,7 +314,7 @@ export class KeySystem {
     return this.#modalYes;
   }
 
-  /** Sets the highlighted modal choice (`Key_SetModalYes`). */
+  /** Sets the highlighted modal choice. */
   setModalYes(yes: boolean): void {
     this.#modalYes = yes;
   }
@@ -579,7 +579,7 @@ export class KeySystem {
         const binding = this.bindings.getBinding(key);
         if (binding === null || binding.length === 0) {
           this.#printf(
-            Key_KeynumToString(key) + " is unbound, hit F4 to set.\n",
+            keyKeynumToString(key) + " is unbound, hit F4 to set.\n",
           );
         }
       }

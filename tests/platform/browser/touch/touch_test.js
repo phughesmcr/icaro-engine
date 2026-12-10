@@ -81,7 +81,7 @@ Deno.test("the Touch Controls page's last row is the Aim Assist slider", async (
   try {
     cmd.Cbuf_Init();
     cmd.Cmd_Init();
-    keys.Key_Init();
+    keys.keyInit();
     menu.M_Init();
     registerCvars();
     cvar.Cvar_Set("touch_aimassist", "2");

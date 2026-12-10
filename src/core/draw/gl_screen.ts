@@ -58,12 +58,12 @@ import {
 } from "../console/cvar.ts";
 import { Cmd_AddCommand } from "../console/cmd.ts";
 import {
-  Key_BeginModal,
   key_console,
   key_game,
   key_message,
-  Key_ModalYes,
-  Key_SetExternals,
+  keyBeginModal,
+  keyModalYes,
+  keySetExternals,
 } from "../keys/keys.ts";
 import { host_timescale } from "../host/host.ts";
 import {
@@ -647,7 +647,7 @@ function SCR_SizeDown_f() {
 }
 
 export function SCR_Init(): void {
-  Key_SetExternals({
+  keySetExternals({
     scr_conscale,
     Draw_GetVirtualHeight,
     Draw_SetCanvasScale,
@@ -984,7 +984,7 @@ export function SCR_ModalMessage(
   // draw a fresh screen
   scr_drawdialog = true;
 
-  Key_BeginModal(function (yes) {
+  keyBeginModal(function (yes) {
     if (scr_a11y_hook !== null) scr_a11y_hook("", true); // answered
     scr_drawdialog = false;
     callback(yes);
@@ -1026,7 +1026,7 @@ function SCR_DrawNotifyString() {
     start++; // skip the \n
   }
 
-  SCR_DrawYesNo(_vid.width >> 1, SCR_ModalYesNoTop(), Key_ModalYes());
+  SCR_DrawYesNo(_vid.width >> 1, SCR_ModalYesNoTop(), keyModalYes());
 }
 
 // Top of SCR_DrawNotifyString's YES / NO row: a blank line under the text

@@ -26,11 +26,11 @@ import {
   K_RIGHTARROW,
   K_UPARROW,
   key_console,
-  Key_Event,
   key_game,
   key_menu,
-  Key_ModalActive,
-  Key_SetModalYes,
+  keyEvent,
+  keyModalActive,
+  keySetModalYes,
 } from "../../../core/keys/keys.ts";
 import { localServer } from "../../../core/host/local_server.ts";
 import { INPUT_RegisterPort } from "../../../platform/ports/input_port.ts";
@@ -314,11 +314,11 @@ export function M_Mousemove(x: number, y: number, w: number, h: number): void {
   m_mousey = m_vy;
   m_mouse_valid = true;
 
-  if (Key_ModalActive()) {
+  if (keyModalActive()) {
     // the choice under the mouse takes the selection
     if (ui_mouse.value !== 0) {
       const choice = SCR_ModalYesNoAt(m_sx, m_sy);
-      if (choice >= 0) Key_SetModalYes(choice === 1);
+      if (choice >= 0) keySetModalYes(choice === 1);
     }
 
     return;
@@ -370,7 +370,7 @@ export function M_TouchInput(
   // SCR_ModalMessage is up: no Y key on touch, so a tap on its YES or NO
   // answers it and other taps do nothing. Taps right after the dialog
   // opens are ignored, so a double click on "New Game" can't confirm it.
-  if (Key_ModalActive()) {
+  if (keyModalActive()) {
     if (host_timing.realtime - menu_state.m_modal_time < MODAL_TOUCH_DELAY) {
       return;
     }
@@ -381,8 +381,8 @@ export function M_TouchInput(
     }
 
     const k = choice === 1 ? 121 : 110; // 'y' : 'n'
-    Key_Event(k, true);
-    Key_Event(k, false);
+    keyEvent(k, true);
+    keyEvent(k, false);
     return;
   }
 

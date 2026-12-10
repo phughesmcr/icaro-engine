@@ -14,7 +14,7 @@ import { createKeyState, key_state } from "../../../src/core/keys/key_state.ts";
 import {
   createKeyTables,
   key_lines,
-  Key_LineString,
+  keyLineString,
 } from "../../../src/core/keys/key_tables.ts";
 import { ConsoleSystem } from "../../../src/core/console/console_system.ts";
 import { cvar_t } from "../../../src/core/console/cvar_registry.ts";
@@ -118,12 +118,12 @@ Deno.test("ConsoleSystem: isolated instance never reads or writes global key_sta
     writeEditLine(sys.con.keyLines, sys.con.keyState, "iso_a");
     sys.con.tabComplete();
     assertEqual(
-      Key_LineString(sys.con.keyLines[sys.con.keyState.edit_line], 1),
+      keyLineString(sys.con.keyLines[sys.con.keyState.edit_line], 1),
       "iso_alpha ",
       "isolated tabComplete mutated only isolated keyLines",
     );
     assertEqual(
-      Key_LineString(key_lines[key_state.edit_line], 1),
+      keyLineString(key_lines[key_state.edit_line], 1),
       "global_prompt",
       "global key_lines untouched",
     );
@@ -247,7 +247,7 @@ Deno.test("ConsoleSystem: injected adapters wire storage, exec, stuffcmds, clien
   writeEditLine(keyTables.key_lines, keyState, "map e1");
   sys.con.tabComplete();
   assertEqual(
-    Key_LineString(keyTables.key_lines[keyState.edit_line], 1),
+    keyLineString(keyTables.key_lines[keyState.edit_line], 1),
     "map e1m",
     "tabComplete queried injected listFiles",
   );

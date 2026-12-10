@@ -30,7 +30,7 @@ import {
   key_game,
 } from "../../platform/ports/input_port.ts";
 import type { key_state_t } from "./key_state.ts";
-import { CMDLINES, Key_LineString, MAXCMDLINE } from "./key_tables.ts";
+import { CMDLINES, keyLineString, MAXCMDLINE } from "./key_tables.ts";
 
 /** Storage key used when persisting console command history in browser storage. */
 export const HISTORY_STORAGE_KEY = "quake_history";
@@ -290,7 +290,7 @@ export class KeyEditor {
       i = (i + 1) & (CMDLINES - 1)
     ) {
       if (this.#lines[i][1] !== 0) {
-        text += Key_LineString(this.#lines[i], 1) + "\n";
+        text += keyLineString(this.#lines[i], 1) + "\n";
       }
     }
 
@@ -362,9 +362,9 @@ export class KeyEditor {
     switch (key) {
       case K_ENTER: {
         this.#resetTabComplete();
-        this.#cbufAddText(Key_LineString(workline, 1)); // skip the prompt
+        this.#cbufAddText(keyLineString(workline, 1)); // skip the prompt
         this.#cbufAddText("\n");
-        this.#printf(Key_LineString(workline, 0) + "\n");
+        this.#printf(keyLineString(workline, 0) + "\n");
 
         // Skip storing consecutive identical lines in history.
         if (
@@ -563,7 +563,7 @@ export class KeyEditor {
       case 99: // 'c'
       case 67: // 'C'
         if (ctrl) { // Ctrl+C: abort the line -- S.A
-          this.#printf(Key_LineString(workline, 0) + "\n");
+          this.#printf(keyLineString(workline, 0) + "\n");
           workline[0] = CONSOLE_PROMPT_CHAR;
           workline[1] = 0;
           this.#state.key_linepos = 1;
