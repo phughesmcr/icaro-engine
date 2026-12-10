@@ -46,6 +46,7 @@ import {
   client_t,
   FL_ONGROUND,
   FL_WATERJUMP,
+  MOVETYPE_BOUNCEMISSILE,
   MOVETYPE_FOLLOW,
   MOVETYPE_NONE,
   MOVETYPE_PUSH,
@@ -519,6 +520,27 @@ Deno.test("a player already at waterlevel 3 before PostThink is not forced", () 
 
     frame(0, 2);
     assertEqual(stufftext(flush()), "", "waist deep is not enough");
+  });
+});
+
+Deno.test("a player with movetype 11 is tossed, as in Ironwail", () => {
+  withServer(({ player, frame }) => {
+    const hooks = SV_Phys_TestHooks({
+      SV_Move: (_start, _mins, _maxs, end) => ({
+        fraction: 1,
+        endpos: end,
+        ent: null,
+      }),
+    });
+    try {
+      player.v.movetype = MOVETYPE_BOUNCEMISSILE;
+      player.v.velocity[0] = 100;
+      frame(null, null);
+      assertNear(player.v.origin[0], 10, 0.001, "moved");
+      assert(player.v.velocity[2] < 0, "gravity");
+    } finally {
+      SV_Phys_TestHooks(hooks);
+    }
   });
 });
 
