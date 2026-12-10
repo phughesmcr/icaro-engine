@@ -154,7 +154,10 @@ export const host_maxfps = new cvar_t(
 );
 export const host_speeds = new cvar_t("host_speeds", "0"); // set for running times
 
-export const sys_ticrate = new cvar_t("sys_ticrate", "0.05");
+// The dedicated server's fixed tick (server/game_server.ts). Deliberate
+// deviation: WinQuake's default is 0.05 (20 Hz); Icaro's rooms tick at 60 Hz.
+// The string is 1/60 to the last digit, so the tick is exactly 1/60 s.
+export const sys_ticrate = new cvar_t("sys_ticrate", String(1 / 60));
 export const serverprofile = new cvar_t("serverprofile", "0");
 
 export const samelevel = new cvar_t("samelevel", "0");

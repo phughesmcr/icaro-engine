@@ -21,7 +21,7 @@ export interface netplay_room_options_t {
   coop?: boolean;
   /** A pak file's path; the room's default data without one */
   pak?: string;
-  /** -ticrate, seconds per server frame; the room's 0.05 without one */
+  /** -ticrate, seconds per server tick; the room's 1/60 without one */
   ticrate?: number;
   /** Seeds the room's random(), which picks deathmatch spawns; none without */
   seed?: number;

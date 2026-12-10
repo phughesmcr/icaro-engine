@@ -263,6 +263,100 @@ Deno.test("SV_Physics skips a non-client with a bad movetype", () => {
   assertEqual(normal.time, 1.1, "the frame finishes");
 });
 
+// Runs `seconds` of SV_Physics frames of `step` with entity 2 thinking every
+// 0.1 s, as a QuakeC `self.nextthink = time + 0.1` does. Returns each think's
+// QuakeC time, and the server time of the frame it ran in.
+function thinkTimes(step, seconds) {
+  const saved = {
+    pr_builtins: qcvm.pr_builtins,
+    pr_numbuiltins: qcvm.pr_numbuiltins,
+    pr_functions: qcvm.pr_functions,
+    pr_globals_float: qcvm.pr_globals_float,
+    pr_globals_int: qcvm.pr_globals_int,
+    pr_statements: qcvm.pr_statements,
+    progs_sv: server_context.sv,
+    progs_svs: server_context.svs,
+  };
+  const thinks = [];
+  const gs = {
+    self: 0,
+    other: 0,
+    time: 0,
+    StartFrame: 3, // returns at once
+    PlayerPreThink: 0,
+    PlayerPostThink: 0,
+    force_retouch: 0,
+  };
+  const restore = SV_TestState({
+    sv: { edicts: PR_AllocEdicts(3, 105), num_edicts: 3, time: 1 },
+    svs: { maxclients: 0, clients: [] },
+    globals: gs,
+    phys: { SV_LinkEdict: () => {} },
+    frametime: step,
+  });
+  const sv = server_sv;
+  try {
+    const buffer = new ArrayBuffer(64 * 4);
+    qcvm.pr_globals_float = new Float32Array(buffer);
+    qcvm.pr_globals_int = new Int32Array(buffer);
+    qcvm.pr_globals_int[G_RECORD] = 2;
+    qcvm.pr_builtins = [null, () => {
+      thinks.push({ time: gs.time, sv: sv.time });
+      sv.edicts[2].v.nextthink = gs.time + 0.1;
+    }];
+    qcvm.pr_numbuiltins = 2;
+    const fn = (first_statement) => ({
+      first_statement,
+      parm_start: 0,
+      locals: 0,
+      profile: 0,
+      s_name: 0,
+      numparms: 0,
+      parm_size: [],
+    });
+    qcvm.pr_functions = [null, fn(0), fn(-1), fn(1)];
+    PR_SetStatements([
+      { op: OP_CALL0, a: G_RECORD, b: 0, c: 0 },
+      { op: OP_DONE, a: OFS_RETURN, b: 0, c: 0 },
+    ]);
+    server_context.sv = sv;
+    server_context.svs = server_svs;
+    for (const e of [0, 1, 2]) sv.edicts[e].v.movetype = MOVETYPE_NONE;
+    sv.edicts[2].v.think = 1;
+    sv.edicts[2].v.nextthink = 1.1;
+    const frames = Math.round(seconds / step);
+    for (let i = 0; i < frames; i++) SV_Physics();
+    return { thinks, time: sv.time };
+  } finally {
+    qcvm.pr_builtins = saved.pr_builtins;
+    qcvm.pr_numbuiltins = saved.pr_numbuiltins;
+    qcvm.pr_functions = saved.pr_functions;
+    qcvm.pr_globals_float = saved.pr_globals_float;
+    qcvm.pr_globals_int = saved.pr_globals_int;
+    PR_SetStatements(saved.pr_statements);
+    server_context.sv = saved.progs_sv;
+    server_context.svs = saved.progs_svs;
+    restore();
+  }
+}
+
+Deno.test("a think every 0.1 s keeps its QuakeC times at a 60 Hz tick as at 20 Hz", () => {
+  for (const step of [0.05, 1 / 60]) {
+    const { thinks, time } = thinkTimes(step, 2);
+    assertNear(time, 3, 1e-9, step + ": server time after 2 s");
+    assertEqual(thinks.length, 20, step + ": thinks in 2 s");
+    for (const [i, think] of thinks.entries()) {
+      // QuakeC sees the time it asked for, whatever the tick
+      assertNear(think.time, 1.1 + 0.1 * i, 1e-5, step + ": think " + i);
+      // and the think runs in the tick that reaches it, never a later one
+      assert(
+        think.sv <= think.time + 1e-5 && think.time < think.sv + step + 1e-5,
+        step + ": think " + i + " at " + think.time + " ran at " + think.sv,
+      );
+    }
+  }
+});
+
 // Ironwail's forced underwater state, server half: SV_Physics_Client marks a
 // player whose waterlevel PlayerPostThink raises to 3, and
 // SV_WriteUnderwaterOverride stuffs "//v_water <n>" once per change.

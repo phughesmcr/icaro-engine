@@ -704,7 +704,7 @@ Deno.test("a reconnect gets the slot the server freed for the previous connectio
       newSock = s;
     });
 
-    // The room server ticks at sys_ticrate 0.05 (20 Hz).
+    // The room server ticks at sys_ticrate (60 Hz by default).
     const slots = [];
     const deadline = performance.now() + 2000;
     while (

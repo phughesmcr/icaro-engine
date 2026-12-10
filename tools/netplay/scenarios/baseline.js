@@ -8,8 +8,8 @@
 //     --allow-sys=loadavg tools/netplay/scenarios/baseline.js <results.jsonl>
 //     [--only=<regexp of cell ids>] [--report] [--list]
 //
-// About two hours for all of it. --report prints the tables of what the file
-// holds instead of running anything.
+// About three and a half hours for all of it (--only runs part). --report
+// prints the tables of what the file holds instead of running anything.
 
 import { netplay_run } from "../run.ts";
 import { patchedPak, spawnOnLift } from "./map_patch.js";
@@ -69,7 +69,8 @@ function cell(kind, fields) {
     count + "c",
     "lag" + lag,
     profile,
-    "t" + ticrate,
+    // 1/60 as t0.0167; the older cells keep their ids
+    "t" + Number(ticrate.toFixed(4)),
   ].join("/");
   const client = {
     profile: { lag, ...PROFILES[profile] },
@@ -177,6 +178,37 @@ function matrix() {
         );
       }
     }
+  }
+  // The dedicated server's fixed tick: its old 20 Hz against 60 Hz
+  for (const ticrate of [0.05, 1 / 60]) {
+    for (const lag of [0, 100]) {
+      for (const profile of ["clean", "bad"]) {
+        cells.push(
+          cell("move", {
+            count: 4,
+            lag,
+            profile,
+            ticrate,
+            runs: 8,
+            tag: "tick",
+          }),
+        );
+      }
+    }
+  }
+  // ...and 60 Hz with a rate that chokes about every other snapshot: what
+  // sending every second tick would give
+  for (const lag of [0, 100]) {
+    cells.push(
+      cell("move", {
+        count: 4,
+        lag,
+        ticrate: 1 / 60,
+        rate: 3500,
+        runs: 8,
+        tag: "tick",
+      }),
+    );
   }
   // G10: a client's rate below what its snapshots take, so some are choked
   for (const rate of [2000, 5000, 10000]) {
@@ -412,18 +444,22 @@ async function report(path) {
     c.count,
     c.lag,
     c.profile,
-    c.ticrate === 0.05 ? "20" : "72",
+    String(Math.round(1 / c.ticrate)),
   ];
   const head = ["map", "clients", "lag", "profile", "Hz"];
   const of = (...kinds) => cells.filter((c) => kinds.includes(c.kind));
   const moves = of(
     "move",
     "cvars",
+    "tick",
     "reference-start",
     "reference-middle",
     "reference-end",
   );
-  const kindOf = (c) => c.kind === "move" ? [] : [c.kind];
+  const kindOf = (c) =>
+    c.kind === "move" ?
+      [] :
+      [c.kind + (c.rate === undefined ? "" : " rate " + c.rate)];
 
   table(
     "Prediction error (units)",
@@ -476,7 +512,7 @@ async function report(path) {
       "one behind p95 (clients)",
       "one behind stalled %",
     ],
-    of("move").map((c) => [
+    of("move", "tick").map((c) => [
       ...key(c),
       c.seen,
       c.frames,
