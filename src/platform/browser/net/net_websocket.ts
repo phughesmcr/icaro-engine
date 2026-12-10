@@ -62,9 +62,9 @@ import {
   NetChannel_Sequencer,
 } from "../../net/net_channel.ts";
 
-const Con_Printf = (...args: Parameters<NetPort["conPrintf"]>) =>
+const conPrintf = (...args: Parameters<NetPort["conPrintf"]>) =>
   net_port.conPrintf(...args);
-const Con_DPrintf = (...args: Parameters<NetPort["conDPrintf"]>) =>
+const conDPrintf = (...args: Parameters<NetPort["conDPrintf"]>) =>
   net_port.conDPrintf(...args);
 const SZ_Clear = (buf: SizeBufLike) => net_port.szClear(buf);
 const SZ_Write = (buf: SizeBufLike, data: ArrayLike<number>, len: number) =>
@@ -288,7 +288,7 @@ export function WS_SetTimeouts(
 
 export function WS_Init(level: number): boolean {
   if (typeof WebSocket === "undefined") {
-    Con_Printf("WebSocket not available in this browser\n");
+    conPrintf("WebSocket not available in this browser\n");
     return false;
   }
 
@@ -299,7 +299,7 @@ export function WS_Init(level: number): boolean {
 
   ws_driverlevel = level;
   ws_initialized = true;
-  Con_Printf("WebSocket driver initialized\n");
+  conPrintf("WebSocket driver initialized\n");
 
   return true;
 }
@@ -487,7 +487,7 @@ function _WS_LobbyErrorText(data: Uint8Array): string {
 export async function WS_QueryRooms(serverUrl: string): Promise<unknown[]> {
   if (ws_initialized === false) throw new Error("WebSocket not initialized");
 
-  Con_DPrintf("Querying rooms from " + WS_LobbyURL(serverUrl) + "\n");
+  conDPrintf("Querying rooms from " + WS_LobbyURL(serverUrl) + "\n");
 
   try {
     // Ask for rooms hosted in browsers too when this browser can join them
@@ -516,10 +516,10 @@ export async function WS_QueryRooms(serverUrl: string): Promise<unknown[]> {
       throw new Error("Invalid room list response");
     }
 
-    Con_DPrintf("Got " + rooms.length + " rooms\n");
+    conDPrintf("Got " + rooms.length + " rooms\n");
     return rooms;
   } catch (e) {
-    Con_Printf("WS_QueryRooms error: " + NET_ErrorMessage(e) + "\n");
+    conPrintf("WS_QueryRooms error: " + NET_ErrorMessage(e) + "\n");
     throw e;
   }
 }
@@ -531,7 +531,7 @@ export async function WS_CreateRoom(
 ): Promise<ws_room_t> {
   if (ws_initialized === false) throw new Error("WebSocket not initialized");
 
-  Con_DPrintf("Creating room on " + WS_LobbyURL(serverUrl) + "\n");
+  conDPrintf("Creating room on " + WS_LobbyURL(serverUrl) + "\n");
 
   try {
     const configData = new TextEncoder().encode(JSON.stringify(config));
@@ -568,10 +568,10 @@ export async function WS_CreateRoom(
       throw new Error("Invalid room response from server");
     }
 
-    Con_Printf("Created room: " + room.id + "\n");
+    conPrintf("Created room: " + room.id + "\n");
     return room;
   } catch (e) {
-    Con_Printf("WS_CreateRoom error: " + NET_ErrorMessage(e) + "\n");
+    conPrintf("WS_CreateRoom error: " + NET_ErrorMessage(e) + "\n");
     throw e;
   }
 }
@@ -591,7 +591,7 @@ export async function WS_CreateRoom(
  */
 export async function WS_Connect(host: string | null): Promise<QSocket | null> {
   if (ws_initialized === false) {
-    Con_Printf("WebSocket not initialized\n");
+    conPrintf("WebSocket not initialized\n");
     return null;
   }
 
@@ -613,11 +613,11 @@ export async function WS_Connect(host: string | null): Promise<QSocket | null> {
       url = urlObj.toString();
     }
   } catch {
-    Con_Printf("WebSocket: bad address " + host + "\n");
+    conPrintf("WebSocket: bad address " + host + "\n");
     return NET_FailConnectToMainMenu(NET_QuietConnect());
   }
 
-  Con_Printf(
+  conPrintf(
     "WebSocket connecting to " + url +
       (roomId !== null ? " (room: " + roomId + ")" : "") + "\n",
   );
@@ -648,7 +648,7 @@ async function _WS_ConnectViaLobby(
   let reply: ws_lobby_frame_t;
 
   try {
-    Con_Printf("Sending LOBBY_JOIN for room: " + roomId + "\n");
+    conPrintf("Sending LOBBY_JOIN for room: " + roomId + "\n");
     reply = await _WS_LobbyRequest(
       url,
       LOBBY_JOIN,
@@ -660,7 +660,7 @@ async function _WS_ConnectViaLobby(
       attempt.aborted === true ||
       error instanceof LobbyTimeoutError
     ) {
-      Con_Printf("WebSocket connect timed out\n");
+      conPrintf("WebSocket connect timed out\n");
       return NET_FailConnect(
         "Connection timed out - server may be offline",
         attempt.quiet,
@@ -668,7 +668,7 @@ async function _WS_ConnectViaLobby(
       );
     }
 
-    Con_Printf(
+    conPrintf(
       "WebSocket lobby join failed: " + NET_ErrorMessage(error) + "\n",
     );
     return NET_FailConnectToMainMenu(attempt.quiet);
@@ -676,7 +676,7 @@ async function _WS_ConnectViaLobby(
 
   if (reply.type === LOBBY_ERROR) {
     const errMsg = _WS_LobbyErrorText(reply.data);
-    Con_Printf("Join failed: " + errMsg + "\n");
+    conPrintf("Join failed: " + errMsg + "\n");
     return NET_FailConnect(errMsg, attempt.quiet, true);
   }
 
@@ -685,7 +685,7 @@ async function _WS_ConnectViaLobby(
     try {
       room = JSON.parse(new TextDecoder().decode(reply.data));
     } catch (e) {
-      Con_Printf("Failed to parse room reply: " + NET_ErrorMessage(e) + "\n");
+      conPrintf("Failed to parse room reply: " + NET_ErrorMessage(e) + "\n");
     }
   }
 
@@ -693,7 +693,7 @@ async function _WS_ConnectViaLobby(
     room === null || typeof room !== "object" || typeof room.id !== "string" ||
     room.id.length === 0
   ) {
-    Con_Printf("Lobby reply had no room\n");
+    conPrintf("Lobby reply had no room\n");
     return NET_FailConnect(
       "Server sent an invalid room reply",
       attempt.quiet,
@@ -703,7 +703,7 @@ async function _WS_ConnectViaLobby(
 
   // The lobby's reply carries the room's port, which only WebTransport uses:
   // a WebSocket client reaches the room through the lobby's /room/<id> path.
-  Con_Printf("Joining room " + room.id + " through the lobby\n");
+  conPrintf("Joining room " + room.id + " through the lobby\n");
   return await _WS_ConnectDirect(
     WS_RoomURL(url, room.id),
     host,
@@ -719,7 +719,7 @@ async function _WS_ConnectDirect(
   roomId: string | null,
   attempt: ws_attempt_t,
 ): Promise<QSocket | null> {
-  Con_Printf("WebSocket connecting directly to " + url + "\n");
+  conPrintf("WebSocket connecting directly to " + url + "\n");
 
   let socket: WebSocket | null = null;
 
@@ -727,7 +727,7 @@ async function _WS_ConnectDirect(
     socket = _WS_OpenSocket(url, attempt);
     await attempt.wait(_WS_WaitOpen(socket));
 
-    Con_Printf("WebSocket connection established\n");
+    conPrintf("WebSocket connection established\n");
 
     // Connect handshake: the server assigns a client slot or says why not
     const replyPromise = _WS_NextMessage(socket);
@@ -752,14 +752,14 @@ async function _WS_ConnectDirect(
     }
 
     if (reply.versionMismatch === true) {
-      Con_DPrintf(
+      conDPrintf(
         "Server protocol version " + reply.version + ", client " +
           WT_PROTOCOL_VERSION + "\n",
       );
     }
 
     if (reply.accepted === false) {
-      Con_Printf("Server refused connection: " + reply.reason + "\n");
+      conPrintf("Server refused connection: " + reply.reason + "\n");
       _WS_CloseSocket(socket, attempt);
       socket = null;
       return NET_FailConnect(reply.reason, attempt.quiet, true);
@@ -791,7 +791,7 @@ async function _WS_ConnectDirect(
     socket.onmessage = (event) => _WS_OnMessage(conn, event.data);
     socket.onerror = () => {
       if (conn.closing !== true && conn.connected === true) {
-        Con_Printf("WebSocket connection error\n");
+        conPrintf("WebSocket connection error\n");
         conn.error = new Error("WebSocket error");
       }
     };
@@ -800,7 +800,7 @@ async function _WS_ConnectDirect(
     // Host_Error -> CL_Disconnect -> NET_Close.
     socket.onclose = () => {
       if (conn.closing !== true && conn.connected === true) {
-        Con_Printf("WebSocket connection closed\n");
+        conPrintf("WebSocket connection closed\n");
       }
       conn.connected = false;
       _WS_FinishClose(conn);
@@ -851,7 +851,7 @@ function _WS_OnMessage(conn: WebSocketConnection, raw: unknown): void {
     if (channel === WS_CHANNEL_UNRELIABLE) {
       if (conn.oversizedLogged !== true) {
         conn.oversizedLogged = true;
-        Con_Printf(
+        conPrintf(
           "Dropping oversized message from server (" + bytes.length +
             " bytes)\n",
         );
@@ -873,7 +873,7 @@ function _WS_OnMessage(conn: WebSocketConnection, raw: unknown): void {
 }
 
 function _WS_ProtocolError(conn: WebSocketConnection, reason: string): void {
-  Con_Printf("WebSocket: " + reason + ", disconnecting\n");
+  conPrintf("WebSocket: " + reason + ", disconnecting\n");
   conn.connected = false;
   conn.error = new Error(reason);
   conn.pendingMessages.length = 0;
@@ -899,7 +899,7 @@ export function WS_QGetMessage(sock: QSocket): NetReceived {
       if (next.reliable === false) {
         if (conn.oversizedLogged !== true) {
           conn.oversizedLogged = true;
-          Con_Printf(
+          conPrintf(
             "Dropping oversized message from server (" + next.payload.length +
               " bytes)\n",
           );
@@ -970,7 +970,7 @@ function _WS_CheckSendable(conn: WebSocketConnection): boolean {
   }
 
   if (_WS_BufferedAmount(conn) >= WS_HARD_BUFFERED) {
-    Con_Printf("WebSocket: send buffer stalled, disconnecting\n");
+    conPrintf("WebSocket: send buffer stalled, disconnecting\n");
     conn.connected = false;
     conn.error = new Error("send buffer stalled");
     return false;
@@ -986,7 +986,7 @@ export function WS_QSendMessage(sock: QSocket, data: ws_message_t): NetSent {
   if (_WS_CheckSendable(conn) === false) return -1;
 
   if (data.cursize > NET_MAXMESSAGE) {
-    Con_Printf(
+    conPrintf(
       "WS_QSendMessage: message too large (" + data.cursize + " bytes)\n",
     );
     return -1;
@@ -995,7 +995,7 @@ export function WS_QSendMessage(sock: QSocket, data: ws_message_t): NetSent {
   try {
     _WS_SendPacket(sock, conn, WS_CHANNEL_RELIABLE, data);
   } catch (error) {
-    Con_Printf("WS_QSendMessage error: " + NET_ErrorMessage(error) + "\n");
+    conPrintf("WS_QSendMessage error: " + NET_ErrorMessage(error) + "\n");
     conn.connected = false;
     conn.error = error;
     return -1;
@@ -1014,7 +1014,7 @@ export function WS_SendUnreliableMessage(
 ): NetSent {
   const conn = _WS_Connection(sock);
   if (conn == null || conn.connected !== true) {
-    Con_DPrintf("WS_SendUnreliableMessage: no connection\n");
+    conDPrintf("WS_SendUnreliableMessage: no connection\n");
     return -1;
   }
 

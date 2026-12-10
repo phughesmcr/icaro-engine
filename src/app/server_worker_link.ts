@@ -14,14 +14,14 @@
  * @module
  */
 
-import { Con_Printf } from "../core/common/con_print.ts";
-import { Cbuf_AddText } from "../core/console/cmd.ts";
+import { conPrintf } from "../core/common/con_print.ts";
+import { cbufAddText } from "../core/console/cmd.ts";
 import {
-  Cvar_FindVar,
-  Cvar_Set,
-  Cvar_SetChangeListener,
-  Cvar_SortedList,
-  cvar_t,
+  Cvar,
+  cvarFindVar,
+  cvarSet,
+  cvarSetChangeListener,
+  cvarSortedList,
 } from "../core/console/cvar.ts";
 import { Host_SetWorkerTicker } from "../core/host/host.ts";
 import { localClient } from "../core/host/local_client.ts";
@@ -56,7 +56,7 @@ import {
  * host_serverworker 1 runs the local server (single player) in a Worker
  * from the next page load. Off by default while the Worker is new.
  */
-export const host_serverworker = new cvar_t("host_serverworker", "0", true);
+export const host_serverworker = new Cvar("host_serverworker", "0", true);
 
 /** What else decides whether a page load runs the server in a Worker. */
 export interface ServerWorkerChoice {
@@ -272,12 +272,12 @@ function createServerWorker(
   const serverStopped = (why: string): void => {
     if (stopped === true) return;
     stopped = true;
-    Con_Printf("The server Worker stopped (%s); reload to play\n", why);
+    conPrintf("The server Worker stopped (%s); reload to play\n", why);
     const wasActive = workerServer.active;
     workerServer.active = false;
     workerServer.name = "";
     workerServer.activeClients = 0;
-    if (wasActive === true) Cbuf_AddText("disconnect\n");
+    if (wasActive === true) cbufAddText("disconnect\n");
     const pending = spawnDone;
     spawnDone = null;
     if (pending !== null) pending.done(false);
@@ -287,14 +287,14 @@ function createServerWorker(
     rooms: false,
     command(text) {
       if (stopped === true) {
-        Con_Printf("The server Worker stopped; reload to play\n");
+        conPrintf("The server Worker stopped; reload to play\n");
         return;
       }
       post({ t: "cmd", text });
     },
     spawn(text, mapfile, save, done) {
       if (stopped === true) {
-        Con_Printf("The server Worker stopped; reload to play\n");
+        conPrintf("The server Worker stopped; reload to play\n");
         done(false);
         return;
       }
@@ -324,11 +324,11 @@ function createServerWorker(
   };
 
   const setCvar = (name: string, value: string): void => {
-    const variable = Cvar_FindVar(name);
+    const variable = cvarFindVar(name);
     if (variable === null || variable.string === value) return;
     mirroring = true;
     try {
-      Cvar_Set(name, value);
+      cvarSet(name, value);
     } finally {
       mirroring = false;
     }
@@ -340,7 +340,7 @@ function createServerWorker(
         tickAwaited = false;
         return;
       case "print":
-        Con_Printf("%s", message.text);
+        conPrintf("%s", message.text);
         return;
       case "cvar":
         setCvar(message.name, message.value);
@@ -368,7 +368,7 @@ function createServerWorker(
         if (message.value === null) {
           Storage_RemoveSetting(message.key);
         } else if (Storage_SetSetting(message.key, message.value) === false) {
-          Con_Printf("ERROR: couldn't save (localStorage full?).\n");
+          conPrintf("ERROR: couldn't save (localStorage full?).\n");
         }
         return;
       case "fetch": {
@@ -398,7 +398,7 @@ function createServerWorker(
     }
   };
 
-  const cvarChanged = (variable: cvar_t): void => {
+  const cvarChanged = (variable: Cvar): void => {
     if (mirroring === false && stopped === false) {
       post({ t: "cvar", name: variable.name, value: variable.string });
     }
@@ -417,15 +417,15 @@ function createServerWorker(
     },
     afterHostInit() {
       const list: [string, string][] = [];
-      for (const variable of Cvar_SortedList()) {
+      for (const variable of cvarSortedList()) {
         list.push([variable.name, variable.string]);
       }
       post({ t: "cvars", list });
-      Cvar_SetChangeListener(cvarChanged);
+      cvarSetChangeListener(cvarChanged);
     },
     stop() {
       stopped = true;
-      Cvar_SetChangeListener(null);
+      cvarSetChangeListener(null);
       Host_SetWorkerTicker(null);
       setLocalServerLink(null, null);
       NET_SetLocalDriver(null);

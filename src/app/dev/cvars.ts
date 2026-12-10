@@ -6,8 +6,8 @@
 // Nothing here writes engine state, and nothing the game or the room server
 // loads may import src/app/dev/.
 
-import { Cvar_FindVar, type cvar_t } from "../../core/console/cvar.ts";
-import { cvar_state } from "../../core/console/cvar_state.ts";
+import { type Cvar, cvarFindVar } from "../../core/console/cvar.ts";
+import { cvarState } from "../../core/console/cvar_state.ts";
 import { CLIENT_OK, SERVER_OK, URL_SAFE } from "../../platform/trust.ts";
 
 export interface dev_cvar_t {
@@ -20,12 +20,12 @@ export interface dev_cvar_t {
   /** what "reset" restores: the value it was registered with */
   default?: string | null;
   archive?: boolean;
-  /** cvar_t.server: a change is announced to players */
+  /** Cvar.server: a change is announced to players */
   server?: boolean;
   /** made by set or seta, not by the engine's or a game's code */
   userDefined?: boolean;
   /**
-   * who set the value last (cvar.ts cvar_t.source, step 8.8): "code",
+   * who set the value last (cvar.ts Cvar.source, step 8.8): "code",
    * "stored", "console", "stuffcmd", "url", or the exec'd file's name
    */
   source?: string;
@@ -52,14 +52,14 @@ export function Dev_Matches(pattern: string, name: string): boolean {
   return new RegExp("^" + source + "$").test(name);
 }
 
-function Dev_Cvar(v: cvar_t): dev_cvar_t {
+function Dev_Cvar(v: Cvar): dev_cvar_t {
   // a cvar defined as an object literal may leave the booleans out
   return {
     name: v.name,
     registered: v.userdefined !== true,
     value: v.string,
     number: v.value,
-    default: v.default_string,
+    default: v.defaultString,
     archive: v.archive === true,
     server: v.server === true,
     userDefined: v.userdefined === true,
@@ -68,16 +68,16 @@ function Dev_Cvar(v: cvar_t): dev_cvar_t {
   };
 }
 
-/** The cvar named name, matched with case as Cvar_FindVar matches it */
+/** The cvar named name, matched with case as cvarFindVar matches it */
 export function get(name: string): dev_cvar_t {
-  const v = Cvar_FindVar(name);
+  const v = cvarFindVar(name);
   return v === null ? { name, registered: false } : Dev_Cvar(v);
 }
 
 /** The cvars whose names match pattern (see Dev_Matches), sorted by name */
 export function find(pattern = "*"): dev_cvar_t[] {
   const found: dev_cvar_t[] = [];
-  for (const v of cvar_state.cvar_vars.values()) {
+  for (const v of cvarState.cvarVars.values()) {
     if (Dev_Matches(pattern, v.name)) found.push(Dev_Cvar(v));
   }
   return found.sort((a, b) => (a.name < b.name ? -1 : 1));

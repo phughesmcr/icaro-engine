@@ -16,8 +16,8 @@ import {
   headless_wait_signon,
 } from "../../src/app/headless_host.ts";
 import { contentGame } from "../../src/app/client_games.ts";
-import { Cbuf_AddText } from "../../src/core/console/cmd.ts";
-import { Con_SetAgentHook } from "../../src/core/console/console.ts";
+import { cbufAddText } from "../../src/core/console/cmd.ts";
+import { conSetAgentHook } from "../../src/core/console/console.ts";
 import { PR_GetString } from "../../src/core/progs/progs.ts";
 import { FL_ONGROUND, sv, svs } from "../../src/core/server/server.ts";
 import { Base_Build, Base_Progs } from "../gen/build.js";
@@ -47,7 +47,7 @@ const realLog = console.log;
 const quiet = globalThis.__ICARO_QUIET_LOGS;
 globalThis.__ICARO_QUIET_LOGS = true;
 console.log = (...args) => lines.push(args.join(" "));
-Con_SetAgentHook((txt) => lines.push(txt));
+conSetAgentHook((txt) => lines.push(txt));
 try {
   await headless_init(contentGame, { pak: pakPath });
 } finally {
@@ -103,20 +103,20 @@ Deno.test("base play: map start spawns the player at info_player_start, standing
 Deno.test("base play: the player walks forward and jumps", () => {
   const p = player();
   const x0 = p.v.origin[0];
-  Cbuf_AddText("+forward\n");
+  cbufAddText("+forward\n");
   step(20);
   assert(
     p.v.origin[0] > x0 + 20,
     "walked east from " + x0 + " to " + p.v.origin[0],
   );
   assert((p.v.flags & FL_ONGROUND) !== 0, "still on the ground walking");
-  Cbuf_AddText("-forward\n");
+  cbufAddText("-forward\n");
   step(30);
 
   // a jump leaves the floor with the QuakeC's JUMP_SPEED and wings out, and
   // lands again
   const z0 = p.v.origin[2];
-  Cbuf_AddText("+jump\n");
+  cbufAddText("+jump\n");
   let maxZ = z0;
   let sawAir = false;
   for (let i = 0; i < 15; i++) {
@@ -124,7 +124,7 @@ Deno.test("base play: the player walks forward and jumps", () => {
     maxZ = Math.max(maxZ, p.v.origin[2]);
     if (p.v.frame === FRAME_AIR) sawAir = true;
   }
-  Cbuf_AddText("-jump\n");
+  cbufAddText("-jump\n");
   assert(maxZ > z0 + 20, "jumped from " + z0 + " to " + maxZ);
   assert(sawAir, "the air frame showed in the jump");
   step(60);
@@ -138,13 +138,13 @@ Deno.test("base play: walking into the exit changes the map to next", async () =
   // face the exit and walk: the trigger is east of the start
   const p = player();
   assert(start.exit.mins[0] > p.v.origin[0], "the exit is east of the player");
-  Cbuf_AddText("+forward\n");
+  cbufAddText("+forward\n");
   let frames = 0;
   while (sv.name === "start" && frames < 400) {
     step(1);
     frames++;
   }
-  Cbuf_AddText("-forward\n");
+  cbufAddText("-forward\n");
   assert(frames < 400, "walking east never changed the map");
   await headless_wait_signon();
   assertEqual(sv.name, "next", "map name after the exit");

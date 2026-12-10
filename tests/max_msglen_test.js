@@ -16,12 +16,12 @@ import { cls, SIGNONS } from "../src/core/client/client.ts";
 import { sv, svs } from "../src/core/server/server.ts";
 import { SV_SendServerinfo } from "../src/core/server/sv_main.ts";
 import {
-  Cbuf_AddText,
-  Cmd_ExecuteString,
-  src_command,
+  cbufAddText,
+  cmdExecuteString,
+  srcCommand,
 } from "../src/core/console/cmd.ts";
 import { COM_AddPack } from "../src/core/pak/pak.ts";
-import { Con_SetAgentHook } from "../src/core/console/console.ts";
+import { conSetAgentHook } from "../src/core/console/console.ts";
 import { MAX_MSGLEN, MAX_SOUNDS } from "../src/games/quake/quakedef.ts";
 import { NET_MAXMESSAGE, net_message } from "../src/core/net/net.ts";
 import {
@@ -98,7 +98,7 @@ Deno.test("a serverinfo over 8000 bytes signs a loopback client on", async () =>
   try {
     // As a changelevel does: the client drops its signon (the server's
     // "reconnect"), then gets the new serverinfo
-    Cmd_ExecuteString("reconnect", src_command);
+    cmdExecuteString("reconnect", srcCommand);
     SV_SendServerinfo(client);
     assert(
       client.message.overflowed === false,
@@ -153,9 +153,9 @@ Deno.test("a demo message of 64000 bytes (QuakeSpasm's MAX_MSGLEN) plays", async
   });
 
   const lines = [];
-  Con_SetAgentHook((text) => lines.push(text));
+  conSetAgentHook((text) => lines.push(text));
   try {
-    Cbuf_AddText("playdemo maxmsglen\n");
+    cbufAddText("playdemo maxmsglen\n");
     for (let i = 0; i < 20 && lines.join("").includes(marker) === false; i++) {
       headless_frame();
       await new Promise((resolve) => setTimeout(resolve, 0));
@@ -167,6 +167,6 @@ Deno.test("a demo message of 64000 bytes (QuakeSpasm's MAX_MSGLEN) plays", async
     );
     assert(text.includes(marker), "demo message not parsed: " + text);
   } finally {
-    Con_SetAgentHook(null);
+    conSetAgentHook(null);
   }
 });

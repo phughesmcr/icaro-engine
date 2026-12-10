@@ -20,7 +20,7 @@ import type {
   texture_t,
 } from "./mod_types.ts";
 import { COM_LoadFile } from "../pak/pak.ts";
-import { Cvar_RegisterVariable } from "../console/cvar.ts";
+import { cvarRegisterVariable } from "../console/cvar.ts";
 import { Mod_LoadBrushModel } from "./mod_brush.ts";
 import { external_ents, external_vis } from "./bsp_external.ts";
 import { mod_ignorelmscale } from "./bsp_lightscale.ts";
@@ -65,14 +65,14 @@ export function R_InitTextures(): texture_t {
 /** Initializes the model cache and registers model-related cvars (`Mod_Init`). */
 export function Mod_Init(): void {
   defaultModelCache.init();
-  Cvar_RegisterVariable(gl_texture_anisotropy);
-  Cvar_RegisterVariable(r_lavaalpha);
-  Cvar_RegisterVariable(r_slimealpha);
-  Cvar_RegisterVariable(r_telealpha);
-  Cvar_RegisterVariable(r_enhancedmodels);
-  Cvar_RegisterVariable(external_vis);
-  Cvar_RegisterVariable(external_ents);
-  Cvar_RegisterVariable(mod_ignorelmscale);
+  cvarRegisterVariable(gl_texture_anisotropy);
+  cvarRegisterVariable(r_lavaalpha);
+  cvarRegisterVariable(r_slimealpha);
+  cvarRegisterVariable(r_telealpha);
+  cvarRegisterVariable(r_enhancedmodels);
+  cvarRegisterVariable(external_vis);
+  cvarRegisterVariable(external_ents);
+  cvarRegisterVariable(mod_ignorelmscale);
 }
 
 /** Returns cached alias/sprite payload for `mod`, loading it on demand (`Mod_Extradata`). */

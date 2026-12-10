@@ -10,10 +10,7 @@ import {
   LocalizationStore,
   UTF8_ToQuake,
 } from "../../../src/core/common/loc_store.ts";
-import {
-  Cvar_Set,
-  Cvar_VariableString,
-} from "../../../src/core/console/cvar.ts";
+import { cvarSet, cvarVariableString } from "../../../src/core/console/cvar.ts";
 import { COM_AddPack } from "../../../src/core/pak/pak.ts";
 import { PR_InitBuiltins } from "../../../src/core/server/pr_cmds.ts";
 import { OFS_PARM0 } from "../../../src/core/progs/pr_comp.ts";
@@ -122,14 +119,14 @@ function addPack(filename, files) {
 function useLanguage(lang) {
   mountFixtures();
   loc.LOC_Init();
-  const saved = Cvar_VariableString("language");
-  Cvar_Set("language", lang);
+  const saved = cvarVariableString("language");
+  cvarSet("language", lang);
   printed.length = 0;
   dprinted.length = 0;
   loc.LOC_GetRawString("$"); // loads the new language now
 
   return () => {
-    Cvar_Set("language", saved);
+    cvarSet("language", saved);
     loc.LOC_Shutdown();
   };
 }
@@ -184,7 +181,7 @@ function call(n, ...parms) {
   qcvm.pr_builtins[n]();
 }
 
-// dprint (#25) runs PF_VarString( 0 ) and hands the result to Con_DPrintf
+// dprint (#25) runs PF_VarString( 0 ) and hands the result to conDPrintf
 function dprint(...strings) {
   dprinted.length = 0;
   call(25, ...strings);
@@ -449,7 +446,7 @@ Deno.test('Changing "language" reloads the strings at the next lookup', () => {
       "You receive {0} health\n",
       "first language",
     );
-    Cvar_Set("language", "zzother");
+    cvarSet("language", "zzother");
     assertEqual(
       loc.LOC_GetString("$qc_item_health"),
       "Other {0}",
@@ -460,7 +457,7 @@ Deno.test('Changing "language" reloads the strings at the next lookup', () => {
       "$qc_name",
       "old strings dropped",
     );
-    Cvar_Set("language", "zzempty");
+    cvarSet("language", "zzempty");
     assertEqual(
       loc.LOC_GetString("$qc_item_health"),
       "$qc_item_health",
@@ -498,7 +495,7 @@ Deno.test("LOC_Load adds the mod's loc_<language>_mod.txt to the base strings", 
     );
 
     // a language with no _mod file keeps only its base strings
-    Cvar_Set("language", "zzother");
+    cvarSet("language", "zzother");
     assertEqual(get("$qc_new"), null, "mod strings dropped on change");
     assertEqual(get("$qc_item_health"), "Other {0}", "other language");
     assertEqual(
@@ -509,7 +506,7 @@ Deno.test("LOC_Load adds the mod's loc_<language>_mod.txt to the base strings", 
       "missing _mod file is a developer message only",
     );
 
-    Cvar_Set("language", "zzmod");
+    cvarSet("language", "zzmod");
     assertEqual(get("$qc_shared"), "From mod", "reloaded with the language");
   } finally {
     restore();
@@ -563,7 +560,7 @@ Deno.test("LocalizationStore runs multiple isolated instances with zero global c
 
   // defaultLocalization stays untouched throughout
   const defaultBeforeSize = loc.defaultLocalization.size;
-  const globalLangBefore = Cvar_VariableString("language");
+  const globalLangBefore = cvarVariableString("language");
 
   assertEqual(storeA.getSystemLanguage(), "french", "fr-CA resolves to french");
   assertEqual(
@@ -658,7 +655,7 @@ Deno.test("LocalizationStore runs multiple isolated instances with zero global c
     "defaultLocalization size untouched",
   );
   assertEqual(
-    Cvar_VariableString("language"),
+    cvarVariableString("language"),
     globalLangBefore,
     "global language cvar untouched",
   );

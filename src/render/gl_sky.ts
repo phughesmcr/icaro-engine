@@ -21,14 +21,14 @@
 
 import { SERVER_OK } from "../platform/trust.ts";
 import * as THREE from "three";
-import { Con_Printf, Q_atof } from "../core/common/common.ts";
+import { conPrintf, Q_atof } from "../core/common/common.ts";
 import { parseWorldspawn } from "../core/common/worldspawn.ts";
 import {
   AngleVectors,
   RotatePointAroundVector,
   VectorNormalize,
 } from "../core/common/mathlib.ts";
-import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "../core/console/cmd.ts";
+import { cmdAddCommand, cmdArgc, cmdArgv } from "../core/console/cmd.ts";
 import {} from "../core/console/cvar.ts";
 import { COM_EnsureFile } from "../core/pak/pak.ts";
 import { URLCfg_AssetPathIsSafe } from "../platform/sys.ts";
@@ -92,7 +92,7 @@ export function Sky_LoadSkyBoxFaces(name: string): SkyBoxFaces | null {
         samesize = -1;
       }
     } else {
-      Con_Printf("Couldn't load " + filename + "\n");
+      conPrintf("Couldn't load " + filename + "\n");
     }
   }
 
@@ -101,7 +101,7 @@ export function Sky_LoadSkyBoxFaces(name: string): SkyBoxFaces | null {
   }
 
   if (samesize <= 0) {
-    Con_Printf(
+    conPrintf(
       "Skybox " + name + ": the faces are not all square and the same size\n",
     );
     return null;
@@ -170,7 +170,7 @@ export function Sky_LoadSkyBox(name: string): Promise<void> {
   // path, so one that could leave gfx/env/ turns the box off. A final "/"
   // names a folder of faces
   if (name !== "" && !URLCfg_AssetPathIsSafe(name.replace(/\/$/, ""))) {
-    Con_Printf("Bad skybox name\n");
+    conPrintf("Bad skybox name\n");
     name = "";
   }
 
@@ -250,15 +250,15 @@ export function Sky_NewMap(
 }
 
 export function Sky_SkyCommand_f(): void {
-  switch (Cmd_Argc()) {
+  switch (cmdArgc()) {
     case 1:
-      Con_Printf('"sky" is "' + skybox_name + '"\n');
+      conPrintf('"sky" is "' + skybox_name + '"\n');
       break;
     case 2:
-      Sky_LoadSkyBox(Cmd_Argv(1));
+      Sky_LoadSkyBox(cmdArgv(1));
       break;
     default:
-      Con_Printf("usage: sky <skyname>\n");
+      conPrintf("usage: sky <skyname>\n");
   }
 }
 
@@ -288,7 +288,7 @@ function Sky_SetSkyRoom(args: readonly string[]): void {
 
 /** @see Quakespasm-Spiked Quake/gl_sky.c Sky_SkyRoomCommand_f */
 export function Sky_SkyRoomCommand_f(): void {
-  const argc = Cmd_Argc();
+  const argc = cmdArgc();
   if (argc === 1) {
     const o = skyroom.origin;
     const r = skyroom.orientation;
@@ -296,17 +296,17 @@ export function Sky_SkyRoomCommand_f(): void {
       [o[0], o[1], o[2], o[3], r[3], r[0], r[1], r[2]]
         .map((x) => x.toFixed(6)).join(" ") :
       "";
-    Con_Printf('"skyroom" is "' + text + '"\n');
+    conPrintf('"skyroom" is "' + text + '"\n');
   } else if (argc >= 4 && argc <= 9) {
     const args: string[] = [];
-    for (let i = 1; i < argc; i++) args.push(Cmd_Argv(i));
+    for (let i = 1; i < argc; i++) args.push(cmdArgv(i));
     Sky_SetSkyRoom(args);
   } else if (
-    argc === 2 && (Cmd_Argv(1) === "" || Cmd_Argv(1).toLowerCase() === "off")
+    argc === 2 && (cmdArgv(1) === "" || cmdArgv(1).toLowerCase() === "off")
   ) {
     skyroom.enabled = false;
   } else {
-    Con_Printf(
+    conPrintf(
       "usage: skyroom origin_x origin_y origin_z paralax_scale speed " +
         "axis_x axis_y axis_z\n",
     );
@@ -378,8 +378,8 @@ function Sky_VectorAngles(
 /** The skybox part: r_skyfog is registered by Fog_Init (gl_fog.ts) */
 export function Sky_Init(): void {
   // SERVER_OK: AD targets.qc, Alkaline misc.qc: skybox changes
-  Cmd_AddCommand("sky", Sky_SkyCommand_f, SERVER_OK);
-  Cmd_AddCommand("skyroom", Sky_SkyRoomCommand_f, SERVER_OK);
+  cmdAddCommand("sky", Sky_SkyCommand_f, SERVER_OK);
+  cmdAddCommand("skyroom", Sky_SkyRoomCommand_f, SERVER_OK);
 }
 
 /**

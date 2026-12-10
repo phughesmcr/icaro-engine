@@ -69,7 +69,7 @@ svs.maxclients = opts.bots + 2;
 net.net_message.data = new Uint8Array(net.NET_MAXMESSAGE);
 net.net_message.maxsize = net.NET_MAXMESSAGE;
 const quietLog = console.log;
-console.log = () => {}; // the client driver's Con_Printf
+console.log = () => {}; // the client driver's conPrintf
 if (client.WS_Init(1) === false) throw new Error("WS_Init failed");
 
 // Start the room

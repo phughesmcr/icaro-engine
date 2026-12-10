@@ -18,8 +18,8 @@ const snd_mem = await import("../src/core/sound/snd_mem.ts");
 
 const { K_DOWNARROW, K_UPARROW, K_ENTER, K_ESCAPE } = keys;
 
-cmd.Cbuf_Init();
-cmd.Cmd_Init();
+cmd.cbufInit();
+cmd.cmdInit();
 keys.keyInit();
 menu.M_Init();
 
@@ -40,16 +40,16 @@ TC_BindClient({
 
 // Runs the command buffer and returns what the bound commands did
 let traced = [];
-cmd.Cmd_AddCommand("+trace", () => {
-  traced.push("+trace " + cmd.Cmd_Argv(1));
+cmd.cmdAddCommand("+trace", () => {
+  traced.push("+trace " + cmd.cmdArgv(1));
 });
-cmd.Cmd_AddCommand("-trace", () => {
-  traced.push("-trace " + cmd.Cmd_Argv(1));
+cmd.cmdAddCommand("-trace", () => {
+  traced.push("-trace " + cmd.cmdArgv(1));
 });
 
 function runBuffer() {
   traced = [];
-  cmd.Cbuf_Execute();
+  cmd.cbufExecute();
   return traced.join(",");
 }
 
@@ -147,7 +147,7 @@ stateTest(
   () => {
     const oldBindings = keybindings.slice();
     keys.keyClearStates();
-    cmd.Cmd_ExecuteString("menu_keys");
+    cmd.cmdExecuteString("menu_keys");
     assertEqual(menu_state.m_state, menu.m_keys, "keys menu open");
 
     try {
@@ -160,7 +160,7 @@ stateTest(
       keys.keyEvent(K_UPARROW, true);
       assertEqual(localSounds, 1, "only the grab itself");
       keys.keyEvent(K_UPARROW, false);
-      cmd.Cbuf_Execute();
+      cmd.cbufExecute();
       assertEqual(
         keybindings[K_UPARROW],
         "+attack",

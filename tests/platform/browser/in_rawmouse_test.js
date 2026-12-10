@@ -25,9 +25,9 @@ function makeEvent(props) {
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-cmd.Cbuf_Init();
+cmd.cbufInit();
 
-cmd.Cmd_Init();
+cmd.cmdInit();
 
 // Installs a fake DOM, runs IN_Init, then fn( dom, requests ); requests
 // records the options of each requestPointerLock call. lockResult( options )
@@ -49,7 +49,7 @@ async function withFakeDom(lockResult, fn) {
     return lockResult(options);
   };
 
-  const oldRaw = cvar.Cvar_FindVar("in_rawmouse")?.string ?? null;
+  const oldRaw = cvar.cvarFindVar("in_rawmouse")?.string ?? null;
 
   try {
     await withInputDom(input, async () => {
@@ -63,8 +63,8 @@ async function withFakeDom(lockResult, fn) {
       });
     }, { dom });
   } finally {
-    if (oldRaw !== null) cvar.Cvar_Set("in_rawmouse", oldRaw);
-    cmd.Cbuf_Execute();
+    if (oldRaw !== null) cvar.cvarSet("in_rawmouse", oldRaw);
+    cmd.cbufExecute();
   }
 }
 
@@ -83,7 +83,7 @@ function notSupported() {
 
 Deno.test("in_rawmouse is registered, archived and off by default", async () => {
   await withFakeDom(() => Promise.resolve(), (dom) => {
-    const v = cvar.Cvar_FindVar("in_rawmouse");
+    const v = cvar.cvarFindVar("in_rawmouse");
     assertEqual(v !== null && v.string, "0", "default 0");
     assertEqual(v.archive, true, "archived");
 
@@ -98,7 +98,7 @@ Deno.test("in_rawmouse is registered, archived and off by default", async () => 
 
 Deno.test("in_rawmouse 1 asks for unadjustedMovement", async () => {
   await withFakeDom(() => Promise.resolve(), async (dom) => {
-    cvar.Cvar_Set("in_rawmouse", "1");
+    cvar.cvarSet("in_rawmouse", "1");
     click(dom);
     await flush();
     assertEqual(dom.requests.join(","), RAW, "raw request");
@@ -112,7 +112,7 @@ Deno.test("a rejected unadjustedMovement retries without it and is not a refusal
         Promise.resolve() :
         Promise.reject(notSupported()),
     async (dom) => {
-      cvar.Cvar_Set("in_rawmouse", "1");
+      cvar.cvarSet("in_rawmouse", "1");
 
       // Chrome fires pointerlockerror and rejects the promise
       click(dom);
@@ -148,7 +148,7 @@ Deno.test("a raw request refused for another reason still counts as a refusal", 
     () =>
       Promise.reject(new DOMException("no user activation", "NotAllowedError")),
     async (dom) => {
-      cvar.Cvar_Set("in_rawmouse", "1");
+      cvar.cvarSet("in_rawmouse", "1");
 
       for (let i = 0; i < 2; i++) {
         click(dom);
@@ -171,7 +171,7 @@ Deno.test("one refusal counts once whichever of event and rejection comes first"
     () =>
       Promise.reject(new DOMException("no user activation", "NotAllowedError")),
     async (dom) => {
-      cvar.Cvar_Set("in_rawmouse", "1");
+      cvar.cvarSet("in_rawmouse", "1");
 
       // The rejection settles first, then the event arrives
       click(dom);
@@ -195,7 +195,7 @@ Deno.test("NotSupportedError with a late event does not count the raw request", 
     plain++;
     return Promise.reject(new DOMException("refused", "NotAllowedError"));
   }, async (dom) => {
-    cvar.Cvar_Set("in_rawmouse", "1");
+    cvar.cvarSet("in_rawmouse", "1");
 
     // Raw rejected, retried plain; both events arrive after the rejections
     click(dom);
@@ -226,7 +226,7 @@ Deno.test("a request that throws on the option or returns no promise still locks
     if (options !== undefined) throw new TypeError("no arguments");
     return undefined;
   }, (dom) => {
-    cvar.Cvar_Set("in_rawmouse", "1");
+    cvar.cvarSet("in_rawmouse", "1");
     click(dom);
     click(dom);
     assertEqual(
@@ -237,7 +237,7 @@ Deno.test("a request that throws on the option or returns no promise still locks
   });
 
   await withFakeDom(() => undefined, (dom) => {
-    cvar.Cvar_Set("in_rawmouse", "1");
+    cvar.cvarSet("in_rawmouse", "1");
     click(dom);
     dom.doc.fire("pointerlockerror", {});
     click(dom);
@@ -260,7 +260,7 @@ Deno.test("a raw request settling after IN_Shutdown is ignored", async () => {
       reject = r;
     });
   }, (dom) => {
-    cvar.Cvar_Set("in_rawmouse", "1");
+    cvar.cvarSet("in_rawmouse", "1");
     click(dom);
     assertEqual(dom.requests.join(","), RAW, "raw request pending");
   });
@@ -276,7 +276,7 @@ Deno.test("a click while a raw request is unsettled makes no second request", as
     new Promise((_resolve, r) => {
       reject = r;
     }), async (dom) => {
-    cvar.Cvar_Set("in_rawmouse", "1");
+    cvar.cvarSet("in_rawmouse", "1");
     click(dom);
     click(dom);
     assertEqual(dom.requests.join(","), RAW, "one request while pending");
@@ -309,8 +309,8 @@ function makeEventTarget() {
 
 Deno.test("mouse input reads cl_main's sensitivity cvar", () => {
   // CL_Init registers it in the game
-  if (cvar.Cvar_FindVar("sensitivity") === null) {
-    cvar.Cvar_RegisterVariable(sensitivity);
+  if (cvar.cvarFindVar("sensitivity") === null) {
+    cvar.cvarRegisterVariable(sensitivity);
   }
 
   const oldDocumentDescriptor = Object.getOwnPropertyDescriptor(
@@ -328,7 +328,7 @@ Deno.test("mouse input reads cl_main's sensitivity cvar", () => {
   });
 
   try {
-    cvar.Cvar_Set("sensitivity", "7");
+    cvar.cvarSet("sensitivity", "7");
     input.IN_Init(inputTarget);
     documentTarget.pointerLockElement = inputTarget;
     documentTarget.listeners.get("pointerlockchange")();
@@ -339,7 +339,7 @@ Deno.test("mouse input reads cl_main's sensitivity cvar", () => {
     assertEqual(movement.my, -7, "vertical mouse sensitivity");
   } finally {
     input.IN_Shutdown();
-    cvar.Cvar_Set("sensitivity", oldSensitivity);
+    cvar.cvarSet("sensitivity", oldSensitivity);
     if (oldDocumentDescriptor === undefined) {
       delete globalThis.document;
     } else {

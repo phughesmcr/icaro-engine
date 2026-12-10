@@ -8,8 +8,8 @@
  * @module
  */
 
-import { Cmd_AddCommand } from "../console/cmd.ts";
-import { Con_Printf } from "./con_print.ts";
+import { cmdAddCommand } from "../console/cmd.ts";
+import { conPrintf } from "./con_print.ts";
 
 /**
  * Registers the no-op `flush` command (from `zone.c` `Cache_Init`) and prints
@@ -18,8 +18,8 @@ import { Con_Printf } from "./con_print.ts";
 export function Memory_Init(): void {
   // zone.c registers flush from Cache_Init. Nothing is cached here, so the
   // command does nothing; it stays so a config's flush isn't unknown.
-  Cmd_AddCommand("flush", flushCommand);
-  Con_Printf("Memory initialized (JavaScript GC mode)\n");
+  cmdAddCommand("flush", flushCommand);
+  conPrintf("Memory initialized (JavaScript GC mode)\n");
 }
 
 function flushCommand(): void {

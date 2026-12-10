@@ -19,7 +19,7 @@ import {
   GL_SetParticleUnits,
 } from "./gl_materials.ts";
 import type { ParticleNodeMaterial } from "./gl_materials.ts";
-import { COM_CheckParm, Con_Printf, Q_atoi } from "../core/common/common.ts";
+import { COM_CheckParm, conPrintf, Q_atoi } from "../core/common/common.ts";
 import { COM_StripExtension } from "../core/common/path.ts";
 import { COM_EnsureFile, COM_LoadFileAsString } from "../core/pak/pak.ts";
 import { r_bound } from "../core/draw/r_bind.ts";
@@ -331,7 +331,7 @@ export function R_LoadPointFile(coords: number[]): number {
 
     const p = allocParticle();
     if (p === -1) {
-      Con_Printf("Not enough free particles\n");
+      conPrintf("Not enough free particles\n");
       break;
     }
 
@@ -358,7 +358,7 @@ export function R_ReadPointFile_f(): void {
     r_bound.r_world === null || r_bound.r_world.worldmodel === null ||
     r_bound.r_world.worldmodel === undefined
   ) {
-    Con_Printf("pointfile: no map loaded\n");
+    conPrintf("pointfile: no map loaded\n");
     return;
   }
 
@@ -373,13 +373,13 @@ export function R_ReadPointFile_f(): void {
 
     const text = found === true ? COM_LoadFileAsString(name) : null;
     if (text === null) {
-      Con_Printf("couldn't open " + name + "\n");
+      conPrintf("couldn't open " + name + "\n");
       return;
     }
 
-    Con_Printf("Reading " + name + "...\n");
+    conPrintf("Reading " + name + "...\n");
     const c = R_LoadPointFile(R_ParsePointFile(text));
-    Con_Printf(c + " points read\n");
+    conPrintf(c + " points read\n");
   });
 }
 

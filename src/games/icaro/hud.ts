@@ -20,8 +20,8 @@ import {
   Draw_SetCanvasScale,
 } from "../../core/draw/gl_draw.ts";
 import { scr_viewsize } from "../../core/draw/gl_screen.ts";
-import { Cmd_AddCommand } from "../../core/console/cmd.ts";
-import { Cvar_RegisterVariable } from "../../core/console/cvar.ts";
+import { cmdAddCommand } from "../../core/console/cmd.ts";
+import { cvarRegisterVariable } from "../../core/console/cvar.ts";
 import { MAX_SCOREBOARD, STAT_HEALTH } from "../../core/common/engine_defs.ts";
 import type { ClientPic } from "../../core/game/game_module.ts";
 import { keyState } from "../../core/keys/key_state.ts";
@@ -61,7 +61,7 @@ const players = new Uint8Array(MAX_SCOREBOARD);
 
 /** GameClient.initScreen */
 export function HUD_InitScreen(): void {
-  Cvar_RegisterVariable(scr_sbarscale);
+  cvarRegisterVariable(scr_sbarscale);
 }
 
 // Draw_CachePic prints each time it misses, so a game without the picture is
@@ -83,10 +83,10 @@ export function HUD_Init(): void {
   complete_pic = HUD_LoadPic("gfx/complete.lmp");
   finale_pic = HUD_LoadPic("gfx/finale.lmp");
 
-  Cmd_AddCommand("+showscores", () => {
+  cmdAddCommand("+showscores", () => {
     showscores = true;
   });
-  Cmd_AddCommand("-showscores", () => {
+  cmdAddCommand("-showscores", () => {
     showscores = false;
   });
   INPUT_RegisterPort({ sbarGetFootprint: HUD_Footprint });

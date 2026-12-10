@@ -9,12 +9,9 @@ import {
   SCR_CenterPrint,
   SCR_EndLoadingPlaque,
 } from "../../../core/draw/gl_screen.ts";
-import { Cbuf_AddText } from "../../../core/console/cmd.ts";
-import { Con_Printf } from "../../../core/console/console.ts";
-import {
-  Cvar_SetValue,
-  Cvar_VariableValue,
-} from "../../../core/console/cvar.ts";
+import { cbufAddText } from "../../../core/console/cmd.ts";
+import { conPrintf } from "../../../core/console/console.ts";
+import { cvarSetValue, cvarVariableValue } from "../../../core/console/cvar.ts";
 import { host_timing } from "../../../core/host/host_state.ts";
 import {
   K_DOWNARROW,
@@ -187,7 +184,7 @@ function M_GameOptions_Draw() {
   // Frag limit and time limit. The engine reads these cvars only here;
   // QuakeC reads them with cvar(). Like Game Type, Teamplay and Skill, they
   // set the local cvars: the room request carries only map and maxplayers.
-  const fraglimit = Cvar_VariableValue("fraglimit");
+  const fraglimit = cvarVariableValue("fraglimit");
   M_Print(0, 88, "       Frag Limit");
   if (fraglimit === 0) {
     M_Print(160, 88, "none");
@@ -195,7 +192,7 @@ function M_GameOptions_Draw() {
     M_Print(160, 88, Math.trunc(fraglimit) + " frags");
   }
 
-  const timelimit = Cvar_VariableValue("timelimit");
+  const timelimit = cvarVariableValue("timelimit");
   M_Print(0, 96, "       Time Limit");
   if (timelimit === 0) {
     M_Print(160, 96, "none");
@@ -258,48 +255,48 @@ function M_NetStart_Change(dir: number) {
       break;
 
     case 2: // Game type (coop/deathmatch)
-      Cvar_SetValue("coop", coop.value !== 0 ? 0 : 1);
+      cvarSetValue("coop", coop.value !== 0 ? 0 : 1);
       break;
 
     case 3: { // Teamplay
       const count = menu_game.rooms.teamplayNames().length - 1;
 
-      Cvar_SetValue("teamplay", teamplay.value + dir);
+      cvarSetValue("teamplay", teamplay.value + dir);
       if (teamplay.value > count) {
-        Cvar_SetValue("teamplay", 0);
+        cvarSetValue("teamplay", 0);
       } else if (teamplay.value < 0) {
-        Cvar_SetValue("teamplay", count);
+        cvarSetValue("teamplay", count);
       }
       break;
     }
 
     case 4: // Skill
-      Cvar_SetValue("skill", skill.value + dir);
+      cvarSetValue("skill", skill.value + dir);
       if (skill.value > 3) {
-        Cvar_SetValue("skill", 0);
+        cvarSetValue("skill", 0);
       }
       if (skill.value < 0) {
-        Cvar_SetValue("skill", 3);
+        cvarSetValue("skill", 3);
       }
       break;
 
     case 5: // Frag limit
-      Cvar_SetValue("fraglimit", Cvar_VariableValue("fraglimit") + dir * 10);
-      if (Cvar_VariableValue("fraglimit") > 100) {
-        Cvar_SetValue("fraglimit", 0);
+      cvarSetValue("fraglimit", cvarVariableValue("fraglimit") + dir * 10);
+      if (cvarVariableValue("fraglimit") > 100) {
+        cvarSetValue("fraglimit", 0);
       }
-      if (Cvar_VariableValue("fraglimit") < 0) {
-        Cvar_SetValue("fraglimit", 100);
+      if (cvarVariableValue("fraglimit") < 0) {
+        cvarSetValue("fraglimit", 100);
       }
       break;
 
     case 6: // Time limit
-      Cvar_SetValue("timelimit", Cvar_VariableValue("timelimit") + dir * 5);
-      if (Cvar_VariableValue("timelimit") > 60) {
-        Cvar_SetValue("timelimit", 0);
+      cvarSetValue("timelimit", cvarVariableValue("timelimit") + dir * 5);
+      if (cvarVariableValue("timelimit") > 60) {
+        cvarSetValue("timelimit", 0);
       }
-      if (Cvar_VariableValue("timelimit") < 0) {
-        Cvar_SetValue("timelimit", 60);
+      if (cvarVariableValue("timelimit") < 0) {
+        cvarSetValue("timelimit", 60);
       }
       break;
 
@@ -360,8 +357,8 @@ function M_GameOptionValues() {
     coop: coop.value !== 0 ? 1 : 0,
     teamplay: Math.trunc(teamplay.value),
     skill: Math.trunc(skill.value),
-    fraglimit: Math.trunc(Cvar_VariableValue("fraglimit")),
-    timelimit: Math.trunc(Cvar_VariableValue("timelimit")),
+    fraglimit: Math.trunc(cvarVariableValue("fraglimit")),
+    timelimit: Math.trunc(cvarVariableValue("timelimit")),
   };
 }
 
@@ -390,17 +387,17 @@ function M_HostInBrowser(mapName: string) {
   const spawnCount = localServer().spawnCount;
 
   if (localServer().active) {
-    Cbuf_AddText("disconnect\n");
+    cbufAddText("disconnect\n");
   }
 
-  Cbuf_AddText("maxplayers " + maxplayers + "\n");
-  Cbuf_AddText("listen 1\n");
-  Cbuf_AddText("noexit " + rules.noexit + "\n");
-  Cbuf_AddText("samelevel " + rules.samelevel + "\n");
+  cbufAddText("maxplayers " + maxplayers + "\n");
+  cbufAddText("listen 1\n");
+  cbufAddText("noexit " + rules.noexit + "\n");
+  cbufAddText("samelevel " + rules.samelevel + "\n");
 
   SCR_BeginLoadingPlaque();
 
-  Cbuf_AddText("map " + mapName + "\n");
+  cbufAddText("map " + mapName + "\n");
 
   setKeyDest(key_game);
   menu_state.m_state = m_none;
@@ -417,7 +414,7 @@ function M_HostInBrowser(mapName: string) {
     true,
   ).then((reply) => {
     const room = reply as net_room_t & { id: string; public?: boolean };
-    Con_Printf(
+    conPrintf(
       "Room code: %s (%s)\n",
       room.id,
       room.public === true ? "listed" : "private",
@@ -428,7 +425,7 @@ function M_HostInBrowser(mapName: string) {
   }).catch((e: HostRoomError) => {
     // A newer Start Game, or the game ending first, isn't a failure
     if (e instanceof Error && e.cancelled === true) return;
-    Con_Printf(
+    conPrintf(
       "Hosting failed: %s\n",
       e instanceof Error ? e.message : String(e),
     );
@@ -467,7 +464,7 @@ function M_CreateRoomStale(token: number) {
 }
 
 function M_CreateRoomFailed(reason: string) {
-  Con_Printf("Failed to create room: " + reason + "\n");
+  conPrintf("Failed to create room: " + reason + "\n");
   m_createroom_pending = false;
   menu_state.m_return_reason = reason;
   // No map is coming to take the plaque down, and it hides the menu
@@ -574,7 +571,7 @@ function M_GameOptions_Key(key: number) {
             const room = reply as net_room_t | null | undefined;
             if (M_CreateRoomCurrent(token) === false) {
               // The player left Start Game; don't pull them into the room.
-              Con_Printf("Ignoring room created after Start Game was left\n");
+              conPrintf("Ignoring room created after Start Game was left\n");
               M_CreateRoomStale(token);
               return;
             }
@@ -607,7 +604,7 @@ function M_GameOptions_Key(key: number) {
               roomInfo += " on port " + room.port;
             }
 
-            Con_Printf("Room created: " + roomInfo + "\n");
+            conPrintf("Room created: " + roomInfo + "\n");
             // Update browser URL so user can share it
             history.replaceState(null, "", Sys_PageURL(room.id));
 
@@ -617,11 +614,11 @@ function M_GameOptions_Key(key: number) {
 
             // Connect to the remote server as a client (not local game)
             // The remote server is the authoritative game server
-            Cbuf_AddText('connect "' + connectUrl + '"\n');
+            cbufAddText('connect "' + connectUrl + '"\n');
           }).catch((e) => {
             const reason = e instanceof Error ? e.message : String(e);
             if (M_CreateRoomCurrent(token) === false) {
-              Con_Printf("Failed to create room: " + reason + "\n");
+              conPrintf("Failed to create room: " + reason + "\n");
               M_CreateRoomStale(token);
               return;
             }
@@ -634,15 +631,15 @@ function M_GameOptions_Key(key: number) {
 
         // Fallback: no lobby functions - start local game
         if (localServer().active) {
-          Cbuf_AddText("disconnect\n");
+          cbufAddText("disconnect\n");
         }
 
-        Cbuf_AddText("listen 0\n");
-        Cbuf_AddText("maxplayers " + maxplayers + "\n");
+        cbufAddText("listen 0\n");
+        cbufAddText("maxplayers " + maxplayers + "\n");
 
         SCR_BeginLoadingPlaque();
 
-        Cbuf_AddText("map " + mapName + "\n");
+        cbufAddText("map " + mapName + "\n");
         return;
       }
 

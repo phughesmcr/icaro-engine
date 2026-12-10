@@ -5,7 +5,7 @@
 // The CSQC drawing functions follow Ironwail (3fa96fe) Quake/gl_draw.c and the
 // drawing builtins of Quake/pr_cmds.c
 
-import { Con_Printf } from "../console/console.ts";
+import { conPrintf } from "../console/console.ts";
 import { TYP_QPIC, W_FindLumpinfo, W_GetLumpName } from "./wad.ts";
 import {
   d_8to24table as vid_d_8to24table,
@@ -22,7 +22,7 @@ import {
   DrawTint_Pack,
   DrawTint_Style,
 } from "./draw_tint.ts";
-import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "../console/cmd.ts";
+import { cmdAddCommand, cmdArgc, cmdArgv } from "../console/cmd.ts";
 import { GLQUAKE_VERSION, VERSION } from "../common/engine_defs.ts";
 import {
   GL_LINEAR,
@@ -33,7 +33,7 @@ import {
   GL_NEAREST_MIPMAP_NEAREST,
   gl_texfilter,
 } from "./gl_texfilter.ts";
-import { con_state } from "../console/con_state.ts";
+import { conState } from "../console/con_state.ts";
 import { game_client_state } from "../game/game_client.ts";
 import { Image_FindExternal, Image_LoadExternal } from "./image.ts";
 import { Image_LoadTGA, type image_t } from "./image.ts";
@@ -224,10 +224,10 @@ export function Draw_GetVirtualHeight(): number {
  * Higher values = smaller UI (480 = modern size)
  */
 function SCR_ConHeight_f() {
-  if (Cmd_Argc() === 1) {
+  if (cmdArgc() === 1) {
     // No argument - print current value
     _calculateUIScale();
-    Con_Printf(
+    conPrintf(
       "scr_conheight is %d (virtual: %dx%d, scale: %dx)\n",
       scr_conheight,
       _virtualWidth,
@@ -237,15 +237,15 @@ function SCR_ConHeight_f() {
     return;
   }
 
-  const val = parseInt(Cmd_Argv(1), 10);
+  const val = parseInt(cmdArgv(1), 10);
   if (isNaN(val) || val < 200) {
-    Con_Printf("scr_conheight must be at least 200\n");
+    conPrintf("scr_conheight must be at least 200\n");
     return;
   }
 
   SCR_SetConHeight(val);
   _calculateUIScale();
-  Con_Printf(
+  conPrintf(
     "UI scale: %dx (virtual: %dx%d)\n",
     _uiScale,
     _virtualWidth,
@@ -258,7 +258,7 @@ function SCR_UIScaleUp_f() {
   // Decrease conheight by ~40 (makes UI bigger)
   SCR_SetConHeight(scr_conheight - 40);
   _calculateUIScale();
-  Con_Printf(
+  conPrintf(
     "UI scale: %dx (virtual: %dx%d)\n",
     _uiScale,
     _virtualWidth,
@@ -271,7 +271,7 @@ function SCR_UIScaleDown_f() {
   // Increase conheight by ~40 (makes UI smaller)
   SCR_SetConHeight(scr_conheight + 40);
   _calculateUIScale();
-  Con_Printf(
+  conPrintf(
     "UI scale: %dx (virtual: %dx%d)\n",
     _uiScale,
     _virtualWidth,
@@ -308,19 +308,19 @@ const modes = [
 export function Draw_TextureMode_f(): void {
   let i;
 
-  if (Cmd_Argc() === 1) {
+  if (cmdArgc() === 1) {
     for (i = 0; i < 6; i++) {
       if (gl_texfilter.gl_filter_min === modes[i].minimize) {
-        Con_Printf("%s\n", modes[i].name);
+        conPrintf("%s\n", modes[i].name);
         return;
       }
     }
 
-    Con_Printf("current filter is unknown???\n");
+    conPrintf("current filter is unknown???\n");
     return;
   }
 
-  const arg = Cmd_Argv(1).toLowerCase(); // Q_strcasecmp
+  const arg = cmdArgv(1).toLowerCase(); // Q_strcasecmp
   for (i = 0; i < 6; i++) {
     if (modes[i].name.toLowerCase() === arg) {
       break;
@@ -328,7 +328,7 @@ export function Draw_TextureMode_f(): void {
   }
 
   if (i === 6) {
-    Con_Printf("bad filter name\n");
+    conPrintf("bad filter name\n");
     return;
   }
 
@@ -346,10 +346,10 @@ export function Draw_TextureMode_f(): void {
  * Called from Draw_Init.
  */
 function Draw_InitCommands() {
-  Cmd_AddCommand("gl_texturemode", Draw_TextureMode_f);
-  Cmd_AddCommand("scr_conheight", SCR_ConHeight_f);
-  Cmd_AddCommand("uiscale+", SCR_UIScaleUp_f);
-  Cmd_AddCommand("uiscale-", SCR_UIScaleDown_f);
+  cmdAddCommand("gl_texturemode", Draw_TextureMode_f);
+  cmdAddCommand("scr_conheight", SCR_ConHeight_f);
+  cmdAddCommand("uiscale+", SCR_UIScaleUp_f);
+  cmdAddCommand("uiscale-", SCR_UIScaleDown_f);
 }
 
 // EXTERNAL REFERENCES
@@ -511,7 +511,7 @@ function _loadConback() {
 
   const result = COM_FindFile("gfx/conback.lmp");
   if (result === null) {
-    Con_Printf("Couldn't load gfx/conback.lmp\n");
+    conPrintf("Couldn't load gfx/conback.lmp\n");
     return;
   }
 
@@ -584,7 +584,7 @@ export function Draw_Init(canvas?: HTMLCanvasElement): void {
   draw_disc = Draw_PicFromWad("disc");
   draw_backtile = Draw_PicFromWad("backtile");
 
-  Con_Printf(
+  conPrintf(
     "GL_Draw initialized (canvas 2D overlay, scale=" + _uiScale + "x)\n",
   );
 }
@@ -839,7 +839,7 @@ export function Draw_ConsoleBackground(lines: number): void {
     alpha = lines > y ? 1 : Math.min(1, (1.2 * lines) / y);
   } else {
     // Ironwail Draw_ConsoleBackground
-    alpha = con_state.con_forcedup ? 1 : Math.min(1, scr_conalpha.value);
+    alpha = conState.conForcedUp ? 1 : Math.min(1, scr_conalpha.value);
     if (!(alpha > 0)) return;
   }
 
@@ -1310,7 +1310,7 @@ function _loadExternalPic(
       if (found) {
         _qcpics.delete(name); // the next lookup loads it
       } else {
-        Con_Printf("Draw_CachePicQC: no pic %s\n", name);
+        conPrintf("Draw_CachePicQC: no pic %s\n", name);
       }
     });
     return undefined;
@@ -1383,7 +1383,7 @@ function _loadQCPic(
     return Draw_CachePic(name);
   }
 
-  Con_Printf("Draw_CachePicQC: no pic %s\n", name);
+  conPrintf("Draw_CachePicQC: no pic %s\n", name);
   return null;
 }
 
@@ -1501,7 +1501,7 @@ export function Draw_CachePicFromPNG(
     };
 
     img.onerror = function () {
-      Con_Printf("Draw_CachePicFromPNG: failed to load " + url + "\n");
+      conPrintf("Draw_CachePicFromPNG: failed to load " + url + "\n");
       reject(new Error("Failed to load " + url));
     };
 
@@ -1519,7 +1519,7 @@ export function Draw_CachePic(path: string): qpic_t | null {
 
   const result = COM_FindFile(path);
   if (result === null) {
-    Con_Printf("Draw_CachePic: failed to load " + path + "\n");
+    conPrintf("Draw_CachePic: failed to load " + path + "\n");
     return null;
   }
 
@@ -1574,7 +1574,7 @@ export function Draw_PicFromWad(name: string): qpic_t | null {
   try {
     lump = W_GetLumpName(name);
   } catch {
-    Con_Printf("Draw_PicFromWad: " + name + " not found\n");
+    conPrintf("Draw_PicFromWad: " + name + " not found\n");
     return null;
   }
 

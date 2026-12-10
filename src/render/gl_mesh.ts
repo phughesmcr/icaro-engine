@@ -21,7 +21,7 @@ import type {
   mtriangle_t,
   stvert_t,
 } from "../core/model/mod_types.ts";
-import { Con_DPrintf, Con_Printf } from "../core/common/common.ts";
+import { conDPrintf, conPrintf } from "../core/common/common.ts";
 import { ENTSCALE_DECODE } from "../core/common/engine_defs.ts";
 import {
   R_GetPlayerSkinTexture,
@@ -323,7 +323,7 @@ export function BuildTris(): void {
   commands[numcommands++] = 0; // end of list marker
   edges.clear();
 
-  Con_DPrintf(
+  conDPrintf(
     "%d tri %d vert %d cmd\n",
     pheader.numtris,
     numorder,
@@ -351,7 +351,7 @@ export function GL_MakeAliasModelDisplayLists(
   poseverts = hdr.poseverts as Uint8Array[];
 
   // Build command lists from scratch
-  Con_Printf("meshing %s...\n", m.name);
+  conPrintf("meshing %s...\n", m.name);
   BuildTris();
 
   // save the data out
@@ -638,7 +638,7 @@ export function R_SetupAliasFrame(
   const time = cl != null ? cl.time : 0;
 
   if (frame >= paliashdr.numframes || frame < 0) {
-    Con_DPrintf(
+    conDPrintf(
       "R_AliasSetupFrame: no such frame " + frame + " for '" +
         (e.model != null ? e.model.name : "") + "'\n",
     );

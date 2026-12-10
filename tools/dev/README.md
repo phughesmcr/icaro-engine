@@ -214,7 +214,7 @@ instances. Log kinds are `console`, `warn` and `error` (`console.error`,
 `trace`, a failed `assert` and uncaught errors). The browser adds `gpu` (WebGPU
 validation errors and warnings) and `http` (failed requests, which include
 probes that find nothing, such as the pak after the last one). It logs the
-engine console from the moment `open` has the game up, so lines `Con_Printf`
+engine console from the moment `open` has the game up, so lines `conPrintf`
 printed during startup are missing.
 
 `map` puts the console up at once: the `disconnect` before it leaves the console

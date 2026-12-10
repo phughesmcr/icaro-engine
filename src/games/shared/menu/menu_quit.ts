@@ -3,7 +3,7 @@
 
 import { cls } from "../../../core/client/client.ts";
 import { SCR_DrawYesNo, SCR_YesNoHit } from "../../../core/draw/gl_screen.ts";
-import { Cbuf_AddText } from "../../../core/console/cmd.ts";
+import { cbufAddText } from "../../../core/console/cmd.ts";
 import { host_timing } from "../../../core/host/host_state.ts";
 import {
   K_DOWNARROW,
@@ -85,12 +85,12 @@ function M_Quit_Draw() {
 function M_Quit_Yes() {
   if (m_quit_launcher) {
     // the page loads again, which ends the game
-    Cbuf_AddText(LAUNCHER_COMMAND + "\n");
+    cbufAddText(LAUNCHER_COMMAND + "\n");
     menu_game.M_Menu_Main_f();
     return;
   }
   if (localServer().active || (cls.state === 2 && cls.demoplayback === false)) { // ca_connected
-    Cbuf_AddText("disconnect\n");
+    cbufAddText("disconnect\n");
   }
   menu_game.M_Menu_Main_f();
 }

@@ -23,7 +23,7 @@
  * @module
  */
 
-import { Cvar_RegisterVariable, cvar_t } from "../console/cvar.ts";
+import { Cvar, cvarRegisterVariable } from "../console/cvar.ts";
 import { host_timing } from "../host/host_state.ts";
 import type { Vec3Read } from "../common/mathlib.ts";
 
@@ -43,7 +43,7 @@ const LERP_RESET = 0.25;
 const LERP_MAX_INTERVAL = 0.25;
 
 /** Snapshot intervals the render time is behind the server's clock */
-export const cl_interp_ratio = new cvar_t("cl_interp_ratio", "1.5");
+export const cl_interp_ratio = new Cvar("cl_interp_ratio", "1.5");
 
 /** Not drawn at this snapshot */
 export const LERP_ABSENT = 0;
@@ -283,5 +283,5 @@ export function CL_LerpPlayer(
 }
 
 export function CL_LerpInit(): void {
-  Cvar_RegisterVariable(cl_interp_ratio);
+  cvarRegisterVariable(cl_interp_ratio);
 }

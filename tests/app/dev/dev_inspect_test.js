@@ -8,24 +8,24 @@ import * as commands from "../../../src/app/dev/commands.ts";
 import * as cvars from "../../../src/app/dev/cvars.ts";
 import * as files from "../../../src/app/dev/files.ts";
 import {
-  Cbuf_AddServerText,
-  Cbuf_AddText,
-  Cbuf_Execute,
-  Cbuf_Init,
-  Cbuf_IsEmpty,
-  Cmd_AddCommand,
-  Cmd_ExecuteString,
-  Cmd_Init,
-  src_command,
+  cbufAddServerText,
+  cbufAddText,
+  cbufExecute,
+  cbufInit,
+  cbufIsEmpty,
+  cmdAddCommand,
+  cmdExecuteString,
+  cmdInit,
+  srcCommand,
 } from "../../../src/core/console/cmd.ts";
 import {
-  Cvar_Create,
-  Cvar_RegisterVariable,
-  Cvar_RestoreServerChanges,
-  Cvar_Set,
-  Cvar_SetTransient,
+  cvarCreate,
+  cvarRegisterVariable,
+  cvarRestoreServerChanges,
+  cvarSet,
+  cvarSetTransient,
 } from "../../../src/core/console/cvar.ts";
-import { Cvar_StorageKey } from "../../../src/core/console/cvar_registry.ts";
+import { cvarStorageKey } from "../../../src/core/console/cvar_registry.ts";
 import {
   COM_AddGameDirectory,
   COM_AddPack,
@@ -55,15 +55,15 @@ async function sha256(bytes) {
 }
 
 Deno.test("dev cvars: default and trust flags match the registration", () => {
-  Cvar_RegisterVariable({
+  cvarRegisterVariable({
     name: "devtest_a",
     string: "1",
     archive: false,
     flags: SERVER_OK | URL_SAFE,
   });
-  Cvar_RegisterVariable({ name: "devtest_b", string: "x" });
-  Cvar_Set("devtest_a", "2");
-  assert(Cvar_Create("devtest_set", "5") !== null, "not created");
+  cvarRegisterVariable({ name: "devtest_b", string: "x" });
+  cvarSet("devtest_a", "2");
+  assert(cvarCreate("devtest_set", "5") !== null, "not created");
 
   assertJson(resultJson(cvars.get("devtest_a")), {
     name: "devtest_a",
@@ -102,27 +102,27 @@ const source = (name) => cvars.get(name).source;
 
 /** Runs the command buffer dry */
 function drain() {
-  while (!Cbuf_IsEmpty()) Cbuf_Execute();
+  while (!cbufIsEmpty()) cbufExecute();
 }
 
 Deno.test("dev cvars: source is code, a saved setting or a URL", () => {
-  const key = Cvar_StorageKey(null, "devsrc_saved");
+  const key = cvarStorageKey(null, "devsrc_saved");
   try {
     localStorage.setItem(key, "7");
-    Cvar_RegisterVariable({
+    cvarRegisterVariable({
       name: "devsrc_saved",
       string: "1",
       archive: true,
     });
-    Cvar_RegisterVariable({ name: "devsrc_url", string: "1", flags: URL_SAFE });
+    cvarRegisterVariable({ name: "devsrc_url", string: "1", flags: URL_SAFE });
     assertJson(source("devsrc_saved"), "stored", "saved setting");
     assertJson(source("devsrc_url"), "code", "registered");
 
-    Cvar_SetTransient("devsrc_url", "2");
+    cvarSetTransient("devsrc_url", "2");
     assertJson(source("devsrc_url"), "url", "URL");
 
     // the engine's, the game's, QuakeC's cvar_set, the menu's
-    Cvar_Set("devsrc_url", "3");
+    cvarSet("devsrc_url", "3");
     assertJson(source("devsrc_url"), "code", "a call");
   } finally {
     localStorage.removeItem(key);
@@ -130,10 +130,10 @@ Deno.test("dev cvars: source is code, a saved setting or a URL", () => {
 });
 
 Deno.test("dev cvars: source is the console for every cvar command", () => {
-  Cbuf_Init();
-  Cmd_Init();
-  Cvar_RegisterVariable({ name: "devsrc_cmd", string: "0" });
-  Cvar_RegisterVariable({ name: "devsrc_arch", string: "0", archive: true });
+  cbufInit();
+  cmdInit();
+  cvarRegisterVariable({ name: "devsrc_cmd", string: "0" });
+  cvarRegisterVariable({ name: "devsrc_arch", string: "0", archive: true });
   try {
     for (
       const command of [
@@ -150,33 +150,33 @@ Deno.test("dev cvars: source is the console for every cvar command", () => {
         "alias devsrc_a devsrc_cmd 4; devsrc_a",
       ]
     ) {
-      Cvar_Set("devsrc_cmd", "0");
-      Cbuf_AddText(command + "\n");
+      cvarSet("devsrc_cmd", "0");
+      cbufAddText(command + "\n");
       drain();
       assertJson(source("devsrc_cmd"), "console", command);
     }
 
-    Cvar_Set("devsrc_arch", "1");
-    Cbuf_AddText("resetcfg\n");
+    cvarSet("devsrc_arch", "1");
+    cbufAddText("resetcfg\n");
     drain();
     assertJson(source("devsrc_arch"), "console", "resetcfg");
 
     // a set by code while another command runs, as a map's QuakeC does
-    Cmd_AddCommand("devsrc_code", () => Cvar_Set("devsrc_cmd", "5"));
-    Cbuf_AddText("devsrc_code\n");
+    cmdAddCommand("devsrc_code", () => cvarSet("devsrc_cmd", "5"));
+    cbufAddText("devsrc_code\n");
     drain();
     assertJson(source("devsrc_cmd"), "code", "code under a command");
   } finally {
     // resetall and resetcfg save the archived cvars they reset
-    localStorage.removeItem(Cvar_StorageKey(null, "devsrc_arch"));
+    localStorage.removeItem(cvarStorageKey(null, "devsrc_arch"));
   }
 });
 
 Deno.test("dev cvars: source is the file exec read the command from", () => {
-  Cbuf_Init();
-  Cmd_Init();
+  cbufInit();
+  cmdInit();
   for (const name of ["a", "b", "c", "d", "e"]) {
-    Cvar_RegisterVariable({ name: "devsrc_file_" + name, string: "0" });
+    cvarRegisterVariable({ name: "devsrc_file_" + name, string: "0" });
   }
   const add = (name, text) =>
     COM_AddVirtualFile(name, new TextEncoder().encode(text));
@@ -189,8 +189,8 @@ Deno.test("dev cvars: source is the file exec read the command from", () => {
   );
   add("devsrc_inner.cfg", "devsrc_file_d 1");
 
-  Cbuf_AddText("exec DevSrc_Outer.cfg\ndevsrc_file_after 1\n");
-  Cvar_RegisterVariable({ name: "devsrc_file_after", string: "0" });
+  cbufAddText("exec DevSrc_Outer.cfg\ndevsrc_file_after 1\n");
+  cvarRegisterVariable({ name: "devsrc_file_after", string: "0" });
   drain();
 
   assertJson(
@@ -208,9 +208,9 @@ Deno.test("dev cvars: source is the file exec read the command from", () => {
 });
 
 Deno.test("dev cvars: source is console for the command line's +cvar", () => {
-  Cbuf_Init();
-  Cmd_Init();
-  Cvar_RegisterVariable({ name: "devsrc_argv", string: "0" });
+  cbufInit();
+  cmdInit();
+  cvarRegisterVariable({ name: "devsrc_argv", string: "0" });
   COM_AddVirtualFile(
     "devsrc_rc.cfg",
     new TextEncoder().encode("stuffcmds\n"),
@@ -219,7 +219,7 @@ Deno.test("dev cvars: source is console for the command line's +cvar", () => {
   try {
     com_args_state.com_argv = ["quake", "+devsrc_argv", "1"];
     com_args_state.com_argc = 3;
-    Cbuf_AddText("exec devsrc_rc.cfg\n");
+    cbufAddText("exec devsrc_rc.cfg\n");
     drain();
     assertJson(cvars.get("devsrc_argv").value, "1", "set");
     assertJson(source("devsrc_argv"), "console", "not the file's");
@@ -230,37 +230,37 @@ Deno.test("dev cvars: source is console for the command line's +cvar", () => {
 });
 
 Deno.test("dev cvars: a server's source lasts until its value does", () => {
-  Cbuf_Init();
-  Cmd_Init();
-  Cvar_RegisterVariable({
+  cbufInit();
+  cmdInit();
+  cvarRegisterVariable({
     name: "devsrc_server",
     string: "0",
     flags: SERVER_OK,
   });
   try {
-    Cbuf_AddText("devsrc_server 1\n");
+    cbufAddText("devsrc_server 1\n");
     drain();
     // two commands on one line are both the server's
-    Cbuf_AddServerText("devsrc_server 2; devsrc_server 3\n");
+    cbufAddServerText("devsrc_server 2; devsrc_server 3\n");
     drain();
     assertJson(cvars.get("devsrc_server").value, "3", "set");
     assertJson(source("devsrc_server"), "stuffcmd", "server");
-    Cbuf_AddServerText("toggle devsrc_server\n");
+    cbufAddServerText("toggle devsrc_server\n");
     drain();
     assertJson(source("devsrc_server"), "stuffcmd", "server's command");
   } finally {
-    Cvar_RestoreServerChanges();
+    cvarRestoreServerChanges();
   }
   assertJson(cvars.get("devsrc_server").value, "1", "restored");
   assertJson(source("devsrc_server"), "console", "restored source");
 });
 
 Deno.test("dev commands: commands and aliases with their trust flags", () => {
-  Cbuf_Init();
-  Cmd_Init();
-  Cmd_AddCommand("devtest_cmd", () => {}, SERVER_OK | CLIENT_OK);
-  Cmd_AddCommand("devtest_plain", () => {});
-  Cmd_ExecuteString("alias devtest_alias echo hi", src_command);
+  cbufInit();
+  cmdInit();
+  cmdAddCommand("devtest_cmd", () => {}, SERVER_OK | CLIENT_OK);
+  cmdAddCommand("devtest_plain", () => {});
+  cmdExecuteString("alias devtest_alias echo hi", srcCommand);
 
   assertJson(resultJson(commands.get("DevTest_Cmd")), {
     name: "DevTest_Cmd",

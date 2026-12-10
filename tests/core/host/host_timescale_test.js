@@ -19,9 +19,9 @@ const host = await import("../../../src/core/host/host.ts");
 const { cl } = await import("../../../src/core/client/client.ts");
 const cmd = await import("../../../src/core/console/cmd.ts");
 const con = await import("../../../src/core/console/console.ts");
-cmd.Cbuf_Init();
-cmd.Cmd_Init();
-con.Con_Init();
+cmd.cbufInit();
+cmd.cmdInit();
+con.conInit();
 
 // host_timescale (johnfitz, Ironwail host.c Host_AdvanceTime and _Host_Frame):
 // scales the frame time, and in the isolated loop each tick's length
@@ -97,7 +97,7 @@ Deno.test("host_timescale scales each tick in the isolated loop, not the tick ra
 
 // Tests for the console slide under host_timescale (johnfitz, Ironwail
 // SCR_SetUpToDrawConsole).
-// Con_CheckResize needs the text buffer
+// conCheckResize needs the text buffer
 
 Deno.test("the console slides at the same speed at any host_timescale", () => {
   TC_SetState({

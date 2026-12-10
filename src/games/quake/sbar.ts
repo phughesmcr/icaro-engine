@@ -4,7 +4,7 @@
 // The modern HUD (hudstyle 1 and 2, Ironwail) is sbar2.ts; what the two bars
 // share is sbar_common.ts.
 
-import { Cmd_AddCommand } from "../../core/console/cmd.ts";
+import { cmdAddCommand } from "../../core/console/cmd.ts";
 import { skill, teamplay } from "../../core/host/host.ts";
 import {
   Draw_GetCanvasScale,
@@ -217,8 +217,8 @@ export function Sbar_Init(): void {
   sb_pics.sb_face_invis_invuln = qc_services.Draw_PicFromWad("face_inv2");
   sb_pics.sb_face_quad = qc_services.Draw_PicFromWad("face_quad");
 
-  Cmd_AddCommand("+showscores", Sbar_ShowScores);
-  Cmd_AddCommand("-showscores", Sbar_DontShowScores);
+  cmdAddCommand("+showscores", Sbar_ShowScores);
+  cmdAddCommand("-showscores", Sbar_DontShowScores);
 
   sb_sbar = qc_services.Draw_PicFromWad("sbar");
   sb_pics.sb_ibar = qc_services.Draw_PicFromWad("ibar");

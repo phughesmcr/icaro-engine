@@ -23,9 +23,9 @@ import {
 import { Sys_Error } from "../../platform/sys.ts";
 import {
   COM_HostError,
-  Con_DPrintf,
-  Con_Printf,
   Con_Warning,
+  conDPrintf,
+  conPrintf,
 } from "../common/common.ts";
 import { Length } from "../common/mathlib.ts";
 import {
@@ -237,7 +237,7 @@ export function loadTextures(ctx: BspLoadContext, lump: lump_t): void {
     }
 
     if (dataofs < 0 || dataofs + headerSize > filelen) {
-      Con_Printf(
+      conPrintf(
         "Mod_LoadTextures: miptex " + i + " offset " + dataofs +
           " outside lump in " + loadmodel.name + "\n",
       );
@@ -254,7 +254,7 @@ export function loadTextures(ctx: BspLoadContext, lump: lump_t): void {
     // Deliberate deviation (QuakeSpasm): a zero sized texture is skipped
     // with a warning.
     if (width === 0 || height === 0) {
-      Con_Printf(
+      conPrintf(
         "Zero sized texture " + name + " in " + loadmodel.name + "!\n",
       );
       textures[i] = null; // drawn as r_notexture_mip
@@ -266,7 +266,7 @@ export function loadTextures(ctx: BspLoadContext, lump: lump_t): void {
     // lump is checked, so a tiny file could ask for gigabytes; nothing larger
     // than WebGPU's guaranteed texture size could be drawn anyway.
     if (width > MAX_MIPTEX_SIZE || height > MAX_MIPTEX_SIZE) {
-      Con_Printf(
+      conPrintf(
         "Texture " + name + " (" + width + " x " + height + ") in " +
           loadmodel.name + " is too large\n",
       );
@@ -308,7 +308,7 @@ export function loadTextures(ctx: BspLoadContext, lump: lump_t): void {
     const stored = quake64 ? width * height : totalPixels;
     let copy = stored;
     if (dataofs + headerSize + stored > filelen) {
-      Con_DPrintf("Texture " + name + " extends past end of lump\n");
+      conDPrintf("Texture " + name + " extends past end of lump\n");
       copy = Math.max(0, filelen - (dataofs + headerSize));
     }
 
@@ -811,7 +811,7 @@ export function loadFaces(ctx: BspLoadContext, lump: lump_t): void {
           s.texturemins[i] = -8192;
         }
       } else if (s.samples !== null && loadmodel.haslitwater === false) {
-        Con_DPrintf("Map has lit water\n");
+        conDPrintf("Map has lit water\n");
         loadmodel.haslitwater = true;
       }
       s.flags |= Mod_LiquidFlagFromName(tex.name);

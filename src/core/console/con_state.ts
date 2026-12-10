@@ -1,9 +1,9 @@
 /**
- * Shared console layout and initialization state (`con_state`), collecting the
- * globals `console.c` / `console.h` expose onto one plain object under their C
- * names. Imports nothing so `keys.ts`, `console.ts`, and game modules can share
- * it without joining an import cycle; every field is initialized in fixed order
- * without accessors because `Con_DrawConsole` and `Con_DrawNotify` read it each
+ * Shared console layout and initialization state (`conState`), collecting the
+ * globals `console.c` / `console.h` expose onto one plain object. Imports
+ * nothing so `keys.ts`, `console.ts`, and game modules can share it without
+ * joining an import cycle; every field is initialized in fixed order
+ * without accessors because `conDrawConsole` and `conDrawNotify` read it each
  * frame.
  *
  * Origin: WinQuake/console.c; WinQuake/console.h
@@ -12,35 +12,56 @@
  */
 
 /** Console layout and initialization state (WinQuake `console.h` / `console.c`). */
-export interface con_state_t {
-  /** Characters across the screen. */
-  con_linewidth: number;
-  /** True when the console is forced full-screen because no entities are active. */
-  con_forcedup: boolean;
-  /** Total lines in the console scrollback ring. */
-  con_totallines: number;
-  /** Lines scrolled up from the bottom of the buffer. */
-  con_backscroll: number;
-  /** Pixel height of the visible console overlay. */
-  con_vislines: number;
-  /** True once `Con_Init` has finished initializing the console. */
-  con_initialized: boolean;
-  /** Scan lines cleared for transparent notify lines at the top of the screen. */
-  con_notifylines: number;
+export interface ConState {
+  /**
+   * Characters across the screen.
+   * @see WinQuake/console.c con_linewidth
+   */
+  conLineWidth: number;
+  /**
+   * True when the console is forced full-screen because no entities are active.
+   * @see WinQuake/console.h con_forcedup
+   */
+  conForcedUp: boolean;
+  /**
+   * Total lines in the console scrollback ring.
+   * @see WinQuake/console.c con_totallines
+   */
+  conTotalLines: number;
+  /**
+   * Lines scrolled up from the bottom of the buffer.
+   * @see WinQuake/console.c con_backscroll
+   */
+  conBackscroll: number;
+  /**
+   * Pixel height of the visible console overlay.
+   * @see WinQuake/console.c con_vislines
+   */
+  conVisLines: number;
+  /**
+   * True once `conInit` has finished initializing the console.
+   * @see WinQuake/console.c con_initialized
+   */
+  conInitialized: boolean;
+  /**
+   * Scan lines cleared for transparent notify lines at the top of the screen.
+   * @see WinQuake/console.c con_notifylines
+   */
+  conNotifyLines: number;
 }
 
-/** Creates a fresh `con_state_t` instance for isolated console systems. */
-export function createConState(): con_state_t {
+/** Creates a fresh `ConState` instance for isolated console systems. */
+export function createConState(): ConState {
   return {
-    con_linewidth: 0,
-    con_forcedup: false,
-    con_totallines: 0,
-    con_backscroll: 0,
-    con_vislines: 0,
-    con_initialized: false,
-    con_notifylines: 0,
+    conLineWidth: 0,
+    conForcedUp: false,
+    conTotalLines: 0,
+    conBackscroll: 0,
+    conVisLines: 0,
+    conInitialized: false,
+    conNotifyLines: 0,
   };
 }
 
 /** The console state (WinQuake console.h / console.c globals). */
-export const con_state: con_state_t = createConState();
+export const conState: ConState = createConState();

@@ -15,11 +15,11 @@ import {
 } from "../../../support/client_bind.js";
 const host = await import("../../../../src/core/host/host.ts");
 
-cmd.Cbuf_Init();
-cmd.Cmd_Init();
+cmd.cbufInit();
+cmd.cmdInit();
 keys.keyInit();
 for (const v of [host.fraglimit, host.timelimit, host.teamplay]) {
-  if (cvar.Cvar_FindVar(v.name) === null) cvar.Cvar_RegisterVariable(v);
+  if (cvar.cvarFindVar(v.name) === null) cvar.cvarRegisterVariable(v);
 }
 menu.M_Init();
 
@@ -83,7 +83,7 @@ stateTest(
   "the main menu Help item and the help command open the Help pages",
   () =>
     withMenu(() => {
-      cmd.Cmd_ExecuteString("menu_main");
+      cmd.cmdExecuteString("menu_main");
       const rows = draw();
       if (rows.includes("gfx/mainmenu.lmp@72,32[0+60]") === false) {
         throw new Error(
@@ -131,10 +131,10 @@ stateTest(
         "Escape returns to the main menu",
       );
 
-      cmd.Cmd_ExecuteString("help");
+      cmd.cmdExecuteString("help");
       assertEqual(menu_state.m_state, menu.m_help, "help command");
       menu.M_Keydown(keys.K_RIGHTARROW);
-      cmd.Cmd_ExecuteString("help");
+      cmd.cmdExecuteString("help");
       assertEqual(draw()[0], "gfx/help0.lmp@0,0", "reopening starts at page 0");
     }),
 );
@@ -146,7 +146,7 @@ stateTest(
       // In a game the port adds Continue above the C rows: only that row
       // comes from the engine pak
       TC_SetState({ sv: { active: true } });
-      cmd.Cmd_ExecuteString("menu_main");
+      cmd.cmdExecuteString("menu_main");
       // without the engine pak the row is text
       const bare = draw();
       assertEqual(characters.includes("CONTINUE"), true, "text row");
@@ -179,7 +179,7 @@ stateTest(
   "Credits opens from menu_credits and from the last Options row",
   () =>
     withMenu(() => {
-      cmd.Cmd_ExecuteString("menu_credits");
+      cmd.cmdExecuteString("menu_credits");
       assertEqual(
         menu_state.m_state,
         menu.m_credits,
@@ -188,7 +188,7 @@ stateTest(
 
       // Port addition: Credits is the last Options row, so mouse and touch
       // players can still reach it
-      cmd.Cmd_ExecuteString("menu_options");
+      cmd.cmdExecuteString("menu_options");
       menu.M_Keydown(keys.K_UPARROW); // the cursor starts on row 0, so this wraps to the last row
       menu.M_Keydown(keys.K_ENTER);
       assertEqual(
@@ -212,44 +212,44 @@ stateTest(
     if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };
     let ran = 0;
     try {
-      cmd.Cmd_ExecuteString("menu_main");
+      cmd.cmdExecuteString("menu_main");
       draw();
       assertEqual(characters.includes("LAUNCHER"), false, "no row without it");
 
-      cmd.Cmd_AddCommand("menu_launcher", () => ran++);
+      cmd.cmdAddCommand("menu_launcher", () => ran++);
       draw();
       assertEqual(characters.includes("LAUNCHER"), true, "the row");
       // below Quit, so the other rows keep their places
       menu.M_Keydown(keys.K_UPARROW);
       while (mainCursor() !== 6) menu.M_Keydown(keys.K_DOWNARROW);
       menu.M_Keydown(keys.K_ENTER);
-      cmd.Cbuf_Execute();
+      cmd.cbufExecute();
       assertEqual(ran, 1, "at once without a game");
 
       // a game in progress is asked about first
       FILE_STATE.sv.active = true;
       TC_SetState(FILE_STATE);
-      cmd.Cmd_ExecuteString("menu_main");
+      cmd.cmdExecuteString("menu_main");
       while (mainCursor() !== 7) menu.M_Keydown(keys.K_DOWNARROW);
       menu.M_Keydown(keys.K_ENTER);
       draw();
       assertEqual(characters.includes("the launcher?"), true, "asks");
       menu.M_Keydown("n".charCodeAt(0));
-      cmd.Cbuf_Execute();
+      cmd.cbufExecute();
       assertEqual(ran, 1, "no");
       while (mainCursor() !== 7) menu.M_Keydown(keys.K_DOWNARROW);
       menu.M_Keydown(keys.K_ENTER);
       menu.M_Keydown("y".charCodeAt(0));
-      cmd.Cbuf_Execute();
+      cmd.cbufExecute();
       assertEqual(ran, 2, "yes");
 
-      cmd.Cmd_ExecuteString("menu_quit");
+      cmd.cmdExecuteString("menu_quit");
       draw();
       assertEqual(characters.includes("to quit?"), true, "Quit asks its own");
       menu.M_Keydown(keys.K_ESCAPE);
     } finally {
       FILE_STATE.sv.active = false;
-      cmd.Cmd_RemoveCommand("menu_launcher");
+      cmd.cmdRemoveCommand("menu_launcher");
       if (!hadWindow) delete globalThis.window;
     }
   },
@@ -261,9 +261,9 @@ stateTest(
     const oldFrag = host.fraglimit.string;
     const oldTime = host.timelimit.string;
     try {
-      cvar.Cvar_Set("fraglimit", "0");
-      cvar.Cvar_Set("timelimit", "0");
-      cmd.Cmd_ExecuteString("menu_gameoptions");
+      cvar.cvarSet("fraglimit", "0");
+      cvar.cvarSet("timelimit", "0");
+      cmd.cmdExecuteString("menu_gameoptions");
 
       // cursor row 5 is Frag Limit (cursor table y 88), row 6 Time Limit (96)
       for (let i = 0; i < 5; i++) menu.M_Keydown(keys.K_DOWNARROW);
@@ -292,8 +292,8 @@ stateTest(
       menu.M_Keydown(keys.K_RIGHTARROW); // no-op on Begin Game
       assertEqual(host.fraglimit.value, oldFragValue, "row 0 ignores arrows");
     } finally {
-      cvar.Cvar_Set("fraglimit", oldFrag);
-      cvar.Cvar_Set("timelimit", oldTime);
+      cvar.cvarSet("fraglimit", oldFrag);
+      cvar.cvarSet("timelimit", oldTime);
       keyState.keyDest = keys.key_game;
     }
   },

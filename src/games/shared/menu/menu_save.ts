@@ -3,7 +3,7 @@
 
 import { cl } from "../../../core/client/client.ts";
 import { SCR_BeginLoadingPlaque } from "../../../core/draw/gl_screen.ts";
-import { Cbuf_AddText } from "../../../core/console/cmd.ts";
+import { cbufAddText } from "../../../core/console/cmd.ts";
 import { SAVEGAME_COMMENT_LENGTH } from "../../../core/common/engine_defs.ts";
 import { host_timing } from "../../../core/host/host_state.ts";
 import {
@@ -134,7 +134,7 @@ function M_Load_Key(k: number) {
       setKeyDest(key_game);
       qc_services.IN_RequestPointerLock();
       SCR_BeginLoadingPlaque();
-      Cbuf_AddText("load s" + load_cursor + "\n");
+      cbufAddText("load s" + load_cursor + "\n");
       return;
     case K_UPARROW:
     case K_LEFTARROW:
@@ -163,7 +163,7 @@ function M_Save_Key(k: number) {
     case K_ENTER:
       menu_state.m_state = m_none;
       setKeyDest(key_game);
-      Cbuf_AddText("save s" + load_cursor + "\n");
+      cbufAddText("save s" + load_cursor + "\n");
       return;
     case K_UPARROW:
     case K_LEFTARROW:

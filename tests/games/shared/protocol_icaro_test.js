@@ -146,7 +146,7 @@ const { Sky_GetSkyBox, Sky_LoadSkyBox } = await import(
 );
 const { V_Init } = await import("../../../src/core/client/view.ts");
 const { CSHIFT_BONUS } = await import("../../../src/core/client/client.ts");
-const { Cvar_FindVar } = await import("../../../src/core/console/cvar.ts");
+const { cvarFindVar } = await import("../../../src/core/console/cvar.ts");
 const {
   CL_GetEntityFrame,
   CL_GetPredictedPlayer,
@@ -1012,7 +1012,7 @@ Deno.test("a Fitz fast update reads U_EXTEND1, alpha, frame2, model2 and lerpfin
 });
 
 Deno.test("svc_fog, svc_bf and svc_skybox under PROTOCOL_FITZQUAKE", async () => {
-  if (Cvar_FindVar("gl_cshiftpercent_damage") === null) {
+  if (cvarFindVar("gl_cshiftpercent_damage") === null) {
     V_Init(); // registers "bf"
   }
   const bonus = cl.cshifts[CSHIFT_BONUS];

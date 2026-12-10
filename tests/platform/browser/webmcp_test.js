@@ -14,11 +14,11 @@ import {
   URLCfg_ParseCvarValue,
 } from "../../../src/platform/browser/url_config.ts";
 import {
-  Cvar_FindVar,
-  Cvar_RegisterVariable,
-  Cvar_SetTransient,
+  cvarFindVar,
+  cvarRegisterVariable,
+  cvarSetTransient,
 } from "../../../src/core/console/cvar.ts";
-import { Cmd_ServerMayRun } from "../../../src/core/console/cmd.ts";
+import { cmdServerMayRun } from "../../../src/core/console/cmd.ts";
 
 Deno.test("WebMCP_Init gracefully no-ops when document.modelContext is unavailable", () => {
   const api = { observe: () => ({}) };
@@ -334,8 +334,8 @@ Deno.test("a URL or a remote server can't turn webmcp on", () => {
   assertEqual(cfg.cvars.length, 0, "no cvar from the link");
 
   // the trust gates themselves, with the cvar registered as in a browser
-  if (Cvar_FindVar("webmcp") === null) Cvar_RegisterVariable(webmcp);
-  Cvar_SetTransient("webmcp", "1");
+  if (cvarFindVar("webmcp") === null) cvarRegisterVariable(webmcp);
+  cvarSetTransient("webmcp", "1");
   assertEqual(webmcp.string, "0", "Cvar_SetTransient refuses it");
-  assertEqual(Cmd_ServerMayRun("webmcp"), false, "a stuffcmd can't set it");
+  assertEqual(cmdServerMayRun("webmcp"), false, "a stuffcmd can't set it");
 });

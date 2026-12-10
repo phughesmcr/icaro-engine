@@ -13,7 +13,7 @@ import {
   Mod_RegisterUploader,
 } from "../core/model/model.ts";
 import { d_8to24table, vid, vid_state } from "../platform/vid_state.ts";
-import { Cvar_RegisterVariable, Cvar_SetValue } from "../core/console/cvar.ts";
+import { cvarRegisterVariable, cvarSetValue } from "../core/console/cvar.ts";
 import {
   GL_SubdivideSurface as GL_SubdivideSurface_warp,
   GL_Warp_SetLoadmodel,
@@ -24,7 +24,7 @@ import {
 } from "./gl_mesh.ts";
 import { Mod_LoadMD5MeshModel as Mod_LoadMD5MeshModel_md5 } from "./gl_md5.ts";
 import { r_nolerp_list } from "../core/draw/render.ts";
-import { Con_Printf } from "../core/common/common.ts";
+import { conPrintf } from "../core/common/common.ts";
 import {
   Image_FindExternal,
   Image_LoadExternal,
@@ -312,9 +312,9 @@ export function GL_CheckAnisotropy(maxAnisotropy = GL_MaxAnisotropy()): void {
   }
 
   if (gl_texture_anisotropy.value < 1) {
-    Cvar_SetValue("gl_texture_anisotropy", 1);
+    cvarSetValue("gl_texture_anisotropy", 1);
   } else if (gl_texture_anisotropy.value > maxAnisotropy) {
-    Cvar_SetValue("gl_texture_anisotropy", maxAnisotropy);
+    cvarSetValue("gl_texture_anisotropy", maxAnisotropy);
   }
 
   _appliedAnisotropy = gl_texture_anisotropy.value;
@@ -442,7 +442,7 @@ async function GL_InstallExternalTexture(
       return;
     }
     if (image === null) {
-      Con_Printf("Couldn't load " + base + "\n");
+      conPrintf("Couldn't load " + base + "\n");
       return;
     }
 
@@ -470,7 +470,7 @@ async function GL_InstallExternalTexture(
       );
     }
   } catch (e) {
-    Con_Printf("Couldn't load " + base + ": " + (e as Error).message + "\n");
+    conPrintf("Couldn't load " + base + ": " + (e as Error).message + "\n");
   }
 }
 
@@ -562,7 +562,7 @@ export function GL_LoadSpriteRGBA(
  */
 export const GL_ModelUploader: ModelUploader = {
   initCvars: () => {
-    Cvar_RegisterVariable(gl_subdivide_size);
+    cvarRegisterVariable(gl_subdivide_size);
   },
   unregisterTexture: GL_UnregisterGpuTexture,
   createFallbackTexture: GL_CreateFallbackTexture,

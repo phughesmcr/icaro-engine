@@ -22,9 +22,9 @@ import {
 } from "../../platform/ports/storage_port.ts";
 import {
   ComParser,
-  Con_DPrintf,
-  Con_Printf,
   Con_Warning,
+  conDPrintf,
+  conPrintf,
   MSG_WriteAngle,
   MSG_WriteByte,
   MSG_WriteFloat,
@@ -76,26 +76,26 @@ import {
   nomonsters,
 } from "../progs/pr_edict.ts";
 import {
-  Cvar_FindVar,
-  Cvar_RegisterVariable,
-  Cvar_Set,
-  Cvar_SetValue,
-  cvar_t,
-  Cvar_VariableString,
-  Cvar_VariableValue,
+  Cvar,
+  cvarFindVar,
+  cvarRegisterVariable,
+  cvarSet,
+  cvarSetValue,
+  cvarVariableString,
+  cvarVariableValue,
 } from "../console/cvar.ts";
 import { net_state } from "../net/net_state.ts";
 import {
-  Cbuf_AddText,
-  Cbuf_Execute,
-  Cmd_AddCommand,
-  Cmd_Argc,
-  Cmd_Args,
-  Cmd_Argv,
-  Cmd_ExecuteString,
-  Cmd_ForwardToServer,
-  src_client,
-  src_command,
+  cbufAddText,
+  cbufExecute,
+  cmdAddCommand,
+  cmdArgc,
+  cmdArgs,
+  cmdArgv,
+  cmdExecuteString,
+  cmdForwardToServer,
+  srcClient,
+  srcCommand,
 } from "../console/cmd.ts";
 import {
   SV_DropClient,
@@ -154,7 +154,7 @@ import {
   localServerLink,
 } from "./local_server.ts";
 import { PR_GlobalStruct, qcvm } from "../progs/progs_state.ts";
-import { cmd_state } from "../console/cmd_state.ts";
+import { cmdState } from "../console/cmd_state.ts";
 import { sprintf } from "../console/sprintf.ts";
 import { keyState } from "../keys/key_state.ts";
 import { game_client_state } from "../game/game_client.ts";
@@ -237,7 +237,7 @@ function Host_SpawnInWorker(
 ): void {
   link.spawn(localServerCommandText(), mapfile, save, (spawned) => {
     if (spawned === true) {
-      Cbuf_AddText("connect local\n");
+      cbufAddText("connect local\n");
     } else {
       SCR_EndLoadingPlaque();
     }
@@ -248,7 +248,7 @@ function Host_SpawnInWorker(
 
 // Web-only cvar (no Quake equivalent): save the game when the page is hidden
 // (Host_AutoSave). 0 turns it off.
-const web_autosave = new cvar_t("web_autosave", "1", true);
+const web_autosave = new Cvar("web_autosave", "1", true);
 
 // Deliberate deviation from host_cmd.c, which trusts every client: it gates
 // god, notarget, fly, noclip, give and kick on deathmatch alone, and pause not
@@ -257,12 +257,12 @@ const web_autosave = new cvar_t("web_autosave", "1", true);
 // pause, and gets the cheats only when the server sets sv_guestcheats 1. The
 // player at this machine (single-player, a room's host, the agent's headless
 // host) keeps id's powers. Not saved: every server starts with guests barred.
-const sv_guestcheats = new cvar_t("sv_guestcheats", "0");
+const sv_guestcheats = new Cvar("sv_guestcheats", "0");
 
 // Ironwail host_cmd.c (registered in sv_main.c there): whether restarting a
 // level loads the last save. 0 never, 1 asks, 2 when the player is dead,
 // 3 or more always.
-export const sv_autoload = new cvar_t("sv_autoload", "2", true);
+export const sv_autoload = new Cvar("sv_autoload", "2", true);
 
 /**
  * Whether client joined over a network driver and isn't privileged: anyone
@@ -313,9 +313,9 @@ function Host_ServerPaused(): boolean {
 
 /** QW/server/sv_ccmds.c SV_Floodprot_f. */
 function Host_Floodprot_f() {
-  if (Cmd_Argc() === 1) {
+  if (cmdArgc() === 1) {
     if (fp_messages !== 0) {
-      Con_Printf(
+      conPrintf(
         "Current floodprot settings: \nAfter %d msgs per %d seconds, silence for %d seconds\n",
         fp_messages,
         fp_persecond,
@@ -323,30 +323,30 @@ function Host_Floodprot_f() {
       );
       return;
     }
-    Con_Printf("No floodprots enabled.\n");
+    conPrintf("No floodprots enabled.\n");
   }
 
-  if (Cmd_Argc() !== 4) {
-    Con_Printf(
+  if (cmdArgc() !== 4) {
+    conPrintf(
       "Usage: floodprot <# of messages> <per # of seconds> <seconds to silence>\n",
     );
-    Con_Printf(
+    conPrintf(
       "Use floodprotmsg to set a custom message to say to the flooder.\n",
     );
     return;
   }
 
-  const arg1 = parseInt(Cmd_Argv(1)) || 0; // atoi
-  const arg2 = parseInt(Cmd_Argv(2)) || 0;
-  const arg3 = parseInt(Cmd_Argv(3)) || 0;
+  const arg1 = parseInt(cmdArgv(1)) || 0; // atoi
+  const arg2 = parseInt(cmdArgv(2)) || 0;
+  const arg3 = parseInt(cmdArgv(3)) || 0;
 
   if (arg1 <= 0 || arg2 <= 0 || arg3 <= 0) {
-    Con_Printf("All values must be positive numbers\n");
+    conPrintf("All values must be positive numbers\n");
     return;
   }
 
   if (arg1 > 10) {
-    Con_Printf("Can only track up to 10 messages.\n");
+    conPrintf("Can only track up to 10 messages.\n");
     return;
   }
 
@@ -357,14 +357,14 @@ function Host_Floodprot_f() {
 
 /** QW/server/sv_ccmds.c SV_Floodprotmsg_f. */
 function Host_Floodprotmsg_f() {
-  if (Cmd_Argc() === 1) {
-    Con_Printf("Current msg: %s\n", fp_msg);
+  if (cmdArgc() === 1) {
+    conPrintf("Current msg: %s\n", fp_msg);
     return;
-  } else if (Cmd_Argc() !== 2) {
-    Con_Printf('Usage: floodprotmsg "<message>"\n');
+  } else if (cmdArgc() !== 2) {
+    conPrintf('Usage: floodprotmsg "<message>"\n');
     return;
   }
-  fp_msg = Cmd_Argv(1);
+  fp_msg = cmdArgv(1);
 }
 
 /**
@@ -466,82 +466,82 @@ export function Host_ColorFlooded(client: client_t): boolean {
  * where host_cmd.c registered give.
  */
 export function Host_InitCommands(game: GameModule): void {
-  if (Cvar_FindVar(web_autosave.name) === null) {
-    Cvar_RegisterVariable(web_autosave);
+  if (cvarFindVar(web_autosave.name) === null) {
+    cvarRegisterVariable(web_autosave);
   }
-  if (Cvar_FindVar(sv_guestcheats.name) === null) {
-    Cvar_RegisterVariable(sv_guestcheats);
-    Cvar_RegisterVariable(sv_autoload);
+  if (cvarFindVar(sv_guestcheats.name) === null) {
+    cvarRegisterVariable(sv_guestcheats);
+    cvarRegisterVariable(sv_autoload);
   }
   // CLIENT_OK below: id's list of what a client may send (sv_user.c
   // SV_ReadClientMessage; its ban is in SV_ClientCommandAllowed)
-  Cmd_AddCommand("floodprot", Host_Floodprot_f);
-  Cmd_AddCommand("floodprotmsg", Host_Floodprotmsg_f);
+  cmdAddCommand("floodprot", Host_Floodprot_f);
+  cmdAddCommand("floodprotmsg", Host_Floodprotmsg_f);
 
-  Cmd_AddCommand("status", Host_Status_f, CLIENT_OK);
-  Cmd_AddCommand("quit", Host_Quit_f);
-  Cmd_AddCommand("map", Host_Map_f);
-  Cmd_AddCommand("changelevel", Host_Changelevel_f);
-  Cmd_AddCommand("restart", Host_Restart_f);
+  cmdAddCommand("status", Host_Status_f, CLIENT_OK);
+  cmdAddCommand("quit", Host_Quit_f);
+  cmdAddCommand("map", Host_Map_f);
+  cmdAddCommand("changelevel", Host_Changelevel_f);
+  cmdAddCommand("restart", Host_Restart_f);
   // SERVER_OK: sv_main.c SV_SendReconnect, every level change
-  Cmd_AddCommand("reconnect", Host_Reconnect_f, SERVER_OK);
-  Cmd_AddCommand("connect", Host_Connect_f);
-  Cmd_AddCommand("name", Host_Name_f, CLIENT_OK);
-  Cmd_AddCommand("pause", Host_Pause_f, CLIENT_OK);
-  Cmd_AddCommand("say", Host_Say_f, CLIENT_OK);
-  Cmd_AddCommand("say_team", Host_Say_Team_f, CLIENT_OK);
-  Cmd_AddCommand("tell", Host_Tell_f, CLIENT_OK);
+  cmdAddCommand("reconnect", Host_Reconnect_f, SERVER_OK);
+  cmdAddCommand("connect", Host_Connect_f);
+  cmdAddCommand("name", Host_Name_f, CLIENT_OK);
+  cmdAddCommand("pause", Host_Pause_f, CLIENT_OK);
+  cmdAddCommand("say", Host_Say_f, CLIENT_OK);
+  cmdAddCommand("say_team", Host_Say_Team_f, CLIENT_OK);
+  cmdAddCommand("tell", Host_Tell_f, CLIENT_OK);
   // SERVER_OK: quakec_rogue and quakec_ctf teamplay.qc: team colours
-  Cmd_AddCommand("color", Host_Color_f, CLIENT_OK | SERVER_OK);
-  Cmd_AddCommand("rate", Host_Rate_f, CLIENT_OK);
-  Cmd_AddCommand("kill", Host_Kill_f, CLIENT_OK);
-  Cmd_AddCommand("god", Host_God_f, CLIENT_OK);
-  Cmd_AddCommand("notarget", Host_Notarget_f, CLIENT_OK);
-  Cmd_AddCommand("fly", Host_Fly_f, CLIENT_OK);
-  Cmd_AddCommand("noclip", Host_Noclip_f, CLIENT_OK);
+  cmdAddCommand("color", Host_Color_f, CLIENT_OK | SERVER_OK);
+  cmdAddCommand("rate", Host_Rate_f, CLIENT_OK);
+  cmdAddCommand("kill", Host_Kill_f, CLIENT_OK);
+  cmdAddCommand("god", Host_God_f, CLIENT_OK);
+  cmdAddCommand("notarget", Host_Notarget_f, CLIENT_OK);
+  cmdAddCommand("fly", Host_Fly_f, CLIENT_OK);
+  cmdAddCommand("noclip", Host_Noclip_f, CLIENT_OK);
   // CLIENT_OK: forwarded to the server, so on QuakeSpasm's list (sv_user.c)
-  Cmd_AddCommand("setpos", Host_SetPos_f, CLIENT_OK);
+  cmdAddCommand("setpos", Host_SetPos_f, CLIENT_OK);
   // No flags: neither a client nor a remote server's stuffcmd may run these
   // (platform/trust.ts)
-  Cmd_AddCommand("game", Host_Game_f);
-  Cmd_AddCommand("gamedir", Host_Game_f); // Quakespasm-Spiked, FTEQW
-  Cmd_AddCommand("games", Host_Mods_f); // QuakeSpasm: an alias of "mods"
-  Cmd_AddCommand("mods", Host_Mods_f);
-  Cmd_AddCommand("maps", Host_Maps_f);
-  Cmd_AddCommand("mapname", Host_Mapname_f);
-  Cmd_AddCommand("randmap", Host_Randmap_f);
-  Cmd_AddCommand("path", COM_Path_f);
-  Cmd_AddCommand("version", Host_Version_f);
+  cmdAddCommand("game", Host_Game_f);
+  cmdAddCommand("gamedir", Host_Game_f); // Quakespasm-Spiked, FTEQW
+  cmdAddCommand("games", Host_Mods_f); // QuakeSpasm: an alias of "mods"
+  cmdAddCommand("mods", Host_Mods_f);
+  cmdAddCommand("maps", Host_Maps_f);
+  cmdAddCommand("mapname", Host_Mapname_f);
+  cmdAddCommand("randmap", Host_Randmap_f);
+  cmdAddCommand("path", COM_Path_f);
+  cmdAddCommand("version", Host_Version_f);
   game.initCommands(); // the game's commands: Quake's give
-  Cmd_AddCommand("ping", Host_Ping_f, CLIENT_OK);
-  Cmd_AddCommand("kick", Host_Kick_f, CLIENT_OK);
-  Cmd_AddCommand("save", Host_Savegame_f);
-  Cmd_AddCommand("load", Host_Loadgame_f);
-  Cmd_AddCommand("savegame", Host_Savegame_f);
-  Cmd_AddCommand("loadgame", Host_Loadgame_f);
-  Cmd_AddCommand("startdemos", Host_Startdemos_f);
-  Cmd_AddCommand("demos", Host_Demos_f);
-  Cmd_AddCommand("stopdemo", Host_Stopdemo_f);
+  cmdAddCommand("ping", Host_Ping_f, CLIENT_OK);
+  cmdAddCommand("kick", Host_Kick_f, CLIENT_OK);
+  cmdAddCommand("save", Host_Savegame_f);
+  cmdAddCommand("load", Host_Loadgame_f);
+  cmdAddCommand("savegame", Host_Savegame_f);
+  cmdAddCommand("loadgame", Host_Loadgame_f);
+  cmdAddCommand("startdemos", Host_Startdemos_f);
+  cmdAddCommand("demos", Host_Demos_f);
+  cmdAddCommand("stopdemo", Host_Stopdemo_f);
 
-  Cmd_AddCommand("viewmodel", Host_Viewmodel_f);
-  Cmd_AddCommand("viewframe", Host_Viewframe_f);
-  Cmd_AddCommand("viewnext", Host_Viewnext_f);
-  Cmd_AddCommand("viewprev", Host_Viewprev_f);
+  cmdAddCommand("viewmodel", Host_Viewmodel_f);
+  cmdAddCommand("viewframe", Host_Viewframe_f);
+  cmdAddCommand("viewnext", Host_Viewnext_f);
+  cmdAddCommand("viewprev", Host_Viewprev_f);
 
-  Cmd_AddCommand("mcache", Mod_Print);
-  Cmd_AddCommand("spawn", Host_Spawn_f, CLIENT_OK);
-  Cmd_AddCommand("begin", Host_Begin_f, CLIENT_OK);
-  Cmd_AddCommand("prespawn", Host_PreSpawn_f, CLIENT_OK);
+  cmdAddCommand("mcache", Mod_Print);
+  cmdAddCommand("spawn", Host_Spawn_f, CLIENT_OK);
+  cmdAddCommand("begin", Host_Begin_f, CLIENT_OK);
+  cmdAddCommand("prespawn", Host_PreSpawn_f, CLIENT_OK);
 
-  Cmd_AddCommand("vibrate", Host_Vibrate_f); // 2021 re-release
+  cmdAddCommand("vibrate", Host_Vibrate_f); // 2021 re-release
 }
 
 function Host_Status_f() {
   let print;
 
-  if (cmd_state.cmd_source === src_command) {
+  if (cmdState.cmdSource === srcCommand) {
     if (!sv.active) {
-      Cmd_ForwardToServer();
+      cmdForwardToServer();
       return;
     }
 
@@ -554,10 +554,10 @@ function Host_Status_f() {
   // address: a guest (see sv_guestcheats above) sees only its own, which says
   // nothing about anyone else. The console's status doesn't consult
   // host_client, which is null there.
-  const hideOthers = cmd_state.cmd_source !== src_command &&
+  const hideOthers = cmdState.cmdSource !== srcCommand &&
     Host_ClientIsGuest(Host_CommandClient());
 
-  print("host:    " + Cvar_VariableString("hostname") + "\n");
+  print("host:    " + cvarVariableString("hostname") + "\n");
   print("version: " + VERSION.toFixed(2) + "\n");
   // C prints the tcp/ip and ipx addresses here; this port has neither
   print("map:     " + sv.name + "\n");
@@ -604,7 +604,7 @@ function Host_Status_f() {
 }
 
 function Host_Status_ConPrint(s: string): void {
-  Con_Printf("%s", s);
+  conPrintf("%s", s);
 }
 
 function Host_Status_ClientPrint(s: string): void {
@@ -642,18 +642,18 @@ function Host_PrintList(
   let count = 0;
   for (const name of names) {
     if (search !== "" && !name.toLowerCase().includes(search)) continue;
-    Con_Printf("   %s\n", name);
+    conPrintf("   %s\n", name);
     count++;
   }
 
   const type = types[count !== 1 ? 1 : 0];
   if (search === "") {
-    if (count > 0) Con_Printf("%i %s\n", count, type);
-    else Con_Printf("no %s found\n", types[1]);
+    if (count > 0) conPrintf("%i %s\n", count, type);
+    else conPrintf("no %s found\n", types[1]);
   } else if (count > 0) {
-    Con_Printf('%i %s containing "%s"\n', count, type, substr);
+    conPrintf('%i %s containing "%s"\n', count, type, substr);
   } else {
-    Con_Printf('no %s found containing "%s"\n', types[1], substr);
+    conPrintf('no %s found containing "%s"\n', types[1], substr);
   }
 }
 
@@ -671,7 +671,7 @@ function Host_Maps_f(): void {
   Host_PrintList(
     Host_ExtraMaps(),
     ["map", "maps"],
-    Cmd_Argc() >= 2 ? Cmd_Argv(1) : "",
+    cmdArgc() >= 2 ? cmdArgv(1) : "",
   );
 }
 
@@ -680,24 +680,24 @@ function Host_Mods_f(): void {
   Host_PrintList(
     COM_ListGameDirs(),
     ["mod", "mods"],
-    Cmd_Argc() >= 2 ? Cmd_Argv(1) : "",
+    cmdArgc() >= 2 ? cmdArgv(1) : "",
   );
 }
 
 /** QuakeSpasm/Ironwail host_cmd.c Host_Mapname_f */
 function Host_Mapname_f(): void {
   if (sv.active) {
-    Con_Printf('"mapname" is "%s"\n', sv.name);
+    conPrintf('"mapname" is "%s"\n', sv.name);
     return;
   }
 
   const clhost = client_host_state.host;
   if (clhost !== null && clhost.cls.state === ca_connected) {
-    Con_Printf('"mapname" is "%s"\n', Host_ClientMapName(clhost.cl));
+    conPrintf('"mapname" is "%s"\n', Host_ClientMapName(clhost.cl));
     return;
   }
 
-  Con_Printf("no map loaded\n");
+  conPrintf("no map loaded\n");
 }
 
 /**
@@ -705,23 +705,23 @@ function Host_Mapname_f(): void {
  * (Ironwail also picks id1's.)
  */
 function Host_Randmap_f(): void {
-  if (cmd_state.cmd_source !== src_command) return;
+  if (cmdState.cmdSource !== srcCommand) return;
 
   const maps = Host_ExtraMaps();
   if (maps.length === 0) {
-    Con_Printf("no maps\n");
+    conPrintf("no maps\n");
     return;
   }
 
   const name = maps[Math.floor(Math.random() * maps.length)];
-  Con_Printf("Starting map %s...\n", name);
-  Cbuf_AddText("map " + name + "\n");
+  conPrintf("Starting map %s...\n", name);
+  cbufAddText("map " + name + "\n");
 }
 
 /** QuakeSpasm/Ironwail common.c COM_Path_f */
 function COM_Path_f(): void {
-  Con_Printf("Current search path:\n");
-  for (const line of COM_SearchPathLines()) Con_Printf("%s\n", line);
+  conPrintf("Current search path:\n");
+  for (const line of COM_SearchPathLines()) conPrintf("%s\n", line);
 }
 
 /**
@@ -783,35 +783,35 @@ export function Host_GameSwitchRefusal(): string | null {
  */
 function Host_Game_f(): void {
   // not C: a client's or a remote server's command never reloads the page
-  if (cmd_state.cmd_source !== src_command) return;
+  if (cmdState.cmdSource !== srcCommand) return;
 
-  if (Cmd_Argc() < 2) {
-    Con_Printf('"game" is "%s"\n', Host_GameName());
+  if (cmdArgc() < 2) {
+    conPrintf('"game" is "%s"\n', Host_GameName());
     return;
   }
 
   // disable shareware quake (COM_CheckRegistered would stop the new page),
   // except over a base that isn't id's data (Host_GameNeedsRegistered)
   if (Host_GameNeedsRegistered()) {
-    Con_Printf("You must have the registered version to use modified games\n");
+    conPrintf("You must have the registered version to use modified games\n");
     return;
   }
 
   const packs: string[] = [];
   const named: string[] = [];
-  for (let i = 1; i < Cmd_Argc(); i++) {
-    let p = Cmd_Argv(i);
+  for (let i = 1; i < cmdArgc(); i++) {
+    let p = cmdArgv(i);
     const pack = p.startsWith("-");
     if (pack) p = p.slice(1);
     if (p === "" || p === "." || /\.\.|[/\\:]/.test(p)) {
-      Con_Printf("gamedir should be a single directory name, not a path\n");
+      conPrintf("gamedir should be a single directory name, not a path\n");
       return;
     }
     const lower = p.toLowerCase();
     if (lower === "id1") continue; // always there
     if (COM_IsMissionPack(lower)) p = lower;
     if (COM_GameDirIsValid(p) === false) {
-      Con_Printf('No such game directory "%s"\n', p);
+      conPrintf('No such game directory "%s"\n', p);
       return;
     }
     (pack ? packs : named).push(p);
@@ -826,13 +826,13 @@ function Host_Game_f(): void {
   });
   const current = COM_GameDirArgs(com_args_state.com_argv);
   if (dirs.join(";").toLowerCase() === current.join(";").toLowerCase()) {
-    Con_Printf('"game" is already "%s"\n', Host_GameName());
+    conPrintf('"game" is already "%s"\n', Host_GameName());
     return;
   }
 
   const gameswitch = host_gameswitch;
   if (gameswitch === null) {
-    Con_Printf(
+    conPrintf(
       '"game" can\'t be changed while running: restart with -game <dir>\n',
     );
     return;
@@ -841,7 +841,7 @@ function Host_Game_f(): void {
   host_gamecheck = Promise.all(dirs.map(COM_GameDirExists)).then((found) => {
     const missing = found.indexOf(false);
     if (missing !== -1) {
-      Con_Printf('No such game directory "%s"\n', dirs[missing]);
+      conPrintf('No such game directory "%s"\n', dirs[missing]);
       return;
     }
 
@@ -850,7 +850,7 @@ function Host_Game_f(): void {
     if (clhost !== null) clhost.CL_Disconnect();
     server_context.Host_ShutdownServer(true);
 
-    Con_Printf('"game" changed to "%s"\n', dirs.join(";") || "id1");
+    conPrintf('"game" changed to "%s"\n', dirs.join(";") || "id1");
     gameswitch(dirs);
   });
 }
@@ -859,31 +859,31 @@ function Host_Map_f() {
   // Ironwail: with no map name, say what is running instead of starting a
   // server for an empty name
   const clhost = client_host_state.host;
-  if (Cmd_Argc() < 2) {
+  if (cmdArgc() < 2) {
     if (Host_Dedicated()) {
       if (sv.active) {
-        Con_Printf("Current map: %s\n", sv.name);
+        conPrintf("Current map: %s\n", sv.name);
       } else {
-        Con_Printf("Server not active\n");
+        conPrintf("Server not active\n");
       }
     } else if (clhost!.cls.state === ca_connected) {
-      Con_Printf(
+      conPrintf(
         "Current map: %s ( %s )\n",
         clhost!.cl.levelname,
         Host_ClientMapName(clhost!.cl),
       );
     } else {
-      Con_Printf("map <levelname>: start a new server\n");
+      conPrintf("map <levelname>: start a new server\n");
     }
 
     return;
   }
 
-  if (cmd_state.cmd_source !== src_command) {
+  if (cmdState.cmdSource !== srcCommand) {
     return;
   }
 
-  let name = Cmd_Argv(1);
+  let name = cmdArgv(1);
   // remove (any) trailing ".bsp" from mapname -- S.A. (QuakeSpasm/Ironwail)
   const bsp = name.indexOf(".bsp");
   if (bsp !== -1 && bsp + 4 === name.length) {
@@ -894,13 +894,13 @@ function Host_Map_f() {
 
   // If the map file isn't loaded yet, fetch it on demand
   if (COM_FindFile(filename) === null) {
-    Con_Printf("Fetching %s...\n", filename);
+    conPrintf("Fetching %s...\n", filename);
     COM_EnsureFile(filename).then((success) => {
       if (success) {
         // Re-issue the map command now that the file is cached
-        Cbuf_AddText("map " + name + "\n");
+        cbufAddText("map " + name + "\n");
       } else {
-        Con_Printf("Couldn't find map: %s\n", name);
+        conPrintf("Couldn't find map: %s\n", name);
       }
     });
     return;
@@ -920,8 +920,8 @@ function Host_Map_f() {
   if (clhost !== null) {
     const cls = clhost.cls;
     cls.mapstring = "";
-    for (let i = 0; i < Cmd_Argc(); i++) {
-      cls.mapstring += Cmd_Argv(i) + " ";
+    for (let i = 0; i < cmdArgc(); i++) {
+      cls.mapstring += cmdArgv(i) + " ";
     }
 
     cls.mapstring += "\n";
@@ -931,8 +931,8 @@ function Host_Map_f() {
   if (link !== null && clhost !== null) {
     const cls = clhost.cls;
     cls.spawnparms = "";
-    for (let i = 2; i < Cmd_Argc(); i++) {
-      cls.spawnparms += Cmd_Argv(i) + " ";
+    for (let i = 2; i < cmdArgc(); i++) {
+      cls.spawnparms += cmdArgv(i) + " ";
     }
     Host_SpawnInWorker(link, filename, null);
     return;
@@ -950,11 +950,11 @@ function Host_Map_f() {
     const cls = clhost!.cls;
     cls.spawnparms = "";
 
-    for (let i = 2; i < Cmd_Argc(); i++) {
-      cls.spawnparms += Cmd_Argv(i) + " ";
+    for (let i = 2; i < cmdArgc(); i++) {
+      cls.spawnparms += cmdArgv(i) + " ";
     }
 
-    Cmd_ExecuteString("connect local", src_command);
+    cmdExecuteString("connect local", srcCommand);
   }
 }
 
@@ -982,13 +982,13 @@ export function Host_SetChangelevelFetch(
  */
 function Host_LoadLastSave(): boolean {
   sv.autoloading = true;
-  Con_Printf("Autoloading...\n");
-  Cbuf_AddText('load "' + sv.lastsave + '"\n');
-  Cbuf_Execute();
+  conPrintf("Autoloading...\n");
+  cbufAddText('load "' + sv.lastsave + '"\n');
+  cbufExecute();
 
   if (sv.autoloading === true) {
     sv.autoloading = false;
-    Con_Printf("Autoload failed!\n");
+    conPrintf("Autoload failed!\n");
     return false;
   }
 
@@ -1020,7 +1020,7 @@ function Host_AutoLoad(command: string): boolean {
         if (sv.active === false || svs.spawncount !== spawncount) return;
         if (yes === true && Host_LoadLastSave()) return;
         sv.lastsave = "";
-        Cbuf_AddText(command + "\n");
+        cbufAddText(command + "\n");
       });
       return true;
     }
@@ -1034,17 +1034,17 @@ function Host_AutoLoad(command: string): boolean {
 
 function Host_Changelevel_f() {
   if (localServerForward()) return; // web-only: a server in a Worker
-  if (Cmd_Argc() !== 2) {
-    Con_Printf("changelevel <levelname> : continue game on a new level\n");
+  if (cmdArgc() !== 2) {
+    conPrintf("changelevel <levelname> : continue game on a new level\n");
     return;
   }
 
   if (!sv.active || Host_DemoPlayback()) {
-    Con_Printf("Only the server may changelevel\n");
+    conPrintf("Only the server may changelevel\n");
     return;
   }
 
-  const level = Cmd_Argv(1);
+  const level = cmdArgv(1);
   const filename = "maps/" + level + ".bsp";
   const missing = changelevel_missing === level;
   changelevel_missing = null;
@@ -1061,19 +1061,19 @@ function Host_Changelevel_f() {
     }
 
     const from = sv.name;
-    Con_Printf("Fetching %s...\n", filename);
+    conPrintf("Fetching %s...\n", filename);
     const done = (success: boolean) => {
       if (success === false) {
         // A game that has ended or moved on meanwhile is left alone
         if (sv.active === false || sv.name !== from) {
-          Con_Printf("Couldn't find map: %s\n", level);
+          conPrintf("Couldn't find map: %s\n", level);
           return;
         }
 
         changelevel_missing = level;
       }
 
-      Cbuf_AddText("changelevel " + level + "\n");
+      cbufAddText("changelevel " + level + "\n");
     };
     changelevel_fetch(filename).then(done, () => done(false));
     return;
@@ -1096,7 +1096,7 @@ function Host_Restart_f() {
     return;
   }
 
-  if (cmd_state.cmd_source !== src_command) {
+  if (cmdState.cmdSource !== srcCommand) {
     return;
   }
 
@@ -1129,17 +1129,17 @@ function Host_Connect_f() {
     }
   }
 
-  // Use Cmd_Argv(1) to get the server address
-  // When quoted (e.g., connect "wts://host:port"), Cmd_Argv(1) properly returns the unquoted URL
-  // Cmd_Args() would include the quotes which breaks URL parsing
-  const name = Cmd_Argv(1);
+  // Use cmdArgv(1) to get the server address
+  // When quoted (e.g., connect "wts://host:port"), cmdArgv(1) properly returns the unquoted URL
+  // cmdArgs() would include the quotes which breaks URL parsing
+  const name = cmdArgv(1);
   if (!name || name.length === 0) {
-    Con_Printf("usage: connect <server>\n");
+    conPrintf("usage: connect <server>\n");
     return;
   }
 
   if (clhost === null) {
-    Con_Printf("connect: client not initialized\n");
+    conPrintf("connect: client not initialized\n");
     return;
   }
 
@@ -1152,22 +1152,22 @@ function Host_Connect_f() {
   clhost.CL_EstablishConnection(name).then((connected) => {
     if (connected === true && !Host_DemoPlayback()) SCR_BeginLoadingPlaque();
   }).catch((e) => {
-    Con_Printf("connect: %s\n", e.message);
+    conPrintf("connect: %s\n", e.message);
   });
 }
 
 function Host_Name_f() {
   let newName;
 
-  if (Cmd_Argc() === 1) {
-    Con_Printf('"name" is "%s"\n', Host_ClName().string);
+  if (cmdArgc() === 1) {
+    conPrintf('"name" is "%s"\n', Host_ClName().string);
     return;
   }
 
-  if (Cmd_Argc() === 2) {
-    newName = Cmd_Argv(1);
+  if (cmdArgc() === 2) {
+    newName = cmdArgv(1);
   } else {
-    newName = Cmd_Args()!; // three or more tokens
+    newName = cmdArgs()!; // three or more tokens
   }
 
   // Max 15 chars. Bytes 128 to 255 are Quake's gold and red glyphs, which C
@@ -1180,16 +1180,16 @@ function Host_Name_f() {
     newName = "player"; // Fallback for empty names
   }
 
-  if (cmd_state.cmd_source === src_command) {
+  if (cmdState.cmdSource === srcCommand) {
     // Client-side: update cvar and forward to server
     if (Host_ClName().string === newName) {
       return;
     }
 
-    Cvar_Set("_cl_name", newName);
+    cvarSet("_cl_name", newName);
 
     if (Host_ClientConnected()) {
-      Cmd_ForwardToServer();
+      cmdForwardToServer();
     }
 
     return;
@@ -1207,7 +1207,7 @@ function Host_Name_f() {
     host_client.name !== "" &&
     host_client.name !== "unconnected"
   ) {
-    Con_Printf("%s renamed to %s\n", host_client.name, newName);
+    conPrintf("%s renamed to %s\n", host_client.name, newName);
   }
 
   host_client.name = newName;
@@ -1236,8 +1236,8 @@ function Host_Pause_f() {
     return;
   }
 
-  if (cmd_state.cmd_source === src_command) {
-    Cmd_ForwardToServer();
+  if (cmdState.cmdSource === srcCommand) {
+    cmdForwardToServer();
     return;
   }
 
@@ -1248,7 +1248,7 @@ function Host_Pause_f() {
     return;
   }
 
-  if (Cvar_VariableValue("pausable") === 0) {
+  if (cvarVariableValue("pausable") === 0) {
     SV_ClientPrintf(host_client, "Pause not allowed.\n");
   } else {
     sv.paused = sv.paused ? 0 : 1; // C: sv.paused ^= 1
@@ -1301,24 +1301,24 @@ export function Host_ChatLine(text: string, quoted: boolean): string {
 function Host_Say(teamonly: boolean): void {
   let fromServer = false;
 
-  if (cmd_state.cmd_source === src_command) {
+  if (cmdState.cmdSource === srcCommand) {
     if (Host_Dedicated()) {
       fromServer = true;
       teamonly = false;
     } else {
-      Cmd_ForwardToServer();
+      cmdForwardToServer();
       return;
     }
   }
 
-  if (Cmd_Argc() < 2) return;
+  if (cmdArgc() < 2) return;
 
   // C's save is host_client, past svs.clients from the console, where it
   // is never read
   const save = fromServer ? null : Host_CommandClient();
   if (save !== null && Host_ChatFlooded(save)) return;
 
-  let p = Cmd_Args()!; // Cmd_Argc() checked above
+  let p = cmdArgs()!; // cmdArgc() checked above
 
   // remove quotes if present
   let quoted = false;
@@ -1337,7 +1337,7 @@ function Host_Say(teamonly: boolean): void {
 
   text = Host_ChatLine(text, quoted);
 
-  const teamplayValue = Cvar_VariableValue("teamplay");
+  const teamplayValue = cvarVariableValue("teamplay");
 
   for (let j = 0; j < svs.maxclients; j++) {
     const client = svs.clients[j];
@@ -1363,17 +1363,17 @@ function Host_Say_Team_f() {
 }
 
 function Host_Tell_f() {
-  if (cmd_state.cmd_source === src_command) {
-    Cmd_ForwardToServer();
+  if (cmdState.cmdSource === srcCommand) {
+    cmdForwardToServer();
     return;
   }
 
-  if (Cmd_Argc() < 3) return;
+  if (cmdArgc() < 3) return;
 
   // Icaro: tell shares say's flood protection (QW has no tell)
   if (Host_ChatFlooded(Host_CommandClient())) return;
 
-  let p = Cmd_Args()!; // Cmd_Argc() checked above
+  let p = cmdArgs()!; // cmdArgc() checked above
 
   // remove quotes if present
   let quoted = false;
@@ -1389,7 +1389,7 @@ function Host_Tell_f() {
     if (client == null || client.active === false || client.spawned === false) {
       continue;
     }
-    if (client.name.toLowerCase() !== Cmd_Argv(1).toLowerCase()) continue;
+    if (client.name.toLowerCase() !== cmdArgv(1).toLowerCase()) continue;
     SV_ClientPrintf(client, "%s", text);
     break;
   }
@@ -1403,10 +1403,10 @@ function Host_Tell_f() {
  * setting it prints nothing, as every signon would.
  */
 function Host_Rate_f() {
-  const client_side = cmd_state.cmd_source === src_command;
-  if (Cmd_Argc() !== 2) {
+  const client_side = cmdState.cmdSource === srcCommand;
+  if (cmdArgc() !== 2) {
     if (client_side) {
-      Con_Printf('"rate" is "%i"\n', Host_ClRate().value);
+      conPrintf('"rate" is "%i"\n', Host_ClRate().value);
     } else {
       const host_client = Host_CommandClient();
       SV_ClientPrintf(
@@ -1419,12 +1419,12 @@ function Host_Rate_f() {
 
   const rate = Math.min(
     SV_RATE_MAX,
-    Math.max(SV_RATE_MIN, Q_atoi(Cmd_Argv(1))),
+    Math.max(SV_RATE_MIN, Q_atoi(cmdArgv(1))),
   );
   if (client_side) {
-    Cvar_SetValue("_cl_rate", rate);
+    cvarSetValue("_cl_rate", rate);
     if (Host_ClientConnected()) {
-      Cmd_ForwardToServer();
+      cmdForwardToServer();
     }
     return;
   }
@@ -1433,22 +1433,22 @@ function Host_Rate_f() {
 }
 
 function Host_Color_f() {
-  if (Cmd_Argc() === 1) {
-    Con_Printf(
+  if (cmdArgc() === 1) {
+    conPrintf(
       '"color" is "' + ((Host_ClColor().value | 0) >> 4) + " " +
         ((Host_ClColor().value | 0) & 0x0f) + '"\n',
     );
-    Con_Printf("color <0-13> [0-13]\n");
+    conPrintf("color <0-13> [0-13]\n");
     return;
   }
 
   let top, bottom;
 
-  if (Cmd_Argc() === 2) {
-    top = bottom = parseInt(Cmd_Argv(1)) || 0;
+  if (cmdArgc() === 2) {
+    top = bottom = parseInt(cmdArgv(1)) || 0;
   } else {
-    top = parseInt(Cmd_Argv(1)) || 0;
-    bottom = parseInt(Cmd_Argv(2)) || 0;
+    top = parseInt(cmdArgv(1)) || 0;
+    bottom = parseInt(cmdArgv(2)) || 0;
   }
 
   top &= 15;
@@ -1458,10 +1458,10 @@ function Host_Color_f() {
 
   const playercolor = top * 16 + bottom;
 
-  if (cmd_state.cmd_source === src_command) {
-    Cvar_SetValue("_cl_color", playercolor);
+  if (cmdState.cmdSource === srcCommand) {
+    cvarSetValue("_cl_color", playercolor);
     if (Host_ClientConnected()) {
-      Cmd_ForwardToServer();
+      cmdForwardToServer();
     }
 
     return;
@@ -1487,10 +1487,10 @@ function Host_Color_f() {
 }
 
 function Host_Kill_f() {
-  if (cmd_state.cmd_source === src_command) {
+  if (cmdState.cmdSource === srcCommand) {
     // always forward, even to a local server, so the server runs it with
     // host_client / sv_player set to the client that typed it
-    Cmd_ForwardToServer();
+    cmdForwardToServer();
     return;
   }
 
@@ -1508,8 +1508,8 @@ function Host_Kill_f() {
 }
 
 function Host_God_f() {
-  if (cmd_state.cmd_source === src_command) {
-    Cmd_ForwardToServer();
+  if (cmdState.cmdSource === srcCommand) {
+    cmdForwardToServer();
     return;
   }
 
@@ -1519,7 +1519,7 @@ function Host_God_f() {
 
   // johnfitz: "god 0" and "god 1" set it explicitly
   const host_client = Host_CommandClient();
-  switch (Cmd_Argc()) {
+  switch (cmdArgc()) {
     case 1:
       host_state.sv_player!.v.flags = (host_state.sv_player!.v.flags | 0) ^
         FL_GODMODE;
@@ -1530,7 +1530,7 @@ function Host_God_f() {
       }
       break;
     case 2:
-      if (Q_atof(Cmd_Argv(1)) !== 0) {
+      if (Q_atof(cmdArgv(1)) !== 0) {
         host_state.sv_player!.v.flags = (host_state.sv_player!.v.flags | 0) |
           FL_GODMODE;
         SV_ClientPrintf(host_client, "godmode ON\n");
@@ -1542,14 +1542,14 @@ function Host_God_f() {
 
       break;
     default:
-      Con_Printf("god [value] : toggle god mode. values: 0 = off, 1 = on\n");
+      conPrintf("god [value] : toggle god mode. values: 0 = off, 1 = on\n");
       break;
   }
 }
 
 function Host_Notarget_f() {
-  if (cmd_state.cmd_source === src_command) {
-    Cmd_ForwardToServer();
+  if (cmdState.cmdSource === srcCommand) {
+    cmdForwardToServer();
     return;
   }
 
@@ -1559,7 +1559,7 @@ function Host_Notarget_f() {
 
   // johnfitz: "notarget 0" and "notarget 1" set it explicitly
   const host_client = Host_CommandClient();
-  switch (Cmd_Argc()) {
+  switch (cmdArgc()) {
     case 1:
       host_state.sv_player!.v.flags = (host_state.sv_player!.v.flags | 0) ^
         FL_NOTARGET;
@@ -1570,7 +1570,7 @@ function Host_Notarget_f() {
       }
       break;
     case 2:
-      if (Q_atof(Cmd_Argv(1)) !== 0) {
+      if (Q_atof(cmdArgv(1)) !== 0) {
         host_state.sv_player!.v.flags = (host_state.sv_player!.v.flags | 0) |
           FL_NOTARGET;
         SV_ClientPrintf(host_client, "notarget ON\n");
@@ -1582,7 +1582,7 @@ function Host_Notarget_f() {
 
       break;
     default:
-      Con_Printf(
+      conPrintf(
         "notarget [value] : toggle notarget mode. values: 0 = off, 1 = on\n",
       );
       break;
@@ -1590,8 +1590,8 @@ function Host_Notarget_f() {
 }
 
 function Host_Fly_f() {
-  if (cmd_state.cmd_source === src_command) {
-    Cmd_ForwardToServer();
+  if (cmdState.cmdSource === srcCommand) {
+    cmdForwardToServer();
     return;
   }
 
@@ -1613,8 +1613,8 @@ function Host_Fly_f() {
 }
 
 function Host_Noclip_f() {
-  if (cmd_state.cmd_source === src_command) {
-    Cmd_ForwardToServer();
+  if (cmdState.cmdSource === srcCommand) {
+    cmdForwardToServer();
     return;
   }
 
@@ -1639,13 +1639,13 @@ function Host_Noclip_f() {
  * @see QuakeSpasm Quake/host_cmd.c Host_Noclip_f
  */
 function Host_CheatArgument(toggled: boolean, usage: string): boolean | null {
-  switch (Cmd_Argc()) {
+  switch (cmdArgc()) {
     case 1:
       return toggled;
     case 2:
-      return Q_atof(Cmd_Argv(1)) !== 0;
+      return Q_atof(cmdArgv(1)) !== 0;
     default:
-      Con_Printf(usage);
+      conPrintf(usage);
       return null;
   }
 }
@@ -1656,8 +1656,8 @@ function Host_CheatArgument(toggled: boolean, usage: string): boolean | null {
  * teleport either.
  */
 function Host_SetPos_f() {
-  if (cmd_state.cmd_source === src_command) {
-    Cmd_ForwardToServer();
+  if (cmdState.cmdSource === srcCommand) {
+    cmdForwardToServer();
     return;
   }
 
@@ -1666,7 +1666,7 @@ function Host_SetPos_f() {
   }
 
   const v = host_state.sv_player!.v;
-  const argc = Cmd_Argc();
+  const argc = cmdArgc();
   const host_client = Host_CommandClient();
   if (argc !== 7 && argc !== 4) {
     SV_ClientPrintf(host_client, "usage:\n");
@@ -1694,12 +1694,12 @@ function Host_SetPos_f() {
   // make sure they're not going to whizz away from it
   for (let i = 0; i < 3; i++) {
     v.velocity[i] = 0;
-    v.origin[i] = Q_atof(Cmd_Argv(1 + i));
+    v.origin[i] = Q_atof(cmdArgv(1 + i));
   }
 
   if (argc === 7) {
     for (let i = 0; i < 3; i++) {
-      v.angles[i] = Q_atof(Cmd_Argv(4 + i));
+      v.angles[i] = Q_atof(cmdArgv(4 + i));
     }
     v.fixangle = 1;
   }
@@ -1708,16 +1708,16 @@ function Host_SetPos_f() {
 }
 
 function Host_Ping_f() {
-  if (cmd_state.cmd_source === src_command) {
+  if (cmdState.cmdSource === srcCommand) {
     // web-only: our own loss, which the server can't know without a protocol
     // change (QW sends it in clc_move). Nothing on loopback or in a demo.
     if (Host_ClientConnected() && !Host_DemoPlayback()) {
       const loss = NET_DiagLoss(client_host_state.host!.cls.netcon);
-      if (loss >= 0) Con_Printf("packet loss from server: %i%%\n", loss);
+      if (loss >= 0) conPrintf("packet loss from server: %i%%\n", loss);
       const choke = NET_DiagChoke(client_host_state.host!.cls.netcon);
-      if (choke > 0) Con_Printf("choked by server: %i%%\n", choke);
+      if (choke > 0) conPrintf("choked by server: %i%%\n", choke);
     }
-    Cmd_ForwardToServer();
+    cmdForwardToServer();
     return;
   }
 
@@ -1741,9 +1741,9 @@ function Host_Ping_f() {
 }
 
 function Host_Kick_f() {
-  if (cmd_state.cmd_source === src_command) {
+  if (cmdState.cmdSource === srcCommand) {
     if (sv.active === false) {
-      Cmd_ForwardToServer();
+      cmdForwardToServer();
       return;
     }
   } else if (
@@ -1765,8 +1765,8 @@ function Host_Kick_f() {
   let byNumber = false;
   let target: client_t | null = null;
 
-  if (Cmd_Argc() > 2 && Cmd_Argv(1) === "#") {
-    i = (parseFloat(Cmd_Argv(2)) | 0) - 1;
+  if (cmdArgc() > 2 && cmdArgv(1) === "#") {
+    i = (parseFloat(cmdArgv(2)) | 0) - 1;
     if (i < 0 || i >= svs.maxclients) return;
     if (svs.clients[i] == null || svs.clients[i].active === false) return;
     target = svs.clients[i];
@@ -1775,13 +1775,13 @@ function Host_Kick_f() {
     for (i = 0; i < svs.maxclients; i++) {
       target = svs.clients[i];
       if (target == null || target.active === false) continue;
-      if (target.name.toLowerCase() === Cmd_Argv(1).toLowerCase()) break;
+      if (target.name.toLowerCase() === cmdArgv(1).toLowerCase()) break;
     }
   }
 
   if (i < svs.maxclients) {
     let who;
-    if (cmd_state.cmd_source === src_command) {
+    if (cmdState.cmdSource === srcCommand) {
       if (Host_Dedicated()) {
         who = "Console";
       } else {
@@ -1793,22 +1793,22 @@ function Host_Kick_f() {
 
     // can't kick yourself! From the console save is null, as C's is past
     // svs.clients
-    if (cmd_state.cmd_source === src_client && target === save) {
+    if (cmdState.cmdSource === srcClient && target === save) {
       return;
     }
 
     let message = null;
-    if (Cmd_Argc() > 2) {
+    if (cmdArgc() > 2) {
       // message = COM_Parse( Cmd_Args() ): skip the first token (the
       // player name, or the '#')
-      const parser = new ComParser(Cmd_Args() ?? "");
+      const parser = new ComParser(cmdArgs() ?? "");
       let args = parser.next() ? parser.text.substring(parser.pos) : "";
       if (byNumber) {
         args = args.substring(1); // skip the #
         while (args.charAt(0) === " ") { // skip white space
           args = args.substring(1);
         }
-        args = args.substring(Cmd_Argv(2).length); // skip the number
+        args = args.substring(cmdArgv(2).length); // skip the number
       }
 
       while (args.charAt(0) === " ") {
@@ -1842,7 +1842,7 @@ const AUTOSAVE_DIR = "autosave/";
 // the first user-initiated save, never at boot (some browsers prompt).
 function Host_RequestPersistentStorage() {
   Storage_RequestPersistence((granted) =>
-    Con_DPrintf(
+    conDPrintf(
       "Persistent storage %s.\n",
       granted === true ? "granted" : "denied",
     )
@@ -1880,43 +1880,43 @@ function Host_SavegameComment() {
 }
 
 function Host_Savegame_f() {
-  if (cmd_state.cmd_source !== src_command) return;
+  if (cmdState.cmdSource !== srcCommand) return;
   if (localServerForward()) return; // web-only: a server in a Worker
 
   const refusal = Host_SaveRefusal();
   if (refusal !== null) {
-    Con_Printf(refusal);
+    conPrintf(refusal);
     return;
   }
 
-  if (Cmd_Argc() < 2) {
-    Con_Printf("save <savename> : save a game\n");
+  if (cmdArgc() < 2) {
+    conPrintf("save <savename> : save a game\n");
     return;
   }
 
-  if (Cmd_Argv(1).indexOf("..") !== -1) {
-    Con_Printf("Relative pathnames are not allowed.\n");
+  if (cmdArgv(1).indexOf("..") !== -1) {
+    conPrintf("Relative pathnames are not allowed.\n");
     return;
   }
 
   const dead = Host_SaveDeadRefusal();
   if (dead !== null) {
-    Con_Printf(dead);
+    conPrintf(dead);
     return;
   }
 
   // Ironwail: a second argument of 0 (the autosave's) keeps the messages out
   // of the notify lines. Deviation: the console has no [skipnotify], so they
   // are developer messages instead.
-  const name = Cmd_Argv(1);
-  const notify = Cmd_Argc() < 3 || Q_atof(Cmd_Argv(2)) !== 0;
-  const print = notify ? Con_Printf : Con_DPrintf;
+  const name = cmdArgv(1);
+  const notify = cmdArgc() < 3 || Q_atof(cmdArgv(2)) !== 0;
+  const print = notify ? conPrintf : conDPrintf;
   const autosave = name.startsWith(AUTOSAVE_DIR);
 
   print("Saving game to %s...\n", name);
 
   if (Host_StoreSave(name) === false) {
-    Con_Printf("ERROR: couldn't save (localStorage full?).\n");
+    conPrintf("ERROR: couldn't save (localStorage full?).\n");
     return;
   }
 
@@ -2165,7 +2165,7 @@ export function Host_MaybeOfferContinue() {
 
     keyState.keyDest = key_game;
     SCR_BeginLoadingPlaque();
-    Cbuf_AddText("load " + autosave.AUTOSAVE_SLOT + "\n");
+    cbufAddText("load " + autosave.AUTOSAVE_SLOT + "\n");
   });
   return true;
 }
@@ -2176,10 +2176,10 @@ function Host_InvalidateSave(name: string): void {
 }
 
 function Host_Loadgame_f() {
-  if (cmd_state.cmd_source !== src_command) return;
+  if (cmdState.cmdSource !== srcCommand) return;
 
-  if (Cmd_Argc() !== 2) {
-    Con_Printf("load <savename> : load a game\n");
+  if (cmdArgc() !== 2) {
+    conPrintf("load <savename> : load a game\n");
     return;
   }
 
@@ -2187,22 +2187,22 @@ function Host_Loadgame_f() {
   // monsters.
   if (nomonsters.value !== 0) {
     Con_Warning('"%s" disabled automatically.\n', nomonsters.name);
-    Cvar_SetValue(nomonsters.name, 0);
+    cvarSetValue(nomonsters.name, 0);
   }
 
   const clhost = client_host_state.host;
   if (clhost !== null) clhost.cls.demonum = -1; // stop demo loop in case this fails
 
-  const name = Cmd_Argv(1);
+  const name = cmdArgv(1);
 
   // web-only: a server in a Worker loads it, and says so
   const link = localServerLink();
-  if (link === null) Con_Printf("Loading game from %s...\n", name);
+  if (link === null) conPrintf("Loading game from %s...\n", name);
 
   const saveData = Storage_GetSetting(SAVE_STORAGE_PREFIX + name);
 
   if (saveData == null) {
-    Con_Printf("ERROR: couldn't open.\n");
+    conPrintf("ERROR: couldn't open.\n");
     Host_InvalidateSave(name);
     return;
   }
@@ -2218,7 +2218,7 @@ function Host_Loadgame_f() {
 
   const version = parseInt(nextLine());
   if (version !== SAVEGAME_VERSION) {
-    Con_Printf("Savegame is version %i, not %i\n", version, SAVEGAME_VERSION);
+    conPrintf("Savegame is version %i, not %i\n", version, SAVEGAME_VERSION);
     Host_InvalidateSave(name);
     return;
   }
@@ -2233,7 +2233,7 @@ function Host_Loadgame_f() {
   // this silliness is so we can load 1.06 save files, which have float skill values
   const tfloat = parseFloat(nextLine()) || 0;
   const loadSkill = (tfloat + 0.1) | 0;
-  Cvar_SetValue("skill", loadSkill);
+  cvarSetValue("skill", loadSkill);
 
   const mapname = nextLine();
   const time = parseFloat(nextLine()) || 0;
@@ -2244,17 +2244,17 @@ function Host_Loadgame_f() {
     // Not in C (no fetch there): a save can be imported, so its map name is
     // untrusted and checked as a server's would be before it reaches a URL
     if (!URLCfg_MapPathIsSafe(mapfilename)) {
-      Con_Printf("Savegame has a bad map name: %s\n", mapname);
+      conPrintf("Savegame has a bad map name: %s\n", mapname);
       Host_InvalidateSave(name);
       return;
     }
-    Con_Printf("Fetching %s...\n", mapfilename);
+    conPrintf("Fetching %s...\n", mapfilename);
     COM_EnsureFile(mapfilename).then((success) => {
       if (success) {
         // Re-issue the load command (will re-parse save data from localStorage)
-        Cbuf_AddText("load " + name + "\n");
+        cbufAddText("load " + name + "\n");
       } else {
-        Con_Printf("Couldn't find map: %s\n", mapname);
+        conPrintf("Couldn't find map: %s\n", mapname);
       }
     });
     return;
@@ -2273,7 +2273,7 @@ function Host_Loadgame_f() {
   SV_SpawnServer(mapname);
 
   if (sv.active === false) {
-    Con_Printf("Couldn't load map\n");
+    conPrintf("Couldn't load map\n");
     return;
   }
 
@@ -2335,24 +2335,24 @@ function Host_Loadgame_f() {
 function Host_Startdemos_f() {
   if (Host_Dedicated()) {
     if (!sv.active) {
-      Cbuf_AddText("map start\n");
+      cbufAddText("map start\n");
     }
     return;
   }
 
-  let c = Cmd_Argc() - 1;
+  let c = cmdArgc() - 1;
   if (c > MAX_DEMOS) {
-    Con_Printf("Max %i demos in demoloop\n", MAX_DEMOS);
+    conPrintf("Max %i demos in demoloop\n", MAX_DEMOS);
     c = MAX_DEMOS;
   }
 
-  Con_Printf("%i demo(s) in loop\n", c);
+  conPrintf("%i demo(s) in loop\n", c);
 
   const clhost = client_host_state.host;
   const cls = clhost!.cls;
 
   for (let i = 1; i < c + 1; i++) {
-    cls.demos[i - 1] = Cmd_Argv(i);
+    cls.demos[i - 1] = cmdArgv(i);
   }
 
   if (!sv.active && cls.demonum !== -1 && !cls.demoplayback) {
@@ -2392,7 +2392,7 @@ function Host_Stopdemo_f() {
  * no build step that could stamp one, so that line is left out.
  */
 export function Host_Version_f() {
-  Con_Printf("Version " + VERSION.toFixed(2) + "\n");
+  conPrintf("Version " + VERSION.toFixed(2) + "\n");
 }
 
 /**
@@ -2408,7 +2408,7 @@ export function FindViewthing() {
     }
   }
 
-  Con_Printf("No viewthing on map\n");
+  conPrintf("No viewthing on map\n");
   return null;
 }
 
@@ -2418,9 +2418,9 @@ export function Host_Viewmodel_f() {
     return;
   }
 
-  const m = Mod_ForName(Cmd_Argv(1), false);
+  const m = Mod_ForName(cmdArgv(1), false);
   if (m === null) {
-    Con_Printf("Can't load %s\n", Cmd_Argv(1));
+    conPrintf("Can't load %s\n", cmdArgv(1));
     return;
   }
 
@@ -2436,7 +2436,7 @@ export function Host_Viewframe_f() {
   }
   const m = Host_ViewthingModel(e)!; // as C reads the empty slot
 
-  let f = parseInt(Cmd_Argv(1), 10) || 0; // atoi
+  let f = parseInt(cmdArgv(1), 10) || 0; // atoi
   if (f >= m.numframes) {
     f = m.numframes - 1;
   }
@@ -2469,7 +2469,7 @@ function PrintFrameName(m: model_t, frame: number): void {
   // the type; a missing frame still throws here, as it did before)
   if (!("name" in pframedesc)) return;
 
-  Con_Printf("frame %i: %s\n", frame, pframedesc.name);
+  conPrintf("frame %i: %s\n", frame, pframedesc.name);
 }
 
 export function Host_Viewnext_f() {
@@ -2515,14 +2515,14 @@ function Host_Vibrate_f() {
 }
 
 function Host_PreSpawn_f() {
-  if (cmd_state.cmd_source === src_command) {
-    Con_Printf("prespawn is not valid from the console\n");
+  if (cmdState.cmdSource === srcCommand) {
+    conPrintf("prespawn is not valid from the console\n");
     return;
   }
 
   const host_client = Host_CommandClient();
   if (host_client.spawned) {
-    Con_Printf("prespawn not valid -- allready spawned\n");
+    conPrintf("prespawn not valid -- allready spawned\n");
     return;
   }
 
@@ -2534,14 +2534,14 @@ function Host_PreSpawn_f() {
 }
 
 function Host_Spawn_f() {
-  if (cmd_state.cmd_source === src_command) {
-    Con_Printf("spawn is not valid from the console\n");
+  if (cmdState.cmdSource === srcCommand) {
+    conPrintf("spawn is not valid from the console\n");
     return;
   }
 
   const host_client = Host_CommandClient();
   if (host_client.spawned) {
-    Con_Printf("Spawn not valid -- allready spawned\n");
+    conPrintf("Spawn not valid -- allready spawned\n");
     return;
   }
 
@@ -2673,8 +2673,8 @@ function Host_Spawn_f() {
 }
 
 function Host_Begin_f() {
-  if (cmd_state.cmd_source === src_command) {
-    Con_Printf("begin is not valid from the console\n");
+  if (cmdState.cmdSource === srcCommand) {
+    conPrintf("begin is not valid from the console\n");
     return;
   }
 

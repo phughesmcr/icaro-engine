@@ -22,10 +22,10 @@ const { TR_BindClient, cl_world } = await import("../support/render_bind.js");
 TR_BindClient();
 const glquake = await import("../../src/render/glquake.ts");
 const { d_8to24table } = await import("../../src/platform/vid_state.ts");
-const { Cmd_ExecuteString, src_command } = await import(
+const { cmdExecuteString, srcCommand } = await import(
   "../../src/core/console/cmd.ts"
 );
-const { Cvar_FindVar, Cvar_Set } = await import(
+const { cvarFindVar, cvarSet } = await import(
   "../../src/core/console/cvar.ts"
 );
 const { r_refdef } = await import("../../src/core/draw/render.ts");
@@ -523,20 +523,20 @@ Deno.test("gl_doubleeyes keeps the original console spelling", () => {
 
   try {
     assertEqual(
-      Cvar_FindVar("gl_doubleeys"),
+      cvarFindVar("gl_doubleeys"),
       glquake.gl_doubleeyes,
       "double-eyes cvar identity",
     );
     assertEqual(
-      Cvar_FindVar("gl_doubleeyes"),
+      cvarFindVar("gl_doubleeyes"),
       null,
       "noncanonical corrected spelling",
     );
 
-    Cmd_ExecuteString("gl_doubleeys 0", src_command);
+    cmdExecuteString("gl_doubleeys 0", srcCommand);
     assertEqual(glquake.gl_doubleeyes.value, 0, "console-updated value");
   } finally {
-    Cvar_Set("gl_doubleeys", oldString);
+    cvarSet("gl_doubleeys", oldString);
   }
 });
 
@@ -544,7 +544,7 @@ Deno.test("gl_doubleeyes keeps the original console spelling", () => {
 Deno.test("R_SetupGL takes the far plane from gl_farclip", () => {
   gl_rmisc.R_Init();
   const oldString = gl_rmain.gl_farclip.string;
-  const defaultString = gl_rmain.gl_farclip.default_string;
+  const defaultString = gl_rmain.gl_farclip.defaultString;
   r_refdef.vrect.x = 0;
   r_refdef.vrect.y = 0;
   r_refdef.vrect.width = 320;
@@ -552,15 +552,15 @@ Deno.test("R_SetupGL takes the far plane from gl_farclip", () => {
   r_refdef.fov_y = 70;
 
   try {
-    Cvar_Set("gl_farclip", defaultString);
+    cvarSet("gl_farclip", defaultString);
     gl_rmain.R_SetupGL();
     assertEqual(r_state.camera.near, 4, "near on creation");
     assertEqual(r_state.camera.far, 65536, "far on creation");
 
-    Cvar_Set("gl_farclip", "4096");
+    cvarSet("gl_farclip", "4096");
     gl_rmain.R_SetupGL();
     assertEqual(r_state.camera.far, 4096, "far after gl_farclip 4096");
   } finally {
-    Cvar_Set("gl_farclip", oldString);
+    cvarSet("gl_farclip", oldString);
   }
 });

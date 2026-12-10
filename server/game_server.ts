@@ -21,7 +21,7 @@ import {
   COM_SetContent,
 } from "../src/core/common/common.ts";
 import { LOC_Init } from "../src/core/common/loc.ts";
-import { Cbuf_Execute, Cbuf_Init, Cmd_Init } from "../src/core/console/cmd.ts";
+import { cbufExecute, cbufInit, cmdInit } from "../src/core/console/cmd.ts";
 import { Host_InitCommands } from "../src/core/host/host_cmd.ts";
 import {
   campaign,
@@ -43,9 +43,9 @@ import {
   Room_TicksDue,
 } from "../src/core/host/room_clock.ts";
 import {
-  Cvar_FindVar,
-  Cvar_RegisterVariable,
-  Cvar_SetValue,
+  cvarFindVar,
+  cvarRegisterVariable,
+  cvarSetValue,
 } from "../src/core/console/cvar.ts";
 import { chooseGame, gameContent, games } from "../src/app/games.ts";
 import { server_context } from "../src/core/host/server_context.ts";
@@ -415,9 +415,9 @@ const HEARTBEAT_INTERVAL = 30; // Log every 30 seconds
  */
 export function Room_RegisterRuleCvars(): void {
   for (const rule of [deathmatch, coop, teamplay, skill]) {
-    if (Cvar_FindVar(rule.name) === null) Cvar_RegisterVariable(rule);
+    if (cvarFindVar(rule.name) === null) cvarRegisterVariable(rule);
   }
-  Cvar_SetValue("deathmatch", 1);
+  cvarSetValue("deathmatch", 1);
 }
 
 async function Host_Init_Server() {
@@ -461,8 +461,8 @@ async function Host_Init_Server() {
 
   // Initialize subsystems in order (from host.ts)
   Memory_Init();
-  Cbuf_Init();
-  Cmd_Init(game.defaultCfg);
+  cbufInit();
+  cmdInit(game.defaultCfg);
   Host_InitCommands(game); // Register prespawn, spawn, begin commands
 
   // Dedicated: no ClientHost (client_host.ts) is installed, so Host_Map_f
@@ -573,9 +573,9 @@ async function Host_Init_Server() {
 
   // The 2021 re-release QuakeC reads and writes these every frame. Host_InitLocal
   // registers them on the client; this process never calls it.
-  Cvar_RegisterVariable(campaign);
-  Cvar_RegisterVariable(horde);
-  Cvar_RegisterVariable(sv_cheats);
+  cvarRegisterVariable(campaign);
+  cvarRegisterVariable(horde);
+  cvarRegisterVariable(sv_cheats);
 
   Room_RegisterRuleCvars();
   if (CONFIG.ticrate !== null) {
@@ -720,7 +720,7 @@ function Host_ServerFrame(step: number) {
   SV_ClearDatagram();
 
   // Run command buffer
-  Cbuf_Execute();
+  cbufExecute();
 
   // Check for new connections
   SV_CheckForNewClients();

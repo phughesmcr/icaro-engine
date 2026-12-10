@@ -8,7 +8,7 @@
  * @module
  */
 
-import { Con_Printf } from "../common/con_print.ts";
+import { conPrintf } from "../common/con_print.ts";
 
 // Space for commands and script files. id's 8192; QuakeSpasm/Ironwail (Spike)
 // raise it for large configs full of comments.
@@ -19,10 +19,10 @@ const INITIAL_RING_CAPACITY = 16;
 
 // Deviation (web-only, no C equivalent): text a remote server stuffs into the
 // client (svc_stufftext) is untrusted. In id's C it went straight to
-// Cbuf_AddText and could run anything: bind keys, write the config, connect
-// elsewhere. Cbuf_AddServerText marks each of its commands with CMD_MARK_SERVER,
-// Cbuf_Execute carries the mark to every ';'-separated command of the line,
-// and Cmd_ExecuteString runs a marked command only if Cmd_ServerMayRun allows
+// cbufAddText and could run anything: bind keys, write the config, connect
+// elsewhere. cbufAddServerText marks each of its commands with CMD_MARK_SERVER,
+// cbufExecute carries the mark to every ';'-separated command of the line,
+// and cmdExecuteString runs a marked command only if cmdServerMayRun allows
 // it (the SERVER_OK flag). Text from the player's own local server is not
 // marked and runs as in C (cl_parse.ts CL_ParseStuffText decides).
 
@@ -77,7 +77,7 @@ export class CommandBuffer {
   /** Creates a command buffer capped at `maxsize` characters (defaults to 256 KiB). */
   constructor(
     maxsize = CBUF_SIZE,
-    printf: (fmt: string, ...args: unknown[]) => void = Con_Printf,
+    printf: (fmt: string, ...args: unknown[]) => void = conPrintf,
   ) {
     this.#maxsize = maxsize;
     this.#printf = printf;

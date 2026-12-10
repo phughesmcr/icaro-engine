@@ -10,12 +10,12 @@ const touch = await import("../../../../src/platform/browser/touch/touch.ts");
 const q = await import("../../../../src/games/quake/quakedef.ts");
 
 function registerCvars() {
-  if (cvar.Cvar_FindVar("touch_aimassist") === null) {
+  if (cvar.cvarFindVar("touch_aimassist") === null) {
     touch.Touch_RegisterCvars();
   }
-  if (cvar.Cvar_FindVar("sv_aim") === null) {
+  if (cvar.cvarFindVar("sv_aim") === null) {
     // sv_main.ts's sv_aim, without importing the server
-    cvar.Cvar_RegisterVariable({ name: "sv_aim", string: "0.93", value: 0.93 });
+    cvar.cvarRegisterVariable({ name: "sv_aim", string: "0.93", value: 0.93 });
   }
 }
 
@@ -30,14 +30,14 @@ Deno.test("aim assist levels map to sv_aim cones, clamped and rounded", () => {
 
 Deno.test("touch_aimassist writes sv_aim only when it changes", () => {
   registerCvars();
-  const sv_aim = cvar.Cvar_FindVar("sv_aim");
+  const sv_aim = cvar.cvarFindVar("sv_aim");
   const oldAim = sv_aim.string;
   const oldLevel = touch.touch_aimassist.string;
-  const level = (s) => cvar.Cvar_Set("touch_aimassist", s);
+  const level = (s) => cvar.cvarSet("touch_aimassist", s);
 
   try {
     // At the default level, a console sv_aim stands
-    cvar.Cvar_Set("sv_aim", "0.5");
+    cvar.cvarSet("sv_aim", "0.5");
     level("0");
     touch.Touch_AimAssistFrame();
     assertNear(sv_aim.value, 0.5, 1e-9, "default level leaves sv_aim alone");
@@ -48,7 +48,7 @@ Deno.test("touch_aimassist writes sv_aim only when it changes", () => {
     assertNear(sv_aim.value, 0.87, 1e-9, "level 3 applied");
 
     // Later console edits stand until the level changes again
-    cvar.Cvar_Set("sv_aim", "0.95");
+    cvar.cvarSet("sv_aim", "0.95");
     touch.Touch_AimAssistFrame();
     assertNear(sv_aim.value, 0.95, 1e-9, "console edit kept");
 
@@ -66,7 +66,7 @@ Deno.test("touch_aimassist writes sv_aim only when it changes", () => {
   } finally {
     level(oldLevel);
     touch.Touch_AimAssistFrame();
-    cvar.Cvar_Set("sv_aim", oldAim);
+    cvar.cvarSet("sv_aim", oldAim);
   }
 });
 
@@ -81,19 +81,19 @@ Deno.test("the Touch Controls page's last row is the Aim Assist slider", async (
   let sv_aim = null;
   let oldAim = "1";
   try {
-    cmd.Cbuf_Init();
-    cmd.Cmd_Init();
+    cmd.cbufInit();
+    cmd.cmdInit();
     keys.keyInit();
     menu.M_Init();
     registerCvars();
-    sv_aim = cvar.Cvar_FindVar("sv_aim");
+    sv_aim = cvar.cvarFindVar("sv_aim");
     oldAim = sv_aim.string;
     // a saved level that isn't in use: the slider goes by sv_aim
-    cvar.Cvar_Set("touch_aimassist", "2");
-    cvar.Cvar_Set("sv_aim", "1");
+    cvar.cvarSet("touch_aimassist", "2");
+    cvar.cvarSet("sv_aim", "1");
 
     // Options row 14 opens Touch Controls
-    cmd.Cmd_ExecuteString("menu_options");
+    cmd.cmdExecuteString("menu_options");
     for (let i = 0; i < 64 && menu.M_AgentState().cursor !== 14; i++) {
       menu.M_Keydown(keys.K_DOWNARROW);
     }
@@ -114,7 +114,7 @@ Deno.test("the Touch Controls page's last row is the Aim Assist slider", async (
     assertNear(sv_aim.value, 0.93, 1e-9, "level 2");
 
     // sv_aim set elsewhere (console, Autoaim row) moves the slider
-    cvar.Cvar_Set("sv_aim", "0.87");
+    cvar.cvarSet("sv_aim", "0.87");
     menu.M_Keydown(keys.K_RIGHTARROW);
     assertEqual(touch.touch_aimassist.value, 4, "steps from sv_aim's level");
     menu.M_Keydown(keys.K_RIGHTARROW);
@@ -122,8 +122,8 @@ Deno.test("the Touch Controls page's last row is the Aim Assist slider", async (
     for (let i = 0; i < 6; i++) menu.M_Keydown(keys.K_LEFTARROW);
     assertEqual(touch.touch_aimassist.value, 0, "stops at off");
   } finally {
-    cvar.Cvar_Set("touch_aimassist", oldLevel);
-    if (sv_aim !== null) cvar.Cvar_Set("sv_aim", oldAim);
+    cvar.cvarSet("touch_aimassist", oldLevel);
+    if (sv_aim !== null) cvar.cvarSet("sv_aim", oldAim);
     keyState.keyDest = keys.key_game;
     if (!hadWindow) delete globalThis.window;
   }
@@ -346,8 +346,8 @@ Deno.test("wheel: tap cycles; hold, slide and release sends the slot; release of
 
   const savedItems = client.cl.items;
   const impulses = [];
-  cmd.Cbuf_Init();
-  cmd.Cmd_AddCommand("impulse", () => impulses.push(cmd.Cmd_Argv(1)));
+  cmd.cbufInit();
+  cmd.cmdAddCommand("impulse", () => impulses.push(cmd.cmdArgv(1)));
 
   try {
     client.cl.items = q.IT_AXE | q.IT_SHOTGUN | q.IT_ROCKET_LAUNCHER;
@@ -362,7 +362,7 @@ Deno.test("wheel: tap cycles; hold, slide and release sends the slot; release of
       targetTouches: [],
       preventDefault() {},
     });
-    const run = () => cmd.Cbuf_Execute();
+    const run = () => cmd.cbufExecute();
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
     // Quick tap: impulse 10 on release

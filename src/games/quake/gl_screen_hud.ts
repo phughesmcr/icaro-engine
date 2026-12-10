@@ -8,7 +8,7 @@
 
 import { cl } from "../../core/client/client.ts";
 import { CL_HasCSQCHud } from "../../core/client/cl_csqc.ts";
-import { Cvar_RegisterVariable } from "../../core/console/cvar.ts";
+import { cvarRegisterVariable } from "../../core/console/cvar.ts";
 import {
   Draw_GetCanvasScale,
   Draw_GetVirtualHeight,
@@ -41,9 +41,9 @@ export const sbar_strips = new Float64Array(4);
 
 /** SCR_Init's HUD cvars, registered where gl_screen.c registered them */
 export function SCR_InitHud(): void {
-  Cvar_RegisterVariable(scr_sbaralpha);
-  Cvar_RegisterVariable(scr_sbarscale);
-  Cvar_RegisterVariable(scr_hudstyle);
+  cvarRegisterVariable(scr_sbaralpha);
+  cvarRegisterVariable(scr_sbarscale);
+  cvarRegisterVariable(scr_hudstyle);
 }
 
 /**

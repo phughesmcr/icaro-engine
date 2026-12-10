@@ -15,7 +15,7 @@ const {
   setLocalServer,
   setLocalServerLink,
 } = await import("../../../src/core/host/local_server.ts");
-const { Cmd_TokenizeString } = await import(
+const { cmdTokenizeString } = await import(
   "../../../src/core/console/cmd.ts"
 );
 const { input_port } = await import(
@@ -107,7 +107,7 @@ Deno.test("a link forwards the command being run, each argument quoted", () => {
   };
   let ran = 0;
   const command = localServerCommand(() => ran++);
-  Cmd_TokenizeString('changelevel "e1m2;quit" extra');
+  cmdTokenizeString('changelevel "e1m2;quit" extra');
   assertEqual(localServerCommandText(), '"changelevel" "e1m2;quit" "extra"');
 
   // in-thread: runs here, sends nothing

@@ -23,7 +23,7 @@ const {
 } = await import("../../src/core/draw/render.ts");
 const { SCR_Init } = await import("../../src/core/draw/gl_screen.ts");
 const { r_waterwarp } = await import("../../src/render/glquake.ts");
-const { Cvar_FindVar } = await import("../../src/core/console/cvar.ts");
+const { cvarFindVar } = await import("../../src/core/console/cvar.ts");
 const types_mod = await import("../../src/core/model/mod_types.ts");
 const model_mod = await import("../../src/core/model/model.ts");
 const { COM_AddPack } = await import("../../src/core/pak/pak.ts");
@@ -289,10 +289,10 @@ Deno.test("R_GunFovScale follows Ironwail for fov above 90 only", () => {
 // not in the renderer, so a host with no renderer accepts cfgs that set it.
 Deno.test("SCR_Init registers cl_gun_fovscale and r_waterwarp", () => {
   SCR_Init();
-  if (Cvar_FindVar("cl_gun_fovscale") !== cl_gun_fovscale) {
+  if (cvarFindVar("cl_gun_fovscale") !== cl_gun_fovscale) {
     throw new Error("cl_gun_fovscale is not registered");
   }
-  if (Cvar_FindVar("r_waterwarp") !== r_waterwarp) {
+  if (cvarFindVar("r_waterwarp") !== r_waterwarp) {
     throw new Error("r_waterwarp is not registered");
   }
 });

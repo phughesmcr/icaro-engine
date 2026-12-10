@@ -9,7 +9,7 @@ const THREE = await import("three");
 const { cl } = await import("../../src/core/client/client.ts");
 const glquake = await import("../../src/render/glquake.ts");
 const { sv_gravity } = await import("../../src/core/server/sv_phys.ts");
-const { Cvar_FindVar, Cvar_RegisterVariable, Cvar_Set } = await import(
+const { cvarFindVar, cvarRegisterVariable, cvarSet } = await import(
   "../../src/core/console/cvar.ts"
 );
 const {
@@ -83,17 +83,17 @@ Deno.test("particles read live gravity from the registered cvar", () => {
   const scene = new THREE.Scene();
 
   try {
-    const registeredGravity = Cvar_FindVar("sv_gravity");
-    if (registeredGravity == null) Cvar_RegisterVariable(sv_gravity);
+    const registeredGravity = cvarFindVar("sv_gravity");
+    if (registeredGravity == null) cvarRegisterVariable(sv_gravity);
     assertEqual(
-      Cvar_FindVar("sv_gravity"),
+      cvarFindVar("sv_gravity"),
       sv_gravity,
       "gravity cvar identity",
     );
 
     R_InitParticles();
     R_SetParticleScene(scene);
-    Cvar_Set("sv_gravity", "0");
+    cvarSet("sv_gravity", "0");
     cl.time = 10;
     cl.oldtime = 9.9;
     R_RocketTrail(
@@ -108,7 +108,7 @@ Deno.test("particles read live gravity from the registered cvar", () => {
     R_DrawParticles();
     assertNear(positions[2], startZ, 1e-6, "zero-gravity particle height");
 
-    Cvar_Set("sv_gravity", "200");
+    cvarSet("sv_gravity", "200");
     R_DrawParticles();
     assertNear(
       positions[2],
@@ -133,7 +133,7 @@ Deno.test("particles read live gravity from the registered cvar", () => {
   } finally {
     R_ClearParticles();
     R_DrawParticles();
-    Cvar_Set("sv_gravity", oldGravity);
+    cvarSet("sv_gravity", oldGravity);
     cl.time = oldTime;
     cl.oldtime = oldOldtime;
     glquake._allGameTextures.splice(

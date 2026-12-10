@@ -30,11 +30,11 @@ import {
 import { Turnstile_Cancel, Turnstile_GetToken } from "../turnstile.ts";
 import { HostHidden_SetHosting } from "../host_hidden.ts";
 
-const Con_Printf = (...args: Parameters<NetPort["conPrintf"]>) =>
+const conPrintf = (...args: Parameters<NetPort["conPrintf"]>) =>
   net_port.conPrintf(...args);
-const Con_DPrintf = (...args: Parameters<NetPort["conDPrintf"]>) =>
+const conDPrintf = (...args: Parameters<NetPort["conDPrintf"]>) =>
   net_port.conDPrintf(...args);
-const Cvar_Set = (name: string, val: string) => net_port.cvarSet(name, val);
+const cvarSet = (name: string, val: string) => net_port.cvarSet(name, val);
 
 /** The lobby's record of a room (lobby/lobby_rtc.ts); id is its code */
 export interface rtclobby_room_t {
@@ -196,7 +196,7 @@ function _RTCLobby_Send(
   try {
     session.socket.send(_RTCLobby_Frame(type, value));
   } catch (error) {
-    Con_DPrintf("Lobby send failed: " + (error as Error).message + "\n");
+    conDPrintf("Lobby send failed: " + (error as Error).message + "\n");
   }
 }
 
@@ -318,7 +318,7 @@ function _RTCLobby_Request(
       ) {
         RTC_HandleSignal(frame.value.from, frame.value.kind, frame.value.data);
       } else if (frame.type === LOBBY_ERROR) {
-        Con_DPrintf("Lobby: " + frame.value + "\n");
+        conDPrintf("Lobby: " + frame.value + "\n");
       }
     };
 
@@ -556,7 +556,7 @@ export async function RTCLobby_HostRoom(
   // A request resolves only once the lobby has sent the room
   session.code = session.room!.id;
   session.onLost = () => {
-    Con_Printf(
+    conPrintf(
       "Lost the lobby: new players can't join room %s\n",
       session.code,
     );
@@ -669,7 +669,7 @@ export function RTCLobby_ServerShutdown(): void {
 
   host_armed = false;
   if (host_session !== null) {
-    Con_DPrintf("Closing lobby room %s\n", host_session.code);
+    conDPrintf("Closing lobby room %s\n", host_session.code);
   }
   host_token++;
   _RTCLobby_EndHost();
@@ -680,8 +680,8 @@ export function RTCLobby_ServerShutdown(): void {
 function _RTCLobby_ResetRules() {
   if (rules_set === false) return;
   rules_set = false;
-  Cvar_Set("noexit", "0");
-  Cvar_Set("samelevel", "0");
+  cvarSet("noexit", "0");
+  cvarSet("samelevel", "0");
 }
 
 /** The lobby sessions, for tests (RTCLobby_GetStateForTest). */

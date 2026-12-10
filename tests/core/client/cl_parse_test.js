@@ -894,7 +894,7 @@ function fuzzClient() {
       "../../../src/app/headless_host.ts"
     );
     const { contentGame } = await import("../../../src/app/client_games.ts");
-    const { Cbuf_AddText } = await import("../../../src/core/console/cmd.ts");
+    const { cbufAddText } = await import("../../../src/core/console/cmd.ts");
     const quiet = (await import("../../support/fuzz.js")).FZ_Quiet();
     const captured = [];
     await TD_WithBasePak((pak) => headless_init(contentGame, { pak }));
@@ -916,7 +916,7 @@ function fuzzClient() {
         sound_precache: cl.sound_precache.slice(),
         worldmodel: cl.worldmodel,
       };
-      Cbuf_AddText("disconnect\n");
+      cbufAddText("disconnect\n");
       headless_frame();
       return { captured, level };
     } finally {

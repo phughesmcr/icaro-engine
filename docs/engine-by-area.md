@@ -48,9 +48,9 @@ Origin headers. December 2026.
 
 | Folder | Quake pieces |
 | --- | --- |
-| `src/core/console/console.ts`, `console_host.ts`, `console_system.ts`, `con_buffer.ts`, `con_tab.ts`, `con_draw.ts`, `con_state.ts`, `sprintf.ts` | Con_Printf, Con_Draw, notify, tab completion, scrollback buffer, `ConsoleSystem` container, and `sprintf`. |
+| `src/core/console/console.ts`, `console_host.ts`, `console_system.ts`, `con_buffer.ts`, `con_tab.ts`, `con_draw.ts`, `conState.ts`, `sprintf.ts` | conPrintf, Con_Draw, notify, tab completion, scrollback buffer, `ConsoleSystem` container, and `sprintf`. |
 | `src/core/console/cmd.ts`, `cmd_system.ts`, `cbuf.ts`, `cmd_args.ts`, `cmd_state.ts` | Cbuf_AddText, Cbuf_Execute, tokenized args, and Cmd_AddCommand. |
-| `src/core/console/cvar.ts`, `cvar_registry.ts`, `cvar_cmds.ts`, `cvar_state.ts` | Cvar_RegisterVariable, Cvar_Set, Cvar_Command, and cvar console commands. |
+| `src/core/console/cvar.ts`, `cvar_registry.ts`, `cvar_cmds.ts`, `cvarState.ts` | cvarRegisterVariable, cvarSet, cvarCommand, and cvar console commands. |
 | `src/core/draw/` | Console draw primitives (`Draw_Character`, `Draw_ConsoleBackground`). Console drawing orchestration lives in `src/core/console/con_draw.ts`. |
 
 ### Files and status
@@ -89,7 +89,7 @@ they are confirmation items, not gap rows.
 Source: Ironwail /tmp/ironwail/Quake and QuakeSpasm /tmp/quakespasm/Quake,
 compared with src/ Origin headers and symbol searches, December 2026.
 
-QuakeSpasm-Spiked: set, seta, and Cvar_Create (cvar.ts cites Quakespasm-Spiked
+QuakeSpasm-Spiked: set, seta, and cvarCreate (cvar.ts cites Quakespasm-Spiked
 cvar.c). These are in src/, so they are confirmation items, not gap rows.
 
 Source: Shpoike/Quakespasm qsrebase and fte-team/fteqw, compared with src/,

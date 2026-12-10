@@ -55,15 +55,15 @@ let commandsRegistered = false;
 function registerTestCommands() {
   if (commandsRegistered) return;
   commandsRegistered = true;
-  cmd.Cbuf_Init();
+  cmd.cbufInit();
   for (const name of ["ta", "tb", "tc"]) {
-    cmd.Cmd_AddCommand("+" + name, () => executed.push("+" + name));
-    cmd.Cmd_AddCommand("-" + name, () => executed.push("-" + name));
+    cmd.cmdAddCommand("+" + name, () => executed.push("+" + name));
+    cmd.cmdAddCommand("-" + name, () => executed.push("-" + name));
   }
 }
 
 function run() {
-  cmd.Cbuf_Execute();
+  cmd.cbufExecute();
   const out = executed.slice();
   executed.length = 0;
   return out;
@@ -742,7 +742,7 @@ Deno.test("touch: weapon buttons queue impulse 10 / 12", () => {
     touch.Touch_Init(document.body);
     touch.Touch_Enable();
     const impulses = [];
-    cmd.Cmd_AddCommand("impulse", () => impulses.push(cmd.Cmd_Argv(1)));
+    cmd.cmdAddCommand("impulse", () => impulses.push(cmd.cmdArgv(1)));
 
     // WPN▶ cycles on release (a longer hold opens the weapon wheel)
     byId("touch-weapon-next").fire(
@@ -2353,7 +2353,7 @@ Deno.test("QuakeSpasm: in game, pad buttons send the controller keys while they 
   const { cls, ca_connected } = await import(
     "../../../src/core/client/client.ts"
   );
-  const { Cvar_Set } = await import("../../../src/core/console/cvar.ts");
+  const { cvarSet } = await import("../../../src/core/console/cvar.ts");
   const oldDest = keyState.keyDest;
   const oldState = cls.state;
   const savedNav = Object.getOwnPropertyDescriptor(globalThis, "navigator");
@@ -2403,13 +2403,13 @@ Deno.test("QuakeSpasm: in game, pad buttons send the controller keys while they 
       assertEqual(run().join(","), "+ta,-ta", "released after console");
 
       // joy_enable 0 ignores the pad
-      Cvar_Set("joy_enable", "0");
+      cvarSet("joy_enable", "0");
       try {
         press(0, true);
         press(0, false);
         assertEqual(run().join(","), "", "joy_enable 0");
       } finally {
-        Cvar_Set("joy_enable", "1");
+        cvarSet("joy_enable", "1");
       }
 
       unbindAll();
@@ -2426,7 +2426,7 @@ Deno.test("pad buttons send keys from IN_Commands before signing on, and once wi
   const { cls, cl, ca_connected } = await import(
     "../../../src/core/client/client.ts"
   );
-  const { Cvar_Set } = await import("../../../src/core/console/cvar.ts");
+  const { cvarSet } = await import("../../../src/core/console/cvar.ts");
   const oldDest = keyState.keyDest;
   const oldState = cls.state;
   const oldSignon = cls.signon;
@@ -2497,12 +2497,12 @@ Deno.test("pad buttons send keys from IN_Commands before signing on, and once wi
 
       // joy_enable 0 releases what the pad holds
       input.IN_Commands();
-      Cvar_Set("joy_enable", "0");
+      cvarSet("joy_enable", "0");
       input.IN_Commands();
       assertEqual(run().join(","), "+tc,-tc", "released");
     });
   } finally {
-    Cvar_Set("joy_enable", "1");
+    cvarSet("joy_enable", "1");
     pad.buttons = pad.buttons.map(() => ({ pressed: false, value: 0 }));
     input.IN_Commands();
     unbindAll();

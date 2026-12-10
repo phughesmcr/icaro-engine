@@ -31,7 +31,7 @@ const { Draw_GetVirtualWidth, Draw_GetVirtualHeight } = await import(
 const { CSHIFT_DAMAGE, NUM_CSHIFTS } = await import(
   "../../../src/core/client/client.ts"
 );
-const { Cvar_SetValue, Cvar_RegisterVariable } = await import(
+const { cvarSetValue, cvarRegisterVariable } = await import(
   "../../../src/core/console/cvar.ts"
 );
 const { CL_ParseClientdata } = await import(
@@ -47,7 +47,7 @@ const { sv } = await import("../../../src/core/server/server.ts");
 
 const { r_refdef } = await import("../../../src/core/draw/render.ts");
 
-const { Cvar_FindVar, Cvar_Set } = await import(
+const { cvarFindVar, cvarSet } = await import(
   "../../../src/core/console/cvar.ts"
 );
 
@@ -66,11 +66,11 @@ const { R_AddEfrags, R_Efrag_Init } = await import(
 );
 
 Deno.test("cl_bobcycle 0 does not bob", () => {
-  if (Cvar_FindVar("cl_bobcycle") === null) {
+  if (cvarFindVar("cl_bobcycle") === null) {
     view.V_Init();
   }
 
-  const cycle = Cvar_FindVar("cl_bobcycle");
+  const cycle = cvarFindVar("cl_bobcycle");
   const saved = {
     cycle: cycle.string,
     active: sv.active,
@@ -86,7 +86,7 @@ Deno.test("cl_bobcycle 0 does not bob", () => {
     cl.velocity[0] = 320;
     cl.velocity[1] = 0;
 
-    Cvar_Set("cl_bobcycle", "0.6");
+    cvarSet("cl_bobcycle", "0.6");
     const bob = view.V_CalcBob();
     assertEqual(
       Number.isFinite(bob) && bob !== 0,
@@ -94,10 +94,10 @@ Deno.test("cl_bobcycle 0 does not bob", () => {
       "bob with cl_bobcycle 0.6",
     );
 
-    Cvar_Set("cl_bobcycle", "0");
+    cvarSet("cl_bobcycle", "0");
     assertEqual(view.V_CalcBob(), 0, "bob with cl_bobcycle 0");
   } finally {
-    Cvar_Set("cl_bobcycle", saved.cycle);
+    cvarSet("cl_bobcycle", saved.cycle);
     sv.active = saved.active;
     cls.demoplayback = saved.demo;
     cl.time = saved.time;
@@ -190,7 +190,7 @@ Deno.test("efrags are allocated on demand once the pool is used up", () => {
 });
 
 Deno.test("stair smoothing is skipped in noclip", () => {
-  if (Cvar_FindVar("cl_bobcycle") === null) {
+  if (cvarFindVar("cl_bobcycle") === null) {
     view.V_Init();
   }
 
@@ -262,10 +262,10 @@ Deno.test("stair smoothing is skipped in noclip", () => {
 });
 
 Deno.test("QuakeSpasm r_viewmodel_quake 0 drops id's gun height fudge", () => {
-  if (Cvar_FindVar("cl_bobcycle") === null) {
+  if (cvarFindVar("cl_bobcycle") === null) {
     view.V_Init();
   }
-  if (Cvar_FindVar("r_viewmodel_quake") === null) {
+  if (cvarFindVar("r_viewmodel_quake") === null) {
     throw new Error("V_Init did not register r_viewmodel_quake");
   }
 
@@ -300,10 +300,10 @@ Deno.test("QuakeSpasm r_viewmodel_quake 0 drops id's gun height fudge", () => {
 
     assertEqual(view.r_viewmodel_quake.string, "1", "default keeps id's view");
     const fudged = gunZ();
-    Cvar_Set("r_viewmodel_quake", "0");
+    cvarSet("r_viewmodel_quake", "0");
     assertNear(fudged - gunZ(), 2, 1e-4, "viewsize 100 raises the gun by 2");
   } finally {
-    Cvar_Set("r_viewmodel_quake", "1");
+    cvarSet("r_viewmodel_quake", "1");
     scr_viewsize.value = saved.viewsize;
     sv.active = saved.active;
     cl.viewentity = saved.viewentity;
@@ -390,7 +390,7 @@ Deno.test("intermission screen is centred and the status bar is hidden", () => {
 // QuakeSpasm's gl_cshiftpercent_contents/_damage/_bonus/_powerup scale each
 // colour shift on top of gl_cshiftpercent.
 
-if (Cvar_FindVar("gl_cshiftpercent_damage") === null) {
+if (cvarFindVar("gl_cshiftpercent_damage") === null) {
   V_Init();
 }
 
@@ -405,11 +405,11 @@ Deno.test("gl_cshiftpercent_* scale each colour shift", () => {
     V_CalcBlend();
     assertNear(v_blend[3], 102 / 255, 1e-5, "all at 100: id blend");
 
-    Cvar_SetValue("gl_cshiftpercent_damage", 50);
+    cvarSetValue("gl_cshiftpercent_damage", 50);
     V_CalcBlend();
     assertNear(v_blend[3], 51 / 255, 1e-5, "damage at 50%");
 
-    Cvar_SetValue("gl_cshiftpercent", 50);
+    cvarSetValue("gl_cshiftpercent", 50);
     V_CalcBlend();
     assertNear(
       v_blend[3],
@@ -418,7 +418,7 @@ Deno.test("gl_cshiftpercent_* scale each colour shift", () => {
       "multiplies with gl_cshiftpercent",
     );
 
-    Cvar_SetValue("gl_cshiftpercent_contents", 0); // other types are unaffected
+    cvarSetValue("gl_cshiftpercent_contents", 0); // other types are unaffected
     V_CalcBlend();
     assertNear(
       v_blend[3],
@@ -438,17 +438,17 @@ Deno.test("gl_cshiftpercent_* scale each colour shift", () => {
         "gl_cshiftpercent_damage",
       ]
     ) {
-      Cvar_SetValue(name, 100);
+      cvarSetValue(name, 100);
     }
     saved.forEach((p, i) => cl.cshifts[i].percent = p);
     V_CalcBlend();
   }
 });
 
-Cvar_RegisterVariable(v_gunkick);
+cvarRegisterVariable(v_gunkick);
 
 function kick(mode) {
-  Cvar_SetValue("v_gunkick", mode);
+  cvarSetValue("v_gunkick", mode);
   const angles = new Float32Array(3);
   V_AddPunchAngles(angles);
   return angles[0];
@@ -478,7 +478,7 @@ Deno.test("v_gunkick 0, 1 and 2", () => {
     cl.time = 5.3;
     assertNear(kick(2), -2, 1e-4, "unchanged punch does not restart the lerp");
   } finally {
-    Cvar_SetValue("v_gunkick", 1);
+    cvarSetValue("v_gunkick", 1);
     cl.time = saved.time;
     cl.punchangle.set(saved.punch);
     V_ResetPunchAngles();
@@ -522,7 +522,7 @@ Deno.test("svc_clientdata feeds the lerped kick and V_ResetPunchAngles clears it
     V_ResetPunchAngles(); // CL_ClearState
     assertNear(kick(2), 0, 1e-4, "reset clears the previous and current punch");
   } finally {
-    Cvar_SetValue("v_gunkick", 1);
+    cvarSetValue("v_gunkick", 1);
     cl.time = saved.time;
     cl.items = saved.items;
     cl.stats.set(saved.stats);
@@ -554,6 +554,6 @@ Deno.test("the view cvars Ironwail archives are saved in config.cfg", () => {
       "gl_cshiftpercent_powerup",
     ]
   ) {
-    assertEqual(Cvar_FindVar(name)?.archive, true, name);
+    assertEqual(cvarFindVar(name)?.archive, true, name);
   }
 });

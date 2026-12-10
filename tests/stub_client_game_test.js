@@ -14,7 +14,7 @@ import {
   headless_init,
   headless_map,
 } from "../src/app/headless_host.ts";
-import { Cmd_AddCommand, Cmd_Exists } from "../src/core/console/cmd.ts";
+import { cmdAddCommand, cmdExists } from "../src/core/console/cmd.ts";
 import { cl, cls } from "../src/core/client/client.ts";
 import { ca_connected, SIGNONS } from "../src/core/host/client_host.ts";
 import {
@@ -104,7 +104,7 @@ const stub = {
     defaultCfg: null,
     roomRules: null,
     initCommands() {
-      Cmd_AddCommand("stub_game", () => {});
+      cmdAddCommand("stub_game", () => {});
     },
   },
   clientGame: {
@@ -129,9 +129,9 @@ Deno.test("a stub game boots a headless client and runs a map", async () => {
 
   assert(game_client_state.client === stubClient, "the stub's GameClient");
   assert(game_client_state.protocolId === "stub", "the stub's protocol id");
-  assert(Cmd_Exists("stub_game"), "the stub's command");
+  assert(cmdExists("stub_game"), "the stub's command");
   for (const name of ["give", "menu_main", "+showscores"]) {
-    assert(!Cmd_Exists(name), name + " is Quake's, not the engine's");
+    assert(!cmdExists(name), name + " is Quake's, not the engine's");
   }
   for (
     const name of ["initMenus", "initScreen", "initHud", "tempEntities.init"]

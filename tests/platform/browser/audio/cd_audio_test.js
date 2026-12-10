@@ -15,8 +15,8 @@ const { COM_LAZY_PAK_SIZE } = await import(
   "../../../../src/core/pak/pak_readers.ts"
 );
 const sound = await import("../../../../src/core/sound/sound.ts");
-cmd.Cbuf_Init();
-cmd.Cmd_Init();
+cmd.cbufInit();
+cmd.cmdInit();
 
 // a stand-in for HTMLAudioElement
 class FakeAudio {
@@ -84,7 +84,7 @@ async function withCD(fn) {
 }
 
 function stopMusic() {
-  cmd.Cmd_ExecuteString("music_stop", cmd.src_command);
+  cmd.cmdExecuteString("music_stop", cmd.srcCommand);
 }
 
 Deno.test("a stopped track does not come back on unpause", async () => {
@@ -288,13 +288,13 @@ Deno.test("routed through the gain node, the node alone sets the level", async (
 
 Deno.test("bgmvolume is kept between 0 and 1", async () => {
   await withSound("ok", (gains) => {
-    cvar.Cvar_SetValue("bgmvolume", 3);
+    cvar.cvarSetValue("bgmvolume", 3);
     cd_audio.CDAudio_Play(2, true);
     const gain = gains[gains.length - 1];
     assertEqual(sound.bgmvolume.value, 1, "clamped at play");
     assertEqual(gain.gain.value, 1, "gain at play");
 
-    cvar.Cvar_SetValue("bgmvolume", -1);
+    cvar.cvarSetValue("bgmvolume", -1);
     cd_audio.CDAudio_Update();
     assertEqual(sound.bgmvolume.value, 0, "clamped by Update");
     assertEqual(gain.gain.value, 0, "gain after Update");

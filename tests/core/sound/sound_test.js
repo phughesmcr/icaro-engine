@@ -14,8 +14,8 @@ const snd_dma = await import("../../../src/core/sound/snd_dma.ts");
 const snd_mem = await import("../../../src/core/sound/snd_mem.ts");
 const { cl } = await import("../../../src/core/client/client.ts");
 
-cmd.Cbuf_Init();
-cmd.Cmd_Init();
+cmd.cbufInit();
+cmd.cmdInit();
 
 addFakePack([
   { name: "sound/test/tone11.wav", data: makeWav(1000) },
@@ -99,7 +99,7 @@ Deno.test("channel limits: 128 dynamic channels and 1024 in all, as in QuakeSpas
 // AMBIENTS
 
 Deno.test("ambient_level 0 stops the ambient loops, and they come back at their old level", () => {
-  const oldLevel = cvar.Cvar_VariableString("ambient_level");
+  const oldLevel = cvar.cvarVariableString("ambient_level");
   const leaf = {
     contents: -1,
     ambient_sound_level: new Uint8Array([255, 0, 0, 0]),
@@ -133,13 +133,13 @@ Deno.test("ambient_level 0 stops the ambient loops, and they come back at their 
       const level = water.master_vol;
       assertEqual(Math.round(level), 77, "faded up to ambient_level * 255");
 
-      cvar.Cvar_Set("ambient_level", "0");
+      cvar.cvarSet("ambient_level", "0");
       snd_dma.S_Update(v, v, v, v);
       assertEqual(first.stopped, true, "looping source stopped");
       assertEqual(water.sfx, null, "sfx cleared as in C");
       assertEqual(water.master_vol, level, "master_vol kept as in C");
 
-      cvar.Cvar_Set("ambient_level", "0.3");
+      cvar.cvarSet("ambient_level", "0.3");
       snd_dma.S_Update(v, v, v, v);
       assertEqual(ctx.playing.length, 1, "water ambient restarted");
       assertEqual(
@@ -149,7 +149,7 @@ Deno.test("ambient_level 0 stops the ambient loops, and they come back at their 
       );
     });
   } finally {
-    cvar.Cvar_Set("ambient_level", oldLevel);
+    cvar.cvarSet("ambient_level", oldLevel);
     snd_dma.S_SetListener(null);
   }
 });

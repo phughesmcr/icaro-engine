@@ -188,7 +188,7 @@ export { glpoly_t } from "../core/model/mod_types.ts";
 
 export const d_lightstylevalue = new Int32Array(256);
 
-// CVARS (placeholder objects matching cvar_t structure)
+// CVARS (placeholder objects matching Cvar structure)
 
 export const r_norefresh: CvarDesc = {
   name: "r_norefresh",

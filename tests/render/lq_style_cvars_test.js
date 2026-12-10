@@ -12,7 +12,7 @@ const gl_rmisc = await import("../../src/render/gl_rmisc.ts");
 const common = await import("../../src/core/common/common.ts");
 const cmd = await import("../../src/core/console/cmd.ts");
 const consolejs = await import("../../src/core/console/console.ts");
-const { Cvar_FindVar, Cvar_Set } = await import(
+const { cvarFindVar, cvarSet } = await import(
   "../../src/core/console/cvar.ts"
 );
 const vid = await import("../../src/platform/browser/vid.ts");
@@ -56,17 +56,17 @@ Deno.test("R_Init registers Ironwail's names, defaults and archive flags", () =>
       ["r_showbboxes", "0", false],
     ]
   ) {
-    const cvar = Cvar_FindVar(name);
+    const cvar = cvarFindVar(name);
     if (cvar === null) throw new Error(name + " not registered");
-    assertEqual(cvar.default_string, value, name + " default");
+    assertEqual(cvar.defaultString, value, name + " default");
     assertEqual(cvar.archive, archive, name + " archive");
   }
 });
 
 Deno.test("LibreQuake's style and dev cvars are known commands", () => {
   gl_rmisc.R_Init();
-  cmd.Cbuf_Init();
-  cmd.Cmd_Init();
+  cmd.cbufInit();
+  cmd.cmdInit();
   const printed = [];
   common.Con_SetPrintFunctions(
     (fmt, ...args) =>
@@ -81,20 +81,20 @@ Deno.test("LibreQuake's style and dev cvars are known commands", () => {
     "r_showbboxes",
     "r_showtris",
   ];
-  const old = names.map((n) => Cvar_FindVar(n).string);
+  const old = names.map((n) => cvarFindVar(n).string);
   try {
-    cmd.Cbuf_AddText(
+    cmd.cbufAddText(
       "r_softemu 3\nr_scale 4\ntoggle r_showbboxes\ntoggle r_showtris\n",
     );
-    cmd.Cbuf_Execute();
+    cmd.cbufExecute();
     const out = printed.join("");
     if (out.includes("Unknown command")) throw new Error(out);
-    assertEqual(Cvar_FindVar("r_softemu").value, 3, "r_softemu set");
-    assertEqual(Cvar_FindVar("r_scale").value, 4, "r_scale set");
-    assertEqual(Cvar_FindVar("r_showbboxes").value, 1, "r_showbboxes on");
-    assertEqual(Cvar_FindVar("r_showtris").value, 1, "r_showtris on");
+    assertEqual(cvarFindVar("r_softemu").value, 3, "r_softemu set");
+    assertEqual(cvarFindVar("r_scale").value, 4, "r_scale set");
+    assertEqual(cvarFindVar("r_showbboxes").value, 1, "r_showbboxes on");
+    assertEqual(cvarFindVar("r_showtris").value, 1, "r_showtris on");
   } finally {
-    names.forEach((n, i) => Cvar_Set(n, old[i]));
+    names.forEach((n, i) => cvarSet(n, old[i]));
     common.Con_SetPrintFunctions(null, null);
   }
 });

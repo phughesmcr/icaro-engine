@@ -53,8 +53,8 @@ common.Con_SetPrintFunctions(
   () => {},
 );
 zone.Memory_Init();
-cmd.Cbuf_Init();
-cmd.Cmd_Init();
+cmd.cbufInit();
+cmd.cmdInit();
 host_cmd.Host_InitCommands(quakeGame);
 await import("../../../src/core/pak/pak.ts");
 await import("../../../src/core/server/sv_phys.ts");
@@ -137,13 +137,13 @@ Deno.test("demo recording writes each received non-keepalive message", async () 
       return 1;
     };
 
-    cmd.Cmd_TokenizeString("record capture");
+    cmd.cmdTokenizeString("record capture");
     demo.CL_Record_f();
     recordingStarted = true;
     assertEqual(demo.CL_GetMessage(), 2, "unreliable network message result");
     cl.viewangles.set([-1.5, 2.25, 180]);
     assertEqual(demo.CL_GetMessage(), 1, "reliable network message result");
-    cmd.Cmd_TokenizeString("stop");
+    cmd.cmdTokenizeString("stop");
     demo.CL_Stop_f();
     recordingStarted = false;
 
@@ -183,7 +183,7 @@ Deno.test("demo recording writes each received non-keepalive message", async () 
     assertEqual(offset, bytes.length, "demo file end");
   } finally {
     if (recordingStarted === true) {
-      cmd.Cmd_TokenizeString("stop");
+      cmd.cmdTokenizeString("stop");
       demo.CL_Stop_f();
     }
     net.net_drivers[7] = oldDriver;
@@ -515,7 +515,7 @@ Deno.test("pause during a demo freezes it, and a second pause resumes", () => {
     assertEqual(cls.demopaused, false, "starts unpaused");
     cls.signon = 0; // always grab until fully connected
 
-    cmd.Cmd_ExecuteString("pause", cmd.src_command);
+    cmd.cmdExecuteString("pause", cmd.srcCommand);
     assertEqual(cls.demopaused, true, "paused");
     assertEqual(Boolean(cl.paused), true, "cl.paused shows the plaque");
 
@@ -527,13 +527,13 @@ Deno.test("pause during a demo freezes it, and a second pause resumes", () => {
     assertEqual(cl.time, 1, "cl.time held");
     assertEqual(cls.demopos, pos, "nothing read");
 
-    cmd.Cmd_ExecuteString("pause", cmd.src_command);
+    cmd.cmdExecuteString("pause", cmd.srcCommand);
     assertEqual(cls.demopaused, false, "resumed");
     assertEqual(Boolean(cl.paused), false, "plaque gone");
     assertEqual(demo.CL_GetMessage(), 1, "reads again");
 
     // stopping a paused demo clears the pause
-    cmd.Cmd_ExecuteString("pause", cmd.src_command);
+    cmd.cmdExecuteString("pause", cmd.srcCommand);
     demo.CL_StopPlayback();
     assertEqual(cls.demopaused, false, "stop clears demopaused");
     assertEqual(Boolean(cl.paused), false, "stop clears cl.paused");
@@ -561,9 +561,9 @@ function output(fn) {
 
 zone.Memory_Init();
 
-cmd.Cbuf_Init();
+cmd.cbufInit();
 
-cmd.Cmd_Init();
+cmd.cmdInit();
 
 host_cmd.Host_InitCommands(quakeGame);
 

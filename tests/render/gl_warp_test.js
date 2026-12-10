@@ -10,7 +10,7 @@ const { Con_SetPrintFunctions } = await import(
 const { TR_BindClient } = await import("../support/render_bind.js");
 TR_BindClient();
 
-// Runs fn and returns what it printed through Con_Printf
+// Runs fn and returns what it printed through conPrintf
 function capturePrints(fn) {
   const printed = [];
   Con_SetPrintFunctions((text) => printed.push(text), null);

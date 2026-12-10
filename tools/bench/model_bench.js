@@ -7,7 +7,7 @@
 //
 // Not part of the engine or the test suite.
 
-import { Cmd_Init } from "../../src/core/console/cmd.ts";
+import { cmdInit } from "../../src/core/console/cmd.ts";
 import { Mod_FindName } from "../../src/core/model/mod_shared.ts";
 import {
   Mod_ForName,
@@ -36,7 +36,7 @@ const { Mod_RegisterUploader } = await import("../../src/core/model/model.ts");
 Mod_RegisterUploader(GL_ModelUploader);
 
 const pakPath = await bench_mount(BASE === null ? [] : ["-base", BASE], () => {
-  Cmd_Init();
+  cmdInit();
   Mod_Init();
   R_InitTextures();
 });

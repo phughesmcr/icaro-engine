@@ -6,8 +6,8 @@
 // cycle. sv_main.ts and host.ts re-export them under their old homes.
 
 import {
-  Con_DPrintf,
-  Con_Printf,
+  conDPrintf,
+  conPrintf,
   MSG_WriteByte,
   MSG_WriteChar,
   MSG_WriteCoord,
@@ -172,7 +172,7 @@ export function SV_StartSound(
   if (volume < 0) {
     server_context.Host_Error("SV_StartSound: volume = " + volume);
   } else if (volume > 255) {
-    Con_Printf("SV_StartSound: volume = " + volume + "\n");
+    conPrintf("SV_StartSound: volume = " + volume + "\n");
     volume = 255;
   }
 
@@ -183,7 +183,7 @@ export function SV_StartSound(
   if (channel < 0 || channel > 255) {
     server_context.Host_Error("SV_StartSound: channel = " + channel);
   } else if (channel > 7) {
-    Con_DPrintf("SV_StartSound: channel = " + channel + "\n");
+    conDPrintf("SV_StartSound: channel = " + channel + "\n");
   }
 
   // Ironwail's MAX_DATAGRAM-21, the largest svc_sound (C: -16)
@@ -204,7 +204,7 @@ export function SV_StartSound(
   }
 
   if (sound_num === MAX_SOUNDS || sv.sound_precache[sound_num] == null) {
-    Con_Printf("SV_StartSound: " + sample + " not precacheed\n");
+    conPrintf("SV_StartSound: " + sample + " not precacheed\n");
     return;
   }
 
@@ -280,7 +280,7 @@ export function SV_LocalSound(client: client_t, sample: string) {
   }
 
   if (sound_num === MAX_SOUNDS || sv.sound_precache[sound_num] == null) {
-    Con_Printf("SV_LocalSound: %s not precached\n", sample);
+    conPrintf("SV_LocalSound: %s not precached\n", sample);
     return;
   }
 

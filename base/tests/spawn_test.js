@@ -12,8 +12,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { headless_init, headless_map } from "../../src/app/headless_host.ts";
 import { contentGame } from "../../src/app/client_games.ts";
-import { Cvar_SetValue } from "../../src/core/console/cvar.ts";
-import { Con_SetAgentHook } from "../../src/core/console/console.ts";
+import { cvarSetValue } from "../../src/core/console/cvar.ts";
+import { conSetAgentHook } from "../../src/core/console/console.ts";
 import { host_state } from "../../src/core/host/host_state.ts";
 import { EDICT_TO_PROG, PR_GetString } from "../../src/core/progs/progs.ts";
 import { ED_NewString } from "../../src/core/progs/pr_edict.ts";
@@ -44,7 +44,7 @@ const realLog = console.log;
 const quiet = globalThis.__ICARO_QUIET_LOGS;
 globalThis.__ICARO_QUIET_LOGS = true;
 console.log = (...args) => lines.push(args.join(" "));
-Con_SetAgentHook((txt) => lines.push(txt));
+conSetAgentHook((txt) => lines.push(txt));
 try {
   await headless_init(contentGame, {
     pak: pakPath,
@@ -58,8 +58,8 @@ try {
 /** Loads a map with player 0 alone in it */
 async function load(map, coop) {
   for (let i = 1; i < svs.maxclients; i++) svs.clients[i].active = false;
-  Cvar_SetValue("coop", coop);
-  Cvar_SetValue("deathmatch", coop === 1 ? 0 : 1);
+  cvarSetValue("coop", coop);
+  cvarSetValue("deathmatch", coop === 1 ? 0 : 1);
   await headless_map(map);
 }
 

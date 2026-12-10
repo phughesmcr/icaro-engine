@@ -20,7 +20,7 @@
  * @module
  */
 
-import { Cvar_RegisterVariable, cvar_t } from "../console/cvar.ts";
+import { Cvar, cvarRegisterVariable } from "../console/cvar.ts";
 import { MAX_SCOREBOARD } from "../common/engine_defs.ts";
 import type { Vec3Read } from "../common/mathlib.ts";
 import type { edict_t } from "../progs/progs.ts";
@@ -33,7 +33,7 @@ import {
 } from "./world.ts";
 
 /** 0 turns lag compensation off */
-export const sv_antilag = new cvar_t("sv_antilag", "1");
+export const sv_antilag = new Cvar("sv_antilag", "1");
 
 /** A move's view time when it has none: nothing is rewound */
 export const ANTILAG_NONE = -1;
@@ -64,7 +64,7 @@ const _lagged: Float32Array[] = [];
 for (let i = 0; i < MAX_SCOREBOARD; i++) _lagged.push(new Float32Array(3));
 
 export function SV_AntilagInit(): void {
-  Cvar_RegisterVariable(sv_antilag);
+  cvarRegisterVariable(sv_antilag);
 }
 
 /** Forgets the history (a new level: sv.time starts again) */

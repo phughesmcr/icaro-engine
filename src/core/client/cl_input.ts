@@ -4,15 +4,15 @@
 import { SERVER_OK, URL_SAFE } from "../../platform/trust.ts";
 import { PITCH, ROLL, YAW } from "../common/engine_defs.ts";
 import {
-  Con_Printf,
+  conPrintf,
   MSG_WriteAngle16,
   MSG_WriteByte,
   MSG_WriteFloat,
   MSG_WriteShort,
   Q_atoi,
 } from "../common/common.ts";
-import { Cmd_AddCommand, Cmd_Argv } from "../console/cmd.ts";
-import { Cvar_RegisterVariable, cvar_t } from "../console/cvar.ts";
+import { cmdAddCommand, cmdArgv } from "../console/cmd.ts";
+import { Cvar, cvarRegisterVariable } from "../console/cvar.ts";
 import {
   clc_delta,
   clc_move,
@@ -137,7 +137,7 @@ export const in_down = new kbutton_t();
 let in_impulse = 0;
 
 function KeyDown(b: kbutton_t): void {
-  const c = Cmd_Argv(1);
+  const c = cmdArgv(1);
   let k;
   if (c.length !== 0) {
     k = parseInt(c);
@@ -154,7 +154,7 @@ function KeyDown(b: kbutton_t): void {
   } else if (b.down[1] === 0) {
     b.down[1] = k;
   } else {
-    Con_Printf("Three keys down for a button!\n");
+    conPrintf("Three keys down for a button!\n");
     return;
   }
 
@@ -165,7 +165,7 @@ function KeyDown(b: kbutton_t): void {
 }
 
 function KeyUp(b: kbutton_t): void {
-  const c = Cmd_Argv(1);
+  const c = cmdArgv(1);
   let k;
   if (c.length !== 0) {
     k = parseInt(c);
@@ -308,7 +308,7 @@ function IN_JumpUp() {
 }
 
 function IN_Impulse() {
-  in_impulse = Q_atoi(Cmd_Argv(1));
+  in_impulse = Q_atoi(cmdArgv(1));
 }
 
 /**
@@ -358,21 +358,21 @@ export function CL_KeyState(key: kbutton_t): number {
   return val;
 }
 
-export const cl_upspeed = new cvar_t(
+export const cl_upspeed = new Cvar(
   "cl_upspeed",
   "200",
   false,
   false,
   URL_SAFE,
 );
-export const cl_backspeed = new cvar_t(
+export const cl_backspeed = new Cvar(
   "cl_backspeed",
   "200",
   true,
   false,
   URL_SAFE,
 );
-export const cl_sidespeed = new cvar_t(
+export const cl_sidespeed = new Cvar(
   "cl_sidespeed",
   "350",
   false,
@@ -380,7 +380,7 @@ export const cl_sidespeed = new cvar_t(
   URL_SAFE,
 );
 
-export const cl_movespeedkey = new cvar_t(
+export const cl_movespeedkey = new Cvar(
   "cl_movespeedkey",
   "2.0",
   false,
@@ -389,14 +389,14 @@ export const cl_movespeedkey = new cvar_t(
 );
 // johnfitz -- variable pitch clamping (FitzQuake/QuakeSpasm/Ironwail cl_main.c).
 // Defaults are id's hard-coded 80 / -70; FitzQuake's are 90 / -90.
-export const cl_maxpitch = new cvar_t(
+export const cl_maxpitch = new Cvar(
   "cl_maxpitch",
   "80",
   true,
   false,
   URL_SAFE,
 );
-export const cl_minpitch = new cvar_t(
+export const cl_minpitch = new Cvar(
   "cl_minpitch",
   "-70",
   true,
@@ -404,14 +404,14 @@ export const cl_minpitch = new cvar_t(
   URL_SAFE,
 );
 
-export const cl_yawspeed = new cvar_t(
+export const cl_yawspeed = new Cvar(
   "cl_yawspeed",
   "140",
   false,
   false,
   URL_SAFE,
 );
-export const cl_pitchspeed = new cvar_t(
+export const cl_pitchspeed = new Cvar(
   "cl_pitchspeed",
   "150",
   false,
@@ -419,7 +419,7 @@ export const cl_pitchspeed = new cvar_t(
   URL_SAFE,
 );
 
-export const cl_anglespeedkey = new cvar_t(
+export const cl_anglespeedkey = new Cvar(
   "cl_anglespeedkey",
   "1.5",
   false,
@@ -430,7 +430,7 @@ export const cl_anglespeedkey = new cvar_t(
 // QuakeSpasm cl_input.c: 1 runs without holding the speed key, which then
 // walks. Deviation: Ironwail defaults it to 1; QuakeSpasm's 0 keeps id's
 // behaviour (the menu's Always Run sets cl_forwardspeed 400 instead).
-export const cl_alwaysrun = new cvar_t(
+export const cl_alwaysrun = new Cvar(
   "cl_alwaysrun",
   "0",
   true,
@@ -722,7 +722,7 @@ export function CL_SendMove(cmd: usercmd_t): void {
     CL_SetCommandNetSequence,
   );
   if (sent === -1) {
-    Con_Printf("CL_SendMove: lost server connection\n");
+    conPrintf("CL_SendMove: lost server connection\n");
     cl_state.CL_Disconnect();
   }
 }
@@ -742,52 +742,52 @@ export function CL_ClampPitch(): void {
 }
 
 export function CL_InitInput(): void {
-  Cvar_RegisterVariable(cl_maxpitch);
-  Cvar_RegisterVariable(cl_minpitch);
+  cvarRegisterVariable(cl_maxpitch);
+  cvarRegisterVariable(cl_minpitch);
 
-  Cmd_AddCommand("+moveup", IN_UpDown);
-  Cmd_AddCommand("-moveup", IN_UpUp);
-  Cmd_AddCommand("+movedown", IN_DownDown);
-  Cmd_AddCommand("-movedown", IN_DownUp);
-  Cmd_AddCommand("+left", IN_LeftDown);
-  Cmd_AddCommand("-left", IN_LeftUp);
-  Cmd_AddCommand("+right", IN_RightDown);
-  Cmd_AddCommand("-right", IN_RightUp);
-  Cmd_AddCommand("+forward", IN_ForwardDown);
+  cmdAddCommand("+moveup", IN_UpDown);
+  cmdAddCommand("-moveup", IN_UpUp);
+  cmdAddCommand("+movedown", IN_DownDown);
+  cmdAddCommand("-movedown", IN_DownUp);
+  cmdAddCommand("+left", IN_LeftDown);
+  cmdAddCommand("-left", IN_LeftUp);
+  cmdAddCommand("+right", IN_RightDown);
+  cmdAddCommand("-right", IN_RightUp);
+  cmdAddCommand("+forward", IN_ForwardDown);
   // SERVER_OK: progs_dump cutscene.qc
-  Cmd_AddCommand("-forward", IN_ForwardUp, SERVER_OK);
-  Cmd_AddCommand("+back", IN_BackDown);
-  Cmd_AddCommand("-back", IN_BackUp);
-  Cmd_AddCommand("+lookup", IN_LookupDown);
-  Cmd_AddCommand("-lookup", IN_LookupUp);
-  Cmd_AddCommand("+lookdown", IN_LookdownDown);
-  Cmd_AddCommand("-lookdown", IN_LookdownUp);
-  Cmd_AddCommand("+strafe", IN_StrafeDown);
+  cmdAddCommand("-forward", IN_ForwardUp, SERVER_OK);
+  cmdAddCommand("+back", IN_BackDown);
+  cmdAddCommand("-back", IN_BackUp);
+  cmdAddCommand("+lookup", IN_LookupDown);
+  cmdAddCommand("-lookup", IN_LookupUp);
+  cmdAddCommand("+lookdown", IN_LookdownDown);
+  cmdAddCommand("-lookdown", IN_LookdownUp);
+  cmdAddCommand("+strafe", IN_StrafeDown);
   // SERVER_OK: progs_dump cutscene.qc
-  Cmd_AddCommand("-strafe", IN_StrafeUp, SERVER_OK);
-  Cmd_AddCommand("+moveleft", IN_MoveleftDown);
-  Cmd_AddCommand("-moveleft", IN_MoveleftUp);
-  Cmd_AddCommand("+moveright", IN_MoverightDown);
-  Cmd_AddCommand("-moveright", IN_MoverightUp);
-  Cmd_AddCommand("+speed", IN_SpeedDown);
-  Cmd_AddCommand("-speed", IN_SpeedUp);
-  Cmd_AddCommand("+attack", IN_AttackDown);
+  cmdAddCommand("-strafe", IN_StrafeUp, SERVER_OK);
+  cmdAddCommand("+moveleft", IN_MoveleftDown);
+  cmdAddCommand("-moveleft", IN_MoveleftUp);
+  cmdAddCommand("+moveright", IN_MoverightDown);
+  cmdAddCommand("-moveright", IN_MoverightUp);
+  cmdAddCommand("+speed", IN_SpeedDown);
+  cmdAddCommand("-speed", IN_SpeedUp);
+  cmdAddCommand("+attack", IN_AttackDown);
   // SERVER_OK: quakec client.qc PutClientInServer: no firing on respawn
-  Cmd_AddCommand("-attack", IN_AttackUp, SERVER_OK);
-  Cmd_AddCommand("+use", IN_UseDown);
-  Cmd_AddCommand("-use", IN_UseUp);
-  Cmd_AddCommand("+jump", IN_JumpDown);
-  Cmd_AddCommand("-jump", IN_JumpUp);
+  cmdAddCommand("-attack", IN_AttackUp, SERVER_OK);
+  cmdAddCommand("+use", IN_UseDown);
+  cmdAddCommand("-use", IN_UseUp);
+  cmdAddCommand("+jump", IN_JumpDown);
+  cmdAddCommand("-jump", IN_JumpUp);
   for (let i = 0; i < extraButtons.length; i++) {
     const button = extraButtons[i];
-    Cmd_AddCommand("+button" + (i + 3), () => KeyDown(button));
-    Cmd_AddCommand("-button" + (i + 3), () => KeyUp(button));
+    cmdAddCommand("+button" + (i + 3), () => KeyDown(button));
+    cmdAddCommand("-button" + (i + 3), () => KeyUp(button));
   }
-  Cmd_AddCommand("impulse", IN_Impulse);
-  Cmd_AddCommand("+klook", IN_KLookDown);
-  Cmd_AddCommand("-klook", IN_KLookUp);
-  Cmd_AddCommand("+mlook", IN_MLookDown);
-  Cmd_AddCommand("-mlook", IN_MLookUp);
+  cmdAddCommand("impulse", IN_Impulse);
+  cmdAddCommand("+klook", IN_KLookDown);
+  cmdAddCommand("-klook", IN_KLookUp);
+  cmdAddCommand("+mlook", IN_MLookDown);
+  cmdAddCommand("-mlook", IN_MLookUp);
 }
 
 INPUT_RegisterPort({

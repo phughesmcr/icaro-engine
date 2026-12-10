@@ -9,7 +9,7 @@
 import type { ArrayCamera, Group } from "three";
 import { type TrustFlags, URL_SAFE } from "./trust.ts";
 
-/** Plain cvar descriptor accepted by `Cvar_RegisterVariable` when platform modules cannot import `cvar_t`. */
+/** Plain cvar descriptor accepted by `cvarRegisterVariable` when platform modules cannot import `Cvar`. */
 export interface CvarDesc {
   /** Variable name as entered at the console. */
   name: string;

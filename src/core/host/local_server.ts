@@ -15,7 +15,7 @@
  */
 
 import { INPUT_RegisterPort } from "../../platform/ports/input_port.ts";
-import { Cmd_Argc, Cmd_Argv } from "../console/cmd.ts";
+import { cmdArgc, cmdArgv } from "../console/cmd.ts";
 import { server_context } from "./server_context.ts";
 
 /** What the client and the page read of the local server. */
@@ -139,15 +139,15 @@ export function setLocalServerLink(
 }
 
 /**
- * The command being run (Cmd_Argv), each argument quoted, as text the
+ * The command being run (cmdArgv), each argument quoted, as text the
  * server's command buffer reads back the same.
  */
 export function localServerCommandText(): string {
   let text = "";
-  const argc = Cmd_Argc();
+  const argc = cmdArgc();
   for (let i = 0; i < argc; i++) {
     if (i > 0) text += " ";
-    text += '"' + Cmd_Argv(i) + '"';
+    text += '"' + cmdArgv(i) + '"';
   }
   return text;
 }

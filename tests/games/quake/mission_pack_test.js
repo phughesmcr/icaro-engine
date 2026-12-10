@@ -439,15 +439,15 @@ Deno.test("Sbar: hipnotic keys on the status bar, proximity gun, items", () => {
   );
 });
 
-cmd.Cbuf_Init();
-cmd.Cmd_Init();
+cmd.cbufInit();
+cmd.cmdInit();
 keys.keyInit();
-if (cvar.Cvar_FindVar("teamplay") === null) {
-  cvar.Cvar_RegisterVariable(host.teamplay);
+if (cvar.cvarFindVar("teamplay") === null) {
+  cvar.cvarRegisterVariable(host.teamplay);
 }
 
 function gameOptionsKeys(...presses) {
-  cmd.Cmd_ExecuteString("menu_gameoptions");
+  cmd.cmdExecuteString("menu_gameoptions");
   for (const k of presses) menu.M_Keydown(k);
 }
 
@@ -497,18 +497,18 @@ Deno.test("game options menu: hipnotic and rogue episode and level lists, rogue 
     assertEqual(menu.M_StartLevel().name, "ctf1", "rogue Deathmatch Arena");
 
     // up to Teamplay (row 3); one step left from Off wraps to the last mode
-    cvar.Cvar_SetValue("teamplay", 0);
+    cvar.cvarSetValue("teamplay", 0);
     for (let i = 0; i < 4; i++) menu.M_Keydown(keys.K_UPARROW);
     menu.M_Keydown(keys.K_LEFTARROW);
     assertEqual(host.teamplay.value, 6, "rogue wraps to Three Team CTF");
 
     common.COM_InitArgv([]);
-    cvar.Cvar_SetValue("teamplay", 0);
+    cvar.cvarSetValue("teamplay", 0);
     menu.M_Keydown(keys.K_LEFTARROW);
     assertEqual(host.teamplay.value, 2, "id1 wraps to Friendly Fire");
   } finally {
     common.COM_InitArgv([]);
-    cvar.Cvar_SetValue("teamplay", oldTeamplay);
+    cvar.cvarSetValue("teamplay", oldTeamplay);
     keyState.keyDest = keys.key_game;
   }
 });

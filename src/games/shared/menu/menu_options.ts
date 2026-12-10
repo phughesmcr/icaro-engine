@@ -15,12 +15,9 @@ import { SCR_ModalMessage } from "../../../core/draw/gl_screen.ts";
 import { scr_viewsize } from "../../../core/draw/scr_state.ts";
 import { bgmvolume, volume } from "../../../core/sound/sound.ts";
 import { v_gamma } from "../../../core/client/view.ts";
-import { Cbuf_AddText } from "../../../core/console/cmd.ts";
-import { Con_ToggleConsole_f } from "../../../core/console/console.ts";
-import {
-  Cvar_SetValue,
-  Cvar_VariableValue,
-} from "../../../core/console/cvar.ts";
+import { cbufAddText } from "../../../core/console/cmd.ts";
+import { conToggleConsoleF } from "../../../core/console/console.ts";
+import { cvarSetValue, cvarVariableValue } from "../../../core/console/cvar.ts";
 import { GL_LINEAR, gl_texfilter } from "../../../core/draw/gl_texfilter.ts";
 import { host_timing } from "../../../core/host/host_state.ts";
 import {
@@ -69,7 +66,7 @@ function M_AdjustSliders(dir: number) {
   switch (m_options_cursor) {
     case 3: // texture filtering (port addition): flips the gl_texturemode
       // command between GLQuake's default and a nearest-texel mode
-      Cbuf_AddText(
+      cbufAddText(
         gl_texfilter.gl_filter_max === GL_LINEAR ?
           "gl_texturemode GL_NEAREST_MIPMAP_LINEAR\n" :
           "gl_texturemode GL_LINEAR_MIPMAP_NEAREST\n",
@@ -77,82 +74,82 @@ function M_AdjustSliders(dir: number) {
       break;
 
     case 4: // screen size
-      Cvar_SetValue("viewsize", scr_viewsize.value + dir * 10);
+      cvarSetValue("viewsize", scr_viewsize.value + dir * 10);
       if (scr_viewsize.value < 30) {
-        Cvar_SetValue("viewsize", 30);
+        cvarSetValue("viewsize", 30);
       }
       if (scr_viewsize.value > 120) {
-        Cvar_SetValue("viewsize", 120);
+        cvarSetValue("viewsize", 120);
       }
       break;
 
     case 5: // gamma
-      Cvar_SetValue("gamma", v_gamma.value - dir * 0.05);
+      cvarSetValue("gamma", v_gamma.value - dir * 0.05);
       if (v_gamma.value < 0.5) {
-        Cvar_SetValue("gamma", 0.5);
+        cvarSetValue("gamma", 0.5);
       }
       if (v_gamma.value > 1) {
-        Cvar_SetValue("gamma", 1);
+        cvarSetValue("gamma", 1);
       }
       break;
 
     case 6: // mouse speed
-      Cvar_SetValue("sensitivity", sensitivity.value + dir * 0.5);
+      cvarSetValue("sensitivity", sensitivity.value + dir * 0.5);
       if (sensitivity.value < 1) {
-        Cvar_SetValue("sensitivity", 1);
+        cvarSetValue("sensitivity", 1);
       }
       if (sensitivity.value > 11) {
-        Cvar_SetValue("sensitivity", 11);
+        cvarSetValue("sensitivity", 11);
       }
       break;
 
     case 7: // music volume
-      Cvar_SetValue("bgmvolume", bgmvolume.value + dir * 0.1);
+      cvarSetValue("bgmvolume", bgmvolume.value + dir * 0.1);
       if (bgmvolume.value < 0) {
-        Cvar_SetValue("bgmvolume", 0);
+        cvarSetValue("bgmvolume", 0);
       }
       if (bgmvolume.value > 1) {
-        Cvar_SetValue("bgmvolume", 1);
+        cvarSetValue("bgmvolume", 1);
       }
       break;
 
     case 8: // sfx volume
-      Cvar_SetValue("volume", volume.value + dir * 0.1);
+      cvarSetValue("volume", volume.value + dir * 0.1);
       if (volume.value < 0) {
-        Cvar_SetValue("volume", 0);
+        cvarSetValue("volume", 0);
       }
       if (volume.value > 1) {
-        Cvar_SetValue("volume", 1);
+        cvarSetValue("volume", 1);
       }
       break;
 
     case 9: // always run
       // QuakeSpasm's cl_alwaysrun also counts as on, and turning off clears it
       if (cl_forwardspeed.value > 200 || cl_alwaysrun.value !== 0) {
-        Cvar_SetValue("cl_alwaysrun", 0);
-        Cvar_SetValue("cl_forwardspeed", 200);
-        Cvar_SetValue("cl_backspeed", 200);
+        cvarSetValue("cl_alwaysrun", 0);
+        cvarSetValue("cl_forwardspeed", 200);
+        cvarSetValue("cl_backspeed", 200);
       } else {
-        Cvar_SetValue("cl_forwardspeed", 400);
-        Cvar_SetValue("cl_backspeed", 400);
+        cvarSetValue("cl_forwardspeed", 400);
+        cvarSetValue("cl_backspeed", 400);
       }
 
       break;
 
     case 10: // invert mouse
-      Cvar_SetValue("m_pitch", -m_pitch.value);
+      cvarSetValue("m_pitch", -m_pitch.value);
       break;
 
     case 11: // lookspring
-      Cvar_SetValue("lookspring", lookspring.value === 0 ? 1 : 0);
+      cvarSetValue("lookspring", lookspring.value === 0 ? 1 : 0);
       break;
 
     case 12: // lookstrafe
-      Cvar_SetValue("lookstrafe", lookstrafe.value === 0 ? 1 : 0);
+      cvarSetValue("lookstrafe", lookstrafe.value === 0 ? 1 : 0);
       break;
 
     case 13: // crosshair
-      Cvar_SetValue("crosshair", Cvar_VariableValue("crosshair") !== 0 ? 0 : 1);
+      cvarSetValue("crosshair", cvarVariableValue("crosshair") !== 0 ? 0 : 1);
       break;
   }
 }
@@ -231,7 +228,7 @@ const optionsRows: readonly OptionsRow[] = [
   {
     id: "options.crosshair",
     label: "             Crosshair",
-    on: () => Cvar_VariableValue("crosshair") !== 0,
+    on: () => cvarVariableValue("crosshair") !== 0,
   },
   { id: "options.touch", label: "        Touch controls" },
   // Web-only: the Advanced pages (M_Advanced_*) for cvars that phone and
@@ -285,8 +282,8 @@ function M_Options_ResetDefaults() {
     "This will reset all controls\nand stored cvars. Continue? (y/n)\n",
     function (yes) {
       if (yes) {
-        Cbuf_AddText("resetcfg\n");
-        Cbuf_AddText("exec default.cfg\n");
+        cbufAddText("resetcfg\n");
+        cbufAddText("exec default.cfg\n");
       }
     },
   );
@@ -305,7 +302,7 @@ function M_Options_Key(key: number) {
           break;
         case 1:
           menu_state.m_state = m_none;
-          Con_ToggleConsole_f();
+          conToggleConsoleF();
           break;
         case 14:
           M_Menu_Touch_f();
@@ -314,7 +311,7 @@ function M_Options_Key(key: number) {
           M_Menu_Advanced_f();
           break;
         case 16:
-          Cbuf_AddText("menu_gamedata\n");
+          cbufAddText("menu_gamedata\n");
           break;
         case 17:
           menu_game.M_Menu_Credits_f();
@@ -357,19 +354,19 @@ function M_Options_SetSlider(item: number, r: number) {
 
   switch (item) {
     case 4: // screen size, 30 to 120 in steps of 10
-      Cvar_SetValue("viewsize", 30 + Math.round(r * 9) * 10);
+      cvarSetValue("viewsize", 30 + Math.round(r * 9) * 10);
       break;
     case 5: // gamma, 1 (dark) to 0.5 (bright)
-      Cvar_SetValue("gamma", Math.round((1 - r * 0.5) * 20) / 20);
+      cvarSetValue("gamma", Math.round((1 - r * 0.5) * 20) / 20);
       break;
     case 6: // mouse speed, 1 to 11 in steps of 0.5
-      Cvar_SetValue("sensitivity", 1 + Math.round(r * 20) / 2);
+      cvarSetValue("sensitivity", 1 + Math.round(r * 20) / 2);
       break;
     case 7: // music volume
-      Cvar_SetValue("bgmvolume", Math.round(r * 10) / 10);
+      cvarSetValue("bgmvolume", Math.round(r * 10) / 10);
       break;
     case 8: // sound volume
-      Cvar_SetValue("volume", Math.round(r * 10) / 10);
+      cvarSetValue("volume", Math.round(r * 10) / 10);
       break;
   }
 }

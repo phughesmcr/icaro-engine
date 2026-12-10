@@ -18,8 +18,8 @@ const { CL_ParseStuffText } = await import(
   "../../../src/core/client/cl_parse.ts"
 );
 
-cmd.Cbuf_Init();
-cmd.Cmd_Init();
+cmd.cbufInit();
+cmd.cmdInit();
 
 const zero = new Float32Array(3);
 const leaf = {
@@ -165,10 +165,10 @@ Deno.test("underwater intensity per contents", () => {
 
 Deno.test("underwater intensity ramps at 4 a second, scaled by snd_waterfx", async () => {
   await withSound((ctx) => {
-    const old = cvar.Cvar_VariableString("snd_waterfx");
+    const old = cvar.cvarVariableString("snd_waterfx");
     assertEqual(old, "1", "snd_waterfx default");
     assertEqual(
-      cvar.Cvar_FindVar("snd_waterfx").archive,
+      cvar.cvarFindVar("snd_waterfx").archive,
       true,
       "snd_waterfx archived",
     );
@@ -201,7 +201,7 @@ Deno.test("underwater intensity ramps at 4 a second, scaled by snd_waterfx", asy
         listener.frametime = 1;
         // clamped to 0..2
         for (const [value, expected] of [["0.5", 0.5], ["5", 2], ["-1", 0]]) {
-          cvar.Cvar_Set("snd_waterfx", value);
+          cvar.cvarSet("snd_waterfx", value);
           snd_dma.S_SetUnderwaterIntensity(1);
           assertNear(
             snd_dma.S_GetUnderwaterIntensity(),
@@ -212,14 +212,14 @@ Deno.test("underwater intensity ramps at 4 a second, scaled by snd_waterfx", asy
         }
       });
     } finally {
-      cvar.Cvar_Set("snd_waterfx", old);
+      cvar.cvarSet("snd_waterfx", old);
     }
   });
 });
 
 Deno.test("S_Update filters while the listener's leaf is a liquid", async () => {
   await withSound(() => {
-    const oldLevel = cvar.Cvar_VariableString("ambient_level");
+    const oldLevel = cvar.cvarVariableString("ambient_level");
     try {
       withListener((listener) => {
         const update = () => snd_dma.S_Update(zero, zero, zero, zero);
@@ -233,7 +233,7 @@ Deno.test("S_Update filters while the listener's leaf is a liquid", async () => 
         assertEqual(snd_dma.S_GetUnderwaterIntensity(), 0, "out of it");
 
         // the filter doesn't depend on the ambient sounds
-        cvar.Cvar_Set("ambient_level", "0");
+        cvar.cvarSet("ambient_level", "0");
         leaf.contents = bsp.CONTENTS_LAVA;
         update();
         assertEqual(snd_dma.S_GetUnderwaterIntensity(), 1, "ambient_level 0");
@@ -243,7 +243,7 @@ Deno.test("S_Update filters while the listener's leaf is a liquid", async () => 
         assertEqual(snd_dma.S_GetUnderwaterIntensity(), 0, "no world");
       });
     } finally {
-      cvar.Cvar_Set("ambient_level", oldLevel);
+      cvar.cvarSet("ambient_level", oldLevel);
     }
   });
 });

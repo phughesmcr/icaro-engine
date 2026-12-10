@@ -14,7 +14,7 @@ export class SysError extends Error {
 /** Alias for `SysError` preserved for existing callers. */
 export type SysFatalError = SysError;
 
-/** Console print callback signature (`Con_Printf` / `Con_DPrintf`). */
+/** Console print callback signature (`conPrintf` / `conDPrintf`). */
 export type PrintFn = (fmt: string, ...args: unknown[]) => void;
 export type ErrorDisplayFn = (message: string) => void;
 export type ClockFn = () => number;
@@ -50,7 +50,7 @@ export function Sys_Error(format: string, ...args: unknown[]): never {
 let _conPrintf: PrintFn | null = null;
 let _conDPrintf: PrintFn | null = null;
 
-/** Registers real Con_Printf / Con_DPrintf implementations (console.ts). */
+/** Registers real conPrintf / conDPrintf implementations (console.ts). */
 export function Sys_SetConPrintFunctions(
   printf: PrintFn | null,
   dprintf: PrintFn | null,
@@ -373,7 +373,7 @@ function _isDenoRuntime(): boolean {
 
 /**
  * Not in id's C: fmt with its %s, %d, %i and %f replaced by args, as
- * Sys_Printf prints it (common.ts Con_Printf's fallback too).
+ * Sys_Printf prints it (common.ts conPrintf's fallback too).
  */
 export function Sys_FormatPrintf(
   fmt: unknown,

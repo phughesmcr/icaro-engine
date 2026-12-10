@@ -14,18 +14,18 @@ import {
 } from "../../../src/app/headless_host.ts";
 import { fixedGame } from "../../../src/app/client_games.ts";
 import {
-  Cbuf_IsEmpty,
-  Cmd_Argc,
-  Cmd_Argv,
-  Cmd_ClientNames,
-  Cmd_ServerMayRun,
-  Cmd_TokenizeString,
+  cbufIsEmpty,
+  cmdArgc,
+  cmdArgv,
+  cmdClientNames,
+  cmdServerMayRun,
+  cmdTokenizeString,
 } from "../../../src/core/console/cmd.ts";
 import {
-  Cvar_FindVar,
-  Cvar_RegisterVariable,
-  Cvar_SetTransient,
-  cvar_t,
+  Cvar,
+  cvarFindVar,
+  cvarRegisterVariable,
+  cvarSetTransient,
 } from "../../../src/core/console/cvar.ts";
 import { CLIENT_OK, SERVER_OK, URL_SAFE } from "../../../src/platform/trust.ts";
 import { SV_ClientCommandAllowed } from "../../../src/core/server/sv_user.ts";
@@ -35,8 +35,8 @@ import {
   URLCfg_ParseCvarValue,
 } from "../../../src/platform/browser/url_config.ts";
 import { TD_WithBasePak } from "../../support/test_data.js";
-import { cmd_state } from "../../../src/core/console/cmd_state.ts";
-import { cvar_state } from "../../../src/core/console/cvar_state.ts";
+import { cmdState } from "../../../src/core/console/cmd_state.ts";
+import { cvarState } from "../../../src/core/console/cvar_state.ts";
 
 // cmd.ts cmd_server_allowed, frozen
 const OLD_SERVER_ALLOWED = Object.freeze([
@@ -113,16 +113,16 @@ const OLD_URL_CVARS = Object.freeze([
 
 /** The old stuffcmd gate: the first token, lowercased, is on the list */
 function oldServerMayRun(line) {
-  Cmd_TokenizeString(line);
-  if (Cmd_Argc() === 0) return null; // no command: neither gate runs
-  return OLD_SERVER_ALLOWED.includes(Cmd_Argv(0).toLowerCase());
+  cmdTokenizeString(line);
+  if (cmdArgc() === 0) return null; // no command: neither gate runs
+  return OLD_SERVER_ALLOWED.includes(cmdArgv(0).toLowerCase());
 }
 
-/** The new stuffcmd gate, as Cmd_ExecuteString runs it */
+/** The new stuffcmd gate, as cmdExecuteString runs it */
 function newServerMayRun(line) {
-  Cmd_TokenizeString(line);
-  if (Cmd_Argc() === 0) return null;
-  return Cmd_ServerMayRun(Cmd_Argv(0));
+  cmdTokenizeString(line);
+  if (cmdArgc() === 0) return null;
+  return cmdServerMayRun(cmdArgv(0));
 }
 
 /** id's list and QW's rate, but matching a whole word, not a prefix (#294) */
@@ -137,10 +137,10 @@ function listedClientCommand(s) {
 /** The registered commands and cvars that carry flag, sorted */
 function flagged(flag) {
   const names = [];
-  for (const cmd of cmd_state.cmd_functions.values()) {
+  for (const cmd of cmdState.cmdFunctions.values()) {
     if ((cmd.flags & flag) !== 0) names.push(cmd.name);
   }
-  for (const v of cvar_state.cvar_vars.values()) {
+  for (const v of cvarState.cvarVars.values()) {
     if ((v.flags & flag) !== 0) names.push(v.name);
   }
   return names.sort();
@@ -154,7 +154,7 @@ await (await import("../../../src/render/three_renderer.ts"))
   .createThreeRenderer()
   .renderer.init();
 // the startup configs queued by Host_Init run first (they hold a wait)
-for (let i = 0; i < 10 && !Cbuf_IsEmpty(); i++) headless_frame();
+for (let i = 0; i < 10 && !cbufIsEmpty(); i++) headless_frame();
 
 Deno.test("SERVER_OK is on exactly the old cmd_server_allowed names", () => {
   assertJson(flagged(SERVER_OK), [...OLD_SERVER_ALLOWED].sort(), "flagged");
@@ -168,9 +168,9 @@ Deno.test("CLIENT_OK is on exactly id's client list, but ban", () => {
     "rate", // QW's
   ].sort();
   assertJson(flagged(CLIENT_OK), expected, "flagged");
-  assertJson([...Cmd_ClientNames()].sort(), expected, "Cmd_ClientNames");
+  assertJson([...cmdClientNames()].sort(), expected, "Cmd_ClientNames");
   // ban is no registered command: SV_ClientCommandAllowed names it itself
-  for (const cmd of cmd_state.cmd_functions.values()) {
+  for (const cmd of cmdState.cmdFunctions.values()) {
     assertJson(cmd.name.toLowerCase() === "ban", false, "ban registered");
   }
 });
@@ -294,13 +294,13 @@ function oldUrlAccepts(name, raw) {
 }
 
 /**
- * The new ?cfg. path: URLCfg_Parse passes it and Cvar_SetTransient would
+ * The new ?cfg. path: URLCfg_Parse passes it and cvarSetTransient would
  * take it (a registered URL_SAFE cvar)
  */
 function newUrlAccepts(name, raw) {
   const cfg = URLCfg_Parse(new URLSearchParams([["cfg." + name, raw]]));
   if (cfg.cvars.length !== 1) return false;
-  const v = Cvar_FindVar(name);
+  const v = cvarFindVar(name);
   return v !== null && (v.flags & URL_SAFE) !== 0;
 }
 
@@ -342,32 +342,32 @@ Deno.test("a ?cfg. parameter is accepted exactly when the old list accepted it",
 });
 
 Deno.test("Cvar_SetTransient refuses a cvar without URL_SAFE", () => {
-  const plain = new cvar_t("zz_trust_plain", "5");
-  const safe = new cvar_t("zz_trust_safe", "5", false, false, URL_SAFE);
+  const plain = new Cvar("zz_trust_plain", "5");
+  const safe = new Cvar("zz_trust_safe", "5", false, false, URL_SAFE);
   const literal = { name: "zz_trust_literal", string: "5", value: 5 };
-  Cvar_RegisterVariable(plain);
-  Cvar_RegisterVariable(safe);
-  Cvar_RegisterVariable(literal);
+  cvarRegisterVariable(plain);
+  cvarRegisterVariable(safe);
+  cvarRegisterVariable(literal);
   assertJson(literal.flags, 0, "a literal without flags is untrusted");
-  Cvar_SetTransient("zz_trust_plain", "7");
-  Cvar_SetTransient("zz_trust_literal", "7");
-  Cvar_SetTransient("zz_trust_safe", "7");
+  cvarSetTransient("zz_trust_plain", "7");
+  cvarSetTransient("zz_trust_literal", "7");
+  cvarSetTransient("zz_trust_safe", "7");
   assertJson(
     [plain.string, literal.string, safe.string],
     ["5", "5", "7"],
     "only the URL_SAFE cvar is set",
   );
   for (const name of ["sv_cheats", "sv_gravity", "developer"]) {
-    const v = Cvar_FindVar(name);
+    const v = cvarFindVar(name);
     if (v === null) continue;
     const before = v.string;
-    Cvar_SetTransient(name, "999");
+    cvarSetTransient(name, "999");
     assertJson(v.string, before, name + " unchanged");
   }
 });
 
 Deno.test("URL_SAFE is on no command", () => {
-  for (const cmd of cmd_state.cmd_functions.values()) {
+  for (const cmd of cmdState.cmdFunctions.values()) {
     assertJson((cmd.flags & URL_SAFE) !== 0, false, cmd.name);
   }
 });

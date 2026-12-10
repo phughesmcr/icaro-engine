@@ -15,7 +15,7 @@
 
 import { CONTENTS_EMPTY, MAX_MAP_HULLS, MAX_MAP_LEAFS } from "./bspfile.ts";
 import { Sys_Error } from "../../platform/sys.ts";
-import { COM_HostError, Con_Printf } from "../common/common.ts";
+import { COM_HostError, conPrintf } from "../common/common.ts";
 import {
   dclipnode_t,
   dmodel_t,
@@ -413,7 +413,7 @@ export function loadNodes(ctx: BspLoadContext, lump: lump_t): void {
           } else {
             c = -1 - c; // C: 0xffffffff - p; -1 is leaf 0
             if (c < 0 || c >= loadmodel.numleafs) {
-              Con_Printf(
+              conPrintf(
                 "Mod_LoadNodes: invalid leaf index " + c +
                   " (file has only " + loadmodel.numleafs + " leafs)\n",
               );
@@ -443,7 +443,7 @@ export function loadNodes(ctx: BspLoadContext, lump: lump_t): void {
           } else {
             p = 65535 - p; // note this uses 65535 intentionally, -1 is leaf 0
             if (p >= loadmodel.numleafs) {
-              Con_Printf(
+              conPrintf(
                 "Mod_LoadNodes: invalid leaf index " + p +
                   " (file has only " + loadmodel.numleafs + " leafs)\n",
               );

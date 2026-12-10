@@ -15,20 +15,16 @@ import {
   Storage_SetSetting,
 } from "../../platform/ports/storage_port.ts";
 import { storage_port } from "../../platform/ports/userdata_port.ts";
-import { Con_DPrintf, Con_Printf } from "../common/con_print.ts";
+import { conDPrintf, conPrintf } from "../common/con_print.ts";
 import { com_args_state } from "../common/com_args_state.ts";
 import { client_host_state } from "../host/client_host.ts";
 import { game_client_state } from "../game/game_client.ts";
 import { type KeyState, keyState } from "../keys/key_state.ts";
 import { keybindings, keyLines } from "../keys/key_tables.ts";
 import { COM_ListFiles, COM_LoadFileAsString } from "../pak/pak.ts";
-import { cmd_state, type cmd_state_t, createCmdState } from "./cmd_state.ts";
-import {
-  createCvarState,
-  cvar_state,
-  type cvar_state_t,
-} from "./cvar_state.ts";
-import { con_state, type con_state_t, createConState } from "./con_state.ts";
+import { type CmdState, cmdState, createCmdState } from "./cmd_state.ts";
+import { createCvarState, type CvarState, cvarState } from "./cvar_state.ts";
+import { type ConState, conState, createConState } from "./con_state.ts";
 import { CvarRegistry, type CvarStorageAdapter } from "./cvar_registry.ts";
 import {
   type CmdClientHost,
@@ -39,12 +35,12 @@ import { type ConGameClient, ConsoleHost } from "./console_host.ts";
 
 /** Construction options for `ConsoleSystem`. */
 export interface ConsoleSystemOptions {
-  /** Backing command state (defaults to a fresh isolated `cmd_state_t`). */
-  cmdState?: cmd_state_t;
-  /** Backing cvar state (defaults to a fresh isolated `cvar_state_t`). */
-  cvarState?: cvar_state_t;
-  /** Backing console state (defaults to a fresh isolated `con_state_t`). */
-  conState?: con_state_t;
+  /** Backing command state (defaults to a fresh isolated `CmdState`). */
+  cmdState?: CmdState;
+  /** Backing cvar state (defaults to a fresh isolated `CvarState`). */
+  cvarState?: CvarState;
+  /** Backing console state (defaults to a fresh isolated `ConState`). */
+  conState?: ConState;
   /** Output sink for command and cvar diagnostics (defaults to this instance's `con.printf`). */
   printf?: (fmt: string, ...args: unknown[]) => void;
   /** Developer output sink for command and cvar diagnostics (defaults to this instance's `con.dprintf`). */
@@ -81,7 +77,7 @@ export interface ConsoleSystemResetOptions {
  * Self-contained console subsystem combining `CvarRegistry`, `CommandSystem`,
  * and `ConsoleHost`. Defaults to brand-new isolated state tables so tests or
  * tools can spin up independent consoles without touching `defaultConsole`.
- * Call `con.init()` before `con.printf()` so the `con_initialized` gate allows
+ * Call `con.init()` before `con.printf()` so the `conInitialized` gate allows
  * output to reach the scrollback buffer.
  */
 export class ConsoleSystem {
@@ -138,17 +134,17 @@ export class ConsoleSystem {
   }
 
   /** Shared command/alias table and execution state owned by `cmds`. */
-  get cmdState(): cmd_state_t {
+  get cmdState(): CmdState {
     return this.cmds.state;
   }
 
   /** Shared cvar table owned by `cvars`. */
-  get cvarState(): cvar_state_t {
+  get cvarState(): CvarState {
     return this.cvars.state;
   }
 
   /** Shared console layout and initialization state owned by `con`. */
-  get conState(): con_state_t {
+  get conState(): ConState {
     return this.con.state;
   }
 
@@ -170,16 +166,16 @@ const defaultCvarStorage: CvarStorageAdapter = {
 /**
  * Single default `ConsoleSystem` instance backing the C-named facades
  * (`cmd.ts`, `cvar.ts`, `console.ts`), bound directly to engine singletons
- * (`cmd_state`, `cvar_state`, `con_state`, `keyState`, `keyLines`,
+ * (`cmdState`, `cvarState`, `conState`, `keyState`, `keyLines`,
  * `keybindings`, `storage_port`, `client_host_state`, `game_client_state`,
  * `com_args_state`, and `pak.ts`).
  */
 export const defaultConsole: ConsoleSystem = new ConsoleSystem({
-  cmdState: cmd_state,
-  cvarState: cvar_state,
-  conState: con_state,
-  printf: Con_Printf,
-  dprintf: Con_DPrintf,
+  cmdState,
+  cvarState,
+  conState,
+  printf: conPrintf,
+  dprintf: conDPrintf,
   cvarStorage: defaultCvarStorage,
   loadFileAsString: COM_LoadFileAsString,
   getClientHost: () => client_host_state.host,

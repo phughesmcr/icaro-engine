@@ -532,9 +532,9 @@ common.Con_SetPrintFunctions((str) => printed.push(str), () => {});
 
 zone.Memory_Init();
 
-cmd.Cbuf_Init();
+cmd.cbufInit();
 
-cmd.Cmd_Init();
+cmd.cmdInit();
 
 host_cmd.Host_InitCommands(quakeGame);
 
@@ -686,7 +686,7 @@ Deno.test("rejoin: a retry that is not interrupted still connects", async () => 
 // connect that connected. A given-up connect can settle while a new game runs.
 Deno.test("connect: a connect given up leaves the next game's signon", async () => {
   await withPendingDriver(async (env) => {
-    cmd.Cmd_ExecuteString("connect " + HOST, cmd.src_command);
+    cmd.cmdExecuteString("connect " + HOST, cmd.srcCommand);
     assertEqual(env.connects.length, 1, "connecting");
     CL_Disconnect(); // map, playdemo and the like
     cls.signon = 4; // the game started meanwhile
@@ -698,7 +698,7 @@ Deno.test("connect: a connect given up leaves the next game's signon", async () 
 
 Deno.test("connect: a failed connect leaves signon alone", async () => {
   await withPendingDriver(async (env) => {
-    cmd.Cmd_ExecuteString("connect " + HOST, cmd.src_command);
+    cmd.cmdExecuteString("connect " + HOST, cmd.srcCommand);
     cls.signon = 4; // stands in for any state Host_Reconnect_f would reset
     env.connects[0].reject(new Error("refused"));
     await settle();
@@ -708,7 +708,7 @@ Deno.test("connect: a failed connect leaves signon alone", async () => {
 
 Deno.test("connect: a connect that connects resets signon", async () => {
   await withPendingDriver(async (env) => {
-    cmd.Cmd_ExecuteString("connect " + HOST, cmd.src_command);
+    cmd.cmdExecuteString("connect " + HOST, cmd.srcCommand);
     const sock = env.socket();
     env.connects[0].resolve(sock);
     cls.signon = 4;

@@ -26,9 +26,9 @@ import { CLIENT_OK } from "../../../src/platform/trust.ts";
 import { SV_TestState } from "../../support/sv_test_state.js";
 import { sizebuf_t, SZ_Clear } from "../../../src/core/common/common.ts";
 import {
-  Cmd_AddCommand,
-  Cmd_ExecuteString,
-  src_command,
+  cmdAddCommand,
+  cmdExecuteString,
+  srcCommand,
 } from "../../../src/core/console/cmd.ts";
 import {
   clc_move,
@@ -300,17 +300,17 @@ Deno.test("the client takes sv_altnoclip from _movevars, and an older server's l
     SV_WriteMovevars(msg);
     const text = stufftextOf(msg);
     const args = text.trim().split(" ");
-    Cmd_ExecuteString(text, src_command);
+    cmdExecuteString(text, srcCommand);
     assert(movevars.altnoclip === 1, `client altnoclip ${movevars.altnoclip}`);
 
     // a 13-argument _movevars from an older server leaves it alone
-    Cmd_ExecuteString(args.slice(0, 13).join(" "), src_command);
+    cmdExecuteString(args.slice(0, 13).join(" "), srcCommand);
     assert(movevars.altnoclip === 1, "short _movevars changed altnoclip");
 
     SZ_Clear(msg);
     sv_altnoclip.value = 0;
     SV_WriteMovevars(msg);
-    Cmd_ExecuteString(stufftextOf(msg), src_command);
+    cmdExecuteString(stufftextOf(msg), srcCommand);
     assert(movevars.altnoclip === 0, `client altnoclip ${movevars.altnoclip}`);
   } finally {
     sv_altnoclip.value = oldCvar;
@@ -625,12 +625,12 @@ Deno.test("fuzzed client messages never throw, and a bad client is dropped", asy
 
   const common = await import("../../../src/core/common/common.ts");
   const protocol = await import("../../../src/games/shared/protocol.ts");
-  const { Cmd_ClientNames } = await import("../../../src/core/console/cmd.ts");
+  const { cmdClientNames } = await import("../../../src/core/console/cmd.ts");
   const { sv } = await import("../../../src/core/server/server.ts");
   const { SV_RunClients } = await import("../../../src/core/server/sv_user.ts");
   const { msg_state } = await import("../../../src/core/common/msg_state.ts");
 
-  const corpus = clientCorpus(fuzz, common, protocol, Cmd_ClientNames());
+  const corpus = clientCorpus(fuzz, common, protocol, cmdClientNames());
 
   const quiet = fuzz.FZ_Quiet();
   const guard = fuzz.FZ_BoundReads(msg_state);
@@ -676,13 +676,13 @@ Deno.test("host_client is the client only while its command runs, and nests", ()
   const guest = { name: "guest", privileged: false };
   const host = { name: "host", privileged: false };
   const seen = [];
-  Cmd_AddCommand("ctx_outer", () => {
+  cmdAddCommand("ctx_outer", () => {
     seen.push(host_state.host_client);
     // clientcommand from QuakeC, run for another client inside this one's
     SV_ExecuteUserCommand(host, "ctx_inner", true);
     seen.push(host_state.host_client);
   }, CLIENT_OK);
-  Cmd_AddCommand(
+  cmdAddCommand(
     "ctx_inner",
     () => seen.push(host_state.host_client),
     CLIENT_OK,
@@ -697,7 +697,7 @@ Deno.test("host_client is the client only while its command runs, and nests", ()
     assert(seen[2] === guest, "outer's client is back after clientcommand");
     assert(host_state.host_client === null, "null after the command");
 
-    Cmd_AddCommand("ctx_throw", () => {
+    cmdAddCommand("ctx_throw", () => {
       throw new Error("ctx_throw");
     }, CLIENT_OK);
     let threw = false;
@@ -714,8 +714,8 @@ Deno.test("host_client is the client only while its command runs, and nests", ()
 });
 
 Deno.test("a client's command must be a listed word, not only start with one", () => {
-  Cmd_AddCommand("say", () => {}, CLIENT_OK);
-  Cmd_AddCommand("say_team", () => {}, CLIENT_OK);
+  cmdAddCommand("say", () => {}, CLIENT_OK);
+  cmdAddCommand("say_team", () => {}, CLIENT_OK);
   for (const text of ["say hi", "SAY hi", "say", 'say"', "say\n", "ban x"]) {
     // COM_Parse ends a word at white space and at {}()':
     const expected = text !== 'say"';

@@ -4,12 +4,12 @@
 import { Sys_Printf } from "../../platform/sys.ts";
 import { MOVE_NOMONSTERS, SV_MoveInto, trace_t } from "./world.ts";
 import { ANTILAG_NONE, SV_AntilagBegin, SV_AntilagEnd } from "./sv_antilag.ts";
-import { cvar_t } from "../console/cvar.ts";
+import { Cvar } from "../console/cvar.ts";
 import {
-  Cbuf_InsertText,
-  Cmd_ClientNames,
-  Cmd_ExecuteString,
-  src_client,
+  cbufInsertText,
+  cmdClientNames,
+  cmdExecuteString,
+  srcClient,
 } from "../console/cmd.ts";
 import { NET_GetMessage } from "../net/net_main.ts";
 import { server_context } from "../host/server_context.ts";
@@ -24,7 +24,7 @@ import {
   clc_stringcmd,
 } from "../common/protocol_defs.ts";
 import {
-  Con_DPrintf,
+  conDPrintf,
   MSG_BeginReading,
   MSG_ReadAngle16,
   MSG_ReadByte,
@@ -95,7 +95,7 @@ const MAX_FORWARD = 6;
 // johnfitz (FitzQuake, kept by QuakeSpasm and Ironwail): noclip flies where
 // you look at sv_maxspeed. Deliberate deviation: Ironwail defaults it to 1;
 // the port defaults to 0, id's noclip
-export const sv_altnoclip = new cvar_t("sv_altnoclip", "0", true);
+export const sv_altnoclip = new Cvar("sv_altnoclip", "0", true);
 const NUM_PING_TIMES = 16;
 
 // module-level state (matching C static/global variables)
@@ -128,10 +128,10 @@ let onground: boolean | number = false;
 
 let cmd: client_t["cmd"] = { forwardmove: 0, sidemove: 0, upmove: 0 };
 
-// key_game is keys.ts's and src_client cmd.ts's; re-exported here
+// key_game is keys.ts's and srcClient cmd.ts's; re-exported here
 
 export { key_game } from "../keys/keys.ts";
-export { src_client } from "../console/cmd.ts";
+export { srcClient } from "../console/cmd.ts";
 
 // The roll a client's view gets (v_roll.ts), a call target tests stub
 // (SV_User_TestHooks). In C it is a plain call; production binds it once, here.
@@ -190,7 +190,7 @@ function Q_strncasecmp(s1: string, s2: string, n: number): boolean {
  * so before any client message.
  */
 export function SV_ClientCommandAllowed(s: string): boolean {
-  const names = Cmd_ClientNames();
+  const names = cmdClientNames();
   for (let i = 0; i < names.length; i++) {
     if (SV_CommandIs(s, names[i])) return true;
   }
@@ -1092,11 +1092,11 @@ export function SV_ExecuteUserCommand(
     if (fromProgs === false && SV_QCParseClientCommand(client, s)) return;
 
     if (SV_ClientCommandAllowed(s)) {
-      Cmd_ExecuteString(s, src_client);
+      cmdExecuteString(s, srcClient);
     } else if (fromProgs === false && client.privileged) {
-      Cbuf_InsertText(s); // runs later, from the console
+      cbufInsertText(s); // runs later, from the console
     } else {
-      Con_DPrintf("%s tried to %s\n", client.name, s);
+      conDPrintf("%s tried to %s\n", client.name, s);
     }
   } finally {
     host_state.host_client = outer;

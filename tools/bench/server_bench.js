@@ -13,7 +13,7 @@
 // stage so changes can be compared before and after on the same machine.
 
 import { COM_EnsureFile } from "../../src/core/pak/pak.ts";
-import { Cmd_Init } from "../../src/core/console/cmd.ts";
+import { cmdInit } from "../../src/core/console/cmd.ts";
 import { Host_InitCommands } from "../../src/core/host/host_cmd.ts";
 import { quakeGame } from "../../src/games/quake/game.ts";
 import { server_context } from "../../src/core/host/server_context.ts";
@@ -25,7 +25,7 @@ import {
   skill,
   sv_cheats,
 } from "../../src/core/host/host.ts";
-import { Cvar_RegisterVariable } from "../../src/core/console/cvar.ts";
+import { cvarRegisterVariable } from "../../src/core/console/cvar.ts";
 import { PR_Init } from "../../src/core/progs/pr_edict.ts";
 import {
   SV_ClearDatagram,
@@ -63,15 +63,15 @@ console.log = () => {};
 
 await bench_mount(args, () => {
   server_context.game = quakeGame;
-  Cmd_Init(quakeGame.defaultCfg);
+  cmdInit(quakeGame.defaultCfg);
   Host_InitCommands(quakeGame);
   PR_Init(quakeGame.progs);
   Mod_Init();
   R_InitTextures();
   SV_Init();
-  Cvar_RegisterVariable(campaign);
-  Cvar_RegisterVariable(horde);
-  Cvar_RegisterVariable(sv_cheats);
+  cvarRegisterVariable(campaign);
+  cvarRegisterVariable(horde);
+  cvarRegisterVariable(sv_cheats);
 });
 
 const results = {};

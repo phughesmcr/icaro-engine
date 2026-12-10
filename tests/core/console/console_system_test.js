@@ -17,7 +17,7 @@ import {
   keyLineString,
 } from "../../../src/core/keys/key_tables.ts";
 import { ConsoleSystem } from "../../../src/core/console/console_system.ts";
-import { cvar_t } from "../../../src/core/console/cvar_registry.ts";
+import { Cvar } from "../../../src/core/console/cvar_registry.ts";
 import { USER_FILE_PREFIX } from "../../../src/core/console/console_host.ts";
 
 function writeEditLine(lines, state, text) {
@@ -53,7 +53,7 @@ Deno.test("ConsoleSystem: isolated instance never reads or writes global storage
     sys.con.init();
     sys.cmds.init();
 
-    const archived = new cvar_t("iso_archived", "1", true);
+    const archived = new Cvar("iso_archived", "1", true);
     sys.cvars.registerVariable(archived);
     assertEqual(
       archived.string,
@@ -211,7 +211,7 @@ Deno.test("ConsoleSystem: injected adapters wire storage, exec, stuffcmds, clien
   });
   sys.cmds.init();
 
-  const savedVar = new cvar_t("iso_saved", "1", true);
+  const savedVar = new Cvar("iso_saved", "1", true);
   sys.cvars.registerVariable(savedVar);
   assertEqual(
     savedVar.string,

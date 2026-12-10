@@ -8,7 +8,7 @@
 
 import { COM_Parse } from "../common/common.ts";
 import { createParseState } from "../common/parse_state.ts";
-import { Con_DPrintf } from "../common/con_print.ts";
+import { conDPrintf } from "../common/con_print.ts";
 import { ParticleType } from "./part_type.ts";
 
 /** s1, s2, t1 (bottom), t2 (top) of each of the atlas's 256 pictures */
@@ -147,7 +147,7 @@ function setKind(t: ParticleType, kind: string): void {
       t.invisible = true;
       break;
     default:
-      Con_DPrintf("effectinfo type %s not supported\n", kind);
+      conDPrintf("effectinfo type %s not supported\n", kind);
   }
 }
 

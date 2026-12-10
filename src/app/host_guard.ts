@@ -25,7 +25,7 @@
 // - Sys_Error is fatal, as in C: it has replaced the page with its message,
 //   so it is rethrown and no more frames run.
 
-import { Con_SafePrintf } from "../core/console/console.ts";
+import { conSafePrintf } from "../core/console/console.ts";
 import { HostError } from "../core/host/host_error.ts";
 import { Host_Error, Host_Frame } from "../core/host/host.ts";
 import { Sys_IsFatalError } from "../platform/sys.ts";
@@ -65,7 +65,7 @@ export interface hostguard_externals_t {
   framecount?: () => number;
   /** Host_Error */
   hostError?: (error: string) => void;
-  /** Con_SafePrintf */
+  /** conSafePrintf */
   print?: (fmt: string, ...args: unknown[]) => void;
   /** performance.now() */
   now?: () => number;
@@ -83,9 +83,9 @@ export function HostGuard_Create(
   const run = externals.frame ?? Host_Frame;
   const framecount = externals.framecount ?? HostGuard_FrameCount;
   const hostError = externals.hostError ?? Host_Error;
-  // Not Con_Printf: before signon it redraws the screen, which may be what
+  // Not conPrintf: before signon it redraws the screen, which may be what
   // is throwing
-  const print = externals.print ?? Con_SafePrintf;
+  const print = externals.print ?? conSafePrintf;
   const now = externals.now ?? HostGuard_Now;
 
   let failures = 0;

@@ -18,8 +18,8 @@ const input = await import("../../../src/platform/browser/in_web.ts");
 const { cl } = await import("../../../src/core/client/client.ts");
 const { PITCH } = await import("../../../src/games/quake/quakedef.ts");
 
-cmd.Cbuf_Init();
-cmd.Cmd_Init();
+cmd.cbufInit();
+cmd.cmdInit();
 cl_input.CL_InitInput();
 
 function withPitchLimits(max, min, fn) {
@@ -28,24 +28,24 @@ function withPitchLimits(max, min, fn) {
   const oldPitch = cl.viewangles[PITCH];
 
   try {
-    cvar.Cvar_Set("cl_maxpitch", max);
-    cvar.Cvar_Set("cl_minpitch", min);
+    cvar.cvarSet("cl_maxpitch", max);
+    cvar.cvarSet("cl_minpitch", min);
     fn();
   } finally {
-    cvar.Cvar_Set("cl_maxpitch", oldMax);
-    cvar.Cvar_Set("cl_minpitch", oldMin);
+    cvar.cvarSet("cl_maxpitch", oldMax);
+    cvar.cvarSet("cl_minpitch", oldMin);
     cl.viewangles[PITCH] = oldPitch;
   }
 }
 
 Deno.test("cl_maxpitch / cl_minpitch are registered, archived and default to id's 80 / -70", () => {
   assertEqual(
-    cvar.Cvar_FindVar("cl_maxpitch"),
+    cvar.cvarFindVar("cl_maxpitch"),
     cl_input.cl_maxpitch,
     "cl_maxpitch registered",
   );
   assertEqual(
-    cvar.Cvar_FindVar("cl_minpitch"),
+    cvar.cvarFindVar("cl_minpitch"),
     cl_input.cl_minpitch,
     "cl_minpitch registered",
   );

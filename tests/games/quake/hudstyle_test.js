@@ -14,7 +14,7 @@ const sbar2 = await import("../../../src/games/quake/sbar2.ts");
 const common = await import("../../../src/core/common/common.ts");
 const cmd = await import("../../../src/core/console/cmd.ts");
 const consolejs = await import("../../../src/core/console/console.ts");
-const { Cvar_FindVar, Cvar_Set } = await import(
+const { cvarFindVar, cvarSet } = await import(
   "../../../src/core/console/cvar.ts"
 );
 const { cl } = await import("../../../src/core/client/client.ts");
@@ -27,9 +27,9 @@ TC_BindClient();
 
 Deno.test("the status bar defaults to Ironwail's translucent overlay", () => {
   scr.SCR_Init();
-  const cvar = Cvar_FindVar("scr_sbaralpha");
+  const cvar = cvarFindVar("scr_sbaralpha");
   if (cvar === null) throw new Error("scr_sbaralpha not registered");
-  assertEqual(cvar.default_string, "0.75", "scr_sbaralpha default");
+  assertEqual(cvar.defaultString, "0.75", "scr_sbaralpha default");
   const restoreCl = TC_Set(cl, {
     intermission: 0,
     paused: false,
@@ -39,14 +39,14 @@ Deno.test("the status bar defaults to Ironwail's translucent overlay", () => {
   const restoreRefdef = TC_Set(r_refdef, { vrectScale: 1 });
   const old = cvar.string;
   try {
-    Cvar_Set("scr_sbaralpha", "0.75");
+    cvarSet("scr_sbaralpha", "0.75");
     scr.SCR_CalcRefdef();
     assertEqual(r_refdef.vrect.height, 240, "the view under the bar");
-    Cvar_Set("scr_sbaralpha", "1");
+    cvarSet("scr_sbaralpha", "1");
     scr.SCR_CalcRefdef();
     assertEqual(r_refdef.vrect.height, 240 - 48, "scr_sbaralpha 1");
   } finally {
-    Cvar_Set("scr_sbaralpha", old);
+    cvarSet("scr_sbaralpha", old);
     restoreRefdef();
     restoreCl();
   }
@@ -54,12 +54,12 @@ Deno.test("the status bar defaults to Ironwail's translucent overlay", () => {
 
 Deno.test("SCR_Init registers hudstyle, archived, defaulting to classic", () => {
   scr.SCR_Init();
-  const cvar = Cvar_FindVar("hudstyle");
+  const cvar = cvarFindVar("hudstyle");
   if (cvar === null) throw new Error("hudstyle not registered");
   assertEqual(cvar, sbar_common.scr_hudstyle, "the sbar_common.ts cvar");
   // Deviation: Ironwail defaults to 2 (modern, side ammo); Icaro keeps the
   // classic status bar unless a config asks for another
-  assertEqual(cvar.default_string, "0", "default");
+  assertEqual(cvar.defaultString, "0", "default");
   assertEqual(cvar.archive, true, "archive");
 });
 
@@ -78,19 +78,19 @@ Deno.test("hudstyle values clamp like Ironwail's 0..3", () => {
         ["junk", sbar_common.HUD_CLASSIC, false],
       ]
     ) {
-      Cvar_Set("hudstyle", value);
+      cvarSet("hudstyle", value);
       assertEqual(sbar_common.SCR_HudStyle(), style, "hudstyle " + value);
       assertEqual(sbar_common.SCR_ModernHud(), modern, "modern at " + value);
     }
   } finally {
-    Cvar_Set("hudstyle", old);
+    cvarSet("hudstyle", old);
   }
 });
 
 Deno.test("LibreQuake's hudstyle line is a known command", () => {
   scr.SCR_Init();
-  cmd.Cbuf_Init();
-  cmd.Cmd_Init();
+  cmd.cbufInit();
+  cmd.cmdInit();
   const printed = [];
   common.Con_SetPrintFunctions(
     (fmt, ...args) =>
@@ -101,13 +101,13 @@ Deno.test("LibreQuake's hudstyle line is a known command", () => {
   );
   const old = sbar_common.scr_hudstyle.string;
   try {
-    cmd.Cbuf_AddText("hudstyle 2\n");
-    cmd.Cbuf_Execute();
+    cmd.cbufAddText("hudstyle 2\n");
+    cmd.cbufExecute();
     const out = printed.join("");
     if (out.includes("Unknown command")) throw new Error(out);
     assertEqual(sbar_common.scr_hudstyle.value, 2, "hudstyle set");
   } finally {
-    Cvar_Set("hudstyle", old);
+    cvarSet("hudstyle", old);
     common.Con_SetPrintFunctions(null, null);
   }
 });
@@ -136,12 +136,12 @@ Deno.test("the modern HUD takes no lines from the view", () => {
         ["3", 240 - 48], // QuakeWorld isn't ported: drawn classic
       ]
     ) {
-      Cvar_Set("hudstyle", value);
+      cvarSet("hudstyle", value);
       scr.SCR_CalcRefdef();
       assertEqual(r_refdef.vrect.height, height, "view at hudstyle " + value);
     }
   } finally {
-    Cvar_Set("hudstyle", old);
+    cvarSet("hudstyle", old);
     sbar_common.scr_sbarscale.value = oldScale;
     sbar_common.scr_sbaralpha.value = oldAlpha;
     restoreRefdef();
@@ -188,7 +188,7 @@ Deno.test("Sbar_GetFootprint gives the HUD's area in CSS pixels", () => {
     sbar_common.scr_sbarscale.value = 0;
 
     // classic at the automatic 2x scale: 320 x 48 centred at the bottom
-    Cvar_Set("hudstyle", "0");
+    cvarSet("hudstyle", "0");
     sbar_state.sb_lines = 48;
     let rects = sbar.Sbar_GetFootprint();
     assertEqual(rects.length, 4, "a fixed array");
@@ -205,7 +205,7 @@ Deno.test("Sbar_GetFootprint gives the HUD's area in CSS pixels", () => {
     // hudstyle 2 on CANVAS_SBAR2 at 640 / 400 = 1.6: the bottom corners and
     // the weapon column
     sbar_state.sb_lines = 48;
-    Cvar_Set("hudstyle", "2");
+    cvarSet("hudstyle", "2");
     rects = sbar.Sbar_GetFootprint();
     r = used(rects);
     assertEqual(r.length, 3, "modern rectangles");
@@ -225,10 +225,10 @@ Deno.test("Sbar_GetFootprint gives the HUD's area in CSS pixels", () => {
     }
     assertEqual(sbar.Sbar_GetFootprint(), rects, "the same array each call");
 
-    Cvar_Set("hudstyle", "1");
+    cvarSet("hudstyle", "1");
     assertEqual(used(sbar.Sbar_GetFootprint()).length, 4, "the ammo strip");
   } finally {
-    Cvar_Set("hudstyle", old);
+    cvarSet("hudstyle", old);
     sbar_common.scr_sbarscale.value = oldScale;
     sbar_state.sb_lines = oldLines;
     restoreVid();

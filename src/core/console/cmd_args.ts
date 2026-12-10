@@ -7,7 +7,7 @@
  * @module
  */
 
-import { Con_Printf } from "../common/con_print.ts";
+import { conPrintf } from "../common/con_print.ts";
 import { type ComTokenScan, scanComToken } from "../common/parse.ts";
 
 const MAX_ARGS = 80;
@@ -23,9 +23,9 @@ export class CommandLine {
   readonly #scan: ComTokenScan = { token: "", nextPos: -1 };
   readonly #printf: (fmt: string, ...args: unknown[]) => void;
 
-  /** Creates a command-line tokenizer using `printf` for diagnostics (defaults to `Con_Printf`). */
+  /** Creates a command-line tokenizer using `printf` for diagnostics (defaults to `conPrintf`). */
   constructor(
-    printf: (fmt: string, ...args: unknown[]) => void = Con_Printf,
+    printf: (fmt: string, ...args: unknown[]) => void = conPrintf,
   ) {
     this.#printf = printf;
   }

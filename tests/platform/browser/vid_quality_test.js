@@ -14,7 +14,7 @@ const gl_rlight = await import("../../../src/render/gl_rlight.ts");
 const r_part = await import("../../../src/render/r_part.ts");
 const { cl, cl_dlights } = await import("../../../src/core/client/client.ts");
 const { r_origin } = await import("../../../src/core/draw/render.ts");
-const { Cvar_RegisterVariable, Cvar_FindVar, Cvar_Set } = await import(
+const { cvarRegisterVariable, cvarFindVar, cvarSet } = await import(
   "../../../src/core/console/cvar.ts"
 );
 const { R_SetParticleLimit, R_GetParticleLimit } = await import(
@@ -40,7 +40,7 @@ for (
     "gl_texture_anisotropy",
   ]
 ) {
-  if (Cvar_FindVar(name) === null) {
+  if (cvarFindVar(name) === null) {
     const real = {
       vid_dprcap,
       vid_quality: gl_rmain.vid_quality,
@@ -51,7 +51,7 @@ for (
       real :
       { name, string: "0", value: 0, archive: false };
     cvar.archive = false; // keep the test out of localStorage
-    Cvar_RegisterVariable(cvar);
+    cvarRegisterVariable(cvar);
   }
 }
 
@@ -65,11 +65,11 @@ const names = [
 ];
 
 function withSavedCvars(fn) {
-  const saved = names.map((n) => [n, Cvar_FindVar(n).string]);
+  const saved = names.map((n) => [n, cvarFindVar(n).string]);
   try {
     fn();
   } finally {
-    for (const [n, v] of saved) Cvar_Set(n, v);
+    for (const [n, v] of saved) cvarSet(n, v);
     gl_rmain.R_ResetQuality();
   }
 }
@@ -105,29 +105,29 @@ Deno.test("VID_CheckPixelRatio fires a resize when vid_dprcap changes", () => {
 Deno.test("vid_quality presets write the underlying cvars", () => {
   withSavedCvars(() => {
     gl_rmain.R_ApplyQualityPreset(0);
-    assertEqual(Cvar_FindVar("vid_dprcap").value, 1, "battery dprcap");
-    assertEqual(Cvar_FindVar("host_maxfps").value, 30, "battery maxfps");
-    assertEqual(Cvar_FindVar("gl_dlightcap").value, 4, "battery dlights");
-    assertEqual(Cvar_FindVar("r_particlecap").value, 2048, "battery particles");
+    assertEqual(cvarFindVar("vid_dprcap").value, 1, "battery dprcap");
+    assertEqual(cvarFindVar("host_maxfps").value, 30, "battery maxfps");
+    assertEqual(cvarFindVar("gl_dlightcap").value, 4, "battery dlights");
+    assertEqual(cvarFindVar("r_particlecap").value, 2048, "battery particles");
     assertEqual(
-      Cvar_FindVar("gl_texture_anisotropy").value,
+      cvarFindVar("gl_texture_anisotropy").value,
       1,
       "battery anisotropy",
     );
 
     gl_rmain.R_ApplyQualityPreset(1);
-    assertEqual(Cvar_FindVar("host_maxfps").value, 60, "balanced maxfps");
-    assertEqual(Cvar_FindVar("vid_dprcap").value, 1.5, "balanced dprcap");
+    assertEqual(cvarFindVar("host_maxfps").value, 60, "balanced maxfps");
+    assertEqual(cvarFindVar("vid_dprcap").value, 1.5, "balanced dprcap");
 
     gl_rmain.R_ApplyQualityPreset(2);
-    assertEqual(Cvar_FindVar("host_maxfps").value, 250, "high maxfps");
-    assertEqual(Cvar_FindVar("vid_dprcap").value, 0, "high dprcap");
-    assertEqual(Cvar_FindVar("gl_dlightcap").value, 64, "high dlights");
-    assertEqual(Cvar_FindVar("r_particlecap").value, 0, "high particles");
+    assertEqual(cvarFindVar("host_maxfps").value, 250, "high maxfps");
+    assertEqual(cvarFindVar("vid_dprcap").value, 0, "high dprcap");
+    assertEqual(cvarFindVar("gl_dlightcap").value, 64, "high dlights");
+    assertEqual(cvarFindVar("r_particlecap").value, 0, "high particles");
 
-    Cvar_Set("host_maxfps", "45");
+    cvarSet("host_maxfps", "45");
     gl_rmain.R_ApplyQualityPreset(3);
-    assertEqual(Cvar_FindVar("host_maxfps").value, 45, "custom writes nothing");
+    assertEqual(cvarFindVar("host_maxfps").value, 45, "custom writes nothing");
   });
 });
 
@@ -136,24 +136,24 @@ Deno.test("R_CheckQuality applies a change once and leaves later hand edits alon
     const oldWindow = globalThis.window;
     globalThis.window = { dispatchEvent: () => true };
     try {
-      Cvar_Set("vid_quality", "1"); // medium: host_maxfps 60
-      Cvar_Set("host_maxfps", "72");
+      cvarSet("vid_quality", "1"); // medium: host_maxfps 60
+      cvarSet("host_maxfps", "72");
       gl_rmain.R_ResetQuality();
       gl_rmain.R_CheckQuality(); // first frame: records, applies nothing
       assertEqual(
-        Cvar_FindVar("host_maxfps").value,
+        cvarFindVar("host_maxfps").value,
         72,
         "first check applies nothing",
       );
 
-      Cvar_Set("vid_quality", "0");
+      cvarSet("vid_quality", "0");
       gl_rmain.R_CheckQuality();
-      assertEqual(Cvar_FindVar("host_maxfps").value, 30, "preset applied");
+      assertEqual(cvarFindVar("host_maxfps").value, 30, "preset applied");
 
-      Cvar_Set("host_maxfps", "60");
+      cvarSet("host_maxfps", "60");
       gl_rmain.R_CheckQuality();
       gl_rmain.R_CheckQuality();
-      assertEqual(Cvar_FindVar("host_maxfps").value, 60, "hand edit kept");
+      assertEqual(cvarFindVar("host_maxfps").value, 60, "hand edit kept");
       // the startup case is "a saved vid_quality is adopted at the first check"
     } finally {
       if (oldWindow === undefined) delete globalThis.window;
@@ -200,17 +200,17 @@ Deno.test("a saved vid_quality is adopted at the first check without writing its
     globalThis.window = { dispatchEvent: () => true };
     try {
       // config.cfg has run: a saved preset and hand-tuned values
-      Cvar_Set("vid_quality", "0");
-      Cvar_Set("host_maxfps", "72");
-      Cvar_Set("gl_dlightcap", "32");
-      Cvar_Set("r_particlecap", "4096");
+      cvarSet("vid_quality", "0");
+      cvarSet("host_maxfps", "72");
+      cvarSet("gl_dlightcap", "32");
+      cvarSet("r_particlecap", "4096");
       gl_rmain.R_ResetQuality();
 
       gl_rmain.R_CheckQuality(); // first frame
-      assertEqual(Cvar_FindVar("host_maxfps").value, 72, "maxfps kept");
-      assertEqual(Cvar_FindVar("gl_dlightcap").value, 32, "dlightcap kept");
+      assertEqual(cvarFindVar("host_maxfps").value, 72, "maxfps kept");
+      assertEqual(cvarFindVar("gl_dlightcap").value, 32, "dlightcap kept");
       assertEqual(
-        Cvar_FindVar("r_particlecap").value,
+        cvarFindVar("r_particlecap").value,
         4096,
         "particlecap kept",
       );
@@ -221,12 +221,12 @@ Deno.test("a saved vid_quality is adopted at the first check without writing its
       );
 
       gl_rmain.R_CheckQuality();
-      assertEqual(Cvar_FindVar("host_maxfps").value, 72, "still kept");
+      assertEqual(cvarFindVar("host_maxfps").value, 72, "still kept");
 
-      Cvar_Set("vid_quality", "1");
+      cvarSet("vid_quality", "1");
       gl_rmain.R_CheckQuality();
       assertEqual(
-        Cvar_FindVar("host_maxfps").value,
+        cvarFindVar("host_maxfps").value,
         60,
         "a later change applies",
       );

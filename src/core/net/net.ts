@@ -4,7 +4,7 @@
 import { MAX_DATAGRAM } from "../common/engine_defs.ts";
 import { SZ_Clear, SZ_Write } from "../common/common.ts";
 import { localServer } from "../host/local_server.ts";
-import { cvar_t } from "../console/cvar.ts";
+import { Cvar } from "../console/cvar.ts";
 import {
   NET_MAXMESSAGE,
   net_message,
@@ -179,7 +179,7 @@ export class hostcache_t {
 // rest) are fields of net_state (net_state.ts).
 
 // net_main.c defines it and net.h extern's it; registered by NET_Init
-export const hostname = new cvar_t("hostname", "UNNAMED");
+export const hostname = new Cvar("hostname", "UNNAMED");
 
 /** Filled by NET_Init (and the game server), net_state.net_numdrivers of them */
 export const net_drivers: net_driver_t[] = [];

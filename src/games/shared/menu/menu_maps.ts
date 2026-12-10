@@ -1,9 +1,9 @@
 // Origin: Ironwail Quake/menu.c
 // Ironwail Quake/menu.c (3fa96fe): the Levels and Mods menus
 
-import { Cbuf_AddText } from "../../../core/console/cmd.ts";
-import { Cmd_Argc, Cmd_Argv } from "../../../core/console/cmd.ts";
-import { Con_Printf } from "../../../core/console/console.ts";
+import { cbufAddText } from "../../../core/console/cmd.ts";
+import { cmdArgc, cmdArgv } from "../../../core/console/cmd.ts";
+import { conPrintf } from "../../../core/console/console.ts";
 import {
   K_ENTER,
   K_ESCAPE,
@@ -546,7 +546,7 @@ export function M_Menu_Maps_f(map: string | null = null): void {
       (item) => item.selectable && item.name.toLowerCase() === name,
     );
     if (at < 0) {
-      Con_Printf('Couldn\'t find map "%s".\n', name);
+      conPrintf('Couldn\'t find map "%s".\n', name);
       return;
     }
     mapsmenu.list.cursor = at;
@@ -555,9 +555,9 @@ export function M_Menu_Maps_f(map: string | null = null): void {
 }
 
 // The command reads its argument here: the Maps row opens the menu with
-// whatever the last command left in Cmd_Argv
+// whatever the last command left in cmdArgv
 export function M_MenuMaps_Cmd(): void {
-  M_Menu_Maps_f(Cmd_Argc() >= 2 ? Cmd_Argv(1) : null);
+  M_Menu_Maps_f(cmdArgc() >= 2 ? cmdArgv(1) : null);
 }
 
 // What Ironwail's Skill menu sends, at the current skill
@@ -566,13 +566,13 @@ function M_Maps_Launch(name: string) {
   menu_state.m_state = m_none;
   qc_services.IN_RequestPointerLock();
   if (localServer().active) {
-    Cbuf_AddText("disconnect\n");
+    cbufAddText("disconnect\n");
   }
-  Cbuf_AddText("maxplayers 1\n");
-  Cbuf_AddText("deathmatch 0\n");
-  Cbuf_AddText("coop 0\n");
-  Cbuf_AddText("campaign 0\n");
-  Cbuf_AddText('map "' + name + '"\n');
+  cbufAddText("maxplayers 1\n");
+  cbufAddText("deathmatch 0\n");
+  cbufAddText("coop 0\n");
+  cbufAddText("campaign 0\n");
+  cbufAddText('map "' + name + '"\n');
 }
 
 function M_Maps_Key(key: number) {
@@ -660,7 +660,7 @@ function M_Mods_Key(key: number) {
         break;
       }
       // the running game needs no command
-      if (!item.active) Cbuf_AddText('game "' + item.name + '"\n');
+      if (!item.active) cbufAddText('game "' + item.name + '"\n');
       menu_game.M_Menu_Main_f();
       break;
     }

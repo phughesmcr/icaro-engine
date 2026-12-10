@@ -9,7 +9,7 @@ import {
 import { COM_InitArgv, COM_SetContent } from "../../src/core/common/common.ts";
 import { LOC_Init } from "../../src/core/common/loc.ts";
 import { gameContent } from "../../src/app/games.ts";
-import { Cbuf_Init } from "../../src/core/console/cmd.ts";
+import { cbufInit } from "../../src/core/console/cmd.ts";
 import { Memory_Init } from "../../src/core/common/zone.ts";
 import {
   GD_BASE_DIR,
@@ -22,7 +22,7 @@ import {
  * Starts the engine and mounts the content args ask for. -base names a folder
  * of the data folder (gamedata/data_dir.ts), else the repository's data is used;
  * -rogue, -hipnotic and -game <dir> mount game directories on top. setup runs
- * after Cbuf_Init, before any pak is added: Cmd_Init, Mod_Init and whatever
+ * after cbufInit, before any pak is added: cmdInit, Mod_Init and whatever
  * else the benchmark needs. Returns id1's pak0.pak.
  */
 export async function bench_mount(args, setup) {
@@ -53,7 +53,7 @@ export async function bench_mount(args, setup) {
   COM_SetContent(gameContent);
   COM_InitArgv(["bench", ...flags]);
   Memory_Init();
-  Cbuf_Init();
+  cbufInit();
   setup();
   if (await COM_AddPakSequence(pak0) === 0) {
     throw new Error(pak0 + " missing");

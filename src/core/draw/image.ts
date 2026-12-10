@@ -12,7 +12,7 @@
  * @module
  */
 
-import { Con_Printf } from "../common/common.ts";
+import { conPrintf } from "../common/common.ts";
 import { COM_EnsureFile, COM_FileExists, COM_FindFile } from "../pak/pak.ts";
 import { COM_ErrorMessage } from "../pak/pak_format.ts";
 
@@ -171,7 +171,7 @@ async function Image_DecodeBrowser(
   // never shared memory)
   const ab = buf.buffer;
   if (!(ab instanceof ArrayBuffer)) {
-    Con_Printf("Couldn't decode " + filename + ": shared memory\n");
+    conPrintf("Couldn't decode " + filename + ": shared memory\n");
     return null;
   }
 
@@ -185,7 +185,7 @@ async function Image_DecodeBrowser(
     const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
     const ctx: unknown = canvas.getContext("2d", { willReadFrequently: true });
     if (!isCtx2D(ctx)) {
-      Con_Printf("Couldn't decode " + filename + ": no 2d context\n");
+      conPrintf("Couldn't decode " + filename + ": no 2d context\n");
       return null;
     }
     ctx.drawImage(bitmap, 0, 0);
@@ -196,7 +196,7 @@ async function Image_DecodeBrowser(
       height: bitmap.height,
     };
   } catch (e) {
-    Con_Printf(
+    conPrintf(
       "Couldn't decode " + filename + ": " +
         COM_ErrorMessage(e) + "\n",
     );
@@ -224,7 +224,7 @@ export function Image_LoadTGA(
   loadfilename = "",
 ): image_t | null {
   if (buf.length < 18) {
-    Con_Printf("Image_LoadTGA: " + loadfilename + " is too short\n");
+    conPrintf("Image_LoadTGA: " + loadfilename + " is too short\n");
     return null;
   }
 
@@ -241,7 +241,7 @@ export function Image_LoadTGA(
   const attributes = buf[17];
 
   if (width === 0 || height === 0) {
-    Con_Printf("Image_LoadTGA: " + loadfilename + " has zero dimensions\n");
+    conPrintf("Image_LoadTGA: " + loadfilename + " has zero dimensions\n");
     return null;
   }
 
@@ -251,7 +251,7 @@ export function Image_LoadTGA(
       colormap_type !== 1 || pixel_size !== 8 || colormap_size !== 24 ||
       colormap_length > 256
     ) {
-      Con_Printf(
+      conPrintf(
         "Image_LoadTGA: " + loadfilename + " has an " + colormap_size +
           "bit palette\n",
       );
@@ -260,7 +260,7 @@ export function Image_LoadTGA(
     tgaType = 1;
   } else if (image_type === 2 || image_type === 10) {
     if (colormap_type !== 0 || (pixel_size !== 32 && pixel_size !== 24)) {
-      Con_Printf(
+      conPrintf(
         "Image_LoadTGA: " + loadfilename + " is not a 24bit or 32bit targa\n",
       );
       return null;
@@ -268,14 +268,14 @@ export function Image_LoadTGA(
     tgaType = image_type;
   } else if (image_type === 3) {
     if (colormap_type !== 0 || pixel_size !== 8) {
-      Con_Printf(
+      conPrintf(
         "Image_LoadTGA: " + loadfilename + " is not a 8bit grayscale targa\n",
       );
       return null;
     }
     tgaType = 3;
   } else {
-    Con_Printf(
+    conPrintf(
       "Image_LoadTGA: " + loadfilename +
         " is not a type 2, 3, or 10 targa (" + image_type + ")\n",
     );
@@ -297,7 +297,7 @@ export function Image_LoadTGA(
     Math.ceil(numPixels / 128) * (1 + bytesPerPixel),
   );
   if (buf.length - (18 + id_length) < minBytes) {
-    Con_Printf(
+    conPrintf(
       "Image_LoadTGA: " + loadfilename + " is too short for " + columns +
         "x" + rows + "\n",
     );

@@ -1,5 +1,5 @@
 /**
- * Instantiable console variable registry (`CvarRegistry`) and `cvar_t` class
+ * Instantiable console variable registry (`CvarRegistry`) and `Cvar` class
  * with web-only `SERVER_OK` / `URL_SAFE` trust enforcement, overlay rollback,
  * and persistent settings storage.
  *
@@ -12,9 +12,9 @@ import type { CvarDesc } from "../../platform/vid_state.ts";
 import { SERVER_OK, type TrustFlags, URL_SAFE } from "../../platform/trust.ts";
 import { Q_atof } from "../common/parse.ts";
 import type { CommandLine } from "./cmd_args.ts";
-import type { cmd_add_command_t, CmdExecutionContext } from "./cmd_state.ts";
-import { createCvarState, type cvar_state_t } from "./cvar_state.ts";
-import { Cvar_RegisterCommands, type CvarCommandOps } from "./cvar_cmds.ts";
+import type { CmdAddCommand, CmdExecutionContext } from "./cmd_state.ts";
+import { createCvarState, type CvarState } from "./cvar_state.ts";
+import { type CvarCommandOps, cvarRegisterCommands } from "./cvar_cmds.ts";
 
 export type { CvarDesc };
 
@@ -44,7 +44,7 @@ export type CvarSource =
 // whose keys are the ones from before there was one per directory.
 
 /** The settings key of a directory's saved cvar; null is id1. */
-export function Cvar_StorageKey(dir: string | null, name: string): string {
+export function cvarStorageKey(dir: string | null, name: string): string {
   return dir === null || dir === "id1" ?
     `${CVAR_STORAGE_PREFIX}${name}` :
     `${CVAR_STORAGE_PREFIX}${dir}/${name}`;
@@ -52,32 +52,33 @@ export function Cvar_StorageKey(dir: string | null, name: string): string {
 
 /**
  * Ironwail's cvarcallback-style tab completion: lists the cvar's values that
- * start with `partial` (`Cvar_SetCompletion`). The optional `add` callback
+ * start with `partial` (`cvarSetCompletion`). The optional `add` callback
  * targets the active `TabCompleter` so isolated `ConsoleSystem` instances can
  * add matches without touching `defaultConsole`.
  */
-export type cvar_completion_t = (
-  variable: cvar_t,
+export type CvarCompletion = (
+  variable: Cvar,
   partial: string,
   add?: (name: string, partial: string, type: string | null) => void,
 ) => void;
 
-/** Options for `Cvar_Set`, `Cvar_SetValue`, and `Cvar_Reset`. */
+/** Options for `cvarSet`, `cvarSetValue`, and `cvarReset`. */
 export interface CvarSetOptions {
   /** Override whether the change comes from a remote server. */
   fromServer?: boolean;
-  /** Override the recorded `cvar_t.source` (ignored when `fromServer` is true). */
+  /** Override the recorded `Cvar.source` (ignored when `fromServer` is true). */
   source?: CvarSource;
 }
 
 /**
  * Console variable holding both string and parsed numeric representations
- * (WinQuake `cvar.h` `cvar_t`). Register every cvar via `Cvar_RegisterVariable`
+ * (WinQuake `cvar.h`). Register every cvar via `Cvar_RegisterVariable`
  * before console commands run; plain `CvarDesc` descriptors are populated in
  * place so callers keep reading `.value` directly. Fields use `declare` so TS
  * emits no `defineProperty` initializers that alter hidden classes.
+ * @see WinQuake/cvar.h cvar_t
  */
-export class cvar_t {
+export class Cvar {
   /** Variable name as entered at the console and queried from QuakeC. */
   declare name: string;
   /** Current string representation of the variable. */
@@ -87,7 +88,7 @@ export class cvar_t {
   /** When true, broadcasts changes to connected players. */
   declare server: boolean;
   /**
-   * Read-only: only `Cvar_SetROM` changes it, silently otherwise.
+   * Read-only: only `cvarSetROM` changes it, silently otherwise.
    * @see QuakeSpasm Quake/cvar.h CVAR_ROM
    */
   declare rom: boolean;
@@ -95,8 +96,11 @@ export class cvar_t {
   declare flags: TrustFlags;
   /** Numeric value parsed from `string` via `Q_atof`. */
   declare value: number;
-  /** Initial value restored by `reset`, captured at `Cvar_RegisterVariable` (QuakeSpasm). */
-  declare default_string: string | null;
+  /**
+   * Initial value restored by `reset`, captured at `Cvar_RegisterVariable` (QuakeSpasm).
+   * @see QuakeSpasm Quake/cvar.h default_string
+   */
+  declare defaultString: string | null;
   /** True when created dynamically by `set` or `seta` (Quakespasm-Spiked `CVAR_USERDEFINED`). */
   declare userdefined: boolean;
   /** True when archived via `seta`, so config output writes `seta` (Quakespasm-Spiked `CVAR_SETA`). */
@@ -113,11 +117,11 @@ export class cvar_t {
    */
   declare source: CvarSource;
   /** Previous `source` saved before a remote server overrode the cvar. */
-  declare source_before_server: CvarSource;
+  declare sourceBeforeServer: CvarSource;
   /** Optional value tab-completion callback (`Cvar_SetCompletion`, Ironwail). */
-  declare completion?: cvar_completion_t;
+  declare completion?: CvarCompletion;
 
-  /** Constructs an unregistered `cvar_t` with initial string, archive, server, and trust flags. */
+  /** Constructs an unregistered `Cvar` with initial string, archive, server, and trust flags. */
   constructor(
     name: string,
     string: string,
@@ -132,12 +136,12 @@ export class cvar_t {
     this.rom = false;
     this.flags = flags;
     this.value = Q_atof(this.string);
-    this.default_string = null;
+    this.defaultString = null;
     this.userdefined = false;
     this.seta = false;
     this.autocvar = false;
     this.source = "code";
-    this.source_before_server = "code";
+    this.sourceBeforeServer = "code";
   }
 }
 
@@ -167,8 +171,8 @@ export interface CvarStorageAdapter {
 
 /** Construction options for `CvarRegistry`. */
 export interface CvarRegistryOptions {
-  /** Backing cvar table state (defaults to a fresh isolated `cvar_state_t`). */
-  state?: cvar_state_t;
+  /** Backing cvar table state (defaults to a fresh isolated `CvarState`). */
+  state?: CvarState;
   /** Command-system hooks for command/cvar overlap checks and console inspection. */
   hooks?: CvarRegistryHooks;
   /** Output sink for cvar diagnostics and command output (defaults to a no-op). */
@@ -181,40 +185,40 @@ export interface CvarRegistryOptions {
 
 /** Options for `CvarRegistry.reset`. */
 export interface CvarResetOptions {
-  /** When true, also clears all registered cvars from `state.cvar_vars`. */
+  /** When true, also clears all registered cvars from `state.cvarVars`. */
   clearVars?: boolean;
 }
 
-function normalizeCvarDesc(desc: CvarDesc): cvar_t {
-  // web-only: a cvar defined as a plain CvarDesc becomes a cvar_t in place
+function normalizeCvarDesc(desc: CvarDesc): Cvar {
+  // web-only: a cvar defined as a plain CvarDesc becomes a Cvar in place
   // (callers keep reading .value on the same object reference). Fill in every
-  // field cvar_t requires that a plain CvarDesc may leave out.
-  const variable = desc as cvar_t;
+  // field Cvar requires that a plain CvarDesc may leave out.
+  const variable = desc as Cvar;
   if (variable.archive === undefined) variable.archive = false;
   if (variable.server === undefined) variable.server = false;
   if (variable.rom === undefined) variable.rom = false;
   if (variable.flags === undefined) variable.flags = 0;
-  if (variable.default_string === undefined) {
-    variable.default_string = variable.string;
+  if (variable.defaultString === undefined) {
+    variable.defaultString = variable.string;
   }
   if (variable.userdefined === undefined) variable.userdefined = false;
   if (variable.seta === undefined) variable.seta = false;
   if (variable.autocvar === undefined) variable.autocvar = false;
   if (variable.source === undefined) variable.source = "code";
-  if (variable.source_before_server === undefined) {
-    variable.source_before_server = "code";
+  if (variable.sourceBeforeServer === undefined) {
+    variable.sourceBeforeServer = "code";
   }
   return variable;
 }
 
 /**
- * Instantiable Quake console variable registry owning `cvar_state_t`, remote
+ * Instantiable Quake console variable registry owning `CvarState`, remote
  * server and URL override maps, broadcast/autocvar callbacks, and storage
  * persistence (`WinQuake/cvar.c`).
  */
 export class CvarRegistry {
-  /** Backing `cvar_state_t` table owned or wrapped by this registry. */
-  readonly state: cvar_state_t;
+  /** Backing `CvarState` table owned or wrapped by this registry. */
+  readonly state: CvarState;
   // Deviation (web-only, no C equivalent): cvars a remote server changed
   // through svc_stufftext, each with the value it had before.
   readonly #serverSaved = new Map<string, string>();
@@ -222,8 +226,8 @@ export class CvarRegistry {
   // player's value from before.
   readonly #urlSaved = new Map<string, string>();
   #serverBroadcast: ((msg: string) => void) | null = null;
-  #autocvarChanged: ((variable: cvar_t) => void) | null = null;
-  #changeListener: ((variable: cvar_t) => void) | null = null;
+  #autocvarChanged: ((variable: Cvar) => void) | null = null;
+  #changeListener: ((variable: Cvar) => void) | null = null;
   #cmdExists: (name: string) => boolean;
   #getCmdLine: () => CommandLine | null;
   #isFromServer: () => boolean;
@@ -232,7 +236,7 @@ export class CvarRegistry {
   readonly #dprintf: (fmt: string, ...args: unknown[]) => void;
   readonly #storage: CvarStorageAdapter | null;
 
-  /** Creates a `CvarRegistry` backed by a fresh or injected `cvar_state_t`. */
+  /** Creates a `CvarRegistry` backed by a fresh or injected `CvarState`. */
   constructor(options: CvarRegistryOptions = {}) {
     this.state = options.state ?? createCvarState();
     this.#cmdExists = options.hooks?.cmdExists ?? (() => false);
@@ -262,7 +266,7 @@ export class CvarRegistry {
   }
 
   /** Registers or clears the callback invoked when an `autocvar`-flagged cvar changes (`pr_edict.ts`). */
-  setAutocvarCallback(fn: ((variable: cvar_t) => void) | null): void {
+  setAutocvarCallback(fn: ((variable: Cvar) => void) | null): void {
     this.#autocvarChanged = fn;
   }
 
@@ -271,22 +275,22 @@ export class CvarRegistry {
    * changes, which mirrors cvars between the page and a server Worker
    * (docs/design/server-worker.md).
    */
-  setChangeListener(fn: ((variable: cvar_t) => void) | null): void {
+  setChangeListener(fn: ((variable: Cvar) => void) | null): void {
     this.#changeListener = fn;
   }
 
-  #notifyChanged(variable: cvar_t): void {
+  #notifyChanged(variable: Cvar): void {
     if (variable.autocvar === true && this.#autocvarChanged !== null) {
       this.#autocvarChanged(variable);
     }
     if (this.#changeListener !== null) this.#changeListener(variable);
   }
 
-  #saveToStorage(cvar: cvar_t): void {
+  #saveToStorage(cvar: Cvar): void {
     const storage = this.#storage;
     if (storage === null || storage.hasSettings() === false) return;
 
-    const key = Cvar_StorageKey(storage.gameDirs()[0] ?? null, cvar.name);
+    const key = cvarStorageKey(storage.gameDirs()[0] ?? null, cvar.name);
     if (storage.setSetting(key, cvar.string) === false) {
       // storage might be full or disabled
       this.#printf(
@@ -299,15 +303,15 @@ export class CvarRegistry {
     const storage = this.#storage;
     if (storage === null || storage.hasSettings() === false) return null;
     for (const dir of storage.gameDirs()) {
-      const saved = storage.getSetting(Cvar_StorageKey(dir, name));
+      const saved = storage.getSetting(cvarStorageKey(dir, name));
       if (saved !== null) return saved;
     }
-    return storage.getSetting(Cvar_StorageKey(null, name));
+    return storage.getSetting(cvarStorageKey(null, name));
   }
 
   /** Finds a registered cvar by exact name, or returns null (WinQuake `cvar.c`). */
-  findVar(varName: string): cvar_t | null {
-    return this.state.cvar_vars.get(varName) ?? null;
+  findVar(varName: string): Cvar | null {
+    return this.state.cvarVars.get(varName) ?? null;
   }
 
   /** Returns a cvar's numeric value, or 0 if not registered (WinQuake `cvar.c`). */
@@ -339,7 +343,7 @@ export class CvarRegistry {
 
     // check variables (newest first, matching WinQuake's prepended list)
     let match: string | null = null;
-    for (const name of this.state.cvar_vars.keys()) {
+    for (const name of this.state.cvarVars.keys()) {
       if (name.startsWith(partial)) {
         match = name;
       }
@@ -350,9 +354,9 @@ export class CvarRegistry {
 
   /**
    * Ironwail: sets the function that lists a cvar's values for console tab
-   * completion (`Cvar_SetCompletion`).
+   * completion (`cvarSetCompletion`).
    */
-  setCompletion(variable: cvar_t, func: cvar_completion_t): void {
+  setCompletion(variable: Cvar, func: CvarCompletion): void {
     variable.completion = func;
   }
 
@@ -364,7 +368,7 @@ export class CvarRegistry {
       const changed = cvar.string !== string;
       cvar.string = string;
       cvar.value = Q_atof(string);
-      cvar.source = cvar.source_before_server;
+      cvar.source = cvar.sourceBeforeServer;
       if (changed) this.#notifyChanged(cvar);
     }
 
@@ -405,7 +409,7 @@ export class CvarRegistry {
     if (fromServer === true) {
       if (this.#serverSaved.has(cvar.name) === false) {
         this.#serverSaved.set(cvar.name, cvar.string);
-        cvar.source_before_server = cvar.source;
+        cvar.sourceBeforeServer = cvar.source;
       }
     } else {
       this.#serverSaved.delete(cvar.name);
@@ -453,7 +457,7 @@ export class CvarRegistry {
 
   /**
    * Web-only: sets a `URL_SAFE` cvar for this page load without saving it
-   * (`Cvar_SetTransient`).
+   * (`cvarSetTransient`).
    */
   setTransient(varName: string, value: string): void {
     const cvar = this.findVar(varName);
@@ -541,8 +545,8 @@ export class CvarRegistry {
       // ran before the engine registered this cvar made a stand-in. The
       // engine's cvar replaces it and takes its value, so the code doesn't
       // keep reading an unlinked cvar.
-      this.state.cvar_vars.delete(existing.name);
-      variable.default_string = variable.string;
+      this.state.cvarVars.delete(existing.name);
+      variable.defaultString = variable.string;
       if (!variable.rom) variable.string = existing.string;
       if (existing.seta === true) {
         variable.archive = true;
@@ -551,8 +555,8 @@ export class CvarRegistry {
       variable.value = Q_atof(variable.string);
       variable.autocvar = existing.autocvar;
       variable.source = existing.source;
-      variable.source_before_server = existing.source_before_server;
-      this.state.cvar_vars.set(variable.name, variable);
+      variable.sourceBeforeServer = existing.sourceBeforeServer;
+      this.state.cvarVars.set(variable.name, variable);
       return;
     }
     if (existing !== null) {
@@ -572,9 +576,9 @@ export class CvarRegistry {
     // values set before Host_Init ends (default.cfg) as the default; this
     // port runs its configs after init, so the default is the value the code
     // registers, taken before a saved value replaces it.
-    variable.default_string = variable.string;
+    variable.defaultString = variable.string;
     variable.source = "code";
-    variable.source_before_server = "code";
+    variable.sourceBeforeServer = "code";
 
     // Check for saved value in localStorage (for archived cvars)
     if (variable.archive === true) {
@@ -588,14 +592,14 @@ export class CvarRegistry {
     // parse the value
     variable.value = Q_atof(variable.string);
 
-    this.state.cvar_vars.set(variable.name, variable);
+    this.state.cvarVars.set(variable.name, variable);
   }
 
   /**
    * Creates a user-defined cvar if it does not already exist, returning null if
    * the name is a registered command (Quakespasm-Spiked `Cvar_Create`).
    */
-  create(name: string, value: string): cvar_t | null {
+  create(name: string, value: string): Cvar | null {
     const existing = this.findVar(name);
     if (existing !== null) {
       return existing; // already exists.
@@ -604,7 +608,7 @@ export class CvarRegistry {
       return null;
     }
 
-    const newvar = new cvar_t(name, value);
+    const newvar = new Cvar(name, value);
     newvar.userdefined = true;
     this.registerVariable(newvar);
     return newvar;
@@ -624,12 +628,12 @@ export class CvarRegistry {
 
     // perform a variable print or set. Ironwail adds the default.
     if (cmdLine.argc === 1) {
-      if (cvar.default_string !== null) {
-        if (cvar.string === cvar.default_string) {
+      if (cvar.defaultString !== null) {
+        if (cvar.string === cvar.defaultString) {
           this.#printf(`"${cvar.name}" is "${cvar.string}" (default)\n`);
         } else {
           this.#printf(
-            `"${cvar.name}" is "${cvar.string}" (default: "${cvar.default_string}")\n`,
+            `"${cvar.name}" is "${cvar.string}" (default: "${cvar.defaultString}")\n`,
           );
         }
       } else {
@@ -656,7 +660,7 @@ export class CvarRegistry {
   writeVariables(): string {
     const lines: string[] = [];
     // strcmp order, not the locale's
-    const vars = Array.from(this.state.cvar_vars.values()).sort((a, b) =>
+    const vars = Array.from(this.state.cvarVars.values()).sort((a, b) =>
       a.name < b.name ? -1 : a.name > b.name ? 1 : 0
     );
     for (const cvar of vars) {
@@ -666,8 +670,8 @@ export class CvarRegistry {
         const prefix = cvar.userdefined === true || cvar.seta === true ?
           "seta " :
           "";
-        // neither a URL's value (Cvar_SetTransient) nor a remote server's
-        // (Cvar_RestoreServerChanges) is saved. The URL's map comes first: a
+        // neither a URL's value (cvarSetTransient) nor a remote server's
+        // (cvarRestoreServerChanges) is saved. The URL's map comes first: a
         // server change after it recorded the URL's value as the old one.
         const saved = this.#urlSaved.get(cvar.name) ??
           this.#serverSaved.get(cvar.name);
@@ -687,9 +691,9 @@ export class CvarRegistry {
     const cvar = this.findVar(name);
     if (cvar === null) {
       this.#printf(`variable "${name}" not found\n`);
-    } else if (cvar.default_string !== null) {
-      // default_string is set for every registered cvar
-      this.#setInternal(cvar.name, cvar.default_string, fromServer, source);
+    } else if (cvar.defaultString !== null) {
+      // defaultString is set for every registered cvar
+      this.#setInternal(cvar.name, cvar.defaultString, fromServer, source);
     }
   }
 
@@ -703,14 +707,14 @@ export class CvarRegistry {
   }
 
   /** Returns all registered cvars sorted lexicographically by name (matching Ironwail's list order). */
-  sortedList(): cvar_t[] {
-    return Array.from(this.state.cvar_vars.values()).sort((a, b) =>
+  sortedList(): Cvar[] {
+    return Array.from(this.state.cvarVars.values()).sort((a, b) =>
       a.name < b.name ? -1 : a.name > b.name ? 1 : 0
     );
   }
 
   /** Registers the cvar console commands (`cvarlist`, `toggle`, `cycle`, `inc`, `reset*`, `set`/`seta`, Ironwail `cvar.c`). */
-  registerCommands(addCommand: cmd_add_command_t): void {
+  registerCommands(addCommand: CmdAddCommand): void {
     const ops: CvarCommandOps = {
       findVar: (name) => this.findVar(name),
       variableValue: (name) => this.variableValue(name),
@@ -741,17 +745,17 @@ export class CvarRegistry {
       textSource: () => this.#getTextSource(),
       printf: (fmt, ...args) => this.#printf(fmt, ...args),
     };
-    Cvar_RegisterCommands(addCommand, ops);
+    cvarRegisterCommands(addCommand, ops);
   }
 
-  /** Clears server/URL overlays and callbacks, and optionally empties `state.cvar_vars`. */
+  /** Clears server/URL overlays and callbacks, and optionally empties `state.cvarVars`. */
   reset(options?: CvarResetOptions): void {
     this.#serverSaved.clear();
     this.#urlSaved.clear();
     this.#serverBroadcast = null;
     this.#autocvarChanged = null;
     if (options?.clearVars === true) {
-      this.state.cvar_vars.clear();
+      this.state.cvarVars.clear();
     }
   }
 }

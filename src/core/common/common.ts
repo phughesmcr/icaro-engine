@@ -9,9 +9,9 @@
  */
 
 import { Sys_Error } from "../../platform/sys.ts";
-import { Cvar_RegisterVariable, Cvar_SetROM, cvar_t } from "../console/cvar.ts";
+import { Cvar, cvarRegisterVariable, cvarSetROM } from "../console/cvar.ts";
 import { COM_BaseIsOwnData, COM_LoadFile } from "../pak/pak.ts";
-import { Con_Printf } from "./con_print.ts";
+import { conPrintf } from "./con_print.ts";
 import { com_args_state } from "./com_args_state.ts";
 import { parse_state, type parse_state_t } from "./parse_state.ts";
 import { COM_Parse as parseComToken } from "./parse.ts";
@@ -41,10 +41,10 @@ export function COM_Parse(
 }
 
 export {
-  Con_DPrintf,
-  Con_Printf,
   Con_SetPrintFunctions,
   Con_Warning,
+  conDPrintf,
+  conPrintf,
 } from "./con_print.ts";
 
 export {
@@ -101,7 +101,7 @@ export function COM_CheckRegistered(): void {
   const h = COM_LoadFile(proof.path);
 
   if (h === null) {
-    Con_Printf("Playing shareware version.\n");
+    conPrintf("Playing shareware version.\n");
     if (com_args_state.com_modified) {
       Sys_Error("You must have the registered version to use modified games");
     }
@@ -118,21 +118,21 @@ export function COM_CheckRegistered(): void {
     }
   }
 
-  Cvar_SetROM("cmdline", com_args_state.com_cmdline);
-  Cvar_SetROM("registered", "1");
+  cvarSetROM("cmdline", com_args_state.com_cmdline);
+  cvarSetROM("registered", "1");
   com_args_state.static_registered = 1;
-  Con_Printf("Playing registered version.\n");
+  conPrintf("Playing registered version.\n");
 }
 
 /** Registers the `"registered"` and `"cmdline"` cvars and runs `COM_CheckRegistered`. */
 export function COM_Init(): void {
   if (com_args_state.registered === null) {
-    com_args_state.registered = new cvar_t("registered", "0");
+    com_args_state.registered = new Cvar("registered", "0");
     com_args_state.registered.rom = true; // QuakeSpasm common.c
-    Cvar_RegisterVariable(com_args_state.registered);
-    com_args_state.cmdline = new cvar_t("cmdline", "0", false, true);
+    cvarRegisterVariable(com_args_state.registered);
+    com_args_state.cmdline = new Cvar("cmdline", "0", false, true);
     com_args_state.cmdline.rom = true;
-    Cvar_RegisterVariable(com_args_state.cmdline);
+    cvarRegisterVariable(com_args_state.cmdline);
   }
 
   COM_CheckRegistered();

@@ -4,7 +4,7 @@
 import { assertNear } from "../../support/assert.js";
 
 import * as common from "../../../src/core/common/common.ts";
-import { Cmd_TokenizeString } from "../../../src/core/console/cmd.ts";
+import { cmdTokenizeString } from "../../../src/core/console/cmd.ts";
 import { cl } from "../../../src/core/client/client.ts";
 import {
   cl_fog,
@@ -42,7 +42,7 @@ function worldspawn(keys) {
 }
 
 function runFog(args) {
-  Cmd_TokenizeString("fog " + args);
+  cmdTokenizeString("fog " + args);
   Fog_FogCommand_f();
 }
 

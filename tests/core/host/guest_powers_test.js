@@ -54,8 +54,8 @@ async function quietly(fn) {
 }
 
 zone.Memory_Init();
-cmd.Cbuf_Init();
-cmd.Cmd_Init();
+cmd.cbufInit();
+cmd.cmdInit();
 host_cmd.Host_InitCommands(quakeGame);
 
 let ready = null;
@@ -92,7 +92,7 @@ async function setupOnce() {
   pr_edict.PR_Init(quakeGame.progs);
   model_mod.Mod_Init();
   sv_main.SV_Init();
-  cmd.Cmd_ExecuteString("map start", cmd.src_command);
+  cmd.cmdExecuteString("map start", cmd.srcCommand);
   assertEqual(server.sv.active, true, "map start ran");
 
   net_loop.Loop_Connect("local");
@@ -149,7 +149,7 @@ function runAs(c, text) {
   const log = console.log; // Host_Say echoes chat with Sys_Printf
   console.log = () => {};
   try {
-    cmd.Cmd_ExecuteString(text, cmd.src_client);
+    cmd.cmdExecuteString(text, cmd.srcClient);
   } finally {
     console.log = log;
   }
@@ -209,7 +209,7 @@ Deno.test("the host can still kick a guest from the console", async () => {
     // host_cmd.c's "can't kick yourself" compares with host_client
     host_state.host_client = hostClient;
     printed.length = 0;
-    cmd.Cmd_ExecuteString("kick Guest", cmd.src_command);
+    cmd.cmdExecuteString("kick Guest", cmd.srcCommand);
     assertEqual(guestClient.active, false, "guest dropped");
     assertEqual(hostClient.active, true, "host stays");
   } finally {
@@ -225,7 +225,7 @@ Deno.test("the console can kick the client whose messages were read last", async
     // host_client is null from the console, as C's is past svs.clients; a
     // leftover client must still not count as the kicker
     host_state.host_client = guestClient;
-    cmd.Cmd_ExecuteString("kick Guest", cmd.src_command);
+    cmd.cmdExecuteString("kick Guest", cmd.srcCommand);
     assertEqual(guestClient.active, false, "guest dropped");
     assertEqual(hostClient.active, true, "host stays");
   } finally {
@@ -285,10 +285,10 @@ const CONSOLE_SWEEP = [
 
 Deno.test("no console command reads host_client", async () => {
   await setup();
-  if (cvar.Cvar_FindVar("teamplay") === null) {
-    cvar.Cvar_RegisterVariable(new cvar.cvar_t("teamplay", "0"));
+  if (cvar.cvarFindVar("teamplay") === null) {
+    cvar.cvarRegisterVariable(new cvar.Cvar("teamplay", "0"));
   }
-  const oldTeamplay = cvar.Cvar_VariableString("teamplay");
+  const oldTeamplay = cvar.cvarVariableString("teamplay");
   const oldState = client.cls.state;
   const savedClient = host_state.host_client;
   const failures = [];
@@ -298,10 +298,10 @@ Deno.test("no console command reads host_client", async () => {
         for (const text of CONSOLE_SWEEP) {
           reset();
           client.cls.state = state;
-          cvar.Cvar_Set("teamplay", teamplay);
+          cvar.cvarSet("teamplay", teamplay);
           host_state.host_client = null;
           try {
-            await quietly(() => cmd.Cmd_ExecuteString(text, cmd.src_command));
+            await quietly(() => cmd.cmdExecuteString(text, cmd.srcCommand));
           } catch (e) {
             failures.push(
               `${text} (state ${state}, teamplay ${teamplay}): ${e}`,
@@ -317,7 +317,7 @@ Deno.test("no console command reads host_client", async () => {
     }
   } finally {
     client.cls.state = oldState;
-    cvar.Cvar_Set("teamplay", oldTeamplay);
+    cvar.cvarSet("teamplay", oldTeamplay);
     host_state.host_client = savedClient;
     reset();
   }
@@ -327,13 +327,13 @@ Deno.test("no console command reads host_client", async () => {
 Deno.test("a guest can't pause; the loopback player can", async () => {
   await setup();
   // host.ts registers pausable in Host_InitLocal, which this test skips
-  if (cvar.Cvar_FindVar("pausable") === null) {
-    cvar.Cvar_RegisterVariable(new cvar.cvar_t("pausable", "1"));
+  if (cvar.cvarFindVar("pausable") === null) {
+    cvar.cvarRegisterVariable(new cvar.Cvar("pausable", "1"));
   }
-  const oldPausable = cvar.Cvar_VariableString("pausable");
+  const oldPausable = cvar.cvarVariableString("pausable");
   try {
     reset();
-    cvar.Cvar_Set("pausable", "1");
+    cvar.cvarSet("pausable", "1");
     runAs(guestClient, "pause");
     assertEqual(server.sv.paused, false, "guest refused");
     assertEqual(
@@ -344,7 +344,7 @@ Deno.test("a guest can't pause; the loopback player can", async () => {
     runAs(hostClient, "pause");
     assertEqual(server.sv.paused, 1, "host pauses");
   } finally {
-    cvar.Cvar_Set("pausable", oldPausable);
+    cvar.cvarSet("pausable", oldPausable);
     reset();
   }
 });
@@ -353,7 +353,7 @@ Deno.test("guests get no cheats in co-op unless sv_guestcheats is 1", async () =
   await setup();
   const pr = qcvm.pr_global_struct;
   const oldDeathmatch = pr.deathmatch;
-  const oldGuestCheats = cvar.Cvar_VariableString("sv_guestcheats");
+  const oldGuestCheats = cvar.cvarVariableString("sv_guestcheats");
   try {
     assertEqual(oldGuestCheats, "0", "sv_guestcheats defaults to 0");
     reset();
@@ -385,7 +385,7 @@ Deno.test("guests get no cheats in co-op unless sv_guestcheats is 1", async () =
       "host god",
     );
 
-    cvar.Cvar_Set("sv_guestcheats", "1");
+    cvar.cvarSet("sv_guestcheats", "1");
     runAs(guestClient, "god");
     assertEqual(((v.flags | 0) & server.FL_GODMODE) !== 0, true, "opt-in god");
 
@@ -396,7 +396,7 @@ Deno.test("guests get no cheats in co-op unless sv_guestcheats is 1", async () =
     assertEqual(v.flags | 0, 0, "deathmatch refuses");
   } finally {
     pr.deathmatch = oldDeathmatch;
-    cvar.Cvar_Set("sv_guestcheats", oldGuestCheats);
+    cvar.cvarSet("sv_guestcheats", oldGuestCheats);
     reset();
   }
 });
@@ -404,29 +404,29 @@ Deno.test("guests get no cheats in co-op unless sv_guestcheats is 1", async () =
 Deno.test("a client's command never runs an alias or sets a cvar (QuakeSpasm)", async () => {
   await setup();
   reset();
-  const oldGuestCheats = cvar.Cvar_VariableString("sv_guestcheats");
+  const oldGuestCheats = cvar.cvarVariableString("sv_guestcheats");
   try {
-    cvar.Cvar_Set("sv_guestcheats", "0");
-    cmd.Cmd_ExecuteString('alias ban "sv_guestcheats 1"', cmd.src_command);
+    cvar.cvarSet("sv_guestcheats", "0");
+    cmd.cmdExecuteString('alias ban "sv_guestcheats 1"', cmd.srcCommand);
     runAs(guestClient, "ban Host"); // id's list allows "ban", no such command
-    cmd.Cbuf_Execute();
-    assertEqual(cvar.Cvar_VariableString("sv_guestcheats"), "0", "no alias");
+    cmd.cbufExecute();
+    assertEqual(cvar.cvarVariableString("sv_guestcheats"), "0", "no alias");
 
-    // past SV_ClientCommandAllowed, Cmd_ExecuteString still sets no cvar
+    // past SV_ClientCommandAllowed, cmdExecuteString still sets no cvar
     assertEqual(
       sv_user.SV_ClientCommandAllowed("sv_guestcheats 1"),
       false,
       "a cvar isn't on the list",
     );
-    cmd.Cmd_ExecuteString("sv_guestcheats 1", cmd.src_client);
-    assertEqual(cvar.Cvar_VariableString("sv_guestcheats"), "0", "no cvar");
+    cmd.cmdExecuteString("sv_guestcheats 1", cmd.srcClient);
+    assertEqual(cvar.cvarVariableString("sv_guestcheats"), "0", "no cvar");
 
     // the alias does run from the host's own console
-    cmd.Cmd_ExecuteString("ban", cmd.src_command);
-    cmd.Cbuf_Execute();
-    assertEqual(cvar.Cvar_VariableString("sv_guestcheats"), "1", "control");
+    cmd.cmdExecuteString("ban", cmd.srcCommand);
+    cmd.cbufExecute();
+    assertEqual(cvar.cvarVariableString("sv_guestcheats"), "1", "control");
   } finally {
-    cvar.Cvar_Set("sv_guestcheats", oldGuestCheats);
+    cvar.cvarSet("sv_guestcheats", oldGuestCheats);
     reset();
   }
 });
@@ -475,13 +475,13 @@ Deno.test("a guest's chat is flood protected as QuakeWorld's SV_Say", async () =
 
     // floodprot changes the limits, with QW's checks
     printed.length = 0;
-    cmd.Cmd_ExecuteString("floodprot 0 1 1", cmd.src_command);
+    cmd.cmdExecuteString("floodprot 0 1 1", cmd.srcCommand);
     assertEqual(
       printed.join("").includes("All values must be positive numbers"),
       true,
       "floodprot can't turn it off",
     );
-    cmd.Cmd_ExecuteString("floodprot 2 4 10", cmd.src_command);
+    cmd.cmdExecuteString("floodprot 2 4 10", cmd.srcCommand);
     reset();
     net_state.net_time = 200;
     runAs(guestClient, "say one");
@@ -489,7 +489,7 @@ Deno.test("a guest's chat is flood protected as QuakeWorld's SV_Say", async () =
     runAs(guestClient, "say three");
     assertEqual(chatLines(), 2, "floodprot 2 4 10");
   } finally {
-    cmd.Cmd_ExecuteString("floodprot 4 4 10", cmd.src_command);
+    cmd.cmdExecuteString("floodprot 4 4 10", cmd.srcCommand);
     net_state.net_time = oldTime;
     reset();
   }
@@ -623,7 +623,7 @@ Deno.test("a guest's status shows only its own address", async () => {
     reset();
     host_state.host_client = guestClient;
     printed.length = 0;
-    cmd.Cmd_ExecuteString("status", cmd.src_command);
+    cmd.cmdExecuteString("status", cmd.srcCommand);
     out = printed.join("");
     assertEqual(shows(out, "LOCAL"), true, "console: host");
     assertEqual(shows(out, "rtc:GUEST"), true, "console: guest");

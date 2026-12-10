@@ -154,9 +154,9 @@ interface rtc_description_t {
 /** What the send functions read of a sizebuf_t */
 type rtc_message_t = Pick<SizeBufLike, "data" | "cursize">;
 
-const Con_Printf = (...args: Parameters<NetPort["conPrintf"]>) =>
+const conPrintf = (...args: Parameters<NetPort["conPrintf"]>) =>
   net_port.conPrintf(...args);
-const Con_DPrintf = (...args: Parameters<NetPort["conDPrintf"]>) =>
+const conDPrintf = (...args: Parameters<NetPort["conDPrintf"]>) =>
   net_port.conDPrintf(...args);
 const SZ_Clear = (buf: SizeBufLike) => net_port.szClear(buf);
 const SZ_Write = (buf: SizeBufLike, data: Uint8Array, len: number) =>
@@ -521,7 +521,7 @@ export function RTC_IsRoomAddress(host: string | null): host is string {
  */
 export function RTC_Init(level: number, peers = true): boolean {
   if (peers === true && typeof RTCPeerConnection === "undefined") {
-    Con_Printf("WebRTC not available in this browser\n");
+    conPrintf("WebRTC not available in this browser\n");
     return false;
   }
 
@@ -534,7 +534,7 @@ export function RTC_Init(level: number, peers = true): boolean {
 
   rtc_driverlevel = level;
   rtc_initialized = true;
-  Con_Printf("WebRTC driver initialized\n");
+  conPrintf("WebRTC driver initialized\n");
 
   return true;
 }
@@ -687,7 +687,7 @@ function _RTC_Signal(to: string, kind: rtc_signal_kind_t, data: unknown) {
   try {
     rtc_signaller.send(to, kind, data);
   } catch (error) {
-    Con_DPrintf(
+    conDPrintf(
       "WebRTC: signal to " + to + " failed: " + (error as Error).message +
         "\n",
     );
@@ -899,7 +899,7 @@ function _RTC_SendControl(
   try {
     conn.reliable!.send(JSON.stringify({ kind, id, data }));
   } catch (error) {
-    Con_DPrintf(
+    conDPrintf(
       "WebRTC: signal to " + conn.address + " failed: " +
         (error as Error).message + "\n",
     );
@@ -917,7 +917,7 @@ function _RTC_SetIceServers(
     pc.setConfiguration({ iceServers });
     return true;
   } catch (error) {
-    Con_DPrintf(
+    conDPrintf(
       "WebRTC: setConfiguration failed: " + (error as Error).message + "\n",
     );
     return false;
@@ -946,7 +946,7 @@ async function _RTC_RestartIce(conn: RTCConnection) {
   const pc = conn.pc!;
   const stale = () => conn.closing === true || conn.restartId !== id;
   try {
-    Con_DPrintf("WebRTC: restarting ICE\n");
+    conDPrintf("WebRTC: restarting ICE\n");
     pc.restartIce();
     const offer = await pc.createOffer();
     if (stale() === true) return;
@@ -954,7 +954,7 @@ async function _RTC_RestartIce(conn: RTCConnection) {
     if (stale() === true) return;
     _RTC_SendControl(conn, "offer", id, { type: offer.type, sdp: offer.sdp });
   } catch (error) {
-    Con_DPrintf(
+    conDPrintf(
       "WebRTC: ICE restart failed: " + (error as Error).message + "\n",
     );
   }
@@ -994,7 +994,7 @@ async function _RTC_AnswerRestart(
       sdp: answer.sdp,
     });
   } catch (error) {
-    Con_DPrintf(
+    conDPrintf(
       "WebRTC: ICE restart from " + conn.address + " failed: " +
         (error as Error).message + "\n",
     );
@@ -1020,7 +1020,7 @@ function _RTC_OnRestartAnswer(
       }
     },
     (error) => {
-      Con_DPrintf("WebRTC: bad restart answer: " + error.message + "\n");
+      conDPrintf("WebRTC: bad restart answer: " + error.message + "\n");
     },
   );
 }
@@ -1077,7 +1077,7 @@ async function _RTC_RenewIce(conn: RTCConnection) {
   try {
     iceServers = await rtc_signaller!.renewIce!(conn.remoteId);
   } catch (error) {
-    Con_DPrintf(
+    conDPrintf(
       "WebRTC: no fresh ICE servers: " + (error as Error).message + "\n",
     );
   }
@@ -1113,7 +1113,7 @@ function _RTC_AttachChannel(conn: RTCConnection, channel: RTCChannelLike) {
   channel.onclose = () => _RTC_OnTransportClosed(conn);
   channel.onerror = () => {
     if (conn.closing !== true && conn.connected === true) {
-      Con_Printf("WebRTC connection error\n");
+      conPrintf("WebRTC connection error\n");
       conn.error = new Error("WebRTC data channel error");
     }
   };
@@ -1223,7 +1223,7 @@ function _RTC_OnOffer(from: string, data: rtc_signal_data_t) {
   }
 
   if (handshaking >= RTC_MAX_HANDSHAKING) {
-    Con_DPrintf("WebRTC: too many joiners handshaking, ignoring an offer\n");
+    conDPrintf("WebRTC: too many joiners handshaking, ignoring an offer\n");
     return;
   }
 
@@ -1234,13 +1234,13 @@ function _RTC_OnOffer(from: string, data: rtc_signal_data_t) {
   conn.handshakeTimer = setTimeout(() => {
     conn.handshakeTimer = null;
     if (conn.accepted === true || conn.closing === true) return;
-    Con_Printf("WebRTC %s: handshake timed out\n", conn.address);
+    conPrintf("WebRTC %s: handshake timed out\n", conn.address);
     _RTC_FinishClose(conn);
   }, RTC_HOST_HELLO_TIMEOUT_MS);
 
   _RTC_AnswerOffer(conn, data).catch((error) => {
     if (conn.closing === true) return;
-    Con_Printf(
+    conPrintf(
       "WebRTC %s: could not answer: %s\n",
       conn.address,
       error.message,
@@ -1351,7 +1351,7 @@ function _RTC_OnHello(conn: RTCConnection, raw: unknown) {
 
   const hello = NetChannel_ValidateClientHello(raw);
   if (hello.ok === false) {
-    Con_Printf("Rejecting %s: %s\n", conn.address, hello.logReason);
+    conPrintf("Rejecting %s: %s\n", conn.address, hello.logReason);
     _RTC_Reject(conn, hello.rejectReason);
     return;
   }
@@ -1360,7 +1360,7 @@ function _RTC_OnHello(conn: RTCConnection, raw: unknown) {
   // can't claim more sockets than there are free client slots
   const sock = NET_NewQSocket(rtc_driverlevel, rtc_pending.length);
   if (sock === null) {
-    Con_Printf("No free client slots for %s\n", conn.address);
+    conPrintf("No free client slots for %s\n", conn.address);
     _RTC_Reject(conn, "Server is full");
     return;
   }
@@ -1385,11 +1385,11 @@ function _RTC_OnHello(conn: RTCConnection, raw: unknown) {
     if (rtc_pending.includes(sock) === false || sock.driverdata !== conn) {
       return;
     }
-    Con_Printf("Connection %s was never accepted, closing\n", conn.address);
+    conPrintf("Connection %s was never accepted, closing\n", conn.address);
     _RTC_DropUnaccepted(conn);
   }, RTC_PENDING_ACCEPT_TIMEOUT_MS);
 
-  Con_Printf("Connection from %s\n", conn.address);
+  conPrintf("Connection from %s\n", conn.address);
 }
 
 function _RTC_Reject(conn: RTCConnection, reason: string) {
@@ -1420,7 +1420,7 @@ export function RTC_CheckNewConnections(): QSocket | null {
     if (sock.disconnected === true) continue;
 
     if (conn === null || conn.connected !== true) {
-      Con_Printf("Skipped disconnected socket in pending queue\n");
+      conPrintf("Skipped disconnected socket in pending queue\n");
       sock.driverdata = null;
       if (conn !== null) {
         conn.sock = null;
@@ -1483,19 +1483,19 @@ export async function RTC_Connect(
   const quiet = NET_QuietConnect();
 
   if (rtc_initialized === false) {
-    Con_Printf("WebRTC not initialized\n");
+    conPrintf("WebRTC not initialized\n");
     return null;
   }
 
   const code = RTC_IsRoomAddress(host) ? host.slice(4) : "";
   // A null host has the empty code, which the pattern refuses anyway
   if (host === null || RTC_ROOM_CODE.test(code) === false) {
-    Con_Printf("WebRTC: bad room address " + host + "\n");
+    conPrintf("WebRTC: bad room address " + host + "\n");
     return NET_FailConnect("Bad room address", quiet, false);
   }
 
   if (rtc_signaller === null) {
-    Con_Printf("WebRTC: no lobby to reach room " + code + "\n");
+    conPrintf("WebRTC: no lobby to reach room " + code + "\n");
     return NET_FailConnect("Not connected to the lobby", quiet, false);
   }
 
@@ -1508,7 +1508,7 @@ export async function RTC_Connect(
     rtc_attempt.abort(new Error("superseded by a new connect"));
   }
 
-  Con_Printf("WebRTC connecting to room " + code + "\n");
+  conPrintf("WebRTC connecting to room " + code + "\n");
 
   const attempt = new RTCConnectAttempt(RTC_CONNECT_TIMEOUT_MS, quiet);
   rtc_attempt = attempt;
@@ -1608,7 +1608,7 @@ async function _RTC_ConnectAttempt(
     await attempt.wait(answered);
     await attempt.wait(_RTC_WaitOpen(conn));
 
-    Con_Printf("WebRTC connection established\n");
+    conPrintf("WebRTC connection established\n");
 
     // Connect handshake: the host assigns a client slot or says why not
     const { promise: replyPromise, resolve: replyResolve } = Promise
@@ -1630,14 +1630,14 @@ async function _RTC_ConnectAttempt(
     }
 
     if (reply.versionMismatch === true) {
-      Con_DPrintf(
+      conDPrintf(
         "Host protocol version " + reply.version + ", client " +
           WT_PROTOCOL_VERSION + "\n",
       );
     }
 
     if (reply.accepted === false) {
-      Con_Printf("Host refused connection: " + reply.reason + "\n");
+      conPrintf("Host refused connection: " + reply.reason + "\n");
       _RTC_FinishClose(conn);
       return NET_FailConnect(reply.reason, attempt.quiet, false);
     }
@@ -1685,12 +1685,12 @@ async function _RTC_ConnectAttempt(
     // A newer RTC_Connect or RTC_AbortConnect took over: skip this driver's
     // own error message.
     if (rtc_attempt !== attempt && attempt.aborted === true) {
-      Con_DPrintf("WebRTC connect to " + code + " superseded\n");
+      conDPrintf("WebRTC connect to " + code + " superseded\n");
       return null;
     }
 
     if (error !== null && typeof error === "object" && error.lobby === true) {
-      Con_Printf("WebRTC: " + error.message + "\n");
+      conPrintf("WebRTC: " + error.message + "\n");
       // Web-only: a reconnect to a room the lobby no longer has (its host
       // left) can never succeed, so end the retries now. Other lobby
       // errors (a full room still holding our dropped slot, a rate limit,
@@ -1703,7 +1703,7 @@ async function _RTC_ConnectAttempt(
     }
 
     if (attempt.aborted === true && error instanceof ConnectTimeoutError) {
-      Con_Printf(
+      conPrintf(
         "WebRTC connect timed out after %d seconds\n",
         RTC_CONNECT_TIMEOUT_MS / 1000,
       );
@@ -1714,7 +1714,7 @@ async function _RTC_ConnectAttempt(
       );
     }
 
-    Con_Printf("WebRTC connect failed: " + error.message + "\n");
+    conPrintf("WebRTC connect failed: " + error.message + "\n");
     return NET_FailConnect(
       "Could not connect to the room",
       attempt.quiet,
@@ -1739,7 +1739,7 @@ function _RTC_OnAnswer(conn: RTCConnection, data: rtc_signal_data_t) {
     _RTC_FlushCandidates(conn);
     waiter.resolve();
   }, (error) => {
-    Con_Printf("WebRTC: bad answer from host: " + error.message + "\n");
+    conPrintf("WebRTC: bad answer from host: " + error.message + "\n");
     _RTC_OnTransportClosed(conn);
   });
 }
@@ -1760,7 +1760,7 @@ function _RTC_OnMessage(conn: RTCConnection, raw: unknown, reliable: boolean) {
     if (reliable === false) {
       if (conn.oversizedLogged !== true) {
         conn.oversizedLogged = true;
-        Con_Printf(
+        conPrintf(
           "Dropping oversized message from %s (%d bytes)\n",
           conn.address,
           raw.byteLength,
@@ -1782,7 +1782,7 @@ function _RTC_OnMessage(conn: RTCConnection, raw: unknown, reliable: boolean) {
 }
 
 function _RTC_ProtocolError(conn: RTCConnection, reason: string) {
-  Con_Printf("WebRTC %s: %s, disconnecting\n", conn.address, reason);
+  conPrintf("WebRTC %s: %s, disconnecting\n", conn.address, reason);
   conn.connected = false;
   conn.error = new Error(reason);
   conn.pendingMessages.length = 0;
@@ -1806,7 +1806,7 @@ function _RTC_OnTransportClosed(conn: RTCConnection) {
   if (
     conn.closing !== true && conn.connected === true && conn.relayPeer === null
   ) {
-    Con_Printf("WebRTC connection %s closed\n", conn.address);
+    conPrintf("WebRTC connection %s closed\n", conn.address);
   }
   conn.connected = false;
 
@@ -1846,7 +1846,7 @@ export function RTC_QGetMessage(sock: QSocket): NetReceived {
       if (next.reliable === false) {
         if (conn.oversizedLogged !== true) {
           conn.oversizedLogged = true;
-          Con_Printf(
+          conPrintf(
             "Dropping oversized message from %s (%d bytes)\n",
             conn.address,
             next.payload.length,
@@ -1928,7 +1928,7 @@ function _RTC_CheckSendable(conn: RTCConnection): conn is rtc_sendable_t {
   }
 
   if (_RTC_Buffered(conn.reliable) >= RTC_HARD_BUFFERED) {
-    Con_Printf("WebRTC %s: send buffer stalled, disconnecting\n", conn.address);
+    conPrintf("WebRTC %s: send buffer stalled, disconnecting\n", conn.address);
     conn.connected = false;
     conn.error = new Error("send buffer stalled");
     return false;
@@ -1949,7 +1949,7 @@ export function RTC_QSendMessage(sock: QSocket, data: rtc_message_t): NetSent {
   // reports (docs/design/browser-hosted-rooms.md). A smaller limit makes send()
   // throw, and the catch below closes the connection.
   if (data.cursize > NET_MAXMESSAGE) {
-    Con_Printf(
+    conPrintf(
       "RTC_QSendMessage: message too large (%d bytes)\n",
       data.cursize,
     );
@@ -1959,7 +1959,7 @@ export function RTC_QSendMessage(sock: QSocket, data: rtc_message_t): NetSent {
   try {
     _RTC_SendPacket(sock, conn, conn.reliable, data);
   } catch (error) {
-    Con_Printf("RTC_QSendMessage error: " + (error as Error).message + "\n");
+    conPrintf("RTC_QSendMessage error: " + (error as Error).message + "\n");
     conn.connected = false;
     conn.error = error;
     return -1;
@@ -1989,7 +1989,7 @@ export function RTC_SendUnreliableMessage(
 ): NetSent {
   const conn = _RTC_Connection(sock);
   if (conn === null || conn.connected !== true) {
-    Con_DPrintf("RTC_SendUnreliableMessage: no connection\n");
+    conDPrintf("RTC_SendUnreliableMessage: no connection\n");
     return -1;
   }
 
@@ -2000,7 +2000,7 @@ export function RTC_SendUnreliableMessage(
   if (WT_PACKET_HEADER_BYTES + data.cursize > RTC_MAX_UNRELIABLE_BYTES) {
     if (conn.oversizedSendLogged !== true) {
       conn.oversizedSendLogged = true;
-      Con_Printf(
+      conPrintf(
         "RTC_SendUnreliableMessage: %d-byte message to %s exceeds %d; using the reliable channel\n",
         WT_PACKET_HEADER_BYTES + data.cursize,
         conn.address,
@@ -2209,7 +2209,7 @@ function _RTC_FinishClose(conn: RTCConnection) {
 
   if (conn.role === "host") {
     if (rtc_peers.get(conn.remoteId) === conn) rtc_peers.delete(conn.remoteId);
-    Con_DPrintf("Connection closed: " + conn.address + "\n");
+    conDPrintf("Connection closed: " + conn.address + "\n");
   } else if (rtc_client === conn && conn.sock === null) {
     rtc_client = null;
   }

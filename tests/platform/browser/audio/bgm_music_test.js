@@ -23,8 +23,8 @@ const { fci, makeMOD, makeUMX, makeWAV } = await import(
   "../../../support/music_fixtures.js"
 );
 
-cmd.Cbuf_Init();
-cmd.Cmd_Init();
+cmd.cbufInit();
+cmd.cmdInit();
 
 const ALL = [
   "ogg",
@@ -525,9 +525,9 @@ Deno.test("a CD track falls through streamed formats to a tracker module", async
     assertEqual(el.plays.length, plays, "element left alone");
 
     // music_loop reaches the playing module
-    cmd.Cmd_ExecuteString("music_loop 0", 0);
+    cmd.cmdExecuteString("music_loop 0", 0);
     assertEqual(t.lib.repeat, 0, "music_loop 0");
-    cmd.Cmd_ExecuteString("music_loop 1", 0);
+    cmd.cmdExecuteString("music_loop 1", 0);
 
     // a new track destroys the module
     cd_audio.CDAudio_Play(3, true);
@@ -539,18 +539,18 @@ Deno.test("a new track replaces a tracker module that is paused or has ended", a
   for (const state of ["paused", "ended"]) {
     const files = { "g/mod/music/boss.xm": makeMOD() };
     await withMusic(files, async (t) => {
-      cmd.Cmd_ExecuteString("music boss.xm", 0);
+      cmd.cmdExecuteString("music boss.xm", 0);
       await settle();
       await settle();
       assertEqual(t.lib.modules, 1, state + ": the module plays");
 
       if (state === "ended") {
-        cmd.Cmd_ExecuteString("music_loop 0", 0);
+        cmd.cmdExecuteString("music_loop 0", 0);
         for (let i = 0; i < 200; i++) {
           cd_audio.CDAudio_Update();
           advance(t.ctx, 0.25);
         }
-        cmd.Cmd_ExecuteString("music_loop 1", 0);
+        cmd.cmdExecuteString("music_loop 1", 0);
       } else {
         cd_audio.CDAudio_Pause();
       }
@@ -582,36 +582,36 @@ Deno.test("music_pause, music_resume and music_loop act on the element", async (
     const plays = el.plays.length;
     const pauses = el.pauses;
 
-    cmd.Cmd_ExecuteString("music_resume", 0);
+    cmd.cmdExecuteString("music_resume", 0);
     assertEqual(el.plays.length, plays, "nothing to resume while playing");
-    cmd.Cmd_ExecuteString("music_pause", 0);
-    cmd.Cmd_ExecuteString("music_pause", 0);
+    cmd.cmdExecuteString("music_pause", 0);
+    cmd.cmdExecuteString("music_pause", 0);
     assertEqual(el.pauses, pauses + 1, "paused once");
 
-    cmd.Cmd_ExecuteString("music_loop off", 0);
+    cmd.cmdExecuteString("music_loop off", 0);
     assertEqual(el.loop, false, "music_loop reaches a paused track");
-    cmd.Cmd_ExecuteString("music_loop TOGGLE", 0);
+    cmd.cmdExecuteString("music_loop TOGGLE", 0);
     assertEqual(el.loop, true, "toggled, whatever the case");
 
-    cmd.Cmd_ExecuteString("music_resume", 0);
+    cmd.cmdExecuteString("music_resume", 0);
     assertEqual(el.plays.length, plays + 1, "resumed");
-    cmd.Cmd_ExecuteString("music_jump 3", 0);
+    cmd.cmdExecuteString("music_jump 3", 0);
     assertEqual(el.plays.length, plays + 1, "only a module jumps");
   });
 });
 
 Deno.test("music_pause, music_resume and music_jump act on a module", async () => {
   await withMusic({ "g/mod/music/boss.xm": makeMOD() }, async (t) => {
-    cmd.Cmd_ExecuteString("music boss.xm", 0);
+    cmd.cmdExecuteString("music boss.xm", 0);
     await settle();
     await settle();
     const el = FakeAudio.last;
-    cmd.Cmd_ExecuteString("music_pause", 0);
+    cmd.cmdExecuteString("music_pause", 0);
     assertEqual(t.lib.seeks.length, 1, "paused");
     const chunks = t.ctx.sources.length;
-    cmd.Cmd_ExecuteString("music_resume", 0);
+    cmd.cmdExecuteString("music_resume", 0);
     assertEqual(t.ctx.sources.length > chunks, true, "resumed");
-    cmd.Cmd_ExecuteString("music_jump 3", 0);
+    cmd.cmdExecuteString("music_jump 3", 0);
     assertEqual(t.lib.jumps.join(" "), "3,0", "jumped");
     assertEqual(el.plays.length, 0, "the element stays silent");
   });
@@ -619,7 +619,7 @@ Deno.test("music_pause, music_resume and music_jump act on a module", async () =
 
 Deno.test("a module paused while it loads waits for Resume", async () => {
   await withMusic({ "g/mod/music/boss.xm": makeMOD() }, async (t) => {
-    cmd.Cmd_ExecuteString("music boss.xm", 0);
+    cmd.cmdExecuteString("music boss.xm", 0);
     cd_audio.CDAudio_Pause();
     await settle();
     await settle();
@@ -632,8 +632,8 @@ Deno.test("a module paused while it loads waits for Resume", async () => {
 
 Deno.test("music_stop while a module loads keeps it from starting", async () => {
   await withMusic({ "g/mod/music/boss.xm": makeMOD() }, async (t) => {
-    cmd.Cmd_ExecuteString("music boss.xm", 0);
-    cmd.Cmd_ExecuteString("music_stop", 0);
+    cmd.cmdExecuteString("music boss.xm", 0);
+    cmd.cmdExecuteString("music_stop", 0);
     await settle();
     await settle();
     cd_audio.CDAudio_Resume();
@@ -643,9 +643,9 @@ Deno.test("music_stop while a module loads keeps it from starting", async () => 
 
 Deno.test("a module that ended without looping does not come back on unpause", async () => {
   await withMusic({ "g/mod/music/boss.xm": makeMOD() }, async (t) => {
-    cmd.Cmd_ExecuteString("music_loop 0", 0);
+    cmd.cmdExecuteString("music_loop 0", 0);
     try {
-      cmd.Cmd_ExecuteString("music boss.xm", 0);
+      cmd.cmdExecuteString("music boss.xm", 0);
       await settle();
       await settle();
       cd_audio.CDAudio_Pause();
@@ -657,10 +657,10 @@ Deno.test("a module that ended without looping does not come back on unpause", a
       cd_audio.CDAudio_Pause();
       cd_audio.CDAudio_Resume();
       // music_loop acts on music that is playing or paused
-      cmd.Cmd_ExecuteString("music_loop 1", 0);
+      cmd.cmdExecuteString("music_loop 1", 0);
       assertEqual(t.lib.repeat, 0, "no music left to loop");
     } finally {
-      cmd.Cmd_ExecuteString("music_loop 1", 0);
+      cmd.cmdExecuteString("music_loop 1", 0);
     }
   });
 });
@@ -691,7 +691,7 @@ Deno.test("a tracker worklet that fails while playing stops the music and says s
   try {
     await withMusic({ "g/mod/music/boss.xm": makeMOD() }, async (t) => {
       t.ctx.audioWorklet = { addModule: () => Promise.resolve() };
-      cmd.Cmd_ExecuteString("music boss.xm", 0);
+      cmd.cmdExecuteString("music boss.xm", 0);
       await settle();
       await settle();
       assertEqual(sent.join(" "), "load loop resume", "playing");
@@ -721,7 +721,7 @@ Deno.test("a tracker worklet that fails while playing stops the music and says s
 Deno.test("music <name> plays a umx's module; music_stop stops it", async () => {
   const umx = makeUMX(makeMOD(), "MOD", 68).bytes;
   await withMusic({ "g/id1/music/tune.umx": umx }, async (t) => {
-    cmd.Cmd_ExecuteString("music tune.umx", 0);
+    cmd.cmdExecuteString("music tune.umx", 0);
     await settle();
     await settle();
     assertEqual(
@@ -730,7 +730,7 @@ Deno.test("music <name> plays a umx's module; music_stop stops it", async () => 
       "game directory first",
     );
     assertEqual(t.lib.modules, 1, "the module inside opened");
-    cmd.Cmd_ExecuteString("music_stop", 0);
+    cmd.cmdExecuteString("music_stop", 0);
     assertEqual(t.lib.destroyed, 1, "stopped");
   });
 });
@@ -766,7 +766,7 @@ Deno.test("bgm_extmusic 0 plays no CD track; music_stop stops a paused one", asy
     cd_audio.CDAudio_Play(5, true);
     const el = FakeAudio.last;
     cd_audio.CDAudio_Pause();
-    cmd.Cmd_ExecuteString("music_stop", 0);
+    cmd.cmdExecuteString("music_stop", 0);
     const plays = el.plays.length;
     cd_audio.CDAudio_Resume();
     assertEqual(el.plays.length, plays, "nothing to resume after music_stop");
@@ -783,7 +783,7 @@ Deno.test("music with an unhandled extension stops the music and says so", async
       printed.push(args.length === 0 ? fmt : `${fmt} ${args.join(" ")}`);
     };
     try {
-      cmd.Cmd_ExecuteString("music boss.mid", 0);
+      cmd.cmdExecuteString("music boss.mid", 0);
     } finally {
       audio_port.conPrintf = oldPrintf;
     }

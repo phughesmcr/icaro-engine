@@ -18,8 +18,8 @@ import {
 } from "../pak/pak.ts";
 import { COM_Parse } from "../common/common.ts";
 import { createParseState } from "../common/parse_state.ts";
-import { Con_DPrintf } from "../common/con_print.ts";
-import { cvar_t } from "../console/cvar.ts";
+import { conDPrintf } from "../common/con_print.ts";
+import { Cvar } from "../console/cvar.ts";
 import { ParticleType } from "./part_type.ts";
 import {
   PScript_ImportEffectInfo,
@@ -41,7 +41,7 @@ import {
 } from "../model/bspfile.ts";
 
 /** @see Quakespasm-Spiked Quake/r_part_fte.c r_particledesc */
-export const r_particledesc = new cvar_t("r_particledesc", "classic");
+export const r_particledesc = new Cvar("r_particledesc", "classic");
 
 /** Live scripted particles at most (their own pool, apart from id's) */
 export const MAX_SCRIPT_PARTICLES = 8192;
@@ -314,7 +314,7 @@ export function PScript_PrecacheEffect(name: string): void {
   // else PScript_EnsureConfigs takes it with the rest
   if (loadedDesc === null || loadedDesc.split(/\s+/).includes(config)) return;
   loadConfigs([config], loadGeneration).catch((e) =>
-    Con_DPrintf("particle configs: %s\n", String(e))
+    conDPrintf("particle configs: %s\n", String(e))
   );
 }
 
@@ -396,7 +396,7 @@ export function PScript_EnsureConfigs(world: model_t | null): void {
     if (!names.includes(config)) names.push(config);
   }
   loadConfigs(names, loadGeneration).catch((e) =>
-    Con_DPrintf("particle configs: %s\n", String(e))
+    conDPrintf("particle configs: %s\n", String(e))
   );
 }
 

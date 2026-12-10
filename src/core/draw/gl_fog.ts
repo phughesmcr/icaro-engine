@@ -18,13 +18,13 @@
 import { SERVER_OK } from "../../platform/trust.ts";
 import {
   ComParser,
-  Con_Printf,
+  conPrintf,
   MSG_ReadByte,
   MSG_ReadShort,
   Q_atof,
 } from "../common/common.ts";
-import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "../console/cmd.ts";
-import { Cvar_RegisterVariable, cvar_t } from "../console/cvar.ts";
+import { cmdAddCommand, cmdArgc, cmdArgv } from "../console/cmd.ts";
+import { Cvar, cvarRegisterVariable } from "../console/cvar.ts";
 import { Q_FormatFloat } from "../progs/pr_sprintf.ts";
 import type { model_t } from "../model/mod_types.ts";
 import type { RenderFog } from "./render_port.ts";
@@ -49,7 +49,7 @@ let fade_done = 0; // time when fade will be done
 
 // gl_sky.c
 // SERVER_OK: Copper, Alkaline, progs_dump fog.qc; AD globalfog.qc
-export const r_skyfog = new cvar_t("r_skyfog", "0.5", false, false, SERVER_OK);
+export const r_skyfog = new Cvar("r_skyfog", "0.5", false, false, SERVER_OK);
 let skyfog = 0.5; // ericw
 // r_skyfog's value when it last applied. Ironwail's cvar callback
 // (R_SetSkyfog_f) overrides the worldspawn's skyfog when the cvar is set;
@@ -154,29 +154,29 @@ function _g(v: number) {
 export function Fog_FogCommand_f(): void {
   let d, r, g, b, t;
 
-  switch (Cmd_Argc()) {
+  switch (cmdArgc()) {
     default:
     case 1:
-      Con_Printf("usage:\n");
-      Con_Printf("   fog <density>\n");
-      Con_Printf("   fog <red> <green> <blue>\n");
-      Con_Printf("   fog <density> <red> <green> <blue>\n");
-      Con_Printf("current values:\n");
-      Con_Printf('   "density" is "' + _g(fog_density) + '"\n');
-      Con_Printf('   "red"     is "' + _g(fog_red) + '"\n');
-      Con_Printf('   "green"   is "' + _g(fog_green) + '"\n');
-      Con_Printf('   "blue"    is "' + _g(fog_blue) + '"\n');
+      conPrintf("usage:\n");
+      conPrintf("   fog <density>\n");
+      conPrintf("   fog <red> <green> <blue>\n");
+      conPrintf("   fog <density> <red> <green> <blue>\n");
+      conPrintf("current values:\n");
+      conPrintf('   "density" is "' + _g(fog_density) + '"\n');
+      conPrintf('   "red"     is "' + _g(fog_red) + '"\n');
+      conPrintf('   "green"   is "' + _g(fog_green) + '"\n');
+      conPrintf('   "blue"    is "' + _g(fog_blue) + '"\n');
       return;
     case 2:
-      d = Q_atof(Cmd_Argv(1));
+      d = Q_atof(cmdArgv(1));
       t = 0.0;
       r = fog_red;
       g = fog_green;
       b = fog_blue;
       break;
     case 3: // TEST
-      d = Q_atof(Cmd_Argv(1));
-      t = Q_atof(Cmd_Argv(2));
+      d = Q_atof(cmdArgv(1));
+      t = Q_atof(cmdArgv(2));
       r = fog_red;
       g = fog_green;
       b = fog_blue;
@@ -184,23 +184,23 @@ export function Fog_FogCommand_f(): void {
     case 4:
       d = fog_density;
       t = 0.0;
-      r = Q_atof(Cmd_Argv(1));
-      g = Q_atof(Cmd_Argv(2));
-      b = Q_atof(Cmd_Argv(3));
+      r = Q_atof(cmdArgv(1));
+      g = Q_atof(cmdArgv(2));
+      b = Q_atof(cmdArgv(3));
       break;
     case 5:
-      d = Q_atof(Cmd_Argv(1));
-      r = Q_atof(Cmd_Argv(2));
-      g = Q_atof(Cmd_Argv(3));
-      b = Q_atof(Cmd_Argv(4));
+      d = Q_atof(cmdArgv(1));
+      r = Q_atof(cmdArgv(2));
+      g = Q_atof(cmdArgv(3));
+      b = Q_atof(cmdArgv(4));
       t = 0.0;
       break;
     case 6: // TEST
-      d = Q_atof(Cmd_Argv(1));
-      r = Q_atof(Cmd_Argv(2));
-      g = Q_atof(Cmd_Argv(3));
-      b = Q_atof(Cmd_Argv(4));
-      t = Q_atof(Cmd_Argv(5));
+      d = Q_atof(cmdArgv(1));
+      r = Q_atof(cmdArgv(2));
+      g = Q_atof(cmdArgv(3));
+      b = Q_atof(cmdArgv(4));
+      t = Q_atof(cmdArgv(5));
       break;
   }
 
@@ -423,8 +423,8 @@ export function Fog_NewMap(worldmodel: model_t | null | undefined): void {
 export function Fog_Init(clock: FogClock | null = null): void {
   _clock = clock;
   // SERVER_OK: quakec_mg1/mg3 fog.qc, Copper, Alkaline, progs_dump, AD
-  Cmd_AddCommand("fog", Fog_FogCommand_f, SERVER_OK);
-  Cvar_RegisterVariable(r_skyfog); // gl_sky.c Sky_Init
+  cmdAddCommand("fog", Fog_FogCommand_f, SERVER_OK);
+  cvarRegisterVariable(r_skyfog); // gl_sky.c Sky_Init
 
   // set up global fog
   fog_density = DEFAULT_DENSITY;

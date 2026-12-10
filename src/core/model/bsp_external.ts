@@ -15,7 +15,7 @@
 
 import { BSPVERSION_QUAKE64, MAX_MAP_LEAFS } from "./bspfile.ts";
 import { Image_FindExternal } from "../draw/image.ts";
-import { Con_DPrintf, Con_Printf } from "../common/common.ts";
+import { conDPrintf, conPrintf } from "../common/common.ts";
 import { COM_SkipPath, COM_StripExtension } from "../common/path.ts";
 import { COM_FindFile, COM_GameDirName } from "../pak/pak.ts";
 import { COM_EntFileCRCName } from "../pak/pak_format.ts";
@@ -75,7 +75,7 @@ function fromLowerGameDir(
 ): boolean {
   const map = COM_FindFile(ctx.mod.name);
   if (map === null || pathId >= map.path_id) return false;
-  Con_DPrintf("ignored %s from a gamedir with lower priority\n", filename);
+  conDPrintf("ignored %s from a gamedir with lower priority\n", filename);
   return true;
 }
 
@@ -182,7 +182,7 @@ export function loadLightingData(
         // bytes a sample: r g b, or one E5BGR9 word
         const width = version === 1 ? 3 : 4;
         if (8 + filelen * width === lit.size) {
-          Con_DPrintf("%s loaded\n", litfilename);
+          conDPrintf("%s loaded\n", litfilename);
           // a view of the pak data: nothing writes lightdata
           loadmodel.lightdata = version === 1 ?
             data.subarray(8, lit.size) :
@@ -191,17 +191,17 @@ export function loadLightingData(
           return;
         }
 
-        Con_Printf(
+        conPrintf(
           "Outdated .lit file (%s should be %d bytes, not %d)\n",
           litfilename,
           8 + filelen * width,
           lit.size,
         );
       } else {
-        Con_Printf("Unknown .lit file version (%d)\n", version);
+        conPrintf("Unknown .lit file version (%d)\n", version);
       }
     } else {
-      Con_Printf("Corrupt .lit file (old version?), ignoring\n");
+      conPrintf("Corrupt .lit file (old version?), ignoring\n");
     }
   }
 
@@ -234,7 +234,7 @@ export function loadLightingData(
       ctx.bytes.subarray(hdr.fileofs, hdr.fileofs + hdr.filelen),
     );
     loadmodel.litfile = true;
-    Con_DPrintf("bspx hdr lighting loaded\n");
+    conDPrintf("bspx hdr lighting loaded\n");
     return;
   }
 
@@ -248,7 +248,7 @@ export function loadLightingData(
       rgb.fileofs + rgb.filelen,
     );
     loadmodel.litfile = true;
-    Con_DPrintf("bspx ldr lighting loaded\n");
+    conDPrintf("bspx ldr lighting loaded\n");
     return;
   }
 
@@ -306,7 +306,7 @@ export function loadExternalEntities(
     return null;
   }
 
-  Con_DPrintf("Loaded external entity file %s\n", filename);
+  conDPrintf("Loaded external entity file %s\n", filename);
   return readString(ents.data, 0, ents.data.length);
 }
 
@@ -350,13 +350,13 @@ function findVisibilityExternal(ctx: BspLoadContext): Uint8Array | null {
     if (filelen <= 0) return null; // bad entry: don't trust the rest
     const name = readString(data, pos, VISPATCH_NAME_LEN);
     if (name.toLowerCase() === mapfile.toLowerCase()) {
-      Con_DPrintf("Found external VIS %s\n", visfilename);
+      conDPrintf("Found external VIS %s\n", visfilename);
       return data.subarray(pos + VISPATCH_HEADER_LEN);
     }
     pos += VISPATCH_HEADER_LEN + filelen;
   }
 
-  Con_DPrintf("%s not found in %s\n", mapfile, visfilename);
+  conDPrintf("%s not found in %s\n", mapfile, visfilename);
   return null;
 }
 
@@ -427,7 +427,7 @@ export function loadVisibilityExternal(
     leafs === null ||
     externalLeafsFit(ctx, leafs, visleafs) === false
   ) {
-    Con_DPrintf("External VIS data failed, using standard vis.\n");
+    conDPrintf("External VIS data failed, using standard vis.\n");
     return null;
   }
 

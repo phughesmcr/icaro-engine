@@ -12,14 +12,14 @@ import {
 import { contentGame } from "../../../src/app/client_games.ts";
 import { GD_MAPS } from "../../../gamedata/game_data.ts";
 import {
-  Cbuf_AddServerText,
-  Cbuf_AddText,
-  Cbuf_Execute,
-  Cmd_ExecuteString,
-  src_client,
-  src_command,
+  cbufAddServerText,
+  cbufAddText,
+  cbufExecute,
+  cmdExecuteString,
+  srcClient,
+  srcCommand,
 } from "../../../src/core/console/cmd.ts";
-import { Con_SetAgentHook } from "../../../src/core/console/console.ts";
+import { conSetAgentHook } from "../../../src/core/console/console.ts";
 import { cl, cl_entities, cls } from "../../../src/core/client/client.ts";
 import { CL_Disconnect } from "../../../src/core/client/cl_main.ts";
 import {
@@ -46,28 +46,28 @@ const FILE_PREFIX = "icaro_file_";
 /** Runs fn and a few frames, returning what the console printed */
 function output(fn, frames = 0) {
   let out = "";
-  Con_SetAgentHook((txt) => out += txt);
+  conSetAgentHook((txt) => out += txt);
   try {
     fn();
-    Cbuf_Execute();
+    cbufExecute();
     for (let i = 0; i < frames; i++) headless_frame();
   } finally {
-    Con_SetAgentHook(null);
+    conSetAgentHook(null);
   }
   return out;
 }
 
 /** A console line, with the frames a forwarded command's reply needs */
 const run = (line, frames = 0) =>
-  output(() => Cbuf_AddText(line + "\n"), frames);
+  output(() => cbufAddText(line + "\n"), frames);
 
 /** The same line stuffed by a remote server */
 function stuffRemote(line) {
   const saved = cls.netcon;
   cls.netcon = { address: "wss://host.example/room" };
   try {
-    Cbuf_AddServerText(line + "\n");
-    Cbuf_Execute();
+    cbufAddServerText(line + "\n");
+    cbufExecute();
   } finally {
     cls.netcon = saved;
   }
@@ -148,9 +148,9 @@ Deno.test("name keeps Quake's high characters and drops control ones", () => {
     // as the server runs a client's own command
     host_state.host_client = client;
     output(() =>
-      Cmd_ExecuteString(
+      cmdExecuteString(
         'name "\xd0\x01l\x7fa\u0100\xa0\x8d"',
-        src_client,
+        srcClient,
       )
     );
     assertJson(client.name, "\xd0la\xa0\x8d", "name");
@@ -171,7 +171,7 @@ Deno.test("setpos follows the cheat commands' deathmatch rule", () => {
     // put deathmatch back
     host_state.host_client = svs.clients[0];
     host_state.sv_player = svs.clients[0].edict;
-    const command = () => Cmd_ExecuteString("setpos 1 2 300", src_client);
+    const command = () => cmdExecuteString("setpos 1 2 300", srcClient);
     output(command);
     assertJson(origin(), before, "refused in deathmatch");
     qcvm.pr_global_struct.deathmatch = 0;
@@ -324,7 +324,7 @@ Deno.test("a remote stuffcmd can't write a file or move the player", () => {
     for (const line of lines) {
       localStorage.removeItem(CONFIG_KEY);
       const was = storageSnapshot();
-      Cmd_ExecuteString(line, src_command);
+      cmdExecuteString(line, srcCommand);
       assert(storageSnapshot() !== was, line + " writes locally");
     }
 

@@ -14,7 +14,7 @@ import {
   COM_SetUserFiles,
 } from "../../../src/core/pak/pak.ts";
 import { COM_EntFileCRCName } from "../../../src/core/pak/pak_format.ts";
-import { Cvar_FindVar, Cvar_Set } from "../../../src/core/console/cvar.ts";
+import { cvarFindVar, cvarSet } from "../../../src/core/console/cvar.ts";
 import { server_context } from "../../../src/core/host/server_context.ts";
 import { smallMap, writeMap } from "../../../tools/formats/synthetic_bsp.js";
 
@@ -62,12 +62,12 @@ const crcName = (name) =>
   COM_EntFileCRCName("maps/" + name, bytes(EMBEDDED + "\0"));
 
 function withCvar(name, value, fn) {
-  const old = Cvar_FindVar(name).string;
-  Cvar_Set(name, value);
+  const old = cvarFindVar(name).string;
+  cvarSet(name, value);
   try {
     fn();
   } finally {
-    Cvar_Set(name, old);
+    cvarSet(name, old);
   }
 }
 
@@ -83,8 +83,8 @@ function withServerMap(name, fn) {
 
 Deno.test("external_ents and external_vis default to 1 and are archived", () => {
   for (const name of ["external_ents", "external_vis"]) {
-    assertEqual(Cvar_FindVar(name).string, "1", name);
-    assertEqual(Cvar_FindVar(name).archive, true, name + " archive");
+    assertEqual(cvarFindVar(name).string, "1", name);
+    assertEqual(cvarFindVar(name).archive, true, name + " archive");
   }
 });
 

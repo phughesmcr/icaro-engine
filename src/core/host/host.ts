@@ -14,9 +14,9 @@ import {
   COM_CheckParm,
   COM_Init,
   COM_SetHostError,
-  Con_DPrintf,
-  Con_Printf,
   Con_SetPrintFunctions,
+  conDPrintf,
+  conPrintf,
   MSG_WriteByte,
   Q_atoi,
   SZ_Clear,
@@ -25,25 +25,25 @@ import { LOC_Init, LOC_Shutdown } from "../common/loc.ts";
 import { svc_disconnect } from "../common/protocol_defs.ts";
 import { MAX_SCOREBOARD } from "../common/engine_defs.ts";
 import {
-  Cvar_FindVar,
-  Cvar_RegisterVariable,
-  Cvar_SetServerBroadcast,
-  Cvar_SetValue,
-  cvar_t,
-  Cvar_WriteVariables,
+  Cvar,
+  cvarFindVar,
+  cvarRegisterVariable,
+  cvarSetServerBroadcast,
+  cvarSetValue,
+  cvarWriteVariables,
 } from "../console/cvar.ts";
 import {
-  Cbuf_AddText,
-  Cbuf_Execute,
-  Cbuf_Init,
-  Cbuf_InsertText,
-  Cbuf_IsEmpty,
-  Cmd_AddCommand,
-  Cmd_Argc,
-  Cmd_Argv,
-  Cmd_Exists,
-  Cmd_Init,
-  Cmd_SetExecFilter,
+  cbufAddText,
+  cbufExecute,
+  cbufInit,
+  cbufInsertText,
+  cbufIsEmpty,
+  cmdAddCommand,
+  cmdArgc,
+  cmdArgv,
+  cmdExists,
+  cmdInit,
+  cmdSetExecFilter,
 } from "../console/cmd.ts";
 import { Memory_Init } from "../common/zone.ts";
 import { HostEndGame, HostError } from "./host_error.ts";
@@ -56,9 +56,9 @@ import {
 import { BASE_PATH_ID } from "../pak/pak_format.ts";
 import { keyInit, keyWriteBindings } from "../keys/keys.ts";
 import {
-  Con_DPrintf as RealConDPrintf,
-  Con_Init,
-  Con_Printf as RealConPrintf,
+  conDPrintf as RealConDPrintf,
+  conInit,
+  conPrintf as RealConPrintf,
   sprintf,
 } from "../console/console.ts";
 import { USER_FILE_PREFIX } from "../console/console_host.ts";
@@ -137,42 +137,42 @@ import { com_args_state } from "../common/com_args_state.ts";
 
 let oldrealtime = 0;
 
-const host_framerate = new cvar_t("host_framerate", "0"); // set for slow motion
+const host_framerate = new Cvar("host_framerate", "0"); // set for slow motion
 // johnfitz: scales game time (0.5 = half speed); 0 is off
-export const host_timescale = new cvar_t("host_timescale", "0");
+export const host_timescale = new Cvar("host_timescale", "0");
 // QuakeSpasm/Ironwail: render frame cap. Values above 72, or 0 (uncapped),
 // turn on renderer/network isolation (see _Host_FilterTime): frames draw at
 // the display's rate (requestAnimationFrame) while the game ticks at 72 Hz.
 // The default is Ironwail's 250 (QuakeSpasm's is 72), so 90/120/165 Hz
 // displays don't skip frames; 72 or below keeps WinQuake's single loop, and
 // 0 removes the cap for displays above 250 Hz.
-export const host_maxfps = new cvar_t(
+export const host_maxfps = new Cvar(
   "host_maxfps",
   "250",
   true,
   false,
   URL_SAFE,
 );
-export const host_speeds = new cvar_t("host_speeds", "0"); // set for running times
+export const host_speeds = new Cvar("host_speeds", "0"); // set for running times
 
 // The dedicated server's fixed tick (server/game_server.ts). Deliberate
 // deviation: WinQuake's default is 0.05 (20 Hz); Icaro's rooms tick at 60 Hz.
 // The string is 1/60 to the last digit, so the tick is exactly 1/60 s.
-export const sys_ticrate = new cvar_t("sys_ticrate", String(1 / 60));
-export const serverprofile = new cvar_t("serverprofile", "0");
+export const sys_ticrate = new Cvar("sys_ticrate", String(1 / 60));
+export const serverprofile = new Cvar("serverprofile", "0");
 
-export const samelevel = new cvar_t("samelevel", "0");
-export const noexit = new cvar_t("noexit", "0", false, true);
+export const samelevel = new Cvar("samelevel", "0");
+export const noexit = new Cvar("noexit", "0", false, true);
 
-const developer = new cvar_t("developer", "0");
+const developer = new Cvar("developer", "0");
 
-const pausable = new cvar_t("pausable", "1");
+const pausable = new Cvar("pausable", "1");
 
-const temp1 = new cvar_t("temp1", "0");
+const temp1 = new Cvar("temp1", "0");
 
 // Ironwail host.c (it registers them in sv_main.c SV_Init)
-export const sv_autosave = new cvar_t("sv_autosave", "1", true);
-export const sv_autosave_interval = new cvar_t(
+export const sv_autosave = new Cvar("sv_autosave", "1", true);
+export const sv_autosave_interval = new Cvar(
   "sv_autosave_interval",
   "30",
   true,
@@ -180,9 +180,9 @@ export const sv_autosave_interval = new cvar_t(
 
 // for the 2021 re-release (Ironwail host.c): its StartFrame writes campaign
 // every frame, mg1 reads horde, and every progs reads sv_cheats
-export const campaign = new cvar_t("campaign", "0");
-export const horde = new cvar_t("horde", "0");
-export const sv_cheats = new cvar_t("sv_cheats", "0");
+export const campaign = new Cvar("campaign", "0");
+export const horde = new Cvar("horde", "0");
+export const sv_cheats = new Cvar("sv_cheats", "0");
 
 /**
  * Renderer/network isolation (QuakeSpasm/Ironwail host_netinterval, Max_Fps_f).
@@ -220,7 +220,7 @@ export { SV_BroadcastPrintf, SV_ClientPrintf } from "../server/sv_send.ts";
  * not reinitialize anything.
  */
 export function Host_ClearMemory() {
-  Con_DPrintf("Clearing memory\n");
+  conDPrintf("Clearing memory\n");
   const clhost = client_host_state.host;
   if (clhost !== null) clhost.clearMemory();
   Mod_ClearAll();
@@ -237,38 +237,38 @@ export function Host_ClearMemory() {
 function Host_InitLocal(game: GameModule): void {
   Host_InitCommands(game);
 
-  Cvar_RegisterVariable(host_framerate);
-  Cvar_RegisterVariable(host_timescale); // johnfitz
-  Cvar_RegisterVariable(host_maxfps);
-  Cvar_RegisterVariable(host_speeds);
-  Cvar_RegisterVariable(sys_ticrate);
-  Cvar_RegisterVariable(serverprofile);
+  cvarRegisterVariable(host_framerate);
+  cvarRegisterVariable(host_timescale); // johnfitz
+  cvarRegisterVariable(host_maxfps);
+  cvarRegisterVariable(host_speeds);
+  cvarRegisterVariable(sys_ticrate);
+  cvarRegisterVariable(serverprofile);
 
-  Cvar_RegisterVariable(fraglimit);
-  Cvar_RegisterVariable(timelimit);
-  Cvar_RegisterVariable(teamplay);
+  cvarRegisterVariable(fraglimit);
+  cvarRegisterVariable(timelimit);
+  cvarRegisterVariable(teamplay);
 
-  Cvar_RegisterVariable(samelevel);
-  Cvar_RegisterVariable(noexit);
+  cvarRegisterVariable(samelevel);
+  cvarRegisterVariable(noexit);
 
-  Cvar_RegisterVariable(developer);
+  cvarRegisterVariable(developer);
 
-  Cvar_RegisterVariable(skill);
-  Cvar_RegisterVariable(deathmatch);
-  Cvar_RegisterVariable(coop);
+  cvarRegisterVariable(skill);
+  cvarRegisterVariable(deathmatch);
+  cvarRegisterVariable(coop);
 
-  Cvar_RegisterVariable(pausable);
+  cvarRegisterVariable(pausable);
 
-  Cvar_RegisterVariable(temp1);
-  Cvar_RegisterVariable(sv_autosave);
-  Cvar_RegisterVariable(sv_autosave_interval);
+  cvarRegisterVariable(temp1);
+  cvarRegisterVariable(sv_autosave);
+  cvarRegisterVariable(sv_autosave_interval);
 
-  Cvar_RegisterVariable(campaign);
-  Cvar_RegisterVariable(horde);
-  Cvar_RegisterVariable(sv_cheats);
+  cvarRegisterVariable(campaign);
+  cvarRegisterVariable(horde);
+  cvarRegisterVariable(sv_cheats);
 
   // No flags: a remote server's stuffcmd must not write
-  Cmd_AddCommand("writeconfig", Host_WriteConfig_f);
+  cmdAddCommand("writeconfig", Host_WriteConfig_f);
 
   Host_FindMaxClients();
 
@@ -314,9 +314,9 @@ export function Host_FindMaxClients() {
   if (clhost !== null) clhost.cls.state = ca_disconnected;
 
   if (svs.maxclients > 1) {
-    Cvar_SetValue("deathmatch", 1.0);
+    cvarSetValue("deathmatch", 1.0);
   } else {
-    Cvar_SetValue("deathmatch", 0.0);
+    cvarSetValue("deathmatch", 0.0);
   }
 }
 
@@ -381,9 +381,9 @@ STORAGE_RegisterPort({
  */
 function Host_DropUnknownCvars(config: string): string {
   return config.split("\n").filter((line) => {
-    const cvar = /^([^\s"]+) "[^"]*"$/.exec(line); // as Cvar_WriteVariables
-    return cvar === null || Cvar_FindVar(cvar[1]) !== null ||
-      Cmd_Exists(cvar[1]);
+    const cvar = /^([^\s"]+) "[^"]*"$/.exec(line); // as cvarWriteVariables
+    return cvar === null || cvarFindVar(cvar[1]) !== null ||
+      cmdExists(cvar[1]);
   }).join("\n");
 }
 
@@ -411,7 +411,7 @@ function Host_StoredFile(
 }
 
 /**
- * Web-only: what exec runs for the startup configs (Cmd_SetExecFilter).
+ * Web-only: what exec runs for the startup configs (cmdSetExecFilter).
  *
  * default.cfg gets WEB_DEFAULTS after the base's copy (or the embedded one),
  * which unbinds all and binds id's keys, and before a game directory's own, so
@@ -449,7 +449,7 @@ function Host_ExecFilter(name: string, text: string | null): string | null {
     host_savedconfig_done = true;
     const saved = Host_StoredFile(lower, text !== null, Host_ConfigKeyFor);
     if (saved !== null) {
-      Con_Printf("Loaded saved config from localStorage\n");
+      conPrintf("Loaded saved config from localStorage\n");
       return Host_DropUnknownCvars(saved);
     }
   }
@@ -473,15 +473,15 @@ function Host_ExecFilter(name: string, text: string | null): string | null {
  */
 function Host_StartupConfigsEnd_f(): void {
   // inserted first, so it runs after whatever is inserted below
-  Cbuf_InsertText("__configsloaded\n");
+  cbufInsertText("__configsloaded\n");
 
   const web = host_webdefaults_done === false;
   if (web === false && host_savedconfig_done === true) return;
 
   // inserted in reverse: the web defaults run first
   const saved = Host_ExecFilter("config.cfg", null);
-  if (saved !== null) Cbuf_InsertText(saved, "config.cfg");
-  if (web) Cbuf_InsertText(WEB_DEFAULTS, "default.cfg");
+  if (saved !== null) cbufInsertText(saved, "config.cfg");
+  if (web) cbufInsertText(WEB_DEFAULTS, "default.cfg");
 }
 
 // Web-only: false until the startup configs have run. Until then the bindings
@@ -500,16 +500,16 @@ export function Host_QueueStartupConfigs(): void {
   host_webdefaults_done = false;
   host_savedconfig_done = false;
   host_configs_loaded = false;
-  Cmd_SetExecFilter(Host_ExecFilter);
-  if (Cmd_Exists("__startupconfigs") === false) {
-    Cmd_AddCommand("__startupconfigs", Host_StartupConfigsEnd_f);
+  cmdSetExecFilter(Host_ExecFilter);
+  if (cmdExists("__startupconfigs") === false) {
+    cmdAddCommand("__startupconfigs", Host_StartupConfigsEnd_f);
   }
-  if (Cmd_Exists("__configsloaded") === false) {
-    Cmd_AddCommand("__configsloaded", Host_ConfigsLoaded_f);
+  if (cmdExists("__configsloaded") === false) {
+    cmdAddCommand("__configsloaded", Host_ConfigsLoaded_f);
   }
 
-  Cbuf_InsertText("exec quake.rc\n");
-  Cbuf_AddText("__startupconfigs\n");
+  cbufInsertText("exec quake.rc\n");
+  cbufAddText("__startupconfigs\n");
 }
 
 /**
@@ -559,19 +559,19 @@ export async function Host_Init(
   client_host_state.host = clhost;
 
   Memory_Init();
-  Cbuf_Init();
-  Cmd_Init(game.defaultCfg);
+  cbufInit();
+  cmdInit(game.defaultCfg);
   if (clhost !== null) clhost.initPreLocal();
   COM_Init(); // registers "registered" and runs COM_CheckRegistered
   Host_InitLocal(game);
 
-  Con_Printf("Icaro Engine Version 1.09\n");
-  Con_Printf("Exe: icaro-engine (JavaScript/Three.js)\n");
+  conPrintf("Icaro Engine Version 1.09\n");
+  conPrintf("Exe: icaro-engine (JavaScript/Three.js)\n");
 
   if (clhost !== null) clhost.loadWad();
 
   keyInit();
-  Con_Init();
+  conInit();
 
   // Wire up the real console print functions so all modules use the actual console
   Con_SetPrintFunctions(RealConPrintf, RealConDPrintf);
@@ -585,7 +585,7 @@ export async function Host_Init(
   SV_Init();
 
   // Wire up cvar server broadcast callback
-  Cvar_SetServerBroadcast(function (msg) {
+  cvarSetServerBroadcast(function (msg) {
     if (sv.active) {
       SV_BroadcastPrintf("%s", msg);
     }
@@ -598,14 +598,14 @@ export async function Host_Init(
   if (paletteData) {
     host_state.host_basepal = new Uint8Array(paletteData);
   } else {
-    Con_Printf("Warning: gfx/palette.lmp not found\n");
+    conPrintf("Warning: gfx/palette.lmp not found\n");
   }
 
   const colormapData = COM_LoadFile("gfx/colormap.lmp");
   if (colormapData) {
     host_state.host_colormap = new Uint8Array(colormapData);
   } else {
-    Con_Printf("Warning: gfx/colormap.lmp not found\n");
+    conPrintf("Warning: gfx/colormap.lmp not found\n");
   }
 
   if (clhost !== null) {
@@ -734,7 +734,7 @@ export function Host_CheckAutosave(): void {
 
   state.time = sv.time;
   state.cheat = 0;
-  Cbuf_AddText('save "autosave/' + sv.name + '" 0\n');
+  cbufAddText('save "autosave/' + sv.name + '" 0\n');
 }
 
 /** Runs server simulation for the current frame */
@@ -803,7 +803,7 @@ export function Host_Frame(time: number): void {
     }
   }
 
-  Con_Printf("serverprofile: %2i clients %2i msec\n", c, m);
+  conPrintf("serverprofile: %2i clients %2i msec\n", c, m);
 }
 
 // host.c _Host_Frame; the try/catch stands in for its setjmp(host_abortserver)
@@ -815,7 +815,7 @@ function _Host_Frame(time: number): void {
     // Catch and continue to next frame. A plain Error is not one of them,
     // whatever its message says.
     if (e instanceof HostError) {
-      Con_Printf("%s\n", e.message);
+      conPrintf("%s\n", e.message);
     } else if (e instanceof HostEndGame) {
       // Normal game end (demo finished, disconnect, etc.) - no need to log
     } else {
@@ -858,14 +858,14 @@ export function Host_WorkerFrame(frametime: number): boolean {
     host_timing.realtime += frametime;
     host_timing.host_frametime = frametime;
     host_timing.host_netframetime = frametime;
-    Cbuf_Execute();
+    cbufExecute();
     NET_Poll();
     if (sv.active) Host_ServerFrame();
     host_timing.host_time += frametime;
     return true;
   } catch (e) {
     if (e instanceof HostError) {
-      Con_Printf("%s\n", e.message);
+      conPrintf("%s\n", e.message);
       return false;
     }
     if (e instanceof HostEndGame) return false;
@@ -902,11 +902,11 @@ function _Host_Frame_Internal(time: number): void {
   if (clhost !== null) clhost.beforeFrame();
 
   // process console commands
-  Cbuf_Execute();
+  cbufExecute();
 
   // Web-only: once quake.rc and the saved config have run (src/app/main.ts: a URL's
   // ?cfg. settings go on top of them)
-  if (host_configdone !== null && Cbuf_IsEmpty()) {
+  if (host_configdone !== null && cbufIsEmpty()) {
     const callback = host_configdone;
     host_configdone = null;
     callback();
@@ -983,7 +983,7 @@ function _Host_Frame_Internal(time: number): void {
     host_speeds_time3 = Sys_FloatTime();
     const pass2 = Math.trunc((host_speeds_time2 - host_speeds_time1) * 1000);
     const pass3 = Math.trunc((host_speeds_time3 - host_speeds_time2) * 1000);
-    Con_Printf(
+    conPrintf(
       "%3i tot %3i server %3i gfx %3i snd\n",
       pass1 + pass2 + pass3,
       pass1,
@@ -1053,9 +1053,9 @@ function Host_UpdateNetInterval() {
   }
 
   if (interval !== 0) {
-    Con_Printf("Using renderer/network isolation.\n");
+    conPrintf("Using renderer/network isolation.\n");
   } else {
-    Con_Printf("Disabling renderer/network isolation.\n");
+    conPrintf("Disabling renderer/network isolation.\n");
   }
 
   host_timing.host_netinterval = interval;
@@ -1250,7 +1250,7 @@ export function Host_Error(error: string, ...args: unknown[]): never {
       clhost.endLoadingPlaque(); // reenable screen updates
     }
 
-    Con_Printf("Host_Error: " + message + "\n");
+    conPrintf("Host_Error: " + message + "\n");
 
     if (localServer().active) {
       Host_ShutdownServer(false);
@@ -1284,7 +1284,7 @@ server_context.Host_ShutdownServer = Host_ShutdownServer;
 export function Host_EndGame(format: string, ...args: unknown[]): never {
   const message = _Host_FormatMessage(format, args);
 
-  Con_DPrintf("Host_EndGame: %s\n", message);
+  conDPrintf("Host_EndGame: %s\n", message);
 
   if (localServer().active) {
     Host_ShutdownServer(false);
@@ -1383,7 +1383,7 @@ export function Host_ShutdownServer(crash: boolean): void {
   MSG_WriteByte(_shutdownMsg, svc_disconnect);
   count = NET_SendToAll(_shutdownMsg, Host_ShutdownNoWait() ? 0 : 5);
   if (count > 0) {
-    Con_Printf(
+    conPrintf(
       "Host_ShutdownServer: NET_SendToAll failed for " + count + " clients\n",
     );
   }
@@ -1435,10 +1435,10 @@ export function Host_WriteConfiguration(): boolean {
     return false;
   }
 
-  const config = keyWriteBindings() + Cvar_WriteVariables();
+  const config = keyWriteBindings() + cvarWriteVariables();
 
   if (Storage_SetSetting(Host_ConfigKey(), config) === false) {
-    Con_Printf("Couldn't save config.\n");
+    conPrintf("Couldn't save config.\n");
     return false;
   }
   return true;
@@ -1461,7 +1461,7 @@ function Host_WriteConfig_f(): void {
     return;
   }
 
-  let name = Cmd_Argc() >= 2 ? Cmd_Argv(1) : "config.cfg";
+  let name = cmdArgc() >= 2 ? cmdArgv(1) : "config.cfg";
   if (name.endsWith(".cfg") === false) name += ".cfg";
 
   const lower = name.toLowerCase();
@@ -1470,9 +1470,9 @@ function Host_WriteConfig_f(): void {
     lower !== "default.cfg" &&
     Storage_SetSetting(
       Host_UserFileKeyFor(COM_ModDirs()[0]?.name ?? null, lower),
-      keyWriteBindings() + Cvar_WriteVariables(),
+      keyWriteBindings() + cvarWriteVariables(),
     );
-  Con_Printf(written ? "Wrote %s.\n" : "Couldn't write %s.\n", name);
+  conPrintf(written ? "Wrote %s.\n" : "Couldn't write %s.\n", name);
 }
 
 /** Cleanly shut down everything */
@@ -1493,7 +1493,7 @@ export function Host_Shutdown() {
   NET_Shutdown();
   LOC_Shutdown(); // Ironwail host.c
 
-  Con_Printf("Host_Shutdown complete\n");
+  conPrintf("Host_Shutdown complete\n");
 }
 
 INPUT_RegisterPort({ getHostFrametime: () => host_timing.host_frametime });

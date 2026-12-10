@@ -25,7 +25,7 @@
 //   ?scale=<n>           the 3D view's render scale (vid.ts)
 //   ?cfg.<cvar>=<value>  a URL_SAFE client setting (platform/trust.ts) with a
 //                        check in URLCFG_CVARS, for this page load only:
-//                        src/app/main.ts sets it with Cvar_SetTransient, so it is
+//                        src/app/main.ts sets it with cvarSetTransient, so it is
 //                        never written to the saved config
 //
 // Not read here: ?room=, ?server= and ?transport= (connection plumbing in
@@ -153,7 +153,7 @@ export const URLCFG_MAX_VALUE_LENGTH = 64;
 const URLCFG_MAX_GAMES = 8;
 
 // Which cvars a link may set is the URL_SAFE flag on each cvar
-// (platform/trust.ts), and Cvar_SetTransient refuses any cvar without it.
+// (platform/trust.ts), and cvarSetTransient refuses any cvar without it.
 // A link is read here before any cvar is registered, so these tables give
 // each URL_SAFE cvar its value check by name, and a name with no check is
 // refused. tests/core/console/trust_flags_test.js keeps the two declarations in step: a
@@ -185,7 +185,7 @@ const MENU_CVARS = [
   "showpause",
   "showturtle",
   // Graphics (not vid_quality: its preset sets the cvars below with
-  // Cvar_Set, as the player's own change, so they would be saved)
+  // cvarSet, as the player's own change, so they would be saved)
   "vid_dprcap",
   "vid_dynres",
   "gl_farclip",
@@ -340,7 +340,7 @@ URLCfg_OnMenuPages((pages) => {
 
 /**
  * Parses one ?cfg. value for a cvar. Returns { value } (the string to give
- * Cvar_Set, rebuilt from the parsed number), or { error } saying why the value
+ * cvarSet, rebuilt from the parsed number), or { error } saying why the value
  * was refused. A number outside the range is clamped, with { clamped: true }.
  */
 export function URLCfg_ParseCvarValue(

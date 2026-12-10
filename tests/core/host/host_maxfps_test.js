@@ -189,7 +189,7 @@ Deno.test("_Host_FilterTime at host_maxfps 72 (a saved WinQuake value) matches W
 
 Deno.test("the default host_maxfps draws every display frame and ticks the game at 72 Hz", () => {
   // Ironwail's default; QuakeSpasm's 72 skipped frames on 90/120/165 Hz
-  // displays. The cvar_t's string is the default until a config sets it.
+  // displays. The Cvar's string is the default until a config sets it.
   if (host_maxfps.string !== "250") {
     throw new Error(`default host_maxfps is ${host_maxfps.string}`);
   }

@@ -43,7 +43,7 @@ export interface ClientStatic {
   mapstring: string;
   /** to restart a level */
   spawnparms: string;
-  /** writing buffer to send to server (Cmd_ForwardToServer) */
+  /** writing buffer to send to server (cmdForwardToServer) */
   readonly message: sizebuf_t;
 }
 

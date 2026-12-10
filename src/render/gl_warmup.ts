@@ -22,7 +22,7 @@ import {
 import { R_SetupFog, R_SpriteMaterial } from "./gl_rmain.ts";
 import { R_WarmupMeshes } from "./gl_rsurf.ts";
 import { R_GetParticleMaterial } from "./r_part.ts";
-import { Con_DPrintf } from "../core/common/common.ts";
+import { conDPrintf } from "../core/common/common.ts";
 import { Perf_Mark, Perf_Measure } from "../platform/perf_marks.ts";
 import { r_state } from "./r_state.ts";
 import type { FogScene, QuakeTexture } from "./glquake.ts";
@@ -147,7 +147,7 @@ function R_WarmupFinish(generation: number): void {
 
 function R_WarmupCapped(generation: number): void {
   _timer = null;
-  Con_DPrintf(
+  conDPrintf(
     "R_WarmupStart: gave up waiting after %d ms\n",
     R_WARMUP_MAX_WAIT_MS,
   );
@@ -215,7 +215,7 @@ export function R_WarmupStart(
       new THREE.Scene() :
       R_WarmupExtras(cl.worldmodel, s);
   } catch (e) {
-    Con_DPrintf(
+    conDPrintf(
       "R_WarmupStart: %s\n",
       R_WarmupErrorMessage(e),
     );
@@ -228,13 +228,13 @@ export function R_WarmupStart(
 
   R_WarmupRun(r, s, view, extras, generation).then(() => {
     if (generation !== _generation) return;
-    Con_DPrintf(
+    conDPrintf(
       "R_WarmupStart: compiled pipelines in %d ms\n",
       Math.round(performance.now() - t0),
     );
     R_WarmupFinish(generation);
   }, (e) => {
-    Con_DPrintf(
+    conDPrintf(
       "R_WarmupStart: %s\n",
       R_WarmupErrorMessage(e),
     );

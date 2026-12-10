@@ -34,10 +34,10 @@ Deno.test("Host_FindMaxClients: -listen sets the slots and deathmatch as in the 
     limit: svs.maxclientslimit,
     clients: svs.clients,
   };
-  if (cvar.Cvar_FindVar("deathmatch") === null) {
-    cvar.Cvar_RegisterVariable(host.deathmatch);
+  if (cvar.cvarFindVar("deathmatch") === null) {
+    cvar.cvarRegisterVariable(host.deathmatch);
   }
-  const savedDeathmatch = cvar.Cvar_VariableString("deathmatch");
+  const savedDeathmatch = cvar.cvarVariableString("deathmatch");
 
   const cases = [
     // argv, maxclients, maxclientslimit, deathmatch
@@ -66,7 +66,7 @@ Deno.test("Host_FindMaxClients: -listen sets the slots and deathmatch as in the 
     svs.maxclients = saved.maxclients;
     svs.maxclientslimit = saved.limit;
     svs.clients = saved.clients;
-    cvar.Cvar_Set("deathmatch", savedDeathmatch);
+    cvar.cvarSet("deathmatch", savedDeathmatch);
   }
 });
 

@@ -43,9 +43,9 @@ import {
   NetChannel_Sequencer,
 } from "../../net/net_channel.ts";
 
-const Con_Printf = (...args: Parameters<NetPort["conPrintf"]>) =>
+const conPrintf = (...args: Parameters<NetPort["conPrintf"]>) =>
   net_port.conPrintf(...args);
-const Con_DPrintf = (...args: Parameters<NetPort["conDPrintf"]>) =>
+const conDPrintf = (...args: Parameters<NetPort["conDPrintf"]>) =>
   net_port.conDPrintf(...args);
 const SZ_Clear = (buf: SizeBufLike) => net_port.szClear(buf);
 const SZ_Write = (buf: SizeBufLike, data: ArrayLike<number>, len: number) =>
@@ -295,7 +295,7 @@ export function WT_SetTimeouts(
 export function WT_Init(level: number): boolean {
   // Check if WebTransport is available in this browser
   if (typeof WebTransport === "undefined") {
-    Con_Printf("WebTransport not available in this browser\n");
+    conPrintf("WebTransport not available in this browser\n");
     return false;
   }
 
@@ -306,7 +306,7 @@ export function WT_Init(level: number): boolean {
 
   wt_driverlevel = level;
   wt_initialized = true;
-  Con_Printf("WebTransport driver initialized\n");
+  conPrintf("WebTransport driver initialized\n");
 
   return true;
 }
@@ -404,7 +404,7 @@ export async function WT_QueryRooms(serverUrl: string): Promise<unknown[]> {
     url = "https://" + url.substring(6);
   }
 
-  Con_DPrintf("Querying rooms from " + url + "\n");
+  conDPrintf("Querying rooms from " + url + "\n");
 
   let transport: WebTransport | null = null;
 
@@ -484,10 +484,10 @@ export async function WT_QueryRooms(serverUrl: string): Promise<unknown[]> {
     writer.close().catch(() => {});
     transport.close();
 
-    Con_DPrintf("Got " + rooms.length + " rooms\n");
+    conDPrintf("Got " + rooms.length + " rooms\n");
     return rooms;
   } catch (e) {
-    Con_Printf("WT_QueryRooms error: " + NET_ErrorMessage(e) + "\n");
+    conPrintf("WT_QueryRooms error: " + NET_ErrorMessage(e) + "\n");
     if (transport !== null) {
       try {
         transport.close();
@@ -521,7 +521,7 @@ export async function WT_CreateRoom(
     url = "https://" + url.substring(6);
   }
 
-  Con_DPrintf("Creating room on " + url + "\n");
+  conDPrintf("Creating room on " + url + "\n");
 
   let transport: WebTransport | null = null;
 
@@ -644,10 +644,10 @@ export async function WT_CreateRoom(
     writer.close().catch(() => {});
     transport.close();
 
-    Con_Printf("Created room: " + room.id + "\n");
+    conPrintf("Created room: " + room.id + "\n");
     return room;
   } catch (e) {
-    Con_Printf("WT_CreateRoom error: " + NET_ErrorMessage(e) + "\n");
+    conPrintf("WT_CreateRoom error: " + NET_ErrorMessage(e) + "\n");
     if (transport !== null) {
       try {
         transport.close();
@@ -802,7 +802,7 @@ function _WT_CloseTransport(
 // NET_Connect retries over wss:// instead of this driver showing the menu.
 function _WT_DeferToWebSocket(): boolean {
   if (NET_WebSocketFallbackAvailable() === false) return false;
-  Con_Printf("WebTransport could not open\n");
+  conPrintf("WebTransport could not open\n");
   NET_SetTransportUnreachable(true);
   return true;
 }
@@ -817,7 +817,7 @@ function _WT_DeferToWebSocket(): boolean {
  */
 export async function WT_Connect(host: string | null): Promise<QSocket | null> {
   if (!wt_initialized) {
-    Con_Printf("WebTransport not initialized\n");
+    conPrintf("WebTransport not initialized\n");
     return null;
   }
 
@@ -856,7 +856,7 @@ export async function WT_Connect(host: string | null): Promise<QSocket | null> {
     // URL parsing failed, continue without room extraction
   }
 
-  Con_Printf(
+  conPrintf(
     "WebTransport connecting to " + url +
       (roomId !== null && roomId !== "" ? " (room: " + roomId + ")" : "") +
       "\n",
@@ -872,7 +872,7 @@ export async function WT_Connect(host: string | null): Promise<QSocket | null> {
     // open an initial throwaway transport. Doing so creates a ghost server
     // client that times out later and can wedge unreliable datagram sends.
     if (roomId == null) {
-      Con_Printf("No room ID, using direct connection\n");
+      conPrintf("No room ID, using direct connection\n");
       return await _WT_ConnectDirect(url, host, null, attempt);
     }
 
@@ -901,14 +901,14 @@ async function _WT_ConnectViaLobby(
 
     opened = true;
 
-    Con_Printf("WebTransport connection established\n");
+    conPrintf("WebTransport connection established\n");
 
     // Create bidirectional stream for lobby protocol
     const stream = await attempt.wait(transport.createBidirectionalStream());
     const writer = stream.writable.getWriter();
     const reader = stream.readable.getReader();
 
-    Con_Printf("Sending LOBBY_JOIN for room: " + roomId + "\n");
+    conPrintf("Sending LOBBY_JOIN for room: " + roomId + "\n");
     const roomData = new TextEncoder().encode(roomId);
     const request = new Uint8Array(3 + roomData.length);
     request[0] = LOBBY_JOIN;
@@ -916,7 +916,7 @@ async function _WT_ConnectViaLobby(
     request[2] = (roomData.length >> 8) & 0xff;
     request.set(roomData, 3);
     await attempt.wait(writer.write(request));
-    Con_Printf("LOBBY_JOIN sent\n");
+    conPrintf("LOBBY_JOIN sent\n");
 
     // Read first framed message - could be LOBBY_ERROR, LOBBY_ROOMS (redirect), or game data
     // Use a race with timeout in case server is slow
@@ -932,7 +932,7 @@ async function _WT_ConnectViaLobby(
 
     // Handle timeout - server didn't respond in time
     if (firstMsg === null) {
-      Con_Printf(
+      conPrintf(
         "Room join timed out after %d seconds\n",
         ROOM_JOIN_TIMEOUT_MS / 1000,
       );
@@ -945,7 +945,7 @@ async function _WT_ConnectViaLobby(
 
     if (firstMsg.type === LOBBY_ERROR) {
       const errMsg = new TextDecoder().decode(firstMsg.data);
-      Con_Printf("Join failed: " + errMsg + "\n");
+      conPrintf("Join failed: " + errMsg + "\n");
       return NET_FailConnect(errMsg, attempt.quiet, true);
     }
 
@@ -961,7 +961,7 @@ async function _WT_ConnectViaLobby(
           roomPort = roomInfo.port;
         }
       } catch (e) {
-        Con_Printf(
+        conPrintf(
           "Failed to parse room redirect: " + NET_ErrorMessage(e) + "\n",
         );
       }
@@ -969,7 +969,7 @@ async function _WT_ConnectViaLobby(
 
     if (roomPort != null) {
       // Build new URL with room's port (no room parameter - direct connection)
-      Con_Printf("Redirecting to room server on port " + roomPort + "\n");
+      conPrintf("Redirecting to room server on port " + roomPort + "\n");
       const urlObj = new URL(url);
       urlObj.port = String(roomPort);
       return await _WT_ConnectDirect(urlObj.toString(), host, roomId, attempt);
@@ -979,7 +979,7 @@ async function _WT_ConnectViaLobby(
     // carrying the room's port. Anything else is a malformed reply; the lobby
     // port speaks the lobby protocol, so reconnecting there as a game client
     // can't work.
-    Con_Printf("Lobby reply had no room port\n");
+    conPrintf("Lobby reply had no room port\n");
     return NET_FailConnect(
       "Server sent an invalid room reply",
       attempt.quiet,
@@ -1022,7 +1022,7 @@ async function _WT_ConnectDirect(
   roomId: string | null,
   attempt: wt_attempt_t,
 ): Promise<QSocket | null> {
-  Con_Printf("WebTransport connecting directly to " + url + "\n");
+  conPrintf("WebTransport connecting directly to " + url + "\n");
 
   let transport: WebTransport | null = null;
   let conn: WebTransportConnection | null = null;
@@ -1034,7 +1034,7 @@ async function _WT_ConnectDirect(
 
     opened = true;
 
-    Con_Printf("WebTransport direct connection established\n");
+    conPrintf("WebTransport direct connection established\n");
 
     conn = new WebTransportConnection(transport);
 
@@ -1044,7 +1044,7 @@ async function _WT_ConnectDirect(
     );
     conn.reliableWriter = conn.reliableStream.writable.getWriter();
     conn.reliableReader = conn.reliableStream.readable.getReader();
-    Con_Printf("Reliable stream ready\n");
+    conPrintf("Reliable stream ready\n");
 
     // Unreliable channel: WebTransport datagrams
     const datagrams: wt_datagrams_t | null = transport.datagrams;
@@ -1059,7 +1059,7 @@ async function _WT_ConnectDirect(
       datagrams.writable;
     conn.datagramWriter = writable.getWriter();
     conn.datagramReader = datagrams.readable.getReader();
-    Con_Printf("Datagram channel ready\n");
+    conPrintf("Datagram channel ready\n");
 
     // Connect handshake: the server assigns a client slot or says why not
     await attempt.wait(conn.reliableWriter.write(NetChannel_BuildHello(true)));
@@ -1074,7 +1074,7 @@ async function _WT_ConnectDirect(
     }
 
     if (reply.accepted === false) {
-      Con_Printf("Server refused connection: " + reply.reason + "\n");
+      conPrintf("Server refused connection: " + reply.reason + "\n");
       attempt.untrack(transport);
       _WT_CloseConnection(conn);
       return NET_FailConnect(reply.reason, attempt.quiet, true);
@@ -1112,7 +1112,7 @@ async function _WT_ConnectDirect(
     const closedConn = conn;
     transport.closed.then(() => {
       if (closedConn.closing !== true) {
-        Con_Printf("WebTransport connection closed\n");
+        conPrintf("WebTransport connection closed\n");
       }
       closedConn.connected = false;
       if (closedConn.closing === true) {
@@ -1120,7 +1120,7 @@ async function _WT_ConnectDirect(
       }
     }).catch((error) => {
       if (closedConn.closing !== true) {
-        Con_Printf("WebTransport connection error: " + error.message + "\n");
+        conPrintf("WebTransport connection error: " + error.message + "\n");
       }
       closedConn.connected = false;
       closedConn.error = error;
@@ -1191,7 +1191,7 @@ async function _WT_ReadHandshakeReply(reader: wt_reader_t) {
   }
 
   if (reply.versionMismatch === true) {
-    Con_DPrintf(
+    conDPrintf(
       "Server protocol version " + reply.version + ", client " +
         WT_PROTOCOL_VERSION + "\n",
     );
@@ -1231,7 +1231,7 @@ function _WT_StartBackgroundReaders(
   _sock: QSocket,
   conn: WebTransportConnection,
 ): void {
-  Con_Printf("Starting reliable stream and datagram readers...\n");
+  conPrintf("Starting reliable stream and datagram readers...\n");
   conn.readersStarted = true;
 
   // Reliable stream reader
@@ -1319,14 +1319,14 @@ function _WT_StartBackgroundReaders(
       }
     } catch (error) {
       if (conn.connected) {
-        Con_Printf("Reliable reader error: " + NET_ErrorMessage(error) + "\n");
+        conPrintf("Reliable reader error: " + NET_ErrorMessage(error) + "\n");
         conn.error = error;
       }
     }
 
     if (conn.connected) {
       if (cleanEnd) {
-        Con_DPrintf("Server closed the reliable stream\n");
+        conDPrintf("Server closed the reliable stream\n");
       }
       conn.connected = false;
     }
@@ -1349,7 +1349,7 @@ function _WT_StartBackgroundReaders(
         if (value.length > WT_MAX_FRAME_PAYLOAD) {
           if (conn.oversizedLogged !== true) {
             conn.oversizedLogged = true;
-            Con_Printf(
+            conPrintf(
               "Dropping oversized datagram (" + value.length + " bytes)\n",
             );
           }
@@ -1360,7 +1360,7 @@ function _WT_StartBackgroundReaders(
       }
     } catch (error) {
       if (conn.connected) {
-        Con_DPrintf("Datagram reader error: " + NET_ErrorMessage(error) + "\n");
+        conDPrintf("Datagram reader error: " + NET_ErrorMessage(error) + "\n");
       }
     }
   })();
@@ -1482,7 +1482,7 @@ export function WT_QGetMessage(sock: QSocket): NetReceived {
       if (next.reliable === false) {
         if (conn.oversizedLogged !== true) {
           conn.oversizedLogged = true;
-          Con_Printf(
+          conPrintf(
             "Dropping oversized message from server (" + next.payload.length +
               " bytes)\n",
           );
@@ -1490,7 +1490,7 @@ export function WT_QGetMessage(sock: QSocket): NetReceived {
         continue;
       }
 
-      Con_Printf(
+      conPrintf(
         "Oversized reliable message from server (" + next.payload.length +
           " bytes), disconnecting\n",
       );
@@ -1526,7 +1526,7 @@ function _WT_WriteReliableFrame(
   }, (error) => {
     conn.pendingReliableWrites--;
     if (conn.closing !== true) {
-      Con_Printf("WT_QSendMessage error: " + error.message + "\n");
+      conPrintf("WT_QSendMessage error: " + error.message + "\n");
       conn.connected = false;
       conn.error = error;
     }
@@ -1544,20 +1544,20 @@ export function WT_QSendMessage(sock: QSocket, data: wt_message_t): NetSent {
 
   // Check for previous async error (detected on last call)
   if (conn.error != null) {
-    Con_DPrintf("WT_QSendMessage: previous error detected, connection dead\n");
+    conDPrintf("WT_QSendMessage: previous error detected, connection dead\n");
     conn.connected = false;
     return -1;
   }
 
   if (conn.reliableWriter == null) {
-    Con_DPrintf("WT_QSendMessage: no reliableWriter\n");
+    conDPrintf("WT_QSendMessage: no reliableWriter\n");
     return -1;
   }
 
   // The stream has not accepted anything for a long time: treat it as dead
   // rather than buffering without limit.
   if (conn.pendingReliableWrites >= WT_HARD_PENDING_RELIABLE_WRITES) {
-    Con_Printf("WT_QSendMessage: reliable stream stalled, disconnecting\n");
+    conPrintf("WT_QSendMessage: reliable stream stalled, disconnecting\n");
     conn.connected = false;
     conn.error = new Error("reliable stream stalled");
     return -1;
@@ -1565,7 +1565,7 @@ export function WT_QSendMessage(sock: QSocket, data: wt_message_t): NetSent {
 
   // A bigger one would not fit the frame's 16-bit length (WT_MAX_FRAME_PAYLOAD)
   if (data.cursize > NET_MAXMESSAGE) {
-    Con_Printf(
+    conPrintf(
       "WT_QSendMessage: message too large (" + data.cursize + " bytes)\n",
     );
     return -1;
@@ -1617,13 +1617,13 @@ export function WT_SendUnreliableMessage(
 ): NetSent {
   const conn = _WT_Connection(sock);
   if (conn == null || conn.connected !== true) {
-    Con_DPrintf("WT_SendUnreliableMessage: no connection\n");
+    conDPrintf("WT_SendUnreliableMessage: no connection\n");
     return -1;
   }
 
   // Check for previous async error
   if (conn.error != null) {
-    Con_DPrintf("WT_SendUnreliableMessage: previous error detected\n");
+    conDPrintf("WT_SendUnreliableMessage: previous error detected\n");
     return -1;
   }
 
@@ -1640,7 +1640,7 @@ export function WT_SendUnreliableMessage(
     // Too large for the current path MTU: use the reliable stream instead.
     if (conn.oversizedDatagramLogged !== true) {
       conn.oversizedDatagramLogged = true;
-      Con_Printf(
+      conPrintf(
         "WT_SendUnreliableMessage: " + (WT_PACKET_HEADER_BYTES + data.cursize) +
           "-byte message exceeds max datagram size " + conn.maxDatagramSize +
           "; using reliable stream\n",

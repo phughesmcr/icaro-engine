@@ -9,7 +9,7 @@
  * @module
  */
 
-import { Con_Printf } from "../common/common.ts";
+import { conPrintf } from "../common/common.ts";
 import {
   type ddef_t,
   DEF_SAVEGLOBAL,
@@ -251,11 +251,11 @@ export function PR_GlobalStringNoContents(ofs: number): string {
 /** For debugging */
 export function ED_Print(ed: edict_t): void {
   if (ed.free) {
-    Con_Printf("FREE\n");
+    conPrintf("FREE\n");
     return;
   }
 
-  Con_Printf("\nEDICT %i:\n", NUM_FOR_EDICT(ed));
+  conPrintf("\nEDICT %i:\n", NUM_FOR_EDICT(ed));
 
   for (let i = 1; i < qcvm.pr_fielddefs.length; i++) {
     const d = qcvm.pr_fielddefs[i];
@@ -280,6 +280,6 @@ export function ED_Print(ed: edict_t): void {
     }
 
     const value = PR_ValueString(d.type, ed._fieldAccessor, d.ofs);
-    Con_Printf("%s\n", name.padEnd(15) + value);
+    conPrintf("%s\n", name.padEnd(15) + value);
   }
 }

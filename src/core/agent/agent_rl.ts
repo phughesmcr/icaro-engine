@@ -22,7 +22,7 @@ import {
   STAT_TOTALSECRETS,
   YAW,
 } from "../common/engine_defs.ts";
-import { Cmd_ExecuteString, src_command } from "../console/cmd.ts";
+import { cmdExecuteString, srcCommand } from "../console/cmd.ts";
 import { FL_MONSTER, sv } from "../server/server.ts";
 import { PR_GetString } from "../progs/progs.ts";
 import { CL_ClampPitch } from "../client/cl_input.ts";
@@ -569,7 +569,7 @@ function Agent_RLAct(action: ArrayLike<number>) {
   }
   if (chosen !== 0) {
     const impulses = game_client_state.agent.rlImpulses;
-    if (impulses !== null) Cmd_ExecuteString(impulses[chosen], src_command);
+    if (impulses !== null) cmdExecuteString(impulses[chosen], srcCommand);
   }
   Agent_SetButtons(rl_buttons);
 }
