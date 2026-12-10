@@ -10,7 +10,6 @@
 import * as THREE from "three";
 import type { MeshBasicNodeMaterial } from "three/webgpu";
 import {
-  MAX_SCRIPT_PARTICLES,
   particles,
   PScript_EnsureConfigs,
   PScript_Generation,
@@ -59,6 +58,8 @@ export function R_ParticleWeather(
 const INVMOD = 0, BALL = 1, ATLAS = 2, BEAM = 3;
 
 interface Batch {
+  /** the quads a particle batch has room for; unused by decals */
+  quads: number;
   mesh: THREE.Mesh;
   position: THREE.BufferAttribute;
   tint: THREE.BufferAttribute;
@@ -100,11 +101,24 @@ async function loadAtlas(): Promise<void> {
 
 const isAtlas = (kind: number) => kind === INVMOD || kind === ATLAS;
 
-/** The quads' buffers, made when the first particle of a kind is drawn */
-function createBatch(kind: number): Batch {
-  const max = MAX_SCRIPT_PARTICLES;
+/** The quads the batches have room for, which doubles as more are live */
+let quadRoom = 1024;
+
+/** The room a batch needs now: never more than the pool holds */
+function quadsNeeded(): number {
+  while (quadRoom < particles.count) quadRoom *= 2;
+  return Math.min(quadRoom, particles.capacity);
+}
+
+/** A batch's buffers for `max` quads */
+function quadBuffers(kind: number, max: number): Omit<Batch, "mesh"> & {
+  geometry: THREE.BufferGeometry;
+} {
   const uvs = new Float32Array(max * 8);
-  const index = new Uint16Array(max * 6);
+  // past 65536 corners a short can't name them
+  const index = max * 4 <= 65536 ?
+    new Uint16Array(max * 6) :
+    new Uint32Array(max * 6);
   for (let n = 0; n < max; n++) {
     uvs.set([0, 0, 0, 1, 1, 1, 1, 0], n * 8);
     const v = n * 4;
@@ -123,7 +137,22 @@ function createBatch(kind: number): Batch {
   geometry.setAttribute("tint", tint);
   geometry.setAttribute("uv", uv);
   geometry.setIndex(new THREE.BufferAttribute(index, 1));
+  return { geometry, position, tint, uv, count: 0, quads: max };
+}
 
+function quadMesh(
+  kind: number,
+  geometry: THREE.BufferGeometry,
+  material: THREE.Material,
+): THREE.Mesh {
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = kind;
+  return mesh;
+}
+
+/** The quads' buffers, made when the first particle of a kind is drawn */
+function createBatch(kind: number): Batch {
   let material: MeshBasicNodeMaterial;
   if (kind === BALL) material = GL_CreateScriptParticleMaterial();
   else if (kind === BEAM) material = GL_CreateBeamParticleMaterial();
@@ -132,10 +161,22 @@ function createBatch(kind: number): Batch {
     atlasMaterials.push(made);
     material = made.material;
   }
-  const mesh = new THREE.Mesh(geometry, material);
-  mesh.frustumCulled = false;
-  mesh.renderOrder = kind;
-  return { mesh, position, tint, uv, count: 0 };
+  const { geometry, ...buffers } = quadBuffers(kind, quadsNeeded());
+  return { mesh: quadMesh(kind, geometry, material), ...buffers };
+}
+
+/**
+ * Gives a batch room for what is live, or no more than a lowered pool holds.
+ * Its mesh is new, over the old material.
+ */
+function fitBatch(batch: Batch, kind: number, quads: number): void {
+  if (batch.quads === quads) return;
+  const { mesh } = batch;
+  mesh.removeFromParent();
+  mesh.geometry.dispose();
+  const { geometry, ...buffers } = quadBuffers(kind, quads);
+  Object.assign(batch, buffers);
+  batch.mesh = quadMesh(kind, geometry, mesh.material as THREE.Material);
 }
 
 /** The triangles' buffers, made when the first decal of a kind is drawn */
@@ -168,7 +209,7 @@ function createDecalBatch(kind: number): Batch {
   mesh.frustumCulled = false;
   // under the particles
   mesh.renderOrder = kind - decalBatches.length;
-  return { mesh, position, tint, uv, count: 0 };
+  return { mesh, position, tint, uv, count: 0, quads: 0 };
 }
 
 /**
@@ -482,8 +523,12 @@ export function R_DrawScriptParticles(scene: THREE.Scene | null): void {
   }
   PScript_UpdateParticles(world, frametime, cl.time);
 
-  for (const batch of batches) {
-    if (batch !== null) batch.count = 0;
+  const quads = quadsNeeded();
+  for (let kind = 0; kind < batches.length; kind++) {
+    const batch = batches[kind];
+    if (batch === null) continue;
+    fitBatch(batch, kind, quads);
+    batch.count = 0;
   }
   for (const batch of decalBatches) {
     if (batch !== null) batch.count = 0;

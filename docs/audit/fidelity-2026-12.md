@@ -772,7 +772,7 @@ server still hosts 16.
 
 Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 
-#### N15. Point particles and scripted effects **Fixed (#878, #884, #886, #887, #889, #892, #893, #909, #912, #916, #919, #920)**
+#### N15. Point particles and scripted effects **Fixed (#878, #884, #886, #887, #889, #892, #893, #909, #912, #916, #919, #920, #922)**
 
 - **Area:** QuakeC, Client and Renderer. **Kind:** extension. Merges the
   QuakeC (`FTE_SV_POINTPARTICLES`, `DP_ENT_TRAILEFFECTNUM`) and renderer
@@ -837,9 +837,9 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 - **Part 12 (#920):** rain and snow from surfaces (a `tex_<texture>` effect or the
   worldspawn's `_texpart_<texture>` key, `rainfrequency`, `r_part_rain` and
   `r_part_rain_quantity`). Still unported from `r_part_fte.c`: the trails
-  particles emit themselves (`emit`), sounds and `+name` chains. The pool is
-  8192 particles to QSS's 65536 (`r_part_maxparticles`), which a heavy map
-  can fill, and nothing rains while it is full.
+  particles emit themselves (`emit`), sounds and `+name` chains.
+- **Part 13 (#922):** `r_part_maxparticles`, with QSS's default of 65536 (the pool
+  was 8192, which AD's `ad_sepulcher` filled, stopping its rain).
 
 #### N16. Rain and snow (`DP_TE_PARTICLERAIN`, `DP_TE_PARTICLESNOW`) **Fixed (#878, #892)**
 

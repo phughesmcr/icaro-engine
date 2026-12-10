@@ -13,6 +13,7 @@ import {
   PScript_Trail,
   PScript_UpdateParticles,
   r_part_beams,
+  r_part_maxparticles,
   r_particledesc,
 } from "../../../src/core/client/part_script.ts";
 import {
@@ -204,6 +205,25 @@ Deno.test("a loaded effect spawns its whole chain, else the caller draws id's", 
   } finally {
     r_particledesc.string = desc;
     PScript_ClearParticles();
+  }
+});
+
+Deno.test("r_part_maxparticles sizes the pool, and a change empties it", () => {
+  const world = floorWorld();
+  const saved = r_part_maxparticles.value;
+  try {
+    withConfig(world, () => {
+      rain(world, 5);
+      assertEqual(particles.capacity, 65536, "QSS's default");
+      assertEqual(particles.org.length, 65536 * 3);
+      r_part_maxparticles.value = 3;
+      PScript_UpdateParticles(null, 0.01, 1.01);
+      assertEqual(particles.count, 0, "the change drops the live ones");
+      rain(world, 5);
+      assertEqual(particles.count, 3, "no more than fit");
+    });
+  } finally {
+    r_part_maxparticles.value = saved;
   }
 });
 
