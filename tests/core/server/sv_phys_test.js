@@ -1,6 +1,10 @@
 // sv_phys.ts: server physics.
 import { assert, assertEqual, assertNear } from "../../support/assert.js";
-import { edict_t, PR_SetStatements } from "../../../src/core/progs/progs.ts";
+import {
+  edict_t,
+  PR_SetStatements,
+  PR_SetStringsData,
+} from "../../../src/core/progs/progs.ts";
 import {
   setPhysicsSoundDefaults,
   SV_AddGravity,
@@ -169,7 +173,7 @@ const G_RECORD = 30;
 // Runs two frames: the first with the cvar off, the second with it on.
 // Returns what each frame ran and the server time after it. Entity 2 gets
 // otherMovetype.
-function runFrames(otherMovetype = MOVETYPE_NONE) {
+function runFrames(otherMovetype = MOVETYPE_NONE, setup = () => {}) {
   const saved = {
     pr_builtins: qcvm.pr_builtins,
     pr_numbuiltins: qcvm.pr_numbuiltins,
@@ -236,6 +240,7 @@ function runFrames(otherMovetype = MOVETYPE_NONE) {
       sv.edicts[e].v.movetype = MOVETYPE_NONE;
     }
     sv.edicts[2].v.movetype = otherMovetype;
+    setup(sv.edicts[2]);
     const frames = [];
 
     for (const freeze of [0, 1]) {
@@ -385,6 +390,24 @@ Deno.test("SV_Physics skips a non-client with a bad movetype", () => {
   const [normal] = runFrames(13);
   assertEqual(normal.ran, "0 0 1 1", "entity 2 neither moves nor thinks");
   assertEqual(normal.time, 1.1, "the frame finishes");
+});
+
+// As Quakespasm-Spiked and FTEQW
+Deno.test("an entity's .customphysics runs instead of its movetype", () => {
+  const oldStrings = qcvm.pr_strings_data;
+  const oldFields = qcvm.pr_fielddefs;
+  try {
+    PR_SetStringsData(new TextEncoder().encode("\0customphysics\0"));
+    qcvm.pr_fielddefs = [{ type: 6, ofs: 104, s_name: 1 }];
+    // a movetype that is otherwise skipped
+    const [normal] = runFrames(13, (ent) => {
+      ent._fieldAccessor.setInt32(104, 1);
+    });
+    assertEqual(normal.ran, "0 0 1 1 2", "entity 2 ran it");
+  } finally {
+    PR_SetStringsData(oldStrings);
+    qcvm.pr_fielddefs = oldFields;
+  }
 });
 
 // As Quakespasm-Spiked and FTEQW; id's SV_Physics has no such case
