@@ -811,7 +811,7 @@ Ironwail, and sezero QuakeSpasm passes.
 
 | Engine | Status | Where | Gap | In src/ |
 | --- | --- | --- | --- | --- |
-| QSS and FTE | Partial | bsp_bspx.ts, bsp_external.ts | BSPX lumps past RGBLIGHTING and LIGHTING_E5BGR9: LMSHIFT / LMOFFSET, DECOUPLED_LM, LMSTYLE16, LIGHTINGDIR, LIGHTGRID_OCTREE, BRUSHLIST, VERTEXNORMALS / FACENORMALS, and ENVMAP. Also: The renderer would consume the extra lighting. The lumps are ignored at model load. | Those lumps are ignored. RGBLIGHTING, LIGHTING_E5BGR9 and the HDR .lit (version 0x10001) are ported, the HDR ones clipped to 8-bit lightmaps. |
+| QSS and FTE | Partial | bsp_bspx.ts, bsp_external.ts | BSPX lumps past RGBLIGHTING, LIGHTING_E5BGR9 and LIGHTGRID_OCTREE: LMSHIFT / LMOFFSET, DECOUPLED_LM, LMSTYLE16, LIGHTINGDIR, BRUSHLIST, VERTEXNORMALS / FACENORMALS, and ENVMAP. Also: The renderer would consume the extra lighting. The lumps are ignored at model load. | Those lumps are ignored. RGBLIGHTING, LIGHTGRID_OCTREE (mod_lightgrid), LIGHTING_E5BGR9 and the HDR .lit (version 0x10001) are ported, the HDR ones clipped to 8-bit lightmaps. |
 | QuakeSpasm-Spiked | Not ported | gl_model.c | MAX_MOD_KNOWN 8192. | src/core/model/model_cache.ts uses 2048, on purpose (QuakeSpasm and Ironwail use 4096). |
 | QuakeSpasm-Spiked | Not ported | gl_model.c | IQM and r_replacemodels. | MD5 is ported. MD3 is already the Ironwail gl_model.c row, so it is not repeated here. |
 | QuakeSpasm-Spiked | Partial | gl_model_upload.ts | gl_load24bit, and _pants and _shirt skin groups. Also: The upload file is under src/render/. The skins belong to model load. | _glow and _luma are ported. |

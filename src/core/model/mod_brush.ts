@@ -489,6 +489,7 @@ export function Mod_LoadBrushModel(mod: model_t, buffer: ArrayBuffer): void {
           nextmodel.lightdata = current.lightdata;
           nextmodel.litfile = current.litfile;
           nextmodel.haslitwater = current.haslitwater;
+          nextmodel.lightgrid = current.lightgrid;
           nextmodel.entities = current.entities;
           nextmodel.needload = false;
 
