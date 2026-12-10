@@ -27,13 +27,13 @@ const realLog = console.log;
 globalThis.__ICARO_QUIET_LOGS = true;
 console.log = () => {};
 globalThis.window = globalThis.window ?? { devicePixelRatio: 1 };
-const { MD5_SkinPose } = await import("../../src/render/gl_md5.ts");
+const { md5SkinPose } = await import("../../src/render/gl_md5.ts");
 // Renderer.init registers the model uploader (docs/design/engine-interfaces.md 2.2)
-const { GL_ModelUploader } = await import(
+const { glModelUploader } = await import(
   "../../src/render/gl_model_upload.ts"
 );
 const { Mod_RegisterUploader } = await import("../../src/core/model/model.ts");
-Mod_RegisterUploader(GL_ModelUploader);
+Mod_RegisterUploader(glModelUploader);
 
 const pakPath = await bench_mount(BASE === null ? [] : ["-base", BASE], () => {
   cmdInit();
@@ -81,7 +81,7 @@ function hashHdr(h, hdr) {
   for (const c of hdr._cullCenter ?? []) h = hashNum(h, c);
   h = hashNum(h, hdr._cullRadius ?? -1);
   h = hashNum(h, hdr.numposes ?? -1);
-  h = hashNum(h, hdr.poseverts_count ?? -1);
+  h = hashNum(h, hdr.posevertsCount ?? -1);
   if (hdr.md5 !== undefined && hdr.md5 !== null) {
     // every pose skinned with normals and light normal indices
     const n = hdr.md5.numverts;
@@ -89,7 +89,7 @@ function hashHdr(h, hdr) {
       nrm = new Float32Array(n * 3),
       ln = new Int32Array(n);
     for (let p = 0; p < hdr.md5.numposes; p++) {
-      MD5_SkinPose(hdr.md5, p, pos, nrm, ln);
+      md5SkinPose(hdr.md5, p, pos, nrm, ln);
       h = hashBytes(
         hashBytes(
           hashBytes(h, new Uint8Array(pos.buffer)),

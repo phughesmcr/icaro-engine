@@ -8,7 +8,7 @@ import { Sys_FloatTime } from "../platform/sys.ts";
 import { r_refdef } from "../core/draw/render.ts";
 import { cvarRegisterVariable } from "../core/console/cvar.ts";
 import {
-  d_lightstylevalue,
+  dLightStyleValue,
   gl_affinemodels,
   gl_clear,
   gl_cull,
@@ -42,26 +42,26 @@ import {
   r_wateralpha,
 } from "./glquake.ts";
 import {
-  R_BeginView,
-  R_Init as R_Init_rmain,
-  R_NewMap as R_NewMap_rmain,
-  R_RenderView,
+  rBeginView,
+  rInit as R_Init_rmain,
+  rNewMap as R_NewMap_rmain,
+  rRenderView,
 } from "./gl_rmain.ts";
 import { r_litwater } from "./gl_water.ts";
 import { r_flatlightstyles, r_lerplightstyles } from "./gl_rlight.ts";
-import { GL_ModelUpload_Init } from "./gl_model_upload.ts";
-import { R_ReadPointFile_f } from "./r_part.ts";
-import { Sky_Init, Sky_NewMap } from "./gl_sky.ts";
+import { glModelUploadInit } from "./gl_model_upload.ts";
+import { rReadPointFileF } from "./r_part.ts";
+import { skyInit, skyNewMap } from "./gl_sky.ts";
 import { R_ClearLeafEfrags } from "../core/draw/gl_refrag.ts";
 import { type RendererContextLike, vid_state } from "../platform/vid_state.ts";
-import { r_state } from "./r_state.ts";
+import { rState } from "./r_state.ts";
 import { r_bound } from "../core/draw/r_bind.ts";
 import type { Entity } from "../core/common/engine_defs.ts";
 import type { RenderWorld } from "../core/draw/render_port.ts";
-// R_TranslatePlayerSkin lives in gl_playerskin.ts, which gl_mesh.ts imports
+// rTranslatePlayerSkin lives in gl_playerskin.ts, which gl_mesh.ts imports
 // without importing this module
 
-// R_InitParticleTexture
+// rInitParticleTexture
 //
 // Creates the particle dot texture used for particle effects.
 // The original is an 8x8 texture with a circular dot pattern.
@@ -77,7 +77,8 @@ const dottexture = [
   [0, 0, 0, 0, 0, 0, 0, 0],
 ];
 
-export function R_InitParticleTexture(): THREE.DataTexture {
+/** @see WinQuake/gl_rmisc.c R_InitParticleTexture */
+export function rInitParticleTexture(): THREE.DataTexture {
   // particle texture
   const data = new Uint8Array(8 * 8 * 4);
 
@@ -102,10 +103,11 @@ export function R_InitParticleTexture(): THREE.DataTexture {
 /**
  * For program optimization: renders 128 frames spinning the view through
  * 360 degrees and reports the time taken.
+ * @see WinQuake/gl_rmisc.c R_TimeRefresh_f
  */
-export function R_TimeRefresh_f(): void {
+export function rTimeRefreshF(): void {
   const cl = r_bound.r_world;
-  // R_RenderView draws nothing without a world or with r_norefresh set, so
+  // rRenderView draws nothing without a world or with r_norefresh set, so
   // the timing would be meaningless (gl_rmisc.c prints it anyway).
   if (cl === null || !cl.worldmodel || r_norefresh.value) {
     conPrintf("timerefresh: no map loaded or r_norefresh is set\n");
@@ -133,11 +135,11 @@ export function R_TimeRefresh_f(): void {
   const start = Sys_FloatTime();
   for (let i = 0; i < 128; i++) {
     r_refdef.viewangles[1] = i / 128.0 * 360.0;
-    // R_SetupFrame no longer sets r_origin and the view leaf; R_BeginView
+    // rSetupFrame no longer sets r_origin and the view leaf; rBeginView
     // does (docs/design/engine-interfaces.md 2.3). The vSetContentsColor and
     // vCalcBlend calls stay out: their inputs don't change in the loop (4.5).
-    R_BeginView(r_refdef.vieworg);
-    R_RenderView();
+    rBeginView(r_refdef.vieworg);
+    rRenderView();
   }
 
   finish();
@@ -148,11 +150,11 @@ export function R_TimeRefresh_f(): void {
   );
 }
 
-export function R_Init(): { particleTexture: THREE.DataTexture } {
-  GL_ModelUpload_Init();
+export function rInit(): { particleTexture: THREE.DataTexture } {
+  glModelUploadInit();
   // Register commands
-  cmdAddCommand("timerefresh", R_TimeRefresh_f);
-  cmdAddCommand("pointfile", R_ReadPointFile_f);
+  cmdAddCommand("timerefresh", rTimeRefreshF);
+  cmdAddCommand("pointfile", rReadPointFileF);
   // envmap (R_Envmap_f) is not ported: it renders six 256x256 views and
   // writes them to env0.rgb ... env5.rgb with COM_WriteFile, a developer
   // tool with nowhere to write in the browser.
@@ -208,12 +210,12 @@ export function R_Init(): { particleTexture: THREE.DataTexture } {
   cvarRegisterVariable(gl_picmip);
   cvarRegisterVariable(gl_ztrick);
 
-  const particleTex = R_InitParticleTexture();
+  const particleTex = rInitParticleTexture();
 
   // Fog_Init (Ironwail gl_rmisc.c R_Init) moved to the client (cl_host.ts
   // initClient): fog is client state the frame carries, and the headless
   // host, which has no renderer, still parses svc_fog and the fog command.
-  Sky_Init(); // johnfitz
+  skyInit(); // johnfitz
 
   // Initialize gl_rmain scene/camera
   R_Init_rmain();
@@ -222,14 +224,14 @@ export function R_Init(): { particleTexture: THREE.DataTexture } {
 }
 
 /** RenderSession.newMap: `cl` is the client's RenderWorld. */
-export function R_NewMap(cl: RenderWorld): {
+export function rNewMap(cl: RenderWorld): {
   worldEntity: Entity | null;
   skytexturenum: number;
   mirrortexturenum: number;
 } {
   // Initialize light style values
   for (let i = 0; i < 256; i++) {
-    d_lightstylevalue[i] = 264; // normal light value
+    dLightStyleValue[i] = 264; // normal light value
   }
 
   // clear out efrags in case the level hasn't been reloaded
@@ -256,26 +258,29 @@ export function R_NewMap(cl: RenderWorld): {
     }
   }
 
-  // Set sky texture number in gl_rsurf.ts for DrawTextureChains
-  r_state.skytexturenum = skyTexNum;
-  r_state.mirrortexturenum = mirrorTexNum;
+  // Set sky texture number in gl_rsurf.ts for drawTextureChains
+  rState.skytexturenum = skyTexNum;
+  rState.mirrortexturenum = mirrorTexNum;
 
   // Fog_NewMap (Ironwail gl_rmisc.c R_NewMap) runs client-side, before
   // newMap, so the warm-up frame already carries the map's fog (#346).
-  Sky_NewMap(
+  skyNewMap(
     cl.worldmodel !== null && cl.worldmodel !== undefined ?
       cl.worldmodel.entities :
       null,
   ); // johnfitz -- skybox in worldspawn
 
   return {
-    worldEntity: r_state.r_worldentity,
+    worldEntity: rState.rWorldEntity,
     skytexturenum: skyTexNum,
     mirrortexturenum: mirrorTexNum,
   };
 }
 
-/** No-op in GL renderer */
-export function D_FlushCaches(): void {
+/**
+ * No-op in GL renderer
+ * @see WinQuake/gl_rmisc.c D_FlushCaches
+ */
+export function dFlushCaches(): void {
   // no-op
 }

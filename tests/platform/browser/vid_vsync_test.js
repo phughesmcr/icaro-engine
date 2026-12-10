@@ -15,7 +15,7 @@ import { vid_vsync } from "../../../src/platform/vid_state.ts";
 // vid.ts alone hits a pre-existing import cycle (render.ts vrect_t TDZ), as in
 // vid_dynres_test.js
 await import("../../../src/render/gl_rsurf.ts");
-const { DynRes_Held } = await import("../../../src/render/vid_dynres.ts");
+const { dynresHeld } = await import("../../../src/render/vid_dynres.ts");
 
 Deno.test("vid_vsync: the uncapped loop only with 0, visible and outside XR", () => {
   assertEqual(VID_FrameMode(0, false, false), VSYNC_UNCAPPED, "0, visible");
@@ -70,10 +70,10 @@ Deno.test("vid_vsync: the schedule makes up for late timers and resets after a h
 });
 
 Deno.test("vid_vsync: dynamic resolution holds while frames are uncapped", () => {
-  assertEqual(DynRes_Held(false, false, 1), false, "normal play");
-  assertEqual(DynRes_Held(false, false, 0), true, "vid_vsync 0");
-  assertEqual(DynRes_Held(true, false, 1), true, "timedemo");
-  assertEqual(DynRes_Held(false, true, 1), true, "WebXR");
+  assertEqual(dynresHeld(false, false, 1), false, "normal play");
+  assertEqual(dynresHeld(false, false, 0), true, "vid_vsync 0");
+  assertEqual(dynresHeld(true, false, 1), true, "timedemo");
+  assertEqual(dynresHeld(false, true, 1), true, "WebXR");
 });
 
 function macrotask() {

@@ -1,14 +1,14 @@
 // Origin: WinQuake/gl_rsurf.c; QuakeSpasm Quake/gl_rmain.c; QuakeSpasm Quake/gl_sky.c; Ironwail Quake/r_brush.c
-// R_DrawBrushModel
+// rDrawBrushModel
 // Culling and rotation: QuakeSpasm Quake/gl_rmain.c (R_CullModelForEntity,
 // R_RotateForEntity)
 // Brush sky: QuakeSpasm Quake/gl_sky.c Sky_ProcessEntities, scaled as Ironwail
 // Quake/r_brush.c R_InitBModelInstance
 //
 // Split out of gl_rsurf.ts: brush entities' cached groups, materials, animated
-// surfaces and sky faces. R_DrawBrushModel builds and updates them,
-// R_RemoveBrushEntityGroups takes them out of the scene each frame and
-// R_DisposeBrushEntities disposes them. Their liquids are in gl_water.ts.
+// surfaces and sky faces. rDrawBrushModel builds and updates them,
+// rRemoveBrushEntityGroups takes them out of the scene each frame and
+// rDisposeBrushEntities disposes them. Their liquids are in gl_water.ts.
 
 import * as THREE from "three";
 import {
@@ -17,19 +17,19 @@ import {
   type BrushLiquid,
   type BrushSky,
   gl_flashblend,
-  GL_RegisterCullMaterial,
+  glRegisterCullMaterial,
   type QuakeObject3D,
   type RenderEntity,
   type SkySurface,
 } from "./glquake.ts";
 import {
-  GL_CreateWorldMaterial,
+  glCreateWorldMaterial,
   type WorldNodeMaterial,
 } from "./gl_materials.ts";
 import { ENTSCALE_DECODE, MAX_DLIGHTS } from "../core/common/engine_defs.ts";
-import { R_MarkLights } from "./gl_rlight.ts";
+import { rMarkLights } from "./gl_rlight.ts";
 import { r_refdef } from "../core/draw/render.ts";
-import { R_CullBox } from "./gl_frustum.ts";
+import { rCullBox } from "./gl_frustum.ts";
 import {
   glpoly_t,
   type model_t,
@@ -41,29 +41,29 @@ import {
   VERTEXSIZE,
 } from "../core/model/mod_types.ts";
 import { type Vec3Read, vectorMA } from "../core/common/mathlib.ts";
-import { r_state } from "./r_state.ts";
+import { rState } from "./r_state.ts";
 import { r_bound } from "../core/draw/r_bind.ts";
 import {
-  r_clock,
-  R_ReadFrameClock,
-  R_TextureAnimationFrame,
+  rClock,
+  rReadFrameClock,
+  rTextureAnimationFrame,
 } from "./gl_surf_anim.ts";
 import { _mergeGLPolys } from "./gl_surf_polys.ts";
-import { _turbSkySurfaces, R_SetStatic } from "./gl_surf_state.ts";
+import { _turbSkySurfaces, rSetStatic } from "./gl_surf_state.ts";
 import {
-  lightmap_gpu_used,
+  lightmapGpuUsed,
   lightmapTextures,
-  R_BlendLightmaps,
-  R_RenderDynamicLightmaps,
+  rBlendLightmaps,
+  rRenderDynamicLightmaps,
 } from "./gl_lightmap.ts";
 import {
   createQuakeLightmapMaterial,
-  R_SurfaceAlphaTest,
+  rSurfaceAlphaTest,
 } from "./gl_world_meshes.ts";
-import { R_BuildBrushLiquids, R_UpdateBrushLiquids } from "./gl_water.ts";
-import { R_DrawSkyChain } from "./gl_skychain.ts";
+import { rBuildBrushLiquids, rUpdateBrushLiquids } from "./gl_water.ts";
+import { rDrawSkyChain } from "./gl_skychain.ts";
 
-/** Surfaces of a brush model that R_DrawBrushModel merges into one mesh. */
+/** Surfaces of a brush model that rDrawBrushModel merges into one mesh. */
 interface BrushSurfaceGroup {
   surfaces: msurface_t[];
   polys: (glpoly_t | null)[];
@@ -81,7 +81,7 @@ const _brushMaterialCache = new Map<string, WorldNodeMaterial>();
 // Track all brush entity groups for disposal on map change
 const _allBrushEntityGroups = new Set<QuakeObject3D<THREE.Group>>();
 
-// Pre-allocated scratch arrays for R_DrawBrushModel (avoid per-call allocations)
+// Pre-allocated scratch arrays for rDrawBrushModel (avoid per-call allocations)
 const _brushMins = new Float32Array(3);
 const _brushMaxs = new Float32Array(3);
 const _brushTemp = new Float32Array(3);
@@ -90,12 +90,13 @@ const _brushRight = new Float32Array(3);
 const _brushUp = new Float32Array(3);
 const _brushPlaneNormal = new Float32Array(3);
 
-// R_DrawBrushModel
+// rDrawBrushModel
 
 // Euler object reused for brush entity rotation (avoid per-frame allocation)
 const _brushEuler = new THREE.Euler(0, 0, 0, "ZYX");
 
-export function R_DrawBrushModel(e: RenderEntity): void {
+/** @see WinQuake/gl_rsurf.c R_DrawBrushModel */
+export function rDrawBrushModel(e: RenderEntity): void {
   // Use pre-allocated scratch arrays to avoid per-call allocations
   const mins = _brushMins;
   const maxs = _brushMaxs;
@@ -118,13 +119,13 @@ export function R_DrawBrushModel(e: RenderEntity): void {
     vectorMA(e.origin, scale, clmodel.maxs, maxs);
   }
 
-  if (R_CullBox(mins, maxs)) {
+  if (rCullBox(mins, maxs)) {
     return;
   }
 
   // The clock for this entity's texture animation and dlight expiry
-  R_ReadFrameClock();
-  const time = r_clock[0];
+  rReadFrameClock();
+  const time = rClock[0];
 
   // Calculate dynamic lighting for non-instanced brush models.
   const cl = r_bound.r_frame;
@@ -141,7 +142,7 @@ export function R_DrawBrushModel(e: RenderEntity): void {
         continue;
       }
 
-      R_MarkLights(light, k, root, clmodel.surfaces!);
+      rMarkLights(light, k, root, clmodel.surfaces!);
     }
   }
 
@@ -152,7 +153,7 @@ export function R_DrawBrushModel(e: RenderEntity): void {
     const startSurf = clmodel.firstmodelsurface;
     for (let i = 0; i < clmodel.nummodelsurfaces; i++) {
       const psurf = clmodel.surfaces[startSurf + i];
-      if (psurf) R_RenderDynamicLightmaps(psurf);
+      if (psurf) rRenderDynamicLightmaps(psurf);
     }
   }
 
@@ -204,11 +205,11 @@ export function R_DrawBrushModel(e: RenderEntity): void {
           }
         }
 
-        // BuildSurfaceDisplayList read the texture of a surface with polys
+        // buildSurfaceDisplayList read the texture of a surface with polys
         const baseTex = psurf.texinfo?.texture ?? null;
         if (baseTex === null) continue;
         const lmTex = lightmapTextures[psurf.lightmaptexturenum];
-        if (lmTex != null) lightmap_gpu_used[psurf.lightmaptexturenum] = 1;
+        if (lmTex != null) lightmapGpuUsed[psurf.lightmaptexturenum] = 1;
 
         // Find existing group with same baseTex and lightmap (object reference match)
         let group: BrushSurfaceGroup | null = null;
@@ -243,7 +244,7 @@ export function R_DrawBrushModel(e: RenderEntity): void {
         );
         if (geom == null) continue;
 
-        const t = R_TextureAnimationFrame(group.baseTex, e.frame);
+        const t = rTextureAnimationFrame(group.baseTex, e.frame);
         const diffuse = (t != null && t.gl_texture != null) ?
           t.gl_texture :
           null;
@@ -257,16 +258,16 @@ export function R_DrawBrushModel(e: RenderEntity): void {
         if (material == null) {
           material = (diffuse != null && lmTex != null) ?
             createQuakeLightmapMaterial(diffuse, lmTex) :
-            GL_RegisterCullMaterial(
-              GL_CreateWorldMaterial({
+            glRegisterCullMaterial(
+              glCreateWorldMaterial({
                 diffuseMap: diffuse,
-                alphaTest: R_SurfaceAlphaTest(diffuse),
+                alphaTest: rSurfaceAlphaTest(diffuse),
               }),
             );
           _brushMaterialCache.set(matKey, material);
         }
 
-        const mesh = R_SetStatic(new THREE.Mesh(geom, material));
+        const mesh = rSetStatic(new THREE.Mesh(geom, material));
         brushGroup.add(mesh);
 
         // Track surfaces with time-based animation for per-frame material updates
@@ -283,7 +284,7 @@ export function R_DrawBrushModel(e: RenderEntity): void {
       }
 
       // after the solid meshes: childIdx above indexes those
-      liquids = R_BuildBrushLiquids(clmodel, brushGroup);
+      liquids = rBuildBrushLiquids(clmodel, brushGroup);
     }
 
     // Cache on entity and track for disposal on map change
@@ -301,9 +302,9 @@ export function R_DrawBrushModel(e: RenderEntity): void {
     const children = brushGroup.children;
     for (let a = 0; a < e._brushAnimSurfaces.length; a++) {
       const anim = e._brushAnimSurfaces[a];
-      const t = R_TextureAnimationFrame(anim.baseTex, e.frame);
+      const t = rTextureAnimationFrame(anim.baseTex, e.frame);
       const diffuse = (t && t.gl_texture) ? t.gl_texture : null;
-      // the child mesh R_DrawBrushModel built with a world material
+      // the child mesh rDrawBrushModel built with a world material
       const child = children[anim.childIdx] as
         | THREE.Mesh<THREE.BufferGeometry, WorldNodeMaterial>
         | undefined;
@@ -321,10 +322,10 @@ export function R_DrawBrushModel(e: RenderEntity): void {
       if (!material) {
         material = (diffuse && anim.lmTex) ?
           createQuakeLightmapMaterial(diffuse, anim.lmTex) :
-          GL_RegisterCullMaterial(
-            GL_CreateWorldMaterial({
+          glRegisterCullMaterial(
+            glCreateWorldMaterial({
               diffuseMap: diffuse,
-              alphaTest: R_SurfaceAlphaTest(diffuse),
+              alphaTest: rSurfaceAlphaTest(diffuse),
             }),
           );
         _brushMaterialCache.set(matKey, material);
@@ -355,16 +356,16 @@ export function R_DrawBrushModel(e: RenderEntity): void {
     brushGroup.quaternion.identity();
   }
 
-  // Add to scene (will be removed next frame by R_DrawWorld cleanup)
-  if (r_state.scene && !brushGroup.parent) r_state.scene.add(brushGroup);
+  // Add to scene (will be removed next frame by rDrawWorld cleanup)
+  if (rState.scene && !brushGroup.parent) rState.scene.add(brushGroup);
   brushEntityGroups.push(brushGroup);
 
-  R_UpdateBrushLiquids(e);
-  R_DrawBrushSky(e, clmodel, brushGroup.quaternion, scale);
+  rUpdateBrushLiquids(e);
+  rDrawBrushSky(e, clmodel, brushGroup.quaternion, scale);
 
   // Upload any modified lightmaps (matches original C: R_BlendLightmaps called
-  // at end of R_DrawBrushModel to ensure brush entity lightmap changes are applied)
-  R_BlendLightmaps();
+  // at end of rDrawBrushModel to ensure brush entity lightmap changes are applied)
+  rBlendLightmaps();
 }
 
 // A brush entity's sky faces
@@ -379,7 +380,7 @@ export function R_DrawBrushModel(e: RenderEntity): void {
 const _brushSkyVec = new THREE.Vector3();
 const _brushSkyInverse = new THREE.Quaternion();
 
-function R_BuildBrushSky(
+function rBuildBrushSky(
   surfaces: msurface_t[],
   first: number,
   count: number,
@@ -408,7 +409,7 @@ function R_BuildBrushSky(
   return { surfaces, first, faces, pose: new Float64Array(8).fill(NaN) };
 }
 
-function R_DisposeBrushSky(sky: BrushSky): void {
+function rDisposeBrushSky(sky: BrushSky): void {
   for (const { world } of sky.faces) {
     if (world._skyGeoCache) world._skyGeoCache.geometry.dispose();
     if (world._skyGeoCache2) world._skyGeoCache2.geometry.dispose();
@@ -417,14 +418,14 @@ function R_DisposeBrushSky(sky: BrushSky): void {
 }
 
 /** Copies moved polys into a geometry EmitSkyPolysQuake built from them. */
-function R_MoveSkyGeometry(
+function rMoveSkyGeometry(
   geometry: THREE.BufferGeometry,
   polys: glpoly_t | null,
 ): void {
   const position = geometry.getAttribute("position") as THREE.BufferAttribute;
   let out = 0;
   for (let p = polys; p; p = p.next) {
-    const verts = p.verts as Float32Array; // R_BuildBrushSky's copy
+    const verts = p.verts as Float32Array; // rBuildBrushSky's copy
     for (let i = 0; i < p.numverts; i++) {
       const v = i * VERTEXSIZE;
       position.setXYZ(out++, verts[v], verts[v + 1], verts[v + 2]);
@@ -434,7 +435,7 @@ function R_MoveSkyGeometry(
   geometry.computeBoundingSphere();
 }
 
-function R_MoveBrushSky(
+function rMoveBrushSky(
   sky: BrushSky,
   origin: Vec3Read,
   rotation: THREE.Quaternion,
@@ -443,9 +444,9 @@ function R_MoveBrushSky(
   for (const { source, world } of sky.faces) {
     let to = world.polys;
     for (let p = source.polys; p && to; p = p.next, to = to.next) {
-      const out = to.verts as Float32Array; // R_BuildBrushSky's copy
+      const out = to.verts as Float32Array; // rBuildBrushSky's copy
       for (let i = 0; i < p.numverts; i++) {
-        // one array per vertex (SubdividePolygon), or one flat array
+        // one array per vertex (subdividePolygon), or one flat array
         if (p.verts instanceof Float32Array) {
           _brushSkyVec.fromArray(p.verts, i * VERTEXSIZE);
         } else {
@@ -460,15 +461,15 @@ function R_MoveBrushSky(
     }
 
     if (world._skyGeoCache) {
-      R_MoveSkyGeometry(world._skyGeoCache.geometry, world.polys);
+      rMoveSkyGeometry(world._skyGeoCache.geometry, world.polys);
     }
     if (world._skyGeoCache2) {
-      R_MoveSkyGeometry(world._skyGeoCache2.geometry, world.polys);
+      rMoveSkyGeometry(world._skyGeoCache2.geometry, world.polys);
     }
   }
 }
 
-function R_DrawBrushSky(
+function rDrawBrushSky(
   e: RenderEntity,
   clmodel: model_t,
   rotation: THREE.Quaternion,
@@ -482,8 +483,8 @@ function R_DrawBrushSky(
     sky == null || sky.surfaces !== surfaces ||
     sky.first !== clmodel.firstmodelsurface
   ) {
-    if (sky != null) R_DisposeBrushSky(sky);
-    sky = R_BuildBrushSky(
+    if (sky != null) rDisposeBrushSky(sky);
+    sky = rBuildBrushSky(
       surfaces,
       clmodel.firstmodelsurface,
       clmodel.nummodelsurfaces,
@@ -500,7 +501,7 @@ function R_DrawBrushSky(
     pose[3] !== rotation.x || pose[4] !== rotation.y ||
     pose[5] !== rotation.z || pose[6] !== rotation.w || pose[7] !== scale
   ) {
-    R_MoveBrushSky(sky, origin, rotation, scale);
+    rMoveBrushSky(sky, origin, rotation, scale);
     pose[0] = origin[0];
     pose[1] = origin[1];
     pose[2] = origin[2];
@@ -537,11 +538,11 @@ function R_DrawBrushSky(
     }
   }
 
-  if (chain !== null) R_DrawSkyChain(chain);
+  if (chain !== null) rDrawSkyChain(chain);
 }
 
-/** R_DrawWorld: takes last frame's brush entity groups out of the scene. */
-export function R_RemoveBrushEntityGroups(): void {
+/** rDrawWorld: takes last frame's brush entity groups out of the scene. */
+export function rRemoveBrushEntityGroups(): void {
   // Remove brush entity groups from scene (don't dispose - they're cached on entities)
   for (let i = 0; i < brushEntityGroups.length; i++) {
     const group = brushEntityGroups[i];
@@ -552,10 +553,10 @@ export function R_RemoveBrushEntityGroups(): void {
 }
 
 /**
- * GL_BuildLightmaps: disposes the brush materials and every cached brush
+ * glBuildLightmaps: disposes the brush materials and every cached brush
  * entity group.
  */
-export function R_DisposeBrushEntities(): void {
+export function rDisposeBrushEntities(): void {
   // Clear brush entity material cache (dispose old materials first)
   for (const mat of _brushMaterialCache.values()) mat.dispose();
   _brushMaterialCache.clear();

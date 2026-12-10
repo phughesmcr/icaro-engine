@@ -42,7 +42,7 @@ import {
 } from "./mod_types.ts";
 import type { CvarDesc } from "../../platform/vid_state.ts";
 import {
-  GL_LoadTexture,
+  glLoadTexture,
   Mod_GetFullbright,
   Mod_GetNoLerpList,
   Mod_HasUploader,
@@ -408,7 +408,7 @@ function Mod_LoadAllSkins(
         }
 
         const name = mod.name + "_" + i;
-        const gltexture = GL_LoadTexture(
+        const gltexture = glLoadTexture(
           name,
           header.skinwidth,
           header.skinheight,
@@ -472,7 +472,7 @@ function Mod_LoadAllSkins(
           }
 
           const name = mod.name + "_" + i + "_" + j;
-          header.gl_texturenum[i][j & 3] = GL_LoadTexture(
+          header.gl_texturenum[i][j & 3] = glLoadTexture(
             name,
             header.skinwidth,
             header.skinheight,
@@ -616,7 +616,7 @@ export function Mod_LoadAliasModel(mod: model_t, buffer: ArrayBuffer): void {
   const hasUploader = Mod_HasUploader();
 
   // Keep model_state.loadmodel synchronized for gl_model_upload.ts hooks
-  // (GL_LoadTexture, GL_LoadExternalSkin, GL_MakeAliasModelDisplayLists).
+  // (glLoadTexture, glLoadExternalSkin, glMakeAliasModelDisplayLists).
   const prevLoadModel = model_state.loadmodel;
   model_state.loadmodel = mod;
   try {
@@ -709,7 +709,7 @@ export function Mod_LoadAliasModel(mod: model_t, buffer: ArrayBuffer): void {
     // cull sphere are renderer data), so it skips building them
     if (hasUploader === true) {
       // One view of the trivertx_t bytes (v[3], lightnormalindex) of each pose,
-      // for GL_MakeAliasModelDisplayLists to index
+      // for glMakeAliasModelDisplayLists to index
       const poseByteLen = header.numverts * SIZEOF_TRIVERTX;
       const poseviews = new Array<Uint8Array>(header.numposes);
       for (let i = 0; i < header.numposes; i++) {
@@ -717,7 +717,7 @@ export function Mod_LoadAliasModel(mod: model_t, buffer: ArrayBuffer): void {
         poseviews[i] = bytes.subarray(poseOffset, poseOffset + poseByteLen);
       }
 
-      // Wire up data needed by GL_MakeAliasModelDisplayLists
+      // Wire up data needed by glMakeAliasModelDisplayLists
       header.triangles = getScratchTriangles(header.numtris);
       header.stverts = getScratchStverts(header.numverts);
       header.poseverts = poseviews;
@@ -839,7 +839,7 @@ function Mod_LoadMD5Files(
   }
   const anim = COM_FindFile(animname);
 
-  // GL_LoadTexture gives the skins to loadmodel, which a fetch may have
+  // glLoadTexture gives the skins to loadmodel, which a fetch may have
   // left on another model
   const oldloadmodel = model_state.loadmodel;
   model_state.loadmodel = mod;
@@ -912,7 +912,7 @@ export function nameInList(list: string, name: string): boolean {
  * Only `MOD_NOLERP` is ported (`r_noshadow_list` and the fullbright hack are
  * not ported). QuakeSpasm reruns this from a cvar callback when `r_nolerp_list`
  * changes; because cvars here have no callbacks, `gl_mesh.ts`
- * `R_SetupAliasFrame` reruns it when the list string differs from
+ * `rSetupAliasFrame` reruns it when the list string differs from
  * `mod.extraflags_list`. Also sets `mod.doublesize` and `mod.fulllight` from
  * `game_client_state.assets` so drawing compares no model names.
  */

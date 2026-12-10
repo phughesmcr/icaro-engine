@@ -3,14 +3,14 @@
 // plaque using Three.js r187 WebGPURenderer.compileAsync().
 //
 // With TSL NodeMaterials and lightmap dynamic lights (no PointLight bucket
-// recompilation), each material compiles once per level. R_WarmupStart compiles
-// the real scene (world BatchedMeshes exist once R_NewMap has run) plus
+// recompilation), each material compiles once per level. rWarmupStart compiles
+// the real scene (world BatchedMeshes exist once rNewMap has run) plus
 // throwaway stand-in meshes for lazily created water, sky, sprite and particle
 // materials so first frames do not stall on pipeline compilation.
 //
-// The loading plaque is held (R_WarmupWhenReady) until compileAsync settles or
+// The loading plaque is held (rWarmupWhenReady) until compileAsync settles or
 // R_WARMUP_MAX_WAIT_MS elapses. Without a renderer (Deno server, headless
-// host, tests) nothing is started and R_WarmupWhenReady calls back at once.
+// host, tests) nothing is started and rWarmupWhenReady calls back at once.
 
 import * as THREE from "three";
 import {
@@ -19,19 +19,19 @@ import {
   type RendererLike,
   vid_state,
 } from "../platform/vid_state.ts";
-import { R_SetupFog, R_SpriteMaterial } from "./gl_rmain.ts";
-import { R_WarmupMeshes } from "./gl_rsurf.ts";
-import { R_GetParticleMaterial } from "./r_part.ts";
+import { rSetupFog, rSpriteMaterial } from "./gl_rmain.ts";
+import { rWarmupMeshes } from "./gl_rsurf.ts";
+import { rGetParticleMaterial } from "./r_part.ts";
 import { conDPrintf } from "../core/common/common.ts";
 import { Perf_Mark, Perf_Measure } from "../platform/perf_marks.ts";
-import { r_state } from "./r_state.ts";
+import { rState } from "./r_state.ts";
 import type { FogScene, QuakeTexture } from "./glquake.ts";
 import type { RenderFog, RenderWorld } from "../core/draw/render_port.ts";
 import type { model_t } from "../core/model/mod_types.ts";
 
 export const R_WARMUP_MAX_WAIT_MS = 1500;
 
-/** Tests only (R_WarmupSetTest): a stand-in renderer and scene. */
+/** Tests only (rWarmupSetTest): a stand-in renderer and scene. */
 interface WarmupTestHooks {
   renderer: RendererLike | null;
   scene: FogScene | null;
@@ -50,9 +50,9 @@ let _pending = false;
 let _waiting: (() => void) | null = null; // callback to run when the warm-up ends
 let _timer: ReturnType<typeof setTimeout> | null = null; // the plaque wait cap
 
-// the real camera once R_SetupGL has made it, else a stand-in
-export function R_WarmupCamera(): THREE.PerspectiveCamera {
-  if (r_state.camera !== null) return r_state.camera;
+// the real camera once rSetupGL has made it, else a stand-in
+export function rWarmupCamera(): THREE.PerspectiveCamera {
+  if (rState.camera !== null) return rState.camera;
   if (_camera === null) _camera = new THREE.PerspectiveCamera();
   return _camera;
 }
@@ -60,7 +60,7 @@ export function R_WarmupCamera(): THREE.PerspectiveCamera {
 // The sprite, particle, water and sky stand-ins in one Scene so compileAsync
 // compiles them with the live scene's fog node without modifying the live
 // scene.
-function R_WarmupExtras(worldmodel: model_t, live: FogScene): FogScene {
+function rWarmupExtras(worldmodel: model_t, live: FogScene): FogScene {
   const extrasScene: FogScene = _extrasScene === null ?
     (_extrasScene = new THREE.Scene()) :
     _extrasScene;
@@ -98,13 +98,13 @@ function R_WarmupExtras(worldmodel: model_t, live: FogScene): FogScene {
   for (let i = 0; i < 2; i++) {
     const mesh = new THREE.Mesh(
       _sprite.geometry,
-      R_SpriteMaterial(_sprite.texture, i === 1),
+      rSpriteMaterial(_sprite.texture, i === 1),
     );
     mesh.frustumCulled = false;
     extrasScene.add(mesh);
   }
 
-  const particles = R_GetParticleMaterial();
+  const particles = rGetParticleMaterial();
   if (particles !== null && particles.map !== null) {
     if (_points === null) {
       _points = new THREE.Sprite(particles);
@@ -117,20 +117,20 @@ function R_WarmupExtras(worldmodel: model_t, live: FogScene): FogScene {
     extrasScene.add(_points);
   }
 
-  const level = R_WarmupMeshes(worldmodel);
+  const level = rWarmupMeshes(worldmodel);
   for (let i = 0; i < level.length; i++) extrasScene.add(level[i]);
 
   return extrasScene;
 }
 
 /** The message of whatever a compile threw, or "failed". */
-function R_WarmupErrorMessage(e: unknown): unknown {
+function rWarmupErrorMessage(e: unknown): unknown {
   return typeof e === "object" && e !== null && "message" in e ?
     e.message :
     "failed";
 }
 
-function R_WarmupFinish(generation: number): void {
+function rWarmupFinish(generation: number): void {
   if (generation !== _generation) return;
 
   _pending = false;
@@ -145,16 +145,16 @@ function R_WarmupFinish(generation: number): void {
   if (callback !== null) callback();
 }
 
-function R_WarmupCapped(generation: number): void {
+function rWarmupCapped(generation: number): void {
   _timer = null;
   conDPrintf(
     "R_WarmupStart: gave up waiting after %d ms\n",
     R_WARMUP_MAX_WAIT_MS,
   );
-  R_WarmupFinish(generation);
+  rWarmupFinish(generation);
 }
 
-async function R_WarmupRun(
+async function rWarmupRun(
   r: RendererLike,
   s: FogScene,
   view: THREE.PerspectiveCamera,
@@ -162,7 +162,7 @@ async function R_WarmupRun(
   generation: number,
 ): Promise<void> {
   if (generation !== _generation || GL_ContextLost() === true) return;
-  // R_WarmupStart checked that the renderer has compileAsync
+  // rWarmupStart checked that the renderer has compileAsync
   await r.compileAsync!(s, view);
   if (generation !== _generation || GL_ContextLost() === true) return;
   if (extras !== null && extras.children.length > 0) {
@@ -171,13 +171,13 @@ async function R_WarmupRun(
 }
 
 /**
- * Called by clParseServerInfo after R_NewMap (RenderSession.warmup). Starts
+ * Called by clParseServerInfo after rNewMap (RenderSession.warmup). Starts
  * compiling the pipelines the level's first frames will need via
  * renderer.compileAsync(). `cl` is the RenderWorld (anything with the
  * worldmodel); `fog` is the first frame's fog, which the client has already
  * resolved (gl_fog.ts Fog_FillFrame), or null to leave the scene's as is.
  */
-export function R_WarmupStart(
+export function rWarmupStart(
   cl: RenderWorld | null,
   fog: RenderFog | null = null,
 ): void {
@@ -192,14 +192,14 @@ export function R_WarmupStart(
   }
 
   const r = _test !== null ? _test.renderer : vid_state.renderer;
-  const s = _test !== null ? _test.scene : r_state.scene;
+  const s = _test !== null ? _test.scene : rState.scene;
   if (
     r === null || typeof r.compileAsync !== "function" ||
     s === null || cl === null || cl.worldmodel === null ||
     isXRActive() === true || GL_ContextLost() === true
   ) return;
 
-  const view = R_WarmupCamera();
+  const view = rWarmupCamera();
   const generation = _generation;
   const t0 = performance.now();
   let extras = null;
@@ -209,42 +209,42 @@ export function R_WarmupStart(
       // The scene's fog as its first frame will have it (Fog_NewMap has read
       // the map's): render objects compiled with other fog state are rebuilt
       // on that frame, which is what compiling them here is meant to avoid.
-      R_SetupFog(s, fog);
+      rSetupFog(s, fog);
     }
     extras = _test !== null ?
       new THREE.Scene() :
-      R_WarmupExtras(cl.worldmodel, s);
+      rWarmupExtras(cl.worldmodel, s);
   } catch (e) {
     conDPrintf(
       "R_WarmupStart: %s\n",
-      R_WarmupErrorMessage(e),
+      rWarmupErrorMessage(e),
     );
     return;
   }
 
   _pending = true;
   Perf_Mark("map-warmup-start");
-  _timer = setTimeout(R_WarmupCapped, R_WARMUP_MAX_WAIT_MS, generation);
+  _timer = setTimeout(rWarmupCapped, R_WARMUP_MAX_WAIT_MS, generation);
 
-  R_WarmupRun(r, s, view, extras, generation).then(() => {
+  rWarmupRun(r, s, view, extras, generation).then(() => {
     if (generation !== _generation) return;
     conDPrintf(
       "R_WarmupStart: compiled pipelines in %d ms\n",
       Math.round(performance.now() - t0),
     );
-    R_WarmupFinish(generation);
+    rWarmupFinish(generation);
   }, (e) => {
     conDPrintf(
       "R_WarmupStart: %s\n",
-      R_WarmupErrorMessage(e),
+      rWarmupErrorMessage(e),
     );
-    R_WarmupFinish(generation);
+    rWarmupFinish(generation);
   });
 }
 
 // Tests only: stand in for the renderer and scene (vid.ts and gl_rmain.ts
 // own the real ones, which need a browser); null restores them.
-export function R_WarmupSetTest(hooks: WarmupTestHooks | null): void {
+export function rWarmupSetTest(hooks: WarmupTestHooks | null): void {
   _test = hooks;
 }
 
@@ -252,7 +252,7 @@ export function R_WarmupSetTest(hooks: WarmupTestHooks | null): void {
  * Calls `callback` once the warm-up has finished or timed out: at once when
  * none is running. clSignonReply uses it to end the loading plaque.
  */
-export function R_WarmupWhenReady(callback: () => void): void {
+export function rWarmupWhenReady(callback: () => void): void {
   if (_pending === false) {
     callback();
     return;
@@ -263,7 +263,7 @@ export function R_WarmupWhenReady(callback: () => void): void {
 
 // Stops a warm-up in progress, for a disconnect before its compiles are ready,
 // and runs the held plaque callback (once).
-export function R_WarmupCancel(): void {
+export function rWarmupCancel(): void {
   _generation++;
   _pending = false;
   if (_timer !== null) {
@@ -278,6 +278,6 @@ export function R_WarmupCancel(): void {
   if (callback !== null) callback();
 }
 
-export function R_WarmupPending(): boolean {
+export function rWarmupPending(): boolean {
   return _pending;
 }

@@ -1,4 +1,4 @@
-// Origin: WinQuake/gl_rmain.c; WinQuake/glquake.h; WinQuake/r_sprite.c; QuakeSpasm Quake/gl_rmain.c; QuakeSpasm Quake/r_alias.c; QuakeSpasm Quake/r_sprite.c; Ironwail Quake/gl_rmain.c; Ironwail Quake/r_alias.c; Quakespasm-Spiked Quake/gl_rmain.c
+// Origin: WinQuake/gl_rmain.c; WinQuake/glquake.h; WinQuake/r_sprite.c; QuakeSpasm Quake/gl_rmain.c; QuakeSpasm Quake/r_alias.c; QuakeSpasm Quake/r_sprite.c; Ironwail Quake/gl_rmain.c; Ironwail Quake/r_alias.c; Quakespasm-Spiked Quake/gl_rmain.c; WinQuake/gl_rmisc.c; WinQuake/gl_rsurf.c; WinQuake/r_part.c
 // Main GL renderer, and the GL definitions.
 // gl_overbright_models: Ironwail Quake/r_alias.c (R_SetupAliasLighting)
 
@@ -21,25 +21,25 @@ import {
   XR_SetCamera,
 } from "../platform/vid_state.ts";
 import {
-  GL_CreatePolyBlendMaterial,
-  GL_CreateSpriteMaterial,
-  GL_GetSceneFogNode,
-  GL_SetSceneFog,
-  GL_SetSkyFog,
+  glCreatePolyBlendMaterial,
+  glCreateSpriteMaterial,
+  glGetSceneFogNode,
+  glSetSceneFog,
+  glSetSkyFog,
 } from "./gl_materials.ts";
-import { R_PostprocessOwnsBlend, R_PostprocessWanted } from "./gl_gamma.ts";
+import { rPostprocessOwnsBlend, rPostprocessWanted } from "./gl_gamma.ts";
 import {
-  R_PostprocessBeginView,
-  R_PostprocessEndView,
+  rPostprocessBeginView,
+  rPostprocessEndView,
 } from "./gl_postprocess.ts";
 import { r_softemu, r_softemu_metric } from "./gl_softemu.ts";
 import {
   r_showbboxes,
-  R_ShowBoundingBoxes,
-  R_ShowTris,
   r_showtris,
+  rShowBoundingBoxes,
+  rShowTris,
 } from "./gl_rdebug.ts";
-import { VID_DynResInit } from "./vid_dynres.ts";
+import { vidDynResInit } from "./vid_dynres.ts";
 import { partCapInit } from "./r_part_cap.ts";
 import {
   r_nolerp_list,
@@ -63,19 +63,19 @@ import {
   vectorSubtract,
 } from "../core/common/mathlib.ts";
 import {
-  GL_BuildLightmaps as GL_BuildLightmaps_rsurf,
-  R_CleanupWaterMeshes as R_CleanupWaterMeshes_rsurf,
-  R_DrawWaterSurfaces as R_DrawWaterSurfaces_rsurf,
-  R_DrawWorld as R_DrawWorld_impl,
-  R_MarkLeaves as R_MarkLeaves_impl,
+  glBuildLightmaps as GL_BuildLightmaps_rsurf,
+  rCleanupWaterMeshes as R_CleanupWaterMeshes_rsurf,
+  rDrawWaterSurfaces as R_DrawWaterSurfaces_rsurf,
+  rDrawWorld as R_DrawWorld_impl,
+  rMarkLeaves as R_MarkLeaves_impl,
 } from "./gl_rsurf.ts";
-import { R_DrawBrushModel as R_DrawBrushModel_rsurf } from "./gl_brush.ts";
-import { R_GetMirrorItems } from "./gl_mirrorchain.ts";
-import { R_MirrorCleanup, R_MirrorGate, R_MirrorPass } from "./gl_rmirror.ts";
+import { rDrawBrushModel as R_DrawBrushModel_rsurf } from "./gl_brush.ts";
+import { rGetMirrorItems } from "./gl_mirrorchain.ts";
+import { rMirrorCleanup, rMirrorGate, rMirrorPass } from "./gl_rmirror.ts";
 import {
-  R_EntAlpha_Apply,
-  R_EntAlpha_ApplyMesh,
-  R_EntAlpha_IsClone,
+  rEntAlphaApply,
+  rEntAlphaApplyMesh,
+  rEntAlphaIsClone,
 } from "./gl_entalpha.ts";
 import {
   CONTENTS_EMPTY,
@@ -118,37 +118,37 @@ import type {
   RenderAliasHeader,
   RenderEntity,
 } from "./glquake.ts";
-import { frustum, R_SetupXRFrustum, SignbitsForPlane } from "./gl_frustum.ts";
+import { frustum, rSetupXRFrustum, signbitsForPlane } from "./gl_frustum.ts";
 import { Mod_PointInLeaf } from "../core/model/model.ts";
 import { Mod_EnhancedAliasHeader } from "../core/model/mod_alias.ts";
 import {
   lightcolor,
   lightspot,
-  R_AnimateLight as R_AnimateLight_impl,
-  R_DlightDistance,
-  R_LightPoint,
-  R_PushDlights,
-  R_RenderDlights as R_RenderDlights_impl,
-  R_SetDlightLimit,
+  rAnimateLight as R_AnimateLight_impl,
+  rDlightDistance,
+  rLightPoint,
+  rPushDlights,
+  rRenderDlights as R_RenderDlights_impl,
+  rSetDlightLimit,
 } from "./gl_rlight.ts";
-import { Sky_SkyRoomView, skyroom } from "./gl_sky.ts";
-import { R_SetSkyMask, R_TakeSkySeen } from "./gl_skychain.ts";
+import { skyroom, skySkyRoomView } from "./gl_sky.ts";
+import { rSetSkyMask, rTakeSkySeen } from "./gl_skychain.ts";
 import { _waterMeshesThisFrame } from "./gl_surf_state.ts";
 import {
-  alias_lerpdata,
-  GL_DrawAliasShadow,
-  R_DrawAliasModel as R_DrawAliasModel_mesh,
+  aliasLerpData,
+  glDrawAliasShadow,
+  rDrawAliasModel as R_DrawAliasModel_mesh,
 } from "./gl_mesh.ts";
-import { r_avertexnormal_dots } from "./anorm_dots.ts";
+import { rAvertexNormalDots } from "./anorm_dots.ts";
 import {
-  R_ClearParticles,
-  R_DrawParticles as R_DrawParticles_impl,
-  R_InitParticles,
   r_particles,
-  R_SetParticleLimit,
-  R_SetParticleScene,
+  rClearParticles,
+  rDrawParticles as R_DrawParticles_impl,
+  rInitParticles,
+  rSetParticleLimit,
+  rSetParticleScene,
 } from "./r_part.ts";
-import { R_DrawScriptParticles } from "./r_part_script.ts";
+import { rDrawScriptParticles } from "./r_part_script.ts";
 import {
   r_part_beams,
   r_part_contentswitch,
@@ -161,15 +161,15 @@ import {
   r_part_rain_quantity,
 } from "../core/client/part_surface.ts";
 import {
-  d_lightstylevalue,
+  dLightStyleValue,
   gl_clear,
   gl_finish,
   gl_flashblend,
   gl_fullbrights,
   gl_overbright_models,
   gl_polyblend,
-  GL_RegisterCullMaterial,
-  GL_UpdateCull,
+  glRegisterCullMaterial,
+  glUpdateCull,
   r_drawentities,
   r_drawviewmodel,
   r_fullbright,
@@ -179,7 +179,7 @@ import {
   r_speeds,
 } from "./glquake.ts";
 import { r_bound } from "../core/draw/r_bind.ts";
-import { r_state } from "./r_state.ts";
+import { rState } from "./r_state.ts";
 
 // glquake.h constants
 
@@ -200,16 +200,17 @@ export const gl_farclip: CvarDesc = {
 };
 
 // Globals from gl_rmain.c (the mutable ones, r_worldentity, r_viewleaf and the
-// rest, are fields of r_state in r_state.ts). currententity is gone: the
+// rest, are fields of rState in r_state.ts). currententity is gone: the
 // drawing functions take the entity, as in Ironwail
 
 // Cvars
 
-// Most cvars are defined in glquake.ts. They are registered in gl_rmisc.ts R_Init().
+// Most cvars are defined in glquake.ts. They are registered in gl_rmisc.ts rInit().
 
-// R_SetFrustum
+// rSetFrustum
 
-export function R_SetFrustum(): void {
+/** @see WinQuake/gl_rmain.c R_SetFrustum */
+export function rSetFrustum(): void {
   if (r_refdef.fov_x === 90) {
     // front side is visible
     vectorAdd(vpn, vright, frustum[0].normal);
@@ -251,31 +252,31 @@ export function R_SetFrustum(): void {
   for (let i = 0; i < 4; i++) {
     frustum[i].type = PLANE_ANYZ;
     frustum[i].dist = dotProduct(r_origin, frustum[i].normal);
-    frustum[i].signbits = SignbitsForPlane(frustum[i]);
+    frustum[i].signbits = signbitsForPlane(frustum[i]);
   }
 }
 
-// R_SetupFrame
+// rSetupFrame
 
 /**
  * Renderer.beginView (docs/design/engine-interfaces.md 2.3): the head of C's
- * R_SetupFrame that the client needs back before it draws. Returns 0 when
- * R_RenderView would draw nothing (r_norefresh, or no world yet), so
- * vRenderView skips vSetContentsColor and vCalcBlend as R_SetupFrame did.
+ * rSetupFrame that the client needs back before it draws. Returns 0 when
+ * rRenderView would draw nothing (r_norefresh, or no world yet), so
+ * vRenderView skips vSetContentsColor and vCalcBlend as rSetupFrame did.
  * Otherwise sets r_origin and the view leaf and returns the leaf's contents,
  * which vRenderView hands to vSetContentsColor before vCalcBlend.
  *
  * Behaviour change (§4.5): the view leaf and r_origin are set before
- * R_PushDlights, R_AnimateLight and the r_framecount increment rather than
+ * rPushDlights, rAnimateLight and the rFrameCount increment rather than
  * after; none of those reads them.
  */
-export function R_BeginView(vieworg: Vec3Read): number {
+export function rBeginView(vieworg: Vec3Read): number {
   if (r_norefresh.value) {
     return 0;
   }
-  // r_worldentity is not null: R_Init creates it before any view
+  // rWorldEntity is not null: rInit creates it before any view
   if (
-    !r_state.r_worldentity!.model ||
+    !rState.rWorldEntity!.model ||
     (r_bound.r_world !== null && !r_bound.r_world.worldmodel)
   ) {
     return 0; // worldmodel not loaded yet
@@ -288,10 +289,10 @@ export function R_BeginView(vieworg: Vec3Read): number {
   if (isXRActive()) {
     // A teleport or other jump of the view origin makes last frame's head
     // stale: fall back to the body for this frame.
-    const dx = vieworg[0] - _xr_lastvieworg[0];
-    const dy = vieworg[1] - _xr_lastvieworg[1];
-    const dz = vieworg[2] - _xr_lastvieworg[2];
-    vectorCopy(vieworg, _xr_lastvieworg);
+    const dx = vieworg[0] - _xrLastViewOrg[0];
+    const dy = vieworg[1] - _xrLastViewOrg[1];
+    const dz = vieworg[2] - _xrLastViewOrg[2];
+    vectorCopy(vieworg, _xrLastViewOrg);
     if (dx * dx + dy * dy + dz * dz > XR_ORIGIN_JUMP * XR_ORIGIN_JUMP) {
       XR_ResetHeadOrigin();
     }
@@ -302,17 +303,18 @@ export function R_BeginView(vieworg: Vec3Read): number {
   }
 
   // current viewleaf
-  r_state.r_oldviewleaf = r_state.r_viewleaf;
+  rState.rOldViewLeaf = rState.rViewLeaf;
   if (r_bound.r_world !== null && r_bound.r_world.worldmodel) {
-    r_state.r_viewleaf = Mod_PointInLeaf(r_origin, r_bound.r_world.worldmodel);
+    rState.rViewLeaf = Mod_PointInLeaf(r_origin, r_bound.r_world.worldmodel);
   }
 
-  // R_SetupFrame passed 0 with no leaf, which vSetContentsColor treats as
+  // rSetupFrame passed 0 with no leaf, which vSetContentsColor treats as
   // empty; CONTENTS_EMPTY keeps 0 free to mean "won't draw".
-  return r_state.r_viewleaf ? r_state.r_viewleaf.contents : CONTENTS_EMPTY;
+  return rState.rViewLeaf ? rState.rViewLeaf.contents : CONTENTS_EMPTY;
 }
 
-export function R_SetupFrame(): void {
+/** @see WinQuake/gl_rmain.c R_SetupFrame */
+export function rSetupFrame(): void {
   const cl = r_bound.r_frame;
   // don't allow cheats in multiplayer
   if (cl !== null && cl.maxclients > 1) {
@@ -320,34 +322,35 @@ export function R_SetupFrame(): void {
     r_fullbright.string = "0";
   }
 
-  R_AnimateLight();
+  rAnimateLight();
 
-  ++r_state.r_framecount;
+  ++rState.rFrameCount;
 
   // build the transformation matrix for the given view angles; r_origin
-  // and the view leaf were set by R_BeginView
+  // and the view leaf were set by rBeginView
   angleVectors(r_refdef.viewangles, vpn, vright, vup);
 
-  r_state.r_cache_thrash = false;
+  rState.rCacheThrash = false;
 
-  r_state.c_brush_polys = 0;
-  r_state.c_alias_polys = 0;
+  rState.cBrushPolys = 0;
+  rState.cAliasPolys = 0;
 }
 
-// R_SetupGL
+// rSetupGL
 //
 // Instead of raw GL matrix setup, we configure the Three.js camera
 // to match Quake's projection and modelview matrices.
 
-export function R_SetupGL(): void {
+/** @see WinQuake/gl_rmain.c R_SetupGL */
+export function rSetupGL(): void {
   const screenaspect = r_refdef.vrect.width / r_refdef.vrect.height;
 
   // set drawing parms: glEnable/glDisable(GL_CULL_FACE) from gl_cull
-  GL_UpdateCull();
+  glUpdateCull();
 
   // set up Three.js camera to match Quake's perspective
-  if (r_state.camera == null) {
-    r_state.camera = new THREE.PerspectiveCamera(
+  if (rState.camera == null) {
+    rState.camera = new THREE.PerspectiveCamera(
       r_refdef.fov_y,
       screenaspect,
       4, // zNear
@@ -357,22 +360,22 @@ export function R_SetupGL(): void {
     // Parent camera to XR rig (if available).
     // In non-XR: parent doesn't matter (matrixAutoUpdate = false).
     // In XR: Three.js composes rig.matrixWorld × camera.matrix (headset pose).
-    XR_SetCamera(r_state.camera);
+    XR_SetCamera(rState.camera);
   } else {
-    r_state.camera.fov = r_refdef.fov_y;
-    r_state.camera.aspect = screenaspect;
+    rState.camera.fov = r_refdef.fov_y;
+    rState.camera.aspect = screenaspect;
 
     // In XR mode, scene is in meters (1/XR_SCALE). Three.js XR uses
     // camera.near/far for clipping, so convert to meters.
     if (isXRActive()) {
-      r_state.camera.near = 4 / XR_SCALE;
-      r_state.camera.far = gl_farclip.value / XR_SCALE;
+      rState.camera.near = 4 / XR_SCALE;
+      rState.camera.far = gl_farclip.value / XR_SCALE;
     } else {
-      r_state.camera.near = 4;
-      r_state.camera.far = gl_farclip.value;
+      rState.camera.near = 4;
+      rState.camera.far = gl_farclip.value;
     }
 
-    r_state.camera.updateProjectionMatrix();
+    rState.camera.updateProjectionMatrix();
   }
 
   // Quake's coordinate system:
@@ -406,7 +409,7 @@ export function R_SetupGL(): void {
   //   glTranslatef(-vieworg)
 
   // Set camera position directly in Quake coordinates
-  r_state.camera.position.set(
+  rState.camera.position.set(
     r_refdef.vieworg[0],
     r_refdef.vieworg[1],
     r_refdef.vieworg[2],
@@ -418,21 +421,21 @@ export function R_SetupGL(): void {
   // (svc_setangle, vDriftPitch toward idealpitch, the chase camera) and
   // would tilt the world around the player.
   if (isXRActive()) {
-    _setupgl_angles[0] = 0;
-    _setupgl_angles[1] = r_refdef.viewangles[1];
-    _setupgl_angles[2] = r_refdef.viewangles[2];
+    _setupGLAngles[0] = 0;
+    _setupGLAngles[1] = r_refdef.viewangles[1];
+    _setupGLAngles[2] = r_refdef.viewangles[2];
     angleVectors(
-      _setupgl_angles,
-      _setupgl_forward,
-      _setupgl_right,
-      _setupgl_up,
+      _setupGLAngles,
+      _setupGLForward,
+      _setupGLRight,
+      _setupGLUp,
     );
   } else {
     angleVectors(
       r_refdef.viewangles,
-      _setupgl_forward,
-      _setupgl_right,
-      _setupgl_up,
+      _setupGLForward,
+      _setupGLRight,
+      _setupGLUp,
     );
   }
 
@@ -442,9 +445,9 @@ export function R_SetupGL(): void {
   // GLQuake culls with glCullFace(GL_FRONT) because its polygons wind the
   // other way; the port's meshes face the camera under Three's default
   // FrontSide. gl_cull 0 turns culling off (glDisable(GL_CULL_FACE)) by
-  // switching registered materials to DoubleSide in GL_UpdateCull.
-  const forward = _setupgl_forward, right = _setupgl_right, up = _setupgl_up;
-  const m = _setupgl_matrix;
+  // switching registered materials to DoubleSide in glUpdateCull.
+  const forward = _setupGLForward, right = _setupGLRight, up = _setupGLUp;
+  const m = _setupGLMatrix;
 
   if (isXRActive()) {
     // In XR mode: scene.scale = 1/XR_SCALE puts everything in meters.
@@ -490,7 +493,7 @@ export function R_SetupGL(): void {
     }
 
     // Let Three.js compose matrixWorld from rig × headset pose
-    r_state.camera.matrixWorldAutoUpdate = true;
+    rState.camera.matrixWorldAutoUpdate = true;
   } else {
     // Non-XR mode: set camera matrixWorld directly (existing behavior).
     // matrixWorldAutoUpdate must be false so Three.js doesn't overwrite
@@ -514,14 +517,14 @@ export function R_SetupGL(): void {
       1,
     );
 
-    r_state.camera.matrixAutoUpdate = false;
-    r_state.camera.matrixWorldAutoUpdate = false;
-    r_state.camera.matrixWorld.copy(m);
-    r_state.camera.matrixWorldInverse.copy(m).invert();
-    r_state.camera.matrixWorld.decompose(
-      r_state.camera.position,
-      r_state.camera.quaternion,
-      r_state.camera.scale,
+    rState.camera.matrixAutoUpdate = false;
+    rState.camera.matrixWorldAutoUpdate = false;
+    rState.camera.matrixWorld.copy(m);
+    rState.camera.matrixWorldInverse.copy(m).invert();
+    rState.camera.matrixWorld.decompose(
+      rState.camera.position,
+      rState.camera.quaternion,
+      rState.camera.scale,
     );
   }
 
@@ -530,37 +533,38 @@ export function R_SetupGL(): void {
   // top-left coordinates Three.js expects before it reapplies the renderer
   // pixel ratio.
   if (isXRActive() === false && vid_state.renderer !== null) {
-    vid_state.renderer.getDrawingBufferSize(_setupgl_drawingBufferSize);
-    R_VrectToViewport(
-      _setupgl_viewport,
+    vid_state.renderer.getDrawingBufferSize(_setupGLDrawingBufferSize);
+    rVrectToViewport(
+      _setupGLViewport,
       r_refdef.vrect,
       r_refdef.vrectScale,
       vid_state.vid_renderscale,
-      _setupgl_drawingBufferSize.x,
-      _setupgl_drawingBufferSize.y,
+      _setupGLDrawingBufferSize.x,
+      _setupGLDrawingBufferSize.y,
       vid_state.renderer.getPixelRatio(),
     );
     vid_state.renderer.setViewport(
-      _setupgl_viewport[0],
-      _setupgl_viewport[1],
-      _setupgl_viewport[2],
-      _setupgl_viewport[3],
+      _setupGLViewport[0],
+      _setupGLViewport[1],
+      _setupGLViewport[2],
+      _setupGLViewport[3],
     );
   }
 
   // Update viewport dimensions
-  r_state.glx = 0;
-  r_state.gly = 0;
-  r_state.glwidth = vid.width;
-  r_state.glheight = vid.height;
+  rState.glx = 0;
+  rState.gly = 0;
+  rState.glwidth = vid.width;
+  rState.glheight = vid.height;
 }
 
-// R_Clear
+// rClear
 
-// Scene background while XR is presenting (see R_RenderView)
+// Scene background while XR is presenting (see rRenderView)
 const _xrBackground = new THREE.Color(0x000000);
 
-export function R_Clear(): void {
+/** @see WinQuake/gl_rmain.c R_Clear */
+export function rClear(): void {
   if (!vid_state.renderer) return;
 
   // In Three.js, clearing is handled by renderer.clear()
@@ -573,13 +577,14 @@ export function R_Clear(): void {
     vid_state.renderer.clear(false, true, false); // depth only
   }
 
-  r_state.gldepthmin = 0;
-  r_state.gldepthmax = 1;
+  rState.gldepthmin = 0;
+  rState.gldepthmax = 1;
 }
 
-// R_DrawEntitiesOnList
+// rDrawEntitiesOnList
 
-export function R_DrawEntitiesOnList(): void {
+/** @see WinQuake/gl_rmain.c R_DrawEntitiesOnList */
+export function rDrawEntitiesOnList(): void {
   if (!r_drawentities.value) {
     return;
   }
@@ -604,11 +609,11 @@ export function R_DrawEntitiesOnList(): void {
 
     switch (ent.model.type) {
       case mod_alias:
-        R_DrawAliasModel(ent);
+        rDrawAliasModel(ent);
         break;
 
       case mod_brush:
-        R_DrawBrushModel(ent);
+        rDrawBrushModel(ent);
         break;
 
       default:
@@ -630,13 +635,13 @@ export function R_DrawEntitiesOnList(): void {
 
     switch (ent.model.type) {
       case mod_sprite:
-        R_DrawSpriteModel(ent);
+        rDrawSpriteModel(ent);
         break;
     }
   }
 }
 
-// R_DrawViewModel
+// rDrawViewModel
 
 const SHADEDOT_QUANT = 16;
 
@@ -669,7 +674,8 @@ const _xrWeaponAlignQuat = new THREE.Quaternion().setFromRotationMatrix(
   ),
 );
 
-export function R_DrawViewModel(): void {
+/** @see WinQuake/gl_rmain.c R_DrawViewModel */
+export function rDrawViewModel(): void {
   if (r_drawviewmodel.value === 0) {
     return;
   }
@@ -695,7 +701,7 @@ export function R_DrawViewModel(): void {
   }
 
   // Draw normally — stays in main scene with all lights
-  R_DrawAliasModel(e);
+  rDrawAliasModel(e);
 
   const mesh = e._aliasMesh;
   if (mesh == null) {
@@ -708,8 +714,8 @@ export function R_DrawViewModel(): void {
   // Convert: controller meters * XR_SCALE = Quake units.
   if (isXRActive()) {
     // Ensure weapon mesh is in the scene
-    if (mesh.parent !== r_state.scene && r_state.scene != null) {
-      r_state.scene.add(mesh);
+    if (mesh.parent !== rState.scene && rState.scene != null) {
+      rState.scene.add(mesh);
       _entityMeshesInScene.add(mesh);
     }
 
@@ -731,8 +737,8 @@ export function R_DrawViewModel(): void {
     }
   } else {
     // Non-XR: ensure mesh is in scene (handles returning from XR too)
-    if (mesh.parent !== r_state.scene && r_state.scene != null) {
-      r_state.scene.add(mesh);
+    if (mesh.parent !== rState.scene && rState.scene != null) {
+      rState.scene.add(mesh);
       mesh.scale.setScalar(1);
       _entityMeshesInScene.add(mesh);
     }
@@ -741,7 +747,7 @@ export function R_DrawViewModel(): void {
     // the weapon renders on top of the world on both WebGPU and WebGL2 without
     // touching raw gl.depthRange().
     const baseMaterial = mesh.material;
-    if (R_EntAlpha_IsClone(baseMaterial)) {
+    if (rEntAlphaIsClone(baseMaterial)) {
       // SU_WEAPONALPHA: gl_entalpha.ts's clone is already transparent
     } else if (baseMaterial === e._aliasLerpMaterial) {
       // Per-entity TSL AliasMaterial: mark transparent directly
@@ -755,7 +761,7 @@ export function R_DrawViewModel(): void {
 
       let clone = clones.get(baseMaterial);
       if (clone === undefined) {
-        clone = GL_RegisterCullMaterial(baseMaterial.clone());
+        clone = glRegisterCullMaterial(baseMaterial.clone());
         clone.transparent = true;
         clones.set(baseMaterial, clone);
       }
@@ -769,7 +775,7 @@ export function R_DrawViewModel(): void {
   }
 }
 
-// R_DrawAliasModel (stub -- full implementation requires gl_mesh.ts)
+// rDrawAliasModel (stub -- full implementation requires gl_mesh.ts)
 
 // Track entity meshes currently in the scene for efficient add/remove
 const _entityMeshesInScene = new Set<THREE.Mesh>();
@@ -863,48 +869,48 @@ function _clearEntityMeshCache(
 const _dlightDist = [0, 0, 0];
 const _shadevector = new Float32Array(3);
 
-// Cached buffers for R_SetupGL (Golden Rule #4)
-const _xr_lastvieworg = new Float32Array(3); // vieworg of the last XR frame
+// Cached buffers for rSetupGL (Golden Rule #4)
+const _xrLastViewOrg = new Float32Array(3); // vieworg of the last XR frame
 const XR_ORIGIN_JUMP = 128; // units moved in one frame that count as a teleport
-const _setupgl_angles = new Float32Array(3); // XR: viewangles without pitch
-const _setupgl_forward = new Float32Array(3);
-const _setupgl_right = new Float32Array(3);
-const _setupgl_up = new Float32Array(3);
-const _setupgl_matrix = new THREE.Matrix4();
-const _setupgl_drawingBufferSize = new THREE.Vector2();
-const _setupgl_viewport = new Float64Array(4);
-const _post_viewsize = new Int32Array(2);
+const _setupGLAngles = new Float32Array(3); // XR: viewangles without pitch
+const _setupGLForward = new Float32Array(3);
+const _setupGLRight = new Float32Array(3);
+const _setupGLUp = new Float32Array(3);
+const _setupGLMatrix = new THREE.Matrix4();
+const _setupGLDrawingBufferSize = new THREE.Vector2();
+const _setupGLViewport = new Float64Array(4);
+const _postViewSize = new Int32Array(2);
 
 /**
- * Web-only: the size in drawing-buffer pixels of the viewport R_SetupGL will
- * set, into _post_viewsize, for gl_postprocess.ts's view target. Three.js
+ * Web-only: the size in drawing-buffer pixels of the viewport rSetupGL will
+ * set, into _postViewSize, for gl_postprocess.ts's view target. Three.js
  * floors the viewport's width and height times the pixel ratio.
  */
-function R_ViewBufferSize(): void {
-  // renderer is not null: R_RenderView checks it before calling this
-  vid_state.renderer!.getDrawingBufferSize(_setupgl_drawingBufferSize);
+function rViewBufferSize(): void {
+  // renderer is not null: rRenderView checks it before calling this
+  vid_state.renderer!.getDrawingBufferSize(_setupGLDrawingBufferSize);
   const pixelRatio = vid_state.renderer!.getPixelRatio();
-  R_VrectToViewport(
-    _setupgl_viewport,
+  rVrectToViewport(
+    _setupGLViewport,
     r_refdef.vrect,
     r_refdef.vrectScale,
     vid_state.vid_renderscale,
-    _setupgl_drawingBufferSize.x,
-    _setupgl_drawingBufferSize.y,
+    _setupGLDrawingBufferSize.x,
+    _setupGLDrawingBufferSize.y,
     pixelRatio,
   );
-  _post_viewsize[0] = Math.floor(_setupgl_viewport[2] * pixelRatio);
-  _post_viewsize[1] = Math.floor(_setupgl_viewport[3] * pixelRatio);
+  _postViewSize[0] = Math.floor(_setupGLViewport[2] * pixelRatio);
+  _postViewSize[1] = Math.floor(_setupGLViewport[3] * pixelRatio);
 }
 
 /**
- * Port-only helper for R_SetupGL's glViewport. Writes the Three.js viewport
+ * Port-only helper for rSetupGL's glViewport. Writes the Three.js viewport
  * (x, y, width, height in CSS pixels, top-left origin) for a view rectangle
  * in virtual 2D coordinates. vrectScale maps those to 2D overlay pixels;
  * renderScale (vid_renderscale, from ?scale=) is the WebGL buffer's size
  * relative to the overlay, so the result is the same at every render scale.
  */
-export function R_VrectToViewport(
+export function rVrectToViewport(
   out: Float64Array,
   vrect: vrect_t,
   vrectScale: number,
@@ -942,32 +948,32 @@ export function R_VrectToViewport(
  * candles on some mod start maps), which id's C draws pitch black. The
  * model's maxs are its vertices' bounds, as Ironwail (Mod_LoadAliasModel).
  */
-export function R_AliasLightPoint(e: Entity): number {
-  // r_world is not null: R_SetupAliasLighting checks it before calling this
+export function rAliasLightPoint(e: Entity): number {
+  // r_world is not null: rSetupAliasLighting checks it before calling this
   const cl = r_bound.r_world!;
   const shadow = r_shadows.value !== 0;
-  const light = R_LightPoint(e.origin, cl, 0, shadow);
+  const light = rLightPoint(e.origin, cl, 0, shadow);
   if (light !== 0) return light;
   // model is not null: only entities with a model are drawn
-  return R_LightPoint(e.origin, cl, e.model!.maxs[2] * 0.5, shadow);
+  return rLightPoint(e.origin, cl, e.model!.maxs[2] * 0.5, shadow);
 }
 
 // QuakeSpasm r_alias.c lightcolor ("replaces float shadelight for lit
-// support"): the shade R_SetupAliasLighting leaves for gl_mesh.ts, r, g and b
+// support"): the shade rSetupAliasLighting leaves for gl_mesh.ts, r, g and b
 // on shadelight's final scale. A double, as id's float shadelight is here.
 export const shadecolor = new Float64Array(3);
 
 // Lift every channel of shadecolor by what lifts the scalar from shadelight
 // to `floor`: QuakeSpasm's `add / 3` on each channel, measured against id's
 // scalar so a mono shade lands on `floor` exactly.
-function R_ShadeColorFloor(shadelight: number, floor: number): void {
+function rShadeColorFloor(shadelight: number, floor: number): void {
   shadecolor[0] = floor + (shadecolor[0] - shadelight);
   shadecolor[1] = floor + (shadecolor[1] - shadelight);
   shadecolor[2] = floor + (shadecolor[2] - shadelight);
 }
 
 // QuakeSpasm's minimum light: lifts the channels alike until they sum to floor
-function R_ShadeSumFloor(floor: number): void {
+function rShadeSumFloor(floor: number): void {
   const add = floor - (shadecolor[0] + shadecolor[1] + shadecolor[2]);
   if (add > 0) {
     shadecolor[0] += add / 3;
@@ -996,8 +1002,9 @@ function R_ShadeSumFloor(floor: number): void {
  * the flame hack is skipped, and gl_mesh.ts doubles the shade after clamping
  * it to 1 (QuakeSpasm and Ironwail r_alias.c R_SetupAliasLighting and the
  * alias shader).
+ * @see QuakeSpasm Quake/r_alias.c R_SetupAliasLighting
  */
-export function R_SetupAliasLighting(
+export function rSetupAliasLighting(
   e: Entity,
 ): readonly number[] | null {
   const cl = r_bound.r_frame;
@@ -1006,7 +1013,7 @@ export function R_SetupAliasLighting(
   const clEntities = r_bound.r_world.entities;
 
   let ambientlight, shadelight;
-  ambientlight = shadelight = R_AliasLightPoint(e);
+  ambientlight = shadelight = rAliasLightPoint(e);
   shadecolor[0] = lightcolor[0];
   shadecolor[1] = lightcolor[1];
   shadecolor[2] = lightcolor[2];
@@ -1019,7 +1026,7 @@ export function R_SetupAliasLighting(
 
   // always give the gun some light (id's order: before the dlights)
   if (overbright === false && gun && ambientlight < 24) {
-    R_ShadeColorFloor(shadelight, 24);
+    rShadeColorFloor(shadelight, 24);
     ambientlight = shadelight = 24;
   }
 
@@ -1047,8 +1054,8 @@ export function R_SetupAliasLighting(
   if (overbright) {
     // QuakeSpasm R_SetupAliasLighting: the gun's and players' minimums come
     // after the dlights, each on the sum of the channels
-    if (gun) R_ShadeSumFloor(72);
-    if (player) R_ShadeSumFloor(24);
+    if (gun) rShadeSumFloor(72);
+    if (player) rShadeSumFloor(24);
     // QuakeSpasm/Ironwail r_alias.c: clamp lighting so it doesn't overbright
     // as much (96). It takes the place of id's two clamps; gl_mesh.ts then
     // doubles the shade.
@@ -1076,7 +1083,7 @@ export function R_SetupAliasLighting(
 
   // ZOID: never allow players to go totally black
   if (overbright === false && player && ambientlight < 8) {
-    R_ShadeColorFloor(shadelight, 8);
+    rShadeColorFloor(shadelight, 8);
     ambientlight = shadelight = 8;
   }
 
@@ -1099,12 +1106,12 @@ export function R_SetupAliasLighting(
 
   // select shadedots row based on yaw angle
   const yaw = e.angles ? e.angles[1] : 0;
-  return r_avertexnormal_dots[
+  return rAvertexNormalDots[
     ((yaw * (SHADEDOT_QUANT / 360.0)) | 0) & (SHADEDOT_QUANT - 1)
   ];
 }
 
-function R_DrawAliasModel(e: RenderEntity): void {
+function rDrawAliasModel(e: RenderEntity): void {
   if (!e || !e.model) return;
   // the .mdl, or its MD5 replacement (r_enhancedmodels); C casts
   // Mod_Extradata to aliashdr_t *
@@ -1114,7 +1121,7 @@ function R_DrawAliasModel(e: RenderEntity): void {
   if (!paliashdr || (!paliashdr.posedata && !paliashdr.md5)) return;
 
   // get lighting information
-  const shadedots = R_SetupAliasLighting(e);
+  const shadedots = rSetupAliasLighting(e);
 
   // Compute shadevector from entity yaw (for shadows, computed before mesh call)
   // Ported from WinQuake/gl_rmain.c:519-523
@@ -1140,13 +1147,13 @@ function R_DrawAliasModel(e: RenderEntity): void {
     _shadevector,
   );
   if (mesh != null) {
-    R_EntAlpha_ApplyMesh(e, mesh); //johnfitz -- entity alpha (gl_entalpha.ts)
+    rEntAlphaApplyMesh(e, mesh); //johnfitz -- entity alpha (gl_entalpha.ts)
     mesh._quakeOwner = e;
     _entityMeshCacheOwners.add(e);
   }
-  if (mesh && r_state.scene) {
+  if (mesh && rState.scene) {
     if (!_entityMeshesInScene.has(mesh)) {
-      r_state.scene.add(mesh);
+      rState.scene.add(mesh);
       _entityMeshesInScene.add(mesh);
     }
 
@@ -1157,12 +1164,12 @@ function R_DrawAliasModel(e: RenderEntity): void {
   if (
     r_shadows.value !== 0 &&
     (r_bound.r_frame === null || e !== r_bound.r_frame.viewent) &&
-    mesh != null && r_state.scene != null
+    mesh != null && rState.scene != null
   ) {
-    const shadowMesh = GL_DrawAliasShadow(
+    const shadowMesh = glDrawAliasShadow(
       e,
       paliashdr,
-      alias_lerpdata,
+      aliasLerpData,
       lightspot,
       _shadevector,
     );
@@ -1171,7 +1178,7 @@ function R_DrawAliasModel(e: RenderEntity): void {
       _entityMeshCacheOwners.add(e);
 
       if (!_entityMeshesInScene.has(shadowMesh)) {
-        r_state.scene.add(shadowMesh);
+        rState.scene.add(shadowMesh);
         _entityMeshesInScene.add(shadowMesh);
       }
 
@@ -1179,21 +1186,24 @@ function R_DrawAliasModel(e: RenderEntity): void {
     }
   }
 
-  r_state.c_alias_polys++;
+  rState.cAliasPolys++;
 }
 
-// R_DrawBrushModel (stub -- full implementation in gl_brush.ts)
+// rDrawBrushModel (stub -- full implementation in gl_brush.ts)
 
-function R_DrawBrushModel(e: RenderEntity): void {
+function rDrawBrushModel(e: RenderEntity): void {
   R_DrawBrushModel_rsurf(e);
-  R_EntAlpha_Apply(e); //johnfitz -- entity alpha (gl_entalpha.ts)
+  rEntAlphaApply(e); //johnfitz -- entity alpha (gl_entalpha.ts)
 }
 
-// R_DrawSpriteModel
+// rDrawSpriteModel
 // Ported from: WinQuake/gl_rmain.c
 
-/** Ported from: WinQuake/gl_rmain.c:144-188 */
-function R_GetSpriteFrame(e: RenderEntity): mspriteframe_t {
+/**
+ * Ported from: WinQuake/gl_rmain.c:144-188
+ * @see WinQuake/gl_rmain.c R_GetSpriteFrame
+ */
+function rGetSpriteFrame(e: RenderEntity): mspriteframe_t {
   // model is not null: R_DrawSpriteModel checks it; C reads cache.data as
   // msprite_t *
   const psprite = e.model!.cache.data as msprite_t;
@@ -1240,10 +1250,10 @@ const _spriteDecalMaterialCache = new Map<
   QuakeTexture,
   MeshBasicNodeMaterial
 >();
-// Scratch axes for R_SpriteAxes
-const _sprite_v_forward = new Float32Array(3);
-const _sprite_v_right = new Float32Array(3);
-const _sprite_v_up = new Float32Array(3);
+// Scratch axes for rSpriteAxes
+const _spriteVForward = new Float32Array(3);
+const _spriteVRight = new Float32Array(3);
+const _spriteVUp = new Float32Array(3);
 
 /**
  * Sets up and right for a sprite of the given type and returns true, or
@@ -1257,7 +1267,7 @@ const _sprite_v_up = new Float32Array(3);
  * or down. Deliberate deviation: an unknown type is skipped, as in QuakeSpasm,
  * rather than a Sys_Error.
  */
-export function R_SpriteAxes(
+export function rSpriteAxes(
   type: number,
   e: Entity,
   up: Float32Array,
@@ -1267,7 +1277,7 @@ export function R_SpriteAxes(
     case SPR_FACING_UPRIGHT: {
       // vup straight up in worldspace, vright perpendicular to the
       // line from the viewer to the sprite
-      const tvec = _sprite_v_forward;
+      const tvec = _spriteVForward;
       vectorSubtract(e.origin, r_origin, tvec);
       vectorNormalize(tvec);
       const dot = tvec[2];
@@ -1307,7 +1317,7 @@ export function R_SpriteAxes(
 
     case SPR_ORIENTED:
       // the sprite's world orientation (bullet marks on walls)
-      angleVectors(e.angles, _sprite_v_forward, right, up);
+      angleVectors(e.angles, _spriteVForward, right, up);
       return true;
 
     case SPR_VP_PARALLEL_ORIENTED: {
@@ -1328,21 +1338,22 @@ export function R_SpriteAxes(
   }
 }
 
-export function R_SpriteMaterial(
+export function rSpriteMaterial(
   texture: QuakeTexture,
   decal: boolean,
 ): MeshBasicNodeMaterial {
   const cache = decal ? _spriteDecalMaterialCache : _spriteMaterialCache;
   let material = cache.get(texture);
   if (material === undefined) {
-    material = GL_CreateSpriteMaterial(texture, decal === true);
+    material = glCreateSpriteMaterial(texture, decal === true);
     cache.set(texture, material);
   }
 
   return material;
 }
 
-function R_DrawSpriteModel(e: RenderEntity): void {
+/** @see WinQuake/gl_rmain.c R_DrawSpriteModel */
+function rDrawSpriteModel(e: RenderEntity): void {
   if (e == null || e.model == null) return;
   // C reads cache.data as msprite_t *
   const psprite = e.model.cache ? e.model.cache.data as msprite_t | null : null;
@@ -1350,18 +1361,18 @@ function R_DrawSpriteModel(e: RenderEntity): void {
     psprite == null || psprite.frames == null || psprite.frames.length === 0
   ) return;
 
-  const frame = R_GetSpriteFrame(e);
+  const frame = rGetSpriteFrame(e);
   if (frame == null) return;
 
   // gl_texturenum is 0 until Mod_LoadSpriteFrame loads it; the cast drops the 0
   const texture = frame.gl_texturenum as QuakeTexture | null;
   if (texture == null) return;
 
-  if (R_SpriteAxes(psprite.type, e, _sprite_v_up, _sprite_v_right) === false) {
+  if (rSpriteAxes(psprite.type, e, _spriteVUp, _spriteVRight) === false) {
     return;
   }
 
-  const material = R_SpriteMaterial(texture, psprite.type === SPR_ORIENTED);
+  const material = rSpriteMaterial(texture, psprite.type === SPR_ORIENTED);
 
   // Get or create cached geometry for this entity
   let mesh = e._spriteMesh;
@@ -1399,10 +1410,10 @@ function R_DrawSpriteModel(e: RenderEntity): void {
   const oy = e.origin[1];
   const oz = e.origin[2];
 
-  const ux = _sprite_v_up[0], uy = _sprite_v_up[1], uz = _sprite_v_up[2];
-  const rx = _sprite_v_right[0],
-    ry = _sprite_v_right[1],
-    rz = _sprite_v_right[2];
+  const ux = _spriteVUp[0], uy = _spriteVUp[1], uz = _spriteVUp[2];
+  const rx = _spriteVRight[0],
+    ry = _spriteVRight[1],
+    rz = _spriteVRight[2];
   // QuakeSpasm r_sprite.c: the frame's edges times ENTSCALE_DECODE(e->scale)
   const scale = ENTSCALE_DECODE(e.scale);
   const l = frame.left * scale, r = frame.right * scale;
@@ -1426,9 +1437,9 @@ function R_DrawSpriteModel(e: RenderEntity): void {
 
   posAttr.needsUpdate = true;
 
-  if (r_state.scene) {
+  if (rState.scene) {
     if (!_entityMeshesInScene.has(mesh)) {
-      r_state.scene.add(mesh);
+      rState.scene.add(mesh);
       _entityMeshesInScene.add(mesh);
     }
 
@@ -1436,14 +1447,14 @@ function R_DrawSpriteModel(e: RenderEntity): void {
   }
 }
 
-// R_PolyBlend
+// rPolyBlend
 //
 // Draws a full-screen color blend for damage flashes, powerups, etc.
 // In Three.js, we use a screen-space overlay.
 //
 // In WebXR a 2D overlay can't cover both eyes, so the blend goes to
 // XR_PolyBlend, which draws it head-locked with GLQuake's quad (see there)
-// when R_RenderView calls XR_RenderHUD.
+// when rRenderView calls XR_RenderHUD.
 
 let polyBlendMesh:
   | THREE.Mesh<THREE.PlaneGeometry, MeshBasicNodeMaterial>
@@ -1451,14 +1462,15 @@ let polyBlendMesh:
 let polyBlendScene: THREE.Scene | null = null;
 let polyBlendCamera: THREE.OrthographicCamera | null = null;
 
-export function R_PolyBlend(): void {
+/** @see WinQuake/gl_rmain.c R_PolyBlend */
+export function rPolyBlend(): void {
   if (gl_polyblend.value === 0) {
     return;
   }
 
   // r_softemu: gl_gamma.ts blends the palette instead (Ironwail
   // R_WarpScaleView's "&& !softemu")
-  if (R_PostprocessOwnsBlend()) {
+  if (rPostprocessOwnsBlend()) {
     return;
   }
 
@@ -1485,9 +1497,9 @@ export function R_PolyBlend(): void {
     polyBlendCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
     const geometry = new THREE.PlaneGeometry(2, 2);
-    // toneMapped: false draws R_PolyBlend's glColor4fv( vBlend ) as is, as
+    // toneMapped: false draws rPolyBlend's glColor4fv( vBlend ) as is, as
     // GLQuake does. (The gamma cvar is gl_gamma.ts's pass, which runs after.)
-    const material = GL_CreatePolyBlendMaterial();
+    const material = glCreatePolyBlendMaterial();
     polyBlendMesh = new THREE.Mesh(geometry, material);
     polyBlendScene.add(polyBlendMesh);
   }
@@ -1505,7 +1517,7 @@ export function R_PolyBlend(): void {
   vid_state.renderer.render(polyBlendScene, polyBlendCamera);
 }
 
-// R_SetupFog
+// rSetupFog
 //
 // Ironwail Fog_SetupFrame, step 3: applies the frame's resolved fog
 // (gl_fog.ts Fog_FillFrame fills it client-side).
@@ -1527,11 +1539,11 @@ export function R_PolyBlend(): void {
 // r_skyfog.
 let _threeFog: THREE.FogExp2 | null = null;
 
-export function R_SetupFog(scene: FogScene | null, fog: RenderFog): void {
+export function rSetupFog(scene: FogScene | null, fog: RenderFog): void {
   const density = fog.density;
   const c = fog.color;
 
-  GL_SetSkyFog(
+  glSetSkyFog(
     c[0],
     c[1],
     c[2],
@@ -1552,56 +1564,57 @@ export function R_SetupFog(scene: FogScene | null, fog: RenderFog): void {
   }
   _threeFog.color.setRGB(c[0], c[1], c[2], THREE.SRGBColorSpace);
   _threeFog.density = density > 0 ? density / 64 / scene.scale.x : 0;
-  GL_SetSceneFog(c[0], c[1], c[2], _threeFog.density);
+  glSetSceneFog(c[0], c[1], c[2], _threeFog.density);
   if (scene.fog !== _threeFog) {
     scene.fog = _threeFog;
-    scene.fogNode = GL_GetSceneFogNode();
+    scene.fogNode = glGetSceneFogNode();
   }
 }
 
-// R_RenderScene
+// rRenderScene
 //
 // r_refdef must be set before the first call. A skyroom's view draws no
 // dynamic light coronas and no particles: both move or change once a frame.
 
-function R_RenderScene(inSkyRoom = false): void {
+/** @see WinQuake/gl_rmain.c R_RenderScene */
+function rRenderScene(inSkyRoom = false): void {
   // Begin new frame: clear the "this frame" set
   _entityMeshesThisFrame.clear();
 
-  // Dynamic lights are managed by R_RenderDlights - it updates intensity
+  // Dynamic lights are managed by rRenderDlights - it updates intensity
   // each frame and removes expired lights from scene
 
-  R_SetupFrame();
+  rSetupFrame();
 
-  R_SetFrustum();
+  rSetFrustum();
 
-  R_SetupGL();
+  rSetupGL();
 
-  R_SetupXRFrustum(); // WebXR: cull with the headset's eyes, not frustum[]
+  rSetupXRFrustum(); // WebXR: cull with the headset's eyes, not frustum[]
 
   if (r_bound.r_frame !== null) {
-    R_SetupFog(r_state.scene, r_bound.r_frame.fog); // johnfitz (Ironwail R_SetupView)
+    rSetupFog(rState.scene, r_bound.r_frame.fog); // johnfitz (Ironwail R_SetupView)
   }
 
-  R_MarkLeaves(); // done here so we know if we're in water
+  rMarkLeaves(); // done here so we know if we're in water
 
-  R_DrawWorld(); // adds static entities to the list
+  rDrawWorld(); // adds static entities to the list
 
-  R_DrawEntitiesOnList();
+  rDrawEntitiesOnList();
 
   // Remove entity meshes that were in the scene last frame but not this frame
   for (const mesh of _entityMeshesInScene) {
     if (!_entityMeshesThisFrame.has(mesh)) {
-      if (r_state.scene) r_state.scene.remove(mesh);
+      if (rState.scene) rState.scene.remove(mesh);
       _entityMeshesInScene.delete(mesh);
     }
   }
 
   if (inSkyRoom) return;
 
-  R_RenderDlights();
+  rRenderDlights();
 
-  R_DrawParticles();
+  rDrawParticles();
 }
 
 // The last view saw sky from outside a solid leaf, so this one draws the
@@ -1618,7 +1631,7 @@ const _skyroomSavedOrigin = new Float32Array(3);
  *
  * @see Quakespasm-Spiked Quake/gl_rmain.c R_RenderView
  */
-function R_RenderSkyRoom(): THREE.Scene | null {
+function rRenderSkyRoom(): THREE.Scene | null {
   const renderer = vid_state.renderer;
   const cl = r_bound.r_frame;
   const worldmodel = r_bound.r_world?.worldmodel ?? null;
@@ -1632,52 +1645,53 @@ function R_RenderSkyRoom(): THREE.Scene | null {
   vectorCopy(r_refdef.vieworg, _skyroomSavedVieworg);
   vectorCopy(r_refdef.viewangles, _skyroomSavedViewangles);
   vectorCopy(r_origin, _skyroomSavedOrigin);
-  const viewleaf = r_state.r_viewleaf;
+  const viewleaf = rState.rViewLeaf;
   const numvisedicts = cl.numvisedicts;
 
-  Sky_SkyRoomView(r_refdef.vieworg, r_refdef.viewangles, cl.time);
+  skySkyRoomView(r_refdef.vieworg, r_refdef.viewangles, cl.time);
   vectorCopy(r_refdef.vieworg, r_origin);
-  r_state.r_viewleaf = Mod_PointInLeaf(r_origin, worldmodel);
-  r_state.r_oldviewleaf = null; // mark its leaves
+  rState.rViewLeaf = Mod_PointInLeaf(r_origin, worldmodel);
+  rState.rOldViewLeaf = null; // mark its leaves
 
-  R_RenderScene(true);
-  R_DrawWaterSurfaces();
-  // R_RenderScene made both
-  r_state.scene!.background = null;
-  renderer.render(r_state.scene!, r_state.camera!);
+  rRenderScene(true);
+  rDrawWaterSurfaces();
+  // rRenderScene made both
+  rState.scene!.background = null;
+  renderer.render(rState.scene!, rState.camera!);
   renderer.clear(false, true, false); // depth only: the view goes over it
 
   vectorCopy(_skyroomSavedVieworg, r_refdef.vieworg);
   vectorCopy(_skyroomSavedViewangles, r_refdef.viewangles);
   vectorCopy(_skyroomSavedOrigin, r_origin);
-  r_state.r_viewleaf = viewleaf;
-  r_state.r_oldviewleaf = null; // and the view's again
-  r_state.mirror = false;
+  rState.rViewLeaf = viewleaf;
+  rState.rOldViewLeaf = null; // and the view's again
+  rState.mirror = false;
   // the room's water and sky meshes stay out of the view
   _waterMeshesThisFrame.clear();
   R_CleanupWaterMeshes_rsurf();
   // static entities are added by each world walk
   cl.numvisedicts = numvisedicts;
   // each view is a frame to the dynamic lights' marks
-  R_PushDlights(cl, r_bound.r_world);
+  rPushDlights(cl, r_bound.r_world);
 
-  return R_SetSkyMask(true);
+  return rSetSkyMask(true);
 }
 
-// R_RenderView
+// rRenderView
 //
 // r_refdef must be set before the first call
 
-export function R_RenderView(): void {
+/** @see WinQuake/gl_rmain.c R_RenderView */
+export function rRenderView(): void {
   let time1, time2;
 
   if (r_norefresh.value) {
     return;
   }
 
-  // r_worldentity is not null: R_Init creates it before any view
+  // rWorldEntity is not null: rInit creates it before any view
   if (
-    !r_state.r_worldentity!.model ||
+    !rState.rWorldEntity!.model ||
     (r_bound.r_world !== null && !r_bound.r_world.worldmodel)
   ) {
     return; // worldmodel not loaded yet
@@ -1685,11 +1699,11 @@ export function R_RenderView(): void {
 
   if (r_speeds.value) {
     time1 = Sys_FloatTime();
-    r_state.c_brush_polys = 0;
-    r_state.c_alias_polys = 0;
+    rState.cBrushPolys = 0;
+    rState.cAliasPolys = 0;
   }
 
-  r_state.mirror = false;
+  rState.mirror = false;
 
   // glFinish blocks until the GPU is done when on a WebGL backend.
   if (gl_finish.value && vid_state.renderer !== null) {
@@ -1702,66 +1716,66 @@ export function R_RenderView(): void {
   }
 
   // Web-only: with a full-screen pass to run, draw the view off-screen
-  // (gl_postprocess.ts); R_GammaCorrect draws it to the canvas
-  if (vid_state.renderer !== null && R_PostprocessWanted()) {
-    R_ViewBufferSize();
-    R_PostprocessBeginView(
+  // (gl_postprocess.ts); rGammaCorrect draws it to the canvas
+  if (vid_state.renderer !== null && rPostprocessWanted()) {
+    rViewBufferSize();
+    rPostprocessBeginView(
       vid_state.renderer,
       true,
-      _post_viewsize[0],
-      _post_viewsize[1],
+      _postViewSize[0],
+      _postViewSize[1],
     );
   } else {
-    R_PostprocessBeginView(vid_state.renderer, false, 0, 0);
+    rPostprocessBeginView(vid_state.renderer, false, 0, 0);
   }
 
-  R_Clear();
+  rClear();
 
-  const skyMask = R_RenderSkyRoom();
+  const skyMask = rRenderSkyRoom();
 
   // render normal view
-  R_TakeSkySeen();
-  R_RenderScene();
-  R_SetSkyMask(false);
-  _skyroomVisible = R_TakeSkySeen() &&
-    r_state.r_viewleaf?.contents !== CONTENTS_SOLID;
-  R_DrawViewModel();
-  R_DrawWaterSurfaces();
+  rTakeSkySeen();
+  rRenderScene();
+  rSetSkyMask(false);
+  _skyroomVisible = rTakeSkySeen() &&
+    rState.rViewLeaf?.contents !== CONTENTS_SOLID;
+  rDrawViewModel();
+  rDrawWaterSurfaces();
 
   // render mirror view
-  R_Mirror();
+  rMirror();
 
   // Present the frame via Three.js
-  if (vid_state.renderer && r_state.scene && r_state.camera) {
-    // GL_BeginRendering and R_Clear have already cleared the canvas, so
+  if (vid_state.renderer && rState.scene && rState.camera) {
+    // GL_BeginRendering and rClear have already cleared the canvas, so
     // the scene has no background, which would make render() clear it a
     // third time. In XR those clears don't reach the headset's eye
     // buffers, so the background does that.
-    r_state.scene.background = isXRActive() ? _xrBackground : null;
+    rState.scene.background = isXRActive() ? _xrBackground : null;
     if (skyMask !== null) {
-      vid_state.renderer.render(skyMask, r_state.camera);
+      vid_state.renderer.render(skyMask, rState.camera);
     }
-    vid_state.renderer.render(r_state.scene, r_state.camera);
+    vid_state.renderer.render(rState.scene, rState.camera);
 
     // johnfitz debug views (Ironwail R_RenderScene); not drawn in WebXR
     if (isXRActive() === false) {
-      R_ShowTris(r_state.scene, r_state.camera);
-      R_ShowBoundingBoxes(r_state.camera);
+      rShowTris(rState.scene, rState.camera);
+      rShowBoundingBoxes(rState.camera);
     }
   }
 
-  R_MirrorCleanup();
-  r_state.mirror = false;
+  rMirrorCleanup();
+  rState.mirror = false;
 
   // Draw screen blend overlay AFTER main scene (damage flash, powerups, underwater tint).
   // In XR this only hands vBlend to XR_RenderHUD, which draws it.
-  R_PolyBlend();
+  rPolyBlend();
 
-  R_PostprocessEndView(vid_state.renderer);
+  rPostprocessEndView(vid_state.renderer);
 
-  if (isXRActive() && r_state.camera) {
+  if (isXRActive() && rState.camera) {
     // The blend, then the 2D overlay quad, on top of the world and particles
-    XR_RenderHUD(r_state.camera);
+    XR_RenderHUD(rState.camera);
   }
 
   // Clean up water meshes AFTER rendering (they need to exist during render)
@@ -1770,38 +1784,39 @@ export function R_RenderView(): void {
   if (r_speeds.value) {
     time2 = Sys_FloatTime();
     conPrintf(
-      (((time2 - time1!) * 1000) | 0) + " ms  " + r_state.c_brush_polys +
+      (((time2 - time1!) * 1000) | 0) + " ms  " + rState.cBrushPolys +
         " wpoly " +
-        r_state.c_alias_polys + " epoly",
+        rState.cAliasPolys + " epoly",
     );
   }
 }
 
-// R_Mirror
+// rMirror
 //
 // The mirror texture is window02_1. It is used in start and e1m5
 // (shareware) and e4m3 (registered). GLQuake reflects it only when r_mirroralpha is not 1
 // (gl_rsurf.c DrawTextureChains), and r_mirroralpha defaults to 1, so with
-// the default nothing here runs: DrawTextureChains never calls R_MirrorChain,
+// the default nothing here runs: drawTextureChains never calls rMirrorChain,
 // `mirror` stays false and this returns at the first test.
 //
 // Otherwise the scene is rendered again from the reflected viewpoint into a
 // render target and the mirror surface is redrawn mixing that image with its
 // texture at r_mirroralpha (see gl_rmirror.ts). Not done under WebXR.
 
-function R_Mirror() {
-  if (r_state.mirror === false) {
+/** @see WinQuake/gl_rmain.c R_Mirror */
+function rMirror() {
+  if (rState.mirror === false) {
     return;
   }
 
   if (
-    vid_state.renderer == null || r_state.scene == null ||
-    r_state.camera == null
+    vid_state.renderer == null || rState.scene == null ||
+    rState.camera == null
   ) {
     return;
   }
 
-  if (R_MirrorGate(r_mirroralpha.value, isXRActive()) === false) {
+  if (rMirrorGate(r_mirroralpha.value, isXRActive()) === false) {
     return;
   }
 
@@ -1827,30 +1842,30 @@ function R_Mirror() {
     (ent._aliasMesh == null ||
       _entityMeshesThisFrame.has(ent._aliasMesh) === false)
   ) {
-    R_DrawAliasModel(ent);
+    rDrawAliasModel(ent);
     playerMesh = ent._aliasMesh;
     shadowMesh = ent._aliasShadowMesh;
   }
 
-  R_MirrorPass(
+  rMirrorPass(
     vid_state.renderer,
-    r_state.scene,
-    r_state.camera,
-    r_state.mirror_plane,
-    R_GetMirrorItems(),
+    rState.scene,
+    rState.camera,
+    rState.mirrorPlane,
+    rGetMirrorItems(),
     alpha,
     _mirrorHide,
   );
 
   _mirrorHide[0] = null;
-  _R_MirrorRemovePlayerMesh(playerMesh);
-  _R_MirrorRemovePlayerMesh(shadowMesh);
+  _rMirrorRemovePlayerMesh(playerMesh);
+  _rMirrorRemovePlayerMesh(shadowMesh);
 }
 
 const _mirrorHide: (THREE.Object3D | null | undefined)[] = [null];
 
-// Take a mesh R_Mirror drew for the reflection out of the main view.
-function _R_MirrorRemovePlayerMesh(mesh: THREE.Mesh | null | undefined): void {
+// Take a mesh rMirror drew for the reflection out of the main view.
+function _rMirrorRemovePlayerMesh(mesh: THREE.Mesh | null | undefined): void {
   if (mesh == null || _entityMeshesThisFrame.has(mesh) === false) {
     return;
   }
@@ -1860,15 +1875,16 @@ function _R_MirrorRemovePlayerMesh(mesh: THREE.Mesh | null | undefined): void {
   _entityMeshesThisFrame.delete(mesh);
 }
 
-// R_Init
+// rInit
 //
 // Called at startup to initialize the renderer
 
-export function R_Init(): void {
+/** @see WinQuake/gl_rmisc.c R_Init */
+export function rInit(): void {
   conPrintf("R_Init\n");
 
-  // Initialize r_worldentity here (deferred from module scope to avoid circular dep crash)
-  r_state.r_worldentity = new Entity();
+  // Initialize rWorldEntity here (deferred from module scope to avoid circular dep crash)
+  rState.rWorldEntity = new Entity();
 
   // johnfitz -- lerping; QS registers r_lerpmodels and r_lerpmove here too,
   // but clInit registers them: the client's relink reads them, and a host
@@ -1891,54 +1907,55 @@ export function R_Init(): void {
   cvarRegisterVariable(r_showbboxes);
   cvarRegisterVariable(r_softemu); // Ironwail registers these in TexMgr_Init
   cvarRegisterVariable(r_softemu_metric);
-  VID_DynResInit(); // web-only: vid_dynres; Ironwail's r_scale
+  vidDynResInit(); // web-only: vid_dynres; Ironwail's r_scale
   partCapInit(); // web-only: r_part_adaptive
 
   // create the Three.js scene
-  r_state.scene = new THREE.Scene();
+  rState.scene = new THREE.Scene();
 
   // initialize light style values to default
   for (let i = 0; i < 256; i++) {
-    d_lightstylevalue[i] = 264; // 'm' is normal light (char 109, 109-'a' = 12, 12*22 = 264)
+    dLightStyleValue[i] = 264; // 'm' is normal light (char 109, 109-'a' = 12, 12*22 = 264)
   }
 
-  R_InitParticles();
-  R_SetParticleScene(r_state.scene);
+  rInitParticles();
+  rSetParticleScene(rState.scene);
 
   conPrintf("R_Init: Three.js renderer ready\n");
 }
 
-// R_NewMap
+// rNewMap
 //
 // Called when a new map is loaded
 
-export function R_NewMap(): void {
+/** @see WinQuake/gl_rmisc.c R_NewMap */
+export function rNewMap(): void {
   XR_ResetHeadOrigin(); // web-only: the old map's head position is meaningless
 
   // clear old data
-  r_state.r_viewleaf = null;
-  r_state.r_oldviewleaf = null;
+  rState.rViewLeaf = null;
+  rState.rOldViewLeaf = null;
   const resetWorldEntity = new Entity();
-  if (r_state.r_worldentity == null) {
-    r_state.r_worldentity = resetWorldEntity;
+  if (rState.rWorldEntity == null) {
+    rState.rWorldEntity = resetWorldEntity;
   } else {
     // WinQuake memsets one static entity, so preserve its published identity.
-    for (const key of Object.keys(r_state.r_worldentity)) {
-      delete (r_state.r_worldentity as unknown as Record<string, unknown>)[key];
+    for (const key of Object.keys(rState.rWorldEntity)) {
+      delete (rState.rWorldEntity as unknown as Record<string, unknown>)[key];
     }
-    Object.assign(r_state.r_worldentity, resetWorldEntity);
+    Object.assign(rState.rWorldEntity, resetWorldEntity);
   }
   const cl = r_bound.r_world;
   const clEntities = cl !== null ? cl.entities : null;
   const clStaticEntities = cl !== null ? cl.static_entities : null;
   const clTempEntities = cl !== null ? cl.temp_entities : null;
-  r_state.r_worldentity.model = cl !== null ? cl.worldmodel : null;
+  rState.rWorldEntity.model = cl !== null ? cl.worldmodel : null;
 
   // reset framecount
-  r_state.r_framecount = 1;
-  r_state.r_visframecount = 0;
+  rState.rFrameCount = 1;
+  rState.rVisFrameCount = 0;
 
-  R_ClearParticles();
+  rClearParticles();
 
   // Clean up all cached entity resources from the previous map. Static
   // entities keep their JS identity across clClearState, so invalidate the
@@ -1997,7 +2014,7 @@ export function R_NewMap(): void {
 // Stub functions for external dependencies
 // These will be connected to real implementations later
 
-function R_AnimateLight() {
+function rAnimateLight() {
   if (r_bound.r_frame !== null) {
     R_AnimateLight_impl(r_bound.r_frame, r_bound.r_frame.lightstyles);
   }
@@ -2005,26 +2022,29 @@ function R_AnimateLight() {
 
 // Mod_PointInLeaf: imported from model.ts
 
-function R_MarkLeaves() {
+/** @see WinQuake/gl_rsurf.c R_MarkLeaves */
+function rMarkLeaves() {
   R_MarkLeaves_impl();
 }
 
-function R_DrawWorld() {
+/** @see WinQuake/gl_rsurf.c R_DrawWorld */
+function rDrawWorld() {
   R_DrawWorld_impl();
 }
 
-function R_DrawWaterSurfaces() {
+/** @see WinQuake/gl_rsurf.c R_DrawWaterSurfaces */
+function rDrawWaterSurfaces() {
   R_DrawWaterSurfaces_rsurf();
 }
 
-function R_RenderDlights() {
+function rRenderDlights() {
   if (r_bound.r_frame !== null) {
-    R_SetDlightLimit(R_DlightCap());
-    R_RenderDlights_impl(r_bound.r_frame, r_state.scene);
+    rSetDlightLimit(rDlightCap());
+    R_RenderDlights_impl(r_bound.r_frame, rState.scene);
   }
 }
 
-export function R_CountRenderedDlights(): number {
+export function rCountRenderedDlights(): number {
   const cl = r_bound.r_frame;
   if (gl_flashblend.value === 0 || cl === null) {
     return 0;
@@ -2036,13 +2056,13 @@ export function R_CountRenderedDlights(): number {
   for (let i = 0; i < MAX_DLIGHTS; i++) {
     const l = clDlights[i];
     if (
-      l != null && l.die >= time && l.radius > 0 && R_DlightDistance(l) > 0
+      l != null && l.die >= time && l.radius > 0 && rDlightDistance(l) > 0
     ) {
       count++;
     }
   }
 
-  return Math.min(count, R_DlightCap());
+  return Math.min(count, rDlightCap());
 }
 
 // Web-only: gl_dlightcap (kept registered for config compatibility and
@@ -2055,7 +2075,7 @@ export const gl_dlightcap: CvarDesc = {
   archive: true,
 };
 
-export function R_DlightCap(): number {
+export function rDlightCap(): number {
   const cap = Math.trunc(gl_dlightcap.value);
   if (cap < 1) return 1;
   return cap > MAX_DLIGHTS ? MAX_DLIGHTS : cap;
@@ -2092,7 +2112,7 @@ const VID_QUALITY_PRESETS = [
 
 let _appliedQuality = -1;
 
-export function R_ApplyQualityPreset(preset: number): void {
+export function rApplyQualityPreset(preset: number): void {
   const row = VID_QUALITY_PRESETS[preset];
   if (row === undefined) return;
   cvarSetValue("vid_dprcap", row[0]);
@@ -2104,25 +2124,26 @@ export function R_ApplyQualityPreset(preset: number): void {
 
 // Once a frame (hostFrame calls it, so it also runs on the title screen): applies a changed vid_quality, and the live cvars it drives
 // (the DPR cap, the particle limit). The anisotropy change is picked up by
-// GL_CheckAnisotropy, and host_maxfps by the frame filter.
-export function R_CheckQuality(): void {
+// glCheckAnisotropy, and host_maxfps by the frame filter.
+export function rCheckQuality(): void {
   if (_appliedQuality === -1) {
     _appliedQuality = vid_quality.value;
   } else if (vid_quality.value !== _appliedQuality) {
     _appliedQuality = vid_quality.value;
-    R_ApplyQualityPreset(_appliedQuality);
+    rApplyQualityPreset(_appliedQuality);
   }
 
   VID_CheckPixelRatio();
-  R_SetParticleLimit(r_particlecap.value);
+  rSetParticleLimit(r_particlecap.value);
 }
 
 // For tests
-export function R_ResetQuality(): void {
+export function rResetQuality(): void {
   _appliedQuality = -1;
 }
 
-function R_DrawParticles() {
+/** @see WinQuake/r_part.c R_DrawParticles */
+function rDrawParticles() {
   R_DrawParticles_impl();
-  R_DrawScriptParticles(r_state.scene);
+  rDrawScriptParticles(rState.scene);
 }

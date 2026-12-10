@@ -88,12 +88,12 @@ Deno.test("by default every liquid uses r_wateralpha, as in GLQuake", () => {
   withWorld('{\n"classname" "worldspawn"\n}', () => {
     setCvar(r_wateralpha, 1);
     for (const s of [water, lava, slime, tele]) {
-      assertEqual(gl_water.GL_WaterAlphaForSurface(s), 1, "opaque");
+      assertEqual(gl_water.glWaterAlphaForSurface(s), 1, "opaque");
     }
 
     setCvar(r_wateralpha, 0.5);
     for (const s of [water, lava, slime, tele]) {
-      assertEqual(gl_water.GL_WaterAlphaForSurface(s), 0.5, "r_wateralpha");
+      assertEqual(gl_water.glWaterAlphaForSurface(s), 0.5, "r_wateralpha");
     }
   });
 });
@@ -103,11 +103,11 @@ Deno.test("per-liquid cvars override r_wateralpha", () => {
     setCvar(r_wateralpha, 0.5);
     setCvar(types_mod.r_lavaalpha, 1);
     setCvar(types_mod.r_telealpha, 0.25);
-    assertEqual(gl_water.GL_WaterAlphaForSurface(water), 0.5, "water");
-    assertEqual(gl_water.GL_WaterAlphaForSurface(lava), 1, "lava");
-    assertEqual(gl_water.GL_WaterAlphaForSurface(tele), 0.25, "tele");
+    assertEqual(gl_water.glWaterAlphaForSurface(water), 0.5, "water");
+    assertEqual(gl_water.glWaterAlphaForSurface(lava), 1, "lava");
+    assertEqual(gl_water.glWaterAlphaForSurface(tele), 0.25, "tele");
     assertEqual(
-      gl_water.GL_WaterAlphaForSurface(slime),
+      gl_water.glWaterAlphaForSurface(slime),
       0.5,
       "slime falls back",
     );
@@ -119,24 +119,24 @@ Deno.test("worldspawn keys set the map alpha until a cvar changes", () => {
   withWorld(
     '{\n"classname" "worldspawn"\n"_wateralpha" "0.4"\n"lavaalpha" "0.8"\n}\n{\n"wateralpha" "0.1"\n}',
     () => {
-      assertEqual(gl_water.GL_WaterAlphaForSurface(water), 0.4, "_wateralpha");
-      assertEqual(gl_water.GL_WaterAlphaForSurface(lava), 0.8, "lavaalpha");
+      assertEqual(gl_water.glWaterAlphaForSurface(water), 0.4, "_wateralpha");
+      assertEqual(gl_water.glWaterAlphaForSurface(lava), 0.8, "lavaalpha");
       assertEqual(
-        gl_water.GL_WaterAlphaForSurface(slime),
+        gl_water.glWaterAlphaForSurface(slime),
         1,
         "slime falls back to r_wateralpha",
       );
 
       // setting the cvar overrides the map (QS's cvar callback)
       setCvar(r_wateralpha, 0.6);
-      assertEqual(gl_water.GL_WaterAlphaForSurface(water), 0.6, "cvar wins");
+      assertEqual(gl_water.glWaterAlphaForSurface(water), 0.6, "cvar wins");
       assertEqual(
-        gl_water.GL_WaterAlphaForSurface(lava),
+        gl_water.glWaterAlphaForSurface(lava),
         0.8,
         "lava keeps the map value",
       );
       assertEqual(
-        gl_water.GL_WaterAlphaForSurface(slime),
+        gl_water.glWaterAlphaForSurface(slime),
         0.6,
         "fallback follows the cvar",
       );
@@ -146,7 +146,7 @@ Deno.test("worldspawn keys set the map alpha until a cvar changes", () => {
   // a new map reparses its own worldspawn
   withWorld('{\n"classname" "worldspawn"\n}', () => {
     setCvar(r_wateralpha, 1);
-    assertEqual(gl_water.GL_WaterAlphaForSurface(water), 1, "next map");
+    assertEqual(gl_water.glWaterAlphaForSurface(water), 1, "next map");
   });
 });
 
@@ -156,11 +156,11 @@ Deno.test("worldspawn keys apply to liquids the vis can't see through", () => {
   withWorld('{\n"_wateralpha" "0.4"\n"_lavaalpha" "0.3"\n}', (world) => {
     world.contentstransparent = types_mod.SURF_DRAWLAVA; // water isn't vised
     assertEqual(
-      gl_water.GL_WaterAlphaForSurface(water),
+      gl_water.glWaterAlphaForSurface(water),
       0.4,
       "unvised water takes the key",
     );
-    assertEqual(gl_water.GL_WaterAlphaForSurface(lava), 0.3, "vised lava");
+    assertEqual(gl_water.glWaterAlphaForSurface(lava), 0.3, "vised lava");
   });
 });
 
@@ -174,22 +174,22 @@ Deno.test("liquid cvars at map load apply only to liquids the vis sees through",
     setCvar(types_mod.r_lavaalpha, 0.25);
     setCvar(types_mod.r_telealpha, 0.75);
     assertEqual(
-      gl_water.GL_WaterAlphaForSurface(water),
+      gl_water.glWaterAlphaForSurface(water),
       1,
       "unvised water stays opaque",
     );
     assertEqual(
-      gl_water.GL_WaterAlphaForSurface(tele),
+      gl_water.glWaterAlphaForSurface(tele),
       1,
       "unvised tele stays opaque",
     );
     assertEqual(
-      gl_water.GL_WaterAlphaForSurface(slime),
+      gl_water.glWaterAlphaForSurface(slime),
       1,
       "unvised slime stays opaque",
     );
     assertEqual(
-      gl_water.GL_WaterAlphaForSurface(lava),
+      gl_water.glWaterAlphaForSurface(lava),
       0.25,
       "vised lava takes r_lavaalpha",
     );
@@ -198,17 +198,17 @@ Deno.test("liquid cvars at map load apply only to liquids the vis sees through",
     setCvar(r_wateralpha, 0.6);
     setCvar(types_mod.r_telealpha, 0.4);
     assertEqual(
-      gl_water.GL_WaterAlphaForSurface(water),
+      gl_water.glWaterAlphaForSurface(water),
       0.6,
       "cvar change applies to water",
     );
     assertEqual(
-      gl_water.GL_WaterAlphaForSurface(tele),
+      gl_water.glWaterAlphaForSurface(tele),
       0.4,
       "cvar change applies to tele",
     );
     assertEqual(
-      gl_water.GL_WaterAlphaForSurface(slime),
+      gl_water.glWaterAlphaForSurface(slime),
       1,
       "slime keeps its map value",
     );
@@ -218,18 +218,18 @@ Deno.test("liquid cvars at map load apply only to liquids the vis sees through",
   withWorld('{\n"classname" "worldspawn"\n}', (world) => {
     world.contentstransparent = 0;
     setCvar(r_wateralpha, 0.5);
-    assertEqual(gl_water.GL_WaterAlphaForSurface(water), 1, "next unvised map");
+    assertEqual(gl_water.glWaterAlphaForSurface(water), 1, "next unvised map");
   });
 });
 
 Deno.test("a map without entities drops the last map's worldspawn alpha", () => {
   setCvar(r_wateralpha, 1);
   withWorld('{\n"_wateralpha" "0.4"\n}', () => {
-    assertEqual(gl_water.GL_WaterAlphaForSurface(water), 0.4, "first map");
+    assertEqual(gl_water.glWaterAlphaForSurface(water), 0.4, "first map");
   });
   withWorld(null, () => {
     assertEqual(
-      gl_water.GL_WaterAlphaForSurface(water),
+      gl_water.glWaterAlphaForSurface(water),
       1,
       "next map has no entities",
     );

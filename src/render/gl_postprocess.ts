@@ -6,9 +6,9 @@
 // R_Postprocess) copy the finished view out of the back buffer with
 // glCopyTexSubImage2D. Three.js r187's copyFramebufferToTexture has no back
 // buffer to copy from between render() calls (WebGPU reads the swap chain
-// texture, WebGL2 throws), so while a pass is wanted R_RenderView draws the
-// view into viewTarget instead, R_WarpScreen warps it into warpTarget, and
-// R_GammaCorrect draws the result to the canvas.
+// texture, WebGL2 throws), so while a pass is wanted rRenderView draws the
+// view into viewTarget instead, rWarpScreen warps it into warpTarget, and
+// rGammaCorrect draws the result to the canvas.
 //
 // The targets are half-float in the working (linear) colour space, as three's
 // own frame buffer target, so dark scenes keep their precision.
@@ -50,11 +50,11 @@ function _target(
 }
 
 /**
- * Called by R_RenderView before R_Clear. When wanted, binds a target of the
- * view's size in drawing-buffer pixels, so the view (and R_PolyBlend) draws
- * into it with a full-target viewport; R_PostprocessEndView unbinds it.
+ * Called by rRenderView before rClear. When wanted, binds a target of the
+ * view's size in drawing-buffer pixels, so the view (and rPolyBlend) draws
+ * into it with a full-target viewport; rPostprocessEndView unbinds it.
  */
-export function R_PostprocessBeginView(
+export function rPostprocessBeginView(
   r: RendererLike | null,
   wanted: boolean,
   width: number,
@@ -71,46 +71,46 @@ export function R_PostprocessBeginView(
   source = viewTarget;
 }
 
-/** Called at the end of R_RenderView: later drawing goes to the canvas. */
-export function R_PostprocessEndView(r: RendererLike | null): void {
+/** Called at the end of rRenderView: later drawing goes to the canvas. */
+export function rPostprocessEndView(r: RendererLike | null): void {
   if (pending === true && r !== null) {
     r.setRenderTarget(null);
   }
 }
 
-/** True while this frame's view waits in a target for R_GammaCorrect. */
-export function R_PostprocessPending(): boolean {
+/** True while this frame's view waits in a target for rGammaCorrect. */
+export function rPostprocessPending(): boolean {
   return pending;
 }
 
 /** The texture holding this frame's view (null when none is pending). */
-export function R_PostprocessSource(): THREE.Texture | null {
+export function rPostprocessSource(): THREE.Texture | null {
   return source === null ? null : source.texture;
 }
 
-/** True once R_WarpScreen has warped this frame's view. */
-export function R_PostprocessWarped(): boolean {
+/** True once rWarpScreen has warped this frame's view. */
+export function rPostprocessWarped(): boolean {
   return source !== null && source === warpTarget;
 }
 
 /**
- * Binds the warp target, the view's size, for R_WarpScreen to draw into.
- * Returns it; R_PostprocessWarpDone makes it the source and unbinds it.
+ * Binds the warp target, the view's size, for rWarpScreen to draw into.
+ * Returns it; rPostprocessWarpDone makes it the source and unbinds it.
  */
-export function R_PostprocessBeginWarp(r: RendererLike): RenderTarget {
-  // viewTarget is bound: R_WarpScreen runs only while a view is pending
+export function rPostprocessBeginWarp(r: RendererLike): RenderTarget {
+  // viewTarget is bound: rWarpScreen runs only while a view is pending
   warpTarget = _target(warpTarget, viewTarget!.width, viewTarget!.height);
   r.setRenderTarget(warpTarget);
   return warpTarget;
 }
 
-export function R_PostprocessWarpDone(r: RendererLike): void {
+export function rPostprocessWarpDone(r: RendererLike): void {
   source = warpTarget;
   r.setRenderTarget(null);
 }
 
-/** Called by R_GammaCorrect once it has drawn the view to the canvas. */
-export function R_PostprocessPresented(): void {
+/** Called by rGammaCorrect once it has drawn the view to the canvas. */
+export function rPostprocessPresented(): void {
   pending = false;
   source = null;
 }
@@ -119,7 +119,7 @@ export function R_PostprocessPresented(): void {
  * Web-only (see gl_contextloss.ts). The targets' contents are gone after a
  * GPU context/device restore; the next frame makes new ones.
  */
-export function R_PostprocessContextRestored(): void {
+export function rPostprocessContextRestored(): void {
   if (viewTarget !== null) viewTarget.dispose();
   if (warpTarget !== null) warpTarget.dispose();
   viewTarget = null;
@@ -128,4 +128,4 @@ export function R_PostprocessContextRestored(): void {
   source = null;
 }
 
-VID_RegisterContextRestoredHook(R_PostprocessContextRestored);
+VID_RegisterContextRestoredHook(rPostprocessContextRestored);

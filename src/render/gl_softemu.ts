@@ -15,7 +15,7 @@ import { RenderTarget } from "three/webgpu";
 import type { RendererLike } from "../platform/vid_state.ts";
 import { d_8to24table } from "../platform/vid_state.ts";
 import {
-  GL_CreateSoftEmuLutMaterial,
+  glCreateSoftEmuLutMaterial,
   type SoftEmuLutMaterial,
 } from "./gl_materials.ts";
 import { r_bound } from "../core/draw/r_bind.ts";
@@ -54,7 +54,7 @@ const SOFTEMU_METRIC_COUNT = 3;
 export const SOFTEMU_NOISESCALE = 9 / 255;
 
 /** Ironwail TexMgr_SoftEmu_f: CLAMP (0, (int)r_softemu.value, 3). */
-export function R_SoftEmuMode(value: number): number {
+export function rSoftEmuMode(value: number): number {
   const n = Math.trunc(value);
   if (!(n > 0)) return SOFTEMU_OFF;
   return n < SOFTEMU_NUMMODES ? n : SOFTEMU_NUMMODES - 1;
@@ -65,7 +65,7 @@ export function R_SoftEmuMode(value: number): number {
  * or when it is negative OKLab, except naive RGB for mode 3 in a map whose
  * lighting is not coloured (no .lit).
  */
-export function R_SoftEmuMetric(
+export function rSoftEmuMetric(
   metric: number,
   softemu: number,
   inMapWithoutLit: boolean,
@@ -87,7 +87,7 @@ function sRGBToLinear(v: number): number {
  * Ironwail NormalizeColor: an 8-bit colour in the metric's space, written to
  * out[o..o+2].
  */
-export function R_SoftEmuNormalize(
+export function rSoftEmuNormalize(
   r8: number,
   g8: number,
   b8: number,
@@ -118,7 +118,7 @@ export function R_SoftEmuNormalize(
 }
 
 /** Ironwail ColorDistanceSquared, on normalized colours. */
-export function R_SoftEmuDistance(
+export function rSoftEmuDistance(
   c0: Float32Array,
   o0: number,
   c1: Float32Array,
@@ -142,7 +142,7 @@ export function R_SoftEmuDistance(
 /**
  * Ironwail's 16x16 Bayer value (bayer01) for a pixel, 0 to 255/256.
  */
-export function R_SoftEmuBayer(x: number, y: number): number {
+export function rSoftEmuBayer(x: number, y: number): number {
   const cx = x & 15;
   const cy = (y ^ x) & 15;
   const v = ((cy & 1) << 7) | ((cx & 1) << 6) | ((cy & 2) << 4) |
@@ -166,7 +166,7 @@ let lutValid = false;
 let lutMetric = -1;
 const lutPaletteCache = new Uint32Array(256);
 
-function R_SoftEmuCreate(): SoftEmuLut {
+function rSoftEmuCreate(): SoftEmuLut {
   const target = new RenderTarget(2048, 1024, {
     minFilter: THREE.NearestFilter,
     magFilter: THREE.NearestFilter,
@@ -186,7 +186,7 @@ function R_SoftEmuCreate(): SoftEmuLut {
   palette.magFilter = THREE.NearestFilter;
   palette.generateMipmaps = false;
 
-  const material = GL_CreateSoftEmuLutMaterial(palette);
+  const material = glCreateSoftEmuLutMaterial(palette);
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
   mesh.frustumCulled = false;
   const scene = new THREE.Scene();
@@ -197,15 +197,15 @@ function R_SoftEmuCreate(): SoftEmuLut {
 }
 
 /** The current mode, from r_softemu. */
-export function R_SoftEmuActive(): number {
-  return R_SoftEmuMode(r_softemu.value);
+export function rSoftEmuActive(): number {
+  return rSoftEmuMode(r_softemu.value);
 }
 
 /**
  * Ironwail GLPalette_UpdateLookupTable: the lookup table for the current
  * palette and metric, rebuilt when either changes. Returns its texture.
  */
-export function R_SoftEmuLookupTable(
+export function rSoftEmuLookupTable(
   renderer: RendererLike,
   softemu: number,
 ): THREE.Texture {
@@ -214,13 +214,13 @@ export function R_SoftEmuLookupTable(
     r_bound.r_frame.signon === true &&
     cl !== null && cl.worldmodel !== null &&
     cl.worldmodel.litfile !== true;
-  const metric = R_SoftEmuMetric(
+  const metric = rSoftEmuMetric(
     r_softemu_metric.value,
     softemu,
     inMapWithoutLit,
   );
 
-  const l = lut === null ? R_SoftEmuCreate() : lut;
+  const l = lut === null ? rSoftEmuCreate() : lut;
 
   let same = lutValid === true && metric === lutMetric;
   for (let i = 0; i < 256 && same; i++) {
@@ -236,7 +236,7 @@ export function R_SoftEmuLookupTable(
     const r = c & 0xff;
     const g = (c >>> 8) & 0xff;
     const b = (c >>> 16) & 0xff;
-    R_SoftEmuNormalize(r, g, b, metric, data, i * 4);
+    rSoftEmuNormalize(r, g, b, metric, data, i * 4);
     data[i * 4 + 3] = 1;
     data[(256 + i) * 4] = r / 255;
     data[(256 + i) * 4 + 1] = g / 255;
@@ -258,6 +258,6 @@ export function R_SoftEmuLookupTable(
 }
 
 /** After a GPU context/device restore the table's contents are gone. */
-export function R_SoftEmuContextRestored(): void {
+export function rSoftEmuContextRestored(): void {
   lutValid = false;
 }

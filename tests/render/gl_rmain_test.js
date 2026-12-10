@@ -1,5 +1,5 @@
-// gl_rmain.ts: R_Init, the view model's chase cvar, alias model lighting
-// (R_AliasLightPoint, R_SetupAliasLighting), dlight coronas and sprite axes.
+// gl_rmain.ts: rInit, the view model's chase cvar, alias model lighting
+// (rAliasLightPoint, rSetupAliasLighting), dlight coronas and sprite axes.
 import { assertEqual, assertNear } from "../support/assert.js";
 
 // Load the renderer's module cycle in its safe order.
@@ -18,7 +18,7 @@ const { game_client_state } = await import(
 );
 const { createQuakeClient } = await import("../../src/games/quake/cl_game.ts");
 TR_BindClient();
-const { r_avertexnormal_dots } = await import("../../src/render/anorm_dots.ts");
+const { rAvertexNormalDots } = await import("../../src/render/anorm_dots.ts");
 const { vectorSubtract, vectorLength } = await import(
   "../../src/core/common/mathlib.ts"
 );
@@ -67,13 +67,13 @@ Deno.test("viewmodel uses the registered chase camera cvar", () => {
     cvar.cvarSet("chase_active", "1");
     assertEqual(view.vDrawViewModel(), false, "chase view");
     clFrame.drawviewmodel = view.vDrawViewModel();
-    gl_rmain.R_DrawViewModel();
+    gl_rmain.rDrawViewModel();
     assertEqual(modelReads, 0, "chase viewmodel suppression");
 
     cvar.cvarSet("chase_active", "0");
     assertEqual(view.vDrawViewModel(), true, "first person");
     clFrame.drawviewmodel = view.vDrawViewModel();
-    gl_rmain.R_DrawViewModel();
+    gl_rmain.rDrawViewModel();
     assertEqual(modelReads, 1, "first-person viewmodel lookup");
 
     cl.items = 524288; // IT_INVISIBILITY
@@ -98,7 +98,7 @@ Deno.test("viewmodel uses the registered chase camera cvar", () => {
 });
 
 // R_AliasLightPoint: Ironwail's retry from half the model's height when the
-// first R_LightPoint trace from an alias model's origin is pitch black.
+// first rLightPoint trace from an alias model's origin is pitch black.
 
 const LEAF = { contents: -1 };
 
@@ -129,14 +129,14 @@ function floorAt(dist, value) {
 
 function withWorld(worldmodel, fn) {
   const oldWorld = cl.worldmodel;
-  const oldStyle = glquake.d_lightstylevalue[0];
+  const oldStyle = glquake.dLightStyleValue[0];
   try {
     cl.worldmodel = worldmodel;
-    glquake.d_lightstylevalue[0] = 256;
+    glquake.dLightStyleValue[0] = 256;
     fn();
   } finally {
     cl.worldmodel = oldWorld;
-    glquake.d_lightstylevalue[0] = oldStyle;
+    glquake.dLightStyleValue[0] = oldStyle;
   }
 }
 
@@ -153,7 +153,7 @@ Deno.test("R_AliasLightPoint retries from half the model height when the origin 
   // the retry from 8 units up (3 above the floor) lands on it
   withWorld(floorAt(0, 60), () => {
     assertEqual(
-      gl_rmain.R_AliasLightPoint(aliasEntity(-5)),
+      gl_rmain.rAliasLightPoint(aliasEntity(-5)),
       60,
       "retry lights the model",
     );
@@ -173,12 +173,12 @@ Deno.test("R_AliasLightPoint keeps the first sample when it is lit", () => {
     surfaces: [upper.surfaces[0], world.surfaces[0]],
   }, () => {
     assertEqual(
-      gl_rmain.R_AliasLightPoint(aliasEntity(10)),
+      gl_rmain.rAliasLightPoint(aliasEntity(10)),
       60,
       "first sample kept",
     );
     assertEqual(
-      gl_rmain.R_AliasLightPoint(aliasEntity(18)),
+      gl_rmain.rAliasLightPoint(aliasEntity(18)),
       90,
       "upper floor reachable",
     );
@@ -188,7 +188,7 @@ Deno.test("R_AliasLightPoint keeps the first sample when it is lit", () => {
 Deno.test("R_AliasLightPoint stays black when the retry finds nothing either", () => {
   // origin 20 under a floor at 4: the retry starts at -12, still under it
   withWorld(floorAt(4, 60), () => {
-    assertEqual(gl_rmain.R_AliasLightPoint(aliasEntity(-20)), 0, "black");
+    assertEqual(gl_rmain.rAliasLightPoint(aliasEntity(-20)), 0, "black");
   });
 });
 
@@ -250,7 +250,7 @@ function withClient(
     viewent: cl.viewent,
     maxclients: cl.maxclients,
     time: cl.time,
-    style: glquake.d_lightstylevalue[0],
+    style: glquake.dLightStyleValue[0],
   };
   const savedDlights = clDlights.map((d) => ({
     origin: Float32Array.from(d.origin),
@@ -264,7 +264,7 @@ function withClient(
     cl.viewent = viewent;
     cl.maxclients = maxclients;
     cl.time = 10;
-    glquake.d_lightstylevalue[0] = 256;
+    glquake.dLightStyleValue[0] = 256;
     for (let i = 0; i < MAX_DLIGHTS; i++) clDlights[i].die = 0;
     dlights.forEach((d, i) => {
       clDlights[i].origin.set(d.origin);
@@ -279,7 +279,7 @@ function withClient(
     cl.viewent = saved.viewent;
     cl.maxclients = saved.maxclients;
     cl.time = saved.time;
-    glquake.d_lightstylevalue[0] = saved.style;
+    glquake.dLightStyleValue[0] = saved.style;
     savedDlights.forEach((d, i) => {
       clDlights[i].origin.set(d.origin);
       clDlights[i].radius = d.radius;
@@ -289,7 +289,7 @@ function withClient(
   }
 }
 
-// The scalar shadelight of R_DrawAliasModel before .lit support: id's
+// The scalar shadelight of rDrawAliasModel before .lit support: id's
 // gl_rmain.c lighting block, transcribed. `adds` are the dlights'
 // radius - distance, in order.
 function idShadelight(
@@ -323,7 +323,7 @@ function idShadelight(
 }
 
 function shade(e) {
-  const dots = gl_rmain.R_SetupAliasLighting(e);
+  const dots = gl_rmain.rSetupAliasLighting(e);
   return { dots, c: gl_rmain.shadecolor };
 }
 
@@ -397,7 +397,7 @@ Deno.test("R_SetupAliasLighting: without a .lit the shade is id's shadelight exa
       }`;
       assertEqual(
         dots,
-        r_avertexnormal_dots[2],
+        rAvertexNormalDots[2],
         `${label}: shadedots row for yaw 45`,
       );
       assertEqual(c[0], expected, `${label}: r`);
@@ -440,7 +440,7 @@ Deno.test("R_SetupAliasLighting: a coloured dlight tints the shade", () => {
 });
 
 Deno.test("R_SetupAliasLighting: floors and dlights lift every channel alike", () => {
-  // gun in a dim red light: mean 3 (R_LightPoint's integer mean), lifted to
+  // gun in a dim red light: mean 3 (rLightPoint's integer mean), lifted to
   // 24 by adding 21 to each channel, then a white dlight adds 10 to each
   const e = aliasEntityAliasTint();
   withClient({
@@ -564,7 +564,7 @@ Deno.test("R_DlightCap clamps gl_dlightcap between 1 and MAX_DLIGHTS", () => {
       ]
     ) {
       gl_rmain.gl_dlightcap.value = val;
-      assertEqual(gl_rmain.R_DlightCap(), expected, "cap for " + val);
+      assertEqual(gl_rmain.rDlightCap(), expected, "cap for " + val);
     }
   } finally {
     gl_rmain.gl_dlightcap.value = oldCap;
@@ -591,7 +591,7 @@ Deno.test("R_RenderDlights uses additive coronas with zero PointLights and no fi
       light.origin.set([1000, 1000, 1000]);
     }
 
-    gl_rlight.R_RenderDlights(clFrame, scene);
+    gl_rlight.rRenderDlights(clFrame, scene);
 
     let sprites = 0;
     let pointLights = 0;
@@ -617,22 +617,22 @@ Deno.test("R_RenderDlights uses additive coronas with zero PointLights and no fi
     // A light that has died is not counted
     render(2);
     clDlights[1].die = 9;
-    gl_rlight.R_RenderDlights(clFrame, scene);
+    gl_rlight.rRenderDlights(clFrame, scene);
     assertEqual(scene.children.length, 1, "dead corona detached");
-    assertEqual(gl_rmain.R_CountRenderedDlights(), 1, "dead light not counted");
+    assertEqual(gl_rmain.rCountRenderedDlights(), 1, "dead light not counted");
 
     // gl_flashblend 0 draws no coronas
     glquake.gl_flashblend.value = 0;
     assertEqual(
-      gl_rmain.R_CountRenderedDlights(),
+      gl_rmain.rCountRenderedDlights(),
       0,
       "no count without flashblend",
     );
-    gl_rlight.R_RenderDlights(clFrame, scene);
+    gl_rlight.rRenderDlights(clFrame, scene);
     assertEqual(scene.children.length, 0, "coronas removed without flashblend");
 
     glquake.gl_flashblend.value = 1;
-    gl_rlight.R_RenderDlights(clFrame, scene);
+    gl_rlight.rRenderDlights(clFrame, scene);
     assertEqual(scene.children.length, 1, "corona back with flashblend 1");
   } finally {
     glquake.gl_flashblend.value = 1;
@@ -642,7 +642,7 @@ Deno.test("R_RenderDlights uses additive coronas with zero PointLights and no fi
       light.radius = 0;
     }
 
-    gl_rlight.R_RenderDlights(clFrame, scene);
+    gl_rlight.rRenderDlights(clFrame, scene);
 
     glquake.gl_flashblend.value = oldFlashblend;
     cl.time = oldTime;
@@ -690,7 +690,7 @@ const right = new Float32Array(3);
 Deno.test("SPR_VP_PARALLEL uses the view axes", () => {
   withView([0.6, 0, -0.8], [0, -1, 0], [0.8, 0, 0.6], [0, 0, 0], () => {
     assertEqual(
-      gl_rmain.R_SpriteAxes(
+      gl_rmain.rSpriteAxes(
         types_mod.SPR_VP_PARALLEL,
         entity([0, 0, 0], [0, 0, 0]),
         up,
@@ -708,7 +708,7 @@ Deno.test("SPR_VP_PARALLEL_UPRIGHT keeps up vertical and right in the view plane
   // looking along +x and down 36.87 degrees
   withView([0.8, 0, -0.6], [0, -1, 0], [0.6, 0, 0.8], [0, 0, 0], () => {
     assertEqual(
-      gl_rmain.R_SpriteAxes(
+      gl_rmain.rSpriteAxes(
         types_mod.SPR_VP_PARALLEL_UPRIGHT,
         entity([0, 0, 0], [0, 0, 0]),
         up,
@@ -724,7 +724,7 @@ Deno.test("SPR_VP_PARALLEL_UPRIGHT keeps up vertical and right in the view plane
   // within 1 degree of straight down: not drawn, as in WinQuake r_sprite.c
   withView([0, 0, -1], [0, -1, 0], [1, 0, 0], [0, 0, 0], () => {
     assertEqual(
-      gl_rmain.R_SpriteAxes(
+      gl_rmain.rSpriteAxes(
         types_mod.SPR_VP_PARALLEL_UPRIGHT,
         entity([0, 0, 0], [0, 0, 0]),
         up,
@@ -740,7 +740,7 @@ Deno.test("SPR_FACING_UPRIGHT faces the viewer, whatever the view direction", ()
   // sprite at +y of the viewer; the view direction doesn't matter
   withView([1, 0, 0], [0, -1, 0], [0, 0, 1], [0, 0, 0], () => {
     assertEqual(
-      gl_rmain.R_SpriteAxes(
+      gl_rmain.rSpriteAxes(
         types_mod.SPR_FACING_UPRIGHT,
         entity([0, 100, 50], [0, 0, 0]),
         up,
@@ -755,7 +755,7 @@ Deno.test("SPR_FACING_UPRIGHT faces the viewer, whatever the view direction", ()
 
     // directly above the viewer: not drawn
     assertEqual(
-      gl_rmain.R_SpriteAxes(
+      gl_rmain.rSpriteAxes(
         types_mod.SPR_FACING_UPRIGHT,
         entity([0, 0, 100], [0, 0, 0]),
         up,
@@ -771,7 +771,7 @@ Deno.test("SPR_ORIENTED takes its axes from the entity angles", () => {
   withView([1, 0, 0], [0, -1, 0], [0, 0, 1], [0, 0, 0], () => {
     // yaw 90: forward +y, right +x
     assertEqual(
-      gl_rmain.R_SpriteAxes(
+      gl_rmain.rSpriteAxes(
         types_mod.SPR_ORIENTED,
         entity([0, 0, 0], [0, 90, 0]),
         up,
@@ -788,7 +788,7 @@ Deno.test("SPR_ORIENTED takes its axes from the entity angles", () => {
 Deno.test("SPR_VP_PARALLEL_ORIENTED rotates the view axes by the roll", () => {
   withView([1, 0, 0], [0, -1, 0], [0, 0, 1], [0, 0, 0], () => {
     assertEqual(
-      gl_rmain.R_SpriteAxes(
+      gl_rmain.rSpriteAxes(
         types_mod.SPR_VP_PARALLEL_ORIENTED,
         entity([0, 0, 0], [0, 0, 90]),
         up,
@@ -805,7 +805,7 @@ Deno.test("SPR_VP_PARALLEL_ORIENTED rotates the view axes by the roll", () => {
 
 Deno.test("an unknown sprite type is not drawn", () => {
   assertEqual(
-    gl_rmain.R_SpriteAxes(99, entity([0, 0, 0], [0, 0, 0]), up, right),
+    gl_rmain.rSpriteAxes(99, entity([0, 0, 0], [0, 0, 0]), up, right),
     false,
     "unknown type",
   );
@@ -813,11 +813,11 @@ Deno.test("an unknown sprite type is not drawn", () => {
 
 Deno.test("oriented sprites get their own material with a decal polygon offset", () => {
   const texture = {};
-  const normal = gl_rmain.R_SpriteMaterial(texture, false);
-  const decal = gl_rmain.R_SpriteMaterial(texture, true);
+  const normal = gl_rmain.rSpriteMaterial(texture, false);
+  const decal = gl_rmain.rSpriteMaterial(texture, true);
   assertEqual(normal === decal, false, "separate materials");
   assertEqual(
-    gl_rmain.R_SpriteMaterial(texture, true),
+    gl_rmain.rSpriteMaterial(texture, true),
     decal,
     "decal material cached",
   );
@@ -831,13 +831,13 @@ Deno.test("oriented sprites get their own material with a decal polygon offset",
   );
 });
 
-// R_Init's console prints are whole lines, so neither runs into the next one.
+// rInit's console prints are whole lines, so neither runs into the next one.
 
 Deno.test("R_Init prints whole lines", () => {
   const printed = [];
   conSetPrintFunctions((fmt) => printed.push(String(fmt)), () => {});
   try {
-    gl_rmain.R_Init();
+    gl_rmain.rInit();
   } finally {
     conSetPrintFunctions(null, null);
   }

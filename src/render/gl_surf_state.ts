@@ -5,7 +5,7 @@
 // don't import each other for it.
 
 import * as THREE from "three";
-import { r_state } from "./r_state.ts";
+import { rState } from "./r_state.ts";
 import type {
   mleaf_t,
   model_t,
@@ -30,13 +30,13 @@ export type RenderSurface = msurface_t & {
   _skyGeoCache?: TurbGeometryCache | null;
   _skyGeoCache2?: TurbGeometryCache | null;
   _waterMesh?: THREE.Mesh | null;
-  /** Drawn by a world water batch (R_BuildWaterBatches), not by a Mesh of its own. */
+  /** Drawn by a world water batch (rBuildWaterBatches), not by a Mesh of its own. */
   _waterBatched?: boolean;
   _skyMesh?: THREE.Mesh | null;
   _skyMesh2?: THREE.Mesh | null;
 };
 
-/** A world texture with the batch key R_CollectWorldBatchGroups gives it. */
+/** A world texture with the batch key rCollectWorldBatchGroups gives it. */
 export type BatchTexture = texture_t & { _buildId?: number };
 
 /** A world batch instance and the leaves whose visibility shows it. */
@@ -58,17 +58,17 @@ export let worldGroup: THREE.Group | null = null; // world BSP
  * parent through the scene's force flag, so XR's scene.scale keeps working.
  * Never use it on an object that is posed (brush entity groups, the camera).
  */
-export function R_SetStatic<T extends THREE.Object3D>(object: T): T {
+export function rSetStatic<T extends THREE.Object3D>(object: T): T {
   object.matrixAutoUpdate = false;
   return object;
 }
 
 /** The world BSP's group, made and added to the scene on first use. */
-export function R_EnsureWorldGroup(): THREE.Group {
+export function rEnsureWorldGroup(): THREE.Group {
   if (!worldGroup) {
-    worldGroup = R_SetStatic(new THREE.Group());
+    worldGroup = rSetStatic(new THREE.Group());
     worldGroup.name = "quake_world";
-    if (r_state.scene) r_state.scene.add(worldGroup);
+    if (rState.scene) rState.scene.add(worldGroup);
   }
   return worldGroup;
 }
@@ -88,17 +88,17 @@ export const _waterMeshesThisFrame = new Set<THREE.Mesh>();
 
 // Surfaces holding a cached water or sky geometry (EmitWaterPolysQuake,
 // EmitSkyPolysQuake). The renderer keeps a geometry's GL buffers until
-// dispose(), so GL_BuildLightmaps disposes them all, not just the meshes
+// dispose(), so glBuildLightmaps disposes them all, not just the meshes
 // still in the scene at the map change.
 export const _turbSkySurfaces = new Set<
   SkySurface & { _waterGeoCache?: TurbGeometryCache | null }
 >();
 
 /**
- * GL_BuildLightmaps: takes the water and sky meshes out of the scene and
+ * glBuildLightmaps: takes the water and sky meshes out of the scene and
  * disposes every cached water and sky geometry.
  */
-export function R_DisposeTurbSkyMeshes(): void {
+export function rDisposeTurbSkyMeshes(): void {
   // Clear water/sky mesh caches
   for (const mesh of _waterMeshesInScene) {
     if (mesh.parent) mesh.parent.remove(mesh);
@@ -106,14 +106,14 @@ export function R_DisposeTurbSkyMeshes(): void {
 
   _waterMeshesInScene = new Set();
   _waterMeshesThisFrame.clear();
-  R_DisposeTurbSkyGeometry();
+  rDisposeTurbSkyGeometry();
 }
 
 /**
  * Disposes every cached water and sky geometry and drops the caches, so a
  * surface that is drawn again rebuilds its geometry.
  */
-function R_DisposeTurbSkyGeometry(): void {
+function rDisposeTurbSkyGeometry(): void {
   for (const fa of _turbSkySurfaces) {
     if (fa._waterGeoCache) fa._waterGeoCache.geometry.dispose();
     if (fa._skyGeoCache) fa._skyGeoCache.geometry.dispose();
@@ -129,16 +129,16 @@ function R_DisposeTurbSkyGeometry(): void {
 // Batch key for each texture_t, assigned on first use (was Math.random())
 let _batchBuildId = 0;
 
-/** The batch key of t (R_CollectWorldBatchGroups, R_CollectWaterBatchGroups). */
-export function R_BatchTextureId(t: BatchTexture): number {
+/** The batch key of t (rCollectWorldBatchGroups, rCollectWaterBatchGroups). */
+export function rBatchTextureId(t: BatchTexture): number {
   return t._buildId || (t._buildId = ++_batchBuildId);
 }
 
-// leaf -> its index in the model, for R_CollectWorldBatchGroups
+// leaf -> its index in the model, for rCollectWorldBatchGroups
 export const _leafNumbers = new Map<mleaf_t, number>();
 
-/** Fills _leafNumbers for worldmodel (and R_SurfaceOrder). */
-export function R_NumberLeaves(worldmodel: model_t): void {
+/** Fills _leafNumbers for worldmodel (and rSurfaceOrder). */
+export function rNumberLeaves(worldmodel: model_t): void {
   _leafNumbers.clear();
   for (let i = 1; i <= worldmodel.numleafs; i++) {
     _leafNumbers.set(worldmodel.leafs![i], i);
@@ -147,9 +147,9 @@ export function R_NumberLeaves(worldmodel: model_t): void {
 
 /**
  * WorldSurfaceData.order of the surface numbered k that lies in leaves: the
- * number of the first leaf (R_BuildWorldMeshes lists them in leaf order) times
+ * number of the first leaf (rBuildWorldMeshes lists them in leaf order) times
  * 2^24, plus k.
  */
-export function R_SurfaceOrder(leaves: mleaf_t[], k: number): number {
+export function rSurfaceOrder(leaves: mleaf_t[], k: number): number {
   return (_leafNumbers.get(leaves[0]) ?? 0) * 16777216 + k;
 }

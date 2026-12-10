@@ -21,18 +21,18 @@ import { runSurfaceEmitters } from "../core/client/part_surface.ts";
 import type { ParticleType } from "../core/client/part_type.ts";
 import { r_bound } from "../core/draw/r_bind.ts";
 import {
-  GL_CreateAtlasParticleMaterial,
-  GL_CreateBeamParticleMaterial,
-  GL_CreateScriptParticleMaterial,
+  glCreateAtlasParticleMaterial,
+  glCreateBeamParticleMaterial,
+  glCreateScriptParticleMaterial,
 } from "./gl_materials.ts";
 import { Image_FindExternal, Image_LoadExternal } from "../core/draw/image.ts";
 import { conDPrintf } from "../core/common/con_print.ts";
 import { r_origin, vpn, vright, vup } from "../core/draw/render.ts";
 import { srgbToLinear } from "./r_part.ts";
-import { r_state } from "./r_state.ts";
+import { rState } from "./r_state.ts";
 
 /** ParticleSink.particleWeather */
-export function R_ParticleWeather(
+export function rParticleWeather(
   mins: Float32Array,
   maxs: Float32Array,
   dir: Float32Array,
@@ -76,7 +76,7 @@ const decalBatches: (Batch | null)[] = [null, null, null];
 let atlas: THREE.DataTexture | null = null;
 /** the configs the atlas was last asked for with */
 let atlasGeneration = -1;
-const atlasMaterials: ReturnType<typeof GL_CreateAtlasParticleMaterial>[] = [];
+const atlasMaterials: ReturnType<typeof glCreateAtlasParticleMaterial>[] = [];
 
 async function loadAtlas(): Promise<void> {
   const file = Image_FindExternal("particles/particlefont");
@@ -154,10 +154,10 @@ function quadMesh(
 /** The quads' buffers, made when the first particle of a kind is drawn */
 function createBatch(kind: number): Batch {
   let material: MeshBasicNodeMaterial;
-  if (kind === BALL) material = GL_CreateScriptParticleMaterial();
-  else if (kind === BEAM) material = GL_CreateBeamParticleMaterial();
+  if (kind === BALL) material = glCreateScriptParticleMaterial();
+  else if (kind === BEAM) material = glCreateBeamParticleMaterial();
   else {
-    const made = GL_CreateAtlasParticleMaterial(atlas!, kind === INVMOD);
+    const made = glCreateAtlasParticleMaterial(atlas!, kind === INVMOD);
     atlasMaterials.push(made);
     material = made.material;
   }
@@ -195,9 +195,9 @@ function createDecalBatch(kind: number): Batch {
   geometry.setAttribute("uv", uv);
 
   let material: MeshBasicNodeMaterial;
-  if (kind === BALL) material = GL_CreateScriptParticleMaterial();
+  if (kind === BALL) material = glCreateScriptParticleMaterial();
   else {
-    const made = GL_CreateAtlasParticleMaterial(atlas!, kind === INVMOD);
+    const made = glCreateAtlasParticleMaterial(atlas!, kind === INVMOD);
     atlasMaterials.push(made);
     material = made.material;
   }
@@ -516,7 +516,7 @@ let oldTime = 0;
  * the same time again, as timerefresh does, moves nothing.
  * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_DrawParticles
  */
-export function R_DrawScriptParticles(scene: THREE.Scene | null): void {
+export function rDrawScriptParticles(scene: THREE.Scene | null): void {
   const cl = r_bound.r_frame;
   if (cl === null || scene === null) return;
 
@@ -526,8 +526,8 @@ export function R_DrawScriptParticles(scene: THREE.Scene | null): void {
   if (world !== null) {
     // loaded with the map, so that its first temp entity has them
     pscriptEnsureConfigs(world);
-    const { r_framecount } = r_state;
-    runSurfaceEmitters(world, frametime, cl.time, r_framecount, r_origin);
+    const { rFrameCount } = rState;
+    runSurfaceEmitters(world, frametime, cl.time, rFrameCount, r_origin);
   }
   pscriptUpdateParticles(world, frametime, cl.time);
 

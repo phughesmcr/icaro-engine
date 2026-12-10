@@ -1,4 +1,4 @@
-// Lightstyles on the GPU: the planes GL_BuildLightmaps lays out, put through
+// Lightstyles on the GPU: the planes glBuildLightmaps lays out, put through
 // the world shader's formula (lightmap_sample.js), against the lightmaps
 // QuakeSpasm's R_BuildLightMap (r_brush.c at 13f16f2) would build on the CPU.
 // Every surface here is synthetic.
@@ -14,7 +14,7 @@ await import("../../src/render/gl_rmain.ts");
 const gl_rlight = await import("../../src/render/gl_rlight.ts");
 const glquake = await import("../../src/render/glquake.ts");
 const mats = await import("../../src/render/gl_materials.ts");
-const { r_state } = await import("../../src/render/r_state.ts");
+const { rState } = await import("../../src/render/r_state.ts");
 const { cl, clDlights, clLightstyle } = await import(
   "../../src/core/client/client.ts"
 );
@@ -76,7 +76,7 @@ function referenceLightmap(surf, lit, dlight) {
   const blocklights = new Array(SIZE * channels).fill(0);
   let offset = 0;
   for (let maps = 0; maps < 4 && surf.styles[maps] !== 255; maps++) {
-    const scale = glquake.d_lightstylevalue[surf.styles[maps]];
+    const scale = glquake.dLightStyleValue[surf.styles[maps]];
     for (let i = 0; i < SIZE; i++) {
       for (let c = 0; c < channels; c++) {
         blocklights[i * channels + c] += scale *
@@ -143,15 +143,15 @@ const STYLE_STRINGS = [
   "zzzz",
 ];
 
-// Runs fn after GL_BuildLightmaps on a world of the surfaces, with the lights
+// Runs fn after glBuildLightmaps on a world of the surfaces, with the lights
 // styles animating, then restores the client and the renderer.
 function withWorld(litfile, surfaces, fn) {
   const saved = {
-    frame: r_state.r_framecount,
+    frame: rState.rFrameCount,
     model: cl.modelPrecache[1],
     next: cl.modelPrecache[2],
     worldmodel: cl.worldmodel,
-    styles: Array.from(glquake.d_lightstylevalue),
+    styles: Array.from(glquake.dLightStyleValue),
     maps: STYLE_STRINGS.map((_, i) => clLightstyle[i].map),
     overbright: glquake.gl_overbright.value,
     fullbright: glquake.r_fullbright.value,
@@ -182,11 +182,11 @@ function withWorld(litfile, surfaces, fn) {
     cl.modelPrecache[1] = world;
     cl.modelPrecache[2] = null;
     for (const light of clDlights) light.radius = 0;
-    gl_rsurf.GL_BuildLightmaps();
+    gl_rsurf.glBuildLightmaps();
     fn(world);
   } finally {
     saved.maps.forEach((map, i) => setStyle(i, map));
-    glquake.d_lightstylevalue.set(saved.styles);
+    glquake.dLightStyleValue.set(saved.styles);
     cl.modelPrecache[1] = saved.model;
     cl.modelPrecache[2] = saved.next;
     cl.worldmodel = saved.worldmodel;
@@ -200,8 +200,8 @@ function withWorld(litfile, surfaces, fn) {
       clDlights[i].origin.set(l.origin);
       clDlights[i].color.set(l.color);
     });
-    gl_rsurf.GL_BuildLightmaps();
-    r_state.r_framecount = saved.frame;
+    gl_rsurf.glBuildLightmaps();
+    rState.rFrameCount = saved.frame;
   }
 }
 
@@ -212,10 +212,10 @@ function setStyle(i, map) {
 
 // A frame at time: the styles' values, each surface's turn, the uploads
 function drawFrame(world, time) {
-  r_state.r_framecount++;
-  gl_rlight.R_AnimateLight({ time }, clLightstyle);
-  for (const surf of world.surfaces) gl_lightmap.R_RenderDynamicLightmaps(surf);
-  gl_lightmap.R_BlendLightmaps();
+  rState.rFrameCount++;
+  gl_rlight.rAnimateLight({ time }, clLightstyle);
+  for (const surf of world.surfaces) gl_lightmap.rRenderDynamicLightmaps(surf);
+  gl_lightmap.rBlendLightmaps();
 }
 
 const TIMES = [0.05, 0.33, 1.27, 2.5, 4.99];
@@ -278,18 +278,18 @@ Deno.test("the styles' values interpolate and an animated style rebuilds nothing
     glquake.gl_overbright.value = 1;
     gl_rlight.r_lerplightstyles.value = 1;
     drawFrame(world, 0.33);
-    const first = mats.GL_GetLightstyle(2);
+    const first = mats.glGetLightstyle(2);
     const block = gl_lightmap.lightmapTextures[0];
     const dlight = gl_lightmap.lightmapDlightTextures[0];
     const data = [0, 1].map((p) => TL_PlaneData(0, p).slice());
     const versions = `${block.version},${dlight.version}`;
 
     drawFrame(world, 0.35);
-    const second = mats.GL_GetLightstyle(2);
+    const second = mats.glGetLightstyle(2);
     assertEqual(first !== second, true, "interpolated within one letter");
     assertEqual(
       second,
-      glquake.d_lightstylevalue[2] / 256,
+      glquake.dLightStyleValue[2] / 256,
       "uniform follows d_lightstylevalue",
     );
     assertEqual(`${block.version},${dlight.version}`, versions, "no upload");
@@ -314,15 +314,15 @@ Deno.test("dynamic lights go into the dlight plane and leave it", () => {
       light.color.set([1, 0.5, 0.25]);
       for (const overbright of [1, 0]) {
         glquake.gl_overbright.value = overbright;
-        surf.dlightframe = r_state.r_framecount + 1;
+        surf.dlightframe = rState.rFrameCount + 1;
         surf.dlightbits[0] = 1;
         drawFrame(world, 0.33);
-        assertEqual(mats.GL_GetDynamicLightmaps(), true, "plane sampled");
+        assertEqual(mats.glGetDynamicLightmaps(), true, "plane sampled");
         compare(surf, litfile, light, `dlight ob ${overbright}`);
 
         // the light has gone: its luxels are cleared
         drawFrame(world, 0.33);
-        assertEqual(mats.GL_GetDynamicLightmaps(), false, "plane not sampled");
+        assertEqual(mats.glGetDynamicLightmaps(), false, "plane not sampled");
         assertEqual(surf.cached_dlight, false, "no longer cached");
         const plane = TL_PlaneData(0, 3);
         assertEqual(
@@ -345,7 +345,7 @@ Deno.test("lmStyles carries a surface's styles up to the first 255", () => {
     next: null,
     chain: null,
   };
-  const geometry = gl_world_meshes.R_WorldSurfaceGeometry({ surf });
+  const geometry = gl_world_meshes.rWorldSurfaceGeometry({ surf });
   const attribute = geometry.attributes.lmStyles;
   assertEqual(attribute.normalized, true, "bytes arrive over 255");
   assertEqual(

@@ -61,7 +61,7 @@ export interface XRTestOverrides {
 }
 
 /**
- * One XR frustum plane, as R_SetFrustum's mplane_t: inward normal and
+ * One XR frustum plane, as rSetFrustum's mplane_t: inward normal and
  * distance in Quake units.
  */
 export interface XRFrustumPlane {
@@ -124,7 +124,7 @@ let hudCanvasWidth = 0;
 let hudCanvasHeight = 0;
 let hudOffset: THREE.Matrix4 | null = null; // head space → quad
 let hudUploadTime = -Infinity; // seconds; -Infinity forces the next upload
-let blendMesh: XRQuad | null = null; // R_PolyBlend's vBlend quad, drawn before the HUD quad
+let blendMesh: XRQuad | null = null; // rPolyBlend's vBlend quad, drawn before the HUD quad
 let blendOffset: THREE.Matrix4 | null = null; // head space → blend quad
 
 // Input state — polled each frame by XR_PollInput(), consumed by in_web.ts
@@ -277,7 +277,7 @@ export function XR_Init(scene: THREE.Object3D | null): void {
 // XR_SetCamera
 //
 // Parents the camera to the XR rig. Called once when the camera is first
-// created in R_SetupGL. In non-XR mode the parent doesn't matter because
+// created in rSetupGL. In non-XR mode the parent doesn't matter because
 // camera.matrixAutoUpdate is false and matrixWorld is set directly.
 // In XR mode, Three.js composes: rig.matrixWorld × camera.matrix (headset pose).
 
@@ -291,16 +291,16 @@ export function XR_SetCamera(camera: THREE.Object3D | null): void {
 //
 // GLQuake culls BSP nodes and brush models against the camera's frustum
 // (R_SetFrustum, R_CullBox in gl_rmain.c). In XR the camera is the headset,
-// which turns and moves on its own, so the frustum R_SetFrustum builds from
+// which turns and moves on its own, so the frustum rSetFrustum builds from
 // r_refdef.viewangles (the body) is the wrong one. These build one frustum
-// per XR view (eye) from this frame's pose instead; R_CullBox then culls a
+// per XR view (eye) from this frame's pose instead; rCullBox then culls a
 // box only when every eye's frustum excludes it.
 //
 // WebXRManager sets each view camera's local matrix (pose in the reference
 // space) and projection in its XR animation frame callback, before the
 // engine's frame runs, so they are this frame's. Their matrixWorld is not:
 // it is only updated inside render(). The world pose is therefore composed
-// here from xrOffset.matrixWorld, which R_SetupGL has just updated with the
+// here from xrOffset.matrixWorld, which rSetupGL has just updated with the
 // rig, as render() will compose it.
 
 // out = a × b, column-major 4×4
@@ -319,7 +319,7 @@ function _mul4(
 
 // Fills planes[ 0..3 ] (objects with a Float32Array(3) normal and a dist)
 // with the left, right, bottom and top planes of one XR view, in Quake
-// units. As in R_SetFrustum the normals point inwards, so a box wholly
+// units. As in rSetFrustum the normals point inwards, so a box wholly
 // behind one plane (BoxOnPlaneSide 2) is outside, and there is no near or
 // far plane. proj is the view's column-major projection matrix, which may be
 // asymmetric; world is its column-major eye-to-world matrix in meters (the
@@ -359,7 +359,7 @@ export function XR_FrustumFromView(
 
 // Fills views[ i ] (each an array of four planes, see XR_FrustumFromView)
 // for each XR view of this frame, and returns how many it filled: 0 outside
-// a session or before the first pose. Call after R_SetupGL has posed the rig.
+// a session or before the first pose. Call after rSetupGL has posed the rig.
 export function XR_SetupFrusta(views: XRFrustumPlane[][]): number {
   if (xrSessionActive === false || xrOffset == null) return 0;
 
@@ -383,7 +383,7 @@ export function XR_SetupFrusta(views: XRFrustumPlane[][]): number {
   }
 
   // Remember the head (the eyes' mean, meters to Quake units) for the next
-  // frame's R_SetupFrame: the pose is only known here, after R_SetupGL.
+  // frame's rSetupFrame: the pose is only known here, after rSetupGL.
   if (n > 0) {
     xrHeadOrigin[0] = hx / n * XR_SCALE;
     xrHeadOrigin[1] = hy / n * XR_SCALE;
@@ -394,7 +394,7 @@ export function XR_SetupFrusta(views: XRFrustumPlane[][]): number {
   return n;
 }
 
-// Forget the recorded head so R_SetupFrame falls back to the body until the
+// Forget the recorded head so rSetupFrame falls back to the body until the
 // next posed frame: called on a new map and when the view origin jumps.
 export function XR_ResetHeadOrigin(): void {
   xrHeadValid = false;
@@ -547,7 +547,7 @@ export function XR_UpdateHUD(): void {
 
 // XR_RenderHUD
 //
-// Called by R_RenderView after the world render, while XR is presenting.
+// Called by rRenderView after the world render, while XR is presenting.
 // The renderer has sortObjects = false (the BSP order is kept), so a
 // renderOrder on a quad in the world scene is ignored, and particles or
 // entity meshes added after it draw over it. A second render of a scene
@@ -559,7 +559,7 @@ export function XR_UpdateHUD(): void {
 // (which invalidates the colour attachment) does not run. The HUD scene has
 // no background and autoClear is false, so the second render clears nothing.
 //
-// The HUD scene also holds R_PolyBlend's quad, ahead of the HUD quad so it
+// The HUD scene also holds rPolyBlend's quad, ahead of the HUD quad so it
 // draws first (sortObjects is false). XR_PolyBlend shows it for one frame.
 
 export function XR_RenderHUD(camera: THREE.Camera): void {
@@ -570,7 +570,7 @@ export function XR_RenderHUD(camera: THREE.Camera): void {
 
   R().render(hudScene!, camera);
 
-  // R_PolyBlend calls XR_PolyBlend again each frame there is a blend
+  // rPolyBlend calls XR_PolyBlend again each frame there is a blend
   blendMesh!.visible = false;
 }
 
@@ -639,7 +639,7 @@ function _showHUD() {
     hudMesh.matrixWorldAutoUpdate = false;
     hudMesh.onBeforeRender = _poseHUD;
 
-    // R_PolyBlend's quad (see XR_PolyBlend)
+    // rPolyBlend's quad (see XR_PolyBlend)
     blendOffset = new T.Matrix4();
     blendOffset.makeScale(XR_BLEND_SIZE, XR_BLEND_SIZE, 1).setPosition(
       0,

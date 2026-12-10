@@ -53,8 +53,8 @@ export function Mod_HasUploader(): boolean {
   return defaultModelCache.hasUploader();
 }
 
-/** Delegates to the registered renderer's `GL_LoadTexture`, or `null` on CPU-only. */
-export function GL_LoadTexture(
+/** Delegates to the registered renderer's `glLoadTexture`, or `null` on CPU-only. */
+export function glLoadTexture(
   name: string,
   width: number,
   height: number,
@@ -78,8 +78,8 @@ export function GL_LoadTexture(
   );
 }
 
-/** Delegates to the registered renderer's `GL_CheckAnisotropy`. */
-export function GL_CheckAnisotropy(maxAnisotropy: number): void {
+/** Delegates to the registered renderer's `glCheckAnisotropy`. */
+export function glCheckAnisotropy(maxAnisotropy: number): void {
   defaultModelCache.checkAnisotropy(maxAnisotropy);
 }
 
@@ -94,7 +94,7 @@ export function Mod_LoadExternalTextureHook(
 }
 
 /** Delegates to the registered renderer's `loadSpriteRGBA`, or `null` on CPU-only. */
-export function GL_LoadSpriteRGBA(
+export function glLoadSpriteRGBA(
   name: string,
   width: number,
   height: number,

@@ -1,5 +1,5 @@
 // Origin: WinQuake/gl_rmisc.c
-// R_TranslatePlayerSkin
+// rTranslatePlayerSkin
 // Split out of gl_rmisc.ts so gl_mesh.ts can read and retranslate player
 // skins without importing gl_rmisc.ts, which imports gl_rmain.ts (the
 // renderer import cycle).
@@ -13,7 +13,7 @@ import { Mod_EnhancedAliasHeader } from "../core/model/mod_alias.ts";
 import { d_8to24table } from "../platform/vid_state.ts";
 import { r_bound } from "../core/draw/r_bind.ts";
 
-// R_TranslatePlayerSkin
+// rTranslatePlayerSkin
 //
 // Translates a skin texture by the per-player color lookup.
 // For Three.js, builds a new texture with translated colors.
@@ -22,7 +22,7 @@ import { r_bound } from "../core/draw/r_bind.ts";
 const _playerSkinTextures: (QuakeTexture | null)[] = new Array(MAX_SCOREBOARD)
   .fill(null);
 
-export function R_GetPlayerSkinTexture(playernum: number): QuakeTexture | null {
+export function rGetPlayerSkinTexture(playernum: number): QuakeTexture | null {
   return _playerSkinTextures[playernum];
 }
 
@@ -31,15 +31,16 @@ export function R_GetPlayerSkinTexture(playernum: number): QuakeTexture | null {
 const _playerSkinColors = new Uint8Array(MAX_SCOREBOARD);
 
 /** gl_mesh.ts: translate again with the slot's last colours (new header). */
-export function R_RetranslatePlayerSkin(playernum: number): void {
-  R_TranslatePlayerSkin(playernum, _playerSkinColors[playernum]);
+export function rRetranslatePlayerSkin(playernum: number): void {
+  rTranslatePlayerSkin(playernum, _playerSkinColors[playernum]);
 }
 
 /**
  * RenderSession.translatePlayerSkin. `colors` is cl.scores[playernum].colors,
  * which the client passes in (the renderer no longer reads the scoreboard).
+ * @see WinQuake/gl_rmisc.c R_TranslatePlayerSkin
  */
-export function R_TranslatePlayerSkin(playernum: number, colors: number): void {
+export function rTranslatePlayerSkin(playernum: number, colors: number): void {
   const clEntities = r_bound.r_world !== null ? r_bound.r_world.entities : null;
   if (clEntities === null) {
     return;
@@ -110,29 +111,29 @@ export function R_TranslatePlayerSkin(playernum: number, colors: number): void {
   // gl_rmisc.c clamps to gl_max_size (capped at 512x256) and then shifts by
   // gl_playermip. It starts from 512x256 and stretches smaller skins up; the
   // port starts from the skin size and only ever shrinks.
-  let scaled_width = Math.min(
+  let scaledWidth = Math.min(
     inwidth,
     gl_max_size.value < 512 ? gl_max_size.value : 512,
   );
-  let scaled_height = Math.min(
+  let scaledHeight = Math.min(
     inheight,
     gl_max_size.value < 256 ? gl_max_size.value : 256,
   );
 
   // allow users to crunch sizes down even more if they want
   const playermip = Math.max(0, gl_playermip.value | 0);
-  scaled_width = Math.max(1, (scaled_width | 0) >> playermip);
-  scaled_height = Math.max(1, (scaled_height | 0) >> playermip);
+  scaledWidth = Math.max(1, (scaledWidth | 0) >> playermip);
+  scaledHeight = Math.max(1, (scaledHeight | 0) >> playermip);
 
-  const pixels = new Uint8Array(scaled_width * scaled_height * 4);
-  const fracstep = (inwidth * 0x10000 / scaled_width) | 0;
+  const pixels = new Uint8Array(scaledWidth * scaledHeight * 4);
+  const fracstep = (inwidth * 0x10000 / scaledWidth) | 0;
 
-  for (let i = 0; i < scaled_height; i++) {
-    const inrow_offset = inwidth * ((i * inheight / scaled_height) | 0);
+  for (let i = 0; i < scaledHeight; i++) {
+    const inrowOffset = inwidth * ((i * inheight / scaledHeight) | 0);
     let frac = fracstep >> 1;
-    for (let j = 0; j < scaled_width; j++) {
-      const rgba = translate32[original[inrow_offset + (frac >> 16)]];
-      const pixIdx = (i * scaled_width + j) * 4;
+    for (let j = 0; j < scaledWidth; j++) {
+      const rgba = translate32[original[inrowOffset + (frac >> 16)]];
+      const pixIdx = (i * scaledWidth + j) * 4;
       pixels[pixIdx] = rgba & 0xff;
       pixels[pixIdx + 1] = (rgba >> 8) & 0xff;
       pixels[pixIdx + 2] = (rgba >> 16) & 0xff;
@@ -148,8 +149,8 @@ export function R_TranslatePlayerSkin(playernum: number, colors: number): void {
 
   const texture = new THREE.DataTexture(
     pixels,
-    scaled_width,
-    scaled_height,
+    scaledWidth,
+    scaledHeight,
     THREE.RGBAFormat,
   ) as unknown as QuakeTexture; // mints the GpuTexture brand (render_port.ts)
   texture.magFilter = THREE.LinearFilter;

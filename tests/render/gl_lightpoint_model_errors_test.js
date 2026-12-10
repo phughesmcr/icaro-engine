@@ -1,8 +1,8 @@
 import { assertEqual, assertNear, assertThrows } from "../support/assert.js";
-import { r_state } from "../../src/render/r_state.ts";
+import { rState } from "../../src/render/r_state.ts";
 // QuakeSpasm/Ironwail fixes in the GL model loader and renderer: model load
 // errors that drop to the console instead of killing the page or room,
-// R_LightPoint's trace (deep BSPs, sample-less surfaces, 8192 units, the
+// rLightPoint's trace (deep BSPs, sample-less surfaces, 8192 units, the
 // raised retry start), and water turbulence that stops with cl.time.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
@@ -168,7 +168,7 @@ Deno.test("a texture that is not 16 aligned loads with a warning", async () => {
   }
 });
 
-// R_LightPoint
+// rLightPoint
 
 const LEAF = { contents: -1 };
 
@@ -213,14 +213,14 @@ function worldOf(nodes) {
 
 function withWorld(worldmodel, fn) {
   const oldWorld = cl.worldmodel;
-  const oldStyle = glquake.d_lightstylevalue[0];
+  const oldStyle = glquake.dLightStyleValue[0];
   try {
     cl.worldmodel = worldmodel;
-    glquake.d_lightstylevalue[0] = 256;
+    glquake.dLightStyleValue[0] = 256;
     fn();
   } finally {
     cl.worldmodel = oldWorld;
-    glquake.d_lightstylevalue[0] = oldStyle;
+    glquake.dLightStyleValue[0] = oldStyle;
   }
 }
 
@@ -233,7 +233,7 @@ Deno.test("R_LightPoint traces through more than 32 planes", () => {
   }
   nodes[47].surfaces.push(90);
   withWorld(worldOf(nodes), () => {
-    assertEqual(gl_rlight.R_LightPoint(ORIGIN, cl), 90, "light at depth 47");
+    assertEqual(gl_rlight.rLightPoint(ORIGIN, cl), 90, "light at depth 47");
   });
 });
 
@@ -241,7 +241,7 @@ Deno.test("R_LightPoint looks past a lightmapped surface without samples", () =>
   // id returns black here; QuakeSpasm and Ironwail use the lit surface
   withWorld(worldOf([{ dist: -100, surfaces: [null, 100] }]), () => {
     assertEqual(
-      gl_rlight.R_LightPoint(ORIGIN, cl),
+      gl_rlight.rLightPoint(ORIGIN, cl),
       100,
       "overlapping lit surface",
     );
@@ -255,7 +255,7 @@ Deno.test("R_LightPoint looks past a lightmapped surface without samples", () =>
     }]),
     () => {
       assertEqual(
-        gl_rlight.R_LightPoint(ORIGIN, cl),
+        gl_rlight.rLightPoint(ORIGIN, cl),
         0,
         "lit surface 100 units further",
       );
@@ -269,7 +269,7 @@ Deno.test("R_LightPoint looks past a lightmapped surface without samples", () =>
     }]),
     () => {
       assertEqual(
-        gl_rlight.R_LightPoint(ORIGIN, cl),
+        gl_rlight.rLightPoint(ORIGIN, cl),
         100,
         "lit surface 5 units further",
       );
@@ -280,26 +280,26 @@ Deno.test("R_LightPoint looks past a lightmapped surface without samples", () =>
 Deno.test("R_LightPoint traces 8192 units down", () => {
   withWorld(worldOf([{ dist: -3000, surfaces: [70] }]), () => {
     assertEqual(
-      gl_rlight.R_LightPoint(ORIGIN, cl),
+      gl_rlight.rLightPoint(ORIGIN, cl),
       70,
       "floor 3000 units down",
     );
   });
 
   withWorld(worldOf([{ dist: -9000, surfaces: [70] }]), () => {
-    assertEqual(gl_rlight.R_LightPoint(ORIGIN, cl), 0, "floor 9000 units down");
+    assertEqual(gl_rlight.rLightPoint(ORIGIN, cl), 0, "floor 9000 units down");
   });
 });
 
 Deno.test("R_LightPoint ofs starts the trace above the point", () => {
   withWorld(worldOf([{ dist: 10, surfaces: [60] }]), () => {
     assertEqual(
-      gl_rlight.R_LightPoint(ORIGIN, cl),
+      gl_rlight.rLightPoint(ORIGIN, cl),
       0,
       "origin under the floor",
     );
     assertEqual(
-      gl_rlight.R_LightPoint(ORIGIN, cl, 20),
+      gl_rlight.rLightPoint(ORIGIN, cl, 20),
       60,
       "retry from 20 units up",
     );
@@ -310,12 +310,12 @@ Deno.test("R_LightPoint ofs starts the trace above the point", () => {
 // Water turbulence clock
 
 Deno.test("water turbulence follows cl.time, so it stops while paused", async () => {
-  const { GL_GetTurbTime } = await import("../../src/render/gl_materials.ts");
+  const { glGetTurbTime } = await import("../../src/render/gl_materials.ts");
   const THREE = await import("three");
   const oldWorldmodel = cl.worldmodel;
   const oldModels = cl.modelPrecache.slice();
   const oldTime = cl.time;
-  const oldFrame = r_state.r_framecount;
+  const oldFrame = rState.rFrameCount;
   const geometry = {
     attributes: { uv: { needsUpdate: false } },
     morphAttributes: {},
@@ -348,35 +348,35 @@ Deno.test("water turbulence follows cl.time, so it stops while paused", async ()
       surfaces: [],
     };
     cl.modelPrecache.fill(null);
-    gl_rsurf.GL_BuildLightmaps();
+    gl_rsurf.glBuildLightmaps();
 
     cl.time = Math.PI / 2 + 0.001;
-    gl_rsurf.R_DrawSequentialPoly(surf);
+    gl_rsurf.rDrawSequentialPoly(surf);
     assertEqual(
-      GL_GetTurbTime(),
-      gl_surf_anim.R_WaterWarpTime(cl.time),
+      glGetTurbTime(),
+      gl_surf_anim.rWaterWarpTime(cl.time),
       "clock is cl.time",
     );
 
     // realtime is 0 here: a clock on realtime (id), which keeps running
     // while paused, would read 0.
-    if (GL_GetTurbTime() === 0) {
+    if (glGetTurbTime() === 0) {
       throw new Error("clock follows realtime, not cl.time");
     }
 
     cl.time = Math.PI * 5 / 2 + 0.001;
-    gl_rsurf.R_DrawSequentialPoly(surf);
+    gl_rsurf.rDrawSequentialPoly(surf);
     assertNear(
-      GL_GetTurbTime(),
+      glGetTurbTime(),
       Math.PI / 2 + 0.001,
       1e-9,
       "clock wraps at 2 PI",
     );
   } finally {
-    gl_rsurf.GL_BuildLightmaps();
+    gl_rsurf.glBuildLightmaps();
     cl.worldmodel = oldWorldmodel;
     cl.modelPrecache.splice(0, cl.modelPrecache.length, ...oldModels);
     cl.time = oldTime;
-    r_state.r_framecount = oldFrame;
+    rState.rFrameCount = oldFrame;
   }
 });

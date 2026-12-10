@@ -17,15 +17,15 @@ const { cvarFindVar, cvarSet } = await import(
 );
 const vid = await import("../../src/platform/browser/vid.ts");
 const vid_state_ns = await import("../../src/platform/vid_state.ts");
-const { R_ScaleDivisor, r_scale, VID_DynResFrame, vid_dynres } = await import(
+const { rScaleDivisor, r_scale, vidDynResFrame, vid_dynres } = await import(
   "../../src/render/vid_dynres.ts"
 );
 const softemu = await import("../../src/render/gl_softemu.ts");
 const pp = await import("../../src/render/gl_postprocess.ts");
-const { R_BBoxColor, R_ShowTrisMode } = await import(
+const { rBBoxColor, rShowTrisMode } = await import(
   "../../src/render/gl_rdebug.ts"
 );
-const { R_GammaCorrect, R_PostprocessOwnsBlend } = await import(
+const { rGammaCorrect, rPostprocessOwnsBlend } = await import(
   "../../src/render/gl_gamma.ts"
 );
 await import("../../src/core/client/view.ts");
@@ -47,7 +47,7 @@ function near(a, b) {
 }
 
 Deno.test("R_Init registers Ironwail's names, defaults and archive flags", () => {
-  gl_rmisc.R_Init();
+  gl_rmisc.rInit();
   for (
     const [name, value, archive] of [
       ["r_scale", "1", true],
@@ -65,7 +65,7 @@ Deno.test("R_Init registers Ironwail's names, defaults and archive flags", () =>
 });
 
 Deno.test("LibreQuake's style and dev cvars are known commands", () => {
-  gl_rmisc.R_Init();
+  gl_rmisc.rInit();
   cmd.cbufInit();
   cmd.cmdInit();
   const printed = [];
@@ -113,7 +113,7 @@ Deno.test("r_scale: Ironwail's CLAMP (1, (int)r_scale, vid.maxscale)", () => {
       [NaN, 4, 1],
     ]
   ) {
-    assertEqual(R_ScaleDivisor(value, max), expected, `r_scale ${value}`);
+    assertEqual(rScaleDivisor(value, max), expected, `r_scale ${value}`);
   }
   // gl_vidsdl.c: q_max (4, vid.height / 240)
   assertEqual(vid_state_ns.VID_MaxScale(480), 4, "480p");
@@ -140,15 +140,15 @@ Deno.test("r_scale divides the drawing buffer with ?scale= and vid_dynres", () =
     vid_dynres.value = 0;
 
     r_scale.value = 1;
-    VID_DynResFrame(72, false, 1);
+    vidDynResFrame(72, false, 1);
     assertEqual(calls.length, 0, "r_scale 1 changes nothing");
 
     r_scale.value = 4;
-    VID_DynResFrame(72, false, 1);
+    vidDynResFrame(72, false, 1);
     assertEqual(calls.length, 1, "resized once");
     if (!near(vid_state.vid_renderscale, 0.125)) throw new Error("0.5 / 4");
     if (!near(calls[0], 2 * 0.125)) throw new Error(`pixel ratio ${calls}`);
-    VID_DynResFrame(72, false, 1);
+    vidDynResFrame(72, false, 1);
     assertEqual(calls.length, 1, "no resize while unchanged");
 
     vid.VID_SetDynamicScale(0.5);
@@ -158,7 +158,7 @@ Deno.test("r_scale divides the drawing buffer with ?scale= and vid_dynres", () =
 
     vid.VID_SetDynamicScale(1);
     r_scale.value = 16; // clamped to maxscale
-    VID_DynResFrame(72, true, 1);
+    vidDynResFrame(72, true, 1);
     if (!near(vid_state.vid_renderscale, 0.125)) {
       throw new Error(`clamped: ${vid_state.vid_renderscale}`);
     }
@@ -177,15 +177,15 @@ Deno.test("r_softemu: mode and metric as Ironwail picks them", () => {
   for (
     const [value, mode] of [[0, 0], [1, 1], [2.5, 2], [3, 3], [7, 3], [-1, 0]]
   ) {
-    assertEqual(softemu.R_SoftEmuMode(value), mode, `r_softemu ${value}`);
+    assertEqual(softemu.rSoftEmuMode(value), mode, `r_softemu ${value}`);
   }
-  const { R_SoftEmuMetric } = softemu;
+  const { rSoftEmuMetric } = softemu;
   // automatic: OKLab, but naive RGB for mode 3 in a map without a .lit
-  assertEqual(R_SoftEmuMetric(-1, 3, true), 0, "banded, no .lit");
-  assertEqual(R_SoftEmuMetric(-1, 3, false), 2, "banded, .lit or no map");
-  assertEqual(R_SoftEmuMetric(-1, 1, true), 2, "fine");
-  assertEqual(R_SoftEmuMetric(1, 3, true), 1, "explicit");
-  assertEqual(R_SoftEmuMetric(9, 3, true), 2, "clamped");
+  assertEqual(rSoftEmuMetric(-1, 3, true), 0, "banded, no .lit");
+  assertEqual(rSoftEmuMetric(-1, 3, false), 2, "banded, .lit or no map");
+  assertEqual(rSoftEmuMetric(-1, 1, true), 2, "fine");
+  assertEqual(rSoftEmuMetric(1, 3, true), 1, "explicit");
+  assertEqual(rSoftEmuMetric(9, 3, true), 2, "clamped");
 });
 
 Deno.test("r_softemu: the Bayer matrix is Ironwail's bayer01", () => {
@@ -204,15 +204,15 @@ Deno.test("r_softemu: the Bayer matrix is Ironwail's bayer01", () => {
   const seen = new Set();
   for (let y = 0; y < 16; y++) {
     for (let x = 0; x < 16; x++) {
-      const b = softemu.R_SoftEmuBayer(x, y);
+      const b = softemu.rSoftEmuBayer(x, y);
       assertEqual(b, ironwail(x, y), `bayer ${x},${y}`);
       seen.add(b);
     }
   }
   assertEqual(seen.size, 256, "every level once");
   assertEqual(
-    softemu.R_SoftEmuBayer(16, 3),
-    softemu.R_SoftEmuBayer(0, 3),
+    softemu.rSoftEmuBayer(16, 3),
+    softemu.rSoftEmuBayer(0, 3),
     "tiles",
   );
 });
@@ -231,14 +231,14 @@ Deno.test("r_softemu: each metric maps a palette colour to itself", () => {
   const target = new Float64Array(3);
   for (const metric of [0, 1, 2]) {
     palette.forEach((c, i) =>
-      softemu.R_SoftEmuNormalize(c[0], c[1], c[2], metric, out, i * 3)
+      softemu.rSoftEmuNormalize(c[0], c[1], c[2], metric, out, i * 3)
     );
     palette.forEach((c, i) => {
-      softemu.R_SoftEmuNormalize(c[0], c[1], c[2], metric, target, 0);
+      softemu.rSoftEmuNormalize(c[0], c[1], c[2], metric, target, 0);
       let best = -1;
       let bestDist = Infinity;
       for (let j = 0; j < palette.length; j++) {
-        const d = softemu.R_SoftEmuDistance(target, 0, out, j * 3, metric);
+        const d = softemu.rSoftEmuDistance(target, 0, out, j * 3, metric);
         if (d < bestDist) {
           bestDist = d;
           best = j;
@@ -248,27 +248,27 @@ Deno.test("r_softemu: each metric maps a palette colour to itself", () => {
     });
   }
   // OKLab: white is lightness 1, no chroma
-  softemu.R_SoftEmuNormalize(255, 255, 255, 2, target, 0);
+  softemu.rSoftEmuNormalize(255, 255, 255, 2, target, 0);
   if (Math.abs(target[0] - 1) > 1e-4 || Math.abs(target[1]) > 1e-4) {
     throw new Error(`white in OKLab: ${target}`);
   }
 });
 
 Deno.test("r_showtris and r_showbboxes: Ironwail's modes and colours", () => {
-  assertEqual(R_ShowTrisMode(0, 1), 0, "off");
-  assertEqual(R_ShowTrisMode(1, 1), 1, "through walls");
-  assertEqual(R_ShowTrisMode(2, 1), 2, "depth tested");
-  assertEqual(R_ShowTrisMode(1.5, 1), 2, "between: depth tested, as != 1");
-  assertEqual(R_ShowTrisMode(3, 1), 0, "out of range");
-  assertEqual(R_ShowTrisMode(1, 2), 0, "never in multiplayer");
+  assertEqual(rShowTrisMode(0, 1), 0, "off");
+  assertEqual(rShowTrisMode(1, 1), 1, "through walls");
+  assertEqual(rShowTrisMode(2, 1), 2, "depth tested");
+  assertEqual(rShowTrisMode(1.5, 1), 2, "between: depth tested, as != 1");
+  assertEqual(rShowTrisMode(3, 1), 0, "out of range");
+  assertEqual(rShowTrisMode(1, 2), 0, "never in multiplayer");
 
   // little-endian RGBA: red in the low byte
-  assertEqual(R_BBoxColor(1, mod_brush, 0), 0x7fff8080, "brush: light blue");
-  assertEqual(R_BBoxColor(1, mod_alias, 0), 0x7f408080, "alias");
-  assertEqual(R_BBoxColor(1, mod_sprite, 0), 0x7f4040ff, "sprite: red");
-  assertEqual(R_BBoxColor(1, -1, 0), 0x7f800080, "no model");
-  assertEqual(R_BBoxColor(1, mod_brush, 50), 0x7f0000ff, "alive: red");
-  assertEqual(R_BBoxColor(-1, mod_brush, 50), 0x7fffffff, "negative: white");
+  assertEqual(rBBoxColor(1, mod_brush, 0), 0x7fff8080, "brush: light blue");
+  assertEqual(rBBoxColor(1, mod_alias, 0), 0x7f408080, "alias");
+  assertEqual(rBBoxColor(1, mod_sprite, 0), 0x7f4040ff, "sprite: red");
+  assertEqual(rBBoxColor(1, -1, 0), 0x7f800080, "no model");
+  assertEqual(rBBoxColor(1, mod_brush, 50), 0x7f0000ff, "alive: red");
+  assertEqual(rBBoxColor(-1, mod_brush, 50), 0x7fffffff, "negative: white");
 });
 
 Deno.test("r_softemu: the pass palettizes and takes over the view blend", () => {
@@ -299,15 +299,15 @@ Deno.test("r_softemu: the pass palettizes and takes over the view blend", () => 
     clFrame.v_gamma = 1;
     clFrame.v_contrast = 1;
     softemu.r_softemu.value = 0;
-    assertEqual(R_PostprocessOwnsBlend(), false, "off: R_PolyBlend draws");
+    assertEqual(rPostprocessOwnsBlend(), false, "off: R_PolyBlend draws");
 
     softemu.r_softemu.value = 3;
-    assertEqual(R_PostprocessOwnsBlend(), true, "on: the pass blends");
+    assertEqual(rPostprocessOwnsBlend(), true, "on: the pass blends");
     vBlend.set([1, 0.5, 0, 0.25]);
     gl_polyblend.value = 1;
-    pp.R_PostprocessBeginView(r, true, 64, 48);
-    pp.R_PostprocessEndView(r);
-    R_GammaCorrect();
+    pp.rPostprocessBeginView(r, true, 64, 48);
+    pp.rPostprocessEndView(r);
+    rGammaCorrect();
     // the lookup table is drawn into its target first, then the view
     assertEqual(renders.length, 2, "table then pass");
     assertEqual(renders[0].target !== null, true, "table into a target");
@@ -324,15 +324,15 @@ Deno.test("r_softemu: the pass palettizes and takes over the view blend", () => 
 
     // same palette: the table is kept
     softemu.r_softemu.value = 1;
-    pp.R_PostprocessBeginView(r, true, 64, 48);
-    pp.R_PostprocessEndView(r);
-    R_GammaCorrect();
+    pp.rPostprocessBeginView(r, true, 64, 48);
+    pp.rPostprocessEndView(r);
+    rGammaCorrect();
     assertEqual(renders.length, 3, "no rebuild");
     assertEqual(renders[2].palettize, 1, "dithered variant");
     assertEqual(u.uDither.value, softemu.SOFTEMU_NOISESCALE, "dither amount");
   } finally {
     vid.VID_SetTestRenderer(null, 1);
-    pp.R_PostprocessContextRestored();
+    pp.rPostprocessContextRestored();
     softemu.r_softemu.value = oldSoftemu;
     clFrame.v_gamma = oldGamma;
     clFrame.v_contrast = oldContrast;

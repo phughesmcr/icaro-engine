@@ -3,17 +3,17 @@
 // R_DrawSkyChain (the skychain R_RecursiveWorldNode in gl_rsurf.c builds)
 //
 // Split out of gl_rsurf.ts: the sky layer and skybox materials, the sky
-// geometry and meshes, and their disposal (R_DisposeSkyMaterials).
+// geometry and meshes, and their disposal (rDisposeSkyMaterials).
 
 import * as THREE from "three";
-import { Sky_GetSkyBox } from "./gl_sky.ts";
+import { skyGetSkyBox } from "./gl_sky.ts";
 import {
-  GL_CreateSkyBoxMaterial,
-  GL_CreateSkyMaterial,
-  GL_SetAlphaSkySpeed,
-  GL_SetSkyBoxCubemap,
-  GL_SetSkyOrigin,
-  GL_SetSolidSkySpeed,
+  glCreateSkyBoxMaterial,
+  glCreateSkyMaterial,
+  glSetAlphaSkySpeed,
+  glSetSkyBoxCubemap,
+  glSetSkyOrigin,
+  glSetSolidSkySpeed,
   type SkyBoxNodeMaterial,
 } from "./gl_materials.ts";
 import { r_origin } from "../core/draw/render.ts";
@@ -21,24 +21,24 @@ import { type SkySurface } from "./glquake.ts";
 import { VERTEXSIZE } from "../core/model/mod_types.ts";
 import { model_state } from "../core/model/model_state.ts";
 import { MeshBasicNodeMaterial } from "three/webgpu";
-import { R_WarpTime } from "./gl_surf_anim.ts";
+import { rWarpTime } from "./gl_surf_anim.ts";
 import {
   _turbSkySurfaces,
   _waterMeshesInScene,
   _waterMeshesThisFrame,
-  R_SetStatic,
+  rSetStatic,
   worldGroup,
 } from "./gl_surf_state.ts";
 
 let skyBoxMaterial: SkyBoxNodeMaterial | null = null;
 
-export function R_SkyBoxMaterial(
+export function rSkyBoxMaterial(
   cubemap: THREE.CubeTexture,
 ): SkyBoxNodeMaterial {
   if (skyBoxMaterial === null) {
-    skyBoxMaterial = GL_CreateSkyBoxMaterial(cubemap);
+    skyBoxMaterial = glCreateSkyBoxMaterial(cubemap);
   } else {
-    GL_SetSkyBoxCubemap(skyBoxMaterial, cubemap);
+    glSetSkyBoxCubemap(skyBoxMaterial, cubemap);
   }
 
   return skyBoxMaterial;
@@ -49,7 +49,7 @@ export function R_SkyBoxMaterial(
 // Builds sky geometry in Quake coordinate space.
 // layer: 0 = solid layer, 1 = alpha layer
 
-function EmitSkyPolysQuake(
+function emitSkyPolysQuake(
   fa: SkySurface,
   layer: number,
 ): THREE.BufferGeometry | null {
@@ -114,26 +114,26 @@ function EmitSkyPolysQuake(
   return cached.geometry;
 }
 
-// R_DrawSkyChain
+// rDrawSkyChain
 
 export let solidSkyMaterial: MeshBasicNodeMaterial | null = null;
 export let alphaSkyMaterial: MeshBasicNodeMaterial | null = null;
 
 /**
- * Split out of R_DrawSkyChain (web-only) so R_WarmupMeshes can build the sky
+ * Split out of rDrawSkyChain (web-only) so rWarmupMeshes can build the sky
  * materials before the first frame. The code is unchanged.
  */
-export function R_EnsureSkyMaterials(): void {
+export function rEnsureSkyMaterials(): void {
   // Create or update sky materials from the sky textures (TSL NodeMaterials)
   if (model_state.solidskytexture && !solidSkyMaterial) {
-    solidSkyMaterial = GL_CreateSkyMaterial({
+    solidSkyMaterial = glCreateSkyMaterial({
       map: model_state.solidskytexture,
       layer: "solid",
     });
   }
 
   if (model_state.alphaskytexture && !alphaSkyMaterial) {
-    alphaSkyMaterial = GL_CreateSkyMaterial({
+    alphaSkyMaterial = glCreateSkyMaterial({
       map: model_state.alphaskytexture,
       layer: "alpha",
     });
@@ -141,7 +141,7 @@ export function R_EnsureSkyMaterials(): void {
 
   // Fallback if sky textures not loaded
   if (!solidSkyMaterial) {
-    solidSkyMaterial = GL_CreateSkyMaterial({
+    solidSkyMaterial = glCreateSkyMaterial({
       map: null,
       layer: "solid",
       fallbackColor: 0x3366aa,
@@ -158,14 +158,14 @@ let _skyMasking = false;
 let _skySeen = false;
 
 /** Whether a sky surface was drawn since the last call. */
-export function R_TakeSkySeen(): boolean {
+export function rTakeSkySeen(): boolean {
   const seen = _skySeen;
   _skySeen = false;
   return seen;
 }
 
 /** Starts or stops masking the sky; returns the scene holding the mask. */
-export function R_SetSkyMask(on: boolean): THREE.Scene {
+export function rSetSkyMask(on: boolean): THREE.Scene {
   if (_skyMaskScene === null) {
     _skyMaskScene = new THREE.Scene();
   }
@@ -181,35 +181,36 @@ export function R_SetSkyMask(on: boolean): THREE.Scene {
   return _skyMaskScene;
 }
 
-export function R_DrawSkyChain(s: SkySurface): void {
+/** @see WinQuake/gl_warp.c R_DrawSkyChain */
+export function rDrawSkyChain(s: SkySurface): void {
   if (!worldGroup) return;
   _skySeen = true;
   const parent = _skyMasking ? _skyMaskScene! : worldGroup;
 
-  R_EnsureSkyMaterials();
+  rEnsureSkyMaterials();
 
   // Skybox (gl_sky.ts): drawn on the sky surfaces in place of both layers
-  const sky = Sky_GetSkyBox();
+  const sky = skyGetSkyBox();
   const solidMaterial = sky !== null ?
-    R_SkyBoxMaterial(sky.cubemap) :
-    solidSkyMaterial!; // R_EnsureSkyMaterials made it
+    rSkyBoxMaterial(sky.cubemap) :
+    solidSkyMaterial!; // rEnsureSkyMaterials made it
 
   // Solid sky layer (background, speed = time*8)
-  const time = R_WarpTime();
+  const time = rWarpTime();
   let solidSpeed = time * 8;
   solidSpeed -= (solidSpeed | 0) & ~127;
-  GL_SetSolidSkySpeed(solidSpeed);
-  GL_SetSkyOrigin(r_origin[0], r_origin[1], r_origin[2]);
+  glSetSolidSkySpeed(solidSpeed);
+  glSetSkyOrigin(r_origin[0], r_origin[1], r_origin[2]);
 
   for (let fa: SkySurface | null = s; fa; fa = fa.texturechain) {
     if (!fa.polys) continue;
 
-    const geometry = EmitSkyPolysQuake(fa, 0);
+    const geometry = emitSkyPolysQuake(fa, 0);
     if (geometry) {
       // Cache sky mesh on surface, keyed by layer
       let mesh = fa._skyMesh;
       if (!mesh) {
-        mesh = R_SetStatic(new THREE.Mesh(geometry, solidMaterial));
+        mesh = rSetStatic(new THREE.Mesh(geometry, solidMaterial));
         fa._skyMesh = mesh;
       } else {
         if (mesh.geometry !== geometry) mesh.geometry = geometry;
@@ -231,16 +232,16 @@ export function R_DrawSkyChain(s: SkySurface): void {
   if (alphaSkyMaterial && sky === null && !_skyMasking) {
     let alphaSpeed = time * 16;
     alphaSpeed -= (alphaSpeed | 0) & ~127;
-    GL_SetAlphaSkySpeed(alphaSpeed);
+    glSetAlphaSkySpeed(alphaSpeed);
 
     for (let fa: SkySurface | null = s; fa; fa = fa.texturechain) {
       if (!fa.polys) continue;
 
-      const geometry = EmitSkyPolysQuake(fa, 1);
+      const geometry = emitSkyPolysQuake(fa, 1);
       if (geometry) {
         let mesh = fa._skyMesh2;
         if (!mesh) {
-          mesh = R_SetStatic(new THREE.Mesh(geometry, alphaSkyMaterial));
+          mesh = rSetStatic(new THREE.Mesh(geometry, alphaSkyMaterial));
           fa._skyMesh2 = mesh;
         } else {
           if (mesh.geometry !== geometry) mesh.geometry = geometry;
@@ -259,8 +260,8 @@ export function R_DrawSkyChain(s: SkySurface): void {
   }
 }
 
-/** GL_BuildLightmaps: reset so the next map's sky textures are used. */
-export function R_DisposeSkyMaterials(): void {
+/** glBuildLightmaps: reset so the next map's sky textures are used. */
+export function rDisposeSkyMaterials(): void {
   if (solidSkyMaterial) {
     solidSkyMaterial.dispose();
     solidSkyMaterial = null;

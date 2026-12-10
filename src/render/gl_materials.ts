@@ -145,12 +145,12 @@ const _uSkyFog: Vec4Uniform = uniform(new THREE.Vector4(0, 0, 0, 0));
 const _uParticleUnits: FloatUniform = uniform(1);
 const _uFullbrights: FloatUniform = uniform(1).setGroup(renderGroup);
 
-export function GL_SetLightmapOnly(value: number): void {
+export function glSetLightmapOnly(value: number): void {
   _uLightmapOnly.value = value;
 }
 
 /** gl_fullbrights, 0 or 1 */
-export function GL_SetFullbrights(value: number): void {
+export function glSetFullbrights(value: number): void {
   _uFullbrights.value = value;
 }
 
@@ -164,39 +164,39 @@ function _worldTexel(base: Vec3Node, layer: TexNode): Vec3Node {
   ) as unknown as Vec3Node;
 }
 
-export function GL_SetLightmapScale(value: number): void {
+export function glSetLightmapScale(value: number): void {
   _uLightmapScale.value = value;
 }
 
-export function GL_SetWaterWarpTime(value: number): void {
+export function glSetWaterWarpTime(value: number): void {
   _uWaterWarpTime.value = value;
 }
 
-export function GL_GetWaterWarpTime(): number {
+export function glGetWaterWarpTime(): number {
   return _uWaterWarpTime.value;
 }
 
-export function GL_SetTurbTime(value: number): void {
+export function glSetTurbTime(value: number): void {
   _uTurbTime.value = value;
 }
 
-export function GL_GetTurbTime(): number {
+export function glGetTurbTime(): number {
   return _uTurbTime.value;
 }
 
-export function GL_SetSkyOrigin(x: number, y: number, z: number): void {
+export function glSetSkyOrigin(x: number, y: number, z: number): void {
   _uSkyOrigin.value.set(x, y, z);
 }
 
-export function GL_SetSolidSkySpeed(value: number): void {
+export function glSetSolidSkySpeed(value: number): void {
   _uSolidSkySpeed.value = value;
 }
 
-export function GL_SetAlphaSkySpeed(value: number): void {
+export function glSetAlphaSkySpeed(value: number): void {
   _uAlphaSkySpeed.value = value;
 }
 
-export function GL_SetSkyFog(
+export function glSetSkyFog(
   r: number,
   g: number,
   b: number,
@@ -205,11 +205,11 @@ export function GL_SetSkyFog(
   _uSkyFog.value.set(r, g, b, a);
 }
 
-export function GL_GetSkyFog(): THREE.Vector4 {
+export function glGetSkyFog(): THREE.Vector4 {
   return _uSkyFog.value;
 }
 
-// Scene fog (gl_rmain.ts R_SetupFog sets scene.fogNode to this). three's own
+// Scene fog (gl_rmain.ts rSetupFog sets scene.fogNode to this). three's own
 // FogExp2 node mixes in the linear working space, before the output
 // conversion. Ironwail and GLQuake mix in display space, as dev's
 // WebGLRenderer did (fog_fragment after colorspace_fragment), so the mix is
@@ -219,7 +219,7 @@ const _uSceneFogDensity: FloatUniform = uniform(0.0);
 let _sceneFogNode: Vec4Node | null = null;
 
 /** Fog colour in sRGB [0, 1] and the FogExp2 density (per unit of depth) */
-export function GL_SetSceneFog(
+export function glSetSceneFog(
   r: number,
   g: number,
   b: number,
@@ -234,7 +234,7 @@ export function GL_SetSceneFog(
  * is off) it passes the colour through untouched, not round-tripped through
  * sRGB.
  */
-export function GL_GetSceneFogNode(): Vec4Node {
+export function glGetSceneFogNode(): Vec4Node {
   if (_sceneFogNode === null) {
     const factor = densityFogFactor(_uSceneFogDensity);
     const mixed = mix(_toSRGB(output.rgb), _uSceneFogColor, factor);
@@ -247,7 +247,7 @@ export function GL_GetSceneFogNode(): Vec4Node {
   return _sceneFogNode;
 }
 
-export function GL_SetParticleUnits(value: number): void {
+export function glSetParticleUnits(value: number): void {
   _uParticleUnits.value = value;
 }
 
@@ -292,31 +292,31 @@ const _uFullLight: FloatUniform = uniform(0).setGroup(renderGroup);
 // > 0: a surface drawn this frame has dynamic light in the dlight plane
 const _uDynamicLightmaps: FloatUniform = uniform(0).setGroup(renderGroup);
 
-/** Sets the styles' values from d_lightstylevalue, each over divisor. */
-export function GL_SetLightstyles(
+/** Sets the styles' values from dLightStyleValue, each over divisor. */
+export function glSetLightstyles(
   values: ArrayLike<number>,
   divisor: number,
 ): void {
   for (let i = 0; i < 255; i++) _lightstyleValues[i] = values[i] / divisor;
 }
 
-export function GL_GetLightstyle(style: number): number {
+export function glGetLightstyle(style: number): number {
   return _lightstyleValues[style];
 }
 
-export function GL_SetFullLight(value: number): void {
+export function glSetFullLight(value: number): void {
   _uFullLight.value = value;
 }
 
-export function GL_GetFullLight(): number {
+export function glGetFullLight(): number {
   return _uFullLight.value;
 }
 
-export function GL_SetDynamicLightmaps(active: boolean): void {
+export function glSetDynamicLightmaps(active: boolean): void {
   _uDynamicLightmaps.value = active ? 1 : 0;
 }
 
-export function GL_GetDynamicLightmaps(): boolean {
+export function glGetDynamicLightmaps(): boolean {
   return _uDynamicLightmaps.value > 0;
 }
 
@@ -435,7 +435,7 @@ export type WorldNodeMaterial = MeshBasicNodeMaterial & {
 
 /**
  * Builds the SURF_UNDERWATER vertex displacement node (WinQuake/gl_rsurf.c
- * DrawGLWaterPoly):
+ * drawGLWaterPoly):
  *   nv[0] = v[0] + 8 * sin(v[1] * 0.05 + t) * sin(v[2] * 0.05 + t)
  *   nv[1] = v[1] + 8 * sin(v[0] * 0.05 + t) * sin(v[2] * 0.05 + t)
  *   nv[2] = v[2]
@@ -464,7 +464,7 @@ function _buildUnderwaterPositionNode() {
  * - Optional SURF_UNDERWATER sinusoidal vertex warp
  * - Native Three.js scene.fog support
  */
-export function GL_CreateWorldMaterial(
+export function glCreateWorldMaterial(
   options: WorldMaterialOptions,
 ): WorldNodeMaterial {
   const diffuseMap = options.diffuseMap ?? null;
@@ -564,17 +564,17 @@ interface WorldArrayMaterialOptions {
 }
 
 /**
- * GL_CreateWorldMaterial for a batch drawing surfaces of many textures (a
+ * glCreateWorldMaterial for a batch drawing surfaces of many textures (a
  * texture array) and many lightmap blocks (a lightmap array). Each vertex
  * carries texLayer (the diffuse layer, or -1 - slot for a texture animation:
  * layerMap[slot], see gl_world_arrays.ts) and lmPage (the lightmap block's
  * layer of lightmapArray). Both
  * are resolved in the vertex stage and reach the fragment shader as flat
  * integer varyings, so the fragment shader does no uniform array lookup. The
- * blend is GL_CreateWorldMaterial's lit branch (an unlit batch has no
+ * blend is glCreateWorldMaterial's lit branch (an unlit batch has no
  * lightmapArray and takes its diffuse texel as is).
  */
-export function GL_CreateWorldArrayMaterial(
+export function glCreateWorldArrayMaterial(
   options: WorldArrayMaterialOptions,
 ): WorldNodeMaterial {
   const underwater = options.underwater === true;
@@ -584,7 +584,7 @@ export function GL_CreateWorldArrayMaterial(
     alphaTest: options.alphaTest ?? 0,
     fog: true,
   }) as WorldNodeMaterial;
-  // see GL_CreateWorldMaterial: no built-in lighting
+  // see glCreateWorldMaterial: no built-in lighting
   material.lights = false;
 
   const texLayer = attribute("texLayer", "float");
@@ -639,7 +639,7 @@ export function GL_CreateWorldArrayMaterial(
  * Updates diffuse and fullbright textures on an animated world material in
  * place without triggering a shader recompile. Returns true when changed.
  */
-export function GL_UpdateWorldMaterialTextures(
+export function glUpdateWorldMaterialTextures(
   material: THREE.Material,
   diffuse: THREE.Texture | null,
   fullbright: THREE.Texture | null,
@@ -682,7 +682,7 @@ interface TurbMaterialOptions {
   fallbackColor?: number;
   /**
    * Which faces draw: FrontSide (gl_cull) for a brush entity's water
-   * (R_WaterSurfaceGeometry's winding) and for the world's batched water, whose
+   * (rWaterSurfaceGeometry's winding) and for the world's batched water, whose
    * paired faces (one per side of the surface, as the BSP walk picks by
    * viewer side) would blend twice otherwise.
    */
@@ -696,7 +696,7 @@ interface TurbMaterialOptions {
  * - Optional lightmap (uv1) for r_litwater 1
  * - Configurable alpha/opacity and native scene.fog
  */
-export function GL_CreateTurbMaterial(
+export function glCreateTurbMaterial(
   options: TurbMaterialOptions,
 ): MeshBasicNodeMaterial {
   const diffuseMap = options.diffuseMap ?? null;
@@ -773,7 +773,7 @@ interface SkyMaterialOptions {
  * Creates a TSL MeshBasicNodeMaterial for Quake's dual-layer scrolling sky
  * (gl_warp.c EmitSkyPolys) with Ironwail's flat r_skyfog mix.
  */
-export function GL_CreateSkyMaterial(
+export function glCreateSkyMaterial(
   options: SkyMaterialOptions,
 ): MeshBasicNodeMaterial {
   const map = options.map ?? null;
@@ -830,7 +830,7 @@ export type SkyBoxNodeMaterial = MeshBasicNodeMaterial & {
  * Creates a TSL MeshBasicNodeMaterial for Ironwail's skybox cubemap surfaces
  * with flat r_skyfog blending.
  */
-export function GL_CreateSkyBoxMaterial(
+export function glCreateSkyBoxMaterial(
   cubemap: THREE.CubeTexture,
 ): SkyBoxNodeMaterial {
   const material = new MeshBasicNodeMaterial({
@@ -863,7 +863,7 @@ export function GL_CreateSkyBoxMaterial(
   return material;
 }
 
-export function GL_SetSkyBoxCubemap(
+export function glSetSkyBoxCubemap(
   material: SkyBoxNodeMaterial,
   cubemap: THREE.CubeTexture,
 ): void {
@@ -1151,14 +1151,14 @@ export class AliasMaterial extends MeshBasicNodeMaterial {
   }
 }
 
-export function GL_CreateAliasMaterial(
+export function glCreateAliasMaterial(
   options: AliasMaterialOptions = {},
 ): AliasMaterial {
   return new AliasMaterial(options);
 }
 
 /** MD5 replacement models share the exact same pose-lerped GPU-lit pipeline. */
-export function GL_CreateMD5Material(
+export function glCreateMD5Material(
   options: AliasMaterialOptions = {},
 ): AliasMaterial {
   return new AliasMaterial(options);
@@ -1166,7 +1166,7 @@ export function GL_CreateMD5Material(
 
 // 5. Sprites, Particles & Additive Dlight Coronas
 
-export function GL_CreateSpriteMaterial(
+export function glCreateSpriteMaterial(
   map: THREE.Texture | null,
   decal = false,
 ): MeshBasicNodeMaterial {
@@ -1205,7 +1205,7 @@ export type ParticleNodeMaterial = SpriteNodeMaterial & {
  * is 1 - r^2, worked out here instead.
  * @see Quakespasm-Spiked Quake/r_part_fte.c P_LoadTexture
  */
-export function GL_CreateScriptParticleMaterial(): MeshBasicNodeMaterial {
+export function glCreateScriptParticleMaterial(): MeshBasicNodeMaterial {
   const material = new MeshBasicNodeMaterial({
     depthWrite: false,
     transparent: true,
@@ -1227,7 +1227,7 @@ export function GL_CreateScriptParticleMaterial(): MeshBasicNodeMaterial {
  * Untextured beams: solid along their length, fading to their edges
  * @see Quakespasm-Spiked Quake/r_part_fte.c P_LoadTexture
  */
-export function GL_CreateBeamParticleMaterial(): MeshBasicNodeMaterial {
+export function glCreateBeamParticleMaterial(): MeshBasicNodeMaterial {
   const material = new MeshBasicNodeMaterial({
     depthWrite: false,
     transparent: true,
@@ -1253,7 +1253,7 @@ export function GL_CreateBeamParticleMaterial(): MeshBasicNodeMaterial {
  * quad's corners, so these fade into it themselves.
  * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_DrawParticles
  */
-export function GL_CreateAtlasParticleMaterial(
+export function glCreateAtlasParticleMaterial(
   map: THREE.Texture,
   invmod: boolean,
 ): { material: MeshBasicNodeMaterial; setMap: (map: THREE.Texture) => void } {
@@ -1297,7 +1297,7 @@ export function GL_CreateAtlasParticleMaterial(
  *   _uParticleUnits support
  * - Native scene.fog support
  */
-export function GL_CreateParticleMaterial(
+export function glCreateParticleMaterial(
   map: THREE.Texture | null,
   size: number,
   positionAttribute: THREE.InstancedBufferAttribute | null = null,
@@ -1345,7 +1345,7 @@ export function GL_CreateParticleMaterial(
   return material;
 }
 
-export function GL_SetParticleMaterialTexture(
+export function glSetParticleMaterialTexture(
   material: ParticleNodeMaterial,
   map: THREE.Texture | null,
 ): void {
@@ -1354,7 +1354,7 @@ export function GL_SetParticleMaterialTexture(
   material.userData.texNode.value = map ?? _getWhiteTexture();
 }
 
-export function GL_SetParticleMaterialSize(
+export function glSetParticleMaterialSize(
   material: ParticleNodeMaterial,
   size: number,
 ): void {
@@ -1366,7 +1366,7 @@ export function GL_SetParticleMaterialSize(
  * Draws a soft radial additive glow (like original GLQuake's flashblend
  * corona) with zero PointLights and zero shader bucket recompilations.
  */
-export function GL_CreateDlightCoronaMaterial(
+export function glCreateDlightCoronaMaterial(
   hexOrColor: THREE.ColorRepresentation = 0xffaa44,
 ): SpriteNodeMaterial {
   const uTint: ColorUniform = uniform(new THREE.Color(hexOrColor));
@@ -1401,7 +1401,7 @@ export interface GammaUniforms {
   uDither: FloatUniform;
 }
 
-export function GL_CreateGammaUniforms(): GammaUniforms {
+export function glCreateGammaUniforms(): GammaUniforms {
   return {
     // three samples render targets top row first (its QuadMesh flips uv);
     // this pass draws a PlaneGeometry, whose uv is bottom-up
@@ -1455,7 +1455,7 @@ function _tslTriNoise(xIn: FloatNode): FloatNode {
  * Creates a TSL NodeMaterial for QuakeSpasm's gamma/contrast pass and
  * Ironwail's r_softemu palettization (palettize = 0 none, 1 dithered, 2 plain).
  */
-export function GL_CreateGammaMaterial(
+export function glCreateGammaMaterial(
   palettize: 0 | 1 | 2,
   uniforms: GammaUniforms,
 ): NodeMaterial {
@@ -1517,7 +1517,7 @@ export type SoftEmuLutMaterial = NodeMaterial & {
  * software-emulation palette lookup table on the GPU for metrics:
  * 0 = Naive RGB, 1 = Riemersma, 2 = OKLab.
  */
-export function GL_CreateSoftEmuLutMaterial(
+export function glCreateSoftEmuLutMaterial(
   paletteTex: THREE.DataTexture,
 ): SoftEmuLutMaterial {
   const material = new NodeMaterial() as SoftEmuLutMaterial;
@@ -1660,7 +1660,7 @@ export type ScreenWarpMaterial = NodeMaterial & {
  * Creates a TSL NodeMaterial for Ironwail's underwater screen warp
  * (gl_screenwarp.ts).
  */
-export function GL_CreateScreenWarpMaterial(
+export function glCreateScreenWarpMaterial(
   warpAmp = 1 / 256,
 ): ScreenWarpMaterial {
   const material = new NodeMaterial() as ScreenWarpMaterial;
@@ -1711,7 +1711,7 @@ export type MirrorNodeMaterial = MeshBasicNodeMaterial & {
  * (gl_rmirror.ts): mixes projective reflection with the mirror surface texture
  * in display space.
  */
-export function GL_CreateMirrorMaterial(
+export function glCreateMirrorMaterial(
   textureMatrix: THREE.Matrix4,
 ): MirrorNodeMaterial {
   const material = new MeshBasicNodeMaterial({
@@ -1764,7 +1764,7 @@ export type ShowTrisMaterial = NodeMaterial & {
  * (gl_rdebug.ts). Supports both unindexed BatchedMesh (via vertexIndex
  * barycentric edges) and indexed meshes (via wireframe mode).
  */
-export function GL_CreateShowTrisMaterial(
+export function glCreateShowTrisMaterial(
   depthTest: boolean,
   offset: number,
 ): ShowTrisMaterial {
@@ -1816,8 +1816,8 @@ export function GL_CreateShowTrisMaterial(
   return material;
 }
 
-/** Fullscreen color blend overlay material (R_PolyBlend & XR_PolyBlend). */
-export function GL_CreatePolyBlendMaterial(): MeshBasicNodeMaterial {
+/** Fullscreen color blend overlay material (rPolyBlend & XR_PolyBlend). */
+export function glCreatePolyBlendMaterial(): MeshBasicNodeMaterial {
   const material = new MeshBasicNodeMaterial({
     transparent: true,
     depthTest: false,
@@ -1830,8 +1830,8 @@ export function GL_CreatePolyBlendMaterial(): MeshBasicNodeMaterial {
   return material;
 }
 
-/** Alias model ground-plane shadow material (GL_DrawAliasShadow). */
-export function GL_CreateShadowMaterial(): MeshBasicNodeMaterial {
+/** Alias model ground-plane shadow material (glDrawAliasShadow). */
+export function glCreateShadowMaterial(): MeshBasicNodeMaterial {
   const material = new MeshBasicNodeMaterial({
     color: 0x000000,
     transparent: true,

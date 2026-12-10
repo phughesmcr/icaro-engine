@@ -1,10 +1,10 @@
 // Origin: WinQuake/gl_rmain.c
-// frustum culling (frustum, R_CullBox,
-// SignbitsForPlane) and modelorg, plus the WebXR per-eye frusta
+// frustum culling (frustum, rCullBox,
+// signbitsForPlane) and modelorg, plus the WebXR per-eye frusta
 // Split out of gl_rmain.ts so gl_rsurf.ts and gl_rdebug.ts can cull without
 // importing gl_rmain.ts, which imports them (the renderer import cycle).
 // gl_rmain.ts still builds
-// frustum[] in R_SetFrustum.
+// frustum[] in rSetFrustum.
 
 import { isXRActive, XR_SetupFrusta } from "../platform/vid_state.ts";
 import { boxOnPlaneSide, type Vec3Read } from "../core/common/mathlib.ts";
@@ -23,27 +23,28 @@ export const frustum: mplane_t[] = [
 ];
 
 // WebXR: one frustum per eye, built from the headset pose by
-// R_SetupXRFrustum. Four views covers stereo and quad-view headsets.
+// rSetupXRFrustum. Four views covers stereo and quad-view headsets.
 const MAX_XR_VIEWS = 4;
-const r_xrfrustum: mplane_t[][] = [];
+const rXRFrustum: mplane_t[][] = [];
 for (let v = 0; v < MAX_XR_VIEWS; v++) {
-  r_xrfrustum.push([
+  rXRFrustum.push([
     new mplane_t(),
     new mplane_t(),
     new mplane_t(),
     new mplane_t(),
   ]);
 }
-let r_xrviews = -1; // -1: not in XR, R_CullBox uses frustum[]
+let rXRViews = -1; // -1: not in XR, rCullBox uses frustum[]
 
-// R_CullBox
+// rCullBox
 //
 // Returns true if the box is completely outside the frustum
 
-export function R_CullBox(mins: Vec3Read, maxs: Vec3Read): boolean {
-  // WebXR: the headset's eyes, not the body (see R_SetupXRFrustum)
-  if (r_xrviews >= 0) {
-    return R_CullBoxViews(mins, maxs, r_xrfrustum, r_xrviews);
+/** @see WinQuake/gl_rmain.c R_CullBox */
+export function rCullBox(mins: Vec3Read, maxs: Vec3Read): boolean {
+  // WebXR: the headset's eyes, not the body (see rSetupXRFrustum)
+  if (rXRViews >= 0) {
+    return rCullBoxViews(mins, maxs, rXRFrustum, rXRViews);
   }
 
   for (let i = 0; i < 4; i++) {
@@ -58,7 +59,7 @@ export function R_CullBox(mins: Vec3Read, maxs: Vec3Read): boolean {
 // Web addition for WebXR: true if the box is outside each of the first
 // numviews four-plane frusta in views, so a box any eye can see is kept.
 // With no views (no headset pose yet) nothing is culled.
-export function R_CullBoxViews(
+export function rCullBoxViews(
   mins: Vec3Read,
   maxs: Vec3Read,
   views: mplane_t[][],
@@ -82,36 +83,37 @@ export function R_CullBoxViews(
   return numviews > 0;
 }
 
-// R_SetupXRFrustum
+// rSetupXRFrustum
 //
-// Web addition for WebXR (XR-1). R_SetFrustum builds frustum[] from
+// Web addition for WebXR (XR-1). rSetFrustum builds frustum[] from
 // r_refdef.viewangles, the body's view, as GLQuake does for its one camera.
 // In XR the headset looks around on its own, and culling BSP nodes and brush
 // models with the body's frustum dropped sky, water, doors and torches the
-// head could see. Runs after R_SetupGL has posed the XR rig, and points
-// R_CullBox at one frustum per eye. Outside XR it leaves R_CullBox on
+// head could see. Runs after rSetupGL has posed the XR rig, and points
+// rCullBox at one frustum per eye. Outside XR it leaves rCullBox on
 // frustum[], unchanged.
 
-export function R_SetupXRFrustum(): void {
+export function rSetupXRFrustum(): void {
   if (isXRActive() === false) {
-    r_xrviews = -1;
+    rXRViews = -1;
     return;
   }
 
-  r_xrviews = XR_SetupFrusta(r_xrfrustum);
+  rXRViews = XR_SetupFrusta(rXRFrustum);
 
-  for (let v = 0; v < r_xrviews; v++) {
+  for (let v = 0; v < rXRViews; v++) {
     for (let i = 0; i < 4; i++) {
-      const p = r_xrfrustum[v][i];
+      const p = rXRFrustum[v][i];
       p.type = PLANE_ANYZ;
-      p.signbits = SignbitsForPlane(p);
+      p.signbits = signbitsForPlane(p);
     }
   }
 }
 
-// SignbitsForPlane
+// signbitsForPlane
 
-export function SignbitsForPlane(out: mplane_t): number {
+/** @see WinQuake/gl_rmain.c SignbitsForPlane */
+export function signbitsForPlane(out: mplane_t): number {
   // for fast box on planeside test
   let bits = 0;
   for (let j = 0; j < 3; j++) {

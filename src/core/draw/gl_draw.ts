@@ -75,7 +75,7 @@ let hostBasepal: Uint8Array | null = null;
 // d_8to24table for palette conversion
 let d_8to24table: Uint32Array | null = null;
 
-// Renderer.textureModeChanged (GL_UpdateTextureFiltering): re-filters the
+// Renderer.textureModeChanged (glUpdateTextureFiltering): re-filters the
 // loaded textures after gl_texturemode. Null until the client sets it.
 let _textureModeChanged: (() => void) | null = null;
 

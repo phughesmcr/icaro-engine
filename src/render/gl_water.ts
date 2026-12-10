@@ -1,24 +1,24 @@
-// Origin: WinQuake/gl_rsurf.c; WinQuake/gl_warp.c; QuakeSpasm Quake/gl_rmisc.c; Ironwail Quake/gl_rmisc.c; QuakeSpasm Quake/r_world.c; Ironwail Quake/r_brush.c
-// The turbulent branches of R_RenderBrushPoly, R_DrawWaterSurfaces and
-// R_DrawBrushModel, and EmitWaterPolys.
+// Origin: WinQuake/gl_rsurf.c; WinQuake/gl_warp.c; QuakeSpasm Quake/gl_rmisc.c; Ironwail Quake/gl_rmisc.c; QuakeSpasm Quake/r_world.c; Ironwail Quake/r_brush.c; Ironwail Quake/gl_rmain.c
+// The turbulent branches of rRenderBrushPoly, rDrawWaterSurfaces and
+// rDrawBrushModel, and EmitWaterPolys.
 // Liquid alpha: QuakeSpasm Quake/gl_rmisc.c (GL_WaterAlphaForTextureType,
 // R_SetWateralpha_f), Ironwail Quake/gl_rmisc.c R_ParseWorldspawn
 // Lit water and brush liquids: QuakeSpasm Quake/r_world.c
 // R_DrawTextureChains_Water, Ironwail Quake/r_brush.c R_DrawBrushModels_Water
 //
 // Split out of gl_rsurf.ts: liquid materials, the world's water batches
-// (R_BuildWaterBatches, R_UpdateWaterBatches, R_ClearWaterBatches) and brush
-// entities' liquids (R_BuildBrushLiquids, R_UpdateBrushLiquids).
+// (rBuildWaterBatches, rUpdateWaterBatches, rClearWaterBatches) and brush
+// entities' liquids (rBuildBrushLiquids, rUpdateBrushLiquids).
 
 import * as THREE from "three";
 import {
   type BrushLiquid,
-  GL_RegisterCullMaterial,
+  glRegisterCullMaterial,
   r_wateralpha,
   type RenderEntity,
 } from "./glquake.ts";
-import { R_MergeBatchDraws } from "./gl_world_batch.ts";
-import { GL_CreateTurbMaterial, GL_SetTurbTime } from "./gl_materials.ts";
+import { rMergeBatchDraws } from "./gl_world_batch.ts";
+import { glCreateTurbMaterial, glSetTurbTime } from "./gl_materials.ts";
 import {
   ENTALPHA_DECODE,
   ENTALPHA_DEFAULT,
@@ -41,15 +41,15 @@ import {
   VERTEXSIZE,
 } from "../core/model/mod_types.ts";
 import { ComParser } from "../core/common/common.ts";
-import { r_state } from "./r_state.ts";
+import { rState } from "./r_state.ts";
 import { r_bound } from "../core/draw/r_bind.ts";
 import type { MeshBasicNodeMaterial } from "three/webgpu";
 import {
-  r_clock,
-  R_TextureAnimationFrame,
-  R_WaterWarpTime,
+  rClock,
+  rTextureAnimationFrame,
+  rWaterWarpTime,
 } from "./gl_surf_anim.ts";
-import { R_FillLightStyles, R_LightStylesAttribute } from "./gl_surf_polys.ts";
+import { rFillLightStyles, rLightStylesAttribute } from "./gl_surf_polys.ts";
 import {
   _leafNumbers,
   _turbSkySurfaces,
@@ -57,20 +57,20 @@ import {
   _waterMeshesThisFrame,
   type BatchTexture,
   instanceVisInfo,
-  R_BatchTextureId,
-  R_NumberLeaves,
-  R_SetStatic,
-  R_SurfaceOrder,
+  rBatchTextureId,
   type RenderSurface,
+  rNumberLeaves,
+  rSetStatic,
+  rSurfaceOrder,
   worldBatchedMeshes,
 } from "./gl_surf_state.ts";
 import {
   BLOCK_HEIGHT,
   BLOCK_WIDTH,
-  lightmap_gpu_used,
+  lightmapGpuUsed,
   MAX_SANITY_LIGHTMAPS,
-  R_BlockLightmap,
-  R_UpdateSurfaceLightmap,
+  rBlockLightmap,
+  rUpdateSurfaceLightmap,
 } from "./gl_lightmap.ts";
 
 /**
@@ -86,18 +86,18 @@ export const r_litwater = { name: "r_litwater", string: "1", value: 1 };
  * A liquid face with a lightmap: SURF_DRAWTURB without SURF_DRAWTILED
  * (mod_brush.ts Mod_LoadFaces, from QuakeSpasm/Ironwail)
  */
-export function R_IsLitTurb(s: msurface_t): boolean {
+export function rIsLitTurb(s: msurface_t): boolean {
   return (s.flags & (SURF_DRAWTURB | SURF_DRAWTILED)) === SURF_DRAWTURB;
 }
 
 /** QuakeSpasm/Ironwail R_DrawBrushModels_Water's choice of program */
-export function R_LitWaterActive(): boolean {
+export function rLitWaterActive(): boolean {
   const cl = r_bound.r_world;
   return cl !== null && cl.worldmodel != null &&
     cl.worldmodel.haslitwater === true && r_litwater.value !== 0;
 }
 
-/** One surface of a world water batch group (R_CollectWaterBatchGroups). */
+/** One surface of a world water batch group (rCollectWaterBatchGroups). */
 interface WaterSurfaceData {
   leaves: mleaf_t[];
   surf: msurface_t;
@@ -117,7 +117,7 @@ interface WaterBatchGroup {
   surfaceData: WaterSurfaceData[];
 }
 
-/** One world water batch: its mesh and what R_UpdateWaterBatches picks from. */
+/** One world water batch: its mesh and what rUpdateWaterBatches picks from. */
 interface WaterBatch {
   mesh: THREE.BatchedMesh;
   texture: texture_t;
@@ -127,7 +127,7 @@ interface WaterBatch {
   surf: msurface_t;
 }
 
-// The world's water batches (R_BuildWaterBatches), one BatchedMesh per
+// The world's water batches (rBuildWaterBatches), one BatchedMesh per
 // (texture, lit lightmap block). They live in a group of their own, not
 // worldGroup's children, which build_bench hashes; each is also in
 // worldBatchedMeshes and instanceVisInfo, so the PVS pass shows them.
@@ -151,8 +151,8 @@ const _brushWaterMaterialCache = new Map<number, MeshBasicNodeMaterial>();
 //
 // QS reparses the worldspawn in R_NewMap and its cvar callbacks override the
 // map's values when a cvar is set. This port's cvars have no callbacks and
-// R_NewMap is in gl_rmisc.ts, so the values are parsed lazily after
-// GL_BuildLightmaps (which R_NewMap calls) and a cvar is applied once its value
+// rNewMap is in gl_rmisc.ts, so the values are parsed lazily after
+// glBuildLightmaps (which rNewMap calls) and a cvar is applied once its value
 // changes.
 //
 // Ironwail (gl_rmisc.c R_ParseWorldspawn at 3fa96fe) also keeps a liquid
@@ -162,11 +162,16 @@ const _brushWaterMaterialCache = new Map<number, MeshBasicNodeMaterial>();
 // asked for them. Setting a cvar during the map still applies it to every
 // liquid (Ironwail's callbacks only warn), until the next map load. QS gates
 // neither; GLQuake has neither the keys nor the gate.
-let map_wateralpha = 1;
-let map_lavaalpha = 0;
-let map_slimealpha = 0;
-let map_telealpha = 0;
-let map_fallbackalpha = 1;
+/** @see Ironwail Quake/gl_rmain.c map_wateralpha */
+let mapWaterAlpha = 1;
+/** @see Ironwail Quake/gl_rmain.c map_lavaalpha */
+let mapLavaAlpha = 0;
+/** @see Ironwail Quake/gl_rmain.c map_slimealpha */
+let mapSlimeAlpha = 0;
+/** @see Ironwail Quake/gl_rmain.c map_telealpha */
+let mapTeleAlpha = 0;
+/** @see Ironwail Quake/gl_rmain.c map_fallbackalpha */
+let mapFallbackAlpha = 1;
 let _liquidAlphaWorld: model_t | null = null; // the worldmodel the map_*alpha values are for
 // the cvar values last applied, standing in for QS's cvar callbacks
 let _seenWaterAlpha = 1;
@@ -175,18 +180,19 @@ let _seenSlimeAlpha = 0;
 let _seenTeleAlpha = 0;
 
 // R_ParseWorldspawn (Ironwail gl_rmisc.c)
-function R_ParseWorldspawn(worldmodel: model_t | null): void {
+/** @see QuakeSpasm Quake/gl_rmisc.c R_ParseWorldspawn */
+function rParseWorldspawn(worldmodel: model_t | null): void {
   // Ironwail always has a worldmodel here; without one there is no vis to
   // gate on, so the cvars apply as they are.
   const vised = worldmodel !== null ?
     worldmodel.contentstransparent :
     (SURF_DRAWWATER | SURF_DRAWLAVA | SURF_DRAWSLIME | SURF_DRAWTELE);
 
-  map_fallbackalpha = r_wateralpha.value;
-  map_wateralpha = (vised & SURF_DRAWWATER) !== 0 ? r_wateralpha.value : 1;
-  map_lavaalpha = (vised & SURF_DRAWLAVA) !== 0 ? r_lavaalpha.value : 1;
-  map_telealpha = (vised & SURF_DRAWTELE) !== 0 ? r_telealpha.value : 1;
-  map_slimealpha = (vised & SURF_DRAWSLIME) !== 0 ? r_slimealpha.value : 1;
+  mapFallbackAlpha = r_wateralpha.value;
+  mapWaterAlpha = (vised & SURF_DRAWWATER) !== 0 ? r_wateralpha.value : 1;
+  mapLavaAlpha = (vised & SURF_DRAWLAVA) !== 0 ? r_lavaalpha.value : 1;
+  mapTeleAlpha = (vised & SURF_DRAWTELE) !== 0 ? r_telealpha.value : 1;
+  mapSlimeAlpha = (vised & SURF_DRAWSLIME) !== 0 ? r_slimealpha.value : 1;
 
   if (
     worldmodel === null || worldmodel.entities === null ||
@@ -224,24 +230,24 @@ function R_ParseWorldspawn(worldmodel: model_t | null): void {
 
     // whatever the vis (see above)
     if (key === "wateralpha") {
-      map_wateralpha = value;
+      mapWaterAlpha = value;
     } else if (key === "lavaalpha") {
-      map_lavaalpha = value;
+      mapLavaAlpha = value;
     } else if (key === "telealpha") {
-      map_telealpha = value;
+      mapTeleAlpha = value;
     } else if (key === "slimealpha") {
-      map_slimealpha = value;
+      mapSlimeAlpha = value;
     }
   }
 }
 
-function R_UpdateLiquidAlpha(): void {
+function rUpdateLiquidAlpha(): void {
   const worldmodel = r_bound.r_world !== null ?
     r_bound.r_world.worldmodel :
     null;
   if (worldmodel !== _liquidAlphaWorld) {
     _liquidAlphaWorld = worldmodel;
-    R_ParseWorldspawn(worldmodel);
+    rParseWorldspawn(worldmodel);
     _seenWaterAlpha = r_wateralpha.value;
     _seenLavaAlpha = r_lavaalpha.value;
     _seenSlimeAlpha = r_slimealpha.value;
@@ -251,53 +257,54 @@ function R_UpdateLiquidAlpha(): void {
   // R_SetWateralpha_f and its siblings
   if (r_wateralpha.value !== _seenWaterAlpha) {
     _seenWaterAlpha = r_wateralpha.value;
-    map_wateralpha = _seenWaterAlpha;
-    map_fallbackalpha = _seenWaterAlpha;
+    mapWaterAlpha = _seenWaterAlpha;
+    mapFallbackAlpha = _seenWaterAlpha;
   }
 
   if (r_lavaalpha.value !== _seenLavaAlpha) {
     _seenLavaAlpha = r_lavaalpha.value;
-    map_lavaalpha = _seenLavaAlpha;
+    mapLavaAlpha = _seenLavaAlpha;
   }
 
   if (r_slimealpha.value !== _seenSlimeAlpha) {
     _seenSlimeAlpha = r_slimealpha.value;
-    map_slimealpha = _seenSlimeAlpha;
+    mapSlimeAlpha = _seenSlimeAlpha;
   }
 
   if (r_telealpha.value !== _seenTeleAlpha) {
     _seenTeleAlpha = r_telealpha.value;
-    map_telealpha = _seenTeleAlpha;
+    mapTeleAlpha = _seenTeleAlpha;
   }
 }
 
 // GL_WaterAlphaForSurface (QS gl_rmisc.c GL_WaterAlphaForTextureType)
-export function GL_WaterAlphaForSurface(fa: msurface_t): number {
-  R_UpdateLiquidAlpha();
+/** @see QuakeSpasm Quake/gl_rmisc.c GL_WaterAlphaForSurface */
+export function glWaterAlphaForSurface(fa: msurface_t): number {
+  rUpdateLiquidAlpha();
   if (fa.flags & SURF_DRAWLAVA) {
-    return map_lavaalpha > 0 ? map_lavaalpha : map_fallbackalpha;
+    return mapLavaAlpha > 0 ? mapLavaAlpha : mapFallbackAlpha;
   } else if (fa.flags & SURF_DRAWTELE) {
-    return map_telealpha > 0 ? map_telealpha : map_fallbackalpha;
+    return mapTeleAlpha > 0 ? mapTeleAlpha : mapFallbackAlpha;
   } else if (fa.flags & SURF_DRAWSLIME) {
-    return map_slimealpha > 0 ? map_slimealpha : map_fallbackalpha;
+    return mapSlimeAlpha > 0 ? mapSlimeAlpha : mapFallbackAlpha;
   } else {
-    return map_wateralpha;
+    return mapWaterAlpha;
   }
 }
 
-// Whether any liquid is translucent (R_DrawWaterSurfaces' early out)
-export function R_AnyLiquidTranslucent(): boolean {
-  R_UpdateLiquidAlpha();
-  return map_wateralpha !== 1 ||
-    (map_lavaalpha > 0 ? map_lavaalpha : map_fallbackalpha) !== 1 ||
-    (map_telealpha > 0 ? map_telealpha : map_fallbackalpha) !== 1 ||
-    (map_slimealpha > 0 ? map_slimealpha : map_fallbackalpha) !== 1;
+// Whether any liquid is translucent (rDrawWaterSurfaces' early out)
+export function rAnyLiquidTranslucent(): boolean {
+  rUpdateLiquidAlpha();
+  return mapWaterAlpha !== 1 ||
+    (mapLavaAlpha > 0 ? mapLavaAlpha : mapFallbackAlpha) !== 1 ||
+    (mapTeleAlpha > 0 ? mapTeleAlpha : mapFallbackAlpha) !== 1 ||
+    (mapSlimeAlpha > 0 ? mapSlimeAlpha : mapFallbackAlpha) !== 1;
 }
 
 /**
  * Returns a cached material for the world's water/turb surfaces. Keyed by
  * texture object, opacity bucket and side: batched water (batched) is
- * FrontSide, a surface drawn on its own (R_DrawTurbSurface) DoubleSide.
+ * FrontSide, a surface drawn on its own (rDrawTurbSurface) DoubleSide.
  */
 export function _getWaterMaterial(
   t: texture_t | null,
@@ -312,7 +319,7 @@ export function _getWaterMaterial(
 
   let material = _waterMaterialCache.get(cacheKey);
   if (!material) {
-    material = GL_CreateTurbMaterial({
+    material = glCreateTurbMaterial({
       diffuseMap: key,
       transparent: opKey === 0,
       opacity,
@@ -344,9 +351,9 @@ function _getLitWaterMaterial(
 
   let material = _litWaterMaterialCache.get(cacheKey);
   if (material === undefined) {
-    const lightmap = R_BlockLightmap(lightmapnum);
-    lightmap_gpu_used[lightmapnum] = 1;
-    material = GL_CreateTurbMaterial({
+    const lightmap = rBlockLightmap(lightmapnum);
+    lightmapGpuUsed[lightmapnum] = 1;
+    material = glCreateTurbMaterial({
       diffuseMap: tex,
       lightmap,
       transparent: opKey === 0,
@@ -379,10 +386,10 @@ function _getBrushWaterMaterial(
 
   let material = _brushWaterMaterialCache.get(cacheKey);
   if (material === undefined) {
-    if (lmNum >= 0) lightmap_gpu_used[lmNum] = 1;
-    material = GL_RegisterCullMaterial(GL_CreateTurbMaterial({
+    if (lmNum >= 0) lightmapGpuUsed[lmNum] = 1;
+    material = glRegisterCullMaterial(glCreateTurbMaterial({
       diffuseMap: tex,
-      lightmap: lmNum >= 0 ? R_BlockLightmap(lmNum) : null,
+      lightmap: lmNum >= 0 ? rBlockLightmap(lmNum) : null,
       transparent: alpha < 1,
       opacity: alpha,
     }));
@@ -396,32 +403,32 @@ function _getBrushWaterMaterial(
 
 /**
  * Draws a turb surface into renderGroup: lit, with its lightmap kept up to
- * date as R_RenderDynamicLightmaps does for the world, while R_IsLitTurb and
- * R_LitWaterActive; else fullbright.
+ * date as rRenderDynamicLightmaps does for the world, while rIsLitTurb and
+ * rLitWaterActive; else fullbright.
  */
-export function R_DrawTurbSurface(
+export function rDrawTurbSurface(
   s: RenderSurface,
   t: texture_t | null,
   renderGroup: THREE.Group,
 ): void {
   if (s._waterBatched === true) {
-    // The world's liquid is drawn by its water batch (R_UpdateWaterBatches);
+    // The world's liquid is drawn by its water batch (rUpdateWaterBatches);
     // all that is left of the surface's turn is its lightmap.
-    if (R_IsLitTurb(s) && R_LitWaterActive()) {
-      R_UpdateSurfaceLightmap(s);
+    if (rIsLitTurb(s) && rLitWaterActive()) {
+      rUpdateSurfaceLightmap(s);
     }
     return;
   }
 
-  const geometry = EmitWaterPolysQuake(s, r_clock[0]);
+  const geometry = emitWaterPolysQuake(s, rClock[0]);
   if (geometry === null) {
     return;
   }
 
-  const alpha = GL_WaterAlphaForSurface(s);
+  const alpha = glWaterAlphaForSurface(s);
   let material;
-  if (R_IsLitTurb(s) && R_LitWaterActive()) {
-    R_UpdateSurfaceLightmap(s);
+  if (rIsLitTurb(s) && rLitWaterActive()) {
+    rUpdateSurfaceLightmap(s);
     material = _getLitWaterMaterial(t, s.lightmaptexturenum, alpha);
   } else {
     material = _getWaterMaterial(t, alpha);
@@ -440,7 +447,7 @@ function _getWaterMesh(
 ): THREE.Mesh {
   let mesh = s._waterMesh;
   if (!mesh) {
-    mesh = R_SetStatic(new THREE.Mesh(geometry, material));
+    mesh = rSetStatic(new THREE.Mesh(geometry, material));
     s._waterMesh = mesh;
   } else {
     if (mesh.geometry !== geometry) mesh.geometry = geometry;
@@ -465,13 +472,13 @@ function _getWaterMesh(
 // Unlike gl_warp.ts version, keeps coordinates in Quake space to match
 // the world geometry and camera setup.
 
-function EmitWaterPolysQuake(
+function emitWaterPolysQuake(
   fa: RenderSurface,
   time: number,
 ): THREE.BufferGeometry | null {
   // The turbulence runs in the vertex shader (R_PatchTurbVertexShader), so
   // the geometry is built once per surface and only the clock changes.
-  GL_SetTurbTime(R_WaterWarpTime(time));
+  glSetTurbTime(rWaterWarpTime(time));
 
   let cached = fa._waterGeoCache;
 
@@ -482,7 +489,7 @@ function EmitWaterPolysQuake(
     // First time: build positions, UVs, indices and cache them
     const posArr: number[] = [];
     const uvArr: number[] = [];
-    const lmArr: number[] | null = R_IsLitTurb(fa) ? [] : null;
+    const lmArr: number[] | null = rIsLitTurb(fa) ? [] : null;
     const idxArr: number[] = [];
     let vertexCount = 0;
 
@@ -512,7 +519,7 @@ function EmitWaterPolysQuake(
         posArr.push(vx, vy, vz);
         uvArr.push(os, ot); // unwarped s/t; the shader adds the turbulence
         if (lmArr !== null) {
-          // BuildSurfaceDisplayList's lightmap coordinates: os/ot are the
+          // buildSurfaceDisplayList's lightmap coordinates: os/ot are the
           // texture's s/t without the vecs[3] offset (gl_warp.ts
           // SubdividePolygon, as in C)
           // a DECOUPLED_LM face's coordinates come from the position
@@ -555,8 +562,8 @@ function EmitWaterPolysQuake(
         new THREE.BufferAttribute(new Float32Array(lmArr), 2),
       );
       const lmStyles = new Uint8Array(vertexCount * 4);
-      R_FillLightStyles(fa, lmStyles, 0, vertexCount);
-      geometry.setAttribute("lmStyles", R_LightStylesAttribute(lmStyles));
+      rFillLightStyles(fa, lmStyles, 0, vertexCount);
+      geometry.setAttribute("lmStyles", rLightStylesAttribute(lmStyles));
     }
     geometry.setIndex(idxArr);
     geometry.computeVertexNormals();
@@ -579,7 +586,7 @@ function EmitWaterPolysQuake(
 // test of the viewer's side.
 
 /** Merges the model's liquid faces into meshes added to the brush group. */
-export function R_BuildBrushLiquids(
+export function rBuildBrushLiquids(
   clmodel: model_t,
   brushGroup: THREE.Group,
 ): BrushLiquid[] | null {
@@ -592,7 +599,7 @@ export function R_BuildBrushLiquids(
     const info = surf.texinfo;
     if (info === null) continue;
     const texture = info.texture;
-    const lmNum = R_IsLitTurb(surf) ? surf.lightmaptexturenum : -1;
+    const lmNum = rIsLitTurb(surf) ? surf.lightmaptexturenum : -1;
     let group = groups.find((g) =>
       g.lmNum === lmNum && g.surfaces[0].texinfo?.texture === texture
     );
@@ -612,7 +619,7 @@ export function R_BuildBrushLiquids(
     const data: number[][] = names.map(() => []);
     for (const surf of surfaces) {
       // a scratch geometry: copy it before the next surface
-      const source = R_WaterSurfaceGeometry(surf, lmNum >= 0);
+      const source = rWaterSurfaceGeometry(surf, lmNum >= 0);
       names.forEach((name, i) => {
         for (const value of source.attributes[name].array) data[i].push(value);
       });
@@ -623,7 +630,7 @@ export function R_BuildBrushLiquids(
       geometry.setAttribute(
         name,
         name === "lmStyles" ?
-          R_LightStylesAttribute(new Uint8Array(data[i])) :
+          rLightStylesAttribute(new Uint8Array(data[i])) :
           new THREE.Float32BufferAttribute(
             data[i],
             name === "position" ? 3 : 2,
@@ -631,8 +638,8 @@ export function R_BuildBrushLiquids(
       );
     });
 
-    // R_UpdateBrushLiquids picks the material before the mesh is drawn
-    const mesh = R_SetStatic(
+    // rUpdateBrushLiquids picks the material before the mesh is drawn
+    const mesh = rSetStatic(
       new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(geometry),
     );
     brushGroup.add(mesh);
@@ -645,12 +652,12 @@ export function R_BuildBrushLiquids(
  * and each liquid's material for its alpha and r_litwater. The entity's own
  * alpha replaces the liquid's (QuakeSpasm GL_WaterAlphaForEntitySurface).
  */
-export function R_UpdateBrushLiquids(e: RenderEntity): void {
+export function rUpdateBrushLiquids(e: RenderEntity): void {
   const liquids = e._brushLiquids;
   if (liquids === null || liquids === undefined) return;
 
-  GL_SetTurbTime(R_WaterWarpTime(r_clock[0]));
-  const litActive = R_LitWaterActive();
+  glSetTurbTime(rWaterWarpTime(rClock[0]));
+  const litActive = rLitWaterActive();
 
   for (let i = 0; i < liquids.length; i++) {
     const liquid = liquids[i];
@@ -658,7 +665,7 @@ export function R_UpdateBrushLiquids(e: RenderEntity): void {
     const lmNum = litActive ? liquid.lmNum : -1;
     if (lmNum >= 0) {
       for (let j = 0; j < surfaces.length; j++) {
-        R_UpdateSurfaceLightmap(surfaces[j]);
+        rUpdateSurfaceLightmap(surfaces[j]);
       }
     }
 
@@ -666,10 +673,10 @@ export function R_UpdateBrushLiquids(e: RenderEntity): void {
     const texture = surfaces[0].texinfo?.texture ?? null;
     if (texture === null) continue;
     const material = _getBrushWaterMaterial(
-      R_TextureAnimationFrame(texture, e.frame),
+      rTextureAnimationFrame(texture, e.frame),
       lmNum,
       e.alpha === ENTALPHA_DEFAULT ?
-        GL_WaterAlphaForSurface(surfaces[0]) :
+        glWaterAlphaForSurface(surfaces[0]) :
         ENTALPHA_DECODE(e.alpha),
     );
     if (liquid.mesh.material !== material) liquid.mesh.material = material;
@@ -677,23 +684,23 @@ export function R_UpdateBrushLiquids(e: RenderEntity): void {
 }
 
 /**
- * First pass of R_BuildWaterBatches: group the world's turbulent surfaces
+ * First pass of rBuildWaterBatches: group the world's turbulent surfaces
  * (SURF_DRAWTURB: water, slime, lava, teleporters) by texture and, for a lit
- * surface (R_IsLitTurb), lightmap block. The texture fixes the liquid, so
+ * surface (rIsLitTurb), lightmap block. The texture fixes the liquid, so
  * every surface of a group has the same alpha cvar.
  *
  * Deliberate deviation: GLQuake (gl_rsurf.c R_DrawWaterSurfaces, gl_warp.c
  * EmitWaterPolys) draws a liquid polygon by polygon as the BSP walk reaches
  * it. Here the static polygons are batched and the PVS shows them, as for the
- * world's other surfaces (R_CollectWorldBatchGroups); the batch's FrontSide
+ * world's other surfaces (rCollectWorldBatchGroups); the batch's FrontSide
  * material stands in for the walk's per-surface test of the viewer's side.
  */
-export function R_CollectWaterBatchGroups(
+export function rCollectWaterBatchGroups(
   worldmodel: model_t,
   surfaceToLeaves: Map<msurface_t, mleaf_t[]>,
 ): Map<number, WaterBatchGroup> {
   const groups = new Map<number, WaterBatchGroup>();
-  R_NumberLeaves(worldmodel);
+  rNumberLeaves(worldmodel);
 
   const surfStart = worldmodel.firstmodelsurface || 0;
   const surfEnd = surfStart +
@@ -716,8 +723,8 @@ export function R_CollectWaterBatchGroups(
     if (tris === 0) continue;
 
     const t: BatchTexture = surf.texinfo.texture;
-    const lmNum = R_IsLitTurb(surf) ? surf.lightmaptexturenum : -1;
-    const key = R_BatchTextureId(t) * 2097152 +
+    const lmNum = rIsLitTurb(surf) ? surf.lightmaptexturenum : -1;
+    const key = rBatchTextureId(t) * 2097152 +
       lmNum + 1;
 
     let group = groups.get(key);
@@ -737,29 +744,29 @@ export function R_CollectWaterBatchGroups(
     group.surfaceData.push({
       leaves: leaves,
       surf: surf,
-      order: R_SurfaceOrder(leaves, k),
+      order: rSurfaceOrder(leaves, k),
     });
   }
 
   _leafNumbers.clear();
-  // neighbours in a batch, so R_MergeBatchDraws can draw the shown ones at once
+  // neighbours in a batch, so rMergeBatchDraws can draw the shown ones at once
   for (const group of groups.values()) {
     group.surfaceData.sort((a, b) => a.order - b.order);
   }
   return groups;
 }
 
-// Scratch BufferGeometry per (triangle count, lit) for R_WaterSurfaceGeometry
+// Scratch BufferGeometry per (triangle count, lit) for rWaterSurfaceGeometry
 const _waterScratchGeoms = new Map<number, THREE.BufferGeometry>();
 
 /**
  * Fills and returns a scratch geometry holding a liquid surface's warp
- * polygons as DrawGLPoly's non-indexed triangle list (the winding the world
+ * polygons as drawGLPoly's non-indexed triangle list (the winding the world
  * batches use): position, the unwarped s/t that the material's vertex shader
  * turbulates, and for a lit surface its lightmap coordinates (uv1, as
  * EmitWaterPolysQuake computes them). BatchedMesh.addGeometry copies it.
  */
-export function R_WaterSurfaceGeometry(
+export function rWaterSurfaceGeometry(
   surf: msurface_t,
   lit: boolean,
 ): THREE.BufferGeometry {
@@ -794,7 +801,7 @@ export function R_WaterSurfaceGeometry(
       );
       geometry.setAttribute(
         "lmStyles",
-        R_LightStylesAttribute(new Uint8Array(tris * 12)),
+        rLightStylesAttribute(new Uint8Array(tris * 12)),
       );
     }
     _waterScratchGeoms.set(cacheKey, geometry);
@@ -804,9 +811,9 @@ export function R_WaterSurfaceGeometry(
   const uvs = geometry.attributes.uv.array;
   const lmUvs = lit ? geometry.attributes.uv1.array : null;
   if (lit) {
-    R_FillLightStyles(surf, geometry.attributes.lmStyles.array, 0, tris * 3);
+    rFillLightStyles(surf, geometry.attributes.lmStyles.array, 0, tris * 3);
   }
-  const info = surf.texinfo; // R_CollectWaterBatchGroups checked it
+  const info = surf.texinfo; // rCollectWaterBatchGroups checked it
   if (info === null) {
     throw new Error("R_WaterSurfaceGeometry: surface without a texinfo");
   }
@@ -822,7 +829,7 @@ export function R_WaterSurfaceGeometry(
     const numverts = p.numverts;
     const flat = p.verts instanceof Float32Array;
     for (let i = 0; i < numverts - 2; i++) {
-      // triangle fan: vertex 0, i+2, i+1 (R_FillPolyArrays' winding)
+      // triangle fan: vertex 0, i+2, i+1 (rFillPolyArrays' winding)
       for (let c = 0; c < 3; c++) {
         const vi = c === 0 ? 0 : (c === 1 ? i + 2 : i + 1);
         let vx, vy, vz, os, ot;
@@ -870,48 +877,48 @@ export function R_WaterSurfaceGeometry(
 }
 
 /**
- * R_BuildWorldMeshes' second pass for the liquids: one BatchedMesh per
- * R_CollectWaterBatchGroups group, in waterGroup, with an instance per
+ * rBuildWorldMeshes' second pass for the liquids: one BatchedMesh per
+ * rCollectWaterBatchGroups group, in waterGroup, with an instance per
  * surface shown by the PVS (instanceVisInfo, worldBatchedMeshes) like the
  * world's batches. A brush entity's liquid is in its brush group
- * (R_BuildBrushLiquids).
+ * (rBuildBrushLiquids).
  */
-export function R_BuildWaterBatches(
+export function rBuildWaterBatches(
   worldmodel: model_t,
   surfaceToLeaves: Map<msurface_t, mleaf_t[]>,
 ): void {
   if (waterGroup === null) {
-    waterGroup = R_SetStatic(new THREE.Group());
+    waterGroup = rSetStatic(new THREE.Group());
     waterGroup.name = "quake_water";
   }
-  if (waterGroup.parent === null && r_state.scene) {
-    r_state.scene.add(waterGroup);
+  if (waterGroup.parent === null && rState.scene) {
+    rState.scene.add(waterGroup);
   }
 
   const identityMatrix = new THREE.Matrix4();
-  const groups = R_CollectWaterBatchGroups(worldmodel, surfaceToLeaves);
+  const groups = rCollectWaterBatchGroups(worldmodel, surfaceToLeaves);
   for (const group of groups.values()) {
     const lit = group.lmNum >= 0;
-    const material = R_WaterBatchMaterial(group.texture, group.lmNum, 1);
+    const material = rWaterBatchMaterial(group.texture, group.lmNum, 1);
     const mesh = new THREE.BatchedMesh(
       group.totalGeoms,
       group.totalVerts,
       0, // no indices (non-indexed geometry)
       material,
     );
-    // static, no per-instance sort or frustum test (R_InitWorldBatch): the
+    // static, no per-instance sort or frustum test (rInitWorldBatch): the
     // PVS picks the surfaces. The warp moves texels, not vertices, so the
     // batch's bounds stay right.
-    R_SetStatic(mesh);
+    rSetStatic(mesh);
     mesh.name = `water_${group.texture.name || ""}` +
       (lit ? `_lm${group.lmNum}` : "");
     mesh.sortObjects = false;
     mesh.perObjectFrustumCulled = false;
     // an opaque batch; a translucent one is sorted and takes Three.js's draws
-    R_MergeBatchDraws(mesh);
+    rMergeBatchDraws(mesh);
 
     for (const data of group.surfaceData) {
-      const geoId = mesh.addGeometry(R_WaterSurfaceGeometry(data.surf, lit));
+      const geoId = mesh.addGeometry(rWaterSurfaceGeometry(data.surf, lit));
       const instanceId = mesh.addInstance(geoId);
       mesh.setMatrixAt(instanceId, identityMatrix);
       instanceVisInfo.push({
@@ -935,17 +942,17 @@ export function R_BuildWaterBatches(
 }
 
 /** Tests only: the world's water batches, in build order. */
-export function R_WaterBatchMeshes(): THREE.BatchedMesh[] {
+export function rWaterBatchMeshes(): THREE.BatchedMesh[] {
   return _waterBatches.map((batch) => batch.mesh);
 }
 
 /** The FrontSide material for a world water batch: lit (lmNum >= 0) or not. */
-function R_WaterBatchMaterial(
+function rWaterBatchMaterial(
   t: texture_t,
   lmNum: number,
   alpha: number,
 ): MeshBasicNodeMaterial {
-  if (lmNum >= 0 && R_LitWaterActive()) {
+  if (lmNum >= 0 && rLitWaterActive()) {
     return _getLitWaterMaterial(t, lmNum, alpha, true);
   }
   return _getWaterMaterial(t, alpha, true);
@@ -954,24 +961,24 @@ function R_WaterBatchMaterial(
 /**
  * Each frame, after the PVS pass: sets the turbulence clock and gives every
  * shown water batch the material for its liquid's current alpha cvar
- * (GL_WaterAlphaForSurface) and for r_litwater. The materials come from the
+ * (glWaterAlphaForSurface) and for r_litwater. The materials come from the
  * caches, so nothing is created per frame.
  */
-export function R_UpdateWaterBatches(): void {
+export function rUpdateWaterBatches(): void {
   if (_waterBatches.length === 0) return;
 
-  if (waterGroup !== null && waterGroup.parent === null && r_state.scene) {
-    r_state.scene.add(waterGroup);
+  if (waterGroup !== null && waterGroup.parent === null && rState.scene) {
+    rState.scene.add(waterGroup);
   }
 
-  GL_SetTurbTime(R_WaterWarpTime(r_clock[0]));
+  glSetTurbTime(rWaterWarpTime(rClock[0]));
   for (let i = 0; i < _waterBatches.length; i++) {
     const batch = _waterBatches[i];
     if (!batch.mesh.visible) continue;
-    const material = R_WaterBatchMaterial(
+    const material = rWaterBatchMaterial(
       batch.texture,
       batch.lmNum,
-      GL_WaterAlphaForSurface(batch.surf),
+      glWaterAlphaForSurface(batch.surf),
     );
     if (batch.mesh.material !== material) batch.mesh.material = material;
     // A translucent batch draws its instances back to front, as the old
@@ -982,22 +989,22 @@ export function R_UpdateWaterBatches(): void {
 }
 
 /** Whether mesh is one of the world's water batches. */
-export function R_IsWaterBatch(mesh: THREE.BatchedMesh): boolean {
+export function rIsWaterBatch(mesh: THREE.BatchedMesh): boolean {
   return mesh.parent === waterGroup && waterGroup !== null;
 }
 
-/** Forgets the world's water batches (R_DisposeWorldBatches disposes them). */
-export function R_ClearWaterBatches(): void {
+/** Forgets the world's water batches (rDisposeWorldBatches disposes them). */
+export function rClearWaterBatches(): void {
   _waterBatches.length = 0;
 }
 
 /** GL_BuildLightmaps: a new map reparses its worldspawn (QS R_NewMap). */
-export function R_ResetLiquidAlpha(): void {
+export function rResetLiquidAlpha(): void {
   _liquidAlphaWorld = null;
 }
 
-/** GL_BuildLightmaps: disposes the cached liquid materials. */
-export function R_DisposeWaterMaterials(): void {
+/** glBuildLightmaps: disposes the cached liquid materials. */
+export function rDisposeWaterMaterials(): void {
   for (const mat of _waterMaterialCache.values()) mat.dispose();
   _waterMaterialCache.clear();
   for (const mat of _litWaterMaterialCache.values()) mat.dispose();

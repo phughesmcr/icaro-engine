@@ -1,6 +1,6 @@
-// Origin: WinQuake/gl_model.c; WinQuake/gl_draw.c; QuakeSpasm Quake/gl_model.c; QuakeSpasm Quake/gl_texmgr.c; QuakeSpasm Quake/gl_sky.c; Ironwail Quake/gl_model.c; Ironwail Quake/gl_texmgr.c; Ironwail Quake/gl_sky.c; Quakespasm-Spiked Quake/gl_model.c
-// GL_LoadTexture, R_InitTextures, TexMgr_AlphaEdgeFix,
-// gl_texture_anisotropy and Sky_LoadTexture (via R_InitSky).
+// Origin: WinQuake/gl_model.c; WinQuake/gl_draw.c; QuakeSpasm Quake/gl_model.c; QuakeSpasm Quake/gl_texmgr.c; QuakeSpasm Quake/gl_sky.c; Ironwail Quake/gl_model.c; Ironwail Quake/gl_texmgr.c; Ironwail Quake/gl_sky.c; Quakespasm-Spiked Quake/gl_model.c; WinQuake/gl_warp.c
+// glLoadTexture, R_InitTextures, TexMgr_AlphaEdgeFix,
+// gl_texture_anisotropy and Sky_LoadTexture (via rInitSky).
 // The renderer side of model loading, split out of the model code
 // (model.ts) so the loaders (mod_brush.ts, mod_alias.ts, mod_sprite.ts) don't import three:
 // Three.js textures, the sky layers, warp polygons (gl_warp.ts), alias
@@ -15,14 +15,14 @@ import {
 import { d_8to24table, vid, vid_state } from "../platform/vid_state.ts";
 import { cvarRegisterVariable, cvarSetValue } from "../core/console/cvar.ts";
 import {
-  GL_SubdivideSurface as GL_SubdivideSurface_warp,
-  GL_Warp_SetLoadmodel,
-  R_InitSky as R_InitSky_warp,
+  glSubdivideSurface as GL_SubdivideSurface_warp,
+  glWarpSetLoadmodel,
+  rInitSky as R_InitSky_warp,
 } from "./gl_warp.ts";
 import {
-  GL_MakeAliasModelDisplayLists as GL_MakeAliasModelDisplayLists_mesh,
+  glMakeAliasModelDisplayLists as GL_MakeAliasModelDisplayLists_mesh,
 } from "./gl_mesh.ts";
-import { Mod_LoadMD5MeshModel as Mod_LoadMD5MeshModel_md5 } from "./gl_md5.ts";
+import { modLoadMD5MeshModel as Mod_LoadMD5MeshModel_md5 } from "./gl_md5.ts";
 import { r_nolerp_list } from "../core/draw/render.ts";
 import { conPrintf } from "../core/common/common.ts";
 import {
@@ -32,12 +32,12 @@ import {
 } from "../core/draw/image.ts";
 import {
   _allGameTextures,
-  GL_RegisterTexture,
-  GL_ResampleTexture8,
-  GL_ScaledTextureSize,
-  GL_SetTextureFilter,
   gl_subdivide_size,
-  GL_UnregisterTexture,
+  glRegisterTexture,
+  glResampleTexture8,
+  glScaledTextureSize,
+  glSetTextureFilter,
+  glUnregisterTexture,
   r_novis,
 } from "./glquake.ts";
 import { model_state } from "../core/model/model_state.ts";
@@ -75,7 +75,8 @@ function _asQuakeTexture(texture: THREE.Texture): QuakeTexture {
 // TexMgr_LoadImage8's "detect false alpha cases", a fence texture with no
 // index 255 texel loads opaque.
 
-export function GL_LoadTexture(
+/** @see WinQuake/gl_draw.c GL_LoadTexture */
+export function glLoadTexture(
   name: string,
   width: number,
   height: number,
@@ -87,9 +88,9 @@ export function GL_LoadTexture(
   fence = false,
 ): QuakeTexture {
   const loadmodel = model_state.loadmodel;
-  const scaled = GL_ScaledTextureSize(width, height);
+  const scaled = glScaledTextureSize(width, height);
   if (scaled.width !== width || scaled.height !== height) {
-    data = GL_ResampleTexture8(
+    data = glResampleTexture8(
       data,
       width,
       height,
@@ -172,14 +173,14 @@ export function GL_LoadTexture(
       new THREE.DataTexture(fbRgba, width, height, THREE.RGBAFormat),
     );
     fullbrightTexture.name = name + ":fullbright";
-    GL_SetTextureFilter(fullbrightTexture, mipmap);
+    glSetTextureFilter(fullbrightTexture, mipmap);
     fullbrightTexture.wrapS = THREE.RepeatWrapping;
     fullbrightTexture.wrapT = THREE.RepeatWrapping;
     fullbrightTexture.generateMipmaps = mipmap;
-    if (mipmap) fullbrightTexture.anisotropy = GL_TextureAnisotropy();
+    if (mipmap) fullbrightTexture.anisotropy = glTextureAnisotropy();
     fullbrightTexture.colorSpace = THREE.SRGBColorSpace;
     fullbrightTexture.needsUpdate = true;
-    GL_RegisterTexture(fullbrightTexture);
+    glRegisterTexture(fullbrightTexture);
     if (loadmodel != null) loadmodel._threeTextures.add(fullbrightTexture);
   }
 
@@ -196,11 +197,11 @@ export function GL_LoadTexture(
   texture.name = name;
   if (fence === true && hasTransparent === true) texture._cutout = true;
   // gl_draw.c GL_Upload32: filters from gl_texturemode
-  GL_SetTextureFilter(texture, mipmap);
+  glSetTextureFilter(texture, mipmap);
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.RepeatWrapping;
   texture.generateMipmaps = mipmap;
-  if (mipmap) texture.anisotropy = GL_TextureAnisotropy();
+  if (mipmap) texture.anisotropy = glTextureAnisotropy();
   texture.colorSpace = THREE.SRGBColorSpace;
   // Note: flipY defaults to false for DataTexture, which is correct for Quake
   // Quake's UV T=0 at top + texture row 0 at V=0 means no flip is needed
@@ -212,18 +213,19 @@ export function GL_LoadTexture(
   }
 
   // Register for filter updates when setting changes
-  GL_RegisterTexture(texture);
+  glRegisterTexture(texture);
   if (loadmodel != null) loadmodel._threeTextures.add(texture);
 
   return texture;
 }
 
-export function GL_SubdivideSurface(s: msurface_t): void {
-  GL_Warp_SetLoadmodel(model_state.loadmodel);
+/** @see WinQuake/gl_warp.c GL_SubdivideSurface */
+export function glSubdivideSurface(s: msurface_t): void {
+  glWarpSetLoadmodel(model_state.loadmodel);
   GL_SubdivideSurface_warp(s);
 }
 
-export function GL_MakeAliasModelDisplayLists(
+export function glMakeAliasModelDisplayLists(
   mod: model_t,
   hdr: aliashdr_t,
 ): void {
@@ -231,7 +233,7 @@ export function GL_MakeAliasModelDisplayLists(
 }
 
 // gl_md5.ts parses the rerelease's MD5 replacement and builds its GPU data
-export function Mod_LoadMD5MeshModel(
+export function modLoadMD5MeshModel(
   mod: model_t,
   meshText: string,
   animText: string | null,
@@ -239,11 +241,12 @@ export function Mod_LoadMD5MeshModel(
   return Mod_LoadMD5MeshModel_md5(mod, meshText, animText);
 }
 
-export function R_InitSky(tx: texture_t): void {
+/** @see WinQuake/gl_warp.c R_InitSky */
+export function rInitSky(tx: texture_t): void {
   const loadmodel = model_state.loadmodel;
   // QuakeSpasm Sky_LoadTexture: the solid layer is the right half and the
   // alpha layer the left half, at whatever size the texture is (id assumed
-  // 256x128). gl_warp.ts R_InitSky warns for other sizes and returns null
+  // 256x128). gl_warp.ts rInitSky warns for other sizes and returns null
   // when the texture is too small to split (width < 2 or height < 1).
   // tx.pixels starts at the mip level 0 data, so the offset is 0.
   const mt = {
@@ -272,8 +275,8 @@ export function R_InitSky(tx: texture_t): void {
 }
 
 /** ModelUploader.unregisterTexture: core hands back the handle it was given. */
-function GL_UnregisterGpuTexture(texture: GpuTexture): void {
-  GL_UnregisterTexture(texture);
+function glUnregisterGpuTexture(texture: GpuTexture): void {
+  glUnregisterTexture(texture);
 }
 
 // gl_texture_anisotropy
@@ -282,14 +285,14 @@ function GL_UnregisterGpuTexture(texture: GpuTexture): void {
 // for mipmapped textures. The default, 1, is off, as in GLQuake. QS clamps the
 // cvar to [1, the driver's maximum] in a callback (TexMgr_Anisotropy_f) and
 // re-filters every mipmapped texture; this port's cvars have no callbacks,
-// so GL_CheckAnisotropy does it when the value changes (gl_rsurf.ts
-// R_DrawWorld calls it each frame). Three.js only applies anisotropy to
+// so glCheckAnisotropy does it when the value changes (gl_rsurf.ts
+// rDrawWorld calls it each frame). Three.js only applies anisotropy to
 // textures whose min filter is *_MIPMAP_LINEAR and mag filter isn't
 // GL_NEAREST, so it shows only with such a gl_texturemode.
 
 let _appliedAnisotropy = 1;
 
-function GL_MaxAnisotropy(): number {
+function glMaxAnisotropy(): number {
   if (vid_state.renderer === null) return 1;
   if (typeof vid_state.renderer.getMaxAnisotropy === "function") {
     return Math.max(vid_state.renderer.getMaxAnisotropy(), 1);
@@ -303,12 +306,12 @@ function GL_MaxAnisotropy(): number {
   return 1;
 }
 
-function GL_TextureAnisotropy(maxAnisotropy = GL_MaxAnisotropy()): number {
+function glTextureAnisotropy(maxAnisotropy = glMaxAnisotropy()): number {
   return Math.min(Math.max(gl_texture_anisotropy.value, 1), maxAnisotropy);
 }
 
 // TexMgr_Anisotropy_f. maxAnisotropy is the driver limit; tests pass it in.
-export function GL_CheckAnisotropy(maxAnisotropy = GL_MaxAnisotropy()): void {
+export function glCheckAnisotropy(maxAnisotropy = glMaxAnisotropy()): void {
   if (gl_texture_anisotropy.value === _appliedAnisotropy) {
     return;
   }
@@ -320,7 +323,7 @@ export function GL_CheckAnisotropy(maxAnisotropy = GL_MaxAnisotropy()): void {
   }
 
   _appliedAnisotropy = gl_texture_anisotropy.value;
-  const anisotropy = GL_TextureAnisotropy(maxAnisotropy);
+  const anisotropy = glTextureAnisotropy(maxAnisotropy);
   for (const texture of _allGameTextures) {
     if (
       texture !== null && texture.generateMipmaps === true &&
@@ -337,7 +340,7 @@ export function GL_CheckAnisotropy(maxAnisotropy = GL_MaxAnisotropy()): void {
 // _luma image as the fullbright layer (tx->fullbright). mod_brush.ts chooses
 // the files for world textures, mod_alias.ts for skins (QSS naming).
 
-// The installs still running (GL_WaitExternalTextures)
+// The installs still running (glWaitExternalTextures)
 const pendingExternal = new Set<Promise<void>>();
 
 // The fullbright layer's pixel for "no fullbrights": black, with alpha 0 (an
@@ -345,10 +348,10 @@ const pendingExternal = new Set<Promise<void>>();
 const NO_GLOW = new Uint8Array([0, 0, 0, 0]);
 
 /**
- * Replaces texture, made by GL_LoadTexture from the 8-bit pixels, with the
+ * Replaces texture, made by glLoadTexture from the 8-bit pixels, with the
  * image file base (Image_FindExternal), and its fullbright layer with the
  * image file glow (base's _glow or _luma, or null). mask is true for an alias
- * skin, whose fullbright layer is a mask (GL_GlowMask).
+ * skin, whose fullbright layer is a mask (glGlowMask).
  *
  * Deliberate deviations from QuakeSpasm:
  * - The images are fetched and decoded after the load (pak.ts defers image
@@ -359,7 +362,7 @@ const NO_GLOW = new Uint8Array([0, 0, 0, 0]);
  *   fullbright layer now, for the same reason.
  * - gl_picmip and gl_max_size don't shrink the images.
  */
-export function GL_LoadExternalTexture(
+export function glLoadExternalTexture(
   texture: QuakeTexture,
   base: string,
   glow: string | null,
@@ -376,19 +379,19 @@ export function GL_LoadExternalTexture(
       ),
     );
     fullbright.name = texture.name + ":fullbright";
-    GL_SetTextureFilter(fullbright, true);
+    glSetTextureFilter(fullbright, true);
     fullbright.wrapS = THREE.RepeatWrapping;
     fullbright.wrapT = THREE.RepeatWrapping;
     fullbright.generateMipmaps = true;
-    fullbright.anisotropy = GL_TextureAnisotropy();
+    fullbright.anisotropy = glTextureAnisotropy();
     fullbright.colorSpace = THREE.SRGBColorSpace;
     fullbright.needsUpdate = true;
-    GL_RegisterTexture(fullbright);
+    glRegisterTexture(fullbright);
     if (mod != null) mod._threeTextures.add(fullbright);
     texture._fullbright = fullbright;
   }
 
-  const install = GL_InstallExternalTexture(mod, texture, base, glow, mask);
+  const install = glInstallExternalTexture(mod, texture, base, glow, mask);
   pendingExternal.add(install);
   install.finally(() => pendingExternal.delete(install));
 }
@@ -399,10 +402,10 @@ export function GL_LoadExternalTexture(
  * <model>_<skinnum> (progs/player.mdl_0), with name_glow, else name_luma, as
  * the fullbright layer. As in QSS, only single skins are looked for, not skin
  * groups. Not ported: QSS's gl_load24bit cvar (default 1), and the _pants and
- * _shirt layers. R_TranslatePlayerSkin builds a coloured player's skin from
+ * _shirt layers. rTranslatePlayerSkin builds a coloured player's skin from
  * the 8-bit texels, so that keeps the original skin.
  */
-export function GL_LoadExternalSkin(texture: QuakeTexture, name: string): void {
+export function glLoadExternalSkin(texture: QuakeTexture, name: string): void {
   const base = Image_FindExternal(name);
   if (base === null) {
     return;
@@ -413,17 +416,17 @@ export function GL_LoadExternalSkin(texture: QuakeTexture, name: string): void {
     glow = Image_FindExternal(name + "_luma");
   }
 
-  GL_LoadExternalTexture(texture, base, glow, true);
+  glLoadExternalTexture(texture, base, glow, true);
 }
 
 /** Resolves when every external texture asked for so far is in place. */
-export async function GL_WaitExternalTextures(): Promise<void> {
+export async function glWaitExternalTextures(): Promise<void> {
   while (pendingExternal.size > 0) {
     await Promise.all(pendingExternal);
   }
 }
 
-async function GL_InstallExternalTexture(
+async function glInstallExternalTexture(
   mod: model_t | null,
   texture: QuakeTexture,
   base: string,
@@ -447,7 +450,7 @@ async function GL_InstallExternalTexture(
       return;
     }
 
-    GL_SetTextureImage(texture, image.data, image.width, image.height);
+    glSetTextureImage(texture, image.data, image.width, image.height);
 
     // QuakeSpasm: an external image's fullbright layer is its glow image or
     // none; the 8-bit pixels' fullbrights don't apply to it
@@ -456,16 +459,14 @@ async function GL_InstallExternalTexture(
       return;
     }
     if (glowImage !== null) {
-      GL_SetTextureImage(
+      glSetTextureImage(
         fullbright,
-        mask === true ?
-          GL_GlowMask(glowImage.data) :
-          _worldGlow(glowImage.data),
+        mask === true ? glGlowMask(glowImage.data) : _worldGlow(glowImage.data),
         glowImage.width,
         glowImage.height,
       );
     } else {
-      GL_SetTextureImage(
+      glSetTextureImage(
         fullbright,
         NO_GLOW,
         1,
@@ -487,7 +488,7 @@ function _worldGlow(rgba: Uint8Array): Uint8Array {
 // New RGBA pixels, top row first, for a texture already in use. Disposing
 // it first frees the GL texture, so the next draw allocates one of the new
 // size; the materials keep the texture object.
-function GL_SetTextureImage(
+function glSetTextureImage(
   texture: THREE.Texture,
   data: Uint8Array | Uint8ClampedArray,
   width: number,
@@ -505,7 +506,7 @@ function GL_SetTextureImage(
  * glow's brightest channel: the skin glows where the glow image is bright.
  * Deliberate deviation: a glow colour unlike the skin's is not shown.
  */
-export function GL_GlowMask(data: Uint8Array | Uint8ClampedArray): Uint8Array {
+export function glGlowMask(data: Uint8Array | Uint8ClampedArray): Uint8Array {
   const mask = new Uint8Array(data.length);
   for (let i = 0; i < data.length; i += 4) {
     const m = Math.max(data[i], data[i + 1], data[i + 2]);
@@ -516,7 +517,7 @@ export function GL_GlowMask(data: Uint8Array | Uint8ClampedArray): Uint8Array {
 
 // Attach GPU texture to model.ts's fallback r_notexture_mip descriptor
 
-function GL_CreateFallbackTexture(fallback: texture_t): void {
+function glCreateFallbackTexture(fallback: texture_t): void {
   const rgba = new Uint8Array(16 * 16 * 4);
   for (let y = 0; y < 16; y++) {
     for (let x = 0; x < 16; x++) {
@@ -541,7 +542,7 @@ function GL_CreateFallbackTexture(fallback: texture_t): void {
 // A 32-bit sprite frame (QSS gl_model.c, spr32): TexMgr_LoadImage's SRC_RGBA
 // with TEXPREF_ALPHA and TEXPREF_NOPICMIP, so no gl_picmip, and
 // TexMgr_AlphaEdgeFix recolours the transparent texels.
-export function GL_LoadSpriteRGBA(
+export function glLoadSpriteRGBA(
   name: string,
   width: number,
   height: number,
@@ -554,14 +555,14 @@ export function GL_LoadSpriteRGBA(
     new THREE.DataTexture(rgba, width, height, THREE.RGBAFormat),
   );
   texture.name = name;
-  GL_SetTextureFilter(texture, true);
+  glSetTextureFilter(texture, true);
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.RepeatWrapping;
   texture.generateMipmaps = true;
-  texture.anisotropy = GL_TextureAnisotropy();
+  texture.anisotropy = glTextureAnisotropy();
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.needsUpdate = true;
-  GL_RegisterTexture(texture);
+  glRegisterTexture(texture);
   model_state.loadmodel?._threeTextures.add(texture);
   return texture;
 }
@@ -570,31 +571,31 @@ export function GL_LoadSpriteRGBA(
  * The three.js renderer's ModelUploader (docs/design/engine-interfaces.md 2.2): the
  * GPU texture and mesh calls model loading makes. Renderer.models.
  */
-export const GL_ModelUploader: ModelUploader = {
+export const glModelUploader: ModelUploader = {
   initCvars: () => {
     cvarRegisterVariable(gl_subdivide_size);
   },
-  unregisterTexture: GL_UnregisterGpuTexture,
-  createFallbackTexture: GL_CreateFallbackTexture,
-  loadTexture: GL_LoadTexture,
-  loadSpriteRGBA: GL_LoadSpriteRGBA,
-  loadExternalTexture: GL_LoadExternalTexture,
-  loadExternalSkin: GL_LoadExternalSkin,
-  subdivideSurface: GL_SubdivideSurface,
-  makeAliasModelDisplayLists: GL_MakeAliasModelDisplayLists,
-  loadMD5MeshModel: Mod_LoadMD5MeshModel,
-  initSky: R_InitSky,
-  checkAnisotropy: GL_CheckAnisotropy,
+  unregisterTexture: glUnregisterGpuTexture,
+  createFallbackTexture: glCreateFallbackTexture,
+  loadTexture: glLoadTexture,
+  loadSpriteRGBA: glLoadSpriteRGBA,
+  loadExternalTexture: glLoadExternalTexture,
+  loadExternalSkin: glLoadExternalSkin,
+  subdivideSurface: glSubdivideSurface,
+  makeAliasModelDisplayLists: glMakeAliasModelDisplayLists,
+  loadMD5MeshModel: modLoadMD5MeshModel,
+  initSky: rInitSky,
+  checkAnisotropy: glCheckAnisotropy,
   novis: () => r_novis.value,
   fullbright: () => vid.fullbright,
   nolerpList: () => r_nolerp_list.string,
 };
 
 /**
- * Registers GL_ModelUploader with model.ts (R_Init, through Renderer.init).
+ * Registers glModelUploader with model.ts (rInit, through Renderer.init).
  * Not at import: only a host with a renderer has an uploader, so the
  * dedicated and headless hosts load models CPU-only.
  */
-export function GL_ModelUpload_Init(): void {
-  Mod_RegisterUploader(GL_ModelUploader);
+export function glModelUploadInit(): void {
+  Mod_RegisterUploader(glModelUploader);
 }

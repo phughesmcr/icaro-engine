@@ -158,7 +158,7 @@ Deno.test("a world texture is replaced from textures/<map>/ before textures/", a
   const wallVersion = wallTexture.version;
   assertEqual(wallTexture.image.width, 16, "8-bit until the image arrives");
 
-  await upload.GL_WaitExternalTextures();
+  await upload.glWaitExternalTextures();
   assertEqual(wall.gl_texture, wallTexture, "the same texture object");
   assertEqual(wallTexture.image.width, 4, "textures/<map>/ width");
   assertEqual(wallTexture.image.height, 2, "textures/<map>/ height");
@@ -193,7 +193,7 @@ Deno.test("the found image's _glow, else _luma, is the fullbright layer", async 
   assertEqual(glow._fullbright.image.data[3], 0, "blank layer");
   assertEqual(noglow._fullbright, undefined, "no glow, no layer");
 
-  await upload.GL_WaitExternalTextures();
+  await upload.glWaitExternalTextures();
   // __glow_glow.png doesn't decode under Deno: the image stays, the layer
   // goes blank
   assertEqual(glow.image.data[0], 255, "base loaded");
@@ -223,7 +223,7 @@ Deno.test("an external image drops the 8-bit fullbrights", async () => {
   const fullbright = texture._fullbright;
   if (fullbright === undefined) throw new Error("no 8-bit fullbrights");
 
-  await upload.GL_WaitExternalTextures();
+  await upload.glWaitExternalTextures();
   assertEqual(texture._fullbright, fullbright, "the same layer object");
   assertEqual(fullbright.image.width, 1, "blank");
   assertEqual(fullbright.image.data[0], 0, "black");
@@ -240,7 +240,7 @@ Deno.test("a liquid is looked for as #name, with no fullbright layer", async () 
   const lava = textureNamed(mod, "*__lava").gl_texture;
   const slime = textureNamed(mod, "!__slime").gl_texture;
 
-  await upload.GL_WaitExternalTextures();
+  await upload.glWaitExternalTextures();
   assertEqual(lava.image.data[0], 255, "*name as #name");
   assertEqual(lava._fullbright, undefined, "no glow for liquids");
   assertEqual(slime.image.data[1], 255, "!name, map directory");
@@ -273,7 +273,7 @@ Deno.test("a texture without a replacement costs no request", async () => {
   const requests = await withRequestLog(async () => {
     const { base, map } = mapWithTextures(["__none_a", "*__none_b"]);
     loadMap(base, map);
-    await upload.GL_WaitExternalTextures();
+    await upload.glWaitExternalTextures();
   });
   assertEqual(requests.length, 0, "requests: " + requests.join(", "));
 });
@@ -285,7 +285,7 @@ Deno.test("a replacement in a lazily opened pak is read from the pak", async () 
     const { base, map } = mapWithTextures(["__lazy"]);
     reads = addLazyFiles([["textures/__lazy.tga", tga(2, 2, BLUE)]]);
     texture = textureNamed(loadMap(base, map), "__lazy").gl_texture;
-    await upload.GL_WaitExternalTextures();
+    await upload.glWaitExternalTextures();
   });
   assertEqual(texture.image.data[2], 255, "installed");
   assertEqual(reads.join(), "textures/__lazy.tga", "read from the pak");
@@ -299,7 +299,7 @@ Deno.test("an image arriving after its model was freed is dropped", async () => 
   const texture = textureNamed(mod, "__freed").gl_texture;
   const image = texture.image;
   mod._threeTextures.delete(texture); // as Mod_ClearAll does
-  await upload.GL_WaitExternalTextures();
+  await upload.glWaitExternalTextures();
   assertEqual(texture.image, image, "not installed");
 });
 
@@ -363,7 +363,7 @@ Deno.test("an alias skin is replaced by <model>_<skin> (QSS), its glow as a mask
   const mask = texture._fullbright;
   if (mask === undefined) throw new Error("no fullbright mask");
 
-  await upload.GL_WaitExternalTextures();
+  await upload.glWaitExternalTextures();
   assertEqual(texture.image.width, 4, "skin replaced");
   assertEqual(hdr.gl_texturenum[0][3], texture, "every frame slot");
   assertEqual(texture._fullbright, mask, "the same mask object");
@@ -379,13 +379,13 @@ Deno.test("an alias skin without a glow image loses its 8-bit fullbrights", asyn
   addFiles([[name + "_0.tga", tga(4, 4, RED)]]);
   const texture = loadMdl(name, skin).gl_texturenum[0][0];
 
-  await upload.GL_WaitExternalTextures();
+  await upload.glWaitExternalTextures();
   assertEqual(texture._fullbright.image.width, 1, "blank mask");
   assertEqual(texture._fullbright.image.data[3], 0, "transparent");
 });
 
 Deno.test("GL_GlowMask scales the brightest channel by the glow's alpha", () => {
-  const mask = upload.GL_GlowMask(
+  const mask = upload.glGlowMask(
     new Uint8Array([0, 0, 0, 255, 10, 255, 20, 255, 255, 0, 0, 128]),
   );
   assertEqual(mask[3], 0, "black");

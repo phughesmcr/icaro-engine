@@ -52,7 +52,7 @@ import {
   parseFaceLightmaps,
 } from "./bsp_lightscale.ts";
 import {
-  GL_LoadTexture,
+  glLoadTexture,
   Mod_InitSkyHook,
   Mod_LoadClientAssets,
   Mod_SubdivideSurfaceHook,
@@ -327,7 +327,7 @@ export function loadTextures(ctx: BspLoadContext, lump: lump_t): void {
       // QuakeSpasm/Ironwail (ericw): '{' textures are fences, TEXPREF_ALPHA,
       // drawn alpha-tested (Ironwail TEXTYPE_CUTOUT, SURF_DRAWFENCE)
       const fence = name[0] === "{";
-      tx.gl_texture = GL_LoadTexture(
+      tx.gl_texture = glLoadTexture(
         name,
         tx.width,
         tx.height,

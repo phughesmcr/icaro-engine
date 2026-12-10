@@ -14,8 +14,8 @@ const {
 const { VID_SetPalette, vid, d_8to24table } = await import(
   "../../../src/platform/vid_state.ts"
 );
-const { R_VrectToViewport } = await import("../../../src/render/gl_rmain.ts");
-const { R_InitSky } = await import("../../../src/render/gl_warp.ts");
+const { rVrectToViewport } = await import("../../../src/render/gl_rmain.ts");
+const { rInitSky } = await import("../../../src/render/gl_warp.ts");
 
 // VID_GetPixelRatio: the touch-device DPR cap and the web-only ?dpr= override.
 Deno.test("VID_ParsePixelRatio reads ?dpr=", () => {
@@ -162,7 +162,7 @@ Deno.test("VID_ParseRenderScale reads ?scale=, clamps it, and defaults to full r
 Deno.test("R_VrectToViewport measures y from the top of the canvas", () => {
   // 760x473 overlay, UI scale 2, drawing buffer 1520x946 at pixel ratio 2
   const viewport = (vrect) =>
-    R_VrectToViewport(new Float64Array(4), vrect, 2, 1, 1520, 946, 2);
+    rVrectToViewport(new Float64Array(4), vrect, 2, 1, 1520, 946, 2);
 
   // viewsize 100 above an opaque status bar: the view starts at the top
   const full = viewport({ x: 0, y: 0, width: 760, height: 425 });
@@ -176,13 +176,13 @@ Deno.test("R_VrectToViewport measures y from the top of the canvas", () => {
   assertEqual(small[1] + small[3], 71 + 283, "small view's bottom");
 });
 
-// R_SetupGL's viewport must not depend on ?scale=: the view rectangle is in
+// rSetupGL's viewport must not depend on ?scale=: the view rectangle is in
 // 2D overlay pixels, and only the WebGL buffer shrinks.
 Deno.test("R_VrectToViewport gives the same viewport at every render scale", () => {
   // 760x473 CSS page at devicePixelRatio 2, UI scale 2, status bar visible
   const vrect = { x: 0, y: 0, width: 760, height: 402 };
   const uiScale = 2;
-  const full = R_VrectToViewport(
+  const full = rVrectToViewport(
     new Float64Array(4),
     vrect,
     uiScale,
@@ -191,7 +191,7 @@ Deno.test("R_VrectToViewport gives the same viewport at every render scale", () 
     946,
     2,
   );
-  const half = R_VrectToViewport(
+  const half = rVrectToViewport(
     new Float64Array(4),
     vrect,
     uiScale,
@@ -200,7 +200,7 @@ Deno.test("R_VrectToViewport gives the same viewport at every render scale", () 
     473,
     1,
   );
-  const quarter = R_VrectToViewport(
+  const quarter = rVrectToViewport(
     new Float64Array(4),
     vrect,
     uiScale,
@@ -221,7 +221,7 @@ Deno.test("R_VrectToViewport gives the same viewport at every render scale", () 
   }
 
   // Without the render scale the view would come out twice as big
-  const wrong = R_VrectToViewport(
+  const wrong = rVrectToViewport(
     new Float64Array(4),
     vrect,
     uiScale,
@@ -260,13 +260,13 @@ Deno.test("palette index 255 keeps its colour and loses only its alpha", () => {
   assertEqual(d_8to24table[254] >>> 24, 255, "index 254 alpha");
   assertEqual(d_8to24table[0] >>> 24, 255, "index 0 alpha");
 
-  // R_InitSky reads alpha from the table: the front layer's 255 texels are
+  // rInitSky reads alpha from the table: the front layer's 255 texels are
   // still transparent, now with the palette colour under them. The back
   // layer is forced opaque.
   const width = 256, height = 128;
   const data = new Uint8Array(width * height);
   data.fill(255);
-  const sky = R_InitSky({ data, offsets: [0], width, height }, d_8to24table);
+  const sky = rInitSky({ data, offsets: [0], width, height }, d_8to24table);
   assertEqual(
     sky.alphaTexture.image.data[3],
     0,
