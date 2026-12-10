@@ -31,9 +31,12 @@ import {
 import {
   MAX_EDICTS,
   SOLID_BSP,
+  SOLID_CORPSE,
   SOLID_NOT,
+  SOLID_SLIDEBOX,
   SOLID_TRIGGER,
 } from "../common/engine_defs.ts";
+import { pr_checkextension } from "../progs/pr_builtins.ts";
 import { PR_ExecuteProgram } from "../progs/pr_exec.ts";
 import { EDICT_TO_PROG, PROG_TO_EDICT } from "../progs/progs.ts";
 import { PR_GlobalStruct } from "../progs/progs_state.ts";
@@ -1339,6 +1342,21 @@ function SV_ClipToTouch(
   }
 }
 
+/**
+ * Not in id's: as Quakespasm-Spiked and FTEQW, a corpse and a slidebox, or two
+ * corpses, pass through each other, unless pr_checkextension is 0. Missiles
+ * and brush movers still hit corpses.
+ * @see Quakespasm-Spiked Quake/world.c SV_ClipToLinks
+ * @see FTEQW engine/server/world.c World_ClipToLinks
+ */
+function SV_CorpsePasses(passedict: edict_t, touchSolid: number): boolean {
+  const solid = passedict._floatView[EV_SOLID];
+  return ((touchSolid === SOLID_CORPSE &&
+    (solid === SOLID_SLIDEBOX || solid === SOLID_CORPSE)) ||
+    (touchSolid === SOLID_SLIDEBOX && solid === SOLID_CORPSE)) &&
+    pr_checkextension.value !== 0;
+}
+
 /** Mins and maxs enclose the entire area swept by the move */
 function SV_ClipToLinks(node: areanode_t, clip: moveclip_t): void {
   // entvars are read straight from the edicts' typed arrays, as in
@@ -1405,6 +1423,11 @@ function SV_ClipToLinks(node: areanode_t, clip: moveclip_t): void {
     if (passedict && pf![EV_SIZE] && !tf[EV_SIZE]) {
       l = next;
       continue; // points never interact
+    }
+
+    if (passedict && SV_CorpsePasses(passedict, solid)) {
+      l = next;
+      continue;
     }
 
     // might intersect, so do an exact clip
@@ -1604,6 +1627,8 @@ function SV_ClipToLagged(
     if (passedict && passedict._floatView[EV_SIZE] && !tf[EV_SIZE]) {
       continue; // points never interact
     }
+
+    if (passedict && SV_CorpsePasses(passedict, solid)) continue;
 
     if (clip.trace.allsolid) {
       return;

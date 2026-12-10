@@ -899,7 +899,7 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 - **Content:** AD 1.80 declares `MOVETYPE_FOLLOW` (use inferred).
 - **Size:** S.
 
-#### N22. `SOLID_CORPSE` blocks like a box
+#### N22. `SOLID_CORPSE` blocks like a box **Fixed (#PR)**
 
 - **Area:** Server. **Kind:** extension (Ironwail has none).
 - **`src/`:** `src/core/server/world.ts` `SV_ClipToLinks`: no case for 5;
