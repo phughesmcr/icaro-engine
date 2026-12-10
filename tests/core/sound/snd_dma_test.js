@@ -487,3 +487,10 @@ Deno.test("sound names are limited to 1024, and to 63 characters", () => {
     }
   });
 });
+
+Deno.test("S_Init registers play2 and _snd_mixahead, as configs and QC use them", async () => {
+  await withContext(() => {
+    assert(cmd.Cmd_Exists("play2"), "play2");
+    assertEqual(cvar.Cvar_VariableString("_snd_mixahead"), "0.1", "default");
+  });
+});

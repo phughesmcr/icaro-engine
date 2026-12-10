@@ -642,7 +642,7 @@ searches, December 2026.
 
 | Tree | Status | C file | What that tree does | What src/ does |
 | --- | --- | --- | --- | --- |
-| Ironwail | Not ported | snd_dma.c | snd_filterquality. | Not in snd_dma.ts. Nor are sndspeed, snd_mixspeed, and _snd_mixahead, which tune a mixer the port does not have. |
+| Ironwail | Not ported | snd_dma.c | snd_filterquality. | Not in snd_dma.ts. Nor are sndspeed and snd_mixspeed, which tune a mixer the port does not have; _snd_mixahead is registered, for configs, and does nothing. |
 
 QuakeSpasm-Spiked and FTE. A gap both share is one row tagged QSS and FTE.
 Source: Shpoike/Quakespasm qsrebase and fte-team/fteqw, compared with src/,
