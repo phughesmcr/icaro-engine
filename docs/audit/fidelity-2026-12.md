@@ -1085,7 +1085,7 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 - **Content:** maps compiled with ericw-tools `-lightgrid`; inferred.
 - **Size:** M.
 
-#### N34. BSPX lightmap scale and `_lightmap_scale` are ignored
+#### N34. BSPX lightmap scale and `_lightmap_scale` are ignored **Fixed (#853)**
 
 - **Area:** Model and Renderer. **Kind:** extension (QuakeSpasm and Ironwail
   lack it).
