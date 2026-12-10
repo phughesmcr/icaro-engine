@@ -459,8 +459,7 @@ function qcExtension(
 /**
  * The extensions checkextension offers: Quakespasm-Spiked's list, less every
  * name Icaro can't keep the whole promise of (FTEQW's QSG_Extensions gives
- * each name's builtins). Not offered: `FRIK_FILE` (no fopen, fgets, fputs or
- * fclose), `FTE_STRINGS` (only str2chr, chr2str and strconv), `EXT_CSQC`
+ * each name's builtins). Not offered: `FTE_STRINGS` (only str2chr, chr2str and strconv), `EXT_CSQC`
  * (no server side), `DP_SV_ROTATINGBMODEL` (see PF_checkextension), and the
  * names whose builtins, fields or engine features aren't ported.
  * @see Quakespasm-Spiked Quake/pr_ext.c qcextensions
@@ -480,6 +479,11 @@ export const pr_qcextensions: readonly QcExtension[] = [
   qcExtension("DP_QC_SINCOSSQRTPOW", [60, 61, 62, 97], 1),
   qcExtension("DP_QC_SPRINTF", [627]),
   qcExtension("DP_QC_VECTORVECTORS", [432]),
+  qcExtension(
+    "FRIK_FILE",
+    [81, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119],
+    1,
+  ),
   qcExtension("FTE_QC_CHECKCOMMAND", [294]),
   qcExtension("FTE_QC_INFOKEY", [80, 81], 1),
   qcExtension("KRIMZON_SV_PARSECLIENTCOMMAND", [440, 441, 442]),
