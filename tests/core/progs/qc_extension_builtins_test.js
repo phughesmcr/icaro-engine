@@ -560,6 +560,7 @@ Deno.test('PR_InitProgsBuiltins binds "= #0" functions by name', () => {
       "localsound",
       "ex_bprint",
       "ex_localsound",
+      "ex_finaleFinished",
     ];
     const functions = [makeFunction(0)];
     for (const name of names) {
@@ -593,6 +594,14 @@ Deno.test('PR_InitProgsBuiltins binds "= #0" functions by name', () => {
       qcvm.pr_builtins[1272] !== qcvm.pr_builtins[80],
       true,
       "ex_localsound is not #80",
+    );
+    // the re-release's spelling; #79 is unassigned, as in Quakespasm-Spiked
+    const finale = -functions[9].first_statement;
+    assertEqual(finale > 80, true, "ex_finaleFinished: a numberless slot");
+    assertEqual(
+      qcvm.pr_builtins[finale],
+      pr_extbuiltins.find((row) => row[0] === "ex_finalefinished")[1],
+      "ex_finaleFinished is finaleFinished",
     );
   } finally {
     restore();

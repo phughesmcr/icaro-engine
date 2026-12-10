@@ -711,6 +711,8 @@ Deno.test("a pusher's avelocity turns it only once the progs asked for DP_SV_ROT
       run();
       assertEqual(printed.length, 2, "warned once per progs");
 
+      // origin is not checked: SV_PushRotate still drops the linear move
+      // (fidelity audit V1, a separate fix)
       qcvm.rotatingBmodel = true;
       [yaw, , ltime] = run();
       assertNear(yaw, 90, 1e-4, "asked: the pusher turns");
