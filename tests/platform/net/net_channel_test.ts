@@ -170,13 +170,11 @@ Deno.test("NetChannel_Sequencer handles sequence wrap, stale drops, ack tracking
     clientSock,
     new Uint8Array([0x11]),
     1,
-    true,
   );
   const pkt2 = clientSeq.buildPacket(
     clientSock,
     new Uint8Array([0x22]),
     1,
-    true,
   );
 
   // Server receives reliable pkt0, then two unreliables (coalesced to pkt2), then reordered pkt1

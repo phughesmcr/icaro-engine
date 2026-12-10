@@ -224,8 +224,9 @@ const _encoder = new TextEncoder();
 const _decoder = new TextDecoder();
 
 /**
- * True if a LOBBY_LIST payload asks for rooms hosted in browsers too. Older
- * clients send an empty LIST and would try to reach a listed room on a port.
+ * True if a LOBBY_LIST payload asks for rooms hosted in browsers too. A client
+ * that can't join them sends an empty LIST and would try to reach a listed
+ * room on a port.
  */
 export function Lobby_WantsRtcRooms(data: Uint8Array): boolean {
   if (data.length === 0) return false;
