@@ -494,7 +494,7 @@ Ported. Path is the row's cited file.
 | QuakeWorld | COM_BlockSequenceCRCByte | Block-sequence CRC used by QuakeWorld netchan. | QuakeWorld | QW/client/common.c | This is not in WinQuake crc.c. |
 | QuakeWorld | cl_cam.c | cl_hightrack, cl_chasecam, Cam_Track, and ptrack. | QuakeWorld | QW/client/cl_cam.c | chase.ts is WinQuake chase.c. It is not this file. |
 | QuakeWorld | QW net_chan.c packet format | QuakeWorld packet header and reliable sequencing. | QuakeWorld | QW/client/net_chan.c | The packet format is not ported. svRateCanPacket and svRateCharge in sv_main.ts still follow Netchan_CanPacket. |
-| QuakeWorld | spectatorMove | Spectator movement inside pmove. | QuakeWorld | src/core/client/pmove.ts | The function is present. Every clPredictUsercmd caller passes spectator false, so it does not run. |
+| QuakeWorld | SpectatorMove | Spectator movement inside pmove. | QuakeWorld | src/core/client/pmove.ts | The function is present. Every clPredictUsercmd caller passes spectator false, so it does not run. |
 | QuakeWorld | md4.c | CD-key hash. | QuakeWorld | QW md4.c | QuakeWorld-only. Not part of WinQuake. |
 | QuakeWorld | buildnum.c | QuakeWorld build number. | QuakeWorld | QW buildnum.c | QuakeWorld-only. Not part of WinQuake. |
 | QuakeWorld | gas2masm, qwfwd | Assembler build helper and the QuakeWorld proxy. | QuakeWorld | QW tools | Tools, not the game. Not part of WinQuake. |

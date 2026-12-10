@@ -301,7 +301,7 @@ export function pmGetWaterType(): number {
 }
 
 /** a clipnode as the box hull's objects and mod_types.ts dclipnode_t hold it */
-interface PmClipnodeLike {
+interface PmClipNodeLike {
   planenum: number;
   children: ArrayLike<number>;
 }
@@ -318,7 +318,7 @@ interface PmPlaneLike {
  * clipnodes and planes are plain objects.
  */
 export interface PmHull {
-  clipnodes: PmClipnodeLike[] | null;
+  clipnodes: PmClipNodeLike[] | null;
   planes: PmPlaneLike[] | null;
   firstclipnode: number;
   lastclipnode: number;
@@ -423,7 +423,7 @@ class PmHullFlat {
   }
 }
 
-const pmHullFlats = new WeakMap<PmClipnodeLike[], PmHullFlat>(); // clipnodes array -> PmHullFlat
+const pmHullFlats = new WeakMap<PmClipNodeLike[], PmHullFlat>(); // clipnodes array -> PmHullFlat
 const boxFlat = new PmHullFlat(6);
 for (let i = 0; i < 6; i++) {
   boxFlat.normal[i * 3 + (i >> 1)] = 1;

@@ -381,7 +381,10 @@ function pfClDrawfill(): void {
   );
 }
 
-/** drawsetcliparea #324 (x, y, width, height) */
+/**
+ * drawsetcliparea #324 (x, y, width, height)
+ * @see Ironwail Quake/pr_cmds.c PF_cl_drawsetclip
+ */
 function pfClDrawsetcliparea(): void {
   Draw_SetClipRect(
     G_FLOAT(OFS_PARM0),
@@ -400,7 +403,10 @@ function pfClIscachedpic(): void {
   G_FLOAT_SET(OFS_RETURN, pic !== null ? 1 : 0);
 }
 
-/** precache_pic #317 (name, flags): the name, or null if it can't block */
+/**
+ * precache_pic #317 (name, flags): the name, or null if it can't block
+ * @see Ironwail Quake/pr_cmds.c PF_cl_precachepic
+ */
 function pfClPrecachePic(): void {
   const flags = qcvm.prArgc > 1 ? G_FLOAT(OFS_PARM1) >>> 0 : 0;
   const name = G_INT(OFS_PARM0);
@@ -411,7 +417,10 @@ function pfClPrecachePic(): void {
   );
 }
 
-/** drawgetimagesize #318 */
+/**
+ * drawgetimagesize #318
+ * @see Ironwail Quake/pr_cmds.c PF_cl_getimagesize
+ */
 function pfClDrawgetimagesize(): void {
   const pic = csqcPic(OFS_PARM0);
   const ret = G_VECTOR(OFS_RETURN);
@@ -426,13 +435,19 @@ function csqcStatNum(): number {
   return n >= 0 && n < cl.stats.length ? n : -1;
 }
 
-/** getstati #330: the stat's integer, as the bits of the return */
+/**
+ * getstati #330: the stat's integer, as the bits of the return
+ * @see Ironwail Quake/pr_cmds.c PF_cl_getstat_int
+ */
 function pfClGetstati(): void {
   const n = csqcStatNum();
   G_INT_SET(OFS_RETURN, n < 0 ? 0 : cl.stats[n]);
 }
 
-/** getstatf #331 (stnum, firstbit, bitcount) */
+/**
+ * getstatf #331 (stnum, firstbit, bitcount)
+ * @see Ironwail Quake/pr_cmds.c PF_cl_getstat_float
+ */
 function pfClGetstatf(): void {
   const n = csqcStatNum();
   if (n < 0) {
@@ -447,7 +462,10 @@ function pfClGetstatf(): void {
   }
 }
 
-/** getstats #332 */
+/**
+ * getstats #332
+ * @see Ironwail Quake/pr_cmds.c PF_cl_getstat_string
+ */
 function pfClGetstats(): void {
   const n = csqcStatNum();
   const s = n < 0 ? "" : cl.statss[n];
@@ -500,7 +518,10 @@ function csqcPlayerKey(player: number, key: string): string | null {
   }
 }
 
-/** getplayerkeyvalue #348 */
+/**
+ * getplayerkeyvalue #348
+ * @see Ironwail Quake/pr_cmds.c PF_cl_playerkey_s
+ */
 function pfClGetplayerkeyvalue(): void {
   const s = csqcPlayerKey(
     Math.trunc(G_FLOAT(OFS_PARM0)),
@@ -509,7 +530,10 @@ function pfClGetplayerkeyvalue(): void {
   G_INT_SET(OFS_RETURN, s === null ? 0 : prSetTempString(s));
 }
 
-/** getplayerkeyfloat */
+/**
+ * getplayerkeyfloat
+ * @see Ironwail Quake/pr_cmds.c PF_cl_playerkey_f
+ */
 function pfClGetplayerkeyfloat(): void {
   const s = csqcPlayerKey(
     Math.trunc(G_FLOAT(OFS_PARM0)),

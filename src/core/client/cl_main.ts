@@ -89,7 +89,7 @@ import {
   clVisedicts,
   DLight,
   Entity,
-  Lightstyle,
+  LightStyle,
   MAX_BEAMS,
   MAX_CL_LIGHTSTYLES,
   MAX_DEMOS,
@@ -299,7 +299,7 @@ export function clClearState(): void {
   }
 
   for (let i = 0; i < MAX_CL_LIGHTSTYLES; i++) {
-    clLightstyle[i] = new Lightstyle();
+    clLightstyle[i] = new LightStyle();
   }
 
   for (let i = 0; i < MAX_TEMP_ENTITIES; i++) {

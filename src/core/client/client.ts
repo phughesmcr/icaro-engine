@@ -75,7 +75,7 @@ export class Usercmd {
 }
 
 /** @see WinQuake/client.h lightstyle_t */
-export class Lightstyle {
+export class LightStyle {
   declare length: number;
   declare map: string;
 
@@ -441,9 +441,9 @@ for (let i = 0; i < MAX_STATIC_ENTITIES; i++) {
  */
 export const MAX_CL_LIGHTSTYLES = 256;
 /** @see WinQuake/cl_main.c cl_lightstyle */
-export const clLightstyle: Lightstyle[] = [];
+export const clLightstyle: LightStyle[] = [];
 for (let i = 0; i < MAX_CL_LIGHTSTYLES; i++) {
-  clLightstyle.push(new Lightstyle());
+  clLightstyle.push(new LightStyle());
 }
 
 /** @see WinQuake/cl_main.c cl_dlights */

@@ -26,7 +26,10 @@ export const SIGNONS = 4;
 /** client.h: demos in the startdemos loop */
 export const MAX_DEMOS = 8;
 
-/** The fields of client.h's client_static_t (cls) the host reads and writes. */
+/**
+ * The fields of client.h's client_static_t (cls) the host reads and writes.
+ * @see WinQuake/client.h client_static_t
+ */
 export interface ClientStatic {
   /** the connection to the server, or null */
   readonly netcon: qsocket_t | null;
@@ -47,7 +50,10 @@ export interface ClientStatic {
   readonly message: SizeBuf;
 }
 
-/** The fields of client.h's client_state_t (cl) the host reads and writes. */
+/**
+ * The fields of client.h's client_state_t (cl) the host reads and writes.
+ * @see WinQuake/client.h client_state_t
+ */
 export interface ClientState {
   readonly worldmodel: model_t | null;
   readonly levelname: string;

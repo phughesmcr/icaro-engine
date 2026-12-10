@@ -141,7 +141,7 @@ andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
 | Ported | QW pmove.c | PlayerMove. This is the client prediction move, not the server think. | `src/core/client/pmove.ts` | QuakeWorld |  |
 | Ported | QW cl_pred.c | CL_PredictMove and CL_SetSolidPlayers. | `src/core/client/cl_pred.ts` | QuakeWorld |  |
 | QuakeWorld | cl_cam.c | cl_hightrack, cl_chasecam, Cam_Track, and ptrack. | `QW/client/cl_cam.c` | QuakeWorld | chase.ts is WinQuake chase.c. It is not this file. |
-| QuakeWorld | spectatorMove | Spectator movement inside pmove. | `src/core/client/pmove.ts` | QuakeWorld | The function is present. Every clPredictUsercmd caller passes spectator false, so it does not run. |
+| QuakeWorld | SpectatorMove | Spectator movement inside pmove. | `src/core/client/pmove.ts` | QuakeWorld | The function is present. Every clPredictUsercmd caller passes spectator false, so it does not run. |
 | Software | screen.c (software) | Software screen, including SCR_EraseCenterString and SCR_UpdateWholeScreen. | `Not transcribed` | WinQuake | Those two calls are software-only. GL screen update is gl_screen.ts. |
 | Software | cl_crossx, cl_crossy | Software crosshair offset cvars. | `Unused in GLQuake too` | WinQuake; GLQuake | GLQuake does not use them either, so they are not an Icaro hole. |
 

@@ -55,6 +55,7 @@ import type {
 /**
  * view.c V_CalcPowerupCshift's item checks: the powerup colour shift for the
  * item bits, written into cl.cshifts[CSHIFT_POWERUP]
+ * @see WinQuake/view.c V_CalcPowerupCshift
  */
 function vCalcPowerupCshift(items: number, cshift: ClientCshift) {
   if (items & IT_QUAD) {

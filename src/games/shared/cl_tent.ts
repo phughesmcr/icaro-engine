@@ -81,6 +81,7 @@ let cl_sfx_ric2: Sfx | null = null;
 let cl_sfx_ric3: Sfx | null = null;
 let cl_sfx_r_exp3: Sfx | null = null;
 
+/** @see WinQuake/cl_tent.c CL_InitTEnts */
 export function clInitTEnts(): void {
   cl_sfx_wizhit = sPrecacheSound("wizard/hit.wav");
   cl_sfx_knighthit = sPrecacheSound("hknight/hit.wav");
@@ -459,6 +460,7 @@ export function CL_TEntRand(): number {
 const _beam_dist = new Float32Array(3);
 const _beam_org = new Float32Array(3);
 
+/** @see WinQuake/cl_tent.c CL_UpdateTEnts */
 export function clUpdateTEnts(): void {
   num_temp_entities = 0;
 

@@ -23,7 +23,7 @@ export interface RefDef {
   fov_y: number;
 }
 
-/** Structural view of the client's `Lightstyle` (client.ts). */
+/** Structural view of the client's `LightStyle` (client.ts). */
 export interface LightStyle {
   length: number;
   map: string;
@@ -62,6 +62,7 @@ export interface RenderFrame {
   readonly sv_gravity: number; // accessor: sv_gravity.value (particle fall)
   // Written by vRenderView before renderView():
   drawviewmodel: boolean; // !chase_active && !IT_INVISIBILITY && health > 0
+  /** @see WinQuake/view.c v_blend */
   readonly vBlend: Float32Array; // [4] RGBA from vCalcBlend
   v_gamma: number; // gamma cvar (view.ts)
   v_contrast: number; // contrast cvar (view.ts)
