@@ -149,7 +149,7 @@ gl_model.c row.
 | not ported | cmd.c, protocol.h | Protocols BJP3 (10002) and DP7 (3504), plus the cmd pext and cmd protocols handshake. | Not in the protocol set. |
 | not ported | cl_nopext | cl_nopext. | Not in src/. |
 | not ported | pr_ext.c | multicast, registercvar, forceinfokey, and globalstat. | Not in the builtin set. infokey (#80, as QSS) and infokeyf are in pr_cmds.ts. |
-| not ported | pr_ext.c | infoadd, infoget, strncmp, strpad, checkbuiltin, and builtin_find. | Not in the builtin set. |
+| not ported | pr_ext.c | checkbuiltin and builtin_find. | Not in the builtin set. |
 | not ported | r_part_fte.c | effectinfo .cfg particle scripts and r_particledesc. | Particles are classic r_part.ts only. |
 | not ported | menu.c | MenuQC, a third VM (cls.menu_qcvm, m_draw, m_toggle). | No menu_qcvm in src/. |
 | not ported | fs_zip.c | pakN.pk3, .kpf, and zip mounts. | pak.ts is .pak only. The QuakeEX.kpf loc fallback is already the sezero QuakeSpasm partial. This row is the general archive mount. |

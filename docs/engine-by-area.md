@@ -348,7 +348,7 @@ Ironwail, and sezero QuakeSpasm passes.
 | QSS and FTE | Not ported | bitshift | bitshift. | Not in the builtin set. |
 | QSS and FTE | Partial | cl_csqc.ts | Missing renderscene, setproperty, getentity, getinputstate, runstandardplayerphysics, UpdateView, InputEvent, Parse_Event, Parse_Damage, Parse_Print, particleeffectnum, setattachment, and getentitytoken. Also: renderscene would be the renderer, and input would be the client. The missing calls are the client progs VM. | CSQC is HUD-only: CSQC_Init, DrawHud, DrawScores, Shutdown, plus draw and stat builtins. |
 | QuakeSpasm-Spiked | Not ported | pr_ext.c | multicast, registercvar, forceinfokey, and globalstat. Also: registercvar writes a cvar. The row is the builtin set. | Not in the builtin set. infokey (#80, as QSS) and infokeyf are in pr_cmds.ts. |
-| QuakeSpasm-Spiked | Not ported | pr_ext.c | infoadd, infoget, strncmp, strpad, checkbuiltin, and builtin_find. | Not in the builtin set. |
+| QuakeSpasm-Spiked | Not ported | pr_ext.c | checkbuiltin and builtin_find. | Not in the builtin set. |
 | QuakeSpasm-Spiked | Not ported | menu.c | MenuQC, a third VM (cls.menu_qcvm, m_draw, m_toggle). Also: The client menu under Client stays the C menu. This row is the third progs VM. | No menu_qcvm in src/. |
 | QSS and FTE | Not ported | QSS pr_ext.c, FTE pr_cmds.c | te_gunshot, te_spark, and the other QC temp-entity helpers (QSS registers #405 to 433 as well as FTE). Also: The effects would be temp entities on the client. The gap is the builtin set. | Not in the builtin set. |
 | FTE | Not ported | pr_cmds.c | addprogs and externcall (FTE_MULTIPROGS), isbackbuffered, uri_get, digest_hex, and sleep, fork, and abort. | Not in the builtin set. |
