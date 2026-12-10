@@ -9,7 +9,7 @@
  * use, ramps, beams, clipped decals (part_decal.ts), and the
  * `r_effect`/`r_trail` lines that give models effects, and the rain surfaces
  * emit (part_surface.ts), the trails and bursts particles emit, sounds, and
- * `assoc` and `+name` chains. Not ported: `inwater`.
+ * `assoc` and `+name` chains, and the `inwater` switch.
  * Unknown keys are ignored.
  */
 
@@ -75,6 +75,12 @@ function addRampColour(
 
 /** @see Quakespasm-Spiked Quake/r_part_fte.c r_particledesc */
 export const r_particledesc = new Cvar("r_particledesc", "classic");
+/**
+ * 0 ignores `inwater`, `underwater` and `notunderwater` at the spawn
+ * @see Quakespasm-Spiked Quake/r_part_fte.c r_part_contentswitch
+ */
+export const r_part_contentswitch = new Cvar("r_part_contentswitch", "1");
+
 /** 0 draws no beams. @see Quakespasm-Spiked Quake/r_part_fte.c r_part_beams */
 export const r_part_beams = new Cvar("r_part_beams", "1");
 
@@ -175,19 +181,17 @@ function nextType(t: ParticleType): ParticleType | null {
 }
 
 /**
- * `assoc name`, refused if `name`'s own chain leads back to `t`
+ * The key `assoc name` or `inwater name` gives `t`: null, with a warning, if
+ * `name`'s own chain leads back to `t`
  * @see Quakespasm-Spiked Quake/r_part_fte.c CheckAssosiation
  */
-function setAssoc(t: ParticleType, name: string): void {
+function assocKey(t: ParticleType, name: string): string | null {
   const key = typeKey(t.config, name);
   let u = types.get(key) ?? null;
   while (u !== null && u !== t) u = nextType(u);
-  if (u === null) {
-    t.assoc = key;
-    return;
-  }
+  if (u === null) return key;
   conPrintf("Association of " + name + " would cause an infinite loop\n");
-  t.assoc = null;
+  return null;
 }
 
 /**
@@ -475,7 +479,10 @@ function parseKey(t: ParticleType, key: string, args: string[]): void {
       t.clipCount = a;
       break;
     case "assoc":
-      setAssoc(t, args[0] ?? "");
+      t.assoc = assocKey(t, args[0] ?? "");
+      break;
+    case "inwater":
+      t.inWater = assocKey(t, args[0] ?? "");
       break;
     case "cliptype":
       t.clipType = typeKey(t.config, args[0] ?? "");
@@ -815,6 +822,32 @@ function inFluid(world: model_t, point: Float32Array): boolean {
 }
 
 /**
+ * The type to spawn at `org`: `t`, or in a liquid or the sky its `inwater`
+ * one, switched only once. A point effect asks for its first type, a trail for
+ * every link. null spawns nothing, as the empty type QSS makes for a name no
+ * config defines.
+ * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_RunParticleEffectState
+ * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_ParticleTrail
+ */
+function switchInWater(
+  t: ParticleType | null,
+  org: Float32Array,
+): ParticleType | null {
+  const world = loadedWorld;
+  if (t === null || t.inWater === null || world === null) return t;
+  if (r_part_contentswitch.value === 0) return t;
+  // CL_PointContentsMask's fluids: everything but empty and solid
+  if (Mod_PointInLeaf(org, world).contents > CONTENTS_WATER) return t;
+  return types.get(t.inWater) ?? null;
+}
+
+/** Whether a type's `underwater` and `notunderwater` are to be checked */
+function checksContents(t: ParticleType): boolean {
+  return (t.underwaterOnly || t.notUnderwater) &&
+    r_part_contentswitch.value !== 0;
+}
+
+/**
  * Spawns the type and the rest of its chain at `org`, each `count` times its
  * own count, moving along `dir`. `palette` colours them all, unless -1.
  * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_RunParticleEffectState
@@ -938,9 +971,10 @@ function runEffect(
   time: number,
 ): void {
   sizePool();
-  for (let t: ParticleType | null = type; t !== null; t = nextType(t)) {
+  const first = switchInWater(type, org);
+  for (let t: ParticleType | null = first; t !== null; t = nextType(t)) {
     const world = loadedWorld;
-    if (world !== null && (t.underwaterOnly || t.notUnderwater)) {
+    if (world !== null && checksContents(t)) {
       const wet = inFluid(world, org);
       if (wet ? t.notUnderwater : t.underwaterOnly) continue;
     }
@@ -1335,8 +1369,9 @@ export function pscriptEmit(
   const dirLength = Math.hypot(dir[0], dir[1], dir[2]);
   let wet: boolean | null = null;
   let i = 0;
-  for (let t: ParticleType | null = head; t !== null; t = nextType(t), i++) {
-    if (loadedWorld !== null && (t.underwaterOnly || t.notUnderwater)) {
+  const first = switchInWater(head, org);
+  for (let t: ParticleType | null = first; t !== null; t = nextType(t), i++) {
+    if (loadedWorld !== null && checksContents(t)) {
       wet ??= inFluid(loadedWorld, org);
       if (wet ? t.notUnderwater : t.underwaterOnly) continue;
     }
@@ -1432,8 +1467,14 @@ function drawTrail(
 
   let wet: boolean | null = null;
   let i = 0;
-  for (let t: ParticleType | null = head; t !== null; t = nextType(t), i++) {
-    if (loadedWorld !== null && (t.underwaterOnly || t.notUnderwater)) {
+  // an `inwater` that leads back up the chain would never end (QSS overflows
+  // its stack), so no trail has more links than there are types
+  for (
+    let t = switchInWater(head, start);
+    t !== null && i < types.size;
+    t = switchInWater(nextType(t), start), i++
+  ) {
+    if (loadedWorld !== null && checksContents(t)) {
       wet ??= inFluid(loadedWorld, start);
       if (wet ? t.notUnderwater : t.underwaterOnly) continue;
     }

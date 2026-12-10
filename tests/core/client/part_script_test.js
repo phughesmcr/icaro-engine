@@ -14,6 +14,7 @@ import {
   pscriptTrail,
   pscriptUpdateParticles,
   r_part_beams,
+  r_part_contentswitch,
   r_part_maxparticles,
   r_particledesc,
 } from "../../../src/core/client/part_script.ts";
@@ -27,6 +28,7 @@ import { mod_brush } from "../../../src/core/model/mod_types.ts";
 import {
   CONTENTS_EMPTY,
   CONTENTS_SOLID,
+  CONTENTS_WATER,
 } from "../../../src/core/model/bspfile.ts";
 import { d_8to24table } from "../../../src/platform/vid_state.ts";
 
@@ -263,6 +265,50 @@ Deno.test("assoc spawns the type it names with the effect, and a +name chain rep
       particles.count = 0;
       run("wick", 1);
       assertEqual(typeNames(), "+0wick,wick", "the chain took assoc's place");
+    },
+  );
+});
+
+Deno.test("inwater starts the effect from the type it names, in a liquid", () => {
+  const spark = (name, line = "") =>
+    `r_part ${name}\n{\n  step 8\n  die 1\n  ${line}\n}\n`;
+  withEffects(
+    spark("splash", "inwater bubbles") + spark("bubbles", "inwater foam") +
+      spark("foam") + spark("mute", "inwater nothing") +
+      spark("wake", "assoc ring") + spark("ring", "inwater foam") +
+      spark("tail", "inwater eel") + spark("eel", "assoc tail"),
+    (world, run) => {
+      const leaf = { contents: CONTENTS_EMPTY };
+      const plane = world.hulls[0].planes[0];
+      world.nodes = [{ contents: 0, plane, children: [leaf, leaf] }];
+      const names = (name) => {
+        particles.count = 0;
+        run(name, 8);
+        return typeNames();
+      };
+      let key = 0;
+      const trail = (name) => {
+        particles.count = 0;
+        const from = new Float32Array([0, 0, 100]);
+        const to = new Float32Array([64, 0, 100]);
+        pscriptTrail(world, name, ++key, from, to, 0.1, 1);
+        return [...new Set(typeNames().split(","))].join();
+      };
+      assertEqual(names("splash"), "splash", "in air");
+      assertEqual(trail("wake"), "ring,wake", "a trail in air");
+      try {
+        leaf.contents = CONTENTS_WATER;
+        assertEqual(names("splash"), "bubbles", "switched once");
+        assertEqual(names("mute"), "", "a name nothing defines");
+        assertEqual(trail("splash"), "bubbles", "a trail switches too");
+        assertEqual(trail("wake"), "foam,wake", "at every link");
+        assertEqual(names("wake"), "ring,wake", "a point effect's first only");
+        assertEqual(trail("eel"), "eel", "a loop through inwater ends");
+        r_part_contentswitch.value = 0;
+        assertEqual(names("splash"), "splash", "r_part_contentswitch 0");
+      } finally {
+        r_part_contentswitch.value = 1;
+      }
     },
   );
 });
