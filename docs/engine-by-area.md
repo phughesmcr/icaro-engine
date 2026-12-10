@@ -656,8 +656,7 @@ Origin headers. December 2026.
 
 | Folder | Quake pieces |
 | --- | --- |
-| `src/platform/sys.ts` | Sys_Printf and Sys_Error. The Windows process layer is the browser host. |
-| `src/platform/sys_determinism.ts` | Sys_FloatTime. |
+| `src/platform/sys.ts` | Sys_Printf, Sys_Error and Sys_FloatTime. The Windows process layer is the browser host. |
 | `src/platform/browser/vid.ts` | VID_Init, the window, and the GL context. Three.js owns the context. |
 | `src/platform/browser/in_web.ts` | IN_Init, IN_Move, mouse, and joystick. Pointer lock replaces the OS input layer. |
 | `src/core/common/` | COM_Init (`common.ts`), COM_Parse / `ComParser` (`parse.ts`, `parse_state.ts`), `SizeBuf` (`sizebuf.ts`), `MSG_Read*` (`msg.ts`), `MSG_Write*` (`msg_io.ts`), `msg_state.ts`, `CommandArgs` (`com_args_host.ts`, `com_args.ts`, `com_args_state.ts`). |
@@ -684,7 +683,7 @@ andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
 | Split | common.c (LOC_*) | Localization strings (`LocalizationStore` + thin `LOC_*` facade, `UTF8_ToQuake`). | `src/core/common/loc_store.ts`, `loc.ts`, `unicode_translit.ts` | Ironwail |  |
 | Ported | default.cfg | Stock default configuration. | `src/games/quake/default_cfg.ts` | WinQuake |  |
 | Replaced | zone.c | Zone, hunk, and cache allocators (`Z_Malloc`, `Hunk_Alloc`, `Cache_Alloc`). | `src/core/common/zone.ts` | WinQuake | Replaced by the JS garbage-collected heap; `zone.ts` keeps only `Memory_Init` and the no-op `flush` command for console/config parity. |
-| Replaced | sys_win.c | Sys_Printf and Sys_Error. Sys_FloatTime comes from sys_determinism.ts. | `src/platform/sys.ts, sys_determinism.ts` | WinQuake | The Windows process layer is the browser host. |
+| Replaced | sys_win.c | Sys_Printf, Sys_Error and Sys_FloatTime. | `src/platform/sys.ts` | WinQuake | The Windows process layer is the browser host. |
 | QuakeWorld | md4.c | CD-key hash. | `QW md4.c` | QuakeWorld | QuakeWorld-only. Not part of WinQuake. |
 | QuakeWorld | buildnum.c | QuakeWorld build number. | `QW buildnum.c` | QuakeWorld | QuakeWorld-only. Not part of WinQuake. |
 | QuakeWorld | gas2masm, qwfwd | Assembler build helper and the QuakeWorld proxy. | `QW tools` | QuakeWorld | Tools, not the game. Not part of WinQuake. Also: qwfwd is a net proxy. The source map groups it with the assembler helper as tools, so both stay on this one row. |
