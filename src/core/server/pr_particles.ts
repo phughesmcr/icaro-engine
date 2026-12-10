@@ -14,11 +14,12 @@ import { COM_LoadFileAsString } from "../pak/pak.ts";
 import { scanComToken } from "../common/parse.ts";
 import { Cvar_VariableString } from "../console/cvar.ts";
 import { vec3_origin } from "../common/mathlib.ts";
-import { MAX_PARTICLETYPES } from "../common/engine_defs.ts";
+import { MAX_EDICTS, MAX_PARTICLETYPES } from "../common/engine_defs.ts";
 import {
   svcdp_pointparticles,
   svcdp_pointparticles1,
   svcdp_precache,
+  svcdp_trailparticles,
 } from "../common/protocol_defs.ts";
 import {
   OFS_PARM0,
@@ -27,7 +28,14 @@ import {
   OFS_PARM3,
   OFS_RETURN,
 } from "../progs/pr_comp.ts";
-import { G_FLOAT, G_FLOAT_SET, G_STRING, G_VECTOR } from "../progs/progs.ts";
+import {
+  G_EDICTNUM,
+  G_FLOAT,
+  G_FLOAT_SET,
+  G_INT,
+  G_STRING,
+  G_VECTOR,
+} from "../progs/progs.ts";
 import { qcvm } from "../progs/progs_state.ts";
 import { PR_RunError } from "../progs/pr_exec.ts";
 import { pr_checkextension } from "../progs/pr_builtins.ts";
@@ -154,6 +162,28 @@ export function PF_particleeffectnum(): void {
     warnLate(s);
   }
   G_FLOAT_SET(OFS_RETURN, index);
+}
+
+/**
+ * trailparticles = #336:
+ * void(float effectnum, entity ent, vector start, vector end), or DarkPlaces'
+ * order with the entity first. A float's bits are no entity number, which
+ * tells them apart.
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_sv_trailparticles
+ */
+export function PF_trailparticles(): void {
+  const entityFirst = G_INT(OFS_PARM1) >>> 0 >= MAX_EDICTS;
+  const entity = G_EDICTNUM(entityFirst ? OFS_PARM0 : OFS_PARM1);
+  const effect = G_FLOAT(entityFirst ? OFS_PARM1 : OFS_PARM0) | 0;
+  const start = G_VECTOR(OFS_PARM2);
+  const end = G_VECTOR(OFS_PARM3);
+  const { datagram } = SV_Server();
+  if (effect <= 0 || datagram.cursize > datagram.maxsize - 32) return;
+  MSG_WriteByte(datagram, svcdp_trailparticles);
+  MSG_WriteShort(datagram, entity);
+  MSG_WriteShort(datagram, effect);
+  for (let i = 0; i < 3; i++) MSG_WriteCoord(datagram, start[i]);
+  for (let i = 0; i < 3; i++) MSG_WriteCoord(datagram, end[i]);
 }
 
 /**

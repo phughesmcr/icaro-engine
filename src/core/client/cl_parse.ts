@@ -1,7 +1,11 @@
 // Origin: WinQuake/cl_parse.c; QW/client/cl_ents.c; QuakeSpasm Quake/cl_parse.c; Ironwail Quake/cl_parse.c; Quakespasm-Spiked Quake/cl_parse.c
 // parse a message received from the server
 
-import { PScript_PrecacheEffect, PScript_RunEffect } from "./part_script.ts";
+import {
+  PScript_PrecacheEffect,
+  PScript_RunEffect,
+  PScript_Trail,
+} from "./part_script.ts";
 import { MAX_PARTICLETYPES } from "../common/engine_defs.ts";
 import { CL_LerpAddSnapshot } from "./cl_lerp.ts";
 import {
@@ -2863,11 +2867,28 @@ function CL_Parse_svcdp_pointparticles(cmd: number) {
   );
 }
 
-// trails are read, not drawn
+/**
+ * QuakeC's trailparticles: an effect drawn from one point to another, as the
+ * trail of an entity
+ * @see Quakespasm-Spiked Quake/cl_parse.c CL_ParseParticles
+ */
 function CL_Parse_svcdp_trailparticles(_cmd: number) {
-  MSG_ReadShort(); // entity
-  MSG_ReadShort(); // effect
-  for (let i = 0; i < 6; i++) MSG_ReadCoord(); // start and end
+  const entity = MSG_ReadShort();
+  const effect = MSG_ReadShort();
+  for (let i = 0; i < 3; i++) _effectOrg[i] = MSG_ReadCoord();
+  for (let i = 0; i < 3; i++) _effectVel[i] = MSG_ReadCoord(); // the end
+  const name = cl.particle_precache[effect];
+  if (name === undefined || name === "") return;
+  PScript_Trail(
+    cl.worldmodel,
+    name,
+    entity,
+    _effectOrg,
+    _effectVel,
+    1,
+    cl.time,
+    0,
+  );
 }
 
 /** An svc handler; it takes the command byte */

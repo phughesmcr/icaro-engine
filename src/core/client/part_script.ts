@@ -666,8 +666,8 @@ const _trailOrg = new Float32Array(3);
 
 /**
  * Draws the loaded effect of this name along an entity's last move, if there
- * is one; else the caller draws id's. `key` names the trail, `name` is lower
- * case.
+ * is one; else the caller draws id's. `key` names the trail, `lightKey` its
+ * dynamic light (0 any free one), `name` is lower case.
  * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_ParticleTrail
  */
 export function PScript_Trail(
@@ -678,6 +678,7 @@ export function PScript_Trail(
   end: Float32Array,
   frametime: number,
   time: number,
+  lightKey = key,
 ): boolean {
   PScript_EnsureConfigs(world);
   const head = PScript_FindParticleType(name);
@@ -708,7 +709,7 @@ export function PScript_Trail(
       wet ??= inFluid(loadedWorld, start);
       if (wet ? t.notUnderwater : t.underwaterOnly) continue;
     }
-    if (t.lightRadius > 0) spawnLight(start, t, time, key);
+    if (t.lightRadius > 0) spawnLight(start, t, time, lightKey);
     if (t.invisible) continue;
 
     let count = 0;
