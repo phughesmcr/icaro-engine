@@ -229,6 +229,13 @@ export const svc_cutscene = 34;
 // (Quakespasm-Spiked cl_parse.c CL_ParseServerMessage).
 export const svcdp_showpic = 35; // [string] slot [string] pic [byte] x [byte] y
 export const svcdp_hidepic = 36; // [string] slot
+// [short] kind << 14 | index [string] name; kind 0 model, 1 particle, 2 sound
+export const svcdp_precache = 54;
+// DP particle effects; [short] effect, then org, and for 60 vel and [short]
+// count. 62 starts with a [short] entity and has start and end points.
+export const svcdp_pointparticles = 60;
+export const svcdp_pointparticles1 = 61;
+export const svcdp_trailparticles = 62;
 //johnfitz -- PROTOCOL_FITZQUAKE -- new server messages (Ironwail
 // protocol.h). The client reads them under 15, 666 and 999, not under
 // PROTOCOL_ICARO (whose revision 0 used 42 for svc_playerinfo).
