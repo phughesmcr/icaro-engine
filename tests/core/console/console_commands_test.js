@@ -23,6 +23,7 @@ import { Con_SetAgentHook } from "../../../src/core/console/console.ts";
 import { cl, cl_entities, cls } from "../../../src/core/client/client.ts";
 import { CL_Disconnect } from "../../../src/core/client/cl_main.ts";
 import {
+  MOVETYPE_FLY,
   MOVETYPE_NOCLIP,
   MOVETYPE_WALK,
   svs,
@@ -108,6 +109,35 @@ Deno.test("setpos moves the player in noclip (QS Host_SetPos_f)", () => {
     "usage: " + usage,
   );
   assertJson(origin(), [-16, 8.5, 280], "usage moves nothing");
+});
+
+Deno.test("noclip and fly take 0 and 1, as in QuakeSpasm", () => {
+  const v = player();
+  for (
+    const [command, movetype, name] of [
+      ["noclip", MOVETYPE_NOCLIP, "noclip"],
+      ["fly", MOVETYPE_FLY, "flymode"],
+    ]
+  ) {
+    // 1 twice leaves it on, where a toggle would turn it off
+    run(command + " 1", 4);
+    const again = run(command + " 1", 4);
+    assert(again.includes(name + " ON\n"), command + " 1: " + again);
+    assertJson(v.movetype, movetype, command + " 1");
+    run(command + " 0", 4);
+    const off = run(command + " 0", 4);
+    assert(off.includes(name + " OFF\n"), command + " 0: " + off);
+    assertJson(v.movetype, MOVETYPE_WALK, command + " 0");
+    const usage = run(command + " 1 2", 4);
+    assert(usage.includes(command + " [value] : toggle"), "usage: " + usage);
+    assertJson(v.movetype, MOVETYPE_WALK, command + " 1 2");
+  }
+});
+
+Deno.test("ping prints WinQuake's columns", () => {
+  const out = run("ping", 4);
+  assert(/\n {0,3}\d+ \S/.test(out) && !out.includes("\n  0 "), out);
+  assert(/\n[ \d]{3}\d /.test(out), "four-wide time: " + out);
 });
 
 Deno.test("name keeps Quake's high characters and drops control ones", () => {

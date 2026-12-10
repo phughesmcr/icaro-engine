@@ -378,7 +378,11 @@ Deno.test("slist drives slistInProgress and hostCacheCount, then resets the flag
     );
     assertEqual(net_state.hostCacheCount > 0, true, "driver 1 found a host");
     const out = printed.join("");
-    assertEqual(out.includes("remote e1m1 2/8\n"), true, "PrintSlist row");
+    assertEqual(
+      out.includes("remote          e1m1             2/ 8\n"),
+      true,
+      "PrintSlist row",
+    );
     assertEqual(out.includes("== end list =="), true, "trailer");
     assertEqual(net_state.slistSilent, false, "slistSilent reset");
     assertEqual(net_state.slistLocal, true, "slistLocal reset");
