@@ -479,3 +479,7 @@ Deno.test("SCR_UpdateScreen picks up a zoom change with no ramp running", () => 
     }
   });
 });
+
+Deno.test("fov is saved in config.cfg, as in Ironwail", () => {
+  assertEqual(cvar.Cvar_FindVar("fov")?.archive, true);
+});

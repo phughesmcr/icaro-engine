@@ -393,3 +393,10 @@ Deno.test("Mod_CheckWaterVis with r_novis set counts every liquid as see-through
     r_novis.value = old;
   }
 });
+
+Deno.test("water opacity, shadows and r_novis are saved, as in QuakeSpasm", async () => {
+  const { r_shadows } = await import("../../src/render/glquake.ts");
+  for (const cvar of [r_wateralpha, r_shadows, r_novis]) {
+    assertEqual(cvar.archive, true, cvar.name);
+  }
+});
