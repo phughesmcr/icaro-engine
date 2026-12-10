@@ -202,8 +202,8 @@ export class ConsoleHost {
   readonly notifyfade = new Cvar("con_notifyfade", "0", true);
   readonly notifyfadetime = new Cvar("con_notifyfadetime", "0.5", true);
   /**
-   * Ironwail: the most columns of a completion listing. Registered so its
-   * configs load; completion here lists one match per line.
+   * The most columns of a completion listing; below 1, as many as fit.
+   * @see Ironwail Quake/console.c con_maxcols
    */
   readonly maxcols = new Cvar("con_maxcols", "0", true);
   /** Key/edit-line state bound to this console host. */
@@ -271,6 +271,8 @@ export class ConsoleHost {
       keyState: this.keyState,
       keyLines: this.keyLines,
       keyBindings,
+      lineWidth: () => this.state.conLineWidth,
+      maxCols: () => this.maxcols.value,
     });
   }
 
