@@ -1096,6 +1096,7 @@ export function SV_RunClients(): void {
     }
     client.move_lead = 0;
     client.move_age = 0;
+    client.tick_origin_time = -1; // sv.time starts again each level
   }
 }
 
