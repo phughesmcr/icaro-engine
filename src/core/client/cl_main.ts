@@ -164,6 +164,7 @@ import {
   clInitPrediction,
   clPredictMove,
   clResetPrediction,
+  clServerInStep,
   clSetUpPlayerPrediction,
   clSimangles,
   clSimorg,
@@ -1597,11 +1598,11 @@ export function clRelinkEntities(): void {
 
   // Not in Ironwail: a remote PROTOCOL_ICARO server's players and packet
   // entities are drawn at cl_lerp.ts's render time. clLerpPoint's frac
-  // still does for demos (the demo sets the pace), a listen host and
-  // cl_nolerp.
+  // still does for demos (the demo sets the pace), a server in step with us
+  // (clServerInStep) and cl_nolerp.
   clLerpUpdate(
     usePacketEntities && !cls.demoplayback && !cls.timedemo &&
-      !localServer().active &&
+      !clServerInStep() &&
       cl_nolerp.value === 0,
   );
 
@@ -1833,7 +1834,7 @@ export function clReadFromServer(): number {
   // Skip during demo playback: the commands clSendMove stores then are
   // the viewer's own input, never sent or acknowledged, and the demo's
   // playerinfo already places the recorded player every frame.
-  if (!localServer().active && !cls.demoplayback) {
+  if (!clServerInStep() && !cls.demoplayback) {
     clPredictMove();
   } else {
     // When prediction is not running, copy NQ velocity to clSimvel

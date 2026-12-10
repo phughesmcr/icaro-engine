@@ -212,8 +212,8 @@ export const advancedPages: MenuCvarPage[] = [
 	{
 		// The browser's own server: single player and games this player
 		// hosts. An online room runs its own server, which these don't reach.
-		// Client prediction is off while sv.active, so physics changes here
-		// can't cause prediction mismatches.
+		// A client that predicts, such as a hosted room's, gets the server's
+		// movevars with every change (svWriteMovevars).
 		title: 'Local game',
 		note: 'Your own games only. Not saved.',
 		when: 'local',

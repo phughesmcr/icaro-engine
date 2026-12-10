@@ -52,6 +52,7 @@ import {
   clPredictMove,
   clPredictUsercmd,
   clResetPrediction,
+  clServerInStep,
   clSetPlayerInfo,
   clSetServerSequence,
   clSetServerState,
@@ -89,6 +90,8 @@ import {
   clLerpUpdate,
 } from "../../../src/core/client/cl_lerp.ts";
 import { TC_BindClientHost } from "../../support/client_host_bind.js";
+import { setLocalServer } from "../../../src/core/host/local_server.ts";
+import { sv } from "../../../src/core/server/server.ts";
 
 // clPredictMove / clSetUpPlayerPrediction state handling (PRED-1, -4, -5)
 // Floor with its top at z = 0 (hull 1: origin z >= 24)
@@ -1571,4 +1574,51 @@ Deno.test("a ladder volume with a wall ahead is climbed with jump", () => {
     assert(!pmove.onladder, "off the ladder");
     assert(pmove.velocity[2] < 0, `falls: ${pmove.velocity[2]}`);
   });
+});
+
+Deno.test("a Worker room's host predicts its own move; single player doesn't", () => {
+  init();
+  const server = (maxClients) => ({
+    active: true,
+    name: "test",
+    maxClients,
+    maxClientsLimit: 16,
+    spawnCount: 1,
+    activeClients: 1,
+  });
+  try {
+    for (const maxClients of [1, 4]) {
+      withClient(() => {
+        setLocalServer(server(maxClients));
+        cl.stats[0] = 100; // STAT_HEALTH
+        clSetValidSequence(1);
+        clSetServerState(
+          new Float32Array([0, 0, 24]),
+          new Float32Array(3),
+          true,
+        );
+        const cmd = idleCmd();
+        cmd.msec = 13;
+        cmd.forwardmove = 200;
+        clStoreCommand(cmd, -1);
+        clStoreCommand(cmd, -0.5);
+        clPredictMove();
+        assertEqual(
+          clSimorg[0] > 0,
+          maxClients > 1,
+          `maxclients ${maxClients}: x ${clSimorg[0]}`,
+        );
+      });
+    }
+    // a server in this thread runs inside the client's frame
+    const was = sv.active;
+    sv.active = true;
+    try {
+      assertEqual(clServerInStep(), true);
+    } finally {
+      sv.active = was;
+    }
+  } finally {
+    setLocalServer(null);
+  }
 });

@@ -30,7 +30,6 @@ import {
   vectorSubtract,
 } from "../common/mathlib.ts";
 import type { Vec3Read, Vec3Write } from "../common/mathlib.ts";
-import { localServer } from "../host/local_server.ts";
 import { r_refdef } from "../draw/render.ts";
 import {
   cl,
@@ -51,6 +50,7 @@ import {
   cl_nopred,
   clGetPredictedPlayer,
   clGetValidSequence,
+  clServerInStep,
   clSimangles,
   clSimorg,
   clSimsmooth,
@@ -194,12 +194,13 @@ const _calcrefdefOrigin = new Float32Array(3);
 /**
  * True when the view should follow the QuakeWorld-style predicted state
  * (clSimorg/clSimangles/clSimvel). Those are only written by
- * clPredictMove, which doesn't run with a local server or during demo
+ * clPredictMove, which doesn't run with a local server in step with the
+ * client (clServerInStep) or during demo
  * playback; there the view uses clEntities[cl.viewentity] and cl state,
  * as WinQuake's view.c does.
  */
 export function vUsePrediction(): boolean {
-  return (localServer().active === false) && (cls.demoplayback === false) &&
+  return (clServerInStep() === false) && (cls.demoplayback === false) &&
     (cl_nopred.value === 0) && clState.clPredictionActive;
 }
 
