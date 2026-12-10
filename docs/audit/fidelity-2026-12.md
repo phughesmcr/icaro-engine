@@ -800,7 +800,7 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 - **Part 1 (#878):** `r_part` configs named by `r_particledesc` and
   `particles/map_<mapname>.cfg`, with the keys falling and splashing particles
   use.
-- **Part 2 (#PR):** `effectinfo.txt` (`r_particledesc "effectinfo"`) with the
+- **Part 2 (#884):** `effectinfo.txt` (`r_particledesc "effectinfo"`) with the
   particlefont atlas, effect chains and lights, and temp entities drawn by a
   loaded effect of their name. The rest of this finding is open.
 
