@@ -98,19 +98,6 @@ export function PScript_ModelEffects(
 }
 
 /**
- * Whether the entity is only its model's emit effect. Its own
- * `.emiteffectnum` comes first.
- */
-export function PScript_ReplacesModel(
-  model: string,
-  emiteffectnum: number,
-): boolean {
-  const effects = PScript_ModelEffects(model);
-  return effects !== undefined && effects.replace && emiteffectnum === 0 &&
-    effects.emit !== null && PScript_FindParticleType(effects.emit) !== null;
-}
-
-/**
  * `r_trail model effect` or `r_effect model effect [replace] [forwards]`
  * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_AssociateEffect_f
  */

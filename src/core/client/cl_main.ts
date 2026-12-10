@@ -963,8 +963,9 @@ function CL_EmitStatics(): void {
   for (let i = 0; i < cl.num_statics; i++) {
     const ent = cl_static_entities[i];
     if (ent.model === null || ent.visframe !== frame) continue;
+    ent.replacedByEffect = false;
     if (ent.emiteffectnum !== 0) emit(ent.emiteffectnum, MAX_EDICTS + i, ent);
-    else modelEmit(MAX_EDICTS + i, ent);
+    else ent.replacedByEffect = modelEmit(MAX_EDICTS + i, ent);
   }
 }
 

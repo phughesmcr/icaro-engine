@@ -7,7 +7,6 @@ import {
   PScript_FindParticleType,
   PScript_ModelEffects,
   PScript_ParseParticleEffectFile,
-  PScript_ReplacesModel,
   PScript_RunEffect,
   PScript_RunParticle,
   PScript_RunParticleWeather,
@@ -407,10 +406,8 @@ Deno.test("r_effect and r_trail give models their effects", () => {
     assertEqual(PScript_ModelEffects("progs/lamp.mdl")?.forwards, true, "lamp");
     assertEqual(PScript_ModelEffects("progs/player.mdl"), undefined, "refused");
 
-    assert(PScript_ReplacesModel("progs/flame.mdl", 0), "replaced");
-    assert(!PScript_ReplacesModel("progs/flame.mdl", 3), "own effect first");
-    assert(!PScript_ReplacesModel("progs/lamp.mdl", 0), "not asked");
-    assert(!PScript_ReplacesModel("progs/missing.mdl", 0), "no such effect");
+    assertEqual(flame?.replace, true, "replace");
+    assertEqual(PScript_ModelEffects("progs/lamp.mdl")?.replace, false, "lamp");
 
     PScript_ClearParticles();
     assertEqual(PScript_ModelEffects("progs/flame.mdl"), undefined, "cleared");
