@@ -246,6 +246,27 @@ const typeNames = () =>
   Array.from({ length: particles.count }, (_, n) => particles.type[n].name)
     .sort().join();
 
+Deno.test("assoc spawns the type it names with the effect, and a +name chain replaces it", () => {
+  const spark = (name, assoc = "") =>
+    `r_part ${name}\n{\n  count 1\n  die 1\n  ${assoc}\n}\n`;
+  withEffects(
+    // flame names a type defined after it, and smoke names flame back
+    spark("flame", "assoc smoke") + spark("smoke", "assoc flame") +
+      spark("lone", "assoc lone") + spark("wick", "assoc flame") +
+      spark("+wick"),
+    (_world, run) => {
+      run("flame", 1);
+      assertEqual(typeNames(), "flame,smoke", "no loop back");
+      particles.count = 0;
+      run("lone", 1);
+      assertEqual(typeNames(), "lone", "not itself");
+      particles.count = 0;
+      run("wick", 1);
+      assertEqual(typeNames(), "+0wick,wick", "the chain took assoc's place");
+    },
+  );
+});
+
 Deno.test("+name adds a type to an effect, and redefining the name drops it", () => {
   withEffects(
     `
