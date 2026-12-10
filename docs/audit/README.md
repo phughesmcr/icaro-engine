@@ -370,6 +370,8 @@ days, L a week or more.
   the timer fallback while visible, WebXR and, in a browser, its pacing around
   long frames weren't tried, and two slow windows on an earlier build are
   unexplained.
+- **Done (#931):** a client stays connected while a map downloads, so the
+  rejoin after it (#317) is gone.
 - **Done (#317, #329, #330, #337), outside the audit:** reconnect after a map
   download gets up to 6 attempts, a room host waits 25 s for a joiner's hello, a
   disconnect cancels a connect in flight, and a failed connect no longer raises

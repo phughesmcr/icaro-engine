@@ -10,8 +10,11 @@ import { withSound } from "../../support/fake_audio.js";
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/gl_rsurf.ts");
 const {
+  CL_CancelMapWait,
   CL_ClearStuffText,
   CL_EntityNum,
+  CL_MapPending,
+  CL_MapWait,
   CL_ParseServerMessage,
   CL_ParseStaticSound,
   cl_icaro,
@@ -21,6 +24,9 @@ const { cl, cls, ca_connected, ca_disconnected } = await import(
   "../../../src/core/client/client.ts"
 );
 const net = await import("../../../src/core/net/net.ts");
+const { smallMap, writeMap } = await import(
+  "../../../tools/formats/synthetic_bsp.js"
+);
 const common = await import("../../../src/core/common/common.ts");
 const { TC_BindClient, TC_InitClMain } = await import(
   "../../support/client_bind.js"
@@ -102,10 +108,10 @@ Deno.test("svc_achievement is read and ignored, and the next message still parse
 
 /**
  * Connects the client over a fake driver, parses the message `write` puts in
- * net_message, checks that the client dropped the connection for the map
- * fetch, then runs `check` and restores the state it touched.
+ * net_message and checks that the client stayed connected to wait for the
+ * map. Then runs `check({ sent })` and restores the state it touched.
  */
-async function lazyMapCase(write, check) {
+async function lazyMapCase(write, check, prepare = null) {
   const FAKE_DRIVER = net.MAX_NET_DRIVERS - 1;
   const savedDriver = net.net_drivers[FAKE_DRIVER];
   const restoreSockets = useSockets(1);
@@ -127,6 +133,7 @@ async function lazyMapCase(write, check) {
     maxsize: cls.message.maxsize,
   };
   const tempDir = await Deno.makeTempDir();
+  if (prepare !== null) await prepare(tempDir);
 
   const sent = [];
   let closes = 0;
@@ -138,6 +145,10 @@ async function lazyMapCase(write, check) {
     },
     Close() {
       closes++;
+    },
+    // nothing from the server while the level loads (CL_KeepaliveMessage)
+    QGetMessage() {
+      return 0;
     },
   };
 
@@ -162,32 +173,20 @@ async function lazyMapCase(write, check) {
     szClear(net.net_message);
     write(net.net_message);
 
-    let thrown = null;
-    try {
-      CL_ParseServerMessage();
-    } catch (e) {
-      thrown = e;
-    }
+    CL_ParseServerMessage();
 
-    // Host_EndGame unwinds to Host_Frame, as C's longjmp does.
-    assertEqual(
-      thrown !== null && thrown.message.startsWith("Host_EndGame:"),
-      true,
-      "parse ended with Host_EndGame",
-    );
-    assertEqual(cls.state, ca_disconnected, "client state");
-    assertEqual(cls.netcon, null, "netcon");
-    assertEqual(closes, 1, "NET_Close calls");
-    assertEqual(sent.length, 1, "unreliable messages sent");
-    assertEqual(sent[0][0], clc_disconnect, "clc_disconnect sent");
-    // The rest of the message (signon 1) was discarded: no "prespawn" queued.
+    assertEqual(cls.state, ca_connected, "client state");
+    assertEqual(closes, 0, "NET_Close calls");
+    assertEqual(sent.length, 0, "unreliable messages sent");
+    assertEqual(CL_MapPending(), true, "waiting for the map");
+    // The rest of the message (signon 1) is held: no "prespawn" queued yet
     assertEqual(cls.message.cursize, 0, "queued client message bytes");
 
-    check();
-
-    // Let the (failing) fetch settle before the test ends.
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await check({ sent });
   } finally {
+    // a case that still waits for its map: let the fetch settle, then drop it
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    CL_CancelMapWait();
     net.net_drivers[FAKE_DRIVER] = savedDriver;
     restoreSockets();
     cls.state = saved.state;
@@ -207,7 +206,7 @@ async function lazyMapCase(write, check) {
   }
 }
 
-Deno.test("a missing map drops the connection before it is fetched", async () => {
+Deno.test("a missing map is fetched without leaving the server", async () => {
   // svSendServerinfo's layout: the serverinfo, then signon 1 in the same
   // message (here NetQuake 15's, with no hello)
   await lazyMapCase((m) => {
@@ -227,6 +226,70 @@ Deno.test("a missing map drops the connection before it is fetched", async () =>
     assertEqual(cl.maxclients, 4, "maxclients");
     assertEqual(cl.levelname, "Lazy test", "levelname");
   });
+});
+
+/** A NetQuake 15 signon naming map: serverinfo, then svc_signonnum 1 */
+const signonNaming = (map) => (m) => {
+  msgWriteByte(m, svc_serverinfo);
+  msgWriteLong(m, PROTOCOL_VERSION);
+  msgWriteByte(m, 4);
+  msgWriteByte(m, GAME_DEATHMATCH);
+  msgWriteString(m, "Lazy test");
+  msgWriteString(m, map);
+  msgWriteByte(m, 0);
+  msgWriteByte(m, 0);
+  msgWriteByte(m, svc_signonnum);
+  msgWriteByte(m, 1);
+};
+
+/** Waits for the fetch's answer, then goes on as a client frame does */
+async function untilMapWaitEnds() {
+  for (let i = 0; i < 200 && CL_MapPending(); i++) {
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    CL_MapWait();
+  }
+  assertEqual(CL_MapPending(), false, "still waiting");
+}
+
+Deno.test("the signon goes on once the map has arrived", async () => {
+  const map = "maps/__late.bsp";
+  await lazyMapCase(signonNaming(map), async () => {
+    await untilMapWaitEnds();
+
+    assertEqual(cls.state, ca_connected, "client state");
+    assertEqual(cl.worldmodel?.name, map, "world loaded");
+    assertEqual(cls.signon, 1, "the held svc_signonnum was read");
+  }, async (dir) => {
+    await Deno.mkdir(dir + "/maps");
+    await Deno.writeFile(dir + "/" + map, writeMap(false, smallMap()));
+  });
+});
+
+Deno.test("a newer serverinfo replaces the signon that waits", async () => {
+  await lazyMapCase(
+    signonNaming("maps/__lazy_first.bsp"),
+    () => {
+      szClear(net.net_message);
+      signonNaming("maps/__lazy_second.bsp")(net.net_message);
+      CL_ParseServerMessage();
+
+      assertEqual(cls.state, ca_connected, "client state");
+      assertEqual(CL_MapPending(), true, "waiting for the second map");
+      assertEqual(cls.signon, 0, "the first signon was discarded");
+    },
+  );
+});
+
+Deno.test("a map that can't be fetched ends the connection", async () => {
+  await lazyMapCase(
+    signonNaming("maps/__lazy_unfetchable.bsp"),
+    async ({ sent }) => {
+      await untilMapWaitEnds();
+
+      assertEqual(cls.state, ca_disconnected, "client state");
+      assertEqual(sent[0][0], clc_disconnect, "clc_disconnect sent");
+    },
+  );
 });
 
 Deno.test("a level name keeps 127 characters, as in QuakeSpasm", async () => {
