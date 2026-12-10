@@ -45,7 +45,7 @@ const services = {
     if (!screen.has(y)) screen.set(y, new Map());
     screen.get(y).set(x, code);
   },
-  S_LocalSound: (name) => sounds.push(name),
+  sLocalSound: (name) => sounds.push(name),
   IN_RequestPointerLock: () => {},
 };
 

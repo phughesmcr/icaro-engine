@@ -2,7 +2,7 @@
 // WinQuake/cd_win.c, and for music tracks inside paks, against QuakeSpasm
 // bgmusic.c BGM_PlayCDtrack and BGM_Play.
 import { assertEqual } from "../../../support/assert.js";
-import { sound_state } from "../../../../src/core/sound/snd_dma.ts";
+import { soundState } from "../../../../src/core/sound/snd_dma.ts";
 
 const cmd = await import("../../../../src/core/console/cmd.ts");
 const cvar = await import("../../../../src/core/console/cvar.ts");
@@ -259,11 +259,11 @@ async function withSound(mode, fn) {
     { AudioContext: FakeAudioContext };
 
   try {
-    snd_dma.S_Init();
+    snd_dma.sInit();
     await withCD(() => fn(gains));
   } finally {
-    snd_dma.S_Shutdown();
-    sound_state.snd_blocked = 0;
+    snd_dma.sShutdown();
+    soundState.sndBlocked = 0;
     sound.bgmvolume.value = oldVolume;
     if (hadWindow) globalThis.window = oldWindow;
     else delete globalThis.window;
@@ -334,13 +334,13 @@ Deno.test("an unrouted element pauses with the hidden tab and resumes with it", 
     const plays = el.plays.length;
     const pauses = el.pauses;
 
-    snd_dma.S_BlockSound();
+    snd_dma.sBlockSound();
     assertEqual(el.pauses, pauses + 1, "paused when sound is blocked");
-    snd_dma.S_BlockSound();
+    snd_dma.sBlockSound();
     assertEqual(el.pauses, pauses + 1, "a second block does not pause again");
-    snd_dma.S_UnblockSound();
+    snd_dma.sUnblockSound();
     assertEqual(el.plays.length, plays, "still blocked once");
-    snd_dma.S_UnblockSound();
+    snd_dma.sUnblockSound();
     assertEqual(el.plays.length, plays + 1, "plays again on unblock");
     assertEqual(el.plays[el.plays.length - 1], "a/track02.ogg", "same track");
   });
@@ -352,8 +352,8 @@ Deno.test("a hidden tab leaves a routed element and a paused track alone", async
     const el = FakeAudio.last;
     const pauses = el.pauses;
     const plays = el.plays.length;
-    snd_dma.S_BlockSound();
-    snd_dma.S_UnblockSound();
+    snd_dma.sBlockSound();
+    snd_dma.sUnblockSound();
     assertEqual(
       el.pauses,
       pauses,
@@ -368,8 +368,8 @@ Deno.test("a hidden tab leaves a routed element and a paused track alone", async
     cd_audio.CDAudio_Pause();
     const pauses = el.pauses;
     const plays = el.plays.length;
-    snd_dma.S_BlockSound();
-    snd_dma.S_UnblockSound();
+    snd_dma.sBlockSound();
+    snd_dma.sUnblockSound();
     assertEqual(el.pauses, pauses, "a user-paused track is not paused again");
     assertEqual(el.plays.length, plays, "and not resumed");
   });
@@ -379,7 +379,7 @@ Deno.test("a track started or resumed while hidden waits for the tab to return",
   await withSound("throws", () => {
     cd_audio.CDAudio_Play(2, true);
     const el = FakeAudio.last;
-    snd_dma.S_BlockSound();
+    snd_dma.sBlockSound();
     const plays = el.plays.length;
 
     cd_audio.CDAudio_Play(3, true);
@@ -394,7 +394,7 @@ Deno.test("a track started or resumed while hidden waits for the tab to return",
     cd_audio.CDAudio_Resume();
     assertEqual(el.plays.length, plays, "Resume does not play while hidden");
 
-    snd_dma.S_UnblockSound();
+    snd_dma.sUnblockSound();
     assertEqual(el.plays.length, plays + 1, "plays on unblock");
     assertEqual(
       el.plays[el.plays.length - 1],
@@ -687,16 +687,16 @@ Deno.test("CD tracks fall through missing files and retry autoplay on a user ges
       "known-missing ogg skipped",
     );
 
-    // autoplay refused: the next gesture (S_UnlockAudio) plays it, once
+    // autoplay refused: the next gesture (sUnlockAudio) plays it, once
     el.next = "blocked";
     cd_audio.CDAudio_Play(3, true);
     await settle();
     el.next = "ok";
     const before = el.plays.length;
-    snd_dma.S_UnlockAudio();
+    snd_dma.sUnlockAudio();
     assertEqual(el.plays.length, before + 1, "retried on the gesture");
     await settle();
-    snd_dma.S_UnlockAudio();
+    snd_dma.sUnlockAudio();
     assertEqual(el.plays.length, before + 1, "no retry once playing");
 
     // a load error from an earlier track does nothing
@@ -750,7 +750,7 @@ Deno.test("CD tracks fall through missing files and retry autoplay on a user ges
     stopMusic();
     el.next = "ok";
     const stopped = el.plays.length;
-    snd_dma.S_UnlockAudio();
+    snd_dma.sUnlockAudio();
     assertEqual(el.plays.length, stopped, "no retry after Stop");
 
     // a network error isn't remembered as a missing file

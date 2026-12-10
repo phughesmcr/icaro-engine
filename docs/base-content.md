@@ -52,7 +52,7 @@ built.
   `deno task base-render
   <folder>` also writes the clips as `.wav` files.
   `base/tests/sounds_test.js` reads the sound names from the engine's sources
-  and each clip through `GetWavinfo`, and `base/tests/boot_test.js` finds each
+  and each clip through `getWavInfo`, and `base/tests/boot_test.js` finds each
   through the booted engine's search path.
 - **Step 5 Done (#445)** (maps): `maps/start.bsp` (512×512×256, the start room,
   with `info_player_start` and a `trigger_changelevel` brush model to `next`)
@@ -226,7 +226,7 @@ from running the engine without each file, except where it says so.
 | `quake.rc`                           | `Host_Init` (`exec quake.rc`)                                              | Not tried. `exec` prints that it can't find it, and then nothing runs `default.cfg`, so no keys are bound but the WASD set `Host_Init` adds.                                               |
 | `default.cfg`                        | `exec default.cfg` in `quake.rc`                                           | Optional: `exec` (`src/core/console/cmd_system.ts`) falls back to the game module's embedded copy (`default_cfg.ts` in its folder), as Ironwail does with QuakeSpasm's.                      |
 | `sound/misc/talk.wav`                | `src/core/console/con_buffer.ts` (wired via `console_host.ts`)             | Warns ("Couldn't load", `snd_mem.ts`) when first played.                                                                                                                                   |
-| `sound/ambience/water1.wav`, `wind2` | `S_Init` (`snd_dma.ts`)                                                    | Warns. Ambient sounds loop, so a replacement needs a `cue` chunk (`GetWavinfo`).                                                                                                           |
+| `sound/ambience/water1.wav`, `wind2` | `sInit` (`snd_dma.ts`)                                                    | Warns. Ambient sounds loop, so a replacement needs a `cue` chunk (`getWavInfo`).                                                                                                           |
 
 `pop.lmp` is the one surprise. id's engine treats any pak it doesn't recognise
 as a modified game that needs the registered version, and this port keeps that.
@@ -587,7 +587,7 @@ step 7 wires `?base=`.
 4. **Sounds** (about 20 files). The synthesiser, the WAV writer with `cue`
    chunks, the 13 clips as descriptions in `base/sound/`,
    `deno task base-render` writing them as `.wav` files, and a test that reads
-   each through the engine's `GetWavinfo`.
+   each through the engine's `getWavInfo`.
 5. **Maps** (about 15 files). Move `tools/formats/synthetic_bsp.js` under `tools/base/`
    (its five test importers follow), the room generator, generated textures and
    lightmap, `start` and the second room; tests load both with the stub module's

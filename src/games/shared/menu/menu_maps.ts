@@ -282,7 +282,7 @@ function M_ListMenu_ClickScroll(vx: number, vy: number) {
     return false;
   }
 
-  qc_services.S_LocalSound("misc/menu1.wav");
+  qc_services.sLocalSound("misc/menu1.wav");
   return true;
 }
 
@@ -427,7 +427,7 @@ function M_DrawQuakeBar(x: number, y: number, cols: number) {
   M_DrawCharacter(x + (cols - 1) * 8, y, 31);
 }
 
-const M_LocalSound = (name: string) => qc_services.S_LocalSound(name);
+const M_LocalSound = (name: string) => qc_services.sLocalSound(name);
 
 // The keys both list menus share; true when one was used up
 function M_ListMenu_Key(menu: ListMenu, key: number) {
@@ -585,7 +585,7 @@ function M_Maps_Key(key: number) {
     case K_ENTER: {
       const item = M_ListMenu_Choose(mapsmenu);
       if (item === null) {
-        qc_services.S_LocalSound("misc/menu3.wav");
+        qc_services.sLocalSound("misc/menu3.wav");
       } else {
         M_Maps_Launch(item.name);
       }
@@ -651,12 +651,12 @@ function M_Mods_Key(key: number) {
     case K_ESCAPE:
       menu_state.m_state = m_mods_prevmenu;
       if (m_mods_prevmenu === m_none) setKeyDest(key_game);
-      qc_services.S_LocalSound("misc/menu2.wav");
+      qc_services.sLocalSound("misc/menu2.wav");
       break;
     case K_ENTER: {
       const item = M_ListMenu_Choose(modsmenu);
       if (item === null) {
-        qc_services.S_LocalSound("misc/menu3.wav");
+        qc_services.sLocalSound("misc/menu3.wav");
         break;
       }
       // the running game needs no command

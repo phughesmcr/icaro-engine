@@ -4,7 +4,7 @@
 // 2D lumps of step 2 (disc, backtile, net, turtle) and the pictures of step 3
 // (the HUD Sbar_Init loads) must load with nothing missing: any warning or
 // Sys_Error fails. The sounds of tiers 1 to 3 (step 4) are found through the
-// booted engine's own search path and read with its GetWavinfo; headless has no
+// booted engine's own search path and read with its getWavInfo; headless has no
 // Web Audio, so none is played. The pak here is booted with Quake's module,
 // whose files are the most. tests/games/icaro/icaro_game_test.js boots the base with
 // Icaro's module.
@@ -15,7 +15,7 @@ import { fixedGame } from "../../src/app/client_games.ts";
 import { conSetAgentHook } from "../../src/core/console/console.ts";
 import { conState } from "../../src/core/console/con_state.ts";
 import { COM_FindFile } from "../../src/core/pak/pak.ts";
-import { GetWavinfo } from "../../src/core/sound/snd_mem.ts";
+import { getWavInfo } from "../../src/core/sound/snd_mem.ts";
 import { TD_BasePakBytes } from "../../tests/support/test_data.js";
 import { BASE_SOUND_NAMES } from "../gen/sound.js";
 import { W_GetLumpName } from "../../src/core/draw/wad.ts";
@@ -28,7 +28,7 @@ const PROBLEM = /not found|couldn't|can't|cannot|failed|warning|missing|error/i;
 // The player's own files: quake.rc execs them, and they are not base content
 const PLAYER_FILES = /^couldn't exec (config|autoexec)\.cfg\n$/;
 
-// Headless has no Web Audio: S_Init says so, whatever the base holds
+// Headless has no Web Audio: sInit says so, whatever the base holds
 const HEADLESS_ONLY = /^Failed to initialize Web Audio API/;
 
 const lines = [];
@@ -142,7 +142,7 @@ Deno.test("base boot: every tier 1 to 3 sound is found and read by the engine", 
       file.size,
     );
     // sounds_test.js checks the format and loop points
-    const info = GetWavinfo(name, wav);
+    const info = getWavInfo(name, wav);
     assertEqual(info !== null && info.samples > 0, true, name + " is read");
   }
 });

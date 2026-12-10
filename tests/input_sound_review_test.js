@@ -1,7 +1,7 @@
 import { assertEqual } from "./support/assert.js";
 import { addFakePack, makeWav, withSound } from "./support/fake_audio.js";
 import { keyState } from "../src/core/keys/key_state.ts"; // Tests for the input and sound fixes from the second Ironwail review:
-// stray key-ups, menu key repeat, GetWavinfo checks and the offset for an
+// stray key-ups, menu key repeat, getWavInfo checks and the offset for an
 // identical sound started twice in one frame.
 
 const cmd = await import("../src/core/console/cmd.ts");
@@ -11,7 +11,7 @@ import { menu_state } from "../src/games/shared/menu/menu_state.ts";
 const menu = await import("../src/games/quake/menu.ts");
 const { cls } = await import("../src/core/client/client.ts");
 import { TC_BindClient, TC_StateTest } from "./support/client_bind.js";
-import { sound_state } from "../src/core/sound/snd_dma.ts";
+import { soundState } from "../src/core/sound/snd_dma.ts";
 const sound = await import("../src/core/sound/sound.ts");
 const snd_dma = await import("../src/core/sound/snd_dma.ts");
 const snd_mem = await import("../src/core/sound/snd_mem.ts");
@@ -33,7 +33,7 @@ keys.keySetExternals({ cls });
 
 let localSounds = 0;
 TC_BindClient({
-  S_LocalSound: () => {
+  sLocalSound: () => {
     localSounds++;
   },
 });
@@ -195,18 +195,18 @@ stateTest(
   () => {
     withSound(() => {
       assertEqual(
-        snd_mem.S_LoadSound(snd_dma.S_PrecacheSound("review/bits12.wav")),
+        snd_mem.sLoadSound(snd_dma.sPrecacheSound("review/bits12.wav")),
         null,
         "12-bit refused",
       );
       assertEqual(
-        snd_mem.S_LoadSound(snd_dma.S_PrecacheSound("review/empty.wav")),
+        snd_mem.sLoadSound(snd_dma.sPrecacheSound("review/empty.wav")),
         null,
         "zero samples refused",
       );
 
-      const sc16 = snd_mem.S_LoadSound(
-        snd_dma.S_PrecacheSound("review/ok16.wav"),
+      const sc16 = snd_mem.sLoadSound(
+        snd_dma.sPrecacheSound("review/ok16.wav"),
       );
       assertEqual(sc16 !== null && sc16.length, 500, "16-bit still loads");
     });
@@ -251,12 +251,12 @@ stateTest("S_LoadSound refuses damaged files", () => {
         "cueneg",
       ]
     ) {
-      const sfx = snd_dma.S_PrecacheSound("review/" + name + ".wav");
+      const sfx = snd_dma.sPrecacheSound("review/" + name + ".wav");
       assertEqual(sfx.cache, null, name + " refused");
     }
-    const exact = snd_dma.S_PrecacheSound("review/exact.wav");
+    const exact = snd_dma.sPrecacheSound("review/exact.wav");
     assertEqual(exact.cache.length, 2000, "data up to the last byte loads");
-    const slow = snd_dma.S_PrecacheSound("review/rate1000.wav");
+    const slow = snd_dma.sPrecacheSound("review/rate1000.wav");
     assertEqual(slow.cache.length, 22050, "1000 Hz loads, resampled");
   });
 });
@@ -264,7 +264,7 @@ stateTest("S_LoadSound refuses damaged files", () => {
 stateTest("GetWavinfo counts whole 16-bit samples", () => {
   const wav = makeWav(4, { bits: 16 });
   new DataView(wav.buffer).setUint32(40, 7, true);
-  assertEqual(snd_mem.GetWavinfo("odd", wav).samples, 3, "7 bytes");
+  assertEqual(snd_mem.getWavInfo("odd", wav).samples, 3, "7 bytes");
 });
 
 // A WAV of 400 samples with one more chunk of 4 bytes at its end
@@ -288,12 +288,12 @@ stateTest(
       { name: "sound/review/shortfmt.wav", data: noFormat },
     ]);
     withSound((ctx) => {
-      const cue = snd_dma.S_PrecacheSound("review/shortcue.wav");
+      const cue = snd_dma.sPrecacheSound("review/shortcue.wav");
       assertEqual(cue.cache.length, 400, "a short cue chunk: loaded");
-      snd_dma.S_StartSound(1, 1, cue, new Float32Array(3), 1, 0);
+      snd_dma.sStartSound(1, 1, cue, new Float32Array(3), 1, 0);
       assertEqual(ctx.playing.length, 1, "plays");
       assertEqual(ctx.playing[0].loop, false, "once");
-      const fmt = snd_dma.S_PrecacheSound("review/shortfmt.wav");
+      const fmt = snd_dma.sPrecacheSound("review/shortfmt.wav");
       assertEqual(fmt.cache, null, "a short fmt chunk: refused");
     });
   },
@@ -301,12 +301,12 @@ stateTest(
 
 stateTest("GetWavinfo drops a loop that starts at or past the end", () => {
   const lateWav = makeWav(400, { loopstart: 400 });
-  const late = snd_mem.GetWavinfo("latecue", lateWav);
+  const late = snd_mem.getWavInfo("latecue", lateWav);
   assertEqual(late.loopstart, -1, "loop start >= end: not looped");
   assertEqual(late.samples, 400, "all samples kept");
 
   const markedWav = makeWav(400, { loopstart: 100, mark: 200 });
-  const marked = snd_mem.GetWavinfo("marked", markedWav);
+  const marked = snd_mem.getWavInfo("marked", markedWav);
   assertEqual(marked.loopstart, 100, "a good cue is kept");
   assertEqual(marked.samples, 300, "the mark chunk sets the loop end");
 });
@@ -316,7 +316,7 @@ stateTest(
   () => {
     // the mark chunk puts the loop end at 500, past the 400 samples
     const longWav = makeWav(400, { loopstart: 100, mark: 400 });
-    const long = snd_mem.GetWavinfo("longloop", longWav);
+    const long = snd_mem.getWavInfo("longloop", longWav);
     assertEqual(long.loopstart, -1, "not looped");
     assertEqual(long.samples, 400, "all the data, no more");
   },
@@ -326,21 +326,21 @@ stateTest(
   "an identical sound started twice in one frame starts the second one offset",
   () => {
     withSound((ctx) => {
-      const sfx = snd_dma.S_PrecacheSound("review/ok.wav");
+      const sfx = snd_dma.sPrecacheSound("review/ok.wav");
       const origin = new Float32Array(3);
       const zero = new Float32Array(3);
       const fwd = new Float32Array([1, 0, 0]);
       const right = new Float32Array([0, -1, 0]);
       const up = new Float32Array([0, 0, 1]);
-      snd_dma.S_Update(zero, fwd, right, up);
+      snd_dma.sUpdate(zero, fwd, right, up);
 
       // Math.random is the C rand(); pin it so the skip is known
       const oldRandom = Math.random;
       Math.random = () => 0.5;
 
       try {
-        snd_dma.S_StartSound(1, 1, sfx, origin, 1, 0);
-        snd_dma.S_StartSound(2, 1, sfx, origin, 1, 0);
+        snd_dma.sStartSound(1, 1, sfx, origin, 1, 0);
+        snd_dma.sStartSound(2, 1, sfx, origin, 1, 0);
         assertEqual(ctx.sources.length, 2, "both play");
         assertEqual(ctx.sources[0].offset, 0, "the first starts at 0");
 
@@ -356,15 +356,15 @@ stateTest(
         assertEqual(ch.pos, skip, "pos holds the skip");
         assertEqual(
           ch.end,
-          sound_state.paintedtime + 2000 - skip,
+          soundState.paintedtime + 2000 - skip,
           "end moves in by the skip",
         );
 
         // A different sound in the same frame is not offset
-        snd_dma.S_StartSound(
+        snd_dma.sStartSound(
           4,
           1,
-          snd_dma.S_PrecacheSound("review/ok16.wav"),
+          snd_dma.sPrecacheSound("review/ok16.wav"),
           origin,
           1,
           0,
@@ -372,8 +372,8 @@ stateTest(
         assertEqual(ctx.sources[2].offset, 0, "another sfx starts at 0");
 
         // Next frame: the earlier ones count as mixed, no offset
-        snd_dma.S_Update(zero, fwd, right, up);
-        snd_dma.S_StartSound(3, 1, sfx, origin, 1, 0);
+        snd_dma.sUpdate(zero, fwd, right, up);
+        snd_dma.sStartSound(3, 1, sfx, origin, 1, 0);
         assertEqual(ctx.sources[3].offset, 0, "a later frame starts at 0");
       } finally {
         Math.random = oldRandom;

@@ -1,6 +1,6 @@
 // Tests for the underwater sound filter, ported from Ironwail: snd_dma.c
 // S_UnderwaterIntensityForContents, snd_mix.c S_SetUnderwaterIntensity and
-// S_UnderwaterFilter (run here in an AudioWorklet, snd_waterfx_worklet.ts).
+// sUnderwaterFilter (run here in an AudioWorklet, snd_waterfx_worklet.ts).
 
 import { assertEqual, assertNear } from "../../support/assert.js";
 const cmd = await import("../../../src/core/console/cmd.ts");
@@ -39,14 +39,14 @@ function withListener(fn) {
     frametime: 1,
     forceunderwater: false,
   };
-  snd_dma.S_SetListener(listener);
+  snd_dma.sSetListener(listener);
   try {
-    snd_dma.S_SetUnderwaterIntensity(0);
+    snd_dma.sSetUnderwaterIntensity(0);
     fn(listener);
   } finally {
     listener.frametime = 1;
-    snd_dma.S_SetUnderwaterIntensity(0);
-    snd_dma.S_SetListener(null);
+    snd_dma.sSetUnderwaterIntensity(0);
+    snd_dma.sSetListener(null);
     leaf.contents = bsp.CONTENTS_EMPTY;
   }
 }
@@ -124,13 +124,13 @@ async function withSound(fn) {
   globalThis.AudioWorkletNode = FakeAudioWorkletNode;
 
   try {
-    snd_dma.S_Init();
+    snd_dma.sInit();
     // the module's promise chain
     await new Promise((resolve) => setTimeout(resolve, 0));
     fn(contexts.at(-1));
   } finally {
-    snd_dma.S_StopAllSounds();
-    snd_dma.S_Shutdown();
+    snd_dma.sStopAllSounds();
+    snd_dma.sShutdown();
     for (const [name, descriptor] of old) {
       if (descriptor !== undefined) {
         Object.defineProperty(globalThis, name, descriptor);
@@ -156,7 +156,7 @@ Deno.test("underwater intensity per contents", () => {
   ];
   for (const [contents, intensity] of cases) {
     assertEqual(
-      snd_dma.S_UnderwaterIntensityForContents(contents),
+      snd_dma.sUnderwaterIntensityForContents(contents),
       intensity,
       `contents ${contents}`,
     );
@@ -178,8 +178,8 @@ Deno.test("underwater intensity ramps at 4 a second, scaled by snd_waterfx", asy
         listener.frametime = 0.1;
 
         for (const expected of [0.4, 0.8, 1, 1]) {
-          snd_dma.S_SetUnderwaterIntensity(1);
-          assertNear(snd_dma.S_GetUnderwaterIntensity(), expected, 1e-9, "up");
+          snd_dma.sSetUnderwaterIntensity(1);
+          assertNear(snd_dma.sGetUnderwaterIntensity(), expected, 1e-9, "up");
           assertNear(
             alpha.value,
             contextAlpha(expected),
@@ -188,9 +188,9 @@ Deno.test("underwater intensity ramps at 4 a second, scaled by snd_waterfx", asy
           );
         }
         for (const expected of [0.6, 0.2, 0, 0]) {
-          snd_dma.S_SetUnderwaterIntensity(0);
+          snd_dma.sSetUnderwaterIntensity(0);
           assertNear(
-            snd_dma.S_GetUnderwaterIntensity(),
+            snd_dma.sGetUnderwaterIntensity(),
             expected,
             1e-9,
             "down",
@@ -202,9 +202,9 @@ Deno.test("underwater intensity ramps at 4 a second, scaled by snd_waterfx", asy
         // clamped to 0..2
         for (const [value, expected] of [["0.5", 0.5], ["5", 2], ["-1", 0]]) {
           cvar.cvarSet("snd_waterfx", value);
-          snd_dma.S_SetUnderwaterIntensity(1);
+          snd_dma.sSetUnderwaterIntensity(1);
           assertNear(
-            snd_dma.S_GetUnderwaterIntensity(),
+            snd_dma.sGetUnderwaterIntensity(),
             expected,
             1e-9,
             `snd_waterfx ${value}`,
@@ -222,25 +222,25 @@ Deno.test("S_Update filters while the listener's leaf is a liquid", async () => 
     const oldLevel = cvar.cvarVariableString("ambient_level");
     try {
       withListener((listener) => {
-        const update = () => snd_dma.S_Update(zero, zero, zero, zero);
+        const update = () => snd_dma.sUpdate(zero, zero, zero, zero);
 
         leaf.contents = bsp.CONTENTS_WATER;
         update();
-        assertEqual(snd_dma.S_GetUnderwaterIntensity(), 1, "under water");
+        assertEqual(snd_dma.sGetUnderwaterIntensity(), 1, "under water");
 
         leaf.contents = bsp.CONTENTS_EMPTY;
         update();
-        assertEqual(snd_dma.S_GetUnderwaterIntensity(), 0, "out of it");
+        assertEqual(snd_dma.sGetUnderwaterIntensity(), 0, "out of it");
 
         // the filter doesn't depend on the ambient sounds
         cvar.cvarSet("ambient_level", "0");
         leaf.contents = bsp.CONTENTS_LAVA;
         update();
-        assertEqual(snd_dma.S_GetUnderwaterIntensity(), 1, "ambient_level 0");
+        assertEqual(snd_dma.sGetUnderwaterIntensity(), 1, "ambient_level 0");
 
         listener.worldmodel = null;
         update();
-        assertEqual(snd_dma.S_GetUnderwaterIntensity(), 0, "no world");
+        assertEqual(snd_dma.sGetUnderwaterIntensity(), 0, "no world");
       });
     } finally {
       cvar.cvarSet("ambient_level", oldLevel);
@@ -251,21 +251,21 @@ Deno.test("S_Update filters while the listener's leaf is a liquid", async () => 
 Deno.test("S_Update filters in any leaf while the server forces it", async () => {
   await withSound(() => {
     withListener((listener) => {
-      const update = () => snd_dma.S_Update(zero, zero, zero, zero);
+      const update = () => snd_dma.sUpdate(zero, zero, zero, zero);
 
       listener.forceunderwater = true;
       update();
-      assertEqual(snd_dma.S_GetUnderwaterIntensity(), 1, "forced, dry leaf");
+      assertEqual(snd_dma.sGetUnderwaterIntensity(), 1, "forced, dry leaf");
 
       listener.forceunderwater = false;
       update();
-      assertEqual(snd_dma.S_GetUnderwaterIntensity(), 0, "force cleared");
+      assertEqual(snd_dma.sGetUnderwaterIntensity(), 0, "force cleared");
 
       // disconnected: no world, no filter
       listener.forceunderwater = true;
       listener.worldmodel = null;
       update();
-      assertEqual(snd_dma.S_GetUnderwaterIntensity(), 0, "no world");
+      assertEqual(snd_dma.sGetUnderwaterIntensity(), 0, "no world");
     });
   });
 });
@@ -336,7 +336,7 @@ Deno.test("a filter that fails is taken out, so sound effects stay audible", asy
     assertEqual(master.outputs[0], ctx.destination, "straight to the output");
     assertEqual(filter.outputs.length, 0, "the filter is disconnected");
 
-    withListener(() => snd_dma.S_SetUnderwaterIntensity(1));
+    withListener(() => snd_dma.sSetUnderwaterIntensity(1));
     assertEqual(filter.parameters.get("alpha").value, 1, "and left alone");
   });
 });
@@ -348,7 +348,7 @@ Deno.test("S_UnderwaterFilter is Ironwail's one-pole low-pass", () => {
   const output = new Float32Array(4);
 
   let a = 0;
-  worklet.S_UnderwaterFilter(accum, 0, input, output, 4, alpha);
+  worklet.sUnderwaterFilter(accum, 0, input, output, 4, alpha);
   for (let i = 0; i < 4; i++) {
     a += alpha * (input[i] - a);
     assertEqual(output[i], Math.fround(a), `sample ${i}`);
@@ -357,11 +357,11 @@ Deno.test("S_UnderwaterFilter is Ironwail's one-pole low-pass", () => {
   assertEqual(accum[1], 0, "the other side");
 
   // nothing playing: the tail rings out
-  worklet.S_UnderwaterFilter(accum, 0, null, output, 4, alpha);
+  worklet.sUnderwaterFilter(accum, 0, null, output, 4, alpha);
   assertEqual(output[0], Math.fround(a + alpha * (0 - a)), "tail");
 
   // zero intensity: untouched, and accum follows the last sample
-  worklet.S_UnderwaterFilter(accum, 0, input, output, 4, 1);
+  worklet.sUnderwaterFilter(accum, 0, input, output, 4, 1);
   for (let i = 0; i < 4; i++) assertEqual(output[i], input[i], "dry");
   assertEqual(accum[0], 0.25, "accum follows");
 });

@@ -105,14 +105,14 @@ function M_Setup_Key(key: number) {
       menu_game.M_Menu_MultiPlayer_f();
       break;
     case K_UPARROW:
-      qc_services.S_LocalSound("misc/menu1.wav");
+      qc_services.sLocalSound("misc/menu1.wav");
       setup_cursor--;
       if (setup_cursor < 0) {
         setup_cursor = NUM_SETUP_CMDS - 1;
       }
       break;
     case K_DOWNARROW:
-      qc_services.S_LocalSound("misc/menu1.wav");
+      qc_services.sLocalSound("misc/menu1.wav");
       setup_cursor++;
       if (setup_cursor >= NUM_SETUP_CMDS) {
         setup_cursor = 0;
@@ -122,7 +122,7 @@ function M_Setup_Key(key: number) {
       if (setup_cursor < 1) {
         return;
       }
-      qc_services.S_LocalSound("misc/menu3.wav");
+      qc_services.sLocalSound("misc/menu3.wav");
       if (setup_cursor === 1) {
         setup_top = setup_top - 1;
       }
@@ -134,7 +134,7 @@ function M_Setup_Key(key: number) {
       if (setup_cursor < 1) {
         return;
       }
-      qc_services.S_LocalSound("misc/menu3.wav");
+      qc_services.sLocalSound("misc/menu3.wav");
       if (setup_cursor === 1) {
         setup_top = setup_top + 1;
       }
@@ -149,7 +149,7 @@ function M_Setup_Key(key: number) {
 
       if (setup_cursor === 1 || setup_cursor === 2) {
         // ENTER on color items acts as RIGHT arrow (goto forward in C)
-        qc_services.S_LocalSound("misc/menu3.wav");
+        qc_services.sLocalSound("misc/menu3.wav");
         if (setup_cursor === 1) {
           setup_top = setup_top + 1;
         }

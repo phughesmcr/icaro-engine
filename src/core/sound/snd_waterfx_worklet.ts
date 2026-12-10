@@ -23,8 +23,9 @@ export const WATERFX_PROCESSOR_NAME = "icaro-snd-waterfx";
  * input is null while nothing plays: the C's paintbuffer is then silence, and
  * the filter's tail still rings out. alpha 1 is the C's zero intensity: the
  * samples pass through and accum follows the last of them.
+ * @see Ironwail Quake/snd_mix.c S_UnderwaterFilter
  */
-export function S_UnderwaterFilter(
+export function sUnderwaterFilter(
   accum: Float64Array,
   side: number,
   input: Float32Array | null,
@@ -79,7 +80,7 @@ if (
 
         for (let side = 0; side < output.length; side++) {
           const out = output[side];
-          S_UnderwaterFilter(
+          sUnderwaterFilter(
             this.accum,
             side,
             side < input.length ? input[side] : null,
