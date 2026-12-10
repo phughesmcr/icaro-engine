@@ -465,19 +465,19 @@ Deno.test("soundinfo and soundlist print the format and the loaded sounds", () =
   });
 });
 
-Deno.test("sound names are limited to 1024, and to 63 characters", () => {
+Deno.test("sound names are limited to 2048, and to 63 characters", () => {
   withSound(() => {
     cvar.Cvar_Set("precache", "0");
     try {
       let last = null;
       // S_Init has named the two ambients
-      for (let i = 2; i < 1024; i++) last = snd_dma.S_PrecacheSound("n" + i);
-      assert(last !== null, "the 1024th");
+      for (let i = 2; i < 2048; i++) last = snd_dma.S_PrecacheSound("n" + i);
+      assert(last !== null, "the 2048th");
       const full = printed(() =>
-        assertEqual(snd_dma.S_PrecacheSound("one more"), null, "the 1025th")
+        assertEqual(snd_dma.S_PrecacheSound("one more"), null, "the 2049th")
       );
       assertEqual(full[0], "S_FindName: out of sfx_t", "says so");
-      assertEqual(snd_dma.S_PrecacheSound("n1023"), last, "known names work");
+      assertEqual(snd_dma.S_PrecacheSound("n2047"), last, "known names work");
       const long = printed(() =>
         assertEqual(snd_dma.S_PrecacheSound("x".repeat(64)), null, "too long")
       );
