@@ -65,7 +65,6 @@ import {
   CONTENTS_SKY,
   CONTENTS_SLIME,
   CONTENTS_SOLID,
-  CONTENTS_WATER,
 } from "../model/bspfile.ts";
 
 /**
