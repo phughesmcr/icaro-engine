@@ -24,7 +24,6 @@ import {
   cvar_t,
 } from "../core/console/cvar.ts";
 import { Host_SetWorkerTicker } from "../core/host/host.ts";
-import { SAVE_STORAGE_PREFIX } from "../core/host/host_cmd.ts";
 import { localClient } from "../core/host/local_client.ts";
 import {
   type LocalServer,
@@ -46,6 +45,7 @@ import {
 } from "../platform/ports/storage_port.ts";
 import {
   type SW_Init,
+  SW_IsServerKey,
   type SW_Mount,
   type SW_PageMessage,
   SW_READY_TIMEOUT_MS,
@@ -153,7 +153,7 @@ export async function ServerWorker_Start(
 
   const saves: [string, string][] = [];
   for (const key of Storage_ListSettingKeys()) {
-    if (key.startsWith(SAVE_STORAGE_PREFIX) === false) continue;
+    if (SW_IsServerKey(key) === false) continue;
     const value = Storage_GetSetting(key);
     if (value !== null) saves.push([key, value]);
   }

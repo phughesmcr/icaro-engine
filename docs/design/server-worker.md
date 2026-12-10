@@ -212,7 +212,8 @@ Surveyed on `ed534fa`; each line is what the site becomes in Worker mode.
 ## Save and load
 
 The Worker has no `localStorage`. Its storage port is a `Map` of the
-`quake_save_*` keys, sent with `init`; a write updates the map and posts
+`quake_save_*` keys and the files QuakeC writes under `data/` (`pr_files.ts`,
+`SW_IsServerKey`), sent with `init`; a write updates the map and posts
 `storage`, and the page writes `localStorage` (the format, keys, import and
 export don't change), printing an error if the browser's quota refuses it.
 `load` reads the save on the page and sends its text with the `spawn`, so a

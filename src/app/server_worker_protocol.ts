@@ -5,14 +5,28 @@
  * goes to the Worker itself and carries the MessageChannel port; everything
  * after it goes over that port, in order with the game's own messages
  * (net_msgport.ts), so a `spawn` reply is read before the game it started.
- * Types and constants only: the page's side (server_worker_link.ts) and the
- * Worker (server_worker.ts) both import this, and nothing else of each other.
+ * Types, constants and one key test: the page's side (server_worker_link.ts)
+ * and the Worker (server_worker.ts) both import this, and nothing else of
+ * each other.
  *
  * @module
  */
 
+import { USER_FILE_PREFIX } from "../core/console/console_host.ts";
+import { SAVE_STORAGE_PREFIX } from "../core/host/host_cmd.ts";
+
 /** How long the page waits for `ready` before it runs the server itself. */
 export const SW_READY_TIMEOUT_MS = 10000;
+
+/**
+ * The settings the server writes that the page keeps: save slots, and the
+ * files QuakeC writes under data/ (pr_files.ts). Sent with `init`, and each
+ * write comes back as `storage`.
+ */
+export function SW_IsServerKey(key: string): boolean {
+  return key.startsWith(SAVE_STORAGE_PREFIX) ||
+    (key.startsWith(USER_FILE_PREFIX) && key.includes("data/"));
+}
 
 /** One step of the Worker's mounts, in the page's mount order. */
 export type SW_Mount =

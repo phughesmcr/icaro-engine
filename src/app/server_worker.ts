@@ -46,7 +46,6 @@ import {
 import {
   Host_AutoSaveServer,
   Host_SetChangelevelFetch,
-  SAVE_STORAGE_PREFIX,
 } from "../core/host/host_cmd.ts";
 import { type LocalClient, setLocalClient } from "../core/host/local_client.ts";
 import { Mod_SetLoadClientAssets } from "../core/model/mod_shared.ts";
@@ -61,13 +60,14 @@ import {
   Storage_RegisterSettings,
 } from "../platform/ports/storage_port.ts";
 import { chooseGame, gameContent, type GameName, games } from "./games.ts";
-import type {
-  SW_ClientState,
-  SW_Init,
-  SW_Mount,
-  SW_PageMessage,
-  SW_Status,
-  SW_WorkerMessage,
+import {
+  type SW_ClientState,
+  type SW_Init,
+  SW_IsServerKey,
+  type SW_Mount,
+  type SW_PageMessage,
+  type SW_Status,
+  type SW_WorkerMessage,
 } from "./server_worker_protocol.ts";
 
 /** What the Worker's global scope offers here. */
@@ -119,7 +119,8 @@ function dprintf(fmt: string, ...args: unknown[]): void {
 
 /**
  * The settings store: a Map, since a Worker has no localStorage. Save slots
- * go to the page, which keeps them; the archived cvars the server sets stay
+ * and QuakeC's data files (SW_IsServerKey) go to the page, which keeps them,
+ * and come with `init`; the archived cvars the server sets stay
  * here, since the page saves its own (it hears of each change).
  */
 function createStore(saves: readonly (readonly [string, string])[]) {
@@ -128,13 +129,13 @@ function createStore(saves: readonly (readonly [string, string])[]) {
     get: (key) => map.get(key) ?? null,
     set(key, value) {
       map.set(key, value);
-      if (key.startsWith(SAVE_STORAGE_PREFIX)) {
+      if (SW_IsServerKey(key)) {
         post({ t: "storage", key, value });
       }
     },
     remove(key) {
       map.delete(key);
-      if (key.startsWith(SAVE_STORAGE_PREFIX)) {
+      if (SW_IsServerKey(key)) {
         post({ t: "storage", key, value: null });
       }
     },
