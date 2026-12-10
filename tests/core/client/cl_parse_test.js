@@ -598,6 +598,28 @@ Deno.test("the versioned hello refuses a revision or game profile it can't read"
   );
 });
 
+Deno.test("a serverinfo naming FTE protocol extensions is refused, naming them", () => {
+  const FTE1 = 0x58455446;
+  const FTE2 = 0x32455446;
+  const hello = (...longs) => (m) => {
+    MSG_WriteByte(m, svc_serverinfo);
+    for (const long of longs) MSG_WriteLong(m, long);
+  };
+  expectServerinfoError(
+    hello(FTE2, 0x6a),
+    "Server returned FTE2 protocol extensions that are not supported (0x6a)",
+  );
+  expectServerinfoError(
+    hello(FTE1, 0x40000000, FTE2, 0x6a),
+    "Server returned FTE1 protocol extensions that are not supported (0x40000000)",
+  );
+  // an empty mask changes nothing: the protocol number follows
+  expectServerinfoError(
+    hello(FTE1, 0, FTE2, 0, 12345),
+    "Server returned version 12345",
+  );
+});
+
 Deno.test("the versioned hello refuses unknown required capabilities, naming them", () => {
   expectServerinfoError(
     (m) => writeHello(m, 1, "quake", [1 << 2], []),
@@ -661,8 +683,6 @@ Deno.test("a 1015 serverinfo without the hello is revision 0 (an old Icaro demo)
  */
 function serverCorpus(fuzz, protocol, flags, defs) {
   const icaro = protocol === PROTOCOL_ICARO;
-  const fitz = protocol === defs.PROTOCOL_FITZQUAKE ||
-    protocol === defs.PROTOCOL_RMQ;
   const int32 = (flags & defs.PRFL_INT32COORD) !== 0;
   const shortAngle = (flags & defs.PRFL_SHORTANGLE) !== 0;
 
@@ -728,8 +748,14 @@ function serverCorpus(fuzz, protocol, flags, defs) {
   ];
   // Icaro's svc_version carries its hello, which serverinfo covers
   if (!icaro) commands.push(svc("svc_version", long(protocol)));
-  if (fitz) {
+  if (!icaro) {
     commands.push(
+      svc("svcdp_showpic", text("a"), text("b"), byte(1), byte(2)),
+      svc("svcdp_hidepic", text("a")),
+      svc("svcdp_precache", short(0x4001), text("fuzz")),
+      svc("svcdp_pointparticles", short(1), coord3, coord3, short(2)),
+      svc("svcdp_pointparticles1", short(1), coord3),
+      svc("svcdp_trailparticles", short(1), short(1), coord3, coord3),
       svc("svc_skybox", text("fuzz")),
       svc("svc_bf"),
       svc("svc_fog", byte(20), byte(80), byte(80), byte(80), short(100)),
@@ -772,7 +798,7 @@ function serverCorpus(fuzz, protocol, flags, defs) {
   }
 
   const numbers = new Set(
-    Object.keys(defs).filter((k) => k.startsWith("svc_")).map((k) => defs[k]),
+    Object.keys(defs).filter((k) => /^svc(dp)?_/.test(k)).map((k) => defs[k]),
   );
   numbers.delete(0); // svc_bad
   const opcodes = [];

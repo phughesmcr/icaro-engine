@@ -13,7 +13,7 @@
 //
 // Rules:
 // - The save goes into the slot "autosave" (localStorage "quake_save_autosave"),
-//   which the Save/Load menus (s0-s11) never show or overwrite.
+//   which the Save/Load menus (s0-s19) never show or overwrite.
 // - A small record in AUTOSAVE_META_KEY says the slot holds a game worth
 //   offering. It is written with the save and cleared ("consumed") when the
 //   player accepts or declines the offer, starts a new game with `map`, or

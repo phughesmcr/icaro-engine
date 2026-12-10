@@ -54,6 +54,7 @@ import {
   SV_RATE_DEFAULT,
 } from "../common/protocol_defs.ts";
 import {
+  CL_ClearSignons,
   CL_GetMessage,
   CL_PlayDemo_f,
   CL_Record_f,
@@ -135,6 +136,7 @@ import {
   SCR_UpdateZoom,
 } from "../draw/gl_screen.ts";
 import { S_StopAllSounds } from "../sound/snd_dma.ts";
+import { CDAudio_Stop } from "../../platform/ports/audio_port.ts";
 import { key_menu } from "../keys/keys.ts";
 import { V_ResetEffects, V_ResetPunchAngles, V_UsePrediction } from "./view.ts";
 import { Sys_FloatTime, Sys_PageURL } from "../../platform/sys.ts";
@@ -337,6 +339,7 @@ export function CL_Disconnect(retry = false): void {
 
   // stop sounds (especially looping!)
   S_StopAllSounds();
+  CDAudio_Stop(); // QuakeSpasm: the music too
 
   // bring the console down and fade the colors back to normal
   // SCR_BringDownConsole();
@@ -382,7 +385,7 @@ export function CL_Disconnect(retry = false): void {
   }
 
   cls.demoplayback = cls.timedemo = false;
-  cls.signon = 0;
+  CL_ClearSignons();
   // Deliberate deviation, from QuakeSpasm/Ironwail (cl_main.c
   // CL_Disconnect): drop the intermission and the colour shifts, so the
   // console and menu aren't drawn under a stale intermission or tint.
@@ -551,7 +554,7 @@ export async function CL_EstablishConnection(
 
   cls.demonum = -1; // not in the demo loop now
   cls.state = ca_connected;
-  cls.signon = 0; // need all the signon messages before playing
+  CL_ClearSignons(); // need all the signon messages before playing
 
   // Web-only: remember the address for cl_reconnect.ts (remote servers only)
   CLR_Connected(host);
