@@ -226,6 +226,22 @@ Deno.test("a missing map drops the connection before it is fetched", async () =>
   });
 });
 
+Deno.test("a level name keeps 127 characters, as in QuakeSpasm", async () => {
+  const name = "x".repeat(140);
+  await lazyMapCase((m) => {
+    MSG_WriteByte(m, svc_serverinfo);
+    MSG_WriteLong(m, PROTOCOL_VERSION);
+    MSG_WriteByte(m, 4);
+    MSG_WriteByte(m, GAME_DEATHMATCH);
+    MSG_WriteString(m, name);
+    MSG_WriteString(m, "maps/__lazy_missing.bsp");
+    MSG_WriteByte(m, 0);
+    MSG_WriteByte(m, 0);
+  }, () => {
+    assertEqual(cl.levelname, name.slice(0, 127), "levelname");
+  });
+});
+
 // The server's own serverinfo, versioned hello included (protocol.ts), read
 // by the client up to the map fetch.
 Deno.test("the client reads SV_SendServerinfo's versioned hello", async () => {
