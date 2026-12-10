@@ -994,7 +994,7 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
   (read); mods reading `cvar_string`, inferred.
 - **Size:** S each; M for the set.
 
-#### N28. Sound effects are mono WAV only
+#### N28. Sound effects are mono WAV only **Fixed (#855)**
 
 - **Area:** Sound. **Kind:** extension (`src/` matches QuakeSpasm and
   Ironwail).
