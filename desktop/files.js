@@ -93,8 +93,8 @@ const LISTING_MAX_DEPTH = 8;
 /**
  * The body of dir's DESKTOP_LOOSE_LISTING, {"files": [[name, size], ...]}
  * with names relative to dir: each file under it a Quake folder may serve
- * (Desktop_IsAllowedGameFile), leaving out paks (mounted on their own), dot
- * files and symlinks, at most LISTING_MAX_FILES files and LISTING_MAX_DEPTH
+ * (Desktop_IsAllowedGameFile), leaving out paks under a folder (never
+ * mounted), dot files and symlinks, at most LISTING_MAX_FILES files and LISTING_MAX_DEPTH
  * folders deep. null when dir isn't a directory. The engine reads what it
  * lists (src/core/pak/pak_fs.ts), so a game directory's loose files come
  * before its paks without a request per file. Used by this host and by
@@ -122,7 +122,8 @@ export async function Desktop_ListLooseFiles(dir) {
         if (depth < LISTING_MAX_DEPTH) await walk(name, depth + 1);
       } else if (
         entry.isFile() && Desktop_IsAllowedGameFile(name) &&
-        /\.pak$/i.test(name) === false && name !== DESKTOP_LOOSE_LISTING
+        (rel === "" || /\.pak$/i.test(name) === false) &&
+        name !== DESKTOP_LOOSE_LISTING
       ) {
         try {
           files.push([name, (await stat(joinPath(dir, name))).size]);

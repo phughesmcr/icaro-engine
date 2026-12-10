@@ -39,7 +39,7 @@ import {
 } from "./progs.ts";
 import { PF_sprintf_internal, Q_FloatToInt } from "./pr_sprintf.ts";
 import { PR_RunError } from "./pr_exec.ts";
-import { PF_Format5_1f } from "./pr_print.ts";
+import { formatFloat32Fixed, PF_Format5_1f } from "./pr_print.ts";
 import {
   Cbuf_AddText,
   Cmd_AliasExists,
@@ -224,56 +224,6 @@ export function PF_dprint(): void {
  * @see FTEQW engine/common/pr_bgcmd.c pr_brokenfloatconvert
  */
 export const pr_brokenfloatconvert = new cvar_t("pr_brokenfloatconvert", "0");
-
-// Reads the float32 value of a bit pattern (the sign and payload of a NaN
-// come from the bits, which a JS number may not keep)
-const float32Scratch = new Float32Array(1);
-const float32Bits = new Int32Array(float32Scratch.buffer);
-
-// Number of binary digits after the point in a finite float32's exact
-// value: 0 for integers and zeros
-function fractionBits(bits: number): number {
-  const exp = (bits >>> 23) & 0xff;
-  const mant = bits & 0x7fffff;
-  if (exp === 0) { // zero or subnormal: mant * 2^-149
-    return mant === 0 ? 0 : 149 - (31 - Math.clz32(mant & -mant));
-  }
-  const sig = mant | 0x800000; // value is sig * 2^(exp - 150)
-  const k = 150 - exp - (31 - Math.clz32(sig & -sig));
-  return k > 0 ? k : 0;
-}
-
-/**
- * C's `printf("%.*f", prec, f)` of a float32 given by its bits, for
- * 0 <= prec <= 99, as glibc prints it: "inf", "nan" (each with its sign),
- * and an exact tie rounded to even, where toFixed rounds it away from zero.
- */
-export function formatFloat32Fixed(bits: number, prec: number): string {
-  const negative = bits < 0; // the sign bit, so -0 and -nan print "-"
-  if (((bits >>> 23) & 0xff) === 0xff) {
-    const name = (bits & 0x7fffff) === 0 ? "inf" : "nan";
-    return negative ? "-" + name : name;
-  }
-  float32Bits[0] = bits & 0x7fffffff;
-  const a = float32Scratch[0];
-
-  let body: string;
-  if (a >= 1e21) {
-    // toFixed switches to exponent form; a float this big is an integer
-    body = BigInt(a).toString();
-    if (prec > 0) body += "." + "0".repeat(prec);
-  } else {
-    body = a.toFixed(prec);
-    // The exact value has fractionBits decimals, the last a 5: one more than
-    // prec is a tie. toFixed chose the larger; keep the smaller if it's even.
-    if (fractionBits(bits) === prec + 1) {
-      const exact = a.toFixed(prec + 1);
-      const down = exact.slice(0, prec === 0 ? -2 : -1);
-      if ((down.charCodeAt(down.length - 1) & 1) === 0) body = down;
-    }
-  }
-  return negative ? "-" + body : body;
-}
 
 /**
  * Prints a float32 (given by its bits) with as many decimals as its exponent
@@ -470,6 +420,7 @@ export const pr_qcextensions: readonly QcExtension[] = [
   qcExtension("DP_CON_SET", []),
   qcExtension("DP_CON_SETA", []),
   qcExtension("DP_EF_NOSHADOW", []),
+  qcExtension("DP_INPUTBUTTONS", []),
   qcExtension("DP_ENT_ALPHA", [], 2),
   qcExtension("DP_ENT_SCALE", [], 3),
   qcExtension("DP_QC_AUTOCVARS", []),
@@ -481,6 +432,7 @@ export const pr_qcextensions: readonly QcExtension[] = [
   qcExtension("DP_QC_SINCOSSQRTPOW", [60, 61, 62, 97], 1),
   qcExtension("DP_QC_SPRINTF", [627]),
   qcExtension("DP_QC_VECTORVECTORS", [432]),
+  qcExtension("DP_SV_SPAWNFUNC_PREFIX", []),
   qcExtension("FTE_QC_CHECKCOMMAND", [294]),
   qcExtension("FTE_QC_INFOKEY", [80, 81], 1),
   qcExtension("KRIMZON_SV_PARSECLIENTCOMMAND", [440, 441, 442]),

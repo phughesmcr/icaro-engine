@@ -16,6 +16,7 @@ import {
 } from "../../../src/core/progs/progs.ts";
 import {
   DEFAULT_VIEWHEIGHT,
+  SND_LARGEENTITY,
   SU_ITEMS,
   SU_WEAPON,
   svc_clientdata,
@@ -114,6 +115,15 @@ Deno.test("SV_StartSound encodes the source edict index", () => {
     assertEqual(packedChannel >> 3, 7, "encoded entity index");
     assertEqual(packedChannel & 7, 3, "encoded sound channel");
     assertEqual(data[4], 1, "sound precache index");
+
+    // Quakespasm-Spiked SV_StartSound2: a channel past 7 goes with a large
+    // entity, and a volume over 255 is clamped to the default
+    sv.datagram.cursize = 0;
+    SV_StartSound(entity, 8, "test/entity.wav", 510, 1);
+    assertEqual(data[1], SND_LARGEENTITY, "large entity");
+    assertEqual(data[2] | (data[3] << 8), 7, "entity");
+    assertEqual(data[4], 8, "channel");
+    assertEqual(data[5], 1, "sound precache index after a channel");
   } finally {
     server_context.sv = oldProgsSV;
     sv.num_edicts = oldNumEdicts;
