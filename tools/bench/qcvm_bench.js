@@ -38,13 +38,13 @@ import {
   OP_STOREP_V,
   OP_SUB_F,
 } from "../../src/core/progs/pr_comp.ts";
-import { PF_normalize, PF_vlen } from "../../src/core/progs/pr_builtins.ts";
+import { pfNormalize, pfVlen } from "../../src/core/progs/pr_builtins.ts";
 import {
-  PR_AllocEdicts,
-  PR_Init,
-  PR_LoadProgs,
+  prAllocEdicts,
+  prInit,
+  prLoadProgs,
 } from "../../src/core/progs/pr_edict.ts";
-import { PR_ExecuteProgram } from "../../src/core/progs/pr_exec.ts";
+import { prExecuteProgram } from "../../src/core/progs/pr_exec.ts";
 import { qcvm } from "../../src/core/progs/progs_state.ts";
 import { sv } from "../../src/core/server/server.ts";
 import { server_context } from "../../src/core/host/server_context.ts";
@@ -147,38 +147,38 @@ const realLog = console.log;
 globalThis.__ICARO_QUIET_LOGS = true;
 console.log = () => {};
 
-PR_Init({
+prInit({
   headerCrc: CRC,
   initBuiltins() {
-    qcvm.pr_builtins = [() => {}, PF_vlen, PF_normalize];
-    qcvm.pr_numbuiltins = qcvm.pr_builtins.length;
+    qcvm.prBuiltins = [() => {}, pfVlen, pfNormalize];
+    qcvm.prNumbuiltins = qcvm.prBuiltins.length;
   },
   initProgsBuiltins() {},
   checkextensionCvar: null,
 });
 server_context.sv = sv;
-PR_LoadProgs(p.build({ crc: CRC, entityfields: ENTITYFIELDS }));
-sv.edicts = PR_AllocEdicts(4, ENTITYFIELDS);
+prLoadProgs(p.build({ crc: CRC, entityfields: ENTITYFIELDS }));
+sv.edicts = prAllocEdicts(4, ENTITYFIELDS);
 sv.num_edicts = sv.max_edicts = 4;
 
 /** One run from the same start; returns milliseconds */
 function run(number) {
-  const gf = qcvm.pr_globals_float;
+  const gf = qcvm.prGlobalsFloat;
   sv.edicts[1].clearFields();
   gf.fill(0, sum, sum + 3);
   gf.set([1, 2, 3], vec);
   gf[sum] = 1;
   gf[left] = ITERS;
-  qcvm.pr_global_struct.self = 1;
+  qcvm.prGlobalStruct.self = 1;
   const t = performance.now();
-  PR_ExecuteProgram(number);
+  prExecuteProgram(number);
   return performance.now() - t;
 }
 
 /** FNV-1a of what a run left in the globals and the edict */
 function checksum() {
   let h = 0x811c9dc5;
-  for (const words of [qcvm.pr_globals_int, sv.edicts[1]._intView]) {
+  for (const words of [qcvm.prGlobalsInt, sv.edicts[1]._intView]) {
     for (const word of words) h = Math.imul(h ^ word, 0x01000193);
   }
   return (h >>> 0).toString(16).padStart(8, "0");

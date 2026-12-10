@@ -41,11 +41,11 @@ async function withPlayers(fn) {
   const s = await setup();
   const { sv, svs } = s;
   assert(svs.maxclients >= 2, "players " + svs.maxclients);
-  const { PR_GetString } = await import("../../../src/core/progs/progs.ts");
+  const { prGetString } = await import("../../../src/core/progs/progs.ts");
   let start = null;
   for (let i = 1; i < sv.num_edicts; i++) {
     const e = sv.edicts[i];
-    if (!e.free && PR_GetString(e.v.classname) === "info_player_start") {
+    if (!e.free && prGetString(e.v.classname) === "info_player_start") {
       start = Float32Array.from(e.v.origin);
       break;
     }

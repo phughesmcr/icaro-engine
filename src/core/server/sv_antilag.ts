@@ -23,7 +23,7 @@
 import { Cvar, cvarRegisterVariable } from "../console/cvar.ts";
 import { MAX_SCOREBOARD } from "../common/engine_defs.ts";
 import type { Vec3Read } from "../common/mathlib.ts";
-import type { edict_t } from "../progs/progs.ts";
+import type { Edict } from "../progs/progs.ts";
 import { sv, svs } from "./server.ts";
 import {
   MOVE_NOMONSTERS,
@@ -55,7 +55,7 @@ let _newest = -1;
 let _count = 0;
 
 // The move being run
-let _shooter: edict_t | null = null;
+let _shooter: Edict | null = null;
 let _time = 0;
 let _prepared = false;
 let _players = 0;
@@ -108,7 +108,7 @@ export function SV_AntilagRecordPlayer(n: number, origin: Vec3Read): void {
  * Rewinds traces that ignore ent to viewtime until SV_AntilagEnd. A
  * viewtime that isn't a time (ANTILAG_NONE, NaN) rewinds nothing.
  */
-export function SV_AntilagBegin(ent: edict_t, viewtime: number): void {
+export function SV_AntilagBegin(ent: Edict, viewtime: number): void {
   _shooter = null;
   if (sv_antilag.value === 0 || !(viewtime >= 0) || _count === 0) return;
   _shooter = ent;
@@ -121,7 +121,7 @@ export function SV_AntilagEnd(): void {
 }
 
 /** Whether traces that ignore ent are rewound now */
-export function SV_AntilagActive(ent: edict_t | null): boolean {
+export function SV_AntilagActive(ent: Edict | null): boolean {
   return _shooter !== null && ent === _shooter;
 }
 
@@ -194,7 +194,7 @@ export function SV_AntilagMoveInto(
   maxs: Vec3Read,
   end: Vec3Read,
   type: number,
-  passedict: edict_t | null,
+  passedict: Edict | null,
   trace: trace_t,
 ): trace_t {
   if (
@@ -221,8 +221,8 @@ export function SV_AntilagMoveInto(
  * and SV_AntilagMoveInto would rewind that trace, else its origin
  */
 export function SV_AntilagOrigin(
-  ent: edict_t,
-  passedict: edict_t | null,
+  ent: Edict,
+  passedict: Edict | null,
 ): Vec3Read {
   if (_shooter === null || passedict !== _shooter) return ent.v.origin;
   const n = ent.index;

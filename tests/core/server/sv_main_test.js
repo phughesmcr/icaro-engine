@@ -10,11 +10,11 @@ import {
 } from "../../../src/core/common/common.ts";
 import * as common from "../../../src/core/common/common.ts";
 import {
-  edict_t,
+  Edict,
   EDICT_TO_PROG,
   MAX_ENT_LEAFS,
-  PR_SetStatements,
-  PR_SetStringsData,
+  prSetStatements,
+  prSetStringsData,
 } from "../../../src/core/progs/progs.ts";
 import { OP_DONE } from "../../../src/core/progs/pr_comp.ts";
 import {
@@ -31,8 +31,8 @@ import { client_t, sv, svs } from "../../../src/core/server/server.ts";
 import { r_bound } from "../../../src/core/draw/r_bind.ts";
 import { net_state } from "../../../src/core/net/net_state.ts";
 import {
-  PR_AllocEdicts,
-  pr_extfields,
+  prAllocEdicts,
+  prExtfields,
 } from "../../../src/core/progs/pr_edict.ts";
 import {
   sv_edgefriction,
@@ -109,7 +109,7 @@ Deno.test("SV_StartSound encodes the source edict index", () => {
     sv.datagram.allowoverflow = true;
     sv.datagram.overflowed = false;
 
-    const entity = new edict_t(7, 105);
+    const entity = new Edict(7, 105);
     SV_StartSound(entity, 3, "test/entity.wav", 255, 1);
 
     const data = sv.datagram.data;
@@ -157,18 +157,18 @@ function writeAndReadItems(ent) {
 }
 
 Deno.test("SV_WriteClientdataToMessage packs an optional items2 field", () => {
-  const oldOffset = pr_extfields.items2;
-  const oldGlobalStruct = qcvm.pr_global_struct;
+  const oldOffset = prExtfields.items2;
+  const oldGlobalStruct = qcvm.prGlobalStruct;
   const oldPlayer = host_state.sv_player;
   const items2Offset = 105;
-  const ent = new edict_t(1, items2Offset + 1);
+  const ent = new Edict(1, items2Offset + 1);
 
   ent.v.items = 0x00123456;
   ent.v.view_ofs[2] = DEFAULT_VIEWHEIGHT;
 
   try {
-    pr_extfields.items2 = items2Offset;
-    qcvm.pr_global_struct = { serverflags: 5 };
+    prExtfields.items2 = items2Offset;
+    qcvm.prGlobalStruct = { serverflags: 5 };
 
     ent._fieldAccessor.setFloat(items2Offset, 3);
     assertEqual(writeAndReadItems(ent), 0x01923456, "items2 packed items");
@@ -176,15 +176,15 @@ Deno.test("SV_WriteClientdataToMessage packs an optional items2 field", () => {
     ent._fieldAccessor.setFloat(items2Offset, 0);
     assertEqual(writeAndReadItems(ent), 0x00123456, "zero items2 packed items");
 
-    pr_extfields.items2 = -1;
+    prExtfields.items2 = -1;
     assertEqual(
       writeAndReadItems(ent),
       0x50123456,
       "serverflags fallback items",
     );
   } finally {
-    pr_extfields.items2 = oldOffset;
-    qcvm.pr_global_struct = oldGlobalStruct;
+    prExtfields.items2 = oldOffset;
+    qcvm.prGlobalStruct = oldGlobalStruct;
     host_state.sv_player = oldPlayer;
   }
 });
@@ -198,7 +198,7 @@ Deno.test("SV_WriteClientdataToMessage with a dmg_inflictor that names no edict 
   const oldPlayer = host_state.sv_player;
   const errors = [];
   try {
-    sv.edicts = PR_AllocEdicts(2, 105);
+    sv.edicts = prAllocEdicts(2, 105);
     sv.num_edicts = 2;
     sv.max_edicts = 2;
     server_context.sv = sv;
@@ -306,7 +306,7 @@ function withServer(body) {
     sv.datagram.allowoverflow = true;
     SV_ClearDatagram();
 
-    body(new edict_t(7, 105), printed);
+    body(new Edict(7, 105), printed);
   } finally {
     SV_ClearDatagram();
     server_context.sv = saved.progs_sv;
@@ -665,7 +665,7 @@ function withSavedServer(fn) {
 
 Deno.test("SV_WriteEntitiesToClient sends an entity in MAX_ENT_LEAFS leafs even if none is visible", () => {
   withSavedServer(() => {
-    const edicts = PR_AllocEdicts(8, 105);
+    const edicts = prAllocEdicts(8, 105);
     server_context.sv = { max_edicts: 8, num_edicts: 8, edicts };
     sv.num_edicts = 8;
     sv.model_precache = ["", "maps/x.bsp", "progs/a.mdl"];
@@ -680,7 +680,7 @@ Deno.test("SV_WriteEntitiesToClient sends an entity in MAX_ENT_LEAFS leafs even 
 
     return withStrings(() => {
       for (const [e, count] of [[2, MAX_ENT_LEAFS], [3, MAX_ENT_LEAFS - 1]]) {
-        edicts[e].num_leafs = count;
+        edicts[e].numLeafs = count;
         for (let i = 0; i < count; i++) {
           edicts[e].leafnums[i] = 8 + i; // none of them visible
         }
@@ -700,21 +700,21 @@ Deno.test("SV_WriteEntitiesToClient sends an entity in MAX_ENT_LEAFS leafs even 
   });
 });
 
-// PR_GetString reads pr_strings_data: give offset 0 a one-letter string, so
+// prGetString reads prStringsData: give offset 0 a one-letter string, so
 // v.model = 0 is a non-empty model name
 function withStrings(fn) {
-  const oldData = qcvm.pr_strings_data;
+  const oldData = qcvm.prStringsData;
   try {
-    PR_SetStringsData(new Uint8Array([0x61, 0]));
+    prSetStringsData(new Uint8Array([0x61, 0]));
     return fn();
   } finally {
-    PR_SetStringsData(oldData);
+    prSetStringsData(oldData);
   }
 }
 
 Deno.test("SV_WritePlayersToClient sends a player in MAX_ENT_LEAFS leafs even if none is visible", () => {
   withSavedServer(() => {
-    const edicts = PR_AllocEdicts(4, 105);
+    const edicts = prAllocEdicts(4, 105);
     sv.model_precache = ["", "progs/player.mdl"];
     sv.time = 1;
     svs.maxclients = 2;
@@ -739,7 +739,7 @@ Deno.test("SV_WritePlayersToClient sends a player in MAX_ENT_LEAFS leafs even if
         false,
       ]]
     ) {
-      other.num_leafs = count;
+      other.numLeafs = count;
       for (let i = 0; i < count; i++) {
         other.leafnums[i] = 8 + i;
       }
@@ -764,7 +764,7 @@ Deno.test("SV_WritePlayersToClient sends a player in MAX_ENT_LEAFS leafs even if
 
 Deno.test("nodrawtoclient and its kin keep an entity or player from a client", () => {
   withSavedServer(() => {
-    const edicts = PR_AllocEdicts(10, 125);
+    const edicts = prAllocEdicts(10, 125);
     server_context.sv = { max_edicts: 10, num_edicts: 10, edicts };
     sv.num_edicts = 10;
     sv.model_precache = ["", "progs/player.mdl", "progs/a.mdl"];
@@ -786,9 +786,9 @@ Deno.test("nodrawtoclient and its kin keep an entity or player from a client", (
       "viewmodelforclient",
       "exteriormodeltoclient",
     ];
-    const saved = { ...pr_extfields };
-    fields.forEach((name, i) => pr_extfields[name] = 105 + i);
-    pr_extfields.customizeentityforclient = -1;
+    const saved = { ...prExtfields };
+    fields.forEach((name, i) => prExtfields[name] = 105 + i);
+    prExtfields.customizeentityforclient = -1;
 
     // entity number: field set on it, its value, and whether the viewer gets it
     const cases = [
@@ -803,10 +803,10 @@ Deno.test("nodrawtoclient and its kin keep an entity or player from a client", (
     try {
       for (const [e, name, value] of cases) {
         edicts[e].v.modelindex = 2;
-        edicts[e]._fieldAccessor.setInt32(pr_extfields[name], value);
+        edicts[e]._fieldAccessor.setInt32(prExtfields[name], value);
       }
       for (let e = 1; e < 10; e++) {
-        edicts[e].num_leafs = 1;
+        edicts[e].numLeafs = 1;
         edicts[e].leafnums[0] = 0;
       }
       const pvs = new Uint8Array([1]);
@@ -827,61 +827,61 @@ Deno.test("nodrawtoclient and its kin keep an entity or player from a client", (
 
       const both = makeMsg(1024);
       SV_WritePlayersToClient(svs.clients[0], edicts[1], pvs, both);
-      edicts[2]._fieldAccessor.setInt32(pr_extfields.nodrawtoclient, viewer);
+      edicts[2]._fieldAccessor.setInt32(prExtfields.nodrawtoclient, viewer);
       const hidden = makeMsg(1024);
       SV_WritePlayersToClient(svs.clients[0], edicts[1], pvs, hidden);
       assert(hidden.cursize < both.cursize, "the other player is hidden");
 
-      edicts[1]._fieldAccessor.setInt32(pr_extfields.nodrawtoclient, viewer);
+      edicts[1]._fieldAccessor.setInt32(prExtfields.nodrawtoclient, viewer);
       const own = makeMsg(1024);
       SV_WritePlayersToClient(svs.clients[0], edicts[1], pvs, own);
       assert(own.cursize === hidden.cursize, "a player still gets themself");
     } finally {
-      Object.assign(pr_extfields, saved);
+      Object.assign(prExtfields, saved);
     }
   });
 });
 
 Deno.test("customizeentityforclient hides an entity by returning 0, with self and other put back", () => {
   withSavedServer(() => {
-    const edicts = PR_AllocEdicts(3, 109);
+    const edicts = prAllocEdicts(3, 109);
     server_context.sv = { max_edicts: 3, num_edicts: 3, edicts };
     sv.num_edicts = 3;
     svs.maxclients = 1;
-    const savedField = pr_extfields.customizeentityforclient;
+    const savedField = prExtfields.customizeentityforclient;
     const saved = {
-      pr_functions: qcvm.pr_functions,
-      pr_global_struct: qcvm.pr_global_struct,
-      pr_globals_float: qcvm.pr_globals_float,
-      pr_globals_int: qcvm.pr_globals_int,
-      pr_statements: qcvm.pr_statements,
+      prFunctions: qcvm.prFunctions,
+      prGlobalStruct: qcvm.prGlobalStruct,
+      prGlobalsFloat: qcvm.prGlobalsFloat,
+      prGlobalsInt: qcvm.prGlobalsInt,
+      prStatements: qcvm.prStatements,
     };
     const buffer = new ArrayBuffer(64 * 4);
     const result = 40; // the global the function returns
     try {
-      qcvm.pr_globals_float = new Float32Array(buffer);
-      qcvm.pr_globals_int = new Int32Array(buffer);
-      qcvm.pr_global_struct = { self: 7, other: 8 };
-      qcvm.pr_functions = [null, {
-        first_statement: 0,
-        parm_start: 0,
+      qcvm.prGlobalsFloat = new Float32Array(buffer);
+      qcvm.prGlobalsInt = new Int32Array(buffer);
+      qcvm.prGlobalStruct = { self: 7, other: 8 };
+      qcvm.prFunctions = [null, {
+        firstStatement: 0,
+        parmStart: 0,
         locals: 0,
         profile: 0,
-        s_name: 0,
-        s_file: 0,
+        sName: 0,
+        sFile: 0,
         numparms: 0,
-        parm_size: [],
+        parmSize: [],
       }];
-      PR_SetStatements([{ op: OP_DONE, a: result, b: 0, c: 0 }]);
-      pr_extfields.customizeentityforclient = 105;
+      prSetStatements([{ op: OP_DONE, a: result, b: 0, c: 0 }]);
+      prExtfields.customizeentityforclient = 105;
       edicts[2].v.modelindex = 1;
-      edicts[2].num_leafs = 1;
+      edicts[2].numLeafs = 1;
       edicts[2].leafnums[0] = 0;
       edicts[2]._fieldAccessor.setInt32(105, 1);
 
       withStrings(() => {
         for (const shown of [0, 1]) {
-          qcvm.pr_globals_float[result] = shown;
+          qcvm.prGlobalsFloat[result] = shown;
           const client = new client_t();
           SV_WriteEntitiesToClient(
             client,
@@ -893,13 +893,13 @@ Deno.test("customizeentityforclient hides an entity by returning 0, with self an
           assert(count === shown, `returned ${shown}, sent ${count}`);
         }
       });
-      assert(qcvm.pr_global_struct.self === 7, "self put back");
-      assert(qcvm.pr_global_struct.other === 8, "other put back");
+      assert(qcvm.prGlobalStruct.self === 7, "self put back");
+      assert(qcvm.prGlobalStruct.other === 8, "other put back");
     } finally {
-      pr_extfields.customizeentityforclient = savedField;
-      const { pr_statements, ...rest } = saved;
+      prExtfields.customizeentityforclient = savedField;
+      const { prStatements, ...rest } = saved;
       Object.assign(qcvm, rest);
-      PR_SetStatements(pr_statements ?? []);
+      prSetStatements(prStatements ?? []);
     }
   });
 });

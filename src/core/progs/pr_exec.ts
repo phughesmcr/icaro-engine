@@ -1,6 +1,6 @@
 /**
  * The QuakeC interpreter: runs a function of the active VM's program
- * (PR_ExecuteProgram), and aborts one with a trace (PR_RunError).
+ * (prExecuteProgram), and aborts one with a trace (prRunError).
  *
  * Origin: WinQuake/pr_exec.c
  *
@@ -10,11 +10,11 @@
 import { conPrintf } from "../common/common.ts";
 import {
   PR_BadEdictError,
-  PR_Edicts,
-  PR_GetString,
-  PR_HostError,
-  PR_strcmp_ofs,
+  prEdicts,
+  prGetString,
+  prHostError,
   PROG_TO_EDICT,
+  prStrcmpOfs,
 } from "./progs.ts";
 import {
   OFS_PARM0,
@@ -26,22 +26,23 @@ import {
   OP_STORE_F,
   OP_STORE_FNC,
 } from "./pr_comp.ts";
-import type { dfunction_t, dstatement_t } from "./pr_comp.ts";
+import type { DFunction, DStatement } from "./pr_comp.ts";
 import {
   LOCALSTACK_SIZE,
   MAX_STACK_DEPTH,
-  PR_GlobalStruct,
+  prGlobalStruct,
   qcvm,
 } from "./progs_state.ts";
 import {
-  ED_Print,
-  PR_GlobalString,
-  PR_GlobalStringNoContents,
+  edPrint,
+  prGlobalString,
+  prGlobalStringNoContents,
 } from "./pr_print.ts";
 import { ss_active } from "../server/server.ts";
 import { SV_Server } from "../host/server_context.ts";
 
-const pr_opnames = [
+/** @see WinQuake/pr_exec.c pr_opnames */
+const prOpnames = [
   "DONE",
   "MUL_F",
   "MUL_V",
@@ -110,148 +111,157 @@ const pr_opnames = [
   "BITOR",
 ];
 
-export function PR_PrintStatement(s: dstatement_t): void {
+/** @see WinQuake/pr_exec.c PR_PrintStatement */
+export function prPrintStatement(s: DStatement): void {
   let line = "";
 
-  if (s.op < pr_opnames.length) {
-    line += pr_opnames[s.op];
+  if (s.op < prOpnames.length) {
+    line += prOpnames[s.op];
     while (line.length < 10) {
       line += " ";
     }
   }
 
   if (s.op === OP_IF || s.op === OP_IFNOT) {
-    line += PR_GlobalString(s.a) + "branch " + s.b;
+    line += prGlobalString(s.a) + "branch " + s.b;
   } else if (s.op === OP_GOTO) {
     line += "branch " + s.a;
   } else if (s.op >= OP_STORE_F && s.op <= OP_STORE_FNC) {
-    line += PR_GlobalString(s.a);
-    line += PR_GlobalStringNoContents(s.b);
+    line += prGlobalString(s.a);
+    line += prGlobalStringNoContents(s.b);
   } else {
     if (s.a !== 0) {
-      line += PR_GlobalString(s.a);
+      line += prGlobalString(s.a);
     }
     if (s.b !== 0) {
-      line += PR_GlobalString(s.b);
+      line += prGlobalString(s.b);
     }
     if (s.c !== 0) {
-      line += PR_GlobalStringNoContents(s.c);
+      line += prGlobalStringNoContents(s.c);
     }
   }
 
   conPrintf("%s\n", line);
 }
 
-export function PR_StackTrace(): void {
-  const { pr_stack, pr_depth, pr_xfunction } = qcvm;
-  if (pr_depth === 0) {
+/** @see WinQuake/pr_exec.c PR_StackTrace */
+export function prStackTrace(): void {
+  const { prStack, prDepth, prXfunction } = qcvm;
+  if (prDepth === 0) {
     conPrintf("<NO STACK>\n");
     return;
   }
 
-  pr_stack[pr_depth].f = pr_xfunction;
+  prStack[prDepth].f = prXfunction;
 
-  for (let i = pr_depth; i >= 0; i--) {
-    const f = pr_stack[i].f;
+  for (let i = prDepth; i >= 0; i--) {
+    const f = prStack[i].f;
 
     if (!f) {
       conPrintf("<NO FUNCTION>\n");
     } else {
-      conPrintf("%12s : %s\n", PR_GetString(f.s_file), PR_GetString(f.s_name));
+      conPrintf("%12s : %s\n", prGetString(f.sFile), prGetString(f.sName));
     }
   }
 }
 
-/** Aborts the currently executing function */
-export function PR_RunError(message: string): never {
+/**
+ * Aborts the currently executing function
+ * @see WinQuake/pr_exec.c PR_RunError
+ */
+export function prRunError(message: string): never {
   // Not in C, which reads past the statements: a program that ran off their
   // end has no statement to print (FTEQW's printer checks the index)
-  const st = qcvm.pr_statements[qcvm.pr_xstatement];
+  const st = qcvm.prStatements[qcvm.prXstatement];
   if (st !== undefined) {
-    PR_PrintStatement(st);
+    prPrintStatement(st);
   }
-  PR_StackTrace();
+  prStackTrace();
   conPrintf("%s\n", message);
 
-  qcvm.pr_depth = 0; // dump the stack so host_error can shutdown functions
+  qcvm.prDepth = 0; // dump the stack so host_error can shutdown functions
 
-  PR_HostError("Program error");
+  prHostError("Program error");
 }
 
-/** Returns the new program statement counter */
-export function PR_EnterFunction(f: dfunction_t): number {
+/**
+ * Returns the new program statement counter
+ * @see WinQuake/pr_exec.c PR_EnterFunction
+ */
+export function prEnterFunction(f: DFunction): number {
   const vm = qcvm;
-  const pr_stack = vm.pr_stack;
-  pr_stack[vm.pr_depth].s = vm.pr_xstatement;
-  pr_stack[vm.pr_depth].f = vm.pr_xfunction;
-  vm.pr_depth++;
+  const prStack = vm.prStack;
+  prStack[vm.prDepth].s = vm.prXstatement;
+  prStack[vm.prDepth].f = vm.prXfunction;
+  vm.prDepth++;
 
-  if (vm.pr_depth >= MAX_STACK_DEPTH) {
-    PR_RunError("stack overflow");
+  if (vm.prDepth >= MAX_STACK_DEPTH) {
+    prRunError("stack overflow");
   }
 
   // save off any locals that the new function steps on
   const c = f.locals;
   const localstack = vm.localstack;
-  const localstack_used = vm.localstack_used;
-  if (localstack_used + c > LOCALSTACK_SIZE) {
-    PR_RunError("PR_ExecuteProgram: locals stack overflow\n");
+  const localstackUsed = vm.localstackUsed;
+  if (localstackUsed + c > LOCALSTACK_SIZE) {
+    prRunError("PR_ExecuteProgram: locals stack overflow\n");
   }
 
-  const gi = vm.pr_globals_int;
+  const gi = vm.prGlobalsInt;
   for (let i = 0; i < c; i++) {
-    localstack[localstack_used + i] = gi[f.parm_start + i];
+    localstack[localstackUsed + i] = gi[f.parmStart + i];
   }
-  vm.localstack_used = localstack_used + c;
+  vm.localstackUsed = localstackUsed + c;
 
   // copy parameters
-  let o = f.parm_start;
+  let o = f.parmStart;
   for (let i = 0; i < f.numparms; i++) {
-    for (let j = 0; j < f.parm_size[i]; j++) {
+    for (let j = 0; j < f.parmSize[i]; j++) {
       gi[o] = gi[OFS_PARM0 + i * 3 + j];
       o++;
     }
   }
 
-  vm.pr_xfunction = f;
-  return f.first_statement - 1; // offset the s++
+  vm.prXfunction = f;
+  return f.firstStatement - 1; // offset the s++
 }
 
-export function PR_LeaveFunction(): number {
+/** @see WinQuake/pr_exec.c PR_LeaveFunction */
+export function prLeaveFunction(): number {
   // id has Sys_Error; Host_Error is Ironwail's (deliberate deviation)
   const vm = qcvm;
-  if (vm.pr_depth <= 0) {
-    PR_HostError("prog stack underflow");
+  if (vm.prDepth <= 0) {
+    prHostError("prog stack underflow");
   }
 
   // restore locals from the stack
-  const xf = vm.pr_xfunction!;
+  const xf = vm.prXfunction!;
   const c = xf.locals;
   const localstack = vm.localstack;
-  const localstack_used = vm.localstack_used -= c;
-  if (localstack_used < 0) {
-    PR_RunError("PR_ExecuteProgram: locals stack underflow\n");
+  const localstackUsed = vm.localstackUsed -= c;
+  if (localstackUsed < 0) {
+    prRunError("PR_ExecuteProgram: locals stack underflow\n");
   }
 
-  const gi = vm.pr_globals_int;
-  const parm_start = xf.parm_start;
+  const gi = vm.prGlobalsInt;
+  const parmStart = xf.parmStart;
   for (let i = 0; i < c; i++) {
-    gi[parm_start + i] = localstack[localstack_used + i];
+    gi[parmStart + i] = localstack[localstackUsed + i];
   }
 
   // up stack
-  const pr_depth = --vm.pr_depth;
-  vm.pr_xfunction = vm.pr_stack[pr_depth].f;
-  return vm.pr_stack[pr_depth].s;
+  const prDepth = --vm.prDepth;
+  vm.prXfunction = vm.prStack[prDepth].f;
+  return vm.prStack[prDepth].s;
 }
 
 /**
- * Cold path for PR_ExecuteProgram. If the statement that threw is an edict
- * opcode with an edict number outside sv.edicts, abort it with PR_RunError.
+ * Cold path for prExecuteProgram. If the statement that threw is an edict
+ * opcode with an edict number outside sv.edicts, abort it with prRunError.
  * Any other TypeError (from a builtin, say) is left for the caller to rethrow.
  */
-function PR_CheckBadEdict(): void {
-  const st = qcvm.pr_statements[qcvm.pr_xstatement];
+function prCheckBadEdict(): void {
+  const st = qcvm.prStatements[qcvm.prXstatement];
   if (st === undefined) {
     return;
   }
@@ -265,7 +275,7 @@ function PR_CheckBadEdict(): void {
     case 27: // OP_LOAD_ENT
     case 26: // OP_LOAD_S
     case 29: // OP_LOAD_FNC
-      n = qcvm.pr_globals_int[st.a];
+      n = qcvm.prGlobalsInt[st.a];
       break;
 
     case 37: // OP_STOREP_F
@@ -274,19 +284,19 @@ function PR_CheckBadEdict(): void {
     case 41: // OP_STOREP_FLD
     case 39: // OP_STOREP_S
     case 42: // OP_STOREP_FNC
-      n = (qcvm.pr_globals_int[st.b] >> 16) & 0xFFFF;
+      n = (qcvm.prGlobalsInt[st.b] >> 16) & 0xFFFF;
       break;
 
     case 60: // OP_STATE
-      n = PR_GlobalStruct().self;
+      n = prGlobalStruct().self;
       break;
 
     default:
       return;
   }
 
-  if (PR_Edicts()[n] === undefined) {
-    PR_RunError("bad edict number " + n);
+  if (prEdicts()[n] === undefined) {
+    prRunError("bad edict number " + n);
   }
 }
 
@@ -303,67 +313,68 @@ function PR_CheckBadEdict(): void {
  * check does). A builtin's edict argument does the same: G_EDICT throws a
  * PR_BadEdictError. The check runs only after a throw, so the interpreter
  * loop pays nothing for it. The loop keeps its statement counter in a local
- * and writes pr_xstatement only where something reads it (a call, an error,
+ * and writes prXstatement only where something reads it (a call, an error,
  * this check), so its catch block stores the counter before running the check.
+ * @see WinQuake/pr_exec.c PR_ExecuteProgram
  */
-export function PR_ExecuteProgram(fnum: number): void {
+export function prExecuteProgram(fnum: number): void {
   let s: number;
   let runaway: number;
-  // the active VM: a builtin that switches (PR_SwitchQCVM) switches back
+  // the active VM: a builtin that switches (prSwitchQCVM) switches back
   // before it returns
   const vm = qcvm;
 
   // Not in C, which reads before the table for a negative number (FTEQW
   // checks it)
-  if (fnum <= 0 || fnum >= vm.pr_functions.length) {
+  if (fnum <= 0 || fnum >= vm.prFunctions.length) {
     // Not in C, which prints stray memory: a self that names no edict isn't
     // printed, so the Host_Error below comes out rather than a TypeError
-    const self = PR_GlobalStruct().self;
+    const self = prGlobalStruct().self;
     if (self !== 0) {
       const ed = PROG_TO_EDICT(self);
       if (ed !== undefined) {
-        ED_Print(ed);
+        edPrint(ed);
       }
     }
-    PR_HostError("PR_ExecuteProgram: NULL function");
+    prHostError("PR_ExecuteProgram: NULL function");
   }
 
-  const f = vm.pr_functions[fnum];
+  const f = vm.prFunctions[fnum];
 
   // Deliberate deviation from id (100000): Quakespasm-Spiked's 0x10000000
   // statements before "runaway loop error", for mods with big loops
   // (Ironwail stops at 0x1000000)
   runaway = 0x10000000;
-  vm.pr_trace = false;
+  vm.prTrace = false;
 
   // make a stack frame
-  const exitdepth = vm.pr_depth;
-  const exitlocals = vm.localstack_used;
-  const exitfunction = vm.pr_xfunction;
+  const exitdepth = vm.prDepth;
+  const exitlocals = vm.localstackUsed;
+  const exitfunction = vm.prXfunction;
 
-  s = PR_EnterFunction(f);
+  s = prEnterFunction(f);
 
   // The VM state the loop reads, in locals (qcvm's fields, progs_state.ts).
-  // None of these change while a program runs: PR_LoadProgs and
+  // None of these change while a program runs: prLoadProgs and
   // SV_SpawnServer, which replace them, can't run from QuakeC. pr_trace and
-  // pr_xfunction can, so trace and xf are re-read where they may change.
-  const gf = vm.pr_globals_float;
-  const gi = vm.pr_globals_int;
-  const code = vm.pr_code;
-  const pr_global_struct = vm.pr_global_struct!;
-  const pr_functions = vm.pr_functions;
-  const pr_builtins = vm.pr_builtins;
-  const pr_numbuiltins = vm.pr_numbuiltins;
-  const pr_numfunctions = pr_functions.length;
-  // PR_EdictTable (progs.ts), inline: server_t for the server's VM
-  const sv = vm.edict_table !== null ? vm.edict_table : SV_Server();
-  const edicts = sv.edicts!; // grows in place (ED_GrowEdicts)
-  let xf = vm.pr_xfunction!; // pr_xfunction, which only PR_EnterFunction and PR_LeaveFunction change
-  // pr_trace, which only the traceon and traceoff builtins change (and a
-  // nested PR_ExecuteProgram, which clears it), so it's re-read after a builtin
+  // prXfunction can, so trace and xf are re-read where they may change.
+  const gf = vm.prGlobalsFloat;
+  const gi = vm.prGlobalsInt;
+  const code = vm.prCode;
+  const globalStruct = vm.prGlobalStruct!;
+  const prFunctions = vm.prFunctions;
+  const prBuiltins = vm.prBuiltins;
+  const prNumbuiltins = vm.prNumbuiltins;
+  const prNumfunctions = prFunctions.length;
+  // prEdictTable (progs.ts), inline: server_t for the server's VM
+  const sv = vm.edictTable !== null ? vm.edictTable : SV_Server();
+  const edicts = sv.edicts!; // grows in place (edGrowEdicts)
+  let xf = vm.prXfunction!; // prXfunction, which only prEnterFunction and prLeaveFunction change
+  // prTrace, which only the traceon and traceoff builtins change (and a
+  // nested prExecuteProgram, which clears it), so it's re-read after a builtin
   let trace = false;
 
-  // pr_xstatement is only read by PR_EnterFunction, PR_RunError, a builtin
+  // prXstatement is only read by prEnterFunction, prRunError, a builtin
   // and the catch below, so it is stored at those points, not per statement.
   try {
     while (true) {
@@ -375,17 +386,17 @@ export function PR_ExecuteProgram(fnum: number): void {
       const stC = code[o + 3];
 
       if (!--runaway) {
-        vm.pr_xstatement = s;
-        PR_RunError("runaway loop error");
+        vm.prXstatement = s;
+        prRunError("runaway loop error");
       }
 
       xf.profile++;
 
       if (trace) {
-        vm.pr_xstatement = s;
-        // past the end, the default case's PR_RunError reports it
-        if (s < vm.pr_statements.length) {
-          PR_PrintStatement(vm.pr_statements[s]);
+        vm.prXstatement = s;
+        // past the end, the default case's prRunError reports it
+        if (s < vm.prStatements.length) {
+          prPrintStatement(vm.prStatements[s]);
         }
       }
 
@@ -474,9 +485,7 @@ export function PR_ExecuteProgram(fnum: number): void {
             0;
           break;
         case 46: // OP_NOT_S
-          gf[stC] = (gi[stA] === 0 || vm.pr_strings_data[gi[stA]] === 0) ?
-            1 :
-            0;
+          gf[stC] = (gi[stA] === 0 || vm.prStringsData[gi[stA]] === 0) ? 1 : 0;
           break;
         case 48: // OP_NOT_FNC
           gf[stC] = (gi[stA] === 0) ? 1 : 0;
@@ -498,7 +507,7 @@ export function PR_ExecuteProgram(fnum: number): void {
             0;
           break;
         case 12: // OP_EQ_S
-          gf[stC] = PR_strcmp_ofs(gi[stA], gi[stB]) === 0 ? 1 : 0;
+          gf[stC] = prStrcmpOfs(gi[stA], gi[stB]) === 0 ? 1 : 0;
           break;
         case 13: // OP_EQ_E
           gf[stC] = (gi[stA] === gi[stB]) ? 1 : 0;
@@ -519,7 +528,7 @@ export function PR_ExecuteProgram(fnum: number): void {
           break;
         case 17: // OP_NE_S
           // C stores strcmp()'s raw result here, not a boolean
-          gf[stC] = PR_strcmp_ofs(gi[stA], gi[stB]);
+          gf[stC] = prStrcmpOfs(gi[stA], gi[stB]);
           break;
         case 18: // OP_NE_E
           gf[stC] = (gi[stA] !== gi[stB]) ? 1 : 0;
@@ -573,8 +582,8 @@ export function PR_ExecuteProgram(fnum: number): void {
             ed === edicts[0] &&
             sv.state === ss_active
           ) {
-            vm.pr_xstatement = s;
-            PR_RunError("assignment to world entity");
+            vm.prXstatement = s;
+            prRunError("assignment to world entity");
           }
 
           // Encode edict index and field offset into a single int
@@ -630,34 +639,34 @@ export function PR_ExecuteProgram(fnum: number): void {
         case 57: // OP_CALL6
         case 58: // OP_CALL7
         case 59: { // OP_CALL8
-          vm.pr_xstatement = s;
-          vm.pr_argc = code[o] - OP_CALL0;
+          vm.prXstatement = s;
+          vm.prArgc = code[o] - OP_CALL0;
 
           // Not in C, which checks only for 0 and reads past the table:
           // FTEQW's execloop.h also checks the table's end. One unsigned
           // compare for both: 0 and negative numbers wrap past the end.
           const callee = gi[stA];
-          if ((callee - 1) >>> 0 >= pr_numfunctions - 1) {
-            PR_RunError(
+          if ((callee - 1) >>> 0 >= prNumfunctions - 1) {
+            prRunError(
               callee === 0 ? "NULL function" : "bad function number " + callee,
             );
           }
 
-          const newf = pr_functions[callee];
+          const newf = prFunctions[callee];
 
-          if (newf.first_statement < 0) {
+          if (newf.firstStatement < 0) {
             // negative statements are built in functions
-            const i = -newf.first_statement;
-            if (i >= pr_numbuiltins) {
-              PR_RunError("Bad builtin call number");
+            const i = -newf.firstStatement;
+            if (i >= prNumbuiltins) {
+              prRunError("Bad builtin call number");
             }
-            pr_builtins[i]();
-            trace = vm.pr_trace;
+            prBuiltins[i]();
+            trace = vm.prTrace;
             break;
           }
 
-          s = PR_EnterFunction(newf);
-          xf = vm.pr_xfunction!;
+          s = prEnterFunction(newf);
+          xf = vm.prXfunction!;
           break;
         }
 
@@ -667,16 +676,16 @@ export function PR_ExecuteProgram(fnum: number): void {
           gi[OFS_RETURN + 1] = gi[stA + 1];
           gi[OFS_RETURN + 2] = gi[stA + 2];
 
-          s = PR_LeaveFunction();
-          if (vm.pr_depth === exitdepth) {
+          s = prLeaveFunction();
+          if (vm.prDepth === exitdepth) {
             return; // all done
           }
-          xf = vm.pr_xfunction!;
+          xf = vm.prXfunction!;
           break;
 
         case 60: { // OP_STATE
-          const ed = PROG_TO_EDICT(pr_global_struct.self);
-          ed.v.nextthink = pr_global_struct.time + 0.1;
+          const ed = PROG_TO_EDICT(globalStruct.self);
+          ed.v.nextthink = globalStruct.time + 0.1;
           if (gf[stA] !== ed.v.frame) {
             ed.v.frame = gf[stA];
           }
@@ -686,17 +695,17 @@ export function PR_ExecuteProgram(fnum: number): void {
         }
 
         default:
-          vm.pr_xstatement = s;
-          PR_RunError("Bad opcode " + code[o]);
+          vm.prXstatement = s;
+          prRunError("Bad opcode " + code[o]);
       }
     }
   } catch (e) {
-    // the statement that threw is s, whatever pr_xstatement last held
-    vm.pr_xstatement = s;
+    // the statement that threw is s, whatever prXstatement last held
+    vm.prXstatement = s;
     if (e instanceof TypeError) {
-      PR_CheckBadEdict();
+      prCheckBadEdict();
     } else if (e instanceof PR_BadEdictError) {
-      PR_RunError(e.message);
+      prRunError(e.message);
     }
     throw e;
   } finally {
@@ -704,8 +713,8 @@ export function PR_ExecuteProgram(fnum: number): void {
     // that failed on the stack for good, and Ironwail until Host_ClearMemory
     // clears the VM. An exception that isn't a Host_Error, which the browser's
     // frame loop survives (host_guard.ts), would leave the calls there too.
-    vm.pr_depth = exitdepth;
-    vm.localstack_used = exitlocals;
-    vm.pr_xfunction = exitfunction;
+    vm.prDepth = exitdepth;
+    vm.localstackUsed = exitlocals;
+    vm.prXfunction = exitfunction;
   }
 }

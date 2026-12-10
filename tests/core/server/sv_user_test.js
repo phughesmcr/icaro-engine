@@ -6,7 +6,7 @@ import {
   MOVETYPE_NOCLIP,
   MOVETYPE_WALK,
 } from "../../../src/core/server/server.ts";
-import { edict_t } from "../../../src/core/progs/progs.ts";
+import { Edict } from "../../../src/core/progs/progs.ts";
 import {
   sv_maxspeed,
   SV_Physics_Noclip,
@@ -52,7 +52,7 @@ import { host_state, host_timing } from "../../../src/core/host/host_state.ts";
 // paused while the joiner's signon queued up) used to reach SV_AirMove with
 // a null cmd and throw, which stopped the host's frame loop.
 function makeAirbornePlayer() {
-  const ent = new edict_t(1, 106);
+  const ent = new Edict(1, 106);
   ent.v.mins.set([-16, -16, -24]);
   ent.v.maxs.set([16, 16, 32]);
   ent.v.movetype = MOVETYPE_WALK;
@@ -138,7 +138,7 @@ function setupServer() {
 }
 
 function makeNoclipPlayer(origin) {
-  const ent = new edict_t(1, 106);
+  const ent = new Edict(1, 106);
   ent.v.origin.set(origin);
   ent.v.mins.set([-16, -16, -24]);
   ent.v.maxs.set([16, 16, 32]);
@@ -1007,23 +1007,23 @@ Deno.test("a player standing still is sent where it is", async () => {
 
 Deno.test("a move sets button3 to button8 and .movement where the progs has them", async () => {
   const { queue, client, read } = await reader();
-  const edict = client.edict = new edict_t(1, 114);
-  const { pr_extfields } = await import("../../../src/core/progs/pr_edict.ts");
-  const saved = { ...pr_extfields };
+  const edict = client.edict = new Edict(1, 114);
+  const { prExtfields } = await import("../../../src/core/progs/pr_edict.ts");
+  const saved = { ...prExtfields };
   const names = [3, 4, 5, 6, 7, 8].map((n) => "button" + n);
-  names.forEach((name, i) => pr_extfields[name] = 105 + i);
-  pr_extfields.movement = 111;
+  names.forEach((name, i) => prExtfields[name] = 105 + i);
+  prExtfields.movement = 111;
 
   try {
     // button3, button5 and button8, with attack held too
     queue.push(move({ sequence: 1, forwardmove: 200, buttons: 0x95 }));
     assert(read(), "client kept");
     const field = (ofs) => edict._fieldAccessor.getFloat(ofs);
-    const pressed = names.map((name) => field(pr_extfields[name])).join("");
+    const pressed = names.map((name) => field(prExtfields[name])).join("");
     assert(pressed === "101001", "buttons " + pressed);
     assert(edict.v.button0 === 1, "attack");
     assert(field(111) === 200 && field(112) === 0, "movement " + field(111));
   } finally {
-    Object.assign(pr_extfields, saved);
+    Object.assign(prExtfields, saved);
   }
 });

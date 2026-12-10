@@ -20,8 +20,8 @@ import {
 } from "../src/core/host/host.ts";
 import { cvarRegisterVariable } from "../src/core/console/cvar.ts";
 import { memoryInit } from "../src/core/common/zone.ts";
-import { ED_FindFunction, PR_Init } from "../src/core/progs/pr_edict.ts";
-import { PR_ExecuteProgram } from "../src/core/progs/pr_exec.ts";
+import { edFindFunction, prInit } from "../src/core/progs/pr_edict.ts";
+import { prExecuteProgram } from "../src/core/progs/pr_exec.ts";
 import {
   OFS_PARM0,
   OFS_PARM1,
@@ -69,7 +69,7 @@ function initEngine() {
       cbufInit();
       cmdInit();
       Host_InitCommands(quakeGame);
-      PR_Init(quakeGame.progs);
+      prInit(quakeGame.progs);
       Mod_Init();
       R_InitTextures();
       SV_Init();
@@ -94,20 +94,20 @@ function initEngine() {
 
 // Calls a QuakeC function with up to four arguments (edicts or floats)
 function callQC(name, ...args) {
-  const f = ED_FindFunction(name);
+  const f = edFindFunction(name);
   if (f === null) {
     throw new Error("QuakeC function " + name + " not found");
   }
   const parms = [OFS_PARM0, OFS_PARM1, OFS_PARM2, OFS_PARM3];
   for (let i = 0; i < args.length; i++) {
     if (typeof args[i] === "number") {
-      qcvm.pr_globals_float[parms[i]] = args[i];
+      qcvm.prGlobalsFloat[parms[i]] = args[i];
     } else {
-      qcvm.pr_globals_int[parms[i]] = EDICT_TO_PROG(args[i]);
+      qcvm.prGlobalsInt[parms[i]] = EDICT_TO_PROG(args[i]);
     }
   }
 
-  PR_ExecuteProgram(qcvm.pr_functions.indexOf(f));
+  prExecuteProgram(qcvm.prFunctions.indexOf(f));
 }
 
 const fnv = (h, x) => Math.imul(h ^ x, 16777619) >>> 0;
@@ -119,8 +119,8 @@ const timeBits = new Int32Array(timeFloat.buffer);
 function stateHash() {
   timeFloat[0] = sv.time;
   let h = fnv(fnv(0x811c9dc5, timeBits[0]), timeBits[1]);
-  for (let i = 0; i < qcvm.pr_globals_int.length; i++) {
-    h = fnv(h, qcvm.pr_globals_int[i]);
+  for (let i = 0; i < qcvm.prGlobalsInt.length; i++) {
+    h = fnv(h, qcvm.prGlobalsInt[i]);
   }
   const monsters = [];
   for (let e = 0; e < sv.num_edicts; e++) {

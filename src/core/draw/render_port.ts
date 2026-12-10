@@ -70,7 +70,7 @@ export interface RenderFrame {
   readonly visedicts: (Entity | null)[]; // capacity MAX_VISEDICTS
   numvisedicts: number; // get/set accessor over cl_state.cl_numvisedicts
   readonly dlights: readonly DLight[]; // MAX_DLIGHTS
-  readonly lightstyles: readonly LightStyle[]; // MAX_LIGHTSTYLES
+  readonly lightstyles: readonly LightStyle[]; // MAX_CL_LIGHTSTYLES
   readonly fog: RenderFog;
 }
 
@@ -86,7 +86,7 @@ export interface RenderWorld {
 /** Structural view of a local server edict, for r_showbboxes. */
 export interface DebugEdict {
   readonly free: boolean;
-  readonly num_leafs: number;
+  readonly numLeafs: number;
   readonly leafnums: Int32Array;
   readonly v: {
     readonly origin: Float32Array;

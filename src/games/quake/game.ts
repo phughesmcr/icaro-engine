@@ -18,7 +18,7 @@ import {
 } from "../../core/console/cmd.ts";
 import { cmdState } from "../../core/console/cmd_state.ts";
 import { quake_args_state } from "./content.ts";
-import { ED_FindFieldOffset } from "../../core/progs/pr_edict.ts";
+import { edFindFieldOffset } from "../../core/progs/pr_edict.ts";
 import {
   HIT_LASER_CANNON,
   HIT_MJOLNIR,
@@ -136,7 +136,7 @@ function Host_Give_f() {
 
     case "s":
       if (quake_args_state.rogue) {
-        ofs = ED_FindFieldOffset("ammo_shells1");
+        ofs = edFindFieldOffset("ammo_shells1");
         if (ofs >= 0) {
           sv_player._fieldAccessor.setFloat(ofs, v);
         }
@@ -147,7 +147,7 @@ function Host_Give_f() {
 
     case "n":
       if (quake_args_state.rogue) {
-        ofs = ED_FindFieldOffset("ammo_nails1");
+        ofs = edFindFieldOffset("ammo_nails1");
         if (ofs >= 0) {
           sv_player._fieldAccessor.setFloat(ofs, v);
           if (sv_player.v.weapon <= IT_LIGHTNING) {
@@ -162,7 +162,7 @@ function Host_Give_f() {
 
     case "l":
       if (quake_args_state.rogue) {
-        ofs = ED_FindFieldOffset("ammo_lava_nails");
+        ofs = edFindFieldOffset("ammo_lava_nails");
         if (ofs >= 0) {
           sv_player._fieldAccessor.setFloat(ofs, v);
           if (sv_player.v.weapon > IT_LIGHTNING) {
@@ -175,7 +175,7 @@ function Host_Give_f() {
 
     case "r":
       if (quake_args_state.rogue) {
-        ofs = ED_FindFieldOffset("ammo_rockets1");
+        ofs = edFindFieldOffset("ammo_rockets1");
         if (ofs >= 0) {
           sv_player._fieldAccessor.setFloat(ofs, v);
           if (sv_player.v.weapon <= IT_LIGHTNING) {
@@ -190,7 +190,7 @@ function Host_Give_f() {
 
     case "m":
       if (quake_args_state.rogue) {
-        ofs = ED_FindFieldOffset("ammo_multi_rockets");
+        ofs = edFindFieldOffset("ammo_multi_rockets");
         if (ofs >= 0) {
           sv_player._fieldAccessor.setFloat(ofs, v);
           if (sv_player.v.weapon > IT_LIGHTNING) {
@@ -207,7 +207,7 @@ function Host_Give_f() {
 
     case "c":
       if (quake_args_state.rogue) {
-        ofs = ED_FindFieldOffset("ammo_cells1");
+        ofs = edFindFieldOffset("ammo_cells1");
         if (ofs >= 0) {
           sv_player._fieldAccessor.setFloat(ofs, v);
           if (sv_player.v.weapon <= IT_LIGHTNING) {
@@ -222,7 +222,7 @@ function Host_Give_f() {
 
     case "p":
       if (quake_args_state.rogue) {
-        ofs = ED_FindFieldOffset("ammo_plasma");
+        ofs = edFindFieldOffset("ammo_plasma");
         if (ofs >= 0) {
           sv_player._fieldAccessor.setFloat(ofs, v);
           if (sv_player.v.weapon > IT_LIGHTNING) {

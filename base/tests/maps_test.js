@@ -23,8 +23,8 @@ import { campaign, horde, sv_cheats } from "../../src/core/host/host.ts";
 import { cvarRegisterVariable } from "../../src/core/console/cvar.ts";
 import { server_context } from "../../src/core/host/server_context.ts";
 import { memoryInit } from "../../src/core/common/zone.ts";
-import { PR_Init } from "../../src/core/progs/pr_edict.ts";
-import { PR_GetString } from "../../src/core/progs/progs.ts";
+import { prInit } from "../../src/core/progs/pr_edict.ts";
+import { prGetString } from "../../src/core/progs/progs.ts";
 import {
   PR_InitBuiltins,
   PR_InitProgsBuiltins,
@@ -195,7 +195,7 @@ function buildProgs() {
   const CHANGELEVEL = 5;
   const TOUCH = 13;
 
-  // [ first_statement, name, numparms ]; negative is a builtin's number
+  // [ firstStatement, name, numparms ]; negative is a builtin's number
   const functions = [[0, "", 0], [-20, "precache_model", 1], [
     -3,
     "setmodel",
@@ -289,7 +289,7 @@ function buildProgs() {
   }
   for (const [first, name, numparms] of functions) {
     dv.setInt32(o, first, true);
-    dv.setInt32(o + 4, NUM_GLOBALS, true); // parm_start
+    dv.setInt32(o + 4, NUM_GLOBALS, true); // parmStart
     dv.setInt32(o + 8, 0, true); // locals
     dv.setInt32(o + 12, 0, true); // profile
     dv.setInt32(o + 16, str(name), true);
@@ -370,7 +370,7 @@ try {
   svs.maxclients = 1;
   svs.maxclientslimit = 1;
   svs.clients = [new client_t()];
-  PR_Init(stubGame.progs);
+  prInit(stubGame.progs);
   Mod_Init();
   R_InitTextures();
   SV_Init();
@@ -419,14 +419,14 @@ async function spawn(name) {
     console.log = realLog;
   }
   assertEqual(sv.active, true, "could not spawn " + name);
-  qcvm.pr_globals_float[G_TOUCHES] = 0;
+  qcvm.prGlobalsFloat[G_TOUCHES] = 0;
 
   let start = null;
   let trigger = null;
   for (let e = 2; e < sv.num_edicts; e++) {
     const ent = sv.edicts[e];
     if (ent.free === true) continue;
-    const cls = PR_GetString(ent.v.classname);
+    const cls = prGetString(ent.v.classname);
     if (cls === "info_player_start") start = ent;
     else if (cls === "trigger_changelevel") trigger = ent;
     else if (
@@ -746,7 +746,7 @@ Deno.test("base maps: next has no exit to walk into", async () => {
   place(next.player, 192, 192, 25);
   next.player.v.velocity[0] = 320;
   frames(60);
-  assertEqual(qcvm.pr_globals_float[G_TOUCHES], 0, "touches in next");
+  assertEqual(qcvm.prGlobalsFloat[G_TOUCHES], 0, "touches in next");
 });
 
 Deno.test("base maps: the exit brush is a solid box in hulls 0 to 2, grown by the hull", async () => {

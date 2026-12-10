@@ -41,7 +41,7 @@ import {
 import { conSetAgentHook } from "../../../src/core/console/console.ts";
 import { COM_AddVirtualFile } from "../../../src/core/pak/pak.ts";
 import { pr_checkextension } from "../../../src/core/progs/pr_builtins.ts";
-import { cl_qcvm, qcvm, sv_qcvm } from "../../../src/core/progs/progs_state.ts";
+import { clQcvm, qcvm, svQcvm } from "../../../src/core/progs/progs_state.ts";
 import { PROGHEADER_CRC } from "../../../src/core/server/progdefs.ts";
 import { K_F11, K_F12 } from "../../../src/platform/ports/input_port.ts";
 import { key_menu } from "../../../src/core/keys/keys.ts";
@@ -73,7 +73,7 @@ await TD_WithBasePak((pak) => headless_init(contentGame, { pak }));
 await headless_map(GD_BASE_MAPS.hub);
 globalThis.window ??= { devicePixelRatio: 1 };
 
-// builtin numbers the programs use; 999 is PF_Fixme
+// builtin numbers the programs use; 999 is pfFixme
 const BUILTINS = {
   etos: 65,
   break: 6,
@@ -132,7 +132,7 @@ function load(functions) {
     CL_LoadCSProgsFrom((f) => f === "csprogs.dat" ? p.data : null),
     "the program didn't load",
   );
-  return (name) => cl_qcvm.pr_globals_float[p.ofs[name]];
+  return (name) => clQcvm.prGlobalsFloat[p.ofs[name]];
 }
 
 // Runs fn with the client on a remote connection (any socket but loopback).
@@ -219,7 +219,7 @@ Deno.test("csqc: Sbar_Draw is the program's with one, the engine's without", () 
     assertEqual(g("n_hud"), 1, "CSQC_DrawHud runs");
     assertEqual(g("n_scores"), 1, "CSQC_DrawScores runs");
     assertEqual(engineDraws.length, 0, "engine draws");
-    assert(qcvm === sv_qcvm, "the server's VM wasn't restored");
+    assert(qcvm === svQcvm, "the server's VM wasn't restored");
 
     keyState.keyDest = key_menu;
     try {
@@ -231,12 +231,12 @@ Deno.test("csqc: Sbar_Draw is the program's with one, the engine's without", () 
     assertEqual(g("n_scores"), 1, "no CSQC_DrawScores under a menu");
 
     // no call while the server's progs run
-    sv_qcvm.pr_depth = 1;
+    svQcvm.prDepth = 1;
     try {
       assert(CL_CanDrawCSQCHud() === false, "callable inside server QC");
       assert(CL_CanDrawCSQCScores() === false, "callable inside server QC");
     } finally {
-      sv_qcvm.pr_depth = 0;
+      svQcvm.prDepth = 0;
     }
   } finally {
     CL_ShutdownCSProgs();
@@ -310,11 +310,11 @@ Deno.test("csqc: shutdown runs once and unloads", () => {
   assertEqual(g("n_shutdown"), 0, "shutdown early");
   // the program's globals, still readable once the VM lets go of them; the
   // counters have the same offsets in every program
-  const globals = cl_qcvm.pr_globals_float;
+  const globals = clQcvm.prGlobalsFloat;
   const ran = () => globals[program({}).ofs.n_shutdown];
   CL_ShutdownCSProgs();
   assertEqual(ran(), 1, "CSQC_Shutdown ran");
-  assert(cl_qcvm.progs === null && CL_HasCSQCHud() === false, "still loaded");
+  assert(clQcvm.progs === null && CL_HasCSQCHud() === false, "still loaded");
   CL_ShutdownCSProgs(); // safe with none
   assertEqual(ran(), 1, "CSQC_Shutdown ran once");
 });
@@ -332,7 +332,7 @@ Deno.test("csqc: which file loads", () => {
     });
     assertEqual(loaded, CL_HasCSQCHud(), "return value");
     CL_ShutdownCSProgs();
-    assert(cl_qcvm.progs === null, "left loaded");
+    assert(clQcvm.progs === null, "left loaded");
     return `${loaded} ${read.join(" ")}`;
   };
 
@@ -518,7 +518,7 @@ Deno.test("csqc: a client with no renderer, cl_nocsqc or no extensions loads non
   );
   assert(cl_state.cl_renderer === null, "headless has a renderer");
   CL_LoadCSProgs();
-  assert(cl_qcvm.progs === null, "headless loaded a program");
+  assert(clQcvm.progs === null, "headless loaded a program");
 
   cl_state.cl_renderer = {};
   try {
@@ -527,7 +527,7 @@ Deno.test("csqc: a client with no renderer, cl_nocsqc or no extensions loads non
       cvarSet(cvar.name, off);
       try {
         CL_LoadCSProgs();
-        assert(cl_qcvm.progs === null, cvar.name + " didn't block");
+        assert(clQcvm.progs === null, cvar.name + " didn't block");
       } finally {
         cvarSet(cvar.name, was);
       }
@@ -566,7 +566,7 @@ Deno.test("csqc: an autocvar_ function global with a bad value still loads", () 
 for (const where of ["CSQC_Init", "CSQC_DrawHud", "CSQC_Shutdown"]) {
   Deno.test(`csqc: an error in ${where} unloads the program`, async () => {
     await headless_map(GD_BASE_MAPS.hub);
-    assert(cl_qcvm.progs === null, "headless loaded a program at signon");
+    assert(clQcvm.progs === null, "headless loaded a program at signon");
     const functions = {
       CSQC_Init: [["registercommand", "csqctest_error"]],
       CSQC_DrawHud: [],
@@ -588,9 +588,9 @@ for (const where of ["CSQC_Init", "CSQC_DrawHud", "CSQC_Shutdown"]) {
       /Program error/.test(String(thrown)),
       "not a program error: " + thrown,
     );
-    assert(cl_qcvm.progs === null && CL_HasCSQCHud() === false, "loaded");
+    assert(clQcvm.progs === null && CL_HasCSQCHud() === false, "loaded");
     assert(cmdFindCommand("csqctest_error") === null, "command left");
-    assert(qcvm === sv_qcvm && sv_qcvm.pr_depth === 0, "VM state left");
+    assert(qcvm === svQcvm && svQcvm.prDepth === 0, "VM state left");
   });
 }
 
@@ -610,8 +610,8 @@ Deno.test("csqc: a builtin given an edict there is none of is a program error", 
     /Program error/.test(String(thrown)),
     "not a program error: " + thrown,
   );
-  assert(cl_qcvm.progs === null && CL_HasCSQCHud() === false, "loaded");
-  assert(qcvm === sv_qcvm && sv_qcvm.pr_depth === 0, "VM state left");
+  assert(clQcvm.progs === null && CL_HasCSQCHud() === false, "loaded");
+  assert(qcvm === svQcvm && svQcvm.prDepth === 0, "VM state left");
 });
 
 // a TypeError out of the interpreter is no Host_Error: the client stays
@@ -619,7 +619,7 @@ Deno.test("csqc: any other throw unloads too, and the next program runs", async 
   await headless_map(GD_BASE_MAPS.hub);
   load({ CSQC_DrawHud: [["etos", 1]] });
   // the builtin table is shared by every program: put etos back
-  const builtins = cl_qcvm.pr_builtins;
+  const builtins = clQcvm.prBuiltins;
   const etos = builtins[BUILTINS.etos];
   builtins[BUILTINS.etos] = () => {
     throw new TypeError("from a builtin");
@@ -634,12 +634,12 @@ Deno.test("csqc: any other throw unloads too, and the next program runs", async 
     builtins[BUILTINS.etos] = etos;
   }
   assert(thrown instanceof TypeError, "not a TypeError: " + thrown);
-  assert(cl_qcvm.progs === null && CL_HasCSQCHud() === false, "loaded");
-  assert(qcvm === sv_qcvm && sv_qcvm.pr_depth === 0, "VM state left");
+  assert(clQcvm.progs === null && CL_HasCSQCHud() === false, "loaded");
+  assert(qcvm === svQcvm && svQcvm.prDepth === 0, "VM state left");
 
   const g = load({ CSQC_DrawHud: [] });
   try {
-    assertEqual(cl_qcvm.pr_depth, 0, "stack depth kept");
+    assertEqual(clQcvm.prDepth, 0, "stack depth kept");
     CL_DrawCSQCHud(false, false);
     assertEqual(g("n_hud"), 1, "the next program draws");
   } finally {

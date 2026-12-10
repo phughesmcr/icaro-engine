@@ -263,7 +263,7 @@ Deno.test("headless game dirs: the server ran the -game directory's loose progs.
     "id1's pak copy won over the loose progs.dat",
   );
   assert(
-    qcvm.pr_crc ===
+    qcvm.prCrc ===
       crcValue(FIXTURE_PROGS.reduce(crcProcessByte, crcInit())),
     "the server loaded another progs.dat",
   );

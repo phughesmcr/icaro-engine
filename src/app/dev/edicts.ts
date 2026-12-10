@@ -9,14 +9,14 @@
 //
 // All three need this process to run the server (a map loaded). set also
 // passes guard.ts's write check, then writes each value as a map's key would
-// be read (pr_edict.ts ED_ParseEpair, so a backslash in a string is an escape)
+// be read (pr_edict.ts edParseEpair, so a backslash in a string is an escape)
 // and relinks the edict (SV_LinkEdict, without touching triggers). It runs no
 // QuakeC and has none of a builtin's side effects: writing model leaves
 // modelindex alone (setmodel sets both), and a player's view turns only with
-// fixangle set to 1. Field names are the progs' own, without ED_ParseEdict's
+// fixangle set to 1. Field names are the progs' own, without edParseEdict's
 // "angle" and "light" rewrites.
 //
-// get leaves out zero fields and the _x/_y/_z defs, as ED_Write does; naming
+// get leaves out zero fields and the _x/_y/_z defs, as edWrite does; naming
 // fields returns them whatever they hold. The client entity is whatever
 // cl_entities has at that number: current says whether the last server message
 // updated it.
@@ -35,7 +35,7 @@ import {
   type EntityState,
 } from "../../core/common/engine_defs.ts";
 import {
-  type ddef_t,
+  type DDef,
   DEF_SAVEGLOBAL,
   ev_entity,
   ev_field,
@@ -45,12 +45,12 @@ import {
   ev_vector,
 } from "../../core/progs/pr_comp.ts";
 import {
-  ED_FindField,
-  ED_FindFunction,
-  ED_ParseEpair,
+  edFindField,
+  edFindFunction,
+  edParseEpair,
 } from "../../core/progs/pr_edict.ts";
-import { ED_FieldAtOfs } from "../../core/progs/pr_print.ts";
-import { type edict_t, PR_GetString } from "../../core/progs/progs.ts";
+import { edFieldAtOfs } from "../../core/progs/pr_print.ts";
+import { type Edict, prGetString } from "../../core/progs/progs.ts";
 import { qcvm } from "../../core/progs/progs_state.ts";
 import { sv } from "../../core/server/server.ts";
 import { SV_LinkEdict } from "../../core/server/world.ts";
@@ -189,7 +189,7 @@ function Dev_CheckServer(): void {
 }
 
 // Not EDICT_NUM, which grows sv.edicts and ends the server on a bad number
-function Dev_Edict(num: number): edict_t {
+function Dev_Edict(num: number): Edict {
   Dev_CheckServer();
   if (!Number.isInteger(num) || num < 0 || num >= sv.num_edicts) {
     throw new Error(
@@ -200,8 +200,8 @@ function Dev_Edict(num: number): edict_t {
   return sv.edicts![num];
 }
 
-function Dev_Field(name: string): ddef_t {
-  const def = ED_FindField(name);
+function Dev_Field(name: string): DDef {
+  const def = edFindField(name);
   if (def === null) throw new Error("edicts: the progs has no field " + name);
   return def;
 }
@@ -214,7 +214,7 @@ function Dev_Vector(v: ArrayLike<number>): (number | string)[] {
   return [Dev_Number(v[0]), Dev_Number(v[1]), Dev_Number(v[2])];
 }
 
-function Dev_Value(ed: edict_t, def: ddef_t): dev_field_t {
+function Dev_Value(ed: Edict, def: DDef): dev_field_t {
   const a = ed._fieldAccessor;
   const ofs = def.ofs;
   switch (def.type & ~DEF_SAVEGLOBAL) {
@@ -223,24 +223,24 @@ function Dev_Value(ed: edict_t, def: ddef_t): dev_field_t {
     case ev_vector:
       return { type: "vector", value: Dev_Vector(a.getVector(ofs)) };
     case ev_string:
-      return { type: "string", value: PR_GetString(a.getInt32(ofs)) };
+      return { type: "string", value: prGetString(a.getInt32(ofs)) };
     case ev_entity:
       return { type: "entity", value: a.getInt32(ofs) };
     case ev_function: {
       // a number out of range stays a number
       const i = a.getInt32(ofs);
-      const f = qcvm.pr_functions[i];
+      const f = qcvm.prFunctions[i];
       return {
         type: "function",
-        value: f !== undefined ? PR_GetString(f.s_name) : i,
+        value: f !== undefined ? prGetString(f.sName) : i,
       };
     }
     case ev_field: {
       const i = a.getInt32(ofs);
-      const f = ED_FieldAtOfs(i);
+      const f = edFieldAtOfs(i);
       return {
         type: "field",
-        value: f !== null ? PR_GetString(f.s_name) : i,
+        value: f !== null ? prGetString(f.sName) : i,
       };
     }
     default:
@@ -248,8 +248,8 @@ function Dev_Value(ed: edict_t, def: ddef_t): dev_field_t {
   }
 }
 
-/** Whether every slot of the field is zero, as ED_Write tests it */
-function Dev_IsZero(ed: edict_t, def: ddef_t): boolean {
+/** Whether every slot of the field is zero, as edWrite tests it */
+function Dev_IsZero(ed: Edict, def: DDef): boolean {
   const size = (def.type & ~DEF_SAVEGLOBAL) === ev_vector ? 3 : 1;
   for (let j = 0; j < size; j++) {
     if (ed._fieldAccessor.getInt32(def.ofs + j) !== 0) return false;
@@ -257,12 +257,12 @@ function Dev_IsZero(ed: edict_t, def: ddef_t): boolean {
   return true;
 }
 
-/** The fields ED_Write would save */
-function Dev_SetFields(ed: edict_t): Record<string, dev_field_t> {
+/** The fields edWrite would save */
+function Dev_SetFields(ed: Edict): Record<string, dev_field_t> {
   const fields: Record<string, dev_field_t> = {};
-  for (let i = 1; i < qcvm.pr_fielddefs.length; i++) {
-    const def = qcvm.pr_fielddefs[i];
-    const name = PR_GetString(def.s_name);
+  for (let i = 1; i < qcvm.prFielddefs.length; i++) {
+    const def = qcvm.prFielddefs[i];
+    const name = prGetString(def.sName);
     if (name.length >= 2 && name[name.length - 2] === "_") continue;
 
     if (!Dev_IsZero(ed, def)) fields[name] = Dev_Value(ed, def);
@@ -346,7 +346,7 @@ export function get(num: number, names?: string[] | null): dev_edict_t {
     fields,
     server: {
       linked: ed.area.prev !== null && ed.area.prev !== ed.area,
-      num_leafs: ed.num_leafs,
+      num_leafs: ed.numLeafs,
       freetime: ed.freetime,
       alpha: ed.alpha,
       baseline: Dev_State(ed.baseline),
@@ -363,10 +363,10 @@ function Dev_ParseNumber(value: unknown): number | null {
 }
 
 /**
- * value as the text ED_ParseEpair reads, or a throw: it reads a bad number as
+ * value as the text edParseEpair reads, or a throw: it reads a bad number as
  * 0, and a bad entity number ends the server.
  */
-function Dev_Text(def: ddef_t, name: string, value: unknown): string {
+function Dev_Text(def: DDef, name: string, value: unknown): string {
   const wants = (what: string) =>
     new Error(
       "edicts: " + name + " wants " + what + ", not " + JSON.stringify(value),
@@ -405,12 +405,12 @@ function Dev_Text(def: ddef_t, name: string, value: unknown): string {
       }
       return value;
     case ev_function:
-      if (typeof value !== "string" || ED_FindFunction(value) === null) {
+      if (typeof value !== "string" || edFindFunction(value) === null) {
         throw wants("the name of a function in the progs");
       }
       return value;
     case ev_field:
-      if (typeof value !== "string" || ED_FindField(value) === null) {
+      if (typeof value !== "string" || edFindField(value) === null) {
         throw wants("the name of a field in the progs");
       }
       return value;
@@ -420,7 +420,7 @@ function Dev_Text(def: ddef_t, name: string, value: unknown): string {
 }
 
 /** Whether ed's field holds what text (from Dev_Text) would write */
-function Dev_Holds(ed: edict_t, def: ddef_t, text: string): boolean {
+function Dev_Holds(ed: Edict, def: DDef, text: string): boolean {
   const { type, value } = Dev_Value(ed, def);
   switch (type) {
     case "float":
@@ -457,9 +457,9 @@ export function find(query?: dev_query_t | null): dev_found_t {
     null;
 
   // "" with no such field in the progs
-  const stringField = (ed: edict_t, name: string): string => {
-    const d = ED_FindField(name);
-    return d !== null ? PR_GetString(ed._fieldAccessor.getInt32(d.ofs)) : "";
+  const stringField = (ed: Edict, name: string): string => {
+    const d = edFindField(name);
+    return d !== null ? prGetString(ed._fieldAccessor.getInt32(d.ofs)) : "";
   };
 
   const edicts: dev_edict_row_t[] = [];
@@ -513,15 +513,15 @@ export function set(
     throw new Error("edicts: set wants { field: value, ... }");
   }
 
-  const writes: { def: ddef_t; text: string }[] = [];
+  const writes: { def: DDef; text: string }[] = [];
   const names: string[] = [];
   let alpha: number | null = null;
   for (const [name, value] of Object.entries(values)) {
-    // ED_ParseEdict's alpha, for a progs with no .alpha
+    // edParseEdict's alpha, for a progs with no .alpha
     if (name === "alpha") {
       alpha = Dev_ParseNumber(value);
       if (alpha === null) throw new Error("edicts: alpha wants a number");
-      if (ED_FindField(name) === null) continue;
+      if (edFindField(name) === null) continue;
     }
     const def = Dev_Field(name);
     writes.push({ def, text: Dev_Text(def, name, value) });
@@ -530,7 +530,7 @@ export function set(
 
   if (alpha !== null) ed.alpha = ENTALPHA_ENCODE(alpha);
   for (const { def, text } of writes) {
-    ED_ParseEpair(ed._fieldAccessor, def, text);
+    edParseEpair(ed._fieldAccessor, def, text);
   }
   SV_LinkEdict(ed, false);
 

@@ -7,7 +7,7 @@ import { cl, cl_entities } from "../client/client.ts";
 import { game_client_state } from "../game/game_client.ts";
 import { SOLID_BSP, YAW } from "../common/engine_defs.ts";
 import { FL_MONSTER, sv } from "../server/server.ts";
-import { PR_GetString } from "../progs/progs.ts";
+import { prGetString } from "../progs/progs.ts";
 import { SV_HullPointContents } from "../server/world.ts";
 import {
   CONTENTS_LAVA,
@@ -338,7 +338,7 @@ export function Agent_MapFill(size: number, truth: boolean): number {
     for (let e = 1; e < sv.num_edicts; e++) {
       const ed = Agent_Edict(e);
       if (ed === null) continue;
-      const kind = TRIGGER_KINDS[PR_GetString(ed.v.classname)];
+      const kind = TRIGGER_KINDS[prGetString(ed.v.classname)];
       if (kind === undefined) continue;
       Agent_MapBox(n, ed.v.absmin, ed.v.absmax, Agent_MapGlyph(kind), false);
     }
