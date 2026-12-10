@@ -5,8 +5,9 @@ approved by the maintainer on 2026-12-10, with option (a) for single-player
 timing and a host client that lerps without prediction (see Timing). Built:
 the seams (**Done (#799)**), the port driver (**Done (#800)**), the engine
 hooks the Worker needs (**Done (#825)**) and single player in the Worker, off
-by default (**Done (#883)**), and the seams rooms need (PR 4a); rooms in the
-Worker are not. Option B of
+by default (**Done (#883)**), the seams rooms need (**Done (#891)**) and
+rooms in the Worker (**Done (#PR4B)**); only the default (PR 5) is left.
+Option B of
 `browser-hosted-rooms.md` ("Where the host's server runs"), for single player
 as well as rooms.
 
@@ -62,9 +63,8 @@ browser) falls back to it (`ready` within 10 s, or the page runs the server
 itself). One flag, read once at start: the cvar `host_serverworker`
 (archived, default 0 until PR 5; it takes effect from the next page load),
 and the allowlisted URL parameter `?serverworker=0|1`, which overrides it for
-the load and survives a `game` switch. `?agent=` and `-listen` (`?listen=`)
-keep the server on the page, saying so on the console; so does the desktop
-app for now. `headless_init`'s `server_worker` option starts the same Worker
+the load and survives a `game` switch. `?agent=` keeps the server on the
+page, saying so on the console; so does the desktop app for now. `headless_init`'s `server_worker` option starts the same Worker
 from Deno, for `tests/app/server_worker_test.js`.
 
 A Worker that stops after it started (an uncaught error) prints that the
@@ -121,8 +121,10 @@ one bundle.
 
 - **Commands** typed on the page run there and forward what is the
   server's: `changelevel`, `restart`, `save`, `edicts`/`edict`/`edictcount`/
-  `profile` (printed by the Worker) and `maxplayers` (refused above 1 until
-  PR 4). `map` and `load` read their arguments on the page and post a
+  `profile` (printed by the Worker) and `maxplayers`. `listen` runs on the
+  page, whose WebRTC driver answers a room's joiners, and is forwarded;
+  `maxplayers` sets the page's `listen` by C's rule too, since the page's
+  own `MaxPlayers_f` doesn't run. `map` and `load` read their arguments on the page and post a
   `spawn`; the page connects to `local` once `spawned` says the map started,
   and drops a `status` or `spawned` for an older request.
 - **Server state the client reads** goes through `localServer()`
@@ -260,12 +262,21 @@ Demos, `timedemo` and demo recording are client-side and don't change.
 
 **Rooms** (`maxplayers` above 1) run on the Worker's own clock at the rate
 they tick at now (`host_netinterval`, 72 Hz by default), with the dedicated
-room's fixed-tick clock (`Room_TicksDue`, in `src/core/host/room_clock.ts` so both use it), so a hidden or stalled host tab no longer
-stops the room; `host_hidden.ts` then only keeps the host's own client and the
-WebRTC signalling alive, and its Worker tick and stall detection go. The host's
-own client lerps as a joiner does (its server no longer runs on its frames),
-without prediction: its round trip is a `postMessage`. Phones still freeze a
-hidden tab, Worker and all.
+room's fixed-tick clock (`Room_TicksDue`, in `src/core/host/room_clock.ts` so
+both use it; else `ROOM_TICK_DEFAULT` when `host_maxfps` turns the interval
+off), so a hidden or stalled host tab no longer stops the room. The Worker
+starts the clock when a frame leaves `maxplayers` above 1 and stops it when
+one leaves it at 1; meanwhile the page's `tick`s run no server frame. The
+host's own client lerps as a listen host with `host_netinterval` does,
+without prediction: its round trip is a `postMessage`.
+
+`host_hidden.ts` keeps its ticker while a room is hosted: it now runs only
+the page's frames, which the host's own client still needs, since a reliable
+message over the MessagePort waits until the client has read the last one
+and a client that never reads would overflow its server-side buffer. Its
+warning says only a locked phone stops the room, and its notices to the
+joiners are sent by the Worker (`tell`). Phones still freeze a hidden tab,
+Worker and all.
 
 ## WebRTC joiners (`-listen`, "Host on this browser")
 
@@ -286,7 +297,16 @@ connections stay on the page (`net_rtclobby.ts`, `net_webrtc.ts`). Two steps:
    delay it. The Worker's sends are copied into transferred buffers that the
    page returns with the channel's `bufferedAmount` (an ack), so a proxy's
    `bufferedAmount` is the page's last word plus what is on its way, and
-   `bufferedamountlow` reports a drain.
+   `bufferedamountlow` reports a drain. The relay's messages share the
+   server Worker's port (`rtc`), in order with the game's.
+   The Worker registers the driver with no lobby; the page registers the
+   room. The room ends on the page (`RTCLobby_ServerShutdown`) when the
+   page's `Host_ShutdownServer` asks the Worker to stop, when the Worker's
+   status says its server stopped by itself, and when the Worker fails; a
+   failed Worker's joiners are closed on the page. A host tab that goes away
+   (`Host_PageHide`) asks the Worker to end the game, but its
+   `svc_disconnect` would have to come back through the page, which doesn't
+   wait: joiners see their connection close instead.
 2. **Transfer** (where the browser allows it): the joiner's two data channels
    are transferred to the Worker (Chromium 130+, Firefox 144+; measured in
    Chromium 156 by the spike), so packets skip the page. A `DataCloneError`
@@ -331,9 +351,10 @@ connections stay on the page (`net_rtclobby.ts`, `net_webrtc.ts`). Two steps:
      `src/core/host/room_clock.ts`, `net_webrtc.ts`'s `RTCChannelLike`,
      `RTC_SetHostRelay` and `RTC_AdoptPeer`, and `net_rtcrelay.ts`, with
      Deno tests over a `MessageChannel`. Not wired in.
-   - **4b**: the Worker's own room clock, the relay wired through the
-     server Worker's port, `-listen` and `maxplayers` lifted, the room's
-     teardown on the page, `host_hidden.ts` slimmed; a two-browser check.
+   - **4b** (**Done (#PR4B)**): the Worker's own room clock, the relay
+     wired through the server Worker's port, `-listen` and `maxplayers`
+     lifted, the room's teardown on the page, `host_hidden.ts`'s notices
+     and warning; a two-tab check.
 5. **Default on**: `host_serverworker 1`, docs (this file's status,
    `browser-hosted-rooms.md`, `architecture-plan.md`).
 6. **Later**: transferred data channels.
