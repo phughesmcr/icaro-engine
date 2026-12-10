@@ -1,4 +1,4 @@
-// Origin: WinQuake/server.h; QW/server/server.h; Ironwail Quake/server.h
+// Origin: WinQuake/server.h; QW/server/server.h; Ironwail Quake/server.h; Quakespasm-Spiked Quake/server.h
 // server structures and constants
 
 import {
