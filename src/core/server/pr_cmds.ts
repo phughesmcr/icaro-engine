@@ -118,6 +118,14 @@ import {
 import { Cbuf_AddText } from "../console/cmd.ts";
 import { SV_ExecuteUserCommand } from "./sv_user.ts";
 import {
+  PF_getsurfaceclippedpoint,
+  PF_getsurfacenearpoint,
+  PF_getsurfacenormal,
+  PF_getsurfacenumpoints,
+  PF_getsurfacepoint,
+  PF_getsurfacetexture,
+} from "./pr_surfaces.ts";
+import {
   PF_fclose,
   PF_fgets,
   PF_fopen,
@@ -1927,6 +1935,12 @@ export const pr_extbuiltins: pr_extbuiltin_t[] = [
   ["registercommand", PF_Fixme, 352, null],
   ["vectorvectors", PF_vectorvectors, 432, "DP_QC_VECTORVECTORS"], // void(vector dir)
   ["setcolors", PF_setcolors, 401, null], // void(entity e, float colors)
+  ["getsurfacenumpoints", PF_getsurfacenumpoints, 434, null], // float(entity e, float s)
+  ["getsurfacepoint", PF_getsurfacepoint, 435, null], // vector(entity e, float s, float n)
+  ["getsurfacenormal", PF_getsurfacenormal, 436, null], // vector(entity e, float s)
+  ["getsurfacetexture", PF_getsurfacetexture, 437, null], // string(entity e, float s)
+  ["getsurfacenearpoint", PF_getsurfacenearpoint, 438, null], // float(entity e, vector p)
+  ["getsurfaceclippedpoint", PF_getsurfaceclippedpoint, 439, null], // vector(entity e, float s, vector p)
   ["clientcommand", PF_clientcommand, 440, "KRIMZON_SV_PARSECLIENTCOMMAND"], // void(entity e, string s)
   ["tokenize", PF_Tokenize, 441, "KRIMZON_SV_PARSECLIENTCOMMAND"], // float(string s)
   ["argv", PF_ArgV, 442, "KRIMZON_SV_PARSECLIENTCOMMAND"], // string(float n)
