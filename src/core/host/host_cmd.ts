@@ -123,12 +123,11 @@ import {
 } from "./client_host.ts";
 import { key_game, keyModalActive } from "../keys/keys.ts";
 import { MAXCMDLINE } from "../keys/key_tables.ts";
-import { hostname } from "../net/net_main.ts";
+import { hostname, NET_IsLocalServerSocket } from "../net/net_main.ts";
 import { NET_DiagChoke, NET_DiagLoss } from "../net/net_diag.ts";
 import { SV_LinkEdict } from "../server/world.ts";
 import { SV_BroadcastPrintf, SV_ClientPrintf } from "../server/sv_send.ts";
 import { server_context } from "./server_context.ts";
-import { Loop_IsServerSocket } from "../net/net_loop.ts";
 import {
   COM_BaseIsOwnData,
   COM_EnsureFile,
@@ -234,7 +233,7 @@ export const sv_autoload = new cvar_t("sv_autoload", "2", true);
  */
 export function Host_ClientIsGuest(client: client_t): boolean {
   return client.privileged === false &&
-    Loop_IsServerSocket(client.netconnection) === false;
+    NET_IsLocalServerSocket(client.netconnection) === false;
 }
 
 /**
