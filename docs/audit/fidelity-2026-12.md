@@ -362,7 +362,7 @@ regressions.
   record mid-game, so `src/` is alone.
 - **Size:** M. **Confidence:** read.
 
-### V5. The save and load menus have 12 slots, not 20
+### V5. The save and load menus have 12 slots, not 20 **Fixed (#819)**
 
 - **Where:** Client (menu). `src/games/shared/menu/menu_save.ts`
   `MAX_SAVEGAMES`. Reference: `QuakeSpasm Quake/menu.c` and Ironwail

@@ -1935,7 +1935,7 @@ function Host_WriteSave(name: string): boolean {
 // Web-only deviation (mobile roadmap Tier 2 item 14, rules in autosave.ts): iOS
 // discards background tabs, so in_web.ts calls this when the page is hidden
 // (visibilitychange, pagehide). A local single-player game in progress is saved
-// into the reserved slot "autosave", which the s0-s11 menu slots never touch.
+// into the reserved slot "autosave", which the s0-s19 menu slots never touch.
 // It uses the refusals of Host_Savegame_f but prints nothing, and it is
 // synchronous (localStorage), so it finishes inside the event. Returns true if
 // a save was written.
