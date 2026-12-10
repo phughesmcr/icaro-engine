@@ -314,6 +314,16 @@ export const gl_reporttjunctions: CvarDesc = {
   value: 0,
 };
 /**
+ * Light entities from the map's BSPX light grid, when it has one.
+ * @see Quakespasm-Spiked Quake/gl_model.c mod_lightgrid
+ */
+export const mod_lightgrid: CvarDesc = {
+  name: "mod_lightgrid",
+  string: "1",
+  value: 1,
+};
+
+/**
  * 0 (the default, as in QuakeSpasm; Ironwail has no such cvar) adds dynamic
  * lights to the lightmaps. 1 draws GLQuake's additive coronas instead
  * (gl_rlight.ts R_RenderDlights) and leaves the world unlit, as GLQuake, whose

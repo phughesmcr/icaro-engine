@@ -70,9 +70,9 @@ export type BspxDiagCallback = (fmt: string, ...args: unknown[]) => void;
 // do not read it; this follows Quakespasm-Spiked, the community fallback
 // (AGENTS.md). Compilers such as ericw-tools append "BSPX", a lump count and
 // { char name[24], int fileofs, int filelen } entries after the last standard
-// lump. LIGHTING_E5BGR9 and RGBLIGHTING (Mod_LoadLighting) and the lightmap
-// scale lumps (bsp_lightscale.ts) are used; every other lump (LIGHTINGDIR,
-// BRUSHLIST, LIGHTGRID_OCTREE, ...) is ignored.
+// lump. LIGHTING_E5BGR9 and RGBLIGHTING (Mod_LoadLighting), LIGHTGRID_OCTREE
+// (bsp_lightgrid.ts) and the lightmap scale lumps (bsp_lightscale.ts) are
+// used; every other lump (LIGHTINGDIR, BRUSHLIST, ...) is ignored.
 const SIZEOF_BSPX_LUMP = 32;
 
 /**

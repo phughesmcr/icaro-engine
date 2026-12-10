@@ -67,7 +67,11 @@ import {
   type BspLoadContext,
   type lump_t,
 } from "./bsp_bspx.ts";
-import { loadExternalTexture, loadLightingData } from "./bsp_external.ts";
+import {
+  loadExternalTexture,
+  loadLightGrid,
+  loadLightingData,
+} from "./bsp_external.ts";
 import { validateLumpBounds } from "./bsp_tree.ts";
 
 // On-disk structure sizes (must match the BSP file layout)
@@ -351,6 +355,7 @@ export function loadTextures(ctx: BspLoadContext, lump: lump_t): void {
 export function loadLighting(ctx: BspLoadContext, lump: lump_t): void {
   validateLumpBounds(ctx.bytes, lump, "MOD_LoadBmodel", ctx.mod.name);
   loadLightingData(ctx, lump.fileofs, lump.filelen);
+  loadLightGrid(ctx);
 }
 
 /** Decodes `LUMP_VERTEXES` into slab-packed `mvertex_t` entries (`Mod_LoadVertexes`). */

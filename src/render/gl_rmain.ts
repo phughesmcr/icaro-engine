@@ -1012,10 +1012,11 @@ export function R_VrectToViewport(
 export function R_AliasLightPoint(e: entity_t): number {
   // r_world is not null: R_SetupAliasLighting checks it before calling this
   const cl = r_bound.r_world!;
-  const light = R_LightPoint(e.origin, cl);
+  const shadow = r_shadows.value !== 0;
+  const light = R_LightPoint(e.origin, cl, 0, shadow);
   if (light !== 0) return light;
   // model is not null: only entities with a model are drawn
-  return R_LightPoint(e.origin, cl, e.model!.maxs[2] * 0.5);
+  return R_LightPoint(e.origin, cl, e.model!.maxs[2] * 0.5, shadow);
 }
 
 // QuakeSpasm r_alias.c lightcolor ("replaces float shadelight for lit

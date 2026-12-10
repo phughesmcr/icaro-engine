@@ -1,20 +1,31 @@
 // Origin: Quakespasm-Spiked Quake/r_part_fte.c
 /**
- * Scripted particles: FTE's `r_part` types, loaded from the configs named by
- * `r_particledesc`, and the DarkPlaces rain and snow that spawn them. No
- * renderer code: the renderer draws the pool (render/r_part_script.ts).
+ * Scripted particles: FTE's `r_part` types and DarkPlaces's effectinfo ones,
+ * loaded from the configs named by `r_particledesc`, and the DarkPlaces rain
+ * and snow that spawn them. No renderer code: the renderer draws the pool
+ * (render/r_part_script.ts).
  *
  * A part of QSS's r_part_fte.c: the keys that falling and splashing particles
- * use. Not ported: effectinfo.txt, trails, beams, decals, ramps, sounds,
- * lights, emitters (rain from sky surfaces among them) and clipping against
- * entities. Unknown keys are ignored.
+ * use. Not ported: trails, beams, clipped decals, ramps, sounds, emitters
+ * (rain from sky surfaces among them), `+name` chains in `r_part` configs and
+ * clipping against entities. Unknown keys are ignored.
  */
 
-import { COM_EnsureFile, COM_LoadFileAsString } from "../pak/pak.ts";
+import {
+  COM_EnsureFile,
+  COM_FileExists,
+  COM_LoadFileAsString,
+} from "../pak/pak.ts";
 import { COM_Parse } from "../common/common.ts";
 import { createParseState } from "../common/parse_state.ts";
 import { Con_DPrintf } from "../common/con_print.ts";
 import { cvar_t } from "../console/cvar.ts";
+import { ParticleType } from "./part_type.ts";
+import {
+  PScript_ImportEffectInfo,
+  PScript_ParseParticleFont,
+} from "./part_effectinfo.ts";
+import { CL_AllocDlight } from "./cl_main.ts";
 import { d_8to24table } from "../../platform/vid_state.ts";
 import { Mod_PointInLeaf } from "../model/model.ts";
 import type { model_t } from "../model/mod_types.ts";
@@ -31,62 +42,11 @@ export const r_particledesc = new cvar_t("r_particledesc", "classic");
 /** Live scripted particles at most (their own pool, apart from id's) */
 export const MAX_SCRIPT_PARTICLES = 8192;
 
-/**
- * One `r_part` block.
- * @see Quakespasm-Spiked Quake/r_part_fte.c part_type_t
- */
-export class ParticleType {
-  /** "texturedspark" draws a streak along the velocity; else a billboard */
-  spark = false;
-  readonly rgb = new Float32Array([0, 0, 0]);
-  alpha = 1;
-  alphaChange = 1;
-  alphaDelta = false;
-  colorIndex = -1;
-  colorRand = 0;
-  scale = 0;
-  scaleRand = 0;
-  scaleFactor = 0;
-  stretch = 0.05;
-  minStretch = 0;
-  die = 0;
-  randDie = 0;
-  count = 0;
-  countRand = 0;
-  countExtra = 0;
-  velAdd = 0;
-  randomVelAdd = 0;
-  orgAdd = 0;
-  randomOrgAdd = 0;
-  /** 0 box, 1 circle, 2 ball */
-  spawnMode = 0;
-  spawnVel = 0;
-  spawnVelVert = 0;
-  areaSpread = 0;
-  areaSpreadVert = 0;
-  readonly orgBias = new Float32Array(3);
-  readonly velBias = new Float32Array(3);
-  readonly orgWRand = new Float32Array(3);
-  readonly velWRand = new Float32Array(3);
-  readonly friction = new Float32Array(3);
-  gravity = 0;
-  flurry = 0;
-  clipBounce = 0.8;
-  clipCount = 1;
-  /** the type this one turns into where it hits the world, or itself */
-  clipType: string | null = null;
-  notUnderwater = false;
-
-  /** "config.name", the key it is stored and referred to by */
-  readonly key: string;
-
-  constructor(readonly config: string, readonly name: string) {
-    this.key = config + "." + name;
-  }
-}
-
 /** Loaded types by "config.name" in lower case, in load order */
 const types = new Map<string, ParticleType>();
+
+/** What each name without a config resolved to, looked up once */
+const named = new Map<string, ParticleType | null>();
 
 /** The weather type for each effect and colour, looked up once */
 const weatherTypes = new Map<
@@ -107,10 +67,23 @@ function typeKey(config: string, name: string): string {
 export function PScript_FindParticleType(name: string): ParticleType | null {
   const n = name.toLowerCase();
   if (n.includes(".")) return types.get(n) ?? null;
-  for (const t of types.values()) {
-    if (t.name === n) return t;
+  let found = named.get(n);
+  if (found === undefined) {
+    found = null;
+    for (const t of types.values()) {
+      if (t.name === n) {
+        found = t;
+        break;
+      }
+    }
+    named.set(n, found);
   }
-  return null;
+  return found;
+}
+
+function forgetLookups(): void {
+  named.clear();
+  weatherTypes.clear();
 }
 
 function setVec3(out: Float32Array, args: string[]): void {
@@ -302,12 +275,12 @@ export function PScript_ParseParticleEffectFile(
     } else if (depth === 1 && type !== null) {
       parseKey(type, first.toLowerCase(), tokens.slice(1));
     } else if (depth === 0) {
-      const named = first === "r_part" && tokens.length === 2 &&
+      const block = first === "r_part" && tokens.length === 2 &&
         !tokens[1].startsWith("+");
-      pending = named ? tokens[1] : null;
+      pending = block ? tokens[1] : null;
     }
   }
-  weatherTypes.clear();
+  forgetLookups();
 }
 
 /** What the types were loaded for: r_particledesc's value and the map */
@@ -315,6 +288,30 @@ let loadedDesc: string | null = null;
 let loadedWorld: model_t | null = null;
 let loadGeneration = 0;
 
+/**
+ * A game file's text, fetched if need be, or null. Only what the search path
+ * knows of is asked for, as with Image_FindExternal: most maps have no
+ * `map_<name>.cfg`, and QSS's looking for one would be a failed request.
+ */
+async function readFile(path: string): Promise<string | null> {
+  if (COM_FileExists(path) < 0) return null;
+  return await COM_EnsureFile(path) ? COM_LoadFileAsString(path) : null;
+}
+
+/** The types of an effectinfo file, with the pictures of its atlas */
+export function PScript_AddEffectInfo(
+  config: string,
+  text: string,
+  fontText: string | null,
+): void {
+  const font = PScript_ParseParticleFont(fontText);
+  for (const t of PScript_ImportEffectInfo(config, text, font)) {
+    types.set(t.key, t);
+  }
+  forgetLookups();
+}
+
+/** @see Quakespasm-Spiked Quake/r_part_fte.c P_LoadParticleSet */
 async function loadConfigs(
   names: string[],
   generation: number,
@@ -322,14 +319,16 @@ async function loadConfigs(
   for (const name of names) {
     // "classic" is id's particles, which r_part.ts draws
     if (name === "classic" || /\.\.|:|\\|^\//.test(name)) continue;
-    for (const path of [`particles/${name}.cfg`, `${name}.cfg`]) {
-      const found = await COM_EnsureFile(path);
+    let text = await readFile(`particles/${name}.cfg`) ??
+      await readFile(`${name}.cfg`);
+    if (generation !== loadGeneration) return;
+    if (text !== null) {
+      PScript_ParseParticleEffectFile(name, text);
+    } else if (name === "effectinfo" || name.startsWith("effectinfo_")) {
+      text = await readFile(`${name}.txt`);
+      const font = await readFile("particles/particlefont.txt");
       if (generation !== loadGeneration) return;
-      const text = found ? COM_LoadFileAsString(path) : null;
-      if (text !== null) {
-        PScript_ParseParticleEffectFile(name, text);
-        break;
-      }
+      if (text !== null) PScript_AddEffectInfo(name, text, font);
     }
   }
 }
@@ -339,7 +338,7 @@ async function loadConfigs(
  * either. The files may arrive later (loose files are fetched on demand).
  * @see Quakespasm-Spiked Quake/r_part_fte.c R_ParticleDesc_Callback
  */
-function ensureConfigs(world: model_t | null): void {
+export function PScript_EnsureConfigs(world: model_t | null): void {
   const desc = r_particledesc.string;
   if (desc === loadedDesc && world === loadedWorld) return;
   PScript_ClearParticles();
@@ -355,6 +354,11 @@ function ensureConfigs(world: model_t | null): void {
   );
 }
 
+/** Changes whenever the types are dropped, so what they use can be reloaded */
+export function PScript_Generation(): number {
+  return loadGeneration;
+}
+
 /** The live particles, indices 0 to count-1; the renderer reads them */
 export const particles = {
   count: 0,
@@ -367,6 +371,10 @@ export const particles = {
   scale: new Float32Array(MAX_SCRIPT_PARTICLES),
   die: new Float64Array(MAX_SCRIPT_PARTICLES),
   angle: new Float32Array(MAX_SCRIPT_PARTICLES),
+  /** radians a second */
+  spin: new Float32Array(MAX_SCRIPT_PARTICLES),
+  /** how far along s the particle's own picture is */
+  tex: new Float32Array(MAX_SCRIPT_PARTICLES),
   type: new Array<ParticleType | null>(MAX_SCRIPT_PARTICLES).fill(null),
 };
 
@@ -375,7 +383,7 @@ export function PScript_ClearParticles(): void {
   particles.count = 0;
   particles.type.fill(null);
   types.clear();
-  weatherTypes.clear();
+  forgetLookups();
   loadedDesc = null;
   loadedWorld = null;
   loadGeneration++;
@@ -385,13 +393,53 @@ const crandom = () => Math.random() * 2 - 1;
 
 const _dir = new Float32Array(3);
 
+function inFluid(world: model_t, point: Float32Array): boolean {
+  const contents = Mod_PointInLeaf(point, world).contents;
+  return contents === CONTENTS_WATER || contents === CONTENTS_SLIME ||
+    contents === CONTENTS_LAVA;
+}
+
 /**
- * Spawns `count` times the type's own count at `org`, moving along `dir`.
+ * Spawns the type and the rest of its chain at `org`, each `count` times its
+ * own count, moving along `dir`. `palette` colours them all, unless -1.
  * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_RunParticleEffectState
  */
 function runEffect(
   org: Float32Array,
-  dir: Float32Array,
+  dir: Float32Array | null,
+  count: number,
+  type: ParticleType,
+  palette: number,
+  time: number,
+): void {
+  for (let t: ParticleType | null = type; t !== null; t = t.next) {
+    const world = loadedWorld;
+    if (world !== null && (t.underwaterOnly || t.notUnderwater)) {
+      const wet = inFluid(world, org);
+      if (wet ? t.notUnderwater : t.underwaterOnly) continue;
+    }
+    if (t.lightRadius > 0) spawnLight(org, t, time);
+    if (!t.invisible) {
+      spawn(org, dir, count, t, palette < 0 ? t.colorIndex : palette, time);
+    }
+  }
+}
+
+/** @see Quakespasm-Spiked Quake/r_part_fte.c PScript_EffectSpawned */
+function spawnLight(org: Float32Array, t: ParticleType, time: number): void {
+  const light = CL_AllocDlight(0);
+  light.origin.set(org);
+  light.radius = t.lightRadius;
+  light.minlight = 0;
+  light.die = time + t.lightTime;
+  light.decay = t.lightDecay;
+  light.color.set(t.lightColor);
+}
+
+/** One type's particles */
+function spawn(
+  org: Float32Array,
+  dir: Float32Array | null,
   count: number,
   t: ParticleType,
   colorIndex: number,
@@ -399,11 +447,13 @@ function runEffect(
 ): void {
   const pcount = t.countExtra +
     count * (t.count + t.countRand * Math.random());
-  const dirLength = Math.hypot(dir[0], dir[1], dir[2]);
+  const dirLength = dir === null ? 0 : Math.hypot(dir[0], dir[1], dir[2]);
+  // veladd goes by dir's length; without a dir it is taken as it is
+  const velScale = dir === null ? 1 : dirLength;
 
   // axis 2 is dir, or straight down without one
   let ax = 0, ay = 0, az = -1;
-  if (dirLength > 0) {
+  if (dir !== null && dirLength > 0) {
     ax = dir[0] / dirLength;
     ay = dir[1] / dirLength;
     az = dir[2] / dirLength;
@@ -451,7 +501,7 @@ function runEffect(
     }
     const orgAdd = t.orgAdd + Math.random() * t.randomOrgAdd +
       sz * t.areaSpreadVert;
-    const velAdd = (t.velAdd + Math.random() * t.randomVelAdd) * dirLength;
+    const velAdd = (t.velAdd + Math.random() * t.randomVelAdd) * velScale;
     const x = sx * t.areaSpread, y = sy * t.areaSpread;
     const vx = sx * t.spawnVel, vy = sy * t.spawnVel;
     const vz = velAdd + sz * t.spawnVelVert;
@@ -483,11 +533,16 @@ function runEffect(
     const age = t.randDie * Math.random();
     p.die[n] = time + t.die - age;
     p.scale[n] = t.scale + t.scaleRand * Math.random();
-    p.angle[n] = Math.random() * 2 * Math.PI;
+    p.angle[n] = t.spinStart + t.spinStartRand * Math.random();
+    p.spin[n] = t.spin + t.spinRand * Math.random();
+    p.tex[n] = t.texCount === 1 ?
+      0 :
+      t.texStride * Math.floor(Math.random() * t.texCount);
     p.type[n] = t;
 
     const c = n * 4;
-    p.rgba[c + 3] = t.die !== 0 ? t.alpha + age * t.alphaChange : t.alpha;
+    p.rgba[c + 3] = (t.die !== 0 ? t.alpha + age * t.alphaChange : t.alpha) +
+      t.alphaRand * Math.random();
     if (colorIndex >= 0) {
       const rand = t.colorRand > 0 ?
         Math.floor(Math.random() * t.colorRand) :
@@ -500,14 +555,35 @@ function runEffect(
       p.rgba[c + 1] = ((rgb >>> 8) & 255) / 255;
       p.rgba[c + 2] = ((rgb >>> 16) & 255) / 255;
     } else {
-      p.rgba[c] = t.rgb[0];
-      p.rgba[c + 1] = t.rgb[1];
-      p.rgba[c + 2] = t.rgb[2];
+      const shade = Math.random();
+      p.rgba[c] = t.rgb[0] + shade * t.rgbRand[0];
+      p.rgba[c + 1] = t.rgb[1] + shade * t.rgbRand[1];
+      p.rgba[c + 2] = t.rgb[2] + shade * t.rgbRand[2];
     }
   }
 }
 
 const _org = new Float32Array(3);
+
+/**
+ * Spawns the loaded effect of this name, if there is one; else the caller
+ * draws id's. `dir` null stands still.
+ * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_RunParticleEffectTypeString
+ */
+export function PScript_RunEffect(
+  world: model_t | null,
+  name: string,
+  org: Float32Array,
+  dir: Float32Array | null,
+  count: number,
+  time: number,
+): boolean {
+  PScript_EnsureConfigs(world);
+  const t = PScript_FindParticleType(name);
+  if (t === null) return false;
+  runEffect(org, dir, count, t, -1, time);
+  return true;
+}
 
 /** `palette`: the type is not this colour's own, so the caller's colours it */
 function findWeatherType(
@@ -542,11 +618,11 @@ export function PScript_RunParticleWeather(
   effect: "rain" | "snow",
   time: number,
 ): void {
-  ensureConfigs(world);
+  PScript_EnsureConfigs(world);
   const found = findWeatherType(effect, colour);
   const t = found.type;
   if (t === null) return;
-  const colorIndex = found.palette ? colour : t.colorIndex;
+  const palette = found.palette ? colour : -1;
 
   // QSS calls the effect once per particle: count * type.count of them
   const calls = count * t.count;
@@ -556,7 +632,7 @@ export function PScript_RunParticleWeather(
     for (let j = 0; j < 3; j++) {
       _org[j] = mins[j] + Math.random() * (maxs[j] - mins[j]);
     }
-    runEffect(_org, _dir, 1 / t.count, t, colorIndex, time);
+    runEffect(_org, _dir, 1 / t.count, t, palette, time);
   }
 }
 
@@ -574,6 +650,8 @@ function remove(n: number): void {
     p.scale[n] = p.scale[last];
     p.die[n] = p.die[last];
     p.angle[n] = p.angle[last];
+    p.spin[n] = p.spin[last];
+    p.tex[n] = p.tex[last];
     p.type[n] = p.type[last];
   }
   p.type[last] = null;
@@ -587,9 +665,7 @@ let flurryTime = 0;
 
 function underwater(world: model_t, o: number): boolean {
   for (let j = 0; j < 3; j++) _start[j] = particles.org[o + j];
-  const contents = Mod_PointInLeaf(_start, world).contents;
-  return contents === CONTENTS_WATER || contents === CONTENTS_SLIME ||
-    contents === CONTENTS_LAVA;
+  return inFluid(world, _start);
 }
 
 /**
@@ -631,9 +707,12 @@ export function PScript_UpdateParticles(
       p.vel[o + 1] += crandom() * t.flurry;
     }
     p.rgba[n * 4 + 3] += t.alphaChange * frametime;
+    p.scale[n] += t.scaleDelta * frametime;
+    p.angle[n] += p.spin[n] * frametime;
 
     if (world === null) continue;
-    if (t.notUnderwater && underwater(world, o)) {
+    // effectinfo's is only checked at the spawn, as QSS checks it
+    if (t.notUnderwater && !t.atlas && underwater(world, o)) {
       remove(n);
       continue;
     }
@@ -683,7 +762,7 @@ export function PScript_UpdateParticles(
           _dir,
           t.clipCount / splash.count,
           splash,
-          splash.colorIndex,
+          -1,
           time,
         );
       }

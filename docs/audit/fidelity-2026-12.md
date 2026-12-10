@@ -799,7 +799,10 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
   field; the SSQC builtins alone are S).
 - **Part 1 (#878):** `r_part` configs named by `r_particledesc` and
   `particles/map_<mapname>.cfg`, with the keys falling and splashing particles
-  use. The rest of this finding is open.
+  use.
+- **Part 2 (#884):** `effectinfo.txt` (`r_particledesc "effectinfo"`) with the
+  particlefont atlas, effect chains and lights, and temp entities drawn by a
+  loaded effect of their name. The rest of this finding is open.
 
 #### N16. Rain and snow (`DP_TE_PARTICLERAIN`, `DP_TE_PARTICLESNOW`) **Partly fixed (#878)**: builtins, message and drawing; AD's weather waits for N15
 
@@ -1078,7 +1081,7 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 - **Content:** maps lit with ericw-tools `-hdr` or `-bspxhdr` only; inferred.
 - **Size:** M.
 
-#### N33. BSPX `LIGHTGRID_OCTREE` is ignored
+#### N33. BSPX `LIGHTGRID_OCTREE` is ignored **Fixed (#835)**
 
 - **Area:** Model and Renderer. **Kind:** extension (QuakeSpasm and Ironwail
   lack it).
