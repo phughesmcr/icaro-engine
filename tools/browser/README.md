@@ -240,8 +240,9 @@ Read the values with these caveats:
 `deno task perf --prod` (or `PERF_MODE=prod`) runs `vite build` into a new
 folder in the system temp directory (`--outDir`, `--sourcemap false`; the build
 options are on the command line, so `vite.config.ts` is read as it is), links
-`web/`'s `static/`, `manifest.webmanifest` and `sw.js` into it (the page loads them by
-URL; the Worker's build copies them, `web/build/build.js`), and serves
+`web/`'s `static/`, `manifest.webmanifest` and `sw.js` into it and builds Icaro's
+two paks into it (the page loads them by URL; the Worker's build copies and
+writes them, `web/build/build.js`), and serves
 it with `vite preview` on a free port. The folder is removed when the run ends.
 `ICARO_URL` overrides this: the harness then tests that server, whatever it
 serves. The report's `server.mode` says which it was, and for `prod` lists the

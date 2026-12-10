@@ -8,10 +8,13 @@ import { mcp_session } from "../../support/agent_mcp_client.js";
 import {
   Agent_Attach,
   Agent_Command,
+  Agent_NewGame,
   Agent_Tics,
 } from "../../../src/core/agent/agent.ts";
 import { headless_frame } from "../../../src/app/headless_host.ts";
 import "../../../src/core/host/host.ts";
+import { svs } from "../../../src/core/server/server.ts";
+import { cvarVariableValue } from "../../../src/core/console/cvar.ts";
 import { GD_MAPS } from "../../../gamedata/game_data.ts";
 import { host_timing } from "../../../src/core/host/host_state.ts";
 
@@ -80,6 +83,30 @@ Deno.test({
       assert(!next.includes("godmode"), "echo repeats god:\n" + next);
       const off = await Agent_Command("god");
       assert(off.includes("godmode OFF"), "god again:\n" + off);
+    } finally {
+      clearInterval(driver);
+      Agent_Attach("lockstep");
+    }
+  },
+});
+
+Deno.test({
+  name: "agent new game: a listen server keeps its players and rules",
+  ...ENGINE_TEST,
+  fn: async () => {
+    await call("start", { map: GD_MAPS.level, skill: 1, seed: 1 });
+    Agent_Attach("realtime");
+    const driver = setInterval(() => headless_frame(), 20);
+    try {
+      // what -listen 4 sets up at start (host.c Host_FindMaxClients)
+      await Agent_Command("disconnect\nmaxplayers 4");
+      await Agent_NewGame(GD_MAPS.level, 1, true);
+      assert(svs.maxclients === 4, "listen: " + svs.maxclients);
+      assert(cvarVariableValue("deathmatch") === 1, "not deathmatch");
+
+      await Agent_NewGame(GD_MAPS.level, 1);
+      assert(svs.maxclients === 1, "single: " + svs.maxclients);
+      assert(cvarVariableValue("deathmatch") === 0, "still deathmatch");
     } finally {
       clearInterval(driver);
       Agent_Attach("lockstep");
