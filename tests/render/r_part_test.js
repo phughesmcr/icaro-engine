@@ -261,3 +261,86 @@ Deno.test("-particles sizes the pool like r_part.c R_InitParticles", () => {
     );
   }
 });
+
+Deno.test("blob particles live 1 or 1.4 seconds, as (rand()&8)*0.05", () => {
+  const oldTime = cl.time;
+  const oldOldtime = cl.oldtime;
+  const oldTextures = glquake._allGameTextures.slice();
+  const oldRandom = Math.random;
+
+  // draws one blob explosion's particles `age` seconds after it, returns how
+  // many are left
+  function left(roll, age) {
+    R_ClearParticles();
+    cl.time = 10;
+    cl.oldtime = 10;
+    Math.random = () => roll;
+    r_part.R_BlobExplosion(new Float32Array(3));
+    Math.random = oldRandom;
+    cl.time = 10 + age;
+    cl.oldtime = cl.time;
+    R_DrawParticles();
+    return scene.children[0]?.count ?? 0;
+  }
+
+  const scene = new THREE.Scene();
+  try {
+    R_InitParticles();
+    R_SetParticleScene(scene);
+    // (8 &) of a low roll is 0 and of a high roll is 8
+    assertEqual(left(0.3, 0.99), 1024, "alive before a second");
+    assertEqual(left(0.3, 1.01), 0, "short blobs die after a second");
+    assertEqual(left(0.99, 1.39), 1024, "long blobs last 1.4 s");
+    assertEqual(left(0.99, 1.41), 0, "and no longer");
+  } finally {
+    Math.random = oldRandom;
+    R_ClearParticles();
+    R_DrawParticles();
+    cl.time = oldTime;
+    cl.oldtime = oldOldtime;
+    glquake._allGameTextures.splice(
+      0,
+      glquake._allGameTextures.length,
+      ...oldTextures,
+    );
+  }
+});
+
+Deno.test("particles move by the whole client time step, however long", () => {
+  const oldTime = cl.time;
+  const oldOldtime = cl.oldtime;
+  const oldTextures = glquake._allGameTextures.slice();
+  const oldRandom = Math.random;
+  const scene = new THREE.Scene();
+
+  try {
+    R_InitParticles();
+    R_ClearParticles();
+    R_SetParticleScene(scene);
+    // every blob particle starts at 8 8 8 with velocity 128 128 128
+    cl.time = 10;
+    cl.oldtime = 10;
+    Math.random = () => 0.75;
+    r_part.R_BlobExplosion(new Float32Array(3));
+    Math.random = oldRandom;
+
+    // a draw shows the particles where they are, then moves them
+    cl.oldtime = 9;
+    R_DrawParticles();
+    cl.oldtime = 10;
+    R_DrawParticles();
+    const positions = scene.children[0].userData.positionAttribute.array;
+    assertNear(positions[0], 136, 1e-3, "a 1 s step is 1 s of travel");
+  } finally {
+    Math.random = oldRandom;
+    R_ClearParticles();
+    R_DrawParticles();
+    cl.time = oldTime;
+    cl.oldtime = oldOldtime;
+    glquake._allGameTextures.splice(
+      0,
+      glquake._allGameTextures.length,
+      ...oldTextures,
+    );
+  }
+});

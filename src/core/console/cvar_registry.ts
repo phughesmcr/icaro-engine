@@ -86,6 +86,11 @@ export class cvar_t {
   declare archive: boolean;
   /** When true, broadcasts changes to connected players. */
   declare server: boolean;
+  /**
+   * Read-only: only `Cvar_SetROM` changes it, silently otherwise.
+   * @see QuakeSpasm Quake/cvar.h CVAR_ROM
+   */
+  declare rom: boolean;
   /** Web-only trust flags (`platform/trust.ts`: `SERVER_OK`, `URL_SAFE`). */
   declare flags: TrustFlags;
   /** Numeric value parsed from `string` via `Q_atof`. */
@@ -124,6 +129,7 @@ export class cvar_t {
     this.string = typeof string === "string" ? string : "";
     this.archive = archive;
     this.server = server;
+    this.rom = false;
     this.flags = flags;
     this.value = Q_atof(this.string);
     this.default_string = null;
@@ -186,6 +192,7 @@ function normalizeCvarDesc(desc: CvarDesc): cvar_t {
   const variable = desc as cvar_t;
   if (variable.archive === undefined) variable.archive = false;
   if (variable.server === undefined) variable.server = false;
+  if (variable.rom === undefined) variable.rom = false;
   if (variable.flags === undefined) variable.flags = 0;
   if (variable.default_string === undefined) {
     variable.default_string = variable.string;
@@ -383,6 +390,7 @@ export class CvarRegistry {
     value: string,
     fromServer: boolean,
     source: CvarSource,
+    writeRom = false,
   ): void {
     const cvar = this.findVar(varName);
     if (cvar === null) {
@@ -390,6 +398,7 @@ export class CvarRegistry {
       this.#printf(`Cvar_Set: variable ${varName} not found\n`);
       return;
     }
+    if (cvar.rom && !writeRom) return;
 
     const changed = cvar.string !== value;
 
@@ -432,6 +441,14 @@ export class CvarRegistry {
       this.#isFromServer();
     const source = options?.source ?? "code";
     this.#setInternal(varName, value, fromServer, source);
+  }
+
+  /**
+   * Sets a cvar whether or not it is read-only: the engine's own writes.
+   * @see QuakeSpasm Quake/cvar.c Cvar_SetROM
+   */
+  setRom(varName: string, value: string): void {
+    this.#setInternal(varName, value, false, "code", true);
   }
 
   /**
@@ -526,7 +543,7 @@ export class CvarRegistry {
       // keep reading an unlinked cvar.
       this.state.cvar_vars.delete(existing.name);
       variable.default_string = variable.string;
-      variable.string = existing.string;
+      if (!variable.rom) variable.string = existing.string;
       if (existing.seta === true) {
         variable.archive = true;
         variable.seta = true;
@@ -632,14 +649,17 @@ export class CvarRegistry {
 
   /**
    * Writes lines containing archived variables (and `seta` prefixes for
-   * user-defined/seta cvars), newest first (WinQuake `Cvar_WriteVariables`).
+   * user-defined/seta cvars), sorted by name as in QuakeSpasm and Ironwail,
+   * whose cvar list is kept sorted (id's is newest first).
+   * @see Ironwail Quake/cvar.c Cvar_WriteVariables
    */
   writeVariables(): string {
     const lines: string[] = [];
-    // Newest first, matching WinQuake's prepended cvar_vars list
-    const vars = Array.from(this.state.cvar_vars.values());
-    for (let i = vars.length - 1; i >= 0; i--) {
-      const cvar = vars[i];
+    // strcmp order, not the locale's
+    const vars = Array.from(this.state.cvar_vars.values()).sort((a, b) =>
+      a.name < b.name ? -1 : a.name > b.name ? 1 : 0
+    );
+    for (const cvar of vars) {
       if (cvar.archive === true) {
         // Quakespasm-Spiked: a cvar made by set or seta exists only once seta
         // runs again

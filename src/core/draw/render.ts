@@ -155,6 +155,28 @@ export const cl_gun_fovscale: CvarDesc = {
   flags: URL_SAFE,
 };
 
+// Ironwail gl_screen.c: view model offsets, right, up and forward
+export const cl_gun_x: CvarDesc = {
+  name: "cl_gun_x",
+  string: "0",
+  value: 0,
+  archive: true,
+};
+
+export const cl_gun_y: CvarDesc = {
+  name: "cl_gun_y",
+  string: "0",
+  value: 0,
+  archive: true,
+};
+
+export const cl_gun_z: CvarDesc = {
+  name: "cl_gun_z",
+  string: "0",
+  value: 0,
+  archive: true,
+};
+
 // view origin
 export const r_origin = new Float32Array(3);
 export const vpn = new Float32Array(3); // view plane normal (forward)

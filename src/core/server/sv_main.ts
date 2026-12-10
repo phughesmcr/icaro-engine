@@ -1,9 +1,10 @@
-// Origin: WinQuake/sv_main.c; QW/server/sv_ents.c; QW/server/sv_send.c; QW/client/net_chan.c; QuakeSpasm Quake/sv_main.c; Ironwail Quake/sv_main.c; Quakespasm-Spiked Quake/pr_cmds.c
+// Origin: WinQuake/sv_main.c; QW/server/sv_ents.c; QW/server/sv_send.c; QW/client/net_chan.c; QuakeSpasm Quake/sv_main.c; Ironwail Quake/sv_main.c; Quakespasm-Spiked Quake/pr_cmds.c; Quakespasm-Spiked Quake/sv_main.c
 // server main program
 
+import { SV_SendParticlePrecaches } from "./pr_particles.ts";
 import { Sys_Error, Sys_Printf } from "../../platform/sys.ts";
 import type { SizeBufLike } from "../../platform/net/net_framing.ts";
-import { EF_MUZZLEFLASH } from "../model/mod_types.ts";
+import { EF_BLUE, EF_MUZZLEFLASH, EF_RED } from "../model/mod_types.ts";
 import {
   Con_DPrintf,
   Con_Printf,
@@ -16,10 +17,12 @@ import {
   MSG_WriteLong,
   MSG_WriteShort,
   MSG_WriteString,
+  Q_atof,
   sizebuf_t,
   SZ_Clear,
   SZ_Write,
 } from "../common/common.ts";
+import { parseWorldspawn } from "../common/worldspawn.ts";
 import { Cmd_ExecuteString, src_command } from "../console/cmd.ts";
 import {
   Cvar_RegisterVariable,
@@ -41,6 +44,7 @@ import {
   MAX_EDICTS,
   MAX_MODELS,
   MAX_MSGLEN,
+  MAX_PARTICLETYPES,
   MAX_SOUNDS,
   MIN_EDICTS,
   SOLID_BBOX,
@@ -55,6 +59,7 @@ import {
   ev_float,
   ev_string,
   ev_vector,
+  OFS_RETURN,
 } from "../progs/pr_comp.ts";
 import { Q_FloatToInt, Q_FormatFloat } from "../progs/pr_sprintf.ts";
 import "./progdefs.ts";
@@ -72,6 +77,7 @@ import {
   GAME_DEATHMATCH,
   ICAP_OPT_ENTSCALE,
   ICAP_OPT_LERPFINISH,
+  ICARO_BASELINE_BITS,
   ICARO_EXT_ENTSCALE,
   ICARO_EXT_HEADER_BYTES,
   ICARO_EXT_LERPFINISH,
@@ -146,7 +152,7 @@ import {
   svc_setangle,
   svc_setview,
   svc_signonnum,
-  svc_spawnbaseline,
+  svc_spawnbaseline2,
   svc_stufftext,
   svc_time,
   svc_updatecolors,
@@ -158,6 +164,8 @@ import {
   client_t,
   coop,
   deathmatch,
+  EF_QEX_PENTALIGHT,
+  EF_QEX_QUADLIGHT,
   FL_JUMPRELEASED,
   FL_ONGROUND,
   MAX_SIGNON_BUFFERS,
@@ -435,6 +443,7 @@ export function SV_SendServerinfo(client: client_t): void {
   MSG_WriteByte(client.message, svc_signonnum);
   MSG_WriteByte(client.message, 1);
 
+  client.onladder = false;
   client.sendsignon = PRESPAWN_FLUSH;
   client.spawned = false; // need prespawn, spawn, etc
   client.knowntoqc = false;
@@ -628,6 +637,10 @@ export function SV_SendClientMessages() {
     }
 
     if (client.spawned) {
+      // effect names numbered since this client signed on
+      if (client.particleidx < MAX_PARTICLETYPES) {
+        SV_SendParticlePrecaches(client);
+      }
       if (!SV_SendClientDatagram(client)) {
         continue;
       }
@@ -663,7 +676,11 @@ export function SV_SendClientMessages() {
         }
       }
 
-      if (client.sendsignon === PRESPAWN_SIGNONMSG) {
+      // QSS's particle precaches, over as many messages as they take
+      if (
+        client.sendsignon === PRESPAWN_SIGNONMSG &&
+        SV_SendParticlePrecaches(client)
+      ) {
         if (client.message.cursize + 2 < client.message.maxsize) {
           MSG_WriteByte(client.message, svc_signonnum);
           MSG_WriteByte(client.message, 2);
@@ -920,6 +937,40 @@ function SV_AddToFatPVS(org: Vec3Read, node: mnode_t | mleaf_t): void {
       node = (node as mnode_t).children[1]!;
     }
   }
+}
+
+/**
+ * The map's skyroom for the server: worldspawn "skyroom" or "_skyroom",
+ * "x y z paralax" (the rest is the renderer's), or null.
+ *
+ * @see Quakespasm-Spiked Quake/sv_main.c SV_SetupSkyRoom
+ */
+export function SV_ParseSkyRoom(
+  entities: string | null | undefined,
+): Float32Array | null {
+  let room: Float32Array | null = null;
+  parseWorldspawn(entities, (key, value) => {
+    if (key !== "skyroom") return;
+    const args = value.trim().split(/\s+/);
+    room = new Float32Array(4);
+    for (let i = 0; i < 4 && i < args.length; i++) room[i] = Q_atof(args[i]);
+  });
+  return room;
+}
+
+const _skyroomOrg = new Float32Array(3);
+
+/**
+ * Adds what the skyroom's camera sees to the PVS SV_FatPVS(org) returned, so
+ * the entities in it are sent.
+ *
+ * @see Quakespasm-Spiked Quake/sv_main.c SV_WriteEntitiesToClient
+ */
+export function SV_AddSkyRoomToPVS(org: Vec3Read): void {
+  const room = sv.skyroomPos;
+  if (room === null) return;
+  for (let i = 0; i < 3; i++) _skyroomOrg[i] = room[i] + room[3] * org[i];
+  SV_AddToFatPVS(_skyroomOrg, sv.worldmodel!.nodes![0]);
 }
 
 /**
@@ -1318,10 +1369,12 @@ function SV_StringIsEmpty(ofs: number): boolean {
 // SV_BuildEntityCandidates
 //
 // Not in C. The entities SV_WriteEntitiesToClient can send, in order: not a
-// player, with a model. That doesn't depend on the client, so
+// player, with a model, or with a .customizeentityforclient that may give it
+// one. That doesn't depend on the client, so
 // SV_SendClientMessages builds the list once for all of them. Nothing it reads
-// changes while the messages are built, except when SV_DropClient runs QuakeC;
-// it then clears sv_ec_valid so the list is rebuilt for the clients after it.
+// changes while the messages are built, except when SV_DropClient or a
+// .customizeentityforclient runs QuakeC; they then clear sv_ec_valid so the
+// list is rebuilt for the clients after it.
 const sv_ec_ents: edict_t[] = [];
 const sv_ec_nums: number[] = [];
 let sv_ec_count = 0;
@@ -1335,7 +1388,7 @@ function SV_BuildEntityCandidates() {
     const ent = EDICT_NUM(e);
 
     // ignore ents without visible models
-    if (ent.v.modelindex === 0 || SV_StringIsEmpty(ent.v.model)) {
+    if (SV_HasNoModel(ent) && SV_Customizer(ent) === 0) {
       continue;
     }
 
@@ -1345,6 +1398,82 @@ function SV_BuildEntityCandidates() {
   }
 
   sv_ec_count = n;
+}
+
+function SV_HasNoModel(ent: edict_t): boolean {
+  return ent.v.modelindex === 0 || SV_StringIsEmpty(ent.v.model);
+}
+
+// the entity's .customizeentityforclient function, or 0
+function SV_Customizer(ent: edict_t): number {
+  const ofs = pr_extfields.customizeentityforclient;
+  return ofs < 0 || ent.free ? 0 : ent._fieldAccessor.getInt32(ofs);
+}
+
+/**
+ * Runs an entity's .customizeentityforclient, with self the entity and other
+ * the viewing player, to let QuakeC change how it looks to them. False when
+ * it returns 0: they don't get the entity.
+ * Quakespasm-Spiked sv_main.c SV_WriteEntitiesToClient
+ */
+function SV_CustomizeEntity(func: number, ent: edict_t, clent: edict_t) {
+  const globals = PR_GlobalStruct();
+  const saveSelf = globals.self;
+  const saveOther = globals.other;
+  globals.self = EDICT_TO_PROG(ent);
+  globals.other = EDICT_TO_PROG(clent);
+  PR_ExecuteProgram(func);
+  const shown = qcvm.pr_globals_float![OFS_RETURN] !== 0;
+  globals.self = saveSelf;
+  globals.other = saveOther;
+  sv_ec_valid = false; // it may have changed any entity
+  return shown && ent.free === false;
+}
+
+/**
+ * Whether the fields that name a client keep an entity from this one.
+ * Entity flags for a view model or the viewer's own body aren't in the
+ * protocol, so, as Quakespasm-Spiked for a client without them, an entity
+ * with a .viewmodelforclient goes to nobody, and one with an
+ * .exteriormodeltoclient not to that client.
+ * Quakespasm-Spiked sv_main.c SV_WriteEntitiesToClient
+ */
+function SV_HiddenFromClient(ent: edict_t, viewer: number): boolean {
+  const fields = pr_extfields;
+  const accessor = ent._fieldAccessor;
+  if (
+    fields.nodrawtoclient >= 0 &&
+    accessor.getInt32(fields.nodrawtoclient) === viewer
+  ) return true;
+  if (fields.drawonlytoclient >= 0) {
+    const only = accessor.getInt32(fields.drawonlytoclient);
+    if (only !== 0 && only !== viewer) return true;
+  }
+  if (
+    fields.viewmodelforclient >= 0 &&
+    accessor.getInt32(fields.viewmodelforclient) !== 0
+  ) return true;
+  return fields.exteriormodeltoclient >= 0 &&
+    accessor.getInt32(fields.exteriormodeltoclient) === viewer;
+}
+
+/**
+ * The effect bits an entity is sent with. For the 2021 rerelease's progs, quad
+ * and pent become blue and red and the other bits from 16 to 128 go, as in
+ * Quakespasm-Spiked; otherwise Ironwail's effects mask applies.
+ * @see Quakespasm-Spiked Quake/sv_main.c SV_WriteEntitiesToClient
+ */
+function SV_WireEffects(value: number): number {
+  let effects = value | 0;
+  if (qcvm.brokenEffects === false) {
+    return effects & qcvm.pr_effects_mask;
+  }
+  if ((effects & 0xf0) !== 0) {
+    effects &= ~0xf0;
+    if (((value | 0) & EF_QEX_QUADLIGHT) !== 0) effects |= EF_BLUE;
+    if (((value | 0) & EF_QEX_PENTALIGHT) !== 0) effects |= EF_RED;
+  }
+  return effects;
 }
 
 /**
@@ -1369,10 +1498,17 @@ export function SV_WriteEntitiesToClient(
     SV_BuildEntityCandidates();
   }
 
-  const effects_mask = qcvm.pr_effects_mask;
+  const viewer = EDICT_TO_PROG(clent);
   for (let c = 0; c < sv_ec_count; c++) {
     const e = sv_ec_nums[c];
     const ent = sv_ec_ents[c];
+    if (ent.free) continue; // by a customizer, since the list was built
+
+    const custom = SV_Customizer(ent);
+    if (custom !== 0) {
+      if (!SV_CustomizeEntity(custom, ent, clent)) continue;
+      if (SV_HasNoModel(ent)) continue;
+    }
 
     // PVS check - ignore if not touching a PV leaf
     let visible = false;
@@ -1390,13 +1526,12 @@ export function SV_WriteEntitiesToClient(
     if (!visible && ent.num_leafs < MAX_ENT_LEAFS) {
       continue;
     }
+    if (SV_HiddenFromClient(ent, viewer)) continue;
 
     //johnfitz -- alpha (Ironwail sv_main.c SV_WriteEntitiesToClient)
     SV_UpdateEntAlpha(ent);
 
-    // Ironwail: qcvm->effects_mask drops the 2021 rerelease light bits
-    // for a progs that doesn't define them
-    const effects = (ent.v.effects | 0) & effects_mask;
+    const effects = SV_WireEffects(ent.v.effects);
 
     //don't send invisible entities unless they have effects
     if (ent.alpha === ENTALPHA_ZERO && effects === 0) {
@@ -1562,7 +1697,7 @@ function SV_WriteEntScale(msg: SizeBufLike): void {
 
 /**
  * QuakeSpasm pr_cmds.c PF_makestatic: B_SCALE. Icaro writes the scale as
- * ICARO_EXT_STATICSCALE right after the svc_spawnstatic, when it isn't the
+ * ICARO_EXT_STATICSCALE right after the svc_spawnstatic2, when it isn't the
  * default; a client without ICAP_OPT_ENTSCALE skips it.
  */
 export function SV_WriteStaticScale(ent: edict_t): void {
@@ -1914,6 +2049,11 @@ export function SV_WritePlayersToClient(
 
     // Visibility check (skip for self and spectators)
     if (ent !== clent) {
+      // a player always gets their own state, which prediction needs
+      const custom = SV_Customizer(ent);
+      if (custom !== 0 && !SV_CustomizeEntity(custom, ent, clent)) continue;
+      if (SV_HiddenFromClient(ent, EDICT_TO_PROG(clent))) continue;
+
       // Check PVS - skip if not visible
       let i;
       for (i = 0; i < ent.num_leafs; i++) {
@@ -1962,8 +2102,7 @@ export function SV_WritePlayersToClient(
       }
     }
 
-    // Ironwail's qcvm->effects_mask, as for the packet entities
-    const effects = (ent.v.effects | 0) & qcvm.pr_effects_mask;
+    const effects = SV_WireEffects(ent.v.effects);
     if (effects !== 0) {
       pflags |= PF_EFFECTS;
     }
@@ -2267,6 +2406,7 @@ function SV_SendClientDatagram(client: client_t): boolean {
   // Send player info for other players (QuakeWorld-style prediction)
   VectorAdd(client.edict!.v.origin, client.edict!.v.view_ofs, _scdOrg);
   const pvs = SV_FatPVS(_scdOrg);
+  SV_AddSkyRoomToPVS(_scdOrg);
   SV_WritePlayersToClient(client, client.edict!, pvs, _scdMsg);
 
   // QW-style delta-compressed entity updates
@@ -2514,13 +2654,14 @@ function SV_CreateBaseline() {
 
     // add to the message
     //
-    // PROTOCOL_ICARO's baseline (protocol.ts): a short model index, a
-    // short frame (Ironwail B_LARGEFRAME), 4-byte coords and an alpha
-    // byte. svc + entnum + model + frame + colormap, skin + 3 coords and
+    // svc_spawnbaseline2 with a short model index, a short frame (Ironwail
+    // B_LARGEFRAME) and an alpha byte, and PROTOCOL_ICARO's 4-byte coords.
+    // svc + entnum + bits + model + frame + colormap, skin + 3 coords and
     // angles + alpha.
-    SV_ReserveSignonSpace(1 + 2 + 2 + 2 + 2 + 3 * (4 + 1) + 1);
-    MSG_WriteByte(sv.signon!, svc_spawnbaseline);
+    SV_ReserveSignonSpace(1 + 2 + 1 + 2 + 2 + 2 + 3 * (4 + 1) + 1);
+    MSG_WriteByte(sv.signon!, svc_spawnbaseline2);
     MSG_WriteShort(sv.signon!, entnum);
+    MSG_WriteByte(sv.signon!, ICARO_BASELINE_BITS);
 
     MSG_WriteShort(sv.signon!, svent.baseline.modelindex);
     MSG_WriteShort(sv.signon!, svent.baseline.frame);
@@ -2689,6 +2830,8 @@ export function SV_SpawnServer(server: string): void {
   if (qcvm.pr_global_struct) {
     qcvm.pr_global_struct.serverflags = svs.serverflags;
   }
+
+  sv.skyroomPos = SV_ParseSkyRoom(sv.worldmodel?.entities);
 
   if (sv.worldmodel && sv.worldmodel.entities) {
     ED_LoadFromFile(sv.worldmodel.entities);

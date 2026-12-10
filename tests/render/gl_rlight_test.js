@@ -40,6 +40,7 @@ function nodeSurface(planeDist, fields) {
       ],
     },
     texturemins: new Int32Array([-128, -128]),
+    lmshift: 4,
     extents: new Int16Array([256, 256]),
     ...fields,
   };
@@ -80,6 +81,11 @@ Deno.test("dynamic lights add their proximity blend to the displayed overlay", (
     assertNear(cl_frame.v_blend[1], 0.5, 1e-6, "inside-light green blend");
     assertNear(cl_frame.v_blend[2], 0, 1e-6, "inside-light blue blend");
     assertNear(cl_frame.v_blend[3], 0.03, 1e-6, "inside-light alpha blend");
+    assertEqual(scene.children.length, 0, "no corona around the view");
+
+    cl_frame.v_blend.fill(0);
+    light.origin.set([50, 0, 0]);
+    gl_rlight.R_RenderDlights(cl_frame, scene);
     assertEqual(scene.children.length, 1, "pooled light attached once");
     const pointLight = scene.children[0];
 
@@ -87,6 +93,11 @@ Deno.test("dynamic lights add their proximity blend to the displayed overlay", (
     gl_rlight.R_RenderDlights(cl_frame, scene);
     assertEqual(scene.children.length, 1, "pooled light not duplicated");
     assertEqual(scene.children[0], pointLight, "pooled light reused");
+
+    cl_frame.v_blend.fill(0);
+    light.origin.set([0, 0, 0]);
+    gl_rlight.R_RenderDlights(cl_frame, scene);
+    assertEqual(scene.children.length, 0, "view entered: corona removed");
 
     cl_frame.v_blend.fill(0);
     light.origin.set([35, 0, 0]);
@@ -391,6 +402,7 @@ function buildDynamicBlock() {
       name: "maps/__dlight.bsp",
       numsurfaces: 1,
       surfaces: [nodeSurface(0, {
+        lmshift: 4,
         extents: new Int16Array([0, 0]),
         styles: new Uint8Array([255, 255, 255, 255]),
         samples: null,
@@ -434,6 +446,7 @@ Deno.test("lightmap dynamic lighting reads light 40, not light 8", () => {
 
   try {
     const surface = {
+      lmshift: 4,
       extents: new Int16Array([0, 0]),
       texturemins: new Int16Array([0, 0]),
       styles: new Uint8Array([255, 255, 255, 255]),
@@ -489,6 +502,7 @@ Deno.test("R_PushDlights marks only the node surfaces a light can reach", () => 
     const at = (s, t) =>
       nodeSurface(0, {
         texturemins: new Int32Array([s, t]),
+        lmshift: 4,
         extents: new Int16Array([64, 64]),
         dlightframe: -1,
         dlightbits: new Uint32Array(2),
@@ -567,6 +581,7 @@ Deno.test("surfaces R_PushDlights skips would not have been lit", () => {
           16 * Math.floor(random(-20, 20)),
           16 * Math.floor(random(-20, 20)),
         ]),
+        lmshift: 4,
         extents: new Int16Array([
           16 * Math.floor(random(1, 17)),
           16 * Math.floor(random(1, 17)),

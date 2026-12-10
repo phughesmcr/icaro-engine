@@ -255,10 +255,15 @@ Deno.test("alias lists aliases newest-first and unalias restores a differently-c
     run("alias cac_first echo one");
     run("alias cac_second echo two");
     const list = run("alias");
-    assert(
-      list.indexOf("cac_second :") < list.indexOf("cac_first :"),
-      "newest-first order: " + list,
+    // Ironwail cmd.c Cmd_Alias_f: newest first, then the count
+    assertEqual(
+      list,
+      "   cac_second: echo two \n   cac_first: echo one \n" +
+        "2 alias command(s)\n",
+      "listing",
     );
+    run("unaliasall");
+    assertEqual(run("alias"), "no alias commands found\n", "none");
 
     run("alias Cac_Twin echo older");
     run("alias cac_twin echo newer");
@@ -283,20 +288,21 @@ Deno.test("alias lists aliases newest-first and unalias restores a differently-c
   }
 });
 
-Deno.test("Cvar_WriteVariables outputs newest-first and prefixes seta cvars", () => {
-  const first = new cvar.cvar_t("test_cac_order_a", "1", true);
-  const second = new cvar.cvar_t("test_cac_order_b", "2", true);
-  cvar.Cvar_RegisterVariable(first);
-  cvar.Cvar_RegisterVariable(second);
-  run("seta test_cac_order_c 3");
+Deno.test("Cvar_WriteVariables sorts by name and prefixes seta cvars", () => {
+  const b = new cvar.cvar_t("test_cac_order_b", "2", true);
+  const upper = new cvar.cvar_t("test_cac_order_Z", "1", true);
+  cvar.Cvar_RegisterVariable(b);
+  cvar.Cvar_RegisterVariable(upper);
+  run("seta test_cac_order_a 3");
 
-  const written = cvar.Cvar_WriteVariables();
-  const idxC = written.indexOf('seta test_cac_order_c "3"\n');
-  const idxB = written.indexOf('test_cac_order_b "2"\n');
-  const idxA = written.indexOf('test_cac_order_a "1"\n');
-  assert(
-    idxC !== -1 && idxB !== -1 && idxA !== -1 && idxC < idxB && idxB < idxA,
-    "newest-first with seta prefix:\n" + written,
+  const written = cvar.Cvar_WriteVariables()
+    .split("\n")
+    .filter((line) => line.includes("test_cac_order_"));
+  // Ironwail cvar.c keeps its list in strcmp order, so Z sorts before a
+  assertEqual(
+    written.join("|"),
+    'test_cac_order_Z "1"|seta test_cac_order_a "3"|test_cac_order_b "2"',
+    "strcmp order with seta prefix",
   );
 });
 
@@ -749,4 +755,19 @@ Deno.test("cvar_t constructor tolerates undefined or null initial string", () =>
   const fromNull = new cvar.cvar_t("test_cac_null", null);
   assertEqual(fromNull.string, "", "null defaults to empty string");
   assertEqual(fromNull.value, 0, "null numeric value is 0");
+});
+
+Deno.test("a read-only cvar ignores the console and cvar_set", () => {
+  const rom = new cvar.cvar_t("test_cac_rom", "1");
+  rom.rom = true;
+  cvar.Cvar_RegisterVariable(rom);
+
+  run("test_cac_rom 2");
+  run("set test_cac_rom 3");
+  run("toggle test_cac_rom");
+  cvar.Cvar_Set("test_cac_rom", "4"); // as QC's cvar_set does
+  assertEqual(rom.string, "1", "unchanged");
+
+  cvar.Cvar_SetROM("test_cac_rom", "5");
+  assertEqual(rom.value, 5, "the engine's own write");
 });

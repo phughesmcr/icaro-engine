@@ -74,6 +74,9 @@ import {
 } from "../../platform/vid_state.ts";
 import {
   cl_gun_fovscale,
+  cl_gun_x,
+  cl_gun_y,
+  cl_gun_z,
   r_refdef as _r_refdef,
   r_waterwarp,
 } from "./render.ts";
@@ -100,7 +103,13 @@ let oldbasefov = 0;
 let oldscreensize = 0;
 let oldconscale = 0; // console canvas scale scr_con_current was last measured in
 
-const scr_fov = { name: "fov", string: "90", value: 90, flags: URL_SAFE };
+const scr_fov = {
+  name: "fov",
+  string: "90",
+  value: 90,
+  archive: true,
+  flags: URL_SAFE,
+};
 // Ironwail gl_screen.c: the +zoom fov (10 to 170) and how much of the way
 // there a second takes (0 or less: at once)
 const scr_zoomfov = {
@@ -680,6 +689,9 @@ export function SCR_Init(): void {
   Cvar_RegisterVariable(scr_usekfont); // 2021 re-release
   Cvar_RegisterVariable(r_waterwarp);
   Cvar_RegisterVariable(cl_gun_fovscale); // Ironwail: SCR_Init
+  Cvar_RegisterVariable(cl_gun_x);
+  Cvar_RegisterVariable(cl_gun_y);
+  Cvar_RegisterVariable(cl_gun_z);
 
   // register our commands
   Cmd_AddCommand("screenshot", SCR_ScreenShot_f);
