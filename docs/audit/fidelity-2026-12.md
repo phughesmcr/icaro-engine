@@ -230,7 +230,7 @@ regressions.
   `Q1BSPS`, on by default. Ironwail is the only later engine without it.
 - **Size:** M. **Confidence:** read.
 
-### B6. QuakeC that writes static entities or sounds byte by byte misparses when Icaro hosts (known) **Fixed (#PR)**
+### B6. QuakeC that writes static entities or sounds byte by byte misparses when Icaro hosts (known) **Fixed (#)**
 
 - **Where:** Net and QuakeC. `src/core/common/protocol_defs.ts`
   (`PROTOCOL_ICARO`), `src/core/server/pr_cmds.ts` `PF_WriteByte` to
