@@ -1071,7 +1071,7 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 - **Content:** maps lit with ericw-tools `-hdr` or `-bspxhdr` only; inferred.
 - **Size:** M.
 
-#### N33. BSPX `LIGHTGRID_OCTREE` is ignored
+#### N33. BSPX `LIGHTGRID_OCTREE` is ignored **Fixed (#835)**
 
 - **Area:** Model and Renderer. **Kind:** extension (QuakeSpasm and Ironwail
   lack it).
