@@ -281,6 +281,26 @@ Deno.test("SV_Physics skips a non-client with a bad movetype", () => {
   assertEqual(normal.time, 1.1, "the frame finishes");
 });
 
+// As Quakespasm-Spiked and FTEQW; id's SV_Physics has no such case
+Deno.test("a MOVETYPE_WALK non-client thinks, falls and moves", () => {
+  const ends = [];
+  const hooks = SV_Phys_TestHooks({
+    SV_Move: (_start, _mins, _maxs, end) => {
+      ends.push(end[2]);
+      return { fraction: 1, allsolid: false, endpos: end, ent: null };
+    },
+    SV_PointContents: () => CONTENTS_EMPTY,
+    SV_TestEntityPosition: () => null,
+  });
+  try {
+    const [normal] = runFrames(MOVETYPE_WALK);
+    assertEqual(normal.ran, "0 0 1 1 2", "it thinks");
+    assert(ends.length > 0 && ends[0] < 0, "moved, downwards");
+  } finally {
+    SV_Phys_TestHooks(hooks);
+  }
+});
+
 // Runs `seconds` of SV_Physics frames of `step` with entity 2 thinking every
 // 0.1 s, as a QuakeC `self.nextthink = time + 0.1` does. Returns each think's
 // QuakeC time, and the server time of the frame it ran in.
