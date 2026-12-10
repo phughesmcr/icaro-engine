@@ -76,7 +76,7 @@ function withCap(fn) {
   }
 }
 
-Deno.test("slow frames lower the particle limit, refusing before dropping, and it grows back", () => {
+Deno.test("slow frames lower the particle limit, refusing before dropping, and it grows back step by step", () => {
   withCap(() => {
     const full = measureLimit();
     spawn(20000);
@@ -84,29 +84,41 @@ Deno.test("slow frames lower the particle limit, refusing before dropping, and i
     assertEqual(measureLimit(), 12000, "a share of what is live");
     assertEqual(particles.count, 20000, "nothing dropped yet");
 
-    slowFor(1.6);
+    slowFor(1.5);
     assertEqual(particles.count, 12000, "still slow: dropped to that limit");
-    assertEqual(measureLimit(), 7200);
+    assertEqual(measureLimit(), 12000, "which stays");
+    slowFor(1.5);
+    assertEqual(measureLimit(), 7200, "lower");
+    assertEqual(particles.count, 12000);
+    slowFor(1.5);
+    assertEqual(particles.count, 7200);
 
-    run(5, 1 / 60);
+    run(5.5, 1 / 60);
     assertEqual(measureLimit(), 12000, "one step back");
-    slowFor(1.2);
+    spawn(20000);
+    assertEqual(particles.count, 12000);
+    slowFor(3);
     assertEqual(measureLimit(), 7200, "the step up failed: what held");
-    assertEqual(particles.count, 12000, "and nothing dropped");
-    run(30, 1 / 60);
+    assertEqual(particles.count, 7200, "the overshoot dropped after refusing");
+
+    run(10, 1 / 60);
+    assertEqual(measureLimit(), 12000, "after twice the wait");
+    run(60, 1 / 60);
     assertEqual(measureLimit(), full, "all of it back");
-    assertEqual(particles.count, 12000, "growing drops nothing");
+    assertEqual(particles.count, 7200, "growing drops nothing");
   });
 });
 
-Deno.test("the particle limit goes no lower than id's 2048 and gives up if that is no faster", () => {
+Deno.test("the particle limit goes no lower than id's 2048 and stays there while frames are slow", () => {
   withCap(() => {
     const full = measureLimit();
-    spawn(3000);
-    slowFor(1.2);
+    spawn(20000);
+    slowFor(15);
     assertEqual(measureLimit(), PARTCAP_MIN);
     slowFor(30);
-    assertEqual(measureLimit(), full, "particles weren't the cause");
+    assertEqual(measureLimit(), PARTCAP_MIN, "still slow");
+    run(120, 1 / 60);
+    assertEqual(measureLimit(), full, "recovered");
   });
 });
 

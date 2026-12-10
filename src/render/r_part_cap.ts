@@ -5,21 +5,24 @@
 // its frame rate. r_part_maxparticles still sizes the pool and is never
 // exceeded.
 //
-// It runs vid_dynres.ts's controller on a state of its own: the same estimate
-// of the refresh interval, settle time and doubling delay before it grows
-// again, and the same judgement at the lowest step: if frames there are no
-// faster, particles weren't the cause and the full limit comes back.
+// vid_dynres.ts's controller, on a state of its own, says when to step: the
+// same estimate of the refresh interval, settle time and doubling delay before
+// it grows again. Not its judgement at the lowest step, which compares with
+// the frames that began the descent: particles can still be building up then.
+// While frames stay slow the limit stays at PARTCAP_MIN, whatever the cause.
 //
-// A step down first only refuses new particles. If frames are still slow when
-// the next one is taken, what the last limit hasn't cleared by then is dropped.
-// A step up that fails goes back to the limit that held, not below it.
-// With vid_dynres 1 both react to the same slow frames.
+// A step down lowers the limit, which only refuses new particles. If frames
+// are still slow at the next one with more than the limit live, those are
+// dropped and the limit stays. A step up raises the limit by one step; one
+// that fails goes back to the limit that held. With vid_dynres 1 both react to
+// the same slow frames.
 
 import { cvarRegisterVariable } from "../core/console/cvar.ts";
 import {
   PScript_ParticleCount,
   PScript_SetParticleLimit,
   PScript_TrimParticles,
+  r_part_maxparticles,
 } from "../core/client/part_script.ts";
 import { vid_state } from "../platform/vid_state.ts";
 import {
@@ -43,12 +46,16 @@ export const r_part_adaptive = {
 export const PARTCAP_MIN = 2048;
 /** Each step down keeps this share of the particles */
 const PARTCAP_STEP = 0.6;
-/** Steps down: enough to bring the default pool of 65536 to PARTCAP_MIN */
-const PARTCAP_LEVELS = 7;
-
+/** its level counts the steps down not yet undone, 0 with no limit */
 const state = DynRes_NewState();
-/** the limit of each level; level 0 has none */
-const limits = new Int32Array(PARTCAP_LEVELS + 1);
+let limit = Infinity;
+/** the limit before the last step up, which a failed one goes back to */
+let held = Infinity;
+
+function setLimit(n: number): void {
+  limit = n;
+  PScript_SetParticleLimit(n);
+}
 
 export function R_PartCapInit(): void {
   cvarRegisterVariable(r_part_adaptive);
@@ -69,12 +76,13 @@ export function R_PartCapFrame(
     state.level = 0;
     state.last = 0;
     state.probeAt = 0;
-    PScript_SetParticleLimit(Infinity);
+    setLimit(Infinity);
     return;
   }
 
+  const live = PScript_ParticleCount();
   // so few particles aren't what slows a frame
-  if (state.level === 0 && PScript_ParticleCount() <= PARTCAP_MIN) {
+  if (state.level === 0 && live <= PARTCAP_MIN) {
     state.slow = 0;
     state.slowFrames = 0;
   }
@@ -87,22 +95,31 @@ export function R_PartCapFrame(
     now,
     maxfps,
     touch ? DYNRES_TOUCH_REFRESH : 0,
-    PARTCAP_LEVELS,
+    Infinity, // no lowest step
   );
   if (level === -1) return;
-  if (level === 0) {
-    PScript_SetParticleLimit(Infinity);
+
+  if (level > from) {
+    if (probing) {
+      setLimit(held);
+    } else if (live > limit) {
+      // refusing spawns wasn't enough
+      PScript_TrimParticles(limit);
+      state.level = from;
+    } else {
+      const base = limit === Infinity ? live : limit;
+      setLimit(Math.max(PARTCAP_MIN, Math.floor(PARTCAP_STEP * base)));
+    }
     return;
   }
-  if (level > from && probing === false) {
-    // from what is live, then from the last limit, whatever is live by now
-    let last = PScript_ParticleCount();
-    if (from > 0) {
-      last = limits[from];
-      // refusing spawns wasn't enough
-      PScript_TrimParticles(last);
-    }
-    limits[level] = Math.max(PARTCAP_MIN, Math.floor(PARTCAP_STEP * last));
+
+  held = limit;
+  const next = Math.floor(limit / PARTCAP_STEP);
+  if (next >= r_part_maxparticles.value) {
+    state.level = 0;
+    setLimit(Infinity);
+  } else {
+    state.level = Math.max(1, level);
+    setLimit(next);
   }
-  PScript_SetParticleLimit(limits[level]);
 }
