@@ -265,10 +265,12 @@ TCP segment delays every later message (head-of-line blocking): on a lossy link
 the game stutters where WebTransport would drop the odd update. To stop stale
 updates piling up, senders drop unreliable messages while their socket is backed
 up, the server also drops them while the client is more than 20 packets (about a
-second) behind in acknowledging, and a client delivers only the newest of
-consecutive queued unreliable messages. A server, on every transport, reads
-each queued move (up to 32 in a row), so that no impulse or button press is
-lost between two server frames.
+second) behind in acknowledging, and a client keeps only the newest 24
+unreliable messages queued (0.4 s of a 60 Hz server). Below that a client
+parses every update it received, in order, however slowly it draws, so it
+loses none of their sounds and temp entities. A server, on every transport,
+reads each queued move (up to 32 in a row), so that no impulse or button press
+is lost between two server frames.
 
 ### Cloudflare Tunnel
 
@@ -420,11 +422,10 @@ also on your own row of the deathmatch scoreboard, and `ping` prints both.
 
 The loss is server to you only: the protocol carries no figure for the other
 direction or for other players. A packet also counts as lost when the receiver
-read too slowly and the transport kept only the newest unreliable message. So a
-client whose frame rate is below the server's send rate reads high (31 % at
-15 fps against a 20 Hz room, with no network loss), as does a background tab. A
-server does that to most moves, so `showdrop` on a server isn't a measure of
-network loss.
+read too slowly and the transport dropped it: a client keeps the newest 24
+unreliable messages between two frames, so a stall of over 0.4 s at 60 Hz, or a
+background tab, reads high. A server does that to most moves, so `showdrop` on
+a server isn't a measure of network loss.
 
 `netstats` (Icaro; not `net_stats`, which counts messages) prints the client's
 netcode metrics, in Quake units: the count, mean, 95th percentile (`p95`) and

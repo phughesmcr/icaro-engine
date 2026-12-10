@@ -56,8 +56,9 @@ export type HandshakeReplyCheck =
   | { ok: false; error: string };
 
 /**
- * Default inbound queue caps. A run of consecutive unreliables counts for at
- * most SequencerOptions.maxUnreliableRun of them.
+ * Default inbound queue caps. A server's run of consecutive unreliables counts
+ * for at most SequencerOptions.maxUnreliableRun of them, and a client queues at
+ * most SequencerOptions.maxQueuedUnreliable.
  */
 export const MAX_PENDING_MESSAGES_CLIENT = 4096;
 export const MAX_PENDING_MESSAGES_SERVER = 1024;
@@ -67,6 +68,14 @@ export const MAX_PENDING_MESSAGES_WT_SERVER = 256;
  * 72 a second. SV_ReadClientMessage reads as many in one frame.
  */
 export const MAX_UNRELIABLE_RUN_SERVER = 32;
+/**
+ * Server updates a client queues between two reads, the newest: 0.4 s of a
+ * 60 Hz server, so a client drawing at 3 frames a second or more still parses
+ * every snapshot, with its sounds and temp entities. CL_ReadFromServer parses
+ * all that are queued, so this is also the most snapshots one frame parses.
+ * Past it (a stall, a hidden tab) the oldest are dropped, with their events.
+ */
+export const MAX_QUEUED_UNRELIABLE_CLIENT = 24;
 
 /** Signed 32-bit wrap-safe sequence comparison (sequence > current). */
 export function NetChannel_IsNewerSequence(
@@ -177,11 +186,19 @@ export interface SequencerOptions {
   /** Cap on queued messages (0 disables hard overflow rejection; streams pause instead). */
   maxPendingMessages?: number;
   /**
-   * Consecutive unreliables to keep. 1 (the default, for a client reading
-   * server updates) keeps only the newest. A server keeps more, so that every
-   * move, with its impulse and buttons, reaches SV_ReadClientMessage.
+   * Consecutive unreliables to keep, 0 for no limit. 1 (the default) keeps
+   * only the newest. A server keeps more, so that every move, with its impulse
+   * and buttons, reaches SV_ReadClientMessage. Past it the new one replaces
+   * the last.
    */
   maxUnreliableRun?: number;
+  /**
+   * Unreliables queued at once, 0 (the default) for no limit. A client keeps
+   * every server update up to this many (MAX_QUEUED_UNRELIABLE_CLIENT), so the
+   * events in each reach CL_ParseServerMessage. Past it the oldest queued one
+   * is dropped. Reliables are never dropped, and keep their order.
+   */
+  maxQueuedUnreliable?: number;
   /** Existing pending queue array to wrap (preserves external references in tests). */
   queue?: PendingPacket[];
 }
@@ -199,6 +216,9 @@ export class NetChannel_Sequencer {
   readonly pendingMessages: PendingPacket[];
   readonly maxPendingMessages: number;
   readonly maxUnreliableRun: number;
+  readonly maxQueuedUnreliable: number;
+  /** Unreliables maxQueuedUnreliable has dropped */
+  unreliableDropped = 0;
   peerSequenced = false;
   reliableSequenceValid = false;
   unreliableSequenceValid = false;
@@ -213,6 +233,7 @@ export class NetChannel_Sequencer {
   constructor(options: SequencerOptions = {}) {
     this.maxPendingMessages = options.maxPendingMessages ?? 0;
     this.maxUnreliableRun = options.maxUnreliableRun ?? 1;
+    this.maxQueuedUnreliable = options.maxQueuedUnreliable ?? 0;
     this.pendingMessages = options.queue ?? [];
   }
 
@@ -221,14 +242,35 @@ export class NetChannel_Sequencer {
   }
 
   /**
-   * Queues an inbound packet. Past maxUnreliableRun consecutive unreliables,
-   * the new one replaces the last, so a stalled reader never grows the queue
-   * without bound. Returns false if maxPendingMessages is positive and the
-   * queue is at capacity.
+   * Queues an inbound packet. Past maxQueuedUnreliable unreliables the oldest
+   * one is dropped, and past maxUnreliableRun consecutive ones the new one
+   * replaces the last, so a stalled reader never grows the queue without
+   * bound. Returns false if maxPendingMessages is positive and the queue is at
+   * capacity.
    */
   push(reliable: boolean, data: Uint8Array): boolean {
     const queue = this.pendingMessages;
-    if (!reliable) {
+    if (!reliable && this.maxQueuedUnreliable > 0) {
+      let count = 0;
+      let oldest = -1;
+      for (let i = 0; i < queue.length; i++) {
+        if (queue[i].reliable) continue;
+        if (oldest === -1) oldest = i;
+        count++;
+      }
+      if (count >= this.maxQueuedUnreliable) {
+        // Moves the rest up and reuses the dropped entry for the new one
+        const entry = queue[oldest];
+        for (let i = oldest; i < queue.length - 1; i++) {
+          queue[i] = queue[i + 1];
+        }
+        entry.data = data;
+        queue[queue.length - 1] = entry;
+        this.unreliableDropped++;
+        return true;
+      }
+    }
+    if (!reliable && this.maxUnreliableRun > 0) {
       let run = 0;
       for (let i = queue.length - 1; i >= 0 && !queue[i].reliable; i--) {
         if (++run === this.maxUnreliableRun) {
