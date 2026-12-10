@@ -400,12 +400,12 @@ function calm(elapsed) {
   v.velocity[0] = v.velocity[1] = v.velocity[2] = 0;
   sv.time = 1000;
   Object.assign(sv.autosave, {
-    secret_boost: 0,
-    prev_health: 100,
-    prev_secrets: qcvm.prGlobalStruct.found_secrets,
+    secretBoost: 0,
+    prevHealth: 100,
+    prevSecrets: qcvm.prGlobalStruct.found_secrets,
     time: 1000 - elapsed,
-    hurt_time: 0,
-    shoot_time: 0,
+    hurtTime: 0,
+    shootTime: 0,
     cheat: 0,
   });
 }
@@ -485,13 +485,13 @@ Deno.test("sv_autosave: what holds a save back", async () => {
     player().health = 90;
   });
   held("hurt 2 s ago", () => {
-    sv.autosave.hurt_time = 998;
+    sv.autosave.hurtTime = 998;
   });
   held("firing", () => {
     player().button0 = 1;
   });
   held("fired 2 s ago", () => {
-    sv.autosave.shoot_time = 998;
+    sv.autosave.shootTime = 998;
   });
   held("moving", () => {
     player().velocity[0] = 101;
@@ -539,7 +539,7 @@ Deno.test("sv_autosave: Ironwail's score", async () => {
   };
   const health = (now, before = now) => () => {
     player().health = now;
-    sv.autosave.prev_health = before;
+    sv.autosave.prevHealth = before;
   };
 
   // low health saves less often; armor counts toward the 100
@@ -554,7 +554,7 @@ Deno.test("sv_autosave: Ironwail's score", async () => {
   at("25 s", 25, () => {}, false);
   at("health pickup", 25, health(100, 80), true);
   at("secret", 25, () => {
-    sv.autosave.prev_secrets = -1;
+    sv.autosave.prevSecrets = -1;
   }, true);
   at("teleport", 16, () => {
     player().teleport_time = sv.time;

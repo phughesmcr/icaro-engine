@@ -97,7 +97,7 @@ export function setupNetServer(
 }
 
 /**
- * What SV_CheckForNewClients does, minus SV_ConnectClient. Throws where the
+ * What svCheckForNewClients does, minus svConnectClient. Throws where the
  * real one would call Sys_Error.
  */
 export function svCheckForNewClients() {

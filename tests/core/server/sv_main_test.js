@@ -27,7 +27,7 @@ import {
   svc_sound,
   svc_stufftext,
 } from "../../../src/games/shared/protocol.ts";
-import { client_t, sv, svs } from "../../../src/core/server/server.ts";
+import { Client, sv, svs } from "../../../src/core/server/server.ts";
 import { r_bound } from "../../../src/core/draw/r_bind.ts";
 import { net_state } from "../../../src/core/net/net_state.ts";
 import {
@@ -40,23 +40,23 @@ import {
 } from "../../../src/core/server/sv_phys.ts";
 import { sv_altnoclip } from "../../../src/core/server/sv_user.ts";
 import {
-  SV_AddSkyRoomToPVS,
   sv_aim,
-  SV_CheckMovevars,
-  SV_ClearDatagram,
-  SV_ClientDatagramSize,
-  SV_CopyServerDatagram,
-  SV_DropClient,
-  SV_FatPVS,
-  SV_ParseSkyRoom,
-  SV_RateCanPacket,
-  SV_RateCharge,
-  SV_StartParticle,
-  SV_StartSound,
-  SV_WriteClientdataToMessage,
-  SV_WriteEntitiesToClient,
-  SV_WriteMovevars,
-  SV_WritePlayersToClient,
+  svAddSkyRoomToPVS,
+  svCheckMovevars,
+  svClearDatagram,
+  svClientDatagramSize,
+  svCopyServerDatagram,
+  svDropClient,
+  svFatPVS,
+  svParseSkyRoom,
+  svRateCanPacket,
+  svRateCharge,
+  svStartParticle,
+  svStartSound,
+  svWriteClientdataToMessage,
+  svWriteEntitiesToClient,
+  svWriteMovevars,
+  svWritePlayersToClient,
 } from "../../../src/core/server/sv_main.ts";
 import { server_context } from "../../../src/core/host/server_context.ts";
 import { host_state } from "../../../src/core/host/host_state.ts";
@@ -74,11 +74,11 @@ import {
   Host_Shutdown,
   Host_ShutdownServer,
 } from "../../../src/core/host/host.ts";
-import { SV_RunClients } from "../../../src/core/server/sv_user.ts";
+import { svRunClients } from "../../../src/core/server/sv_user.ts";
 import { SV_TestState } from "../../support/sv_test_state.js";
 
 // QuakeSpasm and Quakespasm-Spiked's "1" ("ericw -- turn autoaim off by
-// default. was 0.93"): PF_aim finds no target, so shots go where the player
+// default. was 0.93"): pfAim finds no target, so shots go where the player
 // looks
 Deno.test("sv_aim defaults to 1, autoaim off", () => {
   assertEqual(sv_aim.string, "1", "sv_aim");
@@ -87,10 +87,10 @@ Deno.test("sv_aim defaults to 1, autoaim off", () => {
 
 Deno.test("SV_StartSound encodes the source edict index", () => {
   const oldProgsSV = server_context.sv;
-  const oldNumEdicts = sv.num_edicts;
-  const oldMaxEdicts = sv.max_edicts;
-  const oldSound1 = sv.sound_precache[1];
-  const oldSound2 = sv.sound_precache[2];
+  const oldNumEdicts = sv.numEdicts;
+  const oldMaxEdicts = sv.maxEdicts;
+  const oldSound1 = sv.soundPrecache[1];
+  const oldSound2 = sv.soundPrecache[2];
   const oldDatagramData = sv.datagram.data;
   const oldDatagramMaxsize = sv.datagram.maxsize;
   const oldDatagramCursize = sv.datagram.cursize;
@@ -99,18 +99,18 @@ Deno.test("SV_StartSound encodes the source edict index", () => {
 
   try {
     server_context.sv = sv;
-    sv.num_edicts = 8;
-    sv.max_edicts = 600;
-    sv.sound_precache[1] = "test/entity.wav";
-    sv.sound_precache[2] = null;
-    sv.datagram.data = new Uint8Array(sv.datagram_buf.length);
-    sv.datagram.maxsize = sv.datagram_buf.length;
+    sv.numEdicts = 8;
+    sv.maxEdicts = 600;
+    sv.soundPrecache[1] = "test/entity.wav";
+    sv.soundPrecache[2] = null;
+    sv.datagram.data = new Uint8Array(sv.datagramBuf.length);
+    sv.datagram.maxsize = sv.datagramBuf.length;
     sv.datagram.cursize = 0;
     sv.datagram.allowoverflow = true;
     sv.datagram.overflowed = false;
 
     const entity = new Edict(7, 105);
-    SV_StartSound(entity, 3, "test/entity.wav", 255, 1);
+    svStartSound(entity, 3, "test/entity.wav", 255, 1);
 
     const data = sv.datagram.data;
     const packedChannel = data[2] | (data[3] << 8);
@@ -124,17 +124,17 @@ Deno.test("SV_StartSound encodes the source edict index", () => {
     // Quakespasm-Spiked SV_StartSound2: a channel past 7 goes with a large
     // entity, and a volume over 255 is clamped to the default
     sv.datagram.cursize = 0;
-    SV_StartSound(entity, 8, "test/entity.wav", 510, 1);
+    svStartSound(entity, 8, "test/entity.wav", 510, 1);
     assertEqual(data[1], SND_LARGEENTITY, "large entity");
     assertEqual(data[2] | (data[3] << 8), 7, "entity");
     assertEqual(data[4], 8, "channel");
     assertEqual(data[5], 1, "sound precache index after a channel");
   } finally {
     server_context.sv = oldProgsSV;
-    sv.num_edicts = oldNumEdicts;
-    sv.max_edicts = oldMaxEdicts;
-    sv.sound_precache[1] = oldSound1;
-    sv.sound_precache[2] = oldSound2;
+    sv.numEdicts = oldNumEdicts;
+    sv.maxEdicts = oldMaxEdicts;
+    sv.soundPrecache[1] = oldSound1;
+    sv.soundPrecache[2] = oldSound2;
     sv.datagram.data = oldDatagramData;
     sv.datagram.maxsize = oldDatagramMaxsize;
     sv.datagram.cursize = oldDatagramCursize;
@@ -147,7 +147,7 @@ function writeAndReadItems(ent) {
   const msg = new SizeBuf();
   szAlloc(msg, 64);
   host_state.sv_player = ent;
-  SV_WriteClientdataToMessage(ent, msg);
+  svWriteClientdataToMessage(ent, msg);
 
   const view = new DataView(msg.data.buffer, msg.data.byteOffset, msg.cursize);
   assertEqual(msg.data[0], svc_clientdata, "clientdata opcode");
@@ -191,16 +191,16 @@ Deno.test("SV_WriteClientdataToMessage packs an optional items2 field", () => {
 
 Deno.test("SV_WriteClientdataToMessage with a dmg_inflictor that names no edict is a Host_Error", () => {
   const oldEdicts = sv.edicts;
-  const oldNumEdicts = sv.num_edicts;
-  const oldMaxEdicts = sv.max_edicts;
+  const oldNumEdicts = sv.numEdicts;
+  const oldMaxEdicts = sv.maxEdicts;
   const oldSV = server_context.sv;
   const oldHostError = server_context.Host_Error;
   const oldPlayer = host_state.sv_player;
   const errors = [];
   try {
     sv.edicts = prAllocEdicts(2, 105);
-    sv.num_edicts = 2;
-    sv.max_edicts = 2;
+    sv.numEdicts = 2;
+    sv.maxEdicts = 2;
     server_context.sv = sv;
     server_context.Host_Error = (message) => {
       errors.push(message);
@@ -213,14 +213,14 @@ Deno.test("SV_WriteClientdataToMessage with a dmg_inflictor that names no edict 
     const msg = new SizeBuf();
     szAlloc(msg, 64);
     try {
-      SV_WriteClientdataToMessage(ent, msg);
+      svWriteClientdataToMessage(ent, msg);
     } catch (_) {
       // the Host_Error
     }
   } finally {
     sv.edicts = oldEdicts;
-    sv.num_edicts = oldNumEdicts;
-    sv.max_edicts = oldMaxEdicts;
+    sv.numEdicts = oldNumEdicts;
+    sv.maxEdicts = oldMaxEdicts;
     server_context.sv = oldSV;
     server_context.Host_Error = oldHostError;
     host_state.sv_player = oldPlayer;
@@ -238,7 +238,7 @@ Deno.test("SV_DropClient logs the removal with Sys_Printf, as WinQuake's host.c 
   const printed = [];
 
   try {
-    const client = new client_t();
+    const client = new Client();
     client.active = true;
     client.name = "100%s";
     svs.clients = [client];
@@ -247,7 +247,7 @@ Deno.test("SV_DropClient logs the removal with Sys_Printf, as WinQuake's host.c 
     conSetPrintFunctions((fmt) => printed.push(String(fmt)), () => {});
     console.log = (line) => logged.push(line);
 
-    SV_DropClient(client, true);
+    svDropClient(client, true);
   } finally {
     console.log = oldLog;
     conSetPrintFunctions(null, null);
@@ -261,7 +261,7 @@ Deno.test("SV_DropClient logs the removal with Sys_Printf, as WinQuake's host.c 
   assertEqual(printed.length, 0, "nothing in the game console");
 });
 
-// PROTO-1: SV_CopyServerDatagram copies sv.datagram into a client's datagram
+// PROTO-1: svCopyServerDatagram copies sv.datagram into a client's datagram
 // whole when it fits, as id does (sv_main.c:738-739), and otherwise copies
 // whole sound and particle messages from its start while they fit, where id
 // copies nothing. QuakeC MSG_BROADCAST bytes between them are never split.
@@ -277,17 +277,17 @@ const _org = new Float32Array(3);
 const _dir = new Float32Array(3);
 
 // Runs body with sv.datagram, the sound precache and the edict count set up
-// for SV_StartSound and SV_StartParticle, then restores them.
+// for svStartSound and svStartParticle, then restores them.
 function withServer(body) {
   const printed = [];
   common.conSetPrintFunctions((fmt) => printed.push(fmt), () => {});
 
   const saved = {
     progs_sv: server_context.sv,
-    num_edicts: sv.num_edicts,
-    max_edicts: sv.max_edicts,
-    sound1: sv.sound_precache[1],
-    sound2: sv.sound_precache[2],
+    numEdicts: sv.numEdicts,
+    maxEdicts: sv.maxEdicts,
+    sound1: sv.soundPrecache[1],
+    sound2: sv.soundPrecache[2],
     data: sv.datagram.data,
     maxsize: sv.datagram.maxsize,
     cursize: sv.datagram.cursize,
@@ -297,23 +297,23 @@ function withServer(body) {
 
   try {
     server_context.sv = sv;
-    sv.num_edicts = 8;
-    sv.max_edicts = 600;
-    sv.sound_precache[1] = "test/a.wav";
-    sv.sound_precache[2] = null;
+    sv.numEdicts = 8;
+    sv.maxEdicts = 600;
+    sv.soundPrecache[1] = "test/a.wav";
+    sv.soundPrecache[2] = null;
     sv.datagram.data = new Uint8Array(MAX_DATAGRAM);
     sv.datagram.maxsize = MAX_DATAGRAM;
     sv.datagram.allowoverflow = true;
-    SV_ClearDatagram();
+    svClearDatagram();
 
     body(new Edict(7, 105), printed);
   } finally {
-    SV_ClearDatagram();
+    svClearDatagram();
     server_context.sv = saved.progs_sv;
-    sv.num_edicts = saved.num_edicts;
-    sv.max_edicts = saved.max_edicts;
-    sv.sound_precache[1] = saved.sound1;
-    sv.sound_precache[2] = saved.sound2;
+    sv.numEdicts = saved.numEdicts;
+    sv.maxEdicts = saved.maxEdicts;
+    sv.soundPrecache[1] = saved.sound1;
+    sv.soundPrecache[2] = saved.sound2;
     sv.datagram.data = saved.data;
     sv.datagram.maxsize = saved.maxsize;
     sv.datagram.cursize = saved.cursize;
@@ -324,11 +324,11 @@ function withServer(body) {
 }
 
 function sound(entity) {
-  SV_StartSound(entity, 1, "test/a.wav", 255, 1);
+  svStartSound(entity, 1, "test/a.wav", 255, 1);
 }
 
 function particle() {
-  SV_StartParticle(_org, _dir, 73, 20);
+  svStartParticle(_org, _dir, 73, 20);
 }
 
 // a QuakeC MSG_BROADCAST message, written a byte at a time
@@ -365,7 +365,7 @@ Deno.test("a server datagram that fits is copied whole, as in id", () => {
     assertEqual(size, PARTICLE_SIZE + 5 + SOUND_SIZE + 3, "datagram size");
 
     const msg = clientMsg(40, size + 1);
-    SV_CopyServerDatagram(msg);
+    svCopyServerDatagram(msg);
     assertPrefix(msg, 40, size, "whole");
   });
 });
@@ -382,26 +382,26 @@ Deno.test("a server datagram that does not fit keeps its first whole messages", 
     // room for the first two and part of the third
     const two = PARTICLE_SIZE + SOUND_SIZE;
     const msg = clientMsg(100, two + 10);
-    SV_CopyServerDatagram(msg);
+    svCopyServerDatagram(msg);
     assertPrefix(msg, 100, two, "first two");
 
     // id's strict <: a message that would fill the datagram exactly is left out
     const exact = clientMsg(100, two);
-    SV_CopyServerDatagram(exact);
+    svCopyServerDatagram(exact);
     assertPrefix(exact, 100, PARTICLE_SIZE, "strict <");
 
     const one = clientMsg(100, two + 1);
-    SV_CopyServerDatagram(one);
+    svCopyServerDatagram(one);
     assertPrefix(one, 100, two, "one byte more");
 
     // the whole-copy check is strict too
     const whole = sv.datagram.cursize;
     const full = clientMsg(0, whole);
-    SV_CopyServerDatagram(full);
+    svCopyServerDatagram(full);
     assertPrefix(full, 0, whole - SOUND_SIZE, "whole size: partial");
 
     const none = clientMsg(0, PARTICLE_SIZE);
-    SV_CopyServerDatagram(none);
+    svCopyServerDatagram(none);
     assertEqual(none.cursize, 0, "not even the first message fits");
   });
 });
@@ -414,18 +414,18 @@ Deno.test("QuakeC broadcast bytes between messages are copied whole or not at al
 
     // the first sound and half the QuakeC bytes fit: only the sound
     const msg = clientMsg(0, SOUND_SIZE + 6);
-    SV_CopyServerDatagram(msg);
+    svCopyServerDatagram(msg);
     assertPrefix(msg, 0, SOUND_SIZE, "QuakeC chunk left out");
 
     const more = clientMsg(0, SOUND_SIZE + 11);
-    SV_CopyServerDatagram(more);
+    svCopyServerDatagram(more);
     assertPrefix(more, 0, SOUND_SIZE + 10, "QuakeC chunk copied whole");
   });
 });
 
 Deno.test("a full frame still sends a network client its first particles", () => {
   withServer(() => {
-    // SV_StartParticle stops at MAX_DATAGRAM - 18
+    // svStartParticle stops at MAX_DATAGRAM - 18
     for (let i = 0; i <= MAX_DATAGRAM / PARTICLE_SIZE; i++) {
       particle();
     }
@@ -437,24 +437,24 @@ Deno.test("a full frame still sends a network client its first particles", () =>
 
     // a 1400-byte client datagram with the entity writers' 54 bytes left
     const msg = clientMsg(1346, 54);
-    SV_CopyServerDatagram(msg);
+    svCopyServerDatagram(msg);
     assertPrefix(msg, 1346, 2 * PARTICLE_SIZE, "two particles");
   });
 });
 
 Deno.test("stale marks fall back to id's all-or-nothing copy", () => {
   withServer((entity, printed) => {
-    // SV_ClearDatagram forgets the last frame's marks
+    // svClearDatagram forgets the last frame's marks
     sound(entity);
     sound(entity);
-    SV_ClearDatagram();
+    svClearDatagram();
     qcBytes(3 * SOUND_SIZE);
     const cleared = clientMsg(0, SOUND_SIZE + 5);
-    SV_CopyServerDatagram(cleared);
+    svCopyServerDatagram(cleared);
     assertEqual(cleared.cursize, 0, "no marks after SV_ClearDatagram");
 
     // an overflow clears sv.datagram mid-frame: its marks no longer apply
-    SV_ClearDatagram();
+    svClearDatagram();
     sv.datagram.maxsize = 3 * SOUND_SIZE;
     sound(entity);
     sound(entity);
@@ -467,32 +467,32 @@ Deno.test("stale marks fall back to id's all-or-nothing copy", () => {
     );
     sound(entity);
     const overflowed = clientMsg(0, sv.datagram.cursize - 1);
-    SV_CopyServerDatagram(overflowed);
+    svCopyServerDatagram(overflowed);
     assertEqual(overflowed.cursize, 0, "nothing copied after an overflow");
 
-    // cursize reset without SV_ClearDatagram (as SV_SpawnServer and other
+    // cursize reset without svClearDatagram (as svSpawnServer and other
     // tests do): marks past cursize are ignored
     sv.datagram.maxsize = MAX_DATAGRAM;
     sv.datagram.overflowed = false;
-    SV_ClearDatagram();
+    svClearDatagram();
     sound(entity);
     sound(entity);
     sound(entity);
     sv.datagram.cursize = 0;
     qcBytes(2 * SOUND_SIZE);
     const reset = clientMsg(0, SOUND_SIZE + 5);
-    SV_CopyServerDatagram(reset);
+    svCopyServerDatagram(reset);
     assertEqual(reset.cursize, 0, "marks past cursize ignored");
 
     // the next mark after such a reset starts a fresh table
-    SV_ClearDatagram();
+    svClearDatagram();
     sound(entity);
     sound(entity);
     sv.datagram.cursize = 0;
     sound(entity);
     qcBytes(2 * SOUND_SIZE);
     const fresh = clientMsg(0, SOUND_SIZE + 5);
-    SV_CopyServerDatagram(fresh);
+    svCopyServerDatagram(fresh);
     assertPrefix(fresh, 0, SOUND_SIZE, "fresh marks");
   });
 });
@@ -505,14 +505,14 @@ Deno.test("stale marks fall back to id's all-or-nothing copy", () => {
 Deno.test("the loopback client gets MAX_DATAGRAM, more than id's 1024", () => {
   const sock = new qsocket_t();
   sock.address = "LOCAL"; // net_loop.ts's server-side socket
-  assertEqual(SV_ClientDatagramSize(sock), MAX_DATAGRAM, "local limit");
+  assertEqual(svClientDatagramSize(sock), MAX_DATAGRAM, "local limit");
   if (!(MAX_DATAGRAM > MAX_DATAGRAM_ID)) {
     throw new Error("MAX_DATAGRAM must exceed id's 1024");
   }
   // a sock.maxdatagram on the loopback socket doesn't shrink it
   sock.maxdatagram = 1150;
   assertEqual(
-    SV_ClientDatagramSize(sock),
+    svClientDatagramSize(sock),
     MAX_DATAGRAM,
     "local limit ignores maxdatagram",
   );
@@ -524,41 +524,41 @@ Deno.test("a WebTransport client gets its datagram limit, capped at DATAGRAM_MTU
 
   // a typical maxDatagramSize less the 9-byte transport header
   sock.maxdatagram = 1150;
-  assertEqual(SV_ClientDatagramSize(sock), 1150, "path limit");
+  assertEqual(svClientDatagramSize(sock), 1150, "path limit");
 
   sock.maxdatagram = 1404; // localhost after path MTU discovery
   assertEqual(
-    SV_ClientDatagramSize(sock),
+    svClientDatagramSize(sock),
     DATAGRAM_MTU,
     "capped at DATAGRAM_MTU",
   );
 
   sock.maxdatagram = 65527;
   assertEqual(
-    SV_ClientDatagramSize(sock),
+    svClientDatagramSize(sock),
     DATAGRAM_MTU,
     "a huge value is capped",
   );
 
   sock.maxdatagram = 1150.7;
-  assertEqual(SV_ClientDatagramSize(sock), 1150, "whole bytes");
+  assertEqual(svClientDatagramSize(sock), 1150, "whole bytes");
 
   // below id's 1024 the floor keeps room for the fixed prefix; the driver
   // sends the rare larger message on its reliable fallback
   sock.maxdatagram = 300;
-  assertEqual(SV_ClientDatagramSize(sock), MAX_DATAGRAM_ID, "floor");
+  assertEqual(svClientDatagramSize(sock), MAX_DATAGRAM_ID, "floor");
 });
 
 Deno.test("an unknown datagram limit falls back to id's MAX_DATAGRAM", () => {
   const sock = new qsocket_t();
   sock.address = "10.0.0.1:40001";
   assertEqual(sock.maxdatagram, 0, "a new qsocket_t has no limit");
-  assertEqual(SV_ClientDatagramSize(sock), MAX_DATAGRAM_ID, "zero");
+  assertEqual(svClientDatagramSize(sock), MAX_DATAGRAM_ID, "zero");
 
   for (const v of [-1, NaN, Infinity, undefined, null, "1200"]) {
     sock.maxdatagram = v;
     assertEqual(
-      SV_ClientDatagramSize(sock),
+      svClientDatagramSize(sock),
       MAX_DATAGRAM_ID,
       "maxdatagram " + String(v),
     );
@@ -566,14 +566,14 @@ Deno.test("an unknown datagram limit falls back to id's MAX_DATAGRAM", () => {
 
   // a driver that never sets the field (as the fakes in sv_signon_test.js)
   assertEqual(
-    SV_ClientDatagramSize({ driver: 0, disconnected: false }),
+    svClientDatagramSize({ driver: 0, disconnected: false }),
     MAX_DATAGRAM_ID,
     "no field",
   );
 });
 
 // _movevars carries edgefriction, sv_maxvelocity and sv_altnoclip as args 11
-// to 13, and SV_CheckMovevars re-sends it when any of them changes.
+// to 13, and svCheckMovevars re-sends it when any of them changes.
 function stufftextOf(msg) {
   assert(
     msg.cursize > 0 && msg.data[0] === svc_stufftext,
@@ -595,7 +595,7 @@ Deno.test("SV_WriteMovevars sends edgefriction, sv_maxvelocity and sv_altnoclip 
     const msg = new SizeBuf();
     msg.data = new Uint8Array(256);
     msg.maxsize = 256;
-    SV_WriteMovevars(msg);
+    svWriteMovevars(msg);
     const args = stufftextOf(msg).trim().split(" ");
     assert(
       args[0] === "_movevars" && args.length === 14,
@@ -610,20 +610,20 @@ Deno.test("SV_WriteMovevars sends edgefriction, sv_maxvelocity and sv_altnoclip 
 });
 
 Deno.test("SV_CheckMovevars re-sends on an edgefriction, sv_maxvelocity or sv_altnoclip change", () => {
-  const msg = sv.reliable_datagram;
+  const msg = sv.reliableDatagram;
   const oldData = msg.data, oldMax = msg.maxsize;
   const old = MOVEVARS_ARGS.map(([cvar]) => cvar.value);
   try {
     msg.data = new Uint8Array(1024);
     msg.maxsize = 1024;
-    SV_CheckMovevars(); // sync the snapshot
+    svCheckMovevars(); // sync the snapshot
     szClear(msg);
-    SV_CheckMovevars();
+    svCheckMovevars();
     assert(msg.cursize === 0, "nothing changed, nothing to send");
 
     for (const [cvar, index] of MOVEVARS_ARGS) {
       cvar.value = cvar.value !== 0 ? 0 : 1;
-      SV_CheckMovevars();
+      svCheckMovevars();
       const args = stufftextOf(msg).trim().split(" ");
       assertEqual(args[0], "_movevars", cvar.name + " sent");
       assertEqual(args[index], String(cvar.value), cvar.name);
@@ -631,7 +631,7 @@ Deno.test("SV_CheckMovevars re-sends on an edgefriction, sv_maxvelocity or sv_al
     }
   } finally {
     MOVEVARS_ARGS.forEach(([cvar], i) => cvar.value = old[i]);
-    SV_CheckMovevars(); // leave the snapshot matching the cvars
+    svCheckMovevars(); // leave the snapshot matching the cvars
     szClear(msg);
     msg.data = oldData;
     msg.maxsize = oldMax;
@@ -666,12 +666,12 @@ function withSavedServer(fn) {
 Deno.test("SV_WriteEntitiesToClient sends an entity in MAX_ENT_LEAFS leafs even if none is visible", () => {
   withSavedServer(() => {
     const edicts = prAllocEdicts(8, 105);
-    server_context.sv = { max_edicts: 8, num_edicts: 8, edicts };
-    sv.num_edicts = 8;
-    sv.model_precache = ["", "maps/x.bsp", "progs/a.mdl"];
+    server_context.sv = { maxEdicts: 8, numEdicts: 8, edicts };
+    sv.numEdicts = 8;
+    sv.modelPrecache = ["", "maps/x.bsp", "progs/a.mdl"];
     svs.maxclients = 1;
 
-    const client = new client_t();
+    const client = new Client();
     const pvs = new Uint8Array([1]); // only leaf 0 visible
     for (const e of [2, 3]) {
       edicts[e].v.modelindex = 2;
@@ -686,7 +686,7 @@ Deno.test("SV_WriteEntitiesToClient sends an entity in MAX_ENT_LEAFS leafs even 
         }
       }
 
-      SV_WriteEntitiesToClient(client, edicts[1], pvs, makeMsg(1024));
+      svWriteEntitiesToClient(client, edicts[1], pvs, makeMsg(1024));
       const pack = client.frames[0].entities;
       assert(
         pack.num_entities === 1,
@@ -715,7 +715,7 @@ function withStrings(fn) {
 Deno.test("SV_WritePlayersToClient sends a player in MAX_ENT_LEAFS leafs even if none is visible", () => {
   withSavedServer(() => {
     const edicts = prAllocEdicts(4, 105);
-    sv.model_precache = ["", "progs/player.mdl"];
+    sv.modelPrecache = ["", "progs/player.mdl"];
     sv.time = 1;
     svs.maxclients = 2;
     svs.clients = [];
@@ -746,12 +746,12 @@ Deno.test("SV_WritePlayersToClient sends a player in MAX_ENT_LEAFS leafs even if
 
       // the viewer is skipped by the PVS test, so only `other` can be sent
       const msg = makeMsg(1024);
-      SV_WritePlayersToClient(svs.clients[0], edicts[1], pvs, msg);
+      svWritePlayersToClient(svs.clients[0], edicts[1], pvs, msg);
       const before = msg.cursize;
 
       svs.clients[1].active = false;
       const alone = makeMsg(1024);
-      SV_WritePlayersToClient(svs.clients[0], edicts[1], pvs, alone);
+      svWritePlayersToClient(svs.clients[0], edicts[1], pvs, alone);
       svs.clients[1].active = true;
 
       assert(
@@ -765,9 +765,9 @@ Deno.test("SV_WritePlayersToClient sends a player in MAX_ENT_LEAFS leafs even if
 Deno.test("nodrawtoclient and its kin keep an entity or player from a client", () => {
   withSavedServer(() => {
     const edicts = prAllocEdicts(10, 125);
-    server_context.sv = { max_edicts: 10, num_edicts: 10, edicts };
-    sv.num_edicts = 10;
-    sv.model_precache = ["", "progs/player.mdl", "progs/a.mdl"];
+    server_context.sv = { maxEdicts: 10, numEdicts: 10, edicts };
+    sv.numEdicts = 10;
+    sv.modelPrecache = ["", "progs/player.mdl", "progs/a.mdl"];
     svs.maxclients = 2;
     const clientOf = (i) => ({
       active: true,
@@ -812,8 +812,8 @@ Deno.test("nodrawtoclient and its kin keep an entity or player from a client", (
       const pvs = new Uint8Array([1]);
 
       withStrings(() => {
-        const client = new client_t();
-        SV_WriteEntitiesToClient(client, edicts[1], pvs, makeMsg(1024));
+        const client = new Client();
+        svWriteEntitiesToClient(client, edicts[1], pvs, makeMsg(1024));
         const pack = client.frames[0].entities;
         const sent = [];
         for (let i = 0; i < pack.num_entities; i++) {
@@ -826,15 +826,15 @@ Deno.test("nodrawtoclient and its kin keep an entity or player from a client", (
       });
 
       const both = makeMsg(1024);
-      SV_WritePlayersToClient(svs.clients[0], edicts[1], pvs, both);
+      svWritePlayersToClient(svs.clients[0], edicts[1], pvs, both);
       edicts[2]._fieldAccessor.setInt32(prExtfields.nodrawtoclient, viewer);
       const hidden = makeMsg(1024);
-      SV_WritePlayersToClient(svs.clients[0], edicts[1], pvs, hidden);
+      svWritePlayersToClient(svs.clients[0], edicts[1], pvs, hidden);
       assert(hidden.cursize < both.cursize, "the other player is hidden");
 
       edicts[1]._fieldAccessor.setInt32(prExtfields.nodrawtoclient, viewer);
       const own = makeMsg(1024);
-      SV_WritePlayersToClient(svs.clients[0], edicts[1], pvs, own);
+      svWritePlayersToClient(svs.clients[0], edicts[1], pvs, own);
       assert(own.cursize === hidden.cursize, "a player still gets themself");
     } finally {
       Object.assign(prExtfields, saved);
@@ -845,8 +845,8 @@ Deno.test("nodrawtoclient and its kin keep an entity or player from a client", (
 Deno.test("customizeentityforclient hides an entity by returning 0, with self and other put back", () => {
   withSavedServer(() => {
     const edicts = prAllocEdicts(3, 109);
-    server_context.sv = { max_edicts: 3, num_edicts: 3, edicts };
-    sv.num_edicts = 3;
+    server_context.sv = { maxEdicts: 3, numEdicts: 3, edicts };
+    sv.numEdicts = 3;
     svs.maxclients = 1;
     const savedField = prExtfields.customizeentityforclient;
     const saved = {
@@ -882,8 +882,8 @@ Deno.test("customizeentityforclient hides an entity by returning 0, with self an
       withStrings(() => {
         for (const shown of [0, 1]) {
           qcvm.prGlobalsFloat[result] = shown;
-          const client = new client_t();
-          SV_WriteEntitiesToClient(
+          const client = new Client();
+          svWriteEntitiesToClient(
             client,
             edicts[1],
             new Uint8Array([1]),
@@ -913,7 +913,7 @@ Deno.test("SV_FatPVS is sized from the world model, not a fixed MAX_MAP_LEAFS", 
     };
     for (const numleafs of [8192, 20000]) {
       sv.worldmodel = { numleafs, leafs: [{}], nodes: [leaf] };
-      const pvs = SV_FatPVS(new Float32Array(3));
+      const pvs = svFatPVS(new Float32Array(3));
       const fatbytes = (numleafs + 31) >> 3;
       // The bits come from Mod_LeafPVS, whose buffer mod_shared.ts still
       // sizes from MAX_MAP_LEAFS, so only check fatpvs' own size here.
@@ -941,7 +941,7 @@ Deno.test("server_context: every slot is its owner's", () => {
     Host_ClearMemory,
     Host_Shutdown,
     Host_ShutdownServer,
-    SV_DropClient,
+    svDropClient,
   };
   for (const [name, value] of Object.entries(expected)) {
     if (server_context[name] !== value) {
@@ -961,12 +961,12 @@ Deno.test("SV_RunClients drops a client whose connection fails through server_co
   const restore = SV_TestState({
     svs: { maxclients: 1, clients: [client] },
   });
-  const oldDrop = server_context.SV_DropClient;
-  server_context.SV_DropClient = (_client, crash) => dropped.push(crash);
+  const oldDrop = server_context.svDropClient;
+  server_context.svDropClient = (_client, crash) => dropped.push(crash);
   try {
-    SV_RunClients();
+    svRunClients();
   } finally {
-    server_context.SV_DropClient = oldDrop;
+    server_context.svDropClient = oldDrop;
     restore();
   }
   if (dropped.length !== 1 || dropped[0] !== false) {
@@ -994,7 +994,7 @@ Deno.test("sv_main gives the renderer's debug view the server's player", () => {
 
 /** Snapshots of `size` bytes a client takes from a 20 Hz server */
 function paced(rate, size, seconds) {
-  const client = new client_t();
+  const client = new Client();
   client.netconnection = { driver: 1 };
   client.rate = rate;
   let bytes = 0;
@@ -1002,8 +1002,8 @@ function paced(rate, size, seconds) {
   let longest = 0;
   for (let tick = 0; tick < seconds * 20; tick++) {
     const now = 100 + tick / 20;
-    if (SV_RateCanPacket(client, now) === false) continue;
-    SV_RateCharge(client, size, now);
+    if (svRateCanPacket(client, now) === false) continue;
+    svRateCharge(client, size, now);
     bytes += size + 10; // the transport's header is charged too
     longest = Math.max(longest, now - last);
     last = now;
@@ -1021,19 +1021,19 @@ Deno.test("a client's rate holds its bytes down without long gaps (QW Netchan_Ca
 });
 
 Deno.test("loopback has no budget, and a paused server owes nothing", () => {
-  const client = new client_t();
+  const client = new Client();
   client.rate = 500;
   client.netconnection = { driver: 0 };
-  SV_RateCharge(client, 5000, 100);
+  svRateCharge(client, 5000, 100);
   assertEqual(client.cleartime, 0, "loopback");
 
   client.netconnection = { driver: 1 };
-  SV_RateCharge(client, 5000, 100);
+  svRateCharge(client, 5000, 100);
   assertEqual(client.cleartime, 110.02, "owed");
   const paused = sv.paused;
   sv.paused = true;
   try {
-    SV_RateCharge(client, 5000, 101);
+    svRateCharge(client, 5000, 101);
   } finally {
     sv.paused = paused;
   }
@@ -1042,8 +1042,8 @@ Deno.test("loopback has no budget, and a paused server owes nothing", () => {
 
 // Quakespasm-Spiked SV_SetupSkyRoom, SV_WriteEntitiesToClient
 Deno.test("the worldspawn skyroom's PVS is added to the viewer's", () => {
-  assert(SV_ParseSkyRoom('{\n"classname" "worldspawn"\n}') === null, "none");
-  const room = SV_ParseSkyRoom('{\n"_skyroom" "100 0 0 0.5 10 0 0 1"\n}');
+  assert(svParseSkyRoom('{\n"classname" "worldspawn"\n}') === null, "none");
+  const room = svParseSkyRoom('{\n"_skyroom" "100 0 0 0.5 10 0 0 1"\n}');
   assert(room !== null && room[0] === 100 && room[3] === 0.5, "x and paralax");
 
   withSavedServer(() => {
@@ -1062,13 +1062,13 @@ Deno.test("the worldspawn skyroom's PVS is added to the viewer's", () => {
     const org = new Float32Array(3);
 
     sv.skyroomPos = null;
-    let pvs = SV_FatPVS(org);
-    SV_AddSkyRoomToPVS(org);
+    let pvs = svFatPVS(org);
+    svAddSkyRoomToPVS(org);
     assert(pvs[0] === 1, `no skyroom: ${pvs[0]}`);
 
     sv.skyroomPos = room;
-    pvs = SV_FatPVS(org);
-    SV_AddSkyRoomToPVS(org);
+    pvs = svFatPVS(org);
+    svAddSkyRoomToPVS(org);
     assert(pvs[0] === 3, `with the skyroom: ${pvs[0]}`);
     assert(org[0] === 0, "the view origin is left alone");
     sv.skyroomPos = null;

@@ -29,14 +29,14 @@ import {
 import { server_context } from "../host/server_context.ts";
 
 // the entity's model, when it is a brush model
-function PR_BrushModel(): model_t | null {
+function prBrushModel(): model_t | null {
   const modelindex = Math.trunc(G_EDICT(OFS_PARM0).v.modelindex);
   const model = server_context.sv?.models[modelindex] ?? null;
   return model !== null && model.type === mod_brush ? model : null;
 }
 
 // the surface the second parameter numbers in that model, or null
-function PR_Surface(model: model_t | null): msurface_t | null {
+function prSurface(model: model_t | null): msurface_t | null {
   const index = Math.trunc(G_FLOAT(OFS_PARM1));
   if (model === null || index < 0 || index >= model.nummodelsurfaces) {
     return null;
@@ -45,7 +45,7 @@ function PR_Surface(model: model_t | null): msurface_t | null {
 }
 
 // the position of a surface's vertex n (a view, not a copy)
-function PR_SurfaceVertex(
+function prSurfaceVertex(
   model: model_t,
   surf: msurface_t,
   n: number,
@@ -55,45 +55,57 @@ function PR_SurfaceVertex(
   return model.vertexes![vertex].position;
 }
 
-function PR_ReturnVector(x: number, y: number, z: number): void {
+function prReturnVector(x: number, y: number, z: number): void {
   G_FLOAT_SET(OFS_RETURN, x);
   G_FLOAT_SET(OFS_RETURN + 1, y);
   G_FLOAT_SET(OFS_RETURN + 2, z);
 }
 
-/** float(entity e, float s) getsurfacenumpoints = #434 */
-export function PF_getsurfacenumpoints(): void {
-  G_FLOAT_SET(OFS_RETURN, PR_Surface(PR_BrushModel())?.numedges ?? 0);
+/**
+ * float(entity e, float s) getsurfacenumpoints = #434
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_getsurfacenumpoints
+ */
+export function pfGetsurfacenumpoints(): void {
+  G_FLOAT_SET(OFS_RETURN, prSurface(prBrushModel())?.numedges ?? 0);
 }
 
-/** vector(entity e, float s, float n) getsurfacepoint = #435 */
-export function PF_getsurfacepoint(): void {
-  const model = PR_BrushModel();
-  const surf = PR_Surface(model);
+/**
+ * vector(entity e, float s, float n) getsurfacepoint = #435
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_getsurfacepoint
+ */
+export function pfGetsurfacepoint(): void {
+  const model = prBrushModel();
+  const surf = prSurface(model);
   const n = Math.trunc(G_FLOAT(OFS_PARM2));
   if (surf === null || n < 0 || n >= surf.numedges) {
-    PR_ReturnVector(0, 0, 0);
+    prReturnVector(0, 0, 0);
     return;
   }
-  const p = PR_SurfaceVertex(model!, surf, n);
-  PR_ReturnVector(p[0], p[1], p[2]);
+  const p = prSurfaceVertex(model!, surf, n);
+  prReturnVector(p[0], p[1], p[2]);
 }
 
-/** vector(entity e, float s) getsurfacenormal = #436 */
-export function PF_getsurfacenormal(): void {
-  const surf = PR_Surface(PR_BrushModel());
+/**
+ * vector(entity e, float s) getsurfacenormal = #436
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_getsurfacenormal
+ */
+export function pfGetsurfacenormal(): void {
+  const surf = prSurface(prBrushModel());
   if (surf === null) {
-    PR_ReturnVector(0, 0, 0);
+    prReturnVector(0, 0, 0);
     return;
   }
   const n = surf.plane!.normal;
   const side = (surf.flags & SURF_PLANEBACK) !== 0 ? -1 : 1;
-  PR_ReturnVector(side * n[0], side * n[1], side * n[2]);
+  prReturnVector(side * n[0], side * n[1], side * n[2]);
 }
 
-/** string(entity e, float s) getsurfacetexture = #437 */
-export function PF_getsurfacetexture(): void {
-  const surf = PR_Surface(PR_BrushModel());
+/**
+ * string(entity e, float s) getsurfacetexture = #437
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_getsurfacetexture
+ */
+export function pfGetsurfacetexture(): void {
+  const surf = prSurface(prBrushModel());
   const name = surf?.texinfo?.texture?.name ?? null;
   G_INT_SET(OFS_RETURN, name === null ? 0 : prSetTempString(name));
 }
@@ -105,7 +117,7 @@ const clipped = new Float32Array(3);
 // Quakespasm-Spiked and FTEQW the point is mirrored through the plane rather
 // than dropped onto it, which gives the same distance.
 // Quakespasm-Spiked pr_ext.c getsurface_clippointpoly
-function PR_ClipPointToSurface(
+function prClipPointToSurface(
   model: model_t,
   surf: msurface_t,
   point: Float32Array,
@@ -156,17 +168,18 @@ const found = new Float32Array(3);
 /**
  * float(entity e, vector p) getsurfacenearpoint = #438: the surface within 16
  * units that is closest to the point, or -1
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_getsurfacenearpoint
  */
-export function PF_getsurfacenearpoint(): void {
+export function pfGetsurfacenearpoint(): void {
   G_FLOAT_SET(OFS_RETURN, -1);
-  const model = PR_BrushModel();
+  const model = prBrushModel();
   if (model === null) return;
   const point = G_VECTOR(OFS_PARM1);
   let bestdist = 256;
   let best = -1;
   for (let i = 0; i < model.nummodelsurfaces; i++) {
     const surf = model.surfaces![model.firstmodelsurface + i];
-    const dist = PR_ClipPointToSurface(model, surf, point, found, bestdist);
+    const dist = prClipPointToSurface(model, surf, point, found, bestdist);
     if (dist < bestdist) {
       bestdist = dist;
       best = i;
@@ -175,14 +188,17 @@ export function PF_getsurfacenearpoint(): void {
   G_FLOAT_SET(OFS_RETURN, best);
 }
 
-/** vector(entity e, float s, vector p) getsurfaceclippedpoint = #439 */
-export function PF_getsurfaceclippedpoint(): void {
+/**
+ * vector(entity e, float s, vector p) getsurfaceclippedpoint = #439
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_getsurfaceclippedpoint
+ */
+export function pfGetsurfaceclippedpoint(): void {
   const point = G_VECTOR(OFS_PARM2);
   found.set(point);
-  const model = PR_BrushModel();
-  const surf = PR_Surface(model);
+  const model = prBrushModel();
+  const surf = prSurface(model);
   if (surf !== null) {
-    PR_ClipPointToSurface(model!, surf, point, found, 0x7fffffff);
+    prClipPointToSurface(model!, surf, point, found, 0x7fffffff);
   }
-  PR_ReturnVector(found[0], found[1], found[2]);
+  prReturnVector(found[0], found[1], found[2]);
 }

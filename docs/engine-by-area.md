@@ -194,7 +194,7 @@ Origin headers. December 2026.
 
 | Folder | Quake pieces |
 | --- | --- |
-| `src/core/server/` | sv_main, sv_phys, sv_move, sv_user, sv_send, world, server.h, and Icaro's sv_antilag. QW sv_nchan reliable-buffer behaviour is inside sv_main.ts SV_UpdateToReliableMessages. |
+| `src/core/server/` | sv_main, sv_phys, sv_move, sv_user, sv_send, world, server.h, and Icaro's sv_antilag. QW sv_nchan reliable-buffer behaviour is inside sv_main.ts svUpdateToReliableMessages. |
 | `src/core/host/host.ts` | Host_ServerFrame, as in WinQuake. QuakeWorld's name for this tick is SV_Frame. |
 | `src/core/host/host_cmd.ts` | map, changelevel, save and load, prespawn, spawn, begin, pause. |
 | `server/` | Thin Deno harness that calls the same src/core server loop. Not a second sv_*.c. |
@@ -235,7 +235,7 @@ searches, December 2026.
 | Tree | Status | C file | What that tree does | What src/ does |
 | --- | --- | --- | --- | --- |
 | Ironwail | Not ported | host_cmd.c | Host_Loadgame_f accepts SAVEGAME_VERSION_KEX 6. | host_cmd.ts accepts save version 5 only. |
-| Ironwail | Not ported | sv_phys.c | sv_gameplayfix_elevators nudges a rider up when a lift would crush them. | sv_phys.ts SV_PushMove blocks the rider. |
+| Ironwail | Not ported | sv_phys.c | sv_gameplayfix_elevators nudges a rider up when a lift would crush them. | sv_phys.ts svPushMove blocks the rider. |
 | Ironwail | Not ported | sv_main.c | sv_netsort keeps the nearest edicts when the client entity cap is hit. | No sv_netsort in sv_main.ts. Also: It changes which edicts the server sends. The cap is a net limit; the sort is server-side. |
 | Ironwail | Not ported | host.c | map_checks and Map_Checks_f. | Not in src/. Also: This is host.c, grouped with the server map path. |
 | Ironwail | Partial | host_cmd.c maps list | The maps list also prints the level title from Mod_LoadMapDescription. | The maps list prints filenames only. Also: The title would be read at model load. The command is the server maps list. |
@@ -298,7 +298,7 @@ Origin headers. December 2026.
 | Folder | Quake pieces |
 | --- | --- |
 | `src/core/progs/` | Interpreter, edicts, progs.dat, shared builtins, svQcvm and clQcvm. |
-| `src/core/server/progdefs.ts` | entvars_t, globalvars_t, and PROGHEADER_CRC 5927. |
+| `src/core/server/progdefs.ts` | EntVars, GlobalVars, and PROGHEADER_CRC 5927. |
 | `src/core/server/pr_cmds.ts` | Server builtins from pr_cmds.c. |
 | `src/core/client/cl_csqc.ts` | Client progs VM and CSQC builtins. Draw helpers live in gl_draw.ts. |
 
@@ -353,7 +353,7 @@ Ironwail, and sezero QuakeSpasm passes.
 | QSS and FTE | Not ported | QSS pr_ext.c, FTE pr_cmds.c | te_gunshot, te_spark, and the other QC temp-entity helpers (QSS registers #405 to 433 as well as FTE), except te_particlerain and te_particlesnow (#409, #410), which are in. Also: The effects would be temp entities on the client. The gap is the builtin set. | Not in the builtin set. |
 | FTE | Not ported | pr_cmds.c | addprogs and externcall (FTE_MULTIPROGS), isbackbuffered, uri_get, digest_hex, and sleep, fork, and abort. | Not in the builtin set. |
 | FTE | Not ported | pr_cmds.c | PF_lightstyle RGB vector (PEXT_LIGHTSTYLECOL). Also: The renderer applies lightstyles. The missing argument is the builtin. PEXT_LIGHTSTYLECOL is the net flag. | PF_lightstyle is 2-arg. |
-| FTE | Not ported | pr_cmds.ts | String clientstat. PR_CustomStat rejects ev_string. Also: SV_WriteStats is the server send path. This row is the QC stat type. | SV_WriteStats can send strings. Numeric clientstat is ported. |
+| FTE | Not ported | pr_cmds.ts | String clientstat. prCustomStat rejects ev_string. Also: svWriteStats is the server send path. This row is the QC stat type. | svWriteStats can send strings. Numeric clientstat is ported. |
 | FTE | Not ported | CSQC | skel_* skeletal CSQC, and shaderforname / forceshader (FTE_GFX_QUAKE3SHADERS). Also: shaderforname and forceshader are renderer features. The row is the CSQC VM. | Not in the HUD CSQC VM. |
 | FTE | Not ported | pr_cmds.c | timeofday and PF_calltimeofday. | Not in the builtin set. |
 | FTE | Not ported | builtins | stuffcmdflags and pointcontentsmask. Also: stuffcmdflags is the command buffer. pointcontentsmask is server world collision. The row is the builtin set. | Not in the builtin set. |
@@ -367,7 +367,7 @@ Source: Ironwail /tmp/ironwail/Quake and QuakeSpasm /tmp/quakespasm/Quake,
 compared with src/ Origin headers and symbol searches, December 2026.
 
 QuakeSpasm-Spiked: clientstat, HUD CSQC draw, DP math and FRIK strings that
-pr_extbuiltins already implements, pr_checkextension cvar (default 1), and
+prExtbuiltins already implements, pr_checkextension cvar (default 1), and
 checkextension's answers (see the shared row). These are in src/, so they are confirmation items,
 not gap rows.
 
@@ -425,7 +425,7 @@ andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
 | Split | protocol.h | svc_*, clc_*, protocol 15, and signon. Re-exported for any Quake-format game. | `src/core/common/protocol_defs.ts, src/games/shared/protocol.ts` | WinQuake |  |
 | Replaced | net_dgrm.c, net_win.c | Datagram driver and landriver registration. There is no landriver table; NET_Init in net_main.ts registers the browser drivers in net_drivers. net_dgrm.c's NET_Stats_f is in net_main.ts. | `src/app/net_browser.ts, src/platform/browser/net/, src/platform/net/` | WinQuake | WebTransport, WebSocket, and WebRTC replace UDP and IPX. The legacy C drivers are in the software list. |
 | QuakeWorld | COM_BlockSequenceCRCByte | Block-sequence CRC used by QuakeWorld netchan. | `QW/client/common.c` | QuakeWorld | This is not in WinQuake crc.c. |
-| QuakeWorld | QW net_chan.c packet format | QuakeWorld packet header and reliable sequencing. | `QW/client/net_chan.c` | QuakeWorld | The packet format is not ported. SV_RateCanPacket and SV_RateCharge in sv_main.ts still follow Netchan_CanPacket. Also: The rate checks are the Server row for QW net_chan.c. This row is the packet format. |
+| QuakeWorld | QW net_chan.c packet format | QuakeWorld packet header and reliable sequencing. | `QW/client/net_chan.c` | QuakeWorld | The packet format is not ported. svRateCanPacket and svRateCharge in sv_main.ts still follow Netchan_CanPacket. Also: The rate checks are the Server row for QW net_chan.c. This row is the packet format. |
 | Software | net_udp.c, net_bsd.c, net_wins.c, net_vcr.c, IPX | Legacy landrivers. net_vcr.c records packets; it is not cl_demo.c. | `Not transcribed` | WinQuake | Connect is WebTransport, WebSocket, or WebRTC. src/ has no landriver table. |
 
 ### Source-port gaps
@@ -745,7 +745,7 @@ rows.
 QuakeSpasm-Spiked: ex_centerprint, ex_bprint, and ex_sprint placeholders. The
 "{#}" in QSS's pr_ext.c descriptions means {N}: its LOC_ParseArg accepts {} and
 {N}, as parseArg (src/core/common/loc_store.ts) does. The builtins map to
-PF_centerprint, PF_bprint, and PF_sprint, whose pfVarString runs locFormat
+pfCenterprint, pfBprint, and pfSprint, whose pfVarString runs locFormat
 when the string has placeholders, as Ironwail's does.
 
 Source: Ironwail /tmp/ironwail/Quake and QuakeSpasm /tmp/quakespasm/Quake,

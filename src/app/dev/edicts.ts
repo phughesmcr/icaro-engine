@@ -10,7 +10,7 @@
 // All three need this process to run the server (a map loaded). set also
 // passes guard.ts's write check, then writes each value as a map's key would
 // be read (pr_edict.ts edParseEpair, so a backslash in a string is an escape)
-// and relinks the edict (SV_LinkEdict, without touching triggers). It runs no
+// and relinks the edict (svLinkEdict, without touching triggers). It runs no
 // QuakeC and has none of a builtin's side effects: writing model leaves
 // modelindex alone (setmodel sets both), and a player's view turns only with
 // fixangle set to 1. Field names are the progs' own, without edParseEdict's
@@ -53,7 +53,7 @@ import { edFieldAtOfs } from "../../core/progs/pr_print.ts";
 import { type Edict, prGetString } from "../../core/progs/progs.ts";
 import { qcvm } from "../../core/progs/progs_state.ts";
 import { sv } from "../../core/server/server.ts";
-import { SV_LinkEdict } from "../../core/server/world.ts";
+import { svLinkEdict } from "../../core/server/world.ts";
 import { Dev_Matches } from "./cvars.ts";
 import { Dev_CheckWrite } from "./guard.ts";
 
@@ -191,10 +191,10 @@ function Dev_CheckServer(): void {
 // Not EDICT_NUM, which grows sv.edicts and ends the server on a bad number
 function Dev_Edict(num: number): Edict {
   Dev_CheckServer();
-  if (!Number.isInteger(num) || num < 0 || num >= sv.num_edicts) {
+  if (!Number.isInteger(num) || num < 0 || num >= sv.numEdicts) {
     throw new Error(
       "edicts: no edict " + JSON.stringify(num) + " (0 to " +
-        (sv.num_edicts - 1) + ")",
+        (sv.numEdicts - 1) + ")",
     );
   }
   return sv.edicts![num];
@@ -390,8 +390,8 @@ function Dev_Text(def: DDef, name: string, value: unknown): string {
     }
     case ev_entity: {
       const n = Dev_ParseNumber(value);
-      if (n === null || !Number.isInteger(n) || n < 0 || n >= sv.num_edicts) {
-        throw wants("an edict number from 0 to " + (sv.num_edicts - 1));
+      if (n === null || !Number.isInteger(n) || n < 0 || n >= sv.numEdicts) {
+        throw wants("an edict number from 0 to " + (sv.numEdicts - 1));
       }
       return String(n);
     }
@@ -464,7 +464,7 @@ export function find(query?: dev_query_t | null): dev_found_t {
 
   const edicts: dev_edict_row_t[] = [];
   let total = 0;
-  for (let num = 0; num < sv.num_edicts; num++) {
+  for (let num = 0; num < sv.numEdicts; num++) {
     const ed = sv.edicts![num];
     if (ed.free === true) continue;
 
@@ -489,7 +489,7 @@ export function find(query?: dev_query_t | null): dev_found_t {
     }
   }
 
-  return { total, count: sv.num_edicts, edicts };
+  return { total, count: sv.numEdicts, edicts };
 }
 
 /**
@@ -532,7 +532,7 @@ export function set(
   for (const { def, text } of writes) {
     edParseEpair(ed._fieldAccessor, def, text);
   }
-  SV_LinkEdict(ed, false);
+  svLinkEdict(ed, false);
 
   const written = get(num, names);
   return {

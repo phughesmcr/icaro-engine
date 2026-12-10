@@ -183,8 +183,8 @@ function withTwoVMs(body, options = {}) {
     prLoadProgs(server.data);
     server_context.sv = {
       edicts: prAllocEdicts(4, ENTITYFIELDS),
-      num_edicts: 4,
-      max_edicts: 4,
+      numEdicts: 4,
+      maxEdicts: 4,
       state: SS_ACTIVE,
     };
     prSwitchQCVM(clQcvm);
@@ -452,10 +452,10 @@ function badProgs() {
 
   const saveglobal = new ProgsWriter();
   saveglobal.field("mark", ev_float | 0x8000, MARK_FIELD);
-  // the engine reads and writes the parms and globalvars_t unchecked
+  // the engine reads and writes the parms and GlobalVars unchecked
   const fewGlobals = new ProgsWriter();
   fewGlobals.numglobals = 91;
-  // nor the entvars_t fields of an edict
+  // nor the EntVars fields of an edict
   const fewFields = new ProgsWriter();
 
   return [
@@ -490,7 +490,7 @@ Deno.test("a bad second progs is not fatal", () => {
       inClientVM(() => {
         assertEqual(prLoadClientProgs(data, "csprogs.dat"), false, name);
         assertEqual(qcvm.progs, null, `${name}: unloaded`);
-        assertEqual(qcvm.edictTable.num_edicts, 0, `${name}: no edicts`);
+        assertEqual(qcvm.edictTable.numEdicts, 0, `${name}: no edicts`);
       });
       assertEqual(printed.join("").includes(message), true, name);
     }

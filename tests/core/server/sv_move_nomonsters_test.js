@@ -23,12 +23,12 @@ import {
   MOVETYPE_WALK,
   sv,
 } from "../../../src/core/server/server.ts";
-import { SV_ClearWorld, SV_LinkEdict } from "../../../src/core/server/world.ts";
+import { svClearWorld, svLinkEdict } from "../../../src/core/server/world.ts";
 import {
-  SV_CheckBottom,
-  SV_NewChaseDir,
+  svCheckBottom,
+  svNewChaseDir,
 } from "../../../src/core/server/sv_move.ts";
-import { SV_ClientThink } from "../../../src/core/server/sv_user.ts";
+import { svClientThink } from "../../../src/core/server/sv_user.ts";
 import { server_context } from "../../../src/core/host/server_context.ts";
 import { SV_TestState } from "../../support/sv_test_state.js";
 
@@ -50,8 +50,8 @@ function ledgeHull() {
     planes: [axisPlane(2, 0), axisPlane(0, 0)],
     firstclipnode: 0,
     lastclipnode: 1,
-    clip_mins: new Float32Array(3),
-    clip_maxs: new Float32Array(3),
+    clipMins: new Float32Array(3),
+    clipMaxs: new Float32Array(3),
   };
 }
 
@@ -93,8 +93,8 @@ function withLedgeWorld(below, fn) {
   const restore = SV_TestState({
     sv: {
       edicts: edicts,
-      num_edicts: 3,
-      max_edicts: 3,
+      numEdicts: 3,
+      maxEdicts: 3,
       models: models,
       worldmodel: worldmodel,
       time: 1,
@@ -105,21 +105,21 @@ function withLedgeWorld(below, fn) {
   });
   try {
     server_context.sv = sv;
-    SV_ClearWorld();
+    svClearWorld();
 
     const other = edicts[2];
     placeBox(other, [32, 0, -50], [-32, -32, -24], [32, 32, 40]);
     other.v.solid = SOLID_SLIDEBOX;
     other.v.movetype = MOVETYPE_STEP;
     if (below === true) {
-      SV_LinkEdict(other, false);
+      svLinkEdict(other, false);
     }
 
     fn(edicts[1]);
   } finally {
     restore();
     server_context.sv = oldProgsSV;
-    SV_ClearWorld();
+    svClearWorld();
   }
 }
 
@@ -129,34 +129,34 @@ function checkBottomAt(origin, below) {
     placeBox(monster, origin, MONSTER_MINS, MONSTER_MAXS);
     monster.v.solid = SOLID_SLIDEBOX;
     monster.v.movetype = MOVETYPE_STEP;
-    SV_LinkEdict(monster, false);
-    result = SV_CheckBottom(monster);
+    svLinkEdict(monster, false);
+    result = svCheckBottom(monster);
   });
   return result;
 }
 
 Deno.test("SV_NewChaseDir compares whole units, so near-equal axes don't swap", () => {
   const oldRandom = Math.random;
-  const oldChangeYaw = server_context.PF_changeyaw;
+  const oldChangeYaw = server_context.pfChangeyaw;
   let yaw = null;
   withLedgeWorld(false, (monster) => {
     Math.random = () => 0;
-    server_context.PF_changeyaw = () => {};
+    server_context.pfChangeyaw = () => {};
     try {
       placeBox(monster, [200, 0, 200], MONSTER_MINS, MONSTER_MAXS);
       monster.v.solid = SOLID_SLIDEBOX;
       monster.v.movetype = MOVETYPE_STEP;
       monster.v.flags = FL_FLY;
       monster.v.ideal_yaw = 225; // so the direct route, 45, is the turnaround
-      SV_LinkEdict(monster, false);
+      svLinkEdict(monster, false);
 
       const enemy = sv.edicts[2];
       placeBox(enemy, [300.2, 100.8, 200], MONSTER_MINS, MONSTER_MAXS);
-      SV_NewChaseDir(monster, enemy, 8);
+      svNewChaseDir(monster, enemy, 8);
       yaw = monster.v.ideal_yaw;
     } finally {
       Math.random = oldRandom;
-      server_context.PF_changeyaw = oldChangeYaw;
+      server_context.pfChangeyaw = oldChangeYaw;
     }
   });
   // 100.8 against 100.2 truncates to 100 against 100: x is still tried first
@@ -177,7 +177,7 @@ Deno.test("SV_CheckBottom does not stand a monster at a ledge on the monster bel
   );
 });
 
-// Ground speed after one frame of SV_ClientThink with no input, for a player
+// Ground speed after one frame of svClientThink with no input, for a player
 // on the floor at x = -8 moving +x at 200: the probe 16 units ahead (x = 8)
 // is past the edge.
 function frictionSpeedAt(originX, below) {
@@ -189,13 +189,13 @@ function frictionSpeedAt(originX, below) {
     player.v.health = 100;
     player.v.flags = FL_ONGROUND;
     player.v.velocity[0] = 200;
-    SV_LinkEdict(player, false);
+    svLinkEdict(player, false);
 
     const cmd = { forwardmove: 0, sidemove: 0, upmove: 0 };
     const client = { edict: player, cmd };
     const restore = SV_TestState({ player: player });
     try {
-      SV_ClientThink(client);
+      svClientThink(client);
     } finally {
       restore();
     }

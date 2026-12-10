@@ -197,7 +197,7 @@ Surveyed on `ed534fa`; each line is what the site becomes in Worker mode.
   (`error`, or `failed`) disconnects the page's client and closes the room,
   with a console message; the server then needs a page reload. A Worker that
   hangs without an error is not detected.
-- **`SV_SpawnServer`'s direct `reconnect`** of the local client and
+- **`svSpawnServer`'s direct `reconnect`** of the local client and
   `Host_ClearMemory`'s client half don't run in the Worker (no `ClientHost`);
   the page gets `reconnect` by `stufftext` and clears its models on the new
   signon, as a joiner does.

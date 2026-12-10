@@ -1,6 +1,6 @@
 // PM_* player movement and hull traces (pmove.ts, from QW's pmove.c and
 // pmovetst.c). The random-hull tests check the flat clipnode walk against the
-// object-tree walk it replaced, and against the server's SV_RecursiveHullCheck
+// object-tree walk it replaced, and against the server's svRecursiveHullCheck
 // (world.ts): chase.ts uses the PM walk where chase.c used the SV one. The
 // random hulls only have in-range nodes, so the one known difference (SV
 // Sys_Errors on a bad node, PM logs and goes on) is not exercised.
@@ -21,7 +21,7 @@ import {
   pmtrace_t,
 } from "../../../src/core/client/pmove.ts";
 
-const { SV_RecursiveHullCheck, trace_t } = await import(
+const { svRecursiveHullCheck, Trace } = await import(
   "../../../src/core/server/world.ts"
 );
 
@@ -248,7 +248,7 @@ Deno.test("PM_HullForBox traces match SV_RecursiveHullCheck on a freshly built b
   const mins = new Float32Array(3), maxs = new Float32Array(3);
   const p1 = new Float32Array(3), p2 = new Float32Array(3);
   const pm = new pmtrace_t();
-  const sv = new trace_t();
+  const sv = new Trace();
   let hits = 0;
 
   for (let b = 0; b < 50; b++) {
@@ -268,7 +268,7 @@ Deno.test("PM_HullForBox traces match SV_RecursiveHullCheck on a freshly built b
       reset(pm, true, p2);
       reset(sv, true, p2);
       PM_RecursiveHullCheck(box, 0, 0, 1, p1, p2, pm);
-      SV_RecursiveHullCheck(ref, 0, 0, 1, p1, p2, sv);
+      svRecursiveHullCheck(ref, 0, 0, 1, p1, p2, sv);
       sameTrace(pm, sv, `box ${b} trace ${n}`);
       if (sv.fraction < 1) hits++;
       if (PM_HullPointContents(box, 0, p1) !== ref_contents(ref, 0, p1)) {
@@ -288,7 +288,7 @@ Deno.test("PM_RecursiveHullCheck matches SV_RecursiveHullCheck on random hulls",
   const p1 = new Float32Array(3);
   const p2 = new Float32Array(3);
   const pm = new pmtrace_t();
-  const sv = new trace_t();
+  const sv = new Trace();
   let hits = 0, startsolid = 0, allsolid = 0, total = 0;
 
   for (let h = 0; h < 20; h++) {
@@ -298,12 +298,12 @@ Deno.test("PM_RecursiveHullCheck matches SV_RecursiveHullCheck on random hulls",
         p1[k] = (rnd() - 0.5) * 600;
         p2[k] = (rnd() - 0.5) * 600;
       }
-      // chase.ts starts with allsolid false, SV_Move with allsolid true
+      // chase.ts starts with allsolid false, svMove with allsolid true
       for (const start_allsolid of [false, true]) {
         reset(pm, start_allsolid, p2);
         reset(sv, start_allsolid, p2);
         const a = PM_RecursiveHullCheck(hull, 0, 0, 1, p1, p2, pm);
-        const b = SV_RecursiveHullCheck(hull, 0, 0, 1, p1, p2, sv);
+        const b = svRecursiveHullCheck(hull, 0, 0, 1, p1, p2, sv);
         const where = `hull ${h} trace ${n} allsolid=${start_allsolid}`;
         if (a !== b) {
           throw new Error(`${where}: return ${a} vs ${b}`);

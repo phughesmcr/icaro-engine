@@ -65,7 +65,7 @@ export const MAX_PENDING_MESSAGES_SERVER = 1024;
 export const MAX_PENDING_MESSAGES_WT_SERVER = 256;
 /**
  * Consecutive client moves a server queues between two reads, about 0.4 s at
- * 72 a second. SV_ReadClientMessage reads as many in one frame.
+ * 72 a second. svReadClientMessage reads as many in one frame.
  */
 export const MAX_UNRELIABLE_RUN_SERVER = 32;
 /**
@@ -188,7 +188,7 @@ export interface SequencerOptions {
   /**
    * Consecutive unreliables to keep, 0 for no limit. 1 (the default) keeps
    * only the newest. A server keeps more, so that every move, with its impulse
-   * and buttons, reaches SV_ReadClientMessage. Past it the new one replaces
+   * and buttons, reaches svReadClientMessage. Past it the new one replaces
    * the last.
    */
   maxUnreliableRun?: number;

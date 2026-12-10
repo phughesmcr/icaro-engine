@@ -27,7 +27,7 @@ import {
   ev_string,
   ev_vector,
 } from "../src/core/progs/pr_comp.ts";
-import { sv, sv_customstats, svs } from "../src/core/server/server.ts";
+import { sv, svCustomstats, svs } from "../src/core/server/server.ts";
 import { server_context } from "../src/core/host/server_context.ts";
 import {
   MAX_CL_STATS,
@@ -76,9 +76,9 @@ function step(n) {
 
 const field = (name) => edFindField(name).ofs;
 
-/** Registers a stat read from a player field, as PF_clientstat does */
+/** Registers a stat read from a player field, as pfClientstat does */
 function register(idx, type, name) {
-  sv_customstats.push({ idx, type, fld: field(name) });
+  svCustomstats.push({ idx, type, fld: field(name) });
 }
 
 // The values go in fields the base's QuakeC leaves alone
@@ -98,7 +98,7 @@ function registerAll() {
   register(33, ev_ext_integer, "ideal_yaw");
   register(34, ev_entity, "enemy");
   register(35, ev_vector, "avelocity");
-  // PF_clientstat refuses strings, as every reference does
+  // pfClientstat refuses strings, as every reference does
   register(50, ev_string, "noise");
 }
 
@@ -142,7 +142,7 @@ function reliableMessages(frames) {
 Deno.test("custom stats: nothing registered, nothing sent", async () => {
   await headless_map("start");
   step(30);
-  assertEqual(sv_customstats.length, 0, "the base registers none");
+  assertEqual(svCustomstats.length, 0, "the base registers none");
   setValues();
   assertEqual(reliableMessages(20).length, 0, "idle reliable messages");
 });
@@ -190,7 +190,7 @@ Deno.test("custom stats: a new map gets the same values again", async () => {
   await headless_wait_signon();
   step(5);
   assertEqual(sv.name, "next", "map");
-  assertEqual(sv_customstats.length, 0, "new progs clear the registry");
+  assertEqual(svCustomstats.length, 0, "new progs clear the registry");
   assertEqual(cl.statsf[32], 0, "client floats cleared");
   assertEqual(cl.statss[50], "", "client strings cleared");
   setValues();
@@ -200,8 +200,8 @@ Deno.test("custom stats: a new map gets the same values again", async () => {
 });
 
 Deno.test("custom stats: a field outside the edict is skipped", () => {
-  sv_customstats.push({ idx: 60, type: ev_float, fld: 1 << 20 });
-  sv_customstats.push({ idx: 61, type: ev_float, fld: -1 });
+  svCustomstats.push({ idx: 60, type: ev_float, fld: 1 << 20 });
+  svCustomstats.push({ idx: 61, type: ev_float, fld: -1 });
   // a vector in the last slot writes nothing past the array
   register(MAX_CL_STATS - 1, ev_vector, "avelocity");
   step(5);
@@ -263,7 +263,7 @@ Deno.test("custom stats: an entity stat that names no edict is a Host_Error", ()
     errors.push(message);
     throw new Error(message);
   };
-  sv_customstats.length = 0;
+  svCustomstats.length = 0;
   register(34, ev_entity, "enemy");
   ints[ofs] = 1 << 20;
   try {
@@ -273,7 +273,7 @@ Deno.test("custom stats: an entity stat that names no edict is a Host_Error", ()
   } finally {
     server_context.Host_Error = oldHostError;
     ints[ofs] = oldEnemy;
-    sv_customstats.length = 0;
+    svCustomstats.length = 0;
   }
   assertEqual(errors[0], "NUM_FOR_EDICT: bad pointer", "the error");
 });

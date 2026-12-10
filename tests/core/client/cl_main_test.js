@@ -113,7 +113,7 @@ Deno.test("entities lists an entity with an unknown model index", () => {
   const saved = { num: cl.num_entities, model: cl_entities[0].model };
   try {
     cl.num_entities = 1;
-    // what cl.model_precache[n] gives for an index past its end: printed as
+    // what cl.modelPrecache[n] gives for an index past its end: printed as
     // EMPTY, not read as a model
     cl_entities[0].model = undefined;
     cmd.cmdExecuteString("entities", cmd.srcCommand);
@@ -179,7 +179,7 @@ Deno.test("the camera lerps between a local server's ticks under isolation", () 
     maxclients: cl.maxclients,
     num: cl.num_entities,
     view: cl.viewentity,
-    model: cl.model_precache[1],
+    model: cl.modelPrecache[1],
   };
   const ent = cl_entities[1];
   const oldEnt = { model: ent.model, origin: Array.from(ent.origin) };
@@ -204,7 +204,7 @@ Deno.test("the camera lerps between a local server's ticks under isolation", () 
       cl.maxclients = 1;
       cl.viewentity = 1;
       cl.num_entities = 2;
-      cl.model_precache[1] = { name: "progs/player.mdl", flags: 0 };
+      cl.modelPrecache[1] = { name: "progs/player.mdl", flags: 0 };
       cl.mtime[0] = 1.0;
 
       host_timing.host_netinterval = HOST_NETINTERVAL;
@@ -235,7 +235,7 @@ Deno.test("the camera lerps between a local server's ticks under isolation", () 
       cl.maxclients = old.maxclients;
       cl.num_entities = old.num;
       cl.viewentity = old.view;
-      cl.model_precache[1] = old.model;
+      cl.modelPrecache[1] = old.model;
       ent.model = oldEnt.model;
       ent.origin.set(oldEnt.origin);
     }
@@ -265,7 +265,7 @@ Deno.test("CL_LinkPacketEntities snaps PS_NOLERP entities", () => {
     active: sv.active,
     maxclients: cl.maxclients,
     num: cl.num_entities,
-    model: cl.model_precache[1],
+    model: cl.modelPrecache[1],
     time: cl.time,
     m0: cl.mtime[0],
     m1: cl.mtime[1],
@@ -280,7 +280,7 @@ Deno.test("CL_LinkPacketEntities snaps PS_NOLERP entities", () => {
     cls.timedemo = false;
     cl.maxclients = 1;
     cl.num_entities = 4;
-    cl.model_precache[1] = { name: "progs/ogre.mdl", flags: 0, synctype: 0 };
+    cl.modelPrecache[1] = { name: "progs/ogre.mdl", flags: 0, synctype: 0 };
 
     cl.mtime[1] = 0.9;
     cl.mtime[0] = 1.0;
@@ -303,7 +303,7 @@ Deno.test("CL_LinkPacketEntities snaps PS_NOLERP entities", () => {
     sv.active = old.active;
     cl.maxclients = old.maxclients;
     cl.num_entities = old.num;
-    cl.model_precache[1] = old.model;
+    cl.modelPrecache[1] = old.model;
     cl.time = old.time;
     cl.mtime[0] = old.m0;
     cl.mtime[1] = old.m1;
@@ -321,7 +321,7 @@ Deno.test("packet entities are drawn where their snapshots put them at the rende
     active: sv.active,
     maxclients: cl.maxclients,
     num: cl.num_entities,
-    model: cl.model_precache[1],
+    model: cl.modelPrecache[1],
     demo: cls.demoplayback,
     timedemo: cls.timedemo,
     realtime: host_timing.realtime,
@@ -335,7 +335,7 @@ Deno.test("packet entities are drawn where their snapshots put them at the rende
     cls.timedemo = false;
     cl.maxclients = 1;
     cl.num_entities = 4;
-    cl.model_precache[1] = { name: "progs/ogre.mdl", flags: 0, synctype: 0 };
+    cl.modelPrecache[1] = { name: "progs/ogre.mdl", flags: 0, synctype: 0 };
     host_timing.host_frametime = 0.1;
 
     // snapshot n at server time 1 + n / 10 puts both entities at 10 n. It
@@ -379,7 +379,7 @@ Deno.test("packet entities are drawn where their snapshots put them at the rende
     sv.active = old.active;
     cl.maxclients = old.maxclients;
     cl.num_entities = old.num;
-    cl.model_precache[1] = old.model;
+    cl.modelPrecache[1] = old.model;
     cls.demoplayback = old.demo;
     cls.timedemo = old.timedemo;
     host_timing.realtime = old.realtime;
@@ -405,7 +405,7 @@ Deno.test("CL_LinkPlayers fills in the view entity without drawing it", async ()
     maxclients: cl.maxclients,
     num: cl.num_entities,
     view: cl.viewentity,
-    model: cl.model_precache[1],
+    model: cl.modelPrecache[1],
     m0: cl.mtime[0],
     demo: cls.demoplayback,
     chase: cvarFindVar("chase_active").string,
@@ -446,7 +446,7 @@ Deno.test("CL_LinkPlayers fills in the view entity without drawing it", async ()
     cl.num_entities = 2;
     cl.mtime[0] = 1.0;
     const player = { name: "progs/player.mdl", flags: 0, synctype: 0 };
-    cl.model_precache[1] = player;
+    cl.modelPrecache[1] = player;
 
     // predicted origin (50) differs from the server's (100)
     CL_SetServerState([50, 0, 0], zero, true);
@@ -511,7 +511,7 @@ Deno.test("CL_LinkPlayers fills in the view entity without drawing it", async ()
     cl.maxclients = old.maxclients;
     cl.num_entities = old.num;
     cl.viewentity = old.view;
-    cl.model_precache[1] = old.model;
+    cl.modelPrecache[1] = old.model;
     cl.mtime[0] = old.m0;
     cls.demoplayback = old.demo;
     ent.model = oldEnt.model;

@@ -867,7 +867,7 @@ export function R_BuildLightmapPlanes(
   // plane a style up to 3 (four styles share the transposed three)
   let styles = 1;
   for (let j = 1; litfile && j < MAX_MODELS; j++) {
-    const m = cl_ref.model_precache ? cl_ref.model_precache[j] : null;
+    const m = cl_ref.modelPrecache ? cl_ref.modelPrecache[j] : null;
     if (!m) break;
     if (m.surfaces == null || (m.name && m.name.charAt(0) === "*")) continue;
     for (let i = 0; i < m.numsurfaces; i++) {
@@ -888,7 +888,7 @@ export function R_BuildLightmapPlanes(
 
   // the samples of every surface GL_CreateSurfaceLightmap placed
   for (let j = 1; count > 0 && j < MAX_MODELS; j++) {
-    const m = cl_ref.model_precache ? cl_ref.model_precache[j] : null;
+    const m = cl_ref.modelPrecache ? cl_ref.modelPrecache[j] : null;
     if (!m) break;
     if (m.surfaces == null || (m.name && m.name.charAt(0) === "*")) continue;
     for (let i = 0; i < m.numsurfaces; i++) {

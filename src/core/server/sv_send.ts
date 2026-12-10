@@ -1,5 +1,5 @@
 // Origin: Icaro; WinQuake/sv_main.c; WinQuake/host.c; Ironwail Quake/sv_main.c
-// Event messages (SV_StartParticle, SV_StartSound), SV_LocalSound,
+// Event messages (svStartParticle, svStartSound), svLocalSound,
 // SV_ClientPrintf and SV_BroadcastPrintf. QuakeWorld keeps these in
 // QW/server/sv_send.c; they are here, apart from sv_main.ts and host.ts, so
 // sv_phys.ts, pr_cmds.ts and host_cmd.ts can import them without an import
@@ -33,58 +33,58 @@ import {
   svc_sound,
 } from "../common/protocol_defs.ts";
 import { sv, svs } from "./server.ts";
-import type { client_t } from "./server.ts";
+import type { Client } from "./server.ts";
 
 // EVENT MESSAGES
 
-// SV_MarkDatagram
+// svMarkDatagram
 //
 // Not in C (PROTO-1, a deliberate deviation). id copies sv.datagram into a
 // client's datagram whole or not at all (sv_main.c:738-739). Here sv.datagram
 // holds up to MAX_DATAGRAM bytes, more than a network client's datagram
-// (SV_ClientDatagramSize), so on a busy frame a remote player would lose every
-// sound and particle of that frame. SV_StartParticle and SV_StartSound mark
-// where each of their messages starts and ends, and SV_CopyServerDatagram
+// (svClientDatagramSize), so on a busy frame a remote player would lose every
+// sound and particle of that frame. svStartParticle and svStartSound mark
+// where each of their messages starts and ends, and svCopyServerDatagram
 // copies whole chunks between marks while they fit. QuakeC's MSG_BROADCAST
-// writes (PF_WriteByte and the rest) have no boundaries the engine can see, so
+// writes (pfWriteByte and the rest) have no boundaries the engine can see, so
 // the bytes between two marks are one chunk, copied whole or not at all.
 const SV_MAX_DATAGRAM_MARKS = 512; // two per message; the smallest is 17 bytes
-const sv_datagram_marks = new Uint16Array(SV_MAX_DATAGRAM_MARKS);
-let sv_datagram_nummarks = 0;
+const svDatagramMarks = new Uint16Array(SV_MAX_DATAGRAM_MARKS);
+let svDatagramNummarks = 0;
 
-/** Forgets the marks, as sv.datagram is cleared (SV_ClearDatagram). */
-export function SV_ClearDatagramMarks() {
-  sv_datagram_nummarks = 0;
+/** Forgets the marks, as sv.datagram is cleared (svClearDatagram). */
+export function svClearDatagramMarks() {
+  svDatagramNummarks = 0;
 }
 
-function SV_MarkDatagram() {
+function svMarkDatagram() {
   const pos = sv.datagram.cursize;
 
-  if (sv_datagram_nummarks > 0) {
-    const last = sv_datagram_marks[sv_datagram_nummarks - 1];
+  if (svDatagramNummarks > 0) {
+    const last = svDatagramMarks[svDatagramNummarks - 1];
     if (pos === last) {
       return;
     }
     // sv.datagram was cleared since the last mark (an overflow in
     // szGetSpace): those marks are stale
     if (pos < last) {
-      sv_datagram_nummarks = 0;
+      svDatagramNummarks = 0;
     }
   }
 
   // when the table is full the rest of the frame is one chunk
-  if (pos > 0 && sv_datagram_nummarks < SV_MAX_DATAGRAM_MARKS) {
-    sv_datagram_marks[sv_datagram_nummarks++] = pos;
+  if (pos > 0 && svDatagramNummarks < SV_MAX_DATAGRAM_MARKS) {
+    svDatagramMarks[svDatagramNummarks++] = pos;
   }
 }
 
 /**
  * Not in C: sv_main.c:738-739 inline, plus the PROTO-1 partial copy (see
- * SV_MarkDatagram). If sv.datagram fits in msg it is copied whole, as in id.
+ * svMarkDatagram). If sv.datagram fits in msg it is copied whole, as in id.
  * Otherwise the longest run of whole chunks from its start that fits is
  * copied, so the frame's first sounds and particles still reach the client.
  */
-export function SV_CopyServerDatagram(msg: SizeBufLike) {
+export function svCopyServerDatagram(msg: SizeBufLike) {
   const datagram = sv.datagram;
 
   // copy the server datagram if there is space
@@ -94,17 +94,17 @@ export function SV_CopyServerDatagram(msg: SizeBufLike) {
   }
 
   // An overflow cleared sv.datagram, or cursize was reset without
-  // SV_ClearDatagram: the marks can't be trusted, so id's all-or-nothing
+  // svClearDatagram: the marks can't be trusted, so id's all-or-nothing
   if (
-    datagram.overflowed || sv_datagram_nummarks === 0 ||
-    sv_datagram_marks[sv_datagram_nummarks - 1] > datagram.cursize
+    datagram.overflowed || svDatagramNummarks === 0 ||
+    svDatagramMarks[svDatagramNummarks - 1] > datagram.cursize
   ) {
     return;
   }
 
   let end = 0;
-  for (let i = 0; i < sv_datagram_nummarks; i++) {
-    const mark = sv_datagram_marks[i];
+  for (let i = 0; i < svDatagramNummarks; i++) {
+    const mark = svDatagramMarks[i];
     if (msg.cursize + mark >= msg.maxsize) { // id's strict < above
       break;
     }
@@ -116,8 +116,11 @@ export function SV_CopyServerDatagram(msg: SizeBufLike) {
   }
 }
 
-/** Make sure the event gets sent to all clients */
-export function SV_StartParticle(
+/**
+ * Make sure the event gets sent to all clients
+ * @see WinQuake/sv_main.c SV_StartParticle
+ */
+export function svStartParticle(
   org: ArrayLike<number>,
   dir: ArrayLike<number>,
   color: number,
@@ -128,7 +131,7 @@ export function SV_StartParticle(
   if (sv.datagram.cursize > MAX_DATAGRAM - 18) {
     return;
   }
-  SV_MarkDatagram(); // PROTO-1: message boundary, not in C
+  svMarkDatagram(); // PROTO-1: message boundary, not in C
   msgWriteByte(sv.datagram, svc_particle);
   msgWriteCoord(sv.datagram, org[0]);
   msgWriteCoord(sv.datagram, org[1]);
@@ -145,7 +148,7 @@ export function SV_StartParticle(
 
   msgWriteByte(sv.datagram, count);
   msgWriteByte(sv.datagram, color);
-  SV_MarkDatagram(); // PROTO-1
+  svMarkDatagram(); // PROTO-1
 }
 
 /**
@@ -157,8 +160,9 @@ export function SV_StartParticle(
  *
  * An attenuation of 0 will play full volume everywhere in the level.
  * Larger attenuations will drop off. (max 4 attenuation)
+ * @see WinQuake/sv_main.c SV_StartSound
  */
-export function SV_StartSound(
+export function svStartSound(
   entity: Edict,
   channel: number,
   sample: string,
@@ -192,18 +196,18 @@ export function SV_StartSound(
   }
 
   // find precache number for sound
-  let sound_num;
+  let soundNum;
   for (
-    sound_num = 1;
-    sound_num < MAX_SOUNDS && sv.sound_precache[sound_num];
-    sound_num++
+    soundNum = 1;
+    soundNum < MAX_SOUNDS && sv.soundPrecache[soundNum];
+    soundNum++
   ) {
-    if (sample === sv.sound_precache[sound_num]) {
+    if (sample === sv.soundPrecache[soundNum]) {
       break;
     }
   }
 
-  if (sound_num === MAX_SOUNDS || sv.sound_precache[sound_num] == null) {
+  if (soundNum === MAX_SOUNDS || sv.soundPrecache[soundNum] == null) {
     conPrintf("SV_StartSound: " + sample + " not precacheed\n");
     return;
   }
@@ -211,12 +215,12 @@ export function SV_StartSound(
   // NUM_FOR_EDICT -- entity index in edicts array
   const ent = NUM_FOR_EDICT(entity);
 
-  let field_mask = 0;
+  let fieldMask = 0;
   if (volume !== DEFAULT_SOUND_PACKET_VOLUME) {
-    field_mask |= SND_VOLUME;
+    fieldMask |= SND_VOLUME;
   }
   if (attenuation !== DEFAULT_SOUND_PACKET_ATTENUATION) {
-    field_mask |= SND_ATTENUATION;
+    fieldMask |= SND_ATTENUATION;
   }
 
   //johnfitz -- PROTOCOL_FITZQUAKE (Quakespasm-Spiked sv_main.c; Ironwail
@@ -224,35 +228,35 @@ export function SV_StartSound(
   // past 8191, channels past 7 and sound numbers past 255 don't fit
   // NetQuake's fields
   if (ent >= 8192 || channel >= 8) {
-    field_mask |= SND_LARGEENTITY;
+    fieldMask |= SND_LARGEENTITY;
   }
-  if (sound_num >= 256) {
-    field_mask |= SND_LARGESOUND;
+  if (soundNum >= 256) {
+    fieldMask |= SND_LARGESOUND;
   }
   //johnfitz
 
   // directed messages go only to the entity they are targeted on
-  SV_MarkDatagram(); // PROTO-1: message boundary, not in C
+  svMarkDatagram(); // PROTO-1: message boundary, not in C
   msgWriteByte(sv.datagram, svc_sound);
-  msgWriteByte(sv.datagram, field_mask);
-  if (field_mask & SND_VOLUME) {
+  msgWriteByte(sv.datagram, fieldMask);
+  if (fieldMask & SND_VOLUME) {
     msgWriteByte(sv.datagram, volume);
   }
-  if (field_mask & SND_ATTENUATION) {
+  if (fieldMask & SND_ATTENUATION) {
     msgWriteByte(sv.datagram, (attenuation * 64) | 0);
   }
 
   //johnfitz -- PROTOCOL_FITZQUAKE
-  if (field_mask & SND_LARGEENTITY) {
+  if (fieldMask & SND_LARGEENTITY) {
     msgWriteShort(sv.datagram, ent);
     msgWriteByte(sv.datagram, channel);
   } else {
     msgWriteShort(sv.datagram, (ent << 3) | channel);
   }
-  if (field_mask & SND_LARGESOUND) {
-    msgWriteShort(sv.datagram, sound_num);
+  if (fieldMask & SND_LARGESOUND) {
+    msgWriteShort(sv.datagram, soundNum);
   } else {
-    msgWriteByte(sv.datagram, sound_num);
+    msgWriteByte(sv.datagram, soundNum);
   }
   //johnfitz
   for (let i = 0; i < 3; i++) {
@@ -261,32 +265,33 @@ export function SV_StartSound(
       entity.v.origin[i] + 0.5 * (entity.v.mins[i] + entity.v.maxs[i]),
     );
   }
-  SV_MarkDatagram(); // PROTO-1
+  svMarkDatagram(); // PROTO-1
 }
 
-// SV_LocalSound - for 2021 rerelease
+// svLocalSound - for 2021 rerelease
 //
 // Ported from Ironwail's sv_main.c.
-export function SV_LocalSound(client: client_t, sample: string) {
-  let sound_num;
+/** @see QuakeSpasm Quake/sv_main.c SV_LocalSound */
+export function svLocalSound(client: Client, sample: string) {
+  let soundNum;
   for (
-    sound_num = 1;
-    sound_num < MAX_SOUNDS && sv.sound_precache[sound_num];
-    sound_num++
+    soundNum = 1;
+    soundNum < MAX_SOUNDS && sv.soundPrecache[soundNum];
+    soundNum++
   ) {
-    if (sample === sv.sound_precache[sound_num]) {
+    if (sample === sv.soundPrecache[soundNum]) {
       break;
     }
   }
 
-  if (sound_num === MAX_SOUNDS || sv.sound_precache[sound_num] == null) {
+  if (soundNum === MAX_SOUNDS || sv.soundPrecache[soundNum] == null) {
     conPrintf("SV_LocalSound: %s not precached\n", sample);
     return;
   }
 
-  let field_mask = 0;
-  if (sound_num >= 256) {
-    field_mask = SND_LARGESOUND;
+  let fieldMask = 0;
+  if (soundNum >= 256) {
+    fieldMask = SND_LARGESOUND;
   }
 
   if (client.message.cursize > client.message.maxsize - 4) {
@@ -294,19 +299,22 @@ export function SV_LocalSound(client: client_t, sample: string) {
   }
 
   msgWriteByte(client.message, svc_localsound);
-  msgWriteByte(client.message, field_mask);
-  if (field_mask & SND_LARGESOUND) {
-    msgWriteShort(client.message, sound_num);
+  msgWriteByte(client.message, fieldMask);
+  if (fieldMask & SND_LARGESOUND) {
+    msgWriteShort(client.message, soundNum);
   } else {
-    msgWriteByte(client.message, sound_num);
+    msgWriteByte(client.message, soundNum);
   }
 }
 
 // PRINTS (host.c)
 
-/** Sends text across to be displayed */
-export function SV_ClientPrintf(
-  client: client_t,
+/**
+ * Sends text across to be displayed
+ * @see WinQuake/host.c SV_ClientPrintf
+ */
+export function svClientPrintf(
+  client: Client,
   fmt: string,
   ...args: unknown[]
 ): void {
@@ -321,8 +329,11 @@ export function SV_ClientPrintf(
   msgWriteString(client.message, msg);
 }
 
-/** Sends text to all active clients */
-export function SV_BroadcastPrintf(fmt: string, ...args: unknown[]): void {
+/**
+ * Sends text to all active clients
+ * @see WinQuake/host.c SV_BroadcastPrintf
+ */
+export function svBroadcastPrintf(fmt: string, ...args: unknown[]): void {
   // Format the string
   let msg = fmt;
   if (args.length > 0) {

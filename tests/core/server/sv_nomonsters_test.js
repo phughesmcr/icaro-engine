@@ -94,16 +94,16 @@ function loadEntities(nomonstersSet) {
 
     svs.maxclients = 1;
     sv.edicts = prAllocEdicts(16, 105);
-    sv.num_edicts = 2;
-    sv.max_edicts = 16;
+    sv.numEdicts = 2;
+    sv.maxEdicts = 16;
     sv.time = 1;
     sv.nomonsters = nomonstersSet;
     // edLoadFromFile reserves signon space before each spawn function
     const signon = new common.SizeBuf();
     common.szAlloc(signon, 4000);
     sv.signon = signon;
-    sv.signon_buffers = [signon];
-    sv.num_signon_buffers = 1;
+    sv.signonBuffers = [signon];
+    sv.numSignonBuffers = 1;
     server_context.sv = sv;
     server_context.svs = svs;
 
@@ -111,7 +111,7 @@ function loadEntities(nomonstersSet) {
     edLoadFromFile(ENTITIES);
 
     const alive = [];
-    for (let i = 0; i < sv.num_edicts; i++) {
+    for (let i = 0; i < sv.numEdicts; i++) {
       if (i === 1 || sv.edicts[i].free) {
         continue;
       }

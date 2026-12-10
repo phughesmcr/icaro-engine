@@ -178,7 +178,7 @@ Deno.test("rebuilding lightmaps disposes old Three textures", () => {
 
 Deno.test("cached water materials track fractional opacity changes", () => {
   const oldWorldmodel = cl.worldmodel;
-  const oldModels = cl.model_precache.slice();
+  const oldModels = cl.modelPrecache.slice();
   const oldWaterAlpha = gl_rmain.r_wateralpha.value;
   const oldFrame = r_state.r_framecount;
   const geometry = {
@@ -210,7 +210,7 @@ Deno.test("cached water materials track fractional opacity changes", () => {
       surfaces: [],
       contentstransparent: SURF_DRAWWATER, // water-vised, so r_wateralpha applies
     };
-    cl.model_precache.fill(null);
+    cl.modelPrecache.fill(null);
     gl_rsurf.GL_BuildLightmaps();
 
     gl_rmain.r_wateralpha.value = 0.25;
@@ -229,7 +229,7 @@ Deno.test("cached water materials track fractional opacity changes", () => {
   } finally {
     gl_rsurf.GL_BuildLightmaps();
     cl.worldmodel = oldWorldmodel;
-    cl.model_precache.splice(0, cl.model_precache.length, ...oldModels);
+    cl.modelPrecache.splice(0, cl.modelPrecache.length, ...oldModels);
     gl_rmain.r_wateralpha.value = oldWaterAlpha;
     r_state.r_framecount = oldFrame;
   }
@@ -392,14 +392,14 @@ Deno.test("gl_texsort 0 still uploads changed lightmaps", async () => {
   const { gl_texsort } = await import("../../src/render/glquake.ts");
   const oldTexsort = gl_texsort.value;
   const oldFrame = r_state.r_framecount;
-  const oldModel = cl.model_precache[1];
-  const oldNext = cl.model_precache[2];
+  const oldModel = cl.modelPrecache[1];
+  const oldNext = cl.modelPrecache[2];
   const oldWorldmodel = cl.worldmodel;
 
   try {
     const surf = makeBlockSizedSurface();
     cl.worldmodel = null;
-    cl.model_precache[1] = {
+    cl.modelPrecache[1] = {
       name: "maps/styles.bsp",
       numsurfaces: 1,
       surfaces: [surf],
@@ -407,7 +407,7 @@ Deno.test("gl_texsort 0 still uploads changed lightmaps", async () => {
       edges: [],
       surfedges: [],
     };
-    cl.model_precache[2] = null;
+    cl.modelPrecache[2] = null;
     gl_rsurf.GL_BuildLightmaps();
     gl_texsort.value = 0;
     gl_texsort.string = "0";
@@ -433,8 +433,8 @@ Deno.test("gl_texsort 0 still uploads changed lightmaps", async () => {
   } finally {
     gl_texsort.value = oldTexsort;
     gl_texsort.string = String(oldTexsort);
-    cl.model_precache[1] = oldModel;
-    cl.model_precache[2] = oldNext;
+    cl.modelPrecache[1] = oldModel;
+    cl.modelPrecache[2] = oldNext;
     cl.worldmodel = oldWorldmodel;
     gl_rsurf.GL_BuildLightmaps();
     r_state.r_framecount = oldFrame;
@@ -443,8 +443,8 @@ Deno.test("gl_texsort 0 still uploads changed lightmaps", async () => {
 
 Deno.test("lightmap blocks grow past MAX_LIGHTMAPS at map load", () => {
   const oldFrame = r_state.r_framecount;
-  const oldModel = cl.model_precache[1];
-  const oldNext = cl.model_precache[2];
+  const oldModel = cl.modelPrecache[1];
+  const oldNext = cl.modelPrecache[2];
   const oldWorldmodel = cl.worldmodel;
   const count = gl_lightmap.MAX_LIGHTMAPS + 6;
 
@@ -455,7 +455,7 @@ Deno.test("lightmap blocks grow past MAX_LIGHTMAPS at map load", () => {
     surfaces[count - 1].samples = new Uint8Array(FULL_LUXELS * FULL_LUXELS)
       .fill(200);
     cl.worldmodel = null;
-    cl.model_precache[1] = {
+    cl.modelPrecache[1] = {
       name: "maps/big.bsp",
       numsurfaces: count,
       surfaces: surfaces,
@@ -463,7 +463,7 @@ Deno.test("lightmap blocks grow past MAX_LIGHTMAPS at map load", () => {
       edges: [],
       surfedges: [],
     };
-    cl.model_precache[2] = null;
+    cl.modelPrecache[2] = null;
 
     gl_rsurf.GL_BuildLightmaps();
 
@@ -492,8 +492,8 @@ Deno.test("lightmap blocks grow past MAX_LIGHTMAPS at map load", () => {
     assertEqual(data[(FULL_LUXELS * BW) * 4], 0, "texel below the surface");
 
     // The next map starts again from block 0 and reuses the grown blocks.
-    cl.model_precache[1].numsurfaces = 1;
-    cl.model_precache[1].surfaces = [makeBlockSizedSurface()];
+    cl.modelPrecache[1].numsurfaces = 1;
+    cl.modelPrecache[1].surfaces = [makeBlockSizedSurface()];
     gl_rsurf.GL_BuildLightmaps();
     assertEqual(r_state.lightmap_count, 1, "blocks in use on the next map");
     assertEqual(
@@ -502,8 +502,8 @@ Deno.test("lightmap blocks grow past MAX_LIGHTMAPS at map load", () => {
       "textures on the next map",
     );
   } finally {
-    cl.model_precache[1] = oldModel;
-    cl.model_precache[2] = oldNext;
+    cl.modelPrecache[1] = oldModel;
+    cl.modelPrecache[2] = oldNext;
     cl.worldmodel = oldWorldmodel;
     gl_rsurf.GL_BuildLightmaps();
     r_state.r_framecount = oldFrame;
@@ -513,8 +513,8 @@ Deno.test("lightmap blocks grow past MAX_LIGHTMAPS at map load", () => {
 Deno.test("grown lightmap blocks upload changed rows, not for r_fullbright", async () => {
   const { r_fullbright } = await import("../../src/render/glquake.ts");
   const oldFrame = r_state.r_framecount;
-  const oldModel = cl.model_precache[1];
-  const oldNext = cl.model_precache[2];
+  const oldModel = cl.modelPrecache[1];
+  const oldNext = cl.modelPrecache[2];
   const oldWorldmodel = cl.worldmodel;
   const oldFullbright = r_fullbright.value;
   const count = gl_lightmap.MAX_LIGHTMAPS + 2;
@@ -541,7 +541,7 @@ Deno.test("grown lightmap blocks upload changed rows, not for r_fullbright", asy
     const surfaces = [];
     for (let i = 0; i < count; i++) surfaces.push(makeBlockSizedSurface());
     cl.worldmodel = null;
-    cl.model_precache[1] = {
+    cl.modelPrecache[1] = {
       name: "maps/big.bsp",
       numsurfaces: count,
       surfaces: surfaces,
@@ -549,7 +549,7 @@ Deno.test("grown lightmap blocks upload changed rows, not for r_fullbright", asy
       edges: [],
       surfedges: [],
     };
-    cl.model_precache[2] = null;
+    cl.modelPrecache[2] = null;
 
     gl_rsurf.GL_BuildLightmaps();
     assertEqual(r_state.lightmap_count, count, "blocks in use");
@@ -583,8 +583,8 @@ Deno.test("grown lightmap blocks upload changed rows, not for r_fullbright", asy
   } finally {
     r_fullbright.value = oldFullbright;
     gl_lightmap.R_BlendLightmaps(); // restore the module's r_fullbright state
-    cl.model_precache[1] = oldModel;
-    cl.model_precache[2] = oldNext;
+    cl.modelPrecache[1] = oldModel;
+    cl.modelPrecache[2] = oldNext;
     cl.worldmodel = oldWorldmodel;
     gl_rsurf.GL_BuildLightmaps();
     r_state.r_framecount = oldFrame;
@@ -951,7 +951,7 @@ Deno.test("world batches with no instance in the PVS are hidden", () => {
 
 Deno.test("rebuilding lightmaps disposes water geometry no longer in the scene", () => {
   const oldWorldmodel = cl.worldmodel;
-  const oldModels = cl.model_precache.slice();
+  const oldModels = cl.modelPrecache.slice();
   const oldFrame = r_state.r_framecount;
   const surface = {
     flags: mod_types.SURF_DRAWTURB | mod_types.SURF_DRAWTILED, // unlit (TEX_SPECIAL)
@@ -974,7 +974,7 @@ Deno.test("rebuilding lightmaps disposes water geometry no longer in the scene",
       numsurfaces: 0,
       surfaces: [],
     };
-    cl.model_precache.fill(null);
+    cl.modelPrecache.fill(null);
     gl_rsurf.GL_BuildLightmaps();
 
     gl_rsurf.R_DrawSequentialPoly(surface);
@@ -995,7 +995,7 @@ Deno.test("rebuilding lightmaps disposes water geometry no longer in the scene",
   } finally {
     gl_rsurf.GL_BuildLightmaps();
     cl.worldmodel = oldWorldmodel;
-    cl.model_precache.splice(0, cl.model_precache.length, ...oldModels);
+    cl.modelPrecache.splice(0, cl.modelPrecache.length, ...oldModels);
     r_state.r_framecount = oldFrame;
   }
 });
@@ -1104,7 +1104,7 @@ Deno.test("R_WaterSurfaceGeometry uses DrawGLPoly's winding and the unwarped s/t
 
 Deno.test("world liquids draw as batches whose material follows the alpha cvars", () => {
   const oldWorldmodel = cl.worldmodel;
-  const oldModels = cl.model_precache.slice();
+  const oldModels = cl.modelPrecache.slice();
   const oldWaterAlpha = gl_rmain.r_wateralpha.value;
   const oldLavaAlpha = mod_types.r_lavaalpha.value;
   const oldFrame = r_state.r_framecount;
@@ -1123,7 +1123,7 @@ Deno.test("world liquids draw as batches whose material follows the alpha cvars"
 
   try {
     cl.worldmodel = worldmodel;
-    cl.model_precache.fill(null);
+    cl.modelPrecache.fill(null);
     gl_rsurf.GL_BuildLightmaps();
     const batches = gl_water.R_WaterBatchMeshes();
     assertEqual(batches.length, 2, "a batch a liquid texture");
@@ -1168,7 +1168,7 @@ Deno.test("world liquids draw as batches whose material follows the alpha cvars"
   } finally {
     gl_rsurf.GL_BuildLightmaps();
     cl.worldmodel = oldWorldmodel;
-    cl.model_precache.splice(0, cl.model_precache.length, ...oldModels);
+    cl.modelPrecache.splice(0, cl.modelPrecache.length, ...oldModels);
     gl_rmain.r_wateralpha.value = oldWaterAlpha;
     mod_types.r_lavaalpha.value = oldLavaAlpha;
     r_state.r_framecount = oldFrame;

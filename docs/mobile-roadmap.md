@@ -67,7 +67,7 @@ this doc is the older snapshot.
     id's 0.93) and shows the level `sv_aim` is at. `sv_aim` defaults to 1
     (autoaim off, as QuakeSpasm-Spiked); a saved level is applied at start.
     Only the browser's own server reads `sv_aim`, so it does
-    nothing in a lobby room, and `PF_aim` adjusts only pitch, so the help is
+    nothing in a lobby room, and `pfAim` adjusts only pitch, so the help is
     vertical.
 - **Confirmed bugs:** each has a fix in `dev`: B1 #180, B2 #210, B3 #208, B4 and
   B8 #187, B5 #185, B6 #214, B7 #188. The B2 fix has the reconnect gaps below.

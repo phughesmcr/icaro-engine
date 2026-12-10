@@ -161,7 +161,7 @@ const game: A11yGame = {
   totalSecrets: 0,
 };
 let prev_level: object | null = null;
-let prev_health = 0;
+let prevHealth = 0;
 let prev_intermission = 0;
 
 // The menu as it is in the DOM
@@ -230,7 +230,7 @@ export function A11y_Shutdown(): void {
   alert_text = "";
   server_line = "";
   prev_level = game.level = null;
-  prev_health = prev_intermission = 0;
+  prevHealth = prev_intermission = 0;
   items.length = item_ids.length = item_texts.length = 0;
   menu_polled_at = -Infinity;
   A11y_ForgetMenu();
@@ -337,10 +337,10 @@ function A11y_Game(now: number): void {
   if (level !== prev_level) {
     // A new level, or the same one loaded again
     prev_level = level;
-    prev_health = game.health;
+    prevHealth = game.health;
     prev_intermission = game.intermission;
     A11y_Alert("");
-    // SV_SendServerinfo's "VERSION ... SERVER" has no newline: it would
+    // svSendServerinfo's "VERSION ... SERVER" has no newline: it would
     // join the level's first line
     server_line = "";
     const name = game.title !== "" ?
@@ -350,13 +350,13 @@ function A11y_Game(now: number): void {
     return;
   }
 
-  if (game.health <= 0 && prev_health > 0) {
+  if (game.health <= 0 && prevHealth > 0) {
     A11y_Alert("You died.");
     said_at = now; // don't talk over it
-  } else if (game.health > 0 && prev_health <= 0) {
+  } else if (game.health > 0 && prevHealth <= 0) {
     A11y_Alert(""); // so that the next death is a change
   }
-  prev_health = game.health;
+  prevHealth = game.health;
 
   // 2 and 3 (finale, cutscene) come with their text as a centerprint
   if (game.intermission === 1 && prev_intermission === 0) {

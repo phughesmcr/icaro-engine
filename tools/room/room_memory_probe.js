@@ -56,10 +56,10 @@ const { cvarRegisterVariable } = await import(
 );
 const { memoryInit } = await import("../../src/core/common/zone.ts");
 const { prInit } = await import("../../src/core/progs/pr_edict.ts");
-const { SV_Init, SV_SpawnServer } = await import(
+const { svInit, svSpawnServer } = await import(
   "../../src/core/server/sv_main.ts"
 );
-const { svs, sv, client_t } = await import("../../src/core/server/server.ts");
+const { svs, sv, Client } = await import("../../src/core/server/server.ts");
 const { Mod_SetLoadClientAssets } = await import(
   "../../src/core/model/mod_shared.ts"
 );
@@ -83,12 +83,12 @@ Mod_SetLoadClientAssets(false);
 svs.maxclients = 16;
 svs.maxclientslimit = 16;
 svs.clients = [];
-for (let i = 0; i < 16; i++) svs.clients[i] = new client_t();
+for (let i = 0; i < 16; i++) svs.clients[i] = new Client();
 NET_Init();
 prInit(quakeGame.progs);
 Mod_Init();
 R_InitTextures();
-SV_Init();
+svInit();
 cvarRegisterVariable(campaign);
 cvarRegisterVariable(horde);
 cvarRegisterVariable(sv_cheats);
@@ -107,7 +107,7 @@ sample("pak loaded");
 console.log = () => {};
 const t0 = performance.now();
 await COM_EnsureFile("maps/" + map + ".bsp");
-SV_SpawnServer(map);
+svSpawnServer(map);
 const spawnMs = performance.now() - t0;
 console.log = quiet;
 if (sv.active !== true) throw new Error("map did not spawn");

@@ -57,7 +57,7 @@ function loadLiquidMap() {
 /** Runs fn with the map loaded, as the world and as a brush entity's model. */
 function withLiquidModel(fn) {
   const oldWorldmodel = cl.worldmodel;
-  const oldModels = cl.model_precache.slice();
+  const oldModels = cl.modelPrecache.slice();
   const oldScene = r_state.scene;
   const oldWaterAlpha = r_wateralpha.value;
   const oldLitWater = gl_water.r_litwater.value;
@@ -65,8 +65,8 @@ function withLiquidModel(fn) {
 
   try {
     cl.worldmodel = mod;
-    cl.model_precache.fill(null);
-    cl.model_precache[1] = mod;
+    cl.modelPrecache.fill(null);
+    cl.modelPrecache[1] = mod;
     gl_rsurf.GL_BuildLightmaps();
     r_state.scene = new THREE.Scene();
     fn(mod);
@@ -77,7 +77,7 @@ function withLiquidModel(fn) {
     r_state.scene = oldScene;
     cl.worldmodel = oldWorldmodel;
     for (let i = 0; i < oldModels.length; i++) {
-      cl.model_precache[i] = oldModels[i];
+      cl.modelPrecache[i] = oldModels[i];
     }
   }
 }

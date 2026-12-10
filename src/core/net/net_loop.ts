@@ -93,7 +93,7 @@ export function Loop_IsClientSocket(sock: qsocket_t | null): boolean {
 
 /**
  * Web-only: whether sock is the server end of the loopback connection, the
- * client_t of the player at this machine (single-player, or the host of a room
+ * Client of the player at this machine (single-player, or the host of a room
  * this browser runs). Every other client came in over a network driver.
  */
 export function Loop_IsServerSocket(sock: qsocket_t | null): boolean {

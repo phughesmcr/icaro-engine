@@ -10,7 +10,7 @@ const host = await import("../../../src/core/host/host.ts");
 const cvar = await import("../../../src/core/console/cvar.ts");
 const net = await import("../../../src/core/net/net.ts");
 const { net_state } = await import("../../../src/core/net/net_state.ts");
-const { svs, sv, client_t } = await import(
+const { svs, sv, Client } = await import(
   "../../../src/core/server/server.ts"
 );
 const { svc_disconnect } = await import(
@@ -98,7 +98,7 @@ Deno.test("Host_PageHide: a listen server sends svc_disconnect to its players; s
 
   function remotePlayer() {
     const sock = openSocket({ driver: 1 });
-    const c = new client_t();
+    const c = new Client();
     c.active = true;
     c.spawned = false; // no QuakeC to run
     c.name = "joiner";
@@ -124,9 +124,9 @@ Deno.test("Host_PageHide: a listen server sends svc_disconnect to its players; s
     svs.maxclients = 4;
     svs.clients = [
       remotePlayer(),
-      new client_t(),
-      new client_t(),
-      new client_t(),
+      new Client(),
+      new Client(),
+      new Client(),
     ];
     const player = svs.clients[0];
     const start = performance.now();
@@ -159,9 +159,9 @@ Deno.test("Host_PageHide: a listen server sends svc_disconnect to its players; s
     svs.maxclients = 4;
     svs.clients = [
       remotePlayer(),
-      new client_t(),
-      new client_t(),
-      new client_t(),
+      new Client(),
+      new Client(),
+      new Client(),
     ];
     const stuck = svs.clients[0];
     stuck.message.cursize = 1; // a pending message the flush loop can't send

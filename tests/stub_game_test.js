@@ -4,8 +4,8 @@
 // Host_Init_Server does, minus the network, with no ClientHost
 // (src/core/host/client_host.ts), so it is a dedicated server. The map is Icaro's
 // base's (docs/base-content.md), so no data folder is needed. The stub's
-// progs.dat is built here in memory: the engine's field layout (entvars_t and
-// globalvars_t from progdefs.ts), empty functions for every entry point the
+// progs.dat is built here in memory: the engine's field layout (EntVars and
+// GlobalVars from progdefs.ts), empty functions for every entry point the
 // server calls, a worldspawn and a StartFrame that counts frames. A second test
 // walks this file's import graph and fails if it reaches src/games/.
 
@@ -30,22 +30,22 @@ import { client_host_state } from "../src/core/host/client_host.ts";
 import { memoryInit } from "../src/core/common/zone.ts";
 import { prInit } from "../src/core/progs/pr_edict.ts";
 import {
-  PR_InitBuiltins,
-  PR_InitProgsBuiltins,
+  prInitBuiltins,
+  prInitProgsBuiltins,
 } from "../src/core/server/pr_cmds.ts";
 import {
-  SV_ClearDatagram,
-  SV_Init,
-  SV_SendClientMessages,
-  SV_SpawnServer,
+  svClearDatagram,
+  svInit,
+  svSendClientMessages,
+  svSpawnServer,
 } from "../src/core/server/sv_main.ts";
-import { SV_Physics } from "../src/core/server/sv_phys.ts";
-import { SV_RunClients } from "../src/core/server/sv_user.ts";
-import { client_t, sv, svs } from "../src/core/server/server.ts";
+import { svPhysics } from "../src/core/server/sv_phys.ts";
+import { svRunClients } from "../src/core/server/sv_user.ts";
+import { Client, sv, svs } from "../src/core/server/server.ts";
 import {
   ENTVARS_COUNT,
-  entvars_t_fields,
-  globalvars_t_fields,
+  entVarsFields,
+  globalVarsFields,
 } from "../src/core/server/progdefs.ts";
 import {
   ev_entity,
@@ -84,8 +84,8 @@ const stubGame = {
     headerCrc: STUB_CRC,
     // The engine's builtin table (pr_cmds.ts, core), whose numbers are the
     // QuakeC ABI. The stub calls one builtin: precache_model (#20).
-    initBuiltins: PR_InitBuiltins,
-    initProgsBuiltins: PR_InitProgsBuiltins,
+    initBuiltins: prInitBuiltins,
+    initProgsBuiltins: prInitProgsBuiltins,
     checkextensionCvar: null,
   },
   assets: { playerModel: null, landSound: null, splashSound: null },
@@ -96,14 +96,14 @@ const stubGame = {
   },
 };
 
-// The stub progs.dat's globals, after globalvars_t's last (SetChangeParms, 91)
-const G_FRAMES = globalvars_t_fields.at(-1)[1] + 1; // float: StartFrame adds 1
+// The stub progs.dat's globals, after GlobalVars's last (SetChangeParms, 91)
+const G_FRAMES = globalVarsFields.at(-1)[1] + 1; // float: StartFrame adds 1
 const G_ONE = G_FRAMES + 1; // float 1
 const G_MDL = G_FRAMES + 2; // string "progs/player.mdl"
 const G_PRECACHE = G_FRAMES + 3; // function precache_model
 const NUM_GLOBALS = G_FRAMES + 4;
 
-// globalvars_t's entry points, after main (82): every one an empty function
+// GlobalVars's entry points, after main (82): every one an empty function
 const ENTRY_POINTS = [
   "main",
   "StartFrame",
@@ -176,7 +176,7 @@ function buildStubProgs() {
   const gi = new Int32Array(globals);
   const gf = new Float32Array(globals);
   const globaldefs = [[ev_void, 0, ""]];
-  for (const [name, ofs, type] of globalvars_t_fields) {
+  for (const [name, ofs, type] of globalVarsFields) {
     globaldefs.push([DEF_TYPES[type], ofs, name]);
     if (type === "func") gi[ofs] = entryFn.get(name);
   }
@@ -189,7 +189,7 @@ function buildStubProgs() {
   gi[G_PRECACHE] = PRECACHE_FN;
 
   const fielddefs = [[ev_void, 0, ""]];
-  for (const [name, ofs, , type] of entvars_t_fields) {
+  for (const [name, ofs, , type] of entVarsFields) {
     fielddefs.push([DEF_TYPES[type], ofs, name]);
   }
 
@@ -281,11 +281,11 @@ Deno.test({
       Mod_SetLoadClientAssets(false);
       svs.maxclients = 1;
       svs.maxclientslimit = 1;
-      svs.clients = [new client_t()];
+      svs.clients = [new Client()];
       prInit(stubGame.progs);
       Mod_Init();
       R_InitTextures();
-      SV_Init();
+      svInit();
       cvarRegisterVariable(campaign);
       cvarRegisterVariable(horde);
       cvarRegisterVariable(sv_cheats);
@@ -310,7 +310,7 @@ Deno.test({
         await COM_EnsureFile("maps/" + map + ".bsp") === true,
         "maps/" + map + ".bsp missing",
       );
-      SV_SpawnServer(map);
+      svSpawnServer(map);
       assert(sv.active === true, "could not spawn " + map);
       assert(
         sv.worldmodel.name === "maps/" + map + ".bsp",
@@ -326,15 +326,15 @@ Deno.test({
       // worldspawn ran (its precache), and no other entity had a spawn
       // function, so only the world and the client slot are left
       assert(
-        sv.model_precache.includes("progs/player.mdl"),
+        sv.modelPrecache.includes("progs/player.mdl"),
         "worldspawn didn't precache progs/player.mdl",
       );
       let live = 0;
-      for (let e = 0; e < sv.num_edicts; e++) {
+      for (let e = 0; e < sv.numEdicts; e++) {
         if (sv.edicts[e].free !== true) live++;
       }
       assert(live === 2, live + " live edicts, expected the world and 1 slot");
-      // SV_SpawnServer's two settling frames ran StartFrame
+      // svSpawnServer's two settling frames ran StartFrame
       assert(
         qcvm.prGlobalsFloat[G_FRAMES] === 2,
         "StartFrame ran " + qcvm.prGlobalsFloat[G_FRAMES] + " times",
@@ -345,11 +345,11 @@ Deno.test({
       const t0 = sv.time;
       host_timing.host_frametime = 0.1;
       for (let f = 0; f < FRAMES; f++) {
-        SV_ClearDatagram();
+        svClearDatagram();
         cbufExecute();
-        SV_RunClients();
-        SV_Physics();
-        SV_SendClientMessages();
+        svRunClients();
+        svPhysics();
+        svSendClientMessages();
       }
       assert(sv.active === true, "the server stopped");
       assert(
