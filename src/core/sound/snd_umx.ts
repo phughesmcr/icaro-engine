@@ -31,7 +31,7 @@ export const UMX_TYPES: readonly string[] = [
   "mp2",
 ];
 
-/** A read position in the file's bytes, which UMX_GetFCI advances */
+/** A read position in the file's bytes, which umxGetFCI advances */
 export interface UMXCursor {
   pos: number;
 }
@@ -78,7 +78,7 @@ function matchAt(data: Uint8Array, pos: number, str: string): boolean {
  * get_fci: decodes an FCompactIndex at data[cursor.pos] and advances
  * cursor.pos past it.
  */
-export function UMX_GetFCI(data: Uint8Array, cursor: UMXCursor): number {
+export function umxGetFCI(data: Uint8Array, cursor: UMXCursor): number {
   const pos = cursor.pos;
   const b0 = byteAt(data, pos);
   let size = 1;
@@ -171,10 +171,10 @@ function readExport(
   const cursor: UMXCursor = { pos: ofs };
   if (version < 40) cursor.pos += 8;
   if (version < 60) cursor.pos += 16;
-  UMX_GetFCI(data, cursor); // skip junk
-  const t = UMX_GetFCI(data, cursor); // type_name
+  umxGetFCI(data, cursor); // skip junk
+  const t = umxGetFCI(data, cursor); // type_name
   if (version > 61) cursor.pos += 4; // skip export size
-  const size = UMX_GetFCI(data, cursor);
+  const size = umxGetFCI(data, cursor);
   return { type: t, ofs: cursor.pos, size };
 }
 
@@ -247,7 +247,7 @@ function probeHeader(data: Uint8Array): UMXHeader | null {
  * music is data.subarray(offset, offset + size), or null for a file that
  * isn't a UMX with music the reference would play.
  */
-export function UMX_FindMusic(data: Uint8Array): UMXMusic | null {
+export function umxFindMusic(data: Uint8Array): UMXMusic | null {
   const header = probeHeader(data);
   if (header === null) return null;
 
@@ -263,14 +263,14 @@ export function UMX_FindMusic(data: Uint8Array): UMXMusic | null {
   // table. A umx should have only one export; Kran32.umx from Unreal has
   // two, both pointing to the same music.
   const cursor: UMXCursor = { pos: header.exportOffset };
-  UMX_GetFCI(data, cursor); // skip class_index
-  UMX_GetFCI(data, cursor); // skip super_index
+  umxGetFCI(data, cursor); // skip class_index
+  umxGetFCI(data, cursor); // skip super_index
   if (header.version >= 60) cursor.pos += 4; // skip int32 package_index
-  UMX_GetFCI(data, cursor); // skip object_name
+  umxGetFCI(data, cursor); // skip object_name
   cursor.pos += 4; // skip int32 object_flags
-  const serialSize = UMX_GetFCI(data, cursor);
+  const serialSize = umxGetFCI(data, cursor);
   if (serialSize <= 0) return null;
-  const serialOffset = UMX_GetFCI(data, cursor);
+  const serialOffset = umxGetFCI(data, cursor);
   if (serialOffset < 0 || serialOffset > fsiz - 40) return null;
 
   const exp = readExport(data, header.version, serialOffset);

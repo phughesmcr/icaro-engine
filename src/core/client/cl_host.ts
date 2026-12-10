@@ -45,11 +45,11 @@ import { CL_ClearSignons, CL_StopPlayback } from "./cl_demo.ts";
 import { V_Init } from "./view.ts";
 import { Chase_Init } from "./chase.ts";
 import {
-  S_Init,
-  S_LocalSound,
-  S_SetListener,
-  S_Shutdown,
-  S_Update,
+  sInit,
+  sLocalSound,
+  sSetListener,
+  sShutdown,
+  sUpdate,
 } from "../sound/snd_dma.ts";
 import {
   Draw_CachePic,
@@ -162,7 +162,7 @@ export function CL_Host_Register(platform: ClientPlatform = {}): ClientHost {
   // frame (2.1, 2.2). Sound reads the listener (2.4).
   cl_state.cl_renderer = renderer;
   if (renderer !== null) renderer.bind(cl_frame, cl_world);
-  S_SetListener(cl_listener);
+  sSetListener(cl_listener);
 
   // The game's client half, made once with the engine's services; core's
   // keys.ts and console.ts, the client and the screen call it from here.
@@ -188,7 +188,7 @@ export function CL_Host_Register(platform: ClientPlatform = {}): ClientHost {
       Draw_Fill,
       Draw_FadeScreen,
       Draw_ConsoleBackground,
-      S_LocalSound,
+      sLocalSound,
       IN_RequestPointerLock,
       NET_MultiplayerAvailable,
       NET_LobbyServer,
@@ -267,7 +267,7 @@ export function CL_Host_Register(platform: ClientPlatform = {}): ClientHost {
       Fog_Init(cl_frame);
       // R_Init, which also registers the model uploader (ModelUploader)
       if (renderer !== null) await renderer.init();
-      S_Init();
+      sInit();
       CDAudio_Init();
       // Sbar_Init
       const client = game_client_state.client;
@@ -285,7 +285,7 @@ export function CL_Host_Register(platform: ClientPlatform = {}): ClientHost {
         Draw_SetAlpha: Draw_SetAlpha,
         Draw_GetVirtualWidth: Draw_GetVirtualWidth,
         Draw_GetVirtualHeight: Draw_GetVirtualHeight,
-        S_LocalSound: S_LocalSound,
+        sLocalSound,
         getRealtime: getRealtime,
         developer: developer,
       });
@@ -339,7 +339,7 @@ export function CL_Host_Register(platform: ClientPlatform = {}): ClientHost {
           VectorCopy(fb.vright, cl_listener.right);
           VectorCopy(fb.vup, cl_listener.up);
         }
-        S_Update(
+        sUpdate(
           cl_listener.origin,
           cl_listener.forward,
           cl_listener.right,
@@ -347,7 +347,7 @@ export function CL_Host_Register(platform: ClientPlatform = {}): ClientHost {
         );
         CL_DecayLights();
       } else {
-        S_Update(vec3_origin, vec3_origin, vec3_origin, vec3_origin);
+        sUpdate(vec3_origin, vec3_origin, vec3_origin, vec3_origin);
       }
       CDAudio_Update();
     },
@@ -362,7 +362,7 @@ export function CL_Host_Register(platform: ClientPlatform = {}): ClientHost {
 
     shutdownClient: () => {
       CDAudio_Shutdown();
-      S_Shutdown();
+      sShutdown();
       IN_Shutdown();
       if (renderer !== null) renderer.shutdown();
       VID_Shutdown();

@@ -130,11 +130,11 @@ export function withSound(fn) {
   };
 
   try {
-    snd_dma.S_Init();
+    snd_dma.sInit();
     fn(ctx);
   } finally {
-    snd_dma.S_StopAllSounds();
-    snd_dma.S_Shutdown();
+    snd_dma.sStopAllSounds();
+    snd_dma.sShutdown();
     if (hadWindow) globalThis.window = oldWindow;
     else delete globalThis.window;
   }
@@ -142,7 +142,7 @@ export function withSound(fn) {
 
 /**
  * A mono PCM WAV whose data bytes count up from 0. loopstart adds the cue chunk
- * GetWavinfo reads, and mark (a loop length, needs a cue) the LIST chunk.
+ * getWavinfo reads, and mark (a loop length, needs a cue) the LIST chunk.
  */
 export function makeWav(
   samples,

@@ -180,8 +180,8 @@ export interface ClientServices {
   ) => void;
   readonly Draw_FadeScreen: () => void;
   readonly Draw_ConsoleBackground: (lines: number) => void;
-  /** S_LocalSound */
-  readonly S_LocalSound: (name: string) => void;
+  /** sLocalSound */
+  readonly sLocalSound: (name: string) => void;
   /** Web-only: the platform's pointer lock (in_web.ts) */
   readonly IN_RequestPointerLock: () => void;
   // Web-only: the lobby and browser-hosted rooms (net_main.ts), or null for a
@@ -236,7 +236,7 @@ export interface GameClient {
   initMenus(): void;
   /** The HUD's cvars, registered from SCR_Init where gl_screen.c had them */
   initScreen(): void;
-  /** Sbar_Init (CL_Host_Register's initClient, after S_Init) */
+  /** Sbar_Init (CL_Host_Register's initClient, after sInit) */
   initHud(): void;
 
   /** M_Keydown (Key_Event, key_menu) */

@@ -295,7 +295,7 @@ function M_LanConfig_Key(key: number) {
 
     case K_UPARROW:
       if (slist_rooms.length > 0) {
-        qc_services.S_LocalSound("misc/menu1.wav");
+        qc_services.sLocalSound("misc/menu1.wav");
         slist_cursor--;
         if (slist_cursor < 0) {
           slist_cursor = slist_rooms.length - 1;
@@ -306,7 +306,7 @@ function M_LanConfig_Key(key: number) {
 
     case K_DOWNARROW:
       if (slist_rooms.length > 0) {
-        qc_services.S_LocalSound("misc/menu1.wav");
+        qc_services.sLocalSound("misc/menu1.wav");
         slist_cursor++;
         if (slist_cursor >= slist_rooms.length) {
           slist_cursor = 0;
@@ -353,7 +353,7 @@ function M_LanConfig_JoinSelected() {
 
   // Don't allow joining full rooms
   if (room.playerCount >= room.maxPlayers) {
-    qc_services.S_LocalSound("misc/menu2.wav");
+    qc_services.sLocalSound("misc/menu2.wav");
     menu_state.m_return_reason = "Room is full (" + room.playerCount + "/" +
       room.maxPlayers + " players)";
     return;
@@ -366,7 +366,7 @@ function M_LanConfig_JoinSelected() {
 // browsers 8 (lobby/lobby_rtc.ts)
 function M_LanConfig_JoinCode() {
   if (slist_code.length !== 6 && slist_code.length !== 8) {
-    qc_services.S_LocalSound("misc/menu2.wav");
+    qc_services.sLocalSound("misc/menu2.wav");
     menu_state.m_return_reason = "A room code has 6 or 8 characters";
     return;
   }
@@ -385,7 +385,7 @@ function M_LanConfig_Join(roomId: string) {
     qc_services.NET_LobbyJoinURL(qc_services.NET_LobbyServer(), roomId) :
     null;
   if (connectUrl === null) {
-    qc_services.S_LocalSound("misc/menu2.wav");
+    qc_services.sLocalSound("misc/menu2.wav");
     menu_state.m_return_reason = M_BAD_LOBBY_REASON;
     return;
   }

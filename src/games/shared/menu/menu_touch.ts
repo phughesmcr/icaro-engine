@@ -242,7 +242,7 @@ function M_TouchItem_SetFraction(item: TouchSlider, r: number) {
 }
 
 function M_TouchItem_Adjust(item: TouchItem, dir: number) {
-  qc_services.S_LocalSound("misc/menu3.wav");
+  qc_services.sLocalSound("misc/menu3.wav");
 
   if (M_TouchItem_IsSlider(item)) {
     const v = M_TouchItem_Value(item) + dir * item.step;
@@ -305,11 +305,11 @@ function M_Touch_Key(key: number) {
       M_TouchItem_Adjust(touchItems[m_touch_cursor], 1);
       break;
     case K_UPARROW:
-      qc_services.S_LocalSound("misc/menu1.wav");
+      qc_services.sLocalSound("misc/menu1.wav");
       m_touch_cursor = (m_touch_cursor + TOUCH_ITEMS - 1) % TOUCH_ITEMS;
       break;
     case K_DOWNARROW:
-      qc_services.S_LocalSound("misc/menu1.wav");
+      qc_services.sLocalSound("misc/menu1.wav");
       m_touch_cursor = (m_touch_cursor + 1) % TOUCH_ITEMS;
       break;
     case K_LEFTARROW:
@@ -330,7 +330,7 @@ function M_Touch_Touch(vx: number, i: number) {
   m_touch_cursor = i;
 
   if (M_TouchItem_IsSlider(item) && vx >= SLIDER_TAP_LEFT) {
-    qc_services.S_LocalSound("misc/menu3.wav");
+    qc_services.sLocalSound("misc/menu3.wav");
     M_TouchItem_SetFraction(item, M_SliderTapFraction(vx));
   } else {
     M_Touch_Key(K_ENTER);

@@ -218,12 +218,12 @@ function M_Main_Key(key: number) {
       break;
 
     case K_DOWNARROW:
-      qc_services.S_LocalSound("misc/menu1.wav");
+      qc_services.sLocalSound("misc/menu1.wav");
       m_main_cursor = (m_main_cursor + 1) % count;
       break;
 
     case K_UPARROW:
-      qc_services.S_LocalSound("misc/menu1.wav");
+      qc_services.sLocalSound("misc/menu1.wav");
       m_main_cursor = (m_main_cursor + count - 1) % count;
       break;
 

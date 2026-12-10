@@ -168,11 +168,11 @@ function M_Advanced_Key(key: number) {
       M_AdvPage_Open(adv_page_list[m_advanced_cursor]);
       break;
     case K_UPARROW:
-      qc_services.S_LocalSound("misc/menu1.wav");
+      qc_services.sLocalSound("misc/menu1.wav");
       m_advanced_cursor = (m_advanced_cursor + count - 1) % count;
       break;
     case K_DOWNARROW:
-      qc_services.S_LocalSound("misc/menu1.wav");
+      qc_services.sLocalSound("misc/menu1.wav");
       m_advanced_cursor = (m_advanced_cursor + 1) % count;
       break;
   }
@@ -315,7 +315,7 @@ function M_AdvPage_Adjust(dir: number) {
     return;
   }
 
-  qc_services.S_LocalSound("misc/menu3.wav");
+  qc_services.sLocalSound("misc/menu3.wav");
   cvarSetValue(
     item.cvar,
     M_CvarItem_Step(item, adv_vars[adv_cursor]!.value, dir), // as item
@@ -325,7 +325,7 @@ function M_AdvPage_Adjust(dir: number) {
 // Reset defaults: this page's cvars only (resetall would also reset the
 // player's name, colours and the server cvars)
 function M_AdvPage_Reset() {
-  qc_services.S_LocalSound("misc/menu3.wav");
+  qc_services.sLocalSound("misc/menu3.wav");
   for (let i = 0; i < adv_count; i++) {
     if (adv_vars[i] !== null) {
       cvarReset(adv_vars[i]!.name); // checked above
@@ -346,12 +346,12 @@ function M_AdvPage_Key(key: number) {
       }
       break;
     case K_UPARROW:
-      qc_services.S_LocalSound("misc/menu1.wav");
+      qc_services.sLocalSound("misc/menu1.wav");
       adv_cursor = (adv_cursor + adv_count - 1) % adv_count;
       M_AdvPage_AutoScroll();
       break;
     case K_DOWNARROW:
-      qc_services.S_LocalSound("misc/menu1.wav");
+      qc_services.sLocalSound("misc/menu1.wav");
       adv_cursor = (adv_cursor + 1) % adv_count;
       M_AdvPage_AutoScroll();
       break;
@@ -372,7 +372,7 @@ function M_AdvPage_Touch(vx: number, i: number) {
   adv_cursor = i;
 
   if (item !== null && M_CvarItem_IsSlider(item) && vx >= SLIDER_TAP_LEFT) {
-    qc_services.S_LocalSound("misc/menu3.wav");
+    qc_services.sLocalSound("misc/menu3.wav");
     cvarSetValue(
       item.cvar,
       M_CvarItem_FromFraction(item, M_SliderTapFraction(vx)),

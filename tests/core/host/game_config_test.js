@@ -283,7 +283,7 @@ Deno.test("a mod's default.cfg wins, at first run and on reset to defaults", asy
   startup({}, () => check("first run: quoth's is not a stock one"));
 
   menu.M_Init();
-  TC_BindClient({ S_LocalSound: () => {}, IN_RequestPointerLock: () => {} });
+  TC_BindClient({ sLocalSound: () => {}, IN_RequestPointerLock: () => {} });
   // in no default.cfg: one archived, one not
   cvar.cvarRegisterVariable(new cvar.Cvar("test_reset_saved", "3", true));
   cvar.cvarRegisterVariable(new cvar.Cvar("test_reset_plain", "3"));

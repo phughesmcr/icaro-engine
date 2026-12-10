@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 /**
  * Sound types, the channels, and the cvars other modules use.
- * `snd_dma.ts` (`sound_state`) has the rest of sound.h's globals.
+ * `snd_dma.ts` (`soundState`) has the rest of sound.h's globals.
  *
  * Origin: WinQuake/sound.h
  *
@@ -18,7 +18,7 @@ import type { CvarDesc } from "../../platform/vid_state.ts";
 export const MAX_CHANNELS = 1024;
 /**
  * 128, as QuakeSpasm, Ironwail and Quakespasm-Spiked ("johnfitz -- was 8"):
- * SND_PickChannel steals a channel only once 128 sounds play at once.
+ * sndPickChannel steals a channel only once 128 sounds play at once.
  * @see Quakespasm-Spiked Quake/q_sound.h MAX_DYNAMIC_CHANNELS
  */
 export const MAX_DYNAMIC_CHANNELS = 128;
@@ -28,22 +28,29 @@ export const MAX_DYNAMIC_CHANNELS = 128;
  * sets 11025, and QuakeSpasm/Ironwail cache sounds at sndspeed 11025 too. Each
  * AudioBuffer is created at this rate and Web Audio resamples it to the device
  * rate (often 48000), so pitch is exact. Caching at the device rate instead
- * made ResampleSfx's 8.8 fixed-point step inexact (11025/48000) and played
+ * made resampleSfx's 8.8 fixed-point step inexact (11025/48000) and played
  * 11 kHz sounds about 1.4% slow and flat.
  */
 export const SND_SPEED = 11025;
 
-export const sound_nominal_clip_dist = 1000.0;
+/** @see WinQuake/snd_dma.c sound_nominal_clip_dist */
+export const soundNominalClipDist = 1000.0;
 
-/** A sound by name, loaded or not */
-export interface sfx_t {
+/**
+ * A sound by name, loaded or not
+ * @see WinQuake/sound.h sfx_t
+ */
+export interface Sfx {
   readonly name: string;
-  /** null until S_LoadSound has loaded it */
-  cache: sfxcache_t | null;
+  /** null until sLoadSound has loaded it */
+  cache: SfxCache | null;
 }
 
-/** A loaded sound: mono, at SND_SPEED */
-export interface sfxcache_t {
+/**
+ * A loaded sound: mono, at SND_SPEED
+ * @see WinQuake/sound.h sfxcache_t
+ */
+export interface SfxCache {
   /** in samples */
   readonly length: number;
   /** the sample to loop from, -1 = no looping */
@@ -62,10 +69,11 @@ export interface ChannelVoice {
   readonly rightGain: GainNode;
 }
 
-export class channel_t {
+/** @see WinQuake/sound.h channel_t */
+export class Channel {
   // `declare`d: emitted class fields start as undefined, which widens V8's
   // field representations.
-  declare sfx: sfx_t | null;
+  declare sfx: Sfx | null;
   /** 0-255 volume */
   declare leftvol: number;
   /** 0-255 volume */
@@ -79,11 +87,17 @@ export class channel_t {
   declare entchannel: number;
   /** origin of sound effect */
   declare origin: Float32Array;
-  /** distance multiplier (attenuation/clipK) */
-  declare dist_mult: number;
-  /** 0-255 master volume */
-  declare master_vol: number;
-  /** web-only: S_Update count when started, see S_StartSound */
+  /**
+   * distance multiplier (attenuation/clipK)
+   * @see WinQuake/sound.h channel_t.dist_mult
+   */
+  declare distMult: number;
+  /**
+   * 0-255 master volume
+   * @see WinQuake/sound.h channel_t.master_vol
+   */
+  declare masterVol: number;
+  /** web-only: sUpdate count when started, see sStartSound */
   declare startframe: number;
   /** web-only: null unless the channel is playing */
   declare voice: ChannelVoice | null;
@@ -97,15 +111,18 @@ export class channel_t {
     this.entnum = 0;
     this.entchannel = 0;
     this.origin = new Float32Array(3);
-    this.dist_mult = 0;
-    this.master_vol = 0;
+    this.distMult = 0;
+    this.masterVol = 0;
     this.startframe = -1;
     this.voice = null;
   }
 }
 
-/** What GetWavinfo reads from a WAV file's chunks */
-export interface wavinfo_t {
+/**
+ * What getWavinfo reads from a WAV file's chunks
+ * @see WinQuake/sound.h wavinfo_t
+ */
+export interface WavInfo {
   rate: number;
   width: number;
   channels: number;
@@ -116,9 +133,9 @@ export interface wavinfo_t {
 }
 
 /** The ambients (NUM_AMBIENTS), MAX_DYNAMIC_CHANNELS dynamics, then statics */
-export const channels: channel_t[] = [];
+export const channels: Channel[] = [];
 for (let i = 0; i < MAX_CHANNELS; i++) {
-  channels[i] = new channel_t();
+  channels[i] = new Channel();
 }
 
 export const loadas8bit: CvarDesc = {

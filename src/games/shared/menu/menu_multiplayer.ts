@@ -70,13 +70,13 @@ function M_MultiPlayer_Key(key: number) {
       menu_game.M_Menu_Main_f();
       break;
     case K_DOWNARROW:
-      qc_services.S_LocalSound("misc/menu1.wav");
+      qc_services.sLocalSound("misc/menu1.wav");
       if (++m_multiplayer_cursor >= MULTIPLAYER_ITEMS) {
         m_multiplayer_cursor = 0;
       }
       break;
     case K_UPARROW:
-      qc_services.S_LocalSound("misc/menu1.wav");
+      qc_services.sLocalSound("misc/menu1.wav");
       if (--m_multiplayer_cursor < 0) {
         m_multiplayer_cursor = MULTIPLAYER_ITEMS - 1;
       }
