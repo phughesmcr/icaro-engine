@@ -31,6 +31,8 @@ export class ParticleType {
   flat = false;
   /** marks the surfaces where it spawns (FTE's "cdecal") */
   decal = false;
+  /** how much a surface with this effect emits */
+  rainFrequency = 1;
   /** leaves a decal where it hits, if its bounce clips (DP's blood) */
   splat = false;
   /** how it is blended; a "ball" type is always "alpha" */
