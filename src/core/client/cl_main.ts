@@ -115,8 +115,11 @@ import {
   LERP_RESETMOVE,
   r_lerpmodels,
   r_lerpmove,
+  r_refdef,
   R_RemoveEfrags,
+  vpn,
 } from "../draw/render.ts";
+import { TraceLine } from "./chase.ts";
 import { cl_particles } from "./cl_frame.ts";
 import { cl_state } from "./cl_state.ts";
 import { CL_LoadCSProgs, cl_nocsqc, CL_ShutdownCSProgs } from "./cl_csqc.ts";
@@ -1654,6 +1657,28 @@ export function CL_SendCmd(): void {
   SZ_Clear(cls.message);
 }
 
+const _tracepos_end = new Float32Array(3);
+const _tracepos_hit = new Float32Array(3);
+
+/** QuakeSpasm cl_main.c CL_Tracepos_f: where a trace along the view hits */
+function CL_Tracepos_f(): void {
+  if (cls.state !== ca_connected) return;
+
+  VectorMA(r_refdef.vieworg, 8192, vpn, _tracepos_end);
+
+  // C prints "didn't hit" for the zeroed endpos of a trace that hit nothing
+  if (!TraceLine(r_refdef.vieworg, _tracepos_end, _tracepos_hit)) {
+    Con_Printf("Tracepos: trace didn't hit anything\n");
+  } else {
+    Con_Printf(
+      "Tracepos: (%i %i %i)\n",
+      _tracepos_hit[0] | 0,
+      _tracepos_hit[1] | 0,
+      _tracepos_hit[2] | 0,
+    );
+  }
+}
+
 /** QuakeSpasm cl_main.c CL_Viewpos_f: the player's position and view angles */
 function CL_Viewpos_f(): void {
   if (cls.state !== ca_connected) return;
@@ -1748,6 +1773,7 @@ export function CL_Init(): void {
 
   Cmd_AddCommand("entities", CL_PrintEntities_f);
   Cmd_AddCommand("viewpos", CL_Viewpos_f);
+  Cmd_AddCommand("tracepos", CL_Tracepos_f);
   // SERVER_OK: quakec_rogue and quakec_ctf teamplay.qc: team-change kick
   Cmd_AddCommand("disconnect", CL_Disconnect_f, SERVER_OK);
   Cmd_AddCommand("record", CL_Record_f);
