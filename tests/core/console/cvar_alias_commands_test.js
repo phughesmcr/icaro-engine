@@ -332,6 +332,29 @@ Deno.test("Cvar_SetServerBroadcast and Cvar_SetAutocvarCallback accept null tear
   }
 });
 
+Deno.test("Cvar_SetChangeListener hears every change of value, and only changes", () => {
+  const plain = new cvar.cvar_t("test_cac_change", "0");
+  cvar.Cvar_RegisterVariable(plain);
+  const heard = [];
+  try {
+    cvar.Cvar_SetChangeListener((v) => heard.push(v.name + "=" + v.string));
+    cvar.Cvar_Set("test_cac_change", "1");
+    cvar.Cvar_Set("test_cac_change", "1");
+    run("test_cac_change 2");
+    cvar.Cvar_SetValue("test_cac_change", 3);
+    assertEqual(
+      heard.join(","),
+      "test_cac_change=1,test_cac_change=2,test_cac_change=3",
+    );
+    cvar.Cvar_SetChangeListener(null);
+    cvar.Cvar_Set("test_cac_change", "4");
+    assertEqual(heard.length, 3, "cleared");
+  } finally {
+    cvar.Cvar_SetChangeListener(null);
+    cvar.Cvar_Set("test_cac_change", "0");
+  }
+});
+
 Deno.test("Cmd_CompleteCommand and Cvar_CompleteVariable return the newest matching name", () => {
   assertEqual(cmd.Cmd_CompleteCommand(""), null, "empty partial cmd");
   assertEqual(cvar.Cvar_CompleteVariable(""), null, "empty partial cvar");

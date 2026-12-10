@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { Sys_Error } from "../platform/sys.ts";
 import { gl_subdivide_size, glpoly_t, VERTEXSIZE } from "./glquake.ts";
-import { Con_Printf } from "../core/common/common.ts";
+import { Con_DPrintf, Con_Printf } from "../core/common/common.ts";
 import type { model_t, msurface_t } from "../core/model/mod_types.ts";
 
 // <float.h> FLT_MAX: the largest finite 32-bit float
@@ -238,6 +238,8 @@ interface SkyMiptex {
   width?: number;
   height?: number;
   name?: string;
+  /** A Quake 64 sky: the layers are the top and bottom halves. */
+  quake64?: boolean;
 }
 
 interface SkyTextures {
@@ -256,6 +258,9 @@ interface SkyTextures {
  * warning for sizes other than 256*128. A texture too small to split gives no
  * sky (null). mt.width and mt.height default to 256 and 128 when the caller
  * doesn't pass them.
+ *
+ * A Quake 64 sky (QuakeSpasm Sky_LoadTextureQ64) is 32x64: the front layer on
+ * top, drawn at alpha 128 all over, and the opaque back layer below it.
  */
 export function R_InitSky(
   mt: SkyMiptex,
@@ -266,7 +271,9 @@ export function R_InitSky(
   const width = mt.width !== undefined ? mt.width : 256;
   const height = mt.height !== undefined ? mt.height : 128;
 
-  if (width !== 256 || height !== 128) {
+  const quake64 = mt.quake64 === true;
+
+  if (!quake64 && (width !== 256 || height !== 128)) {
     const name = mt.name !== undefined ? mt.name : "";
     Con_Printf(
       "Sky texture " + name + " is " + width + " x " + height +
@@ -277,17 +284,29 @@ export function R_InitSky(
     }
   }
 
-  const halfwidth = width >> 1;
-  const texels = halfwidth * height;
+  if (quake64 && (width !== 32 || height !== 64)) {
+    const name = mt.name !== undefined ? mt.name : "";
+    Con_DPrintf(
+      "Q64 sky texture " + name + " is " + width + " x " + height +
+        ", expected 32 x 64\n",
+    );
+    if (width < 1 || height < 2) return null;
+  }
+
+  // each layer's size, and where the back layer starts in the source
+  const halfwidth = quake64 ? width : width >> 1;
+  const rows = quake64 ? height >> 1 : height;
+  const back = quake64 ? width * rows : halfwidth;
+  const texels = halfwidth * rows;
 
   // make an average value for the back to avoid
   // a fringe on the top level
   const trans = new Uint32Array(texels);
   let r = 0, g = 0, b = 0;
 
-  for (let i = 0; i < height; i++) {
+  for (let i = 0; i < rows; i++) {
     for (let j = 0; j < halfwidth; j++) {
-      const p = src[srcOffset + i * width + j + halfwidth];
+      const p = src[srcOffset + i * width + j + back];
       const rgba = d_8to24table[p];
       trans[(i * halfwidth) + j] = rgba;
       r += rgba & 0xff;
@@ -314,7 +333,7 @@ export function R_InitSky(
   const solidTexture = new THREE.DataTexture(
     solidData,
     halfwidth,
-    height,
+    rows,
     THREE.RGBAFormat,
   );
   solidTexture.magFilter = THREE.LinearFilter;
@@ -325,10 +344,13 @@ export function R_InitSky(
   solidTexture.needsUpdate = true;
 
   // Build alpha sky layer
-  for (let i = 0; i < height; i++) {
+  for (let i = 0; i < rows; i++) {
     for (let j = 0; j < halfwidth; j++) {
       const p = src[srcOffset + i * width + j];
-      if (p === 0) {
+      if (quake64) {
+        trans[(i * halfwidth) + j] = (d_8to24table[p] & 0xffffff) |
+          (128 << 24);
+      } else if (p === 0) {
         trans[(i * halfwidth) + j] = transpix;
       } else {
         trans[(i * halfwidth) + j] = d_8to24table[p];
@@ -348,7 +370,7 @@ export function R_InitSky(
   const alphaTexture = new THREE.DataTexture(
     alphaData,
     halfwidth,
-    height,
+    rows,
     THREE.RGBAFormat,
   );
   alphaTexture.magFilter = THREE.LinearFilter;

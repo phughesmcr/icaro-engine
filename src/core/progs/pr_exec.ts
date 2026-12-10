@@ -330,9 +330,10 @@ export function PR_ExecuteProgram(fnum: number): void {
 
   const f = vm.pr_functions[fnum];
 
-  // Deliberate deviation from id (100000): Ironwail/QuakeSpasm's 0x1000000
+  // Deliberate deviation from id (100000): Quakespasm-Spiked's 0x10000000
   // statements before "runaway loop error", for mods with big loops
-  runaway = 0x1000000;
+  // (Ironwail stops at 0x1000000)
+  runaway = 0x10000000;
   vm.pr_trace = false;
 
   // make a stack frame
@@ -415,9 +416,12 @@ export function PR_ExecuteProgram(fnum: number): void {
           gf[stC] = gf[stA] * gf[stB];
           break;
         case 2: // OP_MUL_V
-          gf[stC] = gf[stA] * gf[stB] +
-            gf[stA + 1] * gf[stB + 1] +
-            gf[stA + 2] * gf[stB + 2];
+          // C's float arithmetic: each product and sum rounds to float32
+          // (the store rounds the last)
+          gf[stC] = Math.fround(
+            Math.fround(gf[stA] * gf[stB]) +
+              Math.fround(gf[stA + 1] * gf[stB + 1]),
+          ) + Math.fround(gf[stA + 2] * gf[stB + 2]);
           break;
         case 3: // OP_MUL_FV
           gf[stC] = gf[stA] * gf[stB];
