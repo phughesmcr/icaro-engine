@@ -73,7 +73,7 @@ import {
   Loop_Shutdown,
 } from "./net_loop.ts";
 
-import { MAX_SCOREBOARD } from "../common/engine_defs.ts";
+import { MAX_SERVER_CLIENTS } from "../common/engine_defs.ts";
 import { comArgsState } from "../common/com_args_state.ts";
 import { msgState } from "../common/msg_state.ts";
 
@@ -1624,8 +1624,8 @@ export function NET_SendToAll(data: SizeBufLike, blocktime: number): number {
   // out (5 s in Host_ShutdownServer) whenever a remote client was
   // connected. True means "nothing to send", which is what an empty slot
   // needs.
-  const state1 = new Array(MAX_SCOREBOARD).fill(true);
-  const state2 = new Array(MAX_SCOREBOARD).fill(true);
+  const state1 = new Array(MAX_SERVER_CLIENTS).fill(true);
+  const state2 = new Array(MAX_SERVER_CLIENTS).fill(true);
   const svs = server_context.svs;
   // clients is empty until the server allocates its client slots
   if (svs === null || svs.clients.length === 0) return 0;

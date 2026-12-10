@@ -125,7 +125,7 @@ const PARTICLES_ARG = /^[0-9]+$/;
 export const URLCFG_PARTICLES_MAX = 262144;
 
 // ?listen=<n> stands in for -listen <n> (host.c Host_FindMaxClients): this tab
-// can host n players (MAX_SCOREBOARD, 16, caps larger values; 0 means 8) and
+// can host n players (MAX_SERVER_CLIENTS, 16, caps larger values; 0 means 8) and
 // starts in deathmatch mode when n > 1, as the C does with the flag. ?listen
 // with no value is -listen alone, 8 players.
 const LISTEN_ARG = /^[0-9]{1,3}$/;
