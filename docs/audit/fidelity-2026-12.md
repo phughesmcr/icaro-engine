@@ -623,7 +623,7 @@ relative to `Quake/` and FTE paths to `engine/`.
   `-game x -quoth`; inferred (no such mod on disk).
 - **Size:** M.
 
-#### N6. Precaching a model format `src/` doesn't know is fatal
+#### N6. Precaching a model format `src/` doesn't know is fatal **Fixed (#870)**, except loading MD16
 
 - **Area:** Model. **Kind:** extension (id and QuakeSpasm are fatal too;
   Ironwail refuses MD3 directly on purpose).
