@@ -234,7 +234,7 @@ const SPAWN_MODES = ["circle", "ball", "uniformcircle"];
 /**
  * `sound name [volume attenuation pitch delay weight]`, or `name=value` for
  * any of them; pitch and delay are read and unused, as in QSS
- * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_ParseParticleEffectFile
+ * @see Quakespasm-Spiked Quake/r_part_fte.c pscriptParseParticleEffectFile
  */
 function addSound(t: ParticleType, args: string[]): void {
   const sound = {
@@ -486,7 +486,7 @@ function parseKey(t: ParticleType, key: string, args: string[]): void {
   }
 }
 
-/** @see Quakespasm-Spiked Quake/r_part_fte.c PScript_ParseParticleEffectFile */
+/** @see Quakespasm-Spiked Quake/r_part_fte.c pscriptParseParticleEffectFile */
 function finishType(t: ParticleType): void {
   if (t.clipCount < 1) t.clipCount = 1;
   // without alphadelta, alphadelta's default 1 means: fade out over `die`
@@ -509,7 +509,7 @@ function finishType(t: ParticleType): void {
 /**
  * The type a block defines, replacing any of its name and chain. `+name` adds
  * to the end of `name`'s chain, so that the effect spawns both.
- * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_ParseParticleEffectFile
+ * @see Quakespasm-Spiked Quake/r_part_fte.c pscriptParseParticleEffectFile
  */
 function defineType(config: string, name: string): ParticleType {
   const chained = name.startsWith("+");
@@ -540,7 +540,7 @@ function defineType(config: string, name: string): ParticleType {
 
 /**
  * Adds the `r_part` blocks of one config file.
- * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_ParseParticleEffectFile
+ * @see Quakespasm-Spiked Quake/r_part_fte.c pscriptParseParticleEffectFile
  */
 export function pscriptParseParticleEffectFile(
   config: string,
@@ -728,6 +728,29 @@ export const particles = {
   tex: new Float32Array(0),
   type: [] as (ParticleType | null)[],
 };
+
+/** r_part_adaptive's limit (src/render/r_part_cap.ts), below the pool's size */
+let particleLimit = Infinity;
+
+/** Web-only: no particle spawns while this many are live */
+export function pscriptSetParticleLimit(limit: number): void {
+  particleLimit = limit;
+}
+
+/** Web-only: the live particles */
+export function pscriptParticleCount(): number {
+  return particles.count;
+}
+
+/** Web-only: drops the particles past `count`, from the end of the pool */
+export function pscriptTrimParticles(count: number): void {
+  while (particles.count > count) remove(particles.count - 1);
+}
+
+/** How many particles may be live */
+function room(): number {
+  return Math.min(particles.capacity, particleLimit);
+}
 
 /**
  * Allocates the pool if r_part_maxparticles isn't what it was made for, so
@@ -1147,7 +1170,7 @@ function spawn(
   setFrame(dir, dirLength);
   const p = particles;
   const step = circleStep(t, pcount);
-  for (let i = 0; i < pcount && p.count < p.capacity; i++) {
+  for (let i = 0; i < pcount && p.count < room(); i++) {
     const angle = step === null ? null : step * i;
     spawnOne(org, velScale, t, colorIndex, time, angle);
     if (t.beam) {
@@ -1329,7 +1352,7 @@ export function pscriptEmit(
     const p = particles;
     const step = circleStep(t, count);
     let n = 0;
-    for (; n < count && p.count < p.capacity; n++) {
+    for (; n < count && p.count < room(); n++) {
       const angle = step === null ? null : step * n;
       spawnOne(org, dirLength, t, t.colorIndex, time, angle);
       if (t.beam) {
@@ -1435,7 +1458,7 @@ function drawTrail(
     let tail = t.die > 0 ? state.tail[i] ?? -1 : -1;
     const dist = state.dist[i] ?? 0;
     for (let k = 0; k < count; k++) {
-      if (particles.count >= particles.capacity) break;
+      if (particles.count >= room()) break;
       for (let j = 0; j < 3; j++) {
         _trailOrg[j] = start[j] + _trailDir[j] * step * k;
       }
@@ -1506,7 +1529,7 @@ export function pscriptRunParticleWeather(
   const calls = count * t.count;
   _dir.set(dir);
   for (let i = 0; i < calls; i++) {
-    if (particles.count >= particles.capacity) return;
+    if (particles.count >= room()) return;
     for (let j = 0; j < 3; j++) {
       _org[j] = mins[j] + Math.random() * (maxs[j] - mins[j]);
     }
