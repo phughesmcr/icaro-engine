@@ -16,10 +16,7 @@ import {
   vectorLength,
   vectorSubtract,
 } from "../core/common/mathlib.ts";
-import {
-  DLight,
-  MAX_DLIGHTS,
-} from "../core/common/engine_defs.ts";
+import { DLight, MAX_DLIGHTS } from "../core/common/engine_defs.ts";
 import {
   d_lightstylevalue,
   gl_flashblend,
