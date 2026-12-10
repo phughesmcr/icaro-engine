@@ -476,7 +476,7 @@ the row names unless given.
 | C14 | Net | `src/core/net/net_main.ts` `PrintSlist` | `WinQuake/net_main.c` `PrintSlist` (`%-15.15s %-15.15s %2u/%2u`) | Columns no longer line up with the header, and long names aren't cut. | Players running `slist`. | =ref | No `slist` command (a menu) | S |
 | C15 | Server | `src/core/host/host_cmd.ts` `Host_Ping_f` | `WinQuake/host_cmd.c` `Host_Ping_f` (`%4i %s`) | Fixed two-space prefix, so the columns don't line up. | Players reading `ping`. | =ref | Other: `%3i %s` | S |
 | C16 | Platform | `src/core/common/com_args_host.ts` `CommandArgs.initArgv`; `src/core/pak/pak_fs.ts` | `WinQuake/common.c` `COM_InitFilesystem` (`-game` sets `com_modified`), `COM_CheckRegistered` | `-game` alone doesn't mark the game modified, so shareware data plus a mod with no pak of its own runs, where C stops with the registered-version error. | Shareware users only. | =ref | Other: never errors | S |
-| C17 | Platform | `src/core/pak/pak_format.ts` `loadPackDirectory`, `loadPackFile` | `QuakeSpasm Quake/common.c` `COM_LoadPackFile`, `COM_AddGameDirectory` | An empty pak is mounted and the `pakN` loop goes on; QuakeSpasm warns "has no files, ignored" and stops there. | Someone with a stray empty pak. | =ref | =src | S |
+| C17 | Platform | `src/core/pak/pak_format.ts` `loadPackDirectory`, `loadPackFile` | `QuakeSpasm Quake/common.c` `COM_LoadPackFile`, `COM_AddGameDirectory` | An empty pak is mounted and the `pakN` loop goes on; QuakeSpasm warns "has no files, ignored" and stops there. | Someone with a stray empty pak. | =ref | =src | S **Fixed (#829)** |
 | C18 | Platform | `src/core/common/path.ts` `COM_StripExtension`, `COM_FileBase` | `WinQuake/common.c`, `QuakeSpasm Quake/common.c` | Strips at a `.` in a directory name (`a.b/c` gives `a`); `COM_FileBase` doesn't return `?model?` for one-letter names. | Almost nobody. | =ref | =ref | S |
 | C19 | Renderer | `src/render/r_part.ts` `R_BlobExplosion` | `WinQuake/r_part.c` `R_BlobExplosion` (`(rand()&8)*0.05`) | Lifetime is 1.0 to 1.35 s in eight steps; C's `&8` gives 1.0 or 1.4 s. | Watching a Spawn explode; demo comparisons. | =ref | =ref (`Classic_BlobExplosion`) | S |
 | C20 | Renderer | `src/render/gl_rlight.ts` `R_RenderDlight`, `R_RenderDlights` | `WinQuake/gl_rlight.c` `R_RenderDlight` | With `gl_flashblend 1`, the corona is still drawn when the view is inside the light, where C only adds the blend and returns. | Only with `gl_flashblend 1` (default 0). | =ref | =ref | S |
@@ -1009,7 +1009,7 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 - **Content:** inferred.
 - **Size:** M.
 
-#### N29. Paks not named `pakN.pak`, and `pak.lst`, are not mounted
+#### N29. Paks not named `pakN.pak`, and `pak.lst`, are not mounted **Fixed (#829)**
 
 - **Area:** Platform. **Kind:** extension; QuakeSpasm and Ironwail not
   checked.
