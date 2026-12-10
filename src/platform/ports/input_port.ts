@@ -36,14 +36,13 @@ export interface InputClientStaticLike {
   demoplayback: boolean;
 }
 
-/** The slice of server_t they read */
+/**
+ * The slice of the tab's local server they read (core/host/local_server.ts
+ * LocalServer): sv.active and svs.maxclients
+ */
 export interface InputServerLike {
-  active: boolean;
-}
-
-/** The slice of server_static_t they read */
-export interface InputServerStaticLike {
-  maxclients: number;
+  readonly active: boolean;
+  readonly maxClients: number;
 }
 
 /** A rectangle of the HUD's footprint, in CSS pixels from the canvas top left */
@@ -80,8 +79,7 @@ export interface InputPort {
   cl: InputClientLike | null;
   cls: InputClientStaticLike | null;
   ca_connected: number;
-  sv: InputServerLike | null;
-  svs: InputServerStaticLike | null;
+  server: InputServerLike | null;
   getHostFrametime: () => number;
   hostAutoSave: () => void;
   hostAutosaveVisible: () => void;
@@ -373,8 +371,7 @@ export const input_port: InputPort = {
   cl: null,
   cls: null,
   ca_connected: 2,
-  sv: null,
-  svs: null,
+  server: null,
   getHostFrametime: () => 0,
   hostAutoSave: () => {},
   hostAutosaveVisible: () => false,

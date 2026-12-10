@@ -45,7 +45,7 @@ import {
   PS_BOX,
   PS_BSP,
 } from "../common/protocol_defs.ts";
-import { sv } from "../host/host.ts";
+import { localServer } from "../host/local_server.ts";
 import { isXRActive, XR_GetAimAngles } from "../../platform/vid_state.ts";
 import { host_timing } from "../host/host_state.ts";
 import { cl_state } from "./cl_state.ts";
@@ -2309,7 +2309,8 @@ export function CL_PredictMove(): void {
   // gets no user control on the NQ server (SV_ClientThink returns early)
   // and the QC tosses the body, so use the server position then too.
   if (
-    cl_nopred.value !== 0 || sv.active || (nq && cl.stats[STAT_HEALTH] <= 0)
+    cl_nopred.value !== 0 || localServer().active ||
+    (nq && cl.stats[STAT_HEALTH] <= 0)
   ) {
     VectorCopy(from.playerstate.velocity, cl_simvel);
     VectorCopy(from.playerstate.origin, cl_simorg);

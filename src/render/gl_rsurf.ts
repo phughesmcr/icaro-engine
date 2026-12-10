@@ -117,9 +117,6 @@ let waterchain: msurface_t | null = null;
 
 // The turbsin table (gl_warp.c) is computed in R_PatchTurbVertexShader.
 
-export const gl_solid_format = 3;
-export const gl_alpha_format = 4;
-
 // external references
 let nColinElim = 0;
 

@@ -20,13 +20,13 @@ built.
   SHA-256 and exempted it from the modified check (since #450 the exemption is
   by the marker file `icaro-base.txt` and the pin is gone).
 - **Step 2 Done (#439)** (console and 2D): Icaro's own 8x8 glyphs as text
-  bitmaps (`base/fonts/small.glyphs`, `tools/base/glyphs.js`), generated
+  bitmaps (`base/fonts/small.glyphs`, `base/gen/glyphs.js`), generated
   `conchars`, `conback`, `backtile`, `disc`, `net` and `turtle`, and a WAD2
-  writer (`tools/base/wad.js`) that puts `gfx.wad` and `gfx/conback.lmp` into
+  writer (`tools/formats/wad.js`) that puts `gfx.wad` and `gfx/conback.lmp` into
   the pak: 104 KB of the 2 MiB budget. `deno task base-render <folder>` renders
   them to PNG. A headless client boots on the base alone; the only boot-time
   lumps still missing are the HUD's (`Sbar_Init`, step 3), which
-  `tests/base_boot_test.js` lists by name.
+  `base/tests/boot_test.js` lists by name.
 - **Step 3 Done (#442)** (menus and HUD): the base holds every tier-2 picture:
   the menu pics (`ttl_*`, `mainmenu`, `sp_menu`, `mp_menu`, `menudot1`–`6`,
   `qplaque`, `bigbox`, `menuplyr` drawn in the shirt and pants colour ranges,
@@ -37,50 +37,50 @@ built.
   (`tools/base/{bigfont,icons,hud,menus,help}.js`); the "large font" is not a
   lump, it is the console font's glyphs scaled and baked into the pics. The
   `-rogue`/`-hipnotic` lumps and a Continue row are left out. The pak is 690,360
-  bytes of the 2 MiB budget. `tests/base_boot_test.js` expects nothing missing,
-  and `tests/base_menus_test.js` covers every tier-2 picture name and size.
+  bytes of the 2 MiB budget. `base/tests/boot_test.js` expects nothing missing,
+  and `base/tests/menus_test.js` covers every tier-2 picture name and size.
 - **Step 4 Done (#443)** (sounds): the 13 sounds that tiers 1 to 3 name outside
   the progs: `misc/talk`, `misc/menu1`–`3`, the looping `ambience/water1` and
   `wind2` (each with a `cue` chunk), and the temporary entities'
   `weapons/ric1`–`3`, `tink1`, `r_exp3`, `wizard/hit` and `hknight/hit`. A small
-  synthesiser (`tools/base/synth.js`: tones, noise, envelopes, filters) renders
-  each from a JSON description in `base/sound/`, and `tools/base/wav.js` writes
+  synthesiser (`base/gen/synth.js`: tones, noise, envelopes, filters) renders
+  each from a JSON description in `base/sound/`, and `tools/formats/wav.js` writes
   the 11,025 Hz mono 8-bit WAV. The sounds the progs precache, among them the
   two `sv_phys.ts` plays for Quake (`misc/h2ohit1`, `demon/dland2`), are step 6's;
   the draft's "about 17" did not list its sounds, so the extra four are unknown.
   The pak is 758,544 bytes (68 KB of it sounds).
   `deno task base-render
   <folder>` also writes the clips as `.wav` files.
-  `tests/base_sounds_test.js` reads the sound names from the engine's sources
-  and each clip through `GetWavinfo`, and `tests/base_boot_test.js` finds each
+  `base/tests/sounds_test.js` reads the sound names from the engine's sources
+  and each clip through `GetWavinfo`, and `base/tests/boot_test.js` finds each
   through the booted engine's search path.
 - **Step 5 Done (#445)** (maps): `maps/start.bsp` (512×512×256, the start room,
   with `info_player_start` and a `trigger_changelevel` brush model to `next`)
   and `maps/next.bsp` (384×384×192, the second room, no exit).
-  `tools/base/room.js` builds a closed axis-aligned BSP29 room from a JSON
+  `base/gen/room.js` builds a closed axis-aligned BSP29 room from a JSON
   description in `base/maps/` (six planes and nodes, a solid and an empty leaf,
   faces tiled at 128 units, two generated 64×64 textures with four mips from
-  `tools/base/maptex.js`, a falloff lightmap, no vis, clip nodes for hulls 1 and
-  2). `tests/synthetic_bsp.js` moved to `tools/base/synthetic_bsp.js` (and grew
+  `base/gen/maptex.js`, a falloff lightmap, no vis, clip nodes for hulls 1 and
+  2). `tools/formats/synthetic_bsp.js` moved to `tools/formats/synthetic_bsp.js` (and grew
   optional planes, texinfos, texture pixels, entities and models). The pak is
   797,776 bytes (39 KB of it maps). `deno task base-render <folder>` also writes
   the textures' mips (`maptex.png`) and a top-down sketch of each room.
-  `tests/base_maps_test.js` loads both maps with a stub game's progs: the player
+  `base/tests/maps_test.js` loads both maps with a stub game's progs: the player
   spawns inside, stands on the floor, is stopped by every wall, floor and
   ceiling in hulls 0 to 2, and the changelevel trigger touches.
 - **Step 6 Done (#450)** (`progs.dat` and `player.mdl`): `base/qc/` is Icaro's
   own QuakeC (a player who walks, jumps and changes map, no weapons or monsters;
   `defs.qc` follows id's system layout, header CRC 5927), compiled at build time
   by whatever compiler is at hand (`$FTEQCC`, else `<data>/fteqcc`), with no
-  committed binary and no pinned compiler or pak hash. `tools/base/qc.js`
+  committed binary and no pinned compiler or pak hash. `base/gen/qc.js`
   compiles it in a temporary copy, `deno task base-build` packs the result as
-  `progs.dat` (and fails without a compiler), and `tests/base_qc_test.js` and
-  `tests/base_play_test.js` (then `deno task base-test`, run by `deno task ci`)
+  `progs.dat` (and fails without a compiler), and `base/tests/qc_test.js` and
+  `base/tests/play_test.js` (then `deno task base-test`, run by `deno task ci`)
   load it and play `map start` on the base alone: spawn, stand, walk, jump and
   `next` through the trigger. They ignore themselves without a compiler or
   `--allow-run`, as under `deno task test`; the map tests keep the stub game's
   progs. `pak.ts` exempts the pak from the modified check by the marker file
-  `icaro-base.txt`, and `src/core/sha256.ts` is gone. `tools/base/player_mdl.js`
+  `icaro-base.txt`, and `src/core/sha256.ts` is gone. `base/gen/player_mdl.js`
   generates `progs/player.mdl` (a winged pilot, 216 vertices, 108 triangles,
   `stand` and `air` frames, a 128×96 skin in the shirt and trousers colour
   ranges, 18,480 bytes), and `deno task base-render` also writes its skin and
@@ -89,14 +89,14 @@ built.
   compiled `progs.dat` is committed beside its sources (`base/qc/progs.dat`,
   with the sources' hash in `base/qc/progs.sha256`) and recompiled by
   `deno task base-qc`. `deno task base-build`, the dev server and the tests take
-  the committed file; `tests/base_qc_test.js` and `tests/base_play_test.js` run
+  the committed file; `base/tests/qc_test.js` and `base/tests/play_test.js` run
   under `deno task test`, so in CI, and `deno task base-test` is gone. No
   compiler for CI is needed any more. Steps 9 and 10 (shipping the pak and the
   smoke run) are below.
 - **Step 7 Done (#457)** (wiring): `?base=icaro` (`url_config.ts`), the Vite dev
   server's in-memory build of `/static/icaro/id1/pak0.pak`
-  (`tools/base/dev_pak.js`, rebuilt when `base/` changes), `GD_ICARO_DIR`,
-  `GD_BASE_PAK` and `GD_BASE_MAPS` in `server/game_data.ts`, `-base icaro` for
+  (`base/gen/dev_pak.js`, rebuilt when `base/` changes), `GD_ICARO_DIR`,
+  `GD_BASE_PAK` and `GD_BASE_MAPS` in `gamedata/game_data.ts`, `-base icaro` for
   the agent MCP server, and `TD_MountBase` in `tests/support/test_data.js`.
   `client-build`, `sw.js` and the desktop host don't ship the pak yet (step 9),
   and the intro page has no setting for it (step 11). **Since #481** the dev
@@ -118,7 +118,7 @@ built.
   `autosave`, `changelevel_missing_map`, `guest_powers`, `host_cheat_args`,
   `host_cmd_ironwail_fixes` and `trust_flags` run on the base.
   `pr_precache_lazy_pak` needs no game data: its brush model over 32k is a room
-  it builds with `tools/base/room.js` (the base's own maps are about 20 KB).
+  it builds with `base/gen/room.js` (the base's own maps are about 20 KB).
   `sv_engine_fixes` needs no data but for one test, "LibreQuake's pak0.pak is
   not id1's (com_modified)", which stays on LibreQuake and is ignored without
   it: it is about that pak's own directory, and the base's pak is exempt from
@@ -284,7 +284,7 @@ so.
 
 | File                                                                                                 | Loaded by                                     | Fails how                                                                                                                                                                                                                                                       |
 | ---------------------------------------------------------------------------------------------------- | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `progs.dat`                                                                                          | `SV_SpawnServer` (`server/sv_main.ts`)        | **Fatal** (`PR_LoadProgs`, `pr_edict.ts`). Its header CRC must be the game module's (`GameModule.progs.headerCrc`, Quake's `PROGHEADER_CRC`) or the map stops with a Host_Error. `tests/stub_game_test.js` uses its own CRC with a stub module; the base can't. |
+| `progs.dat`                                                                                          | `SV_SpawnServer` (`src/core/server/sv_main.ts`)        | **Fatal** (`PR_LoadProgs`, `pr_edict.ts`). Its header CRC must be the game module's (`GameModule.progs.headerCrc`, Quake's `PROGHEADER_CRC`) or the map stops with a Host_Error. `tests/stub_game_test.js` uses its own CRC with a stub module; the base can't. |
 | `maps/<name>.bsp`                                                                                    | `SV_SpawnServer`, `Mod_ForName`               | The map doesn't start.                                                                                                                                                                                                                                          |
 | what the progs precaches (`progs/player.mdl` at least: several tests and `SV_CreateBaseline` use it) | `PF_precache_model`, `PF_precache_sound`      | A missing model stops the map; a missing sound warns.                                                                                                                                                                                                           |
 | `weapons/ric1`–`3`, `tink1`, `r_exp3`, `wizard/hit`, `hknight/hit` (`.wav`)                          | `CL_InitTEnts` (`src/games/shared/cl_tent.ts`) | Warns on first use.                                                                                                                                                                                                                                             |
@@ -588,7 +588,7 @@ step 7 wires `?base=`.
    chunks, the 13 clips as descriptions in `base/sound/`,
    `deno task base-render` writing them as `.wav` files, and a test that reads
    each through the engine's `GetWavinfo`.
-5. **Maps** (about 15 files). Move `tests/synthetic_bsp.js` under `tools/base/`
+5. **Maps** (about 15 files). Move `tools/formats/synthetic_bsp.js` under `tools/base/`
    (its five test importers follow), the room generator, generated textures and
    lightmap, `start` and the second room; tests load both with the stub module's
    progs. The rooms have 15 `info_player_coop` spawns besides
@@ -603,7 +603,7 @@ step 7 wires `?base=`.
    id's QW `client.qc`) and moves a player who is in an arrival's way to a clear
    one (`spawn_tdeath`) (#605).
 7. **Wiring** (about 12 files). `?base=icaro` (`url_config.ts`), the Vite
-   plugin's in-memory build, `server/game_data.ts` and `TD_MountBase`,
+   plugin's in-memory build, `gamedata/game_data.ts` and `TD_MountBase`,
    `headless_init`'s `opts.base` path, `docs/librequake-content.md` and
    AGENTS.md. A browser check with `?base=icaro`.
 8. **Tests onto the base** (two or three PRs of up to 20 files). The candidates

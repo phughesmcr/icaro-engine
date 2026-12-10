@@ -34,13 +34,13 @@ const suf = ["rt", "bk", "lf", "ft", "up", "dn"];
 export const cubemap_order: number[] = [3, 1, 4, 5, 0, 2];
 
 /** A loaded box: its name and the cubemap built from its faces. */
-export interface SkyBox {
+interface SkyBox {
   name: string;
   cubemap: THREE.CubeTexture;
 }
 
 /** Sky_LoadSkyBoxFaces' result: the six RGBA faces in cubemap_order. */
-export interface SkyBoxFaces {
+interface SkyBoxFaces {
   size: number;
   faces: (Uint8Array | null)[];
 }
@@ -55,7 +55,7 @@ let skybox_serial = 0;
 // The last loaded box, reused when a map asks for it again
 let skybox_cache: SkyBox | null = null;
 
-export function Sky_SkyBoxFilename(name: string, i: number): string {
+function Sky_SkyBoxFilename(name: string, i: number): string {
   return "gfx/env/" + name + suf[i];
 }
 

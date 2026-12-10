@@ -77,17 +77,16 @@ export type WTCertHashInput =
     value: Uint8Array | ArrayBuffer | string;
   };
 
-/** server_t as the WebRTC lobby reads it (net_rtclobby.ts) */
+/**
+ * The tab's local server as the WebRTC lobby reads it (net_rtclobby.ts):
+ * core/host/local_server.ts LocalServer
+ */
 export interface NetServerLike {
-  active: boolean;
-  name: string;
-}
-
-/** server_static_t as the WebRTC lobby reads it (net_rtclobby.ts) */
-export interface NetServerStaticLike {
-  maxclients: number;
-  spawncount: number;
-  clients: { active: boolean }[];
+  readonly active: boolean;
+  readonly name: string;
+  readonly maxClients: number;
+  readonly spawnCount: number;
+  readonly activeClients: number;
 }
 
 export interface NetPort {
@@ -104,10 +103,8 @@ export interface NetPort {
   webSocketFallbackAvailable: () => boolean;
   clcDisconnect: number;
   cvarSet: (name: string, val: string) => void;
-  getServer: () => {
-    sv: NetServerLike | null;
-    svs: NetServerStaticLike | null;
-  };
+  /** The tab's local server, or null before the engine registers it */
+  getServer: () => NetServerLike | null;
   setKeyDestMenu: () => void;
   clearReturnOnError: () => void;
   connectionError: (msg: string, opts?: unknown) => void;
@@ -298,7 +295,7 @@ export const net_port: NetPort = {
   webSocketFallbackAvailable: () => false,
   clcDisconnect: 2,
   cvarSet: (_name: string, _val: string) => {},
-  getServer: () => ({ sv: null, svs: null }),
+  getServer: () => null,
   setKeyDestMenu: () => {},
   clearReturnOnError: () => {},
   connectionError: (_msg: string, _opts?: unknown) => {},

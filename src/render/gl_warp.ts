@@ -232,7 +232,7 @@ export function GL_SubdivideSurface(fa: msurface_t): void {
 }
 
 /** What R_InitSky reads of the sky miptex (gl_model_upload.ts builds it). */
-export interface SkyMiptex {
+interface SkyMiptex {
   data: Uint8Array;
   offsets: ArrayLike<number>;
   width?: number;
@@ -240,7 +240,7 @@ export interface SkyMiptex {
   name?: string;
 }
 
-export interface SkyTextures {
+interface SkyTextures {
   solidTexture: THREE.DataTexture;
   alphaTexture: THREE.DataTexture;
 }

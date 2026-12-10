@@ -22,7 +22,7 @@ fair-play rule (no truth tiers on a remote server) stands.
 - **Benchmarks** (`tools/bench/`), and the `icaro-browser-check` skill, which
   drives the desktop app's browser pane through `window.icaro`.
 - **Page globals** for debugging: `window.sv`, `cl`, `cls`, `scene`, `camera`,
-  `renderer` and `Cbuf_AddText` (`src/app/engine_start.js`), also in production
+  `renderer` and `Cbuf_AddText` (`src/app/engine_start.ts`), also in production
   builds.
 
 Coding sessions don't have the MCP server connected, and its content is fixed by

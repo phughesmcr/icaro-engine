@@ -27,7 +27,8 @@ import {
   key_menu,
 } from "../../../core/keys/keys.ts";
 import { type net_room_t } from "../../../core/net/net_main.ts";
-import { coop, skill, sv, svs, teamplay } from "../../../core/server/server.ts";
+import { coop, skill, teamplay } from "../../../core/server/server.ts";
+import { localServer } from "../../../core/host/local_server.ts";
 import { Turnstile_Cancel } from "../../../platform/ports/input_port.ts";
 import { Sys_PageURL } from "../../../platform/sys.ts";
 import {
@@ -122,10 +123,10 @@ export function M_Menu_GameOptions_f(): void {
   menu_state.m_entersound = true;
 
   if (maxplayers === 0) {
-    maxplayers = svs.maxclients;
+    maxplayers = localServer().maxClients;
   }
   if (maxplayers < 2) {
-    maxplayers = svs.maxclientslimit;
+    maxplayers = localServer().maxClientsLimit;
   }
 
   if (
@@ -248,8 +249,8 @@ function M_NetStart_Change(dir: number) {
       // It points at command-line parms the browser has no way to pass,
       // so it is left out.
       maxplayers += dir;
-      if (maxplayers > svs.maxclientslimit) {
-        maxplayers = svs.maxclientslimit;
+      if (maxplayers > localServer().maxClientsLimit) {
+        maxplayers = localServer().maxClientsLimit;
       }
       if (maxplayers < 2) {
         maxplayers = 2;
@@ -386,9 +387,9 @@ function M_HostInBrowser(mapName: string) {
   menu_state.m_return_reason = "";
   const options = M_GameOptionValues();
   const rules = Room_ExitRuleValues(options);
-  const spawnCount = svs.spawncount;
+  const spawnCount = localServer().spawnCount;
 
-  if (sv.active) {
+  if (localServer().active) {
     Cbuf_AddText("disconnect\n");
   }
 
@@ -632,7 +633,7 @@ function M_GameOptions_Key(key: number) {
         }
 
         // Fallback: no lobby functions - start local game
-        if (sv.active) {
+        if (localServer().active) {
           Cbuf_AddText("disconnect\n");
         }
 

@@ -159,7 +159,7 @@ export function R_AnimateLight(
 
 // Blends into the frame's v_blend (the client's one array, V_CalcBlend's
 // output), as C's AddLightBlend writes view.c's v_blend.
-export function AddLightBlend(
+function AddLightBlend(
   r: number,
   g: number,
   b: number,
@@ -227,7 +227,7 @@ export function R_DlightDistance(light: dlight_t): number {
   return light.radius - light.minlight;
 }
 
-export function R_RenderDlight(
+function R_RenderDlight(
   light: dlight_t,
   dlightIndex: number,
 ): THREE.Sprite {
