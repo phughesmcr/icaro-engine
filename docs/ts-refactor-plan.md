@@ -56,7 +56,7 @@ Deferred or excluded options:
    scratch buffers and typed arrays (`Uint8Array`, `Int32Array`, `Float32Array`)
    with integer indices instead of boxed `number[]` or per-frame objects.
 3. **`as const` literal unions + exhaustive `switch`**: prefer `const` values
-   plus union types (`export const src_client = 0 as const; export type
+   plus union types (`export const srcClient = 0 as const; export type
    CmdSource = typeof srcClient | typeof srcCommand;`) over TypeScript
    `enum`. In switches over closed unions, assert `never` in `default` so new
    variants fail at compile time.
