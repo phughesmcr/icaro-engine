@@ -4,6 +4,10 @@
 // interpolation and flat lightstyles.
 
 import * as THREE from "three";
+import {
+  type LightGrid,
+  sampleLightGrid,
+} from "../core/model/bsp_lightgrid.ts";
 import { SURF_DRAWTILED } from "../core/model/mod_types.ts";
 import {
   DotProduct,
@@ -21,6 +25,7 @@ import {
   d_lightstylevalue,
   gl_flashblend,
   MAXLIGHTMAPS,
+  mod_lightgrid,
   r_dynamic,
 } from "./glquake.ts";
 import type { CvarDesc } from "../platform/vid_state.ts";
@@ -645,6 +650,7 @@ export function R_LightPoint(
   p: Vec3Read,
   cl: { readonly worldmodel: model_t | null },
   ofs = 0,
+  needSpot = false,
 ): number {
   if (!cl.worldmodel || !cl.worldmodel.lightdata) {
     lightcolor[0] = lightcolor[1] = lightcolor[2] = 255;
@@ -657,6 +663,16 @@ export function R_LightPoint(
   start[0] = p[0];
   start[1] = p[1];
   start[2] = p[2] + ofs;
+
+  // QSS: a map's light grid replaces the floor trace. The trace still runs
+  // for a shadow, which is drawn at lightspot (QSS leaves that stale).
+  // (?? for a hand-built worldmodel without the field)
+  const grid = mod_lightgrid.value !== 0 ?
+    cl.worldmodel.lightgrid ?? null :
+    null;
+  if (grid !== null && needSpot === false) {
+    return R_LightGridPoint(grid, start);
+  }
 
   // Deliberate deviation (QuakeSpasm/Ironwail): trace 8192 units, not 2048
   const end = _lightPointEnd;
@@ -679,5 +695,11 @@ export function R_LightPoint(
     r = 0;
   }
 
-  return r;
+  return grid !== null ? R_LightGridPoint(grid, start) : r;
+}
+
+// Leaves the light grid's light at the point in lightcolor; returns its mean
+function R_LightGridPoint(grid: LightGrid, p: Float32Array): number {
+  sampleLightGrid(grid, p[0], p[1], p[2], d_lightstylevalue, lightcolor);
+  return ((lightcolor[0] + lightcolor[1] + lightcolor[2]) / 3) | 0;
 }
