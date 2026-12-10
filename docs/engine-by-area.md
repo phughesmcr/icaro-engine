@@ -29,11 +29,11 @@ rows, 9 areas.
 | Server | 23 | 11 | 0 | 4 | 8 |
 | QuakeC | 24 | 7 | 0 | 2 | 15 |
 | Net | 12 | 4 | 1 | 0 | 7 |
-| Renderer | 29 | 12 | 1 | 5 | 11 |
+| Renderer | 29 | 12 | 1 | 4 | 12 |
 | Sound | 7 | 2 | 2 | 0 | 3 |
 | Platform | 16 | 4 | 4 | 2 | 6 |
 | Model | 10 | 3 | 0 | 4 | 3 |
-| All | 147 | 61 | 8 | 20 | 58 |
+| All | 147 | 61 | 8 | 19 | 59 |
 
 ## Console
 
@@ -341,7 +341,7 @@ Ironwail, and sezero QuakeSpasm passes.
 | Engine | Status | Where | Gap | In src/ |
 | --- | --- | --- | --- | --- |
 | QSS and FTE | Partial | pr_builtins.ts | PF_checkextension returns true only for FTE_QC_CHECKCOMMAND. Mods that gate on FRIK_FILE, DP_QC_*, EXT_CSQC, or DP_SV_ROTATINGBMODEL still take the fallback. Also: The rotating push is server physics and is already in. This row is the extension check. | Many of those builtins already exist. Rotating .avelocity push is in sv_phys.ts. DP_SV_ROTATINGBMODEL physics is in; the extension check still returns false. |
-| QSS and FTE | Not ported | pr_cmds.ts | tracebox (traceline with mins and maxs), and FTE's extra MOVE_* flags on traceline (PF_svtraceline). Also: The trace runs in server world collision. The missing piece is the builtin. | traceline takes id's four arguments (v1, v2, nomonsters, ignore entity); nomonsters goes to SV_Move as its type. No tracebox. |
+| QSS and FTE | Not ported | pr_cmds.ts | tracebox (#90; QSS pr_ext.c PF_tracebox, FTE PF_traceboxdp), and FTE's PF_svtraceline, which passes its third argument whole to World_Move as MOVE_* bits (3 world only, 4 model meshes, 16 triggers, 32 everything, 64 lag-compensated, 128 entity chain, 256 other only), takes self as the ignore entity in a 3-argument call and mins/maxs in a 6-argument call, and sets trace_endcontents, trace_surfaceflags, trace_dphittexturename and the other DP/FTE trace globals. Also: QSS keeps id's four arguments (SV_Move uses type & 3, plus MOVE_HITALLCONTENTS 1<<9). The trace runs in server world collision. The missing piece is the builtin. | traceline takes id's four arguments (v1, v2, nomonsters, ignore entity) and zeroes NaN vectors, as QuakeSpasm does; nomonsters goes to SV_Move unmasked, whose === tests make 3, or 1 with a higher bit set, a normal trace that hits monsters (FTE: world only). Only id's trace globals are set. No tracebox. |
 | QSS and FTE | Not ported | file builtins | fopen, whichpack, and search_begin. | No file-IO builtins of that set. |
 | QSS and FTE | Not ported | find builtins | findfloat, findchain, findflags, findradius_list, and copyentity. | findradius still uses .chain. |
 | QSS and FTE | Not ported | bitshift | bitshift. | Not in the builtin set. |
@@ -552,7 +552,7 @@ Ironwail, and sezero QuakeSpasm passes.
 | Engine | Status | Where | Gap | In src/ |
 | --- | --- | --- | --- | --- |
 | QuakeSpasm-Spiked | Not ported | r_part_fte.c | effectinfo .cfg particle scripts and r_particledesc. | Particles are classic r_part.ts only. |
-| FTE | Partial | r_part.ts | FTE's NQ particle also takes a direction vector. Also: The extra argument is the QC particle builtin. The cited code is r_part.ts. | id's particle(origin, dir, color, count) is ported, direction included (pr_cmds.ts PF_particle, r_part.ts R_RunParticleEffect). What FTE adds beyond that was not checked against FTE's source. |
+| FTE | Not ported | client/p_script.c, p_classic.c | svc_particle and QC particle() go through the scripted system (PScript_RunParticleEffect): a loaded config's `pe_<colour>` effect, else pe_size3 (count over 130), pe_size2 (over 20) or pe_default, colour & ~7 with 8 random; count 255 runs pt_explosion. With no config, the defaults of a PSET_CLASSIC build (r_particlesystem "script", r_particledesc "classic"; without PSET_CLASSIC r_particledesc is "") hand everything to p_classic.c Classic_RunParticleEffect, id's NQ maths scaled by r_part_density (1). Per-map `particles/map_<name>.cfg`, r_part, particleeffectnum, pointparticles and trailparticles restyle or add effects. | id's svc_particle and particle(origin, dir, color, count), direction included (cl_parse.ts CL_ParseParticleEffect, r_part.ts R_RunParticleEffect), which matches FTE's classic fallback without r_part_density. No scripted effects: no pe_* or te_* overrides, no particle configs, no svcfte_particle2/3/4. |
 
 ### Already in src/
 
