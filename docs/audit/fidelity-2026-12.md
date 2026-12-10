@@ -214,7 +214,7 @@ regressions.
   that FTE differs.
 - **Size:** S. **Confidence:** read, and confirmed by the refute pass.
 
-### B5. Quake 64 BSPs don't load (known)
+### B5. Quake 64 BSPs don't load (known) **Fixed (#820)**
 
 - **Where:** Model. `src/core/model/mod_brush.ts` `parseBspFormat`.
   Reference: `QuakeSpasm Quake/gl_model.c` `Mod_LoadBrushModel`
