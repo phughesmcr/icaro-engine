@@ -99,7 +99,15 @@ past the newest snapshot, between the two snapshots that bracket it. The
 estimate averages each snapshot's time less its arrival, following early ones
 five times faster than late ones, so a late snapshot barely pulls it back; the render time slews at most 10 % off
 real time to follow it, and resets after a jump of 0.25 s. Lag compensation
-rewinds to this time. `cl_interp_ratio` 0, `cl_nolerp`, demos and a listen
+rewinds to this time: each move carries it (revision 6), the server keeps 64
+ticks of player origins, and while it runs that move the shooter's
+`traceline` and `aim` meet the other players where its frame drew them, lerped
+between ticks and at most 0.5 s back (`sv_antilag`, default 1,
+`src/core/server/sv_antilag.ts`). Players keep their current solidity, and
+monsters and projectiles aren't rewound. In the netplay A/B
+(`tools/netplay/scenarios/antilag.js`: a shooter at 100 ms tracking a strafing
+target with the shotgun) every pellet hit with it on, about 77 % with it off.
+`cl_interp_ratio` 0, `cl_nolerp`, demos and a listen
 host keep NetQuake's `CL_LerpPoint` between the last two messages. With
 `cl_predict_players` 1 other players are extrapolated half their age instead, as `QW/client/cl_ents.c` `CL_LinkPlayers` does
 (`CL_SetUpPlayerPrediction`, `cl_pred.ts`). Weapons, projectiles and the view
