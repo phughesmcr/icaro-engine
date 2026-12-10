@@ -47,12 +47,12 @@ import {
   Sys_ParseLobbyURL,
   URLCfg_MapPathIsSafe,
 } from "../sys.ts";
-import { Products_Get } from "../products_port.ts";
+import { Products_Get } from "../ports/products_port.ts";
 import {
   URLCfg_OnMenuPages,
   type URLCfgMenuPage,
   type URLCfgMenuRow,
-} from "../url_config_port.ts";
+} from "../ports/url_config_port.ts";
 
 export { URLCfg_MapPathIsSafe };
 

@@ -6,7 +6,7 @@ import { sound_state } from "../src/core/sound/sound_state.ts";
 
 const cmd = await import("../src/core/console/cmd.ts");
 const cvar = await import("../src/core/console/cvar.ts");
-const cd_audio = await import("../src/platform/browser/cd_audio.ts");
+const cd_audio = await import("../src/platform/browser/audio/cd_audio.ts");
 const snd_dma = await import("../src/core/sound/snd_dma.ts");
 const pak = await import("../src/core/pak/pak.ts");
 const { COM_LAZY_PAK_SIZE } = await import("../src/core/pak/pak_readers.ts");

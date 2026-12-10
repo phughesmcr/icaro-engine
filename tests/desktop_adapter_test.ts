@@ -18,8 +18,8 @@ import {
   Storage_ListSettings,
   Storage_RemoveSetting,
   Storage_SetSetting,
-} from "../src/platform/storage_port.ts";
-import { WT_GetTrustedCertHashes } from "../src/platform/net_framing.ts";
+} from "../src/platform/ports/storage_port.ts";
+import { WT_GetTrustedCertHashes } from "../src/platform/net/net_framing.ts";
 import {
   UD_OpenStore,
   UD_RememberChoice,

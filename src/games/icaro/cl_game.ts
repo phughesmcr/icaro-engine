@@ -23,11 +23,11 @@ import {
   M_Keydown,
   M_KeyRepeats,
   M_ToggleMenu_f,
-} from "../shared/menu_dispatch.ts";
+} from "../shared/menu/menu_dispatch.ts";
 import {
   M_ConnectionError,
   M_ShouldReturnOnError,
-} from "../shared/menu_join.ts";
+} from "../shared/menu/menu_join.ts";
 import { ICARO_GAME_QUAKE } from "../shared/protocol.ts";
 import { qc_services } from "../shared/qc_services.ts";
 import { icaroAgent } from "./agent_game.ts";

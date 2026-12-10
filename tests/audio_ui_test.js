@@ -12,7 +12,7 @@ const sound = await import("../src/core/sound/sound.ts");
 const console_ = await import("../src/core/console/console.ts");
 const sbar = await import("../src/games/quake/sbar.ts");
 const gl_screen = await import("../src/core/draw/gl_screen.ts");
-import { menu_state } from "../src/games/shared/menu_state.ts";
+import { menu_state } from "../src/games/shared/menu/menu_state.ts";
 const menu = await import("../src/games/quake/menu.ts");
 const draw = await import("../src/core/draw/gl_draw.ts");
 const { cl, cls } = await import("../src/core/client/client.ts");

@@ -9,7 +9,7 @@
 // checked; here every read is bounds-checked against the buffer, and a read
 // past the end sees zeros, as the C memsets its buffers before reading.
 
-import type { UMXMusic } from "../../platform/audio_port.ts";
+import type { UMXMusic } from "../../platform/ports/audio_port.ts";
 
 const UPKG_HDR_TAG = 0x9e2a83c1;
 const UPKG_HDR_SIZE = 64;

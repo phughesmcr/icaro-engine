@@ -14,7 +14,7 @@ import {
 } from "../common/engine_defs.ts";
 import { Cmd_ExecuteString, src_command } from "../console/cmd.ts";
 import { Cvar_FindVar, type cvar_t } from "../console/cvar.ts";
-import { IN_SetAgentDriven } from "../../platform/input_port.ts";
+import { IN_SetAgentDriven } from "../../platform/ports/input_port.ts";
 import { Host_Frame } from "../host/host.ts";
 import { Con_SetAgentHook } from "../console/console.ts";
 import { SCR_SetAgentHook } from "../draw/gl_screen.ts";

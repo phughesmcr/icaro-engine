@@ -1,0 +1,2011 @@
+/// <reference lib="dom" />
+// Origin: Icaro
+// WebRTC network driver for browser-hosted rooms
+// New module: a player's tab hosts a listen server and
+// other players join it peer to peer over RTCDataChannels. The design is
+// docs/design/browser-hosted-rooms.md (added with the design PR, #195).
+//
+// One driver serves both roles:
+//   - client: RTC_Connect( 'rtc:<ROOMCODE>' ) offers a peer connection to the
+//     room's host and runs the usual ICARO hello on it.
+//   - host: while listening, each offer from a joiner gets a peer connection;
+//     a valid hello gets a qsocket, which RTC_CheckNewConnections hands to
+//     SV_CheckForNewClients like any network client.
+//
+// Each peer connection carries two data channels, as WebTransport has a
+// stream and datagrams:
+//   'reliable'    ordered, reliable: the hello, its reply, and QSendMessage
+//   'unreliable'  ordered: false, maxRetransmits: 0: SendUnreliableMessage
+// The joiner creates both. One channel message is one packet, with no length
+// prefix since SCTP keeps message boundaries: the hello and reply are the
+// WebTransport handshake payloads without their length prefix (as in
+// net_websocket.ts), and every later message is
+// [magic:u8][sequence:u32le][ack:u32le][quake payload] (see
+// src/platform/net/net_framing.ts).
+//
+// Signalling is injected, so this driver knows nothing of the lobby:
+//   RTC_SetSignaller( {
+//     send( to, kind, data ),   // kind: 'offer' | 'answer' | 'candidate'
+//     iceServers(),             // optional: RTCIceServer[] or a Promise of one
+//     iceLifetimeMs(),          // optional: how long a joiner's last, or null
+//     renewIce( code ),         // optional: a Promise of a joiner's fresh ones
+//     join( code ),             // optional: before a joiner's offer; resolves
+//                               // to a session, or rejects (error.lobby: shown)
+//     leave( session )          // optional: the joiner's connect is over
+//   } )
+//   RTC_HandleSignal( from, kind, data )  // every signal the lobby relays here
+// A joiner addresses the host by room code, and the lobby presents the host's
+// signals to the joiner with from = that room code. The host addresses each
+// joiner by the id the lobby gives it. offer and answer data is
+// { type, sdp }; candidate data is an RTCIceCandidateInit.
+//
+// ICE restart: a connected joiner restarts ICE (RTCPeerConnection.restartIce)
+// when its connection is disconnected or fails, and after renewing TURN
+// credentials, before the old ones expire. The lobby socket is gone by then,
+// so the offer, answer and candidates cross the open reliable channel as
+// string messages (game packets are binary): { kind, id, data }. The channels,
+// the socket and queued reliable messages are untouched. It needs a path that
+// still carries data: on a dead one the offer never arrives and the
+// connection closes as before. Both ends say they can do this with
+// `restart: true` in the first offer and answer.
+//
+// Peers are untrusted: offers are ignored unless listening, handshaking peers
+// are capped, a peer that sends no hello in time is dropped, and channel
+// messages and queues are capped as in the server drivers.
+//
+// The host's own tab-close handling and the listen-server rules are not here
+// (design, "Listen-server rules").
+
+import {
+  ConnectTimeoutError,
+  NET_FailConnect,
+  NET_WithTimeout,
+  NetClosingSet,
+  NetConnectAttempt,
+} from "../../net/net_connect.ts";
+import {
+  NET_MAXMESSAGE,
+  net_message,
+  net_port,
+  type NetPort,
+  type NetReceived,
+  type NetSent,
+  type QSocket,
+  type SizeBufLike,
+  WT_HANDSHAKE_ACCEPT,
+  WT_HANDSHAKE_REJECT,
+  WT_MAX_FRAME_PAYLOAD,
+  WT_PACKET_HEADER_BYTES,
+  WT_PROTOCOL_VERSION,
+} from "../../net/net_framing.ts";
+import {
+  MAX_PENDING_MESSAGES_CLIENT,
+  MAX_PENDING_MESSAGES_SERVER,
+  MAX_QUEUED_UNRELIABLE_CLIENT,
+  MAX_UNRELIABLE_RUN_SERVER,
+  NetChannel_BuildHandshakeReply,
+  NetChannel_BuildHello,
+  NetChannel_EnsureSequencer,
+  NetChannel_InitSocketSequence,
+  NetChannel_ParseHandshakeReply,
+  NetChannel_Sequencer,
+  NetChannel_ValidateClientHello,
+  type PendingPacket,
+} from "../../net/net_channel.ts";
+
+/** A signal's kind (see the header) */
+export type rtc_signal_kind_t = "offer" | "answer" | "candidate";
+
+/** The signaller RTC_SetSignaller installs (see the header) */
+export interface rtc_signaller_t {
+  send(to: string, kind: rtc_signal_kind_t, data: unknown): void;
+  iceServers?(): RTCIceServer[] | Promise<RTCIceServer[]>;
+  /** how long the servers iceServers() gives a joiner last; null: forever */
+  iceLifetimeMs?(): number | null;
+  /** a connected joiner's fresh ICE servers for room `code` */
+  renewIce?(code: string): Promise<RTCIceServer[]>;
+  /** resolves to a session that leave() takes */
+  join?(code: string): Promise<unknown>;
+  leave?(session: unknown): void;
+}
+
+/**
+ * An Error a signaller rejects with. lobby: its message is for the player;
+ * roomGone: the room no longer exists. The lobby (net_rtclobby.ts) also sets
+ * turnstile and cancelled for its own callers.
+ */
+export interface rtc_lobby_error_t extends Error {
+  lobby?: boolean;
+  roomGone?: boolean;
+  cancelled?: boolean;
+  turnstile?: { sitekey: string; action: string };
+}
+
+/**
+ * A relayed signal's data: parsed JSON from an untrusted peer, so every field
+ * is checked before use (arrays are objects here too)
+ */
+export type rtc_signal_data_t =
+  | string
+  | number
+  | boolean
+  | null
+  | undefined
+  | { readonly [key: string]: unknown };
+
+/** An offer or answer that passed _RTC_ValidDescription */
+interface rtc_description_t {
+  readonly [key: string]: unknown;
+  type: RTCSdpType;
+  sdp: string;
+}
+
+/** What the send functions read of a sizebuf_t */
+type rtc_message_t = Pick<SizeBufLike, "data" | "cursize">;
+
+const Con_Printf = (...args: Parameters<NetPort["conPrintf"]>) =>
+  net_port.conPrintf(...args);
+const Con_DPrintf = (...args: Parameters<NetPort["conDPrintf"]>) =>
+  net_port.conDPrintf(...args);
+const SZ_Clear = (buf: SizeBufLike) => net_port.szClear(buf);
+const SZ_Write = (buf: SizeBufLike, data: Uint8Array, len: number) =>
+  net_port.szWrite(buf, data, len);
+const CLR_GiveUp = (reason: string) => net_port.giveUpReconnect(reason);
+const NET_NewQSocket = (driver: number, pending?: number) =>
+  net_port.newQSocket(driver, pending);
+const NET_FreeQSocket = (sock: QSocket) => net_port.freeQSocket(sock);
+const NET_QuietConnect = () => net_port.quietConnect();
+const M_ClearReturnOnError = () => net_port.clearReturnOnError();
+
+let rtc_initialized = false;
+let rtc_listening = false;
+
+// This driver's index in net_drivers (net_dgrm.c's myDriverLevel)
+let rtc_driverlevel = -1;
+
+let rtc_signaller: rtc_signaller_t | null = null;
+
+export const RTC_CHANNEL_RELIABLE = "reliable";
+export const RTC_CHANNEL_UNRELIABLE = "unreliable";
+
+// Timeouts, as in the WebSocket drivers. The connect deadline is shorter than
+// CL_EstablishConnection's 60 s so a connect never completes after its caller
+// gave up.
+let RTC_CONNECT_TIMEOUT_MS = 25000;
+// Joiner: the wait for the reply to its hello, within the connect deadline
+let RTC_HANDSHAKE_TIMEOUT_MS = 10000;
+// Host: from a joiner's offer to its hello. It matches the joiner's connect
+// deadline, so the host never drops a joiner that is still trying: that
+// deadline started before the offer was sent, so it ends first. ICE through a
+// TURN relay on a poor network can take most of it.
+let RTC_HOST_HELLO_TIMEOUT_MS = RTC_CONNECT_TIMEOUT_MS;
+let RTC_PENDING_ACCEPT_TIMEOUT_MS = 30000;
+let RTC_CLOSE_FLUSH_MS = 1000;
+const RTC_CLOSE_POLL_MS = 20;
+
+// ICE restart. A joiner restarts if still disconnected after the first;
+// either end gives a failed connection the second to come back before closing
+// it, which also bounds the wait for a restart's answer. The host ignores
+// restarts closer together than the third, and a joiner whose renewal fails
+// tries again after the fourth.
+let RTC_ICE_DISCONNECT_MS = 3000;
+let RTC_ICE_RESTART_TIMEOUT_MS = 10000;
+let RTC_ICE_RESTART_MIN_MS = 2000;
+let RTC_ICE_RETRY_MS = 60000;
+// A joiner renews its TURN credentials this far through their life
+const RTC_ICE_RENEW_FRACTION = 0.5;
+
+// Host: peer connections that have offered but not yet sent a valid hello.
+// Each offer costs a peer connection, so a flood of them is refused.
+const RTC_MAX_HANDSHAKING = 8;
+
+// Remote candidates accepted per peer connection, queued (before the remote
+// description is set) or added. A real browser trickles a handful.
+const RTC_MAX_CANDIDATES = 64;
+const RTC_MAX_SDP_BYTES = 64 * 1024;
+const RTC_MAX_CANDIDATE_BYTES = 1024;
+// In-band signals: one's length, and how many per restart
+const RTC_MAX_CONTROL_LENGTH = RTC_MAX_SDP_BYTES + 1024;
+const RTC_MAX_CONTROLS = 2 * RTC_MAX_CANDIDATES;
+
+// Inbound queue. A data channel can't be paused, so a peer that stops reading
+// (a hidden tab) bounds its unreliable messages (the newest
+// MAX_QUEUED_UNRELIABLE_CLIENT on a guest, runs of MAX_UNRELIABLE_RUN_SERVER
+// on a host); past this many queued messages
+// the connection is dropped. Host and client values follow
+// the WebSocket server and client drivers.
+const RTC_MAX_PENDING_MESSAGES_HOST = MAX_PENDING_MESSAGES_SERVER;
+const RTC_MAX_PENDING_MESSAGES_CLIENT = MAX_PENDING_MESSAGES_CLIENT;
+
+// Outbound backpressure, in bytes a channel has queued but not yet handed to
+// SCTP. Unreliable messages are dropped past the first limit,
+// RTC_CanSendMessage reports false past the second, and past the third the
+// connection is treated as dead.
+const RTC_MAX_UNRELIABLE_BUFFERED = 16 * 1024;
+const RTC_MAX_RELIABLE_BUFFERED = 256 * 1024;
+const RTC_HARD_BUFFERED = 1024 * 1024;
+
+// Largest unreliable packet, header included. A data-channel message bigger
+// than the path MTU (about 1,200 bytes of payload after DTLS and SCTP) is
+// fragmented, and losing one fragment loses it all, so larger ones go on the
+// reliable channel instead, as WebTransport does past its datagram limit.
+const RTC_MAX_UNRELIABLE_BYTES = 1200;
+
+// What the host tells SV_ClientDatagramSize a joiner can take: the largest
+// payload that still fits RTC_MAX_UNRELIABLE_BYTES with its header.
+// SV_ClientDatagramSize clamps it to MAX_DATAGRAM_ID (1024) at least.
+const RTC_HOST_MAXDATAGRAM = RTC_MAX_UNRELIABLE_BYTES - WT_PACKET_HEADER_BYTES;
+
+// Room codes the client accepts in rtc:<code>
+const RTC_ROOM_CODE = /^[A-Za-z0-9_-]{1,32}$/;
+
+// Host: every peer by the lobby's id for it (handshaking or connected)
+const rtc_peers = new Map<string, RTCConnection>();
+// Host: sockets that passed the hello, waiting for RTC_CheckNewConnections
+const rtc_pending: QSocket[] = [];
+// Every connection that has a qsocket, both roles
+const rtc_connections = new Map<QSocket, RTCConnection>(); // qsocket_t -> RTCConnection
+// Client: the connection being made or in use (one at a time)
+let rtc_client: RTCConnection | null = null;
+let rtc_attempt: RTCConnectAttempt | null = null;
+// Counts RTC_AbortConnect, for a connect that has no attempt yet
+let rtc_aborts = 0;
+
+// Closed client connections whose close has not finished, and the
+// RTC_Connect calls waiting for them (see NetClosingSet)
+const rtc_closing = new NetClosingSet<RTCConnection>();
+
+let rtc_nextPeer = 1;
+
+// Outgoing packet scratch: [header:9][payload]. RTCDataChannel.send copies an
+// ArrayBufferView's bytes before it returns, so one buffer serves every send.
+const rtc_sendbuf = new Uint8Array(WT_PACKET_HEADER_BYTES + NET_MAXMESSAGE);
+const rtc_sendview = new DataView(rtc_sendbuf.buffer);
+
+class RTCConnection {
+  declare role: "host" | "client";
+  declare remoteId: string;
+  declare address: string;
+  declare pc: RTCPeerConnection | null;
+  declare reliable: RTCDataChannel | null;
+  declare unreliable: RTCDataChannel | null;
+  declare remoteDescriptionSet: boolean;
+  declare earlyCandidates: RTCIceCandidateInit[];
+  declare candidateCount: number;
+  declare accepted: boolean;
+  declare answerWaiter: {
+    resolve: () => void;
+    reject: (error: Error) => void;
+    received: boolean;
+  } | null;
+  declare openWaiter: {
+    resolve: () => void;
+    reject: (error: Error) => void;
+  } | null;
+  declare replyResolve: ((payload: Uint8Array | null) => void) | null;
+  declare connected: boolean;
+  /** null, or why the connection failed */
+  declare error: unknown;
+  declare sock: QSocket | null;
+  declare sequencer: NetChannel_Sequencer;
+  declare pendingMessages: PendingPacket[];
+  declare closing: boolean;
+  declare closeFinished: boolean;
+  declare dead: boolean;
+  declare closeDeadline: number;
+  declare closeTimer: ReturnType<typeof setTimeout> | null;
+  declare handshakeTimer: ReturnType<typeof setTimeout> | null;
+  declare pendingAcceptTimer: ReturnType<typeof setTimeout> | null;
+  declare oversizedLogged: boolean;
+  declare oversizedSendLogged: boolean;
+  /** the other end can restart ICE over the reliable channel */
+  declare restartPeer: boolean;
+  /** a restart is under way */
+  declare restartPending: boolean;
+  /** joiner: the latest restart offer's id */
+  declare restartId: number;
+  /** host: when it last took a restart offer */
+  declare restartAt: number;
+  /** in-band signals received since the last restart */
+  declare controlCount: number;
+  /** joiner: how long its TURN credentials last */
+  declare iceLifetimeMs: number | null;
+  declare restartTimer: ReturnType<typeof setTimeout> | null;
+  declare disconnectTimer: ReturnType<typeof setTimeout> | null;
+  declare failTimer: ReturnType<typeof setTimeout> | null;
+  declare renewTimer: ReturnType<typeof setTimeout> | null;
+
+  constructor(role: "host" | "client", remoteId: string, address: string) {
+    this.role = role; // 'host' or 'client'
+    this.remoteId = remoteId; // signalling id of the other end
+    this.address = address;
+    this.pc = null;
+    this.reliable = null;
+    this.unreliable = null;
+
+    // Signalling
+    this.remoteDescriptionSet = false;
+    this.earlyCandidates = [];
+    this.candidateCount = 0;
+
+    // Handshake
+    this.accepted = false; // hello and reply done
+    this.answerWaiter = null; // client: waiting for the host's answer
+    this.openWaiter = null; // client: waiting for the reliable channel
+    this.replyResolve = null; // client: waiting for the handshake reply
+
+    this.connected = false;
+    this.error = null;
+    this.sock = null;
+    this.sequencer = new NetChannel_Sequencer({
+      maxPendingMessages: role === "host" ?
+        RTC_MAX_PENDING_MESSAGES_HOST :
+        RTC_MAX_PENDING_MESSAGES_CLIENT,
+      // A host keeps its guest's moves; a guest every update, with its events
+      maxUnreliableRun: role === "host" ? MAX_UNRELIABLE_RUN_SERVER : 0,
+      maxQueuedUnreliable: role === "host" ? 0 : MAX_QUEUED_UNRELIABLE_CLIENT,
+    });
+    this.pendingMessages = this.sequencer.pendingMessages;
+
+    // Close
+    this.closing = false;
+    this.closeFinished = false;
+    this.dead = false; // the transport is gone
+    this.closeDeadline = 0;
+    this.closeTimer = null;
+    this.handshakeTimer = null;
+    this.pendingAcceptTimer = null;
+
+    this.oversizedLogged = false;
+    this.oversizedSendLogged = false;
+
+    // ICE restart
+    this.restartPeer = false;
+    this.restartPending = false;
+    this.restartId = 0;
+    this.restartAt = -Infinity;
+    this.controlCount = 0;
+    this.iceLifetimeMs = null;
+    this.restartTimer = null;
+    this.disconnectTimer = null;
+    this.failTimer = null;
+    this.renewTimer = null;
+  }
+}
+
+/** sock's connection (C: void *driverdata), null once it has closed */
+function _RTC_Connection(sock: QSocket): RTCConnection | null {
+  return sock.driverdata as RTCConnection | null;
+}
+
+// Configuration
+export function RTC_SetTimeouts(
+  {
+    connectMs,
+    handshakeMs,
+    hostHelloMs,
+    pendingAcceptMs,
+    closeFlushMs,
+    iceDisconnectMs,
+    iceRestartMs,
+    iceRestartMinMs,
+    iceRetryMs,
+  }: {
+    iceDisconnectMs?: number;
+    iceRestartMs?: number;
+    iceRestartMinMs?: number;
+    iceRetryMs?: number;
+    connectMs?: number;
+    handshakeMs?: number;
+    hostHelloMs?: number;
+    pendingAcceptMs?: number;
+    closeFlushMs?: number;
+  } = {},
+): void {
+  if (connectMs !== undefined && connectMs > 0) {
+    RTC_CONNECT_TIMEOUT_MS = connectMs;
+  }
+  if (handshakeMs !== undefined && handshakeMs > 0) {
+    RTC_HANDSHAKE_TIMEOUT_MS = handshakeMs;
+  }
+  if (hostHelloMs !== undefined && hostHelloMs > 0) {
+    RTC_HOST_HELLO_TIMEOUT_MS = hostHelloMs;
+  }
+  if (pendingAcceptMs !== undefined && pendingAcceptMs > 0) {
+    RTC_PENDING_ACCEPT_TIMEOUT_MS = pendingAcceptMs;
+  }
+  if (closeFlushMs !== undefined && closeFlushMs > 0) {
+    RTC_CLOSE_FLUSH_MS = closeFlushMs;
+  }
+  if (iceDisconnectMs !== undefined && iceDisconnectMs > 0) {
+    RTC_ICE_DISCONNECT_MS = iceDisconnectMs;
+  }
+  if (iceRestartMs !== undefined && iceRestartMs > 0) {
+    RTC_ICE_RESTART_TIMEOUT_MS = iceRestartMs;
+  }
+  if (iceRestartMinMs !== undefined && iceRestartMinMs > 0) {
+    RTC_ICE_RESTART_MIN_MS = iceRestartMinMs;
+  }
+  if (iceRetryMs !== undefined && iceRetryMs > 0) {
+    RTC_ICE_RETRY_MS = iceRetryMs;
+  }
+}
+
+export function RTC_SetSignaller(
+  signaller: rtc_signaller_t | null | undefined,
+): void {
+  rtc_signaller = signaller !== null && signaller !== undefined ?
+    signaller :
+    null;
+}
+
+/** True for an rtc:<code> address, which NET_Connect hands to this driver. */
+export function RTC_IsRoomAddress(host: string | null): host is string {
+  return typeof host === "string" && host.length > 4 &&
+    host.slice(0, 4).toLowerCase() === "rtc:";
+}
+
+export function RTC_Init(level: number): boolean {
+  if (typeof RTCPeerConnection === "undefined") {
+    Con_Printf("WebRTC not available in this browser\n");
+    return false;
+  }
+
+  if (rtc_initialized === false && typeof window !== "undefined") {
+    // Send a clean disconnect when the page is hidden for good (browser only)
+    window.addEventListener("pagehide", _onPageHide);
+  }
+
+  rtc_driverlevel = level;
+  rtc_initialized = true;
+  Con_Printf("WebRTC driver initialized\n");
+
+  return true;
+}
+
+// Reused for the page-hide clc_disconnect
+const _pageHideMessage = {
+  data: new Uint8Array([net_port.clcDisconnect]),
+  cursize: 1,
+};
+
+// The client's connection only: closing the host's peers when its tab goes
+// is part of the listen-server rules.
+function _onPageHide() {
+  const conn = rtc_client;
+  if (conn === null) return;
+
+  try {
+    if (conn.connected === true && conn.sock !== null) {
+      RTC_QSendMessage(conn.sock, _pageHideMessage);
+    }
+
+    _RTC_FinishClose(conn);
+  } catch {
+    // Ignore errors during shutdown
+  }
+}
+
+export function RTC_Shutdown(): void {
+  if (rtc_attempt !== null) {
+    rtc_attempt.abort(new Error("WebRTC shut down"));
+  }
+
+  for (const conn of rtc_peers.values()) _RTC_FinishClose(conn);
+  for (const conn of rtc_connections.values()) _RTC_FinishClose(conn);
+  if (rtc_client !== null) _RTC_FinishClose(rtc_client);
+
+  for (const sock of rtc_pending) {
+    sock.driverdata = null;
+    NET_FreeQSocket(sock);
+  }
+
+  rtc_pending.length = 0;
+  rtc_peers.clear();
+  rtc_connections.clear();
+  rtc_client = null;
+  rtc_listening = false;
+  rtc_initialized = false;
+}
+
+/**
+ * Host: accept offers while listening. Stopping drops the peers that have not
+ * been handed to the server yet; connected players stay.
+ */
+export function RTC_Listen(state: boolean): void {
+  rtc_listening = state === true;
+  if (rtc_listening === true) return;
+
+  for (const conn of [...rtc_peers.values()]) {
+    if (conn.sock === null || rtc_pending.includes(conn.sock) === true) {
+      _RTC_DropUnaccepted(conn);
+    }
+  }
+}
+
+/** No broadcast discovery: rooms are listed by the lobby */
+export function RTC_SearchForHosts(_xmit: boolean): void {
+}
+
+/** How many of each the driver holds, for tests (RTC_GetStatsForTest). */
+export interface RTCStatsForTest {
+  peers: number;
+  handshaking: number;
+  pending: number;
+  connections: number;
+  closing: number;
+  client: boolean;
+}
+
+export function RTC_GetStatsForTest(): RTCStatsForTest {
+  let handshaking = 0;
+  for (const conn of rtc_peers.values()) {
+    if (conn.accepted === false) handshaking++;
+  }
+
+  return {
+    peers: rtc_peers.size,
+    handshaking,
+    pending: rtc_pending.length,
+    connections: rtc_connections.size,
+    closing: rtc_closing.size,
+    client: rtc_client !== null,
+  };
+}
+
+// Signalling
+function _RTC_Signal(to: string, kind: rtc_signal_kind_t, data: unknown) {
+  if (rtc_signaller === null) return;
+
+  try {
+    rtc_signaller.send(to, kind, data);
+  } catch (error) {
+    Con_DPrintf(
+      "WebRTC: signal to " + to + " failed: " + (error as Error).message +
+        "\n",
+    );
+  }
+}
+
+async function _RTC_IceServers(): Promise<RTCIceServer[]> {
+  if (
+    rtc_signaller === null || typeof rtc_signaller.iceServers !== "function"
+  ) {
+    return [];
+  }
+
+  try {
+    const servers = await rtc_signaller.iceServers();
+    return Array.isArray(servers) ? servers : [];
+  } catch {
+    return [];
+  }
+}
+
+function _RTC_ValidDescription(
+  data: rtc_signal_data_t,
+  type: "offer" | "answer",
+): data is rtc_description_t {
+  return data !== null && typeof data === "object" && data.type === type &&
+    typeof data.sdp === "string" && data.sdp.length <= RTC_MAX_SDP_BYTES;
+}
+
+// A copy holding only the RTCIceCandidateInit fields, or null if malformed
+function _RTC_ValidCandidate(
+  data: rtc_signal_data_t,
+): RTCIceCandidateInit | null {
+  if (data === null || typeof data !== "object") return null;
+  if (
+    typeof data.candidate !== "string" ||
+    data.candidate.length > RTC_MAX_CANDIDATE_BYTES
+  ) return null;
+
+  const sdpMid = typeof data.sdpMid === "string" ? data.sdpMid : null;
+  const sdpMLineIndex = Number.isInteger(data.sdpMLineIndex) ?
+    data.sdpMLineIndex as number : // Number.isInteger: a number
+    null;
+  if (sdpMid === null && sdpMLineIndex === null) return null;
+
+  return { candidate: data.candidate, sdpMid, sdpMLineIndex };
+}
+
+function _RTC_CandidateInit(candidate: RTCIceCandidate): RTCIceCandidateInit {
+  if (typeof candidate.toJSON === "function") return candidate.toJSON();
+  return {
+    candidate: candidate.candidate,
+    sdpMid: candidate.sdpMid,
+    sdpMLineIndex: candidate.sdpMLineIndex,
+  };
+}
+
+/**
+ * Every signal the lobby relays to this tab. Offers are for the host role;
+ * answers, and candidates from the room code, are for the client's connection.
+ */
+export function RTC_HandleSignal(
+  from: unknown,
+  kind: unknown,
+  data: rtc_signal_data_t,
+): void {
+  if (rtc_initialized === false || typeof from !== "string") return;
+
+  if (kind === "offer") {
+    _RTC_OnOffer(from, data);
+    return;
+  }
+
+  const client = rtc_client;
+
+  if (kind === "answer") {
+    if (client !== null && client.remoteId === from) {
+      _RTC_OnAnswer(client, data);
+    }
+    return;
+  }
+
+  if (kind === "candidate") {
+    const peer = rtc_peers.get(from);
+    if (peer !== undefined) {
+      _RTC_AddCandidate(peer, data);
+      return;
+    }
+
+    if (client !== null && client.remoteId === from) {
+      _RTC_AddCandidate(client, data);
+    }
+  }
+}
+
+function _RTC_AddCandidate(conn: RTCConnection, data: rtc_signal_data_t) {
+  if (conn.closing === true || conn.dead === true) return;
+
+  const candidate = _RTC_ValidCandidate(data);
+  if (candidate === null) return;
+  if (conn.candidateCount >= RTC_MAX_CANDIDATES) return;
+  conn.candidateCount++;
+
+  if (conn.remoteDescriptionSet !== true) {
+    // addIceCandidate before setRemoteDescription is an error
+    conn.earlyCandidates.push(candidate);
+    return;
+  }
+
+  // The remote description is set, so the peer connection exists
+  conn.pc!.addIceCandidate(candidate).catch(() => {});
+}
+
+// Called once the peer connection has its remote description
+function _RTC_FlushCandidates(conn: RTCConnection) {
+  conn.remoteDescriptionSet = true;
+  const candidates = conn.earlyCandidates;
+  conn.earlyCandidates = [];
+  for (const candidate of candidates) {
+    conn.pc!.addIceCandidate(candidate).catch(() => {});
+  }
+}
+
+// Peer connection wiring, both roles
+function _RTC_CreatePeerConnection(
+  conn: RTCConnection,
+  iceServers: RTCIceServer[],
+): RTCPeerConnection {
+  const pc = new RTCPeerConnection({ iceServers });
+  conn.pc = pc;
+
+  pc.onicecandidate = (event) => {
+    if (
+      event.candidate === null || event.candidate === undefined ||
+      conn.closing === true
+    ) return;
+    const init = _RTC_CandidateInit(event.candidate);
+    // After the handshake the joiner has left the lobby
+    if (conn.accepted === true && conn.restartPeer === true) {
+      _RTC_SendControl(conn, "candidate", conn.restartId, init);
+    } else {
+      _RTC_Signal(conn.remoteId, "candidate", init);
+    }
+  };
+
+  // 'disconnected' can recover by itself, and a restart may recover 'failed'
+  pc.onconnectionstatechange = () => {
+    const state = pc.connectionState;
+    if (state === "connected") _RTC_ClearRecovery(conn);
+    else if (state === "disconnected") _RTC_OnIceDisconnected(conn);
+    else if (state === "failed") _RTC_OnIceFailed(conn);
+    else if (state === "closed") _RTC_OnTransportClosed(conn);
+  };
+
+  return pc;
+}
+
+function _RTC_CanRestart(conn: RTCConnection): boolean {
+  return conn.restartPeer === true && conn.connected === true &&
+    conn.closing !== true && conn.dead !== true &&
+    _RTC_ChannelOpen(conn.reliable);
+}
+
+function _RTC_ClearRecovery(conn: RTCConnection) {
+  if (conn.disconnectTimer !== null) {
+    clearTimeout(conn.disconnectTimer);
+    conn.disconnectTimer = null;
+  }
+  if (conn.failTimer !== null) {
+    clearTimeout(conn.failTimer);
+    conn.failTimer = null;
+  }
+}
+
+function _RTC_OnIceDisconnected(conn: RTCConnection) {
+  // Only the joiner offers, so the two ends never offer at once
+  if (conn.role !== "client" || conn.disconnectTimer !== null) return;
+  if (_RTC_CanRestart(conn) === false) return;
+  conn.disconnectTimer = setTimeout(() => {
+    conn.disconnectTimer = null;
+    if (conn.pc!.connectionState === "disconnected") _RTC_RestartIce(conn);
+  }, RTC_ICE_DISCONNECT_MS);
+}
+
+function _RTC_OnIceFailed(conn: RTCConnection) {
+  if (_RTC_CanRestart(conn) === false) {
+    _RTC_OnTransportClosed(conn);
+    return;
+  }
+  if (conn.failTimer === null) {
+    conn.failTimer = setTimeout(() => {
+      conn.failTimer = null;
+      _RTC_OnTransportClosed(conn);
+    }, RTC_ICE_RESTART_TIMEOUT_MS);
+  }
+  if (conn.role === "client") _RTC_RestartIce(conn);
+}
+
+// A signal over the reliable channel, outside the game's packet sequence
+function _RTC_SendControl(
+  conn: RTCConnection,
+  kind: rtc_signal_kind_t,
+  id: number,
+  data: unknown,
+) {
+  if (conn.closing === true || _RTC_ChannelOpen(conn.reliable) === false) {
+    return;
+  }
+  try {
+    conn.reliable!.send(JSON.stringify({ kind, id, data }));
+  } catch (error) {
+    Con_DPrintf(
+      "WebRTC: signal to " + conn.address + " failed: " +
+        (error as Error).message + "\n",
+    );
+  }
+}
+
+// New TURN credentials, for the next ICE restart. A STUN-only list (the
+// lobby's fallback) never replaces servers that may still work.
+function _RTC_SetIceServers(
+  pc: RTCPeerConnection,
+  iceServers: RTCIceServer[],
+): boolean {
+  if (_RTC_HasTurn(iceServers) === false) return false;
+  try {
+    pc.setConfiguration({ iceServers });
+    return true;
+  } catch (error) {
+    Con_DPrintf(
+      "WebRTC: setConfiguration failed: " + (error as Error).message + "\n",
+    );
+    return false;
+  }
+}
+
+function _RTC_HasTurn(iceServers: RTCIceServer[]): boolean {
+  return iceServers.some((server) => typeof server.username === "string");
+}
+
+// Joiner: offer an ICE restart. A restart still unanswered is left to run.
+async function _RTC_RestartIce(conn: RTCConnection) {
+  if (conn.restartPending === true || _RTC_CanRestart(conn) === false) return;
+  conn.restartPending = true;
+  const id = ++conn.restartId;
+  conn.candidateCount = 0;
+  conn.controlCount = 0;
+  conn.restartTimer = setTimeout(() => {
+    conn.restartTimer = null;
+    conn.restartPending = false;
+    // Renewed credentials may not be in use yet: try again soon
+    if (conn.iceLifetimeMs !== null) _RTC_ScheduleRenew(conn, RTC_ICE_RETRY_MS);
+  }, RTC_ICE_RESTART_TIMEOUT_MS);
+
+  // A connected client has its peer connection
+  const pc = conn.pc!;
+  const stale = () => conn.closing === true || conn.restartId !== id;
+  try {
+    Con_DPrintf("WebRTC: restarting ICE\n");
+    pc.restartIce();
+    const offer = await pc.createOffer();
+    if (stale() === true) return;
+    await pc.setLocalDescription(offer);
+    if (stale() === true) return;
+    _RTC_SendControl(conn, "offer", id, { type: offer.type, sdp: offer.sdp });
+  } catch (error) {
+    Con_DPrintf(
+      "WebRTC: ICE restart failed: " + (error as Error).message + "\n",
+    );
+  }
+}
+
+// Host: answer a joiner's restart with its newest ICE servers
+async function _RTC_AnswerRestart(
+  conn: RTCConnection,
+  id: number,
+  offer: rtc_description_t,
+) {
+  const now = performance.now();
+  if (
+    conn.restartPending === true ||
+    now - conn.restartAt < RTC_ICE_RESTART_MIN_MS
+  ) return;
+  conn.restartPending = true;
+  conn.restartAt = now;
+  conn.restartId = id;
+  conn.candidateCount = 0;
+  conn.controlCount = 0;
+
+  // An accepted host connection has its peer connection
+  const pc = conn.pc!;
+  const closed = () => conn.closing === true;
+  try {
+    const iceServers = await _RTC_IceServers();
+    if (closed() === true) return;
+    _RTC_SetIceServers(pc, iceServers);
+    // Candidates arriving meanwhile queue behind this in the browser
+    await pc.setRemoteDescription({ type: offer.type, sdp: offer.sdp });
+    const answer = await pc.createAnswer();
+    if (closed() === true) return;
+    await pc.setLocalDescription(answer);
+    _RTC_SendControl(conn, "answer", id, {
+      type: answer.type,
+      sdp: answer.sdp,
+    });
+  } catch (error) {
+    Con_DPrintf(
+      "WebRTC: ICE restart from " + conn.address + " failed: " +
+        (error as Error).message + "\n",
+    );
+  } finally {
+    conn.restartPending = false;
+  }
+}
+
+function _RTC_OnRestartAnswer(
+  conn: RTCConnection,
+  id: number,
+  answer: rtc_description_t,
+) {
+  if (conn.restartPending !== true || conn.restartId !== id) return;
+  // An accepted client connection has its peer connection
+  conn.pc!.setRemoteDescription({ type: answer.type, sdp: answer.sdp }).then(
+    () => {
+      if (conn.restartId !== id) return;
+      conn.restartPending = false;
+      if (conn.restartTimer !== null) {
+        clearTimeout(conn.restartTimer);
+        conn.restartTimer = null;
+      }
+    },
+    (error) => {
+      Con_DPrintf("WebRTC: bad restart answer: " + error.message + "\n");
+    },
+  );
+}
+
+// An in-band signal from the other end, which is untrusted
+function _RTC_OnControl(conn: RTCConnection, text: string) {
+  if (conn.closing === true || conn.dead === true) return;
+
+  let signal:
+    | { kind?: unknown; id?: unknown; data?: rtc_signal_data_t }
+    | null = null;
+  if (
+    text.length <= RTC_MAX_CONTROL_LENGTH &&
+    ++conn.controlCount <= RTC_MAX_CONTROLS
+  ) {
+    try {
+      signal = JSON.parse(text);
+    } catch { /* refused below */ }
+  }
+  if (
+    signal === null || typeof signal !== "object" ||
+    typeof signal.id !== "number"
+  ) {
+    _RTC_ProtocolError(conn, "bad signal");
+    return;
+  }
+
+  const data = signal.data ?? null;
+  if (signal.kind === "candidate") {
+    _RTC_AddCandidate(conn, data);
+  } else if (signal.kind === "offer" && conn.role === "host") {
+    if (_RTC_ValidDescription(data, "offer") === true) {
+      _RTC_AnswerRestart(conn, signal.id, data);
+    }
+  } else if (signal.kind === "answer" && conn.role === "client") {
+    if (_RTC_ValidDescription(data, "answer") === true) {
+      _RTC_OnRestartAnswer(conn, signal.id, data);
+    }
+  }
+}
+
+function _RTC_ScheduleRenew(conn: RTCConnection, ms: number) {
+  if (conn.renewTimer !== null) clearTimeout(conn.renewTimer);
+  conn.renewTimer = setTimeout(() => {
+    conn.renewTimer = null;
+    _RTC_RenewIce(conn);
+  }, ms);
+}
+
+// Joiner: fetch fresh TURN credentials and move onto them with an ICE restart,
+// so a relayed connection outlives the ones it started with
+async function _RTC_RenewIce(conn: RTCConnection) {
+  let iceServers: RTCIceServer[] = [];
+  try {
+    iceServers = await rtc_signaller!.renewIce!(conn.remoteId);
+  } catch (error) {
+    Con_DPrintf(
+      "WebRTC: no fresh ICE servers: " + (error as Error).message + "\n",
+    );
+  }
+  if (conn.closing === true || conn.dead === true) return;
+
+  // An accepted client connection has its peer connection and lifetime
+  if (
+    _RTC_SetIceServers(conn.pc!, iceServers) === false ||
+    conn.restartPending === true
+  ) {
+    _RTC_ScheduleRenew(conn, RTC_ICE_RETRY_MS);
+    return;
+  }
+  _RTC_ScheduleRenew(conn, conn.iceLifetimeMs! * RTC_ICE_RENEW_FRACTION);
+  _RTC_RestartIce(conn);
+}
+
+function _RTC_AttachChannel(conn: RTCConnection, channel: RTCDataChannel) {
+  channel.binaryType = "arraybuffer";
+
+  if (channel.label === RTC_CHANNEL_RELIABLE) {
+    conn.reliable = channel;
+    channel.onmessage = (event) => _RTC_OnReliable(conn, event.data);
+  } else {
+    conn.unreliable = channel;
+    channel.onmessage = (event) => {
+      if (conn.accepted === true) _RTC_OnMessage(conn, event.data, false);
+    };
+  }
+
+  // Either channel closing ends the connection. A closed unreliable channel
+  // can't be reopened, and the reliable one carries everything else.
+  channel.onclose = () => _RTC_OnTransportClosed(conn);
+  channel.onerror = () => {
+    if (conn.closing !== true && conn.connected === true) {
+      Con_Printf("WebRTC connection error\n");
+      conn.error = new Error("WebRTC data channel error");
+    }
+  };
+}
+
+/**
+ * Host: a joiner offers a peer connection. It gets RTC_HOST_HELLO_TIMEOUT_MS
+ * from now to open the reliable channel and send a valid hello.
+ */
+function _RTC_OnOffer(from: string, data: rtc_signal_data_t) {
+  if (rtc_listening !== true) return;
+  if (_RTC_ValidDescription(data, "offer") === false) return;
+
+  // A new offer from a lobby id we already have is that joiner starting
+  // over (its old connection may not have failed here yet): the new one
+  // replaces it. A socket the server holds reports the loss through
+  // RTC_QGetMessage, as any other dropped connection.
+  const old = rtc_peers.get(from);
+  if (old !== undefined) {
+    rtc_peers.delete(from);
+    if (old.sock !== null) {
+      _RTC_ProtocolError(old, "replaced by a new connection");
+    } else _RTC_FinishClose(old);
+  }
+
+  let handshaking = 0;
+  for (const peer of rtc_peers.values()) {
+    if (peer.accepted === false) handshaking++;
+  }
+
+  if (handshaking >= RTC_MAX_HANDSHAKING) {
+    Con_DPrintf("WebRTC: too many joiners handshaking, ignoring an offer\n");
+    return;
+  }
+
+  const conn = new RTCConnection("host", from, "rtc:peer" + (rtc_nextPeer++));
+  conn.restartPeer = data.restart === true;
+  rtc_peers.set(from, conn);
+
+  conn.handshakeTimer = setTimeout(() => {
+    conn.handshakeTimer = null;
+    if (conn.accepted === true || conn.closing === true) return;
+    Con_Printf("WebRTC %s: handshake timed out\n", conn.address);
+    _RTC_FinishClose(conn);
+  }, RTC_HOST_HELLO_TIMEOUT_MS);
+
+  _RTC_AnswerOffer(conn, data).catch((error) => {
+    if (conn.closing === true) return;
+    Con_Printf(
+      "WebRTC %s: could not answer: %s\n",
+      conn.address,
+      error.message,
+    );
+    _RTC_FinishClose(conn);
+  });
+}
+
+async function _RTC_AnswerOffer(
+  conn: RTCConnection,
+  offer: rtc_description_t,
+) {
+  const iceServers = await _RTC_IceServers();
+  if (conn.closing === true) return;
+
+  const pc = _RTC_CreatePeerConnection(conn, iceServers);
+  pc.ondatachannel = (event) => {
+    const channel = event.channel;
+    const label = channel.label;
+    const taken = label === RTC_CHANNEL_RELIABLE ?
+      conn.reliable :
+      label === RTC_CHANNEL_UNRELIABLE ?
+      conn.unreliable :
+      undefined;
+    if (taken !== null) {
+      // Unknown label, or a second channel with the same one
+      try {
+        channel.close();
+      } catch { /* ignore */ }
+      _RTC_ProtocolError(conn, "unexpected data channel");
+      return;
+    }
+
+    _RTC_AttachChannel(conn, channel);
+  };
+
+  // Each await can close the connection; TypeScript keeps the first check's
+  // narrowing across them, so these read closing as a plain boolean
+  await pc.setRemoteDescription({ type: offer.type, sdp: offer.sdp });
+  if ((conn.closing as boolean) === true) return;
+  _RTC_FlushCandidates(conn);
+
+  const answer = await pc.createAnswer();
+  if ((conn.closing as boolean) === true) return;
+  await pc.setLocalDescription(answer);
+  if ((conn.closing as boolean) === true) return;
+
+  _RTC_Signal(conn.remoteId, "answer", {
+    type: answer.type,
+    sdp: answer.sdp,
+    restart: true,
+  });
+}
+
+/**
+ * The first reliable message is the handshake: the hello on the host, the reply
+ * on the client. Every later one is a game packet.
+ */
+function _RTC_OnReliable(conn: RTCConnection, raw: unknown) {
+  if (conn.accepted === true) {
+    if (typeof raw === "string" && conn.restartPeer === true) {
+      _RTC_OnControl(conn, raw);
+      return;
+    }
+    _RTC_OnMessage(conn, raw, true);
+    return;
+  }
+
+  if (conn.role === "host") {
+    _RTC_OnHello(conn, raw);
+    return;
+  }
+
+  // Client: the reply. Mark the handshake done at once, so packets the host
+  // sends straight after it queue before RTC_Connect resumes.
+  const resolve = conn.replyResolve;
+  if (resolve === null) return;
+  conn.replyResolve = null;
+  conn.accepted = true;
+  resolve(raw instanceof ArrayBuffer ? new Uint8Array(raw) : new Uint8Array(0));
+}
+
+function _RTC_SendHandshakeReply(
+  conn: RTCConnection,
+  status: number,
+  reason: string,
+) {
+  try {
+    // The reliable channel delivered the hello this answers
+    conn.reliable!.send(NetChannel_BuildHandshakeReply(status, reason, false));
+  } catch {
+    // The channel's close event reports a dead connection
+  }
+}
+
+/**
+ * Host: reply with an accept and queue the socket for RTC_CheckNewConnections,
+ * or with a reject and close.
+ */
+function _RTC_OnHello(conn: RTCConnection, raw: unknown) {
+  if (conn.closing === true) return;
+
+  if (conn.handshakeTimer !== null) {
+    clearTimeout(conn.handshakeTimer);
+    conn.handshakeTimer = null;
+  }
+
+  const hello = NetChannel_ValidateClientHello(raw);
+  if (hello.ok === false) {
+    Con_Printf("Rejecting %s: %s\n", conn.address, hello.logReason);
+    _RTC_Reject(conn, hello.rejectReason);
+    return;
+  }
+
+  // Count the sockets still waiting to be accepted, so offers in one frame
+  // can't claim more sockets than there are free client slots
+  const sock = NET_NewQSocket(rtc_driverlevel, rtc_pending.length);
+  if (sock === null) {
+    Con_Printf("No free client slots for %s\n", conn.address);
+    _RTC_Reject(conn, "Server is full");
+    return;
+  }
+
+  conn.accepted = true;
+  conn.connected = true;
+
+  const now = performance.now() / 1000;
+  sock.address = conn.address;
+  sock.driverdata = conn;
+  sock.connecttime = now;
+  sock.lastMessageTime = now;
+  NetChannel_InitSocketSequence(sock, true);
+  sock.maxdatagram = RTC_HOST_MAXDATAGRAM;
+  conn.sock = sock;
+
+  _RTC_SendHandshakeReply(conn, WT_HANDSHAKE_ACCEPT, "");
+
+  rtc_pending.push(sock);
+  conn.pendingAcceptTimer = setTimeout(() => {
+    conn.pendingAcceptTimer = null;
+    if (rtc_pending.includes(sock) === false || sock.driverdata !== conn) {
+      return;
+    }
+    Con_Printf("Connection %s was never accepted, closing\n", conn.address);
+    _RTC_DropUnaccepted(conn);
+  }, RTC_PENDING_ACCEPT_TIMEOUT_MS);
+
+  Con_Printf("Connection from %s\n", conn.address);
+}
+
+function _RTC_Reject(conn: RTCConnection, reason: string) {
+  _RTC_SendHandshakeReply(conn, WT_HANDSHAKE_REJECT, reason);
+  _RTC_CloseConnection(conn);
+}
+
+/**
+ * Host: close a peer the server never took, freeing its socket if it has one.
+ */
+function _RTC_DropUnaccepted(conn: RTCConnection) {
+  const sock = conn.sock;
+  if (sock !== null) {
+    const idx = rtc_pending.indexOf(sock);
+    if (idx !== -1) rtc_pending.splice(idx, 1);
+    sock.driverdata = null;
+    conn.sock = null;
+    NET_FreeQSocket(sock);
+  }
+
+  _RTC_CloseConnection(conn);
+}
+
+export function RTC_CheckNewConnections(): QSocket | null {
+  while (rtc_pending.length > 0) {
+    const sock = rtc_pending.shift()!;
+    const conn = _RTC_Connection(sock);
+    if (sock.disconnected === true) continue;
+
+    if (conn === null || conn.connected !== true) {
+      Con_Printf("Skipped disconnected socket in pending queue\n");
+      sock.driverdata = null;
+      if (conn !== null) {
+        conn.sock = null;
+        _RTC_CloseConnection(conn);
+      }
+
+      NET_FreeQSocket(sock);
+      continue;
+    }
+
+    if (conn.pendingAcceptTimer !== null) {
+      clearTimeout(conn.pendingAcceptTimer);
+      conn.pendingAcceptTimer = null;
+    }
+
+    rtc_connections.set(sock, conn);
+    return sock;
+  }
+
+  return null;
+}
+
+// Connect attempt
+//
+// The deadline only rejects what the connect is waiting on: the attempt tracks
+// no pipe, and _RTC_ConnectAttempt closes the peer connection when it throws.
+class RTCConnectAttempt extends NetConnectAttempt<RTCPeerConnection> {
+  declare conn: RTCConnection | null;
+  /** the signaller's join( code ), if it has one */
+  declare lobbyJoin: Promise<unknown> | null;
+
+  constructor(timeoutMs: number, quiet: boolean) {
+    super(timeoutMs, quiet);
+    this.conn = null;
+    this.lobbyJoin = null;
+  }
+}
+
+// Client: resolves when the reliable channel opens; _RTC_FinishClose rejects
+// (called once the client has created its channels)
+function _RTC_WaitOpen(conn: RTCConnection): Promise<void> {
+  const channel = conn.reliable!;
+  if (channel.readyState === "open") return Promise.resolve();
+
+  return new Promise<void>((resolve, reject) => {
+    conn.openWaiter = { resolve, reject };
+    channel.onopen = () => {
+      channel.onopen = null;
+      conn.openWaiter = null;
+      resolve();
+    };
+  });
+}
+
+/** Join a browser-hosted room: host is "rtc:<ROOMCODE>". */
+export async function RTC_Connect(
+  host: string | null,
+): Promise<QSocket | null> {
+  // Read before the first await, as the WebTransport and WebSocket drivers do
+  const quiet = NET_QuietConnect();
+
+  if (rtc_initialized === false) {
+    Con_Printf("WebRTC not initialized\n");
+    return null;
+  }
+
+  const code = RTC_IsRoomAddress(host) ? host.slice(4) : "";
+  // A null host has the empty code, which the pattern refuses anyway
+  if (host === null || RTC_ROOM_CODE.test(code) === false) {
+    Con_Printf("WebRTC: bad room address " + host + "\n");
+    return NET_FailConnect("Bad room address", quiet, false);
+  }
+
+  if (rtc_signaller === null) {
+    Con_Printf("WebRTC: no lobby to reach room " + code + "\n");
+    return NET_FailConnect("Not connected to the lobby", quiet, false);
+  }
+
+  // CL_EstablishConnection has just closed the previous connection.
+  const aborts = rtc_aborts;
+  await rtc_closing.wait();
+  if (aborts !== rtc_aborts) return null;
+
+  if (rtc_attempt !== null) {
+    rtc_attempt.abort(new Error("superseded by a new connect"));
+  }
+
+  Con_Printf("WebRTC connecting to room " + code + "\n");
+
+  const attempt = new RTCConnectAttempt(RTC_CONNECT_TIMEOUT_MS, quiet);
+  rtc_attempt = attempt;
+
+  try {
+    return await _RTC_ConnectAttempt(attempt, code, host);
+  } finally {
+    attempt.finish();
+    if (rtc_attempt === attempt) rtc_attempt = null;
+    _RTC_LobbyLeave(attempt);
+  }
+}
+
+/**
+ * Client: give up on the connect in flight, if any (NET_AbortConnect). It
+ * resolves null and reports no error.
+ */
+export function RTC_AbortConnect(): void {
+  rtc_aborts++;
+
+  const attempt = rtc_attempt;
+  if (attempt === null) return;
+  rtc_attempt = null;
+  attempt.abort(new Error("cancelled"));
+}
+
+// The signaller's optional join( code ): find the room through the lobby
+// before the offer. It may refuse with an Error whose `lobby` is true and
+// whose message the player sees ("Room is full").
+function _RTC_LobbyJoin(
+  attempt: RTCConnectAttempt,
+  code: string,
+): Promise<unknown> {
+  if (rtc_signaller === null || typeof rtc_signaller.join !== "function") {
+    return Promise.resolve(null);
+  }
+  // Read again when the microtask runs, as before: a signaller replaced or
+  // removed by then throws into this join's rejection
+  attempt.lobbyJoin = Promise.resolve().then(() => rtc_signaller!.join!(code));
+  return attempt.lobbyJoin;
+}
+
+// The signaller's optional leave( session ): the connect is over, accepted or
+// not, so the joiner's lobby session can go. A join still in flight (the
+// attempt timed out or was superseded) is left when it resolves.
+function _RTC_LobbyLeave(attempt: RTCConnectAttempt) {
+  if (attempt.lobbyJoin === null) return;
+  const signaller = rtc_signaller;
+  attempt.lobbyJoin.then((session) => {
+    if (signaller !== null && typeof signaller.leave === "function") {
+      signaller.leave(session);
+    }
+  }, () => {});
+}
+
+async function _RTC_ConnectAttempt(
+  attempt: RTCConnectAttempt,
+  code: string,
+  host: string,
+): Promise<QSocket | null> {
+  const conn = new RTCConnection("client", code, host);
+  attempt.conn = conn;
+
+  try {
+    await attempt.wait(_RTC_LobbyJoin(attempt, code));
+    const iceServers = await attempt.wait(_RTC_IceServers());
+    // Read now: the signaller forgets them once the connect is over
+    const lifetimeMs = rtc_signaller?.iceLifetimeMs?.() ?? null;
+
+    if (rtc_client !== null) _RTC_FinishClose(rtc_client);
+    rtc_client = conn;
+
+    const pc = _RTC_CreatePeerConnection(conn, iceServers);
+    _RTC_AttachChannel(
+      conn,
+      pc.createDataChannel(RTC_CHANNEL_RELIABLE, { ordered: true }),
+    );
+    _RTC_AttachChannel(
+      conn,
+      pc.createDataChannel(RTC_CHANNEL_UNRELIABLE, {
+        ordered: false,
+        maxRetransmits: 0,
+      }),
+    );
+
+    const offer = await attempt.wait(pc.createOffer());
+    await attempt.wait(pc.setLocalDescription(offer));
+    const answered = new Promise<void>((resolve, reject) => {
+      conn.answerWaiter = { resolve, reject, received: false };
+    });
+    _RTC_Signal(code, "offer", {
+      type: offer.type,
+      sdp: offer.sdp,
+      restart: true,
+    });
+
+    await attempt.wait(answered);
+    await attempt.wait(_RTC_WaitOpen(conn));
+
+    Con_Printf("WebRTC connection established\n");
+
+    // Connect handshake: the host assigns a client slot or says why not
+    const { promise: replyPromise, resolve: replyResolve } = Promise
+      .withResolvers<Uint8Array | null>();
+    conn.replyResolve = replyResolve;
+    // Created above, and _RTC_WaitOpen saw it open
+    conn.reliable!.send(NetChannel_BuildHello(false));
+    const payload = await attempt.wait(
+      NET_WithTimeout(replyPromise, RTC_HANDSHAKE_TIMEOUT_MS, null),
+    );
+
+    if (payload === null) {
+      throw new Error("no handshake reply from host");
+    }
+
+    const reply = NetChannel_ParseHandshakeReply(payload);
+    if (reply.ok === false) {
+      throw new Error(reply.error);
+    }
+
+    if (reply.versionMismatch === true) {
+      Con_DPrintf(
+        "Host protocol version " + reply.version + ", client " +
+          WT_PROTOCOL_VERSION + "\n",
+      );
+    }
+
+    if (reply.accepted === false) {
+      Con_Printf("Host refused connection: " + reply.reason + "\n");
+      _RTC_FinishClose(conn);
+      return NET_FailConnect(reply.reason, attempt.quiet, false);
+    }
+
+    if (attempt.aborted === true || conn.dead === true) {
+      throw new Error("connection lost during the handshake");
+    }
+
+    // No await from here on: the socket is either handed to the caller or
+    // never allocated, so a failed connect cannot leak it.
+    const sock = NET_NewQSocket(rtc_driverlevel);
+    if (sock === null) {
+      throw new Error("no free sockets");
+    }
+
+    sock.address = host;
+    NetChannel_InitSocketSequence(sock, true);
+
+    conn.accepted = true;
+    conn.connected = true;
+    conn.sock = sock;
+    sock.driverdata = conn;
+    rtc_connections.set(sock, conn);
+
+    // Renew TURN credentials before they expire. A joiner given STUN only (the
+    // lobby's fallback) renews too: the host's relay needs the restart.
+    if (
+      conn.restartPeer === true && lifetimeMs !== null &&
+      rtc_signaller !== null &&
+      typeof rtc_signaller.renewIce === "function"
+    ) {
+      conn.iceLifetimeMs = lifetimeMs;
+      _RTC_ScheduleRenew(conn, lifetimeMs * RTC_ICE_RENEW_FRACTION);
+    }
+
+    // Connected: a later failure no longer returns to the Join menu
+    M_ClearReturnOnError();
+    return sock;
+  } catch (caught) {
+    // An Error: the attempt's own, a WebRTC call's, or the signaller's
+    // (rtc_lobby_error_t)
+    const error = caught as rtc_lobby_error_t;
+    _RTC_FinishClose(conn);
+
+    // A newer RTC_Connect or RTC_AbortConnect took over: skip this driver's
+    // own error message.
+    if (rtc_attempt !== attempt && attempt.aborted === true) {
+      Con_DPrintf("WebRTC connect to " + code + " superseded\n");
+      return null;
+    }
+
+    if (error !== null && typeof error === "object" && error.lobby === true) {
+      Con_Printf("WebRTC: " + error.message + "\n");
+      // Web-only: a reconnect to a room the lobby no longer has (its host
+      // left) can never succeed, so end the retries now. Other lobby
+      // errors (a full room still holding our dropped slot, a rate limit,
+      // an unreachable lobby) may pass, so the retries go on.
+      if (attempt.quiet === true && error.roomGone === true) {
+        CLR_GiveUp("The host has left the room");
+        return null;
+      }
+      return NET_FailConnect(error.message, attempt.quiet, false);
+    }
+
+    if (attempt.aborted === true && error instanceof ConnectTimeoutError) {
+      Con_Printf(
+        "WebRTC connect timed out after %d seconds\n",
+        RTC_CONNECT_TIMEOUT_MS / 1000,
+      );
+      return NET_FailConnect(
+        "Connection timed out - the host may have left",
+        attempt.quiet,
+        false,
+      );
+    }
+
+    Con_Printf("WebRTC connect failed: " + error.message + "\n");
+    return NET_FailConnect(
+      "Could not connect to the room",
+      attempt.quiet,
+      false,
+    );
+  }
+}
+
+function _RTC_OnAnswer(conn: RTCConnection, data: rtc_signal_data_t) {
+  const waiter = conn.answerWaiter;
+  if (waiter === null || waiter.received === true || conn.closing === true) {
+    return;
+  }
+  if (_RTC_ValidDescription(data, "answer") === false) return;
+  waiter.received = true;
+  conn.restartPeer = data.restart === true;
+
+  // The answer waiter is set after the peer connection is made
+  conn.pc!.setRemoteDescription({ type: data.type, sdp: data.sdp }).then(() => {
+    if (conn.closing === true) return;
+    conn.answerWaiter = null;
+    _RTC_FlushCandidates(conn);
+    waiter.resolve();
+  }, (error) => {
+    Con_Printf("WebRTC: bad answer from host: " + error.message + "\n");
+    _RTC_OnTransportClosed(conn);
+  });
+}
+
+/** Queue one received game packet for RTC_QGetMessage. */
+function _RTC_OnMessage(conn: RTCConnection, raw: unknown, reliable: boolean) {
+  if (conn.connected !== true && conn.accepted !== true) return;
+  if (conn.closing === true || conn.dead === true || conn.error !== null) {
+    return;
+  }
+
+  if (!(raw instanceof ArrayBuffer) || raw.byteLength < 1) {
+    _RTC_ProtocolError(conn, "malformed message");
+    return;
+  }
+
+  if (raw.byteLength > WT_MAX_FRAME_PAYLOAD) {
+    if (reliable === false) {
+      if (conn.oversizedLogged !== true) {
+        conn.oversizedLogged = true;
+        Con_Printf(
+          "Dropping oversized message from %s (%d bytes)\n",
+          conn.address,
+          raw.byteLength,
+        );
+      }
+      return;
+    }
+
+    _RTC_ProtocolError(
+      conn,
+      "oversized reliable message (" + raw.byteLength + " bytes)",
+    );
+    return;
+  }
+
+  if (conn.sequencer.push(reliable, new Uint8Array(raw)) === false) {
+    _RTC_ProtocolError(conn, "receive queue overflow");
+  }
+}
+
+function _RTC_ProtocolError(conn: RTCConnection, reason: string) {
+  Con_Printf("WebRTC %s: %s, disconnecting\n", conn.address, reason);
+  conn.connected = false;
+  conn.error = new Error(reason);
+  conn.pendingMessages.length = 0;
+
+  // A peer that never got a socket has nothing to report to
+  if (conn.sock === null) _RTC_FinishClose(conn);
+}
+
+/**
+ * A channel closed or the peer connection failed. A socket the server or
+ * client is using is left for RTC_QGetMessage to report: it delivers what is
+ * queued, then -1 (leading to SV_DropClient, or the client's reconnect or
+ * Host_Error, then NET_Close). A
+ * host socket still pending is freed here.
+ */
+function _RTC_OnTransportClosed(conn: RTCConnection) {
+  if (conn.dead === true) return;
+  conn.dead = true;
+
+  if (conn.closing !== true && conn.connected === true) {
+    Con_Printf("WebRTC connection %s closed\n", conn.address);
+  }
+  conn.connected = false;
+
+  // Client: wake a connect still waiting for the reply
+  if (conn.replyResolve !== null) {
+    const resolve = conn.replyResolve;
+    conn.replyResolve = null;
+    resolve(null);
+  }
+
+  const sock = conn.sock;
+  if (sock !== null && rtc_pending.includes(sock) === true) {
+    _RTC_DropUnaccepted(conn);
+    return;
+  }
+
+  _RTC_FinishClose(conn);
+}
+
+/** Returns 0 = no message, 1 = reliable, 2 = unreliable, -1 = error */
+export function RTC_QGetMessage(sock: QSocket): NetReceived {
+  const conn = _RTC_Connection(sock);
+  if (conn === null) return -1;
+
+  const seq = NetChannel_EnsureSequencer(conn);
+  if (conn.connected !== true && seq.pendingCount === 0) {
+    return -1;
+  }
+
+  for (;;) {
+    const next = seq.nextPacket(sock, true);
+    if (next === null) break;
+
+    // Never let a peer-sized payload overflow net_message (SZ_Write
+    // would call Sys_Error and kill the tab)
+    if (next.payload.length > net_message.maxsize) {
+      if (next.reliable === false) {
+        if (conn.oversizedLogged !== true) {
+          conn.oversizedLogged = true;
+          Con_Printf(
+            "Dropping oversized message from %s (%d bytes)\n",
+            conn.address,
+            next.payload.length,
+          );
+        }
+        continue;
+      }
+
+      _RTC_ProtocolError(
+        conn,
+        "oversized reliable message (" + next.payload.length + " bytes)",
+      );
+      return -1;
+    }
+
+    SZ_Clear(net_message);
+    SZ_Write(net_message, next.payload, next.payload.length);
+
+    sock.lastMessageTime = performance.now() / 1000;
+
+    return next.reliable === true ? 1 : 2;
+  }
+
+  if (conn.connected === true) {
+    return 0;
+  }
+
+  return -1;
+}
+
+function _RTC_Buffered(channel: RTCDataChannel): number {
+  const amount = channel.bufferedAmount;
+  return typeof amount === "number" ? amount : 0;
+}
+
+// True only for an open channel; false for a closed one too, not only null
+function _RTC_ChannelOpen(
+  channel: RTCDataChannel | null,
+): channel is RTCDataChannel {
+  return channel !== null && channel.readyState === "open";
+}
+
+/**
+ * [magic][sequence][ack][payload] from the send scratch buffer. The ack is the
+ * highest sequence received on either channel, so a joiner's moves are
+ * acknowledged whichever channel they came on.
+ */
+function _RTC_SendPacket(
+  sock: QSocket,
+  conn: RTCConnection,
+  channel: RTCDataChannel,
+  data: rtc_message_t,
+) {
+  const length = data.cursize;
+  NetChannel_EnsureSequencer(conn).writePacketInto(
+    sock,
+    rtc_sendbuf,
+    rtc_sendview,
+    0,
+    data.data,
+    length,
+  );
+  channel.send(rtc_sendbuf.subarray(0, WT_PACKET_HEADER_BYTES + length));
+}
+
+/** A connection _RTC_CheckSendable passed: its reliable channel is open */
+type rtc_sendable_t = RTCConnection & { reliable: RTCDataChannel };
+
+// Common checks before a send; returns false if the connection can't send.
+function _RTC_CheckSendable(conn: RTCConnection): conn is rtc_sendable_t {
+  if (conn.error !== null || conn.connected !== true) {
+    conn.connected = false;
+    return false;
+  }
+
+  if (_RTC_ChannelOpen(conn.reliable) === false) {
+    conn.connected = false;
+    return false;
+  }
+
+  if (_RTC_Buffered(conn.reliable) >= RTC_HARD_BUFFERED) {
+    Con_Printf("WebRTC %s: send buffer stalled, disconnecting\n", conn.address);
+    conn.connected = false;
+    conn.error = new Error("send buffer stalled");
+    return false;
+  }
+
+  return true;
+}
+
+/** Send a reliable message. SCTP handles ordering and retransmission. */
+export function RTC_QSendMessage(sock: QSocket, data: rtc_message_t): NetSent {
+  const conn = _RTC_Connection(sock);
+  if (conn === null || conn.connected !== true) return -1;
+  if (_RTC_CheckSendable(conn) === false) return -1;
+
+  // One message is one data-channel message of up to WT_MAX_FRAME_PAYLOAD
+  // (64009) bytes. That is under RFC 8841's 65536-byte default for a peer
+  // that states no max-message-size, and under the 262144 that Chromium
+  // reports (docs/design/browser-hosted-rooms.md). A smaller limit makes send()
+  // throw, and the catch below closes the connection.
+  if (data.cursize > NET_MAXMESSAGE) {
+    Con_Printf(
+      "RTC_QSendMessage: message too large (%d bytes)\n",
+      data.cursize,
+    );
+    return -1;
+  }
+
+  try {
+    _RTC_SendPacket(sock, conn, conn.reliable, data);
+  } catch (error) {
+    Con_Printf("RTC_QSendMessage error: " + (error as Error).message + "\n");
+    conn.connected = false;
+    conn.error = error;
+    return -1;
+  }
+
+  return 1;
+}
+
+// A dropped unreliable message. The client still uses up a sequence number,
+// so commands stored for prediction keep distinct sequences (as
+// net_websocket.ts); the host uses none (as server/net_websocket_server.ts).
+function _RTC_DropUnreliable(sock: QSocket, conn: RTCConnection): NetSent {
+  if (conn.role === "client") {
+    sock.sendSequence = (sock.sendSequence + 1) | 0;
+  }
+  return 1;
+}
+
+/**
+ * Send on the unreliable channel. A message too large for one unfragmented
+ * packet goes on the reliable channel instead; one that can't go out now
+ * (channel not open yet, or backed up) is dropped.
+ */
+export function RTC_SendUnreliableMessage(
+  sock: QSocket,
+  data: rtc_message_t,
+): NetSent {
+  const conn = _RTC_Connection(sock);
+  if (conn === null || conn.connected !== true) {
+    Con_DPrintf("RTC_SendUnreliableMessage: no connection\n");
+    return -1;
+  }
+
+  if (_RTC_CheckSendable(conn) === false) return -1;
+
+  if (data.cursize > NET_MAXMESSAGE) return _RTC_DropUnreliable(sock, conn);
+
+  if (WT_PACKET_HEADER_BYTES + data.cursize > RTC_MAX_UNRELIABLE_BYTES) {
+    if (conn.oversizedSendLogged !== true) {
+      conn.oversizedSendLogged = true;
+      Con_Printf(
+        "RTC_SendUnreliableMessage: %d-byte message to %s exceeds %d; using the reliable channel\n",
+        WT_PACKET_HEADER_BYTES + data.cursize,
+        conn.address,
+        RTC_MAX_UNRELIABLE_BYTES,
+      );
+    }
+
+    if (_RTC_Buffered(conn.reliable) >= RTC_MAX_RELIABLE_BUFFERED) {
+      return _RTC_DropUnreliable(sock, conn);
+    }
+    return RTC_QSendMessage(sock, data);
+  }
+
+  const channel = conn.unreliable;
+  if (
+    _RTC_ChannelOpen(channel) === false ||
+    _RTC_Buffered(channel) >= RTC_MAX_UNRELIABLE_BUFFERED
+  ) {
+    return _RTC_DropUnreliable(sock, conn);
+  }
+
+  try {
+    _RTC_SendPacket(sock, conn, channel, data);
+  } catch {
+    // Unreliable: a failed send is a dropped message; the next reliable
+    // send or the close event reports a dead connection.
+  }
+
+  return 1;
+}
+
+export function RTC_CanSendMessage(sock: QSocket): boolean {
+  const conn = _RTC_Connection(sock);
+  if (conn === null) return false;
+
+  return conn.connected === true && _RTC_ChannelOpen(conn.reliable) &&
+    _RTC_Buffered(conn.reliable) < RTC_MAX_RELIABLE_BUFFERED;
+}
+
+/**
+ * Client: true while connected, as WS_CanSendUnreliableMessage: a message that
+ * can't go out is dropped and still uses its sequence number. Host: false while
+ * the unreliable channel can't take a message, so SV_SendClientDatagram skips
+ * building it (QW-style gating, as the server drivers do).
+ */
+export function RTC_CanSendUnreliableMessage(sock: QSocket): boolean {
+  const conn = _RTC_Connection(sock);
+  if (conn === null) return false;
+
+  if (conn.connected !== true || _RTC_ChannelOpen(conn.reliable) === false) {
+    return false;
+  }
+  if (conn.role === "client") return true;
+
+  return _RTC_ChannelOpen(conn.unreliable) &&
+    _RTC_Buffered(conn.unreliable) < RTC_MAX_UNRELIABLE_BUFFERED;
+}
+
+/**
+ * Graceful close: stop delivering messages, let the reliable channel drain
+ * what is queued (svc_disconnect, a kick or reject reason, clc_disconnect),
+ * then close the channel, which SCTP does after the data already sent. The
+ * peer connection closes once the channel has, or after RTC_CLOSE_FLUSH_MS.
+ */
+function _RTC_CloseConnection(conn: RTCConnection) {
+  if (conn.closing === true) return;
+  conn.closing = true;
+  conn.connected = false;
+  _RTC_ClearTimers(conn);
+  if (conn.role === "client" && conn.closeFinished !== true) {
+    rtc_closing.add(conn);
+  }
+
+  if (conn.dead === true || _RTC_ChannelOpen(conn.reliable) === false) {
+    _RTC_FinishClose(conn);
+    return;
+  }
+
+  conn.closeDeadline = performance.now() + RTC_CLOSE_FLUSH_MS;
+  _RTC_PollClose(conn);
+}
+
+function _RTC_PollClose(conn: RTCConnection) {
+  conn.closeTimer = null;
+  if (conn.closeFinished === true) return;
+
+  if (conn.dead === true || performance.now() >= conn.closeDeadline) {
+    _RTC_FinishClose(conn);
+    return;
+  }
+
+  // _RTC_CloseConnection polls only a connection whose channel was open
+  const channel = conn.reliable!;
+  if (channel.readyState === "open" && _RTC_Buffered(channel) === 0) {
+    // The channel's close event (_RTC_OnTransportClosed) finishes
+    try {
+      channel.close();
+    } catch {
+      _RTC_FinishClose(conn);
+      return;
+    }
+  }
+
+  conn.closeTimer = setTimeout(() => _RTC_PollClose(conn), RTC_CLOSE_POLL_MS);
+}
+
+function _RTC_ClearTimers(conn: RTCConnection) {
+  if (conn.handshakeTimer !== null) {
+    clearTimeout(conn.handshakeTimer);
+    conn.handshakeTimer = null;
+  }
+
+  if (conn.pendingAcceptTimer !== null) {
+    clearTimeout(conn.pendingAcceptTimer);
+    conn.pendingAcceptTimer = null;
+  }
+
+  if (conn.closeTimer !== null) {
+    clearTimeout(conn.closeTimer);
+    conn.closeTimer = null;
+  }
+
+  if (conn.restartTimer !== null) {
+    clearTimeout(conn.restartTimer);
+    conn.restartTimer = null;
+  }
+
+  if (conn.renewTimer !== null) {
+    clearTimeout(conn.renewTimer);
+    conn.renewTimer = null;
+  }
+
+  _RTC_ClearRecovery(conn);
+}
+
+/**
+ * Release the peer connection. Messages already queued stay for
+ * RTC_QGetMessage while a socket still points here.
+ */
+function _RTC_FinishClose(conn: RTCConnection) {
+  if (conn.closeFinished === true) return;
+  conn.closeFinished = true;
+  conn.closing = true;
+  conn.connected = false;
+  conn.dead = true;
+  _RTC_ClearTimers(conn);
+
+  if (conn.replyResolve !== null) {
+    const resolve = conn.replyResolve;
+    conn.replyResolve = null;
+    resolve(null);
+  }
+
+  if (conn.openWaiter !== null) {
+    const waiter = conn.openWaiter;
+    conn.openWaiter = null;
+    waiter.reject(new Error("data channel closed"));
+  }
+
+  if (conn.answerWaiter !== null) {
+    const waiter = conn.answerWaiter;
+    conn.answerWaiter = null;
+    waiter.reject(
+      new Error("peer connection closed before the answer applied"),
+    );
+  }
+
+  for (const channel of [conn.reliable, conn.unreliable]) {
+    if (channel === null) continue;
+    channel.onopen = null;
+    channel.onmessage = null;
+    channel.onclose = null;
+    channel.onerror = null;
+    try {
+      channel.close();
+    } catch { /* ignore */ }
+  }
+
+  const pc = conn.pc;
+  if (pc !== null) {
+    pc.onicecandidate = null;
+    pc.onconnectionstatechange = null;
+    pc.ondatachannel = null;
+    try {
+      pc.close();
+    } catch { /* ignore */ }
+  }
+
+  if (conn.role === "host") {
+    if (rtc_peers.get(conn.remoteId) === conn) rtc_peers.delete(conn.remoteId);
+    Con_DPrintf("Connection closed: " + conn.address + "\n");
+  } else if (rtc_client === conn && conn.sock === null) {
+    rtc_client = null;
+  }
+
+  rtc_closing.finished(conn);
+}
+
+/**
+ * Close a connection. The socket is detached at once (NET_Close frees it
+ * straight after); the close finishes in the background.
+ */
+export function RTC_Close(sock: QSocket): void {
+  const conn = _RTC_Connection(sock);
+  if (conn === null) return;
+
+  rtc_connections.delete(sock);
+  const idx = rtc_pending.indexOf(sock);
+  if (idx !== -1) rtc_pending.splice(idx, 1);
+
+  conn.sock = null;
+  sock.driverdata = null;
+  conn.pendingMessages.length = 0;
+  if (rtc_client === conn) rtc_client = null;
+
+  _RTC_CloseConnection(conn);
+}

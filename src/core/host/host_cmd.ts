@@ -8,14 +8,14 @@ import {
   Sys_Printf,
   URLCfg_MapPathIsSafe,
 } from "../../platform/sys.ts";
-import { INPUT_RegisterPort } from "../../platform/input_port.ts";
+import { INPUT_RegisterPort } from "../../platform/ports/input_port.ts";
 import {
   Storage_GetSetting,
   Storage_ListSettingKeys,
   Storage_RemoveSetting,
   Storage_RequestPersistence,
   Storage_SetSetting,
-} from "../../platform/storage_port.ts";
+} from "../../platform/ports/storage_port.ts";
 import {
   ComParser,
   Con_DPrintf,

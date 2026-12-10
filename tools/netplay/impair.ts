@@ -8,7 +8,7 @@
 import {
   WS_CHANNEL_UNRELIABLE,
   WT_PACKET_HEADER_BYTES,
-} from "../../src/platform/net_framing.ts";
+} from "../../src/platform/net/net_framing.ts";
 
 export interface netplay_impairment_t {
   /** ms added each way */

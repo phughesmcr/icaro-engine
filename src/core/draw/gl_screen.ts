@@ -87,7 +87,7 @@ import { scr_state, scr_viewsize } from "./scr_state.ts";
 import { host_timing } from "../host/host_state.ts";
 import { con_state } from "../console/con_state.ts";
 import { key_state } from "../keys/key_state.ts";
-import { INPUT_RegisterPort } from "../../platform/input_port.ts";
+import { INPUT_RegisterPort } from "../../platform/ports/input_port.ts";
 
 export { scr_viewsize };
 

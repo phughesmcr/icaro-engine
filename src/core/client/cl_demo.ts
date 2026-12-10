@@ -17,7 +17,7 @@ import { ca_connected, ca_disconnected, cl, cls, SIGNONS } from "./client.ts";
 import { Host_Error } from "../host/host.ts";
 import { NET_GetMessage } from "../net/net_main.ts";
 import { COM_EnsureFile, COM_FindFile } from "../pak/pak.ts";
-import { UD_KeepDemo } from "../../platform/userdata_port.ts";
+import { UD_KeepDemo } from "../../platform/ports/userdata_port.ts";
 import { host_timing } from "../host/host_state.ts";
 import { cl_state } from "./cl_state.ts";
 import { cmd_state } from "../console/cmd_state.ts";

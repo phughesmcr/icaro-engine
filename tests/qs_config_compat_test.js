@@ -26,7 +26,7 @@ const {
   K_RTRIGGER,
   K_XBUTTON,
   K_YBUTTON,
-} = await import("../src/platform/input_port.ts");
+} = await import("../src/platform/ports/input_port.ts");
 const { Key_KeynumToString, Key_StringToKeynum, keybindings } = await import(
   "../src/core/keys/key_tables.ts"
 );

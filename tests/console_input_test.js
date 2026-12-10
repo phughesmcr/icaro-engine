@@ -12,7 +12,7 @@ const cmd = await import("../src/core/console/cmd.ts");
 const cvar = await import("../src/core/console/cvar.ts");
 const keys = await import("../src/core/keys/keys.ts");
 const { K_CTRL, K_INS, K_SHIFT, K_SPACE } = await import(
-  "../src/platform/input_port.ts"
+  "../src/platform/ports/input_port.ts"
 );
 const {
   CMDLINES,

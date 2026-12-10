@@ -17,7 +17,7 @@ import {
 import { COM_SkipPath, COM_StripExtension } from "../../core/common/path.ts";
 import { scr_viewsize } from "../../core/draw/scr_state.ts";
 import { vid, VID_GetPixelRatio } from "../../platform/vid_state.ts";
-import { INPUT_RegisterPort } from "../../platform/input_port.ts";
+import { INPUT_RegisterPort } from "../../platform/ports/input_port.ts";
 import { CL_GetDisplayPing } from "../../core/client/cl_pred.ts";
 import {
   HIT_PROXIMITY_GUN,

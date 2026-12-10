@@ -9,8 +9,8 @@ import {
   BGM_TrackerPlayer,
   BGM_WorkletSupported,
   BGM_WorkletTrackerPlayer,
-} from "../src/platform/browser/bgm_tracker.ts";
-import { BGM_CreateTrackerProcessorClass } from "../src/platform/browser/bgm_tracker_worklet.ts";
+} from "../src/platform/browser/audio/bgm_tracker.ts";
+import { BGM_CreateTrackerProcessorClass } from "../src/platform/browser/audio/bgm_tracker_worklet.ts";
 
 function makeFakeLib(lengthFrames) {
   const memory = new ArrayBuffer(1 << 18);

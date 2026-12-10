@@ -2,7 +2,7 @@
 // Shared player movement physics for client-side prediction
 // This code runs identically on both client and server
 
-import { INPUT_RegisterPort } from "../../platform/input_port.ts";
+import { INPUT_RegisterPort } from "../../platform/ports/input_port.ts";
 
 import {
   AngleVectors,

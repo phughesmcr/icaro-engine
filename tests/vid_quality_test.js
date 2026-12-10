@@ -20,7 +20,9 @@ const { Cvar_RegisterVariable, Cvar_FindVar, Cvar_Set } = await import(
 const { R_SetParticleLimit, R_GetParticleLimit } = await import(
   "../src/render/r_part.ts"
 );
-const { advancedPages } = await import("../src/games/shared/menu_cvars.ts");
+const { advancedPages } = await import(
+  "../src/games/shared/menu/menu_cvars.ts"
+);
 const { TR_BindClient, cl_frame } = await import("./support/render_bind.js");
 TR_BindClient();
 

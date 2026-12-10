@@ -2,7 +2,7 @@
 // Accepts game clients over WebSocket (Deno.serve + Deno.upgradeWebSocket)
 // beside the WebTransport driver, for browsers without WebTransport and for
 // HTTP-only proxies such as a Cloudflare Tunnel. The wire format is in
-// src/platform/net_framing.ts (WS_CHANNEL_*): the WebTransport handshake, then
+// src/platform/net/net_framing.ts (WS_CHANNEL_*): the WebTransport handshake, then
 // one packet per
 // WebSocket message, [channel][magic][sequence][ack][quake payload].
 //
@@ -42,7 +42,7 @@ import {
   WT_HANDSHAKE_ACCEPT,
   WT_HANDSHAKE_REJECT,
   WT_PACKET_HEADER_BYTES,
-} from "../src/platform/net_framing.ts";
+} from "../src/platform/net/net_framing.ts";
 import {
   MAX_PENDING_MESSAGES_SERVER,
   MAX_UNRELIABLE_RUN_SERVER,
@@ -52,7 +52,7 @@ import {
   NetChannel_Sequencer,
   NetChannel_ValidateClientHello,
   type PendingPacket,
-} from "../src/platform/net_channel.ts";
+} from "../src/platform/net/net_channel.ts";
 import {
   ServerAccept,
   type SessionReservation,

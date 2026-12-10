@@ -30,7 +30,7 @@ import { COM_FindFile } from "../../core/pak/pak.ts";
 import {
   type FootprintRect,
   INPUT_RegisterPort,
-} from "../../platform/input_port.ts";
+} from "../../platform/ports/input_port.ts";
 import { vid, VID_GetPixelRatio } from "../../platform/vid_state.ts";
 import { scr_sbarscale } from "../shared/hud_cvars.ts";
 import { qc_services } from "../shared/qc_services.ts";

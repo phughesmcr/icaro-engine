@@ -94,8 +94,8 @@ andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
 | `src/core/model/` | `ModelCache` (`model_cache.ts`, `model.ts`, `mod_shared.ts`, `model_state.ts`, `mod_types.ts`), BSP (`mod_brush.ts`, `bsp_bspx.ts`, `bsp_external.ts`, `bsp_geometry.ts`, `bsp_tree.ts`), alias (`mod_alias.ts`), and sprite (`mod_sprite.ts`). WinQuake model.c and gl_model.c are merged here. GPU upload is src/render/gl_model_upload.ts. |
 | `src/render/` | GLQuake on Three.js (WebGPU, WebGL2 fallback). gl_world_*.ts draws the world. Lightmaps are built in GL_BuildLightmaps on R_NewMap. Only src/app/ imports this folder. |
 | `src/games/quake/` | Status bar, HUD, menu skins, item bits, default cfg. |
-| `src/games/shared/` | Menus, temp entities (cl_tent.c), protocol re-exports. |
-| `src/platform/` | sys, vid, mouse, CD/music, WebTransport, WebSocket, WebRTC. |
+| `src/games/shared/` | Temp entities (cl_tent.c), protocol re-exports, HUD and menu cvars; the menus are in `menu/`. |
+| `src/platform/` | sys and vid state; the ports core calls (`ports/`) and the net channel and framing (`net/`). `browser/` holds the browser host, with its WebTransport, WebSocket and WebRTC drivers in `net/`, touch controls in `touch/`, and CD and tracker music in `audio/`. |
 | `src/app/` | Boot, renderer bridge (render_browser.ts), net driver registration (net_browser.ts). Frame path: SCR_UpdateScreen, V_RenderView, render_browser.ts, R_RenderView. |
 | `server/` | Thin Deno harness that calls the same src/core server loop. Not a second sv_*.c. |
 
@@ -471,7 +471,7 @@ from that file are in the server map.
 | Client | in_win.c, in_sdl.c | IN_Init, IN_Move, mouse, and joystick. | Pointer lock and browser mouse events replace the OS input layer. | src/platform/browser/in_web.ts | WinQuake |
 | Renderer | gl_vidnt.c | VID_Init, the window, and the GL context. | Three.js owns the context (WebGPU, with a WebGL2 fallback). | src/platform/browser/vid.ts | GLQuake |
 | Platform | snd_mix.c, snd_win.c | S_PaintChannels and the paintbuffer. | A Web Audio graph replaces the mixer. snd_dma.ts still starts and places sounds. | src/core/sound/snd_dma.ts | WinQuake |
-| Platform | cd_audio.c, bgmusic.c | CDAudio_Play, pause, and tracker music. | Music files and a tracker. There is no CD-ROM. | src/platform/browser/cd_audio.ts, bgm_tracker.ts | WinQuake |
+| Platform | cd_audio.c, bgmusic.c | CDAudio_Play, pause, and tracker music. | Music files and a tracker. There is no CD-ROM. | src/platform/browser/audio/cd_audio.ts, bgm_tracker.ts | WinQuake |
 | Platform | net_dgrm.c, net_win.c | Datagram driver and landriver registration. net_numlandrivers is 0 in src/core/net/net.ts. | WebTransport, WebSocket, and WebRTC replace UDP and IPX. The legacy C drivers are in the software list. | src/app/net_browser.ts | WinQuake |
 | Renderer | gl_draw.c | Draw_Pic, Draw_Character, Draw_Fill, and cache pics. | Canvas2D, not GL quads. CSQC draw helpers use this same file. | src/core/draw/gl_draw.ts | GLQuake |
 

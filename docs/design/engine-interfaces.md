@@ -822,7 +822,7 @@ all three:
   runs, so `updateAudio` (`cl_host.js:363`) hands `S_Update` zeros;
 - `S_SetCallbacks` keeps its audio-unlock members (`onUnlockAudio`,
   `onBlockSound`, `onUnblockSound`), which belong to the platform audio port
-  (`src/platform/audio_port.ts`), and loses `getHostFrametime`.
+  (`src/platform/ports/audio_port.ts`), and loses `getHostFrametime`.
 
 Sound starts from the parser (`S_StartSound`) use `viewentity` from the bound
 listener, so the listener must hold the current `cl.viewentity` from signon, not
@@ -1244,7 +1244,7 @@ row):
 - **`SoundListener`** (`src/core/draw/render_port.ts`, 2.4), bound with
   `S_SetListener` (`snd_dma.js`). `CL_Host_Register` binds the client's
   `cl_listener` (`cl_frame.js`); a host with no client leaves it `null`.
-- **`SoundCallbacks`** (`src/platform/audio_port.ts`): `S_SetCallbacks` takes
+- **`SoundCallbacks`** (`src/platform/ports/audio_port.ts`): `S_SetCallbacks` takes
   `{ onUnlockAudio, onBlockSound, onUnblockSound }`, all optional; a missing
   member leaves that callback as it was. The browser CD/BGM driver
   (`cd_audio.js`) installs them through `audio_port.setSoundCallbacks`.

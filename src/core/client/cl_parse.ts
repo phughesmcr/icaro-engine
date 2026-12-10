@@ -308,7 +308,7 @@ import {
   CDAudio_Pause,
   CDAudio_Play,
   CDAudio_Resume,
-} from "../../platform/audio_port.ts";
+} from "../../platform/ports/audio_port.ts";
 import {
   Con_ClearLastCenterString,
   Con_LogCenterPrint,

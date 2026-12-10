@@ -13,7 +13,7 @@ import {
   MAX_SOUNDS,
   MAX_VISEDICTS,
 } from "../common/engine_defs.ts";
-import { INPUT_RegisterPort } from "../../platform/input_port.ts";
+import { INPUT_RegisterPort } from "../../platform/ports/input_port.ts";
 import { packet_entities_t } from "../common/protocol_defs.ts";
 import { sizebuf_t } from "../common/common.ts";
 import type { model_t } from "../model/mod_types.ts";

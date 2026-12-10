@@ -7,7 +7,7 @@
  * @module
  */
 
-import { HOSTHIDDEN_RegisterPort } from "../../platform/host_hidden_port.ts";
+import { HOSTHIDDEN_RegisterPort } from "../../platform/ports/host_hidden_port.ts";
 import {
   MSG_ANGLE_16,
   MSG_ANGLE_8,

@@ -58,8 +58,8 @@ import {
   K_YBUTTON,
   key_game,
   key_menu,
-} from "../input_port.ts";
-import { audio_port } from "../audio_port.ts";
+} from "../ports/input_port.ts";
+import { audio_port } from "../ports/audio_port.ts";
 import { type CvarDesc, VID_GetOverlayCanvas } from "../vid_state.ts";
 import {
   Touch_AimAssistFrame,
@@ -80,8 +80,8 @@ import {
   Touch_SetMenuCallback,
   Touch_ShowMenu,
   Touch_ShowSysBar,
-} from "./touch.ts";
-import { TE_Init } from "./touch_editor.ts";
+} from "./touch/touch.ts";
+import { TE_Init } from "./touch/touch_editor.ts";
 import {
   isXRActive,
   XR_PollInput,

@@ -22,8 +22,8 @@ import type { qsocket_t } from "../net/net.ts";
 import { server_context } from "../host/server_context.ts";
 import { cvar_t } from "../console/cvar.ts";
 import { SERVER_OK } from "../../platform/trust.ts";
-import { INPUT_RegisterPort } from "../../platform/input_port.ts";
-import { HOSTHIDDEN_RegisterPort } from "../../platform/host_hidden_port.ts";
+import { INPUT_RegisterPort } from "../../platform/ports/input_port.ts";
+import { HOSTHIDDEN_RegisterPort } from "../../platform/ports/host_hidden_port.ts";
 
 // Server state enum
 
@@ -67,7 +67,7 @@ export class server_static_t {
     this.serverflags = 0; // episode completion information
     this.changelevel_issued = false; // cleared when at SV_SpawnServer
     // QW/server/server.h: servers spawned since start. NetQuake has no
-    // such count; src/platform/browser/net_rtclobby.ts uses it to tell its
+    // such count; src/platform/browser/net/net_rtclobby.ts uses it to tell its
     // room's map
     // from a server that was already running.
     this.spawncount = 0;

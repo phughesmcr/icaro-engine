@@ -1,7 +1,7 @@
 // menu.ts: menus, saving and scaling.
 import { assertEqual } from "./support/assert.js";
 import { key_state } from "../src/core/keys/key_state.ts";
-import { menu_state } from "../src/games/shared/menu_state.ts";
+import { menu_state } from "../src/games/shared/menu/menu_state.ts";
 import { com_args_state } from "../src/core/common/com_args_state.ts";
 import {
   TC_BindClient,
@@ -109,7 +109,7 @@ Deno.test("the game options menu offers the registered episodes only when regist
 
 Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async () => {
   const cvar = await import("../src/core/console/cvar.ts");
-  const touch = await import("../src/platform/browser/touch.ts");
+  const touch = await import("../src/platform/browser/touch/touch.ts");
   const sound = await import("../src/core/sound/sound.ts");
   const draw = await import("../src/core/draw/gl_draw.ts");
 
@@ -256,7 +256,7 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
 
 Deno.test("touch taps on dense menus select first, then act; taps just outside a list snap to it", async () => {
   const cvar = await import("../src/core/console/cvar.ts");
-  const touch = await import("../src/platform/browser/touch.ts");
+  const touch = await import("../src/platform/browser/touch/touch.ts");
   const sound = await import("../src/core/sound/sound.ts");
   const draw = await import("../src/core/draw/gl_draw.ts");
 

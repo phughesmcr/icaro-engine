@@ -2,7 +2,7 @@
 // MSG_WriteCoord.
 import { assert, assertEqual, assertThrows } from "./support/assert.js";
 import { FZ_BoundReads } from "./support/fuzz.js";
-import { net_message } from "../src/platform/net_framing.ts";
+import { net_message } from "../src/platform/net/net_framing.ts";
 import {
   createParseState,
   parse_state,

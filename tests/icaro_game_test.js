@@ -42,7 +42,7 @@ import { OP_ADD_F, OP_DONE } from "../src/core/progs/pr_comp.ts";
 import { cl_qcvm } from "../src/core/progs/progs_state.ts";
 import { PROGHEADER_CRC } from "../src/core/server/progdefs.ts";
 import { sv, svs } from "../src/core/server/server.ts";
-import { input_port } from "../src/platform/input_port.ts";
+import { input_port } from "../src/platform/ports/input_port.ts";
 import {
   Agent_Attach,
   Agent_Detach,
@@ -55,8 +55,11 @@ import {
   Agent_Step,
 } from "../src/core/agent/agent.ts";
 import { default_cfg } from "../src/games/icaro/default_cfg.ts";
-import { M_AgentState, M_MenuRows } from "../src/games/shared/menu_dispatch.ts";
-import { menu_game } from "../src/games/shared/menu_game.ts";
+import {
+  M_AgentState,
+  M_MenuRows,
+} from "../src/games/shared/menu/menu_dispatch.ts";
+import { menu_game } from "../src/games/shared/menu/menu_game.ts";
 import {
   m_credits,
   m_gameoptions,
@@ -68,7 +71,7 @@ import {
   m_quit,
   m_save,
   menu_state,
-} from "../src/games/shared/menu_state.ts";
+} from "../src/games/shared/menu/menu_state.ts";
 import { qc_services } from "../src/games/shared/qc_services.ts";
 
 const printed = [];

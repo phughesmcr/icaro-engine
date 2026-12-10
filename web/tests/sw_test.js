@@ -3,7 +3,7 @@
 // Icaro's base pak kept for offline play, network-first code, music cached
 // whole and served by Range, and the page's cache-urls message.
 
-import { MUSIC_HANDLERS } from "../../src/platform/browser/cd_audio.ts";
+import { MUSIC_HANDLERS } from "../../src/platform/browser/audio/cd_audio.ts";
 import {
   PAK_BASE_URL,
   PAK_ENGINE_URL,

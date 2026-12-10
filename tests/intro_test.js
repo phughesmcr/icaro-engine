@@ -25,7 +25,7 @@ import {
   Intro_SaveData,
   Intro_Want,
 } from "../src/platform/browser/intro.ts";
-import { RTCLOBBY_ROOM_CODE } from "../src/platform/browser/net_rtclobby.ts";
+import { RTCLOBBY_ROOM_CODE } from "../src/platform/browser/net/net_rtclobby.ts";
 import { LQ_Error } from "../src/platform/browser/librequake.ts";
 import { LQ_RELEASES } from "../src/platform/librequake_release.ts";
 import {
@@ -37,7 +37,7 @@ import {
   Pak_Prefetch,
 } from "../src/platform/pak_prefetch.ts";
 import { URLCfg_DefaultGameSearch } from "../src/platform/browser/url_config.ts";
-import { Products_Set } from "../src/platform/products_port.ts";
+import { Products_Set } from "../src/platform/ports/products_port.ts";
 import { quakeProducts } from "../src/games/quake/products.ts";
 
 Products_Set(quakeProducts);
@@ -151,7 +151,7 @@ function fakeDocument() {
   return doc;
 }
 
-// A store holding the given keys (see src/platform/storage_port.ts)
+// A store holding the given keys (see src/platform/ports/storage_port.ts)
 function fakeStore(files = {}) {
   const map = new Map(Object.entries(files));
   return {

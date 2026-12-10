@@ -2,7 +2,7 @@
 // server main program
 
 import { Sys_Error, Sys_Printf } from "../../platform/sys.ts";
-import type { SizeBufLike } from "../../platform/net_framing.ts";
+import type { SizeBufLike } from "../../platform/net/net_framing.ts";
 import { EF_MUZZLEFLASH } from "../model/mod_types.ts";
 import {
   Con_DPrintf,

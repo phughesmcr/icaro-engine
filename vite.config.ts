@@ -374,8 +374,8 @@ function icaroGameDataPlugin(): Plugin {
 /** Each AudioWorklet module and the file that loads it by URL */
 const AUDIO_WORKLETS = [
   {
-    worklet: "src/platform/browser/bgm_tracker_worklet.ts",
-    loader: "src/platform/browser/bgm_tracker.ts",
+    worklet: "src/platform/browser/audio/bgm_tracker_worklet.ts",
+    loader: "src/platform/browser/audio/bgm_tracker.ts",
   },
   {
     worklet: "src/core/sound/snd_waterfx_worklet.ts",

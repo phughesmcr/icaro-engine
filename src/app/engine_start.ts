@@ -97,7 +97,7 @@ import {
   IN_Shutdown,
   IN_UpdateTouch,
 } from "../platform/browser/in_web.ts";
-import { RTCLobby_ServerShutdown } from "../platform/browser/net_rtclobby.ts";
+import { RTCLobby_ServerShutdown } from "../platform/browser/net/net_rtclobby.ts";
 import {
   Autosave_Consume,
   Autosave_OfferDecision,
@@ -115,7 +115,7 @@ import {
   CDAudio_Shutdown,
   CDAudio_TrackURLs,
   CDAudio_Update,
-} from "../platform/browser/cd_audio.ts";
+} from "../platform/browser/audio/cd_audio.ts";
 import {
   Agent_Attach,
   Agent_Attack,

@@ -21,7 +21,7 @@ const view = await import("../src/core/client/view.ts");
 const client = await import("../src/core/client/client.ts");
 const { r_refdef } = await import("../src/core/draw/render.ts");
 const input = await import("../src/platform/browser/in_web.ts");
-const touch = await import("../src/platform/browser/touch.ts");
+const touch = await import("../src/platform/browser/touch/touch.ts");
 const { PITCH, YAW } = await import("../src/core/common/engine_defs.ts");
 const console_ = await import("../src/core/console/console.ts");
 

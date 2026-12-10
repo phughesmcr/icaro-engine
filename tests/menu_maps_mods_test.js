@@ -17,13 +17,13 @@ const pak = await import("../src/core/pak/pak.ts");
 const host_cmd = await import("../src/core/host/host_cmd.ts");
 const draw = await import("../src/core/draw/gl_draw.ts");
 const menu = await import("../src/games/quake/menu.ts");
-import { menu_state } from "../src/games/shared/menu_state.ts";
-import { M_Maps_SetGame } from "../src/games/shared/menu_maps.ts";
+import { menu_state } from "../src/games/shared/menu/menu_state.ts";
+import { M_Maps_SetGame } from "../src/games/shared/menu/menu_maps.ts";
 import { quakeMapsMenu } from "../src/games/quake/menu_levels.ts";
 import { key_state } from "../src/core/keys/key_state.ts";
 import { com_args_state } from "../src/core/common/com_args_state.ts";
 import { host_timing } from "../src/core/host/host_state.ts";
-import { INPUT_RegisterDriver } from "../src/platform/input_port.ts";
+import { INPUT_RegisterDriver } from "../src/platform/ports/input_port.ts";
 import {
   TC_BindClient,
   TC_RestoreState,

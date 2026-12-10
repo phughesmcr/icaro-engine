@@ -36,15 +36,15 @@ import {
   key_game,
   key_menu,
   key_message,
-} from "../../platform/input_port.ts";
-import { NET_RegisterPort } from "../../platform/net_framing.ts";
+} from "../../platform/ports/input_port.ts";
+import { NET_RegisterPort } from "../../platform/net/net_framing.ts";
 import {
   Storage_GetSetting,
   Storage_HasCustomSettings,
   Storage_SetSetting,
-} from "../../platform/storage_port.ts";
+} from "../../platform/ports/storage_port.ts";
 import { Sys_Error } from "../../platform/sys.ts";
-import { STORAGE_RegisterPort } from "../../platform/userdata_port.ts";
+import { STORAGE_RegisterPort } from "../../platform/ports/userdata_port.ts";
 import {
   Cbuf_AddText,
   Cmd_AddCommand,

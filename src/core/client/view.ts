@@ -58,7 +58,7 @@ import {
 } from "./cl_pred.ts";
 import { PF_NOCLIP } from "../common/protocol_defs.ts";
 import { isXRActive } from "../../platform/vid_state.ts";
-import { INPUT_RegisterPort } from "../../platform/input_port.ts";
+import { INPUT_RegisterPort } from "../../platform/ports/input_port.ts";
 import { cl_frame, v_blend } from "./cl_frame.ts";
 import { cl_state } from "./cl_state.ts";
 

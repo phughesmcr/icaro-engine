@@ -30,8 +30,8 @@ import { UMX_FindMusic } from "./snd_umx.ts";
 import {
   AUDIO_RegisterPort,
   type SoundCallbacks,
-} from "../../platform/audio_port.ts";
-import { INPUT_RegisterPort } from "../../platform/input_port.ts";
+} from "../../platform/ports/audio_port.ts";
+import { INPUT_RegisterPort } from "../../platform/ports/input_port.ts";
 import {
   bgmvolume,
   type channel_t,

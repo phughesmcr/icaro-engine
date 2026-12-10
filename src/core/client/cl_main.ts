@@ -1797,7 +1797,10 @@ import {
   cl_upspeed,
   cl_yawspeed,
 } from "./cl_input.ts";
-import { IN_Move, INPUT_RegisterPort } from "../../platform/input_port.ts";
+import {
+  IN_Move,
+  INPUT_RegisterPort,
+} from "../../platform/ports/input_port.ts";
 import { host_timing } from "../host/host_state.ts";
 import { key_state } from "../keys/key_state.ts";
 

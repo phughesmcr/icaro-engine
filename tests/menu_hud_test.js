@@ -5,7 +5,7 @@ import { assertEqual } from "./support/assert.js";
 const cmd = await import("../src/core/console/cmd.ts");
 const keys = await import("../src/core/keys/keys.ts");
 const { keybindings } = await import("../src/core/keys/key_tables.ts");
-import { menu_state } from "../src/games/shared/menu_state.ts";
+import { menu_state } from "../src/games/shared/menu/menu_state.ts";
 const menu = await import("../src/games/quake/menu.ts");
 const draw = await import("../src/core/draw/gl_draw.ts");
 const screen = await import("../src/core/draw/gl_screen.ts");

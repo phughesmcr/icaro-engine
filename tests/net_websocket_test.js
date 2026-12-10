@@ -1,6 +1,6 @@
 import { assert, assertEqual } from "./support/assert.js";
 import { freeSocketCount } from "./support/net_sockets.js";
-import { key_state } from "../src/core/keys/key_state.ts"; // WebSocket transport tests: the browser driver (src/platform/browser/net_websocket.ts) and
+import { key_state } from "../src/core/keys/key_state.ts"; // WebSocket transport tests: the browser driver (src/platform/browser/net/net_websocket.ts) and
 // the server driver (server/net_websocket_server.ts), connected through
 // in-memory WebSocket pairs (tests/support/fake_websocket.js).
 
@@ -8,7 +8,7 @@ import { key_state } from "../src/core/keys/key_state.ts"; // WebSocket transpor
 await import("../src/render/gl_rsurf.ts");
 
 const server = await import("../server/net_websocket_server.ts");
-const client = await import("../src/platform/browser/net_websocket.ts");
+const client = await import("../src/platform/browser/net/net_websocket.ts");
 const netMain = await import("../src/core/net/net_main.ts");
 const { watchConnectFailure } = await import("./support/net_failure.js");
 const { NET_RegisterBrowserTransports } = await import(

@@ -1,8 +1,11 @@
-// src/platform/products_port.ts: reading product facts before Products_Set
+// src/platform/ports/products_port.ts: reading product facts before Products_Set
 // throws rather than falling back to an empty set.
 
 import { assert, assertThrows } from "./support/assert.js";
-import { Products_Get, Products_Set } from "../src/platform/products_port.ts";
+import {
+  Products_Get,
+  Products_Set,
+} from "../src/platform/ports/products_port.ts";
 import {
   URLCfg_BaseDirs,
   URLCfg_Game,

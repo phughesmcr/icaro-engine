@@ -36,7 +36,10 @@ import {
   lookstrafe,
 } from "./cl_shared.ts";
 import { cl_state } from "./cl_state.ts";
-import { IN_Move, INPUT_RegisterPort } from "../../platform/input_port.ts";
+import {
+  IN_Move,
+  INPUT_RegisterPort,
+} from "../../platform/ports/input_port.ts";
 import { NET_SendUnreliableMessage } from "../net/net_main.ts";
 import {
   CL_GetFrame,

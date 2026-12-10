@@ -4,9 +4,11 @@
 
 import { assertEqual } from "./support/assert.js";
 const cmd = await import("../src/core/console/cmd.ts");
-const { audio_port } = await import("../src/platform/audio_port.ts");
-const cd_audio = await import("../src/platform/browser/cd_audio.ts");
-const bgm_tracker = await import("../src/platform/browser/bgm_tracker.ts");
+const { audio_port } = await import("../src/platform/ports/audio_port.ts");
+const cd_audio = await import("../src/platform/browser/audio/cd_audio.ts");
+const bgm_tracker = await import(
+  "../src/platform/browser/audio/bgm_tracker.ts"
+);
 const snd_dma = await import("../src/core/sound/snd_dma.ts");
 import { sound_state } from "../src/core/sound/sound_state.ts";
 const pak = await import("../src/core/pak/pak.ts");

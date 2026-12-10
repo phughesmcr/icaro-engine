@@ -42,7 +42,7 @@ export const ALARM_INTERVAL_MS = 30 * 1000;
 // and Cloudflare drops a relay soon after its credentials expire
 // (developers.cloudflare.com/realtime/turn/faq/), so a joiner fetches fresh
 // ones (LOBBY_RENEW) and restarts ICE halfway through their life
-// (src/platform/browser/net_webrtc.ts).
+// (src/platform/browser/net/net_webrtc.ts).
 export const TURN_TTL_SECONDS = 60 * 60;
 // A host keeps its credentials for every joiner's connection, so it gets
 // fresh ones (RtcLobby iceRefreshMs) once this fraction of the TTL has

@@ -13,8 +13,8 @@ import {
   Storage_GetSetting,
   Storage_HasSettings,
   Storage_SetSetting,
-} from "../../platform/storage_port.ts";
-import { storage_port } from "../../platform/userdata_port.ts";
+} from "../../platform/ports/storage_port.ts";
+import { storage_port } from "../../platform/ports/userdata_port.ts";
 import { Con_DPrintf, Con_Printf } from "../common/con_print.ts";
 import { com_args_state } from "../common/com_args_state.ts";
 import { client_host_state } from "../host/client_host.ts";

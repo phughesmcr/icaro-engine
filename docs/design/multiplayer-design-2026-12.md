@@ -16,8 +16,8 @@ refute before anything is fixed.
 
 **Wire and transports.** Icaro has no QW netchan and no NetQuake datagram
 retransmit: the transport is reliable or not. Each packet carries a magic byte,
-a sequence and an ack (`src/platform/net_framing.ts`), and
-`NetChannel_Sequencer` (`src/platform/net_channel.ts`) drops stale
+a sequence and an ack (`src/platform/net/net_framing.ts`), and
+`NetChannel_Sequencer` (`src/platform/net/net_channel.ts`) drops stale
 unreliables. A client keeps only the newest of a run of them; a server keeps
 up to 32 (`MAX_UNRELIABLE_RUN_SERVER`). WebTransport uses a QUIC
 stream for reliable messages and datagrams for the rest, client moves included;
@@ -26,7 +26,7 @@ drops; WebRTC has a reliable and an unreliable (`maxRetransmits: 0`) data
 channel, signalled by `net_rtclobby.ts`. `NET_Connect` tries WebTransport, then
 WebSocket (`src/core/net/net_main.ts:443`). The remote client drivers are registered
 by `src/app/net_browser.ts` only, though `tools/room/room_bench.js` already
-drives a room from Deno through `src/platform/browser/net_websocket.ts`.
+drives a room from Deno through `src/platform/browser/net/net_websocket.ts`.
 
 **Protocol.** `PROTOCOL_ICARO` is 1015, revision 5
 (`src/core/common/protocol_defs.ts`): QW-style `svc_playerinfo`,
@@ -60,7 +60,7 @@ doubles. The default sends them all: a `rate` that held a 60 Hz room to about
 frames (none with every tick) for a p95 step of 7.8 to 8.1 units a frame
 against 8.5, and a choked snapshot's sounds and temporary entities are lost to
 its client. A client keeps only the newest of the unreliable messages that
-arrive between its frames (`src/platform/net_channel.ts`), so one drawing
+arrive between its frames (`src/platform/net/net_channel.ts`), so one drawing
 below 60 fps also misses snapshots, and what they alone carried. QuakeC's `frametime` is the tick's (each
 move's while it runs). Moves arrive at the client's frame rate, not the
 tick's, so a tick runs zero, one or two of a 66 fps client's moves; other

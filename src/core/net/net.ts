@@ -27,7 +27,7 @@ import {
   WT_ParseHandshakeReply,
   WT_ParseHello,
   WT_PROTOCOL_VERSION,
-} from "../../platform/net_framing.ts";
+} from "../../platform/net/net_framing.ts";
 
 export {
   NET_MAXMESSAGE,

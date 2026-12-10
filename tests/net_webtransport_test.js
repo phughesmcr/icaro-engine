@@ -5,7 +5,7 @@ import { assert, assertEqual } from "./support/assert.js";
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
 const clientTransport = await import(
-  "../src/platform/browser/net_webtransport.ts"
+  "../src/platform/browser/net/net_webtransport.ts"
 );
 const { qsocket_t, net_message } = await import("../src/core/net/net.ts");
 const {

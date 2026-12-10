@@ -109,7 +109,7 @@ Origin headers. December 2026.
 | `src/core/client/` | cl_*, view, chase, QW pmove and cl_pred. |
 | `src/core/keys/` (`keys.ts`, `key_state.ts`, `key_tables.ts`, `key_bindings.ts`, `key_editor.ts`, `key_system.ts`) | `KeySystem`, `KeyBindings`, `KeyEditor`, Key_Event, bindings, and Key_StringToKeynum. |
 | `src/games/quake/` | Status bar, HUD, menu skins. |
-| `src/games/shared/` | Menus and temp entities (cl_tent.c). |
+| `src/games/shared/` | Menus (`menu/`) and temp entities (cl_tent.c). |
 
 ### Files and status
 
@@ -592,8 +592,8 @@ Origin headers. December 2026.
 | --- | --- |
 | `src/core/sound/snd_dma.ts` | S_Init, S_StartSound, S_StaticSound, and S_Update. Channel paint is the snd_mix replacement. |
 | `src/core/sound/snd_mem.ts` | S_LoadSound and WAV load. |
-| `src/platform/browser/cd_audio.ts` | CDAudio_Play and pause. Music files. There is no CD-ROM. |
-| `src/platform/browser/bgm_tracker.ts` | Tracker music from bgmusic.c. |
+| `src/platform/browser/audio/cd_audio.ts` | CDAudio_Play and pause. Music files. There is no CD-ROM. |
+| `src/platform/browser/audio/bgm_tracker.ts` | Tracker music from bgmusic.c. |
 
 ### Files and status
 
@@ -608,7 +608,7 @@ andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
 | Ported | snd_dma.c | S_Init, S_StartSound, S_StaticSound, and S_Update. Channel paint is the snd_mix replacement. | `src/core/sound/snd_dma.ts` | WinQuake |  |
 | Ported | snd_mem.c | S_LoadSound and WAV load. | `src/core/sound/snd_mem.ts` | WinQuake |  |
 | Replaced | snd_mix.c, snd_win.c | S_PaintChannels and the paintbuffer. | `src/core/sound/snd_dma.ts` | WinQuake | A Web Audio graph replaces the mixer. snd_dma.ts still starts and places sounds. |
-| Replaced | cd_audio.c, bgmusic.c | CDAudio_Play, pause, and tracker music. | `src/platform/browser/cd_audio.ts, bgm_tracker.ts` | WinQuake | Music files and a tracker. There is no CD-ROM. Also: The source map lists CD and tracker music with the platform layer. They are the music half of sound. |
+| Replaced | cd_audio.c, bgmusic.c | CDAudio_Play, pause, and tracker music. | `src/platform/browser/audio/cd_audio.ts, bgm_tracker.ts` | WinQuake | Music files and a tracker. There is no CD-ROM. Also: The source map lists CD and tracker music with the platform layer. They are the music half of sound. |
 
 ### Source-port gaps
 

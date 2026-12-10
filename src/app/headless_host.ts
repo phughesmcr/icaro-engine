@@ -106,7 +106,7 @@ import {
   WS_ServerBase,
   WS_Shutdown,
   WS_ToWebSocketURL,
-} from "../platform/browser/net_websocket.ts";
+} from "../platform/browser/net/net_websocket.ts";
 import {
   d_8to24table,
   vid,

@@ -7,7 +7,7 @@ import { key_state } from "../src/core/keys/key_state.ts"; // The web multiplaye
 const cmd = await import("../src/core/console/cmd.ts");
 const common = await import("../src/core/common/common.ts");
 const keys = await import("../src/core/keys/keys.ts");
-import { menu_state } from "../src/games/shared/menu_state.ts";
+import { menu_state } from "../src/games/shared/menu/menu_state.ts";
 const menu = await import("../src/games/quake/menu.ts");
 import { TC_BindClient } from "./support/client_bind.js";
 const sys = await import("../src/platform/sys.ts");

@@ -33,7 +33,7 @@ import { svc_stufftext } from "../src/games/shared/protocol.ts";
 import { Cvar_FindVar, Cvar_WriteVariables } from "../src/core/console/cvar.ts";
 import { Con_SetAgentHook } from "../src/core/console/console.ts";
 import { Host_WriteConfiguration } from "../src/core/host/host.ts";
-import { K_F11, K_F12 } from "../src/platform/input_port.ts";
+import { K_F11, K_F12 } from "../src/platform/ports/input_port.ts";
 import { keybindings } from "../src/core/keys/key_tables.ts";
 import { in_attack } from "../src/core/client/cl_input.ts";
 import { Fog_GetState } from "../src/core/draw/gl_fog.ts";

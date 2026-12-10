@@ -16,7 +16,9 @@ const { NET_RegisterBrowserTransports } = await import(
   "../src/app/net_browser.ts"
 );
 NET_RegisterBrowserTransports();
-const { WS_Connect } = await import("../src/platform/browser/net_websocket.ts");
+const { WS_Connect } = await import(
+  "../src/platform/browser/net/net_websocket.ts"
+);
 const { svs } = await import("../src/core/server/server.ts");
 const { cls, ca_connected, ca_disconnected } = await import(
   "../src/core/client/client.ts"

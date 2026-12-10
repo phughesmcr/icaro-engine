@@ -16,7 +16,7 @@ import {
 } from "../common/common.ts";
 import { NUM_FOR_EDICT } from "../progs/progs.ts";
 import type { edict_t } from "../progs/progs.ts";
-import type { SizeBufLike } from "../../platform/net_framing.ts";
+import type { SizeBufLike } from "../../platform/net/net_framing.ts";
 import { server_context } from "../host/server_context.ts";
 import { MAX_DATAGRAM, MAX_SOUNDS } from "../common/engine_defs.ts";
 import {

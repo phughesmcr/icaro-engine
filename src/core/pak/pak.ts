@@ -11,7 +11,7 @@
 import {
   AUDIO_RegisterPort,
   type PakFileRead,
-} from "../../platform/audio_port.ts";
+} from "../../platform/ports/audio_port.ts";
 import {
   PAK_BASE_URL,
   PAK_ENGINE_URL,
@@ -23,7 +23,7 @@ import {
   Sys_Error,
   Sys_Printf,
 } from "../../platform/sys.ts";
-import { STORAGE_RegisterPort } from "../../platform/userdata_port.ts";
+import { STORAGE_RegisterPort } from "../../platform/ports/userdata_port.ts";
 import { com_args_state } from "../common/com_args_state.ts";
 import { Con_Printf } from "../common/con_print.ts";
 import type {

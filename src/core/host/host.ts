@@ -4,12 +4,12 @@
 import { URL_SAFE } from "../../platform/trust.ts";
 import { CONTENTS_LAVA, CONTENTS_SLIME } from "../model/bspfile.ts";
 import { Sys_Error, Sys_FloatTime, Sys_Printf } from "../../platform/sys.ts";
-import { INPUT_RegisterPort } from "../../platform/input_port.ts";
+import { INPUT_RegisterPort } from "../../platform/ports/input_port.ts";
 import {
   Storage_GetSetting,
   Storage_SetSetting,
-} from "../../platform/storage_port.ts";
-import { STORAGE_RegisterPort } from "../../platform/userdata_port.ts";
+} from "../../platform/ports/storage_port.ts";
+import { STORAGE_RegisterPort } from "../../platform/ports/userdata_port.ts";
 import {
   COM_CheckParm,
   COM_Init,
