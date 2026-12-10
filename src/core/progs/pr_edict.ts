@@ -729,10 +729,16 @@ export function ED_LoadFromFile(data: string | null): void {
       continue;
     }
 
-    // look for the spawn function
-    const func = ED_FindFunction(classname);
+    // look for the spawn function, a spawnfunc_<classname> one first
+    // (DP_SV_SPAWNFUNC_PREFIX, as Quakespasm-Spiked)
+    let func = ED_FindFunctionIndex("spawnfunc_" + classname);
+    if (func < 0) func = ED_FindFunctionIndex(classname);
 
-    if (func == null) {
+    if (func < 0) {
+      // not the world, which can't become anything else
+      if (ent !== EDICT_NUM(0)) {
+        if (server_context.PF_SpawnFallback(ent, classname)) continue;
+      }
       Con_Printf("No spawn function for:\n");
       ED_Print(ent);
       ED_Free(ent);
@@ -744,7 +750,7 @@ export function ED_LoadFromFile(data: string | null): void {
     server_context.SV_ReserveSignonSpace(512);
 
     PR_GlobalStruct().self = EDICT_TO_PROG(ent);
-    PR_ExecuteProgram(ED_FindFunctionIndex(classname));
+    PR_ExecuteProgram(func);
   }
 
   Con_DPrintf("%i entities inhibited\n", inhibit);

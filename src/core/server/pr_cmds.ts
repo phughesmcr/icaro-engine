@@ -56,6 +56,7 @@ import {
 } from "../progs/pr_comp.ts";
 import {
   EDICT_NUM,
+  type edict_t,
   EDICT_TO_PROG,
   G_EDICT,
   G_EDICTNUM,
@@ -77,6 +78,7 @@ import {
 import { Q_FloatToInt } from "../progs/pr_sprintf.ts";
 import {
   ED_Alloc,
+  ED_FindFieldOffset,
   ED_Free,
   ED_PrintEdicts,
   ED_PrintNum,
@@ -94,6 +96,8 @@ import {
 import type { leaftree_t } from "./world.ts";
 import { SV_AntilagMoveInto, SV_AntilagOrigin } from "./sv_antilag.ts";
 import { mod_brush, type model_t } from "../model/mod_types.ts";
+import { Sys_Random } from "../../platform/sys.ts";
+import { SOLID_BSP } from "../common/engine_defs.ts";
 import {
   SV_CheckBottom,
   SV_movestep,
@@ -102,6 +106,7 @@ import {
 import {
   sv_aim,
   SV_LocalSound,
+  SV_ModelIndex,
   SV_ReserveSignonSpace,
   SV_StartParticle,
   SV_StartSound,
@@ -114,6 +119,7 @@ import {
   FL_FLY,
   FL_ONGROUND,
   FL_SWIM,
+  MOVETYPE_PUSH,
   NUM_PING_TIMES,
   ss_active,
   ss_loading,
@@ -1250,6 +1256,65 @@ function PF_makestatic(): void {
   ED_Free(ent);
 }
 
+/**
+ * What an entity the progs has no spawn function for becomes: misc_model and
+ * func_detail_illusionary a static entity, and the other ericw-tools detail
+ * classes, left in a map compiled without them, a solid brush model. False if
+ * the classname is none of these; otherwise the entity is spawned or freed.
+ * @see Quakespasm-Spiked Quake/pr_cmds.c PR_spawnfunc_misc_model
+ * @see FTEQW engine/server/pr_cmds.c PR_FallbackSpawn_Misc_Model,
+ *   PR_FallbackSpawn_Func_Detail
+ */
+function PF_SpawnFallback(ent: edict_t, classname: string): boolean {
+  const isStatic = classname === "misc_model" ||
+    classname === "func_detail_illusionary";
+  if (
+    !isStatic && classname !== "func_detail" &&
+    classname !== "func_detail_wall" && classname !== "func_detail_fence" &&
+    classname !== "func_group"
+  ) {
+    return false;
+  }
+
+  const mdl = ED_FindFieldOffset("mdl");
+  if (ent.v.model === 0 && mdl >= 0) {
+    ent.v.model = ent._fieldAccessor.getInt32(mdl);
+  }
+
+  // Deviations: QSS and FTE give an entity with no model "*null", and a
+  // missing model costs them a warning. Here such an entity is freed, as is
+  // one naming a format the model loader would stop on (a map's .md3).
+  const name = PR_GetString(ent.v.model);
+  const mod = /^\*|\.(mdl|spr|bsp)$/i.test(name) ?
+    Mod_ForName(name, false) :
+    null;
+  if (mod === null || (!isStatic && mod.type !== mod_brush)) {
+    if (name !== "") Con_Printf("%s: can't use model %s\n", classname, name);
+    ED_Free(ent);
+    return true;
+  }
+
+  if (isStatic && ent.v.angles[1] < 0) {
+    ent.v.angles[1] = Sys_Random() * 360; // as Arcane Dimensions
+  }
+
+  G_INT_SET(OFS_PARM0, ent.v.model);
+  PF_precache_model();
+
+  if (isStatic) {
+    ent.v.modelindex = SV_ModelIndex(name);
+    G_INT_SET(OFS_PARM0, EDICT_TO_PROG(ent));
+    PF_makestatic();
+  } else {
+    ent.v.solid = SOLID_BSP;
+    ent.v.movetype = MOVETYPE_PUSH;
+    G_INT_SET(OFS_PARM0, EDICT_TO_PROG(ent));
+    G_INT_SET(OFS_PARM1, ent.v.model);
+    PF_setmodel();
+  }
+  return true;
+}
+
 function PF_setspawnparms(): void {
   const ent = G_EDICT(OFS_PARM0);
   const i = NUM_FOR_EDICT(ent);
@@ -1836,3 +1901,4 @@ export function PR_InitBuiltins(): void {
 
 // sv_move.ts SV_StepDirection calls the changeyaw builtin, as sv_move.c does
 server_context.PF_changeyaw = PF_changeyaw;
+server_context.PF_SpawnFallback = PF_SpawnFallback;

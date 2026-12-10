@@ -644,7 +644,7 @@ relative to `Quake/` and FTE paths to `engine/`.
 - **Content:** inferred.
 - **Size:** S for the non-fatal path; M for MD16.
 
-#### N7. Spawn functions named `spawnfunc_<classname>` are never found
+#### N7. Spawn functions named `spawnfunc_<classname>` are never found **Fixed (#816)**
 
 - **Area:** QuakeC. **Kind:** extension (QuakeSpasm and Ironwail lack it).
 - **`src/`:** `src/core/progs/pr_edict.ts` `ED_LoadFromFile` looks up the
@@ -850,7 +850,7 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
   to trigger ladders.
 - **Size:** M.
 
-#### N19. `misc_model` (and FTE's `func_detail*`) with no spawn function is dropped
+#### N19. `misc_model` (and FTE's `func_detail*`) with no spawn function is dropped **Fixed (#816)**
 
 - **Area:** QuakeC. **Kind:** extension (QuakeSpasm and Ironwail drop them
   too).
