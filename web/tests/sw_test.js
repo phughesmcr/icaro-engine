@@ -402,7 +402,8 @@ Deno.test("sw: cache-urls caches what the page loaded, skipping foreign URLs and
   const cache = await w.caches.open(w.self.SW_CACHE_NAME);
   if (!cache.entries.has(SCOPE + "src/late.js")) fail("src/late.js not cached");
   for (const key of cache.entries.keys()) {
-    if (key.includes("pak1") || key.includes("example.com")) {
+    const host = URL.canParse(key) ? new URL(key).hostname : "";
+    if (key.includes("pak1") || host === "example.com") {
       fail("cached " + key);
     }
   }
