@@ -464,11 +464,10 @@ function qcExtension(
 /**
  * The extensions checkextension offers: Quakespasm-Spiked's list, less every
  * name Icaro can't keep the whole promise of (FTEQW's QSG_Extensions gives
- * each name's builtins). Not offered: `FRIK_FILE` (no fopen, fgets, fputs or
- * fclose), `DP_QC_TOKENIZE_CONSOLE` (no argv_start_index or argv_end_index),
- * `EXT_CSQC` (no server side), `DP_SV_ROTATINGBMODEL` (see
- * PF_checkextension), and the names whose builtins, fields or engine features
- * aren't ported.
+ * each name's builtins). Not offered: `DP_QC_TOKENIZE_CONSOLE` (no
+ * argv_start_index or argv_end_index), `EXT_CSQC` (no server side),
+ * `DP_SV_ROTATINGBMODEL` (see PF_checkextension), and the names whose
+ * builtins, fields or engine features aren't ported.
  * @see Quakespasm-Spiked Quake/pr_ext.c qcextensions
  * @see FTEQW engine/common/pr_bgcmd.c QSG_Extensions
  */
@@ -503,6 +502,11 @@ export const pr_qcextensions: readonly QcExtension[] = [
   // drawn by the scripted particles, once r_particledesc names a config
   qcExtension("DP_TE_PARTICLERAIN", [409]),
   qcExtension("DP_TE_PARTICLESNOW", [410]),
+  qcExtension(
+    "FRIK_FILE",
+    [81, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119],
+    1,
+  ),
   qcExtension("FTE_QC_CHECKCOMMAND", [294]),
   qcExtension("FTE_QC_CROSSPRODUCT", []),
   qcExtension("FTE_QC_INFOKEY", [80, 81], 1),

@@ -979,7 +979,7 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 - **Content:** none on disk declares it; inferred.
 - **Size:** S.
 
-#### N27. String and cvar builtins past Ironwail's set
+#### N27. String and cvar builtins past Ironwail's set **Fixed (#857, #861)**
 
 - **Area:** QuakeC. **Kind:** extension.
 - **`src/`:** absent from `pr_extbuiltins`: `strstrofs` #221, `strcasecmp`
