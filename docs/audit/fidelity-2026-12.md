@@ -758,7 +758,8 @@ relative to `Quake/` and FTE paths to `engine/`.
 Not ranked by its reader: `MAX_SCOREBOARD` is 16 in `src/`
 (`engine_defs.ts`), as in Ironwail, and 255 in QSS (`Quake/quakedef.h`), so
 `CL_ParseServerInfo`'s "Bad maxclients" stops a QSS demo recorded with more
-than 16 slots. Inferred rare; FTE not checked.
+than 16 slots. Inferred rare; FTE not checked. **Fixed (#913)**: the client reads 255 slots; the
+server still hosts 16.
 
 ### Visible
 
