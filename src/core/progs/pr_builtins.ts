@@ -420,6 +420,7 @@ export const pr_qcextensions: readonly QcExtension[] = [
   qcExtension("DP_CON_SET", []),
   qcExtension("DP_CON_SETA", []),
   qcExtension("DP_EF_NOSHADOW", []),
+  qcExtension("DP_INPUTBUTTONS", []),
   qcExtension("DP_ENT_ALPHA", [], 2),
   qcExtension("DP_ENT_SCALE", [], 3),
   qcExtension("DP_QC_AUTOCVARS", []),
