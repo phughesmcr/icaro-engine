@@ -25,9 +25,11 @@ export const RAMP_STRIDE = 5;
 export class ParticleType {
   /** "texturedspark" draws a streak along the velocity; else a billboard */
   spark = false;
+  /** a strip from each particle to the next of its spawn or trail */
+  beam = false;
   /** lies flat in the world (FTE's "udecal"), else faces the view */
   flat = false;
-  /** takes part in its effect's chain, but nothing draws it (decals, beams) */
+  /** takes part in its effect's chain, but nothing draws it (decals) */
   invisible = false;
   /** how it is blended; a "ball" type is always "alpha" */
   blend: ParticleBlend = "alpha";

@@ -1224,6 +1224,28 @@ export function GL_CreateScriptParticleMaterial(): MeshBasicNodeMaterial {
 }
 
 /**
+ * Untextured beams: solid along their length, fading to their edges
+ * @see Quakespasm-Spiked Quake/r_part_fte.c P_LoadTexture
+ */
+export function GL_CreateBeamParticleMaterial(): MeshBasicNodeMaterial {
+  const material = new MeshBasicNodeMaterial({
+    depthWrite: false,
+    transparent: true,
+    side: THREE.DoubleSide,
+    fog: true,
+  });
+  const tint = attribute("tint", "vec4");
+  const across = uv().y.mul(2.0).sub(1.0);
+  material.colorNode = tint.rgb;
+  material.opacityNode = clamp(
+    float(1.0).sub(across.mul(across)),
+    0.0,
+    1.0,
+  ).mul(tint.a);
+  return material;
+}
+
+/**
  * The scripted particles textured from DarkPlaces's atlas, with the colour
  * already multiplied by the particle's alpha. Alpha and additive types share
  * ONE, ONE_MINUS_SRC_ALPHA (an alpha of 0 adds); "invmod" ones darken by the
