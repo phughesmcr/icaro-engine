@@ -450,6 +450,12 @@ string  sounds[]...   then a 0 byte
   to 44), always with `B_LARGEMODEL`, `B_LARGEFRAME` and `B_ALPHA`, as
   QuakeSpasm's new numbers do. Revisions 1 to 6 keep their own table, for
   demos.
+- **Revision 8 adds particle effects.** `svcdp_precache` (54) numbers an effect
+  name, `svcdp_pointparticles` (60) and `svcdp_pointparticles1` (61) draw one at
+  a point, and `svcdp_trailparticles` (62) is read and not yet drawn, all in
+  QuakeSpasm-Spiked's layouts. The server sends them for QuakeC's
+  `particleeffectnum` and `pointparticles`. The client keeps revision 7's table
+  for demos.
 - **Revision 1 has today's features**, on the new numbers. It includes 32-bit
   coordinates, short model and sound indexes, packet entities, `svc_playerinfo`,
   the SU and SND extension bits, and entity alpha. These are not capabilities.

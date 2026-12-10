@@ -1,6 +1,10 @@
 /// <reference lib="dom" />
 // Origin: WinQuake/host_cmd.c; QW/server/sv_ccmds.c; QW/server/sv_main.c; QW/server/sv_user.c; QuakeSpasm Quake/host_cmd.c; Ironwail Quake/host_cmd.c
 
+import {
+  SV_LoadParticlePrecaches,
+  SV_SaveParticlePrecaches,
+} from "../server/pr_particles.ts";
 import { CLIENT_OK, SERVER_OK } from "../../platform/trust.ts";
 import {
   COM_GameDirIsValid,
@@ -1986,6 +1990,8 @@ function Host_WriteSave(name: string): boolean {
     ED_Write(lines, EDICT_NUM(i));
   }
 
+  SV_SaveParticlePrecaches(lines);
+
   // Store in persistent settings
   const saveData = lines.join("\n") + "\n";
 
@@ -2287,6 +2293,8 @@ function Host_Loadgame_f() {
     entnum++;
   }
 
+  SV_LoadParticlePrecaches(allLines);
+
   sv.num_edicts = entnum;
   sv.time = time;
   sv.autosave.time = time;
@@ -2500,6 +2508,7 @@ function Host_PreSpawn_f() {
   // one per message, then svc_signonnum 2
   host_client.sendsignon = PRESPAWN_SIGNONBUFS;
   host_client.signonidx = 0;
+  host_client.particleidx = 1;
 }
 
 function Host_Spawn_f() {

@@ -70,6 +70,8 @@ export const MIN_EDICTS = 256; // johnfitz -- lowest allowed value for max_edict
 export const MAX_EDICTS = 32000; // johnfitz -- highest allowed value for max_edicts cvar
 export const MAX_LIGHTSTYLES = 64;
 export const MAX_MODELS = 4096; // johnfitz -- was 256
+/** @see Quakespasm-Spiked Quake/quakedef.h MAX_PARTICLETYPES */
+export const MAX_PARTICLETYPES = 2048;
 export const MAX_SOUNDS = 2048; // johnfitz -- was 256
 
 export const MAX_SCOREBOARD = 16;

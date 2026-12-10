@@ -1,6 +1,7 @@
 // Origin: WinQuake/sv_main.c; QW/server/sv_ents.c; QW/server/sv_send.c; QW/client/net_chan.c; QuakeSpasm Quake/sv_main.c; Ironwail Quake/sv_main.c; Quakespasm-Spiked Quake/pr_cmds.c; Quakespasm-Spiked Quake/sv_main.c
 // server main program
 
+import { SV_SendParticlePrecaches } from "./pr_particles.ts";
 import { Sys_Error, Sys_Printf } from "../../platform/sys.ts";
 import type { SizeBufLike } from "../../platform/net/net_framing.ts";
 import { EF_BLUE, EF_MUZZLEFLASH, EF_RED } from "../model/mod_types.ts";
@@ -43,6 +44,7 @@ import {
   MAX_EDICTS,
   MAX_MODELS,
   MAX_MSGLEN,
+  MAX_PARTICLETYPES,
   MAX_SOUNDS,
   MIN_EDICTS,
   SOLID_BBOX,
@@ -623,6 +625,10 @@ export function SV_SendClientMessages() {
     }
 
     if (client.spawned) {
+      // effect names numbered since this client signed on
+      if (client.particleidx < MAX_PARTICLETYPES) {
+        SV_SendParticlePrecaches(client);
+      }
       if (!SV_SendClientDatagram(client)) {
         continue;
       }
@@ -658,7 +664,11 @@ export function SV_SendClientMessages() {
         }
       }
 
-      if (client.sendsignon === PRESPAWN_SIGNONMSG) {
+      // QSS's particle precaches, over as many messages as they take
+      if (
+        client.sendsignon === PRESPAWN_SIGNONMSG &&
+        SV_SendParticlePrecaches(client)
+      ) {
         if (client.message.cursize + 2 < client.message.maxsize) {
           MSG_WriteByte(client.message, svc_signonnum);
           MSG_WriteByte(client.message, 2);

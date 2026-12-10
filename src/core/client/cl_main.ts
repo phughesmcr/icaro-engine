@@ -256,6 +256,7 @@ export function CL_ClearState(): void {
   cl.last_received_message = 0;
   cl.model_precache.fill(null);
   cl.sound_precache.fill(null);
+  cl.particle_precache.length = 0;
   cl.levelname = "";
   cl.viewentity = 0;
   cl.maxclients = 0;
