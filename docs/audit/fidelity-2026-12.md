@@ -1039,7 +1039,7 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 - **Content:** AD declares them and reads none (read); others inferred.
 - **Size:** M.
 
-#### N31. SSQC entry points QSS and FTE call
+#### N31. SSQC entry points QSS and FTE call **Decided: as QuakeSpasm (#882)**
 
 - **Area:** QuakeC and Server. **Kind:** extension.
 - **`src/`:** `src/core/progs/pr_edict.ts` looks up only
@@ -1126,7 +1126,7 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 | N40 | Server | Extension | absent | `sv_phys.c`: `sv_gameplayfix_spawnbeforethinks`, `sv_gameplayfix_bouncedownslopes`, `sv_sound_watersplash`, `sv_sound_land` | `server/sv_phys.c`: similar | Configs print "Unknown command"; a mod's `cvar_set` does nothing. QSS's defaults are vanilla. | Inferred | S |
 | N41 | Client | Regression against QuakeSpasm and Ironwail | `src/core/client/cl_parse.ts` `CL_ParseServerMessage` clears `cl.onground` | `cl_parse.c`: commented out, as in QuakeSpasm and Ironwail | Not found | A message with no clientdata reads as "in the air" for `view.ts` and `cl_simonground`. | None specific | S |
 | N42 | Client | Regression against QSS and Ironwail demos | `src/core/client/cl_parse.ts` `CL_Parse_svc_updatestat`: stat 15 is ping on every protocol | `cl_demo.c` mid-map record writes stat 15 as `STAT_ITEMS` (Ironwail the same) | Not checked | A mid-map deathmatch demo shows the items bitmask as ping. | Inferred | S |
-| N43 | QuakeC | FTE only | `src/core/progs/progs.ts` `PR_SetTempString`: 256-slot ring, as QSS and Ironwail | `pr_cmds.c` `PR_GetTempString` (=src) | qclib tempstrings kept until unreferenced | A tempstring kept in a field without `strzone` survives in FTE and is overwritten after 256 more here. | FTE-only mods; inferred | L |
+| N43 **Decided: as QuakeSpasm (#882)** | QuakeC | FTE only | `src/core/progs/progs.ts` `PR_SetTempString`: 256-slot ring, as QSS and Ironwail | `pr_cmds.c` `PR_GetTempString` (=src) | qclib tempstrings kept until unreferenced | A tempstring kept in a field without `strzone` survives in FTE and is overwritten after 256 more here. | FTE-only mods; inferred | L |
 
 ## Decisions
 
@@ -1149,6 +1149,14 @@ The code changes go in their own PRs.
 | D8 | `ftos` and `vtos` format | As FTEQW: `Q_ftoa`; `pr_brokenfloatconvert` (default 0) restores `%5.1f` |
 | D9 | Rotating pushers | As QSS: only with `DP_SV_ROTATINGBMODEL`, never for the rerelease's progs |
 | D10 | `checkextension` answers | As QSS, for the names whose builtins `src/` has; no Arcane Dimensions 1.42 workaround (only the latest AD is supported) |
+
+Also decided (2026-12-10), as QuakeSpasm, from the second pass's gaps:
+
+- N31:
+  `SV_RunClientCommand` and `SV_PlayerPhysics` stay unsupported; QuakeSpasm
+  calls neither. This does not cover `EndFrame`, which is a separate fix.
+- N43: the temp-string ring stays, with no FTEQW lifetime change (QuakeSpasm
+  rings too, `Quake/pr_cmds.c` `PR_GetTempString`).
 
 ### D1. Loose files and paks
 
@@ -1378,7 +1386,7 @@ is the same question.
 
 **Decided (2026-12-10): as QSS, for the names `src/` can keep.** Icaro
 supports only the latest Arcane Dimensions, so Ironwail's 1.42 workaround
-goes. `pr_qcextensions` (`pr_builtins.ts`) offers 22 names, each only when
+goes. `pr_qcextensions` (`pr_builtins.ts`) offers those names, each only when
 every builtin it promises is bound in the asking VM, behind QSS's
 `PR_NotQEX` and protocol gates and its `pr_ext_<name>` cvars.
 `DP_SV_ROTATINGBMODEL` still says no (D9). Moved here from the second
