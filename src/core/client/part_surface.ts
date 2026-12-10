@@ -23,7 +23,6 @@ import {
 import { cl, cl_entities } from "./client.ts";
 import type { ParticleType } from "./part_type.ts";
 import {
-  MAX_SCRIPT_PARTICLES,
   particles,
   PScript_FindParticleType,
   PScript_PrecacheEffect,
@@ -150,7 +149,7 @@ function rebuild(world: model_t): void {
   builtWorld = world;
   builtVersion = PScript_TypesVersion();
   emitters.clear();
-  for (const model of [world, ...cl.model_precache]) {
+  for (const model of [world, ...cl.modelPrecache]) {
     if (model === null || model === undefined || emitters.has(model)) continue;
     if (model.type !== mod_brush) continue;
     const found = modelEmitters(model);
@@ -241,7 +240,9 @@ export function runSurfaceEmitters(
       const rate = from.area[k] * quantity * from.types[k].rainFrequency;
       if (!(rate > 0)) continue;
       while (from.next[k] < from.time) {
-        if (particles.count >= MAX_SCRIPT_PARTICLES) return;
+        const { count, capacity } = particles;
+        // no pool yet: the first drop makes it
+        if (capacity !== 0 && count >= capacity) return;
         from.next[k] += 10000 / rate;
         drop(world, from, k, ent, time, vieworg);
       }

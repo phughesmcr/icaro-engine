@@ -158,7 +158,7 @@ function setup({ maxclients = 2, turnstile = null, iceServers = null } = {}) {
   return { lobbyServer, teardown };
 }
 
-// SV_SpawnServer, as far as RTCLobby_HostRoom looks
+// svSpawnServer, as far as RTCLobby_HostRoom looks
 function spawn(map = "e1m2") {
   sv.name = map;
   sv.active = true;
@@ -237,7 +237,7 @@ async function joinerLosesConnection(sock) {
   assertEqual(clr.CLR_ConnectionLost(), true, "a reconnect starts");
 }
 
-// What SV_DropClient does for the host's side of a dead joiner
+// What svDropClient does for the host's side of a dead joiner
 function hostDropsClient(serverSock) {
   rtc.RTC_Close(serverSock);
   netMain.NET_FreeQSocket(serverSock);

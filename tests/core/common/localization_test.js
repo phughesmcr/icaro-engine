@@ -1,5 +1,5 @@
 // 2021 rerelease localisation, ported from Ironwail: LOC_LoadFile parses
-// localization/loc_<language>.txt, and pfVarString and PF_WriteString
+// localization/loc_<language>.txt, and pfVarString and pfWriteString
 // resolve "$key" strings (with "{}"/"{N}" placeholders) on the server. The
 // fixture is hand-written, not the commercial file.
 
@@ -12,7 +12,7 @@ import {
 } from "../../../src/core/common/loc_store.ts";
 import { cvarSet, cvarVariableString } from "../../../src/core/console/cvar.ts";
 import { COM_AddPack } from "../../../src/core/pak/pak.ts";
-import { PR_InitBuiltins } from "../../../src/core/server/pr_cmds.ts";
+import { prInitBuiltins } from "../../../src/core/server/pr_cmds.ts";
 import { OFS_PARM0 } from "../../../src/core/progs/pr_comp.ts";
 import {
   prAppendString,
@@ -150,7 +150,7 @@ function setupProgs() {
   prSetStringsData(new Uint8Array(1 + STRINGTEMP_BUFFERS * STRINGTEMP_LENGTH));
   qcvm.prStringTempOfs = 1;
   prClearZoneStrings();
-  PR_InitBuiltins();
+  prInitBuiltins();
 
   return () => {
     qcvm.prBuiltins = saved.prBuiltins;
@@ -374,7 +374,7 @@ Deno.test("sprint, centerprint and WriteString send the resolved text", () => {
     svs.clients = [{ message }];
     server_context.sv = {
       edicts: [0, 1].map((index) => ({ index })),
-      num_edicts: 2,
+      numEdicts: 2,
       datagram,
     };
 

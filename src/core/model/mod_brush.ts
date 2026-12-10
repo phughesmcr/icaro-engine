@@ -416,7 +416,7 @@ export function Mod_LoadBrushModel(mod: model_t, buffer: ArrayBuffer): void {
 
         // Ironwail: "johnfitz -- correct physics cullboxes so that outlying
         // clip brushes on doors and stuff are handled right": the clip box
-        // PF_setmodel gives a brush model starts as its hull 0 bounds (its
+        // pfSetmodel gives a brush model starts as its hull 0 bounds (its
         // hull 1 pass, Mod_BoundsFromClipNode, is disabled there). Deviation:
         // Ironwail skips submodel 0 of the server's world, leaving it zero;
         // here every submodel gets one, as model loading doesn't know which
@@ -475,12 +475,12 @@ export function Mod_LoadBrushModel(mod: model_t, buffer: ArrayBuffer): void {
             nextmodel.hulls[h].firstclipnode = current.hulls[h].firstclipnode;
             nextmodel.hulls[h].lastclipnode = current.hulls[h].lastclipnode;
             vectorCopy(
-              current.hulls[h].clip_mins,
-              nextmodel.hulls[h].clip_mins,
+              current.hulls[h].clipMins,
+              nextmodel.hulls[h].clipMins,
             );
             vectorCopy(
-              current.hulls[h].clip_maxs,
-              nextmodel.hulls[h].clip_maxs,
+              current.hulls[h].clipMaxs,
+              nextmodel.hulls[h].clipMaxs,
             );
           }
 

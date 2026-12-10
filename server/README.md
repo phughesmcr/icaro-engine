@@ -11,7 +11,7 @@ The live server uses a two-tier multi-process architecture:
   `4433`, spawning isolated room processes via `room_process_manager.ts`.
 - **`game_server.ts`** runs a full Quake dedicated server per room (or
   standalone) by importing the engine modules directly from `../src/` —
-  including the QuakeC VM (`progs.dat`), BSP collision, physics (`SV_Physics`),
+  including the QuakeC VM (`progs.dat`), BSP collision, physics (`svPhysics`),
   entity synchronization, and full Quake network protocol.
 
 ## Requirements
@@ -544,9 +544,9 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
 - Runs headless as a dedicated server (no `ClientHost`, so no client module
   loads; `src/core/host/client_host.ts`) using the shared engine code in `src/`:
   - Full QuakeC VM (`prInit`, `progs.dat`)
-  - Full server physics and collision (`SV_Physics`, `Mod_Init`, BSP hulls)
-  - Full Quake client/server protocol (`SV_SpawnServer`, `SV_RunClients`,
-    `SV_SendClientMessages`)
+  - Full server physics and collision (`svPhysics`, `Mod_Init`, BSP hulls)
+  - Full Quake client/server protocol (`svSpawnServer`, `svRunClients`,
+    `svSendClientMessages`)
 - Runs a fixed tick of `sys_ticrate` (default 1/60 s, 60 Hz; WinQuake's is
   0.05 s) with `deathmatch 1` (`0` when
   the room is created with `coop` 1), `samelevel 2` and `noexit 1` (both `0` in

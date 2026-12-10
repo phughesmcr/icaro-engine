@@ -16,10 +16,10 @@ import {
   EDICT_TO_PROG,
   PROG_TO_EDICT,
   sv,
-  SV_LinkEdict,
-  SV_PointContents,
+  svLinkEdict,
+  svPointContents,
 } from "./sv_phys.ts";
-import { MOVE_NOMONSTERS, MOVE_NORMAL, SV_MoveInto, trace_t } from "./world.ts";
+import { MOVE_NOMONSTERS, MOVE_NORMAL, svMoveInto, Trace } from "./world.ts";
 import { G_FLOAT, G_FLOAT_SET, prBuiltinEdict } from "../progs/progs.ts";
 import { server_context } from "../host/server_context.ts";
 import type { Edict } from "../progs/progs.ts";
@@ -29,48 +29,51 @@ const STEPSIZE = 18;
 
 const DI_NODIR = -1;
 
-// Cached buffers for SV_CheckBottom (Golden Rule #4)
-const _checkbottom_mins = new Float32Array(3);
-const _checkbottom_maxs = new Float32Array(3);
-const _checkbottom_start = new Float32Array(3);
-const _checkbottom_stop = new Float32Array(3);
+// Cached buffers for svCheckBottom (Golden Rule #4)
+const _checkbottomMins = new Float32Array(3);
+const _checkbottomMaxs = new Float32Array(3);
+const _checkbottomStart = new Float32Array(3);
+const _checkbottomStop = new Float32Array(3);
 
-// Scratch traces for SV_CheckBottom and SV_movestep (Golden Rule #4), made on
+// Scratch traces for svCheckBottom and svMovestep (Golden Rule #4), made on
 // first use (from when this module could load before world.ts). Each use
-// finishes with its trace before its next SV_Move and before anything that
+// finishes with its trace before its next svMove and before anything that
 // can run QuakeC ( SV_LinkEdict, a touch function ), so one trace_t each is
-// enough. SV_movestep reads its trace after calling SV_CheckBottom, hence two.
-let _checkbottom_trace: trace_t | null = null;
-let _movestep_trace: trace_t | null = null;
+// enough. svMovestep reads its trace after calling svCheckBottom, hence two.
+let _checkbottomTrace: Trace | null = null;
+let _movestepTrace: Trace | null = null;
 
-// Cached buffers for SV_movestep (Golden Rule #4)
-const _movestep_oldorg = new Float32Array(3);
-const _movestep_neworg = new Float32Array(3);
-const _movestep_end = new Float32Array(3);
+// Cached buffers for svMovestep (Golden Rule #4)
+const _movestepOldorg = new Float32Array(3);
+const _movestepNeworg = new Float32Array(3);
+const _movestepEnd = new Float32Array(3);
 
-// Cached buffers for SV_StepDirection (Golden Rule #4)
-const _stepdir_move = new Float32Array(3);
-const _stepdir_oldorigin = new Float32Array(3);
+// Cached buffers for svStepDirection (Golden Rule #4)
+const _stepdirMove = new Float32Array(3);
+const _stepdirOldorigin = new Float32Array(3);
 
-// Cached buffer for SV_NewChaseDir (Golden Rule #4)
-const _chasedir_d = new Float32Array(3);
+// Cached buffer for svNewChaseDir (Golden Rule #4)
+const _chasedirD = new Float32Array(3);
 
 // Debug counters
-let c_yes = 0;
-let c_no = 0;
+/** @see WinQuake/sv_move.c c_yes */
+let cYes = 0;
+/** @see WinQuake/sv_move.c c_no */
+let cNo = 0;
 
 /**
  * Returns false if any part of the bottom of the entity is off an edge that
  * is not a staircase.
+ * @see WinQuake/sv_move.c SV_CheckBottom
  */
-export function SV_CheckBottom(ent: Edict) {
-  const mins = _checkbottom_mins;
-  const maxs = _checkbottom_maxs;
-  const start = _checkbottom_start;
-  const stop = _checkbottom_stop;
-  const scratch = _checkbottom_trace !== null ?
-    _checkbottom_trace :
-    (_checkbottom_trace = new trace_t());
+export function svCheckBottom(ent: Edict) {
+  const mins = _checkbottomMins;
+  const maxs = _checkbottomMaxs;
+  const start = _checkbottomStart;
+  const stop = _checkbottomStop;
+  const scratch = _checkbottomTrace !== null ?
+    _checkbottomTrace :
+    (_checkbottomTrace = new Trace());
 
   vectorAdd(ent.v.origin, ent.v.mins, mins);
   vectorAdd(ent.v.origin, ent.v.maxs, maxs);
@@ -84,7 +87,7 @@ export function SV_CheckBottom(ent: Edict) {
     for (let y = 0; y <= 1; y++) {
       start[0] = x ? maxs[0] : mins[0];
       start[1] = y ? maxs[1] : mins[1];
-      if (SV_PointContents(start) !== CONTENTS_SOLID) {
+      if (svPointContents(start) !== CONTENTS_SOLID) {
         doRealCheck = true;
         break;
       }
@@ -94,11 +97,11 @@ export function SV_CheckBottom(ent: Edict) {
   }
 
   if (!doRealCheck) {
-    c_yes++;
+    cYes++;
     return true; // we got out easy
   }
 
-  c_no++;
+  cNo++;
   // check it for real...
   start[2] = mins[2];
 
@@ -106,7 +109,7 @@ export function SV_CheckBottom(ent: Edict) {
   start[0] = stop[0] = (mins[0] + maxs[0]) * 0.5;
   start[1] = stop[1] = (mins[1] + maxs[1]) * 0.5;
   stop[2] = start[2] - 2 * STEPSIZE;
-  let trace = SV_MoveInto(
+  let trace = svMoveInto(
     start,
     vec3Origin,
     vec3Origin,
@@ -128,7 +131,7 @@ export function SV_CheckBottom(ent: Edict) {
       start[0] = stop[0] = x ? maxs[0] : mins[0];
       start[1] = stop[1] = y ? maxs[1] : mins[1];
 
-      trace = SV_MoveInto(
+      trace = svMoveInto(
         start,
         vec3Origin,
         vec3Origin,
@@ -147,7 +150,7 @@ export function SV_CheckBottom(ent: Edict) {
     }
   }
 
-  c_yes++;
+  cYes++;
   return true;
 }
 
@@ -156,18 +159,19 @@ export function SV_CheckBottom(ent: Edict) {
  * The move will be adjusted for slopes and stairs, but if the move isn't
  * possible, no move is done, false is returned, and
  * prGlobalStruct.trace_normal is set to the normal of the blocking wall
+ * @see WinQuake/sv_move.c SV_movestep
  */
-export function SV_movestep(
+export function svMovestep(
   ent: Edict,
   move: Float32Array,
   relink: boolean,
 ) {
-  const oldorg = _movestep_oldorg;
-  const neworg = _movestep_neworg;
-  const end = _movestep_end;
-  const scratch = _movestep_trace !== null ?
-    _movestep_trace :
-    (_movestep_trace = new trace_t());
+  const oldorg = _movestepOldorg;
+  const neworg = _movestepNeworg;
+  const end = _movestepEnd;
+  const scratch = _movestepTrace !== null ?
+    _movestepTrace :
+    (_movestepTrace = new Trace());
 
   // try the move
   vectorCopy(ent.v.origin, oldorg);
@@ -191,7 +195,7 @@ export function SV_movestep(
         }
       }
 
-      const trace = SV_MoveInto(
+      const trace = svMoveInto(
         ent.v.origin,
         ent.v.mins,
         ent.v.maxs,
@@ -204,14 +208,14 @@ export function SV_movestep(
       if (trace.fraction === 1) {
         if (
           ((ent.v.flags | 0) & FL_SWIM) &&
-          SV_PointContents(trace.endpos) === CONTENTS_EMPTY
+          svPointContents(trace.endpos) === CONTENTS_EMPTY
         ) {
           return false; // swim monster left water
         }
 
         vectorCopy(trace.endpos, ent.v.origin);
         if (relink) {
-          SV_LinkEdict(ent, true);
+          svLinkEdict(ent, true);
         }
         return true;
       }
@@ -229,7 +233,7 @@ export function SV_movestep(
   vectorCopy(neworg, end);
   end[2] -= STEPSIZE * 2;
 
-  let trace = SV_MoveInto(
+  let trace = svMoveInto(
     neworg,
     ent.v.mins,
     ent.v.maxs,
@@ -245,7 +249,7 @@ export function SV_movestep(
 
   if (trace.startsolid) {
     neworg[2] -= STEPSIZE;
-    trace = SV_MoveInto(
+    trace = svMoveInto(
       neworg,
       ent.v.mins,
       ent.v.maxs,
@@ -264,7 +268,7 @@ export function SV_movestep(
     if ((ent.v.flags | 0) & FL_PARTIALGROUND) {
       vectorAdd(ent.v.origin, move, ent.v.origin);
       if (relink) {
-        SV_LinkEdict(ent, true);
+        svLinkEdict(ent, true);
       }
       ent.v.flags = (ent.v.flags | 0) & ~FL_ONGROUND;
       return true;
@@ -276,12 +280,12 @@ export function SV_movestep(
   // check point traces down for dangling corners
   vectorCopy(trace.endpos, ent.v.origin);
 
-  if (!SV_CheckBottom(ent)) {
+  if (!svCheckBottom(ent)) {
     if ((ent.v.flags | 0) & FL_PARTIALGROUND) {
       // entity had floor mostly pulled out from underneath it
       // and is trying to correct
       if (relink) {
-        SV_LinkEdict(ent, true);
+        svLinkEdict(ent, true);
       }
       return true;
     }
@@ -298,7 +302,7 @@ export function SV_movestep(
 
   // the move is ok
   if (relink) {
-    SV_LinkEdict(ent, true);
+    svLinkEdict(ent, true);
   }
   return true;
 }
@@ -306,13 +310,14 @@ export function SV_movestep(
 /**
  * Turns to the movement direction, and walks the current distance if
  * facing it.
+ * @see WinQuake/sv_move.c SV_StepDirection
  */
-export function SV_StepDirection(ent: Edict, yaw: number, dist: number) {
-  const move = _stepdir_move;
-  const oldorigin = _stepdir_oldorigin;
+export function svStepDirection(ent: Edict, yaw: number, dist: number) {
+  const move = _stepdirMove;
+  const oldorigin = _stepdirOldorigin;
 
   ent.v.ideal_yaw = yaw;
-  server_context.PF_changeyaw(); // pr_cmds.ts
+  server_context.pfChangeyaw(); // pr_cmds.ts
 
   const yawRad = yaw * M_PI * 2 / 360;
   move[0] = Math.cos(yawRad) * dist;
@@ -320,28 +325,30 @@ export function SV_StepDirection(ent: Edict, yaw: number, dist: number) {
   move[2] = 0;
 
   vectorCopy(ent.v.origin, oldorigin);
-  if (SV_movestep(ent, move, false)) {
+  if (svMovestep(ent, move, false)) {
     const delta = ent.v.angles[YAW] - ent.v.ideal_yaw;
     if (delta > 45 && delta < 315) {
       // not turned far enough, so don't take the step
       vectorCopy(oldorigin, ent.v.origin);
     }
 
-    SV_LinkEdict(ent, true);
+    svLinkEdict(ent, true);
     return true;
   }
 
-  SV_LinkEdict(ent, true);
+  svLinkEdict(ent, true);
 
   return false;
 }
 
-export function SV_FixCheckBottom(ent: Edict) {
+/** @see WinQuake/sv_move.c SV_FixCheckBottom */
+export function svFixCheckBottom(ent: Edict) {
   ent.v.flags = (ent.v.flags | 0) | FL_PARTIALGROUND;
 }
 
-export function SV_NewChaseDir(actor: Edict, enemy: Edict, dist: number) {
-  const d = _chasedir_d;
+/** @see WinQuake/sv_move.c SV_NewChaseDir */
+export function svNewChaseDir(actor: Edict, enemy: Edict, dist: number) {
+  const d = _chasedirD;
 
   const olddir = anglemod(((actor.v.ideal_yaw / 45) | 0) * 45);
   const turnaround = anglemod(olddir - 180);
@@ -372,7 +379,7 @@ export function SV_NewChaseDir(actor: Edict, enemy: Edict, dist: number) {
       tdir = d[2] === 90 ? 135 : 215;
     }
 
-    if (tdir !== turnaround && SV_StepDirection(actor, tdir, dist)) {
+    if (tdir !== turnaround && svStepDirection(actor, tdir, dist)) {
       return;
     }
   }
@@ -391,40 +398,40 @@ export function SV_NewChaseDir(actor: Edict, enemy: Edict, dist: number) {
 
   if (
     d[1] !== DI_NODIR && d[1] !== turnaround &&
-    SV_StepDirection(actor, d[1], dist)
+    svStepDirection(actor, d[1], dist)
   ) {
     return;
   }
 
   if (
     d[2] !== DI_NODIR && d[2] !== turnaround &&
-    SV_StepDirection(actor, d[2], dist)
+    svStepDirection(actor, d[2], dist)
   ) {
     return;
   }
 
   // there is no direct path to the player, so pick another direction
 
-  if (olddir !== DI_NODIR && SV_StepDirection(actor, olddir, dist)) {
+  if (olddir !== DI_NODIR && svStepDirection(actor, olddir, dist)) {
     return;
   }
 
   if (Sys_Random() > 0.5) {
     // randomly determine direction of search
     for (tdir = 0; tdir <= 315; tdir += 45) {
-      if (tdir !== turnaround && SV_StepDirection(actor, tdir, dist)) {
+      if (tdir !== turnaround && svStepDirection(actor, tdir, dist)) {
         return;
       }
     }
   } else {
     for (tdir = 315; tdir >= 0; tdir -= 45) {
-      if (tdir !== turnaround && SV_StepDirection(actor, tdir, dist)) {
+      if (tdir !== turnaround && svStepDirection(actor, tdir, dist)) {
         return;
       }
     }
   }
 
-  if (turnaround !== DI_NODIR && SV_StepDirection(actor, turnaround, dist)) {
+  if (turnaround !== DI_NODIR && svStepDirection(actor, turnaround, dist)) {
     return;
   }
 
@@ -433,12 +440,13 @@ export function SV_NewChaseDir(actor: Edict, enemy: Edict, dist: number) {
   // if a bridge was pulled out from underneath a monster, it may not have
   // a valid standing position at all
 
-  if (!SV_CheckBottom(actor)) {
-    SV_FixCheckBottom(actor);
+  if (!svCheckBottom(actor)) {
+    svFixCheckBottom(actor);
   }
 }
 
-export function SV_CloseEnough(ent: Edict, goal: Edict, dist: number) {
+/** @see WinQuake/sv_move.c SV_CloseEnough */
+export function svCloseEnough(ent: Edict, goal: Edict, dist: number) {
   for (let i = 0; i < 3; i++) {
     if (goal.v.absmin[i] > ent.v.absmax[i] + dist) {
       return false;
@@ -451,7 +459,7 @@ export function SV_CloseEnough(ent: Edict, goal: Edict, dist: number) {
   return true;
 }
 
-export function SV_MoveToGoal() {
+export function svMoveToGoal() {
   const globals = prGlobalStruct();
   const ent = prBuiltinEdict(globals.self);
   // Not in C, which reads stray memory: a goalentity that names no edict is
@@ -467,7 +475,7 @@ export function SV_MoveToGoal() {
   // if the next step hits the enemy, return immediately
   if (
     PROG_TO_EDICT(ent.v.enemy) !== sv.edicts![0] &&
-    SV_CloseEnough(ent, goal, dist)
+    svCloseEnough(ent, goal, dist)
   ) {
     return;
   }
@@ -475,8 +483,8 @@ export function SV_MoveToGoal() {
   // bump around...
   if (
     ((Sys_Random() * 4 | 0) & 3) === 1 ||
-    !SV_StepDirection(ent, ent.v.ideal_yaw, dist)
+    !svStepDirection(ent, ent.v.ideal_yaw, dist)
   ) {
-    SV_NewChaseDir(ent, goal, dist);
+    svNewChaseDir(ent, goal, dist);
   }
 }

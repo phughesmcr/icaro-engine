@@ -77,8 +77,13 @@ export const r_particledesc = new Cvar("r_particledesc", "classic");
 /** 0 draws no beams. @see Quakespasm-Spiked Quake/r_part_fte.c r_part_beams */
 export const r_part_beams = new Cvar("r_part_beams", "1");
 
-/** Live scripted particles at most (their own pool, apart from id's) */
-export const MAX_SCRIPT_PARTICLES = 8192;
+/**
+ * Live scripted particles at most (their own pool, apart from id's), from 1 to
+ * 262144. A change drops the live ones.
+ * @see Quakespasm-Spiked Quake/r_part_fte.c r_part_maxparticles
+ */
+export const r_part_maxparticles = new Cvar("r_part_maxparticles", "65536");
+const MAX_POOL = 1 << 18;
 
 /** Loaded types by "config.name" in lower case, in load order */
 const types = new Map<string, ParticleType>();
@@ -544,7 +549,7 @@ export function PScript_EnsureConfigs(world: model_t | null): void {
   if (loadedDesc !== null && desc !== loadedDesc) {
     // QSS's R_Particles_KillAllEffects, then this level's precaches again
     implicit.clear();
-    cl.particle_precache.forEach((name) => {
+    cl.particlePrecache.forEach((name) => {
       const dot = name.indexOf(".");
       if (dot > 0) implicit.add(name.slice(0, dot));
     });
@@ -573,29 +578,62 @@ export function PScript_Generation(): number {
 /** The live particles, indices 0 to count-1; the renderer reads them */
 export const particles = {
   count: 0,
+  /** the pool's size, 0 until the first particle */
+  capacity: 0,
   /** the particle a beam runs to from this one, or -1 */
-  beamNext: new Int16Array(MAX_SCRIPT_PARTICLES),
+  beamNext: new Int32Array(0),
   /** the particle whose beam runs to this one, or -1 */
-  beamPrev: new Int16Array(MAX_SCRIPT_PARTICLES),
+  beamPrev: new Int32Array(0),
   /** a beam's direction on arriving here, which its width is across */
-  beamDir: new Float32Array(MAX_SCRIPT_PARTICLES * 3),
+  beamDir: new Float32Array(0),
   /** how far along its chain, which `angle` turns into a texture's s */
-  beamS: new Float32Array(MAX_SCRIPT_PARTICLES),
-  org: new Float32Array(MAX_SCRIPT_PARTICLES * 3),
-  vel: new Float32Array(MAX_SCRIPT_PARTICLES * 3),
+  beamS: new Float32Array(0),
+  org: new Float32Array(0),
+  vel: new Float32Array(0),
   /** where the last clip trace ended */
-  oldOrg: new Float32Array(MAX_SCRIPT_PARTICLES * 3),
+  oldOrg: new Float32Array(0),
   /** sRGB colour and alpha, 0 to 1 */
-  rgba: new Float32Array(MAX_SCRIPT_PARTICLES * 4),
-  scale: new Float32Array(MAX_SCRIPT_PARTICLES),
-  die: new Float64Array(MAX_SCRIPT_PARTICLES),
-  angle: new Float32Array(MAX_SCRIPT_PARTICLES),
+  rgba: new Float32Array(0),
+  scale: new Float32Array(0),
+  die: new Float64Array(0),
+  angle: new Float32Array(0),
   /** radians a second */
-  spin: new Float32Array(MAX_SCRIPT_PARTICLES),
+  spin: new Float32Array(0),
   /** how far along s the particle's own picture is */
-  tex: new Float32Array(MAX_SCRIPT_PARTICLES),
-  type: new Array<ParticleType | null>(MAX_SCRIPT_PARTICLES).fill(null),
+  tex: new Float32Array(0),
+  type: [] as (ParticleType | null)[],
 };
+
+/**
+ * Allocates the pool if r_part_maxparticles isn't what it was made for, so
+ * only the first particle and a change of the cvar pay for it
+ * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_Startup
+ */
+function sizePool(): void {
+  const wanted = Math.trunc(r_part_maxparticles.value);
+  const size = Math.max(1, Math.min(wanted, MAX_POOL));
+  const p = particles;
+  if (size === p.capacity) return;
+  p.capacity = size;
+  p.count = 0;
+  p.beamNext = new Int32Array(size);
+  p.beamPrev = new Int32Array(size);
+  p.beamDir = new Float32Array(size * 3);
+  p.beamS = new Float32Array(size);
+  p.org = new Float32Array(size * 3);
+  p.vel = new Float32Array(size * 3);
+  p.oldOrg = new Float32Array(size * 3);
+  p.rgba = new Float32Array(size * 4);
+  p.scale = new Float32Array(size);
+  p.die = new Float64Array(size);
+  p.angle = new Float32Array(size);
+  p.spin = new Float32Array(size);
+  p.tex = new Float32Array(size);
+  p.type = new Array<ParticleType | null>(size).fill(null);
+  tailOf = new Array<TrailState | null>(size).fill(null);
+  tailSlot = new Uint8Array(size);
+  trails.clear();
+}
 
 /** Drops the particles and the types, as for a new map */
 export function PScript_ClearParticles(): void {
@@ -745,6 +783,7 @@ function runEffect(
   palette: number,
   time: number,
 ): void {
+  sizePool();
   for (let t: ParticleType | null = type; t !== null; t = t.next) {
     const world = loadedWorld;
     if (world !== null && (t.underwaterOnly || t.notUnderwater)) {
@@ -926,7 +965,7 @@ function spawn(
 
   setFrame(dir, dirLength);
   const p = particles;
-  for (let i = 0; i < pcount && p.count < MAX_SCRIPT_PARTICLES; i++) {
+  for (let i = 0; i < pcount && p.count < p.capacity; i++) {
     spawnOne(org, velScale, t, colorIndex, time);
     if (t.beam) {
       p.beamS[p.count - 1] = i;
@@ -1006,10 +1045,8 @@ interface TrailState {
 const trails = new Map<number, TrailState>();
 
 /** Per particle: the trail whose beam goes on from it, and its type there */
-const tailOf: (TrailState | null)[] = new Array(MAX_SCRIPT_PARTICLES).fill(
-  null,
-);
-const tailSlot = new Uint8Array(MAX_SCRIPT_PARTICLES);
+let tailOf: (TrailState | null)[] = [];
+let tailSlot = new Uint8Array(0);
 
 function setTail(state: TrailState, i: number, n: number): void {
   const old = state.tail[i] ?? -1;
@@ -1045,6 +1082,7 @@ export function PScript_Emit(
   frametime: number,
   time: number,
 ): boolean {
+  sizePool();
   PScript_EnsureConfigs(world);
   const head = PScript_FindParticleType(name);
   if (head === null) return false;
@@ -1073,7 +1111,7 @@ export function PScript_Emit(
     setFrame(dir, dirLength);
     const p = particles;
     let n = 0;
-    for (; n < count && p.count < MAX_SCRIPT_PARTICLES; n++) {
+    for (; n < count && p.count < p.capacity; n++) {
       spawnOne(org, dirLength, t, t.colorIndex, time);
       if (t.beam) {
         p.beamS[p.count - 1] = n;
@@ -1104,6 +1142,7 @@ export function PScript_Trail(
   time: number,
   lightKey = key,
 ): boolean {
+  sizePool();
   PScript_EnsureConfigs(world);
   const head = PScript_FindParticleType(name);
   if (head === null) return false;
@@ -1163,7 +1202,7 @@ export function PScript_Trail(
     let tail = t.die > 0 ? state.tail[i] ?? -1 : -1;
     const dist = state.dist[i] ?? 0;
     for (let k = 0; k < count; k++) {
-      if (particles.count >= MAX_SCRIPT_PARTICLES) break;
+      if (particles.count >= particles.capacity) break;
       for (let j = 0; j < 3; j++) {
         _trailOrg[j] = start[j] + _trailDir[j] * step * k;
       }
@@ -1217,6 +1256,7 @@ export function PScript_RunParticleWeather(
   effect: "rain" | "snow",
   time: number,
 ): void {
+  sizePool();
   PScript_EnsureConfigs(world);
   const found = findWeatherType(effect, colour);
   const t = found.type;
@@ -1227,7 +1267,7 @@ export function PScript_RunParticleWeather(
   const calls = count * t.count;
   _dir.set(dir);
   for (let i = 0; i < calls; i++) {
-    if (particles.count >= MAX_SCRIPT_PARTICLES) return;
+    if (particles.count >= particles.capacity) return;
     for (let j = 0; j < 3; j++) {
       _org[j] = mins[j] + Math.random() * (maxs[j] - mins[j]);
     }
@@ -1378,6 +1418,8 @@ export function PScript_UpdateParticles(
   frametime: number,
   time: number,
 ): void {
+  // lowered or raised with particles live
+  if (particles.capacity !== 0) sizePool();
   const p = particles;
   if (frametime <= 0) return;
   PScript_UpdateDecals(frametime, time);

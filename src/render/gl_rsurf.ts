@@ -875,7 +875,7 @@ export function GL_BuildLightmaps(): void {
   // those that need it). The blocks always hold 4 bytes a texel.
   let litfile = false;
   for (let j = 1; j < MAX_MODELS; j++) {
-    const m = cl_ref.model_precache ? cl_ref.model_precache[j] : null;
+    const m = cl_ref.modelPrecache ? cl_ref.modelPrecache[j] : null;
     if (!m) break;
     if (m.litfile === true) {
       litfile = true;
@@ -887,7 +887,7 @@ export function GL_BuildLightmaps(): void {
 
   // build lightmaps for all brush models
   for (let j = 1; j < MAX_MODELS; j++) {
-    const m = cl_ref.model_precache ? cl_ref.model_precache[j] : null;
+    const m = cl_ref.modelPrecache ? cl_ref.modelPrecache[j] : null;
     if (!m) break;
     if (m.name && m.name.charAt(0) === "*") {
       continue;

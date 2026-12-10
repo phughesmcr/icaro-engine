@@ -11,7 +11,7 @@ import { EntityState } from "./engine_defs.ts";
 export const PROTOCOL_VERSION = 15;
 
 /**
- * A client's byte budget (client_t.rate), bytes a second: the clamp on its
+ * A client's byte budget (Client.rate), bytes a second: the clamp on its
  * `rate` command, and the default for one that sends none. QW/server/sv_user.c
  * SV_Rate_f clamps to 500..10000 and QW's default is 2500; deliberate
  * deviation, as that would hold back an ordinary Icaro room (up to 15 KB/s a

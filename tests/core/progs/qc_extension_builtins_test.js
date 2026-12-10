@@ -28,10 +28,10 @@ import {
   svc_updatecolors,
 } from "../../../src/core/common/protocol_defs.ts";
 import {
-  pr_extbuiltins,
-  PR_InitBuiltins,
-  PR_InitProgsBuiltins,
-  sv_customstats,
+  prExtbuiltins,
+  prInitBuiltins,
+  prInitProgsBuiltins,
+  svCustomstats,
 } from "../../../src/core/server/pr_cmds.ts";
 import * as server from "../../../src/core/server/server.ts";
 import {
@@ -87,7 +87,7 @@ function setup() {
   prSetStringsData(new Uint8Array(1 + STRINGTEMP_BUFFERS * STRINGTEMP_LENGTH));
   qcvm.prStringTempOfs = 1;
   prClearZoneStrings();
-  PR_InitBuiltins();
+  prInitBuiltins();
   printed.length = 0;
 
   return () => {
@@ -207,7 +207,7 @@ Deno.test("Conversion builtins: stof, stov, etos", () => {
     try {
       server_context.sv = {
         edicts: [0, 1, 2, 3].map((index) => ({ index })),
-        num_edicts: 4,
+        numEdicts: 4,
       };
       qcvm.prGlobalsInt[OFS_PARM0] = 3;
       qcvm.prArgc = 1;
@@ -476,7 +476,7 @@ Deno.test("finaleFinished returns false", () => {
 
   try {
     // numberless, as in Quakespasm-Spiked: #79 is not finaleFinished
-    const finaleFinished = pr_extbuiltins.find((row) =>
+    const finaleFinished = prExtbuiltins.find((row) =>
       row[0] === "ex_finalefinished"
     )[1];
     qcvm.prGlobalsFloat[OFS_RETURN] = 5;
@@ -580,7 +580,7 @@ Deno.test('PR_InitProgsBuiltins binds "= #0" functions by name', () => {
     functions[5].locals = 1; // has locals: a real QuakeC function, left alone
     qcvm.prFunctions = functions;
 
-    PR_InitProgsBuiltins();
+    prInitProgsBuiltins();
 
     assertEqual(functions[1].firstStatement, -1271, "ftoi");
     assertEqual(functions[2].firstStatement, -60, "sin");
@@ -598,7 +598,7 @@ Deno.test('PR_InitProgsBuiltins binds "= #0" functions by name', () => {
     assertEqual(functions[8].firstStatement, -1272, "ex_localsound");
     assertEqual(
       qcvm.prBuiltins[1272],
-      pr_extbuiltins.find((row) => row[0] === "ex_localsound")[1],
+      prExtbuiltins.find((row) => row[0] === "ex_localsound")[1],
       "ex_localsound is localsound",
     );
     assertEqual(
@@ -611,7 +611,7 @@ Deno.test('PR_InitProgsBuiltins binds "= #0" functions by name', () => {
     assertEqual(finale > 80, true, "ex_finaleFinished: a numberless slot");
     assertEqual(
       qcvm.prBuiltins[finale],
-      pr_extbuiltins.find((row) => row[0] === "ex_finalefinished")[1],
+      prExtbuiltins.find((row) => row[0] === "ex_finalefinished")[1],
       "ex_finaleFinished is finaleFinished",
     );
   } finally {
@@ -638,7 +638,7 @@ Deno.test("Re-release ex_ builtins bind by name and return 0 as in Ironwail", ()
     }
     qcvm.prFunctions = functions;
 
-    PR_InitProgsBuiltins();
+    prInitProgsBuiltins();
 
     for (let i = 0; i < names.length; i++) {
       assertEqual(
@@ -844,7 +844,7 @@ Deno.test("strconv changes case and colour as FTE_STRINGS does (#224)", () => {
 Deno.test("clientstat registers numeric stats, replacing one by index, and progs load clears them (#232)", () => {
   const restore = setup();
   qcvm.prFunctions = [];
-  PR_InitProgsBuiltins();
+  prInitProgsBuiltins();
 
   try {
     call(232, 40, 2, { int: 10 }); // ev_float
@@ -859,7 +859,7 @@ Deno.test("clientstat registers numeric stats, replacing one by index, and progs
     call(232, 255, 2, { int: 25 }); // the last index
 
     assertEqual(
-      JSON.stringify(sv_customstats),
+      JSON.stringify(svCustomstats),
       JSON.stringify([
         { idx: 40, type: 3, fld: 20 },
         { idx: 41, type: 3, fld: 12 },
@@ -870,10 +870,10 @@ Deno.test("clientstat registers numeric stats, replacing one by index, and progs
       "registered stats",
     );
 
-    PR_InitProgsBuiltins();
-    assertEqual(sv_customstats.length, 0, "cleared when progs load");
+    prInitProgsBuiltins();
+    assertEqual(svCustomstats.length, 0, "cleared when progs load");
   } finally {
-    sv_customstats.length = 0;
+    svCustomstats.length = 0;
     restore();
   }
 });
@@ -921,8 +921,8 @@ Deno.test("clientcommand runs a client's command as that client, and refuses oth
   const client = { active: true, name: "Ranger" };
   server_context.sv = {
     edicts: [{ index: 0 }, { index: 1 }, { index: 2 }],
-    num_edicts: 3,
-    max_edicts: 3,
+    numEdicts: 3,
+    maxEdicts: 3,
   };
   server.svs.clients = [client];
   server.svs.maxclients = 1;
@@ -1085,7 +1085,7 @@ Deno.test("checkextension offers Quakespasm-Spiked's names whose builtins all ex
       for (const n of ext.builtins) {
         assertEqual(qcvm.prBuiltins[n] !== fixme, true, ext.name + " #" + n);
       }
-      for (const [name, func, number, tag] of pr_extbuiltins) {
+      for (const [name, func, number, tag] of prExtbuiltins) {
         if (tag !== ext.name) continue;
         assertEqual(func !== fixme, true, name + " is implemented");
         assertEqual(qcvm.prBuiltins[number], func, name + " is in its slot");
@@ -1098,7 +1098,7 @@ Deno.test("checkextension offers Quakespasm-Spiked's names whose builtins all ex
     }
 
     // every tag is a known extension
-    for (const [name, , , ext] of pr_extbuiltins) {
+    for (const [name, , , ext] of prExtbuiltins) {
       assertEqual(
         ext === null || prExtnames.includes(ext),
         true,
@@ -1176,7 +1176,7 @@ Deno.test("checkextension needs the asking VM's builtins and honours pr_ext_ cva
   }
 
   function restoreBuiltins() {
-    PR_InitBuiltins();
+    prInitBuiltins();
     return qcvm.prBuiltins;
   }
 });
@@ -1186,7 +1186,7 @@ Deno.test("Only Ironwail's CSQC-only builtins stay unimplemented, and pr_checkex
 
   try {
     const fixme = qcvm.prBuiltins[0];
-    const unported = pr_extbuiltins.filter((r) => r[1] === fixme).map((r) =>
+    const unported = prExtbuiltins.filter((r) => r[1] === fixme).map((r) =>
       r[0]
     );
     assertEqual(
@@ -1197,7 +1197,7 @@ Deno.test("Only Ironwail's CSQC-only builtins stay unimplemented, and pr_checkex
         "getplayerkeyvalue getplayerkeyfloat registercommand",
       "unported builtins",
     );
-    for (const [name, func, number] of pr_extbuiltins) {
+    for (const [name, func, number] of prExtbuiltins) {
       if (number !== 0) {
         assertEqual(qcvm.prBuiltins[number], func, name + " is #" + number);
       }
@@ -1213,7 +1213,7 @@ Deno.test("Only Ironwail's CSQC-only builtins stay unimplemented, and pr_checkex
 // the slot of a numberless builtin: they count down from 1278 in table order
 const PR_Number = (name) =>
   1278 -
-  pr_extbuiltins.filter((row) => row[2] === 0).findIndex((row) =>
+  prExtbuiltins.filter((row) => row[2] === 0).findIndex((row) =>
     row[0] === name
   );
 
@@ -1464,9 +1464,9 @@ Deno.test("setcolors sets a player's colours and team and tells the clients (#40
   common.szAlloc(datagram, 64);
   server_context.sv = {
     edicts: [{ index: 0, v: {} }, ed],
-    num_edicts: 2,
-    max_edicts: 2,
-    reliable_datagram: datagram,
+    numEdicts: 2,
+    maxEdicts: 2,
+    reliableDatagram: datagram,
   };
   server.svs.clients = [client];
   server.svs.maxclients = 1;

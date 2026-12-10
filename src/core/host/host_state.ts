@@ -9,7 +9,7 @@
 // order. Both objects are plain data, every field initialised here and none
 // behind an accessor: the frame loop and the physics read them every frame.
 
-import type { client_t } from "../server/server.ts";
+import type { Client } from "../server/server.ts";
 import type { Edict } from "../progs/progs.ts";
 
 /** quakedef.h quakeparms_t, as Host_Init's caller fills it */
@@ -66,11 +66,11 @@ export interface host_state_t {
   host_colormap: Uint8Array | null;
   /**
    * host.c: the client whose command is running. Set only by
-   * SV_ExecuteUserCommand (sv_user.ts), and null outside a client's command,
+   * svExecuteUserCommand (sv_user.ts), and null outside a client's command,
    * where C leaves it past the end of svs.clients. Read it with
    * Host_CommandClient.
    */
-  host_client: client_t | null;
+  host_client: Client | null;
   /** sv_user.c: the edict of host_client, set by SV_RunClients */
   sv_player: Edict | null;
   /** host_cmd.c: set while noclip is on; V_DriftPitch then leaves the pitch */
@@ -103,7 +103,7 @@ export class NoCommandClientError extends Error {
  * host_client, the client whose command is running. C reads the global
  * unchecked; this throws NoCommandClientError outside a client's command.
  */
-export function Host_CommandClient(): client_t {
+export function Host_CommandClient(): Client {
   const client = host_state.host_client;
   if (client === null) throw new NoCommandClientError();
   return client;

@@ -116,7 +116,7 @@ interface ClientConnection {
   releaseSession: (() => void) | null;
 }
 
-// Sockets handed out for connections that SV_CheckForNewClients has not accepted
+// Sockets handed out for connections that svCheckForNewClients has not accepted
 
 // Every connection from upgrade until its close finishes
 const liveConnections = new Set<ClientConnection>();
@@ -377,7 +377,7 @@ function _rejectConnection(conn: ClientConnection, reason: string): void {
 
 /**
  * The first message: the client hello. Reply with an accept and queue the
- * socket for SV_CheckForNewClients, or with a reject and close.
+ * socket for svCheckForNewClients, or with a reject and close.
  */
 function _onHello(
   conn: ClientConnection,
@@ -416,7 +416,7 @@ function _onHello(
   sock.connecttime = performance.now() / 1000;
   sock.lastMessageTime = performance.now() / 1000;
   NetChannel_InitSocketSequence(sock);
-  // No path MTU on a TCP stream: SV_ClientDatagramSize clamps this to
+  // No path MTU on a TCP stream: svClientDatagramSize clamps this to
   // DATAGRAM_MTU (1400), what Ironwail's SV_SendClientDatagram (sv_main.c,
   // from FitzQuake) gives every nonlocal client.
   sock.maxdatagram = NET_MAXMESSAGE;
@@ -479,7 +479,7 @@ function _onMessage(conn: ClientConnection, raw: unknown): void {
 /**
  * The socket closed or errored. As in net_webtransport_server.ts: a socket
  * assigned to a client is left for WS_QGetMessage to report (-1 leads to
- * SV_DropClient -> NET_Close); one still pending is freed here.
+ * svDropClient -> NET_Close); one still pending is freed here.
  */
 function _onTransportClosed(conn: ClientConnection): void {
   conn.dead = true;
@@ -722,10 +722,10 @@ export function WS_CanSendMessage(sock: QSocket): boolean {
 }
 
 /**
- * False while unreliable sends would be dropped, so SV_SendClientDatagram
+ * False while unreliable sends would be dropped, so svSendClientDatagram
  * skips building the frame's datagram. Ironwail's
  * Datagram_CanSendUnreliableMessage (net_dgrm.c) always returns true; this
- * port's SV_SendClientDatagram gates on it QW-style, as for WebTransport.
+ * port's svSendClientDatagram gates on it QW-style, as for WebTransport.
  */
 export function WS_CanSendUnreliableMessage(sock: QSocket): boolean {
   const conn = accept.conn(sock);

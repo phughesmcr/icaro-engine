@@ -37,8 +37,8 @@ import {
 import { keyState } from "../src/core/keys/key_state.ts";
 import { pr_checkextension } from "../src/core/progs/pr_builtins.ts";
 import {
-  PR_InitBuiltins,
-  PR_InitProgsBuiltins,
+  prInitBuiltins,
+  prInitProgsBuiltins,
 } from "../src/core/server/pr_cmds.ts";
 import { PROGHEADER_CRC } from "../src/core/server/progdefs.ts";
 import { sv } from "../src/core/server/server.ts";
@@ -96,8 +96,8 @@ const stub = {
     protocolId: "stub",
     progs: {
       headerCrc: PROGHEADER_CRC,
-      initBuiltins: PR_InitBuiltins,
-      initProgsBuiltins: PR_InitProgsBuiltins,
+      initBuiltins: prInitBuiltins,
+      initProgsBuiltins: prInitProgsBuiltins,
       checkextensionCvar: pr_checkextension,
     },
     assets: { playerModel: null, landSound: null, splashSound: null },

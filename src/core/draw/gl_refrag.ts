@@ -258,7 +258,7 @@ function R_SplitEntityOnNode(
 export function R_AddEfrags(ent: Entity): void {
   const cl = _cl;
   if (cl === null) return;
-  // undefined too: a model index past cl.model_precache, as a bad message sends
+  // undefined too: a model index past cl.modelPrecache, as a bad message sends
   if (ent.model === null || ent.model === undefined) return;
 
   // Initialize the entity's efrag chain
@@ -274,7 +274,7 @@ export function R_AddEfrags(ent: Entity): void {
     r_emaxs[i] = ent.origin[i] + scalefactor * entmodel.maxs[i];
   }
 
-  // undefined too: cl.model_precache[1] when the server sent no models
+  // undefined too: cl.modelPrecache[1] when the server sent no models
   const worldmodel = cl.worldmodel;
   if (
     worldmodel !== null && worldmodel !== undefined && worldmodel.nodes !== null

@@ -112,7 +112,7 @@ export class qsocket_t implements QSocket {
   address = "UNSET ADDRESS";
   /**
    * Largest unreliable payload the driver can send as one datagram, or 0 if
-   * unknown. The WebTransport server sets it; SV_ClientDatagramSize sizes the
+   * unknown. The WebTransport server sets it; svClientDatagramSize sizes the
    * client's datagram from it.
    */
   maxdatagram = 0;

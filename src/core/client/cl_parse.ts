@@ -478,7 +478,7 @@ export function CL_ParseStartSoundPacket(): void {
     pos[i] = msgReadCoord();
   }
 
-  const sfx = cl.sound_precache[sound_num];
+  const sfx = cl.soundPrecache[sound_num];
   if (sfx === undefined || sfx === null) {
     conPrintf(
       "CL_ParseStartSoundPacket: sound_num %d not precached\n",
@@ -510,7 +510,7 @@ export function CL_ParseLocalSound(): void {
     (msgReadShort() & 0xFFFF) :
     msgReadByte();
 
-  const sfx = cl.sound_precache[sound_num];
+  const sfx = cl.soundPrecache[sound_num];
   if (sfx == null) {
     // C dereferences the missing entry
     conPrintf("CL_ParseLocalSound: sound_num %d not precached\n", sound_num);
@@ -738,9 +738,9 @@ export function CL_ParseServerInfo(): void {
   conPrintf("\x02%s\n", str);
 
   // precache models
-  cl.model_precache.fill(null);
-  const model_precache: string[] = [];
-  model_precache[0] = "";
+  cl.modelPrecache.fill(null);
+  const modelPrecache: string[] = [];
+  modelPrecache[0] = "";
   cl_state.cl_playerindex = -1;
   let nummodels;
   for (nummodels = 1;; nummodels++) {
@@ -752,7 +752,7 @@ export function CL_ParseServerInfo(): void {
       Host_Error("Server sent too many model precaches"); // QS: was Con_Printf + return
     }
 
-    model_precache[nummodels] = s;
+    modelPrecache[nummodels] = s;
 
     if (s === game_client_state.assets.playerModel) {
       cl_state.cl_playerindex = nummodels;
@@ -760,9 +760,9 @@ export function CL_ParseServerInfo(): void {
   }
 
   // precache sounds
-  cl.sound_precache.fill(null);
-  const sound_precache: string[] = [];
-  sound_precache[0] = "";
+  cl.soundPrecache.fill(null);
+  const soundPrecache: string[] = [];
+  soundPrecache[0] = "";
   let numsounds;
   for (numsounds = 1;; numsounds++) {
     const s = msgReadString();
@@ -773,23 +773,23 @@ export function CL_ParseServerInfo(): void {
       Host_Error("Server sent too many sound precaches"); // QS: was Con_Printf + return
     }
 
-    sound_precache[numsounds] = s;
+    soundPrecache[numsounds] = s;
   }
 
   // now we try to load everything else until a cache allocation fails
 
   // Lazy-load (web-only): if the world BSP isn't cached yet, leave the
   // server, fetch it on demand and rejoin
-  if (nummodels > 1 && COM_FindFile(model_precache[1]) === null) {
+  if (nummodels > 1 && COM_FindFile(modelPrecache[1]) === null) {
     // The server names the file: fetch only a plain maps/*.bsp path
-    if (!URLCfg_MapPathIsSafe(model_precache[1])) Host_Error("Bad map name");
-    conPrintf("Fetching %s...\n", model_precache[1]);
+    if (!URLCfg_MapPathIsSafe(modelPrecache[1])) Host_Error("Bad map name");
+    conPrintf("Fetching %s...\n", modelPrecache[1]);
 
     // A demo waits at this message for the map, then reads it again. The
     // rest of the message (svc_signonnum, sounds) is discarded: parsed now,
     // it would run against a client with no world.
     if (cls.demoplayback === true) {
-      CL_DemoFetchFile(model_precache[1]);
+      CL_DemoFetchFile(modelPrecache[1]);
       msgState.net_message.cursize = 0;
       return;
     }
@@ -804,9 +804,9 @@ export function CL_ParseServerInfo(): void {
 
     // Retried (cl_reconnect.ts): one failed connect must not leave us out
     const rejoin = addr !== null ? CLR_PrepareRejoin(addr) : null;
-    COM_EnsureFile(model_precache[1]).then((success) => {
+    COM_EnsureFile(modelPrecache[1]).then((success) => {
       if (success !== true) {
-        conPrintf("Couldn't fetch %s\n", model_precache[1]);
+        conPrintf("Couldn't fetch %s\n", modelPrecache[1]);
       } else if (rejoin !== null) {
         rejoin();
       } else if (addr !== null) {
@@ -815,14 +815,14 @@ export function CL_ParseServerInfo(): void {
     });
 
     // Discards the rest of the message, as C's longjmp does
-    Host_EndGame("fetching " + model_precache[1] + "\n");
+    Host_EndGame("fetching " + modelPrecache[1] + "\n");
   }
 
   Perf_Mark("map-models-start");
   for (i = 1; i < nummodels; i++) {
-    cl.model_precache[i] = Mod_ForName(model_precache[i], false);
-    if (cl.model_precache[i] === null) {
-      Host_Error("Model " + model_precache[i] + " not found"); // QS: was Con_Printf + return
+    cl.modelPrecache[i] = Mod_ForName(modelPrecache[i], false);
+    if (cl.modelPrecache[i] === null) {
+      Host_Error("Model " + modelPrecache[i] + " not found"); // QS: was Con_Printf + return
     }
 
     // the world is model 1: its BSP load apart from the other models'
@@ -834,14 +834,14 @@ export function CL_ParseServerInfo(): void {
   Perf_Mark("map-sounds-start");
   conDPrintf("Sound precache list:\n");
   for (i = 1; i < numsounds; i++) {
-    cl.sound_precache[i] = sPrecacheSound(sound_precache[i]);
-    conDPrintf("  %d: %s\n", i, sound_precache[i]);
+    cl.soundPrecache[i] = sPrecacheSound(soundPrecache[i]);
+    conDPrintf("  %d: %s\n", i, soundPrecache[i]);
     CL_KeepaliveMessage();
   }
   Perf_Measure("map-sounds", "map-sounds-start");
 
   // local state
-  cl_entities[0].model = cl.worldmodel = cl.model_precache[1];
+  cl_entities[0].model = cl.worldmodel = cl.modelPrecache[1];
 
   // johnfitz -- global fog in worldspawn (Ironwail gl_rmisc.c R_NewMap).
   // Client state since the Renderer port: filled before the warm-up so its
@@ -1283,7 +1283,7 @@ export function CL_ParseUpdate(bits: number): void {
     modnum = ent.baseline.modelindex;
   }
 
-  const model = cl.model_precache[modnum];
+  const model = cl.modelPrecache[modnum];
   if (model !== ent.model) {
     ent.model = model;
     // automatic animation (torches, etc) can be either all together
@@ -1612,7 +1612,7 @@ function CL_ParseUpdateFitz(bits: number) {
   }
 
   //johnfitz -- moved here from above
-  const model = cl.model_precache[modnum];
+  const model = cl.modelPrecache[modnum];
   if (model !== ent.model) {
     ent.model = model;
     // automatic animation (torches, etc) can be either all together
@@ -1869,7 +1869,7 @@ export function CL_ParseClientdata(
   }
 
   //johnfitz -- lerping
-  if (cl.viewent.model !== cl.model_precache[cl.stats[STAT_WEAPON]]) {
+  if (cl.viewent.model !== cl.modelPrecache[cl.stats[STAT_WEAPON]]) {
     cl.viewent.lerpflags |= LERP_RESETANIM; //don't lerp animation across model changes
   }
   //johnfitz
@@ -2092,7 +2092,7 @@ export function CL_ParseStatic(version: number): void { // Ironwail added the ar
   CL_ParseBaseline(ent, version);
 
   // copy it to the current state
-  ent.model = cl.model_precache[ent.baseline.modelindex];
+  ent.model = cl.modelPrecache[ent.baseline.modelindex];
   ent.lerpflags |= LERP_RESETANIM; //johnfitz -- lerping
   ent.frame = ent.baseline.frame;
   ent.colormap = null; // vid.colormap
@@ -2127,7 +2127,7 @@ export function CL_ParseStaticSound(version: number): void { // Ironwail added t
     return;
   }
 
-  sStaticSound(cl.sound_precache[sound_num], org, vol, atten);
+  sStaticSound(cl.soundPrecache[sound_num], org, vol, atten);
 }
 
 // CL_ParseStuffText
@@ -2941,12 +2941,12 @@ function CL_Parse_svcdp_precache(_cmd: number) {
   const kind = code >> 14;
   if (index === 0) return;
   if (kind === 0 && index < MAX_MODELS) {
-    cl.model_precache[index] = Mod_ForName(name, false);
+    cl.modelPrecache[index] = Mod_ForName(name, false);
   } else if (kind === 1 && index < MAX_PARTICLETYPES) {
-    cl.particle_precache[index] = name.toLowerCase();
+    cl.particlePrecache[index] = name.toLowerCase();
     PScript_PrecacheEffect(name);
   } else if (kind === 2 && index < MAX_SOUNDS) {
-    cl.sound_precache[index] = sPrecacheSound(name);
+    cl.soundPrecache[index] = sPrecacheSound(name);
   }
 }
 
@@ -2965,7 +2965,7 @@ function CL_Parse_svcdp_pointparticles(cmd: number) {
     for (let i = 0; i < 3; i++) _effectVel[i] = msgReadCoord();
     count = msgReadShort();
   }
-  const name = cl.particle_precache[effect];
+  const name = cl.particlePrecache[effect];
   if (name === undefined || name === "") return;
   PScript_RunEffect(
     cl.worldmodel,
@@ -2987,7 +2987,7 @@ function CL_Parse_svcdp_trailparticles(_cmd: number) {
   const effect = msgReadShort();
   for (let i = 0; i < 3; i++) _effectOrg[i] = msgReadCoord();
   for (let i = 0; i < 3; i++) _effectVel[i] = msgReadCoord(); // the end
-  const name = cl.particle_precache[effect];
+  const name = cl.particlePrecache[effect];
   if (name === undefined || name === "") return;
   PScript_Trail(
     cl.worldmodel,

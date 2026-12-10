@@ -77,7 +77,7 @@ export interface RenderFrame {
 /** What a map hands the renderer at signon (R_NewMap, R_WarmupStart). */
 export interface RenderWorld {
   readonly worldmodel: model_t | null; // accessor: cl.worldmodel
-  readonly model_precache: readonly (model_t | null)[]; // accessor
+  readonly modelPrecache: readonly (model_t | null)[]; // accessor
   readonly entities: readonly Entity[]; // cl_entities (grows in place)
   readonly static_entities: readonly Entity[]; // cl_static_entities
   readonly temp_entities: readonly Entity[]; // cl_temp_entities
@@ -100,15 +100,15 @@ export interface DebugEdict {
 
 /**
  * The local server as the debug views see it (replaces getSv, getSvPlayer
- * and SV_FatPVS on r_scene). Null on a client with no local server.
+ * and svFatPVS on r_scene). Null on a client with no local server.
  */
 export interface DebugServerView {
   active(): boolean; // sv.active
-  numEdicts(): number; // sv.num_edicts
+  numEdicts(): number; // sv.numEdicts
   edict(n: number): DebugEdict; // sv.edicts[n]
   player(): DebugEdict | null; // sv_player
   model(index: number): model_t | null; // sv.models[index]
-  /** sv_main.ts SV_FatPVS(org): bytes valid until the next call. */
+  /** sv_main.ts svFatPVS(org): bytes valid until the next call. */
   fatPVS(org: Float32Array): Uint8Array;
 }
 

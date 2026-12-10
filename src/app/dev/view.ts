@@ -31,7 +31,7 @@ import { cvarFindVar, cvarSetValue } from "../../core/console/cvar.ts";
 import { host_state, host_timing } from "../../core/host/host_state.ts";
 import { r_refdef } from "../../core/draw/render.ts";
 import { FL_ONGROUND, MOVETYPE_NOCLIP, svs } from "../../core/server/server.ts";
-import { SV_LinkEdict, SV_PointContents } from "../../core/server/world.ts";
+import { svLinkEdict, svPointContents } from "../../core/server/world.ts";
 import { Agent_Lockstep, Agent_Step } from "../../core/agent/agent.ts";
 import { Sys_SetRandomSeed } from "../../platform/sys.ts";
 import { Dev_CheckWrite } from "./guard.ts";
@@ -163,7 +163,7 @@ export async function set(view: dev_view_t): Promise<dev_view_result_t> {
     }
   }
   if (angles !== null) v.fixangle = 1;
-  SV_LinkEdict(edict, false);
+  svLinkEdict(edict, false);
   if (fov !== null) cvarSetValue("fov", fov);
 
   // buttons "": a held step's buttons would walk the player off the spot
@@ -195,7 +195,7 @@ export async function set(view: dev_view_t): Promise<dev_view_result_t> {
     angles: facing,
     fov: cvarFindVar("fov")?.value ?? 0,
     eye,
-    contents: SV_PointContents(new Float32Array(eye)),
+    contents: svPointContents(new Float32Array(eye)),
   };
 }
 

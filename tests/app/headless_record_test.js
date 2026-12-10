@@ -56,7 +56,7 @@ Deno.test("headless: record while connected makes a demo that plays", async () =
   await headless_wait_signon();
   for (let i = 0; i < 36; i++) headless_frame();
   const viewentity = cl.viewentity;
-  const models = cl.model_precache.length;
+  const models = cl.modelPrecache.length;
   assert(cl.validsequence !== 0, "no packet entities yet");
 
   // stats past 31 are sent only when they change
@@ -83,7 +83,7 @@ Deno.test("headless: record while connected makes a demo that plays", async () =
   for (let i = 0; i < 12; i++) headless_frame();
   assertEqual(cl.worldmodel.name, "maps/" + GD_BASE_MAPS.hub + ".bsp");
   assertEqual(cl.viewentity, viewentity);
-  assertEqual(cl.model_precache.length, models);
+  assertEqual(cl.modelPrecache.length, models);
   assert(cl.validsequence !== 0, "the entities were not decoded");
   assertEqual(cl.stats[40], 7);
   assertEqual(cl.statsf[41], 1.5);

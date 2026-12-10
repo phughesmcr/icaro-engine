@@ -569,7 +569,7 @@ export function CL_SendMove(cmd: usercmd_t): void {
 
   // Deliberate deviation from WinQuake's MSG_WriteAngle (8 bits, ~1.4 deg
   // steps): 16-bit angles, as FitzQuake's protocol sends them
-  // (johnfitz -- 16-bit angles for PROTOCOL_FITZQUAKE). SV_ReadClientMove
+  // (johnfitz -- 16-bit angles for PROTOCOL_FITZQUAKE). svReadClientMove
   // reads them with MSG_ReadAngle16.
   for (let i = 0; i < 3; i++) {
     // what the server's MSG_ReadAngle16 will get back
@@ -609,7 +609,7 @@ export function CL_SendMove(cmd: usercmd_t): void {
   // (PRED-3). No 255 cap either:
   // host_timescale (or host_framerate) can make the tick longer than 255 ms,
   // e.g. a 0.2 s hitch at host_timescale 4. CL_PredictUsercmd and
-  // SV_RunCmd split long moves and run at most a second of one.
+  // svRunCmd split long moves and run at most a second of one.
   const msec = host_timing.host_netframetime * 1000;
   _sendmove_predCmd.msec = Math.fround(msec);
   // what the server's MSG_ReadShort will get back, as QW's usercmd_t holds
@@ -638,7 +638,7 @@ export function CL_SendMove(cmd: usercmd_t): void {
   // PROTOCOL_ICARO (not in C): this move and the ones before it
   // that were sent, up to CLC_MOVE_BACKUP, oldest first, so a lost packet
   // loses no move (QW's CL_SendCmd sends three). The server runs the ones
-  // it hasn't (sv_user.ts SV_ReadClientMove).
+  // it hasn't (sv_user.ts svReadClientMove).
   let first = cmdSequence - (CLC_MOVE_BACKUP - 1);
   if (first < _sendmove_firstSent) first = _sendmove_firstSent;
   if (first > cmdSequence) first = cmdSequence;

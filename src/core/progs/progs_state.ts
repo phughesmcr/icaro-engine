@@ -28,7 +28,7 @@ import { Sys_Error } from "../../platform/sys.ts";
 import { PROTOCOL_ICARO } from "../common/protocol_defs.ts";
 import type { DDef, DFunction, DPrograms, DStatement } from "./pr_comp.ts";
 import type { Edict } from "./progs.ts";
-import type { globalvars_t as progdefs_globalvars_t } from "../server/progdefs.ts";
+import type { GlobalVars as ProgdefsGlobalVars } from "../server/progdefs.ts";
 
 // Deliberate deviation from id (32 and 2048): Ironwail/QuakeSpasm's limits
 // (progs.h), so deeply recursive mods don't hit "stack overflow"
@@ -51,20 +51,23 @@ export interface PrStack {
 }
 
 /**
- * globalvars_t (progdefs.ts): the progs' global variables, over prGlobals
+ * GlobalVars (progdefs.ts): the progs' global variables, over prGlobals
+ * @see WinQuake/progdefs.q1 globalvars_t
  */
-export type globalvars_t = progdefs_globalvars_t;
+export type GlobalVars = ProgdefsGlobalVars;
 
 /**
  * A VM's edicts: Ironwail's qcvm->edicts, num_edicts and max_edicts. The
- * server VM's stay in server_t (server.ts), which has these fields.
+ * server VM's stay in Server (server.ts), which has these fields.
  */
 export interface EdictTable {
-  /** null in server_t until a map loads; prEdicts (progs.ts) checks */
+  /** null in Server until a map loads; prEdicts (progs.ts) checks */
   edicts: Edict[] | null;
-  num_edicts: number;
-  max_edicts: number;
-  /** server_t's state; 0 elsewhere, so the world edict stays writable */
+  /** @see Ironwail Quake/progs.h qcvm_t.num_edicts */
+  numEdicts: number;
+  /** @see Ironwail Quake/progs.h qcvm_t.max_edicts */
+  maxEdicts: number;
+  /** Server's state; 0 elsewhere, so the world edict stays writable */
   state: number;
 }
 
@@ -187,7 +190,7 @@ export interface Qcvm {
    * through prGlobalStruct.
    * @see WinQuake/pr_edict.c pr_global_struct
    */
-  prGlobalStruct: globalvars_t | null;
+  prGlobalStruct: GlobalVars | null;
   /**
    * the same memory as prGlobalStruct
    * @see WinQuake/pr_edict.c pr_globals
@@ -225,7 +228,7 @@ export interface Qcvm {
   prEffectsMask: number;
   /**
    * The progs has asked checkextension for DP_SV_ROTATINGBMODEL, so a
-   * MOVETYPE_PUSH with avelocity rotates (SV_Physics_Pusher). Cleared when
+   * MOVETYPE_PUSH with avelocity rotates (svPhysicsPusher). Cleared when
    * a progs loads.
    * @see Quakespasm-Spiked Quake/progs.h qcvm_t.rotatingbmodel
    */
@@ -302,7 +305,7 @@ function prNewIndex(): PrIndex {
 }
 
 function prNewEdictTable(): EdictTable {
-  return { edicts: [], num_edicts: 0, max_edicts: 0, state: 0 };
+  return { edicts: [], numEdicts: 0, maxEdicts: 0, state: 0 };
 }
 
 function prNewQCVM(edictTable: EdictTable | null): Qcvm {
@@ -371,7 +374,7 @@ export function setQcvm(vm: Qcvm): void {
 }
 
 /** The active VM's prGlobalStruct, for code that runs only with a progs */
-export function prGlobalStruct(): globalvars_t {
+export function prGlobalStruct(): GlobalVars {
   const globals = qcvm.prGlobalStruct;
   if (globals === null) throw new Error("PR_GlobalStruct: no progs loaded");
   return globals;
@@ -394,7 +397,7 @@ export function prSwitchQCVM(nvm: Qcvm | null): void {
 
 /**
  * Ironwail pr_edict.c: unloads a VM, builtins included. The server's is never
- * cleared: SV_SpawnServer loads over it (prLoadProgs).
+ * cleared: svSpawnServer loads over it (prLoadProgs).
  * @see Ironwail Quake/pr_edict.c PR_ClearProgs
  */
 export function prClearProgs(vm: Qcvm): void {

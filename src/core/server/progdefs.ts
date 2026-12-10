@@ -5,7 +5,7 @@ import type { EdictFieldAccessor } from "../progs/progs_state.ts";
 
 export const PROGHEADER_CRC = 5927;
 
-// globalvars_t field name-to-offset mapping
+// GlobalVars field name-to-offset mapping
 // In C this is a struct overlaid on pr_globals.
 // The first 28 ints are pad (RESERVED_OFS).
 // In JS we access prGlobals via named offsets.
@@ -14,7 +14,7 @@ export const PROGHEADER_CRC = 5927;
 //   int pad[28] -> offsets 0-27
 //   int self    -> offset 28
 //   ...
-export const globalvars_t_fields = [
+export const globalVarsFields = [
   // name, offset, type ('int','float','vec3','string','func')
   ["self", 28, "int"],
   ["other", 29, "int"],
@@ -72,12 +72,13 @@ export const globalvars_t_fields = [
   ["SetChangeParms", 91, "func"],
 ];
 
-/** Globals the reserved slots and globalvars_t span: sizeof(globalvars_t) / 4 */
+/** Globals the reserved slots and GlobalVars span: sizeof(globalvars_t) / 4 */
 export const GLOBALVARS_COUNT = 92;
 
-// globalvars_t - proxy object that reads/writes prGlobals directly
+// GlobalVars - proxy object that reads/writes prGlobals directly
 // Provides property access like C: pr_global_struct->time
-export class globalvars_t {
+/** @see WinQuake/progdefs.q1 globalvars_t */
+export class GlobalVars {
   declare _globals: EdictFieldAccessor;
 
   constructor(prGlobals: EdictFieldAccessor) {
@@ -451,13 +452,13 @@ export class globalvars_t {
   }
 }
 
-// entvars_t field definitions
+// EntVars field definitions
 // These define the offsets within each edict's field data.
 // Each edict has progs.entityfields worth of int/float data.
 // vec3 fields occupy 3 consecutive slots.
 //
 // The offsets here are sequential from 0, matching C struct layout.
-export const entvars_t_fields = [
+export const entVarsFields = [
   // [ name, offset, size (1=scalar, 3=vec3), type ]
   ["modelindex", 0, 1, "float"],
   ["absmin", 1, 3, "vec3"],
@@ -538,12 +539,13 @@ export const entvars_t_fields = [
   ["noise3", 104, 1, "string"],
 ];
 
-// entvars_t field count (number of int/float slots the known fields occupy)
+// EntVars field count (number of int/float slots the known fields occupy)
 export const ENTVARS_COUNT = 105;
 
-// entvars_t - proxy for accessing entity variable fields
+// EntVars - proxy for accessing entity variable fields
 // backed by the edict's fields array (Int32Array / Float32Array overlay)
-export class entvars_t {
+/** @see WinQuake/progdefs.q1 entvars_t */
+export class EntVars {
   declare _fields: EdictFieldAccessor;
 
   constructor(fields: EdictFieldAccessor) {
@@ -1112,6 +1114,6 @@ const PARM_KEYS = [
 ] as const;
 
 /** The spawn-parm field for a 0-based index. */
-export function PR_ParmKey(index: number): (typeof PARM_KEYS)[number] {
+export function prParmKey(index: number): (typeof PARM_KEYS)[number] {
   return PARM_KEYS[index];
 }

@@ -1,4 +1,4 @@
-// Network path benchmark: per-client server send cost (SV_SendClientMessages:
+// Network path benchmark: per-client server send cost (svSendClientMessages:
 // clientdata, playerinfo, packet entities, datagram copy) with N fake clients
 // placed around a map, then the client side parsing the bytes that produced
 // (CL_ParseServerMessage) and pmove/cl_pred replay of a command history.
@@ -34,19 +34,19 @@ import {
   prGetString,
 } from "../../src/core/progs/progs.ts";
 import {
-  SV_ClearDatagram,
-  SV_FatPVS,
-  SV_Init,
-  SV_SendClientMessages,
-  SV_SpawnServer,
+  svClearDatagram,
+  svFatPVS,
+  svInit,
+  svSendClientMessages,
+  svSpawnServer,
 } from "../../src/core/server/sv_main.ts";
-import { SV_Physics } from "../../src/core/server/sv_phys.ts";
-import { SV_RunClients } from "../../src/core/server/sv_user.ts";
+import { svPhysics } from "../../src/core/server/sv_phys.ts";
+import { svRunClients } from "../../src/core/server/sv_user.ts";
 import {
-  SV_LinkEdict,
-  SV_TestEntityPosition,
+  svLinkEdict,
+  svTestEntityPosition,
 } from "../../src/core/server/world.ts";
-import { client_t, sv, svs } from "../../src/core/server/server.ts";
+import { Client, sv, svs } from "../../src/core/server/server.ts";
 import { MAX_NET_DRIVERS, net_drivers } from "../../src/core/net/net.ts";
 import {
   Mod_Init,
@@ -80,7 +80,7 @@ await bench_mount(args, () => {
   prInit(quakeGame.progs);
   Mod_Init();
   R_InitTextures();
-  SV_Init();
+  svInit();
   cvarRegisterVariable(campaign);
   cvarRegisterVariable(horde);
   cvarRegisterVariable(sv_cheats);
@@ -130,7 +130,7 @@ svs.maxclients = CLIENTS;
 svs.maxclientslimit = Math.max(CLIENTS, 4);
 svs.clients = [];
 for (let i = 0; i < svs.maxclientslimit; i++) {
-  svs.clients[i] = new client_t();
+  svs.clients[i] = new Client();
 }
 
 // Put the clients at the spots (item, weapon, monster and spawn origins) from
@@ -140,9 +140,9 @@ function visibleFrom(x, y, z) {
   _org[0] = x;
   _org[1] = y;
   _org[2] = z;
-  const pvs = SV_FatPVS(_org);
+  const pvs = svFatPVS(_org);
   let n = 0;
-  for (let e = svs.maxclients + 1; e < sv.num_edicts; e++) {
+  for (let e = svs.maxclients + 1; e < sv.numEdicts; e++) {
     const ent = EDICT_NUM(e);
     if (ent.free === true || ent.v.modelindex === 0) {
       continue;
@@ -161,7 +161,7 @@ function visibleFrom(x, y, z) {
 
 function placeClients() {
   const spots = [];
-  for (let e = svs.maxclients + 1; e < sv.num_edicts; e++) {
+  for (let e = svs.maxclients + 1; e < sv.numEdicts; e++) {
     const ent = EDICT_NUM(e);
     if (
       ent.free !== true && ent.v.modelindex !== 0 &&
@@ -190,8 +190,8 @@ function placeClients() {
     for (let k = 0; k < 3; k++) {
       ent.v.origin[k] = s.v.origin[k] + (k === 2 ? 8 : 0);
     }
-    SV_LinkEdict(ent, false);
-    if (SV_TestEntityPosition(ent) === null) {
+    svLinkEdict(ent, false);
+    if (svTestEntityPosition(ent) === null) {
       placed++;
     }
   }
@@ -200,7 +200,7 @@ function placeClients() {
 function connectClients() {
   for (let i = 0; i < svs.maxclients; i++) {
     const client = svs.clients[i];
-    Object.assign(client, new client_t());
+    Object.assign(client, new Client());
     client.active = true;
     client.spawned = true;
     client.name = "bot" + i;
@@ -274,7 +274,7 @@ async function initClient() {
 if (CLIENT) {
   await initClient();
   // Keep server spawns CPU-only so Three.js DataTexture UUID generation
-  // doesn't consume Math.random() from the seeded PRNG during SV_SpawnServer.
+  // doesn't consume Math.random() from the seeded PRNG during svSpawnServer.
   Mod_RegisterUploader(null);
 }
 
@@ -299,12 +299,12 @@ function clientBench(packets) {
     cls.netcon = null;
     for (
       let i = 0;
-      i < sv.model_precache.length && sv.model_precache[i] != null;
+      i < sv.modelPrecache.length && sv.modelPrecache[i] != null;
       i++
     ) {
-      cl.model_precache[i] = sv.models[i] ?? null;
+      cl.modelPrecache[i] = sv.models[i] ?? null;
     }
-    for (let e = 1; e < sv.num_edicts; e++) {
+    for (let e = 1; e < sv.numEdicts; e++) {
       parse.CL_EntityNum(e).baseline.copyFrom(EDICT_NUM(e).baseline);
     }
 
@@ -425,7 +425,7 @@ for (const spec of MAPS) {
     for (const c of svs.clients) {
       c.active = false;
     }
-    SV_SpawnServer(map);
+    svSpawnServer(map);
     if (sv.active !== true) {
       throw new Error("could not spawn " + map);
     }
@@ -439,14 +439,14 @@ for (const spec of MAPS) {
     packets = 0;
     let total = 0;
     for (let f = 0; f < FRAMES; f++) {
-      SV_ClearDatagram();
+      svClearDatagram();
       driveClients(f);
-      SV_RunClients();
-      SV_Physics();
+      svRunClients();
+      svPhysics();
       for (const c of svs.clients) {
         if (c.active === true) {
-          c.delta_sequence = c.outgoing_sequence > 0 ?
-            c.outgoing_sequence - 1 :
+          c.deltaSequence = c.outgoingSequence > 0 ?
+            c.outgoingSequence - 1 :
             -1; // acked a frame late
         }
       }
@@ -458,7 +458,7 @@ for (const spec of MAPS) {
         c.cleartime = 0;
       }
       const t = performance.now();
-      SV_SendClientMessages();
+      svSendClientMessages();
       total += performance.now() - t;
 
       for (let k = 0; k < sendCount; k += 3) {
@@ -476,7 +476,7 @@ for (const spec of MAPS) {
     for (const c of svs.clients) {
       if (c.active === true) {
         visible +=
-          c.frames[(c.outgoing_sequence - 1) & 63].entities.num_entities;
+          c.frames[(c.outgoingSequence - 1) & 63].entities.num_entities;
       }
     }
     visible = Math.round(visible / CLIENTS);
@@ -489,7 +489,7 @@ for (const spec of MAPS) {
   results[map] = {
     ...cres,
     mode: dm ? "dm" : "coop",
-    edicts: sv.num_edicts,
+    edicts: sv.numEdicts,
     send_ms_per_frame: +(median(send) / FRAMES).toFixed(4),
     send_us_per_client_frame: +(median(send) / FRAMES / CLIENTS * 1000).toFixed(
       2,

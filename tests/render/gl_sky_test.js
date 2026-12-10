@@ -695,11 +695,11 @@ Deno.test("a brush entity's sky faces are drawn in world space", () => {
     Array.from(mesh.geometry.attributes.position.array.slice(i * 3, i * 3 + 3))
       .map((v) => Math.round(v)).join(" ");
   const oldVieworg = Array.from(r_refdef.vieworg);
-  const oldModels = cl.model_precache.slice();
+  const oldModels = cl.modelPrecache.slice();
 
   withWorld([], () => {
     try {
-      cl.model_precache.fill(null);
+      cl.modelPrecache.fill(null);
       r_refdef.vieworg.set([100, 10, 10]);
       gl_rsurf.R_DrawWorld(); // creates the world group
 
@@ -750,7 +750,7 @@ Deno.test("a brush entity's sky faces are drawn in world space", () => {
     } finally {
       r_refdef.vieworg.set(oldVieworg);
       for (let i = 0; i < oldModels.length; i++) {
-        cl.model_precache[i] = oldModels[i];
+        cl.modelPrecache[i] = oldModels[i];
       }
     }
   });

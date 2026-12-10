@@ -1751,7 +1751,7 @@ function handleVisibilityChange(): void {
 
     // Web-only deviation: a single-player game goes to the menu when the
     // page is hidden (tab switch, app switch, screen lock). In NQ the menu
-    // halts SV_Physics in single player (Host_Frame: svs.maxclients > 1 ||
+    // halts svPhysics in single player (Host_Frame: svs.maxclients > 1 ||
     // key_dest == key_game), so the game is paused when the player
     // returns. The same Escape that handlePointerLockChange sends on
     // desktop; whichever runs first leaves key_dest at key_menu, so the

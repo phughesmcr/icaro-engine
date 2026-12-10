@@ -92,8 +92,8 @@ export const cl_world: RenderWorld = {
   get worldmodel() {
     return cl.worldmodel;
   },
-  get model_precache() {
-    return cl.model_precache;
+  get modelPrecache() {
+    return cl.modelPrecache;
   },
   entities: cl_entities,
   static_entities: cl_static_entities,

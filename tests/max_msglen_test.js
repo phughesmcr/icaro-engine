@@ -14,7 +14,7 @@ import {
 import { contentGame } from "../src/app/client_games.ts";
 import { cls, SIGNONS } from "../src/core/client/client.ts";
 import { sv, svs } from "../src/core/server/server.ts";
-import { SV_SendServerinfo } from "../src/core/server/sv_main.ts";
+import { svSendServerinfo } from "../src/core/server/sv_main.ts";
 import {
   cbufAddText,
   cmdExecuteString,
@@ -84,13 +84,13 @@ Deno.test("loopback: a MAX_MSGLEN reliable message fits behind a full queue of d
 
 Deno.test("a serverinfo over 8000 bytes signs a loopback client on", async () => {
   let first = 1;
-  while (sv.sound_precache[first] !== null) first++;
+  while (sv.soundPrecache[first] !== null) first++;
   // Sound names as long as an Arcane Dimensions one; the files needn't exist
   let bytes = 0;
   let last = first;
   for (; bytes < 9000 && last < MAX_SOUNDS; last++) {
     const name = "maxmsglen/" + "x".repeat(40) + last + ".wav";
-    sv.sound_precache[last] = name;
+    sv.soundPrecache[last] = name;
     bytes += name.length + 1;
   }
 
@@ -99,7 +99,7 @@ Deno.test("a serverinfo over 8000 bytes signs a loopback client on", async () =>
     // As a changelevel does: the client drops its signon (the server's
     // "reconnect"), then gets the new serverinfo
     cmdExecuteString("reconnect", srcCommand);
-    SV_SendServerinfo(client);
+    svSendServerinfo(client);
     assert(
       client.message.overflowed === false,
       "client.message overflowed (SZ_GetSpace)",
@@ -115,7 +115,7 @@ Deno.test("a serverinfo over 8000 bytes signs a loopback client on", async () =>
     for (let i = 0; i < 10; i++) headless_frame();
     assert(client.active === true, "client still connected");
   } finally {
-    for (let i = first; i < last; i++) sv.sound_precache[i] = null;
+    for (let i = first; i < last; i++) sv.soundPrecache[i] = null;
   }
 });
 

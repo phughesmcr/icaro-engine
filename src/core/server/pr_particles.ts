@@ -1,6 +1,6 @@
 // Origin: Quakespasm-Spiked Quake/pr_ext.c; Quakespasm-Spiked Quake/common.c; Quakespasm-Spiked Quake/sv_main.c; Quakespasm-Spiked Quake/host_cmd.c
 // The server's side of scripted particle effects: the effect names it has
-// numbered (sv.particle_precache), the builtins that send an effect by number,
+// numbered (sv.particlePrecache), the builtins that send an effect by number,
 // and the names' way to late joiners and savegames.
 
 import {
@@ -42,7 +42,7 @@ import { pr_checkextension } from "../progs/pr_builtins.ts";
 import { server_context, SV_Server } from "../host/server_context.ts";
 import { prExtfields } from "../progs/pr_edict.ts";
 import type { Edict } from "../progs/progs.ts";
-import { type client_t, ss_loading, svs } from "./server.ts";
+import { type Client, ss_loading, svs } from "./server.ts";
 
 /** The names effectinfo gives engine events, precached ahead of the file's */
 const EFFECTINFO_NAMES: readonly string[] = [
@@ -101,7 +101,7 @@ function warnLate(name: string): void {
  */
 function precache(name: string): number {
   const sv = SV_Server();
-  const names = sv.particle_precache;
+  const names = sv.particlePrecache;
   for (let i = 1; i < MAX_PARTICLETYPES; i++) {
     const have = names[i];
     if (have === name) return i;
@@ -121,7 +121,7 @@ function precache(name: string): number {
  * was one of these.
  * @see Quakespasm-Spiked Quake/pr_edict.c ED_ParseEdict
  */
-export function SV_ParseEffectKey(
+export function svParseEffectKey(
   ent: Edict,
   key: string,
   value: string,
@@ -143,7 +143,7 @@ export function SV_ParseEffectKey(
   return true;
 }
 
-server_context.SV_ParseEffectKey = SV_ParseEffectKey;
+server_context.svParseEffectKey = svParseEffectKey;
 
 /** An entity's particle effect number, from its field if the progs has one */
 function effectNum(ent: Edict, ofs: number, own: number): number {
@@ -152,12 +152,12 @@ function effectNum(ent: Edict, ofs: number, own: number): number {
 }
 
 /** @see Quakespasm-Spiked Quake/sv_main.c SVFTE_BuildSnapshotForClient */
-export function SV_TrailEffect(ent: Edict): number {
+export function svTrailEffect(ent: Edict): number {
   return effectNum(ent, prExtfields.traileffectnum, ent.traileffectnum);
 }
 
 /** @see Quakespasm-Spiked Quake/sv_main.c SVFTE_BuildSnapshotForClient */
-export function SV_EmitEffect(ent: Edict): number {
+export function svEmitEffect(ent: Edict): number {
   return effectNum(ent, prExtfields.emiteffectnum, ent.emiteffectnum);
 }
 
@@ -189,19 +189,19 @@ function precacheEffectInfo(): void {
  * particleeffectnum = #335: float(string effectname)
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_sv_particleeffectnum
  */
-export function PF_particleeffectnum(): void {
+export function pfParticleeffectnum(): void {
   const s = G_STRING(OFS_PARM0);
   G_FLOAT_SET(OFS_RETURN, 0);
   if (!s) return;
   const sv = SV_Server();
   if (
-    sv.particle_precache[1] === null &&
+    sv.particlePrecache[1] === null &&
     (s.startsWith("effectinfo.") ||
       cvarVariableString("r_particledesc").includes("effectinfo"))
   ) {
     precacheEffectInfo();
   }
-  const known = sv.particle_precache.includes(s);
+  const known = sv.particlePrecache.includes(s);
   const index = precache(s);
   if (index === 0) prRunError("PF_particleeffectnum: overflow");
   if (
@@ -219,7 +219,7 @@ export function PF_particleeffectnum(): void {
  * tells them apart.
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_sv_trailparticles
  */
-export function PF_trailparticles(): void {
+export function pfTrailparticles(): void {
   const entityFirst = G_INT(OFS_PARM1) >>> 0 >= MAX_EDICTS;
   const entity = G_EDICTNUM(entityFirst ? OFS_PARM0 : OFS_PARM1);
   const effect = G_FLOAT(entityFirst ? OFS_PARM1 : OFS_PARM0) | 0;
@@ -239,7 +239,7 @@ export function PF_trailparticles(): void {
  * void(float effectnum, vector origin, optional vector dir, optional float count)
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_sv_pointparticles
  */
-export function PF_pointparticles(): void {
+export function pfPointparticles(): void {
   const effect = G_FLOAT(OFS_PARM0) | 0;
   const org = G_VECTOR(OFS_PARM1);
   const vel = qcvm.prArgc < 3 ? vec3Origin : G_VECTOR(OFS_PARM2);
@@ -267,11 +267,11 @@ export function PF_pointparticles(): void {
  * once all are written.
  * @see Quakespasm-Spiked Quake/sv_main.c SV_SendPrespawnParticlePrecaches
  */
-export function SV_SendParticlePrecaches(client: client_t): boolean {
-  const { particle_precache } = SV_Server();
+export function svSendParticlePrecaches(client: Client): boolean {
+  const { particlePrecache } = SV_Server();
   const msg = client.message;
   for (; client.particleidx < MAX_PARTICLETYPES; client.particleidx++) {
-    const name = particle_precache[client.particleidx];
+    const name = particlePrecache[client.particleidx];
     if (name === null) continue;
     if (msg.cursize + name.length + 4 > msg.maxsize) return false;
     msgWriteByte(msg, svcdp_precache);
@@ -289,8 +289,8 @@ const SAVE_BLOCK = "// QuakeSpasm extended savegame";
  * QC globals hold; none when nothing is numbered.
  * @see Quakespasm-Spiked Quake/host_cmd.c Host_Savegame_f sv.particle_precache
  */
-export function SV_SaveParticlePrecaches(lines: string[]): void {
-  const names = SV_Server().particle_precache;
+export function svSaveParticlePrecaches(lines: string[]): void {
+  const names = SV_Server().particlePrecache;
   const block: string[] = [];
   for (let i = 1; i < MAX_PARTICLETYPES; i++) {
     const name = names[i];
@@ -302,8 +302,8 @@ export function SV_SaveParticlePrecaches(lines: string[]): void {
 }
 
 /** @see Quakespasm-Spiked Quake/host_cmd.c Host_Loadgame_f sv.particle_precache */
-export function SV_LoadParticlePrecaches(lines: readonly string[]): void {
-  const names = SV_Server().particle_precache;
+export function svLoadParticlePrecaches(lines: readonly string[]): void {
+  const names = SV_Server().particlePrecache;
   const start = lines.lastIndexOf(SAVE_BLOCK);
   if (start < 0) return;
   for (const line of lines.slice(start + 1)) {

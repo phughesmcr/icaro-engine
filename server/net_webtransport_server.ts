@@ -849,7 +849,7 @@ async function _readExact(
  * - sock.disconnected is ONLY set by NET_FreeQSocket (after freeing)
  * - We should NOT set it here for sockets assigned to clients
  * - Just set conn.connected = false, which makes WT_QGetMessage return -1
- * - This triggers SV_DropClient -> NET_Close -> WT_Close + NET_FreeQSocket
+ * - This triggers svDropClient -> NET_Close -> WT_Close + NET_FreeQSocket
  *
  * Exception: sockets still in accept.pending were never assigned to a client,
  * so we must clean them up directly (including setting disconnected and freeing).
@@ -908,7 +908,7 @@ function _handleConnectionDeath(sock: QSocket, conn: ClientConnection): void {
   // For sockets already assigned to clients:
   // - DON'T set sock.disconnected = true (would skip NET_Close cleanup)
   // - conn.connected = false makes WT_QGetMessage return -1
-  // - This triggers SV_DropClient -> NET_Close -> WT_Close + NET_FreeQSocket
+  // - This triggers svDropClient -> NET_Close -> WT_Close + NET_FreeQSocket
 }
 
 function _clearPendingAcceptTimer(conn: ClientConnection): void {
@@ -1235,7 +1235,7 @@ function _sendUnreliableOnReliable(
 
 /**
  * Re-read the session's datagram limit and pass it to the engine as
- * sock.maxdatagram (less the transport header), which SV_ClientDatagramSize
+ * sock.maxdatagram (less the transport header), which svClientDatagramSize
  * sizes the client's datagram from. Deno's maxDatagramSize is live: it
  * starts near QUIC's 1200-byte minimum and grows as path MTU discovery
  * probes (on localhost, about 1160 at accept and 1410 half a second later).
@@ -1316,7 +1316,7 @@ export function WT_CanSendUnreliableMessage(sock: QSocket): boolean {
     return false;
   }
 
-  // SV_SendClientDatagram asks this before it builds the frame's datagram
+  // svSendClientDatagram asks this before it builds the frame's datagram
   _refreshMaxDatagramSize(conn);
 
   if (!_datagramLaneUsable(conn)) {

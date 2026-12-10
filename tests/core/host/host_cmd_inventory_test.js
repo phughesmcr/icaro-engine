@@ -103,13 +103,13 @@ Deno.test("version, flush and mcache are registered as in C", () => {
 Deno.test("the view* commands step a viewthing through its model frames", () => {
   const oldProgsSV = server_context.sv;
   const oldStrings = qcvm.prStringsData;
-  const oldNumEdicts = server.sv.num_edicts;
-  const oldPrecache = client.cl.model_precache[3];
-  // the commands read cl.model_precache through the ClientHost
+  const oldNumEdicts = server.sv.numEdicts;
+  const oldPrecache = client.cl.modelPrecache[3];
+  // the commands read cl.modelPrecache through the ClientHost
   const unbind = TC_BindClientHost();
   try {
     // no edicts: C prints a message and does nothing
-    server.sv.num_edicts = 0;
+    server.sv.numEdicts = 0;
     assertEqual(
       output(() => cmd.cmdExecuteString("viewnext")),
       "No viewthing on map\n",
@@ -120,10 +120,10 @@ Deno.test("the view* commands step a viewthing through its model frames", () => 
     const edicts = [{ v: { classname: 1 } }, {
       v: { classname: 8, modelindex: 3, frame: 0 },
     }];
-    server_context.sv = { edicts: edicts, max_edicts: 2 };
-    server.sv.num_edicts = 2;
+    server_context.sv = { edicts: edicts, maxEdicts: 2 };
+    server.sv.numEdicts = 2;
     const frames = ["stand1", "stand2", "run1"].map((name) => ({ name: name }));
-    client.cl.model_precache[3] = {
+    client.cl.modelPrecache[3] = {
       type: types_mod.mod_alias,
       numframes: 3,
       cache: { data: { frames: frames } },
@@ -169,7 +169,7 @@ Deno.test("the view* commands step a viewthing through its model frames", () => 
     mdl.cache.data = { frames: [{ name: "pose1" }, { name: "pose2" }] };
     cmd.cmdExecuteString("viewmodel progs/viewtest.mdl");
     assertEqual(
-      client.cl.model_precache[3],
+      client.cl.modelPrecache[3],
       mdl,
       "model_precache[ modelindex ] is the new model",
     );
@@ -181,7 +181,7 @@ Deno.test("the view* commands step a viewthing through its model frames", () => 
     );
 
     // a brush model has no alias frames: the frame moves, no name is printed
-    client.cl.model_precache[3] = {
+    client.cl.modelPrecache[3] = {
       type: 0,
       numframes: 2,
       cache: { data: null },
@@ -195,8 +195,8 @@ Deno.test("the view* commands step a viewthing through its model frames", () => 
   } finally {
     server_context.sv = oldProgsSV;
     progs.prSetStringsData(oldStrings);
-    server.sv.num_edicts = oldNumEdicts;
-    client.cl.model_precache[3] = oldPrecache;
+    server.sv.numEdicts = oldNumEdicts;
+    client.cl.modelPrecache[3] = oldPrecache;
     unbind();
   }
 });

@@ -27,7 +27,7 @@ import {
 } from "../progs/progs.ts";
 
 /** An open file: its text, one byte per character. */
-interface qc_file_t {
+interface QcFile {
   /** Settings key a written file is saved under; null when open for reading */
   readonly key: string | null;
   data: string;
@@ -36,7 +36,7 @@ interface qc_file_t {
 }
 
 // handles count from 1 (QC_FILE_BASE); a closed one is null and reused
-const files: (qc_file_t | null)[] = [];
+const files: (QcFile | null)[] = [];
 
 const FRIK_FILE_READ = 0;
 const FRIK_FILE_APPEND = 1;
@@ -48,7 +48,7 @@ const FRIK_FILE_WRITE = 2;
  * path that is refused.
  * @see Quakespasm-Spiked Quake/pr_ext.c QC_FixFileName
  */
-export function PR_FixFileName(
+export function prFixFileName(
   name: string,
 ): { path: string; fallback: string | null } | null {
   if (
@@ -64,7 +64,7 @@ export function PR_FixFileName(
   return { path: "data/" + name, fallback: config ? null : name };
 }
 
-function PR_FileKey(dir: string | null, path: string): string {
+function prFileKey(dir: string | null, path: string): string {
   const lower = path.toLowerCase();
   return dir === null || dir === "id1" ?
     USER_FILE_PREFIX + lower :
@@ -74,11 +74,11 @@ function PR_FileKey(dir: string | null, path: string): string {
 // The text of a file: in each directory, first searched first, what was
 // written there, then the game's own (host.ts Host_StoredFile). Only a path
 // under data/ has written text.
-function PR_ReadFile(path: string, written: boolean): string | null {
+function prReadFile(path: string, written: boolean): string | null {
   const found = COM_FindFile(path);
   if (written === true) {
     for (const dir of COM_ModDirs()) {
-      const stored = Storage_GetSetting(PR_FileKey(dir.name, path));
+      const stored = Storage_GetSetting(prFileKey(dir.name, path));
       if (stored !== null) return stored;
       if (found !== null && found.path_id === dir.path_id) break;
     }
@@ -90,10 +90,10 @@ function PR_ReadFile(path: string, written: boolean): string | null {
     }
     return text;
   }
-  return written === true ? Storage_GetSetting(PR_FileKey(null, path)) : null;
+  return written === true ? Storage_GetSetting(prFileKey(null, path)) : null;
 }
 
-function PR_WriteFile(file: qc_file_t): void {
+function prWriteFile(file: QcFile): void {
   if (file.key === null) return;
   if (Storage_SetSetting(file.key, file.data) === false) {
     conWarning("PF_fclose: couldn't save " + file.key + "\n");
@@ -101,7 +101,7 @@ function PR_WriteFile(file: qc_file_t): void {
 }
 
 // the open file of the handle in the first parameter, or null with a warning
-function PR_GetFile(builtin: string): qc_file_t | null {
+function prGetFile(builtin: string): QcFile | null {
   const file = files[Math.trunc(G_FLOAT(OFS_PARM0)) - 1] ?? null;
   if (file === null) conWarning(builtin + ": file not open\n");
   return file;
@@ -113,28 +113,28 @@ function PR_GetFile(builtin: string): qc_file_t | null {
  * which Quakespasm-Spiked truncates (it opens with "w+b").
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_fopen
  */
-export function PF_fopen(): void {
+export function pfFopen(): void {
   const name = G_STRING(OFS_PARM0);
   const mode = Math.trunc(G_FLOAT(OFS_PARM1));
   G_FLOAT_SET(OFS_RETURN, -1);
 
-  const fixed = PR_FixFileName(name);
+  const fixed = prFixFileName(name);
   if (fixed === null) {
     conPrintf("qcfopen: Access denied: " + name + "\n");
     return;
   }
 
-  let file: qc_file_t;
+  let file: QcFile;
   if (mode === FRIK_FILE_READ) {
-    const data = PR_ReadFile(fixed.path, true) ??
-      (fixed.fallback === null ? null : PR_ReadFile(fixed.fallback, false));
+    const data = prReadFile(fixed.path, true) ??
+      (fixed.fallback === null ? null : prReadFile(fixed.fallback, false));
     if (data === null) return;
     file = { key: null, data, offset: 0 };
   } else if (mode === FRIK_FILE_APPEND || mode === FRIK_FILE_WRITE) {
-    const key = PR_FileKey(COM_ModDirs()[0]?.name ?? null, fixed.path);
+    const key = prFileKey(COM_ModDirs()[0]?.name ?? null, fixed.path);
     const data = mode === FRIK_FILE_APPEND ? Storage_GetSetting(key) ?? "" : "";
     file = { key, data, offset: 0 };
-    PR_WriteFile(file); // the file exists from now, as fopen makes it
+    prWriteFile(file); // the file exists from now, as fopen makes it
   } else {
     conWarning("PF_fopen: unsupported mode: " + mode + "\n");
     return;
@@ -151,9 +151,9 @@ export function PF_fopen(): void {
  * temp string, or the null string at the end of the file
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_fgets
  */
-export function PF_fgets(): void {
+export function pfFgets(): void {
   G_INT_SET(OFS_RETURN, 0);
-  const file = PR_GetFile("PF_fgets");
+  const file = prGetFile("PF_fgets");
   if (file === null) return;
   if (file.key !== null) {
     conWarning("PF_fgets: file not open for reading\n");
@@ -173,8 +173,8 @@ export function PF_fgets(): void {
  * void(float handle, string s, ...) fputs = #113
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_fputs
  */
-export function PF_fputs(): void {
-  const file = PR_GetFile("PF_fputs");
+export function pfFputs(): void {
+  const file = prGetFile("PF_fputs");
   const text = pfVarString(1);
   if (file === null) return;
   if (file.key === null) {
@@ -190,10 +190,10 @@ export function PF_fputs(): void {
  * void(float handle) fclose = #111: a written file is saved now
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_fclose
  */
-export function PF_fclose(): void {
-  const file = PR_GetFile("PF_fclose");
+export function pfFclose(): void {
+  const file = prGetFile("PF_fclose");
   if (file === null) return;
-  PR_WriteFile(file);
+  prWriteFile(file);
   files[Math.trunc(G_FLOAT(OFS_PARM0)) - 1] = null;
 }
 
@@ -202,9 +202,9 @@ export function PF_fclose(): void {
  * a server shutting down.
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_frikfile_shutdown
  */
-export function PR_CloseFiles(): void {
+export function prCloseFiles(): void {
   for (const file of files) {
-    if (file !== null) PR_WriteFile(file);
+    if (file !== null) prWriteFile(file);
   }
   files.length = 0;
 }

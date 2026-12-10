@@ -64,8 +64,8 @@ function makeSurface() {
 Deno.test("context loss pauses drawing; restore re-sends the lightmaps", () => {
   const warn = console.warn;
   const oldFrame = r_state.r_framecount;
-  const oldModel = cl.model_precache[1];
-  const oldNext = cl.model_precache[2];
+  const oldModel = cl.modelPrecache[1];
+  const oldNext = cl.modelPrecache[2];
   const oldWorldmodel = cl.worldmodel;
   console.warn = () => {};
 
@@ -81,8 +81,8 @@ Deno.test("context loss pauses drawing; restore re-sends the lightmaps", () => {
       surfedges: [],
     };
     cl.worldmodel = world;
-    cl.model_precache[1] = world;
-    cl.model_precache[2] = null;
+    cl.modelPrecache[1] = world;
+    cl.modelPrecache[2] = null;
     gl_rsurf.GL_BuildLightmaps();
 
     const tex = gl_lightmap.lightmapTextures[0];
@@ -134,8 +134,8 @@ Deno.test("context loss pauses drawing; restore re-sends the lightmaps", () => {
   } finally {
     console.warn = warn;
     loss.GL_ContextLoss_Reset();
-    cl.model_precache[1] = oldModel;
-    cl.model_precache[2] = oldNext;
+    cl.modelPrecache[1] = oldModel;
+    cl.modelPrecache[2] = oldNext;
     cl.worldmodel = oldWorldmodel;
     gl_rsurf.GL_BuildLightmaps();
     r_state.r_framecount = oldFrame;

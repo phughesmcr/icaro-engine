@@ -117,9 +117,9 @@ for (const map of MAPS) {
 
   const world = Mod_ForName("maps/" + map + ".bsp", true);
   cl.worldmodel = world;
-  cl.model_precache = [null, world];
+  cl.modelPrecache = [null, world];
   for (let i = 1; i < world.numsubmodels; i++) {
-    cl.model_precache.push(Mod_ForName("*" + i, true));
+    cl.modelPrecache.push(Mod_ForName("*" + i, true));
   }
 
   const times = [];

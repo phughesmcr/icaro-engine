@@ -26,10 +26,10 @@ const { TC_BindClient, TC_InitClMain } = await import(
   "../../support/client_bind.js"
 );
 await TC_InitClMain();
-const { SV_SendServerinfo } = await import(
+const { svSendServerinfo } = await import(
   "../../../src/core/server/sv_main.ts"
 );
-const { client_t, sv, svs } = await import(
+const { Client, sv, svs } = await import(
   "../../../src/core/server/server.ts"
 );
 const { server_context } = await import(
@@ -208,7 +208,7 @@ async function lazyMapCase(write, check) {
 }
 
 Deno.test("a missing map drops the connection before it is fetched", async () => {
-  // SV_SendServerinfo's layout: the serverinfo, then signon 1 in the same
+  // svSendServerinfo's layout: the serverinfo, then signon 1 in the same
   // message (here NetQuake 15's, with no hello)
   await lazyMapCase((m) => {
     msgWriteByte(m, svc_serverinfo);
@@ -252,11 +252,11 @@ Deno.test("the client reads SV_SendServerinfo's versioned hello", async () => {
     maxclients: svs.maxclients,
     clients: svs.clients,
     edicts: sv.edicts,
-    models: sv.model_precache,
-    sounds: sv.sound_precache,
+    models: sv.modelPrecache,
+    sounds: sv.soundPrecache,
     game: server_context.game,
   };
-  const client = new client_t();
+  const client = new Client();
   client.message.data = client.msgbuf;
   client.message.maxsize = client.msgbuf.length;
   try {
@@ -265,9 +265,9 @@ Deno.test("the client reads SV_SendServerinfo's versioned hello", async () => {
     svs.maxclients = 3;
     svs.clients = [client];
     sv.edicts = [{ v: { message: -1, sounds: 2 } }];
-    sv.model_precache = [null, "maps/__lazy_missing.bsp", "progs/player.mdl"];
-    sv.sound_precache = [null, "weapons/r_exp3.wav"];
-    SV_SendServerinfo(client);
+    sv.modelPrecache = [null, "maps/__lazy_missing.bsp", "progs/player.mdl"];
+    sv.soundPrecache = [null, "weapons/r_exp3.wav"];
+    svSendServerinfo(client);
 
     await lazyMapCase((m) => {
       common.szWrite(
@@ -292,8 +292,8 @@ Deno.test("the client reads SV_SendServerinfo's versioned hello", async () => {
     svs.maxclients = saved.maxclients;
     svs.clients = saved.clients;
     sv.edicts = saved.edicts;
-    sv.model_precache = saved.models;
-    sv.sound_precache = saved.sounds;
+    sv.modelPrecache = saved.models;
+    sv.soundPrecache = saved.sounds;
     server_context.game = saved.game;
   }
 });
@@ -933,8 +933,8 @@ function fuzzClient() {
       await headless_map("start");
       for (let i = 0; i < 30; i++) headless_frame();
       const level = {
-        model_precache: cl.model_precache.slice(),
-        sound_precache: cl.sound_precache.slice(),
+        modelPrecache: cl.modelPrecache.slice(),
+        soundPrecache: cl.soundPrecache.slice(),
         worldmodel: cl.worldmodel,
       };
       cbufAddText("disconnect\n");
@@ -968,7 +968,7 @@ function serverinfo(fuzz, protocol, flags, level, defs) {
     msgWriteByte(m, 1); // maxclients
     msgWriteByte(m, 0); // gametype
     msgWriteString(m, "fuzz");
-    for (const list of [level.model_precache, level.sound_precache]) {
+    for (const list of [level.modelPrecache, level.soundPrecache]) {
       for (let i = 1; i < 4 && list[i]; i++) {
         msgWriteString(m, list[i].name);
       }
@@ -1001,8 +1001,8 @@ async function fuzzServerMessages(protocol, flagList, count) {
     dirty = false;
     CL_ClearStuffText();
     cl.num_statics = 0;
-    cl.model_precache.splice(0, Infinity, ...level.model_precache);
-    cl.sound_precache.splice(0, Infinity, ...level.sound_precache);
+    cl.modelPrecache.splice(0, Infinity, ...level.modelPrecache);
+    cl.soundPrecache.splice(0, Infinity, ...level.soundPrecache);
     cl.worldmodel = level.worldmodel;
     cl.maxclients = 1;
     cl.scores = [new client.scoreboard_t()];

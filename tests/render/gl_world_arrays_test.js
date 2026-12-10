@@ -373,19 +373,19 @@ function litWorld() {
 
 function withWorld(fn) {
   const oldWorldmodel = cl.worldmodel;
-  const oldModels = cl.model_precache.slice();
+  const oldModels = cl.modelPrecache.slice();
   const oldFrame = r_state.r_framecount;
   const mod = litWorld();
   try {
     cl.worldmodel = mod;
-    cl.model_precache.fill(null);
-    cl.model_precache[1] = mod;
+    cl.modelPrecache.fill(null);
+    cl.modelPrecache[1] = mod;
     gl_rsurf.GL_BuildLightmaps();
     fn(mod);
   } finally {
     cl.worldmodel = oldWorldmodel;
     for (let i = 0; i < oldModels.length; i++) {
-      cl.model_precache[i] = oldModels[i];
+      cl.modelPrecache[i] = oldModels[i];
     }
     r_state.r_framecount = oldFrame;
   }
