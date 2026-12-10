@@ -745,7 +745,7 @@ relative to `Quake/` and FTE paths to `engine/`.
 - **Content:** mods tested only on QSS; inferred.
 - **Size:** S.
 
-#### N13. More than 4096 static entities stops the demo
+#### N13. More than 4096 static entities stops the demo **Fixed (#827)**
 
 - **Area:** Client. **Kind:** extension (Ironwail has the same cap).
 - **`src/`:** `src/core/client/cl_parse.ts` `CL_ParseStatic`: `Host_Error`
@@ -914,7 +914,7 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 - **Content:** AD 1.80 declares `MOVETYPE_FOLLOW` (use inferred).
 - **Size:** S.
 
-#### N22. `SOLID_CORPSE` blocks like a box
+#### N22. `SOLID_CORPSE` blocks like a box **Fixed (#847)**
 
 - **Area:** Server. **Kind:** extension (Ironwail has none).
 - **`src/`:** `src/core/server/world.ts` `SV_ClipToLinks`: no case for 5;
