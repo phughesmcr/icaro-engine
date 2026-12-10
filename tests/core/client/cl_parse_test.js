@@ -623,7 +623,7 @@ Deno.test("a bad serverinfo is a Host_Error, not a half-connected client", () =>
  * Writes PROTOCOL_ICARO's versioned hello (protocol.ts), then a maxclients of
  * 0, so a client that reads the whole hello stops at "Bad maxclients (0)"
  */
-function writeHello(m, revision, game, required, optional) {
+function writeHello(m, revision, game, required, optional, maxclients = 0) {
   msgWriteByte(m, svc_serverinfo);
   msgWriteLong(m, PROTOCOL_ICARO);
   msgWriteByte(m, 0); // marker
@@ -633,7 +633,7 @@ function writeHello(m, revision, game, required, optional) {
   for (const word of required) msgWriteLong(m, word);
   msgWriteByte(m, optional.length);
   for (const word of optional) msgWriteLong(m, word);
-  msgWriteByte(m, 0); // maxclients
+  msgWriteByte(m, maxclients);
 }
 
 /**
@@ -737,6 +737,31 @@ Deno.test("a 1015 serverinfo without the hello is refused", () => {
     },
     "Server sent no Icaro hello. Update the client.",
   );
+});
+
+Deno.test("a hello with 255 maxclients, QSS's most, gets as many slots", () => {
+  // a map that is no maps/*.bsp stops the parse before anything is loaded
+  const saved = { maxclients: cl.maxclients, scores: cl.scores };
+  try {
+    expectServerinfoError(
+      (m) => {
+        writeHello(m, ICARO_REVISION, "quake", [], [], 255);
+        msgWriteByte(m, 0); // gametype
+        msgWriteString(m, ""); // level name
+        msgWriteString(m, "nomap"); // the map
+        msgWriteString(m, ""); // end of models
+        msgWriteString(m, ""); // end of sounds
+      },
+      "Bad map name",
+      () => {
+        assertEqual(cl.maxclients, 255, "maxclients");
+        assertEqual(cl.scores.length, 255, "scoreboard slots");
+      },
+    );
+  } finally {
+    cl.maxclients = saved.maxclients;
+    cl.scores = saved.scores;
+  }
 });
 
 // Fuzzed server messages (S10): CL_ParseServerMessage on a client connected

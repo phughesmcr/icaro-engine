@@ -181,7 +181,7 @@ export function createConfig(): GameServerConfig {
 const CONFIG = createConfig();
 
 /**
- * Clamp -maxclients to 1..MAX_PLAYERS_LIMIT (MAX_SCOREBOARD), like
+ * Clamp -maxclients to 1..MAX_PLAYERS_LIMIT (MAX_SERVER_CLIENTS), like
  * Host_Maxplayers_f / NET_Init do in the original engine.
  */
 function clampMaxClients(value: string): number {
