@@ -25,7 +25,10 @@ import {
 } from "../../../core/keys/keys.ts";
 import { type net_room_t } from "../../../core/net/net_main.ts";
 import { coop, skill, teamplay } from "../../../core/server/server.ts";
-import { localServer } from "../../../core/host/local_server.ts";
+import {
+  localServer,
+  localServerLink,
+} from "../../../core/host/local_server.ts";
 import { Turnstile_Cancel } from "../../../platform/ports/input_port.ts";
 import { Sys_PageURL } from "../../../platform/sys.ts";
 import {
@@ -226,9 +229,15 @@ function M_GameOptions_Draw() {
   } else if (menu_state.m_return_reason.length !== 0) {
     M_PrintWhite(0, 160, menu_state.m_return_reason.substring(0, 40));
   } else if (m_host_in_browser) {
-    // Web addition: a hidden tab slows or stops the room (host_hidden.ts)
-    M_Print(0, 160, "Keep this tab in front and the screen on");
-    M_Print(0, 168, "while you host, or the game stalls.");
+    // Web addition: a hidden tab slows or stops the room (host_hidden.ts),
+    // unless its server runs in a Worker, where only a locked phone does
+    if (localServerLink() === null) {
+      M_Print(0, 160, "Keep this tab in front and the screen on");
+      M_Print(0, 168, "while you host, or the game stalls.");
+    } else {
+      M_Print(0, 160, "Keep the screen on while you host: a");
+      M_Print(0, 168, "locked phone stops the game.");
+    }
   }
 
   // Cursor
