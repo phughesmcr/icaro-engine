@@ -1,4 +1,4 @@
-// Origin: WinQuake/sv_user.c; QuakeSpasm Quake/sv_user.c; Ironwail Quake/sv_user.c
+// Origin: WinQuake/sv_user.c; QuakeSpasm Quake/sv_user.c; Ironwail Quake/sv_user.c; Quakespasm-Spiked Quake/sv_user.c
 // server code for moving users
 
 import { Sys_Printf } from "../../platform/sys.ts";
@@ -402,7 +402,7 @@ function DropPunchAngle(ent: edict_t): void {
   );
 }
 
-export function SV_WaterMove(ent: edict_t): void {
+export function SV_WaterMove(ent: edict_t, onladder = false): void {
   // Use cached buffer instead of allocating per-call
   const wishvel = _watermove_wishvel;
 
@@ -413,7 +413,18 @@ export function SV_WaterMove(ent: edict_t): void {
     wishvel[i] = forward[i] * cmd.forwardmove + right[i] * cmd.sidemove;
   }
 
-  if (cmd.forwardmove === 0 && cmd.sidemove === 0 && cmd.upmove === 0) {
+  // Quakespasm-Spiked sv_user.c SV_WaterMove: climbing
+  if (onladder) {
+    wishvel[2] *= 1 + Math.abs(wishvel[2] / 200) * 9; // exaggerate vertical
+    if (ent.v.button2) {
+      wishvel[2] += 400; // jump climbs (turn around and move off to fall)
+    }
+  }
+
+  if (
+    cmd.forwardmove === 0 && cmd.sidemove === 0 && cmd.upmove === 0 &&
+    !onladder
+  ) {
     wishvel[2] -= 60; // drift towards bottom
   } else {
     wishvel[2] += cmd.upmove;
@@ -598,10 +609,10 @@ export function SV_ClientThink(client: client_t): void {
   }
 
   if (
-    (ent.v.waterlevel >= 2) &&
+    (ent.v.waterlevel >= 2 || client.onladder === true) &&
     (ent.v.movetype !== MOVETYPE_NOCLIP)
   ) {
-    SV_WaterMove(ent);
+    SV_WaterMove(ent, client.onladder === true);
     return;
   }
 

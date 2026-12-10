@@ -3,6 +3,7 @@ import { assert, assertEqual, assertNear } from "../../support/assert.js";
 import { edict_t, PR_SetStatements } from "../../../src/core/progs/progs.ts";
 import {
   SV_AddGravity,
+  SV_CheckWater,
   SV_CheckWaterTransition,
   sv_edgefriction,
   sv_freezenonclients,
@@ -70,6 +71,7 @@ import {
 import { svc_stufftext } from "../../../src/games/shared/protocol.ts";
 import {
   CONTENTS_EMPTY,
+  CONTENTS_SOLID,
   CONTENTS_WATER,
 } from "../../../src/core/model/bspfile.ts";
 import { quakeGame } from "../../../src/games/quake/game.ts";
@@ -875,5 +877,115 @@ Deno.test("SV_WalkMove's water jump is the walker's own, with or without an sv_p
       "stepped",
       "another client's water jump doesn't stop the walker's step",
     );
+  });
+});
+
+// A brush entity solid throughout its box, with the contents of skin
+function brushVolume(ent, origin, mins, maxs, skin) {
+  const hull = {
+    firstclipnode: CONTENTS_SOLID,
+    lastclipnode: CONTENTS_SOLID,
+    clipnodes: [],
+    planes: [],
+    clip_mins: new Float32Array(3),
+  };
+  sv.models[2] = { type: 0, hulls: [hull, hull, hull] };
+  ent.v.origin.set(origin);
+  ent.v.mins.set(mins);
+  ent.v.maxs.set(maxs);
+  ent.v.solid = SOLID_BSP;
+  ent.v.modelindex = 2;
+  ent.v.skin = skin;
+  SV_LinkEdict(ent, false);
+}
+
+Deno.test("a water brush entity is swum in, and a ladder one with a wall ahead stops gravity", () => {
+  withSavedServer(() => {
+    withServer(({ client }) => {
+      const edicts = setupWorld(4);
+      const player = edicts[1];
+      client.edict = player;
+      edicts[0].v.solid = SOLID_BSP; // or traces hit a box at the origin
+      edicts[0].v.modelindex = 1;
+      // the world has no brushes to look a point up in
+      const hooks = SV_Phys_TestHooks({
+        SV_PointContents: () => CONTENTS_EMPTY,
+      });
+      player.v.movetype = MOVETYPE_WALK;
+      player.v.mins.set([-16, -16, -24]);
+      player.v.maxs.set([16, 16, 32]);
+      player.v.view_ofs.set([0, 0, 22]);
+
+      brushVolume(edicts[2], [0, 0, 0], [-64, -64, -64], [20, 64, 64], -3);
+      assert(SV_CheckWater(player), "swimming");
+      assertEqual(player.v.waterlevel, 3, "waterlevel");
+      assertEqual(player.v.watertype, CONTENTS_WATER, "watertype");
+      assert(!client.onladder, "water is no ladder");
+
+      edicts[2].v.skin = -16; // CONTENTS_LADDER
+      assert(!SV_CheckWater(player), "a ladder is not water");
+      assert(!client.onladder, "nothing ahead");
+
+      // a wall: a brush solid from x = 20 for a player's hull
+      const wall = edicts[3];
+      sv.models[3] = {
+        type: 0,
+        hulls: [null, {
+          firstclipnode: 0,
+          lastclipnode: 0,
+          clipnodes: [{
+            planenum: 0,
+            children: new Int16Array([CONTENTS_SOLID, CONTENTS_EMPTY]),
+          }],
+          planes: [{ type: 0, dist: -10, normal: [1, 0, 0], signbits: 0 }],
+          clip_mins: new Float32Array([-16, -16, -24]),
+        }],
+      };
+      wall.v.origin.set([30, 0, 0]);
+      wall.v.mins.set([-10, -64, -64]);
+      wall.v.maxs.set([10, 64, 64]);
+      wall.v.solid = SOLID_BSP;
+      wall.v.modelindex = 3;
+      SV_LinkEdict(wall, false);
+      player.v.velocity.fill(0);
+      SV_Physics_Client(player, 1);
+      assert(client.onladder, "a wall ahead");
+      assertEqual(player.v.velocity[2], 0, "no gravity");
+
+      edicts[2].v.skin = -3;
+      edicts[2].v.solid = SOLID_NOT;
+      SV_LinkEdict(edicts[2], false);
+      player.v.velocity.fill(0);
+      SV_Physics_Client(player, 1);
+      assert(player.v.velocity[2] < 0, "falls without the ladder");
+      SV_Phys_TestHooks(hooks);
+    });
+  });
+});
+
+Deno.test("a moving water brush carries the swimmer inside it", () => {
+  withSavedServer(() => {
+    const edicts = setupWorld(4);
+    const restore = SV_TestState({ globals: { self: 0, other: 0, time: 0 } });
+    try {
+      const water = edicts[1];
+      const swimmer = edicts[2];
+      brushVolume(water, [0, 0, 0], [-64, -64, -64], [64, 64, 64], -3);
+      water.v.movetype = MOVETYPE_PUSH;
+      water.v.velocity.set([100, 0, 0]);
+      water.v.ltime = 0;
+      setBox(swimmer, [0, 0, 0], 8);
+      swimmer.v.solid = SOLID_SLIDEBOX;
+      swimmer.v.movetype = MOVETYPE_WALK;
+      SV_LinkEdict(swimmer, false);
+
+      SV_PushMove(water, 0.1);
+
+      assertNear(swimmer.v.origin[0], 10, 0.001, "carried");
+      assertNear(water.v.origin[0], 10, 0.001, "not blocked");
+      assertEqual(water.v.solid, SOLID_BSP, "solid restored");
+    } finally {
+      restore();
+    }
   });
 });

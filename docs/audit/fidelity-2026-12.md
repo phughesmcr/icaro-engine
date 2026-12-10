@@ -830,7 +830,7 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 - **Content:** Arcane Dimensions 1.80 (read).
 - **Size:** M.
 
-#### N18. Brush-entity contents from `skin`, and `SOLID_BSPTRIGGER`
+#### N18. Brush-entity contents from `skin`, and `SOLID_BSPTRIGGER` **Fixed (#PR)**
 
 - **Area:** Server and QuakeC. **Kind:** extension. Merges the QuakeC and
   server findings.
