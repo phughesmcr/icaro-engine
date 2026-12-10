@@ -103,6 +103,20 @@ function withLevel(world, fn) {
 
 const eye = new Float32Array(3);
 
+/**
+ * Runs `fn` with every random number 0.5: a drop is then kept within 768 units
+ * of the eye and culled beyond
+ */
+function withEvenOdds(fn) {
+  const random = Math.random;
+  Math.random = () => 0.5;
+  try {
+    fn();
+  } finally {
+    Math.random = random;
+  }
+}
+
 Deno.test("a texture with a tex_ effect rains from its surfaces", () => {
   const world = ceiling("sky1");
   withLevel(world, () => {
@@ -131,9 +145,22 @@ Deno.test("surfaces nobody sees, or r_part_rain 0, emit nothing", () => {
 
 Deno.test("worldspawn's _texpart_ key names a texture's effect", () => {
   const world = ceiling("clouds", '{\n"_texpart_clouds" "snow"\n}\n');
-  withLevel(world, () => {
-    runSurfaceEmitters(world, 0.5, 1, 7, eye);
-    assert(particles.count > 0, "emits");
-    assertEqual(particles.type[0]?.name, "snow");
-  });
+  // the two drops this owes could both be culled by chance
+  withLevel(world, () =>
+    withEvenOdds(() => {
+      runSurfaceEmitters(world, 0.5, 1, 7, eye);
+      assert(particles.count > 0, "emits");
+      assertEqual(particles.type[0]?.name, "snow");
+    }));
+});
+
+Deno.test("a drop is culled by its distance from the eye", () => {
+  const world = ceiling("sky1");
+  withLevel(world, () =>
+    withEvenOdds(() => {
+      runSurfaceEmitters(world, 0.5, 1, 7, new Float32Array([2000, 0, 0]));
+      assertEqual(particles.count, 0, "too far");
+      runSurfaceEmitters(world, 0.5, 1.5, 7, eye);
+      assert(particles.count > 0, "near enough");
+    }));
 });
