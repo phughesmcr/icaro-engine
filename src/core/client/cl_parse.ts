@@ -660,7 +660,8 @@ export function CL_ParseServerInfo(): void {
 
   // parse signon message
   const str = MSG_ReadString();
-  cl.levelname = str.substring(0, 39);
+  // QuakeSpasm and Ironwail client.h levelname[128] (id: 40)
+  cl.levelname = str.substring(0, 127);
 
   // seperate the printfs so the server message can have a color
   Con_Printf(
