@@ -435,6 +435,7 @@ export class LocalizationStore {
         string: "auto",
         archive: true,
         server: false,
+        rom: false,
         flags: 0,
         value: 0,
         default_string: null,
