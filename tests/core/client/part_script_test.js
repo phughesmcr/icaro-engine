@@ -604,6 +604,8 @@ Deno.test("old names, redirects and namespaces find their effects", () => {
       );
       assertEqual(pscriptFindParticleType("tr_rocket").die, 2, "weak");
       pscriptParseParticleEffectFile("test", "r_partredirect te_gunshot\n");
+      assertEqual(key("te_gunshot"), "other.spark", "only says where it goes");
+      pscriptParseParticleEffectFile("test", 'r_partredirect te_gunshot ""\n');
       assertEqual(key("te_gunshot"), undefined);
     },
   );

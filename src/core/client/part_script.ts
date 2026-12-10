@@ -211,29 +211,31 @@ function typeKey(config: string, name: string): string {
 const redirects = new Map<string, string>();
 
 /**
- * Adds, replaces or, with no `to`, drops a redirect
+ * `r_partredirect [from [to]]`, typed or in a config: lists them all, says
+ * where `from` goes, or sets that (`""`, or `from` itself, drops it)
  * @see Quakespasm-Spiked Quake/r_part_fte.c P_PartRedirect_f
  */
-function redirect(from: string, to: string): void {
-  const a = from.toLowerCase(), b = to.toLowerCase();
-  if (b !== "" && b !== a) redirects.set(a, b);
-  else redirects.delete(a);
-  forgetLookups();
-}
-
-/** `r_partredirect [from [to]]` */
-function partRedirectF(): void {
-  const from = cmdArgv(1);
+function partRedirect(args: string[]): void {
+  const from = (args[0] ?? "").toLowerCase();
   if (from === "") {
     for (const [a, b] of redirects) conPrintf(a + " -> " + b + "\n");
     return;
   }
-  const to = redirects.get(from.toLowerCase());
-  if (cmdArgc() === 2 && to !== undefined) {
-    conPrintf("particle " + from + " is currently remapped to " + to + "\n");
+  const old = redirects.get(from);
+  if (args.length === 1 && old !== undefined) {
+    conPrintf("particle " + from + " is currently remapped to " + old + "\n");
     return;
   }
-  redirect(from, cmdArgv(2));
+  const to = (args[1] ?? "").toLowerCase();
+  if (to !== "" && to !== from) redirects.set(from, to);
+  else redirects.delete(from);
+  forgetLookups();
+}
+
+function partRedirectF(): void {
+  const args: string[] = [];
+  for (let i = 1; i < cmdArgc(); i++) args.push(cmdArgv(i));
+  partRedirect(args);
 }
 
 export function pscriptInit(): void {
@@ -878,7 +880,7 @@ export function pscriptParseParticleEffectFile(
       if (first === "r_effect" || first === "r_trail") {
         associateEffect(first, tokens.slice(1));
       } else if (first === "r_partredirect") {
-        redirect(tokens[1] ?? "", tokens[2] ?? "");
+        partRedirect(tokens.slice(1));
       } else if (
         first === "r_part" && tokens[1] === "namespace" && tokens.length > 2
       ) {
