@@ -201,6 +201,11 @@ export function keyModalActive(): boolean {
   return defaultKeySystem.modalActive();
 }
 
+/** True while `key` is held. @see WinQuake/keys.c keydown */
+export function keyIsDown(key: number): boolean {
+  return defaultKeySystem.isDown(key);
+}
+
 /** Returns the currently highlighted modal choice (`true` = YES, `false` = NO). */
 export function keyModalYes(): boolean {
   return defaultKeySystem.modalYes();
