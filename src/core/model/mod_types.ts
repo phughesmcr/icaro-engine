@@ -11,6 +11,7 @@
  * @module
  */
 
+import type { LightGrid } from "./bsp_lightgrid.ts";
 import { URL_SAFE } from "../../platform/trust.ts";
 import {
   type efrag_t,
@@ -1033,6 +1034,11 @@ export class model_t {
   litfile = false;
   /** QuakeSpasm/Ironwail flag indicating at least one liquid surface has lightmap data. */
   haslitwater = false;
+  /**
+   * The BSPX light grid entities are lit from, or null.
+   * @see Quakespasm-Spiked Quake/gl_model.h qmodel_s.lightgrid
+   */
+  lightgrid: LightGrid | null = null;
   /** Entity lump text string. */
   entities: string | null = null;
   /** Bitmask of `SURF_DRAW*` liquid types that vis sees through (`Mod_CheckWaterVis`). */

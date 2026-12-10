@@ -140,3 +140,38 @@ Deno.test("FTE's counted gunshot reads its count, then its origin", () => {
     msg_state.net_message = saved;
   }
 });
+
+Deno.test("a loaded effect of a temp entity's name draws it", async () => {
+  const script = await import("../../../src/core/client/part_script.ts");
+  const desc = script.r_particledesc.string;
+  const saved = msg_state.net_message;
+  const sb = new common.sizebuf_t();
+  common.SZ_Alloc(sb, 64);
+  const spawned = (type) => {
+    common.SZ_Clear(sb);
+    common.MSG_WriteByte(sb, type);
+    for (let i = 0; i < 3; i++) common.MSG_WriteCoord(sb, 8);
+    common.MSG_BeginReading();
+    const before = script.particles.count;
+    CL_ParseTEnt();
+    return script.particles.count - before;
+  };
+  try {
+    msg_state.net_message = sb;
+    script.PScript_ClearParticles();
+    script.r_particledesc.string = "classic";
+    // the first temp entity settles what is loaded
+    assertEqual(spawned(te.TE_GUNSHOT), 0, "id's");
+    script.PScript_AddEffectInfo(
+      "effectinfo",
+      "effect TE_GUNSHOT\ntype spark\ncountabsolute 3\n",
+      null,
+    );
+    assertEqual(spawned(te.TE_GUNSHOT), 3);
+    assertEqual(spawned(te.TE_SPIKE), 0, "no effect of that name");
+  } finally {
+    msg_state.net_message = saved;
+    script.r_particledesc.string = desc;
+    script.PScript_ClearParticles();
+  }
+});
