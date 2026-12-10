@@ -185,7 +185,7 @@ regressions.
 - **Size:** M (`gl_mesh.ts` sizes its buffers from `MAXALIASTRIS`).
   **Confidence:** read, and confirmed by the refute pass.
 
-### B1. `traceline` that ignores `world` still hits entities with no owner
+### B1. `traceline` that ignores `world` still hits entities with no owner **Fixed (#823)**
 
 - **Where:** Server. `src/core/server/world.ts` `SV_ClipToLinks` (and the
   same test in `SV_ClipToLagged`). Reference: `WinQuake/world.c`
@@ -230,7 +230,7 @@ regressions.
   `Q1BSPS`, on by default. Ironwail is the only later engine without it.
 - **Size:** M. **Confidence:** read.
 
-### B6. QuakeC that writes static entities or sounds byte by byte misparses when Icaro hosts (known)
+### B6. QuakeC that writes static entities or sounds byte by byte misparses when Icaro hosts (known) **Fixed (#880)**
 
 - **Where:** Net and QuakeC. `src/core/common/protocol_defs.ts`
   (`PROTOCOL_ICARO`), `src/core/server/pr_cmds.ts` `PF_WriteByte` to
@@ -310,7 +310,7 @@ regressions.
   `r_wateralpha` (`CVAR_ARCHIVE | CVAR_SHADERSYSTEM`) archived.
 - **Size:** S. **Confidence:** read.
 
-### V7. Key names from QuakeSpasm and Ironwail configs are rejected
+### V7. Key names from QuakeSpasm and Ironwail configs are rejected **Fixed (#869)**
 
 - **Where:** Client and Platform (keys). `src/core/keys/key_tables.ts`
   `keynames`. Reference: `QuakeSpasm Quake/keys.c` and Ironwail `Quake/keys.c`
@@ -376,7 +376,7 @@ regressions.
   quicksave).
 - **Size:** S. **Confidence:** read.
 
-### V10. A player edict with movetype 11 doesn't move
+### V10. A player edict with movetype 11 doesn't move **Fixed (#828)**
 
 - **Where:** Server. `src/core/server/sv_phys.ts` `SV_Physics_Client`.
   Reference: Ironwail `Quake/sv_phys.c` `SV_Physics_Client`
@@ -463,28 +463,28 @@ the row names unless given.
 | C1 **Fixed (#844)** | QuakeC | `src/core/progs/pr_print.ts` `PF_Format5_1f` (`ftos`, `vtos`, `PR_ValueString`) | `WinQuake/pr_cmds.c` `PF_ftos`, `PF_vtos` (`%5.1f`) | `toFixed(1)` rounds ties up (0.25 gives `0.3`; libc gives `0.2`) and drops the sign of -0; `NaN`/`Infinity` where C prints `nan`/`inf`. Whether to print `%5.1f` at all is now [D8](#d8-ftos-and-vtos-number-format); this row is the detail if it stays. | Players reading HUD or centerprint numbers at exact quarters; mods that round-trip `vtos` through `stov`. | Other: `Q_ftoa` (D8); `PR_ValueString` =ref | Other: `ftos` `Q_ftoa`, `vtos` `%f` (D8) | S |
 | C2 **Fixed (#843)** | QuakeC | `src/core/progs/pr_exec.ts` `OP_MUL_V`; `src/core/server/pr_cmds.ts` `PF_walkmove` | `WinQuake/pr_exec.c`, `WinQuake/pr_cmds.c` (`float` locals) | Double intermediates where C rounds to float32 (the dot product, walkmove's yaw in radians). An ulp or so, but it can tip a boundary test on rare frames; AGENTS.md lists float32 rounding as behaviour to keep. QuakeSpasm and QSS use doubles in `PF_normalize` and `PF_vlen`, as `src/` does, so those are dropped. | Deterministic runs compared with C; bench checksums. | =ref (`normalize`, `vlen` =src) | =ref, all float (`engine/qclib/execloop.h`) | S |
 | C3 **Fixed (#844)** | QuakeC | `src/core/progs/pr_print.ts` `PR_UglyValueString` | `WinQuake/pr_edict.c` `PR_UglyValueString` (`%f`) | Save files and autocvar defaults write floats with `String()` (`0.10000000149011612`, `1e-7`) where C writes `0.100000`. Other engines still load them. | Anyone diffing `.sav` text; autocvar strings in the console. | =ref | Other: `%i` when integral, else `%f`; vectors `%i` or `%g` | S |
-| C4 | Server | `src/core/server/sv_move.ts` `SV_NewChaseDir` | `WinQuake/sv_move.c` `SV_NewChaseDir`; QuakeSpasm `abs((int)deltay)` | Compares float distances where C truncates to int first, so near-equal axes swap in rare frames. | Monster chase direction in rare frames; AI determinism. | =ref | =src (`fabs` on floats) | S |
-| C5 | Server | `src/core/host/host_cmd.ts` `Host_Noclip_f`, `Host_Fly_f` | `QuakeSpasm Quake/host_cmd.c` `Host_Noclip_f`, `Host_Fly_f` (Ironwail the same) | Always toggle; QuakeSpasm sets on `noclip 1`/`noclip 0` and prints usage on extra args. `god` and `notarget` already take the argument. | Binds and scripts using `noclip 0` or `fly 1`. | =ref | =src (`engine/server/sv_user.c` `Cmd_Noclip_f`) | S |
+| C4 **Fixed (#815)** | Server | `src/core/server/sv_move.ts` `SV_NewChaseDir` | `WinQuake/sv_move.c` `SV_NewChaseDir`; QuakeSpasm `abs((int)deltay)` | Compares float distances where C truncates to int first, so near-equal axes swap in rare frames. | Monster chase direction in rare frames; AI determinism. | =ref | =src (`fabs` on floats) | S |
+| C5 **Fixed (#836)** | Server | `src/core/host/host_cmd.ts` `Host_Noclip_f`, `Host_Fly_f` | `QuakeSpasm Quake/host_cmd.c` `Host_Noclip_f`, `Host_Fly_f` (Ironwail the same) | Always toggle; QuakeSpasm sets on `noclip 1`/`noclip 0` and prints usage on extra args. `god` and `notarget` already take the argument. | Binds and scripts using `noclip 0` or `fly 1`. | =ref | =src (`engine/server/sv_user.c` `Cmd_Noclip_f`) | S |
 | C6 | Sound | `src/core/sound/snd_dma.ts` `S_Init` | `WinQuake/snd_dma.c` (`_snd_mixahead` archived) | `_snd_mixahead` isn't registered, so exec'ing an id or QuakeSpasm `config.cfg` prints "Unknown command". `snd_noextraupdate` is kept for exactly this reason. | Players importing a `config.cfg`. | =ref | =ref (`s_mixahead`, alias `_snd_mixahead`) | S **Fixed (#850)** |
 | C7 **Fixed (#856)** | Console | `src/core/console/` (not registered) | Ironwail `Quake/console.c` | `con_notifycenter`, `con_notifyfade`, `con_notifyfadetime`, `con_maxcols` don't exist; Ironwail configs print "Unknown command". | Ironwail users carrying configs over. | =src | =src (has `con_notify_x`/`y`/`w`) | S |
-| C8 | Client | `src/core/client/view.ts`, `src/core/draw/gl_screen.ts` | `QuakeSpasm Quake/view.c` `tracepos`; Ironwail `Quake/gl_screen.c` `cl_gun_x`/`y`/`z` | `tracepos` and the gun offset cvars aren't registered. | Mappers using `tracepos`; Ironwail gun-offset configs. | `tracepos` =ref; no gun cvars | Other: no `tracepos`; `cl_gunx`/`y`/`z` | S |
+| C8 **Fixed (#866)** | Client | `src/core/client/view.ts`, `src/core/draw/gl_screen.ts` | `QuakeSpasm Quake/view.c` `tracepos`; Ironwail `Quake/gl_screen.c` `cl_gun_x`/`y`/`z` | `tracepos` and the gun offset cvars aren't registered. | Mappers using `tracepos`; Ironwail gun-offset configs. | `tracepos` =ref; no gun cvars | Other: no `tracepos`; `cl_gunx`/`y`/`z` | S |
 | C9 **Fixed (#822)** | Client | `src/core/client/view.ts`, `src/core/common/v_roll.ts`, `src/core/draw/gl_screen.ts` | Ironwail `Quake/view.c`, `Quake/gl_screen.c` (`CVAR_ARCHIVE`) | `gl_cshiftpercent` and its four per-type cvars, `cl_bob`, `cl_rollangle` and `fov` aren't archived, as in id and QuakeSpasm; Ironwail archives them. | Players who change bob, roll, fov or flashes. | =src | =src, but `fov` archived | S |
 | C10 **Fixed (#852)** | Console | `src/core/console/cvar_registry.ts` `#setInternal` | `QuakeSpasm Quake/cvar.c` `Cvar_SetQuick` (`CVAR_ROM`), `Quake/common.c` | No read-only flag: `registered` and `cmdline` can be set at the console or by QC `cvar_set`. WinQuake had none either. | Rarely anyone. | =ref | =src (no `cmdline`) | S |
-| C11 | Console | `src/core/console/cmd_system.ts` `#alias` | Ironwail `Quake/cmd.c` `Cmd_Alias_f` | With no argument, prints id's listing; with one, Ironwail's. Mixed formats. | Console users. | =ref | Other: id's format, sorted | S |
-| C12 | Console | `src/core/console/cvar_registry.ts` `writeVariables` | Ironwail `Quake/cvar.c` `Cvar_RegisterVariable`, `Cvar_WriteVariables` | `config.cfg` lists archived cvars newest-first (WinQuake's prepended list, commented); QuakeSpasm and Ironwail sort them. | Someone diffing `config.cfg`. | =ref | Near =src: newest-first per group | S |
+| C11 **Fixed (#845)** | Console | `src/core/console/cmd_system.ts` `#alias` | Ironwail `Quake/cmd.c` `Cmd_Alias_f` | With no argument, prints id's listing; with one, Ironwail's. Mixed formats. | Console users. | =ref | Other: id's format, sorted | S |
+| C12 **Fixed (#845)** | Console | `src/core/console/cvar_registry.ts` `writeVariables` | Ironwail `Quake/cvar.c` `Cvar_RegisterVariable`, `Cvar_WriteVariables` | `config.cfg` lists archived cvars newest-first (WinQuake's prepended list, commented); QuakeSpasm and Ironwail sort them. | Someone diffing `config.cfg`. | =ref | Near =src: newest-first per group | S |
 | C13 **Fixed (#812)** | Client | `src/games/quake/sbar.ts` `Sbar_IntermissionNumber` | `WinQuake/sbar.c` `Sbar_IntermissionNumber` | Uses `Math.abs`, so a negative count loses its minus sign. | Only mods that drive kills or secrets negative. | =ref | =ref | S |
-| C14 | Net | `src/core/net/net_main.ts` `PrintSlist` | `WinQuake/net_main.c` `PrintSlist` (`%-15.15s %-15.15s %2u/%2u`) | Columns no longer line up with the header, and long names aren't cut. | Players running `slist`. | =ref | No `slist` command (a menu) | S |
-| C15 | Server | `src/core/host/host_cmd.ts` `Host_Ping_f` | `WinQuake/host_cmd.c` `Host_Ping_f` (`%4i %s`) | Fixed two-space prefix, so the columns don't line up. | Players reading `ping`. | =ref | Other: `%3i %s` | S |
+| C14 **Fixed (#836)** | Net | `src/core/net/net_main.ts` `PrintSlist` | `WinQuake/net_main.c` `PrintSlist` (`%-15.15s %-15.15s %2u/%2u`) | Columns no longer line up with the header, and long names aren't cut. | Players running `slist`. | =ref | No `slist` command (a menu) | S |
+| C15 **Fixed (#836)** | Server | `src/core/host/host_cmd.ts` `Host_Ping_f` | `WinQuake/host_cmd.c` `Host_Ping_f` (`%4i %s`) | Fixed two-space prefix, so the columns don't line up. | Players reading `ping`. | =ref | Other: `%3i %s` | S |
 | C16 | Platform | `src/core/common/com_args_host.ts` `CommandArgs.initArgv`; `src/core/pak/pak_fs.ts` | `WinQuake/common.c` `COM_InitFilesystem` (`-game` sets `com_modified`), `COM_CheckRegistered` | `-game` alone doesn't mark the game modified, so shareware data plus a mod with no pak of its own runs, where C stops with the registered-version error. | Shareware users only. | =ref | Other: never errors | S **Fixed (#833)** |
 | C17 | Platform | `src/core/pak/pak_format.ts` `loadPackDirectory`, `loadPackFile` | `QuakeSpasm Quake/common.c` `COM_LoadPackFile`, `COM_AddGameDirectory` | An empty pak is mounted and the `pakN` loop goes on; QuakeSpasm warns "has no files, ignored" and stops there. | Someone with a stray empty pak. | =ref | =src | S **Fixed (#829)** |
-| C18 | Platform | `src/core/common/path.ts` `COM_StripExtension`, `COM_FileBase` | `WinQuake/common.c`, `QuakeSpasm Quake/common.c` | Strips at a `.` in a directory name (`a.b/c` gives `a`); `COM_FileBase` doesn't return `?model?` for one-letter names. | Almost nobody. | =ref | =ref | S |
-| C19 | Renderer | `src/render/r_part.ts` `R_BlobExplosion` | `WinQuake/r_part.c` `R_BlobExplosion` (`(rand()&8)*0.05`) | Lifetime is 1.0 to 1.35 s in eight steps; C's `&8` gives 1.0 or 1.4 s. | Watching a Spawn explode; demo comparisons. | =ref | =ref (`Classic_BlobExplosion`) | S |
-| C20 | Renderer | `src/render/gl_rlight.ts` `R_RenderDlight`, `R_RenderDlights` | `WinQuake/gl_rlight.c` `R_RenderDlight` | With `gl_flashblend 1`, the corona is still drawn when the view is inside the light, where C only adds the blend and returns. | Only with `gl_flashblend 1` (default 0). | =ref | =ref | S |
-| C21 | Renderer | `src/render/gl_rmain.ts` `R_SetupAliasLighting` | `QuakeSpasm Quake/r_alias.c` `R_SetupAliasLighting` | With `gl_overbright_models 1` (the default) the gun's minimum light is applied before dynamic lights, in id's order, not after them as in QuakeSpasm. | Barely; the gun in a dark spot as a light passes. | =ref | =src (`R_CalcModelLighting`) | S |
-| C22 | Renderer | `src/render/r_part.ts` `R_DrawParticles` | `WinQuake/r_part.c` `R_DrawParticles` | Replaces a negative or over-0.5 s frametime with 0.016; C uses it as is. | Only after hitches and map changes. | =ref | Other: clamps to 0..1 | S |
+| C18 | Platform | `src/core/common/path.ts` `COM_StripExtension`, `COM_FileBase` | `WinQuake/common.c`, `QuakeSpasm Quake/common.c` | Strips at a `.` in a directory name (`a.b/c` gives `a`); `COM_FileBase` doesn't return `?model?` for one-letter names. | Almost nobody. | =ref | =ref | S **Fixed (#838)** |
+| C19 | Renderer | `src/render/r_part.ts` `R_BlobExplosion` | `WinQuake/r_part.c` `R_BlobExplosion` (`(rand()&8)*0.05`) | Lifetime is 1.0 to 1.35 s in eight steps; C's `&8` gives 1.0 or 1.4 s. **Fixed (#814)** | Watching a Spawn explode; demo comparisons. | =ref | =ref (`Classic_BlobExplosion`) | S |
+| C20 | Renderer | `src/render/gl_rlight.ts` `R_RenderDlight`, `R_RenderDlights` | `WinQuake/gl_rlight.c` `R_RenderDlight` | With `gl_flashblend 1`, the corona is still drawn when the view is inside the light, where C only adds the blend and returns. **Fixed (#814)** | Only with `gl_flashblend 1` (default 0). | =ref | =ref | S |
+| C21 | Renderer | `src/render/gl_rmain.ts` `R_SetupAliasLighting` | `QuakeSpasm Quake/r_alias.c` `R_SetupAliasLighting` | With `gl_overbright_models 1` (the default) the gun's minimum light is applied before dynamic lights, in id's order, not after them as in QuakeSpasm. **Fixed (#814)** | Barely; the gun in a dark spot as a light passes. | =ref | =src (`R_CalcModelLighting`) | S |
+| C22 | Renderer | `src/render/r_part.ts` `R_DrawParticles` | `WinQuake/r_part.c` `R_DrawParticles` | Replaces a negative or over-0.5 s frametime with 0.016; C uses it as is. **Fixed (#814)** | Only after hitches and map changes. | =ref | Other: clamps to 0..1 | S |
 | C23 | Model | `src/games/quake/assets.ts` `fullLightModels` | `QuakeSpasm Quake/gl_model.c` `Mod_SetExtraFlags` | `boss.mdl` isn't in the fullbright list; only matters with `gl_overbright_models 0`, where `src/` follows id's flame-only list on purpose. | Fighting Chthon with overbright models off. | =ref | =src (flames only) | S **Fixed (#859)** |
-| C24 | Server | `src/core/server/sv_user.ts` header | `QW/server/sv_user.c` `SV_RunCmd` | The Origin line doesn't list QW, though the file ports `SV_RunCmd`'s per-move loop, so `deno task layers --origins` undercounts QW. | Maintainers. | n/a | n/a | S |
-| C25 | Client | `src/core/keys/key_tables.ts` `keynames` | Ironwail `Quake/keys.c` `keynames` | Ironwail's own names `*_ALT`, `MISC1`, `PADDLE1`-`4` and `TOUCHPAD` are missing (split from V7). | Players pasting an Ironwail config with gamepad binds. | =src (none of these) | =src (its own `GP_*` names instead) | M |
+| C24 **Fixed (#811)** | Server | `src/core/server/sv_user.ts` header | `QW/server/sv_user.c` `SV_RunCmd` | The Origin line doesn't list QW, though the file ports `SV_RunCmd`'s per-move loop, so `deno task layers --origins` undercounts QW. | Maintainers. | n/a | n/a | S |
+| C25 **Fixed (#869)** | Client | `src/core/keys/key_tables.ts` `keynames` | Ironwail `Quake/keys.c` `keynames` | Ironwail's own names `*_ALT`, `MISC1`, `PADDLE1`-`4` and `TOUCHPAD` are missing (split from V7). | Players pasting an Ironwail config with gamepad binds. | =src (none of these) | =src (its own `GP_*` names instead) | M |
 | C26 **Fixed (#862)** | Platform | `src/platform/browser/in_web.ts` `IN_Move` | `WinQuake/in_win.c` `IN_MouseMove`; QuakeSpasm and Ironwail `Quake/in_sdl.c` | With +strafe in noclip, mouse Y changes `forwardmove`; C changes `upmove` when `noclip_anglehack` is set (was V9; noted in `archive/port-review.md`). | Players flying in noclip with +strafe or mouse look off. | =ref (`Quake/in_sdl.c` `IN_MouseMove`) | =src in effect (`engine/client/in_generic.c`: `noclip_anglehack` never set) | S |
 
 Second pass: C1's format question moved to Decisions, and C2 was narrowed.
@@ -718,7 +718,7 @@ relative to `Quake/` and FTE paths to `engine/`.
   five arguments). Inferred.
 - **Size:** S.
 
-#### N11. 32-bit sprites are a fatal error
+#### N11. 32-bit sprites are a fatal error **Fixed (#818)**
 
 - **Area:** Model. **Kind:** extension (QuakeSpasm and Ironwail lack it).
 - **`src/`:** `src/core/model/mod_sprite.ts` `Mod_LoadSpriteModel`:
@@ -797,8 +797,19 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
   marks effects "FTE/QSS only"). Config-only restyles: inferred.
 - **Size:** L (scripted particles and effectinfo on the client, a protocol
   field; the SSQC builtins alone are S).
+- **Part 1 (#878):** `r_part` configs named by `r_particledesc` and
+  `particles/map_<mapname>.cfg`, with the keys falling and splashing particles
+  use.
+- **Part 2 (#884):** `effectinfo.txt` (`r_particledesc "effectinfo"`) with the
+  particlefont atlas, effect chains and lights, and temp entities drawn by a
+  loaded effect of their name.
+- **Part 3 (#886):** models with a trail flag leave the loaded `TR_*` effect
+  (`PScript_ParticleTrail`).
+- **Part 4 (#887):** `particleeffectnum` and `pointparticles`, the names sent
+  to clients and kept in savegames, and configs loaded by a dotted name. The
+  rest of this finding is open.
 
-#### N16. Rain and snow (`DP_TE_PARTICLERAIN`, `DP_TE_PARTICLESNOW`)
+#### N16. Rain and snow (`DP_TE_PARTICLERAIN`, `DP_TE_PARTICLESNOW`) **Partly fixed (#878)**: builtins, message and drawing; AD's weather waits for N15
 
 - **Area:** QuakeC and Client. **Kind:** extension.
 - **`src/`:** absent (`te_particlerain` #409 and `te_particlesnow` #410).
@@ -814,8 +825,12 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
   `te_*` row now says so.
 - **Content:** Arcane Dimensions 1.80 (read).
 - **Size:** M.
+- **Left after #878:** AD still shows no weather. Its `misc_weather` starts the
+  rain only when `FTE_SV_POINTPARTICLES` is offered too
+  ([N15](#n15-point-particles-and-scripted-effects)'s remainder); started by
+  hand, it draws.
 
-#### N17. Surface queries (`DP_QC_GETSURFACE`, #434 to 439)
+#### N17. Surface queries (`DP_QC_GETSURFACE`, #434 to 439) **Fixed (#864)**
 
 - **Area:** QuakeC. **Kind:** extension.
 - **`src/`:** absent.
@@ -830,7 +845,7 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 - **Content:** Arcane Dimensions 1.80 (read).
 - **Size:** M.
 
-#### N18. Brush-entity contents from `skin`, and `SOLID_BSPTRIGGER`
+#### N18. Brush-entity contents from `skin`, and `SOLID_BSPTRIGGER` **Fixed (#876)**
 
 - **Area:** Server and QuakeC. **Kind:** extension. Merges the QuakeC and
   server findings.
@@ -869,7 +884,7 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 - **Content:** jam maps for vanilla progs; inferred.
 - **Size:** S.
 
-#### N20. Riders on a pusher lose `FL_ONGROUND`
+#### N20. Riders on a pusher lose `FL_ONGROUND` **Fixed (#839)**
 
 - **Area:** Server. **Kind:** extension (id and Ironwail do what `src/` does).
 - **`src/`:** `src/core/server/sv_phys.ts` `SV_PushMove`, `SV_PushRotate`
@@ -914,7 +929,7 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
   (use inferred).
 - **Size:** S.
 
-#### N23. `MOVETYPE_BOUNCEMISSILE` (11) on non-players
+#### N23. `MOVETYPE_BOUNCEMISSILE` (11) on non-players **Fixed (#842)**
 
 - **Area:** Server. **Kind:** extension (`src/` matches Ironwail's
   `MOVETYPE_GIB`). Distinct from
@@ -932,7 +947,7 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 - **Content:** AD declares it, Copper defines it (use inferred).
 - **Size:** S.
 
-#### N24. A non-client `MOVETYPE_WALK` entity freezes
+#### N24. A non-client `MOVETYPE_WALK` entity freezes **Fixed (#832)**
 
 - **Area:** Server. **Kind:** extension, but `src/` matches no engine.
 - **`src/`:** `src/core/server/sv_phys.ts` `SV_Physics`: no case for WALK on a
@@ -945,7 +960,7 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 - **Content:** inferred (QC bots, DP-style NPCs).
 - **Size:** S.
 
-#### N25. Per-client entity visibility fields
+#### N25. Per-client entity visibility fields **Fixed (#867)**, except drawing a `viewmodelforclient` entity on its view
 
 - **Area:** Server and QuakeC. **Kind:** extension.
 - **`src/`:** absent (`nodrawtoclient`, `drawonlytoclient`,
@@ -972,7 +987,7 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 - **Content:** none on disk declares it; inferred.
 - **Size:** S.
 
-#### N27. String and cvar builtins past Ironwail's set
+#### N27. String and cvar builtins past Ironwail's set **Fixed (#857, #861)**
 
 - **Area:** QuakeC. **Kind:** extension.
 - **`src/`:** absent from `pr_extbuiltins`: `strstrofs` #221, `strcasecmp`
@@ -1039,7 +1054,7 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 - **Content:** AD declares them and reads none (read); others inferred.
 - **Size:** M.
 
-#### N31. SSQC entry points QSS and FTE call
+#### N31. SSQC entry points QSS and FTE call **Decided: as QuakeSpasm (#882)**
 
 - **Area:** QuakeC and Server. **Kind:** extension.
 - **`src/`:** `src/core/progs/pr_edict.ts` looks up only
@@ -1058,7 +1073,7 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 - **Size:** S for `EndFrame` and `SV_PausedTic`; L for `SV_RunClientCommand`
   and `SV_PlayerPhysics`.
 
-#### N32. HDR-only lighting falls back to grey
+#### N32. HDR-only lighting falls back to grey **Fixed (#826)**
 
 - **Area:** Model. **Kind:** extension (QuakeSpasm and Ironwail lack it).
 - **`src/`:** `src/core/model/bsp_external.ts` `loadLightingData`: `.lit`
@@ -1071,7 +1086,7 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 - **Content:** maps lit with ericw-tools `-hdr` or `-bspxhdr` only; inferred.
 - **Size:** M.
 
-#### N33. BSPX `LIGHTGRID_OCTREE` is ignored
+#### N33. BSPX `LIGHTGRID_OCTREE` is ignored **Fixed (#835)**
 
 - **Area:** Model and Renderer. **Kind:** extension (QuakeSpasm and Ironwail
   lack it).
@@ -1085,7 +1100,7 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 - **Content:** maps compiled with ericw-tools `-lightgrid`; inferred.
 - **Size:** M.
 
-#### N34. BSPX lightmap scale and `_lightmap_scale` are ignored
+#### N34. BSPX lightmap scale and `_lightmap_scale` are ignored **Fixed (#853)**
 
 - **Area:** Model and Renderer. **Kind:** extension (QuakeSpasm and Ironwail
   lack it).
@@ -1100,7 +1115,7 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 - **Content:** maps compiled with ericw-tools 2.0 scale options; inferred.
 - **Size:** L.
 
-#### N35. Skyrooms are not drawn
+#### N35. Skyrooms are not drawn **Fixed (#868)**
 
 - **Area:** Renderer and Server. **Kind:** extension (QuakeSpasm and Ironwail
   lack it).
@@ -1120,13 +1135,13 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 | # | Area | Kind | `src/` | QSS | FTEQW | Differs | Content | Size |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | N36 **Fixed (#824)** | QuakeC | Extension | absent: `setcolor` #401 (Ironwail lacks it) | `pr_ext.c` `PF_setcolors` | `server/pr_cmds.c` `PF_setcolors` | Rerelease CTF's `TeamSetColor` checks `DP_SV_SETCOLOR`, gets false, and stuffs `color` to the client, which works; QSS and FTE set it server-side, which also covers bots. | 2021 rerelease CTF (read) | S |
-| N37 | Client | Extension | `src/core/client/cl_main.ts` `CL_QexEffectLights`; `pr_edict.ts` `PR_FindSupportedEffects` | `cl_main.c` `CL_RelinkEntities` (`EF_RED` 128, `EF_BLUE` 64, `EF_GREEN`) | `client/cl_ents.c` | DP-style coloured glows are dark. Bits 64 and 128 mean the rerelease's effects in Ironwail and colours in QSS. | Inferred | S |
+| N37 | Client | Extension | `src/core/client/cl_main.ts` `CL_ColorEffectLights`; `pr_edict.ts` `PR_FindSupportedEffects` | `cl_main.c` `CL_RelinkEntities` (`EF_RED` 128, `EF_BLUE` 64, `EF_GREEN`) | `client/cl_ents.c` | DP-style coloured glows are dark. Bits 64 and 128 mean the rerelease's effects in Ironwail and colours in QSS. | Inferred | S **Fixed (#881)** |
 | N38 | Sound | Extension | `src/core/sound/snd_dma.ts` `MAX_SFX` 1024, per session | `snd_dma.c` `MAX_SFX` = `MAX_SOUNDS` 2048 | Not checked | A long session across sound-heavy maps loses every new sound past 1024 names. Ironwail has 1024 too. | Inferred | S **Fixed (#850)** |
 | N39 | Sound | Extension | absent: `play2` | `snd_dma.c` `S_Init` | `client/snd_dma.c` `S_Play_f` | `stuffcmd("play2 ...")` prints "Unknown command". QuakeSpasm and Ironwail lack it. | Inferred | S **Fixed (#850)** |
 | N40 | Server | Extension | absent | `sv_phys.c`: `sv_gameplayfix_spawnbeforethinks`, `sv_gameplayfix_bouncedownslopes`, `sv_sound_watersplash`, `sv_sound_land` | `server/sv_phys.c`: similar | Configs print "Unknown command"; a mod's `cvar_set` does nothing. QSS's defaults are vanilla. | Inferred | S |
-| N41 | Client | Regression against QuakeSpasm and Ironwail | `src/core/client/cl_parse.ts` `CL_ParseServerMessage` clears `cl.onground` | `cl_parse.c`: commented out, as in QuakeSpasm and Ironwail | Not found | A message with no clientdata reads as "in the air" for `view.ts` and `cl_simonground`. | None specific | S |
+| N41 **Fixed (#821)** | Client | Regression against QuakeSpasm and Ironwail | `src/core/client/cl_parse.ts` `CL_ParseServerMessage` clears `cl.onground` | `cl_parse.c`: commented out, as in QuakeSpasm and Ironwail | Not found | A message with no clientdata reads as "in the air" for `view.ts` and `cl_simonground`. | None specific | S |
 | N42 | Client | Regression against QSS and Ironwail demos | `src/core/client/cl_parse.ts` `CL_Parse_svc_updatestat`: stat 15 is ping on every protocol | `cl_demo.c` mid-map record writes stat 15 as `STAT_ITEMS` (Ironwail the same) | Not checked | A mid-map deathmatch demo shows the items bitmask as ping. | Inferred | S |
-| N43 | QuakeC | FTE only | `src/core/progs/progs.ts` `PR_SetTempString`: 256-slot ring, as QSS and Ironwail | `pr_cmds.c` `PR_GetTempString` (=src) | qclib tempstrings kept until unreferenced | A tempstring kept in a field without `strzone` survives in FTE and is overwritten after 256 more here. | FTE-only mods; inferred | L |
+| N43 **Decided: as QuakeSpasm (#882)** | QuakeC | FTE only | `src/core/progs/progs.ts` `PR_SetTempString`: 256-slot ring, as QSS and Ironwail | `pr_cmds.c` `PR_GetTempString` (=src) | qclib tempstrings kept until unreferenced | A tempstring kept in a field without `strzone` survives in FTE and is overwritten after 256 more here. | FTE-only mods; inferred | L |
 
 ## Decisions
 
@@ -1149,6 +1164,14 @@ The code changes go in their own PRs.
 | D8 | `ftos` and `vtos` format | As FTEQW: `Q_ftoa`; `pr_brokenfloatconvert` (default 0) restores `%5.1f` |
 | D9 | Rotating pushers | As QSS: only with `DP_SV_ROTATINGBMODEL`, never for the rerelease's progs |
 | D10 | `checkextension` answers | As QSS, for the names whose builtins `src/` has; no Arcane Dimensions 1.42 workaround (only the latest AD is supported) |
+
+Also decided (2026-12-10), as QuakeSpasm, from the second pass's gaps:
+
+- N31:
+  `SV_RunClientCommand` and `SV_PlayerPhysics` stay unsupported; QuakeSpasm
+  calls neither. This does not cover `EndFrame`, which is a separate fix.
+- N43: the temp-string ring stays, with no FTEQW lifetime change (QuakeSpasm
+  rings too, `Quake/pr_cmds.c` `PR_GetTempString`).
 
 ### D1. Loose files and paks
 
@@ -1378,7 +1401,7 @@ is the same question.
 
 **Decided (2026-12-10): as QSS, for the names `src/` can keep.** Icaro
 supports only the latest Arcane Dimensions, so Ironwail's 1.42 workaround
-goes. `pr_qcextensions` (`pr_builtins.ts`) offers 16 names, each only when
+goes. `pr_qcextensions` (`pr_builtins.ts`) offers them, each only when
 every builtin it promises is bound in the asking VM, behind QSS's
 `PR_NotQEX` and protocol gates and its `pr_ext_<name>` cvars.
 `DP_SV_ROTATINGBMODEL` still says no (D9). Moved here from the second

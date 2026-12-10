@@ -7,7 +7,9 @@ import {
 } from "../../support/assert.js";
 import {
   CONTENTS_EMPTY,
+  CONTENTS_LADDER,
   CONTENTS_SOLID,
+  CONTENTS_WATER,
 } from "../../../src/core/model/bspfile.ts";
 import {
   ca_connected,
@@ -16,7 +18,14 @@ import {
   cls,
   SIGNONS,
 } from "../../../src/core/client/client.ts";
-import { movevars, pmove } from "../../../src/core/client/pmove.ts";
+import {
+  movevars,
+  PlayerMove,
+  PM_NQ_Move,
+  PM_PointContents,
+  PM_TestPlayerPosition,
+  pmove,
+} from "../../../src/core/client/pmove.ts";
 import {
   PF_FLY,
   PF_NOCLIP,
@@ -1714,4 +1723,72 @@ Deno.test("_movevars bounds a value too long to be finite", () => {
   } finally {
     Object.assign(movevars, saved);
   }
+});
+
+Deno.test("a brush entity with a water skin is predicted as water, not a floor", () => {
+  withBrush(brushModel(2, 24), pit, () => {
+    // the brush's top is at its origin, 8 above the player's
+    brushMessage(1, 1, [0, 0, 0], [0, 0, 8]);
+    assertEqual(pmove.physents[1].contents, 0, "a plain brush");
+    CL_GetEntityFrame(1).packet_entities.state(0).skin = 253; // water
+    CL_PredictMove();
+    assertEqual(pmove.physents[1].contents, CONTENTS_WATER, "from the byte");
+    assertEqual(
+      PM_PointContents(new Float32Array([0, 0, 0])),
+      CONTENTS_WATER,
+      "inside it",
+    );
+    assert(PM_TestPlayerPosition(new Float32Array(3)), "not solid");
+    const down = PM_NQ_Move(
+      new Float32Array([0, 0, 100]),
+      new Float32Array([0, 0, -100]),
+      false,
+    );
+    assertEqual(down.fraction, 1, "moved through");
+  });
+});
+
+Deno.test("a ladder volume with a wall ahead is climbed with jump", () => {
+  withBrush(brushModel(2, 24), pit, () => {
+    // the world is a wall below x = -4; the ladder a box around the player
+    const wall = brushModel(0, -4);
+    pmove.physents[0].model = wall;
+    pmove.physents[0].origin.fill(0);
+    pmove.physents[0].contents = 0;
+    const ladder = pmove.physents[1];
+    ladder.model = null;
+    ladder.origin.fill(0);
+    ladder.mins.set([-8, -8, -64]);
+    ladder.maxs.set([8, 8, 64]);
+    ladder.contents = CONTENTS_LADDER;
+    pmove.numphysent = 2;
+
+    pmove.nqphysics = true;
+    pmove.movetype = 3; // MOVETYPE_WALK
+    pmove.onground = false;
+    pmove.waterlevel = -1;
+    pmove.nqvalid = false;
+    pmove.waterjumptime = 0;
+    pmove.dead = false;
+    pmove.spectator = false;
+    pmove.origin.fill(0);
+    pmove.velocity.fill(0);
+    pmove.cmd.msec = 14;
+    pmove.cmd.angles.set([0, 180, 0]); // facing the wall
+    pmove.angles.set([0, 180, 0]);
+    pmove.cmd.forwardmove = pmove.cmd.sidemove = pmove.cmd.upmove = 0;
+    pmove.cmd.buttons = 2; // jump
+    PlayerMove();
+    assert(pmove.onladder, "on the ladder");
+    assert(pmove.velocity[2] > 0, `climbs: ${pmove.velocity[2]}`);
+
+    // facing away there is nothing ahead: no ladder, and gravity returns
+    pmove.cmd.angles.set([0, 0, 0]);
+    pmove.cmd.buttons = 0;
+    pmove.waterlevel = -1;
+    pmove.velocity.fill(0);
+    PlayerMove();
+    assert(!pmove.onladder, "off the ladder");
+    assert(pmove.velocity[2] < 0, `falls: ${pmove.velocity[2]}`);
+  });
 });

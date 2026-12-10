@@ -837,6 +837,29 @@ Deno.test("PE_SOLID is sent only on change, carries the box, and clears", () => 
   });
 });
 
+Deno.test("a negative skin reaches the client as its byte", () => {
+  withServer((baselines) => {
+    const player = server_context.sv.edicts[1];
+    const water = solidEdict(
+      server_context.sv.edicts,
+      20,
+      SOLID_BSP,
+      [0, 0, 0],
+      [64, 64, 64],
+    );
+    const p = new packet_entities_t();
+    fillPacket(p, [20], 1);
+    p.state(0).skin = water.v.skin = -3; // CONTENTS_WATER
+    SV_SetStateSolid(p.state(0), water, player);
+    const frames = [];
+    for (let i = 0; i < 64; i++) frames.push({ entities: makePacket() });
+    const msg = makeMsg(1024);
+    SV_EmitPacketEntities({ delta_sequence: -1, frames }, p, msg);
+    const got = decode(msg, { num_entities: 0, entities: [] }, baselines);
+    assert(got[0].skin === 253 && got[0].solid === PS_BSP, `${got[0].skin}`);
+  });
+});
+
 Deno.test("MAX_EDICTS fits the packet entities protocol", () => {
   assert(MAX_EDICTS > 600, `MAX_EDICTS is ${MAX_EDICTS}`);
   assert(MAX_EDICTS - 1 <= PE_ENT_MASK, "entity numbers must fit PE_ENT_BITS");

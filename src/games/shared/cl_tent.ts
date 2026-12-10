@@ -55,6 +55,7 @@ import {
   MAX_VISEDICTS,
 } from "../../core/client/client.ts";
 import { CL_AllocDlight } from "../../core/client/cl_main.ts";
+import { PScript_RunEffect } from "../../core/client/part_script.ts";
 import {
   M_PI,
   vec3_origin,
@@ -137,8 +138,25 @@ function CL_ParseBeam(m: model_t | null) {
   Con_Printf("beam list overflow!\n");
 }
 
+const _mins = new Float32Array(3);
+const _maxs = new Float32Array(3);
+const _dir = new Float32Array(3);
+
+function CL_ReadCoords(out: Float32Array) {
+  for (let i = 0; i < 3; i++) out[i] = MSG_ReadCoord();
+}
+
 function CL_SkipCoords(count: number) {
   for (let i = 0; i < count; i++) MSG_ReadCoord();
+}
+
+/**
+ * Draws the loaded scripted effect of this name at `pos`; false when there is
+ * none, and the caller draws id's.
+ * @see Quakespasm-Spiked Quake/cl_tent.c CL_ParseTEnt
+ */
+function scripted(name: string, pos: Float32Array, count = 1): boolean {
+  return PScript_RunEffect(cl.worldmodel, name, pos, null, count, cl.time);
 }
 
 export function CL_ParseTEnt(): void {
@@ -150,7 +168,9 @@ export function CL_ParseTEnt(): void {
       pos[0] = MSG_ReadCoord();
       pos[1] = MSG_ReadCoord();
       pos[2] = MSG_ReadCoord();
-      cl_particles.runParticleEffect(pos, vec3_origin, 20, 30);
+      if (!scripted("te_wizspike", pos)) {
+        cl_particles.runParticleEffect(pos, vec3_origin, 20, 30);
+      }
       S_StartSound(-1, 0, cl_sfx_wizhit, pos, 1, 1);
       break;
 
@@ -158,7 +178,9 @@ export function CL_ParseTEnt(): void {
       pos[0] = MSG_ReadCoord();
       pos[1] = MSG_ReadCoord();
       pos[2] = MSG_ReadCoord();
-      cl_particles.runParticleEffect(pos, vec3_origin, 226, 20);
+      if (!scripted("te_knightspike", pos)) {
+        cl_particles.runParticleEffect(pos, vec3_origin, 226, 20);
+      }
       S_StartSound(-1, 0, cl_sfx_knighthit, pos, 1, 1);
       break;
 
@@ -167,7 +189,11 @@ export function CL_ParseTEnt(): void {
       pos[0] = MSG_ReadCoord();
       pos[1] = MSG_ReadCoord();
       pos[2] = MSG_ReadCoord();
-      cl_particles.runParticleEffect(pos, vec3_origin, 0, 10);
+      if (
+        !scripted(type === TE_SPIKE ? "te_spike" : "te_spikequad", pos)
+      ) {
+        cl_particles.runParticleEffect(pos, vec3_origin, 0, 10);
+      }
       if (Math.random() * 5 | 0) {
         S_StartSound(-1, 0, cl_sfx_tink1, pos, 1, 1);
       } else {
@@ -188,7 +214,14 @@ export function CL_ParseTEnt(): void {
       pos[0] = MSG_ReadCoord();
       pos[1] = MSG_ReadCoord();
       pos[2] = MSG_ReadCoord();
-      cl_particles.runParticleEffect(pos, vec3_origin, 0, 20);
+      if (
+        !scripted(
+          type === TE_SUPERSPIKE ? "te_superspike" : "te_superspikequad",
+          pos,
+        )
+      ) {
+        cl_particles.runParticleEffect(pos, vec3_origin, 0, 20);
+      }
       if (Math.random() * 5 | 0) {
         S_StartSound(-1, 0, cl_sfx_tink1, pos, 1, 1);
       } else {
@@ -205,18 +238,18 @@ export function CL_ParseTEnt(): void {
       break;
 
     case TEDP_GUNSHOTQUAD:
-    case TEFTE_GUNSHOT_COUNT: // a [byte] of shots follows
-    case TE_GUNSHOT: // bullet hitting wall
+    case TEFTE_GUNSHOT_COUNT: // a [byte] of shots, before the origin
+    case TE_GUNSHOT: { // bullet hitting wall
+      const count = type === TEFTE_GUNSHOT_COUNT ? 20 * MSG_ReadByte() : 20;
       pos[0] = MSG_ReadCoord();
       pos[1] = MSG_ReadCoord();
       pos[2] = MSG_ReadCoord();
-      cl_particles.runParticleEffect(
-        pos,
-        vec3_origin,
-        0,
-        type === TEFTE_GUNSHOT_COUNT ? 20 * MSG_ReadByte() : 20,
-      );
+      const name = type === TEDP_GUNSHOTQUAD ? "te_gunshotquad" : "te_gunshot";
+      if (!scripted(name, pos, count)) {
+        cl_particles.runParticleEffect(pos, vec3_origin, 0, count);
+      }
       break;
+    }
 
     case TEFTE_EXPLOSION_SPRITE: // without its sprite
     case TEDP_EXPLOSIONQUAD:
@@ -225,7 +258,10 @@ export function CL_ParseTEnt(): void {
       pos[0] = MSG_ReadCoord();
       pos[1] = MSG_ReadCoord();
       pos[2] = MSG_ReadCoord();
-      cl_particles.particleExplosion(pos);
+      const name = type === TEDP_EXPLOSIONQUAD ?
+        "te_explosionquad" :
+        "te_explosion";
+      if (!scripted(name, pos)) cl_particles.particleExplosion(pos);
       const dl = CL_AllocDlight(0);
       VectorCopy(pos, dl.origin);
       dl.radius = 350;
@@ -243,7 +279,7 @@ export function CL_ParseTEnt(): void {
       pos[0] = MSG_ReadCoord();
       pos[1] = MSG_ReadCoord();
       pos[2] = MSG_ReadCoord();
-      cl_particles.blobExplosion(pos);
+      if (!scripted("te_tarexplosion", pos)) cl_particles.blobExplosion(pos);
       S_StartSound(-1, 0, cl_sfx_r_exp3, pos, 1, 1);
       break;
 
@@ -269,14 +305,14 @@ export function CL_ParseTEnt(): void {
       pos[0] = MSG_ReadCoord();
       pos[1] = MSG_ReadCoord();
       pos[2] = MSG_ReadCoord();
-      cl_particles.lavaSplash(pos);
+      if (!scripted("te_lavasplash", pos)) cl_particles.lavaSplash(pos);
       break;
 
     case TE_TELEPORT:
       pos[0] = MSG_ReadCoord();
       pos[1] = MSG_ReadCoord();
       pos[2] = MSG_ReadCoord();
-      cl_particles.teleportSplash(pos);
+      if (!scripted("te_teleport", pos)) cl_particles.teleportSplash(pos);
       break;
 
     case TE_EXPLOSION2: { // color mapped explosion
@@ -285,7 +321,9 @@ export function CL_ParseTEnt(): void {
       pos[2] = MSG_ReadCoord();
       const colorStart = MSG_ReadByte();
       const colorLength = MSG_ReadByte();
-      cl_particles.particleExplosion2(pos, colorStart, colorLength);
+      if (!scripted(`te_explosion2_${colorStart}_${colorLength}`, pos)) {
+        cl_particles.particleExplosion2(pos, colorStart, colorLength);
+      }
       const dl2 = CL_AllocDlight(0);
       VectorCopy(pos, dl2.origin);
       dl2.radius = 350;
@@ -313,11 +351,22 @@ export function CL_ParseTEnt(): void {
     // The rest are read and not drawn: Quakespasm-Spiked draws them with
     // scripted particles, or not at all
     case TEDP_PARTICLERAIN:
-    case TEDP_PARTICLESNOW:
-      CL_SkipCoords(9); // mins, maxs, direction
-      MSG_ReadShort(); // count
-      MSG_ReadByte(); // colour
+    case TEDP_PARTICLESNOW: {
+      CL_ReadCoords(_mins);
+      CL_ReadCoords(_maxs);
+      CL_ReadCoords(_dir);
+      const count = MSG_ReadShort() & 0xffff;
+      const colour = MSG_ReadByte();
+      cl_particles.particleWeather(
+        _mins,
+        _maxs,
+        _dir,
+        count,
+        colour,
+        type === TEDP_PARTICLERAIN ? "rain" : "snow",
+      );
       break;
+    }
 
     case TEDP_BLOOD:
     case TEDP_SPARK:

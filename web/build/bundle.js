@@ -109,14 +109,16 @@ export function Client_SourceMap(map, mapURL, rootURL, inputs) {
 /**
  * The Workers and worklets Vite emits beside the page's own assets, which the
  * service worker precaches so they also work offline: the hidden-tab host
- * tick, the tracker music and the underwater sound filter. Each is loaded by
- * URL at run time, so the build fails if one is missing rather than ship a
- * client that silently loses it offline.
+ * tick, the tracker music, the underwater sound filter and the local server
+ * (docs/design/server-worker.md). Each is loaded by URL at run time, so the
+ * build fails if one is missing rather than ship a client that silently loses
+ * it offline.
  */
 export const CLIENT_WORKER_ASSETS = Object.freeze([
   "host_tick_worker",
   "bgm_tracker_worklet",
   "snd_waterfx_worklet",
+  "server_worker",
 ]);
 
 /**

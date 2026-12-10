@@ -1,4 +1,4 @@
-// Origin: QW/client/pmove.c; QW/client/pmovetst.c; WinQuake/sv_user.c; WinQuake/sv_phys.c; WinQuake/world.c; WinQuake/view.c; QuakeSpasm Quake/sv_user.c; Ironwail Quake/sv_user.c
+// Origin: QW/client/pmove.c; QW/client/pmovetst.c; WinQuake/sv_user.c; WinQuake/sv_phys.c; WinQuake/world.c; WinQuake/view.c; QuakeSpasm Quake/sv_user.c; Ironwail Quake/sv_user.c; Quakespasm-Spiked Quake/sv_user.c; Quakespasm-Spiked Quake/sv_phys.c; Quakespasm-Spiked Quake/world.c
 // Shared player movement physics for client-side prediction
 // This code runs identically on both client and server
 
@@ -9,6 +9,7 @@ import {
   CrossProduct,
   DotProduct,
   Length,
+  vec3_origin,
   VectorAdd,
   VectorCopy,
   VectorMA,
@@ -22,10 +23,13 @@ import {
   CONTENTS_CURRENT_0,
   CONTENTS_CURRENT_DOWN,
   CONTENTS_EMPTY,
+  CONTENTS_LADDER,
+  CONTENTS_SKY,
   CONTENTS_SLIME,
   CONTENTS_SOLID,
   CONTENTS_WATER,
 } from "../model/bspfile.ts";
+import { brushBlocks } from "../common/engine_defs.ts";
 
 // Movement constants
 const STEPSIZE = 18;
@@ -39,6 +43,7 @@ export const player_mins = new Float32Array([-16, -16, -24]);
 export const player_maxs = new Float32Array([16, 16, 32]);
 
 // Cached buffers to avoid per-call allocations (Golden Rule #4)
+const _nq_ladder_ahead = new Float32Array(3);
 const _pm_flymove_original_velocity = new Float32Array(3);
 const _pm_flymove_primal_velocity = new Float32Array(3);
 const _pm_flymove_end = new Float32Array(3);
@@ -156,6 +161,7 @@ export class physent_t {
   declare mins: Float32Array; // only for non-bsp models
   declare maxs: Float32Array;
   declare info: number; // for client or server to identify
+  declare contents: number; // a negative skin's contents volume, else 0
 
   constructor() {
     this.origin = new Float32Array(3);
@@ -163,6 +169,7 @@ export class physent_t {
     this.mins = new Float32Array(3);
     this.maxs = new Float32Array(3);
     this.info = 0;
+    this.contents = 0;
   }
 }
 
@@ -191,6 +198,7 @@ export interface playermove_t {
   onground: boolean;
   waterlevel: number;
   watertype: number;
+  onladder: boolean;
   entangles: Float32Array;
   oldorigin: Float32Array;
   nqvalid: boolean;
@@ -225,6 +233,7 @@ export const pmove: playermove_t = {
   onground: false, // FL_ONGROUND, in and out
   waterlevel: -1, // ent->v.waterlevel from the last SV_CheckWater; -1 = unknown
   watertype: CONTENTS_EMPTY,
+  onladder: false, // as waterlevel, of which it is part
   entangles: new Float32Array(3), // ent->v.angles from the last SV_ClientThink
   oldorigin: new Float32Array(3), // ent->v.oldorigin from the last SV_CheckStuck
   nqvalid: false, // entangles and oldorigin come from a predicted step
@@ -263,6 +272,7 @@ for (let i = 0; i < MAX_PHYSENTS; i++) {
 let onground = -1; // -1 = in air, >= 0 = entity index we're standing on
 let waterlevel = 0; // 0 = not in water, 1 = feet, 2 = waist, 3 = eyes
 let watertype = CONTENTS_EMPTY;
+let onladder = false;
 let frametime = 0;
 
 const forward = new Float32Array(3);
@@ -508,6 +518,25 @@ export function PM_PointContents(p: Vec3Read): number {
     return CONTENTS_EMPTY;
   }
 
+  // water, slime, lava or sky brush entities, as world.ts SV_EntityContents
+  for (let i = 1; i < pmove.numphysent; i++) {
+    const pe = pmove.physents[i];
+    let contents = pe.contents;
+    // brush models only, as world.ts entityContents
+    if (contents >= 0 || pe.model === null) {
+      continue;
+    }
+    if (contents <= CONTENTS_CURRENT_0 && contents >= CONTENTS_CURRENT_DOWN) {
+      contents = CONTENTS_WATER;
+    }
+    if (contents > CONTENTS_WATER || contents < CONTENTS_SKY) {
+      continue;
+    }
+    if (insidePhysent(pe, p, false)) {
+      return contents;
+    }
+  }
+
   const hull = pmove.physents[0].model.hulls[0];
   return PM_HullPointContents(hull, hull.firstclipnode, p);
 }
@@ -708,10 +737,41 @@ export function PM_RecursiveHullCheck(
   );
 }
 
+/** Whether a point, or the player's box at `pos`, is inside `pe` */
+function insidePhysent(
+  pe: physent_t,
+  pos: Vec3Read,
+  playerBox: boolean,
+): boolean {
+  let hull;
+  if (pe.model != null) {
+    hull = pe.model.hulls[playerBox ? 1 : 0];
+  } else {
+    VectorSubtract(
+      pe.mins,
+      playerBox ? player_maxs : vec3_origin,
+      _pm_testpos_mins,
+    );
+    VectorSubtract(
+      pe.maxs,
+      playerBox ? player_mins : vec3_origin,
+      _pm_testpos_maxs,
+    );
+    hull = PM_HullForBox(_pm_testpos_mins, _pm_testpos_maxs);
+  }
+
+  VectorSubtract(pos, pe.origin, _pm_testpos_test);
+  return PM_HullPointContents(hull, hull.firstclipnode, _pm_testpos_test) ===
+    CONTENTS_SOLID;
+}
+
 /** Returns false if the given player position is not valid (in solid) */
 export function PM_TestPlayerPosition(pos: Vec3Read): boolean {
   for (let i = 0; i < pmove.numphysent; i++) {
     const pe = pmove.physents[i];
+    if (!brushBlocks(pe.contents)) {
+      continue;
+    }
 
     // get the clipping hull
     let hull;
@@ -753,6 +813,9 @@ export function PM_PlayerMove(start: Vec3Read, end: Vec3Read): pmtrace_t {
 
   for (let i = 0; i < pmove.numphysent; i++) {
     const pe = pmove.physents[i];
+    if (!brushBlocks(pe.contents)) {
+      continue;
+    }
 
     // get the clipping hull
     let hull;
@@ -868,6 +931,9 @@ export function PM_NQ_Move(
   let first = true;
   for (let i = 0; i < pmove.numphysent; i++) {
     const pe = pmove.physents[i];
+    if (!brushBlocks(pe.contents)) {
+      continue;
+    }
 
     // SV_HullForEntity
     let hull;
@@ -1739,9 +1805,17 @@ function PM_NQ_WaterMove() {
       right[i] * pmove.cmd.sidemove;
   }
 
+  // sv_user.ts SV_WaterMove: climbing
+  if (onladder) {
+    wishvel[2] *= 1 + Math.abs(wishvel[2] / 200) * 9;
+    if (pmove.cmd.buttons & BUTTON_JUMP) {
+      wishvel[2] += 400;
+    }
+  }
+
   if (
     pmove.cmd.forwardmove === 0 && pmove.cmd.sidemove === 0 &&
-    pmove.cmd.upmove === 0
+    pmove.cmd.upmove === 0 && !onladder
   ) {
     wishvel[2] -= 60; // drift towards bottom
   } else {
@@ -1946,7 +2020,9 @@ function PM_NQ_ClientThink() {
     return;
   }
 
-  if (waterlevel >= 2 && pmove.movetype !== PM_MOVETYPE_NOCLIP) {
+  if (
+    (waterlevel >= 2 || onladder) && pmove.movetype !== PM_MOVETYPE_NOCLIP
+  ) {
     PM_NQ_WaterMove();
     return;
   }
@@ -2035,7 +2111,9 @@ function PM_NQ_PlayerJump() {
  * SV_CheckWater (WinQuake sv_phys.c). Currents count as water, as in
  * SV_PointContents. Returns true when waterlevel > 1.
  */
-function PM_NQ_CheckWater() {
+function PM_NQ_CheckWater(yaw: number) {
+  onladder = ladderAheadOfPlayer(yaw);
+
   const point = _nq_point;
   point[0] = pmove.origin[0];
   point[1] = pmove.origin[1];
@@ -2061,6 +2139,28 @@ function PM_NQ_CheckWater() {
   }
 
   return waterlevel > 1;
+}
+
+/**
+ * sv_phys.ts ladderAhead: in a ladder volume with something solid just
+ * ahead of the facing `yaw`.
+ */
+function ladderAheadOfPlayer(yaw: number): boolean {
+  let inside = false;
+  for (let i = 1; i < pmove.numphysent && !inside; i++) {
+    const pe = pmove.physents[i];
+    inside = pe.contents === CONTENTS_LADDER &&
+      insidePhysent(pe, pmove.origin, true);
+  }
+  if (!inside) {
+    return false;
+  }
+
+  const ahead = _nq_ladder_ahead;
+  VectorCopy(pmove.origin, ahead);
+  ahead[0] += 24 * Math.cos((Math.PI / 180) * yaw);
+  ahead[1] += 24 * Math.sin((Math.PI / 180) * yaw);
+  return PM_NQ_Move(pmove.origin, ahead, false).fraction < 1;
 }
 
 // SV_PointContents (WinQuake world.c): world hull 0, currents become water
@@ -2464,6 +2564,7 @@ function PM_NQ_PlayerMove() {
       waterlevel = pmove.waterlevel;
       watertype = pmove.watertype;
     }
+    onladder = false;
     PM_NQ_ClientThink();
     VectorMA(pmove.origin, frametime, pmove.velocity, pmove.origin);
     pmove.nqvalid = true;
@@ -2478,10 +2579,11 @@ function PM_NQ_PlayerMove() {
 
   // last frame's SV_CheckWater result
   if (pmove.waterlevel < 0) {
-    PM_NQ_CheckWater();
+    PM_NQ_CheckWater(pmove.angles[YAW]);
   } else {
     waterlevel = pmove.waterlevel;
     watertype = pmove.watertype;
+    onladder = pmove.onladder;
   }
 
   if (pmove.nqvalid !== true) {
@@ -2535,7 +2637,10 @@ function PM_NQ_PlayerMove() {
     PM_NQ_FlyMove(frametime, false);
   } else {
     // MOVETYPE_WALK
-    if (!PM_NQ_CheckWater() && !(pmove.waterjumptime > 0)) {
+    if (
+      !PM_NQ_CheckWater(pmove.entangles[YAW]) && !(pmove.waterjumptime > 0) &&
+      !onladder
+    ) {
       pmove.velocity[2] -= movevars.entgravity * movevars.gravity * frametime; // SV_AddGravity
     }
 
@@ -2544,6 +2649,7 @@ function PM_NQ_PlayerMove() {
   }
 
   pmove.waterlevel = waterlevel;
+  pmove.onladder = onladder;
   pmove.watertype = watertype;
   pmove.nqvalid = true;
   onground = pmove.onground ? 0 : -1;

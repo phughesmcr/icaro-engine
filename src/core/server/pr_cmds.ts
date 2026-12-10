@@ -82,7 +82,11 @@ import {
   ED_Free,
   ED_PrintEdicts,
   ED_PrintNum,
+  pr_extfields,
 } from "../progs/pr_edict.ts";
+import { PF_particleeffectnum, PF_pointparticles } from "./pr_particles.ts";
+import { sv_gravity } from "../common/phys_cvars.ts";
+import { SV_CheckVelocity, sv_maxvelocity } from "./sv_phys.ts";
 import { ED_Print } from "../progs/pr_print.ts";
 import { PR_RunError } from "../progs/pr_exec.ts";
 import {
@@ -115,6 +119,21 @@ import {
 import { Cbuf_AddText } from "../console/cmd.ts";
 import { SV_ExecuteUserCommand } from "./sv_user.ts";
 import {
+  PF_getsurfaceclippedpoint,
+  PF_getsurfacenearpoint,
+  PF_getsurfacenormal,
+  PF_getsurfacenumpoints,
+  PF_getsurfacepoint,
+  PF_getsurfacetexture,
+} from "./pr_surfaces.ts";
+import {
+  PF_fclose,
+  PF_fgets,
+  PF_fopen,
+  PF_fputs,
+  PR_CloseFiles,
+} from "./pr_files.ts";
+import {
   customstat_t,
   FL_FLY,
   FL_ONGROUND,
@@ -130,19 +149,24 @@ import {
 import { Mod_ForName, Mod_PointInLeaf } from "../model/model.ts";
 import { Mod_LeafPVS } from "../model/mod_shared.ts";
 import {
+  ICARO_BASELINE_BITS,
   svc_centerprint,
   svc_lightstyle,
   svc_print,
-  svc_spawnstatic,
-  svc_spawnstaticsound,
+  svc_spawnstatic2,
+  svc_spawnstaticsound2,
   svc_stufftext,
+  svc_temp_entity,
   svc_updatecolors,
+  TEDP_PARTICLERAIN,
+  TEDP_PARTICLESNOW,
 } from "../common/protocol_defs.ts";
 import { type builtin_t, PR_GlobalStruct, qcvm } from "../progs/progs_state.ts";
 import { PR_ParmKey } from "./progdefs.ts";
 import { server_context, SV_Server } from "../host/server_context.ts";
 import {
   PF_acos,
+  PF_anglemod,
   PF_ArgC,
   PF_ArgV,
   PF_asin,
@@ -155,8 +179,12 @@ import {
   PF_checkextension,
   PF_chr2str,
   PF_Cos,
+  PF_crossproduct,
   PF_cvar,
+  PF_cvar_defstring,
   PF_cvar_set,
+  PF_cvar_string,
+  PF_cvar_type,
   PF_dprint,
   PF_etos,
   PF_fabs,
@@ -164,30 +192,50 @@ import {
   PF_floor,
   PF_ftoi,
   PF_ftos,
+  PF_htos,
+  PF_infoadd,
+  PF_infoget,
   PF_itof,
+  PF_itos,
   PF_localcmd,
   PF_max,
   PF_min,
   PF_mod,
   PF_normalize,
   PF_pow,
+  PF_print,
   PF_random,
+  PF_randomvec,
   PF_rint,
   PF_Sin,
   PF_sprintf,
   PF_Sqrt,
   PF_stof,
+  PF_stoh,
+  PF_stoi,
   PF_stov,
   PF_str2chr,
   PF_strcat,
   PF_strconv,
+  PF_strdecolorize,
+  PF_strftime,
+  PF_strireplace,
   PF_strlen,
+  PF_strlennocol,
+  PF_strncasecmp,
+  PF_strncmp,
+  PF_strpad,
+  PF_strreplace,
+  PF_strstrofs,
+  PF_strtolower,
+  PF_strtoupper,
   PF_strunzone,
   PF_strzone,
   PF_substring,
   PF_tan,
   PF_Tokenize,
   PF_tokenize_console,
+  PF_tokenizebyseparator,
   PF_traceoff,
   PF_traceon,
   PF_VarString,
@@ -386,6 +434,38 @@ function PF_centerprint(): void {
   }
 }
 
+/**
+ * DarkPlaces' rain and snow: (vector min, vector max, vector velocity,
+ * float count, float colour), unreliably to every client. Quakespasm-Spiked
+ * leaves out the clients without FTE's protocol extensions; all of Icaro's
+ * speak PROTOCOL_ICARO.
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_sv_te_particlerain
+ */
+function sendWeather(type: number): void {
+  const count = Math.min(G_FLOAT(OFS_PARM3), 65535);
+  // 43: more than the message takes
+  const { datagram } = SV_Server();
+  if (count < 1 || datagram.cursize > datagram.maxsize - 43) return;
+  MSG_WriteByte(datagram, svc_temp_entity);
+  MSG_WriteByte(datagram, type);
+  for (let parm = OFS_PARM0; parm <= OFS_PARM2; parm += 3) {
+    const v = G_VECTOR(parm);
+    for (let i = 0; i < 3; i++) MSG_WriteCoord(datagram, v[i]);
+  }
+  MSG_WriteShort(datagram, count | 0);
+  MSG_WriteByte(datagram, G_FLOAT(OFS_PARM4) | 0);
+}
+
+/** te_particlerain = #409 */
+function PF_te_particlerain(): void {
+  sendWeather(TEDP_PARTICLERAIN);
+}
+
+/** te_particlesnow = #410 */
+function PF_te_particlesnow(): void {
+  sendWeather(TEDP_PARTICLESNOW);
+}
+
 /** particle(origin, color, count) */
 function PF_particle(): void {
   const org = G_VECTOR(OFS_PARM0);
@@ -422,12 +502,13 @@ function PF_ambientsound(): void {
     return;
   }
 
-  // PROTOCOL_ICARO (protocol.ts): 4-byte coords and a short sound index
+  // PROTOCOL_ICARO (protocol.ts): 4-byte coords and, in
+  // svc_spawnstaticsound2, a short sound index
   SV_ReserveSignonSpace(1 + 3 * 4 + 2 + 1 + 1);
 
   // write it to the signon buffer
   const signon = PF_Signon();
-  MSG_WriteByte(signon, svc_spawnstaticsound);
+  MSG_WriteByte(signon, svc_spawnstaticsound2);
   for (let i = 0; i < 3; i++) {
     MSG_WriteCoord(signon, pos[i]);
   }
@@ -518,6 +599,11 @@ function PF_traceline(): void {
     traceline_trace,
   );
 
+  PR_SetTraceGlobals(trace);
+}
+
+// the trace_ globals of traceline and tracetoss
+function PR_SetTraceGlobals(trace: trace_t): void {
   const globals = PR_GlobalStruct();
   globals.trace_allsolid = trace.allsolid ? 1 : 0;
   globals.trace_startsolid = trace.startsolid ? 1 : 0;
@@ -534,6 +620,49 @@ function PF_traceline(): void {
   }
   globals.trace_inopen = trace.inopen ? 1 : 0;
   globals.trace_inwater = trace.inwater ? 1 : 0;
+}
+
+/**
+ * void(entity ent, entity ignore) tracetoss = #64: follows the entity's toss
+ * path for up to ten seconds, to the first hit that isn't `ignore`, and
+ * leaves the last move in the trace_ globals, with a fraction of 0. As
+ * there, the path starts from the velocity before SV_CheckVelocity.
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_TraceToss
+ */
+function PF_tracetoss(): void {
+  const ent = G_EDICT(OFS_PARM0);
+  if (ent === PR_Edicts()[0]) {
+    Con_Warning("tracetoss: can not use world entity\n");
+  }
+  const ignore = G_EDICT(OFS_PARM1);
+
+  const own = pr_extfields.gravity >= 0 ?
+    ent._fieldAccessor.getFloat(pr_extfields.gravity) :
+    0;
+  const gravity = (own !== 0 ? own : 1) * sv_gravity.value * 0.05;
+  const origin = new Float32Array(ent.v.origin);
+  const velocity = new Float32Array(ent.v.velocity);
+  const move = new Float32Array(3);
+  const end = new Float32Array(3);
+  SV_CheckVelocity(ent);
+
+  let trace!: trace_t;
+  for (let i = 0; i < 200; i++) {
+    velocity[2] -= gravity;
+    VectorScale(velocity, 0.05, move);
+    VectorAdd(origin, move, end);
+    trace = SV_Move(origin, ent.v.mins, ent.v.maxs, end, MOVE_NORMAL, ent);
+    VectorCopy(trace.endpos, origin);
+    if (trace.fraction < 1 && trace.ent !== null && trace.ent !== ignore) break;
+
+    const speed = Math.hypot(velocity[0], velocity[1], velocity[2]);
+    if (speed > sv_maxvelocity.value) {
+      VectorScale(velocity, sv_maxvelocity.value / speed, velocity);
+    }
+  }
+
+  trace.fraction = 0;
+  PR_SetTraceGlobals(trace);
 }
 
 // PF_checkclient
@@ -1235,13 +1364,13 @@ function PF_makestatic(): void {
   }
   //johnfitz
 
-  // PROTOCOL_ICARO (protocol.ts): a short model index, a short frame,
-  // 4-byte coords and an alpha byte (Ironwail's svc_spawnstatic2 sends
-  // them with B_LARGEMODEL, B_LARGEFRAME and B_ALPHA)
-  SV_ReserveSignonSpace(1 + 2 + 2 + 2 + 3 * (4 + 1) + 1);
+  // svc_spawnstatic2 with a short model index, a short frame and an alpha
+  // byte (ICARO_BASELINE_BITS), and PROTOCOL_ICARO's 4-byte coords
+  SV_ReserveSignonSpace(1 + 1 + 2 + 2 + 2 + 3 * (4 + 1) + 1);
 
   const signon = PF_Signon();
-  MSG_WriteByte(signon, svc_spawnstatic);
+  MSG_WriteByte(signon, svc_spawnstatic2);
+  MSG_WriteByte(signon, ICARO_BASELINE_BITS);
   MSG_WriteShort(signon, ent.v.modelindex | 0);
   MSG_WriteShort(signon, ent.v.frame | 0);
   MSG_WriteByte(signon, ent.v.colormap | 0);
@@ -1806,6 +1935,10 @@ export const pr_extbuiltins: pr_extbuiltin_t[] = [
   ["bound", PF_bound, 96, "DP_QC_MINMAXBOUND"], // float(float minimum, float val, float maximum)
   ["pow", PF_pow, 97, "DP_QC_SINCOSSQRTPOW"], // float(float value, float exp)
   ["checkextension", PF_checkextension, 99, null], // float(string extname)
+  ["fopen", PF_fopen, 110, "FRIK_FILE"], // float(string filename, float mode)
+  ["fclose", PF_fclose, 111, "FRIK_FILE"], // void(float fhandle)
+  ["fgets", PF_fgets, 112, "FRIK_FILE"], // string(float fhandle)
+  ["fputs", PF_fputs, 113, "FRIK_FILE"], // void(float fhandle, string s, ...)
   ["strlen", PF_strlen, 114, "FRIK_FILE"], // float(string s)
   ["strcat", PF_strcat, 115, "FRIK_FILE"], // string(string s1, ...)
   ["substring", PF_substring, 116, "FRIK_FILE"], // string(string s, float start, float length)
@@ -1840,6 +1973,12 @@ export const pr_extbuiltins: pr_extbuiltin_t[] = [
   ["registercommand", PF_Fixme, 352, null],
   ["vectorvectors", PF_vectorvectors, 432, "DP_QC_VECTORVECTORS"], // void(vector dir)
   ["setcolors", PF_setcolors, 401, null], // void(entity e, float colors)
+  ["getsurfacenumpoints", PF_getsurfacenumpoints, 434, null], // float(entity e, float s)
+  ["getsurfacepoint", PF_getsurfacepoint, 435, null], // vector(entity e, float s, float n)
+  ["getsurfacenormal", PF_getsurfacenormal, 436, null], // vector(entity e, float s)
+  ["getsurfacetexture", PF_getsurfacetexture, 437, null], // string(entity e, float s)
+  ["getsurfacenearpoint", PF_getsurfacenearpoint, 438, null], // float(entity e, vector p)
+  ["getsurfaceclippedpoint", PF_getsurfaceclippedpoint, 439, null], // vector(entity e, float s, vector p)
   ["clientcommand", PF_clientcommand, 440, "KRIMZON_SV_PARSECLIENTCOMMAND"], // void(entity e, string s)
   ["tokenize", PF_Tokenize, 441, "KRIMZON_SV_PARSECLIENTCOMMAND"], // float(string s)
   ["argv", PF_ArgV, 442, "KRIMZON_SV_PARSECLIENTCOMMAND"], // string(float n)
@@ -1849,10 +1988,43 @@ export const pr_extbuiltins: pr_extbuiltin_t[] = [
   ["atan", PF_atan, 473, "DP_QC_ASINACOSATANATAN2TAN"], // float(float t)
   ["atan2", PF_atan2, 474, "DP_QC_ASINACOSATANATAN2TAN"], // float(float c, float s)
   ["tan", PF_tan, 475, "DP_QC_ASINACOSATANATAN2TAN"], // float(float a)
+  ["te_particlerain", PF_te_particlerain, 409, null], // void(vector min, vector max, vector vel, float count, float color)
+  ["te_particlesnow", PF_te_particlesnow, 410, null], // void(vector min, vector max, vector vel, float count, float color)
+  ["particleeffectnum", PF_particleeffectnum, 335, null], // float(string effectname)
+  ["pointparticles", PF_pointparticles, 337, null], // void(float effectnum, vector origin, optional vector dir, optional float count)
   ["tokenize_console", PF_tokenize_console, 514, "DP_QC_TOKENIZE_CONSOLE"], // float(string str)
   ["sprintf", PF_sprintf, 627, "DP_QC_SPRINTF"], // string(string fmt, ...)
   // Quakespasm-Spiked, numberless: last, so the slots above keep Ironwail's
   ["infokeyf", PF_infokeyf, 0, null], // float(entity e, string key)
+  // Quakespasm-Spiked's string, cvar and maths extensions (its numbers);
+  // crossproduct is numberless, so it stays after infokeyf
+  ["tracetoss", PF_tracetoss, 64, null], // void(entity ent, entity ignore)
+  ["randomvec", PF_randomvec, 91, null], // vector()
+  ["anglemod", PF_anglemod, 102, null], // float(float value)
+  ["strstrofs", PF_strstrofs, 221, "FTE_STRINGS"], // float(string s, string sub, ...)
+  ["strpad", PF_strpad, 225, "FTE_STRINGS"], // string(float pad, string s, ...)
+  ["infoadd", PF_infoadd, 226, "FTE_STRINGS"], // string(string old, string key, string value, ...)
+  ["infoget", PF_infoget, 227, "FTE_STRINGS"], // string(string info, string key)
+  ["strncmp", PF_strncmp, 228, "FTE_STRINGS"], // float(string s1, string s2, ...)
+  ["strcasecmp", PF_strncasecmp, 229, "FTE_STRINGS"], // float(string s1, string s2)
+  ["strncasecmp", PF_strncasecmp, 230, "FTE_STRINGS"], // float(string s1, string s2, float len, ...)
+  ["stoi", PF_stoi, 259, null], // int(string s)
+  ["itos", PF_itos, 260, null], // string(int i)
+  ["stoh", PF_stoh, 261, null], // int(string s)
+  ["htos", PF_htos, 262, null], // string(int i)
+  ["print", PF_print, 339, null], // void(string s, ...)
+  ["cvar_string", PF_cvar_string, 448, null], // string(string cvarname)
+  ["strlennocol", PF_strlennocol, 476, null], // float(string s)
+  ["strdecolorize", PF_strdecolorize, 477, null], // string(string s)
+  ["strftime", PF_strftime, 478, "DP_QC_STRFTIME"], // string(float uselocaltime, string format, ...)
+  ["tokenizebyseparator", PF_tokenizebyseparator, 479, null], // float(string s, string sep, ...)
+  ["strtolower", PF_strtolower, 480, "DP_QC_STRING_CASE_FUNCTIONS"], // string(string s)
+  ["strtoupper", PF_strtoupper, 481, "DP_QC_STRING_CASE_FUNCTIONS"], // string(string s)
+  ["cvar_defstring", PF_cvar_defstring, 482, null], // string(string cvarname)
+  ["strreplace", PF_strreplace, 484, null], // string(string search, string replace, string s)
+  ["strireplace", PF_strireplace, 485, null], // string(string search, string replace, string s)
+  ["cvar_type", PF_cvar_type, 495, null], // float(string cvarname)
+  ["crossproduct", PF_crossproduct, 0, null], // vector(vector v1, vector v2)
 ];
 
 // Ironwail's MAX_BUILTINS. Every slot is filled (PF_Fixme where nothing is
@@ -1918,6 +2090,7 @@ export function PR_InitProgsBuiltins(): void {
 
   PR_ClearQCTokens();
   sv_customstats.length = 0;
+  PR_CloseFiles();
 }
 
 /** Registers the builtin function table. Called during PR_Init. */

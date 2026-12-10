@@ -358,6 +358,8 @@ export function Mod_LoadBrushModel(mod: model_t, buffer: ArrayBuffer): void {
     loadLighting(ctx, lumps[LUMP_LIGHTING]);
     loadPlanes(ctx, lumps[LUMP_PLANES]);
     loadTexinfo(ctx, lumps[LUMP_TEXINFO]);
+    // earlier than id, as Quakespasm-Spiked: Mod_LoadFaces reads worldspawn
+    loadEntities(ctx, lumps[LUMP_ENTITIES]);
     loadFaces(ctx, lumps[LUMP_FACES]);
     loadMarksurfaces(ctx, lumps[LUMP_MARKSURFACES]);
 
@@ -383,7 +385,6 @@ export function Mod_LoadBrushModel(mod: model_t, buffer: ArrayBuffer): void {
 
     loadNodes(ctx, lumps[LUMP_NODES]);
     loadClipnodes(ctx, lumps[LUMP_CLIPNODES]);
-    loadEntities(ctx, lumps[LUMP_ENTITIES]);
     loadSubmodels(ctx, lumps[LUMP_MODELS]);
 
     Mod_MakeHull0(mod);
@@ -489,6 +490,7 @@ export function Mod_LoadBrushModel(mod: model_t, buffer: ArrayBuffer): void {
           nextmodel.lightdata = current.lightdata;
           nextmodel.litfile = current.litfile;
           nextmodel.haslitwater = current.haslitwater;
+          nextmodel.lightgrid = current.lightgrid;
           nextmodel.entities = current.entities;
           nextmodel.needload = false;
 

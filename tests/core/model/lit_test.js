@@ -295,6 +295,7 @@ function makeSurface(samples, rgb) {
     polys: null,
     extents: new Int16Array([16, 16]),
     texturemins: new Int16Array([0, 0]),
+    lmshift: 4,
     styles: new Uint8Array([0, 255, 255, 255]),
     cached_dlight: false,
     dlightframe: -1,
@@ -454,6 +455,7 @@ function lightPointWorld(samples, rgb) {
     plane: plane,
     texinfo: { vecs: [[1, 0, 0, 0], [0, 1, 0, 0]] },
     texturemins: [-64, -64],
+    lmshift: 4,
     extents: [128, 128],
     samples: samples,
     sampleOffset: 0,
@@ -699,6 +701,22 @@ Deno.test("r_fullbright with gl_overbright lights at half so the shader shows x1
       glquake.gl_texsort.value = oldTexsort;
     }
   });
+});
+
+Deno.test("R_LightPoint samples a scaled face and a DECOUPLED_LM face", () => {
+  // 8 texels a sample: (0, 0) is sample 8 of a row of 17
+  const shifted = lightPointWorld(new Uint8Array(17 * 17), false);
+  shifted.surfaces[0].lmshift = 3;
+  shifted.surfaces[0].samples[8 * 17 + 8] = 40;
+  assertEqual(lightPoint(shifted), "40 40,40,40", "LMSHIFT 3");
+
+  // its own vectors: (0, 0) is texel (16, 32), sample (1, 2) of a row of 3
+  const own = lightPointWorld(new Uint8Array(3 * 3), false);
+  own.surfaces[0].lmvecs = [[1, 0, 0, 16], [0, 1, 0, 32]];
+  own.surfaces[0].texturemins = [0, 0];
+  own.surfaces[0].extents = [32, 32];
+  own.surfaces[0].samples[2 * 3 + 1] = 90;
+  assertEqual(lightPoint(own), "90 90,90,90", "DECOUPLED_LM");
 });
 
 Deno.test("GL_BuildLightmaps starts at the current gl_overbright", () => {

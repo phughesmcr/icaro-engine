@@ -6,11 +6,12 @@
  * Imports nothing from the loaders or model cache so `model.ts` and
  * `mod_alias.ts` can instantiate these structs at module load.
  *
- * Origin: WinQuake/gl_model.h; WinQuake/modelgen.h; WinQuake/spritegn.h; QuakeSpasm Quake/gl_model.h; QuakeSpasm Quake/gl_rmain.c; Ironwail Quake/gl_model.h
+ * Origin: WinQuake/gl_model.h; WinQuake/modelgen.h; WinQuake/spritegn.h; QuakeSpasm Quake/gl_model.h; QuakeSpasm Quake/gl_rmain.c; Ironwail Quake/gl_model.h; Quakespasm-Spiked Quake/protocol.h
  *
  * @module
  */
 
+import type { LightGrid } from "./bsp_lightgrid.ts";
 import { URL_SAFE } from "../../platform/trust.ts";
 import {
   type efrag_t,
@@ -103,6 +104,12 @@ export const MAX_LBM_HEIGHT: number = 480;
 /** Sprite model (`.spr`) format version number. */
 export const SPRITE_VERSION: number = 1;
 
+/**
+ * A 32-bit sprite's version: frames hold RGBA texels.
+ * @see Quakespasm-Spiked Quake/gl_model.c Mod_LoadSpriteModel
+ */
+export const SPRITE32_VERSION: number = 32;
+
 /** Sprite billboard facing the view plane while staying vertically upright. */
 export const SPR_VP_PARALLEL_UPRIGHT = 0 as const;
 
@@ -146,6 +153,13 @@ export const EF_BRIGHTLIGHT: number = 4;
 
 /** Entity effect flag: smaller persistent dynamic light around the entity. */
 export const EF_DIMLIGHT: number = 8;
+
+/**
+ * Entity effect flags: blue and red lights, DarkPlaces' and QuakeSpasm-Spiked's.
+ * @see Quakespasm-Spiked Quake/protocol.h EF_BLUE, EF_RED
+ */
+export const EF_BLUE: number = 64;
+export const EF_RED: number = 128;
 
 // Surface flags
 
@@ -333,6 +347,12 @@ export const MAXALIASTRIS_QS: number = 4096;
 /** Maximum lightmapped surface extent in texels (QuakeSpasm limit). */
 export const MAX_SURFACE_EXTENTS: number = 2000;
 
+/**
+ * The most lightmap samples a side a BSPX-scaled face may have: AllocBlock
+ * places nothing as wide as a lightmap block (256).
+ */
+export const MAX_LIGHTMAP_SAMPLES = 255;
+
 // In-memory model structures (m*_t)
 
 // Typed-array fields can be views into a caller's slab: `new Float32Array( 3 )`
@@ -467,10 +487,10 @@ export class glpoly_t {
 /**
  * Returns the number of bytes per `msurface_t` slab slot, laid out as
  * `texturemins` (`Int32` x 2), `dlightbits` (`Uint32` words),
- * `extents` (`Int16` x 2), and `styles` (`Uint8` x `MAXLIGHTMAPS`, 4-aligned).
+ * `extents` (`Int32` x 2), and `styles` (`Uint8` x `MAXLIGHTMAPS`, 4-aligned).
  */
 export function MSURFACE_SLAB_BYTES(): number {
-  return 8 + ((MAX_DLIGHTS + 31) >> 5) * 4 + 4 +
+  return 8 + ((MAX_DLIGHTS + 31) >> 5) * 4 + 8 +
     ((MAXLIGHTMAPS + 3) & ~3);
 }
 
@@ -493,10 +513,21 @@ export class msurface_t {
   texturemins: Int32Array;
   /** Dynamic light bitmask words (one bit per dynamic light, QuakeSpasm). */
   dlightbits: Uint32Array;
-  /** Surface S/T extents in texels. */
-  extents: Int16Array;
+  /** Surface S/T extents in lightmap texels (texture texels unless `lmvecs`). */
+  extents: Int32Array;
   /** Lightstyle indices for up to `MAXLIGHTMAPS` lighting layers (`255` = unused). */
   styles: Uint8Array;
+
+  /**
+   * log2 of the lightmap texels a sample covers: 4 (16 texels) unless BSPX
+   * `LMSHIFT` or the worldspawn `lightmap_scale` says otherwise.
+   */
+  lmshift = 4;
+  /**
+   * The S and T vectors from a point to lightmap texels when `DECOUPLED_LM`
+   * gives the face its own (`texturemins` is then 0); `null` is the texinfo's.
+   */
+  lmvecs: Float32Array[] | null = null;
 
   /** Lightmap atlas S origin in luxels. */
   light_s = 0;
@@ -536,26 +567,26 @@ export class msurface_t {
     // `int`, not id's `short`. Large BSP2 maps (the rerelease's mg3
     // map7) have texture-space minimums beyond +-32768, which wrap in
     // 16 bits and move the lightmap origin. Values that fit in a short
-    // (all of id's maps) are unchanged. extents stays `short`, as in
-    // Ironwail: lightmapped faces are capped at MAX_SURFACE_EXTENTS.
+    // (all of id's maps) are unchanged. extents is `int` too: BSPX
+    // lightmap samples may cover more than 16 texels.
     const dlightwords = (MAX_DLIGHTS + 31) >> 5;
     if (buffer !== null) {
       this.texturemins = new Int32Array(buffer, byteOffset, 2);
       this.dlightbits = new Uint32Array(buffer, byteOffset + 8, dlightwords);
-      this.extents = new Int16Array(
+      this.extents = new Int32Array(
         buffer,
         byteOffset + 8 + dlightwords * 4,
         2,
       );
       this.styles = new Uint8Array(
         buffer,
-        byteOffset + 12 + dlightwords * 4,
+        byteOffset + 16 + dlightwords * 4,
         MAXLIGHTMAPS,
       );
     } else {
       this.texturemins = new Int32Array(2);
       this.dlightbits = new Uint32Array(dlightwords);
-      this.extents = new Int16Array(2);
+      this.extents = new Int32Array(2);
       this.styles = new Uint8Array(MAXLIGHTMAPS);
     }
   }
@@ -1027,6 +1058,11 @@ export class model_t {
   litfile = false;
   /** QuakeSpasm/Ironwail flag indicating at least one liquid surface has lightmap data. */
   haslitwater = false;
+  /**
+   * The BSPX light grid entities are lit from, or null.
+   * @see Quakespasm-Spiked Quake/gl_model.h qmodel_s.lightgrid
+   */
+  lightgrid: LightGrid | null = null;
   /** Entity lump text string. */
   entities: string | null = null;
   /** Bitmask of `SURF_DRAW*` liquid types that vis sees through (`Mod_CheckWaterVis`). */

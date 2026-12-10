@@ -23,6 +23,7 @@ import { Con_SetAgentHook } from "../../../src/core/console/console.ts";
 import { cl, cl_entities, cls } from "../../../src/core/client/client.ts";
 import { CL_Disconnect } from "../../../src/core/client/cl_main.ts";
 import {
+  MOVETYPE_FLY,
   MOVETYPE_NOCLIP,
   MOVETYPE_WALK,
   svs,
@@ -32,6 +33,8 @@ import { host_state } from "../../../src/core/host/host_state.ts";
 import { K_F11 } from "../../../src/platform/ports/input_port.ts";
 import { keybindings } from "../../../src/core/keys/key_tables.ts";
 import { COM_AddGameDirectory } from "../../../src/core/pak/pak.ts";
+import { r_refdef, vpn } from "../../../src/core/draw/render.ts";
+import { VectorCopy } from "../../../src/core/common/mathlib.ts";
 
 // Host_Init runs once per process; the tests share this host and run in order
 await headless_init(contentGame);
@@ -108,6 +111,35 @@ Deno.test("setpos moves the player in noclip (QS Host_SetPos_f)", () => {
   assertJson(origin(), [-16, 8.5, 280], "usage moves nothing");
 });
 
+Deno.test("noclip and fly take 0 and 1, as in QuakeSpasm", () => {
+  const v = player();
+  for (
+    const [command, movetype, name] of [
+      ["noclip", MOVETYPE_NOCLIP, "noclip"],
+      ["fly", MOVETYPE_FLY, "flymode"],
+    ]
+  ) {
+    // 1 twice leaves it on, where a toggle would turn it off
+    run(command + " 1", 4);
+    const again = run(command + " 1", 4);
+    assert(again.includes(name + " ON\n"), command + " 1: " + again);
+    assertJson(v.movetype, movetype, command + " 1");
+    run(command + " 0", 4);
+    const off = run(command + " 0", 4);
+    assert(off.includes(name + " OFF\n"), command + " 0: " + off);
+    assertJson(v.movetype, MOVETYPE_WALK, command + " 0");
+    const usage = run(command + " 1 2", 4);
+    assert(usage.includes(command + " [value] : toggle"), "usage: " + usage);
+    assertJson(v.movetype, MOVETYPE_WALK, command + " 1 2");
+  }
+});
+
+Deno.test("ping prints WinQuake's columns", () => {
+  const out = run("ping", 4);
+  assert(/\n {0,3}\d+ \S/.test(out) && !out.includes("\n  0 "), out);
+  assert(/\n[ \d]{3}\d /.test(out), "four-wide time: " + out);
+});
+
 Deno.test("name keeps Quake's high characters and drops control ones", () => {
   const client = svs.clients[0];
   const { name } = client;
@@ -162,6 +194,29 @@ Deno.test("viewpos prints the player's position and angles (QS CL_Viewpos_f)", (
     `Viewpos: (40 -24 320) ${a[0] | 0} ${a[1] | 0} ${a[2] | 0}\n`,
     "output",
   );
+});
+
+Deno.test("tracepos prints where the view hits a wall (QS CL_Tracepos_f)", () => {
+  const origin = Array.from(r_refdef.vieworg);
+  const forward = Array.from(vpn);
+  try {
+    run("setpos 40 -24 320 0 0 0", 8);
+    VectorCopy(cl_entities[cl.viewentity].origin, r_refdef.vieworg);
+    vpn.set([0, 0, -1]);
+    const down = /^Tracepos: \((-?\d+) (-?\d+) (-?\d+)\)\n$/.exec(
+      run("tracepos"),
+    );
+    assert(down !== null, "hit");
+    assertJson([+down[1], +down[2]], [40, -24], "straight down");
+    assert(+down[3] < 320, "below the start");
+
+    // a view origin in solid never sets C's endpos
+    r_refdef.vieworg.set([100000, 100000, 100000]);
+    assertJson(run("tracepos"), "Tracepos: trace didn't hit anything\n");
+  } finally {
+    r_refdef.vieworg.set(origin);
+    vpn.set(forward);
+  }
 });
 
 Deno.test("bindlist lists every binding and counts them (QS Key_Bindlist_f)", () => {
