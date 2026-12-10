@@ -1,4 +1,4 @@
-// Origin: WinQuake/world.c; WinQuake/world.h; Ironwail Quake/world.c
+// Origin: WinQuake/world.c; WinQuake/world.h; Ironwail Quake/world.c; Quakespasm-Spiked Quake/world.c
 // world query functions
 
 // entities never clip against themselves, or their owner
@@ -25,12 +25,16 @@ import {
   CONTENTS_CURRENT_0,
   CONTENTS_CURRENT_DOWN,
   CONTENTS_EMPTY,
+  CONTENTS_LADDER,
+  CONTENTS_SKY,
   CONTENTS_SOLID,
   CONTENTS_WATER,
 } from "../model/bspfile.ts";
 import {
+  brushBlocks,
   MAX_EDICTS,
   SOLID_BSP,
+  SOLID_BSPTRIGGER,
   SOLID_NOT,
   SOLID_TRIGGER,
 } from "../common/engine_defs.ts";
@@ -39,6 +43,7 @@ import { EDICT_TO_PROG, PROG_TO_EDICT } from "../progs/progs.ts";
 import { PR_GlobalStruct } from "../progs/progs_state.ts";
 import type { edict_t } from "../progs/progs.ts";
 import type { mleaf_t, mnode_t, model_t } from "../model/mod_types.ts";
+import { vec3_origin } from "../common/mathlib.ts";
 import type { Vec3Read, Vec3Write } from "../common/mathlib.ts";
 
 // Pre-allocated scratch vectors for SV_RecursiveHullCheck (indexed by recursion depth).
@@ -54,6 +59,7 @@ for (let i = 0; i < 32; i++) _hullMidPool[i] = new Float32Array(3);
 const EV_ABSMIN = 1;
 const EV_ABSMAX = 4;
 const EV_SOLID = 9;
+const EV_SKIN = 31;
 const EV_FLAGS = 76;
 const EV_SIZE = 39;
 const EV_TOUCH = 42;
@@ -278,9 +284,11 @@ export function SV_HullForEntity(
   // movetype clips with the model's hulls, and a SOLID_BSP with no brush model
   // clips as its box, so one QuakeC bug doesn't end a room.
   // (an index past sv.models reads undefined)
-  const model: model_t | null | undefined = ent.v.solid === SOLID_BSP ?
-    sv.models[ent.v.modelindex | 0] :
-    null;
+  const solid = ent.v.solid;
+  const model: model_t | null | undefined =
+    solid === SOLID_BSP || solid === SOLID_BSPTRIGGER ?
+      sv.models[ent.v.modelindex | 0] :
+      null;
 
   if (model !== null && model !== undefined && model.type === 0) { // mod_brush
     // explicit hulls in the BSP model
@@ -443,7 +451,10 @@ function SV_AreaTriggerEdicts(
       continue;
     }
     const tf = touch._floatView;
-    if (!touch._intView[EV_TOUCH] || tf[EV_SOLID] !== SOLID_TRIGGER) {
+    if (
+      !touch._intView[EV_TOUCH] ||
+      (tf[EV_SOLID] !== SOLID_TRIGGER && tf[EV_SOLID] !== SOLID_BSPTRIGGER)
+    ) {
       continue;
     }
     if (
@@ -509,7 +520,11 @@ export function SV_TouchLinks(ent: edict_t): void {
       if (touch === ent) {
         continue;
       }
-      if (!touch.v.touch || touch.v.solid !== SOLID_TRIGGER) {
+      const solid = touch.v.solid;
+      if (
+        !touch.v.touch ||
+        (solid !== SOLID_TRIGGER && solid !== SOLID_BSPTRIGGER)
+      ) {
         continue;
       }
       if (
@@ -519,6 +534,20 @@ export function SV_TouchLinks(ent: edict_t): void {
         ent.v.absmax[0] < touch.v.absmin[0] ||
         ent.v.absmax[1] < touch.v.absmin[1] ||
         ent.v.absmax[2] < touch.v.absmin[2]
+      ) {
+        continue;
+      }
+      // a SOLID_BSPTRIGGER is touched only inside its brushes
+      if (
+        solid === SOLID_BSPTRIGGER &&
+        !SV_ClipMoveToEntity(
+          touch,
+          ent.v.origin,
+          ent.v.mins,
+          ent.v.maxs,
+          ent.v.origin,
+          touch_hull_trace,
+        ).startsolid
       ) {
         continue;
       }
@@ -823,7 +852,7 @@ export function SV_LinkEdict(ent: edict_t, touch_triggers: boolean): void {
   // link it in
   // We use _owner on the link to reference back to the edict (EDICT_FROM_AREA)
   (ent.area as area_link_t)._owner = ent;
-  if (ent.v.solid === SOLID_TRIGGER) {
+  if (ent.v.solid === SOLID_TRIGGER || ent.v.solid === SOLID_BSPTRIGGER) {
     InsertLinkBefore(ent.area, node.trigger_edicts);
   } else {
     InsertLinkBefore(ent.area, node.solid_edicts);
@@ -984,6 +1013,119 @@ export function SV_TruePointContents(p: Vec3Read): number {
   return SV_HullPointContents(sv.worldmodel.hulls[0], 0, p);
 }
 
+const touch_hull_trace = new trace_t();
+const contents_trace = new trace_t();
+
+/**
+ * The first linked entity with a negative `skin` that a box at `origin` is
+ * inside: a ladder when `ladder`, otherwise a water, slime, lava or sky volume.
+ * Returns its contents (currents as water), or null.
+ */
+function entityContentsInNode(
+  node: areanode_t,
+  origin: Vec3Read,
+  mins: Vec3Read,
+  maxs: Vec3Read,
+  ladder: boolean,
+): number | null {
+  for (
+    let l: area_link_t = node.solid_edicts.next;
+    l !== node.solid_edicts;
+    l = l.next
+  ) {
+    const touch = l._owner;
+    if (!touch) continue;
+    const tf = touch._floatView;
+    // fluids come from brush models only (QSS traces MOVE_NOMONSTERS)
+    if (
+      tf[EV_SKIN] >= 0 || tf[EV_SOLID] === SOLID_NOT ||
+      (!ladder && tf[EV_SOLID] !== SOLID_BSP)
+    ) {
+      continue;
+    }
+
+    let contents = tf[EV_SKIN] | 0;
+    if (contents <= CONTENTS_CURRENT_0 && contents >= CONTENTS_CURRENT_DOWN) {
+      contents = CONTENTS_WATER;
+    }
+    if (
+      ladder ?
+        contents !== CONTENTS_LADDER :
+        contents > CONTENTS_WATER || contents < CONTENTS_SKY
+    ) {
+      continue;
+    }
+
+    if (
+      origin[0] + mins[0] > tf[EV_ABSMAX] ||
+      origin[1] + mins[1] > tf[EV_ABSMAX + 1] ||
+      origin[2] + mins[2] > tf[EV_ABSMAX + 2] ||
+      origin[0] + maxs[0] < tf[EV_ABSMIN] ||
+      origin[1] + maxs[1] < tf[EV_ABSMIN + 1] ||
+      origin[2] + maxs[2] < tf[EV_ABSMIN + 2]
+    ) {
+      continue;
+    }
+
+    if (
+      SV_ClipMoveToEntity(touch, origin, mins, maxs, origin, contents_trace)
+        .startsolid
+    ) {
+      return contents;
+    }
+  }
+
+  if (node.axis === -1) return null;
+
+  let found: number | null = null;
+  if (origin[node.axis] + maxs[node.axis] > node.dist) {
+    found = entityContentsInNode(
+      node.children[0]!,
+      origin,
+      mins,
+      maxs,
+      ladder,
+    );
+  }
+  if (found === null && origin[node.axis] + mins[node.axis] < node.dist) {
+    found = entityContentsInNode(
+      node.children[1]!,
+      origin,
+      mins,
+      maxs,
+      ladder,
+    );
+  }
+  return found;
+}
+
+/**
+ * The water, slime, lava or sky volume an entity's negative `skin` makes at
+ * `p`, or null. Unlike QSS, a ladder volume isn't water (as FTEQW
+ * SV_CheckWater, which counts only fluids).
+ * @see Quakespasm-Spiked Quake/world.c SV_PointContentsAllBsps
+ */
+export function SV_EntityContents(p: Vec3Read): number | null {
+  return entityContentsInNode(
+    sv_areanodes[0],
+    p,
+    vec3_origin,
+    vec3_origin,
+    false,
+  );
+}
+
+/** Whether `ent`'s box is inside a ladder volume (skin CONTENTS_LADDER) */
+export function inLadder(ent: edict_t): boolean {
+  return entityContentsInNode(
+    sv_areanodes[0],
+    ent.v.origin,
+    ent.v.mins,
+    ent.v.maxs,
+    true,
+  ) !== null;
+}
+
 /** This could be a lot more efficient... */
 export function SV_TestEntityPosition(ent: edict_t): edict_t | null {
   const trace = SV_Move(
@@ -991,7 +1133,7 @@ export function SV_TestEntityPosition(ent: edict_t): edict_t | null {
     ent.v.mins,
     ent.v.maxs,
     ent.v.origin,
-    0,
+    ent.v.solid === SOLID_BSPTRIGGER ? MOVE_NOMONSTERS : 0,
     ent,
   );
 
@@ -1380,7 +1522,7 @@ function SV_ClipToLinks(node: areanode_t, clip: moveclip_t): void {
     // id's C calls Sys_Error: QuakeC set solid to SOLID_TRIGGER on a linked
     // solid without relinking it. Deviation (FTEQW World_ClipToLinks): skip
     // it by its current solid, so one QuakeC bug doesn't end a room.
-    if (solid === SOLID_TRIGGER) {
+    if (solid === SOLID_TRIGGER || solid === SOLID_BSPTRIGGER) {
       l = next;
       continue;
     }
@@ -1407,16 +1549,22 @@ function SV_ClipToLinks(node: areanode_t, clip: moveclip_t): void {
       continue; // points never interact
     }
 
+    // a water, ladder or other contents volume is moved through
+    if (tf[EV_SKIN] < 0 && !brushBlocks(tf[EV_SKIN])) {
+      l = next;
+      continue;
+    }
+
     // might intersect, so do an exact clip
     if (clip.trace.allsolid) {
       return;
     }
 
     if (passedict) {
-      // don't clip against own missiles
-      // owner field is an entity index, need PROG_TO_EDICT to get entity reference
-      const touch_owner = touch._intView[EV_OWNER];
-      if (touch_owner !== 0 && PROG_TO_EDICT(touch_owner) === passedict) {
+      // don't clip against own missiles. As id, no zero test: an owner of 0
+      // is the world, so a trace that ignores the world passes every entity
+      // with no owner. FTEQW (World_Move) hits them instead.
+      if (PROG_TO_EDICT(touch._intView[EV_OWNER]) === passedict) {
         l = next;
         continue;
       }
@@ -1581,7 +1729,12 @@ function SV_ClipToLagged(
     if (!area.prev || area.prev === area) continue;
     const tf = touch._floatView;
     const solid = tf[EV_SOLID];
-    if (solid === SOLID_NOT || solid === SOLID_TRIGGER) continue;
+    if (
+      solid === SOLID_NOT || solid === SOLID_TRIGGER ||
+      solid === SOLID_BSPTRIGGER || !brushBlocks(tf[EV_SKIN])
+    ) {
+      continue;
+    }
     if (touch === passedict) continue;
     if (clip.type === MOVE_NOMONSTERS && solid !== SOLID_BSP) continue;
 
@@ -1610,8 +1763,8 @@ function SV_ClipToLagged(
     }
 
     if (passedict) {
-      const touch_owner = touch._intView[EV_OWNER];
-      if (touch_owner !== 0 && PROG_TO_EDICT(touch_owner) === passedict) {
+      // as SV_ClipToLinks
+      if (PROG_TO_EDICT(touch._intView[EV_OWNER]) === passedict) {
         continue;
       }
       const pass_owner = passedict._intView[EV_OWNER];

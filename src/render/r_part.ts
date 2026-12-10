@@ -23,6 +23,7 @@ import { COM_CheckParm, Con_Printf, Q_atoi } from "../core/common/common.ts";
 import { COM_StripExtension } from "../core/common/path.ts";
 import { COM_EnsureFile, COM_LoadFileAsString } from "../core/pak/pak.ts";
 import { r_bound } from "../core/draw/r_bind.ts";
+import { PScript_ClearParticles } from "../core/client/part_script.ts";
 import { MAX_PARTICLES, r_state } from "./r_state.ts";
 import { com_args_state } from "../core/common/com_args_state.ts";
 
@@ -49,7 +50,7 @@ export function R_GetParticleLimit(): number {
 
 // Precomputed sRGB -> linear lookup table (256 entries)
 // Quake palette values are sRGB; Three.js expects vertex colors in linear space.
-const srgbToLinear = new Float32Array(256);
+export const srgbToLinear = new Float32Array(256);
 for (let i = 0; i < 256; i++) {
   const s = i / 255;
   srgbToLinear[i] = s <= 0.04045 ?
@@ -261,6 +262,7 @@ export function R_SetParticleScene(scene: THREE.Scene | null): void {
 }
 
 export function R_ClearParticles(): void {
+  PScript_ClearParticles();
   activeList = -1;
   particleLive = 0;
 
@@ -445,7 +447,8 @@ export function R_BlobExplosion(org: Float32Array): void {
     const p = allocParticle();
     if (p === -1) return;
 
-    pDie[p] = time + 1 + (Math.random() * 8 | 0) * 0.05;
+    // C's (rand()&8)*0.05: 1.0 or 1.4 s, nothing between
+    pDie[p] = time + 1 + ((Math.random() * 16 | 0) & 8) * 0.05;
 
     if (i & 1) {
       pType[p] = pt_blob;
@@ -807,14 +810,8 @@ export function R_DrawParticles(): void {
   const cl = r_bound.r_frame;
   if (cl === null || _scene === null) return;
 
-  // cl.time can be modified by CL_LerpPoint, but an exact zero delta means
-  // the client is paused and particle physics must remain frozen.
-  let frametime = cl.time - cl.oldtime;
-  if (frametime < 0 || frametime > 0.5) {
-    // Fallback to a reasonable frametime for particle physics
-    // but still process dead particle removal
-    frametime = 0.016; // ~60fps default
-  }
+  // a zero delta means the client is paused and particle physics is frozen
+  const frametime = cl.time - cl.oldtime;
 
   const time3 = frametime * 15;
   const time2 = frametime * 10;

@@ -1,4 +1,4 @@
-// Origin: WinQuake/server.h; QW/server/server.h; Ironwail Quake/server.h
+// Origin: WinQuake/server.h; QW/server/server.h; Ironwail Quake/server.h; Quakespasm-Spiked Quake/server.h
 // server structures and constants
 
 import {
@@ -133,6 +133,11 @@ export class server_t {
   declare signon_buffers: sizebuf_t[];
   /** Ironwail server.h: the save autoload loads, "" for none */
   declare lastsave: string;
+  /**
+   * worldspawn "skyroom": the camera's point and paralax, or null.
+   * @see Quakespasm-Spiked Quake/server.h server_t.skyroom_pos
+   */
+  declare skyroomPos: Float32Array | null;
   /** set while Host_AutoLoad runs; the load's SV_SpawnServer clears it */
   declare autoloading: boolean;
   /** Ironwail server.h: Host_CheckAutosave's state (host.ts) */
@@ -153,6 +158,7 @@ export class server_t {
     this.name = ""; // map name (max 64)
     this.modelname = ""; // maps/<name>.bsp, for model_precache[0]
     this.worldmodel = null; // struct model_s *
+    this.skyroomPos = null;
     this.model_precache = new Array(MAX_MODELS).fill(null); // NULL terminated
     this.models = new Array(MAX_MODELS).fill(null);
     this.sound_precache = new Array(MAX_SOUNDS).fill(null); // NULL terminated
@@ -212,6 +218,8 @@ export class client_t {
   declare active: boolean;
   declare spawned: boolean;
   declare dropasap: boolean;
+  /** @see Quakespasm-Spiked Quake/progs.h edict_t.onladder */
+  declare onladder: boolean;
   declare privileged: boolean;
   declare sendsignon: number;
   declare signonidx: number;
@@ -297,6 +305,7 @@ export class client_t {
     this.active = false; // false = client is free
     this.spawned = false; // false = don't send datagrams
     this.dropasap = false; // has been told to go to another level
+    this.onladder = false;
     this.privileged = false; // can execute any host command
     this.sendsignon = PRESPAWN_DONE; // only valid before spawned
     this.signonidx = 0; // next sv.signon_buffers entry to send

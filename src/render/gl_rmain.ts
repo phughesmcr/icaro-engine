@@ -1,4 +1,4 @@
-// Origin: WinQuake/gl_rmain.c; WinQuake/glquake.h; WinQuake/r_sprite.c; QuakeSpasm Quake/gl_rmain.c; QuakeSpasm Quake/r_alias.c; QuakeSpasm Quake/r_sprite.c; Ironwail Quake/gl_rmain.c; Ironwail Quake/r_alias.c
+// Origin: WinQuake/gl_rmain.c; WinQuake/glquake.h; WinQuake/r_sprite.c; QuakeSpasm Quake/gl_rmain.c; QuakeSpasm Quake/r_alias.c; QuakeSpasm Quake/r_sprite.c; Ironwail Quake/gl_rmain.c; Ironwail Quake/r_alias.c; Quakespasm-Spiked Quake/gl_rmain.c
 // Main GL renderer, and the GL definitions.
 // gl_overbright_models: Ironwail Quake/r_alias.c (R_SetupAliasLighting)
 
@@ -79,6 +79,7 @@ import {
 } from "./gl_entalpha.ts";
 import {
   CONTENTS_EMPTY,
+  CONTENTS_SOLID,
   PLANE_ANYZ,
   PLANE_X,
   PLANE_Y,
@@ -137,9 +138,13 @@ import {
   R_AnimateLight as R_AnimateLight_impl,
   R_DlightDistance,
   R_LightPoint,
+  R_PushDlights,
   R_RenderDlights as R_RenderDlights_impl,
   R_SetDlightLimit,
 } from "./gl_rlight.ts";
+import { Sky_SkyRoomView, skyroom } from "./gl_sky.ts";
+import { R_SetSkyMask, R_TakeSkySeen } from "./gl_skychain.ts";
+import { _waterMeshesThisFrame } from "./gl_surf_state.ts";
 import {
   alias_lerpdata,
   GL_DrawAliasShadow,
@@ -154,6 +159,8 @@ import {
   R_SetParticleLimit,
   R_SetParticleScene,
 } from "./r_part.ts";
+import { R_DrawScriptParticles } from "./r_part_script.ts";
+import { r_particledesc } from "../core/client/part_script.ts";
 import {
   d_lightstylevalue,
   gl_affinemodels,
@@ -1005,10 +1012,11 @@ export function R_VrectToViewport(
 export function R_AliasLightPoint(e: entity_t): number {
   // r_world is not null: R_SetupAliasLighting checks it before calling this
   const cl = r_bound.r_world!;
-  const light = R_LightPoint(e.origin, cl);
+  const shadow = r_shadows.value !== 0;
+  const light = R_LightPoint(e.origin, cl, 0, shadow);
   if (light !== 0) return light;
   // model is not null: only entities with a model are drawn
-  return R_LightPoint(e.origin, cl, e.model!.maxs[2] * 0.5);
+  return R_LightPoint(e.origin, cl, e.model!.maxs[2] * 0.5, shadow);
 }
 
 // QuakeSpasm r_alias.c lightcolor ("replaces float shadelight for lit
@@ -1025,6 +1033,16 @@ function R_ShadeColorFloor(shadelight: number, floor: number): void {
   shadecolor[2] = floor + (shadecolor[2] - shadelight);
 }
 
+// QuakeSpasm's minimum light: lifts the channels alike until they sum to floor
+function R_ShadeSumFloor(floor: number): void {
+  const add = floor - (shadecolor[0] + shadecolor[1] + shadecolor[2]);
+  if (add > 0) {
+    shadecolor[0] += add / 3;
+    shadecolor[1] += add / 3;
+    shadecolor[2] += add / 3;
+  }
+}
+
 /**
  * The lighting block of id's R_DrawAliasModel (gl_rmain.c), carrying
  * QuakeSpasm's lightcolor beside the scalar shadelight so .lit maps tint alias
@@ -1039,10 +1057,12 @@ function R_ShadeColorFloor(shadelight: number, floor: number): void {
  * scales them. Without a .lit every channel equals shadelight at each step, so
  * the shade is exactly id's.
  *
- * gl_overbright_models (on by default, as in QuakeSpasm) swaps id's clamps for
- * QuakeSpasm's: the three channels may sum to 288 (96 each), the flame hack is
- * skipped, and gl_mesh.ts doubles the shade after clamping it to 1 (QuakeSpasm
- * and Ironwail r_alias.c R_SetupAliasLighting and the alias shader).
+ * gl_overbright_models (on by default, as in QuakeSpasm) is QuakeSpasm's order
+ * and clamp: the gun's and players' minimums after the dlights (the channels
+ * summing to at least 72 and 24), then the channels may sum to 288 (96 each),
+ * the flame hack is skipped, and gl_mesh.ts doubles the shade after clamping
+ * it to 1 (QuakeSpasm and Ironwail r_alias.c R_SetupAliasLighting and the
+ * alias shader).
  */
 export function R_SetupAliasLighting(
   e: entity_t,
@@ -1058,8 +1078,14 @@ export function R_SetupAliasLighting(
   shadecolor[1] = lightcolor[1];
   shadecolor[2] = lightcolor[2];
 
-  // always give the gun some light
-  if (e === cl.viewent && ambientlight < 24) {
+  const overbright = gl_overbright_models.value !== 0;
+  const gun = e === cl.viewent;
+  const index = e._entityIndex;
+  const player = cl_entities != null && index !== undefined && index >= 1 &&
+    index <= cl.maxclients;
+
+  // always give the gun some light (id's order: before the dlights)
+  if (overbright === false && gun && ambientlight < 24) {
     R_ShadeColorFloor(shadelight, 24);
     ambientlight = shadelight = 24;
   }
@@ -1085,8 +1111,11 @@ export function R_SetupAliasLighting(
     }
   }
 
-  const overbright = gl_overbright_models.value !== 0;
   if (overbright) {
+    // QuakeSpasm R_SetupAliasLighting: the gun's and players' minimums come
+    // after the dlights, each on the sum of the channels
+    if (gun) R_ShadeSumFloor(72);
+    if (player) R_ShadeSumFloor(24);
     // QuakeSpasm/Ironwail r_alias.c: clamp lighting so it doesn't overbright
     // as much (96). It takes the place of id's two clamps; gl_mesh.ts then
     // doubles the shade.
@@ -1096,7 +1125,6 @@ export function R_SetupAliasLighting(
       shadecolor[0] *= scale;
       shadecolor[1] *= scale;
       shadecolor[2] *= scale;
-      shadelight *= scale;
     }
   } else {
     // clamp lighting so it doesn't overbright as much
@@ -1114,14 +1142,9 @@ export function R_SetupAliasLighting(
   }
 
   // ZOID: never allow players to go totally black
-  if (cl_entities != null && cl.maxclients > 0) {
-    const idx = e._entityIndex;
-    if (idx !== undefined && idx >= 1 && idx <= cl.maxclients) {
-      if (ambientlight < 8) {
-        R_ShadeColorFloor(shadelight, 8);
-        ambientlight = shadelight = 8;
-      }
-    }
+  if (overbright === false && player && ambientlight < 8) {
+    R_ShadeColorFloor(shadelight, 8);
+    ambientlight = shadelight = 8;
   }
 
   // HACK HACK HACK -- no fullbright colors, so make torches full light.
@@ -1602,9 +1625,10 @@ export function R_SetupFog(scene: FogScene | null, fog: RenderFog): void {
 
 // R_RenderScene
 //
-// r_refdef must be set before the first call
+// r_refdef must be set before the first call. A skyroom's view draws no
+// dynamic light coronas and no particles: both move or change once a frame.
 
-function R_RenderScene(): void {
+function R_RenderScene(inSkyRoom = false): void {
   // Begin new frame: clear the "this frame" set
   _entityMeshesThisFrame.clear();
 
@@ -1637,9 +1661,71 @@ function R_RenderScene(): void {
     }
   }
 
+  if (inSkyRoom) return;
+
   R_RenderDlights();
 
   R_DrawParticles();
+}
+
+// The last view saw sky from outside a solid leaf, so this one draws the
+// skyroom behind it (a frame late, as Quakespasm-Spiked)
+let _skyroomVisible = false;
+const _skyroomSavedVieworg = new Float32Array(3);
+const _skyroomSavedViewangles = new Float32Array(3);
+const _skyroomSavedOrigin = new Float32Array(3);
+
+/**
+ * Draws the world from the skyroom's camera, then restores the view. Returns
+ * the scene the view's sky surfaces mask it with, or null for no skyroom (and
+ * none in WebXR).
+ *
+ * @see Quakespasm-Spiked Quake/gl_rmain.c R_RenderView
+ */
+function R_RenderSkyRoom(): THREE.Scene | null {
+  const renderer = vid_state.renderer;
+  const cl = r_bound.r_frame;
+  const worldmodel = r_bound.r_world?.worldmodel ?? null;
+  if (
+    !skyroom.enabled || !_skyroomVisible || isXRActive() ||
+    renderer === null || cl === null || worldmodel === null
+  ) {
+    return null;
+  }
+
+  VectorCopy(r_refdef.vieworg, _skyroomSavedVieworg);
+  VectorCopy(r_refdef.viewangles, _skyroomSavedViewangles);
+  VectorCopy(r_origin, _skyroomSavedOrigin);
+  const viewleaf = r_state.r_viewleaf;
+  const numvisedicts = cl.numvisedicts;
+
+  Sky_SkyRoomView(r_refdef.vieworg, r_refdef.viewangles, cl.time);
+  VectorCopy(r_refdef.vieworg, r_origin);
+  r_state.r_viewleaf = Mod_PointInLeaf(r_origin, worldmodel);
+  r_state.r_oldviewleaf = null; // mark its leaves
+
+  R_RenderScene(true);
+  R_DrawWaterSurfaces();
+  // R_RenderScene made both
+  r_state.scene!.background = null;
+  renderer.render(r_state.scene!, r_state.camera!);
+  renderer.clear(false, true, false); // depth only: the view goes over it
+
+  VectorCopy(_skyroomSavedVieworg, r_refdef.vieworg);
+  VectorCopy(_skyroomSavedViewangles, r_refdef.viewangles);
+  VectorCopy(_skyroomSavedOrigin, r_origin);
+  r_state.r_viewleaf = viewleaf;
+  r_state.r_oldviewleaf = null; // and the view's again
+  r_state.mirror = false;
+  // the room's water and sky meshes stay out of the view
+  _waterMeshesThisFrame.clear();
+  R_CleanupWaterMeshes_rsurf();
+  // static entities are added by each world walk
+  cl.numvisedicts = numvisedicts;
+  // each view is a frame to the dynamic lights' marks
+  R_PushDlights(cl, r_bound.r_world);
+
+  return R_SetSkyMask(true);
 }
 
 // R_RenderView
@@ -1695,8 +1781,14 @@ export function R_RenderView(): void {
 
   R_Clear();
 
+  const skyMask = R_RenderSkyRoom();
+
   // render normal view
+  R_TakeSkySeen();
   R_RenderScene();
+  R_SetSkyMask(false);
+  _skyroomVisible = R_TakeSkySeen() &&
+    r_state.r_viewleaf?.contents !== CONTENTS_SOLID;
   R_DrawViewModel();
   R_DrawWaterSurfaces();
 
@@ -1710,6 +1802,9 @@ export function R_RenderView(): void {
     // third time. In XR those clears don't reach the headset's eye
     // buffers, so the background does that.
     r_state.scene.background = isXRActive() ? _xrBackground : null;
+    if (skyMask !== null) {
+      vid_state.renderer.render(skyMask, r_state.camera);
+    }
     vid_state.renderer.render(r_state.scene, r_state.camera);
 
     // johnfitz debug views (Ironwail R_RenderScene); not drawn in WebXR
@@ -1850,6 +1945,7 @@ export function R_Init(): void {
   Cvar_RegisterVariable(vid_quality);
   Cvar_RegisterVariable(r_particlecap);
   Cvar_RegisterVariable(r_particles); // QuakeSpasm registers it in R_InitParticles
+  Cvar_RegisterVariable(r_particledesc);
   Cvar_RegisterVariable(gl_dlightcap);
   Cvar_RegisterVariable(r_showtris); // Ironwail registers these in R_Init
   Cvar_RegisterVariable(r_showbboxes);
@@ -2087,4 +2183,5 @@ export function R_ResetQuality(): void {
 
 function R_DrawParticles() {
   R_DrawParticles_impl();
+  R_DrawScriptParticles(r_state.scene);
 }

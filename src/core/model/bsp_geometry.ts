@@ -29,6 +29,7 @@ import {
 } from "../common/common.ts";
 import { Length } from "../common/mathlib.ts";
 import {
+  MAX_LIGHTMAP_SAMPLES,
   MAX_SURFACE_EXTENTS,
   medge_t,
   MSURFACE_SLAB_BYTES,
@@ -46,6 +47,11 @@ import {
   texture_t,
 } from "./mod_types.ts";
 import {
+  applyFaceLightmaps,
+  faceSamplesFit,
+  parseFaceLightmaps,
+} from "./bsp_lightscale.ts";
+import {
   GL_LoadTexture,
   Mod_InitSkyHook,
   Mod_LoadClientAssets,
@@ -61,7 +67,11 @@ import {
   type BspLoadContext,
   type lump_t,
 } from "./bsp_bspx.ts";
-import { loadExternalTexture, loadLightingData } from "./bsp_external.ts";
+import {
+  loadExternalTexture,
+  loadLightGrid,
+  loadLightingData,
+} from "./bsp_external.ts";
 import { validateLumpBounds } from "./bsp_tree.ts";
 
 // On-disk structure sizes (must match the BSP file layout)
@@ -345,6 +355,7 @@ export function loadTextures(ctx: BspLoadContext, lump: lump_t): void {
 export function loadLighting(ctx: BspLoadContext, lump: lump_t): void {
   validateLumpBounds(ctx.bytes, lump, "MOD_LoadBmodel", ctx.mod.name);
   loadLightingData(ctx, lump.fileofs, lump.filelen);
+  loadLightGrid(ctx);
 }
 
 /** Decodes `LUMP_VERTEXES` into slab-packed `mvertex_t` entries (`Mod_LoadVertexes`). */
@@ -534,13 +545,16 @@ export function loadTexinfo(ctx: BspLoadContext, lump: lump_t): void {
 
 /**
  * Computes `s.texturemins` and `s.extents` from the surface's projected vertex
- * coordinates (`Ironwail` `gl_model.c` `CalcSurfaceExtents` with `±FLT_MAX`
- * seeds and `MAX_SURFACE_EXTENTS` cap).
+ * coordinates, rounded to its lightmap samples (`s.lmshift`) (`Ironwail`
+ * `gl_model.c` `CalcSurfaceExtents` with `±FLT_MAX` seeds and
+ * `MAX_SURFACE_EXTENTS` cap; the sample size is `Quakespasm-Spiked`'s). A face
+ * with its own lightmap vectors has its size already: only its edges are
+ * checked. Returns `false` for a scaled face with too many samples to light.
  */
 export function calcSurfaceExtents(
   ctx: BspLoadContext,
   s: msurface_t,
-): void {
+): boolean {
   const loadmodel = ctx.mod;
   // id seeds 999999 / -99999. Ironwail (gl_model.c CalcSurfaceExtents) uses
   // +/-FLT_MAX. Both give the same result for any face inside the old seeds
@@ -598,22 +612,32 @@ export function calcSurfaceExtents(
     if (val1 > maxs1) maxs1 = val1;
   }
 
-  for (let i = 0; i < 2; i++) {
-    const bmins = Math.floor((i === 0 ? mins0 : mins1) / 16);
-    const bmaxs = Math.ceil((i === 0 ? maxs0 : maxs1) / 16);
+  if (s.lmvecs !== null) return true;
 
-    s.texturemins[i] = bmins * 16;
-    s.extents[i] = (bmaxs - bmins) * 16;
+  let fits = true;
+  const scale = 1 << s.lmshift;
+  for (let i = 0; i < 2; i++) {
+    const bmins = Math.floor((i === 0 ? mins0 : mins1) / scale);
+    const bmaxs = Math.ceil((i === 0 ? maxs0 : maxs1) / scale);
+
+    s.texturemins[i] = bmins * scale;
+    s.extents[i] = (bmaxs - bmins) * scale;
     // Deliberate deviation (QuakeSpasm/Ironwail): was 512 in GLQuake.
     // 2000 gives at most 126 luxels a side, which still fits one
     // BLOCK_WIDTH x BLOCK_HEIGHT lightmap and blocklights (gl_lightmap.ts).
-    if (
-      (tex.flags & TEX_SPECIAL) === 0 &&
-      s.extents[i] > MAX_SURFACE_EXTENTS
-    ) {
-      Sys_Error("Bad surface extents");
+    if ((tex.flags & TEX_SPECIAL) !== 0) continue;
+    if (s.lmshift === 4) {
+      if (s.extents[i] > MAX_SURFACE_EXTENTS) {
+        Sys_Error("Bad surface extents");
+      }
+    } else if (bmaxs - bmins >= MAX_LIGHTMAP_SAMPLES) {
+      // Quakespasm-Spiked shrinks the face's lightmap and carries on
+      Con_Warning("%s: Bad surface extents\n", loadmodel.name);
+      s.extents[i] = 0;
+      fits = false;
     }
   }
+  return fits;
 }
 
 /**
@@ -666,6 +690,11 @@ export function loadFaces(ctx: BspLoadContext, lump: lump_t): void {
 
   const slabBytes = MSURFACE_SLAB_BYTES();
   const slab = new ArrayBuffer(count * slabBytes);
+  // BSPX lightmap scale lumps, and how many samples their offsets may reach
+  const lightmaps = parseFaceLightmaps(ctx, count);
+  const numsamples = loadmodel.lightdata === null ?
+    0 :
+    loadmodel.lightdata.length / (loadmodel.litfile === true ? 3 : 1);
   for (let surfnum = 0; surfnum < count; surfnum++) {
     const s = new msurface_t(slab, surfnum * slabBytes);
     const base = fileofs + surfnum * size;
@@ -726,11 +755,22 @@ export function loadFaces(ctx: BspLoadContext, lump: lump_t): void {
       s.texinfo = texinfos[texinfon];
     }
 
-    calcSurfaceExtents(ctx, s);
-
     // lighting info
     for (let i = 0; i < MAXLIGHTMAPS; i++) {
       s.styles[i] = bytes[base + stylesofs + i];
+    }
+    if (lightmaps !== null) {
+      lightofs = applyFaceLightmaps(ctx, lightmaps, surfnum, s, lightofs);
+    }
+
+    // Deliberate deviation: Quakespasm-Spiked leaves a face it cannot light
+    // with the samples; this one gets none, as does one whose BSPX offset
+    // points outside the light data.
+    if (
+      !calcSurfaceExtents(ctx, s) ||
+      (lightmaps !== null && !faceSamplesFit(s, lightofs, numsamples))
+    ) {
+      lightofs = -1;
     }
 
     // Deliberate deviation: QuakeSpasm halves a Quake 64 offset (its samples

@@ -33,6 +33,7 @@ import {
   PR_AllocEdicts,
   PR_LoadProgs,
 } from "../../../src/core/progs/pr_edict.ts";
+import { EDICT_TO_PROG } from "../../../src/core/progs/progs.ts";
 import {
   PR_GetString,
   PR_SetStringsData,
@@ -59,8 +60,9 @@ import { qcvm } from "../../../src/core/progs/progs_state.ts";
 import { server_context } from "../../../src/core/host/server_context.ts";
 import { Mod_ForName, Mod_PointInLeaf } from "../../../src/core/model/model.ts";
 import {
+  ICARO_BASELINE_BITS,
   PROTOCOL_ICARO,
-  svc_spawnstatic,
+  svc_spawnstatic2,
 } from "../../../src/core/common/protocol_defs.ts";
 import { ProgsWriter } from "../../support/synthetic_progs.js";
 import { msg_state } from "../../../src/core/common/msg_state.ts";
@@ -721,7 +723,8 @@ Deno.test("ED_LoadFromFile prefers spawnfunc_ functions and spawns detail entiti
 
     assertEqual(qcvm.pr_globals_float[total], 11, "spawn functions run");
     assertEqual(sv.model_precache.join(), "," + ROOM, "precached once");
-    assertEqual(signon.data[0], svc_spawnstatic, "misc_model is static");
+    assertEqual(signon.data[0], svc_spawnstatic2, "misc_model is static");
+    assertEqual(signon.data[1], ICARO_BASELINE_BITS, "wide indexes");
 
     const left = sv.edicts.slice(2, sv.num_edicts).filter((e) => !e.free);
     const detail = left.filter((e) =>
@@ -1396,6 +1399,117 @@ Deno.test("walkmove and movetogoal with an enemy or goalentity that names no edi
     sv.edicts = oldEdicts;
     sv.num_edicts = oldNumEdicts;
     sv.max_edicts = oldMaxEdicts;
+    restore();
+  }
+});
+
+Deno.test("te_particlerain sends the box, velocity, count and colour", () => {
+  const rain = pr_extbuiltins.find((row) => row[2] === 409)[1];
+  const saved = {
+    float: qcvm.pr_globals_float,
+    sv: server_context.sv,
+  };
+  try {
+    const globals = new Float32Array(64);
+    qcvm.pr_globals_float = globals;
+    const datagram = new common.sizebuf_t();
+    common.SZ_Alloc(datagram, 256);
+    server_context.sv = { datagram };
+
+    // parms are three globals apart, from 4
+    globals.set([-64, -32, 100], 4);
+    globals.set([64, 32, 200], 7);
+    globals.set([0, 0, -600], 10);
+    globals[13] = 70000; // clamped to 65535
+    globals[16] = 15;
+    rain();
+
+    const expected = new common.sizebuf_t();
+    common.SZ_Alloc(expected, 256);
+    common.MSG_WriteByte(expected, 23); // svc_temp_entity
+    common.MSG_WriteByte(expected, 55); // TEDP_PARTICLERAIN
+    for (const c of [-64, -32, 100, 64, 32, 200, 0, 0, -600]) {
+      common.MSG_WriteCoord(expected, c);
+    }
+    common.MSG_WriteShort(expected, 65535);
+    common.MSG_WriteByte(expected, 15);
+    assertEqual(
+      datagram.data.subarray(0, datagram.cursize).join(","),
+      expected.data.subarray(0, expected.cursize).join(","),
+      "message",
+    );
+
+    common.SZ_Clear(datagram);
+    globals[13] = 0;
+    rain();
+    assertEqual(datagram.cursize, 0, "a count below 1 sends nothing");
+  } finally {
+    qcvm.pr_globals_float = saved.float;
+    server_context.sv = saved.sv;
+  }
+});
+
+Deno.test("tracetoss follows the toss path and leaves a fraction of 0", () => {
+  const qcGlobals = {
+    trace_endpos: new Float32Array(3),
+    trace_plane_normal: new Float32Array(3),
+  };
+  const restore = setupGlobals(qcGlobals);
+  const oldEdicts = sv.edicts;
+  const oldNumEdicts = sv.num_edicts;
+  const oldMaxEdicts = sv.max_edicts;
+  const oldModels = sv.models;
+  const oldWorldmodel = sv.worldmodel;
+
+  const emptyHull = {
+    firstclipnode: CONTENTS_EMPTY,
+    lastclipnode: CONTENTS_EMPTY,
+    clipnodes: [],
+    planes: [],
+    clip_mins: new Float32Array(3),
+  };
+  const worldmodel = {
+    type: 0,
+    hulls: [emptyHull, emptyHull, emptyHull],
+    mins: new Float32Array([-4096, -4096, -4096]),
+    maxs: new Float32Array([4096, 4096, 4096]),
+  };
+
+  try {
+    sv.edicts = PR_AllocEdicts(2, 105);
+    sv.num_edicts = 2;
+    sv.max_edicts = 2;
+    sv.models = new Array(256).fill(null);
+    sv.models[1] = worldmodel;
+    sv.worldmodel = worldmodel;
+    server_context.sv = sv;
+    sv.edicts[0].v.solid = SOLID_BSP;
+    sv.edicts[0].v.movetype = MOVETYPE_PUSH;
+    sv.edicts[0].v.modelindex = 1;
+    SV_ClearWorld();
+    sv.edicts[1].v.velocity.set([100, 0, 0]);
+
+    qcvm.pr_globals_int[OFS_PARM0] = EDICT_TO_PROG(sv.edicts[1]);
+    qcvm.pr_globals_int[OFS_PARM1] = 0;
+    qcvm.pr_builtins[64]();
+
+    // 200 moves of a twentieth of a second, falling at up to sv_maxvelocity
+    const end = qcGlobals.trace_endpos;
+    assertEqual(end[0] > 400 && end[0] < 1000, true, "carried forward " + end);
+    assertEqual(end[2] < -10000, true, "fallen " + end);
+    assertEqual(qcGlobals.trace_fraction, 0, "fraction");
+    assertEqual(
+      Array.from(sv.edicts[1].v.origin).join(","),
+      "0,0,0",
+      "the entity stays",
+    );
+  } finally {
+    sv.edicts = oldEdicts;
+    sv.num_edicts = oldNumEdicts;
+    sv.max_edicts = oldMaxEdicts;
+    sv.models = oldModels;
+    sv.worldmodel = oldWorldmodel;
+    SV_ClearWorld();
     restore();
   }
 });

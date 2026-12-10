@@ -1,0 +1,193 @@
+import { assert, assertEqual, assertNear } from "../../support/assert.js";
+import {
+  particles,
+  PScript_AddEffectInfo,
+  PScript_ClearParticles,
+  PScript_FindParticleType,
+  PScript_ParseParticleEffectFile,
+  PScript_RunEffect,
+  PScript_RunParticleWeather,
+  PScript_UpdateParticles,
+  r_particledesc,
+} from "../../../src/core/client/part_script.ts";
+import {
+  CONTENTS_EMPTY,
+  CONTENTS_SOLID,
+} from "../../../src/core/model/bspfile.ts";
+import { d_8to24table } from "../../../src/platform/vid_state.ts";
+
+// Rain and its splash, as Arcane Dimensions' particles/fte_weather.cfg
+const RAIN = `// a comment
+r_part te_rain
+{
+  texture ball\r
+  type texturedspark
+  count 1
+  alpha 0.5
+  rgb 255 128 0
+  die 2
+  veladd 1
+  scale 1
+  stretchfactor -40
+  cliptype weather.rainsplash
+  clipbounce 100
+  clipcount 5
+}
+r_part weather.rainsplash
+{
+  randomvel 50 50
+  count 1
+  die 0.4
+  scale 50
+  gravity 800
+}
+r_part +te_rain
+{
+  count 99
+}
+`;
+
+/** A world whose hull 0 is solid below z = 0 */
+function floorWorld() {
+  const plane = {
+    normal: new Float32Array([0, 0, 1]),
+    dist: 0,
+    type: 2,
+    signbits: 0,
+  };
+  return {
+    name: "maps/floor.bsp",
+    hulls: [{
+      clipnodes: [{ planenum: 0, children: [CONTENTS_EMPTY, CONTENTS_SOLID] }],
+      planes: [plane],
+      firstclipnode: 0,
+      lastclipnode: 0,
+      clip_mins: new Float32Array(3),
+      clip_maxs: new Float32Array(3),
+    }],
+  };
+}
+
+/** Rain from one point, `speed` units a second downwards */
+function rain(world, count, { z = 100, speed = 400, colour = 0 } = {}) {
+  PScript_RunParticleWeather(
+    world,
+    new Float32Array([8, 8, z]),
+    new Float32Array([8, 8, z]),
+    new Float32Array([0, 0, -speed]),
+    count,
+    colour,
+    "rain",
+    1,
+  );
+}
+
+/** The configs a test parses itself must not be replaced by a load */
+function withConfig(world, fn) {
+  const saved = r_particledesc.string;
+  try {
+    PScript_ClearParticles();
+    r_particledesc.string = "classic";
+    // the first call loads for this r_particledesc and map, dropping the types
+    rain(world, 1);
+    PScript_ParseParticleEffectFile("test", RAIN);
+    fn();
+  } finally {
+    r_particledesc.string = saved;
+    PScript_ClearParticles();
+  }
+}
+
+Deno.test("r_part blocks become particle types, dotted names too", () => {
+  withConfig(null, () => {
+    const t = PScript_FindParticleType("TE_RAIN");
+    assert(t !== null, "te_rain");
+    assert(t.spark, "texturedspark");
+    assertEqual(t.count, 1, "the +te_rain chain is not ported");
+    assertEqual(t.stretch, -40, "stretchfactor");
+    assertEqual(t.clipType, "weather.rainsplash", "cliptype");
+    assertNear(t.alphaChange, -0.25, 1e-6, "fades out over die");
+    const splash = PScript_FindParticleType("weather.rainsplash");
+    assertEqual(splash?.config, "weather", "the dot names the config");
+    assertEqual(splash?.velWRand[2], 50, "randomvel's vertical range");
+  });
+});
+
+Deno.test("rain spawns nothing until a config defines it", () => {
+  PScript_ClearParticles();
+  rain(null, 10);
+  assertEqual(particles.count, 0, "r_particledesc classic");
+  PScript_ClearParticles();
+});
+
+Deno.test("rain spawns its count along the velocity, in palette colour", () => {
+  const saved = d_8to24table[12];
+  d_8to24table[12] = 0xff0000ff; // red
+  try {
+    withConfig(null, () => {
+      rain(null, 3, { colour: 12 });
+      assertEqual(particles.count, 3, "count");
+      assertEqual(particles.org[2], 100, "in the box");
+      assertEqual(particles.vel[2], -400, "veladd 1");
+      assertEqual(particles.rgba[0], 1, "te_rain takes the palette colour");
+      assertEqual(particles.rgba[1], 0, "te_rain takes the palette colour");
+      assertEqual(particles.rgba[3], 0.5, "alpha");
+    });
+  } finally {
+    d_8to24table[12] = saved;
+  }
+});
+
+Deno.test("rain that reaches the world turns into its splash", () => {
+  const world = floorWorld();
+  withConfig(world, () => {
+    rain(world, 1, { z: 20 });
+    PScript_UpdateParticles(world, 0.025, 1.025);
+    assertEqual(particles.count, 1, "still falling");
+    assertEqual(particles.type[0]?.name, "te_rain", "still falling");
+    PScript_UpdateParticles(world, 0.05, 1.075);
+    assertEqual(particles.count, 5, "clipcount splashes");
+    assertEqual(particles.type[0]?.name, "rainsplash", "splash");
+    assertNear(particles.org[2], 0, 0.1, "where it hit");
+    PScript_UpdateParticles(world, 0.5, 2);
+    assertEqual(particles.count, 0, "the splash dies");
+  });
+});
+
+// a chain of three, the first of which draws nothing
+const GUNSHOT = `effect TE_GUNSHOT
+type decal
+countabsolute 1
+effect TE_GUNSHOT
+type spark
+count 3
+effect TE_GUNSHOT
+type smoke
+count 2
+sizeincrease 8
+rotate 0 90 -90 90
+velocitymultiplier 5
+`;
+
+Deno.test("a loaded effect spawns its whole chain, else the caller draws id's", () => {
+  PScript_ClearParticles();
+  const desc = r_particledesc.string;
+  r_particledesc.string = "classic";
+  try {
+    const org = new Float32Array([1, 2, 3]);
+    assertEqual(PScript_RunEffect(null, "te_gunshot", org, null, 1, 10), false);
+    PScript_AddEffectInfo("effectinfo", GUNSHOT, null);
+    assertEqual(PScript_RunEffect(null, "te_gunshot", org, null, 1, 10), true);
+    assertEqual(particles.count, 5, "3 sparks and 2 smoke");
+    assertEqual(particles.type[0].spark, true);
+    assertEqual(particles.vel[3 * 3 + 2], -5, "veladd down, without a dir");
+
+    const scale = particles.scale[3], angle = particles.angle[3];
+    PScript_UpdateParticles(null, 0.1, 10.1);
+    assert(particles.scale[3] > scale, "sizeincrease");
+    assertNear(particles.angle[3], angle + particles.spin[3] * 0.1, 1e-5);
+  } finally {
+    r_particledesc.string = desc;
+    PScript_ClearParticles();
+  }
+});
