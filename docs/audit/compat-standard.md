@@ -80,8 +80,7 @@ on findings 4 and 9 at `409254d`. The rest of this file is the older snapshot.
   external textures row to paks only. Sound effects weren't rechecked.
 - Finding 2: Icaro's svcs moved to 96 to 99 behind a versioned hello (#288), and
   each protocol has its own handler table (#274). The 666 and 999 readers handle
-  37 and 40 to 44. The 15 reader and Icaro's revision 1 reader don't; revision
-  0, kept for old Icaro demos, reads 42 as `svc_playerinfo`.
+  37 and 40 to 44. The 15 reader doesn't.
 - Finding 10, config order: addressed (#480). The web defaults run with
   `exec default.cfg` and the saved config with `exec config.cfg` (`host.ts`
   `Host_ExecFilter`).
@@ -126,8 +125,7 @@ no 666 demo was run.
 ### 2. Wire-number and layout collisions in 1015 (High for any shared dispatch, S to fix)
 
 **Done (#274, #288):** each protocol has its own handler table, and Icaro's svcs
-moved to 96 to 99 behind a versioned hello; revision 0, kept for old Icaro
-demos, still reads 42 as `svc_playerinfo`.
+moved to 96 to 99 behind a versioned hello.
 
 ### 3. QC extension builtins and `checkextension` (High, M)
 
@@ -294,8 +292,8 @@ demos, still reads 42 as `svc_playerinfo`.
   (`src/core/host_cmd.js:1189`, `:1320`), the same as QS and IW, so `.sav` files
   should load across them for vanilla progs (not tested). KEX/rerelease JSON
   saves are not read; IW has `json.c` for some of that; not verified which.
-- Demos: Icaro writes NQ demos; its own 1015 demos from older builds no longer
-  play (`src/core/common/protocol_defs.ts:21-24`). See finding 1.
+- Demos: Icaro writes NQ demos; its own 1015 demos
+  play only at the current revision (`ICARO_REVISION`). See finding 1.
 - Config order: `src/core/host.js:544` runs `exec quake.rc`, then hard-codes
   WASD, `MOUSE1` and `cl_forwardspeed 400` (`:546-556`), then the localStorage
   config. The comment says user config can override, which is true only for the
