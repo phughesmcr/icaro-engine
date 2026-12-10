@@ -1315,10 +1315,10 @@ function setShape(t: ParticleType, x: number, y: number, z: number): void {
 }
 
 /** Anywhere in a ball, or on it for a circle */
-function sphereShape(t: ParticleType): void {
+function sphereShape(t: ParticleType, flat: boolean): void {
   const x = Math.random() - 0.5;
   const y = Math.random() - 0.5;
-  const z = t.areaSpreadVert !== 0 ? Math.random() - 0.5 : 0;
+  const z = flat ? 0 : Math.random() - 0.5;
   const len = Math.hypot(x, y, z) || 1;
   const r = t.spawnMode === CIRCLE ? 1 / len : Math.random() / len;
   setShape(t, x * r, y * r, z * r);
@@ -1395,7 +1395,7 @@ function pointShape(
   } else if (mode === BOX || mode === UNICIRCLE) {
     setShape(t, crandom(), crandom(), crandom());
   } else {
-    sphereShape(t);
+    sphereShape(t, t.areaSpreadVert === 0);
   }
 }
 
@@ -1465,7 +1465,7 @@ function trailShape(
   } else if (mode === DISTBALL) {
     distBallShape(t, false);
   } else if (mode === BALL) {
-    sphereShape(t);
+    sphereShape(t, false);
   } else {
     setShape(t, crandom(), crandom(), crandom());
   }
@@ -1704,8 +1704,8 @@ function linkBeam(from: number, to: number): void {
 
 /** Per emitter, per type of the chain: the fraction of a particle owed */
 const emitters = new Map<number, number[]>();
-/** when each emitter's `spawnTime` is up */
-const emitterWait = new Map<number, number>();
+/** when each link's `spawnTime` is up, for each emitter */
+const emitterWait = new Map<number, number[]>();
 
 /**
  * Emits this frame's share of the loaded effect of this name from a point, if
@@ -1749,10 +1749,12 @@ export function pscriptEmit(
       continue;
     }
     if (t.beam && r_part_beams.value <= 0) continue;
-    // one clock for the whole chain, which waits where a link finds it set
+    // each link has its own clock; one still waiting ends the chain
     if (t.spawnTime !== 0 && !stateless) {
-      if ((emitterWait.get(key) ?? 0) > time) break;
-      emitterWait.set(key, time + t.spawnTime);
+      let wait = emitterWait.get(key);
+      if (wait === undefined) emitterWait.set(key, wait = []);
+      if ((wait[i] ?? 0) > time) break;
+      wait[i] = time + t.spawnTime;
     }
     if (t.spawnChance < 1 && t.spawnChance < Math.random()) break;
     let count = t.countExtra +
@@ -1844,6 +1846,8 @@ function drawTrail(
 
   let mask: number | null = null;
   let i = 0;
+  // QSS hands a `nostate` link's lack of state to all that follow it
+  let stateless = false;
   // an `inwater` that leads back up the chain would never end (QSS overflows
   // its stack), so no trail has more links than there are types
   for (
@@ -1851,16 +1855,17 @@ function drawTrail(
     t !== null && i < types.size;
     t = switchInWater(nextType(t), start), i++
   ) {
+    stateless ||= t.noState;
     if (loadedWorld !== null && checksContents(t)) {
       mask ??= contentsMask(loadedWorld, start);
       if (wrongContents(t, mask)) continue;
     }
     effectSpawned(start, t, time, lightKey);
     if (t.decal || (t.beam && r_part_beams.value <= 0)) continue;
-    // a type that waits, or keeps no state, goes on from nothing each time: no
-    // distance come, no spacing owed, no beam to join
-    const fresh = t.noState || t.spawnTime !== 0;
-    if (t.spawnTime !== 0 && !t.noState) {
+    // a type that waits, keeps no state or lives one frame goes on from
+    // nothing each time: no distance come, no spacing owed, no beam to join
+    const fresh = stateless || t.spawnTime !== 0 || t.die === 0;
+    if (t.spawnTime !== 0 && !stateless) {
       if ((state.wait[i] ?? 0) > time) continue;
       state.wait[i] = time + t.spawnTime;
     }
@@ -1886,8 +1891,7 @@ function drawTrail(
       step = length / gaps;
       count = gaps + 1;
     }
-    // a type that lives one frame has nothing to join on to
-    let tail = t.die > 0 && !fresh ? state.tail[i] ?? -1 : -1;
+    let tail = fresh ? -1 : state.tail[i] ?? -1;
     let len = fresh ? 0 : state.dist[i] ?? 0;
     // what `countrand` has added to the places and to the spacing
     let ahead = 0;
@@ -1922,7 +1926,7 @@ function drawTrail(
       tail = n;
     }
     if (!fresh) state.dist[i] = len;
-    if (t.beam) setTail(state, i, t.die > 0 && !fresh ? tail : -1);
+    if (t.beam) setTail(state, i, fresh ? -1 : tail);
   }
 }
 

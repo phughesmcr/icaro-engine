@@ -869,7 +869,8 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 - **Part 25:** `spawnmode` `spiral`, `tracer`, `telebox`, `lavasplash` and
   `distball`, trails' `circle`, `countrand`, `averageout`, `nospreadfirst`,
   `nospreadlast`, `citracer` and `nostate`, and no random `orgadd` or `veladd`
-  on trails. `syncfield` still draws as a box.
+  on trails. Each chain link has its own `spawntime` clock (Part 24's one per
+  emitter was wrong). `syncfield` still draws as a box.
 
 #### N16. Rain and snow (`DP_TE_PARTICLERAIN`, `DP_TE_PARTICLESNOW`) **Fixed (#878, #892)**
 

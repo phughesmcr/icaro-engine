@@ -495,6 +495,73 @@ Deno.test("spawn modes and trail shapes place particles as QSS does", () => {
   );
 });
 
+Deno.test("each link has its own clock, and nostate switches them off", () => {
+  const block = (name, ...lines) =>
+    `r_part ${name}\n{\n  count 1\n  die 2\n  ${lines.join("\n  ")}\n}\n`;
+  withEffects(
+    block("head", "spawntime 1", "assoc tail") +
+      block("tail", "spawntime 1") +
+      block("free", "nostate", "spawntime 1", "assoc tail"),
+    (world) => {
+      const origin = new Float32Array(3);
+      const to = [1, 0, 0];
+      const emit = (name, key, time) => {
+        particles.count = 0;
+        pscriptEmit(world, name, key, origin, origin, 1, time);
+        return particles.count;
+      };
+      assertEqual(emit("head", 31, 1), 2, "both links");
+      assertEqual(emit("head", 31, 1.5), 0);
+      assertEqual(emit("free", 32, 1), 2);
+      assertEqual(emit("free", 32, 1.5), 2, "no clock to wait on");
+      const trail = (name, key, time) => {
+        particles.count = 0;
+        pscriptTrail(world, name, key, origin, to, 1, time);
+        return particles.count;
+      };
+      assertEqual(trail("free", 33, 1), 2);
+      assertEqual(trail("free", 33, 1.5), 2, "the next link waits no more");
+    },
+  );
+});
+
+Deno.test("circle, telebox, nospreadlast and countrand place particles", () => {
+  const block = (name, ...lines) =>
+    `r_part ${name}\n{\n  die 2\n  ${lines.join("\n  ")}\n}\n`;
+  withEffects(
+    block("ring", "step 4", "spawnmode circle", "spawnorg 3") +
+      block("tele", "count 1", "spawnmode telebox", "spawnorg 8 8") +
+      block("last", "step 3", "averageout", "nospreadlast", "spawnorg 5 5") +
+      block("jitter", "step 4 0.5"),
+    (world, run) => {
+      const at = (n, j) => particles.org[n * 3 + j];
+      run("tele", 8);
+      // a 4 by 4 by 4 grid of cells of 4, thrown from the low corner
+      assert(at(0, 0) >= -8 && at(0, 0) < -4, `${at(0, 0)}`);
+      assert(at(1, 0) >= -4 && at(1, 0) < 0, `${at(1, 0)}`);
+      // with no direction the axis is down
+      assert(at(0, 2) > 104 && at(0, 2) <= 108, `${at(0, 2)}`);
+
+      const trail = (name, key, length) => {
+        particles.count = 0;
+        const from = new Float32Array(3);
+        pscriptTrail(world, name, key, from, [length, 0, 0], 0.1, 1);
+        return particles.count;
+      };
+      assertEqual(trail("ring", 41, 40), 10);
+      // across the trail by the radius, and ahead by the turn so far
+      assertNear(Math.hypot(at(0, 1), at(0, 2)), 3, 1e-4);
+      assertNear(at(0, 0), 4 * 4 * 2 * Math.PI / 256, 1e-4);
+
+      trail("last", 42, 10);
+      assertEqual([at(4, 0), at(4, 1), at(4, 2)].join(), "10,0,0");
+
+      trail("jitter", 43, 400);
+      assert(at(99, 0) > 396, `pushed ahead: ${at(99, 0)}`);
+    },
+  );
+});
+
 Deno.test("inwater starts the effect from the type it names, in a liquid", () => {
   const spark = (name, line = "") =>
     `r_part ${name}\n{\n  step 8\n  die 1\n  ${line}\n}\n`;
