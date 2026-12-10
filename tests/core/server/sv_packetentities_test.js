@@ -11,7 +11,7 @@ import {
   MAX_MSGLEN,
   PacketEntities,
 } from "../../../src/games/quake/quakedef.ts";
-import { qsocket_t } from "../../../src/core/net/net.ts";
+import { NetSocket } from "../../../src/core/net/net.ts";
 import {
   MAX_PACKET_ENTITIES,
   PE_ALPHA,
@@ -56,8 +56,8 @@ import {
 } from "../../../src/core/server/sv_main.ts";
 import {
   LOOP_QUEUE_BYTES,
-  Loop_SendMessage,
-  Loop_SendUnreliableMessage,
+  loopSendMessage,
+  loopSendUnreliableMessage,
 } from "../../../src/core/net/net_loop.ts";
 import { serverContext } from "../../../src/core/host/server_context.ts";
 import { quakeGame } from "../../../src/games/quake/game.ts";
@@ -482,7 +482,7 @@ Deno.test("the local client's datagram holds what overflows 4096 bytes, a remote
   withServer((baselines) => {
     const count = 400;
     const emit = (address) => {
-      const sock = new qsocket_t();
+      const sock = new NetSocket();
       sock.address = address;
       sock.maxdatagram = 65527; // a driver's limit doesn't raise a remote's
       const to = makePacket();
@@ -524,16 +524,16 @@ Deno.test("the loopback delivers a MAX_DATAGRAM datagram, then a MAX_MSGLEN mess
   const datagram = makeMsg(MAX_DATAGRAM);
   datagram.cursize = MAX_DATAGRAM;
   assert(
-    Loop_SendUnreliableMessage(sock, datagram) === 1,
+    loopSendUnreliableMessage(sock, datagram) === 1,
     "a full datagram was dropped",
   );
   assert(
-    Loop_SendUnreliableMessage(sock, datagram) === 0,
+    loopSendUnreliableMessage(sock, datagram) === 0,
     "a second datagram was queued behind a full one",
   );
   const message = makeMsg(MAX_MSGLEN);
   message.cursize = MAX_MSGLEN;
-  assert(Loop_SendMessage(sock, message) === 1, "reliable message lost");
+  assert(loopSendMessage(sock, message) === 1, "reliable message lost");
   // CL_GetMessage (QuakeSpasm too) rejects demo messages over MAX_MSGLEN
   assert(MAX_DATAGRAM <= MAX_MSGLEN, "a datagram can't be demo recorded");
 });

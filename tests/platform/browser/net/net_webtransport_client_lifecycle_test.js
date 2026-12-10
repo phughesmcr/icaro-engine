@@ -7,7 +7,7 @@ const { server, FrameReader, openSession, setupServer, drainMessages } =
   await import("../../../support/webtransport_test_env.js");
 const {
   net,
-  net_state,
+  netState,
   netFraming,
   netMain,
   net_message,
@@ -19,7 +19,7 @@ const {
 const client = await import(
   "../../../../src/platform/browser/net/net_webtransport.ts"
 );
-const { qsocket_t } = net;
+const { NetSocket } = net;
 const { svc_disconnect, clc_disconnect, clc_nop } = await import(
   "../../../../src/games/shared/protocol.ts"
 );
@@ -101,21 +101,21 @@ function withClientMessageBuffer(fn) {
 
 Deno.test("a connect keeps its driver when another driver loop runs meanwhile", async () => {
   const teardown = setupServer();
-  const saved = net.net_drivers[2];
+  const saved = net.netDrivers[2];
   try {
     useServerDriver();
-    net.net_drivers[2] = { initialized: false };
-    net_state.net_numdrivers = 3;
+    net.netDrivers[2] = { initialized: false };
+    netState.netNumDrivers = 3;
 
     const connecting = client.WT_Connect("localhost:4433");
-    netMain.NET_CheckNewConnections(); // as slist, listen and SV_Frame loop
+    netMain.netCheckNewConnections(); // as slist, listen and SV_Frame loop
     const sock = await connecting;
 
     assertEqual(sock.driver, 1, "the index WT_Init was given");
     svCheckForNewClients();
     client.WT_Close(sock);
   } finally {
-    net.net_drivers[2] = saved;
+    net.netDrivers[2] = saved;
     await teardown();
   }
 });
@@ -178,16 +178,16 @@ Deno.test("an accepted connection clears the Join menu error return", async () =
     menu.M_Init();
     TC_BindClient({
       // The lobby helpers net_main.ts injects, as they behave over WebTransport
-      NET_QueryRooms: () =>
+      netQueryRooms: () =>
         Promise.resolve([{
           id: "AB12",
           map: "e1m1",
           playerCount: 0,
           maxPlayers: 4,
         }]),
-      NET_MultiplayerAvailable: () => true,
-      NET_LobbyServer: () => sys.Sys_LobbyURL(),
-      NET_LobbyJoinURL: (lobby, roomId) =>
+      netMultiplayerAvailable: () => true,
+      netLobbyServer: () => sys.Sys_LobbyURL(),
+      netLobbyJoinURL: (lobby, roomId) =>
         sys.Sys_ConnectURL(lobby, roomId, null),
     });
     cmd.cmdExecuteString("menu_lanconfig");
@@ -676,7 +676,7 @@ Deno.test(
     // Payloads larger than net_message: unreliable dropped, reliable disconnects.
     net_message.data = new Uint8Array(16);
     net_message.maxsize = 16;
-    const socket = new qsocket_t();
+    const socket = new NetSocket();
     socket.receiveSequence = -1;
     socket.unreliableReceiveSequence = -1;
     socket.ackSequence = -1;

@@ -588,7 +588,7 @@ export async function RTCLobby_HostRoom(
 /**
  * Send LOBBY_HOST. A lobby that checks room creation (lobby/turnstile.ts)
  * answers the first request with LOBBY_VERIFY: show the widget, then ask once
- * more with its token, as NET_CreateRoom does for lobby rooms. token is the
+ * more with its token, as netCreateRoom does for lobby rooms. token is the
  * HostRoom's, to notice a cancel while the widget is up.
  */
 async function _RTCLobby_RequestHost(

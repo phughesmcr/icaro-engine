@@ -7,7 +7,7 @@ await import("../../../../src/render/gl_rsurf.ts");
 const clientTransport = await import(
   "../../../../src/platform/browser/net/net_webtransport.ts"
 );
-const { qsocket_t } = await import("../../../../src/core/net/net.ts");
+const { NetSocket } = await import("../../../../src/core/net/net.ts");
 const { net_message } = await import(
   "../../../../src/platform/net/net_framing.ts"
 );
@@ -36,7 +36,7 @@ function sequencedPacket(sequence, acknowledged, payload) {
 }
 
 function makeSocket(messages) {
-  const socket = new qsocket_t();
+  const socket = new NetSocket();
   socket.receiveSequence = -1;
   socket.unreliableReceiveSequence = -1;
   socket.ackSequence = -1;

@@ -119,7 +119,7 @@ Deno.test("SV_ReserveSignonSpace starts a new buffer rather than split a message
 const FAKE_DRIVER = net.MAX_NET_DRIVERS - 1;
 
 function withClient(fn) {
-  const savedDriver = net.net_drivers[FAKE_DRIVER];
+  const savedDriver = net.netDrivers[FAKE_DRIVER];
   const savedMaxclients = svs.maxclients;
   const savedClients = svs.clients;
   const savedHostClient = hostState.hostClient;
@@ -128,12 +128,12 @@ function withClient(fn) {
   const savedEdicts = sv.edicts;
 
   const sent = [];
-  net.net_drivers[FAKE_DRIVER] = {
+  net.netDrivers[FAKE_DRIVER] = {
     initialized: true,
-    CanSendMessage() {
+    canSendMessage() {
       return true;
     },
-    QSendMessage(_sock, data) {
+    qSendMessage(_sock, data) {
       sent.push(data.data.slice(0, data.cursize));
       return 1;
     },
@@ -158,7 +158,7 @@ function withClient(fn) {
 
     withSignon(() => fn(client, sent));
   } finally {
-    net.net_drivers[FAKE_DRIVER] = savedDriver;
+    net.netDrivers[FAKE_DRIVER] = savedDriver;
     svs.maxclients = savedMaxclients;
     svs.clients = savedClients;
     hostState.hostClient = savedHostClient;

@@ -12,7 +12,7 @@ export const netFraming = await import(
   "../../src/platform/net/net_framing.ts"
 );
 export const netQsocket = await import("../../src/core/net/net_qsocket.ts");
-export const { net_state } = await import("../../src/core/net/net_state.ts");
+export const { netState } = await import("../../src/core/net/net_state.ts");
 export const { svs } = await import("../../src/core/server/server.ts");
 export const { delay, waitFor } = await import("./fake_webtransport.js");
 const { useSockets } = await import("./net_sockets.js");
@@ -62,13 +62,13 @@ export function setupNetServer(
     data: net_message.data,
     maxsize: net_message.maxsize,
     cursize: net_message.cursize,
-    numdrivers: net_state.net_numdrivers,
-    drivers: net.net_drivers.slice(0, 2),
-    activeconnections: net_state.net_activeconnections,
+    numdrivers: netState.netNumDrivers,
+    drivers: net.netDrivers.slice(0, 2),
+    activeconnections: netState.netActiveConnections,
   };
 
   const restoreSockets = useSockets(sockets);
-  net_state.net_activeconnections = 0;
+  netState.netActiveConnections = 0;
 
   svs.maxclients = maxclients;
   svs.clients = [];
@@ -80,20 +80,20 @@ export function setupNetServer(
   net_message.maxsize = net_framing.NET_MAXMESSAGE;
   net_message.cursize = 0;
 
-  net_state.net_numdrivers = 2;
-  net.net_drivers[0] = { initialized: false };
-  net.net_drivers[1] = {
+  netState.netNumDrivers = 2;
+  net.netDrivers[0] = { initialized: false };
+  net.netDrivers[1] = {
     initialized: true,
-    CheckNewConnections: checkNewConnections,
+    checkNewConnections,
   };
-  net_state.listening = true;
+  netState.listening = true;
 
   return function restore() {
-    net_state.listening = false;
-    net_state.net_numdrivers = saved.numdrivers;
-    net.net_drivers[0] = saved.drivers[0];
-    net.net_drivers[1] = saved.drivers[1];
-    net_state.net_activeconnections = saved.activeconnections;
+    netState.listening = false;
+    netState.netNumDrivers = saved.numdrivers;
+    net.netDrivers[0] = saved.drivers[0];
+    net.netDrivers[1] = saved.drivers[1];
+    netState.netActiveConnections = saved.activeconnections;
     restoreSockets();
     svs.maxclients = saved.maxclients;
     svs.clients = saved.clients;
@@ -110,7 +110,7 @@ export function setupNetServer(
 export function svCheckForNewClients() {
   const accepted = [];
   while (true) {
-    const ret = netMain.NET_CheckNewConnections();
+    const ret = netMain.netCheckNewConnections();
     if (ret === null) break;
 
     let i;
@@ -124,7 +124,7 @@ export function svCheckForNewClients() {
 
     svs.clients[i].active = true;
     svs.clients[i].netconnection = ret;
-    net_state.net_activeconnections++;
+    netState.netActiveConnections++;
     accepted.push(ret);
   }
 

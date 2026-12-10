@@ -87,7 +87,7 @@ import {
   cvarVariableValue,
 } from "../console/cvar.ts";
 import { Cvar } from "../console/cvar_registry.ts";
-import { net_state } from "../net/net_state.ts";
+import { netState } from "../net/net_state.ts";
 import {
   cbufAddText,
   cbufExecute,
@@ -128,9 +128,9 @@ import {
 } from "./client_host.ts";
 import { keyModalActive } from "../keys/keys.ts";
 import { MAXCMDLINE } from "../keys/key_tables.ts";
-import { NET_IsLocalServerSocket } from "../net/net_main.ts";
+import { netIsLocalServerSocket } from "../net/net_main.ts";
 import { hostname } from "../net/net.ts";
-import { NET_DiagChoke, NET_DiagLoss } from "../net/net_diag.ts";
+import { netDiagChoke, netDiagLoss } from "../net/net_diag.ts";
 import { svLinkEdict } from "../server/world.ts";
 import { svBroadcastPrintf, svClientPrintf } from "../server/sv_send.ts";
 import { serverContext } from "./server_context.ts";
@@ -272,7 +272,7 @@ export const sv_autoload = new Cvar("sv_autoload", "2", true);
  */
 export function hostClientIsGuest(client: Client): boolean {
   return client.privileged === false &&
-    NET_IsLocalServerSocket(client.netconnection) === false;
+    netIsLocalServerSocket(client.netconnection) === false;
 }
 
 /**
@@ -301,7 +301,7 @@ export function hostCheatAllowed(): boolean {
 // QuakeWorld's chat flood protection (QW/server/sv_ccmds.c): more than
 // fpMessages lines in fpPersecond seconds silences the client for
 // fp_secondsdead seconds. NetQuake has none. Icaro applies it to guests only.
-// QW times it with realtime; net_time is the same clock, and NET_GetMessage
+// QW times it with realtime; netTime is the same clock, and netGetMessage
 // refreshes it just before the client's command runs.
 /** @see QW/server/sv_ccmds.c fp_messages */
 let fpMessages = 4;
@@ -390,9 +390,9 @@ export function hostChatFlooded(client: Client): boolean {
   }
 
   const hostClient = hostCommandClient();
-  if (hostServerPaused() === false && net_state.net_time < client.lockedtill) {
+  if (hostServerPaused() === false && netState.netTime < client.lockedtill) {
     // host.ts svClientPrintf formats only %s
-    const left = (client.lockedtill - net_state.net_time) | 0;
+    const left = (client.lockedtill - netState.netTime) | 0;
     svClientPrintf(
       hostClient,
       "You can't talk for %s more seconds\n",
@@ -405,9 +405,9 @@ export function hostChatFlooded(client: Client): boolean {
   if (tmp < 0) tmp = 10 + tmp;
   if (
     hostServerPaused() === false && client.whensaid[tmp] !== 0 &&
-    net_state.net_time - client.whensaid[tmp] < fpPersecond
+    netState.netTime - client.whensaid[tmp] < fpPersecond
   ) {
-    client.lockedtill = net_state.net_time + fpSecondsdead;
+    client.lockedtill = netState.netTime + fpSecondsdead;
     if (fpMsg !== "") {
       svClientPrintf(hostClient, "FloodProt: %s\n", fpMsg);
     } else {
@@ -422,7 +422,7 @@ export function hostChatFlooded(client: Client): boolean {
 
   client.whensaidhead++;
   if (client.whensaidhead > 9) client.whensaidhead = 0;
-  client.whensaid[client.whensaidhead] = net_state.net_time;
+  client.whensaid[client.whensaidhead] = netState.netTime;
   return false;
 }
 
@@ -437,10 +437,10 @@ export function hostNameFlooded(client: Client): boolean {
   if (hostServerPaused() || hostClientIsGuest(client) === false) return false;
 
   if (
-    client.lastnametime === 0 || net_state.net_time - client.lastnametime > 5
+    client.lastnametime === 0 || netState.netTime - client.lastnametime > 5
   ) {
     client.lastnamecount = 0;
-    client.lastnametime = net_state.net_time;
+    client.lastnametime = netState.netTime;
   } else if (client.lastnamecount++ > 4) {
     svClientPrintf(
       hostCommandClient(),
@@ -460,10 +460,10 @@ export function hostColorFlooded(client: Client): boolean {
   if (hostServerPaused() || hostClientIsGuest(client) === false) return false;
 
   if (
-    client.lastcolortime === 0 || net_state.net_time - client.lastcolortime > 5
+    client.lastcolortime === 0 || netState.netTime - client.lastcolortime > 5
   ) {
     client.lastcolorcount = 0;
-    client.lastcolortime = net_state.net_time;
+    client.lastcolortime = netState.netTime;
   } else if (client.lastcolorcount++ > 4) {
     svClientPrintf(
       hostCommandClient(),
@@ -578,7 +578,7 @@ function hostStatusF() {
   // C prints the tcp/ip and ipx addresses here; this port has neither
   print("map:     " + sv.name + "\n");
   print(
-    "players: " + net_state.net_activeconnections + " active (" +
+    "players: " + netState.netActiveConnections + " active (" +
       svs.maxclients +
       " max)\n\n",
   );
@@ -589,7 +589,7 @@ function hostStatusF() {
       continue;
     }
 
-    let seconds = (net_state.net_time - client.netconnection!.connecttime) | 0;
+    let seconds = (netState.netTime - client.netconnection!.connecttime) | 0;
     let minutes = (seconds / 60) | 0;
     let hours;
     if (minutes) {
@@ -1765,9 +1765,9 @@ function hostPingF() {
     // web-only: our own loss, which the server can't know without a protocol
     // change (QW sends it in clc_move). Nothing on loopback or in a demo.
     if (hostClientConnected() && !hostDemoPlayback()) {
-      const loss = NET_DiagLoss(clientHostState.host!.cls.netcon);
+      const loss = netDiagLoss(clientHostState.host!.cls.netcon);
       if (loss >= 0) conPrintf("packet loss from server: %i%%\n", loss);
-      const choke = NET_DiagChoke(clientHostState.host!.cls.netcon);
+      const choke = netDiagChoke(clientHostState.host!.cls.netcon);
       if (choke > 0) conPrintf("choked by server: %i%%\n", choke);
     }
     cmdForwardToServer();

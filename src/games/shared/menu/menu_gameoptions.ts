@@ -13,7 +13,7 @@ import { cbufAddText } from "../../../core/console/cmd.ts";
 import { conPrintf } from "../../../core/console/console.ts";
 import { cvarSetValue, cvarVariableValue } from "../../../core/console/cvar.ts";
 import { hostTiming } from "../../../core/host/host_state.ts";
-import { type net_room_t } from "../../../core/net/net_main.ts";
+import { type NetRoom } from "../../../core/net/net_main.ts";
 import { coop, skill, teamplay } from "../../../core/server/server.ts";
 import {
   localServer,
@@ -76,7 +76,7 @@ const NUM_GAMEOPTIONS = 11;
 // (src/platform/browser/net/net_rtclobby.ts) instead of on the lobby server, listed
 // or private
 let m_host_in_browser = false;
-// Host on takes the page's default (NET_DefaultHostInBrowser) the first time
+// Host on takes the page's default (netDefaultHostInBrowser) the first time
 // Start Game opens, then keeps the player's choice
 let m_host_default_pending = true;
 let m_host_public = false;
@@ -131,10 +131,10 @@ export function M_Menu_GameOptions_f(): void {
 
   if (
     m_host_default_pending === true &&
-    qc_services.NET_DefaultHostInBrowser !== null
+    qc_services.netDefaultHostInBrowser !== null
   ) {
     m_host_default_pending = false;
-    m_host_in_browser = qc_services.NET_DefaultHostInBrowser();
+    m_host_in_browser = qc_services.netDefaultHostInBrowser();
   }
 }
 
@@ -355,9 +355,9 @@ function M_NetStart_Change(dir: number) {
 }
 
 function M_CanHostInBrowser() {
-  return qc_services.NET_CanHostInBrowser !== null &&
-    qc_services.NET_HostRoom !== null &&
-    qc_services.NET_CanHostInBrowser() === true;
+  return qc_services.netCanHostInBrowser !== null &&
+    qc_services.netHostRoom !== null &&
+    qc_services.netCanHostInBrowser() === true;
 }
 
 // The room options Start Game sends, from the menu's cvars
@@ -411,8 +411,8 @@ function M_HostInBrowser(mapName: string) {
   setKeyDest(key_game);
   menu_state.m_state = m_none;
 
-  // M_CanHostInBrowser checked NET_HostRoom above
-  qc_services.NET_HostRoom!(
+  // M_CanHostInBrowser checked netHostRoom above
+  qc_services.netHostRoom!(
     {
       map: mapName,
       hostName: cl_name.string,
@@ -422,7 +422,7 @@ function M_HostInBrowser(mapName: string) {
     spawnCount,
     true,
   ).then((reply) => {
-    const room = reply as net_room_t & { id: string; public?: boolean };
+    const room = reply as NetRoom & { id: string; public?: boolean };
     conPrintf(
       "Room code: %s (%s)\n",
       room.id,
@@ -544,11 +544,11 @@ function M_GameOptions_Key(key: number) {
         }
 
         // Create room on the lobby server and connect as client
-        if (qc_services.NET_CreateRoom !== null) {
+        if (qc_services.netCreateRoom !== null) {
           // Check that the browser has a remote transport before attempting
           if (
-            qc_services.NET_MultiplayerAvailable === null ||
-            qc_services.NET_MultiplayerAvailable() === false
+            qc_services.netMultiplayerAvailable === null ||
+            qc_services.netMultiplayerAvailable() === false
           ) {
             alert(
               "Multiplayer requires a browser with WebTransport, WebSocket or WebRTC support.",
@@ -557,8 +557,8 @@ function M_GameOptions_Key(key: number) {
             return;
           }
 
-          const serverUrl = qc_services.NET_LobbyServer !== null ?
-            qc_services.NET_LobbyServer() :
+          const serverUrl = qc_services.netLobbyServer !== null ?
+            qc_services.netLobbyServer() :
             null;
           if (serverUrl === null) {
             menu_state.m_return_reason = M_BAD_LOBBY_REASON;
@@ -571,13 +571,13 @@ function M_GameOptions_Key(key: number) {
 
           scrBeginLoadingPlaque();
 
-          qc_services.NET_CreateRoom(serverUrl, {
+          qc_services.netCreateRoom(serverUrl, {
             map: mapName,
             maxPlayers: maxplayers,
             hostName: cl_name.string,
             options: M_GameOptionValues(),
           }).then((reply) => {
-            const room = reply as net_room_t | null | undefined;
+            const room = reply as NetRoom | null | undefined;
             if (M_CreateRoomCurrent(token) === false) {
               // The player left Start Game; don't pull them into the room.
               conPrintf("Ignoring room created after Start Game was left\n");
@@ -596,10 +596,10 @@ function M_GameOptions_Key(key: number) {
             // Connect to the room server on its own port
             // (WebTransport), through the lobby's proxy path for it
             // (WebSocket), or through the lobby by room id.
-            // NET_RoomURL encodes the id and checks the port, so
+            // netRoomURL encodes the id and checks the port, so
             // neither can end the quoted connect argument.
-            const connectUrl = qc_services.NET_RoomURL !== null ?
-              qc_services.NET_RoomURL(serverUrl, room) :
+            const connectUrl = qc_services.netRoomURL !== null ?
+              qc_services.netRoomURL(serverUrl, room) :
               null;
             if (connectUrl === null) {
               M_CreateRoomFailed("Invalid room response from server");

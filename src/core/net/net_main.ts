@@ -33,21 +33,21 @@ import { Cvar } from "../console/cvar_registry.ts";
 import {
   hostcache,
   hostname,
-  net_counts,
-  type net_driver_t,
-  net_drivers,
-  qsocket_t,
+  netCounts,
+  type NetDriver,
+  netDrivers,
+  NetSocket,
 } from "./net.ts";
 import type {
   NetReceived,
   NetSent,
   SizeBufLike,
 } from "../../platform/net/net_framing.ts";
-import { NET_FreeQSocket, NET_NewQSocket } from "./net_qsocket.ts";
-import { net_state } from "./net_state.ts";
+import { netFreeQSocket, netNewQSocket } from "./net_qsocket.ts";
+import { netState } from "./net_state.ts";
 import {
-  NET_DiagIncoming,
-  NET_DiagSent,
+  netDiagIncoming,
+  netDiagSent,
   showdrop,
   showpackets,
 } from "./net_diag.ts";
@@ -59,20 +59,20 @@ import {
 } from "../host/local_server.ts";
 
 import {
-  Loop_CanSendMessage,
-  Loop_CanSendUnreliableMessage,
-  Loop_CheckNewConnections,
-  Loop_Close,
-  Loop_Connect,
-  Loop_GetMessage,
-  Loop_Init,
-  Loop_IsClientSocket,
-  Loop_IsServerSocket,
-  Loop_Listen,
-  Loop_SearchForHosts,
-  Loop_SendMessage,
-  Loop_SendUnreliableMessage,
-  Loop_Shutdown,
+  loopCanSendMessage,
+  loopCanSendUnreliableMessage,
+  loopCheckNewConnections,
+  loopClose,
+  loopConnect,
+  loopGetMessage,
+  loopInit,
+  loopIsClientSocket,
+  loopIsServerSocket,
+  loopListen,
+  loopSearchForHosts,
+  loopSendMessage,
+  loopSendUnreliableMessage,
+  loopShutdown,
 } from "./net_loop.ts";
 
 import { MAX_SERVER_CLIENTS } from "../common/engine_defs.ts";
@@ -81,34 +81,34 @@ import { msgState } from "../common/msg_state.ts";
 
 // Module-level state
 
-// net_main.c's static `listening` is net_state.listening (net_state.ts).
+// net_main.c's static `listening` is netState.listening (net_state.ts).
 
 // Browser remote transports and lobby helpers registered by the browser entry
 // (src/app/net_browser.ts). Dedicated servers and headless runs leave this
 // empty
 // and register only their own drivers (or use loopback alone).
 /** A lobby's room record (its id, and the port of a room on a server) */
-export interface net_room_t {
+export interface NetRoom {
   id: string | number;
   port?: number | string | null;
 }
 
-/** Settings for a new room; NET_CreateRoom adds the Turnstile token */
-export type net_room_config_t = Record<string, unknown>;
+/** Settings for a new room; netCreateRoom adds the Turnstile token */
+export type NetRoomConfig = Record<string, unknown>;
 
 /** WebTransport's remote driver and lobby calls (net_webtransport.ts) */
-export interface net_wt_transport_t {
+export interface NetWtTransport {
   available: () => boolean;
-  driver: net_driver_t;
+  driver: NetDriver;
   queryRooms: (serverUrl: string) => Promise<unknown>;
   createRoom: (
     serverUrl: string,
-    config: net_room_config_t,
+    config: NetRoomConfig,
   ) => Promise<unknown>;
 }
 
 /** WebSocket's remote driver and lobby calls (net_websocket.ts) */
-export interface net_ws_transport_t extends net_wt_transport_t {
+export interface NetWsTransport extends NetWtTransport {
   isWebSocketURL?: (url: string) => boolean;
   toWebSocketURL: (url: string) => string;
   defaultServer: () => string;
@@ -119,9 +119,9 @@ export interface net_ws_transport_t extends net_wt_transport_t {
 }
 
 /** WebRTC's driver and browser-hosted rooms (net_webrtc.ts, net_rtclobby.ts) */
-export interface net_rtc_transport_t {
+export interface NetRtcTransport {
   available: () => boolean;
-  driver: net_driver_t;
+  driver: NetDriver;
   isRoomAddress: (host: string | null) => boolean;
   abortConnect?: () => void;
   initLobby: (
@@ -130,7 +130,7 @@ export interface net_rtc_transport_t {
   ) => void;
   canHost: () => boolean;
   hostRoom: (
-    config: net_room_config_t,
+    config: NetRoomConfig,
     spawnCount: number,
     exitRules: boolean,
   ) => Promise<unknown>;
@@ -138,10 +138,10 @@ export interface net_rtc_transport_t {
 }
 
 /** What the browser entry registers (net_browser.ts) */
-export interface net_browser_transports_t {
-  wt: net_wt_transport_t | null;
-  ws: net_ws_transport_t | null;
-  rtc: net_rtc_transport_t | null;
+export interface NetBrowserTransports {
+  wt: NetWtTransport | null;
+  ws: NetWsTransport | null;
+  rtc: NetRtcTransport | null;
   /** URLCfg_LobbyServer: the checked lobby address, or null */
   lobbyServerCheck: ((server: string) => string | null) | null;
   getTurnstileToken:
@@ -150,54 +150,54 @@ export interface net_browser_transports_t {
 }
 
 /**
- * Web-only: a driver that takes loopback's place as net_drivers[0] when the
+ * Web-only: a driver that takes loopback's place as netDrivers[0] when the
  * tab's server runs in a Worker (docs/design/server-worker.md): one end of
  * the MessagePort connection (src/platform/net/net_msgport.ts).
  */
-export interface net_local_driver_t extends net_driver_t {
+export interface NetLocalDriver extends NetDriver {
   /** "client" on the page, "server" in the Worker */
   readonly side: "client" | "server";
   /** whether sock is this driver's current connection */
-  isConnection(sock: qsocket_t | null): boolean;
+  isConnection(sock: NetSocket | null): boolean;
 }
 
-let net_localdriver: net_local_driver_t | null = null;
+let netLocalDriver: NetLocalDriver | null = null;
 
 /**
  * Web-only: puts driver in loopback's place, or loopback back with null.
- * NET_Init reads it, so call it first.
+ * netInit reads it, so call it first.
  */
-export function NET_SetLocalDriver(driver: net_local_driver_t | null): void {
-  net_localdriver = driver;
+export function netSetLocalDriver(driver: NetLocalDriver | null): void {
+  netLocalDriver = driver;
 }
 
 /**
  * Whether sock is the client's end of the connection to this tab's server:
  * loopback's, or the local driver's on the page (net_loop.c's
- * loop_client).
+ * loopClient).
  */
-export function NET_IsLocalClientSocket(sock: qsocket_t | null): boolean {
-  if (net_localdriver !== null) {
-    return net_localdriver.side === "client" &&
-      net_localdriver.isConnection(sock);
+export function netIsLocalClientSocket(sock: NetSocket | null): boolean {
+  if (netLocalDriver !== null) {
+    return netLocalDriver.side === "client" &&
+      netLocalDriver.isConnection(sock);
   }
-  return Loop_IsClientSocket(sock);
+  return loopIsClientSocket(sock);
 }
 
 /**
  * Whether sock is the server's end of the connection to this tab's player:
  * loopback's, or the local driver's in the Worker (net_loop.c's
- * loop_server).
+ * loopServer).
  */
-export function NET_IsLocalServerSocket(sock: qsocket_t | null): boolean {
-  if (net_localdriver !== null) {
-    return net_localdriver.side === "server" &&
-      net_localdriver.isConnection(sock);
+export function netIsLocalServerSocket(sock: NetSocket | null): boolean {
+  if (netLocalDriver !== null) {
+    return netLocalDriver.side === "server" &&
+      netLocalDriver.isConnection(sock);
   }
-  return Loop_IsServerSocket(sock);
+  return loopIsServerSocket(sock);
 }
 
-let _browser: net_browser_transports_t = {
+let _browser: NetBrowserTransports = {
   wt: null,
   ws: null,
   rtc: null,
@@ -207,10 +207,10 @@ let _browser: net_browser_transports_t = {
 
 /**
  * Registers browser remote transports (WebTransport, WebSocket, WebRTC) and
- * lobby/Turnstile hooks. Call before NET_Init() in browser entries.
+ * lobby/Turnstile hooks. Call before netInit() in browser entries.
  */
-export function NET_SetBrowserTransports(
-  config: Partial<net_browser_transports_t> | null | undefined,
+export function netSetBrowserTransports(
+  config: Partial<NetBrowserTransports> | null | undefined,
 ): void {
   _browser = {
     wt: config?.wt ?? null,
@@ -222,28 +222,28 @@ export function NET_SetBrowserTransports(
 }
 
 // Driver levels of the browser's remote transports, -1 when not registered
-// (see NET_Init). The game server replaces these slots with its own drivers.
-let net_wtdriverlevel = -1;
-let net_wsdriverlevel = -1;
-let net_rtcdriverlevel = -1;
+// (see netInit). The game server replaces these slots with its own drivers.
+let netWtDriverLevel = -1;
+let netWsDriverLevel = -1;
+let netRtcDriverLevel = -1;
 
 // Web-only (no C counterpart). Set while the client re-runs a connect behind
 // the player's back (cl_reconnect.ts): the drivers then skip the menu pages
 // they show on failure, because the caller retries or reports for itself.
-let net_quietconnect = false;
-export function NET_SetQuietConnect(quiet: boolean): void {
-  net_quietconnect = quiet;
+let netConnectIsQuiet = false;
+export function netSetQuietConnect(quiet: boolean): void {
+  netConnectIsQuiet = quiet;
 }
-export function NET_QuietConnect(): boolean {
-  return net_quietconnect;
+export function netQuietConnect(): boolean {
+  return netConnectIsQuiet;
 }
 
 // Web-only. clDisconnect gives up on any connect in flight. A WebRTC connect
 // is aborted here. WebTransport and WebSocket connects run on to their own
 // deadline, and clEstablishConnection closes a socket that still arrives.
-let net_connectgeneration = 0;
-export function NET_AbortConnect(): void {
-  net_connectgeneration++;
+let netConnectGeneration = 0;
+export function netAbortConnect(): void {
+  netConnectGeneration++;
   if (_browser.rtc !== null && _browser.rtc.abortConnect !== undefined) {
     _browser.rtc.abortConnect();
   }
@@ -251,15 +251,15 @@ export function NET_AbortConnect(): void {
 
 // Web-only. The WebTransport driver sets this when it couldn't open its
 // transport at all (UDP blocked, no QUIC route) and left the failure for
-// NET_Connect to retry over WebSocket; NET_Connect clears it.
-let net_wt_unreachable = false;
-export function NET_SetTransportUnreachable(value: boolean): void {
-  net_wt_unreachable = value;
+// netConnect to retry over WebSocket; netConnect clears it.
+let netWtUnreachable = false;
+export function netSetTransportUnreachable(value: boolean): void {
+  netWtUnreachable = value;
 }
 
 let slistStartTime = 0;
 let slistLastShown = 0;
-// When NET_Poll next runs Slist_Send and Slist_Poll (C: PollProcedures, which
+// When netPoll next runs slistSend and slistPoll (C: PollProcedures, which
 // its UDP, IPX and modem code schedules too)
 let slistSendTime = Infinity;
 let slistPollTime = Infinity;
@@ -269,7 +269,7 @@ const net_messagetimeout = new Cvar("net_messagetimeout", "65");
 // hostname is net.ts's (net.h extern's it), with net_message
 
 // Fake network conditions (Icaro; no reference in id, QuakeSpasm or Ironwail).
-// They act only on the connection this client made with NET_Connect to another
+// They act only on the connection this client made with netConnect to another
 // machine: never on loopback, never on a server's sockets, so a player hosting
 // a room doesn't affect the guests. Not saved. They carry neither URL_SAFE nor
 // SERVER_OK (platform/trust.ts), so no link or remote server can set them.
@@ -292,7 +292,7 @@ const NET_FAKE_BYTES = 1 << 20;
  * One direction's delayed messages: a FIFO of slots over a ring of bytes,
  * allocated once, so queueing a message allocates nothing.
  */
-class net_fake_queue_t {
+class NetFakeQueue {
   readonly data = new Uint8Array(NET_FAKE_BYTES);
   readonly offset = new Int32Array(NET_FAKE_SLOTS);
   readonly length = new Int32Array(NET_FAKE_SLOTS);
@@ -368,54 +368,54 @@ class net_fake_queue_t {
   }
 }
 
-/** The sockets NET_Connect made to another machine */
-const net_fake_clients = new WeakSet<qsocket_t>();
+/** The sockets netConnect made to another machine */
+const netFakeClients = new WeakSet<NetSocket>();
 
 // The queues are made the first time the fake cvars are used
-let net_fake_in: net_fake_queue_t | null = null;
-let net_fake_out: net_fake_queue_t | null = null;
-let net_fake_scratch: SizeBufLike | null = null;
+let netFakeIn: NetFakeQueue | null = null;
+let netFakeOut: NetFakeQueue | null = null;
+let netFakeScratch: SizeBufLike | null = null;
 /** The socket whose messages the queues hold */
-let net_fake_sock: qsocket_t | null = null;
-let net_fake_seeded = 0;
+let netFakeSock: NetSocket | null = null;
+let netFakeSeeded = 0;
 /** The driver failed to send a queued message */
-let net_fake_send_failed = false;
+let netFakeSendFailed = false;
 
-function NET_FakeReset(): void {
-  net_fake_sock = null;
-  net_fake_send_failed = false;
+function netFakeReset(): void {
+  netFakeSock = null;
+  netFakeSendFailed = false;
 }
 
-function NET_FakeAdopt(sock: qsocket_t | null): void {
+function netFakeAdopt(sock: NetSocket | null): void {
   if (sock === null || sock.driver === 0) return;
-  net_fake_clients.add(sock);
+  netFakeClients.add(sock);
 }
 
-function NET_FakeForget(sock: qsocket_t): void {
-  if (net_fake_sock === sock) NET_FakeReset();
-  net_fake_clients.delete(sock);
+function netFakeForget(sock: NetSocket): void {
+  if (netFakeSock === sock) netFakeReset();
+  netFakeClients.delete(sock);
 }
 
 /**
  * Whether sock's messages go through the delay queues: it is this client's
  * remote connection, and a fake cvar is set or messages are still queued.
  */
-function NET_Faked(sock: qsocket_t): boolean {
-  if (sock.driver === 0 || net_fake_clients.has(sock) === false) return false;
+function netFaked(sock: NetSocket): boolean {
+  if (sock.driver === 0 || netFakeClients.has(sock) === false) return false;
 
   const active = net_fakelag.value > 0 || net_fakejitter.value > 0 ||
     net_fakeloss.value > 0;
-  const queued = net_fake_sock === sock &&
-    (net_fake_in!.count > 0 || net_fake_out!.count > 0 ||
-      net_fake_send_failed === true);
+  const queued = netFakeSock === sock &&
+    (netFakeIn!.count > 0 || netFakeOut!.count > 0 ||
+      netFakeSendFailed === true);
   if (active === false && queued === false) return false;
 
   const seed = net_fakeseed.value | 0;
-  if (net_fake_sock !== sock || net_fake_seeded !== seed) {
-    if (net_fake_in === null || net_fake_out === null) {
-      net_fake_in = new net_fake_queue_t();
-      net_fake_out = new net_fake_queue_t();
-      net_fake_scratch = {
+  if (netFakeSock !== sock || netFakeSeeded !== seed) {
+    if (netFakeIn === null || netFakeOut === null) {
+      netFakeIn = new NetFakeQueue();
+      netFakeOut = new NetFakeQueue();
+      netFakeScratch = {
         allowoverflow: false,
         overflowed: false,
         data: new Uint8Array(NET_MAXMESSAGE),
@@ -423,127 +423,127 @@ function NET_Faked(sock: qsocket_t): boolean {
         cursize: 0,
       };
     }
-    if (net_fake_sock !== sock) {
-      NET_FakeReset();
-      net_fake_sock = sock;
-      net_fake_in.reset(0, 0);
-      net_fake_out.reset(0, 0);
+    if (netFakeSock !== sock) {
+      netFakeReset();
+      netFakeSock = sock;
+      netFakeIn.reset(0, 0);
+      netFakeOut.reset(0, 0);
     }
     // four streams, so one setting or direction doesn't shift another's
-    net_fake_seeded = seed;
-    net_fake_in.lossState = (seed ^ 0x1f123bb5) >>> 0;
-    net_fake_in.jitterState = (seed ^ 0x5a827999) >>> 0;
-    net_fake_out.lossState = (seed ^ 0x6ed9eba1) >>> 0;
-    net_fake_out.jitterState = (seed ^ 0x8f1bbcdc) >>> 0;
+    netFakeSeeded = seed;
+    netFakeIn.lossState = (seed ^ 0x1f123bb5) >>> 0;
+    netFakeIn.jitterState = (seed ^ 0x5a827999) >>> 0;
+    netFakeOut.lossState = (seed ^ 0x6ed9eba1) >>> 0;
+    netFakeOut.jitterState = (seed ^ 0x8f1bbcdc) >>> 0;
   }
   return true;
 }
 
 /** mulberry32: the value in [0, 1) for a stream's state */
-function NET_FakeRandom(state: number): number {
+function netFakeRandom(state: number): number {
   let t = Math.imul(state ^ (state >>> 15), state | 1);
   t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 
 /** Whether net_fakeloss takes the next unreliable message of a direction */
-function NET_FakeLost(q: net_fake_queue_t): boolean {
+function netFakeLost(q: NetFakeQueue): boolean {
   q.lossState = (q.lossState + 0x6d2b79f5) >>> 0;
-  return NET_FakeRandom(q.lossState) * 100 < net_fakeloss.value;
+  return netFakeRandom(q.lossState) * 100 < net_fakeloss.value;
 }
 
 /**
  * Whether net_fakeloss takes the message the driver has just handed over. One
  * that survives is counted now, while the socket holds its sequence.
  */
-function NET_FakeArrival(
-  sock: qsocket_t,
-  q: net_fake_queue_t,
+function netFakeArrival(
+  sock: NetSocket,
+  q: NetFakeQueue,
   r: number,
 ): boolean {
-  if (r === 2 && NET_FakeLost(q)) return true;
-  NET_DiagIncoming(sock, r, net_message.cursize);
+  if (r === 2 && netFakeLost(q)) return true;
+  netDiagIncoming(sock, r, net_message.cursize);
   return false;
 }
 
 /** When a direction's next message is due */
-function NET_FakeRelease(q: net_fake_queue_t): number {
+function netFakeRelease(q: NetFakeQueue): number {
   q.jitterState = (q.jitterState + 0x6d2b79f5) >>> 0;
   const lag = Math.min(Math.max(net_fakelag.value, 0), NET_FAKE_MAX_MS);
   const jitter = Math.min(Math.max(net_fakejitter.value, 0), NET_FAKE_MAX_MS);
-  return net_state.net_time +
-    (lag + jitter * NET_FakeRandom(q.jitterState)) / 1000;
+  return netState.netTime +
+    (lag + jitter * netFakeRandom(q.jitterState)) / 1000;
 }
 
 /**
  * Hands the driver the queued sends that are due (all of them if all).
  * True once the driver has failed one on a dead connection.
  */
-function NET_FakeFlush(all: boolean): boolean {
-  const sock = net_fake_sock;
-  const q = net_fake_out;
-  const buf = net_fake_scratch;
+function netFakeFlush(all: boolean): boolean {
+  const sock = netFakeSock;
+  const q = netFakeOut;
+  const buf = netFakeScratch;
   if (sock === null || q === null || buf === null) return false;
   if (sock.disconnected === true) {
-    NET_FakeReset();
+    netFakeReset();
     return false;
   }
 
-  const driver = net_drivers[sock.driver];
-  while (q.count > 0 && (all === true || q.due(net_state.net_time))) {
+  const driver = netDrivers[sock.driver];
+  while (q.count > 0 && (all === true || q.due(netState.netTime))) {
     const slot = q.shift(buf);
     const r = q.reliable[slot] === 1 ?
-      driver.QSendMessage(sock, buf) :
-      driver.SendUnreliableMessage(sock, buf);
-    NET_DiagSent(sock, q.reliable[slot] === 1, buf.cursize);
-    if (r === -1 && NET_ConnectionDead(sock) === true) {
-      sock.lost = true; // web-only, see NET_GetMessage
-      net_fake_send_failed = true;
+      driver.qSendMessage(sock, buf) :
+      driver.sendUnreliableMessage(sock, buf);
+    netDiagSent(sock, q.reliable[slot] === 1, buf.cursize);
+    if (r === -1 && netConnectionDead(sock) === true) {
+      sock.lost = true; // web-only, see netGetMessage
+      netFakeSendFailed = true;
     }
   }
-  return net_fake_send_failed;
+  return netFakeSendFailed;
 }
 
 /** NET_Send(Unreliable)Message through the delay queue */
-function NET_FakeSend(
-  sock: qsocket_t,
+function netFakeSend(
+  sock: NetSocket,
   data: SizeBufLike,
   reliable: boolean,
 ): NetSent {
-  const q = net_fake_out!;
-  if (NET_FakeFlush(false)) return -1;
+  const q = netFakeOut!;
+  if (netFakeFlush(false)) return -1;
 
-  if (reliable === false && NET_FakeLost(q)) {
-    net_counts.fakeDroppedSent++;
+  if (reliable === false && netFakeLost(q)) {
+    netCounts.fakeDroppedSent++;
     return 1; // as far as the sender knows
   }
 
   const len = data.cursize;
   if (len > NET_MAXMESSAGE || q.fit(len) === -1) {
     if (reliable === false) {
-      net_counts.fakeDroppedSent++;
+      netCounts.fakeDroppedSent++;
       return 1;
     }
     // never lose or reorder a reliable: send what waits, then this
-    NET_FakeFlush(true);
-    return net_drivers[sock.driver].QSendMessage(sock, data);
+    netFakeFlush(true);
+    return netDrivers[sock.driver].qSendMessage(sock, data);
   }
 
   q.push(
     data.data,
     len,
     reliable === true ? 1 : 0,
-    NET_FakeRelease(q),
+    netFakeRelease(q),
   );
-  return NET_FakeFlush(false) ? -1 : 1;
+  return netFakeFlush(false) ? -1 : 1;
 }
 
-/** The driver's QGetMessage through the delay queue */
-function NET_FakeGetMessage(sock: qsocket_t): NetReceived {
-  const q = net_fake_in!;
-  NET_FakeFlush(false);
+/** The driver's qGetMessage through the delay queue */
+function netFakeGetMessage(sock: NetSocket): NetReceived {
+  const q = netFakeIn!;
+  netFakeFlush(false);
 
-  const driver = net_drivers[sock.driver];
+  const driver = netDrivers[sock.driver];
   // The driver reads the peer's ack off each packet as it takes it. Hold that
   // back with the message, or showpackets prints an ack before the packet it
   // came with.
@@ -551,26 +551,26 @@ function NET_FakeGetMessage(sock: qsocket_t): NetReceived {
   let closed = false;
   // with no room, the driver keeps what it has, under its own limits
   while (q.fit(net_message.maxsize) !== -1) {
-    const r = driver.QGetMessage(sock);
+    const r = driver.qGetMessage(sock);
     if (r !== 1 && r !== 2) {
       closed = r === -1;
       break;
     }
-    if (NET_FakeArrival(sock, q, r)) {
-      net_counts.fakeDroppedReceived++;
+    if (netFakeArrival(sock, q, r)) {
+      netCounts.fakeDroppedReceived++;
       continue;
     }
     const slot = q.push(
       net_message.data,
       net_message.cursize,
       r === 1 ? 1 : 0,
-      NET_FakeRelease(q),
+      netFakeRelease(q),
     );
     q.ack[slot] = sock.ackSequence;
   }
   sock.ackSequence = ackSequence;
 
-  if (q.due(net_state.net_time)) {
+  if (q.due(netState.netTime)) {
     const slot = q.shift(net_message);
     if (NetChannel_IsNewerSequence(q.ack[slot], sock.ackSequence)) {
       sock.ackSequence = q.ack[slot];
@@ -582,33 +582,36 @@ function NET_FakeGetMessage(sock: qsocket_t): NetReceived {
   return closed === true && q.count === 0 ? -1 : 0;
 }
 
-export function SetNetTime(): number {
-  net_state.net_time = Sys_FloatTime();
-  return net_state.net_time;
+/** @see WinQuake/net_main.c SetNetTime */
+export function setNetTime(): number {
+  netState.netTime = Sys_FloatTime();
+  return netState.netTime;
 }
 
-function NET_Listen_f() {
+/** @see WinQuake/net_main.c NET_Listen_f */
+function netListenF() {
   if (cmdArgc() !== 2) {
-    conPrintf('"listen" is "' + (net_state.listening ? 1 : 0) + '"\n');
+    conPrintf('"listen" is "' + (netState.listening ? 1 : 0) + '"\n');
     return;
   }
 
-  net_state.listening = qAtoi(cmdArgv(1)) ? true : false;
+  netState.listening = qAtoi(cmdArgv(1)) ? true : false;
 
   // Web-only: a server in a Worker listens there too. Here, the page's
   // WebRTC driver answers a room's joiners and relays them to it.
   if (localServerLink() !== null) localServerForward();
 
-  const numdrivers = net_state.net_numdrivers;
+  const numdrivers = netState.netNumDrivers;
   for (let i = 0; i < numdrivers; i++) {
-    if (net_drivers[i].initialized === false) {
+    if (netDrivers[i].initialized === false) {
       continue;
     }
-    net_drivers[i].Listen(net_state.listening);
+    netDrivers[i].listen(netState.listening);
   }
 }
 
-function MaxPlayers_f() {
+/** @see WinQuake/net_main.c MaxPlayers_f */
+function maxPlayersF() {
   // Web-only: a server in a Worker takes it, and listens there by the rule
   // below. The page listens by it too, for its WebRTC driver to answer the
   // room's joiners; the Worker's server, which checks the number, decides.
@@ -616,8 +619,8 @@ function MaxPlayers_f() {
     localServerForward();
     if (cmdArgc() !== 2 || localServer().active === true) return;
     const n = qAtoi(cmdArgv(1));
-    if (n <= 1 && net_state.listening) cbufAddText("listen 0\n");
-    if (n > 1 && !net_state.listening) cbufAddText("listen 1\n");
+    if (n <= 1 && netState.listening) cbufAddText("listen 0\n");
+    if (n > 1 && !netState.listening) cbufAddText("listen 1\n");
     return;
   }
 
@@ -642,11 +645,11 @@ function MaxPlayers_f() {
     conPrintf('"maxplayers" set to "' + n + '"\n');
   }
 
-  if ((n === 1) && net_state.listening) {
+  if ((n === 1) && netState.listening) {
     cbufAddText("listen 0\n");
   }
 
-  if ((n > 1) && (!net_state.listening)) {
+  if ((n > 1) && (!netState.listening)) {
     cbufAddText("listen 1\n");
   }
 
@@ -658,9 +661,10 @@ function MaxPlayers_f() {
   }
 }
 
-function NET_Port_f() {
+/** @see WinQuake/net_main.c NET_Port_f */
+function netPortF() {
   if (cmdArgc() !== 2) {
-    conPrintf('"port" is "' + net_state.net_hostport + '"\n');
+    conPrintf('"port" is "' + netState.netHostPort + '"\n');
     return;
   }
 
@@ -670,24 +674,26 @@ function NET_Port_f() {
     return;
   }
 
-  net_state.DEFAULTnet_hostport = n;
-  net_state.net_hostport = n;
+  netState.defaultNetHostPort = n;
+  netState.netHostPort = n;
 
-  if (net_state.listening) {
+  if (netState.listening) {
     // force a change to the new port
     cbufAddText("listen 0\n");
     cbufAddText("listen 1\n");
   }
 }
 
-function PrintSlistHeader() {
+/** @see WinQuake/net_main.c PrintSlistHeader */
+function printSlistHeader() {
   conPrintf("Server          Map             Users\n");
   conPrintf("--------------- --------------- -----\n");
   slistLastShown = 0;
 }
 
-function PrintSlist() {
-  const count = net_state.hostCacheCount;
+/** @see WinQuake/net_main.c PrintSlist */
+function printSlist() {
+  const count = netState.hostCacheCount;
   for (let n = slistLastShown; n < count; n++) {
     if (hostcache[n].maxusers) {
       conPrintf(
@@ -706,66 +712,70 @@ function PrintSlist() {
     }
   }
 
-  slistLastShown = net_state.hostCacheCount;
+  slistLastShown = netState.hostCacheCount;
 }
 
-function PrintSlistTrailer() {
-  if (net_state.hostCacheCount) {
+/** @see WinQuake/net_main.c PrintSlistTrailer */
+function printSlistTrailer() {
+  if (netState.hostCacheCount) {
     conPrintf("== end list ==\n\n");
   } else {
     conPrintf("No Quake servers found.\n\n");
   }
 }
 
-export function NET_Slist_f(): void {
-  if (net_state.slistInProgress) {
+/** @see WinQuake/net_main.c NET_Slist_f */
+export function netSlistF(): void {
+  if (netState.slistInProgress) {
     return;
   }
 
-  if (!net_state.slistSilent) {
+  if (!netState.slistSilent) {
     conPrintf("Looking for Quake servers...\n");
-    PrintSlistHeader();
+    printSlistHeader();
   }
 
-  net_state.slistInProgress = true;
+  netState.slistInProgress = true;
   slistStartTime = Sys_FloatTime();
 
   slistSendTime = slistStartTime;
   slistPollTime = slistStartTime + 0.1;
 
-  net_state.hostCacheCount = 0;
+  netState.hostCacheCount = 0;
 }
 
-function Slist_Send() {
-  const numdrivers = net_state.net_numdrivers;
+/** @see WinQuake/net_main.c Slist_Send */
+function slistSend() {
+  const numdrivers = netState.netNumDrivers;
   for (let i = 0; i < numdrivers; i++) {
-    if (!net_state.slistLocal && i === 0) {
+    if (!netState.slistLocal && i === 0) {
       continue;
     }
-    if (net_drivers[i].initialized === false) {
+    if (netDrivers[i].initialized === false) {
       continue;
     }
-    net_drivers[i].SearchForHosts(true);
+    netDrivers[i].searchForHosts(true);
   }
 
   const time = Sys_FloatTime();
   slistSendTime = time - slistStartTime < 0.5 ? time + 0.75 : Infinity;
 }
 
-function Slist_Poll() {
-  const numdrivers = net_state.net_numdrivers;
+/** @see WinQuake/net_main.c Slist_Poll */
+function slistPoll() {
+  const numdrivers = netState.netNumDrivers;
   for (let i = 0; i < numdrivers; i++) {
-    if (!net_state.slistLocal && i === 0) {
+    if (!netState.slistLocal && i === 0) {
       continue;
     }
-    if (net_drivers[i].initialized === false) {
+    if (netDrivers[i].initialized === false) {
       continue;
     }
-    net_drivers[i].SearchForHosts(false);
+    netDrivers[i].searchForHosts(false);
   }
 
-  if (!net_state.slistSilent) {
-    PrintSlist();
+  if (!netState.slistSilent) {
+    printSlist();
   }
 
   const time = Sys_FloatTime();
@@ -775,19 +785,19 @@ function Slist_Poll() {
   }
   slistPollTime = Infinity;
 
-  if (!net_state.slistSilent) {
-    PrintSlistTrailer();
+  if (!netState.slistSilent) {
+    printSlistTrailer();
   }
-  net_state.slistInProgress = false;
-  net_state.slistSilent = false;
-  net_state.slistLocal = true;
+  netState.slistInProgress = false;
+  netState.slistSilent = false;
+  netState.slistLocal = true;
 }
 
 /**
  * Web-only (no C counterpart). A send that fails is a lost connection only when
  * the driver has given up on it; a message too large fails without that.
  */
-function NET_ConnectionDead(sock: qsocket_t): boolean {
+function netConnectionDead(sock: NetSocket): boolean {
   const conn = sock.driverdata;
   if (conn == null) return true;
   if (typeof conn !== "object") return false;
@@ -800,12 +810,12 @@ function NET_ConnectionDead(sock: qsocket_t): boolean {
  * retried over WebSocket: the WebSocket driver is ready and the page didn't
  * force WebTransport with ?transport=wt.
  */
-export function NET_WebSocketFallbackAvailable(): boolean {
-  return _NET_DriverReady(net_wsdriverlevel) &&
-    _NET_PageParam("transport") !== "wt";
+export function netWebSocketFallbackAvailable(): boolean {
+  return _netDriverReady(netWsDriverLevel) &&
+    _netPageParam("transport") !== "wt";
 }
 
-function _NET_IsWebSocketURL(url: string): boolean {
+function _netIsWebSocketURL(url: string): boolean {
   if (_browser.ws !== null && _browser.ws.isWebSocketURL !== undefined) {
     return _browser.ws.isWebSocketURL(url);
   }
@@ -816,38 +826,38 @@ function _NET_IsWebSocketURL(url: string): boolean {
  * Web-only (no C counterpart). WebTransport rides on QUIC (UDP), which some
  * networks block. When the WebTransport driver reports it couldn't open its
  * transport (not that the server refused the player), try the same address once
- * over wss:// before giving up. NET_UseWebSocket only chooses a transport up
+ * over wss:// before giving up. netUseWebSocket only chooses a transport up
  * front, so this is the only place a failed WebTransport falls back.
  */
-function NET_WebSocketFallback(
-  promise: Promise<qsocket_t | null>,
+function netWebSocketFallback(
+  promise: Promise<NetSocket | null>,
   host: string,
-): Promise<qsocket_t | null> {
-  const generation = net_connectgeneration;
+): Promise<NetSocket | null> {
+  const generation = netConnectGeneration;
   return promise.then((sock) => {
-    if (sock || net_wt_unreachable === false) {
+    if (sock || netWtUnreachable === false) {
       return sock;
     }
 
-    net_wt_unreachable = false;
-    if (generation !== net_connectgeneration) return null; // given up
+    netWtUnreachable = false;
+    if (generation !== netConnectGeneration) return null; // given up
     conPrintf("WebTransport is unreachable, trying WebSocket...\n");
     const wsUrl = _browser.ws !== null ?
       _browser.ws.toWebSocketURL(host) :
       host;
-    return net_drivers[net_wsdriverlevel].Connect(wsUrl);
+    return netDrivers[netWsDriverLevel].connect(wsUrl);
   });
 }
 
-/** Marks the socket NET_Connect made, or will make, for the fake cvars */
-function NET_FakeAdoptConnect(
-  result: qsocket_t | null | Promise<qsocket_t | null>,
-): qsocket_t | null | Promise<qsocket_t | null> {
+/** Marks the socket netConnect made, or will make, for the fake cvars */
+function netFakeAdoptConnect(
+  result: NetSocket | null | Promise<NetSocket | null>,
+): NetSocket | null | Promise<NetSocket | null> {
   if (result instanceof Promise) {
     // registered before the caller's, so it runs first
-    result.then(NET_FakeAdopt, () => {});
+    result.then(netFakeAdopt, () => {});
   } else {
-    NET_FakeAdopt(result);
+    netFakeAdopt(result);
   }
   return result;
 }
@@ -855,17 +865,18 @@ function NET_FakeAdoptConnect(
 /**
  * Connects to a host. For local connections, this is synchronous.
  * For remote connections (WebTransport or WebSocket), this returns a Promise.
+ * @see WinQuake/net_main.c NET_Connect
  */
-export function NET_Connect(
+export function netConnect(
   host: string | null,
-): qsocket_t | null | Promise<qsocket_t | null> {
-  return NET_FakeAdoptConnect(_NET_Connect(host));
+): NetSocket | null | Promise<NetSocket | null> {
+  return netFakeAdoptConnect(_netConnect(host));
 }
 
-function _NET_Connect(
+function _netConnect(
   host: string | null,
-): qsocket_t | null | Promise<qsocket_t | null> {
-  SetNetTime();
+): NetSocket | null | Promise<NetSocket | null> {
+  setNetTime();
 
   if (host && host.length === 0) {
     host = null;
@@ -874,15 +885,15 @@ function _NET_Connect(
   if (host) {
     if (host.toLowerCase() === "local") {
       // only use loopback driver
-      if (net_drivers[0].initialized === false) {
+      if (netDrivers[0].initialized === false) {
         return null;
       }
-      const ret = net_drivers[0].Connect(host);
+      const ret = netDrivers[0].connect(host);
       return ret;
     }
 
-    if (net_state.hostCacheCount) {
-      const count = net_state.hostCacheCount;
+    if (netState.hostCacheCount) {
+      const count = netState.hostCacheCount;
       for (let n = 0; n < count; n++) {
         if (host.toLowerCase() === hostcache[n].name.toLowerCase()) {
           host = hostcache[n].cname;
@@ -897,24 +908,24 @@ function _NET_Connect(
     _browser.rtc.isRoomAddress(host) === true :
     (typeof host === "string" && /^rtc:/i.test(host) && host.length > 4);
   if (isRtcRoom === true) {
-    if (_NET_DriverReady(net_rtcdriverlevel) === false) {
+    if (_netDriverReady(netRtcDriverLevel) === false) {
       conPrintf("NET_Connect: WebRTC not available for remote connection\n");
       return null;
     }
 
-    return net_drivers[net_rtcdriverlevel].Connect(host);
+    return netDrivers[netRtcDriverLevel].connect(host);
   }
 
   // Check if this looks like a remote address (not 'local')
   // For remote connections, ONLY use a remote driver - never fallback to loopback
   if (host && host !== "local") {
     // ws:// and wss:// addresses use the WebSocket driver; any other
-    // address uses the page's transport (NET_UseWebSocket)
-    const useWebSocket = _NET_IsWebSocketURL(host) || NET_UseWebSocket();
-    const level = useWebSocket ? net_wsdriverlevel : net_wtdriverlevel;
+    // address uses the page's transport (netUseWebSocket)
+    const useWebSocket = _netIsWebSocketURL(host) || netUseWebSocket();
+    const level = useWebSocket ? netWsDriverLevel : netWtDriverLevel;
     if (
-      level < 0 || level >= net_state.net_numdrivers ||
-      !net_drivers[level].initialized
+      level < 0 || level >= netState.netNumDrivers ||
+      !netDrivers[level].initialized
     ) {
       conPrintf(
         "NET_Connect: %s not available for remote connection\n",
@@ -925,14 +936,14 @@ function _NET_Connect(
 
     // Remote Connect is async, return the promise
     // If it fails, the error will propagate - do NOT fallback to loopback
-    net_wt_unreachable = false;
-    const ret = net_drivers[level].Connect(
+    netWtUnreachable = false;
+    const ret = netDrivers[level].connect(
       useWebSocket && _browser.ws !== null ?
         _browser.ws.toWebSocketURL(host) :
         host,
     );
     if (ret && useWebSocket === false && ret instanceof Promise) {
-      return NET_WebSocketFallback(ret, host);
+      return netWebSocketFallback(ret, host);
     }
     if (ret) return ret;
 
@@ -942,12 +953,12 @@ function _NET_Connect(
   }
 
   // Local connection - use loopback driver
-  const numdrivers = net_state.net_numdrivers;
+  const numdrivers = netState.netNumDrivers;
   for (let i = 0; i < numdrivers; i++) {
-    if (net_drivers[i].initialized === false) {
+    if (netDrivers[i].initialized === false) {
       continue;
     }
-    const ret = net_drivers[i].Connect(host);
+    const ret = netDrivers[i].connect(host);
     if (ret) {
       return ret;
     }
@@ -972,24 +983,24 @@ function _NET_Connect(
 // lobby, https://localhost:4433, can't work for a public page, and WebTransport
 // doesn't reach a lobby behind Cloudflare (docs/archive/always-on-hosting.md).
 
-function _NET_PageParam(name: string): string | null {
+function _netPageParam(name: string): string | null {
   const loc = globalThis.location;
   if (loc == null || typeof loc.search !== "string") return null;
   return new URLSearchParams(loc.search).get(name);
 }
 
-function _NET_DriverReady(level: number): boolean {
-  return level >= 0 && level < net_state.net_numdrivers &&
-    net_drivers[level].initialized === true;
+function _netDriverReady(level: number): boolean {
+  return level >= 0 && level < netState.netNumDrivers &&
+    netDrivers[level].initialized === true;
 }
 
 /**
- * The transport decision behind NET_UseWebSocket, from its inputs: whether
+ * The transport decision behind netUseWebSocket, from its inputs: whether
  * each driver is ready, the page's ?transport= and ?server= (null when
  * absent), and whether the page is local (WS_PageIsLocal). An empty ?server=
- * counts as absent, as in NET_LobbyServer.
+ * counts as absent, as in netLobbyServer.
  */
-export function NET_ChooseWebSocket(
+export function netChooseWebSocket(
   wtReady: boolean,
   wsReady: boolean,
   transport: string | null,
@@ -1002,18 +1013,18 @@ export function NET_ChooseWebSocket(
   if (transport === "ws") return true;
   if (transport === "wt") return false;
 
-  if (server !== null && server.length > 0) return _NET_IsWebSocketURL(server);
+  if (server !== null && server.length > 0) return _netIsWebSocketURL(server);
 
   return pageIsLocal === false;
 }
 
 /** True when remote connections should use the WebSocket driver. */
-export function NET_UseWebSocket(): boolean {
-  return NET_ChooseWebSocket(
-    _NET_DriverReady(net_wtdriverlevel),
-    _NET_DriverReady(net_wsdriverlevel),
-    _NET_PageParam("transport"),
-    _NET_PageParam("server"),
+export function netUseWebSocket(): boolean {
+  return netChooseWebSocket(
+    _netDriverReady(netWtDriverLevel),
+    _netDriverReady(netWsDriverLevel),
+    _netPageParam("transport"),
+    _netPageParam("server"),
     _browser.ws !== null ? _browser.ws.pageIsLocal() : true,
   );
 }
@@ -1022,18 +1033,18 @@ export function NET_UseWebSocket(): boolean {
  * True when the browser has a remote transport at all: WebTransport or
  * WebSocket for lobby rooms, or WebRTC for rooms hosted in browsers.
  */
-export function NET_MultiplayerAvailable(): boolean {
-  return _NET_DriverReady(net_wtdriverlevel) ||
-    _NET_DriverReady(net_wsdriverlevel) ||
-    _NET_DriverReady(net_rtcdriverlevel);
+export function netMultiplayerAvailable(): boolean {
+  return _netDriverReady(netWtDriverLevel) ||
+    _netDriverReady(netWsDriverLevel) ||
+    _netDriverReady(netRtcDriverLevel);
 }
 
-// The ?server= lobby the player said yes to (NET_AcceptLobby), for this page
+// The ?server= lobby the player said yes to (netAcceptLobby), for this page
 // load only: it is never stored
-let net_acceptedlobby: string | null = null;
+let netAcceptedLobby: string | null = null;
 
 // The lobby for a page with no ?server=, over WebSocket or WebTransport
-function _NET_DefaultLobby(useWebSocket: boolean): string | null {
+function _netDefaultLobby(useWebSocket: boolean): string | null {
   if (useWebSocket) {
     if (_browser.ws === null) return null;
     return Sys_ParseLobbyURL(_browser.ws.defaultServer());
@@ -1041,7 +1052,7 @@ function _NET_DefaultLobby(useWebSocket: boolean): string | null {
   return SYS_DEFAULT_LOBBY;
 }
 
-function _NET_CheckPageLobby(server: string): string | null {
+function _netCheckPageLobby(server: string): string | null {
   return _browser.lobbyServerCheck !== null ?
     _browser.lobbyServerCheck(server) :
     Sys_ParseLobbyURL(server);
@@ -1050,27 +1061,27 @@ function _NET_CheckPageLobby(server: string): string | null {
 /**
  * The valid ?server= lobby the player has yet to say yes to, or null. A link
  * can name any lobby, so one that isn't the page's default (what it would use
- * with no ?server=) isn't connected to until NET_AcceptLobby
+ * with no ?server=) isn't connected to until netAcceptLobby
  * (multiplayer-security.md, S7).
  */
-export function NET_UnconfirmedLobby(): string | null {
-  const server = _NET_PageParam("server");
+export function netUnconfirmedLobby(): string | null {
+  const server = _netPageParam("server");
   if (server === null || server.length === 0) return null;
-  const lobby = _NET_CheckPageLobby(server);
-  if (lobby === null || lobby === net_acceptedlobby) return null;
-  const useWebSocket = NET_ChooseWebSocket(
-    _NET_DriverReady(net_wtdriverlevel),
-    _NET_DriverReady(net_wsdriverlevel),
-    _NET_PageParam("transport"),
+  const lobby = _netCheckPageLobby(server);
+  if (lobby === null || lobby === netAcceptedLobby) return null;
+  const useWebSocket = netChooseWebSocket(
+    _netDriverReady(netWtDriverLevel),
+    _netDriverReady(netWsDriverLevel),
+    _netPageParam("transport"),
     null,
     _browser.ws !== null ? _browser.ws.pageIsLocal() : true,
   );
-  return lobby === _NET_DefaultLobby(useWebSocket) ? null : lobby;
+  return lobby === _netDefaultLobby(useWebSocket) ? null : lobby;
 }
 
-/** The player's yes to NET_UnconfirmedLobby's lobby, until the page goes */
-export function NET_AcceptLobby(lobby: string): void {
-  net_acceptedlobby = lobby;
+/** The player's yes to netUnconfirmedLobby's lobby, until the page goes */
+export function netAcceptLobby(lobby: string): void {
+  netAcceptedLobby = lobby;
 }
 
 /**
@@ -1079,17 +1090,17 @@ export function NET_AcceptLobby(lobby: string): void {
  * the player hasn't said yes to (callers refuse to connect rather than fall
  * back to a default).
  */
-export function NET_LobbyServer(): string | null {
-  const server = _NET_PageParam("server");
+export function netLobbyServer(): string | null {
+  const server = _netPageParam("server");
   if (server !== null && server.length > 0) {
-    if (NET_UnconfirmedLobby() !== null) return null;
-    return _NET_CheckPageLobby(server);
+    if (netUnconfirmedLobby() !== null) return null;
+    return _netCheckPageLobby(server);
   }
-  return _NET_DefaultLobby(NET_UseWebSocket());
+  return _netDefaultLobby(netUseWebSocket());
 }
 
 // A WebSocket connect address built on a checked lobby, or null.
-function _NET_WebSocketConnectURL(
+function _netWebSocketConnectURL(
   serverUrl: string,
   build: (lobby: string) => string,
 ): string | null {
@@ -1099,15 +1110,15 @@ function _NET_WebSocketConnectURL(
   return Sys_CommandArgIsSafe(url) ? url : null;
 }
 
-function _NET_ServerUsesWebSocket(serverUrl: string): boolean {
-  return _NET_IsWebSocketURL(serverUrl) || NET_UseWebSocket();
+function _netServerUsesWebSocket(serverUrl: string): boolean {
+  return _netIsWebSocketURL(serverUrl) || netUseWebSocket();
 }
 
-// NET_QueryRooms / NET_CreateRoom
+// netQueryRooms / netCreateRoom
 //
 // The lobby's room list, and a new room, over the chosen transport.
-export function NET_QueryRooms(serverUrl: string): Promise<unknown> {
-  if (_NET_ServerUsesWebSocket(serverUrl)) {
+export function netQueryRooms(serverUrl: string): Promise<unknown> {
+  if (_netServerUsesWebSocket(serverUrl)) {
     if (_browser.ws === null) {
       return Promise.reject(new Error("WebSocket transport not registered"));
     }
@@ -1119,11 +1130,11 @@ export function NET_QueryRooms(serverUrl: string): Promise<unknown> {
   return _browser.wt.queryRooms(serverUrl);
 }
 
-function _NET_CreateRoomOnce(
+function _netCreateRoomOnce(
   serverUrl: string,
-  config: net_room_config_t,
+  config: NetRoomConfig,
 ): Promise<unknown> {
-  if (_NET_ServerUsesWebSocket(serverUrl)) {
+  if (_netServerUsesWebSocket(serverUrl)) {
     if (_browser.ws === null) {
       return Promise.reject(new Error("WebSocket transport not registered"));
     }
@@ -1135,34 +1146,34 @@ function _NET_CreateRoomOnce(
   return _browser.wt.createRoom(serverUrl, config);
 }
 
-// Where NET_CreateRoom gets a Turnstile token; tests replace it
-let net_turnstile_token_override: net_browser_transports_t[
+// Where netCreateRoom gets a Turnstile token; tests replace it
+let netTurnstileTokenOverride: NetBrowserTransports[
   "getTurnstileToken"
 ] = null;
 
-export function NET_SetTurnstileTokenSource(
-  getToken: net_browser_transports_t["getTurnstileToken"],
+export function netSetTurnstileTokenSource(
+  getToken: NetBrowserTransports["getTurnstileToken"],
 ): void {
-  net_turnstile_token_override = getToken !== null ? getToken : null;
+  netTurnstileTokenOverride = getToken !== null ? getToken : null;
 }
 
-function _NET_GetTurnstileToken(
+function _netGetTurnstileToken(
   sitekey: string,
   action: string,
 ): Promise<string> {
-  const fn = net_turnstile_token_override ?? _browser.getTurnstileToken;
+  const fn = netTurnstileTokenOverride ?? _browser.getTurnstileToken;
   if (fn === null) {
     return Promise.reject(new Error("Turnstile verification is not available"));
   }
   return fn(sitekey, action);
 }
 
-/** NET_LobbyVerifyError's error: the Turnstile challenge to answer */
-export interface net_verify_error_t extends Error {
+/** netLobbyVerifyError's error: the Turnstile challenge to answer */
+export interface NetVerifyError extends Error {
   turnstile: { sitekey: string; action: string };
 }
 
-function _NET_IsVerifyError(e: unknown): e is net_verify_error_t {
+function _netIsVerifyError(e: unknown): e is NetVerifyError {
   return e !== null && typeof e === "object" && "turnstile" in e &&
     e.turnstile !== undefined;
 }
@@ -1170,27 +1181,27 @@ function _NET_IsVerifyError(e: unknown): e is net_verify_error_t {
 // A lobby that checks room creation answers a first request with
 // LOBBY_VERIFY (lobby/turnstile.ts): show the widget, then ask once more
 // with its token.
-export async function NET_CreateRoom(
+export async function netCreateRoom(
   serverUrl: string,
-  config: net_room_config_t,
+  config: NetRoomConfig,
 ): Promise<unknown> {
   try {
-    return await _NET_CreateRoomOnce(serverUrl, config);
+    return await _netCreateRoomOnce(serverUrl, config);
   } catch (error) {
-    if (_NET_IsVerifyError(error) === false) throw error;
-    const token = await _NET_GetTurnstileToken(
+    if (_netIsVerifyError(error) === false) throw error;
+    const token = await _netGetTurnstileToken(
       error.turnstile.sitekey,
       error.turnstile.action,
     );
 
     try {
-      return await _NET_CreateRoomOnce(serverUrl, {
+      return await _netCreateRoomOnce(serverUrl, {
         ...config,
         turnstile: token,
       });
     } catch (retryError) {
       // The lobby refused the token it asked for
-      if (_NET_IsVerifyError(retryError)) {
+      if (_netIsVerifyError(retryError)) {
         throw new Error("Verification failed. Try again.");
       }
       throw retryError;
@@ -1200,11 +1211,11 @@ export async function NET_CreateRoom(
 
 /**
  * The error for a LOBBY_VERIFY reply to a room request: its `turnstile` is
- * { sitekey, action }, for NET_CreateRoom.
+ * { sitekey, action }, for netCreateRoom.
  */
-export function NET_LobbyVerifyError(
+export function netLobbyVerifyError(
   data: Uint8Array,
-): net_verify_error_t | Error {
+): NetVerifyError | Error {
   let challenge = null;
 
   try {
@@ -1221,7 +1232,7 @@ export function NET_LobbyVerifyError(
     return new Error("Invalid verification request from server");
   }
 
-  const error: net_verify_error_t = Object.assign(
+  const error: NetVerifyError = Object.assign(
     new Error("Verification required"),
     { turnstile: { sitekey: challenge.sitekey, action: challenge.action } },
   );
@@ -1234,7 +1245,7 @@ export function NET_LobbyVerifyError(
  * command, so the lobby is checked and the room id encoded: null when either
  * could end the quoted argument (see Sys_ConnectURL).
  */
-export function NET_LobbyJoinURL(
+export function netLobbyJoinURL(
   serverUrl: string | null,
   roomId: string | number,
 ): string | null {
@@ -1249,10 +1260,10 @@ export function NET_LobbyJoinURL(
     return "rtc:" + roomId;
   }
 
-  if (_NET_ServerUsesWebSocket(serverUrl)) {
+  if (_netServerUsesWebSocket(serverUrl)) {
     const ws = _browser.ws;
     if (ws === null) return null;
-    return _NET_WebSocketConnectURL(serverUrl, (lobby) => {
+    return _netWebSocketConnectURL(serverUrl, (lobby) => {
       const params = new URLSearchParams();
       params.set("room", String(roomId));
       return ws.serverBase(lobby) + "?" + params.toString();
@@ -1268,23 +1279,23 @@ export function NET_LobbyJoinURL(
  * lobby has, so this is null when the page reaches its lobby over
  * WebTransport.
  */
-export function NET_RtcLobbyURL(): string | null {
+export function netRtcLobbyURL(): string | null {
   if (_browser.ws === null) return null;
-  const server = NET_LobbyServer();
-  if (server === null || _NET_ServerUsesWebSocket(server) === false) {
+  const server = netLobbyServer();
+  if (server === null || _netServerUsesWebSocket(server) === false) {
     return null;
   }
   return _browser.ws.lobbyURL(server);
 }
 
-// NET_CanHostInBrowser / NET_HostRoom
+// netCanHostInBrowser / netHostRoom
 //
 // Web addition: host a room in this browser
 // (src/platform/browser/net/net_rtclobby.ts). The caller
-// starts the listen server; NET_HostRoom registers it with the lobby once its
+// starts the listen server; netHostRoom registers it with the lobby once its
 // map is up.
-export function NET_CanHostInBrowser(): boolean {
-  return _NET_DriverReady(net_rtcdriverlevel) &&
+export function netCanHostInBrowser(): boolean {
+  return _netDriverReady(netRtcDriverLevel) &&
     _browser.rtc !== null &&
     _browser.rtc.canHost() === true;
 }
@@ -1295,9 +1306,9 @@ export function NET_CanHostInBrowser(): boolean {
  * and whether the page is local (WS_PageIsLocal). Off localhost with no
  * ?server=, the lobby is the Cloudflare one (lobby/worker/), which can't
  * start rooms on a server, so "Lobby server" would fail there. An empty
- * ?server= counts as absent, as in NET_LobbyServer.
+ * ?server= counts as absent, as in netLobbyServer.
  */
-export function NET_ChooseHostInBrowser(
+export function netChooseHostInBrowser(
   canHost: boolean,
   server: string | null,
   pageIsLocal: boolean,
@@ -1308,16 +1319,16 @@ export function NET_ChooseHostInBrowser(
 }
 
 /** Start Game's first Host on choice: true for "This browser". */
-export function NET_DefaultHostInBrowser(): boolean {
-  return NET_ChooseHostInBrowser(
-    NET_CanHostInBrowser(),
-    _NET_PageParam("server"),
+export function netDefaultHostInBrowser(): boolean {
+  return netChooseHostInBrowser(
+    netCanHostInBrowser(),
+    _netPageParam("server"),
     _browser.ws !== null ? _browser.ws.pageIsLocal() : true,
   );
 }
 
-export function NET_HostRoom(
-  config: net_room_config_t,
+export function netHostRoom(
+  config: NetRoomConfig,
   spawnCount: number,
   exitRules: boolean,
 ): Promise<unknown> {
@@ -1332,49 +1343,50 @@ export function NET_HostRoom(
  * WebTransport, the lobby's /room/<id> proxy path for WebSocket. Null when
  * the lobby, room id or port is not safe to quote into a `connect` command.
  */
-export function NET_RoomURL(
+export function netRoomURL(
   serverUrl: string | null,
-  room: net_room_t,
+  room: NetRoom,
 ): string | null {
   if (serverUrl === null) return null;
 
-  if (_NET_ServerUsesWebSocket(serverUrl)) {
+  if (_netServerUsesWebSocket(serverUrl)) {
     const ws = _browser.ws;
     if (ws === null) return null;
-    return _NET_WebSocketConnectURL(
+    return _netWebSocketConnectURL(
       serverUrl,
       (lobby) => ws.roomURL(lobby, String(room.id)),
     );
   }
 
   if (room.port == null) {
-    return NET_LobbyJoinURL(serverUrl, room.id);
+    return netLobbyJoinURL(serverUrl, room.id);
   }
 
   return Sys_ConnectURL(serverUrl, null, Number(room.port));
 }
 
-export function NET_CheckNewConnections(): qsocket_t | null {
-  SetNetTime();
+/** @see WinQuake/net_main.c NET_CheckNewConnections */
+export function netCheckNewConnections(): NetSocket | null {
+  setNetTime();
 
   // svCheckForNewClients calls Sys_Error when it gets a connection with no
   // free client slot. Leave connections queued in their driver until a slot
   // frees up (the driver times out ones that wait too long).
-  if (NET_HasFreeClientSlot() === false) {
+  if (netHasFreeClientSlot() === false) {
     return null;
   }
 
-  const numdrivers = net_state.net_numdrivers;
+  const numdrivers = netState.netNumDrivers;
   for (let i = 0; i < numdrivers; i++) {
-    if (net_drivers[i].initialized === false) {
+    if (netDrivers[i].initialized === false) {
       continue;
     }
-    if (i !== 0 && net_state.listening === false) {
+    if (i !== 0 && netState.listening === false) {
       continue;
     }
-    const ret = net_drivers[i].CheckNewConnections();
+    const ret = netDrivers[i].checkNewConnections();
     if (ret != null) {
-      NET_FakeForget(ret); // a pooled qsocket that was once a client's
+      netFakeForget(ret); // a pooled qsocket that was once a client's
       return ret;
     }
   }
@@ -1382,7 +1394,7 @@ export function NET_CheckNewConnections(): qsocket_t | null {
   return null;
 }
 
-function NET_HasFreeClientSlot(): boolean {
+function netHasFreeClientSlot(): boolean {
   const svs = serverContext.svs;
   if (svs === null || svs.clients.length === 0) {
     return true;
@@ -1398,7 +1410,8 @@ function NET_HasFreeClientSlot(): boolean {
   return false;
 }
 
-export function NET_Close(sock: qsocket_t | null): void {
+/** @see WinQuake/net_main.c NET_Close */
+export function netClose(sock: NetSocket | null): void {
   if (!sock) {
     return;
   }
@@ -1407,16 +1420,16 @@ export function NET_Close(sock: qsocket_t | null): void {
     return;
   }
 
-  SetNetTime();
+  setNetTime();
 
   // delayed sends, the clc_disconnect among them, go before the close
-  if (net_fake_sock === sock) NET_FakeFlush(true);
-  NET_FakeForget(sock);
+  if (netFakeSock === sock) netFakeFlush(true);
+  netFakeForget(sock);
 
   // call the driver_Close function
-  net_drivers[sock.driver].Close(sock);
+  netDrivers[sock.driver].close(sock);
 
-  NET_FreeQSocket(sock);
+  netFreeQSocket(sock);
 }
 
 /**
@@ -1426,8 +1439,9 @@ export function NET_Close(sock: qsocket_t | null): void {
  * returns 1 if a message was received
  * returns 2 if an unreliable message was received
  * returns -1 if connection is invalid
+ * @see WinQuake/net_main.c NET_GetMessage
  */
-export function NET_GetMessage(sock: qsocket_t | null): NetReceived {
+export function netGetMessage(sock: NetSocket | null): NetReceived {
   if (!sock) {
     return -1;
   }
@@ -1437,12 +1451,12 @@ export function NET_GetMessage(sock: qsocket_t | null): NetReceived {
     return -1;
   }
 
-  SetNetTime();
+  setNetTime();
 
-  const faked = NET_Faked(sock);
+  const faked = netFaked(sock);
   const ret = faked ?
-    NET_FakeGetMessage(sock) :
-    net_drivers[sock.driver].QGetMessage(sock);
+    netFakeGetMessage(sock) :
+    netDrivers[sock.driver].qGetMessage(sock);
 
   // Web-only: remember that the connection died, so clDisconnect can tell
   // a lost connection (reconnect) from a deliberate disconnect.
@@ -1452,24 +1466,24 @@ export function NET_GetMessage(sock: qsocket_t | null): NetReceived {
 
   // see if this connection has timed out
   if (ret === 0 && sock.driver) {
-    if (net_state.net_time - sock.lastMessageTime > net_messagetimeout.value) {
+    if (netState.netTime - sock.lastMessageTime > net_messagetimeout.value) {
       sock.lost = true;
-      NET_Close(sock);
+      netClose(sock);
       return -1;
     }
   }
 
   if (ret > 0) {
     if (sock.driver) {
-      sock.lastMessageTime = net_state.net_time;
+      sock.lastMessageTime = netState.netTime;
       // a faked socket's were counted as the driver handed them over
       if (faked === false) {
-        NET_DiagIncoming(sock, ret, net_message.cursize);
+        netDiagIncoming(sock, ret, net_message.cursize);
       }
       if (ret === 1) {
-        net_counts.messagesReceived++;
+        netCounts.messagesReceived++;
       } else if (ret === 2) {
-        net_counts.unreliableMessagesReceived++;
+        netCounts.unreliableMessagesReceived++;
       }
     }
   }
@@ -1483,9 +1497,10 @@ export function NET_GetMessage(sock: qsocket_t | null): NetReceived {
  * 		is still considered valid
  * returns 1 if the message was sent properly
  * returns -1 if the connection died
+ * @see WinQuake/net_main.c NET_SendMessage
  */
-export function NET_SendMessage(
-  sock: qsocket_t | null,
+export function netSendMessage(
+  sock: NetSocket | null,
   data: SizeBufLike,
 ): NetSent {
   if (!sock) {
@@ -1497,21 +1512,22 @@ export function NET_SendMessage(
     return -1;
   }
 
-  SetNetTime();
-  const r = NET_Faked(sock) ?
-    NET_FakeSend(sock, data, true) :
-    net_drivers[sock.driver].QSendMessage(sock, data);
-  if (r === -1 && NET_ConnectionDead(sock) === true) {
-    sock.lost = true; // web-only, see NET_GetMessage
+  setNetTime();
+  const r = netFaked(sock) ?
+    netFakeSend(sock, data, true) :
+    netDrivers[sock.driver].qSendMessage(sock, data);
+  if (r === -1 && netConnectionDead(sock) === true) {
+    sock.lost = true; // web-only, see netGetMessage
   }
-  if (r === 1 && sock.driver) net_counts.messagesSent++;
-  if (r === 1) NET_DiagSent(sock, true, data.cursize);
+  if (r === 1 && sock.driver) netCounts.messagesSent++;
+  if (r === 1) netDiagSent(sock, true, data.cursize);
 
   return r;
 }
 
-export function NET_SendUnreliableMessage(
-  sock: qsocket_t | null,
+/** @see WinQuake/net_main.c NET_SendUnreliableMessage */
+export function netSendUnreliableMessage(
+  sock: NetSocket | null,
   data: SizeBufLike,
 ): NetSent {
   if (!sock) {
@@ -1523,15 +1539,15 @@ export function NET_SendUnreliableMessage(
     return -1;
   }
 
-  SetNetTime();
-  const r = NET_Faked(sock) ?
-    NET_FakeSend(sock, data, false) :
-    net_drivers[sock.driver].SendUnreliableMessage(sock, data);
-  if (r === -1 && NET_ConnectionDead(sock) === true) {
-    sock.lost = true; // web-only, see NET_GetMessage
+  setNetTime();
+  const r = netFaked(sock) ?
+    netFakeSend(sock, data, false) :
+    netDrivers[sock.driver].sendUnreliableMessage(sock, data);
+  if (r === -1 && netConnectionDead(sock) === true) {
+    sock.lost = true; // web-only, see netGetMessage
   }
-  if (r === 1 && sock.driver) net_counts.unreliableMessagesSent++;
-  if (r === 1) NET_DiagSent(sock, false, data.cursize);
+  if (r === 1 && sock.driver) netCounts.unreliableMessagesSent++;
+  if (r === 1) netDiagSent(sock, false, data.cursize);
 
   return r;
 }
@@ -1539,8 +1555,9 @@ export function NET_SendUnreliableMessage(
 /**
  * Returns true or false if the given qsocket can currently accept a
  * message to be transmitted.
+ * @see WinQuake/net_main.c NET_CanSendMessage
  */
-export function NET_CanSendMessage(sock: qsocket_t | null): boolean {
+export function netCanSendMessage(sock: NetSocket | null): boolean {
   if (!sock) {
     return false;
   }
@@ -1549,12 +1566,12 @@ export function NET_CanSendMessage(sock: qsocket_t | null): boolean {
     return false;
   }
 
-  SetNetTime();
+  setNetTime();
 
-  let r = net_drivers[sock.driver].CanSendMessage(sock);
-  if (NET_Faked(sock)) {
-    NET_FakeFlush(false);
-    r = r && net_fake_out!.fit(NET_MAXMESSAGE) !== -1;
+  let r = netDrivers[sock.driver].canSendMessage(sock);
+  if (netFaked(sock)) {
+    netFakeFlush(false);
+    r = r && netFakeOut!.fit(NET_MAXMESSAGE) !== -1;
   }
 
   return r;
@@ -1564,8 +1581,8 @@ export function NET_CanSendMessage(sock: qsocket_t | null): boolean {
  * Returns true or false if the given qsocket can currently accept an
  * unreliable message to be transmitted.
  */
-export function NET_CanSendUnreliableMessage(
-  sock: qsocket_t | null,
+export function netCanSendUnreliableMessage(
+  sock: NetSocket | null,
 ): boolean {
   if (!sock) {
     return false;
@@ -1575,15 +1592,18 @@ export function NET_CanSendUnreliableMessage(
     return false;
   }
 
-  SetNetTime();
+  setNetTime();
 
-  const r = net_drivers[sock.driver].CanSendUnreliableMessage(sock);
+  const r = netDrivers[sock.driver].canSendUnreliableMessage(sock);
 
   return r;
 }
 
-/** This is a reliable *blocking* send to all attached clients. */
-export function NET_SendToAll(data: SizeBufLike, blocktime: number): number {
+/**
+ * This is a reliable *blocking* send to all attached clients.
+ * @see WinQuake/net_main.c NET_SendToAll
+ */
+export function netSendToAll(data: SizeBufLike, blocktime: number): number {
   const start = Sys_FloatTime();
   let count = 0;
   // The C leaves these uninitialized, so a slot with no netconnection,
@@ -1606,7 +1626,7 @@ export function NET_SendToAll(data: SizeBufLike, blocktime: number): number {
     }
     if (client.active) {
       if (client.netconnection.driver === 0) {
-        NET_SendMessage(client.netconnection, data);
+        netSendMessage(client.netconnection, data);
         state1[i] = true;
         state2[i] = true;
         continue;
@@ -1628,11 +1648,11 @@ export function NET_SendToAll(data: SizeBufLike, blocktime: number): number {
       const client = clients[i];
 
       if (!state1[i]) {
-        if (NET_CanSendMessage(client.netconnection)) {
+        if (netCanSendMessage(client.netconnection)) {
           state1[i] = true;
-          NET_SendMessage(client.netconnection, data);
+          netSendMessage(client.netconnection, data);
         } else {
-          NET_GetMessage(client.netconnection);
+          netGetMessage(client.netconnection);
         }
 
         count++;
@@ -1640,10 +1660,10 @@ export function NET_SendToAll(data: SizeBufLike, blocktime: number): number {
       }
 
       if (!state2[i]) {
-        if (NET_CanSendMessage(client.netconnection)) {
+        if (netCanSendMessage(client.netconnection)) {
           state2[i] = true;
         } else {
-          NET_GetMessage(client.netconnection);
+          netGetMessage(client.netconnection);
         }
 
         count++;
@@ -1662,9 +1682,10 @@ export function NET_SendToAll(data: SizeBufLike, blocktime: number): number {
 /**
  * net_dgrm.c's NET_Stats_f, for the counters this port has: it has no
  * datagram driver, so no packet counts and no per-socket report.
+ * @see WinQuake/net_dgrm.c NET_Stats_f
  */
-function NET_Stats_f(): void {
-  const c = net_counts;
+function netStatsF(): void {
+  const c = netCounts;
   conPrintf("unreliable messages sent   = %i\n", c.unreliableMessagesSent);
   conPrintf("unreliable messages recv   = %i\n", c.unreliableMessagesReceived);
   conPrintf("reliable messages sent     = %i\n", c.messagesSent);
@@ -1673,7 +1694,8 @@ function NET_Stats_f(): void {
   conPrintf("fake loss dropped recv     = %i\n", c.fakeDroppedReceived);
 }
 
-export function NET_Init(): void {
+/** @see WinQuake/net_main.c NET_Init */
+export function netInit(): void {
   let i = comCheckParm("-port");
   if (i === 0) {
     i = comCheckParm("-udpport");
@@ -1684,25 +1706,25 @@ export function NET_Init(): void {
 
   if (i !== 0) {
     if (i < comArgsState.comArgc - 1) {
-      net_state.DEFAULTnet_hostport = qAtoi(comArgsState.comArgv[i + 1]);
+      netState.defaultNetHostPort = qAtoi(comArgsState.comArgv[i + 1]);
     } else {
       Sys_Error("NET_Init: you must specify a number after -port");
     }
   }
 
-  net_state.net_hostport = net_state.DEFAULTnet_hostport;
+  netState.netHostPort = netState.defaultNetHostPort;
 
   if (comCheckParm("-listen")) {
-    net_state.listening = true;
+    netState.listening = true;
   }
 
-  net_state.net_numsockets = serverContext.svs !== null ?
+  netState.netNumSockets = serverContext.svs !== null ?
     serverContext.svs.maxclientslimit :
     1;
   // non-dedicated, add one more for client
-  net_state.net_numsockets++;
+  netState.netNumSockets++;
 
-  SetNetTime();
+  setNetTime();
 
   // allocate space for network message buffer
   szAlloc(net_message, NET_MAXMESSAGE);
@@ -1719,108 +1741,110 @@ export function NET_Init(): void {
   cvarRegisterVariable(showpackets);
   cvarRegisterVariable(showdrop);
 
-  cmdAddCommand("slist", NET_Slist_f);
-  cmdAddCommand("listen", NET_Listen_f);
-  cmdAddCommand("maxplayers", MaxPlayers_f);
-  cmdAddCommand("port", NET_Port_f);
-  cmdAddCommand("net_stats", NET_Stats_f);
+  cmdAddCommand("slist", netSlistF);
+  cmdAddCommand("listen", netListenF);
+  cmdAddCommand("maxplayers", maxPlayersF);
+  cmdAddCommand("port", netPortF);
+  cmdAddCommand("net_stats", netStatsF);
 
   // Set up the loopback driver (driver 0) for single-player
-  net_wtdriverlevel = -1;
-  net_wsdriverlevel = -1;
-  net_rtcdriverlevel = -1;
-  net_state.net_numdrivers = 1;
-  net_drivers[0] = net_localdriver !== null ? net_localdriver : {
+  netWtDriverLevel = -1;
+  netWsDriverLevel = -1;
+  netRtcDriverLevel = -1;
+  netState.netNumDrivers = 1;
+  netDrivers[0] = netLocalDriver !== null ? netLocalDriver : {
     name: "Loopback",
     initialized: false,
-    Init: Loop_Init,
-    Listen: Loop_Listen,
-    SearchForHosts: Loop_SearchForHosts,
-    Connect: Loop_Connect,
-    CheckNewConnections: Loop_CheckNewConnections,
-    QGetMessage: Loop_GetMessage,
-    QSendMessage: Loop_SendMessage,
-    SendUnreliableMessage: Loop_SendUnreliableMessage,
-    CanSendMessage: Loop_CanSendMessage,
-    CanSendUnreliableMessage: Loop_CanSendUnreliableMessage,
-    Close: Loop_Close,
-    Shutdown: Loop_Shutdown,
+    init: loopInit,
+    listen: loopListen,
+    searchForHosts: loopSearchForHosts,
+    connect: loopConnect,
+    checkNewConnections: loopCheckNewConnections,
+    qGetMessage: loopGetMessage,
+    qSendMessage: loopSendMessage,
+    sendUnreliableMessage: loopSendUnreliableMessage,
+    canSendMessage: loopCanSendMessage,
+    canSendUnreliableMessage: loopCanSendUnreliableMessage,
+    close: loopClose,
+    shutdown: loopShutdown,
   };
 
   // Browser remote transports (registered by src/app/main.ts via net_browser.ts)
   if (_browser.wt !== null && _browser.wt.available() === true) {
-    const d = net_state.net_numdrivers;
-    net_state.net_numdrivers = d + 1;
-    net_drivers[d] = _browser.wt.driver;
-    net_wtdriverlevel = d;
+    const d = netState.netNumDrivers;
+    netState.netNumDrivers = d + 1;
+    netDrivers[d] = _browser.wt.driver;
+    netWtDriverLevel = d;
   }
 
   if (_browser.ws !== null && _browser.ws.available() === true) {
-    const d = net_state.net_numdrivers;
-    net_state.net_numdrivers = d + 1;
-    net_drivers[d] = _browser.ws.driver;
-    net_wsdriverlevel = d;
+    const d = netState.netNumDrivers;
+    netState.netNumDrivers = d + 1;
+    netDrivers[d] = _browser.ws.driver;
+    netWsDriverLevel = d;
   }
 
   if (_browser.rtc !== null && _browser.rtc.available() === true) {
-    const d = net_state.net_numdrivers;
-    net_state.net_numdrivers = d + 1;
-    net_drivers[d] = _browser.rtc.driver;
-    net_rtcdriverlevel = d;
-    _browser.rtc.initLobby(NET_RtcLobbyURL, () => net_state.listening);
+    const d = netState.netNumDrivers;
+    netState.netNumDrivers = d + 1;
+    netDrivers[d] = _browser.rtc.driver;
+    netRtcDriverLevel = d;
+    _browser.rtc.initLobby(netRtcLobbyURL, () => netState.listening);
   }
 
   // initialize all the drivers
-  const numdrivers = net_state.net_numdrivers;
+  const numdrivers = netState.netNumDrivers;
   for (let d = 0; d < numdrivers; d++) {
-    const driver = net_drivers[d];
-    if (driver.Init(d) === false) {
+    const driver = netDrivers[d];
+    if (driver.init(d) === false) {
       continue;
     }
     driver.initialized = true;
-    if (net_state.listening) {
-      driver.Listen(true);
+    if (netState.listening) {
+      driver.listen(true);
     }
   }
 
   conPrintf("NET_Init complete\n");
 }
 
-export function NET_Shutdown(): void {
-  SetNetTime();
+/** @see WinQuake/net_main.c NET_Shutdown */
+export function netShutdown(): void {
+  setNetTime();
 
   // newest first, as C's list is
-  for (const sock of [...net_state.net_activeSockets].reverse()) {
-    NET_Close(sock);
+  for (const sock of [...netState.netActiveSockets].reverse()) {
+    netClose(sock);
   }
 
   // shutdown the drivers
-  const numdrivers = net_state.net_numdrivers;
+  const numdrivers = netState.netNumDrivers;
   for (let i = 0; i < numdrivers; i++) {
-    if (net_drivers[i].initialized === true) {
-      net_drivers[i].Shutdown();
-      net_drivers[i].initialized = false;
+    if (netDrivers[i].initialized === true) {
+      netDrivers[i].shutdown();
+      netDrivers[i].initialized = false;
     }
   }
 }
 
-export function NET_Poll(): void {
-  SetNetTime();
+/** @see WinQuake/net_main.c NET_Poll */
+export function netPoll(): void {
+  setNetTime();
 
-  NET_FakeFlush(false);
+  netFakeFlush(false);
 
-  if (slistSendTime <= net_state.net_time) Slist_Send();
-  if (slistPollTime <= net_state.net_time) Slist_Poll();
+  if (slistSendTime <= netState.netTime) slistSend();
+  if (slistPollTime <= netState.netTime) slistPoll();
 }
 
 NET_RegisterPort({
   conPrintf,
   conDPrintf,
-  newQSocket: NET_NewQSocket,
-  freeQSocket: NET_FreeQSocket,
-  quietConnect: NET_QuietConnect,
-  lobbyVerifyError: NET_LobbyVerifyError,
-  setTransportUnreachable: NET_SetTransportUnreachable,
-  webSocketFallbackAvailable: NET_WebSocketFallbackAvailable,
+  newQSocket: netNewQSocket,
+  freeQSocket: netFreeQSocket,
+  quietConnect: netQuietConnect,
+  lobbyVerifyError: netLobbyVerifyError,
+  setTransportUnreachable: netSetTransportUnreachable,
+  webSocketFallbackAvailable: netWebSocketFallbackAvailable,
   cvarSet,
 });

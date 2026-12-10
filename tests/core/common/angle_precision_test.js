@@ -20,7 +20,7 @@ import {
 import { clSendMove } from "../../../src/core/client/cl_input.ts";
 import { clQuantizeAngle } from "../../../src/core/client/cl_pred.ts";
 import { cl, cls } from "../../../src/core/client/client.ts";
-import { MAX_NET_DRIVERS, net_drivers } from "../../../src/core/net/net.ts";
+import { MAX_NET_DRIVERS, netDrivers } from "../../../src/core/net/net.ts";
 import { clc_move } from "../../../src/games/shared/protocol.ts";
 import { svReadClientMove } from "../../../src/core/server/sv_user.ts";
 import { SV_TestState } from "../../support/sv_test_state.js";
@@ -94,7 +94,7 @@ Deno.test("MSG_WriteAngle16 keeps the fraction of a degree", () => {
 Deno.test("SV_ReadClientMove reads the angles CL_SendMove predicts with", () => {
   // Capture what clSendMove sends through a stub net driver
   const DRIVER = MAX_NET_DRIVERS - 1;
-  const oldDriver = net_drivers[DRIVER];
+  const oldDriver = netDrivers[DRIVER];
   const sent = {
     maxsize: 128,
     cursize: 0,
@@ -132,8 +132,8 @@ Deno.test("SV_ReadClientMove reads the angles CL_SendMove predicts with", () => 
   ];
 
   try {
-    net_drivers[DRIVER] = {
-      SendUnreliableMessage: (_sock, data) => {
+    netDrivers[DRIVER] = {
+      sendUnreliableMessage: (_sock, data) => {
         sent.data.set(data.data.subarray(0, data.cursize));
         sent.cursize = data.cursize;
         return 1;
@@ -182,7 +182,7 @@ Deno.test("SV_ReadClientMove reads the angles CL_SendMove predicts with", () => 
     }
   } finally {
     restoreServer();
-    net_drivers[DRIVER] = oldDriver;
+    netDrivers[DRIVER] = oldDriver;
     cls.netcon = oldNetcon;
     cls.demoplayback = oldDemo;
     cl.movemessages = oldMoves;

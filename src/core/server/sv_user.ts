@@ -11,7 +11,7 @@ import {
   cmdExecuteString,
 } from "../console/cmd.ts";
 import { srcClient } from "../console/cmd_state.ts";
-import { NET_GetMessage } from "../net/net_main.ts";
+import { netGetMessage } from "../net/net_main.ts";
 import { serverContext } from "../host/server_context.ts";
 import { vCalcRoll as _vCalcRoll } from "../common/v_roll.ts";
 import {
@@ -81,7 +81,7 @@ import {
   SV_MOVE_FLOOD_RATE,
   svs,
 } from "./server.ts";
-import { net_state } from "../net/net_state.ts";
+import { netState } from "../net/net_state.ts";
 
 // C's movement functions read the globals host_client and sv_player; here
 // they take the client or its edict, as QuakeWorld's server passes the client.
@@ -182,7 +182,7 @@ function qStrncasecmp(s1: string, s2: string, n: number): boolean {
  * (platform/trust.ts). Deliberate deviation: id matches each name as a
  * prefix, so "sayfoo" passed on say's flag and a command that merely started
  * with a listed name would have too (#294); here the whole word must match,
- * in any case. hostInit and game_server.ts register them before NET_Init,
+ * in any case. hostInit and game_server.ts register them before netInit,
  * so before any client message.
  */
 export function svClientCommandAllowed(s: string): boolean {
@@ -874,7 +874,7 @@ export function svReadClientMove(client: Client): void {
   const sock = client.netconnection;
   if (
     sock !== null && sock !== undefined && sock.driver !== 0 &&
-    !svMoveAllowed(client, net_state.net_time)
+    !svMoveAllowed(client, netState.netTime)
   ) {
     if (client.movesLimited++ === 0) {
       Sys_Printf("%s is flooding moves; ignoring the excess\n", client.name);
@@ -991,7 +991,7 @@ export function svReadClientMessage(client: Client): boolean {
       return true;
     }
 
-    ret = NET_GetMessage(client.netconnection);
+    ret = netGetMessage(client.netconnection);
 
     if (ret === -1) {
       Sys_Printf("SV_ReadClientMessage: NET_GetMessage failed\n");

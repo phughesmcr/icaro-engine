@@ -14,7 +14,7 @@ const client = await import("../../src/platform/browser/net/net_websocket.ts");
 await import("../../src/core/net/net_main.ts");
 const { ROOM_PREFIX } = await import("../netplay/room_preload.ts");
 const net_framing = await import("../../src/platform/net/net_framing.ts");
-const { net_state } = await import("../../src/core/net/net_state.ts");
+const { netState } = await import("../../src/core/net/net_state.ts");
 const { clc_delta, svc_serversequence } = await import(
   "../../src/games/shared/protocol.ts"
 );
@@ -63,8 +63,8 @@ globalThis.WebSocket = class extends NativeWebSocket {
 };
 
 // Client-side sockets and net_message, as tests/platform/browser/net/net_websocket_test.js sets them
-net_state.net_numsockets = opts.bots + 2;
-net_state.net_activeconnections = 0;
+netState.netNumSockets = opts.bots + 2;
+netState.netActiveConnections = 0;
 svs.maxclients = opts.bots + 2;
 net_framing.net_message.data = new Uint8Array(net_framing.NET_MAXMESSAGE);
 net_framing.net_message.maxsize = net_framing.NET_MAXMESSAGE;

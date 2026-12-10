@@ -71,9 +71,9 @@ import {
 } from "../src/core/server/server.ts";
 import { Mod_Init, R_InitTextures } from "../src/core/model/model.ts";
 import { Mod_SetLoadClientAssets } from "../src/core/model/mod_shared.ts";
-import { NET_Init } from "../src/core/net/net_main.ts";
-import { net_drivers } from "../src/core/net/net.ts";
-import { net_state } from "../src/core/net/net_state.ts";
+import { netInit } from "../src/core/net/net_main.ts";
+import { netDrivers } from "../src/core/net/net.ts";
+import { netState } from "../src/core/net/net_state.ts";
 
 // Import WebTransport server driver
 import {
@@ -113,10 +113,7 @@ import {
   WS_SetSocketFreer,
   WS_Shutdown,
 } from "./net_websocket_server.ts";
-import {
-  NET_FreeQSocket,
-  NET_NewQSocket,
-} from "../src/core/net/net_qsocket.ts";
+import { netFreeQSocket, netNewQSocket } from "../src/core/net/net_qsocket.ts";
 import {
   formatRoomStatusLine,
   ROOM_STATUS_INTERVAL_S,
@@ -339,7 +336,7 @@ export function isGameDirName(dir: string): boolean {
 
 /**
  * The comInitArgv arguments for config: only the game ones, since the rest
- * are this server's own and NET_Init would read -port from comArgv.
+ * are this server's own and netInit would read -port from comArgv.
  */
 export function gameArgv(config: GameServerConfig): string[] {
   return [
@@ -483,7 +480,7 @@ async function Host_Init_Server() {
   // (docs/design/engine-interfaces.md 2.2; was r_scene.isDedicated)
   Mod_SetLoadClientAssets(false);
 
-  // Set max clients BEFORE NET_Init so that it allows enough sockets
+  // Set max clients BEFORE netInit so that it allows enough sockets
   svs.maxclients = CONFIG.maxClients;
   svs.maxclientslimit = CONFIG.maxClients;
   svs.clients = [];
@@ -505,43 +502,43 @@ async function Host_Init_Server() {
   }
 
   // Initialize base networking (sets up loopback driver 0)
-  NET_Init();
+  netInit();
 
   // Enable listening mode (dedicated server accepts connections)
-  net_state.listening = true;
+  netState.listening = true;
 
   // Register server WebTransport driver (driver 1). With -nowt it is never
   // initialized, so the net loops skip it; it still replaces the client
-  // driver NET_Init put in this slot.
-  net_state.net_numdrivers = 2;
-  net_drivers[1] = {
+  // driver netInit put in this slot.
+  netState.netNumDrivers = 2;
+  netDrivers[1] = {
     name: "WebTransport Server",
     initialized: false,
-    Init: WT_Server_Init,
-    Listen: WT_Listen,
-    SearchForHosts: WT_SearchForHosts,
-    Connect: () => null, // Server doesn't connect out
-    Shutdown: WT_Shutdown,
-    CheckNewConnections: WT_CheckNewConnections,
-    QGetMessage: WT_QGetMessage,
-    QSendMessage: WT_QSendMessage,
-    SendUnreliableMessage: WT_SendUnreliableMessage,
-    CanSendMessage: WT_CanSendMessage,
-    CanSendUnreliableMessage: WT_CanSendUnreliableMessage,
-    Close: WT_Close,
+    init: WT_Server_Init,
+    listen: WT_Listen,
+    searchForHosts: WT_SearchForHosts,
+    connect: () => null, // Server doesn't connect out
+    shutdown: WT_Shutdown,
+    checkNewConnections: WT_CheckNewConnections,
+    qGetMessage: WT_QGetMessage,
+    qSendMessage: WT_QSendMessage,
+    sendUnreliableMessage: WT_SendUnreliableMessage,
+    canSendMessage: WT_CanSendMessage,
+    canSendUnreliableMessage: WT_CanSendUnreliableMessage,
+    close: WT_Close,
   };
 
   // Initialize the server driver
-  net_drivers[1].initialized = CONFIG.noWebTransport === false &&
-    net_drivers[1].Init(1);
+  netDrivers[1].initialized = CONFIG.noWebTransport === false &&
+    netDrivers[1].init(1);
 
   // Pass the socket allocator and freer to the WebTransport driver so it uses
   // the shared pool. Each driver's allocator also counts the other's sockets
   // still waiting to be accepted (NET-1).
   WT_SetSocketAllocator((pending) =>
-    NET_NewQSocket(1, pending + WS_GetPendingConnectionCount())
+    netNewQSocket(1, pending + WS_GetPendingConnectionCount())
   );
-  WT_SetSocketFreer(NET_FreeQSocket);
+  WT_SetSocketFreer(netFreeQSocket);
 
   // Register the WebSocket server driver (driver 2) when -wsport is given
   if (CONFIG.wsPort !== null) {
@@ -553,28 +550,28 @@ async function Host_Init_Server() {
       keyFile: CONFIG.keyFile,
       ...wsTrustConfig(CONFIG),
     });
-    net_state.net_numdrivers = 3;
-    net_drivers[2] = {
+    netState.netNumDrivers = 3;
+    netDrivers[2] = {
       name: "WebSocket Server",
       initialized: false,
-      Init: WS_Server_Init,
-      Listen: WS_Listen,
-      SearchForHosts: WS_SearchForHosts,
-      Connect: () => null, // Server doesn't connect out
-      Shutdown: WS_Shutdown,
-      CheckNewConnections: WS_CheckNewConnections,
-      QGetMessage: WS_QGetMessage,
-      QSendMessage: WS_QSendMessage,
-      SendUnreliableMessage: WS_SendUnreliableMessage,
-      CanSendMessage: WS_CanSendMessage,
-      CanSendUnreliableMessage: WS_CanSendUnreliableMessage,
-      Close: WS_Close,
+      init: WS_Server_Init,
+      listen: WS_Listen,
+      searchForHosts: WS_SearchForHosts,
+      connect: () => null, // Server doesn't connect out
+      shutdown: WS_Shutdown,
+      checkNewConnections: WS_CheckNewConnections,
+      qGetMessage: WS_QGetMessage,
+      qSendMessage: WS_QSendMessage,
+      sendUnreliableMessage: WS_SendUnreliableMessage,
+      canSendMessage: WS_CanSendMessage,
+      canSendUnreliableMessage: WS_CanSendUnreliableMessage,
+      close: WS_Close,
     };
-    net_drivers[2].initialized = net_drivers[2].Init(2);
+    netDrivers[2].initialized = netDrivers[2].init(2);
     WS_SetSocketAllocator((pending) =>
-      NET_NewQSocket(2, pending + WT_GetPendingConnectionCount())
+      netNewQSocket(2, pending + WT_GetPendingConnectionCount())
     );
-    WS_SetSocketFreer(NET_FreeQSocket);
+    WS_SetSocketFreer(netFreeQSocket);
   }
 
   // Initialize server systems
@@ -618,14 +615,14 @@ async function Host_Init_Server() {
   // or load its cert. The lobby counts the room ready at its first status
   // line with active: true, which main() writes only after this function
   // returns, so with every listener up and the map loaded.
-  if (CONFIG.wsPort !== null && await net_drivers[2].Listen(true) === false) {
+  if (CONFIG.wsPort !== null && await netDrivers[2].listen(true) === false) {
     throw new Error(
       "WebSocket listener failed to start on port " + CONFIG.wsPort,
     );
   }
   if (
     CONFIG.noWebTransport === false &&
-    await net_drivers[1].Listen(true) === false
+    await netDrivers[1].listen(true) === false
   ) {
     throw new Error(
       "WebTransport listener failed to start on port " + CONFIG.port,

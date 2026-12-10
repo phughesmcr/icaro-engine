@@ -19,15 +19,15 @@ import {
   szClear,
 } from "../common/common.ts";
 import {
-  NET_AbortConnect,
-  NET_CanSendMessage,
-  NET_Close,
-  NET_Connect,
-  NET_SendMessage,
-  NET_SendUnreliableMessage,
-  NET_SetQuietConnect,
+  netAbortConnect,
+  netCanSendMessage,
+  netClose,
+  netConnect,
+  netSendMessage,
+  netSendUnreliableMessage,
+  netSetQuietConnect,
 } from "../net/net_main.ts";
-import type { qsocket_t } from "../net/net.ts";
+import type { NetSocket } from "../net/net.ts";
 import { COM_ErrorMessage } from "../pak/pak_format.ts";
 import {
   clrCancel,
@@ -335,8 +335,8 @@ export function clDisconnect(retry = false): void {
   // Web-only: a connect still in flight is no longer wanted
   clConnectId++;
   clCancelMapWait();
-  NET_SetQuietConnect(false);
-  NET_AbortConnect();
+  netSetQuietConnect(false);
+  netAbortConnect();
 
   // web-only: no held plaque callback outlives the connection
   if (clState.clRenderer !== null) {
@@ -348,7 +348,7 @@ export function clDisconnect(retry = false): void {
   cvarRestoreServerChanges(); // web-only: a remote server's cvars don't stay
 
   // Deviation (web-only, no C equivalent; see cl_reconnect.ts): tell a lost
-  // connection (the transport died, NET_GetMessage/NET_Send* flagged the
+  // connection (the transport died, netGetMessage/NET_Send* flagged the
   // socket) from a deliberate disconnect. A lost one is retried; anything
   // else (the disconnect command, a kick, a new connect, hostError on a live
   // connection) forgets the session so nothing reconnects behind the player.
@@ -374,11 +374,11 @@ export function clDisconnect(retry = false): void {
     conDPrintf("Sending clc_disconnect\n");
     szClear(cls.message);
     msgWriteByte(cls.message, clc_disconnect);
-    NET_SendUnreliableMessage(cls.netcon, cls.message);
+    netSendUnreliableMessage(cls.netcon, cls.message);
     szClear(cls.message);
 
     if (cls.netcon != null) {
-      NET_Close(cls.netcon);
+      netClose(cls.netcon);
       cls.netcon = null;
     }
 
@@ -454,7 +454,7 @@ export async function clEstablishConnection(
     clrCancel();
   }
   const connectId = ++clConnectId;
-  NET_SetQuietConnect(quiet);
+  netSetQuietConnect(quiet);
 
   // Clear room from browser URL when connecting to single player (local)
   if (
@@ -464,20 +464,20 @@ export async function clEstablishConnection(
     history.replaceState(null, "", Sys_PageURL(null));
   }
 
-  let connectedSock: qsocket_t | null = null;
+  let connectedSock: NetSocket | null = null;
 
   // Web-only: WinQuake prints nothing here. Every connect passes through, so
   // this is the one place that prints it.
   conPrintf("Connecting to %s...\n", host);
 
   try {
-    // NET_Connect may return a Promise for async connections (WebTransport)
-    const result = NET_Connect(host);
+    // netConnect may return a Promise for async connections (WebTransport)
+    const result = netConnect(host);
     if (result instanceof Promise) {
       // Async connection (WebTransport) with timeout
       // 60-second timeout for connection attempts: the drivers' own timeouts
       // are 25 s each, and a WebTransport that can't open is retried over
-      // WebSocket (NET_WebSocketFallback), so both must fit.
+      // WebSocket (netWebSocketFallback), so both must fit.
       const CONNECTION_TIMEOUT_MS = 60000;
       let timer: ReturnType<typeof setTimeout> | null = null;
       let timedOut = false;
@@ -491,7 +491,7 @@ export async function clEstablishConnection(
       // Web-only: a driver connect that finishes after the timeout gave up
       // on it would leave an open socket nobody reads; close it
       result.then((sock) => {
-        if (timedOut === true && sock != null) NET_Close(sock);
+        if (timedOut === true && sock != null) netClose(sock);
       }, () => {});
 
       try {
@@ -508,7 +508,7 @@ export async function clEstablishConnection(
     // Web-only: a newer connect or a disconnect gave this one up
     if (connectId !== clConnectId) return false;
 
-    NET_SetQuietConnect(false);
+    netSetQuietConnect(false);
 
     // Connection failed with error
     const message = COM_ErrorMessage(error);
@@ -534,13 +534,13 @@ export async function clEstablishConnection(
   // Web-only: a newer connect or a disconnect came while this one waited;
   // drop this one
   if (connectId !== clConnectId) {
-    if (connectedSock != null) NET_Close(connectedSock);
+    if (connectedSock != null) netClose(connectedSock);
     return false;
   }
 
   cls.netcon = connectedSock;
 
-  NET_SetQuietConnect(false);
+  netSetQuietConnect(false);
 
   if (cls.netcon === null) {
     conPrintf("CL_Connect: connect failed\n");
@@ -1873,12 +1873,12 @@ export function clSendCmd(): void {
     return; // no message at all
   }
 
-  if (!NET_CanSendMessage(cls.netcon)) {
+  if (!netCanSendMessage(cls.netcon)) {
     conDPrintf("CL_WriteToServer: can't send\n");
     return;
   }
 
-  if (NET_SendMessage(cls.netcon, cls.message) === -1) {
+  if (netSendMessage(cls.netcon, cls.message) === -1) {
     hostError("CL_WriteToServer: lost server connection");
   }
 

@@ -36,7 +36,7 @@ zone.memoryInit();
 cmd.cbufInit();
 cmd.cmdInit();
 host_cmd.hostInitCommands(quakeGame);
-netMain.NET_Init();
+netMain.netInit();
 cls.state = ca_disconnected;
 // The client host_cmd.ts's connect reaches (hostInit installs it)
 TC_BindClientHost({ clDisconnect, clEstablishConnection });

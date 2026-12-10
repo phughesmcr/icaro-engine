@@ -42,7 +42,7 @@ import { vectorCopy } from "../common/mathlib.ts";
 import { cl, clLightstyle, cls } from "./client.ts";
 import { ca_connected, ca_disconnected, SIGNONS } from "../host/client_host.ts";
 import { hostError } from "../host/host.ts";
-import { NET_GetMessage } from "../net/net_main.ts";
+import { netGetMessage } from "../net/net_main.ts";
 import { COM_EnsureFile, COM_FindFile } from "../pak/pak.ts";
 import { UD_KeepDemo } from "../../platform/ports/userdata_port.ts";
 import { hostTiming } from "../host/host_state.ts";
@@ -291,7 +291,7 @@ export function clGetMessage(): number {
   // Not playing back a demo - get from network
   let r;
   while (true) {
-    r = NET_GetMessage(cls.netcon);
+    r = netGetMessage(cls.netcon);
     if (r !== 1 && r !== 2) {
       return r;
     }

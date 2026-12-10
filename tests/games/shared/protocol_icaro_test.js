@@ -481,7 +481,7 @@ function serverRead(write) {
     maxsize: net_framing.net_message.maxsize,
     cursize: net_framing.net_message.cursize,
     common: msgState.net_message,
-    driver: net.net_drivers[0],
+    driver: net.netDrivers[0],
   };
   const sock = {
     driver: 0,
@@ -498,19 +498,19 @@ function serverRead(write) {
     overflowed: false,
   };
   write(outgoing);
-  net_loop.Loop_SendMessage({ driverdata: sock }, outgoing);
+  net_loop.loopSendMessage({ driverdata: sock }, outgoing);
   const client = { active: true, netconnection: sock, deltaSequence: 0 };
   const restoreServer = SV_TestState({ client });
   try {
-    // NET_Init sets this; these tests don't run it
-    net.net_drivers[0] = { QGetMessage: net_loop.Loop_GetMessage };
+    // netInit sets this; these tests don't run it
+    net.netDrivers[0] = { qGetMessage: net_loop.loopGetMessage };
     msgState.net_message = net_framing.net_message;
     net_framing.net_message.data = new Uint8Array(net_framing.NET_MAXMESSAGE);
     net_framing.net_message.maxsize = net_framing.NET_MAXMESSAGE;
     common.szClear(net_framing.net_message);
     return [svReadClientMessage(client), client];
   } finally {
-    net.net_drivers[0] = saved.driver;
+    net.netDrivers[0] = saved.driver;
     net_framing.net_message.data = saved.data;
     net_framing.net_message.maxsize = saved.maxsize;
     net_framing.net_message.cursize = saved.cursize;

@@ -30,7 +30,7 @@ import {
   type LocalServerLink,
   setLocalServerLink,
 } from "../core/host/local_server.ts";
-import { NET_SetLocalDriver } from "../core/net/net_main.ts";
+import { netSetLocalDriver } from "../core/net/net_main.ts";
 import { COM_EnsureFile } from "../core/pak/pak.ts";
 import { URLCfg_MapPathIsSafe } from "../platform/sys.ts";
 import {
@@ -192,7 +192,7 @@ export async function ServerWorker_Start(
       event.preventDefault();
       settle(event.message !== "" ? event.message : "it failed to load");
     };
-    // The driver listens from the page's NET_Init, which replaces this
+    // The driver listens from the page's netInit, which replaces this
     channel.port1.onmessage = (event: MessageEvent) => {
       const message = event.data as SW_WorkerMessage;
       if (message.t === "ready") settle(null);
@@ -463,7 +463,7 @@ function createServerWorker(
 
   return {
     install() {
-      NET_SetLocalDriver(driver);
+      netSetLocalDriver(driver);
       setLocalServerLink(workerServer, link);
       hostSetWorkerTicker(ticker);
       RTC_SetHostRelay(relay.relay);
@@ -487,7 +487,7 @@ function createServerWorker(
       cvarSetChangeListener(null);
       hostSetWorkerTicker(null);
       setLocalServerLink(null, null);
-      NET_SetLocalDriver(null);
+      netSetLocalDriver(null);
       RTC_SetHostRelay(null);
       host_hidden_port.tellJoiners = null;
       relay.closeAll();

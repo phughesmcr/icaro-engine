@@ -1,14 +1,14 @@
 // Origin: Icaro; WinQuake/net_loop.c
 /**
  * The local connection over a MessagePort: the loopback driver's job
- * (net_loop.ts, net_drivers[0]) when the server runs in a Worker and the
+ * (net_loop.ts, netDrivers[0]) when the server runs in a Worker and the
  * client on the page (docs/design/server-worker.md). The page makes a
  * "client" driver, the Worker a "server" driver, one on each end of the same
  * port, and each takes loopback's slot, so `connect local` and every
  * `driver === 0` check work as with loopback.
  *
  * As loopback: no handshake, no timeout, no loss. A reliable message may go
- * once the last one has been read (CanSendMessage); an unreliable one only
+ * once the last one has been read (canSendMessage); an unreliable one only
  * while the peer holds less than loopback's unreliable limit unread (send
  * returns 0). Close tells the peer, which reads what was queued and then
  * nothing (0), and whose sends fail (-1).
@@ -123,28 +123,28 @@ export interface MsgPortDriverOptions {
   port: MsgPortLike;
   /** A message on the port that isn't the driver's */
   onControl?: (data: unknown) => void;
-  /** SearchForHosts, which loopback answers from the local server */
+  /** searchForHosts, which loopback answers from the local server */
   searchForHosts?: (xmit: boolean) => void;
 }
 
-/** A net_driver_t (core/net/net.ts) over a MessagePort, plus control. */
+/** A NetDriver (core/net/net.ts) over a MessagePort, plus control. */
 export interface MsgPortDriver {
   name: string;
   /** "client" on the page, "server" in the Worker */
   readonly side: "client" | "server";
   initialized: boolean;
-  Init(level: number): boolean;
-  Listen(state: boolean): void;
-  SearchForHosts(xmit: boolean): void;
-  Connect(host: string | null): QSocket | null;
-  CheckNewConnections(): QSocket | null;
-  QGetMessage(sock: QSocket): NetReceived;
-  QSendMessage(sock: QSocket, data: SizeBufLike): NetSent;
-  SendUnreliableMessage(sock: QSocket, data: SizeBufLike): NetSent;
-  CanSendMessage(sock: QSocket): boolean;
-  CanSendUnreliableMessage(sock: QSocket): boolean;
-  Close(sock: QSocket): void;
-  Shutdown(): void;
+  init(level: number): boolean;
+  listen(state: boolean): void;
+  searchForHosts(xmit: boolean): void;
+  connect(host: string | null): QSocket | null;
+  checkNewConnections(): QSocket | null;
+  qGetMessage(sock: QSocket): NetReceived;
+  qSendMessage(sock: QSocket, data: SizeBufLike): NetSent;
+  sendUnreliableMessage(sock: QSocket, data: SizeBufLike): NetSent;
+  canSendMessage(sock: QSocket): boolean;
+  canSendUnreliableMessage(sock: QSocket): boolean;
+  close(sock: QSocket): void;
+  shutdown(): void;
   /**
    * Posts a control message, in order with the game's. An object whose `k`
    * is a MSGPORT_* kind would be taken for the driver's own.
@@ -273,7 +273,7 @@ export function createMsgPortDriver(
     switch (data.k) {
       case MSGPORT_CONNECT: {
         if (isClient) return;
-        // a new connection ends the last one, as a second Loop_Connect
+        // a new connection ends the last one, as a second loopConnect
         // would
         if (conn !== null) conn.peerClosed = true;
         if (pending !== null) release(pending);
@@ -359,19 +359,19 @@ export function createMsgPortDriver(
     side: options.side,
     initialized: false,
 
-    Init(driverLevel: number): boolean {
+    init(driverLevel: number): boolean {
       level = driverLevel;
       port.onmessage = onMessage;
       return true;
     },
 
-    Listen(_state: boolean): void {},
+    listen(_state: boolean): void {},
 
-    SearchForHosts(xmit: boolean): void {
+    searchForHosts(xmit: boolean): void {
       if (options.searchForHosts !== undefined) options.searchForHosts(xmit);
     },
 
-    Connect(host: string | null): QSocket | null {
+    connect(host: string | null): QSocket | null {
       if (isClient === false || host !== "local") return null;
       if (conn !== null && conn.closed === false) {
         // C's Loop_Connect reuses the pair; here the old connection ends
@@ -393,7 +393,7 @@ export function createMsgPortDriver(
       return sock;
     },
 
-    CheckNewConnections(): QSocket | null {
+    checkNewConnections(): QSocket | null {
       if (isClient === true || pending === null) return null;
       const sock = net_port.newQSocket(level);
       if (sock === null) {
@@ -410,11 +410,11 @@ export function createMsgPortDriver(
       return sock;
     },
 
-    QGetMessage(sock: QSocket): NetReceived {
+    qGetMessage(sock: QSocket): NetReceived {
       const c = connFor(sock);
       if (c === null || c.closed === true) return -1;
       // after the peer has gone, loopback too reads nothing rather than
-      // failing (Loop_GetMessage): only sends fail
+      // failing (loopGetMessage): only sends fail
       if (c.head === c.queue.length) return 0;
 
       const env = c.queue[c.head];
@@ -432,20 +432,20 @@ export function createMsgPortDriver(
       c.readBytes += queuedBytes(env.n);
       if (env.r === 1) c.readReliable++;
       // hand the buffers back once the queue is empty, and at once after a
-      // reliable message, so the peer may send its next (Loop_GetMessage)
+      // reliable message, so the peer may send its next (loopGetMessage)
       if (c.queue.length === 0 || env.r === 1) flushRead(c);
       return env.r === 1 ? 1 : 2;
     },
 
-    QSendMessage(sock: QSocket, data: SizeBufLike): NetSent {
+    qSendMessage(sock: QSocket, data: SizeBufLike): NetSent {
       return send(sock, data, true);
     },
 
-    SendUnreliableMessage(sock: QSocket, data: SizeBufLike): NetSent {
+    sendUnreliableMessage(sock: QSocket, data: SizeBufLike): NetSent {
       return send(sock, data, false);
     },
 
-    CanSendMessage(sock: QSocket): boolean {
+    canSendMessage(sock: QSocket): boolean {
       const c = connFor(sock);
       if (c === null || c.closed === true || c.peerClosed === true) {
         return false;
@@ -453,11 +453,11 @@ export function createMsgPortDriver(
       return sock.canSend;
     },
 
-    CanSendUnreliableMessage(_sock: QSocket): boolean {
+    canSendUnreliableMessage(_sock: QSocket): boolean {
       return true;
     },
 
-    Close(sock: QSocket): void {
+    close(sock: QSocket): void {
       const c = sock.driverdata as MsgPortConn | null;
       sock.driverdata = null;
       sock.canSend = true;
@@ -468,7 +468,7 @@ export function createMsgPortDriver(
       release(c);
     },
 
-    Shutdown(): void {
+    shutdown(): void {
       if (conn !== null && conn.closed === false) {
         if (conn.peerClosed === false) post(MSGPORT_CLOSE, conn.id);
         release(conn);

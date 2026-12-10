@@ -333,8 +333,8 @@ or the C-faithful defaults. Any item that adds behaviour the C lacks is marked
 
 - **iOS WebTransport.** Safari 26.4 added WebTransport per WebKit's 26.4
   features post, but the platform list is unconfirmed. Older iPhones should fall
-  back to WebSocket automatically (`NET_UseWebSocket`,
-  `src/core/net_main.js:546`).
+  back to WebSocket automatically (`netUseWebSocket`,
+  `src/core/net/net_main.ts`).
 - **Fullscreen and orientation lock on iPhone.** The element Fullscreen API and
   orientation lock are believed unavailable in iPhone Safari, so Add to Home
   Screen is the only way to remove browser chrome.

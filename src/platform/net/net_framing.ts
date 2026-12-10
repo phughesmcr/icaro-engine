@@ -24,13 +24,13 @@ export interface SizeBufLike {
 
 /**
  * net.h qsocket_t, as the drivers and the port see it (core/net/net.ts's
- * qsocket_t implements it).
+ * NetSocket implements it).
  */
 export interface QSocket {
   connecttime: number;
   lastMessageTime: number;
   disconnected: boolean;
-  /** web-only: NET_GetMessage/NET_Send* saw the connection die */
+  /** web-only: netGetMessage/NET_Send* saw the connection die */
   lost: boolean;
   canSend: boolean;
   driver: number;
@@ -93,7 +93,7 @@ export interface NetPort {
   conDPrintf: (fmt: string, ...args: unknown[]) => void;
   szClear: (buf: SizeBufLike) => void;
   szWrite: (buf: SizeBufLike, data: ArrayLike<number>, length: number) => void;
-  /** driver: the caller's index in net_drivers, which its Init was given */
+  /** driver: the caller's index in netDrivers, which its init was given */
   newQSocket: (driver: number, pending?: number) => QSocket | null;
   freeQSocket: (sock: QSocket) => void;
   quietConnect: () => boolean;
@@ -121,7 +121,7 @@ export const NET_MAXMESSAGE = 64000;
 
 /**
  * Shared incoming network message buffer (sizebuf_t layout, allocated by
- * NET_Init via SZ_Alloc). Owned here so target-specific drivers write into it
+ * netInit via SZ_Alloc). Owned here so target-specific drivers write into it
  * without importing core/net/net.ts.
  */
 export const net_message: SizeBufLike = {

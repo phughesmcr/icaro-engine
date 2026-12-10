@@ -19,7 +19,7 @@ import {
 import { SizeBuf } from "../common/common.ts";
 import type { Edict } from "../progs/progs.ts";
 import type { model_t } from "../model/mod_types.ts";
-import type { qsocket_t } from "../net/net.ts";
+import type { NetSocket } from "../net/net.ts";
 import { serverContext } from "../host/server_context.ts";
 import { Cvar } from "../console/cvar_registry.ts";
 import { SERVER_OK } from "../../platform/trust.ts";
@@ -263,7 +263,7 @@ export class Client {
   declare particleidx: number;
   /** @see WinQuake/server.h client_t.last_message */
   declare lastMessage: number;
-  declare netconnection: qsocket_t | null;
+  declare netconnection: NetSocket | null;
   declare cmd: { forwardmove: number; sidemove: number; upmove: number };
   declare wishdir: Float32Array;
   declare message: SizeBuf;
@@ -325,7 +325,7 @@ export class Client {
   declare tickOriginTime: number;
   /** The byte budget, bytes a second (the `rate` command) */
   declare rate: number;
-  /** QW netchan_t.cleartime: when the bytes sent have drained, net_time */
+  /** QW netchan_t.cleartime: when the bytes sent have drained, netTime */
   declare cleartime: number;
   /** Snapshots held back since the last one sent (svc_chokecount) */
   declare chokecount: number;

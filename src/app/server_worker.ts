@@ -64,8 +64,8 @@ import { msgWriteByte, msgWriteString } from "../core/common/common.ts";
 import { svc_print } from "../core/common/protocol_defs.ts";
 import { Mod_SetLoadClientAssets } from "../core/model/mod_shared.ts";
 import {
-  NET_SetBrowserTransports,
-  NET_SetLocalDriver,
+  netSetBrowserTransports,
+  netSetLocalDriver,
 } from "../core/net/net_main.ts";
 import { sv, svs } from "../core/server/server.ts";
 import { svSetSpawnNotice } from "../core/server/sv_main.ts";
@@ -267,24 +267,24 @@ const NO_ROOM_CODE = /(?!)/;
  * lobby: the page registers the room.
  */
 function registerRoomDriver(): void {
-  NET_SetBrowserTransports({
+  netSetBrowserTransports({
     rtc: {
       available: () => true,
       driver: {
         name: "WebRTC",
         initialized: false,
-        Init: (level: number) => RTC_Init(level, false),
-        Listen: RTC_Listen,
-        SearchForHosts: () => {},
-        Connect: () => null,
-        CheckNewConnections: RTC_CheckNewConnections,
-        QGetMessage: RTC_QGetMessage,
-        QSendMessage: RTC_QSendMessage,
-        SendUnreliableMessage: RTC_SendUnreliableMessage,
-        CanSendMessage: RTC_CanSendMessage,
-        CanSendUnreliableMessage: RTC_CanSendUnreliableMessage,
-        Close: RTC_Close,
-        Shutdown: RTC_Shutdown,
+        init: (level: number) => RTC_Init(level, false),
+        listen: RTC_Listen,
+        searchForHosts: () => {},
+        connect: () => null,
+        checkNewConnections: RTC_CheckNewConnections,
+        qGetMessage: RTC_QGetMessage,
+        qSendMessage: RTC_QSendMessage,
+        sendUnreliableMessage: RTC_SendUnreliableMessage,
+        canSendMessage: RTC_CanSendMessage,
+        canSendUnreliableMessage: RTC_CanSendUnreliableMessage,
+        close: RTC_Close,
+        shutdown: RTC_Shutdown,
       },
       isRoomAddress: () => false,
       initLobby: () => {},
@@ -571,7 +571,7 @@ scope.onmessage = (event: MessageEvent) => {
     port: init.port,
     onControl,
   });
-  NET_SetLocalDriver(driver);
+  netSetLocalDriver(driver);
   const port = driver;
   relay = RTCRelay_Worker((message, transfer) =>
     port.postControl(message, transfer)

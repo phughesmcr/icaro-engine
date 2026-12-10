@@ -116,7 +116,7 @@ Deno.test("svc_achievement is read and ignored, and the next message still parse
  */
 async function lazyMapCase(write, check, prepare = null) {
   const FAKE_DRIVER = net.MAX_NET_DRIVERS - 1;
-  const savedDriver = net.net_drivers[FAKE_DRIVER];
+  const savedDriver = net.netDrivers[FAKE_DRIVER];
   const restoreSockets = useSockets(1);
   const saved = {
     state: cls.state,
@@ -140,17 +140,17 @@ async function lazyMapCase(write, check, prepare = null) {
 
   const sent = [];
   let closes = 0;
-  net.net_drivers[FAKE_DRIVER] = {
+  net.netDrivers[FAKE_DRIVER] = {
     initialized: true,
-    SendUnreliableMessage(_sock, data) {
+    sendUnreliableMessage(_sock, data) {
       sent.push(Array.from(data.data.subarray(0, data.cursize)));
       return 1;
     },
-    Close() {
+    close() {
       closes++;
     },
     // nothing from the server while the level loads (CL_KeepaliveMessage)
-    QGetMessage() {
+    qGetMessage() {
       return 0;
     },
   };
@@ -190,7 +190,7 @@ async function lazyMapCase(write, check, prepare = null) {
     // a case that still waits for its map: let the fetch settle, then drop it
     await new Promise((resolve) => setTimeout(resolve, 50));
     clCancelMapWait();
-    net.net_drivers[FAKE_DRIVER] = savedDriver;
+    net.netDrivers[FAKE_DRIVER] = savedDriver;
     restoreSockets();
     cls.state = saved.state;
     cls.netcon = saved.netcon;
@@ -987,10 +987,10 @@ function fuzzClient() {
     const quiet = (await import("../../support/fuzz.js")).FZ_Quiet();
     const captured = [];
     await TD_WithBasePak((pak) => headless_init(contentGame, { pak }));
-    const loop = net.net_drivers[0]; // NET_Init fills it
-    const get = loop.QGetMessage;
+    const loop = net.netDrivers[0]; // netInit fills it
+    const get = loop.qGetMessage;
     try {
-      loop.QGetMessage = (sock) => {
+      loop.qGetMessage = (sock) => {
         const ret = get.call(loop, sock);
         if (ret > 0 && sock === cls.netcon) {
           const m = net_framing.net_message;
@@ -1009,7 +1009,7 @@ function fuzzClient() {
       headless_frame();
       return { captured, level };
     } finally {
-      loop.QGetMessage = get;
+      loop.qGetMessage = get;
       quiet();
     }
   })();
@@ -1087,19 +1087,19 @@ async function fuzzServerMessages(protocol, flagList, count) {
   }
 
   // The clock stands still: the fuzz socket never hears from its driver, so by
-  // the wall clock NET_GetMessage times it out (net_messagetimeout) once a
+  // the wall clock netGetMessage times it out (net_messagetimeout) once a
   // slow run has been going that long, in clKeepaliveMessage
   Sys_SetClockOverride(() => 1);
 
-  const savedDriver = net.net_drivers[net.MAX_NET_DRIVERS - 1];
-  net.net_drivers[net.MAX_NET_DRIVERS - 1] = {
+  const savedDriver = net.netDrivers[net.MAX_NET_DRIVERS - 1];
+  net.netDrivers[net.MAX_NET_DRIVERS - 1] = {
     initialized: true,
     // clKeepaliveMessage reads and writes while a serverinfo loads
-    QGetMessage: () => 0,
-    CanSendMessage: () => true,
-    QSendMessage: () => 1,
-    SendUnreliableMessage: () => 1,
-    Close() {},
+    qGetMessage: () => 0,
+    canSendMessage: () => true,
+    qSendMessage: () => 1,
+    sendUnreliableMessage: () => 1,
+    close() {},
   };
 
   /** Parses `bytes`; returns what refused it, or null */
@@ -1161,7 +1161,7 @@ async function fuzzServerMessages(protocol, flagList, count) {
     Sys_SetClockOverride(null);
     guard.restore();
     quiet();
-    net.net_drivers[net.MAX_NET_DRIVERS - 1] = savedDriver;
+    net.netDrivers[net.MAX_NET_DRIVERS - 1] = savedDriver;
     clSetProtocol(PROTOCOL_ICARO, 0);
   }
 }

@@ -10,7 +10,7 @@ const host = await import("../../../src/core/host/host.ts");
 const server = await import("../../../src/core/server/server.ts");
 const cvar = await import("../../../src/core/console/cvar.ts");
 const net = await import("../../../src/core/net/net.ts");
-const { net_state } = await import("../../../src/core/net/net_state.ts");
+const { netState } = await import("../../../src/core/net/net_state.ts");
 const { svs, sv, Client } = await import(
   "../../../src/core/server/server.ts"
 );
@@ -77,13 +77,13 @@ Deno.test("Host_PageHide: a listen server sends svc_disconnect to its players; s
   let closed = 0;
   const driver = {
     initialized: true,
-    CanSendMessage: () => true,
-    QSendMessage: (_sock, data) => {
+    canSendMessage: () => true,
+    qSendMessage: (_sock, data) => {
       sent.push(Array.from(data.data.subarray(0, data.cursize)));
       return 1;
     },
-    QGetMessage: () => 0,
-    Close: () => {
+    qGetMessage: () => 0,
+    close: () => {
       closed++;
     },
   };
@@ -91,8 +91,8 @@ Deno.test("Host_PageHide: a listen server sends svc_disconnect to its players; s
   const saved = {
     maxclients: svs.maxclients,
     clients: svs.clients,
-    drivers: net.net_drivers.slice(0, 2),
-    numdrivers: net_state.net_numdrivers,
+    drivers: net.netDrivers.slice(0, 2),
+    numdrivers: netState.netNumDrivers,
     active: sv.active,
   };
   const restoreSockets = useSockets(4);
@@ -110,8 +110,8 @@ Deno.test("Host_PageHide: a listen server sends svc_disconnect to its players; s
   }
 
   try {
-    net_state.net_numdrivers = 2;
-    net.net_drivers[1] = driver;
+    netState.netNumDrivers = 2;
+    net.netDrivers[1] = driver;
 
     // Single player: the server keeps running
     svs.maxclients = 1;
@@ -132,7 +132,7 @@ Deno.test("Host_PageHide: a listen server sends svc_disconnect to its players; s
     const player = svs.clients[0];
     const start = performance.now();
     quiet(() => host.hostPageHide());
-    // NET_SendToAll once waited out its 5 s block time on the empty slots
+    // netSendToAll once waited out its 5 s block time on the empty slots
     assertEqual(
       performance.now() - start < 1000,
       true,
@@ -154,8 +154,8 @@ Deno.test("Host_PageHide: a listen server sends svc_disconnect to its players; s
     assertEqual(sent.length, 0, "no server, nothing sent");
 
     // A backed-up connection: a closing tab tries once instead of waiting
-    // 3 s for the flush and 5 s in NET_SendToAll
-    driver.CanSendMessage = () => false;
+    // 3 s for the flush and 5 s in netSendToAll
+    driver.canSendMessage = () => false;
     closed = 0;
     svs.maxclients = 4;
     svs.clients = [
@@ -201,9 +201,9 @@ Deno.test("Host_PageHide: a listen server sends svc_disconnect to its players; s
     assertEqual(closed, 1, "Worker's connection closed");
   } finally {
     restoreSockets();
-    net_state.net_numdrivers = saved.numdrivers;
-    net.net_drivers[0] = saved.drivers[0];
-    net.net_drivers[1] = saved.drivers[1];
+    netState.netNumDrivers = saved.numdrivers;
+    net.netDrivers[0] = saved.drivers[0];
+    net.netDrivers[1] = saved.drivers[1];
     svs.maxclients = saved.maxclients;
     svs.clients = saved.clients;
     sv.active = saved.active;

@@ -14,8 +14,8 @@
 //
 // Each peer connection carries two data channels, as WebTransport has a
 // stream and datagrams:
-//   'reliable'    ordered, reliable: the hello, its reply, and QSendMessage
-//   'unreliable'  ordered: false, maxRetransmits: 0: SendUnreliableMessage
+//   'reliable'    ordered, reliable: the hello, its reply, and qSendMessage
+//   'unreliable'  ordered: false, maxRetransmits: 0: sendUnreliableMessage
 // The joiner creates both. One channel message is one packet, with no length
 // prefix since SCTP keeps message boundaries: the hello and reply are the
 // WebTransport handshake payloads without their length prefix (as in
@@ -161,16 +161,16 @@ const SZ_Clear = (buf: SizeBufLike) => net_port.szClear(buf);
 const SZ_Write = (buf: SizeBufLike, data: Uint8Array, len: number) =>
   net_port.szWrite(buf, data, len);
 const clrGiveUp = (reason: string) => net_port.giveUpReconnect(reason);
-const NET_NewQSocket = (driver: number, pending?: number) =>
+const netNewQSocket = (driver: number, pending?: number) =>
   net_port.newQSocket(driver, pending);
-const NET_FreeQSocket = (sock: QSocket) => net_port.freeQSocket(sock);
-const NET_QuietConnect = () => net_port.quietConnect();
+const netFreeQSocket = (sock: QSocket) => net_port.freeQSocket(sock);
+const netQuietConnect = () => net_port.quietConnect();
 const M_ClearReturnOnError = () => net_port.clearReturnOnError();
 
 let rtc_initialized = false;
 let rtc_listening = false;
 
-// This driver's index in net_drivers (net_dgrm.c's myDriverLevel)
+// This driver's index in netDrivers (net_dgrm.c's myDriverLevel)
 let rtc_driverlevel = -1;
 
 let rtc_signaller: rtc_signaller_t | null = null;
@@ -254,7 +254,7 @@ const rtc_peers = new Map<string, RTCConnection>();
 // Host: sockets that passed the hello, waiting for RTC_CheckNewConnections
 const rtc_pending: QSocket[] = [];
 // Every connection that has a qsocket, both roles
-const rtc_connections = new Map<QSocket, RTCConnection>(); // qsocket_t -> RTCConnection
+const rtc_connections = new Map<QSocket, RTCConnection>(); // NetSocket -> RTCConnection
 // Client: the connection being made or in use (one at a time)
 let rtc_client: RTCConnection | null = null;
 let rtc_attempt: RTCConnectAttempt | null = null;
@@ -505,7 +505,7 @@ export function RTC_SetSignaller(
     null;
 }
 
-/** True for an rtc:<code> address, which NET_Connect hands to this driver. */
+/** True for an rtc:<code> address, which netConnect hands to this driver. */
 export function RTC_IsRoomAddress(host: string | null): host is string {
   return typeof host === "string" && host.length > 4 &&
     host.slice(0, 4).toLowerCase() === "rtc:";
@@ -569,7 +569,7 @@ export function RTC_Shutdown(): void {
 
   for (const sock of rtc_pending) {
     sock.driverdata = null;
-    NET_FreeQSocket(sock);
+    netFreeQSocket(sock);
   }
 
   rtc_pending.length = 0;
@@ -1351,7 +1351,7 @@ function _RTC_OnHello(conn: RTCConnection, raw: unknown) {
 
   // Count the sockets still waiting to be accepted, so offers in one frame
   // can't claim more sockets than there are free client slots
-  const sock = NET_NewQSocket(rtc_driverlevel, rtc_pending.length);
+  const sock = netNewQSocket(rtc_driverlevel, rtc_pending.length);
   if (sock === null) {
     conPrintf("No free client slots for %s\n", conn.address);
     _RTC_Reject(conn, "Server is full");
@@ -1400,7 +1400,7 @@ function _RTC_DropUnaccepted(conn: RTCConnection) {
     if (idx !== -1) rtc_pending.splice(idx, 1);
     sock.driverdata = null;
     conn.sock = null;
-    NET_FreeQSocket(sock);
+    netFreeQSocket(sock);
   }
 
   _RTC_CloseConnection(conn);
@@ -1420,7 +1420,7 @@ export function RTC_CheckNewConnections(): QSocket | null {
         _RTC_CloseConnection(conn);
       }
 
-      NET_FreeQSocket(sock);
+      netFreeQSocket(sock);
       continue;
     }
 
@@ -1473,7 +1473,7 @@ export async function RTC_Connect(
   host: string | null,
 ): Promise<QSocket | null> {
   // Read before the first await, as the WebTransport and WebSocket drivers do
-  const quiet = NET_QuietConnect();
+  const quiet = netQuietConnect();
 
   if (rtc_initialized === false) {
     conPrintf("WebRTC not initialized\n");
@@ -1516,7 +1516,7 @@ export async function RTC_Connect(
 }
 
 /**
- * Client: give up on the connect in flight, if any (NET_AbortConnect). It
+ * Client: give up on the connect in flight, if any (netAbortConnect). It
  * resolves null and reports no error.
  */
 export function RTC_AbortConnect(): void {
@@ -1640,7 +1640,7 @@ async function _RTC_ConnectAttempt(
 
     // No await from here on: the socket is either handed to the caller or
     // never allocated, so a failed connect cannot leak it.
-    const sock = NET_NewQSocket(rtc_driverlevel);
+    const sock = netNewQSocket(rtc_driverlevel);
     if (sock === null) {
       throw new Error("no free sockets");
     }
@@ -1784,7 +1784,7 @@ function _RTC_ProtocolError(conn: RTCConnection, reason: string) {
  * A channel closed or the peer connection failed. A socket the server or
  * client is using is left for RTC_QGetMessage to report: it delivers what is
  * queued, then -1 (leading to svDropClient, or the client's reconnect or
- * hostError, then NET_Close). A
+ * hostError, then netClose). A
  * host socket still pending is freed here.
  */
 function _RTC_OnTransportClosed(conn: RTCConnection) {
@@ -2207,7 +2207,7 @@ function _RTC_FinishClose(conn: RTCConnection) {
 }
 
 /**
- * Close a connection. The socket is detached at once (NET_Close frees it
+ * Close a connection. The socket is detached at once (netClose frees it
  * straight after); the close finishes in the background.
  */
 export function RTC_Close(sock: QSocket): void {

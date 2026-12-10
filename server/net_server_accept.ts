@@ -1,7 +1,7 @@
 // The accept path both game-server drivers share (web-only, no C
 // counterpart; it stands where net_dgrm.c's _Datagram_CheckNewConnections
 // and Datagram_GetMessage do): session limits while a client handshakes,
-// handing its socket to the engine, CheckNewConnections and QGetMessage.
+// handing its socket to the engine, checkNewConnections and qGetMessage.
 // The write paths stay in each driver: WebTransport's reliable queue and
 // datagram lane and WebSocket's bufferedAmount and ack-lag gate are different
 // transports.
@@ -32,14 +32,14 @@ export interface ServerConnection {
 }
 
 /**
- * NET_NewQSocket for a driver (game_server.ts injects it, with the driver's
- * index in net_drivers): given the sockets the drivers have handed out but the
+ * netNewQSocket for a driver (game_server.ts injects it, with the driver's
+ * index in netDrivers): given the sockets the drivers have handed out but the
  * server hasn't accepted, so it never hands out more than there are free client
  * slots (NET-1).
  */
 export type SocketAllocator = (pendingConnections: number) => QSocket | null;
 
-/** NET_FreeQSocket for a driver (game_server.ts injects it). */
+/** netFreeQSocket for a driver (game_server.ts injects it). */
 export type SocketFreer = (sock: QSocket) => void;
 
 /** A session's limit slots, from ServerAccept.reserve. */
@@ -133,7 +133,7 @@ export class ServerAccept<C extends ServerConnection> {
   }
 
   /**
-   * Queue sock (whose driverdata is conn) for CheckNewConnections. If the
+   * Queue sock (whose driverdata is conn) for checkNewConnections. If the
    * server hasn't accepted it in timeoutMs, it is freed and conn closed.
    */
   handOut(sock: QSocket, conn: C, timeoutMs: number): void {

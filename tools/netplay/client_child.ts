@@ -26,15 +26,15 @@ import {
   clSimorg,
 } from "../../src/core/client/cl_pred.ts";
 import { ca_connected } from "../../src/core/host/client_host.ts";
-import { net_counts } from "../../src/core/net/net.ts";
-import { NET_SendUnreliableMessage } from "../../src/core/net/net_main.ts";
+import { netCounts } from "../../src/core/net/net.ts";
+import { netSendUnreliableMessage } from "../../src/core/net/net_main.ts";
 import {
   msgWriteByte,
   SizeBuf,
   szAlloc,
 } from "../../src/core/common/common.ts";
 import { clc_move } from "../../src/core/common/protocol_defs.ts";
-import { NET_DiagGet } from "../../src/core/net/net_diag.ts";
+import { netDiagGet } from "../../src/core/net/net_diag.ts";
 import {
   MAX_SCOREBOARD,
   STAT_ACTIVEWEAPON,
@@ -244,12 +244,12 @@ let socket_impaired: netplay_impair_counts_t | null = null;
 function lossCounts() {
   if (socket_impaired !== null) return { ...socket_impaired };
   return {
-    sent: net_counts.unreliableMessagesSent,
-    sentDropped: net_counts.fakeDroppedSent,
+    sent: netCounts.unreliableMessagesSent,
+    sentDropped: netCounts.fakeDroppedSent,
     // received counts what got through: the dropped are added below
-    received: net_counts.unreliableMessagesReceived +
-      net_counts.fakeDroppedReceived,
-    receivedDropped: net_counts.fakeDroppedReceived,
+    received: netCounts.unreliableMessagesReceived +
+      netCounts.fakeDroppedReceived,
+    receivedDropped: netCounts.fakeDroppedReceived,
   };
 }
 
@@ -362,10 +362,10 @@ async function measure(
   const snapshot_times: number[] = [];
   let snapshot_time = cl.mtime[0];
 
-  const choked = NET_DiagGet(cls.netcon)?.choked ?? 0;
+  const choked = netDiagGet(cls.netcon)?.choked ?? 0;
   const counts = lossCounts();
   const events = { ...clEventCounts };
-  const parsedStart = net_counts.unreliableMessagesReceived;
+  const parsedStart = netCounts.unreliableMessagesReceived;
   let parsedLast = parsedStart;
   let maxPerFrame = 0;
   const cpu = process.cpuUsage();
@@ -374,11 +374,11 @@ async function measure(
   let next_collect = 1;
   const flood = flood_message(config.flood);
   await play(config.moves, config.seconds, (time) => {
-    if (flood !== null) NET_SendUnreliableMessage(cls.netcon, flood);
+    if (flood !== null) netSendUnreliableMessage(cls.netcon, flood);
     if (config.aim >= 0) face(config.aim);
     sample(time);
     // what the last frame parsed (each() runs before the frame)
-    const parsedNow = net_counts.unreliableMessagesReceived;
+    const parsedNow = netCounts.unreliableMessagesReceived;
     maxPerFrame = Math.max(maxPerFrame, parsedNow - parsedLast);
     parsedLast = parsedNow;
     if (cl.mtime[0] !== snapshot_time) {
@@ -394,10 +394,10 @@ async function measure(
   const used = process.cpuUsage(cpu);
   maxPerFrame = Math.max(
     maxPerFrame,
-    net_counts.unreliableMessagesReceived - parsedLast,
+    netCounts.unreliableMessagesReceived - parsedLast,
   );
   const parsed: netplay_parsed_t = {
-    snapshots: net_counts.unreliableMessagesReceived - parsedStart,
+    snapshots: netCounts.unreliableMessagesReceived - parsedStart,
     maxPerFrame,
     sounds: clEventCounts.sounds - events.sounds,
     tempents: clEventCounts.tempents - events.tempents,
@@ -429,7 +429,7 @@ async function measure(
     ping: clCalcPing(),
     frames,
     snapshots: snapshot_gaps(snapshot_times, seconds),
-    choked: (NET_DiagGet(cls.netcon)?.choked ?? 0) - choked,
+    choked: (netDiagGet(cls.netcon)?.choked ?? 0) - choked,
     parsed,
     cpuMs: (used.user + used.system) / 1000,
     drawn: drawn_steps(samples.filter(Boolean), config.ticrate),

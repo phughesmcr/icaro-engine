@@ -128,7 +128,7 @@ function probe() {
 async function unconfirmedLobby() {
   const src = (globalThis as unknown as page_state_t).__icaroDevSrc;
   const net = await import(src + "core/net/net_main.ts");
-  return net.NET_UnconfirmedLobby() as string | null;
+  return net.netUnconfirmedLobby() as string | null;
 }
 
 /** As M_HostInBrowser (menu_gameoptions.ts) does for Start Game, and walks off the spawn */
@@ -137,14 +137,14 @@ async function hostRoom(map: string) {
   const src = page.__icaroDevSrc;
   const { svs } = await import(src + "core/server/server.ts");
   const net = await import(src + "core/net/net_main.ts");
-  if (net.NET_CanHostInBrowser() !== true) {
+  if (net.netCanHostInBrowser() !== true) {
     throw new Error("this page can't host a room");
   }
   const spawnCount = svs.spawncount;
   await page.icaro.cmd(
     "disconnect; maxplayers 4; listen 1; deathmatch 1; map " + map,
   );
-  const room = await net.NET_HostRoom(
+  const room = await net.netHostRoom(
     { map, hostName: "netplay-host", public: false },
     spawnCount,
     true,
@@ -222,7 +222,7 @@ async function measure(
   const src = page.__icaroDevSrc;
   const { read } = await import(src + "app/dev/netplay.ts");
   const { cl, cls } = await import(src + "core/client/client.ts");
-  const { net_counts } = await import(src + "core/net/net.ts");
+  const { netCounts } = await import(src + "core/net/net.ts");
   const { ca_connected, SIGNONS } = await import(
     src + "core/host/client_host.ts"
   );
@@ -257,7 +257,7 @@ async function measure(
     }
   };
 
-  const counts = { ...net_counts };
+  const counts = { ...netCounts };
   const bytes = { up: page.__netplay.up, down: page.__netplay.down };
   const buttons = ["moveleft", "forward", "moveright", "back"];
   let held = -1;
@@ -311,12 +311,12 @@ async function measure(
       dropped: lost,
     };
   };
-  const sent = net_counts.unreliableMessagesSent -
+  const sent = netCounts.unreliableMessagesSent -
     counts.unreliableMessagesSent;
-  const sentDropped = net_counts.fakeDroppedSent - counts.fakeDroppedSent;
-  const received = net_counts.unreliableMessagesReceived -
+  const sentDropped = netCounts.fakeDroppedSent - counts.fakeDroppedSent;
+  const received = netCounts.unreliableMessagesReceived -
     counts.unreliableMessagesReceived;
-  const receivedDropped = net_counts.fakeDroppedReceived -
+  const receivedDropped = netCounts.fakeDroppedReceived -
     counts.fakeDroppedReceived;
   const percent = (part: number, whole: number) =>
     whole > 0 ? 100 * part / whole : 0;

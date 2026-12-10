@@ -7,23 +7,38 @@
 // This module imports nothing at run time, so the client, the server and
 // tests can all import it without changing which modules load, or in which
 // order. The object is plain data, every field initialised here in a fixed
-// order and none behind an accessor: NET_GetMessage, NET_CheckNewConnections
+// order and none behind an accessor: netGetMessage, netCheckNewConnections
 // and the drivers read these fields every frame.
 
-import type { qsocket_t } from "./net.ts";
+import type { NetSocket } from "./net.ts";
 
-export interface net_state_t {
-  /** the open sockets, oldest first (C: a linked list, newest first) */
-  readonly net_activeSockets: Set<qsocket_t>;
-  /** how many sockets may be open at once */
-  net_numsockets: number;
-  /** drivers registered in net_drivers by NET_Init (or the game server) */
-  net_numdrivers: number;
-  DEFAULTnet_hostport: number;
-  net_hostport: number;
-  /** Sys_FloatTime at the last SetNetTime */
-  net_time: number;
-  net_activeconnections: number;
+export interface NetState {
+  /**
+   * the open sockets, oldest first (C: a linked list, newest first)
+   * @see WinQuake/net_main.c net_activeSockets
+   */
+  readonly netActiveSockets: Set<NetSocket>;
+  /**
+   * how many sockets may be open at once
+   * @see WinQuake/net_main.c net_numsockets
+   */
+  netNumSockets: number;
+  /**
+   * drivers registered in netDrivers by netInit (or the game server)
+   * @see WinQuake/net_bsd.c net_numdrivers
+   */
+  netNumDrivers: number;
+  /** @see WinQuake/net_main.c DEFAULTnet_hostport */
+  defaultNetHostPort: number;
+  /** @see WinQuake/net_main.c net_hostport */
+  netHostPort: number;
+  /**
+   * Sys_FloatTime at the last setNetTime
+   * @see WinQuake/net_main.c net_time
+   */
+  netTime: number;
+  /** @see WinQuake/net_main.c net_activeconnections */
+  netActiveConnections: number;
   /** entries of hostcache filled by the last slist */
   hostCacheCount: number;
   slistInProgress: boolean;
@@ -37,14 +52,14 @@ export interface net_state_t {
 }
 
 /** The network layer (WinQuake net.h / net_main.c globals). */
-export const net_state: net_state_t = {
-  net_activeSockets: new Set(),
-  net_numsockets: 0,
-  net_numdrivers: 0,
-  DEFAULTnet_hostport: 26000,
-  net_hostport: 26000,
-  net_time: 0,
-  net_activeconnections: 0,
+export const netState: NetState = {
+  netActiveSockets: new Set(),
+  netNumSockets: 0,
+  netNumDrivers: 0,
+  defaultNetHostPort: 26000,
+  netHostPort: 26000,
+  netTime: 0,
+  netActiveConnections: 0,
   hostCacheCount: 0,
   slistInProgress: false,
   slistSilent: false,

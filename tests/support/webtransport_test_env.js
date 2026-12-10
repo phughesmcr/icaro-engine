@@ -116,9 +116,9 @@ export function setupServer({ maxclients = 2, sockets = 8, config = {} } = {}) {
   });
 
   server.WT_SetSocketAllocator((pending) =>
-    netQsocket.NET_NewQSocket(1, pending)
+    netQsocket.netNewQSocket(1, pending)
   );
-  server.WT_SetSocketFreer(netQsocket.NET_FreeQSocket);
+  server.WT_SetSocketFreer(netQsocket.netFreeQSocket);
   server.WT_SetConfig({
     ...DEFAULT_CONFIG,
     handshakeTimeoutMs: 300,

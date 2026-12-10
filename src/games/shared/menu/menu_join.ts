@@ -38,7 +38,7 @@ import { qc_services } from "../qc_services.ts";
 
 // LAN CONFIG MENU (Join Game)
 
-// The lobby comes from qc_services.NET_LobbyServer (the page's ?server= parameter, or the
+// The lobby comes from qc_services.netLobbyServer (the page's ?server= parameter, or the
 // transport's default), which is null when ?server= is not a valid address.
 export const M_BAD_LOBBY_REASON = "?server= refused";
 
@@ -76,8 +76,8 @@ async function M_FetchRooms() {
 
   // Check that the browser has a remote transport before attempting
   if (
-    qc_services.NET_MultiplayerAvailable === null ||
-    qc_services.NET_MultiplayerAvailable() === false
+    qc_services.netMultiplayerAvailable === null ||
+    qc_services.netMultiplayerAvailable() === false
   ) {
     slist_fetching = false;
     alert(
@@ -92,18 +92,18 @@ async function M_FetchRooms() {
 
   try {
     if (
-      qc_services.NET_QueryRooms === null ||
-      qc_services.NET_LobbyServer === null
+      qc_services.netQueryRooms === null ||
+      qc_services.netLobbyServer === null
     ) {
       throw new Error("Multiplayer not available");
     }
 
-    const serverUrl = qc_services.NET_LobbyServer();
+    const serverUrl = qc_services.netLobbyServer();
     if (serverUrl === null) {
       throw new Error(M_BAD_LOBBY_REASON);
     }
 
-    reply = await qc_services.NET_QueryRooms(serverUrl);
+    reply = await qc_services.netQueryRooms(serverUrl);
   } catch (e) {
     error = e;
   }
@@ -377,12 +377,12 @@ function M_LanConfig_JoinCode() {
 function M_LanConfig_Join(roomId: string) {
   // Always join through the lobby using room ID.
   // This avoids connecting to stale room-port data from an old room list.
-  // NET_LobbyJoinURL checks the lobby and encodes the id, so neither
+  // netLobbyJoinURL checks the lobby and encodes the id, so neither
   // can end the quoted connect argument. A browser-hosted room's code
   // becomes an rtc: address for the WebRTC driver.
-  const connectUrl = qc_services.NET_LobbyServer !== null &&
-      qc_services.NET_LobbyJoinURL !== null ?
-    qc_services.NET_LobbyJoinURL(qc_services.NET_LobbyServer(), roomId) :
+  const connectUrl = qc_services.netLobbyServer !== null &&
+      qc_services.netLobbyJoinURL !== null ?
+    qc_services.netLobbyJoinURL(qc_services.netLobbyServer(), roomId) :
     null;
   if (connectUrl === null) {
     qc_services.sLocalSound("misc/menu2.wav");

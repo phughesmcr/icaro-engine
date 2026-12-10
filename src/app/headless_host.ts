@@ -89,7 +89,7 @@ import { cbufAddText } from "../core/console/cmd.ts";
 import { Mod_SetLoadClientAssets } from "../core/model/mod_shared.ts";
 import { cls } from "../core/client/client.ts";
 import { ca_connected, SIGNONS } from "../core/host/client_host.ts";
-import { NET_SetBrowserTransports } from "../core/net/net_main.ts";
+import { netSetBrowserTransports } from "../core/net/net_main.ts";
 import {
   WS_CanSendMessage,
   WS_CanSendUnreliableMessage,
@@ -170,27 +170,27 @@ export interface HeadlessOptions {
 
 /**
  * The client's WebSocket driver alone, as app/net_browser.ts registers it
- * for a page (no WebTransport, WebRTC or Turnstile). Before NET_Init.
+ * for a page (no WebTransport, WebRTC or Turnstile). Before netInit.
  */
 function _registerWebSocket() {
-  NET_SetBrowserTransports({
+  netSetBrowserTransports({
     ws: {
       available: () => typeof WebSocket !== "undefined",
       driver: {
         name: "WebSocket",
         initialized: false,
-        Init: WS_Init,
-        Listen: WS_Listen,
-        SearchForHosts: WS_SearchForHosts,
-        Connect: WS_Connect,
-        CheckNewConnections: WS_CheckNewConnections,
-        QGetMessage: WS_QGetMessage,
-        QSendMessage: WS_QSendMessage,
-        SendUnreliableMessage: WS_SendUnreliableMessage,
-        CanSendMessage: WS_CanSendMessage,
-        CanSendUnreliableMessage: WS_CanSendUnreliableMessage,
-        Close: WS_Close,
-        Shutdown: WS_Shutdown,
+        init: WS_Init,
+        listen: WS_Listen,
+        searchForHosts: WS_SearchForHosts,
+        connect: WS_Connect,
+        checkNewConnections: WS_CheckNewConnections,
+        qGetMessage: WS_QGetMessage,
+        qSendMessage: WS_QSendMessage,
+        sendUnreliableMessage: WS_SendUnreliableMessage,
+        canSendMessage: WS_CanSendMessage,
+        canSendUnreliableMessage: WS_CanSendUnreliableMessage,
+        close: WS_Close,
+        shutdown: WS_Shutdown,
       },
       queryRooms: WS_QueryRooms,
       createRoom: WS_CreateRoom,

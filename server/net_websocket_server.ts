@@ -15,7 +15,7 @@
 // Sources:
 // - Ironwail Quake/net_dgrm.c and Quake/net_main.c
 //   (https://github.com/andrei-drexler/ironwail): the driver interface this
-//   fills in (QGetMessage 0/1/2/-1, SendUnreliableMessage, CanSendMessage).
+//   fills in (qGetMessage 0/1/2/-1, sendUnreliableMessage, canSendMessage).
 //   Where it differs (sequencing header, send gating) it follows
 //   net_webtransport_server.ts, which already differs from net_dgrm.c.
 // - Deno.serve and Deno.upgradeWebSocket
@@ -477,7 +477,7 @@ function _onMessage(conn: ClientConnection, raw: unknown): void {
 /**
  * The socket closed or errored. As in net_webtransport_server.ts: a socket
  * assigned to a client is left for WS_QGetMessage to report (-1 leads to
- * svDropClient -> NET_Close); one still pending is freed here.
+ * svDropClient -> netClose); one still pending is freed here.
  */
 function _onTransportClosed(conn: ClientConnection): void {
   conn.dead = true;
@@ -733,7 +733,7 @@ export function WS_CanSendUnreliableMessage(sock: QSocket): boolean {
 }
 
 /**
- * Close a connection. The socket is detached at once (NET_Close frees it
+ * Close a connection. The socket is detached at once (netClose frees it
  * straight after); queued messages such as the svc_disconnect or kick reason
  * still drain in the background, bounded by WS_CLOSE_FLUSH_MS.
  */

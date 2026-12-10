@@ -29,7 +29,7 @@ import {
 } from "../../../src/games/shared/protocol.ts";
 import { Client, sv, svs } from "../../../src/core/server/server.ts";
 import { r_bound } from "../../../src/core/draw/r_bind.ts";
-import { net_state } from "../../../src/core/net/net_state.ts";
+import { netState } from "../../../src/core/net/net_state.ts";
 import {
   prAllocEdicts,
   prExtfields,
@@ -68,7 +68,7 @@ import {
   MAX_DATAGRAM,
   MAX_DATAGRAM_ID,
 } from "../../../src/games/quake/quakedef.ts";
-import { qsocket_t } from "../../../src/core/net/net.ts";
+import { NetSocket } from "../../../src/core/net/net.ts";
 import { CONTENTS_EMPTY } from "../../../src/core/model/bspfile.ts";
 import {
   hostClearMemory,
@@ -234,7 +234,7 @@ Deno.test("SV_DropClient logs the removal with Sys_Printf, as WinQuake's host.c 
   const oldHostClient = hostState.hostClient;
   const oldClients = svs.clients;
   const oldMaxclients = svs.maxclients;
-  const oldConnections = net_state.net_activeconnections;
+  const oldConnections = netState.netActiveConnections;
   const oldLog = console.log;
   const logged = [];
   const printed = [];
@@ -245,7 +245,7 @@ Deno.test("SV_DropClient logs the removal with Sys_Printf, as WinQuake's host.c 
     client.name = "100%s";
     svs.clients = [client];
     svs.maxclients = 1;
-    net_state.net_activeconnections = 1;
+    netState.netActiveConnections = 1;
     conSetPrintFunctions((fmt) => printed.push(String(fmt)), () => {});
     console.log = (line) => logged.push(line);
 
@@ -256,7 +256,7 @@ Deno.test("SV_DropClient logs the removal with Sys_Printf, as WinQuake's host.c 
     svs.clients = oldClients;
     svs.maxclients = oldMaxclients;
     hostState.hostClient = oldHostClient;
-    net_state.net_activeconnections = oldConnections;
+    netState.netActiveConnections = oldConnections;
   }
 
   assertEqual(logged.join("|"), "Client 100%s removed", "system log");
@@ -505,7 +505,7 @@ Deno.test("stale marks fall back to id's all-or-nothing copy", () => {
 // after sv_main.ts: TDZ
 
 Deno.test("the loopback client gets MAX_DATAGRAM, more than id's 1024", () => {
-  const sock = new qsocket_t();
+  const sock = new NetSocket();
   sock.address = "LOCAL"; // net_loop.ts's server-side socket
   assertEqual(svClientDatagramSize(sock), MAX_DATAGRAM, "local limit");
   if (!(MAX_DATAGRAM > MAX_DATAGRAM_ID)) {
@@ -521,7 +521,7 @@ Deno.test("the loopback client gets MAX_DATAGRAM, more than id's 1024", () => {
 });
 
 Deno.test("a WebTransport client gets its datagram limit, capped at DATAGRAM_MTU", () => {
-  const sock = new qsocket_t();
+  const sock = new NetSocket();
   sock.address = "10.0.0.1:40001";
 
   // a typical maxDatagramSize less the 9-byte transport header
@@ -552,7 +552,7 @@ Deno.test("a WebTransport client gets its datagram limit, capped at DATAGRAM_MTU
 });
 
 Deno.test("an unknown datagram limit falls back to id's MAX_DATAGRAM", () => {
-  const sock = new qsocket_t();
+  const sock = new NetSocket();
   sock.address = "10.0.0.1:40001";
   assertEqual(sock.maxdatagram, 0, "a new qsocket_t has no limit");
   assertEqual(svClientDatagramSize(sock), MAX_DATAGRAM_ID, "zero");
@@ -953,7 +953,7 @@ Deno.test("server_context: every slot is its owner's", () => {
 });
 
 Deno.test("SV_RunClients drops a client whose connection fails through server_context", () => {
-  // NET_GetMessage returns -1 on a disconnected socket
+  // netGetMessage returns -1 on a disconnected socket
   const client = {
     active: true,
     netconnection: { disconnected: true },

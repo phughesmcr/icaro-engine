@@ -309,10 +309,10 @@ function initMenu() {
     menu.M_Init();
     // The lobby helpers net_main.ts injects, as they behave over WebTransport
     TC_BindClient({
-      NET_CreateRoom: fakeCreateRoom,
-      NET_MultiplayerAvailable: () => true,
-      NET_LobbyServer: () => sys.Sys_LobbyURL(),
-      NET_RoomURL: (lobby, room) =>
+      netCreateRoom: fakeCreateRoom,
+      netMultiplayerAvailable: () => true,
+      netLobbyServer: () => sys.Sys_LobbyURL(),
+      netRoomURL: (lobby, room) =>
         room.port != null ?
           sys.Sys_ConnectURL(lobby, null, Number(room.port)) :
           sys.Sys_ConnectURL(lobby, room.id, null),

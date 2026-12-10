@@ -24,11 +24,11 @@ import {
   NET_COLUMN_CHOKED,
   NET_COLUMN_DROPPED,
   NET_COLUMN_INVALID,
-  NET_DiagChoke,
-  NET_DiagGet,
-  NET_DiagGraph,
-  NET_DiagLoss,
   NET_TIMINGS,
+  netDiagChoke,
+  netDiagGet,
+  netDiagGraph,
+  netDiagLoss,
 } from "../net/net_diag.ts";
 
 import {
@@ -774,9 +774,9 @@ const netgraph_latencies = new Float32Array(NET_TIMINGS);
 function SCR_DrawNetGraph() {
   if (r_netgraph.value === 0 || cls.demoplayback) return;
 
-  const diag = NET_DiagGet(cls.netcon);
-  const loss = Math.max(NET_DiagLoss(cls.netcon), 0);
-  const choke = Math.max(NET_DiagChoke(cls.netcon), 0);
+  const diag = netDiagGet(cls.netcon);
+  const loss = Math.max(netDiagLoss(cls.netcon), 0);
+  const choke = Math.max(netDiagChoke(cls.netcon), 0);
   if (loss !== netgraph_loss || choke !== netgraph_choke) {
     netgraph_loss = loss;
     netgraph_choke = choke;
@@ -791,7 +791,7 @@ function SCR_DrawNetGraph() {
     Draw_Character(x + i * 8, y, netgraph_label.charCodeAt(i));
   }
   if (diag === null) return;
-  NET_DiagGraph(diag, netgraph_states, netgraph_latencies);
+  netDiagGraph(diag, netgraph_states, netgraph_latencies);
 
   const bottom = y + 8 + NET_GRAPHHEIGHT;
   let runStart = 0;

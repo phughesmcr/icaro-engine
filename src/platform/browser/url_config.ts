@@ -33,7 +33,7 @@
 // sys.js, net_main.ts and the net drivers). URLCfg_LobbyServer below is the
 // check net_main.ts runs on ?server=, and URLCfg_LobbyPrompt the question
 // engine_start.ts asks before one that isn't the page's default is used
-// (NET_UnconfirmedLobby). URLCfg_MapPathIsSafe is the check cl_parse.ts runs
+// (netUnconfirmedLobby). URLCfg_MapPathIsSafe is the check cl_parse.ts runs
 // on the map a server names before fetching it, and URLCfg_AssetPathIsSafe
 // (sys.ts) the one on skybox and model names that are fetched.
 //
@@ -811,7 +811,7 @@ export function URLCfg_LobbyServer(raw: unknown): string | null {
 const LOBBY_PROMPT_WIDTH = 38;
 
 /**
- * The yes/no question for NET_UnconfirmedLobby's lobby. The whole host is
+ * The yes/no question for netUnconfirmedLobby's lobby. The whole host is
  * shown, wrapped: a cut-off one could read as another's.
  */
 export function URLCfg_LobbyPrompt(lobby: string): string {

@@ -44,7 +44,7 @@ const {
   delay,
   message,
   net_message,
-  net_state,
+  netState,
   setupNetServer,
   svCheckForNewClients,
   waitFor,
@@ -100,9 +100,9 @@ function setupServer({ maxclients = 2, sockets = 8, config = {} } = {}) {
     sockets,
   });
   server.WS_SetSocketAllocator((pending) =>
-    net_qsocket.NET_NewQSocket(1, pending)
+    net_qsocket.netNewQSocket(1, pending)
   );
-  server.WS_SetSocketFreer(net_qsocket.NET_FreeQSocket);
+  server.WS_SetSocketFreer(net_qsocket.netFreeQSocket);
   server.WS_SetConfig({
     ...DEFAULT_CONFIG,
     handshakeTimeoutMs: 300,
@@ -368,8 +368,8 @@ Deno.test("WS: a server reads every queued move, so an impulse survives", async 
       moveSequence: -1,
       lastcmd: null,
     };
-    // NET_GetMessage reads through the socket's driver
-    net.net_drivers[serverSock.driver].QGetMessage = server.WS_QGetMessage;
+    // netGetMessage reads through the socket's driver
+    net.netDrivers[serverSock.driver].qGetMessage = server.WS_QGetMessage;
 
     client.WS_SendUnreliableMessage(sock, move(1, 2, 7));
     client.WS_SendUnreliableMessage(sock, move(2, 0, 0));
@@ -791,21 +791,21 @@ Deno.test("WS: a client close lets the server see the disconnect, and a reconnec
 
 Deno.test("WS: a connect keeps its driver when another driver loop runs meanwhile", async () => {
   const teardown = setupServer();
-  const saved = net.net_drivers[2];
+  const saved = net.netDrivers[2];
   try {
     useServerDriver();
-    net.net_drivers[2] = { initialized: false };
-    net_state.net_numdrivers = 3;
+    net.netDrivers[2] = { initialized: false };
+    netState.netNumDrivers = 3;
 
     const connecting = client.WS_Connect("ws://127.0.0.1:4433");
-    netMain.NET_CheckNewConnections(); // as slist, listen and SV_Frame loop
+    netMain.netCheckNewConnections(); // as slist, listen and SV_Frame loop
     const sock = await connecting;
 
     assertEqual(sock.driver, 1, "the index WS_Init was given");
     svCheckForNewClients();
     client.WS_Close(sock);
   } finally {
-    net.net_drivers[2] = saved;
+    net.netDrivers[2] = saved;
     await teardown();
   }
 });
@@ -1005,14 +1005,14 @@ Deno.test("NET_CreateRoom: LOBBY_VERIFY gets a Turnstile token, then the create 
     map: "e1m1",
   }]]);
   const asked = [];
-  netMain.NET_SetTurnstileTokenSource((sitekey, action) => {
+  netMain.netSetTurnstileTokenSource((sitekey, action) => {
     asked.push(sitekey + "/" + action);
     return Promise.resolve("token-1");
   });
 
   try {
     const { result: room } = await captureOutput(() =>
-      netMain.NET_CreateRoom("wss://quake.example/mp", {
+      netMain.netCreateRoom("wss://quake.example/mp", {
         map: "e1m1",
         maxPlayers: 4,
       })
@@ -1029,7 +1029,7 @@ Deno.test("NET_CreateRoom: LOBBY_VERIFY gets a Turnstile token, then the create 
     assertEqual(requests[1].body.turnstile, "token-1", "second with the token");
     assertEqual(requests[1].body.maxPlayers, 4, "same settings");
   } finally {
-    netMain.NET_SetTurnstileTokenSource(null);
+    netMain.netSetTurnstileTokenSource(null);
   }
 });
 
@@ -1037,10 +1037,10 @@ Deno.test("NET_CreateRoom: a lobby that asks again, or a cancelled widget, fails
   const challenge = { sitekey: "sitekey", action: "create_room" };
   try {
     scriptedLobby([[0x86, challenge], [0x86, challenge]]);
-    netMain.NET_SetTurnstileTokenSource(() => Promise.resolve("token-1"));
+    netMain.netSetTurnstileTokenSource(() => Promise.resolve("token-1"));
     let error = null;
     await captureOutput(() =>
-      netMain.NET_CreateRoom("wss://quake.example/mp", {}).catch((e) => {
+      netMain.netCreateRoom("wss://quake.example/mp", {}).catch((e) => {
         error = e;
       })
     );
@@ -1051,12 +1051,12 @@ Deno.test("NET_CreateRoom: a lobby that asks again, or a cancelled widget, fails
     );
 
     const requests = scriptedLobby([[0x86, challenge]]);
-    netMain.NET_SetTurnstileTokenSource(() =>
+    netMain.netSetTurnstileTokenSource(() =>
       Promise.reject(new Error("Verification cancelled"))
     );
     error = null;
     await captureOutput(() =>
-      netMain.NET_CreateRoom("wss://quake.example/mp", {}).catch((e) => {
+      netMain.netCreateRoom("wss://quake.example/mp", {}).catch((e) => {
         error = e;
       })
     );
@@ -1067,7 +1067,7 @@ Deno.test("NET_CreateRoom: a lobby that asks again, or a cancelled widget, fails
     scriptedLobby([[0x86, { sitekey: "" }]]);
     error = null;
     await captureOutput(() =>
-      netMain.NET_CreateRoom("wss://quake.example/mp", {}).catch((e) => {
+      netMain.netCreateRoom("wss://quake.example/mp", {}).catch((e) => {
         error = e;
       })
     );
@@ -1077,7 +1077,7 @@ Deno.test("NET_CreateRoom: a lobby that asks again, or a cancelled widget, fails
       "malformed",
     );
   } finally {
-    netMain.NET_SetTurnstileTokenSource(null);
+    netMain.netSetTurnstileTokenSource(null);
   }
 });
 
@@ -1240,41 +1240,41 @@ Deno.test("WS: URL helpers", () => {
 
   // NET_* with no remote driver initialized falls back to WebSocket
   assertEqual(
-    netMain.NET_LobbyJoinURL("wss://a.example/mp/", "R1"),
+    netMain.netLobbyJoinURL("wss://a.example/mp/", "R1"),
     "wss://a.example/mp?room=R1",
     "join URL",
   );
   assertEqual(
-    netMain.NET_RoomURL("wss://a.example/mp", { id: "R1", port: 4500 }),
+    netMain.netRoomURL("wss://a.example/mp", { id: "R1", port: 4500 }),
     "wss://a.example/mp/room/R1",
     "room URL ignores the port",
   );
 
   // What reaches `connect "..."` can't end the quoted argument
-  assertEqual(netMain.NET_LobbyJoinURL(null, "R1"), null, "no lobby");
-  assertEqual(netMain.NET_RoomURL(null, { id: "R1" }), null, "no lobby (room)");
+  assertEqual(netMain.netLobbyJoinURL(null, "R1"), null, "no lobby");
+  assertEqual(netMain.netRoomURL(null, { id: "R1" }), null, "no lobby (room)");
   assertEqual(
-    netMain.NET_LobbyJoinURL('wss://a.example/mp";quit;"', "R1"),
+    netMain.netLobbyJoinURL('wss://a.example/mp";quit;"', "R1"),
     null,
     "crafted lobby",
   );
   assertEqual(
-    netMain.NET_LobbyJoinURL("wss://a.example/mp", '";bind w quit;"'),
+    netMain.netLobbyJoinURL("wss://a.example/mp", '";bind w quit;"'),
     "wss://a.example/mp?room=%22%3Bbind+w+quit%3B%22",
     "room id encoded",
   );
   assertEqual(
-    netMain.NET_LobbyJoinURL("wss://a.example/mp", "it's"),
+    netMain.netLobbyJoinURL("wss://a.example/mp", "it's"),
     "wss://a.example/mp?room=it%27s",
     "quote encoded",
   );
   assertEqual(
-    netMain.NET_RoomURL("wss://a.example/mp", { id: "it's" }),
+    netMain.netRoomURL("wss://a.example/mp", { id: "it's" }),
     null,
     "room path with a quote refused",
   );
   assertEqual(
-    netMain.NET_RoomURL("wss://a.example/mp", { id: '";quit' }),
+    netMain.netRoomURL("wss://a.example/mp", { id: '";quit' }),
     "wss://a.example/mp/room/%22%3Bquit",
     "room path encoded",
   );
@@ -1304,7 +1304,7 @@ Deno.test("WS: URL helpers", () => {
       "hosted page uses /mp on the same host",
     );
     assertEqual(
-      netMain.NET_LobbyServer(),
+      netMain.netLobbyServer(),
       "wss://quake.example/mp",
       "lobby server default",
     );
@@ -1315,22 +1315,22 @@ Deno.test("WS: URL helpers", () => {
       search: "?server=wss://other.example/mp",
     };
     assertEqual(
-      netMain.NET_UnconfirmedLobby(),
+      netMain.netUnconfirmedLobby(),
       "wss://other.example/mp",
       "another lobby is asked about",
     );
-    assertEqual(netMain.NET_LobbyServer(), null, "and refused until a yes");
-    assertEqual(netMain.NET_RtcLobbyURL(), null, "for browser rooms too");
-    netMain.NET_AcceptLobby("wss://other.example/mp");
-    assertEqual(netMain.NET_UnconfirmedLobby(), null, "asked once");
+    assertEqual(netMain.netLobbyServer(), null, "and refused until a yes");
+    assertEqual(netMain.netRtcLobbyURL(), null, "for browser rooms too");
+    netMain.netAcceptLobby("wss://other.example/mp");
+    assertEqual(netMain.netUnconfirmedLobby(), null, "asked once");
     assertEqual(
-      netMain.NET_LobbyServer(),
+      netMain.netLobbyServer(),
       "wss://other.example/mp",
       "?server= wins",
     );
     globalThis.location.search = "?server=wss://third.example/mp";
     assertEqual(
-      netMain.NET_LobbyServer(),
+      netMain.netLobbyServer(),
       null,
       "a yes covers only the lobby that was asked about",
     );
@@ -1338,8 +1338,8 @@ Deno.test("WS: URL helpers", () => {
       const server of ["wss://quake.example/mp", "wss://QUAKE.example:443/mp"]
     ) {
       globalThis.location.search = "?server=" + server;
-      assertEqual(netMain.NET_UnconfirmedLobby(), null, server);
-      assertEqual(netMain.NET_LobbyServer(), "wss://quake.example/mp", server);
+      assertEqual(netMain.netUnconfirmedLobby(), null, server);
+      assertEqual(netMain.netLobbyServer(), "wss://quake.example/mp", server);
     }
     globalThis.location = {
       hostname: "quake.example",
@@ -1348,7 +1348,7 @@ Deno.test("WS: URL helpers", () => {
       search: "?server=wss://a.example/mp%22;bind%20w%20quit;%22",
     };
     assertEqual(
-      netMain.NET_LobbyServer(),
+      netMain.netLobbyServer(),
       null,
       "crafted ?server= is refused, not replaced by the default",
     );
@@ -1358,7 +1358,7 @@ Deno.test("WS: URL helpers", () => {
 });
 
 Deno.test("NET: Start Game hosts in the browser by default on a public page", () => {
-  const choose = netMain.NET_ChooseHostInBrowser;
+  const choose = netMain.netChooseHostInBrowser;
   const PUBLIC = false, LOCAL = true;
 
   assertEqual(
@@ -1389,7 +1389,7 @@ Deno.test("NET: Start Game hosts in the browser by default on a public page", ()
 });
 
 Deno.test("NET: transport choice by page", () => {
-  const choose = netMain.NET_ChooseWebSocket;
+  const choose = netMain.netChooseWebSocket;
   const PUBLIC = false, LOCAL = true;
 
   // Both drivers ready, no parameters: the page's host decides
@@ -1506,26 +1506,26 @@ Deno.test("NET: page locality and default lobbies", () => {
     // URL helpers" checks the lobby and room paths under it)
     page("quake.example");
     assertEqual(
-      netMain.NET_LobbyServer(),
+      netMain.netLobbyServer(),
       "wss://quake.example/mp",
       "public https page lobby",
     );
     page("quake.example", "", "http:");
     assertEqual(
-      netMain.NET_LobbyServer(),
+      netMain.netLobbyServer(),
       "ws://quake.example/mp",
       "public http page lobby",
     );
     page("quake.example", "?server=");
     assertEqual(
-      netMain.NET_LobbyServer(),
+      netMain.netLobbyServer(),
       "wss://quake.example/mp",
       "empty ?server= uses the default",
     );
     page("quake.example", "?server=https://mp.example:4433");
-    netMain.NET_AcceptLobby("https://mp.example:4433");
+    netMain.netAcceptLobby("https://mp.example:4433");
     assertEqual(
-      netMain.NET_LobbyServer(),
+      netMain.netLobbyServer(),
       "https://mp.example:4433",
       "self-hosted lobby kept",
     );

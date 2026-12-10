@@ -15,7 +15,7 @@ import {
 import { INPUT_RegisterPort } from "../../platform/ports/input_port.ts";
 import { SizeBuf } from "../common/common.ts";
 import type { model_t } from "../model/mod_types.ts";
-import type { qsocket_t } from "../net/net.ts";
+import type { NetSocket } from "../net/net.ts";
 import type { Sfx } from "../sound/sound.ts";
 import {
   ca_connected,
@@ -178,7 +178,7 @@ export class ClientStatic {
   /** @see WinQuake/client.h client_static_t.td_starttime */
   declare tdStarttime: number;
   declare signon: number;
-  declare netcon: qsocket_t | null;
+  declare netcon: NetSocket | null;
   declare message: SizeBuf;
 
   constructor() {

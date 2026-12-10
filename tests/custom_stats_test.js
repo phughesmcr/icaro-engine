@@ -120,10 +120,10 @@ function checkValues(when) {
 /** The reliable messages sent to the client over `frames` frames */
 function reliableMessages(frames) {
   const sock = svs.clients[0].netconnection;
-  const driver = net.net_drivers[sock.driver];
-  const send = driver.QSendMessage;
+  const driver = net.netDrivers[sock.driver];
+  const send = driver.qSendMessage;
   const sent = [];
-  driver.QSendMessage = (s, data) => {
+  driver.qSendMessage = (s, data) => {
     if (s === sock) {
       sent.push(
         String.fromCharCode(...data.data.subarray(0, data.cursize)),
@@ -134,7 +134,7 @@ function reliableMessages(frames) {
   try {
     step(frames);
   } finally {
-    driver.QSendMessage = send;
+    driver.qSendMessage = send;
   }
   return sent;
 }

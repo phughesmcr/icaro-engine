@@ -15,15 +15,15 @@ import type { AgentGame } from "./agent_game.ts";
 import type { Cvar } from "../console/cvar_registry.ts";
 import type { qpic_t } from "../draw/gl_draw.ts";
 import type {
-  NET_CanHostInBrowser,
-  NET_CreateRoom,
-  NET_DefaultHostInBrowser,
-  NET_HostRoom,
-  NET_LobbyJoinURL,
-  NET_LobbyServer,
-  NET_MultiplayerAvailable,
-  NET_QueryRooms,
-  NET_RoomURL,
+  netCanHostInBrowser,
+  netCreateRoom,
+  netDefaultHostInBrowser,
+  netHostRoom,
+  netLobbyJoinURL,
+  netLobbyServer,
+  netMultiplayerAvailable,
+  netQueryRooms,
+  netRoomURL,
 } from "../net/net_main.ts";
 import type { Renderer } from "../draw/render_port.ts";
 
@@ -186,15 +186,15 @@ export interface ClientServices {
   readonly IN_RequestPointerLock: () => void;
   // Web-only: the lobby and browser-hosted rooms (net_main.ts), or null for a
   // host with no lobby
-  readonly NET_MultiplayerAvailable: typeof NET_MultiplayerAvailable | null;
-  readonly NET_LobbyServer: typeof NET_LobbyServer | null;
-  readonly NET_QueryRooms: typeof NET_QueryRooms | null;
-  readonly NET_CreateRoom: typeof NET_CreateRoom | null;
-  readonly NET_LobbyJoinURL: typeof NET_LobbyJoinURL | null;
-  readonly NET_RoomURL: typeof NET_RoomURL | null;
-  readonly NET_CanHostInBrowser: typeof NET_CanHostInBrowser | null;
-  readonly NET_DefaultHostInBrowser: typeof NET_DefaultHostInBrowser | null;
-  readonly NET_HostRoom: typeof NET_HostRoom | null;
+  readonly netMultiplayerAvailable: typeof netMultiplayerAvailable | null;
+  readonly netLobbyServer: typeof netLobbyServer | null;
+  readonly netQueryRooms: typeof netQueryRooms | null;
+  readonly netCreateRoom: typeof netCreateRoom | null;
+  readonly netLobbyJoinURL: typeof netLobbyJoinURL | null;
+  readonly netRoomURL: typeof netRoomURL | null;
+  readonly netCanHostInBrowser: typeof netCanHostInBrowser | null;
+  readonly netDefaultHostInBrowser: typeof netDefaultHostInBrowser | null;
+  readonly netHostRoom: typeof netHostRoom | null;
 }
 
 /** client.h cshift_t: the colour shift a GameClient fills */

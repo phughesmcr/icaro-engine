@@ -76,7 +76,7 @@ import { cmdExecuteString } from "../../../src/core/console/cmd.ts";
 import { srcCommand } from "../../../src/core/console/cmd_state.ts";
 import { conSetPrintFunctions } from "../../../src/core/common/common.ts";
 import { sprintf } from "../../../src/core/console/sprintf.ts";
-import { NET_DiagIncoming } from "../../../src/core/net/net_diag.ts";
+import { netDiagIncoming } from "../../../src/core/net/net_diag.ts";
 import { clSendCmd } from "../../../src/core/client/cl_main.ts";
 import { clSendMove } from "../../../src/core/client/cl_input.ts";
 import {
@@ -1064,7 +1064,7 @@ Deno.test("netstats adds loss and choke on a remote connection only", () => {
       cls.netcon = { driver: 1, connecttime: 1 };
       for (const sequence of [1, 2, 4]) { // 3 never arrives
         cls.netcon.unreliableReceiveSequence = sequence;
-        NET_DiagIncoming(cls.netcon, 2, 8);
+        netDiagIncoming(cls.netcon, 2, 8);
       }
       assert(
         runNetStats().endsWith("loss 25%, choked 0%\n"),
