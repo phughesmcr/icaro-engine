@@ -554,7 +554,7 @@ relative to `Quake/` and FTE paths to `engine/`.
 - **Content:** Nehahra (named in QSS's comment).
 - **Size:** S.
 
-#### N3. Temp entities past id's 0 to 13 stop the demo **Fixed (#PR)**
+#### N3. Temp entities past id's 0 to 13 stop the demo **Fixed (#848)**
 
 - **Area:** Client. **Kind:** extension; QuakeSpasm and Ironwail not read.
 - **`src/`:** `src/games/shared/cl_tent.ts` `CL_ParseTEnt`: the default case
