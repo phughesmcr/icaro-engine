@@ -283,6 +283,27 @@ export function PScript_ParseParticleEffectFile(
   forgetLookups();
 }
 
+/** Configs that "config.effect" precaches name, loaded beside the others */
+const implicit = new Set<string>();
+
+/**
+ * Readies the effect a server precached. A dotted name carries its config,
+ * which is loaded if it isn't.
+ * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_FindParticleType
+ */
+export function PScript_PrecacheEffect(name: string): void {
+  const dot = name.indexOf(".");
+  if (dot <= 0) return;
+  const config = name.slice(0, dot);
+  if (implicit.has(config)) return;
+  implicit.add(config);
+  // else PScript_EnsureConfigs takes it with the rest
+  if (loadedDesc === null || loadedDesc.split(/\s+/).includes(config)) return;
+  loadConfigs([config], loadGeneration).catch((e) =>
+    Con_DPrintf("particle configs: %s\n", String(e))
+  );
+}
+
 /** What the types were loaded for: r_particledesc's value and the map */
 let loadedDesc: string | null = null;
 let loadedWorld: model_t | null = null;
@@ -349,6 +370,9 @@ export function PScript_EnsureConfigs(world: model_t | null): void {
     world.name.slice(world.name.lastIndexOf("/") + 1).replace(/\.\w+$/, "");
   const names = r_particledesc.string.split(/\s+/).filter((n) => n !== "");
   if (map !== "") names.push("map_" + map);
+  for (const config of implicit) {
+    if (!names.includes(config)) names.push(config);
+  }
   loadConfigs(names, loadGeneration).catch((e) =>
     Con_DPrintf("particle configs: %s\n", String(e))
   );

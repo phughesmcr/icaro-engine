@@ -1,6 +1,8 @@
 // Origin: WinQuake/cl_parse.c; QW/client/cl_ents.c; QuakeSpasm Quake/cl_parse.c; Ironwail Quake/cl_parse.c; Quakespasm-Spiked Quake/cl_parse.c
 // parse a message received from the server
 
+import { PScript_PrecacheEffect, PScript_RunEffect } from "./part_script.ts";
+import { MAX_PARTICLETYPES } from "../common/engine_defs.ts";
 import { CL_LerpAddSnapshot } from "./cl_lerp.ts";
 import {
   ENTALPHA_DEFAULT,
@@ -2819,8 +2821,7 @@ function CL_Parse_svcdp_hidepic(_cmd: number) {
 
 // A precache sent during a level, as QuakeSpasm-Spiked's server and its
 // mid-map demos do (cl_parse.c CL_ParsePrecache). Deviation: QSS refuses it
-// without its protocol extensions, which no Icaro stream negotiates. There
-// are no scripted particles here, so particle names are dropped.
+// without its protocol extensions, which no Icaro stream negotiates.
 function CL_Parse_svcdp_precache(_cmd: number) {
   const code = MSG_ReadShort() & 0xffff;
   const index = code & 0x3fff;
@@ -2829,21 +2830,42 @@ function CL_Parse_svcdp_precache(_cmd: number) {
   if (index === 0) return;
   if (kind === 0 && index < MAX_MODELS) {
     cl.model_precache[index] = Mod_ForName(name, false);
+  } else if (kind === 1 && index < MAX_PARTICLETYPES) {
+    cl.particle_precache[index] = name.toLowerCase();
+    PScript_PrecacheEffect(name);
   } else if (kind === 2 && index < MAX_SOUNDS) {
     cl.sound_precache[index] = S_PrecacheSound(name);
   }
 }
 
-// DarkPlaces' scripted particle effects: read, not drawn (QuakeSpasm-Spiked
-// cl_parse.c CL_ParseParticles)
+const _effectOrg = new Float32Array(3);
+const _effectVel = new Float32Array(3);
+
+// A scripted particle effect at a point (QuakeSpasm-Spiked cl_parse.c
+// CL_ParseParticles)
 function CL_Parse_svcdp_pointparticles(cmd: number) {
-  MSG_ReadShort(); // effect
-  for (let i = 0; i < 3; i++) MSG_ReadCoord(); // origin
-  if (cmd === svcdp_pointparticles1) return;
-  for (let i = 0; i < 3; i++) MSG_ReadCoord(); // velocity
-  MSG_ReadShort(); // count
+  const effect = MSG_ReadShort();
+  for (let i = 0; i < 3; i++) _effectOrg[i] = MSG_ReadCoord();
+  let count = 1;
+  if (cmd === svcdp_pointparticles1) {
+    _effectVel.fill(0);
+  } else {
+    for (let i = 0; i < 3; i++) _effectVel[i] = MSG_ReadCoord();
+    count = MSG_ReadShort();
+  }
+  const name = cl.particle_precache[effect];
+  if (name === undefined || name === "") return;
+  PScript_RunEffect(
+    cl.worldmodel,
+    name,
+    _effectOrg,
+    _effectVel,
+    count,
+    cl.time,
+  );
 }
 
+// trails are read, not drawn
 function CL_Parse_svcdp_trailparticles(_cmd: number) {
   MSG_ReadShort(); // entity
   MSG_ReadShort(); // effect
@@ -3024,6 +3046,10 @@ function CL_IcaroHandlers(): [number, svc_handler_t][] {
     [svc_spawnbaseline, CL_Parse_svc_spawnbaseline_icaro],
     [svc_spawnstatic, CL_Parse_svc_spawnstatic_icaro],
     [svc_spawnstaticsound, CL_Parse_svc_spawnstaticsound_icaro],
+    [svcdp_precache, CL_Parse_svcdp_precache],
+    [svcdp_pointparticles, CL_Parse_svcdp_pointparticles],
+    [svcdp_pointparticles1, CL_Parse_svcdp_pointparticles],
+    [svcdp_trailparticles, CL_Parse_svcdp_trailparticles],
   ];
 }
 

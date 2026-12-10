@@ -8,6 +8,7 @@ import {
   MAX_LIGHTSTYLES,
   MAX_MODELS,
   MAX_MSGLEN,
+  MAX_PARTICLETYPES,
   MAX_SOUNDS,
 } from "../common/engine_defs.ts";
 import {
@@ -119,6 +120,11 @@ export class server_t {
   declare model_precache: (string | null)[];
   declare models: (model_t | null)[];
   declare sound_precache: (string | null)[];
+  /**
+   * Scripted particle effects by number, from 1.
+   * @see Quakespasm-Spiked Quake/server.h server_t.particle_precache
+   */
+  declare particle_precache: (string | null)[];
   declare lightstyles: (string | null)[];
   declare num_edicts: number;
   declare max_edicts: number;
@@ -161,6 +167,7 @@ export class server_t {
     this.skyroomPos = null;
     this.model_precache = new Array(MAX_MODELS).fill(null); // NULL terminated
     this.models = new Array(MAX_MODELS).fill(null);
+    this.particle_precache = new Array(MAX_PARTICLETYPES).fill(null);
     this.sound_precache = new Array(MAX_SOUNDS).fill(null); // NULL terminated
     this.lightstyles = new Array(MAX_LIGHTSTYLES).fill(null);
     this.num_edicts = 0;
@@ -221,6 +228,8 @@ export class client_t {
   declare privileged: boolean;
   declare sendsignon: number;
   declare signonidx: number;
+  /** the next sv.particle_precache entry to send while signing on */
+  declare particleidx: number;
   declare last_message: number;
   declare netconnection: qsocket_t | null;
   declare cmd: { forwardmove: number; sidemove: number; upmove: number };
@@ -306,6 +315,7 @@ export class client_t {
     this.privileged = false; // can execute any host command
     this.sendsignon = PRESPAWN_DONE; // only valid before spawned
     this.signonidx = 0; // next sv.signon_buffers entry to send
+    this.particleidx = 1;
 
     this.last_message = 0; // reliable messages must be sent periodically
 
