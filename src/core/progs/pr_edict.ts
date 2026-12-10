@@ -154,6 +154,12 @@ export const pr_extfields = {
   button7: -1,
   button8: -1,
   movement: -1,
+  // which clients an entity is sent to (sv_main.ts)
+  nodrawtoclient: -1,
+  drawonlytoclient: -1,
+  viewmodelforclient: -1,
+  exteriormodeltoclient: -1,
+  customizeentityforclient: -1,
 };
 
 /**
@@ -850,6 +856,15 @@ export function PR_LoadProgs(fileData: ArrayBuffer | null): void {
   pr_extfields.button7 = ED_FindFieldOffset("button7");
   pr_extfields.button8 = ED_FindFieldOffset("button8");
   pr_extfields.movement = ED_FindFieldOffset("movement");
+  pr_extfields.nodrawtoclient = ED_FindFieldOffset("nodrawtoclient");
+  pr_extfields.drawonlytoclient = ED_FindFieldOffset("drawonlytoclient");
+  pr_extfields.viewmodelforclient = ED_FindFieldOffset("viewmodelforclient");
+  pr_extfields.exteriormodeltoclient = ED_FindFieldOffset(
+    "exteriormodeltoclient",
+  );
+  pr_extfields.customizeentityforclient = ED_FindFieldOffset(
+    "customizeentityforclient",
+  );
 
   qcvm.pr_effects_mask = PR_FindSupportedEffects();
 

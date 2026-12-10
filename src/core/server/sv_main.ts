@@ -55,6 +55,7 @@ import {
   ev_float,
   ev_string,
   ev_vector,
+  OFS_RETURN,
 } from "../progs/pr_comp.ts";
 import { Q_FloatToInt, Q_FormatFloat } from "../progs/pr_sprintf.ts";
 import "./progdefs.ts";
@@ -1306,10 +1307,12 @@ function SV_StringIsEmpty(ofs: number): boolean {
 // SV_BuildEntityCandidates
 //
 // Not in C. The entities SV_WriteEntitiesToClient can send, in order: not a
-// player, with a model. That doesn't depend on the client, so
+// player, with a model, or with a .customizeentityforclient that may give it
+// one. That doesn't depend on the client, so
 // SV_SendClientMessages builds the list once for all of them. Nothing it reads
-// changes while the messages are built, except when SV_DropClient runs QuakeC;
-// it then clears sv_ec_valid so the list is rebuilt for the clients after it.
+// changes while the messages are built, except when SV_DropClient or a
+// .customizeentityforclient runs QuakeC; they then clear sv_ec_valid so the
+// list is rebuilt for the clients after it.
 const sv_ec_ents: edict_t[] = [];
 const sv_ec_nums: number[] = [];
 let sv_ec_count = 0;
@@ -1323,7 +1326,7 @@ function SV_BuildEntityCandidates() {
     const ent = EDICT_NUM(e);
 
     // ignore ents without visible models
-    if (ent.v.modelindex === 0 || SV_StringIsEmpty(ent.v.model)) {
+    if (SV_HasNoModel(ent) && SV_Customizer(ent) === 0) {
       continue;
     }
 
@@ -1333,6 +1336,63 @@ function SV_BuildEntityCandidates() {
   }
 
   sv_ec_count = n;
+}
+
+function SV_HasNoModel(ent: edict_t): boolean {
+  return ent.v.modelindex === 0 || SV_StringIsEmpty(ent.v.model);
+}
+
+// the entity's .customizeentityforclient function, or 0
+function SV_Customizer(ent: edict_t): number {
+  const ofs = pr_extfields.customizeentityforclient;
+  return ofs < 0 || ent.free ? 0 : ent._fieldAccessor.getInt32(ofs);
+}
+
+/**
+ * Runs an entity's .customizeentityforclient, with self the entity and other
+ * the viewing player, to let QuakeC change how it looks to them. False when
+ * it returns 0: they don't get the entity.
+ * Quakespasm-Spiked sv_main.c SV_WriteEntitiesToClient
+ */
+function SV_CustomizeEntity(func: number, ent: edict_t, clent: edict_t) {
+  const globals = PR_GlobalStruct();
+  const saveSelf = globals.self;
+  const saveOther = globals.other;
+  globals.self = EDICT_TO_PROG(ent);
+  globals.other = EDICT_TO_PROG(clent);
+  PR_ExecuteProgram(func);
+  const shown = qcvm.pr_globals_float![OFS_RETURN] !== 0;
+  globals.self = saveSelf;
+  globals.other = saveOther;
+  sv_ec_valid = false; // it may have changed any entity
+  return shown && ent.free === false;
+}
+
+/**
+ * Whether the fields that name a client keep an entity from this one.
+ * Entity flags for a view model or the viewer's own body aren't in the
+ * protocol, so, as Quakespasm-Spiked for a client without them, an entity
+ * with a .viewmodelforclient goes to nobody, and one with an
+ * .exteriormodeltoclient not to that client.
+ * Quakespasm-Spiked sv_main.c SV_WriteEntitiesToClient
+ */
+function SV_HiddenFromClient(ent: edict_t, viewer: number): boolean {
+  const fields = pr_extfields;
+  const accessor = ent._fieldAccessor;
+  if (
+    fields.nodrawtoclient >= 0 &&
+    accessor.getInt32(fields.nodrawtoclient) === viewer
+  ) return true;
+  if (fields.drawonlytoclient >= 0) {
+    const only = accessor.getInt32(fields.drawonlytoclient);
+    if (only !== 0 && only !== viewer) return true;
+  }
+  if (
+    fields.viewmodelforclient >= 0 &&
+    accessor.getInt32(fields.viewmodelforclient) !== 0
+  ) return true;
+  return fields.exteriormodeltoclient >= 0 &&
+    accessor.getInt32(fields.exteriormodeltoclient) === viewer;
 }
 
 /**
@@ -1358,9 +1418,17 @@ export function SV_WriteEntitiesToClient(
   }
 
   const effects_mask = qcvm.pr_effects_mask;
+  const viewer = EDICT_TO_PROG(clent);
   for (let c = 0; c < sv_ec_count; c++) {
     const e = sv_ec_nums[c];
     const ent = sv_ec_ents[c];
+    if (ent.free) continue; // by a customizer, since the list was built
+
+    const custom = SV_Customizer(ent);
+    if (custom !== 0) {
+      if (!SV_CustomizeEntity(custom, ent, clent)) continue;
+      if (SV_HasNoModel(ent)) continue;
+    }
 
     // PVS check - ignore if not touching a PV leaf
     let visible = false;
@@ -1378,6 +1446,7 @@ export function SV_WriteEntitiesToClient(
     if (!visible && ent.num_leafs < MAX_ENT_LEAFS) {
       continue;
     }
+    if (SV_HiddenFromClient(ent, viewer)) continue;
 
     //johnfitz -- alpha (Ironwail sv_main.c SV_WriteEntitiesToClient)
     SV_UpdateEntAlpha(ent);
@@ -1902,6 +1971,11 @@ export function SV_WritePlayersToClient(
 
     // Visibility check (skip for self and spectators)
     if (ent !== clent) {
+      // a player always gets their own state, which prediction needs
+      const custom = SV_Customizer(ent);
+      if (custom !== 0 && !SV_CustomizeEntity(custom, ent, clent)) continue;
+      if (SV_HiddenFromClient(ent, EDICT_TO_PROG(clent))) continue;
+
       // Check PVS - skip if not visible
       let i;
       for (i = 0; i < ent.num_leafs; i++) {
