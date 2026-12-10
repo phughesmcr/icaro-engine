@@ -7,6 +7,7 @@ import { SV_BroadcastPrintf } from "./sv_send.ts";
 import {
   Con_DPrintf,
   Con_Printf,
+  Con_Warning,
   MSG_WriteAngle,
   MSG_WriteByte,
   MSG_WriteChar,
@@ -55,6 +56,7 @@ import {
 } from "../progs/pr_comp.ts";
 import {
   EDICT_NUM,
+  type edict_t,
   EDICT_TO_PROG,
   G_EDICT,
   G_EDICTNUM,
@@ -76,6 +78,7 @@ import {
 import { Q_FloatToInt } from "../progs/pr_sprintf.ts";
 import {
   ED_Alloc,
+  ED_FindFieldOffset,
   ED_Free,
   ED_PrintEdicts,
   ED_PrintNum,
@@ -93,6 +96,8 @@ import {
 import type { leaftree_t } from "./world.ts";
 import { SV_AntilagMoveInto, SV_AntilagOrigin } from "./sv_antilag.ts";
 import { mod_brush, type model_t } from "../model/mod_types.ts";
+import { Sys_Random } from "../../platform/sys.ts";
+import { SOLID_BSP } from "../common/engine_defs.ts";
 import {
   SV_CheckBottom,
   SV_movestep,
@@ -101,6 +106,7 @@ import {
 import {
   sv_aim,
   SV_LocalSound,
+  SV_ModelIndex,
   SV_ReserveSignonSpace,
   SV_StartParticle,
   SV_StartSound,
@@ -113,6 +119,7 @@ import {
   FL_FLY,
   FL_ONGROUND,
   FL_SWIM,
+  MOVETYPE_PUSH,
   NUM_PING_TIMES,
   ss_active,
   ss_loading,
@@ -441,8 +448,10 @@ function PF_sound(): void {
   const attenuation = G_FLOAT(OFS_PARM4);
 
   // id has Sys_Error; Host_Error is Ironwail's (deliberate deviation), so a
-  // bad QuakeC sound() call ends the map instead of killing the engine
-  if (volume < 0 || volume > 255) {
+  // bad QuakeC sound() call ends the map instead of killing the engine. As
+  // Quakespasm-Spiked, SV_StartSound clamps a volume over 1 and takes
+  // channels up to 255.
+  if (volume < 0) {
     PR_HostError("SV_StartSound: volume = " + volume);
   }
 
@@ -450,7 +459,7 @@ function PF_sound(): void {
     PR_HostError("SV_StartSound: attenuation = " + attenuation.toFixed(6));
   }
 
-  if (channel < 0 || channel > 7) {
+  if (channel < 0 || channel > 255) {
     PR_HostError("SV_StartSound: channel = " + channel);
   }
 
@@ -811,6 +820,15 @@ function PR_CheckEmptyString(s: string | null): void {
   }
 }
 
+// After loading, only a name already precached is accepted: a client has no
+// way to learn a new one (Quakespasm-Spiked pr_cmds.c adds it and sends
+// svcdp_precache). id errors for both.
+function PR_CheckLatePrecache(names: (string | null)[], name: string): void {
+  if (SV_Server().state !== ss_loading && !names?.includes(name)) {
+    PR_RunError("PF_Precache_*: Precache can only be done in spawn functions");
+  }
+}
+
 function PF_precache_file(): void {
   // precache_file is only used to copy files with qcc, it does nothing
   G_INT_SET(OFS_RETURN, G_INT(OFS_PARM0));
@@ -821,9 +839,7 @@ function PF_precache_sound(): void {
   G_INT_SET(OFS_RETURN, G_INT(OFS_PARM0));
   PR_CheckEmptyString(s);
 
-  if (SV_Server().state !== ss_loading) {
-    PR_RunError("PF_Precache_*: Precache can only be done in spawn functions");
-  }
+  PR_CheckLatePrecache(SV_Server().sound_precache, s);
 
   if (SV_Server().sound_precache) {
     for (let i = 0; i < MAX_SOUNDS; i++) {
@@ -846,15 +862,17 @@ function PF_precache_model(): void {
   G_INT_SET(OFS_RETURN, G_INT(OFS_PARM0));
   PR_CheckEmptyString(s);
 
-  if (SV_Server().state !== ss_loading) {
-    PR_RunError("PF_Precache_*: Precache can only be done in spawn functions");
-  }
+  PR_CheckLatePrecache(SV_Server().model_precache, s);
 
   if (SV_Server().model_precache) {
     for (let i = 0; i < MAX_MODELS; i++) {
       if (SV_Server().model_precache[i] == null) {
         SV_Server().model_precache[i] = s;
-        SV_Server().models[i] = Mod_ForName(s, true);
+        // Quakespasm-Spiked: only the world (model 1) has to load
+        SV_Server().models[i] = Mod_ForName(s, i === 1);
+        if (SV_Server().models[i] === null) {
+          Con_Warning("Mod_LoadModel: " + s + " not found\n");
+        }
         return;
       }
 
@@ -1236,6 +1254,65 @@ function PF_makestatic(): void {
 
   // throw the entity away now
   ED_Free(ent);
+}
+
+/**
+ * What an entity the progs has no spawn function for becomes: misc_model and
+ * func_detail_illusionary a static entity, and the other ericw-tools detail
+ * classes, left in a map compiled without them, a solid brush model. False if
+ * the classname is none of these; otherwise the entity is spawned or freed.
+ * @see Quakespasm-Spiked Quake/pr_cmds.c PR_spawnfunc_misc_model
+ * @see FTEQW engine/server/pr_cmds.c PR_FallbackSpawn_Misc_Model,
+ *   PR_FallbackSpawn_Func_Detail
+ */
+function PF_SpawnFallback(ent: edict_t, classname: string): boolean {
+  const isStatic = classname === "misc_model" ||
+    classname === "func_detail_illusionary";
+  if (
+    !isStatic && classname !== "func_detail" &&
+    classname !== "func_detail_wall" && classname !== "func_detail_fence" &&
+    classname !== "func_group"
+  ) {
+    return false;
+  }
+
+  const mdl = ED_FindFieldOffset("mdl");
+  if (ent.v.model === 0 && mdl >= 0) {
+    ent.v.model = ent._fieldAccessor.getInt32(mdl);
+  }
+
+  // Deviations: QSS and FTE give an entity with no model "*null", and a
+  // missing model costs them a warning. Here such an entity is freed, as is
+  // one naming a format the model loader would stop on (a map's .md3).
+  const name = PR_GetString(ent.v.model);
+  const mod = /^\*|\.(mdl|spr|bsp)$/i.test(name) ?
+    Mod_ForName(name, false) :
+    null;
+  if (mod === null || (!isStatic && mod.type !== mod_brush)) {
+    if (name !== "") Con_Printf("%s: can't use model %s\n", classname, name);
+    ED_Free(ent);
+    return true;
+  }
+
+  if (isStatic && ent.v.angles[1] < 0) {
+    ent.v.angles[1] = Sys_Random() * 360; // as Arcane Dimensions
+  }
+
+  G_INT_SET(OFS_PARM0, ent.v.model);
+  PF_precache_model();
+
+  if (isStatic) {
+    ent.v.modelindex = SV_ModelIndex(name);
+    G_INT_SET(OFS_PARM0, EDICT_TO_PROG(ent));
+    PF_makestatic();
+  } else {
+    ent.v.solid = SOLID_BSP;
+    ent.v.movetype = MOVETYPE_PUSH;
+    G_INT_SET(OFS_PARM0, EDICT_TO_PROG(ent));
+    G_INT_SET(OFS_PARM1, ent.v.model);
+    PF_setmodel();
+  }
+  return true;
 }
 
 function PF_setspawnparms(): void {
@@ -1824,3 +1901,4 @@ export function PR_InitBuiltins(): void {
 
 // sv_move.ts SV_StepDirection calls the changeyaw builtin, as sv_move.c does
 server_context.PF_changeyaw = PF_changeyaw;
+server_context.PF_SpawnFallback = PF_SpawnFallback;

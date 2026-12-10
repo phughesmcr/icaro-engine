@@ -239,10 +239,17 @@ export const mod_sprite = 1 as const;
 /** Alias (`.mdl`) model type discriminant. */
 export const mod_alias = 2 as const;
 
+/**
+ * A precached model in a format this engine doesn't load: nothing draws it
+ * and its bounds are empty. Quakespasm-Spiked's `mod_ext_invalid`.
+ */
+export const mod_ext_invalid = 3 as const;
+
 /** Discriminant union for `model_t.type` (`mod_brush`, `mod_sprite`, `mod_alias`). */
 export type modtype_t =
   | typeof mod_brush
   | typeof mod_sprite
+  | typeof mod_ext_invalid
   | typeof mod_alias;
 
 // MD5 replacement load states (model_t.md5state)
@@ -306,18 +313,20 @@ export const MF_HOLEY: number = 1 << 14;
 /** Maximum number of skins per alias model. */
 export const MAX_SKINS: number = 32;
 
-// Deliberate deviation: QuakeSpasm's limits, were 1024, 256 and 2048 in
-// GLQuake. gl_mesh.ts sizes its BuildTris buffers from MAXALIASTRIS and keeps
-// its own copy of it (import cycle), so change both together.
+// Deliberate deviation: Ironwail's limits (@see Ironwail Quake/gl_model.h).
+// GLQuake had 1024 vertices, 256 frames and 2048 triangles.
 
-/** Maximum number of vertices in an alias model (QuakeSpasm limit). */
-export const MAXALIASVERTS: number = 2400;
+/** Maximum number of vertices in an alias model (Ironwail limit). */
+export const MAXALIASVERTS: number = 0x7fff;
+
+/** Past this a developer warning: QuakeSpasm stops here (Ironwail's value). */
+export const MAXALIASVERTS_QS: number = 2000;
 
 /** Maximum number of frames in an alias model (QuakeSpasm limit). */
 export const MAXALIASFRAMES: number = 1024;
 
-/** Maximum number of triangles in an alias model (QuakeSpasm limit). */
-export const MAXALIASTRIS: number = 4096;
+/** Past this a developer warning: QuakeSpasm stops here. No triangle limit. */
+export const MAXALIASTRIS_QS: number = 4096;
 
 // Deliberate deviation: QuakeSpasm's surface extents limit, 512 in GLQuake
 
@@ -371,6 +380,9 @@ export class texture_t {
   width = 0;
   /** Texture height in texels. */
   height = 0;
+  /** Quake 64 only: surface texture coordinates are divided by twice this
+   * when positive. @see QuakeSpasm Quake/gl_model.h texture_t.shift */
+  shift = 0;
   /** Legacy numeric GL texture identifier slot. */
   gl_texturenum = 0;
   /** Head of per-texture surface draw chain (`gl_texsort`). */
@@ -892,6 +904,9 @@ export type ModelCacheData = aliashdr_t | msprite_t | null;
 export class model_t {
   /** Model path or inline brush submodel name (`"*1"`, `"maps/e1m1.bsp"`, etc.). */
   name = "";
+  /** A brush model's file version (0 for other models).
+   * @see QuakeSpasm Quake/gl_model.h qmodel_t.bspversion */
+  bspversion = 0;
   /** When true, the model must be loaded from disk before use (bmodels and sprites). */
   needload = false;
 
