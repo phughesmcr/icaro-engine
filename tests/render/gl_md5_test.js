@@ -18,7 +18,7 @@ const gl_md5 = await import("../../src/render/gl_md5.ts");
 const { cl, clEntities } = await import(
   "../../src/core/client/client.ts"
 );
-const gl_rmisc = await import("../../src/render/gl_rmisc.ts");
+const gl_playerskin = await import("../../src/render/gl_playerskin.ts");
 const { r_avertexnormals } = await import("../../src/render/anorm_dots.ts");
 const {
   conSetPrintFunctions,
@@ -658,16 +658,16 @@ Deno.test("a player skin translated from the .mdl is translated again for its MD
         mod = model_mod.Mod_ForName(base + ".mdl", true);
         mdl = model_mod.Mod_Extradata(mod);
         ent.model = mod;
-        gl_rmisc.R_TranslatePlayerSkin(0);
+        gl_playerskin.R_TranslatePlayerSkin(0);
       });
-      const mdlTexture = gl_rmisc.R_GetPlayerSkinTexture(0);
+      const mdlTexture = gl_playerskin.R_GetPlayerSkinTexture(0);
       assertEqual(mdlTexture._paliashdr, mdl, base + ": .mdl translation");
 
       await withEnhanced(1, () => {
         md5 = alias_mod.Mod_EnhancedAliasHeader(mod);
         assertEqual(md5 !== mdl, true, base + ": MD5 loaded");
         gl_mesh.R_DrawAliasModel(ent, md5, DOTS, SHADE);
-        const texture = gl_rmisc.R_GetPlayerSkinTexture(0);
+        const texture = gl_playerskin.R_GetPlayerSkinTexture(0);
         if (translates) {
           assertEqual(
             texture._paliashdr,
@@ -681,7 +681,7 @@ Deno.test("a player skin translated from the .mdl is translated again for its MD
           );
           gl_mesh.R_DrawAliasModel(ent, md5, DOTS, SHADE);
           assertEqual(
-            gl_rmisc.R_GetPlayerSkinTexture(0),
+            gl_playerskin.R_GetPlayerSkinTexture(0),
             texture,
             base + ": not again",
           );

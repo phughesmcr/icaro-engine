@@ -15,6 +15,22 @@ const cmd = await import("../../../../src/core/console/cmd.ts");
 const keys = await import("../../../../src/core/keys/keys.ts");
 const { keybindings } = await import("../../../../src/core/keys/key_tables.ts");
 const menu = await import("../../../../src/games/quake/menu.ts");
+const menu_dispatch = await import(
+  "../../../../src/games/shared/menu/menu_dispatch.ts"
+);
+const menu_levels = await import("../../../../src/games/quake/menu_levels.ts");
+const menu_state_ns = await import(
+  "../../../../src/games/shared/menu/menu_state.ts"
+);
+const menu_touch = await import(
+  "../../../../src/games/shared/menu/menu_touch.ts"
+);
+const menu_gameoptions = await import(
+  "../../../../src/games/shared/menu/menu_gameoptions.ts"
+);
+const menu_draw = await import(
+  "../../../../src/games/shared/menu/menu_draw.ts"
+);
 globalThis.window = { devicePixelRatio: 1 };
 const cvar = await import("../../../../src/core/console/cvar.ts");
 const draw = await import("../../../../src/core/draw/gl_draw.ts");
@@ -36,13 +52,13 @@ Deno.test("customize controls binds printable and named keys", () => {
     keybindings.fill(null);
 
     cmd.cmdExecuteString("menu_keys");
-    menu.M_Keydown(keys.K_ENTER);
-    menu.M_Keydown(49);
+    menu_dispatch.M_Keydown(keys.K_ENTER);
+    menu_dispatch.M_Keydown(49);
     cmd.cbufExecute();
     assertEqual(keybindings[49], "+attack", "printable key binding");
 
-    menu.M_Keydown(keys.K_ENTER);
-    menu.M_Keydown(keys.K_MOUSE1);
+    menu_dispatch.M_Keydown(keys.K_ENTER);
+    menu_dispatch.M_Keydown(keys.K_MOUSE1);
     cmd.cbufExecute();
     assertEqual(
       keybindings[keys.K_MOUSE1],
@@ -68,13 +84,13 @@ Deno.test("customize controls has Ironwail's zoom rows after center view", () =>
     const rows = [];
     for (let i = 0; i < 64; i++) {
       keybindings.fill(null);
-      menu.M_Keydown(keys.K_ENTER);
-      menu.M_Keydown(49);
+      menu_dispatch.M_Keydown(keys.K_ENTER);
+      menu_dispatch.M_Keydown(49);
       // the modifier row takes pad buttons only
-      if (menu_state.bind_grab) menu.M_Keydown(keys.K_ESCAPE);
+      if (menu_state.bind_grab) menu_dispatch.M_Keydown(keys.K_ESCAPE);
       cmd.cbufExecute();
       rows.push(keybindings[49]);
-      menu.M_Keydown(keys.K_DOWNARROW);
+      menu_dispatch.M_Keydown(keys.K_DOWNARROW);
     }
     const at = rows.indexOf("centerview");
     assertEqual(
@@ -94,13 +110,13 @@ Deno.test("the game options menu offers the registered episodes only when regist
   try {
     comArgsState.registered.value = 0;
     assertEqual(
-      menu.M_NumEpisodes(),
+      menu_levels.M_NumEpisodes(),
       2,
       "shareware: Welcome, Doomed Dimension",
     );
     comArgsState.registered.value = 1;
     assertEqual(
-      menu.M_NumEpisodes(),
+      menu_levels.M_NumEpisodes(),
       7,
       "registered adds E2-E4, the end and the id1 DM maps",
     );
@@ -145,7 +161,7 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
     const w = draw.Draw_GetVirtualWidth();
     const h = draw.Draw_GetVirtualHeight();
     const tap = (vx, vy) =>
-      menu.M_TouchInput(vx + (w - 320) / 2, vy + (h - 200) / 2, w, h);
+      menu_dispatch.M_TouchInput(vx + (w - 320) / 2, vy + (h - 200) / 2, w, h);
     const near = (a, b, m) =>
       assertEqual(
         Math.abs(a - b) < 1e-6,
@@ -158,7 +174,7 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
     tap(100, 32 + 14 * 8 + 4);
     assertEqual(
       menu_state.m_state,
-      menu.m_touch,
+      menu_state_ns.m_touch,
       "Touch controls row opens the page",
     );
 
@@ -179,7 +195,7 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
       assertEqual(touch.touch_gyro.value, 3, "tap steps the choice");
       tap(100, 48 + 8 + 4);
       assertEqual(touch.touch_gyro.value, 0, "and wraps to off");
-      menu.M_Keydown(keys.K_LEFTARROW);
+      menu_dispatch.M_Keydown(keys.K_LEFTARROW);
       assertEqual(touch.touch_gyro.value, 3, "left from off wraps");
     } finally {
       cvar.cvarSetValue("touch_gyro", gyro);
@@ -202,9 +218,9 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
     const accel = touch.touch_look_accel.value;
     try {
       cvar.cvarSetValue("touch_look_screen", 1);
-      tap(100, 48 + menu.M_TouchRow("touch_look_screen") * 8 + 4);
+      tap(100, 48 + menu_touch.M_TouchRow("touch_look_screen") * 8 + 4);
       assertEqual(touch.touch_look_screen.value, 0, "Look Screen-Size toggles");
-      tap(300, 48 + menu.M_TouchRow("touch_look_accel") * 8 + 4);
+      tap(300, 48 + menu_touch.M_TouchRow("touch_look_accel") * 8 + 4);
       near(touch.touch_look_accel.value, 2, "Look Acceleration maximum");
     } finally {
       cvar.cvarSetValue("touch_look_screen", screenOn);
@@ -212,8 +228,8 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
     }
 
     // Escape goes back to Options; a tap on the Sound Volume slider (row 8) sets it
-    menu.M_Keydown(keys.K_ESCAPE);
-    assertEqual(menu_state.m_state, menu.m_options, "back to Options");
+    menu_dispatch.M_Keydown(keys.K_ESCAPE);
+    assertEqual(menu_state.m_state, menu_state_ns.m_options, "back to Options");
     tap(220, 32 + 8 * 8 + 4);
     near(sound.volume.value, 0, "volume at the left end");
     tap(256, 32 + 8 * 8 + 4);
@@ -241,12 +257,16 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
 
     // Setup: the name row only takes the cursor, Accept Changes leaves the menu
     cmd.cmdExecuteString("menu_setup");
-    assertEqual(menu_state.m_state, menu.m_setup, "setup menu open");
+    assertEqual(menu_state.m_state, menu_state_ns.m_setup, "setup menu open");
     tap(100, 42);
-    assertEqual(menu_state.m_state, menu.m_setup, "name row stays in setup");
+    assertEqual(
+      menu_state.m_state,
+      menu_state_ns.m_setup,
+      "name row stays in setup",
+    );
     tap(100, 126);
     assertEqual(
-      menu_state.m_state === menu.m_setup,
+      menu_state.m_state === menu_state_ns.m_setup,
       false,
       "Accept Changes leaves setup",
     );
@@ -279,29 +299,35 @@ Deno.test("touch taps on dense menus select first, then act; taps just outside a
     const w = draw.Draw_GetVirtualWidth();
     const h = draw.Draw_GetVirtualHeight();
     const finger = (vx, vy) =>
-      menu.M_TouchInput(vx + (w - 320) / 2, vy + (h - 200) / 2, w, h, true);
+      menu_dispatch.M_TouchInput(
+        vx + (w - 320) / 2,
+        vy + (h - 200) / 2,
+        w,
+        h,
+        true,
+      );
     const mouse = (vx, vy) =>
-      menu.M_TouchInput(vx + (w - 320) / 2, vy + (h - 200) / 2, w, h);
-    const cursor = () => menu.M_AgentState().cursor;
+      menu_dispatch.M_TouchInput(vx + (w - 320) / 2, vy + (h - 200) / 2, w, h);
+    const cursor = () => menu_dispatch.M_AgentState().cursor;
 
     // Options (8-unit rows): a finger on row 14 moves the cursor only
     cmd.cmdExecuteString("menu_options");
     finger(100, 32 + 14 * 8 + 4);
     assertEqual(
       menu_state.m_state,
-      menu.m_options,
+      menu_state_ns.m_options,
       "first tap stays in Options",
     );
     assertEqual(cursor(), 14, "first tap moves the cursor");
     finger(100, 32 + 14 * 8 + 4);
     assertEqual(
       menu_state.m_state,
-      menu.m_touch,
+      menu_state_ns.m_touch,
       "second tap on the cursor row opens Touch Controls",
     );
 
     // A slider row: the first tap selects without changing the value
-    menu.M_Keydown(keys.K_ESCAPE);
+    menu_dispatch.M_Keydown(keys.K_ESCAPE);
     const vol = sound.volume.value;
     finger(220, 32 + 8 * 8 + 4);
     assertEqual(cursor(), 8, "slider row selected");
@@ -313,30 +339,38 @@ Deno.test("touch taps on dense menus select first, then act; taps just outside a
     mouse(100, 32 + 14 * 8 + 4);
     assertEqual(
       menu_state.m_state,
-      menu.m_touch,
+      menu_state_ns.m_touch,
       "mouse click acts on the first click",
     );
 
     // Snap: a finger just outside the Options list takes its nearest row
-    menu.M_Keydown(keys.K_ESCAPE);
+    menu_dispatch.M_Keydown(keys.K_ESCAPE);
     const listEnd = 32 + 18 * 8; // OPTIONS_ITEMS rows of 8 units
     assertEqual(
-      menu.M_MenuRowAt(100, 1000),
+      menu_dispatch.M_MenuRowAt(100, 1000),
       -1,
       "far below the list is no row",
     );
     assertEqual(
-      menu.M_MenuRowAt(100, 31, 4),
+      menu_dispatch.M_MenuRowAt(100, 31, 4),
       0,
       "just above the list snaps to row 0",
     );
     assertEqual(
-      menu.M_MenuRowAt(100, listEnd + 3, 4),
+      menu_dispatch.M_MenuRowAt(100, listEnd + 3, 4),
       17,
       "just below the list snaps to the last row",
     );
-    assertEqual(menu.M_MenuRowAt(100, 31), -1, "without slack, no row");
-    assertEqual(menu.M_MenuRowAt(100, 27, 4), -1, "beyond the slack, no row");
+    assertEqual(
+      menu_dispatch.M_MenuRowAt(100, 31),
+      -1,
+      "without slack, no row",
+    );
+    assertEqual(
+      menu_dispatch.M_MenuRowAt(100, 27, 4),
+      -1,
+      "beyond the slack, no row",
+    );
     finger(100, listEnd + 3);
     assertEqual(
       cursor(),
@@ -347,11 +381,15 @@ Deno.test("touch taps on dense menus select first, then act; taps just outside a
     // The 20-unit main menu acts on the first tap
     cmd.cmdExecuteString("menu_main");
     finger(100, 31);
-    assertEqual(menu_state.m_state, menu.m_main, "no snap on the main menu");
+    assertEqual(
+      menu_state.m_state,
+      menu_state_ns.m_main,
+      "no snap on the main menu",
+    );
     finger(100, 32 + 1 * 20 + 10);
     assertEqual(
       menu_state.m_state,
-      menu.m_multiplayer,
+      menu_state_ns.m_multiplayer,
       "main menu row 1 opens at once",
     );
   } finally {
@@ -371,11 +409,15 @@ Deno.test("the game options menu offers LibreQuake's levels once it is mounted, 
     menu.M_Init();
     // id1's list first, with id1's sixth episode (the end) selected
     cmd.cmdExecuteString("menu_gameoptions");
-    for (let i = 0; i < 7; i++) menu.M_Keydown(keys.K_DOWNARROW);
-    for (let i = 0; i < 5; i++) menu.M_Keydown(keys.K_RIGHTARROW);
-    assertEqual(menu.M_StartLevel().name, "end", "id1's sixth episode");
-    for (let i = 0; i < 7; i++) menu.M_Keydown(keys.K_UPARROW);
-    menu.M_Keydown(keys.K_ESCAPE);
+    for (let i = 0; i < 7; i++) menu_dispatch.M_Keydown(keys.K_DOWNARROW);
+    for (let i = 0; i < 5; i++) menu_dispatch.M_Keydown(keys.K_RIGHTARROW);
+    assertEqual(
+      menu_gameoptions.M_StartLevel().name,
+      "end",
+      "id1's sixth episode",
+    );
+    for (let i = 0; i < 7; i++) menu_dispatch.M_Keydown(keys.K_UPARROW);
+    menu_dispatch.M_Keydown(keys.K_ESCAPE);
 
     const fake = new Uint8Array(4);
     // the lite release: the start map and episode 0
@@ -385,18 +427,22 @@ Deno.test("the game options menu offers LibreQuake's levels once it is mounted, 
     // opening the menu looks again (it cached "not mounted") and brings the
     // selection back inside LibreQuake's two episodes
     cmd.cmdExecuteString("menu_gameoptions");
-    assertEqual(menu.M_NumEpisodes(), 2, "Start and Episode 0, not id1's");
-    assertEqual(menu.M_StartLevel().name, "start", "first level");
+    assertEqual(
+      menu_levels.M_NumEpisodes(),
+      2,
+      "Start and Episode 0, not id1's",
+    );
+    assertEqual(menu_gameoptions.M_StartLevel().name, "start", "first level");
 
     const seen = [];
     // cursor to Episode (row 7)
-    for (let i = 0; i < 7; i++) menu.M_Keydown(keys.K_DOWNARROW);
+    for (let i = 0; i < 7; i++) menu_dispatch.M_Keydown(keys.K_DOWNARROW);
     // on Episode: one right, then the levels one by one
-    menu.M_Keydown(keys.K_RIGHTARROW);
-    menu.M_Keydown(keys.K_DOWNARROW);
+    menu_dispatch.M_Keydown(keys.K_RIGHTARROW);
+    menu_dispatch.M_Keydown(keys.K_DOWNARROW);
     for (let i = 0; i < 3; i++) {
-      seen.push(menu.M_StartLevel().name);
-      menu.M_Keydown(keys.K_RIGHTARROW);
+      seen.push(menu_gameoptions.M_StartLevel().name);
+      menu_dispatch.M_Keydown(keys.K_RIGHTARROW);
     }
     assertEqual(
       seen.join(" "),
@@ -405,7 +451,11 @@ Deno.test("the game options menu offers LibreQuake's levels once it is mounted, 
     );
 
     // the third right wrapped round
-    assertEqual(menu.M_StartLevel().name, "lq_e0m1", "the level list wraps");
+    assertEqual(
+      menu_gameoptions.M_StartLevel().name,
+      "lq_e0m1",
+      "the level list wraps",
+    );
   } finally {
     comArgsState.registered.value = registered;
   }
@@ -460,22 +510,26 @@ Deno.test("load menu discovers and opens browser save slots", () => {
     });
 
     cmd.cmdExecuteString("menu_load");
-    assertEqual(menu_state.m_state, menu.m_load, "load menu state");
+    assertEqual(menu_state.m_state, menu_state_ns.m_load, "load menu state");
     assertEqual(keyState.keyDest, keys.key_menu, "load menu key destination");
-    menu.M_Draw();
+    menu_dispatch.M_Draw();
     const drawnComment = String.fromCharCode(...glyphs.slice(0, 39));
     assertEqual(drawnComment, comment.replace(/_/g, " "), "save comment text");
 
-    menu.M_Keydown(keys.K_ENTER);
+    menu_dispatch.M_Keydown(keys.K_ENTER);
     cmd.cbufExecute();
     assertEqual(loadedSlot, "s0", "selected save slot");
-    assertEqual(menu_state.m_state, menu.m_none, "closed load menu state");
+    assertEqual(
+      menu_state.m_state,
+      menu_state_ns.m_none,
+      "closed load menu state",
+    );
     assertEqual(keyState.keyDest, keys.key_game, "game key destination");
 
     // QuakeSpasm menu.c MAX_SAVEGAMES 20: up from the first slot is s19
     cmd.cmdExecuteString("menu_load");
-    menu.M_Keydown(keys.K_UPARROW);
-    menu.M_Keydown(keys.K_ENTER);
+    menu_dispatch.M_Keydown(keys.K_UPARROW);
+    menu_dispatch.M_Keydown(keys.K_ENTER);
     cmd.cbufExecute();
     assertEqual(loadedSlot, "s19", "last save slot");
   } finally {
@@ -500,7 +554,7 @@ const W = 640;
 const H = 480;
 
 function withScale(value, fn) {
-  const old = menu.scr_menuscale.string;
+  const old = menu_draw.scr_menuscale.string;
   try {
     cvar.cvarSet("scr_menuscale", String(value));
     fn();
@@ -513,8 +567,8 @@ function withScale(value, fn) {
 // Click at an element point in the main menu; returns the menu state
 function clickMain(x, y) {
   cmd.cmdExecuteString("menu_main");
-  menu.M_MouseButton(x, y, W, H);
-  menu.M_Keydown(keys.K_MOUSE1);
+  menu_dispatch.M_MouseButton(x, y, W, H);
+  menu_dispatch.M_Keydown(keys.K_MOUSE1);
   return menu_state.m_state;
 }
 
@@ -522,27 +576,37 @@ Deno.test("the mouse maps through the menu scale", () => {
   // Element ( 260, 202 ): menu ( 130, 81 ) at scale 2, Options (row 2)
   withScale(
     0,
-    () => assertEqual(clickMain(260, 202), menu.m_options, "automatic scale"),
+    () =>
+      assertEqual(
+        clickMain(260, 202),
+        menu_state_ns.m_options,
+        "automatic scale",
+      ),
   );
 
   // The same point is menu ( 100, 62 ) at scale 1, Multiplayer (row 1)
   withScale(
     1,
     () =>
-      assertEqual(clickMain(260, 202), menu.m_multiplayer, "scr_menuscale 1"),
+      assertEqual(
+        clickMain(260, 202),
+        menu_state_ns.m_multiplayer,
+        "scr_menuscale 1",
+      ),
   );
 
   // Clamped to what fits 320x200: min( 640 / 320, 480 / 200 ) = 2
   withScale(
     5,
-    () => assertEqual(clickMain(260, 202), menu.m_options, "clamped to 2"),
+    () =>
+      assertEqual(clickMain(260, 202), menu_state_ns.m_options, "clamped to 2"),
   );
 });
 
 Deno.test("M_Draw restores the automatic scale", () => {
   withScale(1, () => {
     cmd.cmdExecuteString("menu_main");
-    menu.M_Draw();
+    menu_dispatch.M_Draw();
     assertEqual(
       draw.Draw_GetVirtualWidth(),
       320,
@@ -580,12 +644,12 @@ Deno.test("the modal YES/NO is hit by the mouse and by touch on the automatic sc
 
     try {
       const { yes, no } = modalYesNo();
-      menu.M_Mousemove(no[0] * 2, no[1] * 2, W, H);
+      menu_dispatch.M_Mousemove(no[0] * 2, no[1] * 2, W, H);
       assertEqual(keys.keyModalYes(), false, "NO under the mouse");
-      menu.M_Mousemove(yes[0] * 2, yes[1] * 2, W, H);
+      menu_dispatch.M_Mousemove(yes[0] * 2, yes[1] * 2, W, H);
       assertEqual(keys.keyModalYes(), true, "YES under the mouse");
 
-      menu.M_TouchInput(yes[0] * 2, yes[1] * 2, W, H);
+      menu_dispatch.M_TouchInput(yes[0] * 2, yes[1] * 2, W, H);
       assertEqual(keys.keyModalActive(), false, "answered by touch");
       assertEqual(answer, true, "YES");
     } finally {
@@ -612,24 +676,28 @@ Deno.test("the menu is drawn on the menu canvas", () => {
   withScale(0, () => {
     cmd.cmdExecuteString("menu_main");
     drawn.length = 0;
-    menu.M_Draw();
+    menu_dispatch.M_Draw();
     assertEqual(drawn[0].join(","), "16,24", "centred in 320x240");
   });
 
   withScale(1, () => {
     cmd.cmdExecuteString("menu_main");
     drawn.length = 0;
-    menu.M_Draw();
+    menu_dispatch.M_Draw();
     assertEqual(drawn[0].join(","), "176,144", "centred in 640x480");
   });
 });
 
 // Moves the cursor to a row (the menus keep it between visits)
 function cursorTo(id) {
-  const target = menu.M_MenuRows().findIndex((r) => r.id === id);
+  const target = menu_dispatch.M_MenuRows().findIndex((r) => r.id === id);
   assertEqual(target >= 0, true, "row " + id);
-  for (let i = 0; i < 64 && menu.M_AgentState().cursor !== target; i++) {
-    menu.M_Keydown(keys.K_DOWNARROW);
+  for (
+    let i = 0;
+    i < 64 && menu_dispatch.M_AgentState().cursor !== target;
+    i++
+  ) {
+    menu_dispatch.M_Keydown(keys.K_DOWNARROW);
   }
 }
 
@@ -648,14 +716,14 @@ async function drawnLabels() {
     },
     sLocalSound: () => {},
   });
-  menu.M_Draw();
+  menu_dispatch.M_Draw();
   return [...lines].sort((a, b) => a[0] - b[0]).map((l) => l[1].trim());
 }
 
 Deno.test("every options row has a stable id and the label it draws", async () => {
   try {
     cmd.cmdExecuteString("menu_options");
-    const rows = menu.M_MenuRows();
+    const rows = menu_dispatch.M_MenuRows();
     assertEqual(
       rows.map((r) => r.id.replace("options.", "")).join(" "),
       "controls console reset texture_filtering screen_size brightness " +
@@ -674,20 +742,20 @@ Deno.test("every options row has a stable id and the label it draws", async () =
     // the cursor walks exactly these rows
     cursorTo("options.controls");
     for (let i = 0; i < rows.length; i++) {
-      assertEqual(menu.M_AgentState().cursor, i, "cursor");
-      menu.M_Keydown(keys.K_DOWNARROW);
+      assertEqual(menu_dispatch.M_AgentState().cursor, i, "cursor");
+      menu_dispatch.M_Keydown(keys.K_DOWNARROW);
     }
-    assertEqual(menu.M_AgentState().cursor, 0, "cursor wraps");
+    assertEqual(menu_dispatch.M_AgentState().cursor, 0, "cursor wraps");
   } finally {
     keyState.keyDest = keys.key_game;
-    menu_state.m_state = menu.m_none;
+    menu_state.m_state = menu_state_ns.m_none;
     TC_BindClient();
   }
 });
 
 Deno.test("every menu with rows gives them unique ids and labels", () => {
   const check = (name) => {
-    const rows = menu.M_MenuRows();
+    const rows = menu_dispatch.M_MenuRows();
     assertEqual(rows.length > 0, true, name + " has rows");
     assertEqual(
       new Set(rows.map((r) => r.id)).size,
@@ -710,22 +778,22 @@ Deno.test("every menu with rows gives them unique ids and labels", () => {
     assertEqual(check("keys")[0].id, "keys.attack", "keys id");
     cmd.cmdExecuteString("menu_options");
     cursorTo("options.touch");
-    menu.M_Keydown(keys.K_ENTER);
+    menu_dispatch.M_Keydown(keys.K_ENTER);
     check("touch");
-    menu.M_Keydown(keys.K_ESCAPE);
+    menu_dispatch.M_Keydown(keys.K_ESCAPE);
     cursorTo("options.advanced");
-    menu.M_Keydown(keys.K_ENTER);
+    menu_dispatch.M_Keydown(keys.K_ENTER);
     const pages = check("advanced").length;
     for (let i = 0; i < pages; i++) {
-      menu.M_Keydown(keys.K_ENTER);
-      assertEqual(menu_state.m_state, menu.m_advpage, "page open");
+      menu_dispatch.M_Keydown(keys.K_ENTER);
+      assertEqual(menu_state.m_state, menu_state_ns.m_advpage, "page open");
       const rows = check("page " + i);
       assertEqual(rows.at(-1).id, "advpage.reset", "last row");
-      menu.M_Keydown(keys.K_ESCAPE);
-      menu.M_Keydown(keys.K_DOWNARROW);
+      menu_dispatch.M_Keydown(keys.K_ESCAPE);
+      menu_dispatch.M_Keydown(keys.K_DOWNARROW);
     }
   } finally {
     keyState.keyDest = keys.key_game;
-    menu_state.m_state = menu.m_none;
+    menu_state.m_state = menu_state_ns.m_none;
   }
 });

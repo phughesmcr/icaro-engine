@@ -19,7 +19,8 @@ import {
   VID_RegisterContextRestoredHook,
   vid_state,
 } from "../platform/vid_state.ts";
-import { gl_polyblend, r_waterwarp } from "./glquake.ts";
+import { gl_polyblend } from "./glquake.ts";
+import { r_waterwarp } from "../core/draw/render.ts";
 import {
   type GammaUniforms,
   GL_CreateGammaMaterial,

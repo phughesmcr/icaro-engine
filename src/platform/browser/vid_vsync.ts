@@ -19,8 +19,6 @@
 
 import { vid_vsync } from "../vid_state.ts";
 
-export { vid_vsync };
-
 /** Frames come from requestAnimationFrame. */
 export const VSYNC_RAF = 0;
 /** Frames come from the MessageChannel/setTimeout loop. */

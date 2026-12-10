@@ -62,6 +62,10 @@ import {
 } from "../common/protocol_defs.ts";
 import {
   EntityState,
+  LERP_FINISH,
+  LERP_MOVESTEP,
+  LERP_RESETANIM,
+  LERP_RESETMOVE,
   MAX_CL_STATS,
   MAX_MODELS,
   MAX_PARTICLETYPES,
@@ -82,12 +86,6 @@ import {
 } from "../common/common.ts";
 import { MSG_ANGLE_FLOAT, msgState } from "../common/msg_state.ts";
 import { vectorCopy } from "../common/mathlib.ts";
-import {
-  LERP_FINISH,
-  LERP_MOVESTEP,
-  LERP_RESETANIM,
-  LERP_RESETMOVE,
-} from "../draw/render.ts";
 import { Host_EndGame, Host_Error } from "../host/host.ts";
 import { cl, clEntities, cls, SIGNONS } from "./client.ts";
 import { clState } from "./cl_state.ts";

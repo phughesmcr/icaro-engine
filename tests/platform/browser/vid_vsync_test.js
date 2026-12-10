@@ -8,10 +8,10 @@ import {
   VID_StopFrameLoop,
   VID_UncappedInterval,
   VID_UncappedNext,
-  vid_vsync,
   VSYNC_RAF,
   VSYNC_UNCAPPED,
 } from "../../../src/platform/browser/vid_vsync.ts";
+import { vid_vsync } from "../../../src/platform/vid_state.ts";
 // vid.ts alone hits a pre-existing import cycle (render.ts vrect_t TDZ), as in
 // vid_dynres_test.js
 await import("../../../src/render/gl_rsurf.ts");

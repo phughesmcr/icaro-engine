@@ -58,8 +58,8 @@ import {
   Sbar_SortFrags,
   scoreboardlines,
   scr_sbaralpha,
-  scr_sbarscale,
 } from "./sbar_common.ts";
+import { scr_sbarscale } from "../shared/hud_cvars.ts";
 
 export const SBAR2_MARGIN_X = 16;
 export const SBAR2_MARGIN_Y = 10;

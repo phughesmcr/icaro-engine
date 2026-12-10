@@ -16,8 +16,6 @@ import type { CmdAddCommand, CmdExecutionContext } from "./cmd_state.ts";
 import { createCvarState, type CvarState } from "./cvar_state.ts";
 import { type CvarCommandOps, cvarRegisterCommands } from "./cvar_cmds.ts";
 
-export type { CvarDesc };
-
 const NOOP_PRINTF = (): void => {};
 
 // localStorage key prefix for saved cvars

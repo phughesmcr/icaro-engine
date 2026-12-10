@@ -6,7 +6,11 @@
 // which passes scoped --allow-net/--allow-read flags.
 
 import { isIP } from "node:net";
-import { Sys_FloatTime, Sys_Printf } from "../src/platform/sys.ts";
+import {
+  COM_GameDirIsValid,
+  Sys_FloatTime,
+  Sys_Printf,
+} from "../src/platform/sys.ts";
 import {
   COM_AddGameDirectory,
   COM_AddPakSequence,
@@ -15,7 +19,6 @@ import {
   COM_SetLooseFileBasePaths,
 } from "../src/core/pak/pak.ts";
 import {
-  COM_GameDirIsValid,
   comGameDirArgs,
   comInitArgv,
   comSetContent,
@@ -25,14 +28,10 @@ import { cbufExecute, cbufInit, cmdInit } from "../src/core/console/cmd.ts";
 import { Host_InitCommands } from "../src/core/host/host_cmd.ts";
 import {
   campaign,
-  coop,
-  deathmatch,
   horde,
   Host_ShutdownServer,
-  skill,
   sv_cheats,
   sys_ticrate,
-  teamplay,
 } from "../src/core/host/host.ts";
 import {
   type room_clock_t,
@@ -61,7 +60,15 @@ import {
 import { svPhysics } from "../src/core/server/sv_phys.ts";
 import { svRunClients } from "../src/core/server/sv_user.ts";
 import { qcvm } from "../src/core/progs/progs_state.ts";
-import { Client, sv, svs } from "../src/core/server/server.ts";
+import {
+  Client,
+  coop,
+  deathmatch,
+  skill,
+  sv,
+  svs,
+  teamplay,
+} from "../src/core/server/server.ts";
 import { Mod_Init, R_InitTextures } from "../src/core/model/model.ts";
 import { Mod_SetLoadClientAssets } from "../src/core/model/mod_shared.ts";
 import { NET_Init } from "../src/core/net/net_main.ts";
@@ -106,12 +113,12 @@ import {
   WS_SetSocketFreer,
   WS_Shutdown,
 } from "./net_websocket_server.ts";
-import { NET_FreeQSocket, NET_NewQSocket } from "../src/core/net/net_main.ts";
 import {
-  DEFAULT_MAX_PLAYERS,
+  NET_FreeQSocket,
+  NET_NewQSocket,
+} from "../src/core/net/net_qsocket.ts";
+import {
   formatRoomStatusLine,
-  GAME_OPTION_RANGES,
-  MAX_PLAYERS_LIMIT,
   ROOM_STATUS_INTERVAL_S,
 } from "./room_process_manager.ts";
 import {
@@ -121,7 +128,12 @@ import {
   GD_PAK,
   GD_PakDirectory,
 } from "../gamedata/game_data.ts";
-import { Room_IsRogue } from "./room_config.ts";
+import {
+  DEFAULT_MAX_PLAYERS,
+  GAME_OPTION_RANGES,
+  MAX_PLAYERS_LIMIT,
+  Room_IsRogue,
+} from "./room_config.ts";
 import type { GameOptionName, GameOptions } from "./room_config.ts";
 import { host_timing } from "../src/core/host/host_state.ts";
 import { comArgsState } from "../src/core/common/com_args_state.ts";

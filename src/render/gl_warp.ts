@@ -3,7 +3,8 @@
 
 import * as THREE from "three";
 import { Sys_Error } from "../platform/sys.ts";
-import { gl_subdivide_size, glpoly_t, VERTEXSIZE } from "./glquake.ts";
+import { gl_subdivide_size } from "./glquake.ts";
+import { glpoly_t, VERTEXSIZE } from "../core/model/mod_types.ts";
 import { conDPrintf, conPrintf } from "../core/common/common.ts";
 import type { model_t, msurface_t } from "../core/model/mod_types.ts";
 

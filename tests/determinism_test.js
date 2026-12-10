@@ -10,14 +10,7 @@ import { locInit } from "../src/core/common/loc.ts";
 import { cbufInit, cmdInit } from "../src/core/console/cmd.ts";
 import { Host_InitCommands } from "../src/core/host/host_cmd.ts";
 import { quakeGame } from "../src/games/quake/game.ts";
-import {
-  campaign,
-  coop,
-  deathmatch,
-  horde,
-  skill,
-  sv_cheats,
-} from "../src/core/host/host.ts";
+import { campaign, horde, sv_cheats } from "../src/core/host/host.ts";
 import { cvarRegisterVariable } from "../src/core/console/cvar.ts";
 import { memoryInit } from "../src/core/common/zone.ts";
 import { edFindFunction, prInit } from "../src/core/progs/pr_edict.ts";
@@ -35,7 +28,14 @@ import {
   svSpawnServer,
 } from "../src/core/server/sv_main.ts";
 import { svPhysics } from "../src/core/server/sv_phys.ts";
-import { FL_MONSTER, sv, svs } from "../src/core/server/server.ts";
+import {
+  coop,
+  deathmatch,
+  FL_MONSTER,
+  skill,
+  sv,
+  svs,
+} from "../src/core/server/server.ts";
 import { Mod_Init, R_InitTextures } from "../src/core/model/model.ts";
 import {
   Sys_DoubleTime,

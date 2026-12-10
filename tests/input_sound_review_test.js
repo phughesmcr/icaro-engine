@@ -9,6 +9,7 @@ const keys = await import("../src/core/keys/keys.ts");
 const { keybindings } = await import("../src/core/keys/key_tables.ts");
 import { menu_state } from "../src/games/shared/menu/menu_state.ts";
 const menu = await import("../src/games/quake/menu.ts");
+const menu_state_ns = await import("../src/games/shared/menu/menu_state.ts");
 const { cls } = await import("../src/core/client/client.ts");
 import { TC_BindClient, TC_StateTest } from "./support/client_bind.js";
 import { soundState } from "../src/core/sound/snd_dma.ts";
@@ -133,7 +134,7 @@ stateTest("menus let held arrow keys repeat but not Enter", () => {
     keys.keyEvent(K_ENTER, false);
     assertEqual(
       menu_state.m_state,
-      menu.m_singleplayer,
+      menu_state_ns.m_singleplayer,
       "Enter did not repeat",
     );
   } finally {
@@ -148,7 +149,7 @@ stateTest(
     const oldBindings = keybindings.slice();
     keys.keyClearStates();
     cmd.cmdExecuteString("menu_keys");
-    assertEqual(menu_state.m_state, menu.m_keys, "keys menu open");
+    assertEqual(menu_state.m_state, menu_state_ns.m_keys, "keys menu open");
 
     try {
       keys.keyEvent(K_ENTER, true); // start the grab

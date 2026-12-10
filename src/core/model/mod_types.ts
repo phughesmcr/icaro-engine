@@ -13,12 +13,7 @@
 
 import type { LightGrid } from "./bsp_lightgrid.ts";
 import { URL_SAFE } from "../../platform/trust.ts";
-import {
-  type Efrag,
-  type Entity,
-  type EntityState,
-  MAX_DLIGHTS,
-} from "../common/engine_defs.ts";
+import { type Efrag, MAX_DLIGHTS } from "../common/engine_defs.ts";
 import {
   MAX_MAP_HULLS,
   MAXLIGHTMAPS,
@@ -26,22 +21,7 @@ import {
   NUM_AMBIENTS,
 } from "./bspfile.ts";
 import type { CvarDesc } from "../../platform/vid_state.ts";
-import type {
-  EntitySlots,
-  GpuTexture,
-  gpuTexture,
-  GpuTextureSlots,
-} from "../draw/render_port.ts";
-
-export type {
-  Efrag,
-  Entity,
-  EntitySlots,
-  EntityState,
-  GpuTexture,
-  gpuTexture,
-  GpuTextureSlots,
-};
+import type { GpuTexture } from "../draw/render_port.ts";
 
 // modelgen.h constants
 

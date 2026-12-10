@@ -28,13 +28,15 @@ WebSocket (`src/core/net/net_main.ts:443`). The remote client drivers are regist
 by `src/app/net_browser.ts` only, though `tools/room/room_bench.js` already
 drives a room from Deno through `src/platform/browser/net/net_websocket.ts`.
 
-**Protocol.** `PROTOCOL_ICARO` is 1015, revision 5
+**Protocol.** `PROTOCOL_ICARO` is 1015, revision 8
 (`src/core/common/protocol_defs.ts`): QW-style `svc_playerinfo`,
 `svc_packetentities` and `svc_deltapacketentities` with PVS culling
 (`sv_main.ts`, `PE_UPDATE_BACKUP` 64), `clc_delta`, and length-prefixed
 extensions. `clc_move` carries the newest move and up to two before it, each
-with its sequence and its length in milliseconds (a float), but no checksum
-(`src/core/client/cl_input.ts` `CL_SendMove`).
+with its sequence, length in milliseconds (a float), angles, movement,
+buttons, impulse and the server time its frame drew other players at (the
+server rewinds hitscan to it, `sv_antilag.ts`), but no checksum
+(`src/core/client/cl_input.ts` `clSendMove`).
 
 **Server.** NetQuake physics, run per move as QW runs them
 (`QW/server/sv_user.c` `SV_RunCmd`). Each frame reads every queued

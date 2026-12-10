@@ -40,7 +40,7 @@ import {
   svMove,
 } from "../../../src/core/server/world.ts";
 import { qcvm } from "../../../src/core/progs/progs_state.ts";
-import { svStartSound } from "../../../src/core/server/sv_main.ts";
+import { svStartSound } from "../../../src/core/server/sv_send.ts";
 
 const { Room_RunFrame } = await import("../../../server/game_server.ts");
 

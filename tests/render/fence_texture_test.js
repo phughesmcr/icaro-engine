@@ -13,7 +13,7 @@ const model_mod = await import("../../src/core/model/model.ts");
 const { TexMgr_AlphaEdgeFix } = await import("../../src/core/draw/image.ts");
 const bspfile = await import("../../src/core/model/bspfile.ts");
 const { COM_AddPack } = await import("../../src/core/pak/pak.ts");
-const { d_8to24table, vid } = await import("../../src/platform/browser/vid.ts");
+const { d_8to24table, vid } = await import("../../src/platform/vid_state.ts");
 const { TR_BindClient } = await import("../support/render_bind.js");
 TR_BindClient();
 

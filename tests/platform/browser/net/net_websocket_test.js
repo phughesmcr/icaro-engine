@@ -12,12 +12,14 @@ const client = await import(
   "../../../../src/platform/browser/net/net_websocket.ts"
 );
 const netMain = await import("../../../../src/core/net/net_main.ts");
+const net_qsocket = await import("../../../../src/core/net/net_qsocket.ts");
 const { watchConnectFailure } = await import("../../../support/net_failure.js");
 const { NET_RegisterBrowserTransports } = await import(
   "../../../../src/app/net_browser.ts"
 );
 NET_RegisterBrowserTransports();
 const net = await import("../../../../src/core/net/net.ts");
+const net_framing = await import("../../../../src/platform/net/net_framing.ts");
 const { svReadClientMessage } = await import(
   "../../../../src/core/server/sv_user.ts"
 );
@@ -95,8 +97,10 @@ function setupServer({ maxclients = 2, sockets = 8, config = {} } = {}) {
     maxclients,
     sockets,
   });
-  server.WS_SetSocketAllocator((pending) => netMain.NET_NewQSocket(1, pending));
-  server.WS_SetSocketFreer(netMain.NET_FreeQSocket);
+  server.WS_SetSocketAllocator((pending) =>
+    net_qsocket.NET_NewQSocket(1, pending)
+  );
+  server.WS_SetSocketFreer(net_qsocket.NET_FreeQSocket);
   server.WS_SetConfig({
     ...DEFAULT_CONFIG,
     handshakeTimeoutMs: 300,
@@ -216,12 +220,12 @@ Deno.test("WS: client and server handshake and exchange reliable and unreliable 
     // Wire format: the hello is the WebTransport hello without its length
     assertEqual(
       pair.client.sent[0].length,
-      net.WT_BuildHelloFrame().length - 2,
+      net_framing.WT_BuildHelloFrame().length - 2,
       "hello size",
     );
     assertEqual(
-      net.WT_ParseHello(pair.client.sent[0]),
-      net.WT_PROTOCOL_VERSION,
+      net_framing.WT_ParseHello(pair.client.sent[0]),
+      net_framing.WT_PROTOCOL_VERSION,
       "hello version",
     );
 
@@ -241,13 +245,17 @@ Deno.test("WS: client and server handshake and exchange reliable and unreliable 
     assertEqual(results[2], 0, "then idle");
 
     const sent = serverGameMessages(pair);
-    assertEqual(sent[0][0], net.WS_CHANNEL_RELIABLE, "reliable channel byte");
+    assertEqual(
+      sent[0][0],
+      net_framing.WS_CHANNEL_RELIABLE,
+      "reliable channel byte",
+    );
     assertEqual(
       sent[1][0],
-      net.WS_CHANNEL_UNRELIABLE,
+      net_framing.WS_CHANNEL_UNRELIABLE,
       "unreliable channel byte",
     );
-    assertEqual(sent[0][1], net.WT_PACKET_MAGIC, "magic");
+    assertEqual(sent[0][1], net_framing.WT_PACKET_MAGIC, "magic");
     assertEqual(messageSequence(sent[0]), 0, "first sequence");
     assertEqual(messageSequence(sent[1]), 1, "second sequence");
 
@@ -302,7 +310,12 @@ Deno.test("WS: a client reads every unreliable message in order and drops stale 
 
     // A replayed (stale) unreliable message from the peer is ignored
     pair.server.send(
-      gameMessage(net.WS_CHANNEL_UNRELIABLE, 1, -1, new Uint8Array([99])),
+      gameMessage(
+        net_framing.WS_CHANNEL_UNRELIABLE,
+        1,
+        -1,
+        new Uint8Array([99]),
+      ),
     );
     await waitFor(
       () => sock.driverdata.pendingMessages.length === 1,
@@ -417,8 +430,8 @@ Deno.test("WS: the server rejects a bad hello and an old protocol version", asyn
         1000,
         "reject reply",
       );
-      let reply = net.WT_ParseHandshakeReply(bad.pair.server.sent[0]);
-      assertEqual(reply.status, net.WT_HANDSHAKE_REJECT, "rejected");
+      let reply = net_framing.WT_ParseHandshakeReply(bad.pair.server.sent[0]);
+      assertEqual(reply.status, net_framing.WT_HANDSHAKE_REJECT, "rejected");
       assert(
         reply.reason.includes("Protocol mismatch"),
         "reason: " + reply.reason,
@@ -432,16 +445,16 @@ Deno.test("WS: the server rejects a bad hello and an old protocol version", asyn
       // A hello with another version
       const old = openServerSession();
       old.pair.client.readyState = OPEN;
-      const hello = net.WT_BuildHelloFrame().slice(2);
-      hello[hello.length - 1] = net.WT_PROTOCOL_VERSION + 1;
+      const hello = net_framing.WT_BuildHelloFrame().slice(2);
+      hello[hello.length - 1] = net_framing.WT_PROTOCOL_VERSION + 1;
       old.pair.client.send(hello);
       await waitFor(
         () => old.pair.server.sent.length === 1,
         1000,
         "version reply",
       );
-      reply = net.WT_ParseHandshakeReply(old.pair.server.sent[0]);
-      assertEqual(reply.status, net.WT_HANDSHAKE_REJECT, "rejected");
+      reply = net_framing.WT_ParseHandshakeReply(old.pair.server.sent[0]);
+      assertEqual(reply.status, net_framing.WT_HANDSHAKE_REJECT, "rejected");
       assert(reply.reason.includes("not supported"), "reason: " + reply.reason);
 
       // Silence until the handshake timeout

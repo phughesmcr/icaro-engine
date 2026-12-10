@@ -18,7 +18,7 @@ const {
   GL_RegisterCullMaterial,
   GL_UpdateCull,
 } = await import("../../src/render/glquake.ts");
-const gl_rmisc = await import("../../src/render/gl_rmisc.ts");
+const gl_playerskin = await import("../../src/render/gl_playerskin.ts");
 const { mod_alias } = await import("../../src/core/model/mod_types.ts");
 const { cl, clEntities } = await import("../../src/core/client/client.ts");
 const { TR_BindClient } = await import("../support/render_bind.js");
@@ -121,8 +121,8 @@ Deno.test("player skin translation honours gl_max_size and gl_playermip", () => 
     };
 
     const sizeOf = () => {
-      gl_rmisc.R_TranslatePlayerSkin(0);
-      const tex = gl_rmisc.R_GetPlayerSkinTexture(0);
+      gl_playerskin.R_TranslatePlayerSkin(0);
+      const tex = gl_playerskin.R_GetPlayerSkinTexture(0);
       return [tex.image.width, tex.image.height];
     };
 

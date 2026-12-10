@@ -11,14 +11,14 @@ const cvar = await import("../../../src/core/console/cvar.ts");
 const { cvarStorageKey } = await import(
   "../../../src/core/console/cvar_registry.ts"
 );
-const consolejs = await import("../../../src/core/console/console.ts");
+const sprintf_ns = await import("../../../src/core/console/sprintf.ts");
 
 // Collects conPrintf output, formatted the way console.ts does
 const printed = [];
 common.conSetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
-      args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
+      args.length === 0 ? String(fmt) : sprintf_ns.sprintf(fmt, ...args),
     ),
   () => {},
 );

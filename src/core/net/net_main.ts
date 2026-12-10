@@ -55,7 +55,6 @@ import {
   localServerLink,
 } from "../host/local_server.ts";
 
-export { hostname, NET_FreeQSocket, NET_NewQSocket };
 import {
   Loop_CanSendMessage,
   Loop_CanSendUnreliableMessage,

@@ -1,6 +1,6 @@
 // Origin: WinQuake/net_main.c
 // NET_NewQSocket and NET_FreeQSocket, which the drivers call. Split out of
-// net_main.ts, which re-exports them, so net_loop.ts can call them without
+// net_main.ts so net_loop.ts can call them without
 // importing net_main.ts (net_main.ts imports net_loop.ts to fill the loopback
 // driver's table).
 

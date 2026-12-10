@@ -64,14 +64,14 @@ TC_BindClientHost({
   clNextDemo: cl_main.clNextDemo,
   clStopPlayback: demo.clStopPlayback,
 });
-const consolejs = await import("../../../src/core/console/console.ts");
+const sprintf_ns = await import("../../../src/core/console/sprintf.ts");
 
 const printed = [];
 
 common.conSetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
-      args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
+      args.length === 0 ? String(fmt) : sprintf_ns.sprintf(fmt, ...args),
     ),
   () => {},
 );

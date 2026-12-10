@@ -7,7 +7,7 @@ import { r_state } from "../../src/render/r_state.ts";
 // Bootstrap the renderer's existing circular module graph in its safe order.
 const gl_rsurf = await import("../../src/render/gl_rsurf.ts");
 const gl_mirrorchain = await import("../../src/render/gl_mirrorchain.ts");
-const gl_rmain = await import("../../src/render/gl_rmain.ts");
+const glquake = await import("../../src/render/glquake.ts");
 const gl_rmirror = await import("../../src/render/gl_rmirror.ts");
 const { cl } = await import("../../src/core/client/client.ts");
 const { TR_BindClient } = await import("../support/render_bind.js");
@@ -261,15 +261,15 @@ function withWorld(alpha, fn) {
   const w = mirrorWorld();
   const oldWorld = cl.worldmodel;
   const oldNum = r_state.mirrortexturenum;
-  const oldAlpha = gl_rmain.r_mirroralpha.value;
-  const oldTexsort = gl_rmain.gl_texsort.value;
+  const oldAlpha = glquake.r_mirroralpha.value;
+  const oldTexsort = glquake.gl_texsort.value;
 
   cl.worldmodel = { numtextures: 1, textures: [w.tex] };
   r_state.mirrortexturenum = 0;
   r_state.mirror = false;
   r_state.mirror_plane = null;
-  gl_rmain.r_mirroralpha.value = alpha;
-  gl_rmain.gl_texsort.value = 1;
+  glquake.r_mirroralpha.value = alpha;
+  glquake.gl_texsort.value = 1;
 
   try {
     fn(w);
@@ -278,8 +278,8 @@ function withWorld(alpha, fn) {
     r_state.mirrortexturenum = oldNum;
     r_state.mirror = false;
     r_state.mirror_plane = null;
-    gl_rmain.r_mirroralpha.value = oldAlpha;
-    gl_rmain.gl_texsort.value = oldTexsort;
+    glquake.r_mirroralpha.value = oldAlpha;
+    glquake.gl_texsort.value = oldTexsort;
   }
 }
 

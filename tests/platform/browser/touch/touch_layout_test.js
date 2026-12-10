@@ -30,6 +30,7 @@ const { INPUT_RegisterPort } = await import(
 // as Sbar_Init does
 INPUT_RegisterPort({ sbarGetFootprint: sbar.Sbar_GetFootprint });
 const sbar_common = await import("../../../../src/games/quake/sbar_common.ts");
+const hud_cvars = await import("../../../../src/games/shared/hud_cvars.ts");
 const { cl } = await import("../../../../src/core/client/client.ts");
 const { vid } = await import("../../../../src/platform/vid_state.ts");
 import { TC_Set } from "../../../support/client_bind.js";
@@ -415,6 +416,12 @@ Deno.test("touch_layout switches profiles", () => {
 Deno.test("Touch Controls menu: Enter on Edit Layout opens the editor, the arrows don't", async () => {
   const keys = await import("../../../../src/core/keys/keys.ts");
   const menu = await import("../../../../src/games/quake/menu.ts");
+  const menu_dispatch = await import(
+    "../../../../src/games/shared/menu/menu_dispatch.ts"
+  );
+  const menu_state_ns = await import(
+    "../../../../src/games/shared/menu/menu_state.ts"
+  );
   const hadWindow = "window" in globalThis;
   if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };
   const savedCvars = [];
@@ -431,11 +438,15 @@ Deno.test("Touch Controls menu: Enter on Edit Layout opens the editor, the arrow
 
     // Options row 14 opens Touch Controls
     cmd.cmdExecuteString("menu_options");
-    for (let i = 0; i < 64 && menu.M_AgentState().cursor !== 14; i++) {
-      menu.M_Keydown(keys.K_DOWNARROW);
+    for (let i = 0; i < 64 && menu_dispatch.M_AgentState().cursor !== 14; i++) {
+      menu_dispatch.M_Keydown(keys.K_DOWNARROW);
     }
-    menu.M_Keydown(keys.K_ENTER);
-    assertEqual(menu_state.m_state, menu.m_touch, "Touch Controls open");
+    menu_dispatch.M_Keydown(keys.K_ENTER);
+    assertEqual(
+      menu_state.m_state,
+      menu_state_ns.m_touch,
+      "Touch Controls open",
+    );
 
     // Find the row by what Enter does (other rows may come and go). Enter
     // steps the cvars of the rows it passes, put back in finally
@@ -444,19 +455,27 @@ Deno.test("Touch Controls menu: Enter on Edit Layout opens the editor, the arrow
     }
     let row = -1;
     for (let i = 0; i < 64 && row < 0; i++) {
-      menu.M_Keydown(keys.K_ENTER);
+      menu_dispatch.M_Keydown(keys.K_ENTER);
       cmd.cbufExecute();
-      if (opened > 0) row = menu.M_AgentState().cursor;
-      else menu.M_Keydown(keys.K_DOWNARROW);
+      if (opened > 0) row = menu_dispatch.M_AgentState().cursor;
+      else menu_dispatch.M_Keydown(keys.K_DOWNARROW);
     }
     assertEqual(opened, 1, "a row opens the editor");
-    assertEqual(menu_state.m_state, menu.m_touch, "still in Touch Controls");
-    menu.M_Keydown(keys.K_LEFTARROW);
-    menu.M_Keydown(keys.K_RIGHTARROW);
+    assertEqual(
+      menu_state.m_state,
+      menu_state_ns.m_touch,
+      "still in Touch Controls",
+    );
+    menu_dispatch.M_Keydown(keys.K_LEFTARROW);
+    menu_dispatch.M_Keydown(keys.K_RIGHTARROW);
     cmd.cbufExecute();
     assertEqual(opened, 1, "arrows don't open it");
-    assertEqual(menu.M_AgentState().cursor, row, "arrows don't move the row");
-    menu.M_Keydown(keys.K_ENTER);
+    assertEqual(
+      menu_dispatch.M_AgentState().cursor,
+      row,
+      "arrows don't move the row",
+    );
+    menu_dispatch.M_Keydown(keys.K_ENTER);
     cmd.cbufExecute();
     assertEqual(opened, 2, "Enter opens it again");
   } finally {
@@ -653,7 +672,7 @@ Deno.test("default buttons overlap neither each other nor the HUD, on phones and
     cl.stats[0] = 100; // STAT_HEALTH, so no scoreboard
     draw.Draw_SetExternals({ vid: hudVid });
     const oldStyle = sbar_common.scr_hudstyle.string;
-    const oldScale = sbar_common.scr_sbarscale.value;
+    const oldScale = hud_cvars.scr_sbarscale.value;
     const oldLines = sbar_state.sb_lines;
     const oldMirror = touch.touch_lefthanded.string;
     let inset = INSETS[0];
@@ -676,7 +695,7 @@ Deno.test("default buttons overlap neither each other nor the HUD, on phones and
                   (mirror === "1" ? " mirrored" : "");
                 hudScreen(vw, vh);
                 cvar.cvarSet("hudstyle", style);
-                sbar_common.scr_sbarscale.value = sbarscale;
+                hud_cvars.scr_sbarscale.value = sbarscale;
                 cvar.cvarSet("touch_lefthanded", mirror);
                 touch.Touch_Frame();
                 const side = mirror === "1" ? "left" : "right";
@@ -727,7 +746,7 @@ Deno.test("default buttons overlap neither each other nor the HUD, on phones and
       delete globalThis.getComputedStyle;
       cvar.cvarSet("hudstyle", oldStyle);
       cvar.cvarSet("touch_lefthanded", oldMirror);
-      sbar_common.scr_sbarscale.value = oldScale;
+      hud_cvars.scr_sbarscale.value = oldScale;
       sbar_state.sb_lines = oldLines;
       restoreCl();
       hudScreen(640, 480);

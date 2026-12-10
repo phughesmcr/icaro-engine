@@ -13,8 +13,6 @@ import {
   XR_SCALE,
 } from "../vid_state.ts";
 
-export { XR_SCALE };
-
 // Floor to eye height of a standing Quake player: hull mins[2] (-24) to the
 // default view height (+22). With a 'local-floor' reference space the XR
 // origin is on the floor, so the camera and controllers are lowered by this

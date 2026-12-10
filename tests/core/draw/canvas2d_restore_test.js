@@ -15,7 +15,7 @@ const draw = await import("../../../src/core/draw/gl_draw.ts");
 const pak = await import("../../../src/core/pak/pak.ts");
 const wad = await import("../../../src/core/draw/wad.ts");
 const { VID_SetPalette, d_8to24table } = await import(
-  "../../../src/platform/browser/vid.ts"
+  "../../../src/platform/vid_state.ts"
 );
 
 // A canvas whose bitmap is the last thing put or drawn on it

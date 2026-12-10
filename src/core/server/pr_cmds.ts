@@ -3,7 +3,12 @@
 // The server VM's builtin table and the builtins that need server state. The
 // ones Ironwail shares with its client VM are in ../pr_builtins.ts.
 
-import { svBroadcastPrintf } from "./sv_send.ts";
+import {
+  svBroadcastPrintf,
+  svLocalSound,
+  svStartParticle,
+  svStartSound,
+} from "./sv_send.ts";
 import {
   conDPrintf,
   conPrintf,
@@ -113,11 +118,8 @@ import {
 } from "./sv_move.ts";
 import {
   sv_aim,
-  svLocalSound,
   svModelIndex,
   svReserveSignonSpace,
-  svStartParticle,
-  svStartSound,
   svWriteStaticEffects,
   svWriteStaticScale,
 } from "./sv_main.ts";
@@ -1696,7 +1698,6 @@ function pfInfokeyf(): void {
 }
 
 // The registrations live in server.ts, where svWriteStats reads them.
-export { svCustomstats };
 
 /** @see Ironwail Quake/pr_cmds.c PR_CustomStat */
 function prCustomStat(idx: number, type: number): CustomStat | null {

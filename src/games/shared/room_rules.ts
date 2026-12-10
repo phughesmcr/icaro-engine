@@ -17,15 +17,14 @@ import {
   cvarSetValue,
 } from "../../core/console/cvar.ts";
 import type { RoomOptions } from "../../core/game/game_module.ts";
+import { noexit, samelevel } from "../../core/host/host.ts";
 import {
   coop,
   fraglimit,
-  noexit,
-  samelevel,
   skill,
   teamplay,
   timelimit,
-} from "../../core/host/host.ts";
+} from "../../core/server/server.ts";
 
 /** The options Room_ApplyGameOptions applies, in order */
 const ROOM_GAME_OPTIONS: readonly (keyof RoomOptions)[] = [

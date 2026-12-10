@@ -8,7 +8,7 @@
  */
 
 import type { Cvar } from "../console/cvar_registry.ts";
-import type { PrintFn } from "./con_print.ts";
+import type { PrintFn } from "../../platform/sys.ts";
 import { qIsSpace } from "./parse.ts";
 import { unicodeTranslitSrc } from "./unicode_translit.ts";
 

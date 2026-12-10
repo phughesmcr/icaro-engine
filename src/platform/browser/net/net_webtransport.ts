@@ -20,7 +20,6 @@ import {
   WT_MAX_FRAME_PAYLOAD,
   WT_PACKET_HEADER_BYTES,
   WT_PROTOCOL_VERSION,
-  WT_SetTrustedCertHashes,
 } from "../../net/net_framing.ts";
 
 import type {
@@ -32,7 +31,6 @@ import type {
 } from "../../net/net_framing.ts";
 import type { PendingPacket } from "../../net/net_channel.ts";
 
-export { WT_GetTrustedCertHashes, WT_SetTrustedCertHashes };
 import {
   MAX_QUEUED_UNRELIABLE_CLIENT,
   NetChannel_BuildHello,

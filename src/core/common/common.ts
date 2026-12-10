@@ -81,8 +81,6 @@ export {
   comSetContent,
 } from "./com_args.ts";
 
-export { COM_GameDirIsValid } from "../../platform/sys.ts";
-
 // Registered version check
 
 /**

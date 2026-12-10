@@ -22,7 +22,6 @@ import {
   gl_texsort,
   r_mirroralpha,
   r_novis,
-  VERTEXSIZE,
 } from "./glquake.ts";
 import { modelorg, R_CullBox } from "./gl_frustum.ts";
 import { PLANE_X, PLANE_Y, PLANE_Z } from "../core/model/bspfile.ts";
@@ -36,6 +35,7 @@ import {
   SURF_PLANEBACK,
   SURF_UNDERWATER,
   type texture_t,
+  VERTEXSIZE,
 } from "../core/model/mod_types.ts";
 import {
   dotProduct,

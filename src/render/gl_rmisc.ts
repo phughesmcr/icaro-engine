@@ -60,11 +60,6 @@ import type { Entity } from "../core/common/engine_defs.ts";
 import type { RenderWorld } from "../core/draw/render_port.ts";
 // R_TranslatePlayerSkin lives in gl_playerskin.ts, which gl_mesh.ts imports
 // without importing this module
-export {
-  R_GetPlayerSkinTexture,
-  R_RetranslatePlayerSkin,
-  R_TranslatePlayerSkin,
-} from "./gl_playerskin.ts";
 
 // R_InitParticleTexture
 //

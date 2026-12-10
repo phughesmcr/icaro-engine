@@ -10,6 +10,7 @@ const { mod_alias, mod_sprite } = await import(
   "../../src/core/model/mod_types.ts"
 );
 const gl_rmisc = await import("../../src/render/gl_rmisc.ts");
+const gl_playerskin = await import("../../src/render/gl_playerskin.ts");
 const gl_rsurf = await import("../../src/render/gl_rsurf.ts");
 const gl_brush = await import("../../src/render/gl_brush.ts");
 const { cl, clStaticEntities, clVisedicts, clEntities } = await import(
@@ -62,7 +63,7 @@ function restoreRendererState(state) {
 
 Deno.test("map setup runs the canonical renderer reset", () => {
   const rendererState = captureRendererState();
-  const oldLightstyles = gl_rmain.d_lightstylevalue.slice();
+  const oldLightstyles = glquake.d_lightstylevalue.slice();
   const oldSkyTextureNum = r_state.skytexturenum;
   const oldWorldmodel = cl.worldmodel;
   const oldModels = cl.modelPrecache.slice();
@@ -149,7 +150,7 @@ Deno.test("map setup runs the canonical renderer reset", () => {
     for (let i = 0; i < oldModels.length; i++) {
       cl.modelPrecache[i] = oldModels[i];
     }
-    gl_rmain.d_lightstylevalue.set(oldLightstyles);
+    glquake.d_lightstylevalue.set(oldLightstyles);
     r_state.skytexturenum = oldSkyTextureNum;
   }
 });
@@ -482,8 +483,8 @@ Deno.test("player skin translation recolours alias skins and leaves other models
       },
     };
 
-    gl_rmisc.R_TranslatePlayerSkin(0, cl.scores[0].colors);
-    const skin = gl_rmisc.R_GetPlayerSkinTexture(0);
+    gl_playerskin.R_TranslatePlayerSkin(0, cl.scores[0].colors);
+    const skin = gl_playerskin.R_GetPlayerSkinTexture(0);
     assert(skin !== null, "alias skin translated");
     assertEqual(
       Array.from(skin.image.data).join(),
@@ -502,9 +503,9 @@ Deno.test("player skin translation recolours alias skins and leaves other models
         },
       },
     };
-    gl_rmisc.R_TranslatePlayerSkin(0, cl.scores[0].colors);
+    gl_playerskin.R_TranslatePlayerSkin(0, cl.scores[0].colors);
     assertEqual(
-      gl_rmisc.R_GetPlayerSkinTexture(0),
+      gl_playerskin.R_GetPlayerSkinTexture(0),
       skin,
       "a sprite leaves the skin alone",
     );

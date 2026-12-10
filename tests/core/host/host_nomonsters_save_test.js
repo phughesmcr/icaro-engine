@@ -13,7 +13,7 @@ const { quakeGame } = await import("../../../src/games/quake/game.ts");
 const pr_edict = await import("../../../src/core/progs/pr_edict.ts");
 const server = await import("../../../src/core/server/server.ts");
 const client = await import("../../../src/core/client/client.ts");
-const consolejs = await import("../../../src/core/console/console.ts");
+const sprintf_ns = await import("../../../src/core/console/sprintf.ts");
 
 const printed = [];
 
@@ -35,7 +35,7 @@ if (cvar.cvarFindVar("nomonsters") === null) {
 common.conSetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
-      args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
+      args.length === 0 ? String(fmt) : sprintf_ns.sprintf(fmt, ...args),
     ),
   () => {},
 );

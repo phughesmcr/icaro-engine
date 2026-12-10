@@ -249,7 +249,7 @@ Ironwail, and sezero QuakeSpasm passes.
 
 | Engine | Status | Where | Gap | In src/ |
 | --- | --- | --- | --- | --- |
-| QuakeSpasm-Spiked | Not ported | movement cvars | sv_nqplayerphysics, pm_bunny*, pm_slidefix, and sv_airaccelerate. Also: pm_bunny and pm_slidefix are client prediction. sv_nqplayerphysics and sv_airaccelerate are server movement, so the row stays here. | cl_nopred is ported in cl_main.ts. Those cvars are not. |
+| QuakeSpasm-Spiked | Not ported | movement cvars | sv_nqplayerphysics, pm_bunny*, pm_slidefix, and sv_airaccelerate. Also: pm_bunny and pm_slidefix are client prediction. sv_nqplayerphysics and sv_airaccelerate are server movement, so the row stays here. | cl_nopred is ported in cl_pred.ts. Those cvars are not. |
 | FTE | Not ported | sv_phys.c | sv_gameplayfix_* suite: stepdown, trappedwithin, multiplethinks, and honest tracelines. | Distinct from the Ironwail cvars sv_gameplayfix_elevators and sv_gameplayfix_random. setmodelrealbox is not needed: setmodel gives an alias model its real bounds, as QuakeSpasm (Mod_CalcAliasBounds). |
 | FTE | Not ported | EXT_DIMENSION_* | EXT_DIMENSION_* visibility layers. Also: An extension name with no builtin row of its own. Visibility would also change what the renderer draws. Counted with the server because it selects which entities exist. | Not in src/. |
 | FTE | Not ported | specs/spawning-entities-from-external-bsps.md | Spawning entities from external BSPs. Also: Loading the BSP is the model path. This gap is spawning entities from that model. | This is not BSP2. BSP2 is ported. |

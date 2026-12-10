@@ -7,6 +7,10 @@ await import("../../src/render/gl_rsurf.ts");
 
 export const netMain = await import("../../src/core/net/net_main.ts");
 export const net = await import("../../src/core/net/net.ts");
+export const netFraming = await import(
+  "../../src/platform/net/net_framing.ts"
+);
+export const netQsocket = await import("../../src/core/net/net_qsocket.ts");
 export const { net_state } = await import("../../src/core/net/net_state.ts");
 export const { svs } = await import("../../src/core/server/server.ts");
 export const { delay, waitFor } = await import("./fake_webtransport.js");

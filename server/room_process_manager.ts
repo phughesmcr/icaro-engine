@@ -4,7 +4,7 @@
 
 import { resolve as resolvePath } from "node:path";
 import { fileURLToPath as fromFileUrl } from "node:url";
-import { Sys_Printf } from "../src/platform/sys.ts";
+import { COM_GameDirIsValid, Sys_Printf } from "../src/platform/sys.ts";
 import {
   GAME_OPTION_RANGES,
   Room_ClampMaxPlayers,
@@ -22,22 +22,10 @@ import {
   GD_PAK,
   GD_PakDirectory,
 } from "../gamedata/game_data.ts";
-import { COM_GameDirIsValid } from "../src/core/common/common.ts";
 
 // Port range for room servers (main lobby is on 4433)
 export const BASE_PORT = 4434;
 export const MAX_ROOMS = 10;
-
-// Room config limits, in room_config.ts so the Cloudflare lobby shares them
-export {
-  DEFAULT_HOST_NAME,
-  DEFAULT_MAP,
-  DEFAULT_MAX_PLAYERS,
-  GAME_OPTION_RANGES,
-  MAX_HOST_NAME_BYTES,
-  MAX_MAP_NAME_LENGTH,
-  MAX_PLAYERS_LIMIT,
-} from "./room_config.ts";
 
 // Structured status channel: game_server.ts writes one line per status update
 // to stdout, bypassing the quiet-log filter:
@@ -143,9 +131,6 @@ export function RoomManager_SetConfig(config: {
 }
 
 // ROOM CONFIG VALIDATION
-
-// GameOptions is in room_config.ts, which the Cloudflare lobby shares
-export type { GameOptions };
 
 /**
  * Room_SanitizeGameOptions in room_config.ts, with teamplay's range widened
