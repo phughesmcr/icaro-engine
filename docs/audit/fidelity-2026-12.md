@@ -871,6 +871,8 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
   `nospreadlast`, `citracer` and `nostate`, and no random `orgadd` or `veladd`
   on trails. Each chain link has its own `spawntime` clock (Part 24's one per
   emitter was wrong). `syncfield` still draws as a box.
+- **Part 26:** a full particle pool frees 256 for new effects, as decals' does,
+  where it stopped spawning.
 
 #### N16. Rain and snow (`DP_TE_PARTICLERAIN`, `DP_TE_PARTICLESNOW`) **Fixed (#878, #892)**
 
