@@ -9,6 +9,16 @@
 export type ParticleBlend = "alpha" | "add" | "invmod";
 
 /**
+ * How a particle follows its type's ramp over `die`: not at all, taking the
+ * nearest step, blending between steps, or adding the step's values a second.
+ * @see Quakespasm-Spiked Quake/r_part_fte.c part_type_t.rampmode
+ */
+export type RampMode = "none" | "nearest" | "lerp" | "delta";
+
+/** Numbers a ramp step takes in `ParticleType.ramp`: r, g, b, alpha, scale */
+export const RAMP_STRIDE = 5;
+
+/**
  * One particle type: an `r_part` block, or an effectinfo `effect` block.
  * @see Quakespasm-Spiked Quake/r_part_fte.c part_type_t
  */
@@ -77,6 +87,9 @@ export class ParticleType {
   /** added to rgb, by one random for all three channels */
   readonly rgbRand = new Float32Array(3);
   scaleDelta = 0;
+  rampMode: RampMode = "none";
+  /** the steps, `RAMP_STRIDE` numbers each */
+  readonly ramp: number[] = [];
   /** radians: the angle at spawn, and the turn per second */
   spinStart = -Math.PI;
   spinStartRand = 2 * Math.PI;
