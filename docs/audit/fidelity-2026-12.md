@@ -660,7 +660,7 @@ relative to `Quake/` and FTE paths to `engine/`.
   plain names). Inferred, rare for single player.
 - **Size:** S.
 
-#### N8. DP particle svcs 54 and 60 to 62 are illegible **Fixed (#PR)**
+#### N8. DP particle svcs 54 and 60 to 62 are illegible **Fixed (#841)**
 
 - **Area:** Client. **Kind:** extension.
 - **`src/`:** absent; `CL_ParseIllegible` (`src/core/client/cl_parse.ts`)
