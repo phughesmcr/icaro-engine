@@ -133,8 +133,13 @@ export function MSG_ReadFloat(): number {
 
 /**
  * Reads a NUL-terminated string of up to 2047 bytes from
- * `msg_state.net_message`, stopping on `0x00`, `0xFF`, or EOF while preserving
- * WinQuake signed-char semantics (`0x80..0xFE` map to `0xFF80..0xFFFE`).
+ * `msg_state.net_message`, stopping on `0x00` or EOF. High-bit bytes keep
+ * WinQuake's signed-char code units (`0x80..0xFF` map to `0xFF80..0xFFFF`).
+ *
+ * Byte `0xFF` is a character, as in QuakeSpasm and Ironwail (MSG_ReadByte).
+ * Deviation from id's MSG_ReadChar loop, which read it as -1 and stopped.
+ *
+ * @see QuakeSpasm Quake/common.c MSG_ReadString
  */
 export function MSG_ReadString(): string {
   const msg = msg_state.net_message;
@@ -151,11 +156,11 @@ export function MSG_ReadString(): string {
       break;
     }
     const b = data[rc++];
-    if (b === 0 || b === 0xff) {
+    if (b === 0) {
       break;
     }
-    // WinQuake signed-char semantics: bytes 0x80..0xFE sign-extend to -128..-2,
-    // whose ToUint16 values in String.fromCharCode are 0xFF80..0xFFFE.
+    // WinQuake signed-char semantics: bytes 0x80..0xFF sign-extend to -128..-1,
+    // whose ToUint16 values in String.fromCharCode are 0xFF80..0xFFFF.
     readStringCodes[chunkLen++] = b > 127 ? b + 0xff00 : b;
     total++;
     if (chunkLen === MSG_STRING_CHUNK) {

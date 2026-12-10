@@ -430,6 +430,7 @@ export const pr_qcextensions: readonly QcExtension[] = [
   qcExtension("DP_QC_SINCOSSQRTPOW", [60, 61, 62, 97], 1),
   qcExtension("DP_QC_SPRINTF", [627]),
   qcExtension("DP_QC_VECTORVECTORS", [432]),
+  qcExtension("DP_SV_SETCOLOR", [401]),
   qcExtension("DP_SV_SPAWNFUNC_PREFIX", []),
   qcExtension(
     "FRIK_FILE",

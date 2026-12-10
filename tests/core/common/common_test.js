@@ -351,7 +351,7 @@ Deno.test("MSG_ReadCoord and MSG_ReadAngle handle all protocol modes, and MSG_Wr
   }
 });
 
-Deno.test("MSG_WriteString and MSG_ReadString preserve high-bit bytes, 0xFF termination, EOF, and 2047-byte cap", () => {
+Deno.test("MSG_WriteString and MSG_ReadString preserve high-bit bytes including 0xFF, EOF, and 2047-byte cap", () => {
   const savedNet = msg_state.net_message;
   try {
     // ASCII + empty round-trip
@@ -380,16 +380,16 @@ Deno.test("MSG_WriteString and MSG_ReadString preserve high-bit bytes, 0xFF term
     assertEqual(highBit.charCodeAt(2), 0xFFFE, "0xFE -> 0xFFFE");
     assertEqual(msg_state.msg_badread, false, "no badread on NUL");
 
-    // 0xFF terminates without setting msg_badread (WinQuake signed char -1)
+    // 0xFF is a character (QuakeSpasm's MSG_ReadString), not a terminator
     common.SZ_Clear(sb);
     common.MSG_WriteByte(sb, 0x61); // 'a'
-    common.MSG_WriteByte(sb, 0x62); // 'b'
     common.MSG_WriteByte(sb, 0xFF);
+    common.MSG_WriteByte(sb, 0x62); // 'b'
+    common.MSG_WriteByte(sb, 0x00);
     common.MSG_WriteByte(sb, 0x63); // 'c'
     common.MSG_BeginReading();
-    assertEqual(common.MSG_ReadString(), "ab", "0xFF stops string");
-    assertEqual(msg_state.msg_badread, false, "0xFF does not set badread");
-    assertEqual(msg_state.msg_readcount, 3, "0xFF consumed");
+    assertEqual(common.MSG_ReadString(), "a\uFFFFb", "0xFF is kept");
+    assertEqual(msg_state.msg_readcount, 4, "read up to the NUL");
     assertEqual(common.MSG_ReadByte(), 0x63, "next byte intact");
 
     // EOF terminates and sets msg_badread
@@ -1009,4 +1009,14 @@ Deno.test("CRC_Block matches CRC_Init + CRC_ProcessByte + CRC_Value across full 
     byteByByte(payload, 0, payload.length),
     "out-of-bounds start/end clamped to buffer bounds",
   );
+});
+
+Deno.test("-game alone marks the game modified (common.c COM_InitFilesystem)", () => {
+  const plain = new CommandArgs();
+  plain.initArgv(["quake", "-rogue", "-dedicated", "-game"]);
+  assertEqual(plain.state.com_modified, false, "no -game directory");
+
+  const mod = new CommandArgs();
+  mod.initArgv(["quake", "-game", "mymod"]);
+  assertEqual(mod.state.com_modified, true, "-game");
 });
