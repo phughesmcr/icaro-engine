@@ -76,6 +76,7 @@ import {
   sv_qcvm,
 } from "./progs_state.ts";
 import { pr_brokenfloatconvert, pr_checkextension } from "./pr_builtins.ts";
+import { PROTOCOL_ICARO } from "../common/protocol_defs.ts";
 import {
   DPROGRAMS_SIZE,
   PR_HeaderError,
@@ -820,6 +821,11 @@ export function PR_LoadProgs(fileData: ArrayBuffer | null): void {
   // rotates pushers only once it asks for DP_SV_ROTATINGBMODEL
   qcvm.rotatingBmodel = false;
   qcvm.warnedRotatingBmodel = false;
+  // Quakespasm-Spiked PR_EnableExtensions: the rerelease's progs declares
+  // ex_centerprint and not centerprint
+  qcvm.qexProgs = ED_FindFunctionIndex("ex_centerprint") > 0 &&
+    ED_FindFunctionIndex("centerprint") <= 0;
+  qcvm.protocol = PROTOCOL_ICARO; // the server speaks only this (sv_main.ts)
 
   // Ironwail PR_EnableExtensions, for the server's progs
   pr_extfuncs.SV_ParseClientCommand = 0;

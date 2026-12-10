@@ -46,12 +46,18 @@ import {
   Cmd_FindCommand,
 } from "../console/cmd.ts";
 import {
+  Cvar_Create,
   Cvar_FindVar,
   Cvar_Set,
   cvar_t,
   Cvar_VariableValue,
 } from "../console/cvar.ts";
 import { PR_GlobalStruct, qcvm } from "./progs_state.ts";
+import {
+  PROTOCOL_ICARO,
+  PROTOCOL_RMQ,
+  PROTOCOL_VERSION,
+} from "../common/protocol_defs.ts";
 import { Sys_Random } from "../../platform/sys.ts";
 
 // BUILT-IN FUNCTIONS
@@ -401,7 +407,8 @@ export const pr_checkextension = new cvar_t("pr_checkextension", "1");
 /**
  * The extension names Ironwail knows (progs.h QCEXTENSIONS_ALL, in its order;
  * pr_exec.c pr_extnames). Index 0 is the standard instruction set. The
- * builtin table tags each extension builtin with one of these.
+ * builtin table tags each extension builtin with one of these. checkextension
+ * answers from `pr_qcextensions`, not from this list.
  */
 export const pr_extnames = [
   "STD_QC",
@@ -420,28 +427,92 @@ export const pr_extnames = [
   "KRIMZON_SV_PARSECLIENTCOMMAND",
 ];
 
-const FTE_QC_CHECKCOMMAND = 3;
+/** When checkextension may offer an extension, beyond its builtins existing */
+type QcExtensionGate =
+  /** always */
+  | 0
+  /** not to the 2021 rerelease's progs (Quakespasm-Spiked PR_NotQEX) */
+  | 1
+  /** when entities carry alpha (PR_Can_Ent_Alpha) */
+  | 2
+  /** when entities carry scale (PR_Can_Ent_Scale) */
+  | 3;
 
-/** Returns the known extension's index, or 0 for an unrecognized name. */
-export function PR_FindExtensionByName(name: string): number {
-  for (let i = 1; i < pr_extnames.length; i++) {
-    if (name === pr_extnames[i]) {
-      return i;
-    }
+/** One extension checkextension offers */
+interface QcExtension {
+  readonly name: string;
+  /** Builtin numbers it promises: each must be bound in the asking VM */
+  readonly builtins: readonly number[];
+  readonly gate: QcExtensionGate;
+  /** Its blocking cvar, `pr_ext_<name>` in lower case */
+  readonly cvar: string;
+}
+
+function qcExtension(
+  name: string,
+  builtins: readonly number[],
+  gate: QcExtensionGate = 0,
+): QcExtension {
+  return { name, builtins, gate, cvar: "pr_ext_" + name.toLowerCase() };
+}
+
+/**
+ * The extensions checkextension offers: Quakespasm-Spiked's list, less every
+ * name Icaro can't keep the whole promise of (FTEQW's QSG_Extensions gives
+ * each name's builtins). Not offered: `FRIK_FILE` (no fopen, fgets, fputs or
+ * fclose), `FTE_STRINGS` (only str2chr, chr2str and strconv), `EXT_CSQC`
+ * (no server side), `DP_SV_ROTATINGBMODEL` (see PF_checkextension), and the
+ * names whose builtins, fields or engine features aren't ported.
+ * @see Quakespasm-Spiked Quake/pr_ext.c qcextensions
+ * @see FTEQW engine/common/pr_bgcmd.c QSG_Extensions
+ */
+export const pr_qcextensions: readonly QcExtension[] = [
+  qcExtension("DP_CON_SET", []),
+  qcExtension("DP_CON_SETA", []),
+  qcExtension("DP_EF_NOSHADOW", []),
+  qcExtension("DP_ENT_ALPHA", [], 2),
+  qcExtension("DP_ENT_SCALE", [], 3),
+  qcExtension("DP_QC_AUTOCVARS", []),
+  qcExtension("DP_QC_ASINACOSATANATAN2TAN", [471, 472, 473, 474, 475]),
+  qcExtension("DP_QC_ETOS", [65]),
+  qcExtension("DP_QC_MINMAXBOUND", [94, 95, 96], 1),
+  qcExtension("DP_QC_MULTIPLETEMPSTRINGS", []),
+  qcExtension("DP_QC_SINCOSSQRTPOW", [60, 61, 62, 97], 1),
+  qcExtension("DP_QC_SPRINTF", [627]),
+  qcExtension("DP_QC_VECTORVECTORS", [432]),
+  qcExtension("FTE_QC_CHECKCOMMAND", [294]),
+  qcExtension("FTE_QC_INFOKEY", [80, 81], 1),
+  qcExtension("KRIMZON_SV_PARSECLIENTCOMMAND", [440, 441, 442]),
+];
+
+const pr_qcextension_index = new Map<string, QcExtension>(
+  pr_qcextensions.map((e) => [e.name, e]),
+);
+
+function PR_ExtensionGateOpen(gate: QcExtensionGate): boolean {
+  switch (gate) {
+    case 0:
+      return true;
+    case 1:
+      return qcvm.qexProgs === false;
+    case 2:
+      return qcvm.protocol !== PROTOCOL_VERSION;
+    case 3:
+      return qcvm.protocol === PROTOCOL_RMQ ||
+        qcvm.protocol === PROTOCOL_ICARO;
   }
-
-  return 0;
 }
 
 /**
  * float(string extname) checkextension = #99
  *
- * As Ironwail, answers true only for FTE_QC_CHECKCOMMAND, so that older
- * Arcane Dimensions builds (1.42, as in jam8) take their FTE code path and
- * not their buggy DP one. Every other name is false, even where all its
- * builtins exist: mods trust the answer. Ironwail's checked_ext and
- * advertised_ext bits only feed its developer warnings
- * (PR_CheckBuiltinExtension), which are not ported.
+ * As Quakespasm-Spiked, for the names in `pr_qcextensions`: true when the
+ * name's gate is open (not the rerelease's progs; entities that carry alpha
+ * or scale), every builtin it promises is bound in the asking VM (the
+ * client's has fewer), and its `pr_ext_<name>` cvar, made on the first
+ * question, isn't 0. Every other name is false. Ironwail answered only
+ * FTE_QC_CHECKCOMMAND, to keep Arcane Dimensions 1.42 off its broken DP path;
+ * Icaro targets the latest Arcane Dimensions instead.
  *
  * Asking for DP_SV_ROTATINGBMODEL lets the progs' pushers rotate
  * (`qcvm.rotatingBmodel`, SV_Physics_Pusher), as in Quakespasm-Spiked, whose
@@ -449,6 +520,7 @@ export function PR_FindExtensionByName(name: string): number {
  * where Quakespasm-Spiked says true, because world.ts doesn't clip against
  * a rotated brush model (Quakespasm-Spiked's world.c does), so a mod that
  * trusts it would get rotating doors that collide unrotated.
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_checkextension
  * @see Quakespasm-Spiked Quake/pr_ext.c PR_CanPushRotate
  */
 export function PF_checkextension(): void {
@@ -456,8 +528,20 @@ export function PF_checkextension(): void {
   if (name === "DP_SV_ROTATINGBMODEL") {
     qcvm.rotatingBmodel = true;
   }
-  const i = PR_FindExtensionByName(name);
-  G_FLOAT_SET(OFS_RETURN, i === FTE_QC_CHECKCOMMAND ? 1 : 0);
+  G_FLOAT_SET(OFS_RETURN, PR_OffersExtension(name) ? 1 : 0);
+}
+
+function PR_OffersExtension(name: string): boolean {
+  const ext = pr_qcextension_index.get(name);
+  if (ext === undefined || PR_ExtensionGateOpen(ext.gate) === false) {
+    return false;
+  }
+  for (const n of ext.builtins) {
+    const b = qcvm.pr_builtins[n];
+    if (b === undefined || b === PF_Fixme) return false;
+  }
+  const v = Cvar_Create(ext.cvar, "1");
+  return v === null || v.value !== 0;
 }
 
 // maths stuff

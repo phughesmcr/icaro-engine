@@ -92,8 +92,8 @@ Corrections to the first pass:
 
 Decisions: D1 to D5 now cover all five engines, each standalone and without a
 recommendation; D6 to D9 are new, and D10 (`checkextension` answers) moved
-there from N14. The user decided D1 to D9 on 2026-12-10 (see the table at the
-top of [Decisions](#decisions)); D10 is undecided. The second pass also found
+there from N14. The user decided D1 to D10 on 2026-12-10 (see the table at the
+top of [Decisions](#decisions)). The second pass also found
 43 gaps, N1 to N43, most of them QSS and FTE extensions rather than
 regressions.
 
@@ -989,7 +989,7 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 - **FTEQW:** `engine/common/pr_bgcmd.c` the same set and `PF_randomvector`;
   `engine/server/pr_cmds.c` `PF_TraceToss`.
 - **Differs:** a mod that calls them without checking hits `PF_Fixme`'s
-  `PR_RunError`. `src/` can't answer `FTE_STRINGS` (D10) until it has them.
+  `PR_RunError`. `src/` doesn't offer `FTE_STRINGS` (D10) until it has them.
 - **Content:** AD calls `strstrofs` and `strncasecmp` behind its checks
   (read); mods reading `cvar_string`, inferred.
 - **Size:** S each; M for the set.
@@ -1148,7 +1148,7 @@ The code changes go in their own PRs.
 | D7 | Builtins #79 and #80 | QSS numbering: #80 is `infokey`; the rerelease's names bind by name only |
 | D8 | `ftos` and `vtos` format | As FTEQW: `Q_ftoa`; `pr_brokenfloatconvert` (default 0) restores `%5.1f` |
 | D9 | Rotating pushers | As QSS: only with `DP_SV_ROTATINGBMODEL`, never for the rerelease's progs |
-| D10 | `checkextension` answers | Undecided |
+| D10 | `checkextension` answers | As QSS, for the names whose builtins `src/` has; no Arcane Dimensions 1.42 workaround (only the latest AD is supported) |
 
 ### D1. Loose files and paks
 
@@ -1376,7 +1376,13 @@ is the same question.
 
 #### D10. `checkextension` answers
 
-**Undecided.** Moved here from the second pass's gaps (it was N14).
+**Decided (2026-12-10): as QSS, for the names `src/` can keep.** Icaro
+supports only the latest Arcane Dimensions, so Ironwail's 1.42 workaround
+goes. `pr_qcextensions` (`pr_builtins.ts`) offers 16 names, each only when
+every builtin it promises is bound in the asking VM, behind QSS's
+`PR_NotQEX` and protocol gates and its `pr_ext_<name>` cvars.
+`DP_SV_ROTATINGBMODEL` still says no (D9). Moved here from the second
+pass's gaps (it was N14).
 
 - **Area:** QuakeC. **Kind:** extension; refines the existing shared
   `checkextension` row, not a new gap.

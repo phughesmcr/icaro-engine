@@ -8,14 +8,23 @@ import * as cmd from "../../../src/core/console/cmd.ts";
 import { server_context } from "../../../src/core/host/server_context.ts";
 import * as common from "../../../src/core/common/common.ts";
 import {
+  Cvar_FindVar,
   Cvar_RegisterVariable,
+  Cvar_Set,
   cvar_t,
 } from "../../../src/core/console/cvar.ts";
 import {
   PF_Fixme,
   pr_checkextension,
   pr_extnames,
+  pr_qcextensions,
 } from "../../../src/core/progs/pr_builtins.ts";
+import {
+  PROTOCOL_FITZQUAKE,
+  PROTOCOL_ICARO,
+  PROTOCOL_RMQ,
+  PROTOCOL_VERSION,
+} from "../../../src/core/common/protocol_defs.ts";
 import {
   pr_extbuiltins,
   PR_InitBuiltins,
@@ -986,11 +995,54 @@ const PROBED_NAMES = [
   "fte_qc_checkcommand",
 ];
 
-Deno.test("checkextension answers true for exactly Ironwail's FTE_QC_CHECKCOMMAND, whose builtins all exist", () => {
+const OFFERED = "DP_CON_SET DP_CON_SETA DP_EF_NOSHADOW DP_ENT_ALPHA " +
+  "DP_ENT_SCALE DP_QC_AUTOCVARS DP_QC_ASINACOSATANATAN2TAN DP_QC_ETOS " +
+  "DP_QC_MINMAXBOUND DP_QC_MULTIPLETEMPSTRINGS DP_QC_SINCOSSQRTPOW " +
+  "DP_QC_SPRINTF DP_QC_VECTORVECTORS FTE_QC_CHECKCOMMAND FTE_QC_INFOKEY " +
+  "KRIMZON_SV_PARSECLIENTCOMMAND";
+
+// Asks checkextension for each name; returns the ones it offers
+function offered(names) {
+  const claimed = [];
+  for (const name of names) {
+    qcvm.pr_globals_float[OFS_RETURN] = 5;
+    call(99, name);
+    if (retF() !== 0) {
+      assertEqual(retF(), 1, name + " answers 1");
+      claimed.push(name);
+    }
+  }
+  return claimed;
+}
+
+const ALL_NAMES = [
+  ...new Set([
+    ...pr_extnames,
+    ...PROBED_NAMES,
+    ...pr_qcextensions.map((e) => e.name),
+  ]),
+];
+
+// Sets and later restores what checkextension reads besides the builtins
+function extState() {
+  const saved = { qex: qcvm.qexProgs, protocol: qcvm.protocol };
+  qcvm.qexProgs = false;
+  qcvm.protocol = PROTOCOL_ICARO;
+  return () => {
+    qcvm.qexProgs = saved.qex;
+    qcvm.protocol = saved.protocol;
+    for (const e of pr_qcextensions) {
+      if (Cvar_FindVar(e.cvar) !== null) Cvar_Set(e.cvar, "1");
+    }
+  };
+}
+
+Deno.test("checkextension offers Quakespasm-Spiked's names whose builtins all exist", () => {
   const restore = setup();
+  const restoreExt = extState();
 
   try {
-    // Ironwail's QCEXTENSIONS_ALL, in order
+    // Ironwail's QCEXTENSIONS_ALL, in order: the builtin table's tags
     assertEqual(
       pr_extnames.join(" "),
       "STD_QC FRIK_FILE FTE_STRINGS FTE_QC_CHECKCOMMAND DP_QC_ETOS " +
@@ -1000,25 +1052,29 @@ Deno.test("checkextension answers true for exactly Ironwail's FTE_QC_CHECKCOMMAN
       "extension names",
     );
 
-    const claimed = [];
-    for (const name of [...pr_extnames, ...PROBED_NAMES]) {
-      qcvm.pr_globals_float[OFS_RETURN] = 5;
-      call(99, name);
-      if (retF() !== 0) {
-        assertEqual(retF(), 1, name + " answers 1");
-        claimed.push(name);
-      }
-    }
-    assertEqual(claimed.join(" "), "FTE_QC_CHECKCOMMAND", "claimed");
+    const claimed = offered(ALL_NAMES);
+    assertEqual(
+      claimed.sort().join(" "),
+      OFFERED.split(" ").sort().join(" "),
+      "claimed",
+    );
 
-    // never claims more: every builtin of a claimed extension is implemented
+    // never claims more: every builtin a claimed extension lists is
+    // implemented, and it lists every builtin the table tags with its name
     const fixme = qcvm.pr_builtins[0];
-    for (const ext of claimed) {
-      const rows = pr_extbuiltins.filter((r) => r[3] === ext);
-      assertEqual(rows.length > 0, true, ext + " has builtins");
-      for (const [name, func, number] of rows) {
+    for (const ext of pr_qcextensions) {
+      for (const n of ext.builtins) {
+        assertEqual(qcvm.pr_builtins[n] !== fixme, true, ext.name + " #" + n);
+      }
+      for (const [name, func, number, tag] of pr_extbuiltins) {
+        if (tag !== ext.name) continue;
         assertEqual(func !== fixme, true, name + " is implemented");
         assertEqual(qcvm.pr_builtins[number], func, name + " is in its slot");
+        assertEqual(
+          ext.builtins.includes(number),
+          true,
+          ext.name + " lists " + name,
+        );
       }
     }
 
@@ -1031,7 +1087,78 @@ Deno.test("checkextension answers true for exactly Ironwail's FTE_QC_CHECKCOMMAN
       );
     }
   } finally {
+    restoreExt();
     restore();
+  }
+});
+
+Deno.test("checkextension declines PR_NotQEX names to the rerelease's progs", () => {
+  const restore = setup();
+  const restoreExt = extState();
+
+  try {
+    qcvm.qexProgs = true;
+    const claimed = offered(ALL_NAMES);
+    for (
+      const name of [
+        "DP_QC_MINMAXBOUND",
+        "DP_QC_SINCOSSQRTPOW",
+        "FTE_QC_INFOKEY",
+      ]
+    ) {
+      assertEqual(claimed.includes(name), false, name);
+    }
+    assertEqual(claimed.includes("DP_QC_SPRINTF"), true, "others stay");
+  } finally {
+    restoreExt();
+    restore();
+  }
+});
+
+Deno.test("checkextension offers alpha and scale only where entities carry them", () => {
+  const restore = setup();
+  const restoreExt = extState();
+
+  try {
+    const ask = (protocol) => {
+      qcvm.protocol = protocol;
+      return offered(["DP_ENT_ALPHA", "DP_ENT_SCALE"]).join(" ");
+    };
+    assertEqual(ask(PROTOCOL_ICARO), "DP_ENT_ALPHA DP_ENT_SCALE", "icaro");
+    assertEqual(ask(PROTOCOL_RMQ), "DP_ENT_ALPHA DP_ENT_SCALE", "999");
+    assertEqual(ask(PROTOCOL_FITZQUAKE), "DP_ENT_ALPHA", "666");
+    assertEqual(ask(PROTOCOL_VERSION), "", "15");
+  } finally {
+    restoreExt();
+    restore();
+  }
+});
+
+Deno.test("checkextension needs the asking VM's builtins and honours pr_ext_ cvars", () => {
+  const restore = setup();
+  const restoreExt = extState();
+
+  try {
+    // a VM without sprintf (the client's) isn't offered DP_QC_SPRINTF
+    const table = qcvm.pr_builtins.slice();
+    table[627] = table[0];
+    qcvm.pr_builtins = table;
+    assertEqual(offered(["DP_QC_SPRINTF"]).length, 0, "no sprintf");
+    qcvm.pr_builtins = restoreBuiltins();
+
+    // the first question makes the cvar; 0 blocks the name
+    assertEqual(offered(["DP_QC_ETOS"]).length, 1, "offered");
+    assertEqual(Cvar_FindVar("pr_ext_dp_qc_etos")?.string, "1", "made");
+    Cvar_Set("pr_ext_dp_qc_etos", "0");
+    assertEqual(offered(["DP_QC_ETOS"]).length, 0, "blocked");
+  } finally {
+    restoreExt();
+    restore();
+  }
+
+  function restoreBuiltins() {
+    PR_InitBuiltins();
+    return qcvm.pr_builtins;
   }
 });
 

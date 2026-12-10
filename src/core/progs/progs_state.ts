@@ -25,6 +25,7 @@
 // with them. Every other field is written directly.
 
 import { Sys_Error } from "../../platform/sys.ts";
+import { PROTOCOL_ICARO } from "../common/protocol_defs.ts";
 import type {
   ddef_t,
   dfunction_t,
@@ -216,6 +217,20 @@ export interface qcvm_t {
    */
   warnedRotatingBmodel: boolean;
   /**
+   * The progs is the 2021 rerelease's (it has `ex_centerprint` and no
+   * `centerprint`), whose builtin numbers clash with some extensions', so
+   * checkextension declines those. Set when a server progs loads.
+   * @see Quakespasm-Spiked Quake/progs.h qcvm_t.brokenbouncemissile
+   */
+  qexProgs: boolean;
+  /**
+   * The protocol this VM's entities travel in, which decides whether
+   * checkextension offers `DP_ENT_ALPHA` and `DP_ENT_SCALE`: the server's is
+   * always `PROTOCOL_ICARO`; the client's is the connection's or demo's.
+   * @see Quakespasm-Spiked Quake/pr_ext.c PF_checkextension
+   */
+  protocol: number;
+  /**
    * null for the server VM, whose edicts are server_context.sv's, read live
    * (PR_EdictTable, progs.ts)
    */
@@ -284,6 +299,8 @@ function PR_NewQCVM(edict_table: edict_table_t | null): qcvm_t {
     pr_effects_mask: -1,
     rotatingBmodel: false,
     warnedRotatingBmodel: false,
+    qexProgs: false,
+    protocol: PROTOCOL_ICARO,
     edict_table,
     pr_stack,
     pr_depth: 0,

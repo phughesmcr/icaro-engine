@@ -691,6 +691,9 @@ export function CL_LoadCSProgsFrom(
     Draw_ClearCachePicQC();
     CSQC_InitBuiltins();
     PR_EnableAutocvars();
+    // checkextension's DP_ENT_ALPHA and DP_ENT_SCALE (Quakespasm-Spiked
+    // PF_checkextension reads cl.protocol on a client)
+    qcvm.protocol = cl.protocol;
 
     csqc.drawhud = CSQC_Function("CSQC_DrawHud");
     csqc.drawscores = CSQC_Function("CSQC_DrawScores");
