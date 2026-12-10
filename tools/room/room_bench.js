@@ -225,9 +225,9 @@ function botFrame(now) {
     }
     bot.yaw = (bot.yaw + bot.turn + 360) % 360;
 
-    // clc_move (CL_SendMove, revision 5): time, a count of 1, then the
-    // move's sequence, msec (float), 3 x angle16, forward/side/up, buttons
-    // and impulse; then clc_delta
+    // clc_move (CL_SendMove, revision 6): time, a count of 1, then the
+    // move's sequence, msec (float), 3 x angle16, forward/side/up, buttons,
+    // impulse and view time (float); then clc_delta
     let o = 0;
     moveBuf[o++] = 3;
     moveView.setFloat32(o, bot.time, true);
@@ -252,6 +252,10 @@ function botFrame(now) {
     moveBuf[o++] = 1 | (Math.random() < 0.05 ? 2 : 0); // attack, sometimes jump
     moveBuf[o++] = bot.impulse;
     bot.impulse = 0;
+    // drawn a client's 1.5 snapshots behind the last one heard, so its shots
+    // are rewound (sv_antilag.ts)
+    moveView.setFloat32(o, bot.time > 0 ? bot.time - 1.5 / 60 : -1, true);
+    o += 4;
     if (bot.seq !== 0) {
       moveBuf[o++] = clc_delta;
       moveBuf[o++] = bot.seq & 255;

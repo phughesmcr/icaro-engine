@@ -71,6 +71,12 @@ import { sprintf } from "../src/core/console/console.ts";
 import { NET_DiagIncoming } from "../src/core/net/net_diag.ts";
 import { CL_SendCmd } from "../src/core/client/cl_main.ts";
 import { CL_SendMove } from "../src/core/client/cl_input.ts";
+import {
+  CL_LerpAddSnapshot,
+  CL_LerpReset,
+  CL_LerpTime,
+  CL_LerpUpdate,
+} from "../src/core/client/cl_lerp.ts";
 import { TC_BindClientHost } from "./support/client_host_bind.js";
 
 // CL_PredictMove / CL_SetUpPlayerPrediction state handling (PRED-1, -4, -5)
@@ -795,6 +801,34 @@ Deno.test("the predicted command holds the move shorts the server reads", () => 
       [200, -100, 40000 - 65536],
       "moves",
     );
+  });
+});
+
+Deno.test("a command keeps the time its frame drew the others at, or -1", () => {
+  withConnected(() => {
+    const realtime = host_timing.realtime;
+    try {
+      CL_LerpReset();
+      cl.movemessages = 0;
+      CL_SendMove({ forwardmove: 0, sidemove: 0, upmove: 0 });
+      const none = CL_GetFrame(CL_GetOutgoingSequence() - 1).viewtime;
+      assertEqual(none, -1, "not drawn at a render time");
+
+      for (let n = 1; n <= 8; n++) {
+        host_timing.realtime = n / 60;
+        CL_LerpAddSnapshot(n, 10 + n / 60);
+      }
+      assertEqual(CL_LerpUpdate(true), true, "drawn at a render time");
+      const drawn = CL_LerpTime();
+      assert(drawn > 10 && drawn < 10 + 8 / 60, "render time " + drawn);
+      cl.movemessages = 0;
+      CL_SendMove({ forwardmove: 0, sidemove: 0, upmove: 0 });
+      const frame = CL_GetFrame(CL_GetOutgoingSequence() - 1);
+      assertEqual(frame.viewtime, drawn, "the frame's render time");
+    } finally {
+      host_timing.realtime = realtime;
+      CL_LerpReset();
+    }
   });
 });
 
