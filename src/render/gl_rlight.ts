@@ -661,7 +661,10 @@ export function R_LightPoint(
 
   // QSS: a map's light grid replaces the floor trace. The trace still runs
   // for a shadow, which is drawn at lightspot (QSS leaves that stale).
-  const grid = mod_lightgrid.value !== 0 ? cl.worldmodel.lightgrid : null;
+  // (?? for a hand-built worldmodel without the field)
+  const grid = mod_lightgrid.value !== 0 ?
+    cl.worldmodel.lightgrid ?? null :
+    null;
   if (grid !== null && needSpot === false) {
     return R_LightGridPoint(grid, start);
   }
