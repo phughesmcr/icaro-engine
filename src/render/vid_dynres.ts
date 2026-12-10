@@ -208,13 +208,15 @@ export function DynRes_Expected(maxfps: number, vsync: number): number {
 /**
  * One rendered frame at time now (seconds, the frame loop's clock). Returns the
  * new level (an index into DYNRES_STEPS) when it changes, else -1. No refresh interval
- * shorter than minRefresh is expected (0 = no limit).
+ * shorter than minRefresh is expected (0 = no limit). floor is the lowest
+ * level, for a controller with steps of its own (r_part_cap.ts).
  */
 export function DynRes_Sample(
   st: DynResStateLike,
   now: number,
   maxfps: number,
   minRefresh = 0,
+  floor = DYNRES_STEPS.length - 1,
 ): number {
   const dt = now - st.last;
   const first = st.last === 0;
@@ -260,7 +262,7 @@ export function DynRes_Sample(
   if (st.slow >= DYNRES_DOWN_AFTER) {
     // the mean of the slow frames, not the EMA still catching up with them
     const mean = st.slow / st.slowFrames;
-    if (st.level < DYNRES_STEPS.length - 1) {
+    if (st.level < floor) {
       if (st.probeAt !== 0) {
         // the probe failed: wait longer before the next
         st.upDelay = Math.min(st.upDelay * 2, DYNRES_UP_DELAY_MAX);

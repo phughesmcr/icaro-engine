@@ -162,7 +162,8 @@ much of a frame the GPU's own work is, on this machine.)
 
 Each run opens a fresh page (so a fresh renderer) on one backend, with the CPU
 throttle already on, loads the map (or the attract demo, then `timedemo`), sets
-`god`, `notarget` and `host_maxfps 0`, and makes these passes over the path:
+`god`, `notarget`, `host_maxfps 0` and `r_part_adaptive 0`, and makes these
+passes over the path:
 
 1. **Warm-up:** shader and pipeline compiles. Not recorded.
 2. **Timed:** frame times, and main-thread time from CDP

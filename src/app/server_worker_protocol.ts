@@ -139,6 +139,8 @@ export type SW_WorkerMessage =
   | { readonly t: "status"; readonly id: number; readonly status: SW_Status }
   /** A tick has run; the next may come */
   | { readonly t: "tock" }
+  /** A map is about to load, which keeps the Worker from answering */
+  | { readonly t: "loading" }
   | { readonly t: "spawned"; readonly id: number; readonly ok: boolean }
   /** A save slot the server wrote (value) or removed (null) */
   | {
