@@ -62,7 +62,10 @@ the agent API's lockstep mode and the dev functions need synchronous access to
 `sv` and the edicts, and a page whose Worker fails to start (CSP, an old
 browser) falls back to it (`ready` within 10 s, or the page runs the server
 itself). One flag, read once at start: the cvar `host_serverworker`
-(archived, default 1 since PR 5; it takes effect from the next page load),
+(archived, default 1 since PR 5; it takes effect from the next page load;
+a config saved while the default was 0 lists `host_serverworker "0"`, as a
+config lists every archived cvar, and keeps that browser on the page from its
+second load on, until `host_serverworker 1`),
 and the allowlisted URL parameter `?serverworker=0|1`, which overrides it for
 the load and survives a `game` switch. `?agent=` keeps the server on the
 page, saying so on the console; the desktop app keeps it there too, for

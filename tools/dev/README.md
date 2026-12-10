@@ -31,7 +31,9 @@ to where the task was typed; a URL or a network share is refused. The script
 runs with the runner's permissions: read, write, the data folder's variables and
 `--allow-run=deno,node`, no network.
 
-The same script runs in a browser, on either renderer:
+The same script runs in a browser, on either renderer. Its pages open with
+`?serverworker=0`, so the server runs on the page, where the dev functions and
+`eval` reach it:
 
 ```bash
 deno task dev-run --backend browser --renderer webgl "$TMPDIR/hub.js"

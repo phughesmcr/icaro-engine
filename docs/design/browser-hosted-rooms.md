@@ -125,7 +125,8 @@ Tags, as in [always-on-hosting.md](../archive/always-on-hosting.md):
 
 Three candidates.
 
-**A. The main thread, as the C's listen server does (v1).** The engine already
+**A. The main thread, as the C's listen server does (v1; with
+`host_serverworker 0` since #PR5).** The engine already
 runs a full server in the tab for single player. The host's own client connects
 through loopback, and it skips prediction and lerp under `sv.active` [code:
 `src/core/client/cl_pred.ts`, `src/core/client/cl_main.ts`].
@@ -144,7 +145,7 @@ through loopback, and it skips prediction and lerp under `sv.active` [code:
   host's tab is hidden. Phones freeze a hidden page, Workers included, so there
   the host still keeps the tab in front.
 
-**B. A Worker running the dedicated-room loop (later, if the spike allows it).**
+**B. A Worker running the dedicated-room loop (the default since #PR5).**
 A second copy of the engine runs in a dedicated Worker, ticking at 20 Hz as
 `server/game_server.ts` does. The host's tab becomes an ordinary client of it
 over a `MessagePort` loopback, with prediction and lerp like any joiner. The
