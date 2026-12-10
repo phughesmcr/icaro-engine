@@ -49,7 +49,11 @@ import {
   showpackets,
 } from "./net_diag.ts";
 import { server_context } from "../host/server_context.ts";
-import { localServerForward, localServerLink } from "../host/local_server.ts";
+import {
+  localServer,
+  localServerForward,
+  localServerLink,
+} from "../host/local_server.ts";
 
 export { hostname, NET_FreeQSocket, NET_NewQSocket };
 import {
@@ -616,6 +620,10 @@ function NET_Listen_f() {
 
   net_state.listening = Q_atoi(Cmd_Argv(1)) ? true : false;
 
+  // Web-only: a server in a Worker listens there too. Here, the page's
+  // WebRTC driver answers a room's joiners and relays them to it.
+  if (localServerLink() !== null) localServerForward();
+
   const numdrivers = net_state.net_numdrivers;
   for (let i = 0; i < numdrivers; i++) {
     if (net_drivers[i].initialized === false) {
@@ -626,17 +634,15 @@ function NET_Listen_f() {
 }
 
 function MaxPlayers_f() {
-  // Web-only: a server in a Worker takes it, while it runs single player only
-  const link = localServerLink();
-  if (link !== null) {
-    if (Cmd_Argc() === 2 && Q_atoi(Cmd_Argv(1)) > 1 && link.rooms === false) {
-      Con_Printf(
-        "maxplayers above 1 needs host_serverworker 0: the server Worker " +
-          "runs single player only\n",
-      );
-      return;
-    }
+  // Web-only: a server in a Worker takes it, and listens there by the rule
+  // below. The page listens by it too, for its WebRTC driver to answer the
+  // room's joiners; the Worker's server, which checks the number, decides.
+  if (localServerLink() !== null) {
     localServerForward();
+    if (Cmd_Argc() !== 2 || localServer().active === true) return;
+    const n = Q_atoi(Cmd_Argv(1));
+    if (n <= 1 && net_state.listening) Cbuf_AddText("listen 0\n");
+    if (n > 1 && !net_state.listening) Cbuf_AddText("listen 1\n");
     return;
   }
 

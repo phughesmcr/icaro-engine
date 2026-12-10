@@ -98,6 +98,14 @@ export const HOSTHIDDEN_WARNING =
   "background the game slows or stops for everyone, and a phone stops it " +
   "when the screen locks.\n";
 
+/**
+ * The warning when the room's server runs in a Worker, whose clock keeps
+ * going in a background tab: only a locked phone stops it.
+ */
+export const HOSTHIDDEN_WORKER_WARNING =
+  "Keep the screen on while you host: a phone stops the game for everyone " +
+  "when the screen locks.\n";
+
 /** What the joiners are told when the host's tab is hidden. */
 export const HOSTHIDDEN_AWAY_MESSAGE =
   "The host's game is in the background: play may stall until it returns\n";
@@ -301,7 +309,13 @@ export function HostHidden_SetHosting(on: boolean): void {
   if (on === true) {
     Object.assign(hosthidden_stall, HostStall_New(performance.now()));
     WakeLock_Hold(HOSTHIDDEN_WAKE_REASON);
-    Con_Printf("%s", HOSTHIDDEN_WARNING);
+    // tellJoiners is set while the server runs in a Worker
+    Con_Printf(
+      "%s",
+      host_hidden_port.tellJoiners !== null ?
+        HOSTHIDDEN_WORKER_WARNING :
+        HOSTHIDDEN_WARNING,
+    );
     // The room was listed after the tab was hidden: count the time away
     // from now, so the return is reported as for a hide while hosting
     if (hosthidden_hidden === true) {
@@ -360,9 +374,14 @@ export function HostHidden_SetHidden(hidden: boolean): void {
 /**
  * svc_print msg to every spawned remote client, as SV_BroadcastPrintf does
  * but without the host's own player (the loopback connection, driver 0),
- * which gets HostHidden_ReturnMessage instead. Returns how many were told.
+ * which gets HostHidden_ReturnMessage instead. Returns how many were told:
+ * 0 when the server runs in a Worker, which tells them itself.
  */
 export function HostHidden_TellJoiners(msg: string): number {
+  if (host_hidden_port.tellJoiners !== null) {
+    host_hidden_port.tellJoiners(msg);
+    return 0;
+  }
   let told = 0;
   const svs = host_hidden_port.svs;
   if (svs === null || svs.clients.length === 0) return 0;

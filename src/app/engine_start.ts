@@ -468,7 +468,6 @@ export async function Engine_Start(
   const wanted = ServerWorker_Wanted({
     url: urlCfg.serverWorker,
     agent: urlCfg.agent !== null,
-    argv: parms.argv,
   });
   let serverWorkerNote = wanted.why;
   if (wanted.use === true && desktop !== null) {

@@ -1412,9 +1412,18 @@ export function Host_ShutdownServer(crash: boolean): void {
  * their connection close. Single player has no one to tell. Each send is
  * tried once, with no waiting, so closing the tab doesn't hang. pagehide also
  * fires when the page enters the back-forward cache; ending the game then is
- * deliberate, since a frozen page can't serve its players.
+ * deliberate, since a frozen page can't serve its players. A server in a
+ * Worker is asked to end the game there and the page's lobby room closes,
+ * but its svc_disconnect has to come back through this page, which won't
+ * wait for it: joiners see their connection close.
  */
 export function Host_PageHide() {
+  const link = localServerLink();
+  if (link !== null) {
+    const server = localServer();
+    if (server.active === true && server.maxClients > 1) link.shutdown(false);
+    return;
+  }
   if (sv.active === true && svs.maxclients > 1) {
     host_shutdown_nowait = true;
     try {

@@ -90,6 +90,11 @@ type RelaySend = Extract<RTCRelayMessage, { k: "send" }>;
 export function RTCRelay_Page(post: RTCRelayPost): {
   relay: RTCHostRelay;
   handle(message: RTCRelayMessage): void;
+  /**
+   * Closes every joiner's connection, for a Worker that stopped: no one
+   * there will close them.
+   */
+  closeAll(): void;
   /** Joiners whose connection is still open. */
   readonly joiners: number;
 } {
@@ -163,6 +168,9 @@ export function RTCRelay_Page(post: RTCRelayPost): {
       } else if (message.k === "close") {
         links.get(message.id)?.close();
       }
+    },
+    closeAll() {
+      for (const link of [...links.values()]) link.close();
     },
     get joiners() {
       return links.size;

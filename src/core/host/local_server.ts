@@ -91,11 +91,6 @@ export function setLocalServer(view: LocalServer | null): void {
  * runs in its own thread.
  */
 export interface LocalServerLink {
-  /**
-   * Whether a game for more than one player may start there. False until
-   * rooms run in the Worker, so `maxplayers` above 1 is refused.
-   */
-  readonly rooms: boolean;
   /** Runs a server command's text there, as typed (`changelevel e1m2`). */
   command(text: string): void;
   /**
