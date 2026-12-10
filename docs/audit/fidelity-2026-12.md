@@ -1065,7 +1065,7 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 - **Size:** S for `EndFrame` and `SV_PausedTic`; L for `SV_RunClientCommand`
   and `SV_PlayerPhysics`.
 
-#### N32. HDR-only lighting falls back to grey
+#### N32. HDR-only lighting falls back to grey **Fixed (#826)**
 
 - **Area:** Model. **Kind:** extension (QuakeSpasm and Ironwail lack it).
 - **`src/`:** `src/core/model/bsp_external.ts` `loadLightingData`: `.lit`
