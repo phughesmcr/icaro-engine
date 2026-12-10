@@ -543,6 +543,28 @@ Deno.test("a track in no pak is only looked for as loose files", async () => {
   });
 });
 
+Deno.test("a loose track the directory is known to have comes before its pak's, as Quakespasm-Spiked searches", async () => {
+  pak.COM_SetUserFiles(
+    new Map([["known/mod/music/track02.ogg", new Blob(["loose"])]]),
+  );
+  try {
+    await mountPaks({ "known/mod": { "music/track02.ogg": "pak" } });
+  } finally {
+    pak.COM_SetUserFiles(new Map());
+  }
+
+  cd_audio.CDAudio_SetMusicExtensions(["ogg"]);
+  try {
+    assertEqual(
+      cd_audio.CDAudio_TrackURLs(2, ["known/mod"]).join(" "),
+      "known/mod/music/track02.ogg pak:known/mod/music/track02.ogg",
+      "candidates",
+    );
+  } finally {
+    cd_audio.CDAudio_SetMusicExtensions(null);
+  }
+});
+
 Deno.test("of a directory's paks, the later one's track plays, as common.c searches", async () => {
   const paks = new Map(
     ["pak0", "pak1"].map((name) => [

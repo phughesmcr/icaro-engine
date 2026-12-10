@@ -138,13 +138,12 @@ export async function Desktop_ListLooseFiles(dir) {
 
 /**
  * The listing of a -basedir game directory (Desktop_ListingDir's dir, "" for
- * id1), from the first of <basedir>/<dir> and <basedir>/id1/<dir> that is a
- * directory inside basedir, or null.
+ * id1): <basedir>/<dir>, or <basedir>/id1 for id1, when it is a directory
+ * inside basedir; else null. A game directory is never id1's subfolder
+ * (static/maps/ is id1's maps, not a game called maps).
  */
 async function basedirListing(dir, basedir) {
-  const candidates = dir === "" ?
-    [joinPath(basedir, "id1")] :
-    [joinPath(basedir, dir), joinPath(basedir, "id1/" + dir)];
+  const candidates = [joinPath(basedir, dir === "" ? "id1" : dir)];
   let realRoot;
   try {
     realRoot = await realpath(basedir);

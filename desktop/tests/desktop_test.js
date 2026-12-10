@@ -459,6 +459,18 @@ Deno.test("desktop files: handler enforces host, token, ranges, and blocks symli
       404,
       "missing game directory",
     );
+    assertJson(
+      (await get("/static/maps/" + DESKTOP_LOOSE_LISTING)).status,
+      404,
+      "id1's maps/ is no game directory",
+    );
+    assertJson(
+      (await get("/static/" + DESKTOP_LOOSE_LISTING, {
+        "x-icaro-token": "bad",
+      })).status,
+      403,
+      "a listing needs the token",
+    );
 
     assertJson((await get("/", { range: "bytes=20-" })).status, 416, "416");
     assertJson((await get("/", { host: "evil:4321" })).status, 403, "host");

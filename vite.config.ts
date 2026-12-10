@@ -342,7 +342,12 @@ function icaroGameDataPlugin(): Plugin {
       const listingDir = Desktop_ListingDir(path);
       if (listingDir !== null) {
         let body: string | null = null;
-        for (const candidate of DataDir_Candidates(rest, data)) {
+        // A game directory is never id1's subfolder (static/maps/ is id1's
+        // maps, not a game called maps): only id1's own listing comes from it
+        const candidates = DataDir_Candidates(rest, data).filter((path) =>
+          listingDir === "" || path === data + rest
+        );
+        for (const candidate of candidates) {
           body = await Desktop_ListLooseFiles(
             candidate.slice(0, -DESKTOP_LOOSE_LISTING.length),
           );
