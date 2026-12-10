@@ -24,7 +24,11 @@ import {
   createComArgsState,
 } from "../../../src/core/common/com_args_state.ts";
 import { scanComToken } from "../../../src/core/common/parse.ts";
-import { COM_SkipPath } from "../../../src/core/common/path.ts";
+import {
+  COM_FileBase,
+  COM_SkipPath,
+  COM_StripExtension,
+} from "../../../src/core/common/path.ts";
 import {
   COM_AdvanceLineWrapped,
   COM_WordWrap,
@@ -1009,4 +1013,18 @@ Deno.test("CRC_Block matches CRC_Init + CRC_ProcessByte + CRC_Value across full 
     byteByByte(payload, 0, payload.length),
     "out-of-bounds start/end clamped to buffer bounds",
   );
+});
+
+Deno.test("COM_StripExtension strips only a filename's extension (QuakeSpasm)", () => {
+  assertEqual(COM_StripExtension("maps/e1m1.bsp"), "maps/e1m1", "extension");
+  assertEqual(COM_StripExtension("a.b.lit"), "a.b", "the last one");
+  assertEqual(COM_StripExtension("a.b/c"), "a.b/c", "a directory's dot");
+  assertEqual(COM_StripExtension(".cfg"), ".cfg", "a leading dot");
+  assertEqual(COM_StripExtension(""), "", "empty");
+});
+
+Deno.test("COM_FileBase gives ?model? for a name under two characters (QuakeSpasm)", () => {
+  assertEqual(COM_FileBase("progs/player.mdl"), "player", "base name");
+  assertEqual(COM_FileBase("maps/start"), "start", "no extension");
+  assertEqual(COM_FileBase("progs/a.mdl"), "?model?", "one letter");
 });
