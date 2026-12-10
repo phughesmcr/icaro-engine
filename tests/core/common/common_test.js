@@ -1010,3 +1010,13 @@ Deno.test("CRC_Block matches CRC_Init + CRC_ProcessByte + CRC_Value across full 
     "out-of-bounds start/end clamped to buffer bounds",
   );
 });
+
+Deno.test("-game alone marks the game modified (common.c COM_InitFilesystem)", () => {
+  const plain = new CommandArgs();
+  plain.initArgv(["quake", "-rogue", "-dedicated", "-game"]);
+  assertEqual(plain.state.com_modified, false, "no -game directory");
+
+  const mod = new CommandArgs();
+  mod.initArgv(["quake", "-game", "mymod"]);
+  assertEqual(mod.state.com_modified, true, "-game");
+});
