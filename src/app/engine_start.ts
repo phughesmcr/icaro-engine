@@ -601,7 +601,8 @@ export async function Engine_Start(
   A11y_Start();
   if (urlCfg.agent !== null) Agent_Attach(urlCfg.agent);
   if (urlCfg.map !== null && roomId === null) {
-    Agent_NewGame(urlCfg.map, urlCfg.skill).catch((e) => console.error(e));
+    Agent_NewGame(urlCfg.map, urlCfg.skill, urlCfg.listen !== null)
+      .catch((e) => console.error(e));
   }
 
   // Expose for debugging
