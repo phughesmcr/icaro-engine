@@ -268,6 +268,8 @@ More that a script can ask for. All are off unless asked.
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `ticrate`             | the room's `-ticrate`: seconds per server tick, 1/60 by default, as the room's own                                                                                                                                            |
 | `impair`              | where profiles are applied: `"cvars"` (default, as above) or `"socket"`                                                                                                                                                        |
+| `cvars`               | cvars the room sets before the first client joins, name to value: `{ sv_antilag: 0, sv_guestcheats: 1 }`                                                                                                                       |
+| client `aim`          | a player slot: in the window the client turns each frame to face that player where the last frame drew it (lag compensation)                                                                                                   |
 | client `probe`        | `{ every }`: sends an impulse or a jump every `every` seconds, which must exceed the round trip plus a server frame. For a player standing still, with no `moves`; needs an axe and a shotgun (LibreQuake, not Icaro's base) |
 | client `fps`          | frames a second once signed on, 1 to 72 (default 72): a device that draws slower than the room ticks. The process sleeps 1/`fps` s between frames, so it runs a little slower (28.4 frames a second at 30)                  |
 
@@ -291,7 +293,9 @@ wall time inside each server tick; `room_preload.ts` also reports `tickP99Ms` an
 the room's memory, for `tools/room/room_bench.js`; `sounds` and `tempents`: what
 QuakeC's `sound()` and `WriteByte(MSG_BROADCAST, SVC_TEMPENTITY)` put in
 `sv.datagram`, which every client's datagram carries unless `choked`; the
-engine's own water splashes aren't counted), and per client:
+engine's own water splashes aren't counted; `particles`: QuakeC's
+`particle()` calls, the blood of each bullet that hit something that bleeds),
+and per client:
 
 | field    | what                                                                                                                                                  |
 | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -310,4 +314,6 @@ run it and print its tables. `scenarios/movers.js` measures prediction on a lift
 and at a pair of sliding doors; its header says how to run it.
 `scenarios/slow_client.js` runs a 72 and a 30 frames a second client, both
 shooting, against a 60 Hz room: compare each client's `parsed` with the room's
-`ticks`, `sounds` and `tempents`.
+`ticks`, `sounds` and `tempents`. `scenarios/antilag.js` runs a shooter at
+100 ms that tracks a strafing target, with the room's `sv_antilag` at 1 and
+then 0: compare the room's `particles` (hits) and `tempents` (misses).

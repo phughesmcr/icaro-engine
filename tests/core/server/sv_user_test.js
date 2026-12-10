@@ -331,6 +331,7 @@ function clientCorpus({ FZ_Bytes }, common, protocol, names) {
         for (let i = 0; i < 3; i++) MSG_WriteShort(m, 200);
         MSG_WriteByte(m, 3);
         MSG_WriteByte(m, 10);
+        MSG_WriteFloat(m, 0.5); // view time
       }
     });
   const ext = (length, payload) =>
@@ -370,7 +371,7 @@ function clientCorpus({ FZ_Bytes }, common, protocol, names) {
     bad: [
       // a clc_move of no moves, and of more than CLC_MOVE_BACKUP
       Uint8Array.of(protocol.clc_move, 0, 0, 0, 0, 0),
-      Uint8Array.of(protocol.clc_move, 0, 0, 0, 0, 4, ...new Array(80).fill(0)),
+      Uint8Array.of(protocol.clc_move, 0, 0, 0, 0, 4, ...new Array(96).fill(0)),
       ext(1, 0),
       ext(0x7fff, 4),
       ext(0xffff, 4),
@@ -446,19 +447,20 @@ async function reader() {
 }
 
 /**
- * One clc_move as CL_SendMove writes it (revision 5): the ping time, then
+ * One clc_move as CL_SendMove writes it (revision 6): the ping time, then
  * each of `moves`, oldest first, with no look angles and no movement but
- * forward
+ * forward, and its view time (none by default)
  */
 function move(...moves) {
   const bytes = [clc_move, 0, 0, 0, 0, moves.length];
   for (const m of moves) {
-    const { sequence = 0, msec = 0, forwardmove = 0 } = m;
+    const { sequence = 0, msec = 0, forwardmove = 0, viewtime = -1 } = m;
     const length = new Uint8Array(new Float32Array([msec]).buffer);
     bytes.push(sequence & 0xff, (sequence >> 8) & 0xff, ...length);
     bytes.push(...new Array(6).fill(0)); // angles
     bytes.push(forwardmove & 0xff, (forwardmove >> 8) & 0xff, 0, 0, 0, 0);
     bytes.push(m.buttons ?? 0, m.impulse ?? 0);
+    bytes.push(...new Uint8Array(new Float32Array([viewtime]).buffer));
   }
   return Uint8Array.of(...bytes);
 }

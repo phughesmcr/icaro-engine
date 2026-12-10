@@ -48,10 +48,12 @@ import {
   cl_moveacks,
   CL_MoveAngles,
   cl_movemsec,
+  cl_moveviewtime,
   CL_QuantizeAngle,
   CL_SetCommandNetSequence,
   CL_StoreCommand,
 } from "./cl_pred.ts";
+import { CL_LerpFromSequence, CL_LerpTime } from "./cl_lerp.ts";
 import { host_timing } from "../host/host_state.ts";
 
 // cl_input.c's, defined in cl_shared.ts and cl_pred.ts so the client's lower
@@ -607,11 +609,17 @@ export function CL_SendMove(cmd: usercmd_t): void {
   _sendmove_predCmd.upmove = (cmd.upmove << 16) >> 16;
   _sendmove_predCmd.buttons = bits;
   const netSequence = cls.netcon != null ? (cls.netcon.sendSequence | 0) : -1;
+  // revision 6: the time the frame on screen drew the other players at
+  // (CL_SendCmd runs before this frame's CL_LerpUpdate), which the server
+  // rewinds this move's shots to (sv_antilag.ts); -1 when they weren't
+  // drawn at one (a listen host, demos, cl_nolerp)
+  const viewtime = CL_LerpFromSequence() >= 0 ? CL_LerpTime() : -1;
   const cmdSequence = CL_StoreCommand(
     _sendmove_predCmd,
     host_timing.realtime,
     netSequence,
     impulse,
+    viewtime,
   );
 
   // send the movement message
@@ -640,6 +648,9 @@ export function CL_SendMove(cmd: usercmd_t): void {
       MSG_WriteShort(buf, frame.cmd.upmove);
       MSG_WriteByte(buf, frame.cmd.buttons);
       MSG_WriteByte(buf, frame.impulse);
+      if (cl_moveviewtime === true) {
+        MSG_WriteFloat(buf, frame.viewtime);
+      }
     }
   } else {
     for (let i = 0; i < 3; i++) {

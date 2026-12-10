@@ -434,6 +434,13 @@ string  sounds[]...   then a 0 byte
   clock allows and moves a client that has fallen 0.25 s behind itself. The
   server-to-client stream is revision 4's, so the same table reads it; the
   client sends the new `clc_move` only on a revision 5 stream.
+- **Revision 6 gives moves their view time.** Each move in a `clc_move` ends
+  with a `float`: the server time its frame drew the other players at
+  (`CL_LerpTime`), or -1 for none. The server rewinds the other players to it,
+  at most 0.5 s back, for that move's hitscan traces (`sv_antilag`,
+  `src/core/server/sv_antilag.ts`), so a modified client can pick its rewind
+  within that window. The server-to-client stream is revision 4's; the client
+  writes the view time only on a revision 6 stream.
 - **Revision 1 has today's features**, on the new numbers. It includes 32-bit
   coordinates, short model and sound indexes, packet entities, `svc_playerinfo`,
   the SU and SND extension bits, and entity alpha. These are not capabilities.
