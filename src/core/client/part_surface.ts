@@ -6,7 +6,7 @@
  * frame (render/r_part_script.ts), after it has marked what it sees.
  */
 
-import { Cvar } from "../console/cvar.ts";
+import { Cvar } from "../console/cvar_registry.ts";
 import { comParse } from "../common/common.ts";
 import { createParseState } from "../common/parse_state.ts";
 import { conDPrintf } from "../common/con_print.ts";

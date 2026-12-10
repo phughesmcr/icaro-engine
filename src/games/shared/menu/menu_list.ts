@@ -21,7 +21,7 @@ import {
   K_PGUP,
   K_RIGHTARROW,
   K_UPARROW,
-} from "../../../core/keys/keys.ts";
+} from "../../../platform/ports/input_port.ts";
 
 const SEARCH_TYPE_TIMEOUT = 1.5;
 const SEARCH_ERASE_TIMEOUT = 1.5;

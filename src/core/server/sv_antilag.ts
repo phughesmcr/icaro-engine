@@ -20,7 +20,8 @@
  * @module
  */
 
-import { Cvar, cvarRegisterVariable } from "../console/cvar.ts";
+import { cvarRegisterVariable } from "../console/cvar.ts";
+import { Cvar } from "../console/cvar_registry.ts";
 import { MAX_SERVER_CLIENTS } from "../common/engine_defs.ts";
 import type { Vec3Read } from "../common/mathlib.ts";
 import type { Edict } from "../progs/progs.ts";

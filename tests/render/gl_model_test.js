@@ -19,9 +19,8 @@ const { cvarFindVar, cvarRegisterVariable, cvarSet, cvarWriteVariables } =
   await import("../../src/core/console/cvar.ts");
 const { VID_SetPalette } = await import("../../src/platform/vid_state.ts");
 const gl_warp = await import("../../src/render/gl_warp.ts");
-const { cmdExecuteString, srcCommand } = await import(
-  "../../src/core/console/cmd.ts"
-);
+const { cmdExecuteString } = await import("../../src/core/console/cmd.ts");
+const { srcCommand } = await import("../../src/core/console/cmd_state.ts");
 const { createModelState, model_state } = await import(
   "../../src/core/model/model_state.ts"
 );

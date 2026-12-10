@@ -23,18 +23,6 @@ import {
   MAX_DEMOS,
 } from "../host/client_host.ts";
 
-export { DLight, Efrag, Entity, MAX_DLIGHTS, MAX_VISEDICTS };
-
-// client.h's connection states, SIGNONS and MAX_DEMOS live in client_host.ts,
-// which the host reads them from without importing the client
-export {
-  ca_connected,
-  ca_dedicated,
-  ca_disconnected,
-  MAX_DEMOS,
-  SIGNONS,
-} from "../host/client_host.ts";
-
 // Deliberate deviation: the limits below are raised to Ironwail's values
 // (id: MAX_BEAMS 24, MAX_TEMP_ENTITIES 64, MAX_STATIC_ENTITIES 128,
 // MAX_VISEDICTS 256) so larger maps don't drop entities.

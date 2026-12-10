@@ -11,9 +11,8 @@ import {
   cmdAddCommand,
   cmdArgv,
   cmdForwardToServer,
-  srcCommand,
 } from "../../core/console/cmd.ts";
-import { cmdState } from "../../core/console/cmd_state.ts";
+import { cmdState, srcCommand } from "../../core/console/cmd_state.ts";
 import type { GameModule } from "../../core/game/game_module.ts";
 import { Host_CheatAllowed } from "../../core/host/host_cmd.ts";
 import { host_state } from "../../core/host/host_state.ts";

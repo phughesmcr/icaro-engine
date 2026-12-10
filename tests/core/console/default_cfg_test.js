@@ -10,6 +10,9 @@ await import("../../../src/render/gl_rsurf.ts");
 const common = await import("../../../src/core/common/common.ts");
 const cmd = await import("../../../src/core/console/cmd.ts");
 const cvar = await import("../../../src/core/console/cvar.ts");
+const cvar_registry = await import(
+  "../../../src/core/console/cvar_registry.ts"
+);
 const sprintf_ns = await import("../../../src/core/console/sprintf.ts");
 const keys = await import("../../../src/core/keys/keys.ts");
 const { keyStringToKeynum, keybindings } = await import(
@@ -48,7 +51,7 @@ for (
   ], ["viewsize", "100"]]
 ) {
   if (cvar.cvarFindVar(name) === null) {
-    cvar.cvarRegisterVariable(new cvar.Cvar(name, value));
+    cvar.cvarRegisterVariable(new cvar_registry.Cvar(name, value));
   }
 }
 
@@ -155,7 +158,7 @@ const MOVE_KEYS = ["w", "s", "a", "d", "SPACE", "MOUSE1"];
 
 for (const name of ["cl_forwardspeed", "cl_backspeed"]) {
   if (cvar.cvarFindVar(name) === null) {
-    cvar.cvarRegisterVariable(new cvar.Cvar(name, "200"));
+    cvar.cvarRegisterVariable(new cvar_registry.Cvar(name, "200"));
   }
 }
 

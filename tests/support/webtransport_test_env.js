@@ -10,18 +10,6 @@ const {
   delay,
   waitFor,
 } = await import("./net_driver.js");
-export {
-  captureOutput,
-  message,
-  net,
-  net_message,
-  net_state,
-  netFraming,
-  netMain,
-  netQsocket,
-  svCheckForNewClients,
-  svs,
-} from "./net_driver.js";
 export const server = await import("../../server/net_webtransport_server.ts");
 const { createFakeWebTransportPair } = await import("./fake_webtransport.js");
 

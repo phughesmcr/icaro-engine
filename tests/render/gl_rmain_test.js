@@ -8,9 +8,8 @@ const gl_rmain = await import("../../src/render/gl_rmain.ts");
 const glquake = await import("../../src/render/glquake.ts");
 const chase = await import("../../src/core/client/chase.ts");
 const cvar = await import("../../src/core/console/cvar.ts");
-const { cl, clDlights, MAX_DLIGHTS } = await import(
-  "../../src/core/client/client.ts"
-);
+const { cl, clDlights } = await import("../../src/core/client/client.ts");
+const { MAX_DLIGHTS } = await import("../../src/core/common/engine_defs.ts");
 const view = await import("../../src/core/client/view.ts");
 const { quakeClientAssets } = await import("../../src/games/quake/assets.ts");
 const { TR_BindClient, clFrame } = await import("../support/render_bind.js");

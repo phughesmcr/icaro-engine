@@ -50,21 +50,14 @@ import {
   scr_conalpha,
 } from "./gl_draw.ts";
 import {
-  Cvar,
   cvarRegisterVariable,
   cvarSet,
   cvarSetValue,
   cvarVariableValue,
 } from "../console/cvar.ts";
+import { Cvar } from "../console/cvar_registry.ts";
 import { cmdAddCommand } from "../console/cmd.ts";
-import {
-  key_console,
-  key_game,
-  key_message,
-  keyBeginModal,
-  keyModalYes,
-  keySetExternals,
-} from "../keys/keys.ts";
+import { keyBeginModal, keyModalYes, keySetExternals } from "../keys/keys.ts";
 import { host_timescale } from "../host/host.ts";
 import {
   GL_ContextLoss_Init,
@@ -90,7 +83,12 @@ import { scr_state, scr_viewsize } from "./scr_state.ts";
 import { host_timing } from "../host/host_state.ts";
 import { conState } from "../console/con_state.ts";
 import { keyState } from "../keys/key_state.ts";
-import { INPUT_RegisterPort } from "../../platform/ports/input_port.ts";
+import {
+  INPUT_RegisterPort,
+  key_console,
+  key_game,
+  key_message,
+} from "../../platform/ports/input_port.ts";
 
 // GL SCREEN STATE
 

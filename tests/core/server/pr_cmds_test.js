@@ -77,7 +77,7 @@ import "../../../src/core/host/host.ts";
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/gl_rsurf.ts");
 const common = await import("../../../src/core/common/common.ts");
-const net = await import("../../../src/core/net/net.ts");
+const net_framing = await import("../../../src/platform/net/net_framing.ts");
 const { OFS_PARM1 } = await import("../../../src/core/progs/pr_comp.ts");
 const progs = await import("../../../src/core/progs/progs.ts");
 const server = await import("../../../src/core/server/server.ts");
@@ -485,26 +485,26 @@ Deno.test("localsound is dropped when the client message is nearly full", () => 
 
 Deno.test("the client parses svc_localsound and goes on to the next message", () => {
   const saved = {
-    data: net.net_message.data,
-    maxsize: net.net_message.maxsize,
-    cursize: net.net_message.cursize,
+    data: net_framing.net_message.data,
+    maxsize: net_framing.net_message.maxsize,
+    cursize: net_framing.net_message.cursize,
   };
   const savedCommon = msgState.net_message;
   const savedPrecache = cl.soundPrecache[2];
   try {
-    msgState.net_message = net.net_message;
-    net.net_message.data = new Uint8Array(64);
-    net.net_message.maxsize = 64;
+    msgState.net_message = net_framing.net_message;
+    net_framing.net_message.data = new Uint8Array(64);
+    net_framing.net_message.maxsize = 64;
 
     // a precached sound: sLocalSound returns at once, as sound isn't started
     cl.soundPrecache[2] = { name: "items/r_item1.wav" };
-    common.szClear(net.net_message);
-    common.msgWriteByte(net.net_message, svc_localsound);
-    common.msgWriteByte(net.net_message, 0);
-    common.msgWriteByte(net.net_message, 2);
-    common.msgWriteByte(net.net_message, svc_localsound);
-    common.msgWriteByte(net.net_message, 0);
-    common.msgWriteByte(net.net_message, 3);
+    common.szClear(net_framing.net_message);
+    common.msgWriteByte(net_framing.net_message, svc_localsound);
+    common.msgWriteByte(net_framing.net_message, 0);
+    common.msgWriteByte(net_framing.net_message, 2);
+    common.msgWriteByte(net_framing.net_message, svc_localsound);
+    common.msgWriteByte(net_framing.net_message, 0);
+    common.msgWriteByte(net_framing.net_message, 3);
     printed.length = 0;
     clParseServerMessage();
     assertEqual(msgState.msgReadCount, 6, "read both messages");
@@ -515,9 +515,9 @@ Deno.test("the client parses svc_localsound and goes on to the next message", ()
     );
   } finally {
     cl.soundPrecache[2] = savedPrecache;
-    net.net_message.data = saved.data;
-    net.net_message.maxsize = saved.maxsize;
-    net.net_message.cursize = saved.cursize;
+    net_framing.net_message.data = saved.data;
+    net_framing.net_message.maxsize = saved.maxsize;
+    net_framing.net_message.cursize = saved.cursize;
     msgState.net_message = savedCommon;
   }
 });

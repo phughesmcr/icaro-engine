@@ -8,9 +8,12 @@ import { cls } from "../../../core/client/client.ts";
 import { SCR_ModalMessage } from "../../../core/draw/gl_screen.ts";
 import { cbufAddText } from "../../../core/console/cmd.ts";
 import { host_timing } from "../../../core/host/host_state.ts";
-import { key_game, key_menu } from "../../../core/keys/keys.ts";
 import { localServer } from "../../../core/host/local_server.ts";
-import { Touch_ExitFullscreen } from "../../../platform/ports/input_port.ts";
+import {
+  key_game,
+  key_menu,
+  Touch_ExitFullscreen,
+} from "../../../platform/ports/input_port.ts";
 import { M_InGame } from "./menu_dispatch.ts";
 import {
   LAUNCHER_COMMAND,

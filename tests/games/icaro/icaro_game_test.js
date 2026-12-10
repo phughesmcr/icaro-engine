@@ -22,27 +22,27 @@ import {
   cbufExecute,
   cmdExecuteString,
   cmdExists,
-  srcCommand,
 } from "../../../src/core/console/cmd.ts";
+import { srcCommand } from "../../../src/core/console/cmd_state.ts";
 import { conSetAgentHook } from "../../../src/core/console/console.ts";
 import { cvarFindVar, cvarSet } from "../../../src/core/console/cvar.ts";
 import { STAT_HEALTH } from "../../../src/core/common/engine_defs.ts";
 import { game_client_state } from "../../../src/core/game/game_client.ts";
-import {
-  K_DOWNARROW,
-  K_ENTER,
-  K_ESCAPE,
-  key_game,
-  key_menu,
-  keyEvent,
-} from "../../../src/core/keys/keys.ts";
+import { keyEvent } from "../../../src/core/keys/keys.ts";
 import { Host_WriteConfiguration } from "../../../src/core/host/host.ts";
 import { keyState } from "../../../src/core/keys/key_state.ts";
 import { OP_ADD_F, OP_DONE } from "../../../src/core/progs/pr_comp.ts";
 import { clQcvm } from "../../../src/core/progs/progs_state.ts";
 import { PROGHEADER_CRC } from "../../../src/core/server/progdefs.ts";
 import { sv, svs } from "../../../src/core/server/server.ts";
-import { input_port } from "../../../src/platform/ports/input_port.ts";
+import {
+  input_port,
+  K_DOWNARROW,
+  K_ENTER,
+  K_ESCAPE,
+  key_game,
+  key_menu,
+} from "../../../src/platform/ports/input_port.ts";
 import {
   Agent_Attach,
   Agent_Detach,

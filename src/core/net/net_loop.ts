@@ -3,13 +3,8 @@
 
 import { conPrintf, szClear, szWrite } from "../common/common.ts";
 import { Sys_Error } from "../../platform/sys.ts";
-import {
-  hostcache,
-  hostname,
-  NET_MAXMESSAGE,
-  net_message,
-  type qsocket_t,
-} from "./net.ts";
+import { hostcache, hostname, type qsocket_t } from "./net.ts";
+import { NET_MAXMESSAGE, net_message } from "../../platform/net/net_framing.ts";
 import type {
   NetReceived,
   NetSent,

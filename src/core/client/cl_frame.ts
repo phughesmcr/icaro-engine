@@ -14,7 +14,6 @@
 // the import cycle that once made them getters.
 
 import {
-  ca_connected,
   cl,
   clDlights,
   clEntities,
@@ -23,8 +22,8 @@ import {
   clStaticEntities,
   clTempEntities,
   clVisedicts,
-  SIGNONS,
 } from "./client.ts";
+import { ca_connected, SIGNONS } from "../host/client_host.ts";
 import { sv_gravity } from "../common/phys_cvars.ts";
 import { r_refdef } from "../draw/render.ts";
 import { cl_fog } from "../draw/gl_fog.ts";

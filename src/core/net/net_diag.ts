@@ -14,7 +14,7 @@
  */
 
 import { conPrintf } from "../common/common.ts";
-import { Cvar } from "../console/cvar.ts";
+import { Cvar } from "../console/cvar_registry.ts";
 import type { qsocket_t } from "./net.ts";
 
 export const showpackets = new Cvar("showpackets", "0");

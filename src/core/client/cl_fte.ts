@@ -87,7 +87,8 @@ import {
 import { MSG_ANGLE_FLOAT, msgState } from "../common/msg_state.ts";
 import { vectorCopy } from "../common/mathlib.ts";
 import { Host_EndGame, Host_Error } from "../host/host.ts";
-import { cl, clEntities, cls, SIGNONS } from "./client.ts";
+import { cl, clEntities, cls } from "./client.ts";
+import { SIGNONS } from "../host/client_host.ts";
 import { clState } from "./cl_state.ts";
 import { v_gunkick, vUpdatePunchAngles } from "./view.ts";
 import {

@@ -15,7 +15,8 @@ import {
   headless_wait_signon,
 } from "../../../src/app/headless_host.ts";
 import { contentGame } from "../../../src/app/client_games.ts";
-import { ca_connected, cl, cls } from "../../../src/core/client/client.ts";
+import { cl, cls } from "../../../src/core/client/client.ts";
+import { ca_connected } from "../../../src/core/host/client_host.ts";
 import {
   FL_GODMODE,
   FL_NOTARGET,

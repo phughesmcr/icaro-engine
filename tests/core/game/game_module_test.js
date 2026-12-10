@@ -5,9 +5,8 @@ import { assertEqual } from "../../support/assert.js";
 const common = await import("../../../src/core/common/common.ts");
 const cmd = await import("../../../src/core/console/cmd.ts");
 const { cmdState } = await import("../../../src/core/console/cmd_state.ts");
-const { cvarFindVar, Cvar } = await import(
-  "../../../src/core/console/cvar.ts"
-);
+const { cvarFindVar } = await import("../../../src/core/console/cvar.ts");
+const { Cvar } = await import("../../../src/core/console/cvar_registry.ts");
 const zone = await import("../../../src/core/common/zone.ts");
 const { prProfile } = await import("../../../src/core/progs/progs.ts");
 const pr_edict = await import("../../../src/core/progs/pr_edict.ts");

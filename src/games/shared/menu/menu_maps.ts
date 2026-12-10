@@ -4,6 +4,7 @@
 import { cbufAddText } from "../../../core/console/cmd.ts";
 import { cmdArgc, cmdArgv } from "../../../core/console/cmd.ts";
 import { conPrintf } from "../../../core/console/console.ts";
+import { localServer } from "../../../core/host/local_server.ts";
 import {
   K_ENTER,
   K_ESCAPE,
@@ -11,9 +12,8 @@ import {
   K_MWHEELUP,
   key_game,
   key_menu,
-} from "../../../core/keys/keys.ts";
-import { localServer } from "../../../core/host/local_server.ts";
-import { Touch_MenuShown } from "../../../platform/ports/input_port.ts";
+  Touch_MenuShown,
+} from "../../../platform/ports/input_port.ts";
 import { COM_ListGameDirs, COM_ListMaps } from "../../../core/pak/pak.ts";
 import {
   Host_ClientMapName,
