@@ -113,9 +113,9 @@ as Hexen II and custom Icaro games.
   servers do the same). `NET_PROTOCOL_VERSION` and `CCREQ_CONNECT`
   (`src/core/net/net.ts`, `:26`) are defined but nothing uses them. Loopback
   games and demos have no transport hello at all.
-- **Demos.** Recording must start before connecting
-  (`src/core/client/cl_demo.ts`), so a demo always starts with
-  `svc_serverinfo`. Demos from builds before 1015 stopped playing when 1015
+- **Demos.** A demo always starts with the signon: `record` while connected
+  heads it with the signon messages the client kept and what has changed
+  since (`src/core/client/cl_demo.ts`). Demos from builds before 1015 stopped playing when 1015
   arrived (`src/core/common/protocol_defs.ts:24-25`).
 
 ## What other engines do

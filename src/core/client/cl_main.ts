@@ -55,6 +55,7 @@ import {
   SV_RATE_DEFAULT,
 } from "../common/protocol_defs.ts";
 import {
+  CL_ClearSignons,
   CL_GetMessage,
   CL_PlayDemo_f,
   CL_Record_f,
@@ -382,7 +383,7 @@ export function CL_Disconnect(retry = false): void {
   }
 
   cls.demoplayback = cls.timedemo = false;
-  cls.signon = 0;
+  CL_ClearSignons();
   // Deliberate deviation, from QuakeSpasm/Ironwail (cl_main.c
   // CL_Disconnect): drop the intermission and the colour shifts, so the
   // console and menu aren't drawn under a stale intermission or tint.
@@ -551,7 +552,7 @@ export async function CL_EstablishConnection(
 
   cls.demonum = -1; // not in the demo loop now
   cls.state = ca_connected;
-  cls.signon = 0; // need all the signon messages before playing
+  CL_ClearSignons(); // need all the signon messages before playing
 
   // Web-only: remember the address for cl_reconnect.ts (remote servers only)
   CLR_Connected(host);

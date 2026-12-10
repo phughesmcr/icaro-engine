@@ -678,7 +678,9 @@ export function CL_SendMove(cmd: usercmd_t): void {
     const serverseq = CL_GetServerSequence();
     let frameDiff = (serverseq & 255) - (validseq & 255);
     if (frameDiff < 0) frameDiff += 256;
-    if (validseq !== 0 && frameDiff < PE_UPDATE_BACKUP - 1) {
+    if (
+      validseq !== 0 && !cls.demowaiting && frameDiff < PE_UPDATE_BACKUP - 1
+    ) {
       MSG_WriteByte(buf, clc_delta);
       MSG_WriteByte(buf, validseq & 255);
     }
