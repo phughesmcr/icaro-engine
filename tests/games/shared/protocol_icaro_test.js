@@ -56,6 +56,7 @@ const {
   PROTOCOL_FITZQUAKE,
   PROTOCOL_RMQ,
   ICARO_REVISION,
+  ICARO_BASELINE_BITS,
   svc_icaro_ext,
   svc_playerinfo,
   svc_packetentities,
@@ -315,8 +316,9 @@ Deno.test("svc_version switches the client from NetQuake 15 to PROTOCOL_ICARO", 
     // and back to PROTOCOL_ICARO in the same message
     common.MSG_WriteByte(m, svc_version);
     common.MSG_WriteLong(m, PROTOCOL_ICARO);
-    common.MSG_WriteByte(m, svc_spawnbaseline);
+    common.MSG_WriteByte(m, svc_spawnbaseline2);
     common.MSG_WriteShort(m, 9999);
+    common.MSG_WriteByte(m, ICARO_BASELINE_BITS);
     common.MSG_WriteShort(m, 3000); // model
     common.MSG_WriteShort(m, 300); // frame: a short (B_LARGEFRAME)
     common.MSG_WriteByte(m, 0);
@@ -1048,7 +1050,7 @@ Deno.test("FitzQuake's svcs are illegible under 15 and PROTOCOL_ICARO", () => {
   const cases = [
     // 42 under 15 is in "Icaro's own svcs are illegible under protocol 15"
     [PROTOCOL_VERSION, [svc_skybox, svc_bf, svc_fog, 43, 44]],
-    [PROTOCOL_ICARO, [svc_skybox, svc_bf, svc_fog, 43, 44]],
+    [PROTOCOL_ICARO, [svc_skybox, svc_bf, svc_fog]],
     [PROTOCOL_RMQ, [38, 45, 47, 48, 49]],
   ];
   for (const [protocol, svcs] of cases) {
@@ -1066,33 +1068,83 @@ Deno.test("FitzQuake's svcs are illegible under 15 and PROTOCOL_ICARO", () => {
   }
 });
 
-Deno.test("svc_spawnstatic and svc_spawnstaticsound read short indexes, frames and alpha", () => {
-  clientParse(PROTOCOL_ICARO, (m) => {
-    // PF_makestatic's layout
-    common.MSG_WriteByte(m, svc_spawnstatic);
-    common.MSG_WriteShort(m, MAX_MODELS - 1);
-    common.MSG_WriteShort(m, 777); // frame: a short
-    common.MSG_WriteByte(m, 0);
-    common.MSG_WriteByte(m, 1);
+// PF_makestatic's and PF_ambientsound's layout: revision 7 sends it as
+// FitzQuake's *2 messages, revisions 1 to 6 under id's numbers
+Deno.test("Icaro's statics read short indexes, frames and alpha", () => {
+  for (const revision of [ICARO_REVISION, 6]) {
+    const wide = revision === 6;
+    clientParse(
+      PROTOCOL_ICARO,
+      (m) => {
+        common.MSG_WriteByte(m, wide ? svc_spawnstatic : svc_spawnstatic2);
+        if (!wide) common.MSG_WriteByte(m, ICARO_BASELINE_BITS);
+        common.MSG_WriteShort(m, MAX_MODELS - 1);
+        common.MSG_WriteShort(m, 777); // frame: a short
+        common.MSG_WriteByte(m, 0);
+        common.MSG_WriteByte(m, 1);
+        for (let i = 0; i < 3; i++) {
+          common.MSG_WriteCoord(m, -6000);
+          common.MSG_WriteAngle(m, 0);
+        }
+        common.MSG_WriteByte(m, ENTALPHA_ENCODE(0.25));
+
+        common.MSG_WriteByte(
+          m,
+          wide ? svc_spawnstaticsound : svc_spawnstaticsound2,
+        );
+        for (let i = 0; i < 3; i++) common.MSG_WriteCoord(m, 7000);
+        common.MSG_WriteShort(m, 1500);
+        common.MSG_WriteByte(m, 255);
+        common.MSG_WriteByte(m, 64);
+      },
+      () => {
+        const ent = cl_static_entities[cl.num_statics - 1];
+        assertEqual(ent.baseline.modelindex, MAX_MODELS - 1, "static model");
+        assertEqual(ent.frame, 777, "static frame");
+        assertEqual(ent.skinnum, 1, "static skin after the short frame");
+        assertEqual(ent.origin[1], -6000, "static origin");
+        assertEqual(ent.alpha, ENTALPHA_ENCODE(0.25), "static alpha");
+      },
+      0,
+      revision,
+    );
+  }
+});
+
+// QuakeC writes these three with WriteByte and friends, in id's layout, with
+// the stream's coordinates
+Deno.test("QuakeC's static, sound and baseline in id's layout parse under PROTOCOL_ICARO", () => {
+  const entity = (m) => {
+    common.MSG_WriteByte(m, 9); // model
+    common.MSG_WriteByte(m, 2); // frame
+    common.MSG_WriteByte(m, 0); // colormap
+    common.MSG_WriteByte(m, 1); // skin
     for (let i = 0; i < 3; i++) {
-      common.MSG_WriteCoord(m, -6000);
+      common.MSG_WriteCoord(m, 5000);
       common.MSG_WriteAngle(m, 0);
     }
-    common.MSG_WriteByte(m, ENTALPHA_ENCODE(0.25));
-
-    // PF_ambientsound's layout
+  };
+  clientParse(PROTOCOL_ICARO, (m) => {
+    common.MSG_WriteByte(m, svc_spawnbaseline);
+    common.MSG_WriteShort(m, 30);
+    entity(m);
+    common.MSG_WriteByte(m, svc_spawnstatic);
+    entity(m);
     common.MSG_WriteByte(m, svc_spawnstaticsound);
-    for (let i = 0; i < 3; i++) common.MSG_WriteCoord(m, 7000);
-    common.MSG_WriteShort(m, 1500);
+    for (let i = 0; i < 3; i++) common.MSG_WriteCoord(m, 5000);
+    common.MSG_WriteByte(m, 3);
     common.MSG_WriteByte(m, 255);
     common.MSG_WriteByte(m, 64);
+    // read only if the three above took their own bytes and no more
+    common.MSG_WriteByte(m, svc_serversequence);
+    common.MSG_WriteLong(m, 777);
   }, () => {
+    assertEqual(cl_entities[30].baseline.modelindex, 9, "baseline model");
     const ent = cl_static_entities[cl.num_statics - 1];
-    assertEqual(ent.baseline.modelindex, MAX_MODELS - 1, "static model");
-    assertEqual(ent.frame, 777, "static frame");
-    assertEqual(ent.skinnum, 1, "static skin after the short frame");
-    assertEqual(ent.origin[1], -6000, "static origin");
-    assertEqual(ent.alpha, ENTALPHA_ENCODE(0.25), "static alpha");
+    assertEqual(ent.baseline.modelindex, 9, "static model");
+    assertEqual(ent.frame, 2, "static frame");
+    assertEqual(ent.origin[0], 5000, "static origin");
+    assertEqual(CL_GetServerSequence(), 777, "sequence");
   });
 });
 
@@ -1865,7 +1917,9 @@ Deno.test("revision 3 reads svc_moveack; revisions 1 and 2 still parse", () => {
   // revision 6 sends each move's view time (sv_antilag.ts)
   assertEqual(CL_SetProtocol(PROTOCOL_ICARO, 0, 6), true, "revision 6");
   assertEqual(pred.cl_moveviewtime, true, "view times at 6");
-  assertEqual(CL_SetProtocol(PROTOCOL_ICARO, 0, 7), false, "revision 7");
+  assertEqual(CL_SetProtocol(PROTOCOL_ICARO, 0, 7), true, "revision 7");
+  assertEqual(pred.cl_moveviewtime, true, "view times at 7");
+  assertEqual(CL_SetProtocol(PROTOCOL_ICARO, 0, 8), false, "revision 8");
   CL_SetProtocol(PROTOCOL_VERSION, 0);
   assertEqual(pred.cl_moveacks, false, "no move sequences under 15");
   assertEqual(pred.cl_movemsec, false, "no move lengths under 15");

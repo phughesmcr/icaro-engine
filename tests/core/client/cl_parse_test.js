@@ -258,7 +258,7 @@ Deno.test("the client reads SV_SendServerinfo's versioned hello", async () => {
       );
     }, () => {
       assertEqual(cl.protocol, PROTOCOL_ICARO, "protocol");
-      assertEqual(cl_icaro.revision, 6, "revision");
+      assertEqual(cl_icaro.revision, 7, "revision");
       assertEqual(cl_icaro.game, "quake", "game profile");
       assertEqual(cl_icaro.required.length, 0, "required words");
       assertEqual(cl_icaro.optional.length, 1, "optional words");
@@ -554,10 +554,10 @@ function expectServerinfoError(write, prefix, check = () => {}) {
 }
 
 Deno.test("the versioned hello refuses a revision or game profile it can't read", () => {
-  for (const revision of [0, 7, -1]) {
+  for (const revision of [0, 8, -1]) {
     expectServerinfoError(
       (m) => writeHello(m, revision, "quake", [], []),
-      "Server uses Icaro revision " + revision + ", not 6. Update the client.",
+      "Server uses Icaro revision " + revision + ", not 7. Update the client.",
     );
   }
   expectServerinfoError(
@@ -647,13 +647,14 @@ function serverCorpus(fuzz, protocol, flags, defs) {
     fuzz.FZ_Bytes((m) => fields.flat().forEach((field) => field(m)));
   const svc = (name, ...fields) => command(byte(defs[name]), ...fields);
 
-  // model and frame are shorts, with an alpha byte, in Icaro's baseline
-  const baseline = icaro ?
-    [short(1), short(0), byte(0), byte(0)] :
-    [byte(1), byte(0), byte(0), byte(0)];
+  const baseline = [byte(1), byte(0), byte(0), byte(0)];
   for (let i = 0; i < 3; i++) baseline.push(coord, angle);
-  if (icaro) baseline.push(byte(255));
-  const soundNum = (v) => icaro ? short(v) : byte(v);
+  // Icaro's server sets B_LARGEMODEL, B_LARGEFRAME and B_ALPHA in its *2
+  // messages
+  const bits = byte(icaro ? 7 : 0);
+  const baseline2 = icaro ?
+    [short(1), short(0), ...baseline.slice(2), byte(255)] :
+    baseline;
 
   const commands = [
     svc("svc_nop"),
@@ -685,7 +686,7 @@ function serverCorpus(fuzz, protocol, flags, defs) {
     ),
     svc("svc_spawnbaseline", short(5), baseline),
     svc("svc_spawnstatic", baseline),
-    svc("svc_spawnstaticsound", coord3, soundNum(1), byte(255), byte(64)),
+    svc("svc_spawnstaticsound", coord3, byte(1), byte(255), byte(64)),
     svc("svc_cdtrack", byte(2), byte(2)),
     svc("svc_intermission"),
     svc("svc_finale", text("fuzz")),
@@ -700,8 +701,12 @@ function serverCorpus(fuzz, protocol, flags, defs) {
       svc("svc_skybox", text("fuzz")),
       svc("svc_bf"),
       svc("svc_fog", byte(20), byte(80), byte(80), byte(80), short(100)),
-      svc("svc_spawnbaseline2", short(6), byte(0), baseline),
-      svc("svc_spawnstatic2", byte(0), baseline),
+    );
+  }
+  if (fitz || icaro) {
+    commands.push(
+      svc("svc_spawnbaseline2", short(6), bits, baseline2),
+      svc("svc_spawnstatic2", bits, baseline2),
       svc("svc_spawnstaticsound2", coord3, short(1), byte(255), byte(64)),
     );
   }
