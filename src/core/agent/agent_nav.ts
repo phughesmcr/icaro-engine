@@ -22,7 +22,7 @@ import {
 import { game_client_state } from "../game/game_client.ts";
 import { cbufAddText, cbufExecute, cmdExecuteString } from "../console/cmd.ts";
 import { srcCommand } from "../console/cmd_state.ts";
-import { NET_CanSendMessage } from "../net/net_main.ts";
+import { netCanSendMessage } from "../net/net_main.ts";
 import { keyEvent } from "../keys/keys.ts";
 import { K_DOWNARROW, K_ENTER } from "../../platform/ports/input_port.ts";
 import { FL_MONSTER, sv } from "../server/server.ts";
@@ -1307,7 +1307,7 @@ async function Agent_CommandNow(input: unknown) {
 // loopback) or acknowledged (a remote server)
 function Agent_Forwarding() {
   if (cls.demoplayback === true || cls.netcon === null) return false;
-  return cls.message.cursize > 0 || NET_CanSendMessage(cls.netcon) === false;
+  return cls.message.cursize > 0 || netCanSendMessage(cls.netcon) === false;
 }
 
 // Commands the server runs print their reply over the connection. The

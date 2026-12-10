@@ -25,7 +25,7 @@ const { clientHostState } = await import(
   "../../src/core/host/client_host.ts"
 );
 const { localServer } = await import("../../src/core/host/local_server.ts");
-const { net_state } = await import("../../src/core/net/net_state.ts");
+const { netState } = await import("../../src/core/net/net_state.ts");
 const rtc = await import("../../src/platform/browser/net/net_webrtc.ts");
 const { WT_BuildHelloFrame, WT_HANDSHAKE_REJECT, WT_ParseHandshakeReply } =
   await import("../../src/platform/net/net_framing.ts");
@@ -98,7 +98,7 @@ Deno.test("a room's server in a Worker keeps its own time and takes joiners the 
   const worker = headless_server_worker();
   assert(worker !== null, "no server Worker");
   // The headless page registers no browser transports: its WebRTC driver
-  // is started here, as NET_Init would
+  // is started here, as netInit would
   assertEqual(rtc.RTC_Init(5), true, "the page's WebRTC driver");
   // The page ends a lobby room through onServerShutdown; count the calls
   const clhost = clientHostState.host;
@@ -112,11 +112,11 @@ Deno.test("a room's server in a Worker keeps its own time and takes joiners the 
   try {
     cbufAddText("maxplayers 2\n");
     await framesUntil(
-      () => localServer().maxClients === 2 && net_state.listening === true,
+      () => localServer().maxClients === 2 && netState.listening === true,
       200,
       "maxplayers didn't reach the Worker, or the page isn't listening",
     );
-    rtc.RTC_Listen(true); // NET_Listen_f's, for the driver started here
+    rtc.RTC_Listen(true); // netListenF's, for the driver started here
     await headless_map(GD_BASE_MAPS.hub, 5000);
     assertEqual(cls.signon, SIGNONS, "the host's client signed on");
     assertEqual(localServer().activeClients, 1, "the host alone");
@@ -181,7 +181,7 @@ Deno.test("a room's server in a Worker keeps its own time and takes joiners the 
     await framesUntil(
       () =>
         localServer().active === false && localServer().maxClients === 1 &&
-        net_state.listening === false,
+        netState.listening === false,
       400,
       "maxplayers 1 didn't stop the room",
     );

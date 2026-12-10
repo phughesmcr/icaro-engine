@@ -26,10 +26,10 @@ import {
   net_message,
 } from "../src/platform/net/net_framing.ts";
 import {
-  Loop_GetMessage,
   LOOP_QUEUE_BYTES,
-  Loop_SendMessage,
-  Loop_SendUnreliableMessage,
+  loopGetMessage,
+  loopSendMessage,
+  loopSendUnreliableMessage,
 } from "../src/core/net/net_loop.ts";
 import {
   svc_disconnect,
@@ -58,28 +58,28 @@ Deno.test("loopback: a MAX_MSGLEN reliable message fits behind a full queue of d
 
   // Datagrams stop at NET_MAXMESSAGE, as in C
   let datagrams = 0;
-  while (Loop_SendUnreliableMessage(serverSock, message(4096, 2)) === 1) {
+  while (loopSendUnreliableMessage(serverSock, message(4096, 2)) === 1) {
     datagrams++;
   }
   assert(datagrams === 15, datagrams + " datagrams queued");
 
   // C would Sys_Error here (Loop_SendMessage: overflow)
   assert(
-    Loop_SendMessage(serverSock, message(MAX_MSGLEN, 1)) === 1,
+    loopSendMessage(serverSock, message(MAX_MSGLEN, 1)) === 1,
     "reliable send",
   );
 
   for (let i = 0; i < datagrams; i++) {
-    assert(Loop_GetMessage(clientSock) === 2, "datagram " + i);
+    assert(loopGetMessage(clientSock) === 2, "datagram " + i);
     assert(net_message.cursize === 4096, "datagram size");
   }
-  assert(Loop_GetMessage(clientSock) === 1, "then the reliable message");
+  assert(loopGetMessage(clientSock) === 1, "then the reliable message");
   assert(net_message.cursize === MAX_MSGLEN, "reliable size");
   assert(
     net_message.data[0] === 1 && net_message.data[MAX_MSGLEN - 1] === 1,
     "reliable payload",
   );
-  assert(Loop_GetMessage(clientSock) === 0, "queue empty");
+  assert(loopGetMessage(clientSock) === 0, "queue empty");
   assert(serverSock.canSend === true, "server can send again");
 });
 

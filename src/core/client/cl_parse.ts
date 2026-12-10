@@ -322,12 +322,12 @@ import {
 import { hostEndGame, hostError } from "../host/host.ts";
 import { localServer } from "../host/local_server.ts";
 import { qFloatToInt } from "../progs/pr_sprintf.ts";
-import { NET_IsLocalClientSocket, NET_SendMessage } from "../net/net_main.ts";
+import { netIsLocalClientSocket, netSendMessage } from "../net/net_main.ts";
 import {
-  NET_DiagChoked,
-  NET_DiagClearWindow,
-  NET_DiagSetInvalid,
-  NET_DiagSetLatency,
+  netDiagChoked,
+  netDiagClearWindow,
+  netDiagSetInvalid,
+  netDiagSetLatency,
 } from "../net/net_diag.ts";
 import { clDemoFetchFile, clGetMessage } from "./cl_demo.ts";
 import { cl_shownet } from "./cl_shared.ts";
@@ -592,7 +592,7 @@ export function clKeepaliveMessage(): void {
   conPrintf("--> client to server keepalive\n");
 
   msgWriteByte(cls.message, clc_nop);
-  NET_SendMessage(cls.netcon, cls.message);
+  netSendMessage(cls.netcon, cls.message);
   szClear(cls.message);
 }
 
@@ -1057,7 +1057,7 @@ function flushEntityPacket() {
 
   const seq = clGetServerSequence();
   clGetEntityFrame(seq).invalid = true;
-  NET_DiagSetInvalid(cls.netcon); // QW's netgraph shows it blue
+  netDiagSetInvalid(cls.netcon); // QW's netgraph shows it blue
 
   // read it all, but ignore it
   while (true) {
@@ -1969,7 +1969,7 @@ export function clParseClientdata(
     // r_netgraph's column height: the newest acknowledged move's round trip
     const acked = clGetFrame(clGetIncomingSequence());
     if (acked.receivedtime !== -1) {
-      NET_DiagSetLatency(cls.netcon, acked.receivedtime - acked.senttime);
+      netDiagSetLatency(cls.netcon, acked.receivedtime - acked.senttime);
     }
 
     // Then set the server state on the newly acknowledged frame
@@ -2240,7 +2240,7 @@ let clStuffcmdbufLocal = false; // whose text clStuffcmdbuf holds
  */
 export function clStuffTextIsLocal(): boolean {
   return cls.demoplayback === false && localServer().active === true &&
-    NET_IsLocalClientSocket(cls.netcon) === true;
+    netIsLocalClientSocket(cls.netcon) === true;
 }
 
 /** @see Ironwail Quake/cl_parse.c CL_ParseStuffText */
@@ -2629,7 +2629,7 @@ function clParseSvcSignonnum(_cmd: number) {
   }
   cls.signon = i;
   // a level load's stall isn't packet loss
-  NET_DiagClearWindow(cls.netcon);
+  netDiagClearWindow(cls.netcon);
   clState.clSignonReply();
 }
 
@@ -2767,7 +2767,7 @@ function clParseSvcMoveack(_cmd: number) {
  */
 function clParseSvcChokecount(_cmd: number) {
   const count = msgReadByte();
-  if (cls.demoplayback === false) NET_DiagChoked(cls.netcon, count);
+  if (cls.demoplayback === false) netDiagChoked(cls.netcon, count);
 }
 
 function clParseSvcPacketentities(_cmd: number) {

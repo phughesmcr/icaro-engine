@@ -196,15 +196,15 @@ import {
 } from "./server.ts";
 import { hostname } from "../net/net.ts";
 import {
-  NET_CanSendMessage,
-  NET_CanSendUnreliableMessage,
-  NET_CheckNewConnections,
-  NET_Close,
-  NET_SendMessage,
-  NET_SendToAll,
-  NET_SendUnreliableMessage,
+  netCanSendMessage,
+  netCanSendUnreliableMessage,
+  netCheckNewConnections,
+  netClose,
+  netSendMessage,
+  netSendToAll,
+  netSendUnreliableMessage,
 } from "../net/net_main.ts";
-import { net_state } from "../net/net_state.ts";
+import { netState } from "../net/net_state.ts";
 import { serverContext } from "../host/server_context.ts";
 import { ca_dedicated, clientHostState } from "../host/client_host.ts";
 import { svClearDatagramMarks, svCopyServerDatagram } from "./sv_send.ts";
@@ -274,7 +274,7 @@ import { R_SetDebugServerHooks } from "../draw/r_bind.ts";
 import type { PacketEntities } from "../common/protocol_defs.ts";
 import type { Server } from "./server.ts";
 import type { mleaf_t, mnode_t, model_t } from "../model/mod_types.ts";
-import type { qsocket_t } from "../net/net.ts";
+import type { NetSocket } from "../net/net.ts";
 import type { Vec3Read } from "../common/mathlib.ts";
 
 // Module-level state
@@ -578,7 +578,7 @@ export function svConnectClient(clientnum: number): void {
 /** @see WinQuake/sv_main.c SV_CheckForNewClients */
 export function svCheckForNewClients() {
   while (true) {
-    const ret = NET_CheckNewConnections();
+    const ret = netCheckNewConnections();
     if (ret == null) {
       break;
     }
@@ -598,7 +598,7 @@ export function svCheckForNewClients() {
     svs.clients[i].netconnection = ret;
     svConnectClient(i);
 
-    net_state.net_activeconnections++;
+    netState.netActiveConnections++;
   }
 }
 
@@ -704,7 +704,7 @@ export function svSendClientMessages() {
     }
 
     if (client.message.cursize || client.dropasap) {
-      if (!NET_CanSendMessage(client.netconnection)) {
+      if (!netCanSendMessage(client.netconnection)) {
         continue;
       }
 
@@ -715,7 +715,7 @@ export function svSendClientMessages() {
         // (QW chokes them with the packet). The signon isn't counted, or a
         // low rate would stall the first snapshots behind it.
         const length = client.message.cursize;
-        if (NET_SendMessage(client.netconnection, client.message) === -1) {
+        if (netSendMessage(client.netconnection, client.message) === -1) {
           svDropClient(client, true);
         } else if (client.spawned) {
           svRateCharge(client, length);
@@ -2358,7 +2358,7 @@ const _sendReconnectMsg = {
  * unconditionally; a larger message than the path takes still goes out, on
  * the driver's reliable fallback.
  */
-export function svClientDatagramSize(sock: qsocket_t): number {
+export function svClientDatagramSize(sock: NetSocket): number {
   // johnfitz -- if client is nonlocal, use smaller max size so packets aren't fragmented
   if (sock.address === "LOCAL") {
     return MAX_DATAGRAM;
@@ -2397,7 +2397,7 @@ export function svRateCanPacket(client: Client, now: number): boolean {
 export function svRateCharge(
   client: Client,
   length: number,
-  now: number = net_state.net_time,
+  now: number = netState.netTime,
 ): void {
   const sock = client.netconnection;
   if (sock === null || sock.driver === 0) return;
@@ -2416,12 +2416,12 @@ export function svRateCharge(
  */
 function svChokeClient(client: Client): boolean {
   const sock = client.netconnection!;
-  // refreshes net_time, the budget's clock
-  const ready = NET_CanSendUnreliableMessage(sock);
+  // refreshes netTime, the budget's clock
+  const ready = netCanSendUnreliableMessage(sock);
   if (sock.driver === 0) return ready === false;
   if (
     ready === true &&
-    (sv.paused || svRateCanPacket(client, net_state.net_time))
+    (sv.paused || svRateCanPacket(client, netState.netTime))
   ) {
     return false;
   }
@@ -2503,7 +2503,7 @@ function svSendClientDatagram(client: Client): boolean {
   client.outgoingSequence++;
 
   // send the datagram
-  const sendResult = NET_SendUnreliableMessage(client.netconnection, _scdMsg);
+  const sendResult = netSendUnreliableMessage(client.netconnection, _scdMsg);
   if (sendResult === -1) {
     conPrintf(
       "SV_SendClientDatagram: NET_SendUnreliableMessage returned -1, dropping client %s\n",
@@ -2528,7 +2528,7 @@ function svSendNop(client: Client): void {
 
   msgWriteChar(_sendNopMsg, svc_nop);
 
-  if (NET_SendUnreliableMessage(client.netconnection, _sendNopMsg) === -1) {
+  if (netSendUnreliableMessage(client.netconnection, _sendNopMsg) === -1) {
     svDropClient(client, true);
   }
   client.lastMessage = hostTiming.realtime;
@@ -2558,9 +2558,9 @@ export function svDropClient(client: Client, crash: boolean): void {
 
   if (!crash) {
     // send any final messages (only if connection didn't crash)
-    if (NET_CanSendMessage(client.netconnection)) {
+    if (netCanSendMessage(client.netconnection)) {
       msgWriteByte(client.message, svc_disconnect);
-      NET_SendMessage(client.netconnection, client.message);
+      netSendMessage(client.netconnection, client.message);
     }
   }
 
@@ -2583,7 +2583,7 @@ export function svDropClient(client: Client, crash: boolean): void {
 
   // break the net connection
   if (client.netconnection != null) {
-    NET_Close(client.netconnection);
+    netClose(client.netconnection);
     client.netconnection = null;
   }
 
@@ -2593,7 +2593,7 @@ export function svDropClient(client: Client, crash: boolean): void {
   client.oldFrags = -999999;
   client.spawned = false;
 
-  net_state.net_activeconnections--;
+  netState.netActiveConnections--;
 
   // send notification to all clients
   for (let i = 0; i < svs.maxclients; i++) {
@@ -2648,7 +2648,7 @@ function svSendReconnect() {
 
   msgWriteChar(_sendReconnectMsg, svc_stufftext);
   msgWriteString(_sendReconnectMsg, "reconnect\n");
-  NET_SendToAll(_sendReconnectMsg, 5);
+  netSendToAll(_sendReconnectMsg, 5);
 
   // sv_main.c: run now, not queued, so the local client draws the loading
   // plaque while still signed on, before hostClearMemory resets signon. It

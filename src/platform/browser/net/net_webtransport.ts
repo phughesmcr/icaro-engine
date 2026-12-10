@@ -48,21 +48,21 @@ const conDPrintf = (...args: Parameters<NetPort["conDPrintf"]>) =>
 const SZ_Clear = (buf: SizeBufLike) => net_port.szClear(buf);
 const SZ_Write = (buf: SizeBufLike, data: ArrayLike<number>, len: number) =>
   net_port.szWrite(buf, data, len);
-const NET_LobbyVerifyError = (data: Uint8Array) =>
+const netLobbyVerifyError = (data: Uint8Array) =>
   net_port.lobbyVerifyError(data);
-const NET_NewQSocket = (driver: number, pending?: number) =>
+const netNewQSocket = (driver: number, pending?: number) =>
   net_port.newQSocket(driver, pending);
-const NET_QuietConnect = () => net_port.quietConnect();
-const NET_SetTransportUnreachable = (v: boolean) =>
+const netQuietConnect = () => net_port.quietConnect();
+const netSetTransportUnreachable = (v: boolean) =>
   net_port.setTransportUnreachable(v);
-const NET_WebSocketFallbackAvailable = () =>
+const netWebSocketFallbackAvailable = () =>
   net_port.webSocketFallbackAvailable();
 const M_ClearReturnOnError = () => net_port.clearReturnOnError();
 
 // WebTransport connection state
 let wt_initialized = false;
 
-// This driver's index in net_drivers (net_dgrm.c's myDriverLevel)
+// This driver's index in netDrivers (net_dgrm.c's myDriverLevel)
 let wt_driverlevel = -1;
 
 // Timeout for lobby room join operations (in milliseconds)
@@ -577,7 +577,7 @@ export async function WT_CreateRoom(
         ) :
         new Uint8Array(0);
       if (data === null) throw new Error("Connection closed");
-      throw NET_LobbyVerifyError(data);
+      throw netLobbyVerifyError(data);
     }
 
     // Expect LOBBY_ROOMS response with the created room
@@ -777,11 +777,11 @@ function _WT_CloseTransport(
 
 // Web-only (no C counterpart). Called when the transport never opened (QUIC
 // blocked or unreachable) and WebSocket is available: flags the failure so
-// NET_Connect retries over wss:// instead of this driver showing the menu.
+// netConnect retries over wss:// instead of this driver showing the menu.
 function _WT_DeferToWebSocket(): boolean {
-  if (NET_WebSocketFallbackAvailable() === false) return false;
+  if (netWebSocketFallbackAvailable() === false) return false;
   conPrintf("WebTransport could not open\n");
-  NET_SetTransportUnreachable(true);
+  netSetTransportUnreachable(true);
   return true;
 }
 
@@ -799,7 +799,7 @@ export async function WT_Connect(host: string | null): Promise<QSocket | null> {
     return null;
   }
 
-  // NET_Connect's driver loop can pass a null host; there is no address
+  // netConnect's driver loop can pass a null host; there is no address
   if (host === null) return null;
 
   // clEstablishConnection has just closed the previous connection.
@@ -842,7 +842,7 @@ export async function WT_Connect(host: string | null): Promise<QSocket | null> {
 
   const attempt = new NetConnectAttempt<WebTransport>(
     WT_CONNECT_TIMEOUT_MS,
-    NET_QuietConnect(),
+    netQuietConnect(),
   );
 
   try {
@@ -1064,7 +1064,7 @@ async function _WT_ConnectDirect(
 
     // No await from here on: the socket is either handed to the caller or
     // never allocated, so a failed connect cannot leak it.
-    const sock = NET_NewQSocket(wt_driverlevel);
+    const sock = netNewQSocket(wt_driverlevel);
     if (sock === null) {
       throw new Error("no free sockets");
     }
@@ -1084,7 +1084,7 @@ async function _WT_ConnectDirect(
     // Handle connection close
     // Per original Quake design: don't set sock.disconnected here
     // Only set conn.connected = false, which makes WT_QGetMessage return -1
-    // This triggers proper cleanup via hostError -> clDisconnect -> NET_Close
+    // This triggers proper cleanup via hostError -> clDisconnect -> netClose
     // The handler only touches this connection object, never the (pooled) socket.
     // conn is let, so the closures below read this const
     const closedConn = conn;
@@ -1751,7 +1751,7 @@ function _WT_FinishClose(conn: WebTransportConnection): void {
 }
 
 /**
- * Close a connection. The socket is detached at once (NET_Close frees it
+ * Close a connection. The socket is detached at once (netClose frees it
  * straight after); the final reliable frames are flushed in the background.
  */
 export function WT_Close(sock: QSocket): void {

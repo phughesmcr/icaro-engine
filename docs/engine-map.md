@@ -447,7 +447,7 @@ symbol.
 
 | Verdict | C file | Symbol | In this repo | Upstream |
 | --- | --- | --- | --- | --- |
-| Split | net_main.c | NET_Init, NET_GetMessage, NET_SendMessage, and the open sockets. NET_NewQSocket and NET_FreeQSocket are in net_qsocket.ts, the module globals in net_state.ts. | src/core/net/net_main.ts, net_qsocket.ts, net_state.ts | WinQuake |
+| Split | net_main.c | NET_Init, NET_GetMessage, NET_SendMessage, and the open sockets. netNewQSocket and netFreeQSocket are in net_qsocket.ts, the module globals in net_state.ts. | src/core/net/net_main.ts, net_qsocket.ts, net_state.ts | WinQuake |
 | Ported | net_loop.c | Loopback net driver. | src/core/net/net_loop.ts | WinQuake |
 | Split | protocol.h | svc_*, clc_*, protocol 15, and signon. Re-exported for any Quake-format game. | src/core/common/protocol_defs.ts, src/games/shared/protocol.ts | WinQuake |
 | Ported | snd_dma.c | S_Init, S_StartSound, S_StaticSound, and S_Update. Channel paint is the snd_mix replacement. | src/core/sound/snd_dma.ts | WinQuake |
@@ -473,7 +473,7 @@ from that file are in the server map.
 | Renderer | gl_vidnt.c | VID_Init, the window, and the GL context. | Three.js owns the context (WebGPU, with a WebGL2 fallback). | src/platform/browser/vid.ts, src/platform/vid_state.ts, src/platform/browser/vid_vsync.ts | GLQuake |
 | Platform | snd_mix.c, snd_win.c | S_PaintChannels and the paintbuffer. | A Web Audio graph replaces the mixer. snd_dma.ts still starts and places sounds. | src/core/sound/snd_dma.ts | WinQuake |
 | Platform | cd_audio.c, bgmusic.c | CDAudio_Play, pause, and tracker music. | Music files and a tracker. There is no CD-ROM. | src/platform/browser/audio/cd_audio.ts, bgm_tracker.ts | WinQuake |
-| Platform | net_dgrm.c, net_win.c | Datagram driver and landriver registration. There is no landriver table; NET_Init in net_main.ts registers the browser drivers in net_drivers. net_dgrm.c's NET_Stats_f is in net_main.ts. | WebTransport, WebSocket, and WebRTC replace UDP and IPX. The legacy C drivers are in the software list. | src/app/net_browser.ts, src/platform/browser/net/, src/platform/net/ | WinQuake |
+| Platform | net_dgrm.c, net_win.c | Datagram driver and landriver registration. There is no landriver table; netInit in net_main.ts registers the browser drivers in netDrivers. net_dgrm.c's NET_Stats_f is in net_main.ts. | WebTransport, WebSocket, and WebRTC replace UDP and IPX. The legacy C drivers are in the software list. | src/app/net_browser.ts, src/platform/browser/net/, src/platform/net/ | WinQuake |
 | Renderer | gl_draw.c | Draw_Pic, Draw_Character, Draw_Fill, and cache pics. | Canvas2D, not GL quads. CSQC draw helpers use this same file. | src/core/draw/gl_draw.ts | GLQuake |
 
 ### QuakeWorld and software

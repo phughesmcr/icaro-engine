@@ -3,32 +3,34 @@
 
 import { conPrintf, szClear, szWrite } from "../common/common.ts";
 import { Sys_Error } from "../../platform/sys.ts";
-import { hostcache, hostname, type qsocket_t } from "./net.ts";
+import { hostcache, hostname, type NetSocket } from "./net.ts";
 import { NET_MAXMESSAGE, net_message } from "../../platform/net/net_framing.ts";
 import type {
   NetReceived,
   NetSent,
   SizeBufLike,
 } from "../../platform/net/net_framing.ts";
-import { net_state } from "./net_state.ts";
+import { netState } from "./net_state.ts";
 import { serverContext } from "../host/server_context.ts";
-import { NET_NewQSocket } from "./net_qsocket.ts";
+import { netNewQSocket } from "./net_qsocket.ts";
 
 let localconnectpending = false;
-/** NET_Init puts this driver first; a sock.driver of 0 means loopback */
+/** netInit puts this driver first; a sock.driver of 0 means loopback */
 const LOOP_DRIVER = 0;
 
-let loop_client: qsocket_t | null = null;
-let loop_server: qsocket_t | null = null;
+/** @see WinQuake/net_loop.c loop_client */
+let loopClient: NetSocket | null = null;
+/** @see WinQuake/net_loop.c loop_server */
+let loopServer: NetSocket | null = null;
 
 /**
  * Deliberate deviation: C's loopback queue is NET_MAXMESSAGE bytes, and
- * Loop_SendMessage calls Sys_Error when a reliable message doesn't fit behind
+ * loopSendMessage calls Sys_Error when a reliable message doesn't fit behind
  * the datagrams already queued (QuakeSpasm and Ironwail too, where a
  * MAX_MSGLEN message plus one datagram can exceed it). Here the queue has
  * room for one more full message: unreliable messages stop at
  * LOOP_UNRELIABLE_BYTES, and a reliable message normally goes only when the
- * last one has been read (NET_CanSendMessage), so it fits. NET_SendToAll and
+ * last one has been read (netCanSendMessage), so it fits. netSendToAll and
  * the client's keepalive skip that check, as in C, but their messages are
  * small.
  */
@@ -42,37 +44,41 @@ export const LOOP_QUEUE_BYTES = 2 * NET_MAXMESSAGE + 8;
  */
 const LOOP_UNRELIABLE_BYTES = NET_MAXMESSAGE + 4;
 
-function Loop_SizeQueue(sock: qsocket_t): void {
+function loopSizeQueue(sock: NetSocket): void {
   if (sock.receiveMessage.length < LOOP_QUEUE_BYTES) {
     sock.receiveMessage = new Uint8Array(LOOP_QUEUE_BYTES);
   }
 }
 
-export function Loop_Init(): boolean {
+/** @see WinQuake/net_loop.c Loop_Init */
+export function loopInit(): boolean {
   // In browser, we always support loopback (not dedicated)
   return true;
 }
 
-export function Loop_Shutdown(): void {
+/** @see WinQuake/net_loop.c Loop_Shutdown */
+export function loopShutdown(): void {
 }
 
-export function Loop_Listen(_state: boolean): void {
+/** @see WinQuake/net_loop.c Loop_Listen */
+export function loopListen(_state: boolean): void {
 }
 
-export function Loop_SearchForHosts(_xmit: boolean): void {
+/** @see WinQuake/net_loop.c Loop_SearchForHosts */
+export function loopSearchForHosts(_xmit: boolean): void {
   const { sv, svs } = serverContext;
   if (sv === null || !sv.active) {
     return;
   }
 
-  net_state.hostCacheCount = 1;
+  netState.hostCacheCount = 1;
   if (hostname.string === "UNNAMED") {
     hostcache[0].name = "local";
   } else {
     hostcache[0].name = hostname.string;
   }
   hostcache[0].map = sv.name;
-  hostcache[0].users = net_state.net_activeconnections;
+  hostcache[0].users = netState.netActiveConnections;
   hostcache[0].maxusers = svs !== null ? svs.maxclients : 0;
   hostcache[0].driver = LOOP_DRIVER;
   hostcache[0].cname = "local";
@@ -82,8 +88,8 @@ export function Loop_SearchForHosts(_xmit: boolean): void {
  * Web-only: whether sock is the client end of the loopback connection, the
  * one a local game (single-player, or a room this browser hosts) uses.
  */
-export function Loop_IsClientSocket(sock: qsocket_t | null): boolean {
-  return loop_client !== null && sock === loop_client;
+export function loopIsClientSocket(sock: NetSocket | null): boolean {
+  return loopClient !== null && sock === loopClient;
 }
 
 /**
@@ -91,52 +97,54 @@ export function Loop_IsClientSocket(sock: qsocket_t | null): boolean {
  * Client of the player at this machine (single-player, or the host of a room
  * this browser runs). Every other client came in over a network driver.
  */
-export function Loop_IsServerSocket(sock: qsocket_t | null): boolean {
-  return loop_server !== null && sock === loop_server;
+export function loopIsServerSocket(sock: NetSocket | null): boolean {
+  return loopServer !== null && sock === loopServer;
 }
 
-export function Loop_Connect(host: string | null): qsocket_t | null {
+/** @see WinQuake/net_loop.c Loop_Connect */
+export function loopConnect(host: string | null): NetSocket | null {
   if (host !== "local") {
     return null;
   }
 
   localconnectpending = true;
 
-  if (!loop_client) {
-    loop_client = NET_NewQSocket(LOOP_DRIVER);
-    if (loop_client === null) {
+  if (!loopClient) {
+    loopClient = netNewQSocket(LOOP_DRIVER);
+    if (loopClient === null) {
       conPrintf("Loop_Connect: no qsocket available\n");
       return null;
     }
 
-    loop_client.address = "localhost";
+    loopClient.address = "localhost";
   }
-  Loop_SizeQueue(loop_client);
+  loopSizeQueue(loopClient);
 
-  loop_client.receiveMessageLength = 0;
-  loop_client.canSend = true;
+  loopClient.receiveMessageLength = 0;
+  loopClient.canSend = true;
 
-  if (!loop_server) {
-    loop_server = NET_NewQSocket(LOOP_DRIVER);
-    if (loop_server === null) {
+  if (!loopServer) {
+    loopServer = netNewQSocket(LOOP_DRIVER);
+    if (loopServer === null) {
       conPrintf("Loop_Connect: no qsocket available\n");
       return null;
     }
 
-    loop_server.address = "LOCAL";
+    loopServer.address = "LOCAL";
   }
-  Loop_SizeQueue(loop_server);
+  loopSizeQueue(loopServer);
 
-  loop_server.receiveMessageLength = 0;
-  loop_server.canSend = true;
+  loopServer.receiveMessageLength = 0;
+  loopServer.canSend = true;
 
-  loop_client.driverdata = loop_server;
-  loop_server.driverdata = loop_client;
+  loopClient.driverdata = loopServer;
+  loopServer.driverdata = loopClient;
 
-  return loop_client;
+  return loopClient;
 }
 
-export function Loop_CheckNewConnections(): qsocket_t | null {
+/** @see WinQuake/net_loop.c Loop_CheckNewConnections */
+export function loopCheckNewConnections(): NetSocket | null {
   if (!localconnectpending) {
     return null;
   }
@@ -144,8 +152,8 @@ export function Loop_CheckNewConnections(): qsocket_t | null {
   localconnectpending = false;
   // Loop_Connect made both ends before it set localconnectpending (C reads
   // them unchecked too)
-  const server = loop_server!;
-  const client = loop_client!;
+  const server = loopServer!;
+  const client = loopClient!;
   server.receiveMessageLength = 0;
   server.canSend = true;
   client.receiveMessageLength = 0;
@@ -153,23 +161,25 @@ export function Loop_CheckNewConnections(): qsocket_t | null {
   return server;
 }
 
-function IntAlign(value: number): number {
+/** @see WinQuake/net_loop.c IntAlign */
+function intAlign(value: number): number {
   return (value + (4 - 1)) & (~(4 - 1)); // sizeof(int) = 4
 }
 
-export function Loop_GetMessage(sock: qsocket_t): NetReceived {
+/** @see WinQuake/net_loop.c Loop_GetMessage */
+export function loopGetMessage(sock: NetSocket): NetReceived {
   if (sock.receiveMessageLength === 0) {
     return 0;
   }
 
-  // Loop_SendMessage wrote 1, Loop_SendUnreliableMessage 2
+  // loopSendMessage wrote 1, loopSendUnreliableMessage 2
   const ret = sock.receiveMessage[0] === 1 ? 1 : 2;
   const length = sock.receiveMessage[1] + (sock.receiveMessage[2] << 8);
   // alignment byte skipped here
   szClear(net_message);
   szWrite(net_message, sock.receiveMessage.subarray(4, 4 + length), length);
 
-  const alignedLength = IntAlign(length + 4);
+  const alignedLength = intAlign(length + 4);
   sock.receiveMessageLength -= alignedLength;
 
   if (sock.receiveMessageLength > 0) {
@@ -182,7 +192,7 @@ export function Loop_GetMessage(sock: qsocket_t): NetReceived {
   }
 
   // C: ((qsocket_t *)sock->driverdata)->canSend, the other end of the pair
-  const peer = sock.driverdata as qsocket_t | null;
+  const peer = sock.driverdata as NetSocket | null;
   if (peer != null && ret === 1) {
     peer.canSend = true;
   }
@@ -190,13 +200,14 @@ export function Loop_GetMessage(sock: qsocket_t): NetReceived {
   return ret;
 }
 
-export function Loop_SendMessage(sock: qsocket_t, data: SizeBufLike): NetSent {
+/** @see WinQuake/net_loop.c Loop_SendMessage */
+export function loopSendMessage(sock: NetSocket, data: SizeBufLike): NetSent {
   if (!sock.driverdata) {
     return -1;
   }
 
   // C: (qsocket_t *)sock->driverdata, the other end of the pair
-  const peer = sock.driverdata as qsocket_t;
+  const peer = sock.driverdata as NetSocket;
   const bufferLength = peer.receiveMessageLength;
 
   if ((bufferLength + data.cursize + 4) > LOOP_QUEUE_BYTES) {
@@ -220,21 +231,22 @@ export function Loop_SendMessage(sock: qsocket_t, data: SizeBufLike): NetSent {
     peer.receiveMessage[offset + 4 + i] = data.data[i];
   }
 
-  peer.receiveMessageLength = IntAlign(bufferLength + data.cursize + 4);
+  peer.receiveMessageLength = intAlign(bufferLength + data.cursize + 4);
 
   sock.canSend = false;
   return 1;
 }
 
-export function Loop_SendUnreliableMessage(
-  sock: qsocket_t,
+/** @see WinQuake/net_loop.c Loop_SendUnreliableMessage */
+export function loopSendUnreliableMessage(
+  sock: NetSocket,
   data: SizeBufLike,
 ): NetSent {
   if (!sock.driverdata) {
     return -1;
   }
 
-  const peer = sock.driverdata as qsocket_t;
+  const peer = sock.driverdata as NetSocket;
   const bufferLength = peer.receiveMessageLength;
 
   if ((bufferLength + data.cursize + 4) > LOOP_UNRELIABLE_BYTES) {
@@ -258,32 +270,35 @@ export function Loop_SendUnreliableMessage(
     peer.receiveMessage[offset + 4 + i] = data.data[i];
   }
 
-  peer.receiveMessageLength = IntAlign(bufferLength + data.cursize + 4);
+  peer.receiveMessageLength = intAlign(bufferLength + data.cursize + 4);
   return 1;
 }
 
-export function Loop_CanSendMessage(sock: qsocket_t): boolean {
+/** @see WinQuake/net_loop.c Loop_CanSendMessage */
+export function loopCanSendMessage(sock: NetSocket): boolean {
   if (!sock.driverdata) {
     return false;
   }
   return sock.canSend;
 }
 
-export function Loop_CanSendUnreliableMessage(_sock: qsocket_t): boolean {
+/** @see WinQuake/net_loop.c Loop_CanSendUnreliableMessage */
+export function loopCanSendUnreliableMessage(_sock: NetSocket): boolean {
   return true;
 }
 
-export function Loop_Close(sock: qsocket_t): void {
-  const peer = sock.driverdata as qsocket_t | null;
+/** @see WinQuake/net_loop.c Loop_Close */
+export function loopClose(sock: NetSocket): void {
+  const peer = sock.driverdata as NetSocket | null;
   if (peer != null) {
     peer.driverdata = null;
   }
 
   sock.receiveMessageLength = 0;
   sock.canSend = true;
-  if (sock === loop_client) {
-    loop_client = null;
+  if (sock === loopClient) {
+    loopClient = null;
   } else {
-    loop_server = null;
+    loopServer = null;
   }
 }

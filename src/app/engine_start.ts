@@ -74,10 +74,10 @@ import {
 import type { A11yGame } from "../platform/browser/a11y_mirror.ts";
 import { cbufAddText } from "../core/console/cmd.ts";
 import {
-  NET_AcceptLobby,
-  NET_LobbyJoinURL,
-  NET_LobbyServer,
-  NET_UnconfirmedLobby,
+  netAcceptLobby,
+  netLobbyJoinURL,
+  netLobbyServer,
+  netUnconfirmedLobby,
 } from "../core/net/net_main.ts";
 import { NET_RegisterBrowserTransports } from "./net_browser.ts";
 import { cl, cls } from "../core/client/client.ts";
@@ -561,10 +561,10 @@ export async function Engine_Start(
   const autoJoin = (): void => {
     if (!roomId) return;
     // ?server= or the default lobby, over WebTransport or WebSocket
-    // (see NET_UseWebSocket). NET_LobbyServer checks the lobby and
-    // NET_LobbyJoinURL encodes the room id, so a crafted link can't end
+    // (see netUseWebSocket). netLobbyServer checks the lobby and
+    // netLobbyJoinURL encodes the room id, so a crafted link can't end
     // the quoted argument and run commands.
-    const connectUrl = NET_LobbyJoinURL(NET_LobbyServer(), roomId);
+    const connectUrl = netLobbyJoinURL(netLobbyServer(), roomId);
     if (connectUrl !== null) {
       Sys_Printf("Auto-joining room: %s\n", roomId);
       cbufAddText('connect "' + connectUrl + '"\n');
@@ -575,9 +575,9 @@ export async function Engine_Start(
     }
   };
 
-  // A link's own lobby is asked about first; until a yes, NET_LobbyServer
+  // A link's own lobby is asked about first; until a yes, netLobbyServer
   // refuses it, to the menus too
-  const linkLobby = NET_UnconfirmedLobby();
+  const linkLobby = netUnconfirmedLobby();
   if (linkLobby === null) {
     autoJoin();
   } else {
@@ -586,7 +586,7 @@ export async function Engine_Start(
         conPrintf("Not using the link's lobby; reload to be asked again\n");
         return;
       }
-      NET_AcceptLobby(linkLobby);
+      netAcceptLobby(linkLobby);
       autoJoin();
     });
   }

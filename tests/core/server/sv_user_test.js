@@ -396,7 +396,7 @@ function clientCorpus({ FZ_Bytes }, common, protocol, names) {
 }
 
 // Runs svReadClientMessage once over queued messages: moves are unreliable
-// (NET_GetMessage 2) and anything else here is reliable (1).
+// (netGetMessage 2) and anything else here is reliable (1).
 async function reader() {
   const net = await import("../../../src/core/net/net.ts");
   const net_framing = await import("../../../src/platform/net/net_framing.ts");
@@ -406,7 +406,7 @@ async function reader() {
   );
   const queue = [];
   const driver = net.MAX_NET_DRIVERS - 1;
-  const sock = new net.qsocket_t();
+  const sock = new net.NetSocket();
   sock.disconnected = false;
   sock.driver = driver;
   sock.lastMessageTime = Infinity; // never times out
@@ -430,14 +430,14 @@ async function reader() {
     edict,
     client,
     read() {
-      const savedDriver = net.net_drivers[driver];
+      const savedDriver = net.netDrivers[driver];
       const savedData = net_framing.net_message.data;
       const savedMaxsize = net_framing.net_message.maxsize;
       const savedClient = hostState.hostClient;
       const savedPlayer = hostState.svPlayer;
-      net.net_drivers[driver] = {
+      net.netDrivers[driver] = {
         initialized: true,
-        QGetMessage() {
+        qGetMessage() {
           if (queue.length === 0) return 0;
           const bytes = queue.shift();
           szClear(net_framing.net_message);
@@ -454,7 +454,7 @@ async function reader() {
         hostState.svPlayer = savedPlayer;
         net_framing.net_message.data = savedData;
         net_framing.net_message.maxsize = savedMaxsize;
-        net.net_drivers[driver] = savedDriver;
+        net.netDrivers[driver] = savedDriver;
       }
     },
   };
@@ -578,24 +578,24 @@ async function startMapClient(address) {
   const { svConnectClient } = await import(
     "../../../src/core/server/sv_main.ts"
   );
-  const { net_state } = await import("../../../src/core/net/net_state.ts");
+  const { netState } = await import("../../../src/core/net/net_state.ts");
 
   const queue = [];
   const driver = net.MAX_NET_DRIVERS - 1;
-  const savedDriver = net.net_drivers[driver];
-  net.net_drivers[driver] = {
+  const savedDriver = net.netDrivers[driver];
+  net.netDrivers[driver] = {
     initialized: true,
-    QGetMessage() {
+    qGetMessage() {
       if (queue.length === 0) return 0;
       const bytes = queue.shift();
       szClear(net_framing_ns.net_message);
       common.szWrite(net_framing_ns.net_message, bytes, bytes.length);
       return bytes[0] === clc_move ? 2 : 1;
     },
-    QSendMessage: () => 1,
-    SendUnreliableMessage: () => 1,
-    CanSendMessage: () => true,
-    Close() {},
+    qSendMessage: () => 1,
+    sendUnreliableMessage: () => 1,
+    canSendMessage: () => true,
+    close() {},
   };
 
   const client = svs.clients[0];
@@ -610,13 +610,13 @@ async function startMapClient(address) {
         address,
         lastMessageTime: Infinity, // never times out
       });
-      net_state.net_activeconnections++;
+      netState.netActiveConnections++;
       client.netconnection = sock;
       svConnectClient(0);
       client.spawned = true;
     },
     restore() {
-      net.net_drivers[driver] = savedDriver;
+      net.netDrivers[driver] = savedDriver;
       client.netconnection = loopback;
     },
   };

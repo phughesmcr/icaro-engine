@@ -32,14 +32,14 @@ export interface ServerConnection {
 }
 
 /**
- * NET_NewQSocket for a driver (game_server.ts injects it, with the driver's
- * index in net_drivers): given the sockets the drivers have handed out but the
+ * netNewQSocket for a driver (game_server.ts injects it, with the driver's
+ * index in netDrivers): given the sockets the drivers have handed out but the
  * server hasn't accepted, so it never hands out more than there are free client
  * slots (NET-1).
  */
 export type SocketAllocator = (pendingConnections: number) => QSocket | null;
 
-/** NET_FreeQSocket for a driver (game_server.ts injects it). */
+/** netFreeQSocket for a driver (game_server.ts injects it). */
 export type SocketFreer = (sock: QSocket) => void;
 
 /** A session's limit slots, from ServerAccept.reserve. */

@@ -17,15 +17,15 @@ import { Sys_Error } from "../../platform/sys.ts";
 import { keySetExternals } from "../keys/keys.ts";
 import { conSetExternals } from "../console/console.ts";
 import {
-  NET_CanHostInBrowser,
-  NET_CreateRoom,
-  NET_DefaultHostInBrowser,
-  NET_HostRoom,
-  NET_LobbyJoinURL,
-  NET_LobbyServer,
-  NET_MultiplayerAvailable,
-  NET_QueryRooms,
-  NET_RoomURL,
+  netCanHostInBrowser,
+  netCreateRoom,
+  netDefaultHostInBrowser,
+  netHostRoom,
+  netLobbyJoinURL,
+  netLobbyServer,
+  netMultiplayerAvailable,
+  netQueryRooms,
+  netRoomURL,
 } from "../net/net_main.ts";
 import { cl, cls } from "./client.ts";
 import { SIGNONS } from "../host/client_host.ts";
@@ -189,15 +189,15 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
       Draw_ConsoleBackground,
       sLocalSound,
       IN_RequestPointerLock,
-      NET_MultiplayerAvailable,
-      NET_LobbyServer,
-      NET_QueryRooms,
-      NET_CreateRoom,
-      NET_LobbyJoinURL,
-      NET_RoomURL,
-      NET_CanHostInBrowser,
-      NET_DefaultHostInBrowser,
-      NET_HostRoom,
+      netMultiplayerAvailable,
+      netLobbyServer,
+      netQueryRooms,
+      netCreateRoom,
+      netLobbyJoinURL,
+      netRoomURL,
+      netCanHostInBrowser,
+      netDefaultHostInBrowser,
+      netHostRoom,
     }) :
     null;
 

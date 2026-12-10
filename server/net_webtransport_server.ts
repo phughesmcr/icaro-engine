@@ -179,7 +179,7 @@ function _disableOutboundDatagrams(
   );
 }
 
-// Session limits, the socket allocator (NET_NewQSocket, injected by
+// Session limits, the socket allocator (netNewQSocket, injected by
 // game_server.ts) and the sockets handed out but not yet accepted
 // (net_server_accept.ts, shared with the WebSocket driver)
 const accept = new ServerAccept<ClientConnection>(
@@ -846,10 +846,10 @@ async function _readExact(
  * The transport closed or errored.
  *
  * Per original Quake design (net_main.c):
- * - sock.disconnected is ONLY set by NET_FreeQSocket (after freeing)
+ * - sock.disconnected is ONLY set by netFreeQSocket (after freeing)
  * - We should NOT set it here for sockets assigned to clients
  * - Just set conn.connected = false, which makes WT_QGetMessage return -1
- * - This triggers svDropClient -> NET_Close -> WT_Close + NET_FreeQSocket
+ * - This triggers svDropClient -> netClose -> WT_Close + netFreeQSocket
  *
  * Exception: sockets still in accept.pending were never assigned to a client,
  * so we must clean them up directly (including setting disconnected and freeing).
@@ -906,9 +906,9 @@ function _handleConnectionDeath(sock: QSocket, conn: ClientConnection): void {
     _finishClose(conn);
   }
   // For sockets already assigned to clients:
-  // - DON'T set sock.disconnected = true (would skip NET_Close cleanup)
+  // - DON'T set sock.disconnected = true (would skip netClose cleanup)
   // - conn.connected = false makes WT_QGetMessage return -1
-  // - This triggers svDropClient -> NET_Close -> WT_Close + NET_FreeQSocket
+  // - This triggers svDropClient -> netClose -> WT_Close + netFreeQSocket
 }
 
 function _clearPendingAcceptTimer(conn: ClientConnection): void {
@@ -1330,7 +1330,7 @@ export function WT_CanSendUnreliableMessage(sock: QSocket): boolean {
 }
 
 /**
- * Close a connection. The socket is detached at once (NET_Close frees it
+ * Close a connection. The socket is detached at once (netClose frees it
  * straight after); queued reliable frames such as the svc_disconnect or kick
  * reason are still flushed in the background, bounded by WT_CLOSE_FLUSH_MS.
  */

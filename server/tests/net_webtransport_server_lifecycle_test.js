@@ -16,7 +16,7 @@ const {
 const {
   netQsocket,
   netFraming,
-  net_state,
+  netState,
   svs,
   net_message,
   svCheckForNewClients,
@@ -324,11 +324,11 @@ Deno.test("a stale transport close does not touch the next connection", async ()
     const first = await connectRaw();
     const [sockA] = svCheckForNewClients();
 
-    // svDropClient -> NET_Close: driver close, then the socket is freed.
+    // svDropClient -> netClose: driver close, then the socket is freed.
     server.WT_Close(sockA);
-    netQsocket.NET_FreeQSocket(sockA);
+    netQsocket.netFreeQSocket(sockA);
     svs.clients[0].active = false;
-    net_state.net_activeconnections--;
+    netState.netActiveConnections--;
 
     const second = await connectRaw();
     const [sockB] = svCheckForNewClients();

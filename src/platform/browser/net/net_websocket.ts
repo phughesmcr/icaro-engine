@@ -3,7 +3,7 @@
 // New module: browser WebSocket client connections, for
 // browsers without WebTransport and for HTTP-only proxies such as a
 // Cloudflare Tunnel. It sits beside
-// src/platform/browser/net/net_webtransport.ts in net_drivers and speaks the same
+// src/platform/browser/net/net_webtransport.ts in netDrivers and speaks the same
 // handshake and sequencing header (see src/platform/net/net_framing.ts).
 //
 // Trade-off: WebSocket runs over one TCP stream, so there are no unreliable
@@ -69,16 +69,16 @@ const conDPrintf = (...args: Parameters<NetPort["conDPrintf"]>) =>
 const SZ_Clear = (buf: SizeBufLike) => net_port.szClear(buf);
 const SZ_Write = (buf: SizeBufLike, data: ArrayLike<number>, len: number) =>
   net_port.szWrite(buf, data, len);
-const NET_LobbyVerifyError = (data: Uint8Array) =>
+const netLobbyVerifyError = (data: Uint8Array) =>
   net_port.lobbyVerifyError(data);
-const NET_NewQSocket = (driver: number, pending?: number) =>
+const netNewQSocket = (driver: number, pending?: number) =>
   net_port.newQSocket(driver, pending);
-const NET_QuietConnect = () => net_port.quietConnect();
+const netQuietConnect = () => net_port.quietConnect();
 const M_ClearReturnOnError = () => net_port.clearReturnOnError();
 
 let ws_initialized = false;
 
-// This driver's index in net_drivers (net_dgrm.c's myDriverLevel)
+// This driver's index in netDrivers (net_dgrm.c's myDriverLevel)
 let ws_driverlevel = -1;
 
 // WebSocket.readyState values (the constants are not on every stub)
@@ -544,7 +544,7 @@ export async function WS_CreateRoom(
     if (reply.type === LOBBY_ERROR) {
       throw new Error(_WS_LobbyErrorText(reply.data));
     }
-    if (reply.type === LOBBY_VERIFY) throw NET_LobbyVerifyError(reply.data);
+    if (reply.type === LOBBY_VERIFY) throw netLobbyVerifyError(reply.data);
     if (reply.type !== LOBBY_ROOMS) {
       throw new Error("Unexpected response type: " + reply.type);
     }
@@ -595,7 +595,7 @@ export async function WS_Connect(host: string | null): Promise<QSocket | null> {
     return null;
   }
 
-  // NET_Connect's driver loop can pass a null host; there is no address
+  // netConnect's driver loop can pass a null host; there is no address
   if (host === null) return null;
 
   // clEstablishConnection has just closed the previous connection.
@@ -614,7 +614,7 @@ export async function WS_Connect(host: string | null): Promise<QSocket | null> {
     }
   } catch {
     conPrintf("WebSocket: bad address " + host + "\n");
-    return NET_FailConnectToMainMenu(NET_QuietConnect());
+    return NET_FailConnectToMainMenu(netQuietConnect());
   }
 
   conPrintf(
@@ -624,7 +624,7 @@ export async function WS_Connect(host: string | null): Promise<QSocket | null> {
 
   const attempt = new NetConnectAttempt<WebSocket>(
     WS_CONNECT_TIMEOUT_MS,
-    NET_QuietConnect(),
+    netQuietConnect(),
   );
 
   try {
@@ -771,7 +771,7 @@ async function _WS_ConnectDirect(
 
     // No await from here on: the socket is either handed to the caller or
     // never allocated, so a failed connect cannot leak it.
-    const sock = NET_NewQSocket(ws_driverlevel);
+    const sock = netNewQSocket(ws_driverlevel);
     if (sock === null) {
       throw new Error("no free sockets");
     }
@@ -797,7 +797,7 @@ async function _WS_ConnectDirect(
     };
     // Per original Quake design: don't set sock.disconnected here. A
     // closed connection makes WS_QGetMessage return -1, which leads to
-    // hostError -> clDisconnect -> NET_Close.
+    // hostError -> clDisconnect -> netClose.
     socket.onclose = () => {
       if (conn.closing !== true && conn.connected === true) {
         conPrintf("WebSocket connection closed\n");
@@ -1103,7 +1103,7 @@ function _WS_FinishClose(conn: WebSocketConnection): void {
 }
 
 /**
- * Close a connection. The socket is detached at once (NET_Close frees it
+ * Close a connection. The socket is detached at once (netClose frees it
  * straight after); the close finishes in the background.
  */
 export function WS_Close(sock: QSocket): void {

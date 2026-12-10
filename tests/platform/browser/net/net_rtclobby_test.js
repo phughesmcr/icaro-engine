@@ -15,7 +15,7 @@ const { NET_RegisterBrowserTransports } = await import(
 );
 NET_RegisterBrowserTransports();
 const net = await import("../../../../src/core/net/net.ts");
-const { net_state } = await import("../../../../src/core/net/net_state.ts");
+const { netState } = await import("../../../../src/core/net/net_state.ts");
 const { sv, svs } = await import("../../../../src/core/server/server.ts");
 const { cvarFindVar, cvarRegisterVariable, cvarSet } = await import(
   "../../../../src/core/console/cvar.ts"
@@ -194,9 +194,9 @@ function makeReconnect() {
   const env = { timers: [], nextId: 1, giveUps: [], socks: [] };
   clr.clrInit({
     connect: async (host) => {
-      netMain.NET_SetQuietConnect(true);
+      netMain.netSetQuietConnect(true);
       const pending = rtc.RTC_Connect(host); // reads the flag at once
-      netMain.NET_SetQuietConnect(false);
+      netMain.netSetQuietConnect(false);
       const sock = await pending;
       if (sock !== null) env.socks.push(sock);
       return sock !== null;
@@ -225,7 +225,7 @@ function makeReconnect() {
 }
 
 // The joiner's side of a dropped connection, as clReadFromServer and
-// clDisconnect see it: NET_GetMessage flags the socket lost, the socket is
+// clDisconnect see it: netGetMessage flags the socket lost, the socket is
 // closed, and the reconnect starts
 async function joinerLosesConnection(sock) {
   await waitFor(
@@ -233,22 +233,22 @@ async function joinerLosesConnection(sock) {
     1000,
     "the joiner sees the drop",
   );
-  net.net_drivers[1].QGetMessage = rtc.RTC_QGetMessage;
-  assertEqual(netMain.NET_GetMessage(sock), -1, "the read fails");
+  net.netDrivers[1].qGetMessage = rtc.RTC_QGetMessage;
+  assertEqual(netMain.netGetMessage(sock), -1, "the read fails");
   assertEqual(sock.lost, true, "flagged lost, not a deliberate disconnect");
   rtc.RTC_Close(sock);
-  net_qsocket.NET_FreeQSocket(sock);
+  net_qsocket.netFreeQSocket(sock);
   assertEqual(clr.clrConnectionLost(), true, "a reconnect starts");
 }
 
 // What svDropClient does for the host's side of a dead joiner
 function hostDropsClient(serverSock) {
   rtc.RTC_Close(serverSock);
-  net_qsocket.NET_FreeQSocket(serverSock);
+  net_qsocket.netFreeQSocket(serverSock);
   const client = svs.clients.find((c) => c.netconnection === serverSock);
   client.active = false;
   client.netconnection = null;
-  net_state.net_activeconnections--;
+  netState.netActiveConnections--;
 }
 
 // Tests
@@ -1098,21 +1098,21 @@ Deno.test("RTC lobby: a join whose lobby answers after a newer one gives way to 
 
 Deno.test("RTC lobby: an 8-character code joins over WebRTC, a 6-character one through the lobby", () => {
   assertEqual(
-    netMain.NET_LobbyJoinURL("wss://lobby.test", "ABCDEFGH"),
+    netMain.netLobbyJoinURL("wss://lobby.test", "ABCDEFGH"),
     "rtc:ABCDEFGH",
     "browser room",
   );
-  const lobbyRoom = netMain.NET_LobbyJoinURL("wss://lobby.test", "ABC234");
+  const lobbyRoom = netMain.netLobbyJoinURL("wss://lobby.test", "ABC234");
   assert(
     lobbyRoom !== null && lobbyRoom.startsWith("rtc:") === false,
     "lobby room: " + lobbyRoom,
   );
   // I and O are never in a browser room's code
-  const notRtc = netMain.NET_LobbyJoinURL("wss://lobby.test", "ABCDEFGI");
+  const notRtc = netMain.netLobbyJoinURL("wss://lobby.test", "ABCDEFGI");
   assertEqual(
     notRtc,
     lobbyRoom.replace("ABC234", "ABCDEFGI"),
     "not a browser room: joined through the lobby",
   );
-  assertEqual(netMain.NET_LobbyJoinURL(null, "ABCDEFGH"), null, "no lobby");
+  assertEqual(netMain.netLobbyJoinURL(null, "ABCDEFGH"), null, "no lobby");
 });

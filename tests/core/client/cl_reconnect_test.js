@@ -453,7 +453,7 @@ cmd.cmdInit();
 
 host_cmd.hostInitCommands(quakeGame);
 
-netMain.NET_Init();
+netMain.netInit();
 
 svs.maxclients = 4;
 
@@ -468,23 +468,23 @@ common.szAlloc(cls.message, 1024);
 
 const HOST = "ws://game.test/";
 
-const level = net.net_drivers.findIndex((d) => d.Connect === WS_Connect);
+const level = net.netDrivers.findIndex((d) => d.connect === WS_Connect);
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 /** Runs body with every remote connect left pending and retry timers held. */
 async function withPendingDriver(body) {
-  const driver = net.net_drivers[level];
-  const saved = { Connect: driver.Connect, Close: driver.Close };
+  const driver = net.netDrivers[level];
+  const saved = { connect: driver.connect, close: driver.close };
   const env = { connects: [], closed: [], timers: new Set() };
-  driver.Connect = () => {
+  driver.connect = () => {
     const pending = Promise.withResolvers();
     env.connects.push(pending);
     return pending.promise;
   };
-  driver.Close = (sock) => env.closed.push(sock);
+  driver.close = (sock) => env.closed.push(sock);
 
-  env.socket = () => net_qsocket.NET_NewQSocket(level);
+  env.socket = () => net_qsocket.netNewQSocket(level);
   env.fire = async () => {
     const [timer] = env.timers;
     env.timers.delete(timer);

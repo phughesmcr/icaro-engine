@@ -89,10 +89,10 @@ keys.keyInit();
 menu.M_Init();
 // The lobby helpers net_main.ts injects, as they behave over WebTransport
 TC_BindClient({
-  NET_QueryRooms: fakeQueryRooms,
-  NET_MultiplayerAvailable: () => true,
-  NET_LobbyServer: () => sys.Sys_LobbyURL(),
-  NET_LobbyJoinURL: (lobby, roomId) => sys.Sys_ConnectURL(lobby, roomId, null),
+  netQueryRooms: fakeQueryRooms,
+  netMultiplayerAvailable: () => true,
+  netLobbyServer: () => sys.Sys_LobbyURL(),
+  netLobbyJoinURL: (lobby, roomId) => sys.Sys_ConnectURL(lobby, roomId, null),
   Draw_CachePic: () => ({ width: 0, height: 0 }),
   Draw_Character: (_x, _y, num) => {
     drawn += String.fromCharCode(num & 127);

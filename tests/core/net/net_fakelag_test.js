@@ -1,6 +1,6 @@
 // net_main.ts's fake network cvars (net_fakelag, net_fakejitter, net_fakeloss,
 // net_fakeseed) and the message counters net_stats prints. Its own file because
-// NET_Init needs a fake remote transport registered before it runs.
+// netInit needs a fake remote transport registered before it runs.
 import { assert, assertEqual, assertJson } from "../../support/assert.js";
 
 // Load the renderer's module cycle in its safe order.
@@ -9,7 +9,7 @@ const net = await import("../../../src/core/net/net.ts");
 const net_framing = await import("../../../src/platform/net/net_framing.ts");
 const netMain = await import("../../../src/core/net/net_main.ts");
 const net_qsocket = await import("../../../src/core/net/net_qsocket.ts");
-const { net_state } = await import("../../../src/core/net/net_state.ts");
+const { netState } = await import("../../../src/core/net/net_state.ts");
 const common = await import("../../../src/core/common/common.ts");
 const cmd = await import("../../../src/core/console/cmd.ts");
 const cmd_state = await import("../../../src/core/console/cmd_state.ts");
@@ -42,28 +42,28 @@ let incoming = null;
 const driver = {
   name: "Fake",
   initialized: false,
-  Init: () => true,
-  Listen: () => {},
-  SearchForHosts: () => {},
-  Connect: () => net_qsocket.NET_NewQSocket(1),
-  CheckNewConnections: () => {
+  init: () => true,
+  listen: () => {},
+  searchForHosts: () => {},
+  connect: () => net_qsocket.netNewQSocket(1),
+  checkNewConnections: () => {
     const sock = incoming;
     incoming = null;
     return sock;
   },
-  QGetMessage: (_sock) => {
+  qGetMessage: (_sock) => {
     const message = inbox.shift();
     if (message === undefined) return remoteClosed ? -1 : 0;
     common.szClear(net_framing.net_message);
     common.szWrite(net_framing.net_message, message.data, message.data.length);
     return message.type;
   },
-  QSendMessage: (sock, data) => record(sock, 1, data),
-  SendUnreliableMessage: (sock, data) => record(sock, 2, data),
-  CanSendMessage: () => true,
-  CanSendUnreliableMessage: () => true,
-  Close: () => outbox.push({ type: "close" }),
-  Shutdown: () => {},
+  qSendMessage: (sock, data) => record(sock, 1, data),
+  sendUnreliableMessage: (sock, data) => record(sock, 2, data),
+  canSendMessage: () => true,
+  canSendUnreliableMessage: () => true,
+  close: () => outbox.push({ type: "close" }),
+  shutdown: () => {},
 };
 
 function record(sock, type, data) {
@@ -102,13 +102,13 @@ function quietly(fn) {
 }
 
 // cl_input.ts loads the server state, with no client slots until hostInit:
-// NET_NewQSocket would refuse every connection
+// netNewQSocket would refuse every connection
 if (serverContext.svs !== null) {
   serverContext.svs.maxclients = 4;
   serverContext.svs.maxclientslimit = 4;
 }
 sys.Sys_SetClockOverride(() => now);
-netMain.NET_SetBrowserTransports({
+netMain.netSetBrowserTransports({
   ws: {
     driver,
     available: () => true,
@@ -119,7 +119,7 @@ netMain.NET_SetBrowserTransports({
 quietly(() => {
   cmd.cbufInit();
   cmd.cmdInit();
-  netMain.NET_Init();
+  netMain.netInit();
 });
 
 function setFake(lag, jitter, loss, seed = 7) {
@@ -134,11 +134,11 @@ function withConnection(fn) {
   inbox.length = 0;
   outbox.length = 0;
   remoteClosed = false;
-  const sock = netMain.NET_Connect("ws://example.test");
+  const sock = netMain.netConnect("ws://example.test");
   try {
     fn(sock);
   } finally {
-    quietly(() => netMain.NET_Close(sock));
+    quietly(() => netMain.netClose(sock));
     setFake(0, 0, 0, 1);
   }
 }
@@ -147,7 +147,7 @@ function withConnection(fn) {
 function drain(sock) {
   const got = [];
   for (;;) {
-    const type = netMain.NET_GetMessage(sock);
+    const type = netMain.netGetMessage(sock);
     if (type !== 1 && type !== 2) return got;
     got.push({ type, id: id(net_framing.net_message.data), time: now });
   }
@@ -168,13 +168,13 @@ function run(seed) {
     const sentAt = [];
     for (let i = 0; i < STEPS + 40; i++) {
       now = start + i * STEP;
-      netMain.NET_Poll();
+      netMain.netPoll();
       if (i < STEPS) {
         sentAt[i] = now;
         const reliable = i % 20 === 0;
         const data = message(i);
-        if (reliable) netMain.NET_SendMessage(sock, data);
-        else netMain.NET_SendUnreliableMessage(sock, data);
+        if (reliable) netMain.netSendMessage(sock, data);
+        else netMain.netSendUnreliableMessage(sock, data);
         inbox.push({ type: reliable ? 1 : 2, data: data.data });
       }
       for (const m of drain(sock)) {
@@ -225,10 +225,10 @@ Deno.test("the seed fixes which messages are lost and how late they are", () => 
 Deno.test("closing sends the delayed messages before the transport closes", () => {
   withConnection((sock) => {
     setFake(500, 0, 0);
-    netMain.NET_SendMessage(sock, message(1));
-    netMain.NET_SendUnreliableMessage(sock, message(2));
+    netMain.netSendMessage(sock, message(1));
+    netMain.netSendUnreliableMessage(sock, message(2));
     assertEqual(outbox.length, 0, "still queued");
-    netMain.NET_Close(sock);
+    netMain.netClose(sock);
     assertJson(outbox.map((m) => m.type), [1, 2, "close"], "order");
   });
 });
@@ -238,10 +238,10 @@ Deno.test("a closed connection is reported after its delayed messages", () => {
     setFake(50, 0, 0);
     inbox.push({ type: 1, data: message(3).data });
     remoteClosed = true;
-    assertEqual(netMain.NET_GetMessage(sock), 0, "not yet due");
+    assertEqual(netMain.netGetMessage(sock), 0, "not yet due");
     now += 0.06;
-    assertEqual(netMain.NET_GetMessage(sock), 1, "the message");
-    assertEqual(netMain.NET_GetMessage(sock), -1, "then the close");
+    assertEqual(netMain.netGetMessage(sock), 1, "the message");
+    assertEqual(netMain.netGetMessage(sock), -1, "then the close");
     assertEqual(sock.lost, true, "lost");
   });
 });
@@ -249,13 +249,13 @@ Deno.test("a closed connection is reported after its delayed messages", () => {
 Deno.test("turning the cvars off delivers what is queued, in order", () => {
   withConnection((sock) => {
     setFake(50, 0, 0);
-    netMain.NET_SendUnreliableMessage(sock, message(1));
+    netMain.netSendUnreliableMessage(sock, message(1));
     setFake(0, 0, 0);
-    netMain.NET_SendUnreliableMessage(sock, message(2));
+    netMain.netSendUnreliableMessage(sock, message(2));
     assertEqual(outbox.length, 0, "the second waits for the first");
     now += 0.06;
-    netMain.NET_Poll();
-    netMain.NET_SendUnreliableMessage(sock, message(3));
+    netMain.netPoll();
+    netMain.netSendUnreliableMessage(sock, message(3));
     assertJson(ids(outbox), [1, 2, 3], "order");
   });
 });
@@ -264,10 +264,10 @@ Deno.test("a full delay queue keeps every reliable, in order", () => {
   withConnection((sock) => {
     setFake(1000, 0, 0);
     for (let i = 0; i < 40; i++) {
-      netMain.NET_SendMessage(sock, message(i, net_framing.NET_MAXMESSAGE));
+      netMain.netSendMessage(sock, message(i, net_framing.NET_MAXMESSAGE));
     }
     now += 1.1;
-    netMain.NET_Poll();
+    netMain.netPoll();
     assertJson(ids(outbox), [...Array(40).keys()], "all, in order");
     assert(outbox.every((m) => m.size === net_framing.NET_MAXMESSAGE), "whole");
   });
@@ -300,77 +300,77 @@ Deno.test("delayed messages of any size arrive whole as the queue wraps", () => 
 });
 
 Deno.test("a connection that completes later is faked too", async () => {
-  const connect = driver.Connect;
-  driver.Connect = () => Promise.resolve(net_qsocket.NET_NewQSocket(1));
+  const connect = driver.connect;
+  driver.connect = () => Promise.resolve(net_qsocket.netNewQSocket(1));
   setFake(50, 0, 0);
   outbox.length = 0;
   let sock = null;
   try {
-    sock = await netMain.NET_Connect("ws://example.test");
-    netMain.NET_SendUnreliableMessage(sock, message(1));
+    sock = await netMain.netConnect("ws://example.test");
+    netMain.netSendUnreliableMessage(sock, message(1));
     assertEqual(outbox.length, 0, "delayed");
   } finally {
-    driver.Connect = connect;
-    quietly(() => netMain.NET_Close(sock));
+    driver.connect = connect;
+    quietly(() => netMain.netClose(sock));
     setFake(0, 0, 0, 1);
   }
 });
 
 Deno.test("loopback is untouched", () => {
   setFake(500, 0, 100);
-  const client = netMain.NET_Connect("local");
-  const server = netMain.NET_CheckNewConnections();
+  const client = netMain.netConnect("local");
+  const server = netMain.netCheckNewConnections();
   try {
-    const stats = { ...net.net_counts };
-    assertEqual(netMain.NET_SendUnreliableMessage(client, message(5)), 1, "up");
-    assertEqual(netMain.NET_GetMessage(server), 2, "at once");
-    netMain.NET_SendMessage(server, message(6));
-    assertEqual(netMain.NET_GetMessage(client), 1, "down, at once");
-    assertJson(net.net_counts, stats, "loopback isn't counted");
+    const stats = { ...net.netCounts };
+    assertEqual(netMain.netSendUnreliableMessage(client, message(5)), 1, "up");
+    assertEqual(netMain.netGetMessage(server), 2, "at once");
+    netMain.netSendMessage(server, message(6));
+    assertEqual(netMain.netGetMessage(client), 1, "down, at once");
+    assertJson(net.netCounts, stats, "loopback isn't counted");
   } finally {
-    netMain.NET_Close(client);
-    netMain.NET_Close(server);
+    netMain.netClose(client);
+    netMain.netClose(server);
     setFake(0, 0, 0, 1);
   }
 });
 
 Deno.test("a server's sockets are untouched", () => {
   // the player hosts a room: the guest's socket comes from the server side
-  const listening = net_state.listening;
-  net_state.listening = true;
-  incoming = net_qsocket.NET_NewQSocket(1);
+  const listening = netState.listening;
+  netState.listening = true;
+  incoming = net_qsocket.netNewQSocket(1);
   setFake(500, 0, 100);
   outbox.length = 0;
   let guest = null;
   try {
-    guest = netMain.NET_CheckNewConnections();
-    netMain.NET_SendUnreliableMessage(guest, message(9));
+    guest = netMain.netCheckNewConnections();
+    netMain.netSendUnreliableMessage(guest, message(9));
     assertJson(ids(outbox), [9], "sent at once");
     inbox.push({ type: 2, data: message(10).data });
-    assertEqual(netMain.NET_GetMessage(guest), 2, "received at once");
+    assertEqual(netMain.netGetMessage(guest), 2, "received at once");
   } finally {
-    netMain.NET_Close(guest);
-    net_state.listening = listening;
+    netMain.netClose(guest);
+    netState.listening = listening;
     setFake(0, 0, 0, 1);
   }
 });
 
 Deno.test("net_stats counts a remote connection's messages and fake drops", () => {
-  const before = { ...net.net_counts };
+  const before = { ...net.netCounts };
   withConnection((sock) => {
-    netMain.NET_SendMessage(sock, message(1));
-    netMain.NET_SendUnreliableMessage(sock, message(2));
+    netMain.netSendMessage(sock, message(1));
+    netMain.netSendUnreliableMessage(sock, message(2));
     inbox.push({ type: 1, data: message(3).data });
     inbox.push({ type: 2, data: message(4).data });
     assertEqual(drain(sock).length, 2, "received");
 
     setFake(0, 0, 100);
-    netMain.NET_SendUnreliableMessage(sock, message(5));
+    netMain.netSendUnreliableMessage(sock, message(5));
     inbox.push({ type: 2, data: message(6).data });
     assertEqual(drain(sock).length, 0, "lost");
   });
   const added = Object.fromEntries(
-    Object.entries(net.net_counts).map(([k, v]) => [k, v - before[k]]),
+    Object.entries(net.netCounts).map(([k, v]) => [k, v - before[k]]),
   );
   assertJson(added, {
     messagesSent: 1,
@@ -384,7 +384,7 @@ Deno.test("net_stats counts a remote connection's messages and fake drops", () =
   const text = quietly(() =>
     cmd.cmdExecuteString("net_stats", cmd_state.srcCommand)
   );
-  const c = net.net_counts;
+  const c = net.netCounts;
   for (
     const [label, value] of [
       ["unreliable messages sent   = ", c.unreliableMessagesSent],

@@ -65,13 +65,13 @@ import { USER_FILE_PREFIX } from "../console/console_host.ts";
 import { prInit } from "../progs/pr_edict.ts";
 import { Mod_ClearAll, Mod_Init, R_InitTextures } from "../model/model.ts";
 import {
-  NET_CanSendMessage,
-  NET_GetMessage,
-  NET_Init,
-  NET_Poll,
-  NET_SendMessage,
-  NET_SendToAll,
-  NET_Shutdown,
+  netCanSendMessage,
+  netGetMessage,
+  netInit,
+  netPoll,
+  netSendMessage,
+  netSendToAll,
+  netShutdown,
 } from "../net/net_main.ts";
 import {
   svCheckForNewClients,
@@ -571,7 +571,7 @@ export async function hostInit(
   if (clhost !== null && client !== null) client.initMenus();
   prInit(game.progs);
   Mod_Init();
-  NET_Init();
+  netInit();
   svInit();
 
   // Wire up cvar server broadcast callback
@@ -855,7 +855,7 @@ export function hostWorkerFrame(frametime: number): boolean {
     hostTiming.hostFrametime = frametime;
     hostTiming.hostNetframetime = frametime;
     cbufExecute();
-    NET_Poll();
+    netPoll();
     if (sv.active) hostServerFrame();
     hostTiming.hostTime += frametime;
     return true;
@@ -913,7 +913,7 @@ function _hostFrameInternal(time: number): void {
     autosaveOfferDone = hostMaybeOfferContinue();
   }
 
-  NET_Poll();
+  netPoll();
 
   if (hostTiming.hostNetinterval === 0) {
     hostTiming.hostNetframetime = hostTiming.hostFrametime;
@@ -1319,7 +1319,7 @@ const _shutdownMsg = {
 };
 
 // Web addition: set by hostPageHide. A closing tab can't wait up to 3 s for
-// a backed-up connection to drain and 5 s more in NET_SendToAll, so it tries
+// a backed-up connection to drain and 5 s more in netSendToAll, so it tries
 // each send once. A server Worker always does: what the page has read only
 // arrives between its frames, so it can't wait inside one.
 let hostShutdownSkipWait = false;
@@ -1365,11 +1365,11 @@ export function hostShutdownServer(crash: boolean): void {
     for (let i = 0; i < clients.length && i < svs.maxclients; i++) {
       const client = clients[i];
       if (client.active && client.message.cursize > 0) {
-        if (NET_CanSendMessage(client.netconnection)) {
-          NET_SendMessage(client.netconnection, client.message);
+        if (netCanSendMessage(client.netconnection)) {
+          netSendMessage(client.netconnection, client.message);
           szClear(client.message);
         } else {
-          NET_GetMessage(client.netconnection);
+          netGetMessage(client.netconnection);
           count++;
         }
       }
@@ -1383,7 +1383,7 @@ export function hostShutdownServer(crash: boolean): void {
   // make sure all the clients know we're disconnecting
   _shutdownMsg.cursize = 0;
   msgWriteByte(_shutdownMsg, svc_disconnect);
-  count = NET_SendToAll(_shutdownMsg, hostShutdownNoWait() ? 0 : 5);
+  count = netSendToAll(_shutdownMsg, hostShutdownNoWait() ? 0 : 5);
   if (count > 0) {
     conPrintf(
       "Host_ShutdownServer: NET_SendToAll failed for " + count + " clients\n",
@@ -1506,7 +1506,7 @@ export function hostShutdown() {
   if (clhost !== null) {
     clhost.shutdownClient();
   }
-  NET_Shutdown();
+  netShutdown();
   locShutdown(); // Ironwail host.c
 
   conPrintf("Host_Shutdown complete\n");

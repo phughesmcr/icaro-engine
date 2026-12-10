@@ -67,7 +67,7 @@ const { Mod_SetLoadClientAssets } = await import(
 const { Mod_Init, R_InitTextures } = await import(
   "../../src/core/model/model.ts"
 );
-const { NET_Init } = await import("../../src/core/net/net_main.ts");
+const { netInit } = await import("../../src/core/net/net_main.ts");
 sample("engine modules imported");
 
 const quiet = console.log;
@@ -85,7 +85,7 @@ svs.maxclients = 16;
 svs.maxclientslimit = 16;
 svs.clients = [];
 for (let i = 0; i < 16; i++) svs.clients[i] = new Client();
-NET_Init();
+netInit();
 prInit(quakeGame.progs);
 Mod_Init();
 R_InitTextures();

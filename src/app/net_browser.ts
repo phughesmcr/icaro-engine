@@ -4,7 +4,7 @@
 // Imported by main.ts and browser-transport tests; dedicated servers and
 // headless hosts do not import this module.
 
-import { NET_SetBrowserTransports } from "../core/net/net_main.ts";
+import { netSetBrowserTransports } from "../core/net/net_main.ts";
 import { URLCfg_LobbyServer } from "../platform/browser/url_config.ts";
 import { Turnstile_GetToken } from "../platform/browser/turnstile.ts";
 import {
@@ -71,27 +71,27 @@ import {
 
 /**
  * Registers the browser's remote transport drivers (WebTransport, WebSocket,
- * WebRTC) and lobby/Turnstile hooks with net_main. Call before NET_Init().
+ * WebRTC) and lobby/Turnstile hooks with net_main. Call before netInit().
  */
 export function NET_RegisterBrowserTransports(): void {
-  NET_SetBrowserTransports({
+  netSetBrowserTransports({
     wt: {
       available: () => typeof WebTransport !== "undefined",
       driver: {
         name: "WebTransport",
         initialized: false,
-        Init: WT_Init,
-        Listen: WT_Listen,
-        SearchForHosts: WT_SearchForHosts,
-        Connect: WT_Connect,
-        CheckNewConnections: WT_CheckNewConnections,
-        QGetMessage: WT_QGetMessage,
-        QSendMessage: WT_QSendMessage,
-        SendUnreliableMessage: WT_SendUnreliableMessage,
-        CanSendMessage: WT_CanSendMessage,
-        CanSendUnreliableMessage: WT_CanSendUnreliableMessage,
-        Close: WT_Close,
-        Shutdown: WT_Shutdown,
+        init: WT_Init,
+        listen: WT_Listen,
+        searchForHosts: WT_SearchForHosts,
+        connect: WT_Connect,
+        checkNewConnections: WT_CheckNewConnections,
+        qGetMessage: WT_QGetMessage,
+        qSendMessage: WT_QSendMessage,
+        sendUnreliableMessage: WT_SendUnreliableMessage,
+        canSendMessage: WT_CanSendMessage,
+        canSendUnreliableMessage: WT_CanSendUnreliableMessage,
+        close: WT_Close,
+        shutdown: WT_Shutdown,
       },
       queryRooms: WT_QueryRooms,
       createRoom: WT_CreateRoom,
@@ -101,18 +101,18 @@ export function NET_RegisterBrowserTransports(): void {
       driver: {
         name: "WebSocket",
         initialized: false,
-        Init: WS_Init,
-        Listen: WS_Listen,
-        SearchForHosts: WS_SearchForHosts,
-        Connect: WS_Connect,
-        CheckNewConnections: WS_CheckNewConnections,
-        QGetMessage: WS_QGetMessage,
-        QSendMessage: WS_QSendMessage,
-        SendUnreliableMessage: WS_SendUnreliableMessage,
-        CanSendMessage: WS_CanSendMessage,
-        CanSendUnreliableMessage: WS_CanSendUnreliableMessage,
-        Close: WS_Close,
-        Shutdown: WS_Shutdown,
+        init: WS_Init,
+        listen: WS_Listen,
+        searchForHosts: WS_SearchForHosts,
+        connect: WS_Connect,
+        checkNewConnections: WS_CheckNewConnections,
+        qGetMessage: WS_QGetMessage,
+        qSendMessage: WS_QSendMessage,
+        sendUnreliableMessage: WS_SendUnreliableMessage,
+        canSendMessage: WS_CanSendMessage,
+        canSendUnreliableMessage: WS_CanSendUnreliableMessage,
+        close: WS_Close,
+        shutdown: WS_Shutdown,
       },
       queryRooms: WS_QueryRooms,
       createRoom: WS_CreateRoom,
@@ -129,18 +129,18 @@ export function NET_RegisterBrowserTransports(): void {
       driver: {
         name: "WebRTC",
         initialized: false,
-        Init: RTC_Init,
-        Listen: RTC_Listen,
-        SearchForHosts: RTC_SearchForHosts,
-        Connect: RTC_Connect,
-        CheckNewConnections: RTC_CheckNewConnections,
-        QGetMessage: RTC_QGetMessage,
-        QSendMessage: RTC_QSendMessage,
-        SendUnreliableMessage: RTC_SendUnreliableMessage,
-        CanSendMessage: RTC_CanSendMessage,
-        CanSendUnreliableMessage: RTC_CanSendUnreliableMessage,
-        Close: RTC_Close,
-        Shutdown: RTC_Shutdown,
+        init: RTC_Init,
+        listen: RTC_Listen,
+        searchForHosts: RTC_SearchForHosts,
+        connect: RTC_Connect,
+        checkNewConnections: RTC_CheckNewConnections,
+        qGetMessage: RTC_QGetMessage,
+        qSendMessage: RTC_QSendMessage,
+        sendUnreliableMessage: RTC_SendUnreliableMessage,
+        canSendMessage: RTC_CanSendMessage,
+        canSendUnreliableMessage: RTC_CanSendUnreliableMessage,
+        close: RTC_Close,
+        shutdown: RTC_Shutdown,
       },
       isRoomAddress: RTC_IsRoomAddress,
       abortConnect: RTC_AbortConnect,

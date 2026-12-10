@@ -49,18 +49,19 @@ export const HOSTCACHESIZE = 8;
 export const MAX_NET_DRIVERS = 8;
 
 /**
- * One connection's socket, made by NET_NewQSocket. net.h's fields for its
+ * One connection's socket, made by netNewQSocket. net.h's fields for its
  * linked list, its UDP and serial drivers and its send buffer are left out.
+ * @see WinQuake/net.h qsocket_t
  */
-export class qsocket_t implements QSocket {
+export class NetSocket implements QSocket {
   connecttime = 0;
   lastMessageTime = 0;
-  /** set by NET_FreeQSocket: the socket is closed for good */
+  /** set by netFreeQSocket: the socket is closed for good */
   disconnected = false;
-  /** web-only: NET_GetMessage/NET_Send* saw the connection die */
+  /** web-only: netGetMessage/NET_Send* saw the connection die */
   lost = false;
   canSend = true;
-  /** its driver's index in net_drivers */
+  /** its driver's index in netDrivers */
   driver = 0;
   /** the driver's own connection state (C: void *driverdata) */
   driverdata: unknown = null;
@@ -71,7 +72,7 @@ export class qsocket_t implements QSocket {
   receiveMessageLength = 0;
   /**
    * C's is NET_MAXMESSAGE bytes in every socket. Only the loopback driver uses
-   * it here, and sizes it (Loop_SizeQueue).
+   * it here, and sizes it (loopSizeQueue).
    */
   receiveMessage: Uint8Array = new Uint8Array(0);
   address = "UNSET ADDRESS";
@@ -83,40 +84,63 @@ export class qsocket_t implements QSocket {
   maxdatagram = 0;
 }
 
-/** C: struct qsockaddr, the driver's own address */
-export type qsockaddr = unknown;
+/**
+ * C: struct qsockaddr, the driver's own address
+ * @see WinQuake/net.h qsockaddr
+ */
+export type QSockAddr = unknown;
 
-/** net.h net_driver_t: a transport's functions, one entry of net_drivers */
-export interface net_driver_t {
+/**
+ * net.h net_driver_t: a transport's functions, one entry of netDrivers
+ * @see WinQuake/net.h net_driver_t
+ */
+export interface NetDriver {
   name: string;
   /** Init succeeded; the driver loops skip the others */
   initialized: boolean;
   /**
-   * level is the driver's index in net_drivers, for the sockets it makes: C's
+   * level is the driver's index in netDrivers, for the sockets it makes: C's
    * net_driverlevel, which a connect that awaits can't read when it finishes.
    * Returns whether the driver can run here (C: its control socket, or -1).
+   * @see WinQuake/net.h net_driver_t.Init
    */
-  Init: (level: number) => boolean;
-  /** a server driver's Listen resolves to whether it could listen */
-  Listen: (state: boolean) => void | Promise<boolean>;
-  SearchForHosts: (xmit: boolean) => void;
-  /** remote drivers connect asynchronously */
-  Connect: (
+  init: (level: number) => boolean;
+  /**
+   * a server driver's Listen resolves to whether it could listen
+   * @see WinQuake/net.h net_driver_t.Listen
+   */
+  listen: (state: boolean) => void | Promise<boolean>;
+  /** @see WinQuake/net.h net_driver_t.SearchForHosts */
+  searchForHosts: (xmit: boolean) => void;
+  /**
+   * remote drivers connect asynchronously
+   * @see WinQuake/net.h net_driver_t.Connect
+   */
+  connect: (
     host: string | null,
-  ) => qsocket_t | null | Promise<qsocket_t | null>;
-  CheckNewConnections: () => qsocket_t | null;
-  QGetMessage: (sock: qsocket_t) => NetReceived;
-  QSendMessage: (sock: qsocket_t, data: SizeBufLike) => NetSent;
-  SendUnreliableMessage: (sock: qsocket_t, data: SizeBufLike) => NetSent;
-  CanSendMessage: (sock: qsocket_t) => boolean;
-  CanSendUnreliableMessage: (sock: qsocket_t) => boolean;
-  Close: (sock: qsocket_t) => void;
-  Shutdown: () => void;
+  ) => NetSocket | null | Promise<NetSocket | null>;
+  /** @see WinQuake/net.h net_driver_t.CheckNewConnections */
+  checkNewConnections: () => NetSocket | null;
+  /** @see WinQuake/net.h net_driver_t.QGetMessage */
+  qGetMessage: (sock: NetSocket) => NetReceived;
+  /** @see WinQuake/net.h net_driver_t.QSendMessage */
+  qSendMessage: (sock: NetSocket, data: SizeBufLike) => NetSent;
+  /** @see WinQuake/net.h net_driver_t.SendUnreliableMessage */
+  sendUnreliableMessage: (sock: NetSocket, data: SizeBufLike) => NetSent;
+  /** @see WinQuake/net.h net_driver_t.CanSendMessage */
+  canSendMessage: (sock: NetSocket) => boolean;
+  /** @see WinQuake/net.h net_driver_t.CanSendUnreliableMessage */
+  canSendUnreliableMessage: (sock: NetSocket) => boolean;
+  /** @see WinQuake/net.h net_driver_t.Close */
+  close: (sock: NetSocket) => void;
+  /** @see WinQuake/net.h net_driver_t.Shutdown */
+  shutdown: () => void;
 }
 
-// hostcache_t - server browser cache entry
+// HostCache - server browser cache entry
 
-export class hostcache_t {
+/** @see WinQuake/net.h hostcache_t */
+export class HostCache {
   declare name: string;
   declare map: string;
   declare cname: string;
@@ -124,7 +148,7 @@ export class hostcache_t {
   declare maxusers: number;
   declare driver: number;
   declare ldriver: number;
-  declare addr: qsockaddr;
+  declare addr: QSockAddr;
 
   constructor() {
     this.name = "";
@@ -138,21 +162,24 @@ export class hostcache_t {
   }
 }
 
-// Network globals. The mutable ones (net_activeSockets, net_time and the
-// rest) are fields of net_state (net_state.ts).
+// Network globals. The mutable ones (netActiveSockets, netTime and the
+// rest) are fields of netState (net_state.ts).
 
-// net_main.c defines it and net.h extern's it; registered by NET_Init
+// net_main.c defines it and net.h extern's it; registered by netInit
 export const hostname = new Cvar("hostname", "UNNAMED");
 
-/** Filled by NET_Init (and the game server), net_state.net_numdrivers of them */
-export const net_drivers: net_driver_t[] = [];
+/**
+ * Filled by netInit (and the game server), netState.netNumDrivers of them
+ * @see WinQuake/net_bsd.c net_drivers
+ */
+export const netDrivers: NetDriver[] = [];
 
 /**
  * net_main.c's message counters (remote sockets only, never loopback), which
  * net_stats prints. fakeDropped* are web-only: unreliables net_fakeloss threw
  * away; a dropped send still counts as sent, a dropped receive isn't received.
  */
-export const net_counts = {
+export const netCounts = {
   messagesSent: 0,
   messagesReceived: 0,
   unreliableMessagesSent: 0,
@@ -161,9 +188,9 @@ export const net_counts = {
   fakeDroppedReceived: 0,
 };
 
-export const hostcache: hostcache_t[] = new Array(HOSTCACHESIZE);
+export const hostcache: HostCache[] = new Array(HOSTCACHESIZE);
 for (let i = 0; i < HOSTCACHESIZE; i++) {
-  hostcache[i] = new hostcache_t();
+  hostcache[i] = new HostCache();
 }
 
 NET_RegisterPort({

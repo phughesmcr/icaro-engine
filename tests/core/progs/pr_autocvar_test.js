@@ -113,7 +113,7 @@ function sendCommand(command) {
     maxsize: net_framing.net_message.maxsize,
     cursize: net_framing.net_message.cursize,
     common: msgState.net_message,
-    driver: net.net_drivers[0],
+    driver: net.netDrivers[0],
   };
   const sock = {
     driver: 0,
@@ -131,7 +131,7 @@ function sendCommand(command) {
   };
   common.msgWriteByte(outgoing, clc_stringcmd);
   common.msgWriteString(outgoing, command);
-  net_loop.Loop_SendMessage({ driverdata: sock }, outgoing);
+  net_loop.loopSendMessage({ driverdata: sock }, outgoing);
   const client = {
     active: true,
     netconnection: sock,
@@ -141,7 +141,7 @@ function sendCommand(command) {
   // hostClient is null outside a client's command
   const restoreServer = SV_TestState({ client: null, sv: { time: 12.5 } });
   try {
-    net.net_drivers[0] = { QGetMessage: net_loop.Loop_GetMessage };
+    net.netDrivers[0] = { qGetMessage: net_loop.loopGetMessage };
     msgState.net_message = net_framing.net_message;
     net_framing.net_message.data = new Uint8Array(net_framing.NET_MAXMESSAGE);
     net_framing.net_message.maxsize = net_framing.NET_MAXMESSAGE;
@@ -149,7 +149,7 @@ function sendCommand(command) {
     assertEqual(svReadClientMessage(client), true, `${command}: read`);
     assertEqual(hostState.hostClient, null, `${command}: host_client after`);
   } finally {
-    net.net_drivers[0] = saved.driver;
+    net.netDrivers[0] = saved.driver;
     net_framing.net_message.data = saved.data;
     net_framing.net_message.maxsize = saved.maxsize;
     net_framing.net_message.cursize = saved.cursize;

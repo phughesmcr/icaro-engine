@@ -47,7 +47,7 @@ import {
   sv,
   svs,
 } from "../../src/core/server/server.ts";
-import { MAX_NET_DRIVERS, net_drivers } from "../../src/core/net/net.ts";
+import { MAX_NET_DRIVERS, netDrivers } from "../../src/core/net/net.ts";
 import {
   Mod_Init,
   Mod_RegisterUploader,
@@ -101,21 +101,21 @@ const arena = new Uint8Array(ARENA);
 let arenaPos = 0;
 const sent = new Int32Array(3 * 4096); // per datagram: client index, offset, length
 let sendCount = 0;
-net_drivers[FAKE_DRIVER] = {
+netDrivers[FAKE_DRIVER] = {
   initialized: true,
-  CanSendMessage() {
+  canSendMessage() {
     return true;
   },
-  CanSendUnreliableMessage() {
+  canSendUnreliableMessage() {
     return true;
   },
-  QSendMessage() {
+  qSendMessage() {
     return 1;
   },
-  QGetMessage() {
+  qGetMessage() {
     return 0;
   },
-  SendUnreliableMessage(sock, data) {
+  sendUnreliableMessage(sock, data) {
     arena.set(data.data.subarray(0, data.cursize), arenaPos);
     sent[sendCount++] = sock.index;
     sent[sendCount++] = arenaPos;

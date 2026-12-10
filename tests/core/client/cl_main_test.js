@@ -576,7 +576,7 @@ Deno.test("CL_Disconnect clears the intermission and colour shifts", () => {
 // messages ({ reliable, bytes }). Returns what the client sent reliably.
 function withFakeServer(queue, fn) {
   const FAKE_DRIVER = net.MAX_NET_DRIVERS - 1;
-  const savedDriver = net.net_drivers[FAKE_DRIVER];
+  const savedDriver = net.netDrivers[FAKE_DRIVER];
   const restoreSockets = useSockets(1);
   const saved = {
     state: cls.state,
@@ -598,9 +598,9 @@ function withFakeServer(queue, fn) {
   const savedNow = performance.now;
 
   const sent = [];
-  net.net_drivers[FAKE_DRIVER] = {
+  net.netDrivers[FAKE_DRIVER] = {
     initialized: true,
-    QGetMessage(_sock) {
+    qGetMessage(_sock) {
       if (queue.length === 0) {
         return 0;
       }
@@ -609,14 +609,14 @@ function withFakeServer(queue, fn) {
       szWrite(net_framing.net_message, msg.bytes, msg.bytes.length);
       return msg.reliable ? 1 : 2;
     },
-    QSendMessage(_sock, data) {
+    qSendMessage(_sock, data) {
       sent.push(Array.from(data.data.subarray(0, data.cursize)));
       return 1;
     },
-    SendUnreliableMessage() {
+    sendUnreliableMessage() {
       return 1;
     },
-    Close() {},
+    close() {},
   };
 
   try {
@@ -640,7 +640,7 @@ function withFakeServer(queue, fn) {
     return sent;
   } finally {
     performance.now = savedNow;
-    net.net_drivers[FAKE_DRIVER] = savedDriver;
+    net.netDrivers[FAKE_DRIVER] = savedDriver;
     restoreSockets();
     cls.state = saved.state;
     cls.netcon = saved.netcon;

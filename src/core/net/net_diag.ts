@@ -15,7 +15,7 @@
 
 import { conPrintf } from "../common/common.ts";
 import { Cvar } from "../console/cvar_registry.ts";
-import type { qsocket_t } from "./net.ts";
+import type { NetSocket } from "./net.ts";
 
 export const showpackets = new Cvar("showpackets", "0");
 export const showdrop = new Cvar("showdrop", "0");
@@ -33,7 +33,7 @@ export const NET_COLUMN_INVALID = 3;
 export const NET_COLUMN_CHOKED = 4;
 
 /** A socket's counters, indexed by sequence & (NET_TIMINGS - 1) */
-export class net_diag_t {
+export class NetDiag {
   /** newest incoming sequence; meaningless while filled is 0 */
   highest = 0;
   /** columns in use, up to NET_TIMINGS */
@@ -55,7 +55,7 @@ export class net_diag_t {
   readonly latencies = new Float32Array(NET_TIMINGS);
   /**
    * snapshots held back just before each column's packet. They have no
-   * sequence of their own, so no column either (NET_DiagGraph gives them one)
+   * sequence of their own, so no column either (netDiagGraph gives them one)
    */
   readonly chokes = new Uint8Array(NET_TIMINGS);
 
@@ -70,25 +70,25 @@ export class net_diag_t {
   }
 }
 
-const net_diags = new WeakMap<qsocket_t, net_diag_t>();
+const netDiags = new WeakMap<NetSocket, NetDiag>();
 
-function NET_DiagFor(sock: qsocket_t): net_diag_t {
-  let diag = net_diags.get(sock);
+function netDiagFor(sock: NetSocket): NetDiag {
+  let diag = netDiags.get(sock);
   if (diag === undefined) {
-    diag = new net_diag_t();
-    net_diags.set(sock, diag);
+    diag = new NetDiag();
+    netDiags.set(sock, diag);
   }
   return diag;
 }
 
 /** The counters of a socket that has received something numbered, or null */
-export function NET_DiagGet(sock: qsocket_t | null): net_diag_t | null {
+export function netDiagGet(sock: NetSocket | null): NetDiag | null {
   if (sock === null || sock.driver === 0) return null;
-  const diag = net_diags.get(sock);
+  const diag = netDiags.get(sock);
   return diag === undefined || diag.filled === 0 ? null : diag;
 }
 
-function NET_DiagColumn(diag: net_diag_t, sequence: number, state: number) {
+function netDiagColumn(diag: NetDiag, sequence: number, state: number) {
   const i = sequence & NET_TIMINGSMASK;
   if (diag.state[i] === NET_COLUMN_DROPPED) diag.lost--;
   if (state === NET_COLUMN_DROPPED) diag.lost++;
@@ -101,9 +101,10 @@ function NET_DiagColumn(diag: net_diag_t, sequence: number, state: number) {
 /**
  * Counts a message the driver has just handed over (QW Netchan_Process).
  * `r` is QGetMessage's result: 1 reliable, 2 unreliable.
+ * @see QW/client/net_chan.c Netchan_Process
  */
-export function NET_DiagIncoming(
-  sock: qsocket_t,
+export function netDiagIncoming(
+  sock: NetSocket,
   r: number,
   size: number,
 ): void {
@@ -114,7 +115,7 @@ export function NET_DiagIncoming(
   // a peer that sends no sequence header leaves it at -1
   if (sequence === -1) return;
 
-  const diag = NET_DiagFor(sock);
+  const diag = netDiagFor(sock);
   if (showpackets.value !== 0) {
     conPrintf(
       "<-- s=%i(%i) a=%i %i\n",
@@ -128,7 +129,7 @@ export function NET_DiagIncoming(
   if (diag.filled === 0) {
     diag.highest = sequence;
     diag.filled = 1;
-    NET_DiagColumn(diag, sequence, NET_COLUMN_OK);
+    netDiagColumn(diag, sequence, NET_COLUMN_OK);
     return;
   }
 
@@ -137,7 +138,7 @@ export function NET_DiagIncoming(
     // the other lane overtook it: it wasn't lost after all
     const i = sequence & NET_TIMINGSMASK;
     if (-ahead < diag.filled && diag.state[i] === NET_COLUMN_DROPPED) {
-      NET_DiagColumn(diag, sequence, NET_COLUMN_OK);
+      netDiagColumn(diag, sequence, NET_COLUMN_OK);
       diag.dropped--;
       diag.outOfOrder++;
       if (showdrop.value !== 0) {
@@ -152,22 +153,22 @@ export function NET_DiagIncoming(
     return;
   }
 
-  const net_drop = ahead - 1;
-  if (net_drop > 0) {
-    diag.dropped += net_drop;
+  const netDrop = ahead - 1;
+  if (netDrop > 0) {
+    diag.dropped += netDrop;
     if (showdrop.value !== 0) {
       conPrintf(
         "%s:Dropped %i packets at %i\n",
         sock.address,
-        net_drop,
+        netDrop,
         sequence,
       );
     }
   }
   for (let back = Math.min(ahead, NET_TIMINGS) - 1; back > 0; back--) {
-    NET_DiagColumn(diag, (sequence - back) | 0, NET_COLUMN_DROPPED);
+    netDiagColumn(diag, (sequence - back) | 0, NET_COLUMN_DROPPED);
   }
-  NET_DiagColumn(diag, sequence, NET_COLUMN_OK);
+  netDiagColumn(diag, sequence, NET_COLUMN_OK);
   diag.highest = sequence;
   diag.filled = Math.min(diag.filled + ahead, NET_TIMINGS);
 }
@@ -176,9 +177,10 @@ export function NET_DiagIncoming(
  * QW/client/cl_parse.c svc_chokecount: `count` snapshots were held back before
  * the newest packet. showdrop says so too, which QW's doesn't. They are not
  * counted as loss.
+ * @see QW/client/cl_parse.c CL_ParseServerMessage
  */
-export function NET_DiagChoked(sock: qsocket_t | null, count: number): void {
-  const diag = NET_DiagGet(sock);
+export function netDiagChoked(sock: NetSocket | null, count: number): void {
+  const diag = netDiagGet(sock);
   if (diag === null || count <= 0) return;
   const i = diag.highest & NET_TIMINGSMASK;
   const added = Math.min(count, 255 - diag.chokes[i]);
@@ -199,8 +201,8 @@ export function NET_DiagChoked(sock: qsocket_t | null, count: number): void {
  * Percentage of the window's snapshots the server held back, or -1 without a
  * window
  */
-export function NET_DiagChoke(sock: qsocket_t | null): number {
-  const diag = NET_DiagGet(sock);
+export function netDiagChoke(sock: NetSocket | null): number {
+  const diag = netDiagGet(sock);
   if (diag === null) return -1;
   const total = diag.filled + diag.windowChoked;
   return Math.round(100 * diag.windowChoked / total);
@@ -211,8 +213,8 @@ export function NET_DiagChoke(sock: qsocket_t | null): number {
  * with one to its left for every snapshot held back before it. Unused columns
  * are 0.
  */
-export function NET_DiagGraph(
-  diag: net_diag_t,
+export function netDiagGraph(
+  diag: NetDiag,
   states: Uint8Array,
   latencies: Float32Array,
 ): void {
@@ -232,16 +234,17 @@ export function NET_DiagGraph(
 /**
  * showpackets' line for a message a driver has just numbered (QW
  * Netchan_Transmit). Called after the send; prints each number once.
+ * @see QW/client/net_chan.c Netchan_Transmit
  */
-export function NET_DiagSent(
-  sock: qsocket_t,
+export function netDiagSent(
+  sock: NetSocket,
   reliable: boolean,
   size: number,
 ): void {
   if (showpackets.value === 0 || sock.driver === 0) return;
   if (sock.sendSequence === 0) return; // nothing numbered yet
   const sequence = (sock.sendSequence - 1) | 0;
-  const diag = NET_DiagFor(sock);
+  const diag = netDiagFor(sock);
   if (diag.sent === sequence) return; // still queued, or not sent
   diag.sent = sequence;
   conPrintf(
@@ -254,32 +257,32 @@ export function NET_DiagSent(
 }
 
 /** Percentage of the window that never arrived, or -1 without a window */
-export function NET_DiagLoss(sock: qsocket_t | null): number {
-  const diag = NET_DiagGet(sock);
+export function netDiagLoss(sock: NetSocket | null): number {
+  const diag = netDiagGet(sock);
   if (diag === null) return -1;
   return (diag.lost * 100 / diag.filled) | 0;
 }
 
 /** Sets the round trip, in seconds, of the newest column and later ones */
-export function NET_DiagSetLatency(
-  sock: qsocket_t | null,
+export function netDiagSetLatency(
+  sock: NetSocket | null,
   seconds: number,
 ): void {
-  const diag = NET_DiagGet(sock);
+  const diag = netDiagGet(sock);
   if (diag === null) return;
   diag.latency = seconds;
   diag.latencies[diag.highest & NET_TIMINGSMASK] = seconds;
 }
 
 /** Marks the newest column as an unusable delta */
-export function NET_DiagSetInvalid(sock: qsocket_t | null): void {
-  const diag = NET_DiagGet(sock);
+export function netDiagSetInvalid(sock: NetSocket | null): void {
+  const diag = netDiagGet(sock);
   if (diag === null) return;
   diag.state[diag.highest & NET_TIMINGSMASK] = NET_COLUMN_INVALID;
 }
 
 /** Forgets the window, so the stall of a level load doesn't count as loss */
-export function NET_DiagClearWindow(sock: qsocket_t | null): void {
-  const diag = NET_DiagGet(sock);
+export function netDiagClearWindow(sock: NetSocket | null): void {
+  const diag = netDiagGet(sock);
   if (diag !== null) diag.clearWindow();
 }

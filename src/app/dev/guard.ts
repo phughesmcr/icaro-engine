@@ -12,7 +12,7 @@
  */
 
 import { localServerLink } from "../../core/host/local_server.ts";
-import { Loop_IsServerSocket } from "../../core/net/net_loop.ts";
+import { loopIsServerSocket } from "../../core/net/net_loop.ts";
 import { sv, svs } from "../../core/server/server.ts";
 
 /** Why a write is refused now, or null when it may go ahead */
@@ -28,7 +28,7 @@ export function Dev_WriteRefusal(): string | null {
     const client = clients[i];
     if (
       client.active === true &&
-      Loop_IsServerSocket(client.netconnection) !== true
+      loopIsServerSocket(client.netconnection) !== true
     ) {
       return "client " + i + " is not the loopback one";
     }

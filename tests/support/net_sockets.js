@@ -1,36 +1,36 @@
 // The sockets of a net test: how many may be open, and ones opened without a
 // driver.
 
-import { qsocket_t } from "../../src/core/net/net.ts";
-import { net_state } from "../../src/core/net/net_state.ts";
+import { NetSocket } from "../../src/core/net/net.ts";
+import { netState } from "../../src/core/net/net_state.ts";
 
 /**
  * Allows `count` sockets, none of them open yet. Returns the function that
  * puts the previous sockets back.
  */
 export function useSockets(count) {
-  const { net_activeSockets, net_numsockets } = net_state;
-  net_state.net_activeSockets = new Set();
-  net_state.net_numsockets = count;
+  const { netActiveSockets, netNumSockets } = netState;
+  netState.netActiveSockets = new Set();
+  netState.netNumSockets = count;
 
   return function restore() {
-    net_state.net_activeSockets = net_activeSockets;
-    net_state.net_numsockets = net_numsockets;
+    netState.netActiveSockets = netActiveSockets;
+    netState.netNumSockets = netNumSockets;
   };
 }
 
-/** An open socket with these fields, which NET_Close can free */
+/** An open socket with these fields, which netClose can free */
 export function openSocket(fields) {
-  const sock = Object.assign(new qsocket_t(), fields);
-  net_state.net_activeSockets.add(sock);
+  const sock = Object.assign(new NetSocket(), fields);
+  netState.netActiveSockets.add(sock);
   return sock;
 }
 
 export function openSockets() {
-  return [...net_state.net_activeSockets];
+  return [...netState.netActiveSockets];
 }
 
 /** How many more sockets can be opened */
 export function freeSocketCount() {
-  return net_state.net_numsockets - net_state.net_activeSockets.size;
+  return netState.netNumSockets - netState.netActiveSockets.size;
 }

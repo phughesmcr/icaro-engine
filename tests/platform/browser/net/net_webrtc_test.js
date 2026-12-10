@@ -18,7 +18,7 @@ const { NET_RegisterBrowserTransports } = await import(
 );
 NET_RegisterBrowserTransports();
 const net_framing = await import("../../../../src/platform/net/net_framing.ts");
-const { net_state } = await import("../../../../src/core/net/net_state.ts");
+const { netState } = await import("../../../../src/core/net/net_state.ts");
 const { svs } = await import("../../../../src/core/server/server.ts");
 const { svc_disconnect, clc_disconnect } = await import(
   "../../../../src/games/shared/protocol.ts"
@@ -920,7 +920,7 @@ Deno.test("RTC: a host close delivers the queued disconnect before the channels 
 
     rtc.RTC_QSendMessage(serverSock, message([svc_disconnect]));
     rtc.RTC_Close(serverSock);
-    net_qsocket.NET_FreeQSocket(serverSock);
+    net_qsocket.netFreeQSocket(serverSock);
 
     await waitFor(
       () => sock.driverdata.dead === true,
@@ -951,7 +951,7 @@ Deno.test("RTC: a joiner close lets the host see the disconnect, and a reconnect
 
     rtc.RTC_QSendMessage(sock, message([clc_disconnect]));
     rtc.RTC_Close(sock);
-    net_qsocket.NET_FreeQSocket(sock);
+    net_qsocket.netFreeQSocket(sock);
     assertEqual(rtc.RTC_GetStatsForTest().closing, 1, "close in progress");
 
     // A new connect starts only after the old close finishes
@@ -972,9 +972,9 @@ Deno.test("RTC: a joiner close lets the host see the disconnect, and a reconnect
 
     // Let the server drop the old client, as svDropClient would
     rtc.RTC_Close(serverSock);
-    net_qsocket.NET_FreeQSocket(serverSock);
+    net_qsocket.netFreeQSocket(serverSock);
     svs.clients[0].active = false;
-    net_state.net_activeconnections = 0;
+    netState.netActiveConnections = 0;
 
     lobby.log.length = 0;
     const sock2 = await reconnect;
@@ -1355,7 +1355,7 @@ Deno.test("RTC: an aborted connect ends at once, with no error", async () => {
             "offer",
           );
         }
-        netMain.NET_AbortConnect();
+        netMain.netAbortConnect();
         await waitFor(() => settled !== null, 500, "connect settles");
         await connecting;
         return settled.sock;
@@ -1408,9 +1408,9 @@ Deno.test("RTC: bad addresses, no lobby, and NET_Connect routing", async () => {
       "no peer connection made",
     );
 
-    // NET_Init did not register the driver here, so an rtc: address must
+    // netInit did not register the driver here, so an rtc: address must
     // fail instead of falling through to WebTransport or WebSocket
-    r = await captureOutput(() => netMain.NET_Connect("rtc:" + ROOM));
+    r = await captureOutput(() => netMain.netConnect("rtc:" + ROOM));
     assertEqual(r.result, null, "NET_Connect refused");
     assert(r.output.includes("WebRTC not available"), "logged: " + r.output);
   } finally {

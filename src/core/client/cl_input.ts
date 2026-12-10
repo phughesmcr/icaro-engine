@@ -35,7 +35,7 @@ import {
   IN_Move,
   INPUT_RegisterPort,
 } from "../../platform/ports/input_port.ts";
-import { NET_SendUnreliableMessage } from "../net/net_main.ts";
+import { netSendUnreliableMessage } from "../net/net_main.ts";
 import {
   clGetFrame,
   clGetServerSequence,
@@ -739,7 +739,7 @@ export function clSendMove(cmd: Usercmd): void {
     return;
   }
 
-  const sent = NET_SendUnreliableMessage(cls.netcon, buf);
+  const sent = netSendUnreliableMessage(cls.netcon, buf);
   if (sent === -1) {
     conPrintf("CL_SendMove: lost server connection\n");
     clState.clDisconnect();

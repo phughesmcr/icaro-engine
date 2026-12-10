@@ -42,7 +42,7 @@ import {
 import { hostTiming } from "../../core/host/host_state.ts";
 import { sbar_state } from "./sbar_state.ts";
 import { cl, cls } from "../../core/client/client.ts";
-import { NET_DiagLoss } from "../../core/net/net_diag.ts";
+import { netDiagLoss } from "../../core/net/net_diag.ts";
 import {
   clCanDrawCSQCHud,
   clCanDrawCSQCScores,
@@ -1147,7 +1147,7 @@ let sbar_lossstring = "";
  */
 function Sbar_DrawLoss(x: number, y: number) {
   if (cls.demoplayback) return;
-  const loss = NET_DiagLoss(cls.netcon);
+  const loss = netDiagLoss(cls.netcon);
   if (loss < 0) return;
   if (loss !== sbar_loss) {
     sbar_loss = loss;

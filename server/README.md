@@ -615,8 +615,8 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
 - `net_webtransport_server.ts` — Deno WebTransport server network driver
 - `net_websocket_server.ts` — Deno WebSocket server network driver (`-wsport`)
 - `net_server_accept.ts` — The accept path both game drivers share: handshake
-  and per-IP session limits, handing sockets to the engine, CheckNewConnections
-  and QGetMessage
+  and per-IP session limits, handing sockets to the engine, checkNewConnections
+  and qGetMessage
 - `client_address.ts` — Client address behind a proxy (`CF-Connecting-IP`, the
   lobby proxy's `?ip=`): from loopback peers, or from any peer with
   `-trustproxy`
