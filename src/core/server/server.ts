@@ -297,6 +297,7 @@ export class Client {
   declare oldstatsF: Float32Array;
   /** @see Ironwail Quake/server.h client_t.oldstats_s */
   declare oldstatsS: string[];
+  /** @see QW/server/server.h client_t.delta_sequence */
   declare deltaSequence: number;
   /** The newest clc_move's sequence (16 bits), or -1 before one */
   declare moveSequence: number;
@@ -333,6 +334,7 @@ export class Client {
   declare moveTime: number;
   /** Moves the flood limit has ignored */
   declare movesLimited: number;
+  /** @see QW/client/net.h netchan_t.outgoing_sequence */
   declare outgoingSequence: number;
   declare peCursor: number;
   declare frames: ClientFrame[];

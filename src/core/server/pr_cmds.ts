@@ -474,12 +474,18 @@ function sendWeather(type: number): void {
   msgWriteByte(datagram, G_FLOAT(OFS_PARM4) | 0);
 }
 
-/** te_particlerain = #409 */
+/**
+ * te_particlerain = #409
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_sv_te_particlerain
+ */
 function pfTeParticlerain(): void {
   sendWeather(TEDP_PARTICLERAIN);
 }
 
-/** te_particlesnow = #410 */
+/**
+ * te_particlesnow = #410
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_sv_te_particlesnow
+ */
 function pfTeParticlesnow(): void {
   sendWeather(TEDP_PARTICLESNOW);
 }

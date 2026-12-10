@@ -77,7 +77,7 @@ export const GLOBALVARS_COUNT = 92;
 
 // GlobalVars - proxy object that reads/writes prGlobals directly
 // Provides property access like C: pr_global_struct->time
-/** @see QW/server/progdefs.h globalvars_t */
+/** @see WinQuake/progdefs.q1 globalvars_t */
 export class GlobalVars {
   declare _globals: EdictFieldAccessor;
 
@@ -544,7 +544,7 @@ export const ENTVARS_COUNT = 105;
 
 // EntVars - proxy for accessing entity variable fields
 // backed by the edict's fields array (Int32Array / Float32Array overlay)
-/** @see QW/server/progdefs.h entvars_t */
+/** @see WinQuake/progdefs.q1 entvars_t */
 export class EntVars {
   declare _fields: EdictFieldAccessor;
 

@@ -1303,7 +1303,7 @@ Deno.test("a builtin that reads an edict global with no edict throws PR_BadEdict
       ["WriteByte", 52, "msg_entity"],
       ["movetogoal", 67, "self"],
     ];
-    // -1, and past sv.max_edicts: a number below it reads a zeroed edict
+    // -1, and past sv.maxEdicts: a number below it reads a zeroed edict
     for (const num of [-1, 2]) {
       for (const [name, builtin, global] of builtins) {
         qcGlobals[global] = num;

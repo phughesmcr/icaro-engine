@@ -195,7 +195,7 @@ Surveyed on `ed534fa`; each line is what the site becomes in Worker mode.
   `init` within 10 s) drops the page's client with a console message and the
   next `map` starts a fresh one; a Worker that never loads falls back to
   in-thread for the session.
-- **`SV_SpawnServer`'s direct `reconnect`** of the local client and
+- **`svSpawnServer`'s direct `reconnect`** of the local client and
   `Host_ClearMemory`'s client half don't run in the Worker (no `ClientHost`);
   the page gets `reconnect` by `stufftext` and clears its models on the new
   signon, as a joiner does.

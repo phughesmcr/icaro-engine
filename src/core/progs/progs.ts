@@ -414,7 +414,7 @@ export function EDICT_NUM(n: number): Edict {
  * Not in C, which allocates all sv.max_edicts edicts at map load. With
  * MAX_EDICTS at 32000 (quakedef.ts) that would cost tens of megabytes per
  * map, so sv.edicts starts smaller (svSpawnServer) and grows here, up to
- * sv.max_edicts. edAlloc keeps one edict past sv.numEdicts, so NEXT_EDICT
+ * sv.maxEdicts. edAlloc keeps one edict past sv.numEdicts, so NEXT_EDICT
  * of the last edict is a free one, as with C's fixed array.
  */
 export function edGrowEdicts(count: number): void {
@@ -452,8 +452,8 @@ export function EDICT_TO_PROG(e: Edict): number {
  * C's PROG_TO_EDICT is pointer arithmetic into an array of sv.max_edicts
  * edicts, all zeroed at map load. sv.edicts grows on demand here (see
  * edGrowEdicts), so an edict number past the allocated ones but below
- * sv.max_edicts grows the array, as EDICT_NUM does, and reads a zeroed edict.
- * Numbers outside [0, sv.max_edicts) still return undefined: C reads past the
+ * sv.maxEdicts grows the array, as EDICT_NUM does, and reads a zeroed edict.
+ * Numbers outside [0, sv.maxEdicts) still return undefined: C reads past the
  * array there. prExecuteProgram turns the TypeError of an edict opcode, and
  * a builtin's PR_BadEdictError, into a prRunError.
  */

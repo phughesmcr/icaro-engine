@@ -56,7 +56,9 @@ const _stepdirOldorigin = new Float32Array(3);
 const _chasedirD = new Float32Array(3);
 
 // Debug counters
+/** @see WinQuake/sv_move.c c_yes */
 let cYes = 0;
+/** @see WinQuake/sv_move.c c_no */
 let cNo = 0;
 
 /**

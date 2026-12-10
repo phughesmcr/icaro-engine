@@ -2097,7 +2097,10 @@ const _playerCmd = {
   impulse: 0,
 };
 
-// Player model index for checking if model changed
+/**
+ * Player model index for checking if model changed
+ * @see QW/server/sv_send.c sv_playermodel
+ */
 let svPlayermodel = 0;
 
 /**
@@ -2836,7 +2839,7 @@ export function svSpawnServer(server: string): void {
 
   // Allocate edicts array using entityfields from loaded progs. Unlike C,
   // only the first SV_INITIAL_EDICTS: EDICT_NUM and edAlloc grow the
-  // array up to sv.max_edicts (progs.ts edGrowEdicts).
+  // array up to sv.maxEdicts (progs.ts edGrowEdicts).
   const entityfields = qcvm.progs ? qcvm.progs.entityfields : 105; // 105 is default for standard Quake
   sv.edicts = prAllocEdicts(
     Math.min(SV_INITIAL_EDICTS, sv.maxEdicts),
