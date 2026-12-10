@@ -1,9 +1,9 @@
-// Origin: WinQuake/sv_phys.c; QuakeSpasm Quake/sv_phys.c; Ironwail Quake/sv_phys.c
+// Origin: WinQuake/sv_phys.c; QuakeSpasm Quake/sv_phys.c; Ironwail Quake/sv_phys.c; Quakespasm-Spiked Quake/sv_phys.c
 // server physics
 
 import { Sys_Error } from "../../platform/sys.ts";
 import { CONTENTS_EMPTY, CONTENTS_WATER } from "../model/bspfile.ts";
-import { Con_DPrintf, Con_Printf } from "../common/common.ts";
+import { Con_DPrintf, Con_Printf, Con_Warning } from "../common/common.ts";
 import { cvar_t } from "../console/cvar.ts";
 import { sv_gravity } from "../common/phys_cvars.ts";
 import {
@@ -33,6 +33,7 @@ import {
 } from "../progs/progs.ts";
 import { pr_extfields } from "../progs/pr_edict.ts";
 import { PR_ExecuteProgram } from "../progs/pr_exec.ts";
+import { qcvm } from "../progs/progs_state.ts";
 import {
   FL_FLY,
   FL_ONGROUND,
@@ -967,11 +968,28 @@ export function SV_Physics_Pusher(ent: edict_t): void {
   }
 
   if (movetime) {
-    // Check for angular velocity (rotating doors/platforms)
+    // Deviation from id, whose rotation is #ifdef QUAKE2 (avelocity ignored):
+    // as Quakespasm-Spiked, a pusher rotates only for a progs that has asked
+    // checkextension for DP_SV_ROTATINGBMODEL. Otherwise its avelocity is
+    // ignored, with one warning per progs, so the 2021 re-release's progs
+    // (which never ask) don't rotate, as in Ironwail.
+    // @see Quakespasm-Spiked Quake/sv_phys.c SV_PushMove
+    let rotate = false;
     if (
       ent.v.avelocity[0] !== 0 || ent.v.avelocity[1] !== 0 ||
       ent.v.avelocity[2] !== 0
     ) {
+      if (qcvm.rotatingBmodel === true) {
+        rotate = true;
+      } else if (qcvm.warnedRotatingBmodel === false) {
+        Con_Warning(
+          'MOVETYPE_PUSH("%s") has avelocity, but DP_SV_ROTATINGBMODEL is not enabled\n',
+          PR_GetString(ent.v.classname),
+        );
+        qcvm.warnedRotatingBmodel = true;
+      }
+    }
+    if (rotate) {
       SV_PushRotate(ent, movetime);
     } else {
       SV_PushMove(ent, movetime); // advances ent.v.ltime if not blocked

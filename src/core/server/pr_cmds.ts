@@ -1,4 +1,4 @@
-// Origin: WinQuake/pr_cmds.c; Ironwail Quake/pr_cmds.c
+// Origin: WinQuake/pr_cmds.c; Ironwail Quake/pr_cmds.c; Quakespasm-Spiked Quake/pr_ext.c
 // QuakeC built-in functions
 // The server VM's builtin table and the builtins that need server state. The
 // ones Ironwail shares with its client VM are in ../pr_builtins.ts.
@@ -37,7 +37,9 @@ import {
   MAX_LIGHTSTYLES,
   MAX_MODELS,
   MAX_SOUNDS,
+  VERSION,
 } from "../common/engine_defs.ts";
+import { Cvar_FindVar } from "../console/cvar.ts";
 import {
   ev_entity,
   ev_ext_integer,
@@ -67,6 +69,7 @@ import {
   PR_Edicts,
   PR_GetString,
   PR_HostError,
+  PR_SetTempString,
   PR_strcmp_ofs,
   RETURN_EDICT,
 } from "../progs/progs.ts";
@@ -89,7 +92,7 @@ import {
 } from "./world.ts";
 import type { leaftree_t } from "./world.ts";
 import { SV_AntilagMoveInto, SV_AntilagOrigin } from "./sv_antilag.ts";
-import type { model_t } from "../model/mod_types.ts";
+import { mod_brush, type model_t } from "../model/mod_types.ts";
 import {
   SV_CheckBottom,
   SV_movestep,
@@ -110,6 +113,7 @@ import {
   FL_FLY,
   FL_ONGROUND,
   FL_SWIM,
+  NUM_PING_TIMES,
   ss_active,
   ss_loading,
   sv_customstats,
@@ -301,12 +305,18 @@ function PF_setmodel(): void {
   e.v.model = G_INT(OFS_PARM1);
   e.v.modelindex = i;
 
-  // Set mins/maxs from model if available
+  // Set mins/maxs from model if available. Deviation from id, which copies
+  // mod.mins/maxs for every type: "johnfitz -- correct physics cullboxes for
+  // bmodels", a brush model's clip box, and an alias model's box is its real
+  // bounds (Mod_LoadAliasModel), not id's +/-16.
+  // @see Ironwail Quake/pr_cmds.c PF_setmodel
   const mod = SV_Server().models[i];
   if (mod !== null) {
-    VectorCopy(mod.mins, e.v.mins);
-    VectorCopy(mod.maxs, e.v.maxs);
-    VectorSubtract(mod.maxs, mod.mins, e.v.size);
+    const mins = mod.type === mod_brush ? mod.clipmins : mod.mins;
+    const maxs = mod.type === mod_brush ? mod.clipmaxs : mod.maxs;
+    VectorCopy(mins, e.v.mins);
+    VectorCopy(maxs, e.v.maxs);
+    VectorSubtract(maxs, mins, e.v.size);
   } else {
     VectorCopy(vec3_origin, e.v.mins);
     VectorCopy(vec3_origin, e.v.maxs);
@@ -1260,11 +1270,12 @@ function SV_MoveToGoal(): void {
 // EXTENSION BUILT-INS
 //
 // Not in id's Quake. Ported from Ironwail's pr_cmds.c, with its builtin
-// numbers, so that mods written for QuakeSpasm-family engines (Arcane
+// numbers but for #79 and #80 (Quakespasm-Spiked's; pr_extbuiltins), so that mods written for QuakeSpasm-family engines (Arcane
 // Dimensions and others) load. Before these, any call past #78 ended the map
 // with "Bad builtin call number".
 
-// 2021 re-release: float() finaleFinished = #79
+// 2021 re-release: float() ex_finaleFinished. The KEX progs bind it by name
+// (Ironwail numbers it #79, Quakespasm-Spiked doesn't; pr_extbuiltins).
 function PF_finalefinished(): void {
   G_FLOAT_SET(OFS_RETURN, 0);
 }
@@ -1301,6 +1312,101 @@ function PF_localsound(): void {
   }
 
   SV_LocalSound(svs.clients[entnum - 1], sample);
+}
+
+/**
+ * The cvars Quakespasm-Spiked flags CVAR_SERVERINFO that Icaro has; their
+ * values are its serverinfo (Cvar_SetQuick copies each change in, and an
+ * empty value removes the key). Its pm_* movement cvars aren't ported.
+ */
+const SERVERINFO_CVARS: ReadonlySet<string> = new Set([
+  "hostname",
+  "fraglimit",
+  "timelimit",
+  "teamplay",
+  "samelevel",
+  "noexit",
+  "skill",
+  "deathmatch",
+  "coop",
+  "sv_maxspeed",
+  "sv_friction",
+  "sv_gravity",
+]);
+
+/**
+ * infokey's lookup: a key of the serverinfo for `world`, or of a client's
+ * userinfo for a player, or null where there is none. NetQuake has no
+ * userinfo strings: a client has only the keys Quakespasm-Spiked answers
+ * itself (ip, ping, protocol, name, topcolor, bottomcolor, team, *VIP,
+ * *spectator, csqcactive), and the serverinfo only its cvars and *version.
+ * Not ported: the `serverinfo` and `setinfo` commands that add other keys,
+ * and Quakespasm-Spiked's *csprogs keys.
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_infokey_internal
+ */
+function infoKey(entnum: number, key: string): string | null {
+  if (entnum === 0) {
+    if (key === "*version") {
+      return "Icaro " + VERSION.toFixed(2); // QSS: ENGINE_NAME_AND_VER
+    }
+    if (SERVERINFO_CVARS.has(key) === false) return null;
+    const cvar = Cvar_FindVar(key);
+    return cvar !== null && cvar.string !== "" ? cvar.string : null;
+  }
+  if (entnum > svs.maxclients || svs.clients[entnum - 1].active === false) {
+    return null;
+  }
+  const client = svs.clients[entnum - 1];
+  switch (key) {
+    case "ip":
+      return client.netconnection !== null ? client.netconnection.address : "";
+    case "ping": {
+      let total = 0;
+      for (let j = 0; j < NUM_PING_TIMES; j++) {
+        total = Math.fround(total + client.ping_times[j]);
+      }
+      return Math.fround(total / NUM_PING_TIMES).toFixed(6); // "%f"
+    }
+    case "protocol":
+      // QSS names protocols 15, 666 and 999; anything else is ""
+      return "";
+    case "name":
+      return client.name;
+    case "topcolor":
+      return String(client.colors >> 4);
+    case "bottomcolor":
+      return String(client.colors & 15);
+    case "team": // "nq doesn't really do teams. qw does though. yay compat?"
+      return "t" + ((client.colors & 15) + 1);
+    case "*VIP":
+    case "*spectator":
+      return "";
+    case "csqcactive": // the server doesn't run CSQC for its clients
+      return "0";
+    default:
+      return null;
+  }
+}
+
+/**
+ * string(entity e, string key) infokey = #80 (FTE_QC_INFOKEY): a serverinfo
+ * key for `world`, a userinfo key for a player, or the null string.
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_infokey_s
+ */
+function PF_infokey(): void {
+  const r = infoKey(G_EDICTNUM(OFS_PARM0), G_STRING(OFS_PARM1));
+  G_INT_SET(OFS_RETURN, r !== null ? PR_SetTempString(r) : 0);
+}
+
+/**
+ * float(entity e, string key) infokeyf: infokey as a float (atof), 0 where
+ * there is no key.
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_infokey_f
+ */
+function PF_infokeyf(): void {
+  const r = infoKey(G_EDICTNUM(OFS_PARM0), G_STRING(OFS_PARM1));
+  const f = r !== null ? parseFloat(r) : 0; // C's atof
+  G_FLOAT_SET(OFS_RETURN, Number.isNaN(f) ? 0 : f);
 }
 
 // The registrations live in server.ts, where SV_WriteStats reads them.
@@ -1577,8 +1683,13 @@ export const pr_extbuiltins: pr_extbuiltin_t[] = [
   ["cos", PF_Cos, 61, "DP_QC_SINCOSSQRTPOW"], // float(float angle)
   ["sqrt", PF_Sqrt, 62, "DP_QC_SINCOSSQRTPOW"], // float(float value)
   ["etos", PF_etos, 65, "DP_QC_ETOS"], // string(entity ent)
-  ["finaleFinished", PF_finalefinished, 79, null], // float() (2021 re-release)
-  ["localsound", PF_localsound, 80, null], // void(entity client, string sample) (2021 re-release)
+  // Deviation from Ironwail, which gives #79 and #80 to the 2021 re-release's
+  // finaleFinished and localsound: Quakespasm-Spiked's numbers, as FTEQW's.
+  // #79 is unassigned (PF_Fixme), #80 is infokey, and the re-release's
+  // progs, which never call either by number, reach theirs by name (the
+  // ex_* rows below). Their rows' slots count down as before.
+  // @see Quakespasm-Spiked Quake/pr_ext.c extensionbuiltins
+  ["infokey", PF_infokey, 80, null], // string(entity e, string key)
   ["stof", PF_stof, 81, "FRIK_FILE"], // float(string)
   ["ex_centerprint", PF_centerprint, 0, null], // void(entity client, string s, ...)
   ["ex_bprint", PF_bprint, 0, null], // void(string s, ...)
@@ -1636,6 +1747,8 @@ export const pr_extbuiltins: pr_extbuiltin_t[] = [
   ["tan", PF_tan, 475, "DP_QC_ASINACOSATANATAN2TAN"], // float(float a)
   ["tokenize_console", PF_tokenize_console, 514, "DP_QC_TOKENIZE_CONSOLE"], // float(string str)
   ["sprintf", PF_sprintf, 627, "DP_QC_SPRINTF"], // string(string fmt, ...)
+  // Quakespasm-Spiked, numberless: last, so the slots above keep Ironwail's
+  ["infokeyf", PF_infokeyf, 0, null], // float(entity e, string key)
 ];
 
 // Ironwail's MAX_BUILTINS. Every slot is filled (PF_Fixme where nothing is

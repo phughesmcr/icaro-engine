@@ -999,9 +999,8 @@ export function R_VrectToViewport(
  * Deliberate deviation (Ironwail R_SetupAliasLighting): if the trace from the
  * model's origin finds no light at all, try again from half the model's height
  * above it. This helps models whose origin is slightly below the floor (e.g. the
- * candles on some mod start maps), which id's C draws pitch black. Ironwail
- * computes alias bounds from the vertices; this port keeps id's fixed +/-16
- * bounds (Mod_LoadAliasModel), so the retry starts 8 units up.
+ * candles on some mod start maps), which id's C draws pitch black. The
+ * model's maxs are its vertices' bounds, as Ironwail (Mod_LoadAliasModel).
  */
 export function R_AliasLightPoint(e: entity_t): number {
   // r_world is not null: R_SetupAliasLighting checks it before calling this

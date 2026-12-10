@@ -126,7 +126,7 @@ Not-ported and partial rows share this table.
 
 | Tag | Status | Where | Gap | In src/ |
 | --- | --- | --- | --- | --- |
-| QSS and FTE | partial | pr_builtins.ts | PF_checkextension returns true only for FTE_QC_CHECKCOMMAND. Mods that gate on FRIK_FILE, DP_QC_*, EXT_CSQC, or DP_SV_ROTATINGBMODEL still take the fallback. | Many of those builtins already exist. Rotating .avelocity push is in sv_phys.ts. DP_SV_ROTATINGBMODEL physics is in; the extension check still returns false. |
+| QSS and FTE | partial | pr_builtins.ts | PF_checkextension returns true only for FTE_QC_CHECKCOMMAND. Mods that gate on FRIK_FILE, DP_QC_*, EXT_CSQC, or DP_SV_ROTATINGBMODEL still take the fallback. | Many of those builtins already exist. Rotating .avelocity push is in sv_phys.ts. As in QSS (PR_CanPushRotate), a progs that asks for DP_SV_ROTATINGBMODEL turns it on; otherwise avelocity is ignored, with one warning. The check still answers false, because world.ts doesn't clip rotated brush models. |
 | QSS and FTE | not ported | pr_cmds.ts | tracebox and 4-arg traceline (ignore entity, MOVE_*). PF_svtraceline extra flags are this same gap. | traceline is 3-arg. |
 | QSS and FTE | not ported | file builtins | fopen, whichpack, and search_begin. | No file-IO builtins of that set. |
 | QSS and FTE | not ported | find builtins | findfloat, findchain, findflags, findradius_list, and copyentity. | findradius still uses .chain. |
@@ -147,7 +147,7 @@ gl_model.c row.
 | --- | --- | --- | --- |
 | not ported | cmd.c, protocol.h | Protocols BJP3 (10002) and DP7 (3504), plus the cmd pext and cmd protocols handshake. | Not in the protocol set. |
 | not ported | cl_nopext | cl_nopext. | Not in src/. |
-| not ported | pr_ext.c | multicast, infokey, registercvar, forceinfokey, and globalstat. | Not in the builtin set. |
+| not ported | pr_ext.c | multicast, registercvar, forceinfokey, and globalstat. | Not in the builtin set. infokey (#80, as QSS) and infokeyf are in pr_cmds.ts. |
 | not ported | pr_ext.c | infoadd, infoget, strncmp, strpad, checkbuiltin, and builtin_find. | Not in the builtin set. |
 | not ported | r_part_fte.c | effectinfo .cfg particle scripts and r_particledesc. | Particles are classic r_part.ts only. |
 | not ported | menu.c | MenuQC, a third VM (cls.menu_qcvm, m_draw, m_toggle). | No menu_qcvm in src/. |
@@ -197,7 +197,7 @@ DP_SV_ROTATINGBMODEL stays on the shared checkextension row.
 | not ported | pr_cmds.c | addprogs and externcall (FTE_MULTIPROGS), isbackbuffered, uri_get, digest_hex, and sleep, fork, and abort. | Not in the builtin set. |
 | not ported | pr_cmds.c | PF_lightstyle RGB vector (PEXT_LIGHTSTYLECOL). | PF_lightstyle is 2-arg. |
 | not ported | pr_cmds.ts | String clientstat. PR_CustomStat rejects ev_string. | SV_WriteStats can send strings. Numeric clientstat is ported. |
-| not ported | sv_phys.c | sv_gameplayfix_* suite: stepdown, trappedwithin, multiplethinks, honest tracelines, and setmodelrealbox. | Distinct from the Ironwail cvars sv_gameplayfix_elevators and sv_gameplayfix_random. |
+| not ported | sv_phys.c | sv_gameplayfix_* suite: stepdown, trappedwithin, multiplethinks, and honest tracelines. | Distinct from the Ironwail cvars sv_gameplayfix_elevators and sv_gameplayfix_random. setmodelrealbox is not needed: setmodel gives an alias model its real bounds, as QuakeSpasm (Mod_CalcAliasBounds). |
 | not ported | protocol extensions | PEXT_CHUNKEDDOWNLOADS, PEXT_SHOWPIC, and PEXT_CUSTOMTEMPEFFECTS / CSQC_Parse_TempEntity. | Not in src/. |
 | not ported | CSQC | skel_* skeletal CSQC, and shaderforname / forceshader (FTE_GFX_QUAKE3SHADERS). | Not in the HUD CSQC VM. |
 | not ported | EXT_DIMENSION_* | EXT_DIMENSION_* visibility layers. | Not in src/. |
@@ -327,9 +327,8 @@ sets it from gl_packed_pixels, and it is unclear whether gl_lightmap.ts is
 already unconditional. Alpha pass order versus Ironwail R_GetEffectiveAlphaMode
 is not settled. The KEX save body after the version-6 header is separate from
 the version check in the Ironwail host_cmd.c row. Which shipped maps need
-LMSHIFT versus RGBLIGHTING is open. Whether a given mod sets .avelocity only
-after checkextension is open. FTE demo and server join without PEXT is open. QSS
-{#} remaster placeholders versus Icaro {123} in loc.ts is not verified.
+LMSHIFT versus RGBLIGHTING is open. FTE demo and server join without PEXT is
+open. QSS {#} remaster placeholders versus Icaro {123} in loc.ts is not verified.
 
 ## File verdicts
 

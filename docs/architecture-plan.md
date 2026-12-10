@@ -61,7 +61,8 @@ Phase 10, Icaro apart from Quake, has started: 10.1 is done (#687, corrected in
 ports, with `Icaro` first when it is Icaro's own with ported parts. Each source
 is its engine and its path in that engine's repository (`WinQuake/cmd.c`,
 `QW/client/pmove.c`, `QuakeSpasm Quake/image.c`, `Ironwail Quake/gl_fog.c`,
-`Quakespasm-Spiked Quake/cvar.c`). `deno task layers --origins` starts with
+`Quakespasm-Spiked Quake/cvar.c`, `FTEQW engine/common/common.c`). `deno task
+layers --origins` starts with
 totals: the files and lines that are Icaro only, and those citing each engine (a
 file citing several counts under each). Then come the unrecognised sources, the
 detail by Origin line and folder, and any file without the line. It is a report,

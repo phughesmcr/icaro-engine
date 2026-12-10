@@ -3,7 +3,7 @@
  * name, reads and writes edicts as text (maps and savegames), and loads
  * programs into the VMs.
  *
- * Origin: WinQuake/pr_edict.c; Ironwail Quake/pr_edict.c
+ * Origin: WinQuake/pr_edict.c; Ironwail Quake/pr_edict.c; Quakespasm-Spiked Quake/pr_edict.c
  *
  * @module
  */
@@ -75,7 +75,7 @@ import {
   qcvm,
   sv_qcvm,
 } from "./progs_state.ts";
-import { pr_checkextension } from "./pr_builtins.ts";
+import { pr_brokenfloatconvert, pr_checkextension } from "./pr_builtins.ts";
 import {
   DPROGRAMS_SIZE,
   PR_HeaderError,
@@ -816,6 +816,11 @@ export function PR_LoadProgs(fileData: ArrayBuffer | null): void {
 
   qcvm.pr_effects_mask = PR_FindSupportedEffects();
 
+  // Quakespasm-Spiked PR_ClearProgs clears the whole qcvm_t: a new progs
+  // rotates pushers only once it asks for DP_SV_ROTATINGBMODEL
+  qcvm.rotatingBmodel = false;
+  qcvm.warnedRotatingBmodel = false;
+
   // Ironwail PR_EnableExtensions, for the server's progs
   pr_extfuncs.SV_ParseClientCommand = 0;
   pr_extfuncs.clientCommand = 0;
@@ -1080,6 +1085,9 @@ export function PR_Init(progs: ProgsProfile): void {
   if (progs.checkextensionCvar !== null) {
     Cvar_RegisterVariable(progs.checkextensionCvar);
   }
+  // FTEQW registers it with the other progs cvars (pr_bgcmd.c
+  // PF_Common_RegisterCvars)
+  Cvar_RegisterVariable(pr_brokenfloatconvert);
 
   progs.initBuiltins();
 }

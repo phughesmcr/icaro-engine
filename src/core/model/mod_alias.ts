@@ -121,6 +121,47 @@ interface AliasLoadContext {
   posenum: number;
 }
 
+/**
+ * Sets `mod.mins`/`maxs` to the box around every vertex of every pose
+ * (scale and scale_origin applied, in float32 as the C). Ironwail's yaw and
+ * rotate bounds (`ymins`, `rmins`) are not ported: nothing here reads them.
+ * The 2021 rerelease's MD5 replacement keeps the `.mdl`'s box
+ * (`Mod_LoadMD5Replacement`); Ironwail uses the MD5's.
+ * @see QuakeSpasm Quake/gl_model.c Mod_CalcAliasBounds
+ * @see Ironwail Quake/gl_model.c Mod_CalcAliasBounds
+ */
+function calcAliasBounds(
+  mod: model_t,
+  header: aliashdr_t,
+  bytes: Uint8Array,
+  poseOffsets: Int32Array,
+): void {
+  const mins = mod.mins;
+  const maxs = mod.maxs;
+  // Float32Array rounds FLT_MAX's double value to FLT_MAX
+  mins[0] = mins[1] = mins[2] = 3.4028234663852886e38;
+  maxs[0] = maxs[1] = maxs[2] = -3.4028234663852886e38;
+
+  const numverts = header.numverts;
+  for (let k = 0; k < 3; k++) {
+    const scale = header.scale[k];
+    const origin = header.scale_origin[k];
+    let lo = mins[k];
+    let hi = maxs[k];
+    for (let i = 0; i < header.numposes; i++) {
+      // trivertx_t: v[3], lightnormalindex
+      let o = poseOffsets[i] + k;
+      for (let j = 0; j < numverts; j++, o += SIZEOF_TRIVERTX) {
+        const v = Math.fround(Math.fround(bytes[o] * scale) + origin);
+        if (v < lo) lo = v;
+        if (v > hi) hi = v;
+      }
+    }
+    mins[k] = lo;
+    maxs[k] = hi;
+  }
+}
+
 function Mod_LoadAliasFrame(
   ctx: AliasLoadContext,
   offset: number,
@@ -658,9 +699,10 @@ export function Mod_LoadAliasModel(mod: model_t, buffer: ArrayBuffer): void {
     header.numposes = ctx.posenum;
     mod.type = mod_alias;
 
-    // FIXME: do this right
-    mod.mins[0] = mod.mins[1] = mod.mins[2] = -16;
-    mod.maxs[0] = mod.maxs[1] = mod.maxs[2] = 16;
+    // Deviation from id ("FIXME: do this right", then +/-16): the bounds of
+    // every pose, as QuakeSpasm and Ironwail. Outside the uploader block, so
+    // a dedicated or headless server's setmodel gets them too.
+    calcAliasBounds(mod, header, bytes, ctx.poseOffsets);
 
     // Not in the C: a host with no renderer never draws, and nothing else reads
     // the decoded vertices or the display lists (posedata, commands and the

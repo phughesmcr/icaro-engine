@@ -20,21 +20,34 @@ const { COM_AddPack, COM_EnsureFile, COM_FindFile } = await import(
 const { GD_MAPS } = await import("../../../gamedata/game_data.ts");
 const { TD_Mount } = await import("../../support/test_data.js");
 
-// A one-frame, one-triangle MDL with a single 8x8 skin
+// A two-frame, one-triangle MDL with a single 8x8 skin. Scale (2, 1, 0.5)
+// and scale_origin (-10, 4, -24); frame 1's vertices reach further than
+// frame 0's, so the bounds must cover every pose.
+const FRAME_VERTS = [
+  [[0, 3, 10], [5, 0, 20], [2, 1, 30]],
+  [[1, 9, 12], [4, 2, 96], [3, 4, 16]],
+];
+
 function buildMdl() {
   const numverts = 3;
-  const size = 84 + 4 + 64 + numverts * 12 + 16 + 4 + 24 + numverts * 4;
+  const numframes = FRAME_VERTS.length;
+  const size = 84 + 4 + 64 + numverts * 12 + 16 +
+    numframes * (4 + 24 + numverts * 4);
   const bytes = new Uint8Array(size);
   const view = new DataView(bytes.buffer);
   view.setUint32(0, types_mod.IDPOLYHEADER, true);
   view.setInt32(4, types_mod.ALIAS_VERSION, true);
-  for (let i = 0; i < 3; i++) view.setFloat32(8 + i * 4, 1, true);
+  const scale = [2, 1, 0.5], origin = [-10, 4, -24];
+  for (let i = 0; i < 3; i++) {
+    view.setFloat32(8 + i * 4, scale[i], true);
+    view.setFloat32(20 + i * 4, origin[i], true);
+  }
   view.setInt32(48, 1, true);
   view.setInt32(52, 8, true);
   view.setInt32(56, 8, true);
   view.setInt32(60, numverts, true);
   view.setInt32(64, 1, true);
-  view.setInt32(68, 1, true);
+  view.setInt32(68, numframes, true);
   view.setInt32(76, 8, true); // flags
   view.setInt32(72, 1, true); // synctype
   view.setFloat32(80, 1, true);
@@ -50,9 +63,16 @@ function buildMdl() {
   view.setInt32(pos, 1, true);
   for (let j = 0; j < 3; j++) view.setInt32(pos + 4 + j * 4, j, true);
   pos += 16;
-  view.setInt32(pos, types_mod.ALIAS_SINGLE, true);
-  pos += 4;
-  bytes.set(new TextEncoder().encode("stand1"), pos + 8);
+  for (let f = 0; f < numframes; f++) {
+    view.setInt32(pos, types_mod.ALIAS_SINGLE, true);
+    pos += 4;
+    bytes.set(new TextEncoder().encode("stand" + (f + 1)), pos + 8);
+    pos += 24;
+    for (const v of FRAME_VERTS[f]) {
+      bytes.set(v, pos);
+      pos += 4;
+    }
+  }
   return bytes;
 }
 
@@ -77,15 +97,25 @@ Deno.test("an alias model loads what the server reads in both modes, and drawing
   const cl = loadAlias(false);
 
   for (const { mod, hdr } of [ded, cl]) {
-    assertEqual(mod.numframes, 1, "numframes");
+    assertEqual(mod.numframes, 2, "numframes");
     assertEqual(mod.synctype, 1, "synctype");
     assertEqual((mod.flags & 8) !== 0, true, "flags");
-    assertEqual(mod.mins[0], -16, "mins");
-    assertEqual(mod.maxs[2], 16, "maxs");
+    // QuakeSpasm and Ironwail's Mod_CalcAliasBounds, over both frames
+    // (v * scale + scale_origin), not id's +/-16
+    assertEqual(
+      Array.from(mod.mins).join(),
+      [0 * 2 - 10, 0 * 1 + 4, 10 * 0.5 - 24].join(),
+      "mins",
+    );
+    assertEqual(
+      Array.from(mod.maxs).join(),
+      [5 * 2 - 10, 9 * 1 + 4, 96 * 0.5 - 24].join(),
+      "maxs",
+    );
     assertEqual(hdr.numskins, 1, "numskins");
     assertEqual(hdr.numverts, 3, "numverts");
     assertEqual(hdr.numtris, 1, "numtris");
-    assertEqual(hdr.numposes, 1, "numposes");
+    assertEqual(hdr.numposes, 2, "numposes");
     assertEqual(hdr.frames[0].name, "stand1", "frame name");
   }
 
@@ -95,7 +125,7 @@ Deno.test("an alias model loads what the server reads in both modes, and drawing
   // no uploader, so no texture object (docs/design/engine-interfaces.md 2.2)
   assertEqual(ded.hdr.gl_texturenum[0][0], null, "dedicated: no skin texture");
 
-  assertEqual(cl.hdr.posedata.length, 1, "client: posedata");
+  assertEqual(cl.hdr.posedata.length, 2, "client: posedata");
   assertEqual(cl.hdr.commands.length > 0, true, "client: commands");
   assertEqual(cl.hdr.texels[0].length, 64, "client: texels");
   assertEqual(
@@ -144,6 +174,13 @@ Deno.test("a brush model keeps its hulls and extents in both modes, and warp pol
   );
   assertEqual(ded.mod.numleafs, cl.mod.numleafs, "numleafs");
   assertEqual(ded.mod.maxs[0], cl.mod.maxs[0], "maxs");
+  // Ironwail's clip box, which setmodel gives a brush model, starts as its
+  // bounds
+  for (const { mod } of results) {
+    assertEqual(mod.clipmins.join(), mod.mins.join(), "clipmins");
+    assertEqual(mod.clipmaxs.join(), mod.maxs.join(), "clipmaxs");
+    assertEqual(mod.maxs[0] > mod.mins[0], true, "a box, not zero");
+  }
   assertEqual(ded.polys, 0, "dedicated: no warp polygons");
   assertEqual(cl.polys > 0, true, "client: warp polygons");
 });

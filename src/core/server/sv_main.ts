@@ -1,4 +1,4 @@
-// Origin: WinQuake/sv_main.c; QW/server/sv_ents.c; QW/server/sv_send.c; QW/client/net_chan.c; QuakeSpasm Quake/sv_main.c; Ironwail Quake/sv_main.c
+// Origin: WinQuake/sv_main.c; QW/server/sv_ents.c; QW/server/sv_send.c; QW/client/net_chan.c; QuakeSpasm Quake/sv_main.c; Ironwail Quake/sv_main.c; Quakespasm-Spiked Quake/pr_cmds.c
 // server main program
 
 import { Sys_Error, Sys_Printf } from "../../platform/sys.ts";
@@ -296,8 +296,13 @@ export function SV_AllocFatPVS(worldmodel: model_t): void {
   }
 }
 
-// sv_aim is only used in sv_main.ts (not a physics cvar shared with sv_phys/sv_user)
-export const sv_aim = new cvar_t("sv_aim", "0.93");
+/**
+ * PF_aim's cone: the cosine of its half-angle. Deviation from id ("0.93",
+ * autoaim on): "1" as QuakeSpasm and Quakespasm-Spiked ("ericw -- turn
+ * autoaim off by default. was 0.93"), so shots go where the player looks.
+ * @see Quakespasm-Spiked Quake/pr_cmds.c sv_aim
+ */
+export const sv_aim = new cvar_t("sv_aim", "1");
 
 // Ironwail host.c: read by SV_SpawnServer, so a change applies from the next
 // map. Deviation: registered in SV_Init, not Host_InitLocal, and without
