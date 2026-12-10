@@ -253,6 +253,20 @@ export class client_t {
   declare runs_moves: boolean;
   /** The seconds its moves have run, on sv_user.ts's move clock */
   declare cmd_time: number;
+  /**
+   * Not in C: how far cmd_time runs ahead of the move clock, averaged over
+   * about SV_MOVE_LEAD_SMOOTH seconds (sv_user.ts SV_RunClients)
+   */
+  declare move_lead: number;
+  /**
+   * Seconds its player's state is behind this tick, from where this tick's
+   * moves left cmd_time against move_lead: negative is ahead. 0 for a client
+   * whose moves don't run as they arrive.
+   */
+  declare move_age: number;
+  /** Where the other clients are sent its player this tick, and that tick */
+  declare tick_origin: Float32Array;
+  declare tick_origin_time: number;
   /** The byte budget, bytes a second (the `rate` command) */
   declare rate: number;
   /** QW netchan_t.cleartime: when the bytes sent have drained, net_time */
@@ -334,6 +348,10 @@ export class client_t {
     this.move_sequence = -1;
     this.runs_moves = false;
     this.cmd_time = 0;
+    this.move_lead = 0;
+    this.move_age = 0;
+    this.tick_origin = new Float32Array(3);
+    this.tick_origin_time = -1;
     this.rate = SV_RATE_DEFAULT;
     this.cleartime = 0;
     this.chokecount = 0;

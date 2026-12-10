@@ -2,7 +2,7 @@
 // server code for moving users
 
 import { Sys_Printf } from "../../platform/sys.ts";
-import { MOVE_NOMONSTERS } from "./world.ts";
+import { MOVE_NOMONSTERS, SV_MoveInto, trace_t } from "./world.ts";
 import { cvar_t } from "../console/cvar.ts";
 import {
   Cbuf_InsertText,
@@ -39,8 +39,10 @@ import {
   Length,
   M_PI,
   vec3_origin,
+  type Vec3Read,
   VectorAdd,
   VectorCopy,
+  VectorMA,
   VectorNormalize,
   VectorScale,
 } from "../mathlib.ts";
@@ -682,6 +684,19 @@ const SV_MOVE_MAX_MSEC = 1000;
 // compared with it.
 let sv_moveclock = 0;
 
+/**
+ * Not in C. A client's moves arrive whenever its frames end, so how much of
+ * its time a tick holds varies: a player sending 15 ms moves to a 60 Hz tick
+ * gets one move in most ticks and two in about one tick of ten. Other clients
+ * are sent its player at the tick's time instead (SV_PlayerTickOrigin): moved
+ * on by its velocity for as long as its state is behind the tick (back, if
+ * ahead), by move_lead, the average of how far cmd_time runs ahead of the move
+ * clock over this many seconds. Quake III's g_smoothClients does the same.
+ */
+export const SV_MOVE_LEAD_SMOOTH = 0.5;
+/** The furthest a player's state is moved to the tick, in seconds (Q3's 50 ms) */
+export const SV_MOVE_AGE_MAX = 0.05;
+
 /** The move clock, in seconds (for tests) */
 export function SV_MoveClock(): number {
   return sv_moveclock;
@@ -1071,11 +1086,67 @@ export function SV_RunClients(): void {
     } else if (client.runs_moves) {
       // revision 5: its moves ran as they were read
       SV_FillMoves(client);
+      SV_UpdateMoveAge(client);
+      continue;
     } else {
       // no move yet this level: NetQuake's frame, and its moves' time
       // starts from now
       SV_ClientThink(client);
       client.cmd_time = sv_moveclock;
     }
+    client.move_lead = 0;
+    client.move_age = 0;
   }
+}
+
+/**
+ * Not in C: averages how far the client's moves run ahead of the move clock,
+ * and sets how far behind this tick that leaves its player (SV_MOVE_LEAD_SMOOTH)
+ */
+function SV_UpdateMoveAge(client: client_t): void {
+  const lead = client.cmd_time - sv_moveclock;
+  const k = host_timing.host_frametime / SV_MOVE_LEAD_SMOOTH;
+  client.move_lead += (lead - client.move_lead) * (k < 1 ? k : 1);
+  let age = client.move_lead - lead;
+  if (age > SV_MOVE_AGE_MAX) age = SV_MOVE_AGE_MAX;
+  else if (age < -SV_MOVE_AGE_MAX) age = -SV_MOVE_AGE_MAX;
+  client.move_age = age;
+}
+
+const _tickEnd = new Float32Array(3);
+const _tickTrace = new trace_t();
+
+/**
+ * Not in C: where other clients are sent the client's player this tick, its
+ * origin moved on by its velocity for move_age seconds and stopped by the
+ * world, so that every snapshot holds a tick's worth of its movement
+ * (SV_MOVE_LEAD_SMOOTH). Worked out once a tick. Its own client is sent the
+ * origin itself, which its prediction replays from.
+ */
+export function SV_PlayerTickOrigin(client: client_t): Vec3Read {
+  const ent = client.edict!;
+  const age = client.move_age;
+  const v = ent.v.velocity;
+  if (age === 0 || (v[0] === 0 && v[1] === 0 && v[2] === 0)) {
+    return ent.v.origin;
+  }
+  const out = client.tick_origin;
+  if (client.tick_origin_time === sv.time) return out;
+  client.tick_origin_time = sv.time;
+  VectorMA(ent.v.origin, age, v, _tickEnd);
+  if (ent.v.movetype === MOVETYPE_NOCLIP) {
+    VectorCopy(_tickEnd, out);
+    return out;
+  }
+  const trace = SV_MoveInto(
+    ent.v.origin,
+    ent.v.mins,
+    ent.v.maxs,
+    _tickEnd,
+    MOVE_NOMONSTERS,
+    ent,
+    _tickTrace,
+  );
+  VectorCopy(trace.allsolid ? ent.v.origin : trace.endpos, out);
+  return out;
 }
