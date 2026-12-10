@@ -233,6 +233,14 @@ function macrotask() {
   return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
+/**
+ * Turns of the event loop until done() is true, for a while at most: a posted
+ * message and a timer run in no fixed order.
+ */
+async function until(done) {
+  for (let i = 0; i < 1000 && done() === false; i++) await macrotask();
+}
+
 Deno.test("host guard: both of vid_vsync.ts's loops survive a throw", async () => {
   const hadDocument = "document" in globalThis;
   const oldDocument = globalThis.document;
@@ -273,12 +281,10 @@ Deno.test("host guard: both of vid_vsync.ts's loops survive a throw", async () =
       s.next = bug;
       renderer.animationFrame(50); // starts the uncapped loop
       const calls = s.calls;
-      await macrotask();
-      await macrotask();
+      await until(() => s.calls > calls);
       assertEqual(s.calls > calls, true, "uncapped frames that throw");
       s.next = "run";
-      await macrotask();
-      await macrotask();
+      await until(() => s.completed > 1);
       assertEqual(s.completed > 1, true, "uncapped loop still going");
     } finally {
       console.error = original;
