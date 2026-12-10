@@ -451,6 +451,20 @@ function withServerBytes(protocol, bytes, fn) {
   }
 }
 
+Deno.test("a message without svc_clientdata leaves cl.onground alone", () => {
+  const onground = cl.onground;
+  try {
+    cl.onground = true;
+    withServerMessage(
+      (m) => MSG_WriteByte(m, 1), // svc_nop
+      () => CL_ParseServerMessage(),
+    );
+    assertEqual(cl.onground, true, "onground");
+  } finally {
+    cl.onground = onground;
+  }
+});
+
 Deno.test("a message that ends where an index goes is a Host_Error", () => {
   const colormap = "CL_ParseUpdate: colormap -1";
   for (
