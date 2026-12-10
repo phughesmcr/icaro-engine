@@ -70,6 +70,8 @@ Deno.test("customize controls has Ironwail's zoom rows after center view", () =>
       keybindings.fill(null);
       menu.M_Keydown(keys.K_ENTER);
       menu.M_Keydown(49);
+      // the modifier row takes pad buttons only
+      if (menu_state.bind_grab) menu.M_Keydown(keys.K_ESCAPE);
       cmd.cbufExecute();
       rows.push(keybindings[49]);
       menu.M_Keydown(keys.K_DOWNARROW);

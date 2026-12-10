@@ -58,6 +58,8 @@ export interface InputPort {
   keyEvent: (key: number, down: boolean) => void;
   keyClearStates: () => void;
   keyModalActive: () => boolean;
+  /** True while the keys menu waits for the key to bind. */
+  menuBindGrab: () => boolean;
   /** Returns the current keyboard input destination (`key_state.key_dest`). */
   getKeyDest: () => keydest_t;
   getKeybindings: () => (string | null)[];
@@ -384,6 +386,24 @@ export const K_LTRIGGER = 251;
 /** Key code for gamepad right trigger (`QuakeSpasm Quake/keys.h`). */
 export const K_RTRIGGER = 252;
 
+/**
+ * The key a pad button sends with +altmodifier held, or 0 for a key that has
+ * none (keyboard and mouse keys, and the _ALT keys themselves).
+ * @see Ironwail Quake/keys.c Key_EventWithKeycode
+ */
+export function gamepadAltKey(key: number): number {
+  if (key >= K_LTHUMB && key <= K_RTRIGGER) {
+    return key - K_LTHUMB + K_LTHUMB_ALT;
+  }
+  if (key >= K_DPAD_UP && key <= K_DPAD_RIGHT) {
+    return key - K_DPAD_UP + K_DPAD_UP_ALT;
+  }
+  if (key >= K_MISC1 && key <= K_TOUCHPAD) {
+    return key - K_MISC1 + K_MISC1_ALT;
+  }
+  return 0;
+}
+
 // KEY DESTINATION MODES
 /** Key destination: in-game play (`WinQuake/keys.h` `key_game`). */
 export const key_game = 0 as const;
@@ -425,6 +445,7 @@ export const input_port: InputPort = {
   keyEvent: (_key: number, _down: boolean) => {},
   keyClearStates: () => {},
   keyModalActive: () => false,
+  menuBindGrab: () => false,
   getKeyDest: () => key_game,
   getKeybindings: () => [],
   // cmd & cvar & console

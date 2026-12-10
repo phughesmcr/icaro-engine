@@ -15,12 +15,14 @@ import {
   K_RIGHTARROW,
   K_UPARROW,
   key_menu,
+  keyIsDown,
   keySetBinding,
 } from "../../../core/keys/keys.ts";
 import {
   keybindings,
   keyKeynumToString,
 } from "../../../core/keys/key_tables.ts";
+import { gamepadAltKey } from "../../../platform/ports/input_port.ts";
 import { M_UpdateHover } from "./menu_dispatch.ts";
 import {
   M_DrawCharacter,
@@ -65,6 +67,7 @@ export const moveBindnames: readonly MenuBind[] = [
   // binds the command itself.
   ["togglezoom", "toggle zoom"],
   ["+zoom", "quick zoom"],
+  ["+altmodifier", "alt modifier"], // pad buttons only, see M_Keys_Grab
   ["+mlook", "mouse look"],
   ["+klook", "keyboard look"],
   ["+moveup", "swim up"],
@@ -171,7 +174,14 @@ function M_Keys_Draw() {
   M_DrawPic((320 - (p !== null ? p.width : 0)) / 2, 4, p);
 
   if (menu_state.bind_grab) {
-    M_Print(12, 32, "Press a key or button for this action");
+    // Ironwail lists the modifier on its gamepad page only
+    M_Print(
+      12,
+      32,
+      menu_game.bindnames[m_keys_cursor][0] === "+altmodifier" ?
+        "Press a pad button, or Escape" :
+        "Press a key or button for this action",
+    );
   } else {
     M_Print(18, 32, "Enter to change, backspace to clear");
   }
@@ -222,18 +232,40 @@ function M_Keys_Draw() {
   }
 }
 
+// A key is held that is bound to +altmodifier
+function M_AltModifierHeld(): boolean {
+  for (let key = 0; key < 256; key++) {
+    if (keybindings[key] === "+altmodifier" && keyIsDown(key)) return true;
+  }
+  return false;
+}
+
+/**
+ * The key to bind to `command` when `key` is pressed for it, or 0 to keep
+ * waiting: the modifier row takes pad buttons only, the modifier's own button
+ * isn't bound to anything else, and a pad button pressed while it is held
+ * binds as its _ALT key.
+ * @see Ironwail Quake/menu.c M_Keys_Key
+ */
+function M_Keys_Grab(command: string, key: number): number {
+  const altKey = gamepadAltKey(key);
+  if (command === "+altmodifier") return altKey !== 0 ? key : 0;
+  if (keybindings[key] === "+altmodifier") return 0;
+  return altKey !== 0 && M_AltModifierHeld() ? altKey : key;
+}
+
 function M_Keys_Key(key: number) {
   if (menu_state.bind_grab) {
     // Grabbed a key
     menu_state.bind_grab_key = key;
     qc_services.sLocalSound("misc/menu1.wav");
-    if (key === K_ESCAPE) {
-      menu_state.bind_grab = false;
-    } else if (key !== 96) { // '`'
+    if (key !== K_ESCAPE && key !== 96) { // '`'
+      const command = menu_game.bindnames[m_keys_cursor][0];
+      const bound = M_Keys_Grab(command, key);
+      if (bound === 0) return;
       // Set the binding via Cbuf
       cbufAddText(
-        'bind "' + keyKeynumToString(key) + '" "' +
-          menu_game.bindnames[m_keys_cursor][0] + '"\n',
+        'bind "' + keyKeynumToString(bound) + '" "' + command + '"\n',
       );
     }
 
