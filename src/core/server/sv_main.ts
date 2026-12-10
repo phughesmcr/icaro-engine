@@ -44,6 +44,7 @@ import {
   MAX_EDICTS,
   MAX_MODELS,
   MAX_MSGLEN,
+  MAX_PARTICLETYPES,
   MAX_SOUNDS,
   MIN_EDICTS,
   SOLID_BBOX,
@@ -620,6 +621,10 @@ export function SV_SendClientMessages() {
     }
 
     if (client.spawned) {
+      // effect names numbered since this client signed on
+      if (client.particleidx < MAX_PARTICLETYPES) {
+        SV_SendParticlePrecaches(client);
+      }
       if (!SV_SendClientDatagram(client)) {
         continue;
       }

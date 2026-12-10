@@ -22,7 +22,7 @@ const { PR_SetStringsData } = await import("../../../src/core/progs/progs.ts");
 const { OFS_PARM0, OFS_PARM1, OFS_PARM2, OFS_PARM3, OFS_RETURN } = await import(
   "../../../src/core/progs/pr_comp.ts"
 );
-const { client_t, ss_active, ss_loading, sv } = await import(
+const { client_t, ss_active, ss_loading, sv, svs } = await import(
   "../../../src/core/server/server.ts"
 );
 const { server_context } = await import(
@@ -64,14 +64,12 @@ const globals = new ArrayBuffer(64 * 4);
 qcvm.pr_globals_float = new Float32Array(globals);
 qcvm.pr_globals_int = new Int32Array(globals);
 server_context.sv = sv;
-sv.reliable_datagram = buffer(1024);
 sv.datagram = buffer(1024);
 
 /** A new level's table, with nothing sent */
 function level(state) {
   sv.state = state;
   sv.particle_precache = new Array(MAX_PARTICLETYPES).fill(null);
-  SZ_Clear(sv.reliable_datagram);
   SZ_Clear(sv.datagram);
 }
 
@@ -116,16 +114,27 @@ Deno.test("an effect the server numbers and sends is drawn by the client", () =>
   const puff = effectnum("spark.puff");
   assertEqual(puff, 1, "the first number");
   assertEqual(effectnum("spark.puff"), 1, "and the same again");
-  assertEqual(sv.reliable_datagram.cursize, 0, "signon sends it, not this");
   sv.state = ss_active;
-  assertEqual(effectnum("weather.te_rain"), 2, "a late one is numbered");
-  assertEqual(sv.reliable_datagram.data[0], svcdp_precache, "and sent");
 
   const joiner = new client_t();
   joiner.message = buffer(1024);
   assert(SV_SendParticlePrecaches(joiner), "all fit");
   parse(joiner.message);
   assertEqual(cl.particle_precache[puff], "spark.puff", "named");
+
+  // numbered with the client already in the game
+  const clients = svs.clients;
+  svs.clients = [joiner];
+  SZ_Clear(joiner.message);
+  try {
+    assertEqual(effectnum("weather.te_rain"), 2, "a late one is numbered");
+  } finally {
+    svs.clients = clients;
+  }
+  assert(SV_SendParticlePrecaches(joiner), "and sent");
+  assertEqual(joiner.message.data[0], svcdp_precache, "as a precache");
+  parse(joiner.message);
+  assertEqual(cl.particle_precache[2], "weather.te_rain", "named too");
 
   pointparticles(puff, [1, 2, 3], [10, 0, 0], 4);
   particles.count = 0;

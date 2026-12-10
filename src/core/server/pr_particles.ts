@@ -32,7 +32,7 @@ import { qcvm } from "../progs/progs_state.ts";
 import { PR_RunError } from "../progs/pr_exec.ts";
 import { pr_checkextension } from "../progs/pr_builtins.ts";
 import { SV_Server } from "../host/server_context.ts";
-import { type client_t, ss_loading } from "./server.ts";
+import { type client_t, ss_loading, svs } from "./server.ts";
 
 /** The names effectinfo gives engine events, precached ahead of the file's */
 const EFFECTINFO_NAMES: readonly string[] = [
@@ -85,7 +85,8 @@ function warnLate(name: string): void {
 
 /**
  * The name's number, giving it the next free one if it has none, or 0 with
- * the table full. A name added during the level is sent to every client.
+ * the table full. Each client is sent the table from a new number on, which
+ * reaches those already playing (QSS multicasts the one name).
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_SV_ForceParticlePrecache
  */
 function precache(name: string): number {
@@ -95,15 +96,10 @@ function precache(name: string): number {
     const have = names[i];
     if (have === name) return i;
     if (have !== null) continue;
-    const msg = sv.reliable_datagram;
-    if (
-      sv.state !== ss_loading && msg.cursize + name.length + 4 <= msg.maxsize
-    ) {
-      MSG_WriteByte(msg, svcdp_precache);
-      MSG_WriteShort(msg, i | 0x4000);
-      MSG_WriteString(msg, name);
-    }
     names[i] = name;
+    for (const client of svs.clients) {
+      client.particleidx = Math.min(client.particleidx, i);
+    }
     return i;
   }
   return 0;
@@ -188,8 +184,9 @@ export function PF_pointparticles(): void {
 }
 
 /**
- * Writes the signing-on client the numbered names that fit its message, from
- * `client.particleidx` on. True once all are written.
+ * Writes the client the numbered names that fit its message, from
+ * `client.particleidx` on: all of them at signon, later the new ones. True
+ * once all are written.
  * @see Quakespasm-Spiked Quake/sv_main.c SV_SendPrespawnParticlePrecaches
  */
 export function SV_SendParticlePrecaches(client: client_t): boolean {
