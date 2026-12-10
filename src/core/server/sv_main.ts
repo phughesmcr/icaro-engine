@@ -428,6 +428,7 @@ export function SV_SendServerinfo(client: client_t): void {
   MSG_WriteByte(client.message, svc_signonnum);
   MSG_WriteByte(client.message, 1);
 
+  client.onladder = false;
   client.sendsignon = PRESPAWN_FLUSH;
   client.spawned = false; // need prespawn, spawn, etc
 

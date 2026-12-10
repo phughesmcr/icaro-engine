@@ -21,6 +21,7 @@ import {
   MAX_EDICTS,
   SOLID_BBOX,
   SOLID_BSP,
+  SOLID_BSPTRIGGER,
   SOLID_NOT,
   SOLID_SLIDEBOX,
   SOLID_TRIGGER,
@@ -58,20 +59,23 @@ import {
   svs,
 } from "./server.ts";
 import {
+  inLadder,
   MOVE_MISSILE,
   MOVE_NOMONSTERS,
   MOVE_NORMAL,
+  SV_ClipMoveToEntity,
+  SV_EntityContents,
   SV_LinkEdict as _SV_LinkEdict,
   SV_Move as _SV_Move,
   SV_PointContents as _SV_PointContents,
   SV_TestEntityPosition as _SV_TestEntityPosition,
+  trace_t,
 } from "./world.ts";
 import { SV_StartSound } from "./sv_send.ts";
 import { host_timing } from "../host/host_state.ts";
 import { server_context } from "../host/server_context.ts";
 import { PR_GlobalStruct } from "../progs/progs_state.ts";
 import type { edict_t } from "../progs/progs.ts";
-import type { trace_t } from "./world.ts";
 import type { Vec3Read, Vec3Write } from "../common/mathlib.ts";
 
 // pushmove objects do not obey gravity, and do not interact with each other or
@@ -131,6 +135,8 @@ const _checkstuck_org = new Float32Array(3);
 
 // Cached buffers for SV_CheckWater (Golden Rule #4)
 const _checkwater_point = new Float32Array(3);
+const _ladder_ahead = new Float32Array(3);
+const _inpusher_trace = new trace_t();
 
 // Cached buffers for SV_WallFriction (Golden Rule #4)
 const _wallfriction_forward = new Float32Array(3);
@@ -623,7 +629,10 @@ export function SV_PushEntity(ent: edict_t, push: Vec3Read): trace_t {
       MOVE_MISSILE,
       ent,
     );
-  } else if (ent.v.solid === SOLID_TRIGGER || ent.v.solid === SOLID_NOT) {
+  } else if (
+    ent.v.solid === SOLID_TRIGGER || ent.v.solid === SOLID_BSPTRIGGER ||
+    ent.v.solid === SOLID_NOT
+  ) {
     // only clip against bmodels
     trace = SV_Move(
       ent.v.origin,
@@ -735,7 +744,7 @@ export function SV_PushRotate(pusher: edict_t, movetime: number): void {
       }
 
       // See if the ent's bbox is inside the pusher's final position
-      if (!SV_TestEntityPosition(check)) {
+      if (!insidePusher(pusher, check)) {
         continue;
       }
     }
@@ -771,6 +780,12 @@ export function SV_PushRotate(pusher: edict_t, movetime: number): void {
       pusher.v.solid = solid_backup;
     }
 
+    // a contents volume (water) cannot crush or block: the entity enters it
+    if (pusher.v.skin < 0) {
+      VectorAdd(check.v.angles, amove, check.v.angles);
+      continue;
+    }
+
     // If it is still inside the pusher, block
     const block = SV_TestEntityPosition(check);
     if (block) {
@@ -778,7 +793,10 @@ export function SV_PushRotate(pusher: edict_t, movetime: number): void {
       if (check.v.mins[0] === check.v.maxs[0]) {
         continue;
       }
-      if (check.v.solid === SOLID_NOT || check.v.solid === SOLID_TRIGGER) {
+      if (
+        check.v.solid === SOLID_NOT || check.v.solid === SOLID_TRIGGER ||
+        check.v.solid === SOLID_BSPTRIGGER
+      ) {
         // Corpse
         check.v.mins[0] = check.v.mins[1] = 0;
         VectorCopy(check.v.mins, check.v.maxs);
@@ -882,7 +900,7 @@ export function SV_PushMove(pusher: edict_t, movetime: number): void {
       }
 
       // see if the ent's bbox is inside the pusher's final position
-      if (!SV_TestEntityPosition(check)) {
+      if (!insidePusher(pusher, check)) {
         continue;
       }
     }
@@ -910,6 +928,7 @@ export function SV_PushMove(pusher: edict_t, movetime: number): void {
     // movetype_push), restore its own solid, and only a solid pusher
     // pushes.
     const solid_backup = pusher.v.solid;
+    let block: edict_t | null = null;
     if (
       solid_backup === SOLID_BSP ||
       solid_backup === SOLID_BBOX ||
@@ -917,17 +936,27 @@ export function SV_PushMove(pusher: edict_t, movetime: number): void {
     ) {
       pusher.v.solid = SOLID_NOT;
       SV_PushEntity(check, move);
-      pusher.v.solid = solid_backup;
+      // if it is still inside the pusher, block. A contents volume (water) is
+      // tested while not solid, so only something else can block it
+      if (pusher.v.skin < 0) {
+        block = SV_TestEntityPosition(check);
+        pusher.v.solid = solid_backup;
+      } else {
+        pusher.v.solid = solid_backup;
+        block = SV_TestEntityPosition(check);
+      }
+    } else {
+      block = SV_TestEntityPosition(check);
     }
-
-    // if it is still inside the pusher, block
-    const block = SV_TestEntityPosition(check);
     if (block) {
       // fail the move
       if (check.v.mins[0] === check.v.maxs[0]) {
         continue;
       }
-      if (check.v.solid === SOLID_NOT || check.v.solid === SOLID_TRIGGER) {
+      if (
+        check.v.solid === SOLID_NOT || check.v.solid === SOLID_TRIGGER ||
+        check.v.solid === SOLID_BSPTRIGGER
+      ) {
         // corpse
         check.v.mins[0] = check.v.mins[1] = 0;
         VectorCopy(check.v.mins, check.v.maxs);
@@ -1058,6 +1087,56 @@ export function SV_CheckStuck(ent: edict_t): void {
   Con_DPrintf("player is stuck.\n");
 }
 
+/**
+ * The contents at `p`, in the world or in an entity's contents volume.
+ * @see Quakespasm-Spiked Quake/world.c SV_PointContentsAllBsps
+ */
+function pointContentsAllBsps(p: Vec3Read): number {
+  return SV_EntityContents(p) ?? SV_PointContents(p);
+}
+
+/**
+ * Whether `ent` is in a ladder volume with something solid just ahead, so a
+ * stray volume isn't a ladder.
+ * @see Quakespasm-Spiked Quake/sv_phys.c SV_CheckWater
+ */
+function ladderAhead(ent: edict_t): boolean {
+  if (!inLadder(ent)) return false;
+
+  const yaw = (Math.PI / 180) * ent.v.angles[1];
+  const ahead = _ladder_ahead;
+  VectorCopy(ent.v.origin, ahead);
+  ahead[0] += 24 * Math.cos(yaw);
+  ahead[1] += 24 * Math.sin(yaw);
+  return SV_Move(
+    ent.v.origin,
+    ent.v.mins,
+    ent.v.maxs,
+    ahead,
+    MOVE_NORMAL,
+    ent,
+  ).fraction < 1;
+}
+
+/**
+ * Whether `check` is inside `pusher`. A contents volume blocks nothing, so its
+ * own brushes are tested.
+ * @see Quakespasm-Spiked Quake/sv_phys.c SV_PushMove
+ */
+function insidePusher(pusher: edict_t, check: edict_t): boolean {
+  if (pusher.v.skin < 0) {
+    return SV_ClipMoveToEntity(
+      pusher,
+      check.v.origin,
+      check.v.mins,
+      check.v.maxs,
+      check.v.origin,
+      _inpusher_trace,
+    ).startsolid;
+  }
+  return SV_TestEntityPosition(check) !== null;
+}
+
 export function SV_CheckWater(ent: edict_t): boolean {
   const point = _checkwater_point;
 
@@ -1065,18 +1144,25 @@ export function SV_CheckWater(ent: edict_t): boolean {
   point[1] = ent.v.origin[1];
   point[2] = ent.v.origin[2] + ent.v.mins[2] + 1;
 
+  const client = ent.index > 0 && ent.index <= svs.maxclients ?
+    svs.clients[ent.index - 1] :
+    undefined;
+  if (client !== undefined) {
+    client.onladder = ladderAhead(ent);
+  }
+
   ent.v.waterlevel = 0;
   ent.v.watertype = CONTENTS_EMPTY;
-  let cont = SV_PointContents(point);
+  let cont = pointContentsAllBsps(point);
   if (cont <= CONTENTS_WATER) {
     ent.v.watertype = cont;
     ent.v.waterlevel = 1;
     point[2] = ent.v.origin[2] + (ent.v.mins[2] + ent.v.maxs[2]) * 0.5;
-    cont = SV_PointContents(point);
+    cont = pointContentsAllBsps(point);
     if (cont <= CONTENTS_WATER) {
       ent.v.waterlevel = 2;
       point[2] = ent.v.origin[2] + ent.v.view_ofs[2];
-      cont = SV_PointContents(point);
+      cont = pointContentsAllBsps(point);
       if (cont <= CONTENTS_WATER) {
         ent.v.waterlevel = 3;
       }
@@ -1316,7 +1402,10 @@ export function SV_Physics_Client(ent: edict_t, num: number): void {
       if (!SV_RunThink(ent)) {
         return;
       }
-      if (!SV_CheckWater(ent) && !((ent.v.flags | 0) & FL_WATERJUMP)) {
+      if (
+        !SV_CheckWater(ent) && !((ent.v.flags | 0) & FL_WATERJUMP) &&
+        svs.clients[num - 1].onladder !== true
+      ) {
         SV_AddGravity(ent);
       }
       SV_CheckStuck(ent);

@@ -6,7 +6,9 @@ import {
   CONTENTS_WATER,
 } from "../../../src/core/model/bspfile.ts";
 import {
+  inLadder,
   SV_ClearWorld,
+  SV_EntityContents,
   SV_HullForBox,
   SV_HullPointContents,
   SV_InitBoxHull,
@@ -21,6 +23,8 @@ import { PR_SetStatements } from "../../../src/core/progs/progs.ts";
 import {
   SOLID_BBOX,
   SOLID_BSP,
+  SOLID_BSPTRIGGER,
+  SOLID_NOT,
   SOLID_SLIDEBOX,
   SOLID_TRIGGER,
 } from "../../../src/core/common/engine_defs.ts";
@@ -736,5 +740,77 @@ Deno.test("a solid made a trigger without relinking is skipped by traces", () =>
     const trace = traceAlongX();
     assertEqual(trace.ent, null, "a trigger now: passed through");
     assertEqual(trace.fraction, 1, "fraction");
+  });
+});
+
+Deno.test("an entity with a water, ladder or sky skin is moved through; a clip or solid skin blocks", () => {
+  withSavedServer(() => {
+    const ent = setupBspEntity(MOVETYPE_PUSH, halfSpaceModel());
+    for (const skin of [-1, -3, -6, -16]) {
+      ent.v.skin = skin;
+      assertEqual(traceAlongX().ent, null, `skin ${skin}`);
+    }
+    for (const skin of [0, 2, -2, -8]) {
+      ent.v.skin = skin;
+      assert(traceAlongX().ent === ent, `skin ${skin}`);
+    }
+  });
+});
+
+Deno.test("SV_EntityContents gives a skin volume's contents inside its brushes only", () => {
+  withSavedServer(() => {
+    const ent = setupBspEntity(MOVETYPE_PUSH, halfSpaceModel());
+    const inside = new Float32Array([120, 0, 0]);
+    const outside = new Float32Array([50, 0, 0]);
+    assertEqual(SV_EntityContents(inside), null, "a plain brush");
+
+    ent.v.skin = -4;
+    assertEqual(SV_EntityContents(inside), -4, "slime");
+    assertEqual(SV_EntityContents(outside), null, "outside");
+
+    ent.v.skin = -9; // a current is water
+    assertEqual(SV_EntityContents(inside), CONTENTS_WATER, "current");
+
+    ent.v.skin = -16; // a ladder is not a fluid
+    assertEqual(SV_EntityContents(inside), null, "ladder");
+    sv.models[2].hulls[1].clip_mins.set([-16, -16, -24]); // a player's hull
+    const player = sv.edicts[2];
+    player.v.origin.set([110, 0, 0]);
+    player.v.mins.set([-16, -16, -24]);
+    player.v.maxs.set([16, 16, 32]);
+    assert(inLadder(player), "inside the ladder");
+    player.v.origin.set([20, 0, 0]);
+    assert(!inLadder(player), "the box is clear of it");
+  });
+});
+
+Deno.test("a SOLID_BSPTRIGGER is touched only inside its brushes and blocks nothing", () => {
+  withSavedServer(() => {
+    const edicts = setupWorld(8);
+    const trigger = edicts[2];
+    const player = edicts[1];
+    // solid for x >= 0 of the model, so the near half of its box is empty
+    sv.models[2] = halfSpaceModel();
+    sv.models[2].hulls[1].clip_mins.fill(-16);
+    let touched = 0;
+
+    withTouchFunctions([() => touched++], () => {
+      makeTrigger(trigger, [100, 0, 0], 64, 1);
+      trigger.v.modelindex = 2;
+      trigger.v.solid = SOLID_BSPTRIGGER;
+      SV_LinkEdict(trigger, false);
+      player.v.solid = SOLID_SLIDEBOX;
+
+      setBox(player, [60, 0, 0], 16);
+      SV_LinkEdict(player, true);
+      assertEqual(touched, 0, "in the box, outside the brushes");
+
+      setBox(player, [110, 0, 0], 16);
+      SV_LinkEdict(player, true);
+      assertEqual(touched, 1, "inside the brushes");
+    });
+    player.v.solid = SOLID_NOT; // or the trace stops at the player
+    SV_LinkEdict(player, false);
+    assertEqual(traceAlongX().ent, null, "not clipped against");
   });
 });
