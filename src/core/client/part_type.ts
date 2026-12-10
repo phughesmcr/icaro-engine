@@ -48,6 +48,8 @@ export class ParticleType {
   count = 0;
   countRand = 0;
   countExtra = 0;
+  /** units a trail travels per particle; 0 spawns trails by time */
+  countSpacing = 0;
   velAdd = 0;
   randomVelAdd = 0;
   orgAdd = 0;

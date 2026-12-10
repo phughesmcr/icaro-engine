@@ -7,6 +7,7 @@ import {
   PScript_ParseParticleEffectFile,
   PScript_RunEffect,
   PScript_RunParticleWeather,
+  PScript_Trail,
   PScript_UpdateParticles,
   r_particledesc,
 } from "../../../src/core/client/part_script.ts";
@@ -188,6 +189,36 @@ Deno.test("a loaded effect spawns its whole chain, else the caller draws id's", 
     assertNear(particles.angle[3], angle + particles.spin[3] * 0.1, 1e-5);
   } finally {
     r_particledesc.string = desc;
+    PScript_ClearParticles();
+  }
+});
+
+Deno.test("a loaded trail effect spaces its particles along the move", () => {
+  const saved = r_particledesc.string;
+  try {
+    PScript_ClearParticles();
+    r_particledesc.string = "classic";
+    const org = new Float32Array(3);
+    const to = (x) => new Float32Array([x, 0, 0]);
+    const draw = (from, end) =>
+      PScript_Trail(null, "tr_test", 1, from, end, 0.1, 1);
+    assert(!draw(org, to(10)), "no effect of the name: the caller draws");
+    PScript_ParseParticleEffectFile(
+      "test",
+      "r_part tr_test\n{\n step 10\n die 5\n}\n",
+    );
+    particles.count = 0;
+    assert(draw(org, to(25)), "drawn");
+    assertEqual(particles.count, 3, "at 0, 10 and 20");
+    assertNear(particles.org[6], 20, 0.001, "the third");
+    draw(to(25), to(29));
+    assertEqual(particles.count, 3, "5 units still owed");
+    draw(to(29), to(31));
+    assertEqual(particles.count, 4, "crossed the next 10");
+    draw(to(31), to(31));
+    assertEqual(particles.count, 4, "standing still");
+  } finally {
+    r_particledesc.string = saved;
     PScript_ClearParticles();
   }
 });

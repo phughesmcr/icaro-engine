@@ -802,7 +802,7 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
   use.
 - **Part 2 (#884):** `effectinfo.txt` (`r_particledesc "effectinfo"`) with the
   particlefont atlas, effect chains and lights, and temp entities drawn by a
-  loaded effect of their name. The rest of this finding is open.
+  loaded effect of their name. The rest of this finding is open. **Part 3 (#PR):** models with a trail flag leave the loaded `TR_*` effect (`PScript_ParticleTrail`), spaced along the move.
 
 #### N16. Rain and snow (`DP_TE_PARTICLERAIN`, `DP_TE_PARTICLESNOW`) **Partly fixed (#878)**: builtins, message and drawing; AD's weather waits for N15
 
