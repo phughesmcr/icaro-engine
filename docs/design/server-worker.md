@@ -6,7 +6,8 @@ timing and a host client that lerps without prediction (see Timing). Built:
 the seams (**Done (#799)**), the port driver (**Done (#800)**), the engine
 hooks the Worker needs (**Done (#825)**) and single player in the Worker, off
 by default (**Done (#883)**), the seams rooms need (**Done (#891)**) and
-rooms in the Worker (**Done (#896)**); only the default (PR 5) is left.
+rooms in the Worker (**Done (#896)**), and the Worker is the default
+(**Done (#PR5)**).
 Option B of
 `browser-hosted-rooms.md` ("Where the host's server runs"), for single player
 as well as rooms.
@@ -61,10 +62,12 @@ the agent API's lockstep mode and the dev functions need synchronous access to
 `sv` and the edicts, and a page whose Worker fails to start (CSP, an old
 browser) falls back to it (`ready` within 10 s, or the page runs the server
 itself). One flag, read once at start: the cvar `host_serverworker`
-(archived, default 0 until PR 5; it takes effect from the next page load),
+(archived, default 1 since PR 5; it takes effect from the next page load),
 and the allowlisted URL parameter `?serverworker=0|1`, which overrides it for
 the load and survives a `game` switch. `?agent=` keeps the server on the
-page, saying so on the console; so does the desktop app for now. `headless_init`'s `server_worker` option starts the same Worker
+page, saying so on the console; the desktop app keeps it there too, for
+now, without a note. `tools/dev`'s browser backend opens its pages with
+`?serverworker=0`, and a dev write in Worker mode is refused with that hint. `headless_init`'s `server_worker` option starts the same Worker
 from Deno, for `tests/app/server_worker_test.js`.
 
 A Worker that stops after it started (an uncaught error) prints that the
@@ -210,9 +213,11 @@ Surveyed on `ed534fa`; each line is what the site becomes in Worker mode.
   `new_game` and `screen_rgba`, which `deno task smoke` and the browser
   check use, work in Worker mode. `icaro.cmd` waits for the Worker's `print`
   of a forwarded command before it returns. `truth` observations, the state
-  hash and lockstep need the in-thread server: `?agent` and `?dev` pick it.
+  hash and lockstep need the in-thread server: `?agent` picks it, and
+  `?serverworker=0` for the dev functions.
 - **Room messages**: `HostHidden_TellJoiners` writes `svc_print` into the
-  clients' buffers; it becomes a `cmd` the Worker runs.
+  clients' buffers; in Worker mode the page posts a `tell`, which the Worker
+  writes.
 
 ## Save and load
 
@@ -358,7 +363,7 @@ connections stay on the page (`net_rtclobby.ts`, `net_webrtc.ts`). Two steps:
      wired through the server Worker's port, `-listen` and `maxplayers`
      lifted, the room's teardown on the page, `host_hidden.ts`'s notices
      and warning; a two-tab check.
-5. **Default on**: `host_serverworker 1`, docs (this file's status,
+5. **Default on** (**Done (#PR5)**): `host_serverworker 1`, docs (this file's status,
    `browser-hosted-rooms.md`, `architecture-plan.md`).
 6. **Later**: transferred data channels.
 

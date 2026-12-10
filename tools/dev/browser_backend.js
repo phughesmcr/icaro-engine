@@ -347,7 +347,13 @@ async function open(options, dir) {
   page = await context.newPage();
   watch(page);
 
-  const query = new URLSearchParams({ base: opts.base, sw: "off" });
+  // serverworker=0: the dev functions and eval read and write the server's
+  // state in the page (docs/design/server-worker.md)
+  const query = new URLSearchParams({
+    base: opts.base,
+    sw: "off",
+    serverworker: "0",
+  });
   if (opts.game !== null) query.set("game", opts.game);
   if (opts.renderer !== null) query.set("renderer", opts.renderer);
 

@@ -166,12 +166,13 @@ installer, for 10.11.
 game in, not to be a package that games depend on. "Measured again (10.11)", at
 the end of Phase 10, has the numbers and what is left.
 
-The local server is moving into a Worker (`docs/design/server-worker.md`,
-approved 2026-12-10), in five PRs. The first adds the seams: the client, menus,
-input and WebRTC lobby read the tab's server through `localServer()`
+The local server runs in a Worker by default (`docs/design/server-worker.md`,
+approved 2026-12-10; **Done (#PR5)**), single player and browser-hosted rooms
+alike; `host_serverworker 0` or `?serverworker=0` keeps it on the page, and the
+agent API and the desktop app keep it there. The client, menus, input and
+WebRTC lobby read the tab's server through `localServer()`
 (`core/host/local_server.ts`), and the server and save code read the player's
-client through `localClient()` (`core/host/local_client.ts`). Both read this
-thread's state until a Worker installs its own view.
+client through `localClient()` (`core/host/local_client.ts`).
 
 ## Target, 2026-12
 
