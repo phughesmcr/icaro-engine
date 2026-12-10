@@ -1026,7 +1026,7 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 - **Content:** inferred (the data folder's mods use `pakN.pak`).
 - **Size:** M.
 
-#### N30. Extra buttons and `.movement` (`DP_INPUTBUTTONS`)
+#### N30. Extra buttons and `.movement` (`DP_INPUTBUTTONS`) **Fixed (#873)**
 
 - **Area:** QuakeC, Client and Server. **Kind:** extension.
 - **`src/`:** `src/core/server/sv_user.ts` `SV_ApplyMove` writes `button0` and
