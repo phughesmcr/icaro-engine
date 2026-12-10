@@ -1,7 +1,7 @@
 /**
- * Sound caching and WAV loading.
+ * Sound caching: WAV loading, and decoding of compressed sounds.
  *
- * Origin: WinQuake/snd_mem.c; QuakeSpasm Quake/snd_mem.c; QuakeSpasm Quake/snd_wave.c; Ironwail Quake/snd_mem.c; Ironwail Quake/snd_wave.c
+ * Origin: WinQuake/snd_mem.c; QuakeSpasm Quake/snd_mem.c; QuakeSpasm Quake/snd_wave.c; Ironwail Quake/snd_mem.c; Ironwail Quake/snd_wave.c; Quakespasm-Spiked Quake/snd_mem.c
  *
  * @module
  */
@@ -145,16 +145,22 @@ export function GetWavinfo(name: string, wav: Uint8Array): wavinfo_t {
  */
 const MIN_WAV_RATE = 1000;
 
-/** Resamples or decimates a WAV file's samples to SND_SPEED */
+/**
+ * Resamples or decimates a WAV file's samples to SND_SPEED, merging stereo to
+ * mono.
+ * @see Quakespasm-Spiked Quake/snd_mem.c ResampleSfx
+ */
 function ResampleSfx(info: wavinfo_t, wav: Uint8Array): sfxcache_t {
   const data = wav.subarray(info.dataofs);
   const inwidth = info.width;
   const width = loadas8bit.value !== 0 ? 1 : inwidth;
   const stepscale = info.rate / SND_SPEED; // this is usually 0.5, 1, or 2
-  const outcount = Math.floor(info.samples / stepscale);
+  const channels = info.channels;
+  const frames = Math.floor(info.samples / channels);
+  const outcount = Math.floor(frames / stepscale);
   const out = new Uint8Array(outcount * width);
 
-  if (stepscale === 1 && inwidth === 1) {
+  if (stepscale === 1 && inwidth === 1 && channels === 1) {
     // fast special case - keep as unsigned 8-bit
     out.set(data.subarray(0, outcount));
   } else {
@@ -166,9 +172,14 @@ function ResampleSfx(info: wavinfo_t, wav: Uint8Array): sfxcache_t {
       const srcsample = samplefrac >> 8;
       samplefrac += fracstep;
 
-      const sample = inwidth === 2 ?
-        GetLittleShort(data, srcsample * 2) :
-        (data[srcsample] - 128) << 8;
+      let sample = 0;
+      for (let c = 0; c < channels; c++) {
+        const at = srcsample * channels + c;
+        sample += inwidth === 2 ?
+          GetLittleShort(data, at * 2) :
+          (data[at] - 128) << 8;
+      }
+      sample = Math.trunc(sample / channels);
 
       if (width === 2) {
         out[i * 2] = sample & 0xff;
@@ -190,6 +201,67 @@ function ResampleSfx(info: wavinfo_t, wav: Uint8Array): sfxcache_t {
   };
 }
 
+// Names the browser's codecs decode, where C's S_CodecOpenStreamExt would
+const DECODED_EXTENSIONS: readonly string[] = [
+  ".ogg",
+  ".opus",
+  ".mp3",
+  ".flac",
+];
+
+const decoding = new WeakSet<sfx_t>();
+
+/** The mean of the decoded channels, as the cache holds samples. No loop. */
+function CacheDecoded(buffer: AudioBuffer): sfxcache_t {
+  const width = loadas8bit.value !== 0 ? 1 : 2;
+  const length = buffer.length;
+  const data = new Uint8Array(length * width);
+  const channels: Float32Array[] = [];
+  for (let c = 0; c < buffer.numberOfChannels; c++) {
+    channels.push(buffer.getChannelData(c));
+  }
+
+  for (let i = 0; i < length; i++) {
+    let sum = 0;
+    for (const samples of channels) sum += samples[i];
+    const sample = Math.max(
+      -32768,
+      Math.min(32767, Math.round((sum / channels.length) * 32768)),
+    );
+    if (width === 2) {
+      data[i * 2] = sample & 0xff;
+      data[i * 2 + 1] = (sample >> 8) & 0xff;
+    } else {
+      data[i] = (sample >> 8) + 128;
+    }
+  }
+
+  return { length, loopstart: -1, width, data, audioBuffer: null };
+}
+
+/**
+ * Fills s.cache once the browser has decoded the file.
+ *
+ * Deliberate deviation: C decodes before S_LoadSound returns. Web Audio
+ * decodes asynchronously, so a sound started before it's done is skipped;
+ * precaching (S_PrecacheSound) decodes ahead.
+ */
+async function DecodeSfx(s: sfx_t, file: Uint8Array): Promise<void> {
+  decoding.add(s);
+  try {
+    // an offline context resamples to its own rate
+    const context = new OfflineAudioContext(1, 1, SND_SPEED);
+    // a copy: decodeAudioData detaches what it is given
+    s.cache = CacheDecoded(
+      await context.decodeAudioData(file.slice().buffer),
+    );
+  } catch {
+    Con_Printf("Couldn't load sound/%s\n", s.name);
+  } finally {
+    decoding.delete(s);
+  }
+}
+
 /** Loads a sound, unless it already is. Null if it's missing or unreadable. */
 export function S_LoadSound(s: sfx_t): sfxcache_t | null {
   // see if still in memory
@@ -197,17 +269,27 @@ export function S_LoadSound(s: sfx_t): sfxcache_t | null {
     return s.cache;
   }
 
+  if (decoding.has(s)) return null;
+
   const namebuffer = "sound/" + s.name;
-  const file = COM_LoadFile(namebuffer);
+  // Quakespasm-Spiked: then the name as it stands, from the game's root
+  const file = COM_LoadFile(namebuffer) ?? COM_LoadFile(s.name);
   if (file === null) {
     Con_Printf("Couldn't load %s\n", namebuffer);
     return null;
   }
 
   const wav = new Uint8Array(file);
+  const name = s.name.toLowerCase();
+  if (DECODED_EXTENSIONS.some((ext) => name.endsWith(ext))) {
+    // none without Web Audio (a dedicated server), which plays nothing
+    if (typeof OfflineAudioContext === "function") void DecodeSfx(s, wav);
+    return null;
+  }
+
   const info = GetWavinfo(s.name, wav);
 
-  if (info.channels !== 1) {
+  if (info.channels !== 1 && info.channels !== 2) {
     Con_Printf("%s is a stereo sample\n", s.name);
     return null;
   }
@@ -228,7 +310,8 @@ export function S_LoadSound(s: sfx_t): sfxcache_t | null {
   }
 
   // <= 0: a negative cue point gives a negative loop end
-  if (Math.floor(info.samples / (info.rate / SND_SPEED)) <= 0) {
+  const frames = Math.floor(info.samples / info.channels);
+  if (Math.floor(frames / (info.rate / SND_SPEED)) <= 0) {
     Con_Printf("%s has zero samples\n", s.name);
     return null;
   }

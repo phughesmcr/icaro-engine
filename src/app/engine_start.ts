@@ -483,8 +483,8 @@ export async function Engine_Start(
   // `game <dir>` reloads the page (host_cmd.ts Host_Game_f). Not on desktop:
   // its command line, not the URL, picks the game (main.ts).
   if (desktop === null) {
-    Host_SetGameSwitcher((dir) => {
-      location.assign(URLCfg_GameSwitchSearch(location.search, base, dir));
+    Host_SetGameSwitcher((dirs) => {
+      location.assign(URLCfg_GameSwitchSearch(location.search, base, dirs));
     });
   }
 

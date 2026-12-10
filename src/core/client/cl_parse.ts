@@ -282,14 +282,13 @@ import { R_ClearLeafEfrags } from "../draw/gl_refrag.ts";
 import { Host_EndGame, Host_Error } from "../host/host.ts";
 import { localServer } from "../host/local_server.ts";
 import { Q_FloatToInt } from "../progs/pr_sprintf.ts";
-import { NET_SendMessage } from "../net/net_main.ts";
+import { NET_IsLocalClientSocket, NET_SendMessage } from "../net/net_main.ts";
 import {
   NET_DiagChoked,
   NET_DiagClearWindow,
   NET_DiagSetInvalid,
   NET_DiagSetLatency,
 } from "../net/net_diag.ts";
-import { Loop_IsClientSocket } from "../net/net_loop.ts";
 import { CL_DemoFetchFile, CL_GetMessage } from "./cl_demo.ts";
 import { cl_shownet } from "./cl_shared.ts";
 import { CLR_PrepareRejoin } from "./cl_reconnect.ts";
@@ -2066,7 +2065,7 @@ let cl_stuffcmdbuf_local = false; // whose text cl_stuffcmdbuf holds
  */
 export function CL_StuffTextIsLocal(): boolean {
   return cls.demoplayback === false && localServer().active === true &&
-    Loop_IsClientSocket(cls.netcon) === true;
+    NET_IsLocalClientSocket(cls.netcon) === true;
 }
 
 export function CL_ParseStuffText(msg: string): void {

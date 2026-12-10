@@ -12,7 +12,6 @@ import type {
 } from "./glquake.ts";
 import {
   aliashdr_t,
-  MAXALIASTRIS,
   MF_HOLEY,
   MOD_NOLERP,
   POSEVERT_MISSING,
@@ -61,28 +60,88 @@ import { r_bound } from "../core/draw/r_bind.ts";
 
 let paliashdr: RenderAliasHeader = new aliashdr_t(); // aliashdr_t *
 
-// Deliberate deviation (QuakeSpasm): the buffers below are sized from
-// MAXALIASTRIS. GLQuake's fixed 8192 commands and 128-long strips overflow
-// for big models (one strip per triangle takes 7 commands each), and a typed
-// array drops the writes past its end.
-const used = new Uint8Array(MAXALIASTRIS);
+// Deliberate deviation (Ironwail: no triangle limit): the buffers below grow
+// to the largest model meshed. GLQuake's fixed 8192 commands and 128-long
+// strips overflow for big models (one strip per triangle takes 7 commands
+// each), and a typed array drops the writes past its end.
+let capacity = 0;
+let used = new Uint8Array(0);
 
 // the command list holds counts and s/t values that are valid for
 // every frame
-const commands = new Int32Array(MAXALIASTRIS * 7 + 1);
+let commands = new Int32Array(0);
 let numcommands = 0;
 
 // all frames will have their vertexes rearranged and expanded
 // so they are in the order expected by the command list
-const vertexorder = new Int32Array(MAXALIASTRIS * 3);
+let vertexorder = new Int32Array(0);
 let numorder = 0;
 
 let allverts = 0;
 let alltris = 0;
 
-const stripverts = new Int32Array(MAXALIASTRIS + 2);
-const striptris = new Int32Array(MAXALIASTRIS);
+let stripverts = new Int32Array(0);
+let striptris = new Int32Array(0);
 let stripcount = 0;
+let bestverts = new Int32Array(0);
+let besttris = new Int32Array(0);
+
+function growBuffers(numtris: number): void {
+  if (numtris <= capacity) return;
+  capacity = numtris;
+  used = new Uint8Array(numtris);
+  commands = new Int32Array(numtris * 7 + 1);
+  vertexorder = new Int32Array(numtris * 3);
+  stripverts = new Int32Array(numtris + 2);
+  striptris = new Int32Array(numtris);
+  bestverts = new Int32Array(numtris + 2);
+  besttris = new Int32Array(numtris);
+}
+
+// Not in the C, which scans every later triangle for each strip step: the
+// triangles with each directed edge, as triangle * 3 + corner, ascending. A
+// big model (no triangle limit) would take seconds to mesh without it.
+const edges = new Map<number, number[]>();
+
+function indexEdges(numtris: number): void {
+  edges.clear();
+  for (let j = 0; j < numtris; j++) {
+    const v = triangles[j].vertindex;
+    for (let k = 0; k < 3; k++) {
+      const key = v[k] * 65536 + v[(k + 1) % 3];
+      const list = edges.get(key);
+      if (list === undefined) edges.set(key, [j * 3 + k]);
+      else list.push(j * 3 + k);
+    }
+  }
+}
+
+/**
+ * The first triangle after `starttri` facing the same way with the edge
+ * `m1` to `m2`, as triangle * 3 + corner, or -1.
+ */
+function nextOnEdge(
+  starttri: number,
+  m1: number,
+  m2: number,
+  facesfront: number,
+): number {
+  const list = edges.get(m1 * 65536 + m2);
+  if (list === undefined) return -1;
+  const min = (starttri + 1) * 3;
+  let lo = 0;
+  let hi = list.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (list[mid] < min) lo = mid + 1;
+    else hi = mid;
+  }
+  for (; lo < list.length; lo++) {
+    const e = list[lo];
+    if (triangles[(e / 3) | 0].facesfront === facesfront) return e;
+  }
+  return -1;
+}
 
 // References to model data set during BuildTris
 let triangles: mtriangle_t[] = []; // mtriangle_t[]
@@ -108,56 +167,29 @@ function StripLength(starttri: number, startv: number): number {
   let m2 = last.vertindex[(startv + 1) % 3];
 
   // look for a matching triangle
-  let found = true;
-  while (found) {
-    found = false;
-    search: for (let j = starttri + 1; j < pheader.numtris; j++) {
-      const check = triangles[j];
+  for (;;) {
+    const e = nextOnEdge(starttri, m1, m2, last.facesfront);
+    if (e < 0) break;
+    const j = (e / 3) | 0;
 
-      if (check.facesfront !== last.facesfront) {
-        continue;
-      }
-      for (let k = 0; k < 3; k++) {
-        if (check.vertindex[k] !== m1) {
-          continue;
-        }
-        if (check.vertindex[(k + 1) % 3] !== m2) {
-          continue;
-        }
+    // if we can't use this triangle, this tristrip is done
+    if (used[j]) break;
 
-        // this is the next part of the fan
+    // the new edge
+    const third = triangles[j].vertindex[(e % 3 + 2) % 3];
+    if (stripcount & 1) m2 = third;
+    else m1 = third;
 
-        // if we can't use this triangle, this tristrip is done
-        // (C: goto done, which leaves the j loop too)
-        if (used[j]) {
-          break search;
-        }
+    stripverts[stripcount + 2] = third;
+    striptris[stripcount] = j;
+    stripcount++;
 
-        // the new edge
-        if (stripcount & 1) {
-          m2 = check.vertindex[(k + 2) % 3];
-        } else {
-          m1 = check.vertindex[(k + 2) % 3];
-        }
-
-        stripverts[stripcount + 2] = check.vertindex[(k + 2) % 3];
-        striptris[stripcount] = j;
-        stripcount++;
-
-        used[j] = 2;
-        found = true;
-        break;
-      }
-
-      if (found) break;
-    }
+    used[j] = 2;
   }
 
   // clear the temp used flags
-  for (let j = starttri + 1; j < pheader.numtris; j++) {
-    if (used[j] === 2) {
-      used[j] = 0;
-    }
+  for (let s = 1; s < stripcount; s++) {
+    used[striptris[s]] = 0;
   }
 
   return stripcount;
@@ -179,52 +211,27 @@ function FanLength(starttri: number, startv: number): number {
   let m2 = last.vertindex[(startv + 2) % 3];
 
   // look for a matching triangle
-  let found = true;
-  while (found) {
-    found = false;
-    search: for (let j = starttri + 1; j < pheader.numtris; j++) {
-      const check = triangles[j];
+  for (;;) {
+    const e = nextOnEdge(starttri, m1, m2, last.facesfront);
+    if (e < 0) break;
+    const j = (e / 3) | 0;
 
-      if (check.facesfront !== last.facesfront) {
-        continue;
-      }
-      for (let k = 0; k < 3; k++) {
-        if (check.vertindex[k] !== m1) {
-          continue;
-        }
-        if (check.vertindex[(k + 1) % 3] !== m2) {
-          continue;
-        }
+    // if we can't use this triangle, this tristrip is done
+    if (used[j]) break;
 
-        // this is the next part of the fan
+    // the new edge
+    m2 = triangles[j].vertindex[(e % 3 + 2) % 3];
 
-        // if we can't use this triangle, this tristrip is done
-        // (C: goto done, which leaves the j loop too)
-        if (used[j]) {
-          break search;
-        }
+    stripverts[stripcount + 2] = m2;
+    striptris[stripcount] = j;
+    stripcount++;
 
-        // the new edge
-        m2 = check.vertindex[(k + 2) % 3];
-
-        stripverts[stripcount + 2] = m2;
-        striptris[stripcount] = j;
-        stripcount++;
-
-        used[j] = 2;
-        found = true;
-        break;
-      }
-
-      if (found) break;
-    }
+    used[j] = 2;
   }
 
   // clear the temp used flags
-  for (let j = starttri + 1; j < pheader.numtris; j++) {
-    if (used[j] === 2) {
-      used[j] = 0;
-    }
+  for (let s = 1; s < stripcount; s++) {
+    used[striptris[s]] = 0;
   }
 
   return stripcount;
@@ -235,13 +242,12 @@ function FanLength(starttri: number, startv: number): number {
  * for the model, which holds for all frames
  */
 export function BuildTris(): void {
-  const bestverts = new Int32Array(MAXALIASTRIS + 2);
-  const besttris = new Int32Array(MAXALIASTRIS);
-
   // build tristrips
   numorder = 0;
   numcommands = 0;
+  growBuffers(pheader.numtris);
   used.fill(0);
+  indexEdges(pheader.numtris);
 
   for (let i = 0; i < pheader.numtris; i++) {
     // pick an unused triangle and start the trifan
@@ -309,6 +315,7 @@ export function BuildTris(): void {
   }
 
   commands[numcommands++] = 0; // end of list marker
+  edges.clear();
 
   Con_DPrintf(
     "%d tri %d vert %d cmd\n",

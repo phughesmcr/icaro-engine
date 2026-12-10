@@ -37,6 +37,10 @@ export const GAME_MODULE_FILE = "icaro-module.txt";
  */
 export const LOOSE_LISTING_FILE = "icaro-files.json";
 
+/** The file in a game directory that names paks to mount below its
+ * `pakN.pak` (`Quakespasm-Spiked` `COM_AddGameDirectory`). */
+export const PAK_LIST_FILE = "pak.lst";
+
 /**
  * `path_id` assigned to the base game directory's paks: every entry point
  * mounts the base first, and subsequent game directories receive higher IDs.
@@ -312,6 +316,13 @@ export function loadPackDirectory(
 
   const pack = new pack_t();
   pack.filename = filename;
+
+  // QuakeSpasm Quake/common.c COM_LoadPackFile: warned and ignored, before
+  // the CRC check marks the game modified. A mount stops its pakN loop here.
+  if (numpackfiles === 0) {
+    options?.conPrintf?.("WARNING: %s has no files, ignored\n", filename);
+    return pack;
+  }
 
   for (let i = 0; i < numpackfiles; i++) {
     const entryOffset = i * 64;
