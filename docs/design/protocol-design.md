@@ -677,13 +677,6 @@ adds escape ids from `0x8000`, or registers its own profile id.
 | 1015 rev 0  | int32              | none           | 42, 47 to 49, 52, 56 (only if kept for demos) |
 | 1015 rev 1+ | int32              | none           | the profile's table, engine 96 to 127         |
 
-- **Particle effects.** The Quake profile's table also has 54 and 60 to 62
-  (`svcdp_precache`, `svcdp_pointparticles`, `svcdp_pointparticles1`,
-  `svcdp_trailparticles`). The server sends 54, 60 and 61 for QuakeC's
-  `particleeffectnum` and `pointparticles`. They were added without a revision
-  bump, as an exception to versioning rule 2: only a mod that calls those
-  builtins puts them in a stream.
-
 - **Ironwail is the reference** for 666 and 999: `CL_ParseServerInfo`'s flags
   long (`ironwail/Quake/cl_parse.c:315-326`), the `U_EXTEND1`..`U_SCALE` bits
   and `B_*` baseline bits (`ironwail/Quake/protocol.h:42-70`, `:125-128`), and
