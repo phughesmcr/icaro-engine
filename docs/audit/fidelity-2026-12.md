@@ -1503,7 +1503,7 @@ Not changed in `engine-by-area.md`, though the second pass bears on them:
 the Net row "No FTE PEXT handshake" and the Net Undecided note (FTE demo and
 server join without PEXT). N1 adds that the handshake gap also costs QSS
 demo playback, but the readers gave no replacement text and the question of
-joins without PEXT is still open.
+joins without PEXT is still open. (N1's fix has since updated that Net row.)
 
 The QuakeC `te_*` row was tagged FTE only; QSS registers the SSQC `te_*`
 builtins #405 to 433 too (N16), so it is now QSS and FTE.
