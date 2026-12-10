@@ -598,6 +598,28 @@ Deno.test("the versioned hello refuses a revision or game profile it can't read"
   );
 });
 
+Deno.test("a serverinfo naming FTE protocol extensions is refused, naming them", () => {
+  const FTE1 = 0x58455446;
+  const FTE2 = 0x32455446;
+  const hello = (...longs) => (m) => {
+    MSG_WriteByte(m, svc_serverinfo);
+    for (const long of longs) MSG_WriteLong(m, long);
+  };
+  expectServerinfoError(
+    hello(FTE2, 0x6a),
+    "Server returned FTE2 protocol extensions that are not supported (0x6a)",
+  );
+  expectServerinfoError(
+    hello(FTE1, 0x40000000, FTE2, 0x6a),
+    "Server returned FTE1 protocol extensions that are not supported (0x40000000)",
+  );
+  // an empty mask changes nothing: the protocol number follows
+  expectServerinfoError(
+    hello(FTE1, 0, FTE2, 0, 12345),
+    "Server returned version 12345",
+  );
+});
+
 Deno.test("the versioned hello refuses unknown required capabilities, naming them", () => {
   expectServerinfoError(
     (m) => writeHello(m, 1, "quake", [1 << 2], []),

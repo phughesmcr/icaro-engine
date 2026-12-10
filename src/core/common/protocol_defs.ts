@@ -91,6 +91,11 @@ export const ICAP_OPTIONAL_KNOWN = Object.freeze([
 export const PROTOCOL_FITZQUAKE = 666; //johnfitz -- added new protocol for fitzquake 0.85
 export const PROTOCOL_RMQ = 999;
 
+// from Quakespasm-Spiked and FTEQW: svc_serverinfo may name protocol
+// extensions, each a mask, before the protocol number
+export const PROTOCOL_FTE_PEXT1 = 0x58455446; // "FTEX"
+export const PROTOCOL_FTE_PEXT2 = 0x32455446; // "FTE2"
+
 // PROTOCOL_RMQ protocol flags: a long after the version in svc_serverinfo
 export const PRFL_SHORTANGLE = 1 << 1;
 export const PRFL_FLOATANGLE = 1 << 2;

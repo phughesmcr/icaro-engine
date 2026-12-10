@@ -127,6 +127,8 @@ import {
   PRFL_INT32COORD,
   PRFL_SHORTANGLE,
   PROTOCOL_FITZQUAKE,
+  PROTOCOL_FTE_PEXT1,
+  PROTOCOL_FTE_PEXT2,
   PROTOCOL_ICARO,
   PROTOCOL_RMQ,
   PROTOCOL_VERSION,
@@ -611,6 +613,20 @@ export function CL_ParseServerInfo(): void {
   // Fitz/Ironwail accept several protocols; Icaro accepts NetQuake 15 (the
   // shareware attract demos) and its own PROTOCOL_ICARO (protocol.ts)
   let i = MSG_ReadLong();
+  // from Quakespasm-Spiked: an FTE server names its protocol extensions first.
+  // Icaro has none of them, and each changes the stream, so only an empty mask
+  // is let past.
+  while (i === PROTOCOL_FTE_PEXT1 || i === PROTOCOL_FTE_PEXT2) {
+    const mask = MSG_ReadLong();
+    if (mask !== 0) {
+      Host_Error(
+        "Server returned FTE" + (i === PROTOCOL_FTE_PEXT1 ? 1 : 2) +
+          " protocol extensions that are not supported (0x" +
+          (mask >>> 0).toString(16) + ")",
+      );
+    }
+    i = MSG_ReadLong();
+  }
   if (CL_FindReader(i, ICARO_REVISION) === null) {
     Host_Error(
       "Server returned version " + i + ", not " + CL_SUPPORTED_PROTOCOLS,
