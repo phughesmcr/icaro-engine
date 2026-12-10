@@ -766,7 +766,7 @@ than 16 slots. Inferred rare; FTE not checked.
 
 Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 
-#### N15. Point particles and scripted effects
+#### N15. Point particles and scripted effects **Partly fixed (#878, #884, #886, #887, #889, #892, #893)**: ramps, beams, decals and sky-surface rain are not drawn
 
 - **Area:** QuakeC, Client and Renderer. **Kind:** extension. Merges the
   QuakeC (`FTE_SV_POINTPARTICLES`, `DP_ENT_TRAILEFFECTNUM`) and renderer
