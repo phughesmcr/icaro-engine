@@ -93,7 +93,6 @@ import {
   ICAP_OPT_ENTSCALE,
   ICAP_OPT_LERPFINISH,
   ICAP_REQUIRED_KNOWN,
-  ICARO_BASELINE_BITS,
   ICARO_EXT_ENTEFFECTS,
   ICARO_EXT_ENTSCALE,
   ICARO_EXT_LERPFINISH,
@@ -190,7 +189,6 @@ import {
   svc_cutscene,
   svc_damage,
   svc_deltapacketentities,
-  svc_deltapacketentities_rev0,
   svc_disconnect,
   svc_finale,
   svc_fog,
@@ -203,15 +201,12 @@ import {
   svc_moveack,
   svc_nop,
   svc_packetentities,
-  svc_packetentities_rev0,
   svc_particle,
   svc_playerinfo,
-  svc_playerinfo_rev0,
   svc_print,
   svc_sellscreen,
   svc_serverinfo,
   svc_serversequence,
-  svc_serversequence_rev0,
   svc_setangle,
   svc_setpause,
   svc_setview,
@@ -607,14 +602,14 @@ export function CL_KeepaliveMessage(): void {
 
 /**
  * Reads the rest of PROTOCOL_ICARO's versioned hello after the marker
- * (protocol.ts) into cl_icaro, and returns its revision. A revision, game
+ * (protocol.ts) into cl_icaro. A revision, game
  * profile or required capability bit this client can't read is a Host_Error
  * that names it. Unknown optional bits are kept but don't matter: they only
  * gate svc_icaro_ext ids, which the client skips.
  */
 function CL_ParseIcaroHello() {
   const revision = msgReadShort();
-  if (revision < 1 || CL_FindReader(PROTOCOL_ICARO, revision) === null) {
+  if (revision !== ICARO_REVISION) {
     Host_Error(
       "Server uses Icaro revision " + revision + ", not " + ICARO_REVISION +
         ". Update the client.",
@@ -649,7 +644,6 @@ function CL_ParseIcaroHello() {
         "). Update the client.",
     );
   }
-  return revision;
 }
 
 export function CL_ParseServerInfo(): void {
@@ -685,7 +679,7 @@ export function CL_ParseServerInfo(): void {
     i = msgReadLong();
   }
   const pext2 = cl_fte.pext2;
-  const reader = CL_FindReader(i, ICARO_REVISION);
+  const reader = CL_FindReader(i);
   if (reader === null || (pext2 !== 0 && reader.fteHandlers === undefined)) {
     Host_Error(
       "Server returned version " + i + ", not " + CL_SUPPORTED_PROTOCOLS,
@@ -693,8 +687,6 @@ export function CL_ParseServerInfo(): void {
   }
 
   let protocolflags = 0;
-  let revision = ICARO_REVISION;
-  let legacyMaxclients = null;
   cl_icaro.game = game_client_state.protocolId;
   cl_icaro.required.length = 0;
   cl_icaro.optional.length = 0;
@@ -717,24 +709,19 @@ export function CL_ParseServerInfo(): void {
       );
     }
   } else if (i === PROTOCOL_ICARO) {
-    // Not in C: the versioned hello (protocol.ts). A byte of 1 or more where
-    // the 0 marker goes is maxclients from a revision 0 stream: an Icaro demo
-    // recorded before the hello.
-    const marker = msgReadByte();
-    if (marker === ICARO_HELLO_MARKER) {
-      revision = CL_ParseIcaroHello();
-    } else {
-      revision = 0;
-      legacyMaxclients = marker;
+    // Not in C: the versioned hello (protocol.ts)
+    if (msgReadByte() !== ICARO_HELLO_MARKER) {
+      Host_Error("Server sent no Icaro hello. Update the client.");
     }
+    CL_ParseIcaroHello();
   }
-  CL_SetProtocol(i, protocolflags, revision, pext2);
+  CL_SetProtocol(i, protocolflags, pext2);
   cl_fte.requestResend = (pext2 & PEXT2_REPLACEMENTDELTAS) !== 0;
   // the server's game directory, which QSS only warns about
   if ((pext2 & PEXT2_PREDINFO) !== 0) msgReadString();
 
   // parse maxclients
-  cl.maxclients = legacyMaxclients !== null ? legacyMaxclients : msgReadByte();
+  cl.maxclients = msgReadByte();
   if (cl.maxclients < 1 || cl.maxclients > MAX_SCOREBOARD) {
     Host_Error("Bad maxclients (" + cl.maxclients + ") from server");
   }
@@ -1671,15 +1658,14 @@ function CL_ParseUpdateFitz(bits: number) {
 const VERSION_NETQUAKE = 1;
 /** FitzQuake's svc_spawnbaseline2, svc_spawnstatic2, svc_spawnstaticsound2 */
 const VERSION_FITZ = 2;
-/** PROTOCOL_ICARO's wide layouts (protocol.ts). Not in C. */
+/** PROTOCOL_ICARO's clientdata layout (protocol.ts). Not in C. */
 const VERSION_ICARO = 3;
 /** FTE's baselines, which are entity deltas (Quakespasm-Spiked's version 6) */
 const VERSION_FTE = 6;
 
 /**
  * Ironwail added the version argument. Version 2 (FitzQuake) starts with a
- * byte of B_* bits; PROTOCOL_ICARO always has a short model index and frame
- * and an alpha byte (protocol.ts); id's layout has none of them. B_SCALE
+ * byte of B_* bits; id's layout has none. B_SCALE
  * (QuakeSpasm) is valid only in 999 streams with PRFL_EDICTSCALE, but like
  * QuakeSpasm and QSS the byte is read whenever the bit is set.
  */
@@ -1693,8 +1679,6 @@ export function CL_ParseBaseline(ent: Entity, version: number): void {
   let bits = 0;
   if (version === VERSION_FITZ) {
     bits = msgReadByte();
-  } else if (version === VERSION_ICARO) {
-    bits = ICARO_BASELINE_BITS; // revisions 0 to 6 send no byte
   }
   ent.baseline.modelindex = (bits & B_LARGEMODEL) !== 0 ?
     (msgReadShort() & 0xFFFF) :
@@ -2153,7 +2137,7 @@ export function CL_ParseStaticSound(version: number): void { // Ironwail added t
   for (let i = 0; i < 3; i++) {
     org[i] = msgReadCoord();
   }
-  // a short under svc_spawnstaticsound2 and PROTOCOL_ICARO (MAX_SOUNDS 2048)
+  // a short under svc_spawnstaticsound2 (MAX_SOUNDS 2048)
   const sound_num = version === VERSION_NETQUAKE ?
     msgReadByte() :
     (msgReadShort() & 0xFFFF);
@@ -2400,15 +2384,8 @@ function CL_Parse_svc_clientdata_icaro(_cmd: number) {
 
 function CL_Parse_svc_version(_cmd: number) {
   const i = msgReadLong();
-  // Ironwail: accept any supported protocol and switch to it. Not in C: a
-  // 1015 stream keeps its revision (there is no hello to change it), and a
-  // switch to 1015 from another protocol gets the current one.
-  const revision = i === PROTOCOL_ICARO && cl.protocol === PROTOCOL_ICARO ?
-    cl_icaro.revision :
-    ICARO_REVISION;
-  if (
-    CL_SetProtocol(i, cl_protocolflags, revision, cl_fte.pext2) === false
-  ) {
+  // Ironwail: accept any supported protocol and switch to it
+  if (CL_SetProtocol(i, cl_protocolflags, cl_fte.pext2) === false) {
     Host_Error(
       "CL_ParseServerMessage: Server is protocol " + i + " instead of " +
         CL_SUPPORTED_PROTOCOLS,
@@ -2417,9 +2394,9 @@ function CL_Parse_svc_version(_cmd: number) {
 }
 
 /**
- * svc_version under PROTOCOL_ICARO revision 1 and up
+ * svc_version under PROTOCOL_ICARO
  * (docs/design/protocol-design.md, "Versioning rules", rule 10): it must name 1015,
- * and changes neither the revision nor the game profile.
+ * and doesn't change the game profile.
  */
 function CL_Parse_svc_version_icaro(_cmd: number) {
   const i = msgReadLong();
@@ -2561,17 +2538,8 @@ function CL_Parse_svc_spawnbaseline(_cmd: number) {
   CL_ParseBaseline(CL_EntityNum(i), VERSION_NETQUAKE);
 }
 
-function CL_Parse_svc_spawnbaseline_icaro(_cmd: number) {
-  const i = msgReadShort();
-  CL_ParseBaseline(CL_EntityNum(i), VERSION_ICARO);
-}
-
 function CL_Parse_svc_spawnstatic(_cmd: number) {
   CL_ParseStatic(VERSION_NETQUAKE);
-}
-
-function CL_Parse_svc_spawnstatic_icaro(_cmd: number) {
-  CL_ParseStatic(VERSION_ICARO);
 }
 
 function CL_Parse_svc_temp_entity(_cmd: number) {
@@ -2643,10 +2611,6 @@ function CL_Parse_svc_updatestat_icaro(_cmd: number) {
 
 function CL_Parse_svc_spawnstaticsound(_cmd: number) {
   CL_ParseStaticSound(VERSION_NETQUAKE);
-}
-
-function CL_Parse_svc_spawnstaticsound_icaro(_cmd: number) {
-  CL_ParseStaticSound(VERSION_ICARO);
 }
 
 function CL_Parse_svc_skybox(_cmd: number) {
@@ -3260,10 +3224,9 @@ function CL_FteHandlers(): [number, svc_handler_t][] {
 // from the protocol flags, and the handler table. Not in C, where one switch
 // in CL_ParseServerMessage tests cl.protocol inside the shared parsers.
 
-/** A protocol reader; `revision` is set only on PROTOCOL_ICARO's readers */
+/** A protocol reader */
 type cl_reader_t = {
   protocol: number;
-  revision?: number;
   setmodes: (flags: number) => void;
   handlers: svc_handler_t[];
   /** The table for a stream with FTE2 extensions; absent: none are read */
@@ -3337,50 +3300,26 @@ const cl_reader_rmq: cl_reader_t = {
   fteHandlers: cl_handlers_fitz_fte,
 };
 
-/** What every PROTOCOL_ICARO revision reads (protocol.ts) */
-function CL_IcaroHandlers(): [number, svc_handler_t][] {
-  return [
+/**
+ * PROTOCOL_ICARO (protocol.ts): id's svcs and layouts, for QuakeC that writes
+ * them, FitzQuake's *2 messages for the wide fields, Icaro's own svcs in the
+ * engine layer (96 to 127, with the svc_icaro_ext escape) and the particle
+ * effect messages. The server never sends fast updates, so 128 to 255 are
+ * illegible (docs/design/protocol-design.md, "Two layers").
+ */
+const cl_reader_icaro: cl_reader_t = {
+  protocol: PROTOCOL_ICARO,
+  setmodes: CL_SetCoordModesIcaro,
+  handlers: CL_BuildHandlers([
     ...CL_SharedHandlers(),
     [svc_updatestat, CL_Parse_svc_updatestat_icaro],
     [svc_clientdata, CL_Parse_svc_clientdata_icaro],
-  ];
-}
-
-/** Revisions 0 to 6: three of id's signon messages, widened in place */
-function CL_IcaroWideHandlers(): [number, svc_handler_t][] {
-  return [
-    ...CL_IcaroHandlers(),
-    [svc_spawnbaseline, CL_Parse_svc_spawnbaseline_icaro],
-    [svc_spawnstatic, CL_Parse_svc_spawnstatic_icaro],
-    [svc_spawnstaticsound, CL_Parse_svc_spawnstaticsound_icaro],
-  ];
-}
-
-/**
- * PROTOCOL_ICARO revision 0, for Icaro demos recorded before the versioned
- * hello: svc_playerinfo and the packet entities at their old numbers (42 and
- * 47 to 49), Ironwail's svc_version and id's fast updates, as that client
- * read them.
- */
-const cl_reader_icaro_rev0: cl_reader_t = {
-  protocol: PROTOCOL_ICARO,
-  revision: 0,
-  setmodes: CL_SetCoordModesIcaro,
-  handlers: CL_BuildHandlers([
-    ...CL_IcaroWideHandlers(),
-    [svc_playerinfo_rev0, CL_Parse_svc_playerinfo],
-    [svc_packetentities_rev0, CL_Parse_svc_packetentities],
-    [svc_deltapacketentities_rev0, CL_Parse_svc_deltapacketentities],
-    [svc_serversequence_rev0, CL_Parse_svc_serversequence],
-  ], CL_ParseFastUpdate),
-};
-
-/**
- * Icaro's svcs in the engine layer (96 to 127, protocol.ts), with the
- * svc_icaro_ext escape, from revision 1 on
- */
-function CL_IcaroEngineHandlers(): [number, svc_handler_t][] {
-  return [
+    [svc_spawnbaseline, CL_Parse_svc_spawnbaseline],
+    [svc_spawnstatic, CL_Parse_svc_spawnstatic],
+    [svc_spawnstaticsound, CL_Parse_svc_spawnstaticsound],
+    [svc_spawnbaseline2, CL_Parse_svc_spawnbaseline2],
+    [svc_spawnstatic2, CL_Parse_svc_spawnstatic2],
+    [svc_spawnstaticsound2, CL_Parse_svc_spawnstaticsound2],
     [svc_version, CL_Parse_svc_version_icaro],
     [svc_playerinfo, CL_Parse_svc_playerinfo],
     [svc_packetentities, CL_Parse_svc_packetentities],
@@ -3389,56 +3328,6 @@ function CL_IcaroEngineHandlers(): [number, svc_handler_t][] {
     [svc_moveack, CL_Parse_svc_moveack],
     [svc_chokecount, CL_Parse_svc_chokecount],
     [svc_icaro_ext, CL_Parse_svc_icaro_ext],
-  ];
-}
-
-/**
- * PROTOCOL_ICARO revisions 1 to 6, for demos. The server never sends fast
- * updates, so 128 to 255 are illegible (docs/design/protocol-design.md, "Two
- * layers").
- */
-const cl_reader_icaro_wide: cl_reader_t = {
-  protocol: PROTOCOL_ICARO,
-  revision: 6,
-  setmodes: CL_SetCoordModesIcaro,
-  handlers: CL_BuildHandlers([
-    ...CL_IcaroWideHandlers(),
-    ...CL_IcaroEngineHandlers(),
-  ], CL_ParseIllegible),
-};
-
-/**
- * Revision 7 on: id's layouts under their own numbers, for QuakeC that writes
- * them, and FitzQuake's *2 messages for the wide fields
- */
-function CL_IcaroIdHandlers(): [number, svc_handler_t][] {
-  return [
-    ...CL_IcaroHandlers(),
-    [svc_spawnbaseline, CL_Parse_svc_spawnbaseline],
-    [svc_spawnstatic, CL_Parse_svc_spawnstatic],
-    [svc_spawnstaticsound, CL_Parse_svc_spawnstaticsound],
-    [svc_spawnbaseline2, CL_Parse_svc_spawnbaseline2],
-    [svc_spawnstatic2, CL_Parse_svc_spawnstatic2],
-    [svc_spawnstaticsound2, CL_Parse_svc_spawnstaticsound2],
-    ...CL_IcaroEngineHandlers(),
-  ];
-}
-
-/** PROTOCOL_ICARO revision 7, for demos */
-const cl_reader_icaro_v7: cl_reader_t = {
-  protocol: PROTOCOL_ICARO,
-  revision: 7,
-  setmodes: CL_SetCoordModesIcaro,
-  handlers: CL_BuildHandlers(CL_IcaroIdHandlers(), CL_ParseIllegible),
-};
-
-/** Revision 8, the one the server sends: 7 with the particle effect messages */
-const cl_reader_icaro: cl_reader_t = {
-  protocol: PROTOCOL_ICARO,
-  revision: 8,
-  setmodes: CL_SetCoordModesIcaro,
-  handlers: CL_BuildHandlers([
-    ...CL_IcaroIdHandlers(),
     [svcdp_precache, CL_Parse_svcdp_precache],
     [svcdp_pointparticles, CL_Parse_svcdp_pointparticles],
     [svcdp_pointparticles1, CL_Parse_svcdp_pointparticles],
@@ -3461,14 +3350,8 @@ const PEXT2_ACCEPTED = PEXT2_PRYDONCURSOR | PEXT2_VOICECHAT |
 const PRFL_SUPPORTED = PRFL_SHORTANGLE | PRFL_FLOATANGLE | PRFL_24BITCOORD |
   PRFL_FLOATCOORD | PRFL_EDICTSCALE | PRFL_INT32COORD;
 
-/**
- * The reader for a protocol number and, under PROTOCOL_ICARO, a revision, or
- * null if the client can't read it
- */
-function CL_FindReader(
-  protocol: number,
-  revision: number,
-): cl_reader_t | null {
+/** The reader for a protocol number, or null if the client can't read it */
+function CL_FindReader(protocol: number): cl_reader_t | null {
   switch (protocol) {
     case PROTOCOL_VERSION:
       return cl_reader_netquake;
@@ -3477,18 +3360,7 @@ function CL_FindReader(
     case PROTOCOL_RMQ:
       return cl_reader_rmq;
     case PROTOCOL_ICARO:
-      if (revision === 0) {
-        return cl_reader_icaro_rev0;
-      }
-      // demos use revisions 1 to 6: 4 only adds to 1 to 3, and 5 and 6
-      // change only clc_move
-      if (revision === ICARO_REVISION) {
-        return cl_reader_icaro;
-      }
-      if (revision === 7) {
-        return cl_reader_icaro_v7;
-      }
-      return revision >= 1 && revision <= 6 ? cl_reader_icaro_wide : null;
+      return cl_reader_icaro;
     default:
       return null;
   }
@@ -3503,51 +3375,42 @@ let cl_handlers: svc_handler_t[] = cl_reader_icaro.handlers;
 let cl_protocolflags = 0;
 
 /**
- * What the last PROTOCOL_ICARO hello declared (protocol.ts): the revision,
- * the game profile id, and the required and optional capability words
- * (unsigned, word 0 first). Meaningful while cl.protocol is PROTOCOL_ICARO;
- * revision 0 streams have no words.
+ * What the last PROTOCOL_ICARO hello declared (protocol.ts): the game profile
+ * and the required and optional capability words (unsigned, word 0 first).
+ * Meaningful while cl.protocol is PROTOCOL_ICARO.
  */
 export const cl_icaro: {
-  revision: number;
   game: string;
   required: number[];
   optional: number[];
 } = {
-  revision: ICARO_REVISION,
   game: "", // the installed game's (game_client_state.protocolId) once read
   required: [],
   optional: [],
 };
 
 /**
- * Selects the reader for `protocol` with the protocol flags `flags` (and,
- * under PROTOCOL_ICARO, `revision`, by default the one the server sends),
- * and sets cl.protocol and the coordinate and angle modes. `pext2` is the
- * stream's FTE2 extensions. Returns false, and changes nothing, if the client
- * can't read the protocol.
- * svc_serverinfo and svc_version call it; tests and tools call it to read a
- * message without either.
+ * Selects the reader for `protocol` with the protocol flags `flags`, and sets
+ * cl.protocol and the coordinate and angle modes. `pext2` is the stream's FTE2
+ * extensions. Returns false, and changes nothing, if the client can't read the
+ * protocol. svc_serverinfo and svc_version call it; tests and tools call it to
+ * read a message without either.
  */
 export function CL_SetProtocol(
   protocol: number,
   flags: number,
-  revision = ICARO_REVISION,
   pext2 = 0,
 ): boolean {
-  const reader = CL_FindReader(protocol, revision);
+  const reader = CL_FindReader(protocol);
   if (reader === null || (pext2 !== 0 && reader.fteHandlers === undefined)) {
     return false;
   }
   cl_handlers = pext2 !== 0 ? reader.fteHandlers! : reader.handlers;
   cl.protocol = protocol;
   cl_protocolflags = flags;
-  if (protocol === PROTOCOL_ICARO) {
-    cl_icaro.revision = revision;
-  }
-  CL_SetMoveAcks(protocol === PROTOCOL_ICARO && revision >= 3);
-  CL_SetMoveMsec(protocol === PROTOCOL_ICARO && revision >= 5);
-  CL_SetMoveViewTime(protocol === PROTOCOL_ICARO && revision >= 6);
+  CL_SetMoveAcks(protocol === PROTOCOL_ICARO);
+  CL_SetMoveMsec(protocol === PROTOCOL_ICARO);
+  CL_SetMoveViewTime(protocol === PROTOCOL_ICARO);
   reader.setmodes(flags);
   return true;
 }

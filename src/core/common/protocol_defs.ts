@@ -41,37 +41,26 @@ export const SV_RATE_DEFAULT = 100000;
 // svc_sound and svc_localsound use Ironwail's SND_LARGEENTITY and
 // SND_LARGESOUND bits, which protocol 15 never sets. The client still
 // accepts protocol 15 for NetQuake demos (the attract demos), and reads
-// those messages in their NetQuake form. Demos recorded by Icaro builds
-// before this protocol (15 plus packet entities) no longer play.
+// those messages in their NetQuake form.
 // svc_serverinfo opens with the versioned hello (docs/design/protocol-design.md,
-// "The hello"): after 1015, a 0 byte where the first 1015 builds sent
-// maxclients, then ICARO_REVISION, the game profile id and the required and
-// optional capability words, then the body as before.
+// "The hello"): after 1015, a 0 byte, then ICARO_REVISION, the game profile id
+// and the required and optional capability words, then the body.
 export const PROTOCOL_ICARO = 1015;
 
-// Icaro wire revisions (docs/design/protocol-design.md, "Versioning rules"). The
-// server sends ICARO_REVISION. Revision 0 is the 1015 stream from before the
-// versioned hello (svc_serverinfo had maxclients where the marker is now,
-// and Icaro's svcs had the *_rev0 numbers); the client still reads it for
-// demos. Revision 2 has revision 1's layout; svc_playerinfo's usercmd carries
-// the jump button (sv_main.ts SV_WritePlayersToClient), which revision 1
-// never set. Revision 3 numbers the moves: clc_move ends with the move's
-// sequence and svc_moveack names the newest one read. Revision 4 adds svc_chokecount. Revision 5 gives each move its length and
-// repeats the last ones: clc_move is the ping time, a count byte (1 to
+// Icaro wire revision (docs/design/protocol-design.md, "Versioning rules"). The
+// server sends ICARO_REVISION, and the client reads only that one. Moves are
+// numbered: svc_moveack names the newest one read, and svc_chokecount the
+// snapshots held back. clc_move is the ping time, a count byte (1 to
 // CLC_MOVE_BACKUP) and that many moves, oldest first, each its sequence
 // (short), its length in milliseconds (float), angles, forward/side/up,
-// buttons and impulse; the server runs each new move on its own, as QW's
-// SV_RunCmd does (sv_user.ts). Revision 6 ends each move with the server
-// time its frame drew other players at (float, -1 for none), which the
-// server rewinds the player's hitscan to (sv_antilag.ts). The client reads
-// revisions 1 to 6 with one table (1 and 2 hold no svc_moveack, 1 to 3 no
-// svc_chokecount). Revisions 1 to 6 widened svc_spawnbaseline,
-// svc_spawnstatic and svc_spawnstaticsound in place, so QuakeC that writes
-// them byte by byte, in id's layout, misparsed. Revision 7 gives the three
-// back id's layout and sends the wide fields as FitzQuake's *2 messages (42 to
-// 44, ICARO_BASELINE_BITS), as QuakeSpasm does. Revision 8 adds the particle
-// effect messages (svcdp_precache, svcdp_pointparticles,
-// svcdp_pointparticles1 and svcdp_trailparticles).
+// buttons, impulse and the server time its frame drew other players at (float,
+// -1 for none), which the server rewinds the player's hitscan to
+// (sv_antilag.ts); the server runs each new move on its own, as QW's SV_RunCmd
+// does (sv_user.ts). The wide svc_spawnbaseline, svc_spawnstatic and
+// svc_spawnstaticsound fields go as FitzQuake's *2 messages (42 to 44,
+// ICARO_BASELINE_BITS), as QuakeSpasm does, and the particle effect messages
+// are svcdp_precache, svcdp_pointparticles, svcdp_pointparticles1 and
+// svcdp_trailparticles.
 export const ICARO_REVISION = 8;
 /** The most moves one clc_move carries: QW's three (CL_SendCmd) */
 export const CLC_MOVE_BACKUP = 3;
@@ -261,7 +250,7 @@ export const svcdp_pointparticles1 = 61;
 export const svcdp_trailparticles = 62;
 //johnfitz -- PROTOCOL_FITZQUAKE -- new server messages (Ironwail
 // protocol.h). The client reads them under 15, 666 and 999, not under
-// PROTOCOL_ICARO (whose revision 0 used 42 for svc_playerinfo).
+// PROTOCOL_ICARO.
 export const svc_skybox = 37; // [string] name
 export const svc_bf = 40; // no data
 export const svc_fog = 41; // [byte] density [byte] red [byte] green [byte] blue [short] time (hundredths)
@@ -469,14 +458,8 @@ export const ICARO_EXT_ENTEFFECTS = 0x0004;
 // when it has one
 export const ICARO_EXT_STATICEFFECTS = 0x0005;
 
-// The 1015 revision 0 numbers, for demos recorded before the versioned hello
-export const svc_playerinfo_rev0 = 42;
-export const svc_packetentities_rev0 = 47;
-export const svc_deltapacketentities_rev0 = 48;
-export const svc_serversequence_rev0 = 49;
-
-// [byte] sequence number, requests delta compression. QW's clc_delta is 5,
-// as was revision 0's; it moved to keep one rule for both directions.
+// [byte] sequence number, requests delta compression. QW's clc_delta is 5;
+// Icaro's is in the engine layer, one rule for both directions.
 export const clc_delta = 96;
 // Same layout and skip rule as svc_icaro_ext
 export const clc_icaro_ext = 127;
