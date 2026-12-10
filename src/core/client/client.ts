@@ -8,7 +8,6 @@ import {
   MAX_CL_STATS,
   MAX_DLIGHTS,
   MAX_EDICTS,
-  MAX_LIGHTSTYLES,
   MAX_MODELS,
   MAX_SOUNDS,
   MAX_VISEDICTS,
@@ -397,8 +396,14 @@ for (let i = 0; i < MAX_STATIC_ENTITIES; i++) {
   cl_static_entities.push(new entity_t());
 }
 
+/**
+ * Every style svc_lightstyle's byte can name. Those from MAX_LIGHTSTYLES (64)
+ * up are stored, and R_AnimateLight leaves them at normal light, as in
+ * Ironwail; QuakeSpasm-Spiked and FTEQW animate them.
+ */
+export const MAX_CL_LIGHTSTYLES = 256;
 export const cl_lightstyle: lightstyle_t[] = [];
-for (let i = 0; i < MAX_LIGHTSTYLES; i++) {
+for (let i = 0; i < MAX_CL_LIGHTSTYLES; i++) {
   cl_lightstyle.push(new lightstyle_t());
 }
 
