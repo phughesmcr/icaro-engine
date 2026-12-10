@@ -6,9 +6,10 @@ and names, not structure").
 
 ## Ground rules
 
-- **Behaviour and names stay**: ported code keeps its reference's observable
-  behaviour, cvar/console names, QuakeC builtins/fields, C-parity state field
-  names (`cl.time`, `sv.paused`), and `Origin:` provenance header line.
+- **Behaviour stays, C names go**: ported code keeps its reference's observable
+  behaviour, cvar/console names, QuakeC builtins/fields, and `Origin:`
+  provenance header line. Internal names become TypeScript names, each citing
+  its C name with `@see` (AGENTS.md, Names).
 - **Keep C structure where it is the behaviour**: entity link and iteration
   order, float32 rounding (`Math.fround`), QuakeC VM memory semantics, and wire,
   demo and save formats do not change.
@@ -105,10 +106,10 @@ Deferred or excluded options:
     - Keep `//` for inline notes, deviation callouts, and algorithm steps; omit
       redundant `@param {T}` / `@returns {T}` JSDoc type tags (TypeScript types
       are the source of truth).
-    - Preserve exported C-parity API names and C-parity state field names, but
-      use descriptive camelCase for module-private state and internal locals
-      (reserve leading `_` strictly for unused C-parity parameters and
-      `_exhaustive` `never` checks).
+    - Use TypeScript names for exports, state fields, module-private state and
+      locals; a declaration ported from C cites it with
+      `@see <engine path> <C name>` (AGENTS.md, Names). Reserve a leading `_`
+      for unused C-parity parameters and `_exhaustive` `never` checks.
     - Optionally run `NO_COLOR=1 deno doc --lint <files>` on refactored areas to
       catch private type references and missing explicit types; ignore its
       missing-JSDoc reports.
