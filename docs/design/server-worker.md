@@ -6,7 +6,7 @@ timing and a host client that lerps without prediction (see Timing). Built:
 the seams (**Done (#799)**), the port driver (**Done (#800)**), the engine
 hooks the Worker needs (**Done (#825)**) and single player in the Worker, off
 by default (**Done (#883)**), the seams rooms need (**Done (#891)**) and
-rooms in the Worker (**Done (#PR4B)**); only the default (PR 5) is left.
+rooms in the Worker (**Done (#896)**); only the default (PR 5) is left.
 Option B of
 `browser-hosted-rooms.md` ("Where the host's server runs"), for single player
 as well as rooms.
@@ -354,7 +354,7 @@ connections stay on the page (`net_rtclobby.ts`, `net_webrtc.ts`). Two steps:
      `src/core/host/room_clock.ts`, `net_webrtc.ts`'s `RTCChannelLike`,
      `RTC_SetHostRelay` and `RTC_AdoptPeer`, and `net_rtcrelay.ts`, with
      Deno tests over a `MessageChannel`. Not wired in.
-   - **4b** (**Done (#PR4B)**): the Worker's own room clock, the relay
+   - **4b** (**Done (#896)**): the Worker's own room clock, the relay
      wired through the server Worker's port, `-listen` and `maxplayers`
      lifted, the room's teardown on the page, `host_hidden.ts`'s notices
      and warning; a two-tab check.

@@ -150,7 +150,7 @@ A second copy of the engine runs in a dedicated Worker, ticking at 20 Hz as
 over a `MessagePort` loopback, with prediction and lerp like any joiner. The
 joiners' data channels are transferred to the Worker.
 
-Built, behind `host_serverworker 1` (**Done (#PR4B)**; `server-worker.md`),
+Built, behind `host_serverworker 1` (**Done (#896)**; `server-worker.md`),
 with differences: the Worker runs the room on the dedicated room's clock at
 `host_netinterval` (72 Hz), the page relays the joiners' data channels to it
 rather than transferring them, and the host's client lerps without
