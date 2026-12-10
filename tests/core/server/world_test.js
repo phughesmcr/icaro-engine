@@ -24,6 +24,7 @@ import {
   SOLID_BBOX,
   SOLID_BSP,
   SOLID_BSPTRIGGER,
+  SOLID_CORPSE,
   SOLID_NOT,
   SOLID_SLIDEBOX,
   SOLID_TRIGGER,
@@ -709,6 +710,33 @@ Deno.test("a SOLID_BSP entity with no brush model clips as its box", () => {
       assert(trace.ent === ent, `${name}: hits the entity`);
       assertNear(trace.endpos[0], 100, 0.1, `${name}: stops at its box`);
     }
+  });
+});
+
+// As Quakespasm-Spiked and FTEQW; id's has no SOLID_CORPSE
+Deno.test("slideboxes and corpses pass through a corpse, boxes don't", () => {
+  withSavedServer(() => {
+    const edicts = setupWorld(4);
+    const corpse = edicts[1];
+    const mover = edicts[2];
+    setBox(corpse, [108, 0, 0], 8);
+    corpse.v.solid = SOLID_CORPSE;
+    SV_LinkEdict(corpse, false);
+
+    for (
+      const [solid, hit] of [[SOLID_SLIDEBOX, false], [SOLID_CORPSE, false], [
+        SOLID_BBOX,
+        true,
+      ]]
+    ) {
+      mover.v.solid = solid;
+      assertEqual(traceAlongX(mover).ent === corpse, hit, `solid ${solid}`);
+    }
+
+    // and a corpse passes through a slidebox
+    corpse.v.solid = SOLID_SLIDEBOX;
+    mover.v.solid = SOLID_CORPSE;
+    assertEqual(traceAlongX(mover).ent, null, "corpse through slidebox");
   });
 });
 

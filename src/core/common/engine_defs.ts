@@ -33,6 +33,10 @@ export const SOLID_TRIGGER = 1; // touch on edge, but not blocking
 export const SOLID_BBOX = 2; // touch on edge, block
 export const SOLID_SLIDEBOX = 3; // touch on edge, but not an onground
 export const SOLID_BSP = 4; // bsp clip, touch on edge, block
+// Quakespasm-Spiked's SOLID_EXT_CORPSE: a box that slideboxes and other
+// corpses pass through (world.ts)
+export const SOLID_CORPSE = 5;
+
 /**
  * A trigger touched only where its brushes are, not across its whole box.
  * @see Quakespasm-Spiked Quake/server.h SOLID_EXT_BSPTRIGGER
