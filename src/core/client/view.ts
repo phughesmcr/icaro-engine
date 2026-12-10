@@ -1113,4 +1113,7 @@ export function V_Init(): void {
   });
 }
 
-INPUT_RegisterPort({ vStopPitchDrift: V_StopPitchDrift });
+INPUT_RegisterPort({
+  vStopPitchDrift: V_StopPitchDrift,
+  noclipAngleHack: () => host_state.noclip_anglehack,
+});
