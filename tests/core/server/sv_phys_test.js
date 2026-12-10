@@ -42,6 +42,7 @@ import {
   SOLID_SLIDEBOX,
   SOLID_TRIGGER,
 } from "../../../src/core/common/engine_defs.ts";
+import { pr_checkextension } from "../../../src/core/progs/pr_builtins.ts";
 import {
   client_t,
   FL_ONGROUND,
@@ -50,6 +51,7 @@ import {
   MOVETYPE_FOLLOW,
   MOVETYPE_NONE,
   MOVETYPE_PUSH,
+  MOVETYPE_TOSS,
   MOVETYPE_WALK,
   sv,
   sv as server_sv,
@@ -698,6 +700,42 @@ Deno.test("SV_PushMove and SV_PushRotate leave a pusher with its own solid", () 
         }
       }
     } finally {
+      restore();
+    }
+  });
+});
+
+// As Quakespasm-Spiked; id's SV_PushMove clears it for riders too
+Deno.test("a rider on a pusher keeps FL_ONGROUND unless pr_checkextension is 0", () => {
+  withSavedServer(() => {
+    const edicts = setupWorld(8);
+    const restore = SV_TestState({ globals: { self: 0, other: 0, time: 0 } });
+    const saved = pr_checkextension.value;
+    try {
+      const pusher = edicts[1];
+      const rider = edicts[2];
+      for (const [cvar, kept] of [[1, FL_ONGROUND], [0, 0]]) {
+        pr_checkextension.value = cvar;
+        setBox(pusher, [0, 0, 0], 8);
+        pusher.v.solid = SOLID_BBOX;
+        pusher.v.movetype = MOVETYPE_NONE; // not skipped as a pusher is
+        pusher.v.velocity[0] = 100;
+        SV_LinkEdict(pusher, false);
+
+        setBox(rider, [20, 0, 40], 8);
+        rider.v.solid = SOLID_TRIGGER; // as an item
+        rider.v.movetype = MOVETYPE_TOSS;
+        rider.v.flags = FL_ONGROUND;
+        rider.v.groundentity = pusher.index;
+        SV_LinkEdict(rider, false);
+
+        SV_PushMove(pusher, 0.1);
+
+        assertNear(rider.v.origin[0], 30, 0.001, "carried");
+        assertEqual(rider.v.flags & FL_ONGROUND, kept, `cvar ${cvar}`);
+      }
+    } finally {
+      pr_checkextension.value = saved;
       restore();
     }
   });
