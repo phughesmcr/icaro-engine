@@ -36,18 +36,19 @@ import {
 } from "../../../src/core/progs/progs_state.ts";
 import { server_context } from "../../../src/core/host/server_context.ts";
 import {
-  Cvar,
   cvarFindVar,
   cvarRegisterVariable,
   cvarRestoreServerChanges,
   cvarSet,
   cvarSetValue,
 } from "../../../src/core/console/cvar.ts";
+import { Cvar } from "../../../src/core/console/cvar_registry.ts";
 import { cmdState } from "../../../src/core/console/cmd_state.ts";
 import { pr_checkextension } from "../../../src/core/progs/pr_builtins.ts";
 import { host_state } from "../../../src/core/host/host_state.ts";
 import { msgState } from "../../../src/core/common/msg_state.ts";
 import * as net from "../../../src/core/net/net.ts";
+import * as net_framing from "../../../src/platform/net/net_framing.ts";
 import * as net_loop from "../../../src/core/net/net_loop.ts";
 import { clc_stringcmd } from "../../../src/core/common/protocol_defs.ts";
 import { svReadClientMessage } from "../../../src/core/server/sv_user.ts";
@@ -108,9 +109,9 @@ function hookProgs() {
 /** svReadClientMessage over one clc_stringcmd from a loopback client */
 function sendCommand(command) {
   const saved = {
-    data: net.net_message.data,
-    maxsize: net.net_message.maxsize,
-    cursize: net.net_message.cursize,
+    data: net_framing.net_message.data,
+    maxsize: net_framing.net_message.maxsize,
+    cursize: net_framing.net_message.cursize,
     common: msgState.net_message,
     driver: net.net_drivers[0],
   };
@@ -122,8 +123,8 @@ function sendCommand(command) {
     receiveMessageLength: 0,
   };
   const outgoing = {
-    data: new Uint8Array(net.NET_MAXMESSAGE),
-    maxsize: net.NET_MAXMESSAGE,
+    data: new Uint8Array(net_framing.NET_MAXMESSAGE),
+    maxsize: net_framing.NET_MAXMESSAGE,
     cursize: 0,
     allowoverflow: false,
     overflowed: false,
@@ -141,17 +142,17 @@ function sendCommand(command) {
   const restoreServer = SV_TestState({ client: null, sv: { time: 12.5 } });
   try {
     net.net_drivers[0] = { QGetMessage: net_loop.Loop_GetMessage };
-    msgState.net_message = net.net_message;
-    net.net_message.data = new Uint8Array(net.NET_MAXMESSAGE);
-    net.net_message.maxsize = net.NET_MAXMESSAGE;
-    common.szClear(net.net_message);
+    msgState.net_message = net_framing.net_message;
+    net_framing.net_message.data = new Uint8Array(net_framing.NET_MAXMESSAGE);
+    net_framing.net_message.maxsize = net_framing.NET_MAXMESSAGE;
+    common.szClear(net_framing.net_message);
     assertEqual(svReadClientMessage(client), true, `${command}: read`);
     assertEqual(host_state.host_client, null, `${command}: host_client after`);
   } finally {
     net.net_drivers[0] = saved.driver;
-    net.net_message.data = saved.data;
-    net.net_message.maxsize = saved.maxsize;
-    net.net_message.cursize = saved.cursize;
+    net_framing.net_message.data = saved.data;
+    net_framing.net_message.maxsize = saved.maxsize;
+    net_framing.net_message.cursize = saved.cursize;
     msgState.net_message = saved.common;
     restoreServer();
   }

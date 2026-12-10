@@ -1,7 +1,8 @@
 // Origin: Icaro
 // Icaro Engine: agent interface, attach, clock and actions
 
-import { ca_connected, cl, cls, SIGNONS } from "../client/client.ts";
+import { cl, cls } from "../client/client.ts";
+import { ca_connected, SIGNONS } from "../host/client_host.ts";
 import { game_client_state } from "../game/game_client.ts";
 import {
   PITCH,
@@ -12,8 +13,10 @@ import {
   STAT_TOTALSECRETS,
   YAW,
 } from "../common/engine_defs.ts";
-import { cmdExecuteString, srcCommand } from "../console/cmd.ts";
-import { type Cvar, cvarFindVar } from "../console/cvar.ts";
+import { cmdExecuteString } from "../console/cmd.ts";
+import { srcCommand } from "../console/cmd_state.ts";
+import { cvarFindVar } from "../console/cvar.ts";
+import { type Cvar } from "../console/cvar_registry.ts";
 import { IN_SetAgentDriven } from "../../platform/ports/input_port.ts";
 import { Host_Frame } from "../host/host.ts";
 import { conSetAgentHook } from "../console/console.ts";

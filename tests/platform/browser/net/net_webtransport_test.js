@@ -7,17 +7,16 @@ await import("../../../../src/render/gl_rsurf.ts");
 const clientTransport = await import(
   "../../../../src/platform/browser/net/net_webtransport.ts"
 );
-const { qsocket_t, net_message } = await import(
-  "../../../../src/core/net/net.ts"
+const { qsocket_t } = await import("../../../../src/core/net/net.ts");
+const { net_message } = await import(
+  "../../../../src/platform/net/net_framing.ts"
 );
-const {
-  server,
-  openSession,
-  svCheckForNewClients,
-  setupServer,
-  drainMessages,
-  message,
-} = await import("../../../support/webtransport_test_env.js");
+const { server, openSession, setupServer, drainMessages } = await import(
+  "../../../support/webtransport_test_env.js"
+);
+const { svCheckForNewClients, message } = await import(
+  "../../../support/net_driver.js"
+);
 const { clc_nop, clc_move } = await import(
   "../../../../src/games/shared/protocol.ts"
 );

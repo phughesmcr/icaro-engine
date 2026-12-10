@@ -27,7 +27,8 @@ console.debug = () => {}; // "backup past 0" from hull traces
 
 // nav.ts first: it must load on its own
 const { Nav_Build } = await import("../../src/core/agent/nav.ts");
-const { cls, ca_dedicated } = await import("../../src/core/client/client.ts");
+const { cls } = await import("../../src/core/client/client.ts");
+const { ca_dedicated } = await import("../../src/core/host/client_host.ts");
 
 await bench_mount(args, () => {
   cmdInit();

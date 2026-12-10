@@ -6,15 +6,20 @@ import { keyState } from "../../../src/core/keys/key_state.ts"; // Tests for src
 await import("../../../src/render/gl_rsurf.ts");
 const cmd = await import("../../../src/core/console/cmd.ts");
 const cvar = await import("../../../src/core/console/cvar.ts");
+const cvar_registry = await import(
+  "../../../src/core/console/cvar_registry.ts"
+);
 const con = await import("../../../src/core/console/console.ts");
 const scr = await import("../../../src/core/draw/gl_screen.ts");
-const keys = await import("../../../src/core/keys/keys.ts");
+const input_port = await import("../../../src/platform/ports/input_port.ts");
 const menu = await import("../../../src/games/quake/menu.ts");
 const menu_dispatch = await import(
   "../../../src/games/shared/menu/menu_dispatch.ts"
 );
 const input = await import("../../../src/core/client/cl_input.ts");
 const client = await import("../../../src/core/client/client.ts");
+const engine_defs = await import("../../../src/core/common/engine_defs.ts");
+const client_host = await import("../../../src/core/host/client_host.ts");
 const agent = await import("../../../src/core/agent/agent.ts");
 import { game_client_state } from "../../../src/core/game/game_client.ts";
 import { quakeClientGame } from "../../../src/games/quake/cl_game.ts";
@@ -136,7 +141,7 @@ Deno.test("agent: lockstep pins the frame cvars without saving them, detach rest
   const vars = values.map(([name, value]) => {
     let v = cvar.cvarFindVar(name);
     if (v === null) {
-      v = new cvar.Cvar(name, value, name === "host_maxfps");
+      v = new cvar_registry.Cvar(name, value, name === "host_maxfps");
       cvar.cvarRegisterVariable(v);
     }
 
@@ -241,13 +246,13 @@ Deno.test("agent: menus are described as text", () => {
       ),
       agent.Agent_UIText(),
     );
-    menu_dispatch.M_Keydown(keys.K_DOWNARROW);
+    menu_dispatch.M_Keydown(input_port.K_DOWNARROW);
     assert(
       agent.Agent_UIText().includes("[Single Player|>Multiplayer|"),
       agent.Agent_UIText(),
     );
-    menu_dispatch.M_Keydown(keys.K_UPARROW);
-    menu_dispatch.M_Keydown(keys.K_ENTER);
+    menu_dispatch.M_Keydown(input_port.K_UPARROW);
+    menu_dispatch.M_Keydown(input_port.K_ENTER);
     assert(
       agent.Agent_UIText().startsWith(
         "ui=menu:singleplayer items=[>New Game|Load|Save|Maps]",
@@ -261,7 +266,7 @@ Deno.test("agent: menus are described as text", () => {
       "json ui: " + JSON.stringify(ui),
     );
   } finally {
-    keyState.keyDest = keys.key_game;
+    keyState.keyDest = input_port.key_game;
     TC_RestoreState();
   }
 
@@ -293,9 +298,9 @@ Deno.test("agent: menu rows are read and selected by id or label", () => {
       /waiting for a key/,
       "selecting while a key is awaited",
     );
-    menu_dispatch.M_Keydown(keys.K_ESCAPE);
+    menu_dispatch.M_Keydown(input_port.K_ESCAPE);
   } finally {
-    keyState.keyDest = keys.key_game;
+    keyState.keyDest = input_port.key_game;
     TC_RestoreState();
   }
 
@@ -322,7 +327,7 @@ Deno.test("agent: entities are listed nearest first with the yaw that faces them
     maxs: new Float32Array([16, 16, 40]),
   });
   const ent = (mdl, x, y, z) => {
-    const e = new client.Entity();
+    const e = new engine_defs.Entity();
     e.model = mdl === null ? null : model(mdl);
     e.origin.set([x, y, z]);
     e.msgtime = 5;
@@ -330,8 +335,8 @@ Deno.test("agent: entities are listed nearest first with the yaw that faces them
   };
 
   try {
-    cls.state = client.ca_connected;
-    cls.signon = client.SIGNONS;
+    cls.state = client_host.ca_connected;
+    cls.signon = client_host.SIGNONS;
     cls.demoplayback = false;
     cl.worldmodel = { name: "maps/test.bsp" }; // no hulls: everything counts as visible
     cl.viewentity = 1;

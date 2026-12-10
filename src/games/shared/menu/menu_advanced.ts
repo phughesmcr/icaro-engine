@@ -9,13 +9,13 @@ import {
   K_RIGHTARROW,
   K_UPARROW,
   key_menu,
-} from "../../../core/keys/keys.ts";
+} from "../../../platform/ports/input_port.ts";
 import {
-  type Cvar,
   cvarFindVar,
   cvarReset,
   cvarSetValue,
 } from "../../../core/console/cvar.ts";
+import { type Cvar } from "../../../core/console/cvar_registry.ts";
 import {
   advancedPages,
   M_CvarItem_Format,

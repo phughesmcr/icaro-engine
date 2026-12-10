@@ -14,6 +14,7 @@ const { chaseInit, chaseUpdate } = await import(
   "../../../src/core/client/chase.ts"
 );
 const client = await import("../../../src/core/client/client.ts");
+const engine_defs = await import("../../../src/core/common/engine_defs.ts");
 const {
   vSetContentsColor,
   vCalcBlend,
@@ -37,7 +38,7 @@ const { cvarSetValue, cvarRegisterVariable } = await import(
 const { clParseClientdata } = await import(
   "../../../src/core/client/cl_parse.ts"
 );
-const net = await import("../../../src/core/net/net.ts");
+const net_framing = await import("../../../src/platform/net/net_framing.ts");
 const common = await import("../../../src/core/common/common.ts");
 const { SU_PUNCH1 } = await import("../../../src/games/shared/protocol.ts");
 
@@ -159,7 +160,7 @@ Deno.test("Chase_Update stops the camera at a wall", () => {
 Deno.test("efrags are allocated on demand once the pool is used up", () => {
   const saved = { free: cl.freeEfrags, worldmodel: cl.worldmodel };
   const leaf = { contents: CONTENTS_EMPTY, efrags: null };
-  const ent = new client.Entity();
+  const ent = new engine_defs.Entity();
   ent.model = {
     mins: new Float32Array([-8, -8, -8]),
     maxs: new Float32Array([8, 8, 8]),
@@ -498,20 +499,20 @@ Deno.test("svc_clientdata feeds the lerped kick and V_ResetPunchAngles clears it
     onground: cl.onground,
     inwater: cl.inwater,
     message: {
-      data: net.net_message.data,
-      maxsize: net.net_message.maxsize,
-      cursize: net.net_message.cursize,
+      data: net_framing.net_message.data,
+      maxsize: net_framing.net_message.maxsize,
+      cursize: net_framing.net_message.cursize,
     },
     commonMessage: msgState.net_message,
   };
   try {
     vResetPunchAngles();
-    msgState.net_message = net.net_message;
-    net.net_message.data = new Uint8Array(64);
-    net.net_message.maxsize = 64;
+    msgState.net_message = net_framing.net_message;
+    net_framing.net_message.data = new Uint8Array(64);
+    net_framing.net_message.maxsize = 64;
     // punchangle[0] = -4, then items, health, ammo, four ammo counts, weapon
-    net.net_message.cursize = 17;
-    net.net_message.data[0] = 256 - 4;
+    net_framing.net_message.cursize = 17;
+    net_framing.net_message.data[0] = 256 - 4;
     common.msgBeginReading();
     cl.time = 7;
     clParseClientdata(SU_PUNCH1);
@@ -533,9 +534,9 @@ Deno.test("svc_clientdata feeds the lerped kick and V_ResetPunchAngles clears it
     cl.idealpitch = saved.idealpitch;
     cl.onground = saved.onground;
     cl.inwater = saved.inwater;
-    net.net_message.data = saved.message.data;
-    net.net_message.maxsize = saved.message.maxsize;
-    net.net_message.cursize = saved.message.cursize;
+    net_framing.net_message.data = saved.message.data;
+    net_framing.net_message.maxsize = saved.message.maxsize;
+    net_framing.net_message.cursize = saved.message.cursize;
     msgState.net_message = saved.commonMessage;
     vResetPunchAngles();
   }

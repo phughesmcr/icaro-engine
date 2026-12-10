@@ -12,8 +12,12 @@ const THREE = await import("three");
 const common = await import("../../../src/core/common/common.ts");
 const cmd = await import("../../../src/core/console/cmd.ts");
 const cvar = await import("../../../src/core/console/cvar.ts");
+const cvar_registry = await import(
+  "../../../src/core/console/cvar_registry.ts"
+);
 const sprintf_ns = await import("../../../src/core/console/sprintf.ts");
 const keys = await import("../../../src/core/keys/keys.ts");
+const input_port = await import("../../../src/platform/ports/input_port.ts");
 const {
   K_ABUTTON,
   K_BBUTTON,
@@ -60,8 +64,8 @@ function exec(text) {
 }
 
 const PAD_KEYS = [
-  ["MOUSE4", keys.K_MOUSE4, 241],
-  ["MOUSE5", keys.K_MOUSE5, 242],
+  ["MOUSE4", input_port.K_MOUSE4, 241],
+  ["MOUSE5", input_port.K_MOUSE5, 242],
   ["LTHUMB", K_LTHUMB, 243],
   ["RTHUMB", K_RTHUMB, 244],
   ["LSHOULDER", K_LSHOULDER, 245],
@@ -147,7 +151,7 @@ Deno.test("set creates a cvar or sets one, and refuses commands and extra argume
 });
 
 Deno.test("seta archives, and the saved config brings the cvar back", () => {
-  const engine = new cvar.Cvar("qcc_engine", "1");
+  const engine = new cvar_registry.Cvar("qcc_engine", "1");
   cvar.cvarRegisterVariable(engine);
   try {
     exec("seta qcc_mine 7\n");
@@ -177,7 +181,7 @@ Deno.test("seta archives, and the saved config brings the cvar back", () => {
 Deno.test("an engine cvar registered after set takes the value set gave it", () => {
   try {
     exec("seta qcc_late 5\n");
-    const late = new cvar.Cvar("qcc_late", "1");
+    const late = new cvar_registry.Cvar("qcc_late", "1");
     printed.length = 0;
     cvar.cvarRegisterVariable(late);
     assertEqual(printed.join(""), "", "no 'already defined' message");

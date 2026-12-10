@@ -25,11 +25,11 @@ import { cvarRegisterVariable } from "../../core/console/cvar.ts";
 import { MAX_SCOREBOARD, STAT_HEALTH } from "../../core/common/engine_defs.ts";
 import type { ClientPic } from "../../core/game/game_module.ts";
 import { keyState } from "../../core/keys/key_state.ts";
-import { key_menu } from "../../core/keys/keys.ts";
 import { COM_FindFile } from "../../core/pak/pak.ts";
 import {
   type FootprintRect,
   INPUT_RegisterPort,
+  key_menu,
 } from "../../platform/ports/input_port.ts";
 import { vid, VID_GetPixelRatio } from "../../platform/vid_state.ts";
 import { scr_sbarscale } from "../shared/hud_cvars.ts";

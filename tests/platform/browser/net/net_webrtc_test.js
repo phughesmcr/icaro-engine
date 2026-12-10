@@ -17,7 +17,6 @@ const { NET_RegisterBrowserTransports } = await import(
   "../../../../src/app/net_browser.ts"
 );
 NET_RegisterBrowserTransports();
-const net = await import("../../../../src/core/net/net.ts");
 const net_framing = await import("../../../../src/platform/net/net_framing.ts");
 const { net_state } = await import("../../../../src/core/net/net_state.ts");
 const { svs } = await import("../../../../src/core/server/server.ts");
@@ -739,13 +738,15 @@ Deno.test("RTC: malformed and oversized messages from an accepted joiner", async
       new Uint8Array(net_framing.WT_MAX_FRAME_PAYLOAD + 1),
     );
     // A full-size reliable message is fine
-    joiner.reliable.send(gamePacket(0, 0, new Uint8Array(net.NET_MAXMESSAGE)));
+    joiner.reliable.send(
+      gamePacket(0, 0, new Uint8Array(net_framing.NET_MAXMESSAGE)),
+    );
     await delay(10);
     const { result } = await captureOutput(() => drain(serverSock));
     assertEqual(result.length, 2, "one message then nothing");
     assertEqual(
       result[0].payload.length,
-      net.NET_MAXMESSAGE,
+      net_framing.NET_MAXMESSAGE,
       "full-size reliable message delivered",
     );
 
@@ -1455,7 +1456,7 @@ Deno.test("RTC: a NET_MAXMESSAGE (64000-byte) reliable message fits one data-cha
   const teardown = setup();
   try {
     const { sock, serverSock } = await connect();
-    const size = net.NET_MAXMESSAGE;
+    const size = net_framing.NET_MAXMESSAGE;
     assertEqual(size, 64000, "NET_MAXMESSAGE");
 
     assertEqual(

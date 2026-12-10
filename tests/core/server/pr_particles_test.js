@@ -5,7 +5,7 @@ const { clParseServerMessage } = await import(
   "../../../src/core/client/cl_parse.ts"
 );
 const { cl } = await import("../../../src/core/client/client.ts");
-const net = await import("../../../src/core/net/net.ts");
+const net_framing = await import("../../../src/platform/net/net_framing.ts");
 const { msgState } = await import("../../../src/core/common/msg_state.ts");
 const common = await import("../../../src/core/common/common.ts");
 const { TC_InitClMain } = await import("../../support/client_bind.js");
@@ -101,11 +101,11 @@ function pointparticles(effect, org, vel, count) {
 
 /** The client reads what the server wrote */
 function parse(message) {
-  net.net_message.data = new Uint8Array(1024);
-  net.net_message.maxsize = 1024;
-  szClear(net.net_message);
-  szWrite(net.net_message, message.data, message.cursize);
-  msgState.net_message = net.net_message;
+  net_framing.net_message.data = new Uint8Array(1024);
+  net_framing.net_message.maxsize = 1024;
+  szClear(net_framing.net_message);
+  szWrite(net_framing.net_message, message.data, message.cursize);
+  msgState.net_message = net_framing.net_message;
   clParseServerMessage();
 }
 

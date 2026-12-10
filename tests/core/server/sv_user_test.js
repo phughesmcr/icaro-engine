@@ -28,8 +28,8 @@ import { SizeBuf, szClear } from "../../../src/core/common/common.ts";
 import {
   cmdAddCommand,
   cmdExecuteString,
-  srcCommand,
 } from "../../../src/core/console/cmd.ts";
+import { srcCommand } from "../../../src/core/console/cmd_state.ts";
 import {
   clc_move,
   clc_nop,
@@ -399,6 +399,7 @@ function clientCorpus({ FZ_Bytes }, common, protocol, names) {
 // (NET_GetMessage 2) and anything else here is reliable (1).
 async function reader() {
   const net = await import("../../../src/core/net/net.ts");
+  const net_framing = await import("../../../src/platform/net/net_framing.ts");
   const { szWrite } = await import("../../../src/core/common/common.ts");
   const { svReadClientMessage } = await import(
     "../../../src/core/server/sv_user.ts"
@@ -430,8 +431,8 @@ async function reader() {
     client,
     read() {
       const savedDriver = net.net_drivers[driver];
-      const savedData = net.net_message.data;
-      const savedMaxsize = net.net_message.maxsize;
+      const savedData = net_framing.net_message.data;
+      const savedMaxsize = net_framing.net_message.maxsize;
       const savedClient = host_state.host_client;
       const savedPlayer = host_state.sv_player;
       net.net_drivers[driver] = {
@@ -439,20 +440,20 @@ async function reader() {
         QGetMessage() {
           if (queue.length === 0) return 0;
           const bytes = queue.shift();
-          szClear(net.net_message);
-          szWrite(net.net_message, bytes, bytes.length);
+          szClear(net_framing.net_message);
+          szWrite(net_framing.net_message, bytes, bytes.length);
           return bytes[0] === clc_move ? 2 : 1;
         },
       };
-      net.net_message.data = new Uint8Array(128);
-      net.net_message.maxsize = 128;
+      net_framing.net_message.data = new Uint8Array(128);
+      net_framing.net_message.maxsize = 128;
       try {
         return svReadClientMessage(client);
       } finally {
         host_state.host_client = savedClient;
         host_state.sv_player = savedPlayer;
-        net.net_message.data = savedData;
-        net.net_message.maxsize = savedMaxsize;
+        net_framing.net_message.data = savedData;
+        net_framing.net_message.maxsize = savedMaxsize;
         net.net_drivers[driver] = savedDriver;
       }
     },
@@ -569,6 +570,9 @@ async function startMapClient(address) {
   await _startMap;
 
   const net = await import("../../../src/core/net/net.ts");
+  const net_framing_ns = await import(
+    "../../../src/platform/net/net_framing.ts"
+  );
   const common = await import("../../../src/core/common/common.ts");
   const { svs } = await import("../../../src/core/server/server.ts");
   const { svConnectClient } = await import(
@@ -584,8 +588,8 @@ async function startMapClient(address) {
     QGetMessage() {
       if (queue.length === 0) return 0;
       const bytes = queue.shift();
-      szClear(net.net_message);
-      common.szWrite(net.net_message, bytes, bytes.length);
+      szClear(net_framing_ns.net_message);
+      common.szWrite(net_framing_ns.net_message, bytes, bytes.length);
       return bytes[0] === clc_move ? 2 : 1;
     },
     QSendMessage: () => 1,

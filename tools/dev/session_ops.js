@@ -75,13 +75,15 @@ export async function Dev_SessionOps(src, repo, line) {
       }
       const cmd = await engine("core/console/cmd.ts");
       // so that the level counts as loaded only once the new one is
-      cmd.cmdExecuteString("disconnect", cmd.srcCommand);
+      const { srcCommand } = await engine("core/console/cmd_state.ts");
+      cmd.cmdExecuteString("disconnect", srcCommand);
       await agent.Agent_Command("map " + name);
       const { sv } = await engine("core/server/server.ts");
       const client = await engine("core/client/client.ts");
+      const { SIGNONS } = await engine("core/host/client_host.ts");
       if (
         sv.active !== true || sv.name.toLowerCase() !== name.toLowerCase() ||
-        client.cls.signon !== client.SIGNONS
+        client.cls.signon !== SIGNONS
       ) return "failed";
       // The disconnect left the console down over the screen, and it slides
       // up only as frames run, which lockstep doesn't: the first shots would

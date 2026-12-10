@@ -15,7 +15,11 @@ await import("../../../src/render/gl_rsurf.ts");
 const common = await import("../../../src/core/common/common.ts");
 await import("../../../src/core/pak/pak.ts");
 const cmd = await import("../../../src/core/console/cmd.ts");
+const cmd_state = await import("../../../src/core/console/cmd_state.ts");
 const cvar = await import("../../../src/core/console/cvar.ts");
+const cvar_registry = await import(
+  "../../../src/core/console/cvar_registry.ts"
+);
 const zone = await import("../../../src/core/common/zone.ts");
 await import("../../../src/core/host/host.ts");
 const host_cmd = await import("../../../src/core/host/host_cmd.ts");
@@ -28,6 +32,7 @@ const sv_user = await import("../../../src/core/server/sv_user.ts");
 const model_mod = await import("../../../src/core/model/model.ts");
 const server = await import("../../../src/core/server/server.ts");
 const client = await import("../../../src/core/client/client.ts");
+const client_host = await import("../../../src/core/host/client_host.ts");
 const net = await import("../../../src/core/net/net.ts");
 const { net_state } = await import("../../../src/core/net/net_state.ts");
 const net_main = await import("../../../src/core/net/net_main.ts");
@@ -75,7 +80,7 @@ function setup() {
 
 async function setupOnce() {
   await TD_MountBase();
-  client.cls.state = client.ca_dedicated; // map doesn't connect a local client
+  client.cls.state = client_host.ca_dedicated; // map doesn't connect a local client
   server.svs.maxclients = 2;
   server.svs.maxclientslimit = 2;
   server.svs.clients = [new server.Client(), new server.Client()];
@@ -92,7 +97,7 @@ async function setupOnce() {
   pr_edict.prInit(quakeGame.progs);
   model_mod.Mod_Init();
   sv_main.svInit();
-  cmd.cmdExecuteString("map start", cmd.srcCommand);
+  cmd.cmdExecuteString("map start", cmd_state.srcCommand);
   assertEqual(server.sv.active, true, "map start ran");
 
   net_loop.Loop_Connect("local");
@@ -149,7 +154,7 @@ function runAs(c, text) {
   const log = console.log; // Host_Say echoes chat with Sys_Printf
   console.log = () => {};
   try {
-    cmd.cmdExecuteString(text, cmd.srcClient);
+    cmd.cmdExecuteString(text, cmd_state.srcClient);
   } finally {
     console.log = log;
   }
@@ -209,7 +214,7 @@ Deno.test("the host can still kick a guest from the console", async () => {
     // host_cmd.c's "can't kick yourself" compares with host_client
     host_state.host_client = hostClient;
     printed.length = 0;
-    cmd.cmdExecuteString("kick Guest", cmd.srcCommand);
+    cmd.cmdExecuteString("kick Guest", cmd_state.srcCommand);
     assertEqual(guestClient.active, false, "guest dropped");
     assertEqual(hostClient.active, true, "host stays");
   } finally {
@@ -225,7 +230,7 @@ Deno.test("the console can kick the client whose messages were read last", async
     // host_client is null from the console, as C's is past svs.clients; a
     // leftover client must still not count as the kicker
     host_state.host_client = guestClient;
-    cmd.cmdExecuteString("kick Guest", cmd.srcCommand);
+    cmd.cmdExecuteString("kick Guest", cmd_state.srcCommand);
     assertEqual(guestClient.active, false, "guest dropped");
     assertEqual(hostClient.active, true, "host stays");
   } finally {
@@ -286,14 +291,16 @@ const CONSOLE_SWEEP = [
 Deno.test("no console command reads host_client", async () => {
   await setup();
   if (cvar.cvarFindVar("teamplay") === null) {
-    cvar.cvarRegisterVariable(new cvar.Cvar("teamplay", "0"));
+    cvar.cvarRegisterVariable(new cvar_registry.Cvar("teamplay", "0"));
   }
   const oldTeamplay = cvar.cvarVariableString("teamplay");
   const oldState = client.cls.state;
   const savedClient = host_state.host_client;
   const failures = [];
   try {
-    for (const state of [client.ca_dedicated, client.ca_disconnected]) {
+    for (
+      const state of [client_host.ca_dedicated, client_host.ca_disconnected]
+    ) {
       for (const teamplay of ["0", "1"]) {
         for (const text of CONSOLE_SWEEP) {
           reset();
@@ -301,7 +308,9 @@ Deno.test("no console command reads host_client", async () => {
           cvar.cvarSet("teamplay", teamplay);
           host_state.host_client = null;
           try {
-            await quietly(() => cmd.cmdExecuteString(text, cmd.srcCommand));
+            await quietly(() =>
+              cmd.cmdExecuteString(text, cmd_state.srcCommand)
+            );
           } catch (e) {
             failures.push(
               `${text} (state ${state}, teamplay ${teamplay}): ${e}`,
@@ -328,7 +337,7 @@ Deno.test("a guest can't pause; the loopback player can", async () => {
   await setup();
   // host.ts registers pausable in Host_InitLocal, which this test skips
   if (cvar.cvarFindVar("pausable") === null) {
-    cvar.cvarRegisterVariable(new cvar.Cvar("pausable", "1"));
+    cvar.cvarRegisterVariable(new cvar_registry.Cvar("pausable", "1"));
   }
   const oldPausable = cvar.cvarVariableString("pausable");
   try {
@@ -407,7 +416,7 @@ Deno.test("a client's command never runs an alias or sets a cvar (QuakeSpasm)", 
   const oldGuestCheats = cvar.cvarVariableString("sv_guestcheats");
   try {
     cvar.cvarSet("sv_guestcheats", "0");
-    cmd.cmdExecuteString('alias ban "sv_guestcheats 1"', cmd.srcCommand);
+    cmd.cmdExecuteString('alias ban "sv_guestcheats 1"', cmd_state.srcCommand);
     runAs(guestClient, "ban Host"); // id's list allows "ban", no such command
     cmd.cbufExecute();
     assertEqual(cvar.cvarVariableString("sv_guestcheats"), "0", "no alias");
@@ -418,11 +427,11 @@ Deno.test("a client's command never runs an alias or sets a cvar (QuakeSpasm)", 
       false,
       "a cvar isn't on the list",
     );
-    cmd.cmdExecuteString("sv_guestcheats 1", cmd.srcClient);
+    cmd.cmdExecuteString("sv_guestcheats 1", cmd_state.srcClient);
     assertEqual(cvar.cvarVariableString("sv_guestcheats"), "0", "no cvar");
 
     // the alias does run from the host's own console
-    cmd.cmdExecuteString("ban", cmd.srcCommand);
+    cmd.cmdExecuteString("ban", cmd_state.srcCommand);
     cmd.cbufExecute();
     assertEqual(cvar.cvarVariableString("sv_guestcheats"), "1", "control");
   } finally {
@@ -475,13 +484,13 @@ Deno.test("a guest's chat is flood protected as QuakeWorld's SV_Say", async () =
 
     // floodprot changes the limits, with QW's checks
     printed.length = 0;
-    cmd.cmdExecuteString("floodprot 0 1 1", cmd.srcCommand);
+    cmd.cmdExecuteString("floodprot 0 1 1", cmd_state.srcCommand);
     assertEqual(
       printed.join("").includes("All values must be positive numbers"),
       true,
       "floodprot can't turn it off",
     );
-    cmd.cmdExecuteString("floodprot 2 4 10", cmd.srcCommand);
+    cmd.cmdExecuteString("floodprot 2 4 10", cmd_state.srcCommand);
     reset();
     net_state.net_time = 200;
     runAs(guestClient, "say one");
@@ -489,7 +498,7 @@ Deno.test("a guest's chat is flood protected as QuakeWorld's SV_Say", async () =
     runAs(guestClient, "say three");
     assertEqual(chatLines(), 2, "floodprot 2 4 10");
   } finally {
-    cmd.cmdExecuteString("floodprot 4 4 10", cmd.srcCommand);
+    cmd.cmdExecuteString("floodprot 4 4 10", cmd_state.srcCommand);
     net_state.net_time = oldTime;
     reset();
   }
@@ -623,7 +632,7 @@ Deno.test("a guest's status shows only its own address", async () => {
     reset();
     host_state.host_client = guestClient;
     printed.length = 0;
-    cmd.cmdExecuteString("status", cmd.srcCommand);
+    cmd.cmdExecuteString("status", cmd_state.srcCommand);
     out = printed.join("");
     assertEqual(shows(out, "LOCAL"), true, "console: host");
     assertEqual(shows(out, "rtc:GUEST"), true, "console: guest");

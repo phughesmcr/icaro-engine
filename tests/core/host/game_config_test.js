@@ -13,7 +13,11 @@ common.comSetContent(
 );
 const cmd = await import("../../../src/core/console/cmd.ts");
 const cvar = await import("../../../src/core/console/cvar.ts");
+const cvar_registry = await import(
+  "../../../src/core/console/cvar_registry.ts"
+);
 const keys = await import("../../../src/core/keys/keys.ts");
+const input_port = await import("../../../src/platform/ports/input_port.ts");
 const { keyStringToKeynum, keybindings } = await import(
   "../../../src/core/keys/key_tables.ts"
 );
@@ -49,7 +53,7 @@ for (
   ]
 ) {
   if (cvar.cvarFindVar(name) === null) {
-    cvar.cvarRegisterVariable(new cvar.Cvar(name, value, true));
+    cvar.cvarRegisterVariable(new cvar_registry.Cvar(name, value, true));
   }
 }
 
@@ -288,8 +292,10 @@ Deno.test("a mod's default.cfg wins, at first run and on reset to defaults", asy
   menu.M_Init();
   TC_BindClient({ sLocalSound: () => {}, IN_RequestPointerLock: () => {} });
   // in no default.cfg: one archived, one not
-  cvar.cvarRegisterVariable(new cvar.Cvar("test_reset_saved", "3", true));
-  cvar.cvarRegisterVariable(new cvar.Cvar("test_reset_plain", "3"));
+  cvar.cvarRegisterVariable(
+    new cvar_registry.Cvar("test_reset_saved", "3", true),
+  );
+  cvar.cvarRegisterVariable(new cvar_registry.Cvar("test_reset_plain", "3"));
   const changes = [
     ["gamma", "0.5", "1"],
     ["volume", "0.1", "0.7"],
@@ -301,14 +307,14 @@ Deno.test("a mod's default.cfg wins, at first run and on reset to defaults", asy
 
   const reset = (answer) => {
     cmd.cmdExecuteString("menu_options");
-    menu_dispatch.M_Keydown(keys.K_DOWNARROW);
-    menu_dispatch.M_Keydown(keys.K_DOWNARROW);
-    menu_dispatch.M_Keydown(keys.K_ENTER); // Reset to defaults
+    menu_dispatch.M_Keydown(input_port.K_DOWNARROW);
+    menu_dispatch.M_Keydown(input_port.K_DOWNARROW);
+    menu_dispatch.M_Keydown(input_port.K_ENTER); // Reset to defaults
     keys.keyEvent(answer.charCodeAt(0), true);
     keys.keyEvent(answer.charCodeAt(0), false);
     run("");
-    menu_dispatch.M_Keydown(keys.K_UPARROW);
-    menu_dispatch.M_Keydown(keys.K_UPARROW);
+    menu_dispatch.M_Keydown(input_port.K_UPARROW);
+    menu_dispatch.M_Keydown(input_port.K_UPARROW);
   };
 
   startup(
@@ -342,7 +348,7 @@ Deno.test("a mod's default.cfg wins, at first run and on reset to defaults", asy
 Deno.test("a saved cvar belongs to its game directory and the ones above", () => {
   // quoth is searched first, hipnotic below it; elsewhere isn't mounted
   const register = (name) => {
-    const variable = new cvar.Cvar(name, "1", true);
+    const variable = new cvar_registry.Cvar(name, "1", true);
     cvar.cvarRegisterVariable(variable);
     return variable;
   };

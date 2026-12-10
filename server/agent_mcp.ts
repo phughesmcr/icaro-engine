@@ -91,6 +91,7 @@ type Engine = {
   agent: typeof import("../src/core/agent/agent.ts");
   sys: typeof import("../src/platform/sys.ts");
   cmd: typeof import("../src/core/console/cmd.ts");
+  cmdState: typeof import("../src/core/console/cmd_state.ts");
   pak: typeof import("../src/core/pak/pak.ts");
   server: typeof import("../src/core/server/server.ts");
 };
@@ -448,6 +449,7 @@ export function agent_mcp_engine(): Promise<Engine> {
       pak: await import("../src/core/pak/pak.ts"),
       sys: await import("../src/platform/sys.ts"),
       cmd: await import("../src/core/console/cmd.ts"),
+      cmdState: await import("../src/core/console/cmd_state.ts"),
       server: await import("../src/core/server/server.ts"),
     };
     e.agent.Agent_Attach("lockstep");
@@ -483,7 +485,7 @@ async function agent_mcp_start(
     throw new Error('no map "' + map + '"');
   }
 
-  e.cmd.cmdExecuteString("disconnect", e.cmd.srcCommand);
+  e.cmd.cmdExecuteString("disconnect", e.cmdState.srcCommand);
   game_origin = e.agent.Agent_Tics();
   if (args.seed !== undefined) {
     e.sys.Sys_SetRandomSeed(args.seed);

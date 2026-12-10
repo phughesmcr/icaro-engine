@@ -10,7 +10,7 @@ const alias_mod = await import("../../../src/core/model/mod_alias.ts");
 const model_mod = await import("../../../src/core/model/model.ts");
 const gl_mesh = await import("../../../src/render/gl_mesh.ts");
 const gl_materials = await import("../../../src/render/gl_materials.ts");
-const { Entity } = await import("../../../src/core/client/client.ts");
+const { Entity } = await import("../../../src/core/common/engine_defs.ts");
 const { COM_AddPack } = await import("../../../src/core/pak/pak.ts");
 const { d_8to24table, vid } = await import(
   "../../../src/platform/vid_state.ts"

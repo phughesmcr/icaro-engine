@@ -13,7 +13,7 @@ const client = await import("../../src/platform/browser/net/net_websocket.ts");
 // registers the net port's hooks, newQSocket among them
 await import("../../src/core/net/net_main.ts");
 const { ROOM_PREFIX } = await import("../netplay/room_preload.ts");
-const net = await import("../../src/core/net/net.ts");
+const net_framing = await import("../../src/platform/net/net_framing.ts");
 const { net_state } = await import("../../src/core/net/net_state.ts");
 const { clc_delta, svc_serversequence } = await import(
   "../../src/games/shared/protocol.ts"
@@ -66,8 +66,8 @@ globalThis.WebSocket = class extends NativeWebSocket {
 net_state.net_numsockets = opts.bots + 2;
 net_state.net_activeconnections = 0;
 svs.maxclients = opts.bots + 2;
-net.net_message.data = new Uint8Array(net.NET_MAXMESSAGE);
-net.net_message.maxsize = net.NET_MAXMESSAGE;
+net_framing.net_message.data = new Uint8Array(net_framing.NET_MAXMESSAGE);
+net_framing.net_message.maxsize = net_framing.NET_MAXMESSAGE;
 const quietLog = console.log;
 console.log = () => {}; // the client driver's conPrintf
 if (client.WS_Init(1) === false) throw new Error("WS_Init failed");
@@ -182,8 +182,8 @@ function botFrame(now) {
     if (bot.dead) continue;
     let r;
     while ((r = client.WS_QGetMessage(bot.sock)) > 0) {
-      const d = net.net_message.data;
-      const len = net.net_message.cursize;
+      const d = net_framing.net_message.data;
+      const len = net_framing.net_message.cursize;
       if (r === 1) {
         const want = bot.signon + 1;
         if (want <= 3 && findSignon(d, len, want)) {

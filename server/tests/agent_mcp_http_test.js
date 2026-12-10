@@ -340,9 +340,8 @@ Deno.test({
     // No remote transports (and here no net permission): no public room
     await call("cmd", { text: "connect wss://rooms.example/room/1" });
     await call("step", { tics: 8 });
-    const { cls, ca_connected } = await import(
-      "../../src/core/client/client.ts"
-    );
+    const { cls } = await import("../../src/core/client/client.ts");
+    const { ca_connected } = await import("../../src/core/host/client_host.ts");
     assert(cls.state !== ca_connected, "joined a remote server");
     await refused("observe", { map: 5 });
   },

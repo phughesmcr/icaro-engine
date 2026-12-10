@@ -24,7 +24,8 @@ import {
   cmdRemoveCommand,
 } from "../console/cmd.ts";
 import { conDPrintf, conPrintf } from "../common/con_print.ts";
-import { Cvar, cvarSet, cvarSetFromServer } from "../console/cvar.ts";
+import { cvarSet, cvarSetFromServer } from "../console/cvar.ts";
+import { Cvar } from "../console/cvar_registry.ts";
 import { cvarState } from "../console/cvar_state.ts";
 import {
   MAX_SCOREBOARD,

@@ -7,7 +7,11 @@ import { SERVER_OK } from "../../../src/platform/trust.ts";
 
 const common = await import("../../../src/core/common/common.ts");
 const cmd = await import("../../../src/core/console/cmd.ts");
+const cmd_state = await import("../../../src/core/console/cmd_state.ts");
 const cvar = await import("../../../src/core/console/cvar.ts");
+const cvar_registry = await import(
+  "../../../src/core/console/cvar_registry.ts"
+);
 const { cvarStorageKey } = await import(
   "../../../src/core/console/cvar_registry.ts"
 );
@@ -25,16 +29,16 @@ common.conSetPrintFunctions(
 
 function run(text) {
   printed.length = 0;
-  cmd.cmdExecuteString(text, cmd.srcCommand);
+  cmd.cmdExecuteString(text, cmd_state.srcCommand);
   return printed.join("");
 }
 
 cmd.cbufInit();
 cmd.cmdInit();
 
-const t_num = new cvar.Cvar("test_cac_num", "1");
-const t_str = new cvar.Cvar("test_cac_str", "abc");
-const t_arch = new cvar.Cvar("test_cac_arch", "5", true);
+const t_num = new cvar_registry.Cvar("test_cac_num", "1");
+const t_str = new cvar_registry.Cvar("test_cac_str", "abc");
+const t_arch = new cvar_registry.Cvar("test_cac_arch", "5", true);
 cvar.cvarRegisterVariable(t_num);
 cvar.cvarRegisterVariable(t_str);
 cvar.cvarRegisterVariable(t_arch);
@@ -78,7 +82,7 @@ Deno.test("the default is the registered value, not a saved one", () => {
     },
   });
   try {
-    const v = new cvar.Cvar("test_cac_saved", "3", true);
+    const v = new cvar_registry.Cvar("test_cac_saved", "3", true);
     cvar.cvarRegisterVariable(v);
     assertEqual(v.string, "9", "saved value loaded");
     assertEqual(v.defaultString, "3", "default kept");
@@ -289,8 +293,8 @@ Deno.test("alias lists aliases newest-first and unalias restores a differently-c
 });
 
 Deno.test("Cvar_WriteVariables sorts by name and prefixes seta cvars", () => {
-  const b = new cvar.Cvar("test_cac_order_b", "2", true);
-  const upper = new cvar.Cvar("test_cac_order_Z", "1", true);
+  const b = new cvar_registry.Cvar("test_cac_order_b", "2", true);
+  const upper = new cvar_registry.Cvar("test_cac_order_Z", "1", true);
   cvar.cvarRegisterVariable(b);
   cvar.cvarRegisterVariable(upper);
   run("seta test_cac_order_a 3");
@@ -307,7 +311,7 @@ Deno.test("Cvar_WriteVariables sorts by name and prefixes seta cvars", () => {
 });
 
 Deno.test("Cvar_SetServerBroadcast and Cvar_SetAutocvarCallback accept null teardown", () => {
-  const sv = new cvar.Cvar("test_cac_srv_cb", "0", false, true);
+  const sv = new cvar_registry.Cvar("test_cac_srv_cb", "0", false, true);
   sv.autocvar = true;
   cvar.cvarRegisterVariable(sv);
 
@@ -333,7 +337,7 @@ Deno.test("Cvar_SetServerBroadcast and Cvar_SetAutocvarCallback accept null tear
 });
 
 Deno.test("Cvar_SetChangeListener hears every change of value, and only changes", () => {
-  const plain = new cvar.Cvar("test_cac_change", "0");
+  const plain = new cvar_registry.Cvar("test_cac_change", "0");
   cvar.cvarRegisterVariable(plain);
   const heard = [];
   try {
@@ -377,8 +381,8 @@ Deno.test("Cmd_CompleteCommand and Cvar_CompleteVariable return the newest match
     cmd.cmdRemoveCommand("zz_comp_first");
   }
 
-  cvar.cvarRegisterVariable(new cvar.Cvar("test_cac_comp_a", "1"));
-  cvar.cvarRegisterVariable(new cvar.Cvar("test_cac_comp_b", "2"));
+  cvar.cvarRegisterVariable(new cvar_registry.Cvar("test_cac_comp_a", "1"));
+  cvar.cvarRegisterVariable(new cvar_registry.Cvar("test_cac_comp_b", "2"));
   assertEqual(
     cvar.cvarCompleteVariable("test_cac_comp_"),
     "test_cac_comp_b",
@@ -402,7 +406,7 @@ Deno.test("Cmd_CheckParm matches case-insensitively and handles null", () => {
 });
 
 Deno.test("Cvar_SetValue formats integers, fractions without trailing zeros, large values, and non-finite", () => {
-  const v = new cvar.Cvar("test_cac_fmt", "0");
+  const v = new cvar_registry.Cvar("test_cac_fmt", "0");
   cvar.cvarRegisterVariable(v);
   try {
     cvar.cvarSetValue("test_cac_fmt", 42);
@@ -431,7 +435,13 @@ Deno.test("Cvar_SetValue formats integers, fractions without trailing zeros, lar
 });
 
 Deno.test("Cvar_Set updates source atomically before autocvar callback and Cvar_SetFromServer leaves cmd_state untouched", () => {
-  const v = new cvar.Cvar("test_cac_atomic", "0", false, false, SERVER_OK);
+  const v = new cvar_registry.Cvar(
+    "test_cac_atomic",
+    "0",
+    false,
+    false,
+    SERVER_OK,
+  );
   v.autocvar = true;
   cvar.cvarRegisterVariable(v);
 
@@ -491,7 +501,7 @@ Deno.test("nested Cmd_ExecuteString restores cmd_state cleanly", () => {
       cmdFromServer: cmd.cmdFromServer(),
       cmdTextSource: cmd.cmdTextSource(),
     });
-    cmd.cmdExecuteString("zz_inner_ctx", cmd.srcClient, {
+    cmd.cmdExecuteString("zz_inner_ctx", cmd_state.srcClient, {
       textSource: "inner.cfg",
       fromServer: true,
     });
@@ -516,13 +526,17 @@ Deno.test("nested Cmd_ExecuteString restores cmd_state cleanly", () => {
   }, SERVER_OK);
 
   try {
-    cmd.cmdExecuteString("zz_outer_ctx", cmd.srcCommand, {
+    cmd.cmdExecuteString("zz_outer_ctx", cmd_state.srcCommand, {
       textSource: "outer.cfg",
       fromServer: false,
     });
 
     assertEqual(snapshots.length, 3, "three snapshots");
-    assertEqual(snapshots[0].source, cmd.srcCommand, "outer-before source");
+    assertEqual(
+      snapshots[0].source,
+      cmd_state.srcCommand,
+      "outer-before source",
+    );
     assertEqual(
       snapshots[0].textSource,
       "outer.cfg",
@@ -540,7 +554,7 @@ Deno.test("nested Cmd_ExecuteString restores cmd_state cleanly", () => {
       "outer-before Cmd_TextSource",
     );
 
-    assertEqual(snapshots[1].source, cmd.srcClient, "inner source");
+    assertEqual(snapshots[1].source, cmd_state.srcClient, "inner source");
     assertEqual(snapshots[1].textSource, "inner.cfg", "inner textSource");
     assertEqual(snapshots[1].fromServer, true, "inner fromServer");
     assertEqual(snapshots[1].cmdFromServer, true, "inner Cmd_FromServer");
@@ -550,7 +564,11 @@ Deno.test("nested Cmd_ExecuteString restores cmd_state cleanly", () => {
       "inner Cmd_TextSource",
     );
 
-    assertEqual(snapshots[2].source, cmd.srcCommand, "outer-after source");
+    assertEqual(
+      snapshots[2].source,
+      cmd_state.srcCommand,
+      "outer-after source",
+    );
     assertEqual(
       snapshots[2].textSource,
       "outer.cfg",
@@ -572,7 +590,11 @@ Deno.test("nested Cmd_ExecuteString restores cmd_state cleanly", () => {
       "outer-after Cmd_TextSource restored",
     );
 
-    assertEqual(cmdState.cmdSource, cmd.srcCommand, "top source restored");
+    assertEqual(
+      cmdState.cmdSource,
+      cmd_state.srcCommand,
+      "top source restored",
+    );
     assertEqual(
       cmdState.cmdTextSource,
       "console",
@@ -585,14 +607,14 @@ Deno.test("nested Cmd_ExecuteString restores cmd_state cleanly", () => {
 });
 
 Deno.test("nested executeString and throw preserve scratch context for Cvar_Command and cvar commands", () => {
-  const srvVar = new cvar.Cvar(
+  const srvVar = new cvar_registry.Cvar(
     "test_cac_reent_srv",
     "0",
     false,
     false,
     SERVER_OK,
   );
-  const localVar = new cvar.Cvar("test_cac_reent_local", "0");
+  const localVar = new cvar_registry.Cvar("test_cac_reent_local", "0");
   cvar.cvarRegisterVariable(srvVar);
   cvar.cvarRegisterVariable(localVar);
 
@@ -602,14 +624,14 @@ Deno.test("nested executeString and throw preserve scratch context for Cvar_Comm
 
   cmd.cmdAddCommand("zz_reent_outer", () => {
     // Nested server cvar command overwrites scratch #execCtx
-    cmd.cmdExecuteString("test_cac_reent_srv 7", cmd.srcCommand, {
+    cmd.cmdExecuteString("test_cac_reent_srv 7", cmd_state.srcCommand, {
       textSource: "inner.cfg",
       fromServer: true,
     });
     // Nested throwing command under different context must also restore in finally
     let threw = false;
     try {
-      cmd.cmdExecuteString("zz_reent_throw", cmd.srcClient, {
+      cmd.cmdExecuteString("zz_reent_throw", cmd_state.srcClient, {
         textSource: "throw.cfg",
         fromServer: true,
         csqcUntrusted: true,
@@ -625,11 +647,11 @@ Deno.test("nested executeString and throw preserve scratch context for Cvar_Comm
       "textSource restored after throw",
     );
     // Subsequent cvar command inherits outer.cfg and fromServer=false
-    cmd.cmdExecuteString("inc test_cac_reent_local 3", cmd.srcCommand);
+    cmd.cmdExecuteString("inc test_cac_reent_local 3", cmd_state.srcCommand);
   });
 
   try {
-    cmd.cmdExecuteString("zz_reent_outer", cmd.srcCommand, {
+    cmd.cmdExecuteString("zz_reent_outer", cmd_state.srcCommand, {
       textSource: "outer.cfg",
       fromServer: false,
     });
@@ -652,7 +674,13 @@ Deno.test("nested executeString and throw preserve scratch context for Cvar_Comm
 });
 
 Deno.test("remote server stuffcmd cvar.source parity for cvar commands, blocked commands, and SERVER_OK handlers", () => {
-  const v = new cvar.Cvar("test_cac_srv_src", "1", true, false, SERVER_OK);
+  const v = new cvar_registry.Cvar(
+    "test_cac_srv_src",
+    "1",
+    true,
+    false,
+    SERVER_OK,
+  );
   cvar.cvarRegisterVariable(v);
 
   cmd.cmdAddCommand("zz_srv_set_cvar", () => {
@@ -748,17 +776,17 @@ Deno.test("Cvar_RegisterVariable normalizes a plain CvarDesc in place", () => {
 });
 
 Deno.test("cvar_t constructor tolerates undefined or null initial string", () => {
-  const fromUndef = new cvar.Cvar("test_cac_undef", undefined);
+  const fromUndef = new cvar_registry.Cvar("test_cac_undef", undefined);
   assertEqual(fromUndef.string, "", "undefined defaults to empty string");
   assertEqual(fromUndef.value, 0, "undefined numeric value is 0");
 
-  const fromNull = new cvar.Cvar("test_cac_null", null);
+  const fromNull = new cvar_registry.Cvar("test_cac_null", null);
   assertEqual(fromNull.string, "", "null defaults to empty string");
   assertEqual(fromNull.value, 0, "null numeric value is 0");
 });
 
 Deno.test("a read-only cvar ignores the console and cvar_set", () => {
-  const rom = new cvar.Cvar("test_cac_rom", "1");
+  const rom = new cvar_registry.Cvar("test_cac_rom", "1");
   rom.rom = true;
   cvar.cvarRegisterVariable(rom);
 

@@ -4,6 +4,7 @@
 import { assertEqual } from "../../../support/assert.js";
 const cmd = await import("../../../../src/core/console/cmd.ts");
 const keys = await import("../../../../src/core/keys/keys.ts");
+const input_port = await import("../../../../src/platform/ports/input_port.ts");
 const { keybindings } = await import("../../../../src/core/keys/key_tables.ts");
 import { menu_state } from "../../../../src/games/shared/menu/menu_state.ts";
 const menu = await import("../../../../src/games/quake/menu.ts");
@@ -57,7 +58,7 @@ function keysScroll() {
 
 // Scrolls the keys menu to the top and puts the cursor on row
 function keysSelect(move, row) {
-  for (let i = 0; i < 20; i++) menu_dispatch.M_Keydown(keys.K_MWHEELUP);
+  for (let i = 0; i < 20; i++) menu_dispatch.M_Keydown(input_port.K_MWHEELUP);
   assertEqual(keysScroll(), 0, "keys menu scrolled to the top");
   move(100, 48 + row * 8 + 4);
 }
@@ -105,39 +106,39 @@ Deno.test("hovering moves the cursor and MOUSE1 selects the hovered row", () => 
   withMenu((move, press) => {
     cmd.cmdExecuteString("menu_main");
     move(100, 32 + 1 * 20 + 10); // Multiplayer
-    menu_dispatch.M_Keydown(keys.K_ENTER);
+    menu_dispatch.M_Keydown(input_port.K_ENTER);
     assertEqual(
       menu_state.m_state,
       menu_state_ns.m_multiplayer,
       "Enter after hovering Multiplayer",
     );
 
-    menu_dispatch.M_Keydown(keys.K_MOUSE2);
+    menu_dispatch.M_Keydown(input_port.K_MOUSE2);
     assertEqual(menu_state.m_state, menu_state_ns.m_main, "MOUSE2 goes back");
 
     // Ironwail: the mouse back button (MOUSE4) goes back too; MOUSE5 does
     // nothing
     cmd.cmdExecuteString("menu_multiplayer");
-    menu_dispatch.M_Keydown(keys.K_MOUSE5);
+    menu_dispatch.M_Keydown(input_port.K_MOUSE5);
     assertEqual(
       menu_state.m_state,
       menu_state_ns.m_multiplayer,
       "MOUSE5 does nothing",
     );
-    menu_dispatch.M_Keydown(keys.K_MOUSE4);
+    menu_dispatch.M_Keydown(input_port.K_MOUSE4);
     assertEqual(menu_state.m_state, menu_state_ns.m_main, "MOUSE4 goes back");
 
     // A MOUSE1 without a mouse click (the gamepad's right trigger) doesn't
     // click where the mouse last was
     move(100, 32 + 2 * 20 + 10); // Options
-    menu_dispatch.M_Keydown(keys.K_MOUSE1);
+    menu_dispatch.M_Keydown(input_port.K_MOUSE1);
     assertEqual(
       menu_state.m_state,
       menu_state_ns.m_main,
       "MOUSE1 with no click position",
     );
 
-    press(100, 32 + 2 * 20 + 10, keys.K_MOUSE1); // Options
+    press(100, 32 + 2 * 20 + 10, input_port.K_MOUSE1); // Options
     assertEqual(
       menu_state.m_state,
       menu_state_ns.m_options,
@@ -145,13 +146,13 @@ Deno.test("hovering moves the cursor and MOUSE1 selects the hovered row", () => 
     );
 
     // A click away from any row does nothing; outside the menu goes back
-    press(100, 196, keys.K_MOUSE1);
+    press(100, 196, input_port.K_MOUSE1);
     assertEqual(
       menu_state.m_state,
       menu_state_ns.m_options,
       "click between rows",
     );
-    press(330, 100, keys.K_MOUSE1);
+    press(330, 100, input_port.K_MOUSE1);
     assertEqual(
       menu_state.m_state,
       menu_state_ns.m_main,
@@ -160,8 +161,8 @@ Deno.test("hovering moves the cursor and MOUSE1 selects the hovered row", () => 
 
     // The wheel moves the cursor in menus without a list to scroll
     move(100, 32 + 2 * 20 + 10); // Options
-    menu_dispatch.M_Keydown(keys.K_MWHEELUP);
-    menu_dispatch.M_Keydown(keys.K_ENTER);
+    menu_dispatch.M_Keydown(input_port.K_MWHEELUP);
+    menu_dispatch.M_Keydown(input_port.K_ENTER);
     assertEqual(
       menu_state.m_state,
       menu_state_ns.m_multiplayer,
@@ -187,7 +188,7 @@ Deno.test("a mouse position without a surface size leaves the cursor alone", () 
     menu_dispatch.M_Mousemove(400, 300, undefined, undefined);
     menu_dispatch.M_Mousemove(400, 300, 0, 0);
     menu_dispatch.M_MouseButton(400, 300, 1024, undefined);
-    menu_dispatch.M_Keydown(keys.K_MOUSE1);
+    menu_dispatch.M_Keydown(input_port.K_MOUSE1);
     assertEqual(
       menu_state.m_state,
       menu_state_ns.m_main,
@@ -200,8 +201,8 @@ Deno.test("a mouse position without a surface size leaves the cursor alone", () 
       "the bad tap opens nothing",
     );
 
-    menu_dispatch.M_Keydown(keys.K_DOWNARROW);
-    menu_dispatch.M_Keydown(keys.K_ENTER);
+    menu_dispatch.M_Keydown(input_port.K_DOWNARROW);
+    menu_dispatch.M_Keydown(input_port.K_ENTER);
     assertEqual(
       menu_state.m_state,
       menu_state_ns.m_options,
@@ -215,15 +216,15 @@ Deno.test("ui_mouse 0 ignores the mouse in menus", () => {
     cmd.cmdExecuteString("menu_main");
     move(100, 32 + 10); // cursor on Single Player
     menu_dispatch.ui_mouse.value = 0;
-    press(100, 32 + 2 * 20 + 10, keys.K_MOUSE1); // Options
-    menu_dispatch.M_Keydown(keys.K_MOUSE2);
-    menu_dispatch.M_Keydown(keys.K_MWHEELDOWN);
+    press(100, 32 + 2 * 20 + 10, input_port.K_MOUSE1); // Options
+    menu_dispatch.M_Keydown(input_port.K_MOUSE2);
+    menu_dispatch.M_Keydown(input_port.K_MWHEELDOWN);
     assertEqual(
       menu_state.m_state,
       menu_state_ns.m_main,
       "mouse keys do nothing",
     );
-    menu_dispatch.M_Keydown(keys.K_ENTER);
+    menu_dispatch.M_Keydown(input_port.K_ENTER);
     assertEqual(
       menu_state.m_state,
       menu_state_ns.m_singleplayer,
@@ -248,7 +249,7 @@ Deno.test("the mouse does not move the cursor behind a modal dialog", () => {
     }
 
     assertEqual(answer, false, "dialog answered no");
-    menu_dispatch.M_Keydown(keys.K_ENTER);
+    menu_dispatch.M_Keydown(input_port.K_ENTER);
     assertEqual(
       menu_state.m_state,
       menu_state_ns.m_singleplayer,
@@ -263,9 +264,11 @@ Deno.test("key binding menu scrolls and has the weapon rows", () => {
     keysSelect(move, 0);
 
     // The wheel scrolls the list three rows at a time, up to the last page
-    menu_dispatch.M_Keydown(keys.K_MWHEELDOWN);
+    menu_dispatch.M_Keydown(input_port.K_MWHEELDOWN);
     assertEqual(keysScroll(), 3, "one wheel step");
-    for (let i = 0; i < 10; i++) menu_dispatch.M_Keydown(keys.K_MWHEELDOWN);
+    for (let i = 0; i < 10; i++) {
+      menu_dispatch.M_Keydown(input_port.K_MWHEELDOWN);
+    }
     const last = keysScroll();
     assertEqual(last > 0, true, "the list scrolls");
     assertEqual(
@@ -276,9 +279,11 @@ Deno.test("key binding menu scrolls and has the weapon rows", () => {
 
     // Moving the cursor off the top of the view scrolls the list
     keysSelect(move, 0);
-    for (let i = 0; i < 18; i++) menu_dispatch.M_Keydown(keys.K_DOWNARROW);
+    for (let i = 0; i < 18; i++) {
+      menu_dispatch.M_Keydown(input_port.K_DOWNARROW);
+    }
     assertEqual(keysScroll(), 1, "cursor row 18 scrolls one row");
-    menu_dispatch.M_Keydown(keys.K_UPARROW);
+    menu_dispatch.M_Keydown(input_port.K_UPARROW);
     assertEqual(keysScroll(), 1, "no scroll while the cursor is visible");
 
     // Tapping the "more" row below the list scrolls a page
@@ -306,7 +311,7 @@ Deno.test("key binding menu scrolls and has the weapon rows", () => {
     keybindings[50] = "impulse 10";
     keybindings[51] = "impulse 12";
     keysSelect(move, 3);
-    menu_dispatch.M_Keydown(keys.K_ENTER);
+    menu_dispatch.M_Keydown(input_port.K_ENTER);
     menu_dispatch.M_Keydown(52);
     cmd.cbufExecute();
     assertEqual(keybindings[52], "impulse 1", "axe bound");
@@ -315,17 +320,17 @@ Deno.test("key binding menu scrolls and has the weapon rows", () => {
 
     // Row 2 is Ironwail's previous weapon
     keysSelect(move, 2);
-    menu_dispatch.M_Keydown(keys.K_ENTER);
+    menu_dispatch.M_Keydown(input_port.K_ENTER);
     menu_dispatch.M_Keydown(53);
     cmd.cbufExecute();
     assertEqual(keybindings[53], "impulse 12", "prev weapon bound");
 
     // Mouse buttons and the wheel can still be bound while grabbing
     keysSelect(move, 0);
-    menu_dispatch.M_Keydown(keys.K_ENTER);
-    menu_dispatch.M_Keydown(keys.K_MWHEELUP);
+    menu_dispatch.M_Keydown(input_port.K_ENTER);
+    menu_dispatch.M_Keydown(input_port.K_MWHEELUP);
     cmd.cbufExecute();
-    assertEqual(keybindings[keys.K_MWHEELUP], "+attack", "wheel bound");
+    assertEqual(keybindings[input_port.K_MWHEELUP], "+attack", "wheel bound");
     keysSelect(move, 0); // leave the cursor on row 0 for other tests
   });
 });

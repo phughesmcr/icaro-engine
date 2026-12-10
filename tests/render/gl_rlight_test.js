@@ -25,9 +25,8 @@ const { r_dynamic } = await import("../../src/render/glquake.ts");
 const { cvarRegisterVariable, cvarWriteVariables } = await import(
   "../../src/core/console/cvar.ts"
 );
-const { cmdExecuteString, srcCommand } = await import(
-  "../../src/core/console/cmd.ts"
-);
+const { cmdExecuteString } = await import("../../src/core/console/cmd.ts");
+const { srcCommand } = await import("../../src/core/console/cmd_state.ts");
 
 // A 256x256 surface on the node plane x = planeDist, centred on the x axis, with
 // s along y and t along z: the fields R_MarkLights reads.

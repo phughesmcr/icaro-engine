@@ -15,7 +15,7 @@ import {
   K_RIGHTARROW,
   K_UPARROW,
   key_menu,
-} from "../../core/keys/keys.ts";
+} from "../../platform/ports/input_port.ts";
 import { COM_FindFile } from "../../core/pak/pak.ts";
 import { advancedScreen, advPageScreen } from "../shared/menu/menu_advanced.ts";
 import {

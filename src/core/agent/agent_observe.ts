@@ -2,7 +2,8 @@
 // Icaro Engine: agent interface, observe and step
 
 import { cl, clEntities } from "../client/client.ts";
-import { cmdExecuteString, srcCommand } from "../console/cmd.ts";
+import { cmdExecuteString } from "../console/cmd.ts";
+import { srcCommand } from "../console/cmd_state.ts";
 import { sv } from "../server/server.ts";
 import { qcvm } from "../progs/progs_state.ts";
 import {
