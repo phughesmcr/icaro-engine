@@ -1,6 +1,6 @@
 // menu.ts: menus, saving and scaling.
 import { assertEqual } from "../../../support/assert.js";
-import { key_state } from "../../../../src/core/keys/key_state.ts";
+import { keyState } from "../../../../src/core/keys/key_state.ts";
 import { menu_state } from "../../../../src/games/shared/menu/menu_state.ts";
 import { com_args_state } from "../../../../src/core/common/com_args_state.ts";
 import {
@@ -353,7 +353,7 @@ Deno.test("touch taps on dense menus select first, then act; taps just outside a
       "main menu row 1 opens at once",
     );
   } finally {
-    key_state.key_dest = keys.key_game;
+    keyState.keyDest = keys.key_game;
     if (!hadWindow) delete globalThis.window;
   }
 });
@@ -434,7 +434,7 @@ Deno.test("load menu discovers and opens browser save slots", () => {
     value: { devicePixelRatio: 1 },
   });
 
-  key_state.key_dest = keys.key_game;
+  keyState.keyDest = keys.key_game;
   let loadedSlot = null;
   const glyphs = [];
 
@@ -458,7 +458,7 @@ Deno.test("load menu discovers and opens browser save slots", () => {
 
     cmd.Cmd_ExecuteString("menu_load");
     assertEqual(menu_state.m_state, menu.m_load, "load menu state");
-    assertEqual(key_state.key_dest, keys.key_menu, "load menu key destination");
+    assertEqual(keyState.keyDest, keys.key_menu, "load menu key destination");
     menu.M_Draw();
     const drawnComment = String.fromCharCode(...glyphs.slice(0, 39));
     assertEqual(drawnComment, comment.replace(/_/g, " "), "save comment text");
@@ -467,7 +467,7 @@ Deno.test("load menu discovers and opens browser save slots", () => {
     cmd.Cbuf_Execute();
     assertEqual(loadedSlot, "s0", "selected save slot");
     assertEqual(menu_state.m_state, menu.m_none, "closed load menu state");
-    assertEqual(key_state.key_dest, keys.key_game, "game key destination");
+    assertEqual(keyState.keyDest, keys.key_game, "game key destination");
   } finally {
     if (oldStorageDescriptor === undefined) {
       delete globalThis.localStorage;
@@ -496,7 +496,7 @@ function withScale(value, fn) {
     fn();
   } finally {
     cvar.Cvar_Set("scr_menuscale", old);
-    key_state.key_dest = keys.key_game;
+    keyState.keyDest = keys.key_game;
   }
 }
 
@@ -669,7 +669,7 @@ Deno.test("every options row has a stable id and the label it draws", async () =
     }
     assertEqual(menu.M_AgentState().cursor, 0, "cursor wraps");
   } finally {
-    key_state.key_dest = keys.key_game;
+    keyState.keyDest = keys.key_game;
     menu_state.m_state = menu.m_none;
     TC_BindClient();
   }
@@ -715,7 +715,7 @@ Deno.test("every menu with rows gives them unique ids and labels", () => {
       menu.M_Keydown(keys.K_DOWNARROW);
     }
   } finally {
-    key_state.key_dest = keys.key_game;
+    keyState.keyDest = keys.key_game;
     menu_state.m_state = menu.m_none;
   }
 });

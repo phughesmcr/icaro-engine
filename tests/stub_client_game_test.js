@@ -34,7 +34,7 @@ import {
   key_menu,
   keyEvent,
 } from "../src/core/keys/keys.ts";
-import { key_state } from "../src/core/keys/key_state.ts";
+import { keyState } from "../src/core/keys/key_state.ts";
 import { pr_checkextension } from "../src/core/progs/pr_builtins.ts";
 import {
   PR_InitBuiltins,
@@ -56,7 +56,7 @@ const count = (name, result) => () => {
 /** A menu with nothing in it: escape opens and closes it. */
 function toggleMenu() {
   count("toggleMenu")();
-  key_state.key_dest = key_state.key_dest === key_menu ? key_game : key_menu;
+  keyState.keyDest = keyState.keyDest === key_menu ? key_game : key_menu;
 }
 
 const stubClient = {
@@ -155,11 +155,11 @@ Deno.test("a stub game boots a headless client and runs a map", async () => {
   keyEvent(K_ESCAPE, true);
   keyEvent(K_ESCAPE, false);
   headless_frame();
-  assert(key_state.key_dest === key_menu, "escape opens the stub's menu");
+  assert(keyState.keyDest === key_menu, "escape opens the stub's menu");
   assert(calls.drawMenu > 0, "the stub's menu is drawn");
   keyEvent(K_ESCAPE, true);
   keyEvent(K_ESCAPE, false);
-  assert(key_state.key_dest === key_game, "escape closes it");
+  assert(keyState.keyDest === key_game, "escape closes it");
 });
 
 Deno.test("the stub client test's import graph has no src/games/ module", () => {

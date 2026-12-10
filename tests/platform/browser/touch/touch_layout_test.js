@@ -7,7 +7,7 @@ import { menu_state } from "../../../../src/games/shared/menu/menu_state.ts";
 import { cmd_state } from "../../../../src/core/console/cmd_state.ts";
 import { cvar_state } from "../../../../src/core/console/cvar_state.ts";
 import { tl_state } from "../../../../src/platform/browser/touch/touch_layout.ts";
-import { key_state } from "../../../../src/core/keys/key_state.ts"; // Touch HUD layout profiles (touch_layout.ts), the touch controls placing
+import { keyState } from "../../../../src/core/keys/key_state.ts"; // Touch HUD layout profiles (touch_layout.ts), the touch controls placing
 // buttons from them (touch.ts), and the layout editor (touch_editor.ts)
 
 // Bootstrap the renderer's circular module graph in its safe order
@@ -463,7 +463,7 @@ Deno.test("Touch Controls menu: Enter on Edit Layout opens the editor, the arrow
     for (const [name, value] of savedCvars) {
       if (cvar.Cvar_VariableString(name) !== value) cvar.Cvar_Set(name, value);
     }
-    key_state.key_dest = keys.key_game;
+    keyState.keyDest = keys.key_game;
     if (!hadWindow) delete globalThis.window;
   }
 });

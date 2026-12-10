@@ -44,7 +44,7 @@ import {
 import { Pak_DropPrefetched } from "../platform/pak_prefetch.ts";
 import { SCR_ModalMessage, SCR_SetA11yHook } from "../core/draw/gl_screen.ts";
 import { CL_SetPrintHook } from "../core/client/cl_parse.ts";
-import { key_state } from "../core/keys/key_state.ts";
+import { keyState } from "../core/keys/key_state.ts";
 import { key_menu } from "../core/keys/keys.ts";
 import { SIGNONS } from "../core/host/client_host.ts";
 import {
@@ -214,7 +214,7 @@ function WebMCP_Frame() {
 
 // What the accessibility mirror (src/platform/browser/a11y_mirror.ts) reads
 const a11ySources = {
-  menuOpen: () => key_state.key_dest === key_menu,
+  menuOpen: () => keyState.keyDest === key_menu,
   menu: () => {
     const client = game_client_state.client;
     const state = client !== null ? client.menuState() : null;

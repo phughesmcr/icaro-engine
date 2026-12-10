@@ -9,7 +9,7 @@
 
 import { key_console, key_message } from "../../platform/ports/input_port.ts";
 import { MAXCMDLINE } from "../keys/key_tables.ts";
-import type { key_state_t } from "../keys/key_state.ts";
+import type { KeyState } from "../keys/key_state.ts";
 import { type ConsoleBuffer, NUM_CON_TIMES } from "./con_buffer.ts";
 import type { con_state_t } from "./con_state.ts";
 
@@ -58,23 +58,23 @@ export interface ConDrawExternals {
 export function conDrawInput(
   state: con_state_t,
   ext: ConDrawExternals,
-  keyState: key_state_t,
+  keyState: KeyState,
   keyLines: readonly Uint8Array[],
 ): void {
-  if (keyState.key_dest !== key_console && state.con_forcedup === false) {
+  if (keyState.keyDest !== key_console && state.con_forcedup === false) {
     return; // don't draw anything
   }
 
   const drawChar = ext.Draw_Character;
   if (drawChar === null) return;
 
-  const text = keyLines[keyState.edit_line];
+  const text = keyLines[keyState.editLine];
   const y = state.con_vislines - 16;
 
   // prestep if horizontally scrolling
   let scrollOffset = 0;
-  if (keyState.key_linepos >= state.con_linewidth) {
-    scrollOffset = 1 + keyState.key_linepos - state.con_linewidth;
+  if (keyState.keyLinePos >= state.con_linewidth) {
+    scrollOffset = 1 + keyState.keyLinePos - state.con_linewidth;
   }
 
   // draw input string
@@ -89,11 +89,11 @@ export function conDrawInput(
 
   // draw the cursor
   const blink = Math.floor(ext.getRealtime() * con_cursorspeed) & 1;
-  const x = (keyState.key_linepos - scrollOffset + 1) << 3;
-  if (keyState.key_insert !== 0 && text[keyState.key_linepos] === 0) {
+  const x = (keyState.keyLinePos - scrollOffset + 1) << 3;
+  if (keyState.keyInsert !== 0 && text[keyState.keyLinePos] === 0) {
     drawChar(x, y, 10 + blink);
   } else if (blink !== 0) {
-    drawChar(x, y, keyState.key_insert !== 0 ? 11 : 95); // '_'
+    drawChar(x, y, keyState.keyInsert !== 0 ? 11 : 95); // '_'
   }
 }
 
@@ -121,7 +121,7 @@ export function conDrawNotify(
   ext: ConDrawExternals,
   topCss: number,
   notifyTime: number,
-  keyState: key_state_t,
+  keyState: KeyState,
 ): void {
   const drawChar = ext.Draw_Character;
   if (drawChar === null) return;
@@ -170,12 +170,12 @@ export function conDrawNotify(
     notifyY += 8;
   }
 
-  if (keyState.key_dest === key_message) {
+  if (keyState.keyDest === key_message) {
     if (ext.Draw_String !== null) ext.Draw_String(8, notifyY, "say:");
 
     let x = 0;
-    for (; x < keyState.chat_buffer.length; x++) {
-      drawChar((x + 5) << 3, notifyY, keyState.chat_buffer.charCodeAt(x));
+    for (; x < keyState.chatBuffer.length; x++) {
+      drawChar((x + 5) << 3, notifyY, keyState.chatBuffer.charCodeAt(x));
     }
 
     drawChar(
@@ -202,7 +202,7 @@ export function conDrawConsole(
   ext: ConDrawExternals,
   lines: number,
   drawinput: boolean,
-  keyState: key_state_t,
+  keyState: KeyState,
   keyLines: readonly Uint8Array[],
 ): void {
   if (lines <= 0) {

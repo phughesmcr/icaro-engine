@@ -25,7 +25,7 @@ import { key_console, key_menu, key_message } from "../keys/keys.ts";
 import { FL_MONSTER, sv } from "../server/server.ts";
 import { type edict_t, PR_GetString } from "../progs/progs.ts";
 import { SV_RecursiveHullCheck, trace_t } from "../server/world.ts";
-import { key_state } from "../keys/key_state.ts";
+import { keyState } from "../keys/key_state.ts";
 import type { Vec3Read } from "../common/mathlib.ts";
 import {
   Agent_BrushKind,
@@ -62,7 +62,7 @@ export function Agent_MenuState(): ClientMenuState {
  * and values). Null when no menu has the keyboard, or the open one has no rows.
  */
 export function Agent_Menu(): AgentMenu | null {
-  if (key_state.key_dest !== key_menu) return null;
+  if (keyState.keyDest !== key_menu) return null;
   const ms = Agent_MenuState();
   if (ms.rows === null) return null;
   return { menu: ms.name, cursor: ms.cursor, rows: ms.rows };
@@ -70,7 +70,7 @@ export function Agent_Menu(): AgentMenu | null {
 
 // One line describing what has keyboard focus
 export function Agent_UIText(): string {
-  if (key_state.key_dest === key_menu) {
+  if (keyState.keyDest === key_menu) {
     const ms = Agent_MenuState();
     const open = Agent_Menu();
     let s = "ui=menu:" + ms.name;
@@ -83,10 +83,10 @@ export function Agent_UIText(): string {
     return s + " (keys: up/down/enter/escape)";
   }
 
-  if (key_state.key_dest === key_console) {
+  if (keyState.keyDest === key_console) {
     return "ui=console (escape closes; or use icaro.cmd)";
   }
-  if (key_state.key_dest === key_message) return "ui=chat";
+  if (keyState.keyDest === key_message) return "ui=chat";
   return "ui=game";
 }
 
@@ -100,7 +100,7 @@ export function Agent_State(): AgentState {
 
 /** Agent_UIText's focus and menu, as fields */
 export function Agent_UI(): AgentUI {
-  if (key_state.key_dest === key_menu) {
+  if (keyState.keyDest === key_menu) {
     // a menu without rows still has its name and cursor, as in Agent_UIText
     const ms = Agent_MenuState();
     const menu = Agent_Menu() ??
@@ -111,10 +111,10 @@ export function Agent_UI(): AgentUI {
       };
     return { focus: "menu", menu };
   }
-  if (key_state.key_dest === key_console) {
+  if (keyState.keyDest === key_console) {
     return { focus: "console", menu: null };
   }
-  if (key_state.key_dest === key_message) return { focus: "chat", menu: null };
+  if (keyState.keyDest === key_message) return { focus: "chat", menu: null };
   return { focus: "game", menu: null };
 }
 

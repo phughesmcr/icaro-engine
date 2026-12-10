@@ -146,7 +146,7 @@ import { Host_CommandClient, host_state } from "./host_state.ts";
 import { localClient } from "./local_client.ts";
 import { PR_GlobalStruct, qcvm } from "../progs/progs_state.ts";
 import { cmd_state } from "../console/cmd_state.ts";
-import { key_state } from "../keys/key_state.ts";
+import { keyState } from "../keys/key_state.ts";
 import { game_client_state } from "../game/game_client.ts";
 import type { GameModule } from "../game/game_module.ts";
 
@@ -881,7 +881,7 @@ function Host_Map_f() {
   if (clhost !== null) clhost.CL_Disconnect();
   server_context.Host_ShutdownServer(false);
 
-  key_state.key_dest = key_game; // remove console or menu
+  keyState.keyDest = key_game; // remove console or menu
   SCR_BeginLoadingPlaque();
 
   if (clhost !== null) {
@@ -2046,7 +2046,7 @@ export function Host_MaybeOfferContinue() {
     autosave.Autosave_Consume();
     if (yes !== true) return;
 
-    key_state.key_dest = key_game;
+    keyState.keyDest = key_game;
     SCR_BeginLoadingPlaque();
     Cbuf_AddText("load " + autosave.AUTOSAVE_SLOT + "\n");
   });

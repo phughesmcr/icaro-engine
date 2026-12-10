@@ -1,5 +1,5 @@
 import { assert, assertEqual } from "../../../support/assert.js";
-import { key_state } from "../../../../src/core/keys/key_state.ts"; // Lobby signaller tests (src/platform/browser/net/net_rtclobby.ts): this tab hosts a room and joins
+import { keyState } from "../../../../src/core/keys/key_state.ts"; // Lobby signaller tests (src/platform/browser/net/net_rtclobby.ts): this tab hosts a room and joins
 // it, through the real lobby (lobby/lobby_rtc.ts) behind in-memory
 // WebSockets (tests/support/fake_websocket.js) and the WebRTC driver over in-memory
 // peer connections (tests/support/fake_webrtc.js).
@@ -464,7 +464,7 @@ Deno.test("RTC lobby: a lobby error ends the join and closes its socket", async 
 Deno.test("RTC lobby: a joiner whose connection drops reconnects to the room by code", async () => {
   const { lobbyServer, teardown } = setup();
   const env = makeReconnect();
-  key_state.key_dest = keys.key_game;
+  keyState.keyDest = keys.key_game;
   try {
     const { address, sock, serverSock } = await hostAndJoin();
     clr.CLR_Connected(address);
@@ -500,7 +500,7 @@ Deno.test("RTC lobby: a joiner whose connection drops reconnects to the room by 
 Deno.test("RTC lobby: a reconnect to a room whose host left gives up at once, without the menu", async () => {
   const { lobbyServer, teardown } = setup();
   const env = makeReconnect();
-  key_state.key_dest = keys.key_game;
+  keyState.keyDest = keys.key_game;
   try {
     const { room, address, sock, serverSock } = await hostAndJoin();
     clr.CLR_Connected(address);
@@ -528,10 +528,10 @@ Deno.test("RTC lobby: a reconnect to a room whose host left gives up at once, wi
     assertEqual(env.timers.length, 0, "no further retry");
     assertEqual(clr.CLR_HasSession(), false, "session forgotten");
     assertEqual(env.socks.length, 0, "never connected");
-    assertEqual(key_state.key_dest, keys.key_game, "the driver showed no menu");
+    assertEqual(keyState.keyDest, keys.key_game, "the driver showed no menu");
   } finally {
     clr.CLR_Cancel();
-    key_state.key_dest = keys.key_game;
+    keyState.keyDest = keys.key_game;
     await teardown();
   }
 });
@@ -539,7 +539,7 @@ Deno.test("RTC lobby: a reconnect to a room whose host left gives up at once, wi
 Deno.test("RTC lobby: a reconnect the lobby turns away as full keeps retrying", async () => {
   const { lobbyServer, teardown } = setup();
   const env = makeReconnect();
-  key_state.key_dest = keys.key_game;
+  keyState.keyDest = keys.key_game;
   try {
     svs.clients[0].active = true; // the host's own player: one slot left
     const { room, address, sock } = await hostAndJoin();
@@ -559,10 +559,10 @@ Deno.test("RTC lobby: a reconnect the lobby turns away as full keeps retrying", 
     assertEqual(env.giveUps.length, 0, "not given up");
     assertEqual(clr.CLR_Phase(), "waiting", "another retry scheduled");
     assertEqual(env.timers.length, 1, "one timer");
-    assertEqual(key_state.key_dest, keys.key_game, "the driver showed no menu");
+    assertEqual(keyState.keyDest, keys.key_game, "the driver showed no menu");
   } finally {
     clr.CLR_Cancel();
-    key_state.key_dest = keys.key_game;
+    keyState.keyDest = keys.key_game;
     await teardown();
   }
 });

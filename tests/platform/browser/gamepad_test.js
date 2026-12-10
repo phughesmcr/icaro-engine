@@ -2,7 +2,7 @@
 import { assert, assertNear } from "../../support/assert.js";
 import { makeInputDom, withInputDom } from "../../support/fake_input_dom.js";
 import { host_timing } from "../../../src/core/host/host_state.ts";
-import { key_state } from "../../../src/core/keys/key_state.ts";
+import { keyState } from "../../../src/core/keys/key_state.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/gl_rsurf.ts");
@@ -59,12 +59,12 @@ function withPad(settings, fn) {
     configurable: true,
   });
   const oldFrametime = host_timing.host_frametime;
-  const oldDest = key_state.key_dest;
+  const oldDest = keyState.keyDest;
   const oldYaw = cl.viewangles[YAW];
   const saved = {};
 
   try {
-    key_state.key_dest = keys.key_game;
+    keyState.keyDest = keys.key_game;
     host_timing.host_frametime = 1;
     for (const name of Object.keys(JOY_CVARS)) {
       saved[name] = cvar.Cvar_FindVar(name).string;
@@ -75,7 +75,7 @@ function withPad(settings, fn) {
   } finally {
     for (const name of Object.keys(saved)) cvar.Cvar_Set(name, saved[name]);
     host_timing.host_frametime = oldFrametime;
-    key_state.key_dest = oldDest;
+    keyState.keyDest = oldDest;
     cl.viewangles[YAW] = oldYaw;
     if (hadGetGamepads) {
       Object.defineProperty(navigator, "getGamepads", hadGetGamepads);
@@ -280,7 +280,7 @@ let clock = 1000;
 function withPadAndSound(fn) {
   const oldWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
   const oldPads = Object.getOwnPropertyDescriptor(navigator, "getGamepads");
-  const oldDest = key_state.key_dest;
+  const oldDest = keyState.keyDest;
   const oldNow = performance.now;
 
   Object.defineProperty(globalThis, "window", {
@@ -307,7 +307,7 @@ function withPadAndSound(fn) {
     const volume = cvar.Cvar_FindVar("volume");
     savedVolume = volume.string;
     cvar.Cvar_Set("volume", "0.7");
-    key_state.key_dest = keys.key_game;
+    keyState.keyDest = keys.key_game;
     const ctx = FakeContext.last;
     // one frame: 60 ms of audio and wall clock
     const frame = () => {
@@ -332,7 +332,7 @@ function withPadAndSound(fn) {
     if (savedVolume !== null) cvar.Cvar_Set("volume", savedVolume);
     snd.S_Shutdown();
     performance.now = oldNow;
-    key_state.key_dest = oldDest;
+    keyState.keyDest = oldDest;
     if (oldPads) Object.defineProperty(navigator, "getGamepads", oldPads);
     else delete navigator.getGamepads;
     if (oldWindow) Object.defineProperty(globalThis, "window", oldWindow);

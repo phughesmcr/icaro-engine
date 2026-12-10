@@ -1,5 +1,5 @@
 import { assertEqual } from "../../../support/assert.js";
-import { key_state } from "../../../../src/core/keys/key_state.ts"; // MENU-4 (docs/archive/port-review.md section 14): the Join Game room list keeps
+import { keyState } from "../../../../src/core/keys/key_state.ts"; // MENU-4 (docs/archive/port-review.md section 14): the Join Game room list keeps
 // only the latest reply, survives bad entries, and the Setup menu sends
 // `name` only when it changed (menu.c M_Setup_Key).
 
@@ -162,7 +162,7 @@ stateTest(
         await settle();
         assertEqual(joinSelected(), "NEW1", "joined the newest list");
       } finally {
-        key_state.key_dest = keys.key_game;
+        keyState.keyDest = keys.key_game;
       }
     });
   },
@@ -200,7 +200,7 @@ stateTest(
         );
         assertEqual(joinSelected(), "ROOM1", "latest list live");
       } finally {
-        key_state.key_dest = keys.key_game;
+        keyState.keyDest = keys.key_game;
       }
     });
   },
@@ -239,7 +239,7 @@ stateTest(
         tapRoom(1);
         assertEqual(executed.connect.length, 1, "nine rooms: one tap joins");
       } finally {
-        key_state.key_dest = keys.key_game;
+        keyState.keyDest = keys.key_game;
       }
     });
   },
@@ -263,7 +263,7 @@ stateTest(
         drawMenu();
         assertEqual(joinSelected(), "B1", "Enter joins the one room left");
       } finally {
-        key_state.key_dest = keys.key_game;
+        keyState.keyDest = keys.key_game;
       }
     });
   },
@@ -289,7 +289,7 @@ stateTest("null and malformed room entries are skipped", async () => {
       assertEqual(text.includes("NOMAP"), false, "room with no map skipped");
       assertEqual(joinSelected(), "GOOD", "cursor on the valid room");
     } finally {
-      key_state.key_dest = keys.key_game;
+      keyState.keyDest = keys.key_game;
     }
   });
 });
@@ -304,7 +304,7 @@ stateTest("a reply that is not an array is an empty list", async () => {
       assertEqual(drawMenu().includes("No games found"), true, "no games");
       assertEqual(joinSelected(), null, "nothing to join");
     } finally {
-      key_state.key_dest = keys.key_game;
+      keyState.keyDest = keys.key_game;
     }
   });
 });
@@ -334,7 +334,7 @@ stateTest(
         menu.M_ConnectionError("Connection refused");
         assertEqual(menu_state.m_state, menu.m_multiplayer, "multiplayer menu");
       } finally {
-        key_state.key_dest = keys.key_game;
+        keyState.keyDest = keys.key_game;
       }
     });
   },
@@ -368,6 +368,6 @@ stateTest("Setup Accept sends name only when it changed", () => {
     assertEqual(executed.name[0][0], "rangers", "new name");
   } finally {
     cl_name.string = saved;
-    key_state.key_dest = keys.key_game;
+    keyState.keyDest = keys.key_game;
   }
 });

@@ -1,5 +1,5 @@
 import { assertEqual } from "../../support/assert.js";
-import { key_state } from "../../../src/core/keys/key_state.ts"; // Mission-pack support (-rogue / -hipnotic): the flags, the game directory
+import { keyState } from "../../../src/core/keys/key_state.ts"; // Mission-pack support (-rogue / -hipnotic): the flags, the game directory
 // search order, the status bar branches and the game options menu lists.
 
 const common = await import("../../../src/core/common/common.ts");
@@ -509,6 +509,6 @@ Deno.test("game options menu: hipnotic and rogue episode and level lists, rogue 
   } finally {
     common.COM_InitArgv([]);
     cvar.Cvar_SetValue("teamplay", oldTeamplay);
-    key_state.key_dest = keys.key_game;
+    keyState.keyDest = keys.key_game;
   }
 });

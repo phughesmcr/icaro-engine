@@ -19,8 +19,8 @@ import { Con_DPrintf, Con_Printf } from "../common/con_print.ts";
 import { com_args_state } from "../common/com_args_state.ts";
 import { client_host_state } from "../host/client_host.ts";
 import { game_client_state } from "../game/game_client.ts";
-import { key_state, type key_state_t } from "../keys/key_state.ts";
-import { key_lines, keybindings } from "../keys/key_tables.ts";
+import { type KeyState, keyState } from "../keys/key_state.ts";
+import { keybindings, keyLines } from "../keys/key_tables.ts";
 import { COM_ListFiles, COM_LoadFileAsString } from "../pak/pak.ts";
 import { cmd_state, type cmd_state_t, createCmdState } from "./cmd_state.ts";
 import {
@@ -57,9 +57,9 @@ export interface ConsoleSystemOptions {
   getClientHost?: () => CmdClientHost | null;
   /** Command-line arguments read by `stuffcmds` (defaults to an empty argument vector). */
   comArgs?: CmdComArgsState;
-  /** Key/edit-line state shared with keyboard input and tab completion (defaults to a fresh isolated `key_state_t`). */
-  keyState?: key_state_t;
-  /** Console edit-line ring buffer (defaults to fresh isolated `key_lines`). */
+  /** Key/edit-line state shared with keyboard input and tab completion (defaults to a fresh isolated `KeyState`). */
+  keyState?: KeyState;
+  /** Console edit-line ring buffer (defaults to fresh isolated `keyLines`). */
   keyLines?: readonly Uint8Array[];
   /** Keybinding table for `bind`/`unbind` tab completion (defaults to fresh isolated `keybindings`). */
   keyBindings?: readonly (string | null)[];
@@ -170,7 +170,7 @@ const defaultCvarStorage: CvarStorageAdapter = {
 /**
  * Single default `ConsoleSystem` instance backing the C-named facades
  * (`cmd.ts`, `cvar.ts`, `console.ts`), bound directly to engine singletons
- * (`cmd_state`, `cvar_state`, `con_state`, `key_state`, `key_lines`,
+ * (`cmd_state`, `cvar_state`, `con_state`, `keyState`, `keyLines`,
  * `keybindings`, `storage_port`, `client_host_state`, `game_client_state`,
  * `com_args_state`, and `pak.ts`).
  */
@@ -184,8 +184,8 @@ export const defaultConsole: ConsoleSystem = new ConsoleSystem({
   loadFileAsString: COM_LoadFileAsString,
   getClientHost: () => client_host_state.host,
   comArgs: com_args_state,
-  keyState: key_state,
-  keyLines: key_lines,
+  keyState,
+  keyLines,
   keyBindings: keybindings,
   getGameClient: () => game_client_state.client,
   listFiles: COM_ListFiles,

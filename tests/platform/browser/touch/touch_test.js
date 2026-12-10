@@ -1,7 +1,7 @@
 // touch.ts: aim assist and the weapon wheel.
 import { assertEqual, assertNear } from "../../../support/assert.js";
 import { menu_state } from "../../../../src/games/shared/menu/menu_state.ts";
-import { key_state } from "../../../../src/core/keys/key_state.ts";
+import { keyState } from "../../../../src/core/keys/key_state.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../../../src/render/gl_rsurf.ts");
@@ -109,7 +109,7 @@ Deno.test("the Touch Controls page's last row is the Aim Assist slider", async (
     assertEqual(touch.touch_aimassist.value, 0, "stops at off");
   } finally {
     cvar.Cvar_Set("touch_aimassist", oldLevel);
-    key_state.key_dest = keys.key_game;
+    keyState.keyDest = keys.key_game;
     if (!hadWindow) delete globalThis.window;
   }
 });

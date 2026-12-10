@@ -35,12 +35,12 @@ import {
   key_menu,
   key_message,
 } from "../../platform/ports/input_port.ts";
-import { createKeyState, type key_state_t } from "./key_state.ts";
+import { createKeyState, type KeyState } from "./key_state.ts";
 import {
   createKeyTables,
   KEY_COUNT,
-  type key_tables_t,
   keyKeynumToString,
+  type KeyTables,
 } from "./key_tables.ts";
 import { type KeyBindingCommandArgs, KeyBindings } from "./key_bindings.ts";
 import { KeyEditor, type KeyHistoryDefaultStore } from "./key_editor.ts";
@@ -140,9 +140,9 @@ export interface KeyClipboardHost {
 /** Construction options for `KeySystem`. */
 export interface KeySystemOptions {
   /** Backing key and line-edit state (defaults to a fresh `createKeyState()`). */
-  state?: key_state_t;
+  state?: KeyState;
   /** Backing edit lines and binding array (defaults to a fresh `createKeyTables()`). */
-  tables?: key_tables_t;
+  tables?: KeyTables;
   /** Backing console layout/scrollback state (defaults to fresh zeroed state). */
   conState?: KeyConsoleState;
   /** Appends commands to the command buffer (`Cbuf_AddText`). */
@@ -187,9 +187,9 @@ const defaultFatalError = (message: string): never => {
  */
 export class KeySystem {
   /** Shared key destination, cursor, and chat state. */
-  readonly state: key_state_t;
-  /** Shared console edit lines (`key_lines`) and binding table (`keybindings`). */
-  readonly tables: key_tables_t;
+  readonly state: KeyState;
+  /** Shared console edit lines (`keyLines`) and binding table (`keybindings`). */
+  readonly tables: KeyTables;
   /** Keybinding table manager (`bind`, `unbind`, `unbindall`, `bindlist`). */
   readonly bindings: KeyBindings;
   /** Interactive console editor, history ring, paste sanitizer, and chat prompt. */
@@ -256,7 +256,7 @@ export class KeySystem {
 
     this.editor = new KeyEditor({
       state: this.state,
-      lines: this.tables.key_lines,
+      lines: this.tables.keyLines,
       cbufAddText: this.#cbufAddText,
       printf: this.#printf,
       tabComplete: options.tabComplete,
@@ -301,7 +301,7 @@ export class KeySystem {
   beginModal(callback: (yes: boolean) => void): void {
     this.#modalCallback = callback;
     this.#modalYes = false;
-    this.state.key_count = -1; // wait for a key down and up
+    this.state.keyCount = -1; // wait for a key down and up
   }
 
   /** Returns true while a modal message callback is awaiting an answer. */
@@ -329,8 +329,8 @@ export class KeySystem {
 
   /** Returns true when console key editing is currently active. */
   isConsoleActive(): boolean {
-    return this.state.key_dest === key_console ||
-      (this.state.key_dest === key_game && this.#conState.con_forcedup);
+    return this.state.keyDest === key_console ||
+      (this.state.keyDest === key_game && this.#conState.con_forcedup);
   }
 
   /**
@@ -531,21 +531,21 @@ export class KeySystem {
       this.keyRepeats[key] = 0;
     }
 
-    this.state.key_lastpress = key;
-    this.state.key_count++;
+    this.state.keyLastPress = key;
+    this.state.keyCount++;
 
-    if (this.state.key_count <= 0) {
+    if (this.state.keyCount <= 0) {
       // SCR_ModalMessage's wait loop
       if (this.#modalCallback !== null) {
         // Only a fresh press moves or takes the choice: not key-up, not autorepeat.
         const press = down && !wasDown;
 
         if (
-          this.state.key_lastpress === 121 ||
-          this.state.key_lastpress === 110 ||
-          this.state.key_lastpress === K_ESCAPE
+          this.state.keyLastPress === 121 ||
+          this.state.keyLastPress === 110 ||
+          this.state.keyLastPress === K_ESCAPE
         ) { // 'y', 'n'
-          this.#endModal(this.state.key_lastpress === 121);
+          this.#endModal(this.state.keyLastPress === 121);
         } else if (press && key === K_ENTER) {
           this.#endModal(this.#modalYes);
         } else if (
@@ -553,9 +553,9 @@ export class KeySystem {
             key === K_UPARROW || key === K_DOWNARROW)
         ) {
           this.#modalYes = !this.#modalYes;
-          this.state.key_count = -1;
+          this.state.keyCount = -1;
         } else {
-          this.state.key_count = -1;
+          this.state.keyCount = -1;
         }
       }
 
@@ -569,7 +569,7 @@ export class KeySystem {
         // QuakeSpasm lets console editing keys repeat; Ironwail lets menu arrows repeat.
         if (
           !(this.#consoleKeys[key] === 1 && this.isConsoleActive()) &&
-          !(this.state.key_dest === key_menu && this.#menuHooks.keyRepeats(key))
+          !(this.state.keyDest === key_menu && this.#menuHooks.keyRepeats(key))
         ) {
           return; // ignore most autorepeats
         }
@@ -586,7 +586,7 @@ export class KeySystem {
     }
 
     if (key === K_SHIFT) {
-      this.state.shift_down = down;
+      this.state.shiftDown = down;
     }
 
     // Handle escape specially so the user can never unbind it.
@@ -595,7 +595,7 @@ export class KeySystem {
         return;
       }
 
-      const dest = this.state.key_dest;
+      const dest = this.state.keyDest;
       switch (dest) {
         case key_message:
           this.editor.handleMessageKey(key);
@@ -637,7 +637,7 @@ export class KeySystem {
     // During demo playback, most keys bring up the main menu.
     if (
       this.#cls.demoplayback && this.#consoleKeys[key] === 1 &&
-      this.state.key_dest === key_game
+      this.state.keyDest === key_game
     ) {
       this.#menuHooks.toggleMenu();
       return;
@@ -645,9 +645,9 @@ export class KeySystem {
 
     // If not a console key, send the binding to the command buffer regardless of mode.
     if (
-      (this.state.key_dest === key_menu && this.#menuBound[key] === 1) ||
-      (this.state.key_dest === key_console && this.#consoleKeys[key] !== 1) ||
-      (this.state.key_dest === key_game &&
+      (this.state.keyDest === key_menu && this.#menuBound[key] === 1) ||
+      (this.state.keyDest === key_console && this.#consoleKeys[key] !== 1) ||
+      (this.state.keyDest === key_game &&
         (!this.#conState.con_forcedup || this.#consoleKeys[key] !== 1))
     ) {
       const kb = this.bindings.getBinding(key);
@@ -664,8 +664,8 @@ export class KeySystem {
       return;
     }
 
-    const translatedKey = this.state.shift_down ? this.#keyShift[key] : key;
-    const dest = this.state.key_dest;
+    const translatedKey = this.state.shiftDown ? this.#keyShift[key] : key;
+    const dest = this.state.keyDest;
     switch (dest) {
       case key_message:
         this.editor.handleMessageKey(translatedKey);

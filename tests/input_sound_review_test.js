@@ -1,6 +1,6 @@
 import { assertEqual } from "./support/assert.js";
 import { addFakePack, makeWav, withSound } from "./support/fake_audio.js";
-import { key_state } from "../src/core/keys/key_state.ts"; // Tests for the input and sound fixes from the second Ironwail review:
+import { keyState } from "../src/core/keys/key_state.ts"; // Tests for the input and sound fixes from the second Ironwail review:
 // stray key-ups, menu key repeat, GetWavinfo checks and the offset for an
 // identical sound started twice in one frame.
 
@@ -60,14 +60,14 @@ stateTest("keyEvent drops key-ups for keys that were never down", () => {
 
   try {
     keys.keyClearStates();
-    key_state.key_dest = keys.key_game;
+    keyState.keyDest = keys.key_game;
     keys.keySetBinding(119, "+trace"); // 'w'
     runBuffer();
 
-    const count = key_state.key_count;
+    const count = keyState.keyCount;
     keys.keyEvent(119, false); // stray: e.g. released after alt-tabbing back
     assertEqual(runBuffer(), "", "a stray key-up sends no -command");
-    assertEqual(key_state.key_count, count, "a stray key-up is not a keypress");
+    assertEqual(keyState.keyCount, count, "a stray key-up is not a keypress");
 
     keys.keyEvent(119, true);
     keys.keyEvent(119, false);
@@ -111,7 +111,7 @@ stateTest("a stray key-up does not answer a modal prompt", () => {
 stateTest("menus let held arrow keys repeat but not Enter", () => {
   keys.keyClearStates();
   menu.M_Menu_Main_f();
-  assertEqual(key_state.key_dest, keys.key_menu, "main menu open");
+  assertEqual(keyState.keyDest, keys.key_menu, "main menu open");
 
   try {
     localSounds = 0;
@@ -138,7 +138,7 @@ stateTest("menus let held arrow keys repeat but not Enter", () => {
     );
   } finally {
     keys.keyClearStates();
-    key_state.key_dest = keys.key_game;
+    keyState.keyDest = keys.key_game;
   }
 });
 
@@ -176,7 +176,7 @@ stateTest(
     } finally {
       keybindings.splice(0, keybindings.length, ...oldBindings);
       keys.keyClearStates();
-      key_state.key_dest = keys.key_game;
+      keyState.keyDest = keys.key_game;
     }
   },
 );

@@ -1,8 +1,8 @@
 /**
  * Function facade for keyboard input, bindings, console line editing, and
  * chat prompts (`key*`, `historyInit`, `PasteToConsole`). Owns
- * `defaultKeySystem` (`src/core/keys/key_system.ts`) wired to `key_state`,
- * `key_lines`, `keybindings`, console/command ports, storage, and safe
+ * `defaultKeySystem` (`src/core/keys/key_system.ts`) wired to `keyState`,
+ * `keyLines`, `keybindings`, console/command ports, storage, and safe
  * structural paste/clipboard access without DOM library globals.
  *
  * Origin: Icaro; WinQuake/keys.c; WinQuake/keys.h; QuakeSpasm Quake/keys.c; Ironwail Quake/keys.c
@@ -59,8 +59,8 @@ import {
   Con_TabComplete,
 } from "../console/console.ts";
 import { game_client_state } from "../game/game_client.ts";
-import { key_state } from "./key_state.ts";
-import { key_lines, keybindings } from "./key_tables.ts";
+import { keyState } from "./key_state.ts";
+import { keybindings, keyLines } from "./key_tables.ts";
 import {
   HISTORY_STORAGE_KEY,
   type KeyHistoryDefaultStore,
@@ -163,8 +163,8 @@ const defaultMenuHooks: KeyMenuHooks = {
 
 /** Single default `KeySystem` instance backing the C-named `Key_*` facade. */
 export const defaultKeySystem: KeySystem = new KeySystem({
-  state: key_state,
-  tables: { key_lines, keybindings },
+  state: keyState,
+  tables: { keyLines, keybindings },
   conState: con_state,
   cbufAddText: Cbuf_AddText,
   addCommand: Cmd_AddCommand,
@@ -185,8 +185,11 @@ export const defaultKeySystem: KeySystem = new KeySystem({
   },
 });
 
-/** Auto-repeat counters per key slot (`0..255`), backed by `defaultKeySystem.keyRepeats`. */
-export const key_repeats: Int32Array = defaultKeySystem.keyRepeats;
+/**
+ * Auto-repeat counters per key slot (`0..255`), backed by `defaultKeySystem.keyRepeats`.
+ * @see WinQuake/keys.c key_repeats
+ */
+export const keyRepeats: Int32Array = defaultKeySystem.keyRepeats;
 
 /** Enters modal message capture mode until answered by key or UI choice. */
 export function keyBeginModal(callback: (yes: boolean) => void): void {
@@ -275,7 +278,7 @@ export function keyClearStates(): void {
 
 NET_RegisterPort({
   setKeyDestMenu: () => {
-    key_state.key_dest = key_menu;
+    keyState.keyDest = key_menu;
   },
 });
 
@@ -283,11 +286,11 @@ INPUT_RegisterPort({
   keyEvent,
   keyClearStates,
   keyModalActive,
-  getKeyDest: () => key_state.key_dest,
+  getKeyDest: () => keyState.keyDest,
   getKeybindings: () => keybindings,
 });
 
 STORAGE_RegisterPort({
-  getKeyDest: () => key_state.key_dest,
+  getKeyDest: () => keyState.keyDest,
   keyWriteBindings,
 });

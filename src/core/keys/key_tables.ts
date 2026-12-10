@@ -1,5 +1,5 @@
 /**
- * Shared key tables and key-name conversion helpers (`key_lines`,
+ * Shared key tables and key-name conversion helpers (`keyLines`,
  * `keybindings`, `keyLineString`, `keyStringToKeynum`, `keyKeynumToString`).
  * Split out of `keys.ts` (which re-exports them) so console modules can read
  * the edit line and binding table without creating an import cycle with
@@ -101,22 +101,22 @@ import {
 /** Maximum length (in bytes, including prompt and NUL terminator) of a console line. */
 export const MAXCMDLINE = 256;
 
-/** Number of ring-buffer rows in `key_lines` (must be a power of two). */
+/** Number of ring-buffer rows in `keyLines` (must be a power of two). */
 export const CMDLINES = 32;
 
 /** Number of key slots in keybinding and key-state lookup tables (`0..255`). */
 export const KEY_COUNT = 256;
 
 /** Isolated set of console edit lines and keybinding slots. */
-export interface key_tables_t {
+export interface KeyTables {
   /** `CMDLINES` console edit/history rows, each a NUL-terminated `Uint8Array(MAXCMDLINE)`. */
-  readonly key_lines: Uint8Array[];
+  readonly keyLines: Uint8Array[];
   /** `KEY_COUNT` keybinding command strings (`null` or `""` when unbound). */
   readonly keybindings: (string | null)[];
 }
 
-/** Creates a fresh, isolated `key_tables_t` pair (`key_lines` and `keybindings`). */
-export function createKeyTables(): key_tables_t {
+/** Creates a fresh, isolated `KeyTables` pair (`keyLines` and `keybindings`). */
+export function createKeyTables(): KeyTables {
   const lines: Uint8Array[] = [];
   for (let i = 0; i < CMDLINES; i++) {
     lines.push(new Uint8Array(MAXCMDLINE));
@@ -125,15 +125,18 @@ export function createKeyTables(): key_tables_t {
     null,
   );
   return {
-    key_lines: lines,
+    keyLines: lines,
     keybindings: bindings,
   };
 }
 
-const defaultKeyTables: key_tables_t = createKeyTables();
+const defaultKeyTables: KeyTables = createKeyTables();
 
-/** Default `CMDLINES × MAXCMDLINE` console edit/history ring (`WinQuake/keys.c`). */
-export const key_lines: Uint8Array[] = defaultKeyTables.key_lines;
+/**
+ * Default `CMDLINES × MAXCMDLINE` console edit/history ring (`WinQuake/keys.c`).
+ * @see WinQuake/keys.c key_lines
+ */
+export const keyLines: Uint8Array[] = defaultKeyTables.keyLines;
 
 /** Default 256-slot keybinding table (`WinQuake/keys.c`). */
 export const keybindings: (string | null)[] = defaultKeyTables.keybindings;
@@ -268,7 +271,7 @@ const keyNumToName: ReadonlyMap<number, string> = (() => {
   return map;
 })();
 
-/** Decodes a NUL-terminated `key_lines` row from `start` into a JS string. */
+/** Decodes a NUL-terminated `keyLines` row from `start` into a JS string. */
 export function keyLineString(line: ArrayLike<number>, start: number): string {
   let s = "";
   for (let i = start; i < MAXCMDLINE && line[i] !== 0; i++) {

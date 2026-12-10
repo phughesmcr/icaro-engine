@@ -1,6 +1,6 @@
 // Console input, scrolling and the console scale.
 import { assertEqual } from "../../support/assert.js";
-import { key_state } from "../../../src/core/keys/key_state.ts";
+import { keyState } from "../../../src/core/keys/key_state.ts";
 import { con_state } from "../../../src/core/console/con_state.ts";
 import { game_client_state } from "../../../src/core/game/game_client.ts";
 import { defaultViewportHeightCss } from "../../../src/core/console/con_draw.ts";
@@ -17,7 +17,7 @@ const { K_CTRL, K_INS, K_SHIFT, K_SPACE } = await import(
 const {
   CMDLINES,
   keyKeynumToString,
-  key_lines,
+  keyLines,
   keyLineString,
   keyStringToKeynum,
   keybindings,
@@ -119,22 +119,22 @@ function type(text) {
 
 // the edit line without the prompt
 function line() {
-  return keyLineString(key_lines[key_state.edit_line], 1);
+  return keyLineString(keyLines[keyState.editLine], 1);
 }
 
 // the edit line with '|' at the cursor
 function lineWithCursor() {
   const s = line();
-  const pos = key_state.key_linepos - 1;
+  const pos = keyState.keyLinePos - 1;
   return s.substring(0, pos) + "|" + s.substring(pos);
 }
 
 function reset() {
   keys.keySetHistoryStorage(null);
   keys.historyInit();
-  key_state.key_dest = keys.key_console;
+  keyState.keyDest = keys.key_console;
   cmd.Cbuf_Init();
-  if (key_state.key_insert === 0) press(K_INS);
+  if (keyState.keyInsert === 0) press(K_INS);
 }
 
 function submit(text) {
@@ -205,13 +205,13 @@ Deno.test("console: Insert toggles overwrite mode", () => {
   press(K_LEFTARROW);
   press(K_LEFTARROW);
   press(K_INS);
-  assertEqual(key_state.key_insert, 0, "overwrite mode");
+  assertEqual(keyState.keyInsert, 0, "overwrite mode");
   type("11");
   assertEqual(lineWithCursor(), "fov 11|", "overwritten");
   type("0");
   assertEqual(lineWithCursor(), "fov 110|", "appends at the end");
   press(K_INS);
-  assertEqual(key_state.key_insert, 1, "insert mode");
+  assertEqual(keyState.keyInsert, 1, "insert mode");
 });
 
 Deno.test("console: Ctrl chords type nothing, Ctrl+C clears the line", () => {
@@ -233,7 +233,7 @@ Deno.test("console: held editing keys autorepeat, other keys do not", () => {
   assertEqual(lineWithCursor(), "a|bcd", "left repeated");
 
   // in the game, repeats are still dropped
-  key_state.key_dest = keys.key_game;
+  keyState.keyDest = keys.key_game;
   let runs = 0;
   cmd.Cmd_AddCommand("repeat_probe", () => runs++);
   keys.keySetBinding(113, "repeat_probe"); // 'q'
@@ -247,7 +247,7 @@ Deno.test("console: held editing keys autorepeat, other keys do not", () => {
   // a forced-up console (no map loaded) still edits with key_game
   reset();
   type("abcd");
-  key_state.key_dest = keys.key_game;
+  keyState.keyDest = keys.key_game;
   con_state.con_forcedup = true;
   try {
     keys.keyEvent(K_LEFTARROW, true);
@@ -456,7 +456,7 @@ Deno.test("console: Ctrl+V reads the clipboard when no paste event comes", async
     keys.keyEvent(K_SHIFT, false);
     await tick();
     assertEqual(reads, 2, "shift+ins read the clipboard");
-    assertEqual(key_state.key_insert, 1, "shift+ins did not toggle insert");
+    assertEqual(keyState.keyInsert, 1, "shift+ins did not toggle insert");
   });
 });
 
@@ -543,9 +543,9 @@ Deno.test("console: the browser paste event pastes, and Ctrl+V then skips readTe
 
     // text fields and other key destinations are left alone
     assertEqual(pasteEvent("c", { tagName: "INPUT" }), false, "input field");
-    key_state.key_dest = keys.key_menu;
+    keyState.keyDest = keys.key_menu;
     assertEqual(pasteEvent("c", { tagName: "BODY" }), false, "menu");
-    key_state.key_dest = keys.key_console;
+    keyState.keyDest = keys.key_console;
     assertEqual(line(), "connect ab", "unchanged");
   } finally {
     if (hadDocument) globalThis.document = oldDocument;
@@ -695,13 +695,13 @@ Deno.test("console: drawing the input line leaves the line intact", () => {
   type("abcdef");
   press(K_LEFTARROW);
   press(K_LEFTARROW);
-  const copy = key_lines[key_state.edit_line].slice();
+  const copy = keyLines[keyState.editLine].slice();
   drawn.clear();
   con.Con_DrawConsole(8 * 10, true);
   const inputRow = drawn.get(8 * 10 - 16);
   assertEqual(String.fromCharCode(...inputRow.slice(0, 7)), "]abcdef", "drawn");
   for (let i = 0; i < copy.length; i++) {
-    if (key_lines[key_state.edit_line][i] !== copy[i]) {
+    if (keyLines[keyState.editLine][i] !== copy[i]) {
       throw new Error("line changed at " + i);
     }
   }
@@ -712,15 +712,15 @@ Deno.test("console: drawing the input line leaves the line intact", () => {
 // 240-line screen, 30 text rows); scr_conscale 1 gives 480 lines, 60 rows.
 function withConsole(conscale, fn) {
   const oldScale = scr.scr_conscale.value;
-  const oldDest = key_state.key_dest;
+  const oldDest = keyState.keyDest;
   try {
     scr.scr_conscale.value = conscale;
-    key_state.key_dest = keys.key_console;
+    keyState.keyDest = keys.key_console;
     con_state.con_backscroll = 0;
     fn();
   } finally {
     scr.scr_conscale.value = oldScale;
-    key_state.key_dest = oldDest;
+    keyState.keyDest = oldDest;
     con_state.con_backscroll = 0;
     keys.keyEvent(K_CTRL, false);
   }
@@ -1116,8 +1116,8 @@ Deno.test("TabCompleter does not clobber global Cmd_Argc, Cmd_Argv, or Cmd_Args"
   reset();
   type("map zze");
   const completer = new TabCompleter({
-    keyState: key_state,
-    keyLines: key_lines,
+    keyState,
+    keyLines,
     keyBindings: keybindings,
     listFiles: COM_ListFiles,
   });
@@ -1192,10 +1192,10 @@ Deno.test("Con_Init accepts optional externals", () => {
 });
 
 Deno.test("KeySystem: two isolated instances operate with zero cross-talk with defaultKeySystem", () => {
-  const globalDest = key_state.key_dest;
-  const globalEditLine = key_state.edit_line;
+  const globalDest = keyState.keyDest;
+  const globalEditLine = keyState.editLine;
   const globalLineBefore = keyLineString(
-    key_lines[key_state.edit_line],
+    keyLines[keyState.editLine],
     1,
   );
   const globalBindingBefore = keybindings[119]; // 'w'
@@ -1229,8 +1229,8 @@ Deno.test("KeySystem: two isolated instances operate with zero cross-talk with d
   sysA.init();
   sysB.init();
 
-  sysA.state.key_dest = keys.key_console;
-  sysB.state.key_dest = keys.key_game;
+  sysA.state.keyDest = keys.key_console;
+  sysB.state.keyDest = keys.key_game;
 
   // Bind 'w' differently in A vs B
   sysA.bindings.setBinding(119, "+forward");
@@ -1261,14 +1261,14 @@ Deno.test("KeySystem: two isolated instances operate with zero cross-talk with d
   assertEqual(menuKeysA.length, 0, "sysA menu hooks unaffected by sysB");
 
   // Verify global state and defaultKeySystem remain untouched
-  assertEqual(key_state.key_dest, globalDest, "global key_dest untouched");
+  assertEqual(keyState.keyDest, globalDest, "global key_dest untouched");
   assertEqual(
-    key_state.edit_line,
+    keyState.editLine,
     globalEditLine,
     "global edit_line untouched",
   );
   assertEqual(
-    keyLineString(key_lines[key_state.edit_line], 1),
+    keyLineString(keyLines[keyState.editLine], 1),
     globalLineBefore,
     "global key_lines untouched",
   );
@@ -1285,7 +1285,7 @@ Deno.test("KeySystem: line editing, cursor movement, history wraparound, and cha
     cbufAddText: (t) => cbuf.push(t),
   });
   sys.init();
-  sys.state.key_dest = keys.key_console;
+  sys.state.keyDest = keys.key_console;
 
   const pressKey = (k) => {
     sys.keyEvent(k, true);
@@ -1295,11 +1295,11 @@ Deno.test("KeySystem: line editing, cursor movement, history wraparound, and cha
     for (let i = 0; i < s.length; i++) pressKey(s.charCodeAt(i));
   };
   const currentLine = () =>
-    keyLineString(sys.tables.key_lines[sys.state.edit_line], 1);
+    keyLineString(sys.tables.keyLines[sys.state.editLine], 1);
 
   // Edit line and cursor movement on Uint8Array key_lines
   assertEqual(
-    sys.tables.key_lines[0] instanceof Uint8Array,
+    sys.tables.keyLines[0] instanceof Uint8Array,
     true,
     "key_lines rows are Uint8Array",
   );
@@ -1338,35 +1338,35 @@ Deno.test("KeySystem: line editing, cursor movement, history wraparound, and cha
 
   // Chat message prompt: printable ASCII, K_BACKSPACE (127), 31-char cap, Enter & Escape
   cbuf.length = 0;
-  sys.state.key_dest = keys.key_message;
-  sys.state.team_message = true;
+  sys.state.keyDest = keys.key_message;
+  sys.state.teamMessage = true;
   typeText("hi!");
   pressKey(K_BACKSPACE); // 127 must pass the <= 127 check
   assertEqual(
-    sys.state.chat_buffer,
+    sys.state.chatBuffer,
     "hi",
     "K_BACKSPACE (127) edits chat_buffer",
   );
   pressKey(K_ENTER);
   assertEqual(cbuf.join(""), 'say_team "hi"\n', "team chat submitted");
   assertEqual(
-    sys.state.key_dest,
+    sys.state.keyDest,
     keys.key_game,
     "key_dest returned to key_game",
   );
-  assertEqual(sys.state.chat_buffer, "", "chat_buffer cleared after Enter");
+  assertEqual(sys.state.chatBuffer, "", "chat_buffer cleared after Enter");
 
-  sys.state.key_dest = keys.key_message;
-  sys.state.team_message = false;
+  sys.state.keyDest = keys.key_message;
+  sys.state.teamMessage = false;
   typeText("a".repeat(40));
   assertEqual(
-    sys.state.chat_buffer.length,
+    sys.state.chatBuffer.length,
     31,
     "chat_buffer capped at 31 chars",
   );
   pressKey(keys.K_ESCAPE);
-  assertEqual(sys.state.key_dest, keys.key_game, "Escape exits chat mode");
-  assertEqual(sys.state.chat_buffer, "", "Escape clears chat_buffer");
+  assertEqual(sys.state.keyDest, keys.key_game, "Escape exits chat mode");
+  assertEqual(sys.state.chatBuffer, "", "Escape clears chat_buffer");
 });
 
 Deno.test("KeyBindings: setBinding, unbind, unbindAll, writeBindings, and findKeysForCommand", () => {
@@ -1458,10 +1458,10 @@ Deno.test("KeySystem: paste sanitization and structural KeyClipboardHost", async
     },
   });
   sys.init();
-  sys.state.key_dest = keys.key_console;
+  sys.state.keyDest = keys.key_console;
 
   const lineText = () =>
-    keyLineString(sys.tables.key_lines[sys.state.edit_line], 1);
+    keyLineString(sys.tables.keyLines[sys.state.editLine], 1);
 
   assertEqual(typeof pasteListener, "function", "paste listener registered");
 

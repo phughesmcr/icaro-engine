@@ -46,7 +46,7 @@ import { PROGHEADER_CRC } from "../../../src/core/server/progdefs.ts";
 import { K_F11, K_F12 } from "../../../src/platform/ports/input_port.ts";
 import { key_menu } from "../../../src/core/keys/keys.ts";
 import { keybindings } from "../../../src/core/keys/key_tables.ts";
-import { key_state } from "../../../src/core/keys/key_state.ts";
+import { keyState } from "../../../src/core/keys/key_state.ts";
 import {
   ev_function,
   OFS_RETURN,
@@ -221,11 +221,11 @@ Deno.test("csqc: Sbar_Draw is the program's with one, the engine's without", () 
     assertEqual(engineDraws.length, 0, "engine draws");
     assert(qcvm === sv_qcvm, "the server's VM wasn't restored");
 
-    key_state.key_dest = key_menu;
+    keyState.keyDest = key_menu;
     try {
       withHud({}, () => Sbar_Draw());
     } finally {
-      key_state.key_dest = 0;
+      keyState.keyDest = 0;
     }
     assertEqual(g("n_hud"), 2, "CSQC_DrawHud under a menu");
     assertEqual(g("n_scores"), 1, "no CSQC_DrawScores under a menu");

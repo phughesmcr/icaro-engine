@@ -29,7 +29,7 @@ import {
   K_UPARROW,
   key_game,
 } from "../../platform/ports/input_port.ts";
-import type { key_state_t } from "./key_state.ts";
+import type { KeyState } from "./key_state.ts";
 import { CMDLINES, keyLineString, MAXCMDLINE } from "./key_tables.ts";
 
 /** Storage key used when persisting console command history in browser storage. */
@@ -60,7 +60,7 @@ export interface KeyHistoryDefaultStore {
 /** Construction options for `KeyEditor`. */
 export interface KeyEditorOptions {
   /** Shared key and line-edit state mutated by the editor. */
-  state: key_state_t;
+  state: KeyState;
   /** `CMDLINES × MAXCMDLINE` console line ring buffer. */
   lines: Uint8Array[];
   /** Appends submitted commands or chat lines to the command buffer. */
@@ -85,7 +85,7 @@ export interface KeyEditorOptions {
   defaultHistoryStore?: KeyHistoryDefaultStore;
 }
 
-/** Returns the NUL-terminated length of a `key_lines` row (`strlen` equivalent). */
+/** Returns the NUL-terminated length of a `keyLines` row (`strlen` equivalent). */
 export function keyLineLength(line: ArrayLike<number>): number {
   let len = 0;
   while (len < MAXCMDLINE && line[len] !== 0) {
@@ -94,7 +94,7 @@ export function keyLineLength(line: ArrayLike<number>): number {
   return len;
 }
 
-/** Copies a NUL-terminated `key_lines` row into `dst` and returns the copied length. */
+/** Copies a NUL-terminated `keyLines` row into `dst` and returns the copied length. */
 export function keyCopyLine(dst: Uint8Array, src: ArrayLike<number>): number {
   const len = keyLineLength(src);
   for (let i = 0; i < len; i++) {
@@ -106,7 +106,7 @@ export function keyCopyLine(dst: Uint8Array, src: ArrayLike<number>): number {
   return len;
 }
 
-/** Returns true when two NUL-terminated `key_lines` rows contain identical bytes. */
+/** Returns true when two NUL-terminated `keyLines` rows contain identical bytes. */
 export function keyLinesEqual(
   a: ArrayLike<number>,
   b: ArrayLike<number>,
@@ -129,7 +129,7 @@ export function keyIsWordSeparator(c: number): boolean {
  * chat prompt handler (`WinQuake/keys.c`, `QuakeSpasm Quake/keys.c`).
  */
 export class KeyEditor {
-  readonly #state: key_state_t;
+  readonly #state: KeyState;
   readonly #lines: Uint8Array[];
   readonly #cbufAddText: (text: string) => void;
   readonly #printf: (fmt: string, ...args: unknown[]) => void;
@@ -204,9 +204,9 @@ export class KeyEditor {
   }
 
   #findWordBoundary(dir: number): number {
-    const workline = this.#lines[this.#state.edit_line];
+    const workline = this.#lines[this.#state.editLine];
     const len = keyLineLength(workline);
-    let pos = this.#state.key_linepos;
+    let pos = this.#state.keyLinePos;
 
     if (dir < 0) {
       while (pos > 1 && keyIsWordSeparator(workline[pos - 1])) {
@@ -237,9 +237,9 @@ export class KeyEditor {
       this.#lines[i][1] = 0;
     }
 
-    this.#state.key_linepos = 1;
-    this.#state.edit_line = 0;
-    this.#state.history_line = 0;
+    this.#state.keyLinePos = 1;
+    this.#state.editLine = 0;
+    this.#state.historyLine = 0;
     this.#currentLine[0] = CONSOLE_PROMPT_CHAR;
     this.#currentLine[1] = 0;
 
@@ -252,11 +252,11 @@ export class KeyEditor {
     const lines = text.split(/[\r\n]+/);
     for (
       let l = 0;
-      l < lines.length && this.#state.edit_line < CMDLINES - 1;
+      l < lines.length && this.#state.editLine < CMDLINES - 1;
       l++
     ) {
       const src = lines[l];
-      const line = this.#lines[this.#state.edit_line];
+      const line = this.#lines[this.#state.editLine];
       let i = 1;
       for (let j = 0; j < src.length && i < MAXCMDLINE - 1; j++) {
         const c = src.charCodeAt(j);
@@ -267,13 +267,13 @@ export class KeyEditor {
 
       line[i] = 0;
       if (i > 1) {
-        this.#state.edit_line++;
+        this.#state.editLine++;
       }
     }
 
-    this.#state.history_line = this.#state.edit_line;
-    this.#lines[this.#state.edit_line][0] = CONSOLE_PROMPT_CHAR;
-    this.#lines[this.#state.edit_line][1] = 0;
+    this.#state.historyLine = this.#state.editLine;
+    this.#lines[this.#state.editLine][0] = CONSOLE_PROMPT_CHAR;
+    this.#lines[this.#state.editLine][1] = 0;
   }
 
   /**
@@ -285,8 +285,8 @@ export class KeyEditor {
   historyShutdown(): void {
     let text = "";
     for (
-      let i = (this.#state.edit_line + 1) & (CMDLINES - 1);
-      i !== this.#state.edit_line;
+      let i = (this.#state.editLine + 1) & (CMDLINES - 1);
+      i !== this.#state.editLine;
       i = (i + 1) & (CMDLINES - 1)
     ) {
       if (this.#lines[i][1] !== 0) {
@@ -303,7 +303,7 @@ export class KeyEditor {
    * or control characters outside `32..126` are dropped (QuakeSpasm deviation).
    */
   pasteToConsole(text: string): void {
-    if (this.#state.key_linepos === MAXCMDLINE - 1) {
+    if (this.#state.keyLinePos === MAXCMDLINE - 1) {
       return;
     }
 
@@ -311,7 +311,7 @@ export class KeyEditor {
       return;
     }
 
-    const maxInsert = MAXCMDLINE - 1 - this.#state.key_linepos;
+    const maxInsert = MAXCMDLINE - 1 - this.#state.keyLinePos;
     let inslen = 0;
     for (let i = 0; i < text.length && inslen < maxInsert; i++) {
       const c = text.charCodeAt(i);
@@ -329,25 +329,25 @@ export class KeyEditor {
       return;
     }
 
-    const workline = this.#lines[this.#state.edit_line];
-    let mvlen = keyLineLength(workline) - this.#state.key_linepos;
-    if (mvlen + inslen + this.#state.key_linepos > MAXCMDLINE - 1) {
-      mvlen = MAXCMDLINE - 1 - this.#state.key_linepos - inslen;
+    const workline = this.#lines[this.#state.editLine];
+    let mvlen = keyLineLength(workline) - this.#state.keyLinePos;
+    if (mvlen + inslen + this.#state.keyLinePos > MAXCMDLINE - 1) {
+      mvlen = MAXCMDLINE - 1 - this.#state.keyLinePos - inslen;
       if (mvlen < 0) mvlen = 0;
     }
 
     if (mvlen !== 0) {
       workline.copyWithin(
-        this.#state.key_linepos + inslen,
-        this.#state.key_linepos,
-        this.#state.key_linepos + mvlen,
+        this.#state.keyLinePos + inslen,
+        this.#state.keyLinePos,
+        this.#state.keyLinePos + mvlen,
       );
     }
     for (let i = 0; i < inslen; i++) {
-      workline[this.#state.key_linepos + i] = this.#pasteScratch[i];
+      workline[this.#state.keyLinePos + i] = this.#pasteScratch[i];
     }
-    workline[this.#state.key_linepos + inslen + mvlen] = 0;
-    this.#state.key_linepos += inslen;
+    workline[this.#state.keyLinePos + inslen + mvlen] = 0;
+    this.#state.keyLinePos += inslen;
 
     this.#resetTabComplete();
   }
@@ -357,7 +357,7 @@ export class KeyEditor {
    * keys (`QuakeSpasm Quake/keys.c` `Key_Console` — johnfitz revision).
    */
   handleConsoleKey(key: number, ctrl: boolean, shift: boolean): void {
-    const workline = this.#lines[this.#state.edit_line];
+    const workline = this.#lines[this.#state.editLine];
 
     switch (key) {
       case K_ENTER: {
@@ -370,16 +370,16 @@ export class KeyEditor {
         if (
           !keyLinesEqual(
             workline,
-            this.#lines[(this.#state.edit_line - 1) & (CMDLINES - 1)],
+            this.#lines[(this.#state.editLine - 1) & (CMDLINES - 1)],
           )
         ) {
-          this.#state.edit_line = (this.#state.edit_line + 1) & (CMDLINES - 1);
+          this.#state.editLine = (this.#state.editLine + 1) & (CMDLINES - 1);
         }
 
-        this.#state.history_line = this.#state.edit_line;
-        this.#lines[this.#state.edit_line][0] = CONSOLE_PROMPT_CHAR;
-        this.#lines[this.#state.edit_line][1] = 0; // johnfitz -- clear recycled slot
-        this.#state.key_linepos = 1;
+        this.#state.historyLine = this.#state.editLine;
+        this.#lines[this.#state.editLine][0] = CONSOLE_PROMPT_CHAR;
+        this.#lines[this.#state.editLine][1] = 0; // johnfitz -- clear recycled slot
+        this.#state.keyLinePos = 1;
         this.historyShutdown();
 
         this.#onSubmit();
@@ -392,30 +392,30 @@ export class KeyEditor {
 
       case K_BACKSPACE:
         this.#resetTabComplete();
-        if (this.#state.key_linepos > 1) {
+        if (this.#state.keyLinePos > 1) {
           const numchars = ctrl ?
-            this.#state.key_linepos - this.#findWordBoundary(-1) :
+            this.#state.keyLinePos - this.#findWordBoundary(-1) :
             1;
           const len = keyLineLength(workline);
           workline.copyWithin(
-            this.#state.key_linepos - numchars,
-            this.#state.key_linepos,
+            this.#state.keyLinePos - numchars,
+            this.#state.keyLinePos,
             len + 1,
           );
-          this.#state.key_linepos -= numchars;
+          this.#state.keyLinePos -= numchars;
         }
         return;
 
       case K_DEL:
         this.#resetTabComplete();
-        if (workline[this.#state.key_linepos] !== 0) {
+        if (workline[this.#state.keyLinePos] !== 0) {
           const numchars = ctrl ?
-            this.#findWordBoundary(1) - this.#state.key_linepos :
+            this.#findWordBoundary(1) - this.#state.keyLinePos :
             1;
           const len = keyLineLength(workline);
           workline.copyWithin(
-            this.#state.key_linepos,
-            this.#state.key_linepos + numchars,
+            this.#state.keyLinePos,
+            this.#state.keyLinePos + numchars,
             len + 1,
           );
         }
@@ -425,7 +425,7 @@ export class KeyEditor {
         if (ctrl) {
           this.#scrollConsole(0, true);
         } else {
-          this.#state.key_linepos = 1;
+          this.#state.keyLinePos = 1;
         }
         this.#resetTabComplete();
         return;
@@ -434,7 +434,7 @@ export class KeyEditor {
         if (ctrl) {
           this.#resetBackscroll();
         } else {
-          this.#state.key_linepos = keyLineLength(workline);
+          this.#state.keyLinePos = keyLineLength(workline);
         }
         this.#resetTabComplete();
         return;
@@ -456,11 +456,11 @@ export class KeyEditor {
         return;
 
       case K_LEFTARROW:
-        if (this.#state.key_linepos > 1) {
+        if (this.#state.keyLinePos > 1) {
           if (ctrl) {
-            this.#state.key_linepos = this.#findWordBoundary(-1);
+            this.#state.keyLinePos = this.#findWordBoundary(-1);
           } else {
-            this.#state.key_linepos--;
+            this.#state.keyLinePos--;
           }
           this.#resetTabComplete();
         }
@@ -468,22 +468,22 @@ export class KeyEditor {
 
       case K_RIGHTARROW: {
         const len = keyLineLength(workline);
-        if (len === this.#state.key_linepos) {
+        if (len === this.#state.keyLinePos) {
           // At end of line, copy next character from the previous command.
           const prev = this.#lines[
-            (this.#state.edit_line + (CMDLINES - 1)) & (CMDLINES - 1)
+            (this.#state.editLine + (CMDLINES - 1)) & (CMDLINES - 1)
           ];
-          if (keyLineLength(prev) <= this.#state.key_linepos) {
+          if (keyLineLength(prev) <= this.#state.keyLinePos) {
             return;
           }
-          workline[this.#state.key_linepos] = prev[this.#state.key_linepos];
-          workline[this.#state.key_linepos + 1] = 0;
-          this.#state.key_linepos++;
+          workline[this.#state.keyLinePos] = prev[this.#state.keyLinePos];
+          workline[this.#state.keyLinePos + 1] = 0;
+          this.#state.keyLinePos++;
         } else {
           if (ctrl) {
-            this.#state.key_linepos = this.#findWordBoundary(1);
+            this.#state.keyLinePos = this.#findWordBoundary(1);
           } else {
-            this.#state.key_linepos++;
+            this.#state.keyLinePos++;
           }
         }
         this.#resetTabComplete();
@@ -491,54 +491,54 @@ export class KeyEditor {
       }
 
       case K_UPARROW: {
-        if (this.#state.history_line === this.#state.edit_line) {
+        if (this.#state.historyLine === this.#state.editLine) {
           keyCopyLine(this.#currentLine, workline);
         }
 
-        const historyLineLast = this.#state.history_line;
+        const historyLineLast = this.#state.historyLine;
         do {
-          this.#state.history_line = (this.#state.history_line - 1) &
+          this.#state.historyLine = (this.#state.historyLine - 1) &
             (CMDLINES - 1);
         } while (
-          this.#state.history_line !== this.#state.edit_line &&
-          this.#lines[this.#state.history_line][1] === 0
+          this.#state.historyLine !== this.#state.editLine &&
+          this.#lines[this.#state.historyLine][1] === 0
         );
 
-        if (this.#state.history_line === this.#state.edit_line) {
-          this.#state.history_line = historyLineLast;
+        if (this.#state.historyLine === this.#state.editLine) {
+          this.#state.historyLine = historyLineLast;
           return;
         }
 
         this.#resetTabComplete();
-        this.#state.key_linepos = keyCopyLine(
+        this.#state.keyLinePos = keyCopyLine(
           workline,
-          this.#lines[this.#state.history_line],
+          this.#lines[this.#state.historyLine],
         );
         return;
       }
 
       case K_DOWNARROW:
-        if (this.#state.history_line === this.#state.edit_line) {
+        if (this.#state.historyLine === this.#state.editLine) {
           return;
         }
 
         this.#resetTabComplete();
 
         do {
-          this.#state.history_line = (this.#state.history_line + 1) &
+          this.#state.historyLine = (this.#state.historyLine + 1) &
             (CMDLINES - 1);
         } while (
-          this.#state.history_line !== this.#state.edit_line &&
-          this.#lines[this.#state.history_line][1] === 0
+          this.#state.historyLine !== this.#state.editLine &&
+          this.#lines[this.#state.historyLine][1] === 0
         );
 
         // Vanilla only reset the prompt here; QuakeSpasm restores what was being typed.
-        if (this.#state.history_line === this.#state.edit_line) {
-          this.#state.key_linepos = keyCopyLine(workline, this.#currentLine);
+        if (this.#state.historyLine === this.#state.editLine) {
+          this.#state.keyLinePos = keyCopyLine(workline, this.#currentLine);
         } else {
-          this.#state.key_linepos = keyCopyLine(
+          this.#state.keyLinePos = keyCopyLine(
             workline,
-            this.#lines[this.#state.history_line],
+            this.#lines[this.#state.historyLine],
           );
         }
         return;
@@ -547,7 +547,7 @@ export class KeyEditor {
         if (shift) { // Shift+Ins paste
           this.#requestClipboardPaste();
         } else if (!ctrl) {
-          this.#state.key_insert ^= 1;
+          this.#state.keyInsert ^= 1;
         }
         this.#resetTabComplete();
         return;
@@ -566,8 +566,8 @@ export class KeyEditor {
           this.#printf(keyLineString(workline, 0) + "\n");
           workline[0] = CONSOLE_PROMPT_CHAR;
           workline[1] = 0;
-          this.#state.key_linepos = 1;
-          this.#state.history_line = this.#state.edit_line;
+          this.#state.keyLinePos = 1;
+          this.#state.historyLine = this.#state.editLine;
           this.#resetTabComplete();
           return;
         }
@@ -591,33 +591,33 @@ export class KeyEditor {
    * cursor (`QuakeSpasm Quake/keys.c` `Char_Console`).
    */
   handleConsoleChar(key: number): void {
-    if (this.#state.key_linepos >= MAXCMDLINE - 1) {
+    if (this.#state.keyLinePos >= MAXCMDLINE - 1) {
       return;
     }
 
-    const workline = this.#lines[this.#state.edit_line];
-    const atEnd = workline[this.#state.key_linepos] === 0;
+    const workline = this.#lines[this.#state.editLine];
+    const atEnd = workline[this.#state.keyLinePos] === 0;
 
     this.#resetTabComplete(); // johnfitz
 
-    if (this.#state.key_insert !== 0 && !atEnd) {
+    if (this.#state.keyInsert !== 0 && !atEnd) {
       // Shift text right to make room for the inserted byte.
       workline[MAXCMDLINE - 2] = 0;
       const len = keyLineLength(workline);
       workline.copyWithin(
-        this.#state.key_linepos + 1,
-        this.#state.key_linepos,
+        this.#state.keyLinePos + 1,
+        this.#state.keyLinePos,
         len + 1,
       );
-      workline[this.#state.key_linepos] = key;
+      workline[this.#state.keyLinePos] = key;
     } else {
-      workline[this.#state.key_linepos] = key;
+      workline[this.#state.keyLinePos] = key;
       if (atEnd) {
-        workline[this.#state.key_linepos + 1] = 0;
+        workline[this.#state.keyLinePos + 1] = 0;
       }
     }
 
-    this.#state.key_linepos++;
+    this.#state.keyLinePos++;
   }
 
   /**
@@ -627,23 +627,23 @@ export class KeyEditor {
    */
   handleMessageKey(key: number): void {
     if (key === K_ENTER) {
-      if (this.#state.team_message) {
+      if (this.#state.teamMessage) {
         this.#cbufAddText('say_team "');
       } else {
         this.#cbufAddText('say "');
       }
 
-      this.#cbufAddText(this.#state.chat_buffer);
+      this.#cbufAddText(this.#state.chatBuffer);
       this.#cbufAddText('"\n');
 
-      this.#state.key_dest = key_game;
-      this.#state.chat_buffer = "";
+      this.#state.keyDest = key_game;
+      this.#state.chatBuffer = "";
       return;
     }
 
     if (key === K_ESCAPE) {
-      this.#state.key_dest = key_game;
-      this.#state.chat_buffer = "";
+      this.#state.keyDest = key_game;
+      this.#state.chatBuffer = "";
       return;
     }
 
@@ -652,10 +652,10 @@ export class KeyEditor {
     }
 
     if (key === K_BACKSPACE) {
-      if (this.#state.chat_buffer.length > 0) {
-        this.#state.chat_buffer = this.#state.chat_buffer.substring(
+      if (this.#state.chatBuffer.length > 0) {
+        this.#state.chatBuffer = this.#state.chatBuffer.substring(
           0,
-          this.#state.chat_buffer.length - 1,
+          this.#state.chatBuffer.length - 1,
         );
       }
       return;
@@ -664,16 +664,16 @@ export class KeyEditor {
     this.handleMessageChar(key);
   }
 
-  /** Appends a single printable ASCII character to `chat_buffer` up to 31 chars. */
+  /** Appends a single printable ASCII character to `chatBuffer` up to 31 chars. */
   handleMessageChar(key: number): void {
     if (key < 32 || key > 126) {
       return;
     }
 
-    if (this.#state.chat_buffer.length === CHAT_BUFFER_MAX) {
+    if (this.#state.chatBuffer.length === CHAT_BUFFER_MAX) {
       return; // all full
     }
 
-    this.#state.chat_buffer += String.fromCharCode(key);
+    this.#state.chatBuffer += String.fromCharCode(key);
   }
 }
