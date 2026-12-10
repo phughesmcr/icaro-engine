@@ -256,19 +256,12 @@ function _WT_BuildSequencedPacket(
   sock: QSocket,
   data: Uint8Array,
   dataLength: number,
-  forceHeader = false,
 ): Uint8Array {
   const conn = _WT_Connection(sock);
-  if (conn == null) {
-    const seq = new NetChannel_Sequencer();
-    return seq.buildPacket(sock, data, dataLength, forceHeader);
-  }
-  return NetChannel_EnsureSequencer(conn).buildPacket(
-    sock,
-    data,
-    dataLength,
-    forceHeader,
-  );
+  const seq = conn == null ?
+    new NetChannel_Sequencer() :
+    NetChannel_EnsureSequencer(conn);
+  return seq.buildPacket(sock, data, dataLength);
 }
 
 /**
@@ -612,20 +605,7 @@ export async function WT_CreateRoom(
 
     try {
       const json = new TextDecoder().decode(data);
-      const parsed = JSON.parse(json);
-
-      // Legacy server compatibility: older builds returned a room list
-      // instead of the created room object.
-      if (Array.isArray(parsed) === true) {
-        if (parsed.length <= 0) {
-          throw new Error("Server returned an empty room list");
-        }
-
-        const newestRoom = parsed[parsed.length - 1];
-        room = newestRoom;
-      } else {
-        room = parsed;
-      }
+      room = JSON.parse(json);
     } catch (e) {
       const parseError = e instanceof Error ? e.message : String(e);
       throw new Error("Failed to parse room create response: " + parseError, {
@@ -1572,7 +1552,7 @@ export function WT_QSendMessage(sock: QSocket, data: wt_message_t): NetSent {
   }
 
   // Frame the message: [length:2][data...]
-  const packet = _WT_BuildSequencedPacket(sock, data.data, data.cursize, true);
+  const packet = _WT_BuildSequencedPacket(sock, data.data, data.cursize);
   const frame = NetChannel_FramePacket(packet);
 
   // Send asynchronously - QUIC handles reliability
@@ -1658,7 +1638,7 @@ export function WT_SendUnreliableMessage(
     return 1;
   }
 
-  const packet = _WT_BuildSequencedPacket(sock, data.data, data.cursize, true);
+  const packet = _WT_BuildSequencedPacket(sock, data.data, data.cursize);
 
   // Send via unreliable datagrams
   conn.datagramWriter.write(packet).catch(() => {

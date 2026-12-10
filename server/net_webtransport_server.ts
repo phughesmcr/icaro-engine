@@ -152,23 +152,12 @@ function _buildSequencedPacket(
   sock: QSocket,
   data: Uint8Array,
   dataLength: number,
-  forceHeader = false,
 ): Uint8Array {
   const conn = accept.conn(sock);
-  if (conn === null) {
-    return new NetChannel_Sequencer().buildPacket(
-      sock,
-      data,
-      dataLength,
-      forceHeader,
-    );
-  }
-  return NetChannel_EnsureSequencer(conn).buildPacket(
-    sock,
-    data,
-    dataLength,
-    forceHeader,
-  );
+  const seq = conn === null ?
+    new NetChannel_Sequencer() :
+    NetChannel_EnsureSequencer(conn);
+  return seq.buildPacket(sock, data, dataLength);
 }
 
 function _disableOutboundDatagrams(
