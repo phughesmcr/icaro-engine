@@ -52,6 +52,9 @@ for building the engine itself. All of it is Icaro's own.
 - Content other than LibreQuake has been played over MCP for only a second.
   (unchecked)
 - `tools/agent/icaro_env.py` isn't linted or run in CI.
+- The MCP server has no `act` tool.
+- No test covers the `rl` tier's `secret` reward weight, weapon impulses, or
+  strafe and look signs. (unchecked)
 
 ## Projects
 
@@ -63,15 +66,16 @@ for building the engine itself. All of it is Icaro's own.
 | Measure which observation an agent plays best with | later | tokens and success per level |
 | Step a server that runs in the Worker | missing | `?agent=` keeps the server on the page |
 
-Undecided: whether `window.icaro` should need `?agent=` in production, whether
-agents may join the public lobby and how they're labelled, and whether a
-benchmark should see other players as NetQuake or QuakeWorld shows them.
+Undecided: whether `window.icaro` should need `?agent=` in production, and
+whether a benchmark should see other players as NetQuake or QuakeWorld shows
+them.
 
 ## Decisions
 
 - The debugging page globals (`window.sv`, `cl`, `scene` and the rest) stay in
   production builds. They aren't part of the dev tools.
 - MCP over HTTP listens on `127.0.0.1` only, with a token and an Origin check.
+- Bots don't join public lobby rooms.
 - Dev tools are never console commands, cvars, builtins or protocol messages,
   and their writes need this process to run the server with only loopback
   clients.
