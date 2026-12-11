@@ -28,7 +28,6 @@ const { srcCommand } = await import("../../src/core/console/cmd_state.ts");
 const { cvarFindVar, cvarSet } = await import(
   "../../src/core/console/cvar.ts"
 );
-const { rRefdef } = await import("../../src/core/draw/render.ts");
 
 function captureRendererState() {
   const worldEntity = rState.rWorldEntity;
@@ -537,72 +536,5 @@ Deno.test("gl_doubleeyes keeps the original console spelling", () => {
     assertEqual(glquake.gl_doubleeyes.value, 0, "console-updated value");
   } finally {
     cvarSet("gl_doubleeys", oldString);
-  }
-});
-
-// QuakeSpasm and Ironwail gl_rmain.c. id's 4096 clips the sky of large maps.
-Deno.test("R_SetupGL takes the far plane from gl_farclip", () => {
-  gl_rmisc.rInit();
-  const oldString = gl_rmain.gl_farclip.string;
-  const defaultString = gl_rmain.gl_farclip.defaultString;
-  rRefdef.vrect.x = 0;
-  rRefdef.vrect.y = 0;
-  rRefdef.vrect.width = 320;
-  rRefdef.vrect.height = 200;
-  rRefdef.fovY = 70;
-
-  try {
-    cvarSet("gl_farclip", defaultString);
-    gl_rmain.rSetupGL();
-    assertEqual(rState.camera.near, 4, "near on creation");
-    assertEqual(rState.camera.far, 65536, "far on creation");
-
-    cvarSet("gl_farclip", "4096");
-    gl_rmain.rSetupGL();
-    assertEqual(rState.camera.far, 4096, "far after gl_farclip 4096");
-  } finally {
-    cvarSet("gl_farclip", oldString);
-  }
-});
-
-Deno.test("R_SetupGL puts the r_waterwarp 2 FOV scales on the camera", () => {
-  gl_rmisc.rInit();
-  rRefdef.vrect.x = 0;
-  rRefdef.vrect.y = 0;
-  rRefdef.vrect.width = 320;
-  rRefdef.vrect.height = 200;
-  rRefdef.fovY = 70;
-  const oldX = rState.fovScaleX;
-  const oldY = rState.fovScaleY;
-
-  try {
-    rState.fovScaleX = 1;
-    rState.fovScaleY = 1;
-    gl_rmain.rSetupGL();
-    assertEqual(rState.camera.fov, 70, "fov unscaled");
-    assertEqual(rState.camera.aspect, 1.6, "aspect unscaled");
-
-    rState.fovScaleX = 0.97;
-    rState.fovScaleY = 1.03;
-    gl_rmain.rSetupGL();
-    const tanY = Math.tan(70 * Math.PI / 360) * 1.03;
-    assertEqual(
-      Math.abs(Math.tan(rState.camera.fov * Math.PI / 360) - tanY) < 1e-9,
-      true,
-      "tan( fov_y / 2 ) scaled by 1.03",
-    );
-    // the width scales by 0.97, whatever the height does
-    const tanX = Math.tan(rState.camera.fov * Math.PI / 360) *
-      rState.camera.aspect;
-    const wantX = Math.tan(70 * Math.PI / 360) * 1.6 * 0.97;
-    assertEqual(
-      Math.abs(tanX - wantX) < 1e-9,
-      true,
-      "tan( fov_x / 2 ) by 0.97",
-    );
-  } finally {
-    rState.fovScaleX = oldX;
-    rState.fovScaleY = oldY;
-    gl_rmain.rSetupGL();
   }
 });

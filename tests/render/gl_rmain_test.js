@@ -25,8 +25,14 @@ const { vectorSubtract, vectorLength } = await import(
 const gl_rlight = await import("../../src/render/gl_rlight.ts");
 const THREE = await import("three");
 const types_mod = await import("../../src/core/model/mod_types.ts");
-const { rOrigin, vpn, vright, vup } = await import(
+const { rOrigin, rRefdef, r_waterwarp, vpn, vright, vup } = await import(
   "../../src/core/draw/render.ts"
+);
+const { rBound } = await import("../../src/core/draw/r_bind.ts");
+const { rState } = await import("../../src/render/r_state.ts");
+const gl_rmisc = await import("../../src/render/gl_rmisc.ts");
+const { CONTENTS_EMPTY, CONTENTS_WATER } = await import(
+  "../../src/core/model/bspfile.ts"
 );
 const { conSetPrintFunctions } = await import(
   "../../src/core/common/common.ts"
@@ -882,5 +888,136 @@ Deno.test("gl_clear defaults to 1, and an off-screen view clears colour whatever
     rPostprocessBeginView(fake, false, 0, 0);
     vidState.renderer = oldRenderer;
     glquake.gl_clear.value = oldClear;
+  }
+});
+
+// QuakeSpasm and Ironwail gl_rmain.c. id's 4096 clips the sky of large maps.
+Deno.test("R_SetupGL takes the far plane from gl_farclip", () => {
+  gl_rmisc.rInit();
+  const oldString = gl_rmain.gl_farclip.string;
+  const defaultString = gl_rmain.gl_farclip.defaultString;
+  const oldRect = { ...rRefdef.vrect };
+  const oldFovY = rRefdef.fovY;
+  rRefdef.vrect.x = 0;
+  rRefdef.vrect.y = 0;
+  rRefdef.vrect.width = 320;
+  rRefdef.vrect.height = 200;
+  rRefdef.fovY = 70;
+
+  try {
+    cvar.cvarSet("gl_farclip", defaultString);
+    gl_rmain.rSetupGL();
+    assertEqual(rState.camera.near, 4, "near on creation");
+    assertEqual(rState.camera.far, 65536, "far on creation");
+
+    cvar.cvarSet("gl_farclip", "4096");
+    gl_rmain.rSetupGL();
+    assertEqual(rState.camera.far, 4096, "far after gl_farclip 4096");
+  } finally {
+    cvar.cvarSet("gl_farclip", oldString);
+    Object.assign(rRefdef.vrect, oldRect);
+    rRefdef.fovY = oldFovY;
+  }
+});
+
+Deno.test("R_SetupGL puts the r_waterwarp 2 FOV scales on the camera", () => {
+  gl_rmisc.rInit();
+  const oldRect = { ...rRefdef.vrect };
+  const oldFovY = rRefdef.fovY;
+  rRefdef.vrect.x = 0;
+  rRefdef.vrect.y = 0;
+  rRefdef.vrect.width = 320;
+  rRefdef.vrect.height = 200;
+  rRefdef.fovY = 70;
+  const oldX = rState.fovScaleX;
+  const oldY = rState.fovScaleY;
+
+  try {
+    rState.fovScaleX = 1;
+    rState.fovScaleY = 1;
+    gl_rmain.rSetupGL();
+    assertEqual(rState.camera.fov, 70, "fov unscaled");
+    assertEqual(rState.camera.aspect, 1.6, "aspect unscaled");
+
+    rState.fovScaleX = 0.97;
+    rState.fovScaleY = 1.03;
+    gl_rmain.rSetupGL();
+    const tanY = Math.tan(70 * Math.PI / 360) * 1.03;
+    assertNear(
+      Math.tan(rState.camera.fov * Math.PI / 360),
+      tanY,
+      1e-9,
+      "tan( fov_y / 2 ) scaled by 1.03",
+    );
+    // the width scales by 0.97, whatever the height does
+    const tanX = Math.tan(rState.camera.fov * Math.PI / 360) *
+      rState.camera.aspect;
+    assertNear(
+      tanX,
+      Math.tan(70 * Math.PI / 360) * 1.6 * 0.97,
+      1e-9,
+      "tan( fov_x / 2 ) by 0.97",
+    );
+  } finally {
+    rState.fovScaleX = oldX;
+    rState.fovScaleY = oldY;
+    gl_rmain.rSetupGL();
+    Object.assign(rRefdef.vrect, oldRect);
+    rRefdef.fovY = oldFovY;
+  }
+});
+
+Deno.test("R_SetupFrame wobbles the FOV with r_waterwarp 2 in a liquid and resets it after", () => {
+  const oldFrame = rBound.rFrame;
+  const oldLeaf = rState.rViewLeaf;
+  const oldWarp = r_waterwarp.value;
+  const oldX = rState.fovScaleX;
+  const oldY = rState.fovScaleY;
+  const time = 0.5;
+  const frame = {
+    maxclients: 1,
+    forceunderwater: false,
+    time,
+    lightstyles: [],
+  };
+
+  try {
+    rBound.rFrame = frame;
+    r_waterwarp.value = 2;
+    rState.rViewLeaf = { contents: CONTENTS_WATER };
+    gl_rmain.rSetupFrame();
+    assertNear(
+      rState.fovScaleX,
+      0.97 + Math.sin(time * 1.5) * 0.03,
+      1e-12,
+      "x",
+    );
+    assertNear(
+      rState.fovScaleY,
+      1.03 - Math.sin(time * 1.5) * 0.03,
+      1e-12,
+      "y",
+    );
+
+    rState.rViewLeaf = { contents: CONTENTS_EMPTY };
+    gl_rmain.rSetupFrame();
+    assertEqual(rState.fovScaleX, 1, "x reset leaving the liquid");
+    assertEqual(rState.fovScaleY, 1, "y reset leaving the liquid");
+
+    frame.forceunderwater = true;
+    gl_rmain.rSetupFrame();
+    assertEqual(rState.fovScaleX !== 1, true, "forced underwater in air");
+
+    frame.forceunderwater = false;
+    rState.rViewLeaf = { contents: CONTENTS_WATER };
+    r_waterwarp.value = 1;
+    gl_rmain.rSetupFrame();
+    assertEqual(rState.fovScaleX, 1, "r_waterwarp 1 is the screen warp");
+  } finally {
+    rBound.rFrame = oldFrame;
+    rState.rViewLeaf = oldLeaf;
+    r_waterwarp.value = oldWarp;
+    rState.fovScaleX = oldX;
+    rState.fovScaleY = oldY;
   }
 });

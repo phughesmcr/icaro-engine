@@ -8,7 +8,10 @@
 // buffer to copy from between render() calls (WebGPU reads the swap chain
 // texture, WebGL2 throws), so while a pass is wanted rRenderView draws the
 // view into viewTarget instead, rWarpScreen warps it into warpTarget, and
-// rGammaCorrect draws the result to the canvas.
+// rGammaCorrect draws the result to the canvas. When the warp is the only
+// pass (gamma and contrast 1, no r_softemu, no blend to apply) rWarpScreen
+// draws to the canvas itself, as Ironwail's one R_WarpScaleView pass does, and
+// warpTarget is never made.
 //
 // The targets are half-float in the working (linear) colour space, as three's
 // own frame buffer target, so dark scenes keep their precision.
@@ -101,6 +104,11 @@ export function rPostprocessSource(): THREE.Texture | null {
   return source === null ? null : source.texture;
 }
 
+/** The width over the height of the texture rPostprocessSource gives. */
+export function rPostprocessSourceAspect(): number {
+  return source === null ? 1 : source.width / source.height;
+}
+
 /** True once rWarpScreen has warped this frame's view. */
 export function rPostprocessWarped(): boolean {
   return source !== null && source === warpTarget;
@@ -122,7 +130,11 @@ export function rPostprocessWarpDone(r: RendererLike): void {
   r.setRenderTarget(null);
 }
 
-/** Called by rGammaCorrect once it has drawn the view to the canvas. */
+/**
+ * Called by rGammaCorrect, or by rWarpScreen when it drew the view to the
+ * canvas itself (the gamma pass had nothing to add), once the view is on the
+ * canvas.
+ */
 export function rPostprocessPresented(): void {
   pending = false;
   source = null;
