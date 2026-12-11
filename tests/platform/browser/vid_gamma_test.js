@@ -34,6 +34,7 @@ const { CONTENTS_EMPTY, CONTENTS_WATER } = await import(
   "../../../src/core/model/bspfile.ts"
 );
 const { gl_polyblend } = await import("../../../src/render/glquake.ts");
+const { r_softemu } = await import("../../../src/render/gl_softemu.ts");
 // The renderer reads gamma and contrast from the frame, which vRenderView
 // fills from the cvars; these tests write the frame directly.
 const { TR_BindClient, clFrame } = await import(
@@ -123,6 +124,8 @@ function gammaRenderer() {
     render(scene, camera) {
       const mesh = scene.children[0];
       const u = mesh.material.userData.uniforms;
+      // r_softemu's palette table bake is a render too, not a gamma pass
+      if (u === undefined) return;
       this.renders.push({
         autoClear: this.autoClear,
         target: this.target,
@@ -302,6 +305,82 @@ Deno.test("gl_polyblend 0 applies the view blend in the gamma pass", () => {
     clFrame.v_contrast = old[1];
     r_waterwarp.value = old[2];
     gl_polyblend.value = oldPolyblend;
+    clFrame.vBlend.set(oldBlend);
+  }
+});
+
+Deno.test("r_softemu applies the view blend in the palette pass whatever gl_polyblend is", () => {
+  const old = [clFrame.v_gamma, clFrame.v_contrast, r_waterwarp.value];
+  const oldPolyblend = gl_polyblend.value;
+  const oldSoftemu = r_softemu.value;
+  const oldBlend = Array.from(clFrame.vBlend);
+  const r = gammaRenderer();
+  try {
+    vidSetTestRenderer(r, 1);
+    clFrame.v_gamma = 1;
+    clFrame.v_contrast = 1;
+    r_waterwarp.value = 0;
+    r_softemu.value = 1;
+    clFrame.vBlend.set([0, 1, 0, 0.25]);
+
+    // Ironwail blends only with gl_polyblend 1; Icaro's pass also does for 0
+    for (const polyblend of [1, 0]) {
+      gl_polyblend.value = polyblend;
+      assertEqual(
+        rPostprocessWanted(),
+        true,
+        `gl_polyblend ${polyblend}: pass`,
+      );
+      renderView(r, 64, 48);
+      const before = r.renders.length;
+      rGammaCorrect();
+      assertEqual(
+        r.renders.length,
+        before + 1,
+        `gl_polyblend ${polyblend}: drawn`,
+      );
+      assertEqual(
+        r.renders[before].blend.join(),
+        "0,1,0,0.25",
+        `gl_polyblend ${polyblend}: the blend`,
+      );
+    }
+  } finally {
+    vidSetTestRenderer(null, 1);
+    rPostprocessContextRestored();
+    clFrame.v_gamma = old[0];
+    clFrame.v_contrast = old[1];
+    r_waterwarp.value = old[2];
+    gl_polyblend.value = oldPolyblend;
+    r_softemu.value = oldSoftemu;
+    clFrame.vBlend.set(oldBlend);
+  }
+});
+
+Deno.test("with every tint off (blend alpha 0) gl_polyblend 0 needs no off-screen pass", () => {
+  const old = [clFrame.v_gamma, clFrame.v_contrast, r_waterwarp.value];
+  const oldPolyblend = gl_polyblend.value;
+  const oldSoftemu = r_softemu.value;
+  const oldBlend = Array.from(clFrame.vBlend);
+  const r = gammaRenderer();
+  try {
+    vidSetTestRenderer(r, 1);
+    clFrame.v_gamma = 1;
+    clFrame.v_contrast = 1;
+    r_waterwarp.value = 0;
+    r_softemu.value = 0;
+    gl_polyblend.value = 0;
+    // gl_cshiftpercent 0 gives vBlend[3] 0 (view.ts)
+    clFrame.vBlend.set([1, 0, 0, 0]);
+    assertEqual(rPostprocessWanted(), false, "no pass");
+  } finally {
+    vidSetTestRenderer(null, 1);
+    rPostprocessContextRestored();
+    clFrame.v_gamma = old[0];
+    clFrame.v_contrast = old[1];
+    r_waterwarp.value = old[2];
+    gl_polyblend.value = oldPolyblend;
+    r_softemu.value = oldSoftemu;
     clFrame.vBlend.set(oldBlend);
   }
 });

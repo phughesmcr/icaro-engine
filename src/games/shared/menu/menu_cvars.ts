@@ -119,7 +119,6 @@ export const advancedPages: MenuCvarPage[] = [
 			{ label: 'Blend damage', cvar: 'gl_cshiftpercent_damage', min: 0, max: 100, step: 10 },
 			{ label: 'Blend bonus', cvar: 'gl_cshiftpercent_bonus', min: 0, max: 100, step: 10 },
 			{ label: 'Blend powerup', cvar: 'gl_cshiftpercent_powerup', min: 0, max: 100, step: 10 },
-			{ label: 'Screen blends', cvar: 'gl_polyblend' },
 			{ label: 'Ignore colors', cvar: 'gl_nocolors' },
 			// These three apply when textures are next uploaded: the next map
 			// for gl_picmip and gl_max_size, the next skin for gl_playermip

@@ -55,6 +55,7 @@ import {
   glLoadTexture,
   modInitSkyHook,
   modLoadClientAssets,
+  modPolyForUnlitSurfaceHook,
   modSubdivideSurfaceHook,
 } from "./mod_shared.ts";
 import { readString } from "./model_cache.ts";
@@ -791,7 +792,10 @@ export function loadFaces(ctx: BspLoadContext, lump: Lump): void {
     const tex = s.texinfo !== null ? s.texinfo.texture : null;
     if (tex !== null && tex.name.substring(0, 3) === "sky") {
       s.flags |= SURF_DRAWSKY | SURF_DRAWTILED;
-      modSubdivideSurfaceHook(s);
+      // One polygon per face, as QuakeSpasm and Ironwail do
+      // (Mod_PolyForUnlitSurface): the sky is shaded per pixel, so it has no
+      // seams to subdivide for
+      modPolyForUnlitSurfaceHook(s);
       out[surfnum] = s;
       continue;
     }

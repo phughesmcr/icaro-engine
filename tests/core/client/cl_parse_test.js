@@ -538,7 +538,11 @@ Deno.test("a bad svc_updatestat index is a Host_Error", () => {
 
 /** Parses `bytes` under `protocol`, then restores what the parse touched */
 function withServerBytes(protocol, bytes, fn) {
-  const saved = { state: cls.state, viewentity: cl.viewentity };
+  const saved = {
+    state: cls.state,
+    viewentity: cl.viewentity,
+    playerentity: cl.playerentity,
+  };
   try {
     assert(clSetProtocol(protocol, 0), "unknown protocol");
     withServerMessage(
@@ -549,6 +553,7 @@ function withServerBytes(protocol, bytes, fn) {
     clSetProtocol(PROTOCOL_ICARO, 0);
     cls.state = saved.state;
     cl.viewentity = saved.viewentity;
+    cl.playerentity = saved.playerentity;
   }
 }
 
@@ -666,6 +671,16 @@ Deno.test("svc_setview may name an entity no update has reached yet", () => {
     clParseServerMessage(); // vParseDamage reads the entity's origin
     assertEqual(cl.viewentity, 5000, "view entity");
     assert(client.clEntities[5000] !== undefined, "no entity 5000");
+  });
+});
+
+Deno.test("the first svc_setview names the local player, a later one a camera", () => {
+  // svc_setview 1, svc_setview 5000
+  withServerBytes(15, [5, 1, 0, 5, 0x88, 0x13], () => {
+    cl.playerentity = 0;
+    clParseServerMessage();
+    assertEqual(cl.viewentity, 5000, "view entity");
+    assertEqual(cl.playerentity, 1, "player entity");
   });
 });
 

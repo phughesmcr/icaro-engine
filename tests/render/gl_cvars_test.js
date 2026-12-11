@@ -122,7 +122,11 @@ Deno.test("player skin translation honours gl_max_size and gl_playermip", () => 
 
     const sizeOf = () => {
       gl_playerskin.rTranslatePlayerSkin(0);
-      const tex = gl_playerskin.rGetPlayerSkinTexture(0);
+      const tex = gl_playerskin.rGetPlayerSkin(
+        0,
+        clEntities[1].model.cache.data,
+        0,
+      );
       return [tex.image.width, tex.image.height];
     };
 

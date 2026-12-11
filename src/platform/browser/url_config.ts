@@ -202,7 +202,6 @@ const MENU_CVARS = [
   "gl_cshiftpercent_damage",
   "gl_cshiftpercent_bonus",
   "gl_cshiftpercent_powerup",
-  "gl_polyblend",
   "gl_nocolors",
   "gl_picmip",
   "gl_max_size",
@@ -273,6 +272,8 @@ const OWN_CVARS: Readonly<Record<string, URLCfgCvarSpec>> = {
   scr_crosshairscale: { type: "float", min: 0, max: 10 },
   r_particles:        { type: "int", min: 0, max: 2 },
   r_viewmodel_quake:  { type: "bool" },
+  // no menu row: the gamma pass applies tints for 0, gl_cshiftpercent drops them
+  gl_polyblend:       { type: "bool" },
   volume:             { type: "float", min: 0, max: 1 },
   bgmvolume:          { type: "float", min: 0, max: 1 },
   sensitivity:        { type: "float", min: 0.1, max: 30 },

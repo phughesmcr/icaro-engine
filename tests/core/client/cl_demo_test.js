@@ -11,11 +11,12 @@ const demo = await import("../../../src/core/client/cl_demo.ts");
 const net = await import("../../../src/core/net/net.ts");
 const net_framing = await import("../../../src/platform/net/net_framing.ts");
 const { cl, cls } = await import("../../../src/core/client/client.ts");
-const { ca_disconnected } = await import(
+const { ca_connected, ca_disconnected } = await import(
   "../../../src/core/host/client_host.ts"
 );
 const {
   svc_nop,
+  svc_setview,
   svc_disconnect,
   PROTOCOL_VERSION,
   GAME_COOP,
@@ -206,6 +207,90 @@ Deno.test("demo recording writes each received non-keepalive message", async () 
     else Object.defineProperty(globalThis, "URL", oldURLDescriptor);
     if (oldDocumentDescriptor === undefined) delete globalThis.document;
     else Object.defineProperty(globalThis, "document", oldDocumentDescriptor);
+  }
+});
+
+Deno.test("a demo recorded under a camera starts with the player's svc_setview", async () => {
+  const oldState = cls.state;
+  const oldSignon = cls.signon;
+  const oldNetMessage = msgState.netMessage;
+  const oldNetData = net_framing.netMessage.data;
+  const oldNetMaxsize = net_framing.netMessage.maxsize;
+  const oldNetCursize = net_framing.netMessage.cursize;
+  const oldView = cl.viewentity;
+  const oldPlayer = cl.playerentity;
+  const oldMax = cl.maxclients;
+  const oldRecording = cls.demorecording;
+  const oldDemofile = cls.demofile;
+  const oldForcetrack = cls.forcetrack;
+  const oldURL = Object.getOwnPropertyDescriptor(globalThis, "URL");
+  const oldDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
+  let capturedBlob = null;
+  let recording = false;
+
+  Object.defineProperty(globalThis, "URL", {
+    configurable: true,
+    value: {
+      createObjectURL(blob) {
+        capturedBlob = blob;
+        return "blob:test-demo";
+      },
+      revokeObjectURL() {},
+    },
+  });
+  Object.defineProperty(globalThis, "document", {
+    configurable: true,
+    value: {
+      createElement() {
+        return { href: "", download: "", click() {} };
+      },
+    },
+  });
+
+  try {
+    common.szAlloc(net_framing.netMessage, 256);
+    msgState.netMessage = net_framing.netMessage;
+    cls.state = ca_connected;
+    cls.signon = 4;
+    cl.maxclients = 0;
+    cl.playerentity = 1;
+    cl.viewentity = 5;
+    cmd.cmdTokenizeString("record camera");
+    demo.clRecordF({ source: 1, client: null });
+    recording = true;
+    cmd.cmdTokenizeString("stop");
+    demo.clStopF({ source: 1, client: null });
+    recording = false;
+
+    const bytes = new Uint8Array(await capturedBlob.arrayBuffer());
+    const views = [];
+    for (let i = 0; i + 2 < bytes.length; i++) {
+      if (bytes[i] === svc_setview && bytes[i + 2] === 0) {
+        views.push(bytes[i + 1]);
+      }
+    }
+    assertEqual(views.slice(-2).join(), "1,5", "svc_setview order");
+  } finally {
+    if (recording === true) {
+      cmd.cmdTokenizeString("stop");
+      demo.clStopF({ source: 1, client: null });
+    }
+    cls.state = oldState;
+    cls.signon = oldSignon;
+    net_framing.netMessage.data = oldNetData;
+    net_framing.netMessage.maxsize = oldNetMaxsize;
+    net_framing.netMessage.cursize = oldNetCursize;
+    msgState.netMessage = oldNetMessage;
+    cl.viewentity = oldView;
+    cl.playerentity = oldPlayer;
+    cl.maxclients = oldMax;
+    cls.demorecording = oldRecording;
+    cls.demofile = oldDemofile;
+    cls.forcetrack = oldForcetrack;
+    if (oldURL === undefined) delete globalThis.URL;
+    else Object.defineProperty(globalThis, "URL", oldURL);
+    if (oldDocument === undefined) delete globalThis.document;
+    else Object.defineProperty(globalThis, "document", oldDocument);
   }
 });
 

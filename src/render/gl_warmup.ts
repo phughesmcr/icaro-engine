@@ -5,8 +5,8 @@
 // With TSL NodeMaterials and lightmap dynamic lights (no PointLight bucket
 // recompilation), each material compiles once per level. rWarmupStart compiles
 // the real scene (world BatchedMeshes exist once rNewMap has run) plus
-// throwaway stand-in meshes for lazily created water, sky, sprite and particle
-// materials so first frames do not stall on pipeline compilation.
+// throwaway stand-in meshes for lazily created water, sky, sprite, particle and
+// screen-warp materials so first frames do not stall on pipeline compilation.
 //
 // The loading plaque is held (rWarmupWhenReady) until compileAsync settles or
 // R_WARMUP_MAX_WAIT_MS elapses. Without a renderer (Deno server, headless
@@ -19,8 +19,13 @@ import {
   type RendererLike,
   vidState,
 } from "../platform/vid_state.ts";
-import { rSetupFog, rSpriteMaterial } from "./gl_rmain.ts";
+import {
+  rPolyBlendWarmupMesh,
+  rSetupFog,
+  rSpriteMaterial,
+} from "./gl_rmain.ts";
 import { rWarmupMeshes } from "./gl_rsurf.ts";
+import { rWarpWarmupMesh } from "./gl_screenwarp.ts";
 import { rGetParticleMaterial } from "./r_part.ts";
 import { conDPrintf } from "../core/common/common.ts";
 import { perfMark, perfMeasure } from "../platform/perf_marks.ts";
@@ -112,6 +117,12 @@ function rWarmupExtras(worldmodel: Model, live: FogScene): FogScene {
     _points.frustumCulled = false;
     extrasScene.add(_points);
   }
+
+  // the screen warp's material, so the first dive doesn't compile it
+  extrasScene.add(rWarpWarmupMesh());
+  // and the view blend's (rPolyBlend), first drawn by the dive's liquid tint
+  // or the first damage or pickup flash
+  extrasScene.add(rPolyBlendWarmupMesh());
 
   const level = rWarmupMeshes(worldmodel);
   for (let i = 0; i < level.length; i++) extrasScene.add(level[i]);

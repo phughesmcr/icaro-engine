@@ -630,9 +630,10 @@ export function rClear(): void {
 
   // Quakespasm-Spiked: a view without the world keeps what is behind it.
   // The off-screen target (gl_postprocess.ts) is reused from frame to frame
-  // and holds the last frame's pixels, so a view drawn into it always clears
-  // colour, whatever gl_clear says: a pixel the world doesn't cover (out of
-  // the map, past gl_farclip) would otherwise show an earlier frame.
+  // and holds the last frame's pixels, so a view that draws the world into it
+  // clears colour, whatever gl_clear says: a pixel the world doesn't cover (out
+  // of the map, past gl_farclip) would otherwise show an earlier frame. A view
+  // without the world (a CSQC view with VF_DRAWWORLD 0) keeps its colour.
   if ((gl_clear.value || rPostprocessPending()) && rDrawsWorld()) {
     vidState.renderer.setClearColor(0x000000, 1);
     vidState.renderer.clear(true, true, false);
@@ -1142,7 +1143,13 @@ export function rSetupAliasLighting(
 
         if (add > 0) {
           const world = rBound.rWorld.worldmodel;
-          if (leafBit === -2) leafBit = rDlightLeafBit(e.origin, world);
+          if (leafBit === -2) {
+            leafBit = rDlightLeafBit(
+              e.origin,
+              world,
+              e.model!.maxs[2] * 0.5,
+            );
+          }
           if (!rDlightSeesLeaf(lnum, clDlights[lnum], world, leafBit)) {
             continue;
           }
@@ -1569,6 +1576,42 @@ let polyBlendMesh:
   | null = null;
 let polyBlendScene: THREE.Scene | null = null;
 let polyBlendCamera: THREE.OrthographicCamera | null = null;
+// The same material for gl_warmup.ts to compile (a mesh has one parent)
+let polyBlendWarmupMesh: THREE.Mesh | null = null;
+
+/** Creates rPolyBlend's scene, camera and overlay mesh on first use. */
+function rPolyBlendCreate(): void {
+  if (polyBlendScene !== null) {
+    return;
+  }
+  polyBlendScene = new THREE.Scene();
+  polyBlendCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+  const geometry = new THREE.PlaneGeometry(2, 2);
+  // toneMapped: false draws R_PolyBlend's glColor4fv( vBlend ) as is, as
+  // GLQuake does. (The gamma cvar is gl_gamma.ts's pass, which runs after.)
+  const material = glCreatePolyBlendMaterial();
+  polyBlendMesh = new THREE.Mesh(geometry, material);
+  polyBlendScene.add(polyBlendMesh);
+}
+
+/**
+ * A mesh of rPolyBlend's material for gl_warmup.ts to compile with the
+ * level's pipelines, so the first tint (the first dive's liquid tint, the
+ * first damage or pickup flash) doesn't.
+ */
+export function rPolyBlendWarmupMesh(): THREE.Mesh {
+  rPolyBlendCreate();
+  if (polyBlendWarmupMesh === null) {
+    // polyBlendMesh is not null: rPolyBlendCreate made it
+    polyBlendWarmupMesh = new THREE.Mesh(
+      polyBlendMesh!.geometry,
+      polyBlendMesh!.material,
+    );
+    polyBlendWarmupMesh.frustumCulled = false;
+  }
+  return polyBlendWarmupMesh;
+}
 
 /**
  * @see WinQuake/gl_rmain.c R_PolyBlend
@@ -1609,21 +1652,10 @@ export function rPolyBlend(): void {
     return;
   }
 
-  // create overlay geometry on first use
-  if (polyBlendScene == null) {
-    polyBlendScene = new THREE.Scene();
-    polyBlendCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-
-    const geometry = new THREE.PlaneGeometry(2, 2);
-    // toneMapped: false draws R_PolyBlend's glColor4fv( vBlend ) as is, as
-    // GLQuake does. (The gamma cvar is gl_gamma.ts's pass, which runs after.)
-    const material = glCreatePolyBlendMaterial();
-    polyBlendMesh = new THREE.Mesh(geometry, material);
-    polyBlendScene.add(polyBlendMesh);
-  }
+  rPolyBlendCreate();
 
   // update blend color (values are sRGB from Quake's palette, tell Three.js to convert)
-  // polyBlendMesh is not null: created with polyBlendScene above
+  // polyBlendMesh is not null: rPolyBlendCreate made it
   polyBlendMesh!.material.color.setRGB(
     vBlend[0],
     vBlend[1],

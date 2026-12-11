@@ -177,7 +177,7 @@ export function agentMap(
  */
 export function agentMapFill(size: number, truth: boolean): number {
   if (agentReady() === false) return 0;
-  const me = clEntities[cl.viewentity];
+  const me = clEntities[cl.playerentity];
   const world = cl.worldmodel;
   if (me === undefined || me === null || world === null) return 0;
   if (world.hulls === undefined) return 0;
@@ -342,7 +342,7 @@ export function agentMapFill(size: number, truth: boolean): number {
 
   // Point entities in view, on cells the flood reached
   for (let e = 1; e < cl.numEntities; e++) {
-    if (e === cl.viewentity) continue;
+    if (e === cl.playerentity) continue;
     const ent = clEntities[e];
     if (ent === undefined || ent === null || ent.model === null) continue;
     if (ent.msgtime !== cl.mtime[0]) continue;

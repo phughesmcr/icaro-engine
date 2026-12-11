@@ -716,8 +716,8 @@ Deno.test("a player skin is translated for the MD5 header too, once, beside the 
         ent.model = mod;
         gl_playerskin.rTranslatePlayerSkin(0);
       });
-      const mdlTexture = gl_playerskin.rGetPlayerSkinTexture(0);
-      assertEqual(mdlTexture._paliashdr, mdl, base + ": .mdl translation");
+      const mdlTexture = gl_playerskin.rGetPlayerSkin(0, mdl, 0);
+      assertEqual(mdlTexture !== null, true, base + ": .mdl translation");
 
       await withEnhanced(1, () => {
         md5 = alias_mod.modEnhancedAliasHeader(mod);
@@ -726,9 +726,9 @@ Deno.test("a player skin is translated for the MD5 header too, once, beside the 
         const texture = gl_playerskin.rGetPlayerSkin(0, md5, 0);
         if (translates) {
           assertEqual(
-            texture._paliashdr,
-            md5,
-            base + ": translated for the MD5",
+            texture !== null && texture !== mdlTexture,
+            true,
+            base + ": translated for the MD5, apart from the .mdl's",
           );
           assertEqual(
             texture.image.width,

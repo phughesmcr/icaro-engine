@@ -1,4 +1,4 @@
-// Origin: WinQuake/gl_warp.c; WinQuake/gl_warp_sin.h; QuakeSpasm Quake/gl_warp.c; QuakeSpasm Quake/gl_sky.c
+// Origin: WinQuake/gl_warp.c; WinQuake/gl_warp_sin.h; QuakeSpasm Quake/gl_warp.c; QuakeSpasm Quake/gl_sky.c; QuakeSpasm Quake/gl_model.c
 // sky and water polygons
 
 import * as THREE from "three";
@@ -169,6 +169,14 @@ export function subdividePolygon(numverts: number, verts: Float32Array): void {
   }
 
   // No more subdivision needed - create a polygon
+  warpMakePoly(numverts, verts);
+}
+
+/**
+ * Adds a polygon of `verts` (numverts vec3s) to warpface, with the texture
+ * coordinates of its texinfo.
+ */
+function warpMakePoly(numverts: number, verts: Float32Array): void {
   // C reads warpface unchecked: GL_SubdivideSurface set it
   const poly = new GLPoly();
   poly.next = warpface!.polys;
@@ -208,7 +216,22 @@ export function subdividePolygon(numverts: number, verts: Float32Array): void {
  */
 export function glSubdivideSurface(fa: MSurface): void {
   warpface = fa;
+  const arr = warpFaceVerts(fa);
+  subdividePolygon(fa.numedges, arr);
+}
 
+/**
+ * One polygon for the whole face, uncut: a sky face, which the shader draws
+ * per pixel, so the seams of gl_subdivide_size have nothing to do.
+ * @see QuakeSpasm Quake/gl_model.c Mod_PolyForUnlitSurface
+ */
+export function glPolyForUnlitSurface(fa: MSurface): void {
+  warpface = fa;
+  warpMakePoly(fa.numedges, warpFaceVerts(fa));
+}
+
+/** The face's edges as a polygon: numedges vec3s, with room for a wrap vertex. */
+function warpFaceVerts(fa: MSurface): Float32Array {
   // convert edges back to a normal polygon
   const verts: number[] = [];
   let numverts = 0;
@@ -230,7 +253,7 @@ export function glSubdivideSurface(fa: MSurface): void {
   // Allocate extra room for the wrap vertex (numverts+1) * 3
   const arr = new Float32Array((numverts + 1) * 3);
   for (let i = 0; i < numverts * 3; i++) arr[i] = verts[i];
-  subdividePolygon(numverts, arr);
+  return arr;
 }
 
 /** What rInitSky reads of the sky miptex (gl_model_upload.ts builds it). */

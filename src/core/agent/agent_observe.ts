@@ -114,7 +114,7 @@ async function agentStepNow(
 
   // where the player starts, for a json observation's moved
   const world = cl.worldmodel;
-  const before = clEntities[cl.viewentity];
+  const before = clEntities[cl.playerentity];
   const known = world !== null && before !== undefined && before !== null;
   const x0 = known ? before.origin[0] : 0;
   const y0 = known ? before.origin[1] : 0;
@@ -150,7 +150,7 @@ async function agentStepNow(
   // on the player's edict was queued and not acted on, as for a weapon the
   // player hasn't got, or while a shot is still cooling down
   if (impulse !== 0 && opts.truth !== false && sv.active === true) {
-    const ed = agentEdict(cl.viewentity);
+    const ed = agentEdict(cl.playerentity);
     if (ed !== null && ed.v.impulse === impulse) {
       agentPushEvent(
         "impulse " + impulse + ": still queued, the game hasn't acted on it",
@@ -159,7 +159,7 @@ async function agentStepNow(
   }
   const obs = agentObserve(opts);
   if (typeof obs !== "string" && known && cl.worldmodel === world) {
-    const after = clEntities[cl.viewentity];
+    const after = clEntities[cl.playerentity];
     if (after !== undefined && after !== null) {
       obs.moved = Math.hypot(after.origin[0] - x0, after.origin[1] - y0);
     }

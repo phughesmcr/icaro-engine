@@ -8,7 +8,10 @@
 // buffer to copy from between render() calls (WebGPU reads the swap chain
 // texture, WebGL2 throws), so while a pass is wanted rRenderView draws the
 // view into viewTarget instead, rWarpScreen warps it into warpTarget, and
-// rGammaCorrect draws the result to the canvas.
+// rGammaCorrect draws the result to the canvas. When the warp is the only
+// pass (gamma and contrast 1, no r_softemu, no blend to apply) rWarpScreen
+// draws to the canvas itself, as Ironwail's one R_WarpScaleView pass does, and
+// warpTarget is never made.
 //
 // The targets are half-float in the working (linear) colour space, as three's
 // own frame buffer target, so dark scenes keep their precision.
@@ -58,6 +61,20 @@ function _target(
   });
 }
 
+// A 1x1 target made as the view and warp targets are, for gl_warmup.ts
+let warmupTarget: RenderTarget | null = null;
+
+/**
+ * A 1x1 target of the view target's kind, whose texture stands in for the
+ * view in gl_warmup.ts's compile of the warp material: three builds a
+ * material's program for the type and colour space of the texture it samples,
+ * and the real view's are half-float and linear.
+ */
+export function rPostprocessWarmupTarget(): RenderTarget {
+  if (warmupTarget === null) warmupTarget = _target(null, 1, 1);
+  return warmupTarget;
+}
+
 /**
  * Called by rRenderView before rClear. When wanted, binds a target of the
  * view's size in pixels (the canvas's rectangle for the view, times the
@@ -101,6 +118,11 @@ export function rPostprocessSource(): THREE.Texture | null {
   return source === null ? null : source.texture;
 }
 
+/** The width over the height of the texture rPostprocessSource gives. */
+export function rPostprocessSourceAspect(): number {
+  return source === null ? 1 : source.width / source.height;
+}
+
 /** True once rWarpScreen has warped this frame's view. */
 export function rPostprocessWarped(): boolean {
   return source !== null && source === warpTarget;
@@ -122,7 +144,11 @@ export function rPostprocessWarpDone(r: RendererLike): void {
   r.setRenderTarget(null);
 }
 
-/** Called by rGammaCorrect once it has drawn the view to the canvas. */
+/**
+ * Called by rGammaCorrect, or by rWarpScreen when it drew the view to the
+ * canvas itself (the gamma pass had nothing to add), once the view is on the
+ * canvas.
+ */
 export function rPostprocessPresented(): void {
   pending = false;
   source = null;
@@ -135,8 +161,10 @@ export function rPostprocessPresented(): void {
 export function rPostprocessContextRestored(): void {
   if (viewTarget !== null) viewTarget.dispose();
   if (warpTarget !== null) warpTarget.dispose();
+  if (warmupTarget !== null) warmupTarget.dispose();
   viewTarget = null;
   warpTarget = null;
+  warmupTarget = null;
   pending = false;
   source = null;
 }

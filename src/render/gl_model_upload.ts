@@ -15,6 +15,7 @@ import {
 import { d8to24table, vid, vidState } from "../platform/vid_state.ts";
 import { cvarRegisterVariable, cvarSetValue } from "../core/console/cvar.ts";
 import {
+  glPolyForUnlitSurface as glPolyForUnlitSurfaceWarp,
   glSubdivideSurface as glSubdivideSurfaceWarp,
   glWarpSetLoadmodel,
   rInitSky as rInitSkyWarp,
@@ -210,6 +211,11 @@ export function glLoadTexture(
   if (loadmodel != null) loadmodel._threeTextures.add(texture);
 
   return texture;
+}
+
+export function glPolyForUnlitSurface(s: MSurface): void {
+  glWarpSetLoadmodel(modelState.loadmodel);
+  glPolyForUnlitSurfaceWarp(s);
 }
 
 export function glSubdivideSurface(s: MSurface): void {
@@ -573,6 +579,7 @@ export const glModelUploader: ModelUploader = {
   loadExternalTexture: glLoadExternalTexture,
   loadExternalSkin: glLoadExternalSkin,
   subdivideSurface: glSubdivideSurface,
+  polyForUnlitSurface: glPolyForUnlitSurface,
   makeAliasModelDisplayLists: glMakeAliasModelDisplayLists,
   loadMD5MeshModel: modLoadMD5MeshModel,
   initSky: rInitSky,

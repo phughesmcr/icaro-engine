@@ -59,6 +59,7 @@ import {
   clViewcorrections,
   PlayerState,
 } from "../../../src/core/client/cl_pred.ts";
+import { vUsePrediction } from "../../../src/core/client/view.ts";
 import { read as readNetplay } from "../../../src/app/dev/netplay.ts";
 import {
   _hostFilterTime,
@@ -130,11 +131,13 @@ function withClient(fn) {
   const oldPrecache = cl.modelPrecache.slice();
   const oldTime = cl.time;
   const oldView = cl.viewentity;
+  const oldPlayer = cl.playerentity;
   const oldHealth = cl.stats[0];
   try {
     clResetPrediction();
     cl.worldmodel = worldmodel;
     cl.viewentity = 1;
+    cl.playerentity = 1;
     fn();
   } finally {
     clResetPrediction();
@@ -144,6 +147,7 @@ function withClient(fn) {
     }
     cl.time = oldTime;
     cl.viewentity = oldView;
+    cl.playerentity = oldPlayer;
     cl.stats[0] = oldHealth;
   }
 }
@@ -528,6 +532,61 @@ Deno.test("the view player's PF_FLY / PF_NOCLIP select the predicted movetype", 
       throw new Error(
         `noclip player should move inside the floor, x ${noclip[0]}`,
       );
+    }
+  });
+});
+
+Deno.test("a camera set by svc_setview leaves the player predicted and the view on the camera", () => {
+  init();
+  const setPlayer = (origin) =>
+    clSetPlayerInfo(
+      0,
+      new Float32Array(origin),
+      new Float32Array(3),
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      null,
+      1,
+    );
+  withClient(() => {
+    clResetPrediction();
+    cl.worldmodel = worldmodel;
+    cl.stats[0] = 100; // STAT_HEALTH
+    const saved = cl_nopred.value;
+    try {
+      cl_nopred.value = 0;
+      setPlayer([0, 0, 500]);
+      const cmd = idleCmd();
+      cmd.msec = 50;
+      for (let i = 0; i < 4; i++) {
+        clStoreCommand(cmd, -1 + i * 0.05);
+      }
+
+      // the view on the player draws the prediction
+      clPredictMove();
+      assert(clSimorg[2] < 500, "player falls: " + clSimorg[2]);
+      assertEqual(vUsePrediction(), true, "view on the player");
+
+      // a camera: the player is still the one predicted (its entity is
+      // never the solid box it collides with), the view is not
+      cl.viewentity = 5;
+      const before = clSimorg.slice();
+      setPlayer([0, 0, 500]);
+      clPredictMove();
+      assert(clSimorg[2] < 500, "player still predicted: " + clSimorg[2]);
+      assertNear(clSimorg[2], before[2], 0.01, "same prediction");
+      assertEqual(vUsePrediction(), false, "view on a camera");
+      assertEqual(clGetPredictedPlayer(0).serverSequence >= 0, true, "player");
+
+      // back on the player
+      cl.viewentity = 1;
+      assertEqual(vUsePrediction(), true, "view back on the player");
+    } finally {
+      cl_nopred.value = saved;
     }
   });
 });

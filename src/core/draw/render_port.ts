@@ -119,7 +119,7 @@ export interface DebugServerView {
  * What the renderer adds to a GPU texture, in its own types (the port can't
  * name three.js's). src/render/glquake.ts augments this with
  * `extends THREE.Texture` and the fields the renderer hangs on the texture
- * (`_cutout`, `_paliashdr`); core never reads them. Unaugmented, GpuTexture is
+ * (`_cutout`); core never reads them. Unaugmented, GpuTexture is
  * only the brand below.
  */
 export interface GpuTextureSlots {
@@ -194,8 +194,10 @@ export interface ModelUploader {
   ): void;
   /** Asynchronously replaces an alias model skin texture from an external image. */
   loadExternalSkin(texture: GpuTexture, name: string): void;
-  /** Subdivides a turbulent/sky surface into warped GL display polygons. */
+  /** Subdivides a turbulent surface into warped GL display polygons. */
   subdivideSurface(s: MSurface): void;
+  /** Gives a sky surface its one polygon (the sky is shaded per pixel). */
+  polyForUnlitSurface(s: MSurface): void;
   /** Builds packed vertex pose streams and triangle-strip/fan command lists for an alias model. */
   makeAliasModelDisplayLists(mod: Model, hdr: AliasHdr): void;
   /** Parses an `.md5mesh` (and optional `.md5anim`) replacement into an `AliasHdr`. */
