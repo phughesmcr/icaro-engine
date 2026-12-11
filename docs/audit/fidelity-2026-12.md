@@ -772,7 +772,7 @@ server still hosts 16.
 
 Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 
-#### N15. Point particles and scripted effects **Fixed (#878, #884, #886, #887, #889, #892, #893, #909, #912, #916, #919, #920, #922, #927, #929, #930, #937, #938, #939, #943, #944, #947, #948, #949, #950, #951, #954, #956, #960)**
+#### N15. Point particles and scripted effects **Fixed (#878, #884, #886, #887, #889, #892, #893, #909, #912, #916, #919, #920, #922, #927, #929, #930, #937, #938, #939, #943, #944, #947, #948, #949, #950, #951, #954, #956, #960, #967)**
 
 - **Area:** QuakeC, Client and Renderer. **Kind:** extension. Merges the
   QuakeC (`FTE_SV_POINTPARTICLES`, `DP_ENT_TRAILEFFECTNUM`) and renderer
@@ -884,7 +884,7 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
   `particlefont.txt` comments and zero `stretchfactor`.
   Also `diesubrand`, and `r_effect`/`r_trail` assignments outlast a config
   change.
-- **Part 30:** `texture` (with the nearest spellings), `shader`'s name,
+- **Part 30 (#967):** `texture` (with the nearest spellings), `shader`'s name,
   `tcoords`, `atlas`, `blend`'s modes and premultiplying, `beamtexstep`,
   `beamtexspeed`, the 1/128 beam scale, pictures that run on to the next row,
   and QSS's stand-ins for a missing picture. Particles and decals are each one
