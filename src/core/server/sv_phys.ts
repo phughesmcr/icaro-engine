@@ -5,7 +5,13 @@ import { sysError } from "../../platform/sys.ts";
 import { CONTENTS_EMPTY, CONTENTS_WATER } from "../model/bspfile.ts";
 import { conDPrintf, conPrintf, conWarning } from "../common/common.ts";
 import { Cvar } from "../console/cvar_registry.ts";
-import { sv_gravity } from "../common/phys_cvars.ts";
+import {
+  NQFIX_CREASE_VELOCITY,
+  NQFIX_ENTITY_GROUND,
+  NQFIX_MAXSPEED_CAP,
+  NQFIX_MAXVELOCITY_LENGTH,
+  sv_gravity,
+} from "../common/phys_cvars.ts";
 import {
   angleVectors,
   dotProduct,
@@ -179,6 +185,47 @@ export const sv_gameplayfix_bouncedownslopes = new Cvar(
   "sv_gameplayfix_bouncedownslopes",
   "0",
 );
+// Opt-in fixes for bugs on Quake Info Pool's list (quake-info-pool.net/q1/
+// bugs.htm). Each defaults to 0, Quake's own behaviour: not in id's engine or
+// any reference engine, so Quake content plays as ever unless a server turns
+// one on. The four that change player movement are also in _movevars (the
+// mask svMovefixMask builds), so pmove.ts's NetQuake prediction agrees.
+/** Bug #31: sv_maxvelocity bounds the velocity vector's length, not each component */
+export const sv_gameplayfix_maxvelocitylength = new Cvar(
+  "sv_gameplayfix_maxvelocitylength",
+  "0",
+);
+/** Bug #73: a player standing on a monster, box or player is on the ground */
+export const sv_gameplayfix_entityground = new Cvar(
+  "sv_gameplayfix_entityground",
+  "0",
+);
+/** Bug #10: a player sliding down a crease between two planes keeps its speed */
+export const sv_gameplayfix_creasevelocity = new Cvar(
+  "sv_gameplayfix_creasevelocity",
+  "0",
+);
+/** Bug #5: a player's own acceleration cannot take its speed above sv_maxspeed */
+export const sv_gameplayfix_maxspeedcap = new Cvar(
+  "sv_gameplayfix_maxspeedcap",
+  "0",
+);
+/** Bug #2: a tossed entity splashes when it crosses the waterline in flight */
+export const sv_gameplayfix_tosssplash = new Cvar(
+  "sv_gameplayfix_tosssplash",
+  "0",
+);
+
+/** The movement fixes that are on, as the NQFIX_* mask _movevars sends */
+export function svMovefixMask(): number {
+  return (sv_gameplayfix_maxvelocitylength.value !== 0 ?
+    NQFIX_MAXVELOCITY_LENGTH :
+    0) |
+    (sv_gameplayfix_entityground.value !== 0 ? NQFIX_ENTITY_GROUND : 0) |
+    (sv_gameplayfix_creasevelocity.value !== 0 ? NQFIX_CREASE_VELOCITY : 0) |
+    (sv_gameplayfix_maxspeedcap.value !== 0 ? NQFIX_MAXSPEED_CAP : 0);
+}
+
 /**
  * The sound of a tossed entity entering or leaving water; empty for none. The
  * game gives the default (setPhysicsSoundDefaults).
@@ -311,6 +358,7 @@ export function svCheckAllEnts(): void {
 
 /** @see WinQuake/sv_phys.c SV_CheckVelocity */
 export function svCheckVelocity(ent: Edict): void {
+  const lengthFix = sv_gameplayfix_maxvelocitylength.value !== 0;
   // bound velocity
   for (let i = 0; i < 3; i++) {
     if (Number.isNaN(ent.v.velocity[i])) {
@@ -323,10 +371,25 @@ export function svCheckVelocity(ent: Edict): void {
       ent.v.origin[i] = 0;
     }
 
+    if (lengthFix) {
+      continue;
+    }
+
     if (ent.v.velocity[i] > sv_maxvelocity.value) {
       ent.v.velocity[i] = sv_maxvelocity.value;
     } else if (ent.v.velocity[i] < -sv_maxvelocity.value) {
       ent.v.velocity[i] = -sv_maxvelocity.value;
+    }
+  }
+
+  if (lengthFix) {
+    // Not in id's: bug #31 (sv_gameplayfix_maxvelocitylength). id clamps each
+    // component, so a diagonal can reach sv_maxvelocity * sqrt(3) and a low
+    // setting bends the direction of a fast entity. Scale the vector instead.
+    const v = ent.v.velocity;
+    const length = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+    if (length > sv_maxvelocity.value) {
+      vectorScale(v, sv_maxvelocity.value / length, v);
     }
   }
 }
@@ -429,7 +492,13 @@ const SV_MOVER: NqMover<Edict, Trace> = {
       sysError("SV_FlyMove: !trace.ent");
     }
 
-    if (trace.plane.normal[2] > 0.7 && trace.ent.v.solid === SOLID_BSP) {
+    // Not in id's: bug #73 (sv_gameplayfix_entityground) grounds a player on
+    // any solid entity, as QuakeWorld does, not only a SOLID_BSP one
+    if (
+      trace.plane.normal[2] > 0.7 &&
+      (trace.ent.v.solid === SOLID_BSP ||
+        sv_gameplayfix_entityground.value !== 0)
+    ) {
       ent.v.flags = (ent.v.flags | 0) | FL_ONGROUND;
       ent.v.groundentity = prEdictToProg(trace.ent);
     }
@@ -459,9 +528,12 @@ const SV_MOVER: NqMover<Edict, Trace> = {
     // One player's water jump no longer stops another's step-up.
     return ((ent.v.flags | 0) & FL_WATERJUMP) === 0;
   },
+  creaseVelocity() {
+    return sv_gameplayfix_creasevelocity.value !== 0;
+  },
   land(ent, trace) {
     // C tests the walker's own solid, which a player's never is
-    if (ent.v.solid === SOLID_BSP) {
+    if (ent.v.solid === SOLID_BSP || sv_gameplayfix_entityground.value !== 0) {
       ent.v.flags = (ent.v.flags | 0) | FL_ONGROUND;
       ent.v.groundentity = prEdictToProg(trace.ent!);
     }
@@ -1370,6 +1442,12 @@ export function svPhysicsToss(ent: Edict): void {
   vectorScale(ent.v.velocity, hostTiming.hostFrametime, move);
   const trace = svPushEntity(ent, move);
   if (trace.fraction === 1) {
+    // Not in id's: bug #2 (sv_gameplayfix_tosssplash). id checks the water
+    // only after a bounce, so a grenade that crosses the waterline in flight
+    // makes no splash until it next hits a surface.
+    if (!ent.free && sv_gameplayfix_tosssplash.value !== 0) {
+      svCheckWaterTransition(ent);
+    }
     return;
   }
   if (ent.free) {

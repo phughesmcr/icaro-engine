@@ -36,6 +36,7 @@ import {
 } from "../../../src/core/progs/pr_edict.ts";
 import {
   sv_edgefriction,
+  sv_gameplayfix_entityground,
   sv_maxvelocity,
 } from "../../../src/core/server/sv_phys.ts";
 import { sv_altnoclip } from "../../../src/core/server/sv_user.ts";
@@ -608,6 +609,39 @@ Deno.test("SV_WriteMovevars sends edgefriction, sv_maxvelocity and sv_altnoclip 
     }
   } finally {
     MOVEVARS_ARGS.forEach(([cvar], i) => cvar.value = old[i]);
+  }
+});
+
+Deno.test("SV_CheckMovevars re-sends when a sv_gameplayfix_* movement option changes", () => {
+  const msg = sv.reliableDatagram;
+  const oldData = msg.data, oldMax = msg.maxsize;
+  const old = sv_gameplayfix_entityground.value;
+  try {
+    msg.data = new Uint8Array(1024);
+    msg.maxsize = 1024;
+    svCheckMovevars();
+    szClear(msg);
+
+    sv_gameplayfix_entityground.value = 1;
+    svCheckMovevars();
+    const args = stufftextOf(msg).trim().split(" ");
+    assertEqual(args.length, 15, "the mask is argument 14");
+    assertEqual(args[14], "2", "NQFIX_ENTITY_GROUND");
+    szClear(msg);
+
+    sv_gameplayfix_entityground.value = 0;
+    svCheckMovevars();
+    assertEqual(
+      stufftextOf(msg).trim().split(" ").length,
+      14,
+      "off again: the original 13 arguments",
+    );
+  } finally {
+    sv_gameplayfix_entityground.value = old;
+    svCheckMovevars();
+    szClear(msg);
+    msg.data = oldData;
+    msg.maxsize = oldMax;
   }
 });
 

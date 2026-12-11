@@ -1664,7 +1664,7 @@ function clPredictUsercmdStep(
 
 /** Bound on each _movevars value: far above any real cvar, yet finite. */
 const MOVEVARS_LIMIT = 1e9;
-const movevarsArgs = new Float64Array(13);
+const movevarsArgs = new Float64Array(14);
 
 /**
  * Console command handler for _movevars. The server sends this via svc_stufftext
@@ -1673,7 +1673,10 @@ const movevarsArgs = new Float64Array(13);
  *
  * Optional extra arguments 11, 12 and 13 carry the NetQuake edgefriction,
  * sv_maxvelocity and sv_altnoclip cvars for the NetQuake-physics mode;
- * servers that don't send them leave the WinQuake defaults.
+ * servers that don't send them leave the WinQuake defaults. Optional extra
+ * argument 14 is the mask of the server's sv_gameplayfix_* movement options
+ * (phys_cvars.ts NQFIX_*), sent only when one is on, so a _movevars without
+ * it means none: it is reset, not left as an earlier server set it.
  *
  * Deviation (FTEQW-style hardening): each value is bounded to
  * +-MOVEVARS_LIMIT, and a command with a NaN is ignored. qAtof returns
@@ -1687,7 +1690,7 @@ function clMovevarsF() {
   }
 
   const v = movevarsArgs;
-  const count = argc < 14 ? argc - 1 : 13;
+  const count = argc < 15 ? argc - 1 : 14;
   for (let i = 0; i < count; i++) {
     let x = qAtof(cmdArgv(i + 1));
     if (Number.isNaN(x)) {
@@ -1718,6 +1721,7 @@ function clMovevarsF() {
   if (count >= 13) {
     movevars.altnoclip = v[12];
   }
+  movevars.gameplayfix = count >= 14 ? v[13] | 0 : 0;
 }
 
 // Renderer/network isolation: the partial command clPredictMove runs

@@ -63,6 +63,7 @@ import {
   sv_accelerate,
   sv_edgefriction,
   sv_friction,
+  sv_gameplayfix_maxspeedcap,
   sv_idealpitchscale,
   sv_maxspeed,
   sv_stopspeed,
@@ -372,6 +373,10 @@ function svWaterJump(ent: Edict): void {
 export function svAirMove(ent: Edict): void {
   // Use cached buffer instead of allocating per-call
   const wishvel = _airmoveWishvel;
+  // Not in id's: bug #5, see nq_move.ts capAcceleratedSpeed
+  const speedcap = sv_gameplayfix_maxspeedcap.value !== 0 ?
+    sv_maxspeed.value :
+    Infinity;
 
   wishspeed = nqWishVelocity(
     ent.v.angles,
@@ -396,6 +401,7 @@ export function svAirMove(ent: Edict): void {
       wishspeed,
       sv_accelerate.value,
       hostTiming.hostFrametime,
+      speedcap,
     );
   } else {
     // not on ground, so little effect on velocity
@@ -405,6 +411,7 @@ export function svAirMove(ent: Edict): void {
       wishspeed,
       sv_accelerate.value,
       hostTiming.hostFrametime,
+      speedcap,
     );
   }
 }

@@ -89,6 +89,31 @@ export function nqFriction(
   velocity[2] = velocity[2] * newspeed;
 }
 
+/**
+ * Bug #5 (sv_gameplayfix_maxspeedcap, an opt-in deviation from id's
+ * SV_Accelerate and SV_AirAccelerate): after an acceleration, the horizontal
+ * speed may not be above the greater of speedcap (sv_maxspeed) and what it
+ * was before, so strafing, bunnyhopping and wall-hugging cannot build speed,
+ * while a rocket jump's or a knockback's velocity (already above the cap) is
+ * kept, not cut. Only the acceleration is limited, never the velocity.
+ * Infinity (the default) does nothing.
+ */
+function capAcceleratedSpeed(
+  velocity: Float32Array,
+  oldx: number,
+  oldy: number,
+  speedcap: number,
+): void {
+  const old2 = oldx * oldx + oldy * oldy;
+  const limit = speedcap * speedcap > old2 ? speedcap : Math.sqrt(old2);
+  const new2 = velocity[0] * velocity[0] + velocity[1] * velocity[1];
+  if (new2 > limit * limit) {
+    const scale = limit / Math.sqrt(new2);
+    velocity[0] *= scale;
+    velocity[1] *= scale;
+  }
+}
+
 /** @see WinQuake/sv_user.c SV_Accelerate */
 export function nqAccelerate(
   velocity: Float32Array,
@@ -96,6 +121,7 @@ export function nqAccelerate(
   wishspeed: number,
   accelerate: number,
   frametime: number,
+  speedcap = Infinity,
 ): void {
   const currentspeed = dotProduct(velocity, wishdir);
   const addspeed = wishspeed - currentspeed;
@@ -107,8 +133,13 @@ export function nqAccelerate(
     accelspeed = addspeed;
   }
 
+  const oldx = velocity[0];
+  const oldy = velocity[1];
   for (let i = 0; i < 3; i++) {
     velocity[i] += accelspeed * wishdir[i];
+  }
+  if (speedcap !== Infinity) {
+    capAcceleratedSpeed(velocity, oldx, oldy, speedcap);
   }
 }
 
@@ -125,6 +156,7 @@ export function nqAirAccelerate(
   wishspeed: number,
   accelerate: number,
   frametime: number,
+  speedcap = Infinity,
 ): void {
   const wishvel = _airWishvel;
   vectorCopy(wishveloc, wishvel);
@@ -143,8 +175,13 @@ export function nqAirAccelerate(
     accelspeed = addspeed;
   }
 
+  const oldx = velocity[0];
+  const oldy = velocity[1];
   for (let i = 0; i < 3; i++) {
     velocity[i] += accelspeed * wishvel[i];
+  }
+  if (speedcap !== Infinity) {
+    capAcceleratedSpeed(velocity, oldx, oldy, speedcap);
   }
 }
 

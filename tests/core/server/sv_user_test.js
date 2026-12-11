@@ -38,6 +38,18 @@ import {
 } from "../../../src/games/shared/protocol.ts";
 import { svWriteMovevars } from "../../../src/core/server/sv_main.ts";
 import {
+  NQFIX_CREASE_VELOCITY,
+  NQFIX_ENTITY_GROUND,
+  NQFIX_MAXSPEED_CAP,
+  NQFIX_MAXVELOCITY_LENGTH,
+} from "../../../src/core/common/phys_cvars.ts";
+import {
+  sv_gameplayfix_creasevelocity,
+  sv_gameplayfix_entityground,
+  sv_gameplayfix_maxspeedcap,
+  sv_gameplayfix_maxvelocitylength,
+} from "../../../src/core/server/sv_phys.ts";
+import {
   movevars,
   playerMove,
   PM_MOVETYPE_NOCLIP,
@@ -1048,4 +1060,46 @@ Deno.test("a late move of the level before doesn't hold back the new level's", a
     assert(client.moveSequence === 0, `sequence ${client.moveSequence}`);
     assert(client.edict.v.velocity[0] !== 0, "the move did not run");
   });
+});
+
+Deno.test("the client takes the sv_gameplayfix_* mask from _movevars argument 14, and a _movevars without it clears it", () => {
+  initPrediction();
+  const cvars = [
+    [sv_gameplayfix_maxvelocitylength, NQFIX_MAXVELOCITY_LENGTH],
+    [sv_gameplayfix_entityground, NQFIX_ENTITY_GROUND],
+    [sv_gameplayfix_creasevelocity, NQFIX_CREASE_VELOCITY],
+    [sv_gameplayfix_maxspeedcap, NQFIX_MAXSPEED_CAP],
+  ];
+  const oldCvars = cvars.map(([cvar]) => cvar.value);
+  const oldMask = movevars.gameplayfix;
+  const send = () => {
+    const msg = new SizeBuf();
+    msg.data = new Uint8Array(256);
+    msg.maxsize = 256;
+    svWriteMovevars(msg);
+    const text = stufftextOf(msg);
+    cmdExecuteString(text, srcCommand);
+    return text.trim().split(" ");
+  };
+  try {
+    cvars.forEach(([cvar]) => cvar.value = 0);
+    movevars.gameplayfix = 15;
+    assert(send().length === 14, "all at default: no 14th argument");
+    assertEqual(movevars.gameplayfix, 0, "all at default");
+
+    for (const [cvar, bit] of cvars) {
+      cvar.value = 1;
+      const args = send();
+      assertEqual(args[14], String(bit), cvar.name + " sent");
+      assertEqual(movevars.gameplayfix, bit, cvar.name + " read");
+      cvar.value = 0;
+    }
+
+    cvars.forEach(([cvar]) => cvar.value = 1);
+    send();
+    assertEqual(movevars.gameplayfix, 15, "all on");
+  } finally {
+    cvars.forEach(([cvar], i) => cvar.value = oldCvars[i]);
+    movevars.gameplayfix = oldMask;
+  }
 });

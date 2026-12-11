@@ -24,7 +24,17 @@ import {
 import { Edict } from "../../../src/core/progs/progs.ts";
 import { svRecursiveHullCheck, Trace } from "../../../src/core/server/world.ts";
 import {
+  NQFIX_CREASE_VELOCITY,
+  NQFIX_ENTITY_GROUND,
+  NQFIX_MAXSPEED_CAP,
+  NQFIX_MAXVELOCITY_LENGTH,
+} from "../../../src/core/common/phys_cvars.ts";
+import {
   sv_edgefriction,
+  sv_gameplayfix_creasevelocity,
+  sv_gameplayfix_entityground,
+  sv_gameplayfix_maxspeedcap,
+  sv_gameplayfix_maxvelocitylength,
   svAddGravity,
   svCheckStuck,
   svCheckVelocity,
@@ -44,7 +54,11 @@ import {
   sv,
 } from "../../../src/core/server/server.ts";
 import { SV_TestState } from "../../support/sv_test_state.js";
-import { movevars, pmove } from "../../../src/core/client/pmove.ts";
+import {
+  movevars,
+  pmInitBoxHull,
+  pmove,
+} from "../../../src/core/client/pmove.ts";
 import {
   cl_nqpmove,
   clPredictUsercmd,
@@ -498,7 +512,7 @@ function withNQ(fn) {
   try {
     cl_nqpmove.value = 1;
     sv_edgefriction.value = movevars.edgefriction;
-    fn();
+    return fn();
   } finally {
     cl_nqpmove.value = oldNQ;
     sv_edgefriction.value = oldEdge;
@@ -975,4 +989,173 @@ Deno.test("NQ prediction: a player stuck beyond SV_CheckStuck's reach moves out 
       `expected the server's player out, at ${ent.v.origin}`,
     );
   });
+});
+
+// The opt-in sv_gameplayfix_* movement options: the server's cvars and the
+// client's _movevars mask, set together for one test.
+function withFixes(mask, fn) {
+  const cvars = [
+    [sv_gameplayfix_maxvelocitylength, NQFIX_MAXVELOCITY_LENGTH],
+    [sv_gameplayfix_entityground, NQFIX_ENTITY_GROUND],
+    [sv_gameplayfix_creasevelocity, NQFIX_CREASE_VELOCITY],
+    [sv_gameplayfix_maxspeedcap, NQFIX_MAXSPEED_CAP],
+  ];
+  const old = cvars.map(([cvar]) => cvar.value);
+  const oldMask = movevars.gameplayfix;
+  try {
+    cvars.forEach(([cvar, bit]) => cvar.value = (mask & bit) !== 0 ? 1 : 0);
+    movevars.gameplayfix = mask;
+    return fn();
+  } finally {
+    cvars.forEach(([cvar], i) => cvar.value = old[i]);
+    movevars.gameplayfix = oldMask;
+  }
+}
+
+Deno.test("NQ prediction: sv_gameplayfix_maxvelocitylength clamps the vector as the server does", () => {
+  const run = (mask) =>
+    withFixes(mask, () =>
+      withNQ(() =>
+        runDifferential("maxvelocity length", {
+          dt: 0.05,
+          frames: 4,
+          onground: false,
+          origin: [-400, 0, 1000],
+          velocity: [2500, -3000, -2500],
+          viewangles: [0, 0, 0],
+          move: [0, 0, 0],
+        })
+      ));
+
+  const off = run(0);
+  assertEqual(off.v.velocity[0], 2000, "default: each component clamped");
+  const on = run(NQFIX_MAXVELOCITY_LENGTH);
+  const v = on.v.velocity;
+  // the last frame's gravity comes after the clamp
+  assertNear(Math.hypot(v[0], v[1], v[2] + 40), 2000, 0.5, "length clamped");
+  assertNear(v[0] / v[1], 2500 / -3000, 0.001, "direction kept");
+});
+
+Deno.test("NQ prediction: sv_gameplayfix_maxspeedcap stops strafing from gaining speed, as on the server", () => {
+  const run = (mask, speed) =>
+    withFixes(mask, () =>
+      withNQ(() =>
+        runDifferential("maxspeedcap", {
+          dt: 0.02,
+          frames: 40,
+          onground: false,
+          origin: [-400, -200, 900],
+          velocity: [speed, 0, 0],
+          // strafing and turning with the velocity, as a strafe-jump does:
+          // each frame's wish is across the velocity, where the gain is
+          viewangles: (frame) => [0, frame * 5.4, 0],
+          move: [0, -320, 0],
+          tolerance: 0,
+        })
+      ));
+  const speedOf = (ent) => Math.hypot(ent.v.velocity[0], ent.v.velocity[1]);
+
+  assert(speedOf(run(0, 320)) > 330, "default: strafing gains speed");
+  assert(
+    speedOf(run(NQFIX_MAXSPEED_CAP, 320)) <= 320.001,
+    "on: speed stays at sv_maxspeed",
+  );
+  // a rocket jump's or knockback's speed is kept, not cut to sv_maxspeed
+  const fast = speedOf(run(NQFIX_MAXSPEED_CAP, 600));
+  assert(fast <= 600.001 && fast > 590, `on: 600 stays ${fast}`);
+});
+
+// A vertical corner of 135 degrees: solid for x >= 100 and for x + y >= 200,
+// empty above a floor at z = 0. The planes of an octagonal room.
+function cornerHull(grow) {
+  const s = Math.SQRT1_2;
+  const diagonal = {
+    type: 3,
+    dist: 200 * s + grow * 2 * s,
+    normal: new Float32Array([s, s, 0]),
+    signbits: 0,
+  };
+  return {
+    firstclipnode: 0,
+    lastclipnode: 2,
+    clipnodes: [
+      { planenum: 0, children: new Int16Array([CONTENTS_SOLID, 1]) },
+      { planenum: 1, children: new Int16Array([CONTENTS_SOLID, 2]) },
+      {
+        planenum: 2,
+        children: new Int16Array([CONTENTS_EMPTY, CONTENTS_SOLID]),
+      },
+    ],
+    planes: [axisPlane(0, 100 - grow), diagonal, axisPlane(2, grow ? 24 : 0)],
+    clipMins: new Float32Array(3),
+    clipMaxs: new Float32Array(3),
+  };
+}
+const cornerWorld = { name: "corner", hulls: [cornerHull(0), cornerHull(16)] };
+
+Deno.test("NQ prediction: sv_gameplayfix_creasevelocity keeps a fall down a 135 degree corner, as on the server", () => {
+  const run = (mask) =>
+    withFixes(mask, () =>
+      withNQ(() =>
+        runDifferential("corner", {
+          dt: 1 / 72,
+          frames: 50,
+          onground: false,
+          world: cornerWorld,
+          origin: [82, 146, 400],
+          velocity: [92, 38, 0],
+          viewangles: [0, 22.5, 0], // straight into the corner
+          move: [320, 0, 0],
+        })
+      ));
+
+  // id's crease slide scales the velocity by sin squared of the corner
+  // (0.5 here) every frame, so the player hangs in the corner
+  const off = run(0);
+  assert(off.v.velocity[2] > -40, `default: slow fall ${off.v.velocity[2]}`);
+  const on = run(NQFIX_CREASE_VELOCITY);
+  assert(on.v.velocity[2] < -400, `on: falls freely ${on.v.velocity[2]}`);
+});
+
+Deno.test("NQ prediction: sv_gameplayfix_entityground grounds the player on a box physent, not only on brushes", () => {
+  const land = (mask) =>
+    withFixes(mask, () =>
+      withNQ(() => {
+        worldmodel = dryWorld;
+        setupClientWorld(dryWorld);
+        pmInitBoxHull();
+        // a box standing on the floor, its top at z = 50
+        const box = pmove.physents[1];
+        box.model = null;
+        box.origin.set([-200, -100, 0]);
+        box.mins.set([-32, -32, 0]);
+        box.maxs.set([32, 32, 50]);
+        box.contents = 0;
+        box.info = 2;
+        pmove.numphysent = 2;
+
+        let from = new PlayerState();
+        let to = new PlayerState();
+        from.origin.set([-200, -100, 120]);
+        from.nqvalid = false;
+        const cmd = {
+          msec: 1000 / 72,
+          angles: new Float32Array(3),
+          forwardmove: 0,
+          sidemove: 0,
+          upmove: 0,
+          buttons: 0,
+        };
+        let grounded = false;
+        for (let frame = 0; frame < 40; frame++) {
+          clPredictUsercmd(from, to, cmd, false, false);
+          grounded = to.onground;
+          [from, to] = [to, from];
+        }
+        assertNear(from.origin[2], 74, 0.1, "stands on the box's top");
+        return grounded;
+      }));
+
+  assertEqual(land(0), false, "default: a box is not ground");
+  assertEqual(land(NQFIX_ENTITY_GROUND), true, "on: it is");
 });

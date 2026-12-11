@@ -22,6 +22,7 @@ import {
   type Vec3Read,
   type Vec3Write,
   vectorCopy,
+  vectorNormalize,
   vectorScale,
   vectorSubtract,
 } from "./mathlib.ts";
@@ -65,6 +66,14 @@ export interface NqMover<M, T extends NqTrace> {
    * still walks, sv_nostep is off and self isn't water jumping
    */
   canStep(self: M): boolean;
+  /**
+   * Bug #10 (sv_gameplayfix_creasevelocity, an opt-in deviation): SV_FlyMove
+   * slides along the crease of two planes with their cross product, which is
+   * not a unit vector, so the velocity shrinks by sin squared of the angle
+   * between them each time (halved in a 135 degree corner), and a falling
+   * player barely falls. True normalises it.
+   */
+  creaseVelocity(self: M): boolean;
   /** SV_WalkMove's step down landed on a floor */
   land(self: M, trace: T): void;
 }
@@ -244,6 +253,9 @@ export function nqFlyMove<M, T extends NqTrace>(
       }
 
       crossProduct(planes[0], planes[1], dir);
+      if (mover.creaseVelocity(self)) {
+        vectorNormalize(dir);
+      }
       const d = dotProduct(dir, velocity);
       vectorScale(dir, d, velocity);
     }
