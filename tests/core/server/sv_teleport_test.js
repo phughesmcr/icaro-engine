@@ -84,11 +84,11 @@ Deno.test("svc_icaro_teleport is written until the moves have seen the turn", ()
 
   svTeleportNote(client, player([0, 0, 0], [0, 180, 0]));
   svTeleportWrite(client, msg);
-  assert(msg.cursize === 2 + 24, `size ${msg.cursize}`);
+  assert(msg.cursize === 2 + 12 + 3, `size ${msg.cursize}`);
   assert(msg.data[0] === svc_icaro_teleport && msg.data[1] === 1, "header");
-  const floats = new DataView(msg.data.buffer, 2, 24);
+  const floats = new DataView(msg.data.buffer, 2, 12);
   assert(floats.getFloat32(4, true) === 180, "turns added up");
-  assert(floats.getFloat32(16, true) === 180, "angles set");
+  assert(msg.data[2 + 12 + 1] === 128, "angles set");
 
   svTeleportTurn(client, 1, new Float32Array(3));
   msg.cursize = 0;

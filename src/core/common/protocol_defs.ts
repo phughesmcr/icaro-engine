@@ -425,7 +425,8 @@ export const svc_moveack = 102;
 export const svc_chokecount = 103;
 // Revision 9. A turn of the player's view (svc_setangle) and how far the turns
 // so far have turned it: [byte] the turn's number, [float] x 3 the turns added
-// up (degrees, 0 to 360), [float] x 3 the view angles it set. Sent in every
+// up (degrees, 0 to 360), [angle] x 3 the view angles it set, as svc_setangle
+// writes them. Sent in every
 // datagram until the client's moves carry its number (sv_teleport.ts).
 export const svc_icaro_teleport = 104;
 /**

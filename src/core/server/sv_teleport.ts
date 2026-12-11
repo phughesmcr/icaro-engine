@@ -22,7 +22,11 @@
  */
 
 import type { Edict } from "../progs/progs.ts";
-import { msgWriteByte, msgWriteFloat } from "../common/msg_io.ts";
+import {
+  msgWriteAngle,
+  msgWriteByte,
+  msgWriteFloat,
+} from "../common/msg_io.ts";
 import type { SizeBufLike } from "../../platform/net/net_framing.ts";
 import { svc_icaro_teleport, TELEPORT_RING } from "../common/protocol_defs.ts";
 import { teleportOffset } from "../common/teleport_turn.ts";
@@ -57,7 +61,7 @@ export function svTeleportNote(client: Client, ent: Edict): void {
 /**
  * svc_icaro_teleport, in every message until the client's moves say it has
  * seen the newest turn: [byte] its number, [float] x 3 the turns added up,
- * [float] x 3 the view angles it set
+ * [angle] x 3 the view angles it set, as svc_setangle writes them
  */
 export function svTeleportWrite(client: Client, msg: SizeBufLike): void {
   if (client.teleportSeen === client.teleports) return;
@@ -65,7 +69,7 @@ export function svTeleportWrite(client: Client, msg: SizeBufLike): void {
   msgWriteByte(msg, client.teleports);
   const at = (client.teleports & RING_MASK) * 3;
   for (let i = 0; i < 3; i++) msgWriteFloat(msg, client.teleportCum[at + i]);
-  for (let i = 0; i < 3; i++) msgWriteFloat(msg, client.teleportAngles[i]);
+  for (let i = 0; i < 3; i++) msgWriteAngle(msg, client.teleportAngles[i]);
 }
 
 /**

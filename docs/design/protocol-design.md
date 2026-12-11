@@ -387,7 +387,8 @@ string  sounds[]...   then a 0 byte
   sends `svc_setangle` (a teleport, a respawn, any QuakeC `fixangle`), it
   numbers the turn and adds how far it turned the view from the last move's
   angles to the turns before. `svc_icaro_teleport` (104: `byte` number,
-  3 `float` turns added up, 3 `float` angles set) goes in every datagram until
+  3 `float` turns added up, 3 `angle` angles set, as `svc_setangle` writes
+  them) goes in every datagram until
   the client's moves carry that number, as each move in a `clc_move` now ends
   with a `byte`, the newest turn its client had read. The server turns a move
   made before the newest turn by the turns since (at most 63), so the moves in

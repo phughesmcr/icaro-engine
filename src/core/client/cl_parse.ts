@@ -2716,17 +2716,19 @@ function clParseSvcChokecount(_cmd: number) {
 
 // Not in C (revision 9): a turn of the view, repeated until the moves say it
 // was seen (sv_teleport.ts). The first time, the view takes its angles, as
-// svc_setangle sets them, in case that was lost, and the moves made before it
+// svc_setangle sets them (and with its precision), in case that was lost, and
+// the moves made before it
 // are turned for prediction.
 const _teleportCum = new Float32Array(3);
 const _teleportAngles = new Float32Array(3);
 function clParseSvcIcaroTeleport(_cmd: number) {
   const count = msgReadByte();
   for (let i = 0; i < 3; i++) _teleportCum[i] = msgReadFloat();
-  for (let i = 0; i < 3; i++) _teleportAngles[i] = msgReadFloat();
+  for (let i = 0; i < 3; i++) _teleportAngles[i] = msgReadAngle();
   if (cls.demoplayback) return;
   if (clTeleportNote(count, _teleportCum)) {
     vectorCopy(_teleportAngles, cl.viewangles);
+    vectorCopy(cl.viewangles, cl.setangles); // as svc_setangle does
   }
 }
 
