@@ -480,17 +480,11 @@ export function clParseStartSoundPacket(): void {
     pos[i] = msgReadCoord();
   }
 
-  const sfx = cl.soundPrecache[soundNum];
-  if (sfx === undefined || sfx === null) {
-    conPrintf(
-      "CL_ParseStartSoundPacket: sound_num %d not precached\n",
-      soundNum,
-    );
-    return;
-  }
+  // null without audio output (sPrecacheSound): sStartSound skips it, as C does
+  const sfx = cl.soundPrecache[soundNum] ?? null;
 
   // Debug: log parsed sound packet
-  if (cl_shownet.value >= 2) {
+  if (sfx !== null && cl_shownet.value >= 2) {
     conPrintf(
       "svc_sound: %s (num=%d ent=%d ch=%d)\n",
       sfx.name,
@@ -513,14 +507,10 @@ export function clParseLocalSound(): void {
     (msgReadShort() & 0xFFFF) :
     msgReadByte();
 
-  const sfx = cl.soundPrecache[soundNum];
-  if (sfx == null) {
-    // C dereferences the missing entry
-    conPrintf("CL_ParseLocalSound: sound_num %d not precached\n", soundNum);
-    return;
-  }
-
-  sLocalSound(sfx.name);
+  // null without audio output (sPrecacheSound), or never in the sound list,
+  // where C dereferences it
+  const sfx = cl.soundPrecache[soundNum] ?? null;
+  if (sfx !== null) sLocalSound(sfx.name);
 }
 
 // clKeepaliveMessage
