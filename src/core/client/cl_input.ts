@@ -698,8 +698,9 @@ export function clSendMove(cmd: Usercmd): void {
     const frame = clGetFrame(seq);
     msgWriteShort(buf, seq & 0xffff);
     msgWriteFloat(buf, frame.cmd.msec);
+    // as made: the server turns them by any turn since (sv_teleport.ts)
     for (let i = 0; i < 3; i++) {
-      msgWriteAngle16(buf, frame.cmd.angles[i]);
+      msgWriteAngle16(buf, frame.sentAngles[i]);
     }
     msgWriteShort(buf, frame.cmd.forwardmove);
     msgWriteShort(buf, frame.cmd.sidemove);
@@ -707,6 +708,7 @@ export function clSendMove(cmd: Usercmd): void {
     msgWriteByte(buf, frame.cmd.buttons);
     msgWriteByte(buf, frame.impulse);
     msgWriteFloat(buf, frame.viewtime);
+    msgWriteByte(buf, frame.teleports); // revision 9
   }
 
   if (USE_QW_COMMAND_EXTENSIONS === true) {

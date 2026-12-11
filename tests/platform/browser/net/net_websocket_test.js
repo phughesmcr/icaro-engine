@@ -332,8 +332,8 @@ Deno.test("WS: a client reads every unreliable message in order and drops stale 
   }
 });
 
-// One clc_move as clSendMove writes it (revision 6): the ping time and one
-// move of no length, look angles, movement or view time
+// One clc_move as clSendMove writes it (revision 9): the ping time and one
+// move of no length, look angles, movement, view time or turns of the view
 function move(sequence, buttons, impulse) {
   return message([
     clc_move,
@@ -348,6 +348,7 @@ function move(sequence, buttons, impulse) {
     buttons,
     impulse,
     ...new Uint8Array(new Float32Array([-1]).buffer), // no view time
+    0, // no turns of the view seen
   ]);
 }
 

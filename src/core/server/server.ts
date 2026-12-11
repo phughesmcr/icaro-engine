@@ -15,6 +15,7 @@ import {
   PacketEntities,
   PE_UPDATE_BACKUP,
   SV_RATE_DEFAULT,
+  TELEPORT_RING,
 } from "../common/protocol_defs.ts";
 import { SizeBuf } from "../common/common.ts";
 import type { Edict } from "../progs/progs.ts";
@@ -302,6 +303,22 @@ export class Client {
   /** The newest clc_move's sequence (16 bits), or -1 before one */
   declare moveSequence: number;
   /**
+   * Not in C (sv_teleport.ts): the number of the newest turn of the view, the
+   * newest one the client's moves say it has seen, the turns added up by
+   * number (TELEPORT_RING x 3) and the angles the newest one set
+   */
+  declare teleports: number;
+  declare teleportSeen: number;
+  declare teleportCum: Float32Array;
+  declare teleportAngles: Float32Array;
+  /**
+   * Not in C: when the newest snapshot the client acknowledged was sent, or
+   * -1 before one, and the mean interval between those before it
+   * (sv_antilag.ts svAntilagNoteAck)
+   */
+  declare antilagAckTime: number;
+  declare antilagInterval: number;
+  /**
    * Revision 5 (not in C): the client's moves run one by one as they arrive
    * (sv_user.ts svRunCmd), so svPhysics leaves its player alone. False
    * until its first move, and for a client that never sends any.
@@ -406,6 +423,12 @@ export class Client {
     // QW-style delta compression
     this.deltaSequence = -1; // -1 = no compression
     this.moveSequence = -1;
+    this.teleports = 0;
+    this.teleportSeen = 0;
+    this.teleportCum = new Float32Array(TELEPORT_RING * 3);
+    this.teleportAngles = new Float32Array(3);
+    this.antilagAckTime = -1;
+    this.antilagInterval = 0;
     this.runsMoves = false;
     this.cmdTime = 0;
     this.moveLead = 0;

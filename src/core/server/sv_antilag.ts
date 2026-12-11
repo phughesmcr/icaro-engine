@@ -23,9 +23,14 @@
 import { cvarRegisterVariable } from "../console/cvar.ts";
 import { Cvar } from "../console/cvar_registry.ts";
 import { MAX_SERVER_CLIENTS } from "../common/engine_defs.ts";
+import {
+  CL_INTERP_RATIO_MAX,
+  PE_UPDATE_BACKUP,
+  PE_UPDATE_MASK,
+} from "../common/protocol_defs.ts";
 import type { Vec3Read } from "../common/mathlib.ts";
 import type { Edict } from "../progs/progs.ts";
-import { sv, svs } from "./server.ts";
+import { type Client, sv, svs } from "./server.ts";
 import {
   MOVE_NOMONSTERS,
   svMoveInto,
@@ -41,6 +46,17 @@ export const ANTILAG_NONE = -1;
 
 /** The furthest back a shot is taken, in seconds */
 export const SV_ANTILAG_MAX = 0.5;
+
+/**
+ * Seconds a move's view time may be behind the window its acknowledged
+ * snapshot allows (svAntilagClampViewtime): the client steers its render
+ * time towards the target by at most a tenth of each frame, and the
+ * acknowledgement the server has is the one before the move's packet's.
+ */
+const ANTILAG_SLACK = 0.1;
+
+/** Snapshots whose send times give the interval between them */
+const ANTILAG_INTERVAL_FRAMES = 8;
 
 /** Ticks kept: a power of two, 1 s at 60 Hz */
 const ANTILAG_TICKS = 64;
@@ -103,6 +119,46 @@ export function svAntilagRecordPlayer(n: number, origin: Vec3Read): void {
   _origin[i * 3] = origin[0];
   _origin[i * 3 + 1] = origin[1];
   _origin[i * 3 + 2] = origin[2];
+}
+
+/**
+ * Records the newest snapshot client says it has (its clc_delta), for
+ * svAntilagClampViewtime: when it was sent, and the mean interval between the
+ * snapshots sent before it. A sequence too old to look up keeps the last one.
+ */
+export function svAntilagNoteAck(client: Client, sequence: number): void {
+  const age = ((client.outgoingSequence & 255) - (sequence & 255)) & 255;
+  if (age === 0 || age + ANTILAG_INTERVAL_FRAMES >= PE_UPDATE_BACKUP - 1) {
+    return;
+  }
+  const sent = client.frames[sequence & PE_UPDATE_MASK].senttime;
+  const before = client.frames[
+    (sequence - ANTILAG_INTERVAL_FRAMES) & PE_UPDATE_MASK
+  ].senttime;
+  const interval = (sent - before) / ANTILAG_INTERVAL_FRAMES;
+  client.antilagAckTime = sent;
+  client.antilagInterval = interval > 0 ? interval : 0;
+}
+
+/**
+ * The view time a move's shots are rewound to: viewtime, but not further
+ * back than the client draws other players behind the newest snapshot it
+ * has acknowledged (CL_INTERP_RATIO_MAX intervals and one more, and
+ * ANTILAG_SLACK). A client can't pick an older moment within SV_ANTILAG_MAX
+ * to shoot a player where it was then. Without an acknowledgement, or
+ * without a view time, it is viewtime.
+ *
+ * Not in FTEQW or MVDSV: MVDSV takes the acknowledged frame's time, plus a
+ * step, as the view time and doesn't read one from the client.
+ */
+export function svAntilagClampViewtime(
+  client: Client,
+  viewtime: number,
+): number {
+  if (!(viewtime >= 0) || client.antilagAckTime < 0) return viewtime;
+  const earliest = client.antilagAckTime -
+    (CL_INTERP_RATIO_MAX + 1) * client.antilagInterval - ANTILAG_SLACK;
+  return viewtime < earliest ? earliest : viewtime;
 }
 
 /**
