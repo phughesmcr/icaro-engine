@@ -10,7 +10,7 @@ import type { QuakeTexture, RenderAliasHeader } from "./glquake.ts";
 import { MAX_SCOREBOARD } from "../core/common/engine_defs.ts";
 import { mod_alias } from "../core/model/mod_types.ts";
 import { Mod_EnhancedAliasHeader } from "../core/model/mod_alias.ts";
-import { d_8to24table } from "../platform/vid_state.ts";
+import { d8to24table } from "../platform/vid_state.ts";
 import { r_bound } from "../core/draw/r_bind.ts";
 
 // rTranslatePlayerSkin
@@ -105,7 +105,7 @@ export function rTranslatePlayerSkin(playernum: number, colors: number): void {
   // Build translated 32-bit pixels
   const translate32 = new Uint32Array(256);
   for (let i = 0; i < 256; i++) {
-    translate32[i] = d_8to24table[translate[i]];
+    translate32[i] = d8to24table[translate[i]];
   }
 
   // gl_rmisc.c clamps to gl_max_size (capped at 512x256) and then shifts by

@@ -13,7 +13,7 @@ import { cvarRegisterVariable } from "../console/cvar.ts";
 import { vid_dprcap, vid_vsync } from "../../platform/vid_state.ts";
 import { COM_LoadFile } from "../pak/pak.ts";
 import { W_LoadWadFile } from "../draw/wad.ts";
-import { Sys_Error } from "../../platform/sys.ts";
+import { sysError } from "../../platform/sys.ts";
 import { keySetExternals } from "../keys/keys.ts";
 import { conSetExternals } from "../console/console.ts";
 import {
@@ -106,7 +106,7 @@ export interface ClientPlatform {
   renderer?: Renderer | null;
   /** The game's client half */
   game?: ClientGame | null;
-  /** vid_state.ts d_8to24table, once vidInit has filled it */
+  /** vid_state.ts d8to24table, once vidInit has filled it */
   getPaletteTable?: () => Uint32Array | null;
   vidInit?: (
     palette: Uint8Array | null,
@@ -224,7 +224,7 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
       const wadData = COM_LoadFile("gfx.wad");
       // as in C, fatal here: Draw_Init would fail on the first lump instead
       if (wadData === null) {
-        Sys_Error(
+        sysError(
           "W_LoadWadFile: couldn't load gfx.wad\n\n" +
             "The game's data did not load: it may be missing,\n" +
             "or the server could not be reached.",
@@ -254,7 +254,7 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
       Draw_SetExternals({
         vid: vid,
         hostBasepal,
-        d_8to24table: getPaletteTable(),
+        d8to24table: getPaletteTable(),
         Sbar_Changed: game_client_state.client !== null ?
           game_client_state.client.hudChanged :
           null,

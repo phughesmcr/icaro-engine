@@ -2,12 +2,12 @@
 // network main module
 
 import {
-  Sys_CommandArgIsSafe,
-  Sys_ConnectURL,
   SYS_DEFAULT_LOBBY,
-  Sys_Error,
-  Sys_FloatTime,
-  Sys_ParseLobbyURL,
+  sysCommandArgIsSafe,
+  sysConnectURL,
+  sysError,
+  sysFloatTime,
+  sysParseLobbyURL,
 } from "../../platform/sys.ts";
 import {
   comCheckParm,
@@ -18,10 +18,10 @@ import {
 } from "../common/common.ts";
 import {
   NET_MAXMESSAGE,
-  net_message,
-  NET_RegisterPort,
+  netMessage,
+  netRegisterPort,
 } from "../../platform/net/net_framing.ts";
-import { NetChannel_IsNewerSequence } from "../../platform/net/net_channel.ts";
+import { netChannelIsNewerSequence } from "../../platform/net/net_channel.ts";
 import {
   cbufAddText,
   cmdAddCommand,
@@ -266,7 +266,7 @@ let slistPollTime = Infinity;
 
 // QW/server/sv_main.c timeout (65 s); WinQuake's net_main.c has 300
 const net_messagetimeout = new Cvar("net_messagetimeout", "65");
-// hostname is net.ts's (net.h extern's it), with net_message
+// hostname is net.ts's (net.h extern's it), with netMessage
 
 // Fake network conditions (Icaro; no reference in id, QuakeSpasm or Ironwail).
 // They act only on the connection this client made with netConnect to another
@@ -462,7 +462,7 @@ function netFakeArrival(
   r: number,
 ): boolean {
   if (r === 2 && netFakeLost(q)) return true;
-  netDiagIncoming(sock, r, net_message.cursize);
+  netDiagIncoming(sock, r, netMessage.cursize);
   return false;
 }
 
@@ -550,7 +550,7 @@ function netFakeGetMessage(sock: NetSocket): NetReceived {
   const ackSequence = sock.ackSequence;
   let closed = false;
   // with no room, the driver keeps what it has, under its own limits
-  while (q.fit(net_message.maxsize) !== -1) {
+  while (q.fit(netMessage.maxsize) !== -1) {
     const r = driver.qGetMessage(sock);
     if (r !== 1 && r !== 2) {
       closed = r === -1;
@@ -561,8 +561,8 @@ function netFakeGetMessage(sock: NetSocket): NetReceived {
       continue;
     }
     const slot = q.push(
-      net_message.data,
-      net_message.cursize,
+      netMessage.data,
+      netMessage.cursize,
       r === 1 ? 1 : 0,
       netFakeRelease(q),
     );
@@ -571,8 +571,8 @@ function netFakeGetMessage(sock: NetSocket): NetReceived {
   sock.ackSequence = ackSequence;
 
   if (q.due(netState.netTime)) {
-    const slot = q.shift(net_message);
-    if (NetChannel_IsNewerSequence(q.ack[slot], sock.ackSequence)) {
+    const slot = q.shift(netMessage);
+    if (netChannelIsNewerSequence(q.ack[slot], sock.ackSequence)) {
       sock.ackSequence = q.ack[slot];
     }
     return q.reliable[slot] === 1 ? 1 : 2;
@@ -584,7 +584,7 @@ function netFakeGetMessage(sock: NetSocket): NetReceived {
 
 /** @see WinQuake/net_main.c SetNetTime */
 export function setNetTime(): number {
-  netState.netTime = Sys_FloatTime();
+  netState.netTime = sysFloatTime();
   return netState.netTime;
 }
 
@@ -736,7 +736,7 @@ export function netSlistF(): void {
   }
 
   netState.slistInProgress = true;
-  slistStartTime = Sys_FloatTime();
+  slistStartTime = sysFloatTime();
 
   slistSendTime = slistStartTime;
   slistPollTime = slistStartTime + 0.1;
@@ -757,7 +757,7 @@ function slistSend() {
     netDrivers[i].searchForHosts(true);
   }
 
-  const time = Sys_FloatTime();
+  const time = sysFloatTime();
   slistSendTime = time - slistStartTime < 0.5 ? time + 0.75 : Infinity;
 }
 
@@ -778,7 +778,7 @@ function slistPoll() {
     printSlist();
   }
 
-  const time = Sys_FloatTime();
+  const time = sysFloatTime();
   if (time - slistStartTime < 1.5) {
     slistPollTime = time + 0.1;
     return;
@@ -1047,7 +1047,7 @@ let netAcceptedLobby: string | null = null;
 function _netDefaultLobby(useWebSocket: boolean): string | null {
   if (useWebSocket) {
     if (_browser.ws === null) return null;
-    return Sys_ParseLobbyURL(_browser.ws.defaultServer());
+    return sysParseLobbyURL(_browser.ws.defaultServer());
   }
   return SYS_DEFAULT_LOBBY;
 }
@@ -1055,7 +1055,7 @@ function _netDefaultLobby(useWebSocket: boolean): string | null {
 function _netCheckPageLobby(server: string): string | null {
   return _browser.lobbyServerCheck !== null ?
     _browser.lobbyServerCheck(server) :
-    Sys_ParseLobbyURL(server);
+    sysParseLobbyURL(server);
 }
 
 /**
@@ -1104,10 +1104,10 @@ function _netWebSocketConnectURL(
   serverUrl: string,
   build: (lobby: string) => string,
 ): string | null {
-  const lobby = Sys_ParseLobbyURL(serverUrl);
+  const lobby = sysParseLobbyURL(serverUrl);
   if (lobby === null) return null;
   const url = build(lobby);
-  return Sys_CommandArgIsSafe(url) ? url : null;
+  return sysCommandArgIsSafe(url) ? url : null;
 }
 
 function _netServerUsesWebSocket(serverUrl: string): boolean {
@@ -1243,7 +1243,7 @@ export function netLobbyVerifyError(
  * The connect address that joins room roomId through the lobby (which
  * re-creates a room that has expired). The result is quoted into a `connect`
  * command, so the lobby is checked and the room id encoded: null when either
- * could end the quoted argument (see Sys_ConnectURL).
+ * could end the quoted argument (see sysConnectURL).
  */
 export function netLobbyJoinURL(
   serverUrl: string | null,
@@ -1270,7 +1270,7 @@ export function netLobbyJoinURL(
     });
   }
 
-  return Sys_ConnectURL(serverUrl, roomId, null);
+  return sysConnectURL(serverUrl, roomId, null);
 }
 
 /**
@@ -1362,14 +1362,14 @@ export function netRoomURL(
     return netLobbyJoinURL(serverUrl, room.id);
   }
 
-  return Sys_ConnectURL(serverUrl, null, Number(room.port));
+  return sysConnectURL(serverUrl, null, Number(room.port));
 }
 
 /** @see WinQuake/net_main.c NET_CheckNewConnections */
 export function netCheckNewConnections(): NetSocket | null {
   setNetTime();
 
-  // svCheckForNewClients calls Sys_Error when it gets a connection with no
+  // svCheckForNewClients calls sysError when it gets a connection with no
   // free client slot. Leave connections queued in their driver until a slot
   // frees up (the driver times out ones that wait too long).
   if (netHasFreeClientSlot() === false) {
@@ -1433,7 +1433,7 @@ export function netClose(sock: NetSocket | null): void {
 }
 
 /**
- * If there is a complete message, return it in net_message
+ * If there is a complete message, return it in netMessage
  *
  * returns 0 if no data is waiting
  * returns 1 if a message was received
@@ -1478,7 +1478,7 @@ export function netGetMessage(sock: NetSocket | null): NetReceived {
       sock.lastMessageTime = netState.netTime;
       // a faked socket's were counted as the driver handed them over
       if (faked === false) {
-        netDiagIncoming(sock, ret, net_message.cursize);
+        netDiagIncoming(sock, ret, netMessage.cursize);
       }
       if (ret === 1) {
         netCounts.messagesReceived++;
@@ -1604,7 +1604,7 @@ export function netCanSendUnreliableMessage(
  * @see WinQuake/net_main.c NET_SendToAll
  */
 export function netSendToAll(data: SizeBufLike, blocktime: number): number {
-  const start = Sys_FloatTime();
+  const start = sysFloatTime();
   let count = 0;
   // The C leaves these uninitialized, so a slot with no netconnection,
   // which the first loop skips, holds whatever was on the stack. Starting
@@ -1671,7 +1671,7 @@ export function netSendToAll(data: SizeBufLike, blocktime: number): number {
       }
     }
 
-    if ((Sys_FloatTime() - start) > blocktime) {
+    if ((sysFloatTime() - start) > blocktime) {
       break;
     }
   }
@@ -1708,7 +1708,7 @@ export function netInit(): void {
     if (i < comArgsState.comArgc - 1) {
       netState.defaultNetHostPort = qAtoi(comArgsState.comArgv[i + 1]);
     } else {
-      Sys_Error("NET_Init: you must specify a number after -port");
+      sysError("NET_Init: you must specify a number after -port");
     }
   }
 
@@ -1727,10 +1727,10 @@ export function netInit(): void {
   setNetTime();
 
   // allocate space for network message buffer
-  szAlloc(net_message, NET_MAXMESSAGE);
+  szAlloc(netMessage, NET_MAXMESSAGE);
 
-  // Share the canonical net_message with common.ts (MSG_Read* functions)
-  msgState.net_message = net_message;
+  // Share the canonical netMessage with common.ts (MSG_Read* functions)
+  msgState.netMessage = netMessage;
 
   cvarRegisterVariable(net_messagetimeout);
   cvarRegisterVariable(hostname);
@@ -1837,7 +1837,7 @@ export function netPoll(): void {
   if (slistPollTime <= netState.netTime) slistPoll();
 }
 
-NET_RegisterPort({
+netRegisterPort({
   conPrintf,
   conDPrintf,
   newQSocket: netNewQSocket,

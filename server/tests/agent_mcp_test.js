@@ -5,7 +5,7 @@
 // (Agent_StateHash), even against the process's first game.
 
 import { assert } from "../../tests/support/assert.js";
-import { Sys_FloatTime, Sys_Random } from "../../src/platform/sys.ts";
+import { sysFloatTime, sysRandom } from "../../src/platform/sys.ts";
 import {
   mcp_connect,
   mcp_session,
@@ -374,13 +374,13 @@ Deno.test({
     // Unseeded: both hooks are off again
     await call("start", { map: GD_MAPS.level, skill: 1 });
     // The virtual clock only moves with tics; the wall clock moves while we wait
-    const c0 = Sys_FloatTime();
+    const c0 = sysFloatTime();
     await new Promise((r) => setTimeout(r, 20));
-    assert(Sys_FloatTime() - c0 > 0.01, "the virtual clock is still on");
+    assert(sysFloatTime() - c0 > 0.01, "the virtual clock is still on");
     const realRandom = Math.random;
     Math.random = () => 0.125;
     try {
-      assert(Sys_Random() === 0.125, "Sys_Random is still seeded");
+      assert(sysRandom() === 0.125, "Sys_Random is still seeded");
     } finally {
       Math.random = realRandom;
     }

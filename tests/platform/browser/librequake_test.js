@@ -16,9 +16,9 @@ import {
   lqSha256,
 } from "../../../src/platform/browser/librequake.ts";
 import {
-  LQ_EntryPath,
-  LQ_Extract,
   LQ_RELEASES,
+  lqEntryPath,
+  lqExtract,
   UD_LQ_PREFIX,
 } from "../../../src/platform/librequake_release.ts";
 import {
@@ -168,7 +168,7 @@ Deno.test("LQ_EntryPath keeps id1's files as plain lower-case paths", () => {
     ["full/id1/maps\\x.bsp", null],
   ];
   for (const [name, expected] of cases) {
-    const got = LQ_EntryPath(name, r);
+    const got = lqEntryPath(name, r);
     assert(got === expected, name + ": expected " + expected + ", got " + got);
   }
 });
@@ -186,7 +186,7 @@ Deno.test("LQ_Extract stores id1's files from a zip.js archive", async () => {
   const { bytes, release } = await makeRelease();
   const store = memoryStore();
   const progress = [];
-  const keys = await LQ_Extract(
+  const keys = await lqExtract(
     new Blob([bytes]),
     release,
     store,

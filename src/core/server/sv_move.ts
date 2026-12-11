@@ -17,7 +17,7 @@ import {
 } from "./server.ts";
 import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../model/bspfile.ts";
 import { YAW } from "../common/engine_defs.ts";
-import { Sys_Random } from "../../platform/sys.ts";
+import { sysRandom } from "../../platform/sys.ts";
 import { EDICT_TO_PROG, svLinkEdict, svPointContents } from "./sv_phys.ts";
 import { MOVE_NOMONSTERS, MOVE_NORMAL, svMoveInto, Trace } from "./world.ts";
 import {
@@ -393,7 +393,7 @@ export function svNewChaseDir(actor: Edict, enemy: Edict, dist: number) {
   // C: abs() takes ints, so the floats are truncated before comparing
   // (QuakeSpasm sv_move.c: abs((int)deltay) > abs((int)deltax))
   if (
-    ((Sys_Random() * 4 | 0) & 1) ||
+    ((sysRandom() * 4 | 0) & 1) ||
     Math.abs(deltay | 0) > Math.abs(deltax | 0)
   ) {
     tdir = d[1];
@@ -421,7 +421,7 @@ export function svNewChaseDir(actor: Edict, enemy: Edict, dist: number) {
     return;
   }
 
-  if (Sys_Random() > 0.5) {
+  if (sysRandom() > 0.5) {
     // randomly determine direction of search
     for (tdir = 0; tdir <= 315; tdir += 45) {
       if (tdir !== turnaround && svStepDirection(actor, tdir, dist)) {
@@ -487,7 +487,7 @@ export function svMoveToGoal() {
 
   // bump around...
   if (
-    ((Sys_Random() * 4 | 0) & 3) === 1 ||
+    ((sysRandom() * 4 | 0) & 3) === 1 ||
     !svStepDirection(ent, ent.v.ideal_yaw, dist)
   ) {
     svNewChaseDir(ent, goal, dist);

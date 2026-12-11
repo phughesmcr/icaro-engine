@@ -3,7 +3,7 @@
 // gl_rdebug.ts and vid.ts vidSetScaleDivisor).
 
 import { assertEqual } from "../support/assert.js";
-import { vid_state } from "../../src/platform/vid_state.ts";
+import { vidState } from "../../src/platform/vid_state.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../../src/render/gl_rsurf.ts");
@@ -116,9 +116,9 @@ Deno.test("r_scale: Ironwail's CLAMP (1, (int)r_scale, vid.maxscale)", () => {
     assertEqual(rScaleDivisor(value, max), expected, `r_scale ${value}`);
   }
   // gl_vidsdl.c: q_max (4, vid.height / 240)
-  assertEqual(vid_state_ns.VID_MaxScale(480), 4, "480p");
-  assertEqual(vid_state_ns.VID_MaxScale(1080), 4, "1080p");
-  assertEqual(vid_state_ns.VID_MaxScale(2160), 9, "2160p");
+  assertEqual(vid_state_ns.vidMaxScale(480), 4, "480p");
+  assertEqual(vid_state_ns.vidMaxScale(1080), 4, "1080p");
+  assertEqual(vid_state_ns.vidMaxScale(2160), 9, "2160p");
 });
 
 Deno.test("r_scale divides the drawing buffer with ?scale= and vid_dynres", () => {
@@ -146,21 +146,21 @@ Deno.test("r_scale divides the drawing buffer with ?scale= and vid_dynres", () =
     r_scale.value = 4;
     vidDynResFrame(72, false, 1);
     assertEqual(calls.length, 1, "resized once");
-    if (!near(vid_state.vid_renderscale, 0.125)) throw new Error("0.5 / 4");
+    if (!near(vidState.vidRenderScale, 0.125)) throw new Error("0.5 / 4");
     if (!near(calls[0], 2 * 0.125)) throw new Error(`pixel ratio ${calls}`);
     vidDynResFrame(72, false, 1);
     assertEqual(calls.length, 1, "no resize while unchanged");
 
     vid.vidSetDynamicScale(0.5);
-    if (!near(vid_state.vid_renderscale, 0.0625)) {
+    if (!near(vidState.vidRenderScale, 0.0625)) {
       throw new Error("times dynres");
     }
 
     vid.vidSetDynamicScale(1);
     r_scale.value = 16; // clamped to maxscale
     vidDynResFrame(72, true, 1);
-    if (!near(vid_state.vid_renderscale, 0.125)) {
-      throw new Error(`clamped: ${vid_state.vid_renderscale}`);
+    if (!near(vidState.vidRenderScale, 0.125)) {
+      throw new Error(`clamped: ${vidState.vidRenderScale}`);
     }
   } finally {
     vid.vidSetTestRenderer(null, 1);

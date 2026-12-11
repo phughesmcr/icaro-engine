@@ -9,7 +9,7 @@ import {
   vectorSubtract,
 } from "../core/common/mathlib.ts";
 import { rAvertexNormals } from "./anorm_dots.ts";
-import { d_8to24table, isXRActive, XR_SCALE } from "../platform/vid_state.ts";
+import { d8to24table, isXRActive, XR_SCALE } from "../platform/vid_state.ts";
 import { glRegisterTexture } from "./glquake.ts";
 import type { Entity } from "../core/common/engine_defs.ts";
 import {
@@ -894,7 +894,7 @@ export function rDrawParticles(): void {
     positionArray[c + 2] = pOrg[o + 2];
 
     // Convert palette color to linear RGB (palette is sRGB, Three.js expects linear)
-    const rgba = d_8to24table[pColor[idx] & 0xff];
+    const rgba = d8to24table[pColor[idx] & 0xff];
     colorArray[c] = srgbToLinear[rgba & 0xff];
     colorArray[c + 1] = srgbToLinear[(rgba >> 8) & 0xff];
     colorArray[c + 2] = srgbToLinear[(rgba >> 16) & 0xff];

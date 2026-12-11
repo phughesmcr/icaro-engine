@@ -95,25 +95,25 @@ export interface PakModDir {
 export interface PakFileSystemOptions {
   /** Console printf sink (`conPrintf`). Defaults to silent no-op. */
   conPrintf?: PakPrintFn;
-  /** System stdout/log printf sink (`Sys_Printf`). Defaults to silent no-op. */
+  /** System stdout/log printf sink (`sysPrintf`). Defaults to silent no-op. */
   sysPrintf?: PakPrintFn;
-  /** Fatal error callback (`Sys_Error`). Defaults to throwing `PakError`. */
+  /** Fatal error callback (`sysError`). Defaults to throwing `PakError`. */
   fatalError?: (message: string, code: PakErrorCode) => never;
   /** HTTP fetch function. Defaults to calling `globalThis.fetch` dynamically. */
   fetchFn?: PakFetchFn;
-  /** Takes an in-flight pak prefetch for `url`, if started (`Pak_TakePrefetched`). */
+  /** Takes an in-flight pak prefetch for `url`, if started (`pakTakePrefetched`). */
   takePrefetched?: (
     url: string,
     onProgress?: com_progress_t,
   ) => Promise<ArrayBuffer | null> | null;
-  /** Reads a full HTTP response body with progress reporting (`Pak_ReadBody`). */
+  /** Reads a full HTTP response body with progress reporting (`pakReadBody`). */
   readBody?: (
     response: Response,
     onProgress?: com_progress_t,
   ) => Promise<ArrayBuffer>;
   /** Returns true if `url` identifies the small base pak fetched without Range. */
   isBasePakUrl?: (url: string) => boolean;
-  /** Validates a game directory name for `listGameDirs` (`COM_GameDirIsValid`). */
+  /** Validates a game directory name for `listGameDirs` (`comGameDirIsValid`). */
   isValidGameDir?: (name: string) => boolean;
   /** Reads the modified-data flag (`comArgsState.comModified`). */
   getModified?: () => boolean;

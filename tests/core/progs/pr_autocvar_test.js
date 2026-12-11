@@ -109,10 +109,10 @@ function hookProgs() {
 /** svReadClientMessage over one clc_stringcmd from a loopback client */
 function sendCommand(command) {
   const saved = {
-    data: net_framing.net_message.data,
-    maxsize: net_framing.net_message.maxsize,
-    cursize: net_framing.net_message.cursize,
-    common: msgState.net_message,
+    data: net_framing.netMessage.data,
+    maxsize: net_framing.netMessage.maxsize,
+    cursize: net_framing.netMessage.cursize,
+    common: msgState.netMessage,
     driver: net.netDrivers[0],
   };
   const sock = {
@@ -142,18 +142,18 @@ function sendCommand(command) {
   const restoreServer = SV_TestState({ client: null, sv: { time: 12.5 } });
   try {
     net.netDrivers[0] = { qGetMessage: net_loop.loopGetMessage };
-    msgState.net_message = net_framing.net_message;
-    net_framing.net_message.data = new Uint8Array(net_framing.NET_MAXMESSAGE);
-    net_framing.net_message.maxsize = net_framing.NET_MAXMESSAGE;
-    common.szClear(net_framing.net_message);
+    msgState.netMessage = net_framing.netMessage;
+    net_framing.netMessage.data = new Uint8Array(net_framing.NET_MAXMESSAGE);
+    net_framing.netMessage.maxsize = net_framing.NET_MAXMESSAGE;
+    common.szClear(net_framing.netMessage);
     assertEqual(svReadClientMessage(client), true, `${command}: read`);
     assertEqual(hostState.hostClient, null, `${command}: host_client after`);
   } finally {
     net.netDrivers[0] = saved.driver;
-    net_framing.net_message.data = saved.data;
-    net_framing.net_message.maxsize = saved.maxsize;
-    net_framing.net_message.cursize = saved.cursize;
-    msgState.net_message = saved.common;
+    net_framing.netMessage.data = saved.data;
+    net_framing.netMessage.maxsize = saved.maxsize;
+    net_framing.netMessage.cursize = saved.cursize;
+    msgState.netMessage = saved.common;
     restoreServer();
   }
 }

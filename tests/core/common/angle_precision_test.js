@@ -43,15 +43,15 @@ const _buf = {
 };
 
 function roundTrip(write, read, f) {
-  const old = msgState.net_message;
-  msgState.net_message = _buf;
+  const old = msgState.netMessage;
+  msgState.netMessage = _buf;
   try {
     szClear(_buf);
     write(_buf, f);
     msgBeginReading();
     return read();
   } finally {
-    msgState.net_message = old;
+    msgState.netMessage = old;
   }
 }
 
@@ -106,7 +106,7 @@ Deno.test("SV_ReadClientMove reads the angles CL_SendMove predicts with", () => 
   const oldDemo = cls.demoplayback;
   const oldMoves = cl.movemessages;
   const oldView = Float32Array.from(cl.viewangles);
-  const oldNetMessage = msgState.net_message;
+  const oldNetMessage = msgState.netMessage;
 
   const edict = {
     v: { v_angle: new Float32Array(3), button0: 0, button2: 0, impulse: 0 },
@@ -151,7 +151,7 @@ Deno.test("SV_ReadClientMove reads the angles CL_SendMove predicts with", () => 
         throw new Error("CL_SendMove sent nothing");
       }
 
-      msgState.net_message = sent;
+      msgState.netMessage = sent;
       msgBeginReading();
       if (msgReadByte() !== clc_move) {
         throw new Error("expected clc_move");
@@ -187,6 +187,6 @@ Deno.test("SV_ReadClientMove reads the angles CL_SendMove predicts with", () => 
     cls.demoplayback = oldDemo;
     cl.movemessages = oldMoves;
     cl.viewangles.set(oldView);
-    msgState.net_message = oldNetMessage;
+    msgState.netMessage = oldNetMessage;
   }
 });

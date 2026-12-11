@@ -8,7 +8,7 @@
  */
 
 import { Link } from "../common/link.ts";
-import { Sys_Error } from "../../platform/sys.ts";
+import { sysError } from "../../platform/sys.ts";
 import { EntityState } from "../common/engine_defs.ts";
 import { OFS_RETURN } from "./pr_comp.ts";
 import type { DStatement } from "./pr_comp.ts";
@@ -173,7 +173,7 @@ export function prSetStatements(s: DStatement[]): void {
 // EDICT_NUM and NUM_FOR_EDICT can use it.
 export function prHostError(error: string): never {
   serverContext.hostError(error);
-  Sys_Error("PR_HostError: Host_Error returned");
+  sysError("PR_HostError: Host_Error returned");
 }
 
 // Write a string into the next pr_string_temp buffer (STRINGTEMP_LENGTH bytes

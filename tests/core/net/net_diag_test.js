@@ -25,14 +25,14 @@ const driver = {
   searchForHosts: () => {},
   connect: () => net_qsocket.netNewQSocket(1),
   checkNewConnections: () => null,
-  // numbers the socket as NetChannel_Sequencer.parseIncoming does
+  // numbers the socket as NetChannelSequencer.parseIncoming does
   qGetMessage: (sock) => {
     const message = inbox.shift();
     if (message === undefined) return 0;
     if (message.reliable) sock.receiveSequence = message.sequence;
     else sock.unreliableReceiveSequence = message.sequence;
-    common.szClear(net_framing.net_message);
-    common.szWrite(net_framing.net_message, new Uint8Array(8), 8);
+    common.szClear(net_framing.netMessage);
+    common.szWrite(net_framing.netMessage, new Uint8Array(8), 8);
     return message.reliable ? 1 : 2;
   },
   qSendMessage: (sock) => number(sock),

@@ -12,7 +12,7 @@ import {
   VSYNC_UNCAPPED,
 } from "../../../src/platform/browser/vid_vsync.ts";
 import { vid_vsync } from "../../../src/platform/vid_state.ts";
-// vid.ts alone hits a pre-existing import cycle (render.ts vrect_t TDZ), as in
+// vid.ts alone hits a pre-existing import cycle (render.ts VRect TDZ), as in
 // vid_dynres_test.js
 await import("../../../src/render/gl_rsurf.ts");
 const { dynresHeld } = await import("../../../src/render/vid_dynres.ts");

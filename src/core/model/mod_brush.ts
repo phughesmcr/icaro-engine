@@ -41,7 +41,7 @@ import {
   LUMP_VISIBILITY,
   MAX_MAP_HULLS,
 } from "./bspfile.ts";
-import { Sys_Error } from "../../platform/sys.ts";
+import { sysError } from "../../platform/sys.ts";
 import { comHostError, conDPrintf } from "../common/common.ts";
 import { vectorCopy, vectorLength } from "../common/mathlib.ts";
 import {
@@ -297,7 +297,7 @@ function parseBspFormat(version: number, modName: string): BspFormat {
     case BSP2VERSION_BSP2:
       return BSP_FORMAT_BSP2;
     default:
-      Sys_Error(
+      sysError(
         "Mod_LoadBrushModel: " + modName +
           " has unsupported version number (" + version + ")",
       );

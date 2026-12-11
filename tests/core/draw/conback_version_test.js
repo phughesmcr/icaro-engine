@@ -113,7 +113,7 @@ Deno.test("Draw_Init stamps a copy of gfx/conback.lmp with the loaded conchars",
   globalThis.document = { createElement: fakeCanvas };
   globalThis.window = { devicePixelRatio: 1 };
   try {
-    draw.Draw_SetExternals({ d_8to24table: identity });
+    draw.Draw_SetExternals({ d8to24table: identity });
     draw.Draw_Init(fakeCanvas());
 
     const conback = canvases.find((cs) =>

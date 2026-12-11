@@ -9,7 +9,7 @@
  * @module
  */
 
-import type { keydest_t } from "../../platform/ports/input_port.ts";
+import type { KeyDest } from "../../platform/ports/input_port.ts";
 
 /** Key and line-edit state owned by `keys.ts` (`WinQuake/keys.h` globals). */
 export interface KeyState {
@@ -47,7 +47,7 @@ export interface KeyState {
    * Active keyboard destination: `key_game`, `key_console`, `key_message`, or `key_menu`.
    * @see WinQuake/keys.c key_dest
    */
-  keyDest: keydest_t;
+  keyDest: KeyDest;
   /**
    * Incremented on every key event; `-1` while a modal prompt waits.
    * @see WinQuake/keys.c key_count

@@ -10,11 +10,11 @@
  */
 
 import {
-  Storage_GetSetting,
-  Storage_HasSettings,
-  Storage_SetSetting,
+  storageGetSetting,
+  storageHasSettings,
+  storageSetSetting,
 } from "../../platform/ports/storage_port.ts";
-import { storage_port } from "../../platform/ports/userdata_port.ts";
+import { storagePort } from "../../platform/ports/userdata_port.ts";
 import { conDPrintf, conPrintf } from "../common/con_print.ts";
 import { comArgsState } from "../common/com_args_state.ts";
 import { clientHostState } from "../host/client_host.ts";
@@ -157,17 +157,17 @@ export class ConsoleSystem {
 }
 
 const defaultCvarStorage: CvarStorageAdapter = {
-  hasSettings: Storage_HasSettings,
-  getSetting: Storage_GetSetting,
-  setSetting: Storage_SetSetting,
-  gameDirs: () => storage_port.gameDirs(),
+  hasSettings: storageHasSettings,
+  getSetting: storageGetSetting,
+  setSetting: storageSetSetting,
+  gameDirs: () => storagePort.gameDirs(),
 };
 
 /**
  * Single default `ConsoleSystem` instance backing the C-named facades
  * (`cmd.ts`, `cvar.ts`, `console.ts`), bound directly to engine singletons
  * (`cmdState`, `cvarState`, `conState`, `keyState`, `keyLines`,
- * `keybindings`, `storage_port`, `clientHostState`, `game_client_state`,
+ * `keybindings`, `storagePort`, `clientHostState`, `game_client_state`,
  * `comArgsState`, and `pak.ts`).
  */
 export const defaultConsole: ConsoleSystem = new ConsoleSystem({
@@ -185,5 +185,5 @@ export const defaultConsole: ConsoleSystem = new ConsoleSystem({
   keyBindings: keybindings,
   getGameClient: () => game_client_state.client,
   listFiles: COM_ListFiles,
-  setSetting: Storage_SetSetting,
+  setSetting: storageSetSetting,
 });

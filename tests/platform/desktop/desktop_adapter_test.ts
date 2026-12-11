@@ -4,22 +4,22 @@
 // trusted WebTransport cert hashes, and clean reset.
 
 import {
-  Desktop_FlushSettings,
-  Desktop_GetBootConfig,
-  Desktop_Init,
-  Desktop_IsPresent,
-  Desktop_Reset,
+  desktopFlushSettings,
+  desktopGetBootConfig,
+  desktopInit,
+  desktopIsPresent,
+  desktopReset,
   type IcaroDesktopBridge,
 } from "../../../src/platform/desktop/adapter.ts";
 import {
-  Storage_GetSetting,
-  Storage_HasCustomSettings,
-  Storage_HasSetting,
-  Storage_ListSettings,
-  Storage_RemoveSetting,
-  Storage_SetSetting,
+  storageGetSetting,
+  storageHasCustomSettings,
+  storageHasSetting,
+  storageListSettings,
+  storageRemoveSetting,
+  storageSetSetting,
 } from "../../../src/platform/ports/storage_port.ts";
-import { WT_GetTrustedCertHashes } from "../../../src/platform/net/net_framing.ts";
+import { wtGetTrustedCertHashes } from "../../../src/platform/net/net_framing.ts";
 import {
   udOpenStore,
   udRememberChoice,
@@ -107,11 +107,11 @@ function createMockBridge() {
 }
 
 Deno.test("desktop adapter: returns null cleanly when no desktop bridge exists", async () => {
-  Desktop_Reset();
-  assertEqual(Desktop_IsPresent(), false, "not present");
-  const cfg = await Desktop_Init(null);
+  desktopReset();
+  assertEqual(desktopIsPresent(), false, "not present");
+  const cfg = await desktopInit(null);
   assertEqual(cfg, null, "init returns null");
-  assertEqual(Desktop_GetBootConfig(), null, "boot config null");
+  assertEqual(desktopGetBootConfig(), null, "boot config null");
 });
 
 Deno.test("desktop adapter: captures 100% of settings without touching globalThis.localStorage", async () => {
@@ -128,33 +128,33 @@ Deno.test("desktop adapter: captures 100% of settings without touching globalThi
   });
 
   try {
-    const cfg = await Desktop_Init(bridge);
+    const cfg = await desktopInit(bridge);
     assert(cfg !== null, "desktop init succeeded");
-    assertEqual(Desktop_IsPresent(), true, "desktop present");
-    assertEqual(Storage_HasCustomSettings(), true, "custom settings active");
+    assertEqual(desktopIsPresent(), true, "desktop present");
+    assertEqual(storageHasCustomSettings(), true, "custom settings active");
 
     // Hydrated synchronous reads
-    assertEqual(Storage_GetSetting("icaro_played"), "1", "hydrated played");
-    assertEqual(Storage_GetSetting("quake_cvar_fov"), "105", "hydrated fov");
-    assertEqual(Storage_HasSetting("quake_cvar_fov"), true, "has fov");
-    assertEqual(Storage_HasSetting("missing_key"), false, "missing key");
+    assertEqual(storageGetSetting("icaro_played"), "1", "hydrated played");
+    assertEqual(storageGetSetting("quake_cvar_fov"), "105", "hydrated fov");
+    assertEqual(storageHasSetting("quake_cvar_fov"), true, "has fov");
+    assertEqual(storageHasSetting("missing_key"), false, "missing key");
 
     // Synchronous writes + async IPC flush across storage_port, userdata, autosave
-    assertEqual(Storage_SetSetting("quake_save_s0", "5\ntest\n"), true, "save");
+    assertEqual(storageSetSetting("quake_save_s0", "5\ntest\n"), true, "save");
     udRememberChoice("id1");
     assertEqual(autosaveWriteMeta(123456, "hip1m1"), true, "autosave meta");
     assert(autosaveReadMeta() !== null, "autosave meta readable");
     autosaveConsume();
     assertEqual(autosaveReadMeta(), null, "autosave meta consumed");
 
-    Storage_RemoveSetting("quake_cvar_fov");
-    assertEqual(Storage_GetSetting("quake_cvar_fov"), null, "removed sync");
+    storageRemoveSetting("quake_cvar_fov");
+    assertEqual(storageGetSetting("quake_cvar_fov"), null, "removed sync");
     assert(
-      Storage_ListSettings().includes("quake_save_s0"),
+      storageListSettings().includes("quake_save_s0"),
       "list settings includes save",
     );
 
-    await Desktop_FlushSettings();
+    await desktopFlushSettings();
 
     assertEqual(
       diskSettings.get("quake_save_s0"),
@@ -174,7 +174,7 @@ Deno.test("desktop adapter: captures 100% of settings without touching globalThi
     );
     assertEqual(localStorageTouched, false, "localStorage never touched");
   } finally {
-    Desktop_Reset();
+    desktopReset();
     if (origDesc !== undefined) {
       Object.defineProperty(globalThis, "localStorage", origDesc);
     } else {
@@ -189,8 +189,8 @@ Deno.test("desktop adapter: registers desktop StorageStore, native argv, rendere
   hostGlobal.__icaroDesktop = bridge;
 
   try {
-    assertEqual(Desktop_IsPresent(), true, "detected from globalThis");
-    const cfg = await Desktop_Init();
+    assertEqual(desktopIsPresent(), true, "detected from globalThis");
+    const cfg = await desktopInit();
     assert(cfg !== null, "boot config returned");
     assertEqual(
       cfg.argv,
@@ -207,7 +207,7 @@ Deno.test("desktop adapter: registers desktop StorageStore, native argv, rendere
     assertEqual(cfg.renderer, "webgl", "renderer override");
 
     // Trusted WT cert hashes registered
-    const hashes = WT_GetTrustedCertHashes();
+    const hashes = wtGetTrustedCertHashes();
     assertEqual(hashes.length, 1, "cert hash registered");
     assertEqual(hashes[0].algorithm, "sha-256", "cert hash algorithm");
     assertEqual(hashes[0].value[0], 0x01, "cert hash first byte");
@@ -243,7 +243,7 @@ Deno.test("desktop adapter: registers desktop StorageStore, native argv, rendere
     assertEqual(diskFiles.has("demos/run1.dem"), false, "removed from bridge");
   } finally {
     delete hostGlobal.__icaroDesktop;
-    Desktop_Reset();
-    assertEqual(WT_GetTrustedCertHashes(), [], "reset cleared cert hashes");
+    desktopReset();
+    assertEqual(wtGetTrustedCertHashes(), [], "reset cleared cert hashes");
   }
 });

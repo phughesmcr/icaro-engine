@@ -398,7 +398,7 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
       "netname",
     );
 
-    // a broken file is a hostError, not a Sys_Error
+    // a broken file is a hostError, not a sysError
     store.set(
       "quake_save_bad",
       store.get("quake_save_t1").replace(/\n\{\n/, "\nx\n"),

@@ -45,7 +45,7 @@ import {
   autosaveParseMeta,
   autosaveUrlBlocksOffer,
 } from "../../../src/platform/browser/autosave.ts";
-import { Storage_ListSettingKeys } from "../../../src/platform/ports/storage_port.ts";
+import { storageListSettingKeys } from "../../../src/platform/ports/storage_port.ts";
 import { GD_BASE_MAPS } from "../../../gamedata/game_data.ts";
 import { TD_WithBasePak } from "../../support/test_data.js";
 
@@ -382,7 +382,7 @@ async function newGame() {
 }
 
 function removeSaves() {
-  for (const key of Storage_ListSettingKeys()) {
+  for (const key of storageListSettingKeys()) {
     if (key.startsWith("quake_save_")) localStorage.removeItem(key);
   }
 }
@@ -731,7 +731,7 @@ Deno.test("sv_autosave: a full storage gives up the autosave for another save", 
   const fill = () => {
     localStorage.setItem = (key, value) => {
       if (
-        Storage_ListSettingKeys().some((k) => k.startsWith(AUTOSAVE_PREFIX))
+        storageListSettingKeys().some((k) => k.startsWith(AUTOSAVE_PREFIX))
       ) {
         if (key !== LEVEL_KEY) {
           throw new DOMException("full", "QuotaExceededError");

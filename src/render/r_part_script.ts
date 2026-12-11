@@ -31,7 +31,7 @@ import {
 } from "../core/draw/image.ts";
 import { conDPrintf } from "../core/common/con_print.ts";
 import { r_origin, r_refdef, vpn, vright, vup } from "../core/draw/render.ts";
-import { vid_state } from "../platform/vid_state.ts";
+import { vidState } from "../platform/vid_state.ts";
 import { rAddLast, srgbToLinear } from "./r_part.ts";
 import { rState } from "./r_state.ts";
 
@@ -894,7 +894,7 @@ export function rDrawScriptParticles(scene: THREE.Scene | null): void {
     if (t.beam && particles.beamNext[n] < 0) continue;
     count(t);
   }
-  const height = vid_state.renderer?.getDrawingBufferSize(_bufferSize).y ?? 0;
+  const height = vidState.renderer?.getDrawingBufferSize(_bufferSize).y ?? 0;
   pixelSize = height > 0 ?
     2 * Math.tan(r_refdef.fov_y * Math.PI / 360) / height :
     0;

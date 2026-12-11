@@ -6,11 +6,11 @@
 // deadline, the return to the menu on failure and the wait for closing
 // connections are here. It sits beside net_framing.ts.
 
-import { net_port } from "./net_framing.ts";
-import { Sys_PageURL } from "../sys.ts";
+import { netPort } from "./net_framing.ts";
+import { sysPageURL } from "../sys.ts";
 
 /** Resolves to timeoutValue if promise has not settled within timeoutMs. */
-export function NET_WithTimeout<T, U>(
+export function netWithTimeout<T, U>(
   promise: Promise<T>,
   timeoutMs: number,
   timeoutValue: U,
@@ -118,7 +118,7 @@ export class NetConnectAttempt<Pipe extends { close(): void }> {
 }
 
 /** A caught value's message */
-export function NET_ErrorMessage(e: unknown): unknown {
+export function netErrorMessage(e: unknown): unknown {
   if (e === null || e === undefined) {
     throw new TypeError(
       "Cannot read properties of " + e + " (reading 'message')",
@@ -128,12 +128,12 @@ export function NET_ErrorMessage(e: unknown): unknown {
 }
 
 /**
- * Clear the room from the URL so a refresh doesn't retry. Sys_PageURL keeps
+ * Clear the room from the URL so a refresh doesn't retry. sysPageURL keeps
  * game= and server=, so the menus still reach the same lobby afterwards.
  */
-function _NET_ClearRoomFromUrl(): void {
+function _netClearRoomFromUrl(): void {
   if (typeof history !== "undefined" && typeof window !== "undefined") {
-    history.replaceState(null, "", Sys_PageURL(null));
+    history.replaceState(null, "", sysPageURL(null));
   }
 }
 
@@ -141,7 +141,7 @@ function _NET_ClearRoomFromUrl(): void {
  * Return to the Join Game menu with a reason the player can read. clearRoom is
  * for the drivers whose address came from the page URL's room.
  */
-export function NET_FailConnect(
+export function netFailConnect(
   reason: string,
   quiet: boolean,
   clearRoom: boolean,
@@ -149,19 +149,19 @@ export function NET_FailConnect(
   // Web-only: a silent reconnect attempt (cl_reconnect.ts) reports for itself
   if (quiet === true) return null;
 
-  if (clearRoom === true) _NET_ClearRoomFromUrl();
-  net_port.setKeyDestMenu();
-  net_port.connectionError(reason);
+  if (clearRoom === true) _netClearRoomFromUrl();
+  netPort.setKeyDestMenu();
+  netPort.connectionError(reason);
   return null;
 }
 
 /** Generic failure: clear the room and go back to the main menu. */
-export function NET_FailConnectToMainMenu(quiet: boolean): null {
+export function netFailConnectToMainMenu(quiet: boolean): null {
   if (quiet === true) return null;
 
-  _NET_ClearRoomFromUrl();
-  net_port.openMainMenu();
-  net_port.setKeyDestMenu();
+  _netClearRoomFromUrl();
+  netPort.openMainMenu();
+  netPort.setKeyDestMenu();
   return null;
 }
 
@@ -170,7 +170,7 @@ export function NET_FailConnectToMainMenu(quiet: boolean): null {
  * Join Game menu, anything else to the main menu. driver and step name the
  * connect on the console.
  */
-export function NET_FailCaughtConnect(
+export function netFailCaughtConnect(
   attempt: { aborted: boolean; quiet: boolean },
   error: unknown,
   timeoutMs: number,
@@ -178,21 +178,21 @@ export function NET_FailCaughtConnect(
   step: string,
 ): null {
   if (attempt.aborted === true) {
-    net_port.conPrintf(
+    netPort.conPrintf(
       driver + " connect timed out after %d seconds\n",
       timeoutMs / 1000,
     );
-    return NET_FailConnect(
+    return netFailConnect(
       "Connection timed out - server may be offline",
       attempt.quiet,
       true,
     );
   }
 
-  net_port.conPrintf(
-    driver + " " + step + " failed: " + NET_ErrorMessage(error) + "\n",
+  netPort.conPrintf(
+    driver + " " + step + " failed: " + netErrorMessage(error) + "\n",
   );
-  return NET_FailConnectToMainMenu(attempt.quiet);
+  return netFailConnectToMainMenu(attempt.quiet);
 }
 
 /**

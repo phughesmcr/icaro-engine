@@ -4,7 +4,7 @@
 // importing net_main.ts (net_main.ts imports net_loop.ts to fill the loopback
 // driver's table).
 
-import { Sys_Error } from "../../platform/sys.ts";
+import { sysError } from "../../platform/sys.ts";
 import { netState } from "./net_state.ts";
 import { serverContext } from "../host/server_context.ts";
 import { NetSocket } from "./net.ts";
@@ -50,7 +50,7 @@ export function netNewQSocket(
 /** @see WinQuake/net_main.c NET_FreeQSocket */
 export function netFreeQSocket(sock: NetSocket): void {
   if (netState.netActiveSockets.delete(sock) === false) {
-    Sys_Error("NET_FreeQSocket: not active\n");
+    sysError("NET_FreeQSocket: not active\n");
   }
   sock.disconnected = true;
 }

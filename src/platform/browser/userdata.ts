@@ -28,37 +28,37 @@
 // (static/librequake/id1/...), mounted only once its manifest is stored.
 
 import {
-  Storage_GetSetting,
-  Storage_GetStoreOpener,
-  Storage_GetStoreOpenerVersion,
-  Storage_ListSettingKeys,
-  Storage_SetSetting,
+  storageGetSetting,
+  storageGetStoreOpener,
+  storageGetStoreOpenerVersion,
+  storageListSettingKeys,
+  storageSetSetting,
   type StorageStore,
   type StorageStoreItem,
 } from "../ports/storage_port.ts";
 import {
-  storage_port,
-  STORAGE_RegisterUserdata,
+  storagePort,
+  storageRegisterUserdata,
 } from "../ports/userdata_port.ts";
 import { key_menu } from "../ports/input_port.ts";
-import { Products_Get } from "../ports/products_port.ts";
-import { COM_GameDirIsValid } from "../sys.ts";
+import { productsGet } from "../ports/products_port.ts";
+import { comGameDirIsValid } from "../sys.ts";
 import { cdAudioSetStoredTracks, MUSIC_HANDLERS } from "./audio/cd_audio.ts";
 import { UD_LQ_PREFIX } from "../librequake_release.ts";
 
 const comAddVirtualFile = (name: string, data: Uint8Array) =>
-  storage_port.comAddVirtualFile(name, data);
+  storagePort.comAddVirtualFile(name, data);
 const comSetUserFiles = (files: Map<string, Blob>) =>
-  storage_port.comSetUserFiles(files);
+  storagePort.comSetUserFiles(files);
 const comSetUserPaks = (paks: Map<string, Blob>) =>
-  storage_port.comSetUserPaks(paks);
+  storagePort.comSetUserPaks(paks);
 const conPrintf = (...args: [string, ...unknown[]]) =>
-  storage_port.conPrintf(...args);
-const cbufAddText = (text: string) => storage_port.cbufAddText(text);
+  storagePort.conPrintf(...args);
+const cbufAddText = (text: string) => storagePort.cbufAddText(text);
 const cmdAddCommand = (name: string, fn: () => void) =>
-  storage_port.cmdAddCommand(name, fn);
-const keyWriteBindings = () => storage_port.keyWriteBindings();
-const cvarWriteVariables = () => storage_port.cvarWriteVariables();
+  storagePort.cmdAddCommand(name, fn);
+const keyWriteBindings = () => storagePort.keyWriteBindings();
+const cvarWriteVariables = () => storagePort.cvarWriteVariables();
 
 // localStorage keys of host_cmd.ts (saves)
 const SAVE_STORAGE_PREFIX = "quake_save_";
@@ -126,7 +126,7 @@ export interface UDPlayOption {
 
 /** Remembers the content a person picked; storage refused is no error. */
 export function udRememberChoice(base: string): void {
-  Storage_SetSetting(UD_CHOICE_KEY, base);
+  storageSetSetting(UD_CHOICE_KEY, base);
 }
 
 // CD tracks (music/trackNN.<ext>) among stored loose files
@@ -143,10 +143,10 @@ function udIsTrack(key: string): boolean {
  * { dir, label } where dir is the game directory under static/ ("id1" for
  * id1's pak1.pak and "id1/pak0" for id1's pak0.pak, both of which sit in
  * static/ itself), or null for a pak this can't place.
- * Walks the ordered rules installed by Products_Set.
+ * Walks the ordered rules installed by productsSet.
  */
 export function udClassifyPak(names: ReadonlySet<string>): UDPakClass | null {
-  const { pakRules } = Products_Get();
+  const { pakRules } = productsGet();
   let hasBots = false;
   for (const n of names) {
     if (n.startsWith("bots/")) {
@@ -215,11 +215,11 @@ export async function udReadPakNames(blob: Blob): Promise<Set<string> | null> {
 
 /**
  * A mod's folder name as a person typed it, lower-cased as the stored keys
- * are, or null when it can't be a game directory (COM_GameDirIsValid).
+ * are, or null when it can't be a game directory (comGameDirIsValid).
  */
 export function udModName(name: string): string | null {
   const dir = name.trim().toLowerCase();
-  return COM_GameDirIsValid(dir) ? dir : null;
+  return comGameDirIsValid(dir) ? dir : null;
 }
 
 // A mod's first pak among the stored keys: static/<dir>/pak0.pak
@@ -239,7 +239,7 @@ const UD_PAK_NAME = /^pak(0|[1-9]\d?)\.pak$/;
  * stops on modified content (common.c COM_CheckRegistered).
  */
 export function udPlayOptions(keys: ReadonlySet<string>): UDPlayOption[] {
-  const { play } = Products_Get();
+  const { play } = productsGet();
   const has = (dir: string) => keys.has(udPakKey(dir));
   const out: UDPlayOption[] = [];
   if (keys.has(UD_LQ_MANIFEST)) {
@@ -443,10 +443,10 @@ let udStoreVersion = -1;
 
 /** Opens the store (custom host store, OPFS, else IndexedDB); resolves to null without one. */
 export function udOpenStore(): Promise<StorageStore | null> {
-  const version = Storage_GetStoreOpenerVersion();
+  const version = storageGetStoreOpenerVersion();
   if (udStorePromise === null || udStoreVersion !== version) {
     udStoreVersion = version;
-    const customOpener = Storage_GetStoreOpener();
+    const customOpener = storageGetStoreOpener();
     const openers: (() => Promise<StorageStore | null>)[] =
       customOpener !== null ?
         [customOpener, udOpenOpfs, udOpenIdb] :
@@ -601,7 +601,7 @@ export async function udImport(
           lines.push(file.name + ": not a Quake save");
           continue;
         }
-        if (Storage_SetSetting(SAVE_STORAGE_PREFIX + slot, text) === false) {
+        if (storageSetSetting(SAVE_STORAGE_PREFIX + slot, text) === false) {
           throw new Error("storage unavailable or full");
         }
         lines.push(file.name + ": saved to slot " + slot);
@@ -681,7 +681,7 @@ export async function udImport(
       }
       // not mission packs: they are listed with pak0.pak alone, as before
       if (
-        Products_Get().play.missionPacks.some((p) => p.dir === dir) === false &&
+        productsGet().play.missionPacks.some((p) => p.dir === dir) === false &&
         keys.has("static/pak1.pak") === false
       ) {
         lines.push(
@@ -847,7 +847,7 @@ function udClose(): void {
 // Closes the panel and the menu behind it, for a command that starts play
 function udCloseAndRun(text: string): void {
   udClose();
-  if (storage_port.getKeyDest() === key_menu) cbufAddText("togglemenu\n");
+  if (storagePort.getKeyDest() === key_menu) cbufAddText("togglemenu\n");
   cbufAddText(text);
 }
 
@@ -922,7 +922,7 @@ async function udFill(body: HTMLElement, status: HTMLElement): Promise<void> {
   }
 
   udEl("h3", "Saves", body);
-  const saves = Storage_ListSettingKeys().filter((k) =>
+  const saves = storageListSettingKeys().filter((k) =>
     k.startsWith(SAVE_STORAGE_PREFIX)
   );
   saves.sort();
@@ -933,7 +933,7 @@ async function udFill(body: HTMLElement, status: HTMLElement): Promise<void> {
     row.className = "ud-row";
     udEl("span", slot + ".sav", row);
     udRowButton("Export", slot + ".sav", row, async () => {
-      const text = Storage_GetSetting(k);
+      const text = storageGetSetting(k);
       if (text === null) return;
       status.textContent = slot + ".sav " +
         await udExport(slot + ".sav", text);
@@ -944,7 +944,7 @@ async function udFill(body: HTMLElement, status: HTMLElement): Promise<void> {
   udButton("Export config.cfg", body, async () => {
     // what hostWriteConfiguration keeps (host.ts)
     const text = keyWriteBindings() + cvarWriteVariables();
-    Storage_SetSetting(storage_port.configKey(), text);
+    storageSetSetting(storagePort.configKey(), text);
     status.textContent = "config.cfg " + await udExport("config.cfg", text);
   });
 
@@ -1125,7 +1125,7 @@ export function udInit(): void {
   udOpenStore();
 }
 
-STORAGE_RegisterUserdata({
+storageRegisterUserdata({
   keepDemo: udKeepDemo,
   openStore: udOpenStore,
 });

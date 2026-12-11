@@ -527,20 +527,20 @@ Deno.test("svc_clientdata feeds the lerped kick and V_ResetPunchAngles clears it
     onground: cl.onground,
     inwater: cl.inwater,
     message: {
-      data: net_framing.net_message.data,
-      maxsize: net_framing.net_message.maxsize,
-      cursize: net_framing.net_message.cursize,
+      data: net_framing.netMessage.data,
+      maxsize: net_framing.netMessage.maxsize,
+      cursize: net_framing.netMessage.cursize,
     },
-    commonMessage: msgState.net_message,
+    commonMessage: msgState.netMessage,
   };
   try {
     vResetPunchAngles();
-    msgState.net_message = net_framing.net_message;
-    net_framing.net_message.data = new Uint8Array(64);
-    net_framing.net_message.maxsize = 64;
+    msgState.netMessage = net_framing.netMessage;
+    net_framing.netMessage.data = new Uint8Array(64);
+    net_framing.netMessage.maxsize = 64;
     // punchangle[0] = -4, then items, health, ammo, four ammo counts, weapon
-    net_framing.net_message.cursize = 17;
-    net_framing.net_message.data[0] = 256 - 4;
+    net_framing.netMessage.cursize = 17;
+    net_framing.netMessage.data[0] = 256 - 4;
     common.msgBeginReading();
     cl.time = 7;
     clParseClientdata(SU_PUNCH1);
@@ -562,10 +562,10 @@ Deno.test("svc_clientdata feeds the lerped kick and V_ResetPunchAngles clears it
     cl.idealpitch = saved.idealpitch;
     cl.onground = saved.onground;
     cl.inwater = saved.inwater;
-    net_framing.net_message.data = saved.message.data;
-    net_framing.net_message.maxsize = saved.message.maxsize;
-    net_framing.net_message.cursize = saved.message.cursize;
-    msgState.net_message = saved.commonMessage;
+    net_framing.netMessage.data = saved.message.data;
+    net_framing.netMessage.maxsize = saved.message.maxsize;
+    net_framing.netMessage.cursize = saved.message.cursize;
+    msgState.netMessage = saved.commonMessage;
     vResetPunchAngles();
   }
 });

@@ -72,7 +72,7 @@ import {
   stainRegisterCvars,
 } from "./part_stain.ts";
 import type { Entity } from "../common/engine_defs.ts";
-import { d_8to24table } from "../../platform/vid_state.ts";
+import { d8to24table } from "../../platform/vid_state.ts";
 import { Mod_PointInLeaf } from "../model/model.ts";
 import { mod_brush, type model_t } from "../model/mod_types.ts";
 import { pmRecursiveHullCheck, PmTrace } from "./pmove.ts";
@@ -94,7 +94,7 @@ function addRampColour(
   alpha: number,
   scale: number,
 ): void {
-  const rgb = d_8to24table[index & 255];
+  const rgb = d8to24table[index & 255];
   t.ramp.push(
     (rgb & 255) / 255,
     ((rgb >>> 8) & 255) / 255,
@@ -2031,7 +2031,7 @@ function spawnOne(
     const index = colorIndex + rand;
     // Hexen II's transparency
     if (index > 255) p.rgba[c + 3] /= 2;
-    const rgb = d_8to24table[index & 255];
+    const rgb = d8to24table[index & 255];
     p.rgba[c] = (rgb & 255) / 255;
     p.rgba[c + 1] = ((rgb >>> 8) & 255) / 255;
     p.rgba[c + 2] = ((rgb >>> 16) & 255) / 255;

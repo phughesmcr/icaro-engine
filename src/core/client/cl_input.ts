@@ -31,7 +31,7 @@ import {
   lookstrafe,
 } from "./cl_shared.ts";
 import { clState } from "./cl_state.ts";
-import { inMove, INPUT_RegisterPort } from "../../platform/ports/input_port.ts";
+import { inMove, inputRegisterPort } from "../../platform/ports/input_port.ts";
 import { netSendUnreliableMessage } from "../net/net_main.ts";
 import {
   clGetFrame,
@@ -807,7 +807,7 @@ export function clInitInput(): void {
   cmdAddCommand("-mlook", inMLookUp);
 }
 
-INPUT_RegisterPort({
+inputRegisterPort({
   cl_backspeed,
   cl_forwardspeed,
   cl_movespeedkey,

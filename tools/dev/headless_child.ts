@@ -101,7 +101,7 @@ async function headless_options(options: Record<string, unknown>, dir: string) {
   }
 
   const mcp = await import("../../server/agent_mcp.ts");
-  const { COM_GameDirIsValid } = await import("../../src/platform/sys.ts");
+  const { comGameDirIsValid } = await import("../../src/platform/sys.ts");
 
   const chosen = base === undefined ?
     null :
@@ -116,7 +116,7 @@ async function headless_options(options: Record<string, unknown>, dir: string) {
   const argv: string[] = [];
   const games = game === undefined ? [] : Array.isArray(game) ? game : [game];
   for (const name of games) {
-    if (typeof name !== "string" || COM_GameDirIsValid(name) === false) {
+    if (typeof name !== "string" || comGameDirIsValid(name) === false) {
       throw new Error("open: bad game directory " + JSON.stringify(name));
     }
     // the mission packs' own flags also set how the engine plays them

@@ -38,7 +38,7 @@ Deno.test("Draw_Fill sets the palette colour and follows in-place palette change
   draw.Draw_Fill(0, 0, 1, 1, 5);
   draw.Draw_Fill(0, 0, 1, 1, 5);
   draw.Draw_Fill(0, 0, 1, 1, 255);
-  pal.set([11, 21, 31], 5 * 3); // VID_ShiftPalette rewrites in place
+  pal.set([11, 21, 31], 5 * 3); // vidShiftPalette rewrites in place
   draw.Draw_Fill(0, 0, 1, 1, 5);
   draw.Draw_Fill(0, 0, 1, 1, 256); // out of range
 

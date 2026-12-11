@@ -27,7 +27,7 @@ import {
   msgWriteString,
   szClear,
 } from "../../../src/core/common/common.ts";
-import { net_message } from "../../../src/platform/net/net_framing.ts";
+import { netMessage } from "../../../src/platform/net/net_framing.ts";
 import { svc_stufftext } from "../../../src/games/shared/protocol.ts";
 import {
   cvarFindVar,
@@ -135,19 +135,19 @@ Deno.test("a short message flushes stufftext that never sends a newline", () => 
   clClearStuffText();
 
   const saved = {
-    data: net_message.data,
-    maxsize: net_message.maxsize,
-    cursize: net_message.cursize,
+    data: netMessage.data,
+    maxsize: netMessage.maxsize,
+    cursize: netMessage.cursize,
   };
   try {
-    net_message.data = new Uint8Array(1024);
-    net_message.maxsize = 1024;
-    szClear(net_message);
-    msgWriteByte(net_message, svc_stufftext);
-    msgWriteString(net_message, "stufftest g");
+    netMessage.data = new Uint8Array(1024);
+    netMessage.maxsize = 1024;
+    szClear(netMessage);
+    msgWriteByte(netMessage, svc_stufftext);
+    msgWriteString(netMessage, "stufftest g");
     clParseServerMessage();
   } finally {
-    Object.assign(net_message, saved);
+    Object.assign(netMessage, saved);
   }
 
   cbufExecute();

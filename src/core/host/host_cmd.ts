@@ -7,21 +7,21 @@ import {
 } from "../server/pr_particles.ts";
 import { CLIENT_OK, SERVER_OK } from "../../platform/trust.ts";
 import {
-  COM_GameDirIsValid,
-  Sys_FloatTime,
-  Sys_Printf,
-  URLCfg_MapPathIsSafe,
+  comGameDirIsValid,
+  sysFloatTime,
+  sysPrintf,
+  urlCfgMapPathIsSafe,
 } from "../../platform/sys.ts";
 import {
-  INPUT_RegisterPort,
+  inputRegisterPort,
   key_game,
 } from "../../platform/ports/input_port.ts";
 import {
-  Storage_GetSetting,
-  Storage_ListSettingKeys,
-  Storage_RemoveSetting,
-  Storage_RequestPersistence,
-  Storage_SetSetting,
+  storageGetSetting,
+  storageListSettingKeys,
+  storageRemoveSetting,
+  storageRequestPersistence,
+  storageSetSetting,
 } from "../../platform/ports/storage_port.ts";
 import {
   ComParser,
@@ -840,7 +840,7 @@ function hostGameF(): void {
     const lower = p.toLowerCase();
     if (lower === "id1") continue; // always there
     if (comIsMissionPack(lower)) p = lower;
-    if (COM_GameDirIsValid(p) === false) {
+    if (comGameDirIsValid(p) === false) {
       conPrintf('No such game directory "%s"\n', p);
       return;
     }
@@ -1392,7 +1392,7 @@ function hostSay(teamonly: boolean): void {
     svClientPrintf(client, "%s", text);
   }
 
-  Sys_Printf("%s", text.substring(1));
+  sysPrintf("%s", text.substring(1));
 }
 
 /** @see WinQuake/host_cmd.c Host_Say_f */
@@ -1895,7 +1895,7 @@ const AUTOSAVE_DIR = "autosave/";
 // evict for sites that aren't installed. Ask for persistent storage once, after
 // the first user-initiated save, never at boot (some browsers prompt).
 function hostRequestPersistentStorage() {
-  Storage_RequestPersistence((granted) =>
+  storageRequestPersistence((granted) =>
     conDPrintf(
       "Persistent storage %s.\n",
       granted === true ? "granted" : "denied",
@@ -1998,9 +1998,9 @@ function hostStoreSave(name: string): boolean {
 /** Removes every autosave/ save but keep's (not the "autosave" slot) */
 function hostPruneAutosaves(keep: string): void {
   const prefix = SAVE_STORAGE_PREFIX + AUTOSAVE_DIR;
-  for (const key of Storage_ListSettingKeys()) {
+  for (const key of storageListSettingKeys()) {
     if (key.startsWith(prefix) && key !== SAVE_STORAGE_PREFIX + keep) {
-      Storage_RemoveSetting(key);
+      storageRemoveSetting(key);
     }
   }
 }
@@ -2073,7 +2073,7 @@ function hostWriteSave(name: string): boolean {
   // Store in persistent settings
   const saveData = lines.join("\n") + "\n";
 
-  return Storage_SetSetting(SAVE_STORAGE_PREFIX + name, saveData);
+  return storageSetSetting(SAVE_STORAGE_PREFIX + name, saveData);
 }
 
 // hostAutoSave
@@ -2145,7 +2145,7 @@ export function hostAutoSaveServer(): "written" | "same" | null {
   // if that took the room of the save death would load, load this newer one
   if (
     sv.lastsave.startsWith(AUTOSAVE_DIR) &&
-    Storage_GetSetting(SAVE_STORAGE_PREFIX + sv.lastsave) === null
+    storageGetSetting(SAVE_STORAGE_PREFIX + sv.lastsave) === null
   ) sv.lastsave = AUTOSAVE_SLOT;
 
   autosaveSavedName = sv.name;
@@ -2194,7 +2194,7 @@ export function hostMaybeOfferContinue() {
   }
 
   const saveExists =
-    Storage_GetSetting(SAVE_STORAGE_PREFIX + autosave.AUTOSAVE_SLOT) !== null;
+    storageGetSetting(SAVE_STORAGE_PREFIX + autosave.AUTOSAVE_SLOT) !== null;
 
   const decision = autosave.autosaveOfferDecision({
     search: typeof location !== "undefined" && location !== null ?
@@ -2259,7 +2259,7 @@ function hostLoadgameF() {
   const link = localServerLink();
   if (link === null) conPrintf("Loading game from %s...\n", name);
 
-  const saveData = Storage_GetSetting(SAVE_STORAGE_PREFIX + name);
+  const saveData = storageGetSetting(SAVE_STORAGE_PREFIX + name);
 
   if (saveData == null) {
     conPrintf("ERROR: couldn't open.\n");
@@ -2303,7 +2303,7 @@ function hostLoadgameF() {
   if (COM_FindFile(mapfilename) === null) {
     // Not in C (no fetch there): a save can be imported, so its map name is
     // untrusted and checked as a server's would be before it reaches a URL
-    if (!URLCfg_MapPathIsSafe(mapfilename)) {
+    if (!urlCfgMapPathIsSafe(mapfilename)) {
       conPrintf("Savegame has a bad map name: %s\n", mapname);
       hostInvalidateSave(name);
       return;
@@ -2521,14 +2521,14 @@ function hostViewthingModel(e: Edict): model_t | null {
 
 function PrintFrameName(m: model_t, frame: number): void {
   // C casts any model's extra data to aliashdr_t and reads garbage for a
-  // brush or sprite model; the port's Mod_Extradata would Sys_Error on a
+  // brush or sprite model; the port's Mod_Extradata would sysError on a
   // brush model instead, so only alias models print a name.
   if (m.type !== mod_alias) {
     return;
   }
 
   // C's "if (!hdr) return;" is left out: Mod_Extradata returns the data or
-  // calls Sys_Error.
+  // calls sysError.
   const hdr = Mod_Extradata(m);
   const pframedesc = hdr.frames[frame];
   // always true: m.type is mod_alias, so hdr is an aliashdr_t (this narrows
@@ -2647,11 +2647,11 @@ function hostSpawnF() {
       prExecuteProgram(qcvm.prGlobalStruct.ClientConnect);
 
       if (
-        (Sys_FloatTime() -
+        (sysFloatTime() -
           hostClient.netconnection!.connecttime) <=
           sv.time
       ) {
-        Sys_Printf("%s entered the game\n", hostClient.name);
+        sysPrintf("%s entered the game\n", hostClient.name);
       }
 
       prExecuteProgram(qcvm.prGlobalStruct.PutClientInServer);
@@ -2756,7 +2756,7 @@ function hostBeginF() {
   client.moveSequence = -1;
 }
 
-INPUT_RegisterPort({
+inputRegisterPort({
   hostAutoSave,
   hostAutosaveVisible,
 });

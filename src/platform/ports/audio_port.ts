@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 /**
  * Target-neutral music port. The core's sound, command, cvar and pak functions
- * register into audio_port; the browser's music driver (cd_audio.ts) calls them
+ * register into audioPort; the browser's music driver (cd_audio.ts) calls them
  * there and registers itself, so cl_parse.ts never imports browser code.
  * in_web.ts reads the sound levels for gamepad rumble here too.
  *
@@ -9,7 +9,7 @@
  * @module
  */
 
-import { Sys_Printf } from "../sys.ts";
+import { sysPrintf } from "../sys.ts";
 import type { CvarDesc } from "../vid_state.ts";
 
 /**
@@ -84,8 +84,8 @@ type AudioPakHooks = Pick<AudioPort, "gameDirPakFile" | "gameDirHasLoose">;
 /** snd_dma.ts's part: all the rest */
 type AudioSoundHooks = Omit<AudioPort, "gameDirPakFile" | "gameDirHasLoose">;
 
-export const audio_port: AudioPort = {
-  conPrintf: (fmt: string, ...args: unknown[]) => Sys_Printf(fmt, ...args),
+export const audioPort: AudioPort = {
+  conPrintf: (fmt: string, ...args: unknown[]) => sysPrintf(fmt, ...args),
   conDPrintf: (_fmt: string, ..._args: unknown[]) => {},
   cmdAddCommand: (_name: string, _fn: () => void) => {},
   cmdArgc: () => 0,
@@ -107,16 +107,16 @@ export const audio_port: AudioPort = {
 };
 
 /** Fills in one module's part of the port, as that module loads */
-export function AUDIO_RegisterPort(
+export function audioRegisterPort(
   hooks: AudioSoundHooks | AudioPakHooks,
 ): void {
-  Object.assign(audio_port, hooks);
+  Object.assign(audioPort, hooks);
 }
 
 /** null without a music driver (a headless client) */
 let driver: AudioDriver | null = null;
 
-export function AUDIO_RegisterDriver(music: AudioDriver): void {
+export function audioRegisterDriver(music: AudioDriver): void {
   driver = music;
 }
 
@@ -133,6 +133,6 @@ export function cdAudioResume(): void {
 }
 
 /** bgmusic.c BGM_Stop and cd_win.c CDAudio_Stop, which are one here */
-export function CDAudio_Stop(): void {
+export function cdAudioStop(): void {
   if (driver !== null) driver.stop();
 }

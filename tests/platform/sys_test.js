@@ -1,7 +1,7 @@
-// src/platform/sys.ts: Sys_Printf and its quiet-log filter.
+// src/platform/sys.ts: sysPrintf and its quiet-log filter.
 
 import { assertJson } from "../support/assert.js";
-import { Sys_Printf } from "../../src/platform/sys.ts";
+import { sysPrintf } from "../../src/platform/sys.ts";
 
 function captureConsoleLog(fn) {
   const lines = [];
@@ -17,7 +17,7 @@ function captureConsoleLog(fn) {
 
 Deno.test("Sys_Printf does not expand $& in arguments", () => {
   const lines = captureConsoleLog(() =>
-    Sys_Printf("Room %s for %s", "$&$1$$", "$'")
+    sysPrintf("Room %s for %s", "$&$1$$", "$'")
   );
   assertJson(lines, ["Room $&$1$$ for $'"], "lines");
 });
@@ -27,8 +27,8 @@ Deno.test("quiet logs keep [Heartbeat] lines", () => {
   globalThis.__ICARO_QUIET_LOGS = true;
   try {
     const lines = captureConsoleLog(() => {
-      Sys_Printf("[Heartbeat] time=30 frames=600 players=2\n");
-      Sys_Printf("[GameLoop] Call #1\n");
+      sysPrintf("[Heartbeat] time=30 frames=600 players=2\n");
+      sysPrintf("[GameLoop] Call #1\n");
     });
     assertJson(lines, ["[Heartbeat] time=30 frames=600 players=2"], "lines");
   } finally {

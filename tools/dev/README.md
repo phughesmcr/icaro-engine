@@ -251,7 +251,7 @@ await s.shot("water.png");
 `{ origin, angles, fov, eye, contents }` (`contents` -3 is water), throwing if
 the view isn't where it was asked. At least one of the three is given.
 
-`freeze` seeds `Sys_Random` and swaps `Math.random` for a seeded one (`seed`,
+`freeze` seeds `sysRandom` and swaps `Math.random` for a seeded one (`seed`,
 default 1; each freeze in a session takes a new `Math.random` stream, as
 three.js makes its cache keys from it), removes the particles, sets every
 entity's `syncbase` to 0 and then runs the game until `cl.time` is `time` (at

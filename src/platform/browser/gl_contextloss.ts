@@ -19,8 +19,8 @@ import {
   type RendererContextLike,
   type RendererDeviceLostInfo,
   type RendererLike,
-  VID_NotifyContextRestored,
-  VID_RegisterContextLoss,
+  vidNotifyContextRestored,
+  vidRegisterContextLoss,
 } from "../vid_state.ts";
 
 let contextLost = false;
@@ -59,7 +59,7 @@ export function glContextRestored(r: RendererLike | null | undefined): void {
     gl.depthRange(0, 1);
   }
 
-  VID_NotifyContextRestored();
+  vidNotifyContextRestored();
 }
 
 export function glContextLossInit(r: RendererLike | null | undefined): void {
@@ -118,7 +118,7 @@ export function glContextLossReset(): void {
   hookedRenderer = null;
 }
 
-VID_RegisterContextLoss({
+vidRegisterContextLoss({
   init: glContextLossInit,
   isLost: glContextLost,
 });

@@ -23,9 +23,9 @@ import type { StorageStore } from "../ports/storage_port.ts";
 import type * as LQZipModule from "@zip.js/zip.js";
 import {
   LQ_DOWNLOAD_BASE,
-  LQ_Extract,
-  type LQ_Release,
-  type LQ_Zip,
+  lqExtract,
+  type LQRelease,
+  type LQZip,
   UD_LQ_PREFIX,
 } from "../librequake_release.ts";
 import {
@@ -70,7 +70,7 @@ export interface LQInstallOpts {
   readonly fetch?: typeof fetch;
   readonly signal?: AbortSignal;
   readonly url?: string;
-  readonly zip?: LQ_Zip;
+  readonly zip?: LQZip;
   readonly freeSpace?: () => Promise<number>;
   readonly onProgress?: (phase: LQPhase, done: number, total: number) => void;
 }
@@ -94,7 +94,7 @@ export class LQError extends Error {
 
 /** The URL a release downloads from, resolved against base (the page). */
 export function lqDownloadURL(
-  release: LQ_Release,
+  release: LQRelease,
   base: string | undefined,
 ): string {
   return new URL(LQ_DOWNLOAD_BASE + release.file, base).href;
@@ -118,7 +118,7 @@ export async function lqInstalled(
 
 // Store key of the part that starts at offset: sorted by name, the parts are
 // in file order
-function lqPartKey(release: LQ_Release, offset: number): string {
+function lqPartKey(release: LQRelease, offset: number): string {
   return UD_LQ_PARTS + release.variant + "-" + release.version + "/" +
     String(offset).padStart(12, "0");
 }
@@ -131,7 +131,7 @@ function lqPartKey(release: LQ_Release, offset: number): string {
  */
 export async function lqParts(
   store: StorageStore,
-  release: LQ_Release,
+  release: LQRelease,
 ): Promise<{ parts: LQPart[]; stale: LQPart[]; bytes: number }> {
   const prefix = lqPartKey(release, 0).slice(0, -12);
   const found = (await store.list())
@@ -177,7 +177,7 @@ function lqIsQuota(e: unknown): boolean {
  */
 export async function lqDownload(
   store: StorageStore,
-  release: LQ_Release,
+  release: LQRelease,
   opts: LQDownloadOpts,
 ): Promise<Blob> {
   const doFetch = opts.fetch ?? globalThis.fetch;
@@ -328,7 +328,7 @@ async function lqFreeSpace(): Promise<number> {
  * the zip fails its hash; unpacked files are removed if unpacking fails.
  */
 export async function lqInstall(
-  release: LQ_Release,
+  release: LQRelease,
   opts: LQInstallOpts = {},
 ): Promise<LQManifest> {
   const store = opts.store ?? await udOpenStore();
@@ -372,7 +372,7 @@ export async function lqInstall(
   const zip: typeof LQZipModule = opts.zip ?? await import("@zip.js/zip.js");
   let keys: string[];
   try {
-    keys = await LQ_Extract(
+    keys = await lqExtract(
       zipBlob,
       release,
       store,

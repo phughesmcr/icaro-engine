@@ -8,7 +8,7 @@
  * @module
  */
 
-import { Sys_ConPrintf, Sys_Error } from "../../platform/sys.ts";
+import { sysConPrintf, sysError } from "../../platform/sys.ts";
 import type { SizeBufLike } from "../../platform/net/net_framing.ts";
 import { HostError } from "../host/host_error.ts";
 
@@ -16,9 +16,9 @@ import { HostError } from "../host/host_error.ts";
 export interface SizeBufOptions {
   /** Initial capacity in bytes; when provided, allocates backing storage immediately. */
   size?: number;
-  /** If false, overflow raises `onHostError`/`hostError`/`Sys_Error` instead of clearing. */
+  /** If false, overflow raises `onHostError`/`hostError`/`sysError` instead of clearing. */
   allowoverflow?: boolean;
-  /** Custom error handler invoked on overflow without `allowoverflow` (defaults to global `comSetHostError` / `Sys_Error`). */
+  /** Custom error handler invoked on overflow without `allowoverflow` (defaults to global `comSetHostError` / `sysError`). */
   onHostError?: (msg: string) => never;
 }
 
@@ -49,7 +49,7 @@ function getSpaceWithHandler(
   onHostError: ((msg: string) => never) | null,
 ): number {
   if (length < 0) {
-    Sys_Error("SZ_GetSpace: negative length " + length);
+    sysError("SZ_GetSpace: negative length " + length);
   }
 
   const dataLen = buf.data.byteLength;
@@ -61,15 +61,15 @@ function getSpaceWithHandler(
       } else if (szHooks.hostError !== null) {
         szHooks.hostError("SZ_GetSpace: overflow without allowoverflow set");
       }
-      Sys_Error("SZ_GetSpace: overflow without allowoverflow set");
+      sysError("SZ_GetSpace: overflow without allowoverflow set");
     }
 
     if (length > limit) {
-      Sys_Error("SZ_GetSpace: " + length + " is > full buffer size");
+      sysError("SZ_GetSpace: " + length + " is > full buffer size");
     }
 
     buf.overflowed = true;
-    Sys_ConPrintf("SZ_GetSpace: overflow\n");
+    sysConPrintf("SZ_GetSpace: overflow\n");
     szClear(buf);
   }
 
@@ -86,7 +86,7 @@ const EMPTY_BYTES = new Uint8Array(0);
  * @see WinQuake/common.h sizebuf_t
  */
 export class SizeBuf implements SizeBufLike {
-  /** If false, overflow raises `onHostError`/`hostError`/`Sys_Error` instead of clearing. */
+  /** If false, overflow raises `onHostError`/`hostError`/`sysError` instead of clearing. */
   allowoverflow = false;
   /** Set to true when an overflow occurred with `allowoverflow` enabled. */
   overflowed = false;
@@ -121,7 +121,7 @@ export class SizeBuf implements SizeBufLike {
 
   /**
    * Reserves `length` bytes at the end of the buffer and returns the starting
-   * byte offset, invoking `onHostError` (or the global hook / `Sys_Error`) on
+   * byte offset, invoking `onHostError` (or the global hook / `sysError`) on
    * overflow without `allowoverflow` (WinQuake `SZ_GetSpace`).
    */
   getSpace(length: number): number {

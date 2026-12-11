@@ -4,7 +4,7 @@
 
 import { assertEqual } from "../../../support/assert.js";
 const cmd = await import("../../../../src/core/console/cmd.ts");
-const { audio_port } = await import(
+const { audioPort } = await import(
   "../../../../src/platform/ports/audio_port.ts"
 );
 const cd_audio = await import(
@@ -686,8 +686,8 @@ Deno.test("a tracker worklet that fails while playing stops the music and says s
     disconnect() {}
   };
   const printed = [];
-  const oldPrintf = audio_port.conPrintf;
-  audio_port.conPrintf = (fmt) => printed.push(fmt);
+  const oldPrintf = audioPort.conPrintf;
+  audioPort.conPrintf = (fmt) => printed.push(fmt);
   try {
     await withMusic({ "g/mod/music/boss.xm": makeMOD() }, async (t) => {
       t.ctx.audioWorklet = { addModule: () => Promise.resolve() };
@@ -712,7 +712,7 @@ Deno.test("a tracker worklet that fails while playing stops the music and says s
       );
     });
   } finally {
-    audio_port.conPrintf = oldPrintf;
+    audioPort.conPrintf = oldPrintf;
     if (savedNode === undefined) delete globalThis.AudioWorkletNode;
     else globalThis.AudioWorkletNode = savedNode;
   }
@@ -778,14 +778,14 @@ Deno.test("music with an unhandled extension stops the music and says so", async
     cd_audio.cdAudioPlay(2, true);
     const el = FakeAudio.last;
     const printed = [];
-    const oldPrintf = audio_port.conPrintf;
-    audio_port.conPrintf = (fmt, ...args) => {
+    const oldPrintf = audioPort.conPrintf;
+    audioPort.conPrintf = (fmt, ...args) => {
       printed.push(args.length === 0 ? fmt : `${fmt} ${args.join(" ")}`);
     };
     try {
       cmd.cmdExecuteString("music boss.mid", 0);
     } finally {
-      audio_port.conPrintf = oldPrintf;
+      audioPort.conPrintf = oldPrintf;
     }
     assertEqual(
       printed.join(""),

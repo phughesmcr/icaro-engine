@@ -599,7 +599,7 @@ Deno.test("Room_RunFrame ends the room on any error, shutting the server down", 
     sv.active = true;
     assert(Room_RunFrame(() => {}) === false, "a clean frame keeps the room");
 
-    // Sys_Error or a JavaScript error mid-frame leaves sv.active set
+    // sysError or a JavaScript error mid-frame leaves sv.active set
     sv.active = true;
     assert(
       Room_RunFrame(() => {

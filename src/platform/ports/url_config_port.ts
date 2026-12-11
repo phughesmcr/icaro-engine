@@ -34,7 +34,7 @@ let _urlMenuPages: readonly URLCfgMenuPage[] | null = null;
 const _urlMenuPageListeners: ((pages: readonly URLCfgMenuPage[]) => void)[] =
   [];
 
-export function URLCfg_RegisterMenuPages(
+export function urlCfgRegisterMenuPages(
   pages: readonly URLCfgMenuPage[],
 ): void {
   _urlMenuPages = pages;
@@ -43,7 +43,7 @@ export function URLCfg_RegisterMenuPages(
   }
 }
 
-export function URLCfg_OnMenuPages(
+export function urlCfgOnMenuPages(
   listener: (pages: readonly URLCfgMenuPage[]) => void,
 ): void {
   _urlMenuPageListeners.push(listener);

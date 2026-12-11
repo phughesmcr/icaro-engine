@@ -468,7 +468,7 @@ inside it keeps Quake's search path (`GAMENAME`), so `-game <mod>` and
   `client-build` writes the built pak into `dist/static/icaro/id1/`. `sw.js`
   doesn't precache it: it stores it when the page loads it, in a cache of its
   own that survives new builds, and answers from that copy offline.
-- **Name**: `icaro` passes `COM_GameDirIsValid` today, so a mod could be called
+- **Name**: `icaro` passes `comGameDirIsValid` today, so a mod could be called
   that. It joins `COM_RESERVED_GAMEDIRS` (`src/platform/sys.ts`) with the other
   base names.
 

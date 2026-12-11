@@ -4,9 +4,9 @@
 
 import { assert, assertJson, assertThrows } from "../../../support/assert.js";
 import {
-  WT_GetTrustedCertHashes,
-  WT_ParseCertHash,
-  WT_SetTrustedCertHashes,
+  wtGetTrustedCertHashes,
+  wtParseCertHash,
+  wtSetTrustedCertHashes,
 } from "../../../../src/platform/net/net_framing.ts";
 import {
   wtConnect,
@@ -36,7 +36,7 @@ const SAMPLE_B64URL = SAMPLE_B64.replaceAll("+", "-").replaceAll("/", "_")
 
 Deno.test("WT cert hashes: accepts Uint8Array, ArrayBuffer, hex, colon-hex, base64, base64url", () => {
   try {
-    WT_SetTrustedCertHashes([
+    wtSetTrustedCertHashes([
       { algorithm: "sha-256", value: SAMPLE_BYTES },
       { algorithm: "SHA-256", value: SAMPLE_BYTES.buffer.slice(0) },
       { value: SAMPLE_HEX },
@@ -45,7 +45,7 @@ Deno.test("WT cert hashes: accepts Uint8Array, ArrayBuffer, hex, colon-hex, base
       SAMPLE_B64URL,
     ]);
 
-    const got = WT_GetTrustedCertHashes();
+    const got = wtGetTrustedCertHashes();
     assertJson(got.length, 6, "hash count");
     for (let i = 0; i < got.length; i++) {
       assertJson(got[i].algorithm, "sha-256", `algo[${i}]`);
@@ -58,76 +58,76 @@ Deno.test("WT cert hashes: accepts Uint8Array, ArrayBuffer, hex, colon-hex, base
 
     // Defensive copy: mutating returned buffer does not alter stored value
     got[0].value[0] ^= 0xff;
-    const again = WT_GetTrustedCertHashes();
+    const again = wtGetTrustedCertHashes();
     assertJson(again[0].value[0], SAMPLE_BYTES[0], "immutable stored copy");
 
-    WT_SetTrustedCertHashes(null);
-    assertJson(WT_GetTrustedCertHashes(), [], "cleared with null");
+    wtSetTrustedCertHashes(null);
+    assertJson(wtGetTrustedCertHashes(), [], "cleared with null");
   } finally {
-    WT_SetTrustedCertHashes(null);
+    wtSetTrustedCertHashes(null);
   }
 });
 
 Deno.test("WT cert hashes: rejects invalid algorithms, lengths, and formats atomically", () => {
   try {
-    WT_SetTrustedCertHashes([SAMPLE_HEX]);
+    wtSetTrustedCertHashes([SAMPLE_HEX]);
 
     assertThrows(
-      () => WT_ParseCertHash({ algorithm: "sha-1", value: SAMPLE_BYTES }),
+      () => wtParseCertHash({ algorithm: "sha-1", value: SAMPLE_BYTES }),
       /Unsupported .* algorithm: sha-1/,
       "sha-1 rejected",
     );
     assertThrows(
-      () => WT_ParseCertHash({ algorithm: "md5", value: SAMPLE_BYTES }),
+      () => wtParseCertHash({ algorithm: "md5", value: SAMPLE_BYTES }),
       /Unsupported .* algorithm: md5/,
       "md5 rejected",
     );
     assertThrows(
       () =>
-        WT_ParseCertHash({ algorithm: "sha-256", value: new Uint8Array(16) }),
+        wtParseCertHash({ algorithm: "sha-256", value: new Uint8Array(16) }),
       /must be 32 bytes/,
       "short Uint8Array rejected",
     );
     assertThrows(
       () =>
-        WT_ParseCertHash({ algorithm: "sha-256", value: new Uint8Array(33) }),
+        wtParseCertHash({ algorithm: "sha-256", value: new Uint8Array(33) }),
       /must be 32 bytes/,
       "long Uint8Array rejected",
     );
     assertThrows(
-      () => WT_ParseCertHash("not-a-valid-hash"),
+      () => wtParseCertHash("not-a-valid-hash"),
       /expected 32-byte hex or base64/,
       "garbage string rejected",
     );
     assertThrows(
-      () => WT_ParseCertHash("zz".repeat(32)),
+      () => wtParseCertHash("zz".repeat(32)),
       /expected 32-byte hex or base64/,
       "non-hex 64 chars rejected",
     );
     assertThrows(
-      () => WT_SetTrustedCertHashes("not-an-array"),
+      () => wtSetTrustedCertHashes("not-an-array"),
       /expected an array or null/,
       "non-array rejected",
     );
     assertThrows(
-      () => WT_SetTrustedCertHashes(new Array(17).fill(SAMPLE_HEX)),
+      () => wtSetTrustedCertHashes(new Array(17).fill(SAMPLE_HEX)),
       /at most 16 hashes/,
       "too many hashes rejected",
     );
     // Atomic failure: one bad entry leaves previous valid set intact
     assertThrows(
-      () => WT_SetTrustedCertHashes([SAMPLE_HEX, "bad"]),
+      () => wtSetTrustedCertHashes([SAMPLE_HEX, "bad"]),
       /expected 32-byte hex or base64/,
       "mixed valid/invalid rejected",
     );
 
     assertJson(
-      WT_GetTrustedCertHashes().length,
+      wtGetTrustedCertHashes().length,
       1,
       "previous valid hash preserved after failed update",
     );
   } finally {
-    WT_SetTrustedCertHashes(null);
+    wtSetTrustedCertHashes(null);
   }
 });
 
@@ -150,13 +150,13 @@ Deno.test("WT cert hashes: passed to WebTransport constructor only when configur
     wtInit(1);
 
     // Without cert hashes: 1-arg constructor (options === undefined)
-    WT_SetTrustedCertHashes(null);
+    wtSetTrustedCertHashes(null);
     await wtConnect("https://127.0.0.1:4433");
     assertJson(calls.length, 1, "connect call recorded");
     assertJson(calls[0].options, undefined, "no options without hashes");
 
     // With cert hashes: passes serverCertificateHashes in wtConnect, wtQueryRooms, wtCreateRoom
-    WT_SetTrustedCertHashes([SAMPLE_HEX]);
+    wtSetTrustedCertHashes([SAMPLE_HEX]);
 
     await wtConnect("https://127.0.0.1:4433");
     assertJson(calls.length, 2, "second connect recorded");
@@ -189,14 +189,14 @@ Deno.test("WT cert hashes: passed to WebTransport constructor only when configur
     );
   } finally {
     wtShutdown();
-    WT_SetTrustedCertHashes(null);
+    wtSetTrustedCertHashes(null);
     globalThis.WebTransport = originalWT;
   }
 });
 
 Deno.test("url_config.ts never accepts certificate hashes from untrusted URLs", () => {
   try {
-    WT_SetTrustedCertHashes(null);
+    wtSetTrustedCertHashes(null);
     const search = `?certhash=${SAMPLE_HEX}&cert_hash=${SAMPLE_HEX}` +
       `&serverCertificateHashes=${SAMPLE_B64}` +
       `&cfg.certhash=${SAMPLE_HEX}&cfg.serverCertificateHashes=${SAMPLE_B64}`;
@@ -212,11 +212,11 @@ Deno.test("url_config.ts never accepts certificate hashes from untrusted URLs", 
       "parsed URL config has no cert hash field",
     );
     assertJson(
-      WT_GetTrustedCertHashes(),
+      wtGetTrustedCertHashes(),
       [],
       "URLCfg_Parse never populates trusted cert hashes",
     );
   } finally {
-    WT_SetTrustedCertHashes(null);
+    wtSetTrustedCertHashes(null);
   }
 });

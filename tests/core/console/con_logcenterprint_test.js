@@ -231,11 +231,11 @@ stateTest("logging clears the notify lines", () => {
 
 stateTest("svc_centerprint, svc_finale and svc_cutscene are logged", () => {
   const saved = {
-    data: net_framing.net_message.data,
-    maxsize: net_framing.net_message.maxsize,
-    cursize: net_framing.net_message.cursize,
+    data: net_framing.netMessage.data,
+    maxsize: net_framing.netMessage.maxsize,
+    cursize: net_framing.netMessage.cursize,
   };
-  const savedCommon = msgState.net_message;
+  const savedCommon = msgState.netMessage;
   const savedIntermission = client_cl.intermission;
   try {
     scr.con_logcenterprint.value = 1;
@@ -243,16 +243,16 @@ stateTest("svc_centerprint, svc_finale and svc_cutscene are logged", () => {
     scr.Con_ClearLastCenterString();
     con.conClearF();
 
-    msgState.net_message = net_framing.net_message; // hostInit does this
-    net_framing.net_message.data = new Uint8Array(1024);
-    net_framing.net_message.maxsize = 1024;
-    common.szClear(net_framing.net_message);
-    common.msgWriteByte(net_framing.net_message, svc_centerprint);
-    common.msgWriteString(net_framing.net_message, "Parsed centerprint");
-    common.msgWriteByte(net_framing.net_message, svc_finale);
-    common.msgWriteString(net_framing.net_message, "Parsed finale");
-    common.msgWriteByte(net_framing.net_message, svc_cutscene);
-    common.msgWriteString(net_framing.net_message, "Parsed cutscene");
+    msgState.netMessage = net_framing.netMessage; // hostInit does this
+    net_framing.netMessage.data = new Uint8Array(1024);
+    net_framing.netMessage.maxsize = 1024;
+    common.szClear(net_framing.netMessage);
+    common.msgWriteByte(net_framing.netMessage, svc_centerprint);
+    common.msgWriteString(net_framing.netMessage, "Parsed centerprint");
+    common.msgWriteByte(net_framing.netMessage, svc_finale);
+    common.msgWriteString(net_framing.netMessage, "Parsed finale");
+    common.msgWriteByte(net_framing.netMessage, svc_cutscene);
+    common.msgWriteString(net_framing.netMessage, "Parsed cutscene");
     clParseServerMessage();
 
     const text = consoleText();
@@ -264,9 +264,9 @@ stateTest("svc_centerprint, svc_finale and svc_cutscene are logged", () => {
   } finally {
     scr.con_logcenterprint.value = 0;
     client_cl.intermission = savedIntermission;
-    net_framing.net_message.data = saved.data;
-    net_framing.net_message.maxsize = saved.maxsize;
-    net_framing.net_message.cursize = saved.cursize;
-    msgState.net_message = savedCommon;
+    net_framing.netMessage.data = saved.data;
+    net_framing.netMessage.maxsize = saved.maxsize;
+    net_framing.netMessage.cursize = saved.cursize;
+    msgState.netMessage = savedCommon;
   }
 });

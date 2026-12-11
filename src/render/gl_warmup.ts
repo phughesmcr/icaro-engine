@@ -17,13 +17,13 @@ import {
   glContextLost,
   isXRActive,
   type RendererLike,
-  vid_state,
+  vidState,
 } from "../platform/vid_state.ts";
 import { rSetupFog, rSpriteMaterial } from "./gl_rmain.ts";
 import { rWarmupMeshes } from "./gl_rsurf.ts";
 import { rGetParticleMaterial } from "./r_part.ts";
 import { conDPrintf } from "../core/common/common.ts";
-import { Perf_Mark, Perf_Measure } from "../platform/perf_marks.ts";
+import { perfMark, perfMeasure } from "../platform/perf_marks.ts";
 import { rState } from "./r_state.ts";
 import type { FogScene, QuakeTexture } from "./glquake.ts";
 import type { RenderFog, RenderWorld } from "../core/draw/render_port.ts";
@@ -134,7 +134,7 @@ function rWarmupFinish(generation: number): void {
   if (generation !== _generation) return;
 
   _pending = false;
-  Perf_Measure("map-warmup", "map-warmup-start");
+  perfMeasure("map-warmup", "map-warmup-start");
   if (_timer !== null) {
     clearTimeout(_timer);
     _timer = null;
@@ -191,7 +191,7 @@ export function rWarmupStart(
     _timer = null;
   }
 
-  const r = _test !== null ? _test.renderer : vid_state.renderer;
+  const r = _test !== null ? _test.renderer : vidState.renderer;
   const s = _test !== null ? _test.scene : rState.scene;
   if (
     r === null || typeof r.compileAsync !== "function" ||
@@ -223,7 +223,7 @@ export function rWarmupStart(
   }
 
   _pending = true;
-  Perf_Mark("map-warmup-start");
+  perfMark("map-warmup-start");
   _timer = setTimeout(rWarmupCapped, R_WARMUP_MAX_WAIT_MS, generation);
 
   rWarmupRun(r, s, view, extras, generation).then(() => {

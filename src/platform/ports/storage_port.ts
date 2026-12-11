@@ -34,7 +34,7 @@ let _persistRequested = false;
  * evict it for sites that aren't installed. `answered` runs with the reply,
  * and not at all when there was no need or no way to ask.
  */
-export function Storage_RequestPersistence(
+export function storageRequestPersistence(
   answered: (granted: boolean) => void,
 ): void {
   if (_persistRequested === true) return;
@@ -74,7 +74,7 @@ let _settingsBackend: SettingsStore | null = null;
  * Registers a custom key/value settings backend ({ get, set, remove, keys }).
  * Pass null to restore the default globalThis.localStorage fallback.
  */
-export function Storage_RegisterSettings(backend: SettingsStore | null): void {
+export function storageRegisterSettings(backend: SettingsStore | null): void {
   _settingsBackend = backend;
 }
 
@@ -88,16 +88,16 @@ function _defaultLocalStorage(): Storage | null {
   }
 }
 
-export function Storage_HasCustomSettings(): boolean {
+export function storageHasCustomSettings(): boolean {
   return _settingsBackend !== null;
 }
 
-export function Storage_HasSettings(): boolean {
+export function storageHasSettings(): boolean {
   if (_settingsBackend !== null) return true;
   return _defaultLocalStorage() !== null;
 }
 
-export function Storage_HasSetting(key: string): boolean {
+export function storageHasSetting(key: string): boolean {
   if (_settingsBackend !== null) return _settingsBackend.get(key) !== null;
   const ls = _defaultLocalStorage();
   if (ls === null) return false;
@@ -111,7 +111,7 @@ export function Storage_HasSetting(key: string): boolean {
   return false;
 }
 
-export function Storage_GetSetting(key: string): string | null {
+export function storageGetSetting(key: string): string | null {
   if (_settingsBackend !== null) return _settingsBackend.get(key);
   const ls = _defaultLocalStorage();
   if (ls === null) return null;
@@ -122,7 +122,7 @@ export function Storage_GetSetting(key: string): string | null {
   }
 }
 
-export function Storage_SetSetting(key: string, value: string): boolean {
+export function storageSetSetting(key: string, value: string): boolean {
   if (_settingsBackend !== null) {
     _settingsBackend.set(key, value);
     return true;
@@ -137,7 +137,7 @@ export function Storage_SetSetting(key: string, value: string): boolean {
   }
 }
 
-export function Storage_RemoveSetting(key: string): void {
+export function storageRemoveSetting(key: string): void {
   if (_settingsBackend !== null) {
     _settingsBackend.remove(key);
     return;
@@ -151,7 +151,7 @@ export function Storage_RemoveSetting(key: string): void {
   }
 }
 
-export function Storage_ListSettingKeys(): string[] {
+export function storageListSettingKeys(): string[] {
   if (_settingsBackend !== null) return _settingsBackend.keys();
   const ls = _defaultLocalStorage();
   if (ls === null) return [];
@@ -167,8 +167,8 @@ export function Storage_ListSettingKeys(): string[] {
   return out;
 }
 
-export function Storage_ListSettings(): string[] {
-  return Storage_ListSettingKeys();
+export function storageListSettings(): string[] {
+  return storageListSettingKeys();
 }
 
 let _customStoreOpener: (() => Promise<StorageStore | null>) | null = null;
@@ -178,7 +178,7 @@ let _customStoreOpenerVersion = 0;
  * Registers a custom userdata StorageStore opener (e.g. desktop disk store).
  * Pass null to restore browser OPFS / IndexedDB fallback.
  */
-export function Storage_RegisterStoreOpener(
+export function storageRegisterStoreOpener(
   opener: (() => Promise<StorageStore | null>) | null,
 ): void {
   _customStoreOpener = opener;
@@ -186,13 +186,13 @@ export function Storage_RegisterStoreOpener(
 }
 
 /** Returns the registered custom userdata store opener, or null if none. */
-export function Storage_GetStoreOpener():
+export function storageGetStoreOpener():
   | (() => Promise<StorageStore | null>)
   | null {
   return _customStoreOpener;
 }
 
-/** Monotonic version incremented when Storage_RegisterStoreOpener is called. */
-export function Storage_GetStoreOpenerVersion(): number {
+/** Monotonic version incremented when storageRegisterStoreOpener is called. */
+export function storageGetStoreOpenerVersion(): number {
   return _customStoreOpenerVersion;
 }

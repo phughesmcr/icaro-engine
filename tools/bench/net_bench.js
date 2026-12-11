@@ -268,7 +268,7 @@ async function initClient() {
   msg.data = new Uint8Array(65536);
   msg.maxsize = 65536;
   C.msg = msg;
-  msgState.net_message = msg;
+  msgState.netMessage = msg;
   C.pred.clInitPrediction(); // cvars and the pmove box hull
 }
 

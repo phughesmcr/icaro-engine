@@ -5,7 +5,7 @@
 // Usage: see server/README.md ("Run the Lobby Server") for the scoped
 // permission flags, or `deno task lobby` from the repository root.
 
-import { COM_GameDirIsValid, Sys_Printf } from "../src/platform/sys.ts";
+import { comGameDirIsValid, sysPrintf } from "../src/platform/sys.ts";
 import {
   QUIC_CloseEndpoints,
   QUIC_OpenEndpoints,
@@ -93,10 +93,10 @@ function parseArgs() {
       CONFIG.gameFlags.push(arg);
     } else if (arg === "-game" && args[i + 1]) {
       const dir = args[++i];
-      if (COM_GameDirIsValid(dir)) {
+      if (comGameDirIsValid(dir)) {
         CONFIG.gameDir = dir;
       } else {
-        Sys_Printf("Ignoring -game %s: not a game directory name\n", dir);
+        sysPrintf("Ignoring -game %s: not a game directory name\n", dir);
       }
     } else if (arg === "-wsport" && args[i + 1]) {
       const port = parseInt(args[++i], 10);
@@ -119,7 +119,7 @@ function Lobby_TurnstileConfigFromEnv(): TurnstileConfig | null {
   } catch (error) {
     // Without the permission the lobby can't tell whether a sitekey is
     // set, so say plainly that rooms are unprotected
-    Sys_Printf(
+    sysPrintf(
       "WARNING: Turnstile is OFF, room creation is unprotected: cannot read TURNSTILE_* (%s). Run with --allow-env=TURNSTILE_SITEKEY,TURNSTILE_SECRET,TURNSTILE_HOSTNAMES (deno task lobby does).\n",
       (error as Error).message,
     );
@@ -133,7 +133,7 @@ function Lobby_BlockedHostsFromEnv(): string | undefined {
   try {
     return Deno.env.get("BLOCKED_HOSTS");
   } catch (error) {
-    Sys_Printf(
+    sysPrintf(
       "WARNING: BLOCKED_HOSTS is ignored: cannot read it (%s). Run with --allow-env=BLOCKED_HOSTS (deno task lobby does).\n",
       (error as Error).message,
     );
@@ -282,7 +282,7 @@ async function handleSession(
 
     const stream = result.value;
     if (result.done || stream == null) {
-      Sys_Printf("No stream received from %s\n", address);
+      sysPrintf("No stream received from %s\n", address);
       wt.close();
       return;
     }
@@ -299,7 +299,7 @@ async function handleSession(
         "Message read timeout",
       );
     } catch (e) {
-      Sys_Printf(
+      sysPrintf(
         "Message read error from %s: %s\n",
         address,
         (e as Error).message,
@@ -309,7 +309,7 @@ async function handleSession(
     }
 
     if (msg === null) {
-      Sys_Printf("Empty message from %s\n", address);
+      sysPrintf("Empty message from %s\n", address);
       wt.close();
       return;
     }
@@ -324,7 +324,7 @@ async function handleSession(
     await new Promise((resolve) => setTimeout(resolve, 100));
     wt.close();
   } catch (error) {
-    Sys_Printf(
+    sysPrintf(
       "Session error from %s: %s\n",
       address,
       (error as Error).message,
@@ -363,7 +363,7 @@ async function acceptConnections(
           const wt = await Deno.upgradeWebTransport(conn) as LobbyWebTransport;
           await handleSession(wt, address, ip);
         } catch (error) {
-          Sys_Printf(
+          sysPrintf(
             "Connection error from %s: %s\n",
             address,
             (error as Error).message,
@@ -377,7 +377,7 @@ async function acceptConnections(
       })();
     } catch (error) {
       if (quicEndpoints !== null) {
-        Sys_Printf("Accept error: %s\n", (error as Error).message);
+        sysPrintf("Accept error: %s\n", (error as Error).message);
         // Delay before retrying to prevent 100% CPU spin if accept() fails repeatedly
         await new Promise((resolve) => setTimeout(resolve, 100));
       }
@@ -409,9 +409,9 @@ async function acceptConnections(
  * Start the lobby server
  */
 async function startServer() {
-  Sys_Printf("========================================\n");
-  Sys_Printf("Icaro Lobby Server v1.0\n");
-  Sys_Printf("========================================\n\n");
+  sysPrintf("========================================\n");
+  sysPrintf("Icaro Lobby Server v1.0\n");
+  sysPrintf("========================================\n\n");
 
   // Configure room manager
   const roomConfig: Parameters<typeof RoomManager_SetConfig>[0] = {
@@ -442,12 +442,12 @@ async function startServer() {
     })
   );
 
-  Sys_Printf(
+  sysPrintf(
     "Lobby server listening on port %d on %s\n",
     CONFIG.port,
     bound.description,
   );
-  Sys_Printf(
+  sysPrintf(
     "Rooms will spawn on ports %d-%d (up to %d rooms)\n\n",
     BASE_PORT,
     BASE_PORT + MAX_ROOMS - 1,
@@ -468,12 +468,12 @@ async function startServer() {
   setInterval(() => {
     const unhealthy = RoomManager_CleanupUnhealthyRooms();
     if (unhealthy > 0) {
-      Sys_Printf("Cleaned up %d unhealthy rooms\n", unhealthy);
+      sysPrintf("Cleaned up %d unhealthy rooms\n", unhealthy);
     }
 
     const cleaned = RoomManager_CleanupIdleRooms();
     if (cleaned > 0) {
-      Sys_Printf("Cleaned up %d idle rooms\n", cleaned);
+      sysPrintf("Cleaned up %d idle rooms\n", cleaned);
     }
   }, 60 * 1000);
 
@@ -482,7 +482,7 @@ async function startServer() {
 }
 
 function shutdown(reason: string, code: number) {
-  Sys_Printf("%s, shutting down...\n", reason);
+  sysPrintf("%s, shutting down...\n", reason);
   RoomManager_ShutdownAll();
   if (quicEndpoints !== null) {
     const endpoints = quicEndpoints;
@@ -499,7 +499,7 @@ function shutdown(reason: string, code: number) {
 async function main() {
   // Global unhandled rejection handler - prevent server crashes from async errors
   globalThis.addEventListener("unhandledrejection", (event) => {
-    Sys_Printf("Unhandled promise rejection: %s\n", String(event.reason));
+    sysPrintf("Unhandled promise rejection: %s\n", String(event.reason));
     event.preventDefault(); // Prevent default crash behavior
   });
 
@@ -508,17 +508,17 @@ async function main() {
   rtcLobby.blockedHosts = Lobby_ParseBlockedHosts(Lobby_BlockedHostsFromEnv());
   Lobby_SetTurnstile(Lobby_TurnstileConfigFromEnv());
   if (turnstileConfig === null) {
-    Sys_Printf(
+    sysPrintf(
       "Turnstile: off (no TURNSTILE_SITEKEY); rooms are created without a check\n",
     );
   } else if (
     turnstileConfig.secret === "" || turnstileConfig.hostnames.size === 0
   ) {
-    Sys_Printf(
+    sysPrintf(
       "Turnstile: TURNSTILE_SECRET or TURNSTILE_HOSTNAMES is missing; the challenge is sent but every token is refused\n",
     );
   } else {
-    Sys_Printf(
+    sysPrintf(
       "Turnstile: room creation needs a token from %s\n",
       [...turnstileConfig.hostnames].join(", "),
     );

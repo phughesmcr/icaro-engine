@@ -14,7 +14,7 @@ common.comSetContent(
 const cvar_registry = await import(
   "../../../../src/core/console/cvar_registry.ts"
 );
-const input_port = await import("../../../../src/platform/ports/input_port.ts");
+const inputPort = await import("../../../../src/platform/ports/input_port.ts");
 const pak = await import("../../../../src/core/pak/pak.ts");
 const host_cmd = await import("../../../../src/core/host/host_cmd.ts");
 const draw = await import("../../../../src/core/draw/gl_draw.ts");
@@ -31,7 +31,7 @@ import { quakeMapsMenu } from "../../../../src/games/quake/menu_levels.ts";
 import { keyState } from "../../../../src/core/keys/key_state.ts";
 import { comArgsState } from "../../../../src/core/common/com_args_state.ts";
 import { hostTiming } from "../../../../src/core/host/host_state.ts";
-import { INPUT_RegisterDriver } from "../../../../src/platform/ports/input_port.ts";
+import { inputRegisterDriver } from "../../../../src/platform/ports/input_port.ts";
 import {
   TC_BindClient,
   TC_RestoreState,
@@ -125,7 +125,7 @@ const tap = (vx, vy) =>
   pointer((x, y, w, h) => menu_dispatch.M_TouchInput(x, y, w, h, true), vx, vy);
 function click(vx, vy) {
   pointer(menu_dispatch.M_MouseButton, vx, vy);
-  menu_dispatch.M_Keydown(input_port.K_MOUSE1);
+  menu_dispatch.M_Keydown(inputPort.K_MOUSE1);
 }
 
 function menuTest(name, fn) {
@@ -170,7 +170,7 @@ function menuTest(name, fn) {
       hostTiming.realtime = oldRealtime;
       TC_RestoreState();
       menu_state.m_state = menu_state_ns.m_none;
-      keyState.keyDest = input_port.key_game;
+      keyState.keyDest = inputPort.key_game;
       if (!hadWindow) delete globalThis.window;
     }
   });
@@ -239,21 +239,21 @@ menuTest("with no maps or mods the menus say so", () => {
   assertEqual(menu_state.m_state, menu_state_ns.m_maps, "Levels menu");
   assertEqual(text().includes("No maps found"), true, text());
   press(
-    input_port.K_DOWNARROW,
-    input_port.K_END,
-    input_port.K_PGDN,
-    input_port.K_ENTER,
+    inputPort.K_DOWNARROW,
+    inputPort.K_END,
+    inputPort.K_PGDN,
+    inputPort.K_ENTER,
   );
   assertEqual(menu_state.m_state, menu_state_ns.m_maps, "Enter does nothing");
   assertEqual(sent(), "", "and sends nothing");
 
-  press(input_port.K_ESCAPE);
+  press(inputPort.K_ESCAPE);
   cmd.cmdExecuteString("menu_mods");
   const shown = text();
   assertEqual(shown.includes("No other mods found."), true, shown);
   assertEqual(shown.includes("?game=<directory>"), true, shown);
   assertEqual(selected(), "id1", "the running game is still listed");
-  press(input_port.K_ENTER);
+  press(inputPort.K_ENTER);
   assertEqual(
     menu_state.m_state,
     menu_state_ns.m_main,
@@ -271,7 +271,7 @@ for (const pack of ["hipnotic", "rogue"]) {
     const shown = text();
     assertEqual(shown.includes("1-1 of 1"), true, "only id1: " + shown);
     assertEqual(shown.includes("No other mods"), false, shown);
-    press(input_port.K_ENTER);
+    press(inputPort.K_ENTER);
     assertEqual(sent(), "game id1", "the way back");
   });
 }
@@ -287,13 +287,13 @@ menuTest(
       "fourth row",
     );
     press(
-      input_port.K_DOWNARROW,
-      input_port.K_DOWNARROW,
-      input_port.K_DOWNARROW,
-      input_port.K_ENTER,
+      inputPort.K_DOWNARROW,
+      inputPort.K_DOWNARROW,
+      inputPort.K_DOWNARROW,
+      inputPort.K_ENTER,
     );
     assertEqual(menu_state.m_state, menu_state_ns.m_mods, "main menu: Mods");
-    press(input_port.K_ESCAPE);
+    press(inputPort.K_ESCAPE);
     assertEqual(
       menu_state.m_state,
       menu_state_ns.m_main,
@@ -308,21 +308,21 @@ menuTest(
       menu_state_ns.m_maps,
       "Single Player: Maps",
     );
-    press(input_port.K_ESCAPE);
+    press(inputPort.K_ESCAPE);
     assertEqual(
       menu_state.m_state,
       menu_state_ns.m_singleplayer,
       "Escape goes back",
     );
 
-    press(input_port.K_ESCAPE);
+    press(inputPort.K_ESCAPE);
     cmd.cmdExecuteString("togglemenu");
     assertEqual(menu_state.m_state, menu_state_ns.m_none, "menu closed");
     cmd.cmdExecuteString("menu_mods");
-    press(input_port.K_ESCAPE);
+    press(inputPort.K_ESCAPE);
     assertEqual(
       keyState.keyDest,
-      input_port.key_game,
+      inputPort.key_game,
       "from the game: back to it",
     );
   },
@@ -341,7 +341,7 @@ menuTest(
     // start, levels, end, deathmatch
     const order = [selected()];
     for (let i = 0; i < 27; i++) {
-      press(input_port.K_DOWNARROW);
+      press(inputPort.K_DOWNARROW);
       order.push(selected());
     }
     assertEqual(
@@ -357,18 +357,18 @@ menuTest(
       true,
       "id1 level titles",
     );
-    press(input_port.K_DOWNARROW);
+    press(inputPort.K_DOWNARROW);
     assertEqual(selected(), "mystart", "wraps to the top");
-    press(input_port.K_UPARROW);
+    press(inputPort.K_UPARROW);
     assertEqual(selected(), "dm1", "and back");
 
-    press(input_port.K_HOME);
+    press(inputPort.K_HOME);
     assertEqual(selected(), "mystart", "Home");
-    press(input_port.K_END);
+    press(inputPort.K_END);
     assertEqual(selected(), "dm1", "End");
-    press(input_port.K_HOME, input_port.K_PGDN);
+    press(inputPort.K_HOME, inputPort.K_PGDN);
     assertEqual(selected(), "m18", "Page Down: the last row in view");
-    press(input_port.K_PGUP);
+    press(inputPort.K_PGUP);
     assertEqual(selected(), "mystart", "Page Up");
   },
 );
@@ -384,7 +384,7 @@ menuTest("Levels and Mods take their titles from the game", async () => {
   });
   try {
     cmd.cmdExecuteString("menu_maps");
-    press(input_port.K_END);
+    press(inputPort.K_END);
     const shown = text();
     for (const title of ["Our levels", "First Steps"]) {
       assertEqual(shown.includes(title), true, title + " in\n" + shown);
@@ -409,17 +409,17 @@ menuTest(
     const inside = [...frame().keys()].every((y) => y >= 0 && y <= 192);
     assertEqual(inside, true, "drawn inside the 320x200 menu");
     assertEqual(text().includes("Search: m1"), true, text());
-    press(input_port.K_DOWNARROW);
+    press(inputPort.K_DOWNARROW);
     assertEqual(selected(), "m11", "arrows go to the next match");
 
     sounds.length = 0;
     type("x");
     assertEqual(sounds.join(), "misc/menu2.wav", "no match: error sound");
     assertEqual(text().includes("Search: m1"), true, "and not added");
-    press(input_port.K_BACKSPACE);
+    press(inputPort.K_BACKSPACE);
     assertEqual([...frame().values()].includes("Search: m"), true, "backspace");
 
-    press(input_port.K_ESCAPE);
+    press(inputPort.K_ESCAPE);
     assertEqual(
       menu_state.m_state,
       menu_state_ns.m_maps,
@@ -440,9 +440,9 @@ menuTest(
     await mount();
     TC_SetState({ sv: { active: true } });
     cmd.cmdExecuteString("menu_maps");
-    press(input_port.K_DOWNARROW, input_port.K_ENTER);
+    press(inputPort.K_DOWNARROW, inputPort.K_ENTER);
     assertEqual(menu_state.m_state, menu_state_ns.m_none, "menu closed");
-    assertEqual(keyState.keyDest, input_port.key_game, "back in the game");
+    assertEqual(keyState.keyDest, inputPort.key_game, "back in the game");
     assertEqual(
       sent(),
       "disconnect; maxplayers 1; deathmatch 0; coop 0; campaign 0; map m01",
@@ -472,10 +472,10 @@ menuTest("Levels by mouse and touch", async () => {
   move(100, rowY(3));
   assertEqual(selected(), "m03", "hover selects");
 
-  press(input_port.K_MWHEELDOWN);
+  press(inputPort.K_MWHEELDOWN);
   assertEqual(selected(), "m06", "the row now under the mouse");
   assertEqual(menu_dispatch.M_MenuRowAt(100, rowY(0)), 3, "first row shown");
-  press(input_port.K_MWHEELUP);
+  press(inputPort.K_MWHEELUP);
 
   // the dots below the list page down, those above page up
   tap(100, LIST_TOP + LIST_ROWS * 8 + 4);
@@ -534,18 +534,18 @@ menuTest(
     assertEqual(shown.includes("restart"), false, "a switch would work");
     assertEqual(selected(), "mymod", "the cursor starts on the running game");
 
-    press(input_port.K_ENTER);
+    press(inputPort.K_ENTER);
     assertEqual(sent(), "", "the running game: no command");
     assertEqual(menu_state.m_state, menu_state_ns.m_main, "main menu");
 
     cmd.cmdExecuteString("menu_mods");
-    press(input_port.K_DOWNARROW, input_port.K_ENTER);
+    press(inputPort.K_DOWNARROW, inputPort.K_ENTER);
     assertEqual(sent(), "game other", "game <dir>");
     assertEqual(menu_state.m_state, menu_state_ns.m_main, "main menu");
 
     cmd.cmdExecuteString("menu_mods");
     type("id");
-    press(input_port.K_ENTER);
+    press(inputPort.K_ENTER);
     assertEqual(sent(), "game id1", "typed, back to id1");
 
     cmd.cmdExecuteString("menu_mods");
@@ -577,11 +577,11 @@ menuTest("Mods says why a switch would be refused", async () => {
 /** Runs fn as if the touch menu overlay were up; setTouch can change that */
 async function withTouchMenu(fn) {
   let shown = true;
-  INPUT_RegisterDriver({ touchMenuShown: () => shown });
+  inputRegisterDriver({ touchMenuShown: () => shown });
   try {
     await fn((on) => shown = on);
   } finally {
-    INPUT_RegisterDriver({ touchMenuShown: () => false });
+    inputRegisterDriver({ touchMenuShown: () => false });
   }
 }
 
@@ -604,7 +604,7 @@ menuTest("touch: the list menus' rows are twice as tall", async () => {
     setTouch(true);
     assertEqual(selected(), "m05", "the cursor stays in view");
 
-    press(input_port.K_HOME);
+    press(inputPort.K_HOME);
     const rows = frame();
     assertEqual(
       menu_dispatch.M_MenuRowAt(100, LIST_TOP + 15),
@@ -641,11 +641,11 @@ menuTest("touch: the list menus' rows are twice as tall", async () => {
     // the scrollbar spans the taller rows
     tap(308, LIST_TOP + 16 * TOUCH_ROWS - 1);
     const last = visibleRows()[TOUCH_ROWS - 1];
-    press(input_port.K_END);
+    press(inputPort.K_END);
     assertEqual(visibleRows()[TOUCH_ROWS - 1], last, "its foot: the end");
 
     // the first tap selects, the second starts the level
-    press(input_port.K_HOME);
+    press(inputPort.K_HOME);
     tap(100, touchY(2));
     const name = selected();
     assertEqual(

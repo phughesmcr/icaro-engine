@@ -18,18 +18,18 @@ import { urlCfgBaseDirs } from "../../src/platform/browser/url_config.ts";
 import {
   PAK_BASE_URL,
   PAK_ENGINE_URL,
-  Pak_ForgetPrefetched,
-  Pak_OnPrefetched,
-  Pak_Prefetch,
-  Pak_TakePrefetched,
+  pakForgetPrefetched,
+  pakOnPrefetched,
+  pakPrefetch,
+  pakTakePrefetched,
 } from "../../src/platform/pak_prefetch.ts";
 import { BASE_PAK_PATH } from "../../base/gen/build.js";
 import { ENGINE_PAK_PATH } from "../../base/gen/engine_pak.js";
 import { Pak_Write } from "../../tools/formats/pak.js";
-import { Products_Set } from "../../src/platform/ports/products_port.ts";
+import { productsSet } from "../../src/platform/ports/products_port.ts";
 import { quakeProducts } from "../../src/games/quake/products.ts";
 
-Products_Set(quakeProducts);
+productsSet(quakeProducts);
 
 // absolute, so the loaders take the browser's path under Deno
 const BASE_URL = "https://icaro.test/" + PAK_BASE_URL;
@@ -71,13 +71,13 @@ async function withFetch(answer, fn) {
     log.push({ url, range: init?.headers?.Range ?? null });
     return Promise.resolve().then(() => answer(url, log.length));
   };
-  Pak_ForgetPrefetched();
+  pakForgetPrefetched();
   try {
     await fn(log);
   } finally {
     globalThis.fetch = saved;
     comArgsState.comModified = modified;
-    Pak_ForgetPrefetched();
+    pakForgetPrefetched();
   }
 }
 
@@ -164,8 +164,8 @@ Deno.test("COM_FetchPak takes the launcher's download, even half done", async ()
     return new Response(body, { headers: { "content-encoding": "gzip" } });
   };
   await withFetch(answer, async (log) => {
-    Pak_Prefetch(BASE_URL);
-    Pak_Prefetch(BASE_URL); // once
+    pakPrefetch(BASE_URL);
+    pakPrefetch(BASE_URL); // once
     await new Promise((resolve) => setTimeout(resolve, 10));
     const seen = [];
     const loading = COM_FetchPak(
@@ -195,7 +195,7 @@ Deno.test("COM_FetchPak asks again when the prefetch failed", async () => {
     await withFetch(
       (_url, n) => n === 1 ? first() : chunked(PAK, {}),
       async (log) => {
-        Pak_Prefetch(BASE_URL);
+        pakPrefetch(BASE_URL);
         const pack = await COM_FetchPak(
           BASE_URL,
           "pak0.pak",
@@ -212,7 +212,7 @@ Deno.test("COM_FetchPak asks again when the prefetch failed", async () => {
 Deno.test("COM_AddEnginePak takes the launcher's download", async () => {
   const url = "https://icaro.test/" + PAK_ENGINE_URL;
   await withFetch(() => chunked(PAK, {}), async (log) => {
-    Pak_Prefetch(url);
+    pakPrefetch(url);
     assertJson(await COM_AddEnginePak(url), true, "mounted");
     assertJson(COM_FindFile("icaro/prefetch-test.txt") !== null, true, "file");
     assertJson(log.length, 1, "one request");
@@ -227,15 +227,15 @@ Deno.test("Pak_OnPrefetched names each pak that arrived, taken or not", async ()
         new Response("missing", { status: 404 }) :
         chunked(PAK, {}),
     async () => {
-      Pak_Prefetch(BASE_URL);
-      await Pak_TakePrefetched(BASE_URL);
+      pakPrefetch(BASE_URL);
+      await pakTakePrefetched(BASE_URL);
       const named = [];
-      Pak_OnPrefetched((url) => named.push(url));
+      pakOnPrefetched((url) => named.push(url));
       assertJson(named, [BASE_URL], "already arrived");
-      Pak_Prefetch("https://icaro.test/missing");
-      Pak_Prefetch(other);
-      await Pak_TakePrefetched(other);
-      await Pak_TakePrefetched("https://icaro.test/missing");
+      pakPrefetch("https://icaro.test/missing");
+      pakPrefetch(other);
+      await pakTakePrefetched(other);
+      await pakTakePrefetched("https://icaro.test/missing");
       assertJson(named, [BASE_URL, other], "later, and no failure");
     },
   );

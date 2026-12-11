@@ -10,9 +10,9 @@
 
 import {
   type PrintFn,
-  Sys_ConDPrintf,
-  Sys_ConPrintf,
-  Sys_SetConPrintFunctions,
+  sysConDPrintf,
+  sysConPrintf,
+  sysSetConPrintFunctions,
 } from "../../platform/sys.ts";
 
 /** Registers the real `conPrintf` and `conDPrintf` implementations (`console.ts`). */
@@ -20,15 +20,15 @@ export function conSetPrintFunctions(
   conPrintf: PrintFn | null,
   conDPrintf: PrintFn | null,
 ): void {
-  Sys_SetConPrintFunctions(conPrintf, conDPrintf);
+  sysSetConPrintFunctions(conPrintf, conDPrintf);
 }
 
 /**
- * Prints formatted text to the console, falling back to `Sys_Printf` before init.
+ * Prints formatted text to the console, falling back to `sysPrintf` before init.
  * @see WinQuake/console.c Con_Printf
  */
 export function conPrintf(fmt: string, ...args: unknown[]): void {
-  Sys_ConPrintf(fmt, ...args);
+  sysConPrintf(fmt, ...args);
 }
 
 /**
@@ -47,5 +47,5 @@ export function conWarning(fmt: string, ...args: unknown[]): void {
  * @see WinQuake/console.c Con_DPrintf
  */
 export function conDPrintf(fmt: string, ...args: unknown[]): void {
-  Sys_ConDPrintf(fmt, ...args);
+  sysConDPrintf(fmt, ...args);
 }
