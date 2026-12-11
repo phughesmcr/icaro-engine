@@ -278,7 +278,7 @@ interface Qcvm {
   prZoneLive: Map<number, number>;
   /** the blocks strunzone freed (progs.ts) */
   prZoneFree: { ofs: number; size: number }[];
-  /** G_VECTOR's views, by slot, and the prGlobalsFloat they are on */
+  /** prGlobalVector's views, by slot, and the prGlobalsFloat they are on */
   gVectorViews: (Float32Array | null)[];
   gVectorFloats: Float32Array | null;
   /** @see Ironwail Quake/progs.h qcvm_t.ht_fields */

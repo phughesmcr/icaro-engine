@@ -10,15 +10,15 @@ export * from "../../core/common/protocol_defs.ts";
 
 // Entity alpha and scale (owned by engine_defs.ts, re-exported here)
 export {
-  ENTALPHA_DECODE,
   ENTALPHA_DEFAULT,
-  ENTALPHA_ENCODE,
   ENTALPHA_ONE,
-  ENTALPHA_TOSAVE,
   ENTALPHA_ZERO,
-  ENTSCALE_DECODE,
+  entAlphaDecode,
+  entAlphaEncode,
+  entAlphaToSave,
   ENTSCALE_DEFAULT,
-  ENTSCALE_ENCODE,
+  entScaleDecode,
+  entScaleEncode,
 } from "../../core/common/engine_defs.ts";
 
 // The game profile the server runs: the id names the message set, not the

@@ -22,8 +22,8 @@ import {
   prLoadProgs,
 } from "../../../src/core/progs/pr_edict.ts";
 import {
-  EDICT_NUM,
-  EDICT_TO_PROG,
+  prEdictNum,
+  prEdictToProg,
   prGetString,
   prProfile,
 } from "../../../src/core/progs/progs.ts";
@@ -136,7 +136,7 @@ function sendCommand(command) {
     active: true,
     netconnection: sock,
     privileged: false,
-    edict: EDICT_NUM(1),
+    edict: prEdictNum(1),
   };
   // hostClient is null outside a client's command
   const restoreServer = SV_TestState({ client: null, sv: { time: 12.5 } });
@@ -170,7 +170,7 @@ Deno.test("SV_ParseClientCommand gets a client's commands", () => {
     assertEqual(command(), "csqc_ping 1", "the whole command");
     assertEqual(
       qcvm.prGlobalsInt[progs.out.self],
-      EDICT_TO_PROG(EDICT_NUM(1)),
+      prEdictToProg(prEdictNum(1)),
       "self is the client's edict",
     );
     assertEqual(qcvm.prGlobalsFloat[progs.out.time], 12.5, "time");

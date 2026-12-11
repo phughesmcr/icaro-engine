@@ -24,7 +24,7 @@ import {
   ev_void,
   prDefType,
 } from "./pr_comp.ts";
-import { type Edict, NUM_FOR_EDICT, prGetString, typeSize } from "./progs.ts";
+import { type Edict, prGetString, prNumForEdict, typeSize } from "./progs.ts";
 import { type EdictFieldAccessor, qcvm } from "./progs_state.ts";
 
 // Reads the float32 value of a bit pattern (the sign and payload of a NaN
@@ -261,7 +261,7 @@ export function edPrint(ed: Edict): void {
     return;
   }
 
-  conPrintf("\nEDICT %i:\n", NUM_FOR_EDICT(ed));
+  conPrintf("\nEDICT %i:\n", prNumForEdict(ed));
 
   for (let i = 1; i < qcvm.prFielddefs.length; i++) {
     const d = qcvm.prFielddefs[i];

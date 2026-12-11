@@ -2,7 +2,7 @@
 // entity fragment functions
 
 import { CONTENTS_SOLID } from "../model/bspfile.ts";
-import { Efrag, type Entity, ENTSCALE_DECODE } from "../common/engine_defs.ts";
+import { Efrag, type Entity, entScaleDecode } from "../common/engine_defs.ts";
 import { boxOnPlaneSide } from "../common/mathlib.ts";
 import type { MLeaf, MNode, Model } from "../model/mod_types.ts";
 
@@ -183,7 +183,7 @@ export function rAddEfrags(ent: Entity): void {
   const entmodel = ent.model;
 
   // QuakeSpasm gl_refrag.c: the bounds times ENTSCALE_DECODE(ent->scale)
-  const scalefactor = ENTSCALE_DECODE(ent.scale);
+  const scalefactor = entScaleDecode(ent.scale);
   for (let i = 0; i < 3; i++) {
     rEmins[i] = ent.origin[i] + scalefactor * entmodel.mins[i];
     rEmaxs[i] = ent.origin[i] + scalefactor * entmodel.maxs[i];

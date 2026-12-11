@@ -20,8 +20,8 @@ import {
 import { rMergeBatchDraws } from "./gl_world_batch.ts";
 import { glCreateTurbMaterial, glSetTurbTime } from "./gl_materials.ts";
 import {
-  ENTALPHA_DECODE,
   ENTALPHA_DEFAULT,
+  entAlphaDecode,
 } from "../core/common/engine_defs.ts";
 import {
   GLPoly,
@@ -675,7 +675,7 @@ export function rUpdateBrushLiquids(e: RenderEntity): void {
       lmNum,
       e.alpha === ENTALPHA_DEFAULT ?
         glWaterAlphaForSurface(surfaces[0]) :
-        ENTALPHA_DECODE(e.alpha),
+        entAlphaDecode(e.alpha),
     );
     if (liquid.mesh.material !== material) liquid.mesh.material = material;
   }

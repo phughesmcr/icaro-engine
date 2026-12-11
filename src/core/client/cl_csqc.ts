@@ -74,15 +74,15 @@ import {
 } from "../progs/pr_edict.ts";
 import { prExecuteProgram } from "../progs/pr_exec.ts";
 import {
-  EDICT_NUM,
-  G_FLOAT,
-  G_FLOAT_SET,
-  G_INT,
-  G_INT_SET,
-  G_STRING,
-  G_VECTOR,
   prAppendString,
+  prEdictNum,
   prGetString,
+  prGlobalFloat,
+  prGlobalInt,
+  prGlobalString,
+  prGlobalVector,
+  prSetGlobalFloat,
+  prSetGlobalInt,
   prSetTempString,
 } from "../progs/progs.ts";
 import {
@@ -178,7 +178,7 @@ function pfClBreak(): void {
  * @see Ironwail Quake/pr_cmds.c PF_localcmd
  */
 function pfClLocalcmd(): void {
-  const str = G_STRING(OFS_PARM0);
+  const str = prGlobalString(OFS_PARM0);
   if (csqcIsTrusted()) {
     cbufAddText(str);
     return;
@@ -199,8 +199,8 @@ function pfClLocalcmd(): void {
  * @see Ironwail Quake/pr_cmds.c PF_cvar_set
  */
 function pfClCvarSet(): void {
-  const name = G_STRING(OFS_PARM0);
-  const value = G_STRING(OFS_PARM1);
+  const name = prGlobalString(OFS_PARM0);
+  const value = prGlobalString(OFS_PARM1);
   if (csqcIsTrusted()) {
     cvarSet(name, value);
   } else {
@@ -231,7 +231,7 @@ function csqcNameTaken(name: string): boolean {
  * @see Ironwail Quake/pr_cmds.c PF_cl_registercommand
  */
 function pfClRegistercommand(): void {
-  const name = G_STRING(OFS_PARM0);
+  const name = prGlobalString(OFS_PARM0);
   if (
     name === "" || /[\s";]/.test(name) ||
     csqc.commands.length >= MAX_CSQC_COMMANDS || csqcNameTaken(name)
@@ -249,16 +249,16 @@ function pfClRegistercommand(): void {
  * @see Ironwail Quake/pr_cmds.c PF_cl_drawcharacter
  */
 function pfClDrawcharacter(): void {
-  const pos = G_VECTOR(OFS_PARM0);
-  const size = G_VECTOR(OFS_PARM2);
+  const pos = prGlobalVector(OFS_PARM0);
+  const size = prGlobalVector(OFS_PARM2);
   drawCharacterEx(
     pos[0],
     pos[1],
     size[0],
     size[1],
-    G_FLOAT(OFS_PARM1) & 0xff,
-    G_VECTOR(OFS_PARM3),
-    G_FLOAT(OFS_PARM4),
+    prGlobalFloat(OFS_PARM1) & 0xff,
+    prGlobalVector(OFS_PARM3),
+    prGlobalFloat(OFS_PARM4),
   );
 }
 
@@ -267,18 +267,18 @@ function pfClDrawcharacter(): void {
  * @see Ironwail Quake/pr_cmds.c PF_cl_drawrawstring
  */
 function pfClDrawrawstring(): void {
-  const text = G_STRING(OFS_PARM1);
+  const text = prGlobalString(OFS_PARM1);
   if (text === "") return;
-  const pos = G_VECTOR(OFS_PARM0);
-  const size = G_VECTOR(OFS_PARM2);
+  const pos = prGlobalVector(OFS_PARM0);
+  const size = prGlobalVector(OFS_PARM2);
   drawRawStringEx(
     pos[0],
     pos[1],
     size[0],
     size[1],
     text,
-    G_VECTOR(OFS_PARM3),
-    G_FLOAT(OFS_PARM4),
+    prGlobalVector(OFS_PARM3),
+    prGlobalFloat(OFS_PARM4),
   );
 }
 
@@ -287,18 +287,18 @@ function pfClDrawrawstring(): void {
  * @see Ironwail Quake/pr_cmds.c PF_cl_drawstring
  */
 function pfClDrawstring(): void {
-  const text = G_STRING(OFS_PARM1);
+  const text = prGlobalString(OFS_PARM1);
   if (text === "") return;
-  const pos = G_VECTOR(OFS_PARM0);
-  const size = G_VECTOR(OFS_PARM2);
+  const pos = prGlobalVector(OFS_PARM0);
+  const size = prGlobalVector(OFS_PARM2);
   drawMarkupStringEx(
     pos[0],
     pos[1],
     size[0],
     size[1],
     text,
-    G_VECTOR(OFS_PARM3),
-    G_FLOAT(OFS_PARM4),
+    prGlobalVector(OFS_PARM3),
+    prGlobalFloat(OFS_PARM4),
   );
 }
 
@@ -307,19 +307,19 @@ function pfClDrawstring(): void {
  * @see Ironwail Quake/pr_cmds.c PF_cl_stringwidth
  */
 function pfClStringwidth(): void {
-  const charWidth = qcvm.prArgc > 2 ? G_VECTOR(OFS_PARM2)[0] : 8;
-  G_FLOAT_SET(
+  const charWidth = qcvm.prArgc > 2 ? prGlobalVector(OFS_PARM2)[0] : 8;
+  prSetGlobalFloat(
     OFS_RETURN,
     drawGetStringWidth(
-      G_STRING(OFS_PARM0),
-      G_FLOAT(OFS_PARM1) !== 0,
+      prGlobalString(OFS_PARM0),
+      prGlobalFloat(OFS_PARM1) !== 0,
       charWidth,
     ),
   );
 }
 
 function csqcPic(parm: number): GLPic | null {
-  return drawCachePicQC(G_STRING(parm), PICFLAG_AUTO);
+  return drawCachePicQC(prGlobalString(parm), PICFLAG_AUTO);
 }
 
 /**
@@ -329,8 +329,8 @@ function csqcPic(parm: number): GLPic | null {
 function pfClDrawpic(): void {
   const pic = csqcPic(OFS_PARM1);
   if (pic === null) return;
-  const pos = G_VECTOR(OFS_PARM0);
-  const size = G_VECTOR(OFS_PARM2);
+  const pos = prGlobalVector(OFS_PARM0);
+  const size = prGlobalVector(OFS_PARM2);
   drawSubPicScaled(
     pos[0],
     pos[1],
@@ -341,8 +341,8 @@ function pfClDrawpic(): void {
     0,
     1,
     1,
-    G_VECTOR(OFS_PARM3),
-    G_FLOAT(OFS_PARM4),
+    prGlobalVector(OFS_PARM3),
+    prGlobalFloat(OFS_PARM4),
   );
 }
 
@@ -353,10 +353,10 @@ function pfClDrawpic(): void {
 function pfClDrawsubpic(): void {
   const pic = csqcPic(OFS_PARM2);
   if (pic === null) return;
-  const pos = G_VECTOR(OFS_PARM0);
-  const size = G_VECTOR(OFS_PARM1);
-  const srcpos = G_VECTOR(OFS_PARM3);
-  const srcsize = G_VECTOR(OFS_PARM4);
+  const pos = prGlobalVector(OFS_PARM0);
+  const size = prGlobalVector(OFS_PARM1);
+  const srcpos = prGlobalVector(OFS_PARM3);
+  const srcsize = prGlobalVector(OFS_PARM4);
   drawSubPicScaled(
     pos[0],
     pos[1],
@@ -367,8 +367,8 @@ function pfClDrawsubpic(): void {
     srcpos[1],
     srcsize[0],
     srcsize[1],
-    G_VECTOR(OFS_PARM5),
-    G_FLOAT(OFS_PARM6),
+    prGlobalVector(OFS_PARM5),
+    prGlobalFloat(OFS_PARM6),
   );
 }
 
@@ -377,15 +377,15 @@ function pfClDrawsubpic(): void {
  * @see Ironwail Quake/pr_cmds.c PF_cl_drawfill
  */
 function pfClDrawfill(): void {
-  const pos = G_VECTOR(OFS_PARM0);
-  const size = G_VECTOR(OFS_PARM1);
+  const pos = prGlobalVector(OFS_PARM0);
+  const size = prGlobalVector(OFS_PARM1);
   drawFillEx(
     pos[0],
     pos[1],
     size[0],
     size[1],
-    G_VECTOR(OFS_PARM2),
-    G_FLOAT(OFS_PARM3),
+    prGlobalVector(OFS_PARM2),
+    prGlobalFloat(OFS_PARM3),
   );
 }
 
@@ -395,10 +395,10 @@ function pfClDrawfill(): void {
  */
 function pfClDrawsetcliparea(): void {
   drawSetClipRect(
-    G_FLOAT(OFS_PARM0),
-    G_FLOAT(OFS_PARM1),
-    G_FLOAT(OFS_PARM2),
-    G_FLOAT(OFS_PARM3),
+    prGlobalFloat(OFS_PARM0),
+    prGlobalFloat(OFS_PARM1),
+    prGlobalFloat(OFS_PARM2),
+    prGlobalFloat(OFS_PARM3),
   );
 }
 
@@ -407,8 +407,8 @@ function pfClDrawsetcliparea(): void {
  * @see Ironwail Quake/pr_cmds.c PF_cl_iscachedpic
  */
 function pfClIscachedpic(): void {
-  const pic = drawCachePicQC(G_STRING(OFS_PARM0), PICFLAG_NOLOAD);
-  G_FLOAT_SET(OFS_RETURN, pic !== null ? 1 : 0);
+  const pic = drawCachePicQC(prGlobalString(OFS_PARM0), PICFLAG_NOLOAD);
+  prSetGlobalFloat(OFS_RETURN, pic !== null ? 1 : 0);
 }
 
 /**
@@ -416,10 +416,10 @@ function pfClIscachedpic(): void {
  * @see Ironwail Quake/pr_cmds.c PF_cl_precachepic
  */
 function pfClPrecachePic(): void {
-  const flags = qcvm.prArgc > 1 ? G_FLOAT(OFS_PARM1) >>> 0 : 0;
-  const name = G_INT(OFS_PARM0);
-  const pic = drawCachePicQC(G_STRING(OFS_PARM0), flags);
-  G_INT_SET(
+  const flags = qcvm.prArgc > 1 ? prGlobalFloat(OFS_PARM1) >>> 0 : 0;
+  const name = prGlobalInt(OFS_PARM0);
+  const pic = drawCachePicQC(prGlobalString(OFS_PARM0), flags);
+  prSetGlobalInt(
     OFS_RETURN,
     pic === null && (flags & PICFLAG_BLOCK) !== 0 ? 0 : name,
   );
@@ -431,7 +431,7 @@ function pfClPrecachePic(): void {
  */
 function pfClDrawgetimagesize(): void {
   const pic = csqcPic(OFS_PARM0);
-  const ret = G_VECTOR(OFS_RETURN);
+  const ret = prGlobalVector(OFS_RETURN);
   ret[0] = pic !== null ? pic.width : 0;
   ret[1] = pic !== null ? pic.height : 0;
   ret[2] = 0;
@@ -439,7 +439,7 @@ function pfClDrawgetimagesize(): void {
 
 /** A stat number from a float parm, or -1 out of range */
 function csqcStatNum(): number {
-  const n = Math.trunc(G_FLOAT(OFS_PARM0));
+  const n = Math.trunc(prGlobalFloat(OFS_PARM0));
   return n >= 0 && n < cl.stats.length ? n : -1;
 }
 
@@ -449,7 +449,7 @@ function csqcStatNum(): number {
  */
 function pfClGetstati(): void {
   const n = csqcStatNum();
-  G_INT_SET(OFS_RETURN, n < 0 ? 0 : cl.stats[n]);
+  prSetGlobalInt(OFS_RETURN, n < 0 ? 0 : cl.stats[n]);
 }
 
 /**
@@ -459,14 +459,14 @@ function pfClGetstati(): void {
 function pfClGetstatf(): void {
   const n = csqcStatNum();
   if (n < 0) {
-    G_FLOAT_SET(OFS_RETURN, 0);
+    prSetGlobalFloat(OFS_RETURN, 0);
   } else if (qcvm.prArgc > 1) {
-    const first = G_FLOAT(OFS_PARM1) | 0;
-    const count = qcvm.prArgc > 2 ? G_FLOAT(OFS_PARM2) | 0 : 1;
+    const first = prGlobalFloat(OFS_PARM1) | 0;
+    const count = qcvm.prArgc > 2 ? prGlobalFloat(OFS_PARM2) | 0 : 1;
     const mask = count >= 32 ? -1 : (1 << count) - 1;
-    G_FLOAT_SET(OFS_RETURN, (cl.stats[n] >> first) & mask);
+    prSetGlobalFloat(OFS_RETURN, (cl.stats[n] >> first) & mask);
   } else {
-    G_FLOAT_SET(OFS_RETURN, cl.statsf[n]);
+    prSetGlobalFloat(OFS_RETURN, cl.statsf[n]);
   }
 }
 
@@ -477,7 +477,7 @@ function pfClGetstatf(): void {
 function pfClGetstats(): void {
   const n = csqcStatNum();
   const s = n < 0 ? "" : cl.statss[n];
-  G_INT_SET(OFS_RETURN, s === "" ? 0 : prSetTempString(s));
+  prSetGlobalInt(OFS_RETURN, s === "" ? 0 : prSetTempString(s));
 }
 
 /** C's "%g" for the values here */
@@ -533,10 +533,10 @@ function csqcPlayerKey(player: number, key: string): string | null {
  */
 function pfClGetplayerkeyvalue(): void {
   const s = csqcPlayerKey(
-    Math.trunc(G_FLOAT(OFS_PARM0)),
-    G_STRING(OFS_PARM1),
+    Math.trunc(prGlobalFloat(OFS_PARM0)),
+    prGlobalString(OFS_PARM1),
   );
-  G_INT_SET(OFS_RETURN, s === null ? 0 : prSetTempString(s));
+  prSetGlobalInt(OFS_RETURN, s === null ? 0 : prSetTempString(s));
 }
 
 /**
@@ -545,10 +545,10 @@ function pfClGetplayerkeyvalue(): void {
  */
 function pfClGetplayerkeyfloat(): void {
   const s = csqcPlayerKey(
-    Math.trunc(G_FLOAT(OFS_PARM0)),
-    G_STRING(OFS_PARM1),
+    Math.trunc(prGlobalFloat(OFS_PARM0)),
+    prGlobalString(OFS_PARM1),
   );
-  G_FLOAT_SET(OFS_RETURN, s === null ? 0 : qAtof(s));
+  prSetGlobalFloat(OFS_RETURN, s === null ? 0 : qAtof(s));
 }
 
 /**
@@ -769,9 +769,9 @@ export function clLoadCSProgsFrom(
 
     const init = csqcFunction("CSQC_Init");
     if (init !== 0) {
-      G_FLOAT_SET(OFS_PARM0, 0);
-      G_INT_SET(OFS_PARM1, prAppendString("Icaro"));
-      G_FLOAT_SET(OFS_PARM2, VERSION); // Icaro has no engine version number
+      prSetGlobalFloat(OFS_PARM0, 0);
+      prSetGlobalInt(OFS_PARM1, prAppendString("Icaro"));
+      prSetGlobalFloat(OFS_PARM2, VERSION); // Icaro has no engine version number
       csqcExecute(init);
     }
     return true;
@@ -798,7 +798,7 @@ function csqcSetWorld(): void {
   // a guess, but important for scoreboards
   csqcSetGlobal(csqcFloatGlobal("player_localnum"), cl.viewentity - 1);
 
-  const world = EDICT_NUM(0);
+  const world = prEdictNum(0);
   world.v.solid = SOLID_BSP;
   world.v.modelindex = 1;
   world.v.model = prAppendString(modelname);
@@ -883,11 +883,11 @@ function csqcSetFrame(): void {
 
 /** (virtsize, showscores), written again for each call */
 function csqcSetDrawParms(showscores: boolean): void {
-  const size = G_VECTOR(OFS_PARM0);
+  const size = prGlobalVector(OFS_PARM0);
   size[0] = drawGetVirtualWidth();
   size[1] = drawGetVirtualHeight();
   size[2] = 0;
-  G_FLOAT_SET(OFS_PARM1, showscores ? 1 : 0);
+  prSetGlobalFloat(OFS_PARM1, showscores ? 1 : 0);
 }
 
 /**

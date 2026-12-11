@@ -25,7 +25,7 @@ import {
   RL_REWARD,
 } from "../../../src/core/agent/agent.ts";
 import { cbufAddText } from "../../../src/core/console/cmd.ts";
-import { EDICT_NUM, prGetString } from "../../../src/core/progs/progs.ts";
+import { prEdictNum, prGetString } from "../../../src/core/progs/progs.ts";
 import { sv } from "../../../src/core/server/server.ts";
 import { svLinkEdict } from "../../../src/core/server/world.ts";
 import { clState } from "../../../src/core/client/cl_state.ts";
@@ -409,7 +409,7 @@ Deno.test({
     // Put the player in the exit's trigger (the server's copy)
     let exit = null;
     for (let e = 1; e < sv.numEdicts && exit === null; e++) {
-      const ed = EDICT_NUM(e);
+      const ed = prEdictNum(e);
       if (
         ed.free !== true &&
         prGetString(ed.v.classname) === "trigger_changelevel"
@@ -418,7 +418,7 @@ Deno.test({
       }
     }
     assert(exit !== null, "no trigger_changelevel on " + GD_MAPS.level);
-    const player = EDICT_NUM(1);
+    const player = prEdictNum(1);
     for (let k = 0; k < 3; k++) {
       player.v.origin[k] = (exit.v.absmin[k] + exit.v.absmax[k]) / 2;
     }

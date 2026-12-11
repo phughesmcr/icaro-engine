@@ -448,7 +448,7 @@ const { svc_lightstyle } = await import(
 );
 
 const { msgWriteShort } = common;
-const { ENTALPHA_ENCODE } = await import(
+const { entAlphaEncode } = await import(
   "../../../src/core/common/engine_defs.ts"
 );
 
@@ -615,7 +615,7 @@ Deno.test("protocol 15 reads Nehahra's U_TRANS floats as the entity's alpha", ()
     for (const values of [[1, 0.5], [2, 0.5, 1]]) {
       withServerBytes(15, [...update(...values), ...style], () => {
         clParseServerMessage();
-        assertEqual(clEntityNum(num).alpha, ENTALPHA_ENCODE(0.5), "alpha");
+        assertEqual(clEntityNum(num).alpha, entAlphaEncode(0.5), "alpha");
       });
     }
   } finally {

@@ -18,10 +18,10 @@ import {
 import { OFS_PARM0, OFS_PARM1, OFS_RETURN } from "../progs/pr_comp.ts";
 import { pfVarString } from "../progs/pr_builtins.ts";
 import {
-  G_FLOAT,
-  G_FLOAT_SET,
-  G_INT_SET,
-  G_STRING,
+  prGlobalFloat,
+  prGlobalString,
+  prSetGlobalFloat,
+  prSetGlobalInt,
   prSetTempString,
   STRINGTEMP_LENGTH,
 } from "../progs/progs.ts";
@@ -102,7 +102,7 @@ function prWriteFile(file: QcFile): void {
 
 // the open file of the handle in the first parameter, or null with a warning
 function prGetFile(builtin: string): QcFile | null {
-  const file = files[Math.trunc(G_FLOAT(OFS_PARM0)) - 1] ?? null;
+  const file = files[Math.trunc(prGlobalFloat(OFS_PARM0)) - 1] ?? null;
   if (file === null) conWarning(builtin + ": file not open\n");
   return file;
 }
@@ -114,9 +114,9 @@ function prGetFile(builtin: string): QcFile | null {
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_fopen
  */
 export function pfFopen(): void {
-  const name = G_STRING(OFS_PARM0);
-  const mode = Math.trunc(G_FLOAT(OFS_PARM1));
-  G_FLOAT_SET(OFS_RETURN, -1);
+  const name = prGlobalString(OFS_PARM0);
+  const mode = Math.trunc(prGlobalFloat(OFS_PARM1));
+  prSetGlobalFloat(OFS_RETURN, -1);
 
   const fixed = prFixFileName(name);
   if (fixed === null) {
@@ -143,7 +143,7 @@ export function pfFopen(): void {
   let handle = files.indexOf(null);
   if (handle < 0) handle = files.length;
   files[handle] = file;
-  G_FLOAT_SET(OFS_RETURN, handle + 1);
+  prSetGlobalFloat(OFS_RETURN, handle + 1);
 }
 
 /**
@@ -152,7 +152,7 @@ export function pfFopen(): void {
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_fgets
  */
 export function pfFgets(): void {
-  G_INT_SET(OFS_RETURN, 0);
+  prSetGlobalInt(OFS_RETURN, 0);
   const file = prGetFile("PF_fgets");
   if (file === null) return;
   if (file.key !== null) {
@@ -166,7 +166,7 @@ export function pfFgets(): void {
   file.offset = end + 1;
   let line = data.substring(offset, Math.min(end, offset + STRINGTEMP_LENGTH));
   if (line.endsWith("\r")) line = line.slice(0, -1);
-  G_INT_SET(OFS_RETURN, prSetTempString(line));
+  prSetGlobalInt(OFS_RETURN, prSetTempString(line));
 }
 
 /**
@@ -194,7 +194,7 @@ export function pfFclose(): void {
   const file = prGetFile("PF_fclose");
   if (file === null) return;
   prWriteFile(file);
-  files[Math.trunc(G_FLOAT(OFS_PARM0)) - 1] = null;
+  files[Math.trunc(prGlobalFloat(OFS_PARM0)) - 1] = null;
 }
 
 /**

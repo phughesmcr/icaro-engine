@@ -61,24 +61,24 @@ import {
 } from "../progs/pr_comp.ts";
 import {
   type Edict,
-  EDICT_NUM,
-  EDICT_TO_PROG,
-  G_EDICT,
-  G_EDICTNUM,
-  G_FLOAT,
-  G_FLOAT_SET,
-  G_INT,
-  G_INT_SET,
-  G_STRING,
-  G_VECTOR,
-  NUM_FOR_EDICT,
   prBuiltinEdict,
+  prEdictNum,
   prEdicts,
+  prEdictToProg,
   prGetString,
+  prGlobalEdict,
+  prGlobalEdictNum,
+  prGlobalFloat,
+  prGlobalInt,
+  prGlobalString,
+  prGlobalVector,
   prHostError,
+  prNumForEdict,
+  prReturnEdict,
+  prSetGlobalFloat,
+  prSetGlobalInt,
   prSetTempString,
   prStrcmpOfs,
-  RETURN_EDICT,
 } from "../progs/progs.ts";
 import { qFloatToInt } from "../progs/pr_sprintf.ts";
 import {
@@ -306,7 +306,7 @@ function pfObjerror(): void {
  * @see WinQuake/pr_cmds.c PF_makevectors
  */
 function pfMakevectors(): void {
-  const ang = G_VECTOR(OFS_PARM0);
+  const ang = prGlobalVector(OFS_PARM0);
   const globals = prGlobalStruct();
   const forward = globals.v_forward;
   const right = globals.v_right;
@@ -319,8 +319,8 @@ function pfMakevectors(): void {
  * @see WinQuake/pr_cmds.c PF_setorigin
  */
 function pfSetorigin(): void {
-  const e = G_EDICT(OFS_PARM0);
-  const org = G_VECTOR(OFS_PARM1);
+  const e = prGlobalEdict(OFS_PARM0);
+  const org = prGlobalVector(OFS_PARM1);
   vectorCopy(org, e.v.origin);
   svLinkEdict(e, false);
 }
@@ -332,9 +332,9 @@ function pfSetorigin(): void {
  * @see WinQuake/pr_cmds.c PF_setsize
  */
 function pfSetsize(): void {
-  const e = G_EDICT(OFS_PARM0);
-  const min = G_VECTOR(OFS_PARM1);
-  const max = G_VECTOR(OFS_PARM2);
+  const e = prGlobalEdict(OFS_PARM0);
+  const min = prGlobalVector(OFS_PARM1);
+  const max = prGlobalVector(OFS_PARM2);
 
   for (let i = 0; i < 3; i++) {
     if (min[i] > max[i]) {
@@ -354,8 +354,8 @@ function pfSetsize(): void {
  * @see WinQuake/pr_cmds.c PF_setmodel
  */
 function pfSetmodel(): void {
-  const e = G_EDICT(OFS_PARM0);
-  const m = G_STRING(OFS_PARM1);
+  const e = prGlobalEdict(OFS_PARM0);
+  const m = prGlobalString(OFS_PARM1);
 
   // check to see if model was properly precached
   let i = 0;
@@ -373,7 +373,7 @@ function pfSetmodel(): void {
     }
   }
 
-  e.v.model = G_INT(OFS_PARM1);
+  e.v.model = prGlobalInt(OFS_PARM1);
   e.v.modelindex = i;
 
   // Set mins/maxs from model if available. Deviation from id, which copies
@@ -415,7 +415,7 @@ function pfBprint(): void {
  * @see WinQuake/pr_cmds.c PF_sprint
  */
 function pfSprint(): void {
-  const entnum = G_EDICTNUM(OFS_PARM0);
+  const entnum = prGlobalEdictNum(OFS_PARM0);
   const s = pfVarString(1);
 
   if (entnum < 1 || entnum > (svs.maxclients || 1)) {
@@ -437,7 +437,7 @@ function pfSprint(): void {
  * @see WinQuake/pr_cmds.c PF_centerprint
  */
 function pfCenterprint(): void {
-  const entnum = G_EDICTNUM(OFS_PARM0);
+  const entnum = prGlobalEdictNum(OFS_PARM0);
   const s = pfVarString(1);
 
   if (entnum < 1 || entnum > (svs.maxclients || 1)) {
@@ -460,18 +460,18 @@ function pfCenterprint(): void {
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_sv_te_particlerain
  */
 function sendWeather(type: number): void {
-  const count = Math.min(G_FLOAT(OFS_PARM3), 65535);
+  const count = Math.min(prGlobalFloat(OFS_PARM3), 65535);
   // 43: more than the message takes
   const { datagram } = svServer();
   if (count < 1 || datagram.cursize > datagram.maxsize - 43) return;
   msgWriteByte(datagram, svc_temp_entity);
   msgWriteByte(datagram, type);
   for (let parm = OFS_PARM0; parm <= OFS_PARM2; parm += 3) {
-    const v = G_VECTOR(parm);
+    const v = prGlobalVector(parm);
     for (let i = 0; i < 3; i++) msgWriteCoord(datagram, v[i]);
   }
   msgWriteShort(datagram, count | 0);
-  msgWriteByte(datagram, G_FLOAT(OFS_PARM4) | 0);
+  msgWriteByte(datagram, prGlobalFloat(OFS_PARM4) | 0);
 }
 
 /**
@@ -495,10 +495,10 @@ function pfTeParticlesnow(): void {
  * @see WinQuake/pr_cmds.c PF_particle
  */
 function pfParticle(): void {
-  const org = G_VECTOR(OFS_PARM0);
-  const dir = G_VECTOR(OFS_PARM1);
-  const color = G_FLOAT(OFS_PARM2);
-  const count = G_FLOAT(OFS_PARM3);
+  const org = prGlobalVector(OFS_PARM0);
+  const dir = prGlobalVector(OFS_PARM1);
+  const color = prGlobalFloat(OFS_PARM2);
+  const count = prGlobalFloat(OFS_PARM3);
   svStartParticle(org, dir, color, count);
 }
 
@@ -511,10 +511,10 @@ function pfSignon(): SizeBuf {
 
 /** @see WinQuake/pr_cmds.c PF_ambientsound */
 function pfAmbientsound(): void {
-  const pos = G_VECTOR(OFS_PARM0);
-  const samp = G_STRING(OFS_PARM1);
-  const vol = G_FLOAT(OFS_PARM2);
-  const attenuation = G_FLOAT(OFS_PARM3);
+  const pos = prGlobalVector(OFS_PARM0);
+  const samp = prGlobalString(OFS_PARM1);
+  const vol = prGlobalFloat(OFS_PARM2);
+  const attenuation = prGlobalFloat(OFS_PARM3);
 
   // find the sound in the precache list
   let soundnum;
@@ -552,11 +552,11 @@ function pfAmbientsound(): void {
  * @see WinQuake/pr_cmds.c PF_sound
  */
 function pfSound(): void {
-  const entity = G_EDICT(OFS_PARM0);
-  const channel = G_FLOAT(OFS_PARM1) | 0;
-  const sample = G_STRING(OFS_PARM2);
-  const volume = (G_FLOAT(OFS_PARM3) * 255) | 0;
-  const attenuation = G_FLOAT(OFS_PARM4);
+  const entity = prGlobalEdict(OFS_PARM0);
+  const channel = prGlobalFloat(OFS_PARM1) | 0;
+  const sample = prGlobalString(OFS_PARM2);
+  const volume = (prGlobalFloat(OFS_PARM3) * 255) | 0;
+  const attenuation = prGlobalFloat(OFS_PARM4);
 
   // id has Sys_Error; Host_Error is Ironwail's (deliberate deviation), so a
   // bad QuakeC sound() call ends the map instead of killing the engine. As
@@ -584,10 +584,10 @@ function pfSound(): void {
  * @see WinQuake/pr_cmds.c PF_traceline
  */
 function pfTraceline(): void {
-  const v1 = G_VECTOR(OFS_PARM0);
-  const v2 = G_VECTOR(OFS_PARM1);
-  const nomonsters = G_FLOAT(OFS_PARM2) | 0;
-  const ent = G_EDICT(OFS_PARM3);
+  const v1 = prGlobalVector(OFS_PARM0);
+  const v2 = prGlobalVector(OFS_PARM1);
+  const nomonsters = prGlobalFloat(OFS_PARM2) | 0;
+  const ent = prGlobalEdict(OFS_PARM3);
 
   // Deliberate deviation from id, taken from Ironwail/QuakeSpasm: some
   // progs.dat pass NaN vectors, which would poison the trace. Zero them in
@@ -602,7 +602,7 @@ function pfTraceline(): void {
         " " + v1[2].toFixed(6) +
         ") v2(" + v2[0].toFixed(6) + " " + v2[1].toFixed(6) + " " +
         v2[2].toFixed(6) +
-        ")\nentity " + NUM_FOR_EDICT(ent) + "\n",
+        ")\nentity " + prNumForEdict(ent) + "\n",
     );
     if (v1nan) {
       v1[0] = v1[1] = v1[2] = 0;
@@ -642,9 +642,9 @@ function prSetTraceGlobals(trace: Trace): void {
   vectorCopy(trace.plane.normal, globals.trace_plane_normal);
   globals.trace_plane_dist = trace.plane.dist;
   if (trace.ent != null) {
-    globals.trace_ent = EDICT_TO_PROG(trace.ent);
+    globals.trace_ent = prEdictToProg(trace.ent);
   } else {
-    globals.trace_ent = EDICT_TO_PROG(
+    globals.trace_ent = prEdictToProg(
       prEdicts()[0],
     );
   }
@@ -660,11 +660,11 @@ function prSetTraceGlobals(trace: Trace): void {
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_TraceToss
  */
 function pfTracetoss(): void {
-  const ent = G_EDICT(OFS_PARM0);
+  const ent = prGlobalEdict(OFS_PARM0);
   if (ent === prEdicts()[0]) {
     conWarning("tracetoss: can not use world entity\n");
   }
-  const ignore = G_EDICT(OFS_PARM1);
+  const ignore = prGlobalEdict(OFS_PARM1);
 
   const own = prExtfields.gravity >= 0 ?
     ent._fieldAccessor.getFloat(prExtfields.gravity) :
@@ -799,7 +799,7 @@ function pfNewcheckclient(check: number): number {
       i = 1;
     }
 
-    ent = EDICT_NUM(i);
+    ent = prEdictNum(i);
 
     if (i === check) {
       break; // didn't find anything else
@@ -849,9 +849,9 @@ function pfCheckclient(): void {
   }
 
   // return check if it might be visible
-  const ent = EDICT_NUM(sv.lastcheck);
+  const ent = prEdictNum(sv.lastcheck);
   if (ent.free || ent.v.health <= 0) {
-    RETURN_EDICT(prEdicts()[0]);
+    prReturnEdict(prEdicts()[0]);
     return;
   }
 
@@ -864,13 +864,13 @@ function pfCheckclient(): void {
     const l = pfLeafIndexForPoint(view, sv.worldmodel, self.index) -
       1;
     if (l < 0 || !(checkpvs[l >> 3] & (1 << (l & 7)))) {
-      RETURN_EDICT(prEdicts()[0]);
+      prReturnEdict(prEdicts()[0]);
       return;
     }
   }
 
   // might be able to see it
-  RETURN_EDICT(ent);
+  prReturnEdict(ent);
 }
 
 /**
@@ -880,12 +880,12 @@ function pfCheckclient(): void {
  * @see WinQuake/pr_cmds.c PF_stuffcmd
  */
 function pfStuffcmd(): void {
-  const entnum = G_EDICTNUM(OFS_PARM0);
+  const entnum = prGlobalEdictNum(OFS_PARM0);
   if (entnum < 1 || entnum > (svs.maxclients || 1)) {
     prRunError("Parm 0 not a client");
   }
 
-  const str = G_STRING(OFS_PARM1);
+  const str = prGlobalString(OFS_PARM1);
   const client = svs.clients[entnum - 1];
   if (client) {
     msgWriteByte(client.message, svc_stufftext);
@@ -902,13 +902,13 @@ function pfStuffcmd(): void {
 function pfFindradius(): void {
   let chain = prEdicts()[0];
 
-  const org = G_VECTOR(OFS_PARM0);
-  const rad = G_FLOAT(OFS_PARM1);
+  const org = prGlobalVector(OFS_PARM0);
+  const rad = prGlobalFloat(OFS_PARM1);
 
   const eorg = findradiusEorg;
 
   for (let i = 1; i < svServer().numEdicts; i++) {
-    const ent = EDICT_NUM(i);
+    const ent = prEdictNum(i);
     if (ent.free) {
       continue;
     }
@@ -923,22 +923,22 @@ function pfFindradius(): void {
       continue;
     }
 
-    ent.v.chain = EDICT_TO_PROG(chain);
+    ent.v.chain = prEdictToProg(chain);
     chain = ent;
   }
 
-  RETURN_EDICT(chain);
+  prReturnEdict(chain);
 }
 
 /** @see WinQuake/pr_cmds.c PF_Spawn */
 function pfSpawn(): void {
   const ed = edAlloc();
-  RETURN_EDICT(ed);
+  prReturnEdict(ed);
 }
 
 /** @see WinQuake/pr_cmds.c PF_Remove */
 function pfRemove(): void {
-  const ed = G_EDICT(OFS_PARM0);
+  const ed = prGlobalEdict(OFS_PARM0);
   // Not in C, which frees any edict: freeing the world clears its solid and
   // model, so svHullForEntity drops the world hull and all world collision,
   // and freeing a client's edict breaks that player. FTEQW's ED_CanFree
@@ -958,27 +958,27 @@ function pfRemove(): void {
 // entity (entity start, .string field, string match) find = #5;
 /** @see WinQuake/pr_cmds.c PF_Find */
 function pfFind(): void {
-  let e = G_EDICTNUM(OFS_PARM0);
-  const f = G_INT(OFS_PARM1);
+  let e = prGlobalEdictNum(OFS_PARM0);
+  const f = prGlobalInt(OFS_PARM1);
 
   // The search string and each entity's field are compared in the string
   // table, not as JS strings: this loop visits every entity on each call. An
   // empty string is a valid search that matches entities whose field is
   // empty or unset ( C tests char pointers here, which are never NULL ).
-  const s = G_INT(OFS_PARM2);
+  const s = prGlobalInt(OFS_PARM2);
 
   for (e++; e < svServer().numEdicts; e++) {
-    const ed = EDICT_NUM(e);
+    const ed = prEdictNum(e);
     if (ed.free) {
       continue;
     }
     if (prStrcmpOfs(ed._intView[f], s) === 0) {
-      RETURN_EDICT(ed);
+      prReturnEdict(ed);
       return;
     }
   }
 
-  RETURN_EDICT(prEdicts()[0]);
+  prReturnEdict(prEdicts()[0]);
 }
 
 /** @see WinQuake/pr_cmds.c PR_CheckEmptyString */
@@ -1000,13 +1000,13 @@ function prCheckLatePrecache(names: (string | null)[], name: string): void {
 /** @see WinQuake/pr_cmds.c PF_precache_file */
 function pfPrecacheFile(): void {
   // precache_file is only used to copy files with qcc, it does nothing
-  G_INT_SET(OFS_RETURN, G_INT(OFS_PARM0));
+  prSetGlobalInt(OFS_RETURN, prGlobalInt(OFS_PARM0));
 }
 
 /** @see WinQuake/pr_cmds.c PF_precache_sound */
 function pfPrecacheSound(): void {
-  const s = G_STRING(OFS_PARM0);
-  G_INT_SET(OFS_RETURN, G_INT(OFS_PARM0));
+  const s = prGlobalString(OFS_PARM0);
+  prSetGlobalInt(OFS_RETURN, prGlobalInt(OFS_PARM0));
   prCheckEmptyString(s);
 
   prCheckLatePrecache(svServer().soundPrecache, s);
@@ -1029,8 +1029,8 @@ function pfPrecacheSound(): void {
 
 /** @see WinQuake/pr_cmds.c PF_precache_model */
 function pfPrecacheModel(): void {
-  const s = G_STRING(OFS_PARM0);
-  G_INT_SET(OFS_RETURN, G_INT(OFS_PARM0));
+  const s = prGlobalString(OFS_PARM0);
+  prSetGlobalInt(OFS_RETURN, prGlobalInt(OFS_PARM0));
   prCheckEmptyString(s);
 
   prCheckLatePrecache(svServer().modelPrecache, s);
@@ -1063,7 +1063,7 @@ function pfCoredump(): void {
 
 /** @see WinQuake/pr_cmds.c PF_eprint */
 function pfEprint(): void {
-  edPrintNum(G_EDICTNUM(OFS_PARM0));
+  edPrintNum(prGlobalEdictNum(OFS_PARM0));
 }
 
 /**
@@ -1073,11 +1073,11 @@ function pfEprint(): void {
 function pfWalkmove(): void {
   const globals = prGlobalStruct();
   const ent = prBuiltinEdict(globals.self);
-  const yaw = G_FLOAT(OFS_PARM0);
-  const dist = G_FLOAT(OFS_PARM1);
+  const yaw = prGlobalFloat(OFS_PARM0);
+  const dist = prGlobalFloat(OFS_PARM1);
 
   if (!((ent.v.flags | 0) & (FL_ONGROUND | FL_FLY | FL_SWIM))) {
-    G_FLOAT_SET(OFS_RETURN, 0);
+    prSetGlobalFloat(OFS_RETURN, 0);
     return;
   }
 
@@ -1091,7 +1091,7 @@ function pfWalkmove(): void {
   const oldf = qcvm.prXfunction;
   const oldself = globals.self;
 
-  G_FLOAT_SET(OFS_RETURN, svMovestep(ent, move, true) ? 1 : 0);
+  prSetGlobalFloat(OFS_RETURN, svMovestep(ent, move, true) ? 1 : 0);
 
   // restore program state
   qcvm.prXfunction = oldf;
@@ -1119,14 +1119,14 @@ function pfDroptofloor(): void {
   );
 
   if (trace.fraction === 1 || trace.allsolid) {
-    G_FLOAT_SET(OFS_RETURN, 0);
+    prSetGlobalFloat(OFS_RETURN, 0);
   } else {
     vectorCopy(trace.endpos, ent.v.origin);
     svLinkEdict(ent, false);
     ent.v.flags = (ent.v.flags | 0) | FL_ONGROUND;
     // the trace hit something (fraction < 1), so it has an ent; C reads it
-    ent.v.groundentity = EDICT_TO_PROG(trace.ent!);
-    G_FLOAT_SET(OFS_RETURN, 1);
+    ent.v.groundentity = prEdictToProg(trace.ent!);
+    prSetGlobalFloat(OFS_RETURN, 1);
   }
 }
 
@@ -1135,8 +1135,8 @@ function pfDroptofloor(): void {
  * @see WinQuake/pr_cmds.c PF_lightstyle
  */
 function pfLightstyle(): void {
-  const style = G_FLOAT(OFS_PARM0) | 0;
-  const val = G_STRING(OFS_PARM1);
+  const style = prGlobalFloat(OFS_PARM0) | 0;
+  const val = prGlobalString(OFS_PARM1);
 
   // Deliberate deviation from id, taken from Ironwail/QuakeSpasm: bounds
   // check the style, which id used unchecked to index sv.lightstyles and
@@ -1169,14 +1169,14 @@ function pfLightstyle(): void {
 
 /** @see WinQuake/pr_cmds.c PF_checkbottom */
 function pfCheckbottom(): void {
-  const ent = G_EDICT(OFS_PARM0);
-  G_FLOAT_SET(OFS_RETURN, svCheckBottom(ent) ? 1 : 0);
+  const ent = prGlobalEdict(OFS_PARM0);
+  prSetGlobalFloat(OFS_RETURN, svCheckBottom(ent) ? 1 : 0);
 }
 
 /** @see WinQuake/pr_cmds.c PF_pointcontents */
 function pfPointcontents(): void {
-  const v = G_VECTOR(OFS_PARM0);
-  G_FLOAT_SET(OFS_RETURN, svPointContents(v));
+  const v = prGlobalVector(OFS_PARM0);
+  prSetGlobalFloat(OFS_RETURN, svPointContents(v));
 }
 
 /**
@@ -1184,18 +1184,18 @@ function pfPointcontents(): void {
  * @see WinQuake/pr_cmds.c PF_nextent
  */
 function pfNextent(): void {
-  let i = G_EDICTNUM(OFS_PARM0);
+  let i = prGlobalEdictNum(OFS_PARM0);
 
   while (true) {
     i++;
     if (i === svServer().numEdicts) {
-      RETURN_EDICT(prEdicts()[0]);
+      prReturnEdict(prEdicts()[0]);
       return;
     }
 
-    const ent = EDICT_NUM(i);
+    const ent = prEdictNum(i);
     if (!ent.free) {
-      RETURN_EDICT(ent);
+      prReturnEdict(ent);
       return;
     }
   }
@@ -1208,7 +1208,7 @@ function pfNextent(): void {
 
 /** @see WinQuake/pr_cmds.c PF_aim */
 function pfAim(): void {
-  const ent = G_EDICT(OFS_PARM0);
+  const ent = prGlobalEdict(OFS_PARM0);
   const teamplayValue = teamplay.value;
   // speed = G_FLOAT( OFS_PARM1 ); // not used in original C
 
@@ -1239,7 +1239,7 @@ function pfAim(): void {
     tr.ent && tr.ent.v.takedamage === DAMAGE_AIM &&
     (teamplayValue === 0 || ent.v.team <= 0 || ent.v.team !== tr.ent.v.team)
   ) {
-    const ret = G_VECTOR(OFS_RETURN);
+    const ret = prGlobalVector(OFS_RETURN);
     vectorCopy(globals.v_forward, ret);
     return;
   }
@@ -1250,7 +1250,7 @@ function pfAim(): void {
   let bestent = null;
 
   for (let i = 1; i < svServer().numEdicts; i++) {
-    const check = EDICT_NUM(i);
+    const check = prEdictNum(i);
     if (check.v.takedamage !== DAMAGE_AIM) {
       continue;
     }
@@ -1287,7 +1287,7 @@ function pfAim(): void {
     }
   }
 
-  const ret = G_VECTOR(OFS_RETURN);
+  const ret = prGlobalVector(OFS_RETURN);
   if (bestent != null) {
     vectorSubtract(svAntilagOrigin(bestent, ent), ent.v.origin, dir);
     const dist = dotProduct(dir, globals.v_forward);
@@ -1347,14 +1347,14 @@ const MSG_INIT = 3; // write to the init string
 
 /** @see WinQuake/pr_cmds.c WriteDest */
 function writeDest(): SizeBuf | null {
-  const dest = G_FLOAT(OFS_PARM0) | 0;
+  const dest = prGlobalFloat(OFS_PARM0) | 0;
 
   switch (dest) {
     case MSG_BROADCAST:
       return svServer().datagram;
     case MSG_ONE: {
       const ent = prBuiltinEdict(prGlobalStruct().msg_entity);
-      const entnum = NUM_FOR_EDICT(ent);
+      const entnum = prNumForEdict(ent);
       if (entnum < 1 || entnum > (svs.maxclients || 1)) {
         prRunError("WriteDest: not a client");
         return null;
@@ -1377,55 +1377,55 @@ function writeDest(): SizeBuf | null {
 /** @see WinQuake/pr_cmds.c PF_WriteByte */
 function pfWriteByte(): void {
   const dest = writeDest();
-  if (dest) msgWriteByte(dest, G_FLOAT(OFS_PARM1) | 0);
+  if (dest) msgWriteByte(dest, prGlobalFloat(OFS_PARM1) | 0);
 }
 
 /** @see WinQuake/pr_cmds.c PF_WriteChar */
 function pfWriteChar(): void {
   const dest = writeDest();
-  if (dest) msgWriteChar(dest, G_FLOAT(OFS_PARM1) | 0);
+  if (dest) msgWriteChar(dest, prGlobalFloat(OFS_PARM1) | 0);
 }
 
 /** @see WinQuake/pr_cmds.c PF_WriteShort */
 function pfWriteShort(): void {
   const dest = writeDest();
-  if (dest) msgWriteShort(dest, G_FLOAT(OFS_PARM1) | 0);
+  if (dest) msgWriteShort(dest, prGlobalFloat(OFS_PARM1) | 0);
 }
 
 /** @see WinQuake/pr_cmds.c PF_WriteLong */
 function pfWriteLong(): void {
   const dest = writeDest();
-  if (dest) msgWriteLong(dest, G_FLOAT(OFS_PARM1) | 0);
+  if (dest) msgWriteLong(dest, prGlobalFloat(OFS_PARM1) | 0);
 }
 
 /** @see WinQuake/pr_cmds.c PF_WriteCoord */
 function pfWriteCoord(): void {
   const dest = writeDest();
-  if (dest) msgWriteCoord(dest, G_FLOAT(OFS_PARM1));
+  if (dest) msgWriteCoord(dest, prGlobalFloat(OFS_PARM1));
 }
 
 /** @see WinQuake/pr_cmds.c PF_WriteAngle */
 function pfWriteAngle(): void {
   const dest = writeDest();
-  if (dest) msgWriteAngle(dest, G_FLOAT(OFS_PARM1));
+  if (dest) msgWriteAngle(dest, prGlobalFloat(OFS_PARM1));
 }
 
 /** @see WinQuake/pr_cmds.c PF_WriteString */
 function pfWriteString(): void {
   const dest = writeDest();
   // Ironwail localizes this too: svc_finale "$qc_finale_end"
-  if (dest) msgWriteString(dest, locGetString(G_STRING(OFS_PARM1)));
+  if (dest) msgWriteString(dest, locGetString(prGlobalString(OFS_PARM1)));
 }
 
 /** @see WinQuake/pr_cmds.c PF_WriteEntity */
 function pfWriteEntity(): void {
   const dest = writeDest();
-  if (dest) msgWriteShort(dest, NUM_FOR_EDICT(G_EDICT(OFS_PARM1)));
+  if (dest) msgWriteShort(dest, prNumForEdict(prGlobalEdict(OFS_PARM1)));
 }
 
 /** @see WinQuake/pr_cmds.c PF_makestatic */
 function pfMakestatic(): void {
-  const ent = G_EDICT(OFS_PARM0);
+  const ent = prGlobalEdict(OFS_PARM0);
 
   //johnfitz -- don't send invisible static entities
   if (ent.alpha === ENTALPHA_ZERO) {
@@ -1499,18 +1499,18 @@ function pfSpawnFallback(ent: Edict, classname: string): boolean {
     ent.v.angles[1] = sysRandom() * 360; // as Arcane Dimensions
   }
 
-  G_INT_SET(OFS_PARM0, ent.v.model);
+  prSetGlobalInt(OFS_PARM0, ent.v.model);
   pfPrecacheModel();
 
   if (isStatic) {
     ent.v.modelindex = svModelIndex(name);
-    G_INT_SET(OFS_PARM0, EDICT_TO_PROG(ent));
+    prSetGlobalInt(OFS_PARM0, prEdictToProg(ent));
     pfMakestatic();
   } else {
     ent.v.solid = SOLID_BSP;
     ent.v.movetype = MOVETYPE_PUSH;
-    G_INT_SET(OFS_PARM0, EDICT_TO_PROG(ent));
-    G_INT_SET(OFS_PARM1, ent.v.model);
+    prSetGlobalInt(OFS_PARM0, prEdictToProg(ent));
+    prSetGlobalInt(OFS_PARM1, ent.v.model);
     pfSetmodel();
   }
   return true;
@@ -1518,8 +1518,8 @@ function pfSpawnFallback(ent: Edict, classname: string): boolean {
 
 /** @see WinQuake/pr_cmds.c PF_setspawnparms */
 function pfSetspawnparms(): void {
-  const ent = G_EDICT(OFS_PARM0);
-  const i = NUM_FOR_EDICT(ent);
+  const ent = prGlobalEdict(OFS_PARM0);
+  const i = prNumForEdict(ent);
   if (i < 1 || i > svs.maxclients) {
     prRunError("Entity is not a client");
   }
@@ -1539,7 +1539,7 @@ function pfChangelevel(): void {
   }
   svs.changelevelIssued = true;
 
-  const s = G_STRING(OFS_PARM0);
+  const s = prGlobalString(OFS_PARM0);
   cbufAddText("changelevel " + s + "\n");
 }
 
@@ -1554,7 +1554,7 @@ function pfChangelevel(): void {
 // (Ironwail numbers it #79, Quakespasm-Spiked doesn't; pr_extbuiltins).
 /** @see QuakeSpasm Quake/pr_cmds.c PF_finalefinished */
 function pfFinalefinished(): void {
-  G_FLOAT_SET(OFS_RETURN, 0);
+  prSetGlobalFloat(OFS_RETURN, 0);
 }
 
 // 2021 re-release update 3: float( entity playerEnt ) ex_CheckPlayerEXFlags.
@@ -1563,7 +1563,7 @@ function pfFinalefinished(): void {
 // no such settings and returns 0, so pickups switch weapons as in id's QC.
 /** @see QuakeSpasm Quake/pr_cmds.c PF_CheckPlayerEXFlags */
 function pfCheckPlayerEXFlags(): void {
-  G_FLOAT_SET(OFS_RETURN, 0);
+  prSetGlobalFloat(OFS_RETURN, 0);
 }
 
 // 2021 re-release update 3: float( float movedist, vector goal )
@@ -1572,7 +1572,7 @@ function pfCheckPlayerEXFlags(): void {
 // falls back to movetogoal.
 /** @see QuakeSpasm Quake/pr_cmds.c PF_walkpathtogoal */
 function pfWalkpathtogoal(): void {
-  G_FLOAT_SET(OFS_RETURN, 0); // PATH_ERROR
+  prSetGlobalFloat(OFS_RETURN, 0); // PATH_ERROR
 }
 
 /**
@@ -1583,8 +1583,8 @@ function pfWalkpathtogoal(): void {
  * @see QuakeSpasm Quake/pr_cmds.c PF_localsound
  */
 function pfLocalsound(): void {
-  const entnum = G_EDICTNUM(OFS_PARM0);
-  const sample = G_STRING(OFS_PARM1);
+  const entnum = prGlobalEdictNum(OFS_PARM0);
+  const sample = prGlobalString(OFS_PARM1);
 
   if (entnum < 1 || entnum > svs.maxclients) {
     conPrintf("tried to localsound to a non-client\n");
@@ -1675,8 +1675,8 @@ function infoKey(entnum: number, key: string): string | null {
  * @see QW/server/pr_cmds.c PF_infokey
  */
 function pfInfokey(): void {
-  const r = infoKey(G_EDICTNUM(OFS_PARM0), G_STRING(OFS_PARM1));
-  G_INT_SET(OFS_RETURN, r !== null ? prSetTempString(r) : 0);
+  const r = infoKey(prGlobalEdictNum(OFS_PARM0), prGlobalString(OFS_PARM1));
+  prSetGlobalInt(OFS_RETURN, r !== null ? prSetTempString(r) : 0);
 }
 
 /**
@@ -1685,9 +1685,9 @@ function pfInfokey(): void {
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_infokey_f
  */
 function pfInfokeyf(): void {
-  const r = infoKey(G_EDICTNUM(OFS_PARM0), G_STRING(OFS_PARM1));
+  const r = infoKey(prGlobalEdictNum(OFS_PARM0), prGlobalString(OFS_PARM1));
   const f = r !== null ? parseFloat(r) : 0; // C's atof
-  G_FLOAT_SET(OFS_RETURN, Number.isNaN(f) ? 0 : f);
+  prSetGlobalFloat(OFS_RETURN, Number.isNaN(f) ? 0 : f);
 }
 
 // The registrations live in server.ts, where svWriteStats reads them.
@@ -1736,9 +1736,9 @@ function prCustomStat(idx: number, type: number): CustomStat | null {
  * @see Ironwail Quake/pr_cmds.c PF_clientstat
  */
 function pfClientstat(): void {
-  const idx = qFloatToInt(G_FLOAT(OFS_PARM0));
-  const type = qFloatToInt(G_FLOAT(OFS_PARM1));
-  const fldofs = G_INT(OFS_PARM2);
+  const idx = qFloatToInt(prGlobalFloat(OFS_PARM0));
+  const type = qFloatToInt(prGlobalFloat(OFS_PARM1));
+  const fldofs = prGlobalInt(OFS_PARM2);
   const stat = prCustomStat(idx, type);
   if (stat === null) {
     return;
@@ -1759,9 +1759,9 @@ function pfClientstat(): void {
  * @see Ironwail Quake/pr_cmds.c PF_clientcommand
  */
 function pfClientcommand(): void {
-  const ed = G_EDICT(OFS_PARM0);
-  const str = G_STRING(OFS_PARM1);
-  const i = NUM_FOR_EDICT(ed) - 1;
+  const ed = prGlobalEdict(OFS_PARM0);
+  const str = prGlobalString(OFS_PARM1);
+  const i = prNumForEdict(ed) - 1;
   if (i >= 0 && i < svs.maxclients && svs.clients[i].active) {
     svExecuteUserCommand(svs.clients[i], str, true);
   } else {
@@ -1776,8 +1776,8 @@ function pfClientcommand(): void {
  * @see Quakespasm-Spiked Quake/cl_main.c SV_UpdateInfo
  */
 function pfSetcolors(): void {
-  const i = G_EDICTNUM(OFS_PARM0) - 1;
-  const colors = qFloatToInt(G_FLOAT(OFS_PARM1)) & 255;
+  const i = prGlobalEdictNum(OFS_PARM0) - 1;
+  const colors = qFloatToInt(prGlobalFloat(OFS_PARM1)) & 255;
   if (i < 0 || i >= svs.maxclients) {
     conPrintf("tried to setcolor a non-client\n");
     return;
@@ -1786,7 +1786,7 @@ function pfSetcolors(): void {
   const client = svs.clients[i];
   if (client.colors === colors) return;
   client.colors = colors;
-  G_EDICT(OFS_PARM0).v.team = (colors & 15) + 1;
+  prGlobalEdict(OFS_PARM0).v.team = (colors & 15) + 1;
 
   const datagram = svServer().reliableDatagram;
   msgWriteByte(datagram, svc_updatecolors);

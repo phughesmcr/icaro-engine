@@ -26,7 +26,7 @@ import {
   glCreateWorldMaterial,
   type WorldNodeMaterial,
 } from "./gl_materials.ts";
-import { ENTSCALE_DECODE, MAX_DLIGHTS } from "../core/common/engine_defs.ts";
+import { entScaleDecode, MAX_DLIGHTS } from "../core/common/engine_defs.ts";
 import { rMarkLights } from "./gl_rlight.ts";
 import { rRefdef } from "../core/draw/render.ts";
 import { rCullBox } from "./gl_frustum.ts";
@@ -106,7 +106,7 @@ export function rDrawBrushModel(e: RenderEntity): void {
   if (!clmodel) return;
 
   // QuakeSpasm gl_rmain.c R_CullModelForEntity: the box scales with the entity
-  const scale = ENTSCALE_DECODE(e.scale);
+  const scale = entScaleDecode(e.scale);
   if (e.angles[0] || e.angles[1] || e.angles[2]) {
     rotated = true;
     for (let i = 0; i < 3; i++) {

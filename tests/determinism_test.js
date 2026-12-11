@@ -21,7 +21,7 @@ import {
   OFS_PARM2,
   OFS_PARM3,
 } from "../src/core/progs/pr_comp.ts";
-import { EDICT_TO_PROG } from "../src/core/progs/progs.ts";
+import { prEdictToProg } from "../src/core/progs/progs.ts";
 import {
   svClearDatagram,
   svInit,
@@ -103,7 +103,7 @@ function callQC(name, ...args) {
     if (typeof args[i] === "number") {
       qcvm.prGlobalsFloat[parms[i]] = args[i];
     } else {
-      qcvm.prGlobalsInt[parms[i]] = EDICT_TO_PROG(args[i]);
+      qcvm.prGlobalsInt[parms[i]] = prEdictToProg(args[i]);
     }
   }
 

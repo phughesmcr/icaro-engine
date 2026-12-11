@@ -79,15 +79,16 @@ const ramp1 = [0x6f, 0x6d, 0x6b, 0x69, 0x67, 0x65, 0x63, 0x61];
 const ramp2 = [0x6f, 0x6e, 0x6d, 0x6c, 0x6b, 0x6a, 0x68, 0x66];
 const ramp3 = [0x6d, 0x6b, 6, 5, 4, 3];
 
+/** @see WinQuake/d_iface.h ptype_t */
 // particle types
-const pt_static = 0;
-const pt_grav = 1;
-const pt_slowgrav = 2;
-const pt_fire = 3;
-const pt_explode = 4;
-const pt_explode2 = 5;
-const pt_blob = 6;
-const pt_blob2 = 7;
+const ptStatic = 0;
+const ptGrav = 1;
+const ptSlowGrav = 2;
+const ptFire = 3;
+const ptExplode = 4;
+const ptExplode2 = 5;
+const ptBlob = 6;
+const ptBlob2 = 7;
 
 // Particle pool, struct of arrays: one index into each array is a particle
 // (C's particle_t). Walking 16384 small objects, each owning two typed
@@ -314,7 +315,7 @@ function allocParticle(): number {
   pColor[p] = 0;
   pRamp[p] = 0;
   pDie[p] = -1;
-  pType[p] = pt_static;
+  pType[p] = ptStatic;
 
   return p;
 }
@@ -357,7 +358,7 @@ export function rLoadPointFile(coords: number[]): number {
 
     pDie[p] = 99999;
     pColor[p] = (-c) & 15;
-    pType[p] = pt_static;
+    pType[p] = ptStatic;
     pOrg[p * 3] = coords[i];
     pOrg[p * 3 + 1] = coords[i + 1];
     pOrg[p * 3 + 2] = coords[i + 2];
@@ -419,13 +420,13 @@ export function rParticleExplosion(org: Float32Array): void {
     pRamp[p] = Math.random() * 4 | 0;
 
     if (i & 1) {
-      pType[p] = pt_explode;
+      pType[p] = ptExplode;
       for (let j = 0; j < 3; j++) {
         pOrg[p * 3 + j] = org[j] + ((Math.random() * 32 | 0) - 16);
         pVel[p * 3 + j] = (Math.random() * 512 | 0) - 256;
       }
     } else {
-      pType[p] = pt_explode2;
+      pType[p] = ptExplode2;
       for (let j = 0; j < 3; j++) {
         pOrg[p * 3 + j] = org[j] + ((Math.random() * 32 | 0) - 16);
         pVel[p * 3 + j] = (Math.random() * 512 | 0) - 256;
@@ -452,7 +453,7 @@ export function rParticleExplosion2(
     pDie[p] = time + 0.3;
     pColor[p] = colorStart + (colorMod % colorLength);
     colorMod++;
-    pType[p] = pt_blob;
+    pType[p] = ptBlob;
 
     for (let j = 0; j < 3; j++) {
       pOrg[p * 3 + j] = org[j] + ((Math.random() * 32 | 0) - 16);
@@ -475,10 +476,10 @@ export function rBlobExplosion(org: Float32Array): void {
     pDie[p] = time + 1 + ((Math.random() * 16 | 0) & 8) * 0.05;
 
     if (i & 1) {
-      pType[p] = pt_blob;
+      pType[p] = ptBlob;
       pColor[p] = 66 + (Math.random() * 6 | 0);
     } else {
-      pType[p] = pt_blob2;
+      pType[p] = ptBlob2;
       pColor[p] = 150 + (Math.random() * 6 | 0);
     }
 
@@ -511,13 +512,13 @@ export function rRunParticleEffect(
       pRamp[p] = Math.random() * 4 | 0;
 
       if (i & 1) {
-        pType[p] = pt_explode;
+        pType[p] = ptExplode;
         for (let j = 0; j < 3; j++) {
           pOrg[p * 3 + j] = org[j] + ((Math.random() * 32 | 0) - 16);
           pVel[p * 3 + j] = (Math.random() * 512 | 0) - 256;
         }
       } else {
-        pType[p] = pt_explode2;
+        pType[p] = ptExplode2;
         for (let j = 0; j < 3; j++) {
           pOrg[p * 3 + j] = org[j] + ((Math.random() * 32 | 0) - 16);
           pVel[p * 3 + j] = (Math.random() * 512 | 0) - 256;
@@ -526,7 +527,7 @@ export function rRunParticleEffect(
     } else {
       pDie[p] = time + 0.1 * (Math.random() * 5 | 0);
       pColor[p] = (color & ~7) + (Math.random() * 8 | 0);
-      pType[p] = pt_slowgrav;
+      pType[p] = ptSlowGrav;
 
       for (let j = 0; j < 3; j++) {
         pOrg[p * 3 + j] = org[j] + ((Math.random() * 16 | 0) - 8);
@@ -553,7 +554,7 @@ export function rLavaSplash(org: Float32Array): void {
 
       pDie[p] = time + 2 + (Math.random() * 32 | 0) * 0.02;
       pColor[p] = 224 + (Math.random() * 8 | 0);
-      pType[p] = pt_slowgrav;
+      pType[p] = ptSlowGrav;
 
       dir[0] = j * 8 + (Math.random() * 8 | 0);
       dir[1] = i * 8 + (Math.random() * 8 | 0);
@@ -590,7 +591,7 @@ export function rTeleportSplash(org: Float32Array): void {
 
         pDie[p] = time + 0.2 + (Math.random() * 8 | 0) * 0.02;
         pColor[p] = 7 + (Math.random() * 8 | 0);
-        pType[p] = pt_slowgrav;
+        pType[p] = ptSlowGrav;
 
         dir[0] = j * 8;
         dir[1] = i * 8;
@@ -655,7 +656,7 @@ export function rRocketTrail(
       case 0: // rocket trail
         pRamp[p] = Math.random() * 4 | 0;
         pColor[p] = ramp3[Math.min(pRamp[p] | 0, ramp3.length - 1)];
-        pType[p] = pt_fire;
+        pType[p] = ptFire;
         for (let j = 0; j < 3; j++) {
           pOrg[p * 3 + j] = s[j] + ((Math.random() * 6 | 0) - 3);
         }
@@ -664,14 +665,14 @@ export function rRocketTrail(
       case 1: // smoke
         pRamp[p] = (Math.random() * 4 | 0) + 2;
         pColor[p] = ramp3[Math.min(pRamp[p] | 0, ramp3.length - 1)];
-        pType[p] = pt_fire;
+        pType[p] = ptFire;
         for (let j = 0; j < 3; j++) {
           pOrg[p * 3 + j] = s[j] + ((Math.random() * 6 | 0) - 3);
         }
         break;
 
       case 2: // blood
-        pType[p] = pt_grav;
+        pType[p] = ptGrav;
         pColor[p] = 67 + (Math.random() * 4 | 0);
         for (let j = 0; j < 3; j++) {
           pOrg[p * 3 + j] = s[j] + ((Math.random() * 6 | 0) - 3);
@@ -681,7 +682,7 @@ export function rRocketTrail(
       case 3: // tracer
       case 5:
         pDie[p] = time + 0.5;
-        pType[p] = pt_static;
+        pType[p] = ptStatic;
         if (type === 3) {
           pColor[p] = 52 + ((tracercount & 4) << 1);
         } else {
@@ -702,7 +703,7 @@ export function rRocketTrail(
         break;
 
       case 4: // slight blood
-        pType[p] = pt_grav;
+        pType[p] = ptGrav;
         pColor[p] = 67 + (Math.random() * 4 | 0);
         for (let j = 0; j < 3; j++) {
           pOrg[p * 3 + j] = s[j] + ((Math.random() * 6 | 0) - 3);
@@ -712,7 +713,7 @@ export function rRocketTrail(
 
       case 6: // voor trail
         pColor[p] = 9 * 16 + 8 + (Math.random() * 4 | 0);
-        pType[p] = pt_static;
+        pType[p] = ptStatic;
         pDie[p] = time + 0.3;
         for (let j = 0; j < 3; j++) {
           pOrg[p * 3 + j] = s[j] + ((Math.random() * 16 | 0) - 8);
@@ -773,7 +774,7 @@ export function rEntityParticles(ent: Entity): void {
 
     pDie[p] = time + 0.01;
     pColor[p] = 0x6f;
-    pType[p] = pt_explode;
+    pType[p] = ptExplode;
 
     pOrg[p * 3] = ent.origin[0] + rAvertexNormals[i][0] * dist +
       _epForward[0] * beamlength;
@@ -905,10 +906,10 @@ export function rDrawParticles(): void {
     pOrg[o + 2] += pVel[o + 2] * frametime;
 
     switch (pType[idx]) {
-      case pt_static:
+      case ptStatic:
         break;
 
-      case pt_fire: {
+      case ptFire: {
         const ramp = pRamp[idx] + time1;
         pRamp[idx] = ramp;
         if (ramp >= 6) {
@@ -920,7 +921,7 @@ export function rDrawParticles(): void {
         break;
       }
 
-      case pt_explode: {
+      case ptExplode: {
         const ramp = pRamp[idx] + time2;
         pRamp[idx] = ramp;
         if (ramp >= 8) {
@@ -935,7 +936,7 @@ export function rDrawParticles(): void {
         break;
       }
 
-      case pt_explode2: {
+      case ptExplode2: {
         const ramp = pRamp[idx] + time3;
         pRamp[idx] = ramp;
         if (ramp >= 8) {
@@ -950,25 +951,25 @@ export function rDrawParticles(): void {
         break;
       }
 
-      case pt_blob:
+      case ptBlob:
         for (let i = o; i < o + 3; i++) {
           pVel[i] += pVel[i] * dvel;
         }
         pVel[o + 2] -= grav;
         break;
 
-      case pt_blob2:
+      case ptBlob2:
         for (let i = o; i < o + 2; i++) {
           pVel[i] -= pVel[i] * dvel;
         }
         pVel[o + 2] -= grav;
         break;
 
-      case pt_grav:
+      case ptGrav:
         pVel[o + 2] -= grav;
         break;
 
-      case pt_slowgrav:
+      case ptSlowGrav:
         pVel[o + 2] -= grav;
         break;
     }

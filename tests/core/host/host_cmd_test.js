@@ -137,7 +137,7 @@ Deno.test("god, notarget and give follow Ironwail on the base's start", async ()
     c.message.data = c.msgbuf;
     c.message.maxsize = c.msgbuf.length;
     c.message.allowoverflow = true;
-    c.edict = progs.EDICT_NUM(1);
+    c.edict = progs.prEdictNum(1);
     // not a guest (hostClientIsGuest): guests get no cheats
     c.privileged = true;
     hostState.hostClient = c;
@@ -363,7 +363,7 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
 
     // a level name with a newline, and a } inside an edict's string
     client.cl.levelname = "two\nlines";
-    const player = progs.EDICT_NUM(1);
+    const player = progs.prEdictNum(1);
     player.v.netname = pr_edict.edNewString("a } b");
     player.v.v_angle[0] = 30;
     player.v.v_angle[1] = 90;
@@ -393,7 +393,7 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
     assertEqual(server.sv.loadgame, true, "loaded");
     assertEqual(server.sv.numEdicts, before, "every edict loaded");
     assertEqual(
-      progs.prGetString(progs.EDICT_NUM(1).v.netname),
+      progs.prGetString(progs.prEdictNum(1).v.netname),
       "a } b",
       "netname",
     );
@@ -417,7 +417,7 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
     c.message.data = c.msgbuf;
     c.message.maxsize = c.msgbuf.length;
     c.message.allowoverflow = true;
-    c.edict = progs.EDICT_NUM(1);
+    c.edict = progs.prEdictNum(1);
     c.netconnection = { connecttime: 0 };
     hostState.hostClient = c;
     hostState.svPlayer = c.edict;

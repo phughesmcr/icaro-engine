@@ -21,7 +21,7 @@ const { SURF_DRAWWATER } = await import(
 const mod_types = await import("../../src/core/model/mod_types.ts");
 const { SURF_DRAWTURB } = mod_types;
 const { frustum } = await import("../../src/render/gl_frustum.ts");
-const { ENTALPHA_DEFAULT, ENTSCALE_DEFAULT, ENTSCALE_ENCODE } = await import(
+const { ENTALPHA_DEFAULT, ENTSCALE_DEFAULT, entScaleEncode } = await import(
   "../../src/core/common/engine_defs.ts"
 );
 const { TR_BindClient } = await import("../support/render_bind.js");
@@ -1230,13 +1230,13 @@ Deno.test("a brush entity is posed and culled with its scale", () => {
         `yaw ${yaw}: unscaled box is out of view`,
       );
       assertEqual(
-        drawn(makeEntity(ENTSCALE_ENCODE(2), yaw)),
+        drawn(makeEntity(entScaleEncode(2), yaw)),
         true,
         `yaw ${yaw}: doubled box is in view`,
       );
       viewFrom(40);
       assertEqual(
-        drawn(makeEntity(ENTSCALE_ENCODE(0.5), yaw)),
+        drawn(makeEntity(entScaleEncode(0.5), yaw)),
         false,
         `yaw ${yaw}: halved box is out of view`,
       );
@@ -1253,12 +1253,12 @@ Deno.test("a brush entity is posed and culled with its scale", () => {
     model.mins[0] = 32;
     viewBelow(24);
     assertEqual(drawn(makeEntity(ENTSCALE_DEFAULT)), false, "mins 32");
-    assertEqual(drawn(makeEntity(ENTSCALE_ENCODE(0.5))), true, "mins 16");
+    assertEqual(drawn(makeEntity(entScaleEncode(0.5))), true, "mins 16");
     viewBelow(40);
-    assertEqual(drawn(makeEntity(ENTSCALE_ENCODE(2))), false, "mins 64");
+    assertEqual(drawn(makeEntity(entScaleEncode(2))), false, "mins 64");
     viewBelow(-100);
     assertEqual(drawn(makeEntity(ENTSCALE_DEFAULT, 90)), false, "radius 64");
-    assertEqual(drawn(makeEntity(ENTSCALE_ENCODE(2), 90)), true, "radius 128");
+    assertEqual(drawn(makeEntity(entScaleEncode(2), 90)), true, "radius 128");
 
     viewFrom(-1e8);
     const entity = makeEntity(ENTSCALE_DEFAULT);
@@ -1266,7 +1266,7 @@ Deno.test("a brush entity is posed and culled with its scale", () => {
     const group = entity._brushGroup;
     assertEqual(group.scale.toArray().join(), "1,1,1", "default scale");
 
-    entity.scale = ENTSCALE_ENCODE(2);
+    entity.scale = entScaleEncode(2);
     drawn(entity);
     assertEqual(entity._brushGroup, group, "the group is kept");
     assertEqual(group.scale.toArray().join(), "2,2,2", "scaled");

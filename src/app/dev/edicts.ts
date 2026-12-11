@@ -25,7 +25,7 @@ import { clState } from "../../core/client/cl_state.ts";
 import { cl, clEntities, cls, clVisedicts } from "../../core/client/client.ts";
 import { ca_connected, SIGNONS } from "../../core/host/client_host.ts";
 import {
-  ENTALPHA_ENCODE,
+  entAlphaEncode,
   type Entity,
   type EntityState,
 } from "../../core/common/engine_defs.ts";
@@ -183,7 +183,7 @@ function devCheckServer(): void {
   }
 }
 
-// Not EDICT_NUM, which grows sv.edicts and ends the server on a bad number
+// Not prEdictNum, which grows sv.edicts and ends the server on a bad number
 function devEdict(num: number): Edict {
   devCheckServer();
   if (!Number.isInteger(num) || num < 0 || num >= sv.numEdicts) {
@@ -523,7 +523,7 @@ export function set(
     names.push(name);
   }
 
-  if (alpha !== null) ed.alpha = ENTALPHA_ENCODE(alpha);
+  if (alpha !== null) ed.alpha = entAlphaEncode(alpha);
   for (const { def, text } of writes) {
     edParseEpair(ed._fieldAccessor, def, text);
   }

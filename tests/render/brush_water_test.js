@@ -18,9 +18,9 @@ const bspfile = await import("../../src/core/model/bspfile.ts");
 const { cl } = await import("../../src/core/client/client.ts");
 const { comAddPack } = await import("../../src/core/pak/pak.ts");
 const {
-  ENTALPHA_DECODE,
+  entAlphaDecode,
   ENTALPHA_DEFAULT,
-  ENTALPHA_ENCODE,
+  entAlphaEncode,
   ENTSCALE_DEFAULT,
 } = await import("../../src/core/common/engine_defs.ts");
 const { SURF_DRAWTURB } = await import("../../src/core/model/mod_types.ts");
@@ -209,9 +209,9 @@ Deno.test("a brush entity's liquid takes its alpha, else the water alpha", () =>
     r_wateralpha.value = 0.4;
     const plain = makeEntity(mod);
     const faded = makeEntity(mod, 64);
-    faded.alpha = ENTALPHA_ENCODE(0.7);
+    faded.alpha = entAlphaEncode(0.7);
     const opaque = makeEntity(mod, 128);
-    opaque.alpha = ENTALPHA_ENCODE(1);
+    opaque.alpha = entAlphaEncode(1);
 
     const check = (entity, alpha, message) => {
       assertEqual(liquidMeshes(entity).length, 2, `${message} meshes`);
@@ -225,7 +225,7 @@ Deno.test("a brush entity's liquid takes its alpha, else the water alpha", () =>
     // both orders: the entities must not share one mutated material
     for (const entity of [plain, faded, opaque, plain]) draw(entity);
     check(plain, 0.4, "r_wateralpha");
-    check(faded, ENTALPHA_DECODE(faded.alpha), "entity alpha");
+    check(faded, entAlphaDecode(faded.alpha), "entity alpha");
     check(opaque, 1, "opaque entity");
 
     faded.alpha = ENTALPHA_DEFAULT;

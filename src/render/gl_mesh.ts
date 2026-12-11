@@ -19,7 +19,7 @@ import {
 import type { Model, MTriangle, STVert } from "../core/model/mod_types.ts";
 import { conDPrintf, conPrintf } from "../core/common/common.ts";
 import {
-  ENTSCALE_DECODE,
+  entScaleDecode,
   LERP_FINISH,
   LERP_MOVESTEP,
   LERP_RESETANIM,
@@ -1226,7 +1226,7 @@ export function rDrawAliasModel(
     // it by -scaleOrigin - ( 0, 0, 30 ) in the entity's frame.
     // QuakeSpasm R_RotateForEntity( ..., e->scale ) scales by the entity's
     // scale after the rotation, so the eyes offset below scales with it.
-    const entscale = ENTSCALE_DECODE(entity.scale);
+    const entscale = entScaleDecode(entity.scale);
     if (
       gl_doubleeyes.value !== 0 && entity.model != null &&
       entity.model.doublesize === true
@@ -1381,7 +1381,7 @@ export function glDrawAliasShadow(
     shadowMesh.setRotationFromMatrix(_shadowMat);
   }
   // QuakeSpasm GL_DrawAliasShadow: R_RotateForEntity( ..., e->scale )
-  shadowMesh.scale.setScalar(ENTSCALE_DECODE(entity.scale));
+  shadowMesh.scale.setScalar(entScaleDecode(entity.scale));
 
   return shadowMesh;
 }

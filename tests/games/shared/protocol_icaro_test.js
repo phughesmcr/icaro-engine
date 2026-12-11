@@ -122,9 +122,9 @@ const {
   ENTALPHA_DEFAULT,
   ENTALPHA_ZERO,
   ENTALPHA_ONE,
-  ENTALPHA_ENCODE,
-  ENTALPHA_DECODE,
-  ENTALPHA_TOSAVE,
+  entAlphaEncode,
+  entAlphaDecode,
+  entAlphaToSave,
   ENTSCALE_DEFAULT,
 } = await import("../../../src/games/shared/protocol.ts");
 const { cl, cls, clEntities, clStaticEntities, Scoreboard } = await import(
@@ -323,7 +323,7 @@ Deno.test("svc_version switches the client from NetQuake 15 to PROTOCOL_ICARO", 
       common.msgWriteCoord(m, 5000.5 * (i - 1));
       common.msgWriteAngle(m, 180);
     }
-    common.msgWriteByte(m, ENTALPHA_ENCODE(0.5));
+    common.msgWriteByte(m, entAlphaEncode(0.5));
   }, () => {
     assertEqual(
       cl.protocol,
@@ -729,7 +729,7 @@ Deno.test("svc_spawnbaseline2 reads FitzQuake's B_* fields under PROTOCOL_RMQ", 
       writeCoordInt32(m, -5000.5 + i * 10000);
       writeAngleShort(m, -90 + i * 90);
     }
-    common.msgWriteByte(m, ENTALPHA_ENCODE(0.5));
+    common.msgWriteByte(m, entAlphaEncode(0.5));
     common.msgWriteByte(m, 32); // scale 2.0
 
     // with no B_* bits: id's byte model and frame, no alpha
@@ -753,7 +753,7 @@ Deno.test("svc_spawnbaseline2 reads FitzQuake's B_* fields under PROTOCOL_RMQ", 
     assertEqual(b.origin[2], 15000 - 0.5, "int32 sixteenths");
     assertEqual(b.angles[0], -90, "short angle");
     assertEqual(b.angles[2], 90, "short angle");
-    assertEqual(b.alpha, ENTALPHA_ENCODE(0.5), "B_ALPHA");
+    assertEqual(b.alpha, entAlphaEncode(0.5), "B_ALPHA");
     const b2 = clEntities[301].baseline;
     assertEqual(b2.modelindex, 9, "byte model");
     assertEqual(b2.frame, 8, "byte frame");
@@ -777,7 +777,7 @@ Deno.test("svc_spawnstatic2 and svc_spawnstaticsound2 under PROTOCOL_FITZQUAKE",
       common.msgWriteCoord16(m, -4000.5);
       common.msgWriteAngle(m, 90);
     }
-    common.msgWriteByte(m, ENTALPHA_ENCODE(0.25));
+    common.msgWriteByte(m, entAlphaEncode(0.25));
     common.msgWriteByte(m, 8); // scale 0.5
 
     // a short sound index, short coords
@@ -800,7 +800,7 @@ Deno.test("svc_spawnstatic2 and svc_spawnstaticsound2 under PROTOCOL_FITZQUAKE",
     assertEqual(ent.skinnum, 1, "static skin after the short frame");
     assertEqual(ent.origin[1], -4000.5, "static origin");
     assertEqual(ent.angles[1], 90, "static angle");
-    assertEqual(ent.alpha, ENTALPHA_ENCODE(0.25), "static alpha");
+    assertEqual(ent.alpha, entAlphaEncode(0.25), "static alpha");
     assertEqual(ent.scale, 8, "static B_SCALE");
   });
 });
@@ -1031,7 +1031,7 @@ Deno.test("Icaro's statics read short indexes, frames and alpha", () => {
         common.msgWriteCoord(m, -6000);
         common.msgWriteAngle(m, 0);
       }
-      common.msgWriteByte(m, ENTALPHA_ENCODE(0.25));
+      common.msgWriteByte(m, entAlphaEncode(0.25));
 
       common.msgWriteByte(m, svc_spawnstaticsound2);
       for (let i = 0; i < 3; i++) common.msgWriteCoord(m, 7000);
@@ -1045,7 +1045,7 @@ Deno.test("Icaro's statics read short indexes, frames and alpha", () => {
       assertEqual(ent.frame, 777, "static frame");
       assertEqual(ent.skinnum, 1, "static skin after the short frame");
       assertEqual(ent.origin[1], -6000, "static origin");
-      assertEqual(ent.alpha, ENTALPHA_ENCODE(0.25), "static alpha");
+      assertEqual(ent.alpha, entAlphaEncode(0.25), "static alpha");
     },
   );
 });
@@ -1263,7 +1263,7 @@ Deno.test("ED_Alloc grows sv.edicts past its initial size and ED_Free resets alp
     // C's fixed array always has the edict after the last one
     if (s.edicts.length < 1033) {
       throw new Error(
-        `NEXT_EDICT of the last edict is missing: ${s.edicts.length}`,
+        `prNextEdict of the last edict is missing: ${s.edicts.length}`,
       );
     }
 
@@ -1648,20 +1648,20 @@ Deno.test("svc_playerinfo carries short frames and PF_ALPHA", () => {
   }
 });
 
-Deno.test("ENTALPHA_ENCODE / DECODE / TOSAVE match Ironwail", () => {
-  assertEqual(ENTALPHA_ENCODE(0), ENTALPHA_DEFAULT, "encode 0");
-  assertEqual(ENTALPHA_ENCODE(1), ENTALPHA_ONE, "encode 1");
-  assertEqual(ENTALPHA_ENCODE(0.5), 128, "encode 0.5");
+Deno.test("entAlphaEncode / DECODE / TOSAVE match Ironwail", () => {
+  assertEqual(entAlphaEncode(0), ENTALPHA_DEFAULT, "encode 0");
+  assertEqual(entAlphaEncode(1), ENTALPHA_ONE, "encode 1");
+  assertEqual(entAlphaEncode(0.5), 128, "encode 0.5");
   assertEqual(
-    ENTALPHA_ENCODE(-1),
+    entAlphaEncode(-1),
     ENTALPHA_ZERO,
     "encode -1 (a saved ENTALPHA_ZERO)",
   );
-  assertEqual(ENTALPHA_ENCODE(2), ENTALPHA_ONE, "encode clamps");
-  assertEqual(ENTALPHA_DECODE(ENTALPHA_DEFAULT), 1, "decode default");
-  assertEqual(ENTALPHA_DECODE(ENTALPHA_ZERO), 0, "decode zero");
-  assertEqual(ENTALPHA_TOSAVE(ENTALPHA_ZERO), -1, "tosave zero");
-  assertEqual(ENTALPHA_ENCODE(ENTALPHA_TOSAVE(128)), 128, "save round trip");
+  assertEqual(entAlphaEncode(2), ENTALPHA_ONE, "encode clamps");
+  assertEqual(entAlphaDecode(ENTALPHA_DEFAULT), 1, "decode default");
+  assertEqual(entAlphaDecode(ENTALPHA_ZERO), 0, "decode zero");
+  assertEqual(entAlphaToSave(ENTALPHA_ZERO), -1, "tosave zero");
+  assertEqual(entAlphaEncode(entAlphaToSave(128)), 128, "save round trip");
 });
 
 // The data's attract demos: LibreQuake's demo1 was recorded by FitzQuake

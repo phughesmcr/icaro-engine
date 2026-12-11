@@ -28,9 +28,9 @@
 
 import * as THREE from "three";
 import {
-  ENTALPHA_DECODE,
   ENTALPHA_DEFAULT,
   ENTALPHA_ONE,
+  entAlphaDecode,
 } from "../core/common/engine_defs.ts";
 import { glRegisterCullMaterial } from "./glquake.ts";
 import type { RenderEntity } from "./glquake.ts";
@@ -85,7 +85,7 @@ function _alphaClone(
     clone = base.clone();
     clone.userData = { ...base.userData };
     clone.transparent = true;
-    clone.opacity = ENTALPHA_DECODE(alpha);
+    clone.opacity = entAlphaDecode(alpha);
     clone.alphaTest = _cloneAlphaTest(base, clone);
     clone.depthWrite = false; // Ironwail: glDepthMask( GL_FALSE )
     if (double === true) {

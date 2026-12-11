@@ -161,20 +161,29 @@ export const ENTALPHA_DEFAULT = 0; // entity's alpha is "default" (i.e. water ob
 export const ENTALPHA_ZERO = 1; // entity is invisible (lowest possible alpha)
 export const ENTALPHA_ONE = 255; // entity is fully opaque (highest possible alpha)
 
-/** server convert to byte to send to client */
-export function ENTALPHA_ENCODE(a: number): number {
+/**
+ * server convert to byte to send to client
+ * @see Ironwail Quake/protocol.h ENTALPHA_ENCODE
+ */
+export function entAlphaEncode(a: number): number {
   if (a === 0) return ENTALPHA_DEFAULT;
   const x = Math.min(255, Math.max(1, a * 254 + 1));
   return (x > 0 ? x + 0.5 : x - 0.5) | 0; // Q_rint
 }
 
-/** client convert to float for rendering */
-export function ENTALPHA_DECODE(a: number): number {
+/**
+ * client convert to float for rendering
+ * @see Ironwail Quake/protocol.h ENTALPHA_DECODE
+ */
+export function entAlphaDecode(a: number): number {
   return a === ENTALPHA_DEFAULT ? 1.0 : (a - 1) / 254;
 }
 
-/** server convert to float for savegame */
-export function ENTALPHA_TOSAVE(a: number): number {
+/**
+ * server convert to float for savegame
+ * @see Ironwail Quake/protocol.h ENTALPHA_TOSAVE
+ */
+export function entAlphaToSave(a: number): number {
   return a === ENTALPHA_DEFAULT ?
     0.0 :
     (a === ENTALPHA_ZERO ? -1.0 : (a - 1) / 254);
@@ -185,13 +194,19 @@ export function ENTALPHA_TOSAVE(a: number): number {
 
 export const ENTSCALE_DEFAULT = 16; // Equivalent to float 1.0f due to byte packing.
 
-/** server convert to byte to send to client */
-export function ENTSCALE_ENCODE(a: number): number {
+/**
+ * server convert to byte to send to client
+ * @see Ironwail Quake/protocol.h ENTSCALE_ENCODE
+ */
+export function entScaleEncode(a: number): number {
   return a !== 0 ? (a * ENTSCALE_DEFAULT) & 0xFF : ENTSCALE_DEFAULT;
 }
 
-/** client convert to float for rendering */
-export function ENTSCALE_DECODE(a: number): number {
+/**
+ * client convert to float for rendering
+ * @see Ironwail Quake/protocol.h ENTSCALE_DECODE
+ */
+export function entScaleDecode(a: number): number {
   return a / ENTSCALE_DEFAULT;
 }
 

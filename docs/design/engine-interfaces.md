@@ -1174,8 +1174,8 @@ Per member:
 | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------- |
 | `svMove`, `svTestEntityPosition`, `svLinkEdict`, `svPointContents` (`SV_SetCallbacks`)                 | direct import of `world.ts` once the cycle is broken    |
 | `svStartSound`                                                                                         | direct import of the server send module                 |
-| `prExecuteProgram`, `EDICT_TO_PROG`, `PROG_TO_EDICT`, `NEXT_EDICT`, `edFindFieldOffset`                | the progs module (core)                                 |
-| `pfChangeyaw`, `G_FLOAT`, `G_FLOAT_SET` (`SV_Move_SetCallbacks`)                                       | the progs profile's builtins: game (`GameModule.progs`) |
+| `prExecuteProgram`, `prEdictToProg`, `prProgToEdict`, `prNextEdict`, `edFindFieldOffset`                | the progs module (core)                                 |
+| `pfChangeyaw`, `prGlobalFloat`, `prSetGlobalFloat` (`SV_Move_SetCallbacks`)                                       | the progs profile's builtins: game (`GameModule.progs`) |
 | `vCalcRoll` (`SV_User_SetCallbacks`)                                                                   | direct import of `v_roll.ts`, as `sv_user.ts` does      |
 | `svDropClient`, `netGetMessage`, `cbufInsertText`, `cmdExecuteString`, `hostClient`, `set_host_client` | direct imports, or the `ServerContext` 2E owns          |
 | `get_key_dest`                                                                                         | a host-level "local game paused" flag the client sets   |

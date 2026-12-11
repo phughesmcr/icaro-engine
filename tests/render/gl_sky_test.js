@@ -31,7 +31,7 @@ const { SURF_DRAWSKY, SURF_DRAWTILED, SURF_PLANEBACK } = await import(
   "../../src/core/model/mod_types.ts"
 );
 const { rRefdef } = await import("../../src/core/draw/render.ts");
-const { ENTSCALE_DEFAULT, ENTSCALE_ENCODE } = await import(
+const { ENTSCALE_DEFAULT, entScaleEncode } = await import(
   "../../src/core/common/engine_defs.ts"
 );
 const { TR_BindClient } = await import("../support/render_bind.js");
@@ -730,13 +730,13 @@ Deno.test("a brush entity's sky faces are drawn in world space", () => {
 
       // the entity's scale, as on its other faces (Ironwail
       // R_InitBModelInstance); a change of scale alone moves them
-      entity.scale = ENTSCALE_ENCODE(2);
+      entity.scale = entScaleEncode(2);
       gl_brush.rDrawBrushModel(entity);
       assert(vertex(mesh, 2) === "200 128 0", `scaled: ${vertex(mesh, 2)}`);
 
       // seen from between the face's plane and the scaled face's: behind it
       const raised = makeEntity(0);
-      raised.scale = ENTSCALE_ENCODE(2);
+      raised.scale = entScaleEncode(2);
       front.plane.dist = 8;
       rRefdef.vieworg.set([0, 0, 12]);
       gl_brush.rDrawBrushModel(raised);

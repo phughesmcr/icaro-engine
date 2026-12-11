@@ -21,11 +21,11 @@ import { sysRandom } from "../../platform/sys.ts";
 import { svLinkEdict, svPointContents } from "./sv_phys.ts";
 import { MOVE_NOMONSTERS, MOVE_NORMAL, svMoveInto, Trace } from "./world.ts";
 import {
-  EDICT_TO_PROG,
-  G_FLOAT,
-  G_FLOAT_SET,
   prBuiltinEdict,
-  PROG_TO_EDICT,
+  prEdictToProg,
+  prGlobalFloat,
+  prProgToEdict,
+  prSetGlobalFloat,
 } from "../progs/progs.ts";
 import { serverContext } from "../host/server_context.ts";
 import type { Edict } from "../progs/progs.ts";
@@ -304,7 +304,7 @@ export function svMovestep(
     ent.v.flags = (ent.v.flags | 0) & ~FL_PARTIALGROUND;
   }
 
-  ent.v.groundentity = EDICT_TO_PROG(trace.ent!);
+  ent.v.groundentity = prEdictToProg(trace.ent!);
 
   // the move is ok
   if (relink) {
@@ -472,16 +472,16 @@ export function svMoveToGoal() {
   // Not in C, which reads stray memory: a goalentity that names no edict is
   // a PRBadEdictError (a prRunError). The enemy below is only compared.
   const goal = prBuiltinEdict(ent.v.goalentity);
-  const dist = G_FLOAT(4); // OFS_PARM0
+  const dist = prGlobalFloat(4); // OFS_PARM0
 
   if (!((ent.v.flags | 0) & (FL_ONGROUND | FL_FLY | FL_SWIM))) {
-    G_FLOAT_SET(1, 0); // OFS_RETURN = 0
+    prSetGlobalFloat(1, 0); // OFS_RETURN = 0
     return;
   }
 
   // if the next step hits the enemy, return immediately
   if (
-    PROG_TO_EDICT(ent.v.enemy) !== sv.edicts![0] &&
+    prProgToEdict(ent.v.enemy) !== sv.edicts![0] &&
     svCloseEnough(ent, goal, dist)
   ) {
     return;

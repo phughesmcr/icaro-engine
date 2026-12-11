@@ -29,12 +29,12 @@ import {
   OFS_RETURN,
 } from "../progs/pr_comp.ts";
 import {
-  G_EDICTNUM,
-  G_FLOAT,
-  G_FLOAT_SET,
-  G_INT,
-  G_STRING,
-  G_VECTOR,
+  prGlobalEdictNum,
+  prGlobalFloat,
+  prGlobalInt,
+  prGlobalString,
+  prGlobalVector,
+  prSetGlobalFloat,
 } from "../progs/progs.ts";
 import { qcvm } from "../progs/progs_state.ts";
 import { prRunError } from "../progs/pr_exec.ts";
@@ -190,8 +190,8 @@ function precacheEffectInfo(): void {
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_sv_particleeffectnum
  */
 export function pfParticleeffectnum(): void {
-  const s = G_STRING(OFS_PARM0);
-  G_FLOAT_SET(OFS_RETURN, 0);
+  const s = prGlobalString(OFS_PARM0);
+  prSetGlobalFloat(OFS_RETURN, 0);
   if (!s) return;
   const sv = svServer();
   if (
@@ -209,7 +209,7 @@ export function pfParticleeffectnum(): void {
   ) {
     warnLate(s);
   }
-  G_FLOAT_SET(OFS_RETURN, index);
+  prSetGlobalFloat(OFS_RETURN, index);
 }
 
 /**
@@ -220,11 +220,11 @@ export function pfParticleeffectnum(): void {
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_sv_trailparticles
  */
 export function pfTrailparticles(): void {
-  const entityFirst = G_INT(OFS_PARM1) >>> 0 >= MAX_EDICTS;
-  const entity = G_EDICTNUM(entityFirst ? OFS_PARM0 : OFS_PARM1);
-  const effect = G_FLOAT(entityFirst ? OFS_PARM1 : OFS_PARM0) | 0;
-  const start = G_VECTOR(OFS_PARM2);
-  const end = G_VECTOR(OFS_PARM3);
+  const entityFirst = prGlobalInt(OFS_PARM1) >>> 0 >= MAX_EDICTS;
+  const entity = prGlobalEdictNum(entityFirst ? OFS_PARM0 : OFS_PARM1);
+  const effect = prGlobalFloat(entityFirst ? OFS_PARM1 : OFS_PARM0) | 0;
+  const start = prGlobalVector(OFS_PARM2);
+  const end = prGlobalVector(OFS_PARM3);
   const { datagram } = svServer();
   if (effect <= 0 || datagram.cursize > datagram.maxsize - 32) return;
   msgWriteByte(datagram, svcdp_trailparticles);
@@ -240,11 +240,11 @@ export function pfTrailparticles(): void {
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_sv_pointparticles
  */
 export function pfPointparticles(): void {
-  const effect = G_FLOAT(OFS_PARM0) | 0;
-  const org = G_VECTOR(OFS_PARM1);
-  const vel = qcvm.prArgc < 3 ? vec3Origin : G_VECTOR(OFS_PARM2);
+  const effect = prGlobalFloat(OFS_PARM0) | 0;
+  const org = prGlobalVector(OFS_PARM1);
+  const vel = qcvm.prArgc < 3 ? vec3Origin : prGlobalVector(OFS_PARM2);
   const count = Math.min(
-    qcvm.prArgc < 4 ? 1 : G_FLOAT(OFS_PARM3) | 0,
+    qcvm.prArgc < 4 ? 1 : prGlobalFloat(OFS_PARM3) | 0,
     65535,
   );
   const { datagram } = svServer();

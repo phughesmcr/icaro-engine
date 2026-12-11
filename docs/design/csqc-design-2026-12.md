@@ -62,13 +62,13 @@ outside (the client's builtin table is in `cl_csqc.ts`):
 | ------------------------ | -------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
 | `pr_exec.ts`             | call stack, depth, local stack                                                   | Ironwail keeps them in `qcvm`                                      |
 | `progs.ts`               | temp-string index, zone lists                                                    | offsets into one VM's string table                                 |
-| `progs.ts`               | `G_VECTOR` views                                                                 | keyed on `pr_globals_float`: every switch would rebuild (allocate) |
+| `progs.ts`               | `prGlobalVector` views                                                                 | keyed on `pr_globals_float`: every switch would rebuild (allocate) |
 | `pr_edict.ts`            | field, global and function name indexes                                          | keyed on the def tables: every switch would rebuild                |
 | `pr_edict.ts`            | `pr_extfields`                                                                   | server only                                                        |
 | `pr_builtins.ts`         | `qctoken`                                                                        | tokens from one program must not reach the other                   |
 | `pr_cmds.ts`             | the builtin table                                                                | a second table, `csqc` slots; unlisted numbers stay `pfFixme`     |
 | `pr_cmds.ts`             | `sv_customstats`                                                                 | server only: loading `csprogs.dat` must not clear it               |
-| `progs.ts`, `pr_exec.ts` | `server_context.sv.edicts` in `EDICT_NUM`, `PROG_TO_EDICT` and the edict opcodes | each VM has its own edict table                                    |
+| `progs.ts`, `pr_exec.ts` | `server_context.sv.edicts` in `prEdictNum`, `prProgToEdict` and the edict opcodes | each VM has its own edict table                                    |
 
 - Edicts: the HUD set has no `spawn`, so the client VM allocates the world edict
   only (deviation: Ironwail allocates `max_edicts`). The "assignment to world
