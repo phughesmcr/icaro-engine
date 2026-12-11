@@ -39,6 +39,8 @@ import {
   rPostprocessSource,
 } from "./gl_postprocess.ts";
 import { rBound } from "../core/draw/r_bind.ts";
+import { rState } from "./r_state.ts";
+import { rWaterWarpActive } from "./gl_screenwarp.ts";
 
 interface GammaPass {
   scene: THREE.Scene;
@@ -103,10 +105,21 @@ function rGammaContextRestored(): void {
 }
 
 /**
+ * Whether the gamma pass applies this frame's view blend (gl_polyblend 0, the
+ * deviation rPolyBlend describes; r_softemu always does, as Ironwail's pass
+ * blends the palette). WebXR draws the blend itself.
+ */
+function rGammaBlends(): boolean {
+  return rBound.rFrame !== null && rBound.rFrame.vBlend[3] !== 0 &&
+    gl_polyblend.value === 0 && isXRActive() === false;
+}
+
+/**
  * Whether rRenderView should draw the view off-screen (gl_postprocess.ts)
  * for this frame: Ironwail GL_NeedsPostprocess (gamma, contrast or
- * r_softemu), r_waterwarp 1, whose warp waits on rMarkLeaves to know if
- * the eye is in a liquid, or a render scale below 1 (Ironwail's r_scale draws
+ * r_softemu), gl_polyblend 0 with a blend to apply, r_waterwarp 1 with the eye
+ * in a liquid (the view leaf is the eye's, set by rBeginView before the view is
+ * drawn; Ironwail's water_warp), or a render scale below 1 (Ironwail's r_scale draws
  * the view into a smaller framebuffer that R_WarpScaleView stretches back).
  * Never in WebXR.
  */
@@ -114,9 +127,14 @@ export function rPostprocessWanted(): boolean {
   if (isXRActive()) return false;
   if (rBound.rFrame === null) return false;
   return vidState.vidRenderScale < 1 ||
+    rGammaBlends() ||
     rGammaActive(rBound.rFrame.v_gamma, rBound.rFrame.v_contrast) ||
     rSoftEmuActive() !== 0 ||
-    (r_waterwarp.value !== 0 && r_waterwarp.value <= 1);
+    (rState.rViewLeaf !== null && rWaterWarpActive(
+      r_waterwarp.value,
+      rState.rViewLeaf.contents,
+      rBound.rFrame.forceunderwater,
+    ));
 }
 
 vidRegisterContextRestoredHook(rGammaContextRestored);
@@ -165,17 +183,20 @@ export function rGammaCorrect(): void {
     gammaUniforms.uDither.value = softemu === SOFTEMU_FINE ?
       SOFTEMU_NOISESCALE :
       0;
-    const vBlend = rBound.rFrame.vBlend;
-    if (vBlend[3] !== 0 && gl_polyblend.value !== 0) {
-      gammaUniforms.uBlendColor.value.set(
-        vBlend[0],
-        vBlend[1],
-        vBlend[2],
-        vBlend[3],
-      );
-    } else {
-      gammaUniforms.uBlendColor.value.set(0, 0, 0, 0);
-    }
+  }
+
+  // the palette passes always blend (rPostprocessOwnsBlend); the plain pass
+  // only for gl_polyblend 0
+  const vBlend = rBound.rFrame.vBlend;
+  if (vBlend[3] !== 0 && (softemu !== 0 || rGammaBlends())) {
+    gammaUniforms.uBlendColor.value.set(
+      vBlend[0],
+      vBlend[1],
+      vBlend[2],
+      vBlend[3],
+    );
+  } else {
+    gammaUniforms.uBlendColor.value.set(0, 0, 0, 0);
   }
 
   const autoClear = vidState.renderer.autoClear;

@@ -464,7 +464,7 @@ Deno.test("the game options menu offers LibreQuake's levels once it is mounted, 
   }
 });
 
-Deno.test("load menu discovers and opens browser save slots", () => {
+Deno.test("load menu discovers and opens browser save slots, rerelease ones by their comment", () => {
   const oldStorageDescriptor = Object.getOwnPropertyDescriptor(
     globalThis,
     "localStorage",
@@ -475,7 +475,8 @@ Deno.test("load menu discovers and opens browser save slots", () => {
   );
   const saved = new Map();
   const comment = "THE_NECROPOLIS_KILLS_12_15_____________";
-  saved.set("quake_save_s0", "5\n" + comment + "\nrest");
+  // a 2021 rerelease save, written on Windows: its comment follows the game
+  saved.set("quake_save_s0", "6\r\nid1\r\n" + comment + "\r\nrest");
   saved.set("quake_save_s19", "5\n" + comment + "\nrest");
   Object.defineProperty(globalThis, "localStorage", {
     configurable: true,

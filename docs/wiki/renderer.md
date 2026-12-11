@@ -25,7 +25,9 @@ particles follow Quakespasm-Spiked's `r_part_fte.c` in full.
 | Lit water (`r_litwater`) | QS, IW | done | #303 |
 | Entity `.scale` | QS, IW | done | #299, #473 |
 | Skyrooms | QSS, FTE | done | #868, #983 |
+| Scrolling sky computed per pixel (no sky ripples at `gl_subdivide_size` seams) | IW | done | #1041 |
 | `r_softemu`, `r_scale`, `r_showtris`, `r_showbboxes` | IW | done | #289 |
+| Player colours on any alias entity whose `colormap` names a player (corpses), kept when the player leaves | QSS | done | #1045 |
 | Alpha edge fix on `MF_HOLEY` skins, 8-bit sprites and replacement textures | QS, IW | partial | only world fences and 32-bit sprites have it |
 | `.pcx` and `.jpeg` images, and skybox faces in any image format | QS, IW, QSS | done | #973 |
 | `.lmp` and `.dds` images | IW, QSS | missing | |
@@ -101,10 +103,23 @@ when it loaded (its lightmaps are then RGB), else grey.
 - Scripted particles add nothing while the game is paused.
   Quakespasm-Spiked keeps adding to a lightning beam, and spawns a type's
   `countextra` and `die 0` particles.
-- `r_lerpmodels`, `r_lerpmove` and `r_waterwarp` default to 0; QuakeSpasm and
-  Ironwail use 1.
+- `r_lerpmodels` and `r_lerpmove` default to 0; QuakeSpasm and Ironwail use 1.
+- `r_waterwarp` defaults to 1, as QuakeSpasm and Ironwail do, but its modes
+  follow Ironwail's: 1 warps the finished view (a full-screen pass, only while
+  the eye is in a liquid), 2 wobbles the FOV, which is QuakeSpasm's only mode,
+  so QuakeSpasm's 1 is 2 here.
+- `gl_polyblend 0` keeps the view tints and applies them in the gamma pass, to
+  display values before gamma, as WinQuake's palette shift did; GLQuake,
+  QuakeSpasm and Ironwail drop them. Tints are turned off with
+  `gl_cshiftpercent` and its per-kind cvars (QuakeSpasm's; id's QuakeWorld has
+  `v_contentblend` and `gl_cshiftpercent`, which these cover). WebXR has no
+  gamma pass: there `gl_polyblend 0` still drops the tints.
 - Dynamic lights go into the lightmaps (`gl_flashblend 0`, #326); id's
   GLQuake draws flash blends.
+- `r_dlightpvs 1` (default) keeps a dynamic light to the leafs its own leaf's
+  PVS sees, on world surfaces and on entities' light, so a flash in the next
+  room doesn't light this side of the wall (Quake Info Pool bug 12).
+  QuakeSpasm and Ironwail light everything in the radius; `0` does the same.
 - `scr_conscale`, `scr_sbarscale` and `scr_menuscale` default to 0, an
   automatic UI scale.
 - Fog density is FitzQuake's `density / 64` over view depth, so the centre of

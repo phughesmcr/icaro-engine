@@ -28,9 +28,10 @@ server runs NetQuake physics.
 | Physics fix cvars (`sv_gameplayfix_spawnbeforethinks`, `_bouncedownslopes`) | QSS | done | #854 |
 | Opt-in fixes for Quake Info Pool's physics bugs: `sv_gameplayfix_maxvelocitylength` (#31), `_entityground` (#73), `_creasevelocity` (#10), `pm_bunnyspeedcap` (#5), `_tosssplash` (#2) | Icaro, QSS, DP | done | all default 0; all but the last reach the client's prediction in `_movevars` arguments 14 and 15 |
 | Per-client entity visibility fields | QSS, FTE | partial | #867; a `viewmodelforclient` entity isn't drawn on its view (N25) |
+| A dropped client's body stays visible (`svc_playerinfo` as a dead player) | QS, IW | done | #1044 |
 | More than 16 player slots | QSS | partial | the client reads 255 (#913); the server hosts 16 |
 | Clipping against rotated brush models | QSS, FTE | missing | so `checkextension` says no to `DP_SV_ROTATINGBMODEL` |
-| 2021 rerelease saves (version 6) | IW | missing | only version 5 loads; the rest of a version 6 file hasn't been compared |
+| 2021 rerelease saves (version 6) | IW | done | #1036; `load <name> kex`; a save of another game says how to switch to it, where Ironwail switches (Icaro reloads the page) |
 | `sv_netsort`: nearest entities first past the client's cap | IW | missing | |
 | `map_checks` | IW | missing | |
 | `sv_gameplayfix_elevators` | IW | missing | the lift is blocked instead of nudging its rider up |
@@ -54,6 +55,11 @@ without prediction; it predicts since #941.
 
 - Version 5 saves haven't been exchanged with QuakeSpasm or Ironwail, and
   saves in browser storage haven't been tried. (unchecked)
+- Version 6 saves were tested with a hand-written file, not one the 2021
+  rerelease wrote. (unchecked)
+- `load` doesn't clear the world edict before parsing it, nor clear and unlink
+  the edicts the map spawned past the save's last one, as Ironwail's
+  `Host_Loadgame_f` does (`ED_ClearEdict`).
 - The `sv_user.c` movement functions, `svMovestep`, `kill`, `pause`, `status`
   and `color` were audited from memory of the C, not against its source.
 - `sv_nostep` and the water-jump fix weren't compared with the reference

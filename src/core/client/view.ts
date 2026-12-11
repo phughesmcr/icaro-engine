@@ -991,7 +991,7 @@ export function vCalcRefdef(): void {
 
   view.model = cl.modelPrecache[cl.stats[STAT_WEAPON]];
   view.frame = cl.stats[STAT_WEAPONFRAME];
-  view.colormap = null; // vid.colormap
+  view.colormap = 0; // vid.colormap
 
   // set up the refresh position (no weapon kick in WebXR)
   if (xr === false) {

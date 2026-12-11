@@ -1378,7 +1378,7 @@ export function clParseUpdate(bits: number): void {
     i = ent.baseline.colormap;
   }
   if (i === 0) {
-    ent.colormap = null; // vid.colormap
+    ent.colormap = 0; // vid.colormap
   } else {
     // Deviation: id's C (and Ironwail) Sys_Error here, which in the browser
     // replaces the page. Bad server data drops to the console instead,
@@ -1390,8 +1390,7 @@ export function clParseUpdate(bits: number): void {
       );
     }
 
-    // svc_serverinfo allocates cl.scores; C reads it unchecked
-    ent.colormap = cl.scores[i - 1].translations;
+    ent.colormap = i;
   }
 
   let skin;
@@ -1562,7 +1561,7 @@ function clParseUpdateFitz(bits: number) {
     i = ent.baseline.colormap;
   }
   if (i === 0) {
-    ent.colormap = null; // vid.colormap
+    ent.colormap = 0; // vid.colormap
   } else {
     // Deviation: Sys_Error in C (see CL_ParseUpdate)
     if (i < 0 || i > cl.maxclients) {
@@ -1572,8 +1571,7 @@ function clParseUpdateFitz(bits: number) {
       );
     }
 
-    // svc_serverinfo allocates cl.scores; C reads it unchecked
-    ent.colormap = cl.scores[i - 1].translations;
+    ent.colormap = i;
   }
 
   let skin;
@@ -2136,7 +2134,7 @@ export function clParseStatic(version: number): void { // Ironwail added the arg
   ent.model = cl.modelPrecache[ent.baseline.modelindex];
   ent.lerpflags |= LERP_RESETANIM; //johnfitz -- lerping
   ent.frame = ent.baseline.frame;
-  ent.colormap = null; // vid.colormap
+  ent.colormap = 0; // vid.colormap
   ent.skinnum = ent.baseline.skin;
   ent.effects = ent.baseline.effects;
   ent.alpha = ent.baseline.alpha; //johnfitz -- alpha (Ironwail cl_parse.c)

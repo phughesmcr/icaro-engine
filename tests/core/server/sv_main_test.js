@@ -19,11 +19,15 @@ import {
 import { OP_DONE } from "../../../src/core/progs/pr_comp.ts";
 import {
   DEFAULT_VIEWHEIGHT,
+  PF_COMMAND,
+  PF_DEAD,
+  PF_MSEC,
   SND_LARGEENTITY,
   SU_ITEMS,
   SU_WEAPON,
   svc_clientdata,
   svc_particle,
+  svc_playerinfo,
   svc_sound,
   svc_stufftext,
 } from "../../../src/games/shared/protocol.ts";
@@ -262,6 +266,101 @@ Deno.test("SV_DropClient logs the removal with Sys_Printf, as WinQuake's host.c 
 
   assertEqual(logged.join("|"), "Client 100%s removed", "system log");
   assertEqual(printed.length, 0, "nothing in the game console");
+});
+
+Deno.test("SV_DropClient keeps the leaver's colours, for the corpses it leaves", () => {
+  const oldClients = svs.clients;
+  const oldMaxclients = svs.maxclients;
+  const oldConnections = netState.netActiveConnections;
+  const oldLog = console.log;
+  try {
+    const leaver = new Client();
+    leaver.active = true;
+    leaver.name = "leaver";
+    leaver.colors = 0x4c;
+    const stayer = new Client();
+    stayer.active = true;
+    stayer.name = "stayer";
+    stayer.message.data = stayer.msgbuf;
+    stayer.message.maxsize = stayer.msgbuf.length;
+    svs.clients = [leaver, stayer];
+    svs.maxclients = 2;
+    netState.netActiveConnections = 2;
+    console.log = () => {};
+
+    svDropClient(leaver, true);
+
+    assertEqual(leaver.colors, 0x4c, "the server's colours");
+    // svc_updatename + slot + "", svc_updatefrags + slot + short: no
+    // svc_updatecolors, which would turn the corpses grey
+    assertEqual(
+      Array.from(stayer.message.data.subarray(0, stayer.message.cursize))
+        .join(),
+      [13, 0, 0, 14, 0, 0, 0].join(),
+      "what the others are told",
+    );
+  } finally {
+    console.log = oldLog;
+    svs.clients = oldClients;
+    svs.maxclients = oldMaxclients;
+    netState.netActiveConnections = oldConnections;
+  }
+});
+
+Deno.test("SV_WritePlayersToClient keeps sending the body of a client that left, as a dead player", () => {
+  withSavedServer(() =>
+    withStrings(() => {
+      const edicts = prAllocEdicts(5, 105);
+      sv.modelPrecache = ["", "progs/player.mdl"];
+      sv.time = 1;
+      svs.maxclients = 2;
+      const clientOf = (i, active) => ({
+        active,
+        spawned: active,
+        edict: edicts[i],
+        localtime: 0,
+        moveAge: 0,
+        // stale: the last move the client made before it left
+        lastcmd: {
+          forwardmove: 400,
+          sidemove: 0,
+          upmove: 0,
+          angles: [9, 8, 7],
+        },
+      });
+      svs.clients = [clientOf(1, false), clientOf(2, false)];
+      const body = edicts[2];
+      body.v.modelindex = 1;
+      body.v.model = 0; // a non-empty name (withStrings)
+      body.v.health = 100; // id's ClientDisconnect leaves it alive
+      body.v.button2 = 1;
+      body.numLeafs = 1;
+      body.leafnums[0] = 0;
+
+      const write = () => {
+        const msg = makeMsg(1024);
+        // the viewer is a third edict, so only the slots are written
+        svWritePlayersToClient(
+          svs.clients[0],
+          edicts[3],
+          new Uint8Array([1]),
+          msg,
+        );
+        return msg;
+      };
+
+      const msg = write();
+      assertEqual(msg.data[0], svc_playerinfo, "a player is sent");
+      assertEqual(msg.data[1], 1, "the slot of the body");
+      const flags = msg.data[2] | (msg.data[3] << 8);
+      assert((flags & PF_DEAD) !== 0, "dead: not moved, not collided with");
+      assert((flags & PF_MSEC) !== 0 && (flags & PF_COMMAND) !== 0, "flags");
+      assertEqual(msg.cursize > 4, true, "with its state");
+
+      body.v.modelindex = 0; // nothing to draw: not sent
+      assertEqual(write().cursize, 0, "a slot without a model");
+    })
+  );
 });
 
 // PROTO-1: svCopyServerDatagram copies sv.datagram into a client's datagram

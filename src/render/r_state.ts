@@ -64,6 +64,14 @@ interface RState {
   rViewLeaf: MLeaf | null;
   /** @see WinQuake/gl_rmain.c r_oldviewleaf */
   rOldViewLeaf: MLeaf | null;
+  /**
+   * How much r_waterwarp 2 scales tan( fov / 2 ) this frame, across and
+   * up: 1 and 1 when the view isn't warped (rSetupFrame).
+   * @see Ironwail Quake/gl_rmain.c r_fovx
+   */
+  fovScaleX: number;
+  /** @see Ironwail Quake/gl_rmain.c r_fovy */
+  fovScaleY: number;
   gldepthmin: number;
   gldepthmax: number;
   glx: number;
@@ -119,6 +127,8 @@ export const rState: RState = {
   mirrorPlane: null,
   rViewLeaf: null,
   rOldViewLeaf: null,
+  fovScaleX: 1,
+  fovScaleY: 1,
   gldepthmin: 0,
   gldepthmax: 1,
   glx: 0,

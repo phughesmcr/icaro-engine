@@ -168,7 +168,6 @@ import {
   svc_spawnbaseline2,
   svc_stufftext,
   svc_time,
-  svc_updatecolors,
   svc_updatefrags,
   svc_updatename,
   svc_updatestat,
@@ -2159,12 +2158,18 @@ export function svWritePlayersToClient(
 
   for (let j = 0; j < svs.maxclients; j++) {
     const cl = svs.clients[j] as ClientLastCmd;
-    if (cl.active === false || cl.spawned === false) {
+    const ent = cl.edict;
+    if (ent == null || ent.v == null) {
       continue;
     }
 
-    const ent = cl.edict;
-    if (ent == null || ent.v == null) {
+    // A client that left, or has not spawned yet, keeps the body the progs
+    // left in its edict, as in QuakeSpasm, which sends every edict with a
+    // model: otherwise it vanishes at once. It goes out as a dead player, so
+    // the client neither moves it nor collides with it, from the edict's own
+    // state, not the leaver's last move.
+    const gone = cl.active === false || cl.spawned === false;
+    if (gone && (ent.free || svHasNoModel(ent))) {
       continue;
     }
 
@@ -2231,7 +2236,7 @@ export function svWritePlayersToClient(
     if (ent.v.skin !== 0) {
       pflags |= PF_SKINNUM;
     }
-    if (ent.v.health <= 0) {
+    if (ent.v.health <= 0 || gone) {
       pflags |= PF_DEAD;
     }
     if (ent.v.mins[2] !== -24) {
@@ -2266,7 +2271,9 @@ export function svWritePlayersToClient(
 
     // Not in QW: other players at this tick's time, however many of their
     // moves it holds (sv_user.ts svPlayerTickOrigin)
-    const origin = ent === clent ? ent.v.origin : svPlayerTickOrigin(cl);
+    const origin = ent === clent || gone ?
+      ent.v.origin :
+      svPlayerTickOrigin(cl);
     for (let i = 0; i < 3; i++) {
       msgWriteCoord(msg, origin[i]);
     }
@@ -2275,7 +2282,7 @@ export function svWritePlayersToClient(
 
     if (pflags & PF_MSEC) {
       // how old the state sent is: none once moved to the tick
-      let msec = cl.moveAge !== 0 ?
+      let msec = cl.moveAge !== 0 || gone ?
         0 :
         (1000 * (sv.time - (cl.localtime || 0))) | 0;
       if (msec > 255) {
@@ -2290,22 +2297,24 @@ export function svWritePlayersToClient(
     if (pflags & PF_COMMAND) {
       // Get the client's last command (reuse cached object)
       _playerCmd.msec = 0;
-      _playerCmd.forwardmove = cl.lastcmd != null ? cl.lastcmd.forwardmove : 0;
-      _playerCmd.sidemove = cl.lastcmd != null ? cl.lastcmd.sidemove : 0;
-      _playerCmd.upmove = cl.lastcmd != null ? cl.lastcmd.upmove : 0;
+      // a gone client's last command is a stale one
+      const lastcmd = gone ? null : cl.lastcmd;
+      _playerCmd.forwardmove = lastcmd != null ? lastcmd.forwardmove : 0;
+      _playerCmd.sidemove = lastcmd != null ? lastcmd.sidemove : 0;
+      _playerCmd.upmove = lastcmd != null ? lastcmd.upmove : 0;
       // Deviation: QW's server never sends buttons. The jump bit (2) is
       // set while a held jump button can still act: not yet used (QC
       // clears FL_JUMPRELEASED when it jumps), or swimming. So the
       // client's extrapolation, which starts with the button released,
       // doesn't jump again for a held button.
-      const jumps = ent.v.button2 !== 0 && ent.v.health > 0 &&
+      const jumps = !gone && ent.v.button2 !== 0 && ent.v.health > 0 &&
         ((ent.v.flags & FL_JUMPRELEASED) !== 0 || ent.v.waterlevel >= 2);
       _playerCmd.buttons = jumps ? 2 : 0;
       _playerCmd.impulse = 0;
       const cmd = _playerCmd;
 
       // Copy angles from edict if dead (don't show corpse looking around)
-      if (ent.v.health <= 0) {
+      if (ent.v.health <= 0 || gone) {
         cmd.angles[0] = 0;
         cmd.angles[1] = ent.v.angles[1];
         cmd.angles[2] = 0;
@@ -2650,9 +2659,13 @@ export function svDropClient(client: Client, crash: boolean): void {
     msgWriteByte(other.message, clientnum);
     msgWriteShort(other.message, 0);
 
-    msgWriteByte(other.message, svc_updatecolors);
-    msgWriteByte(other.message, clientnum);
-    msgWriteByte(other.message, 0);
+    // Deviation (Quake Info Pool bug #17): id's SV_DropClient and QuakeSpasm
+    // send svc_updatecolors 0 here, and QW's broadcasts an emptied userinfo.
+    // Either turns the leaver's corpses grey, since a corpse wears the
+    // colours of the slot its colormap names (gl_mesh.ts). They stay in
+    // client.colors, which the signon of a later client reads. The next
+    // player in the slot brings their own colours, and the corpses follow:
+    // a colormap names a slot, not a player.
   }
 }
 

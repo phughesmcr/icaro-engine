@@ -29,6 +29,11 @@ const {
 } = await import("../../../src/render/gl_postprocess.ts");
 const { v_contrast } = await import("../../../src/core/client/view.ts");
 const { r_waterwarp } = await import("../../../src/core/draw/render.ts");
+const { rState } = await import("../../../src/render/r_state.ts");
+const { CONTENTS_EMPTY, CONTENTS_WATER } = await import(
+  "../../../src/core/model/bspfile.ts"
+);
+const { gl_polyblend } = await import("../../../src/render/glquake.ts");
 // The renderer reads gamma and contrast from the frame, which vRenderView
 // fills from the cvars; these tests write the frame directly.
 const { TR_BindClient, clFrame } = await import(
@@ -124,6 +129,7 @@ function gammaRenderer() {
         texture: u.gammaTexNode.value,
         gamma: u.uGammaValue.value,
         contrast: u.uContrastValue.value,
+        blend: u.uBlendColor.value.toArray(),
         camera,
       });
     },
@@ -215,13 +221,18 @@ Deno.test("gamma pass: r_waterwarp alone presents the view unchanged", () => {
   const oldGamma = clFrame.v_gamma;
   const oldContrast = clFrame.v_contrast;
   const oldWarp = r_waterwarp.value;
+  const oldLeaf = rState.rViewLeaf;
   const r = gammaRenderer();
   try {
     vidSetTestRenderer(r, 1);
     clFrame.v_gamma = 1;
     clFrame.v_contrast = 1;
     r_waterwarp.value = 1;
-    // the warp needs the view off-screen even out of a liquid
+    // the warp needs the view off-screen only while the eye is in a liquid
+    // (Ironwail's water_warp), so r_waterwarp 1 by default costs nothing in air
+    rState.rViewLeaf = { contents: CONTENTS_EMPTY };
+    assertEqual(rPostprocessWanted(), false, "not wanted in air");
+    rState.rViewLeaf = { contents: CONTENTS_WATER };
     assertEqual(rPostprocessWanted(), true, "wanted for the warp");
     renderView(r, 64, 48);
     rGammaCorrect();
@@ -229,7 +240,7 @@ Deno.test("gamma pass: r_waterwarp alone presents the view unchanged", () => {
     assertEqual(r.renders[0].gamma, 1, "gamma 1");
     assertEqual(r.renders[0].contrast, 1, "contrast 1");
 
-    // Ironwail's r_waterwarp 2 warps the world's texture coordinates instead
+    // r_waterwarp 2 wobbles the FOV instead (gl_rmain.ts rSetupFrame)
     r_waterwarp.value = 2;
     assertEqual(rPostprocessWanted(), false, "not for r_waterwarp 2");
   } finally {
@@ -238,6 +249,7 @@ Deno.test("gamma pass: r_waterwarp alone presents the view unchanged", () => {
     clFrame.v_gamma = oldGamma;
     clFrame.v_contrast = oldContrast;
     r_waterwarp.value = oldWarp;
+    rState.rViewLeaf = oldLeaf;
   }
 });
 
@@ -254,5 +266,42 @@ Deno.test("gamma pass: an empty view draws nothing", () => {
   } finally {
     vidSetTestRenderer(null, 1);
     clFrame.v_gamma = oldGamma;
+  }
+});
+
+Deno.test("gl_polyblend 0 applies the view blend in the gamma pass", () => {
+  const old = [clFrame.v_gamma, clFrame.v_contrast, r_waterwarp.value];
+  const oldPolyblend = gl_polyblend.value;
+  const oldBlend = Array.from(clFrame.vBlend);
+  const r = gammaRenderer();
+  try {
+    vidSetTestRenderer(r, 1);
+    clFrame.v_gamma = 1;
+    clFrame.v_contrast = 1;
+    r_waterwarp.value = 0;
+    clFrame.vBlend.set([1, 0, 0, 0.5]);
+
+    // the quad draws it (rPolyBlend), so the view stays on the canvas
+    gl_polyblend.value = 1;
+    assertEqual(rPostprocessWanted(), false, "gl_polyblend 1: no pass");
+
+    gl_polyblend.value = 0;
+    assertEqual(rPostprocessWanted(), true, "gl_polyblend 0: the pass");
+    renderView(r, 64, 48);
+    rGammaCorrect();
+    assertEqual(r.renders.length, 1, "drawn to the canvas");
+    assertEqual(r.renders[0].blend.join(), "1,0,0,0.5", "the blend");
+
+    // nothing to blend, nothing to draw off-screen
+    clFrame.vBlend.set([1, 0, 0, 0]);
+    assertEqual(rPostprocessWanted(), false, "no blend");
+  } finally {
+    vidSetTestRenderer(null, 1);
+    rPostprocessContextRestored();
+    clFrame.v_gamma = old[0];
+    clFrame.v_contrast = old[1];
+    r_waterwarp.value = old[2];
+    gl_polyblend.value = oldPolyblend;
+    clFrame.vBlend.set(oldBlend);
   }
 });

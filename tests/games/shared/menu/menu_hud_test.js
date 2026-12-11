@@ -1,7 +1,7 @@
 // Menu mouse support, the scrolling key-binding menu, scr_showfps/scr_clock
 // formatting and the r_waterwarp contents test
 
-import { assertEqual } from "../../../support/assert.js";
+import { assertEqual, assertNear } from "../../../support/assert.js";
 const cmd = await import("../../../../src/core/console/cmd.ts");
 const keys = await import("../../../../src/core/keys/keys.ts");
 const inputPort = await import("../../../../src/platform/ports/input_port.ts");
@@ -363,7 +363,7 @@ Deno.test("r_waterwarp 1 warps in water, slime, lava or when forced", () => {
   assertEqual(
     active(2, bspfile.CONTENTS_WATER, false),
     false,
-    "2 is the FOV warp, not ported",
+    "2 is the FOV warp, not the screen warp",
   );
   assertEqual(active(1, bspfile.CONTENTS_EMPTY, true), true, "forced in air");
   assertEqual(active(0, bspfile.CONTENTS_EMPTY, true), false, "forced, off");
@@ -372,4 +372,17 @@ Deno.test("r_waterwarp 1 warps in water, slime, lava or when forced", () => {
     false,
     "forced, but 2 is the FOV warp",
   );
+  const fov = screenwarp.rWaterWarpFovActive;
+  assertEqual(fov(2, bspfile.CONTENTS_WATER, false), true, "FOV warp: water");
+  assertEqual(fov(2, bspfile.CONTENTS_LAVA, false), true, "FOV warp: lava");
+  assertEqual(fov(2, bspfile.CONTENTS_EMPTY, false), false, "FOV warp: air");
+  assertEqual(fov(2, bspfile.CONTENTS_EMPTY, true), true, "FOV warp: forced");
+  assertEqual(fov(1, bspfile.CONTENTS_WATER, false), false, "1 is the screen");
+  assertEqual(fov(0, bspfile.CONTENTS_WATER, false), false, "FOV warp: off");
+  // Ironwail's 0.97 + sin( t * 1.5 ) * 0.03 across, the reverse up
+  assertEqual(screenwarp.rWaterWarpFovScaleX(0), 0.97, "x at t = 0");
+  assertEqual(screenwarp.rWaterWarpFovScaleY(0), 1.03, "y at t = 0");
+  const t = Math.PI / 3; // sin( 1.5 t ) = 1
+  assertNear(screenwarp.rWaterWarpFovScaleX(t), 1, 1e-12, "x at the peak");
+  assertNear(screenwarp.rWaterWarpFovScaleY(t), 1, 1e-12, "y at the peak");
 });

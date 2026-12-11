@@ -291,7 +291,14 @@ export const r_novis: CvarDesc = {
   archive: true,
 };
 
-export const gl_clear: CvarDesc = { name: "gl_clear", string: "0", value: 0 };
+/**
+ * gl_clear defaults to 1 as in QuakeSpasm and Ironwail (gl_rmain.c), not
+ * GLQuake's 0, which leaves the previous frame in pixels the view doesn't
+ * cover (the "HOM" effect outside the level, Quake Info Pool bug list).
+ * Deliberate deviation from WinQuake/gl_rmain.c.
+ * @see QuakeSpasm Quake/gl_rmain.c gl_clear
+ */
+export const gl_clear: CvarDesc = { name: "gl_clear", string: "1", value: 1 };
 export const gl_cull: CvarDesc = { name: "gl_cull", string: "1", value: 1 };
 export const gl_texsort: CvarDesc = {
   name: "gl_texsort",
@@ -308,6 +315,13 @@ export const gl_affinemodels: CvarDesc = {
   string: "0",
   value: 0,
 };
+/**
+ * 1 draws the view blend (damage, bonus, powerups, liquids) as a quad over the
+ * view, as GLQuake does. Deviation: 0 doesn't drop the tint, it applies it in
+ * the gamma pass as WinQuake's palette shift did (rPolyBlend, gl_gamma.ts);
+ * gl_cshiftpercent turns tints off.
+ * @see WinQuake/gl_rmain.c gl_polyblend
+ */
 export const gl_polyblend: CvarDesc = {
   name: "gl_polyblend",
   string: "1",

@@ -30,7 +30,10 @@ import {
   setKeyDest,
 } from "./menu_state.ts";
 import { qcServices } from "../qc_services.ts";
-import { SAVE_STORAGE_PREFIX } from "../../../platform/save_names.ts";
+import {
+  SAVE_STORAGE_PREFIX,
+  SAVEGAME_VERSION_KEX,
+} from "../../../platform/save_names.ts";
 
 // LOAD/SAVE MENU
 
@@ -57,10 +60,16 @@ function mScanSaves() {
     const saveData = storageGetSetting(SAVE_STORAGE_PREFIX + "s" + i);
     if (saveData === null) continue;
 
-    const lines = saveData.split("\n", 2);
+    const lines = saveData.split("\n", 3);
     if (lines.length < 2) continue;
 
-    mFilenames[i] = lines[1].substring(0, SAVEGAME_COMMENT_LENGTH).replace(
+    // Deliberate deviation from Ironwail's M_ScanSaves, which reads a
+    // rerelease save's game directory as its comment: Icaro imports those
+    // saves into the slots, so it shows the comment on the line after
+    const kex = parseInt(lines[0]) === SAVEGAME_VERSION_KEX;
+    if (kex && lines.length < 3) continue;
+    const comment = lines[kex ? 2 : 1].trim();
+    mFilenames[i] = comment.substring(0, SAVEGAME_COMMENT_LENGTH).replace(
       /_/g,
       " ",
     );

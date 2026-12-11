@@ -532,6 +532,8 @@ export function MSURFACE_SLAB_BYTES(): number {
 export class MSurface {
   /** Frame counter marking when this surface was last marked visible. */
   visframe = 0;
+  /** Stamp of the dynamic light run whose PVS lists this surface (`rMarkLights`). */
+  dlightpvs = 0;
 
   /** Splitting plane on which this surface lies. */
   plane: MPlane | null = null;

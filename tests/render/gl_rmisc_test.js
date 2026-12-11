@@ -505,8 +505,8 @@ Deno.test("player skin translation recolours alias skins and leaves other models
     gl_playerskin.rTranslatePlayerSkin(0, cl.scores[0].colors);
     assertEqual(
       gl_playerskin.rGetPlayerSkinTexture(0),
-      skin,
-      "a sprite leaves the skin alone",
+      null,
+      "a sprite has no skin to translate",
     );
   } finally {
     d8to24table[64] = oldPalette[0];
@@ -562,5 +562,47 @@ Deno.test("R_SetupGL takes the far plane from gl_farclip", () => {
     assertEqual(rState.camera.far, 4096, "far after gl_farclip 4096");
   } finally {
     cvarSet("gl_farclip", oldString);
+  }
+});
+
+Deno.test("R_SetupGL puts the r_waterwarp 2 FOV scales on the camera", () => {
+  gl_rmisc.rInit();
+  rRefdef.vrect.x = 0;
+  rRefdef.vrect.y = 0;
+  rRefdef.vrect.width = 320;
+  rRefdef.vrect.height = 200;
+  rRefdef.fovY = 70;
+  const oldX = rState.fovScaleX;
+  const oldY = rState.fovScaleY;
+
+  try {
+    rState.fovScaleX = 1;
+    rState.fovScaleY = 1;
+    gl_rmain.rSetupGL();
+    assertEqual(rState.camera.fov, 70, "fov unscaled");
+    assertEqual(rState.camera.aspect, 1.6, "aspect unscaled");
+
+    rState.fovScaleX = 0.97;
+    rState.fovScaleY = 1.03;
+    gl_rmain.rSetupGL();
+    const tanY = Math.tan(70 * Math.PI / 360) * 1.03;
+    assertEqual(
+      Math.abs(Math.tan(rState.camera.fov * Math.PI / 360) - tanY) < 1e-9,
+      true,
+      "tan( fov_y / 2 ) scaled by 1.03",
+    );
+    // the width scales by 0.97, whatever the height does
+    const tanX = Math.tan(rState.camera.fov * Math.PI / 360) *
+      rState.camera.aspect;
+    const wantX = Math.tan(70 * Math.PI / 360) * 1.6 * 0.97;
+    assertEqual(
+      Math.abs(tanX - wantX) < 1e-9,
+      true,
+      "tan( fov_x / 2 ) by 0.97",
+    );
+  } finally {
+    rState.fovScaleX = oldX;
+    rState.fovScaleY = oldY;
+    gl_rmain.rSetupGL();
   }
 });

@@ -32,6 +32,7 @@ import { rPostprocessOwnsBlend, rPostprocessWanted } from "./gl_gamma.ts";
 import {
   rPostprocessBeginView,
   rPostprocessEndView,
+  rPostprocessPending,
 } from "./gl_postprocess.ts";
 import { r_softemu, r_softemu_metric } from "./gl_softemu.ts";
 import {
@@ -40,10 +41,16 @@ import {
   rShowBoundingBoxes,
   rShowTris,
 } from "./gl_rdebug.ts";
+import {
+  rWaterWarpFovActive,
+  rWaterWarpFovScaleX,
+  rWaterWarpFovScaleY,
+} from "./gl_screenwarp.ts";
 import { vidDynResInit } from "./vid_dynres.ts";
 import { partCapInit } from "./r_part_cap.ts";
 import {
   r_nolerp_list,
+  r_waterwarp,
   rOrigin,
   rRefdef,
   vpn,
@@ -128,6 +135,8 @@ import {
   lightspot,
   rAnimateLight as rAnimateLightImpl,
   rDlightDistance,
+  rDlightLeafBit,
+  rDlightSeesLeaf,
   rLightPoint,
   rPushDlights,
   rRenderDlights as rRenderDlightsImpl,
@@ -213,9 +222,23 @@ export const gl_farclip: CvarDesc = {
 
 // rSetFrustum
 
+/**
+ * A field of view with tan( fov / 2 ) scaled, as r_waterwarp 2 does
+ * @see Ironwail Quake/gl_rmain.c R_SetupView
+ */
+function rScaleFov(fov: number, scale: number): number {
+  return scale === 1 ?
+    fov :
+    Math.atan(Math.tan(fov * (Math.PI / 360)) * scale) *
+    (360 / Math.PI);
+}
+
 /** @see WinQuake/gl_rmain.c R_SetFrustum */
 export function rSetFrustum(): void {
-  if (rRefdef.fovX === 90) {
+  // Ironwail's r_fovx and r_fovy: the refdef's, or the FOV warp's
+  const fovX = rScaleFov(rRefdef.fovX, rState.fovScaleX);
+  const fovY = rScaleFov(rRefdef.fovY, rState.fovScaleY);
+  if (fovX === 90) {
     // front side is visible
     vectorAdd(vpn, vright, frustum[0].normal);
     vectorSubtract(vpn, vright, frustum[1].normal);
@@ -228,28 +251,28 @@ export function rSetFrustum(): void {
       frustum[0].normal,
       vup,
       vpn,
-      -(90 - rRefdef.fovX / 2),
+      -(90 - fovX / 2),
     );
     // rotate VPN left by FOV_X/2 degrees
     rotatePointAroundVector(
       frustum[1].normal,
       vup,
       vpn,
-      90 - rRefdef.fovX / 2,
+      90 - fovX / 2,
     );
     // rotate VPN up by FOV_Y/2 degrees
     rotatePointAroundVector(
       frustum[2].normal,
       vright,
       vpn,
-      90 - rRefdef.fovY / 2,
+      90 - fovY / 2,
     );
     // rotate VPN down by FOV_Y/2 degrees
     rotatePointAroundVector(
       frustum[3].normal,
       vright,
       vpn,
-      -(90 - rRefdef.fovY / 2),
+      -(90 - fovY / 2),
     );
   }
 
@@ -328,6 +351,23 @@ export function rSetupFrame(): void {
 
   rAnimateLight();
 
+  // r_waterwarp above 1: Ironwail R_SetupView wobbles the FOV while the eye
+  // is in a liquid (or the server forces underwater). The view leaf is the
+  // eye's, set by rBeginView.
+  rState.fovScaleX = 1;
+  rState.fovScaleY = 1;
+  if (
+    cl !== null && rState.rViewLeaf !== null &&
+    rWaterWarpFovActive(
+      r_waterwarp.value,
+      rState.rViewLeaf.contents,
+      cl.forceunderwater,
+    )
+  ) {
+    rState.fovScaleX = rWaterWarpFovScaleX(cl.time);
+    rState.fovScaleY = rWaterWarpFovScaleY(cl.time);
+  }
+
   ++rState.rFrameCount;
 
   // build the transformation matrix for the given view angles; rOrigin
@@ -347,7 +387,11 @@ export function rSetupFrame(): void {
 
 /** @see WinQuake/gl_rmain.c R_SetupGL */
 export function rSetupGL(): void {
-  const screenaspect = rRefdef.vrect.width / rRefdef.vrect.height;
+  // r_waterwarp 2 scales tan( fov_y / 2 ) and, so the view's width follows,
+  // the aspect by the ratio of the two scales (rSetupFrame)
+  const fovY = rScaleFov(rRefdef.fovY, rState.fovScaleY);
+  const screenaspect = rRefdef.vrect.width / rRefdef.vrect.height *
+    (rState.fovScaleX / rState.fovScaleY);
 
   // set drawing parms: glEnable/glDisable(GL_CULL_FACE) from gl_cull
   glUpdateCull();
@@ -355,7 +399,7 @@ export function rSetupGL(): void {
   // set up Three.js camera to match Quake's perspective
   if (rState.camera == null) {
     rState.camera = new THREE.PerspectiveCamera(
-      rRefdef.fovY,
+      fovY,
       screenaspect,
       4, // zNear
       gl_farclip.value, // zFar
@@ -366,7 +410,7 @@ export function rSetupGL(): void {
     // In XR: Three.js composes rig.matrixWorld × camera.matrix (headset pose).
     xrSetCamera(rState.camera);
   } else {
-    rState.camera.fov = rRefdef.fovY;
+    rState.camera.fov = fovY;
     rState.camera.aspect = screenaspect;
 
     // In XR mode, scene is in meters (1/XR_SCALE). Three.js XR uses
@@ -582,8 +626,12 @@ export function rClear(): void {
   // In Three.js, clearing is handled by renderer.clear()
   // We configure the clear behavior based on cvars
 
-  // Quakespasm-Spiked: a view without the world keeps what is behind it
-  if (gl_clear.value && rDrawsWorld()) {
+  // Quakespasm-Spiked: a view without the world keeps what is behind it.
+  // The off-screen target (gl_postprocess.ts) is reused from frame to frame
+  // and holds the last frame's pixels, so a view drawn into it always clears
+  // colour, whatever gl_clear says: a pixel the world doesn't cover (out of
+  // the map, past gl_farclip) would otherwise show an earlier frame.
+  if ((gl_clear.value || rPostprocessPending()) && rDrawsWorld()) {
     vidState.renderer.setClearColor(0x000000, 1);
     vidState.renderer.clear(true, true, false);
   } else {
@@ -1054,12 +1102,20 @@ export function rSetupAliasLighting(
   // add dynamic lights to ambient/shade (gl_rmain.c:482-497)
   if (clDlights !== null) {
     const time = cl.time; // a getter: one read, not one per light
+    // r_dlightpvs (gl_rlight.ts): the entity's leaf, found at the first light
+    // in reach (-2 until then)
+    let leafBit = -2;
     for (let lnum = 0; lnum < MAX_DLIGHTS; lnum++) {
       if (clDlights[lnum].die >= time) {
         vectorSubtract(e.origin, clDlights[lnum].origin, _dlightDist);
         const add = clDlights[lnum].radius - vectorLength(_dlightDist);
 
         if (add > 0) {
+          const world = rBound.rWorld.worldmodel;
+          if (leafBit === -2) leafBit = rDlightLeafBit(e.origin, world);
+          if (!rDlightSeesLeaf(lnum, clDlights[lnum], world, leafBit)) {
+            continue;
+          }
           ambientlight += add;
           shadelight += add;
           // QuakeSpasm R_SetupAliasLighting: lightcolor += add * color
@@ -1484,7 +1540,17 @@ let polyBlendMesh:
 let polyBlendScene: THREE.Scene | null = null;
 let polyBlendCamera: THREE.OrthographicCamera | null = null;
 
-/** @see WinQuake/gl_rmain.c R_PolyBlend */
+/**
+ * @see WinQuake/gl_rmain.c R_PolyBlend
+ *
+ * Deviation (Quake Info Pool bug list #150): in GLQuake, QuakeSpasm and
+ * Ironwail gl_polyblend 0 drops every v_cshift tint (damage, bonus, powerups,
+ * liquids), where WinQuake's software renderer shifted the palette. Here
+ * gl_polyblend 0 applies the blend as the palette shift did, to display
+ * values in the gamma pass (gl_gamma.ts), not as a quad. Tints are turned
+ * off with gl_cshiftpercent and its per-kind cvars, as in QuakeSpasm. WebXR
+ * has no such pass, so there gl_polyblend 0 still drops the tint.
+ */
 export function rPolyBlend(): void {
   if (gl_polyblend.value === 0) {
     return;

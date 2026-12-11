@@ -214,6 +214,8 @@ Deno.test("UD_PlayOptions offers the games whose paks are stored, and mods with 
 Deno.test("UD_SaveSlot takes a version 5 save with a plain slot name", () => {
   assertEqual(udSaveSlot("s0.sav", "5\nkills\n"), "s0", "slot s0");
   assertEqual(udSaveSlot("S3.SAV", "5\r\nx"), "S3", "upper case, CRLF");
+  assertEqual(udSaveSlot("s1.sav", "6\r\nid1\r\n"), "s1", "rerelease");
+  assertEqual(udSaveSlot("s0.sav", "7\nid1\n"), null, "newer version");
   assertEqual(udSaveSlot("s0.sav", "4\nold"), null, "old version");
   assertEqual(udSaveSlot("../x.sav", "5\n"), null, "path");
   assertEqual(udSaveSlot("s0.txt", "5\n"), null, "not .sav");

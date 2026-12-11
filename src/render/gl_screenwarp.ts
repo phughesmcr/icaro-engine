@@ -2,7 +2,8 @@
 //
 // r_waterwarp 1 warps the 3D view while the eye is in water, slime or lava,
 // as software WinQuake did (r_misc.c R_SetupFrame, D_WarpScreen), or while
-// cl.forceunderwater is set (Ironwail, "//v_water"). Uses a TSL
+// cl.forceunderwater is set (Ironwail, "//v_water"). Above 1 the view's FOV
+// wobbles instead (rWaterWarpFovScaleX; QuakeSpasm's only mode). Uses a TSL
 // NodeMaterial (gl_materials.ts) so it runs on both WebGPU and WebGL2.
 
 import * as THREE from "three";
@@ -34,8 +35,8 @@ let warpMaterial: ScreenWarpMaterial | null = null;
 
 /**
  * Ironwail R_SetupView: the screen warp is on when r_waterwarp is nonzero and
- * not above 1 (above 1 is the FOV warp), and the eye is in a liquid or the
- * server forces the underwater state
+ * not above 1 (above 1 is the FOV warp, rWaterWarpFovActive), and the eye is
+ * in a liquid or the server forces the underwater state
  */
 export function rWaterWarpActive(
   value: number,
@@ -57,6 +58,39 @@ export function rWaterWarpActive(
  */
 function rWaterWarpEnabled(value: number): boolean {
   return value !== 0 && value <= 1;
+}
+
+/**
+ * Ironwail R_SetupView's FOV warp (QuakeSpasm's only r_waterwarp mode): on
+ * when r_waterwarp is above 1 and the eye is in a liquid or the server forces
+ * the underwater state
+ */
+export function rWaterWarpFovActive(
+  value: number,
+  contents: number,
+  forceunderwater: boolean,
+): boolean {
+  if (value <= 1) {
+    return false;
+  }
+
+  return contents === CONTENTS_WATER || contents === CONTENTS_SLIME ||
+    contents === CONTENTS_LAVA || forceunderwater;
+}
+
+/**
+ * The factor the FOV warp puts on tan( fov_x / 2 ). The variance is a
+ * percentage of the view's width, 2 * tan( fov / 2 ), so the effect isn't too
+ * dramatic at a high FOV and too subtle at a low one.
+ * @see Ironwail Quake/gl_rmain.c R_SetupView
+ */
+export function rWaterWarpFovScaleX(time: number): number {
+  return 0.97 + Math.sin(time * 1.5) * 0.03;
+}
+
+/** The factor on tan( fov_y / 2 ), the other way round from x's. */
+export function rWaterWarpFovScaleY(time: number): number {
+  return 1.03 - Math.sin(time * 1.5) * 0.03;
 }
 
 function rWarpCreate(): ScreenWarpMaterial {

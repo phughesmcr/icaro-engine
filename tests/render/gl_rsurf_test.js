@@ -1285,3 +1285,80 @@ Deno.test("a brush entity is posed and culled with its scale", () => {
     });
   }
 });
+
+Deno.test("R_MarkLeaves marks the fat PVS of the eye in a leaf with a liquid surface", async () => {
+  const { rOrigin } = await import("../../src/core/draw/render.ts");
+  const { MLeaf, MNode, MPlane } = mod_types;
+  const bsp = await import("../../src/core/model/bspfile.ts");
+
+  // a plane at z = 0, water below (leaf 1, its PVS sees itself) and air above
+  // (leaf 2, sees itself): neither leaf's PVS sees the other, as in a map not
+  // vised for transparent water
+  const water = new MLeaf();
+  water.contents = bsp.CONTENTS_WATER;
+  water.compressedVis = new Uint8Array([0x01]);
+  water.compressedVisOffset = 0;
+  water.firstmarksurface = [{ flags: SURF_DRAWTURB }];
+  water.nummarksurfaces = 1;
+  const air = new MLeaf();
+  air.contents = bsp.CONTENTS_EMPTY;
+  air.compressedVis = new Uint8Array([0x02]);
+  air.compressedVisOffset = 0;
+  const solid = new MLeaf();
+  solid.contents = bsp.CONTENTS_SOLID;
+  const plane = new MPlane();
+  plane.normal[2] = 1;
+  plane.dist = 0;
+  const node = new MNode();
+  node.plane = plane;
+  node.contents = 0;
+  node.children = [air, water];
+  water.parent = node;
+  air.parent = node;
+  const world = {
+    numleafs: 2,
+    leafs: [solid, water, air],
+    nodes: [node],
+  };
+
+  const oldWorld = cl.worldmodel;
+  const oldLeaf = rState.rViewLeaf;
+  const oldOld = rState.rOldViewLeaf;
+  const oldOrigin = Array.from(rOrigin);
+  const marked = (leaf) => leaf.visframe === rState.rVisFrameCount;
+  try {
+    cl.worldmodel = world;
+    rState.rViewLeaf = water;
+    rState.rOldViewLeaf = null;
+
+    // 3 units under the surface: the air above is within 8 units
+    rOrigin.set([0, 0, -3]);
+    gl_rsurf.rMarkLeaves();
+    assertEqual(marked(water), true, "the eye's leaf");
+    assertEqual(marked(air), true, "the leaf across the surface");
+
+    // 20 units under: only the eye's leaf (and the same leaf marks no more)
+    rOrigin.set([0, 0, -20]);
+    gl_rsurf.rMarkLeaves();
+    assertEqual(marked(water), true, "the eye's leaf, deep");
+    assertEqual(marked(air), false, "no air leaf beyond 8 units");
+
+    // a leaf with no liquid surface keeps its own PVS, whatever the origin
+    const plain = new MLeaf();
+    plain.contents = bsp.CONTENTS_WATER;
+    plain.compressedVis = water.compressedVis;
+    plain.compressedVisOffset = 0;
+    plain.parent = node;
+    world.leafs[1] = plain;
+    rState.rViewLeaf = plain;
+    rState.rOldViewLeaf = null;
+    rOrigin.set([0, 0, -3]);
+    gl_rsurf.rMarkLeaves();
+    assertEqual(marked(air), false, "the leaf's own PVS");
+  } finally {
+    cl.worldmodel = oldWorld;
+    rState.rViewLeaf = oldLeaf;
+    rState.rOldViewLeaf = oldOld;
+    rOrigin.set(oldOrigin);
+  }
+});
