@@ -125,7 +125,7 @@ when it loaded (its lightmaps are then RGB), else grey.
   PVS of its origin, and an entity in such a leaf is not filtered, so a quad
   glow or an underwater explosion lights both sides of the surface, as the
   view's own fat PVS does. QuakeSpasm and Ironwail light everything in the
-  radius; `0` does the same.
+  radius; `0` does the same (#1039, #1057).
 - `scr_conscale`, `scr_sbarscale` and `scr_menuscale` default to 0, an
   automatic UI scale.
 - Fog density is FitzQuake's `density / 64` over view depth, so the centre of
