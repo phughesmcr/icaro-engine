@@ -164,3 +164,32 @@ Deno.test("a drop is culled by its distance from the eye", () => {
       assert(particles.count > 0, "near enough");
     }));
 });
+
+Deno.test("a full pool doesn't stop a later model's rain clock", () => {
+  const world = ceiling("sky1");
+  const lift = ceiling("sky1");
+  lift.name = "*1";
+  const saved = clEntities[1];
+  withLevel(world, () => {
+    const ent = new Entity();
+    ent.model = lift;
+    ent.origin[0] = 512;
+    clEntities[1] = ent;
+    cl.numEntities = 2;
+    cl.modelPrecache = [null, world, lift];
+    try {
+      runSurfaceEmitters(world, 0.5, 1, 7, eye);
+      particles.count = particles.capacity;
+      runSurfaceEmitters(world, 0.5, 1.5, 7, eye);
+      particles.count = 0;
+      runSurfaceEmitters(world, 0, 1.5, 7, eye);
+      let owed = 0;
+      for (let n = 0; n < particles.count; n++) {
+        if (particles.org[n * 3] > 256) owed++;
+      }
+      assert(owed > 100, `${owed} drops owed from the later model`);
+    } finally {
+      clEntities[1] = saved;
+    }
+  });
+});

@@ -79,7 +79,7 @@ Client QuakeC's particle builtins are on [quakec](quakec.md).
 
 | Project | Status | PR |
 | --- | --- | --- |
-| Scripted particles as Quakespasm-Spiked's, in full | done | #951, #954, #956, #960, #967, #968, #969 |
+| Scripted particles as Quakespasm-Spiked's, in full | done | #951, #954, #956, #960, #967, #968, #969, #972, #976, #979, #980 |
 | FTE's stains on world surfaces (`r_stains`) | done | #970 |
 | A deeper pass on Three.js (instanced world and particles, GPU lighting) | later | |
 
