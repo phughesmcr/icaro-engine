@@ -39,6 +39,7 @@ transports, rooms and lobby have no reference.
 | Other players drawn between snapshots | id, IW | done | #620; `cl_predict_players 1` extrapolates, as QuakeWorld does |
 | Lifts and doors predicted where they will be | Icaro | done | #625 |
 | Lag compensation for hitscan (`sv_antilag`) | FTE | done | #797 |
+| A client can't rewind shots further back than it draws other players (`cl_interp_ratio` at most 4) | Icaro | done | |
 | Per-client `rate`, choke and a move flood limit | id | done | #624 |
 | `showpackets`, `showdrop`, netgraph and packet loss | id | done | #616, #1000; inbound only |
 | Guests can't act as the host; name, chat and color floods are limited | Icaro | done | #294, #322 |

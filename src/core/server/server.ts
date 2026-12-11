@@ -302,6 +302,13 @@ export class Client {
   /** The newest clc_move's sequence (16 bits), or -1 before one */
   declare moveSequence: number;
   /**
+   * Not in C: when the newest snapshot the client acknowledged was sent, or
+   * -1 before one, and the mean interval between those before it
+   * (sv_antilag.ts svAntilagNoteAck)
+   */
+  declare antilagAckTime: number;
+  declare antilagInterval: number;
+  /**
    * Revision 5 (not in C): the client's moves run one by one as they arrive
    * (sv_user.ts svRunCmd), so svPhysics leaves its player alone. False
    * until its first move, and for a client that never sends any.
@@ -406,6 +413,8 @@ export class Client {
     // QW-style delta compression
     this.deltaSequence = -1; // -1 = no compression
     this.moveSequence = -1;
+    this.antilagAckTime = -1;
+    this.antilagInterval = 0;
     this.runsMoves = false;
     this.cmdTime = 0;
     this.moveLead = 0;
