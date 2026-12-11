@@ -101,7 +101,7 @@ function finishBlock(b: Block): void {
     // DarkPlaces's size is a radius
     size = b.stretch / Math.SQRT2;
     t.scaleDelta *= size;
-  } else if (!t.spark && !t.beam && !t.decal) {
+  } else if (t.shape === "normal" && !t.beam && !t.decal) {
     size = 2 * b.stretch;
     t.scaleDelta *= 4 * b.stretch;
   } else {
@@ -128,7 +128,7 @@ function setKind(t: ParticleType, kind: string): void {
     conDPrintf("effectinfo type %s not supported\n", kind);
     return;
   }
-  t.spark = false;
+  t.shape = "normal";
   t.flat = false;
   t.decal = false;
   t.beam = false;
@@ -143,7 +143,7 @@ function setKind(t: ParticleType, kind: string): void {
       t.premul = 1;
       break;
     case "spark":
-      t.spark = true;
+      t.shape = "texturedspark";
       break;
     case "snow":
       t.flurry = 32;
@@ -321,12 +321,13 @@ function parseKey(
       if (args[0] === "oriented") {
         if (!t.decal) {
           t.flat = true;
-          t.spark = t.beam = false;
+          t.shape = "normal";
+          t.beam = false;
         }
       } else if (
         args[0] === "billboard" || args[0] === "spark" || args[0] === "beam"
       ) {
-        t.spark = args[0] === "spark";
+        t.shape = args[0] === "spark" ? "texturedspark" : "normal";
         t.beam = args[0] === "beam";
         t.flat = t.decal = false;
       } else {

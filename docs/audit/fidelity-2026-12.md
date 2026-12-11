@@ -889,6 +889,9 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
   `beamtexspeed`, the 1/128 beam scale, pictures that run on to the next row,
   and QSS's stand-ins for a missing picture. Particles and decals are each one
   mesh, drawn in a group per picture and blend.
+- **Part 31:** the `spark`, `linespark`, `sparkfan` and `texturedspark` shapes,
+  the shape worked out for a type with no `type` or `texture`, and
+  `r_part_sparks`, `r_part_sparks_trifan` and `r_part_sparks_textured`.
 
 #### N16. Rain and snow (`DP_TE_PARTICLERAIN`, `DP_TE_PARTICLESNOW`) **Fixed (#878, #892)**
 

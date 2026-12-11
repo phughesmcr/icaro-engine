@@ -51,7 +51,7 @@ Deno.test("effectinfo blocks of one name make a chain, as QSS imports them", () 
 
   assertEqual(spark.scaleFactor, 1, "no growing with distance");
   assertEqual(blood.scaleFactor, 1, "no growing with distance");
-  assertEqual(spark.spark, true);
+  assertEqual(spark.shape, "texturedspark");
   assertEqual(spark.blend, "premul");
   assertEqual(spark.count, 3);
   assertEqual(

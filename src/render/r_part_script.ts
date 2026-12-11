@@ -22,7 +22,8 @@ import { r_bound } from "../core/draw/r_bind.ts";
 import { glCreateScriptParticleMaterial } from "./gl_materials.ts";
 import { Image_FindExternal, Image_LoadExternal } from "../core/draw/image.ts";
 import { conDPrintf } from "../core/common/con_print.ts";
-import { r_origin, vpn, vright, vup } from "../core/draw/render.ts";
+import { r_origin, r_refdef, vpn, vright, vup } from "../core/draw/render.ts";
+import { vid_state } from "../platform/vid_state.ts";
 import { srgbToLinear } from "./r_part.ts";
 import { rState } from "./r_state.ts";
 
@@ -49,6 +50,9 @@ export function rParticleWeather(
   );
 }
 
+/** The pictures QSS makes up, besides the ball and the beam */
+type MadeUp = "fuzzy" | "classic" | "white" | "fan";
+
 /** A picture a particle type names, loaded or on its way */
 interface Picture {
   name: string;
@@ -64,7 +68,7 @@ interface Look {
   blend: ParticleType["blend"];
   premultiply: boolean;
   /** what stands in for a picture it has none of */
-  fallback: "ball" | "beam" | "fuzzy" | "classic";
+  fallback: "ball" | "beam" | MadeUp;
   /** QSS's drawing order: what darkens, then what covers, then what adds */
   sort: number;
   picture: Picture | null;
@@ -174,47 +178,49 @@ const FUZZY = "0000000000000000" +
   "0000000010000000" +
   "0000000000000000";
 
-let fuzzy: THREE.DataTexture | null = null;
-let classic: THREE.DataTexture | null = null;
+const madeUps = new Map<MadeUp, THREE.DataTexture>();
 
-/** QSS's pictures for a type whose own isn't there, white with an alpha */
-function madeUp(kind: "fuzzy" | "classic"): THREE.DataTexture {
-  if (kind === "fuzzy") {
-    if (fuzzy === null) {
-      const data = new Uint8Array(16 * 16 * 4).fill(255);
-      for (let x = 0; x < 16; x++) {
-        for (let y = 0; y < 16; y++) {
-          data[(y * 16 + x) * 4 + 3] = Number(FUZZY[x * 16 + y]) * 255 / 9;
-        }
-      }
-      fuzzy = dataTexture(data, 16, 16, false);
-    }
-    return fuzzy;
-  }
-  if (classic === null) {
-    // the classic dot, in the picture's top left quarter
-    const data = new Uint8Array(64 * 64 * 4).fill(255);
-    for (let x = 0; x < 64; x++) {
-      for (let y = 0; y < 64; y++) {
+/** QSS's pictures for a type whose own isn't there */
+function madeUp(kind: MadeUp): THREE.DataTexture {
+  let picture = madeUps.get(kind);
+  if (picture !== undefined) return picture;
+  const size = kind === "white" ? 4 : kind === "fuzzy" ? 16 : 64;
+  const data = new Uint8Array(size * size * 4).fill(255);
+  for (let x = 0; x < size; x++) {
+    for (let y = 0; y < size; y++) {
+      const at = (y * size + x) * 4;
+      if (kind === "fuzzy") {
+        data[at + 3] = Number(FUZZY[x * 16 + y]) * 255 / 9;
+      } else if (kind === "classic") {
+        // the classic dot, in the picture's top left quarter
         const r = Math.min((x - 16) ** 2 + (y - 16) ** 2, 255);
-        data[(x * 64 + y) * 4 + 3] = Math.min(8 * (255 - r), 255);
+        data[(x * size + y) * 4 + 3] = Math.min(8 * (255 - r), 255);
+      } else if (kind === "fan") {
+        // bright at the first corner, fading to nothing across the middle
+        const d = Math.trunc(256 * (1 - (x + y) / (size / 2 - 1)));
+        data.fill(Math.max(0, Math.min(d, 255)), at, at + 3);
+        data[at + 3] = Math.max(0, Math.min(d, 255)) >> 1;
       }
     }
-    classic = dataTexture(data, 64, 64, false);
   }
-  return classic;
+  picture = dataTexture(data, size, size, false);
+  madeUps.set(kind, picture);
+  return picture;
 }
 
 /** The index of the type's look, kept on the type */
 function lookOf(t: ParticleType): number {
   if (t.look >= 0) return t.look;
   const name = t.texture;
-  let fallback: Look["fallback"] = "ball";
-  if (t.beam) fallback = "beam";
+  let fallback: Look["fallback"] = "fuzzy";
+  if (t.shape === "spark") fallback = "white";
+  else if (t.beam) fallback = "beam";
+  else if (t.shape === "sparkfan") fallback = "fan";
   else if (name.includes("classicparticle")) fallback = "classic";
   else if (
-    name !== "" && !t.spark && !name.includes("glow") && !name.includes("ball")
-  ) fallback = "fuzzy";
+    t.shape === "texturedspark" || name.includes("glow") ||
+    name.includes("ball")
+  ) fallback = "ball";
   const key = `${name}|${t.nearest}|${t.blend}|${t.premul}|${fallback}`;
   let l = lookKeys.get(key);
   if (l === undefined) {
@@ -394,7 +400,8 @@ function slotOf(batch: Batch, l: number): number {
   const material = glCreateScriptParticleMaterial(
     source,
     look.blend,
-    look.premultiply,
+    // the fan's colour fades as its alpha does already
+    look.premultiply && source !== madeUps.get("fan"),
   );
   if (batch === decalBatch) {
     // over the surface it lies on
@@ -477,6 +484,10 @@ function writeDecal(batch: Batch, n: number, triangle: number): void {
     if (!look.premultiply) batch.tint.array[triangle * 12 + i * 4 + 3] *= fade;
   }
 }
+
+/** A drawing buffer pixel's size a unit ahead of the view */
+let pixelSize = 0;
+const _bufferSize = new THREE.Vector2();
 
 /** The positions of the batch being written */
 let vertices: Float32Array = new Float32Array(0);
@@ -572,6 +583,69 @@ function billboard(n: number, v: number): void {
   );
 }
 
+/**
+ * A line from the particle back a tenth of a second of its way, drawn as a
+ * quad a pixel wide so that it keeps its place among the others
+ * @see Quakespasm-Spiked Quake/r_part_fte.c R_AddLineSparkParticle
+ */
+function lineSpark(n: number, v: number): void {
+  const p = particles;
+  const o = n * 3;
+  const x = p.org[o], y = p.org[o + 1], z = p.org[o + 2];
+  const dx = p.vel[o] * -0.1,
+    dy = p.vel[o + 1] * -0.1,
+    dz = p.vel[o + 2] * -0.1;
+  const ex = r_origin[0] - x, ey = r_origin[1] - y, ez = r_origin[2] - z;
+  let cx = ey * dz - ez * dy;
+  let cy = ez * dx - ex * dz;
+  let cz = ex * dy - ey * dx;
+  const len = Math.hypot(cx, cy, cz);
+  const k = len > 0 ? 0.5 * pixelSize / len : 0;
+  cx *= k;
+  cy *= k;
+  cz *= k;
+  const head = Math.max(0, -(ex * vpn[0] + ey * vpn[1] + ez * vpn[2]));
+  const tail = Math.max(0, head + dx * vpn[0] + dy * vpn[1] + dz * vpn[2]);
+  corner(v, x - cx * head, y - cy * head, z - cz * head);
+  corner(v + 1, x + cx * head, y + cy * head, z + cz * head);
+  corner(v + 2, x + dx + cx * tail, y + dy + cy * tail, z + dz + cz * tail);
+  corner(v + 3, x + dx - cx * tail, y + dy - cy * tail, z + dz - cz * tail);
+}
+
+/**
+ * A triangle from the particle to a side of its size a little way back
+ * @see Quakespasm-Spiked Quake/r_part_fte.c R_AddFanSparkParticle
+ */
+function fan(n: number, v: number): void {
+  const p = particles;
+  const t = p.type[n]!;
+  const o = n * 3;
+  const x = p.org[o], y = p.org[o + 1], z = p.org[o + 2];
+  const size = p.scale[n];
+
+  const depth = (x - r_origin[0]) * vpn[0] + (y - r_origin[1]) * vpn[1] +
+    (z - r_origin[2]) * vpn[2];
+  const s = depth * size * (1 - t.scaleFactor) + size * t.scaleFactor * 250;
+  const back = s < 20 ? 0.05 : 0.05 + s * 0.0001;
+
+  const vx = p.vel[o], vy = p.vel[o + 1], vz = p.vel[o + 2];
+  const bx = x - back * vx, by = y - back * vy, bz = z - back * vz;
+  const ex = r_origin[0] - bx, ey = r_origin[1] - by, ez = r_origin[2] - bz;
+  let cx = ey * vz - ez * vy;
+  let cy = ez * vx - ex * vz;
+  let cz = ex * vy - ey * vx;
+  const len = Math.hypot(cx, cy, cz);
+  const k = len > 0 ? size / len : 0;
+  cx *= k;
+  cy *= k;
+  cz *= k;
+  corner(v, x, y, z);
+  corner(v + 1, bx - cx, by - cy, bz - cz);
+  corner(v + 2, bx + cx, by + cy, bz + cz);
+  // the quad's other triangle has no area
+  corner(v + 3, bx + cx, by + cy, bz + cz);
+}
+
 /** @see Quakespasm-Spiked Quake/r_part_fte.c R_AddUnclippedDecal */
 function flat(n: number, v: number): void {
   const p = particles;
@@ -591,7 +665,9 @@ function write(batch: Batch, n: number, quad: number): void {
   const t = p.type[n]!;
   const look = looks[t.look];
   vertices = batch.position.array as Float32Array;
-  if (t.spark) spark(n, quad * 4);
+  if (t.shape === "texturedspark") spark(n, quad * 4);
+  else if (t.shape === "spark") lineSpark(n, quad * 4);
+  else if (t.shape === "sparkfan") fan(n, quad * 4);
   else if (t.flat) flat(n, quad * 4);
   else billboard(n, quad * 4);
 
@@ -604,10 +680,18 @@ function write(batch: Batch, n: number, quad: number): void {
     look.premultiply,
     t.premul === 2,
   );
+  if (t.shape === "spark") {
+    // the line fades out towards its tail
+    const colours = batch.tint.array;
+    for (let i = quad * 16 + 8; i < quad * 16 + 16; i += 4) {
+      if (look.premultiply) colours.fill(0, i, i + 4);
+      else colours[i + 3] = 0;
+    }
+  }
   if (look.picture?.texture == null) {
     // QSS gives the classic dot its quarter of the picture
     const end = look.fallback === "classic" ? 0.5 : 1;
-    setUvs(batch, quad, 0, end, 0, end);
+    setShapeUvs(batch, quad, t.shape, 0, end, 0, end);
     return;
   }
   let s1 = t.s1, s2 = t.s2, t1 = t.t1, t2 = t.t2;
@@ -623,7 +707,31 @@ function write(batch: Batch, n: number, quad: number): void {
       t2 += rows * t.texStride;
     }
   }
+  setShapeUvs(batch, quad, t.shape, s1, s2, t1, t2);
+}
+
+/** The picture's corners as the shape's vertices take them */
+function setShapeUvs(
+  batch: Batch,
+  quad: number,
+  shape: ParticleType["shape"],
+  s1: number,
+  s2: number,
+  t1: number,
+  t2: number,
+): void {
   setUvs(batch, quad, s1, s2, t1, t2);
+  const uvs = batch.uv.array;
+  const u = quad * 8;
+  if (shape === "spark") {
+    // two vertices at the head, then two at the tail
+    uvs[u + 3] = t1;
+    uvs[u + 4] = s2;
+    uvs[u + 6] = s2;
+    uvs[u + 7] = t2;
+  } else if (shape === "sparkfan") {
+    uvs[u + 5] = t1;
+  }
 }
 
 /** The quad's s from its first two corners to its last two, and its t */
@@ -800,10 +908,15 @@ export function rDrawScriptParticles(scene: THREE.Scene | null): void {
   counts.fill(0);
   for (let n = 0; n < particles.count; n++) {
     const t = particles.type[n]!;
+    if (t.shape === "invisible") continue;
     if (t.beam && particles.beamNext[n] < 0) continue;
     const l = lookOf(t);
     counts[l]++;
   }
+  const height = vid_state.renderer?.getDrawingBufferSize(_bufferSize).y ?? 0;
+  pixelSize = height > 0 ?
+    2 * Math.tan(r_refdef.fov_y * Math.PI / 360) / height :
+    0;
   const quads = quadsNeeded();
   if (particleBatch !== null) fitBatch(particleBatch, quads);
   else if (particles.count > 0) {
@@ -813,6 +926,7 @@ export function rDrawScriptParticles(scene: THREE.Scene | null): void {
     layOut(particleBatch);
     for (let n = 0; n < particles.count; n++) {
       const t = particles.type[n]!;
+      if (t.shape === "invisible") continue;
       const next = t.beam ? particles.beamNext[n] : -1;
       if (t.beam && next < 0) continue;
       const quad = counts[t.look]++;

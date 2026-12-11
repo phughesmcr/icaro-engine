@@ -19,6 +19,9 @@ import {
   r_part_contentswitch,
   r_part_density,
   r_part_maxparticles,
+  r_part_sparks,
+  r_part_sparks_textured,
+  r_part_sparks_trifan,
   r_particle_tracelimit,
   r_particledesc,
 } from "../../../src/core/client/part_script.ts";
@@ -124,7 +127,7 @@ Deno.test("r_part blocks become particle types, dotted names too", () => {
   withConfig(null, () => {
     const t = pscriptFindParticleType("TE_RAIN");
     assert(t !== null, "te_rain");
-    assert(t.spark, "texturedspark");
+    assertEqual(t.shape, "texturedspark");
     assertEqual(t.count, 1, "the +te_rain chain is not ported");
     assertEqual(t.stretch, -40, "stretchfactor");
     assertEqual(t.clipType, "weather.rainsplash", "cliptype");
@@ -269,7 +272,7 @@ Deno.test("a loaded effect spawns its whole chain, else the caller draws id's", 
     pscriptAddEffectInfo("effectinfo", GUNSHOT, null);
     assertEqual(pscriptRunEffect(null, "te_gunshot", org, null, 1, 10), true);
     assertEqual(particles.count, 5, "3 sparks and 2 smoke");
-    assertEqual(particles.type[0].spark, true);
+    assertEqual(particles.type[0].shape, "texturedspark");
     assertEqual(particles.vel[3 * 3 + 2], -5, "veladd down, without a dir");
 
     const scale = particles.scale[3], angle = particles.angle[3];
@@ -1328,4 +1331,43 @@ Deno.test("a beam's picture repeats every 128 units unless told", () => {
   assertEqual(stepped.spinStart, 1 / 64);
   assertEqual(stepped.spinStartRand, 0);
   assertEqual(stepped.spin, 2);
+});
+
+Deno.test("type names a free particle's shape", () => {
+  const shapes = {
+    spark: "spark",
+    linespark: "spark",
+    sparkfan: "sparkfan",
+    trianglefan: "sparkfan",
+    texturedspark: "texturedspark",
+    normal: "normal",
+    nonsense: "normal",
+  };
+  for (const [name, shape] of Object.entries(shapes)) {
+    assertEqual(typeOf("type " + name).shape, shape, name);
+  }
+});
+
+Deno.test("a type without a type or a picture is a spark of a kind", () => {
+  assertEqual(typeOf("scale 4").shape, "sparkfan");
+  assertEqual(typeOf("alpha 1").shape, "spark");
+  assertEqual(typeOf("texture ball\nscale 4").shape, "normal");
+  assertEqual(typeOf("type normal").shape, "normal");
+});
+
+Deno.test("the spark cvars turn shapes into lines, or draw nothing", () => {
+  try {
+    r_part_sparks_trifan.value = 0;
+    r_part_sparks_textured.value = 0;
+    assertEqual(typeOf("type sparkfan").shape, "spark");
+    assertEqual(typeOf("type texturedspark").shape, "spark");
+    r_part_sparks.value = 0;
+    assertEqual(typeOf("type texturedspark").shape, "invisible");
+    r_part_sparks.value = -1;
+    assertEqual(typeOf("type spark").shape, "invisible");
+  } finally {
+    r_part_sparks.value = 1;
+    r_part_sparks_trifan.value = 1;
+    r_part_sparks_textured.value = 1;
+  }
 });
