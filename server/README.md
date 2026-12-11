@@ -763,7 +763,8 @@ the image; publishing it is a later step of the hosting plan.
 
 The lobby can require a
 [Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/) token to
-create a room, against spam rooms and automated clients (`lobby/turnstile.ts`).
+create a room, or join one hosted in a browser, against spam rooms and
+automated clients (`lobby/turnstile.ts`).
 It is off unless `TURNSTILE_SITEKEY` is set:
 
 | Variable              | Value                                                                                                                                                                                                                                                   |
@@ -773,7 +774,8 @@ It is off unless `TURNSTILE_SITEKEY` is set:
 | `TURNSTILE_HOSTNAMES` | Comma-separated hostnames of the page that serves the game, e.g. `quake.anglezarke.games`. Siteverify reports the page's exact hostname, not the lobby's, so list each subdomain that serves it. Never include `localhost` or `127.0.0.1` in production |
 
 With a sitekey but no secret or no hostnames, the lobby still sends the
-challenge but refuses every token, so no room can be created. Without
+challenge but refuses every token, so no room can be created, nor one hosted
+in a browser joined. Without
 `--allow-env` for these names the check is off; the lobby prints a warning. It
 prints the state at startup.
 
@@ -795,7 +797,8 @@ When it is on:
 - `LOBBY_JOIN` for a room hosted in a browser needs a token too (action
   `join_room`), checked again after Siteverify answers. The lobby then gives
   the joiner a renewal ticket with its TURN credentials; a reconnect that sends
-  `{ "room": ..., "renew": <ticket> }` skips the widget, and `LOBBY_RENEW`
+  `{ "room": ..., "renew": <ticket> }` skips the widget (once per renewal
+  interval, 40% of the credentials' lifetime), and `LOBBY_RENEW`
   needs the ticket (`lobby/lobby_rtc.ts`).
 
 Listing rooms, and joining rooms hosted on a server, need no token. `Origin` is

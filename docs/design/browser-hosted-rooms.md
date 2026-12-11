@@ -274,7 +274,8 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
     failed join), one sooner than 40% of `iceTtl` after the last, and any after
     12 hours; it gives an error rather than a STUN-only list, and the joiner
     then retries each minute. A reconnect to the same room sends the ticket in
-    `LOBBY_JOIN` and skips the Turnstile widget.
+    `LOBBY_JOIN` and skips the Turnstile widget, at most once per that 40%
+    interval, so a shared ticket mints no faster than renewals do.
   - Every credential the lobby mints (host, join, renewal, host refresh)
     spends a per-IP budget of 120 an hour kept in storage, behind the
     approximate `LOBBY_TURN_LIMIT` binding.

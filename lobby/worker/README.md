@@ -74,7 +74,8 @@ a quarter of the TTL has passed its next heartbeat brings fresh ones
 restarts; a failed refresh keeps the old ones and tries again a minute later.
 A ticket renews at most once per 40% of the TTL, only while its room lasts, and
 for at most 12 hours after the join (`turnSessionMs`); a reconnect to the same
-room sends it with its `LOBBY_JOIN` and needs no new Turnstile token. Every
+room sends it with its `LOBBY_JOIN` and needs no new Turnstile token, at most
+once per that same interval (sooner, it shows the widget again). Every
 mint spends the IP's hourly budget (see "Abuse limits"). If minting fails at
 host or join time, clients get STUN only.
 
@@ -156,7 +157,10 @@ filters. Three layers, from the edge in:
    (`turnMintsPerIpPerWindow`, kept in storage), with `LOBBY_TURN_LIMIT`, a
    binding allowing 10 per IP per minute, in front of it. Past either, a host
    or joiner gets STUN only, so a game can still start where no relay is
-   needed. TURN is the one thing here billed by use (past the free allowance),
+   needed. At the deployed 10-minute TTL a joiner renews every 5 minutes (12
+   credentials an hour) and a host about every 3 (about 20), so one IP keeps
+   about 10 joiners, or 6 hosts, relayed; a shorter `TURN_TTL_SECONDS` makes
+   each spend more. TURN is the one thing here billed by use (past the free allowance),
    and credentials are minted only after a `LOBBY_HOST` or `LOBBY_JOIN` for a
    live room (both behind Turnstile), a live host's refresh, or a renewal with
    a joiner's ticket.
@@ -238,6 +242,9 @@ reconnect that presents its join's ticket needs none. `wrangler.jsonc` sets
 `TURNSTILE_SECRET` is stored too, every token is refused, so no room can be
 hosted or joined. Deploy the game page before a lobby that checks joins: an
 older page can't answer `LOBBY_VERIFY` on a join, nor renew without a ticket.
+Players already in a room when the lobby is deployed hold no ticket either: a
+joiner relayed through TURN loses its relay within one TTL (10 minutes) and
+reconnects through the widget.
 Store both from the Cloudflare dashboard's
 widget settings, with an installed Wrangler rather than `npx`, since the
 commands handle secrets:

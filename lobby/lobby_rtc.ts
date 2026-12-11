@@ -26,7 +26,8 @@
 // renewal ticket (`renew` in its LOBBY_ROOMS) that LOBBY_RENEW must present:
 // one renewal per ticket per renewal interval, while the room lasts and for
 // at most turnSessionMs. A LOBBY_JOIN that presents a live ticket for the same
-// room (a reconnect) skips Turnstile and keeps the ticket. Every mint also
+// room (a reconnect) skips Turnstile and keeps the ticket, once per renewal
+// interval like LOBBY_RENEW (sooner, Turnstile again). Every mint also
 // spends the IP's hourly budget; past it, the client gets STUN only.
 //
 // Frames and their type bytes are in lobby_protocol.ts. JSON payloads:
@@ -978,11 +979,18 @@ export class RtcLobby {
     const refused = this._joinRefusal(s, code, host);
     if (refused !== null) return [_error(s.sid, refused)];
 
-    // A reconnect presents its ticket: it passed Turnstile when it joined
+    // A reconnect presents its ticket: it passed Turnstile when it joined.
+    // Like a renewal, a ticket skips the widget at most once per interval,
+    // so a shared ticket can't mint faster than LOBBY_RENEW allows; a
+    // sooner reconnect shows the widget again
     const ticket = typeof request.renew === "string" ? request.renew : "";
-    const resumed = this.iceTtlSeconds !== null ?
+    let resumed = this.iceTtlSeconds !== null ?
       this._turnSession(ticket, code, now) :
       null;
+    if (
+      resumed !== null &&
+      now - resumed.at < this.iceTtlSeconds! * 1000 * TURN_RENEW_MIN_FRACTION
+    ) resumed = null;
     let gone = false;
     const admission = await Lobby_AdmitCreate({
       ip: s.ip,

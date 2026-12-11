@@ -1311,13 +1311,13 @@ Deno.test("LOBBY_JOIN with Turnstile: the room and the socket are checked again 
   assertEqual(lobby.peers.size, 0, "still no joiner");
 });
 
-Deno.test("LOBBY_JOIN: a reconnect with its ticket skips Turnstile and keeps the session", async () => {
+Deno.test("LOBBY_JOIN: a reconnect with its ticket skips Turnstile once per interval and keeps the session", async () => {
   let minted = 0;
   const { turnstile, calls } = fakeTurnstile(turnstileVerdict);
   const lobby = makeLobby({
     turnstile,
     iceServers: () => turnList("u" + ++minted),
-    iceTtlSeconds: 3600,
+    iceTtlSeconds: TTL,
   });
   const { room } = await host(lobby, "h", "10.0.0.1", { turnstile: "good" });
   const other = (await host(lobby, "h2", "10.0.0.1", { turnstile: "good" }))
@@ -1333,24 +1333,51 @@ Deno.test("LOBBY_JOIN: a reconnect with its ticket skips Turnstile and keeps the
   lobby.close("j");
   calls.length = 0;
 
-  lobby.open("r", "10.0.0.2", 1000);
+  // Sooner than 40% of the TTL after its last credentials, the ticket is no
+  // pass: the widget comes back
+  lobby.open("q", "10.0.0.2", 1000);
+  const quick = await lobby.handle(
+    "q",
+    LOBBY_JOIN,
+    json({ room: room.id, renew: ticket }),
+    1000,
+  );
+  assertEqual(quick[0].type, LOBBY_VERIFY, "too soon needs a token");
+  lobby.close("q");
+  calls.length = 0;
+
+  const later = TTL_MS * 0.4;
+  await beat(lobby, "h", later);
+  await beat(lobby, "h2", later);
+  lobby.open("r", "10.0.0.2", later);
   const back = await lobby.handle(
     "r",
     LOBBY_JOIN,
     json({ room: room.id, renew: ticket }),
-    1000,
+    later,
   );
   assertEqual(back[0].type, LOBBY_ROOMS, "rejoined");
   assertEqual(body(back[0]).renew, ticket, "the same ticket");
   assertEqual(calls.length, 0, "no Turnstile");
   assertEqual(lobby.store.get("turn:" + ticket).since, 0, "same session");
+  lobby.close("r");
 
-  lobby.open("x", "10.0.0.2", 1000);
+  // The same ticket from anywhere else, straight away, is no pass either
+  lobby.open("s", "10.0.0.9", later + 1000);
+  const shared = await lobby.handle(
+    "s",
+    LOBBY_JOIN,
+    json({ room: room.id, renew: ticket }),
+    later + 1000,
+  );
+  assertEqual(shared[0].type, LOBBY_VERIFY, "a shared ticket needs a token");
+
+  lobby.open("x", "10.0.0.2", later + 1000);
   const elsewhere = await lobby.handle(
     "x",
     LOBBY_JOIN,
     json({ room: other.id, renew: ticket }),
-    1000,
+    later + 1000,
   );
   assertEqual(elsewhere[0].type, LOBBY_VERIFY, "another room needs a token");
 });

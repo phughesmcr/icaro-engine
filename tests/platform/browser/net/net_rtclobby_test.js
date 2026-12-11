@@ -1150,6 +1150,13 @@ Deno.test("RTC lobby: a join the lobby checks shows the widget once, and a recon
     );
 
     rtc.rtcClose(sock);
+    // A ticket skips the widget only once 40% of the TTL has passed since
+    // its credentials: age the stored session rather than wait
+    const store = lobbyServer.lobby.store;
+    const sessions = [...store.list({ prefix: "turn:" })];
+    assertEqual(sessions.length, 1, "one TURN session");
+    const [key, session] = sessions[0];
+    store.put(key, { ...session, at: session.at - 3600 * 1000 * 0.4 });
     const again = await rtc.rtcConnect(address);
     assert(again !== null, "reconnected");
     assertEqual(widget.length, 2, "no widget for the reconnect");
