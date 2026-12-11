@@ -32,7 +32,7 @@ TypeScript names, one area per PR.
 | C names left over in done areas (`gameClientState`, error and worklet classes, a few functions) | done | #990 |
 | `games/shared/` | done | #991 |
 | `games/quake/` | done | #992 |
-| `games/icaro/` | done | |
+| `games/icaro/` | done | #993 |
 
 `cd_audio.ts` keeps its file name.
 
@@ -114,7 +114,7 @@ Three.js is a [renderer](renderer.md) project.
 
 | Project | Status | Notes |
 | --- | --- | --- |
-| Rename the remaining areas to TypeScript names | done | see the table above; C macro names (`G_FLOAT`, `EDICT_NUM`, `BOX_ON_PLANE_SIDE`) keep their capitals |
+| Rename the remaining areas to TypeScript names | done | see the table above; C macro names (`G_FLOAT`, `EDICT_NUM`, `BOX_ON_PLANE_SIDE`) keep their capitals (last area: #993) |
 
 ## Decisions
 
