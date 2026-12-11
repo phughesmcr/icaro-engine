@@ -17,7 +17,7 @@
 //
 // Ink indices: Draw_ConbackVersion stamps the version text into the console
 // background as 0x60 + index, so the plain ink must stay within 1-15 (grey
-// ramp). The palette is LibreQuake's, pinned by the base build's tests.
+// ramp). The palette is Quake's, pinned by the base build's tests.
 
 /** Plain text: white ink and a grey shadow (palette indices, grey ramp) */
 export const INK = 15;

@@ -59,18 +59,16 @@ that two branches adding entries rarely touch the same lines:
   GPL-2 (`docs/misc-docs/COPYING`), as the zip's
   `docs/README-IMPORTANT-LICENCE-INFO` says. Source:
   [lavenderdotpet/LibreQuake](https://github.com/lavenderdotpet/LibreQuake).
-- **LibreQuake's `gfx/palette.lmp`, in `base/gfx/`.** Committed (768 bytes,
-  SHA-256 `6b20b5bc4ea965ef1852b05670d043ca16148a0ecad4e63028121c8aebc268fe`)
-  and written into Icaro's own base pak by `deno task base-build`
-  ([docs/base-content.md](docs/base-content.md)). It is byte-identical to id's
-  palette, which Quake content (textures, skins, fullbright and colour ranges)
-  assumes. Licence: BSD 3-clause, whose text is `base/docs/librequake-copying`
-  (LibreQuake's `docs/COPYING`) and ships in the pak as
-  `docs/librequake-copying`. The built client and the desktop app ship that pak
-  (`static/icaro/id1/pak0.pak`, built by `deno task client-build`), so they
-  carry the palette and its licence text. Source:
-  [lavenderdotpet/LibreQuake](https://github.com/lavenderdotpet/LibreQuake),
-  v0.09-beta, `id1/pak0.pak`.
+- **Quake's `gfx/palette.lmp`, in `base/gfx/`.** id Software's original
+  palette, committed (768 bytes, SHA-256
+  `6b20b5bc4ea965ef1852b05670d043ca16148a0ecad4e63028121c8aebc268fe`, the same
+  bytes as `gfx/palette.lmp` in id's `id1/pak0.pak`) and written into Icaro's
+  own base pak by `deno task base-build`
+  ([docs/base-content.md](docs/base-content.md)). Quake content (textures,
+  skins, fullbright and colour ranges) assumes it. The built client and the
+  desktop app ship that pak (`static/icaro/id1/pak0.pak`, built by
+  `deno task client-build`). Licence: public domain, as John Carmack stated
+  ([archived post](https://web.archive.org/web/20251111090805/https://nitter.tiekoetter.com/ID_AA_Carmack/status/1858891526996169135)).
 
 ## Images, icons and fonts
 
@@ -89,7 +87,7 @@ Software's art.
   ships them. The icons and launch images are renderings of `icon.svg`'s shapes
   (the maskable one scaled to fit the safe zone), under the same licence. The
   backdrops are the base's start room through the base's palette,
-  `base/gfx/palette.lmp`, which is LibreQuake's (above).
+  `base/gfx/palette.lmp`, which is Quake's (above).
 - **Menu label: `base/engine/menu/continue.txt`.** The main menu's Continue row,
   which Icaro adds above Quake's rows while in a game, in plain block letters
   drawn for Icaro as a text bitmap and built into the engine pak
