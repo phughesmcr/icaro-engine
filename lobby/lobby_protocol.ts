@@ -121,7 +121,7 @@ export function Lobby_IpKey(ip: string): string {
 /**
  * Sliding-window rate limiter keyed by string (client IP, or '*' for global).
  * Its hits live in memory only: a Durable Object that leaves memory starts
- * again with none.
+ * again with none (createStoredRateLimiter keeps them).
  */
 export function createRateLimiter(
   limit: number,
@@ -167,6 +167,149 @@ export function createRateLimiter(
     },
     size() {
       return hits.size;
+    },
+  };
+}
+
+/**
+ * A synchronous key-value store for the limits and records that must outlive
+ * the lobby's memory: the same calls as a SQLite-backed Durable Object's
+ * ctx.storage.kv, which the Cloudflare lobby passes (lobby/worker/). Values
+ * are plain JSON-able objects; one with a numeric `until` is dropped by
+ * Lobby_StoreSweep once `until` has passed.
+ */
+export interface LobbyStore {
+  /** The value, or undefined for a missing key. */
+  get(key: string): unknown;
+  put(key: string, value: unknown): void;
+  delete(key: string): unknown;
+  list(options: { prefix: string }): Iterable<[string, unknown]>;
+}
+
+/** A LobbyStore in memory: the Deno lobby's, which never loses its memory. */
+export function createMemoryStore(): LobbyStore {
+  const entries = new Map<string, unknown>();
+  return {
+    get: (key) => entries.get(key),
+    put: (key, value) => {
+      entries.set(key, value);
+    },
+    delete: (key) => entries.delete(key),
+    *list({ prefix }) {
+      for (const entry of [...entries]) {
+        if (entry[0].startsWith(prefix)) yield entry;
+      }
+    },
+  };
+}
+
+/**
+ * A memory cache in front of a durable store, which never throws: a failed
+ * read is a miss and a failed write keeps the value in memory only. A Durable
+ * Object's storage refuses writes past the Free plan's daily allowance, and
+ * the lobby then keeps working with the limits in memory, as it did before
+ * they were stored.
+ */
+export function createCachedStore(durable: LobbyStore): LobbyStore {
+  const cache = createMemoryStore();
+  return {
+    get(key) {
+      const cached = cache.get(key);
+      if (cached !== undefined) return cached;
+      let value: unknown;
+      try {
+        value = durable.get(key);
+      } catch {
+        return undefined;
+      }
+      if (value !== undefined) cache.put(key, value);
+      return value;
+    },
+    put(key, value) {
+      cache.put(key, value);
+      try {
+        durable.put(key, value);
+      } catch { /* memory only */ }
+    },
+    delete(key) {
+      const had = cache.delete(key);
+      try {
+        return durable.delete(key) === true || had === true;
+      } catch {
+        return had;
+      }
+    },
+    *list({ prefix }) {
+      const seen = new Set<string>();
+      for (const entry of cache.list({ prefix })) {
+        seen.add(entry[0]);
+        yield entry;
+      }
+      let stored: [string, unknown][] = [];
+      try {
+        stored = [...durable.list({ prefix })];
+      } catch { /* memory only */ }
+      for (const entry of stored) {
+        if (seen.has(entry[0]) === false) yield entry;
+      }
+    },
+  };
+}
+
+/** Drop the entries under `prefix` whose `until` has passed. */
+export function Lobby_StoreSweep(
+  store: LobbyStore,
+  prefix: string,
+  now: number,
+): void {
+  const stale: string[] = [];
+  for (const [key, value] of store.list({ prefix })) {
+    const until = value !== null && typeof value === "object" ?
+      (value as Record<string, unknown>).until :
+      undefined;
+    if (typeof until !== "number" || until <= now) stale.push(key);
+  }
+  for (const key of stale) store.delete(key);
+}
+
+/**
+ * createRateLimiter's sliding window, with its hits in `store` under
+ * "rate:<name>:<key>", so the limit holds exactly however often the lobby
+ * loses its memory. Each hit is one write: use it for requests, not for
+ * every frame.
+ */
+export function createStoredRateLimiter(
+  store: LobbyStore,
+  name: string,
+  limit: number,
+  windowMs: number,
+): RateLimiter {
+  const prefix = "rate:" + name + ":";
+
+  // The key's hits still in the window
+  function recent(key: string, now: number): number[] {
+    const value = store.get(prefix + key);
+    if (value === null || typeof value !== "object") return [];
+    const hits = (value as Record<string, unknown>).hits;
+    if (Array.isArray(hits) === false) return [];
+    return hits.filter((t): t is number =>
+      typeof t === "number" && now - t < windowMs
+    );
+  }
+
+  return {
+    canTake(key: string, now = Date.now()): boolean {
+      return recent(key, now).length < limit;
+    },
+    tryTake(key: string, now = Date.now()): boolean {
+      const hits = recent(key, now);
+      if (hits.length >= limit) return false;
+      hits.push(now);
+      store.put(prefix + key, { hits, until: now + windowMs });
+      return true;
+    },
+    size() {
+      return [...store.list({ prefix })].length;
     },
   };
 }
@@ -222,6 +365,10 @@ export interface CreateAdmissionRequest {
     | null;
   /** The request's Turnstile token, if any. */
   token: unknown;
+  /** The Turnstile action (TURNSTILE_ACTION_CREATE_ROOM if unset). */
+  action?: string;
+  /** The error past the per-IP budget (LOBBY_TOO_MANY_CREATES if unset). */
+  tooMany?: string;
   /**
    * The store's own caps (room count, rooms per owner...), run after
    * Siteverify answers: an error message, or null to allow.
@@ -230,7 +377,8 @@ export interface CreateAdmissionRequest {
 }
 
 /**
- * Whether a room may be created, in the order both lobbies use: a request
+ * Whether a room may be created (or, with `action` and `tooMany` set, a
+ * browser-hosted room joined), in the order both lobbies use: a request
  * with a token spends its per-IP budget before Siteverify sees it, so bad
  * tokens can't make the lobby call Siteverify without bound; a challenge or
  * a refused token fails closed; then the store's caps; then, for a request
@@ -242,18 +390,19 @@ export interface CreateAdmissionRequest {
 export async function Lobby_AdmitCreate(
   req: CreateAdmissionRequest,
 ): Promise<{ challenge: unknown } | { error: string } | null> {
+  const tooMany = req.tooMany ?? LOBBY_TOO_MANY_CREATES;
   let budgetTaken = false;
   if (req.turnstile !== null) {
     if (typeof req.token === "string" && req.token !== "") {
       if (req.ipLimiter.tryTake(req.ipKey, req.now) === false) {
-        return { error: LOBBY_TOO_MANY_CREATES };
+        return { error: tooMany };
       }
       budgetTaken = true;
     }
     const gate = await req.turnstile(
       req.token,
       req.ip,
-      TURNSTILE_ACTION_CREATE_ROOM,
+      req.action ?? TURNSTILE_ACTION_CREATE_ROOM,
     );
     if (gate !== null) return gate;
   }
@@ -262,7 +411,7 @@ export async function Lobby_AdmitCreate(
   if (
     budgetTaken === false && req.ipLimiter.tryTake(req.ipKey, req.now) === false
   ) {
-    return { error: LOBBY_TOO_MANY_CREATES };
+    return { error: tooMany };
   }
   return null;
 }

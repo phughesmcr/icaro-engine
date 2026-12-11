@@ -202,7 +202,9 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
   `turnstile` token, and one without gets `LOBBY_VERIFY` (0x86,
   `{ sitekey, action }`) instead (see "Turnstile" in `server/README.md`); the
   hosting tab then shows the widget over its running game and sends `LOBBY_HOST`
-  again, with the token, on a new socket. Browser-hosted rooms have 8-character
+  again, with the token, on a new socket. A `LOBBY_JOIN` needs one too (action
+  `join_room`); its payload is the room code, or `{ room, turnstile, renew }`.
+  Browser-hosted rooms have 8-character
   codes without 0, O, 1 or I, so they never collide with the Deno lobby's
   6-character codes, and an ended one's code doesn't make the Deno lobby
   re-create it. `LOBBY_LIST` lists them only when its payload is
@@ -214,7 +216,12 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
   joiner that asks (see "TURN credentials and ICE restart").
   The Cloudflare lobby also refuses other sites' pages and upgrades with no
   `Origin`, and caps connections and TURN credentials per IP
-  (`lobby/worker/README.md`, "Abuse limits"). Both lobbies cap each IP's
+  (`lobby/worker/README.md`, "Abuse limits"). `Origin` only filters browsers:
+  a script sends any value it likes, so Turnstile on host and join, and the
+  per-IP budgets, are what hold one back. The Durable Object keeps the limits
+  that matter (rooms, joins, failed joins, TURN credentials per IP) in its
+  storage, so hibernation doesn't reset them; the Workers rate-limit bindings
+  in front are a cheap, approximate first filter. Both lobbies cap each IP's
   sockets, rooms and joins (an IPv6 /64 counting as one IP, and 2 pending joins
   per room), refuse a public room whose name holds a link or a
   blocked word, and refuse to host for an IP in `BLOCKED_HOSTS` (same README,
@@ -264,11 +271,24 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
   - The Cloudflare lobby stops minting them once the account's relayed bytes
     reach a cap, or can't be read (`lobby/worker/README.md`, "Spending
     cutoff").
-  - A joiner's `LOBBY_ROOMS` carries `iceTtl` (seconds) when the lobby has TURN.
-    Halfway through it, the joiner opens a socket, sends `LOBBY_RENEW` with the
-    room code and gets `LOBBY_ROOMS` and `LOBBY_ICE`, then the socket closes. A
-    full room allows it. It shares the join limits, and gives an error rather
-    than a STUN-only list; the joiner then retries each minute.
+  - A joiner's `LOBBY_ROOMS` carries `iceTtl` (seconds) and a renewal ticket
+    (`renew`) when the lobby has TURN. Credentials belong to that session, not
+    to each request: halfway through `iceTtl`, the joiner opens a socket, sends
+    `LOBBY_RENEW` with `{ room, renew }` and gets `LOBBY_ROOMS` and
+    `LOBBY_ICE`, then the socket closes. A full room allows it. The lobby
+    refuses a renewal without a live ticket for a live room (counted as a
+    failed join), one sooner than 40% of `iceTtl` after the last, and any after
+    12 hours; it gives an error rather than a STUN-only list, and the joiner
+    then retries each minute. A reconnect to the same room sends the ticket in
+    `LOBBY_JOIN` and skips the Turnstile widget, at most once per that 40%
+    interval, so a shared ticket mints no faster than renewals do.
+  - Every credential the lobby mints (host, join, renewal, host refresh)
+    spends a per-IP budget of 120 an hour kept in storage, behind the
+    approximate `LOBBY_TURN_LIMIT` binding.
+  - With `ALERT_WEBHOOK_URL` set, the Cloudflare lobby posts to it once a day
+    when relayed bytes pass `TURN_ALERT_GB` (half the cap by default), when it
+    cuts TURN off, or when it can't read usage (`lobby/worker/README.md`,
+    "Usage alert"); Cloudflare has no TURN usage notification.
   - The joiner passes the fresh servers to `setConfiguration`, calls
     `restartIce` and sends a new offer. The host applies its own newest
     servers before it answers. The peer connection, data channels and socket

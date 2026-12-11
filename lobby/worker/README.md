@@ -16,13 +16,13 @@ that points its `/mp/lobby` here lists only rooms hosted in browsers.
   the game page is the client Worker's (`../../web/worker/`).
 - `src/worker.js`: routes `<prefix>/lobby` to the Durable Object and upgrades
   the WebSocket. Workers-only code.
-- `src/turn_budget.js`: the TURN spending cutoff (see TURN).
+- `src/turn_budget.js`: the TURN spending cutoff and usage alert (see TURN).
 - `src/gate.js`: the checks before the Durable Object (path, upgrade, Origin,
   connection rate; see Abuse limits). `lobby/tests/gate_test.js`
   covers it.
 - `src/lobby_core.js`: the Durable Object's logic: hibernation-safe session
-  state, the alarm that closes silent hosts and other stale sockets, TURN
-  credentials. A request can drop stale sessions too; the next alarm closes
+  state, the per-IP limits and renewal tickets in its storage, the alarm that
+  closes silent hosts and other stale sockets, TURN credentials. A request can drop stale sessions too; the next alarm closes
   their sockets, and a `LOBBY_HOST` or `LOBBY_JOIN` from one before then gets an
   error and a close. On waking, a socket whose session can't be restored is
   closed. `lobby/tests/lobby_core_test.js` runs it under Deno with a fake
@@ -60,9 +60,10 @@ cd lobby/worker && npx wrangler secret put TURN_KEY_ID
 cd lobby/worker && npx wrangler secret put TURN_KEY_API_TOKEN
 ```
 
-The lobby mints credentials only for a client that has just hosted a room or
-joined one, for a live host's refresh, and for a joiner's renewal
-(`LOBBY_RENEW`), within the lobby's rate limits. They last 10 minutes
+Credentials go to a session, not a request. The lobby mints them for a client
+that has just hosted a room or joined one (behind Turnstile when it is on), for
+a live host's refresh, and for a joiner's renewal (`LOBBY_RENEW`), which must
+present the ticket its join was given. They last 10 minutes
 here (`TURN_TTL_SECONDS` in `wrangler.jsonc`; unset or longer means 1 hour). Anyone
 holding them can relay through the account until they expire, and Cloudflare
 drops a relay soon after they do. So a joiner renews its own halfway through and
@@ -71,8 +72,12 @@ traversal"). A host keeps its credentials for every joiner's connection, so once
 a quarter of the TTL has passed its next heartbeat brings fresh ones
 (`LOBBY_ICE`, `lobby/lobby_rtc.ts`), which it uses for new connections and ICE
 restarts; a failed refresh keeps the old ones and tries again a minute later.
-Each refresh and renewal counts toward `LOBBY_TURN_LIMIT`, and a renewal toward
-the join limit too. If minting fails at host or join time, clients get STUN only.
+A ticket renews at most once per 40% of the TTL, only while its room lasts, and
+for at most 12 hours after the join (`turnSessionMs`); a reconnect to the same
+room sends it with its `LOBBY_JOIN` and needs no new Turnstile token, at most
+once per that same interval (sooner, it shows the widget again). Every
+mint spends the IP's hourly budget (see "Abuse limits"). If minting fails at
+host or join time, clients get STUN only.
 
 ### Spending cutoff
 
@@ -95,6 +100,27 @@ cd lobby/worker && wrangler secret put TURN_ANALYTICS_API_TOKEN
 Without both, or when a check fails, there is no TURN: clients get STUN only.
 `wrangler tail` shows each check (`TURN usage: …` or `TURN off: …`).
 
+### Usage alert
+
+Cloudflare has no notification for TURN usage, so the lobby sends its own from
+the same check: once usage passes `TURN_ALERT_GB` (a var; half of
+`TURN_CAP_GB` when unset), when the cutoff stops minting, and when usage can't
+be read. Each goes at most once a day while its cause lasts (remembered in the
+Durable Object's storage). It is a `console.error` line starting `Icaro lobby:`
+and, with the `ALERT_WEBHOOK_URL` secret set to an `https` URL, a POST of
+`{ "text": …, "content": … }`, the fields a Slack or Discord incoming webhook
+reads:
+
+```bash
+cd lobby/worker && wrangler secret put ALERT_WEBHOOK_URL
+```
+
+The check runs only when the lobby is about to mint, so a lobby nobody uses
+sends nothing. For the account as a whole, a pay-as-you-go account can add a
+budget alert (Manage Account, Billing, Billable Usage, Create budget alert),
+which emails when usage-based spend passes a dollar amount; Cloudflare's docs
+don't say whether TURN counts toward it.
+
 The cutoff isn't a billing guarantee. Credentials already handed out keep
 relaying until they expire (10 minutes), each at up to 50-100 Mbps (about 7.5 GB
 in that time), so about 66 flat out would use up the other half of the
@@ -104,7 +130,11 @@ Realtime SFU, which this doesn't count.
 
 ## Abuse limits
 
-Three layers, from the edge in:
+What holds a script is Turnstile on `LOBBY_HOST` and `LOBBY_JOIN` (whose
+Siteverify answer names the page that ran the widget) and the Durable Object's
+budgets per IP and per session, kept in its storage so hibernation doesn't
+reset them. The `Origin` check and the rate-limit bindings in front are cheap
+filters. Three layers, from the edge in:
 
 1. **The Worker** (`src/gate.js`) turns a request away before it wakes the
    Durable Object, so it costs no Durable Object request:
@@ -112,8 +142,9 @@ Three layers, from the edge in:
      comma-separated). Other sites' pages can't use this lobby, or its TURN
      relays, through their visitors' browsers. While the var is set, a request
      with no `Origin` (curl, a script's bare WebSocket) is refused too. A
-     non-browser client could forge the header, so this only stops casual
-     scripts; the limits below are what hold a determined one. Deno clients (the
+     non-browser client can send any `Origin` it likes, so this is a filter for
+     browsers, not a check on scripts: Turnstile and the limits below are what
+     hold those. Deno clients (the
      headless host, the agent MCP server) send no `Origin` and are refused, but
      lose nothing: this lobby serves only rooms hosted in browsers, and Deno has
      no WebRTC to join one. The Deno lobby (`deno task lobby`) doesn't use this
@@ -122,11 +153,17 @@ Three layers, from the edge in:
    - `LOBBY_CONNECT_LIMIT`, a Workers rate-limit binding: 30 lobby connections
      per IP per minute, then 429. Every room-list refresh, host and join is one
      connection.
-2. **TURN minting.** `LOBBY_TURN_LIMIT`: 10 TURN credentials per IP per minute.
-   Past it, a host or joiner gets STUN only, so a game can still start where no
-   relay is needed. TURN is the one thing here billed by use (past the free
-   allowance), and credentials are minted only after a `LOBBY_HOST` (behind
-   Turnstile) or a `LOBBY_JOIN` for a live room.
+2. **TURN minting.** 120 TURN credentials per IP per hour
+   (`turnMintsPerIpPerWindow`, kept in storage), with `LOBBY_TURN_LIMIT`, a
+   binding allowing 10 per IP per minute, in front of it. Past either, a host
+   or joiner gets STUN only, so a game can still start where no relay is
+   needed. At the deployed 10-minute TTL a joiner renews every 5 minutes (12
+   credentials an hour) and a host about every 3 (about 20), so one IP keeps
+   about 10 joiners, or 6 hosts, relayed; a shorter `TURN_TTL_SECONDS` makes
+   each spend more. TURN is the one thing here billed by use (past the free allowance),
+   and credentials are minted only after a `LOBBY_HOST` or `LOBBY_JOIN` for a
+   live room (both behind Turnstile), a live host's refresh, or a renewal with
+   a joiner's ticket.
 3. **The Durable Object** (`lobby/lobby_rtc.ts`, `RTC_LOBBY_LIMITS`): per IP,
    16 open sockets (`maxSessionsPerIp`), of which 4 may be ones that haven't
    hosted or joined (`maxIdleSessionsPerIp`; past either, 503), 2 rooms
@@ -135,11 +172,16 @@ Three layers, from the edge in:
    per minute, 5 rooms created (`hostsPerIpPerWindow`), 10 joins
    (`joinsPerIpPerWindow`) and 20 missed joins (`joinMissesPerIpPerWindow`);
    and 400 frames per socket per 10 s (`messagesPerSessionPerWindow`).
-   Requests over 4 KB are refused (a `LOBBY_SIGNAL`, over 16 KB). The per-minute
-   limits live in its memory and start again when it hibernates, which is why
-   the two bindings exist. The caps on open sockets, rooms and joiners per IP
-   always hold, since they count live sockets. "IP" means one IPv4 address, or an
-   IPv6 /64 (`Lobby_IpKey`), in the bindings too.
+   Requests over 4 KB are refused (a `LOBBY_SIGNAL`, over 16 KB). The
+   per-minute and hourly limits, and joiners' renewal tickets, are kept in the
+   object's storage (`ctx.storage.kv`), so they hold exactly however often it
+   hibernates; each counted request is a row written, against the Free plan's
+   100,000 a day. If storage refuses a write, the lobby keeps that count in
+   memory, as it did before. The frame limit per socket stays in memory (a
+   write per frame would cost too much) and starts again when the object
+   wakes. The caps on open sockets, rooms and joiners per IP always hold,
+   since they count live sockets. "IP" means one IPv4 address, or an IPv6 /64
+   (`Lobby_IpKey`), in the bindings too.
 
 The bindings' counts are approximate and kept per Cloudflare location. Many
 players behind one address (a school, a mobile carrier's NAT) share a limit;
@@ -149,7 +191,7 @@ told to try again. Each binding needs a
 `namespace_id` unused elsewhere in the account. The code treats a missing or
 failing binding as "allowed", so if a deploy refuses the `ratelimits` block (for
 example, if the account's plan lacks the binding), removing it leaves the Origin
-check and the Durable Object's limits in place.
+check and the Durable Object's exact limits in place.
 
 A Cloudflare WAF rate-limiting rule is a fourth, optional layer, set in the
 dashboard (Security, WAF, Rate limiting rules). The Free plan allows one rule,
@@ -187,16 +229,23 @@ environment, at startup.
 
 Bots aren't to join public rooms. The lobby can't tell a bot driving a real
 browser from a player, so it has no check of its own: the `Origin` check turns
-Deno clients away, hosting needs Turnstile when it is on, and Deno has no WebRTC
-to join a room with.
+Deno clients away, hosting and joining need Turnstile when it is on, and Deno
+has no WebRTC to join a room with.
 
 ## Turnstile
 
-With the `TURNSTILE_SITEKEY` secret stored, a `LOBBY_HOST` needs a Turnstile
-token (`lobby/turnstile.ts`, and "Turnstile" in `server/README.md`).
-`wrangler.jsonc` sets `TURNSTILE_HOSTNAMES`, the game page's hostnames (not the
-Worker's). Until `TURNSTILE_SECRET` is stored too, every `LOBBY_HOST` token is
-refused, so no room can be hosted. Store both from the Cloudflare dashboard's
+With the `TURNSTILE_SITEKEY` secret stored, a `LOBBY_HOST` and a `LOBBY_JOIN`
+need a Turnstile token (`lobby/turnstile.ts`, and "Turnstile" in
+`server/README.md`), with the actions `create_room` and `join_room`; a
+reconnect that presents its join's ticket needs none. `wrangler.jsonc` sets
+`TURNSTILE_HOSTNAMES`, the game page's hostnames (not the Worker's). Until
+`TURNSTILE_SECRET` is stored too, every token is refused, so no room can be
+hosted or joined. Deploy the game page before a lobby that checks joins: an
+older page can't answer `LOBBY_VERIFY` on a join, nor renew without a ticket.
+Players already in a room when the lobby is deployed hold no ticket either: a
+joiner relayed through TURN loses its relay within one TTL (10 minutes) and
+reconnects through the widget.
+Store both from the Cloudflare dashboard's
 widget settings, with an installed Wrangler rather than `npx`, since the
 commands handle secrets:
 

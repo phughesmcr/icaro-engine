@@ -6,12 +6,16 @@
 //
 // It is the WebRTC driver's signaller (src/platform/browser/net/net_webrtc.ts):
 //   - joining: `connect rtc:<CODE>` asks join( code ), which opens a lobby
-//     socket, sends LOBBY_JOIN and waits for the room and its ICE servers.
+//     socket, sends LOBBY_JOIN and waits for the room and its ICE servers. A
+//     lobby that checks joins (lobby/turnstile.ts) first answers
+//     LOBBY_VERIFY: the widget shows, and the JOIN goes again with its token.
 //     The driver's offer, answer and candidates then go through that
 //     socket, and the driver calls leave() once the host has accepted or
 //     the connect has failed, so a joiner never holds a lobby socket.
 //     Later, renewIce( code ) opens one for LOBBY_RENEW's fresh TURN
-//     credentials and closes it.
+//     credentials, with the ticket the join gave, and closes it. A reconnect
+//     to the same room sends that ticket with its JOIN, so it needs no new
+//     Turnstile token while the ticket lasts.
 //   - hosting: rtcLobbyHostRoom waits for the listen server the caller has
 //     started, then registers it with LOBBY_HOST and keeps that socket open
 //     for joiners' signals and the heartbeat. The room ends (its socket
@@ -54,6 +58,8 @@ export interface RTCLobbyRoom {
   id: string;
   /** to a joiner: how long its ICE servers last, in seconds */
   iceTtl?: number;
+  /** to a joiner: the ticket that renews them (lobby/lobby_rtc.ts) */
+  renew?: string;
 }
 
 /** One lobby WebSocket: a host's room, or a joiner's connect */
@@ -88,6 +94,9 @@ type RTCLobbyTokenSource = (
 
 const RTCLOBBY_MAX_ICE_TTL = 60 * 60; // seconds
 
+// A renewal ticket (lobby/lobby_rtc.ts TICKET_PATTERN)
+const RTCLOBBY_TICKET = /^[A-HJ-NP-Z2-9]{24}$/;
+
 // A browser-hosted room's code (lobby/lobby_rtc.ts RTC_ROOM_CODE_PATTERN)
 export const RTCLOBBY_ROOM_CODE = /^[A-HJ-NP-Z2-9]{8}$/;
 
@@ -105,6 +114,9 @@ let RTCLOBBY_REQUEST_TIMEOUT_MS = 10000; // socket open, then the lobby's reply
 let RTCLOBBY_SPAWN_TIMEOUT_MS = 60000; // the host's map loading, map fetch included
 let RTCLOBBY_POLL_MS = 1000; // host: spawn, then player count
 let RTCLOBBY_HEARTBEAT_MS = 30000; // the lobby drops a host silent for 90 s
+// A joiner's Turnstile widget: the connect gives up after 25 s
+// (net_webrtc.ts RTC_CONNECT_TIMEOUT_MS), so the widget goes before then
+let RTCLOBBY_JOIN_VERIFY_MS = 20000;
 
 const _encoder = new TextEncoder();
 const _decoder = new TextDecoder();
@@ -119,6 +131,10 @@ let joinToken = 0; // bumped by each join, so a superseded one gives way
 let hostArmed = false; // the hosted room's map has spawned
 let rulesSet = false; // the hosted room set noexit/samelevel
 let hostVerifying = false; // the host is waiting on the Turnstile widget
+let joinVerifying = false; // a join is waiting on the Turnstile widget
+// The newest join's room and renewal ticket, kept after leave(): renewIce
+// and a reconnect to that room send it
+let joinTicket: { code: string; ticket: string } | null = null;
 
 // Where a host gets a Turnstile token (src/platform/browser/turnstile.ts);
 // tests replace it
@@ -132,14 +148,16 @@ export function rtcLobbySetTurnstileTokenSource(
 
 /** Test hook: shorter timers. */
 export function rtcLobbySetTimeouts(
-  { requestMs, spawnMs, pollMs, heartbeatMs }: {
+  { requestMs, spawnMs, pollMs, heartbeatMs, joinVerifyMs }: {
     requestMs?: number;
     spawnMs?: number;
     pollMs?: number;
     heartbeatMs?: number;
+    joinVerifyMs?: number;
   } = {},
 ): void {
   if (requestMs !== undefined) RTCLOBBY_REQUEST_TIMEOUT_MS = requestMs;
+  if (joinVerifyMs !== undefined) RTCLOBBY_JOIN_VERIFY_MS = joinVerifyMs;
   if (spawnMs !== undefined) RTCLOBBY_SPAWN_TIMEOUT_MS = spawnMs;
   if (pollMs !== undefined) RTCLOBBY_POLL_MS = pollMs;
   if (heartbeatMs !== undefined) RTCLOBBY_HEARTBEAT_MS = heartbeatMs;
@@ -301,6 +319,13 @@ function _rtcLobbyRequest(
           typeof frame.value.id === "string"
         ) {
           session.room = frame.value;
+          const renew = frame.value.renew;
+          if (
+            role === "joiner" && typeof renew === "string" &&
+            RTCLOBBY_TICKET.test(renew)
+          ) {
+            joinTicket = { code: frame.value.id, ticket: renew };
+          }
         } else if (frame.type === LOBBY_ICE && session.room !== null) {
           session.iceServers = Array.isArray(frame.value) ?
             frame.value :
@@ -384,17 +409,26 @@ const rtcLobbySignaller: RTCSignaller = {
       null;
   },
 
-  // A connected joiner's fresh ICE servers, on a socket of their own
+  // A connected joiner's fresh ICE servers, on a socket of their own. A
+  // lobby that gave no ticket (one from before tickets) takes the code alone.
   async renewIce(code: string): Promise<RTCIceServer[]> {
     const url = rtcLobbyUrl !== null ? rtcLobbyUrl() : null;
     if (url === null) throw _rtcLobbyError("No WebSocket lobby");
-    const session = await _rtcLobbyRequest(url, "joiner", LOBBY_RENEW, code);
+    const ticket = _rtcLobbyTicket(code);
+    const session = await _rtcLobbyRequest(
+      url,
+      "joiner",
+      LOBBY_RENEW,
+      ticket !== null ? { room: code, renew: ticket } : code,
+    );
     _rtcLobbyClose(session);
     // _rtcLobbyRequest resolves once LOBBY_ICE has set them
     return session.iceServers!;
   },
 
-  // Before a joiner's offer: find the room through the lobby
+  // Before a joiner's offer: find the room through the lobby. The first
+  // JOIN carries the code alone, or with the ticket of an earlier join of
+  // the same room; a lobby that wants a Turnstile token says so.
   async join(code: string): Promise<RTCLobbySession> {
     const url = rtcLobbyUrl !== null ? rtcLobbyUrl() : null;
     if (url === null) {
@@ -403,13 +437,30 @@ const rtcLobbySignaller: RTCSignaller = {
 
     _rtcLobbyClose(joinSession);
     joinSession = null;
+    // An older join's widget goes: this connect supersedes it
+    if (joinVerifying === true) turnstileCancel();
     const token = ++joinToken;
+    const superseded = () => _rtcLobbyError("Superseded by a newer connect");
 
-    const session = await _rtcLobbyRequest(url, "joiner", LOBBY_JOIN, code);
+    const ticket = _rtcLobbyTicket(code);
+    const session = await _rtcLobbyRequestVerified({
+      url,
+      role: "joiner",
+      type: LOBBY_JOIN,
+      request: ticket !== null ? { room: code, renew: ticket } : code,
+      withToken: (verified) =>
+        ticket !== null ?
+          { room: code, renew: ticket, turnstile: verified } :
+          { room: code, turnstile: verified },
+      current: () => token === joinToken,
+      cancelled: superseded,
+      setVerifying: (on) => joinVerifying = on,
+      waitMs: RTCLOBBY_JOIN_VERIFY_MS,
+    });
     if (token !== joinToken) {
       // A newer connect started while the lobby answered this one
       _rtcLobbyClose(session);
-      throw _rtcLobbyError("Superseded by a newer connect");
+      throw superseded();
     }
     session.code = code;
     joinSession = session;
@@ -446,6 +497,7 @@ export function rtcLobbyInit(
     window.addEventListener("pagehide", () => {
       _rtcLobbyClose(joinSession);
       joinSession = null;
+      if (joinVerifying === true) turnstileCancel();
     });
   }
 }
@@ -540,7 +592,18 @@ export async function rtcLobbyHostRoom(
 
   let session;
   try {
-    session = await _rtcLobbyRequestHost(url, request, token);
+    session = await _rtcLobbyRequestVerified({
+      url,
+      role: "host",
+      type: LOBBY_HOST,
+      request,
+      withToken: (verified) => ({ ...request, turnstile: verified }),
+      // The awaits can clear hostArmed; the cast reads it afresh
+      current: () => token === hostToken && (hostArmed as boolean) === true,
+      cancelled: _rtcLobbyCancelled,
+      setVerifying: (on) => hostVerifying = on,
+      waitMs: null,
+    });
   } catch (error) {
     // Superseded while the lobby answered: a cancel, whatever it said
     if (token !== hostToken || (hostArmed as boolean) === false) {
@@ -587,19 +650,47 @@ export async function rtcLobbyHostRoom(
 }
 
 /**
- * Send LOBBY_HOST. A lobby that checks room creation (lobby/turnstile.ts)
- * answers the first request with LOBBY_VERIFY: show the widget, then ask once
- * more with its token, as netCreateRoom does for lobby rooms. token is the
- * HostRoom's, to notice a cancel while the widget is up.
+ * The ticket of the newest join of room `code`, or null. A joiner addresses
+ * the room by the code it was given, which the lobby's record has in
+ * capitals.
  */
-async function _rtcLobbyRequestHost(
-  url: string,
-  request: RTCLobbyHostRequest,
-  token: number,
+function _rtcLobbyTicket(code: string): string | null {
+  return joinTicket !== null && joinTicket.code === code.toUpperCase() ?
+    joinTicket.ticket :
+    null;
+}
+
+/** What _rtcLobbyRequestVerified needs. */
+interface RTCLobbyVerifiedRequest {
+  url: string;
+  role: "host" | "joiner";
+  type: number;
+  /** the first request's payload */
+  request: unknown;
+  /** the payload again, with the widget's token */
+  withToken: (token: string) => unknown;
+  /** false once a newer request or a shutdown has taken over */
+  current: () => boolean;
+  /** the error for a request given up for a newer one */
+  cancelled: () => RTCLobbyError;
+  /** set while the widget is up, so whoever ends the request removes it */
+  setVerifying: (on: boolean) => void;
+  /** how long the widget may stay up, or null for as long as it takes */
+  waitMs: number | null;
+}
+
+/**
+ * Send a LOBBY_HOST or LOBBY_JOIN. A lobby that checks them
+ * (lobby/turnstile.ts) answers the first request with LOBBY_VERIFY: show the
+ * widget, then ask once more with its token, as netCreateRoom does for lobby
+ * rooms.
+ */
+async function _rtcLobbyRequestVerified(
+  r: RTCLobbyVerifiedRequest,
 ): Promise<RTCLobbySession> {
   let challenge: { sitekey: string; action: string };
   try {
-    return await _rtcLobbyRequest(url, "host", LOBBY_HOST, request);
+    return await _rtcLobbyRequest(r.url, r.role, r.type, r.request);
   } catch (error) {
     // _rtcLobbyRequest rejects with _rtcLobbyError's errors
     const lobbyError = error as RTCLobbyError;
@@ -607,38 +698,44 @@ async function _rtcLobbyRequestHost(
     challenge = lobbyError.turnstile;
   }
 
-  // The awaits below can clear hostArmed; TypeScript keeps this check's
-  // narrowing across them, so the later checks read it as a boolean
-  if (token !== hostToken || hostArmed === false) throw _rtcLobbyCancelled();
+  if (r.current() === false) throw r.cancelled();
 
   let verified: string;
-  hostVerifying = true;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  r.setVerifying(true);
   try {
-    verified = await rtcLobbyTurnstileToken(
-      challenge.sitekey,
-      challenge.action,
-    );
-  } catch (error) {
-    // The server stopping, or a newer Start Game, removes the widget
-    if (token !== hostToken || (hostArmed as boolean) === false) {
-      throw _rtcLobbyCancelled();
+    const widget = rtcLobbyTurnstileToken(challenge.sitekey, challenge.action);
+    if (r.waitMs === null) {
+      verified = await widget;
+    } else {
+      const waitMs = r.waitMs;
+      verified = await Promise.race([
+        widget,
+        new Promise<never>((_resolve, reject) => {
+          timer = setTimeout(() => {
+            // First, so the race takes this error rather than the widget's
+            // "Verification cancelled"
+            reject(_rtcLobbyError("Verification timed out. Try again."));
+            turnstileCancel();
+          }, waitMs);
+        }),
+      ]);
     }
+  } catch (error) {
+    // A newer request, or the server stopping, removes the widget
+    if (r.current() === false) throw r.cancelled();
     throw _rtcLobbyError(
       error instanceof Error ? error.message : String(error),
     );
   } finally {
-    hostVerifying = false;
+    if (timer !== null) clearTimeout(timer);
+    r.setVerifying(false);
   }
 
-  if (token !== hostToken || (hostArmed as boolean) === false) {
-    throw _rtcLobbyCancelled();
-  }
+  if (r.current() === false) throw r.cancelled();
 
   try {
-    return await _rtcLobbyRequest(url, "host", LOBBY_HOST, {
-      ...request,
-      turnstile: verified,
-    });
+    return await _rtcLobbyRequest(r.url, r.role, r.type, r.withToken(verified));
   } catch (error) {
     // The lobby refused the token it asked for
     if ((error as RTCLobbyError).turnstile !== undefined) {
