@@ -39,7 +39,7 @@ transports, rooms and lobby have no reference.
 | Other players drawn between snapshots | id, IW | done | #620; `cl_predict_players 1` extrapolates, as QuakeWorld does |
 | Lifts and doors predicted where they will be | Icaro | done | #625 |
 | Lag compensation for hitscan (`sv_antilag`) | FTE | done | #797 |
-| The server and prediction run one copy of NetQuake's traced moves | Icaro | done | `SV_FlyMove`, `SV_WalkMove`, `SV_TryUnstick` and `ClipVelocity` (`src/core/common/nq_phys.ts`); each side supplies its traces, impacts and ground flag |
+| The server and prediction run one copy of NetQuake's traced moves | Icaro | done | #1030; `SV_FlyMove`, `SV_WalkMove`, `SV_TryUnstick` and `ClipVelocity` (`src/core/common/nq_phys.ts`); each side supplies its traces, impacts and ground flag |
 | Per-client `rate`, choke and a move flood limit | id | done | #624 |
 | `showpackets`, `showdrop`, netgraph and packet loss | id | done | #616, #1000; inbound only |
 | Guests can't act as the host; name, chat and color floods are limited | Icaro | done | #294, #322 |
