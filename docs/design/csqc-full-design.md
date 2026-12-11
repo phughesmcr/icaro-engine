@@ -309,7 +309,7 @@ Icaro keeps the rule and its HUD-only fallback, which is today's behaviour:
 
 - The server reads `csprogs.dat` from its own search path when the map spawns
   (QSS `sv_main.c SV_SpawnServer`) and sends its hash and size, or zeroes, in
-  the hello: `ICARO_REVISION` 9 adds two longs after the capability sets
+  the hello: `ICARO_REVISION` 10 adds two longs after the capability sets
   (`protocol_defs.ts`, [protocol-design](protocol-design.md) "The hello").
   Demos record the hello, so a demo knows which program it was made with.
 - The client hashes the file it loads. Live, full CSQC when the hash and size
@@ -581,7 +581,7 @@ The server side follows QSS `sv_main.c SVFTE_BuildSnapshotForClient`,
 
 On the wire it is svc 58 (`svcdp_csqcentities`); 58 and 83 below are
 illegible in `PROTOCOL_ICARO`'s table today (`cl_parse.ts clReaderIcaro`), so
-revision 9 takes them without moving anything. In QSS's form the entity
+PR 8's revision takes them without moving anything. In QSS's form the entity
 number is a short, with `0x8000` for remove and `0x4000` for a third byte, and
 the program's bytes follow with no length (`CLFTE_ParseCSQCEntitiesUpdate`
 reads them by running `CSQC_Ent_Update`). A client that cannot run the
@@ -592,7 +592,7 @@ agent) cannot skip them. So:
 | ------------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------ |
 | 15, 666, 999 (demos only)             | no                             | QSS sends them only with FTE's `PEXT2_REPLACEMENTDELTAS` or DP7                                              |
 | 999 with FTE extensions (QSS demos)   | yes, if the demo's server had any | QSS's, unsized; read only with a loaded program, else `hostError` as now                                 |
-| `PROTOCOL_ICARO`, revision 9          | yes, to clients that sent `enablecsqc` | each update has a short length after the entity number (deviation); the client checks that the program read exactly that many bytes, and skips them when it has no program |
+| `PROTOCOL_ICARO`, PR 8's revision        | yes, to clients that sent `enablecsqc` | each update has a short length after the entity number (deviation); the client checks that the program read exactly that many bytes, and skips them when it has no program |
 
 The length is FTE's "sized" form in spirit (`pr_csqc.c CSQC_ParseEntities`
 takes `sized`), and lets a demo recorded with CSQC entities play back without
@@ -610,7 +610,7 @@ shared signon buffers.
   which needs FTE's `PEXT1_CSQC` and ends the connection when the program has
   no `CSQC_Parse_Event`). The server's progs writes the number and its payload
   itself with `WriteByte`, so the message is unsized and can't be wrapped.
-  Under revision 9 the client reads it as QSS does; a mod that sends it to a
+  From PR 8's revision the client reads it as QSS does; a mod that sends it to a
   client without a program breaks that client, as in QSS. AD's handler is
   empty, so this is late in PR 9. `sendevent` (client to server, QSS
   `PF_cl_sendevent`) needs reading before it is ported.
@@ -899,12 +899,12 @@ order within each follows the "Needs" column, not the number.
 | 0   | This design | S | none | |
 | 1   | The console and event hooks and their builtins (`ConsoleCommand`, `Parse_Print`, `Parse_CenterPrint`, `Parse_Damage`, `InputEvent` for keys, `print`, `cprint`, `serverkey`, `isdemo`, `isserver`, key names); `+showscores`/`-showscores` offered to the program first (QSS `qcinterceptable`) | M | low | |
 | 2   | Hold the program's `cmd` lines until signon ends (deviation, below), which turns AD's custom HUDs on | S | low | |
-| 3   | MD4 `Com_BlockChecksum`; `ICARO_REVISION` 9 with the identity in the hello; full or HUD-only at load; `CSQC_Init`'s first argument; `serverkey`'s `*csprogs` keys; `Parse_StuffCmd` | M | medium (protocol revision) | |
+| 3   | MD4 `Com_BlockChecksum`; `ICARO_REVISION` 10 with the identity in the hello; full or HUD-only at load; `CSQC_Init`'s first argument; `serverkey`'s `*csprogs` keys; `Parse_StuffCmd` | M | medium (protocol revision) | |
 | 4   | `CSQC_UpdateView` and `UpdateViewLoading` with the engine's scene; `clearscene`, `addentities` (engine masks), `setproperty`/`getproperty` for QSS's `VF_*`, `renderscene`, `project`, `unproject`; `drawworld` in `RenderFrame`. Arcane Dimensions runs | M | medium (render path; browser check) | 3 |
 | 5   | `world.ts` state per VM (areanodes, world model), passed explicitly; no behaviour change; bench checksums unchanged | L | high (server hot path) | |
 | 6   | Client edicts and id's builtins for the client; client model precache; `addentity`, `drawmask`/`predraw`, `RF_*`; a stable `Entity` per edict; explicit `frame2`/`lerpfrac`; tags and attachments; client traces, `touchtriggers`, `pushmove`; entity-field reflection | L | high | 4, 5 |
 | 7   | Effects and sound: `sound`, `pointsound`, particles and DarkPlaces' particle spawner, dynamic lights, decals, `te_*`, light styles; `Event_Sound`, `Parse_TempEntity` | L | medium | 6 |
-| 8   | Server: `SendEntity`/`SendFlags`/`pvsflags`, per-client masks on the delta frames, `enablecsqc`; revision 9's sized svc 58 | L | high | 3 |
+| 8   | Server: `SendEntity`/`SendFlags`/`pvsflags`, per-client masks on the delta frames, `enablecsqc`; a revision's sized svc 58 | L | high | 3 |
 | 9   | Client: `CSQC_Ent_Update`/`_Remove`/`_Spawn`, `Read*` builtins, sized and QSS-demo forms; `Parse_Event`, `svcfte_cgamepacket` and `sendevent` | M | high | 6, 8 |
 | 10  | Input and prediction: `Input_Frame`, `getinputstate`, `runstandardplayerphysics` on `pmove`, the `input_*` and `pmove_*` globals, mouse, gyroscope and axis events, cursor modes, `setsensitivityscaler`, gamepad rumble (Gamepad API `vibrationActuator`) | M | high (prediction) | 6 |
 | 11  | 2D on the GPU: the `Draw2D` port of engine-interfaces decision 6; the Canvas 2D overlay goes | L | high (every screen; low-end profile) | |
@@ -935,7 +935,7 @@ case in the data folder, so they need synthetic programs (Testing).
 
 | Where                         | QSS                                          | Icaro                                                     | Why                                                        |
 | ----------------------------- | -------------------------------------------- | --------------------------------------------------------- | ---------------------------------------------------------- |
-| Identity                      | `*csprogs` in the serverinfo string          | hash and size in the revision 9 hello                      | Icaro has no serverinfo string                             |
+| Identity                      | `*csprogs` in the serverinfo string          | hash and size in the revision 10 hello                      | Icaro has no serverinfo string                             |
 | svc 58 on Icaro's protocol    | unsized                                      | sized                                                     | clients without the program, and demos, can skip it        |
 | `renderscene`                 | any number a frame                           | one, until PR 13                                          | the renderer renders one view a frame                      |
 | 2D order                      | GL order, 3D may cover 2D                    | 2D always above, until PR 11                              | the Canvas 2D overlay                                      |
@@ -959,7 +959,7 @@ The maintainer decided these on 2026-12-11, each as recommended.
    send them after `begin`, so AD's `csqcping` survives `hostSpawnF`. The
    alternative is to keep QSS's order and leave AD's custom HUDs refused (the
    player can type `cmd csqcping` after spawning, as now). Decided: hold.
-2. **Revision 9** for the identity and sized CSQC entities, rather than a
+2. **Revision 10** for the identity (revision 9 went to the teleport turn) and, with PR 8, sized CSQC entities, rather than a
    required capability bit. Decided: a revision, as revisions 2 to 8 were.
 3. **MD4** as the hash, for QSS's values. The alternative is the CRC-16 Icaro
    already has (`src/core/common/crc.ts`, id's `crc.c`), simpler but weaker

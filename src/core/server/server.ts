@@ -129,6 +129,9 @@ export class Server {
   declare lastchecktime: number;
   declare name: string;
   declare modelname: string;
+  /** Not in C: the csprogs.dat's `comBlockChecksum` and size, 0 and 0 with none (the hello) */
+  declare csprogsHash: number;
+  declare csprogsSize: number;
   declare worldmodel: Model | null;
   /** @see WinQuake/server.h server_t.model_precache */
   declare modelPrecache: (string | null)[];
@@ -186,6 +189,8 @@ export class Server {
 
     this.name = ""; // map name (max 64)
     this.modelname = ""; // maps/<name>.bsp, for modelPrecache[0]
+    this.csprogsHash = 0;
+    this.csprogsSize = 0;
     this.worldmodel = null; // struct model_s *
     this.skyroomPos = null;
     this.modelPrecache = new Array(MAX_MODELS).fill(null); // NULL terminated

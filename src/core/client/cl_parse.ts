@@ -81,7 +81,12 @@ import { sysFloatTime } from "../../platform/sys.ts";
 import { comEnsureFile, comFindFile } from "../pak/pak.ts";
 import { urlCfgMapPathIsSafe } from "../../platform/sys.ts";
 import { cbufAddServerText, cbufAddText } from "../console/cmd.ts";
-import { cmdExecuteString } from "../console/cmd.ts";
+import {
+  cmdAliasExists,
+  cmdExecuteString,
+  cmdFindCommand,
+} from "../console/cmd.ts";
+import { cvarFindVar } from "../console/cvar.ts";
 import { srcCommand } from "../console/cmd_state.ts";
 import {
   B_ALPHA,
@@ -606,6 +611,8 @@ function clParseIcaroHello() {
   for (let w = 0; w < nopt; w++) {
     clIcaro.optional.push(msgReadLong() >>> 0);
   }
+  clIcaro.csprogsHash = msgReadLong() >>> 0;
+  clIcaro.csprogsSize = msgReadLong() >>> 0;
   if (missing.length > 0) {
     hostError(
       "Server uses Icaro features this client lacks (required " + missing +
@@ -725,6 +732,8 @@ export function clParseServerInfo(): void {
   clIcaro.game = gameClientState.protocolId;
   clIcaro.required.length = 0;
   clIcaro.optional.length = 0;
+  clIcaro.csprogsHash = 0;
+  clIcaro.csprogsSize = 0;
   clResetEntScale();
   clEntscaleFresh = false;
   clStaticScalable = null;
@@ -2215,11 +2224,59 @@ export function clParseStuffText(msg: string): void {
     }
   }
 
+  const csqc = clState.csqcParseStuffCmd;
+  if (csqc === null) {
+    clAddStuffedText(text, local);
+    return;
+  }
+
+  // QSS runs each line as it is read and gives CSQC the ones nothing answers
+  // to, so a line is queued before the next goes to the program, in order
+  let queued = "";
+  let pos = 0;
+  while (pos < text.length) {
+    const end = text.indexOf("\n", pos) + 1;
+    const line = text.substring(pos, end);
+    pos = end;
+    if (clStuffLineIsKnown(line) === true) {
+      queued += line;
+      continue;
+    }
+    if (queued !== "") {
+      clAddStuffedText(queued, local);
+      queued = "";
+    }
+    if (csqc(line) === false) queued = line;
+  }
+  if (queued !== "") clAddStuffedText(queued, local);
+}
+
+function clAddStuffedText(text: string, local: boolean): void {
   if (local === true) {
     cbufAddText(text);
   } else {
     cbufAddServerText(text);
   }
+}
+
+/**
+ * Whether a stuffed line starts with a command, cvar or alias, as QSS's
+ * Cmd_ExecuteString finds one ("//" lines are tried without the slashes).
+ * Not in C: the line isn't run here, the command buffer does.
+ * @see Quakespasm-Spiked Quake/cl_parse.c CL_ParseStuffText
+ */
+function clStuffLineIsKnown(line: string): boolean {
+  let start = 0;
+  while (start < line.length && line.charCodeAt(start) <= 32) start++;
+  if (line.startsWith("//", start)) start += 2;
+  let end = start;
+  while (end < line.length && line.charCodeAt(end) > 32 && line[end] !== ";") {
+    end++;
+  }
+  const name = line.substring(start, end);
+  if (name === "") return true; // nothing to run: not the program's either
+  return cmdFindCommand(name) !== null || cmdAliasExists(name) ||
+    cvarFindVar(name) !== null;
 }
 
 // clReadStatToken's token, and where it stopped
@@ -3374,10 +3431,15 @@ export const clIcaro: {
   game: string;
   required: number[];
   optional: number[];
+  /** the server's csprogs.dat: `comBlockChecksum` and size, 0 and 0 for none */
+  csprogsHash: number;
+  csprogsSize: number;
 } = {
   game: "", // the installed game's (gameClientState.protocolId) once read
   required: [],
   optional: [],
+  csprogsHash: 0,
+  csprogsSize: 0,
 };
 
 /**

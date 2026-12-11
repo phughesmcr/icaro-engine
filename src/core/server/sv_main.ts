@@ -214,6 +214,7 @@ import { serverContext } from "../host/server_context.ts";
 import { ca_dedicated, clientHostState } from "../host/client_host.ts";
 import { svClearDatagramMarks, svCopyServerDatagram } from "./sv_send.ts";
 import { comLoadFile } from "../pak/pak.ts";
+import { comBlockChecksum } from "../common/mdfour.ts";
 import { dotProduct, vectorAdd, vectorCopy } from "../common/mathlib.ts";
 import { modForName } from "../model/model.ts";
 import { modLeafPVS } from "../model/mod_shared.ts";
@@ -412,6 +413,9 @@ export function svSendServerinfo(client: Client): void {
     ICAP_OPT_LERPFINISH | ICAP_OPT_ENTEFFECTS |
       (svEntScaleInUse() ? ICAP_OPT_ENTSCALE : 0),
   );
+  // the csprogs.dat this level was spawned with: hash, then size
+  msgWriteLong(client.message, sv.csprogsHash);
+  msgWriteLong(client.message, sv.csprogsSize);
   msgWriteByte(client.message, svs.maxclients);
 
   if (!coop.value && deathmatch.value) {
@@ -2847,6 +2851,14 @@ export function svSpawnServer(server: string): void {
   const progsData = comLoadFile("progs.dat");
   prLoadProgs(progsData);
   perfMeasure("sv-progs", "sv-spawn-start");
+
+  // Not in C: the client program's identity, for the hello. QSS reads the
+  // file at the same point and keeps its hash in the serverinfo (*csprogs).
+  const csprogs = comLoadFile("csprogs.dat");
+  if (csprogs !== null) {
+    sv.csprogsHash = comBlockChecksum(new Uint8Array(csprogs));
+    sv.csprogsSize = csprogs.byteLength;
+  }
 
   // allocate server memory
   sv.maxEdicts = Math.min(
