@@ -2223,6 +2223,8 @@ export function pscriptEmit(
   pscriptEnsureConfigs(world);
   const head = pscriptFindParticleType(name);
   if (head === null) return false;
+  // Deliberate deviation: paused, QSS's emitters still spawn a type's
+  // countextra and its die 0 particles
   if (frametime <= 0) return true;
   let owed = emitters.get(key);
   if (owed === undefined) {
@@ -2300,7 +2302,8 @@ export function pscriptTrail(
   pscriptEnsureConfigs(world);
   const head = pscriptFindParticleType(name);
   if (head === null) return false;
-  // paused: no trail at all
+  // paused: no trail at all. Deliberate deviation: QSS's cl_tent.c passes
+  // beams host_frametime, so a paused game keeps adding to a lightning beam
   if (frametime <= 0) return true;
   let state = trails.get(key);
   if (state === undefined) {

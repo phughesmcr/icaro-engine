@@ -164,3 +164,27 @@ Deno.test("r_part_maxdecals sizes the pool at the next mark", () => {
     pscriptClearDecals();
   }
 });
+
+Deno.test("a rotated brush entity takes no mark", () => {
+  pscriptClearDecals();
+  const clip = (angles) =>
+    pscriptClipDecal(
+      decalType(),
+      floor(),
+      { angles: new Float32Array(angles), origin: new Float32Array(3) },
+      new Float32Array(3),
+      new Float32Array([0, 0, -1]),
+      new Float32Array([1, 0, 0]),
+      new Float32Array([0, 1, 0]),
+      32,
+      0,
+    );
+  try {
+    clip([0, 45, 0]);
+    assertEqual(decals.count, 0, "rotated");
+    clip([0, 0, 0]);
+    assert(decals.count > 0, "square on");
+  } finally {
+    pscriptClearDecals();
+  }
+});

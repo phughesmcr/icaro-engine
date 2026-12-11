@@ -274,6 +274,14 @@ export function pscriptClipDecal(
 ): void {
   sizePool();
   if (!(size > 0) || model.nodes === null) return;
+  // QSS drops a rotated entity's mark when it comes to draw it
+  const angles = entity?.angles;
+  if (
+    angles !== undefined &&
+    (angles[0] !== 0 || angles[1] !== 0 || angles[2] !== 0)
+  ) {
+    return;
+  }
   _mark.type = t;
   _mark.entity = entity;
   _mark.center.set(center);
