@@ -36,13 +36,12 @@ import type { Node } from "three/webgpu";
 declare module "../core/draw/render_port.ts" {
   /**
    * The three.js texture behind core's GpuTexture handle (gl_model_upload.ts,
-   * gl_playerskin.ts). _cutout marks a fence texture gl_world_meshes.ts alpha-tests,
-   * and _paliashdr is the alias header a translated player skin was built for.
+   * gl_playerskin.ts). _cutout marks a fence texture gl_world_meshes.ts
+   * alpha-tests.
    * (_fullbright, its fullbright layer, is on GpuTexture itself.)
    */
   interface GpuTextureSlots extends THREE.Texture {
     _cutout?: boolean;
-    _paliashdr?: AliasHdr;
   }
 
   /**
@@ -63,7 +62,6 @@ declare module "../core/draw/render_port.ts" {
     _aliasLerpMaterial?: AliasMaterial | null;
     _playerMaterial?: AliasMaterial | null;
     _playerSkinTexture?: GpuTexture | null;
-    _skinRetranslated?: AliasHdr;
     // gl_mesh.ts glDrawAliasShadow
     _aliasShadowMesh?: QuakeObject3D<THREE.Mesh> | null;
     _aliasShadowGeo?: THREE.BufferGeometry | null;

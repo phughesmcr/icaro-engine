@@ -1582,9 +1582,10 @@ function hostKillF(ctx: CmdExecutionContext) {
   }
 
   if (hostState.svPlayer!.v.health <= 0) {
+    // id's text says "allready"; QuakeSpasm and Ironwail spell it "already"
     svClientPrintf(
       hostCtxClient(ctx),
-      "Can't suicide -- allready dead!\n",
+      "Can't suicide -- already dead!\n",
     );
     return;
   }
@@ -2717,7 +2718,8 @@ function hostPreSpawnF(ctx: CmdExecutionContext) {
 
   const hostClient = hostCtxClient(ctx);
   if (hostClient.spawned) {
-    conPrintf("prespawn not valid -- allready spawned\n");
+    // id's text says "allready"; QuakeSpasm and Ironwail spell it "already"
+    conPrintf("prespawn not valid -- already spawned\n");
     return;
   }
 
@@ -2737,7 +2739,8 @@ function hostSpawnF(ctx: CmdExecutionContext) {
 
   const hostClient = hostCtxClient(ctx);
   if (hostClient.spawned) {
-    conPrintf("Spawn not valid -- allready spawned\n");
+    // id's text says "allready"; QuakeSpasm and Ironwail spell it "already"
+    conPrintf("Spawn not valid -- already spawned\n");
     return;
   }
 

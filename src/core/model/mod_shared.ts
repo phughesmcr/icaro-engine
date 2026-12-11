@@ -113,6 +113,11 @@ export function modSubdivideSurfaceHook(s: MSurface): void {
   defaultModelCache.subdivideSurface(s);
 }
 
+/** Delegates to the registered renderer's `polyForUnlitSurface` hook. */
+export function modPolyForUnlitSurfaceHook(s: MSurface): void {
+  defaultModelCache.polyForUnlitSurface(s);
+}
+
 /** Delegates to the registered renderer's `makeAliasModelDisplayLists` hook. */
 export function modMakeAliasModelDisplayListsHook(
   mod: Model,

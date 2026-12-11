@@ -1511,8 +1511,8 @@ export function scrUpdateScreen(): void {
     csqcDrewView = clState.csqcUpdateView !== null && clState.csqcUpdateView();
     if (csqcDrewView === false) vRenderView();
 
-    // R_WarpScreen (Fitz/QS r_waterwarp 1), then R_GammaCorrect (QuakeSpasm
-    // GLSLGamma_GammaCorrect) on the finished view
+    // R_WarpScaleView (Ironwail r_waterwarp 1), then R_GammaCorrect
+    // (QuakeSpasm GLSLGamma_GammaCorrect) on the finished view
     clState.clRenderer.endFrame(clFrame);
   }
 

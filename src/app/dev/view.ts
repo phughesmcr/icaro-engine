@@ -175,7 +175,7 @@ export async function set(view: DevView): Promise<DevViewResult> {
     await agentStep({ buttons: "" }, 2);
   }
 
-  const at = Array.from(clEntities[cl.viewentity].origin);
+  const at = Array.from(clEntities[cl.playerentity].origin);
   const facing = Array.from(cl.viewangles);
   if (
     origin !== null &&
