@@ -559,12 +559,12 @@ async function startMapClient(address) {
   if (_startMap === null) {
     _startMap = (async () => {
       const { TD_WithBasePak } = await import("../../support/test_data.js");
-      const { headless_init, headless_map } = await import(
+      const { headlessInit, headlessMap } = await import(
         "../../../src/app/headless_host.ts"
       );
       const { contentGame } = await import("../../../src/app/client_games.ts");
-      await TD_WithBasePak((pak) => headless_init(contentGame, { pak }));
-      await headless_map("start");
+      await TD_WithBasePak((pak) => headlessInit(contentGame, { pak }));
+      await headlessMap("start");
     })();
   }
   await _startMap;

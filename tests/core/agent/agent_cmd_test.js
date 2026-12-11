@@ -11,7 +11,7 @@ import {
   Agent_NewGame,
   Agent_Tics,
 } from "../../../src/core/agent/agent.ts";
-import { headless_frame } from "../../../src/app/headless_host.ts";
+import { headlessFrame } from "../../../src/app/headless_host.ts";
 import "../../../src/core/host/host.ts";
 import { svs } from "../../../src/core/server/server.ts";
 import { cvarVariableValue } from "../../../src/core/console/cvar.ts";
@@ -64,7 +64,7 @@ Deno.test({
     // The host runs its own frames, slower than one per tic, as a busy or
     // throttled browser tab does
     Agent_Attach("realtime");
-    const driver = setInterval(() => headless_frame(), 60);
+    const driver = setInterval(() => headlessFrame(), 60);
     try {
       const frame = hostTiming.hostFramecount;
       const echo = await Agent_Command("echo realtime-echo");
@@ -96,7 +96,7 @@ Deno.test({
   fn: async () => {
     await call("start", { map: GD_MAPS.level, skill: 1, seed: 1 });
     Agent_Attach("realtime");
-    const driver = setInterval(() => headless_frame(), 20);
+    const driver = setInterval(() => headlessFrame(), 20);
     try {
       // what -listen 4 sets up at start (host.c Host_FindMaxClients)
       await Agent_Command("disconnect\nmaxplayers 4");

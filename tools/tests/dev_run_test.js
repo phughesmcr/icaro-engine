@@ -48,7 +48,7 @@ Deno.test("dev-run: a script loads a map and reads state", async () => {
     const echoed = await s.cmd("echo from the script");
     const observation = await s.step(36, { buttons: "forward" });
     const since = await s.log(mark);
-    const refusal = await s.dev("guard", "Dev_WriteRefusal");
+    const refusal = await s.dev("guard", "devWriteRefusal");
     return { state, echoed, observation, since, refusal, mark };
   }`;
   const result = await withScript(script, (dir) => dev_run("script.js", dir));
@@ -274,13 +274,13 @@ Deno.test("dev guard: a write needs a local game with no guest", async () => {
       "before a map",
     );
     await assertRejects(
-      () => s.dev("guard", "Dev_CheckWrite", "edit"),
+      () => s.dev("guard", "devCheckWrite", "edit"),
       /edit refused/,
       "a dev write before a map",
     );
 
     await s.map(GD_BASE_MAPS.hub);
-    await s.dev("guard", "Dev_CheckWrite", "edit");
+    await s.dev("guard", "devCheckWrite", "edit");
     // a guest, as a hosted room has: active, and not on the loopback socket
     await s.eval(async (load) => {
       const { svs } = await load("src/core/server/server.ts");
@@ -293,7 +293,7 @@ Deno.test("dev guard: a write needs a local game with no guest", async () => {
       "with a guest",
     );
     assertJson(
-      await s.dev("guard", "Dev_WriteRefusal"),
+      await s.dev("guard", "devWriteRefusal"),
       "client 1 is not the loopback one",
       "the reason",
     );

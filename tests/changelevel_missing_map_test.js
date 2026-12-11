@@ -3,9 +3,9 @@
 
 import { assert } from "./support/assert.js";
 import {
-  headless_frame,
-  headless_init,
-  headless_map,
+  headlessFrame,
+  headlessInit,
+  headlessMap,
 } from "../src/app/headless_host.ts";
 import { contentGame } from "../src/app/client_games.ts";
 import { cls } from "../src/core/client/client.ts";
@@ -18,8 +18,8 @@ import { TD_WithBasePak } from "./support/test_data.js";
 import { sprintf } from "../src/core/console/sprintf.ts";
 
 Deno.test("changelevel: a missing map ends the game with Host_Error", async () => {
-  await TD_WithBasePak((pak) => headless_init(contentGame, { pak }));
-  await headless_map(GD_BASE_MAPS.hub);
+  await TD_WithBasePak((pak) => headlessInit(contentGame, { pak }));
+  await headlessMap(GD_BASE_MAPS.hub);
 
   let output = "";
   conSetPrintFunctions(
@@ -30,10 +30,10 @@ Deno.test("changelevel: a missing map ends the game with Host_Error", async () =
     cbufAddText("changelevel nosuchmap\n");
     // The browser build looks for the file first, so the error takes frames
     for (let i = 0; i < 500 && sv.active; i++) {
-      headless_frame();
+      headlessFrame();
       await new Promise((resolve) => setTimeout(resolve, 0));
     }
-    for (let i = 0; i < 10; i++) headless_frame();
+    for (let i = 0; i < 10; i++) headlessFrame();
   } finally {
     conSetPrintFunctions(null, null);
   }
@@ -47,6 +47,6 @@ Deno.test("changelevel: a missing map ends the game with Host_Error", async () =
   assert(output.split("Fetching ").length === 2, "fetched once: " + output);
 
   // A new game starts normally afterwards
-  await headless_map(GD_BASE_MAPS.hub);
+  await headlessMap(GD_BASE_MAPS.hub);
   assert(sv.active === true, "no new game");
 });

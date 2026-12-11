@@ -90,7 +90,7 @@ async function build_base(dir: string): Promise<string> {
   return pak;
 }
 
-// session.ts DevOpenOptions to headless_init's options
+// session.ts DevOpenOptions to headlessInit's options
 async function headless_options(options: Record<string, unknown>, dir: string) {
   const { backend: _backend, base, game, args = [], ...unknown } = options;
   if (Object.keys(unknown).length > 0) {
@@ -141,9 +141,9 @@ async function headless_options(options: Record<string, unknown>, dir: string) {
   // maps listing expects. Without one, only the built pak is mounted.
   if (chosen === "icaro") {
     const pak = await build_base(dir);
-    if (games.length === 0) return { pak, pak_sequence: false, argv };
+    if (games.length === 0) return { pak, pakSequence: false, argv };
     const { GD_ICARO_DIR } = await import("../../gamedata/game_data.ts");
-    return { pak, pak_sequence: true, base: GD_ICARO_DIR, argv };
+    return { pak, pakSequence: true, base: GD_ICARO_DIR, argv };
   }
   return mcp.agent_mcp_headless_options({
     base: chosen,
@@ -164,10 +164,10 @@ async function open(options: Record<string, unknown>, dir: string) {
   const headless = await import("../../src/app/headless_host.ts");
   const { contentGame } = await import("../../src/app/client_games.ts");
 
-  await headless.headless_init(contentGame, opts);
+  await headless.headlessInit(contentGame, opts);
   // quake.rc runs on the first frames
   for (let i = 0; i < 10; i++) {
-    headless.headless_frame();
+    headless.headlessFrame();
     await new Promise((resolve) => setTimeout(resolve, 0));
   }
   ops().attach();

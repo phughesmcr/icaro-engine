@@ -29,7 +29,7 @@ productsSet(quakeProducts);
 // content gets ?base=icaro&game=<game> before anything reads it
 // (urlCfgDefaultGameSearch), so the launcher, a reload and a shared link all
 // see the game
-function DefaultGame_Apply() {
+function defaultGameApply() {
   const meta = document.querySelector('meta[name="icaro-game"]');
   const search = urlCfgDefaultGameSearch(
     location.search,
@@ -42,7 +42,7 @@ function DefaultGame_Apply() {
     location.pathname + search + location.hash,
   );
 }
-DefaultGame_Apply();
+defaultGameApply();
 
 // The engine starts downloading now, in parallel with the intro page. A
 // failure is reported where main() awaits it, not as an unhandled rejection
@@ -58,7 +58,7 @@ enginePromise.then((module) => {
 // until the engine has loaded.
 pwaInitLaunchQueue(
   window,
-  () => engine !== null && engine.Engine_IsPlaying(),
+  () => engine !== null && engine.engineIsPlaying(),
 );
 
 // Web-only: sw.js caches the game for offline play and instant repeat
@@ -68,7 +68,7 @@ pwaInitLaunchQueue(
 // the engine then doesn't ask for them again. ?sw=off unregisters it.
 // Not on desktop: the host serves the files from disk on a new loopback port
 // each launch, so a worker's cache would only fill the profile.
-function SW_Register() {
+function swRegister() {
   if (
     typeof navigator === "undefined" ||
     !("serviceWorker" in navigator) ||
@@ -105,7 +105,7 @@ function SW_Register() {
   if (document.readyState === "complete") register();
   else window.addEventListener("load", register);
 }
-SW_Register();
+swRegister();
 
 async function main() {
   try {
@@ -155,8 +155,8 @@ async function main() {
       [...desktop.argv] :
       urlArgv;
 
-    const { Engine_Start } = await enginePromise;
-    await Engine_Start({
+    const { engineStart } = await enginePromise;
+    await engineStart({
       desktop,
       urlCfg,
       urlParams,

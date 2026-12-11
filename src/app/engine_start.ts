@@ -27,7 +27,7 @@ import {
 import { game_client_state } from "../core/game/game_client.ts";
 import type { ClientPic } from "../core/game/game_module.ts";
 import { contentGame } from "./client_games.ts";
-import { HostGuard_Create } from "./host_guard.ts";
+import { hostGuardCreate } from "./host_guard.ts";
 import {
   cvarRegisterVariable,
   cvarSetTransient,
@@ -48,10 +48,10 @@ import { pakDropPrefetched } from "../platform/pak_prefetch.ts";
 import {
   host_serverworker,
   type ServerWorker,
-  ServerWorker_Start,
-  ServerWorker_Wanted,
+  serverWorkerStart,
+  serverWorkerWanted,
 } from "./server_worker_link.ts";
-import type { SW_Mount } from "./server_worker_protocol.ts";
+import type { SWMount } from "./server_worker_protocol.ts";
 import { SCR_ModalMessage, SCR_SetA11yHook } from "../core/draw/gl_screen.ts";
 import { clSetPrintHook } from "../core/client/cl_parse.ts";
 import { keyState } from "../core/keys/key_state.ts";
@@ -79,10 +79,10 @@ import {
   netLobbyServer,
   netUnconfirmedLobby,
 } from "../core/net/net_main.ts";
-import { NET_RegisterBrowserTransports } from "./net_browser.ts";
+import { netRegisterBrowserTransports } from "./net_browser.ts";
 import { cl, cls } from "../core/client/client.ts";
 import { sv } from "../core/server/server.ts";
-import { R_CreateBrowserRenderer } from "./render_browser.ts";
+import { rCreateBrowserRenderer } from "./render_browser.ts";
 import {
   vidInit,
   vidSetRendererOverride,
@@ -157,9 +157,9 @@ import type { URLCfgConfig } from "../platform/browser/url_config.ts";
 
 declare global {
   interface Window {
-    /** The agent API (Agent_API) */
-    icaro: ReturnType<typeof Agent_API>;
-    // Set for debugging from the browser's console (Engine_Start)
+    /** The agent API (agentAPI) */
+    icaro: ReturnType<typeof agentAPI>;
+    // Set for debugging from the browser's console (engineStart)
     Cbuf_AddText: typeof cbufAddText;
     cls: typeof cls;
     cl: typeof cl;
@@ -168,8 +168,8 @@ declare global {
   }
 }
 
-/** What Engine_Start needs from main.ts. */
-export interface Engine_StartArgs {
+/** What engineStart needs from main.ts. */
+export interface EngineStartArgs {
   /** what desktopInit returned (null in a standard browser tab) */
   desktop: DesktopSessionConfig | null;
   /** urlCfgParse's result */
@@ -186,19 +186,19 @@ export interface Engine_StartArgs {
 }
 
 /** The renderer, which vidInit has made by the time anything asks. */
-function Engine_Renderer(): RendererLike {
+function engineRenderer(): RendererLike {
   if (vidState.renderer === null) throw new Error("no renderer yet");
   return vidState.renderer;
 }
 
 // The page's canvas: the browser's renderer is three's, whose domElement is
 // one. The port types it without the DOM (vid_state.ts RendererLike)
-function Engine_Canvas(): HTMLCanvasElement {
-  return Engine_Renderer().domElement as HTMLCanvasElement;
+function engineCanvas(): HTMLCanvasElement {
+  return engineRenderer().domElement as HTMLCanvasElement;
 }
 
 /** Whether a game (not a demo) is running: what a PWA relaunch asks. */
-export function Engine_IsPlaying(): boolean {
+export function engineIsPlaying(): boolean {
   return cls.state === ca_connected && cls.demoplayback === false;
 }
 
@@ -206,7 +206,7 @@ export function Engine_IsPlaying(): boolean {
  * Registers or removes the WebMCP tools when the webmcp cvar changes (it is 0
  * by default, so nothing is registered until the player opts in).
  */
-function WebMCP_Frame() {
+function webMcpFrame() {
   // WebMCP checks goto's pos only for its length, so its type is looser than
   // Agent_Goto's; any page script can pass window.icaro.goto the same
   const result = webMcpSync(window.icaro as WebMCPApi, webmcp.value !== 0);
@@ -256,7 +256,7 @@ const a11ySources = {
 
 // The screen reader's view of the game and menus. Set up before the first
 // frame, so its live regions are in the page before anything is said
-function A11y_Start() {
+function a11yStart() {
   a11yInit(a11ySources);
   SCR_SetA11yHook((str, prompt) =>
     prompt ? a11yPrompt(str) : a11yCenterPrint(str)
@@ -268,7 +268,7 @@ function A11y_Start() {
  * Decodes a PNG in the mounted paks, for GameClient.loadPics. Null when there
  * is no such file or it can't be decoded.
  */
-async function Engine_LoadPNGPic(path: string): Promise<ClientPic> {
+async function engineLoadPNGPic(path: string): Promise<ClientPic> {
   const file = COM_FindFile(path);
   // COM_AddEnginePak has already warned about a pak that didn't load
   if (file === null) return null;
@@ -293,7 +293,7 @@ const parms = {
 };
 
 // window.icaro: the agent API. Always present; it does nothing until called.
-function Agent_API() {
+function agentAPI() {
   return Object.freeze({
     help: () => Agent_Help(),
     attach: (mode = "lockstep") => Agent_Attach(mode),
@@ -322,14 +322,14 @@ function Agent_API() {
     menu_rows: () => Agent_Menu(),
     screenshot: (width = 320) =>
       Agent_Screenshot(
-        Engine_Canvas(),
+        engineCanvas(),
         Draw_GetOverlayCanvas(),
         width,
       ),
     view_buffers: (width = 84, height = 0) => Agent_ViewBuffers(width, height),
     screen_rgba: (width = 84, height = 0, overlay = true) =>
       Agent_ScreenRGBA(
-        Engine_Canvas(),
+        engineCanvas(),
         overlay === true ? Draw_GetOverlayCanvas() : null,
         width,
         height,
@@ -342,8 +342,8 @@ function Agent_API() {
  * waited for the intro page; this loads the paks, starts the host and the
  * frame loop.
  */
-export async function Engine_Start(
-  { desktop, urlCfg, urlParams, base, basedir, id1dir, argv }: Engine_StartArgs,
+export async function engineStart(
+  { desktop, urlCfg, urlParams, base, basedir, id1dir, argv }: EngineStartArgs,
 ): Promise<void> {
   if (desktop !== null && desktop.renderer !== null) {
     vidSetRendererOverride(desktop.renderer);
@@ -463,7 +463,7 @@ export async function Engine_Start(
   // The console prints only from hostInit on, so why the server stays on
   // the page waits for it
   let serverWorker: ServerWorker | null = null;
-  const wanted = ServerWorker_Wanted({
+  const wanted = serverWorkerWanted({
     url: urlCfg.serverWorker,
     agent: urlCfg.agent !== null,
   });
@@ -472,12 +472,12 @@ export async function Engine_Start(
     // The default asks for it, so the desktop app says nothing
     serverWorkerNote = null;
   } else if (wanted.use === true) {
-    const mounts: SW_Mount[] = [
+    const mounts: SWMount[] = [
       { kind: "engine", url: COM_ENGINE_PAK_URL },
       { kind: "sequence", url: id1dir + "/pak0.pak" },
     ];
     for (const path of gameDirs) mounts.push({ kind: "gamedir", path });
-    const started = await ServerWorker_Start({
+    const started = await serverWorkerStart({
       baseURL: location.href,
       argv: parms.argv,
       game: game.name,
@@ -496,10 +496,10 @@ export async function Engine_Start(
   }
 
   // Register browser remote transports and client host before hostInit
-  NET_RegisterBrowserTransports();
+  netRegisterBrowserTransports();
   // The Renderer port (docs/design/engine-interfaces.md 2.5), plus the three.js
   // camera and scene for WebXR. Not `renderer`: that is vid.ts's device.
-  const browserRenderer = R_CreateBrowserRenderer();
+  const browserRenderer = rCreateBrowserRenderer();
   const clhost = clHostRegister({
     vid,
     renderer: browserRenderer.renderer,
@@ -554,7 +554,7 @@ export async function Engine_Start(
   }
 
   const gameClient = game_client_state.client;
-  if (gameClient !== null) await gameClient.loadPics(Engine_LoadPNGPic);
+  if (gameClient !== null) await gameClient.loadPics(engineLoadPNGPic);
 
   // Check URL parameters for auto-join
   const roomId = urlParams.get("room");
@@ -594,9 +594,9 @@ export async function Engine_Start(
   // Initialize WebXR (creates rig, offers VR session — must be after hostInit)
   xrInit(browserRenderer.scene);
 
-  window.icaro = Agent_API();
-  WebMCP_Frame();
-  A11y_Start();
+  window.icaro = agentAPI();
+  webMcpFrame();
+  a11yStart();
   if (urlCfg.agent !== null) Agent_Attach(urlCfg.agent);
   if (urlCfg.map !== null && roomId === null) {
     Agent_NewGame(urlCfg.map, urlCfg.skill, urlCfg.listen !== null)
@@ -628,7 +628,7 @@ export async function Engine_Start(
   // ticks, so all of them share one clock.
   // timestamp is in ms; returns false when it ran no frame. host_guard.ts
   // keeps a throw from ending any of them.
-  const guardedHostFrame = HostGuard_Create();
+  const guardedHostFrame = hostGuardCreate();
   const frame = function (timestamp: number) {
     const newtime = timestamp / 1000;
     const time = newtime - oldtime;
@@ -639,7 +639,7 @@ export async function Engine_Start(
     oldtime = newtime;
 
     // Before the lockstep check, so the webmcp cvar applies in lockstep too
-    WebMCP_Frame();
+    webMcpFrame();
     // Before it too: the menu is mirrored while an agent drives
     a11yFrame(timestamp);
 
@@ -651,7 +651,7 @@ export async function Engine_Start(
   };
   const loopFrame = hostHiddenInit(frame);
   vidStartFrameLoop(
-    Engine_Renderer(),
+    engineRenderer(),
     loopFrame,
     () => vidUncappedInterval(host_maxfps.value, cls.timedemo === true),
   );

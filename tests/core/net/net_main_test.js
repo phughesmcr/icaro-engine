@@ -16,11 +16,11 @@ const { netGetMessage, netSendUnreliableMessage, netSendMessage } =
   await import("../../../src/core/net/net_main.ts");
 const netMain = await import("../../../src/core/net/net_main.ts");
 const net_qsocket = await import("../../../src/core/net/net_qsocket.ts");
-const { NET_RegisterBrowserTransports } = await import(
+const { netRegisterBrowserTransports } = await import(
   "../../../src/app/net_browser.ts"
 );
 const { FakeRTCPeerConnection } = await import("../../support/fake_webrtc.js");
-NET_RegisterBrowserTransports();
+netRegisterBrowserTransports();
 const common = await import("../../../src/core/common/common.ts");
 const sprintf_ns = await import("../../../src/core/console/sprintf.ts");
 const cmd = await import("../../../src/core/console/cmd.ts");

@@ -741,7 +741,7 @@ export function urlCfgGameSwitchSearch(
   }
   const renderer = urlCfgRenderer(old);
   if (renderer !== null) out.set("renderer", renderer);
-  if (old.get("sw") === "off") out.set("sw", "off"); // src/app/main.ts SW_Register
+  if (old.get("sw") === "off") out.set("sw", "off"); // src/app/main.ts swRegister
   for (const [name, value] of cfg.cvars) out.set("cfg." + name, value);
 
   return "?" + out.toString();

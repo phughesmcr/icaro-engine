@@ -6,10 +6,10 @@
 
 import process from "node:process";
 import {
-  headless_connect,
   HEADLESS_FRAMETIME,
-  headless_init,
-  headless_run,
+  headlessConnect,
+  headlessInit,
+  headlessRun,
 } from "../../src/app/headless_host.ts";
 import { contentGame } from "../../src/app/client_games.ts";
 import { read } from "../../src/app/dev/netplay.ts";
@@ -227,7 +227,7 @@ async function play(
   const moves = commands.slice().sort((a, b) => a.at - b.at);
   const start = performance.now();
   let next = 0;
-  await headless_run(seconds, () => {
+  await headlessRun(seconds, () => {
     const time = (performance.now() - start) / 1000;
     while (next < moves.length && moves[next].at <= time) {
       cbufAddText(moves[next++].cmd + "\n");
@@ -482,9 +482,9 @@ async function main() {
     // Above countSocketBytes: it counts what really goes on the socket
     socket_impaired = netplay_impair_websocket(config.profile, config.seed);
   }
-  await headless_init(contentGame, {
+  await headlessInit(contentGame, {
     pak: config.pak,
-    pak_sequence: true,
+    pakSequence: true,
     websocket: true,
   });
 
@@ -498,7 +498,7 @@ async function main() {
         "net_fakeloss " + loss + "\n",
     );
   }
-  await headless_connect(config.url);
+  await headlessConnect(config.url);
   if (config.fps > 0) frametime = 1 / config.fps;
   // The next client joins after this: get out of its way
   if (config.join.length > 0) {
@@ -507,16 +507,16 @@ async function main() {
   report({ type: "ready" });
 
   // Stay connected while the others sign on
-  if (await headless_run(600, () => orders.go, frametime) === false) {
+  if (await headlessRun(600, () => orders.go, frametime) === false) {
     throw new Error("no go from the harness");
   }
-  await headless_run(config.settle, undefined, frametime);
+  await headlessRun(config.settle, undefined, frametime);
   report({ type: "result", result: await measure(config) });
 
   // Stay in the game until every client has measured: it sees the others
-  await headless_run(60, () => orders.quit, frametime);
+  await headlessRun(60, () => orders.quit, frametime);
   cbufAddText("disconnect\n");
-  await headless_run((lag + jitter) / 1000 + 0.2); // let it get there
+  await headlessRun((lag + jitter) / 1000 + 0.2); // let it get there
   Deno.exit(0);
 }
 

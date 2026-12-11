@@ -4,7 +4,7 @@
 // built by synthetic_progs.js; the engine runs headless.
 
 import { assert, assertEqual } from "../../support/assert.js";
-import { headless_init, headless_map } from "../../../src/app/headless_host.ts";
+import { headlessInit, headlessMap } from "../../../src/app/headless_host.ts";
 import { contentGame } from "../../../src/app/client_games.ts";
 import { GD_BASE_MAPS } from "../../../gamedata/game_data.ts";
 import { TD_WithBasePak } from "../../support/test_data.js";
@@ -71,8 +71,8 @@ import { sbar_state } from "../../../src/games/quake/sbar_state.ts";
 import { STAT_HEALTH } from "../../../src/games/quake/quakedef.ts";
 
 // hostInit runs once per process; the tests share this host and run in order
-await TD_WithBasePak((pak) => headless_init(contentGame, { pak }));
-await headless_map(GD_BASE_MAPS.hub);
+await TD_WithBasePak((pak) => headlessInit(contentGame, { pak }));
+await headlessMap(GD_BASE_MAPS.hub);
 globalThis.window ??= { devicePixelRatio: 1 };
 
 // builtin numbers the programs use; 999 is pfFixme
@@ -567,7 +567,7 @@ Deno.test("csqc: an autocvar_ function global with a bad value still loads", () 
 // last: a program error is a hostError, which disconnects
 for (const where of ["CSQC_Init", "CSQC_DrawHud", "CSQC_Shutdown"]) {
   Deno.test(`csqc: an error in ${where} unloads the program`, async () => {
-    await headless_map(GD_BASE_MAPS.hub);
+    await headlessMap(GD_BASE_MAPS.hub);
     assert(clQcvm.progs === null, "headless loaded a program at signon");
     const functions = {
       CSQC_Init: [["registercommand", "csqctest_error"]],
@@ -597,7 +597,7 @@ for (const where of ["CSQC_Init", "CSQC_DrawHud", "CSQC_Shutdown"]) {
 }
 
 Deno.test("csqc: a builtin given an edict there is none of is a program error", async () => {
-  await headless_map(GD_BASE_MAPS.hub);
+  await headlessMap(GD_BASE_MAPS.hub);
   load({ CSQC_DrawHud: [["etos", 1 << 24]] });
 
   let thrown = null;
@@ -618,7 +618,7 @@ Deno.test("csqc: a builtin given an edict there is none of is a program error", 
 
 // a TypeError out of the interpreter is no hostError: the client stays
 Deno.test("csqc: any other throw unloads too, and the next program runs", async () => {
-  await headless_map(GD_BASE_MAPS.hub);
+  await headlessMap(GD_BASE_MAPS.hub);
   load({ CSQC_DrawHud: [["etos", 1]] });
   // the builtin table is shared by every program: put etos back
   const builtins = clQcvm.prBuiltins;

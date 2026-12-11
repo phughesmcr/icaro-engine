@@ -12,10 +12,10 @@ const rtc = await import("../../../../src/platform/browser/net/net_webrtc.ts");
 const relayModule = await import(
   "../../../../src/platform/browser/net/net_rtcrelay.ts"
 );
-const { NET_RegisterBrowserTransports } = await import(
+const { netRegisterBrowserTransports } = await import(
   "../../../../src/app/net_browser.ts"
 );
-NET_RegisterBrowserTransports();
+netRegisterBrowserTransports();
 const { svc_disconnect } = await import(
   "../../../../src/games/shared/protocol.ts"
 );

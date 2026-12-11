@@ -5,10 +5,10 @@
 
 import { assert, assertEqual } from "../support/assert.js";
 import {
-  headless_frame,
-  headless_init,
-  headless_map,
-  headless_wait_signon,
+  headlessFrame,
+  headlessInit,
+  headlessMap,
+  headlessWaitSignon,
 } from "../../src/app/headless_host.ts";
 import { contentGame } from "../../src/app/client_games.ts";
 import { cl, cls } from "../../src/core/client/client.ts";
@@ -17,27 +17,27 @@ import { GD_BASE_MAPS } from "../../gamedata/game_data.ts";
 import { TD_WithBasePak } from "../support/test_data.js";
 
 Deno.test("headless: playdemo plays a demo record and stop made", async () => {
-  await TD_WithBasePak((pak) => headless_init(contentGame, { pak }));
-  await headless_map(GD_BASE_MAPS.hub);
+  await TD_WithBasePak((pak) => headlessInit(contentGame, { pak }));
+  await headlessMap(GD_BASE_MAPS.hub);
 
   cbufAddText("record headless_stop " + GD_BASE_MAPS.hub + "\n");
-  headless_frame();
-  await headless_wait_signon();
-  for (let i = 0; i < 36; i++) headless_frame();
+  headlessFrame();
+  await headlessWaitSignon();
+  for (let i = 0; i < 36; i++) headlessFrame();
   assert(cls.demorecording === true, "not recording");
 
   cbufAddText("stop\n");
-  headless_frame();
+  headlessFrame();
   assert(cls.demorecording === false, "still recording");
   assert(cls.demofile === null, "demo file still open");
 
   // the host has no storage, so the demo is only in memory
   cbufAddText("disconnect\n");
-  headless_frame();
+  headlessFrame();
   cbufAddText("playdemo headless_stop\n");
-  headless_frame();
+  headlessFrame();
   assert(cls.demoplayback === true, "the demo was not found");
-  await headless_wait_signon();
+  await headlessWaitSignon();
   assert(
     cl.worldmodel.name === "maps/" + GD_BASE_MAPS.hub + ".bsp",
     "the demo did not load its map",
@@ -47,14 +47,14 @@ Deno.test("headless: playdemo plays a demo record and stop made", async () => {
 // continues the game the test above started the host with
 Deno.test("headless: record while connected makes a demo that plays", async () => {
   cbufAddText("disconnect\n");
-  headless_frame();
-  await headless_map(GD_BASE_MAPS.hub);
-  for (let i = 0; i < 36; i++) headless_frame();
+  headlessFrame();
+  await headlessMap(GD_BASE_MAPS.hub);
+  for (let i = 0; i < 36; i++) headlessFrame();
   // the head must survive the server's "reconnect"
   cbufAddText("changelevel " + GD_BASE_MAPS.hub + "\n");
-  for (let i = 0; i < 4; i++) headless_frame();
-  await headless_wait_signon();
-  for (let i = 0; i < 36; i++) headless_frame();
+  for (let i = 0; i < 4; i++) headlessFrame();
+  await headlessWaitSignon();
+  for (let i = 0; i < 36; i++) headlessFrame();
   const viewentity = cl.viewentity;
   const models = cl.modelPrecache.length;
   assert(cl.validsequence !== 0, "no packet entities yet");
@@ -69,18 +69,18 @@ Deno.test("headless: record while connected makes a demo that plays", async () =
   cbufExecute();
   assert(cls.demorecording === true, "not recording");
   assert(cls.demowaiting === true, "not waiting for a full update");
-  for (let i = 0; i < 36; i++) headless_frame();
+  for (let i = 0; i < 36; i++) headlessFrame();
   assert(cls.demowaiting === false, "no full update arrived");
 
   cbufAddText("stop\n");
-  headless_frame();
+  headlessFrame();
   cbufAddText("disconnect\n");
-  headless_frame();
+  headlessFrame();
   cbufAddText("playdemo headless_midgame\n");
-  headless_frame();
+  headlessFrame();
   assert(cls.demoplayback === true, "the demo was not found");
-  await headless_wait_signon();
-  for (let i = 0; i < 12; i++) headless_frame();
+  await headlessWaitSignon();
+  for (let i = 0; i < 12; i++) headlessFrame();
   assertEqual(cl.worldmodel.name, "maps/" + GD_BASE_MAPS.hub + ".bsp");
   assertEqual(cl.viewentity, viewentity);
   assertEqual(cl.modelPrecache.length, models);

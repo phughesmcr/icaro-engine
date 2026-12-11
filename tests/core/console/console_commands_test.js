@@ -5,9 +5,9 @@
 
 import { assert, assertJson } from "../../support/assert.js";
 import {
-  headless_frame,
-  headless_init,
-  headless_map,
+  headlessFrame,
+  headlessInit,
+  headlessMap,
 } from "../../../src/app/headless_host.ts";
 import { contentGame } from "../../../src/app/client_games.ts";
 import { GD_MAPS } from "../../../gamedata/game_data.ts";
@@ -36,8 +36,8 @@ import { r_refdef, vpn } from "../../../src/core/draw/render.ts";
 import { vectorCopy } from "../../../src/core/common/mathlib.ts";
 
 // hostInit runs once per process; the tests share this host and run in order
-await headless_init(contentGame);
-await headless_map(GD_MAPS.level);
+await headlessInit(contentGame);
+await headlessMap(GD_MAPS.level);
 
 const CONFIG_KEY = "quake_config";
 const FILE_PREFIX = "icaro_file_";
@@ -49,7 +49,7 @@ function output(fn, frames = 0) {
   try {
     fn();
     cbufExecute();
-    for (let i = 0; i < frames; i++) headless_frame();
+    for (let i = 0; i < frames; i++) headlessFrame();
   } finally {
     conSetAgentHook(null);
   }

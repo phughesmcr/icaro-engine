@@ -213,10 +213,10 @@ Deno.test("dev-mcp: dev's description lists every dev function", async () => {
     const source = await Deno.readTextFile(
       ROOT + "src/app/dev/" + entry.name,
     );
-    // Dev_ exports are helpers for the engine's own callers
+    // dev* exports (devMatches) are helpers for the engine's own callers
     const exported = [
       ...source.matchAll(/^export (?:async )?function (\w+)/gm),
-    ].map((m) => m[1]).filter((name) => name.startsWith("Dev_") === false)
+    ].map((m) => m[1]).filter((name) => /^dev[A-Z]/.test(name) === false)
       .sort();
     const described = [
       ...listed(DEV_READS, module),

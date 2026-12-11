@@ -14,10 +14,10 @@ const client = await import(
 const netMain = await import("../../../../src/core/net/net_main.ts");
 const net_qsocket = await import("../../../../src/core/net/net_qsocket.ts");
 const { watchConnectFailure } = await import("../../../support/net_failure.js");
-const { NET_RegisterBrowserTransports } = await import(
+const { netRegisterBrowserTransports } = await import(
   "../../../../src/app/net_browser.ts"
 );
-NET_RegisterBrowserTransports();
+netRegisterBrowserTransports();
 const net = await import("../../../../src/core/net/net.ts");
 const net_framing = await import("../../../../src/platform/net/net_framing.ts");
 const { svReadClientMessage } = await import(

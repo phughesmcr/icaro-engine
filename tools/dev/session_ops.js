@@ -137,7 +137,7 @@ export async function Dev_SessionOps(src, repo, line) {
     },
     async eval(source, rest) {
       const guard = await engine("app/dev/guard.ts");
-      guard.Dev_CheckWrite("eval");
+      guard.devCheckWrite("eval");
       const fn = (0, eval)("(" + source + "\n)");
       if (typeof fn !== "function") throw new Error("eval takes a function");
       return JSON.stringify(await fn(load, ...rest)) ?? "null";

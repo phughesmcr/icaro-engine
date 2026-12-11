@@ -15,7 +15,7 @@ import {
   GD_DATA_DIR,
   GD_ICARO_DIR,
 } from "../../gamedata/game_data.ts";
-import { headless_search_paths } from "../../src/app/headless_host.ts";
+import { headlessSearchPaths } from "../../src/app/headless_host.ts";
 import { comArgsState } from "../../src/core/common/com_args_state.ts";
 import {
   comCheckRegistered,
@@ -64,10 +64,10 @@ Deno.test("base wiring: the servers and the builder name one pak", () => {
 
 Deno.test("base wiring: headless_init's opts.base finds the base", async () => {
   const content = await agent_mcp_parse_args(["-base", "icaro"]);
-  const paths = headless_search_paths(agent_mcp_headless_options(content));
+  const paths = headlessSearchPaths(agent_mcp_headless_options(content));
   same(paths.pak, GD_BASE_PAK, "pak");
-  same(paths.pak_sequence, true, "sequence");
-  same(paths.loose_dirs[0], GD_ICARO_DIR + "id1/", "loose files");
+  same(paths.pakSequence, true, "sequence");
+  same(paths.looseDirs[0], GD_ICARO_DIR + "id1/", "loose files");
 });
 
 Deno.test("base wiring: TD_MountBase mounts the base, which names its module", async () => {

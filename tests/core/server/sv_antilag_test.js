@@ -10,14 +10,14 @@ async function setup() {
   if (_setup === null) {
     _setup = (async () => {
       const { TD_WithBasePak } = await import("../../support/test_data.js");
-      const { headless_init, headless_map } = await import(
+      const { headlessInit, headlessMap } = await import(
         "../../../src/app/headless_host.ts"
       );
       const { contentGame } = await import("../../../src/app/client_games.ts");
       await TD_WithBasePak((pak) =>
-        headless_init(contentGame, { pak, argv: ["-listen", "4"] })
+        headlessInit(contentGame, { pak, argv: ["-listen", "4"] })
       );
-      await headless_map("start");
+      await headlessMap("start");
       return {
         ...await import("../../../src/core/server/sv_antilag.ts"),
         ...await import("../../../src/core/server/world.ts"),

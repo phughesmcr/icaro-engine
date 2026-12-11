@@ -40,16 +40,16 @@ export const HOSTGUARD_CLEAN_FRAMES = 72;
 /** How soon the same message may be logged again (ms). */
 export const HOSTGUARD_LOG_REPEAT_MS = 10000;
 
-function HostGuard_FrameCount(): number {
+function hostGuardFrameCount(): number {
   return hostTiming.hostFramecount;
 }
 
-function HostGuard_Now(): number {
+function hostGuardNow(): number {
   return performance.now();
 }
 
 /** A thrown value as text. Anything can be thrown, so this can't throw. */
-function HostGuard_Describe(error: unknown): string {
+function hostGuardDescribe(error: unknown): string {
   try {
     return String(error);
   } catch {
@@ -57,8 +57,8 @@ function HostGuard_Describe(error: unknown): string {
   }
 }
 
-/** The engine functions HostGuard_Create uses; tests replace them */
-export interface hostguard_externals_t {
+/** The engine functions hostGuardCreate uses; tests replace them */
+export interface HostGuardExternals {
   /** hostFrame */
   frame?: (time: number) => void;
   /** hostFramecount: rises with each completed frame */
@@ -77,23 +77,23 @@ export interface hostguard_externals_t {
  * ended the game. externals replaces the engine functions in tests: frame,
  * framecount (rises with each completed frame), hostError, print and now.
  */
-export function HostGuard_Create(
-  externals: hostguard_externals_t = {},
+export function hostGuardCreate(
+  externals: HostGuardExternals = {},
 ): (time: number) => boolean {
   const run = externals.frame ?? hostFrame;
-  const framecount = externals.framecount ?? HostGuard_FrameCount;
+  const framecount = externals.framecount ?? hostGuardFrameCount;
   const fail = externals.hostError ?? hostError;
   // Not Con_Printf: before signon it redraws the screen, which may be what
   // is throwing
   const print = externals.print ?? conSafePrintf;
-  const now = externals.now ?? HostGuard_Now;
+  const now = externals.now ?? hostGuardNow;
 
   let failures = 0;
   let clean = 0;
   let tripped = false;
   let halted = false;
-  let logged_message: string | null = null;
-  let logged_time = 0;
+  let loggedMessage: string | null = null;
+  let loggedTime = 0;
 
   function say(text: string): void {
     try {
@@ -121,7 +121,7 @@ export function HostGuard_Create(
       // means the shutdown itself failed on the broken state.
       if ((e instanceof HostError) === false) {
         console.error("Host_Frame guard: Host_Error failed:", e);
-        say("Host_Error failed: " + HostGuard_Describe(e) + "\n");
+        say("Host_Error failed: " + hostGuardDescribe(e) + "\n");
       }
     }
   }
@@ -130,21 +130,21 @@ export function HostGuard_Create(
     clean = 0;
     if (tripped === true) return;
     failures++;
-    const message = HostGuard_Describe(error);
+    const message = hostGuardDescribe(error);
     const time = now();
     if (
-      message !== logged_message ||
-      time - logged_time >= HOSTGUARD_LOG_REPEAT_MS
+      message !== loggedMessage ||
+      time - loggedTime >= HOSTGUARD_LOG_REPEAT_MS
     ) {
-      logged_message = message;
-      logged_time = time;
+      loggedMessage = message;
+      loggedTime = time;
       console.error("Host_Frame threw:", error);
       say("Host_Frame threw: " + message + "\n");
     }
     if (failures >= HOSTGUARD_MAX_FAILURES) cutOff(message);
   }
 
-  return function HostGuard_Frame(time: number): boolean {
+  return function hostGuardFrame(time: number): boolean {
     if (halted === true) return false;
     const before = framecount();
     try {
