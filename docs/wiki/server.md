@@ -22,7 +22,7 @@ server runs NetQuake physics.
 
 | Feature | From | Status | Notes / PR |
 | --- | --- | --- | --- |
-| Local server in a Worker | Icaro | done | #898; [design](../design/server-worker.md) |
+| Local server in a Worker | Icaro | done | #898; [design](../design/server-worker.md); PRs below |
 | Autosave, and loading it on death | IW | done | #467 |
 | `MOVETYPE_FOLLOW`, `SOLID_CORPSE`, `.customphysics`, skin contents | QSS, FTE | done | #849, #847, #858, #876 |
 | Physics fix cvars (`sv_gameplayfix_spawnbeforethinks`, `_bouncedownslopes`) | QSS | done | #854 |
@@ -39,6 +39,15 @@ server runs NetQuake physics.
 | `sv_gameplayfix_stepdown`, `_trappedwithin`, `_multiplethinks`, `_honest_tracelines` | FTE | missing | |
 | `EXT_DIMENSION_*` visibility layers | FTE | missing | |
 | Spawning entities from external BSPs | FTE | missing | |
+
+### Local server in a Worker
+
+Approved on 2026-12-10, and built in the order of the
+[design](../design/server-worker.md)'s "PRs, each on its own": the seams (#799),
+the port driver (#800), the engine hooks the Worker needs (#825), single player
+in the Worker, off by default (#883), the seams rooms need (#891), rooms in the
+Worker (#896) and the Worker as the default (#898). The host client first lerped
+without prediction; it predicts since #941.
 
 ## Open issues
 
