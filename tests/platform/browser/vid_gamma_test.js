@@ -29,6 +29,7 @@ const {
 } = await import("../../../src/render/gl_postprocess.ts");
 const { v_contrast } = await import("../../../src/core/client/view.ts");
 const { r_waterwarp } = await import("../../../src/core/draw/render.ts");
+const { gl_polyblend } = await import("../../../src/render/glquake.ts");
 // The renderer reads gamma and contrast from the frame, which vRenderView
 // fills from the cvars; these tests write the frame directly.
 const { TR_BindClient, clFrame } = await import(
@@ -124,6 +125,7 @@ function gammaRenderer() {
         texture: u.gammaTexNode.value,
         gamma: u.uGammaValue.value,
         contrast: u.uContrastValue.value,
+        blend: u.uBlendColor.value.toArray(),
         camera,
       });
     },
@@ -254,5 +256,42 @@ Deno.test("gamma pass: an empty view draws nothing", () => {
   } finally {
     vidSetTestRenderer(null, 1);
     clFrame.v_gamma = oldGamma;
+  }
+});
+
+Deno.test("gl_polyblend 0 applies the view blend in the gamma pass", () => {
+  const old = [clFrame.v_gamma, clFrame.v_contrast, r_waterwarp.value];
+  const oldPolyblend = gl_polyblend.value;
+  const oldBlend = Array.from(clFrame.vBlend);
+  const r = gammaRenderer();
+  try {
+    vidSetTestRenderer(r, 1);
+    clFrame.v_gamma = 1;
+    clFrame.v_contrast = 1;
+    r_waterwarp.value = 0;
+    clFrame.vBlend.set([1, 0, 0, 0.5]);
+
+    // the quad draws it (rPolyBlend), so the view stays on the canvas
+    gl_polyblend.value = 1;
+    assertEqual(rPostprocessWanted(), false, "gl_polyblend 1: no pass");
+
+    gl_polyblend.value = 0;
+    assertEqual(rPostprocessWanted(), true, "gl_polyblend 0: the pass");
+    renderView(r, 64, 48);
+    rGammaCorrect();
+    assertEqual(r.renders.length, 1, "drawn to the canvas");
+    assertEqual(r.renders[0].blend.join(), "1,0,0,0.5", "the blend");
+
+    // nothing to blend, nothing to draw off-screen
+    clFrame.vBlend.set([1, 0, 0, 0]);
+    assertEqual(rPostprocessWanted(), false, "no blend");
+  } finally {
+    vidSetTestRenderer(null, 1);
+    rPostprocessContextRestored();
+    clFrame.v_gamma = old[0];
+    clFrame.v_contrast = old[1];
+    r_waterwarp.value = old[2];
+    gl_polyblend.value = oldPolyblend;
+    clFrame.vBlend.set(oldBlend);
   }
 });

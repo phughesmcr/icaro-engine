@@ -22,7 +22,8 @@ around it. Search paths are on [platform](platform.md), downloads on
 | `mapdb.json` episode list | IW | missing | the file only identifies the pak |
 | Rerelease bots and KEX fonts | | missing | |
 | The rerelease ctf's team prompt (`ex_prompt`, `ex_promptchoice`, `ex_clearprompt`) | KEX | missing | `checkextension("EX_PROMPT")` is false, so ctf never calls them: it centerprints its MOTD and takes impulse 1, 2 or jump |
-| The rerelease ctf's score HUD (`ctfscores`) | KEX | missing | ctf stuffs `ctfscores <red> <blue> <flags>`, which Ironwail doesn't have either, so the console says "Unknown command" |
+| The rerelease ctf's score HUD (`ctfscores`) | KEX | missing | ctf stuffs `ctfscores <red> <blue> <flags>`, which Ironwail doesn't have either: a local game's console says "Unknown command", and a remote room's stuffcmd filter drops it (`developer 1` shows "Server tried to ctfscores 0 0 9"). It is the only way the team capture count (`teamscr1`, `teamscr2`) reaches a client, so players see a capture only as frags on the scoreboard |
+| The rerelease ctf's team pick and grapple switch (`teamplay` bits 1024 and 2048) in a room | Icaro | missing | #1042; a room takes `-teamplay` 0 to 2, the Game Options menu's range. With 0 (a room's default) or 1, ctf put players on teams itself, and the flags worked; a browser-hosted room's host can still set `teamplay 1025` at the console (untried) |
 | Dawn of the Machine's Laser Cannon and Mjolnir on the status bar | KEX | missing | `mg3` isn't a mission pack, so the classic bar shows neither, as Ironwail's |
 | `mg3` turns `scr_usekfont` on over original id1 data | IW | missing | `Ironwail Quake/common.c`; the rerelease's `quake.rc` turns it on already, and core can't name `mg3` |
 | The Keys menu's Laser Cannon (hipnotic, `mg3`) and Mjolnir (hipnotic) rows | IW | done | #1031 |
@@ -59,8 +60,27 @@ Content not covered:
   team pick, colours and joins work with `teamplay 1025`. `mg3`'s `func_bob`
   warns about `DP_SV_ROTATINGBMODEL`, but its `avelocity_x` is a bob rate, so
   not turning is right; its `progs/ogre_rocket.md5anim` has more bones than its
-  mesh, so the `.mdl` is drawn, as in Ironwail. Not played through: no finale,
-  no CTF capture, no two-player CTF. (partly unchecked)
+  mesh, so the `.mdl` is drawn, as in Ironwail. No finale played through.
+  (partly unchecked)
+- The rerelease's ctf over netplay (2026-12-11, ctf1, a room and two or three
+  headless clients on `127.0.0.1`, without lag except the grapple's runs):
+  with `teamplay 1025` each player picks a team with impulse 1, 2 or jump,
+  and with `teamplay` 0 or 1 ctf picks them. Every client sees the colours, the joins, a
+  flag taken, carried (it follows the carrier on every client), dropped by a
+  suicide, returned and captured, the frags for each, and the localized
+  messages. The room's `teamscr1` counts the capture, but no client shows it
+  (`ctfscores` above), and `ctfscores` is the only stuffcmd the clients
+  refused. The grapple (impulse 22) fires, pulls, and its
+  `progs/star.mdl` reaches both clients. Under prediction, its pull is a
+  velocity the client can't predict ([netplay](netplay.md), open issues).
+  Nothing errored in the room or the clients. Two messages come from id's
+  QuakeC, not Icaro: a flag pickup says "the BLUE flag" whichever flag it is
+  (both branches of `TeamCaptureFlagTouch` use `$qc_ks_blue_picked_up`), and
+  the welcome before a pick says "You are on the BLUE team" (`MOTD` in
+  status.qc prints `$qc_ctf_blue` for any team but red, and `team` is -1). The flags were reached by moving the player
+  on the server, not by running there, and no carrier was fragged by an
+  enemy, no flag left to return itself after 15 seconds, and no browser or
+  browser-hosted room was used. (partly unchecked)
 - Lobby rooms run LibreQuake full's maps, so a lite player on `start` loads a
   different `start.bsp`. Joining a room from the menu during a LibreQuake game
   is untried. (unchecked)

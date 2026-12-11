@@ -45,7 +45,11 @@ import { productsGet } from "../ports/products_port.ts";
 import { comGameDirIsValid } from "../sys.ts";
 import { cdAudioSetStoredTracks, MUSIC_HANDLERS } from "./audio/cd_audio.ts";
 import { UD_LQ_PREFIX } from "../librequake_release.ts";
-import { SAVE_STORAGE_PREFIX, SAVEGAME_VERSION } from "../save_names.ts";
+import {
+  SAVE_STORAGE_PREFIX,
+  SAVEGAME_VERSION,
+  SAVEGAME_VERSION_KEX,
+} from "../save_names.ts";
 
 const comAddVirtualFile = (name: string, data: Uint8Array) =>
   storagePort.comAddVirtualFile(name, data);
@@ -321,13 +325,17 @@ export function udLauncherURL(pathname: string, search: string): string {
 
 /**
  * The slot name a .sav file imports to (its base name), or null when the
- * name can't be a slot or the text isn't a version 5 save.
+ * name can't be a slot or the text isn't a version 5 save or a 2021
+ * rerelease (version 6) one.
  */
 export function udSaveSlot(filename: string, text: string): string | null {
   const m = /^([A-Za-z0-9_-]{1,32})\.sav$/i.exec(filename);
   if (m === null) return null;
   const first = text.split("\n", 1)[0].trim();
-  if (first !== String(SAVEGAME_VERSION)) return null;
+  if (
+    first !== String(SAVEGAME_VERSION) &&
+    first !== String(SAVEGAME_VERSION_KEX)
+  ) return null;
   return m[1];
 }
 

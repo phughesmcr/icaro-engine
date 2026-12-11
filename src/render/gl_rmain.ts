@@ -32,6 +32,7 @@ import { rPostprocessOwnsBlend, rPostprocessWanted } from "./gl_gamma.ts";
 import {
   rPostprocessBeginView,
   rPostprocessEndView,
+  rPostprocessPending,
 } from "./gl_postprocess.ts";
 import { r_softemu, r_softemu_metric } from "./gl_softemu.ts";
 import {
@@ -128,6 +129,8 @@ import {
   lightspot,
   rAnimateLight as rAnimateLightImpl,
   rDlightDistance,
+  rDlightLeafBit,
+  rDlightSeesLeaf,
   rLightPoint,
   rPushDlights,
   rRenderDlights as rRenderDlightsImpl,
@@ -582,8 +585,12 @@ export function rClear(): void {
   // In Three.js, clearing is handled by renderer.clear()
   // We configure the clear behavior based on cvars
 
-  // Quakespasm-Spiked: a view without the world keeps what is behind it
-  if (gl_clear.value && rDrawsWorld()) {
+  // Quakespasm-Spiked: a view without the world keeps what is behind it.
+  // The off-screen target (gl_postprocess.ts) is reused from frame to frame
+  // and holds the last frame's pixels, so a view drawn into it always clears
+  // colour, whatever gl_clear says: a pixel the world doesn't cover (out of
+  // the map, past gl_farclip) would otherwise show an earlier frame.
+  if ((gl_clear.value || rPostprocessPending()) && rDrawsWorld()) {
     vidState.renderer.setClearColor(0x000000, 1);
     vidState.renderer.clear(true, true, false);
   } else {
@@ -1054,12 +1061,20 @@ export function rSetupAliasLighting(
   // add dynamic lights to ambient/shade (gl_rmain.c:482-497)
   if (clDlights !== null) {
     const time = cl.time; // a getter: one read, not one per light
+    // r_dlightpvs (gl_rlight.ts): the entity's leaf, found at the first light
+    // in reach (-2 until then)
+    let leafBit = -2;
     for (let lnum = 0; lnum < MAX_DLIGHTS; lnum++) {
       if (clDlights[lnum].die >= time) {
         vectorSubtract(e.origin, clDlights[lnum].origin, _dlightDist);
         const add = clDlights[lnum].radius - vectorLength(_dlightDist);
 
         if (add > 0) {
+          const world = rBound.rWorld.worldmodel;
+          if (leafBit === -2) leafBit = rDlightLeafBit(e.origin, world);
+          if (!rDlightSeesLeaf(lnum, clDlights[lnum], world, leafBit)) {
+            continue;
+          }
           ambientlight += add;
           shadelight += add;
           // QuakeSpasm R_SetupAliasLighting: lightcolor += add * color
@@ -1484,7 +1499,17 @@ let polyBlendMesh:
 let polyBlendScene: THREE.Scene | null = null;
 let polyBlendCamera: THREE.OrthographicCamera | null = null;
 
-/** @see WinQuake/gl_rmain.c R_PolyBlend */
+/**
+ * @see WinQuake/gl_rmain.c R_PolyBlend
+ *
+ * Deviation (Quake Info Pool bug list #150): in GLQuake, QuakeSpasm and
+ * Ironwail gl_polyblend 0 drops every v_cshift tint (damage, bonus, powerups,
+ * liquids), where WinQuake's software renderer shifted the palette. Here
+ * gl_polyblend 0 applies the blend as the palette shift did, to display
+ * values in the gamma pass (gl_gamma.ts), not as a quad. Tints are turned
+ * off with gl_cshiftpercent and its per-kind cvars, as in QuakeSpasm. WebXR
+ * has no such pass, so there gl_polyblend 0 still drops the tint.
+ */
 export function rPolyBlend(): void {
   if (gl_polyblend.value === 0) {
     return;
