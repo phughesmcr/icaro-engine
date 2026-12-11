@@ -1,6 +1,6 @@
 /**
  * Keybinding table operations (`bind`, `unbind`, `unbindall`, `bindlist`,
- * `Key_SetBinding`, `Key_WriteBindings`, and reverse command lookup). Operates
+ * `keySetBinding`, `keyWriteBindings`, and reverse command lookup). Operates
  * strictly on its injected binding table and callbacks with zero ambient
  * singleton imports.
  *

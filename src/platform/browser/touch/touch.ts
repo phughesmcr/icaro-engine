@@ -237,7 +237,7 @@ let keyboardButton: HTMLElement = NO_EL;
 let keyboardInput: HTMLInputElement = null!; // (see NO_EL)
 
 /**
- * Hold buttons write kbutton state directly (not via Key_Event) and aim while
+ * Hold buttons write kbutton state directly (not via keyEvent) and aim while
  * held: dragging a finger that started on FIRE or JUMP turns the view, so the
  * player can shoot and look with one thumb. Each tracks the touches on it.
  */
@@ -1175,7 +1175,7 @@ function touchHideKeyboard() {
 // A tap (released without dragging) selects the menu item under the finger.
 // Dragging sends arrow keys, one per MENU_DRAG_STEP pixels along the first
 // axis moved: up/down moves the cursor, left/right adjusts sliders and
-// options. The menus only take taps, so drags go through Key_Event.
+// options. The menus only take taps, so drags go through keyEvent.
 
 function findTouch(list: TouchList, id: number): Touch | null {
   for (let i = 0; i < list.length; i++) {

@@ -60,7 +60,7 @@ export interface TabCompleterSources {
 
 const EMPTY_LIST: readonly never[] = [];
 const NOOP_PRINTF = (): void => {};
-// a completer without a console: Con_Init's 320 pixels
+// a completer without a console: conInit's 320 pixels
 const DEFAULT_LINE_WIDTH = 38;
 
 function matchesPrefixLower(str: string, partialLower: string): boolean {

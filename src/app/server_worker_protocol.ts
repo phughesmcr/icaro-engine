@@ -49,7 +49,7 @@ export interface SWInit {
   readonly port: MessagePort;
   /** The page's URL, which relative pak URLs resolve against */
   readonly baseURL: string;
-  /** com_argv */
+  /** comArgv */
   readonly argv: readonly string[];
   /** The game module the page chose (games.ts) */
   readonly game: string;

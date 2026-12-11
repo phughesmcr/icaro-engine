@@ -28,7 +28,7 @@ import type {
 import type { Renderer } from "../draw/render_port.ts";
 
 /**
- * The game's part of the QuakeC VM profile (pr_profile in progs.ts, G3): the
+ * The game's part of the QuakeC VM profile (prProfile in progs.ts, G3): the
  * header CRC, builtins and extensions. The rest is the engine's: the field
  * layout (entvars_t and globalvars_t in progdefs.ts, the QuakeC ABI every
  * Quake mod shares) and the server calls
@@ -125,11 +125,11 @@ export interface GameModule {
    * not its directory, so Quake's mods share Quake's.
    */
   readonly protocolId: string;
-  /** The game's QuakeC profile, given to PR_Init */
+  /** The game's QuakeC profile, given to prInit */
   readonly progs: ProgsProfile;
   /** The content files the server uses by name */
   readonly assets: GameAssets;
-  /** default.cfg text for a pak that has none (cmd.ts Cmd_Exec_f) */
+  /** default.cfg text for a pak that has none (cmd_system.ts #exec) */
   readonly defaultCfg: string | null;
   /** Lobby room rules, or null for a game without rooms */
   readonly roomRules: RoomRules | null;
@@ -239,11 +239,11 @@ export interface GameClient {
   /** sbarInit (clHostRegister's initClient, after sInit) */
   initHud(): void;
 
-  /** mKeydown (Key_Event, key_menu) */
+  /** mKeydown (keyEvent, key_menu) */
   keydown(key: number): void;
   /** Web-only mKeyRepeats: whether a held key repeats in the menu */
   keyRepeats(key: number): boolean;
-  /** mToggleMenuF (Key_Event's escape) */
+  /** mToggleMenuF (keyEvent's escape) */
   toggleMenu(): void;
   /** mMenuMainF (conToggleConsoleF with no map running) */
   menuMain(): void;

@@ -701,7 +701,7 @@ let checkpvs: Uint8Array | null = null;
 let tracelineTrace: Trace | null = null; // pfTraceline's scratch Trace, made on first use
 
 // Scratch vectors for builtins (Golden Rule #4). None of these builtins runs
-// QuakeC while its scratch is live, except PF_walkmove, whose SV_movestep
+// QuakeC while its scratch is live, except pfWalkmove, whose svMovestep
 // calls touch functions only after its last use of move.
 const newcheckOrg = new Float32Array(3);
 const checkclientView = new Float32Array(3);
@@ -712,7 +712,7 @@ const aimStart = new Float32Array(3);
 const aimDir = new Float32Array(3);
 const aimEnd = new Float32Array(3);
 const aimBestdir = new Float32Array(3);
-// PF_aim's traces: each is read before the next and no QuakeC runs between
+// pfAim's traces: each is read before the next and no QuakeC runs between
 const aimTrace = new Trace();
 
 // pfCheckclient's per-call leaf lookup, which modPointInLeaf spends a lot of
@@ -1860,12 +1860,12 @@ const prBuiltin = [
   pfWriteString, // #58
   pfWriteEntity, // #59
 
-  pfFixme, // #60 (Quake2: sin; set from pr_extbuiltins)
-  pfFixme, // #61 (Quake2: cos; set from pr_extbuiltins)
-  pfFixme, // #62 (Quake2: sqrt; set from pr_extbuiltins)
+  pfFixme, // #60 (Quake2: sin; set from prExtbuiltins)
+  pfFixme, // #61 (Quake2: cos; set from prExtbuiltins)
+  pfFixme, // #62 (Quake2: sqrt; set from prExtbuiltins)
   pfFixme, // #63 (Quake2: changepitch)
   pfFixme, // #64 (Quake2: TraceToss)
-  pfFixme, // #65 (Quake2: etos; set from pr_extbuiltins)
+  pfFixme, // #65 (Quake2: etos; set from prExtbuiltins)
   pfFixme, // #66 (Quake2: WaterMove)
 
   svMoveToGoal, // #67
@@ -2179,6 +2179,6 @@ export function prInitBuiltins(): void {
   qcvm.prNumbuiltins = MAX_BUILTINS;
 }
 
-// sv_move.ts SV_StepDirection calls the changeyaw builtin, as sv_move.c does
+// sv_move.ts svStepDirection calls the changeyaw builtin, as sv_move.c does
 serverContext.pfChangeyaw = pfChangeyaw;
 serverContext.pfSpawnFallback = pfSpawnFallback;

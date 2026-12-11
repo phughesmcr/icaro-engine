@@ -25,7 +25,7 @@
 // Client state is then in src/core/client/client.ts (cl.time, cl.stats,
 // clEntities) and
 // server state in src/core/server/server.ts (sv, svs). Commands go in with
-// Cbuf_AddText (src/core/console/cmd.ts) and run on the next frame.
+// cbufAddText (src/core/console/cmd.ts) and run on the next frame.
 //
 // What is turned off, and how:
 // - Video: vidInit runs in headless mode (no WebGLRenderer), and the client
@@ -34,7 +34,7 @@
 //   so rRefdef is not updated, and models load without GPU data or client
 //   assets (modSetLoadClientAssets). The 2D pass (console, status bar,
 //   menus) still runs, into a fake 2D context that ignores every call.
-// - Sound: S_Init finds no AudioContext, so sound stays off.
+// - Sound: sInit finds no AudioContext, so sound stays off.
 // - Input: the browser listeners go on fake elements and never fire.
 // - Storage: localStorage is replaced with an in-memory one, so a run never
 //   reads or writes the saved config of another (Deno's localStorage is
@@ -364,10 +364,10 @@ export interface HeadlessSearchPaths {
 
 /**
  * What headlessInit mounts for opts (see there), worked out without
- * touching the file system: { pak, pakSequence, argv (com_argv, "quake"
+ * touching the file system: { pak, pakSequence, argv (comArgv, "quake"
  * first), gameDirs (in mount order), looseDirs (in search order, each
  * ending in '/') }. Throws on a -game name that isn't one path component.
- * The mission packs' arguments are the installed content's (COM_SetContent).
+ * The mission packs' arguments are the installed content's (comSetContent).
  */
 export function headlessSearchPaths(
   opts: HeadlessOptions = {},
@@ -424,10 +424,10 @@ export function headlessSearchPaths(
  *   GD_ICARO_DIR (Icaro's own base). The pak then defaults to
  *   <base>/id1/pak0.pak, with pakSequence defaulting to true. Without it, the basedir is the pak's directory, or its parent when
  *   that directory is named id1 (as game_server.ts resolves it).
- * opts.argv: extra command-line arguments (com_argv), e.g. ['-nomonsters'].
+ * opts.argv: extra command-line arguments (comArgv), e.g. ['-nomonsters'].
  *   As in common.c COM_InitFilesystem, -rogue, -hipnotic, -quoth and each
  *   -game <dir> mount <basedir>/<name>, in that order, after id1 (common.ts
- *   COM_GameDirArgs). They also set the mission-pack flags (-quoth and
+ *   comGameDirArgs). They also set the mission-pack flags (-quoth and
  *   -game quoth set hipnotic, as in QuakeSpasm).
  * opts.gameDirs: further game directories (paths), mounted after those in
  *   list order, so each is searched before the ones before it.

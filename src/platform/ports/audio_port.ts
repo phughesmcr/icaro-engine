@@ -13,7 +13,7 @@ import { sysPrintf } from "../sys.ts";
 import type { CvarDesc } from "../vid_state.ts";
 
 /**
- * Web-only sound callbacks (snd_dma.ts S_SetCallbacks): the CD/BGM driver
+ * Web-only sound callbacks (snd_dma.ts sSetCallbacks): the CD/BGM driver
  * (cd_audio.ts) retries autoplay inside a user gesture and pauses the music
  * element the AudioContext doesn't carry while sound is blocked.
  */

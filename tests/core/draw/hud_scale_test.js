@@ -132,14 +132,14 @@ Deno.test("Sbar_Draw tiles beside a status bar narrower than the screen", () => 
   const restoreCl = TC_Set(cl, { intermission: 0, gametype: 0 });
   const savedScale = hud_cvars.scr_sbarscale.value;
   const savedAlpha = sbar_common.scr_sbaralpha.value;
-  const savedStyle = sbar_common.hudstyle.value;
+  const savedStyle = sbar_common.scr_hudstyle.value;
   const strips = (size = 100) => {
     const lines = hud.scrHudLines(size, 2);
     const n = hud.scrSbarStrips();
     return `${lines}:${Array.from(hud.sbarStrips.subarray(0, n * 2))}`;
   };
   try {
-    sbar_common.hudstyle.value = 0;
+    sbar_common.scr_hudstyle.value = 0;
     sbar_common.scr_sbaralpha.value = 1;
     hud_cvars.scr_sbarscale.value = 1; // 160 of 320 virtual pixels
     assertEqual(strips(100), "24:0,80,240,80", "viewsize 100");
@@ -164,12 +164,12 @@ Deno.test("Sbar_Draw tiles beside a status bar narrower than the screen", () => 
       assertEqual(strips(), "0:", "scr_sbaralpha " + alpha);
     }
     sbar_common.scr_sbaralpha.value = 1;
-    sbar_common.hudstyle.value = 1;
+    sbar_common.scr_hudstyle.value = 1;
     assertEqual(strips(), "0:", "modern HUD");
   } finally {
     hud_cvars.scr_sbarscale.value = savedScale;
     sbar_common.scr_sbaralpha.value = savedAlpha;
-    sbar_common.hudstyle.value = savedStyle;
+    sbar_common.scr_hudstyle.value = savedStyle;
     restoreCl();
   }
 });

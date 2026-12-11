@@ -237,7 +237,7 @@ export function skyClearAll(): void {
 /**
  * The skybox part. Ironwail reads the worldspawn's "sky" key (with or without
  * the leading '_' mappers use), and also accepts Half-Life's "skyname" and
- * Quake Live's "qlsky". Returns the Promise from Sky_LoadSkyBox.
+ * Quake Live's "qlsky". Returns the Promise from skyLoadSkyBox.
  * @see Ironwail Quake/gl_sky.c Sky_NewMap
  */
 export function skyNewMap(

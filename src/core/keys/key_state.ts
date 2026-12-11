@@ -24,7 +24,7 @@ export interface KeyState {
    */
   shiftDown: boolean;
   /**
-   * Most recent key code passed to `Key_Event` (`scrModalMessage` waits on it).
+   * Most recent key code passed to `keyEvent` (`scrModalMessage` waits on it).
    * @see WinQuake/keys.c key_lastpress
    */
   keyLastPress: number;

@@ -69,7 +69,7 @@ function devCvar(v: Cvar): DevCvar {
   };
 }
 
-/** The cvar named name, matched with case as Cvar_FindVar matches it */
+/** The cvar named name, matched with case as cvarFindVar matches it */
 export function get(name: string): DevCvar {
   const v = cvarFindVar(name);
   return v === null ? { name, registered: false } : devCvar(v);

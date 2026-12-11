@@ -62,7 +62,7 @@ export interface ServerContext {
   hostShutdownServer(crash: boolean): void;
   /** host.c in C, sv_main.ts here: drops host_client */
   svDropClient(client: Client, crash: boolean): void;
-  /** world.c: unlinks an edict from the areanodes (pr_edict.ts ED_Free) */
+  /** world.c: unlinks an edict from the areanodes (pr_edict.ts edFree) */
   svUnlinkEdict(ed: Edict): void;
   /**
    * Ironwail sv_main.c: room in the signon buffer for a spawn function's
@@ -89,7 +89,7 @@ export const serverContext: ServerContext = {
   sv: null,
   svs: null,
   currentSkill: 0,
-  // COM_HostError calls host.ts's hostError once it has loaded, and
+  // comHostError calls host.ts's hostError once it has loaded, and
   // otherwise throws a HostError (unit tests)
   hostError(error: string, ...args: unknown[]): never {
     return comHostError(

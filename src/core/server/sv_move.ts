@@ -44,7 +44,7 @@ const _checkbottomStop = new Float32Array(3);
 // Scratch traces for svCheckBottom and svMovestep (Golden Rule #4), made on
 // first use (from when this module could load before world.ts). Each use
 // finishes with its trace before its next svMove and before anything that
-// can run QuakeC ( SV_LinkEdict, a touch function ), so one trace_t each is
+// can run QuakeC ( svLinkEdict, a touch function ), so one trace_t each is
 // enough. svMovestep reads its trace after calling svCheckBottom, hence two.
 let _checkbottomTrace: Trace | null = null;
 let _movestepTrace: Trace | null = null;

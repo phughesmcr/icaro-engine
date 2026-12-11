@@ -65,7 +65,7 @@ export interface HostGuardExternals {
   framecount?: () => number;
   /** @see WinQuake/host.c Host_Error */
   hostError?: (error: string) => void;
-  /** Con_SafePrintf */
+  /** conSafePrintf */
   print?: (fmt: string, ...args: unknown[]) => void;
   /** performance.now() */
   now?: () => number;
@@ -83,7 +83,7 @@ export function hostGuardCreate(
   const run = externals.frame ?? hostFrame;
   const framecount = externals.framecount ?? hostGuardFrameCount;
   const fail = externals.hostError ?? hostError;
-  // Not Con_Printf: before signon it redraws the screen, which may be what
+  // Not conPrintf: before signon it redraws the screen, which may be what
   // is throwing
   const print = externals.print ?? conSafePrintf;
   const now = externals.now ?? hostGuardNow;

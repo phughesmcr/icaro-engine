@@ -929,7 +929,7 @@ function pmTraceCopy(src: PmTrace, dst: PmTrace): void {
  * and QuakeC traceline ( ..., TRUE, ... )); otherwise MOVE_NORMAL with the
  * player's box (hull 1, and a box hull for every other physent).
  *
- * Unlike PM_PlayerMove, a trace that starts in solid keeps NetQuake's
+ * Unlike pmPlayerMove, a trace that starts in solid keeps NetQuake's
  * result: svClipMoveToEntity doesn't zero its fraction, so a move out of
  * solid goes through and a probe from inside a brush that never leaves it
  * reports fraction 1; and the merge takes any trace that starts in solid.
@@ -2020,7 +2020,7 @@ function pmNQClientThink() {
 
   // show 1/3 the pitch angle and all the roll angle, of v_angle +
   // punchangle (a float32 vector in svClientThink, so the sum is rounded
-  // before the divide). V_CalcRoll reads ent->v.angles as the last frame
+  // before the divide). vCalcRoll reads ent->v.angles as the last frame
   // left them.
   const angles = pmove.entangles;
   const pitch = -Math.fround(pmove.angles[PITCH] + punch[PITCH]) / 3;
@@ -2115,7 +2115,7 @@ function pmNQCheckWaterJump() {
 }
 
 /**
- * id1 QuakeC PlayerJump (client.qc). Runs after SV_ClientThink, so the jump
+ * id1 QuakeC PlayerJump (client.qc). Runs after svClientThink, so the jump
  * frame gets ground friction and acceleration before the +270.
  * FL_JUMPRELEASED is !( pmove.oldbuttons & BUTTON_JUMP ).
  */
@@ -2569,7 +2569,7 @@ function pmNQWalkMove() {
  * They come from svc_playerinfo PF_TELEPORT and svc_clientdata, and tick down
  * here as they do on the server.
  *
- * entangles (ent->v.angles, which V_CalcRoll reads) and oldorigin (which
+ * entangles (ent->v.angles, which vCalcRoll reads) and oldorigin (which
  * svCheckStuck goes back to) are never sent: they are carried from the
  * last predicted step, and until one has run (nqvalid false) this frame's
  * angles and the current origin stand in for them.

@@ -84,7 +84,7 @@ export const r_litwater = { name: "r_litwater", string: "1", value: 1 };
 
 /**
  * A liquid face with a lightmap: SURF_DRAWTURB without SURF_DRAWTILED
- * (mod_brush.ts Mod_LoadFaces, from QuakeSpasm/Ironwail)
+ * (bsp_geometry.ts loadFaces, from QuakeSpasm/Ironwail)
  */
 export function rIsLitTurb(s: MSurface): boolean {
   return (s.flags & (SURF_DRAWTURB | SURF_DRAWTILED)) === SURF_DRAWTURB;

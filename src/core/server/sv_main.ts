@@ -1390,7 +1390,7 @@ function svStringIsEmpty(ofs: number): boolean {
 // one. That doesn't depend on the client, so
 // svSendClientMessages builds the list once for all of them. Nothing it reads
 // changes while the messages are built, except when svDropClient or a
-// .customizeentityforclient runs QuakeC; they then clear sv_ec_valid so the
+// .customizeentityforclient runs QuakeC; they then clear svEcValid so the
 // list is rebuilt for the clients after it.
 const svEcEnts: Edict[] = [];
 const svEcNums: number[] = [];

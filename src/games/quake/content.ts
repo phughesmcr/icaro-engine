@@ -50,7 +50,7 @@ const pop = new Uint16Array( [
 	0x0000, 0x0000, 0x0000, 0x0000, 0x6400, 0x0000, 0x0000, 0x0000
 ] );
 
-/** Quake's content, for COM_SetContent. */
+/** Quake's content, for comSetContent. */
 export const quakeContent: GameContent = {
   // in the order common.c COM_InitFilesystem mounts them
   missionPacks: [

@@ -376,7 +376,7 @@ export class ClientState {
     this.worldmodel = null; // clEntities[0].model
     this.freeEfrags = null;
     this.numEntities = 0; // held in clEntities array
-    this.numStatics = 0; // held in cl_staticentities array
+    this.numStatics = 0; // held in clStaticEntities array
     this.viewent = new Entity(); // the gun model
 
     this.cdtrack = 0;

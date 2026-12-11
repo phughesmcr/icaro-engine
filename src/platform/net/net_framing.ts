@@ -121,7 +121,7 @@ export const NET_MAXMESSAGE = 64000;
 
 /**
  * Shared incoming network message buffer (sizebuf_t layout, allocated by
- * netInit via SZ_Alloc). Owned here so target-specific drivers write into it
+ * netInit via szAlloc). Owned here so target-specific drivers write into it
  * without importing core/net/net.ts.
  * @see WinQuake/net_main.c net_message
  */

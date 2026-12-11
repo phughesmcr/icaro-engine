@@ -275,7 +275,7 @@ function mOptionsDraw() {
 
 // QuakeSpasm menu.c OPT_DEFAULTS: asks, then resets the archived cvars and
 // runs default.cfg, which unbinds all. exec adds the web defaults as at first
-// run (host.ts Host_ExecFilter). C's prompt also gives up after 15 s.
+// run (host.ts hostExecFilter). C's prompt also gives up after 15 s.
 function mOptionsResetDefaults() {
   menuState.mModalTime = hostTiming.realtime;
   scrModalMessage(

@@ -1,6 +1,6 @@
 /**
  * Instantiable 2021 rerelease localization store (`LocalizationStore`) and
- * `UTF8_ToQuake` transliteration with zero ambient singleton imports.
+ * `utf8ToQuake` transliteration with zero ambient singleton imports.
  *
  * Origin: Ironwail Quake/common.c
  *

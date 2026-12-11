@@ -370,7 +370,7 @@ storageRegisterPort({
  */
 function hostDropUnknownCvars(config: string): string {
   return config.split("\n").filter((line) => {
-    const cvar = /^([^\s"]+) "[^"]*"$/.exec(line); // as Cvar_WriteVariables
+    const cvar = /^([^\s"]+) "[^"]*"$/.exec(line); // as cvarWriteVariables
     return cvar === null || cvarFindVar(cvar[1]) !== null ||
       cmdExists(cvar[1]);
   }).join("\n");
@@ -400,7 +400,7 @@ function hostStoredFile(
 }
 
 /**
- * Web-only: what exec runs for the startup configs (Cmd_SetExecFilter).
+ * Web-only: what exec runs for the startup configs (cmdSetExecFilter).
  *
  * default.cfg gets WEB_DEFAULTS after the base's copy (or the embedded one),
  * which unbinds all and binds id's keys, and before a game directory's own, so
@@ -552,7 +552,7 @@ export async function hostInit(
   cbufInit();
   cmdInit(game.defaultCfg);
   if (clhost !== null) clhost.initPreLocal();
-  comInit(); // registers "registered" and runs COM_CheckRegistered
+  comInit(); // registers "registered" and runs comCheckRegistered
   hostInitLocal(game);
 
   conPrintf("Icaro Engine Version 1.09\n");
@@ -1267,7 +1267,7 @@ export function hostError(error: string, ...args: unknown[]): never {
   throw new HostError("Host_Error: " + message);
 }
 
-// common.ts can't import this module, so SZ_GetSpace reaches hostError
+// common.ts can't import this module, so szGetSpace reaches hostError
 // through this hook. Installed at load so the room server, which doesn't run
 // hostInit, has it too.
 comSetHostError(hostError);

@@ -61,7 +61,7 @@ import {
 const _xrAimAngles = new Float32Array(3);
 
 /**
- * The angle the server gets back from MSG_WriteAngle16 / MSG_ReadAngle16
+ * The angle the server gets back from msgWriteAngle16 / msgReadAngle16
  * in clc_move: truncated to 1/65536 of a turn, as a signed short.
  */
 export function clQuantizeAngle(f: number): number {
@@ -1661,7 +1661,7 @@ const movevarsArgs = new Float64Array(13);
  * servers that don't send them leave the WinQuake defaults.
  *
  * Deviation (FTEQW-style hardening): each value is bounded to
- * +-MOVEVARS_LIMIT, and a command with a NaN is ignored. Q_atof returns
+ * +-MOVEVARS_LIMIT, and a command with a NaN is ignored. qAtof returns
  * Infinity for a long number, and a non-finite gravity or speed hung the
  * hull trace in prediction. QW's C trusts the server here.
  */

@@ -149,7 +149,7 @@ export function loadLightingData(
   // expanded to RGB: it stays one byte a sample and litfile tells the
   // renderer which it is, so maps without a .lit cost nothing extra. A host
   // that loads no client assets (dedicated, headless) does not read the .lit.
-  // comEnsureFile fetches the .lit with its map (pak.ts COM_EnsureLitFile).
+  // comEnsureFile fetches the .lit with its map (pak_fs.ts #ensureLitFile).
   // Without a good .lit, a BSPX LIGHTING_E5BGR9 lump, then RGBLIGHTING, is
   // the RGB data, as in Quakespasm-Spiked (litfile then means "lightdata is
   // RGB", whichever source it came from).

@@ -298,7 +298,7 @@ import {
   clSetValidSequence,
 } from "./cl_pred.ts";
 
-// QuakeWorld model precache indices (set during CL_ParseServerInfo)
+// QuakeWorld model precache indices (set during clParseServerInfo)
 import { vid } from "../../platform/vid_state.ts";
 import { clFrame, clParticles, clWorld } from "./cl_frame.ts";
 import { clState } from "./cl_state.ts";
@@ -889,7 +889,7 @@ export function clParseServerInfo(): void {
 }
 
 /**
- * The rest of CL_ParseServerInfo, once the world's BSP is here: loads the
+ * The rest of clParseServerInfo, once the world's BSP is here: loads the
  * precached models and sounds and sets up the level.
  * @see WinQuake/cl_parse.c CL_ParseServerInfo
  */
@@ -2207,7 +2207,7 @@ export function clParseStaticSound(version: number): void { // Ironwail added th
   const atten = msgReadByte();
 
   // As FTEQW: the short can name a slot past MAX_SOUNDS, which Ironwail reads
-  // out of bounds and Icaro read as undefined, so S_LoadSound threw
+  // out of bounds and Icaro read as undefined, so sLoadSound threw
   if (soundNum >= MAX_SOUNDS) {
     conDPrintf("CL_ParseStaticSound: sound_num %d out of range\n", soundNum);
     return;
@@ -2220,7 +2220,7 @@ export function clParseStaticSound(version: number): void { // Ironwail added th
 //
 // QuakeSpasm/Ironwail: svc_stufftext text is held until a whole line has
 // arrived, then each complete line goes to the command buffer. In id's C the
-// text went straight to Cbuf_AddText, and Cbuf_Execute ran whatever was there,
+// text went straight to cbufAddText, and cbufExecute ran whatever was there,
 // so a command split across two messages ran half-way. Ironwail's "//" and
 // ProQuake handling is not ported: lines go to Cbuf_AddText as in id.
 // The exceptions are Ironwail's "//st", "//sts" and "//v_water"
@@ -2228,7 +2228,7 @@ export function clParseStaticSound(version: number): void { // Ironwail added th
 // buffer, from any server. Other "//" lines still do, where they are comments.
 //
 // Deviation (web-only): only the player's own local server is trusted. Lines
-// from a remote host or a demo go to Cbuf_AddServerText, which runs only the
+// from a remote host or a demo go to cbufAddServerText, which runs only the
 // commands cmd.ts allows and keeps the cvars they change out of the saved
 // config.
 let clStuffcmdbuf = "";
