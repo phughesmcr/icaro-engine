@@ -13,7 +13,7 @@ import { skyGetSkyBox } from "./gl_sky.ts";
 import { glSetWaterWarpTime } from "./gl_materials.ts";
 import { MAX_MODELS, MAX_VISEDICTS } from "../core/common/engine_defs.ts";
 import { rStoreEfrags } from "../core/draw/gl_refrag.ts";
-import { rRefdef } from "../core/draw/render.ts";
+import { rOrigin, rRefdef } from "../core/draw/render.ts";
 // gl_rmain.c globals from their owners, not gl_rmain.ts, which imports this
 // module: the cvars and glquake.h constants from glquake.ts, frustum culling
 // and modelorg from gl_frustum.ts
@@ -43,6 +43,7 @@ import {
   vectorNormalize,
 } from "../core/common/mathlib.ts";
 import { modLeafPVS } from "../core/model/mod_shared.ts";
+import { CONTENTS_SOLID } from "../core/model/bspfile.ts";
 import { glCheckAnisotropy } from "./gl_model_upload.ts";
 import { rMirrorGate } from "./gl_rmirror.ts";
 import { isXRActive } from "../platform/vid_state.ts";
@@ -535,6 +536,95 @@ export function rDrawWaterSurfaces(): void {
 // Cached buffer for r_novis solid visibility (matches C's static byte solid[4096])
 let _markleavesSolid = new Uint8Array(4096);
 
+// The server sends the entities visible from a fat PVS (sv_main.ts svFatPVS):
+// the leaves within 8 units of the eye, so a bob across a waterline doesn't
+// drop one. A map that wasn't vised for transparent water has no leaf PVS
+// that sees across its water surface, so with the eye just under or over one
+// the client drew only the leaf's own side while the server's entities came
+// from both: the world cut away behind a translucent surface (or at the
+// waterline, with the 1/32 view offset, which can put the eye on the other
+// side of the surface from the server's) and entities hanging in the void
+// (Quake Info Pool bug list #127). QuakeSpasm and Ironwail (r_world.c
+// R_MarkSurfaces) use the fat PVS of the view origin when the view leaf has a
+// liquid surface ("nearwaterportal"); GLQuake's R_MarkLeaves, which this
+// ported, never did.
+let _portalLeaf: MLeaf | null = null;
+let _portalResult = false;
+
+/**
+ * Whether the leaf holds a liquid surface (a water portal). Cached for the
+ * last leaf asked about.
+ * @see QuakeSpasm Quake/r_world.c R_MarkSurfaces nearwaterportal
+ */
+function rLeafNearWaterPortal(leaf: MLeaf): boolean {
+  if (leaf === _portalLeaf) return _portalResult;
+  let portal = false;
+  const marks = leaf.firstmarksurface;
+  if (marks !== 0) {
+    for (let i = 0; i < leaf.nummarksurfaces; i++) {
+      if ((marks[i].flags & SURF_DRAWTURB) !== 0) {
+        portal = true;
+        break;
+      }
+    }
+  }
+  _portalLeaf = leaf;
+  _portalResult = portal;
+  return portal;
+}
+
+let _fatpvs = new Uint8Array(4096);
+let _fatbytes = 0;
+// the fat PVS the leaves were last marked from, to skip marking again
+let _lastfat = new Uint8Array(4096);
+
+/**
+ * Adds the PVS of every leaf within 8 units of org to _fatpvs.
+ * @see WinQuake/sv_main.c SV_AddToFatPVS
+ */
+function rAddToFatPVS(
+  org: Float32Array,
+  node: MNode | MLeaf,
+  worldmodel: Model,
+): void {
+  while (true) {
+    if (node.contents < 0) {
+      if (node.contents !== CONTENTS_SOLID) {
+        const pvs = modLeafPVS(node as MLeaf, worldmodel);
+        for (let i = 0; i < _fatbytes; i++) _fatpvs[i] |= pvs[i];
+      }
+      return;
+    }
+
+    const plane = (node as MNode).plane!;
+    const d = dotProduct(org, plane.normal) - plane.dist;
+    if (d > 8) {
+      node = (node as MNode).children[0]!;
+    } else if (d < -8) {
+      node = (node as MNode).children[1]!;
+    } else {
+      rAddToFatPVS(org, (node as MNode).children[0]!, worldmodel);
+      node = (node as MNode).children[1]!;
+    }
+  }
+}
+
+/**
+ * The inclusive or of the PVS of all leaves within 8 units of org, in
+ * _fatpvs (_fatbytes bytes). The client's own copy of the server's: it has
+ * no sv.worldmodel when it plays on a remote server.
+ * @see WinQuake/sv_main.c SV_FatPVS
+ */
+function rFatPVS(org: Float32Array, worldmodel: Model): void {
+  _fatbytes = (worldmodel.numleafs + 31) >> 3;
+  if (_fatpvs.length < _fatbytes) {
+    _fatpvs = new Uint8Array(_fatbytes);
+    _lastfat = new Uint8Array(_fatbytes);
+  }
+  _fatpvs.fill(0, 0, _fatbytes);
+  rAddToFatPVS(org, worldmodel.nodes![0], worldmodel);
+}
+
 /** @see WinQuake/gl_rsurf.c R_MarkLeaves */
 export function rMarkLeaves(): void {
   // rWorld.worldmodel is a getter (cl_frame.ts clWorld): read it once, not
@@ -542,7 +632,12 @@ export function rMarkLeaves(): void {
   const worldmodel = rBound.rWorld !== null ? rBound.rWorld.worldmodel : null;
   if (worldmodel === null || worldmodel === undefined) return;
 
-  if (rState.rOldViewLeaf === rState.rViewLeaf && !r_novis.value) {
+  // The view origin's fat PVS depends on the origin, not only the leaf, so a
+  // leaf with a liquid surface works it out every frame (a tree walk and an
+  // or of a few PVSs) and marks again only when it changed.
+  const portal = !r_novis.value && rState.rViewLeaf !== null &&
+    rLeafNearWaterPortal(rState.rViewLeaf);
+  if (rState.rOldViewLeaf === rState.rViewLeaf && !r_novis.value && !portal) {
     _visibilityNeedsUpdate = false;
     return;
   }
@@ -553,12 +648,32 @@ export function rMarkLeaves(): void {
     return;
   }
 
+  let vis;
+  if (portal) {
+    rFatPVS(rOrigin, worldmodel);
+    if (rState.rOldViewLeaf === rState.rViewLeaf) {
+      let same = true;
+      for (let i = 0; i < _fatbytes; i++) {
+        if (_fatpvs[i] !== _lastfat[i]) {
+          same = false;
+          break;
+        }
+      }
+      if (same) {
+        _visibilityNeedsUpdate = false;
+        return;
+      }
+    }
+    _lastfat.set(_fatpvs.subarray(0, _fatbytes));
+  }
+
   _visibilityNeedsUpdate = true;
   const visframecount = ++rState.rVisFrameCount;
   rState.rOldViewLeaf = rState.rViewLeaf;
 
-  let vis;
-  if (r_novis.value || rState.rViewLeaf == null) {
+  if (portal) {
+    vis = _fatpvs;
+  } else if (r_novis.value || rState.rViewLeaf == null) {
     // mark everything visible (also when rViewLeaf is null - player outside map)
     const numBytes = (worldmodel.numleafs + 7) >> 3;
     if (_markleavesSolid.length < numBytes) {
