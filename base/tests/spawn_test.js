@@ -10,7 +10,7 @@ import { assert, assertEqual } from "../../tests/support/assert.js";
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { headless_init, headless_map } from "../../src/app/headless_host.ts";
+import { headlessInit, headlessMap } from "../../src/app/headless_host.ts";
 import { contentGame } from "../../src/app/client_games.ts";
 import { cvarSetValue } from "../../src/core/console/cvar.ts";
 import { conSetAgentHook } from "../../src/core/console/console.ts";
@@ -46,7 +46,7 @@ globalThis.__ICARO_QUIET_LOGS = true;
 console.log = (...args) => lines.push(args.join(" "));
 conSetAgentHook((txt) => lines.push(txt));
 try {
-  await headless_init(contentGame, {
+  await headlessInit(contentGame, {
     pak: pakPath,
     argv: ["-listen", `${MAX_PLAYERS}`],
   });
@@ -60,7 +60,7 @@ async function load(map, coop) {
   for (let i = 1; i < svs.maxclients; i++) svs.clients[i].active = false;
   cvarSetValue("coop", coop);
   cvarSetValue("deathmatch", coop === 1 ? 0 : 1);
-  await headless_map(map);
+  await headlessMap(map);
 }
 
 function player(i) {

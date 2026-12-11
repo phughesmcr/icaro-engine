@@ -6,10 +6,10 @@
 
 import { assert } from "./support/assert.js";
 import {
-  headless_frame,
-  headless_init,
-  headless_map,
-  headless_wait_signon,
+  headlessFrame,
+  headlessInit,
+  headlessMap,
+  headlessWaitSignon,
 } from "../src/app/headless_host.ts";
 import { contentGame } from "../src/app/client_games.ts";
 import { cls } from "../src/core/client/client.ts";
@@ -38,8 +38,8 @@ import { TD_WithBasePak } from "./support/test_data.js";
 
 // hostInit runs once per process, so the tests share this host and run in
 // order
-await TD_WithBasePak((pak) => headless_init(contentGame, { pak }));
-await headless_map(GD_BASE_MAPS.hub);
+await TD_WithBasePak((pak) => headlessInit(contentGame, { pak }));
+await headlessMap(GD_BASE_MAPS.hub);
 
 function message(n, fill) {
   return { data: new Uint8Array(n).fill(fill), cursize: n };
@@ -107,10 +107,10 @@ Deno.test("a serverinfo over 8000 bytes signs a loopback client on", async () =>
       "serverinfo is " + client.message.cursize + " bytes",
     );
 
-    await headless_wait_signon();
+    await headlessWaitSignon();
     assert(cls.signon === SIGNONS, "cls.signon " + cls.signon);
     assert(client.active === true && client.spawned === true, "client kept");
-    for (let i = 0; i < 10; i++) headless_frame();
+    for (let i = 0; i < 10; i++) headlessFrame();
     assert(client.active === true, "client still connected");
   } finally {
     for (let i = first; i < last; i++) sv.soundPrecache[i] = null;
@@ -155,7 +155,7 @@ Deno.test("a demo message of 64000 bytes (QuakeSpasm's MAX_MSGLEN) plays", async
   try {
     cbufAddText("playdemo maxmsglen\n");
     for (let i = 0; i < 20 && lines.join("").includes(marker) === false; i++) {
-      headless_frame();
+      headlessFrame();
       await new Promise((resolve) => setTimeout(resolve, 0));
     }
     const text = lines.join("");

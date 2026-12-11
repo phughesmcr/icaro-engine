@@ -38,7 +38,7 @@ import {
 } from "../../core/pak/pak.ts";
 import type { com_map_t, pack_t } from "../../core/pak/pak_format.ts";
 
-export interface dev_pack_t {
+export interface DevPack {
   /** the pak's URL or path, or its file name when it was added without one */
   where: string;
   files: number;
@@ -48,11 +48,11 @@ export interface dev_pack_t {
   lazy: boolean;
 }
 
-export interface dev_search_path_t {
+export interface DevSearchPath {
   game: string;
   mods: { name: string; path_id: number }[];
   /** first searched first */
-  paks: dev_pack_t[];
+  paks: DevPack[];
   /**
    * the search path, first searched first: each game directory (its loose
    * files, path ending in "/") above its paks
@@ -67,7 +67,7 @@ export interface dev_search_path_t {
   loaded: string[];
 }
 
-export interface dev_file_place_t {
+export interface DevFilePlace {
   kind: "pak" | "loaded" | "stored" | "loose";
   /** the pak, or the loose file's URL or path; null for "loaded" */
   where: string | null;
@@ -82,9 +82,9 @@ export interface dev_file_place_t {
   fetched: boolean;
 }
 
-export interface dev_file_t {
+export interface DevFile {
   name: string;
-  places: dev_file_place_t[];
+  places: DevFilePlace[];
   /**
    * the index in places of the one COM_FindFile takes (COM_FileSource), which
    * it returns if its fetched is true. null: the engine doesn't find it
@@ -103,7 +103,7 @@ export function maps(): com_map_t[] {
 
 /** The paks, loose base paths and loaded loose files */
 
-export function searchPath(): dev_search_path_t {
+export function searchPath(): DevSearchPath {
   const { packs, searchpath, loaded } = COM_Mounts();
   return {
     game: COM_GameDirName(),
@@ -123,13 +123,13 @@ export function searchPath(): dev_search_path_t {
   };
 }
 
-async function Dev_Place(
-  kind: dev_file_place_t["kind"],
+async function devPlace(
+  kind: DevFilePlace["kind"],
   where: string | null,
   path_id: number,
   bytes: Uint8Array,
   fetched = true,
-): Promise<dev_file_place_t> {
+): Promise<DevFilePlace> {
   const digest = await crypto.subtle.digest("SHA-256", new Uint8Array(bytes));
   const sha256 = Array.from(
     new Uint8Array(digest),
@@ -139,34 +139,34 @@ async function Dev_Place(
 }
 
 // name's entry in pack, read without keeping it, or null
-async function Dev_PakEntry(
+async function devPakEntry(
   pack: pack_t,
   where: string,
   path_id: number,
   name: string,
-): Promise<dev_file_place_t | null> {
+): Promise<DevFilePlace | null> {
   const file = pack.files.find((f) => f.name === name);
   if (file === undefined) return null;
   if (pack.data !== null) {
     const bytes = new Uint8Array(pack.data, file.filepos, file.filelen);
-    return Dev_Place("pak", where, path_id, bytes);
+    return devPlace("pak", where, path_id, bytes);
   }
   if (file.data !== null) {
-    return Dev_Place("pak", where, path_id, file.data);
+    return devPlace("pak", where, path_id, file.data);
   }
   // a pack with no data has a reader (COM_OpenLazyPack)
   const reader = pack.reader!;
   if (reader.readSync !== null) {
     const bytes = reader.readSync(file.filepos, file.filelen);
-    return Dev_Place("pak", where, path_id, bytes);
+    return devPlace("pak", where, path_id, bytes);
   }
   const bytes = await reader.read(file.filepos, file.filelen);
-  return Dev_Place("pak", where, path_id, bytes, false);
+  return devPlace("pak", where, path_id, bytes, false);
 }
 
 // The file at url, as COM_PreloadLooseFile would read it from disk or the web
 // server, or null
-async function Dev_ReadLoose(url: string): Promise<Uint8Array | null> {
+async function devReadLoose(url: string): Promise<Uint8Array | null> {
   if (typeof Deno !== "undefined") {
     try {
       return await Deno.readFile(url);
@@ -191,10 +191,10 @@ async function Dev_ReadLoose(url: string): Promise<Uint8Array | null> {
  * Every place that has the file name (such as "progs.dat" or "maps/start.bsp";
  * paks ignore its case), and which one the engine finds
  */
-export async function find(name: string): Promise<dev_file_t> {
+export async function find(name: string): Promise<DevFile> {
   const search = name.toLowerCase();
   const { searchpath, loaded, stored } = COM_Mounts();
-  const places: dev_file_place_t[] = [];
+  const places: DevFilePlace[] = [];
 
   // a loose file in a directory, stored or else on disk or the web server
   const addLoose = async (dir: string, path_id: number) => {
@@ -202,12 +202,12 @@ export async function find(name: string): Promise<dev_file_t> {
     const blob = stored.get(url.toLowerCase());
     if (blob !== undefined) {
       const bytes = new Uint8Array(await blob.arrayBuffer());
-      places.push(await Dev_Place("stored", url, path_id, bytes));
+      places.push(await devPlace("stored", url, path_id, bytes));
       return;
     }
-    const bytes = await Dev_ReadLoose(url);
+    const bytes = await devReadLoose(url);
     if (bytes !== null) {
-      places.push(await Dev_Place("loose", url, path_id, bytes));
+      places.push(await devPlace("loose", url, path_id, bytes));
     }
   };
 
@@ -220,7 +220,7 @@ export async function find(name: string): Promise<dev_file_t> {
       }
       continue;
     }
-    const place = await Dev_PakEntry(
+    const place = await devPakEntry(
       pack,
       path ?? pack.filename,
       path_id,
@@ -231,7 +231,7 @@ export async function find(name: string): Promise<dev_file_t> {
 
   const memory = loaded.get(search);
   if (memory !== undefined) {
-    places.push(await Dev_Place("loaded", null, 0, memory));
+    places.push(await devPlace("loaded", null, 0, memory));
   }
 
   for (const basePath of COM_GetLooseFileBasePaths()) {

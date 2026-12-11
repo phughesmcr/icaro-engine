@@ -4,9 +4,9 @@
 import { assertEqual } from "../support/assert.js";
 import {
   HOSTGUARD_CLEAN_FRAMES,
-  HostGuard_Create,
   HOSTGUARD_LOG_REPEAT_MS,
   HOSTGUARD_MAX_FAILURES,
+  hostGuardCreate,
 } from "../../src/app/host_guard.ts";
 import { HostError } from "../../src/core/host/host_error.ts";
 import { sysError, sysIsFatalError } from "../../src/platform/sys.ts";
@@ -28,7 +28,7 @@ function setup(externals = {}) {
     logged: 0,
     time: 0,
   };
-  state.guard = HostGuard_Create({
+  state.guard = hostGuardCreate({
     frame() {
       state.calls++;
       if (state.next === "run") state.completed++;

@@ -5,14 +5,14 @@
 
 import { assert, assertEqual } from "../support/assert.js";
 import {
-  headless_frame,
-  headless_init,
-  headless_map,
-  headless_server_worker,
-  headless_wait_signon,
+  headlessFrame,
+  headlessInit,
+  headlessMap,
+  headlessServerWorker,
+  headlessWaitSignon,
 } from "../../src/app/headless_host.ts";
 import { contentGame } from "../../src/app/client_games.ts";
-import { Dev_WriteRefusal } from "../../src/app/dev/guard.ts";
+import { devWriteRefusal } from "../../src/app/dev/guard.ts";
 import { cl, cls } from "../../src/core/client/client.ts";
 import { SIGNONS } from "../../src/core/host/client_host.ts";
 import { cbufAddText } from "../../src/core/console/cmd.ts";
@@ -32,7 +32,7 @@ const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0));
 async function framesUntil(until, max, what) {
   for (let i = 0; i < max; i++) {
     if (until()) return;
-    headless_frame();
+    headlessFrame();
     await nextTask();
   }
   if (until() === false) throw new Error(what + " after " + max + " frames");
@@ -40,12 +40,12 @@ async function framesUntil(until, max, what) {
 
 Deno.test("a server in a Worker runs single player for the page's client", async () => {
   await TD_WithBasePak((pak) =>
-    headless_init(contentGame, { pak, server_worker: true })
+    headlessInit(contentGame, { pak, serverWorker: true })
   );
-  const worker = headless_server_worker();
+  const worker = headlessServerWorker();
   assert(worker !== null, "no server Worker");
   try {
-    await headless_map(GD_BASE_MAPS.hub, 3000);
+    await headlessMap(GD_BASE_MAPS.hub, 3000);
     assertEqual(cls.signon, SIGNONS, "signed on");
     assert(sv.active === false, "the page ran the server itself");
     assert(localServer().active === true, "the page doesn't see the server");
@@ -98,7 +98,7 @@ Deno.test("a server in a Worker runs single player for the page's client", async
     assert(saved.includes(GD_BASE_MAPS.next), "the save's map");
 
     // load it back from the hub
-    await headless_map(GD_BASE_MAPS.hub, 3000);
+    await headlessMap(GD_BASE_MAPS.hub, 3000);
     assertEqual(localServer().name, GD_BASE_MAPS.hub, "back on the hub");
     const spawnCount = localServer().spawnCount;
     cbufAddText("load sw_test\n");
@@ -107,7 +107,7 @@ Deno.test("a server in a Worker runs single player for the page's client", async
       2000,
       "no load",
     );
-    await headless_wait_signon(3000);
+    await headlessWaitSignon(3000);
     assertEqual(localServer().name, GD_BASE_MAPS.next, "the loaded map");
     assertEqual(
       cl.worldmodel.name,
@@ -158,7 +158,7 @@ Deno.test("a server in a Worker runs single player for the page's client", async
 
     // The dev functions write the server's state in this page: they point
     // at ?serverworker=0
-    const refusal = Dev_WriteRefusal();
+    const refusal = devWriteRefusal();
     assert(
       refusal !== null && refusal.includes("?serverworker=0"),
       "dev write in Worker mode: " + refusal,
@@ -167,7 +167,7 @@ Deno.test("a server in a Worker runs single player for the page's client", async
     // maxplayers reaches the Worker, whose running server refuses it, as C's
     cbufAddText("maxplayers 4\n");
     for (let i = 0; i < 20; i++) {
-      headless_frame();
+      headlessFrame();
       await nextTask();
     }
     assertEqual(localServer().maxClients, 1, "not while a server runs");
@@ -175,7 +175,7 @@ Deno.test("a server in a Worker runs single player for the page's client", async
     // a missing map leaves the game running
     cbufAddText("map sw_no_such_map\n");
     for (let i = 0; i < 100; i++) {
-      headless_frame();
+      headlessFrame();
       await nextTask();
     }
     assertEqual(localServer().name, GD_BASE_MAPS.next, "still running");
@@ -192,30 +192,30 @@ Deno.test("a server in a Worker runs single player for the page's client", async
       "no recording",
     );
     for (let i = 0; i < 36; i++) {
-      headless_frame();
+      headlessFrame();
       await nextTask();
     }
     cbufAddText("stop\n");
-    headless_frame();
+    headlessFrame();
     assert(cls.demorecording === false, "still recording");
     cbufAddText("disconnect\n");
-    headless_frame();
+    headlessFrame();
     cbufAddText("playdemo sw_demo\n");
-    headless_frame();
+    headlessFrame();
     assert(cls.demoplayback === true, "the demo was not found");
-    await headless_wait_signon(3000);
+    await headlessWaitSignon(3000);
     assertEqual(
       cl.worldmodel.name,
       "maps/" + GD_BASE_MAPS.hub + ".bsp",
       "the demo's map",
     );
     cbufAddText("disconnect\n");
-    headless_frame();
-    await headless_map(GD_BASE_MAPS.hub, 3000);
+    headlessFrame();
+    await headlessMap(GD_BASE_MAPS.hub, 3000);
 
     // disconnect ends the Worker's game
     cbufAddText("disconnect\n");
-    headless_frame();
+    headlessFrame();
     assert(localServer().active === false, "disconnect left it running");
     await framesUntil(() => cls.signon === 0, 10, "still signed on");
   } finally {

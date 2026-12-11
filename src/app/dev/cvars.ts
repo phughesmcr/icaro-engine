@@ -11,7 +11,7 @@ import { type Cvar } from "../../core/console/cvar_registry.ts";
 import { cvarState } from "../../core/console/cvar_state.ts";
 import { CLIENT_OK, SERVER_OK, URL_SAFE } from "../../platform/trust.ts";
 
-export interface dev_cvar_t {
+export interface DevCvar {
   name: string;
   /** false: no cvar has this name, or set or seta made it (userDefined) */
   registered: boolean;
@@ -35,7 +35,7 @@ export interface dev_cvar_t {
 }
 
 /** The names of the platform/trust.ts flags set in flags */
-export function Dev_TrustNames(flags: number): string[] {
+export function devTrustNames(flags: number): string[] {
   const names: string[] = [];
   if ((flags & SERVER_OK) !== 0) names.push("SERVER_OK");
   if ((flags & CLIENT_OK) !== 0) names.push("CLIENT_OK");
@@ -47,13 +47,13 @@ export function Dev_TrustNames(flags: number): string[] {
  * Whether name matches pattern, in which * stands for any run of characters
  * and ? for one. A pattern with neither is the whole name.
  */
-export function Dev_Matches(pattern: string, name: string): boolean {
+export function devMatches(pattern: string, name: string): boolean {
   const source = pattern.replace(/[.+^${}()|[\]\\]/g, "\\$&")
     .replaceAll("*", ".*").replaceAll("?", ".");
   return new RegExp("^" + source + "$").test(name);
 }
 
-function Dev_Cvar(v: Cvar): dev_cvar_t {
+function devCvar(v: Cvar): DevCvar {
   // a cvar defined as an object literal may leave the booleans out
   return {
     name: v.name,
@@ -65,21 +65,21 @@ function Dev_Cvar(v: Cvar): dev_cvar_t {
     server: v.server === true,
     userDefined: v.userdefined === true,
     source: v.source ?? "code",
-    trust: Dev_TrustNames(v.flags),
+    trust: devTrustNames(v.flags),
   };
 }
 
 /** The cvar named name, matched with case as Cvar_FindVar matches it */
-export function get(name: string): dev_cvar_t {
+export function get(name: string): DevCvar {
   const v = cvarFindVar(name);
-  return v === null ? { name, registered: false } : Dev_Cvar(v);
+  return v === null ? { name, registered: false } : devCvar(v);
 }
 
-/** The cvars whose names match pattern (see Dev_Matches), sorted by name */
-export function find(pattern = "*"): dev_cvar_t[] {
-  const found: dev_cvar_t[] = [];
+/** The cvars whose names match pattern (see devMatches), sorted by name */
+export function find(pattern = "*"): DevCvar[] {
+  const found: DevCvar[] = [];
   for (const v of cvarState.cvarVars.values()) {
-    if (Dev_Matches(pattern, v.name)) found.push(Dev_Cvar(v));
+    if (devMatches(pattern, v.name)) found.push(devCvar(v));
   }
   return found.sort((a, b) => (a.name < b.name ? -1 : 1));
 }

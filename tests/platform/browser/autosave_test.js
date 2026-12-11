@@ -9,10 +9,10 @@ import { assert } from "../../support/assert.js";
 import { conSetPrintFunctions } from "../../../src/core/common/common.ts";
 import { conDPrintf, conPrintf } from "../../../src/core/console/console.ts";
 import {
-  headless_frame,
-  headless_init,
-  headless_map,
-  headless_wait_signon,
+  headlessFrame,
+  headlessInit,
+  headlessMap,
+  headlessWaitSignon,
 } from "../../../src/app/headless_host.ts";
 import { contentGame } from "../../../src/app/client_games.ts";
 import { cl, cls } from "../../../src/core/client/client.ts";
@@ -119,14 +119,14 @@ Deno.test("autosave: offer decision", () => {
 
 // --- the save slot on the headless host (shares one host, runs in order) ---
 
-await TD_WithBasePak((pak) => headless_init(contentGame, { pak }));
+await TD_WithBasePak((pak) => headlessInit(contentGame, { pak }));
 
 const SLOT_KEY = "quake_save_autosave";
 const MAP = GD_BASE_MAPS.hub;
 
 Deno.test("autosave: hiding a running game writes the reserved slot only", async () => {
-  await headless_map(MAP);
-  for (let i = 0; i < 30; i++) headless_frame();
+  await headlessMap(MAP);
+  for (let i = 0; i < 30; i++) headlessFrame();
 
   localStorage.setItem("quake_save_s0", "player save");
   localStorage.removeItem(SLOT_KEY);
@@ -182,13 +182,13 @@ Deno.test("autosave: coming back to the page keeps an autosave an earlier page w
 });
 
 Deno.test("autosave: a full localStorage writes nothing and leaves no meta", async () => {
-  await headless_map(MAP);
-  for (let i = 0; i < 30; i++) headless_frame();
+  await headlessMap(MAP);
+  for (let i = 0; i < 30; i++) headlessFrame();
   hostAutosaveVisible(); // a fresh moment for the duplicate guard
   localStorage.removeItem(SLOT_KEY);
   localStorage.removeItem(AUTOSAVE_META_KEY);
 
-  // headless_init's localStorage is a plain in-memory object, so its
+  // headlessInit's localStorage is a plain in-memory object, so its
   // setItem can be swapped (on a real Storage this would store a key)
   const setItem = localStorage.setItem;
   localStorage.setItem = () => {
@@ -292,8 +292,8 @@ Deno.test("autosave: refusals match save, without printing", () => {
 });
 
 Deno.test("autosave: the offer loads the autosave on yes and consumes it", async () => {
-  await headless_map(MAP);
-  for (let i = 0; i < 30; i++) headless_frame();
+  await headlessMap(MAP);
+  for (let i = 0; i < 30; i++) headlessFrame();
   assert(hostAutoSave() === true, "saved");
 
   // a fresh page load: no game running
@@ -325,7 +325,7 @@ Deno.test("autosave: the offer loads the autosave on yes and consumes it", async
   assert(keyModalActive() === false, "prompt still up");
   assert(localStorage.getItem(AUTOSAVE_META_KEY) === null, "not consumed");
 
-  await headless_wait_signon();
+  await headlessWaitSignon();
   assert(
     sv.active === true && sv.name === MAP,
     "autosave not loaded: " + sv.name,
@@ -364,7 +364,7 @@ Deno.test("autosave: no on declines and map consumes", () => {
 
 function cbufRun(text) {
   cbufAddText(text + "\n");
-  headless_frame();
+  headlessFrame();
 }
 
 // --- Ironwail's autosave during play (host.ts Host_CheckAutosave) ---
@@ -376,8 +376,8 @@ const player = () => svs.clients[0].edict.v;
 
 async function newGame() {
   cbufRun("map " + MAP);
-  await headless_wait_signon();
-  for (let i = 0; i < 30; i++) headless_frame();
+  await headlessWaitSignon();
+  for (let i = 0; i < 30; i++) headlessFrame();
   removeSaves();
 }
 
@@ -574,8 +574,8 @@ Deno.test("sv_autosave: Ironwail's score", async () => {
 Deno.test("sv_autosave: the server frame checks, and the save command runs", async () => {
   await newGame();
   calm(100);
-  headless_frame(); // hostServerFrame queues the command
-  headless_frame(); // which runs
+  headlessFrame(); // hostServerFrame queues the command
+  headlessFrame(); // which runs
   assert(localStorage.getItem(LEVEL_KEY) !== null, "no autosave from a frame");
 });
 
@@ -607,7 +607,7 @@ async function die(command = "restart") {
   player().health = 0;
   cbufAddText(command + "\n");
   cbufExecute();
-  await headless_wait_signon();
+  await headlessWaitSignon();
 }
 
 async function withAutoload(value, fn) {
@@ -648,7 +648,7 @@ Deno.test("sv_autoload: death loads the last autosave, save or load", async () =
     mark(63);
     cbufRun("save s1");
     cbufRun("load s0");
-    await headless_wait_signon();
+    await headlessWaitSignon();
     mark(3);
     await die();
     expectShells(62, "after a load");
@@ -664,7 +664,7 @@ Deno.test("sv_autoload: 0 never, 2 when dead, 3 always", async () => {
     await withAutoload(value, async () => {
       if (alive) {
         cbufRun("restart");
-        await headless_wait_signon();
+        await headlessWaitSignon();
       } else {
         await die();
       }
@@ -699,7 +699,7 @@ Deno.test("sv_autoload: 1 asks, and no restarts the level", async () => {
       keyEvent(key.charCodeAt(0), true);
       keyEvent(key.charCodeAt(0), false);
       cbufRun("");
-      await headless_wait_signon();
+      await headlessWaitSignon();
       expectShells(shells, "answer " + key);
       if (key === "n") assert(sv.lastsave === "", "lastsave kept");
     }
@@ -714,12 +714,12 @@ Deno.test("sv_autoload: 1, an answer after the game moved on does nothing", asyn
     cbufRun("restart");
     assert(keyModalActive() === true, "no prompt");
     cbufRun("map " + MAP);
-    await headless_wait_signon();
+    await headlessWaitSignon();
     mark(7);
     keyEvent("n".charCodeAt(0), true);
     keyEvent("n".charCodeAt(0), false);
     cbufRun("");
-    await headless_wait_signon();
+    await headlessWaitSignon();
     expectShells(7, "the old prompt restarted the new game");
   });
 });
@@ -802,16 +802,16 @@ Deno.test("sv_autoload: changelevel to the same map loads, another map forgets",
 
     sv.autosave.time = 5000;
     cbufRun("map " + MAP);
-    await headless_wait_signon();
+    await headlessWaitSignon();
     assert(sv.lastsave === "" && sv.autosave.time === 0, "state kept over map");
 
     cbufRun("save s0");
     cbufRun("changelevel " + GD_BASE_MAPS.next);
     for (let i = 0; i < 200 && sv.name !== GD_BASE_MAPS.next; i++) {
       await new Promise((resolve) => setTimeout(resolve, 0));
-      headless_frame();
+      headlessFrame();
     }
-    await headless_wait_signon();
+    await headlessWaitSignon();
     assert(sv.name === GD_BASE_MAPS.next, "no changelevel: " + sv.name);
     assert(sv.lastsave === "", "lastsave kept over changelevel");
     removeSaves();

@@ -10,9 +10,9 @@ import { TD_WithBasePak } from "./support/test_data.js";
 import { analyse } from "../tools/layer_graph.js";
 import { GD_BASE_MAPS } from "../gamedata/game_data.ts";
 import {
-  headless_frame,
-  headless_init,
-  headless_map,
+  headlessFrame,
+  headlessInit,
+  headlessMap,
 } from "../src/app/headless_host.ts";
 import { cmdAddCommand, cmdExists } from "../src/core/console/cmd.ts";
 import { cl, cls } from "../src/core/client/client.ts";
@@ -124,7 +124,7 @@ const stub = {
 
 Deno.test("a stub game boots a headless client and runs a map", async () => {
   await TD_WithBasePak((pak) =>
-    headless_init({ content: null, choose: () => stub }, { pak })
+    headlessInit({ content: null, choose: () => stub }, { pak })
   );
 
   assert(game_client_state.client === stubClient, "the stub's GameClient");
@@ -139,7 +139,7 @@ Deno.test("a stub game boots a headless client and runs a map", async () => {
     assert(calls[name] === 1, name + " ran " + calls[name] + " times");
   }
 
-  await headless_map(GD_BASE_MAPS.hub);
+  await headlessMap(GD_BASE_MAPS.hub);
   assert(cls.state === ca_connected, "cls.state " + cls.state);
   assert(cls.signon === SIGNONS, "cls.signon " + cls.signon);
   assert(sv.active === true && sv.name === GD_BASE_MAPS.hub, "map " + sv.name);
@@ -147,14 +147,14 @@ Deno.test("a stub game boots a headless client and runs a map", async () => {
   const time = cl.time;
   const hud = calls.drawHud ?? 0;
   const te = calls["tempEntities.update"] ?? 0;
-  for (let i = 0; i < 72; i++) headless_frame();
+  for (let i = 0; i < 72; i++) headlessFrame();
   assert(cl.time - time > 0.9, "a second of frames ran " + (cl.time - time));
   assert((calls.drawHud ?? 0) > hud, "the stub's HUD is drawn");
   assert(calls["tempEntities.update"] > te, "the stub's temp entities update");
 
   keyEvent(K_ESCAPE, true);
   keyEvent(K_ESCAPE, false);
-  headless_frame();
+  headlessFrame();
   assert(keyState.keyDest === key_menu, "escape opens the stub's menu");
   assert(calls.drawMenu > 0, "the stub's menu is drawn");
   keyEvent(K_ESCAPE, true);

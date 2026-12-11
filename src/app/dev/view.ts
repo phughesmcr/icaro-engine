@@ -30,9 +30,9 @@ import { FL_ONGROUND, MOVETYPE_NOCLIP, svs } from "../../core/server/server.ts";
 import { svLinkEdict, svPointContents } from "../../core/server/world.ts";
 import { Agent_Lockstep, Agent_Step } from "../../core/agent/agent.ts";
 import { sysSetRandomSeed } from "../../platform/sys.ts";
-import { Dev_CheckWrite } from "./guard.ts";
+import { devCheckWrite } from "./guard.ts";
 
-export interface dev_view_t {
+export interface DevView {
   /** The player's origin, as setpos takes it; the eye is viewheight above */
   origin?: number[];
   /** [pitch, yaw, roll] in degrees */
@@ -40,7 +40,7 @@ export interface dev_view_t {
   fov?: number;
 }
 
-export interface dev_view_result_t {
+export interface DevViewResult {
   origin: number[];
   angles: number[];
   fov: number;
@@ -49,7 +49,7 @@ export interface dev_view_result_t {
   contents: number;
 }
 
-export interface dev_freeze_t {
+export interface DevFreeze {
   /** Run the game until cl.time is this (seconds); left out, hold it here */
   time?: number;
   seed?: number;
@@ -80,7 +80,7 @@ let frozen: { hide: boolean } | null = null;
 // freezes in this page, never reset: three.js makes its UUIDs, which key its
 // caches, from Math.random, so a stream must not start over
 let freezes = 0;
-let real_random: (() => number) | null = null; // Math.random while swapped
+let realRandom: (() => number) | null = null; // Math.random while swapped
 
 // mulberry32
 function seeded(seed: number): () => number {
@@ -114,8 +114,8 @@ function needLockstep(what: string): void {
  * the game until the client has it. Returns where the view ended up; throws if
  * that isn't what was asked.
  */
-export async function set(view: dev_view_t): Promise<dev_view_result_t> {
-  Dev_CheckWrite("view set");
+export async function set(view: DevView): Promise<DevViewResult> {
+  devCheckWrite("view set");
   needLockstep("view set");
   if (
     view === null || typeof view !== "object" ||
@@ -137,7 +137,7 @@ export async function set(view: dev_view_t): Promise<dev_view_result_t> {
     throw new Error("view set: fov is from 10 to 170");
   }
 
-  // every active client is the loopback one (Dev_CheckWrite)
+  // every active client is the loopback one (devCheckWrite)
   const client = svs.clients?.find((c) => c.active === true) ?? null;
   if (client === null || client.edict === null) {
     throw new Error("view set: no player (load a map)");
@@ -203,9 +203,9 @@ export async function set(view: dev_view_t): Promise<dev_view_result_t> {
  * sv_freezenonclients or nomonsters where they are in view.
  */
 export async function freeze(
-  options: dev_freeze_t = {},
+  options: DevFreeze = {},
 ): Promise<{ time: number }> {
-  Dev_CheckWrite("view freeze");
+  devCheckWrite("view freeze");
   const { time, seed = 1, hide = true } = options;
   if (Number.isInteger(seed) !== true) {
     throw new Error("view freeze: seed is a whole number");
@@ -232,7 +232,7 @@ export async function freeze(
   }
 
   sysSetRandomSeed(seed);
-  real_random ??= Math.random;
+  realRandom ??= Math.random;
   Math.random = seeded(Math.imul(++freezes, 0x9e3779b9) ^ seed);
   renderer?.particles.clear();
   for (const entities of [clEntities, clStaticEntities]) {
@@ -254,8 +254,8 @@ export async function freeze(
 export function thaw(): void {
   frozen = null;
   sysSetRandomSeed(null);
-  if (real_random !== null) Math.random = real_random;
-  real_random = null;
+  if (realRandom !== null) Math.random = realRandom;
+  realRandom = null;
 }
 
 // Draws with the clocks held at cl.time, then puts everything back
@@ -305,7 +305,7 @@ export function draw(): {
   if (frozen === null) {
     SCR_UpdateScreen();
   } else {
-    Dev_CheckWrite("view draw");
+    devCheckWrite("view draw");
     drawFrozen(frozen.hide);
   }
   if (clState.clRenderer === null) {

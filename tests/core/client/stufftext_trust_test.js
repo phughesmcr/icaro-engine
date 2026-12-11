@@ -5,7 +5,7 @@
 // headless (src/app/headless_host.ts), so the commands are the real ones.
 
 import { assert } from "../../support/assert.js";
-import { headless_init, headless_map } from "../../../src/app/headless_host.ts";
+import { headlessInit, headlessMap } from "../../../src/app/headless_host.ts";
 import { contentGame } from "../../../src/app/client_games.ts";
 import {
   clClearStuffText,
@@ -45,8 +45,8 @@ import { TD_WithBasePak } from "../../support/test_data.js";
 import { cmdState, srcCommand } from "../../../src/core/console/cmd_state.ts";
 
 // hostInit runs once per process; the tests share this host and run in order
-await TD_WithBasePak((pak) => headless_init(contentGame, { pak }));
-await headless_map(GD_BASE_MAPS.hub);
+await TD_WithBasePak((pak) => headlessInit(contentGame, { pak }));
+await headlessMap(GD_BASE_MAPS.hub);
 
 function aliasExists(name) {
   for (const a of cmdState.cmdAlias.values()) {

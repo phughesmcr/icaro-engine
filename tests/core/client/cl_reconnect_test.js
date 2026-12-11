@@ -14,10 +14,10 @@ const { quakeGame } = await import("../../../src/games/quake/game.ts");
 const net = await import("../../../src/core/net/net.ts");
 const netMain = await import("../../../src/core/net/net_main.ts");
 const net_qsocket = await import("../../../src/core/net/net_qsocket.ts");
-const { NET_RegisterBrowserTransports } = await import(
+const { netRegisterBrowserTransports } = await import(
   "../../../src/app/net_browser.ts"
 );
-NET_RegisterBrowserTransports();
+netRegisterBrowserTransports();
 const { wsConnect } = await import(
   "../../../src/platform/browser/net/net_websocket.ts"
 );

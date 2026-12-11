@@ -92,13 +92,13 @@ import {
 } from "../platform/ports/storage_port.ts";
 import { chooseGame, gameContent, type GameName, games } from "./games.ts";
 import {
-  type SW_ClientState,
-  type SW_Init,
-  SW_IsServerKey,
-  type SW_Mount,
-  type SW_PageMessage,
-  type SW_Status,
-  type SW_WorkerMessage,
+  type SWClientState,
+  type SWInit,
+  swIsServerKey,
+  type SWMount,
+  type SWPageMessage,
+  type SWStatus,
+  type SWWorkerMessage,
 } from "./server_worker_protocol.ts";
 
 /** What the Worker's global scope offers here. */
@@ -119,7 +119,7 @@ let requestId = 0;
 let spawnPending: { id: number; spawnCount: number } | null = null;
 // while a change from the page is applied: not sent back
 let mirroring = false;
-let lastStatus: SW_Status | null = null;
+let lastStatus: SWStatus | null = null;
 
 /** The page's player, as the last tick described them (local_client.ts) */
 const pageClient: { -readonly [K in keyof LocalClient]: LocalClient[K] } = {
@@ -132,7 +132,7 @@ const pageClient: { -readonly [K in keyof LocalClient]: LocalClient[K] } = {
   totalMonsters: 0,
 };
 
-function post(message: SW_WorkerMessage): void {
+function post(message: SWWorkerMessage): void {
   if (driver !== null) driver.postControl(message);
 }
 
@@ -152,7 +152,7 @@ function dprintf(fmt: string, ...args: unknown[]): void {
 
 /**
  * The settings store: a Map, since a Worker has no localStorage. Save slots
- * and QuakeC's data files (SW_IsServerKey) go to the page, which keeps them,
+ * and QuakeC's data files (swIsServerKey) go to the page, which keeps them,
  * and come with `init`; the archived cvars the server sets stay
  * here, since the page saves its own (it hears of each change).
  */
@@ -162,13 +162,13 @@ function createStore(saves: readonly (readonly [string, string])[]) {
     get: (key) => map.get(key) ?? null,
     set(key, value) {
       map.set(key, value);
-      if (SW_IsServerKey(key)) {
+      if (swIsServerKey(key)) {
         post({ t: "storage", key, value });
       }
     },
     remove(key) {
       map.delete(key);
-      if (SW_IsServerKey(key)) {
+      if (swIsServerKey(key)) {
         post({ t: "storage", key, value: null });
       }
     },
@@ -179,7 +179,7 @@ function createStore(saves: readonly (readonly [string, string])[]) {
 
 let saveMap: Map<string, string> | null = null;
 
-async function mount(step: SW_Mount): Promise<void> {
+async function mount(step: SWMount): Promise<void> {
   switch (step.kind) {
     case "engine":
       await COM_AddEnginePak(step.url);
@@ -210,7 +210,7 @@ function isGameName(name: string): name is GameName {
   return Object.hasOwn(games, name);
 }
 
-async function start(init: SW_Init): Promise<void> {
+async function start(init: SWInit): Promise<void> {
   // Pak and loose-file URLs are the page's, relative to its address
   if (init.baseURL !== "") {
     const nativeFetch = scope.fetch.bind(globalThis);
@@ -322,7 +322,7 @@ function tellJoiners(text: string): void {
  * clamped to 10 or more, as _Host_FilterTime caps frames. The Worker has no
  * renderer, so its own hostNetinterval stays 0.
  */
-const room_clock: RoomClock = { start: 0, step: 0, n: 0, dropped: 0 };
+const roomClock: RoomClock = { start: 0, step: 0, n: 0, dropped: 0 };
 let roomTimer: ReturnType<typeof setTimeout> | null = null;
 
 function roomStep(): number {
@@ -339,7 +339,7 @@ function isRoom(): boolean {
 function updateRoomClock(): void {
   if (isRoom() === true) {
     if (roomTimer !== null) return;
-    roomClockStart(room_clock, performance.now() / 1000, roomStep());
+    roomClockStart(roomClock, performance.now() / 1000, roomStep());
     roomTimer = setTimeout(roomWake, 0);
   } else if (roomTimer !== null) {
     clearTimeout(roomTimer);
@@ -351,7 +351,7 @@ function roomWake(): void {
   roomTimer = null;
   if (ready === false || isRoom() === false) return;
   const step = roomStep();
-  const due = roomTicksDue(room_clock, performance.now() / 1000, step);
+  const due = roomTicksDue(roomClock, performance.now() / 1000, step);
   for (let i = 0; i < due; i++) {
     try {
       hostWorkerFrame(step);
@@ -365,7 +365,7 @@ function roomWake(): void {
   if (isRoom() === false) return;
   // Timers take whole milliseconds: round up, so the wake isn't early
   const delay = Math.ceil(
-    roomNextTickIn(room_clock, performance.now() / 1000) * 1000,
+    roomNextTickIn(roomClock, performance.now() / 1000) * 1000,
   );
   roomTimer = setTimeout(roomWake, delay);
 }
@@ -410,7 +410,7 @@ function setCvar(name: string, value: string): void {
   }
 }
 
-function setClient(client: SW_ClientState): void {
+function setClient(client: SWClientState): void {
   pageClient.inGame = client.inGame;
   pageClient.signedOn = client.signedOn;
   pageClient.intermission = client.intermission;
@@ -438,7 +438,7 @@ function sendStatus(force: boolean): void {
     last.maxClientsLimit === svs.maxclientslimit &&
     last.spawnCount === svs.spawncount && last.activeClients === activeClients
   ) return;
-  const status: SW_Status = {
+  const status: SWStatus = {
     active,
     name,
     maxClients: svs.maxclients,
@@ -450,8 +450,8 @@ function sendStatus(force: boolean): void {
   post({ t: "status", id: requestId, status });
 }
 
-const TOCK: SW_WorkerMessage = Object.freeze({ t: "tock" });
-const LOADING: SW_WorkerMessage = Object.freeze({ t: "loading" });
+const TOCK: SWWorkerMessage = Object.freeze({ t: "tock" });
+const LOADING: SWWorkerMessage = Object.freeze({ t: "loading" });
 
 /** After a frame: the spawn its command buffer ran, then the state. */
 function afterFrame(): void {
@@ -470,7 +470,7 @@ function afterFrame(): void {
  * nothing to say when it gave up).
  */
 async function spawn(
-  message: Extract<SW_PageMessage, { t: "spawn" }>,
+  message: Extract<SWPageMessage, { t: "spawn" }>,
 ): Promise<void> {
   if (message.save !== null && saveMap !== null) {
     // the page's copy, which may be newer (imported) than the one sent in init
@@ -490,7 +490,7 @@ async function spawn(
 
 function onControl(data: unknown): void {
   if (ready === false) return;
-  const message = data as SW_PageMessage;
+  const message = data as SWPageMessage;
   try {
     switch (message.t) {
       case "tick":
@@ -562,7 +562,7 @@ function spawnFailed(id: number): (e: unknown) => void {
 }
 
 scope.onmessage = (event: MessageEvent) => {
-  const init = event.data as SW_Init;
+  const init = event.data as SWInit;
   if (init === null || typeof init !== "object" || init.t !== "init") return;
   if (driver !== null) return; // one init per Worker
   scope.onmessage = null;

@@ -14,13 +14,13 @@ import {
 } from "../../core/client/cl_pred.ts";
 
 /** Records already read: a read's next, passed back, skips them */
-export interface netplay_cursor_t {
+export interface NetplayCursor {
   errors: number;
   moves: number;
   corrections: number;
 }
 
-export interface netplay_error_t {
+export interface NetplayError {
   /** The command's sequence (restarts at a level change) */
   sequence: number;
   /** The client's realtime when the server's origin was parsed */
@@ -31,7 +31,7 @@ export interface netplay_error_t {
   error: number;
 }
 
-export interface netplay_move_t {
+export interface NetplayMove {
   player: number;
   serverSequence: number;
   time: number;
@@ -41,7 +41,7 @@ export interface netplay_move_t {
   distance: number;
 }
 
-export interface netplay_correction_t {
+export interface NetplayCorrection {
   /** The client's realtime of the frame */
   time: number;
   /** How far corrections moved the drawn view in it, in Quake units */
@@ -50,14 +50,14 @@ export interface netplay_correction_t {
   replay: number;
 }
 
-export interface netplay_read_t {
-  errors: netplay_error_t[];
-  moves: netplay_move_t[];
+export interface NetplayRead {
+  errors: NetplayError[];
+  moves: NetplayMove[];
   /** One per predicted frame */
-  corrections: netplay_correction_t[];
+  corrections: NetplayCorrection[];
   /** Records overwritten before this read */
-  dropped: netplay_cursor_t;
-  next: netplay_cursor_t;
+  dropped: NetplayCursor;
+  next: NetplayCursor;
 }
 
 function readRing<T>(
@@ -74,7 +74,7 @@ function readRing<T>(
   return { records, dropped: first - since };
 }
 
-function errorRecord(data: Float64Array, at: number): netplay_error_t {
+function errorRecord(data: Float64Array, at: number): NetplayError {
   const predicted = [data[at + 2], data[at + 3], data[at + 4]];
   const server = [data[at + 5], data[at + 6], data[at + 7]];
   return {
@@ -90,7 +90,7 @@ function errorRecord(data: Float64Array, at: number): netplay_error_t {
   };
 }
 
-function moveRecord(data: Float64Array, at: number): netplay_move_t {
+function moveRecord(data: Float64Array, at: number): NetplayMove {
   return {
     player: data[at],
     serverSequence: data[at + 1],
@@ -102,8 +102,8 @@ function moveRecord(data: Float64Array, at: number): netplay_move_t {
 
 /** The records since the cursor (all that are held, without one), as copies */
 export function read(
-  since: netplay_cursor_t = { errors: 0, moves: 0, corrections: 0 },
-): netplay_read_t {
+  since: NetplayCursor = { errors: 0, moves: 0, corrections: 0 },
+): NetplayRead {
   const errors = readRing(clPrederrors, since.errors, errorRecord);
   const moves = readRing(clPlayermoves, since.moves, moveRecord);
   const corrections = readRing(

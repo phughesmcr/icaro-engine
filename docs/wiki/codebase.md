@@ -24,7 +24,8 @@ names is still going on, one area per PR.
 | `render/` | done | #952 |
 | `platform/browser/` | done | #961 |
 | the rest of `platform/` (`net/`, `ports/`, `desktop/`, `sys.ts`, `vid_state.ts`) | done | #975 |
-| `core/` model, draw, pak and agent; `games/`, `app/` | missing | |
+| `app/` | done | |
+| `core/` model, draw, pak and agent; `games/` | missing | |
 
 One C name in a done area is left (`sv_spawn_notice`), and `cd_audio.ts` keeps
 its file name.

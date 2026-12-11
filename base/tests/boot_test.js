@@ -10,7 +10,7 @@
 // Icaro's module.
 
 import { assertEqual } from "../../tests/support/assert.js";
-import { headless_frame, headless_init } from "../../src/app/headless_host.ts";
+import { headlessFrame, headlessInit } from "../../src/app/headless_host.ts";
 import { fixedGame } from "../../src/app/client_games.ts";
 import { conSetAgentHook } from "../../src/core/console/console.ts";
 import { conState } from "../../src/core/console/con_state.ts";
@@ -46,10 +46,10 @@ try {
     tmp + "/id1/pak0.pak",
     TD_BasePakBytes(),
   );
-  await headless_init(fixedGame("quake"), { pak: tmp + "/id1/pak0.pak" });
+  await headlessInit(fixedGame("quake"), { pak: tmp + "/id1/pak0.pak" });
   // hostInit only queues quake.rc: it runs, with default.cfg, on the first
   // frames
-  for (let i = 0; i < 10; i++) headless_frame();
+  for (let i = 0; i < 10; i++) headlessFrame();
 } finally {
   await Deno.remove(tmp, { recursive: true });
 }
