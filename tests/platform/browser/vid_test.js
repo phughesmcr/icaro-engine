@@ -162,7 +162,7 @@ Deno.test("VID_ParseRenderScale reads ?scale=, clamps it, and defaults to full r
 Deno.test("R_VrectToViewport measures y from the top of the canvas", () => {
   // 760x473 overlay, UI scale 2, drawing buffer 1520x946 at pixel ratio 2
   const viewport = (vrect) =>
-    rVrectToViewport(new Float64Array(4), vrect, 2, 1, 1520, 946, 2);
+    rVrectToViewport(new Float64Array(4), vrect, 2, 1520, 946, 2);
 
   // viewsize 100 above an opaque status bar: the view starts at the top
   const full = viewport({ x: 0, y: 0, width: 760, height: 425 });
@@ -176,63 +176,15 @@ Deno.test("R_VrectToViewport measures y from the top of the canvas", () => {
   assertEqual(small[1] + small[3], 71 + 283, "small view's bottom");
 });
 
-// rSetupGL's viewport must not depend on ?scale=: the view rectangle is in
-// 2D overlay pixels, and only the WebGL buffer shrinks.
-Deno.test("R_VrectToViewport gives the same viewport at every render scale", () => {
+// rSetupGL's viewport is the view's rectangle on the canvas, whatever the
+// render scale: a render scale shrinks the view's target (gl_postprocess.ts),
+// and not the canvas.
+Deno.test("R_VrectToViewport scales the view rectangle to the canvas's pixels", () => {
   // 760x473 CSS page at devicePixelRatio 2, UI scale 2, status bar visible
   const vrect = { x: 0, y: 0, width: 760, height: 402 };
-  const uiScale = 2;
-  const full = rVrectToViewport(
-    new Float64Array(4),
-    vrect,
-    uiScale,
-    1,
-    1520,
-    946,
-    2,
-  );
-  const half = rVrectToViewport(
-    new Float64Array(4),
-    vrect,
-    uiScale,
-    0.5,
-    760,
-    473,
-    1,
-  );
-  const quarter = rVrectToViewport(
-    new Float64Array(4),
-    vrect,
-    uiScale,
-    0.25,
-    380,
-    236.5,
-    0.5,
-  );
-
-  for (let i = 0; i < 4; i++) {
-    // GLQuake's one-pixel expansion is in buffer pixels, so it may differ by under one CSS pixel
-    if (Math.abs(full[i] - half[i]) > 1) {
-      throw new Error(`scale 0.5 component ${i}: ${full[i]} vs ${half[i]}`);
-    }
-    if (Math.abs(full[i] - quarter[i]) > 2) {
-      throw new Error(`scale 0.25 component ${i}: ${full[i]} vs ${quarter[i]}`);
-    }
-  }
-
-  // Without the render scale the view would come out twice as big
-  const wrong = rVrectToViewport(
-    new Float64Array(4),
-    vrect,
-    uiScale,
-    1,
-    760,
-    473,
-    1,
-  );
-  if (Math.abs(wrong[2] - full[2]) < 100) {
-    throw new Error("test does not detect a missing render scale");
-  }
+  const full = rVrectToViewport(new Float64Array(4), vrect, 2, 1520, 946, 2);
+  assertEqual(full[2], 760, "the page's width in CSS pixels");
+  assertEqual(full[3], 402, "the view's height");
 });
 
 // TEX-2: vidSetPalette clears only the alpha of index 255, as gl_vidnt.c

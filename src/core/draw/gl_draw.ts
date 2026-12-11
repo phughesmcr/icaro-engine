@@ -106,9 +106,7 @@ let _textureModeChanged: (() => void) | null = null;
  * Icaro: 1 (the default) draws the HUD, menus and console through the 2D
  * command list (draw2d.ts) and the renderer's 2D pass; 0 draws them on the
  * Canvas 2D overlay. The overlay also draws them where the pass can't: with no
- * renderer, in XR, and while the render scale (?scale=, r_scale, vid_dynres)
- * is below 1, which would draw 2D at the 3D view's reduced size. Read once a
- * frame, in drawBeginFrame.
+ * renderer and in XR. Read once a frame, in drawBeginFrame.
  */
 export const r_draw2d = {
   name: "r_draw2d",
@@ -119,7 +117,7 @@ export const r_draw2d = {
 // Whether the next frame's 2D drawing goes to the command list
 function _drawsOnGpu(): boolean {
   return r_draw2d.value !== 0 && vidState.renderer !== null &&
-    vidState.vidRenderScale >= 1 && !isXRActive();
+    !isXRActive();
 }
 
 // This frame's r_draw2d, so a frame is drawn one way throughout

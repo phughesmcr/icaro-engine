@@ -28,13 +28,22 @@ let pending = false;
 // The target holding it: viewTarget, or warpTarget once warped
 let source: RenderTarget | null = null;
 
+// Whether the targets are sampled with Nearest: a view drawn below the
+// canvas's size (r_scale, ?scale=, vid_dynres) is stretched back with hard
+// pixel edges
+let nearest = false;
+
 function _target(
   old: RenderTarget | null,
   width: number,
   height: number,
 ): RenderTarget {
+  const filter = nearest ? THREE.NearestFilter : THREE.LinearFilter;
   if (old !== null) {
-    if (old.width === width && old.height === height) return old;
+    if (
+      old.width === width && old.height === height &&
+      old.texture.magFilter === filter
+    ) return old;
     old.dispose();
   }
   return new RenderTarget(width, height, {
@@ -44,24 +53,28 @@ function _target(
     depthBuffer: true,
     stencilBuffer: false,
     generateMipmaps: false,
-    minFilter: THREE.LinearFilter,
-    magFilter: THREE.LinearFilter,
+    minFilter: filter,
+    magFilter: filter,
   });
 }
 
 /**
  * Called by rRenderView before rClear. When wanted, binds a target of the
- * view's size in drawing-buffer pixels, so the view (and rPolyBlend) draws
- * into it with a full-target viewport; rPostprocessEndView unbinds it.
+ * view's size in pixels (the canvas's rectangle for the view, times the
+ * render scale), so the view (and rPolyBlend) draws into it with a full-target
+ * viewport; rPostprocessEndView unbinds it. scaled: the target is smaller than
+ * its rectangle on the canvas, so it is stretched back with Nearest.
  */
 export function rPostprocessBeginView(
   r: RendererLike | null,
   wanted: boolean,
   width: number,
   height: number,
+  scaled = false,
 ): void {
   pending = false;
   source = null;
+  nearest = scaled;
   if (r === null || wanted === false || width <= 0 || height <= 0) {
     return;
   }

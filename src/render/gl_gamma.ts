@@ -105,13 +105,16 @@ function rGammaContextRestored(): void {
 /**
  * Whether rRenderView should draw the view off-screen (gl_postprocess.ts)
  * for this frame: Ironwail GL_NeedsPostprocess (gamma, contrast or
- * r_softemu), or r_waterwarp 1, whose warp waits on rMarkLeaves to know if
- * the eye is in a liquid. Never in WebXR.
+ * r_softemu), r_waterwarp 1, whose warp waits on rMarkLeaves to know if
+ * the eye is in a liquid, or a render scale below 1 (Ironwail's r_scale draws
+ * the view into a smaller framebuffer that R_WarpScaleView stretches back).
+ * Never in WebXR.
  */
 export function rPostprocessWanted(): boolean {
   if (isXRActive()) return false;
   if (rBound.rFrame === null) return false;
-  return rGammaActive(rBound.rFrame.v_gamma, rBound.rFrame.v_contrast) ||
+  return vidState.vidRenderScale < 1 ||
+    rGammaActive(rBound.rFrame.v_gamma, rBound.rFrame.v_contrast) ||
     rSoftEmuActive() !== 0 ||
     (r_waterwarp.value !== 0 && r_waterwarp.value <= 1);
 }

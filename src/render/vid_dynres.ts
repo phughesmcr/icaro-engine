@@ -1,9 +1,9 @@
 // Origin: Icaro; Ironwail Quake/gl_rmain.c; Ironwail Quake/gl_screen.c
 // Dynamic resolution (web-only). With vid_dynres 1, the 3D
-// view's drawing buffer shrinks in coarse steps while frames come slower than
+// view's render target shrinks in coarse steps while frames come slower than
 // they should, and grows back when they keep up, so a phone that can't hold
 // its frame rate in a big room trades sharpness for smoothness instead. The
-// 2D overlay (menus, HUD, console) is a separate canvas and stays sharp.
+// canvas keeps its size, and the 2D drawing (menus, HUD, console) stays sharp.
 //
 // "Slower than they should" compares an EMA of the time between rendered
 // frames (on the frame loop's clock, hostTiming.realtime, which sums the
