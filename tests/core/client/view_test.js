@@ -10,7 +10,7 @@ import { msgState } from "../../../src/core/common/msg_state.ts";
 await import("../../../src/render/gl_rsurf.ts");
 const view = await import("../../../src/core/client/view.ts");
 const { scr_viewsize } = await import("../../../src/core/draw/scr_state.ts");
-const { chaseInit, chaseUpdate } = await import(
+const { chaseInit, chaseUpdate, chase_right } = await import(
   "../../../src/core/client/chase.ts"
 );
 const client = await import("../../../src/core/client/client.ts");
@@ -150,6 +150,34 @@ Deno.test("Chase_Update stops the camera at a wall", () => {
       "walled camera z on the trace",
     );
   } finally {
+    cl.worldmodel = saved.worldmodel;
+    cl.viewangles.set(saved.viewangles);
+    r_refdef.vieworg.set(saved.vieworg);
+    r_refdef.viewangles.set(saved.refangles);
+  }
+});
+
+Deno.test("chase_right moves the chase camera to the player's right", () => {
+  chaseInit();
+
+  const saved = {
+    chaseRight: chase_right.string,
+    worldmodel: cl.worldmodel,
+    viewangles: Float32Array.from(cl.viewangles),
+    vieworg: Float32Array.from(r_refdef.vieworg),
+    refangles: Float32Array.from(r_refdef.viewangles),
+  };
+
+  try {
+    cvarSetValue("chase_right", 16);
+    // looking along +x, where the player's right is -y
+    cl.viewangles.fill(0);
+    cl.worldmodel = null;
+    r_refdef.vieworg.fill(0);
+    chaseUpdate();
+    assertNear(r_refdef.vieworg[1], -16, 1e-4, "camera y");
+  } finally {
+    cvarSetValue("chase_right", Number(saved.chaseRight));
     cl.worldmodel = saved.worldmodel;
     cl.viewangles.set(saved.viewangles);
     r_refdef.vieworg.set(saved.vieworg);
