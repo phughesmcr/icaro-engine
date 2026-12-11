@@ -24,6 +24,7 @@ import { comParse } from "../common/common.ts";
 import { createParseState } from "../common/parse_state.ts";
 import { conDPrintf, conPrintf } from "../common/con_print.ts";
 import { Cvar } from "../console/cvar_registry.ts";
+import { cmdAddCommand, cmdArgc, cmdArgv } from "../console/cmd.ts";
 import {
   addColourVariation,
   applyRamp,
@@ -182,10 +183,63 @@ const weatherTypes = new Map<
   { type: ParticleType | null; palette: boolean }
 >();
 
+/**
+ * Names older configs and engines use
+ * @see Quakespasm-Spiked Quake/r_part_fte.c legacynames
+ */
+const LEGACY_NAMES = new Map([
+  ["t_rocket", "tr_rocket"],
+  ["t_grenade", "tr_grenade"],
+  ["t_gib", "tr_blood"],
+  ["te_plasma", "te_tei_plasmahit"],
+  ["te_smoke", "te_tei_smoke"],
+]);
+
 /** "config.name", where a dotted name carries its own config */
 function typeKey(config: string, name: string): string {
-  const n = name.toLowerCase();
-  return n.includes(".") ? n : config.toLowerCase() + "." + n;
+  let n = name.toLowerCase();
+  let space = config.toLowerCase();
+  const dot = n.indexOf(".");
+  if (dot >= 0) {
+    space = n.slice(0, dot);
+    n = n.slice(dot + 1);
+  }
+  return space + "." + (LEGACY_NAMES.get(n) ?? n);
+}
+
+/** `r_partredirect`'s: a name looked up, and the one to take for it */
+const redirects = new Map<string, string>();
+
+/**
+ * `r_partredirect [from [to]]`, typed or in a config: lists them all, says
+ * where `from` goes, or sets that (`""`, or `from` itself, drops it)
+ * @see Quakespasm-Spiked Quake/r_part_fte.c P_PartRedirect_f
+ */
+function partRedirect(args: string[]): void {
+  const from = (args[0] ?? "").toLowerCase();
+  if (from === "") {
+    for (const [a, b] of redirects) conPrintf(a + " -> " + b + "\n");
+    return;
+  }
+  const old = redirects.get(from);
+  if (args.length === 1 && old !== undefined) {
+    conPrintf("particle " + from + " is currently remapped to " + old + "\n");
+    return;
+  }
+  const to = (args[1] ?? "").toLowerCase();
+  if (to !== "" && to !== from) redirects.set(from, to);
+  else redirects.delete(from);
+  forgetLookups();
+}
+
+function partRedirectF(): void {
+  const args: string[] = [];
+  for (let i = 1; i < cmdArgc(); i++) args.push(cmdArgv(i));
+  partRedirect(args);
+}
+
+export function pscriptInit(): void {
+  cmdAddCommand("r_partredirect", partRedirectF);
 }
 
 /**
@@ -211,24 +265,66 @@ function assocKey(t: ParticleType, name: string): string | null {
 }
 
 /**
- * The first loaded type of this name, in any config.
+ * The type of this name: from the config before its dot, else the first loaded
+ * of any
  * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_FindParticleType
  */
 export function pscriptFindParticleType(name: string): ParticleType | null {
-  const n = name.toLowerCase();
-  if (n.includes(".")) return types.get(n) ?? null;
-  let found = named.get(n);
+  const asked = name.toLowerCase();
+  let found = named.get(asked);
   if (found === undefined) {
-    found = null;
-    for (const t of types.values()) {
-      if (t.name === n) {
-        found = t;
-        break;
-      }
-    }
-    named.set(n, found);
+    found = resolveName(asked);
+    named.set(asked, found);
   }
   return found;
+}
+
+function resolveName(asked: string): ParticleType | null {
+  let n = asked;
+  for (let hops = 0; redirects.has(n); hops++) {
+    if (hops >= 5) return null;
+    n = redirects.get(n)!;
+  }
+  const dot = n.indexOf(".");
+  const config = dot < 0 ? "" : n.slice(0, dot);
+  const rest = dot < 0 ? n : n.slice(dot + 1);
+  const base = LEGACY_NAMES.get(rest) ?? rest;
+  if (config !== "") {
+    const t = types.get(config + "." + base);
+    if (t !== undefined) return t;
+  } else {
+    for (const t of types.values()) {
+      if (t.name === base) return t;
+    }
+  }
+  if (base.startsWith("te_explosion2_")) return recolour(config, base);
+  // the config before the dot may not be loaded yet
+  if (config !== "") pscriptPrecacheEffect(n);
+  return null;
+}
+
+/**
+ * `te_explosion2_<start>_<length>`: `te_explosion2` in those palette colours,
+ * made when first asked for
+ * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_RetintEffect
+ */
+function recolour(config: string, name: string): ParticleType | null {
+  const codes = name.match(/^te_explosion2_(\d*)_?(\d*)/)!;
+  const from = pscriptFindParticleType(
+    config === "" ? "te_explosion2" : config + ".te_explosion2",
+  );
+  if (from === null) return null;
+  const key = config + "." + name;
+  // the rest of what it holds is not written after parsing, so is shared
+  const t: ParticleType = Object.assign(new ParticleType(config, name), from, {
+    config,
+    name,
+    key,
+    colorIndex: Number(codes[1]),
+    colorRand: Number(codes[2]),
+  });
+  types.set(key, t);
+  return t;
 }
 
 let typesVersion = 0;
@@ -739,11 +835,14 @@ function defineType(config: string, name: string): ParticleType {
 export function pscriptParseParticleEffectFile(
   config: string,
   text: string,
+  weak = false,
 ): void {
   const state = createParseState();
   let pending: string | null = null; // the name of a block awaiting "{"
   let type: ParticleType | null = null;
   let depth = 0;
+  // `r_part namespace` names the config the blocks that follow are in
+  let space = config;
 
   for (const line of text.split("\n")) {
     const tokens: string[] = [];
@@ -757,7 +856,14 @@ export function pscriptParseParticleEffectFile(
     if (first === "{") {
       depth++;
       if (depth === 1 && pending !== null) {
-        type = defineType(config, pending);
+        // a weak config's block leaves a strong one's type alone
+        const old = types.get(
+          typeKey(space, pending.startsWith("+") ? pending.slice(1) : pending),
+        );
+        if (!weak || old === undefined || old.weak) {
+          type = defineType(space, pending);
+          type.weak = weak;
+        }
       }
       pending = null;
     } else if (first === "}") {
@@ -773,6 +879,13 @@ export function pscriptParseParticleEffectFile(
       pending = block ? tokens[1] : null;
       if (first === "r_effect" || first === "r_trail") {
         associateEffect(first, tokens.slice(1));
+      } else if (first === "r_partredirect") {
+        partRedirect(tokens.slice(1));
+      } else if (
+        first === "r_part" && tokens[1] === "namespace" && tokens.length > 2
+      ) {
+        space = tokens[2];
+        if (tokens.length > 3) weak = (parseInt(tokens[3]) || 0) !== 0;
       }
     }
   }
@@ -798,7 +911,7 @@ export function pscriptPrecacheEffect(name: string): void {
   implicit.add(config);
   // else pscriptEnsureConfigs takes it with the rest
   if (loadedDesc === null || loadedDesc.split(/\s+/).includes(config)) return;
-  loadConfigs([config], loadGeneration).catch((e) =>
+  loadConfigs([config], loadGeneration, () => true).catch((e) =>
     conDPrintf("particle configs: %s\n", String(e))
   );
 }
@@ -835,6 +948,7 @@ export function pscriptAddEffectInfo(
 async function loadConfigs(
   names: string[],
   generation: number,
+  weak: (name: string) => boolean,
 ): Promise<void> {
   for (const name of names) {
     // "classic" is id's particles, which r_part.ts draws
@@ -843,7 +957,7 @@ async function loadConfigs(
       await readFile(`${name}.cfg`);
     if (generation !== loadGeneration) return;
     if (text !== null) {
-      pscriptParseParticleEffectFile(name, text);
+      pscriptParseParticleEffectFile(name, text, weak(name));
     } else if (name === "effectinfo" || name.startsWith("effectinfo_")) {
       text = await readFile(`${name}.txt`);
       const font = await readFile("particles/particlefont.txt");
@@ -877,10 +991,12 @@ export function pscriptEnsureConfigs(world: model_t | null): void {
     world.name.slice(world.name.lastIndexOf("/") + 1).replace(/\.\w+$/, "");
   const names = r_particledesc.string.split(/\s+/).filter((n) => n !== "");
   if (map !== "") names.push("map_" + map);
+  const chosen = names.length;
   for (const config of implicit) {
     if (!names.includes(config)) names.push(config);
   }
-  loadConfigs(names, loadGeneration).catch((e) =>
+  const weak = (name: string) => names.indexOf(name) >= chosen;
+  loadConfigs(names, loadGeneration, weak).catch((e) =>
     conDPrintf("particle configs: %s\n", String(e))
   );
 }

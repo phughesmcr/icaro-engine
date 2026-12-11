@@ -772,7 +772,7 @@ server still hosts 16.
 
 Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 
-#### N15. Point particles and scripted effects **Fixed (#878, #884, #886, #887, #889, #892, #893, #909, #912, #916, #919, #920, #922, #927, #929, #930, #937, #938, #939, #943, #944, #947, #948, #949, #950, #951)**
+#### N15. Point particles and scripted effects **Fixed (#878, #884, #886, #887, #889, #892, #893, #909, #912, #916, #919, #920, #922, #927, #929, #930, #937, #938, #939, #943, #944, #947, #948, #949, #950, #951, #954)**
 
 - **Area:** QuakeC, Client and Renderer. **Kind:** extension. Merges the
   QuakeC (`FTE_SV_POINTPARTICLES`, `DP_ENT_TRAILEFFECTNUM`) and renderer
@@ -873,6 +873,9 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
   emitter was wrong). `syncfield` still draws as a box.
 - **Part 26 (#951):** a full particle pool frees 256 for new effects, as decals' does,
   where it stopped spawning.
+- **Part 27 (#954):** the older effect names (`t_rocket` and the rest),
+  `r_partredirect`, `r_part namespace` with weak configs, and
+  `te_explosion2_<start>_<length>` recoloured from `te_explosion2`.
 
 #### N16. Rain and snow (`DP_TE_PARTICLERAIN`, `DP_TE_PARTICLESNOW`) **Fixed (#878, #892)**
 

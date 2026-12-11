@@ -175,6 +175,8 @@ export class ParticleType {
 
   /** "config.name", the key it is stored and referred to by */
   readonly key: string;
+  /** from a config loaded only because a name asked for it */
+  weak = false;
 
   constructor(readonly config: string, readonly name: string) {
     this.key = config + "." + name;
