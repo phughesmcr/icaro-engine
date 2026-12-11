@@ -1,4 +1,4 @@
-// Origin: WinQuake/chase.c; Ironwail Quake/chase.c
+// Origin: WinQuake/chase.c; QuakeSpasm Quake/chase.c; Ironwail Quake/chase.c
 // chase camera code
 
 import { URL_SAFE } from "../../platform/trust.ts";
@@ -123,9 +123,12 @@ export function chaseUpdate(): void {
   angleVectors(cl.viewangles, forward, right, up);
 
   // calc exact destination
+  // Deliberate deviation, from QuakeSpasm and Ironwail (chase.c
+  // Chase_UpdateForDrawing): a positive chase_right moves the camera to the
+  // player's right. id's Chase_Update subtracts it, which moves it left.
   for (let i = 0; i < 3; i++) {
     chaseDest[i] = r_refdef.vieworg[i] -
-      forward[i] * chase_back.value -
+      forward[i] * chase_back.value +
       right[i] * chase_right.value;
   }
   chaseDest[2] = r_refdef.vieworg[2] + chase_up.value;
