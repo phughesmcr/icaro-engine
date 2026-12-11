@@ -1,4 +1,4 @@
-// Origin: Quakespasm-Spiked Quake/r_part_fte.c
+// Origin: Quakespasm-Spiked Quake/r_part_fte.c; FTEQW engine/client/p_script.c
 /**
  * Scripted particles: FTE's `r_part` types and DarkPlaces's effectinfo ones,
  * loaded from the configs named by `r_particledesc`, and the DarkPlaces rain
@@ -68,6 +68,7 @@ import {
   addStain,
   lessenStains,
   r_bloodstains,
+  r_stains,
   stainRegisterCvars,
 } from "./part_stain.ts";
 import type { Entity } from "../common/engine_defs.ts";
@@ -924,7 +925,7 @@ function parseKey(t: ParticleType, key: string, args: string[]): void {
     case "cliptype":
       t.clipType = typeKey(t.config, args[0] ?? "");
       break;
-    // FTE's: QSS skips both
+    // FTE's: QSS reads `stains` and compiles its use out
     case "stains":
       t.stainOnImpact = Number(args[0]) || 0;
       break;
@@ -2726,7 +2727,10 @@ export function pscriptUpdateParticles(
     if (emits) emitFrom(n, t, frametime, time);
 
     if (world === null) continue;
-    const stains = t.stainOnImpact !== 0 && r_bloodstains.value > 0;
+    // with r_stains 0, the default, particles fly as in QSS, which compiles
+    // this out; FTE would still trace and remove them
+    const stains = t.stainOnImpact !== 0 && r_stains.value > 0 &&
+      r_bloodstains.value > 0;
     if (t.clipType === null || !bounces) {
       if (stains && movedToTrace(n)) stainsAway(world, n, t, traces-- > 0);
       continue;

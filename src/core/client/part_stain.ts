@@ -181,8 +181,8 @@ export function addStain(
 }
 
 /**
- * Fades every stain a step each `r_stainfadetime`; `r_stains 0` takes them
- * all off.
+ * Fades every stain a step each `r_stainfadetime`. `r_stains 0` takes them
+ * all off, where FTE only stops drawing and fading them.
  * @see FTEQW engine/client/r_surf.c Surf_LessenStains
  */
 export function lessenStains(frametime: number): void {

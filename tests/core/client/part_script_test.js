@@ -1538,3 +1538,13 @@ Deno.test("r_bloodstains 0 leaves a stains particle to fly on", () => {
     r_bloodstains.value = saved;
   }
 });
+
+Deno.test("r_stains 0 leaves a stains particle to fly on, as QSS does", () => {
+  withStains((world, surf, run) => {
+    r_stains.value = 0;
+    run("spray");
+    pscriptUpdateParticles(world, 0.06, 1.06);
+    assertEqual(surf.stain, null);
+    assertEqual(particles.count, 1);
+  });
+});

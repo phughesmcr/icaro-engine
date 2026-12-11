@@ -1,4 +1,4 @@
-// Origin: WinQuake/gl_rsurf.c; QuakeSpasm Quake/r_brush.c; Ironwail Quake/r_brush.c; QuakeSpasm Quake/r_world.c; Ironwail Quake/gl_shaders.h
+// Origin: WinQuake/gl_rsurf.c; QuakeSpasm Quake/r_brush.c; Ironwail Quake/r_brush.c; QuakeSpasm Quake/r_world.c; Ironwail Quake/gl_shaders.h; FTEQW engine/client/r_surf.c
 // the lightmap blocks: allocBlock,
 // glCreateSurfaceLightmap, rAddDynamicLights, R_BuildLightMap,
 // rRenderDynamicLightmaps, rBlendLightmaps
@@ -393,7 +393,8 @@ function rStyleCount(surf: msurface_t): number {
  * GL_FillSurfaceLightmap). A surface without samples stays dark. A map with
  * RGB samples adds a surface's mono samples to all three channels, as
  * QuakeSpasm's R_BuildLightMap does. A stain darkens them (rStain); a map
- * with only mono planes takes the stain's mean.
+ * with only mono planes (r_stains was 0 as it loaded) takes the stain's mean,
+ * where FTE's lightmaps have colour unless r_dynamic is 0 too.
  */
 function rFillSurfaceLightmap(surf: msurface_t): void {
   const samples = surf.samples;
