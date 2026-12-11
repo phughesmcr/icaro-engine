@@ -26,14 +26,13 @@ import { svRecursiveHullCheck, Trace } from "../../../src/core/server/world.ts";
 import {
   NQFIX_CREASE_VELOCITY,
   NQFIX_ENTITY_GROUND,
-  NQFIX_MAXSPEED_CAP,
   NQFIX_MAXVELOCITY_LENGTH,
 } from "../../../src/core/common/phys_cvars.ts";
 import {
+  pm_bunnyspeedcap,
   sv_edgefriction,
   sv_gameplayfix_creasevelocity,
   sv_gameplayfix_entityground,
-  sv_gameplayfix_maxspeedcap,
   sv_gameplayfix_maxvelocitylength,
   svAddGravity,
   svCheckStuck,
@@ -993,22 +992,24 @@ Deno.test("NQ prediction: a player stuck beyond SV_CheckStuck's reach moves out 
 
 // The opt-in sv_gameplayfix_* movement options: the server's cvars and the
 // client's _movevars mask, set together for one test.
-function withFixes(mask, fn) {
+function withFixes(mask, fn, bunnycap = 0) {
   const cvars = [
     [sv_gameplayfix_maxvelocitylength, NQFIX_MAXVELOCITY_LENGTH],
     [sv_gameplayfix_entityground, NQFIX_ENTITY_GROUND],
     [sv_gameplayfix_creasevelocity, NQFIX_CREASE_VELOCITY],
-    [sv_gameplayfix_maxspeedcap, NQFIX_MAXSPEED_CAP],
   ];
   const old = cvars.map(([cvar]) => cvar.value);
   const oldMask = movevars.gameplayfix;
+  const oldCap = [pm_bunnyspeedcap.value, movevars.bunnyspeedcap];
   try {
     cvars.forEach(([cvar, bit]) => cvar.value = (mask & bit) !== 0 ? 1 : 0);
     movevars.gameplayfix = mask;
+    pm_bunnyspeedcap.value = movevars.bunnyspeedcap = bunnycap;
     return fn();
   } finally {
     cvars.forEach(([cvar], i) => cvar.value = old[i]);
     movevars.gameplayfix = oldMask;
+    [pm_bunnyspeedcap.value, movevars.bunnyspeedcap] = oldCap;
   }
 }
 
@@ -1036,11 +1037,11 @@ Deno.test("NQ prediction: sv_gameplayfix_maxvelocitylength clamps the vector as 
   assertNear(v[0] / v[1], 2500 / -3000, 0.001, "direction kept");
 });
 
-Deno.test("NQ prediction: sv_gameplayfix_maxspeedcap stops strafing from gaining speed, as on the server", () => {
-  const run = (mask, speed) =>
-    withFixes(mask, () =>
+Deno.test("NQ prediction: pm_bunnyspeedcap stops strafing from gaining speed, as on the server", () => {
+  const run = (cap, speed) =>
+    withFixes(0, () =>
       withNQ(() =>
-        runDifferential("maxspeedcap", {
+        runDifferential("bunnyspeedcap", {
           dt: 0.02,
           frames: 40,
           onground: false,
@@ -1052,17 +1053,32 @@ Deno.test("NQ prediction: sv_gameplayfix_maxspeedcap stops strafing from gaining
           move: [0, -320, 0],
           tolerance: 0,
         })
-      ));
+      ), cap);
   const speedOf = (ent) => Math.hypot(ent.v.velocity[0], ent.v.velocity[1]);
 
   assert(speedOf(run(0, 320)) > 330, "default: strafing gains speed");
-  assert(
-    speedOf(run(NQFIX_MAXSPEED_CAP, 320)) <= 320.001,
-    "on: speed stays at sv_maxspeed",
-  );
+  assert(speedOf(run(1, 320)) <= 320.001, "1: speed stays at sv_maxspeed");
+  const capped = speedOf(run(1.05, 320));
+  assert(capped > 330 && capped <= 336.001, `1.05: stops at 336 ${capped}`);
   // a rocket jump's or knockback's speed is kept, not cut to sv_maxspeed
-  const fast = speedOf(run(NQFIX_MAXSPEED_CAP, 600));
-  assert(fast <= 600.001 && fast > 590, `on: 600 stays ${fast}`);
+  const fast = speedOf(run(1, 600));
+  assert(fast <= 600.001 && fast > 590, `1: 600 stays ${fast}`);
+});
+
+Deno.test("NQ prediction: stepping up with sv_gameplayfix_entityground on still matches the server", () => {
+  withFixes(NQFIX_ENTITY_GROUND, () =>
+    withNQ(() => {
+      runDifferential("step up, entityground", {
+        dt: 1 / 72,
+        frames: 60,
+        onground: true,
+        origin: [-100, 0, 24],
+        velocity: [0, 0, 0],
+        viewangles: [0, 20, 0],
+        move: [320, 0, 0],
+        world: stepWorld,
+      });
+    }));
 });
 
 // A vertical corner of 135 degrees: solid for x >= 100 and for x + y >= 200,

@@ -26,7 +26,7 @@ server runs NetQuake physics.
 | Autosave, and loading it on death | IW | done | #467 |
 | `MOVETYPE_FOLLOW`, `SOLID_CORPSE`, `.customphysics`, skin contents | QSS, FTE | done | #849, #847, #858, #876 |
 | Physics fix cvars (`sv_gameplayfix_spawnbeforethinks`, `_bouncedownslopes`) | QSS | done | #854 |
-| Opt-in fixes for Quake Info Pool's physics bugs: `sv_gameplayfix_maxvelocitylength` (#31), `_entityground` (#73), `_creasevelocity` (#10), `_maxspeedcap` (#5), `_tosssplash` (#2) | Icaro | done | all default 0; the first four reach the client's prediction in `_movevars` argument 14 |
+| Opt-in fixes for Quake Info Pool's physics bugs: `sv_gameplayfix_maxvelocitylength` (#31), `_entityground` (#73), `_creasevelocity` (#10), `pm_bunnyspeedcap` (#5), `_tosssplash` (#2) | Icaro, QSS, DP | done | all default 0; all but the last reach the client's prediction in `_movevars` arguments 14 and 15 |
 | Per-client entity visibility fields | QSS, FTE | partial | #867; a `viewmodelforclient` entity isn't drawn on its view (N25) |
 | More than 16 player slots | QSS | partial | the client reads 255 (#913); the server hosts 16 |
 | Clipping against rotated brush models | QSS, FTE | missing | so `checkextension` says no to `DP_SV_ROTATINGBMODEL` |
@@ -67,21 +67,25 @@ without prediction; it predicts since #941.
 - `sv_aim` defaults to 1, so vertical autoaim is off, as in QuakeSpasm and
   Ironwail (D2, #806).
 - `sv_altnoclip` defaults to 0; QuakeSpasm and Ironwail use 1.
-- The `sv_gameplayfix_maxvelocitylength`, `_entityground`, `_creasevelocity`,
-  `_maxspeedcap` and `_tosssplash` cvars fix bugs from Quake Info Pool's list
-  that the references keep. They default to 0, Quake's own behaviour, so
-  Quake content plays as it ever did. `_creasevelocity`: `SV_FlyMove` slid
-  along a crease with the cross product of two planes, which isn't a unit
-  vector, so a player in a 135 degree corner kept sin² of 135° = half its
-  velocity each frame and hung there. `_maxspeedcap`: `SV_Accelerate` and
-  `SV_AirAccelerate` can't take the horizontal speed above `sv_maxspeed` (or
-  above what it was), so strafe-jumping is off but rocket jumps stay.
-  `_tosssplash`: `SV_Physics_Toss` checked the water only after a bounce.
-  The first four change player movement, so the server sends their mask as
-  `_movevars` argument 14 (only when one is on) and NetQuake-mode prediction
-  (`pmove.ts`) follows it; an older client ignores it. Prediction can ground
-  on other players and box physents but doesn't see monsters, so a player on
-  one is still mispredicted with `_entityground` (the server's is right).
+- The `sv_gameplayfix_maxvelocitylength`, `_entityground`, `_creasevelocity`
+  and `_tosssplash` cvars and `pm_bunnyspeedcap` fix bugs from Quake Info
+  Pool's list that id, QuakeSpasm and Ironwail keep. They default to 0,
+  Quake's own behaviour, so Quake content plays as it ever did.
+  `_creasevelocity`: `SV_FlyMove` slid along a crease with the cross product
+  of two planes, which isn't a unit vector, so a player in a 135 degree corner
+  kept sin² of 135° = half its velocity each frame and hung there; DarkPlaces
+  normalises it. A dead stop on a third plane is unchanged. `pm_bunnyspeedcap`
+  is Quakespasm-Spiked's (and FTEQW's) cvar for QuakeWorld movement: in the
+  air, acceleration can't take the horizontal speed above `sv_maxspeed` times
+  it (or above what it was), so strafe-jumping stops gaining and rocket jumps
+  stay. `_tosssplash`: `SV_Physics_Toss` checked the water only after a
+  bounce, so a grenade that crossed the waterline in flight made no splash;
+  not for flying entities (rockets, nails).
+  The movement ones go to the client in `_movevars` arguments 14 (the mask)
+  and 15 (`pm_bunnyspeedcap`), only when one is on, and NetQuake-mode
+  prediction (`pmove.ts`) follows them; an older client ignores them.
+  Prediction grounds on the box physents the server sends (monsters, boxes,
+  other players).
 - A pusher rotates only when the progs asked `checkextension` for
   `DP_SV_ROTATINGBMODEL`, as in Quakespasm-Spiked (D9, #806). id never rotates
   one; FTEQW rotates any, except under the rerelease's progs.

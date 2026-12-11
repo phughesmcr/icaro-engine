@@ -240,6 +240,7 @@ import {
 } from "../progs/progs.ts";
 import { svClearWorld } from "./world.ts";
 import {
+  pm_bunnyspeedcap,
   setPhysicsSoundDefaults,
   sv_accelerate,
   sv_edgefriction,
@@ -248,7 +249,6 @@ import {
   sv_gameplayfix_bouncedownslopes,
   sv_gameplayfix_creasevelocity,
   sv_gameplayfix_entityground,
-  sv_gameplayfix_maxspeedcap,
   sv_gameplayfix_maxvelocitylength,
   sv_gameplayfix_spawnbeforethinks,
   sv_gameplayfix_tosssplash,
@@ -355,7 +355,7 @@ export function svInit() {
   cvarRegisterVariable(sv_gameplayfix_maxvelocitylength);
   cvarRegisterVariable(sv_gameplayfix_entityground);
   cvarRegisterVariable(sv_gameplayfix_creasevelocity);
-  cvarRegisterVariable(sv_gameplayfix_maxspeedcap);
+  cvarRegisterVariable(pm_bunnyspeedcap);
   cvarRegisterVariable(sv_gameplayfix_tosssplash);
   setPhysicsSoundDefaults(serverContext.game);
   cvarRegisterVariable(sv_sound_watersplash);
@@ -490,6 +490,7 @@ export function svSendServerinfo(client: Client): void {
  */
 export function svWriteMovevars(msg: SizeBufLike): void {
   const movefix = svMovefixMask();
+  const bunnycap = pm_bunnyspeedcap.value;
   msgWriteByte(msg, svc_stufftext);
   msgWriteString(
     msg,
@@ -507,15 +508,15 @@ export function svWriteMovevars(msg: SizeBufLike): void {
       " " + sv_edgefriction.value +
       " " + sv_maxvelocity.value +
       " " + sv_altnoclip.value +
-      // the sv_gameplayfix_* movement options: only when one is on, so the
-      // command is as it always was with all of them at their defaults
-      (movefix !== 0 ? " " + movefix : "") +
+      // the sv_gameplayfix_* mask and pm_bunnyspeedcap: only when one is on,
+      // so the command is as it always was with all of them at their defaults
+      (movefix !== 0 || bunnycap !== 0 ? " " + movefix + " " + bunnycap : "") +
       "\n",
   );
 }
 
 // Movevar cvar values last sent to all clients
-const _movevarsSent = new Float64Array(9);
+const _movevarsSent = new Float64Array(10);
 
 function svSnapshotMovevars() {
   _movevarsSent[0] = sv_gravity.value;
@@ -527,6 +528,7 @@ function svSnapshotMovevars() {
   _movevarsSent[6] = sv_maxvelocity.value;
   _movevarsSent[7] = sv_altnoclip.value;
   _movevarsSent[8] = svMovefixMask();
+  _movevarsSent[9] = pm_bunnyspeedcap.value;
 }
 
 /**
@@ -543,7 +545,8 @@ export function svCheckMovevars() {
     _movevarsSent[5] === sv_edgefriction.value &&
     _movevarsSent[6] === sv_maxvelocity.value &&
     _movevarsSent[7] === sv_altnoclip.value &&
-    _movevarsSent[8] === svMovefixMask()
+    _movevarsSent[8] === svMovefixMask() &&
+    _movevarsSent[9] === pm_bunnyspeedcap.value
   ) {
     return;
   }

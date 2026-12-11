@@ -63,6 +63,7 @@ import {
   FL_WATERJUMP,
   MOVETYPE_BOUNCE,
   MOVETYPE_BOUNCEMISSILE,
+  MOVETYPE_FLYMISSILE,
   MOVETYPE_FOLLOW,
   MOVETYPE_NONE,
   MOVETYPE_PUSH,
@@ -1384,6 +1385,16 @@ Deno.test("sv_gameplayfix_tosssplash splashes a grenade that crosses the waterli
         sv_gameplayfix_tosssplash.value = cvar;
         assertEqual(soundsOf(quakeGame, flight), sounds, `${cvar}`);
       }
+      // a rocket or a nail never splashed
+      const rocket = () => {
+        flight();
+        ent.v.movetype = MOVETYPE_FLYMISSILE;
+        ent.v.watertype = CONTENTS_EMPTY;
+        contents = CONTENTS_WATER;
+        svPhysicsToss(ent);
+      };
+      sv_gameplayfix_tosssplash.value = 1;
+      assertEqual(soundsOf(quakeGame, rocket), "2,2", "flight, then a rocket");
     } finally {
       sv_gameplayfix_tosssplash.value = saved;
       hostTiming.hostFrametime = oldFrametime;

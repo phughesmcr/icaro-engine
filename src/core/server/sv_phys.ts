@@ -8,7 +8,6 @@ import { Cvar } from "../console/cvar_registry.ts";
 import {
   NQFIX_CREASE_VELOCITY,
   NQFIX_ENTITY_GROUND,
-  NQFIX_MAXSPEED_CAP,
   NQFIX_MAXVELOCITY_LENGTH,
   sv_gravity,
 } from "../common/phys_cvars.ts";
@@ -188,7 +187,7 @@ export const sv_gameplayfix_bouncedownslopes = new Cvar(
 // Opt-in fixes for bugs on Quake Info Pool's list (quake-info-pool.net/q1/
 // bugs.htm). Each defaults to 0, Quake's own behaviour: not in id's engine or
 // any reference engine, so Quake content plays as ever unless a server turns
-// one on. The four that change player movement are also in _movevars (the
+// one on. The ones that change player movement are also in _movevars (the
 // mask svMovefixMask builds), so pmove.ts's NetQuake prediction agrees.
 /** Bug #31: sv_maxvelocity bounds the velocity vector's length, not each component */
 export const sv_gameplayfix_maxvelocitylength = new Cvar(
@@ -200,16 +199,25 @@ export const sv_gameplayfix_entityground = new Cvar(
   "sv_gameplayfix_entityground",
   "0",
 );
-/** Bug #10: a player sliding down a crease between two planes keeps its speed */
+/**
+ * Bug #10: a player sliding down a crease between two planes keeps its speed.
+ * DarkPlaces always normalises the crease direction (SV_FlyMove, "slowed
+ * falling in corners", thanks to taniwha of QuakeForge); id, QuakeSpasm and
+ * Ironwail don't.
+ * @see DarkPlaces sv_phys.c SV_FlyMove
+ */
 export const sv_gameplayfix_creasevelocity = new Cvar(
   "sv_gameplayfix_creasevelocity",
   "0",
 );
-/** Bug #5: a player's own acceleration cannot take its speed above sv_maxspeed */
-export const sv_gameplayfix_maxspeedcap = new Cvar(
-  "sv_gameplayfix_maxspeedcap",
-  "0",
-);
+/**
+ * Bug #5: in the air, a player's own acceleration cannot take its horizontal
+ * speed above sv_maxspeed times this (strafe-jumping stops gaining); 0 is
+ * off, 1 caps at sv_maxspeed. Not in id's. The name and meaning are
+ * Quakespasm-Spiked's and FTEQW's, whose QuakeWorld movement has it.
+ * @see Quakespasm-Spiked Quake/pr_ext.c pm_bunnyspeedcap
+ */
+export const pm_bunnyspeedcap = new Cvar("pm_bunnyspeedcap", "0");
 /** Bug #2: a tossed entity splashes when it crosses the waterline in flight */
 export const sv_gameplayfix_tosssplash = new Cvar(
   "sv_gameplayfix_tosssplash",
@@ -222,8 +230,7 @@ export function svMovefixMask(): number {
     NQFIX_MAXVELOCITY_LENGTH :
     0) |
     (sv_gameplayfix_entityground.value !== 0 ? NQFIX_ENTITY_GROUND : 0) |
-    (sv_gameplayfix_creasevelocity.value !== 0 ? NQFIX_CREASE_VELOCITY : 0) |
-    (sv_gameplayfix_maxspeedcap.value !== 0 ? NQFIX_MAXSPEED_CAP : 0);
+    (sv_gameplayfix_creasevelocity.value !== 0 ? NQFIX_CREASE_VELOCITY : 0);
 }
 
 /**
@@ -533,7 +540,7 @@ const SV_MOVER: NqMover<Edict, Trace> = {
   },
   land(ent, trace) {
     // C tests the walker's own solid, which a player's never is
-    if (ent.v.solid === SOLID_BSP || sv_gameplayfix_entityground.value !== 0) {
+    if (ent.v.solid === SOLID_BSP) {
       ent.v.flags = (ent.v.flags | 0) | FL_ONGROUND;
       ent.v.groundentity = prEdictToProg(trace.ent!);
     }
@@ -1444,8 +1451,12 @@ export function svPhysicsToss(ent: Edict): void {
   if (trace.fraction === 1) {
     // Not in id's: bug #2 (sv_gameplayfix_tosssplash). id checks the water
     // only after a bounce, so a grenade that crosses the waterline in flight
-    // makes no splash until it next hits a surface.
-    if (!ent.free && sv_gameplayfix_tosssplash.value !== 0) {
+    // makes no splash until it next hits a surface. Not for MOVETYPE_FLY and
+    // MOVETYPE_FLYMISSILE (rockets, nails), which never splashed.
+    if (
+      !ent.free && sv_gameplayfix_tosssplash.value !== 0 &&
+      ent.v.movetype !== MOVETYPE_FLY && ent.v.movetype !== MOVETYPE_FLYMISSILE
+    ) {
       svCheckWaterTransition(ent);
     }
     return;

@@ -32,7 +32,6 @@ import { nqFlyMove, type NqMover, nqWalkMove } from "../common/nq_phys.ts";
 import {
   NQFIX_CREASE_VELOCITY,
   NQFIX_ENTITY_GROUND,
-  NQFIX_MAXSPEED_CAP,
   NQFIX_MAXVELOCITY_LENGTH,
 } from "../common/phys_cvars.ts";
 import type { Model } from "../model/mod_types.ts";
@@ -145,6 +144,7 @@ export const movevars = {
   // The NQFIX_* mask of the server's sv_gameplayfix_* movement options
   // (phys_cvars.ts); 0 is Quake's own physics, as a server that sends none
   gameplayfix: 0,
+  bunnyspeedcap: 0, // pm_bunnyspeedcap (sv_phys.ts); 0 is off
   rollangle: 2, // cl_rollangle (view.c), read by V_CalcRoll in SV_ClientThink
   rollspeed: 200, // cl_rollspeed (view.c)
 };
@@ -1884,9 +1884,9 @@ function pmNQUserFriction() {
 function pmNQAirMove() {
   const wishvel = _nqWishvel;
   const wishdir = _nqWishdir;
-  // sv_gameplayfix_maxspeedcap (nq_move.ts capAcceleratedSpeed)
-  const speedcap = (movevars.gameplayfix & NQFIX_MAXSPEED_CAP) !== 0 ?
-    movevars.maxspeed :
+  // pm_bunnyspeedcap (nq_move.ts capAcceleratedSpeed)
+  const speedcap = movevars.bunnyspeedcap > 0 ?
+    movevars.maxspeed * movevars.bunnyspeedcap :
     Infinity;
   const wishspeed = nqWishVelocity(
     pmove.entangles,
@@ -1911,7 +1911,6 @@ function pmNQAirMove() {
       wishspeed,
       movevars.accelerate,
       frametime,
-      speedcap,
     );
   } else {
     // not on ground, so little effect on velocity

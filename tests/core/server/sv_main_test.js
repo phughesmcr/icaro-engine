@@ -625,7 +625,7 @@ Deno.test("SV_CheckMovevars re-sends when a sv_gameplayfix_* movement option cha
     sv_gameplayfix_entityground.value = 1;
     svCheckMovevars();
     const args = stufftextOf(msg).trim().split(" ");
-    assertEqual(args.length, 15, "the mask is argument 14");
+    assertEqual(args.length, 16, "the mask and pm_bunnyspeedcap are 14 and 15");
     assertEqual(args[14], "2", "NQFIX_ENTITY_GROUND");
     szClear(msg);
 

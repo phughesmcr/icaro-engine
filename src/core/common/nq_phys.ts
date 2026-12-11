@@ -71,7 +71,8 @@ export interface NqMover<M, T extends NqTrace> {
    * slides along the crease of two planes with their cross product, which is
    * not a unit vector, so the velocity shrinks by sin squared of the angle
    * between them each time (halved in a 135 degree corner), and a falling
-   * player barely falls. True normalises it.
+   * player barely falls. True normalises it, as DarkPlaces does.
+   * @see DarkPlaces sv_phys.c SV_FlyMove
    */
   creaseVelocity(self: M): boolean;
   /** SV_WalkMove's step down landed on a floor */

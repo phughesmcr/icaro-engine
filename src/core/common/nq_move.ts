@@ -90,13 +90,15 @@ export function nqFriction(
 }
 
 /**
- * Bug #5 (sv_gameplayfix_maxspeedcap, an opt-in deviation from id's
- * SV_Accelerate and SV_AirAccelerate): after an acceleration, the horizontal
- * speed may not be above the greater of speedcap (sv_maxspeed) and what it
- * was before, so strafing, bunnyhopping and wall-hugging cannot build speed,
- * while a rocket jump's or a knockback's velocity (already above the cap) is
- * kept, not cut. Only the acceleration is limited, never the velocity.
- * Infinity (the default) does nothing.
+ * Bug #5 (pm_bunnyspeedcap, an opt-in deviation from id's SV_AirAccelerate):
+ * after an air acceleration, the horizontal speed may not be above the
+ * greater of speedcap (sv_maxspeed * pm_bunnyspeedcap) and what it was
+ * before, so strafe-jumping cannot build speed, while a rocket jump's or a
+ * knockback's velocity (already above the cap) is kept, not cut. Only the
+ * acceleration is limited, never the velocity. Infinity (the default) does
+ * nothing. As Quakespasm-Spiked's PM_AirAccelerate does for QuakeWorld
+ * movement.
+ * @see Quakespasm-Spiked Quake/pmove.c PM_AirAccelerate
  */
 function capAcceleratedSpeed(
   velocity: Float32Array,
@@ -121,7 +123,6 @@ export function nqAccelerate(
   wishspeed: number,
   accelerate: number,
   frametime: number,
-  speedcap = Infinity,
 ): void {
   const currentspeed = dotProduct(velocity, wishdir);
   const addspeed = wishspeed - currentspeed;
@@ -133,13 +134,8 @@ export function nqAccelerate(
     accelspeed = addspeed;
   }
 
-  const oldx = velocity[0];
-  const oldy = velocity[1];
   for (let i = 0; i < 3; i++) {
     velocity[i] += accelspeed * wishdir[i];
-  }
-  if (speedcap !== Infinity) {
-    capAcceleratedSpeed(velocity, oldx, oldy, speedcap);
   }
 }
 
