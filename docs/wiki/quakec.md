@@ -33,6 +33,10 @@ as FTEQW's.
 | `EndFrame` | QSS, FTE | done | #877 |
 | Particle effect, rain and snow builtins in the server's progs | QSS, FTE | done | #878, #887, #889, #892 |
 | CSQC HUD | IW | done | #510, #521 |
+| CSQC console, print, centerprint, damage and key hooks (`ConsoleCommand`, `Parse_Print`, `Parse_CenterPrint`, `Parse_Damage`, `InputEvent`), `+showscores` told to the program, and their builtins | QSS | done | PR 1 of the full CSQC (1022); not yet: `setpause`, `keynumtostring_omgwtf`, the `_menu` forms, the `vid_conwidth` and `vid_conheight` autocvars |
+| A program's `cmd` lines held until `begin` is sent, so Arcane Dimensions' `cmd csqcping` survives `spawn` | Icaro (QSS runs them at once) | done | PR 2 of the full CSQC (1025) |
+| The client program's identity: MD4 `Com_BlockChecksum` of `csprogs.dat`, sent in the hello (`ICARO_REVISION` 10), full or HUD-only at load, `CSQC_Init`'s first argument, `serverkey` `*csprogs` and `*csprogssize`, `CSQC_Parse_StuffCmd` (full only) | QSS | done | PR 3 of the full CSQC (1028); the server's program is the one in its search path when the map spawns |
+| `CSQC_UpdateView` and `CSQC_UpdateViewLoading` (full programs only) with the engine's scene: `clearscene`, `addentities` (engine masks), `setproperty`/`getproperty` for QSS's `VF_*`, `renderscene`, `project`, `unproject`, `drawworld` in `RenderFrame`; Arcane Dimensions draws its own view | QSS | done | PR 4 of the full CSQC (1035); one view a frame, particles still drawn with `VF_DRAWWORLD` 0, no `addentity` until PR 6 |
 | MenuQC | QSS, FTE | missing | |
 | Precache or `setmodel` during play | QSS, FTE | partial | a name already precached works (#871); a new one ends the map (N4) |
 | `tracebox`, and `traceline`'s extra `MOVE_*` flags and forms | QSS, FTE | missing | `traceline` takes id's four arguments; the flags are FTE's |
@@ -51,12 +55,6 @@ as FTEQW's.
 
 ## Open issues
 
-- Arcane Dimensions' custom HUDs are refused: its `CSQC_Init` sends
-  `cmd csqcping` before `spawn` clears the player's fields. Typing the command
-  after spawning enables them until the next map. Quakespasm-Spiked has the
-  same order (from its source). Holding CSQC's commands until signon ends is
-  proposed as PR 2 of [csqc-full-design](../design/csqc-full-design.md), for
-  the maintainer. (unchecked)
 - Quoth and Copper haven't been run against the current `checkextension`
   answers. (unchecked)
 
@@ -64,7 +62,7 @@ as FTEQW's.
 
 | Project | Status | PR |
 | --- | --- | --- |
-| Full CSQC: every client entry point, global, field and builtin of Quakespasm-Spiked, with FTEQW's and DarkPlaces' where QSS lacks them | in progress | #1010 |
+| Full CSQC: every client entry point, global, field and builtin of Quakespasm-Spiked, with FTEQW's and DarkPlaces' where QSS lacks them | in progress: design merged (#1010); PRs 1 (1022), 2 (1025), 3 (1028) and 4 (1035) open | #1010 |
 
 Designed in [csqc-full-design](../design/csqc-full-design.md), whose appendix
 gives each of the three engines' CSQC symbols a PR or a reason. 29 PRs:

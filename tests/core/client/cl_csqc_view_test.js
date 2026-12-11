@@ -1,0 +1,115 @@
+// The view a client program draws with (cl_csqc_view.ts): the refdef its
+// properties make, and project and unproject, after Quakespasm-Spiked's
+// PF_cl_computerefdef, PF_cl_project and PF_cl_unproject.
+
+import { assert, assertEqual } from "../../support/assert.js";
+import {
+  csqcView,
+  csqcViewComputeRefdef,
+  csqcViewProject,
+  csqcViewScale,
+  csqcViewUnproject,
+} from "../../../src/core/client/cl_csqc_view.ts";
+import { rRefdef } from "../../../src/core/draw/render.ts";
+
+/** fn with the program's view set; the rest as clearscene leaves it */
+function withView({ origin = [0, 0, 0], angles = [0, 0, 0], ...props }, fn) {
+  const saved = { ...csqcView };
+  const savedOrigin = new Float32Array(csqcView.origin);
+  const savedAngles = new Float32Array(csqcView.angles);
+  Object.assign(csqcView, {
+    minX: 0,
+    minY: 0,
+    sizeX: 640,
+    sizeY: 360,
+    fovX: 0,
+    fovY: 0,
+    afov: 90,
+  }, props);
+  csqcView.origin.set(origin);
+  csqcView.angles.set(angles);
+  try {
+    return fn();
+  } finally {
+    Object.assign(csqcView, saved);
+    csqcView.origin.set(savedOrigin);
+    csqcView.angles.set(savedAngles);
+  }
+}
+
+function near(a, b, eps, what) {
+  assert(Math.abs(a - b) <= eps, `${what}: ${a} is not ${b}`);
+}
+
+Deno.test("csqc view: the refdef takes its rectangle in pixels and a Hor+ fov", () => {
+  withView({ minX: 10, minY: 20, sizeX: 320, sizeY: 180 }, () => {
+    csqcViewComputeRefdef();
+    const s = csqcViewScale();
+    assertEqual(rRefdef.vrectScale, 1);
+    assertEqual(rRefdef.vrect.x, Math.trunc(10 * s));
+    assertEqual(rRefdef.vrect.y, Math.trunc(20 * s));
+    assertEqual(rRefdef.vrect.width, Math.trunc(320 * s));
+    assertEqual(rRefdef.vrect.height, Math.trunc(180 * s));
+    // 16:9 at an afov of 90 (at 4:3): tan(fovy/2) = 3/4, tan(fovx/2) = 4/3
+    near(rRefdef.fovY, 2 * Math.atan(0.75) * 180 / Math.PI, 0.05, "fov y");
+    near(
+      rRefdef.fovX,
+      2 * Math.atan(0.75 * rRefdef.vrect.width / rRefdef.vrect.height) *
+        180 / Math.PI,
+      0.05,
+      "fov x",
+    );
+  });
+});
+
+Deno.test("csqc view: VF_FOV is used as given, a view taller than wide takes afov for its height", () => {
+  withView({ fovX: 100, fovY: 60 }, () => {
+    csqcViewComputeRefdef();
+    assertEqual(rRefdef.fovX, 100);
+    assertEqual(rRefdef.fovY, 60);
+  });
+  withView({ sizeX: 100, sizeY: 200, afov: 80 }, () => {
+    csqcViewComputeRefdef();
+    assertEqual(rRefdef.fovY, 80, "the height's fov");
+    assert(rRefdef.fovX < 80, "and the narrower width's: " + rRefdef.fovX);
+  });
+});
+
+Deno.test("csqc view: the point ahead projects to the middle of the view, and unproject undoes it", () => {
+  withView({ origin: [10, 20, 30], angles: [0, 0, 0] }, () => {
+    const out = new Float32Array(3);
+    csqcViewProject(110, 20, 30, out);
+    const s = csqcViewScale();
+    near(out[0], 320, 1 / s, "x is the middle of 640");
+    near(out[1], 180, 1 / s, "y is the middle of 360");
+    assert(out[2] > -1 && out[2] < 1, "depth in clip space: " + out[2]);
+
+    // to the left (+y in Quake) is the left of the view
+    csqcViewProject(110, 120, 30, out);
+    assert(out[0] < 320, "left of the middle: " + out[0]);
+    // above it is the top
+    csqcViewProject(110, 20, 130, out);
+    assert(out[1] < 180, "above the middle: " + out[1]);
+
+    // a point behind the view has its depth negated
+    csqcViewProject(-90, 20, 30, out);
+    assert(out[2] < -1, "behind: " + out[2]);
+
+    const point = [200, -50, 80];
+    csqcViewProject(point[0], point[1], point[2], out);
+    const back = new Float32Array(3);
+    csqcViewUnproject(out[0], out[1], (out[2] + 1) / 2, back);
+    for (let i = 0; i < 3; i++) near(back[i], point[i], 0.5, "axis " + i);
+  });
+});
+
+Deno.test("csqc view: unproject at depth 0 is on the near plane", () => {
+  withView({ origin: [0, 0, 0], angles: [0, 90, 0] }, () => {
+    const out = new Float32Array(3);
+    csqcViewUnproject(320, 180, 0, out);
+    // looking along +y, the middle of the view at the near plane, 4 units
+    near(out[0], 0, 0.01, "x");
+    near(out[1], 4, 0.01, "y");
+    near(out[2], 0, 0.01, "z");
+  });
+});

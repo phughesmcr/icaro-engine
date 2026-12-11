@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Icaro Engine",
   "short_name": "Icaro",
-  "description": "Quake in the browser. Play LibreQuake, or add your own pak files. A link joins a multiplayer room.",
+  "description": "A web-native indie game engine. Play in the browser, or add your own pak files. A link joins a multiplayer room.",
   "categories": ["games"],
   "start_url": "./",
   "scope": "./",
@@ -36,22 +36,6 @@
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
-    }
-  ],
-  "screenshots": [
-    {
-      "src": "static/screenshots/e1m1.jpg",
-      "sizes": "1280x720",
-      "type": "image/jpeg",
-      "form_factor": "wide",
-      "label": "Playing Rogue's Passage, LibreQuake's E1M3"
-    },
-    {
-      "src": "static/screenshots/menu.jpg",
-      "sizes": "720x1280",
-      "type": "image/jpeg",
-      "form_factor": "narrow",
-      "label": "The main menu, in LibreQuake"
     }
   ]
 }

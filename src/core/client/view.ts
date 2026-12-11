@@ -1,4 +1,4 @@
-// Origin: WinQuake/view.c; QW/client/view.c; QuakeSpasm Quake/view.c; Ironwail Quake/view.c
+// Origin: WinQuake/view.c; QW/client/view.c; QuakeSpasm Quake/view.c; Ironwail Quake/view.c; Quakespasm-Spiked Quake/view.c
 // player eye positioning
 
 import { SERVER_OK, URL_SAFE } from "../../platform/trust.ts";
@@ -485,6 +485,12 @@ export function vParseDamage(): void {
   const from = _damageFrom;
   for (let i = 0; i < 3; i++) {
     from[i] = msgReadCoord();
+  }
+
+  // Quakespasm-Spiked V_ParseDamage: the client program may take the hit
+  const csqc = clState.csqcParseDamage;
+  if (csqc !== null && csqc(armor, blood, from[0], from[1], from[2]) === true) {
+    return;
   }
 
   let count = blood * 0.5 + armor * 0.5;
@@ -1037,6 +1043,22 @@ export function vDrawViewModel(): boolean {
 }
 
 /**
+ * The view's origin and angles for this frame: the intermission camera, or
+ * the player's eye unless the game is paused. CSQC's clearscene runs it too.
+ * @see WinQuake/view.c V_RenderView
+ */
+export function vCalcViewRefdef(): void {
+  if (cl.intermission !== 0) {
+    // intermission / finale rendering
+    vCalcIntermissionRefdef();
+  } else {
+    if (cl.paused === 0) {
+      vCalcRefdef();
+    }
+  }
+}
+
+/**
  * The player's clipping box goes from (-16 -16 -24) to (16 16 32) from
  * the entity origin, so any view position inside that will be valid
  * @see WinQuake/view.c V_RenderView
@@ -1053,20 +1075,24 @@ export function vRenderView(): void {
     cvarSet("scr_ofsz", "0");
   }
 
-  if (cl.intermission !== 0) {
-    // intermission / finale rendering
-    vCalcIntermissionRefdef();
-  } else {
-    if (cl.paused === 0) {
-      vCalcRefdef();
-    }
-  }
+  vCalcViewRefdef();
 
+  clFrame.drawworld = true; // gl_screen.c SCR_UpdateScreen: r_refdef.drawworld
+  vRenderScene(vDrawViewModel());
+}
+
+/**
+ * The frame's 3D view from rRefdef and the scene list as they are: the part
+ * of vRenderView after vCalcRefdef, which CSQC's renderscene runs too.
+ * @param drawviewmodel whether the weapon model is drawn
+ * @see WinQuake/view.c V_RenderView
+ */
+export function vRenderScene(drawviewmodel: boolean): void {
   if (clState.clRenderer === null) return;
 
   // The renderer reads these from the frame, not from client state
   // (docs/design/engine-interfaces.md 2.1)
-  clFrame.drawviewmodel = vDrawViewModel();
+  clFrame.drawviewmodel = drawviewmodel;
   clFrame.v_gamma = v_gamma.value;
   clFrame.v_contrast = v_contrast.value;
   fogFillFrame();

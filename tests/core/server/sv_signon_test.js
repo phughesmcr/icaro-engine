@@ -2,7 +2,7 @@
 // signon into buffers without splitting a message, and svSendClientMessages
 // sends a prespawning client one buffer per message, then svc_signonnum 2.
 
-import { assert } from "../../support/assert.js";
+import { assert, assertEqual } from "../../support/assert.js";
 import { SizeBuf, szWrite } from "../../../src/core/common/common.ts";
 import { MAX_MSGLEN } from "../../../src/games/quake/quakedef.ts";
 import * as net from "../../../src/core/net/net.ts";
@@ -384,8 +384,12 @@ Deno.test("SV_SendServerinfo opens with the versioned hello", () => {
   const savedModels = sv.modelPrecache;
   const savedSounds = sv.soundPrecache;
   const savedGame = serverContext.game;
+  const savedHash = sv.csprogsHash;
+  const savedSize = sv.csprogsSize;
   try {
     serverContext.game = quakeGame; // the game module supplies the profile
+    sv.csprogsHash = 0xdeadbeef | 0;
+    sv.csprogsSize = 123456;
     const client = new Client();
     client.message.data = client.msgbuf;
     client.message.maxsize = MAX_MSGLEN;
@@ -425,8 +429,12 @@ Deno.test("SV_SendServerinfo opens with the versioned hello", () => {
         (ICAP_OPT_LERPFINISH | ICAP_OPT_ENTEFFECTS),
       "ICAP_OPT_LERPFINISH",
     );
-    assert(m[o + 6] === 4, "then maxclients");
+    assertEqual(view.getInt32(o + 6, true), sv.csprogsHash, "csprogs hash");
+    assertEqual(view.getInt32(o + 10, true), sv.csprogsSize, "csprogs size");
+    assert(m[o + 14] === 4, "then maxclients");
   } finally {
+    sv.csprogsHash = savedHash;
+    sv.csprogsSize = savedSize;
     svs.maxclients = savedMaxclients;
     svs.clients = savedClients;
     sv.edicts = savedEdicts;

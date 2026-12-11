@@ -4,7 +4,7 @@
  * types so `cmd.ts`, `cmd_args.ts`, `cvar.ts`, `console.ts`, and game modules
  * can import it without altering module load order or creating import cycles.
  *
- * Origin: WinQuake/cmd.c; WinQuake/cmd.h
+ * Origin: WinQuake/cmd.c; WinQuake/cmd.h; Quakespasm-Spiked Quake/cmd.h
  *
  * @module
  */
@@ -57,6 +57,13 @@ export interface CmdFunction {
   fn: XCommand | null;
   /** Web-only trust flags (`platform/trust.ts`: `SERVER_OK`, `CLIENT_OK`). */
   flags: TrustFlags;
+  /**
+   * The client program's CSQC_ConsoleCommand is offered the line first, then
+   * `fn` runs unless it took it. A null `fn` is a command only a program can
+   * answer. Not for a line a client sent.
+   * @see Quakespasm-Spiked Quake/cmd.h cmd_function_t.qcinterceptable
+   */
+  qcInterceptable: boolean;
 }
 
 /**

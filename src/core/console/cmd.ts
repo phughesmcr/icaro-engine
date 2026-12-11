@@ -167,8 +167,20 @@ export function cmdAddCommand(
   cmdName: string,
   fn: XCommand | null,
   flags: TrustFlags = 0,
+  qcInterceptable = false,
 ): void {
-  defaultConsole.cmds.addCommand(cmdName, fn, flags);
+  defaultConsole.cmds.addCommand(cmdName, fn, flags, qcInterceptable);
+}
+
+/**
+ * Not in C: sets the client program's CSQC_ConsoleCommand, which a command
+ * added with `qcInterceptable` is offered first (null: none).
+ * @see Quakespasm-Spiked Quake/cmd.c Cmd_ExecuteString
+ */
+export function cmdSetQcConsoleHook(
+  hook: ((text: string) => boolean) | null,
+): void {
+  defaultConsole.cmds.setQcConsoleHook(hook);
 }
 
 /**

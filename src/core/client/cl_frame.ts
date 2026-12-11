@@ -75,6 +75,7 @@ export const clFrame: RenderFrame = {
     return sv_gravity.value;
   },
   drawviewmodel: false,
+  drawworld: true,
   vBlend,
   v_gamma: 1,
   v_contrast: 1,

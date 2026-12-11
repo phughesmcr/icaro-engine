@@ -81,7 +81,12 @@ import { sysFloatTime } from "../../platform/sys.ts";
 import { comEnsureFile, comFindFile } from "../pak/pak.ts";
 import { urlCfgMapPathIsSafe } from "../../platform/sys.ts";
 import { cbufAddServerText, cbufAddText } from "../console/cmd.ts";
-import { cmdExecuteString } from "../console/cmd.ts";
+import {
+  cmdAliasExists,
+  cmdExecuteString,
+  cmdFindCommand,
+} from "../console/cmd.ts";
+import { cvarFindVar } from "../console/cvar.ts";
 import { srcCommand } from "../console/cmd_state.ts";
 import {
   B_ALPHA,
@@ -205,6 +210,7 @@ import {
   svc_fog,
   svc_foundsecret,
   svc_icaro_ext,
+  svc_icaro_teleport,
   svc_intermission,
   svc_killedmonster,
   svc_lightstyle,
@@ -301,6 +307,7 @@ import {
   clSetServerSequence,
   clSetServerState,
   clSetValidSequence,
+  clTeleportNote,
 } from "./cl_pred.ts";
 
 // QuakeWorld model precache indices (set during clParseServerInfo)
@@ -604,6 +611,8 @@ function clParseIcaroHello() {
   for (let w = 0; w < nopt; w++) {
     clIcaro.optional.push(msgReadLong() >>> 0);
   }
+  clIcaro.csprogsHash = msgReadLong() >>> 0;
+  clIcaro.csprogsSize = msgReadLong() >>> 0;
   if (missing.length > 0) {
     hostError(
       "Server uses Icaro features this client lacks (required " + missing +
@@ -723,6 +732,8 @@ export function clParseServerInfo(): void {
   clIcaro.game = gameClientState.protocolId;
   clIcaro.required.length = 0;
   clIcaro.optional.length = 0;
+  clIcaro.csprogsHash = 0;
+  clIcaro.csprogsSize = 0;
   clResetEntScale();
   clEntscaleFresh = false;
   clStaticScalable = null;
@@ -2213,11 +2224,59 @@ export function clParseStuffText(msg: string): void {
     }
   }
 
+  const csqc = clState.csqcParseStuffCmd;
+  if (csqc === null) {
+    clAddStuffedText(text, local);
+    return;
+  }
+
+  // QSS runs each line as it is read and gives CSQC the ones nothing answers
+  // to, so a line is queued before the next goes to the program, in order
+  let queued = "";
+  let pos = 0;
+  while (pos < text.length) {
+    const end = text.indexOf("\n", pos) + 1;
+    const line = text.substring(pos, end);
+    pos = end;
+    if (clStuffLineIsKnown(line) === true) {
+      queued += line;
+      continue;
+    }
+    if (queued !== "") {
+      clAddStuffedText(queued, local);
+      queued = "";
+    }
+    if (csqc(line) === false) queued = line;
+  }
+  if (queued !== "") clAddStuffedText(queued, local);
+}
+
+function clAddStuffedText(text: string, local: boolean): void {
   if (local === true) {
     cbufAddText(text);
   } else {
     cbufAddServerText(text);
   }
+}
+
+/**
+ * Whether a stuffed line starts with a command, cvar or alias, as QSS's
+ * Cmd_ExecuteString finds one ("//" lines are tried without the slashes).
+ * Not in C: the line isn't run here, the command buffer does.
+ * @see Quakespasm-Spiked Quake/cl_parse.c CL_ParseStuffText
+ */
+function clStuffLineIsKnown(line: string): boolean {
+  let start = 0;
+  while (start < line.length && line.charCodeAt(start) <= 32) start++;
+  if (line.startsWith("//", start)) start += 2;
+  let end = start;
+  while (end < line.length && line.charCodeAt(end) > 32 && line[end] !== ";") {
+    end++;
+  }
+  const name = line.substring(start, end);
+  if (name === "") return true; // nothing to run: not the program's either
+  return cmdFindCommand(name) !== null || cmdAliasExists(name) ||
+    cvarFindVar(name) !== null;
 }
 
 // clReadStatToken's token, and where it stopped
@@ -2430,12 +2489,19 @@ export function clSetPrintHook(fn: ((str: string) => void) | null): void {
 function clParseSvcPrint(_cmd: number) {
   const str = msgReadString();
   if (clPrintHook !== null) clPrintHook(str);
+  // Quakespasm-Spiked CL_ParsePrint: the client program may take the text
+  const csqc = clState.csqcParsePrint;
+  if (csqc !== null && csqc(str) === true) return;
   conPrintf("%s", str);
 }
 
 function clParseSvcCenterprint(_cmd: number) {
   //johnfitz -- log centerprints to console
   const str = msgReadString();
+  // Quakespasm-Spiked CL_ParseCenterPrint: the program takes it, and calls
+  // cprint if it wants the engine's
+  const csqc = clState.csqcParseCenterPrint;
+  if (csqc !== null && csqc(str) === true) return;
   scrCenterPrint(str);
   conLogCenterPrint(str);
 }
@@ -2710,6 +2776,24 @@ function clParseSvcMoveack(_cmd: number) {
 function clParseSvcChokecount(_cmd: number) {
   const count = msgReadByte();
   if (cls.demoplayback === false) netDiagChoked(cls.netcon, count);
+}
+
+// Not in C (revision 9): a turn of the view, repeated until the moves say it
+// was seen (sv_teleport.ts). The first time, the view takes its angles, as
+// svc_setangle sets them (and with its precision), in case that was lost, and
+// the moves made before it
+// are turned for prediction.
+const _teleportCum = new Float32Array(3);
+const _teleportAngles = new Float32Array(3);
+function clParseSvcIcaroTeleport(_cmd: number) {
+  const count = msgReadByte();
+  for (let i = 0; i < 3; i++) _teleportCum[i] = msgReadFloat();
+  for (let i = 0; i < 3; i++) _teleportAngles[i] = msgReadAngle();
+  if (cls.demoplayback) return;
+  if (clTeleportNote(count, _teleportCum)) {
+    vectorCopy(_teleportAngles, cl.viewangles);
+    vectorCopy(cl.viewangles, cl.setangles); // as svc_setangle does
+  }
 }
 
 function clParseSvcPacketentities(_cmd: number) {
@@ -3290,6 +3374,7 @@ const clReaderIcaro: ClReader = {
     [svc_serversequence, clParseSvcServersequence],
     [svc_moveack, clParseSvcMoveack],
     [svc_chokecount, clParseSvcChokecount],
+    [svc_icaro_teleport, clParseSvcIcaroTeleport],
     [svc_icaro_ext, clParseSvcIcaroExt],
     [svcdp_precache, clParseSvcdpPrecache],
     [svcdp_pointparticles, clParseSvcdpPointparticles],
@@ -3346,10 +3431,15 @@ export const clIcaro: {
   game: string;
   required: number[];
   optional: number[];
+  /** the server's csprogs.dat: `comBlockChecksum` and size, 0 and 0 for none */
+  csprogsHash: number;
+  csprogsSize: number;
 } = {
   game: "", // the installed game's (gameClientState.protocolId) once read
   required: [],
   optional: [],
+  csprogsHash: 0,
+  csprogsSize: 0,
 };
 
 /**

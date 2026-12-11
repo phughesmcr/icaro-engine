@@ -4,7 +4,7 @@
 // The modern HUD (hudstyle 1 and 2, Ironwail) is sbar2.ts; what the two bars
 // share is sbar_common.ts.
 
-import { cmdAddCommand } from "../../core/console/cmd.ts";
+import { cmdAddCommand, cmdArgv } from "../../core/console/cmd.ts";
 import { skill, teamplay } from "../../core/server/server.ts";
 import {
   drawGetAlpha,
@@ -47,6 +47,7 @@ import { netDiagLoss } from "../../core/net/net_diag.ts";
 import {
   clCanDrawCSQCHud,
   clCanDrawCSQCScores,
+  clCSQCConsoleCommand,
   clDrawCSQCHud,
   clDrawCSQCIntermission,
   clHasCSQCHud,
@@ -115,6 +116,8 @@ let rsbTeambord: ClientPic = null;
 // Tab key down/up
 /** @see WinQuake/sbar.c Sbar_ShowScores */
 function sbarShowScores(): void {
+  // Quakespasm-Spiked Sbar_ShowScores: the program is told; the answer is not
+  clCSQCConsoleCommand(cmdArgv(0));
   if (sbarState.sbShowscores) return;
   sbarState.sbShowscores = true;
   sbarState.sbUpdates = 0;
@@ -122,6 +125,7 @@ function sbarShowScores(): void {
 
 /** @see WinQuake/sbar.c Sbar_DontShowScores */
 function sbarDontShowScores(): void {
+  clCSQCConsoleCommand(cmdArgv(0));
   sbarState.sbShowscores = false;
   sbarState.sbUpdates = 0;
 }

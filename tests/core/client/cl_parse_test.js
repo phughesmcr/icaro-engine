@@ -693,7 +693,15 @@ Deno.test("a bad serverinfo is a Host_Error, not a half-connected client", () =>
  * Writes PROTOCOL_ICARO's versioned hello (protocol.ts), then a maxclients of
  * 0, so a client that reads the whole hello stops at "Bad maxclients (0)"
  */
-function writeHello(m, revision, game, required, optional, maxclients = 0) {
+function writeHello(
+  m,
+  revision,
+  game,
+  required,
+  optional,
+  maxclients = 0,
+  csprogs = [0, 0],
+) {
   msgWriteByte(m, svc_serverinfo);
   msgWriteLong(m, PROTOCOL_ICARO);
   msgWriteByte(m, 0); // marker
@@ -703,6 +711,8 @@ function writeHello(m, revision, game, required, optional, maxclients = 0) {
   for (const word of required) msgWriteLong(m, word);
   msgWriteByte(m, optional.length);
   for (const word of optional) msgWriteLong(m, word);
+  msgWriteLong(m, csprogs[0]);
+  msgWriteLong(m, csprogs[1]);
   msgWriteByte(m, maxclients);
 }
 
@@ -726,10 +736,13 @@ function expectServerinfoError(write, prefix, check = () => {}) {
 }
 
 Deno.test("the versioned hello refuses a revision or game profile it can't read", () => {
-  for (const revision of [0, 7, 9, -1]) {
+  for (
+    const revision of [0, ICARO_REVISION - 1, ICARO_REVISION + 1, -1]
+  ) {
     expectServerinfoError(
       (m) => writeHello(m, revision, "quake", [], []),
-      "Server uses Icaro revision " + revision + ", not 8. Update the client.",
+      "Server uses Icaro revision " + revision + ", not " + ICARO_REVISION +
+        ". Update the client.",
     );
   }
   expectServerinfoError(
@@ -770,6 +783,27 @@ Deno.test("the versioned hello refuses unknown required capabilities, naming the
     (m) => writeHello(m, ICARO_REVISION, "quake", [0, 1 << 31, 1], []),
     "Server uses Icaro features this client lacks (required 1:0x80000000, 2:0x00000001).",
     () => assertEqual(clIcaro.required[1], 0x80000000, "word 1 unsigned"),
+  );
+});
+
+Deno.test("the versioned hello carries the server's csprogs.dat identity, unsigned", () => {
+  expectServerinfoError(
+    (m) =>
+      writeHello(m, ICARO_REVISION, "quake", [], [], 0, [0xdeadbeef | 0, 4096]),
+    "Bad maxclients (0) from server",
+    () => {
+      assertEqual(clIcaro.csprogsHash, 0xdeadbeef, "hash");
+      assertEqual(clIcaro.csprogsSize, 4096, "size");
+    },
+  );
+  // the next hello starts from none
+  expectServerinfoError(
+    (m) => writeHello(m, ICARO_REVISION, "quake", [], []),
+    "Bad maxclients (0) from server",
+    () => {
+      assertEqual(clIcaro.csprogsHash, 0, "hash of a server with none");
+      assertEqual(clIcaro.csprogsSize, 0, "size of a server with none");
+    },
   );
 });
 
@@ -1034,6 +1068,8 @@ function serverinfo(fuzz, protocol, flags, level, defs) {
       msgWriteByte(m, 0); // required words
       msgWriteByte(m, 1); // optional words
       msgWriteLong(m, ICAP_OPT_LERPFINISH);
+      msgWriteLong(m, 0); // csprogs hash
+      msgWriteLong(m, 0); // csprogs size
     }
     msgWriteByte(m, 1); // maxclients
     msgWriteByte(m, 0); // gametype

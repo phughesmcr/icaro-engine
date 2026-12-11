@@ -1,7 +1,8 @@
-// Origin: WinQuake/cl_input.c; QuakeSpasm Quake/cl_input.c; QuakeSpasm Quake/cl_main.c; Ironwail Quake/cl_input.c; Ironwail Quake/cl_main.c
+// Origin: WinQuake/cl_input.c; QuakeSpasm Quake/cl_input.c; QuakeSpasm Quake/cl_main.c; Ironwail Quake/cl_input.c; Ironwail Quake/cl_main.c; Quakespasm-Spiked Quake/cl_input.c
 // builds an intended movement command to send to the server
 
-import { SERVER_OK, URL_SAFE } from "../../platform/trust.ts";
+import { SERVER_OK, type TrustFlags, URL_SAFE } from "../../platform/trust.ts";
+import type { XCommand } from "../console/cmd_state.ts";
 import { PITCH, ROLL, YAW } from "../common/engine_defs.ts";
 import {
   conPrintf,
@@ -698,8 +699,9 @@ export function clSendMove(cmd: Usercmd): void {
     const frame = clGetFrame(seq);
     msgWriteShort(buf, seq & 0xffff);
     msgWriteFloat(buf, frame.cmd.msec);
+    // as made: the server turns them by any turn since (sv_teleport.ts)
     for (let i = 0; i < 3; i++) {
-      msgWriteAngle16(buf, frame.cmd.angles[i]);
+      msgWriteAngle16(buf, frame.sentAngles[i]);
     }
     msgWriteShort(buf, frame.cmd.forwardmove);
     msgWriteShort(buf, frame.cmd.sidemove);
@@ -707,6 +709,7 @@ export function clSendMove(cmd: Usercmd): void {
     msgWriteByte(buf, frame.cmd.buttons);
     msgWriteByte(buf, frame.impulse);
     msgWriteFloat(buf, frame.viewtime);
+    msgWriteByte(buf, frame.teleports); // revision 9
   }
 
   if (USE_QW_COMMAND_EXTENSIONS === true) {
@@ -762,49 +765,57 @@ export function clInitInput(): void {
   cvarRegisterVariable(cl_maxpitch);
   cvarRegisterVariable(cl_minpitch);
 
-  cmdAddCommand("+moveup", inUpDown);
-  cmdAddCommand("-moveup", inUpUp);
-  cmdAddCommand("+movedown", inDownDown);
-  cmdAddCommand("-movedown", inDownUp);
-  cmdAddCommand("+left", inLeftDown);
-  cmdAddCommand("-left", inLeftUp);
-  cmdAddCommand("+right", inRightDown);
-  cmdAddCommand("-right", inRightUp);
-  cmdAddCommand("+forward", inForwardDown);
+  // Quakespasm-Spiked Cmd_AddCommand2(..., qcinterceptable): the client
+  // program's CSQC_ConsoleCommand is offered these first
+  const addInput = (
+    name: string,
+    fn: XCommand,
+    flags: TrustFlags = 0,
+  ): void => cmdAddCommand(name, fn, flags, true);
+
+  addInput("+moveup", inUpDown);
+  addInput("-moveup", inUpUp);
+  addInput("+movedown", inDownDown);
+  addInput("-movedown", inDownUp);
+  addInput("+left", inLeftDown);
+  addInput("-left", inLeftUp);
+  addInput("+right", inRightDown);
+  addInput("-right", inRightUp);
+  addInput("+forward", inForwardDown);
   // SERVER_OK: progs_dump cutscene.qc
-  cmdAddCommand("-forward", inForwardUp, SERVER_OK);
-  cmdAddCommand("+back", inBackDown);
-  cmdAddCommand("-back", inBackUp);
-  cmdAddCommand("+lookup", inLookupDown);
-  cmdAddCommand("-lookup", inLookupUp);
-  cmdAddCommand("+lookdown", inLookdownDown);
-  cmdAddCommand("-lookdown", inLookdownUp);
-  cmdAddCommand("+strafe", inStrafeDown);
+  addInput("-forward", inForwardUp, SERVER_OK);
+  addInput("+back", inBackDown);
+  addInput("-back", inBackUp);
+  addInput("+lookup", inLookupDown);
+  addInput("-lookup", inLookupUp);
+  addInput("+lookdown", inLookdownDown);
+  addInput("-lookdown", inLookdownUp);
+  addInput("+strafe", inStrafeDown);
   // SERVER_OK: progs_dump cutscene.qc
-  cmdAddCommand("-strafe", inStrafeUp, SERVER_OK);
-  cmdAddCommand("+moveleft", inMoveleftDown);
-  cmdAddCommand("-moveleft", inMoveleftUp);
-  cmdAddCommand("+moveright", inMoverightDown);
-  cmdAddCommand("-moveright", inMoverightUp);
-  cmdAddCommand("+speed", inSpeedDown);
-  cmdAddCommand("-speed", inSpeedUp);
-  cmdAddCommand("+attack", inAttackDown);
+  addInput("-strafe", inStrafeUp, SERVER_OK);
+  addInput("+moveleft", inMoveleftDown);
+  addInput("-moveleft", inMoveleftUp);
+  addInput("+moveright", inMoverightDown);
+  addInput("-moveright", inMoverightUp);
+  addInput("+speed", inSpeedDown);
+  addInput("-speed", inSpeedUp);
+  addInput("+attack", inAttackDown);
   // SERVER_OK: quakec client.qc PutClientInServer: no firing on respawn
-  cmdAddCommand("-attack", inAttackUp, SERVER_OK);
-  cmdAddCommand("+use", inUseDown);
-  cmdAddCommand("-use", inUseUp);
-  cmdAddCommand("+jump", inJumpDown);
-  cmdAddCommand("-jump", inJumpUp);
+  addInput("-attack", inAttackUp, SERVER_OK);
+  addInput("+use", inUseDown);
+  addInput("-use", inUseUp);
+  addInput("+jump", inJumpDown);
+  addInput("-jump", inJumpUp);
   for (let i = 0; i < extraButtons.length; i++) {
     const button = extraButtons[i];
-    cmdAddCommand("+button" + (i + 3), () => keyDown(button));
-    cmdAddCommand("-button" + (i + 3), () => keyUp(button));
+    addInput("+button" + (i + 3), () => keyDown(button));
+    addInput("-button" + (i + 3), () => keyUp(button));
   }
-  cmdAddCommand("impulse", inImpulse);
-  cmdAddCommand("+klook", inKLookDown);
-  cmdAddCommand("-klook", inKLookUp);
-  cmdAddCommand("+mlook", inMLookDown);
-  cmdAddCommand("-mlook", inMLookUp);
+  addInput("impulse", inImpulse);
+  addInput("+klook", inKLookDown);
+  addInput("-klook", inKLookUp);
+  addInput("+mlook", inMLookDown);
+  addInput("-mlook", inMLookUp);
 }
 
 inputRegisterPort({

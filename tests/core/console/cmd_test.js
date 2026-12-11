@@ -684,3 +684,43 @@ Deno.test("a command that runs the buffer itself doesn't reset the loop limit", 
   sys.cmds.cbufExecute();
   assertEqual(counter.ticks, CMD_MAX_ALIAS_EXPANSIONS, "one count a frame");
 });
+
+Deno.test("a qcinterceptable command is the QC hook's first, a client's line is not", () => {
+  const ran = [];
+  cmd.cmdAddCommand("cmdtest_icept", () => ran.push("engine"), 0, true);
+  cmd.cmdAddCommand("cmdtest_plain", () => ran.push("plain"));
+  cmd.cmdAddCommand("cmdtest_qconly", null, 0, true);
+  let answer = true;
+  cmd.cmdSetQcConsoleHook((text) => {
+    ran.push("hook " + text);
+    return answer;
+  });
+  try {
+    cmd.cmdExecuteString("cmdtest_icept a b", cmd_state.srcCommand);
+    cmd.cmdExecuteString("cmdtest_plain", cmd_state.srcCommand);
+    assertEqual(ran.join(","), "hook cmdtest_icept a b,plain");
+
+    ran.length = 0;
+    answer = false;
+    cmd.cmdExecuteString("cmdtest_icept", cmd_state.srcCommand);
+    assertEqual(ran.join(","), "hook cmdtest_icept,engine");
+
+    // a command only the program answers: refused when it doesn't
+    ran.length = 0;
+    const out = output(() =>
+      cmd.cmdExecuteString("cmdtest_qconly x", cmd_state.srcCommand)
+    );
+    assertEqual(out, 'gamecode not running, cannot "cmdtest_qconly"\n');
+    assertEqual(ran.join(","), "hook cmdtest_qconly x");
+
+    // a line a client sent is the engine's
+    ran.length = 0;
+    cmd.cmdExecuteString("cmdtest_icept", cmd_state.srcClient);
+    assertEqual(ran.join(","), "engine");
+  } finally {
+    cmd.cmdSetQcConsoleHook(null);
+    cmd.cmdRemoveCommand("cmdtest_icept");
+    cmd.cmdRemoveCommand("cmdtest_plain");
+    cmd.cmdRemoveCommand("cmdtest_qconly");
+  }
+});

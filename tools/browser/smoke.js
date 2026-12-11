@@ -209,6 +209,25 @@ async function playBase(page, problems, renderer) {
     // past the notify lines and the console closing
     await waitFrames(page, 60);
     const before = await statusBar(page);
+    // Every pixel of the strip has alpha 255, so none lit means the page's
+    // readback of the canvas is empty: some software WebGPU devices (the CI
+    // runner's) give no pixels from a canvas, and then nothing here can be seen
+    if (before.every((v) => v === 0)) {
+      const gpu = await page.evaluate(async () => {
+        const adapter = await navigator.gpu?.requestAdapter();
+        const info = adapter?.info;
+        return info === undefined ? "no adapter" : [
+          info.vendor,
+          info.architecture,
+          info.description,
+          info.isFallbackAdapter === true ? "fallback adapter" : "",
+        ].filter((x) => x).join(" ");
+      }).catch(() => "unknown adapter");
+      console.log(
+        `${renderer}: the frame reads back empty (${gpu}); status bar not checked`,
+      );
+      return;
+    }
     await waitFrames(page, 10);
     if (!before.equals(await statusBar(page))) {
       problems.push("the status bar changes on its own");

@@ -4,7 +4,7 @@
  * runtime imports so console, keys, and game modules can share it without
  * perturbing load order.
  *
- * Origin: WinQuake/keys.c; WinQuake/keys.h; QuakeSpasm Quake/keys.c; Ironwail Quake/keys.c
+ * Origin: WinQuake/keys.c; WinQuake/keys.h; QuakeSpasm Quake/keys.c; Ironwail Quake/keys.c; Quakespasm-Spiked Quake/keys.c
  *
  * @module
  */
@@ -63,6 +63,13 @@ export interface KeyState {
    * @see WinQuake/keys.c team_message
    */
   teamMessage: boolean;
+  /**
+   * Not in C: the client program's CSQC_InputEvent for a key (down or up, the
+   * key's native number), set while a program with one is loaded. A true
+   * return swallows the key.
+   * @see Quakespasm-Spiked Quake/keys.c CSQC_HandleKeyEvent
+   */
+  csqcKeyHook: ((down: boolean, key: number) => boolean) | null;
 }
 
 /** Creates a fresh, isolated `KeyState` with fixed V8 field order. */
@@ -78,6 +85,7 @@ export function createKeyState(): KeyState {
     keyCount: 0,
     chatBuffer: "",
     teamMessage: false,
+    csqcKeyHook: null,
   };
 }
 

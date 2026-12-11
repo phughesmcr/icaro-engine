@@ -7,6 +7,11 @@ import {
   svTrailEffect,
 } from "./pr_particles.ts";
 import { sysError, sysPrintf } from "../../platform/sys.ts";
+import {
+  svTeleportNote,
+  svTeleportReset,
+  svTeleportWrite,
+} from "./sv_teleport.ts";
 import type { SizeBufLike } from "../../platform/net/net_framing.ts";
 import { EF_BLUE, EF_MUZZLEFLASH, EF_RED } from "../model/mod_types.ts";
 import {
@@ -209,6 +214,7 @@ import { serverContext } from "../host/server_context.ts";
 import { ca_dedicated, clientHostState } from "../host/client_host.ts";
 import { svClearDatagramMarks, svCopyServerDatagram } from "./sv_send.ts";
 import { comLoadFile } from "../pak/pak.ts";
+import { comBlockChecksum } from "../common/mdfour.ts";
 import { dotProduct, vectorAdd, vectorCopy } from "../common/mathlib.ts";
 import { modForName } from "../model/model.ts";
 import { modLeafPVS } from "../model/mod_shared.ts";
@@ -377,6 +383,10 @@ export function svSendServerinfo(client: Client): void {
 
   // the client restarts its move sequences with the level
   client.moveSequence = -1;
+  // and its turns of the view
+  svTeleportReset(client);
+  // and its snapshots: sv.time starts again
+  client.antilagAckTime = -1;
   // and its player runs with the frame until its first move of the level
   client.runsMoves = false;
   // and its budget: the last level's bytes are long gone
@@ -403,6 +413,9 @@ export function svSendServerinfo(client: Client): void {
     ICAP_OPT_LERPFINISH | ICAP_OPT_ENTEFFECTS |
       (svEntScaleInUse() ? ICAP_OPT_ENTSCALE : 0),
   );
+  // the csprogs.dat this level was spawned with: hash, then size
+  msgWriteLong(client.message, sv.csprogsHash);
+  msgWriteLong(client.message, sv.csprogsSize);
   msgWriteByte(client.message, svs.maxclients);
 
   if (!coop.value && deathmatch.value) {
@@ -1828,13 +1841,20 @@ export function svWriteClientdataToMessage(
   svSetIdealPitch(hostState.svPlayer!);
 
   // a fixangle might get lost in a dropped packet. Oh well.
+  // Not in C: revision 9 numbers the turn and repeats it in svc_icaro_teleport
+  // until the client's moves have seen it (sv_teleport.ts)
+  const client = ent.index >= 1 && ent.index <= svs.maxclients ?
+    svs.clients[ent.index - 1] :
+    undefined;
   if (ent.v.fixangle !== 0) {
     msgWriteByte(msg, svc_setangle);
     for (let i = 0; i < 3; i++) {
       msgWriteAngle(msg, ent.v.angles[i]);
     }
     ent.v.fixangle = 0;
+    if (client !== undefined) svTeleportNote(client, ent);
   }
+  if (client !== undefined) svTeleportWrite(client, msg);
 
   let bits = 0;
 
@@ -2831,6 +2851,14 @@ export function svSpawnServer(server: string): void {
   const progsData = comLoadFile("progs.dat");
   prLoadProgs(progsData);
   perfMeasure("sv-progs", "sv-spawn-start");
+
+  // Not in C: the client program's identity, for the hello. QSS reads the
+  // file at the same point and keeps its hash in the serverinfo (*csprogs).
+  const csprogs = comLoadFile("csprogs.dat");
+  if (csprogs !== null) {
+    sv.csprogsHash = comBlockChecksum(new Uint8Array(csprogs));
+    sv.csprogsSize = csprogs.byteLength;
+  }
 
   // allocate server memory
   sv.maxEdicts = Math.min(

@@ -139,7 +139,12 @@ import {
   clEntityEmitEffect,
   clEntityTrailEffect,
 } from "./cl_slots.ts";
-import { cl_nocsqc, clLoadCSProgs, clShutdownCSProgs } from "./cl_csqc.ts";
+import {
+  cl_nocsqc,
+  clCSQCSignonBegun,
+  clLoadCSProgs,
+  clShutdownCSProgs,
+} from "./cl_csqc.ts";
 import { gameClientState } from "../game/game_client.ts";
 import {
   cl_forwardspeed,
@@ -623,6 +628,7 @@ export function clSignonReply(): void {
     case 3:
       msgWriteByte(cls.message, clc_stringcmd);
       msgWriteString(cls.message, "begin");
+      clCSQCSignonBegun(); // the program's held cmd lines go after it
       // Cache_Report();  // print remaining memory
       break;
 

@@ -48,20 +48,12 @@ const manifest = JSON.parse(
 const html = await Deno.readTextFile(new URL("web/index.html", root));
 
 Deno.test("every manifest image has the size it declares", async () => {
-  const images = [...manifest.icons, ...manifest.screenshots]
+  const images = manifest.icons
     .filter((image) => image.type !== "image/svg+xml");
   assert(images.length > 0, "no images");
   for (const image of images) {
     const size = await SIZE_OF[image.type](image.src);
     assert(size === image.sizes, `${image.src} is ${size}, not ${image.sizes}`);
-  }
-});
-
-Deno.test("the manifest has a wide and a narrow screenshot", () => {
-  for (const factor of ["wide", "narrow"]) {
-    const shot = manifest.screenshots.find((s) => s.form_factor === factor);
-    assert(shot !== undefined, `no ${factor} screenshot`);
-    assert(typeof shot.label === "string", `${factor} has no label`);
   }
 });
 

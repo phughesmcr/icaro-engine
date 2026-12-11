@@ -1,7 +1,7 @@
 // Icaro's map textures (web-only tooling): the base maps' floor and wall grid,
 // and two tool textures only icaro.wad carries (texture_wad.js), the trigger
 // and qbsp's skip. All are 64x64 with Quake's four mip levels, drawn in
-// palette indices of LibreQuake's palette in the console's look
+// palette indices of Quake's palette in the console's look
 // (docs/base-content.md): the blue-grey ramp 32-47, with the brown-orange ramp
 // 80-95 for the grid and the trigger's stripes. Every mip level is drawn at its
 // own size, not averaged down from the first, so the grid's lines stay one

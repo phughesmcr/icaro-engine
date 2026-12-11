@@ -14,20 +14,41 @@ import {
   cl_nocsqc,
   clCanDrawCSQCHud,
   clCanDrawCSQCScores,
+  clCanUpdateCSQCView,
+  clCSQCIsFull,
+  clCSQCSignonBegun,
   clDrawCSQCHud,
   clHasCSQCHud,
   clLoadCSProgs,
   clLoadCSProgsFrom,
   clShutdownCSProgs,
+  clUpdateCSQCView,
 } from "../../../src/core/client/cl_csqc.ts";
+import {
+  csqcViewScale,
+  VF_DRAWCROSSHAIR,
+  VF_DRAWWORLD,
+  VF_MIN_Y,
+  VF_SIZE,
+  VF_VIEWPORT,
+} from "../../../src/core/client/cl_csqc_view.ts";
+import { SIGNONS } from "../../../src/core/host/client_host.ts";
+import { rRefdef } from "../../../src/core/draw/render.ts";
 import { cl, cls } from "../../../src/core/client/client.ts";
+import { comBlockChecksum } from "../../../src/core/common/mdfour.ts";
+import {
+  PROTOCOL_ICARO,
+  PROTOCOL_VERSION,
+} from "../../../src/core/common/protocol_defs.ts";
 import { clState } from "../../../src/core/client/cl_state.ts";
 import {
   clClearStuffText,
+  clIcaro,
   clParseStuffText,
 } from "../../../src/core/client/cl_parse.ts";
 import {
   cbufExecute,
+  cbufIsEmpty,
   cmdExecuteString,
   cmdFindCommand,
 } from "../../../src/core/console/cmd.ts";
@@ -38,16 +59,27 @@ import {
   cvarSet,
 } from "../../../src/core/console/cvar.ts";
 import { conSetAgentHook } from "../../../src/core/console/console.ts";
-import { comAddVirtualFile } from "../../../src/core/pak/pak.ts";
+import { sv } from "../../../src/core/server/server.ts";
+import { comAddVirtualFile, comLoadFile } from "../../../src/core/pak/pak.ts";
 import { pr_checkextension } from "../../../src/core/progs/pr_builtins.ts";
 import { clQcvm, qcvm, svQcvm } from "../../../src/core/progs/progs_state.ts";
 import { PROGHEADER_CRC } from "../../../src/core/server/progdefs.ts";
 import {
+  K_ALT,
+  K_ESCAPE,
+  K_F10,
   K_F11,
   K_F12,
+  key_console,
+  key_game,
   key_menu,
 } from "../../../src/platform/ports/input_port.ts";
-import { keybindings } from "../../../src/core/keys/key_tables.ts";
+import {
+  keybindings,
+  keyKeynumToString,
+} from "../../../src/core/keys/key_tables.ts";
+import { keyEvent } from "../../../src/core/keys/keys.ts";
+import { inAttack } from "../../../src/core/client/cl_input.ts";
 import { keyState } from "../../../src/core/keys/key_state.ts";
 import {
   ev_function,
@@ -55,8 +87,10 @@ import {
   OP_ADD_F,
   OP_CALL0,
   OP_DONE,
+  OP_RETURN,
   OP_STORE_F,
   OP_STORE_S,
+  OP_STORE_V,
 } from "../../../src/core/progs/pr_comp.ts";
 import {
   sbarDraw,
@@ -77,21 +111,56 @@ globalThis.window ??= { devicePixelRatio: 1 };
 
 // builtin numbers the programs use; 999 is pfFixme
 const BUILTINS = {
+  error: 10,
+  objerror: 11,
+  ftos: 26,
   etos: 65,
+  cprint: 338,
+  print: 339,
+  keynumtostring: 340,
+  stringtokeynum: 341,
+  getkeybind: 342,
+  isdemo: 349,
+  isserver: 350,
+  serverkey: 354,
+  findkeysforcommand: 521,
   break: 6,
   cvar: 45,
   localcmd: 46,
   cvar_set: 72,
   registercommand: 352,
+  clearscene: 300,
+  addentities: 301,
+  setproperty: 303,
+  renderscene: 304,
+  getproperty: 309,
   fixme: 999,
 };
 
-const COUNTERS = ["n_init", "n_hud", "n_scores", "n_shutdown", "result"];
+const COUNTERS = [
+  "n_init",
+  "n_hud",
+  "n_scores",
+  "n_shutdown",
+  "n_cmd",
+  "n_print",
+  "n_center",
+  "n_damage",
+  "n_input",
+  "n_stuff",
+  "n_update",
+  "n_loading",
+  "result",
+];
 
 /**
  * A program with the given CSQC functions, each a list of builtin calls
- * [ name, ...stringArgs ]. Each function counts its runs in a global; "result"
- * holds the last call's return.
+ * [ name, ...args ], or { calls, returns } to return a float too. An arg is a
+ * string constant, a number (an edict reference), { f } (a float), { prev }
+ * (the last call's string return, or { prev: "f" } its float) or { arg: i, k,
+ * f } (the function's own parm i: its string, or with f its float, k being
+ * the component of a vector). Each function counts its runs in a global;
+ * "result" holds the last call's return.
  */
 function program(functions, { crc = PROGHEADER_CRC } = {}) {
   const w = new ProgsWriter();
@@ -104,13 +173,50 @@ function program(functions, { crc = PROGHEADER_CRC } = {}) {
     CSQC_DrawHud: "n_hud",
     CSQC_DrawScores: "n_scores",
     CSQC_Shutdown: "n_shutdown",
+    CSQC_ConsoleCommand: "n_cmd",
+    CSQC_Parse_Print: "n_print",
+    CSQC_Parse_CenterPrint: "n_center",
+    CSQC_Parse_Damage: "n_damage",
+    CSQC_InputEvent: "n_input",
+    CSQC_Parse_StuffCmd: "n_stuff",
+    CSQC_UpdateView: "n_update",
+    CSQC_UpdateViewLoading: "n_loading",
   };
+  // the parms a function is called with, copied before a call overwrites them
+  const incoming = w.global(null, 0, 12);
 
-  for (const [fname, calls] of Object.entries(functions)) {
+  for (const [fname, spec] of Object.entries(functions)) {
+    const { calls, returns } = Array.isArray(spec) ? { calls: spec } : spec;
     const body = [[OP_ADD_F, ofs[counter[fname]], one, ofs[counter[fname]]]];
+    for (let i = 0; i < 4; i++) {
+      body.push([OP_STORE_V, parm(i), incoming + i * 3]);
+    }
     for (const [name, ...args] of calls) {
       builtins[name] ??= w.builtin(name, BUILTINS[name]);
       args.forEach((arg, i) => {
+        if (typeof arg === "object") {
+          if ("arg" in arg) {
+            body.push([
+              arg.f === true ? OP_STORE_F : OP_STORE_S,
+              incoming + arg.arg * 3 + (arg.k ?? 0),
+              parm(i),
+            ]);
+          } else if ("f" in arg) {
+            body.push([OP_STORE_F, w.float(arg.f), parm(i)]);
+          } else if ("v" in arg) {
+            const x = w.float(arg.v[0]);
+            w.float(arg.v[1]);
+            w.float(arg.v[2]);
+            body.push([OP_STORE_V, x, parm(i)]);
+          } else {
+            body.push([
+              arg.prev === "f" ? OP_STORE_F : OP_STORE_S,
+              OFS_RETURN,
+              parm(i),
+            ]);
+          }
+          return;
+        }
         // a number is passed as its int bits (an edict reference)
         const from = typeof arg === "number" ?
           w.int(arg) :
@@ -120,7 +226,10 @@ function program(functions, { crc = PROGHEADER_CRC } = {}) {
       body.push([OP_CALL0 + args.length, builtins[name]]);
       body.push([OP_STORE_F, OFS_RETURN, ofs.result]);
     }
-    body.push([OP_DONE]);
+    // OP_DONE returns what is at global 0: a return value needs OP_RETURN
+    body.push(
+      returns !== undefined ? [OP_RETURN, w.float(returns)] : [OP_DONE],
+    );
     w.function(fname, {}, () => body);
   }
 
@@ -411,6 +520,212 @@ Deno.test("csqc trust: a remote server's localcmd runs whole lines only", () => 
   assert(whole.forwarded.includes("say half"), whole.forwarded);
 });
 
+Deno.test("csqc trust: a program's cmd lines wait for begin, the rest runs", () => {
+  const before = cls.message.cursize;
+  const savedSignon = cls.signon;
+  const sent = () => {
+    let text = "";
+    for (let i = before; i < cls.message.cursize; i++) {
+      text += String.fromCharCode(cls.message.data[i]);
+    }
+    return text;
+  };
+  const calls = [
+    ["localcmd", 'bind F10 "impulse 7"\n'],
+    ["localcmd", "cmd csqcping\n"],
+    ["localcmd", "bf;cmd say b\n"],
+  ];
+  try {
+    for (const remote of [false, true]) {
+      cls.signon = 1;
+      cls.message.cursize = before;
+      const at = (fn) => remote ? asRemote(fn) : fn();
+      at(() => {
+        captured(() => {
+          load({ CSQC_Init: calls, CSQC_DrawHud: [] });
+          cbufExecute();
+        });
+        assertEqual(
+          sent(),
+          "",
+          "a cmd line went before begin, remote " + remote,
+        );
+        if (remote === false) {
+          assertEqual(keybindings[K_F10], "impulse 7", "a plain line was held");
+        }
+
+        cls.signon = 3;
+        clCSQCSignonBegun();
+        cbufExecute();
+        const text = sent();
+        const ping = text.indexOf("csqcping");
+        assert(ping >= 0, "csqcping not sent after begin: " + text);
+        assert(
+          text.indexOf("say b") > ping,
+          "held lines out of order: " + text,
+        );
+
+        // sent once; a later cmd goes at once
+        cls.message.cursize = before;
+        clCSQCSignonBegun();
+        cbufExecute();
+        assertEqual(sent(), "", "the held lines were sent twice");
+        clShutdownCSProgs();
+      });
+      cmdExecuteString("unbind F10", srcCommand);
+    }
+
+    // a program unloaded before begin takes its held lines with it
+    cls.signon = 1;
+    cls.message.cursize = before;
+    load({ CSQC_Init: calls, CSQC_DrawHud: [] });
+    clShutdownCSProgs();
+    cls.signon = 3;
+    clCSQCSignonBegun();
+    cbufExecute();
+    assertEqual(sent(), "", "a held line outlived its program");
+  } finally {
+    cls.signon = savedSignon;
+    cls.message.cursize = before;
+    clShutdownCSProgs();
+    cmdExecuteString("unbind F10", srcCommand);
+  }
+});
+
+const withoutSize = (out) => out.replace(/^Programs occupy \d+K\.\n/, "");
+
+/** Runs fn with the server's csprogs.dat identity and the stream's protocol set */
+function withIdentity(
+  { hash, size, demo = false, protocol = PROTOCOL_ICARO },
+  fn,
+) {
+  const saved = [
+    clIcaro.csprogsHash,
+    clIcaro.csprogsSize,
+    cls.demoplayback,
+    cl.protocol,
+  ];
+  clIcaro.csprogsHash = hash;
+  clIcaro.csprogsSize = size;
+  cls.demoplayback = demo;
+  cl.protocol = protocol;
+  try {
+    return fn();
+  } finally {
+    [clIcaro.csprogsHash, clIcaro.csprogsSize, cls.demoplayback, cl.protocol] =
+      saved;
+  }
+}
+
+Deno.test("csqc identity: the program is full only when it is the server's", () => {
+  const init = [["ftos", { arg: 0, f: true }], ["print", { prev: "s" }]];
+  const p = program({
+    CSQC_Init: init,
+    CSQC_DrawHud: [],
+    CSQC_Parse_StuffCmd: [],
+  });
+  const bytes = new Uint8Array(p.data);
+  const hash = comBlockChecksum(bytes);
+  const size = bytes.length;
+  const loaded = (identity) =>
+    withIdentity(identity, () => {
+      try {
+        let out = "";
+        out = captured(() =>
+          clLoadCSProgsFrom((f) => f === "csprogs.dat" ? p.data : null)
+        );
+        assert(
+          clCSQCIsFull() === (clState.csqcParseStuffCmd !== null),
+          "full matches the StuffCmd hook",
+        );
+        return `${withoutSize(out).trim()} ${clCSQCIsFull()}`;
+      } finally {
+        clShutdownCSProgs();
+      }
+    });
+
+  assertEqual(loaded({ hash, size }), "1 true", "same program");
+  assertEqual(loaded({ hash: hash ^ 1, size }), "0 false", "another hash");
+  assertEqual(loaded({ hash, size: size + 1 }), "0 false", "another size");
+  assertEqual(loaded({ hash: 0, size: 0 }), "0 false", "no identity");
+  const demo = { hash: 0, size: 0, demo: true };
+  assertEqual(
+    loaded({ ...demo, protocol: PROTOCOL_VERSION }),
+    "1 true",
+    "a NetQuake demo has none to read",
+  );
+  assertEqual(loaded(demo), "0 false", "an Icaro demo is checked too");
+  assertEqual(
+    loaded({ hash, size, demo: true }),
+    "1 true",
+    "an Icaro demo of the same program",
+  );
+});
+
+Deno.test("csqc identity: serverkey answers *csprogs and *csprogssize", () => {
+  const ask = (
+    key,
+  ) => [["serverkey", key], ["print", { prev: "s" }], ["print", "|"]];
+  const calls = [...ask("*csprogs"), ...ask("*csprogssize")];
+  const run = (identity) =>
+    withIdentity(identity, () => {
+      try {
+        return withoutSize(
+          captured(() => load({ CSQC_Init: calls, CSQC_DrawHud: [] })),
+        );
+      } finally {
+        clShutdownCSProgs();
+      }
+    });
+  assertEqual(run({ hash: 0xdeadbeef, size: 4096 }), "0xdeadbeef|4096|");
+  assertEqual(run({ hash: 0, size: 0 }), "||", "none");
+});
+
+Deno.test("csqc identity: stuffed lines nothing answers go to CSQC_Parse_StuffCmd", () => {
+  const p = program({
+    CSQC_DrawHud: [],
+    CSQC_Parse_StuffCmd: [["print", "<"], ["print", { arg: 0 }], [
+      "print",
+      ">",
+    ]],
+  });
+  const bytes = new Uint8Array(p.data);
+  const identity = { hash: comBlockChecksum(bytes), size: bytes.length };
+  const stuff = (id, text) =>
+    withIdentity(id, () => {
+      try {
+        clLoadCSProgsFrom((f) => f === "csprogs.dat" ? p.data : null);
+        clClearStuffText();
+        const out = captured(() => {
+          clParseStuffText(text);
+          cbufExecute();
+        });
+        return { out, calls: clQcvm.prGlobalsFloat[p.ofs.n_stuff] };
+      } finally {
+        clShutdownCSProgs();
+      }
+    });
+
+  // known commands and cvars stay the engine's, the rest is the program's
+  const full = stuff(
+    identity,
+    "bf\nzz_mod_cmd 1 2\nbf\nsv_gravity\n//zz_other\n",
+  );
+  assertEqual(full.calls, 2, "program calls");
+  assert(full.out.includes("<zz_mod_cmd 1 2\n>"), full.out);
+  assert(full.out.includes("<//zz_other\n>"), full.out);
+  assert(!full.out.includes("<bf"), "a known command went to the program");
+
+  // a program that isn't the server's never sees them
+  const hudOnly = stuff({ hash: 0, size: 0 }, "zz_mod_cmd 1 2\n");
+  assertEqual(hudOnly.calls, 0, "HUD-only program was called");
+  assert(!hudOnly.out.includes("<"), hudOnly.out);
+
+  // a line too long for a temp string goes on
+  const long = stuff(identity, "zz_" + "x".repeat(2000) + "\n");
+  assertEqual(long.calls, 0, "a long line reached the program");
+});
+
 Deno.test("csqc trust: local at load and at the call, or untrusted", () => {
   const binding = keybindings[K_F11];
   const calls = [["localcmd", "bind F11 quit\n"]];
@@ -542,6 +857,14 @@ Deno.test("csqc: a client with no renderer, cl_nocsqc or no extensions loads non
   }
 });
 
+Deno.test("csqc identity: a server hashes the csprogs.dat its map spawned with", async () => {
+  // the virtual file above is in the search path, and the map spawns again
+  await headlessMap(GD_BASE_MAPS.hub);
+  const file = new Uint8Array(comLoadFile("csprogs.dat"));
+  assertEqual(sv.csprogsSize, file.length, "size");
+  assertEqual(sv.csprogsHash, comBlockChecksum(file), "hash");
+});
+
 // the join's clLoadCSProgs must not throw before prespawn is sent
 Deno.test("csqc: an autocvar_ function global with a bad value still loads", () => {
   const w = new ProgsWriter();
@@ -647,4 +970,510 @@ Deno.test("csqc: any other throw unloads too, and the next program runs", async 
   } finally {
     clShutdownCSProgs();
   }
+});
+
+// The console, print, damage and key hooks (Quakespasm-Spiked's)
+
+/** The engine runs `line` as the player typed it; returns the console text */
+function typed(line, source = srcCommand) {
+  return captured(() => cmdExecuteString(line, source));
+}
+
+Deno.test("csqc hooks: a registered command's line is the program's, else gamecode isn't running", () => {
+  const calls = [["print", "[cmd "], ["print", { arg: 0 }], ["print", "]"]];
+  const init = [["registercommand", "csqctest_a"]];
+  const g = load({
+    CSQC_Init: init,
+    CSQC_DrawHud: [],
+    CSQC_ConsoleCommand: { calls, returns: 1 },
+  });
+  try {
+    assertEqual(typed("csqctest_a one two"), "[cmd csqctest_a one two]");
+    assertEqual(g("n_cmd"), 1);
+    // a line a client sent is never the program's
+    assert(!typed("csqctest_a", 0).includes("[cmd"), "offered a client's line");
+    assertEqual(g("n_cmd"), 1, "ran for a client's line");
+  } finally {
+    clShutdownCSProgs();
+  }
+
+  const g2 = load({
+    CSQC_Init: init,
+    CSQC_DrawHud: [],
+    CSQC_ConsoleCommand: { calls: [], returns: 0 },
+  });
+  try {
+    assert(
+      typed("csqctest_a x").includes(
+        'gamecode not running, cannot "csqctest_a"',
+      ),
+      "no refusal",
+    );
+    assertEqual(g2("n_cmd"), 1);
+  } finally {
+    clShutdownCSProgs();
+  }
+  // unloaded: the command is gone, and the hook with it
+  assert(cmdFindCommand("csqctest_a") === null, "left registered");
+});
+
+Deno.test("csqc hooks: input commands are offered first and +showscores is told", () => {
+  const swallow = (returns) =>
+    load({
+      CSQC_DrawHud: [],
+      CSQC_ConsoleCommand: { calls: [["print", { arg: 0 }]], returns },
+    });
+
+  let g = swallow(1);
+  try {
+    inAttack.state = 0;
+    assert(typed("+attack 112").includes("+attack 112"), "not offered");
+    assertEqual(inAttack.state & 1, 0, "+attack ran as well as the program");
+    assertEqual(g("n_cmd"), 1);
+  } finally {
+    clShutdownCSProgs();
+  }
+
+  g = swallow(0);
+  try {
+    typed("+attack 112");
+    assertEqual(inAttack.state & 1, 1, "+attack didn't run");
+    typed("-attack 112");
+    assertEqual(inAttack.state & 1, 0, "-attack didn't run");
+    assertEqual(g("n_cmd"), 2);
+
+    // Sbar_CSQCCommand: the name only, from the game's own command (the
+    // engine's is the game's, so its effect isn't this test's to see)
+    assertEqual(typed("+showscores"), "+showscores");
+    assertEqual(typed("-showscores"), "-showscores");
+    assertEqual(g("n_cmd"), 4);
+  } finally {
+    clShutdownCSProgs();
+    inAttack.state = 0;
+  }
+  // without a program the commands are the engine's own
+  typed("+attack 112");
+  assertEqual(inAttack.state & 1, 1);
+  typed("-attack 112");
+});
+
+Deno.test("csqc hooks: server print goes whole lines to CSQC_Parse_Print", () => {
+  const printed = [
+    ["print", "<"],
+    ["print", { arg: 0 }],
+    ["ftos", { arg: 1, f: true }],
+    ["print", { prev: "s" }],
+    ["print", ">"],
+  ];
+  const g = load({
+    CSQC_DrawHud: [],
+    CSQC_Parse_Print: printed,
+  });
+  try {
+    const hook = clState.csqcParsePrint;
+    assert(hook !== null, "no hook");
+    assertEqual(captured(() => hook("hel")), "");
+    assertEqual(g("n_print"), 0, "ran for half a line");
+    assertEqual(captured(() => hook("lo\nwor")), "<hello\n2>");
+    assertEqual(captured(() => hook("ld\r\x01a\n")), "<world\r2><\x01a\n3>");
+    assertEqual(g("n_print"), 3);
+
+    // text held when the program goes comes out as it was
+    hook("tail");
+    assertEqual(captured(() => clShutdownCSProgs()), "tail");
+  } finally {
+    clShutdownCSProgs();
+  }
+  assert(clState.csqcParsePrint === null, "hook left");
+});
+
+Deno.test("csqc hooks: centerprint and damage are the program's to take", () => {
+  const g = load({
+    CSQC_DrawHud: [],
+    CSQC_Parse_CenterPrint: [["print", { arg: 0 }]],
+    CSQC_Parse_Damage: {
+      calls: [
+        ["ftos", { arg: 0, f: true }],
+        ["print", { prev: "s" }],
+        ["print", "/"],
+        ["ftos", { arg: 1, f: true }],
+        ["print", { prev: "s" }],
+        ["print", "/"],
+        ["ftos", { arg: 2, k: 1, f: true }],
+        ["print", { prev: "s" }],
+      ],
+      returns: 1,
+    },
+  });
+  try {
+    assertEqual(captured(() => clState.csqcParseCenterPrint("hi")), "hi");
+    assertEqual(g("n_center"), 1);
+    assertEqual(clState.csqcParseDamage(3, 4, 5, 6, 7), true);
+  } finally {
+    clShutdownCSProgs();
+  }
+  assert(clState.csqcParseCenterPrint === null, "hook left");
+  assert(clState.csqcParseDamage === null, "hook left");
+
+  // an answer of 0 leaves the hit to the engine
+  load({
+    CSQC_DrawHud: [],
+    CSQC_Parse_Damage: { calls: [], returns: 0 },
+  });
+  try {
+    assertEqual(clState.csqcParseDamage(1, 2, 3, 4, 5), false);
+  } finally {
+    clShutdownCSProgs();
+  }
+});
+
+Deno.test("csqc hooks: keys are offered to CSQC_InputEvent, never Escape or the console's", () => {
+  const key = (down, k) => keyEvent(k, down);
+  const g = load({
+    CSQC_DrawHud: [],
+    CSQC_InputEvent: { calls: [], returns: 1 },
+  });
+  const savedDest = keyState.keyDest;
+  const savedBinding = keybindings[113];
+  const savedTilde = keybindings[96];
+  try {
+    keyState.keyDest = key_game;
+    keybindings[113] = "echo csqctest_key";
+    keybindings[96] = "toggleconsole";
+    while (!cbufIsEmpty()) cbufExecute();
+
+    key(true, 113);
+    assertEqual(g("n_input"), 1, "a key down in the game");
+    assert(cbufIsEmpty(), "the binding ran for a swallowed key");
+    key(false, 113);
+    assertEqual(g("n_input"), 2, "a key up");
+
+    key(true, 96); // the console's key
+    key(false, 96);
+    assertEqual(g("n_input"), 2, "the console's key offered");
+    key(true, K_ESCAPE);
+    key(false, K_ESCAPE);
+    assertEqual(g("n_input"), 2, "Escape offered");
+
+    // only a release is offered outside the game
+    keyState.keyDest = key_console;
+    key(true, 113);
+    assertEqual(g("n_input"), 2, "a key down in the console");
+    key(false, 113);
+    assertEqual(g("n_input"), 3);
+  } finally {
+    clShutdownCSProgs();
+    keyState.keyDest = savedDest;
+    keybindings[113] = savedBinding;
+    keybindings[96] = savedTilde;
+    while (!cbufIsEmpty()) cbufExecute();
+  }
+  assert(keyState.csqcKeyHook === null, "hook left");
+
+  // a program that doesn't swallow it leaves the key to the engine
+  const g2 = load({
+    CSQC_DrawHud: [],
+    CSQC_InputEvent: { calls: [], returns: 0 },
+  });
+  try {
+    keyState.keyDest = key_game;
+    keybindings[113] = "echo csqctest_key";
+    key(true, 113);
+    assertEqual(g2("n_input"), 1);
+    assert(!cbufIsEmpty(), "the binding didn't run");
+  } finally {
+    clShutdownCSProgs();
+    keyState.keyDest = savedDest;
+    keybindings[113] = savedBinding;
+    key(false, 113);
+    while (!cbufIsEmpty()) cbufExecute();
+  }
+});
+
+Deno.test("csqc builtins: key names, bindings and server keys", () => {
+  const saved = keybindings[113];
+  keybindings[113] = "+csqctest";
+  const results = [];
+  const show = (name, ...args) => [
+    [name, ...args],
+    ["print", { prev: "s" }],
+    ["print", "|"],
+  ];
+  const showf = (name, ...args) => [
+    [name, ...args],
+    ["ftos", { prev: "f" }],
+    ["print", { prev: "s" }],
+    ["print", "|"],
+  ];
+  try {
+    const out = captured(() => {
+      load({
+        CSQC_DrawHud: [],
+        CSQC_Init: [
+          ["print", "^"], // after the load's own text
+          ...show("keynumtostring", { f: 113 }),
+          ...show("keynumtostring", { f: 132 }),
+          ...showf("stringtokeynum", "alt"),
+          ...showf("stringtokeynum", "nosuchkey"),
+          ...show("getkeybind", { f: 113 }),
+          ...show("findkeysforcommand", "+csqctest"),
+          ...show("findkeysforcommand", "+csqctestnot"),
+          ...show("serverkey", "maxclients"),
+          ...show("serverkey", "nosuchkey"),
+          ...showf("isdemo"),
+          ["cprint", "csqctest centre"],
+        ],
+      });
+    });
+    results.push(...out.split("^")[1].split("|"));
+  } finally {
+    clShutdownCSProgs();
+    keybindings[113] = saved;
+  }
+  assertEqual(results[0], "q");
+  assertEqual(results[1], keyKeynumToString(K_ALT));
+  assertEqual(results[2], "132"); // the program's number, not Icaro's
+  assertEqual(results[3], "-1");
+  assertEqual(results[4], "+csqctest");
+  assertEqual(results[5], "113 -1"); // at least two keys, -1 pads
+  assertEqual(results[6], "-1 -1");
+  assertEqual(results[7], String(cl.maxclients));
+  assertEqual(results[8], "");
+  assertEqual(results[9], cls.demoplayback ? "1" : "0");
+});
+
+Deno.test("csqc builtins: objerror prints and the program carries on, error is a program error", () => {
+  const g = load({
+    CSQC_DrawHud: [],
+    CSQC_Init: [["objerror", "csqctest oops"]],
+  });
+  try {
+    assertEqual(g("n_init"), 1);
+    assert(clHasCSQCHud(), "objerror unloaded the program");
+  } finally {
+    clShutdownCSProgs();
+  }
+
+  let thrown = null;
+  const out = captured(() => {
+    try {
+      load({ CSQC_DrawHud: [], CSQC_Init: [["error", "csqctest boom"]] });
+    } catch (e) {
+      thrown = e;
+    }
+  });
+  assert(
+    /Program error/.test(String(thrown)),
+    "not a program error: " + thrown,
+  );
+  assert(out.includes("csqctest boom"), out);
+  assert(clQcvm.progs === null && clHasCSQCHud() === false, "still loaded");
+  assert(qcvm === svQcvm && svQcvm.prDepth === 0, "VM state left");
+});
+
+// the scene: CSQC_UpdateView and its builtins (cl_csqc_view.ts)
+
+const NETQUAKE_DEMO = {
+  hash: 0,
+  size: 0,
+  demo: true,
+  protocol: PROTOCOL_VERSION,
+};
+
+/** fn with a fake renderer, logging what a frame hands it, and a live player */
+function withRenderer(fn) {
+  const log = [];
+  const saved = [
+    clState.clRenderer,
+    clState.clNumvisedicts,
+    cl.stats[STAT_HEALTH],
+    cl.intermission,
+    cls.signon,
+  ];
+  cls.signon = SIGNONS;
+  clState.clRenderer = {
+    session: { cancelWarmup() {} }, // clDisconnect, after a Host_Error
+    feedback: { rFrameCount: 0 }, // a print redraws the screen
+    beginView: () => {
+      log.push("begin");
+      return 0;
+    },
+    renderView: (frame) => {
+      log.push({
+        vrect: [
+          rRefdef.vrect.x,
+          rRefdef.vrect.y,
+          rRefdef.vrect.width,
+          rRefdef.vrect.height,
+        ],
+        scale: rRefdef.vrectScale,
+        fov: [rRefdef.fovX, rRefdef.fovY],
+        world: frame.drawworld,
+        viewmodel: frame.drawviewmodel,
+        n: frame.numvisedicts,
+      });
+    },
+    endFrame: () => log.push("end"),
+  };
+  cl.stats[STAT_HEALTH] = 100;
+  cl.intermission = 0;
+  try {
+    return fn(log);
+  } finally {
+    [clState.clRenderer, clState.clNumvisedicts, cl.stats[STAT_HEALTH]] = saved;
+    cl.intermission = saved[3];
+    cls.signon = saved[4];
+    clShutdownCSProgs();
+  }
+}
+
+const SCENE = [
+  ["clearscene"],
+  ["addentities", { f: 3 }],
+  ["setproperty", { f: VF_SIZE }, { v: [200, 100, 0] }],
+  ["setproperty", { f: VF_DRAWCROSSHAIR }, { f: 1 }],
+  ["renderscene"],
+];
+
+Deno.test("csqc view: a full program's UpdateView draws the engine's scene", () => {
+  withIdentity(NETQUAKE_DEMO, () =>
+    withRenderer((log) => {
+      const read = load({ CSQC_Init: [], CSQC_UpdateView: SCENE });
+      clState.clNumvisedicts = 5;
+      assert(clCanUpdateCSQCView(), "UpdateView can't run");
+      clUpdateCSQCView();
+      assertEqual(read("n_update"), 1, "UpdateView runs once");
+      const views = log.filter((e) => typeof e === "object");
+      assertEqual(views.length, 1, "one view: " + JSON.stringify(log));
+      const view = views[0];
+      const s = csqcViewScale();
+      assertEqual(view.vrect[0], 0);
+      assertEqual(view.vrect[2], Math.trunc(200 * s), "VF_SIZE x the scale");
+      assertEqual(view.vrect[3], Math.trunc(100 * s));
+      assertEqual(view.scale, 1, "the rectangle is in pixels");
+      assert(
+        view.fov[0] > view.fov[1] && view.fov[1] > 0 && view.fov[0] < 180,
+        "a Hor+ fov: " + view.fov,
+      );
+      assertEqual(view.n, 5, "MASK_ENGINE: the relink's entities");
+      assertEqual(view.viewmodel, true, "MASK_VIEWMODEL: the weapon");
+      assertEqual(view.world, true);
+      assertEqual(clState.clNumvisedicts, 5, "the engine's list is back");
+    }));
+});
+
+Deno.test("csqc view: only the masks asked for are added, and a second renderscene is ignored", () => {
+  withIdentity(NETQUAKE_DEMO, () =>
+    withRenderer((log) => {
+      const read = load({
+        CSQC_Init: [],
+        CSQC_UpdateView: [
+          ["clearscene"],
+          ["addentities", { f: 2 }],
+          ["setproperty", { f: VF_VIEWPORT }, { v: [0, 0, 0] }, {
+            v: [100, 50, 0],
+          }],
+          ["setproperty", { f: VF_DRAWWORLD }, { f: 0 }],
+          ["getproperty", { f: VF_DRAWWORLD }],
+          ["renderscene"],
+          ["renderscene"],
+        ],
+      });
+      clState.clNumvisedicts = 5;
+      const out = captured(() => clUpdateCSQCView());
+      assertEqual(read("result"), 0, "VF_DRAWWORLD reads back");
+      const views = log.filter((e) => typeof e === "object");
+      assertEqual(views.length, 1, "one view: " + JSON.stringify(log));
+      assertEqual(views[0].n, 0, "no MASK_ENGINE, no engine entities");
+      assertEqual(views[0].viewmodel, true);
+      assertEqual(views[0].world, false, "VF_DRAWWORLD 0");
+      assert(out.includes("only one view a frame"), out);
+      assertEqual(out.split("only one view").length, 2, "said once");
+    }));
+});
+
+Deno.test("csqc view: properties read back, and clearscene resets them", () => {
+  withIdentity(NETQUAKE_DEMO, () =>
+    withRenderer(() => {
+      const read = load({
+        CSQC_Init: [],
+        CSQC_UpdateView: [
+          ["clearscene"],
+          ["setproperty", { f: VF_MIN_Y }, { f: 7 }],
+          ["getproperty", { f: VF_MIN_Y }],
+        ],
+        CSQC_UpdateViewLoading: [
+          ["clearscene"],
+          ["getproperty", { f: VF_MIN_Y }],
+        ],
+      });
+      clUpdateCSQCView();
+      assertEqual(read("result"), 7, "VF_MIN_Y");
+      assertEqual(read("n_loading"), 0);
+      const saved = cls.signon;
+      cls.signon = 2;
+      try {
+        clUpdateCSQCView();
+      } finally {
+        cls.signon = saved;
+      }
+      assertEqual(read("n_loading"), 1, "UpdateViewLoading until signon ends");
+      assertEqual(read("n_update"), 1);
+      assertEqual(read("result"), 0, "clearscene's defaults");
+    }));
+});
+
+Deno.test("csqc view: a HUD-only program is never given the view, and one with no DrawHud needs to be full", () => {
+  const p = program({ CSQC_Init: [], CSQC_DrawHud: [], CSQC_UpdateView: [] });
+  withIdentity({ hash: 1, size: 1 }, () => {
+    try {
+      assert(clLoadCSProgsFrom(() => p.data), "didn't load");
+      assertEqual(clCSQCIsFull(), false);
+      assertEqual(clCanUpdateCSQCView(), false, "HUD-only");
+      assertEqual(clState.csqcUpdateView, null);
+    } finally {
+      clShutdownCSProgs();
+    }
+  });
+  const bare = program({ CSQC_Init: [], CSQC_UpdateView: [] });
+  withIdentity({ hash: 1, size: 1 }, () => {
+    assert(
+      clLoadCSProgsFrom(() => bare.data) === false,
+      "a program with only UpdateView isn't the server's",
+    );
+  });
+  withIdentity(NETQUAKE_DEMO, () => {
+    try {
+      assert(clLoadCSProgsFrom(() => bare.data), "the server's own loads");
+      assert(clCanUpdateCSQCView(), "and runs");
+      assert(clState.csqcUpdateView !== null, "scrUpdateScreen's hook");
+    } finally {
+      clShutdownCSProgs();
+    }
+    assertEqual(clState.csqcUpdateView, null, "gone with the program");
+  });
+});
+
+Deno.test("csqc view: an error in UpdateView unloads the program and the engine's list comes back", () => {
+  withIdentity(NETQUAKE_DEMO, () =>
+    withRenderer(() => {
+      load({
+        CSQC_Init: [],
+        CSQC_UpdateView: [["clearscene"], ["error", "csqcview boom"]],
+      });
+      clState.clNumvisedicts = 4;
+      let thrown = null;
+      const out = captured(() => {
+        try {
+          clUpdateCSQCView();
+        } catch (e) {
+          thrown = e;
+        }
+      });
+      assert(/Program error/.test(String(thrown)), "thrown: " + thrown);
+      assert(out.includes("csqcview boom"), out);
+      assertEqual(clState.clNumvisedicts, 4, "the relink's list");
+      assert(clQcvm.progs === null, "unloaded");
+      assert(qcvm === svQcvm && svQcvm.prDepth === 0, "VM state left");
+    }));
 });
