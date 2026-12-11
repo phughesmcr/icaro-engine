@@ -18,6 +18,16 @@ import {
   vectorSubtract,
 } from "../common/mathlib.ts";
 import type { Vec3Read, Vec3Write } from "../common/mathlib.ts";
+import {
+  nqAccelerate,
+  nqAirAccelerate,
+  nqDropPunchAngle,
+  nqFriction,
+  nqFrictionProbe,
+  nqNoclipMove,
+  nqWaterMove,
+  nqWishVelocity,
+} from "../common/nq_move.ts";
 import type { Model } from "../model/mod_types.ts";
 import {
   CONTENTS_CURRENT_0,
@@ -1819,7 +1829,6 @@ const _nqUpmove = new Float32Array(3);
 const _nqDownmove = new Float32Array(3);
 const _nqUnstickOldorg = new Float32Array(3);
 const _nqUnstickDir = new Float32Array(3);
-const _nqAiraccelWishvel = new Float32Array(3);
 const _nqStuckOrg = new Float32Array(3);
 const _nqInto = new Float32Array(3);
 const _nqSide = new Float32Array(3);
@@ -1846,218 +1855,77 @@ function pmNQCalcRoll(angles: Vec3Read, velocity: Vec3Read): number {
 }
 
 /**
- * SV_UserFriction (WinQuake sv_user.c). Unlike PM_Friction: 2D speed,
- * edge probe is a point trace through hull 0, edge factor is the
- * edgefriction cvar, no water branch (svWaterMove has its own).
+ * SV_UserFriction (WinQuake sv_user.c), with nq_move.ts's kernels. Unlike
+ * PM_Friction: 2D speed, edge probe is a point trace through hull 0, edge
+ * factor is the edgefriction cvar, no water branch (svWaterMove has its own).
  */
 function pmNQUserFriction() {
-  const vel = pmove.velocity;
-
-  const speed = Math.sqrt(vel[0] * vel[0] + vel[1] * vel[1]);
+  const start = _nqStart;
+  const stop = _nqStop;
+  const speed = nqFrictionProbe(
+    pmove.origin,
+    pmove.velocity,
+    playerMins[2],
+    start,
+    stop,
+  );
   if (speed === 0) {
     return;
   }
 
-  // if the leading edge is over a dropoff, increase friction
-  const start = _nqStart;
-  const stop = _nqStop;
-  start[0] = stop[0] = pmove.origin[0] + vel[0] / speed * 16;
-  start[1] = stop[1] = pmove.origin[1] + vel[1] / speed * 16;
-  start[2] = pmove.origin[2] + playerMins[2];
-  stop[2] = start[2] - 34;
-
   const trace = pmNQMove(start, stop, true);
 
-  let friction;
-  if (trace.fraction === 1) {
-    friction = movevars.friction * movevars.edgefriction;
-  } else {
-    friction = movevars.friction;
-  }
-
-  // apply friction
-  const control = speed < movevars.stopspeed ? movevars.stopspeed : speed;
-  let newspeed = speed - frametime * control * friction;
-
-  if (newspeed < 0) {
-    newspeed = 0;
-  }
-  newspeed /= speed;
-
-  vel[0] = vel[0] * newspeed;
-  vel[1] = vel[1] * newspeed;
-  vel[2] = vel[2] * newspeed;
+  nqFriction(
+    pmove.velocity,
+    speed,
+    trace.fraction === 1,
+    movevars.friction,
+    movevars.edgefriction,
+    movevars.stopspeed,
+    frametime,
+  );
 }
 
 /**
- * SV_WaterMove (WinQuake sv_user.c): full-pitch v_angle, sv_friction
- * water drag, sv_accelerate. No step press-down (that is QW pmove only).
+ * SV_AirMove (WinQuake sv_user.c), with nq_move.ts's kernels. The wish
+ * direction comes from ent->v.angles, whose pitch is -v_angle/3.
  */
-function pmNQWaterMove() {
-  const wishvel = _nqWishvel;
-
-  // user intentions
-  angleVectors(pmove.angles, forward, right, up);
-
-  for (let i = 0; i < 3; i++) {
-    wishvel[i] = forward[i] * pmove.cmd.forwardmove +
-      right[i] * pmove.cmd.sidemove;
-  }
-
-  // sv_user.ts svWaterMove: climbing
-  if (onladder) {
-    wishvel[2] *= 1 + Math.abs(wishvel[2] / 200) * 9;
-    if (pmove.cmd.buttons & BUTTON_JUMP) {
-      wishvel[2] += 400;
-    }
-  }
-
-  if (
-    pmove.cmd.forwardmove === 0 && pmove.cmd.sidemove === 0 &&
-    pmove.cmd.upmove === 0 && !onladder
-  ) {
-    wishvel[2] -= 60; // drift towards bottom
-  } else {
-    wishvel[2] += pmove.cmd.upmove;
-  }
-
-  let wishspeed = vectorLength(wishvel);
-  if (wishspeed > movevars.maxspeed) {
-    vectorScale(wishvel, movevars.maxspeed / wishspeed, wishvel);
-    wishspeed = movevars.maxspeed;
-  }
-  wishspeed *= 0.7;
-
-  // water friction
-  const vel = pmove.velocity;
-  const speed = vectorLength(vel);
-  let newspeed;
-  if (speed !== 0) {
-    newspeed = speed - frametime * speed * movevars.friction;
-    if (newspeed < 0) {
-      newspeed = 0;
-    }
-    vectorScale(vel, newspeed / speed, vel);
-  } else {
-    newspeed = 0;
-  }
-
-  // water acceleration
-  if (wishspeed === 0) {
-    return;
-  }
-
-  const addspeed = wishspeed - newspeed;
-  if (addspeed <= 0) {
-    return;
-  }
-
-  vectorNormalize(wishvel);
-  let accelspeed = movevars.accelerate * wishspeed * frametime;
-  if (accelspeed > addspeed) {
-    accelspeed = addspeed;
-  }
-
-  for (let i = 0; i < 3; i++) {
-    vel[i] += accelspeed * wishvel[i];
-  }
-}
-
-/**
- * SV_AirMove (WinQuake sv_user.c). The wish direction comes from
- * ent->v.angles, whose pitch is -v_angle/3. Z is zeroed afterwards and the
- * vector is not renormalised, so looking up or down slows the player.
- */
-/**
- * SV_AirAccelerate (WinQuake sv_user.c): the direction is the capped wishvel
- * normalised again (not the wishdir svAirMove made before capping, which
- * can differ in the last float bit), capped at 30, scaled by the full
- * wishspeed.
- */
-function pmNQAirAccelerate(wishveloc: Vec3Read, wishspeed: number) {
-  const wishvel = _nqAiraccelWishvel;
-  vectorCopy(wishveloc, wishvel);
-
-  let wishspd = vectorNormalize(wishvel);
-  if (wishspd > 30) {
-    wishspd = 30;
-  }
-  const currentspeed = dotProduct(pmove.velocity, wishvel);
-  const addspeed = wishspd - currentspeed;
-  if (addspeed <= 0) {
-    return;
-  }
-  let accelspeed = movevars.accelerate * wishspeed * frametime;
-  if (accelspeed > addspeed) {
-    accelspeed = addspeed;
-  }
-
-  for (let i = 0; i < 3; i++) {
-    pmove.velocity[i] += accelspeed * wishvel[i];
-  }
-}
-
 function pmNQAirMove() {
-  angleVectors(pmove.entangles, forward, right, up);
-
-  let fmove = pmove.cmd.forwardmove;
-  const smove = pmove.cmd.sidemove;
-
-  // hack to not let you back into teleporter (sv.time < teleport_time)
-  if (pmove.teleporttime > 0 && fmove < 0) {
-    fmove = 0;
-  }
-
   const wishvel = _nqWishvel;
-  for (let i = 0; i < 3; i++) {
-    wishvel[i] = forward[i] * fmove + right[i] * smove;
-  }
-
-  if (pmove.movetype !== PM_MOVETYPE_WALK) {
-    wishvel[2] = pmove.cmd.upmove;
-  } else {
-    wishvel[2] = 0;
-  }
-
   const wishdir = _nqWishdir;
-  vectorCopy(wishvel, wishdir);
-  let wishspeed = vectorNormalize(wishdir);
-  if (wishspeed > movevars.maxspeed) {
-    vectorScale(wishvel, movevars.maxspeed / wishspeed, wishvel);
-    wishspeed = movevars.maxspeed;
-  }
+  const wishspeed = nqWishVelocity(
+    pmove.entangles,
+    pmove.cmd.forwardmove,
+    pmove.cmd.sidemove,
+    pmove.cmd.upmove,
+    pmove.teleporttime > 0, // sv.time < teleport_time
+    pmove.movetype === PM_MOVETYPE_WALK,
+    movevars.maxspeed,
+    wishvel,
+    wishdir,
+  );
 
   if (pmove.movetype === PM_MOVETYPE_NOCLIP) {
     // noclip
     vectorCopy(wishvel, pmove.velocity);
   } else if (pmove.onground) {
     pmNQUserFriction();
-    pmAccelerate(wishdir, wishspeed, movevars.accelerate); // svAccelerate
+    nqAccelerate(
+      pmove.velocity,
+      wishdir,
+      wishspeed,
+      movevars.accelerate,
+      frametime,
+    );
   } else {
     // not on ground, so little effect on velocity
-    pmNQAirAccelerate(wishvel, wishspeed);
-  }
-}
-
-/**
- * SV_NoclipMove (johnfitz, FitzQuake/Ironwail sv_user.c), used when the
- * server's sv_altnoclip is set: fly where v_angle points, upmove doubled,
- * capped at sv_maxspeed.
- */
-function pmNQNoclipMove() {
-  angleVectors(pmove.angles, forward, right, up);
-
-  const velocity = pmove.velocity;
-  const fmove = pmove.cmd.forwardmove;
-  const smove = pmove.cmd.sidemove;
-  velocity[0] = forward[0] * fmove + right[0] * smove;
-  velocity[1] = forward[1] * fmove + right[1] * smove;
-  velocity[2] = forward[2] * fmove + right[2] * smove;
-  velocity[2] += pmove.cmd.upmove * 2; // doubled to match running speed
-
-  if (vectorLength(velocity) > movevars.maxspeed) {
-    vectorNormalize(velocity);
-    vectorScale(velocity, movevars.maxspeed, velocity);
+    nqAirAccelerate(
+      pmove.velocity,
+      wishvel,
+      wishspeed,
+      movevars.accelerate,
+      frametime,
+    );
   }
 }
 
@@ -2069,12 +1937,7 @@ function pmNQClientThink() {
   // DropPunchAngle. The start value is the punchangle of the last
   // svc_clientdata; the QC may set a new one later, which is not predicted.
   const punch = pmove.punchangle;
-  let punchlen = vectorNormalize(punch);
-  punchlen -= 10 * frametime;
-  if (punchlen < 0) {
-    punchlen = 0;
-  }
-  vectorScale(punch, punchlen, punch);
+  nqDropPunchAngle(punch, frametime);
 
   // show 1/3 the pitch angle and all the roll angle, of v_angle +
   // punchangle (a float32 vector in svClientThink, so the sum is rounded
@@ -2115,14 +1978,35 @@ function pmNQClientThink() {
   // walk
   // johnfitz -- alternate noclip
   if (pmove.movetype === PM_MOVETYPE_NOCLIP && movevars.altnoclip !== 0) {
-    pmNQNoclipMove();
+    // SV_NoclipMove (johnfitz): v_angle is pmove.angles
+    nqNoclipMove(
+      pmove.velocity,
+      pmove.angles,
+      pmove.cmd.forwardmove,
+      pmove.cmd.sidemove,
+      pmove.cmd.upmove,
+      movevars.maxspeed,
+    );
     return;
   }
 
   if (
     (waterlevel >= 2 || onladder) && pmove.movetype !== PM_MOVETYPE_NOCLIP
   ) {
-    pmNQWaterMove();
+    // SV_WaterMove: full-pitch v_angle (pmove.angles)
+    nqWaterMove(
+      pmove.velocity,
+      pmove.angles,
+      pmove.cmd.forwardmove,
+      pmove.cmd.sidemove,
+      pmove.cmd.upmove,
+      onladder,
+      (pmove.cmd.buttons & BUTTON_JUMP) !== 0,
+      movevars.maxspeed,
+      movevars.friction,
+      movevars.accelerate,
+      frametime,
+    );
     return;
   }
 
