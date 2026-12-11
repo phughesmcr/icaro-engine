@@ -142,8 +142,15 @@ Spectators are on [client](client.md), the 16-player limit on
   [browser-check-2026-12-11](../browser-check-2026-12-11.md)). (unchecked)
 - Not tried: a phone host hidden for more than 20 s, behind a locked screen or
   on iOS (the S25 Ultra's room kept time for 20 s on its home screen), a host
-  hidden in Firefox or Safari, Safari data channels, the TURN path in a live
-  room, and recent lobby changes on a deployed lobby. (unchecked)
+  hidden in Firefox or Safari, the TURN path in a live room, and recent lobby
+  changes on a deployed lobby. (unchecked)
+- WebKit's data channels work: it hosts and joins rooms (33 ms, no loss) when
+  the other side offers a real local address. Between WebKit and Chromium on
+  one machine, neither resolves the other's mDNS address, so the join fails
+  with "Could not connect to the room". WebKit gathered no STUN address, so
+  real Safari across networks may need TURN. Not tried with real Safari
+  ([browser-check-2026-12-11-webkit](../browser-check-2026-12-11-webkit.md)).
+  (unchecked)
 - Also not tried live: unreliable channels on iOS Safari, 64,000-byte messages
   and loss near the MTU, the Turnstile widget, a full room, and a host
   frame-loop failure (#314). (unchecked)
