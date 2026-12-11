@@ -794,12 +794,18 @@ export function glCreateSkyMaterial(
   material.lights = false;
 
   if (map !== null) {
+    // Only the (linear) view direction is a varying; the normalisation, scale
+    // and scroll are per fragment, so gl_subdivide_size does not show in the
+    // picture (@see Ironwail Quake/gl_shaders.h sky_layers_vertex_shader and
+    // sky_layers_fragment_shader; Quake Info Pool bug #148 "sky ripples").
     const delta = positionLocal.sub(_uSkyOrigin);
-    const flatDir = vec3(delta.x, delta.y, delta.z.mul(3.0));
+    const flatDir = varying(
+      vec3(delta.x, delta.y, delta.z.mul(3.0)),
+      "vSkyDir",
+    );
     const scale = float(6.0 * 63.0).div(max(length(flatDir), float(0.0001)));
-    const skyUv = varying(
-      vec2(flatDir.x, flatDir.y).mul(scale).add(speedUniform).mul(1.0 / 128.0),
-      "vSkyUv",
+    const skyUv = vec2(flatDir.x, flatDir.y).mul(scale).add(speedUniform).mul(
+      1.0 / 128.0,
     );
     const sample = texture(map, skyUv);
     const fogged = mix(_toSRGB(sample.rgb), _uSkyFog.xyz, _uSkyFog.w);
