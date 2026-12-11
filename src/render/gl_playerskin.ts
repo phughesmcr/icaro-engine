@@ -35,14 +35,6 @@ const _playerSkins: PlayerSkin[][] = Array.from(
   () => [],
 );
 
-// The skin of the player's own entity, as rTranslatePlayerSkin last made it.
-const _slotSkins: (QuakeTexture | null)[] = new Array(MAX_SCOREBOARD)
-  .fill(null);
-
-export function rGetPlayerSkinTexture(playernum: number): QuakeTexture | null {
-  return _slotSkins[playernum];
-}
-
 // The colours each slot was last translated with (cl.scores[].colors, passed
 // in by the client). They stay when the player leaves: QuakeWorld keeps a
 // leaver's corpses coloured, and the server no longer resets them.
@@ -82,9 +74,6 @@ export function rGetPlayerSkin(
   }
   if (skins.length >= MAX_SKINS_PER_PLAYER) {
     const old = skins.shift()!;
-    if (_slotSkins[playernum] === old.texture) {
-      _slotSkins[playernum] = null;
-    }
     old.texture.dispose();
   }
   skins.push({ hdr: paliashdr, skinnum, texture });
@@ -113,7 +102,6 @@ export function rTranslatePlayerSkin(playernum: number, colors: number): void {
     skins[i].texture.dispose();
   }
   skins.length = 0;
-  _slotSkins[playernum] = null;
 
   // locate the original skin pixels
   const entity = clEntities[1 + playernum];
@@ -133,7 +121,7 @@ export function rTranslatePlayerSkin(playernum: number, colors: number): void {
   if (paliashdr == null) {
     return;
   }
-  _slotSkins[playernum] = rGetPlayerSkin(playernum, paliashdr, entity.skinnum);
+  rGetPlayerSkin(playernum, paliashdr, entity.skinnum);
 }
 
 function buildPlayerSkin(
@@ -226,9 +214,6 @@ function buildPlayerSkin(
   texture.minFilter = THREE.LinearFilter;
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.needsUpdate = true;
-  // rGetPlayerSkin keys on the header, so an MD5 arriving or r_enhancedmodels
-  // toggled (Ironwail's R_ENHANCEDMODELS_f) gets a skin of its own
-  texture._paliashdr = paliashdr;
 
   return texture;
 }

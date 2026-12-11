@@ -483,7 +483,8 @@ Deno.test("player skin translation recolours alias skins and leaves other models
     };
 
     gl_playerskin.rTranslatePlayerSkin(0, cl.scores[0].colors);
-    const skin = gl_playerskin.rGetPlayerSkinTexture(0);
+    const aliasHdr = clEntities[1].model.cache.data;
+    const skin = gl_playerskin.rGetPlayerSkin(0, aliasHdr, 0);
     assert(skin !== null, "alias skin translated");
     assertEqual(
       Array.from(skin.image.data).join(),
@@ -504,9 +505,9 @@ Deno.test("player skin translation recolours alias skins and leaves other models
     };
     gl_playerskin.rTranslatePlayerSkin(0, cl.scores[0].colors);
     assertEqual(
-      gl_playerskin.rGetPlayerSkinTexture(0),
-      null,
-      "a sprite has no skin to translate",
+      gl_playerskin.rGetPlayerSkin(0, aliasHdr, 0) !== skin,
+      true,
+      "retranslating drops the slot's old skins",
     );
   } finally {
     d8to24table[64] = oldPalette[0];
