@@ -936,7 +936,7 @@ function hullFlatFill(
   f.dist[i] = plane.dist;
 }
 
-function hull_flat(hull: HullLike): HullFlat {
+function hullFlat(hull: HullLike): HullFlat {
   const clipnodes = hull.clipnodes!;
   if (clipnodes === boxClipnodes) {
     return boxFlat;
@@ -1010,7 +1010,7 @@ export function svHullPointContents(
   p: Vec3Read,
 ): number {
   return hullPointContents(
-    hull_flat(hull),
+    hullFlat(hull),
     hull.firstclipnode,
     hull.lastclipnode,
     num,
@@ -1368,7 +1368,7 @@ export function svRecursiveHullCheck(
   depth = 0,
 ): boolean {
   return hullRecursiveCheck(
-    hull_flat(hull),
+    hullFlat(hull),
     hull.firstclipnode,
     hull.lastclipnode,
     num,
@@ -1445,7 +1445,7 @@ export function svClipMoveToEntity(
 const clipTouchTrace = new Trace();
 
 // C's struct assignment ( a = b ) for trace_t
-function TraceCopy(src: Trace, dst: Trace): void {
+function traceCopy(src: Trace, dst: Trace): void {
   dst.allsolid = src.allsolid;
   dst.startsolid = src.startsolid;
   dst.inopen = src.inopen;
@@ -1496,10 +1496,10 @@ function svClipToTouch(
     trace.ent = touch;
     // C assigns the struct by value; copy out of the scratch trace
     if (clip.trace.startsolid) {
-      TraceCopy(trace, clip.trace);
+      traceCopy(trace, clip.trace);
       clip.trace.startsolid = true;
     } else {
-      TraceCopy(trace, clip.trace);
+      traceCopy(trace, clip.trace);
     }
 
     // Unreachable, as in world.c SV_ClipToLinks; kept to mirror the C.

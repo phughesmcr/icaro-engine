@@ -34,7 +34,7 @@ import {
   glTexFilter,
 } from "./gl_texfilter.ts";
 import { conState } from "../console/con_state.ts";
-import { game_client_state } from "../game/game_client.ts";
+import { gameClientState } from "../game/game_client.ts";
 import { imageFindExternal, imageLoadExternal } from "./image.ts";
 import { type DecodedImage, imageLoadTGA } from "./image.ts";
 
@@ -1575,7 +1575,7 @@ export function drawCachePic(path: string): GLPic | null {
   );
 
   // Save the raw pixels Draw_TransPicTranslate recolours (C: menuplyr.lmp)
-  if (path === game_client_state.assets.translatedPic) {
+  if (path === gameClientState.assets.translatedPic) {
     menuplyrPixels = new Uint8Array(width * height);
     menuplyrPixels.set(pixels);
     menuplyrWidth = width;

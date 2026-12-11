@@ -1348,7 +1348,8 @@ const MSG_ONE = 1; // reliable to one (msg_entity)
 const MSG_ALL = 2; // reliable to all
 const MSG_INIT = 3; // write to the init string
 
-function WriteDest(): SizeBuf | null {
+/** @see WinQuake/pr_cmds.c WriteDest */
+function writeDest(): SizeBuf | null {
   const dest = G_FLOAT(OFS_PARM0) | 0;
 
   switch (dest) {
@@ -1378,50 +1379,50 @@ function WriteDest(): SizeBuf | null {
 
 /** @see WinQuake/pr_cmds.c PF_WriteByte */
 function pfWriteByte(): void {
-  const dest = WriteDest();
+  const dest = writeDest();
   if (dest) msgWriteByte(dest, G_FLOAT(OFS_PARM1) | 0);
 }
 
 /** @see WinQuake/pr_cmds.c PF_WriteChar */
 function pfWriteChar(): void {
-  const dest = WriteDest();
+  const dest = writeDest();
   if (dest) msgWriteChar(dest, G_FLOAT(OFS_PARM1) | 0);
 }
 
 /** @see WinQuake/pr_cmds.c PF_WriteShort */
 function pfWriteShort(): void {
-  const dest = WriteDest();
+  const dest = writeDest();
   if (dest) msgWriteShort(dest, G_FLOAT(OFS_PARM1) | 0);
 }
 
 /** @see WinQuake/pr_cmds.c PF_WriteLong */
 function pfWriteLong(): void {
-  const dest = WriteDest();
+  const dest = writeDest();
   if (dest) msgWriteLong(dest, G_FLOAT(OFS_PARM1) | 0);
 }
 
 /** @see WinQuake/pr_cmds.c PF_WriteCoord */
 function pfWriteCoord(): void {
-  const dest = WriteDest();
+  const dest = writeDest();
   if (dest) msgWriteCoord(dest, G_FLOAT(OFS_PARM1));
 }
 
 /** @see WinQuake/pr_cmds.c PF_WriteAngle */
 function pfWriteAngle(): void {
-  const dest = WriteDest();
+  const dest = writeDest();
   if (dest) msgWriteAngle(dest, G_FLOAT(OFS_PARM1));
 }
 
 /** @see WinQuake/pr_cmds.c PF_WriteString */
 function pfWriteString(): void {
-  const dest = WriteDest();
+  const dest = writeDest();
   // Ironwail localizes this too: svc_finale "$qc_finale_end"
   if (dest) msgWriteString(dest, locGetString(G_STRING(OFS_PARM1)));
 }
 
 /** @see WinQuake/pr_cmds.c PF_WriteEntity */
 function pfWriteEntity(): void {
-  const dest = WriteDest();
+  const dest = writeDest();
   if (dest) msgWriteShort(dest, NUM_FOR_EDICT(G_EDICT(OFS_PARM1)));
 }
 

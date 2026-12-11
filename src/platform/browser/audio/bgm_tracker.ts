@@ -405,7 +405,7 @@ export class BGMTrackerPlayer implements MusicPlayer {
 }
 
 /**
- * Off-thread tracker player backed by BGM_TrackerWorkletProcessor
+ * Off-thread tracker player backed by BGMTrackerWorkletProcessor
  * (AudioWorkletNode). Same control surface as BGMTrackerPlayer; pump() is a
  * no-op because the Web Audio rendering thread pulls PCM directly.
  */

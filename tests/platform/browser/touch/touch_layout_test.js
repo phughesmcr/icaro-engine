@@ -111,9 +111,9 @@ Deno.test("layouts: buttons, custom buttons and profiles", () => {
 
   tl.tlButton("touch-jump", b);
   assertEqual(b.cx + "," + b.cy + "," + b.size, "48,48,64", "JUMP default");
-  const v = tlState.tl_version;
+  const v = tlState.tlVersion;
   tl.tlSetButton("touch-jump", 70, undefined, 80, undefined, false);
-  assertEqual(tlState.tl_version > v, true, "a change bumps the version");
+  assertEqual(tlState.tlVersion > v, true, "a change bumps the version");
   tl.tlButton("touch-jump", b);
   assertEqual(b.cx + "," + b.cy + "," + b.size, "70,48,80", "JUMP moved");
   tl.tlSetButton("touch-console", 1, 2, 3, true);
@@ -246,7 +246,7 @@ Deno.test("touch controls place, hide and add buttons from the active layout", (
       tl.tlSetButton("touch-chat", undefined, undefined, undefined, true);
       tl.tlAddCustom("ATK", "+tl");
       tl.tlAddCustom("", "tlsay");
-      touch.touchFrame(); // sees the new tl_version
+      touch.touchFrame(); // sees the new tlVersion
 
       const jump = byId("touch-jump");
       assertEqual(jump.style.width, "80px", "JUMP resized");

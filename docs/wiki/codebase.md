@@ -29,10 +29,10 @@ names is still going on, one area per PR.
 | `core/model/` | done | #986 |
 | `core/draw/` | done | #988 |
 | `core/agent/` | done | #989 |
-| leftovers in `core/common/`, `core/game/` and `core/keys/`; `games/` | missing | |
+| C names left over in done areas (`gameClientState`, error and worklet classes, a few functions) | done | #990 |
+| `games/` | missing | |
 
-One C name in a done area is left (`sv_spawn_notice`), and `cd_audio.ts` keeps
-its file name.
+`cd_audio.ts` keeps its file name.
 
 ## Rules for a refactor
 

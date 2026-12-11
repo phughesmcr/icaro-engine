@@ -32,12 +32,12 @@ import { clState } from "../../../src/core/client/cl_state.ts";
 import { scrState } from "../../../src/core/draw/scr_state.ts";
 import { rRefdef } from "../../../src/core/draw/render.ts";
 import { GD_MAPS } from "../../../gamedata/game_data.ts";
-import { game_client_state } from "../../../src/core/game/game_client.ts";
+import { gameClientState } from "../../../src/core/game/game_client.ts";
 import { quakeClientGame } from "../../../src/games/quake/cl_game.ts";
 
 // rl_spec used to be a constant. It now reads the bound game, and the first
 // assertion runs before the MCP host has started, so install Quake's here.
-game_client_state.agent = quakeClientGame.agent;
+gameClientState.agent = quakeClientGame.agent;
 
 // One host per process, kept across tests (see agent_mcp_test.js)
 const ENGINE_TEST = { sanitizeResources: false, sanitizeOps: false };

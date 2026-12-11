@@ -392,7 +392,8 @@ export function svAirAccelerate(wishveloc: ArrayLike<number>): void {
   }
 }
 
-function DropPunchAngle(ent: Edict): void {
+/** @see WinQuake/sv_user.c DropPunchAngle */
+function dropPunchAngle(ent: Edict): void {
   let len = vectorNormalize(ent.v.punchangle);
 
   len -= 10 * hostTiming.hostFrametime;
@@ -574,7 +575,7 @@ export function svClientThink(client: Client): void {
   origin = ent.v.origin;
   velocity = ent.v.velocity;
 
-  DropPunchAngle(ent);
+  dropPunchAngle(ent);
 
   // if dead, behave differently
   if (ent.v.health <= 0) {

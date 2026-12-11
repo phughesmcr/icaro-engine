@@ -4,7 +4,7 @@
 
 import { MAP_DEFAULT_SIZE, MAP_MAX_SIZE } from "./agent_limits.ts";
 import { cl, clEntities } from "../client/client.ts";
-import { game_client_state } from "../game/game_client.ts";
+import { gameClientState } from "../game/game_client.ts";
 import { SOLID_BSP, YAW } from "../common/engine_defs.ts";
 import { FL_MONSTER, sv } from "../server/server.ts";
 import { prGetString } from "../progs/progs.ts";
@@ -63,7 +63,7 @@ const G_NONE = 32; // ' ' nothing to stand on, or not seen
 
 /** Glyph for an entity kind on the map tier; 0 for none. */
 function agentMapGlyph(kind: string): number {
-  const glyph = game_client_state.agent.mapGlyph(kind);
+  const glyph = gameClientState.agent.mapGlyph(kind);
   if (glyph !== 0) return glyph;
   if (kind === "player") return 80; // 'P'
   if (kind === "door") return 68; // 'D'

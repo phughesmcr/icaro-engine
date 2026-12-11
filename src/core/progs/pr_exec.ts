@@ -9,7 +9,7 @@
 
 import { conPrintf } from "../common/common.ts";
 import {
-  PR_BadEdictError,
+  PRBadEdictError,
   prEdicts,
   prGetString,
   prHostError,
@@ -311,7 +311,7 @@ function prCheckBadEdict(): void {
  * throws a TypeError, which hostFrame rethrows and the room dies. Turn that
  * into a PR_RunError (a Host_Error, as Ironwail's PARANOID NUM_FOR_EDICT
  * check does). A builtin's edict argument does the same: G_EDICT throws a
- * PR_BadEdictError. The check runs only after a throw, so the interpreter
+ * PRBadEdictError. The check runs only after a throw, so the interpreter
  * loop pays nothing for it. The loop keeps its statement counter in a local
  * and writes prXstatement only where something reads it (a call, an error,
  * this check), so its catch block stores the counter before running the check.
@@ -704,7 +704,7 @@ export function prExecuteProgram(fnum: number): void {
     vm.prXstatement = s;
     if (e instanceof TypeError) {
       prCheckBadEdict();
-    } else if (e instanceof PR_BadEdictError) {
+    } else if (e instanceof PRBadEdictError) {
       prRunError(e.message);
     }
     throw e;

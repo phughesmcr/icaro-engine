@@ -84,7 +84,7 @@ export function bgmCreateTrackerProcessorClass(
   getSampleRate: () => number = () =>
     typeof scope.sampleRate === "number" ? scope.sampleRate : 48000,
 ) {
-  return class BGM_TrackerWorkletProcessor extends BaseClass {
+  return class BGMTrackerWorkletProcessor extends BaseClass {
     _lib: Libopenmpt | null = null;
     _mod = 0;
     _leftPtr = 0;
