@@ -1,4 +1,4 @@
-// Origin: WinQuake/view.c; QW/client/view.c; QuakeSpasm Quake/view.c; Ironwail Quake/view.c
+// Origin: WinQuake/view.c; QW/client/view.c; QuakeSpasm Quake/view.c; Ironwail Quake/view.c; Quakespasm-Spiked Quake/view.c
 // player eye positioning
 
 import { SERVER_OK, URL_SAFE } from "../../platform/trust.ts";
@@ -485,6 +485,12 @@ export function vParseDamage(): void {
   const from = _damageFrom;
   for (let i = 0; i < 3; i++) {
     from[i] = msgReadCoord();
+  }
+
+  // Quakespasm-Spiked V_ParseDamage: the client program may take the hit
+  const csqc = clState.csqcParseDamage;
+  if (csqc !== null && csqc(armor, blood, from[0], from[1], from[2]) === true) {
+    return;
   }
 
   let count = blood * 0.5 + armor * 0.5;

@@ -5,7 +5,7 @@
  * and web-only trust enforcement for remote `svc_stufftext` and client
  * commands.
  *
- * Origin: WinQuake/cmd.c; QuakeSpasm Quake/cmd.c; Ironwail Quake/cmd.c
+ * Origin: WinQuake/cmd.c; QuakeSpasm Quake/cmd.c; Ironwail Quake/cmd.c; Quakespasm-Spiked Quake/cmd.c
  *
  * @module
  */
@@ -208,6 +208,7 @@ export class CommandSystem {
   // The game's fallback default.cfg (GameModule.defaultCfg), from init()
   #gameDefaultCfg: string | null = null;
   #execFilter: CmdExecFilter | null = null;
+  #qcConsoleHook: ((text: string) => boolean) | null = null;
   readonly #printf: (fmt: string, ...args: unknown[]) => void;
   readonly #dprintf: (fmt: string, ...args: unknown[]) => void;
   readonly #loadFileAsString: (path: string) => string | null;
@@ -384,6 +385,7 @@ export class CommandSystem {
     cmdName: string,
     fn: XCommand | null,
     flags: TrustFlags = 0,
+    qcInterceptable = false,
   ): void {
     // fail if the command is a variable name
     if (this.#cvars.variableString(cmdName).length > 0) {
@@ -401,6 +403,7 @@ export class CommandSystem {
       name: cmdName,
       fn,
       flags,
+      qcInterceptable,
     };
     this.#cmdIndex.set(cmd);
     if ((flags & CLIENT_OK) !== 0) this.#clientNames.push(cmdName);
@@ -525,6 +528,19 @@ export class CommandSystem {
       // check functions
       const cmd = this.#cmdIndex.getByLower(lower);
       if (cmd !== undefined) {
+        // Quakespasm-Spiked Cmd_ExecuteString: the client program takes
+        // qcinterceptable commands before the engine does. A line a client
+        // sent is the engine's own to run.
+        if (cmd.qcInterceptable === true && resolvedSource !== srcClient) {
+          const hook = this.#qcConsoleHook;
+          if (hook !== null && hook(text) === true) return;
+          if (cmd.fn === null) {
+            this.#printf(
+              `gamecode not running, cannot "${this.line.argv(0)}"\n`,
+            );
+            return;
+          }
+        }
         if (cmd.fn !== null) cmd.fn(this.#execCtx);
         return;
       }
@@ -575,6 +591,16 @@ export class CommandSystem {
       this.#execCtx.fromServer = prevCtxFromServer;
       this.#execCtx.csqcUntrusted = prevCtxCsqc;
     }
+  }
+
+  /**
+   * Not in C: the client program's CSQC_ConsoleCommand, offered a
+   * qcinterceptable command's line first (null for none). The hook may
+   * tokenize, so a command that reads its arguments afterwards reads the
+   * hook's.
+   */
+  setQcConsoleHook(hook: ((text: string) => boolean) | null): void {
+    this.#qcConsoleHook = hook;
   }
 
   /** Web-only: registers a filter (`host.ts`) that injects web defaults and saved configs into `exec`. */

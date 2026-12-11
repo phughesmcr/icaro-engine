@@ -9,7 +9,7 @@
  * (prSwitchQCVM), and none is made unless the server's VM is active and idle:
  * the console redraws the screen while a program or the server runs.
  *
- * Origin: Ironwail Quake/host.c; Ironwail Quake/pr_cmds.c; Ironwail Quake/sbar.c
+ * Origin: Ironwail Quake/host.c; Ironwail Quake/pr_cmds.c; Ironwail Quake/sbar.c; Quakespasm-Spiked Quake/pr_ext.c; Quakespasm-Spiked Quake/cl_parse.c; Quakespasm-Spiked Quake/keys.c; Quakespasm-Spiked Quake/cmd.c; Quakespasm-Spiked Quake/view.c
  *
  * @module
  */
@@ -19,9 +19,9 @@ import {
   cbufAddUntrustedQCText,
   cmdAddCommand,
   cmdAliasExists,
-  cmdArgv,
   cmdFindCommand,
   cmdRemoveCommand,
+  cmdSetQcConsoleHook,
 } from "../console/cmd.ts";
 import { conDPrintf, conPrintf } from "../common/con_print.ts";
 import { cvarSet, cvarSetFromServer } from "../console/cvar.ts";
@@ -51,7 +51,14 @@ import {
   PICFLAG_BLOCK,
   PICFLAG_NOLOAD,
 } from "../draw/gl_draw.ts";
+import { ca_connected, SIGNONS } from "../host/client_host.ts";
 import { hostTiming } from "../host/host_state.ts";
+import { localServer } from "../host/local_server.ts";
+import { keyState } from "../keys/key_state.ts";
+import { KEY_COUNT, keybindings } from "../keys/key_tables.ts";
+import { keyKeynumToString, keyStringToKeynum } from "../keys/key_tables.ts";
+import { keyNativeToQC, keyQCToNative } from "../keys/key_qc.ts";
+import { conLogCenterPrint, scrCenterPrint } from "../draw/gl_screen.ts";
 import { comLoadFile } from "../pak/pak.ts";
 import * as pf from "../progs/pr_builtins.ts";
 import {
@@ -81,9 +88,11 @@ import {
   prGlobalInt,
   prGlobalString,
   prGlobalVector,
+  prHostError,
   prSetGlobalFloat,
   prSetGlobalInt,
   prSetTempString,
+  STRINGTEMP_LENGTH,
 } from "../progs/progs.ts";
 import {
   type Builtin,
@@ -94,13 +103,17 @@ import {
   qcvm,
   svQcvm,
 } from "../progs/progs_state.ts";
-import { GAME_COOP } from "../common/protocol_defs.ts";
+import { GAME_COOP, GAME_DEATHMATCH } from "../common/protocol_defs.ts";
 import { qAtof } from "../common/parse.ts";
 import { d8to24table } from "../../platform/vid_state.ts";
-import { cl } from "./client.ts";
+import { cl, cls } from "./client.ts";
 import { clStuffTextIsLocal } from "./cl_parse.ts";
 import { clState } from "./cl_state.ts";
 import { MAX_BUILTINS } from "../progs/pr_builtins.ts";
+
+/** progs.h CSIE_KEYDOWN and CSIE_KEYUP: CSQC_InputEvent's types for a key */
+const CSIE_KEYDOWN = 0;
+const CSIE_KEYUP = 1;
 
 /** host.c: blocks the loading of any csqc modules */
 export const cl_nocsqc = new Cvar("cl_nocsqc", "0");
@@ -120,6 +133,11 @@ const csqc = {
   drawhud: 0,
   drawscores: 0,
   shutdown: 0,
+  consolecommand: 0,
+  parse_print: 0,
+  parse_centerprint: 0,
+  parse_damage: 0,
+  inputevent: 0,
   cltime: -1,
   clframetime: -1,
   intermission: -1,
@@ -129,6 +147,8 @@ const csqc = {
   commands: [] as string[],
   /** localcmd text with no newline yet (a server that isn't ours) */
   cmdline: "",
+  /** svc_print text with no line end yet, held for CSQC_Parse_Print */
+  printbuffer: "",
 };
 
 // sbar.c fragsort and scoreboardlines, for getplayerkeyvalue: the client VM
@@ -208,11 +228,6 @@ function pfClCvarSet(): void {
   }
 }
 
-/** A registered command: this set has no CSQC_ConsoleCommand to take it */
-function csqcCommand(): void {
-  conPrintf('gamecode not running, cannot "%s"\n', cmdArgv(0));
-}
-
 /** Whether a command, alias or cvar has name, in any case */
 function csqcNameTaken(name: string): boolean {
   if (cmdFindCommand(name) !== null || cmdAliasExists(name)) return true;
@@ -227,7 +242,8 @@ function csqcNameTaken(name: string): boolean {
 /**
  * registercommand #352. Deviation: refuses an existing name in any case (a
  * command runs in any case, so "Bind" would take bind's place), is capped,
- * and the command is removed with the program.
+ * and the command is removed with the program. A line for it goes to
+ * CSQC_ConsoleCommand (Quakespasm-Spiked Cmd_ExecuteString).
  * @see Ironwail Quake/pr_cmds.c PF_cl_registercommand
  */
 function pfClRegistercommand(): void {
@@ -240,7 +256,9 @@ function pfClRegistercommand(): void {
     return;
   }
 
-  cmdAddCommand(name, csqcCommand);
+  // no function: the program's CSQC_ConsoleCommand takes the line, or the
+  // dispatcher says gamecode isn't running
+  cmdAddCommand(name, null, 0, true);
   csqc.commands.push(name);
 }
 
@@ -551,6 +569,194 @@ function pfClGetplayerkeyfloat(): void {
   prSetGlobalFloat(OFS_RETURN, s === null ? 0 : qAtof(s));
 }
 
+// console, print and key builtins -- Quakespasm-Spiked pr_ext.c
+
+/**
+ * cprint #338: the centre print the engine's svc_centerprint makes
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_cl_cprint
+ */
+function pfClCprint(): void {
+  const str = pf.pfVarString(0);
+  scrCenterPrint(str);
+  conLogCenterPrint(str);
+}
+
+/**
+ * keynumtostring #340
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_cl_keynumtostring
+ */
+function pfClKeynumtostring(): void {
+  const keynum = keyQCToNative(Math.trunc(prGlobalFloat(OFS_PARM0)));
+  prSetGlobalInt(OFS_RETURN, prSetTempString(keyKeynumToString(keynum)));
+}
+
+/**
+ * stringtokeynum #341. Deviation: an unknown name is -1; Quakespasm-Spiked's
+ * Key_NativeToQC turns Key_StringToKeynum's -1 into 1.
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_cl_stringtokeynum
+ */
+function pfClStringtokeynum(): void {
+  const native = keyStringToKeynum(prGlobalString(OFS_PARM0));
+  prSetGlobalFloat(OFS_RETURN, native < 0 ? -1 : keyNativeToQC(native));
+}
+
+/**
+ * getkeybind #342. Deviation: Icaro has one bind map, so another's keys are
+ * unbound.
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_cl_getkeybind
+ */
+function pfClGetkeybind(): void {
+  const keynum = keyQCToNative(Math.trunc(prGlobalFloat(OFS_PARM0)));
+  const bindmap = qcvm.prArgc <= 1 ? 0 : Math.trunc(prGlobalFloat(OFS_PARM1));
+  const bound = bindmap === 0 && keynum >= 0 && keynum < KEY_COUNT ?
+    keybindings[keynum] :
+    null;
+  prSetGlobalInt(OFS_RETURN, prSetTempString(bound ?? ""));
+}
+
+/** The native keys whose binding is command, at most max: pr_ext.c's match */
+function csqcKeysForCommand(command: string, max: number): number[] {
+  const keys: number[] = [];
+  const l = command.length;
+  const hasSpace = command.includes(" ");
+  for (let j = 0; j < KEY_COUNT && keys.length < max; j++) {
+    const b = keybindings[j];
+    if (b === null || b === undefined || b === "") continue;
+    if (!b.startsWith(command)) continue;
+    if (b.length === l || (!hasSpace && (b[l] === " " || b[l] === "\t"))) {
+      keys.push(j);
+    }
+  }
+  return keys;
+}
+
+/**
+ * findkeysforcommand #521: up to five key numbers, at least two (-1 pads)
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_cl_findkeysforcommand
+ */
+function pfClFindkeysforcommand(): void {
+  const keys = csqcKeysForCommand(prGlobalString(OFS_PARM0), 5);
+  const bindmap = qcvm.prArgc > 1 ? Math.trunc(prGlobalFloat(OFS_PARM1)) : 0;
+  if (bindmap !== 0) keys.length = 0; // one bind map
+  let s = "";
+  const count = Math.max(keys.length, 2);
+  for (let i = 0; i < count; i++) {
+    if (i > 0) s += " ";
+    s += i < keys.length ? keyNativeToQC(keys[i]) : -1;
+  }
+  prSetGlobalInt(OFS_RETURN, prSetTempString(s));
+}
+
+/**
+ * findkeysforcommandex: up to sixteen key names
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_cl_findkeysforcommandex
+ */
+function pfClFindkeysforcommandex(): void {
+  const bindmap = qcvm.prArgc > 1 ? Math.trunc(prGlobalFloat(OFS_PARM1)) : 0;
+  const keys = bindmap !== 0 ?
+    [] :
+    csqcKeysForCommand(prGlobalString(OFS_PARM0), 16);
+  prSetGlobalInt(
+    OFS_RETURN,
+    prSetTempString(keys.map(keyKeynumToString).join(" ")),
+  );
+}
+
+/**
+ * isdemo #349
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_cl_isdemo
+ */
+function pfClIsdemo(): void {
+  prSetGlobalFloat(OFS_RETURN, cls.demoplayback ? 1 : 0);
+}
+
+/**
+ * isserver #350: 1 for a server of several players here, 0.5 for one alone,
+ * else 0. Deviation: "here" is the browser's own server (clStuffTextIsLocal's
+ * rule, which the server's Worker doesn't change), where Quakespasm-Spiked
+ * reads sv.active.
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_cl_isserver
+ */
+function pfClIsserver(): void {
+  const here = cls.demoplayback === false && localServer().active === true;
+  prSetGlobalFloat(OFS_RETURN, here ? (cl.maxclients > 1 ? 1 : 0.5) : 0);
+}
+
+/**
+ * The value of a serverkey, or null for one the client doesn't know. Icaro
+ * has no serverinfo string: constate and what the client state holds.
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_cl_serverkey_internal
+ */
+function csqcServerKey(key: string): string | null {
+  switch (key) {
+    case "constate":
+      if (cls.state !== ca_connected) return "disconnected";
+      return cls.signon === SIGNONS ? "active" : "connecting";
+    case "deathmatch":
+      return cl.gametype === GAME_DEATHMATCH ? "1" : "0";
+    case "coop":
+      return cl.gametype === GAME_COOP && cl.maxclients !== 1 ? "1" : "0";
+    case "maxclients":
+      return String(cl.maxclients);
+    default:
+      return null;
+  }
+}
+
+/**
+ * serverkey #354
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_cl_serverkey_s
+ */
+function pfClServerkey(): void {
+  const s = csqcServerKey(prGlobalString(OFS_PARM0));
+  prSetGlobalInt(OFS_RETURN, prSetTempString(s ?? ""));
+}
+
+/**
+ * serverkeyfloat. FTE's optional second argument is what an unknown key gives.
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_cl_serverkey_f
+ */
+function pfClServerkeyfloat(): void {
+  const s = csqcServerKey(prGlobalString(OFS_PARM0));
+  prSetGlobalFloat(
+    OFS_RETURN,
+    s !== null ? qAtof(s) : qcvm.prArgc > 1 ? prGlobalFloat(OFS_PARM1) : 0,
+  );
+}
+
+/**
+ * error #10. The client has no self to dump (only the world edict exists).
+ * @see WinQuake/pr_cmds.c PF_error
+ */
+function pfClError(): void {
+  conPrintf(
+    "======CSQC ERROR in %s:\n%s\n",
+    prGetString(qcvm.prXfunction!.sName),
+    pf.pfVarString(0),
+  );
+  prHostError("Program error");
+}
+
+/**
+ * objerror #11. Deviation: the client has no entity of its own to free yet,
+ * so the program carries on after the message.
+ * @see WinQuake/pr_cmds.c PF_objerror
+ */
+function pfClObjerror(): void {
+  conPrintf(
+    "======OBJECT ERROR in %s:\n%s\n",
+    prGetString(qcvm.prXfunction!.sName),
+    pf.pfVarString(0),
+  );
+}
+
+/**
+ * freepic #319. Deviation: nothing is freed; the picture cache is cleared
+ * with the program.
+ * @see FTEQW engine/client/pr_csqc.c PF_cs_freepic
+ */
+function pfClFreepic(): void {}
+
 /**
  * The client's rows of Ironwail's builtin table: its PF_BOTH and PF_CSQC
  * ones. A number of 0 counts down from MAX_BUILTINS - 2, in this order, and
@@ -560,6 +766,8 @@ const csqcRows: [string, Builtin, number][] = [
   ["break", pfClBreak, 6],
   ["random", pf.pfRandom, 7],
   ["normalize", pf.pfNormalize, 9],
+  ["error", pfClError, 10],
+  ["objerror", pfClObjerror, 11],
   ["vlen", pf.pfVlen, 12],
   ["vectoyaw", pf.pfVectoyaw, 13],
   ["dprint", pf.pfDprint, 25],
@@ -598,9 +806,12 @@ const csqcRows: [string, Builtin, number][] = [
   ["ftoi", pf.pfFtoi, 0],
   ["itof", pf.pfItof, 0],
   ["checkcommand", pf.pfCheckcommand, 294],
+  ["findkeysforcommand", pfClFindkeysforcommand, 521],
+  ["findkeysforcommandex", pfClFindkeysforcommandex, 0],
   ["iscachedpic", pfClIscachedpic, 316],
   ["precache_pic", pfClPrecachePic, 317],
   ["drawgetimagesize", pfClDrawgetimagesize, 318],
+  ["freepic", pfClFreepic, 319],
   ["drawcharacter", pfClDrawcharacter, 320],
   ["drawrawstring", pfClDrawrawstring, 321],
   ["drawpic", pfClDrawpic, 322],
@@ -613,7 +824,16 @@ const csqcRows: [string, Builtin, number][] = [
   ["getstati", pfClGetstati, 330],
   ["getstatf", pfClGetstatf, 331],
   ["getstats", pfClGetstats, 332],
+  ["cprint", pfClCprint, 338],
+  ["print", pf.pfPrint, 339],
+  ["keynumtostring", pfClKeynumtostring, 340],
+  ["stringtokeynum", pfClStringtokeynum, 341],
+  ["getkeybind", pfClGetkeybind, 342],
   ["getplayerkeyvalue", pfClGetplayerkeyvalue, 348],
+  ["isdemo", pfClIsdemo, 349],
+  ["isserver", pfClIsserver, 350],
+  ["serverkey", pfClServerkey, 354],
+  ["serverkeyfloat", pfClServerkeyfloat, 0],
   ["getplayerkeyfloat", pfClGetplayerkeyfloat, 0],
   ["registercommand", pfClRegistercommand, 352],
   ["vectorvectors", pf.pfVectorvectors, 432],
@@ -759,6 +979,11 @@ export function clLoadCSProgsFrom(
     csqc.drawhud = csqcFunction("CSQC_DrawHud");
     csqc.drawscores = csqcFunction("CSQC_DrawScores");
     csqc.shutdown = csqcFunction("CSQC_Shutdown");
+    csqc.consolecommand = csqcFunction("CSQC_ConsoleCommand");
+    csqc.parse_print = csqcFunction("CSQC_Parse_Print");
+    csqc.parse_centerprint = csqcFunction("CSQC_Parse_CenterPrint");
+    csqc.parse_damage = csqcFunction("CSQC_Parse_Damage");
+    csqc.inputevent = csqcFunction("CSQC_InputEvent");
     csqc.cltime = csqcFloatGlobal("cltime");
     csqc.clframetime = csqcFloatGlobal("clframetime");
     csqc.intermission = csqcFloatGlobal("intermission");
@@ -766,6 +991,7 @@ export function clLoadCSProgsFrom(
     csqc.player_localentnum = csqcFloatGlobal("player_localentnum");
 
     csqcSetWorld();
+    csqcSetHooks();
 
     const init = csqcFunction("CSQC_Init");
     if (init !== 0) {
@@ -849,8 +1075,176 @@ function clClearCSProgs(): void {
   csqc.cmdline = "";
   csqc.trusted = false;
   csqc.drawhud = csqc.drawscores = csqc.shutdown = 0;
+  csqc.consolecommand = csqc.parse_print = csqc.parse_centerprint = 0;
+  csqc.parse_damage = csqc.inputevent = 0;
+  csqcSetHooks();
+  if (csqc.printbuffer !== "") {
+    // text held for a line end that won't come
+    const held = csqc.printbuffer;
+    csqc.printbuffer = "";
+    conPrintf("%s", held);
+  }
   drawResetClipping();
   drawClearCachePicQC();
+}
+
+// the hooks -- the program's answers to what the engine does itself
+
+/**
+ * Points the engine's console, print, damage and key paths at the loaded
+ * program's entry points, or away from them once it is gone
+ */
+function csqcSetHooks(): void {
+  cmdSetQcConsoleHook(csqc.consolecommand !== 0 ? clCSQCConsoleCommand : null);
+  clState.csqcParsePrint = csqc.parse_print !== 0 ? csqcParsePrint : null;
+  clState.csqcParseCenterPrint = csqc.parse_centerprint !== 0 ?
+    csqcParseCenterPrint :
+    null;
+  clState.csqcParseDamage = csqc.parse_damage !== 0 ? csqcParseDamage : null;
+  keyState.csqcKeyHook = csqc.inputevent !== 0 ? csqcKeyEvent : null;
+}
+
+/** True when a hook may call the program now */
+function csqcCanHook(fnum: number): boolean {
+  return fnum !== 0 && clQcvm.progs !== null && csqcCanCall();
+}
+
+/**
+ * CSQC_ConsoleCommand(line): whether the program took the line. The line of
+ * a qcinterceptable or registered command (cmd.c Cmd_ExecuteString), or just
+ * the command's name from +showscores and -showscores (sbar.c
+ * Sbar_CSQCCommand, whose caller ignores the answer).
+ * @see Quakespasm-Spiked Quake/cmd.c Cmd_ExecuteString
+ */
+export function clCSQCConsoleCommand(text: string): boolean {
+  if (csqcCanHook(csqc.consolecommand) === false) return false;
+
+  prSwitchQCVM(clQcvm);
+  try {
+    prSetGlobalInt(OFS_PARM0, prSetTempString(text));
+    csqcExecute(csqc.consolecommand);
+    return prGlobalFloat(OFS_RETURN) !== 0;
+  } finally {
+    prSwitchQCVM(null);
+  }
+}
+
+/**
+ * CSQC_Parse_Print(line, level) for each whole line of a server's print, held
+ * until it has its line end. False when there is no program to take it.
+ * @see Quakespasm-Spiked Quake/cl_parse.c CL_ParsePrint
+ */
+function csqcParsePrint(msg: string): boolean {
+  if (csqcCanHook(csqc.parse_print) === false) {
+    // not now: what was held comes out first, then the caller prints msg
+    if (csqc.printbuffer !== "") {
+      const held = csqc.printbuffer;
+      csqc.printbuffer = "";
+      conPrintf("%s", held);
+    }
+    return false;
+  }
+
+  csqc.printbuffer += msg;
+  while (csqc.printbuffer !== "" && csqc.parse_print !== 0) {
+    const buf = csqc.printbuffer;
+    const limit = Math.min(buf.length, STRINGTEMP_LENGTH - 1);
+    let end = 0;
+    for (let i = 0; i < limit; i++) {
+      const c = buf.charCodeAt(i);
+      if (c === 10 || c === 13) {
+        end = i + 1;
+        break;
+      }
+    }
+    if (end === 0) {
+      if (buf.length < STRINGTEMP_LENGTH - 1) return true; // wait for the rest
+      end = limit;
+    }
+
+    csqc.printbuffer = buf.substring(end);
+    prSwitchQCVM(clQcvm);
+    try {
+      prSetGlobalInt(OFS_PARM0, prSetTempString(buf.substring(0, end)));
+      // a guess at the print level: NQ has none
+      prSetGlobalFloat(OFS_PARM1, buf.charCodeAt(0) === 1 ? 3 : 2);
+      csqcExecute(csqc.parse_print);
+    } finally {
+      prSwitchQCVM(null);
+    }
+  }
+  return true;
+}
+
+/**
+ * CSQC_Parse_CenterPrint(text): true when the program has it; it calls cprint
+ * for the engine's own
+ * @see Quakespasm-Spiked Quake/cl_parse.c CL_ParseCenterPrint
+ */
+function csqcParseCenterPrint(msg: string): boolean {
+  if (csqcCanHook(csqc.parse_centerprint) === false) return false;
+
+  prSwitchQCVM(clQcvm);
+  try {
+    prSetGlobalInt(OFS_PARM0, prSetTempString(msg));
+    csqcExecute(csqc.parse_centerprint);
+  } finally {
+    prSwitchQCVM(null);
+  }
+  return true;
+}
+
+/**
+ * CSQC_Parse_Damage(save, take, dir): true when the program took the hit
+ * @see Quakespasm-Spiked Quake/view.c V_ParseDamage
+ */
+function csqcParseDamage(
+  armor: number,
+  blood: number,
+  x: number,
+  y: number,
+  z: number,
+): boolean {
+  if (csqcCanHook(csqc.parse_damage) === false) return false;
+
+  prSwitchQCVM(clQcvm);
+  try {
+    prGlobalStruct().time = cl.time;
+    prSetGlobalFloat(OFS_PARM0, armor);
+    prSetGlobalFloat(OFS_PARM1, blood);
+    const dir = prGlobalVector(OFS_PARM2);
+    dir[0] = x;
+    dir[1] = y;
+    dir[2] = z;
+    csqcExecute(csqc.parse_damage);
+    return prGlobalFloat(OFS_RETURN) !== 0;
+  } finally {
+    prSwitchQCVM(null);
+  }
+}
+
+/**
+ * CSQC_InputEvent(type, key, 0, 0) for a key press or release: true when the
+ * program swallowed it
+ * @see Quakespasm-Spiked Quake/keys.c CSQC_HandleKeyEvent
+ */
+function csqcKeyEvent(down: boolean, key: number): boolean {
+  if (csqcCanHook(csqc.inputevent) === false) return false;
+
+  prSwitchQCVM(clQcvm);
+  try {
+    prSetGlobalFloat(OFS_PARM0, down ? CSIE_KEYDOWN : CSIE_KEYUP);
+    for (let p = 1; p <= 3; p++) {
+      const v = prGlobalVector(OFS_PARM0 + p * 3);
+      v[0] = p === 1 ? keyNativeToQC(key) : 0; // x: the key, y: its character
+      v[1] = 0;
+      v[2] = 0;
+    }
+    csqcExecute(csqc.inputevent);
+    return prGlobalFloat(OFS_RETURN) !== 0;
+  } finally {
+    prSwitchQCVM(null);
+  }
 }
 
 // the calls -- sbar.c Sbar_Draw and Sbar_IntermissionOverlay

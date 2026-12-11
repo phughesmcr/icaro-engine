@@ -1,4 +1,4 @@
-// Origin: Icaro
+// Origin: Icaro; Quakespasm-Spiked Quake/sbar.c
 // Icaro's HUD: the player's health in the bottom left corner, and the list of
 // players while +showscores is held or the level is over. Nothing here takes
 // lines from the view. Messages (the notify lines and the centre print) are the
@@ -8,6 +8,7 @@
 import {
   clCanDrawCSQCHud,
   clCanDrawCSQCScores,
+  clCSQCConsoleCommand,
   clDrawCSQCHud,
   clDrawCSQCIntermission,
   clHasCSQCHud,
@@ -20,7 +21,7 @@ import {
   drawSetCanvasScale,
 } from "../../core/draw/gl_draw.ts";
 import { scr_viewsize } from "../../core/draw/scr_state.ts";
-import { cmdAddCommand } from "../../core/console/cmd.ts";
+import { cmdAddCommand, cmdArgv } from "../../core/console/cmd.ts";
 import { cvarRegisterVariable } from "../../core/console/cvar.ts";
 import { MAX_SCOREBOARD, STAT_HEALTH } from "../../core/common/engine_defs.ts";
 import type { ClientPic } from "../../core/game/game_module.ts";
@@ -83,10 +84,13 @@ export function hudInit(): void {
   completePic = hudLoadPic("gfx/complete.lmp");
   finalePic = hudLoadPic("gfx/finale.lmp");
 
+  // Quakespasm-Spiked Sbar_ShowScores: the program is told; the answer is not
   cmdAddCommand("+showscores", () => {
+    clCSQCConsoleCommand(cmdArgv(0));
     showscores = true;
   });
   cmdAddCommand("-showscores", () => {
+    clCSQCConsoleCommand(cmdArgv(0));
     showscores = false;
   });
   inputRegisterPort({ sbarGetFootprint: hudFootprint });

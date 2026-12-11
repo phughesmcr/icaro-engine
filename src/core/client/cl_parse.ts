@@ -2432,12 +2432,19 @@ export function clSetPrintHook(fn: ((str: string) => void) | null): void {
 function clParseSvcPrint(_cmd: number) {
   const str = msgReadString();
   if (clPrintHook !== null) clPrintHook(str);
+  // Quakespasm-Spiked CL_ParsePrint: the client program may take the text
+  const csqc = clState.csqcParsePrint;
+  if (csqc !== null && csqc(str) === true) return;
   conPrintf("%s", str);
 }
 
 function clParseSvcCenterprint(_cmd: number) {
   //johnfitz -- log centerprints to console
   const str = msgReadString();
+  // Quakespasm-Spiked CL_ParseCenterPrint: the program takes it, and calls
+  // cprint if it wants the engine's
+  const csqc = clState.csqcParseCenterPrint;
+  if (csqc !== null && csqc(str) === true) return;
   scrCenterPrint(str);
   conLogCenterPrint(str);
 }
