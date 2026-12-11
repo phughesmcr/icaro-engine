@@ -13,9 +13,9 @@ as well as rooms.
 This is how it was before the Worker became the default (`host_serverworker`
 1, #898).
 
-A browser page runs one host (`src/core/host/host.ts`): `Host_Init` with a
-`ClientHost`, then `Host_Frame` from the animation loop (`src/app/main.ts`).
-Each frame sends the player's move, runs `Host_ServerFrame` when `sv.active`,
+A browser page runs one host (`src/core/host/host.ts`): `hostInit` with a
+`ClientHost`, then `hostFrame` from the animation loop (`src/app/main.ts`).
+Each frame sends the player's move, runs `hostServerFrame` when `sv.active`,
 then reads the server's reply, all on the main thread. Client and server talk
 through the loopback driver (`src/core/net/net_loop.ts`, `net_drivers[0]`),
 which copies bytes between two in-memory queues, but they also share one
@@ -24,18 +24,18 @@ module graph, so either side reads the other's state directly:
 - The client reads `sv.active` to mean "the server is in this tab": no
   prediction (`cl_pred.ts`), no lerp without isolation (`cl_main.ts`), the
   skip-packet-entities and lost-connection paths, view and HUD choices, and
-  `Loop_IsClientSocket` in `cl_parse.ts`. Menus read `sv.active` and
+  `loopIsClientSocket` in `cl_parse.ts`. Menus read `sv.active` and
   `svs.maxclients` (save, end game, quit, game options, room rules).
-- The server reads the client: `Host_ServerFrame` pauses single player while
-  `key_dest` isn't `key_game`; `Host_SavegameComment` takes `cl.levelname` and
-  `cl.stats`; `Host_Savegame_f` refuses during `cl.intermission`;
-  `Host_AutoSave` checks `cls`.
+- The server reads the client: `hostServerFrame` pauses single player while
+  `key_dest` isn't `key_game`; `hostSavegameComment` takes `cl.levelname` and
+  `cl.stats`; `hostSavegameF` refuses during `cl.intermission`;
+  `hostAutoSave` checks `cls`.
 - Commands act on both: `map` disconnects the client, spawns the server and
   runs `connect local`; `load` does the same from a save.
 - Saves are `localStorage` keys (`quake_save_*`, `host_cmd.ts`), written
-  synchronously, which is why `Host_AutoSave` can run inside `pagehide`.
+  synchronously, which is why `hostAutoSave` can run inside `pagehide`.
 - The agent API (`window.icaro`, `src/core/agent/`) and the dev functions
-  (`src/app/dev/`) read edicts and step `Host_Frame` synchronously.
+  (`src/app/dev/`) read edicts and step `hostFrame` synchronously.
 - A hosted room's joiners arrive over WebRTC (`net_webrtc.ts`), whose
   `RTCPeerConnection`s live on the page; `host_hidden.ts` keeps the frame loop
   going from a Worker's 20 Hz tick while the tab is hidden.
@@ -47,7 +47,7 @@ Two hosts in one tab, the C's client/server split with a thread between them:
 - **Page**: the host as today, with its `ClientHost`, but `sv.active` is never
   true there. Its client connects to `local` as before.
 - **Server Worker** (`src/app/server_worker.ts`, a module Worker): `host.ts`'s
-  `Host_Init` with no `ClientHost`, and a flag that skips `quake.rc` and the
+  `hostInit` with no `ClientHost`, and a flag that skips `quake.rc` and the
   saved config (the page sends its cvars instead). Not the dedicated server's
   `Host_Init_Server`: single player needs `host.ts`'s listen-server frame (the
   menu pause, the periodic autosave, the isolation tick). It mounts the same
@@ -79,16 +79,16 @@ play. Restarting it in place is left for later.
 ## Transport: a MessagePort driver in place of loopback
 
 `net_drivers[0]` stays "the local connection", with `net_loop.ts`'s semantics,
-so `connect local`, `Loop_SearchForHosts` and every `sock.driver === 0` check
+so `connect local`, `loopSearchForHosts` and every `sock.driver === 0` check
 keep working. In Worker mode the page and the Worker each put one end of a
 MessagePort driver (`src/platform/net/net_msgport.ts`) in
-its place with `NET_SetLocalDriver` (`net_main.ts`), before `NET_Init`;
-`NET_IsLocalClientSocket` and `NET_IsLocalServerSocket` then ask it instead
-of `Loop_IsClientSocket` and `Loop_IsServerSocket`:
+its place with `netSetLocalDriver` (`net_main.ts`), before `netInit`;
+`netIsLocalClientSocket` and `netIsLocalServerSocket` then ask it instead
+of `loopIsClientSocket` and `loopIsServerSocket`:
 
 - The page's `Connect("local")` returns a qsocket at once and posts a
   `connect` on the port. The Worker's `CheckNewConnections` accepts it, as
-  `Loop_CheckNewConnections` does once a server is up. A `connect` that comes
+  `loopCheckNewConnections` does once a server is up. A `connect` that comes
   before `map` has spawned waits in the Worker's queue; the port is ordered.
 - Messages go in a pooled `ArrayBuffer`, transferred and handed back once
   read, so the steady state allocates no buffers (Golden Rule #4;
@@ -100,12 +100,12 @@ of `Loop_IsClientSocket` and `Loop_IsServerSocket`:
   known only when the other side says so, and at most 16 messages may be
   unread, so a stalled reader doesn't make the sender allocate.
 - `Close` posts `close`; the other side reads what was queued, then nothing
-  (0, as `Loop_GetMessage` once its peer has gone), and its sends fail. So a
+  (0, as `loopGetMessage` once its peer has gone), and its sends fail. So a
   Worker that fails or dies says so in a control message, not through the
   connection.
 - The page sends the Worker its end in `init` as a `MessageChannel` port,
   not on the Worker itself: a port holds what arrives until the driver
-  listens, which is only once `NET_Init` runs, after the paks are mounted.
+  listens, which is only once `netInit` runs, after the paks are mounted.
 
 A second message type on the same port carries the host's control traffic
 (below). It is versioned with the page's build, so both ends always come from
@@ -131,7 +131,7 @@ one bundle.
   `profile` (printed by the Worker) and `maxplayers`. `listen` runs on the
   page, whose WebRTC driver answers a room's joiners, and is forwarded;
   `maxplayers` sets the page's `listen` by C's rule too, since the page's
-  own `MaxPlayers_f` doesn't run. `map` and `load` read their arguments on the page and post a
+  own `maxPlayersF` doesn't run. `map` and `load` read their arguments on the page and post a
   `spawn`; the page connects to `local` once `spawned` says the map started,
   and drops a `status` or `spawned` for an older request.
 - **Server state the client reads** goes through `localServer()`
@@ -141,7 +141,7 @@ one bundle.
   `status` message fills. The client's `sv.active` reads become
   `localServer().active` where they mean "a server runs in this tab"; those
   that mean "it ran inside this frame" stay `sv.active`, which is false on the
-  page in Worker mode. `Loop_IsClientSocket` keeps meaning the local
+  page in Worker mode. `loopIsClientSocket` keeps meaning the local
   connection. This is PR 1, with no change in behaviour.
 - **Client state the server reads** goes through `localClient()`
   (`src/core/host/local_client.ts`): `present`, `inGame` (`key_dest` is
@@ -182,12 +182,12 @@ Surveyed on `ed534fa`; each line is what the site becomes in Worker mode.
   no prediction (`clPredictMove`, `view.ts`'s `vUsePrediction`) and no
   render-time lerp buffer. A room's host in Worker mode has both.
 - **Trust**: `clParseSvcStufftext` (`cl_parse.ts`) trusts the local server's `stufftext`
-  (`sv.active` and `Loop_IsClientSocket`). The Worker's connection is driver 0,
+  (`sv.active` and `loopIsClientSocket`). The Worker's connection is driver 0,
   so a mod's `stuffcmd` in single player stays trusted, as now.
-- **Client actions that end the server**: `disconnect`, `Host_Error` and
-  `Host_EndGame` on the page, `pagehide` (`Host_PageHide`) and `game` post
+- **Client actions that end the server**: `disconnect`, `hostError` and
+  `hostEndGame` on the page, `pagehide` (`hostPageHide`) and `game` post
   `shutdown`. `game` remounts paks, so it restarts the Worker with the new
-  mount list. A Worker `Host_Error` drops its clients as now, so the page
+  mount list. A Worker `hostError` drops its clients as now, so the page
   sees `svc_disconnect`, and the message comes as `print`.
 - **Failure**: a `map` or `load` that fails in the Worker (no such map, a
   fetch that rejects) says so in a control message, and the page drops the
@@ -203,7 +203,7 @@ Surveyed on `ed534fa`; each line is what the site becomes in Worker mode.
   is hidden runs no frames, so it adds nothing; a hidden host notices a hung
   Worker when it is shown.
 - **`svSpawnServer`'s direct `reconnect`** of the local client and
-  `Host_ClearMemory`'s client half don't run in the Worker (no `ClientHost`);
+  `hostClearMemory`'s client half don't run in the Worker (no `ClientHost`);
   the page gets `reconnect` by `stufftext` and clears its models on the new
   signon, as a joiner does.
 - **Server-set client globals**: `noclip_anglehack` goes in `status`.
@@ -225,7 +225,7 @@ Surveyed on `ed534fa`; each line is what the site becomes in Worker mode.
   of a forwarded command before it returns. `truth` observations, the state
   hash and lockstep need the in-thread server: `?agent` picks it, and
   `?serverworker=0` for the dev functions.
-- **Room messages**: `HostHidden_TellJoiners` writes `svc_print` into the
+- **Room messages**: `hostHiddenTellJoiners` writes `svc_print` into the
   clients' buffers; in Worker mode the page posts a `tell`, which the Worker
   writes.
 
@@ -240,10 +240,10 @@ export don't change), printing an error if the browser's quota refuses it.
 save imported or deleted after the Worker started loads as the page sees it;
 the Worker's own map serves only `restart`'s `sv_autoload`.
 
-The autosave on `pagehide` (`Host_AutoSave`) can't finish inside the event any
+The autosave on `pagehide` (`hostAutoSave`) can't finish inside the event any
 more: the page posts `autosave` and the Worker answers `autosaved` within a
 few milliseconds, which `visibilitychange` (hidden) allows but `pagehide` may
-not. The page writes the autosave's record (`Autosave_WriteMeta`) when the
+not. The page writes the autosave's record (`autosaveWriteMeta`) when the
 answer comes.
 Deviation: a page closed outright keeps the last periodic autosave
 (Ironwail's `Host_CheckAutosave`, which already runs) or the one written when
@@ -256,7 +256,7 @@ as now:
 `_Host_FilterTime` on the page decides the frame time and the 72 Hz net tick
 (renderer/network isolation), and each frame with a tick posts `tick`
 (frame time, `key_dest` is game) with the player's move. The Worker runs
-`Host_ServerFrame` on it. A hidden tab sends no ticks, so the game stops, as
+`hostServerFrame` on it. A hidden tab sends no ticks, so the game stops, as
 today. Pausing in the menus and console is the same rule fed by `tick`.
 Ticks wait for the Worker: the page posts the next one only once the last
 `tock` is back, adding up the frame time in between (clamped to 0.1 s, as
@@ -304,10 +304,10 @@ Worker and all.
 connections stay on the page (`net_rtclobby.ts`, `net_webrtc.ts`). Two steps:
 
 1. **Relay** (ships first, works everywhere): the host side of `net_webrtc.ts`
-   splits at the data channel. The page (`RTC_SetHostRelay`) keeps each
+   splits at the data channel. The page (`rtcSetHostRelay`) keeps each
    joiner's peer connection, signalling, ICE restart, hello timeout and the
-   drain before a close; the Worker's driver (`RTC_Init(level, false)`,
-   `RTC_AdoptPeer`) runs the hello, its socket and reply, the packet
+   drain before a close; the Worker's driver (`rtcInit(level, false)`,
+   `rtcAdoptPeer`) runs the hello, its socket and reply, the packet
    sequence and the sends over a proxy of each channel (`RTCChannelLike`:
    `label`, `readyState`, `bufferedAmount`, `binaryType`, `send`, `close`,
    `onmessage`, `onopen`, `onclose`, `onerror`; `net_rtcrelay.ts`). The page
@@ -321,10 +321,10 @@ connections stay on the page (`net_rtclobby.ts`, `net_webrtc.ts`). Two steps:
    server Worker's port (`rtc`), in order with the game's.
    The Worker registers the driver with no lobby; the page registers the
    room. The room ends on the page (`RTCLobby_ServerShutdown`) when the
-   page's `Host_ShutdownServer` asks the Worker to stop, when the Worker's
+   page's `hostShutdownServer` asks the Worker to stop, when the Worker's
    status says its server stopped by itself, and when the Worker fails; a
    failed Worker's joiners are closed on the page. A host tab that goes away
-   (`Host_PageHide`) asks the Worker to end the game, but its
+   (`hostPageHide`) asks the Worker to end the game, but its
    `svc_disconnect` would have to come back through the page, which doesn't
    wait: joiners see their connection close as the page unloads (a browser
    that keeps the page frozen, rather than unloading it, is unverified).
@@ -359,18 +359,18 @@ connections stay on the page (`net_rtclobby.ts`, `net_webrtc.ts`). Two steps:
    `MessageChannel` (connect before accept, reliable/unreliable order, flow,
    close, buffer reuse, control order). Not wired in.
 3. **Single player in the Worker**, in two:
-   - **3a, engine hooks, no behaviour change**: `NET_SetLocalDriver` and the
-     local-socket checks, `Host_Init`'s `startupConfigs: false`,
-     `Host_WorkerFrame`, the page's `Host_SetWorkerTicker` (called after the
+   - **3a, engine hooks, no behaviour change**: `netSetLocalDriver` and the
+     local-socket checks, `hostInit`'s `startupConfigs: false`,
+     `hostWorkerFrame`, the page's `hostSetWorkerTicker` (called after the
      frame's reads, so the Worker hears what was read before the tick),
-     `Host_SetShutdownNoWait`, and `cvarSetChangeListener`.
+     `hostSetShutdownNoWait`, and `cvarSetChangeListener`.
    - **3b**: `server_worker.ts`, the forwarders, cvar mirror, storage map,
      `tick` pacing, `host_serverworker` (default 0 in this PR), the build
      changes; smoke and browser check with it on.
 4. **Rooms in the Worker**, in two:
    - **4a, seams, no behaviour change**: the room clock in
      `src/core/host/room_clock.ts`, `net_webrtc.ts`'s `RTCChannelLike`,
-     `RTC_SetHostRelay` and `RTC_AdoptPeer`, and `net_rtcrelay.ts`, with
+     `rtcSetHostRelay` and `rtcAdoptPeer`, and `net_rtcrelay.ts`, with
      Deno tests over a `MessageChannel`. Not wired in.
    - **4b**: the Worker's own room clock, the relay
      wired through the server Worker's port, `-listen` and `maxplayers`

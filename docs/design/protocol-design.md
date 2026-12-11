@@ -367,7 +367,7 @@ string  sounds[]...   then a 0 byte
   clock allows and moves a client that has fallen 0.25 s behind itself.
 - **Revision 6 gives moves their view time.** Each move in a `clc_move` ends
   with a `float`: the server time its frame drew the other players at
-  (`CL_LerpTime`), or -1 for none. The server rewinds the other players to it,
+  (`clLerpTime`), or -1 for none. The server rewinds the other players to it,
   at most 0.5 s back, for that move's hitscan traces (`sv_antilag`,
   `src/core/server/sv_antilag.ts`), so a modified client can pick its rewind
   within that window.
@@ -445,7 +445,7 @@ paths, which would retire these ids.
 `ICAP_OPT_LERPFINISH` carries Ironwail's and QuakeSpasm's `U_LERPFINISH` in
 revision 1, and the server always sets it: it is a bit, not part of the
 revision, because an optional escape is gated by one. `time` is the time to the
-entity's next think in 1/255 s, sent when that isn't 0.1 s (`SV_Physics`
+entity's next think in 1/255 s, sent when that isn't 0.1 s (`svPhysics`
 decides, as QuakeSpasm's does). `0x0003` lists every entity and player in the
 datagram that has one; an entity it doesn't list, or a datagram without it, has
 none. The one difference from QuakeSpasm is that a time that rounds to 0 is sent
@@ -585,7 +585,7 @@ adds escape ids from `0x8000`, or registers its own profile id.
    the tests in the same PR (AGENTS.md, Port fidelity), and adds a row to this
    document's tables.
 10. **`svc_version`.** Under Icaro it must name `1015` and can't change the
-    revision or profile. Anything else is a `Host_Error`. The 15, 666 and 999
+    revision or profile. Anything else is a `hostError`. The 15, 666 and 999
     readers keep their engines' behaviour.
 
 ### Transports, loopback and demos
@@ -605,16 +605,16 @@ adds escape ids from `0x8000`, or registers its own profile id.
 
 ### Client dispatch and the 15, 666 and 999 readers
 
-- **Reader selection.** `CL_ParseServerInfo` reads the protocol long and picks a
+- **Reader selection.** `clParseServerInfo` reads the protocol long and picks a
   reader. For 1015 it then reads the marker, revision and profile.
 - **What a reader is.** A reader is a plain object:
-  - the coordinate and angle encodings, replacing `MSG_SetCoord32`'s single
+  - the coordinate and angle encodings, replacing `clSetCoordModesFromFlags`'s single
     switch;
   - a 256-entry handler table, or 128 entries plus a fast-update handler for 15,
     666 and 999;
   - its baseline, static and static-sound parsers.
 - **How the tables are built.** Handlers whose payloads agree are shared.
-  `CL_ParseServerMessage` becomes one table lookup instead of a switch.
+  `clParseServerMessage` becomes one table lookup instead of a switch.
 - **The readers.**
 
 | Reader      | Coords             | Fast updates   | Extra svcs                                    |
@@ -655,7 +655,7 @@ the PR can't play together, and a demo recorded before it may stop playing.
      `PF_EXTEND`, and `ICAP_ENTITY_EXTRAS` with scale and colormod.
    
    - Files: `src/core/common/protocol_defs.ts`, `src/core/server/sv_main.ts`
-     (`SV_CreateBaseline`, `SV_WriteEntitiesToClient`, the player writer),
+     (`svCreateBaseline`, `svWriteEntitiesToClient`, the player writer),
      `src/core/client/cl_parse.ts`, the renderer (scale),
      `tests/core/server/sv_packetentities_test.js`, `tests/core/server/sv_signon_test.js`,
      `tools/bench/net_bench.js` (checksum).

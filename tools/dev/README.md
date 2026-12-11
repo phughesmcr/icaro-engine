@@ -74,7 +74,7 @@ them. Some maps hold the view still at the start, so the turn does nothing
 there.
 
 An error is a `console.error` or uncaught error, a WebGPU error or warning, a
-`Host_Error`, a map that doesn't start, or a failed request. Warnings (the
+`hostError`, a map that doesn't start, or a failed request. Warnings (the
 console's and the engine's `Warning:` lines) are counted and listed, not failed.
 A 404 fails LibreQuake and Icaro's base, whose expected ones are left out
 already (but for a map's missing `.lit`); on other content it is only listed.
