@@ -189,8 +189,8 @@ Deno.test("relay: a joiner's hello is accepted by the server behind the relay, a
 Deno.test("relay: a Worker slower to answer than the hello deadline still takes the joiner", async () => {
   const t = setup();
   try {
-    rtc.rtcSetTimeouts({ openHelloMs: 100 });
-    t.workerDelayMs = 400;
+    rtc.rtcSetTimeouts({ openHelloMs: 300 });
+    t.workerDelayMs = 800;
     const { serverSock } = await connect();
     assert(serverSock !== null, "the server took the joiner");
     assertEqual(t.page.joiners, 1, "the page still relays it");

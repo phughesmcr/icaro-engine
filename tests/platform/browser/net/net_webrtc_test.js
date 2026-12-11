@@ -591,13 +591,17 @@ Deno.test("RTC: offers that never finish ICE can't lock a real joiner out, nor p
 Deno.test("RTC: joiners whose channels open but never say hello can't lock a real joiner out, and go soon", async () => {
   const teardown = setup();
   try {
-    rtc.rtcSetTimeouts({ openHelloMs: 800 });
+    // The hello deadline outlasts the real joiner's whole connect (1.5 s), so
+    // the silent joiners are still there when it offers; the offer deadline
+    // is far past both
+    rtc.rtcSetTimeouts({ openHelloMs: 2000, hostHelloMs: 20000 });
     const lobby = makeLobby({ joinerId: "real" });
     rtc.rtcSetSignaller(lobby);
 
-    const silent = await Promise.all(
-      Array.from({ length: 8 }, (_, i) => rawJoiner("silent" + i, lobby)),
-    );
+    const silent = [];
+    for (let i = 0; i < 8; i++) {
+      silent.push(await rawJoiner("silent" + i, lobby));
+    }
     assertEqual(
       rtc.rtcGetStatsForTest().handshaking,
       8,
@@ -629,13 +633,13 @@ Deno.test("RTC: joiners whose channels open but never say hello can't lock a rea
         "the oldest two went",
       );
 
-      // Well inside the 5 s from their offers
+      // Well inside the 20 s from their offers
       await waitFor(
         () => silent.every((j) => j.reliable.readyState === "closed"),
-        2500,
+        5000,
         "the rest dropped at the hello deadline",
       );
-      assert(performance.now() - start < 4000, "before the offer deadline");
+      assert(performance.now() - start < 8000, "before the offer deadline");
     });
     assert(output.includes("handshake timed out"), "timeout logged: " + output);
   } finally {
