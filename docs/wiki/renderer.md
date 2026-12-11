@@ -55,7 +55,7 @@ particles follow Quakespasm-Spiked's `r_part_fte.c` in full.
 | Legacy effect names, `r_partredirect`, namespaces | QSS | done | #954 |
 | `r_part_density`, `r_bouncysparks`, `r_particle_tracelimit`, `r_partinfo` | QSS | done | #956 |
 | Draw order, `r_part_maxdecals` | QSS | done | #969 |
-| `r_beaminfo` | QSS | missing | |
+| `r_beaminfo` | QSS | done | |
 | `.traileffectnum` and `.emiteffectnum` on an entity with no model | FTE | missing | they emit nothing, as in Quakespasm-Spiked |
 | `svcfte_particle2`, `3` and `4` | FTE | missing | |
 | Lower particle limit while a touch device's frames are slow (`r_part_adaptive`) | Icaro | done | #937 |
