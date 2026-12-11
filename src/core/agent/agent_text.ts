@@ -38,7 +38,12 @@ import {
   type AgentUI,
   TRIGGER_KINDS,
 } from "./agent_core.ts";
-import { agentReady, heldButtons } from "./agent_clock.ts";
+import {
+  agentAngleDiff,
+  agentAngleMod,
+  agentReady,
+  heldButtons,
+} from "./agent_clock.ts";
 
 // OBSERVATIONS
 
@@ -318,7 +323,7 @@ export function agentDescribe(
   const dz = pos[2] - losStart[2];
   const flat = Math.hypot(dx, dy);
   let yaw = Math.atan2(dy, dx) * 180 / Math.PI - cl.viewangles[YAW];
-  yaw = ((yaw % 360) + 540) % 360 - 180;
+  yaw = agentAngleDiff(yaw);
   // Quake pitch is positive looking down
   const pitch = -Math.atan2(dz, flat) * 180 / Math.PI - cl.viewangles[PITCH];
   return {
@@ -330,7 +335,7 @@ export function agentDescribe(
     dz: Math.round(dz),
     visible: checkLos ? agentLineOfSight(losStart, pos) : null,
     hp: hp,
-    facing: facing === null ? null : (Math.round(facing) % 360 + 360) % 360,
+    facing: facing === null ? null : agentAngleMod(Math.round(facing)),
     x: Math.round(pos[0]),
     y: Math.round(pos[1]),
     z: Math.round(pos[2]),

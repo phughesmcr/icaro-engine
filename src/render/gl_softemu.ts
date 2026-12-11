@@ -14,6 +14,7 @@ import * as THREE from "three";
 import { RenderTarget } from "three/webgpu";
 import type { RendererLike } from "../platform/vid_state.ts";
 import { d8to24table } from "../platform/vid_state.ts";
+import { srgbToLinearValue } from "../core/common/mathlib.ts";
 import {
   glCreateSoftEmuLutMaterial,
   type SoftEmuLutMaterial,
@@ -79,10 +80,6 @@ export function rSoftEmuMetric(
   return n < SOFTEMU_METRIC_COUNT ? n : SOFTEMU_METRIC_COUNT - 1;
 }
 
-function sRGBToLinear(v: number): number {
-  return v > 0.04045 ? Math.pow((v + 0.055) / 1.055, 2.4) : v / 12.92;
-}
-
 /**
  * Ironwail NormalizeColor: an 8-bit colour in the metric's space, written to
  * out[o..o+2].
@@ -99,9 +96,9 @@ export function rSoftEmuNormalize(
   let g = g8 / 255;
   let b = b8 / 255;
   if (metric >= SOFTEMU_METRIC_RIEMERSMA) {
-    r = sRGBToLinear(r);
-    g = sRGBToLinear(g);
-    b = sRGBToLinear(b);
+    r = srgbToLinearValue(r);
+    g = srgbToLinearValue(g);
+    b = srgbToLinearValue(b);
   }
   if (metric >= SOFTEMU_METRIC_OKLAB) {
     // Bjorn Ottosson's OKLab

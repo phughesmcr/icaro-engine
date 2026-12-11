@@ -63,6 +63,7 @@ import {
 } from "./agent_nav_graph.ts";
 import {
   AGENT_KEYNUM,
+  agentAngleDiff,
   agentAngleMod,
   agentAttach,
   agentLoading,
@@ -856,7 +857,7 @@ function agentUsePick(): number {
     if (dist >= facedDist || agentUseInLine(ed) === false) continue;
     const yaw = Math.atan2(useAt[1] - useEye[1], useAt[0] - useEye[0]) *
       180 / Math.PI;
-    const off = ((yaw - cl.viewangles[YAW]) % 360 + 540) % 360 - 180;
+    const off = agentAngleDiff(yaw - cl.viewangles[YAW]);
     if (Math.abs(off) <= USE_FACING) {
       faced = i;
       facedDist = dist;

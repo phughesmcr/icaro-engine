@@ -331,6 +331,11 @@ export function agentAngleMod(a: number): number {
   return a < 0 ? a + 360 : a;
 }
 
+// An angle difference in degrees wrapped to [-180, 180)
+export function agentAngleDiff(a: number): number {
+  return ((a % 360) + 540) % 360 - 180;
+}
+
 // Runs a step with the screen left alone if `render` is false. Lockstep only:
 // in realtime the page's own frames would stop drawing too
 export async function agentRendering<T>(

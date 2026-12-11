@@ -3,6 +3,7 @@
 // Icaro Engine: agent interface, screen tier
 // Web-only: the view buffers and the view and menu images.
 
+import { clamp } from "../common/mathlib.ts";
 import { scrUpdateScreen } from "../draw/gl_screen.ts";
 import { clState } from "../client/cl_state.ts";
 import { rRefdef } from "../draw/render.ts";
@@ -72,7 +73,7 @@ let screenCtx: CanvasRenderingContext2D | null = null;
 // A size in pixels, clamped, or def when it isn't a number
 function agentScreenClamp(size: number, def: number): number {
   if (!Number.isFinite(size)) return def;
-  return Math.max(SCREEN_MIN, Math.min(SCREEN_MAX, Math.floor(size)));
+  return clamp(Math.floor(size), SCREEN_MIN, SCREEN_MAX);
 }
 
 // Draws the current view (3D canvas, then the overlay unless null) scaled to
