@@ -423,7 +423,6 @@ const IN_WEB = "in_web.ts is a layer below core: it reaches core's cvars, " +
   "buttons and constants through the input port, under core's names";
 const PER_C_FILE =
   "C #defines it in each .c file, and each port keeps its own copy";
-const RENDER = "src/render/ keeps its own copy; not yet imported from core";
 const PER_GAME =
   "each game's own content and layout; a game imports no other game";
 
@@ -489,16 +488,6 @@ export const DUPLICATE_GLOBALS = [
       "src/core/server/sv_move.ts",
       "src/core/server/sv_phys.ts",
     ],
-  },
-  {
-    why: RENDER,
-    names: ["FLT_MAX"],
-    files: ["src/core/model/bsp_geometry.ts", "src/render/gl_warp.ts"],
-  },
-  {
-    why: RENDER,
-    names: ["PLANE_X", "PLANE_Y", "PLANE_Z"],
-    files: ["src/core/model/bspfile.ts", "src/render/gl_rlight.ts"],
   },
   {
     why: PER_GAME,

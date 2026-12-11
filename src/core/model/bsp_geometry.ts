@@ -27,7 +27,7 @@ import {
   conPrintf,
   conWarning,
 } from "../common/common.ts";
-import { vectorLength } from "../common/mathlib.ts";
+import { FLT_MAX, vectorLength } from "../common/mathlib.ts";
 import {
   MAX_LIGHTMAP_SAMPLES,
   MAX_SURFACE_EXTENTS,
@@ -89,7 +89,6 @@ const SIZEOF_MIPTEX = 40;
 // Quake 64's miptex64_t has a shift before the offsets
 const SIZEOF_MIPTEX64 = SIZEOF_MIPTEX + 4;
 const ANIM_CYCLE = 2;
-const FLT_MAX = 3.4028234663852886e+38;
 
 /**
  * Classifies a `*` liquid texture name into its `SURF_DRAW*` bit (`Ironwail`
