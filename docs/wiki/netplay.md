@@ -39,7 +39,7 @@ transports, rooms and lobby have no reference.
 | Lifts and doors predicted where they will be | Icaro | done | #625 |
 | Lag compensation for hitscan (`sv_antilag`) | FTE | done | #797 |
 | Per-client `rate`, choke and a move flood limit | id | done | #624 |
-| `showpackets`, `showdrop`, netgraph and packet loss | id | partial | #616 |
+| `showpackets`, `showdrop`, netgraph and packet loss | id | done | #616; inbound only |
 | Guests can't act as the host; name, chat and color floods are limited | Icaro | done | #294, #322 |
 | Fake lag and loss, and a headless multi-client harness | Icaro | done | #597, #603 |
 

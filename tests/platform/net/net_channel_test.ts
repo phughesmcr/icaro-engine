@@ -30,6 +30,7 @@ function makeSocket(): SequencedSocket {
     receiveSequence: 99,
     unreliableReceiveSequence: 99,
     ackSequence: 99,
+    unreliableSkipped: 0,
   };
   netChannelInitSocketSequence(sock);
   return sock;
@@ -228,6 +229,7 @@ Deno.test("NetChannel_Sequencer keeps a run of unreliables up to maxUnreliableRu
   }
   // The run before the reliable is full at 3, so 4 then 5 replace its last
   assertEqual(got.join(), "1,2,5,6,7,8", "delivered");
+  assertEqual(seq.unreliableDropped, 2, "the replaced ones are counted");
 });
 
 Deno.test("a client sequencer delivers every unreliable in order, the newest past its cap", () => {
@@ -339,6 +341,7 @@ Deno.test("NetChannel_Sequencer.nextPacket reuses its result object", () => {
     receiveSequence: 0,
     unreliableReceiveSequence: 0,
     ackSequence: 0,
+    unreliableSkipped: 0,
   };
   const tx = new NetChannelSequencer();
   const rx = new NetChannelSequencer();

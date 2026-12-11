@@ -40,6 +40,8 @@ export interface QSocket {
   sendSequence: number;
   receiveSequence: number;
   unreliableReceiveSequence: number;
+  /** unreliables our own queue dropped before they were read */
+  unreliableSkipped: number;
   receiveMessageLength: number;
   receiveMessage: Uint8Array;
   address: string;

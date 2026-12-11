@@ -7,10 +7,13 @@
  * column per client command, lost if no reply came back. Our server sends
  * once per tick however many moves arrive, so the window here has a column
  * per sequence number the peer sent, lost if that packet never arrived. It
- * measures the peer-to-us direction only. The transport hands over one
- * sequence for both lanes and drops stale packets itself, so a gap also
- * covers unreliables coalesced in its queue because we read too slowly (on a
- * server, that is most moves). Loopback has no sequences and isn't counted.
+ * measures the peer-to-us direction only. Both lanes share one sequence. The
+ * transport queues what arrives and, when we read too slowly (a stall, a
+ * hidden tab), drops unreliables itself: it counts them, and they are left
+ * out of the loss and the netgraph. Loss is over the columns received so far,
+ * where CL_CalcNet divides by NET_TIMINGS. showpackets prints one ack, not
+ * QW's sequence and reliable bit. Loopback has no sequences and isn't
+ * counted.
  */
 
 import { conPrintf } from "../common/common.ts";
@@ -31,6 +34,8 @@ export const NET_COLUMN_DROPPED = 2;
 export const NET_COLUMN_INVALID = 3;
 /** A snapshot the server held back (svc_chokecount) */
 export const NET_COLUMN_CHOKED = 4;
+/** Arrived, but our own queue dropped it unread: neither lost nor graphed */
+export const NET_COLUMN_SKIPPED = 5;
 
 /** A socket's counters, indexed by sequence & (NET_TIMINGS - 1) */
 export class NetDiag {
@@ -40,6 +45,10 @@ export class NetDiag {
   filled = 0;
   /** dropped columns among them */
   lost = 0;
+  /** skipped columns among them */
+  windowSkipped = 0;
+  /** how much of the socket's unreliableSkipped the gaps have used */
+  skippedSeen = 0;
   /** snapshots held back before the columns' packets */
   windowChoked = 0;
   /** snapshots held back since the connection began */
@@ -63,6 +72,7 @@ export class NetDiag {
   clearWindow(): void {
     this.filled = 0;
     this.lost = 0;
+    this.windowSkipped = 0;
     this.windowChoked = 0;
     this.chokes.fill(0);
     this.state.fill(0);
@@ -92,10 +102,28 @@ function netDiagColumn(diag: NetDiag, sequence: number, state: number) {
   const i = sequence & NET_TIMINGSMASK;
   if (diag.state[i] === NET_COLUMN_DROPPED) diag.lost--;
   if (state === NET_COLUMN_DROPPED) diag.lost++;
+  if (diag.state[i] === NET_COLUMN_SKIPPED) diag.windowSkipped--;
+  if (state === NET_COLUMN_SKIPPED) diag.windowSkipped++;
   diag.state[i] = state;
   diag.latencies[i] = diag.latency;
   diag.windowChoked -= diag.chokes[i];
   diag.chokes[i] = 0;
+}
+
+/**
+ * A column taken to be skipped has arrived, so one taken to be lost was the
+ * skipped one: the newest, or a later gap's if there is none
+ */
+function netDiagMoveSkip(diag: NetDiag): void {
+  for (let age = 1; age < diag.filled; age++) {
+    const sequence = (diag.highest - age) | 0;
+    if (diag.state[sequence & NET_TIMINGSMASK] === NET_COLUMN_DROPPED) {
+      netDiagColumn(diag, sequence, NET_COLUMN_SKIPPED);
+      diag.dropped--;
+      return;
+    }
+  }
+  diag.skippedSeen--;
 }
 
 /**
@@ -127,6 +155,7 @@ export function netDiagIncoming(
   }
 
   if (diag.filled === 0) {
+    diag.skippedSeen = sock.unreliableSkipped;
     diag.highest = sequence;
     diag.filled = 1;
     netDiagColumn(diag, sequence, NET_COLUMN_OK);
@@ -137,9 +166,14 @@ export function netDiagIncoming(
   if (ahead <= 0) {
     // the other lane overtook it: it wasn't lost after all
     const i = sequence & NET_TIMINGSMASK;
-    if (-ahead < diag.filled && diag.state[i] === NET_COLUMN_DROPPED) {
+    const state = diag.state[i];
+    if (
+      -ahead < diag.filled &&
+      (state === NET_COLUMN_DROPPED || state === NET_COLUMN_SKIPPED)
+    ) {
       netDiagColumn(diag, sequence, NET_COLUMN_OK);
-      diag.dropped--;
+      if (state === NET_COLUMN_DROPPED) diag.dropped--;
+      else netDiagMoveSkip(diag);
       diag.outOfOrder++;
       if (showdrop.value !== 0) {
         conPrintf(
@@ -153,7 +187,22 @@ export function netDiagIncoming(
     return;
   }
 
-  const netDrop = ahead - 1;
+  // the gap's oldest are taken to be the ones our queue dropped
+  const skipped = Math.min(
+    ahead - 1,
+    sock.unreliableSkipped - diag.skippedSeen,
+  );
+  diag.skippedSeen += skipped;
+  if (skipped > 0 && showdrop.value !== 0) {
+    conPrintf(
+      "%s:Skipped %i packets at %i\n",
+      sock.address,
+      skipped,
+      sequence,
+    );
+  }
+
+  const netDrop = ahead - 1 - skipped;
   if (netDrop > 0) {
     diag.dropped += netDrop;
     if (showdrop.value !== 0) {
@@ -166,11 +215,45 @@ export function netDiagIncoming(
     }
   }
   for (let back = Math.min(ahead, NET_TIMINGS) - 1; back > 0; back--) {
-    netDiagColumn(diag, (sequence - back) | 0, NET_COLUMN_DROPPED);
+    netDiagColumn(
+      diag,
+      (sequence - back) | 0,
+      ahead - 1 - back < skipped ? NET_COLUMN_SKIPPED : NET_COLUMN_DROPPED,
+    );
   }
   netDiagColumn(diag, sequence, NET_COLUMN_OK);
   diag.highest = sequence;
   diag.filled = Math.min(diag.filled + ahead, NET_TIMINGS);
+}
+
+/**
+ * A stale or duplicated packet the transport has discarded: showpackets' and
+ * showdrop's lines for it. Its column already counts as lost, as QW's does.
+ * @see QW/client/net_chan.c Netchan_Process
+ */
+export function netDiagStale(
+  sock: NetSocket,
+  sequence: number,
+  reliable: boolean,
+  size: number,
+): void {
+  if (showpackets.value !== 0) {
+    conPrintf(
+      "<-- s=%i(%i) a=%i %i\n",
+      sequence,
+      reliable === true ? 1 : 0,
+      sock.ackSequence,
+      size,
+    );
+  }
+  if (showdrop.value !== 0) {
+    conPrintf(
+      "%s:Out of order packet %i at %i\n",
+      sock.address,
+      sequence,
+      netDiags.get(sock)?.highest ?? -1,
+    );
+  }
 }
 
 /**
@@ -204,14 +287,14 @@ export function netDiagChoked(sock: NetSocket | null, count: number): void {
 export function netDiagChoke(sock: NetSocket | null): number {
   const diag = netDiagGet(sock);
   if (diag === null) return -1;
-  const total = diag.filled + diag.windowChoked;
+  const total = diag.filled - diag.windowSkipped + diag.windowChoked;
   return Math.round(100 * diag.windowChoked / total);
 }
 
 /**
- * The netgraph's columns, oldest first, filled from the right: each packet's,
- * with one to its left for every snapshot held back before it. Unused columns
- * are 0.
+ * The netgraph's columns, oldest first, filled from the right: each packet's
+ * but the skipped, with one to its left for every snapshot held back before
+ * it. Unused columns are 0.
  */
 export function netDiagGraph(
   diag: NetDiag,
@@ -222,6 +305,7 @@ export function netDiagGraph(
   let column = states.length - 1;
   for (let age = 0; age < diag.filled && column >= 0; age++) {
     const i = (diag.highest - age) & NET_TIMINGSMASK;
+    if (diag.state[i] === NET_COLUMN_SKIPPED) continue;
     states[column] = diag.state[i];
     latencies[column] = diag.latencies[i];
     column--;
@@ -263,7 +347,7 @@ export function netDiagSent(
 export function netDiagLoss(sock: NetSocket | null): number {
   const diag = netDiagGet(sock);
   if (diag === null) return -1;
-  return (diag.lost * 100 / diag.filled) | 0;
+  return (diag.lost * 100 / (diag.filled - diag.windowSkipped)) | 0;
 }
 
 /** Sets the round trip, in seconds, of the newest column and later ones */

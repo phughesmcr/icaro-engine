@@ -69,6 +69,8 @@ export class NetSocket implements QSocket {
   sendSequence = 0;
   receiveSequence = 0;
   unreliableReceiveSequence = 0;
+  /** unreliables our own queue dropped before they were read */
+  unreliableSkipped = 0;
   receiveMessageLength = 0;
   /**
    * C's is NET_MAXMESSAGE bytes in every socket. Only the loopback driver uses

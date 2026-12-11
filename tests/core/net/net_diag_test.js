@@ -6,6 +6,7 @@ import { assert, assertEqual, assertJson } from "../../support/assert.js";
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/gl_rsurf.ts");
 const net_framing = await import("../../../src/platform/net/net_framing.ts");
+const net_channel = await import("../../../src/platform/net/net_channel.ts");
 const netMain = await import("../../../src/core/net/net_main.ts");
 const net_qsocket = await import("../../../src/core/net/net_qsocket.ts");
 const diag = await import("../../../src/core/net/net_diag.ts");
@@ -87,6 +88,7 @@ function socket(over = {}) {
     unreliableReceiveSequence: -1,
     sendSequence: 0,
     ackSequence: -1,
+    unreliableSkipped: 0,
     ...over,
   };
 }
@@ -288,4 +290,138 @@ Deno.test("held back snapshots are counted apart from loss and graphed", () => {
   for (let i = 3; i < 3 + diag.NET_TIMINGS; i++) arrive(sock, i);
   assertEqual(diag.netDiagChoke(sock), 0);
   assertEqual(d.choked, 2, "the total stays");
+});
+
+Deno.test("what our own queue dropped unread isn't loss", () => {
+  const sock = socket();
+  arrive(sock, 0);
+  sock.unreliableSkipped = 5;
+  cvar.cvarSet("showdrop", "1");
+  let said;
+  try {
+    said = capture(() => arrive(sock, 6));
+  } finally {
+    cvar.cvarSet("showdrop", "0");
+  }
+  assertEqual(said, "peer:Skipped 5 packets at 6\n");
+  const d = diag.netDiagGet(sock);
+  assertEqual(d.dropped, 0);
+  assertEqual(diag.netDiagLoss(sock), 0);
+  const states = new Uint8Array(4);
+  diag.netDiagGraph(d, states, new Float32Array(4));
+  const ok = diag.NET_COLUMN_OK;
+  assertJson(Array.from(states), [0, 0, ok, ok], "no columns for them");
+
+  // a gap wider than what was skipped: the rest never arrived
+  sock.unreliableSkipped = 7;
+  arrive(sock, 12);
+  assertEqual(d.dropped, 3);
+  assertEqual(diag.netDiagLoss(sock), 50, "3 of the 6 judged");
+  assertEqual(diag.netDiagChoke(sock), 0);
+
+  // and they leave the window like any column
+  for (let i = 13; i < 13 + diag.NET_TIMINGS; i++) arrive(sock, i);
+  assertEqual(d.windowSkipped, 0);
+  assertEqual(diag.netDiagLoss(sock), 0);
+});
+
+Deno.test("a skip the gap hasn't shown yet is held for it", () => {
+  const sock = socket();
+  arrive(sock, 0);
+  sock.unreliableSkipped = 2;
+  arrive(sock, 1, true); // read before the gap
+  arrive(sock, 4);
+  assertEqual(diag.netDiagGet(sock).dropped, 0);
+
+  // a cleared window forgets it, so it can't hide a later loss
+  sock.unreliableSkipped = 3;
+  diag.netDiagClearWindow(sock);
+  arrive(sock, 6);
+  arrive(sock, 8);
+  assertEqual(diag.netDiagGet(sock).dropped, 1);
+});
+
+Deno.test("showdrop and showpackets print what the transport discards", () => {
+  const sock = socket();
+  const seq = new net_channel.NetChannelSequencer();
+  const packet = (sequence) => {
+    const data = new Uint8Array(net_framing.WT_PACKET_HEADER_BYTES + 8);
+    const view = new DataView(data.buffer);
+    data[0] = net_framing.WT_PACKET_MAGIC;
+    view.setUint32(1, sequence, true);
+    return data;
+  };
+  assert(seq.parseIncoming(sock, packet(5), false) !== null);
+  diag.netDiagIncoming(sock, 2, 8);
+  cvar.cvarSet("showdrop", "1");
+  cvar.cvarSet("showpackets", "1");
+  let said;
+  try {
+    said = capture(() =>
+      assertEqual(seq.parseIncoming(sock, packet(3), false), null)
+    );
+  } finally {
+    cvar.cvarSet("showdrop", "0");
+    cvar.cvarSet("showpackets", "0");
+  }
+  assertEqual(said, "<-- s=3(0) a=0 8\npeer:Out of order packet 3 at 5\n");
+});
+
+Deno.test("a client too slow for its queue reads no loss", () => {
+  const sock = socket();
+  const seq = new net_channel.NetChannelSequencer({
+    maxUnreliableRun: 0,
+    maxQueuedUnreliable: 3,
+  });
+  let next = 0;
+  const push = (count, lose = -1) => {
+    for (let i = 0; i < count; i++, next++) {
+      if (next === lose) continue;
+      const data = new Uint8Array(net_framing.WT_PACKET_HEADER_BYTES + 1);
+      data[0] = net_framing.WT_PACKET_MAGIC;
+      new DataView(data.buffer).setUint32(1, next, true);
+      seq.push(false, data);
+    }
+  };
+  const read = () => {
+    while (seq.nextPacket(sock) !== null) diag.netDiagIncoming(sock, 2, 1);
+  };
+  push(1);
+  read();
+  for (let frame = 0; frame < 20; frame++) {
+    push(10);
+    read();
+  }
+  const d = diag.netDiagGet(sock);
+  assertEqual(seq.unreliableDropped, 140, "7 a frame");
+  assertEqual(diag.netDiagLoss(sock), 0);
+  assertEqual(d.dropped, 0);
+
+  // one the network loses among them still counts
+  push(10, next + 8);
+  read();
+  assertEqual(d.dropped, 1);
+});
+
+Deno.test("a skip taken from a late packet's column moves to a lost one", () => {
+  // a reliable sent after 0 is read after the later unreliables
+  const sock = socket();
+  arrive(sock, 0);
+  sock.unreliableSkipped = 2; // 2 and 3
+  arrive(sock, 4);
+  const d = diag.netDiagGet(sock);
+  assertEqual(d.dropped, 1, "1 is taken for the lost one");
+  arrive(sock, 1, true);
+  assertEqual(d.dropped, 0);
+  assertEqual(diag.netDiagLoss(sock), 0);
+
+  // with no lost column to take it, the next gap has it
+  sock.unreliableSkipped = 4; // 6 and 7
+  arrive(sock, 8);
+  assertEqual(d.dropped, 1);
+  arrive(sock, 5, true); // moves to 7
+  arrive(sock, 6, true); // nowhere to move: held for a gap
+  arrive(sock, 10); // 9 was the other one skipped
+  assertEqual(d.dropped, 0);
+  assertEqual(diag.netDiagLoss(sock), 0);
 });
