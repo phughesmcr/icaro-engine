@@ -3,22 +3,22 @@
 
 import {
   INPUT_RegisterDriver,
-  Touch_MenuShown,
+  touchMenuShown,
 } from "../../../src/platform/ports/input_port.ts";
 
 // menu.ts M_MenuCanvasScale picks the touch-fit scale from this result
 Deno.test("Touch_MenuShown is false with no touch driver, else the driver's touchMenuShown", () => {
-  if (Touch_MenuShown() !== false) {
+  if (touchMenuShown() !== false) {
     throw new Error("Touch_MenuShown should be false with no driver");
   }
   let shown = true;
   INPUT_RegisterDriver({ touchMenuShown: () => shown });
   try {
-    if (Touch_MenuShown() !== true) {
+    if (touchMenuShown() !== true) {
       throw new Error("Touch_MenuShown should return true with the overlay up");
     }
     shown = false;
-    if (Touch_MenuShown() !== false) {
+    if (touchMenuShown() !== false) {
       throw new Error("Touch_MenuShown should return false once hidden");
     }
   } finally {

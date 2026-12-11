@@ -11,7 +11,7 @@
 // same on every machine. Each run starts its own Vite from this checkout on a
 // free 127.0.0.1 port (so it never tests another worktree's server); ICARO_URL=http://127.0.0.1:8137 uses a running
 // `deno task serve` instead. On this local host the intro page counts the
-// server's LibreQuake as installed (intro.ts Intro_LocalLibreQuake), so the
+// server's LibreQuake as installed (intro.ts introLocalLibreQuake), so the
 // game reads it from the server by URL and nothing is downloaded into the
 // browser: a ?map= page starts at once, and the first page without one shows
 // the launcher, whose main button openGame presses. A page without ?map= or
@@ -63,8 +63,8 @@ const LQ_PAK = LQ_DIR + "/id1/pak0.pak";
  * logs every 404 as a console error, and any other 404 fails the run.
  */
 export const ALLOWED_404 = new Map([
-  // src/platform/browser/intro.ts Intro_LocalPaks: on a local development
-  // host the intro page HEADs id1's pak0.pak (userdata.ts UD_PakKey) to offer
+  // src/platform/browser/intro.ts introLocalPaks: on a local development
+  // host the intro page HEADs id1's pak0.pak (userdata.ts udPakKey) to offer
   // a developer's own Quake data. LibreQuake tests have none.
   ["/static/pak0.pak", "Intro_LocalPaks: no id1 pak0.pak on this host"],
   // src/core/pak/pak.ts COM_AddPakSequence: loads pak0.pak, pak1.pak, ... until

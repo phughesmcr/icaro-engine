@@ -38,12 +38,12 @@ import { hostTiming } from "../../../src/core/host/host_state.ts";
 import { qcvm } from "../../../src/core/progs/progs_state.ts";
 import { keyEvent, keyModalActive } from "../../../src/core/keys/keys.ts";
 import {
-  Autosave_EncodeMeta,
   AUTOSAVE_MAX_AGE_MS,
   AUTOSAVE_META_KEY,
-  Autosave_OfferDecision,
-  Autosave_ParseMeta,
-  Autosave_UrlBlocksOffer,
+  autosaveEncodeMeta,
+  autosaveOfferDecision,
+  autosaveParseMeta,
+  autosaveUrlBlocksOffer,
 } from "../../../src/platform/browser/autosave.ts";
 import { Storage_ListSettingKeys } from "../../../src/platform/ports/storage_port.ts";
 import { GD_BASE_MAPS } from "../../../gamedata/game_data.ts";
@@ -52,37 +52,37 @@ import { TD_WithBasePak } from "../../support/test_data.js";
 // --- pure rules ---
 
 Deno.test("autosave: the offer is skipped for ?room=, ?map= and ?agent=", () => {
-  assert(Autosave_UrlBlocksOffer("") === false, "empty");
+  assert(autosaveUrlBlocksOffer("") === false, "empty");
   assert(
-    Autosave_UrlBlocksOffer("?game=rogue&skill=2") === false,
+    autosaveUrlBlocksOffer("?game=rogue&skill=2") === false,
     "other params",
   );
-  assert(Autosave_UrlBlocksOffer("?room=abc") === true, "room");
-  assert(Autosave_UrlBlocksOffer("?map=e1m1&skill=1") === true, "map");
-  assert(Autosave_UrlBlocksOffer("?agent=lockstep") === true, "agent");
+  assert(autosaveUrlBlocksOffer("?room=abc") === true, "room");
+  assert(autosaveUrlBlocksOffer("?map=e1m1&skill=1") === true, "map");
+  assert(autosaveUrlBlocksOffer("?agent=lockstep") === true, "agent");
 });
 
 Deno.test("autosave: meta records expire, and bad ones are ignored", () => {
   const now = 1_000_000_000_000;
   assert(
-    Autosave_ParseMeta(Autosave_EncodeMeta(now - 1000, "e1m1"), now).map ===
+    autosaveParseMeta(autosaveEncodeMeta(now - 1000, "e1m1"), now).map ===
       "e1m1",
     "fresh",
   );
   assert(
-    Autosave_ParseMeta(
-      Autosave_EncodeMeta(now - AUTOSAVE_MAX_AGE_MS - 1, "e1m1"),
+    autosaveParseMeta(
+      autosaveEncodeMeta(now - AUTOSAVE_MAX_AGE_MS - 1, "e1m1"),
       now,
     ) === null,
     "stale",
   );
   assert(
-    Autosave_ParseMeta(Autosave_EncodeMeta(now + 5000, "e1m1"), now) === null,
+    autosaveParseMeta(autosaveEncodeMeta(now + 5000, "e1m1"), now) === null,
     "from the future",
   );
-  assert(Autosave_ParseMeta(null, now) === null, "missing");
-  assert(Autosave_ParseMeta("not json", now) === null, "malformed");
-  assert(Autosave_ParseMeta('{"t":"x","map":1}', now) === null, "wrong types");
+  assert(autosaveParseMeta(null, now) === null, "missing");
+  assert(autosaveParseMeta("not json", now) === null, "malformed");
+  assert(autosaveParseMeta('{"t":"x","map":1}', now) === null, "wrong types");
 });
 
 Deno.test("autosave: offer decision", () => {
@@ -90,14 +90,14 @@ Deno.test("autosave: offer decision", () => {
   const base = {
     search: "",
     now,
-    metaText: Autosave_EncodeMeta(now - 1000, "e1m1"),
+    metaText: autosaveEncodeMeta(now - 1000, "e1m1"),
     saveExists: true,
     connected: false,
     dedicated: false,
     modalActive: false,
     ready: true,
   };
-  const decide = (over) => Autosave_OfferDecision({ ...base, ...over });
+  const decide = (over) => autosaveOfferDecision({ ...base, ...over });
 
   assert(decide({}) === "offer", "offer");
   assert(decide({ ready: false }) === "wait", "not ready");
@@ -110,7 +110,7 @@ Deno.test("autosave: offer decision", () => {
   assert(decide({ metaText: null }) === "skip", "consumed");
   assert(
     decide({
-      metaText: Autosave_EncodeMeta(now - AUTOSAVE_MAX_AGE_MS - 1, "e1m1"),
+      metaText: autosaveEncodeMeta(now - AUTOSAVE_MAX_AGE_MS - 1, "e1m1"),
     }) === "skip",
     "stale",
   );
@@ -148,7 +148,7 @@ Deno.test("autosave: hiding a running game writes the reserved slot only", async
     "map line: " + text.split("\n")[19],
   );
   assert(
-    Autosave_ParseMeta(localStorage.getItem(AUTOSAVE_META_KEY), Date.now())
+    autosaveParseMeta(localStorage.getItem(AUTOSAVE_META_KEY), Date.now())
       .map === MAP,
     "meta",
   );
@@ -168,7 +168,7 @@ Deno.test("autosave: coming back to the page keeps an autosave an earlier page w
   hostAutosaveVisible(); // forget any write by an earlier test
   localStorage.setItem(
     AUTOSAVE_META_KEY,
-    Autosave_EncodeMeta(Date.now(), MAP),
+    autosaveEncodeMeta(Date.now(), MAP),
   );
   try {
     hostAutosaveVisible();
@@ -335,7 +335,7 @@ Deno.test("autosave: the offer loads the autosave on yes and consumes it", async
 Deno.test("autosave: no on declines and map consumes", () => {
   localStorage.setItem(
     AUTOSAVE_META_KEY,
-    Autosave_EncodeMeta(Date.now(), MAP),
+    autosaveEncodeMeta(Date.now(), MAP),
   );
   cbufRun("disconnect");
   let offered = false;
@@ -353,7 +353,7 @@ Deno.test("autosave: no on declines and map consumes", () => {
 
   localStorage.setItem(
     AUTOSAVE_META_KEY,
-    Autosave_EncodeMeta(Date.now(), MAP),
+    autosaveEncodeMeta(Date.now(), MAP),
   );
   cbufRun("map " + MAP);
   assert(

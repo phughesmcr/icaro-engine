@@ -6,27 +6,27 @@
 import { BACKDROPS } from "../../../base/gen/launcher_art.js";
 import { assert } from "../../support/assert.js";
 import {
-  Intro_AfterPaint,
-  Intro_Decide,
-  Intro_FirstPad,
-  Intro_Gate,
-  Intro_IsDevHost,
-  Intro_LocalLibreQuake,
-  Intro_LocalPaks,
-  Intro_NextFocus,
   INTRO_PAD_BACK,
   INTRO_PAD_NEXT,
   INTRO_PAD_PRESS,
   INTRO_PAD_PREV,
   INTRO_PAD_SETTLE,
-  Intro_PadStep,
   INTRO_PLAYED_KEY,
-  Intro_RoomCode,
-  Intro_SaveData,
-  Intro_Want,
+  introAfterPaint,
+  introDecide,
+  introFirstPad,
+  introGate,
+  introIsDevHost,
+  introLocalLibreQuake,
+  introLocalPaks,
+  introNextFocus,
+  introPadStep,
+  introRoomCode,
+  introSaveData,
+  introWant,
 } from "../../../src/platform/browser/intro.ts";
 import { RTCLOBBY_ROOM_CODE } from "../../../src/platform/browser/net/net_rtclobby.ts";
-import { LQ_Error } from "../../../src/platform/browser/librequake.ts";
+import { LQError } from "../../../src/platform/browser/librequake.ts";
 import { LQ_RELEASES } from "../../../src/platform/librequake_release.ts";
 import {
   UD_CHOICE_KEY,
@@ -36,7 +36,7 @@ import {
   Pak_ForgetPrefetched,
   Pak_Prefetch,
 } from "../../../src/platform/pak_prefetch.ts";
-import { URLCfg_DefaultGameSearch } from "../../../src/platform/browser/url_config.ts";
+import { urlCfgDefaultGameSearch } from "../../../src/platform/browser/url_config.ts";
 import { Products_Set } from "../../../src/platform/ports/products_port.ts";
 import { quakeProducts } from "../../../src/games/quake/products.ts";
 
@@ -247,7 +247,7 @@ const params = (q) => new URLSearchParams(q);
 
 Deno.test("Intro_Want: the URL's content, else the last pick, else LibreQuake", () => {
   const want = (q, choice = null, id1 = false, played = false) =>
-    JSON.stringify(Intro_Want(params(q), choice, id1, played));
+    JSON.stringify(introWant(params(q), choice, id1, played));
   const is = (base, named, missing) =>
     JSON.stringify(
       missing === undefined ? { base, named } : { base, named, missing },
@@ -302,7 +302,7 @@ Deno.test("Intro_Want: the URL's content, else the last pick, else LibreQuake", 
 
 Deno.test("Intro_Decide lets a returning player through unless it must download", () => {
   const decide = (q, installed, choice = null, id1 = false) =>
-    Intro_Decide({ params: params(q), played: true, choice, installed, id1 });
+    introDecide({ params: params(q), played: true, choice, installed, id1 });
   assert(decide("", true).start === "librequake", "LibreQuake installed");
   assert("ask" in decide("", false), "LibreQuake not there: ask");
   assert(decide("", false, "id1", true).start === null, "picked id's data");
@@ -331,7 +331,7 @@ Deno.test("Intro_Decide lets a returning player through unless it must download"
 // case per row: start = the game starts at once, ask = the launcher shows
 Deno.test("Intro_Decide: the launch table", () => {
   const decide = (q, state = {}) =>
-    Intro_Decide({
+    introDecide({
       params: params(q),
       played: false,
       choice: null,
@@ -454,7 +454,7 @@ const headings = (env) =>
 // The gate, run up to its page
 async function open(q, env) {
   const gate = { base: undefined };
-  gate.done = Intro_Gate(params(q), env).then((b) => gate.base = b);
+  gate.done = introGate(params(q), env).then((b) => gate.base = b);
   await settle();
   await settle();
   return gate;
@@ -644,8 +644,8 @@ Deno.test("Intro_Gate: focus moves to Pause during a download and back after", a
 });
 
 Deno.test("Intro_RoomCode takes the lobby's two shapes of code and nothing else", () => {
-  assert(Intro_RoomCode(" abc123 ") === "ABC123", "a lobby room, upper-cased");
-  assert(Intro_RoomCode("k7q2xmab") === "K7Q2XMAB", "a browser-hosted room");
+  assert(introRoomCode(" abc123 ") === "ABC123", "a lobby room, upper-cased");
+  assert(introRoomCode("k7q2xmab") === "K7Q2XMAB", "a browser-hosted room");
   assert(RTCLOBBY_ROOM_CODE.test("K7Q2XMAB"), "as the WebRTC driver reads it");
   for (
     const bad of [
@@ -659,7 +659,7 @@ Deno.test("Intro_RoomCode takes the lobby's two shapes of code and nothing else"
       "https://example.com/?room=ABC123",
     ]
   ) {
-    assert(Intro_RoomCode(bad) === null, "refused: " + bad);
+    assert(introRoomCode(bad) === null, "refused: " + bad);
   }
 });
 
@@ -747,7 +747,7 @@ Deno.test("Intro_Gate: a room link with a bad code shows no code", async () => {
 });
 
 Deno.test("a page built for a game directory starts it unless the URL names other content", () => {
-  // each search, the content Intro_Want then picks: [base, named]
+  // each search, the content introWant then picks: [base, named]
   const cases = [
     // a bare visit, also by someone whose last pick was LibreQuake
     ["", "icaro", true, "mygame"],
@@ -762,9 +762,9 @@ Deno.test("a page built for a game directory starts it unless the URL names othe
     ["?game=hipnotic", "librequake", true, null],
   ];
   for (const [search, base, named, game] of cases) {
-    const after = URLCfg_DefaultGameSearch(search, "mygame") ?? search;
+    const after = urlCfgDefaultGameSearch(search, "mygame") ?? search;
     const p = params(after);
-    const want = Intro_Want(p, "librequake", false, true);
+    const want = introWant(p, "librequake", false, true);
     assert(
       want.base === base && want.named === named,
       search + ": " + JSON.stringify(want),
@@ -781,7 +781,7 @@ async function fetchedAfterPaint(query, options) {
   const env = fakeEnv(options);
   Pak_ForgetPrefetched();
   const calls = await withFetchRecorder(async (calls) => {
-    Intro_Gate(params(query), env); // left waiting for a person
+    introGate(params(query), env); // left waiting for a person
     await settle();
     await settle();
     assert(calls.length === 0, "fetched before the paint: " + calls);
@@ -819,7 +819,7 @@ Deno.test("Intro_Gate: a press before the paint leaves the fetch to the engine",
   const env = fakeEnv();
   Pak_ForgetPrefetched();
   const calls = await withFetchRecorder(async () => {
-    const gate = Intro_Gate(params(""), env);
+    const gate = introGate(params(""), env);
     await settle();
     env.document.buttons()[0].click();
     await gate;
@@ -834,7 +834,7 @@ Deno.test("Intro_AfterPaint waits for a frame, then a task; Intro_SaveData reads
   globalThis.requestAnimationFrame = (fn) => frames.push(fn);
   try {
     let ran = false;
-    Intro_AfterPaint(() => ran = true);
+    introAfterPaint(() => ran = true);
     await settle();
     assert(ran === false, "no frame, no call");
     frames[0](0);
@@ -845,14 +845,14 @@ Deno.test("Intro_AfterPaint waits for a frame, then a task; Intro_SaveData reads
     globalThis.requestAnimationFrame = savedFrame;
   }
 
-  assert(Intro_SaveData() === false, "no Network Information API");
+  assert(introSaveData() === false, "no Network Information API");
   try {
     for (const saveData of [true, false]) {
       Object.defineProperty(globalThis.navigator, "connection", {
         value: { saveData },
         configurable: true,
       });
-      assert(Intro_SaveData() === saveData, "saveData " + saveData);
+      assert(introSaveData() === saveData, "saveData " + saveData);
     }
   } finally {
     delete globalThis.navigator.connection;
@@ -863,7 +863,7 @@ Deno.test("Intro_Gate fetches nothing else until a button is pressed", async () 
   const env = fakeEnv();
   const calls = await withFetchRecorder(async (calls) => {
     let base;
-    const gate = Intro_Gate(params(""), env).then((b) => {
+    const gate = introGate(params(""), env).then((b) => {
       base = b;
     });
     await settle();
@@ -893,7 +893,7 @@ Deno.test("Intro_Gate fetches nothing else until a button is pressed", async () 
 Deno.test("Intro_Gate downloads LibreQuake only when its button is pressed", async () => {
   const env = fakeEnv();
   await withFetchRecorder(async (calls) => {
-    const gate = Intro_Gate(params(""), env);
+    const gate = introGate(params(""), env);
     await settle();
     await settle();
     assert(env.installs.length === 0, "no download before the click");
@@ -908,7 +908,7 @@ Deno.test("Intro_Gate downloads LibreQuake only when its button is pressed", asy
 
 Deno.test("Intro_Gate offers the first episode alone as the smaller download", async () => {
   const env = fakeEnv();
-  const gate = Intro_Gate(params(""), env);
+  const gate = introGate(params(""), env);
   await settle();
   await settle();
   env.document.button(/^First episode only \(56 MB, 79 MB stored\)/).click();
@@ -923,7 +923,7 @@ Deno.test("Intro_Gate keeps the page up after a failed download, and can retry",
       tries++;
       return tries === 1 ?
         Promise.reject(
-          new LQ_Error(
+          new LQError(
             "http",
             "the download isn't available from this site yet",
           ),
@@ -932,7 +932,7 @@ Deno.test("Intro_Gate keeps the page up after a failed download, and can retry",
     },
   });
   let base;
-  const gate = Intro_Gate(params(""), env).then((b) => {
+  const gate = introGate(params(""), env).then((b) => {
     base = b;
   });
   await settle();
@@ -953,7 +953,7 @@ Deno.test("Intro_Gate: a returning player with LibreQuake goes straight in", asy
     store: fakeStore(INSTALLED),
   });
   const calls = await withFetchRecorder(async () => {
-    assert(await Intro_Gate(params(""), env) === "librequake", "LibreQuake");
+    assert(await introGate(params(""), env) === "librequake", "LibreQuake");
   });
   assert(env.document.getElementById("intro") === null, "no page");
   assert(calls.length === 0, "nothing fetched");
@@ -961,7 +961,7 @@ Deno.test("Intro_Gate: a returning player with LibreQuake goes straight in", asy
 
 Deno.test("Intro_Gate: a link that names its content gets one Play button", async () => {
   const env = fakeEnv({ store: fakeStore(INSTALLED) });
-  const gate = Intro_Gate(params("?room=abc"), env);
+  const gate = introGate(params("?room=abc"), env);
   await settle();
   await settle();
   const labels = env.document.buttons().map((b) => b.textContent);
@@ -979,7 +979,7 @@ Deno.test("Intro_Gate: ?base=id1 with nothing stored offers LibreQuake", async (
     storage: { [INTRO_PLAYED_KEY]: "1" },
     store: fakeStore(INSTALLED),
   });
-  const gate = Intro_Gate(params("?base=id1"), env);
+  const gate = introGate(params("?base=id1"), env);
   await settle();
   await settle();
   assert(env.document.getElementById("intro") !== null, "page shown");
@@ -994,7 +994,7 @@ Deno.test("Intro_Gate: ?base=id1 with pak0 stored plays id's data", async () => 
     storage: { [INTRO_PLAYED_KEY]: "1" },
     store: fakeStore({ "static/pak0.pak": new Blob(["PACK"]) }),
   });
-  assert(await Intro_Gate(params("?base=id1"), env) === null, "id's data");
+  assert(await introGate(params("?base=id1"), env) === null, "id's data");
   assert(env.document.getElementById("intro") === null, "no page");
 });
 
@@ -1003,7 +1003,7 @@ Deno.test("Intro_Gate: remembered id's data with nothing stored falls back to Li
     storage: { [INTRO_PLAYED_KEY]: "1", [UD_CHOICE_KEY]: "id1" },
     store: fakeStore(INSTALLED),
   });
-  assert(await Intro_Gate(params(""), env) === "librequake", "LibreQuake");
+  assert(await introGate(params(""), env) === "librequake", "LibreQuake");
   assert(env.document.getElementById("intro") === null, "no page");
 });
 
@@ -1011,7 +1011,7 @@ Deno.test("Intro_Gate offers Quake by name when id1's pak0 is stored", async () 
   const env = fakeEnv({
     store: fakeStore({ "static/pak0.pak": new Blob(["PACK"]) }),
   });
-  const gate = Intro_Gate(params(""), env);
+  const gate = introGate(params(""), env);
   await settle();
   await settle();
   env.document.button(/^Play Quake \(shareware\)$/).click();
@@ -1026,7 +1026,7 @@ Deno.test("Intro_Gate offers registered Quake by name when pak1 is stored too", 
       "static/pak1.pak": new Blob(["PACK"]),
     }),
   });
-  const gate = Intro_Gate(params(""), env);
+  const gate = introGate(params(""), env);
   await settle();
   await settle();
   env.document.button(/^Play Quake \(registered\)$/).click();
@@ -1197,7 +1197,7 @@ function headFetch(answers) {
 
 Deno.test("Intro_IsDevHost: this machine only", () => {
   for (const h of ["localhost", "127.0.0.1", "[::1]"]) {
-    assert(Intro_IsDevHost(h), h);
+    assert(introIsDevHost(h), h);
   }
   for (
     const h of [
@@ -1210,13 +1210,13 @@ Deno.test("Intro_IsDevHost: this machine only", () => {
       "",
     ]
   ) {
-    assert(Intro_IsDevHost(h) === false, h);
+    assert(introIsDevHost(h) === false, h);
   }
 });
 
 Deno.test("Intro_LocalPaks asks nothing on another host", async () => {
   const f = headFetch({ "static/pak0.pak": { status: 200 } });
-  const local = await Intro_LocalPaks("quake.anglezarke.games", f.fetch);
+  const local = await introLocalPaks("quake.anglezarke.games", f.fetch);
   assert(local.pak0 === false && local.pak1 === false, "none");
   assert(f.calls.length === 0, "no request: " + JSON.stringify(f.calls));
 });
@@ -1226,7 +1226,7 @@ Deno.test("Intro_LocalPaks: HEAD for static/'s id1 paks on a dev host", async ()
     "static/pak0.pak": { status: 200 },
     "static/pak1.pak": { status: 200 },
   });
-  let local = await Intro_LocalPaks("localhost", f.fetch);
+  let local = await introLocalPaks("localhost", f.fetch);
   assert(local.pak0 && local.pak1, "both: " + JSON.stringify(local));
   assert(f.calls.every((c) => c.method === "HEAD"), "HEAD only");
   assert(
@@ -1235,7 +1235,7 @@ Deno.test("Intro_LocalPaks: HEAD for static/'s id1 paks on a dev host", async ()
   );
 
   f = headFetch({ "static/pak0.pak": { status: 200 } });
-  local = await Intro_LocalPaks("127.0.0.1", f.fetch);
+  local = await introLocalPaks("127.0.0.1", f.fetch);
   assert(local.pak0 && local.pak1 === false, "pak0 alone");
 
   // no pak0: pak1 isn't asked about
@@ -1243,25 +1243,25 @@ Deno.test("Intro_LocalPaks: HEAD for static/'s id1 paks on a dev host", async ()
     "static/pak0.pak": { status: 404 },
     "static/pak1.pak": { status: 200 },
   });
-  local = await Intro_LocalPaks("[::1]", f.fetch);
+  local = await introLocalPaks("[::1]", f.fetch);
   assert(local.pak0 === false && local.pak1 === false, "404");
   assert(f.calls.length === 1, "pak1 not asked");
 
   // a server's HTML fallback for a missing file
   f = headFetch({ "static/pak0.pak": { status: 200, type: "text/html" } });
-  local = await Intro_LocalPaks("localhost", f.fetch);
+  local = await introLocalPaks("localhost", f.fetch);
   assert(local.pak0 === false, "HTML isn't a pak");
 
   // the request fails
   f = headFetch({});
-  local = await Intro_LocalPaks("localhost", f.fetch);
+  local = await introLocalPaks("localhost", f.fetch);
   assert(local.pak0 === false, "network error");
 });
 
 Deno.test("Intro_Gate offers Quake from static/ on a dev host with nothing stored", async () => {
   const env = fakeEnv();
   env.localPaks = () => Promise.resolve({ pak0: true, pak1: true });
-  const gate = Intro_Gate(params(""), env);
+  const gate = introGate(params(""), env);
   await settle();
   await settle();
   env.document.button(/^Play Quake \(registered\)$/).click();
@@ -1271,7 +1271,7 @@ Deno.test("Intro_Gate offers Quake from static/ on a dev host with nothing store
 Deno.test("Intro_Gate: ?base=id1 plays static/'s paks on a dev host", async () => {
   const env = fakeEnv({ storage: { [INTRO_PLAYED_KEY]: "1" } });
   env.localPaks = () => Promise.resolve({ pak0: true, pak1: false });
-  assert(await Intro_Gate(params("?base=id1"), env) === null, "id's data");
+  assert(await introGate(params("?base=id1"), env) === null, "id's data");
   assert(env.document.getElementById("intro") === null, "no page");
 });
 
@@ -1285,7 +1285,7 @@ Deno.test("Intro_Gate doesn't ask static/ when id1's pak0 is stored", async () =
     asked = true;
     return Promise.resolve({ pak0: false, pak1: false });
   };
-  assert(await Intro_Gate(params("?base=id1"), env) === null, "id's data");
+  assert(await introGate(params("?base=id1"), env) === null, "id's data");
   assert(asked === false, "not asked");
 });
 
@@ -1297,7 +1297,7 @@ Deno.test("Intro_Gate doesn't ask static/ when the URL names another base", asyn
     return Promise.resolve({ pak0: true, pak1: true });
   };
   // the gate waits on LibreQuake's page; the probe would have run by now
-  Intro_Gate(params("?base=librequake"), env);
+  introGate(params("?base=librequake"), env);
   await settle();
   await settle();
   assert(asked === false, "not asked");
@@ -1347,12 +1347,12 @@ Deno.test("Intro_LocalLibreQuake: HEAD for static/'s LibreQuake on a dev host on
   const path = "static/librequake/id1/pak0.pak";
   let f = headFetch({ [path]: { status: 200 } });
   assert(
-    await Intro_LocalLibreQuake("quake.anglezarke.games", f.fetch) === false,
+    await introLocalLibreQuake("quake.anglezarke.games", f.fetch) === false,
     "another host",
   );
   assert(f.calls.length === 0, "no request: " + JSON.stringify(f.calls));
 
-  assert(await Intro_LocalLibreQuake("127.0.0.1", f.fetch), "served");
+  assert(await introLocalLibreQuake("127.0.0.1", f.fetch), "served");
   assert(
     f.calls.length === 1 && f.calls[0].path === path &&
       f.calls[0].method === "HEAD",
@@ -1360,16 +1360,16 @@ Deno.test("Intro_LocalLibreQuake: HEAD for static/'s LibreQuake on a dev host on
   );
 
   f = headFetch({ [path]: { status: 404 } });
-  assert(await Intro_LocalLibreQuake("localhost", f.fetch) === false, "404");
+  assert(await introLocalLibreQuake("localhost", f.fetch) === false, "404");
   f = headFetch({ [path]: { status: 200, type: "text/html" } });
-  assert(await Intro_LocalLibreQuake("localhost", f.fetch) === false, "HTML");
+  assert(await introLocalLibreQuake("localhost", f.fetch) === false, "HTML");
   f = headFetch({});
-  assert(await Intro_LocalLibreQuake("[::1]", f.fetch) === false, "error");
+  assert(await introLocalLibreQuake("[::1]", f.fetch) === false, "error");
 });
 
 Deno.test("Intro_Decide: a devMap link to LibreQuake skips a first visit's page", () => {
   const decide = (q, devMap, installed = true) =>
-    Intro_Decide({
+    introDecide({
       params: params(q),
       played: false,
       choice: null,
@@ -1385,7 +1385,7 @@ Deno.test("Intro_Decide: a devMap link to LibreQuake skips a first visit's page"
 Deno.test("Intro_Gate plays static/'s LibreQuake on a dev host without a download", async () => {
   const env = fakeEnv();
   env.localLibreQuake = () => Promise.resolve(true);
-  const gate = Intro_Gate(params(""), env);
+  const gate = introGate(params(""), env);
   await settle();
   await settle();
   assert(env.document.getElementById("intro") !== null, "first visit: page");
@@ -1402,7 +1402,7 @@ Deno.test("Intro_Gate: a ?map= link on a dev host serving LibreQuake skips the p
   const env = fakeEnv();
   env.localLibreQuake = () => Promise.resolve(true);
   const q = "?map=lq_e1m1&renderer=webgl";
-  assert(await Intro_Gate(params(q), env) === "librequake", "LibreQuake");
+  assert(await introGate(params(q), env) === "librequake", "LibreQuake");
   assert(env.document.getElementById("intro") === null, "no page");
   assert(env.installs.length === 0, "nothing installed");
   assert(!env.local.has(INTRO_PLAYED_KEY), "no played state written");
@@ -1410,7 +1410,7 @@ Deno.test("Intro_Gate: a ?map= link on a dev host serving LibreQuake skips the p
   // not served: the first visit still asks
   const env2 = fakeEnv();
   env2.localLibreQuake = () => Promise.resolve(false);
-  Intro_Gate(params(q), env2);
+  introGate(params(q), env2);
   await settle();
   await settle();
   assert(env2.document.getElementById("intro") !== null, "page shown");
@@ -1427,17 +1427,17 @@ Deno.test("Intro_Gate doesn't ask static/ for LibreQuake when it's stored or not
     store: fakeStore(INSTALLED),
   });
   env.localLibreQuake = probe;
-  assert(await Intro_Gate(params(""), env) === "librequake", "stored");
+  assert(await introGate(params(""), env) === "librequake", "stored");
   const env2 = fakeEnv({ storage: { [INTRO_PLAYED_KEY]: "1" } });
   env2.localLibreQuake = probe;
   assert(
-    await Intro_Gate(params("?base=rerelease"), env2) === "rerelease",
+    await introGate(params("?base=rerelease"), env2) === "rerelease",
     "rerelease",
   );
   assert(asked === 0, "asked " + asked + " times");
 });
 
-// ?game= through url_config.ts (URLCfg_Game), as src/app/main.ts reads it: a name
+// ?game= through url_config.ts (urlCfgGame), as src/app/main.ts reads it: a name
 // url_config.ts ignores asks the intro page for nothing, so the page neither
 // says the link needs id's data nor names a pack.
 
@@ -1460,7 +1460,7 @@ const REFUSED = [
 Deno.test("Intro_Want: a refused ?game= asks for nothing", () => {
   for (const q of REFUSED) {
     for (const id1 of [false, true]) {
-      const want = Intro_Want(params(q), null, id1);
+      const want = introWant(params(q), null, id1);
       assert(
         want.base === "icaro" && want.named === false &&
           want.missing !== true,
@@ -1468,20 +1468,20 @@ Deno.test("Intro_Want: a refused ?game= asks for nothing", () => {
       );
     }
     // the last pick still counts, as with no ?game= at all
-    const picked = Intro_Want(params(q), "id1", true);
+    const picked = introWant(params(q), "id1", true);
     assert(picked.base === null && picked.named === false, q + " picked id1");
   }
 });
 
 Deno.test("Intro_Want: an accepted ?game= still asks for id's data", () => {
   for (const q of ["?game=hipnotic", "?game=ROGUE", "?game=nosuchdir"]) {
-    const missing = Intro_Want(params(q), null, false);
+    const missing = introWant(params(q), null, false);
     assert(
       missing.base === "librequake" && missing.named === true &&
         missing.missing === true,
       q + " without id1: " + JSON.stringify(missing),
     );
-    const present = Intro_Want(params(q), null, true);
+    const present = introWant(params(q), null, true);
     assert(
       present.base === null && present.missing === false,
       q + " with id1: " + JSON.stringify(present),
@@ -1491,7 +1491,7 @@ Deno.test("Intro_Want: an accepted ?game= still asks for id's data", () => {
 
 Deno.test("Intro_Decide: a returning player isn't stopped by a refused ?game=", () => {
   for (const q of REFUSED) {
-    const d = Intro_Decide({
+    const d = introDecide({
       params: params(q),
       played: true,
       choice: null,
@@ -1500,7 +1500,7 @@ Deno.test("Intro_Decide: a returning player isn't stopped by a refused ?game=", 
     });
     assert(d.start === "librequake", q + ": " + JSON.stringify(d));
   }
-  const pack = Intro_Decide({
+  const pack = introDecide({
     params: params("?game=hipnotic"),
     played: true,
     choice: null,
@@ -1544,7 +1544,7 @@ Deno.test("Intro_Gate: a refused ?game= goes straight in for a returning player,
       persist: () => {},
     };
     assert(
-      await Intro_Gate(params("?game=../x"), env) === "librequake",
+      await introGate(params("?game=../x"), env) === "librequake",
       "LibreQuake",
     );
   } finally {
@@ -1589,7 +1589,7 @@ const key = (env, name, target, extra = {}) => {
 
 Deno.test("Intro_PadStep: a direction acts going down, a press when let go", () => {
   const state = { down: null, armed: 0, polls: 0 };
-  const step = (pad) => Intro_PadStep(state, pad);
+  const step = (pad) => introPadStep(state, pad);
   assert(step(padWith()) === 0, "first poll");
   assert(step(padWith([PAD_DOWN])) === INTRO_PAD_NEXT, "down");
   assert(step(padWith([PAD_DOWN])) === 0, "held: once");
@@ -1606,7 +1606,7 @@ Deno.test("Intro_PadStep: a direction acts going down, a press when let go", () 
 
 Deno.test("Intro_PadStep: the left stick counts past 0.6 until back under 0.3", () => {
   const state = { down: 0, armed: 0, polls: 0 };
-  const stick = (x, y) => Intro_PadStep(state, padWith([], [x, y]));
+  const stick = (x, y) => introPadStep(state, padWith([], [x, y]));
   assert(stick(0, 0.5) === 0, "not far enough");
   assert(stick(0, 0.7) === INTRO_PAD_NEXT, "down");
   assert(stick(0, 0.4) === 0, "still down");
@@ -1624,46 +1624,46 @@ Deno.test("Intro_PadStep: a button held before the launcher, or a pad that goes,
   // poll, or a few polls on
   for (const empty of [0, 3]) {
     const state = fresh();
-    for (let i = 0; i < empty; i++) Intro_PadStep(state, null);
-    assert(Intro_PadStep(state, padWith([PAD_A])) === 0, "turns up");
-    assert(Intro_PadStep(state, padWith()) === 0, "let go: not ours");
-    Intro_PadStep(state, padWith([PAD_A]));
-    assert(Intro_PadStep(state, padWith()) === INTRO_PAD_PRESS, "the next");
+    for (let i = 0; i < empty; i++) introPadStep(state, null);
+    assert(introPadStep(state, padWith([PAD_A])) === 0, "turns up");
+    assert(introPadStep(state, padWith()) === 0, "let go: not ours");
+    introPadStep(state, padWith([PAD_A]));
+    assert(introPadStep(state, padWith()) === INTRO_PAD_PRESS, "the next");
   }
 
   // much later, a pad turns up because it was pressed
   let state = fresh();
-  for (let i = 0; i < INTRO_PAD_SETTLE; i++) Intro_PadStep(state, null);
-  Intro_PadStep(state, padWith([PAD_A]));
-  assert(Intro_PadStep(state, padWith()) === INTRO_PAD_PRESS, "its press");
+  for (let i = 0; i < INTRO_PAD_SETTLE; i++) introPadStep(state, null);
+  introPadStep(state, padWith([PAD_A]));
+  assert(introPadStep(state, padWith()) === INTRO_PAD_PRESS, "its press");
 
   // unplugged while held
   state = { down: 0, armed: 0, polls: 0 };
-  Intro_PadStep(state, padWith([PAD_A]));
-  assert(Intro_PadStep(state, null) === 0, "gone");
-  assert(Intro_PadStep(state, padWith()) === 0, "back, nothing let go");
+  introPadStep(state, padWith([PAD_A]));
+  assert(introPadStep(state, null) === 0, "gone");
+  assert(introPadStep(state, padWith()) === 0, "back, nothing let go");
 
   // A and Start both down: one press, once both are up
   state = { down: 0, armed: 0, polls: 0 };
-  Intro_PadStep(state, padWith([PAD_A, PAD_START]));
-  assert(Intro_PadStep(state, padWith([PAD_START])) === 0, "one still held");
-  assert(Intro_PadStep(state, padWith()) === INTRO_PAD_PRESS, "both up");
+  introPadStep(state, padWith([PAD_A, PAD_START]));
+  assert(introPadStep(state, padWith([PAD_START])) === 0, "one still held");
+  assert(introPadStep(state, padWith()) === INTRO_PAD_PRESS, "both up");
 });
 
 Deno.test("Intro_FirstPad skips empty slots and unplugged pads", () => {
   const pad = padWith();
-  assert(Intro_FirstPad([null, { connected: false }, pad]) === pad, "third");
-  assert(Intro_FirstPad([null]) === null, "none");
+  assert(introFirstPad([null, { connected: false }, pad]) === pad, "third");
+  assert(introFirstPad([null]) === null, "none");
 });
 
 Deno.test("Intro_NextFocus stops at the ends and starts from either", () => {
   const list = ["a", "b", "c"];
-  assert(Intro_NextFocus(list, "a", 1) === "b", "on");
-  assert(Intro_NextFocus(list, "c", 1) === null, "end");
-  assert(Intro_NextFocus(list, "a", -1) === null, "start");
-  assert(Intro_NextFocus(list, null, 1) === "a", "from nowhere, forward");
-  assert(Intro_NextFocus(list, "x", -1) === "c", "from nowhere, back");
-  assert(Intro_NextFocus([], null, 1) === null, "empty");
+  assert(introNextFocus(list, "a", 1) === "b", "on");
+  assert(introNextFocus(list, "c", 1) === null, "end");
+  assert(introNextFocus(list, "a", -1) === null, "start");
+  assert(introNextFocus(list, null, 1) === "a", "from nowhere, forward");
+  assert(introNextFocus(list, "x", -1) === "c", "from nowhere, back");
+  assert(introNextFocus([], null, 1) === null, "empty");
 });
 
 Deno.test("Intro_Gate: a gamepad reaches every control and Play, then is left alone", async () => {

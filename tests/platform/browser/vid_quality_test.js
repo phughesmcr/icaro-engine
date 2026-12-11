@@ -4,7 +4,7 @@ import { rState } from "../../../src/render/r_state.ts";
 // dlight bucket cap and the particle limit.
 
 await import("../../../src/render/gl_rsurf.ts"); // load the renderer graph first (import cycle)
-const { VID_CheckPixelRatio } = await import(
+const { vidCheckPixelRatio } = await import(
   "../../../src/platform/browser/vid.ts"
 );
 const { vid_dprcap } = await import("../../../src/platform/vid_state.ts");
@@ -86,18 +86,18 @@ Deno.test("VID_CheckPixelRatio fires a resize when vid_dprcap changes", () => {
     },
   };
   try {
-    VID_CheckPixelRatio();
+    vidCheckPixelRatio();
     const base = events;
-    VID_CheckPixelRatio();
+    vidCheckPixelRatio();
     assertEqual(events, base, "no change, no event");
     vid_dprcap.value = 1;
-    VID_CheckPixelRatio();
+    vidCheckPixelRatio();
     assertEqual(events, base + 1, "changed");
-    VID_CheckPixelRatio();
+    vidCheckPixelRatio();
     assertEqual(events, base + 1, "once per change");
   } finally {
     vid_dprcap.value = oldValue;
-    VID_CheckPixelRatio();
+    vidCheckPixelRatio();
     if (oldWindow === undefined) delete globalThis.window;
     else globalThis.window = oldWindow;
   }

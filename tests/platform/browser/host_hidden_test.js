@@ -7,39 +7,39 @@
 import { assertEqual } from "../../support/assert.js";
 import {
   HOSTHIDDEN_BACK_MESSAGE,
-  HostHidden_ChooseDriver,
-  HostHidden_Driver,
-  HostHidden_Init,
-  HostHidden_IsHosting,
-  HostHidden_SetHidden,
-  HostHidden_SetHosting,
-  HostHidden_TellJoiners,
   HOSTHIDDEN_TICK_MS,
   HOSTHIDDEN_WAKE_REASON,
+  hostHiddenChooseDriver,
+  hostHiddenDriver,
+  hostHiddenInit,
+  hostHiddenIsHosting,
+  hostHiddenSetHidden,
+  hostHiddenSetHosting,
+  hostHiddenTellJoiners,
   HOSTSTALL_IDLE_MS,
-  HostStall_LoopFrame,
   HOSTSTALL_MIN_IDLE_MS,
-  HostStall_New,
   HOSTSTALL_RECOVER_FRAMES,
   HOSTSTALL_RETRY_GAP_MS,
-  HostStall_RetryDelay,
-  HostStall_TickDue,
-  HostStall_TickFrame,
+  hostStallLoopFrame,
+  hostStallNew,
+  hostStallRetryDelay,
+  hostStallTickDue,
+  hostStallTickFrame,
 } from "../../../src/platform/browser/host_hidden.ts";
 import { dynresState } from "../../../src/render/vid_dynres.ts";
 import { SizeBuf, szAlloc } from "../../../src/core/common/common.ts";
 import { svc_print } from "../../../src/games/shared/protocol.ts";
 import { svs } from "../../../src/core/server/server.ts";
 import {
-  WakeLock_IsHeldFor,
-  WakeLock_SetPlatform,
+  wakeLockIsHeldFor,
+  wakeLockSetPlatform,
 } from "../../../src/platform/browser/wake_lock.ts";
 
 Deno.test("HostHidden_ChooseDriver: only a host needs a ticker", () => {
-  assertEqual(HostHidden_ChooseDriver(false, true), "raf", "not hosting");
-  assertEqual(HostHidden_ChooseDriver(false, false), "raf", "nor Worker");
-  assertEqual(HostHidden_ChooseDriver(true, true), "worker", "host");
-  assertEqual(HostHidden_ChooseDriver(true, false), "timer", "no Worker");
+  assertEqual(hostHiddenChooseDriver(false, true), "raf", "not hosting");
+  assertEqual(hostHiddenChooseDriver(false, false), "raf", "nor Worker");
+  assertEqual(hostHiddenChooseDriver(true, true), "worker", "host");
+  assertEqual(hostHiddenChooseDriver(true, false), "timer", "no Worker");
 });
 
 // A host on a fake clock: animation frames every rafMs (0: none), ticks every
@@ -68,7 +68,7 @@ function simulate(st, { rafMs, frameMs = 5, from = 0, ms = 10000 }) {
   while (Math.min(raf, tick, nextExtra()) < end) {
     if (raf <= Math.min(tick, nextExtra())) {
       const start = Math.max(raf, free);
-      HostStall_LoopFrame(st, start, run(start));
+      hostStallLoopFrame(st, start, run(start));
       out.loop++;
       // the next one is asked for once this one has run
       while (raf < free) raf += rafMs;
@@ -77,12 +77,12 @@ function simulate(st, { rafMs, frameMs = 5, from = 0, ms = 10000 }) {
       if (nextExtra() < tick) extra.shift();
       else tick += HOSTHIDDEN_TICK_MS;
       const idle = start - st.frameEnd;
-      if (HostStall_TickDue(st, start, false, false)) {
+      if (hostStallTickDue(st, start, false, false)) {
         out.idle = Math.min(out.idle, idle);
-        HostStall_TickFrame(st, start, run(start));
+        hostStallTickFrame(st, start, run(start));
         out.ticks++;
       } else {
-        const delay = HostStall_RetryDelay(st, start);
+        const delay = hostStallRetryDelay(st, start);
         if (delay > 0) extra.push(start + delay);
         extra.sort((a, b) => a - b);
       }
@@ -98,7 +98,7 @@ Deno.test("HostStall: a shown host with few animation frames keeps real time", (
       // not covered: a loop that is over 100 ms apart yet leaves the page idle
       // too briefly to be seen as stalled
       if (rafMs === 113 && frameMs > rafMs - 40) continue;
-      const st = HostStall_New(0);
+      const st = hostStallNew(0);
       // long frames can lose time once, as the stall is first seen
       const warm = simulate(st, { rafMs, frameMs, ms: 2000 });
       const out = simulate(st, { rafMs, frameMs, from: warm.end });
@@ -123,13 +123,13 @@ Deno.test("HostStall: ticks run no frame beside a keeping-up animation loop", ()
   for (
     const [rafMs, frameMs] of [[8.3, 3], [16.7, 5], [33.3, 5], [66.7, 62]]
   ) {
-    const out = simulate(HostStall_New(0), { rafMs, frameMs });
+    const out = simulate(hostStallNew(0), { rafMs, frameMs });
     assertEqual(out.ticks, 0, "tick frames at rAF " + rafMs);
   }
 });
 
 Deno.test("HostStall: the ticks stop once the animation loop is back", () => {
-  const st = HostStall_New(0);
+  const st = hostStallNew(0);
   const slow = simulate(st, { rafMs: 500 });
   assertEqual(st.stalled, true, "stalled");
   const back = simulate(st, { rafMs: 16.7, from: slow.end, ms: 1000 });
@@ -137,75 +137,75 @@ Deno.test("HostStall: the ticks stop once the animation loop is back", () => {
   if (back.ticks > 3) throw new Error("ticks after recovery: " + back.ticks);
 
   // a slow machine's loop recovers too: tick frames aren't its lateness
-  const heavy = HostStall_New(0);
+  const heavy = hostStallNew(0);
   const gone = simulate(heavy, { rafMs: 0, frameMs: 30, ms: 1000 });
   simulate(heavy, { rafMs: 33.3, frameMs: 30, from: gone.end, ms: 1000 });
   assertEqual(heavy.stalled, false, "slow machine recovered");
 });
 
 Deno.test("HostStall: one late animation frame doesn't end a stall", () => {
-  const st = HostStall_New(0);
+  const st = hostStallNew(0);
   assertEqual(
-    HostStall_TickDue(st, HOSTSTALL_IDLE_MS - 1, false, false),
+    hostStallTickDue(st, HOSTSTALL_IDLE_MS - 1, false, false),
     false,
     "not yet",
   );
   assertEqual(
-    HostStall_TickDue(st, HOSTSTALL_IDLE_MS, false, false),
+    hostStallTickDue(st, HOSTSTALL_IDLE_MS, false, false),
     true,
     "stalled",
   );
   let t = 100;
   for (let i = 1; i < HOSTSTALL_RECOVER_FRAMES; i++) {
     t += 10;
-    HostStall_LoopFrame(st, t, t);
+    hostStallLoopFrame(st, t, t);
     assertEqual(st.stalled, true, "frame " + i);
   }
-  HostStall_LoopFrame(st, t += 500, t); // late: the count starts again
+  hostStallLoopFrame(st, t += 500, t); // late: the count starts again
   for (let i = 1; i <= HOSTSTALL_RECOVER_FRAMES; i++) {
     t += 10;
-    HostStall_LoopFrame(st, t, t);
+    hostStallLoopFrame(st, t, t);
   }
   assertEqual(st.stalled, false, "recovered");
 });
 
 Deno.test("HostStall: queued ticks, hidden pages and WebXR", () => {
-  const st = HostStall_New(0);
-  HostStall_TickFrame(st, 100, 200); // a long frame
+  const st = hostStallNew(0);
+  hostStallTickFrame(st, 100, 200); // a long frame
   assertEqual(
-    HostStall_TickDue(st, 200 + HOSTSTALL_MIN_IDLE_MS - 1, false, false),
+    hostStallTickDue(st, 200 + HOSTSTALL_MIN_IDLE_MS - 1, false, false),
     false,
     "a tick queued behind it",
   );
   assertEqual(
-    HostStall_TickDue(st, 200 + HOSTSTALL_MIN_IDLE_MS, false, false),
+    hostStallTickDue(st, 200 + HOSTSTALL_MIN_IDLE_MS, false, false),
     true,
     "the next one",
   );
-  assertEqual(HostStall_TickDue(st, 200, true, false), true, "hidden: all");
+  assertEqual(hostStallTickDue(st, 200, true, false), true, "hidden: all");
   // one more tick is asked for after a dropped one, once for each frame
   st.asked = false;
   assertEqual(
-    HostStall_RetryDelay(st, 201),
+    hostStallRetryDelay(st, 201),
     HOSTSTALL_MIN_IDLE_MS,
     "overdue",
   );
-  assertEqual(HostStall_RetryDelay(st, 201), 0, "already asked");
-  HostStall_TickFrame(st, 300, 345);
+  assertEqual(hostStallRetryDelay(st, 201), 0, "already asked");
+  hostStallTickFrame(st, 300, 345);
   assertEqual(
-    HostStall_RetryDelay(st, 346),
+    hostStallRetryDelay(st, 346),
     HOSTSTALL_RETRY_GAP_MS - 46,
     "timed from the frame's start",
   );
-  assertEqual(HostStall_RetryDelay(HostStall_New(0), 1), 0, "not stalled");
-  assertEqual(HostStall_TickDue(st, 5000, false, true), false, "WebXR");
-  assertEqual(HostStall_TickDue(st, 5000, true, true), false, "hidden, XR");
+  assertEqual(hostStallRetryDelay(hostStallNew(0), 1), 0, "not stalled");
+  assertEqual(hostStallTickDue(st, 5000, false, true), false, "WebXR");
+  assertEqual(hostStallTickDue(st, 5000, true, true), false, "hidden, XR");
 });
 
 Deno.test("HostHidden: hosting holds the wake lock and drives hidden frames", async () => {
-  WakeLock_SetPlatform(null, null);
+  wakeLockSetPlatform(null, null);
   const frames = [];
-  const loopFrame = HostHidden_Init((t) => {
+  const loopFrame = hostHiddenInit((t) => {
     frames.push(t);
     dynresState.last = t / 1000; // as a rendered frame samples
   });
@@ -226,21 +226,21 @@ Deno.test("HostHidden: hosting holds the wake lock and drives hidden frames", as
   const log = console.log;
   console.log = () => {};
   try {
-    HostHidden_SetHidden(true);
-    assertEqual(HostHidden_Driver(), "raf", "hidden, not hosting");
+    hostHiddenSetHidden(true);
+    assertEqual(hostHiddenDriver(), "raf", "hidden, not hosting");
     assertEqual(frames.length, 0, "no flush without a room");
-    HostHidden_SetHidden(false);
+    hostHiddenSetHidden(false);
     await new Promise((r) => setTimeout(r, HOSTHIDDEN_TICK_MS * 3));
     assertEqual(frames.length, 0, "no ticks without a room");
 
-    HostHidden_SetHosting(true);
-    assertEqual(HostHidden_IsHosting(), true, "hosting");
+    hostHiddenSetHosting(true);
+    assertEqual(hostHiddenIsHosting(), true, "hosting");
     assertEqual(
-      WakeLock_IsHeldFor(HOSTHIDDEN_WAKE_REASON),
+      wakeLockIsHeldFor(HOSTHIDDEN_WAKE_REASON),
       true,
       "wake lock reason",
     );
-    const driver = HostHidden_Driver();
+    const driver = hostHiddenDriver();
     if (driver !== "worker" && driver !== "timer") {
       throw new Error("a host has a ticker: " + driver);
     }
@@ -267,7 +267,7 @@ Deno.test("HostHidden: hosting holds the wake lock and drives hidden frames", as
     }
 
     before = frames.length;
-    HostHidden_SetHidden(true);
+    hostHiddenSetHidden(true);
     assertEqual(
       frames.length,
       before + 1,
@@ -282,7 +282,7 @@ Deno.test("HostHidden: hosting holds the wake lock and drives hidden frames", as
       if (frames[i] < frames[i - 1]) throw new Error("timestamps go back");
     }
 
-    HostHidden_SetHidden(false);
+    hostHiddenSetHidden(false);
     before = frames.length;
     ran = await animate(HOSTHIDDEN_TICK_MS * 4);
     if (frames.length - before > ran + 1) {
@@ -290,14 +290,14 @@ Deno.test("HostHidden: hosting holds the wake lock and drives hidden frames", as
     }
 
     // a room that ends while hidden stops the driver and the lock
-    HostHidden_SetHidden(true);
-    HostHidden_SetHosting(false);
-    assertEqual(HostHidden_Driver(), "raf", "room ended");
+    hostHiddenSetHidden(true);
+    hostHiddenSetHosting(false);
+    assertEqual(hostHiddenDriver(), "raf", "room ended");
     before = frames.length;
     await new Promise((r) => setTimeout(r, HOSTHIDDEN_TICK_MS * 3));
     assertEqual(frames.length, before, "no ticks once the room ends");
     assertEqual(
-      WakeLock_IsHeldFor(HOSTHIDDEN_WAKE_REASON),
+      wakeLockIsHeldFor(HOSTHIDDEN_WAKE_REASON),
       false,
       "lock released",
     );
@@ -315,12 +315,12 @@ Deno.test("HostHidden: hosting holds the wake lock and drives hidden frames", as
     svs.maxclients = 1;
     svs.clients = [joiner];
     try {
-      HostHidden_SetHosting(true);
-      const late = HostHidden_Driver();
+      hostHiddenSetHosting(true);
+      const late = hostHiddenDriver();
       if (late !== "worker" && late !== "timer") {
         throw new Error("room listed while hidden has a driver: " + late);
       }
-      HostHidden_SetHidden(false);
+      hostHiddenSetHidden(false);
       const told = new TextDecoder().decode(
         joiner.message.data.subarray(1, joiner.message.cursize - 1),
       );
@@ -330,8 +330,8 @@ Deno.test("HostHidden: hosting holds the wake lock and drives hidden frames", as
       svs.clients = saved.clients;
     }
   } finally {
-    HostHidden_SetHosting(false);
-    HostHidden_SetHidden(false);
+    hostHiddenSetHosting(false);
+    hostHiddenSetHidden(false);
     console.log = log;
   }
 });
@@ -357,7 +357,7 @@ Deno.test("HostHidden_TellJoiners: spawned remote clients only", () => {
   svs.maxclients = clients.length;
   svs.clients = clients;
   try {
-    assertEqual(HostHidden_TellJoiners("away\n"), 1, "one told");
+    assertEqual(hostHiddenTellJoiners("away\n"), 1, "one told");
     assertEqual(clients[0].message.cursize, 0, "not the host");
     assertEqual(clients[1].message.data[0], svc_print, "svc_print");
     assertEqual(

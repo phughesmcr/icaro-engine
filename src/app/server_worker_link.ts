@@ -38,8 +38,8 @@ import {
   type MsgPortDriver,
 } from "../platform/net/net_msgport.ts";
 import { clientHostState } from "../core/host/client_host.ts";
-import { RTC_SetHostRelay } from "../platform/browser/net/net_webrtc.ts";
-import { RTCRelay_Page } from "../platform/browser/net/net_rtcrelay.ts";
+import { rtcSetHostRelay } from "../platform/browser/net/net_webrtc.ts";
+import { rtcRelayPage } from "../platform/browser/net/net_rtcrelay.ts";
 import { host_hidden_port } from "../platform/ports/host_hidden_port.ts";
 import {
   Storage_GetSetting,
@@ -261,7 +261,7 @@ function createServerWorker(
   };
 
   // A room's joiners: their peer connections are here, the server there
-  const relay = RTCRelay_Page((message, transfer) =>
+  const relay = rtcRelayPage((message, transfer) =>
     driver.postControl(message, transfer)
   );
   const tellJoiners = (text: string): void => {
@@ -271,7 +271,7 @@ function createServerWorker(
   /**
    * The room hosted here, if any, ends with the server: hostShutdownServer
    * runs in the Worker, so the page's own (host.ts) doesn't get to
-   * onServerShutdown (net_rtclobby.ts RTCLobby_ServerShutdown). Before the
+   * onServerShutdown (net_rtclobby.ts rtcLobbyServerShutdown). Before the
    * room's map is up, as for the menu's "disconnect" ahead of it, that does
    * nothing.
    */
@@ -466,7 +466,7 @@ function createServerWorker(
       netSetLocalDriver(driver);
       setLocalServerLink(workerServer, link);
       hostSetWorkerTicker(ticker);
-      RTC_SetHostRelay(relay.relay);
+      rtcSetHostRelay(relay.relay);
       host_hidden_port.tellJoiners = tellJoiners;
       worker.onerror = (event) => {
         event.preventDefault();
@@ -488,7 +488,7 @@ function createServerWorker(
       hostSetWorkerTicker(null);
       setLocalServerLink(null, null);
       netSetLocalDriver(null);
-      RTC_SetHostRelay(null);
+      rtcSetHostRelay(null);
       host_hidden_port.tellJoiners = null;
       relay.closeAll();
       roomEnded();

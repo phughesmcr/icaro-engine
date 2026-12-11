@@ -48,10 +48,10 @@ import { cvarRegisterVariable } from "../core/console/cvar.ts";
 import {
   vid,
   VID_MaxScale,
-  VID_PhysicalHeight,
-  VID_SetDynamicScale,
-  VID_SetScaleDivisor,
   vid_state,
+  vidPhysicalHeight,
+  vidSetDynamicScale,
+  vidSetScaleDivisor,
 } from "../platform/vid_state.ts";
 import {
   type DynResStateLike,
@@ -71,7 +71,7 @@ export const vid_dynres = {
  * Ironwail r_scale (gl_rmain.c, registered in gl_rmisc.c R_Init): draws the
  * 3D view at 1/2, 1/3 or 1/4 (up to vid.maxscale) of the screen's resolution
  * for a pixelated look. Archived. Defined here because it sets the same
- * drawing buffer scale as vid_dynres (see VID_SetScaleDivisor).
+ * drawing buffer scale as vid_dynres (see vidSetScaleDivisor).
  */
 export const r_scale = {
   name: "r_scale",
@@ -343,14 +343,14 @@ export function vidDynResFrame(
 ): void {
   if (vid_state.renderer === null) return;
 
-  VID_SetScaleDivisor(
-    rScaleDivisor(r_scale.value, VID_MaxScale(VID_PhysicalHeight())),
+  vidSetScaleDivisor(
+    rScaleDivisor(r_scale.value, VID_MaxScale(vidPhysicalHeight())),
   );
 
   if (vid_dynres.value === 0 || hold === true) {
     if (dynresState.level !== 0) {
       dynresState.level = 0;
-      VID_SetDynamicScale(1);
+      vidSetDynamicScale(1);
     }
     dynresState.last = 0;
     return;
@@ -370,5 +370,5 @@ export function vidDynResFrame(
     maxfps,
     vid_state.touch_primary === true ? DYNRES_TOUCH_REFRESH : 0,
   );
-  if (level !== -1) VID_SetDynamicScale(DYNRES_STEPS[level]);
+  if (level !== -1) vidSetDynamicScale(DYNRES_STEPS[level]);
 }

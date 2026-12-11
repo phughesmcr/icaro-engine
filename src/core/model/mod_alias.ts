@@ -364,7 +364,7 @@ function Mod_LoadAllSkins(
   }
 
   const s = header.skinwidth * header.skinheight;
-  // no palette (the Deno server never runs VID_Init): no masks to make
+  // no palette (the Deno server never runs vidInit): no masks to make
   const splitFullbright = Mod_GetFullbright() > 0;
   // MF_HOLEY (QuakeSpasm/Ironwail TEXPREF_ALPHA): index 255 is transparent;
   // gl_mesh.ts alpha-tests these skins

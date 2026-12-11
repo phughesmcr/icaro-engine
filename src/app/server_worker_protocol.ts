@@ -107,7 +107,7 @@ export type SW_PageMessage =
   | { readonly t: "fetched"; readonly id: number; readonly ok: boolean }
   /**
    * svc_print to the room's joiners, not the host's own player
-   * (host_hidden.ts HostHidden_TellJoiners)
+   * (host_hidden.ts hostHiddenTellJoiners)
    */
   | { readonly t: "tell"; readonly text: string }
   /** A joiner's WebRTC channels, which the page holds (net_rtcrelay.ts) */

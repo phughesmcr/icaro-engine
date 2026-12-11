@@ -4,7 +4,7 @@
 //
 // This file holds only what the intro page needs: the engine, three.js and
 // the game modules are in src/app/engine_start.ts, which the page starts
-// loading at once but runs only after Intro_Gate, so the intro is drawn
+// loading at once but runs only after introGate, so the intro is drawn
 // without waiting for them (docs/perf/perf-bundle-2026-12.md).
 
 import { Sys_Error, Sys_Init, Sys_Printf } from "../platform/sys.ts";
@@ -14,13 +14,13 @@ import {
   Desktop_IsPresent,
 } from "../platform/desktop/adapter.ts";
 import {
-  URLCfg_Argv,
-  URLCfg_BaseDirs,
-  URLCfg_DefaultGameSearch,
-  URLCfg_Parse,
+  urlCfgArgv,
+  urlCfgBaseDirs,
+  urlCfgDefaultGameSearch,
+  urlCfgParse,
 } from "../platform/browser/url_config.ts";
-import { Intro_Gate } from "../platform/browser/intro.ts";
-import { PWA_InitLaunchQueue } from "../platform/browser/pwa_launch.ts";
+import { introGate } from "../platform/browser/intro.ts";
+import { pwaInitLaunchQueue } from "../platform/browser/pwa_launch.ts";
 import { Pak_OnPrefetched } from "../platform/pak_prefetch.ts";
 import { Products_Set } from "../platform/ports/products_port.ts";
 import { quakeProducts } from "../games/quake/products.ts";
@@ -30,11 +30,11 @@ Products_Set(quakeProducts);
 // Web-only: a page built for a fork's game directory (web/build/build.js
 // client-build-game) names it in a <meta>; a URL that names no
 // content gets ?base=icaro&game=<game> before anything reads it
-// (URLCfg_DefaultGameSearch), so the launcher, a reload and a shared link all
+// (urlCfgDefaultGameSearch), so the launcher, a reload and a shared link all
 // see the game
 function DefaultGame_Apply() {
   const meta = document.querySelector('meta[name="icaro-game"]');
-  const search = URLCfg_DefaultGameSearch(
+  const search = urlCfgDefaultGameSearch(
     location.search,
     meta !== null ? meta.getAttribute("content") : null,
   );
@@ -59,7 +59,7 @@ enginePromise.then((module) => {
 
 // web-only: set up before the game can rewrite the page's URL. No game runs
 // until the engine has loaded.
-PWA_InitLaunchQueue(
+pwaInitLaunchQueue(
   window,
   () => engine !== null && engine.Engine_IsPlaying(),
 );
@@ -114,7 +114,7 @@ async function main() {
   try {
     Sys_Init();
 
-    // Initialize desktop bridge before Intro_Gate and UD_MountPaks so disk
+    // Initialize desktop bridge before introGate and udMountPaks so disk
     // settings, disk userdata store, trusted WT cert hashes, and native CLI
     // argv are active from the start. Returns null in a standard browser tab.
     const desktop = await Desktop_Init();
@@ -122,10 +122,10 @@ async function main() {
     // Every URL parameter is checked in url_config.ts; the messages say
     // what it ignored
     const urlParams = new URLSearchParams(window.location.search);
-    const urlCfg = URLCfg_Parse(urlParams);
+    const urlCfg = urlCfgParse(urlParams);
     for (const message of urlCfg.messages) Sys_Printf("%s\n", message);
 
-    // On desktop, let native CLI -base/-basedir inform Intro_Gate without
+    // On desktop, let native CLI -base/-basedir inform introGate without
     // round-tripping untrusted URL parameters.
     const introParams = new URLSearchParams(urlParams);
     if (
@@ -137,7 +137,7 @@ async function main() {
 
     // No game starts, and neither LibreQuake nor a player's data is fetched,
     // before a person presses Play on the intro page
-    const base = await Intro_Gate(introParams);
+    const base = await introGate(introParams);
     let withGame = true;
     if (
       base === "librequake" && urlCfg.games.length > 0 && urlCfg.base === null
@@ -146,13 +146,13 @@ async function main() {
       // (the intro page said so): play LibreQuake without the pack
       withGame = false;
     }
-    const { basedir, id1dir, message: baseMessage } = URLCfg_BaseDirs(base);
+    const { basedir, id1dir, message: baseMessage } = urlCfgBaseDirs(base);
     if (baseMessage !== null) Sys_Printf("%s\n", baseMessage);
 
     // The desktop's command line picks the game when it has flags (argv[0] is
     // the program's name); without any, the page's ?game= does, as the
     // launcher's and the Game data panel's Play buttons set it
-    const urlArgv = URLCfg_Argv(urlCfg, withGame);
+    const urlArgv = urlCfgArgv(urlCfg, withGame);
     const argv = desktop !== null && desktop.argv.length > 0 &&
         (desktop.argv.length > 1 || urlArgv.length === 0) ?
       [...desktop.argv] :

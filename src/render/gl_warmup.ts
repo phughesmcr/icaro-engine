@@ -14,7 +14,7 @@
 
 import * as THREE from "three";
 import {
-  GL_ContextLost,
+  glContextLost,
   isXRActive,
   type RendererLike,
   vid_state,
@@ -161,10 +161,10 @@ async function rWarmupRun(
   extras: FogScene | null,
   generation: number,
 ): Promise<void> {
-  if (generation !== _generation || GL_ContextLost() === true) return;
+  if (generation !== _generation || glContextLost() === true) return;
   // rWarmupStart checked that the renderer has compileAsync
   await r.compileAsync!(s, view);
-  if (generation !== _generation || GL_ContextLost() === true) return;
+  if (generation !== _generation || glContextLost() === true) return;
   if (extras !== null && extras.children.length > 0) {
     await r.compileAsync!(extras, view);
   }
@@ -196,7 +196,7 @@ export function rWarmupStart(
   if (
     r === null || typeof r.compileAsync !== "function" ||
     s === null || cl === null || cl.worldmodel === null ||
-    isXRActive() === true || GL_ContextLost() === true
+    isXRActive() === true || glContextLost() === true
   ) return;
 
   const view = rWarmupCamera();

@@ -1,5 +1,5 @@
 // The Electron desktop host's LibreQuake fetch (desktop/files.js): the pinned
-// release URL, Range, and the page's install (LQ_Install) through the host,
+// release URL, Range, and the page's install (lqInstall) through the host,
 // with its SHA-256 check. The release site is a stand-in; nothing is fetched.
 
 import { assert } from "../../tests/support/assert.js";
@@ -7,9 +7,9 @@ import * as zip from "@zip.js/zip.js";
 import { Desktop_Handler, Desktop_ReleaseURL } from "../files.js";
 import { Desktop_StartHost } from "../host.js";
 import {
-  LQ_Error,
-  LQ_Install,
-  LQ_Installed,
+  LQError,
+  lqInstall,
+  lqInstalled,
 } from "../../src/platform/browser/librequake.ts";
 import {
   LQ_DOWNLOAD_BASE,
@@ -107,9 +107,9 @@ function memoryStore() {
   };
 }
 
-// LQ_Install as the page runs it, with the host answering its requests
+// lqInstall as the page runs it, with the host answering its requests
 function installThroughHost(release, handler, store) {
-  return LQ_Install(release, {
+  return lqInstall(release, {
     store,
     url: ORIGIN + LITE_PATH,
     fetch: (url, init) =>
@@ -231,9 +231,9 @@ Deno.test("desktop release: a zip with a bad hash from the site is refused and d
   } catch (e) {
     err = e;
   }
-  assert(err instanceof LQ_Error && err.kind === "hash", "refused: " + err);
+  assert(err instanceof LQError && err.kind === "hash", "refused: " + err);
   assert(store.files.size === 0, "nothing kept: " + [...store.files.keys()]);
-  assert(await LQ_Installed(store) === null, "not installed");
+  assert(await lqInstalled(store) === null, "not installed");
 });
 
 Deno.test("desktop release: the host gives its server Electron's net.fetch", async () => {

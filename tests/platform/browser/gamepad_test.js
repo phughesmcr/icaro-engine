@@ -41,13 +41,13 @@ const pad = {
   buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })),
 };
 
-// Runs one IN_Move with the sticks at the given axes; returns the move and
+// Runs one inMove with the sticks at the given axes; returns the move and
 // the yaw change (cl_yawspeed 140, hostFrametime 1, gp_look_yaw 1)
 function poll(axes) {
   pad.axes = axes;
   const move = { forwardmove: 0, sidemove: 0, upmove: 0 };
   cl.viewangles[YAW] = 0;
-  input.IN_Move(move);
+  input.inMove(move);
   return {
     forward: move.forwardmove,
     side: move.sidemove,
@@ -89,7 +89,7 @@ function withPad(settings, fn) {
   }
 }
 
-// IN_Init registers in_web.ts's cvars
+// inInit registers in_web.ts's cvars
 withInputDom(input, () => {});
 
 Deno.test("gamepad cvars are registered with Ironwail's names and the old feel as default", () => {
@@ -262,7 +262,7 @@ const pad_rumble = {
 // the page, kept for its handlers and for those that read document
 const page = makeInputDom();
 
-/** The input handlers IN_Init registered on the page for `type`. */
+/** The input handlers inInit registered on the page for `type`. */
 function handlersFor(type) {
   return [page.document, page.window, page.body].flatMap((target) =>
     target.listeners.get(type) ?? []
@@ -273,8 +273,8 @@ cmd.cbufInit();
 
 cmd.cmdInit();
 
-// IN_Init registers in_web.ts's cvars and lets IN_Commands run; do it once,
-// with no IN_Shutdown
+// inInit registers in_web.ts's cvars and lets inCommands run; do it once,
+// with no inShutdown
 withInputDom(input, () => {}, { dom: page, shutdown: false });
 
 let connected = true;
@@ -319,21 +319,21 @@ function withPadAndSound(fn) {
     const frame = () => {
       clock += 60;
       ctx.currentTime += 0.06;
-      input.IN_Commands();
+      input.inCommands();
     };
     // an unplugged pad forgets it was the last device used
     connected = false;
-    input.IN_Commands();
+    input.inCommands();
     connected = true;
     effects.length = 0;
     resets = 0;
     fn(ctx, frame, (ms) => {
       clock += ms;
       ctx.currentTime += ms / 1000;
-      input.IN_Commands();
+      input.inCommands();
     });
   } finally {
-    input.IN_ClearAllStates();
+    input.inClearAllStates();
     pad_rumble.axes = [0, 0, 0, 0];
     if (savedVolume !== null) cvar.cvarSet("volume", savedVolume);
     snd.sShutdown();
@@ -349,7 +349,7 @@ function withPadAndSound(fn) {
 // A stick push makes the pad the last device used
 function useStick() {
   pad_rumble.axes = [0, -1, 0, 0];
-  input.IN_Move({ forwardmove: 0, sidemove: 0, upmove: 0 });
+  input.inMove({ forwardmove: 0, sidemove: 0, upmove: 0 });
   pad_rumble.axes = [0, 0, 0, 0];
 }
 
@@ -509,7 +509,7 @@ Deno.test("joy_rumble 0 and clearing the input states stop the rumble", () => {
       for (let i = 0; i < 10; i++) frame();
       assert(effects.length > 0, "no rumble");
 
-      input.IN_ClearAllStates();
+      input.inClearAllStates();
       assert(resets === 1, "clearing states must reset the actuator");
 
       cvar.cvarSet("joy_rumble", "0");
@@ -550,7 +550,7 @@ Deno.test("while +altmodifier is held a bound pad button sends its _ALT key (Iro
   const press = (index, down) => {
     pad.buttons[index] = { pressed: down, value: down ? 1 : 0 };
     log.length = 0;
-    input.IN_Commands();
+    input.inCommands();
     cmd.cbufExecute();
     return log.join(" ");
   };
@@ -574,7 +574,7 @@ Deno.test("while +altmodifier is held a bound pad button sends its _ALT key (Iro
       press(0, false);
     });
   } finally {
-    input.IN_ClearAllStates();
+    input.inClearAllStates();
     used.forEach((key, i) => keybindings[key] = saved[i]);
   }
 });
@@ -594,7 +594,7 @@ Deno.test("the button after the standard 17 sends TOUCHPAD on Sony pads, else MI
   const press = (index, down) => {
     pad.buttons[index] = { pressed: down, value: down ? 1 : 0 };
     log.length = 0;
-    input.IN_Commands();
+    input.inCommands();
     cmd.cbufExecute();
     return log.join(" ");
   };
@@ -621,7 +621,7 @@ Deno.test("the button after the standard 17 sends TOUCHPAD on Sony pads, else MI
       assertEqual(tap(17), "", "unknown layout");
     });
   } finally {
-    input.IN_ClearAllStates();
+    input.inClearAllStates();
     Object.assign(pad, { id, mapping });
     delete pad.buttons[17];
     used.forEach((key, i) => keybindings[key] = saved[i]);
@@ -646,7 +646,7 @@ Deno.test("a bound d-pad direction sends DPAD_*, an unbound one its arrow key", 
   const press = (index, isDown) => {
     pad.buttons[index] = { pressed: isDown, value: isDown ? 1 : 0 };
     log.length = 0;
-    input.IN_Commands();
+    input.inCommands();
     cmd.cbufExecute();
     return log.join(" ");
   };
@@ -672,7 +672,7 @@ Deno.test("a bound d-pad direction sends DPAD_*, an unbound one its arrow key", 
       press(0, false);
     });
   } finally {
-    input.IN_ClearAllStates();
+    input.inClearAllStates();
     used.forEach((key, i) => keybindings[key] = saved[i]);
   }
 });
@@ -684,7 +684,7 @@ Deno.test("while the keys menu waits for a key, a pad button sends its own", () 
     sent.length = 0;
     for (const isDown of [true, false]) {
       pad.buttons[index] = { pressed: isDown, value: isDown ? 1 : 0 };
-      input.IN_Commands();
+      input.inCommands();
     }
     return sent.join();
   };
@@ -702,6 +702,6 @@ Deno.test("while the keys menu waits for a key, a pad button sends its own", () 
     });
   } finally {
     Object.assign(input_port, { menuBindGrab, keyEvent });
-    input.IN_ClearAllStates();
+    input.inClearAllStates();
   }
 });

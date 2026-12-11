@@ -142,7 +142,7 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
     keys.keyInit();
     menu.M_Init();
     if (cvar.cvarFindVar("touch_sensitivity") === null) {
-      touch.Touch_RegisterCvars();
+      touch.touchRegisterCvars();
     }
     if (cvar.cvarFindVar("volume") === null) {
       cvar.cvarRegisterVariable(sound.volume);
@@ -291,7 +291,7 @@ Deno.test("touch taps on dense menus select first, then act; taps just outside a
     keys.keyInit();
     menu.M_Init();
     if (cvar.cvarFindVar("touch_sensitivity") === null) {
-      touch.Touch_RegisterCvars();
+      touch.touchRegisterCvars();
     }
     if (cvar.cvarFindVar("volume") === null) {
       cvar.cvarRegisterVariable(sound.volume);
@@ -509,7 +509,7 @@ Deno.test("load menu discovers and opens browser save slots", () => {
         }
       },
       sLocalSound: () => {},
-      IN_RequestPointerLock: () => {},
+      inRequestPointerLock: () => {},
     });
 
     cmd.cmdExecuteString("menu_load");

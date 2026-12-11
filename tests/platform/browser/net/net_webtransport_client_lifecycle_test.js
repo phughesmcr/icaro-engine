@@ -48,7 +48,7 @@ globalThis.WebTransport = function (url) {
   return transportFactory(url);
 };
 
-assertEqual(client.WT_Init(1), true, "WT_Init");
+assertEqual(client.wtInit(1), true, "WT_Init");
 delete globalThis.window;
 assert(
   typeof pageHandlers.pagehide === "function",
@@ -60,7 +60,7 @@ assert(
   "no beforeunload handler",
 );
 
-client.WT_SetTimeouts({
+client.wtSetTimeouts({
   connectMs: 2000,
   handshakeMs: 1000,
   closeFlushMs: 300,
@@ -79,7 +79,7 @@ function useServerDriver(options = {}) {
 
 async function connectClient(options = {}) {
   const pairs = useServerDriver(options);
-  const sock = await client.WT_Connect("localhost:4433");
+  const sock = await client.wtConnect("localhost:4433");
   assert(sock != null, "client connected");
   const [serverSock] = svCheckForNewClients();
   assert(serverSock != null, "server accepted the client");
@@ -107,13 +107,13 @@ Deno.test("a connect keeps its driver when another driver loop runs meanwhile", 
     net.netDrivers[2] = { initialized: false };
     netState.netNumDrivers = 3;
 
-    const connecting = client.WT_Connect("localhost:4433");
+    const connecting = client.wtConnect("localhost:4433");
     netMain.netCheckNewConnections(); // as slist, listen and SV_Frame loop
     const sock = await connecting;
 
     assertEqual(sock.driver, 1, "the index WT_Init was given");
     svCheckForNewClients();
-    client.WT_Close(sock);
+    client.wtClose(sock);
   } finally {
     net.netDrivers[2] = saved;
     await teardown();
@@ -124,7 +124,7 @@ Deno.test("client and server complete the handshake and exchange messages", asyn
   const teardown = setupServer({ maxclients: 4, sockets: 10 });
   try {
     const { sock, serverSock } = await connectClient();
-    assertEqual(client.WT_QGetMessage(sock), 0, "client idle");
+    assertEqual(client.wtQGetMessage(sock), 0, "client idle");
 
     server.WT_QSendMessage(serverSock, message([svc_disconnect - 1]));
     await waitFor(
@@ -132,10 +132,10 @@ Deno.test("client and server complete the handshake and exchange messages", asyn
       1000,
       "server message",
     );
-    assertEqual(client.WT_QGetMessage(sock), 1, "reliable message");
+    assertEqual(client.wtQGetMessage(sock), 1, "reliable message");
     assertEqual(net_message.data[0], svc_disconnect - 1, "payload");
 
-    client.WT_QSendMessage(sock, message([clc_nop]));
+    client.wtQSendMessage(sock, message([clc_nop]));
     await waitFor(
       () => serverSock.driverdata.pendingMessages.length > 0,
       1000,
@@ -144,7 +144,7 @@ Deno.test("client and server complete the handshake and exchange messages", asyn
     assertEqual(server.WT_QGetMessage(serverSock), 1, "server receives");
     assertEqual(net_message.data[0], clc_nop, "client payload");
 
-    client.WT_Close(sock);
+    client.wtClose(sock);
   } finally {
     await teardown();
   }
@@ -203,7 +203,7 @@ Deno.test("an accepted connection clears the Join menu error return", async () =
       menu_join.mShouldReturnOnError() === false,
       "cleared once the server accepts",
     );
-    client.WT_Close(sock);
+    client.wtClose(sock);
   } finally {
     cmd.cbufInit();
     keyState.keyDest = input_port.key_game;
@@ -224,7 +224,7 @@ Deno.test("a full server rejects with a reason and the client frees everything",
 
     const pairs = useServerDriver();
     const { result, output } = await captureOutput(() =>
-      client.WT_Connect("localhost:4433")
+      client.wtConnect("localhost:4433")
     );
     assertEqual(result, null, "connect result");
     assert(output.includes("Server is full"), "reason shown: " + output);
@@ -236,7 +236,7 @@ Deno.test("a full server rejects with a reason and the client frees everything",
       "rejected transport closed",
     );
 
-    client.WT_Close(first.sock);
+    client.wtClose(first.sock);
   } finally {
     await teardown();
   }
@@ -245,7 +245,7 @@ Deno.test("a full server rejects with a reason and the client frees everything",
 Deno.test("a server that never answers the hello times out and is cleaned up", async () => {
   const teardown = setupServer({ maxclients: 4, sockets: 10 });
   try {
-    client.WT_SetTimeouts({ handshakeMs: 100 });
+    client.wtSetTimeouts({ handshakeMs: 100 });
     let pair = null;
     transportFactory = () => {
       pair = createFakeWebTransportPair();
@@ -254,13 +254,13 @@ Deno.test("a server that never answers the hello times out and is cleaned up", a
 
     const free = freeSocketCount();
     const start = performance.now();
-    const sock = await client.WT_Connect("localhost:4433");
+    const sock = await client.wtConnect("localhost:4433");
     assertEqual(sock, null, "connect result");
     assert(performance.now() - start < 1000, "handshake timeout honoured");
     assertEqual(freeSocketCount(), free, "no socket allocated");
     await waitFor(() => pair.session.isClosed, 1000, "transport closed");
   } finally {
-    client.WT_SetTimeouts({ handshakeMs: 1000 });
+    client.wtSetTimeouts({ handshakeMs: 1000 });
     await teardown();
   }
 });
@@ -268,7 +268,7 @@ Deno.test("a server that never answers the hello times out and is cleaned up", a
 Deno.test("the connect deadline closes a transport that never becomes ready", async () => {
   const teardown = setupServer({ maxclients: 4, sockets: 10 });
   try {
-    client.WT_SetTimeouts({ connectMs: 150 });
+    client.wtSetTimeouts({ connectMs: 150 });
     let pair = null;
     transportFactory = () => {
       pair = createFakeWebTransportPair({ ready: new Promise(() => {}) });
@@ -280,7 +280,7 @@ Deno.test("the connect deadline closes a transport that never becomes ready", as
     let result, output;
     try {
       ({ result, output } = await captureOutput(() =>
-        client.WT_Connect("localhost:4433")
+        client.wtConnect("localhost:4433")
       ));
     } finally {
       watch.restore();
@@ -295,7 +295,7 @@ Deno.test("the connect deadline closes a transport that never becomes ready", as
       "back to the Join menu",
     );
   } finally {
-    client.WT_SetTimeouts({ connectMs: 2000 });
+    client.wtSetTimeouts({ connectMs: 2000 });
     await teardown();
   }
 });
@@ -335,7 +335,7 @@ Deno.test("page hide sends one framed clc_disconnect and closes after the server
     );
     server.WT_Close(serverSock);
     await waitFor(() => pair.session.isClosed, 500, "transport closed");
-    assertEqual(client.WT_QGetMessage(sock), -1, "client socket is dead");
+    assertEqual(client.wtQGetMessage(sock), -1, "client socket is dead");
   } finally {
     await teardown();
   }
@@ -356,14 +356,14 @@ Deno.test("the client receives the server's final message before the close", asy
       1000,
       "final message",
     );
-    assertEqual(client.WT_QGetMessage(sock), 1, "final message delivered");
+    assertEqual(client.wtQGetMessage(sock), 1, "final message delivered");
     assertEqual(net_message.data[0], svc_disconnect, "svc_disconnect");
     await waitFor(
-      () => client.WT_QGetMessage(sock) === -1,
+      () => client.wtQGetMessage(sock) === -1,
       1000,
       "then the connection ends",
     );
-    client.WT_Close(sock);
+    client.wtClose(sock);
   } finally {
     await teardown();
   }
@@ -384,9 +384,9 @@ Deno.test("the client reads every datagram the server sent, in order", async () 
       );
     }
     const got = [];
-    while (client.WT_QGetMessage(sock) === 2) got.push(net_message.data[0]);
+    while (client.wtQGetMessage(sock) === 2) got.push(net_message.data[0]);
     assertEqual(got.join(), "1,2,3,4", "every datagram, oldest first");
-    client.WT_Close(sock);
+    client.wtClose(sock);
   } finally {
     await teardown();
   }
@@ -394,7 +394,7 @@ Deno.test("the client reads every datagram the server sent, in order", async () 
 
 Deno.test("datagram moves from the client are acknowledged", async () => {
   const teardown = setupServer({ maxclients: 4, sockets: 10 });
-  client.WT_SetClientOutboundDatagrams(true);
+  client.wtSetClientOutboundDatagrams(true);
   try {
     const { sock, serverSock, pair } = await connectClient();
 
@@ -405,12 +405,12 @@ Deno.test("datagram moves from the client are acknowledged", async () => {
       1000,
       "server message",
     );
-    client.WT_QGetMessage(sock);
+    client.wtQGetMessage(sock);
 
     // clc_move as a datagram, with the sequence clStoreCommand records.
     const moveSequence = sock.sendSequence;
     assertEqual(
-      client.WT_SendUnreliableMessage(sock, message([0x03, 1, 2, 3])),
+      client.wtSendUnreliableMessage(sock, message([0x03, 1, 2, 3])),
       1,
       "move sent",
     );
@@ -432,16 +432,16 @@ Deno.test("datagram moves from the client are acknowledged", async () => {
       1000,
       "server reply",
     );
-    client.WT_QGetMessage(sock);
+    client.wtQGetMessage(sock);
     assertEqual(
       sock.ackSequence,
       moveSequence,
       "client sees its move acknowledged",
     );
 
-    client.WT_Close(sock);
+    client.wtClose(sock);
   } finally {
-    client.WT_SetClientOutboundDatagrams(true); // the default
+    client.wtSetClientOutboundDatagrams(true); // the default
     await teardown();
   }
 });
@@ -464,7 +464,7 @@ for (const createWritable of [true, false]) {
       );
 
       for (let i = 0; i < 3; i++) {
-        client.WT_SendUnreliableMessage(sock, message([0x03, i]));
+        client.wtSendUnreliableMessage(sock, message([0x03, i]));
         await waitFor(
           () => serverSock.driverdata.pendingMessages.length > 0,
           1000,
@@ -478,7 +478,7 @@ for (const createWritable of [true, false]) {
         "every move was a datagram",
       );
 
-      client.WT_Close(sock);
+      client.wtClose(sock);
     } finally {
       await teardown();
     }
@@ -495,7 +495,7 @@ for (const createWritable of [true, false]) {
       const before = sock.sendSequence;
       for (let i = 0; i < 20; i++) {
         assertEqual(
-          client.WT_SendUnreliableMessage(sock, message([0x03, i])),
+          client.wtSendUnreliableMessage(sock, message([0x03, i])),
           1,
           "send result",
         );
@@ -506,7 +506,7 @@ for (const createWritable of [true, false]) {
         "a dropped move uses up a sequence number",
       );
 
-      client.WT_QSendMessage(sock, message([clc_nop]));
+      client.wtQSendMessage(sock, message([clc_nop]));
       await waitFor(
         () => serverSock.driverdata.pendingMessages.length > 0,
         1000,
@@ -523,14 +523,14 @@ for (const createWritable of [true, false]) {
       );
       assertEqual(pair.datagramsToServer.written.length, 4, "moves held");
 
-      client.WT_SendUnreliableMessage(sock, message([0x03, 20]));
+      client.wtSendUnreliableMessage(sock, message([0x03, 20]));
       await waitFor(
         () => pair.datagramsToServer.written.length === 5,
         1000,
         "moves go out again after the stall",
       );
 
-      client.WT_Close(sock);
+      client.wtClose(sock);
     } finally {
       await teardown();
     }
@@ -547,7 +547,7 @@ Deno.test("a move is checked against the browser's current maxDatagramSize", asy
     const send = async (pipe, what) => {
       const total = datagrams.length + stream.length;
       const count = pipe.length;
-      client.WT_SendUnreliableMessage(sock, move);
+      client.wtSendUnreliableMessage(sock, move);
       await waitFor(
         () => datagrams.length + stream.length > total,
         1000,
@@ -568,7 +568,7 @@ Deno.test("a move is checked against the browser's current maxDatagramSize", asy
     pair.client.datagrams.maxDatagramSize = 109;
     await send(datagrams, "the limit grew: a datagram again");
 
-    client.WT_Close(sock);
+    client.wtClose(sock);
   } finally {
     await teardown();
   }
@@ -577,15 +577,15 @@ Deno.test("a move is checked against the browser's current maxDatagramSize", asy
 Deno.test("client send queues are bounded when the stream stalls", async () => {
   const teardown = setupServer({ maxclients: 4, sockets: 10 });
   // Moves go on the reliable stream, so the stall holds them back
-  client.WT_SetClientOutboundDatagrams(false);
+  client.wtSetClientOutboundDatagrams(false);
   try {
     const { sock, pair } = await connectClient();
     pair.streams[0].c2s.setStalled(true);
     await delay(5);
 
     let sent = 0;
-    while (client.WT_CanSendUnreliableMessage(sock)) {
-      client.WT_SendUnreliableMessage(sock, message([0x03]));
+    while (client.wtCanSendUnreliableMessage(sock)) {
+      client.wtSendUnreliableMessage(sock, message([0x03]));
       sent++;
       assert(sent < 100, "unreliable backpressure never reported");
     }
@@ -595,7 +595,7 @@ Deno.test("client send queues are bounded when the stream stalls", async () => {
     // Past the limit, moves are dropped but still use up a sequence number.
     const before = sock.sendSequence;
     assertEqual(
-      client.WT_SendUnreliableMessage(sock, message([0x03])),
+      client.wtSendUnreliableMessage(sock, message([0x03])),
       1,
       "dropped send result",
     );
@@ -610,8 +610,8 @@ Deno.test("client send queues are bounded when the stream stalls", async () => {
       "dropped move not queued",
     );
 
-    while (client.WT_CanSendMessage(sock)) {
-      client.WT_QSendMessage(sock, message([clc_nop]));
+    while (client.wtCanSendMessage(sock)) {
+      client.wtQSendMessage(sock, message([clc_nop]));
     }
     assertEqual(
       sock.driverdata.pendingReliableWrites,
@@ -621,16 +621,16 @@ Deno.test("client send queues are bounded when the stream stalls", async () => {
 
     let ret = 1;
     for (let i = 0; i < 300 && ret === 1; i++) {
-      ret = client.WT_QSendMessage(sock, message([clc_nop]));
+      ret = client.wtQSendMessage(sock, message([clc_nop]));
     }
     assertEqual(ret, -1, "stuck stream eventually treated as dead");
     assertEqual(sock.driverdata.pendingReliableWrites, 256, "hard limit");
-    assertEqual(client.WT_QGetMessage(sock), -1, "connection reported dead");
+    assertEqual(client.wtQGetMessage(sock), -1, "connection reported dead");
 
     pair.streams[0].c2s.setStalled(false);
-    client.WT_Close(sock);
+    client.wtClose(sock);
   } finally {
-    client.WT_SetClientOutboundDatagrams(true); // the default
+    client.wtSetClientOutboundDatagrams(true); // the default
     await teardown();
   }
 });
@@ -660,14 +660,14 @@ Deno.test(
 
     const teardown = setupServer({ maxclients: 4, sockets: 10 });
     try {
-      const sock = await client.WT_Connect("localhost:4433");
+      const sock = await client.wtConnect("localhost:4433");
       assert(sock != null, "connected to the raw server");
       await waitFor(
-        () => client.WT_QGetMessage(sock) === -1,
+        () => client.wtQGetMessage(sock) === -1,
         1000,
         "oversized frame drops the connection",
       );
-      client.WT_Close(sock);
+      client.wtClose(sock);
       await waitFor(() => pair.session.isClosed, 1000, "transport closed");
     } finally {
       await teardown();
@@ -688,10 +688,10 @@ Deno.test(
         { reliable: true, data: sequencedPacket(2, 0, new Uint8Array(32)) },
       ],
     };
-    assertEqual(client.WT_QGetMessage(socket), 1, "oversized datagram skipped");
+    assertEqual(client.wtQGetMessage(socket), 1, "oversized datagram skipped");
     assertEqual(net_message.data[0], 7, "next message delivered");
     assertEqual(
-      client.WT_QGetMessage(socket),
+      client.wtQGetMessage(socket),
       -1,
       "oversized reliable message disconnects",
     );
@@ -732,9 +732,9 @@ Deno.test("a reconnect gets the slot the server freed for the previous connectio
 
     // clEstablishConnection: clDisconnect closes the old socket, then the
     // new connection starts straight away (cl_parse.ts lazy map fetch).
-    client.WT_Close(sock);
+    client.wtClose(sock);
     let newSock = null;
-    const connecting = client.WT_Connect("localhost:4433").then((s) => {
+    const connecting = client.wtConnect("localhost:4433").then((s) => {
       newSock = s;
     });
 
@@ -758,7 +758,7 @@ Deno.test("a reconnect gets the slot the server freed for the previous connectio
       "active clients",
     );
 
-    client.WT_Close(newSock);
+    client.wtClose(newSock);
   } finally {
     await teardown();
   }
@@ -802,11 +802,11 @@ Deno.test("a NET_MAXMESSAGE (64000-byte) reliable message crosses both ways; a b
       1000,
       "server message",
     );
-    assertEqual(client.WT_QGetMessage(sock), 1, "client gets it reliable");
+    assertEqual(client.wtQGetMessage(sock), 1, "client gets it reliable");
     assertPattern(size, "server -> client");
 
     assertEqual(
-      client.WT_QSendMessage(sock, patternMessage(size)),
+      client.wtQSendMessage(sock, patternMessage(size)),
       1,
       "client sends",
     );
@@ -824,11 +824,11 @@ Deno.test("a NET_MAXMESSAGE (64000-byte) reliable message crosses both ways; a b
     );
     assertEqual(serverRet, -1, "server refuses NET_MAXMESSAGE + 1");
     const { result: clientRet } = await captureOutput(() =>
-      client.WT_QSendMessage(sock, patternMessage(size + 1))
+      client.wtQSendMessage(sock, patternMessage(size + 1))
     );
     assertEqual(clientRet, -1, "client refuses NET_MAXMESSAGE + 1");
 
-    client.WT_Close(sock);
+    client.wtClose(sock);
   } finally {
     await teardown();
   }
@@ -858,8 +858,8 @@ Deno.test("an unparsable lobby reply keeps the parse error as the cause", async 
   transportFactory = lobbyReplying("{not json");
   for (
     const request of [
-      () => client.WT_QueryRooms("https://127.0.0.1:4433"),
-      () => client.WT_CreateRoom("https://127.0.0.1:4433", {}),
+      () => client.wtQueryRooms("https://127.0.0.1:4433"),
+      () => client.wtCreateRoom("https://127.0.0.1:4433", {}),
     ]
   ) {
     const error = await request().then(() => null, (e) => e);

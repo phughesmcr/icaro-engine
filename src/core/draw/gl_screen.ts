@@ -60,8 +60,8 @@ import { cmdAddCommand } from "../console/cmd.ts";
 import { keyBeginModal, keyModalYes, keySetExternals } from "../keys/keys.ts";
 import { host_timescale } from "../host/host.ts";
 import {
-  GL_ContextLoss_Init,
-  GL_ContextLost,
+  glContextLossInit,
+  glContextLost,
   vid,
   vid_state,
 } from "../../platform/vid_state.ts";
@@ -659,7 +659,7 @@ export function SCR_Init(): void {
   });
   conSetExternals({ Draw_GetVirtualWidth, Draw_GetVirtualHeight });
 
-  GL_ContextLoss_Init(vid_state.renderer); // web-only: context loss and restore
+  glContextLossInit(vid_state.renderer); // web-only: context loss and restore
 
   cvarRegisterVariable(scr_fov);
   cvarRegisterVariable(scr_zoomfov);
@@ -1384,7 +1384,7 @@ export function SCR_UpdateScreen(): void {
   }
 
   // Web-only: no drawing while the WebGL context is lost (gl_contextloss.ts)
-  if (GL_ContextLost()) {
+  if (glContextLost()) {
     return;
   }
 

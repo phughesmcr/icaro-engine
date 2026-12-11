@@ -25,7 +25,7 @@ instead; the site serves no id pak.
 
 ## The launcher and the gate
 
-`src/app/main.ts` waits on `Intro_Gate` before it loads any game data. Once the launcher
+`src/app/main.ts` waits on `introGate` before it loads any game data. Once the launcher
 is painted, the page fetches Icaro's own paks: the engine pak
 (`static/icaro/engine.pak`), and the base pak (`static/icaro/id1/pak0.pak`) when
 the base's Play is on the page. It fetches neither when the browser reports
@@ -38,7 +38,7 @@ caches no pak of LibreQuake's or a player's: those live in the browser's
 storage. The only paks it keeps are Icaro's own two, and on a fork's
 `client-build-game` build the game directory's paks it lists in `GAME_PAKS`.
 
-What a launch starts (`Intro_Want`):
+What a launch starts (`introWant`):
 
 1. `?base=` in the URL: `librequake`, `rerelease`, `id1` for id's data that the
    player has added (see below), or `icaro` for Icaro's own base
@@ -59,14 +59,14 @@ What a launch starts (`Intro_Want`):
 "Stored" also covers a developer's own paks: on a local development host
 (`localhost`, `127.0.0.1` or `[::1]`, never another), when no id1 pak is stored
 and the URL names no base or `?base=id1`, the gate sends a HEAD for
-`static/pak0.pak` and then `static/pak1.pak` (`Intro_LocalPaks`, 2 s timeout;
+`static/pak0.pak` and then `static/pak1.pak` (`introLocalPaks`, 2 s timeout;
 the dev server answers them from `id1/` in the data folder). A pak there counts
 as id's data; an HTML answer or an error doesn't.
 
 "Installed" likewise covers LibreQuake served by the development server: on such
 a host, when LibreQuake isn't stored and the URL names no base or
 `?base=librequake`, the gate sends a HEAD for `static/librequake/id1/pak0.pak`
-(`Intro_LocalLibreQuake`, same rules), which the dev server answers from
+(`introLocalLibreQuake`, same rules), which the dev server answers from
 `librequake/id1/pak0.pak` in the data folder (`$ICARO_DATA`, else `~/.quake/`),
 where `deno task fetch-data` puts it. If it is served, the game reads LibreQuake
 from there by URL, as it does when nothing is stored, and nothing is downloaded
@@ -114,7 +114,7 @@ name first (a name `?game=` accepts), and every pak added then goes to
 `pak0.pak`. Zips and loose files aren't taken. The Game data panel has the same
 field.
 
-Under it, "Your games" lists what the stored paks can start (`UD_PlayOptions`,
+Under it, "Your games" lists what the stored paks can start (`udPlayOptions`,
 the panel's Play buttons): id's Quake, the mission packs and mods over it, and
 the rerelease and its add-ons. LibreQuake keeps its own card. A mod needs the
 registered game (`pak0.pak` and `pak1.pak`), since the shareware game stops on

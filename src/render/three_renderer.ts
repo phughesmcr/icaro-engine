@@ -125,7 +125,7 @@ const renderer: Renderer = {
   readViewBuffers: rReadViewBuffers,
   textureModeChanged: glUpdateTextureFiltering,
   shutdown() {
-    // VID_Shutdown (platform) releases the WebGPU/WebGL device; the scene
+    // vidShutdown (platform) releases the WebGPU/WebGL device; the scene
     // graph has nothing of its own to free.
   },
 };

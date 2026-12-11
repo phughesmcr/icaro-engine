@@ -310,7 +310,7 @@ or the C-faithful defaults. Any item that adds behaviour the C lacks is marked
     registered Quake on a phone, because that data must never be hosted. Add
     save, config and demo export/import, and `navigator.share` for demos.
 22. **Dynamic resolution.** Drive the scale from a frame-time EMA with
-    hysteresis and coarse steps, hooked into `hostFrame` and `VID_Resize`.
+    hysteresis and coarse steps, hooked into `hostFrame` and `vidResize`.
 23. **Store wrappers.** A TWA for Play (needs item 9 and Digital Asset Links).
     Capacitor for the App Store, bundling only `pak0`. Check Apple guidelines
     4.2 and 5.2 first.

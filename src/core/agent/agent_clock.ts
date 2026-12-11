@@ -17,7 +17,7 @@ import { cmdExecuteString } from "../console/cmd.ts";
 import { srcCommand } from "../console/cmd_state.ts";
 import { cvarFindVar } from "../console/cvar.ts";
 import { type Cvar } from "../console/cvar_registry.ts";
-import { IN_SetAgentDriven } from "../../platform/ports/input_port.ts";
+import { inSetAgentDriven } from "../../platform/ports/input_port.ts";
 import { hostFrame } from "../host/host.ts";
 import { conSetAgentHook } from "../console/console.ts";
 import { SCR_SetAgentHook } from "../draw/gl_screen.ts";
@@ -141,7 +141,7 @@ export function Agent_Attach(mode: string = "realtime"): AgentMode {
   }
 
   agent_state.mode = mode;
-  IN_SetAgentDriven(true);
+  inSetAgentDriven(true);
   return agent_state.mode;
 }
 function Agent_PinCvar(v: Cvar, value: string) {
@@ -162,7 +162,7 @@ export function Agent_Detach(): void {
   conSetAgentHook(null);
   SCR_SetAgentHook(null);
   agent_state.mode = "off";
-  IN_SetAgentDriven(false);
+  inSetAgentDriven(false);
   set_con_partial("");
 }
 export function Agent_Mode(): AgentMode {

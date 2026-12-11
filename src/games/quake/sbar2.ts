@@ -16,7 +16,7 @@ import {
   Draw_SetCanvasScale,
 } from "../../core/draw/gl_draw.ts";
 import { scr_viewsize } from "../../core/draw/scr_state.ts";
-import { vid, VID_GetPixelRatio } from "../../platform/vid_state.ts";
+import { vid, vidGetPixelRatio } from "../../platform/vid_state.ts";
 import {
   HIT_PROXIMITY_GUN,
   IT_INVULNERABILITY,
@@ -82,7 +82,7 @@ export function Sbar2_CanvasScale(
 }
 
 function Sbar2_SetCanvas() {
-  const dpr = VID_GetPixelRatio();
+  const dpr = vidGetPixelRatio();
   Draw_SetCanvasScale(
     Sbar2_CanvasScale(
       scr_sbarscale.value,

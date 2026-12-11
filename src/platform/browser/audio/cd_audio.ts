@@ -18,7 +18,7 @@ import {
   type PakFileRead,
 } from "../../ports/audio_port.ts";
 import type { CvarDesc } from "../../vid_state.ts";
-import { BGM_CreateTrackerPlayer, type MusicPlayer } from "./bgm_tracker.ts";
+import { bgmCreateTrackerPlayer, type MusicPlayer } from "./bgm_tracker.ts";
 
 // The port is filled in as the core modules load, so each call reads it
 const conPrintf = (fmt: string, ...args: unknown[]) =>
@@ -94,7 +94,7 @@ let getTrackURLs: TrackURLProvider | null = null;
 // left over from an earlier track does nothing.
 let playAttempt = 0;
 // play() was refused by the browser's autoplay policy: retry it on the next
-// user gesture (S_UnlockAudio)
+// user gesture (sUnlockAudio)
 let gestureRetry = false;
 // URLs that failed to load (missing file or a codec the browser can't play),
 // so a track isn't fetched again on every level change. Network errors aren't
@@ -141,7 +141,7 @@ const TRACKER_EXTENSIONS: ReadonlySet<string> = new Set(
  * canPlayType to ask, every streamed format is tried. Tracker formats need
  * Web Audio.
  */
-export function CDAudio_DetectMusicExtensions(
+export function cdAudioDetectMusicExtensions(
   canPlayType: ((mime: string) => string) | null,
   hasWebAudio: boolean,
 ): string[] {
@@ -164,12 +164,12 @@ let musicExtensions: string[] | null = null;
  * Sets the extensions searched, in order (tests), or null to ask the
  * browser again.
  */
-export function CDAudio_SetMusicExtensions(exts: string[] | null): void {
+export function cdAudioSetMusicExtensions(exts: string[] | null): void {
   musicExtensions = exts;
 }
 
 /** The music extensions this browser plays, in bgmusic.c order */
-export function CDAudio_MusicExtensions(): string[] {
+export function cdAudioMusicExtensions(): string[] {
   if (musicExtensions !== null) {
     return musicExtensions;
   }
@@ -191,7 +191,7 @@ export function CDAudio_MusicExtensions(): string[] {
     (typeof win.AudioContext === "function" ||
       typeof win.webkitAudioContext === "function");
 
-  musicExtensions = CDAudio_DetectMusicExtensions(canPlayType, hasWebAudio);
+  musicExtensions = cdAudioDetectMusicExtensions(canPlayType, hasWebAudio);
   return musicExtensions;
 }
 
@@ -199,7 +199,7 @@ export function CDAudio_MusicExtensions(): string[] {
  * COM_FileGetExtension, lower-cased: the text after the last dot of the
  * last path component, or "".
  */
-export function CDAudio_FileExtension(path: string): string {
+export function cdAudioFileExtension(path: string): string {
   const dot = path.lastIndexOf(".");
   if (
     dot < 0 || dot < path.lastIndexOf("/") || dot < path.lastIndexOf("\\")
@@ -210,40 +210,40 @@ export function CDAudio_FileExtension(path: string): string {
 }
 
 /**
- * Sets what maps a track number to its candidate URLs (CDAudio_TrackURLs):
- * CDAudio_Play tries each in turn until one loads.
+ * Sets what maps a track number to its candidate URLs (cdAudioTrackURLs):
+ * cdAudioPlay tries each in turn until one loads.
  */
-export function CDAudio_SetTrackURLProvider(
+export function cdAudioSetTrackURLProvider(
   fn: TrackURLProvider | null,
 ): void {
   getTrackURLs = fn;
 }
 
 // Tracks kept in the browser's storage (src/platform/browser/userdata.ts
-// UD_MountPaks): the
-// lower-case URL CDAudio_TrackURLs would give, to a blob: URL of the file
+// udMountPaks): the
+// lower-case URL cdAudioTrackURLs would give, to a blob: URL of the file
 let storedTracks = new Map<string, string>();
 // Each stored track's blob: URL to its file, and to the file's extension,
 // which the blob: URL doesn't carry
 let storedFiles = new Map<string, { ext: string; file: Blob }>();
 
 /** Web-only: sets the stored tracks, which play in place of their URLs. */
-export function CDAudio_SetStoredTracks(tracks: Map<string, Blob>): void {
+export function cdAudioSetStoredTracks(tracks: Map<string, Blob>): void {
   storedTracks = new Map<string, string>();
   storedFiles = new Map<string, { ext: string; file: Blob }>();
   for (const [url, file] of tracks) {
     const blobURL = URL.createObjectURL(file);
     storedTracks.set(url, blobURL);
-    storedFiles.set(blobURL, { ext: CDAudio_FileExtension(url), file });
+    storedFiles.set(blobURL, { ext: cdAudioFileExtension(url), file });
   }
 }
 
 /** The format of a candidate URL: its extension, or a stored file's */
-function CDAudio_URLExtension(url: string): string {
-  return storedFiles.get(url)?.ext ?? CDAudio_FileExtension(url);
+function cdAudioURLExtension(url: string): string {
+  return storedFiles.get(url)?.ext ?? cdAudioFileExtension(url);
 }
 
-function CDAudio_StoredOr(url: string): string {
+function cdAudioStoredOr(url: string): string {
   return storedTracks.get(url.toLowerCase()) ?? url;
 }
 
@@ -254,13 +254,13 @@ function CDAudio_StoredOr(url: string): string {
  * paks, a loose file known to be there (pak.ts COM_GameDirHasLoose) comes
  * first; one that would have to be asked for comes after the pak's.
  */
-function CDAudio_AddCandidates(
+function cdAudioAddCandidates(
   urls: string[],
   dir: string,
   name: string,
 ): void {
   const path = MUSIC_DIRNAME + "/" + name;
-  const loose = CDAudio_StoredOr(dir + "/" + path);
+  const loose = cdAudioStoredOr(dir + "/" + path);
   const read = audio_port.gameDirPakFile(dir, path);
   if (read === null) {
     urls.push(loose);
@@ -284,7 +284,7 @@ function CDAudio_AddCandidates(
  * after the loose file of the same name when the directory's listing names
  * it, else before; only those need no probing.
  */
-export function CDAudio_TrackURLs(
+export function cdAudioTrackURLs(
   track: number,
   gamedirs: readonly string[],
 ): string[] {
@@ -292,8 +292,8 @@ export function CDAudio_TrackURLs(
   const urls: string[] = [];
 
   for (const dir of gamedirs) {
-    for (const ext of CDAudio_MusicExtensions()) {
-      CDAudio_AddCandidates(urls, dir, name + "." + ext);
+    for (const ext of cdAudioMusicExtensions()) {
+      cdAudioAddCandidates(urls, dir, name + "." + ext);
     }
   }
 
@@ -306,18 +306,18 @@ export function CDAudio_TrackURLs(
  * without one, BGM_Play_noext tries each extension in handler order, each in
  * every game directory. null for an extension no available handler plays.
  */
-export function CDAudio_MusicURLs(
+export function cdAudioMusicURLs(
   filename: string,
   gamedirs: readonly string[],
 ): string[] | null {
-  const exts = CDAudio_MusicExtensions();
-  const ext = CDAudio_FileExtension(filename);
+  const exts = cdAudioMusicExtensions();
+  const ext = cdAudioFileExtension(filename);
   const urls: string[] = [];
 
   if (ext === "") {
     for (const e of exts) {
       for (const dir of gamedirs) {
-        CDAudio_AddCandidates(urls, dir, filename + "." + e);
+        cdAudioAddCandidates(urls, dir, filename + "." + e);
       }
     }
     return urls;
@@ -328,13 +328,13 @@ export function CDAudio_MusicURLs(
   }
 
   for (const dir of gamedirs) {
-    CDAudio_AddCandidates(urls, dir, filename);
+    cdAudioAddCandidates(urls, dir, filename);
   }
   return urls;
 }
 
 /** The game directories, highest priority first, from the loose-file paths */
-function CDAudio_GameDirs(): string[] {
+function cdAudioGameDirs(): string[] {
   return audio_port.getLooseFileBasePaths().map((path) =>
     path.endsWith("/") ? path.slice(0, -1) : path
   );
@@ -347,7 +347,7 @@ function CDAudio_GameDirs(): string[] {
  * multiplied. Unrouted (no AudioContext, or createMediaElementSource threw),
  * the element volume does. Tracker music always plays through the gain node.
  */
-function CDAudio_ApplyVolume(): void {
+function cdAudioApplyVolume(): void {
   if (audio_port.bgmvolume.value < 0) {
     audio_port.cvarSetValue("bgmvolume", 0);
   } else if (audio_port.bgmvolume.value > 1) {
@@ -365,11 +365,11 @@ function CDAudio_ApplyVolume(): void {
 }
 
 /**
- * Web only. Hidden tabs suspend the AudioContext (S_BlockSound), which silences
+ * Web only. Hidden tabs suspend the AudioContext (sBlockSound), which silences
  * a routed element and tracker music. An element that isn't routed would keep
  * playing aloud, so it pauses and resumes with the same block and unblock.
  */
-function CDAudio_BlockSound(): void {
+function cdAudioBlockSound(): void {
   soundBlocked = true;
 
   if (
@@ -381,17 +381,17 @@ function CDAudio_BlockSound(): void {
   }
 }
 
-function CDAudio_UnblockSound(): void {
+function cdAudioUnblockSound(): void {
   soundBlocked = false;
 
   if (hiddenPaused) {
     hiddenPaused = false;
-    CDAudio_RestartElement();
+    cdAudioRestartElement();
   }
 }
 
 /** Plays the element again, if it holds music that should be playing */
-function CDAudio_RestartElement(): void {
+function cdAudioRestartElement(): void {
   if (playing && output !== null && player === output.elementPlayer) {
     player.resume();
   }
@@ -403,7 +403,7 @@ function CDAudio_RestartElement(): void {
  * (AbortError when src changes, NotSupportedError for a missing file) are left
  * to the element's error event.
  */
-function CDAudio_StartElement(out: MusicOutput): void {
+function cdAudioStartElement(out: MusicOutput): void {
   // An unrouted element would play aloud in a hidden tab: wait for unblock
   if (soundBlocked && out.source === null) {
     hiddenPaused = true;
@@ -434,21 +434,21 @@ function CDAudio_StartElement(out: MusicOutput): void {
  * nothing is left for CDAudio_Resume to restart. (cd_win.c keeps wasPlaying
  * here, and unpausing would play the track again.)
  */
-function CDAudio_Ended(): void {
+function cdAudioEnded(): void {
   if (!playLooping) {
     playing = false;
     wasPlaying = false;
   }
 }
 
-function CDAudio_CreateOutput(): MusicOutput {
+function cdAudioCreateOutput(): MusicOutput {
   const element = new Audio();
-  element.onended = CDAudio_Ended;
+  element.onended = cdAudioEnded;
 
   const out: MusicOutput = {
     element,
     elementPlayer: {
-      resume: () => CDAudio_StartElement(out),
+      resume: () => cdAudioStartElement(out),
       pause: () => element.pause(),
       destroy: () => {
         element.pause();
@@ -471,9 +471,9 @@ function CDAudio_CreateOutput(): MusicOutput {
  * The element, routed through Web Audio where it can be. Each attempt asks
  * again for what is still missing.
  */
-function CDAudio_OpenOutput(): MusicOutput {
+function cdAudioOpenOutput(): MusicOutput {
   if (output === null) {
-    output = CDAudio_CreateOutput();
+    output = cdAudioCreateOutput();
   }
 
   const context = audio_port.getAudioContext();
@@ -501,14 +501,14 @@ function CDAudio_OpenOutput(): MusicOutput {
   return output;
 }
 
-function CDAudio_ReleaseMusicBlob(): void {
+function cdAudioReleaseMusicBlob(): void {
   if (musicBlobURL !== null) {
     URL.revokeObjectURL(musicBlobURL);
     musicBlobURL = null;
   }
 }
 
-function CDAudio_ReleasePlayer(): void {
+function cdAudioReleasePlayer(): void {
   if (player !== null) {
     player.destroy();
     player = null;
@@ -521,7 +521,7 @@ function CDAudio_ReleasePlayer(): void {
  * for streamed formats, a failed read or fetch, or a module libopenmpt can't
  * open for tracker formats.
  */
-function CDAudio_PlayURL(
+function cdAudioPlayURL(
   out: MusicOutput,
   urls: readonly string[],
   index: number,
@@ -541,7 +541,7 @@ function CDAudio_PlayURL(
       conDPrintf("Couldn't find a cdrip for track %d\n", playTrack);
     }
     playing = false;
-    wasPlaying = false; // nothing for CDAudio_Resume to restart
+    wasPlaying = false; // nothing for cdAudioResume to restart
     gestureRetry = false;
     return;
   }
@@ -549,16 +549,16 @@ function CDAudio_PlayURL(
   const url = urls[index];
 
   // tracker modules and pak entries are read as bytes first
-  if (TRACKER_EXTENSIONS.has(CDAudio_URLExtension(url)) || pakFiles.has(url)) {
-    CDAudio_PlayBytes(out, urls, index, attempt);
+  if (TRACKER_EXTENSIONS.has(cdAudioURLExtension(url)) || pakFiles.has(url)) {
+    cdAudioPlayBytes(out, urls, index, attempt);
     return;
   }
 
-  CDAudio_PlayElement(out, urls, index, attempt, url);
+  cdAudioPlayElement(out, urls, index, attempt, url);
 }
 
 /** Makes the loaded music current, and plays it unless it was paused first */
-function CDAudio_SetPlayer(loaded: MusicPlayer): void {
+function cdAudioSetPlayer(loaded: MusicPlayer): void {
   player = loaded;
   player.setLoop(playLooping);
   if (playing) {
@@ -567,7 +567,7 @@ function CDAudio_SetPlayer(loaded: MusicPlayer): void {
 }
 
 /** Plays src (urls[index], or a blob: URL of what is in it) in the element */
-function CDAudio_PlayElement(
+function cdAudioPlayElement(
   out: MusicOutput,
   urls: readonly string[],
   index: number,
@@ -588,11 +588,11 @@ function CDAudio_PlayElement(
       missingURLs.add(url);
     }
     player = null;
-    CDAudio_PlayURL(out, urls, index + 1, attempt);
+    cdAudioPlayURL(out, urls, index + 1, attempt);
   };
 
   element.src = src;
-  CDAudio_SetPlayer(out.elementPlayer);
+  cdAudioSetPlayer(out.elementPlayer);
 }
 
 /**
@@ -602,7 +602,7 @@ function CDAudio_PlayElement(
  * or MP2 inside to the browser's decoder, as the reference forwards those to
  * its WAV and MP3 codecs). libopenmpt loads only once a tracker file is found.
  */
-async function CDAudio_PlayBytes(
+async function cdAudioPlayBytes(
   out: MusicOutput,
   urls: readonly string[],
   index: number,
@@ -613,7 +613,7 @@ async function CDAudio_PlayBytes(
     if (missing) {
       missingURLs.add(url);
     }
-    CDAudio_PlayURL(out, urls, index + 1, attempt);
+    cdAudioPlayURL(out, urls, index + 1, attempt);
   };
 
   let bytes: Uint8Array<ArrayBuffer>;
@@ -651,7 +651,7 @@ async function CDAudio_PlayBytes(
     return;
   }
 
-  const ext = CDAudio_URLExtension(url);
+  const ext = cdAudioURLExtension(url);
   // what the element is told the bytes are; null goes to libopenmpt
   let mime = MUSIC_HANDLERS.find((h) => h.ext === ext)?.mime ?? null;
 
@@ -678,9 +678,9 @@ async function CDAudio_PlayBytes(
   }
 
   if (mime !== null) {
-    CDAudio_ReleaseMusicBlob();
+    cdAudioReleaseMusicBlob();
     musicBlobURL = URL.createObjectURL(new Blob([bytes], { type: mime }));
-    CDAudio_PlayElement(out, urls, index, attempt, musicBlobURL);
+    cdAudioPlayElement(out, urls, index, attempt, musicBlobURL);
     return;
   }
 
@@ -693,21 +693,21 @@ async function CDAudio_PlayBytes(
 
   let tracker: MusicPlayer | null;
   try {
-    tracker = await BGM_CreateTrackerPlayer(
+    tracker = await bgmCreateTrackerPlayer(
       ctx,
       out.gain,
       bytes,
       playLooping,
       () => {
         if (attempt === playAttempt) {
-          CDAudio_Ended();
+          cdAudioEnded();
         }
       },
       () => {
         // bgmusic.c BGM_UpdateStream: a read error stops the music
         if (attempt === playAttempt) {
           conPrintf("Stream read error, stopping.\n");
-          BGM_Stop();
+          bgmStop();
         }
       },
     );
@@ -731,38 +731,38 @@ async function CDAudio_PlayBytes(
     return;
   }
 
-  CDAudio_SetPlayer(tracker);
+  cdAudioSetPlayer(tracker);
 }
 
 /**
- * Registered as the S_UnlockAudio callback, so it runs inside the user's
+ * Registered as the sUnlockAudio callback, so it runs inside the user's
  * gesture handler, where the browser allows play().
  */
-function CDAudio_GestureRetry(): void {
+function cdAudioGestureRetry(): void {
   if (gestureRetry) {
-    CDAudio_RestartElement();
+    cdAudioRestartElement();
   }
 }
 
 /** Starts a new attempt at urls: loads the first candidate that plays. */
-function CDAudio_StartAttempt(
+function cdAudioStartAttempt(
   urls: readonly string[],
   looping: boolean,
 ): void {
   // bgmusic.c BGM_PlayCDtrack closes the old stream whatever its state.
-  // A paused player, or one that has ended, is still here: CDAudio_Resume
+  // A paused player, or one that has ended, is still here: cdAudioResume
   // would start it instead of the new track.
-  CDAudio_ReleasePlayer();
+  cdAudioReleasePlayer();
 
-  const out = CDAudio_OpenOutput();
-  CDAudio_ApplyVolume();
+  const out = cdAudioOpenOutput();
+  cdAudioApplyVolume();
 
   playLooping = looping;
   playing = true;
   gestureRetry = false;
   playAttempt++;
-  CDAudio_ReleaseMusicBlob();
-  CDAudio_PlayURL(out, urls, 0, playAttempt);
+  cdAudioReleaseMusicBlob();
+  cdAudioPlayURL(out, urls, 0, playAttempt);
 }
 
 /**
@@ -775,8 +775,9 @@ function CDAudio_StartAttempt(
  * allows. Any byte but 0 is a track, as BGM_PlayCDtrack looks a file up for
  * it (Arcane Dimensions has a track 180); no CD's 99-track limit applies.
  * @see Ironwail Quake/bgmusic.c BGM_PlayCDtrack
+ * @see WinQuake/cd_win.c CDAudio_Play
  */
-export function CDAudio_Play(track: number, looping: boolean): void {
+export function cdAudioPlay(track: number, looping: boolean): void {
   if (!initialized) {
     return;
   }
@@ -784,7 +785,7 @@ export function CDAudio_Play(track: number, looping: boolean): void {
   track &= 0xff; // C takes the track as a byte
 
   if (playing && !(playTrack === track && playName === "")) {
-    BGM_Stop();
+    bgmStop();
   }
 
   if (track < 1) {
@@ -809,11 +810,14 @@ export function CDAudio_Play(track: number, looping: boolean): void {
 
   playTrack = track;
   playName = "";
-  CDAudio_StartAttempt(urls, looping && bgmloop);
+  cdAudioStartAttempt(urls, looping && bgmloop);
 }
 
-/** svc_setpause and music_pause, whichever command started the music */
-export function CDAudio_Pause(): void {
+/**
+ * svc_setpause and music_pause, whichever command started the music
+ * @see WinQuake/cd_win.c CDAudio_Pause
+ */
+export function cdAudioPause(): void {
   if (!playing) {
     return;
   }
@@ -825,7 +829,8 @@ export function CDAudio_Pause(): void {
   playing = false;
 }
 
-export function CDAudio_Resume(): void {
+/** @see WinQuake/cd_win.c CDAudio_Resume */
+export function cdAudioResume(): void {
   if (!wasPlaying) {
     return;
   }
@@ -836,13 +841,14 @@ export function CDAudio_Resume(): void {
   }
 }
 
-export function CDAudio_Update(): void {
+/** @see WinQuake/cd_win.c CDAudio_Update */
+export function cdAudioUpdate(): void {
   if (!initialized) {
     return;
   }
 
   if (audio_port.bgmvolume.value !== oldVolume) {
-    CDAudio_ApplyVolume();
+    cdAudioApplyVolume();
   }
 
   // bgmusic.c BGM_Update streams the music each frame; tracker music
@@ -852,9 +858,12 @@ export function CDAudio_Update(): void {
   }
 }
 
-/** bgmusic.c BGM_Stop: stops the music whatever its state, paused included */
-function BGM_Stop(): void {
-  CDAudio_ReleasePlayer();
+/**
+ * bgmusic.c BGM_Stop: stops the music whatever its state, paused included
+ * @see QuakeSpasm Quake/bgmusic.c BGM_Stop
+ */
+function bgmStop(): void {
+  cdAudioReleasePlayer();
 
   // drop any pending candidate fallthrough or gesture retry
   playAttempt++;
@@ -864,9 +873,12 @@ function BGM_Stop(): void {
   playing = false;
 }
 
-/** bgmusic.c BGM_Play: the music command */
-export function BGM_Play(filename: string): void {
-  BGM_Stop();
+/**
+ * bgmusic.c BGM_Play: the music command
+ * @see QuakeSpasm Quake/bgmusic.c BGM_Play
+ */
+export function bgmPlay(filename: string): void {
+  bgmStop();
 
   if (!initialized) {
     return;
@@ -877,7 +889,7 @@ export function BGM_Play(filename: string): void {
     return;
   }
 
-  const urls = CDAudio_MusicURLs(filename, CDAudio_GameDirs());
+  const urls = cdAudioMusicURLs(filename, cdAudioGameDirs());
   if (urls === null) {
     conPrintf("Unhandled extension for %s\n", filename);
     return;
@@ -890,24 +902,27 @@ export function BGM_Play(filename: string): void {
 
   playTrack = 0;
   playName = filename;
-  CDAudio_StartAttempt(urls, bgmloop);
+  cdAudioStartAttempt(urls, bgmloop);
 }
 
-function BGM_Play_f(): void {
+/** @see QuakeSpasm Quake/bgmusic.c BGM_Play_f */
+function bgmPlayF(): void {
   if (cmdArgc() === 2) {
-    BGM_Play(cmdArgv(1));
+    bgmPlay(cmdArgv(1));
   } else {
     conPrintf("music <musicfile>\n");
   }
 }
 
-function BGM_Resume_f(): void {
+/** @see QuakeSpasm Quake/bgmusic.c BGM_Resume_f */
+function bgmResumeF(): void {
   if (!playing) {
-    CDAudio_Resume();
+    cdAudioResume();
   }
 }
 
-function BGM_Loop_f(): void {
+/** @see QuakeSpasm Quake/bgmusic.c BGM_Loop_f */
+function bgmLoopF(): void {
   if (cmdArgc() === 2) {
     const arg = cmdArgv(1).toLowerCase(); // q_strcasecmp
     if (arg === "0" || arg === "off") {
@@ -934,7 +949,8 @@ function BGM_Loop_f(): void {
   }
 }
 
-function BGM_Jump_f(): void {
+/** @see QuakeSpasm Quake/bgmusic.c BGM_Jump_f */
+function bgmJumpF(): void {
   if (cmdArgc() !== 2) {
     conPrintf("music_jump <ordernum>\n");
   } else if (player !== null) {
@@ -942,10 +958,11 @@ function BGM_Jump_f(): void {
   }
 }
 
-export function CDAudio_Init(): void {
+/** @see WinQuake/cd_win.c CDAudio_Init */
+export function cdAudioInit(): void {
   initialized = true;
 
-  // Web-only guard: CDAudio_Init can run again after a shutdown
+  // Web-only guard: cdAudioInit can run again after a shutdown
   if (audio_port.cvarFindVar(bgm_extmusic.name) !== bgm_extmusic) {
     audio_port.cvarRegisterVariable(bgm_extmusic);
   }
@@ -954,12 +971,12 @@ export function CDAudio_Init(): void {
   // CD drive in cd_win.c and QuakeSpasm's cd_sdl.c; Ironwail (cd_null.c) has
   // no cd command either.
   const commands: [string, () => void][] = [
-    ["music", BGM_Play_f],
-    ["music_pause", CDAudio_Pause],
-    ["music_resume", BGM_Resume_f],
-    ["music_loop", BGM_Loop_f],
-    ["music_stop", BGM_Stop],
-    ["music_jump", BGM_Jump_f],
+    ["music", bgmPlayF],
+    ["music_pause", cdAudioPause],
+    ["music_resume", bgmResumeF],
+    ["music_loop", bgmLoopF],
+    ["music_stop", bgmStop],
+    ["music_jump", bgmJumpF],
   ];
   for (const [name, fn] of commands) {
     if (!audio_port.cmdExists(name)) {
@@ -968,21 +985,24 @@ export function CDAudio_Init(): void {
   }
 
   audio_port.setSoundCallbacks({
-    onUnlockAudio: CDAudio_GestureRetry,
-    onBlockSound: CDAudio_BlockSound,
-    onUnblockSound: CDAudio_UnblockSound,
+    onUnlockAudio: cdAudioGestureRetry,
+    onBlockSound: cdAudioBlockSound,
+    onUnblockSound: cdAudioUnblockSound,
   });
 }
 
-/** Forgets the music, a paused track included, so CDAudio_Init starts clean */
-export function CDAudio_Shutdown(): void {
+/**
+ * Forgets the music, a paused track included, so cdAudioInit starts clean
+ * @see WinQuake/cd_win.c CDAudio_Shutdown
+ */
+export function cdAudioShutdown(): void {
   if (!initialized) {
     return;
   }
 
-  BGM_Stop();
+  bgmStop();
   playName = "";
-  CDAudio_ReleaseMusicBlob();
+  cdAudioReleaseMusicBlob();
   pakFiles.clear();
 
   if (output !== null) {
@@ -997,8 +1017,8 @@ export function CDAudio_Shutdown(): void {
 }
 
 AUDIO_RegisterDriver({
-  play: CDAudio_Play,
-  pause: CDAudio_Pause,
-  resume: CDAudio_Resume,
-  stop: BGM_Stop,
+  play: cdAudioPlay,
+  pause: cdAudioPause,
+  resume: cdAudioResume,
+  stop: bgmStop,
 });

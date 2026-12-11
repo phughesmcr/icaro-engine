@@ -349,7 +349,7 @@ Deno.test("a reset keeps the level, the back-off and the refresh interval", () =
   if (dynresSample(st, clock.t + 5, 72) !== -1) throw new Error("sampled");
 });
 
-const { VID_SetTestRenderer } = await import(
+const { vidSetTestRenderer } = await import(
   "../../src/platform/browser/vid.ts"
 );
 const { vidDynResFrame, dynresState, vid_dynres } = await import(
@@ -368,10 +368,10 @@ function withRenderer(basescale, fn) {
   };
   const oldValue = vid_dynres.value;
   try {
-    VID_SetTestRenderer(r, basescale);
+    vidSetTestRenderer(r, basescale);
     fn(r, calls);
   } finally {
-    VID_SetTestRenderer(null, 1);
+    vidSetTestRenderer(null, 1);
     vid_dynres.value = oldValue;
     dynresState.level = 0;
     if (hadWindow) globalThis.window = oldWindow;
@@ -382,13 +382,13 @@ function withRenderer(basescale, fn) {
 Deno.test("VID_SetDynamicScale multiplies ?scale= and skips XR", async () => {
   const vid = await import("../../src/platform/browser/vid.ts");
   withRenderer(0.5, (r, calls) => {
-    vid.VID_SetDynamicScale(0.7);
+    vid.vidSetDynamicScale(0.7);
     if (!near(vid_state.vid_renderscale, 0.35)) throw new Error("product");
     if (calls.length !== 1 || !near(calls[0], 2 * 0.35)) {
       throw new Error(`setPixelRatio ${calls}`);
     }
     r.xr.isPresenting = true;
-    vid.VID_SetDynamicScale(1);
+    vid.vidSetDynamicScale(1);
     if (calls.length !== 1) throw new Error("XR presenting: left alone");
     if (!near(vid_state.vid_renderscale, 0.5)) {
       throw new Error("scale still kept");
@@ -406,7 +406,7 @@ Deno.test("VID_DynResFrame puts the full scale back when off or held", async () 
     for (const [on, hold] of [[0, false], [1, true]]) {
       vid_dynres.value = on;
       dynresState.level = 3;
-      vid.VID_SetDynamicScale(DYNRES_STEPS[3]);
+      vid.vidSetDynamicScale(DYNRES_STEPS[3]);
       calls.length = 0;
       vidDynResFrame(72, hold, 1);
       if (dynresState.level !== 0) throw new Error("level reset");

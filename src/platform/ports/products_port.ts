@@ -7,7 +7,7 @@
 /** Whether a pak rule requires, forbids or ignores a bots/ entry. */
 export type PakBotsMatch = "required" | "forbidden" | "any";
 
-/** One ordered rule UD_ClassifyPak checks against a pak's file names. */
+/** One ordered rule udClassifyPak checks against a pak's file names. */
 export interface PakRule {
   readonly has: readonly string[];
   readonly lacks?: readonly string[];
@@ -29,7 +29,7 @@ export interface PlayProductEntry {
   readonly query: string;
 }
 
-/** Product facts UD_PlayOptions and UD_Import read. */
+/** Product facts udPlayOptions and udImport read. */
 export interface PlayOptionsData {
   readonly libreQuake: PlayOptionData;
   readonly baseRegistered: PlayOptionData;
@@ -57,9 +57,9 @@ export interface PlatformProducts {
   readonly missionPacks: readonly string[];
   /** Game-specific ?base= names and their directories (excluding icaro) */
   readonly baseDirs: Readonly<Record<string, string>>;
-  /** Ordered rules UD_ClassifyPak walks to recognise a pak */
+  /** Ordered rules udClassifyPak walks to recognise a pak */
   readonly pakRules: readonly PakRule[];
-  /** Labels, queries and add-on lists for UD_PlayOptions */
+  /** Labels, queries and add-on lists for udPlayOptions */
   readonly play: PlayOptionsData;
   /** Game labels, titles and notices for the launcher */
   readonly intro: IntroProductsData;

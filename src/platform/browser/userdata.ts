@@ -43,14 +43,14 @@ import {
 import { key_menu } from "../ports/input_port.ts";
 import { Products_Get } from "../ports/products_port.ts";
 import { COM_GameDirIsValid } from "../sys.ts";
-import { CDAudio_SetStoredTracks, MUSIC_HANDLERS } from "./audio/cd_audio.ts";
+import { cdAudioSetStoredTracks, MUSIC_HANDLERS } from "./audio/cd_audio.ts";
 import { UD_LQ_PREFIX } from "../librequake_release.ts";
 
-const COM_AddVirtualFile = (name: string, data: Uint8Array) =>
+const comAddVirtualFile = (name: string, data: Uint8Array) =>
   storage_port.comAddVirtualFile(name, data);
-const COM_SetUserFiles = (files: Map<string, Blob>) =>
+const comSetUserFiles = (files: Map<string, Blob>) =>
   storage_port.comSetUserFiles(files);
-const COM_SetUserPaks = (paks: Map<string, Blob>) =>
+const comSetUserPaks = (paks: Map<string, Blob>) =>
   storage_port.comSetUserPaks(paks);
 const conPrintf = (...args: [string, ...unknown[]]) =>
   storage_port.conPrintf(...args);
@@ -83,7 +83,7 @@ export const UD_LQ_PARTS = "librequake/download/";
 
 /**
  * localStorage key of the content a person last picked to play (intro.ts
- * Intro_Decide): "icaro", "librequake" or "id1". Set only by a click.
+ * introDecide): "icaro", "librequake" or "id1". Set only by a click.
  */
 export const UD_CHOICE_KEY = "icaro_content";
 
@@ -91,7 +91,7 @@ export const UD_CHOICE_KEY = "icaro_content";
  * `e?.[key]` as JavaScript reads it from a caught value (a catch variable is
  * `unknown`): undefined for null, undefined and primitives.
  */
-export function UD_ErrorField(e: unknown, key: "message" | "name"): unknown {
+export function udErrorField(e: unknown, key: "message" | "name"): unknown {
   return (typeof e === "object" && e !== null) || typeof e === "function" ?
     Reflect.get(e, key) :
     undefined;
@@ -101,31 +101,31 @@ export function UD_ErrorField(e: unknown, key: "message" | "name"): unknown {
  * `e[key]` as JavaScript reads it from a caught value: null and undefined
  * throw the TypeError the plain read would.
  */
-export function UD_ErrorProp(e: unknown, key: "message" | "name"): unknown {
+export function udErrorProp(e: unknown, key: "message" | "name"): unknown {
   if (e === null || e === undefined) {
     throw new TypeError(
       "Cannot read properties of " + e + " (reading '" + key + "')",
     );
   }
-  return UD_ErrorField(e, key);
+  return udErrorField(e, key);
 }
 
-/** What UD_ClassifyPak makes of a pak */
-export interface UD_PakClass {
+/** What udClassifyPak makes of a pak */
+export interface UDPakClass {
   /** the game directory under static/ ("id1/pak0" for id1's pak0.pak) */
   dir: string;
   label: string;
 }
 
-/** A game UD_PlayOptions offers */
-export interface UD_PlayOption {
+/** A game udPlayOptions offers */
+export interface UDPlayOption {
   label: string;
   /** the query string src/app/main.ts starts it with */
   query: string;
 }
 
 /** Remembers the content a person picked; storage refused is no error. */
-export function UD_RememberChoice(base: string): void {
+export function udRememberChoice(base: string): void {
   Storage_SetSetting(UD_CHOICE_KEY, base);
 }
 
@@ -133,7 +133,7 @@ export function UD_RememberChoice(base: string): void {
 const UD_TRACK_FILE = /\/music\/track\d{2,}\.([a-z0-9]+)$/;
 
 /** Whether a stored file is a CD track in a format the game plays. */
-function UD_IsTrack(key: string): boolean {
+function udIsTrack(key: string): boolean {
   const ext = UD_TRACK_FILE.exec(key)?.[1];
   return MUSIC_HANDLERS.some((h) => h.ext === ext);
 }
@@ -145,7 +145,7 @@ function UD_IsTrack(key: string): boolean {
  * static/ itself), or null for a pak this can't place.
  * Walks the ordered rules installed by Products_Set.
  */
-export function UD_ClassifyPak(names: ReadonlySet<string>): UD_PakClass | null {
+export function udClassifyPak(names: ReadonlySet<string>): UDPakClass | null {
   const { pakRules } = Products_Get();
   let hasBots = false;
   for (const n of names) {
@@ -181,7 +181,7 @@ export function UD_ClassifyPak(names: ReadonlySet<string>): UD_PakClass | null {
 }
 
 /** The store key, and so the URL src/app/main.ts fetches, of a pak in dir. */
-export function UD_PakKey(dir: string): string {
+export function udPakKey(dir: string): string {
   if (dir === "id1/pak0") return "static/pak0.pak";
   const name = dir === "id1" ? "pak1.pak" : "pak0.pak";
   return "static/" + (dir === "id1" ? "" : dir + "/") + name;
@@ -191,7 +191,7 @@ export function UD_PakKey(dir: string): string {
  * The names in a pak's directory, read from a Blob without reading the rest,
  * as a Set of lower-case names; null when the Blob is not a pak.
  */
-export async function UD_ReadPakNames(blob: Blob): Promise<Set<string> | null> {
+export async function udReadPakNames(blob: Blob): Promise<Set<string> | null> {
   if (blob.size < 12) return null;
   const header = new DataView(await blob.slice(0, 12).arrayBuffer());
   if (header.getUint32(0, false) !== 0x5041434B) return null; // "PACK"
@@ -217,7 +217,7 @@ export async function UD_ReadPakNames(blob: Blob): Promise<Set<string> | null> {
  * A mod's folder name as a person typed it, lower-cased as the stored keys
  * are, or null when it can't be a game directory (COM_GameDirIsValid).
  */
-export function UD_ModName(name: string): string | null {
+export function udModName(name: string): string | null {
   const dir = name.trim().toLowerCase();
   return COM_GameDirIsValid(dir) ? dir : null;
 }
@@ -238,10 +238,10 @@ const UD_PAK_NAME = /^pak(0|[1-9]\d?)\.pak$/;
  * with the registered game (pak0.pak and pak1.pak) alone: the shareware game
  * stops on modified content (common.c COM_CheckRegistered).
  */
-export function UD_PlayOptions(keys: ReadonlySet<string>): UD_PlayOption[] {
+export function udPlayOptions(keys: ReadonlySet<string>): UDPlayOption[] {
   const { play } = Products_Get();
-  const has = (dir: string) => keys.has(UD_PakKey(dir));
-  const out: UD_PlayOption[] = [];
+  const has = (dir: string) => keys.has(udPakKey(dir));
+  const out: UDPlayOption[] = [];
   if (keys.has(UD_LQ_MANIFEST)) {
     out.push({ label: play.libreQuake.label, query: play.libreQuake.query });
   }
@@ -259,7 +259,7 @@ export function UD_PlayOptions(keys: ReadonlySet<string>): UD_PlayOption[] {
         if (
           dir === undefined ||
           play.missionPacks.some((p) => p.dir === dir) ||
-          UD_ModName(dir) !== dir
+          udModName(dir) !== dir
         ) continue;
         out.push({
           label: Object.hasOwn(play.namedMods, dir) ?
@@ -281,11 +281,11 @@ export function UD_PlayOptions(keys: ReadonlySet<string>): UD_PlayOption[] {
 }
 
 /**
- * The page's address for a UD_PlayOptions query, keeping the other parameters
+ * The page's address for a udPlayOptions query, keeping the other parameters
  * (lobby, quality...) but the content's own and ?launcher=1, which would show
  * the launcher again.
  */
-export function UD_LaunchURL(
+export function udLaunchURL(
   pathname: string,
   search: string,
   query: string,
@@ -315,7 +315,7 @@ const UD_LAUNCH_PARAMS = [
  * The launcher's address from a running page: ?launcher=1 without the
  * parameters that name content or a connection, so that it shows every card.
  */
-export function UD_LauncherURL(pathname: string, search: string): string {
+export function udLauncherURL(pathname: string, search: string): string {
   const params = new URLSearchParams(search);
   for (const name of UD_LAUNCH_PARAMS) params.delete(name);
   params.set("launcher", "1");
@@ -326,7 +326,7 @@ export function UD_LauncherURL(pathname: string, search: string): string {
  * The slot name a .sav file imports to (its base name), or null when the
  * name can't be a slot or the text isn't a version 5 save.
  */
-export function UD_SaveSlot(filename: string, text: string): string | null {
+export function udSaveSlot(filename: string, text: string): string | null {
   const m = /^([A-Za-z0-9_-]{1,32})\.sav$/i.exec(filename);
   if (m === null) return null;
   const first = text.split("\n", 1)[0].trim();
@@ -335,7 +335,7 @@ export function UD_SaveSlot(filename: string, text: string): string | null {
 }
 
 /** A demo's file name, made safe for a playdemo command line. */
-export function UD_DemoName(filename: string): string {
+export function udDemoName(filename: string): string {
   // split returns at least one piece, so pop has one to give
   const base = filename.split(/[\\/]/).pop()!.toLowerCase();
   const safe = base.replace(/[^a-z0-9_.-]/g, "_");
@@ -343,7 +343,7 @@ export function UD_DemoName(filename: string): string {
 }
 
 // OPFS store, or null when this browser can't write a file from the page
-async function UD_OpenOpfs(): Promise<StorageStore | null> {
+async function udOpenOpfs(): Promise<StorageStore | null> {
   const storage = globalThis.navigator?.storage;
   if (typeof storage?.getDirectory !== "function") return null;
   const handle = globalThis.FileSystemFileHandle;
@@ -392,7 +392,7 @@ async function UD_OpenOpfs(): Promise<StorageStore | null> {
   };
 }
 
-function UD_Request<T>(req: IDBRequest<T>): Promise<T> {
+function udRequest<T>(req: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
@@ -400,12 +400,12 @@ function UD_Request<T>(req: IDBRequest<T>): Promise<T> {
 }
 
 // IndexedDB store, or null without IndexedDB
-async function UD_OpenIdb(): Promise<StorageStore | null> {
+async function udOpenIdb(): Promise<StorageStore | null> {
   const idb = globalThis.indexedDB;
   if (idb === undefined || idb === null) return null;
   const open = idb.open(IDB_NAME, 1);
   open.onupgradeneeded = () => open.result.createObjectStore(IDB_STORE);
-  const db = await UD_Request(open);
+  const db = await udRequest(open);
   const store = (mode: IDBTransactionMode) =>
     db.transaction(IDB_STORE, mode).objectStore(IDB_STORE);
 
@@ -427,46 +427,46 @@ async function UD_OpenIdb(): Promise<StorageStore | null> {
         req.onerror = () => reject(req.error);
       }),
     get: async (key: string) =>
-      (await UD_Request(store("readonly").get(key))) ?? null,
+      (await udRequest(store("readonly").get(key))) ?? null,
     put: async (key: string, blob: Blob) => {
-      await UD_Request(store("readwrite").put(blob, key));
+      await udRequest(store("readwrite").put(blob, key));
     },
     remove: async (key: string) => {
-      await UD_Request(store("readwrite").delete(key));
+      await udRequest(store("readwrite").delete(key));
     },
   };
 }
 
-let ud_store: StorageStore | null = null; // the open store, once UD_OpenStore has run
-let ud_storePromise: Promise<StorageStore | null> | null = null;
-let ud_storeVersion = -1;
+let udStore: StorageStore | null = null; // the open store, once udOpenStore has run
+let udStorePromise: Promise<StorageStore | null> | null = null;
+let udStoreVersion = -1;
 
 /** Opens the store (custom host store, OPFS, else IndexedDB); resolves to null without one. */
-export function UD_OpenStore(): Promise<StorageStore | null> {
+export function udOpenStore(): Promise<StorageStore | null> {
   const version = Storage_GetStoreOpenerVersion();
-  if (ud_storePromise === null || ud_storeVersion !== version) {
-    ud_storeVersion = version;
+  if (udStorePromise === null || udStoreVersion !== version) {
+    udStoreVersion = version;
     const customOpener = Storage_GetStoreOpener();
     const openers: (() => Promise<StorageStore | null>)[] =
       customOpener !== null ?
-        [customOpener, UD_OpenOpfs, UD_OpenIdb] :
-        [UD_OpenOpfs, UD_OpenIdb];
-    ud_storePromise = (async () => {
+        [customOpener, udOpenOpfs, udOpenIdb] :
+        [udOpenOpfs, udOpenIdb];
+    udStorePromise = (async () => {
       for (const open of openers) {
         try {
           const store = await open();
           if (store !== null) return store;
         } catch (e) {
-          conPrintf("Game data: %s\n", UD_ErrorProp(e, "message"));
+          conPrintf("Game data: %s\n", udErrorProp(e, "message"));
         }
       }
       return null;
     })().then((store) => {
-      ud_store = store;
+      udStore = store;
       return store;
     });
   }
-  return ud_storePromise;
+  return udStorePromise;
 }
 
 /**
@@ -476,11 +476,11 @@ export function UD_OpenStore(): Promise<StorageStore | null> {
  * can't read, the game starts with the server's data. store stands in for
  * the browser's in tests.
  */
-export async function UD_MountPaks(
+export async function udMountPaks(
   store: StorageStore | null | undefined = undefined,
 ): Promise<void> {
   try {
-    if (store === undefined) store = await UD_OpenStore();
+    if (store === undefined) store = await udOpenStore();
     if (store === null) return;
     const items = await store.list();
     // LibreQuake's files count only once all of them are in (the manifest)
@@ -502,22 +502,22 @@ export async function UD_MountPaks(
       const blob = await store.get(key);
       if (blob === null) continue;
       if (key.startsWith(DEMO_PREFIX)) {
-        COM_AddVirtualFile(
+        comAddVirtualFile(
           key.slice(DEMO_PREFIX.length),
           new Uint8Array(await blob.arrayBuffer()),
         );
       } else if (key.startsWith("static/") && key.endsWith(".pak")) {
         paks.set(key, blob);
         if (isLq === false) own++;
-      } else if (UD_IsTrack(key)) {
+      } else if (udIsTrack(key)) {
         tracks.set(key, blob);
       } else if (key.startsWith("static/")) {
         files.set(key, blob);
       }
     }
-    COM_SetUserPaks(paks);
-    COM_SetUserFiles(files);
-    CDAudio_SetStoredTracks(tracks);
+    comSetUserPaks(paks);
+    comSetUserFiles(files);
+    cdAudioSetStoredTracks(tracks);
     if (own > 0) {
       conPrintf("%d pak(s) of your own in %s\n", own, store.kind);
     }
@@ -525,7 +525,7 @@ export async function UD_MountPaks(
   } catch (e) {
     conPrintf(
       "Couldn't read your game data: %s\n",
-      UD_ErrorProp(e, "message"),
+      udErrorProp(e, "message"),
     );
   }
 }
@@ -535,23 +535,23 @@ export async function UD_MountPaks(
  * finds it while the game runs, and in the store, if there is one, for the
  * next start. The headless host has no store.
  */
-export function UD_KeepDemo(
+export function udKeepDemo(
   name: string,
   data: Uint8Array<ArrayBuffer>,
 ): void {
   // stored under a name safe to quote (which the panel's Play uses), and
   // found now under the recorded one too
-  const demo = UD_DemoName(name);
-  COM_AddVirtualFile(name, data);
-  COM_AddVirtualFile(demo, data);
-  if (ud_store === null) return;
-  ud_store.put(DEMO_PREFIX + demo, new Blob([data])).catch((e: Error) =>
+  const demo = udDemoName(name);
+  comAddVirtualFile(name, data);
+  comAddVirtualFile(demo, data);
+  if (udStore === null) return;
+  udStore.put(DEMO_PREFIX + demo, new Blob([data])).catch((e: Error) =>
     conPrintf("Couldn't keep %s: %s\n", demo, e.message)
   );
 }
 
 // Free space the browser will give this origin, or Infinity if it won't say
-async function UD_FreeSpace(): Promise<number> {
+async function udFreeSpace(): Promise<number> {
   try {
     const est = await navigator.storage.estimate();
     if (typeof est.quota !== "number") return Infinity;
@@ -565,23 +565,23 @@ async function UD_FreeSpace(): Promise<number> {
  * Imports files a player picked: paks into the store (by what they hold, not
  * their names, since every mission pack is a pak0.pak), .sav files into the
  * save slots, .cfg files run as console commands, and .dem files kept as
- * demos. With a mod's folder name (UD_ModName), every pak goes into that
+ * demos. With a mod's folder name (udModName), every pak goes into that
  * folder instead, whatever it holds: a file named pakN.pak keeps its number,
  * any other name is its pak0.pak. Returns one line per file saying what
  * happened (and for a mod, what it still needs), and how many paks were added
  * (which needs a restart).
  */
-export async function UD_Import(
+export async function udImport(
   files: Iterable<File>,
   mod: string | null = null,
 ): Promise<{ lines: string[]; paks: number }> {
-  const dir = mod !== null ? UD_ModName(mod) : null;
+  const dir = mod !== null ? udModName(mod) : null;
   if (mod !== null && dir === null) {
     return { lines: [mod + ": not a mod's folder name"], paks: 0 };
   }
   // the mod's paks this call has written, so two files can't share one
   const modPaks = new Set<string>();
-  const store = await UD_OpenStore();
+  const store = await udOpenStore();
   // what is stored already, so a line can say a pak took another's place
   const stored = new Set<string>();
   try {
@@ -596,7 +596,7 @@ export async function UD_Import(
     try {
       if (lower.endsWith(".sav")) {
         const text = await file.text();
-        const slot = UD_SaveSlot(file.name, text);
+        const slot = udSaveSlot(file.name, text);
         if (slot === null) {
           lines.push(file.name + ": not a Quake save");
           continue;
@@ -613,15 +613,15 @@ export async function UD_Import(
         continue;
       }
       if (lower.endsWith(".dem")) {
-        const demo = UD_DemoName(file.name);
+        const demo = udDemoName(file.name);
         const data = new Uint8Array(await file.arrayBuffer());
-        COM_AddVirtualFile(demo, data);
+        comAddVirtualFile(demo, data);
         if (store !== null) await store.put(DEMO_PREFIX + demo, file);
         lines.push(file.name + ": demo " + demo);
         continue;
       }
 
-      const names = await UD_ReadPakNames(file);
+      const names = await udReadPakNames(file);
       if (names === null) {
         lines.push(file.name + ": not a pak, save, config or demo");
         continue;
@@ -640,7 +640,7 @@ export async function UD_Import(
           label: "mod " + dir + " (" + pak + ")",
         };
       } else {
-        const found = UD_ClassifyPak(names);
+        const found = udClassifyPak(names);
         if (found === null) {
           lines.push(
             file.name + ": a pak this can't place. For a mod, give its " +
@@ -648,13 +648,13 @@ export async function UD_Import(
           );
           continue;
         }
-        what = { key: UD_PakKey(found.dir), label: found.label };
+        what = { key: udPakKey(found.dir), label: found.label };
       }
       if (store === null) {
         lines.push(file.name + ": this browser has no storage for it");
         continue;
       }
-      if (file.size > await UD_FreeSpace()) {
+      if (file.size > await udFreeSpace()) {
         lines.push(file.name + ": not enough storage space");
         continue;
       }
@@ -669,14 +669,14 @@ export async function UD_Import(
       );
       stored.add(what.key);
     } catch (e) {
-      lines.push(file.name + ": " + UD_ErrorProp(e, "message"));
+      lines.push(file.name + ": " + udErrorProp(e, "message"));
     }
   }
 
   if (dir !== null && paks > 0 && store !== null) {
     try {
       const keys = new Set((await store.list()).map((i) => i.key));
-      if (keys.has(UD_PakKey(dir)) === false) {
+      if (keys.has(udPakKey(dir)) === false) {
         lines.push("Mod " + dir + " needs a pak0.pak too.");
       }
       // not mission packs: they are listed with pak0.pak alone, as before
@@ -704,7 +704,7 @@ export async function UD_Import(
  * Hands a file to the player: the share sheet where the browser can share
  * that file (phones), else a download. Returns how.
  */
-export async function UD_Export(
+export async function udExport(
   name: string,
   data: BlobPart,
 ): Promise<string> {
@@ -714,7 +714,7 @@ export async function UD_Export(
       await navigator.share({ files: [file] });
       return "shared";
     } catch (e) {
-      if (UD_ErrorProp(e, "name") === "AbortError") return "cancelled";
+      if (udErrorProp(e, "name") === "AbortError") return "cancelled";
     }
   }
   const url = URL.createObjectURL(file);
@@ -726,7 +726,7 @@ export async function UD_Export(
   return "downloaded";
 }
 
-/** Why UD_ModName refused a name */
+/** Why udModName refused a name */
 export const UD_MOD_NAME_RULE =
   "A mod's folder name is up to 32 letters, digits, _ and -, and not a name " +
   "Icaro uses (such as id1).";
@@ -760,10 +760,10 @@ const UD_STYLE = `
   color: #fff; background: #222; border: 1px solid #a76; border-radius: 6px; }
 `;
 
-let ud_panel: HTMLDialogElement | null = null;
-let ud_opener: Element | null = null; // focused when the panel opened
+let udPanel: HTMLDialogElement | null = null;
+let udOpener: Element | null = null; // focused when the panel opened
 
-function UD_El<K extends keyof HTMLElementTagNameMap>(
+function udEl<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   text: string | null,
   parent: Node | null,
@@ -774,37 +774,37 @@ function UD_El<K extends keyof HTMLElementTagNameMap>(
   return el;
 }
 
-function UD_Button(
+function udButton(
   text: string,
   parent: Node,
   onClick: () => void,
 ): HTMLButtonElement {
-  const b = UD_El("button", text, parent);
+  const b = udEl("button", text, parent);
   b.type = "button";
   b.addEventListener("click", onClick);
   return b;
 }
 
 // A row's button, named for its row as well as its visible word
-function UD_RowButton(
+function udRowButton(
   text: string,
   item: string,
   parent: Node,
   onClick: () => void,
 ): void {
-  UD_Button(text, parent, onClick).setAttribute(
+  udButton(text, parent, onClick).setAttribute(
     "aria-label",
     text + " " + item,
   );
 }
 
 // A Remove button goes with its row: the focus moves to the section's heading
-async function UD_Refill(
+async function udRefill(
   body: HTMLElement,
   status: HTMLElement,
   section: string,
 ): Promise<void> {
-  await UD_Fill(body, status);
+  await udFill(body, status);
   const headings = [...body.querySelectorAll("h3")];
   const heading = headings.find((h) => h.textContent === section) ??
     headings[0];
@@ -813,7 +813,7 @@ async function UD_Refill(
   heading.focus();
 }
 
-function UD_Size(bytes: number): string {
+function udSize(bytes: number): string {
   if (bytes < 1024 * 1024) return Math.ceil(bytes / 1024) + " KB";
   return (bytes / (1024 * 1024)).toFixed(1) + " MB";
 }
@@ -821,39 +821,39 @@ function UD_Size(bytes: number): string {
 // While the panel is open, keys aimed anywhere else (focus falls to <body>
 // when a clicked button is rebuilt) go no further than the window: the
 // game's handlers are on document. Escape closes the panel from anywhere.
-function UD_KeyGuard(e: KeyboardEvent): void {
+function udKeyGuard(e: KeyboardEvent): void {
   const target = e.target;
   if (
-    ud_panel === null || (target instanceof Node && ud_panel.contains(target))
+    udPanel === null || (target instanceof Node && udPanel.contains(target))
   ) return;
   e.stopPropagation();
-  if (e.type === "keydown" && e.key === "Escape") UD_Close();
+  if (e.type === "keydown" && e.key === "Escape") udClose();
 }
 
-function UD_Close(): void {
-  if (ud_panel === null) return;
-  const panel = ud_panel;
-  ud_panel = null;
+function udClose(): void {
+  if (udPanel === null) return;
+  const panel = udPanel;
+  udPanel = null;
   if (typeof panel.close === "function") panel.close();
   panel.remove();
-  if (ud_opener instanceof HTMLElement && ud_opener.isConnected) {
-    ud_opener.focus();
+  if (udOpener instanceof HTMLElement && udOpener.isConnected) {
+    udOpener.focus();
   }
-  ud_opener = null;
-  window.removeEventListener("keydown", UD_KeyGuard, true);
-  window.removeEventListener("keyup", UD_KeyGuard, true);
+  udOpener = null;
+  window.removeEventListener("keydown", udKeyGuard, true);
+  window.removeEventListener("keyup", udKeyGuard, true);
 }
 
 // Closes the panel and the menu behind it, for a command that starts play
-function UD_CloseAndRun(text: string): void {
-  UD_Close();
+function udCloseAndRun(text: string): void {
+  udClose();
   if (storage_port.getKeyDest() === key_menu) cbufAddText("togglemenu\n");
   cbufAddText(text);
 }
 
-async function UD_Fill(body: HTMLElement, status: HTMLElement): Promise<void> {
+async function udFill(body: HTMLElement, status: HTMLElement): Promise<void> {
   body.replaceChildren();
-  const store = await UD_OpenStore();
+  const store = await udOpenStore();
   const items = store !== null ? await store.list() : [];
   items.sort((a, b) => a.key < b.key ? -1 : 1);
   const keys = new Set(items.map((i) => i.key));
@@ -862,58 +862,58 @@ async function UD_Fill(body: HTMLElement, status: HTMLElement): Promise<void> {
     key.startsWith(UD_LQ_PREFIX) || key.startsWith("librequake/");
   const lqItems = items.filter((i) => isLq(i.key));
   if (lqItems.length > 0) {
-    UD_El("h3", "LibreQuake", body);
-    const row = UD_El("div", null, body);
+    udEl("h3", "LibreQuake", body);
+    const row = udEl("div", null, body);
     row.className = "ud-row";
     const bytes = lqItems.reduce((n, i) => n + i.size, 0);
-    UD_El(
+    udEl(
       "span",
       (keys.has(UD_LQ_MANIFEST) ? "Installed" : "Part downloaded") + " (" +
-        UD_Size(bytes) + ")",
+        udSize(bytes) + ")",
       row,
     );
-    UD_RowButton("Remove", "LibreQuake", row, async () => {
+    udRowButton("Remove", "LibreQuake", row, async () => {
       // the manifest first, so a removal cut short leaves nothing mounted
       // items is empty without a store
       await store!.remove(UD_LQ_MANIFEST);
       for (const item of lqItems) await store!.remove(item.key);
       status.textContent = "Removed LibreQuake. Restart the game to stop " +
         "using it.";
-      UD_Refill(body, status, "LibreQuake");
+      udRefill(body, status, "LibreQuake");
     });
   }
 
-  UD_El("h3", "Your paks", body);
+  udEl("h3", "Your paks", body);
   const paks = items.filter((i) =>
     !i.key.startsWith(DEMO_PREFIX) && !isLq(i.key)
   );
   if (store === null) {
-    UD_El("p", "This browser has no storage for game data.", body);
+    udEl("p", "This browser has no storage for game data.", body);
   } else if (paks.length === 0) {
-    UD_El("p", "None yet.", body);
+    udEl("p", "None yet.", body);
   }
   for (const item of paks) {
-    const row = UD_El("div", null, body);
+    const row = udEl("div", null, body);
     row.className = "ud-row";
-    UD_El("span", item.key.slice(7) + " (" + UD_Size(item.size) + ")", row);
-    UD_RowButton("Remove", item.key.slice(7), row, async () => {
+    udEl("span", item.key.slice(7) + " (" + udSize(item.size) + ")", row);
+    udRowButton("Remove", item.key.slice(7), row, async () => {
       await store!.remove(item.key); // items is empty without a store
       status.textContent = "Removed " + item.key.slice(7) +
         ". Restart the game to stop using it.";
-      UD_Refill(body, status, "Your paks");
+      udRefill(body, status, "Your paks");
     });
   }
 
-  UD_El("h3", "Play", body);
-  UD_El("p", "Restarts the game with these paks.", body);
-  const play = UD_El("div", null, body);
+  udEl("h3", "Play", body);
+  udEl("p", "Restarts the game with these paks.", body);
+  const play = udEl("div", null, body);
   play.className = "ud-row";
-  for (const opt of UD_PlayOptions(keys)) {
-    UD_Button(opt.label, play, () => {
+  for (const opt of udPlayOptions(keys)) {
+    udButton(opt.label, play, () => {
       // a plain launch plays this from now on (src/platform/browser/intro.ts)
       const base = new URLSearchParams(opt.query).get("base");
-      if (base === "librequake" || base === "id1") UD_RememberChoice(base);
-      location.href = UD_LaunchURL(
+      if (base === "librequake" || base === "id1") udRememberChoice(base);
+      location.href = udLaunchURL(
         location.pathname,
         location.search,
         opt.query,
@@ -921,67 +921,67 @@ async function UD_Fill(body: HTMLElement, status: HTMLElement): Promise<void> {
     });
   }
 
-  UD_El("h3", "Saves", body);
+  udEl("h3", "Saves", body);
   const saves = Storage_ListSettingKeys().filter((k) =>
     k.startsWith(SAVE_STORAGE_PREFIX)
   );
   saves.sort();
-  if (saves.length === 0) UD_El("p", "None yet.", body);
+  if (saves.length === 0) udEl("p", "None yet.", body);
   for (const k of saves) {
     const slot = k.slice(SAVE_STORAGE_PREFIX.length);
-    const row = UD_El("div", null, body);
+    const row = udEl("div", null, body);
     row.className = "ud-row";
-    UD_El("span", slot + ".sav", row);
-    UD_RowButton("Export", slot + ".sav", row, async () => {
+    udEl("span", slot + ".sav", row);
+    udRowButton("Export", slot + ".sav", row, async () => {
       const text = Storage_GetSetting(k);
       if (text === null) return;
       status.textContent = slot + ".sav " +
-        await UD_Export(slot + ".sav", text);
+        await udExport(slot + ".sav", text);
     });
   }
 
-  UD_El("h3", "Config", body);
-  UD_Button("Export config.cfg", body, async () => {
+  udEl("h3", "Config", body);
+  udButton("Export config.cfg", body, async () => {
     // what hostWriteConfiguration keeps (host.ts)
     const text = keyWriteBindings() + cvarWriteVariables();
     Storage_SetSetting(storage_port.configKey(), text);
-    status.textContent = "config.cfg " + await UD_Export("config.cfg", text);
+    status.textContent = "config.cfg " + await udExport("config.cfg", text);
   });
 
-  UD_El("h3", "Demos", body);
+  udEl("h3", "Demos", body);
   const demos = items.filter((i) => i.key.startsWith(DEMO_PREFIX));
   if (demos.length === 0) {
-    UD_El("p", "None yet. Record one with the record command.", body);
+    udEl("p", "None yet. Record one with the record command.", body);
   }
   for (const item of demos) {
     const name = item.key.slice(DEMO_PREFIX.length);
-    const row = UD_El("div", null, body);
+    const row = udEl("div", null, body);
     row.className = "ud-row";
-    UD_El("span", name + " (" + UD_Size(item.size) + ")", row);
-    UD_RowButton(
+    udEl("span", name + " (" + udSize(item.size) + ")", row);
+    udRowButton(
       "Play",
       name,
       row,
-      () => UD_CloseAndRun('playdemo "' + name + '"\n'),
+      () => udCloseAndRun('playdemo "' + name + '"\n'),
     );
-    UD_RowButton("Export", name, row, async () => {
+    udRowButton("Export", name, row, async () => {
       const blob = await store!.get(item.key); // items is empty without a store
       if (blob === null) return;
-      status.textContent = name + " " + await UD_Export(name, blob);
+      status.textContent = name + " " + await udExport(name, blob);
     });
-    UD_RowButton("Remove", name, row, async () => {
+    udRowButton("Remove", name, row, async () => {
       await store!.remove(item.key); // items is empty without a store
-      UD_Refill(body, status, "Demos");
+      udRefill(body, status, "Demos");
     });
   }
 
   if (store !== null) {
     try {
       const est = await navigator.storage.estimate();
-      UD_El(
+      udEl(
         "p",
-        "Stored on this device: " + UD_Size(est.usage ?? 0) + " used of " +
-          UD_Size(est.quota ?? 0) + " for this site.",
+        "Stored on this device: " + udSize(est.usage ?? 0) + " used of " +
+          udSize(est.quota ?? 0) + " for this site.",
         body,
       );
     } catch {
@@ -991,26 +991,26 @@ async function UD_Fill(body: HTMLElement, status: HTMLElement): Promise<void> {
 }
 
 /** Opens the Game data panel (the menu_gamedata command). */
-export function UD_OpenPanel(): void {
-  if (ud_panel !== null || typeof document === "undefined") return;
+export function udOpenPanel(): void {
+  if (udPanel !== null || typeof document === "undefined") return;
 
   if (document.getElementById("ud-style") === null) {
-    const style = UD_El("style", UD_STYLE, document.head);
+    const style = udEl("style", UD_STYLE, document.head);
     style.id = "ud-style";
   }
 
   // a modal <dialog> where there is showModal, else a dialog by role
-  ud_opener = document.activeElement;
-  const panel = UD_El("dialog", null, document.body);
+  udOpener = document.activeElement;
+  const panel = udEl("dialog", null, document.body);
   panel.className = "ud-panel";
   if (typeof panel.showModal !== "function") {
     panel.setAttribute("role", "dialog");
     panel.setAttribute("aria-modal", "true");
   }
   panel.setAttribute("aria-label", "Game data");
-  ud_panel = panel;
-  window.addEventListener("keydown", UD_KeyGuard, true);
-  window.addEventListener("keyup", UD_KeyGuard, true);
+  udPanel = panel;
+  window.addEventListener("keydown", udKeyGuard, true);
+  window.addEventListener("keyup", udKeyGuard, true);
 
   // keep the game's handlers (keys, touch look, pointer lock) out of it
   for (
@@ -1032,7 +1032,7 @@ export function UD_OpenPanel(): void {
         type === "keydown" && e instanceof KeyboardEvent && e.key === "Escape"
       ) {
         e.preventDefault();
-        UD_Close();
+        udClose();
       }
     });
   }
@@ -1040,14 +1040,14 @@ export function UD_OpenPanel(): void {
   // only for the panel still open
   const closed = (e: Event) => {
     e.preventDefault();
-    if (ud_panel === panel) UD_Close();
+    if (udPanel === panel) udClose();
   };
   panel.addEventListener("cancel", closed);
   panel.addEventListener("close", closed);
   if (typeof panel.showModal === "function") panel.showModal();
 
-  UD_El("h2", "Game data", panel);
-  UD_El(
+  udEl("h2", "Game data", panel);
+  udEl(
     "p",
     "Add your own Quake files: pak0.pak and pak1.pak from Quake's id1 " +
       "folder, a mission pack's pak0.pak, or the 2021 rerelease's paks " +
@@ -1059,38 +1059,38 @@ export function UD_OpenPanel(): void {
   );
 
   // no accept attribute: some phones grey out files whose type they don't know
-  const input = UD_El("input", null, panel);
+  const input = udEl("input", null, panel);
   input.type = "file";
   input.multiple = true;
   input.hidden = true;
 
-  const modLabel = UD_El("label", "Mod folder name (only for a mod) ", panel);
-  const mod = UD_El("input", null, modLabel);
+  const modLabel = udEl("label", "Mod folder name (only for a mod) ", panel);
+  const mod = udEl("input", null, modLabel);
   mod.type = "text";
   mod.maxLength = 32;
   mod.autocomplete = "off";
   mod.spellcheck = false;
   mod.setAttribute("autocapitalize", "none");
 
-  const top = UD_El("div", null, panel);
+  const top = udEl("div", null, panel);
   top.className = "ud-row";
-  const add = UD_Button("Add files…", top, () => input.click());
-  UD_Button("Close", top, UD_Close);
+  const add = udButton("Add files…", top, () => input.click());
+  udButton("Close", top, udClose);
 
-  const status = UD_El("div", null, panel);
+  const status = udEl("div", null, panel);
   status.className = "ud-status";
   status.setAttribute("aria-live", "polite");
   status.id = "ud-status";
   mod.setAttribute("aria-describedby", status.id);
   mod.addEventListener("input", () => mod.removeAttribute("aria-invalid"));
-  const body = UD_El("div", null, panel);
+  const body = udEl("div", null, panel);
 
   input.addEventListener("change", async () => {
     const files = [...input.files!]; // a file input always has a FileList
     input.value = "";
     if (files.length === 0) return;
     const name = mod.value.trim();
-    const bad = name !== "" && UD_ModName(name) === null;
+    const bad = name !== "" && udModName(name) === null;
     mod.setAttribute("aria-invalid", String(bad));
     if (bad) {
       status.textContent = UD_MOD_NAME_RULE;
@@ -1100,32 +1100,32 @@ export function UD_OpenPanel(): void {
     add.disabled = true;
     status.textContent = "Copying " + files.length +
       (files.length === 1 ? " file…" : " files…");
-    const result = await UD_Import(files, name !== "" ? name : null);
+    const result = await udImport(files, name !== "" ? name : null);
     add.disabled = false;
     status.textContent = result.lines.join("\n") +
       (result.paks > 0 ? "\nPick a game under Play to start with them." : "");
-    UD_Fill(body, status);
+    udFill(body, status);
   });
 
-  UD_Fill(body, status);
+  udFill(body, status);
   add.focus();
 }
 
 // Leaves the game for the launcher (the main menu's Launcher row); the page
 // loads again there. No remote server may run it (no SERVER_OK flag).
-function UD_OpenLauncher(): void {
+function udOpenLauncher(): void {
   if (typeof location === "undefined") return;
-  location.href = UD_LauncherURL(location.pathname, location.search);
+  location.href = udLauncherURL(location.pathname, location.search);
 }
 
 /** Registers menu_gamedata and menu_launcher (src/app/main.ts, after hostInit). */
-export function UD_Init(): void {
-  cmdAddCommand("menu_gamedata", UD_OpenPanel);
-  cmdAddCommand("menu_launcher", UD_OpenLauncher);
-  UD_OpenStore();
+export function udInit(): void {
+  cmdAddCommand("menu_gamedata", udOpenPanel);
+  cmdAddCommand("menu_launcher", udOpenLauncher);
+  udOpenStore();
 }
 
 STORAGE_RegisterUserdata({
-  keepDemo: UD_KeepDemo,
-  openStore: UD_OpenStore,
+  keepDemo: udKeepDemo,
+  openStore: udOpenStore,
 });

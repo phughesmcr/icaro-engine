@@ -12,7 +12,7 @@ import { localServer } from "../../../core/host/local_server.ts";
 import {
   key_game,
   key_menu,
-  Touch_ExitFullscreen,
+  touchExitFullscreen,
 } from "../../../platform/ports/input_port.ts";
 import { M_InGame } from "./menu_dispatch.ts";
 import {
@@ -61,7 +61,7 @@ export function M_Main_Continue(): void {
 
 function M_StartNewGame() {
   setKeyDest(key_game);
-  qc_services.IN_RequestPointerLock();
+  qc_services.inRequestPointerLock();
   if (localServer().active) {
     cbufAddText("disconnect\n");
   }
@@ -90,7 +90,7 @@ export function M_NewGame(): void {
 /** The Quit row. */
 export function M_Main_Quit(): void {
   // Exit fullscreen when entering quit menu
-  Touch_ExitFullscreen();
+  touchExitFullscreen();
   M_Menu_Quit_f();
 }
 

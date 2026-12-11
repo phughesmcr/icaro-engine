@@ -4,11 +4,11 @@
  * (docs/design/server-worker.md, WebRTC joiners): a Worker has no
  * RTCPeerConnection, so the page keeps each joiner's peer connection and
  * relays its two data channels' messages over the server Worker's port, and
- * the Worker's WebRTC driver (net_webrtc.ts, RTC_AdoptPeer) runs the host's
+ * the Worker's WebRTC driver (net_webrtc.ts, rtcAdoptPeer) runs the host's
  * side over a proxy of each channel.
  *
- * RTCRelay_Page is the page's half: an RTCHostRelay for RTC_SetHostRelay.
- * RTCRelay_Worker is the Worker's: RTCChannelProxy objects, one per channel.
+ * rtcRelayPage is the page's half: an RTCHostRelay for rtcSetHostRelay.
+ * rtcRelayWorker is the Worker's: RTCChannelProxy objects, one per channel.
  * Each takes the other's messages through handle() and posts its own
  * through the `post` it is given; every message is `{ t: "rtc", ... }`, so
  * it can share a port with other traffic.
@@ -25,10 +25,10 @@
  */
 
 import {
-  RTC_AdoptPeer,
   RTC_CHANNEL_RELIABLE,
   RTC_CHANNEL_UNRELIABLE,
   type RTCAdoptedPeer,
+  rtcAdoptPeer,
   type RTCChannelLike,
   type RTCHostRelay,
   type RTCRelayLink,
@@ -74,8 +74,8 @@ export type RTCRelayPost = (
   transfer: Transferable[],
 ) => void;
 
-/** True for a message RTCRelay_Page or RTCRelay_Worker takes. */
-export function RTCRelay_IsMessage(data: unknown): data is RTCRelayMessage {
+/** True for a message rtcRelayPage or rtcRelayWorker takes. */
+export function rtcRelayIsMessage(data: unknown): data is RTCRelayMessage {
   return data !== null && typeof data === "object" &&
     (data as { t?: unknown }).t === "rtc";
 }
@@ -86,8 +86,8 @@ type RelayMsg = Extract<RTCRelayMessage, { k: "msg" }>;
 type RelayAck = Extract<RTCRelayMessage, { k: "ack" }>;
 type RelaySend = Extract<RTCRelayMessage, { k: "send" }>;
 
-/** The page's half: hand RTC_SetHostRelay its `relay`. */
-export function RTCRelay_Page(post: RTCRelayPost): {
+/** The page's half: hand rtcSetHostRelay its `relay`. */
+export function rtcRelayPage(post: RTCRelayPost): {
   relay: RTCHostRelay;
   handle(message: RTCRelayMessage): void;
   /**
@@ -242,9 +242,9 @@ interface RelayJoiner {
 }
 
 /** The Worker's half: hand it the page's messages. */
-export function RTCRelay_Worker(
+export function rtcRelayWorker(
   post: RTCRelayPost,
-  adopt: (address: string) => RTCAdoptedPeer = RTC_AdoptPeer,
+  adopt: (address: string) => RTCAdoptedPeer = rtcAdoptPeer,
 ): {
   handle(message: RTCRelayMessage): void;
   /** Joiners the page hasn't said are gone. */

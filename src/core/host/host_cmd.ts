@@ -940,7 +940,7 @@ function hostMapF() {
   if (clhost !== null) clhost.cls.demonum = -1; // stop demo loop in case this fails
 
   const autosave = hostPageAutosave();
-  if (autosave !== null) autosave.Autosave_Consume(); // web-only: a new game replaces the autosave's game (autosave.ts)
+  if (autosave !== null) autosave.autosaveConsume(); // web-only: a new game replaces the autosave's game (autosave.ts)
 
   if (clhost !== null) clhost.clDisconnect();
   serverContext.hostShutdownServer(false);
@@ -2157,7 +2157,7 @@ export function hostAutoSaveServer(): "written" | "same" | null {
 function hostAutoSaveWritten(map: string): void {
   autosaveLastName = map;
   const autosave = hostPageAutosave();
-  if (autosave !== null) autosave.Autosave_WriteMeta(Date.now(), map);
+  if (autosave !== null) autosave.autosaveWriteMeta(Date.now(), map);
 }
 
 /**
@@ -2169,7 +2169,7 @@ export function hostAutosaveVisible() {
   // for the Continue offer, even if the player switches tabs first
   const autosave = hostPageAutosave();
   if (autosaveLastName !== "" && autosave !== null) {
-    autosave.Autosave_Consume();
+    autosave.autosaveConsume();
   }
   autosaveLastName = "";
   autosaveSavedName = "";
@@ -2196,12 +2196,12 @@ export function hostMaybeOfferContinue() {
   const saveExists =
     Storage_GetSetting(SAVE_STORAGE_PREFIX + autosave.AUTOSAVE_SLOT) !== null;
 
-  const decision = autosave.Autosave_OfferDecision({
+  const decision = autosave.autosaveOfferDecision({
     search: typeof location !== "undefined" && location !== null ?
       location.search :
       "",
     now: Date.now(),
-    metaText: autosave.Autosave_ReadMeta(),
+    metaText: autosave.autosaveReadMeta(),
     saveExists: saveExists,
     connected: sv.active === true ||
       (hostClientConnected() && hostDemoPlayback() === false), // a title demo is not a game
@@ -2216,7 +2216,7 @@ export function hostMaybeOfferContinue() {
   const client = game_client_state.client;
   if (client === null) return true;
   client.modalMessage("Continue your last game?\n", function (yes) {
-    autosave.Autosave_Consume();
+    autosave.autosaveConsume();
     if (yes !== true) return;
 
     keyState.keyDest = key_game;

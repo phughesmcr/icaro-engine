@@ -1128,7 +1128,7 @@ export function _hostFilterTime(time: number): boolean {
  * During clSendCmd hostFrametime is the render time since the view last
  * turned: this frame's, or every frame's since the last tick when
  * clAccumulateCmd couldn't turn it. So keyboard, stick and XR turning in
- * clBaseMove / IN_Move cover each frame once. clSendMove sends the tick's
+ * clBaseMove / inMove cover each frame once. clSendMove sends the tick's
  * length (hostNetframetime). The local server runs with hostFrametime set
  * to the tick's length.
  * (exported for tests)

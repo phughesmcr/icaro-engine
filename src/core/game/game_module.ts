@@ -183,7 +183,7 @@ export interface ClientServices {
   /** sLocalSound */
   readonly sLocalSound: (name: string) => void;
   /** Web-only: the platform's pointer lock (in_web.ts) */
-  readonly IN_RequestPointerLock: () => void;
+  readonly inRequestPointerLock: () => void;
   // Web-only: the lobby and browser-hosted rooms (net_main.ts), or null for a
   // host with no lobby
   readonly netMultiplayerAvailable: typeof netMultiplayerAvailable | null;

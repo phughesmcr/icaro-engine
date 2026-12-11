@@ -345,9 +345,9 @@ import {
   sStopSound,
 } from "../sound/snd_dma.ts";
 import {
-  CDAudio_Pause,
-  CDAudio_Play,
-  CDAudio_Resume,
+  cdAudioPause,
+  cdAudioPlay,
+  cdAudioResume,
 } from "../../platform/ports/audio_port.ts";
 import {
   Con_ClearLastCenterString,
@@ -2616,9 +2616,9 @@ function clParseSvcTempEntity(_cmd: number) {
 function clParseSvcSetpause(_cmd: number) {
   cl.paused = msgReadByte();
   if (cl.paused !== 0) {
-    CDAudio_Pause();
+    cdAudioPause();
   } else {
-    CDAudio_Resume();
+    cdAudioResume();
   }
 }
 
@@ -2710,9 +2710,9 @@ function clParseSvcCdtrack(_cmd: number) {
   cl.cdtrack = msgReadByte();
   cl.looptrack = msgReadByte();
   if ((cls.demoplayback || cls.demorecording) && (cls.forcetrack !== -1)) {
-    CDAudio_Play(cls.forcetrack, true);
+    cdAudioPlay(cls.forcetrack, true);
   } else {
-    CDAudio_Play(cl.cdtrack, true);
+    cdAudioPlay(cl.cdtrack, true);
   }
 }
 

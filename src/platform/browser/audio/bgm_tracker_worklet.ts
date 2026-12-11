@@ -78,7 +78,7 @@ function _loadDefaultLib(): Promise<Libopenmpt> {
  * Factory for the AudioWorkletProcessor class so Deno tests can supply a mock
  * base class and mock libopenmpt loader without requiring a browser audio thread.
  */
-export function BGM_CreateTrackerProcessorClass(
+export function bgmCreateTrackerProcessorClass(
   BaseClass: WorkletBase,
   loadLib: () => Promise<Libopenmpt> = _loadDefaultLib,
   getSampleRate: () => number = () =>
@@ -356,6 +356,6 @@ if (
 ) {
   scope.registerProcessor(
     BGM_TRACKER_PROCESSOR_NAME,
-    BGM_CreateTrackerProcessorClass(scope.AudioWorkletProcessor),
+    bgmCreateTrackerProcessorClass(scope.AudioWorkletProcessor),
   );
 }
