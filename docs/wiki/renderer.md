@@ -130,12 +130,13 @@ when it loaded (its lightmaps are then RGB), else grey.
   is looked up half its height higher) and on brush models (filtered only when
   the model's box lies in one leaf), so a flash in the next room doesn't light
   this side of the wall (Quake Info Pool bug 12). It is off with `r_novis 1`
-  and on a map without vis data. A light in a leaf with a liquid surface is
-  unfiltered, and so is an entity or brush model in one, because the PVS of a
+  and on a map without vis data. A light in a leaf with a liquid surface, or
+  whose radius reaches one, is unfiltered, and so is an entity or brush model
+  in one, because the PVS of a
   map not vised for transparent water (id1) doesn't cross the surface: a quad
   glow on a waist-deep player or a rocket over a pool lights both sides, as in
   QuakeSpasm and Ironwail, which light everything in the radius; `0` does that
-  everywhere (#1039, #1057).
+  everywhere (#1039, #1057, PR_NUM).
 - `scr_conscale`, `scr_sbarscale` and `scr_menuscale` default to 0, an
   automatic UI scale.
 - Fog density is FitzQuake's `density / 64` over view depth, so the centre of
