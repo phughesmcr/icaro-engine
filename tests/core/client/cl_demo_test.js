@@ -33,10 +33,10 @@ const { TC_InitClMain } = await import("../../support/client_bind.js");
 await TC_InitClMain();
 const { vid } = await import("../../../src/platform/vid_state.ts");
 const {
-  COM_AddPakSequence,
-  COM_FindFile,
-  COM_SetLazyPakSize,
-  COM_SetLooseFileBasePath,
+  comAddPakSequence,
+  comFindFile,
+  comSetLazyPakSize,
+  comSetLooseFileBasePath,
 } = await import("../../../src/core/pak/pak.ts");
 const { COM_LAZY_PAK_SIZE } = await import(
   "../../../src/core/pak/pak_readers.ts"
@@ -363,7 +363,7 @@ async function withDemo(fn) {
     cls.demonum = saved.demonum;
     cls.signon = saved.signon;
     msgState.netMessage = oldMessage;
-    COM_SetLooseFileBasePath("static/");
+    comSetLooseFileBasePath("static/");
     await Deno.remove(tempDir, { recursive: true });
   }
 }
@@ -373,14 +373,14 @@ Deno.test("a demo holds for a loose map, then reads its serverinfo again", async
     const map = "maps/__demofetch_loose.bsp";
     await Deno.mkdir(dir + "/maps");
     await Deno.writeFile(dir + "/" + map, new Uint8Array([1, 2, 3]));
-    COM_SetLooseFileBasePath(dir + "/");
+    comSetLooseFileBasePath(dir + "/");
 
     const start = startDemo(map);
     assertHolding(start, map);
 
     assertEqual(await untilRead(2000), 1, "serverinfo read again");
     assertEqual(cls.demoplayback, true, "still playing");
-    assertEqual(COM_FindFile(map) !== null, true, "map fetched");
+    assertEqual(comFindFile(map) !== null, true, "map fetched");
     assertEqual(
       msgState.netMessage.data[0],
       svc_serverinfo,
@@ -396,7 +396,7 @@ Deno.test("a demo holds for a loose map, then reads its serverinfo again", async
 
 Deno.test("a demo holds for a map in a lazily opened pak", async () => {
   const realFetch = globalThis.fetch;
-  COM_SetLazyPakSize(0);
+  comSetLazyPakSize(0);
   try {
     await withDemo(async () => {
       const map = "maps/__demofetch_pak.bsp";
@@ -405,14 +405,14 @@ Deno.test("a demo holds for a map in a lazily opened pak", async () => {
         url,
         makePak([[map, new Uint8Array(40000).fill(7)]]),
       );
-      assertEqual(await COM_AddPakSequence(url), 1, "pak added");
-      assertEqual(COM_FindFile(map), null, "map entry deferred");
+      assertEqual(await comAddPakSequence(url), 1, "pak added");
+      assertEqual(comFindFile(map), null, "map entry deferred");
 
       const start = startDemo(map);
       assertHolding(start, map);
 
       assertEqual(await untilRead(2000), 1, "serverinfo read again");
-      assertEqual(COM_FindFile(map) !== null, true, "map fetched");
+      assertEqual(comFindFile(map) !== null, true, "map fetched");
       assertEqual(
         printed.some((s) => s.startsWith("Couldn't fetch")),
         false,
@@ -420,7 +420,7 @@ Deno.test("a demo holds for a map in a lazily opened pak", async () => {
       );
     });
   } finally {
-    COM_SetLazyPakSize(COM_LAZY_PAK_SIZE);
+    comSetLazyPakSize(COM_LAZY_PAK_SIZE);
     globalThis.fetch = realFetch;
   }
 });
@@ -428,7 +428,7 @@ Deno.test("a demo holds for a map in a lazily opened pak", async () => {
 Deno.test("a map that can't be fetched ends the demo and the demo loop", async () => {
   await withDemo(async (dir) => {
     const map = "maps/__demofetch_missing.bsp";
-    COM_SetLooseFileBasePath(dir + "/");
+    comSetLooseFileBasePath(dir + "/");
 
     const start = startDemo(map);
     assertHolding(start, map);
@@ -447,7 +447,7 @@ Deno.test("a map that can't be fetched ends the demo and the demo loop", async (
 Deno.test("a fetch that ends after the demo was replaced leaves the new demo alone", async () => {
   await withDemo(async (dir) => {
     const map = "maps/__demofetch_replaced.bsp";
-    COM_SetLooseFileBasePath(dir + "/");
+    comSetLooseFileBasePath(dir + "/");
 
     const start = startDemo(map);
     assertHolding(start, map);

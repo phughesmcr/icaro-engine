@@ -16,7 +16,7 @@ const gl_rlight = await import("../../src/render/gl_rlight.ts");
 const glquake = await import("../../src/render/glquake.ts");
 const bspfile = await import("../../src/core/model/bspfile.ts");
 const { cl } = await import("../../src/core/client/client.ts");
-const { COM_AddPack } = await import("../../src/core/pak/pak.ts");
+const { comAddPack } = await import("../../src/core/pak/pak.ts");
 const { TR_BindClient } = await import("../support/render_bind.js");
 TR_BindClient();
 
@@ -128,7 +128,7 @@ Deno.test("a texture that is not 16 aligned loads with a warning", async () => {
   const load = (width, height) => {
     const bytes = buildBspWithTexture(width, height);
     const name = "maps/__odd_texture_" + width + "x" + height + ".bsp";
-    COM_AddPack({
+    comAddPack({
       files: [{ name: name, filepos: 0, filelen: bytes.length }],
       data: bytes.buffer,
     });

@@ -7,13 +7,13 @@ import * as bspfile from "../../../src/core/model/bspfile.ts";
 import { Mod_ForName, Mod_Init } from "../../../src/core/model/model.ts";
 import { Mod_SetLoadClientAssets } from "../../../src/core/model/mod_shared.ts";
 import {
-  COM_AddPack,
-  COM_EnsureFile,
-  COM_FindFile,
-  COM_SetLooseFileBasePaths,
-  COM_SetUserFiles,
+  comAddPack,
+  comEnsureFile,
+  comFindFile,
+  comSetLooseFileBasePaths,
+  comSetUserFiles,
 } from "../../../src/core/pak/pak.ts";
-import { COM_EntFileCRCName } from "../../../src/core/pak/pak_format.ts";
+import { comEntFileCRCName } from "../../../src/core/pak/pak_format.ts";
 import { cvarFindVar, cvarSet } from "../../../src/core/console/cvar.ts";
 import { serverContext } from "../../../src/core/host/server_context.ts";
 import { smallMap, writeMap } from "../../../tools/formats/synthetic_bsp.js";
@@ -35,13 +35,13 @@ const newName = () => "__ext" + (serial++);
 const BASE_DIR = 1000;
 const MOD_DIR = 1001;
 
-function addFile(name, data, path_id = BASE_DIR) {
-  COM_AddPack(
+function addFile(name, data, pathId = BASE_DIR) {
+  comAddPack(
     {
       files: [{ name: name, filepos: 0, filelen: data.length, data: null }],
       data: new Uint8Array(data).buffer,
     },
-    path_id,
+    pathId,
   );
 }
 
@@ -51,15 +51,15 @@ function makeBsp(bsp2 = false) {
   return writeMap(bsp2, map);
 }
 
-function addMap(name, path_id = BASE_DIR, bsp2 = false) {
-  addFile("maps/" + name + ".bsp", makeBsp(bsp2), path_id);
+function addMap(name, pathId = BASE_DIR, bsp2 = false) {
+  addFile("maps/" + name + ".bsp", makeBsp(bsp2), pathId);
 }
 
 const load = (name) => Mod_ForName("maps/" + name + ".bsp", true);
 
 // The CRC-named file of makeBsp's entity lump
 const crcName = (name) =>
-  COM_EntFileCRCName("maps/" + name, bytes(EMBEDDED + "\0"));
+  comEntFileCRCName("maps/" + name, bytes(EMBEDDED + "\0"));
 
 function withCvar(name, value, fn) {
   const old = cvarFindVar(name).string;
@@ -91,12 +91,12 @@ Deno.test("external_ents and external_vis default to 1 and are archived", () => 
 Deno.test("COM_EntFileCRCName is the entity lump's CRC without its last byte", () => {
   // CRC-16/CCITT-FALSE's check value, as crc.c computes it
   assertEqual(
-    COM_EntFileCRCName("maps/a", bytes("123456789\0")),
+    comEntFileCRCName("maps/a", bytes("123456789\0")),
     "maps/a@29b1.ent",
     "crc name",
   );
   assertEqual(
-    COM_EntFileCRCName("maps/a", new Uint8Array(0)),
+    comEntFileCRCName("maps/a", new Uint8Array(0)),
     "maps/a@0000.ent",
     "empty lump",
   );
@@ -291,7 +291,7 @@ Deno.test("COM_EnsureFile fetches a lazy pak's .ent files with the map", async (
     return file;
   });
   // as in a browser: no synchronous reads
-  COM_AddPack(
+  comAddPack(
     {
       files: files,
       data: null,
@@ -305,8 +305,8 @@ Deno.test("COM_EnsureFile fetches a lazy pak's .ent files with the map", async (
     BASE_DIR,
   );
 
-  assertEqual(COM_FindFile(crcName(name)), null, "not fetched yet");
-  assertEqual(await COM_EnsureFile("maps/" + name + ".bsp"), true, "map");
+  assertEqual(comFindFile(crcName(name)), null, "not fetched yet");
+  assertEqual(await comEnsureFile("maps/" + name + ".bsp"), true, "map");
   assertEqual(load(name).entities, EXTERNAL, "entities");
 });
 
@@ -314,7 +314,7 @@ Deno.test("COM_EnsureFile fetches a loose map's loose .ent and .vis", async () =
   const name = newName();
   const crc = newName();
   const file = (data) => new Blob([data]);
-  COM_SetUserFiles(
+  comSetUserFiles(
     new Map([
       ["mem/maps/" + name + ".bsp", file(makeBsp())],
       ["mem/maps/" + name + ".ent", file(bytes(EXTERNAL))],
@@ -323,16 +323,16 @@ Deno.test("COM_EnsureFile fetches a loose map's loose .ent and .vis", async () =
       ["mem/" + crcName(crc), file(bytes(OTHER))],
     ]),
   );
-  COM_SetLooseFileBasePaths(["mod/", "mem/"]);
+  comSetLooseFileBasePaths(["mod/", "mem/"]);
   try {
-    await COM_EnsureFile("maps/" + name + ".bsp");
-    await COM_EnsureFile("maps/" + crc + ".bsp");
+    await comEnsureFile("maps/" + name + ".bsp");
+    await comEnsureFile("maps/" + crc + ".bsp");
     const mod = withServerMap(name, () => load(name));
     assertEqual(mod.entities, EXTERNAL, "loose .ent");
     assertPatched(mod, "loose .vis");
     assertEqual(load(crc).entities, OTHER, "loose @crc.ent");
   } finally {
-    COM_SetUserFiles(new Map());
-    COM_SetLooseFileBasePaths(["static/"]);
+    comSetUserFiles(new Map());
+    comSetLooseFileBasePaths(["static/"]);
   }
 });

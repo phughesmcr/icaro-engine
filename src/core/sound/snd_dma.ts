@@ -21,7 +21,7 @@ import {
 import { cmdAddCommand, cmdArgc, cmdArgv, cmdExists } from "../console/cmd.ts";
 import { conDPrintf, conPrintf } from "../console/console.ts";
 import { qAtof } from "../common/common.ts";
-import { COM_GetLooseFileBasePaths } from "../pak/pak.ts";
+import { comGetLooseFileBasePaths } from "../pak/pak.ts";
 import { umxFindMusic } from "./snd_umx.ts";
 import {
   audioRegisterPort,
@@ -1261,7 +1261,7 @@ audioRegisterPort({
   cvarFindVar,
   cvarRegisterVariable,
   cvarSetValue,
-  getLooseFileBasePaths: COM_GetLooseFileBasePaths,
+  getLooseFileBasePaths: comGetLooseFileBasePaths,
   bgmvolume: bgmvolume,
   getAudioContext: sGetAudioContext,
   setSoundCallbacks: sSetCallbacks,

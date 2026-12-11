@@ -19,7 +19,7 @@ import {
 } from "../console/console.ts";
 import { GAME_DEATHMATCH } from "../common/protocol_defs.ts";
 import { comWordWrap } from "../common/wordwrap.ts";
-import { COM_ErrorMessage } from "../pak/pak_format.ts";
+import { comErrorMessage } from "../pak/pak_format.ts";
 import {
   NET_COLUMN_CHOKED,
   NET_COLUMN_DROPPED,
@@ -1319,7 +1319,7 @@ function SCR_DoScreenShot() {
 
     conPrintf("Screenshot saved\n");
   } catch (e) {
-    conPrintf("Screenshot failed: " + COM_ErrorMessage(e) + "\n");
+    conPrintf("Screenshot failed: " + comErrorMessage(e) + "\n");
   }
 }
 

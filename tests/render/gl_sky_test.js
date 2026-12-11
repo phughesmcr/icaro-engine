@@ -17,9 +17,9 @@ import {
   skySkyRoomView,
 } from "../../src/render/gl_sky.ts";
 import {
-  COM_AddPack,
-  COM_GetLooseFileBasePaths,
-  COM_SetLooseFileBasePaths,
+  comAddPack,
+  comGetLooseFileBasePaths,
+  comSetLooseFileBasePaths,
 } from "../../src/core/pak/pak.ts";
 import { conSetPrintFunctions } from "../../src/core/common/common.ts";
 import { cmdTokenizeString } from "../../src/core/console/cmd.ts";
@@ -380,7 +380,7 @@ function addSkyBox(name, size, { skip = [], sizes = {} } = {}) {
     o += b.length;
   }
 
-  COM_AddPack({ files, data: data.buffer });
+  comAddPack({ files, data: data.buffer });
 }
 
 function worldspawn(keys) {
@@ -507,8 +507,8 @@ function settle() {
 Deno.test("The sky command reports, loads, and retries a box that failed", async () => {
   const printed = [];
   conSetPrintFunctions((fmt) => printed.push(fmt), () => {});
-  const loosePaths = COM_GetLooseFileBasePaths();
-  COM_SetLooseFileBasePaths([]); // the missing faces fail without a disk read
+  const loosePaths = comGetLooseFileBasePaths();
+  comSetLooseFileBasePaths([]); // the missing faces fail without a disk read
   try {
     cmdTokenizeString("sky __test_none/n_");
     skySkyCommandF();
@@ -537,7 +537,7 @@ Deno.test("The sky command reports, loads, and retries a box that failed", async
     assertEqual(printed.join(""), "usage: sky <skyname>\n", "usage");
   } finally {
     conSetPrintFunctions(null, null);
-    COM_SetLooseFileBasePaths(loosePaths);
+    comSetLooseFileBasePaths(loosePaths);
     skyClearAll();
   }
 });
@@ -545,8 +545,8 @@ Deno.test("The sky command reports, loads, and retries a box that failed", async
 Deno.test("a skybox name that could leave gfx/env/ is never fetched", async () => {
   const read = [];
   const readFile = Deno.readFile;
-  const loosePaths = COM_GetLooseFileBasePaths();
-  COM_SetLooseFileBasePaths(["static/__sky/"]);
+  const loosePaths = comGetLooseFileBasePaths();
+  comSetLooseFileBasePaths(["static/__sky/"]);
   Deno.readFile = (url) => {
     read.push(url);
     return Promise.reject(new Deno.errors.NotFound());
@@ -586,7 +586,7 @@ Deno.test("a skybox name that could leave gfx/env/ is never fetched", async () =
   } finally {
     Deno.readFile = readFile;
     conSetPrintFunctions(null, null);
-    COM_SetLooseFileBasePaths(loosePaths);
+    comSetLooseFileBasePaths(loosePaths);
     skyClearAll();
   }
 });

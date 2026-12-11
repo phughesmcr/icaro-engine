@@ -349,7 +349,7 @@ Deno.test("R_MergeBatchDraws skips the walk when nothing changed", () => {
 // The lightmap array's uploads (rUploadLightmapRect) on a built world.
 const model_mod = await import("../../src/core/model/model.ts");
 const { cl } = await import("../../src/core/client/client.ts");
-const { COM_AddPack } = await import("../../src/core/pak/pak.ts");
+const { comAddPack } = await import("../../src/core/pak/pak.ts");
 const { writeMap, smallMap } = await import(
   "../../tools/formats/synthetic_bsp.js"
 );
@@ -364,7 +364,7 @@ function litWorld() {
   map.faces[0].lightofs = 0;
   const name = "maps/__world_arrays_" + (mapSerial++) + ".bsp";
   const bytes = writeMap(false, map);
-  COM_AddPack({
+  comAddPack({
     files: [{ name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
   });

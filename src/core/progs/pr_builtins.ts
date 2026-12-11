@@ -17,7 +17,7 @@ import {
   conPrintf,
   conWarning,
 } from "../common/common.ts";
-import { COM_ModDirs } from "../pak/pak.ts";
+import { comModDirs } from "../pak/pak.ts";
 import { locFormat, locGetString, locHasPlaceholders } from "../common/loc.ts";
 import {
   crossProduct,
@@ -1374,7 +1374,7 @@ export function pfCvarString(): void {
   if (variable !== null) {
     G_INT_SET(OFS_RETURN, prSetTempString(variable.string));
   } else if (name === "game") {
-    const dirs = COM_ModDirs().map((dir) => dir.name).reverse();
+    const dirs = comModDirs().map((dir) => dir.name).reverse();
     G_INT_SET(OFS_RETURN, prSetTempString(["id1", ...dirs].join(";")));
   } else {
     G_INT_SET(OFS_RETURN, 0);

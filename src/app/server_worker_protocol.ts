@@ -31,15 +31,15 @@ export function swIsServerKey(key: string): boolean {
 
 /** One step of the Worker's mounts, in the page's mount order. */
 export type SWMount =
-  /** COM_AddEnginePak */
+  /** comAddEnginePak */
   | { readonly kind: "engine"; readonly url: string }
-  /** COM_AddPakSequence */
+  /** comAddPakSequence */
   | { readonly kind: "sequence"; readonly url: string }
-  /** COM_FetchPak and COM_AddPack: one pak alone */
+  /** comFetchPak and comAddPack: one pak alone */
   | { readonly kind: "pak"; readonly url: string }
-  /** COM_OpenBlobPak and COM_AddPack: a pak the page holds */
+  /** comOpenBlobPak and comAddPack: a pak the page holds */
   | { readonly kind: "blob"; readonly blob: Blob; readonly name: string }
-  /** COM_AddGameDirectory */
+  /** comAddGameDirectory */
   | { readonly kind: "gamedir"; readonly path: string };
 
 /** The page's first message, to the Worker itself. */
@@ -54,11 +54,11 @@ export interface SWInit {
   /** The game module the page chose (games.ts) */
   readonly game: string;
   readonly mounts: readonly SWMount[];
-  /** COM_SetUserPaks's map, before the mounts */
+  /** comSetUserPaks's map, before the mounts */
   readonly userPaks: ReadonlyMap<string, Blob>;
-  /** COM_SetUserFiles's map */
+  /** comSetUserFiles's map */
   readonly userFiles: ReadonlyMap<string, Blob>;
-  /** COM_SetLooseFileBasePaths */
+  /** comSetLooseFileBasePaths */
   readonly looseDirs: readonly string[];
   /** The page's save slots (SAVE_STORAGE_PREFIX keys) */
   readonly saves: readonly (readonly [string, string])[];

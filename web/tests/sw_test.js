@@ -322,7 +322,7 @@ Deno.test("sw: install precaches the shell but no pak, and an offline launch sti
   if (paks.length !== 0) fail("install fetched " + paks.map((r) => r.url));
 
   // any other pak is never cached, id1's pak0 included: offline it is a 404,
-  // which COM_AddPakSequence takes as "no such pak"
+  // which comAddPakSequence takes as "no such pak"
   await w.fetch(
     new Request(SCOPE + "static/pak0.pak", {
       headers: { Range: "bytes=0-11" },
@@ -489,7 +489,7 @@ Deno.test("sw: the base pak loaded once answers its requests offline", async () 
     fail("install fetched the base pak");
   }
 
-  // as COM_FetchPak asks first, by Range: the worker fetches the whole file
+  // as comFetchPak asks first, by Range: the worker fetches the whole file
   // (a ranged request would come uncompressed) and answers with it
   await expectResponse(await w.fetch(baseProbe()), 200, "PACK-icaro-base");
   const sent = w.net.requests.at(-1);

@@ -52,7 +52,7 @@ import {
   type qpic_t,
 } from "../draw/gl_draw.ts";
 import { hostTiming } from "../host/host_state.ts";
-import { COM_LoadFile } from "../pak/pak.ts";
+import { comLoadFile } from "../pak/pak.ts";
 import * as pf from "../progs/pr_builtins.ts";
 import {
   DEF_SAVEGLOBAL,
@@ -718,7 +718,7 @@ export function clLoadCSProgs(): void {
     return;
   }
 
-  clLoadCSProgsFrom(COM_LoadFile);
+  clLoadCSProgsFrom(comLoadFile);
 }
 
 /**

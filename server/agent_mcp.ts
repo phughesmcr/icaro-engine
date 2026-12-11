@@ -481,7 +481,7 @@ async function agent_mcp_start(
 ): Promise<string> {
   const map = args.map ?? content_names(content).level;
   // Check the map before ending the running game
-  if (await e.pak.COM_EnsureFile("maps/" + map + ".bsp") !== true) {
+  if (await e.pak.comEnsureFile("maps/" + map + ".bsp") !== true) {
     throw new Error('no map "' + map + '"');
   }
 

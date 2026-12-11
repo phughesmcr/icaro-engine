@@ -11,7 +11,7 @@
 import { sysError } from "../../platform/sys.ts";
 import { cvarRegisterVariable, cvarSetROM } from "../console/cvar.ts";
 import { Cvar } from "../console/cvar_registry.ts";
-import { COM_BaseIsOwnData, COM_LoadFile } from "../pak/pak.ts";
+import { comBaseIsOwnData, comLoadFile } from "../pak/pak.ts";
 import { conPrintf } from "./con_print.ts";
 import { comArgsState } from "./com_args_state.ts";
 import { type ParseState, parseState } from "./parse_state.ts";
@@ -89,7 +89,7 @@ export {
  * The picture and its contents are supplied by the entry point (`GameContent`).
  * Without one, `registered` stays `0` and any game directory runs. Deliberate
  * deviation from `common.c`: also skipped over a base that is not id's data
- * (`COM_BaseIsOwnData`), where a game directory is no modified copy of id's
+ * (`comBaseIsOwnData`), where a game directory is no modified copy of id's
  * shareware.
  * @see WinQuake/common.c COM_CheckRegistered
  */
@@ -97,9 +97,9 @@ export function comCheckRegistered(): void {
   const content = comArgsState.content;
   const proof = content !== null ? content.registeredPic : null;
   comArgsState.staticRegistered = 0;
-  if (proof === null || COM_BaseIsOwnData()) return;
+  if (proof === null || comBaseIsOwnData()) return;
 
-  const h = COM_LoadFile(proof.path);
+  const h = comLoadFile(proof.path);
 
   if (h === null) {
     conPrintf("Playing shareware version.\n");

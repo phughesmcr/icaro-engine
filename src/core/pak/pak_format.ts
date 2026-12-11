@@ -20,8 +20,8 @@ export const PAK0_CRC = 32981;
 
 /**
  * Not in id's `common.c`. One-line file in a pak that names the game module
- * its content plays with (`COM_GameModuleName`). In the base's own `pak0.pak`
- * it also declares that the base is not id's data (`COM_BaseIsOwnData`).
+ * its content plays with (`comGameModuleName`). In the base's own `pak0.pak`
+ * it also declares that the base is not id's data (`comBaseIsOwnData`).
  */
 export const GAME_MODULE_FILE = "icaro-module.txt";
 
@@ -35,17 +35,17 @@ export const GAME_MODULE_FILE = "icaro-module.txt";
 export const LOOSE_LISTING_FILE = "icaro-files.json";
 
 /** The file in a game directory that names paks to mount below its
- * `pakN.pak` (`Quakespasm-Spiked` `COM_AddGameDirectory`). */
+ * `pakN.pak` (`Quakespasm-Spiked` `comAddGameDirectory`). */
 export const PAK_LIST_FILE = "pak.lst";
 
 /**
- * `path_id` assigned to the base game directory's paks: every entry point
+ * `pathId` assigned to the base game directory's paks: every entry point
  * mounts the base first, and subsequent game directories receive higher IDs.
  */
 export const BASE_PATH_ID = 1;
 
 /** Progress callback for a pak load or fetch, receiving a fraction from `0` to `1`. */
-export type com_progress_t = (fraction: number) => void;
+export type ComProgress = (fraction: number) => void;
 
 /** Validation failure codes returned by `validatePack`. */
 export type PakValidationCode =
@@ -84,7 +84,7 @@ export class PakError extends Error {
  * value still escapes the catch that reads it), and anything else without a
  * `message` property yields `undefined`.
  */
-export function COM_ErrorMessage(e: unknown): unknown {
+export function comErrorMessage(e: unknown): unknown {
   if (e === null || e === undefined) {
     throw new TypeError(
       "Cannot read properties of " + e + " (reading 'message')",
@@ -94,10 +94,10 @@ export function COM_ErrorMessage(e: unknown): unknown {
 }
 
 /**
- * Not in C: reads a byte range of a lazily opened pak (`COM_FetchPak`). Deno
+ * Not in C: reads a byte range of a lazily opened pak (`comFetchPak`). Deno
  * also reads one synchronously from disk via `readSync`.
  */
-export interface pak_reader_t {
+export interface PakReader {
   /** Asynchronously reads `len` bytes starting at byte offset `pos`. */
   read: (pos: number, len: number) => Promise<Uint8Array>;
   /** Synchronously reads `len` bytes from disk (Deno), or `null` when async-only. */
@@ -105,7 +105,7 @@ export interface pak_reader_t {
 }
 
 /** A pak reader that supports synchronous byte-range reads (Deno disk files). */
-export interface pak_sync_reader_t extends pak_reader_t {
+export interface PakSyncReader extends PakReader {
   /** Synchronously reads `len` bytes starting at byte offset `pos`. */
   readSync: (pos: number, len: number) => Uint8Array;
 }
@@ -113,8 +113,9 @@ export interface pak_sync_reader_t extends pak_reader_t {
 /**
  * Single directory entry inside a `.pak` archive (`WinQuake/common.c`
  * `packfile_t`). Fields use `declare` to preserve V8 hidden-class layout.
+ * @see WinQuake/common.c packfile_t
  */
-export class packfile_t {
+export class Packfile {
   /** Lower-case virtual path inside the pak (up to 56 bytes on disk). */
   declare name: string;
   /** Byte offset of the entry payload within the pak file. */
@@ -134,18 +135,19 @@ export class packfile_t {
 }
 
 /**
- * Opened `.pak` archive handle (`WinQuake/common.c` `pack_t`), backed either
- * by an in-memory `ArrayBufferLike` (`data`) or a lazy `pak_reader_t` (`reader`).
+ * Opened `.pak` archive handle, backed either
+ * by an in-memory `ArrayBufferLike` (`data`) or a lazy `PakReader` (`reader`).
+ * @see WinQuake/common.c pack_t
  */
-export class pack_t {
+export class Pack {
   /** Display filename of the pak (e.g. `"pak0.pak"`). */
   declare filename: string;
   /** Directory entries parsed from the pak. */
-  declare files: packfile_t[];
+  declare files: Packfile[];
   /** Entire pak bytes in memory, or `null` when opened lazily. */
   declare data: ArrayBufferLike | null;
   /** Byte-range reader for a lazily opened pak, or `null` when loaded whole. */
-  declare reader: pak_reader_t | null;
+  declare reader: PakReader | null;
 
   /** Creates an empty pak handle. */
   constructor() {
@@ -156,8 +158,8 @@ export class pack_t {
   }
 }
 
-/** Result returned by `COM_FindFile`: the entry bytes, byte length, and directory `path_id`. */
-export interface com_file_t {
+/** Result returned by `comFindFile`: the entry bytes, byte length, and directory `pathId`. */
+export interface ComFile {
   /** File bytes (may view directly into the owning pak buffer). */
   data: Uint8Array;
   /** File length in bytes. */
@@ -167,11 +169,11 @@ export interface com_file_t {
    * and its paks (`0` for the engine pak and loose files outside a game
    * directory).
    */
-  path_id: number;
+  pathId: number;
 }
 
-/** Map entry returned by `COM_ListMaps`. */
-export interface com_map_t {
+/** Map entry returned by `comListMaps`. */
+export interface ComMap {
   /** Map base name without `maps/` prefix or `.bsp` extension. */
   name: string;
   /** True when the map exists only in the base game directory's paks. */
@@ -285,7 +287,7 @@ function reportFatal(
 
 /**
  * Directory-parsing half of `WinQuake/common.c` `COM_LoadPackFile`: builds a
- * `pack_t` from raw 64-byte directory entries alone so lazily opened paks never
+ * `Pack` from raw 64-byte directory entries alone so lazily opened paks never
  * require the full archive in memory. Caller assigns `pack.data` or `pack.reader`.
  *
  * Given `paksize` (the whole pak's length in bytes), an entry whose bytes reach
@@ -298,7 +300,7 @@ export function loadPackDirectory(
   dir: Uint8Array,
   options?: LoadPackOptions,
   paksize?: number,
-): pack_t {
+): Pack {
   const dirlen = dir.byteLength;
   const view = new DataView(dir.buffer, dir.byteOffset, dirlen);
   const numpackfiles = Math.floor(dirlen / 64);
@@ -311,7 +313,7 @@ export function loadPackDirectory(
     );
   }
 
-  const pack = new pack_t();
+  const pack = new Pack();
   pack.filename = filename;
 
   // QuakeSpasm Quake/common.c COM_LoadPackFile: warned and ignored, before
@@ -323,7 +325,7 @@ export function loadPackDirectory(
 
   for (let i = 0; i < numpackfiles; i++) {
     const entryOffset = i * 64;
-    const file = new packfile_t();
+    const file = new Packfile();
 
     let nameEnd = 0;
     while (nameEnd < 56 && dir[entryOffset + nameEnd] !== 0) {
@@ -368,7 +370,7 @@ export function loadPackDirectory(
 }
 
 /**
- * Parses an in-memory `.pak` `ArrayBufferLike` into a `pack_t`
+ * Parses an in-memory `.pak` `ArrayBufferLike` into a `Pack`
  * (`WinQuake/common.c` `COM_LoadPackFile`). Throws `PakError` (or invokes
  * `options.fatalError`) if the header magic is invalid, the directory lies
  * outside the pak (QuakeSpasm's checks) or file count exceeds
@@ -379,7 +381,7 @@ export function loadPackFile(
   filename: string,
   buffer: ArrayBufferLike,
   options?: LoadPackOptions,
-): pack_t {
+): Pack {
   if (!isPack(new Uint8Array(buffer))) {
     reportFatal(filename + " is not a packfile", "not_packfile", options);
   }
@@ -417,7 +419,7 @@ export function loadPackFile(
  * (no extension), `@`, and the 16-bit CCITT CRC of `lump` excluding its final
  * NUL byte (`0` for an empty lump).
  */
-export function COM_EntFileCRCName(
+export function comEntFileCRCName(
   basename: string,
   lump: Uint8Array,
 ): string {

@@ -5,7 +5,7 @@
 
 import { assertEqual, assertThrows } from "../../tests/support/assert.js";
 import { fileURLToPath } from "node:url";
-import { COM_LoadPackFile } from "../../src/core/pak/pak.ts";
+import { comLoadPackFile } from "../../src/core/pak/pak.ts";
 import { GAME_MODULE_FILE } from "../../src/core/pak/pak_format.ts";
 import {
   Base_Build,
@@ -62,7 +62,7 @@ Deno.test("base: the module file is the one pak.ts looks for, and progs.dat is p
   const progs = new Uint8Array([1, 2, 3, 4]);
   const pak = Base_Build(sources, progs);
   assertEqual(directory(pak).includes("progs.dat"), true, "progs.dat packed");
-  const pack = COM_LoadPackFile("base.pak", pak.buffer.slice(0));
+  const pack = comLoadPackFile("base.pak", pak.buffer.slice(0));
   const f = pack.files.find((e) => e.name === "progs.dat");
   assertEqual(
     new Uint8Array(pak.buffer, f.filepos, f.filelen).join(),
@@ -169,7 +169,7 @@ Deno.test("base: the pak holds the core files", () => {
   }
   assertEqual(BASE_PAK_PATH, "icaro/id1/pak0.pak", "BASE_PAK_PATH");
 
-  const pack = COM_LoadPackFile("base.pak", pak.buffer.slice(0));
+  const pack = comLoadPackFile("base.pak", pak.buffer.slice(0));
   const sizes = new Map(pack.files.map((f) => [f.name, f.filelen]));
   assertEqual(sizes.get("gfx/palette.lmp"), 768, "palette.lmp size");
   assertEqual(sizes.get("gfx/colormap.lmp"), 16384, "colormap.lmp size");

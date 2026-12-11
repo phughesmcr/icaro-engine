@@ -132,7 +132,7 @@ Goal: make Icaro the most mobile-friendly Quake engine.
 20. **Look curve.** A drag-look acceleration curve that scales with screen size,
     so a tablet needs no more finger travel than a phone.
 21. **Bring your own data.** A file picker copies `pak1.pak`, mission packs or
-    rerelease paks into OPFS or IndexedDB, mounted through a new `pak_reader_t`,
+    rerelease paks into OPFS or IndexedDB, mounted through a new `PakReader`,
     with `Blob.slice` for the lazy path. This is the only legal route to
     registered Quake on a phone, because that data must never be hosted. Add
     save, config and demo export/import, and `navigator.share` for demos.

@@ -16,9 +16,9 @@
 import { hostTiming } from "../host/host_state.ts";
 import { sPrecacheSound, sStartSound } from "../sound/snd_dma.ts";
 import {
-  COM_EnsureFile,
-  COM_FileExists,
-  COM_LoadFileAsString,
+  comEnsureFile,
+  comFileExists,
+  comLoadFileAsString,
 } from "../pak/pak.ts";
 import { comParse } from "../common/common.ts";
 import { createParseState } from "../common/parse_state.ts";
@@ -1175,8 +1175,8 @@ let loadGeneration = 0;
  * `map_<name>.cfg`, and QSS's looking for one would be a failed request.
  */
 async function readFile(path: string): Promise<string | null> {
-  if (COM_FileExists(path) < 0) return null;
-  return await COM_EnsureFile(path) ? COM_LoadFileAsString(path) : null;
+  if (comFileExists(path) < 0) return null;
+  return await comEnsureFile(path) ? comLoadFileAsString(path) : null;
 }
 
 /** The types of an effectinfo file, with the pictures of its atlas */

@@ -9,7 +9,7 @@
 // Not part of the engine or the test suite. Needs the gitignored game data
 // for the rerelease, mission packs and -game dirs (see server_bench.js).
 
-import { COM_EnsureFile } from "../../src/core/pak/pak.ts";
+import { comEnsureFile } from "../../src/core/pak/pak.ts";
 import { cmdInit } from "../../src/core/console/cmd.ts";
 import {
   Mod_ForName,
@@ -110,7 +110,7 @@ function hashBuild() {
 
 const results = {};
 for (const map of MAPS) {
-  if (await COM_EnsureFile("maps/" + map + ".bsp") !== true) {
+  if (await comEnsureFile("maps/" + map + ".bsp") !== true) {
     realLog("skip " + map + " (not found)");
     continue;
   }

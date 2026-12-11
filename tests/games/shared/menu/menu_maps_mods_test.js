@@ -222,8 +222,8 @@ function mount() {
       makePak(maps("zdm2", "myend", "mystart", ...levels)),
     );
     await Deno.writeFile(gamedata + "/other/pak0.pak", makePak([["a", 1]]));
-    await pak.COM_AddPakSequence(gamedata + "/id1/pak0.pak");
-    await pak.COM_AddPakSequence(gamedata + "/mymod/pak0.pak");
+    await pak.comAddPakSequence(gamedata + "/id1/pak0.pak");
+    await pak.comAddPakSequence(gamedata + "/mymod/pak0.pak");
     comArgsState.comModified = modified; // test paks are not id's pak0
   })();
   return mounted;

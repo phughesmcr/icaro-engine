@@ -18,7 +18,7 @@ import { sv, svs } from "../src/core/server/server.ts";
 import { svSendServerinfo } from "../src/core/server/sv_main.ts";
 import { cbufAddText, cmdExecuteString } from "../src/core/console/cmd.ts";
 import { srcCommand } from "../src/core/console/cmd_state.ts";
-import { COM_AddPack } from "../src/core/pak/pak.ts";
+import { comAddPack } from "../src/core/pak/pak.ts";
 import { conSetAgentHook } from "../src/core/console/console.ts";
 import { MAX_MSGLEN, MAX_SOUNDS } from "../src/games/quake/quakedef.ts";
 import { NET_MAXMESSAGE, netMessage } from "../src/platform/net/net_framing.ts";
@@ -144,7 +144,7 @@ Deno.test("a demo message of 64000 bytes (QuakeSpasm's MAX_MSGLEN) plays", async
   }
   big[size - 1] = 0;
   const demo = demoFile([big, new Uint8Array([svc_disconnect])]);
-  COM_AddPack({
+  comAddPack({
     filename: "maxmsglen.pak",
     files: [{ name: "maxmsglen.dem", filepos: 0, filelen: demo.length }],
     data: demo.buffer,

@@ -19,7 +19,7 @@ import type {
   ModelCacheData,
   texture_t,
 } from "./mod_types.ts";
-import { COM_LoadFile } from "../pak/pak.ts";
+import { comLoadFile } from "../pak/pak.ts";
 import { cvarRegisterVariable } from "../console/cvar.ts";
 import { Mod_LoadBrushModel } from "./mod_brush.ts";
 import { external_ents, external_vis } from "./bsp_external.ts";
@@ -31,7 +31,7 @@ import { defaultModelCache } from "./mod_shared.ts";
 
 // Wire the format loaders onto defaultModelCache once model.ts loads.
 defaultModelCache.setLoaders({
-  loadFile: COM_LoadFile,
+  loadFile: comLoadFile,
   loadAlias: Mod_LoadAliasModel,
   loadSprite: Mod_LoadSpriteModel,
   loadBrush: Mod_LoadBrushModel,

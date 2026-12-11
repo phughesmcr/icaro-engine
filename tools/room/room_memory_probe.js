@@ -5,7 +5,7 @@
 //
 //   deno run -A --v8-flags=--expose-gc tools/room/room_memory_probe.js [map] [pak] [--lazy]
 //
-// --lazy opens the pak lazily (COM_SetLazyPakSize( 0 )), reading only the
+// --lazy opens the pak lazily (comSetLazyPakSize( 0 )), reading only the
 // files the room asks for instead of holding the whole pak in memory.
 
 const lazy = Deno.args.includes("--lazy");
@@ -39,7 +39,7 @@ sample("empty");
 await import("../../server/game_server.ts");
 const { comInitArgv } = await import("../../src/core/common/common.ts");
 const { locInit } = await import("../../src/core/common/loc.ts");
-const { COM_AddPakSequence, COM_EnsureFile, COM_SetLazyPakSize } = await import(
+const { comAddPakSequence, comEnsureFile, comSetLazyPakSize } = await import(
   "../../src/core/pak/pak.ts"
 );
 const { cbufInit, cmdInit } = await import("../../src/core/console/cmd.ts");
@@ -99,15 +99,15 @@ console.log = quiet;
 sample("subsystems initialised (16 client slots)");
 
 console.log = () => {};
-if (lazy) COM_SetLazyPakSize(0);
-if (await COM_AddPakSequence(pak) === 0) throw new Error("no pak");
+if (lazy) comSetLazyPakSize(0);
+if (await comAddPakSequence(pak) === 0) throw new Error("no pak");
 locInit();
 console.log = quiet;
 sample("pak loaded");
 
 console.log = () => {};
 const t0 = performance.now();
-await COM_EnsureFile("maps/" + map + ".bsp");
+await comEnsureFile("maps/" + map + ".bsp");
 svSpawnServer(map);
 const spawnMs = performance.now() - t0;
 console.log = quiet;

@@ -34,15 +34,15 @@ import {
 } from "../core/console/cvar.ts";
 import { conPrintf } from "../core/console/console.ts";
 import {
-  COM_AddEnginePak,
-  COM_AddGameDirectory,
-  COM_AddPakSequence,
   COM_ENGINE_PAK_URL,
-  COM_FindFile,
-  COM_GameDirPathExists,
-  COM_SetLooseFileBasePaths,
-  COM_UserFiles,
-  COM_UserPaks,
+  comAddEnginePak,
+  comAddGameDirectory,
+  comAddPakSequence,
+  comFindFile,
+  comGameDirPathExists,
+  comSetLooseFileBasePaths,
+  comUserFiles,
+  comUserPaks,
 } from "../core/pak/pak.ts";
 import { pakDropPrefetched } from "../platform/pak_prefetch.ts";
 import {
@@ -269,8 +269,8 @@ function a11yStart() {
  * is no such file or it can't be decoded.
  */
 async function engineLoadPNGPic(path: string): Promise<ClientPic> {
-  const file = COM_FindFile(path);
-  // COM_AddEnginePak has already warned about a pak that didn't load
+  const file = comFindFile(path);
+  // comAddEnginePak has already warned about a pak that didn't load
   if (file === null) return null;
   const url = URL.createObjectURL(
     // a pak file's own bytes, never a SharedArrayBuffer's
@@ -389,12 +389,12 @@ export async function engineStart(
   perfMark("paks-start");
 
   // Icaro's own files, below every game's (a missing one only warns)
-  await COM_AddEnginePak(COM_ENGINE_PAK_URL);
+  await comAddEnginePak(COM_ENGINE_PAK_URL);
 
   // Load id1's pak0.pak, then pak1.pak (registered) and so on if present.
   // LibreQuake (?base=librequake) has no paks, only loose files.
   sysPrintf("Loading pak files...\n");
-  const pakCount = await COM_AddPakSequence(
+  const pakCount = await comAddPakSequence(
     id1dir + "/pak0.pak",
     setProgress,
   );
@@ -417,7 +417,7 @@ export async function engineStart(
   // after id1, so its progs.dat, gfx.wad and maps are found first. Taken
   // from the arguments, not Quake's flags: -quoth sets the hipnotic flag but
   // mounts only quoth. A directory needs no pak0.pak (Quakespasm-Spiked
-  // COM_AddGameDirectory), but HTTP has no directory listing, so it must
+  // comAddGameDirectory), but HTTP has no directory listing, so it must
   // answer a pak0.pak, its listing of loose files or a progs.dat: a mistyped
   // name doesn't quietly play id1 (Ironwail stops on a missing directory
   // too).
@@ -425,8 +425,8 @@ export async function engineStart(
   for (const dir of comGameDirArgs(parms.argv)) {
     const path = basedir + "/" + dir;
     if (
-      await COM_AddGameDirectory(path, setProgress) === 0 &&
-      await COM_GameDirPathExists(path) === false
+      await comAddGameDirectory(path, setProgress) === 0 &&
+      await comGameDirPathExists(path) === false
     ) {
       sysError(
         path + " not found. The game directory " + dir +
@@ -447,7 +447,7 @@ export async function engineStart(
   // maps, below every pak
   const looseDirs = [...gameDirs, id1dir];
   if (id1dir !== "static") looseDirs.push("static");
-  COM_SetLooseFileBasePaths(looseDirs.map((dir) => dir + "/"));
+  comSetLooseFileBasePaths(looseDirs.map((dir) => dir + "/"));
 
   // CD tracks play from music/trackNN.<ext> (QuakeSpasm/Ironwail
   // BGM_PlayCDtrack), looked up in the game directory first, then in
@@ -482,8 +482,8 @@ export async function engineStart(
       argv: parms.argv,
       game: game.name,
       mounts,
-      userPaks: COM_UserPaks(),
-      userFiles: COM_UserFiles(),
+      userPaks: comUserPaks(),
+      userFiles: comUserFiles(),
       looseDirs,
     });
     if (typeof started === "string") {

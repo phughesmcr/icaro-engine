@@ -11,8 +11,8 @@
  */
 
 import { conPrintf } from "../common/common.ts";
-import { COM_EnsureFile, COM_FileExists, COM_FindFile } from "../pak/pak.ts";
-import { COM_ErrorMessage } from "../pak/pak_format.ts";
+import { comEnsureFile, comFileExists, comFindFile } from "../pak/pak.ts";
+import { comErrorMessage } from "../pak/pak_format.ts";
 
 /**
  * The part of a browser's `OffscreenCanvasRenderingContext2D` used here.
@@ -92,7 +92,7 @@ export const QSS_IMAGE_EXTENSIONS: readonly string[] = [
  * pak/virtual search path, or `null` if none exists.
  *
  * Deliberate deviation: Ironwail opens each name in turn; this asks only what
- * the search path already knows (`COM_FileExists`): the paks' directories
+ * the search path already knows (`comFileExists`): the paks' directories
  * (the player's own paks too), the game directories' loose files on disk, in
  * the player's storage or in the web server's listing, and the virtual files.
  * It never asks the server for a name, so a map whose textures have no
@@ -105,7 +105,7 @@ export function Image_FindExternal(
 ): string | null {
   for (let i = 0; i < extensions.length; i++) {
     const filename = name + extensions[i];
-    if (COM_FileExists(filename) >= 0) {
+    if (comFileExists(filename) >= 0) {
       return filename;
     }
   }
@@ -124,11 +124,11 @@ export async function Image_LoadExternal(
   filename: string,
   decoder: ImageDecoderFn = Image_DecodeBrowser,
 ): Promise<image_t | null> {
-  if (await COM_EnsureFile(filename) === false) {
+  if (await comEnsureFile(filename) === false) {
     return null;
   }
 
-  const file = COM_FindFile(filename);
+  const file = comFindFile(filename);
   if (file === null) {
     return null;
   }
@@ -197,7 +197,7 @@ async function Image_DecodeBrowser(
   } catch (e) {
     conPrintf(
       "Couldn't decode " + filename + ": " +
-        COM_ErrorMessage(e) + "\n",
+        comErrorMessage(e) + "\n",
     );
     return null;
   } finally {

@@ -10,7 +10,7 @@
 
 import { conPrintf, conWarning } from "../common/common.ts";
 import { USER_FILE_PREFIX } from "../console/console_host.ts";
-import { COM_FindFile, COM_ModDirs } from "../pak/pak.ts";
+import { comFindFile, comModDirs } from "../pak/pak.ts";
 import {
   storageGetSetting,
   storageSetSetting,
@@ -75,12 +75,12 @@ function prFileKey(dir: string | null, path: string): string {
 // written there, then the game's own (host.ts hostStoredFile). Only a path
 // under data/ has written text.
 function prReadFile(path: string, written: boolean): string | null {
-  const found = COM_FindFile(path);
+  const found = comFindFile(path);
   if (written === true) {
-    for (const dir of COM_ModDirs()) {
+    for (const dir of comModDirs()) {
       const stored = storageGetSetting(prFileKey(dir.name, path));
       if (stored !== null) return stored;
-      if (found !== null && found.path_id === dir.path_id) break;
+      if (found !== null && found.pathId === dir.pathId) break;
     }
   }
   if (found !== null) {
@@ -131,7 +131,7 @@ export function pfFopen(): void {
     if (data === null) return;
     file = { key: null, data, offset: 0 };
   } else if (mode === FRIK_FILE_APPEND || mode === FRIK_FILE_WRITE) {
-    const key = prFileKey(COM_ModDirs()[0]?.name ?? null, fixed.path);
+    const key = prFileKey(comModDirs()[0]?.name ?? null, fixed.path);
     const data = mode === FRIK_FILE_APPEND ? storageGetSetting(key) ?? "" : "";
     file = { key, data, offset: 0 };
     prWriteFile(file); // the file exists from now, as fopen makes it

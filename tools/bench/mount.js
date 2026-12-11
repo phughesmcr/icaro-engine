@@ -1,10 +1,10 @@
 /** The engine boot and game data mount shared by the benchmarks. */
 
 import {
-  COM_AddGameDirectory,
-  COM_AddPakSequence,
-  COM_GameDirPathExists,
-  COM_SetLooseFileBasePaths,
+  comAddGameDirectory,
+  comAddPakSequence,
+  comGameDirPathExists,
+  comSetLooseFileBasePaths,
 } from "../../src/core/pak/pak.ts";
 import { comInitArgv, comSetContent } from "../../src/core/common/common.ts";
 import { locInit } from "../../src/core/common/loc.ts";
@@ -55,19 +55,19 @@ export async function bench_mount(args, setup) {
   memoryInit();
   cbufInit();
   setup();
-  if (await COM_AddPakSequence(pak0) === 0) {
+  if (await comAddPakSequence(pak0) === 0) {
     throw new Error(pak0 + " missing");
   }
   for (const dir of dirs) {
     if (
-      await COM_AddGameDirectory(dir) === 0 &&
-      await COM_GameDirPathExists(dir) === false
+      await comAddGameDirectory(dir) === 0 &&
+      await comGameDirPathExists(dir) === false
     ) {
       throw new Error(dir + " missing");
     }
   }
   locInit();
-  COM_SetLooseFileBasePaths([
+  comSetLooseFileBasePaths([
     ...dirs.toReversed().map((d) => d + "/"),
     ...(id1dir !== looseRoot ? [id1dir] : []),
     looseRoot,

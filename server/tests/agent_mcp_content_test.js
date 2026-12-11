@@ -19,7 +19,7 @@ import { comSetContent } from "../../src/core/common/common.ts";
 import { quakeContent } from "../../src/games/quake/content.ts";
 import { quakeProducts } from "../../src/games/quake/products.ts";
 import { URLCFG_BASE_DIRS } from "../../src/platform/browser/url_config.ts";
-import { COM_GetLooseFileBasePaths } from "../../src/core/pak/pak.ts";
+import { comGetLooseFileBasePaths } from "../../src/core/pak/pak.ts";
 import { GD_BASE_DIR, GD_DATA_DIR, GD_MAPS } from "../../gamedata/game_data.ts";
 import {
   mcp_connect,
@@ -232,8 +232,8 @@ Deno.test({
     // Only a host given a base searches the data folder's id1/ too
     // (headless_init), so the arguments reached it
     assert(
-      COM_GetLooseFileBasePaths().includes(DATA + "id1/"),
-      "loose dirs: " + COM_GetLooseFileBasePaths(),
+      comGetLooseFileBasePaths().includes(DATA + "id1/"),
+      "loose dirs: " + comGetLooseFileBasePaths(),
     );
     assertThrows(
       () => agent_mcp_set_content(content),

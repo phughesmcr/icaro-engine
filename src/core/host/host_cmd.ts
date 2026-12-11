@@ -135,13 +135,13 @@ import { svLinkEdict } from "../server/world.ts";
 import { svBroadcastPrintf, svClientPrintf } from "../server/sv_send.ts";
 import { serverContext } from "./server_context.ts";
 import {
-  COM_BaseIsOwnData,
-  COM_EnsureFile,
-  COM_FindFile,
-  COM_GameDirExists,
-  COM_ListGameDirs,
-  COM_ListMaps,
-  COM_SearchPathLines,
+  comBaseIsOwnData,
+  comEnsureFile,
+  comFindFile,
+  comGameDirExists,
+  comListGameDirs,
+  comListMaps,
+  comSearchPathLines,
 } from "../pak/pak.ts";
 import { comGameDirArgs, comIsMissionPack } from "../common/com_args.ts";
 import { comArgsState } from "../common/com_args_state.ts";
@@ -678,7 +678,7 @@ function hostPrintList(
 // The maps listed: as QuakeSpasm and Ironwail, without id1's own, which are
 // not add-on levels
 function hostExtraMaps(): string[] {
-  return COM_ListMaps().filter((map) => !map.base).map((map) => map.name);
+  return comListMaps().filter((map) => !map.base).map((map) => map.name);
 }
 
 /**
@@ -700,7 +700,7 @@ function hostMapsF(): void {
  */
 function hostModsF(): void {
   hostPrintList(
-    COM_ListGameDirs(),
+    comListGameDirs(),
     ["mod", "mods"],
     cmdArgc() >= 2 ? cmdArgv(1) : "",
   );
@@ -750,7 +750,7 @@ function hostRandmapF(): void {
  */
 function comPathF(): void {
   conPrintf("Current search path:\n");
-  for (const line of COM_SearchPathLines()) conPrintf("%s\n", line);
+  for (const line of comSearchPathLines()) conPrintf("%s\n", line);
 }
 
 /**
@@ -765,7 +765,7 @@ export function hostSetGameSwitcher(fn: HostGameSwitch | null): void {
   hostGameSwitch = fn;
 }
 
-// COM_GameDirExists is asynchronous in the browser: the check in flight
+// comGameDirExists is asynchronous in the browser: the check in flight
 let hostGameCheck: Promise<void> = Promise.resolve();
 
 /** Resolves once the last `game` command has switched or refused (tests) */
@@ -789,7 +789,7 @@ function hostGameNeedsRegistered(): boolean {
   const { content, registered } = comArgsState;
   if (content === null || content.registeredPic === null) return false;
   return (registered === null || registered.value === 0) &&
-    COM_BaseIsOwnData() === false;
+    comBaseIsOwnData() === false;
 }
 
 /** Why `game` can't switch here at all, for the Mods menu, or null */
@@ -868,7 +868,7 @@ function hostGameF(): void {
     return;
   }
 
-  hostGameCheck = Promise.all(dirs.map(COM_GameDirExists)).then((found) => {
+  hostGameCheck = Promise.all(dirs.map(comGameDirExists)).then((found) => {
     const missing = found.indexOf(false);
     if (missing !== -1) {
       conPrintf('No such game directory "%s"\n', dirs[missing]);
@@ -924,9 +924,9 @@ function hostMapF() {
   const filename = "maps/" + name + ".bsp";
 
   // If the map file isn't loaded yet, fetch it on demand
-  if (COM_FindFile(filename) === null) {
+  if (comFindFile(filename) === null) {
     conPrintf("Fetching %s...\n", filename);
-    COM_EnsureFile(filename).then((success) => {
+    comEnsureFile(filename).then((success) => {
       if (success) {
         // Re-issue the map command now that the file is cached
         cbufAddText("map " + name + "\n");
@@ -994,17 +994,17 @@ function hostMapF() {
 let changelevelMissing: string | null = null;
 
 // Web-only: how a changelevel fetches a map this thread lacks
-let changelevelFetch: (filename: string) => Promise<boolean> = COM_EnsureFile;
+let changelevelFetch: (filename: string) => Promise<boolean> = comEnsureFile;
 
 /**
  * Web-only: replaces how changelevel fetches a missing map (null: this
- * thread's COM_EnsureFile). A server in a Worker also has the page fetch it,
+ * thread's comEnsureFile). A server in a Worker also has the page fetch it,
  * whose client loads the map from its own files when it reconnects.
  */
 export function hostSetChangelevelFetch(
   fetch: ((filename: string) => Promise<boolean>) | null,
 ): void {
-  changelevelFetch = fetch !== null ? fetch : COM_EnsureFile;
+  changelevelFetch = fetch !== null ? fetch : comEnsureFile;
 }
 
 /**
@@ -1083,7 +1083,7 @@ function hostChangelevelF() {
   changelevelMissing = null;
 
   // If the map file isn't loaded yet, fetch it on demand
-  if (COM_FindFile(filename) === null) {
+  if (comFindFile(filename) === null) {
     // QuakeSpasm/Ironwail (host_cmd.c Host_Changelevel_f): a map that isn't
     // there is a Host_Error, raised before anything else; WinQuake has no
     // check. Deviation: only a failed fetch shows it's missing, so the server
@@ -2300,7 +2300,7 @@ function hostLoadgameF() {
 
   // If the map file isn't loaded yet, fetch it on demand
   const mapfilename = "maps/" + mapname + ".bsp";
-  if (COM_FindFile(mapfilename) === null) {
+  if (comFindFile(mapfilename) === null) {
     // Not in C (no fetch there): a save can be imported, so its map name is
     // untrusted and checked as a server's would be before it reaches a URL
     if (!urlCfgMapPathIsSafe(mapfilename)) {
@@ -2309,7 +2309,7 @@ function hostLoadgameF() {
       return;
     }
     conPrintf("Fetching %s...\n", mapfilename);
-    COM_EnsureFile(mapfilename).then((success) => {
+    comEnsureFile(mapfilename).then((success) => {
       if (success) {
         // Re-issue the load command (will re-parse save data from localStorage)
         cbufAddText("load " + name + "\n");

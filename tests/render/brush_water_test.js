@@ -16,7 +16,7 @@ const { r_wateralpha } = await import("../../src/render/glquake.ts");
 const model_mod = await import("../../src/core/model/model.ts");
 const bspfile = await import("../../src/core/model/bspfile.ts");
 const { cl } = await import("../../src/core/client/client.ts");
-const { COM_AddPack } = await import("../../src/core/pak/pak.ts");
+const { comAddPack } = await import("../../src/core/pak/pak.ts");
 const {
   ENTALPHA_DECODE,
   ENTALPHA_DEFAULT,
@@ -47,7 +47,7 @@ function loadLiquidMap() {
 
   const name = "maps/__brushwater_" + (mapSerial++) + ".bsp";
   const bytes = writeMap(false, map);
-  COM_AddPack({
+  comAddPack({
     files: [{ name: name, filepos: 0, filelen: bytes.length }],
     data: new Uint8Array(bytes).buffer,
   });

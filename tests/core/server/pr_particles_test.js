@@ -18,7 +18,7 @@ const {
   pscriptRunEffect,
   r_particledesc,
 } = await import("../../../src/core/client/part_script.ts");
-const { COM_AddVirtualFile } = await import("../../../src/core/pak/pak.ts");
+const { comAddVirtualFile } = await import("../../../src/core/pak/pak.ts");
 const { qcvm } = await import("../../../src/core/progs/progs_state.ts");
 const { prSetStringsData } = await import("../../../src/core/progs/progs.ts");
 const { OFS_PARM0, OFS_PARM1, OFS_PARM2, OFS_PARM3, OFS_RETURN } = await import(
@@ -182,7 +182,7 @@ Deno.test("a signing-on client gets the names over as many messages as they take
 });
 
 Deno.test("a dotted effect name loads the config it names", async () => {
-  COM_AddVirtualFile(
+  comAddVirtualFile(
     "particles/late.cfg",
     new TextEncoder().encode("r_part te_drop\n{\n count 1\n}\n"),
   );
@@ -213,7 +213,7 @@ Deno.test("a dotted effect name loads the config it names", async () => {
 });
 
 Deno.test("an effectinfo name numbers the whole file", () => {
-  COM_AddVirtualFile(
+  comAddVirtualFile(
     "effectinfo.txt",
     new TextEncoder().encode(
       "/* effect TE_OFF */\neffect TE_PUFF\ncount 1\neffect TE_PUFF\n",

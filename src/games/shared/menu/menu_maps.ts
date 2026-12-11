@@ -14,7 +14,7 @@ import {
   key_menu,
   touchMenuShown,
 } from "../../../platform/ports/input_port.ts";
-import { COM_ListGameDirs, COM_ListMaps } from "../../../core/pak/pak.ts";
+import { comListGameDirs, comListMaps } from "../../../core/pak/pak.ts";
 import {
   hostClientMapName,
   hostGameName,
@@ -482,7 +482,7 @@ function M_Maps_Init() {
   maps_game.recheck();
 
   const running = cls.state === 2 ? hostClientMapName(cl) : ""; // ca_connected
-  const maps = COM_ListMaps()
+  const maps = comListMaps()
     // a name that would not survive `map "<name>"` is left out
     // deno-lint-ignore no-control-regex
     .filter((map) => !/["\x00-\x1f]/.test(map.name))
@@ -490,7 +490,7 @@ function M_Maps_Init() {
     // ones over 32k, which LibreQuake's are
     .filter((map) => !map.base || !map.name.toLowerCase().startsWith("b_"))
     .map((map) => ({ ...map, type: M_MapType(map.name, map.base) }))
-    .sort((a, b) => a.type - b.type); // stable: COM_ListMaps sorts by name
+    .sort((a, b) => a.type - b.type); // stable: comListMaps sorts by name
 
   let cursor = -1;
   let active = -1;
@@ -599,7 +599,7 @@ function M_Mods_Init() {
   maps_game.recheck();
 
   const current = hostGameName().toLowerCase();
-  const names = COM_ListGameDirs();
+  const names = comListGameDirs();
   // id1 is the way back from a mod
   if (!names.some((name) => name.toLowerCase() === "id1")) names.push("id1");
   names.sort((a, b) => a.toLowerCase() < b.toLowerCase() ? -1 : 1);

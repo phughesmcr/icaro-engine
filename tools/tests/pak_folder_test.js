@@ -9,7 +9,7 @@ import {
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { comArgsState } from "../../src/core/common/com_args_state.ts";
-import { COM_LoadPackFile } from "../../src/core/pak/pak.ts";
+import { comLoadPackFile } from "../../src/core/pak/pak.ts";
 import {
   PakFolder_Entries,
   PakFolder_IsInside,
@@ -65,7 +65,7 @@ Deno.test("pak folder: the engine reads it, and packing in place twice gives the
 
     const modified = comArgsState.comModified;
     try {
-      const pack = COM_LoadPackFile("pak0.pak", first.slice().buffer);
+      const pack = comLoadPackFile("pak0.pak", first.slice().buffer);
       assert(pack !== null, "a pak");
       assertEqual(
         pack.files.map((f) => f.name + ":" + f.filelen).join(),

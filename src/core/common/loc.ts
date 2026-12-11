@@ -1,6 +1,6 @@
 /**
  * Thin C-API facade for 2021 rerelease localization (`LOC_*`), owning
- * `defaultLocalization` (`src/core/common/loc_store.ts`) wired to `COM_LoadFile`,
+ * `defaultLocalization` (`src/core/common/loc_store.ts`) wired to `comLoadFile`,
  * `sysGetPreferredLanguages`, `cvarRegisterVariable`, and console printers.
  *
  * Origin: Ironwail Quake/common.c
@@ -12,14 +12,14 @@ import { sysGetPreferredLanguages } from "../../platform/sys.ts";
 import { conDPrintf, conPrintf } from "./con_print.ts";
 import { LocalizationStore } from "./loc_store.ts";
 import { cvarRegisterVariable } from "../console/cvar.ts";
-import { COM_LoadFile } from "../pak/pak.ts";
+import { comLoadFile } from "../pak/pak.ts";
 
 /**
  * Single default `LocalizationStore` instance backing the C-named `LOC_*`
  * facade functions.
  */
 export const defaultLocalization: LocalizationStore = new LocalizationStore({
-  loadFile: COM_LoadFile,
+  loadFile: comLoadFile,
   preferredLanguages: sysGetPreferredLanguages,
   registerCvar: cvarRegisterVariable,
   conPrintf,

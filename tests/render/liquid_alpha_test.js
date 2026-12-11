@@ -14,7 +14,7 @@ const { Mod_LiquidFlagFromName } = await import(
 const { cl } = await import("../../src/core/client/client.ts");
 const { r_wateralpha, r_novis } = await import("../../src/render/glquake.ts");
 const bspfile = await import("../../src/core/model/bspfile.ts");
-const { COM_AddPack } = await import("../../src/core/pak/pak.ts");
+const { comAddPack } = await import("../../src/core/pak/pak.ts");
 const { conSetPrintFunctions } = await import(
   "../../src/core/common/common.ts"
 );
@@ -320,7 +320,7 @@ function waterVisBsp(extraLeafs = 0, vis = [0x02, 0x04]) {
 
 function loadWaterVisBsp(name, extraLeafs = 0, vis = undefined) {
   const bytes = waterVisBsp(extraLeafs, vis);
-  COM_AddPack({
+  comAddPack({
     files: [{ name: name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
   });

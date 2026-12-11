@@ -90,9 +90,9 @@ const { clParseServerMessage } = await import(
 );
 const sprintf_ns = await import("../../../src/core/console/sprintf.ts");
 const {
-  COM_AddPakSequence,
-  COM_FindFile,
-  COM_SetLazyPakSize,
+  comAddPakSequence,
+  comFindFile,
+  comSetLazyPakSize,
 } = await import("../../../src/core/pak/pak.ts");
 const { COM_LAZY_PAK_SIZE } = await import(
   "../../../src/core/pak/pak_readers.ts"
@@ -523,7 +523,7 @@ Deno.test("the client parses svc_localsound and goes on to the next message", ()
 });
 
 // QuakeC's precache_model loads a brush model synchronously, so a lazily
-// opened pak must have fetched it at load (pak.ts COM_PakEntryIsDeferred):
+// opened pak must have fetched it at load (pak.ts comPakEntryIsDeferred):
 // Arcane Dimensions' maps/ad_brk/rock25.bsp on ad_tears. The model is a room
 // from the base's builder (base/gen/room.js), big enough to pass 32k: the
 // base's own maps are smaller.
@@ -629,17 +629,17 @@ Deno.test("precache_model loads a brush model over 32k in a subdirectory of maps
   ]);
   const wasModified = comArgsState.comModified;
   const realFetch = globalThis.fetch;
-  COM_SetLazyPakSize(0);
+  comSetLazyPakSize(0);
   globalThis.fetch = stubFetch(pak);
   try {
-    assert(await COM_AddPakSequence(PAK_URL) === 1, "pak added");
-    assert(COM_FindFile(WORLD) === null, "the world map stays unfetched");
+    assert(await comAddPakSequence(PAK_URL) === 1, "pak added");
+    assert(comFindFile(WORLD) === null, "the world map stays unfetched");
 
     const mod = precacheModel(SUB_MODEL);
     assert(mod !== null && mod.name === SUB_MODEL, "model loaded");
     assert(mod.numsurfaces > 0, "brush model has surfaces");
   } finally {
-    COM_SetLazyPakSize(COM_LAZY_PAK_SIZE);
+    comSetLazyPakSize(COM_LAZY_PAK_SIZE);
     globalThis.fetch = realFetch;
     comArgsState.comModified = wasModified; // test paks are not the original pak0
   }
@@ -682,10 +682,10 @@ Deno.test("ED_LoadFromFile prefers spawnfunc_ functions and spawns detail entiti
   };
   const wasModified = comArgsState.comModified;
   const realFetch = globalThis.fetch;
-  COM_SetLazyPakSize(0);
+  comSetLazyPakSize(0);
   globalThis.fetch = stubFetch(makePak([[ROOM, room]]), url);
   try {
-    assert(await COM_AddPakSequence(url) === 1, "pak added");
+    assert(await comAddPakSequence(url) === 1, "pak added");
     progs.prProfile.headerCrc = 5927;
     prLoadProgs(p.build({ crc: 5927 }));
 
@@ -738,7 +738,7 @@ Deno.test("ED_LoadFromFile prefers spawnfunc_ functions and spawns detail entiti
       "misc_models freed",
     );
   } finally {
-    COM_SetLazyPakSize(COM_LAZY_PAK_SIZE);
+    comSetLazyPakSize(COM_LAZY_PAK_SIZE);
     globalThis.fetch = realFetch;
     comArgsState.comModified = wasModified;
     progs.prProfile.headerCrc = saved.crc;

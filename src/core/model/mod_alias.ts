@@ -55,8 +55,8 @@ import { readString } from "./model_cache.ts";
 import { sysError, urlCfgAssetPathIsSafe } from "../../platform/sys.ts";
 import { comHostError, conDPrintf, conPrintf } from "../common/common.ts";
 import { comStripExtension } from "../common/path.ts";
-import { COM_EnsureFile, COM_FileExists, COM_FindFile } from "../pak/pak.ts";
-import { COM_ErrorMessage } from "../pak/pak_format.ts";
+import { comEnsureFile, comFileExists, comFindFile } from "../pak/pak.ts";
+import { comErrorMessage } from "../pak/pak_format.ts";
 import { model_state } from "./model_state.ts";
 import { game_client_state } from "../game/game_client.ts";
 
@@ -779,7 +779,7 @@ const md5decoder = new TextDecoder("latin1");
  * assets (dedicated, headless) never draws, so it does not look.
  *
  * A lazily opened pak (`pak.ts`) defers `.md5mesh` and `.md5anim` entries; they
- * are fetched here with `COM_EnsureFile`, and the `.mdl` is drawn until they
+ * are fetched here with `comEnsureFile`, and the `.mdl` is drawn until they
  * arrive. The skins (`.lmp`) are fetched with the pak.
  */
 export function Mod_LoadMD5Replacement(mod: model_t): void {
@@ -800,25 +800,25 @@ export function Mod_LoadMD5Replacement(mod: model_t): void {
   const base = comStripExtension(mod.name);
   const meshname = base + ".md5mesh";
   const animname = base + ".md5anim";
-  const md5_path_id = COM_FileExists(meshname);
-  if (md5_path_id < 0 || md5_path_id < COM_FileExists(mod.name)) {
+  const md5_path_id = comFileExists(meshname);
+  if (md5_path_id < 0 || md5_path_id < comFileExists(mod.name)) {
     return;
   }
 
-  const animExists = COM_FileExists(animname) >= 0;
+  const animExists = comFileExists(animname) >= 0;
   if (
-    COM_FindFile(meshname) === null ||
-    (animExists === true && COM_FindFile(animname) === null)
+    comFindFile(meshname) === null ||
+    (animExists === true && comFindFile(animname) === null)
   ) {
     mod.md5state = MD5_PENDING;
     Promise.all([
-      COM_EnsureFile(meshname),
-      animExists === true ? COM_EnsureFile(animname) : true,
+      comEnsureFile(meshname),
+      animExists === true ? comEnsureFile(animname) : true,
     ]).then(() => {
       mod.md5state = MD5_DONE;
       Mod_LoadMD5Files(mod, meshname, animname);
     }).catch((e: unknown) =>
-      conPrintf("Warning: %s: %s\n", meshname, COM_ErrorMessage(e))
+      conPrintf("Warning: %s: %s\n", meshname, comErrorMessage(e))
     );
     return;
   }
@@ -833,11 +833,11 @@ function Mod_LoadMD5Files(
   meshname: string,
   animname: string,
 ): void {
-  const mesh = COM_FindFile(meshname);
+  const mesh = comFindFile(meshname);
   if (mesh === null) {
     return;
   }
-  const anim = COM_FindFile(animname);
+  const anim = comFindFile(animname);
 
   // glLoadTexture gives the skins to loadmodel, which a fetch may have
   // left on another model

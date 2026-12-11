@@ -578,7 +578,7 @@ export async function wsCreateRoom(
 
 /**
  * Not in C: e.message for a caught value, read as plain JavaScript reads it
- * (as COM_ErrorMessage in pak.ts): null or undefined throws a TypeError, a
+ * (as comErrorMessage in pak.ts): null or undefined throws a TypeError, a
  * value without a message gives undefined.
  */
 /**

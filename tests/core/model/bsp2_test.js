@@ -17,7 +17,7 @@ const bspfile = await import("../../../src/core/model/bspfile.ts");
 const { writeMap, smallMap, buildBsp } = await import(
   "../../../tools/formats/synthetic_bsp.js"
 );
-const { COM_AddPack } = await import("../../../src/core/pak/pak.ts");
+const { comAddPack } = await import("../../../src/core/pak/pak.ts");
 const { svHullPointContents, svFindTouchedLeafs } = await import(
   "../../../src/core/server/world.ts"
 );
@@ -33,7 +33,7 @@ let pakSerial = 0;
 
 function loadBsp(bytes) {
   const name = "maps/__bsp2_" + (pakSerial++) + ".bsp";
-  COM_AddPack({
+  comAddPack({
     files: [{ name: name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
   });

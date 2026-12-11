@@ -14,10 +14,10 @@
 // Not part of the engine or the test suite.
 
 import {
-  COM_AddPakSequence,
-  COM_EnsureFile,
-  COM_ListFiles,
-  COM_SetLooseFileBasePaths,
+  comAddPakSequence,
+  comEnsureFile,
+  comListFiles,
+  comSetLooseFileBasePaths,
 } from "../../src/core/pak/pak.ts";
 import { comInitArgv } from "../../src/core/common/common.ts";
 import { memoryInit } from "../../src/core/common/zone.ts";
@@ -54,17 +54,17 @@ comInitArgv(["nav_build"]);
 memoryInit();
 Mod_Init();
 Mod_SetLoadClientAssets(false); // no .lit or MD5 replacements
-if (await COM_AddPakSequence(GD_PAK_PATH) === 0) {
+if (await comAddPakSequence(GD_PAK_PATH) === 0) {
   throw new Error(GD_PAK_PATH + " missing");
 }
-COM_SetLooseFileBasePaths([GD_ID1_DIR]);
+comSetLooseFileBasePaths([GD_ID1_DIR]);
 
 let maps = arg("-maps", null);
 if (maps !== null) {
   maps = maps.split(",");
 } else {
   maps = [];
-  for (const f of COM_ListFiles("maps", "bsp", 32768)) {
+  for (const f of comListFiles("maps", "bsp", 32768)) {
     maps.push(f);
   }
 }
@@ -115,7 +115,7 @@ function to_json(g) {
 const rows = [];
 for (const map of maps) {
   const name = "maps/" + map + ".bsp";
-  if (await COM_EnsureFile(name) !== true) {
+  if (await comEnsureFile(name) !== true) {
     realLog("skip " + map + " (not found)");
     continue;
   }

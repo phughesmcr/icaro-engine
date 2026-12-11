@@ -7,7 +7,7 @@
 
 import { conPrintf } from "../core/common/con_print.ts";
 import type { GameContent, GameModule } from "../core/game/game_module.ts";
-import { COM_GameModuleName } from "../core/pak/pak.ts";
+import { comGameModuleName } from "../core/pak/pak.ts";
 import { GAME_MODULE_FILE } from "../core/pak/pak_format.ts";
 import { icaroGame } from "../games/icaro/game.ts";
 import { quakeContent } from "../games/quake/content.ts";
@@ -37,7 +37,7 @@ export const DEFAULT_GAME: GameName = "quake";
  * default.
  */
 export function chooseGame(): GameName {
-  const name = COM_GameModuleName();
+  const name = comGameModuleName();
   if (name === null) return DEFAULT_GAME;
   if (isGameName(name)) return name;
   conPrintf(

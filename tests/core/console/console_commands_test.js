@@ -31,7 +31,7 @@ import { qcvm } from "../../../src/core/progs/progs_state.ts";
 import { hostState } from "../../../src/core/host/host_state.ts";
 import { K_F11 } from "../../../src/platform/ports/input_port.ts";
 import { keybindings } from "../../../src/core/keys/key_tables.ts";
-import { COM_AddGameDirectory } from "../../../src/core/pak/pak.ts";
+import { comAddGameDirectory } from "../../../src/core/pak/pak.ts";
 import { r_refdef, vpn } from "../../../src/core/draw/render.ts";
 import { vectorCopy } from "../../../src/core/common/mathlib.ts";
 
@@ -361,7 +361,7 @@ Deno.test("writeconfig in a game directory writes that directory's files", async
     ]);
     await Deno.mkdir(root + "/MyMod");
     await Deno.writeFile(root + "/MyMod/pak0.pak", pak);
-    await COM_AddGameDirectory(root + "/MyMod");
+    await comAddGameDirectory(root + "/MyMod");
   } finally {
     await Deno.remove(root, { recursive: true });
   }

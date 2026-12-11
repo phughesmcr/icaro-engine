@@ -248,7 +248,7 @@ This is a web-only addition, like `in_web.js`.
     observation. Each must be exactly one tic, so `step` sets the frame time
     itself (`host_framerate`, or a bypass of `_Host_FilterTime`) rather than
     relying on `Host_Frame( 1 / 72 )` passing the `host_maxfps` gate.
-  - `step` must be async. Map loads fetch files with promises (`COM_EnsureFile`
+  - `step` must be async. Map loads fetch files with promises (`comEnsureFile`
     in `src/core/host/host_cmd.ts` and `src/core/client/cl_parse.ts`), so
     `map` and `changelevel` finish across event-loop turns. `step` should wait
     for the level to be ready before counting tics.

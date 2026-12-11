@@ -4,7 +4,7 @@
 // and a different seed must give a different one.
 
 import { assert } from "./support/assert.js";
-import { COM_SetLooseFileBasePaths } from "../src/core/pak/pak.ts";
+import { comSetLooseFileBasePaths } from "../src/core/pak/pak.ts";
 import { comInitArgv } from "../src/core/common/common.ts";
 import { locInit } from "../src/core/common/loc.ts";
 import { cbufInit, cmdInit } from "../src/core/console/cmd.ts";
@@ -81,7 +81,7 @@ function initEngine() {
       const root = GD_DATA_DIR + "id1/";
       await TD_Mount();
       locInit();
-      COM_SetLooseFileBasePaths([
+      comSetLooseFileBasePaths([
         ...(GD_ID1_DIR !== root ? [GD_ID1_DIR] : []),
         root,
       ]);

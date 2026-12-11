@@ -461,13 +461,13 @@ async function withMusic(files, fn) {
     loads.count++;
     return Promise.resolve(lib);
   });
-  const oldDirs = pak.COM_GetLooseFileBasePaths();
+  const oldDirs = pak.comGetLooseFileBasePaths();
 
   try {
     cd_audio.cdAudioSetMusicExtensions(ALL);
     snd_dma.sInit();
     cd_audio.cdAudioInit();
-    pak.COM_SetLooseFileBasePaths(["g/mod/", "g/id1/"]);
+    pak.comSetLooseFileBasePaths(["g/mod/", "g/id1/"]);
     cd_audio.cdAudioSetTrackURLProvider((track) =>
       cd_audio.cdAudioTrackURLs(track, ["g/mod", "g/id1"])
     );
@@ -479,7 +479,7 @@ async function withMusic(files, fn) {
     cd_audio.cdAudioSetTrackURLProvider(null);
     cd_audio.cdAudioSetMusicExtensions(null);
     bgm_tracker.bgmSetTrackerLoader(null);
-    pak.COM_SetLooseFileBasePaths(oldDirs);
+    pak.comSetLooseFileBasePaths(oldDirs);
     globalThis.Audio = saved.Audio;
     if (saved.window === undefined) delete globalThis.window;
     else globalThis.window = saved.window;

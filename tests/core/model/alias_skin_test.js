@@ -11,7 +11,7 @@ const model_mod = await import("../../../src/core/model/model.ts");
 const gl_mesh = await import("../../../src/render/gl_mesh.ts");
 const gl_materials = await import("../../../src/render/gl_materials.ts");
 const { Entity } = await import("../../../src/core/common/engine_defs.ts");
-const { COM_AddPack } = await import("../../../src/core/pak/pak.ts");
+const { comAddPack } = await import("../../../src/core/pak/pak.ts");
 const { d8to24table, vid } = await import(
   "../../../src/platform/vid_state.ts"
 );
@@ -61,7 +61,7 @@ let serial = 0;
 
 function loadMdl(bytes) {
   const name = "progs/__fullbright_" + (serial++) + ".mdl";
-  COM_AddPack({
+  comAddPack({
     files: [{ name: name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
   });
@@ -110,7 +110,7 @@ Deno.test("alias skins keep fullbright pixels and get a fullbright mask", () => 
   // without a palette (the server) no mask is made
   const name = "progs/__fullbright_nopalette.mdl";
   const bytes = buildMdl(skinWithFullbright());
-  COM_AddPack({
+  comAddPack({
     files: [{ name: name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
   });
@@ -333,7 +333,7 @@ function load(flags) {
   skin[9] = 255;
   const bytes = buildMdlAliasHoley(skin, flags);
   const name = "progs/__holey_" + (serial++) + ".mdl";
-  COM_AddPack({
+  comAddPack({
     files: [{ name: name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
   });

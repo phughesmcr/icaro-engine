@@ -1683,7 +1683,7 @@ Deno.test("demo3.dem (PROTOCOL_RMQ) parses message by message", async () => {
 
 async function demoParses(name, protocol, flags) {
   await TD_Mount();
-  const file = pak.COM_FindFile(name);
+  const file = pak.comFindFile(name);
   const data = file.data.subarray(0, file.size);
   const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
 

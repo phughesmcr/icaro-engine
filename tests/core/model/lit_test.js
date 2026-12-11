@@ -14,12 +14,12 @@ const gl_rlight = await import("../../../src/render/gl_rlight.ts");
 const glquake = await import("../../../src/render/glquake.ts");
 const { cl, clDlights } = await import("../../../src/core/client/client.ts");
 const {
-  COM_AddPack,
-  COM_AddPakSequence,
-  COM_EnsureFile,
-  COM_FindFile,
-  COM_SetLazyPakSize,
-  COM_SetLooseFileBasePaths,
+  comAddPack,
+  comAddPakSequence,
+  comEnsureFile,
+  comFindFile,
+  comSetLazyPakSize,
+  comSetLooseFileBasePaths,
 } = await import("../../../src/core/pak/pak.ts");
 const { COM_LAZY_PAK_SIZE } = await import(
   "../../../src/core/pak/pak_readers.ts"
@@ -67,7 +67,7 @@ function makeLit(filelen, opts = {}) {
 }
 
 function addFile(name, bytes) {
-  COM_AddPack({
+  comAddPack({
     files: [{ name: name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
   });
@@ -128,7 +128,7 @@ Deno.test("a dedicated server does not read the .lit", () => {
   });
 });
 
-// COM_EnsureFile fetches the .lit with its map
+// comEnsureFile fetches the .lit with its map
 
 const MAP_SIZE = 40000;
 
@@ -185,13 +185,13 @@ async function withStubFetch(files, fn) {
   const wasModified = comArgsState.comModified;
   const realFetch = globalThis.fetch;
   const log = [];
-  COM_SetLazyPakSize(0);
+  comSetLazyPakSize(0);
   globalThis.fetch = stubFetch(files, log);
   try {
     await fn(log);
   } finally {
-    COM_SetLazyPakSize(COM_LAZY_PAK_SIZE);
-    COM_SetLooseFileBasePaths(["static/"]);
+    comSetLazyPakSize(COM_LAZY_PAK_SIZE);
+    comSetLooseFileBasePaths(["static/"]);
     globalThis.fetch = realFetch;
     comArgsState.comModified = wasModified; // test paks are not the original pak0
   }
@@ -208,25 +208,25 @@ Deno.test("COM_EnsureFile on a map in a lazy pak also fetches its .lit", async (
     new Map([["http://lit.test/a/pak0.pak", pak]]),
     async (log) => {
       assertEqual(
-        await COM_AddPakSequence("http://lit.test/a/pak0.pak"),
+        await comAddPakSequence("http://lit.test/a/pak0.pak"),
         1,
         "pak added",
       );
       assertEqual(
-        COM_FindFile("maps/litpak.lit"),
+        comFindFile("maps/litpak.lit"),
         null,
         ".lit deferred at load",
       );
 
-      assertEqual(await COM_EnsureFile("maps/litpak.bsp"), true, "map fetched");
-      const found = COM_FindFile("maps/litpak.lit");
+      assertEqual(await comEnsureFile("maps/litpak.bsp"), true, "map fetched");
+      const found = comFindFile("maps/litpak.lit");
       assertEqual(found !== null, true, ".lit fetched with the map");
       assertEqual(found.size, lit.length, ".lit size");
 
       // a map with no .lit in its pak costs no extra request
       const before = log.length;
       assertEqual(
-        await COM_EnsureFile("maps/nolitpak.bsp"),
+        await comEnsureFile("maps/nolitpak.bsp"),
         true,
         "second map fetched",
       );
@@ -255,28 +255,28 @@ Deno.test("COM_EnsureFile on a loose map also fetches a loose .lit", async () =>
       new Uint8Array(100).fill(2),
     );
     await withStubFetch(new Map(), async () => {
-      COM_SetLooseFileBasePaths([dir + "/"]);
+      comSetLooseFileBasePaths([dir + "/"]);
       assertEqual(
-        await COM_EnsureFile("maps/__loose_lit.bsp"),
+        await comEnsureFile("maps/__loose_lit.bsp"),
         true,
         "loose map",
       );
       assertEqual(
-        COM_FindFile("maps/__loose_lit.lit").size,
+        comFindFile("maps/__loose_lit.lit").size,
         lit.length,
         "loose .lit",
       );
       assertEqual(
-        COM_FindFile("maps/__loose_lit.lit").path_id,
+        comFindFile("maps/__loose_lit.lit").pathId,
         0,
         "loose files rank lowest",
       );
       assertEqual(
-        await COM_EnsureFile("maps/__loose_nolit.bsp"),
+        await comEnsureFile("maps/__loose_nolit.bsp"),
         true,
         "a missing .lit does not fail the map",
       );
-      assertEqual(COM_FindFile("maps/__loose_nolit.lit"), null, "no .lit");
+      assertEqual(comFindFile("maps/__loose_nolit.lit"), null, "no .lit");
     });
   } finally {
     await Deno.remove(dir, { recursive: true });
@@ -531,17 +531,17 @@ Deno.test("paks of one game directory share a search path; a .lit from a lower d
   ]);
   await withStubFetch(files, async () => {
     assertEqual(
-      await COM_AddPakSequence("http://lit.test/base/pak0.pak"),
+      await comAddPakSequence("http://lit.test/base/pak0.pak"),
       2,
       "base paks",
     );
     assertEqual(
-      await COM_AddPakSequence("http://lit.test/game/pak0.pak"),
+      await comAddPakSequence("http://lit.test/game/pak0.pak"),
       1,
       "game pak",
     );
     // a base map with a game-directory .lit
-    COM_AddPack({
+    comAddPack({
       files: [{ name: "maps/__seq_c.bsp", filepos: 0, filelen: bsp.length }],
       data: bsp.buffer,
     }, 0);
@@ -549,11 +549,11 @@ Deno.test("paks of one game directory share a search path; a .lit from a lower d
     for (
       const name of ["maps/__seq_a.bsp", "maps/__seq_b.bsp", "maps/__seq_c.bsp"]
     ) {
-      assertEqual(await COM_EnsureFile(name), true, name);
+      assertEqual(await comEnsureFile(name), true, name);
     }
     assertEqual(
-      COM_FindFile("maps/__seq_a.lit").path_id,
-      COM_FindFile("maps/__seq_a.bsp").path_id,
+      comFindFile("maps/__seq_a.lit").pathId,
+      comFindFile("maps/__seq_a.bsp").pathId,
       "one id per directory",
     );
 
@@ -759,7 +759,7 @@ function liquidMap(opts = {}) {
 function loadMapWater(map) {
   const name = "maps/__litwater_" + (mapSerial++) + ".bsp";
   const bytes = writeMap(false, map);
-  COM_AddPack({
+  comAddPack({
     files: [{ name: name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
   });

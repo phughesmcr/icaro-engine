@@ -1,19 +1,19 @@
 // Bring your own data (src/platform/browser/userdata.ts): sorting a player's
 // paks by what they
-// hold, and mounting them from a Blob (pak.ts COM_OpenBlobPak and
-// COM_SetUserPaks). Paks here are built in memory: never registered data.
+// hold, and mounting them from a Blob (pak.ts comOpenBlobPak and
+// comSetUserPaks). Paks here are built in memory: never registered data.
 
 import { assertEqual } from "../../support/assert.js";
 import {
-  COM_AddPack,
-  COM_AddPakSequence,
-  COM_EnsureFile,
-  COM_FindFile,
-  COM_OpenBlobPak,
-  COM_PreloadLooseFile,
-  COM_SetLazyPakSize,
-  COM_SetUserFiles,
-  COM_SetUserPaks,
+  comAddPack,
+  comAddPakSequence,
+  comEnsureFile,
+  comFindFile,
+  comOpenBlobPak,
+  comPreloadLooseFile,
+  comSetLazyPakSize,
+  comSetUserFiles,
+  comSetUserPaks,
 } from "../../../src/core/pak/pak.ts";
 import { COM_LAZY_PAK_SIZE } from "../../../src/core/pak/pak_readers.ts";
 import {
@@ -70,7 +70,7 @@ function makePak(entries) {
 }
 
 function text(name) {
-  const file = COM_FindFile(name);
+  const file = comFindFile(name);
   return file === null ? null : new TextDecoder().decode(file.data);
 }
 
@@ -228,38 +228,38 @@ Deno.test("UD_DemoName keeps a demo name safe to quote in playdemo", () => {
 Deno.test("COM_OpenBlobPak opens a small pak whole and a big one lazily", async () => {
   const wasModified = comArgsState.comModified;
   try {
-    const small = await COM_OpenBlobPak(
+    const small = await comOpenBlobPak(
       new Blob([makePak([["udblob/a.txt", "whole"]])]),
       "pak9.pak",
     );
-    COM_AddPack(small);
+    comAddPack(small);
     assertEqual(text("udblob/a.txt"), "whole", "small pak entry");
 
-    COM_SetLazyPakSize(0);
+    comSetLazyPakSize(0);
     const map = new Uint8Array(40000).fill(65);
     const progress = [];
-    const lazy = await COM_OpenBlobPak(
+    const lazy = await comOpenBlobPak(
       new Blob([
         makePak([["udblob/b.txt", "eager"], ["maps/udblob.bsp", map]]),
       ]),
       "pak8.pak",
       (p) => progress.push(p),
     );
-    COM_AddPack(lazy);
+    comAddPack(lazy);
     assertEqual(lazy.data, null, "not read whole");
     assertEqual(text("udblob/b.txt"), "eager", "engine file read at load");
-    assertEqual(COM_FindFile("maps/udblob.bsp"), null, "map deferred");
-    assertEqual(await COM_EnsureFile("maps/udblob.bsp"), true, "map fetched");
-    assertEqual(COM_FindFile("maps/udblob.bsp").size, 40000, "map size");
+    assertEqual(comFindFile("maps/udblob.bsp"), null, "map deferred");
+    assertEqual(await comEnsureFile("maps/udblob.bsp"), true, "map fetched");
+    assertEqual(comFindFile("maps/udblob.bsp").size, 40000, "map size");
     assertEqual(progress[progress.length - 1], 1, "progress ends at 1");
 
     assertEqual(
-      await COM_OpenBlobPak(new Blob(["nope"]), "bad.pak"),
+      await comOpenBlobPak(new Blob(["nope"]), "bad.pak"),
       null,
       "not a pak",
     );
   } finally {
-    COM_SetLazyPakSize(COM_LAZY_PAK_SIZE);
+    comSetLazyPakSize(COM_LAZY_PAK_SIZE);
     comArgsState.comModified = wasModified;
   }
 });
@@ -273,13 +273,13 @@ Deno.test("COM_AddPakSequence opens the player's paks in place of the server's",
       dir + "/pak0.pak",
       makePak([["udseq/a.txt", "server0"], ["udseq/b.txt", "server0"]]),
     );
-    COM_SetUserPaks(
+    comSetUserPaks(
       new Map([[
         (dir + "/pak1.pak").toLowerCase(),
         new Blob([makePak([["udseq/b.txt", "user1"]])]),
       ]]),
     );
-    assertEqual(await COM_AddPakSequence(dir + "/pak0.pak"), 2, "pak count");
+    assertEqual(await comAddPakSequence(dir + "/pak0.pak"), 2, "pak count");
     assertEqual(text("udseq/a.txt"), "server0", "server's pak0");
     assertEqual(text("udseq/b.txt"), "user1", "player's pak1 searched first");
 
@@ -288,16 +288,16 @@ Deno.test("COM_AddPakSequence opens the player's paks in place of the server's",
       dir + "/pak0.pak",
       makePak([["udseq/c.txt", "server again"]]),
     );
-    COM_SetUserPaks(
+    comSetUserPaks(
       new Map([[
         (dir + "/pak0.pak").toLowerCase(),
         new Blob(["not a pak"]),
       ]]),
     );
-    assertEqual(await COM_AddPakSequence(dir + "/pak0.pak"), 1, "fallback");
+    assertEqual(await comAddPakSequence(dir + "/pak0.pak"), 1, "fallback");
     assertEqual(text("udseq/c.txt"), "server again", "server's copy loaded");
   } finally {
-    COM_SetUserPaks(new Map());
+    comSetUserPaks(new Map());
     comArgsState.comModified = wasModified;
     await Deno.remove(dir, { recursive: true });
   }
@@ -319,7 +319,7 @@ function memoryStore(files) {
 Deno.test("UD_MountPaks mounts LibreQuake's loose files and music only once its manifest is stored", async () => {
   const lq = "static/librequake/id1/";
   // not a LibreQuake map, so deno task fetch-data's copy on disk (which
-  // COM_PreloadLooseFile falls back to) doesn't answer for the store
+  // comPreloadLooseFile falls back to) doesn't answer for the store
   const files = {
     [lq + "maps/ud_test.bsp"]: new Blob([new Uint8Array([29, 0, 0, 0])]),
     [lq + "music/track02.ogg"]: new Blob(["OggS"]),
@@ -328,7 +328,7 @@ Deno.test("UD_MountPaks mounts LibreQuake's loose files and music only once its 
   try {
     await udMountPaks(memoryStore(files));
     assertEqual(
-      await COM_PreloadLooseFile("maps/ud_test.bsp", lq + "maps/ud_test.bsp"),
+      await comPreloadLooseFile("maps/ud_test.bsp", lq + "maps/ud_test.bsp"),
       false,
       "no manifest: not mounted",
     );
@@ -339,7 +339,7 @@ Deno.test("UD_MountPaks mounts LibreQuake's loose files and music only once its 
       "librequake/manifest.json": new Blob(['{"version":"v0.09-beta"}']),
     }));
     assertEqual(
-      await COM_PreloadLooseFile("maps/ud_test.bsp", lq + "maps/ud_test.bsp"),
+      await comPreloadLooseFile("maps/ud_test.bsp", lq + "maps/ud_test.bsp"),
       true,
       "manifest: the stored map is read",
     );
@@ -350,8 +350,8 @@ Deno.test("UD_MountPaks mounts LibreQuake's loose files and music only once its 
     );
     assertEqual(track(["static"]), "static/music/track02.ogg", "id1's music");
   } finally {
-    COM_SetUserPaks(new Map());
-    COM_SetUserFiles(new Map());
+    comSetUserPaks(new Map());
+    comSetUserFiles(new Map());
     cdAudioSetStoredTracks(new Map());
   }
 });
@@ -476,8 +476,8 @@ Deno.test("UD_MountPaks plays stored tracks in every music format", async () => 
     );
   } finally {
     cdAudioSetMusicExtensions(null);
-    COM_SetUserPaks(new Map());
-    COM_SetUserFiles(new Map());
+    comSetUserPaks(new Map());
+    comSetUserFiles(new Map());
     cdAudioSetStoredTracks(new Map());
   }
 });

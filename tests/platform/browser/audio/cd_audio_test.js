@@ -428,19 +428,19 @@ function makePak(entries) {
 }
 
 // Search paths can't be removed, so each test mounts directories of its own.
-// Each pak is the player's own (COM_SetUserPaks), so nothing is on disk.
+// Each pak is the player's own (comSetUserPaks), so nothing is on disk.
 async function mountPaks(dirs) {
   const paks = new Map();
   for (const [dir, entries] of Object.entries(dirs)) {
     paks.set(dir + "/pak0.pak", new Blob([makePak(entries)]));
   }
-  pak.COM_SetUserPaks(paks);
+  pak.comSetUserPaks(paks);
   try {
     for (const dir of Object.keys(dirs)) {
-      assertEqual(await pak.COM_AddGameDirectory(dir), 1, dir + " mounted");
+      assertEqual(await pak.comAddGameDirectory(dir), 1, dir + " mounted");
     }
   } finally {
-    pak.COM_SetUserPaks(new Map());
+    pak.comSetUserPaks(new Map());
   }
 }
 
@@ -559,13 +559,13 @@ Deno.test("a track in no pak is only looked for as loose files", async () => {
 });
 
 Deno.test("a loose track the directory is known to have comes before its pak's, as Quakespasm-Spiked searches", async () => {
-  pak.COM_SetUserFiles(
+  pak.comSetUserFiles(
     new Map([["known/mod/music/track02.ogg", new Blob(["loose"])]]),
   );
   try {
     await mountPaks({ "known/mod": { "music/track02.ogg": "pak" } });
   } finally {
-    pak.COM_SetUserFiles(new Map());
+    pak.comSetUserFiles(new Map());
   }
 
   cd_audio.cdAudioSetMusicExtensions(["ogg"]);
@@ -587,11 +587,11 @@ Deno.test("of a directory's paks, the later one's track plays, as common.c searc
       new Blob([makePak({ "music/track02.ogg": name })]),
     ]),
   );
-  pak.COM_SetUserPaks(paks);
+  pak.comSetUserPaks(paks);
   try {
-    assertEqual(await pak.COM_AddGameDirectory("two/id1"), 2, "mounted");
+    assertEqual(await pak.comAddGameDirectory("two/id1"), 2, "mounted");
   } finally {
-    pak.COM_SetUserPaks(new Map());
+    pak.comSetUserPaks(new Map());
   }
 
   await withPakMusic(["two/id1"], async (t) => {
@@ -602,8 +602,8 @@ Deno.test("of a directory's paks, the later one's track plays, as common.c searc
 
 Deno.test("the music command plays a file from a pak", async () => {
   await mountPaks({ "cmd/id1": { "music/boss.mp3": "boss" } });
-  const oldDirs = pak.COM_GetLooseFileBasePaths();
-  pak.COM_SetLooseFileBasePaths(["cmd/id1/"]);
+  const oldDirs = pak.comGetLooseFileBasePaths();
+  pak.comSetLooseFileBasePaths(["cmd/id1/"]);
 
   try {
     await withPakMusic([], async (t) => {
@@ -611,35 +611,35 @@ Deno.test("the music command plays a file from a pak", async () => {
       assertEqual(await t.loaded(), "audio/mpeg boss", "pak entry");
     });
   } finally {
-    pak.COM_SetLooseFileBasePaths(oldDirs);
+    pak.comSetLooseFileBasePaths(oldDirs);
   }
 });
 
 // The browser's path for a big pak such as Arcane Dimensions' pak0
 Deno.test("a lazily opened pak reads a track when it plays and does not keep it", async () => {
-  pak.COM_SetLazyPakSize(16);
+  pak.comSetLazyPakSize(16);
   try {
     await mountPaks({ "lazy/ad": { "music/track180.ogg": "ad ogg" } });
   } finally {
-    pak.COM_SetLazyPakSize(COM_LAZY_PAK_SIZE);
+    pak.comSetLazyPakSize(COM_LAZY_PAK_SIZE);
   }
 
   assertEqual(
-    pak.COM_PakEntryIsDeferred("music/track180.ogg", 5000000),
+    pak.comPakEntryIsDeferred("music/track180.ogg", 5000000),
     true,
     "not fetched with the pak",
   );
   assertEqual(
-    pak.COM_PakEntryIsDeferred("sound/music/a.wav", 100),
+    pak.comPakEntryIsDeferred("sound/music/a.wav", 100),
     false,
     "only the music directory",
   );
-  assertEqual(pak.COM_FindFile("music/track180.ogg"), null, "not fetched");
+  assertEqual(pak.comFindFile("music/track180.ogg"), null, "not fetched");
 
   await withPakMusic(["lazy/ad"], async (t) => {
     cd_audio.cdAudioPlay(180, true);
     assertEqual(await t.loaded(), "audio/ogg ad ogg", "read on demand");
-    assertEqual(pak.COM_FindFile("music/track180.ogg"), null, "not kept");
+    assertEqual(pak.comFindFile("music/track180.ogg"), null, "not kept");
   });
 });
 

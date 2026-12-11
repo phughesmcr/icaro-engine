@@ -37,12 +37,12 @@ export async function TD_WithBasePak(fn) {
 /** Mounts the base pak (TD_BasePakBytes) and returns the mounted pack. */
 export async function TD_MountBase() {
   const pak = await import("../../src/core/pak/pak.ts");
-  const pack = await pak.COM_OpenBlobPak(
+  const pack = await pak.comOpenBlobPak(
     new Blob([TD_BasePakBytes()]),
     "pak0.pak",
   );
   if (pack === null) throw new Error("TD_MountBase: the base pak didn't open");
-  pak.COM_AddPack(pack);
+  pak.comAddPack(pack);
   return pack;
 }
 
@@ -55,17 +55,17 @@ export async function TD_MountBase() {
 export async function TD_Mount() {
   const pak = await import("../../src/core/pak/pak.ts");
   if (GD_PAK_SEQUENCE === true) {
-    const count = await pak.COM_AddPakSequence(GD_PAK_PATH);
+    const count = await pak.comAddPakSequence(GD_PAK_PATH);
     if (count === 0) {
       throw new Error(GD_PAK_PATH + " missing: run deno task fetch-data");
     }
     return count;
   }
   const name = GD_PAK_PATH.slice(GD_PAK_PATH.lastIndexOf("/") + 1);
-  const pack = await pak.COM_FetchPak(GD_PAK_PATH, name);
+  const pack = await pak.comFetchPak(GD_PAK_PATH, name);
   if (pack === null) {
     throw new Error(GD_PAK_PATH + " missing: run deno task fetch-data");
   }
-  pak.COM_AddPack(pack);
+  pak.comAddPack(pack);
   return 1;
 }

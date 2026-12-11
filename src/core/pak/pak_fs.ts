@@ -14,19 +14,19 @@ import { comParse } from "../common/parse.ts";
 import { comSkipPath } from "../common/path.ts";
 import {
   BASE_PATH_ID,
-  COM_EntFileCRCName,
-  COM_ErrorMessage,
-  type com_file_t,
-  type com_map_t,
-  type com_progress_t,
+  comEntFileCRCName,
+  comErrorMessage,
+  type ComFile,
+  type ComMap,
+  type ComProgress,
   decodeLatin1,
   GAME_MODULE_FILE,
   isPack,
   loadPackFile,
   type LoadPackOptions,
   LOOSE_LISTING_FILE,
-  pack_t,
-  packfile_t,
+  Pack,
+  Packfile,
   PAK_LIST_FILE,
   PakError,
   type PakErrorCode,
@@ -50,11 +50,11 @@ export type PakPrintFn = (fmt: string, ...args: unknown[]) => void;
 /** Mounted pak entry exposed by `PakFileSystem.mounts()`. */
 export interface PakMountInfo {
   /** Mounted pak handle. */
-  pack: pack_t;
+  pack: Pack;
   /** Source URL or filesystem path for `path` output, or `null`. */
   path: string | null;
   /** Search-path directory identifier (`0` for engine pak). */
-  path_id: number;
+  pathId: number;
 }
 
 /**
@@ -64,11 +64,11 @@ export interface PakMountInfo {
  */
 export interface PakSearchPathInfo {
   /** Mounted pak, or `null` for a game directory's loose files. */
-  pack: pack_t | null;
+  pack: Pack | null;
   /** The pak's URL or path, or the directory; `null` for a pak added without one. */
   path: string | null;
   /** Search-path directory identifier, shared by a directory and its paks. */
-  path_id: number;
+  pathId: number;
 }
 
 /** Read-only snapshot of search paths and loose-file stores returned by `PakFileSystem.mounts()`. */
@@ -88,7 +88,7 @@ export interface PakModDir {
   /** Lower-case directory basename (e.g. `"copper"`). */
   name: string;
   /** Search-path directory identifier shared by that directory's paks. */
-  path_id: number;
+  pathId: number;
 }
 
 /** Dependencies and configuration hooks injected into `PakFileSystem`. */
@@ -104,12 +104,12 @@ export interface PakFileSystemOptions {
   /** Takes an in-flight pak prefetch for `url`, if started (`pakTakePrefetched`). */
   takePrefetched?: (
     url: string,
-    onProgress?: com_progress_t,
+    onProgress?: ComProgress,
   ) => Promise<ArrayBuffer | null> | null;
   /** Reads a full HTTP response body with progress reporting (`pakReadBody`). */
   readBody?: (
     response: Response,
-    onProgress?: com_progress_t,
+    onProgress?: ComProgress,
   ) => Promise<ArrayBuffer>;
   /** Returns true if `url` identifies the small base pak fetched without Range. */
   isBasePakUrl?: (url: string) => boolean;
@@ -152,7 +152,7 @@ interface LooseEntry {
 interface GameDirEntry {
   /** The directory, with a trailing `/`. */
   dir: string;
-  path_id: number;
+  pathId: number;
   /** Its loose files are on disk (Deno, a path rather than a URL): looked up with a stat. */
   disk: boolean;
   /** Loose files known by name (lower case); empty on disk. */
@@ -167,9 +167,9 @@ interface GameDirEntry {
  * @see Quakespasm-Spiked Quake/common.c searchpath_t
  */
 interface SearchPathEntry {
-  pack: pack_t | null;
+  pack: Pack | null;
   path: string | null;
-  path_id: number;
+  pathId: number;
   gamedir: GameDirEntry | null;
 }
 
@@ -182,19 +182,19 @@ interface FoundLooseEntry {
 }
 
 interface PackIndexCache {
-  filesRef: packfile_t[];
+  filesRef: Packfile[];
   length: number;
-  index: Map<string, packfile_t>;
+  index: Map<string, Packfile>;
 }
 
 interface FoundPackEntry {
-  pack: pack_t;
-  file: packfile_t;
-  path_id: number;
+  pack: Pack;
+  file: Packfile;
+  pathId: number;
 }
 
 interface FetchPakResult {
-  pack: pack_t | null;
+  pack: Pack | null;
   missing: boolean;
 }
 
@@ -204,7 +204,7 @@ interface FetchPakResult {
 // fetched only when no pak has it.
 const UNLISTED_PROBES: readonly string[] = ["progs.dat", "csprogs.dat"];
 
-// Listed loose files read only through COM_EnsureFile, beyond what a lazily
+// Listed loose files read only through comEnsureFile, beyond what a lazily
 // opened pak defers (isPakEntryDeferred): demos (cl_demo.ts clPlayDemoF).
 const LOOSE_DEFERRED_EXTENSIONS: readonly string[] = [".dem"];
 
@@ -224,7 +224,7 @@ function noopPrint(_fmt: string, ..._args: unknown[]): void {}
 
 async function defaultReadBody(
   response: Response,
-  onProgress?: com_progress_t,
+  onProgress?: ComProgress,
 ): Promise<ArrayBuffer> {
   const buffer = await response.arrayBuffer();
   if (onProgress !== undefined) onProgress(1);
@@ -299,12 +299,12 @@ export class PakFileSystem {
   readonly #wildPaks: () => boolean;
   readonly #virtualFiles = new Map<string, Uint8Array>();
   readonly #warnedUnfetched = new Set<string>();
-  readonly #pendingFetches = new Map<packfile_t, Promise<Uint8Array>>();
+  readonly #pendingFetches = new Map<Packfile, Promise<Uint8Array>>();
   readonly #pendingLoose = new Map<LooseEntry, Promise<Uint8Array | null>>();
   readonly #foundLoose: FoundLooseEntry = {
     gamedir: {
       dir: "",
-      path_id: 0,
+      pathId: 0,
       disk: false,
       files: new Map(),
       listed: false,
@@ -312,11 +312,11 @@ export class PakFileSystem {
     entry: null,
     path: "",
   };
-  readonly #packIndexes = new WeakMap<pack_t, PackIndexCache>();
+  readonly #packIndexes = new WeakMap<Pack, PackIndexCache>();
   readonly #foundScratch: FoundPackEntry = {
-    pack: new pack_t(),
-    file: new packfile_t(),
-    path_id: 0,
+    pack: new Pack(),
+    file: new Packfile(),
+    pathId: 0,
   };
   #looseFileBasePaths: string[];
   #lazyPakSize: number;
@@ -333,11 +333,11 @@ export class PakFileSystem {
   readonly #fetchFn: PakFetchFn | undefined;
   readonly #takePrefetched: (
     url: string,
-    onProgress?: com_progress_t,
+    onProgress?: ComProgress,
   ) => Promise<ArrayBuffer | null> | null;
   readonly #readBody: (
     response: Response,
-    onProgress?: com_progress_t,
+    onProgress?: ComProgress,
   ) => Promise<ArrayBuffer>;
   readonly #isBasePakUrl: (url: string) => boolean;
   readonly #isValidGameDir: (name: string) => boolean;
@@ -421,7 +421,7 @@ export class PakFileSystem {
    * duplicate semantics. Rebuilds automatically if a test replaces or resizes
    * `pack.files` after mounting.
    */
-  #getPackIndex(pack: pack_t): Map<string, packfile_t> {
+  #getPackIndex(pack: Pack): Map<string, Packfile> {
     const files = pack.files;
     const cached = this.#packIndexes.get(pack);
     if (
@@ -432,7 +432,7 @@ export class PakFileSystem {
       return cached.index;
     }
 
-    const index = new Map<string, packfile_t>();
+    const index = new Map<string, Packfile>();
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
       if (!index.has(file.name)) {
@@ -456,7 +456,7 @@ export class PakFileSystem {
       if (file !== undefined) {
         this.#foundScratch.pack = entry.pack;
         this.#foundScratch.file = file;
-        this.#foundScratch.path_id = entry.path_id;
+        this.#foundScratch.pathId = entry.pathId;
         return this.#foundScratch;
       }
     }
@@ -507,7 +507,7 @@ export class PakFileSystem {
       if (file !== undefined) {
         this.#foundScratch.pack = entry.pack;
         this.#foundScratch.file = file;
-        this.#foundScratch.path_id = entry.path_id;
+        this.#foundScratch.pathId = entry.pathId;
         return this.#foundScratch;
       }
     }
@@ -515,20 +515,20 @@ export class PakFileSystem {
   }
 
   /** A found loose file's bytes, or `null` while a listed one isn't fetched. */
-  #readFoundLoose(found: FoundLooseEntry, search: string): com_file_t | null {
-    const path_id = found.gamedir.path_id;
+  #readFoundLoose(found: FoundLooseEntry, search: string): ComFile | null {
+    const pathId = found.gamedir.pathId;
     const entry = found.entry;
     if (entry === null) {
       // On disk: read now, as C opens it, so a file written since is current
       try {
         const data = Deno.readFileSync(found.path);
-        return { data, size: data.length, path_id };
+        return { data, size: data.length, pathId };
       } catch {
         return null;
       }
     }
     if (entry.data !== null) {
-      return { data: entry.data, size: entry.data.length, path_id };
+      return { data: entry.data, size: entry.data.length, pathId };
     }
     // Listed but not fetched yet: do not fall through to a lower copy
     if (
@@ -545,7 +545,7 @@ export class PakFileSystem {
   }
 
   /** A pak entry's bytes, or `null` while a lazily opened pak's isn't fetched. */
-  #readPackEntry(pack: pack_t, file: packfile_t): Uint8Array | null {
+  #readPackEntry(pack: Pack, file: Packfile): Uint8Array | null {
     if (pack.data !== null && pack.data !== undefined) {
       return new Uint8Array(pack.data, file.filepos, file.filelen);
     }
@@ -570,7 +570,7 @@ export class PakFileSystem {
   }
 
   /** Parses an in-memory `.pak` buffer using this filesystem's hooks. */
-  loadPackFile(filename: string, buffer: ArrayBufferLike): pack_t {
+  loadPackFile(filename: string, buffer: ArrayBufferLike): Pack {
     return loadPackFile(filename, buffer, this.#packOptions);
   }
 
@@ -581,13 +581,13 @@ export class PakFileSystem {
    */
   addGameDirectory(
     dir: string,
-    onProgress?: com_progress_t,
+    onProgress?: ComProgress,
   ): Promise<number> {
     return this.addPakSequence(dir + "/pak0.pak", onProgress);
   }
 
   /**
-   * Mounts the engine's own pak below every game directory (`path_id: 0`),
+   * Mounts the engine's own pak below every game directory (`pathId: 0`),
    * leaving `comModified` unchanged (`Ironwail` `COM_AddEnginePak`). A missing
    * or invalid engine pak logs a warning and returns `false`.
    */
@@ -616,7 +616,7 @@ export class PakFileSystem {
         // ArrayBuffer from the caller's buffer.
         const pack = this.loadPackFile("engine.pak", bytes.slice().buffer);
         // Last: below everything, whatever was added before
-        this.#searchpaths.push({ pack, path: url, path_id: 0, gamedir: null });
+        this.#searchpaths.push({ pack, path: url, pathId: 0, gamedir: null });
       } finally {
         this.#setModified(modified);
       }
@@ -625,33 +625,33 @@ export class PakFileSystem {
       this.#conPrintf(
         "Warning: Icaro's engine pak (%s) did not load: %s\n",
         url,
-        COM_ErrorMessage(e),
+        comErrorMessage(e),
       );
       return false;
     }
   }
 
   /**
-   * Adds a loaded `pack_t` to the front of the search path. Paks belonging to
-   * the same game directory share a `path_id`; standalone paks receive a new ID.
+   * Adds a loaded `Pack` to the front of the search path. Paks belonging to
+   * the same game directory share a `pathId`; standalone paks receive a new ID.
    */
   addPack(
-    pack: pack_t,
-    path_id: number = ++this.#lastPathId,
+    pack: Pack,
+    pathId: number = ++this.#lastPathId,
     path: string | null = null,
   ): void {
-    this.#searchpaths.unshift({ pack, path, path_id, gamedir: null });
+    this.#searchpaths.unshift({ pack, path, pathId, gamedir: null });
   }
 
   /**
    * Searches the search path for `filename` (case-insensitive) and returns `{
-   * data, size, path_id }` or `null`. As in Quakespasm-Spiked, each game
+   * data, size, pathId }` or `null`. As in Quakespasm-Spiked, each game
    * directory's loose files come before its own paks, and the directories
    * stack (a mod above `id1`). The engine pak and loose files outside a game
-   * directory (`path_id: 0`) come last.
+   * directory (`pathId: 0`) come last.
    * @see Quakespasm-Spiked Quake/common.c COM_FindFile
    */
-  findFile(filename: string): com_file_t | null {
+  findFile(filename: string): ComFile | null {
     const search = filename.toLowerCase();
 
     const found = this.#locate(search, filename);
@@ -664,7 +664,7 @@ export class PakFileSystem {
       const file = found.file;
       const data = this.#readPackEntry(pack, file);
       if (data !== null) {
-        return { data, size: file.filelen, path_id: found.path_id };
+        return { data, size: file.filelen, pathId: found.pathId };
       }
 
       // Browser: entry is in the directory but not fetched yet; do not fall
@@ -686,14 +686,14 @@ export class PakFileSystem {
 
     const data = this.#virtualFiles.get(search);
     if (data !== undefined) {
-      return { data, size: data.length, path_id: 0 };
+      return { data, size: data.length, pathId: 0 };
     }
 
     return null;
   }
 
   /**
-   * Ironwail `common.c` `COM_FileExists`: returns the winning `path_id` for
+   * Ironwail `common.c` `COM_FileExists`: returns the winning `pathId` for
    * `filename`, or `-1` if absent. Counts unfetched entries in lazily opened
    * paks without probing loose files over the network.
    */
@@ -701,7 +701,7 @@ export class PakFileSystem {
     const search = filename.toLowerCase();
     const found = this.#locate(search, filename);
     if (found !== null) {
-      return "gamedir" in found ? found.gamedir.path_id : found.path_id;
+      return "gamedir" in found ? found.gamedir.pathId : found.pathId;
     }
     return this.#virtualFiles.has(search) ? 0 : -1;
   }
@@ -723,15 +723,15 @@ export class PakFileSystem {
 
   /**
    * Not in id's `common.c`. Returns true when the base directory's first pak
-   * (`pak0.pak`, the last entry with `path_id === BASE_PATH_ID`) holds
+   * (`pak0.pak`, the last entry with `pathId === BASE_PATH_ID`) holds
    * `GAME_MODULE_FILE`, exempting that base and mods on it from the id1
    * registered check.
    */
   baseIsOwnData(): boolean {
     // pak0 is the last of the base's: later paks are unshifted before it
     for (let i = this.#searchpaths.length - 1; i >= 0; i--) {
-      const { pack, path_id } = this.#searchpaths[i];
-      if (path_id !== BASE_PATH_ID || pack === null) continue;
+      const { pack, pathId } = this.#searchpaths[i];
+      if (pathId !== BASE_PATH_ID || pack === null) continue;
       return this.#getPackIndex(pack).has(GAME_MODULE_FILE);
     }
     return false;
@@ -740,15 +740,15 @@ export class PakFileSystem {
   /**
    * Returns a reader for `name` inside the paks of a single game directory
    * (`gamedir`), or `null` if absent, so audio code can rank pak tracks against
-   * that directory's loose files without caching large tracks on `packfile_t`.
+   * that directory's loose files without caching large tracks on `Packfile`.
    */
   gameDirPakFile(gamedir: string, name: string): PakFileRead | null {
     const dir = gamedir + "/";
     const search = name.toLowerCase();
 
-    for (const { pack, path_id } of this.#searchpaths) {
+    for (const { pack, pathId } of this.#searchpaths) {
       if (pack === null) continue;
-      if (!this.#gamedirs.some((g) => g.path_id === path_id && g.dir === dir)) {
+      if (!this.#gamedirs.some((g) => g.pathId === pathId && g.dir === dir)) {
         continue;
       }
 
@@ -831,9 +831,9 @@ export class PakFileSystem {
 
   /** Returns mounted non-base game directories, highest priority first. */
   modDirs(): PakModDir[] {
-    return this.#gamedirs.slice(1).reverse().map(({ dir, path_id }) => ({
+    return this.#gamedirs.slice(1).reverse().map(({ dir, pathId }) => ({
       name: comSkipPath(dir.replace(/\/$/, "")).toLowerCase(),
-      path_id,
+      pathId,
     }));
   }
 
@@ -862,9 +862,9 @@ export class PakFileSystem {
   mounts(): PakMountsSnapshot {
     const packs: PakMountInfo[] = [];
     const searchpath: PakSearchPathInfo[] = [];
-    for (const { pack, path, path_id } of this.#searchpaths) {
-      searchpath.push({ pack, path, path_id });
-      if (pack !== null) packs.push({ pack, path, path_id });
+    for (const { pack, path, pathId } of this.#searchpaths) {
+      searchpath.push({ pack, path, pathId });
+      if (pack !== null) packs.push({ pack, path, pathId });
     }
     return {
       packs,
@@ -905,7 +905,7 @@ export class PakFileSystem {
    * Lists every playable map across mounted paks (above `minSize`), virtual
    * files, browser storage, and Deno disk directories (`ExtraMaps_Init`).
    */
-  listMaps(minSize: number = MIN_MAP_SIZE): com_map_t[] {
+  listMaps(minSize: number = MIN_MAP_SIZE): ComMap[] {
     const maps = new Map<string, boolean>();
     const add = (filename: string, base: boolean) => {
       const match = /^maps\/([^/]+)\.bsp$/i.exec(filename);
@@ -915,7 +915,7 @@ export class PakFileSystem {
       }
     };
 
-    const baseId = this.#gamedirs.length > 0 ? this.#gamedirs[0].path_id : -1;
+    const baseId = this.#gamedirs.length > 0 ? this.#gamedirs[0].pathId : -1;
     for (const search of this.#searchpaths) {
       if (search.gamedir !== null) {
         for (const name of search.gamedir.files.keys()) add(name, false);
@@ -923,7 +923,7 @@ export class PakFileSystem {
       if (search.pack === null) continue;
       for (const file of search.pack.files) {
         if (file.filelen > minSize) {
-          add(file.name, search.path_id === baseId);
+          add(file.name, search.pathId === baseId);
         }
       }
     }
@@ -1030,7 +1030,7 @@ export class PakFileSystem {
   /**
    * Whether `path` (no trailing slash) is a game directory, without mounting
    * it. A `pak0.pak` is not needed: on disk any directory is one, as
-   * `COM_AddGameDirectory` adds a directory whatever it holds. A web server
+   * `comAddGameDirectory` adds a directory whatever it holds. A web server
    * can't list a folder, so there it must answer the directory's `pak0.pak`,
    * `LOOSE_LISTING_FILE` or `progs.dat`, or the player must have stored a
    * `pak0.pak`, a `progs.dat` or a map there: a mistyped name still doesn't
@@ -1192,7 +1192,7 @@ export class PakFileSystem {
     const base = search.slice(0, -4);
     const names = [base + ".ent", base + ".vis"];
     if (ofs >= 0 && len >= 0 && ofs + len <= file.size) {
-      names.push(COM_EntFileCRCName(base, map.subarray(ofs, ofs + len)));
+      names.push(comEntFileCRCName(base, map.subarray(ofs, ofs + len)));
     }
 
     await Promise.all(names.map((n) => this.#ensureLooseMapFile(n)));
@@ -1272,8 +1272,8 @@ export class PakFileSystem {
 
   /**
    * Looks for `name` under `basePath`, without a listing: a mounted game
-   * directory keeps it with its loose files (its `path_id`), any other
-   * base path as a virtual file (`path_id: 0`).
+   * directory keeps it with its loose files (its `pathId`), any other
+   * base path as a virtual file (`pathId: 0`).
    */
   async #probeLoose(basePath: string, name: string): Promise<boolean> {
     const gamedir = this.#gameDirAt(basePath);
@@ -1335,7 +1335,7 @@ export class PakFileSystem {
           "Failed to fetch %s from %s: %s\n",
           file.name,
           pack.filename ?? "",
-          COM_ErrorMessage(e),
+          comErrorMessage(e),
         );
         return false;
       }
@@ -1354,7 +1354,7 @@ export class PakFileSystem {
 
   /**
    * Registers an in-memory loose file outside any game directory, searched
-   * after every pak (`path_id: 0`).
+   * after every pak (`pathId: 0`).
    */
   addVirtualFile(filename: string, data: Uint8Array): void {
     this.#virtualFiles.set(filename.toLowerCase(), data);
@@ -1390,7 +1390,7 @@ export class PakFileSystem {
    * for each: the player's stored files under it, and the web server's
    * listing (`LOOSE_LISTING_FILE`). Then reads those a synchronous lookup may
    * want now, as a lazily opened pak does its entries (`isLooseDeferred`
-   * says which wait for `COM_EnsureFile`). Without a listing, the loose
+   * says which wait for `comEnsureFile`). Without a listing, the loose
    * `progs.dat` and `csprogs.dat` are asked for (not the base's: Icaro's own
    * host has none), and other loose files only when no pak has them. On disk
    * only the player's stored files are read: `#findLoose` looks for the rest.
@@ -1569,8 +1569,8 @@ export class PakFileSystem {
   openBlobPak(
     blob: Blob,
     filename: string,
-    onProgress?: com_progress_t,
-  ): Promise<pack_t | null> {
+    onProgress?: ComProgress,
+  ): Promise<Pack | null> {
     return openBlobPak(blob, filename, {
       ...this.#packOptions,
       lazyPakSize: this.#lazyPakSize,
@@ -1586,9 +1586,9 @@ export class PakFileSystem {
   async fetchPak(
     url: string,
     filename: string,
-    onProgress?: com_progress_t,
+    onProgress?: ComProgress,
     optional = false,
-  ): Promise<pack_t | null> {
+  ): Promise<Pack | null> {
     const { pack } = await this.#fetchPakInternal(
       url,
       filename,
@@ -1601,7 +1601,7 @@ export class PakFileSystem {
   async #fetchPakInternal(
     url: string,
     filename: string,
-    onProgress?: com_progress_t,
+    onProgress?: ComProgress,
     optional = false,
   ): Promise<FetchPakResult> {
     if (!optional) this.#sysPrintf("Fetching " + url + "...\n");
@@ -1639,7 +1639,7 @@ export class PakFileSystem {
         const isNotFound = e instanceof Deno.errors.NotFound;
         if (!(optional && isNotFound)) {
           this.#conPrintf(
-            "Failed to load " + url + ": " + COM_ErrorMessage(e) + "\n",
+            "Failed to load " + url + ": " + comErrorMessage(e) + "\n",
           );
         }
         return { pack: null, missing: isNotFound };
@@ -1712,7 +1712,7 @@ export class PakFileSystem {
           return { pack, missing: false };
         } catch (e) {
           this.#conPrintf(
-            "Failed to fetch " + url + ": " + COM_ErrorMessage(e) + "\n",
+            "Failed to fetch " + url + ": " + comErrorMessage(e) + "\n",
           );
           return { pack: null, missing: false };
         }
@@ -1746,7 +1746,7 @@ export class PakFileSystem {
    * those its `pak.lst` names, its `pak0.pak`, `pak1.pak`, ... (trying stored
    * user paks, lower-case, then upper-case names), then every other `*.pak`
    * unless `-nowildpaks`, then the directory's loose files, all under one
-   * `path_id`. A pak with no files is ignored and ends the `pakN` run.
+   * `pathId`. A pak with no files is ignored and ends the `pakN` run.
    * `pak.lst` and other names are seen only where the folder can be listed
    * (disk, stored files, a host with an icaro-files.json). Returns the number
    * of paks; a directory with none is still mounted, as in C (callers check
@@ -1756,7 +1756,7 @@ export class PakFileSystem {
    */
   async addPakSequence(
     pak0Url: string,
-    onProgress?: com_progress_t,
+    onProgress?: ComProgress,
   ): Promise<number> {
     const match = /^(.*?)pak0\.pak$/i.exec(pak0Url);
     if (match === null) {
@@ -1767,11 +1767,11 @@ export class PakFileSystem {
     }
 
     const dir = match[1];
-    const path_id = ++this.#lastPathId;
+    const pathId = ++this.#lastPathId;
     const base = this.#gamedirs.length === 0;
     const gamedir: GameDirEntry = {
       dir,
-      path_id,
+      pathId,
       disk: isDiskPath(dir),
       files: new Map(),
       listed: false,
@@ -1782,8 +1782,8 @@ export class PakFileSystem {
     const names = await this.#topLevelNames(dir, listing);
     const mounted = new Set<string>();
     let count = 0;
-    const mount = (pak: pack_t, name: string) => {
-      this.addPack(pak, path_id, dir + name);
+    const mount = (pak: Pack, name: string) => {
+      this.addPack(pak, pathId, dir + name);
       mounted.add(name.toLowerCase());
       count++;
     };
@@ -1859,7 +1859,7 @@ export class PakFileSystem {
     }
 
     // "spike -- moved this last": the directory goes above its own paks
-    this.#searchpaths.unshift({ pack: null, path: dir, path_id, gamedir });
+    this.#searchpaths.unshift({ pack: null, path: dir, pathId, gamedir });
     await this.#loadLooseFiles(gamedir, base, listing);
 
     return count;

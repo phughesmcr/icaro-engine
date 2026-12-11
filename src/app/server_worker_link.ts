@@ -31,7 +31,7 @@ import {
   setLocalServerLink,
 } from "../core/host/local_server.ts";
 import { netSetLocalDriver } from "../core/net/net_main.ts";
-import { COM_EnsureFile } from "../core/pak/pak.ts";
+import { comEnsureFile } from "../core/pak/pak.ts";
 import { urlCfgMapPathIsSafe } from "../platform/sys.ts";
 import {
   createMsgPortDriver,
@@ -432,7 +432,7 @@ function createServerWorker(
         // The Worker's changelevel: only a map path, as cl_parse.ts takes
         const id = message.id;
         const ok = urlCfgMapPathIsSafe(message.file) ?
-          COM_EnsureFile(message.file) :
+          comEnsureFile(message.file) :
           Promise.resolve(false);
         ok.then(
           (found) => post({ t: "fetched", id, ok: found === true }),

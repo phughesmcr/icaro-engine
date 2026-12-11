@@ -25,7 +25,7 @@ import { cvarRegisterVariable } from "../../core/console/cvar.ts";
 import { MAX_SCOREBOARD, STAT_HEALTH } from "../../core/common/engine_defs.ts";
 import type { ClientPic } from "../../core/game/game_module.ts";
 import { keyState } from "../../core/keys/key_state.ts";
-import { COM_FindFile } from "../../core/pak/pak.ts";
+import { comFindFile } from "../../core/pak/pak.ts";
 import {
   type FootprintRect,
   inputRegisterPort,
@@ -67,7 +67,7 @@ export function HUD_InitScreen(): void {
 // Draw_CachePic prints each time it misses, so a game without the picture is
 // found out here
 function HUD_LoadPic(path: string): ClientPic {
-  return COM_FindFile(path) !== null ? qc_services.Draw_CachePic(path) : null;
+  return comFindFile(path) !== null ? qc_services.Draw_CachePic(path) : null;
 }
 
 /** GameClient.initHud */

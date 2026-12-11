@@ -12,11 +12,11 @@ import {
   sysPrintf,
 } from "../src/platform/sys.ts";
 import {
-  COM_AddGameDirectory,
-  COM_AddPakSequence,
-  COM_EnsureFile,
-  COM_GameDirPathExists,
-  COM_SetLooseFileBasePaths,
+  comAddGameDirectory,
+  comAddPakSequence,
+  comEnsureFile,
+  comGameDirPathExists,
+  comSetLooseFileBasePaths,
 } from "../src/core/pak/pak.ts";
 import {
   comGameDirArgs,
@@ -444,7 +444,7 @@ async function Host_Init_Server() {
   // The paks come first: they may name the game (icaro-module.txt)
   sysPrintf("Loading game data...\n");
   // pak0.pak plus any pak1.pak, pak2.pak... next to it
-  if (await COM_AddPakSequence(CONFIG.pakPath) === 0) {
+  if (await comAddPakSequence(CONFIG.pakPath) === 0) {
     throw new Error("Failed to load " + CONFIG.pakPath);
   }
 
@@ -452,12 +452,12 @@ async function Host_Init_Server() {
     CONFIG.pakPath,
     comGameDirArgs(comArgsState.comArgv),
   );
-  // Quakespasm-Spiked COM_AddGameDirectory: any existing directory, with or
+  // Quakespasm-Spiked comAddGameDirectory: any existing directory, with or
   // without paks
   for (const dir of gameDirs) {
     if (
-      await COM_AddGameDirectory(dir) === 0 &&
-      await COM_GameDirPathExists(dir) === false
+      await comAddGameDirectory(dir) === 0 &&
+      await comGameDirPathExists(dir) === false
     ) {
       throw new Error("The game directory " + dir + " was not found");
     }
@@ -602,7 +602,7 @@ async function Host_Init_Server() {
   // the game directories, then the pak's own directory when it is not the
   // basedir, then the data folder's id1/ (a player's loose maps, as static/
   // was)
-  COM_SetLooseFileBasePaths([
+  comSetLooseFileBasePaths([
     ...gameDirs.reverse().map((dir: string) => dir + "/"),
     ...(GD_GameBaseDirectory(CONFIG.pakPath) !==
         GD_PakDirectory(CONFIG.pakPath) ?
@@ -633,7 +633,7 @@ async function Host_Init_Server() {
   // from -maxclients (set on svs above, before svSpawnServer, so clients
   // receive it in svc_serverinfo).
   sysPrintf("Spawning server for map: " + CONFIG.defaultMap + "\n");
-  if (await COM_EnsureFile("maps/" + CONFIG.defaultMap + ".bsp") !== true) {
+  if (await comEnsureFile("maps/" + CONFIG.defaultMap + ".bsp") !== true) {
     throw new Error("Map not found: maps/" + CONFIG.defaultMap + ".bsp");
   }
   const roomRules = game.roomRules;

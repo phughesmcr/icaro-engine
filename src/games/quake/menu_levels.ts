@@ -2,7 +2,7 @@
 // the episode and level tables
 // LibreQuake's are Icaro's own.
 
-import { COM_FileExists } from "../../core/pak/pak.ts";
+import { comFileExists } from "../../core/pak/pak.ts";
 import { comArgsState } from "../../core/common/com_args_state.ts";
 import { quake_args_state } from "./content.ts";
 import type {
@@ -235,7 +235,7 @@ const LQ_EPISODES = [
 // list, so they are offered with the full release, which is the one that has
 // lq_e1m1. Both answers are kept until the game options menu opens again
 // (M_Menu_GameOptions_f), since the menu draws ask every frame and
-// COM_FileExists walks every pak's directory.
+// comFileExists walks every pak's directory.
 let m_lq: { levels: MenuLevel[]; episodes: MenuEpisode[] } | null = null;
 let m_lq_checked = false;
 
@@ -248,9 +248,9 @@ function M_LibreQuake() {
   if (m_lq_checked) return m_lq;
   m_lq_checked = true;
   m_lq = null;
-  if (COM_FileExists("maps/lq_e0m1.bsp") < 0) return null;
+  if (comFileExists("maps/lq_e0m1.bsp") < 0) return null;
 
-  const full = COM_FileExists("maps/lq_e1m1.bsp") >= 0;
+  const full = comFileExists("maps/lq_e1m1.bsp") >= 0;
   const lqlevels: MenuLevel[] = [];
   const lqepisodes: MenuEpisode[] = [];
   for (const group of LQ_EPISODES) {
@@ -258,7 +258,7 @@ function M_LibreQuake() {
     for (const [name, description] of group.levels) {
       const there = name.startsWith("lqdm") ?
         full :
-        COM_FileExists("maps/" + name + ".bsp") >= 0;
+        comFileExists("maps/" + name + ".bsp") >= 0;
       if (there) lqlevels.push({ name: name, description: description });
     }
     const count = lqlevels.length - firstLevel;

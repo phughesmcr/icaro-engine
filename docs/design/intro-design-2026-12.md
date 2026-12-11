@@ -129,7 +129,7 @@ Colour art is RGBA PNG, not palette lumps: each game has its own palette.
 
 Every file is under `icaro/` (for example `icaro/menu/continue.png`), and a test
 fails on any other name. The engine pak is searched after every game
-directory (`COM_AddEnginePak`, `src/core/pak/pak.ts`), but before the loose
+directory (`comAddEnginePak`, `src/core/pak/pak.ts`), but before the loose
 files outside them (`static/`, a server's `<data>/id1/`), so a `gfx/...` name
 here would hide those. It never holds `gfx/pop.lmp`.
 
@@ -137,8 +137,8 @@ here would hide those. It never holds `gfx/pop.lmp`.
 
 - Built to `<data folder>/icaro/engine.pak`, served as
   `static/icaro/engine.pak`: outside any `id1/`, so no game directory holds it.
-- `COM_AddEnginePak(url)` in `pak.ts`, called by `engine_start.ts` before
-  id1's paks. `COM_AddPack` puts later paks in front, so the first added is the
+- `comAddEnginePak(url)` in `pak.ts`, called by `engine_start.ts` before
+  id1's paks. `comAddPack` puts later paks in front, so the first added is the
   lowest. It is **not** added to `com_gamedirs`, so map lists, game lists and
   the base directory don't see it.
 - A missing or bad engine pak is a console warning, never a `Sys_Error`; each
@@ -150,14 +150,14 @@ here would hide those. It never holds `gfx/pop.lmp`.
 **The modified check.** `COM_LoadPackDirectory` (`pak.ts`) sets
 `com_modified` for any pak but id's `pak0.pak`.
 The engine pak is mounted under shareware id1 too, where that flag makes
-`COM_CheckRegistered` stop the game. `COM_AddEnginePak` saves `com_modified`
+`COM_CheckRegistered` stop the game. `comAddEnginePak` saves `com_modified`
 before loading and restores it after, and the engine pak carries **no
 `icaro-module.txt`**, which would choose the game module for every game.
 The exemption then belongs to the one URL the app passes, not to any pak that
 contains a certain file name.
 
 The base lifts the check another way, with `icaro-module.txt` in its own pak
-(`COM_BaseIsOwnData`). The base is a basedir that replaces `id1`; the engine pak sits under whichever basedir runs, the base
+(`comBaseIsOwnData`). The base is a basedir that replaces `id1`; the engine pak sits under whichever basedir runs, the base
 included.
 
 **Against the references.** QuakeSpasm (`common.c COM_AddGameDirectory`,
@@ -183,7 +183,7 @@ exceptions to "never publicly deploy".
 | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----: | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 1    | **Ship the base** (base step 9, wider): `client-build`, `build.js`, compression, `sw.js` offline with ranges, AGENTS.md's pak rule, `THIRD_PARTY.md`.                                                                                                    |    10 | Built client: `?base=icaro` plays; response is compressed; then offline reload plays instead of `conchars not found`. Desktop app `-base icaro`. |
 | 2    | **Smoke** (base step 10): a base-only run, with the offline reload.                                                                                                                                                                                      |     4 | `deno task smoke`, both renderers, with no LibreQuake present.                                                                                   |
-| 3    | **Engine pak**: builder, `COM_AddEnginePak`, mount, Continue row from the pak, dev server, deploy, `sw.js`, tests for the names, `com_modified` and a missing pak.                                                                     |    16 | Continue row drawn on the base, LibreQuake and id1; no new warnings; boots with the pak blocked. Shareware is tested with a synthetic pak.       |
+| 3    | **Engine pak**: builder, `comAddEnginePak`, mount, Continue row from the pak, dev server, deploy, `sw.js`, tests for the names, `com_modified` and a missing pak.                                                                     |    16 | Continue row drawn on the base, LibreQuake and id1; no new warnings; boots with the pak blocked. Shareware is tested with a synthetic pak.       |
 | 4    | **Launcher** (replaces base step 11): the screen, Play on the base, LibreQuake card, the launch table above, `icaro` as a pick, `?launcher=1`, the viewport, docs (`../vision.md`, README, `../librequake-content.md`, the agent hint). |    14 | Every row of the launch table on desktop and phone, both orientations, keyboard only. Slow phone: button time against 761 ms.                    |
 | 5    | **Fast Play**: fetch the Icaro paks after first paint, honour Save-Data.                                                                                                                                                               |     5 | Slow phone Play to engine up, before and after; no fetch with Save-Data on; no LibreQuake or user data ever fetched.                             |
 | 6    | **Your data and library**: import on the launcher, the stored list, a menu row back to the launcher.                                                                                                                                   |    14 | Add a synthetic pak and a mod, start each from the list, return to the launcher from the menu.                                                   |

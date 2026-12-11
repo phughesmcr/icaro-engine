@@ -8,7 +8,7 @@ await import("../../../src/render/gl_rsurf.ts");
 
 const model_mod = await import("../../../src/core/model/model.ts");
 await import("../../../src/core/client/client.ts");
-const { COM_AddPack } = await import("../../../src/core/pak/pak.ts");
+const { comAddPack } = await import("../../../src/core/pak/pak.ts");
 const { writeMap, smallMap } = await import(
   "../../../tools/formats/synthetic_bsp.js"
 );
@@ -27,7 +27,7 @@ function load(bspx, opts = {}) {
   if (opts.entities !== undefined) map.entities = opts.entities;
   const bytes = writeMap(false, map);
   const name = "maps/__lmscale_" + (mapSerial++) + ".bsp";
-  COM_AddPack({
+  comAddPack({
     files: [{ name: name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
   });

@@ -21,7 +21,7 @@ import {
 import type { ParticleNodeMaterial } from "./gl_materials.ts";
 import { comCheckParm, conPrintf, qAtoi } from "../core/common/common.ts";
 import { comStripExtension } from "../core/common/path.ts";
-import { COM_EnsureFile, COM_LoadFileAsString } from "../core/pak/pak.ts";
+import { comEnsureFile, comLoadFileAsString } from "../core/pak/pak.ts";
 import { r_bound } from "../core/draw/r_bind.ts";
 import { pscriptClearParticles } from "../core/client/part_script.ts";
 import { MAX_PARTICLES, rState } from "./r_state.ts";
@@ -388,13 +388,13 @@ export function rReadPointFileF(): void {
   const name = comStripExtension(r_bound.r_world.worldmodel.name) + ".pts";
   const worldmodel = r_bound.r_world.worldmodel;
 
-  COM_EnsureFile(name).then((found) => {
+  comEnsureFile(name).then((found) => {
     // the map changed while the file was loading
     if (r_bound.r_world === null || r_bound.r_world.worldmodel !== worldmodel) {
       return;
     }
 
-    const text = found === true ? COM_LoadFileAsString(name) : null;
+    const text = found === true ? comLoadFileAsString(name) : null;
     if (text === null) {
       conPrintf("couldn't open " + name + "\n");
       return;

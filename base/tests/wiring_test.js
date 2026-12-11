@@ -23,10 +23,10 @@ import {
 } from "../../src/core/common/common.ts";
 import { quakeContent } from "../../src/games/quake/content.ts";
 import {
-  COM_AddPack,
-  COM_BaseIsOwnData,
-  COM_FindFile,
-  COM_LoadPackFile,
+  comAddPack,
+  comBaseIsOwnData,
+  comFindFile,
+  comLoadPackFile,
 } from "../../src/core/pak/pak.ts";
 import { Pak_Write } from "../../tools/formats/pak.js";
 import { BASE_PAK_PATH } from "../gen/build.js";
@@ -74,11 +74,11 @@ Deno.test("base wiring: TD_MountBase mounts the base, which names its module", a
   const pack = await TD_MountBase();
   assert(pack.files.length > 0, "files");
   for (const map of BASE_MAP_NAMES) {
-    assert(await COM_FindFile(map) !== null, map);
+    assert(await comFindFile(map) !== null, map);
   }
-  assert(await COM_FindFile("progs.dat") !== null, "the committed progs.dat");
+  assert(await comFindFile("progs.dat") !== null, "the committed progs.dat");
   same(chooseGame(), "icaro", "the game");
-  assert(COM_BaseIsOwnData(), "not id's data");
+  assert(comBaseIsOwnData(), "not id's data");
 });
 
 Deno.test("base wiring: a game's pak over the base passes the registered check", async () => {
@@ -88,7 +88,7 @@ Deno.test("base wiring: a game's pak over the base passes the registered check",
     const game = Pak_Write([
       { name: "maps/mine.bsp", data: new Uint8Array(4) },
     ]);
-    COM_AddPack(COM_LoadPackFile("mygame/pak0.pak", game.slice().buffer));
+    comAddPack(comLoadPackFile("mygame/pak0.pak", game.slice().buffer));
     same(comArgsState.comModified, true, "the game's pak is modified");
     same(chooseGame(), "icaro", "the base's game");
     comCheckRegistered(); // a Sys_Error over id's shareware
@@ -98,7 +98,7 @@ Deno.test("base wiring: a game's pak over the base passes the registered check",
       name: "icaro-module.txt",
       data: new TextEncoder().encode("quake\n"),
     }]);
-    COM_AddPack(COM_LoadPackFile("other/pak0.pak", quake.slice().buffer));
+    comAddPack(comLoadPackFile("other/pak0.pak", quake.slice().buffer));
     same(chooseGame(), "quake", "the game's own choice");
     comCheckRegistered();
   } finally {
@@ -112,7 +112,7 @@ Deno.test("base wiring: the dev server's pak is built once until base/ changes",
   assert(a === b, "one build for both");
   const progs = Base_ReadSources(BASE_DIR).get("qc/progs.dat");
   assert(
-    COM_LoadPackFile("base.pak", a.buffer.slice(0)).files.some((f) =>
+    comLoadPackFile("base.pak", a.buffer.slice(0)).files.some((f) =>
       f.name === "progs.dat" && f.filelen === progs.length
     ),
     "the committed progs.dat",

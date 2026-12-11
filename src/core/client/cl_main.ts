@@ -28,7 +28,7 @@ import {
   netSetQuietConnect,
 } from "../net/net_main.ts";
 import type { NetSocket } from "../net/net.ts";
-import { COM_ErrorMessage } from "../pak/pak_format.ts";
+import { comErrorMessage } from "../pak/pak_format.ts";
 import {
   clrCancel,
   clrCanReconnect,
@@ -512,7 +512,7 @@ export async function clEstablishConnection(
     netSetQuietConnect(false);
 
     // Connection failed with error
-    const message = COM_ErrorMessage(error);
+    const message = comErrorMessage(error);
     conPrintf("CL_Connect: %s\n", message || "connection failed");
 
     if (quiet === true) {
