@@ -9,26 +9,24 @@
 // The warp is Ironwail's R_WarpScaleView, which also applies gamma, contrast
 // and the palette in the same pass. Here those are gl_gamma.ts's pass, so the
 // warp draws straight to the canvas when that pass would only copy the view
-// (rWarpIsLastPass), and into a target of its own for it to read otherwise.
+// (rGammaPassOnlyCopies), and into a target of its own for it to read otherwise.
 
 import * as THREE from "three";
 import { r_waterwarp } from "../core/draw/render.ts";
-import { rBound } from "../core/draw/r_bind.ts";
 import {
   CONTENTS_LAVA,
   CONTENTS_SLIME,
   CONTENTS_WATER,
 } from "../core/model/bspfile.ts";
 import { glCreateScreenWarpMaterial } from "./gl_materials.ts";
-import { rGammaActive } from "./gl_gamma.ts";
-import { rSoftEmuActive } from "./gl_softemu.ts";
-import { gl_polyblend } from "./glquake.ts";
+import { rGammaPassOnlyCopies } from "./gl_gamma.ts";
 import {
   rPostprocessBeginWarp,
   rPostprocessPending,
   rPostprocessPresented,
   rPostprocessSource,
   rPostprocessSourceAspect,
+  rPostprocessWarmupTarget,
   rPostprocessWarpDone,
   rPostprocessWarped,
 } from "./gl_postprocess.ts";
@@ -43,6 +41,8 @@ const WARP_AMP = 1 / 256;
 let warpScene: THREE.Scene | null = null;
 let warpCamera: THREE.OrthographicCamera | null = null;
 let warpMaterial: ScreenWarpMaterial | null = null;
+// The same material for gl_warmup.ts to compile (a mesh has one parent)
+let warmupMesh: THREE.Mesh | null = null;
 
 /**
  * Ironwail R_SetupView: the screen warp is on when r_waterwarp is nonzero and
@@ -104,22 +104,6 @@ export function rWaterWarpFovScaleY(time: number): number {
   return 1.03 - Math.sin(time * 1.5) * 0.03;
 }
 
-/**
- * Whether the warp is the last full-screen pass: gl_gamma.ts's would only copy
- * the view to the canvas (gamma and contrast 1, no r_softemu, and no blend
- * for it to apply, as rGammaBlends there).
- */
-function rWarpIsLastPass(): boolean {
-  const frame = rBound.rFrame;
-  if (frame === null) {
-    return false;
-  }
-
-  return rGammaActive(frame.v_gamma, frame.v_contrast) === false &&
-    rSoftEmuActive() === 0 &&
-    (frame.vBlend[3] === 0 || gl_polyblend.value !== 0);
-}
-
 function rWarpCreate(): ScreenWarpMaterial {
   const scene = new THREE.Scene();
   const material = glCreateScreenWarpMaterial(WARP_AMP);
@@ -139,12 +123,16 @@ function rWarpCreate(): ScreenWarpMaterial {
  * pipelines, so the first dive doesn't.
  */
 export function rWarpWarmupMesh(): THREE.Mesh {
-  const mesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(2, 2),
-    warpMaterial === null ? rWarpCreate() : warpMaterial,
-  );
-  mesh.frustumCulled = false;
-  return mesh;
+  const material = warpMaterial === null ? rWarpCreate() : warpMaterial;
+  // the view's texture type, as the first dive's frame has it
+  if (rPostprocessSource() === null) {
+    material.userData.texNode.value = rPostprocessWarmupTarget().texture;
+  }
+  if (warmupMesh === null) {
+    warmupMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
+    warmupMesh.frustumCulled = false;
+  }
+  return warmupMesh;
 }
 
 /**
@@ -153,7 +141,7 @@ export function rWarpWarmupMesh(): THREE.Mesh {
  * in Ironwail R_WarpScaleView, and forceunderwater is cl.forceunderwater. The
  * view is in gl_postprocess.ts's target (none in WebXR, whose stereo view has
  * no single viewport to warp). The warp is drawn to the canvas when it is the
- * last pass (rWarpIsLastPass), else into a second target for rGammaCorrect.
+ * last pass (rGammaPassOnlyCopies), else into a second target for rGammaCorrect.
  */
 export function rWarpScreen(time: number, forceunderwater: boolean): void {
   if (vidState.renderer === null || rState.rViewLeaf === null) {
@@ -178,7 +166,7 @@ export function rWarpScreen(time: number, forceunderwater: boolean): void {
     rWarpCreate() :
     warpMaterial;
 
-  const direct = rWarpIsLastPass();
+  const direct = rGammaPassOnlyCopies();
   // the warp target has the view target's size
   const aspect = rPostprocessSourceAspect();
   if (direct === false) {

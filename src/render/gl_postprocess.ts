@@ -61,6 +61,20 @@ function _target(
   });
 }
 
+// A 1x1 target made as the view and warp targets are, for gl_warmup.ts
+let warmupTarget: RenderTarget | null = null;
+
+/**
+ * A 1x1 target of the view target's kind, whose texture stands in for the
+ * view in gl_warmup.ts's compile of the warp material: three builds a
+ * material's program for the type and colour space of the texture it samples,
+ * and the real view's are half-float and linear.
+ */
+export function rPostprocessWarmupTarget(): RenderTarget {
+  if (warmupTarget === null) warmupTarget = _target(null, 1, 1);
+  return warmupTarget;
+}
+
 /**
  * Called by rRenderView before rClear. When wanted, binds a target of the
  * view's size in pixels (the canvas's rectangle for the view, times the
@@ -147,8 +161,10 @@ export function rPostprocessPresented(): void {
 export function rPostprocessContextRestored(): void {
   if (viewTarget !== null) viewTarget.dispose();
   if (warpTarget !== null) warpTarget.dispose();
+  if (warmupTarget !== null) warmupTarget.dispose();
   viewTarget = null;
   warpTarget = null;
+  warmupTarget = null;
   pending = false;
   source = null;
 }

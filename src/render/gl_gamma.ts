@@ -115,6 +115,17 @@ function rGammaBlends(): boolean {
 }
 
 /**
+ * Whether this frame's gamma pass would only copy the view to the canvas:
+ * gamma and contrast 1, no r_softemu, and no blend for it to apply.
+ * gl_screenwarp.ts then draws the warp to the canvas itself.
+ */
+export function rGammaPassOnlyCopies(): boolean {
+  return rBound.rFrame !== null &&
+    rGammaActive(rBound.rFrame.v_gamma, rBound.rFrame.v_contrast) === false &&
+    rSoftEmuActive() === 0 && rGammaBlends() === false;
+}
+
+/**
  * Whether rRenderView should draw the view off-screen (gl_postprocess.ts)
  * for this frame: Ironwail GL_NeedsPostprocess (gamma, contrast or
  * r_softemu), gl_polyblend 0 with a blend to apply, r_waterwarp 1 with the eye
