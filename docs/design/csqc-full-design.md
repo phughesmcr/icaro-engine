@@ -595,8 +595,8 @@ The server side follows QSS `sv_main.c SVFTE_BuildSnapshotForClient`,
   The calls into the program per frame are bounded by the pending entities.
 
 On the wire it is svc 58 (`svcdp_csqcentities`); 58 and 83 below are
-illegible in `PROTOCOL_ICARO`'s table today (`cl_parse.ts clReaderIcaro`), so
-PR 8's revision takes them without moving anything. In QSS's form the entity
+illegible in `PROTOCOL_ICARO`'s table before revision 11 (`cl_parse.ts
+clReaderIcaro`), so revision 11 (PR 8) takes them without moving anything. In QSS's form the entity
 number is a short, with `0x8000` for remove and `0x4000` for a third byte, and
 the program's bytes follow with no length (`CLFTE_ParseCSQCEntitiesUpdate`
 reads them by running `CSQC_Ent_Update`). A client that cannot run the
@@ -607,7 +607,7 @@ agent) cannot skip them. So:
 | ------------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------ |
 | 15, 666, 999 (demos only)             | no                             | QSS sends them only with FTE's `PEXT2_REPLACEMENTDELTAS` or DP7                                              |
 | 999 with FTE extensions (QSS demos)   | yes, if the demo's server had any | QSS's, unsized; read only with a loaded program, else `hostError` as now                                 |
-| `PROTOCOL_ICARO`, PR 8's revision        | yes, to clients that sent `enablecsqc` | each update has a short length after the entity number (deviation); the client checks that the program read exactly that many bytes, and skips them when it has no program |
+| `PROTOCOL_ICARO`, revision 11            | yes, to clients that sent `enablecsqc` | each update has a short length after the entity number (deviation); the client checks that the program read exactly that many bytes, and skips them when it has no program |
 
 The length is FTE's "sized" form in spirit (`pr_csqc.c CSQC_ParseEntities`
 takes `sized`), and lets a demo recorded with CSQC entities play back without
@@ -625,7 +625,7 @@ shared signon buffers.
   which needs FTE's `PEXT1_CSQC` and ends the connection when the program has
   no `CSQC_Parse_Event`). The server's progs writes the number and its payload
   itself with `WriteByte`, so the message is unsized and can't be wrapped.
-  From PR 8's revision the client reads it as QSS does; a mod that sends it to a
+  From revision 11 the client reads it as QSS does; a mod that sends it to a
   client without a program breaks that client, as in QSS. AD's handler is
   empty, so this is late in PR 9. `sendevent` (client to server, QSS
   `PF_cl_sendevent`) needs reading before it is ported.
@@ -954,6 +954,10 @@ case in the data folder, so they need synthetic programs (Testing).
 | ----------------------------- | -------------------------------------------- | --------------------------------------------------------- | ---------------------------------------------------------- |
 | Identity                      | `*csprogs` in the serverinfo string          | hash and size in the revision 10 hello                      | Icaro has no serverinfo string                             |
 | svc 58 on Icaro's protocol    | unsized                                      | sized                                                     | clients without the program, and demos, can skip it        |
+| Update budget                 | until the datagram is full                   | at most half of what the datagram has left, ahead of the packet entities; one larger than that is dropped with a warning (PR 8) | neither CSQC entities nor packet entities may starve the other |
+| Acknowledgement               | one per snapshot, in the netchan             | a `clc_delta` per snapshot read since the last move, the newest eight (PR 8) | `clc_delta` is one byte and the client sends one move per frame |
+| `disablecsqc`                 | removes are not sent                         | clears the masks without sending removes (PR 8)           | the client has no program to remove them from              |
+| Parent's PVS (`tag_entity`)   | an entity follows its parent's PVS           | an entity's own leafs only (PR 8)                         | the packet entities do the same                            |
 | `renderscene`                 | any number a frame                           | one, until PR 13                                          | the renderer renders one view a frame                      |
 | 2D order                      | GL order, 3D may cover 2D                    | 2D always above, until PR 11                              | the Canvas 2D overlay                                      |
 | `addentity`                   | a temp entity per call                       | a stable `Entity` per edict                                | the renderer keeps state on the object                     |
@@ -976,8 +980,9 @@ The maintainer decided these on 2026-12-11, each as recommended.
    send them after `begin`, so AD's `csqcping` survives `hostSpawnF`. The
    alternative is to keep QSS's order and leave AD's custom HUDs refused (the
    player can type `cmd csqcping` after spawning, as now). Decided: hold.
-2. **Revision 10** for the identity (revision 9 went to the teleport turn) and, with PR 8, sized CSQC entities, rather than a
-   required capability bit. Decided: a revision, as revisions 2 to 8 were.
+2. **Revisions 10 and 11** for the identity (revision 9 went to the teleport
+   turn) and, with PR 8, sized CSQC entities, rather than a required
+   capability bit. Decided: a revision, as revisions 2 to 8 were.
 3. **MD4** as the hash, for QSS's values. The alternative is the CRC-16 Icaro
    already has (`src/core/common/crc.ts`, id's `crc.c`), simpler but weaker
    and a different `*csprogs` from QSS's.

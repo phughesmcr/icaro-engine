@@ -458,7 +458,35 @@ export function clGetIncomingSequence(): number {
 export function clSetValidSequence(seq: number): void {
   _validTime = cl.mtime[0];
   validsequence = seq;
+  // Not in C: the snapshots read since the last move went out, for
+  // clc_delta, so the server can tell one it never got (sv_csqc.ts)
+  if (seq === 0) {
+    ackedCount = 0;
+  } else if (ackedCount === 0 || acked[ackedCount - 1] !== seq) {
+    if (ackedCount === ACKED_MAX) {
+      acked.copyWithin(0, 1);
+      ackedCount--;
+    }
+    acked[ackedCount++] = seq;
+  }
 }
+
+const ACKED_MAX = 8;
+const acked = new Int32Array(ACKED_MAX);
+let ackedCount = 0;
+
+/**
+ * The snapshots read since this was last called, oldest first (at most the
+ * last 8), in `clAckedSequences`. Returns how many.
+ */
+export function clTakeAckedSequences(): number {
+  const count = ackedCount;
+  ackedCount = 0;
+  return count;
+}
+
+/** What clTakeAckedSequences counted */
+export const clAckedSequences: Int32Array = acked;
 
 /** Returns the current validsequence value. */
 export function clGetValidSequence(): number {

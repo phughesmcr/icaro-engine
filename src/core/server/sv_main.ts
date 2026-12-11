@@ -240,6 +240,14 @@ import {
 } from "../progs/progs.ts";
 import { svClearWorld } from "./world.ts";
 import {
+  svCsqcActive,
+  svCsqcCarryFlags,
+  svCsqcIsEntity,
+  svCsqcReset,
+  svCsqcSnapshot,
+  svCsqcWriteEntities,
+} from "./sv_csqc.ts";
+import {
   pm_bunnyspeedcap,
   setPhysicsSoundDefaults,
   sv_accelerate,
@@ -474,6 +482,8 @@ export function svSendServerinfo(client: Client): void {
   client.sendsignon = PRESPAWN_FLUSH;
   client.spawned = false; // need prespawn, spawn, etc
   client.knowntoqc = false;
+  // its program starts again with the level, and says so (enablecsqc)
+  svCsqcReset(client);
 
   // The client clears its stats on serverinfo, so send them all again.
   // Deviation: Ironwail clears these only with the client_t, on connect.
@@ -1455,7 +1465,7 @@ function svHasNoModel(ent: Edict): boolean {
 }
 
 // the entity's .customizeentityforclient function, or 0
-function svCustomizer(ent: Edict): number {
+export function svCustomizer(ent: Edict): number {
   const ofs = prExtfields.customizeentityforclient;
   return ofs < 0 || ent.free ? 0 : ent._fieldAccessor.getInt32(ofs);
 }
@@ -1466,7 +1476,7 @@ function svCustomizer(ent: Edict): number {
  * it returns 0: they don't get the entity.
  * Quakespasm-Spiked sv_main.c SV_WriteEntitiesToClient
  */
-function svCustomizeEntity(func: number, ent: Edict, clent: Edict) {
+export function svCustomizeEntity(func: number, ent: Edict, clent: Edict) {
   const globals = prGlobalStruct();
   const saveSelf = globals.self;
   const saveOther = globals.other;
@@ -1550,10 +1560,13 @@ export function svWriteEntitiesToClient(
   }
 
   const viewer = prEdictToProg(clent);
+  // a client that takes CSQC entities gets those as updates (sv_csqc.ts)
+  const csqc = svCsqcActive(client);
   for (let c = 0; c < svEcCount; c++) {
     const e = svEcNums[c];
     const ent = svEcEnts[c];
     if (ent.free) continue; // by a customizer, since the list was built
+    if (csqc && svCsqcIsEntity(ent)) continue;
 
     const custom = svCustomizer(ent);
     if (custom !== 0) {
@@ -2485,6 +2498,8 @@ function svSendClientDatagram(client: Client): boolean {
   // again next frame. What the frame's sv.datagram held is lost to a choked
   // client, as with a dropped packet (QW keeps a datagram per client).
   if (svChokeClient(client)) {
+    // the SendFlags of this frame are cleared before the next one
+    if (svCsqcActive(client)) svCsqcCarryFlags(client);
     return true;
   }
 
@@ -2542,6 +2557,13 @@ function svSendClientDatagram(client: Client): boolean {
   svAddSkyRoomToPVS(_scdOrg);
   svWritePlayersToClient(client, client.edict!, pvs, _scdMsg);
 
+  // the program's own entities (SendEntity), before the packet entities
+  // that take what the datagram has left
+  if (svCsqcActive(client)) {
+    svCsqcSnapshot(client, client.edict!, pvs);
+    svCsqcWriteEntities(client, _scdMsg);
+  }
+
   // QW-style delta-compressed entity updates
   svWriteEntitiesToClient(client, client.edict!, pvs, _scdMsg);
 
@@ -2594,6 +2616,15 @@ function svCleanupEnts() {
   let ent = prNextEdict(sv.edicts[0]);
   for (let e = 1; e < sv.numEdicts; e++, ent = prNextEdict(ent)) {
     ent.v.effects = (ent.v.effects | 0) & ~EF_MUZZLEFLASH;
+  }
+
+  // and the SendFlags every client has taken (Quakespasm-Spiked)
+  const flags = prExtfields.SendFlags;
+  if (flags >= 0) {
+    ent = prNextEdict(sv.edicts[0]);
+    for (let e = 1; e < sv.numEdicts; e++, ent = prNextEdict(ent)) {
+      ent._fieldAccessor.setFloat(flags, 0);
+    }
   }
 }
 

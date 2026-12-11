@@ -293,6 +293,7 @@ directions.
 | `svc_icaro_ext`           | (new)      | 127            | Length-prefixed escape                |
 | `svc_achievement`         | 52         | 52             | Quake profile, KEX number             |
 | `svc_localsound`          | 56         | 56             | Quake profile, KEX number             |
+| `svcdp_csqcentities`      | 58         | 58             | Quake profile, revision 11, sized     |
 | `clc_delta`               | 5          | 96             | `clc` 96 to 127 are Icaro's           |
 | `clc_icaro_ext`           | (new)      | 127            | Client escape, same layout as the svc |
 
@@ -406,6 +407,22 @@ string  sounds[]...   then a 0 byte
   15, 666 or 999 demo, which has no hello, runs it full as QuakeSpasm-Spiked
   does); else the HUD set only. Demos record the hello, so an Icaro demo keeps
   the identity it was made with.
+- **Revision 11 sends the program's own entities.** A client whose program
+  takes them says so with `enablecsqc`; the server then sends it each
+  `SendEntity` edict as an update instead of a packet entity
+  (`src/core/server/sv_csqc.ts`). They go in `svcdp_csqcentities` (58, a game
+  layer number as in Quakespasm-Spiked): a list of entries, ended by a short 0.
+  An entry is a short with the entity number's low 14 bits and `0x8000` for a
+  remove and `0x4000` when a byte with the higher bits follows; an update then
+  has a short length and that many bytes, the ones the program's `SendEntity`
+  wrote with `MSG_ENTITY`. Quakespasm-Spiked's form has no length; this one lets
+  a client with no program, and a demo played without one, skip them. The list
+  is in the client's own datagram, ahead of the packet entities, so
+  `enablecsqc` can differ by client. A client acknowledges each snapshot it
+  reads since its last move with its own `clc_delta` (a byte of the sequence),
+  so only a lost one returns its flags. Revision 11 also registers
+  `svcfte_cgamepacket` (83) in the table, which errors until the client runs a
+  program (PR 9).
 - **Revision 1 has today's features**, on the new numbers. It includes 32-bit
   coordinates, short model and sound indexes, packet entities, `svc_playerinfo`,
   the SU and SND extension bits, and entity alpha. These are not capabilities.

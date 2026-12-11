@@ -102,6 +102,8 @@ import {
   CM_IMPULSE,
   CM_SIDE,
   CM_UP,
+  CSQC_ENT_LONG,
+  CSQC_ENT_REMOVE,
   DEFAULT_SOUND_PACKET_ATTENUATION,
   DEFAULT_SOUND_PACKET_VOLUME,
   DEFAULT_VIEWHEIGHT,
@@ -3254,6 +3256,32 @@ function clParseSvcdpCsqcentities(_cmd: number) {
   hostError("Received svc_csqcentities but unable to parse");
 }
 
+/**
+ * svcdp_csqcentities in PROTOCOL_ICARO (revision 11): the list of entries
+ * sv_csqc.ts writes (CSQC_ENT_* in protocol_defs.ts), each with its length.
+ * This client has no program to hand them to yet, so it skips them by it.
+ * @see Quakespasm-Spiked Quake/cl_parse.c CLFTE_ParseCSQCEntitiesUpdate
+ */
+function clParseSvcdpCsqcentitiesSized(_cmd: number) {
+  for (;;) {
+    const word = msgReadShort() & 0xffff;
+    if (msgState.msgBadRead === true) {
+      hostError("CL_ParseServerMessage: svc_csqcentities overruns the message");
+    }
+    if (word === 0) return; // the end of the list
+    if ((word & CSQC_ENT_LONG) !== 0) msgReadByte(); // a number past 14 bits
+    if ((word & CSQC_ENT_REMOVE) !== 0) continue;
+    const length = msgReadShort() & 0xffff;
+    if (
+      (msgState.msgBadRead as boolean) === true ||
+      msgState.msgReadCount + length > msgState.netMessage.cursize
+    ) {
+      hostError("CL_ParseServerMessage: svc_csqcentities overruns the message");
+    }
+    msgState.msgReadCount += length;
+  }
+}
+
 function clParseSvcfteCgamepacket(_cmd: number) {
   hostError("CSQC_Parse_Event: Missing or incompatible CSQC");
 }
@@ -3386,6 +3414,8 @@ const clReaderIcaro: ClReader = {
     [svc_chokecount, clParseSvcChokecount],
     [svc_icaro_teleport, clParseSvcIcaroTeleport],
     [svc_icaro_ext, clParseSvcIcaroExt],
+    [svcdp_csqcentities, clParseSvcdpCsqcentitiesSized],
+    [svcfte_cgamepacket, clParseSvcfteCgamepacket],
     [svcdp_precache, clParseSvcdpPrecache],
     [svcdp_pointparticles, clParseSvcdpPointparticles],
     [svcdp_pointparticles1, clParseSvcdpPointparticles],

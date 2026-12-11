@@ -133,6 +133,7 @@ import { netIsLocalServerSocket } from "../net/net_main.ts";
 import { hostname } from "../net/net.ts";
 import { netDiagChoke, netDiagLoss } from "../net/net_diag.ts";
 import { svLinkEdict } from "../server/world.ts";
+import { svCsqcEnable } from "../server/sv_csqc.ts";
 import { svBroadcastPrintf, svClientPrintf } from "../server/sv_send.ts";
 import { serverContext } from "./server_context.ts";
 import {
@@ -532,6 +533,10 @@ export function hostInitCommands(game: GameModule): void {
   cmdAddCommand("color", hostColorF, CLIENT_OK | SERVER_OK);
   cmdAddCommand("rate", hostRateF, CLIENT_OK);
   cmdAddCommand("kill", hostKillF, CLIENT_OK);
+  // CLIENT_OK: Quakespasm-Spiked's, sent by a client whose program takes
+  // CSQC entities (sv_csqc.ts)
+  cmdAddCommand("enablecsqc", hostEnableCsqcF, CLIENT_OK);
+  cmdAddCommand("disablecsqc", hostDisableCsqcF, CLIENT_OK);
   cmdAddCommand("god", hostGodF, CLIENT_OK);
   cmdAddCommand("notarget", hostNotargetF, CLIENT_OK);
   cmdAddCommand("fly", hostFlyF, CLIENT_OK);
@@ -1549,6 +1554,22 @@ function hostColorF(ctx: CmdExecutionContext) {
     svs.clients.indexOf(hostClient),
   );
   msgWriteByte(sv.reliableDatagram, hostClient.colors);
+}
+
+/**
+ * The client's program takes CSQC entities (it is full: csprogs.dat matches
+ * the server's). Only from a client; typed at the console it does nothing.
+ * @see Quakespasm-Spiked Quake/host_cmd.c Host_EnableCSQC_f
+ */
+function hostEnableCsqcF(ctx: CmdExecutionContext) {
+  if (ctx.source !== srcClient) return;
+  svCsqcEnable(hostCtxClient(ctx), true);
+}
+
+/** @see Quakespasm-Spiked Quake/host_cmd.c Host_DisableCSQC_f */
+function hostDisableCsqcF(ctx: CmdExecutionContext) {
+  if (ctx.source !== srcClient) return;
+  svCsqcEnable(hostCtxClient(ctx), false);
 }
 
 /** @see WinQuake/host_cmd.c Host_Kill_f */

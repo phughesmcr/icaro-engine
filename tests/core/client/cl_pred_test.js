@@ -31,6 +31,7 @@ import {
 import {
   cl_nopred,
   cl_predict_players,
+  clAckedSequences,
   clAcknowledgeCommand,
   clAcknowledgeMove,
   clCalcPing,
@@ -56,6 +57,7 @@ import {
   clSimorg,
   clSimsmooth,
   clStoreCommand,
+  clTakeAckedSequences,
   clViewcorrections,
   PlayerState,
 } from "../../../src/core/client/cl_pred.ts";
@@ -1699,4 +1701,26 @@ Deno.test("a Worker room's host predicts its own move; single player doesn't", (
   } finally {
     setLocalServer(null);
   }
+});
+
+Deno.test("the snapshots read since the last move are each acknowledged, once, newest eight", () => {
+  clSetValidSequence(0);
+  clTakeAckedSequences();
+  for (const seq of [5, 6, 6, 7]) clSetValidSequence(seq);
+  assertEqual(clTakeAckedSequences(), 3, "three snapshots, a repeat once");
+  assertEqual(
+    Array.from(clAckedSequences.subarray(0, 3)).join(),
+    "5,6,7",
+    "oldest first",
+  );
+  assertEqual(clTakeAckedSequences(), 0, "taken");
+
+  for (let seq = 10; seq < 25; seq++) clSetValidSequence(seq);
+  assertEqual(clTakeAckedSequences(), 8, "at most eight");
+  assertEqual(clAckedSequences[0], 17, "the oldest kept");
+  assertEqual(clAckedSequences[7], 24, "the newest");
+
+  clSetValidSequence(30);
+  clSetValidSequence(0); // invalidated: nothing to acknowledge
+  assertEqual(clTakeAckedSequences(), 0, "cleared");
 });

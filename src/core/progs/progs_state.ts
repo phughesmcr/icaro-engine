@@ -95,6 +95,11 @@ export interface ExtFields {
   viewmodelforclient: number;
   exteriormodeltoclient: number;
   customizeentityforclient: number;
+  // CSQC entities (sv_csqc.ts): the function .SendEntity(entity to, float
+  // changedflags) and the floats .SendFlags and .pvsflags
+  SendEntity: number;
+  SendFlags: number;
+  pvsflags: number;
   // what the client's program draws and is drawn with (cl_csqc_ents.ts)
   colormod: number;
   frame2: number;
@@ -131,6 +136,9 @@ function prNewExtfields(): ExtFields {
     viewmodelforclient: -1,
     exteriormodeltoclient: -1,
     customizeentityforclient: -1,
+    SendEntity: -1,
+    SendFlags: -1,
+    pvsflags: -1,
     colormod: -1,
     frame2: -1,
     lerpfrac: -1,

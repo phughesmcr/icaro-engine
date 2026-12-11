@@ -911,6 +911,9 @@ export function prLoadProgs(fileData: ArrayBuffer | null): void {
   prExtfields.customizeentityforclient = edFindFieldOffset(
     "customizeentityforclient",
   );
+  prExtfields.SendEntity = edFindFieldOffset("SendEntity");
+  prExtfields.SendFlags = edFindFieldOffset("SendFlags");
+  prExtfields.pvsflags = edFindFieldOffset("pvsflags");
 
   // Quakespasm-Spiked PR_ClearProgs clears the whole qcvm_t: a new progs
   // rotates pushers only once it asks for DP_SV_ROTATINGBMODEL

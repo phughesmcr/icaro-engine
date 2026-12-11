@@ -253,6 +253,23 @@ export class Server {
   }
 }
 
+/**
+ * Where MSG_ENTITY writes go (QuakeC's WriteByte and the rest): the bytes one
+ * SendEntity call sends, cleared before each call. Allocated by the first
+ * csqcScratch call, so a program without SendEntity never pays for it.
+ * @see Quakespasm-Spiked Quake/server.h MSG_EXT_ENTITY
+ */
+let svCsqcScratch: SizeBuf | null = null;
+
+/** The MSG_ENTITY buffer, allocated on first use (sv_csqc.ts) */
+export function svCsqcEntityBuffer(): SizeBuf {
+  if (svCsqcScratch === null) {
+    // an update's length is a short; one past it overflows and is dropped
+    svCsqcScratch = new SizeBuf({ size: 0x10000, allowoverflow: true });
+  }
+  return svCsqcScratch;
+}
+
 // ClientFrame -- per-frame entity snapshot for delta compression
 // Ported from: QW/server/server.h
 
@@ -260,10 +277,25 @@ export class Server {
 class ClientFrame {
   declare senttime: number;
   declare entities: PacketEntities;
+  /**
+   * The CSQC entities (SendEntity) this frame's datagram carried, and the
+   * SendFlags it carried for each, until the client acknowledges it or the
+   * flags go back to the entities (sv_csqc.ts). csqcSequence is the frame's
+   * outgoing sequence, or -1 when it holds nothing.
+   * @see Quakespasm-Spiked Quake/server.h deltaframe_s
+   */
+  declare csqcSequence: number;
+  declare csqcCount: number;
+  declare csqcNums: number[];
+  declare csqcBits: number[];
 
   constructor() {
     this.senttime = 0;
     this.entities = new PacketEntities();
+    this.csqcSequence = -1;
+    this.csqcCount = 0;
+    this.csqcNums = [];
+    this.csqcBits = [];
   }
 }
 
@@ -381,6 +413,20 @@ export class Client {
   /** @see QW/client/net.h netchan_t.outgoing_sequence */
   declare outgoingSequence: number;
   declare peCursor: number;
+  /**
+   * The client sent enablecsqc: its program takes CSQC entities, so it gets a
+   * SendEntity edict as an update and not as a packet entity (sv_csqc.ts).
+   * @see Quakespasm-Spiked Quake/server.h client_t.csqcactive
+   */
+  declare csqcActive: boolean;
+  /**
+   * The SendFlags each entity has pending for this client, with
+   * SV_CSQC_PRESENT and SV_CSQC_REMOVE (sv_csqc.ts); null until enablecsqc.
+   * @see Quakespasm-Spiked Quake/server.h client_t.pendingcsqcentities_bits
+   */
+  declare csqcBits: Uint32Array | null;
+  /** The newest outgoing sequence the client has acknowledged (sv_csqc.ts) */
+  declare csqcLastAck: number;
   declare frames: ClientFrame[];
   /**
    * Web-only: the last move read, for svWritePlayersToClient. sv_user.ts
@@ -470,6 +516,9 @@ export class Client {
     this.movesLimited = 0;
     this.outgoingSequence = 0; // incremented each frame we send to this client
     this.peCursor = 0; // entity number the next packetentities starts at after an overflow
+    this.csqcActive = false;
+    this.csqcBits = null;
+    this.csqcLastAck = -1;
     this.frames = [];
     for (let i = 0; i < PE_UPDATE_BACKUP; i++) {
       this.frames.push(new ClientFrame());
