@@ -136,7 +136,7 @@ when it loaded (its lightmaps are then RGB), else grey.
   map not vised for transparent water (id1) doesn't cross the surface: a quad
   glow on a waist-deep player or a rocket over a pool lights both sides, as in
   QuakeSpasm and Ironwail, which light everything in the radius; `0` does that
-  everywhere (#1039, #1057, PR_NUM).
+  everywhere (#1039, #1057, #1063).
 - `scr_conscale`, `scr_sbarscale` and `scr_menuscale` default to 0, an
   automatic UI scale.
 - Fog density is FitzQuake's `density / 64` over view depth, so the centre of
