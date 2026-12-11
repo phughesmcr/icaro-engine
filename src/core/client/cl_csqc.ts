@@ -76,6 +76,7 @@ import {
   OFS_PARM4,
   OFS_PARM5,
   OFS_PARM6,
+  OFS_PARM7,
   OFS_RETURN,
 } from "../progs/pr_comp.ts";
 import {
@@ -109,6 +110,7 @@ import {
   svQcvm,
 } from "../progs/progs_state.ts";
 import { GAME_COOP, GAME_DEATHMATCH } from "../common/protocol_defs.ts";
+import { vectorCopy } from "../common/mathlib.ts";
 import { qAtof } from "../common/parse.ts";
 import { d8to24table } from "../../platform/vid_state.ts";
 import { comBlockChecksum } from "../common/mdfour.ts";
@@ -119,6 +121,7 @@ import {
   csqcEntsClear,
   csqcEntsInit,
 } from "./cl_csqc_ents.ts";
+import { csqcFxClear, csqcFxRows } from "./cl_csqc_fx.ts";
 import {
   csqcView,
   csqcViewAddEntities,
@@ -199,6 +202,7 @@ const csqc = {
   parse_print: 0,
   parse_centerprint: 0,
   parse_damage: 0,
+  event_sound: 0,
   inputevent: 0,
   cltime: -1,
   clframetime: -1,
@@ -1250,7 +1254,7 @@ function csqcBuiltins(): Builtin[] {
 
   const table = new Array<Builtin>(MAX_BUILTINS).fill(pf.pfFixme);
   let next = MAX_BUILTINS - 2;
-  for (const rows of [csqcRows, csqcEntRows]) {
+  for (const rows of [csqcRows, csqcEntRows, csqcFxRows]) {
     for (const [name, func, number] of rows) {
       const n = number !== 0 ? number : next--;
       table[n] = func;
@@ -1388,6 +1392,7 @@ export function clLoadCSProgsFrom(
     csqc.shutdown = csqcFunction("CSQC_Shutdown");
     csqc.consolecommand = csqcFunction("CSQC_ConsoleCommand");
     csqc.parse_print = csqcFunction("CSQC_Parse_Print");
+    csqc.event_sound = csqc.full ? csqcFunction("CSQC_Event_Sound") : 0;
     csqc.parse_centerprint = csqcFunction("CSQC_Parse_CenterPrint");
     csqc.parse_damage = csqcFunction("CSQC_Parse_Damage");
     csqc.inputevent = csqcFunction("CSQC_InputEvent");
@@ -1496,6 +1501,7 @@ function clClearCSProgs(): void {
 
   if (clQcvm.progs !== null) prClearProgs(clQcvm);
   csqcEntsClear();
+  csqcFxClear();
   for (const name of csqc.commands) cmdRemoveCommand(name);
   csqc.commands.length = 0;
   csqc.cmdline = "";
@@ -1505,6 +1511,7 @@ function clClearCSProgs(): void {
   csqc.updateview = csqc.updateviewloading = 0;
   csqc.consolecommand = csqc.parse_print = csqc.parse_centerprint = 0;
   csqc.parse_damage = csqc.inputevent = csqc.parse_stuffcmd = 0;
+  csqc.event_sound = 0;
   csqc.full = false;
   csqcSetHooks();
   if (csqc.printbuffer !== "") {
@@ -1530,6 +1537,7 @@ function csqcSetHooks(): void {
     csqcParseCenterPrint :
     null;
   clState.csqcParseDamage = csqc.parse_damage !== 0 ? csqcParseDamage : null;
+  clState.csqcEventSound = csqc.event_sound !== 0 ? csqcEventSound : null;
   clState.csqcParseStuffCmd = csqc.parse_stuffcmd !== 0 ?
     csqcParseStuffCmd :
     null;
@@ -1677,6 +1685,47 @@ function csqcParseDamage(
     dir[1] = y;
     dir[2] = z;
     csqcExecute(csqc.parse_damage);
+    return prGlobalFloat(OFS_RETURN) !== 0;
+  } finally {
+    prSwitchQCVM(null);
+  }
+}
+
+/**
+ * CSQC_Event_Sound(entnum, channel, sample, volume, attenuation, origin,
+ * pitch, flags) for a sound the server sent: true when the program swallowed
+ * it. As in Quakespasm-Spiked the volume is the wire's 0 to 255, the pitch
+ * 100 and the flags the message's mask without its low byte, and `self` is
+ * not set.
+ * @see Quakespasm-Spiked Quake/cl_parse.c CL_ParseStartSoundPacket
+ */
+function csqcEventSound(
+  entnum: number,
+  channel: number,
+  sample: string,
+  volume: number,
+  attenuation: number,
+  origin: Float32Array,
+  flags: number,
+): boolean {
+  if (csqcCanHook(csqc.event_sound) === false) return false;
+
+  prSwitchQCVM(clQcvm);
+  try {
+    prGlobalStruct().time = cl.time;
+    if (csqc.player_localentnum >= 0) {
+      qcvm.prGlobalsFloat[csqc.player_localentnum] = cl.viewentity;
+    }
+    prSetGlobalFloat(OFS_PARM0, entnum);
+    prSetGlobalFloat(OFS_PARM1, channel);
+    prSetGlobalInt(OFS_PARM2, prSetTempString(sample));
+    prSetGlobalFloat(OFS_PARM3, volume);
+    prSetGlobalFloat(OFS_PARM4, attenuation);
+    vectorCopy(origin, prGlobalVector(OFS_PARM5));
+    prSetGlobalFloat(OFS_PARM6, 100);
+    prSetGlobalFloat(OFS_PARM7, flags);
+    prSetGlobalFloat(OFS_RETURN, 0);
+    csqcExecute(csqc.event_sound);
     return prGlobalFloat(OFS_RETURN) !== 0;
   } finally {
     prSwitchQCVM(null);
