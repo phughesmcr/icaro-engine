@@ -22,7 +22,7 @@ const { SPR_SINGLE } = await import(
 const { TR_BindClient, clWorld } = await import("../support/render_bind.js");
 TR_BindClient();
 const glquake = await import("../../src/render/glquake.ts");
-const { d_8to24table } = await import("../../src/platform/vid_state.ts");
+const { d8to24table } = await import("../../src/platform/vid_state.ts");
 const { cmdExecuteString } = await import("../../src/core/console/cmd.ts");
 const { srcCommand } = await import("../../src/core/console/cmd_state.ts");
 const { cvarFindVar, cvarSet } = await import(
@@ -462,11 +462,11 @@ Deno.test("player skin translation recolours alias skins and leaves other models
   const oldScores = cl.scores;
   const oldModel = clEntities[1].model;
   const oldSkinNum = clEntities[1].skinnum;
-  const oldPalette = [d_8to24table[64], d_8to24table[48]];
+  const oldPalette = [d8to24table[64], d8to24table[48]];
 
   try {
-    d_8to24table[64] = 0x00030201;
-    d_8to24table[48] = 0x00060504;
+    d8to24table[64] = 0x00030201;
+    d8to24table[48] = 0x00060504;
     // colors 0x43: shirt range (16..31) to 64.., pants range (96..111) to 48..
     cl.scores = [{ colors: 0x43 }];
     clEntities[1].skinnum = 0;
@@ -509,8 +509,8 @@ Deno.test("player skin translation recolours alias skins and leaves other models
       "a sprite leaves the skin alone",
     );
   } finally {
-    d_8to24table[64] = oldPalette[0];
-    d_8to24table[48] = oldPalette[1];
+    d8to24table[64] = oldPalette[0];
+    d8to24table[48] = oldPalette[1];
     cl.scores = oldScores;
     clEntities[1].model = oldModel;
     clEntities[1].skinnum = oldSkinNum;

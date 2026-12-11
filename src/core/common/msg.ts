@@ -7,7 +7,7 @@
  * @module
  */
 
-import { HOSTHIDDEN_RegisterPort } from "../../platform/ports/host_hidden_port.ts";
+import { hostHiddenRegisterPort } from "../../platform/ports/host_hidden_port.ts";
 import {
   MSG_ANGLE_16,
   MSG_ANGLE_8,
@@ -47,11 +47,11 @@ export function msgBeginReading(): void {
 }
 
 /**
- * Reads a signed 8-bit integer from `msgState.net_message`, or `-1` on EOF.
+ * Reads a signed 8-bit integer from `msgState.netMessage`, or `-1` on EOF.
  * @see WinQuake/common.c MSG_ReadChar
  */
 export function msgReadChar(): number {
-  const msg = msgState.net_message;
+  const msg = msgState.netMessage;
   const rc = msgState.msgReadCount;
   if (rc + 1 > msg.cursize) {
     msgState.msgBadRead = true;
@@ -66,11 +66,11 @@ export function msgReadChar(): number {
 }
 
 /**
- * Reads an unsigned 8-bit integer from `msgState.net_message`, or `-1` on EOF.
+ * Reads an unsigned 8-bit integer from `msgState.netMessage`, or `-1` on EOF.
  * @see WinQuake/common.c MSG_ReadByte
  */
 export function msgReadByte(): number {
-  const msg = msgState.net_message;
+  const msg = msgState.netMessage;
   const rc = msgState.msgReadCount;
   if (rc + 1 > msg.cursize) {
     msgState.msgBadRead = true;
@@ -84,11 +84,11 @@ export function msgReadByte(): number {
 }
 
 /**
- * Reads a signed little-endian 16-bit integer from `msgState.net_message`, or `-1` on EOF.
+ * Reads a signed little-endian 16-bit integer from `msgState.netMessage`, or `-1` on EOF.
  * @see WinQuake/common.c MSG_ReadShort
  */
 export function msgReadShort(): number {
-  const msg = msgState.net_message;
+  const msg = msgState.netMessage;
   const rc = msgState.msgReadCount;
   if (rc + 2 > msg.cursize) {
     msgState.msgBadRead = true;
@@ -105,11 +105,11 @@ export function msgReadShort(): number {
 }
 
 /**
- * Reads a signed little-endian 32-bit integer from `msgState.net_message`, or `-1` on EOF.
+ * Reads a signed little-endian 32-bit integer from `msgState.netMessage`, or `-1` on EOF.
  * @see WinQuake/common.c MSG_ReadLong
  */
 export function msgReadLong(): number {
-  const msg = msgState.net_message;
+  const msg = msgState.netMessage;
   const rc = msgState.msgReadCount;
   if (rc + 4 > msg.cursize) {
     msgState.msgBadRead = true;
@@ -128,11 +128,11 @@ export function msgReadLong(): number {
 }
 
 /**
- * Reads a little-endian IEEE 754 32-bit float from `msgState.net_message`, or `-1` on EOF.
+ * Reads a little-endian IEEE 754 32-bit float from `msgState.netMessage`, or `-1` on EOF.
  * @see WinQuake/common.c MSG_ReadFloat
  */
 export function msgReadFloat(): number {
-  const msg = msgState.net_message;
+  const msg = msgState.netMessage;
   const rc = msgState.msgReadCount;
   if (rc + 4 > msg.cursize) {
     msgState.msgBadRead = true;
@@ -151,7 +151,7 @@ export function msgReadFloat(): number {
 
 /**
  * Reads a NUL-terminated string of up to 2047 bytes from
- * `msgState.net_message`, stopping on `0x00` or EOF. High-bit bytes keep
+ * `msgState.netMessage`, stopping on `0x00` or EOF. High-bit bytes keep
  * WinQuake's signed-char code units (`0x80..0xFF` map to `0xFF80..0xFFFF`).
  *
  * Byte `0xFF` is a character, as in QuakeSpasm and Ironwail (MSG_ReadByte).
@@ -161,7 +161,7 @@ export function msgReadFloat(): number {
  * @see WinQuake/common.c MSG_ReadString
  */
 export function msgReadString(): string {
-  const msg = msgState.net_message;
+  const msg = msgState.netMessage;
   const data = msg.data;
   const cursize = msg.cursize;
   let rc = msgState.msgReadCount;
@@ -248,7 +248,7 @@ export function msgReadAngle16(): number {
   return msgReadShort() * (360.0 / 65536);
 }
 
-HOSTHIDDEN_RegisterPort({
+hostHiddenRegisterPort({
   msgWriteByte,
   msgWriteString,
 });

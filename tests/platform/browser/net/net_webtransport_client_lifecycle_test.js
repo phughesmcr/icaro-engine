@@ -10,7 +10,7 @@ const {
   netState,
   netFraming,
   netMain,
-  net_message,
+  netMessage,
   svCheckForNewClients,
   message,
   svs,
@@ -23,7 +23,7 @@ const { NetSocket } = net;
 const { svc_disconnect, clc_disconnect, clc_nop } = await import(
   "../../../../src/games/shared/protocol.ts"
 );
-const input_port = await import("../../../../src/platform/ports/input_port.ts");
+const inputPort = await import("../../../../src/platform/ports/input_port.ts");
 const { watchConnectFailure } = await import("../../../support/net_failure.js");
 const {
   createFakeWebTransportPair,
@@ -88,13 +88,13 @@ async function connectClient(options = {}) {
 
 function withClientMessageBuffer(fn) {
   return async () => {
-    const data = net_message.data;
-    const maxsize = net_message.maxsize;
+    const data = netMessage.data;
+    const maxsize = netMessage.maxsize;
     try {
       await fn();
     } finally {
-      net_message.data = data;
-      net_message.maxsize = maxsize;
+      netMessage.data = data;
+      netMessage.maxsize = maxsize;
     }
   };
 }
@@ -133,7 +133,7 @@ Deno.test("client and server complete the handshake and exchange messages", asyn
       "server message",
     );
     assertEqual(client.wtQGetMessage(sock), 1, "reliable message");
-    assertEqual(net_message.data[0], svc_disconnect - 1, "payload");
+    assertEqual(netMessage.data[0], svc_disconnect - 1, "payload");
 
     client.wtQSendMessage(sock, message([clc_nop]));
     await waitFor(
@@ -142,7 +142,7 @@ Deno.test("client and server complete the handshake and exchange messages", asyn
       "client message",
     );
     assertEqual(server.WT_QGetMessage(serverSock), 1, "server receives");
-    assertEqual(net_message.data[0], clc_nop, "client payload");
+    assertEqual(netMessage.data[0], clc_nop, "client payload");
 
     client.wtClose(sock);
   } finally {
@@ -186,13 +186,13 @@ Deno.test("an accepted connection clears the Join menu error return", async () =
           maxPlayers: 4,
         }]),
       netMultiplayerAvailable: () => true,
-      netLobbyServer: () => sys.Sys_LobbyURL(),
+      netLobbyServer: () => sys.sysLobbyURL(),
       netLobbyJoinURL: (lobby, roomId) =>
-        sys.Sys_ConnectURL(lobby, roomId, null),
+        sys.sysConnectURL(lobby, roomId, null),
     });
     cmd.cmdExecuteString("menu_lanconfig");
     await delay(0);
-    menu_dispatch.M_Keydown(input_port.K_ENTER);
+    menu_dispatch.M_Keydown(inputPort.K_ENTER);
     assert(
       menu_join.mShouldReturnOnError() === true,
       "Join sets the error return",
@@ -206,7 +206,7 @@ Deno.test("an accepted connection clears the Join menu error return", async () =
     client.wtClose(sock);
   } finally {
     cmd.cbufInit();
-    keyState.keyDest = input_port.key_game;
+    keyState.keyDest = inputPort.key_game;
     for (const name of Object.keys(saved)) {
       if (saved[name] === undefined) delete globalThis[name];
       else globalThis[name] = saved[name];
@@ -220,7 +220,7 @@ Deno.test("a full server rejects with a reason and the client frees everything",
   try {
     const first = await connectClient();
     const free = freeSocketCount();
-    keyState.keyDest = input_port.key_game;
+    keyState.keyDest = inputPort.key_game;
 
     const pairs = useServerDriver();
     const { result, output } = await captureOutput(() =>
@@ -229,7 +229,7 @@ Deno.test("a full server rejects with a reason and the client frees everything",
     assertEqual(result, null, "connect result");
     assert(output.includes("Server is full"), "reason shown: " + output);
     assertEqual(freeSocketCount(), free, "no client socket leaked");
-    assertEqual(keyState.keyDest, input_port.key_menu, "back in the menu");
+    assertEqual(keyState.keyDest, inputPort.key_menu, "back in the menu");
     await waitFor(
       () => pairs[0].session.isClosed,
       2000,
@@ -357,7 +357,7 @@ Deno.test("the client receives the server's final message before the close", asy
       "final message",
     );
     assertEqual(client.wtQGetMessage(sock), 1, "final message delivered");
-    assertEqual(net_message.data[0], svc_disconnect, "svc_disconnect");
+    assertEqual(netMessage.data[0], svc_disconnect, "svc_disconnect");
     await waitFor(
       () => client.wtQGetMessage(sock) === -1,
       1000,
@@ -384,7 +384,7 @@ Deno.test("the client reads every datagram the server sent, in order", async () 
       );
     }
     const got = [];
-    while (client.wtQGetMessage(sock) === 2) got.push(net_message.data[0]);
+    while (client.wtQGetMessage(sock) === 2) got.push(netMessage.data[0]);
     assertEqual(got.join(), "1,2,3,4", "every datagram, oldest first");
     client.wtClose(sock);
   } finally {
@@ -513,7 +513,7 @@ for (const createWritable of [true, false]) {
         "reliable message",
       );
       assertEqual(server.WT_QGetMessage(serverSock), 1, "reliable");
-      assertEqual(net_message.data[0], clc_nop, "reliable payload");
+      assertEqual(netMessage.data[0], clc_nop, "reliable payload");
 
       pair.datagramsToServer.setStalled(false);
       await waitFor(
@@ -649,7 +649,7 @@ Deno.test(
         await frames.read(); // hello
         const writer = stream.writable.getWriter();
         await writer.write(
-          netFraming.WT_BuildHandshakeReplyFrame(
+          netFraming.wtBuildHandshakeReplyFrame(
             netFraming.WT_HANDSHAKE_ACCEPT,
           ),
         );
@@ -673,9 +673,9 @@ Deno.test(
       await teardown();
     }
 
-    // Payloads larger than net_message: unreliable dropped, reliable disconnects.
-    net_message.data = new Uint8Array(16);
-    net_message.maxsize = 16;
+    // Payloads larger than netMessage: unreliable dropped, reliable disconnects.
+    netMessage.data = new Uint8Array(16);
+    netMessage.maxsize = 16;
     const socket = new NetSocket();
     socket.receiveSequence = -1;
     socket.unreliableReceiveSequence = -1;
@@ -689,7 +689,7 @@ Deno.test(
       ],
     };
     assertEqual(client.wtQGetMessage(socket), 1, "oversized datagram skipped");
-    assertEqual(net_message.data[0], 7, "next message delivered");
+    assertEqual(netMessage.data[0], 7, "next message delivered");
     assertEqual(
       client.wtQGetMessage(socket),
       -1,
@@ -772,10 +772,10 @@ function patternMessage(n) {
 }
 
 function assertPattern(n, what) {
-  assertEqual(net_message.cursize, n, what + " size");
+  assertEqual(netMessage.cursize, n, what + " size");
   const expected = patternMessage(n).data;
   for (let i = 0; i < n; i++) {
-    if (net_message.data[i] !== expected[i]) {
+    if (netMessage.data[i] !== expected[i]) {
       throw new Error(what + ": byte " + i + " differs");
     }
   }

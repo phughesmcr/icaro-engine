@@ -3,13 +3,13 @@
 
 import { URL_SAFE } from "../../platform/trust.ts";
 import { CONTENTS_LAVA, CONTENTS_SLIME } from "../model/bspfile.ts";
-import { Sys_Error, Sys_FloatTime, Sys_Printf } from "../../platform/sys.ts";
-import { INPUT_RegisterPort } from "../../platform/ports/input_port.ts";
+import { sysError, sysFloatTime, sysPrintf } from "../../platform/sys.ts";
+import { inputRegisterPort } from "../../platform/ports/input_port.ts";
 import {
-  Storage_GetSetting,
-  Storage_SetSetting,
+  storageGetSetting,
+  storageSetSetting,
 } from "../../platform/ports/storage_port.ts";
-import { STORAGE_RegisterPort } from "../../platform/ports/userdata_port.ts";
+import { storageRegisterPort } from "../../platform/ports/userdata_port.ts";
 import {
   comCheckParm,
   comInit,
@@ -357,7 +357,7 @@ export function hostConfigKey(): string {
   return hostConfigKeyFor(COM_ModDirs()[0]?.name ?? null);
 }
 
-STORAGE_RegisterPort({
+storageRegisterPort({
   configKey: hostConfigKey,
   gameDirs: () => COM_ModDirs().map((dir) => dir.name),
 });
@@ -392,11 +392,11 @@ function hostStoredFile(
 ): string | null {
   const found = file ? COM_FindFile(name) : null;
   for (const dir of COM_ModDirs()) {
-    const stored = Storage_GetSetting(keyFor(dir.name));
+    const stored = storageGetSetting(keyFor(dir.name));
     if (stored !== null) return stored;
     if (found !== null && found.path_id === dir.path_id) return null;
   }
-  return Storage_GetSetting(keyFor(null));
+  return storageGetSetting(keyFor(null));
 }
 
 /**
@@ -624,7 +624,7 @@ export async function hostInit(
 
   hostState.hostInitialized = true;
 
-  Sys_Printf("Host_Init complete\n");
+  sysPrintf("Host_Init complete\n");
 }
 
 /**
@@ -774,9 +774,9 @@ export function hostFrame(time: number): void {
     return;
   }
 
-  const time1 = Sys_FloatTime();
+  const time1 = sysFloatTime();
   _hostFrame(time);
-  const time2 = Sys_FloatTime();
+  const time2 = sysFloatTime();
 
   serverprofileTimetotal += time2 - time1;
   serverprofileTimecount++;
@@ -958,7 +958,7 @@ function _hostFrameInternal(time: number): void {
 
   // update video
   if (host_speeds.value !== 0) {
-    hostSpeedsTime1 = Sys_FloatTime();
+    hostSpeedsTime1 = sysFloatTime();
   }
 
   if (clhost !== null) {
@@ -966,7 +966,7 @@ function _hostFrameInternal(time: number): void {
   }
 
   if (host_speeds.value !== 0) {
-    hostSpeedsTime2 = Sys_FloatTime();
+    hostSpeedsTime2 = sysFloatTime();
   }
 
   // update audio
@@ -976,7 +976,7 @@ function _hostFrameInternal(time: number): void {
 
   if (host_speeds.value !== 0) {
     const pass1 = Math.trunc((hostSpeedsTime1 - hostSpeedsTime3) * 1000);
-    hostSpeedsTime3 = Sys_FloatTime();
+    hostSpeedsTime3 = sysFloatTime();
     const pass2 = Math.trunc((hostSpeedsTime2 - hostSpeedsTime1) * 1000);
     const pass3 = Math.trunc((hostSpeedsTime3 - hostSpeedsTime2) * 1000);
     conPrintf(
@@ -1226,7 +1226,7 @@ export function hostError(error: string, ...args: unknown[]): never {
   const message = _hostFormatMessage(error, args);
 
   if (hostErrorReentrancy) {
-    Sys_Error("Host_Error: recursively entered - " + message);
+    sysError("Host_Error: recursively entered - " + message);
   }
 
   hostErrorReentrancy = true;
@@ -1357,7 +1357,7 @@ export function hostShutdownServer(crash: boolean): void {
   }
 
   // flush any pending messages - like the score!!!
-  const start = Sys_FloatTime();
+  const start = sysFloatTime();
   const clients = svs.clients;
   let count;
   do {
@@ -1375,7 +1375,7 @@ export function hostShutdownServer(crash: boolean): void {
       }
     }
 
-    if ((Sys_FloatTime() - start) > (hostShutdownNoWait() ? 0 : 3.0)) {
+    if ((sysFloatTime() - start) > (hostShutdownNoWait() ? 0 : 3.0)) {
       break;
     }
   } while (count > 0);
@@ -1449,7 +1449,7 @@ export function hostWriteConfiguration(): boolean {
 
   const config = keyWriteBindings() + cvarWriteVariables();
 
-  if (Storage_SetSetting(hostConfigKey(), config) === false) {
+  if (storageSetSetting(hostConfigKey(), config) === false) {
     conPrintf("Couldn't save config.\n");
     return false;
   }
@@ -1481,7 +1481,7 @@ function hostWriteConfigF(): void {
   const written = lower === "config.cfg" ?
     hostWriteConfiguration() :
     lower !== "default.cfg" &&
-    Storage_SetSetting(
+    storageSetSetting(
       hostUserFileKeyFor(COM_ModDirs()[0]?.name ?? null, lower),
       keyWriteBindings() + cvarWriteVariables(),
     );
@@ -1512,4 +1512,4 @@ export function hostShutdown() {
   conPrintf("Host_Shutdown complete\n");
 }
 
-INPUT_RegisterPort({ getHostFrametime: () => hostTiming.hostFrametime });
+inputRegisterPort({ getHostFrametime: () => hostTiming.hostFrametime });

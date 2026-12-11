@@ -6,13 +6,13 @@
 // to download, parse and run. Equivalent to the rest of
 // WinQuake/sys_win.c WinMain() + main() after the arguments are known.
 
-import { Sys_Error, Sys_Printf } from "../platform/sys.ts";
+import { sysError, sysPrintf } from "../platform/sys.ts";
 import {
   comGameDirArgs,
   comInitArgv,
   comSetContent,
 } from "../core/common/common.ts";
-import { Perf_Mark, Perf_Measure } from "../platform/perf_marks.ts";
+import { perfMark, perfMeasure } from "../platform/perf_marks.ts";
 import {
   host_maxfps,
   hostInit,
@@ -44,7 +44,7 @@ import {
   COM_UserFiles,
   COM_UserPaks,
 } from "../core/pak/pak.ts";
-import { Pak_DropPrefetched } from "../platform/pak_prefetch.ts";
+import { pakDropPrefetched } from "../platform/pak_prefetch.ts";
 import {
   host_serverworker,
   type ServerWorker,
@@ -150,7 +150,7 @@ import {
   Agent_Use,
   Agent_ViewBuffers,
 } from "../core/agent/agent.ts";
-import { d_8to24table, vid, vid_state } from "../platform/vid_state.ts";
+import { d8to24table, vid, vidState } from "../platform/vid_state.ts";
 import type { RendererLike } from "../platform/vid_state.ts";
 import type { DesktopSessionConfig } from "../platform/desktop/adapter.ts";
 import type { URLCfgConfig } from "../platform/browser/url_config.ts";
@@ -170,7 +170,7 @@ declare global {
 
 /** What Engine_Start needs from main.ts. */
 export interface Engine_StartArgs {
-  /** what Desktop_Init returned (null in a standard browser tab) */
+  /** what desktopInit returned (null in a standard browser tab) */
   desktop: DesktopSessionConfig | null;
   /** urlCfgParse's result */
   urlCfg: URLCfgConfig;
@@ -187,8 +187,8 @@ export interface Engine_StartArgs {
 
 /** The renderer, which vidInit has made by the time anything asks. */
 function Engine_Renderer(): RendererLike {
-  if (vid_state.renderer === null) throw new Error("no renderer yet");
-  return vid_state.renderer;
+  if (vidState.renderer === null) throw new Error("no renderer yet");
+  return vidState.renderer;
 }
 
 // The page's canvas: the browser's renderer is three's, whose domElement is
@@ -279,7 +279,7 @@ async function Engine_LoadPNGPic(path: string): Promise<ClientPic> {
   try {
     return await Draw_CachePicFromPNG(path, url);
   } catch {
-    Sys_Printf("Warning: Could not decode %s\n", path);
+    sysPrintf("Warning: Could not decode %s\n", path);
     return null;
   } finally {
     URL.revokeObjectURL(url);
@@ -350,7 +350,7 @@ export async function Engine_Start(
   }
 
   // Time since navigation (module download and parse) is this mark's start
-  Perf_Mark("engine-start");
+  perfMark("engine-start");
   parms.argv = argv;
   parms.argc = parms.argv.length;
   comSetContent(contentGame.content);
@@ -386,27 +386,27 @@ export async function Engine_Start(
   // panel, load in place of the URL the game would fetch: the site serves
   // no pak of id's (see src/platform/browser/userdata.ts)
   await udMountPaks();
-  Perf_Mark("paks-start");
+  perfMark("paks-start");
 
   // Icaro's own files, below every game's (a missing one only warns)
   await COM_AddEnginePak(COM_ENGINE_PAK_URL);
 
   // Load id1's pak0.pak, then pak1.pak (registered) and so on if present.
   // LibreQuake (?base=librequake) has no paks, only loose files.
-  Sys_Printf("Loading pak files...\n");
+  sysPrintf("Loading pak files...\n");
   const pakCount = await COM_AddPakSequence(
     id1dir + "/pak0.pak",
     setProgress,
   );
   if (pakCount > 0) {
-    Sys_Printf(pakCount + " pak file(s) loaded\n");
+    sysPrintf(pakCount + " pak file(s) loaded\n");
   } else {
     if (base === "icaro") {
-      Sys_Printf(
+      sysPrintf(
         "Warning: Icaro's base pak (" + id1dir + "/pak0.pak) did not load\n",
       );
     } else if (base !== "librequake") {
-      Sys_Printf(
+      sysPrintf(
         "Warning: id's pak0.pak is not in this browser - add it in " +
           "Options, Game data\n",
       );
@@ -428,7 +428,7 @@ export async function Engine_Start(
       await COM_AddGameDirectory(path, setProgress) === 0 &&
       await COM_GameDirPathExists(path) === false
     ) {
-      Sys_Error(
+      sysError(
         path + " not found. The game directory " + dir +
           " needs a pak0.pak, a progs.dat or maps there.",
       );
@@ -437,8 +437,8 @@ export async function Engine_Start(
   }
 
   // what the launcher fetched and this launch didn't use (another base)
-  Pak_DropPrefetched();
-  Perf_Measure("paks", "paks-start");
+  pakDropPrefetched();
+  perfMeasure("paks", "paks-start");
   const { game, clientGame } = contentGame.choose();
 
   // Where a loose file in no pak is asked for: the game directories, then
@@ -488,7 +488,7 @@ export async function Engine_Start(
     });
     if (typeof started === "string") {
       serverWorkerNote = "its Worker didn't start (" + started + ")";
-      Sys_Printf("Server Worker didn't start: %s\n", started);
+      sysPrintf("Server Worker didn't start: %s\n", started);
     } else {
       serverWorker = started;
       serverWorker.install();
@@ -505,7 +505,7 @@ export async function Engine_Start(
     renderer: browserRenderer.renderer,
     // The game's client half: its menus, HUD and temp entities
     game: clientGame,
-    getPaletteTable: () => d_8to24table,
+    getPaletteTable: () => d8to24table,
     vidInit,
     vidShutdown,
     inInit,
@@ -539,13 +539,13 @@ export async function Engine_Start(
   // value is loaded before the config runs
   cvarRegisterVariable(webmcp);
 
-  Perf_Mark("host-init-start");
+  perfMark("host-init-start");
   await hostInit(parms, game, clhost);
   if (serverWorker !== null) serverWorker.afterHostInit();
   if (serverWorkerNote !== null) {
     conPrintf("The server runs on the page: %s\n", serverWorkerNote);
   }
-  Perf_Measure("host-init", "host-init-start");
+  perfMeasure("host-init", "host-init-start");
   udInit();
 
   // Remove loading overlay
@@ -566,10 +566,10 @@ export async function Engine_Start(
     // the quoted argument and run commands.
     const connectUrl = netLobbyJoinURL(netLobbyServer(), roomId);
     if (connectUrl !== null) {
-      Sys_Printf("Auto-joining room: %s\n", roomId);
+      sysPrintf("Auto-joining room: %s\n", roomId);
       cbufAddText('connect "' + connectUrl + '"\n');
     } else {
-      Sys_Printf(
+      sysPrintf(
         "Not auto-joining: ?server= is not a valid lobby address (wts://, https://, or ws:// or wss:// with a path)\n",
       );
     }
@@ -613,7 +613,7 @@ export async function Engine_Start(
     get: () => browserRenderer.camera,
   });
   Object.defineProperty(window, "renderer", {
-    get: () => vid_state.renderer,
+    get: () => vidState.renderer,
   });
 
   let oldtime = performance.now() / 1000;

@@ -14,7 +14,7 @@ const { Canvas2D_DrawRestorable } = await import(
 const draw = await import("../../../src/core/draw/gl_draw.ts");
 const pak = await import("../../../src/core/pak/pak.ts");
 const wad = await import("../../../src/core/draw/wad.ts");
-const { VID_SetPalette, d_8to24table } = await import(
+const { vidSetPalette, d8to24table } = await import(
   "../../../src/platform/vid_state.ts"
 );
 
@@ -111,8 +111,8 @@ Deno.test("the charset, conback and WAD pics come back after a lost context", as
   await withFakeDocument((made) => {
     const palette = new Uint8Array(768);
     for (let i = 0; i < 768; i++) palette[i] = i % 251;
-    VID_SetPalette(palette);
-    draw.Draw_SetExternals({ d_8to24table });
+    vidSetPalette(palette);
+    draw.Draw_SetExternals({ d8to24table });
 
     const overlay = fakeCanvas();
     draw.Draw_Init(overlay);
@@ -128,10 +128,10 @@ Deno.test("the charset, conback and WAD pics come back after a lost context", as
     assertEqual(overlay.patterns, 1, "the tile pattern is cached");
 
     // a redraw must not depend on the lump or the palette staying as they
-    // were: VID_ShiftPalette rewrites the palette in place
+    // were: vidShiftPalette rewrites the palette in place
     gfx.fill(0, 12);
     palette.fill(7);
-    VID_SetPalette(palette);
+    vidSetPalette(palette);
 
     for (let i = 0; i < made.length; i++) {
       made[i].lose();

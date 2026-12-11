@@ -5,7 +5,7 @@
 //
 // line of sight checks trace->crosscontent, but bullets don't
 
-import { Sys_Error } from "../../platform/sys.ts";
+import { sysError } from "../../platform/sys.ts";
 import { serverContext } from "../host/server_context.ts";
 import { conDPrintf } from "../common/common.ts";
 import {
@@ -978,7 +978,7 @@ function hullPointContents(
 
   while (num >= 0) {
     if (num < firstclipnode || num > lastclipnode) {
-      Sys_Error("SV_HullPointContents: bad node number");
+      sysError("SV_HullPointContents: bad node number");
     }
 
     const t = type[num];
@@ -1211,7 +1211,7 @@ function hullRecursiveCheck(
     }
 
     if (num < firstclipnode || num > lastclipnode) {
-      Sys_Error("SV_RecursiveHullCheck: bad node number");
+      sysError("SV_RecursiveHullCheck: bad node number");
     }
 
     // find the point distances

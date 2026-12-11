@@ -14,7 +14,7 @@
  */
 
 import { CONTENTS_EMPTY, MAX_MAP_HULLS, MAX_MAP_LEAFS } from "./bspfile.ts";
-import { Sys_Error } from "../../platform/sys.ts";
+import { sysError } from "../../platform/sys.ts";
 import { comHostError, conPrintf } from "../common/common.ts";
 import {
   dclipnode_t,
@@ -86,7 +86,7 @@ export function loadPlanes(ctx: BspLoadContext, lump: lump_t): void {
   const fileofs = lump.fileofs;
   const filelen = lump.filelen;
   if (filelen % SIZEOF_DPLANE !== 0) {
-    Sys_Error("MOD_LoadBmodel: funny lump size in " + loadmodel.name);
+    sysError("MOD_LoadBmodel: funny lump size in " + loadmodel.name);
   }
 
   const count = filelen / SIZEOF_DPLANE;
@@ -174,7 +174,7 @@ export function loadLeafs(
   const fileofs = lump.fileofs;
   const filelen = lump.filelen;
   if (filelen % size !== 0) {
-    Sys_Error(errPrefix + ": funny lump size in " + loadmodel.name);
+    sysError(errPrefix + ": funny lump size in " + loadmodel.name);
   }
 
   const count = filelen / size;
@@ -347,7 +347,7 @@ export function loadNodes(ctx: BspLoadContext, lump: lump_t): void {
   const fileofs = lump.fileofs;
   const filelen = lump.filelen;
   if (filelen % size !== 0) {
-    Sys_Error(errPrefix + ": funny lump size in " + loadmodel.name);
+    sysError(errPrefix + ": funny lump size in " + loadmodel.name);
   }
 
   const count = filelen / size;
@@ -360,7 +360,7 @@ export function loadNodes(ctx: BspLoadContext, lump: lump_t): void {
   const planes = loadmodel.planes;
   const leafs = loadmodel.leafs;
   if (count > 0 && (planes === null || leafs === null)) {
-    Sys_Error("Mod_LoadNodes: missing planes or leafs in " + loadmodel.name);
+    sysError("Mod_LoadNodes: missing planes or leafs in " + loadmodel.name);
   }
 
   // Child numbers, resolved once every node and leaf exists: nodeChild[ 2 * i + j ]
@@ -515,7 +515,7 @@ export function loadClipnodes(ctx: BspLoadContext, lump: lump_t): void {
   const fileofs = lump.fileofs;
   const filelen = lump.filelen;
   if (filelen % size !== 0) {
-    Sys_Error(errPrefix + ": funny lump size in " + loadmodel.name);
+    sysError(errPrefix + ": funny lump size in " + loadmodel.name);
   }
 
   const count = filelen / size;
@@ -624,7 +624,7 @@ export function loadSubmodels(ctx: BspLoadContext, lump: lump_t): void {
   const fileofs = lump.fileofs;
   const filelen = lump.filelen;
   if (filelen % SIZEOF_DMODEL !== 0) {
-    Sys_Error("MOD_LoadBmodel: funny lump size in " + loadmodel.name);
+    sysError("MOD_LoadBmodel: funny lump size in " + loadmodel.name);
   }
 
   const count = filelen / SIZEOF_DMODEL;

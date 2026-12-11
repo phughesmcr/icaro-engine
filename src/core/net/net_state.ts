@@ -33,7 +33,7 @@ export interface NetState {
   /** @see WinQuake/net_main.c net_hostport */
   netHostPort: number;
   /**
-   * Sys_FloatTime at the last setNetTime
+   * sysFloatTime at the last setNetTime
    * @see WinQuake/net_main.c net_time
    */
   netTime: number;

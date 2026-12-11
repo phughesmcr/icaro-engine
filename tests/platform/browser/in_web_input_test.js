@@ -8,8 +8,8 @@ import {
 } from "../../support/fake_input_dom.js";
 import { keyState } from "../../../src/core/keys/key_state.ts";
 import {
-  input_port,
-  INPUT_RegisterPort,
+  inputPort,
+  inputRegisterPort,
   K_ABUTTON,
   K_INS,
   K_LTHUMB,
@@ -463,11 +463,11 @@ Deno.test("touchscreen laptop starts with the mouse and switches per pointer", (
 Deno.test("menu mouse and touch positions reach the menu with the surface size", () => {
   const calls = [];
   const saved = {
-    mMousemove: input_port.mMousemove,
-    mMouseButton: input_port.mMouseButton,
-    mTouchInput: input_port.mTouchInput,
+    mMousemove: inputPort.mMousemove,
+    mMouseButton: inputPort.mMouseButton,
+    mTouchInput: inputPort.mTouchInput,
   };
-  INPUT_RegisterPort({
+  inputRegisterPort({
     mMousemove: (...args) => calls.push(["move", ...args]),
     mMouseButton: (...args) => calls.push(["button", ...args]),
     mTouchInput: (...args) => calls.push(["tap", ...args]),
@@ -513,7 +513,7 @@ Deno.test("menu mouse and touch positions reach the menu with the surface size",
       run();
     });
   } finally {
-    INPUT_RegisterPort(saved);
+    inputRegisterPort(saved);
     keyState.keyDest = savedDest;
   }
 });
@@ -521,10 +521,10 @@ Deno.test("menu mouse and touch positions reach the menu with the surface size",
 // The sv_autoload 1 prompt comes up over a game, where only the menu overlay
 // delivers a tap on YES / NO
 Deno.test("touch: a yes/no prompt over the game gets the menu overlay", () => {
-  const saved = { keyModalActive: input_port.keyModalActive };
+  const saved = { keyModalActive: inputPort.keyModalActive };
   const savedDest = keyState.keyDest;
   try {
-    INPUT_RegisterPort({ keyModalActive: () => true });
+    inputRegisterPort({ keyModalActive: () => true });
     withFakeDom((dom) => {
       keyState.keyDest = input_port_ns.key_game;
       dom.document.fire("pointerdown", { pointerType: "touch" });
@@ -543,7 +543,7 @@ Deno.test("touch: a yes/no prompt over the game gets the menu overlay", () => {
       run();
     });
   } finally {
-    INPUT_RegisterPort(saved);
+    inputRegisterPort(saved);
     keyState.keyDest = savedDest;
   }
 });

@@ -14,7 +14,7 @@ const { COM_LAZY_PAK_SIZE } = await import(
   "../../../src/core/pak/pak_readers.ts"
 );
 const wad = await import("../../../src/core/draw/wad.ts");
-const { VID_SetPalette, d_8to24table } = await import(
+const { vidSetPalette, d8to24table } = await import(
   "../../../src/platform/vid_state.ts"
 );
 
@@ -117,8 +117,8 @@ wad.W_LoadWadFile(pak.COM_FindFile("gfx.wad").data.slice().buffer);
 
 const palette = new Uint8Array(768);
 for (let i = 0; i < 768; i++) palette[i] = i % 251;
-VID_SetPalette(palette);
-draw.Draw_SetExternals({ d_8to24table });
+vidSetPalette(palette);
+draw.Draw_SetExternals({ d8to24table });
 
 const overlay = recordingCanvas();
 draw.Draw_Init(overlay);

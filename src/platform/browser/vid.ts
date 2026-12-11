@@ -4,15 +4,15 @@
 
 import * as THREE from "three";
 import { WebGPURenderer } from "three/webgpu";
-import { Sys_Printf } from "../sys.ts";
+import { sysPrintf } from "../sys.ts";
 import {
   type RendererLike,
   vid,
   vid_dprcap,
   VID_GRADES,
-  VID_RegisterDriver,
-  VID_SetPalette,
-  vid_state,
+  vidRegisterDriver,
+  vidSetPalette,
+  vidState,
 } from "../vid_state.ts";
 import {
   urlCfgPixelRatio,
@@ -25,7 +25,7 @@ export const vidMenuDrawFn = null;
 export const vidMenuKeyFn = null;
 
 // The Three.js renderer (WebGPURenderer with automatic WebGL2 fallback) is
-// vid_state.renderer (vid_state.ts), so target-neutral modules can read it.
+// vidState.renderer (vid_state.ts), so target-neutral modules can read it.
 
 let canvas: HTMLCanvasElement | null = null;
 
@@ -106,7 +106,7 @@ export function vidGetPixelRatio(): number {
     );
     _dprTouchPrimary = typeof window.matchMedia === "function" &&
       vidIsTouchPrimary((query) => window.matchMedia(query));
-    vid_state.touch_primary = _dprTouchPrimary;
+    vidState.touchPrimary = _dprTouchPrimary;
   }
 
   return vidComputePixelRatio(
@@ -121,7 +121,7 @@ export function vidGetPixelRatio(): number {
 export function vidResetPixelRatio(): void {
   _dprOverride = undefined;
   _dprTouchPrimary = false;
-  vid_state.touch_primary = false;
+  vidState.touchPrimary = false;
 }
 
 // vidParseRenderScale
@@ -135,30 +135,30 @@ export function vidResetPixelRatio(): void {
 // WebGL drawing-buffer pixels per 2D overlay pixel: ?scale= (set once by
 // vidInit) times the dynamic resolution step (vidSetDynamicScale), divided
 // by r_scale (vidSetScaleDivisor). rSetupGL scales the view rectangle by it.
-// It is vid_state.vid_renderscale.
+// It is vidState.vidRenderScale.
 let vidBaseScale = 1; // ?scale=
 let vidDynScale = 1; // vid_dynres step
 let vidScaleDiv = 1; // r_scale
 
 /** Tests only: a stub renderer and ?scale=, without vidInit. */
 export function vidSetTestRenderer(r: RendererLike, basescale: number): void {
-  vid_state.renderer = r;
+  vidState.renderer = r;
   vidBaseScale = basescale;
   vidDynScale = 1;
   vidScaleDiv = 1;
-  vid_state.vid_renderscale = basescale;
+  vidState.vidRenderScale = basescale;
 }
 
-// Recomputes vid_renderscale and resizes the drawing buffer. The canvas's CSS
+// Recomputes vidRenderScale and resizes the drawing buffer. The canvas's CSS
 // size and the 2D overlay are unchanged.
 function vidApplyRenderScale() {
-  vid_state.vid_renderscale = vidBaseScale * vidDynScale / vidScaleDiv;
-  if (vid_state.renderer === null) return;
+  vidState.vidRenderScale = vidBaseScale * vidDynScale / vidScaleDiv;
+  if (vidState.renderer === null) return;
   if (
-    vid_state.renderer.xr != null && vid_state.renderer.xr.isPresenting === true
+    vidState.renderer.xr != null && vidState.renderer.xr.isPresenting === true
   ) return;
-  vid_state.renderer.setPixelRatio(
-    vidGetPixelRatio() * vid_state.vid_renderscale,
+  vidState.renderer.setPixelRatio(
+    vidGetPixelRatio() * vidState.vidRenderScale,
   );
   vidSetPixelated();
 }
@@ -239,7 +239,7 @@ export async function vidInit(
     forceWebGL?: boolean | null;
   } = {},
 ): Promise<void> {
-  Sys_Printf("VID_Init");
+  sysPrintf("VID_Init");
 
   _appliedDprCap = vid_dprcap.value;
 
@@ -254,7 +254,7 @@ export async function vidInit(
   vid.maxwarpwidth = 320;
   vid.maxwarpheight = 200;
   vid.fullbright = 256 - 32; // last 32 colors are fullbright in Quake palette
-  vid.recalc_refdef = 1;
+  vid.recalcRefdef = 1;
 
   // allocate buffers
   vid.buffer = new Uint8Array(vid.width * vid.height);
@@ -265,7 +265,7 @@ export async function vidInit(
   // build palette lookup
   if (palette !== null) {
     checkGamma(palette, gammaparm);
-    VID_SetPalette(palette);
+    vidSetPalette(palette);
   }
 
   if (headless === true) {
@@ -301,7 +301,7 @@ export async function vidInit(
   // unavailable or ?renderer=webgl is requested). Port boundary: RendererLike
   // (vid_state.ts) mirrors three's declarations of what core and render read
   // of the renderer, so it assigns without a cast.
-  vid_state.renderer = new WebGPURenderer({
+  vidState.renderer = new WebGPURenderer({
     canvas: canvas,
     antialias: false, // Quake didn't have AA
     alpha: false,
@@ -310,26 +310,26 @@ export async function vidInit(
     powerPreference: "high-performance",
     forceWebGL: useWebGL,
   });
-  await vid_state.renderer.init();
+  await vidState.renderer.init();
 
   // Web-only: ?scale= renders the 3D view below screen resolution (see
   // vidParseRenderScale). The 2D overlay canvas in gl_draw.ts keeps the
   // same vidGetPixelRatio, so menus and the HUD stay sharp.
   vidBaseScale = vidParseRenderScale(search);
-  vid_state.vid_renderscale = vidBaseScale * vidDynScale / vidScaleDiv;
-  vid_state.renderer.setSize(canvas.width, canvas.height);
-  vid_state.renderer.setPixelRatio(
-    vidGetPixelRatio() * vid_state.vid_renderscale,
+  vidState.vidRenderScale = vidBaseScale * vidDynScale / vidScaleDiv;
+  vidState.renderer.setSize(canvas.width, canvas.height);
+  vidState.renderer.setPixelRatio(
+    vidGetPixelRatio() * vidState.vidRenderScale,
   );
   vidSetPixelated();
-  vid_state.renderer.outputColorSpace = THREE.SRGBColorSpace;
-  vid_state.renderer.autoClear = false; // we manage clearing ourselves, like Quake did
-  vid_state.renderer.sortObjects = false; // we sort manually via BSP front-to-back
+  vidState.renderer.outputColorSpace = THREE.SRGBColorSpace;
+  vidState.renderer.autoClear = false; // we manage clearing ourselves, like Quake did
+  vidState.renderer.sortObjects = false; // we sort manually via BSP front-to-back
 
   // LinearToneMapping at exposure 1 changes nothing. The gamma and contrast
   // cvars are QuakeSpasm's post-process (gl_gamma.ts), not an exposure.
-  vid_state.renderer.toneMapping = THREE.LinearToneMapping;
-  vid_state.renderer.toneMappingExposure = 1.0;
+  vidState.renderer.toneMapping = THREE.LinearToneMapping;
+  vidState.renderer.toneMappingExposure = 1.0;
 
   // listen for window resize
   window.addEventListener("resize", function () {
@@ -340,18 +340,18 @@ export async function vidInit(
   // and any resize during the session was skipped (see vidResize), so
   // resync canvas, vid and renderer once it ends.
   if (
-    vid_state.renderer.xr != null &&
-    typeof vid_state.renderer.xr.addEventListener === "function"
+    vidState.renderer.xr != null &&
+    typeof vidState.renderer.xr.addEventListener === "function"
   ) {
-    vid_state.renderer.xr.addEventListener("sessionend", function () {
+    vidState.renderer.xr.addEventListener("sessionend", function () {
       vidResize();
     });
   }
 
-  const backendName = vid_state.renderer.backend?.isWebGPUBackend === true ?
+  const backendName = vidState.renderer.backend?.isWebGPUBackend === true ?
     "WebGPU" :
     "WebGL2";
-  Sys_Printf(
+  sysPrintf(
     "WebGPURenderer initialized [" + backendName + "] (" + vid.width + "x" +
       vid.height + ")\n",
   );
@@ -365,7 +365,7 @@ export async function vidInit(
 // again so canvas, vid and renderer agree afterwards.
 
 export function vidResize(
-  r: RendererLike | null = vid_state.renderer,
+  r: RendererLike | null = vidState.renderer,
   c: HTMLCanvasElement | null = canvas,
 ): void {
   if (r === null || c === null) return;
@@ -379,12 +379,12 @@ export function vidResize(
   vid.rowbytes = vid.width;
   vid.conwidth = vid.width;
   vid.conheight = vid.height;
-  vid.recalc_refdef = 1;
+  vid.recalcRefdef = 1;
 
   // Re-read the pixel ratio: browser zoom and moving the window to a
   // screen with another DPI change it and fire 'resize'.
   r.setSize(c.width, c.height);
-  r.setPixelRatio(vidGetPixelRatio() * vid_state.vid_renderscale);
+  r.setPixelRatio(vidGetPixelRatio() * vidState.vidRenderScale);
 }
 
 // vidShutdown
@@ -393,11 +393,11 @@ export function vidResize(
 
 /** @see WinQuake/gl_vidnt.c VID_Shutdown */
 export function vidShutdown(): void {
-  Sys_Printf("VID_Shutdown");
+  sysPrintf("VID_Shutdown");
 
-  if (vid_state.renderer !== null) {
-    vid_state.renderer.dispose();
-    vid_state.renderer = null;
+  if (vidState.renderer !== null) {
+    vidState.renderer.dispose();
+    vidState.renderer = null;
   }
 
   if (canvas !== null && canvas.parentNode !== null) {
@@ -429,10 +429,10 @@ export function vidSetMode(
 ): number {
   // In browser, we only have one "mode" - the canvas size
   if (palette !== null) {
-    VID_SetPalette(palette);
+    vidSetPalette(palette);
   }
 
-  vid.recalc_refdef = 1;
+  vid.recalcRefdef = 1;
 
   return 1; // success
 }
@@ -499,7 +499,7 @@ export function checkGamma(
   checkGammaPalette(pal, vidGamma);
 }
 
-VID_RegisterDriver({
+vidRegisterDriver({
   getPixelRatio: vidGetPixelRatio,
   checkPixelRatio: vidCheckPixelRatio,
   setDynamicScale: vidSetDynamicScale,

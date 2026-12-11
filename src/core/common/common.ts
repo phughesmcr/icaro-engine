@@ -8,7 +8,7 @@
  * @module
  */
 
-import { Sys_Error } from "../../platform/sys.ts";
+import { sysError } from "../../platform/sys.ts";
 import { cvarRegisterVariable, cvarSetROM } from "../console/cvar.ts";
 import { Cvar } from "../console/cvar_registry.ts";
 import { COM_BaseIsOwnData, COM_LoadFile } from "../pak/pak.ts";
@@ -104,7 +104,7 @@ export function comCheckRegistered(): void {
   if (h === null) {
     conPrintf("Playing shareware version.\n");
     if (comArgsState.comModified) {
-      Sys_Error("You must have the registered version to use modified games");
+      sysError("You must have the registered version to use modified games");
     }
     return;
   }
@@ -115,7 +115,7 @@ export function comCheckRegistered(): void {
       (check[2 * i] << 8) | check[2 * i + 1] :
       -1;
     if (proof.words[i] !== v) {
-      Sys_Error("Corrupted data file.");
+      sysError("Corrupted data file.");
     }
   }
 

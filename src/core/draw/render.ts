@@ -2,7 +2,7 @@
 // public interface to refresh functions
 
 import { URL_SAFE } from "../../platform/trust.ts";
-import { type CvarDesc, vrect_t } from "../../platform/vid_state.ts";
+import { type CvarDesc, VRect } from "../../platform/vid_state.ts";
 
 // Constants
 
@@ -47,9 +47,9 @@ export const r_nolerp_list: CvarDesc = {
 // !!! if this is changed, it must be changed in asm_draw.h too !!!
 
 export class refdef_t {
-  declare vrect: vrect_t;
+  declare vrect: VRect;
   declare vrectScale: number;
-  declare aliasvrect: vrect_t;
+  declare aliasvrect: VRect;
   declare vrectright: number;
   declare vrectbottom: number;
   declare aliasvrectright: number;
@@ -75,9 +75,9 @@ export class refdef_t {
   declare ambientlight: number;
 
   constructor() {
-    this.vrect = new vrect_t(); // subwindow in video for refresh
+    this.vrect = new VRect(); // subwindow in video for refresh
     this.vrectScale = 1; // backing pixels per virtual 2D coordinate
-    this.aliasvrect = new vrect_t(); // scaled Alias version
+    this.aliasvrect = new VRect(); // scaled Alias version
     this.vrectright = 0;
     this.vrectbottom = 0; // right & bottom screen coords
     this.aliasvrectright = 0;

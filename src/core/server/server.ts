@@ -23,7 +23,7 @@ import type { NetSocket } from "../net/net.ts";
 import { serverContext } from "../host/server_context.ts";
 import { Cvar } from "../console/cvar_registry.ts";
 import { SERVER_OK } from "../../platform/trust.ts";
-import { HOSTHIDDEN_RegisterPort } from "../../platform/ports/host_hidden_port.ts";
+import { hostHiddenRegisterPort } from "../../platform/ports/host_hidden_port.ts";
 
 // Server state enum
 
@@ -531,4 +531,4 @@ export const sv = new Server(); // local server
 
 serverContext.sv = sv;
 serverContext.svs = svs;
-HOSTHIDDEN_RegisterPort({ svs });
+hostHiddenRegisterPort({ svs });

@@ -166,7 +166,7 @@ export interface KeySystemOptions {
   resetTabComplete?: () => void;
   /** Menu and screen callbacks (`GameClient` hooks). */
   menuHooks?: KeyMenuHooks;
-  /** Fatal error handler (`Sys_Error`; defaults to throwing `Error`). */
+  /** Fatal error handler (`sysError`; defaults to throwing `Error`). */
   fatalError?: (message: string) => never;
   /** Default history persistence adapter used when no custom store is set. */
   defaultHistoryStore?: KeyHistoryDefaultStore;

@@ -113,10 +113,10 @@ function setEffects(ed, trail, emit) {
 // Restores the client state it touches.
 function clientParse(optional, write, check) {
   const saved = {
-    data: net_framing.net_message.data,
-    maxsize: net_framing.net_message.maxsize,
-    cursize: net_framing.net_message.cursize,
-    common: msgState.net_message,
+    data: net_framing.netMessage.data,
+    maxsize: net_framing.netMessage.maxsize,
+    cursize: net_framing.netMessage.cursize,
+    common: msgState.netMessage,
     protocol: cl.protocol,
     signon: cls.signon,
     numStatics: cl.numStatics,
@@ -124,28 +124,28 @@ function clientParse(optional, write, check) {
   };
 
   try {
-    msgState.net_message = net_framing.net_message;
-    net_framing.net_message.data = new Uint8Array(net_framing.NET_MAXMESSAGE);
-    net_framing.net_message.maxsize = net_framing.NET_MAXMESSAGE;
-    common.szClear(net_framing.net_message);
+    msgState.netMessage = net_framing.netMessage;
+    net_framing.netMessage.data = new Uint8Array(net_framing.NET_MAXMESSAGE);
+    net_framing.netMessage.maxsize = net_framing.NET_MAXMESSAGE;
+    common.szClear(net_framing.netMessage);
     clSetProtocol(PROTOCOL_ICARO, 0);
     clIcaro.optional.length = 0;
     clIcaro.optional.push(...optional);
-    common.msgWriteByte(net_framing.net_message, svc_version);
-    common.msgWriteLong(net_framing.net_message, PROTOCOL_ICARO);
-    write(net_framing.net_message);
+    common.msgWriteByte(net_framing.netMessage, svc_version);
+    common.msgWriteLong(net_framing.netMessage, PROTOCOL_ICARO);
+    write(net_framing.netMessage);
     clParseServerMessage();
     assertEqual(
       msgState.msgReadCount,
-      net_framing.net_message.cursize,
+      net_framing.netMessage.cursize,
       "client read the whole message",
     );
     check();
   } finally {
-    net_framing.net_message.data = saved.data;
-    net_framing.net_message.maxsize = saved.maxsize;
-    net_framing.net_message.cursize = saved.cursize;
-    msgState.net_message = saved.common;
+    net_framing.netMessage.data = saved.data;
+    net_framing.netMessage.maxsize = saved.maxsize;
+    net_framing.netMessage.cursize = saved.cursize;
+    msgState.netMessage = saved.common;
     clSetProtocol(PROTOCOL_ICARO, 0);
     cl.protocol = saved.protocol;
     cls.signon = saved.signon;

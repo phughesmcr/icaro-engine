@@ -18,7 +18,7 @@ const {
   netFraming,
   netState,
   svs,
-  net_message,
+  netMessage,
   svCheckForNewClients,
   message,
 } = await import("../../tests/support/net_driver.js");
@@ -38,7 +38,7 @@ Deno.test("simultaneous connects beyond maxclients are rejected instead of reach
     await Promise.all(sessions.map((s) => s.accepted));
     const replies = await Promise.all(
       clients.map(async (c) =>
-        netFraming.WT_ParseHandshakeReply(await c.frames.read())
+        netFraming.wtParseHandshakeReply(await c.frames.read())
       ),
     );
 
@@ -171,7 +171,7 @@ Deno.test("a client without the handshake gets a reason instead of a slot", asyn
     );
     await accepted;
 
-    const reply = netFraming.WT_ParseHandshakeReply(await client.frames.read());
+    const reply = netFraming.wtParseHandshakeReply(await client.frames.read());
     assertEqual(reply.status, netFraming.WT_HANDSHAKE_REJECT, "status");
     assert(
       reply.reason.startsWith("Protocol mismatch"),
@@ -465,8 +465,8 @@ Deno.test("a slow server loop pauses the reader instead of dropping the client",
     const deadline = performance.now() + 5000;
     while (reliable.length < total && performance.now() < deadline) {
       const ret = server.WT_QGetMessage(sock);
-      if (ret === 1) reliable.push(net_message.data[1]);
-      else if (ret === 2) datagram = net_message.data[1];
+      if (ret === 1) reliable.push(netMessage.data[1]);
+      else if (ret === 2) datagram = netMessage.data[1];
       else if (ret === 0) await delay(2);
       else throw new Error("connection dropped while draining");
     }
@@ -554,7 +554,7 @@ Deno.test("the session's maxDatagramSize reaches the engine as sock.maxdatagram 
     const client = await rawClient(pair);
     await accepted;
     assertEqual(
-      netFraming.WT_ParseHandshakeReply(await client.frames.read()).status,
+      netFraming.wtParseHandshakeReply(await client.frames.read()).status,
       netFraming.WT_HANDSHAKE_ACCEPT,
       "handshake",
     );

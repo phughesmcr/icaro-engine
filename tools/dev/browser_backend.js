@@ -20,7 +20,7 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 
 import { DataDir_Get } from "../../gamedata/data_dir.ts";
-import { COM_GameDirIsValid } from "../../src/platform/sys.ts";
+import { comGameDirIsValid } from "../../src/platform/sys.ts";
 import { Dev_Checkout } from "./checkout.js";
 import { Dev_DecodePng } from "./diff.js";
 import { Dev_SessionOps } from "./session_ops.js";
@@ -71,7 +71,7 @@ export function Dev_ContentOptions(base = "librequake", game, who = "open") {
   if (games.length > 1) {
     throw new Error(who + ": the browser takes one game directory (?game=)");
   }
-  if (games.length === 1 && COM_GameDirIsValid(games[0]) === false) {
+  if (games.length === 1 && comGameDirIsValid(games[0]) === false) {
     throw new Error(who + ": bad game directory " + JSON.stringify(games[0]));
   }
   return { base, game: games.length === 0 ? null : games[0] };

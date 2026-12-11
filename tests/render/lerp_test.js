@@ -649,10 +649,10 @@ async function lerpFinishRoundTrip(
     statements: qcvm.prStatements,
     ctxSv: serverContext.sv,
     ctxSvs: serverContext.svs,
-    msgData: net_framing.net_message.data,
-    msgMax: net_framing.net_message.maxsize,
-    msgSize: net_framing.net_message.cursize,
-    common: msgState.net_message,
+    msgData: net_framing.netMessage.data,
+    msgMax: net_framing.netMessage.maxsize,
+    msgSize: net_framing.netMessage.cursize,
+    common: msgState.netMessage,
     optional: [...clIcaro.optional],
     protocol: cl.protocol,
     signon: cls.signon,
@@ -781,9 +781,9 @@ async function lerpFinishRoundTrip(
       flags: 0,
       synctype: 0,
     };
-    msgState.net_message = net_framing.net_message;
-    net_framing.net_message.data = new Uint8Array(4096);
-    net_framing.net_message.maxsize = 4096;
+    msgState.netMessage = net_framing.netMessage;
+    net_framing.netMessage.data = new Uint8Array(4096);
+    net_framing.netMessage.maxsize = 4096;
     clSetProtocol(protocol.PROTOCOL_ICARO, 0);
     clState.clPlayerindex = 1; // progs/player.mdl, as the model list sets
 
@@ -798,8 +798,8 @@ async function lerpFinishRoundTrip(
       cl.mtime[0] = sv.time - 0.0125;
       clIcaro.optional.length = 0;
       clIcaro.optional.push(...optional);
-      common.szClear(net_framing.net_message);
-      common.szWrite(net_framing.net_message, bytes, bytes.length);
+      common.szClear(net_framing.netMessage);
+      common.szWrite(net_framing.netMessage, bytes, bytes.length);
       clParseServerMessage();
       assertEqual(
         msgState.msgReadCount,
@@ -822,10 +822,10 @@ async function lerpFinishRoundTrip(
     serverContext.sv = saved.ctxSv;
     serverContext.svs = saved.ctxSvs;
     restore();
-    net_framing.net_message.data = saved.msgData;
-    net_framing.net_message.maxsize = saved.msgMax;
-    net_framing.net_message.cursize = saved.msgSize;
-    msgState.net_message = saved.common;
+    net_framing.netMessage.data = saved.msgData;
+    net_framing.netMessage.maxsize = saved.msgMax;
+    net_framing.netMessage.cursize = saved.msgSize;
+    msgState.netMessage = saved.common;
     clIcaro.optional.length = 0;
     clIcaro.optional.push(...saved.optional);
     cl.protocol = saved.protocol;

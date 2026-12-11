@@ -17,7 +17,7 @@ import {
   key_menu,
 } from "../../../platform/ports/input_port.ts";
 import { localServer } from "../../../core/host/local_server.ts";
-import { Storage_GetSetting } from "../../../platform/ports/storage_port.ts";
+import { storageGetSetting } from "../../../platform/ports/storage_port.ts";
 import { M_DrawCharacter, M_DrawPic, M_Print, M_RowAt } from "./menu_draw.ts";
 import { menu_game } from "./menu_game.ts";
 import {
@@ -51,7 +51,7 @@ function M_ScanSaves() {
   }
 
   for (let i = 0; i < MAX_SAVEGAMES; i++) {
-    const saveData = Storage_GetSetting(SAVE_STORAGE_PREFIX + "s" + i);
+    const saveData = storageGetSetting(SAVE_STORAGE_PREFIX + "s" + i);
     if (saveData === null) continue;
 
     const lines = saveData.split("\n", 2);

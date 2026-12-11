@@ -72,9 +72,9 @@ import {
   type MsgAngleMode,
   type MsgCoordMode,
 } from "../common/msg_state.ts";
-import { Sys_FloatTime } from "../../platform/sys.ts";
+import { sysFloatTime } from "../../platform/sys.ts";
 import { COM_EnsureFile, COM_FindFile } from "../pak/pak.ts";
-import { URLCfg_MapPathIsSafe } from "../../platform/sys.ts";
+import { urlCfgMapPathIsSafe } from "../../platform/sys.ts";
 import { cbufAddServerText, cbufAddText } from "../console/cmd.ts";
 import { cmdExecuteString } from "../console/cmd.ts";
 import { srcCommand } from "../console/cmd_state.ts";
@@ -357,7 +357,7 @@ import {
 import { hostState, hostTiming } from "../host/host_state.ts";
 import { comArgsState } from "../common/com_args_state.ts";
 import { msgState } from "../common/msg_state.ts";
-import { Perf_Mark, Perf_Measure } from "../../platform/perf_marks.ts";
+import { perfMark, perfMeasure } from "../../platform/perf_marks.ts";
 
 /** @see WinQuake/cl_parse.c svc_strings */
 export const svcStrings = [
@@ -528,7 +528,7 @@ export function clParseLocalSound(): void {
 // When the client is taking a long time to load stuff, send keepalive messages
 // so the server doesn't disconnect.
 let _keepaliveLastmsg = 0;
-// net_message is saved here while the queued messages are read (C's olddata)
+// netMessage is saved here while the queued messages are read (C's olddata)
 let _keepaliveOlddata: Uint8Array | null = null;
 
 /** @see WinQuake/cl_parse.c CL_KeepaliveMessage */
@@ -541,14 +541,14 @@ export function clKeepaliveMessage(): void {
   }
 
   // read messages from server, should just be nops
-  const oldsize = msgState.net_message.cursize;
+  const oldsize = msgState.netMessage.cursize;
   if (
     _keepaliveOlddata === null ||
-    _keepaliveOlddata.length < msgState.net_message.data.length
+    _keepaliveOlddata.length < msgState.netMessage.data.length
   ) {
-    _keepaliveOlddata = new Uint8Array(msgState.net_message.data.length);
+    _keepaliveOlddata = new Uint8Array(msgState.netMessage.data.length);
   }
-  _keepaliveOlddata.set(msgState.net_message.data.subarray(0, oldsize));
+  _keepaliveOlddata.set(msgState.netMessage.data.subarray(0, oldsize));
 
   let ret;
   do {
@@ -567,7 +567,7 @@ export function clKeepaliveMessage(): void {
         // order datagrams with the reliable stream, so an entity
         // update sent before a level change can still arrive after
         // svc_serverinfo: drop it instead (deviation for our transport).
-        if (msgState.net_message.data[0] !== svc_nop) {
+        if (msgState.netMessage.data[0] !== svc_nop) {
           conDPrintf("CL_KeepaliveMessage: dropped a stale datagram\n");
         }
         break;
@@ -576,11 +576,11 @@ export function clKeepaliveMessage(): void {
     }
   } while (ret > 0);
 
-  msgState.net_message.data.set(_keepaliveOlddata.subarray(0, oldsize));
-  msgState.net_message.cursize = oldsize;
+  msgState.netMessage.data.set(_keepaliveOlddata.subarray(0, oldsize));
+  msgState.netMessage.cursize = oldsize;
 
   // check time
-  const time = Sys_FloatTime();
+  const time = sysFloatTime();
   if (time - _keepaliveLastmsg < 5) {
     return;
   }
@@ -697,9 +697,9 @@ export function clMapWait(): boolean {
   }
 
   wait.load();
-  szClear(msgState.net_message);
-  msgState.net_message.data.set(wait.rest);
-  msgState.net_message.cursize = wait.rest.length;
+  szClear(msgState.netMessage);
+  msgState.netMessage.data.set(wait.rest);
+  msgState.netMessage.cursize = wait.rest.length;
   cl.lastReceivedMessage = hostTiming.realtime;
   clParseServerMessage();
   return false;
@@ -853,7 +853,7 @@ export function clParseServerInfo(): void {
   // demand and go on when it is here (clMapWait)
   if (nummodels > 1 && COM_FindFile(modelPrecache[1]) === null) {
     // The server names the file: fetch only a plain maps/*.bsp path
-    if (!URLCfg_MapPathIsSafe(modelPrecache[1])) hostError("Bad map name");
+    if (!urlCfgMapPathIsSafe(modelPrecache[1])) hostError("Bad map name");
     conPrintf("Fetching %s...\n", modelPrecache[1]);
 
     // A demo waits at this message for the map, then reads it again. The
@@ -861,7 +861,7 @@ export function clParseServerInfo(): void {
     // it would run against a client with no world.
     if (cls.demoplayback === true) {
       clDemoFetchFile(modelPrecache[1]);
-      msgState.net_message.cursize = 0;
+      msgState.netMessage.cursize = 0;
       return;
     }
 
@@ -871,14 +871,14 @@ export function clParseServerInfo(): void {
       name: modelPrecache[1],
       arrived: null,
       load: () => clLoadPrecache(modelPrecache, soundPrecache),
-      rest: msgState.net_message.data.slice(
+      rest: msgState.netMessage.data.slice(
         msgState.msgReadCount,
-        msgState.net_message.cursize,
+        msgState.netMessage.cursize,
       ),
       nopTime: hostTiming.realtime,
     };
     clPendingMap = wait;
-    msgState.net_message.cursize = 0;
+    msgState.netMessage.cursize = 0;
     COM_EnsureFile(wait.name).catch(() => false).then((success) => {
       wait.arrived = success === true;
     });
@@ -895,7 +895,7 @@ export function clParseServerInfo(): void {
  */
 function clLoadPrecache(modelPrecache: string[], soundPrecache: string[]) {
   let i;
-  Perf_Mark("map-models-start");
+  perfMark("map-models-start");
   for (i = 1; i < modelPrecache.length; i++) {
     cl.modelPrecache[i] = Mod_ForName(modelPrecache[i], false);
     if (cl.modelPrecache[i] === null) {
@@ -903,19 +903,19 @@ function clLoadPrecache(modelPrecache: string[], soundPrecache: string[]) {
     }
 
     // the world is model 1: its BSP load apart from the other models'
-    if (i === 1) Perf_Measure("map-bsp", "map-models-start");
+    if (i === 1) perfMeasure("map-bsp", "map-models-start");
     clKeepaliveMessage();
   }
-  Perf_Measure("map-models", "map-models-start");
+  perfMeasure("map-models", "map-models-start");
 
-  Perf_Mark("map-sounds-start");
+  perfMark("map-sounds-start");
   conDPrintf("Sound precache list:\n");
   for (i = 1; i < soundPrecache.length; i++) {
     cl.soundPrecache[i] = sPrecacheSound(soundPrecache[i]);
     conDPrintf("  %d: %s\n", i, soundPrecache[i]);
     clKeepaliveMessage();
   }
-  Perf_Measure("map-sounds", "map-sounds-start");
+  perfMeasure("map-sounds", "map-sounds-start");
 
   // local state
   clEntities[0].model = cl.worldmodel = cl.modelPrecache[1];
@@ -925,9 +925,9 @@ function clLoadPrecache(modelPrecache: string[], soundPrecache: string[]) {
   // frame carries the map's fog (#346).
   Fog_NewMap(cl.worldmodel);
   if (clState.clRenderer !== null) {
-    Perf_Mark("map-newmap-start");
+    perfMark("map-newmap-start");
     clState.clRenderer.session.newMap(clWorld);
-    Perf_Measure("map-newmap", "map-newmap-start");
+    perfMeasure("map-newmap", "map-newmap-start");
     // web-only: compile the level's shaders behind the plaque
     Fog_FillFrame();
     clState.clRenderer.session.warmup(clFrame);
@@ -2505,7 +2505,7 @@ function clParseSvcDamage(_cmd: number) {
 
 function clParseSvcServerinfo(_cmd: number) {
   clParseServerInfo();
-  vid.recalc_refdef = true; // leave intermission full screen
+  vid.recalcRefdef = true; // leave intermission full screen
 }
 
 function clParseSvcSetangle(_cmd: number) {
@@ -2719,13 +2719,13 @@ function clParseSvcCdtrack(_cmd: number) {
 function clParseSvcIntermission(_cmd: number) {
   cl.intermission = 1;
   cl.completedTime = cl.time;
-  vid.recalc_refdef = true; // go to full screen
+  vid.recalcRefdef = true; // go to full screen
 }
 
 function clParseSvcFinale(_cmd: number) {
   cl.intermission = 2;
   cl.completedTime = cl.time;
-  vid.recalc_refdef = true; // go to full screen
+  vid.recalcRefdef = true; // go to full screen
   //johnfitz -- log centerprints to console
   const str = msgReadString();
   SCR_CenterPrint(str);
@@ -2735,7 +2735,7 @@ function clParseSvcFinale(_cmd: number) {
 function clParseSvcCutscene(_cmd: number) {
   cl.intermission = 3;
   cl.completedTime = cl.time;
-  vid.recalc_refdef = true; // go to full screen
+  vid.recalcRefdef = true; // go to full screen
   //johnfitz -- log centerprints to console
   const str = msgReadString();
   SCR_CenterPrint(str);
@@ -2789,7 +2789,7 @@ function clParseSvcIcaroExt(_cmd: number) {
   const length = msgReadShort() & 0xffff;
   if (
     msgState.msgBadRead === true ||
-    msgState.msgReadCount + length > msgState.net_message.cursize
+    msgState.msgReadCount + length > msgState.netMessage.cursize
   ) {
     hostError(
       "CL_ParseServerMessage: svc_icaro_ext " + id + " overruns the message",
@@ -3479,7 +3479,7 @@ export function clSetProtocol(
 export function clParseServerMessage(): void {
   // if recording demos, copy the message out
   if (cl_shownet.value === 1) {
-    conPrintf("%i ", msgState.net_message.cursize);
+    conPrintf("%i ", msgState.netMessage.cursize);
   } else if (cl_shownet.value === 2) {
     conPrintf("------------------\n");
   }
@@ -3506,7 +3506,7 @@ export function clParseServerMessage(): void {
       // QS/Ironwail: some mods never send the \n, so flush a pending
       // partial line at the end of a short message. The size check avoids
       // flushing a line that a full (overflowing) message split in two.
-      if (clStuffcmdbuf.length > 0 && msgState.net_message.cursize < 512) {
+      if (clStuffcmdbuf.length > 0 && msgState.netMessage.cursize < 512) {
         clParseStuffText("\n");
       }
 

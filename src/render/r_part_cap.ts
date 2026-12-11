@@ -24,7 +24,7 @@ import {
   pscriptTrimParticles,
   r_part_maxparticles,
 } from "../core/client/part_script.ts";
-import { vid_state } from "../platform/vid_state.ts";
+import { vidState } from "../platform/vid_state.ts";
 import {
   DYNRES_TOUCH_REFRESH,
   dynresNewState,
@@ -70,7 +70,7 @@ export function partCapFrame(
   hold: boolean,
   now: number,
 ): void {
-  const touch = vid_state.touch_primary === true;
+  const touch = vidState.touchPrimary === true;
   const mode = r_part_adaptive.value;
   if (hold === true || mode === 0 || (mode === 1 && touch === false)) {
     state.level = 0;

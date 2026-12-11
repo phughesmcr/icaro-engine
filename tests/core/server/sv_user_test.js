@@ -431,8 +431,8 @@ async function reader() {
     client,
     read() {
       const savedDriver = net.netDrivers[driver];
-      const savedData = net_framing.net_message.data;
-      const savedMaxsize = net_framing.net_message.maxsize;
+      const savedData = net_framing.netMessage.data;
+      const savedMaxsize = net_framing.netMessage.maxsize;
       const savedClient = hostState.hostClient;
       const savedPlayer = hostState.svPlayer;
       net.netDrivers[driver] = {
@@ -440,20 +440,20 @@ async function reader() {
         qGetMessage() {
           if (queue.length === 0) return 0;
           const bytes = queue.shift();
-          szClear(net_framing.net_message);
-          szWrite(net_framing.net_message, bytes, bytes.length);
+          szClear(net_framing.netMessage);
+          szWrite(net_framing.netMessage, bytes, bytes.length);
           return bytes[0] === clc_move ? 2 : 1;
         },
       };
-      net_framing.net_message.data = new Uint8Array(128);
-      net_framing.net_message.maxsize = 128;
+      net_framing.netMessage.data = new Uint8Array(128);
+      net_framing.netMessage.maxsize = 128;
       try {
         return svReadClientMessage(client);
       } finally {
         hostState.hostClient = savedClient;
         hostState.svPlayer = savedPlayer;
-        net_framing.net_message.data = savedData;
-        net_framing.net_message.maxsize = savedMaxsize;
+        net_framing.netMessage.data = savedData;
+        net_framing.netMessage.maxsize = savedMaxsize;
         net.netDrivers[driver] = savedDriver;
       }
     },
@@ -588,8 +588,8 @@ async function startMapClient(address) {
     qGetMessage() {
       if (queue.length === 0) return 0;
       const bytes = queue.shift();
-      szClear(net_framing_ns.net_message);
-      common.szWrite(net_framing_ns.net_message, bytes, bytes.length);
+      szClear(net_framing_ns.netMessage);
+      common.szWrite(net_framing_ns.netMessage, bytes, bytes.length);
       return bytes[0] === clc_move ? 2 : 1;
     },
     qSendMessage: () => 1,
@@ -785,7 +785,7 @@ Deno.test("a move over the flood limit changes nothing", async () => {
   );
   // a dedicated server prints only the lines its quiet filter lets through
   const printed = [];
-  const log = console.log; // Sys_Printf
+  const log = console.log; // sysPrintf
   const quiet = globalThis.__ICARO_QUIET_LOGS;
   console.log = (line) => printed.push(line);
   globalThis.__ICARO_QUIET_LOGS = true;

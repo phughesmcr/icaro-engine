@@ -6,7 +6,7 @@
 // realtime; see its comment).
 
 import * as THREE from "three";
-import { Sys_Error } from "../platform/sys.ts";
+import { sysError } from "../platform/sys.ts";
 import { glUpdateWorldMaterialTextures } from "./gl_materials.ts";
 import { r_bound } from "../core/draw/r_bind.ts";
 import type { texture_t } from "../core/model/mod_types.ts";
@@ -101,10 +101,10 @@ export function rTextureAnimationFrame(
   while (base.anim_min > reletive || base.anim_max <= reletive) {
     base = base.anim_next!; // null is the broken cycle below
     if (base == null) {
-      Sys_Error("R_TextureAnimation: broken cycle");
+      sysError("R_TextureAnimation: broken cycle");
     }
     if (++count > 100) {
-      Sys_Error("R_TextureAnimation: infinite cycle");
+      sysError("R_TextureAnimation: infinite cycle");
     }
   }
 

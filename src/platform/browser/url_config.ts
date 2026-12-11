@@ -11,7 +11,7 @@
 // The parameters:
 //   ?game=<dir>          a mission pack (-rogue, -hipnotic, -quoth) or any
 //                        other game directory (-game <dir>) whose name
-//                        common.ts COM_GameDirIsValid accepts
+//                        common.ts comGameDirIsValid accepts
 //   ?base=<name>         data layout (static/, rerelease, librequake, icaro)
 //   ?particles=<n>       -particles <n>
 //   ?listen[=<n>]        -listen [n]
@@ -33,8 +33,8 @@
 // sys.js, net_main.ts and the net drivers). urlCfgLobbyServer below is the
 // check net_main.ts runs on ?server=, and urlCfgLobbyPrompt the question
 // engine_start.ts asks before one that isn't the page's default is used
-// (netUnconfirmedLobby). URLCfg_MapPathIsSafe is the check cl_parse.ts runs
-// on the map a server names before fetching it, and URLCfg_AssetPathIsSafe
+// (netUnconfirmedLobby). urlCfgMapPathIsSafe is the check cl_parse.ts runs
+// on the map a server names before fetching it, and urlCfgAssetPathIsSafe
 // (sys.ts) the one on skybox and model names that are fetched.
 //
 // The design is docs/audit/multiplayer-security.md, "URL-param config
@@ -45,12 +45,12 @@
 // imports are pure tables and functions used only after import, so vid.ts can
 // import it without an import-cycle problem.
 
-import { COM_GameDirIsValid, Sys_ParseLobbyURL } from "../sys.ts";
-import { Products_Get } from "../ports/products_port.ts";
+import { comGameDirIsValid, sysParseLobbyURL } from "../sys.ts";
+import { productsGet } from "../ports/products_port.ts";
 import {
-  URLCfg_OnMenuPages,
   type URLCfgMenuPage,
   type URLCfgMenuRow,
+  urlCfgOnMenuPages,
 } from "../ports/url_config_port.ts";
 
 /** A ?cfg. allowlist entry: a cvar's value type and range */
@@ -100,7 +100,7 @@ export interface URLCfgDirs {
 /**
  * Engine-owned ?base= names and their directories. ?base=icaro is Icaro's own
  * base (docs/base-content.md), static/icaro/id1/pak0.pak. Game-specific bases
- * (rerelease, librequake) come from Products_Get().baseDirs. Without any of
+ * (rerelease, librequake) come from productsGet().baseDirs. Without any of
  * them (?base=id1), id1's paks are static/pak*.pak and game directories are
  * static/<game>. The intro page (src/platform/browser/intro.ts) picks the base
  * when the URL doesn't.
@@ -329,7 +329,7 @@ export const URLCFG_CVARS: Record<string, URLCfgCvarSpec> = Object.create(
 for (const name of Object.keys(OWN_CVARS)) {
   URLCFG_CVARS[name] = Object.freeze({ ...OWN_CVARS[name] });
 }
-URLCfg_OnMenuPages((pages) => {
+urlCfgOnMenuPages((pages) => {
   urlCfgPopulateMenuCvars(URLCFG_CVARS, pages);
 });
 
@@ -463,10 +463,10 @@ export function urlCfgGame(gameArg: string | null): URLCfgGameArg | null {
   if (gameArg === null) return null;
   // Mission packs match in any case, as in QuakeSpasm's q_strcasecmp
   const mission = gameArg.toLowerCase();
-  if (Products_Get().missionPacks.includes(mission)) {
+  if (productsGet().missionPacks.includes(mission)) {
     return Object.freeze({ dir: mission, mission: true });
   }
-  if (COM_GameDirIsValid(gameArg)) {
+  if (comGameDirIsValid(gameArg)) {
     return Object.freeze({ dir: gameArg, mission: false });
   }
   return null;
@@ -681,7 +681,7 @@ export function urlCfgArgv(
  * was ignored (and static/ is used, as for id's data).
  */
 export function urlCfgBaseDirs(base: string | null): URLCfgDirs {
-  const productDirs = Products_Get().baseDirs;
+  const productDirs = productsGet().baseDirs;
   if (base !== null) {
     if (Object.hasOwn(productDirs, base)) {
       const basedir = productDirs[base];
@@ -718,7 +718,7 @@ export function urlCfgGameSwitchSearch(
 ): string {
   const old = new URLSearchParams(search);
   const cfg = urlCfgParse(old);
-  const productDirs = Products_Get().baseDirs;
+  const productDirs = productsGet().baseDirs;
   const knownBase = base !== null &&
     (Object.hasOwn(productDirs, base) || Object.hasOwn(URLCFG_BASE_DIRS, base));
   const out = new URLSearchParams();
@@ -781,9 +781,9 @@ function urlCfgHostIsDnsName(hostname: string): boolean {
 }
 
 /**
- * The lobby a page's ?server= names, as Sys_ParseLobbyURL returns it
+ * The lobby a page's ?server= names, as sysParseLobbyURL returns it
  * ('https://host[:port]', or 'wss://host[:port]/path' or ws://), or null
- * when the link's lobby is refused. On top of Sys_ParseLobbyURL's syntax:
+ * when the link's lobby is refused. On top of sysParseLobbyURL's syntax:
  * - the host is a public DNS name (two or more labels, no underscores) or
  *   this machine or a private network (urlCfgHostIsLocal); not a public
  *   IP address or a single-label intranet name
@@ -793,7 +793,7 @@ function urlCfgHostIsDnsName(hostname: string): boolean {
  * lobby on a real domain from a friendly one.
  */
 export function urlCfgLobbyServer(raw: unknown): string | null {
-  const lobby = Sys_ParseLobbyURL(raw);
+  const lobby = sysParseLobbyURL(raw);
   if (lobby === null) return null;
   let u;
   try {

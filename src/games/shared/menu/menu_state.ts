@@ -14,7 +14,7 @@
 // reads it afresh.
 
 import { keyState } from "../../../core/keys/key_state.ts";
-import { type keydest_t } from "../../../platform/ports/input_port.ts";
+import { type KeyDest } from "../../../platform/ports/input_port.ts";
 
 // MENU STATES
 
@@ -140,11 +140,11 @@ export const menu_state: menu_state_t = {
 /** Seconds after m_modal_time that a tap can't answer the prompt */
 export const MODAL_TOUCH_DELAY = 0.5;
 
-export function getKeyDest(): keydest_t {
+export function getKeyDest(): KeyDest {
   return keyState.keyDest;
 }
 
-export function setKeyDest(val: keydest_t): void {
+export function setKeyDest(val: KeyDest): void {
   keyState.keyDest = val;
 }
 

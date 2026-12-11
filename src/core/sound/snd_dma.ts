@@ -24,10 +24,10 @@ import { qAtof } from "../common/common.ts";
 import { COM_GetLooseFileBasePaths } from "../pak/pak.ts";
 import { umxFindMusic } from "./snd_umx.ts";
 import {
-  AUDIO_RegisterPort,
+  audioRegisterPort,
   type SoundCallbacks,
 } from "../../platform/ports/audio_port.ts";
-import { INPUT_RegisterPort } from "../../platform/ports/input_port.ts";
+import { inputRegisterPort } from "../../platform/ports/input_port.ts";
 import {
   bgmvolume,
   type Channel,
@@ -384,7 +384,7 @@ export function sSetListener(to: SoundListener | null): void {
 }
 
 /**
- * Binds the music driver's callbacks (audio_port.setSoundCallbacks), or null to
+ * Binds the music driver's callbacks (audioPort.setSoundCallbacks), or null to
  * unbind (tests).
  */
 export function sSetCallbacks(callbacks: SoundCallbacks | null): void {
@@ -522,7 +522,7 @@ function sClearFilteredLevels(): void {
   sndHiFreqLevel = 0;
 }
 
-// The references end the game with Sys_Error for all three refusals
+// The references end the game with sysError for all three refusals
 /** @see WinQuake/snd_dma.c S_FindName */
 function sFindName(name: string): Sfx | null {
   if (name.length === 0) {
@@ -1251,7 +1251,7 @@ function sGetAudioContext(): AudioContext | null {
   return output !== null ? output.context : null;
 }
 
-AUDIO_RegisterPort({
+audioRegisterPort({
   conPrintf,
   conDPrintf,
   cmdAddCommand,
@@ -1271,7 +1271,7 @@ AUDIO_RegisterPort({
   umxFindMusic,
 });
 
-INPUT_RegisterPort({
+inputRegisterPort({
   sBlockSound,
   sUnblockSound,
   sUnlockAudio,

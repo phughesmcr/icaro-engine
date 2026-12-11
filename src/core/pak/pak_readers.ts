@@ -49,6 +49,8 @@ const DEFERRED_EXTENSIONS: readonly string[] = [
   ".png",
   ".tga",
   ".jpg",
+  ".jpeg",
+  ".pcx",
   ".md5mesh",
   ".md5anim",
   ".nav",

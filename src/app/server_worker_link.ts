@@ -32,7 +32,7 @@ import {
 } from "../core/host/local_server.ts";
 import { netSetLocalDriver } from "../core/net/net_main.ts";
 import { COM_EnsureFile } from "../core/pak/pak.ts";
-import { URLCfg_MapPathIsSafe } from "../platform/sys.ts";
+import { urlCfgMapPathIsSafe } from "../platform/sys.ts";
 import {
   createMsgPortDriver,
   type MsgPortDriver,
@@ -40,12 +40,12 @@ import {
 import { clientHostState } from "../core/host/client_host.ts";
 import { rtcSetHostRelay } from "../platform/browser/net/net_webrtc.ts";
 import { rtcRelayPage } from "../platform/browser/net/net_rtcrelay.ts";
-import { host_hidden_port } from "../platform/ports/host_hidden_port.ts";
+import { hostHiddenPort } from "../platform/ports/host_hidden_port.ts";
 import {
-  Storage_GetSetting,
-  Storage_ListSettingKeys,
-  Storage_RemoveSetting,
-  Storage_SetSetting,
+  storageGetSetting,
+  storageListSettingKeys,
+  storageRemoveSetting,
+  storageSetSetting,
 } from "../platform/ports/storage_port.ts";
 import {
   type SW_Init,
@@ -159,9 +159,9 @@ export async function ServerWorker_Start(
   });
 
   const saves: [string, string][] = [];
-  for (const key of Storage_ListSettingKeys()) {
+  for (const key of storageListSettingKeys()) {
     if (SW_IsServerKey(key) === false) continue;
-    const value = Storage_GetSetting(key);
+    const value = storageGetSetting(key);
     if (value !== null) saves.push([key, value]);
   }
 
@@ -423,15 +423,15 @@ function createServerWorker(
       }
       case "storage":
         if (message.value === null) {
-          Storage_RemoveSetting(message.key);
-        } else if (Storage_SetSetting(message.key, message.value) === false) {
+          storageRemoveSetting(message.key);
+        } else if (storageSetSetting(message.key, message.value) === false) {
           conPrintf("ERROR: couldn't save (localStorage full?).\n");
         }
         return;
       case "fetch": {
         // The Worker's changelevel: only a map path, as cl_parse.ts takes
         const id = message.id;
-        const ok = URLCfg_MapPathIsSafe(message.file) ?
+        const ok = urlCfgMapPathIsSafe(message.file) ?
           COM_EnsureFile(message.file) :
           Promise.resolve(false);
         ok.then(
@@ -467,7 +467,7 @@ function createServerWorker(
       setLocalServerLink(workerServer, link);
       hostSetWorkerTicker(ticker);
       rtcSetHostRelay(relay.relay);
-      host_hidden_port.tellJoiners = tellJoiners;
+      hostHiddenPort.tellJoiners = tellJoiners;
       worker.onerror = (event) => {
         event.preventDefault();
         serverStopped(event.message !== "" ? event.message : "an error");
@@ -489,7 +489,7 @@ function createServerWorker(
       setLocalServerLink(null, null);
       netSetLocalDriver(null);
       rtcSetHostRelay(null);
-      host_hidden_port.tellJoiners = null;
+      hostHiddenPort.tellJoiners = null;
       relay.closeAll();
       roomEnded();
       worker.terminate();

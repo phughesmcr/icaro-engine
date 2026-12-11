@@ -13,8 +13,8 @@
 // mirror still apply on top.
 
 import {
-  Storage_GetSetting,
-  Storage_SetSetting,
+  storageGetSetting,
+  storageSetSetting,
 } from "../../ports/storage_port.ts";
 
 export interface TLState {
@@ -325,7 +325,7 @@ export function tlStore(): TLStore {
         text = null;
       }
     } else {
-      text = Storage_GetSetting(STORAGE_KEY);
+      text = storageGetSetting(STORAGE_KEY);
     }
     store = tlParse(text);
   }
@@ -354,7 +354,7 @@ export function tlSave(): void {
     }
     return;
   }
-  Storage_SetSetting(STORAGE_KEY, serialized);
+  storageSetSetting(STORAGE_KEY, serialized);
 }
 
 function tlChanged(): void {

@@ -5,12 +5,12 @@
 // the engine hooks called by browser input/touch/editor modules, and the driver
 // functions called by game modules (agent.ts, cl_input.ts, cl_main.ts, menu.ts).
 
-import { Sys_Printf } from "../sys.ts";
+import { sysPrintf } from "../sys.ts";
 import type { CvarDesc } from "../vid_state.ts";
 import type { Usercmd } from "../../core/client/client.ts";
 import type { Cvar } from "../../core/console/cvar_registry.ts";
 import type { model_t } from "../../core/model/mod_types.ts";
-import { Port_Register } from "./port_register.ts";
+import { portRegister } from "./port_register.ts";
 
 export interface CvarValueRef {
   value: number;
@@ -61,7 +61,7 @@ export interface InputPort {
   /** True while the keys menu waits for the key to bind. */
   menuBindGrab: () => boolean;
   /** Returns the current keyboard input destination (`key_state.key_dest`). */
-  getKeyDest: () => keydest_t;
+  getKeyDest: () => KeyDest;
   getKeybindings: () => (string | null)[];
   // cmd & cvar & console
   cbufAddText: (text: string) => void;
@@ -414,8 +414,11 @@ export const key_message = 2 as const;
 /** Key destination: interactive game menu (`WinQuake/keys.h` `key_menu`). */
 export const key_menu = 3 as const;
 
-/** Valid keyboard input destination modes (`WinQuake/keys.h` `keydest_t`). */
-export type keydest_t =
+/**
+ * Valid keyboard input destination modes.
+ * @see WinQuake/keys.h keydest_t
+ */
+export type KeyDest =
   | typeof key_game
   | typeof key_console
   | typeof key_message
@@ -440,7 +443,7 @@ export function makeCvarDesc(
  * modules (P2). Populated by keys, cmd, cvar, console, snd_dma, and game
  * client/server modules at load time.
  */
-export const input_port: InputPort = {
+export const inputPort: InputPort = {
   // keys
   keyEvent: (_key: number, _down: boolean) => {},
   keyClearStates: () => {},
@@ -456,7 +459,7 @@ export const input_port: InputPort = {
   cvarFindVar: (_name: string) => null,
   cvarRegisterVariable: (_v: CvarDesc) => {},
   cvarSetValue: (_name: string, _val: number) => {},
-  conPrintf: (fmt: string, ...args: unknown[]) => Sys_Printf(fmt, ...args),
+  conPrintf: (fmt: string, ...args: unknown[]) => sysPrintf(fmt, ...args),
   conSetNotifyTop: (_top: number) => {},
   // sound
   sBlockSound: () => {},
@@ -509,8 +512,8 @@ export const input_port: InputPort = {
 };
 
 /** Registers core/game callbacks for platform input drivers. */
-export function INPUT_RegisterPort(hooks: Partial<InputPort>): void {
-  Port_Register(input_port, hooks);
+export function inputRegisterPort(hooks: Partial<InputPort>): void {
+  portRegister(inputPort, hooks);
 }
 
 // Driver callbacks registered by browser in_web.ts, touch.ts, turnstile.ts
@@ -522,7 +525,7 @@ const _driver: InputDriver = {
   turnstileCancel: () => {},
 };
 
-export function INPUT_RegisterDriver(driver: Partial<InputDriver>): void {
+export function inputRegisterDriver(driver: Partial<InputDriver>): void {
   if (driver.move !== undefined) _driver.move = driver.move;
   if (driver.setAgentDriven !== undefined) {
     _driver.setAgentDriven = driver.setAgentDriven;

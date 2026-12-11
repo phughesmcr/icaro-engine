@@ -28,7 +28,7 @@
 
 import { conPrintf } from "../core/common/common.ts";
 import { cvarRegisterVariable } from "../core/console/cvar.ts";
-import { vid_state } from "../platform/vid_state.ts";
+import { vidState } from "../platform/vid_state.ts";
 import type { CvarDesc } from "../platform/vid_state.ts";
 import { rState } from "./r_state.ts";
 
@@ -71,7 +71,7 @@ export function rGPUTimeInit(): void {
 
 /** Whether the device exposes timer queries (three: `timestamp-query`). */
 function gputimeSupported(): boolean {
-  const r = vid_state.renderer;
+  const r = vidState.renderer;
   if (r === null) return false;
   try {
     return r.hasFeature("timestamp-query") === true;
@@ -86,7 +86,7 @@ export function rGPUTimeBeginFrame(): void {
     if (gputime.status !== GPU_OFF) gputime.status = GPU_OFF;
     return;
   }
-  const r = vid_state.renderer;
+  const r = vidState.renderer;
   if (r === null) return;
 
   if (gputime.status === GPU_OFF) {
@@ -129,7 +129,7 @@ function gputimeFailed(): void {
 export function rGPUTimeEndFrame(): void {
   if (!sampling) return;
   sampling = false;
-  const r = vid_state.renderer;
+  const r = vidState.renderer;
   if (r === null) return;
   if (rState.rFrameCount === frameStart) {
     // no 3D view drew (loading, no world yet): nothing to resolve

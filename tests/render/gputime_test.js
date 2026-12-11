@@ -3,7 +3,7 @@
 // nothing otherwise. A stub renderer stands in for three's.
 
 import { assertEqual } from "../support/assert.js";
-import { vid_state } from "../../src/platform/vid_state.ts";
+import { vidState } from "../../src/platform/vid_state.ts";
 import {
   GPU_OFF,
   GPU_TIMING,
@@ -33,13 +33,13 @@ function stub({ supported }) {
 }
 
 async function withStub(opts, fn) {
-  const saved = vid_state.renderer;
+  const saved = vidState.renderer;
   const { renderer, log } = stub(opts);
-  vid_state.renderer = renderer;
+  vidState.renderer = renderer;
   try {
     await fn(renderer, log);
   } finally {
-    vid_state.renderer = saved;
+    vidState.renderer = saved;
     r_gputime.value = 0;
     r_gputime.string = "0";
     rGPUTimeBeginFrame(); // status back to off

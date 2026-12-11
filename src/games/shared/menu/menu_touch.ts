@@ -39,8 +39,8 @@ import {
 } from "./menu_draw.ts";
 import {
   AIM_ASSIST_MAX,
-  Touch_AimAssistCone,
-  Touch_AimAssistLevelOfCone,
+  touchAimAssistCone,
+  touchAimAssistLevelOfCone,
 } from "../../../platform/ports/aim_assist.ts";
 
 // TOUCH CONTROLS MENU
@@ -200,8 +200,8 @@ const touchItems = [
     max: AIM_ASSIST_MAX,
     step: 1,
     // the cone in use, which the console and the Autoaim row also set
-    read: () => Touch_AimAssistLevelOfCone(cvarVariableValue("sv_aim")),
-    write: (v) => cvarSetValue("sv_aim", Touch_AimAssistCone(v)),
+    read: () => touchAimAssistLevelOfCone(cvarVariableValue("sv_aim")),
+    write: (v) => cvarSetValue("sv_aim", touchAimAssistCone(v)),
   },
 ] satisfies TouchItem[];
 const TOUCH_ITEMS = touchItems.length;

@@ -9,7 +9,7 @@ import {
   HOSTGUARD_MAX_FAILURES,
 } from "../../src/app/host_guard.ts";
 import { HostError } from "../../src/core/host/host_error.ts";
-import { Sys_Error, Sys_IsFatalError } from "../../src/platform/sys.ts";
+import { sysError, sysIsFatalError } from "../../src/platform/sys.ts";
 import {
   vidStartFrameLoop,
   vidStopFrameLoop,
@@ -192,15 +192,15 @@ Deno.test("host guard: Sys_Error stays fatal", () => {
   const original = console.error;
   console.error = () => {};
   try {
-    Sys_Error("hunk overflow");
+    sysError("hunk overflow");
   } catch (e) {
     fatal = e;
   } finally {
     console.error = original;
   }
-  assertEqual(Sys_IsFatalError(fatal), true, "marked");
-  assertEqual(Sys_IsFatalError(bug), false, "others aren't");
-  assertEqual(Sys_IsFatalError(null), false, "null");
+  assertEqual(sysIsFatalError(fatal), true, "marked");
+  assertEqual(sysIsFatalError(bug), false, "others aren't");
+  assertEqual(sysIsFatalError(null), false, "null");
 
   const s = setup();
   let thrown = null;

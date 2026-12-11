@@ -1,7 +1,7 @@
 // WebTransport server driver for Deno
 // Handles incoming client connections via WebTransport/HTTP3
 
-import { Sys_Printf } from "../src/platform/sys.ts";
+import { sysPrintf } from "../src/platform/sys.ts";
 import { QUIC_CloseEndpoints, QUIC_OpenEndpoints } from "./quic_listen.ts";
 import {
   NET_MAXMESSAGE,
@@ -14,13 +14,13 @@ import {
 import {
   MAX_PENDING_MESSAGES_WT_SERVER,
   MAX_UNRELIABLE_RUN_SERVER,
-  NetChannel_BuildAcceptReply,
-  NetChannel_BuildRejectReply,
-  NetChannel_EnsureSequencer,
-  NetChannel_FramePacket,
-  NetChannel_InitSocketSequence,
-  NetChannel_Sequencer,
-  NetChannel_ValidateClientHello,
+  netChannelBuildAcceptReply,
+  netChannelBuildRejectReply,
+  netChannelEnsureSequencer,
+  netChannelFramePacket,
+  netChannelInitSocketSequence,
+  NetChannelSequencer,
+  netChannelValidateClientHello,
   type PendingPacket,
 } from "../src/platform/net/net_channel.ts";
 import {
@@ -67,7 +67,7 @@ interface ClientConnection {
   // The session's datagram stream, for its live maxDatagramSize
   datagramStream: { maxDatagramSize?: number } | null;
   maxDatagramSize: number;
-  sequencer: NetChannel_Sequencer;
+  sequencer: NetChannelSequencer;
   pendingMessages: PendingPacket[];
   // Game-facing state: false once the connection is dead or being closed.
   connected: boolean;
@@ -155,8 +155,8 @@ function _buildSequencedPacket(
 ): Uint8Array {
   const conn = accept.conn(sock);
   const seq = conn === null ?
-    new NetChannel_Sequencer() :
-    NetChannel_EnsureSequencer(conn);
+    new NetChannelSequencer() :
+    netChannelEnsureSequencer(conn);
   return seq.buildPacket(sock, data, dataLength);
 }
 
@@ -172,7 +172,7 @@ function _disableOutboundDatagrams(
   conn.unreliableQueuedPacket = null;
 
   _updatePendingWriteCounts(conn);
-  Sys_Printf(
+  sysPrintf(
     "WT_SendUnreliableMessage: disabling outbound datagrams for %s (%s)\n",
     conn.address,
     reason,
@@ -209,7 +209,7 @@ export function WT_SetSocketFreer(freer: SocketFreer | null): void {
  * Initialize the WebTransport server driver
  */
 export function WT_Init(): boolean {
-  Sys_Printf("WebTransport server driver initialized\n");
+  sysPrintf("WebTransport server driver initialized\n");
   return true;
 }
 
@@ -217,7 +217,7 @@ export function WT_Init(): boolean {
  * Shutdown the WebTransport server driver
  */
 export function WT_Shutdown(): void {
-  Sys_Printf("WebTransport server driver shutting down\n");
+  sysPrintf("WebTransport server driver shutting down\n");
 
   if (quicEndpoints !== null) {
     QUIC_CloseEndpoints(quicEndpoints);
@@ -255,7 +255,7 @@ export async function WT_Listen(state: boolean): Promise<boolean> {
       const bound = QUIC_OpenEndpoints(serverPort, undefined, serverHostname);
       quicEndpoints = bound.endpoints;
 
-      Sys_Printf(
+      sysPrintf(
         "WebTransport server listening on port " + serverPort + " on " +
           bound.description + "\n",
       );
@@ -266,7 +266,7 @@ export async function WT_Listen(state: boolean): Promise<boolean> {
       }
       return true;
     } catch (error) {
-      Sys_Printf(
+      sysPrintf(
         "Failed to start WebTransport listener: " +
           (error as Error).message +
           "\n",
@@ -278,7 +278,7 @@ export async function WT_Listen(state: boolean): Promise<boolean> {
   if (quicEndpoints !== null) {
     QUIC_CloseEndpoints(quicEndpoints);
     quicEndpoints = null;
-    Sys_Printf("WebTransport server stopped listening\n");
+    sysPrintf("WebTransport server stopped listening\n");
   }
   return true;
 }
@@ -307,7 +307,7 @@ async function _acceptConnections(
 
         const remoteAddr = conn.remoteAddr;
         const address = remoteAddr.hostname + ":" + remoteAddr.port;
-        Sys_Printf("Connection from " + address + "\n");
+        sysPrintf("Connection from " + address + "\n");
 
         _handleIncomingSession(
           // @ts-ignore - unstable API
@@ -322,7 +322,7 @@ async function _acceptConnections(
         );
       } catch (error) {
         if (quicEndpoints === endpoints) {
-          Sys_Printf("Accept error: " + (error as Error).message + "\n");
+          sysPrintf("Accept error: " + (error as Error).message + "\n");
           // Delay before retrying to prevent 100% CPU spin if accept() fails repeatedly
           await new Promise((resolve) => setTimeout(resolve, 100));
         }
@@ -330,7 +330,7 @@ async function _acceptConnections(
     }
   } catch (error) {
     if (quicEndpoints === endpoints) {
-      Sys_Printf(
+      sysPrintf(
         "Listener error: " + (error as Error).message + "\n",
       );
     }
@@ -417,7 +417,7 @@ async function _handleIncomingSession(
       () => slot.release(),
     );
   } catch (error) {
-    Sys_Printf(
+    sysPrintf(
       "Session error for %s: %s\n",
       address,
       (error as Error).message,
@@ -441,7 +441,7 @@ function _newConnection(
   address: string,
   ip: string,
 ): ClientConnection {
-  const sequencer = new NetChannel_Sequencer({
+  const sequencer = new NetChannelSequencer({
     maxUnreliableRun: MAX_UNRELIABLE_RUN_SERVER,
   });
   return {
@@ -529,9 +529,9 @@ async function _handleWebTransportSession(
     _readFramedMessage(conn.reliableReader),
     deadline,
   );
-  const hello = NetChannel_ValidateClientHello(helloBytes);
+  const hello = netChannelValidateClientHello(helloBytes);
   if (!hello.ok) {
-    Sys_Printf("Rejecting %s: %s\n", address, hello.logReason);
+    sysPrintf("Rejecting %s: %s\n", address, hello.logReason);
     _rejectConnection(conn, hello.rejectReason);
     return;
   }
@@ -539,7 +539,7 @@ async function _handleWebTransportSession(
   // Unreliable channel via WebTransport datagrams
   const datagrams = wt.datagrams;
   if (!datagrams) {
-    Sys_Printf("Client %s has no datagram support, closing\n", address);
+    sysPrintf("Client %s has no datagram support, closing\n", address);
     _rejectConnection(conn, "WebTransport datagrams unavailable");
     return;
   }
@@ -554,7 +554,7 @@ async function _handleWebTransportSession(
   // there are free client slots (NET-1).
   const sock = accept.newSocket();
   if (!sock) {
-    Sys_Printf("No free client slots for %s\n", address);
+    sysPrintf("No free client slots for %s\n", address);
     _rejectConnection(conn, "Server is full");
     return;
   }
@@ -567,11 +567,11 @@ async function _handleWebTransportSession(
   sock.driverdata = conn;
   sock.connecttime = performance.now() / 1000;
   sock.lastMessageTime = performance.now() / 1000;
-  NetChannel_InitSocketSequence(sock);
+  netChannelInitSocketSequence(sock);
   conn.sock = sock;
   _refreshMaxDatagramSize(conn);
 
-  _queueReliableFrame(conn, NetChannel_BuildAcceptReply(true));
+  _queueReliableFrame(conn, netChannelBuildAcceptReply(true));
 
   accept.handOut(sock, conn, WT_PENDING_ACCEPT_TIMEOUT_MS);
 
@@ -580,7 +580,7 @@ async function _handleWebTransportSession(
 
 function _rejectConnection(conn: ClientConnection, reason: string): void {
   if (conn.reliableWriter !== null && !conn.dead) {
-    _queueReliableFrame(conn, NetChannel_BuildRejectReply(reason, true));
+    _queueReliableFrame(conn, netChannelBuildRejectReply(reason, true));
   }
   _closeConnection(conn);
 }
@@ -646,7 +646,7 @@ function _startBackgroundReaders(
       }
     } catch (error) {
       if (conn.connected) {
-        Sys_Printf(
+        sysPrintf(
           "Reliable reader error for %s: %s\n",
           conn.address,
           String(error),
@@ -655,7 +655,7 @@ function _startBackgroundReaders(
     }
     if (conn.connected) {
       if (cleanEnd) {
-        Sys_Printf("Client %s closed its stream\n", conn.address);
+        sysPrintf("Client %s closed its stream\n", conn.address);
       }
       // A finished reader means the peer is gone (NET-2).
       conn.connected = false;
@@ -700,7 +700,7 @@ function _startBackgroundReaders(
         if (value.length > WT_MAX_FRAME_PAYLOAD) {
           if (!conn.oversizedInboundLogged) {
             conn.oversizedInboundLogged = true;
-            Sys_Printf(
+            sysPrintf(
               "Dropping oversized datagram (%d bytes) from %s\n",
               value.length,
               conn.address,
@@ -719,7 +719,7 @@ function _startBackgroundReaders(
       }
     } catch (error) {
       if (conn.connected) {
-        Sys_Printf(
+        sysPrintf(
           "Datagram reader error for %s: %s\n",
           conn.address,
           String(error),
@@ -993,7 +993,7 @@ function _finishClose(conn: ClientConnection): void {
   const release = conn.releaseSession;
   conn.releaseSession = null;
   if (release !== null) release();
-  Sys_Printf("Connection closed: " + conn.address + "\n");
+  sysPrintf("Connection closed: " + conn.address + "\n");
 }
 
 /**
@@ -1066,7 +1066,7 @@ function _pumpReliableWrites(conn: ClientConnection): void {
         await conn.reliableWriter!.write(frame);
       } catch (err) {
         if (!conn.dead) {
-          Sys_Printf(
+          sysPrintf(
             "WT_QSendMessage: write FAILED: %s\n",
             (err as Error).message,
           );
@@ -1193,7 +1193,7 @@ export function WT_QSendMessage(
   const pendingReliable = conn.reliableWriteQueue.length +
     (conn.reliableWriteInFlight ? 1 : 0);
   if (pendingReliable >= MAX_PENDING_WRITES_RELIABLE) {
-    Sys_Printf(
+    sysPrintf(
       "WT_QSendMessage: %d reliable pending writes for %s, disconnecting\n",
       pendingReliable,
       conn.address,
@@ -1204,7 +1204,7 @@ export function WT_QSendMessage(
 
   // A bigger one would not fit the frame's 16-bit length (WT_MAX_FRAME_PAYLOAD)
   if (data.cursize > NET_MAXMESSAGE) {
-    Sys_Printf(
+    sysPrintf(
       "WT_QSendMessage: %d-byte message for %s is over NET_MAXMESSAGE\n",
       data.cursize,
       conn.address,
@@ -1215,7 +1215,7 @@ export function WT_QSendMessage(
   const packet = _buildSequencedPacket(sock, data.data, data.cursize);
 
   // Frame the message: [length:2][data:N]
-  _queueReliableFrame(conn, NetChannel_FramePacket(packet));
+  _queueReliableFrame(conn, netChannelFramePacket(packet));
 
   return 1;
 }
@@ -1276,7 +1276,7 @@ export function WT_SendUnreliableMessage(
     // losing it, and say so once per connection.
     if (!conn.oversizedDatagramLogged) {
       conn.oversizedDatagramLogged = true;
-      Sys_Printf(
+      sysPrintf(
         "WT_SendUnreliableMessage: %d-byte update exceeds max datagram size %d for %s; using reliable stream\n",
         WT_PACKET_HEADER_BYTES + data.cursize,
         conn.maxDatagramSize,

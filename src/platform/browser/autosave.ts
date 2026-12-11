@@ -24,9 +24,9 @@
 //   ?agent= (those start their own game or are driven by an agent).
 
 import {
-  Storage_GetSetting,
-  Storage_RemoveSetting,
-  Storage_SetSetting,
+  storageGetSetting,
+  storageRemoveSetting,
+  storageSetSetting,
 } from "../ports/storage_port.ts";
 
 export const AUTOSAVE_SLOT = "autosave";
@@ -105,11 +105,11 @@ export function autosaveOfferDecision(
 }
 
 export function autosaveReadMeta(): string | null {
-  return Storage_GetSetting(AUTOSAVE_META_KEY);
+  return storageGetSetting(AUTOSAVE_META_KEY);
 }
 
 export function autosaveWriteMeta(now: number, mapname: string): boolean {
-  return Storage_SetSetting(
+  return storageSetSetting(
     AUTOSAVE_META_KEY,
     autosaveEncodeMeta(now, mapname),
   );
@@ -117,5 +117,5 @@ export function autosaveWriteMeta(now: number, mapname: string): boolean {
 
 // Mark the autosave consumed: nothing is offered until the next one is written
 export function autosaveConsume(): void {
-  Storage_RemoveSetting(AUTOSAVE_META_KEY);
+  storageRemoveSetting(AUTOSAVE_META_KEY);
 }

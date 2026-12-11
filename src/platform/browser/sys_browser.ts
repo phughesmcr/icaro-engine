@@ -4,9 +4,9 @@
 
 /// <reference lib="dom" />
 
-import { Sys_SetErrorDisplay } from "../sys.ts";
+import { sysSetErrorDisplay } from "../sys.ts";
 
-/** Displays a fatal Sys_Error message on the page as plain text. */
+/** Displays a fatal sysError message on the page as plain text. */
 export function sysBrowserErrorDisplay(error: string): void {
   if (typeof document === "undefined" || document.body === null) return;
   const pre = document.createElement("pre");
@@ -16,4 +16,4 @@ export function sysBrowserErrorDisplay(error: string): void {
   document.body.replaceChildren(pre);
 }
 
-Sys_SetErrorDisplay(sysBrowserErrorDisplay);
+sysSetErrorDisplay(sysBrowserErrorDisplay);

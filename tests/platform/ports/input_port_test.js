@@ -2,7 +2,7 @@
 // to the game modules that call them.
 
 import {
-  INPUT_RegisterDriver,
+  inputRegisterDriver,
   touchMenuShown,
 } from "../../../src/platform/ports/input_port.ts";
 
@@ -12,7 +12,7 @@ Deno.test("Touch_MenuShown is false with no touch driver, else the driver's touc
     throw new Error("Touch_MenuShown should be false with no driver");
   }
   let shown = true;
-  INPUT_RegisterDriver({ touchMenuShown: () => shown });
+  inputRegisterDriver({ touchMenuShown: () => shown });
   try {
     if (touchMenuShown() !== true) {
       throw new Error("Touch_MenuShown should return true with the overlay up");
@@ -22,6 +22,6 @@ Deno.test("Touch_MenuShown is false with no touch driver, else the driver's touc
       throw new Error("Touch_MenuShown should return false once hidden");
     }
   } finally {
-    INPUT_RegisterDriver({ touchMenuShown: () => false });
+    inputRegisterDriver({ touchMenuShown: () => false });
   }
 });

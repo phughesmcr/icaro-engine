@@ -84,7 +84,7 @@ export interface ModelCacheOptions {
   loaders?: Partial<ModelLoaders>;
   /** Console diagnostic sink for `decompressVis` warnings and `print` (defaults to no-op). */
   printf?: (msg: string) => void;
-  /** Fatal error callback matching `Sys_Error` (defaults to throwing `Error`). */
+  /** Fatal error callback matching `sysError` (defaults to throwing `Error`). */
   sysError?: (msg: string) => never;
   /** Recoverable error callback matching `comHostError` (defaults to throwing `Error`). */
   hostError?: (msg: string) => never;
@@ -689,7 +689,7 @@ export class ModelCache {
     const buf = loadFile(mod.name);
     if (buf === null) {
       // Deliberate deviation (QuakeSpasm/Ironwail): Host_Error, not
-      // Sys_Error, so a missing model (QuakeC precache_model, a bolt
+      // sysError, so a missing model (QuakeC precache_model, a bolt
       // model absent from the pak) drops to the console instead of
       // wiping the page or killing the room's game server.
       if (crash === true) {

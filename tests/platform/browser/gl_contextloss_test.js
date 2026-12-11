@@ -9,7 +9,7 @@ const { cl } = await import("../../../src/core/client/client.ts");
 const loss = await import("../../../src/platform/browser/gl_contextloss.ts");
 const postprocess = await import("../../../src/render/gl_postprocess.ts");
 const gl_screen = await import("../../../src/core/draw/gl_screen.ts");
-const { vid_state } = await import("../../../src/platform/vid_state.ts");
+const { vidState } = await import("../../../src/platform/vid_state.ts");
 import { TC_Set } from "../../support/client_bind.js";
 const console_ = await import("../../../src/core/console/console.ts");
 const cmd = await import("../../../src/core/console/cmd.ts");
@@ -174,7 +174,7 @@ Deno.test("SCR_UpdateScreen draws nothing while the context is lost", () => {
 
   // SCR_UpdateScreen's GL_BeginRendering clears the renderer's colour buffer
   let begun = 0;
-  const restoreRenderer = TC_Set(vid_state, {
+  const restoreRenderer = TC_Set(vidState, {
     renderer: {
       clear() {
         begun++;

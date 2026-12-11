@@ -4,14 +4,14 @@
 // (Desktop_CandidateEntries, desktop/files.js) is a separate walk with other
 // roots: it tries the shipped dist/ first and knows no game directories.
 
-import { COM_GameDirIsValid } from "../src/platform/sys.ts";
+import { comGameDirIsValid } from "../src/platform/sys.ts";
 
 /** The folders of <data> that are not game directories by COM_GameDirIsValid. */
 const DATA_BASES = ["id1", "rerelease", "librequake", "icaro"];
 
 /** Whether a name may start a path in the data folder as a game directory. */
 export function DataDir_IsGameDir(name: string): boolean {
-  return COM_GameDirIsValid(name) ||
+  return comGameDirIsValid(name) ||
     DATA_BASES.includes(String(name).toLowerCase());
 }
 

@@ -1,5 +1,5 @@
-// Determinism hooks (src/platform/sys.ts): Sys_SetRandomSeed makes the server's
-// gameplay randomness reproducible, and Sys_SetClockOverride replaces the wall
+// Determinism hooks (src/platform/sys.ts): sysSetRandomSeed makes the server's
+// gameplay randomness reproducible, and sysSetClockOverride replaces the wall
 // clock. A seeded headless e1m1 run must end in the same state every time,
 // and a different seed must give a different one.
 
@@ -38,11 +38,11 @@ import {
 } from "../src/core/server/server.ts";
 import { Mod_Init, R_InitTextures } from "../src/core/model/model.ts";
 import {
-  Sys_DoubleTime,
-  Sys_FloatTime,
-  Sys_Random,
-  Sys_SetClockOverride,
-  Sys_SetRandomSeed,
+  sysDoubleTime,
+  sysFloatTime,
+  sysRandom,
+  sysSetClockOverride,
+  sysSetRandomSeed,
 } from "../src/platform/sys.ts";
 import { GD_DATA_DIR, GD_ID1_DIR, GD_MAPS } from "../gamedata/game_data.ts";
 import { TD_Mount } from "./support/test_data.js";
@@ -147,7 +147,7 @@ function stateHash() {
 // Spawns e1m1 with the given seed, sets two monsters on each other so the AI
 // moves (SV_MoveToGoal, SV_NewChaseDir) and fights (QuakeC random()), and
 // runs FRAMES server frames. Math.random throws meanwhile, so any gameplay
-// randomness that bypasses Sys_Random fails the test.
+// randomness that bypasses sysRandom fails the test.
 async function runSeeded(seed) {
   await initEngine();
   const realLog = console.log;
@@ -166,7 +166,7 @@ async function runSeeded(seed) {
     skill.value = 1;
     skill.string = "1";
 
-    Sys_SetRandomSeed(seed);
+    sysSetRandomSeed(seed);
     const spawns = svs.spawncount;
     svSpawnServer(GD_MAPS.level);
     assert(sv.active === true, "could not spawn " + GD_MAPS.level);
@@ -215,7 +215,7 @@ async function runSeeded(seed) {
   } finally {
     console.log = realLog;
     Math.random = realRandom;
-    Sys_SetRandomSeed(null);
+    sysSetRandomSeed(null);
     for (const [v, value, string] of saved) {
       v.value = value;
       v.string = string;
@@ -226,10 +226,10 @@ async function runSeeded(seed) {
 Deno.test("Sys_Random repeats its sequence for a seed and differs between seeds", () => {
   try {
     const draw = (seed) => {
-      Sys_SetRandomSeed(seed);
+      sysSetRandomSeed(seed);
       const out = [];
       for (let i = 0; i < 64; i++) {
-        const r = Sys_Random();
+        const r = sysRandom();
         assert(r >= 0 && r < 1, "Sys_Random out of range: " + r);
         out.push(r);
       }
@@ -241,7 +241,7 @@ Deno.test("Sys_Random repeats its sequence for a seed and differs between seeds"
     assert(draw(1) !== draw(2), "seeds 1 and 2 gave the same sequence");
     assert(draw(0) !== draw(1), "seeds 0 and 1 gave the same sequence");
   } finally {
-    Sys_SetRandomSeed(null);
+    sysSetRandomSeed(null);
   }
 });
 
@@ -250,37 +250,37 @@ Deno.test("Sys_Random uses Math.random until seeded and after Sys_SetRandomSeed(
   try {
     Math.random = () => 0.25;
     assert(
-      Sys_Random() === 0.25,
+      sysRandom() === 0.25,
       "unseeded Sys_Random did not call Math.random",
     );
-    Sys_SetRandomSeed(7);
-    assert(Sys_Random() !== 0.25, "seeded Sys_Random called Math.random");
-    Sys_SetRandomSeed(null);
+    sysSetRandomSeed(7);
+    assert(sysRandom() !== 0.25, "seeded Sys_Random called Math.random");
+    sysSetRandomSeed(null);
     assert(
-      Sys_Random() === 0.25,
+      sysRandom() === 0.25,
       "Sys_SetRandomSeed( null ) did not restore Math.random",
     );
   } finally {
     Math.random = realRandom;
-    Sys_SetRandomSeed(null);
+    sysSetRandomSeed(null);
   }
 });
 
 Deno.test("Sys_SetClockOverride replaces the wall clock until cleared", () => {
   try {
     let t = 12.5;
-    Sys_SetClockOverride(() => t);
+    sysSetClockOverride(() => t);
     assert(
-      Sys_FloatTime() === 12.5 && Sys_DoubleTime() === 12.5,
+      sysFloatTime() === 12.5 && sysDoubleTime() === 12.5,
       "override not used",
     );
     t += 0.1;
-    assert(Sys_FloatTime() === t, "override not read on each call");
-    Sys_SetClockOverride(null);
+    assert(sysFloatTime() === t, "override not read on each call");
+    sysSetClockOverride(null);
     const now = performance.now() / 1000;
-    assert(Math.abs(Sys_FloatTime() - now) < 1, "wall clock not restored");
+    assert(Math.abs(sysFloatTime() - now) < 1, "wall clock not restored");
   } finally {
-    Sys_SetClockOverride(null);
+    sysSetClockOverride(null);
   }
 });
 

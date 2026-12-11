@@ -20,7 +20,7 @@
 // Lobby frames are [type:1][length:2 LE][data], one per WebSocket message,
 // as in src/platform/browser/net/net_websocket.ts.
 
-import { net_port, type NetPort } from "../../net/net_framing.ts";
+import { type NetPort, netPort } from "../../net/net_framing.ts";
 import {
   rtcHandleSignal,
   type RTCLobbyError,
@@ -31,10 +31,10 @@ import { turnstileCancel, turnstileGetToken } from "../turnstile.ts";
 import { hostHiddenSetHosting } from "../host_hidden.ts";
 
 const conPrintf = (...args: Parameters<NetPort["conPrintf"]>) =>
-  net_port.conPrintf(...args);
+  netPort.conPrintf(...args);
 const conDPrintf = (...args: Parameters<NetPort["conDPrintf"]>) =>
-  net_port.conDPrintf(...args);
-const cvarSet = (name: string, val: string) => net_port.cvarSet(name, val);
+  netPort.conDPrintf(...args);
+const cvarSet = (name: string, val: string) => netPort.cvarSet(name, val);
 
 /** The lobby's record of a room (lobby/lobby_rtc.ts); id is its code */
 export interface RTCLobbyRoom {
@@ -455,7 +455,7 @@ export function rtcLobbyCanHost(): boolean {
 }
 
 function _rtcLobbyPlayerCount(): number {
-  const server = net_port.getServer();
+  const server = netPort.getServer();
   return server !== null ? server.activeClients : 0;
 }
 
@@ -492,7 +492,7 @@ export async function rtcLobbyHostRoom(
   const deadline = Date.now() + RTCLOBBY_SPAWN_TIMEOUT_MS;
   for (;;) {
     if (token !== hostToken) throw _rtcLobbyCancelled();
-    const server = net_port.getServer();
+    const server = netPort.getServer();
 
     // The caller queued one map: a second spawn, or another map, means
     // the room's game ended before it registered and something else runs
@@ -528,7 +528,7 @@ export async function rtcLobbyHostRoom(
   // it as a boolean.
   hostArmed = true;
 
-  const server = net_port.getServer();
+  const server = netPort.getServer();
   const request: RTCLobbyHostRequest = {
     map: server !== null ? server.name : "",
     maxPlayers: server !== null ? server.maxClients : 0,

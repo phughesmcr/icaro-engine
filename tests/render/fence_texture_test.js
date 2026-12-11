@@ -13,7 +13,7 @@ const model_mod = await import("../../src/core/model/model.ts");
 const { TexMgr_AlphaEdgeFix } = await import("../../src/core/draw/image.ts");
 const bspfile = await import("../../src/core/model/bspfile.ts");
 const { COM_AddPack } = await import("../../src/core/pak/pak.ts");
-const { d_8to24table, vid } = await import("../../src/platform/vid_state.ts");
+const { d8to24table, vid } = await import("../../src/platform/vid_state.ts");
 const { TR_BindClient } = await import("../support/render_bind.js");
 TR_BindClient();
 
@@ -137,20 +137,20 @@ function loadTextures(textures) {
 }
 
 // A palette where every entry has its own colour: (i, 255 - i, 7i), opaque
-// but for 255 (VID_SetPalette's d_8to24table)
+// but for 255 (vidSetPalette's d8to24table)
 function withPalette(fn) {
-  const saved = d_8to24table.slice();
+  const saved = d8to24table.slice();
   const savedFullbright = vid.fullbright;
   try {
     for (let i = 0; i < 256; i++) {
       const a = i === 255 ? 0 : 255;
-      d_8to24table[i] = (i | ((255 - i) << 8) | (((i * 7) & 255) << 16) |
+      d8to24table[i] = (i | ((255 - i) << 8) | (((i * 7) & 255) << 16) |
         (a << 24)) >>> 0;
     }
     vid.fullbright = 224;
     fn();
   } finally {
-    d_8to24table.set(saved);
+    d8to24table.set(saved);
     vid.fullbright = savedFullbright;
   }
 }

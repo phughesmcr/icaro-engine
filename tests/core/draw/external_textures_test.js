@@ -16,7 +16,9 @@ const upload = await import("../../../src/render/gl_model_upload.ts");
 const {
   Image_FindExternal,
   Image_LoadExternal,
+  Image_LoadPCX,
   Image_LoadTGA,
+  QSS_IMAGE_EXTENSIONS,
   TexMgr_AlphaEdgeFix,
 } = await import("../../../src/core/draw/image.ts");
 const { COM_AddPack } = await import("../../../src/core/pak/pak.ts");
@@ -99,7 +101,7 @@ function loadMap(base, map) {
   addFiles([[name, bytes]]);
   const oldFullbright = vid.fullbright;
   try {
-    vid.fullbright = 224; // VID_SetPalette's value; tests never run it
+    vid.fullbright = 224; // vidSetPalette's value; tests never run it
     return model_mod.Mod_ForName(name, true);
   } finally {
     vid.fullbright = oldFullbright;
@@ -115,7 +117,7 @@ const GREEN = [0, 255, 0, 255];
 const BLUE = [0, 0, 255, 255];
 const GLOW = [200, 100, 50, 255];
 
-Deno.test("Image_FindExternal takes png, then tga, then jpg (Ironwail)", () => {
+Deno.test("Image_FindExternal takes png, tga, jpg, then pcx (Ironwail)", () => {
   addFiles([
     ["textures/__order_a.jpg", new Uint8Array(4)],
     ["textures/__order_a.tga", new Uint8Array(4)],
@@ -555,4 +557,78 @@ Deno.test("TexMgr_AlphaEdgeFix replaces transparent fringe RGB with opaque neigh
   TexMgr_AlphaEdgeFix(a, 2, 1);
 
   assertJson(Array.from(a), [20, 200, 40, 0, 20, 200, 40, 255], "image.ts");
+});
+
+// A 3 x 2 PCX: an odd width, so each line ends in a padding byte
+function pcx() {
+  const lines = [
+    // a run of two of colour 1, colour 2 (itself >= 0xc0 would need a run), pad
+    0xc2,
+    1,
+    2,
+    0,
+    // colour 200 as a run of one, then a run of two, then pad
+    0xc1,
+    200,
+    0xc2,
+    2,
+    0,
+  ];
+  const bytes = new Uint8Array(128 + lines.length + 768);
+  bytes.set([0x0a, 5, 1, 8]);
+  bytes[8] = 2; // xmax
+  bytes[10] = 1; // ymax
+  bytes[65] = 1; // planes
+  bytes[66] = 4; // bytes per line
+  bytes.set(lines, 128);
+  const palette = 128 + lines.length;
+  bytes.set(RED.slice(0, 3), palette + 1 * 3);
+  bytes.set(GREEN.slice(0, 3), palette + 2 * 3);
+  bytes.set(BLUE.slice(0, 3), palette + 200 * 3);
+  return bytes;
+}
+
+Deno.test("Image_LoadPCX reads runs, padded lines and the end palette", () => {
+  const image = Image_LoadPCX(pcx(), "a.pcx");
+  assertEqual(image.width, 3, "width");
+  assertEqual(image.height, 2, "height");
+  assertJson(
+    [...image.data],
+    [RED, RED, GREEN, BLUE, GREEN, GREEN].flat(),
+    "texels",
+  );
+});
+
+Deno.test("Image_LoadPCX refuses a bad header or an impossible size", () => {
+  const version = pcx();
+  version[1] = 3;
+  assertEqual(Image_LoadPCX(version), null, "version");
+  const huge = pcx();
+  huge.set([0xff, 0xff, 0xff, 0xff], 8);
+  assertEqual(Image_LoadPCX(huge), null, "size");
+  const lines = pcx();
+  lines.set([0xff, 0xff], 66);
+  lines.set([0xff, 0xff], 10);
+  assertEqual(Image_LoadPCX(lines), null, "line length");
+  assertEqual(Image_LoadPCX(new Uint8Array(100)), null, "short");
+});
+
+Deno.test("a .pcx and a .jpeg are found, in each caller's order", async () => {
+  addFiles([
+    ["textures/__more_a.pcx", pcx()],
+    ["textures/__more_b.jpeg", new Uint8Array(4)],
+    ["textures/__more_b.pcx", pcx()],
+    ["textures/__more_c.png", new Uint8Array(4)],
+    ["textures/__more_c.tga", new Uint8Array(4)],
+  ]);
+  const found = (name, order) => Image_FindExternal("textures/" + name, order);
+  assertEqual(found("__more_a"), "textures/__more_a.pcx", "pcx");
+  assertEqual(found("__more_b"), "textures/__more_b.jpeg", "jpeg before pcx");
+  assertEqual(
+    found("__more_c", QSS_IMAGE_EXTENSIONS),
+    "textures/__more_c.tga",
+    "Quakespasm-Spiked takes tga before png",
+  );
+  const image = await Image_LoadExternal("textures/__more_a.pcx");
+  assertEqual(image.width, 3, "decoded without the browser");
 });

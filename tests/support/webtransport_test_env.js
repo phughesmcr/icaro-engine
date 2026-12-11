@@ -5,7 +5,7 @@
 const {
   netFraming,
   netQsocket,
-  net_message,
+  netMessage,
   setupNetServer,
   delay,
   waitFor,
@@ -73,7 +73,7 @@ export async function rawClient(pair, { hello = true } = {}) {
   const stream = await pair.client.createBidirectionalStream();
   const writer = stream.writable.getWriter();
   const frames = new FrameReader(stream.readable.getReader());
-  if (hello) await writer.write(netFraming.WT_BuildHelloFrame());
+  if (hello) await writer.write(netFraming.wtBuildHelloFrame());
   return { pair, writer, frames };
 }
 
@@ -96,7 +96,7 @@ export async function connectRaw(ip = null) {
   const { pair, accepted } = openSession(ip);
   const client = await rawClient(pair);
   await accepted;
-  const reply = netFraming.WT_ParseHandshakeReply(await client.frames.read());
+  const reply = netFraming.wtParseHandshakeReply(await client.frames.read());
   return { ...client, reply };
 }
 
@@ -159,7 +159,7 @@ export function drainMessages(sock) {
 
     results.push({
       ret,
-      payload: net_message.data.slice(0, net_message.cursize),
+      payload: netMessage.data.slice(0, netMessage.cursize),
     });
   }
 }

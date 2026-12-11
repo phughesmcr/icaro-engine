@@ -2,7 +2,7 @@
 // synthetic
 // frame times: no renderer, no browser.
 
-// vid.ts alone hits a pre-existing import cycle (render.ts vrect_t TDZ)
+// vid.ts alone hits a pre-existing import cycle (render.ts VRect TDZ)
 await import("../../src/render/gl_rsurf.ts");
 const {
   dynresExpected,
@@ -14,7 +14,7 @@ const {
   DYNRES_UP_DELAY,
   DYNRES_UP_DELAY_MAX,
 } = await import("../../src/render/vid_dynres.ts");
-const { vid_state } = await import("../../src/platform/vid_state.ts");
+const { vidState } = await import("../../src/platform/vid_state.ts");
 
 /**
  * Feeds frames for `seconds`. `interval` is a number or a function of the
@@ -383,14 +383,14 @@ Deno.test("VID_SetDynamicScale multiplies ?scale= and skips XR", async () => {
   const vid = await import("../../src/platform/browser/vid.ts");
   withRenderer(0.5, (r, calls) => {
     vid.vidSetDynamicScale(0.7);
-    if (!near(vid_state.vid_renderscale, 0.35)) throw new Error("product");
+    if (!near(vidState.vidRenderScale, 0.35)) throw new Error("product");
     if (calls.length !== 1 || !near(calls[0], 2 * 0.35)) {
       throw new Error(`setPixelRatio ${calls}`);
     }
     r.xr.isPresenting = true;
     vid.vidSetDynamicScale(1);
     if (calls.length !== 1) throw new Error("XR presenting: left alone");
-    if (!near(vid_state.vid_renderscale, 0.5)) {
+    if (!near(vidState.vidRenderScale, 0.5)) {
       throw new Error("scale still kept");
     }
   });
@@ -419,11 +419,11 @@ Deno.test("VID_DynResFrame puts the full scale back when off or held", async () 
 });
 
 Deno.test("VID_DynResFrame caps the expected rate on touch devices", () => {
-  const touch = vid_state.touch_primary;
+  const touch = vidState.touchPrimary;
   try {
     withRenderer(1, () => {
       vid_dynres.value = 1;
-      vid_state.touch_primary = true;
+      vidState.touchPrimary = true;
       Object.assign(dynresState, dynresNewState());
       let now = 100;
       for (const [hz, seconds] of [[120, 5], [60, 10]]) {
@@ -437,7 +437,7 @@ Deno.test("VID_DynResFrame caps the expected rate on touch devices", () => {
       }
     });
   } finally {
-    vid_state.touch_primary = touch;
+    vidState.touchPrimary = touch;
     Object.assign(dynresState, dynresNewState());
   }
 });

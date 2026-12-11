@@ -185,7 +185,7 @@ export interface LoadPackOptions {
   /** Optional console printf sink for `"Added packfile ..."` messages. */
   conPrintf?: (fmt: string, ...args: unknown[]) => void;
   /**
-   * Optional fatal-error callback (wired to `Sys_Error` by `src/core/pak/pak.ts`).
+   * Optional fatal-error callback (wired to `sysError` by `src/core/pak/pak.ts`).
    * When omitted, throws a `PakError` with the matching `code` and message.
    */
   fatalError?: (message: string, code: PakErrorCode) => never;
@@ -388,7 +388,7 @@ export function loadPackFile(
   const dirofs = view.getInt32(4, true);
   const dirlen = view.getInt32(8, true);
   // QuakeSpasm Quake/common.c COM_LoadPackFile: a negative directory, or one
-  // that can't be read in full, is a Sys_Error
+  // that can't be read in full, is a sysError
   if (dirofs < 0 || dirlen < 0) {
     reportFatal(
       "Invalid packfile " + filename + " (dirlen: " + dirlen + ", dirofs: " +

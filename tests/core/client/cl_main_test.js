@@ -21,7 +21,7 @@ const { Mod_FindName } = await import(
   "../../../src/core/model/mod_shared.ts"
 );
 const { sv } = await import("../../../src/core/server/server.ts");
-const { AUDIO_RegisterDriver } = await import(
+const { audioRegisterDriver } = await import(
   "../../../src/platform/ports/audio_port.ts"
 );
 const { cls, cl, clEntities } = await import(
@@ -586,11 +586,11 @@ function withFakeServer(queue, fn) {
     svactive: sv.active,
   };
   const savedMessage = {
-    data: net_framing.net_message.data,
-    maxsize: net_framing.net_message.maxsize,
-    cursize: net_framing.net_message.cursize,
+    data: net_framing.netMessage.data,
+    maxsize: net_framing.netMessage.maxsize,
+    cursize: net_framing.netMessage.cursize,
   };
-  const savedCommonMessage = msgState.net_message;
+  const savedCommonMessage = msgState.netMessage;
   const savedClientMessage = {
     data: cls.message.data,
     maxsize: cls.message.maxsize,
@@ -605,8 +605,8 @@ function withFakeServer(queue, fn) {
         return 0;
       }
       const msg = queue.shift();
-      szClear(net_framing.net_message);
-      szWrite(net_framing.net_message, msg.bytes, msg.bytes.length);
+      szClear(net_framing.netMessage);
+      szWrite(net_framing.netMessage, msg.bytes, msg.bytes.length);
       return msg.reliable ? 1 : 2;
     },
     qSendMessage(_sock, data) {
@@ -632,9 +632,9 @@ function withFakeServer(queue, fn) {
     sv.active = false;
     szAlloc(cls.message, 1024);
 
-    msgState.net_message = net_framing.net_message;
-    net_framing.net_message.data = new Uint8Array(1024);
-    net_framing.net_message.maxsize = 1024;
+    msgState.netMessage = net_framing.netMessage;
+    net_framing.netMessage.data = new Uint8Array(1024);
+    net_framing.netMessage.maxsize = 1024;
 
     fn();
     return sent;
@@ -650,10 +650,10 @@ function withFakeServer(queue, fn) {
     cls.message.data = savedClientMessage.data;
     cls.message.maxsize = savedClientMessage.maxsize;
     szClear(cls.message);
-    net_framing.net_message.data = savedMessage.data;
-    net_framing.net_message.maxsize = savedMessage.maxsize;
-    net_framing.net_message.cursize = savedMessage.cursize;
-    msgState.net_message = savedCommonMessage;
+    net_framing.netMessage.data = savedMessage.data;
+    net_framing.netMessage.maxsize = savedMessage.maxsize;
+    net_framing.netMessage.cursize = savedMessage.cursize;
+    msgState.netMessage = savedCommonMessage;
   }
 }
 
@@ -666,19 +666,19 @@ Deno.test("CL_KeepaliveMessage reads queued datagrams and sends a nop", () => {
 
   const sent = withFakeServer(queue, () => {
     // the message being parsed (clParseServerInfo's)
-    szClear(net_framing.net_message);
-    szWrite(net_framing.net_message, new Uint8Array([9, 8, 7]), 3);
+    szClear(net_framing.netMessage);
+    szWrite(net_framing.netMessage, new Uint8Array([9, 8, 7]), 3);
 
     clKeepaliveMessage();
 
     assertEqual(queue.length, 0, "queued messages read");
     assertEqual(
-      net_framing.net_message.cursize,
+      net_framing.netMessage.cursize,
       3,
       "net_message size restored",
     );
     assertEqual(
-      Array.from(net_framing.net_message.data.subarray(0, 3)).join(","),
+      Array.from(net_framing.netMessage.data.subarray(0, 3)).join(","),
       "9,8,7",
       "net_message data restored",
     );
@@ -695,7 +695,7 @@ Deno.test("CL_KeepaliveMessage errors on a reliable message", () => {
   // hostError disconnects through the ClientHost hostInit installs
   const unbind = TC_BindClientHost({ clDisconnect });
   withFakeServer(queue, () => {
-    szClear(net_framing.net_message);
+    szClear(net_framing.netMessage);
     let thrown = null;
     try {
       clKeepaliveMessage();
@@ -720,7 +720,7 @@ Deno.test("CL_KeepaliveMessage errors on a reliable message", () => {
 Deno.test("CL_Disconnect stops the music (QuakeSpasm CL_Disconnect)", () => {
   let stops = 0;
   const state = cls.state;
-  AUDIO_RegisterDriver({
+  audioRegisterDriver({
     play() {},
     pause() {},
     resume() {},

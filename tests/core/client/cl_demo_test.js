@@ -74,10 +74,10 @@ Deno.test("demo recording writes each received non-keepalive message", async () 
   const oldDriver = net.netDrivers[7];
   const driver = {};
   net.netDrivers[7] = driver;
-  const oldCommonNetMessage = msgState.net_message;
-  const oldNetData = net_framing.net_message.data;
-  const oldNetMaxsize = net_framing.net_message.maxsize;
-  const oldNetCursize = net_framing.net_message.cursize;
+  const oldCommonNetMessage = msgState.netMessage;
+  const oldNetData = net_framing.netMessage.data;
+  const oldNetMaxsize = net_framing.netMessage.maxsize;
+  const oldNetCursize = net_framing.netMessage.cursize;
   const oldState = cls.state;
   const oldNetcon = cls.netcon;
   const oldPlayback = cls.demoplayback;
@@ -114,8 +114,8 @@ Deno.test("demo recording writes each received non-keepalive message", async () 
   });
 
   try {
-    common.szAlloc(net_framing.net_message, 256);
-    msgState.net_message = net_framing.net_message;
+    common.szAlloc(net_framing.netMessage, 256);
+    msgState.netMessage = net_framing.netMessage;
     cls.state = ca_disconnected;
     cls.demoplayback = false;
     cls.netcon = {
@@ -125,19 +125,19 @@ Deno.test("demo recording writes each received non-keepalive message", async () 
     };
     cl.viewangles.set([12.5, -90.25, 3.75]);
     driver.qGetMessage = () => {
-      common.szClear(net_framing.net_message);
+      common.szClear(net_framing.netMessage);
       if (messageIndex++ === 0) {
-        net_framing.net_message.data[0] = svc_nop;
-        net_framing.net_message.cursize = 1;
+        net_framing.netMessage.data[0] = svc_nop;
+        net_framing.netMessage.cursize = 1;
         return 1;
       }
       if (messageIndex === 2) {
-        net_framing.net_message.data.set([0x10, 0x20, 0x30], 0);
-        net_framing.net_message.cursize = 3;
+        net_framing.netMessage.data.set([0x10, 0x20, 0x30], 0);
+        net_framing.netMessage.cursize = 3;
         return 2;
       }
-      net_framing.net_message.data.set([0x40, 0x50], 0);
-      net_framing.net_message.cursize = 2;
+      net_framing.netMessage.data.set([0x40, 0x50], 0);
+      net_framing.netMessage.cursize = 2;
       return 1;
     };
 
@@ -191,10 +191,10 @@ Deno.test("demo recording writes each received non-keepalive message", async () 
       demo.clStopF();
     }
     net.netDrivers[7] = oldDriver;
-    net_framing.net_message.data = oldNetData;
-    net_framing.net_message.maxsize = oldNetMaxsize;
-    net_framing.net_message.cursize = oldNetCursize;
-    msgState.net_message = oldCommonNetMessage;
+    net_framing.netMessage.data = oldNetData;
+    net_framing.netMessage.maxsize = oldNetMaxsize;
+    net_framing.netMessage.cursize = oldNetCursize;
+    msgState.netMessage = oldCommonNetMessage;
     cls.state = oldState;
     cls.netcon = oldNetcon;
     cls.demoplayback = oldPlayback;
@@ -328,7 +328,7 @@ function startDemo(map, second) {
 
   const start = cls.demopos;
   assertEqual(demo.clGetMessage(), 1, "serverinfo message read");
-  vid.recalc_refdef = 0;
+  vid.recalcRefdef = 0;
   clParseServerMessage();
   return start;
 }
@@ -338,7 +338,7 @@ function assertHolding(start, map) {
   assertEqual(cls.demoplayback, true, "still playing");
   assertEqual(cls.demopos, start, "rewound to the serverinfo message");
   assertEqual(cls.signon, 0, "rest of the message (svc_signonnum) discarded");
-  assertEqual(Boolean(vid.recalc_refdef), true, "serverinfo recalcs refdef");
+  assertEqual(Boolean(vid.recalcRefdef), true, "serverinfo recalcs refdef");
   assertEqual(
     printed.includes("Fetching " + map + "...\n"),
     true,
@@ -349,11 +349,11 @@ function assertHolding(start, map) {
 }
 
 async function withDemo(fn) {
-  const oldMessage = msgState.net_message;
+  const oldMessage = msgState.netMessage;
   const message = new common.SizeBuf();
   message.data = new Uint8Array(1024);
   message.maxsize = 1024;
-  msgState.net_message = message;
+  msgState.netMessage = message;
   const saved = { demonum: cls.demonum, signon: cls.signon };
   const tempDir = await Deno.makeTempDir();
   try {
@@ -362,7 +362,7 @@ async function withDemo(fn) {
     demo.clStopPlayback();
     cls.demonum = saved.demonum;
     cls.signon = saved.signon;
-    msgState.net_message = oldMessage;
+    msgState.netMessage = oldMessage;
     COM_SetLooseFileBasePath("static/");
     await Deno.remove(tempDir, { recursive: true });
   }
@@ -382,7 +382,7 @@ Deno.test("a demo holds for a loose map, then reads its serverinfo again", async
     assertEqual(cls.demoplayback, true, "still playing");
     assertEqual(COM_FindFile(map) !== null, true, "map fetched");
     assertEqual(
-      msgState.net_message.data[0],
+      msgState.netMessage.data[0],
       svc_serverinfo,
       "the same message",
     );
@@ -469,11 +469,11 @@ Deno.test("a fetch that ends after the demo was replaced leaves the new demo alo
 });
 
 Deno.test("intermission, finale and cutscene recalc the refdef", () => {
-  const oldMessage = msgState.net_message;
+  const oldMessage = msgState.netMessage;
   const message = new common.SizeBuf();
   message.data = new Uint8Array(64);
   message.maxsize = 64;
-  msgState.net_message = message;
+  msgState.netMessage = message;
   try {
     for (
       const [name, bytes] of [
@@ -482,15 +482,15 @@ Deno.test("intermission, finale and cutscene recalc the refdef", () => {
         ["svc_cutscene", [svc_cutscene, 0]],
       ]
     ) {
-      vid.recalc_refdef = 0;
+      vid.recalcRefdef = 0;
       message.data.set(bytes);
       message.cursize = bytes.length;
       clParseServerMessage();
-      assertEqual(Boolean(vid.recalc_refdef), true, name);
+      assertEqual(Boolean(vid.recalcRefdef), true, name);
     }
   } finally {
-    msgState.net_message = oldMessage;
-    vid.recalc_refdef = 0;
+    msgState.netMessage = oldMessage;
+    vid.recalcRefdef = 0;
   }
 });
 
@@ -510,11 +510,11 @@ function demoDataDemoPause() {
 
 Deno.test("pause during a demo freezes it, and a second pause resumes", () => {
   const { cl, cls } = client;
-  const oldMessage = msgState.net_message;
+  const oldMessage = msgState.netMessage;
   const message = new common.SizeBuf();
   message.data = new Uint8Array(16);
   message.maxsize = 16;
-  msgState.net_message = message;
+  msgState.netMessage = message;
   try {
     demo.clPlayDemoFromData(demoDataDemoPause());
     assertEqual(cls.demoplayback, true, "playing");
@@ -544,7 +544,7 @@ Deno.test("pause during a demo freezes it, and a second pause resumes", () => {
     assertEqual(cls.demopaused, false, "stop clears demopaused");
     assertEqual(Boolean(cl.paused), false, "stop clears cl.paused");
   } finally {
-    msgState.net_message = oldMessage;
+    msgState.netMessage = oldMessage;
     client.cls.demoplayback = false;
     client.cls.demodata = null;
     client.cls.state = client_host.ca_disconnected;
@@ -574,11 +574,11 @@ cmd.cmdInit();
 host_cmd.hostInitCommands(quakeGame);
 
 Deno.test("a demo message with a negative or oversized length is a Host_Error, not a Sys_Error", () => {
-  const oldMessage = msgState.net_message;
+  const oldMessage = msgState.netMessage;
   const message = new common.SizeBuf();
   message.data = new Uint8Array(16);
   message.maxsize = 16;
-  msgState.net_message = message;
+  msgState.netMessage = message;
   try {
     for (const size of [-1, 0x7fffffff]) {
       const data = new Uint8Array(32);
@@ -598,7 +598,7 @@ Deno.test("a demo message with a negative or oversized length is a Host_Error, n
       assertEqual(client.cls.demoplayback, false, "playback stopped");
     }
   } finally {
-    msgState.net_message = oldMessage;
+    msgState.netMessage = oldMessage;
     client.cls.demoplayback = false;
     client.cls.demodata = null;
     client.cls.state = client_host.ca_disconnected;

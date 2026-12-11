@@ -36,14 +36,14 @@ import {
   udSaveSlot,
 } from "../../../src/platform/browser/userdata.ts";
 import {
-  Storage_GetStoreOpener,
-  Storage_RegisterStoreOpener,
+  storageGetStoreOpener,
+  storageRegisterStoreOpener,
 } from "../../../src/platform/ports/storage_port.ts";
 import { comArgsState } from "../../../src/core/common/com_args_state.ts";
-import { Products_Set } from "../../../src/platform/ports/products_port.ts";
+import { productsSet } from "../../../src/platform/ports/products_port.ts";
 import { quakeProducts } from "../../../src/games/quake/products.ts";
 
-Products_Set(quakeProducts);
+productsSet(quakeProducts);
 
 // A pack of entries [ name, string or Uint8Array ]: header, bodies, directory
 function makePak(entries) {
@@ -383,8 +383,8 @@ Deno.test("UD_LaunchURL and UD_LauncherURL keep what isn't content", () => {
 // Runs udImport against a store in memory; returns its result and keys
 async function importInto(files, mod, keys = []) {
   const map = new Map(keys.map((k) => [k, new Blob(["PACK"])]));
-  const saved = Storage_GetStoreOpener();
-  Storage_RegisterStoreOpener(() =>
+  const saved = storageGetStoreOpener();
+  storageRegisterStoreOpener(() =>
     Promise.resolve({
       kind: "memory",
       list: () =>
@@ -404,7 +404,7 @@ async function importInto(files, mod, keys = []) {
     const result = await udImport(files, mod);
     return { ...result, keys: [...map.keys()].sort().join(" ") };
   } finally {
-    Storage_RegisterStoreOpener(saved);
+    storageRegisterStoreOpener(saved);
   }
 }
 

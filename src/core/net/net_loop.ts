@@ -2,9 +2,9 @@
 // loopback network driver
 
 import { conPrintf, szClear, szWrite } from "../common/common.ts";
-import { Sys_Error } from "../../platform/sys.ts";
+import { sysError } from "../../platform/sys.ts";
 import { hostcache, hostname, type NetSocket } from "./net.ts";
-import { NET_MAXMESSAGE, net_message } from "../../platform/net/net_framing.ts";
+import { NET_MAXMESSAGE, netMessage } from "../../platform/net/net_framing.ts";
 import type {
   NetReceived,
   NetSent,
@@ -176,8 +176,8 @@ export function loopGetMessage(sock: NetSocket): NetReceived {
   const ret = sock.receiveMessage[0] === 1 ? 1 : 2;
   const length = sock.receiveMessage[1] + (sock.receiveMessage[2] << 8);
   // alignment byte skipped here
-  szClear(net_message);
-  szWrite(net_message, sock.receiveMessage.subarray(4, 4 + length), length);
+  szClear(netMessage);
+  szWrite(netMessage, sock.receiveMessage.subarray(4, 4 + length), length);
 
   const alignedLength = intAlign(length + 4);
   sock.receiveMessageLength -= alignedLength;
@@ -211,7 +211,7 @@ export function loopSendMessage(sock: NetSocket, data: SizeBufLike): NetSent {
   const bufferLength = peer.receiveMessageLength;
 
   if ((bufferLength + data.cursize + 4) > LOOP_QUEUE_BYTES) {
-    Sys_Error("Loop_SendMessage: overflow\n");
+    sysError("Loop_SendMessage: overflow\n");
   }
 
   const offset = bufferLength;

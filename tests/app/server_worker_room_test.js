@@ -27,7 +27,7 @@ const { clientHostState } = await import(
 const { localServer } = await import("../../src/core/host/local_server.ts");
 const { netState } = await import("../../src/core/net/net_state.ts");
 const rtc = await import("../../src/platform/browser/net/net_webrtc.ts");
-const { WT_BuildHelloFrame, WT_HANDSHAKE_REJECT, WT_ParseHandshakeReply } =
+const { wtBuildHelloFrame, WT_HANDSHAKE_REJECT, wtParseHandshakeReply } =
   await import("../../src/platform/net/net_framing.ts");
 const { GD_BASE_MAPS } = await import("../../gamedata/game_data.ts");
 const { TD_WithBasePak } = await import("../support/test_data.js");
@@ -86,7 +86,7 @@ async function rawHello(joinerId) {
   await waitFor(() => answers.length > 0, 1000, "answer to " + joinerId);
   await pc.setRemoteDescription(answers[0]);
   await waitFor(() => reliable.readyState === "open", 1000, "channel open");
-  reliable.send(WT_BuildHelloFrame().subarray(2).slice());
+  reliable.send(wtBuildHelloFrame().subarray(2).slice());
   await waitFor(() => received.length > 0, 2000, "reply to " + joinerId);
   return received[0];
 }
@@ -152,7 +152,7 @@ Deno.test("a room's server in a Worker keeps its own time and takes joiners the 
 
     // The room is full: the Worker's server refuses a second joiner's hello
     // (played by hand: this module's driver has one client connection)
-    const reply = WT_ParseHandshakeReply(await rawHello("joiner2"));
+    const reply = wtParseHandshakeReply(await rawHello("joiner2"));
     assertEqual(reply.status, WT_HANDSHAKE_REJECT, "second joiner refused");
     assert(reply.reason.includes("Server is full"), reply.reason);
     assertEqual(localServer().activeClients, 2, "the first stays");

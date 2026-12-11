@@ -88,7 +88,7 @@ import {
 import { rtcRelayWorker } from "../platform/browser/net/net_rtcrelay.ts";
 import {
   type SettingsStore,
-  Storage_RegisterSettings,
+  storageRegisterSettings,
 } from "../platform/ports/storage_port.ts";
 import { chooseGame, gameContent, type GameName, games } from "./games.ts";
 import {
@@ -233,7 +233,7 @@ async function start(init: SW_Init): Promise<void> {
 
   const { map, store } = createStore(init.saves);
   saveMap = map;
-  Storage_RegisterSettings(store);
+  storageRegisterSettings(store);
   // As the dedicated server: no draw data, skins or .lit
   Mod_SetLoadClientAssets(false);
   setLocalClient(pageClient);

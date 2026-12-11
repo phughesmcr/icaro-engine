@@ -5,7 +5,7 @@
 // browser-room lobby (rtcLobby) and the per-IP session cap. New module, with
 // no C counterpart.
 
-import { Sys_Printf } from "../src/platform/sys.ts";
+import { sysPrintf } from "../src/platform/sys.ts";
 import {
   Lobby_WantsRtcRooms,
   RTC_LOBBY_LIMITS,
@@ -237,7 +237,7 @@ export async function handleLobbyRequest(
   address: string,
 ): Promise<LobbyMessage | null> {
   if (msg.data.length > LIMITS.maxRequestBytes) {
-    Sys_Printf(
+    sysPrintf(
       "Oversized lobby request (%d bytes) from %s\n",
       msg.data.length,
       address,
@@ -252,7 +252,7 @@ export async function handleLobbyRequest(
       if (Lobby_WantsRtcRooms(msg.data)) {
         rooms.push(...rtcLobby.listRooms(Date.now()));
       }
-      Sys_Printf("LIST from %s: %d rooms\n", address, rooms.length);
+      sysPrintf("LIST from %s: %d rooms\n", address, rooms.length);
       return {
         type: LOBBY_ROOMS,
         data: new TextEncoder().encode(JSON.stringify(rooms)),
@@ -264,7 +264,7 @@ export async function handleLobbyRequest(
       try {
         parsed = parseCreateConfig(msg.data);
       } catch (e) {
-        Sys_Printf(
+        sysPrintf(
           "CREATE from %s rejected: %s\n",
           address,
           (e as Error).message,
@@ -287,7 +287,7 @@ export async function handleLobbyRequest(
       });
       if (admission !== null) {
         const challenged = "challenge" in admission;
-        Sys_Printf(
+        sysPrintf(
           "CREATE from %s: %s\n",
           address,
           challenged ? "Turnstile token requested" : admission.error,
@@ -301,10 +301,10 @@ export async function handleLobbyRequest(
       const result = await RoomManager_CreateRoom({ ...config, owner: ip });
       const room = result === null ? null : RoomManager_GetRoom(result.id);
       if (room === null) {
-        Sys_Printf("CREATE from %s failed\n", address);
+        sysPrintf("CREATE from %s failed\n", address);
         return errorReply("Unable to create room right now. Please try again.");
       }
-      Sys_Printf(
+      sysPrintf(
         "Room %s created on port %d for %s\n",
         room.id,
         room.port,
@@ -319,7 +319,7 @@ export async function handleLobbyRequest(
       if (RTC_ROOM_CODE_PATTERN.test(roomId)) {
         // serveLobbySocket hands these to rtcLobby; this is the
         // WebTransport lobby, which can't keep the socket open
-        Sys_Printf(
+        sysPrintf(
           "JOIN %s from %s: browser-hosted room, not over WebTransport\n",
           roomId,
           address,
@@ -344,7 +344,7 @@ export async function handleLobbyRequest(
         room === null && ROOM_ID_PATTERN.test(roomId) &&
         turnstileConfig !== null
       ) {
-        Sys_Printf(
+        sysPrintf(
           "JOIN %s from %s: not re-creating an expired room without Turnstile\n",
           roomId,
           address,
@@ -354,7 +354,7 @@ export async function handleLobbyRequest(
         if (denied !== null) {
           errorMsg = denied;
         } else {
-          Sys_Printf(
+          sysPrintf(
             "Auto-creating room for link ID %s (from %s)\n",
             roomId,
             address,
@@ -378,7 +378,7 @@ export async function handleLobbyRequest(
       }
 
       if (room === null) {
-        Sys_Printf(
+        sysPrintf(
           "JOIN %s from %s failed: %s\n",
           JSON.stringify(roomId.slice(0, 16)),
           address,
@@ -387,7 +387,7 @@ export async function handleLobbyRequest(
         return errorReply(errorMsg);
       }
       if (room.playerCount >= room.maxPlayers) {
-        Sys_Printf(
+        sysPrintf(
           "JOIN %s from %s rejected: full (%d/%d)\n",
           roomId,
           address,
@@ -399,12 +399,12 @@ export async function handleLobbyRequest(
             " players)",
         );
       }
-      Sys_Printf("JOIN %s from %s: port %d\n", room.id, address, room.port);
+      sysPrintf("JOIN %s from %s: port %d\n", room.id, address, room.port);
       return roomInfoReply(room);
     }
 
     default:
-      Sys_Printf("Unknown lobby message type %d from %s\n", msg.type, address);
+      sysPrintf("Unknown lobby message type %d from %s\n", msg.type, address);
       return null;
   }
 }
@@ -426,7 +426,7 @@ export function reserveLobbySession(
 ): (() => void) | null {
   const release = lobbySessions.reserve(ip);
   if (release === null) {
-    Sys_Printf(
+    sysPrintf(
       "Rejecting lobby connection from %s: too many sessions (%d total, %d from this IP)\n",
       address,
       lobbySessions.total(),

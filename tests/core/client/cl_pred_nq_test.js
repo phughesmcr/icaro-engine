@@ -274,15 +274,15 @@ const _anglebuf = {
   overflowed: false,
 };
 function netAngle(f) {
-  const old = msgState.net_message;
-  msgState.net_message = _anglebuf;
+  const old = msgState.netMessage;
+  msgState.netMessage = _anglebuf;
   try {
     szClear(_anglebuf);
     msgWriteAngle16(_anglebuf, f);
     msgBeginReading();
     return msgReadAngle16();
   } finally {
-    msgState.net_message = old;
+    msgState.netMessage = old;
   }
 }
 

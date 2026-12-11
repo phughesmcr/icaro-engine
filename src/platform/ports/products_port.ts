@@ -71,12 +71,12 @@ let _products: PlatformProducts | null = null;
  * Installs the product facts that url_config.ts, userdata.ts and intro.ts
  * read. Called once by the entry point before any URL or pak function runs.
  */
-export function Products_Set(products: PlatformProducts | null): void {
+export function productsSet(products: PlatformProducts | null): void {
   _products = products;
 }
 
-/** Returns the installed product facts, or throws if Products_Set wasn't called. */
-export function Products_Get(): PlatformProducts {
+/** Returns the installed product facts, or throws if productsSet wasn't called. */
+export function productsGet(): PlatformProducts {
   if (_products === null) {
     throw new Error(
       "Products_Get: product data not installed; call Products_Set first",

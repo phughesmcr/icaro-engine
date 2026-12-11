@@ -68,16 +68,16 @@
 
 import {
   ConnectTimeoutError,
-  NET_FailConnect,
-  NET_WithTimeout,
   NetClosingSet,
   NetConnectAttempt,
+  netFailConnect,
+  netWithTimeout,
 } from "../../net/net_connect.ts";
 import {
   NET_MAXMESSAGE,
-  net_message,
-  net_port,
+  netMessage,
   type NetPort,
+  netPort,
   type NetReceived,
   type NetSent,
   type QSocket,
@@ -93,13 +93,13 @@ import {
   MAX_PENDING_MESSAGES_SERVER,
   MAX_QUEUED_UNRELIABLE_CLIENT,
   MAX_UNRELIABLE_RUN_SERVER,
-  NetChannel_BuildHandshakeReply,
-  NetChannel_BuildHello,
-  NetChannel_EnsureSequencer,
-  NetChannel_InitSocketSequence,
-  NetChannel_ParseHandshakeReply,
-  NetChannel_Sequencer,
-  NetChannel_ValidateClientHello,
+  netChannelBuildHandshakeReply,
+  netChannelBuildHello,
+  netChannelEnsureSequencer,
+  netChannelInitSocketSequence,
+  netChannelParseHandshakeReply,
+  NetChannelSequencer,
+  netChannelValidateClientHello,
   type PendingPacket,
 } from "../../net/net_channel.ts";
 
@@ -154,18 +154,18 @@ interface RTCDescription {
 type RTCMessage = Pick<SizeBufLike, "data" | "cursize">;
 
 const conPrintf = (...args: Parameters<NetPort["conPrintf"]>) =>
-  net_port.conPrintf(...args);
+  netPort.conPrintf(...args);
 const conDPrintf = (...args: Parameters<NetPort["conDPrintf"]>) =>
-  net_port.conDPrintf(...args);
-const szClear = (buf: SizeBufLike) => net_port.szClear(buf);
+  netPort.conDPrintf(...args);
+const szClear = (buf: SizeBufLike) => netPort.szClear(buf);
 const szWrite = (buf: SizeBufLike, data: Uint8Array, len: number) =>
-  net_port.szWrite(buf, data, len);
-const clrGiveUp = (reason: string) => net_port.giveUpReconnect(reason);
+  netPort.szWrite(buf, data, len);
+const clrGiveUp = (reason: string) => netPort.giveUpReconnect(reason);
 const netNewQSocket = (driver: number, pending?: number) =>
-  net_port.newQSocket(driver, pending);
-const netFreeQSocket = (sock: QSocket) => net_port.freeQSocket(sock);
-const netQuietConnect = () => net_port.quietConnect();
-const mClearReturnOnError = () => net_port.clearReturnOnError();
+  netPort.newQSocket(driver, pending);
+const netFreeQSocket = (sock: QSocket) => netPort.freeQSocket(sock);
+const netQuietConnect = () => netPort.quietConnect();
+const mClearReturnOnError = () => netPort.clearReturnOnError();
 
 let rtcInitialized = false;
 let rtcListening = false;
@@ -350,7 +350,7 @@ class RTCConnection {
   /** null, or why the connection failed */
   declare error: unknown;
   declare sock: QSocket | null;
-  declare sequencer: NetChannel_Sequencer;
+  declare sequencer: NetChannelSequencer;
   declare pendingMessages: PendingPacket[];
   declare closing: boolean;
   declare closeFinished: boolean;
@@ -402,7 +402,7 @@ class RTCConnection {
     this.connected = false;
     this.error = null;
     this.sock = null;
-    this.sequencer = new NetChannel_Sequencer({
+    this.sequencer = new NetChannelSequencer({
       maxPendingMessages: role === "host" ?
         RTC_MAX_PENDING_MESSAGES_HOST :
         RTC_MAX_PENDING_MESSAGES_CLIENT,
@@ -537,7 +537,7 @@ export function rtcInit(level: number, peers = true): boolean {
 
 // Reused for the page-hide clc_disconnect
 const _pageHideMessage = {
-  data: new Uint8Array([net_port.clcDisconnect]),
+  data: new Uint8Array([netPort.clcDisconnect]),
   cursize: 1,
 };
 
@@ -1169,7 +1169,7 @@ function _rtcRelayLink(conn: RTCConnection): RTCRelayLink {
         return -1;
       }
       if (reliable && conn.accepted === false && typeof data !== "string") {
-        const reply = NetChannel_ParseHandshakeReply(data);
+        const reply = netChannelParseHandshakeReply(data);
         if (reply.ok === true && reply.accepted === true) {
           conn.accepted = true;
           conn.connected = true;
@@ -1324,7 +1324,7 @@ function _rtcSendHandshakeReply(
 ) {
   try {
     // The reliable channel delivered the hello this answers
-    conn.reliable!.send(NetChannel_BuildHandshakeReply(status, reason, false));
+    conn.reliable!.send(netChannelBuildHandshakeReply(status, reason, false));
   } catch {
     // The channel's close event reports a dead connection
   }
@@ -1342,7 +1342,7 @@ function _rtcOnHello(conn: RTCConnection, raw: unknown) {
     conn.handshakeTimer = null;
   }
 
-  const hello = NetChannel_ValidateClientHello(raw);
+  const hello = netChannelValidateClientHello(raw);
   if (hello.ok === false) {
     conPrintf("Rejecting %s: %s\n", conn.address, hello.logReason);
     _rtcReject(conn, hello.rejectReason);
@@ -1366,7 +1366,7 @@ function _rtcOnHello(conn: RTCConnection, raw: unknown) {
   sock.driverdata = conn;
   sock.connecttime = now;
   sock.lastMessageTime = now;
-  NetChannel_InitSocketSequence(sock);
+  netChannelInitSocketSequence(sock);
   sock.maxdatagram = RTC_HOST_MAXDATAGRAM;
   conn.sock = sock;
 
@@ -1484,12 +1484,12 @@ export async function rtcConnect(
   // A null host has the empty code, which the pattern refuses anyway
   if (host === null || RTC_ROOM_CODE.test(code) === false) {
     conPrintf("WebRTC: bad room address " + host + "\n");
-    return NET_FailConnect("Bad room address", quiet, false);
+    return netFailConnect("Bad room address", quiet, false);
   }
 
   if (rtcSignaller === null) {
     conPrintf("WebRTC: no lobby to reach room " + code + "\n");
-    return NET_FailConnect("Not connected to the lobby", quiet, false);
+    return netFailConnect("Not connected to the lobby", quiet, false);
   }
 
   // clEstablishConnection has just closed the previous connection.
@@ -1607,16 +1607,16 @@ async function _rtcConnectAttempt(
       .withResolvers<Uint8Array | null>();
     conn.replyResolve = replyResolve;
     // Created above, and _rtcWaitOpen saw it open
-    conn.reliable!.send(NetChannel_BuildHello(false));
+    conn.reliable!.send(netChannelBuildHello(false));
     const payload = await attempt.wait(
-      NET_WithTimeout(replyPromise, RTC_HANDSHAKE_TIMEOUT_MS, null),
+      netWithTimeout(replyPromise, RTC_HANDSHAKE_TIMEOUT_MS, null),
     );
 
     if (payload === null) {
       throw new Error("no handshake reply from host");
     }
 
-    const reply = NetChannel_ParseHandshakeReply(payload);
+    const reply = netChannelParseHandshakeReply(payload);
     if (reply.ok === false) {
       throw new Error(reply.error);
     }
@@ -1631,7 +1631,7 @@ async function _rtcConnectAttempt(
     if (reply.accepted === false) {
       conPrintf("Host refused connection: " + reply.reason + "\n");
       _rtcFinishClose(conn);
-      return NET_FailConnect(reply.reason, attempt.quiet, false);
+      return netFailConnect(reply.reason, attempt.quiet, false);
     }
 
     if (attempt.aborted === true || conn.dead === true) {
@@ -1646,7 +1646,7 @@ async function _rtcConnectAttempt(
     }
 
     sock.address = host;
-    NetChannel_InitSocketSequence(sock);
+    netChannelInitSocketSequence(sock);
 
     conn.accepted = true;
     conn.connected = true;
@@ -1690,7 +1690,7 @@ async function _rtcConnectAttempt(
         clrGiveUp("The host has left the room");
         return null;
       }
-      return NET_FailConnect(error.message, attempt.quiet, false);
+      return netFailConnect(error.message, attempt.quiet, false);
     }
 
     if (attempt.aborted === true && error instanceof ConnectTimeoutError) {
@@ -1698,7 +1698,7 @@ async function _rtcConnectAttempt(
         "WebRTC connect timed out after %d seconds\n",
         RTC_CONNECT_TIMEOUT_MS / 1000,
       );
-      return NET_FailConnect(
+      return netFailConnect(
         "Connection timed out - the host may have left",
         attempt.quiet,
         false,
@@ -1706,7 +1706,7 @@ async function _rtcConnectAttempt(
     }
 
     conPrintf("WebRTC connect failed: " + error.message + "\n");
-    return NET_FailConnect(
+    return netFailConnect(
       "Could not connect to the room",
       attempt.quiet,
       false,
@@ -1820,7 +1820,7 @@ export function rtcQGetMessage(sock: QSocket): NetReceived {
   const conn = _rtcConnection(sock);
   if (conn === null) return -1;
 
-  const seq = NetChannel_EnsureSequencer(conn);
+  const seq = netChannelEnsureSequencer(conn);
   if (conn.connected !== true && seq.pendingCount === 0) {
     return -1;
   }
@@ -1829,9 +1829,9 @@ export function rtcQGetMessage(sock: QSocket): NetReceived {
     const next = seq.nextPacket(sock);
     if (next === null) break;
 
-    // Never let a peer-sized payload overflow net_message (szWrite
-    // would call Sys_Error and kill the tab)
-    if (next.payload.length > net_message.maxsize) {
+    // Never let a peer-sized payload overflow netMessage (szWrite
+    // would call sysError and kill the tab)
+    if (next.payload.length > netMessage.maxsize) {
       if (next.reliable === false) {
         if (conn.oversizedLogged !== true) {
           conn.oversizedLogged = true;
@@ -1851,8 +1851,8 @@ export function rtcQGetMessage(sock: QSocket): NetReceived {
       return -1;
     }
 
-    szClear(net_message);
-    szWrite(net_message, next.payload, next.payload.length);
+    szClear(netMessage);
+    szWrite(netMessage, next.payload, next.payload.length);
 
     sock.lastMessageTime = performance.now() / 1000;
 
@@ -1890,7 +1890,7 @@ function _rtcSendPacket(
   data: RTCMessage,
 ) {
   const length = data.cursize;
-  NetChannel_EnsureSequencer(conn).writePacketInto(
+  netChannelEnsureSequencer(conn).writePacketInto(
     sock,
     rtcSendbuf,
     rtcSendview,

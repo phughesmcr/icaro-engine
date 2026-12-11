@@ -21,7 +21,7 @@ export const ROOM_TICK_DEFAULT = 1 / 60;
 export const ROOM_MAX_CATCHUP = 0.1;
 
 /**
- * The fixed tick's clock. Tick n is due at start + n * step, in Sys_FloatTime
+ * The fixed tick's clock. Tick n is due at start + n * step, in sysFloatTime
  * seconds; dropped counts the ticks skipped since the loop began.
  */
 export interface RoomClock {
