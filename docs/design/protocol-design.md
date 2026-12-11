@@ -309,6 +309,8 @@ byte    nreq          number of required capability words
 long    req[nreq]     required capabilities in use, word 0 first
 byte    nopt          number of optional capability words
 long    opt[nopt]     optional capabilities in use
+long    csprogs_hash  the server's csprogs.dat, Com_BlockChecksum (MD4 folded to 32 bits), 0 for none
+long    csprogs_size  its size in bytes, 0 for none
 byte    maxclients    from here on, the body as in 1015 today
 byte    gametype
 string  levelname
@@ -382,6 +384,13 @@ string  sounds[]...   then a 0 byte
   a point, and `svcdp_trailparticles` (62) one along a line, all in
   QuakeSpasm-Spiked's layouts. The server sends them for QuakeC's
   `particleeffectnum`, `pointparticles` and `trailparticles`.
+- **Revision 9 adds the client program's identity.** The two longs after the
+  capability words are the hash and size of the `csprogs.dat` the server found
+  in its search path when the map spawned, or zeroes. The client hashes the
+  program it loads and runs it as the full CSQC only when both match (a
+  15, 666 or 999 demo, which has no hello, runs it full as QuakeSpasm-Spiked
+  does); else the HUD set only. Demos record the hello, so an Icaro demo keeps
+  the identity it was made with.
 - **Revision 1 has today's features**, on the new numbers. It includes 32-bit
   coordinates, short model and sound indexes, packet entities, `svc_playerinfo`,
   the SU and SND extension bits, and entity alpha. These are not capabilities.

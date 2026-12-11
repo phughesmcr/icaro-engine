@@ -107,7 +107,10 @@ Follows `host.c CL_LoadCSProgs`.
 - Then set `maxclients`, `time`, `mapname`, `total_monsters`, `total_secrets`,
   `deathmatch`, `coop`, `player_localnum` and the world edict's `solid`,
   `modelindex`, `model`, `mins`, `maxs` and `message`, and call
-  `CSQC_Init(0, "Icaro", version)`.
+  `CSQC_Init(fullcsqc, "Icaro", version)`: `fullcsqc` is 1 when the
+  program is the server's own (its `comBlockChecksum` and size match the
+  hello's, or the stream is a 15, 666 or 999 demo), else 0, and only a full
+  program gets `CSQC_Parse_StuffCmd`.
 - The load is synchronous, so a loose `csprogs.dat` must be in memory by then:
   it is read when its game directory mounts (below).
 
@@ -202,7 +205,8 @@ Ironwail's whole client table (`pr_cmds.c`):
   `freepic` 319, `cprint` 338, `print` 339, `keynumtostring` 340,
   `stringtokeynum` 341, `getkeybind` 342, `isdemo` 349, `isserver` 350,
   `serverkey` 354, `findkeysforcommand` 521, and `serverkeyfloat` and
-  `findkeysforcommandex` (bound by name).
+  `findkeysforcommandex` (bound by name). `serverkey` also answers `*csprogs`
+  and `*csprogssize` from the hello (PR 3).
 - Shared with the server: the math, string, cvar, token and `sprintf` builtins
   Ironwail registers for both VMs. Icaro has them in `src/core/progs/pr_builtins.ts`,
   for both tables to use.

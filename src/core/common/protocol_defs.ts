@@ -44,7 +44,8 @@ export const SV_RATE_DEFAULT = 100000;
 // those messages in their NetQuake form.
 // svc_serverinfo opens with the versioned hello (docs/design/protocol-design.md,
 // "The hello"): after 1015, a 0 byte, then ICARO_REVISION, the game profile id
-// and the required and optional capability words, then the body.
+// the required and optional capability words, the csprogs.dat hash and size,
+// then the body.
 export const PROTOCOL_ICARO = 1015;
 
 // Icaro wire revision (docs/design/protocol-design.md, "Versioning rules"). The
@@ -61,7 +62,10 @@ export const PROTOCOL_ICARO = 1015;
 // ICARO_BASELINE_BITS), as QuakeSpasm does, and the particle effect messages
 // are svcdp_precache, svcdp_pointparticles, svcdp_pointparticles1 and
 // svcdp_trailparticles.
-export const ICARO_REVISION = 8;
+// Revision 9 adds the server's csprogs.dat identity to the hello: its
+// Com_BlockChecksum and its size (two longs, 0 and 0 for none), which the client
+// compares with the program it loads (cl_csqc.ts).
+export const ICARO_REVISION = 9;
 /** The most moves one clc_move carries: QW's three (clSendCmd) */
 export const CLC_MOVE_BACKUP = 3;
 export const ICARO_HELLO_MARKER = 0;

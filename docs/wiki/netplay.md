@@ -179,7 +179,7 @@ whether the netplay harness keeps adding lag at the socket instead of with
 
 ## Decisions
 
-- `PROTOCOL_ICARO` is versioned (revision 8) with capability words. Client and
+- `PROTOCOL_ICARO` is versioned (revision 9) with capability words. Client and
   server change together and only the current revision is read: no migration
   code before release, so older Icaro demos don't play (#915).
 - Rooms are browser-hosted. A permanent set of Cloudflare servers is no longer
