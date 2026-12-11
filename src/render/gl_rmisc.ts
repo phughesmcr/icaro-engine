@@ -48,7 +48,11 @@ import {
   rRenderView,
 } from "./gl_rmain.ts";
 import { r_litwater } from "./gl_water.ts";
-import { r_flatlightstyles, r_lerplightstyles } from "./gl_rlight.ts";
+import {
+  r_dlightpvs,
+  r_flatlightstyles,
+  r_lerplightstyles,
+} from "./gl_rlight.ts";
 import { glModelUploadInit } from "./gl_model_upload.ts";
 import { rReadPointFileF } from "./r_part.ts";
 import { skyInit, skyNewMap } from "./gl_sky.ts";
@@ -178,6 +182,7 @@ export function rInit(): { particleTexture: THREE.DataTexture } {
   cvarRegisterVariable(r_dynamic);
   cvarRegisterVariable(r_flatlightstyles); // Ironwail gl_rmisc.c R_Init
   cvarRegisterVariable(r_lerplightstyles);
+  cvarRegisterVariable(r_dlightpvs); // Icaro: DarkPlaces-style dlight PVS
   cvarRegisterVariable(r_novis);
   cvarRegisterVariable(r_speeds);
 
