@@ -1343,6 +1343,19 @@ Deno.test("R_MarkLeaves marks the fat PVS of the eye in a leaf with a liquid sur
     assertEqual(marked(water), true, "the eye's leaf, deep");
     assertEqual(marked(air), false, "no air leaf beyond 8 units");
 
+    // the same fat PVS in the same leaf is not marked again, however the eye
+    // moved inside it; a changed one is
+    const count = rState.rVisFrameCount;
+    gl_rsurf.rMarkLeaves();
+    assertEqual(rState.rVisFrameCount, count, "same origin: not marked again");
+    rOrigin.set([0, 0, -25]);
+    gl_rsurf.rMarkLeaves();
+    assertEqual(rState.rVisFrameCount, count, "moved, same PVS: not again");
+    rOrigin.set([0, 0, -3]);
+    gl_rsurf.rMarkLeaves();
+    assertEqual(rState.rVisFrameCount, count + 1, "a changed PVS marks again");
+    assertEqual(marked(air), true, "and sees the air");
+
     // a leaf with no liquid surface keeps its own PVS, whatever the origin
     const plain = new MLeaf();
     plain.contents = bsp.CONTENTS_WATER;

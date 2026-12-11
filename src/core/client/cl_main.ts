@@ -280,6 +280,7 @@ export function clClearState(): void {
   cl.particlePrecache.length = 0;
   cl.levelname = "";
   cl.viewentity = 0;
+  cl.playerentity = 0;
   cl.maxclients = 0;
   cl.gametype = 0;
   cl.protocol = 0;
@@ -1366,6 +1367,8 @@ function clLinkPlayers(frac: number): void {
 
   for (let j = 0; j < cl.maxclients; j++) {
     const isView = j + 1 === cl.viewentity;
+    // the local player, whom a camera (svc_setview) may not be
+    const isLocal = j + 1 === cl.playerentity;
 
     // Use the clEntities entry for this player slot so Three.js mesh caching works
     const ent = clEntities[j + 1];
@@ -1381,19 +1384,20 @@ function clLinkPlayers(frac: number): void {
 
     // clSetUpPlayerPrediction gives the local player clSimorg, which is
     // only valid while clPredictMove runs. Otherwise (clServerInStep, demo
-    // playback) clSetPlayerInfo has already put the server origin on the
-    // view entity, which is what vCalcRefdef uses too.
-    if (isView && usePrediction === false) {
+    // playback, a camera elsewhere) clSetPlayerInfo has already put the
+    // server origin on the local player's entity, which is what vCalcRefdef
+    // uses when it is the view too.
+    if (isLocal && usePrediction === false) {
       clLerpViewOrigin(ent, frac);
     }
-    const origin = (isView && usePrediction === false) ?
+    const origin = (isLocal && usePrediction === false) ?
       ent.origin :
       pplayer.origin;
 
     // entity angles, as the NQ server sends them for players
     // (svClientThink: pitch is 1/3 of the view pitch).
     // The local player's command is never sent back, so use the view angles.
-    if (isView) {
+    if (isLocal) {
       _lpAngles[0] = -cl.viewangles[0] / 3;
       _lpAngles[1] = cl.viewangles[1];
       _lpAngles[2] = 0;
@@ -1470,11 +1474,13 @@ function clLinkPlayers(frac: number): void {
     // (the number here, not the table: Entity.colormap)
     ent.colormap = j + 1;
 
-    // Set origin from predicted/server position. Unless it is drawn here
-    // (chase camera), the view entity keeps the server origin that
-    // clSetPlayerInfo gave it: vCalcIntermissionRefdef and the beams in
-    // cl_tent.ts read it.
-    if (origin !== ent.origin && (isView === false || chase)) {
+    // Set origin from predicted/server position. The local player as the
+    // view entity keeps the server origin that clSetPlayerInfo gave it
+    // (unless it is drawn here, with the chase camera): vCalcIntermissionRefdef
+    // and the beams in cl_tent.ts read it. clSetPlayerInfo writes only the
+    // local player's entity, so any other player, a camera on one included,
+    // gets its origin here.
+    if (origin !== ent.origin && (isView === false || chase || !isLocal)) {
       vectorCopy(origin, ent.origin);
     }
 

@@ -589,7 +589,7 @@ Deno.test("a skybox name that could leave gfx/env/ is never fetched", async () =
 });
 
 // Which SURF_DRAWSKY surfaces gl_rsurf.ts draws.
-/** A sky face on the plane z = 0, as Mod_SubdivideSurface leaves it. */
+/** A sky face on the plane z = 0, as Mod_PolyForUnlitSurface leaves it. */
 function makeSkySurface(texture) {
   return {
     flags: SURF_DRAWSKY | SURF_DRAWTILED,

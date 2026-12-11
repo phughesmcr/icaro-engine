@@ -278,6 +278,13 @@ export class ClientState {
   declare particlePrecache: string[];
   declare levelname: string;
   declare viewentity: number;
+  /**
+   * Icaro (no reference): the local player's entity number, from the first
+   * svc_setview after the server info (the server sends the client's own
+   * edict there). 0 until then. Prediction follows this, not viewentity,
+   * which a mod moves to a camera.
+   */
+  declare playerentity: number;
   declare maxclients: number;
   declare gametype: number;
   declare protocol: number;
@@ -366,6 +373,7 @@ export class ClientState {
 
     this.levelname = ""; // for display on solo scoreboard
     this.viewentity = 0; // clEntities[cl.viewentity] = player
+    this.playerentity = 0;
     this.maxclients = 0;
     this.gametype = 0;
     this.protocol = 0; // Fitz/Ironwail cl.protocol: PROTOCOL_VERSION (demos) or PROTOCOL_ICARO

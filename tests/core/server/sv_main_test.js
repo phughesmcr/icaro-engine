@@ -3,6 +3,11 @@
 import { assert, assertEqual } from "../../support/assert.js";
 import {
   conSetPrintFunctions,
+  msgBeginReading,
+  msgReadAngle16,
+  msgReadByte,
+  msgReadCoord,
+  msgReadShort,
   msgWriteByte,
   SizeBuf,
   szAlloc,
@@ -17,6 +22,16 @@ import {
   prSetStringsData,
 } from "../../../src/core/progs/progs.ts";
 import { OP_DONE } from "../../../src/core/progs/pr_comp.ts";
+import { msgState } from "../../../src/core/common/msg_state.ts";
+import {
+  CM_ANGLE1,
+  CM_ANGLE2,
+  CM_ANGLE3,
+  CM_BUTTONS,
+  CM_FORWARD,
+  CM_SIDE,
+  CM_UP,
+} from "../../../src/core/common/protocol_defs.ts";
 import {
   DEFAULT_VIEWHEIGHT,
   PF_COMMAND,
@@ -307,16 +322,47 @@ Deno.test("SV_DropClient keeps the leaver's colours, for the corpses it leaves",
   }
 });
 
-Deno.test("SV_WritePlayersToClient keeps sending the body of a client that left, as a dead player", () => {
+// Reads the svc_playerinfo svWritePlayersToClient wrote at the start of msg,
+// as the client does, up to the end of its usercmd
+function readPlayerinfo(msg) {
+  const oldNetMessage = msgState.netMessage;
+  msgState.netMessage = msg;
+  msgBeginReading();
+  try {
+    const info = { svc: msgReadByte(), slot: msgReadByte() };
+    info.flags = msgReadShort();
+    info.origin = [msgReadCoord(), msgReadCoord(), msgReadCoord()];
+    info.frame = msgReadShort();
+    info.msec = (info.flags & PF_MSEC) !== 0 ? msgReadByte() : null;
+    if ((info.flags & PF_COMMAND) !== 0) {
+      const bits = msgReadByte();
+      const angles = [0, 0, 0];
+      if ((bits & CM_ANGLE1) !== 0) angles[0] = msgReadAngle16();
+      if ((bits & CM_ANGLE2) !== 0) angles[1] = msgReadAngle16();
+      if ((bits & CM_ANGLE3) !== 0) angles[2] = msgReadAngle16();
+      info.cmd = { angles, forwardmove: 0, sidemove: 0, upmove: 0, buttons: 0 };
+      if ((bits & CM_FORWARD) !== 0) info.cmd.forwardmove = msgReadShort();
+      if ((bits & CM_SIDE) !== 0) info.cmd.sidemove = msgReadShort();
+      if ((bits & CM_UP) !== 0) info.cmd.upmove = msgReadShort();
+      if ((bits & CM_BUTTONS) !== 0) info.cmd.buttons = msgReadByte();
+    }
+    assertEqual(msgState.msgBadRead, false, "the message ends cleanly");
+    return info;
+  } finally {
+    msgState.netMessage = oldNetMessage;
+  }
+}
+
+Deno.test("SV_WritePlayersToClient keeps sending the body of a client that left or has not spawned, as a dead player", () => {
   withSavedServer(() =>
     withStrings(() => {
       const edicts = prAllocEdicts(5, 105);
       sv.modelPrecache = ["", "progs/player.mdl"];
       sv.time = 1;
       svs.maxclients = 2;
-      const clientOf = (i, active) => ({
+      const clientOf = (i, active, spawned) => ({
         active,
-        spawned: active,
+        spawned,
         edict: edicts[i],
         localtime: 0,
         moveAge: 0,
@@ -328,12 +374,17 @@ Deno.test("SV_WritePlayersToClient keeps sending the body of a client that left,
           angles: [9, 8, 7],
         },
       });
-      svs.clients = [clientOf(1, false), clientOf(2, false)];
       const body = edicts[2];
       body.v.modelindex = 1;
       body.v.model = 0; // a non-empty name (withStrings)
       body.v.health = 100; // id's ClientDisconnect leaves it alive
       body.v.button2 = 1;
+      body.v.origin[0] = 100;
+      body.v.origin[1] = -50;
+      body.v.origin[2] = 24.5;
+      body.v.angles[0] = 30;
+      body.v.angles[1] = 90;
+      body.v.angles[2] = 10;
       body.numLeafs = 1;
       body.leafnums[0] = 0;
 
@@ -349,16 +400,37 @@ Deno.test("SV_WritePlayersToClient keeps sending the body of a client that left,
         return msg;
       };
 
-      const msg = write();
-      assertEqual(msg.data[0], svc_playerinfo, "a player is sent");
-      assertEqual(msg.data[1], 1, "the slot of the body");
-      const flags = msg.data[2] | (msg.data[3] << 8);
-      assert((flags & PF_DEAD) !== 0, "dead: not moved, not collided with");
-      assert((flags & PF_MSEC) !== 0 && (flags & PF_COMMAND) !== 0, "flags");
-      assertEqual(msg.cursize > 4, true, "with its state");
+      // left (neither), and joined but not yet spawned (active only)
+      for (const [active, spawned] of [[false, false], [true, false]]) {
+        const label = "active " + active + ", spawned " + spawned + ": ";
+        svs.clients = [clientOf(1, false, false), clientOf(2, active, spawned)];
 
-      body.v.modelindex = 0; // nothing to draw: not sent
-      assertEqual(write().cursize, 0, "a slot without a model");
+        const msg = write();
+        const info = readPlayerinfo(msg);
+        assertEqual(info.svc, svc_playerinfo, label + "a player is sent");
+        assertEqual(info.slot, 1, label + "the slot of the body");
+        assert((info.flags & PF_DEAD) !== 0, label + "dead: not moved");
+        assertEqual(
+          info.origin.join(),
+          "100,-50,24.5",
+          label + "at the edict's origin",
+        );
+        assertEqual(info.msec, 0, label + "not aged to the tick");
+        assertEqual(info.cmd.forwardmove, 0, label + "not the last move");
+        assertEqual(info.cmd.buttons, 0, label + "no held jump");
+        // the corpse's yaw, not the leaver's last view angles
+        assertEqual(info.cmd.angles[0], 0, label + "pitch 0");
+        assertEqual(Math.round(info.cmd.angles[1]), 90, label + "yaw");
+        assertEqual(info.cmd.angles[2], 0, label + "roll 0");
+
+        body.free = true; // the progs removed it
+        assertEqual(write().cursize, 0, label + "a freed edict");
+        body.free = false;
+
+        body.v.modelindex = 0; // nothing to draw: not sent
+        assertEqual(write().cursize, 0, label + "a slot without a model");
+        body.v.modelindex = 1;
+      }
     })
   );
 });

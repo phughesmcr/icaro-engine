@@ -25,9 +25,10 @@ particles follow Quakespasm-Spiked's `r_part_fte.c` in full.
 | Lit water (`r_litwater`) | QS, IW | done | #303 |
 | Entity `.scale` | QS, IW | done | #299, #473 |
 | Skyrooms | QSS, FTE | done | #868, #983 |
-| Scrolling sky computed per pixel (no sky ripples at `gl_subdivide_size` seams) | IW | done | #1041 |
+| Scrolling sky computed per pixel (no sky ripples at `gl_subdivide_size` seams); one polygon per sky face | IW, QS | done | #1041, #1059 |
 | `r_softemu`, `r_scale`, `r_showtris`, `r_showbboxes` | IW | done | #289 |
 | Player colours on any alias entity whose `colormap` names a player (corpses), kept when the player leaves | QSS | done | #1045 |
+| Fat PVS of the view origin in a leaf with a liquid surface (no seeing through walls at a waterline) | QS, IW | done | #1047 |
 | Alpha edge fix on `MF_HOLEY` skins, 8-bit sprites and replacement textures | QS, IW | partial | only world fences and 32-bit sprites have it |
 | `.pcx` and `.jpeg` images, and skybox faces in any image format | QS, IW, QSS | done | #973 |
 | `.lmp` and `.dds` images | IW, QSS | missing | |
@@ -106,20 +107,35 @@ when it loaded (its lightmaps are then RGB), else grey.
 - `r_lerpmodels` and `r_lerpmove` default to 0; QuakeSpasm and Ironwail use 1.
 - `r_waterwarp` defaults to 1, as QuakeSpasm and Ironwail do, but its modes
   follow Ironwail's: 1 warps the finished view (a full-screen pass, only while
-  the eye is in a liquid), 2 wobbles the FOV, which is QuakeSpasm's only mode,
+  the eye is in a liquid; it draws to the canvas itself unless gamma, contrast,
+  `r_softemu` or a `gl_polyblend 0` tint needs the gamma pass too), 2 wobbles the FOV, which is QuakeSpasm's only mode,
   so QuakeSpasm's 1 is 2 here.
 - `gl_polyblend 0` keeps the view tints and applies them in the gamma pass, to
   display values before gamma, as WinQuake's palette shift did; GLQuake,
   QuakeSpasm and Ironwail drop them. Tints are turned off with
   `gl_cshiftpercent` and its per-kind cvars (QuakeSpasm's; id's QuakeWorld has
-  `v_contentblend` and `gl_cshiftpercent`, which these cover). WebXR has no
-  gamma pass: there `gl_polyblend 0` still drops the tints.
+  `v_contentblend` and `gl_cshiftpercent`, which these cover); with every tint
+  at 0 there is no blend and no off-screen pass. The options menu has "Blend
+  all" and the per-kind rows, and no `gl_polyblend` row (it was "Screen
+  blends", an off switch that no longer turns tints off); `?gl_polyblend=0`
+  is still accepted and means the gamma-pass blend, so use
+  `?gl_cshiftpercent=0` for no flashes. `r_softemu`'s palette pass blends the
+  tints for either value; Ironwail's blends only with `gl_polyblend` non-zero,
+  so that too is part of this deviation. WebXR has no gamma pass: there
+  `gl_polyblend 0` still drops the tints.
 - Dynamic lights go into the lightmaps (`gl_flashblend 0`, #326); id's
   GLQuake draws flash blends.
 - `r_dlightpvs 1` (default) keeps a dynamic light to the leafs its own leaf's
-  PVS sees, on world surfaces and on entities' light, so a flash in the next
-  room doesn't light this side of the wall (Quake Info Pool bug 12).
-  QuakeSpasm and Ironwail light everything in the radius; `0` does the same.
+  PVS sees, on world surfaces, on entities' light (an entity on the floor plane
+  is looked up half its height higher) and on brush models (filtered only when
+  the model's box lies in one leaf), so a flash in the next room doesn't light
+  this side of the wall (Quake Info Pool bug 12). It is off with `r_novis 1`
+  and on a map without vis data. A light in a leaf with a liquid surface is
+  unfiltered, and so is an entity or brush model in one, because the PVS of a
+  map not vised for transparent water (id1) doesn't cross the surface: a quad
+  glow on a waist-deep player or a rocket over a pool lights both sides, as in
+  QuakeSpasm and Ironwail, which light everything in the radius; `0` does that
+  everywhere (#1039, #1057).
 - `scr_conscale`, `scr_sbarscale` and `scr_menuscale` default to 0, an
   automatic UI scale.
 - Fog density is FitzQuake's `density / 64` over view depth, so the centre of

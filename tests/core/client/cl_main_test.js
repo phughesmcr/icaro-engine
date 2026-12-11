@@ -180,6 +180,7 @@ Deno.test("the camera lerps between a local server's ticks under isolation", () 
     maxclients: cl.maxclients,
     num: cl.numEntities,
     view: cl.viewentity,
+    player: cl.playerentity,
     model: cl.modelPrecache[1],
   };
   const ent = clEntities[1];
@@ -204,6 +205,7 @@ Deno.test("the camera lerps between a local server's ticks under isolation", () 
       sv.active = true; // no client prediction: the camera is ent.origin
       cl.maxclients = 1;
       cl.viewentity = 1;
+      cl.playerentity = 1;
       cl.numEntities = 2;
       cl.modelPrecache[1] = { name: "progs/player.mdl", flags: 0 };
       cl.mtime[0] = 1.0;
@@ -236,6 +238,7 @@ Deno.test("the camera lerps between a local server's ticks under isolation", () 
       cl.maxclients = old.maxclients;
       cl.numEntities = old.num;
       cl.viewentity = old.view;
+      cl.playerentity = old.player;
       cl.modelPrecache[1] = old.model;
       ent.model = oldEnt.model;
       ent.origin.set(oldEnt.origin);
@@ -388,6 +391,63 @@ Deno.test("packet entities are drawn where their snapshots put them at the rende
   }
 });
 
+// svc_setview onto another player's edict (a spectator or chase mod): only
+// the local player's entity is written by clSetPlayerInfo, so clLinkPlayers
+// gives the camera its origin.
+Deno.test("CL_LinkPlayers gives a camera on another player its origin", async () => {
+  const { clSetPlayerInfo } = await import(
+    "../../../src/core/client/cl_pred.ts"
+  );
+  const old = {
+    active: sv.active,
+    maxclients: cl.maxclients,
+    num: cl.numEntities,
+    view: cl.viewentity,
+    player: cl.playerentity,
+    model: cl.modelPrecache[1],
+    m0: cl.mtime[0],
+    demo: cls.demoplayback,
+  };
+  const other = clEntities[2];
+  const oldEnt = { model: other.model, origin: Array.from(other.origin) };
+  const zero = new Float32Array(3);
+
+  try {
+    clResetPrediction();
+    cls.demoplayback = false;
+    sv.active = false;
+    cl.maxclients = 2;
+    cl.viewentity = 2; // the camera is on the other player
+    cl.playerentity = 1;
+    cl.numEntities = 3;
+    cl.mtime[0] = 1.0;
+    cl.modelPrecache[1] = { name: "progs/player.mdl", flags: 0, synctype: 0 };
+    other.origin.fill(0);
+
+    clSetServerSequence(1);
+    clSetValidSequence(1);
+    clGetEntityFrame(1).packetEntities.numEntities = 0;
+    for (const [num, x] of [[0, 100], [1, 300]]) {
+      clSetPlayerInfo(num, [x, 0, 0], zero, 3, 0, 0, 0, 0, 0, null, 1, 0);
+    }
+    clRelinkEntities();
+
+    assertNear(other.origin[0], 300, 1e-3, "the camera's origin");
+  } finally {
+    clResetPrediction();
+    sv.active = old.active;
+    cl.maxclients = old.maxclients;
+    cl.numEntities = old.num;
+    cl.viewentity = old.view;
+    cl.playerentity = old.player;
+    cl.modelPrecache[1] = old.model;
+    cl.mtime[0] = old.m0;
+    cls.demoplayback = old.demo;
+    other.model = oldEnt.model;
+    other.origin.set(oldEnt.origin);
+  }
+});
+
 // rMirror draws clEntities[cl.viewentity] in reflections, so clLinkPlayers
 // fills it in from svc_playerinfo even though it doesn't add it to the
 // visedicts list (cl_main.c CL_RelinkEntities does the same).
@@ -406,6 +466,7 @@ Deno.test("CL_LinkPlayers fills in the view entity without drawing it", async ()
     maxclients: cl.maxclients,
     num: cl.numEntities,
     view: cl.viewentity,
+    player: cl.playerentity,
     model: cl.modelPrecache[1],
     m0: cl.mtime[0],
     demo: cls.demoplayback,
@@ -444,6 +505,7 @@ Deno.test("CL_LinkPlayers fills in the view entity without drawing it", async ()
     cls.demoplayback = false;
     cl.maxclients = 1;
     cl.viewentity = 1;
+    cl.playerentity = 1;
     cl.numEntities = 2;
     cl.mtime[0] = 1.0;
     const player = { name: "progs/player.mdl", flags: 0, synctype: 0 };
@@ -512,6 +574,7 @@ Deno.test("CL_LinkPlayers fills in the view entity without drawing it", async ()
     cl.maxclients = old.maxclients;
     cl.numEntities = old.num;
     cl.viewentity = old.view;
+    cl.playerentity = old.player;
     cl.modelPrecache[1] = old.model;
     cl.mtime[0] = old.m0;
     cls.demoplayback = old.demo;
