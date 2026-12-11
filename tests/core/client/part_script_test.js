@@ -1249,3 +1249,83 @@ Deno.test("r_effect and r_trail give models their effects", () => {
     pscriptClearParticles();
   }
 });
+
+/** The type a one-block config defines */
+function typeOf(keys) {
+  pscriptClearParticles();
+  pscriptParseParticleEffectFile("looks", `r_part look\n{\n${keys}\n}\n`);
+  return pscriptFindParticleType("looks.look");
+}
+
+const rect = (t) => [t.s1, t.t1, t.s2, t.t2, t.texCount, t.texStride].join(" ");
+
+Deno.test("a type takes its picture and how it is filtered", () => {
+  const plain = typeOf("");
+  assertEqual(plain.texture, "");
+  assertEqual(rect(plain), "0 0 1 1 1 0");
+  const sharp = typeOf("nearesttexture particles/dot");
+  assertEqual(sharp.texture, "particles/dot");
+  assert(sharp.nearest);
+  assert(!typeOf("linear_texture dot").nearest);
+  // the name, and the block that follows is skipped
+  const shader = typeOf("shader\n{\n{\nmap x\n}\n}\nalpha 0.5");
+  assertEqual(shader.texture, "look");
+  assertEqual(shader.alpha, 0.5);
+});
+
+Deno.test("tcoords divide by their scale, and a stride given is not", () => {
+  assertEqual(
+    rect(typeOf("tcoords 32 0 64 32 256")),
+    "0.125 0 0.25 0.125 1 0.00390625",
+  );
+  // four pictures, a texel's 1/scale apart without a stride
+  assertEqual(
+    rect(typeOf("tcoords 0 0 32 32 256 4")),
+    "0 0 0.125 0.125 4 0.00390625",
+  );
+  assertEqual(
+    rect(typeOf("tcoords 0 0 32 32 256 4 0.125")),
+    "0 0 0.125 0.125 4 0.125",
+  );
+  assertEqual(rect(typeOf("tcoords 0 0 1 1 -1 0")).split(" ")[4], "1");
+});
+
+Deno.test("atlas takes cells of a square sheet, first to last", () => {
+  assertEqual(rect(typeOf("atlas 4 5 6")), "0.25 0.25 0.5 0.5 2 0.25");
+  // a last before the first is the first, and one may be left out
+  assertEqual(rect(typeOf("atlas 4 5 1")), "0.25 0.25 0.5 0.5 1 0.25");
+  assertEqual(rect(typeOf("atlas 2 3")), "0.5 0.5 1 1 1 0.5");
+  // a run goes on to the next row
+  assertEqual(typeOf("atlas 4 2 9").texCount, 8);
+});
+
+Deno.test("blend names a mode and whether the colour is premultiplied", () => {
+  const modes = {
+    blend: "blend 0",
+    blendalpha: "blend 0",
+    blendcolor: "blendcolour 0",
+    add: "adda 0",
+    adda: "adda 0",
+    addc: "addc 0",
+    subtract: "subtract 0",
+    invmod: "invmoda 0",
+    invmoda: "invmoda 0",
+    invmodc: "invmodc 0",
+    premul_add: "premul 2",
+    premul_blend: "premul 1",
+    premul_subtract: "invmodc 1",
+    nonsense: "blend 0",
+  };
+  for (const [name, expected] of Object.entries(modes)) {
+    const t = typeOf("blend " + name);
+    assertEqual(`${t.blend} ${t.premul}`, expected, name);
+  }
+});
+
+Deno.test("a beam's picture repeats every 128 units unless told", () => {
+  assertEqual(typeOf("type beam").spinStart, 1 / 128);
+  const stepped = typeOf("type beam\nbeamtexstep 64\nbeamtexspeed 2");
+  assertEqual(stepped.spinStart, 1 / 64);
+  assertEqual(stepped.spinStartRand, 0);
+  assertEqual(stepped.spin, 2);
+});

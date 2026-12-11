@@ -66,7 +66,9 @@ function newBlock(
   font: ParticleFont,
 ): Block {
   const type = new ParticleType(config, name);
-  type.atlas = true;
+  type.texture = "particles/particlefont";
+  type.blend = "premul";
+  type.premul = 1;
   type.rgb.fill(1);
   type.scale = 1;
   type.alpha = 0;
@@ -130,14 +132,15 @@ function setKind(t: ParticleType, kind: string): void {
   t.flat = false;
   t.decal = false;
   t.beam = false;
-  t.blend = "add";
+  t.blend = "premul";
+  t.premul = 2;
   switch (kind) {
     case "static":
     case "smoke":
     case "bubble":
       break;
     case "alphastatic":
-      t.blend = "alpha";
+      t.premul = 1;
       break;
     case "spark":
       t.spark = true;
@@ -147,17 +150,17 @@ function setKind(t: ParticleType, kind: string): void {
       break;
     case "blood":
       t.splat = true;
-      t.blend = "invmod";
+      t.blend = "invmodc";
       t.gravity = 800;
       break;
     case "udecal":
       t.flat = true;
-      t.blend = "invmod";
+      t.blend = "invmodc";
       break;
     case "decal":
     case "cdecal":
       t.decal = true;
-      t.blend = "invmod";
+      t.blend = "invmodc";
       break;
     case "beam":
       t.beam = true;
@@ -309,9 +312,9 @@ function parseKey(
       b.stretch = a;
       break;
     case "blend":
-      if (args[0] === "invmod") t.blend = "invmod";
-      else if (args[0] === "alpha") t.blend = "alpha";
-      else if (args[0] === "add") t.blend = "add";
+      if (args[0] === "invmod") [t.blend, t.premul] = ["invmodc", 2];
+      else if (args[0] === "alpha") [t.blend, t.premul] = ["premul", 1];
+      else if (args[0] === "add") [t.blend, t.premul] = ["premul", 2];
       break;
     case "orientation":
       // C has one shape, and a cdecal stays one if "oriented"

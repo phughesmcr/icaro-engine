@@ -884,6 +884,11 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
   `particlefont.txt` comments and zero `stretchfactor`.
   Also `diesubrand`, and `r_effect`/`r_trail` assignments outlast a config
   change.
+- **Part 30:** `texture` (with the nearest spellings), `shader`'s name,
+  `tcoords`, `atlas`, `blend`'s modes and premultiplying, `beamtexstep`,
+  `beamtexspeed`, the 1/128 beam scale, pictures that run on to the next row,
+  and QSS's stand-ins for a missing picture. Particles and decals are each one
+  mesh, drawn in a group per picture and blend.
 
 #### N16. Rain and snow (`DP_TE_PARTICLERAIN`, `DP_TE_PARTICLESNOW`) **Fixed (#878, #892)**
 

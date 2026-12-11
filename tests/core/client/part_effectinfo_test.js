@@ -46,13 +46,13 @@ Deno.test("effectinfo blocks of one name make a chain, as QSS imports them", () 
   const blood = spark.next;
   assertEqual(blood.next, null);
   assertEqual(decal.decal, true);
-  assertEqual(decal.blend, "invmod");
+  assertEqual(decal.blend, "invmodc");
   assertEqual(decal.die, 20, "a decal with no time lasts 20 seconds");
 
   assertEqual(spark.scaleFactor, 1, "no growing with distance");
   assertEqual(blood.scaleFactor, 1, "no growing with distance");
   assertEqual(spark.spark, true);
-  assertEqual(spark.blend, "add");
+  assertEqual(spark.blend, "premul");
   assertEqual(spark.count, 3);
   assertEqual(
     [spark.s1, spark.t1, spark.s2, spark.t2].join(),
@@ -68,7 +68,7 @@ Deno.test("effectinfo blocks of one name make a chain, as QSS imports them", () 
   assertEqual(spark.alphaChange, -2);
   assertEqual(spark.die, 0.5, "gone when faded out");
 
-  assertEqual(blood.blend, "invmod");
+  assertEqual(blood.blend, "invmodc");
   assertEqual(blood.gravity, 800);
   assertEqual(blood.scale, 16);
   assertEqual(blood.scaleDelta, 32);
@@ -80,7 +80,7 @@ Deno.test("effectinfo blocks of one name make a chain, as QSS imports them", () 
   assertNear(blood.spinRand, Math.PI, 1e-5);
 
   assertEqual(effects[1].lightTime, 0.5, "an undrawn block still lights");
-  assertEqual(effects[2].blend, "alpha");
+  assertEqual(effects[2].premul, 1);
   assertEqual(effects[2].die, 2);
   assertEqual(effects[2].randDie, 1);
 });
@@ -101,7 +101,7 @@ orientation sideways
     font,
   );
   assertEqual(t.name, "tr_rocket", "the older name");
-  assertEqual(t.blend, "invmod", "type decal");
+  assertEqual(t.blend, "invmodc", "type decal");
   assertEqual(t.decal, true, "a cdecal stays one if oriented or unknown");
   assertEqual(t.count, 0, "two values for count");
   const [u, v] = pscriptImportEffectInfo(
@@ -109,6 +109,6 @@ orientation sideways
     "effect a\ntype mystery\neffect b\ntype spark\nstretchfactor 0\n",
     font,
   );
-  assertEqual(u.blend, "alpha", "an unknown type");
+  assertEqual(`${u.blend} ${u.premul}`, "premul 1", "an unknown type");
   assertEqual(v.stretch, 0.05, "no stretch is the old default");
 });

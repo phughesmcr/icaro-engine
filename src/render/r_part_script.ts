@@ -2,9 +2,8 @@
 /**
  * Draws the scripted particles of core/client/part_script.ts: a billboard for
  * each, a streak along its velocity, or a quad flat in the world, built on the
- * CPU as QSS builds them. One mesh for the soft balls of the `r_part` types,
- * one for the effectinfo atlas's alpha and additive types (one premultiplied
- * blend draws both) and one for its "invmod" ones.
+ * CPU as QSS builds them. One mesh holds the particles and one the decals, each
+ * drawn in a group for every "look": a picture and how it is blended.
  */
 
 import * as THREE from "three";
@@ -20,11 +19,7 @@ import { decals, MAX_SCRIPT_DECALS } from "../core/client/part_decal.ts";
 import { runSurfaceEmitters } from "../core/client/part_surface.ts";
 import type { ParticleType } from "../core/client/part_type.ts";
 import { r_bound } from "../core/draw/r_bind.ts";
-import {
-  glCreateAtlasParticleMaterial,
-  glCreateBeamParticleMaterial,
-  glCreateScriptParticleMaterial,
-} from "./gl_materials.ts";
+import { glCreateScriptParticleMaterial } from "./gl_materials.ts";
 import { Image_FindExternal, Image_LoadExternal } from "../core/draw/image.ts";
 import { conDPrintf } from "../core/common/con_print.ts";
 import { r_origin, vpn, vright, vup } from "../core/draw/render.ts";
@@ -54,176 +49,393 @@ export function rParticleWeather(
   );
 }
 
-/** The meshes, in drawing order: darkening first, as QSS sorts them */
-const INVMOD = 0, BALL = 1, ATLAS = 2, BEAM = 3;
+/** A picture a particle type names, loaded or on its way */
+interface Picture {
+  texture: THREE.Texture | null;
+}
 
+/** What types that look alike are drawn with */
+interface Look {
+  /** the type's picture, or "" */
+  name: string;
+  nearest: boolean;
+  blend: ParticleType["blend"];
+  premultiply: boolean;
+  /** what stands in for a picture it has none of */
+  fallback: "ball" | "beam" | "fuzzy" | "classic";
+  /** QSS's drawing order: what darkens, then what covers, then what adds */
+  sort: number;
+  picture: Picture | null;
+}
+
+const looks: Look[] = [];
+const lookKeys = new Map<string, number>();
+/** The looks' indices, in drawing order */
+const order: number[] = [];
+const pictures = new Map<string, Picture>();
+/** the configs the pictures were last asked for with */
+let pictureGeneration = -1;
+/** How many each look has this frame, then where its next one goes */
+let counts = new Int32Array(64);
+
+const SORT = {
+  subtract: 0,
+  invmoda: 0,
+  invmodc: 0,
+  blend: 1,
+  blendcolour: 1,
+  adda: 2,
+  addc: 2,
+  premul: 2,
+} as const;
+
+/** @see Quakespasm-Spiked Quake/r_part_fte.c P_LoadTexture */
+function pictureOf(name: string, nearest: boolean): Picture | null {
+  if (name === "") return null;
+  const key = (nearest ? "nearest " : "") + name;
+  let picture = pictures.get(key);
+  if (picture !== undefined) return picture;
+  picture = { texture: null };
+  pictures.set(key, picture);
+  const file = Image_FindExternal("textures/" + name) ??
+    Image_FindExternal(name);
+  if (file !== null) {
+    const into = picture;
+    Image_LoadExternal(file).then((image) => {
+      if (image !== null) {
+        into.texture = dataTexture(
+          image.data,
+          image.width,
+          image.height,
+          nearest,
+        );
+      }
+    }).catch((e) => conDPrintf("%s: %s\n", file, String(e)));
+  }
+  return picture;
+}
+
+/** As QSS uploads a particle's picture: repeating, and without mipmaps */
+function dataTexture(
+  data: Uint8Array,
+  width: number,
+  height: number,
+  nearest: boolean,
+): THREE.DataTexture {
+  const texture = new THREE.DataTexture(
+    data,
+    width,
+    height,
+    THREE.RGBAFormat,
+  );
+  const filter = nearest ? THREE.NearestFilter : THREE.LinearFilter;
+  texture.magFilter = filter;
+  texture.minFilter = filter;
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/** The fuzzy dot's alpha out of 9, by columns */
+const FUZZY = "0000000000000000" +
+  "0000100010010000" +
+  "0001111131121000" +
+  "0001111444542110" +
+  "0011655868363210" +
+  "0015675688833100" +
+  "0001689999463100" +
+  "0021779999531000" +
+  "0024689999861000" +
+  "0022356898844100" +
+  "0012418788654100" +
+  "0111781675471000" +
+  "0121151343110000" +
+  "0000011111000000" +
+  "0000000010000000" +
+  "0000000000000000";
+
+let fuzzy: THREE.DataTexture | null = null;
+let classic: THREE.DataTexture | null = null;
+
+/** QSS's pictures for a type whose own isn't there, white with an alpha */
+function madeUp(kind: "fuzzy" | "classic"): THREE.DataTexture {
+  if (kind === "fuzzy") {
+    if (fuzzy === null) {
+      const data = new Uint8Array(16 * 16 * 4).fill(255);
+      for (let x = 0; x < 16; x++) {
+        for (let y = 0; y < 16; y++) {
+          data[(y * 16 + x) * 4 + 3] = Number(FUZZY[x * 16 + y]) * 255 / 9;
+        }
+      }
+      fuzzy = dataTexture(data, 16, 16, false);
+    }
+    return fuzzy;
+  }
+  if (classic === null) {
+    // the classic dot, in the picture's top left quarter
+    const data = new Uint8Array(64 * 64 * 4).fill(255);
+    for (let x = 0; x < 64; x++) {
+      for (let y = 0; y < 64; y++) {
+        const r = Math.min((x - 16) ** 2 + (y - 16) ** 2, 255);
+        data[(x * 64 + y) * 4 + 3] = Math.min(8 * (255 - r), 255);
+      }
+    }
+    classic = dataTexture(data, 64, 64, false);
+  }
+  return classic;
+}
+
+/** The index of the type's look, kept on the type */
+function lookOf(t: ParticleType): number {
+  if (t.look >= 0) return t.look;
+  const name = t.texture;
+  let fallback: Look["fallback"] = "ball";
+  if (t.beam) fallback = "beam";
+  else if (name.includes("classicparticle")) fallback = "classic";
+  else if (
+    name !== "" && !t.spark && !name.includes("glow") && !name.includes("ball")
+  ) fallback = "fuzzy";
+  const key = `${name}|${t.nearest}|${t.blend}|${t.premul}|${fallback}`;
+  let l = lookKeys.get(key);
+  if (l === undefined) {
+    l = looks.length;
+    const look: Look = {
+      name,
+      nearest: t.nearest,
+      blend: t.blend,
+      premultiply: t.premul !== 0,
+      fallback,
+      sort: SORT[t.blend],
+      picture: pictureOf(name, t.nearest),
+    };
+    looks.push(look);
+    lookKeys.set(key, l);
+    let at = order.length;
+    while (at > 0 && looks[order[at - 1]].sort > look.sort) at--;
+    order.splice(at, 0, l);
+    if (looks.length > counts.length) {
+      const grown = new Int32Array(counts.length * 2);
+      grown.set(counts);
+      counts = grown;
+    }
+  }
+  t.look = l;
+  return l;
+}
+
+/** Looks the pictures up again, for the files of the new configs and map */
+function reloadPictures(): void {
+  for (const picture of pictures.values()) picture.texture?.dispose();
+  pictures.clear();
+  for (const look of looks) {
+    look.picture = pictureOf(look.name, look.nearest);
+  }
+}
+
+interface Group {
+  start: number;
+  count: number;
+  materialIndex: number;
+}
+
+/** A mesh of the particles or of the decals */
 interface Batch {
-  /** the quads a particle batch has room for; unused by decals */
+  /** indices or corners a quad or a triangle is drawn with */
+  readonly perPrimitive: number;
+  /** the quads the particles have room for; unused by decals */
   quads: number;
   mesh: THREE.Mesh;
   position: THREE.BufferAttribute;
   tint: THREE.BufferAttribute;
   uv: THREE.BufferAttribute;
-  /** quads written this frame */
+  /** primitives written this frame */
   count: number;
+  /** the materials drawn so far, and what each was made from */
+  readonly materials: MeshBasicNodeMaterial[];
+  readonly sources: (THREE.Texture | "ball" | "beam")[];
+  /** each look's place in `materials` */
+  readonly slots: number[];
+  /** the geometry's groups, one for each look it has used */
+  readonly groups: Group[];
 }
 
-const batches: (Batch | null)[] = [null, null, null, null];
-/** The decals' triangles, by the same kinds */
-const decalBatches: (Batch | null)[] = [null, null, null];
+let particleBatch: Batch | null = null;
+let decalBatch: Batch | null = null;
 
-/** particles/particlefont, once loaded */
-let atlas: THREE.DataTexture | null = null;
-/** the configs the atlas was last asked for with */
-let atlasGeneration = -1;
-const atlasMaterials: ReturnType<typeof glCreateAtlasParticleMaterial>[] = [];
-
-async function loadAtlas(): Promise<void> {
-  const file = Image_FindExternal("particles/particlefont");
-  const image = file === null ? null : await Image_LoadExternal(file);
-  if (image === null) return;
-  const texture = new THREE.DataTexture(
-    image.data,
-    image.width,
-    image.height,
-    THREE.RGBAFormat,
-  );
-  // as QSS: filtered, and without mipmaps, which would mix the pictures
-  texture.magFilter = THREE.LinearFilter;
-  texture.minFilter = THREE.LinearFilter;
-  texture.wrapS = THREE.RepeatWrapping; // a beam's s runs on past it
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.needsUpdate = true;
-  atlas?.dispose();
-  atlas = texture;
-  for (const m of atlasMaterials) m.setMap(texture);
-}
-
-const isAtlas = (kind: number) => kind === INVMOD || kind === ATLAS;
-
-/** The quads the batches have room for, which doubles as more are live */
+/** The quads the particles have room for, which doubles as more are live */
 let quadRoom = 1024;
 
-/** The room a batch needs now: never more than the pool holds */
+/** The room needed now: never more than the pool holds */
 function quadsNeeded(): number {
   while (quadRoom < particles.count) quadRoom *= 2;
   return Math.min(quadRoom, particles.capacity);
 }
 
-/** A batch's buffers for `max` quads */
-function quadBuffers(kind: number, max: number): Omit<Batch, "mesh"> & {
-  geometry: THREE.BufferGeometry;
-} {
-  const uvs = new Float32Array(max * 8);
+function geometryOf(
+  position: THREE.BufferAttribute,
+  tint: THREE.BufferAttribute,
+  uv: THREE.BufferAttribute,
+): THREE.BufferGeometry {
+  position.setUsage(THREE.DynamicDrawUsage);
+  tint.setUsage(THREE.DynamicDrawUsage);
+  uv.setUsage(THREE.DynamicDrawUsage);
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", position);
+  geometry.setAttribute("tint", tint);
+  geometry.setAttribute("uv", uv);
+  return geometry;
+}
+
+/** The particles' buffers, with room for `max` quads */
+function quadBuffers(max: number) {
   // past 65536 corners a short can't name them
   const index = max * 4 <= 65536 ?
     new Uint16Array(max * 6) :
     new Uint32Array(max * 6);
   for (let n = 0; n < max; n++) {
-    uvs.set([0, 0, 0, 1, 1, 1, 1, 0], n * 8);
     const v = n * 4;
     index.set([v, v + 1, v + 2, v, v + 2, v + 3], n * 6);
   }
   const position = new THREE.BufferAttribute(new Float32Array(max * 12), 3);
   const tint = new THREE.BufferAttribute(new Float32Array(max * 16), 4);
-  const uv = new THREE.BufferAttribute(uvs, 2);
-  position.setUsage(THREE.DynamicDrawUsage);
-  tint.setUsage(THREE.DynamicDrawUsage);
-  // the untextured kinds keep the corners' uvs set above
-  if (isAtlas(kind)) uv.setUsage(THREE.DynamicDrawUsage);
-
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute("position", position);
-  geometry.setAttribute("tint", tint);
-  geometry.setAttribute("uv", uv);
+  const uv = new THREE.BufferAttribute(new Float32Array(max * 8), 2);
+  const geometry = geometryOf(position, tint, uv);
   geometry.setIndex(new THREE.BufferAttribute(index, 1));
-  return { geometry, position, tint, uv, count: 0, quads: max };
+  return { geometry, position, tint, uv, quads: max };
 }
 
-function quadMesh(
-  kind: number,
+function meshOf(
   geometry: THREE.BufferGeometry,
-  material: THREE.Material,
+  materials: THREE.Material[],
+  renderOrder: number,
 ): THREE.Mesh {
-  const mesh = new THREE.Mesh(geometry, material);
+  const mesh = new THREE.Mesh(geometry, materials);
   mesh.frustumCulled = false;
-  mesh.renderOrder = kind;
+  mesh.renderOrder = renderOrder;
   return mesh;
 }
 
-/** The quads' buffers, made when the first particle of a kind is drawn */
-function createBatch(kind: number): Batch {
-  let material: MeshBasicNodeMaterial;
-  if (kind === BALL) material = glCreateScriptParticleMaterial();
-  else if (kind === BEAM) material = glCreateBeamParticleMaterial();
-  else {
-    const made = glCreateAtlasParticleMaterial(atlas!, kind === INVMOD);
-    atlasMaterials.push(made);
-    material = made.material;
-  }
-  const { geometry, ...buffers } = quadBuffers(kind, quadsNeeded());
-  return { mesh: quadMesh(kind, geometry, material), ...buffers };
+function newBatch(
+  buffers: ReturnType<typeof quadBuffers>,
+  perPrimitive: number,
+  renderOrder: number,
+): Batch {
+  const { geometry, ...attributes } = buffers;
+  const materials: MeshBasicNodeMaterial[] = [];
+  return {
+    ...attributes,
+    perPrimitive,
+    mesh: meshOf(geometry, materials, renderOrder),
+    count: 0,
+    materials,
+    sources: [],
+    slots: [],
+    groups: [],
+  };
 }
 
 /**
- * Gives a batch room for what is live, or no more than a lowered pool holds.
- * Its mesh is new, over the old material.
+ * Gives the particles room for what is live, or no more than a lowered pool
+ * holds. Their mesh is new, over the old materials.
  */
-function fitBatch(batch: Batch, kind: number, quads: number): void {
+function fitBatch(batch: Batch, quads: number): void {
   if (batch.quads === quads) return;
   const { mesh } = batch;
   mesh.removeFromParent();
   mesh.geometry.dispose();
-  const { geometry, ...buffers } = quadBuffers(kind, quads);
+  const { geometry, ...buffers } = quadBuffers(quads);
   Object.assign(batch, buffers);
-  batch.mesh = quadMesh(kind, geometry, mesh.material as THREE.Material);
+  batch.mesh = meshOf(geometry, batch.materials, mesh.renderOrder);
 }
 
-/** The triangles' buffers, made when the first decal of a kind is drawn */
-function createDecalBatch(kind: number): Batch {
+/** The triangles' buffers, made when the first decal is drawn */
+function createDecalBatch(): Batch {
   const max = MAX_SCRIPT_DECALS;
   const position = new THREE.BufferAttribute(new Float32Array(max * 9), 3);
   const tint = new THREE.BufferAttribute(new Float32Array(max * 12), 4);
   const uv = new THREE.BufferAttribute(new Float32Array(max * 6), 2);
-  position.setUsage(THREE.DynamicDrawUsage);
-  tint.setUsage(THREE.DynamicDrawUsage);
-  uv.setUsage(THREE.DynamicDrawUsage);
-
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute("position", position);
-  geometry.setAttribute("tint", tint);
-  geometry.setAttribute("uv", uv);
-
-  let material: MeshBasicNodeMaterial;
-  if (kind === BALL) material = glCreateScriptParticleMaterial();
-  else {
-    const made = glCreateAtlasParticleMaterial(atlas!, kind === INVMOD);
-    atlasMaterials.push(made);
-    material = made.material;
-  }
-  // over the surface it lies on
-  material.polygonOffset = true;
-  material.polygonOffsetFactor = -1;
-  material.polygonOffsetUnits = -1;
-  const mesh = new THREE.Mesh(geometry, material);
-  mesh.frustumCulled = false;
+  const geometry = geometryOf(position, tint, uv);
   // under the particles
-  mesh.renderOrder = kind - decalBatches.length;
-  return { mesh, position, tint, uv, count: 0, quads: 0 };
+  return newBatch(
+    { geometry, position, tint, uv, quads: 0 },
+    3,
+    -1,
+  );
+}
+
+/**
+ * The look's place in the batch's materials, its material made anew when its
+ * picture has arrived or changed
+ */
+function slotOf(batch: Batch, l: number): number {
+  const look = looks[l];
+  const fallback = look.fallback;
+  const source = look.picture?.texture ??
+    (fallback === "ball" || fallback === "beam" ? fallback : madeUp(fallback));
+  const slot = batch.slots[l] ??= batch.materials.length;
+  if (batch.sources[slot] === source) return slot;
+  batch.materials[slot]?.dispose();
+  const material = glCreateScriptParticleMaterial(
+    source,
+    look.blend,
+    look.premultiply,
+  );
+  if (batch === decalBatch) {
+    // over the surface it lies on
+    material.polygonOffset = true;
+    material.polygonOffsetFactor = -1;
+    material.polygonOffsetUnits = -1;
+  }
+  batch.materials[slot] = material;
+  batch.sources[slot] = source;
+  return slot;
+}
+
+/**
+ * Gives each look counted in `counts` its run of the batch, one after another
+ * in drawing order, and leaves in `counts` where each run starts
+ */
+function layOut(batch: Batch): void {
+  const { geometry } = batch.mesh;
+  let start = 0, runs = 0;
+  for (let i = 0; i < order.length; i++) {
+    const l = order[i];
+    const count = counts[l];
+    if (count === 0) continue;
+    const group = batch.groups[runs] ??= {
+      start: 0,
+      count: 0,
+      materialIndex: 0,
+    };
+    group.start = start * batch.perPrimitive;
+    group.count = count * batch.perPrimitive;
+    group.materialIndex = slotOf(batch, l);
+    geometry.groups[runs++] = group;
+    counts[l] = start;
+    start += count;
+  }
+  geometry.groups.length = runs;
+  batch.count = start;
 }
 
 /**
  * Decal `n` as the batch's next triangle
  * @see Quakespasm-Spiked Quake/r_part_fte.c R_AddClippedDecal
  */
-function writeDecal(batch: Batch, kind: number, n: number): void {
+function writeDecal(batch: Batch, n: number, triangle: number): void {
   const d = decals;
   const t = d.type[n]!;
-  const triangle = batch.count++;
   vertices = batch.position.array as Float32Array;
   const origin = d.entity[n]?.origin;
   const uvs = batch.uv.array;
-  const atlased = isAtlas(kind);
+  const look = looks[t.look];
+  // a picture standing in for a missing one is drawn whole
+  const whole = look.picture?.texture == null;
+  const end = look.fallback === "classic" ? 2 : 1;
+  const width = (whole && (t.s2 - t.s1) * end) || 1;
+  const height = (whole && (t.t2 - t.t1) * end) || 1;
+  const s0 = whole ? t.s1 : 0, t0 = whole ? t.t1 : 0;
   for (let i = 0; i < 3; i++) {
     const v = n * 9 + i * 3;
     corner(
@@ -232,8 +444,9 @@ function writeDecal(batch: Batch, kind: number, n: number): void {
       d.vertex[v + 1] + (origin?.[1] ?? 0),
       d.vertex[v + 2] + (origin?.[2] ?? 0),
     );
-    uvs[triangle * 6 + i * 2] = d.texcoord[n * 6 + i * 2];
-    uvs[triangle * 6 + i * 2 + 1] = d.texcoord[n * 6 + i * 2 + 1];
+    uvs[triangle * 6 + i * 2] = (d.texcoord[n * 6 + i * 2] - s0) / width;
+    uvs[triangle * 6 + i * 2 + 1] = (d.texcoord[n * 6 + i * 2 + 1] - t0) /
+      height;
     // premultiplied, the corner's share is of the whole colour
     const fade = Math.max(0, d.fade[n * 3 + i]);
     tint(
@@ -242,11 +455,11 @@ function writeDecal(batch: Batch, kind: number, n: number): void {
       1,
       d.rgba,
       n * 4,
-      atlased,
-      t.blend !== "alpha",
-      atlased ? fade : 1,
+      look.premultiply,
+      t.premul === 2,
+      look.premultiply ? fade : 1,
     );
-    if (!atlased) batch.tint.array[triangle * 12 + i * 4 + 3] *= fade;
+    if (!look.premultiply) batch.tint.array[triangle * 12 + i * 4 + 3] *= fade;
   }
 }
 
@@ -358,41 +571,65 @@ function flat(n: number, v: number): void {
 }
 
 /** Particle `n` as the batch's next quad */
-function write(batch: Batch, kind: number, n: number): void {
+function write(batch: Batch, n: number, quad: number): void {
   const p = particles;
   const t = p.type[n]!;
-  const quad = batch.count++;
+  const look = looks[t.look];
   vertices = batch.position.array as Float32Array;
   if (t.spark) spark(n, quad * 4);
   else if (t.flat) flat(n, quad * 4);
   else billboard(n, quad * 4);
 
-  const atlased = isAtlas(kind);
-  tint(batch, quad * 16, 4, particles.rgba, n * 4, atlased, t.blend === "add");
-  if (atlased) {
-    const s1 = t.s1 + p.tex[n], s2 = t.s2 + p.tex[n];
-    setUvs(batch, quad, s1, s2, t);
+  tint(
+    batch,
+    quad * 16,
+    4,
+    p.rgba,
+    n * 4,
+    look.premultiply,
+    t.premul === 2,
+  );
+  if (look.picture?.texture == null) {
+    // QSS gives the classic dot its quarter of the picture
+    const end = look.fallback === "classic" ? 0.5 : 1;
+    setUvs(batch, quad, 0, end, 0, end);
+    return;
   }
+  let s1 = t.s1, s2 = t.s2, t1 = t.t1, t2 = t.t2;
+  if (t.texCount !== 1) {
+    s1 += p.tex[n];
+    s2 += p.tex[n];
+    if (s1 >= 1) {
+      // on to the next row
+      const rows = Math.floor(s1);
+      s1 -= rows;
+      s2 -= rows;
+      t1 += rows * t.texStride;
+      t2 += rows * t.texStride;
+    }
+  }
+  setUvs(batch, quad, s1, s2, t1, t2);
 }
 
-/** The quad's s from its first two corners to its last two */
+/** The quad's s from its first two corners to its last two, and its t */
 function setUvs(
   batch: Batch,
   quad: number,
   s1: number,
   s2: number,
-  t: ParticleType,
+  t1: number,
+  t2: number,
 ): void {
   const uvs = batch.uv.array;
   const u = quad * 8;
   uvs[u] = s1;
-  uvs[u + 1] = t.t1;
+  uvs[u + 1] = t1;
   uvs[u + 2] = s1;
-  uvs[u + 3] = t.t2;
+  uvs[u + 3] = t2;
   uvs[u + 4] = s2;
-  uvs[u + 5] = t.t2;
+  uvs[u + 5] = t2;
   uvs[u + 6] = s2;
-  uvs[u + 7] = t.t1;
+  uvs[u + 7] = t1;
 }
 
 /** A colour channel as GL takes it, clamped as ramps and deltas leave it */
@@ -469,14 +706,13 @@ function beamEnd(v: number, n: number, from: number, side: number): void {
  */
 function writeBeam(
   batch: Batch,
-  kind: number,
   n: number,
   next: number,
+  quad: number,
   time: number,
 ): void {
   const p = particles;
   const t = p.type[n]!;
-  const quad = batch.count++;
   vertices = batch.position.array as Float32Array;
   beamEnd(quad * 4, next, n, -1);
   beamEnd(quad * 4 + 2, n, p.beamPrev[n], 1);
@@ -484,30 +720,20 @@ function writeBeam(
   // as QSS, a beam's colour isn't multiplied by its alpha, even to add
   tint(batch, quad * 16, 2, p.rgba, next * 4, false, false);
   tint(batch, quad * 16 + 8, 2, p.rgba, n * 4, false, false);
-  if (isAtlas(kind)) {
-    // along the beam: s repeats across the whole atlas, not the type's cell
-    const s1 = p.beamS[next] * p.angle[next] + time * p.spin[next];
-    const s2 = p.beamS[n] * p.angle[n] + time * p.spin[n];
-    setUvs(batch, quad, s1, s2, t);
+  if (looks[t.look].picture?.texture == null) {
+    setUvs(batch, quad, 0, 1, 0, 1);
+    return;
   }
+  // along the beam, s runs on past the picture and repeats
+  const s1 = p.beamS[next] * p.angle[next] + time * p.spin[next];
+  const s2 = p.beamS[n] * p.angle[n] + time * p.spin[n];
+  setUvs(batch, quad, s1, s2, t.t1, t.t2);
 }
 
 function upload(attribute: THREE.BufferAttribute, length: number): void {
   attribute.clearUpdateRanges();
   attribute.addUpdateRange(0, length);
   attribute.needsUpdate = true;
-}
-
-/** The batch a type is drawn in, loading the atlas its first one needs */
-function batchKind(t: ParticleType): number {
-  if (!t.atlas) return BALL;
-  if (atlasGeneration !== pscriptGeneration()) {
-    atlasGeneration = pscriptGeneration();
-    loadAtlas().catch((e) => conDPrintf("particlefont: %s\n", String(e)));
-  }
-  // without the atlas yet, or at all, a ball
-  if (atlas === null) return BALL;
-  return t.blend === "invmod" ? INVMOD : ATLAS;
 }
 
 /**
@@ -536,58 +762,65 @@ export function rDrawScriptParticles(scene: THREE.Scene | null): void {
   }
   pscriptUpdateParticles(world, frametime, cl.time);
 
-  const quads = quadsNeeded();
-  for (let kind = 0; kind < batches.length; kind++) {
-    const batch = batches[kind];
-    if (batch === null) continue;
-    fitBatch(batch, kind, quads);
-    batch.count = 0;
-  }
-  for (const batch of decalBatches) {
-    if (batch !== null) batch.count = 0;
-  }
-  for (let n = 0; n < decals.count; n++) {
-    const kind = batchKind(decals.type[n]!);
-    writeDecal(decalBatches[kind] ??= createDecalBatch(kind), kind, n);
-  }
-  for (let n = 0; n < particles.count; n++) {
-    const t = particles.type[n]!;
-    let kind = batchKind(t);
-    if (!t.beam) {
-      write(batches[kind] ??= createBatch(kind), kind, n);
-      continue;
-    }
-    const next = particles.beamNext[n];
-    if (next < 0) continue;
-    if (kind === BALL) kind = BEAM;
-    writeBeam(batches[kind] ??= createBatch(kind), kind, n, next, cl.time);
+  if (pictureGeneration !== pscriptGeneration()) {
+    pictureGeneration = pscriptGeneration();
+    reloadPictures();
   }
 
-  for (let kind = 0; kind < batches.length; kind++) {
-    const batch = batches[kind];
-    if (batch === null || !show(scene, batch, 4)) continue;
-    batch.mesh.geometry.setDrawRange(0, batch.count * 6);
+  counts.fill(0);
+  for (let n = 0; n < decals.count; n++) {
+    const l = lookOf(decals.type[n]!);
+    counts[l]++;
   }
-  for (const batch of decalBatches) {
-    if (batch === null || !show(scene, batch, 3)) continue;
-    batch.mesh.geometry.setDrawRange(0, batch.count * 3);
+  if (decals.count > 0) decalBatch ??= createDecalBatch();
+  if (decalBatch !== null) {
+    layOut(decalBatch);
+    for (let n = 0; n < decals.count; n++) {
+      const l = decals.type[n]!.look;
+      writeDecal(decalBatch, n, counts[l]++);
+    }
+    show(scene, decalBatch);
+  }
+
+  counts.fill(0);
+  for (let n = 0; n < particles.count; n++) {
+    const t = particles.type[n]!;
+    if (t.beam && particles.beamNext[n] < 0) continue;
+    const l = lookOf(t);
+    counts[l]++;
+  }
+  const quads = quadsNeeded();
+  if (particleBatch !== null) fitBatch(particleBatch, quads);
+  else if (particles.count > 0) {
+    particleBatch = newBatch(quadBuffers(quads), 6, 0);
+  }
+  if (particleBatch !== null) {
+    layOut(particleBatch);
+    for (let n = 0; n < particles.count; n++) {
+      const t = particles.type[n]!;
+      const next = t.beam ? particles.beamNext[n] : -1;
+      if (t.beam && next < 0) continue;
+      const quad = counts[t.look]++;
+      if (t.beam) writeBeam(particleBatch, n, next, quad, cl.time);
+      else write(particleBatch, n, quad);
+    }
+    show(scene, particleBatch);
   }
 }
 
 /**
  * Uploads what was written and puts the batch in the scene, or takes an empty
- * one out. `corners` a primitive.
+ * one out
  */
-function show(scene: THREE.Scene, batch: Batch, corners: number): boolean {
-  const count = batch.count * corners;
-  if (count === 0) {
+function show(scene: THREE.Scene, batch: Batch): void {
+  // vertices a primitive: a quad's 4, a triangle's 3
+  const corners = batch.count * (batch.perPrimitive === 6 ? 4 : 3);
+  if (corners === 0) {
     if (batch.mesh.parent !== null) scene.remove(batch.mesh);
-    return false;
+    return;
   }
-  upload(batch.position, count * 3);
-  upload(batch.tint, count * 4);
-  // the untextured quads' uvs don't change
-  if (batch.uv.usage === THREE.DynamicDrawUsage) upload(batch.uv, count * 2);
+  upload(batch.position, corners * 3);
+  upload(batch.tint, corners * 4);
+  upload(batch.uv, corners * 2);
   if (batch.mesh.parent !== scene) scene.add(batch.mesh);
-  return true;
 }
