@@ -104,6 +104,12 @@ when it loaded (its lightmaps are then RGB), else grey.
   `countextra` and `die 0` particles.
 - `r_lerpmodels`, `r_lerpmove` and `r_waterwarp` default to 0; QuakeSpasm and
   Ironwail use 1.
+- `gl_polyblend 0` keeps the view tints and applies them in the gamma pass, to
+  display values before gamma, as WinQuake's palette shift did; GLQuake,
+  QuakeSpasm and Ironwail drop them. Tints are turned off with
+  `gl_cshiftpercent` and its per-kind cvars (QuakeSpasm's; id's QuakeWorld has
+  `v_contentblend` and `gl_cshiftpercent`, which these cover). WebXR has no
+  gamma pass: there `gl_polyblend 0` still drops the tints.
 - Dynamic lights go into the lightmaps (`gl_flashblend 0`, #326); id's
   GLQuake draws flash blends.
 - `scr_conscale`, `scr_sbarscale` and `scr_menuscale` default to 0, an

@@ -1476,6 +1476,12 @@ export function glCreateGammaMaterial(
       rgb.assign(mix(palRgb, uniforms.uBlendColor.xyz, uniforms.uBlendColor.w));
     }
 
+    if (palettize === 0) {
+      // gl_polyblend 0 (gl_gamma.ts): the view blend is applied here, to
+      // display values and before gamma, as WinQuake's palette shift was
+      rgb.assign(mix(rgb, uniforms.uBlendColor.xyz, uniforms.uBlendColor.w));
+    }
+
     const contrasted = max(rgb.mul(uniforms.uContrastValue), vec3(0.0));
     const corrected = pow(contrasted, vec3(uniforms.uGammaValue));
     return vec4(_fromSRGB(corrected), 1.0);
