@@ -1085,19 +1085,19 @@ Deno.test("the client takes the sv_gameplayfix_* mask from _movevars argument 14
     cvars.forEach(([cvar]) => cvar.value = 0);
     movevars.gameplayfix = 15;
     assert(send().length === 14, "all at default: no 14th argument");
-    assertEqual(movevars.gameplayfix, 0, "all at default");
+    assert(movevars.gameplayfix === 0, "all at default");
 
     for (const [cvar, bit] of cvars) {
       cvar.value = 1;
       const args = send();
-      assertEqual(args[14], String(bit), cvar.name + " sent");
-      assertEqual(movevars.gameplayfix, bit, cvar.name + " read");
+      assert(args[14] === String(bit), cvar.name + " sent");
+      assert(movevars.gameplayfix === bit, cvar.name + " read");
       cvar.value = 0;
     }
 
     cvars.forEach(([cvar]) => cvar.value = 1);
     send();
-    assertEqual(movevars.gameplayfix, 15, "all on");
+    assert(movevars.gameplayfix === 15, "all on");
   } finally {
     cvars.forEach(([cvar], i) => cvar.value = oldCvars[i]);
     movevars.gameplayfix = oldMask;
