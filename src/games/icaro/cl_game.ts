@@ -40,11 +40,11 @@ import {
   HUD_InitScreen,
   HUD_Lines,
 } from "./hud.ts";
-import { M_Init, mMenuMainF } from "./menu.ts";
+import { mInit, mMenuMainF } from "./menu.ts";
 
 /** Every member is bound here once, so the frame loop's calls allocate nothing. */
 const icaroClient: GameClient = {
-  initMenus: M_Init,
+  initMenus: mInit,
   initScreen: HUD_InitScreen,
   initHud: HUD_Init,
   keydown: mKeydown,

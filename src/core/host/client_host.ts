@@ -120,7 +120,7 @@ export interface ClientHost {
   loadWad(): void;
   /**
    * hostInit: vidInit, drawInit, scrInit, rInit, S_Init, cdAudioInit,
-   * Sbar_Init, clInit and inInit
+   * sbarInit, clInit and inInit
    */
   initClient(parms: ClientInitParms): Promise<void>;
   /** hostFrame: inCommands (and touch) */

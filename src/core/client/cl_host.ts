@@ -255,7 +255,7 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
         vid: vid,
         hostBasepal,
         d8to24table: getPaletteTable(),
-        Sbar_Changed: gameClientState.client !== null ?
+        sbarChanged: gameClientState.client !== null ?
           gameClientState.client.hudChanged :
           null,
         textureModeChanged: renderer !== null ?
@@ -273,7 +273,7 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
       if (renderer !== null) await renderer.init();
       sInit();
       cdAudioInit();
-      // Sbar_Init
+      // sbarInit
       const client = gameClientState.client;
       if (client !== null) client.initHud();
       clInit();

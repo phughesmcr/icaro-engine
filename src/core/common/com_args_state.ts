@@ -4,7 +4,7 @@
  * `staticRegistered`, and the `"registered"` / `"cmdline"` cvars.
  *
  * Imports only types so any module can import it without altering module load
- * order. Quake-specific pack flags (`rogue`, `hipnotic`, `standard_quake`) live
+ * order. Quake-specific pack flags (`rogue`, `hipnotic`, `standardQuake`) live
  * in `src/games/quake/content.ts`.
  *
  * Origin: WinQuake/common.c; WinQuake/common.h

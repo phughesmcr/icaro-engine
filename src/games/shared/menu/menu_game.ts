@@ -3,7 +3,7 @@
 //
 // The options, keys, setup, save and room screens here are the same for every
 // Quake-format game. Their pictures, the menus they go back to, and the key, level
-// and teamplay names are the game's, in one MenuGame that its M_Init sets once.
+// and teamplay names are the game's, in one MenuGame that its mInit sets once.
 // menu_maps.ts has its own (MapsMenuGame).
 //
 // The menus call each other in both directions (Options opens Touch, which goes

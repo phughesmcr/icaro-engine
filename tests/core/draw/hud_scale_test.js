@@ -126,7 +126,7 @@ Deno.test("SCR_CalcRefdef leaves room for the scaled status bar", () => {
   }
 });
 
-// Sbar_Draw's drawTileClear calls. On the 320x240 virtual screen: the bar is
+// sbarDraw's drawTileClear calls. On the 320x240 virtual screen: the bar is
 // 320 * scr_sbarscale physical pixels of 640 wide.
 Deno.test("Sbar_Draw tiles beside a status bar narrower than the screen", () => {
   const restoreCl = TC_Set(cl, { intermission: 0, gametype: 0 });
@@ -134,9 +134,9 @@ Deno.test("Sbar_Draw tiles beside a status bar narrower than the screen", () => 
   const savedAlpha = sbar_common.scr_sbaralpha.value;
   const savedStyle = sbar_common.scr_hudstyle.value;
   const strips = (size = 100) => {
-    const lines = hud.SCR_HudLines(size, 2);
-    const n = hud.SCR_SbarStrips();
-    return `${lines}:${Array.from(hud.sbar_strips.subarray(0, n * 2))}`;
+    const lines = hud.scrHudLines(size, 2);
+    const n = hud.scrSbarStrips();
+    return `${lines}:${Array.from(hud.sbarStrips.subarray(0, n * 2))}`;
   };
   try {
     sbar_common.scr_hudstyle.value = 0;

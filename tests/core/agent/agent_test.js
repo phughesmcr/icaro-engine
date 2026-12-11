@@ -37,7 +37,7 @@ cmd.cbufInit();
 cmd.cmdInit();
 con.conInit();
 input.clInitInput();
-menu.M_Init();
+menu.mInit();
 
 Deno.test("agent: console lines and centerprints become events", () => {
   agent.agentAttach("realtime");

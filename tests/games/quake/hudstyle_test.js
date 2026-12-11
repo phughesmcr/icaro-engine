@@ -1,13 +1,13 @@
 // Ironwail's hudstyle cvar (LibreQuake's style_ironwail_modern.cfg sets
 // hudstyle 2): its registration and values, the view under the modern HUD,
-// and the modern HUD's canvas scale (sbar2.ts Sbar2_CanvasScale).
+// and the modern HUD's canvas scale (sbar2.ts sbar2CanvasScale).
 
 import { assertEqual } from "../../support/assert.js";
 await import("../../../src/render/gl_rsurf.ts");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the virtual screen from it
 
 const scr = await import("../../../src/core/draw/gl_screen.ts");
-import { sbar_state } from "../../../src/games/quake/sbar_state.ts";
+import { sbarState } from "../../../src/games/quake/sbar_state.ts";
 const sbar = await import("../../../src/games/quake/sbar.ts");
 const sbar_common = await import("../../../src/games/quake/sbar_common.ts");
 const hud_cvars = await import("../../../src/games/shared/hud_cvars.ts");
@@ -80,8 +80,8 @@ Deno.test("hudstyle values clamp like Ironwail's 0..3", () => {
       ]
     ) {
       cvarSet("hudstyle", value);
-      assertEqual(sbar_common.SCR_HudStyle(), style, "hudstyle " + value);
-      assertEqual(sbar_common.SCR_ModernHud(), modern, "modern at " + value);
+      assertEqual(sbar_common.scrHudStyle(), style, "hudstyle " + value);
+      assertEqual(sbar_common.scrModernHud(), modern, "modern at " + value);
     }
   } finally {
     cvarSet("hudstyle", old);
@@ -163,7 +163,7 @@ Deno.test("Sbar2_CanvasScale: CLAMP (1, scr_sbarscale, min (w / 400, h / 225))",
       [0, 320, 200, 1, 0.8], // ...unless the screen is (CLAMP tests max last)
     ]
   ) {
-    const got = sbar2.Sbar2_CanvasScale(sbarscale, w, h, auto);
+    const got = sbar2.sbar2CanvasScale(sbarscale, w, h, auto);
     if (Math.abs(got - expected) > 1e-9) {
       throw new Error(
         `scr_sbarscale ${sbarscale} at ${w}x${h}: expected ${expected}, got ${got}`,
@@ -183,15 +183,15 @@ Deno.test("Sbar_GetFootprint gives the HUD's area in CSS pixels", () => {
   const restoreVid = TC_Set(vid, { width: 640, height: 480 });
   const old = sbar_common.scr_hudstyle.string;
   const oldScale = hud_cvars.scr_sbarscale.value;
-  const oldLines = sbar_state.sbLines;
+  const oldLines = sbarState.sbLines;
   const used = (rects) => rects.filter((r) => r.w > 0 && r.h > 0);
   try {
     hud_cvars.scr_sbarscale.value = 0;
 
     // classic at the automatic 2x scale: 320 x 48 centred at the bottom
     cvarSet("hudstyle", "0");
-    sbar_state.sbLines = 48;
-    let rects = sbar.Sbar_GetFootprint();
+    sbarState.sbLines = 48;
+    let rects = sbar.sbarGetFootprint();
     assertEqual(rects.length, 4, "a fixed array");
     let r = used(rects);
     assertEqual(r.length, 1, "classic rectangles");
@@ -200,14 +200,14 @@ Deno.test("Sbar_GetFootprint gives the HUD's area in CSS pixels", () => {
       "0,384,640,96",
       "classic bar",
     );
-    sbar_state.sbLines = 0;
-    assertEqual(used(sbar.Sbar_GetFootprint()).length, 0, "viewsize 120");
+    sbarState.sbLines = 0;
+    assertEqual(used(sbar.sbarGetFootprint()).length, 0, "viewsize 120");
 
     // hudstyle 2 on CANVAS_SBAR2 at 640 / 400 = 1.6: the bottom corners and
     // the weapon column
-    sbar_state.sbLines = 48;
+    sbarState.sbLines = 48;
     cvarSet("hudstyle", "2");
-    rects = sbar.Sbar_GetFootprint();
+    rects = sbar.sbarGetFootprint();
     r = used(rects);
     assertEqual(r.length, 3, "modern rectangles");
     const near = (a, b) => Math.abs(a - b) < 1e-6;
@@ -224,14 +224,14 @@ Deno.test("Sbar_GetFootprint gives the HUD's area in CSS pixels", () => {
     if (!near(r[2].x + r[2].w, 640)) {
       throw new Error("weapon column: " + JSON.stringify(r[2]));
     }
-    assertEqual(sbar.Sbar_GetFootprint(), rects, "the same array each call");
+    assertEqual(sbar.sbarGetFootprint(), rects, "the same array each call");
 
     cvarSet("hudstyle", "1");
-    assertEqual(used(sbar.Sbar_GetFootprint()).length, 4, "the ammo strip");
+    assertEqual(used(sbar.sbarGetFootprint()).length, 4, "the ammo strip");
   } finally {
     cvarSet("hudstyle", old);
     hud_cvars.scr_sbarscale.value = oldScale;
-    sbar_state.sbLines = oldLines;
+    sbarState.sbLines = oldLines;
     restoreVid();
     restoreCl();
   }

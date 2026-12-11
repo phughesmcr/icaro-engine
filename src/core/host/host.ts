@@ -566,7 +566,7 @@ export async function hostInit(
   // Wire up the real console print functions so all modules use the actual console
   conSetPrintFunctions(RealConPrintf, RealConDPrintf);
 
-  // M_Init: the game client's menus
+  // mInit: the game client's menus
   const client = gameClientState.client;
   if (clhost !== null && client !== null) client.initMenus();
   prInit(game.progs);

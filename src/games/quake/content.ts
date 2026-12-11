@@ -7,9 +7,12 @@
 import type { GameContent } from "../../core/game/game_module.ts";
 
 /** common.c's mission-pack globals */
-export interface quake_args_state_t {
-  /** neither -rogue nor -hipnotic (or -quoth) */
-  standard_quake: boolean;
+export interface QuakeArgsState {
+  /**
+   * neither -rogue nor -hipnotic (or -quoth)
+   * @see WinQuake/common.c standard_quake
+   */
+  standardQuake: boolean;
   /** -rogue, or -game rogue */
   rogue: boolean;
   /** -hipnotic, -quoth, or -game hipnotic / quoth */
@@ -20,8 +23,8 @@ export interface quake_args_state_t {
  * The mission-pack flags. comInitArgv writes them, through setGameDirs. Plain
  * data, with no accessor: the menus and the status bar read it every frame.
  */
-export const quake_args_state: quake_args_state_t = {
-  standard_quake: true,
+export const quakeArgsState: QuakeArgsState = {
+  standardQuake: true,
   rogue: false,
   hipnotic: false,
 };
@@ -59,8 +62,8 @@ export const quakeContent: GameContent = {
   setGameDirs(dirs) {
     const rogue = dirs.includes("rogue");
     const hipnotic = dirs.includes("hipnotic") || dirs.includes("quoth");
-    quake_args_state.rogue = rogue;
-    quake_args_state.hipnotic = hipnotic;
-    quake_args_state.standard_quake = rogue === false && hipnotic === false;
+    quakeArgsState.rogue = rogue;
+    quakeArgsState.hipnotic = hipnotic;
+    quakeArgsState.standardQuake = rogue === false && hipnotic === false;
   },
 };

@@ -1,9 +1,6 @@
 import { assertEqual } from "../../tests/support/assert.js";
 import { comArgsState } from "../../src/core/common/com_args_state.ts";
-import {
-  quake_args_state,
-  quakeContent,
-} from "../../src/games/quake/content.ts";
+import { quakeArgsState, quakeContent } from "../../src/games/quake/content.ts";
 // game_server.ts command line: -rogue / -hipnotic / -quoth / -game parsing
 // and the game directories they add (common.c COM_InitFilesystem).
 
@@ -66,9 +63,9 @@ Deno.test("parsed game arguments reach COM_InitArgv as in Host_Init_Server", () 
   const flags = (args) => {
     common.comInitArgv(gameArgv(parseArgs(args, createConfig())));
     return [
-      quake_args_state.rogue,
-      quake_args_state.hipnotic,
-      quake_args_state.standard_quake,
+      quakeArgsState.rogue,
+      quakeArgsState.hipnotic,
+      quakeArgsState.standardQuake,
     ].join();
   };
   try {

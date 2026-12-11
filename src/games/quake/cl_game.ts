@@ -10,7 +10,7 @@ import {
   IT_QUAD,
   IT_SUIT,
 } from "./quakedef.ts";
-import { M_Init, M_LoadPics, mMenuMainF } from "./menu.ts";
+import { mInit, mLoadPics, mMenuMainF } from "./menu.ts";
 import {
   mAgentState,
   mDraw,
@@ -23,16 +23,16 @@ import {
   mShouldReturnOnError,
 } from "../shared/menu/menu_join.ts";
 import {
-  Sbar_Changed,
-  Sbar_FinaleOverlay,
-  Sbar_Init,
-  Sbar_IntermissionOverlay,
+  sbarChanged,
+  sbarFinaleOverlay,
+  sbarInit,
+  sbarIntermissionOverlay,
 } from "./sbar.ts";
 import {
-  SCR_DrawSbar,
-  SCR_HudLayoutChanged,
-  SCR_HudLines,
-  SCR_InitHud,
+  scrDrawSbar,
+  scrHudLayoutChanged,
+  scrHudLines,
+  scrInitHud,
 } from "./gl_screen_hud.ts";
 import {
   scrBeginLoadingPlaque,
@@ -87,7 +87,7 @@ function vCalcPowerupCshift(items: number, cshift: ClientCshift) {
  * gl_rmain.c R_DrawViewModel's item check (GameClient.hidesViewModel): the
  * view model isn't drawn while invisible
  */
-function V_HidesViewModel(items: number) {
+function vHidesViewModel(items: number) {
   return (items & IT_INVISIBILITY) !== 0;
 }
 
@@ -96,26 +96,26 @@ function V_HidesViewModel(items: number) {
  * the frame loop's calls allocate nothing.
  */
 const quakeClient: GameClient = {
-  initMenus: M_Init,
-  initScreen: SCR_InitHud,
-  initHud: Sbar_Init,
+  initMenus: mInit,
+  initScreen: scrInitHud,
+  initHud: sbarInit,
   keydown: mKeydown,
   keyRepeats: mKeyRepeats,
   toggleMenu: mToggleMenuF,
   menuMain: mMenuMainF,
   menuState: mAgentState,
-  loadPics: M_LoadPics,
+  loadPics: mLoadPics,
   shouldReturnOnError: mShouldReturnOnError,
   connectionError: mConnectionError,
-  hudLines: SCR_HudLines,
-  hudLayoutChanged: SCR_HudLayoutChanged,
-  hudChanged: Sbar_Changed,
-  drawHud: SCR_DrawSbar,
-  drawIntermission: Sbar_IntermissionOverlay,
-  drawFinale: Sbar_FinaleOverlay,
+  hudLines: scrHudLines,
+  hudLayoutChanged: scrHudLayoutChanged,
+  hudChanged: sbarChanged,
+  drawHud: scrDrawSbar,
+  drawIntermission: sbarIntermissionOverlay,
+  drawFinale: sbarFinaleOverlay,
   drawMenu: mDraw,
   powerupCshift: vCalcPowerupCshift,
-  hidesViewModel: V_HidesViewModel,
+  hidesViewModel: vHidesViewModel,
   updateScreen: scrUpdateScreen,
   beginLoadingPlaque: scrBeginLoadingPlaque,
   endLoadingPlaque: scrEndLoadingPlaque,

@@ -8,26 +8,30 @@
 // without joining the client import cycle. The object is plain data with no
 // accessor.
 
-export interface sbar_state_t {
+export interface SbarState {
   /**
    * Scan lines to draw: 0, 24 or 48 at the 320-wide status-bar scale.
    * gl_screen.ts keeps its own copy, scaled and zeroed for translucent and
-   * modern HUDs, to size the view; this one chooses what Sbar_Draw draws.
+   * modern HUDs, to size the view; this one chooses what sbarDraw draws.
    */
   sbLines: number;
   /**
    * Write-only, kept so the sbar.c reset sites still map 1:1. Its reader, the
-   * `sb_updates >= vid.numpages` early-out in Sbar_Draw, is left out: the
+   * `sbUpdates >= vid.numpages` early-out in sbarDraw, is left out: the
    * canvas overlay is cleared every frame, so the HUD must redraw every frame.
+   * @see WinQuake/sbar.c sb_updates
    */
-  sb_updates: number;
-  /** Whether +showscores is held */
-  sb_showscores: boolean;
+  sbUpdates: number;
+  /**
+   * Whether +showscores is held
+   * @see WinQuake/sbar.c sb_showscores
+   */
+  sbShowscores: boolean;
 }
 
 /** The status bar state (WinQuake sbar.c globals). */
-export const sbar_state: sbar_state_t = {
+export const sbarState: SbarState = {
   sbLines: 0,
-  sb_updates: 0,
-  sb_showscores: false,
+  sbUpdates: 0,
+  sbShowscores: false,
 };

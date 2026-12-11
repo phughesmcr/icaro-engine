@@ -99,7 +99,7 @@ let mapsGame: MapsMenuGame = {
   dirTitle: () => "",
 };
 
-/** The game's M_Init calls it. Without it, levels and mods have no titles. */
+/** The game's mInit calls it. Without it, levels and mods have no titles. */
 export function mMapsSetGame(game: MapsMenuGame): void {
   mapsGame = game;
 }

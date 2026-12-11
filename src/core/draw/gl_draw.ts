@@ -377,7 +377,7 @@ export interface DrawExternals {
   /** @see WinQuake/host.c host_basepal */
   hostBasepal?: Uint8Array | null;
   d8to24table?: Uint32Array | null;
-  Sbar_Changed?: (() => void) | null;
+  sbarChanged?: (() => void) | null;
   textureModeChanged?: (() => void) | null;
 }
 
@@ -394,19 +394,19 @@ const _vid = {
   },
 };
 
-let _Sbar_Changed: (() => void) | null = null;
+let _sbarChanged: (() => void) | null = null;
 
 export function drawSetExternals(externals: DrawExternals): void {
   if (externals.textureModeChanged !== undefined) {
     _textureModeChanged = externals.textureModeChanged;
   }
-  // A null palette or Sbar_Changed keeps the one already set
-  const { vid, hostBasepal: pal, d8to24table: table, Sbar_Changed } = externals;
+  // A null palette or sbarChanged keeps the one already set
+  const { vid, hostBasepal: pal, d8to24table: table, sbarChanged } = externals;
   if (vid !== undefined) _realVid = vid;
   if (pal !== undefined && pal !== null) hostBasepal = pal;
   if (table !== undefined && table !== null) d8to24table = table;
-  if (Sbar_Changed !== undefined && Sbar_Changed !== null) {
-    _Sbar_Changed = Sbar_Changed;
+  if (sbarChanged !== undefined && sbarChanged !== null) {
+    _sbarChanged = sbarChanged;
   }
 }
 
@@ -977,7 +977,7 @@ export function drawFadeScreen(): void {
   overlayCtx.fillStyle = "rgba(0, 0, 0, 0.8)";
   overlayCtx.fillRect(0, 0, _vid.width, _vid.height);
 
-  if (_Sbar_Changed !== null) _Sbar_Changed();
+  if (_sbarChanged !== null) _sbarChanged();
 }
 
 /**

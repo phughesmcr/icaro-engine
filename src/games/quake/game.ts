@@ -4,7 +4,7 @@
 // pass it to the host. In C, these were linked in;
 // docs/design/engine-interfaces.md 2.7.
 //
-// Host_Give_f and Host_GiveArmor are ported from WinQuake/host_cmd.c (with
+// hostGiveF and hostGiveArmor are ported from WinQuake/host_cmd.c (with
 // QuakeSpasm's armour and hipnotic/rogue cases): give writes Quake's item
 // bits, which stay in the game, so the game registers it.
 
@@ -16,7 +16,7 @@ import {
   cmdForwardToServer,
 } from "../../core/console/cmd.ts";
 import { cmdState, srcCommand } from "../../core/console/cmd_state.ts";
-import { quake_args_state } from "./content.ts";
+import { quakeArgsState } from "./content.ts";
 import { edFindFieldOffset } from "../../core/progs/pr_edict.ts";
 import {
   HIT_LASER_CANNON,
@@ -44,7 +44,7 @@ import {
   prInitBuiltins,
   prInitProgsBuiltins,
 } from "../../core/server/pr_cmds.ts";
-import { default_cfg } from "./default_cfg.ts";
+import { defaultCfg } from "./default_cfg.ts";
 import { ICARO_GAME_QUAKE } from "../shared/protocol.ts";
 import {
   roomApplyExitRules,
@@ -65,18 +65,19 @@ export const quakeGame: GameModule = {
     checkextensionCvar: pr_checkextension,
   },
   assets: quakeAssets,
-  defaultCfg: default_cfg,
+  defaultCfg,
   roomRules: {
     applyGameOptions: roomApplyGameOptions,
     exitRuleValues: roomExitRuleValues,
     applyExitRules: roomApplyExitRules,
   },
   initCommands() {
-    cmdAddCommand("give", Host_Give_f, CLIENT_OK);
+    cmdAddCommand("give", hostGiveF, CLIENT_OK);
   },
 };
 
-function Host_Give_f() {
+/** @see WinQuake/host_cmd.c Host_Give_f */
+function hostGiveF() {
   if (cmdState.cmdSource === srcCommand) {
     cmdForwardToServer();
     return;
@@ -105,7 +106,7 @@ function Host_Give_f() {
     case "8":
     case "9":
       // MED 01/04/97 added hipnotic give stuff
-      if (quake_args_state.hipnotic) {
+      if (quakeArgsState.hipnotic) {
         if (c0 === "6") {
           if (t.charAt(1) === "a") {
             svPlayer.v.items = (svPlayer.v.items | 0) |
@@ -134,7 +135,7 @@ function Host_Give_f() {
       break;
 
     case "s":
-      if (quake_args_state.rogue) {
+      if (quakeArgsState.rogue) {
         ofs = edFindFieldOffset("ammo_shells1");
         if (ofs >= 0) {
           svPlayer._fieldAccessor.setFloat(ofs, v);
@@ -145,7 +146,7 @@ function Host_Give_f() {
       break;
 
     case "n":
-      if (quake_args_state.rogue) {
+      if (quakeArgsState.rogue) {
         ofs = edFindFieldOffset("ammo_nails1");
         if (ofs >= 0) {
           svPlayer._fieldAccessor.setFloat(ofs, v);
@@ -160,7 +161,7 @@ function Host_Give_f() {
       break;
 
     case "l":
-      if (quake_args_state.rogue) {
+      if (quakeArgsState.rogue) {
         ofs = edFindFieldOffset("ammo_lava_nails");
         if (ofs >= 0) {
           svPlayer._fieldAccessor.setFloat(ofs, v);
@@ -173,7 +174,7 @@ function Host_Give_f() {
       break;
 
     case "r":
-      if (quake_args_state.rogue) {
+      if (quakeArgsState.rogue) {
         ofs = edFindFieldOffset("ammo_rockets1");
         if (ofs >= 0) {
           svPlayer._fieldAccessor.setFloat(ofs, v);
@@ -188,7 +189,7 @@ function Host_Give_f() {
       break;
 
     case "m":
-      if (quake_args_state.rogue) {
+      if (quakeArgsState.rogue) {
         ofs = edFindFieldOffset("ammo_multi_rockets");
         if (ofs >= 0) {
           svPlayer._fieldAccessor.setFloat(ofs, v);
@@ -205,7 +206,7 @@ function Host_Give_f() {
       break;
 
     case "c":
-      if (quake_args_state.rogue) {
+      if (quakeArgsState.rogue) {
         ofs = edFindFieldOffset("ammo_cells1");
         if (ofs >= 0) {
           svPlayer._fieldAccessor.setFloat(ofs, v);
@@ -220,7 +221,7 @@ function Host_Give_f() {
       break;
 
     case "p":
-      if (quake_args_state.rogue) {
+      if (quakeArgsState.rogue) {
         ofs = edFindFieldOffset("ammo_plasma");
         if (ofs >= 0) {
           svPlayer._fieldAccessor.setFloat(ofs, v);
@@ -235,11 +236,11 @@ function Host_Give_f() {
     // johnfitz -- give armour
     case "a":
       if (v > 150) {
-        Host_GiveArmor(0.8, v, IT_ARMOR3);
+        hostGiveArmor(0.8, v, IT_ARMOR3);
       } else if (v > 100) {
-        Host_GiveArmor(0.6, v, IT_ARMOR2);
+        hostGiveArmor(0.6, v, IT_ARMOR2);
       } else if (v >= 0) {
-        Host_GiveArmor(0.3, v, IT_ARMOR1);
+        hostGiveArmor(0.3, v, IT_ARMOR1);
       }
       break;
   }
@@ -267,15 +268,15 @@ function Host_Give_f() {
       svPlayer.v.currentammo = svPlayer.v.ammo_cells;
       break;
     case RIT_LAVA_NAILGUN: // same as IT_AXE
-      if (quake_args_state.rogue) {
+      if (quakeArgsState.rogue) {
         svPlayer.v.currentammo = svPlayer.v.ammo_nails;
       }
       break;
     case RIT_PLASMA_GUN: // same as HIT_PROXIMITY_GUN
-      if (quake_args_state.rogue) {
+      if (quakeArgsState.rogue) {
         svPlayer.v.currentammo = svPlayer.v.ammo_cells;
       }
-      if (quake_args_state.hipnotic) {
+      if (quakeArgsState.hipnotic) {
         svPlayer.v.currentammo = svPlayer.v.ammo_rockets;
       }
       break;
@@ -283,8 +284,8 @@ function Host_Give_f() {
 }
 
 // johnfitz: "give a" replaces the armour type, as picking up armour does
-function Host_GiveArmor(armortype: number, value: number, item: number) {
-  const svPlayer = hostState.svPlayer!; // as in Host_Give_f
+function hostGiveArmor(armortype: number, value: number, item: number) {
+  const svPlayer = hostState.svPlayer!; // as in hostGiveF
   const items = svPlayer.v.items | 0;
   svPlayer.v.armortype = armortype;
   svPlayer.v.armorvalue = value;

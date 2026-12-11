@@ -56,7 +56,7 @@ import type { MState } from "./menu_state.ts";
 import { qcServices } from "../qc_services.ts";
 
 /**
- * The game's M_Init calls it: sets the game's menus and registers the cvars the
+ * The game's mInit calls it: sets the game's menus and registers the cvars the
  * dispatch reads.
  */
 export function mInitMenus(game: MenuGame): void {

@@ -162,19 +162,19 @@ const mainRows: readonly MainRow[] = [
   },
 ];
 
-// the mainRows that show, from the top (M_Main_Count)
+// the mainRows that show, from the top (mMainCount)
 const shown = new Uint8Array(mainRows.length);
-let m_main_cursor = 0;
+let mMainCursor = 0;
 // null for a game without it: the rows are text then
 let m_main_rowspic: ClientPic = null;
 
 /** Fills `shown`, keeps the cursor on a row, and returns how many show. */
-function M_Main_Count(): number {
+function mMainCount(): number {
   let count = 0;
   for (let i = 0; i < mainRows.length; i++) {
     if (mainRows[i].shown()) shown[count++] = i;
   }
-  if (m_main_cursor >= count) m_main_cursor = count - 1;
+  if (mMainCursor >= count) mMainCursor = count - 1;
   return count;
 }
 
@@ -186,12 +186,12 @@ export function mMenuMainF(): void {
     null;
 }
 
-function M_Main_Draw() {
+function mMainDraw() {
   mDrawTransPic(16, 4, qcServices.drawCachePic(PLAQUE_PIC));
   const title = qcServices.drawCachePic(TITLE_PIC);
   if (title !== null) mDrawPic((320 - title.width) / 2, 4, title);
 
-  const count = M_Main_Count();
+  const count = mMainCount();
   for (let i = 0; i < count; i++) {
     const y = ROWS_TOP + i * ROW_HEIGHT;
     if (m_main_rowspic !== null) {
@@ -204,13 +204,13 @@ function M_Main_Draw() {
   const f = Math.floor(hostTiming.hostTime * 10) % 6;
   mDrawTransPic(
     54,
-    ROWS_TOP + m_main_cursor * ROW_HEIGHT,
+    ROWS_TOP + mMainCursor * ROW_HEIGHT,
     qcServices.drawCachePic("gfx/menudot" + (f + 1) + ".lmp"),
   );
 }
 
-function M_Main_Key(key: number) {
-  const count = M_Main_Count();
+function mMainKey(key: number) {
+  const count = mMainCount();
 
   switch (key) {
     case K_ESCAPE:
@@ -219,33 +219,33 @@ function M_Main_Key(key: number) {
 
     case K_DOWNARROW:
       qcServices.sLocalSound("misc/menu1.wav");
-      m_main_cursor = (m_main_cursor + 1) % count;
+      mMainCursor = (mMainCursor + 1) % count;
       break;
 
     case K_UPARROW:
       qcServices.sLocalSound("misc/menu1.wav");
-      m_main_cursor = (m_main_cursor + count - 1) % count;
+      mMainCursor = (mMainCursor + count - 1) % count;
       break;
 
     case K_ENTER:
       menuState.mEntersound = true;
-      mainRows[shown[m_main_cursor]].run();
+      mainRows[shown[mMainCursor]].run();
       break;
   }
 }
 
 const mainScreen = mScreen({
-  draw: M_Main_Draw,
-  key: M_Main_Key,
-  rowAt: (vy, slack) => mRowAt(vy, ROWS_TOP, ROW_HEIGHT, M_Main_Count(), slack),
+  draw: mMainDraw,
+  key: mMainKey,
+  rowAt: (vy, slack) => mRowAt(vy, ROWS_TOP, ROW_HEIGHT, mMainCount(), slack),
   hover: (row) => {
-    m_main_cursor = row;
+    mMainCursor = row;
   },
   click: (row) => {
-    m_main_cursor = row;
-    M_Main_Key(K_ENTER);
+    mMainCursor = row;
+    mMainKey(K_ENTER);
   },
-  cursor: () => m_main_cursor,
+  cursor: () => mMainCursor,
   rows: () =>
     mainRows.filter((row) => row.shown()).map((row) => mRow(row.id, row.label)),
 });
@@ -265,7 +265,7 @@ function mMenuCreditsF(): void {
   menuState.mEntersound = true;
 }
 
-function M_Credits_Draw() {
+function mCreditsDraw() {
   mDrawTextBox(0, 16, 38, 18);
   mPrintWhite(16, 32, "Icaro Engine");
   mPrint(16, 48, "Based on three-quake by mrdoob");
@@ -278,15 +278,15 @@ function M_Credits_Draw() {
   mPrint(16, SOURCE_TOP + 10, "github.com/phughesmcr/icaro-engine");
 }
 
-function M_Credits_Key(key: number) {
+function mCreditsKey(key: number) {
   if (key === K_ESCAPE) mMenuOptionsF(); // its Credits row opened this
   else if (key === K_ENTER) M_OpenSource();
 }
 
 const creditsScreen = mScreen({
-  draw: M_Credits_Draw,
-  key: M_Credits_Key,
-  clickPage: (_vx, vy) => M_Credits_Key(vy >= SOURCE_TOP ? K_ENTER : K_ESCAPE),
+  draw: mCreditsDraw,
+  key: mCreditsKey,
+  clickPage: (_vx, vy) => mCreditsKey(vy >= SOURCE_TOP ? K_ENTER : K_ESCAPE),
 });
 
 // ROOMS
@@ -362,7 +362,7 @@ const icaroMenus: MenuGame = {
 };
 
 /** GameClient.initMenus */
-export function M_Init(): void {
+export function mInit(): void {
   mInitMenus(icaroMenus);
   M_Rooms_ListLevels();
 

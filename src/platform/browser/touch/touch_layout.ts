@@ -409,7 +409,7 @@ export function tlAtDefault(id: string, cx: number, cy: number): boolean {
 // The HUD
 //
 // touchLayout keeps the default buttons off the HUD (the status bar and its
-// numbers, or the modern HUD's corners), from sbar.ts's Sbar_GetFootprint.
+// numbers, or the modern HUD's corners), from sbar.ts's sbarGetFootprint.
 // These work in CSS px on the screen, measured from the action-side edge (the
 // right, or the left when mirrored) and up from the bottom edge.
 

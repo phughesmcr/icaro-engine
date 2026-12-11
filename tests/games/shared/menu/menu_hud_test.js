@@ -30,7 +30,7 @@ function withMenu(fn) {
     cmd.cbufInit();
     cmd.cmdInit();
     keys.keyInit();
-    menu.M_Init();
+    menu.mInit();
 
     const w = draw.drawGetVirtualWidth();
     const h = draw.drawGetVirtualHeight();
@@ -172,7 +172,7 @@ Deno.test("hovering moves the cursor and MOUSE1 selects the hovered row", () => 
 });
 
 // in_web.ts once dropped the surface size on its way to the menu, so the
-// menu saw x / undefined = NaN and set m_main_cursor to NaN: clicks opened
+// menu saw x / undefined = NaN and set mMainCursor to NaN: clicks opened
 // nothing and Down, Up and Enter stopped working until the next good hover.
 Deno.test("a mouse position without a surface size leaves the cursor alone", () => {
   withMenu((move) => {

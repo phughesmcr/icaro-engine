@@ -1,5 +1,5 @@
 // The base's status bar art (web-only tooling): every gfx.wad lump that
-// Sbar_Init (src/games/quake/sbar.ts) loads for standard Quake. All of it is
+// sbarInit (src/games/quake/sbar.ts) loads for standard Quake. All of it is
 // drawn by code in palette indices of LibreQuake's palette (see raster.js).
 //
 // Sizes follow sbar.ts: the three bars are 320x24; the digits, faces, ammo and

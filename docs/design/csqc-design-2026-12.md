@@ -229,16 +229,16 @@ The gates. With no client program loaded, each one does what it does today:
 
 | Where                               | With `CSQC_DrawHud` loaded                                                                                                                                                                                        |
 | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Sbar_Draw` (`sbar.c Sbar_Draw`)    | before the intermission test: `CSQC_DrawHud(virtsize, showscores)`; then `CSQC_DrawScores` if present and no menu is open, else, in deathmatch with scores shown or the player dead, the engine's overlay; return |
-| `Sbar_IntermissionOverlay`          | set `intermission`, `intermission_time`; call `CSQC_DrawScores`                                                                                                                                                   |
-| `Sbar_FinaleOverlay`                | unchanged (not hooked)                                                                                                                                                                                            |
-| `SCR_HudLines` (`gl_screen_hud.ts`) | 0 lines: the view is full height                                                                                                                                                                                  |
+| `sbarDraw` (`sbar.c Sbar_Draw`)    | before the intermission test: `CSQC_DrawHud(virtsize, showscores)`; then `CSQC_DrawScores` if present and no menu is open, else, in deathmatch with scores shown or the player dead, the engine's overlay; return |
+| `sbarIntermissionOverlay`          | set `intermission`, `intermission_time`; call `CSQC_DrawScores`                                                                                                                                                   |
+| `sbarFinaleOverlay`                | unchanged (not hooked)                                                                                                                                                                                            |
+| `scrHudLines` (`gl_screen_hud.ts`) | 0 lines: the view is full height                                                                                                                                                                                  |
 
 All three `drawHud` calls in `gl_screen.ts` (play, loading, quit dialog) reach
-`Sbar_Draw` through `SCR_DrawSbar`, so none needs its own test. The modern HUD
+`sbarDraw` through `scrDrawSbar`, so none needs its own test. The modern HUD
 styles (`hudstyle`) are inside the replaced path. `drawIntermission` calls
-`Sbar_IntermissionOverlay` directly, so that path sets the CSQC canvas itself.
-The touch controls ask `Sbar_GetFootprint` where the status bar is; with a
+`sbarIntermissionOverlay` directly, so that path sets the CSQC canvas itself.
+The touch controls ask `sbarGetFootprint` where the status bar is; with a
 client program they must not assume the classic one.
 
 Before the calls, set `time`, `frametime`, `cltime`, `clframetime`,

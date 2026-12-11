@@ -160,14 +160,14 @@ function sbarDraws(num, digits) {
     drawPic: (x, _y, pic) => drawn.push([x, pic.frame]),
   });
   const restoreCl = TC_Set(cl, { gametype: 1 }); // GAME_DEATHMATCH: no centring offset
-  sbar.Sbar_Init();
+  sbar.sbarInit();
 
-  // Sbar_DrawPic reads the virtual screen size, which reads devicePixelRatio
+  // sbarDrawPic reads the virtual screen size, which reads devicePixelRatio
   const hadWindow = "window" in globalThis;
   if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };
 
   try {
-    sbar.Sbar_DrawNum(24, 0, num, digits, 0);
+    sbar.sbarDrawNum(24, 0, num, digits, 0);
   } finally {
     if (!hadWindow) delete globalThis.window;
     restoreCl();
@@ -227,7 +227,7 @@ function serverActive() {
 
 Deno.test("New Game asks for confirmation while a server is active", () => {
   issued.length = 0;
-  menu.M_Init();
+  menu.mInit();
   const restore = serverActive();
   try {
     // answer no: nothing happens, menu stays up
@@ -259,7 +259,7 @@ Deno.test("New Game asks for confirmation while a server is active", () => {
 Deno.test("Escape cancels the New Game confirmation", () => {
   issued.length = 0;
 
-  menu.M_Init();
+  menu.mInit();
   const restore = serverActive();
   try {
     cmd.cmdExecuteString("menu_singleplayer");
@@ -305,7 +305,7 @@ function withNewGameMenu(fn) {
       hostTiming.realtime = v;
     },
   };
-  menu.M_Init();
+  menu.mInit();
   const restore = serverActive();
   const restoreTime = TC_Set(hostTiming, { realtime: 10 });
 
@@ -531,7 +531,7 @@ Deno.test("quit YES on the title screen leaves the demo loop alone", () => {
 });
 
 Deno.test("the Options menu has a CD Music Volume slider", () => {
-  menu.M_Init();
+  menu.mInit();
   if (cvar.cvarFindVar("bgmvolume") === null) {
     cvar.cvarRegisterVariable(sound.bgmvolume);
   }
@@ -558,7 +558,7 @@ Deno.test("the Keys menu refuses to bind backtick", () => {
   const oldBindings = keybindings.slice();
 
   try {
-    menu.M_Init();
+    menu.mInit();
     keybindings.fill(null);
 
     cmd.cmdExecuteString("menu_keys");

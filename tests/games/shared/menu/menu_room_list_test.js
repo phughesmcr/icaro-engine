@@ -86,7 +86,7 @@ for (const name of Object.keys(executed)) {
 
 common.comInit();
 keys.keyInit();
-menu.M_Init();
+menu.mInit();
 // The lobby helpers net_main.ts injects, as they behave over WebTransport
 TC_BindClient({
   netQueryRooms: fakeQueryRooms,

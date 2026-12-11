@@ -808,9 +808,9 @@ export interface ClientCshift {
 
 /** Client-side game code: menus, HUD and intermission (G4). */
 export interface GameClient {
-  initMenus(): void; // M_Init (hostInit)
+  initMenus(): void; // mInit (hostInit)
   initScreen(): void; // the HUD's cvars (scrInit)
-  initHud(): void; // Sbar_Init (the ClientHost's initClient)
+  initHud(): void; // sbarInit (the ClientHost's initClient)
 
   keydown(key: number): void; // mKeydown
   keyRepeats(key: number): boolean; // web-only mKeyRepeats
@@ -824,10 +824,10 @@ export interface GameClient {
 
   hudLines(size: number, vrectScale: number): number; // sbLines
   hudLayoutChanged(): boolean; // a HUD setting that sizes the view changed
-  hudChanged(): void; // Sbar_Changed
-  drawHud(): void; // Sbar_Draw
-  drawIntermission(): void; // Sbar_IntermissionOverlay
-  drawFinale(): void; // Sbar_FinaleOverlay
+  hudChanged(): void; // sbarChanged
+  drawHud(): void; // sbarDraw
+  drawIntermission(): void; // sbarIntermissionOverlay
+  drawFinale(): void; // sbarFinaleOverlay
   drawMenu(): void; // mDraw
 
   powerupCshift(items: number, cshift: ClientCshift): void; // view.c
@@ -889,7 +889,7 @@ halves after mounting.
 version's picture. It isn't in a row of the table, because it belongs to the data
 and not to the module that runs on it. Each entry point installs it with
 `comSetContent` before `comInitArgv`. `comInitArgv` hands it the game
-directories, from which Quake sets `rogue`, `hipnotic` and `standard_quake`.
+directories, from which Quake sets `rogue`, `hipnotic` and `standardQuake`.
 
 Where each half goes at run time:
 
@@ -937,14 +937,14 @@ export const quakeGame = {
     checkextensionCvar: pr_checkextension,
   },
   assets: quakeAssets, // src/games/quake/assets.ts
-  defaultCfg: default_cfg,
+  defaultCfg: defaultCfg,
   roomRules: {
     applyGameOptions: roomApplyGameOptions,
     exitRuleValues: roomExitRuleValues,
     applyExitRules: roomApplyExitRules,
   },
   initCommands() {
-    cmdAddCommand("give", Host_Give_f, CLIENT_OK);
+    cmdAddCommand("give", hostGiveF, CLIENT_OK);
   },
 };
 
