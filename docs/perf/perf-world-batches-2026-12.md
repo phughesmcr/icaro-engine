@@ -70,15 +70,15 @@ after another in its vertex buffer (non-indexed; `addGeometry` gives each the
 next range), so surfaces that are neighbours in instance order are neighbours in
 memory, and one draw covers a run of them.
 
-- `R_MergeBatchDraws` (`gl_world_batch.ts`) replaces the batch's
-  `_updateDrawParameters` with Three.js's loop plus one change: a visible
-  instance whose range starts where the previous visible instance's ends grows
-  that draw. It writes the same buffers Three.js does, in both formats, and the
-  draw's slot holds its first instance's id. That is valid because every world
-  instance has the identity matrix and no per-instance colour. A batch that
-  sorts, culls per instance or draws as wireframe still takes Three.js's own, so
-  a translucent water batch keeps #440's back-to-front order. The PVS pass sets
-  visibility as before.
+- `R_MergeBatchDraws` (`gl_world_batch.ts`, through `three_batched_mesh.ts`)
+  replaces the batch's `_updateDrawParameters` with Three.js's loop plus one
+  change: a visible instance whose range starts where the previous visible
+  instance's ends grows that draw. It writes the same buffers Three.js does, in
+  both formats, and the draw's slot holds its first instance's id. That is valid
+  because every world instance has the identity matrix and no per-instance
+  colour. A batch that sorts, culls per instance or draws as wireframe still
+  takes Three.js's own, so a translucent water batch keeps #440's back-to-front
+  order. The PVS pass sets visibility as before.
 - Each world batch's surfaces, and each water batch's, are in leaf order
   (`WorldSurfaceData.order`: first leaf, then surface index) instead of
   texture-then-surface order, so the surfaces of a leaf, which the PVS shows

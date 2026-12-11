@@ -14,86 +14,41 @@
 // whose ranges touch into one draw. Every world instance has the identity
 // matrix and no per-instance colour, so a run drawn under its first
 // instance's id looks the same as the instances drawn one by one.
+//
+// BatchedMesh's private members are read and written only by
+// three_batched_mesh.ts; if a three.js upgrade changed them, batches draw
+// unmerged.
 
-import * as THREE from "three";
-
-/** The BatchedMesh members _updateDrawParameters reads, which its types hide. */
-interface BatchInternals {
-  _visibilityChanged: boolean;
-  _instanceInfo: { visible: boolean; active: boolean; geometryIndex: number }[];
-  _geometryInfo: { start: number; count: number }[];
-  _indirectTexture: { image: { data: Uint32Array }; needsUpdate: boolean };
-  _multiDrawStarts: Int32Array;
-  _multiDrawCounts: Int32Array;
-  _multiDrawCount: number;
-  _multiDrawBytesPerElement: number;
-  _mergedDrawStarts: Int32Array;
-  _mergedDrawCounts: Int32Array;
-  _mergedDrawInstanceCounts: Int32Array;
-  _mergedDrawCount: number;
-  _updateDrawParameters: DrawParameters;
-}
-
-/** Three.js's own method, kept to hand a batch that sorts or culls back to it. */
-const _stockUpdate = _internals(THREE.BatchedMesh.prototype)
-  ._updateDrawParameters;
-
-type BatchWithInternals = THREE.BatchedMesh & BatchInternals;
-
-/** @types/three leaves BatchedMesh's private members out. */
-function _internals(batch: THREE.BatchedMesh): BatchWithInternals {
-  return batch as BatchWithInternals;
-}
-
-type DrawParameters = (
-  this: BatchWithInternals,
-  camera: THREE.Camera,
-  geometry: THREE.BufferGeometry,
-  material: THREE.Material & { wireframe?: boolean },
-  drawFormat?: "multiDraw" | "merged",
-) => void;
+import type * as THREE from "three";
+import {
+  type BatchGeometryRange,
+  type BatchInstanceInfo,
+  rBatchDrawUpdate,
+  rSetBatchDrawUpdate,
+} from "./three_batched_mesh.ts";
 
 /**
- * BatchedMesh._updateDrawParameters for a batch that neither sorts nor tests
- * its instances (rNameWorldBatch turns both off): one draw per run of
- * visible instances whose ranges are adjacent, in the format the backend
- * wants ("merged" on WebGPU, "multiDraw" otherwise). A batch that does sort
- * or cull, or draws as wireframe, takes Three.js's own.
- *
- * The loop is Three.js's own with the range test changed, and allocates
- * nothing.
+ * The draw list for a batch that neither sorts nor tests its instances: one
+ * draw per run of visible instances whose ranges are adjacent. The loop is
+ * Three.js 0.187's `BatchedMesh._updateDrawParameters` with the range test
+ * changed, and allocates nothing.
  */
-const mergedUpdate: DrawParameters = function (
-  camera,
-  geometry,
-  material,
-  drawFormat = "multiDraw",
-) {
-  if (
-    this.sortObjects || this.perObjectFrustumCulled ||
-    material.wireframe === true
-  ) {
-    _stockUpdate.call(this, camera, geometry, material, drawFormat);
-    return;
-  }
-  if (!this._visibilityChanged) return;
-
-  const index = geometry.getIndex();
-  const bytesPerElement = index === null ? 1 : index.array.BYTES_PER_ELEMENT;
-  const merged = drawFormat === "merged";
-  const starts = merged ? this._mergedDrawStarts : this._multiDrawStarts;
-  const counts = merged ? this._mergedDrawCounts : this._multiDrawCounts;
-  const instanceCounts = this._mergedDrawInstanceCounts;
-  const infos = this._instanceInfo;
-  const geometries = this._geometryInfo;
-  const indirect = this._indirectTexture.image.data;
-
+function mergeAdjacentRuns(
+  instances: readonly BatchInstanceInfo[],
+  ranges: readonly BatchGeometryRange[],
+  bytesPerElement: number,
+  merged: boolean,
+  starts: Int32Array,
+  counts: Int32Array,
+  instanceCounts: Int32Array,
+  indirect: Uint32Array,
+): number {
   let draws = 0;
   let runEnd = -1;
-  for (let i = 0, l = infos.length; i < l; i++) {
-    const info = infos[i];
+  for (let i = 0, l = instances.length; i < l; i++) {
+    const info = instances[i];
     if (!info.visible || !info.active) continue;
-    const range = geometries[info.geometryIndex];
+    const range = ranges[info.geometryIndex];
     const start = range.start * bytesPerElement;
     if (start === runEnd) {
       // touches the draw before it: grow that draw
@@ -108,18 +63,20 @@ const mergedUpdate: DrawParameters = function (
     }
     runEnd = start + range.count * bytesPerElement;
   }
+  return draws;
+}
 
-  this._indirectTexture.needsUpdate = true;
-  this._multiDrawCount = merged ? 0 : draws;
-  this._mergedDrawCount = merged ? draws : 0;
-  this._multiDrawBytesPerElement = bytesPerElement;
-  this._visibilityChanged = false;
-};
+/** The batch draw update that merges runs (made once, shared by every batch). */
+const mergedUpdate = rBatchDrawUpdate(mergeAdjacentRuns);
 
 /**
  * Makes batch draw each run of neighbouring visible instances as one draw
- * (mergedUpdate). Call it once, right after creating the batch.
+ * (mergeAdjacentRuns), in the format the backend wants ("merged" on WebGPU,
+ * "multiDraw" otherwise). A batch that sorts or culls, or draws as wireframe,
+ * takes Three.js's own draw list. Call it once, right after creating the
+ * batch. Returns false if Three.js's BatchedMesh internals changed
+ * (rCheckBatchInternals), leaving the batch to draw unmerged.
  */
-export function rMergeBatchDraws(batch: THREE.BatchedMesh): void {
-  _internals(batch)._updateDrawParameters = mergedUpdate;
+export function rMergeBatchDraws(batch: THREE.BatchedMesh): boolean {
+  return rSetBatchDrawUpdate(batch, mergedUpdate);
 }
