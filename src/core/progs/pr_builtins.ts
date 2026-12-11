@@ -286,6 +286,14 @@ export function pfCvar(): void {
 export function pfCvarSet(): void {
   const varName = prGlobalString(OFS_PARM0);
   const val = prGlobalString(OFS_PARM1);
+  // Deviation from id, QuakeSpasm and Ironwail, whose Cvar_Set prints
+  // "Cvar_Set: variable %s not found" on every failed QuakeC cvar_set: here
+  // that is a developer message, as a QuakeC mod's mistake isn't the player's.
+  // The console's set command still reports it (cvar_registry.ts).
+  if (cvarFindVar(varName) === null) {
+    conDPrintf("Cvar_Set: variable %s not found\n", varName);
+    return;
+  }
   cvarSet(varName, val);
 }
 

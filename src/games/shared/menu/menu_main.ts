@@ -67,6 +67,10 @@ function mStartNewGame() {
     cbufAddText("disconnect\n");
   }
   cbufAddText("maxplayers 1\n");
+  // QuakeSpasm Quake/menu.c M_SinglePlayer_Key and Ironwail: a New Game after
+  // a coop or deathmatch game is single-player again
+  cbufAddText("deathmatch 0\n");
+  cbufAddText("coop 0\n");
   cbufAddText("map start\n");
 }
 

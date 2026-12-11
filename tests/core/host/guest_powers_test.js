@@ -224,6 +224,21 @@ Deno.test("the host can still kick a guest from the console", async () => {
   }
 });
 
+Deno.test("the console can't kick the local client", async () => {
+  await setup();
+  reset();
+  try {
+    printed.length = 0;
+    cmd.cmdExecuteString("kick Host", cmd_state.srcCommand);
+    assertEqual(hostClient.active, true, "host stays");
+    assertEqual(printed.join(""), "Can't kick yourself.\n", "says why");
+    cmd.cmdExecuteString("kick # 1 bye", cmd_state.srcCommand);
+    assertEqual(hostClient.active, true, "host stays when named by number");
+  } finally {
+    reset();
+  }
+});
+
 Deno.test("the console can kick the client whose messages were read last", async () => {
   await setup();
   reset();
