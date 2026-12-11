@@ -8,7 +8,8 @@ What has been measured, and the performance work still open. Each report in
 - `tools/bench/`: benchmarks with checksums (`deno task bench-ab`).
 - `tools/browser/perf.js`: frame time, memory and load in a browser or on a
   phone (`deno task perf`).
-- `src/render/vid_dynres.ts`, `gl_warmup.ts`, `gl_world_batch.ts`;
+- `src/render/vid_dynres.ts`, `gl_gputime.ts`, `gl_warmup.ts`,
+  `gl_world_batch.ts`;
   `src/platform/perf_marks.ts`.
 
 ## Measurements
@@ -44,7 +45,7 @@ What has been measured, and the performance work still open. Each report in
 | Load the agent API, transports, touch controls and WebMCP lazily | missing | about 48 KB gzip (2026-12-02); `chase.ts` is also imported both ways |
 | Smaller heap: the world model's typed-array views | missing | about 11 MB (2026-12-03) |
 | Drop textures' CPU copies after upload | missing | 19 MB native; context loss and `gl_picmip` need them re-read |
-| A GPU time readout | missing | `scr_showfps` has none |
+| A GPU time readout (`r_gputime`) | done | #434; drawn above `scr_showfps`, and `deno task perf` records it |
 | Record intro-ready and first-frame times in `deno task perf` | missing | it records only the engine's load marks |
 
 ## Decisions

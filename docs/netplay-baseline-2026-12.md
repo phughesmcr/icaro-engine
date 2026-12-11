@@ -35,7 +35,7 @@ design note's (`archive/multiplayer-design-2026-12.md`).
 - Noise floor: the reference cell (4 clients, lag 0, clean, 20 Hz), run four
   times across the sweep, has prediction error p95 4.2 to 5.9 per run.
 
-Rerun (about 2 hours; resumable, appends to the results file):
+Rerun (about three and a half hours; resumable, appends to the results file):
 
 ```bash
 deno run --no-prompt --allow-net=127.0.0.1 --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-run=deno --allow-sys=loadavg tools/netplay/scenarios/baseline.js results.jsonl
@@ -55,7 +55,10 @@ cells and `--only=<regex>` for some of them.
   engine code.
 - Prediction error is measured per acknowledged move. What the view does with a
   correction (the snap) is not measured.
-- The largest errors (30 to 90 units) are unexplained outliers; use p95 and p99.
+- The largest errors (30 to 90 units) were unexplained outliers; use p95 and p99.
+  Re-measured at the 60 Hz tick (#1004), they were mostly the client sticking
+  on angled walls, fixed in #1006; the few that remain are in
+  [netplay](wiki/netplay.md#open-issues).
 - The lift cells run on `lqdm11` patched to spawn one player on a `func_plat`.
 
 ## Results

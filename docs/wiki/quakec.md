@@ -31,7 +31,7 @@ as FTEQW's.
 | `spawnfunc_<classname>` | QSS, FTE | done | #816 |
 | `.button3` to `.button8`, `.movement` | QSS, FTE | done | #873 |
 | `EndFrame` | QSS, FTE | done | #877 |
-| Particle effect, rain and snow builtins in the server's progs | QSS, FTE | done | #878, #892 |
+| Particle effect, rain and snow builtins in the server's progs | QSS, FTE | done | #878, #887, #889, #892 |
 | CSQC HUD | IW | done | #510, #521 |
 | MenuQC | QSS, FTE | missing | |
 | Precache or `setmodel` during play | QSS, FTE | partial | a name already precached works (#871); a new one ends the map (N4) |
@@ -85,7 +85,8 @@ gives each of the three engines' CSQC symbols a PR or a reason. 29 PRs:
     programs.
 
 MenuQC is a follow-on project. FTE's editor, physics, navmesh, shader scripts
-and debugger, and `js_run_script`, are open questions for the maintainer.
+and debugger are not planned until a mod needs one, and `js_run_script` is
+refused (the design's [Decisions](../design/csqc-full-design.md#decisions)).
 
 ## Decisions
 

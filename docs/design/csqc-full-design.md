@@ -31,7 +31,7 @@ numbers and `pr_csqcbuiltins[]` for #1 to #99.
   `pr_csqc.c` and DarkPlaces' `csprogsdefs.qc`, merged by number). The
   [Coverage](#coverage) appendix gives each one a PR, or `built`, or a reason:
   no client meaning (the reference engines' own client tables refuse it), a
-  missing Web API, or a question for the maintainer.
+  missing Web API, or a feature the maintainer decided against ([Decisions](#decisions) 4 and 5).
 - 29 PRs. The first four are the client hooks, AD's `csqcping`, the csprogs
   identity, and `CSQC_UpdateView` with the engine's scene; Arcane Dimensions
   runs fully after PR 4. Then the core every CSQC mod leans on: the client's
@@ -43,15 +43,15 @@ numbers and `pr_csqcbuiltins[]` for #1 to #99.
   DarkPlaces' headers, and FTE's VM extensions.
 - Arcane Dimensions and Copper are the test cases. AD's custom HUDs stay refused
   until its `cmd csqcping` reaches the server after `spawn`; QSS has the same
-  order, so PR 2 proposes holding a program's `cmd` lines until signon ends.
+  order, so PR 2 holds a program's `cmd` lines until signon ends.
 - A downloaded program is code from the server. It runs in the same VM, which
   has no `eval` and no DOM, and every builtin that leaves the VM takes its
   origin into account ([Security](#security)).
 - Not in this plan: MenuQC, a third VM, is a follow-on project
   ([MenuQC](#menuqc-a-follow-on-project)). FTE's map editor, rigid-body physics,
   navmesh, shader scripts, QC debugger and Half-Life models are subsystems
-  Icaro lacks; they are listed for the maintainer, as is `js_run_script`, which
-  this design recommends refusing.
+  Icaro lacks; they are not planned until a mod needs one, and `js_run_script` is
+  refused ([Decisions](#decisions) 4 and 5).
 - Where Icaro differs from QSS: CSQC entity updates carry their length on
   `PROTOCOL_ICARO`; the identity travels in the hello, not a serverinfo string;
   client edicts get stable `Entity` objects rather than per-frame temporaries;
@@ -129,7 +129,7 @@ after `prespawn` is sent, and `Host_Spawn_f` then clears the player's fields.
 QSS loads the program at the same point (`host.c`, just before writing
 `prespawn`) and clears the fields the same way (`host_cmd.c Host_Spawn_f`), so
 from its source AD's custom HUDs are refused there too (not run). PR 2 below
-proposes the fix.
+is the fix (Decision 1).
 
 ### Copper
 
@@ -162,7 +162,7 @@ status. Counted by symbol:
 | PR n | 656 | ported in that PR of the [plan](#plan-of-prs) |
 | no client meaning | 50 | refused in QSS's and FTE's own client tables (`PF_Fixme`, `PF_NoCSQC`), or a feature Icaro lacks outright (FTE's package manager) |
 | browser | 18 | needs a Web API that does not exist: Steam, rendering another origin's page into a texture (`gecko_*`), UDP or DNS (`netaddress_resolve`, `getextresponse`), gamepad LEDs and adaptive triggers |
-| Open | 43 | FTE subsystems Icaro has none of, and `js_run_script`: [Open](#open-for-the-maintainer) 4 and 5 |
+| decided | 43 | FTE subsystems Icaro has none of, not planned until a mod needs one, and `js_run_script`, refused: [Decisions](#decisions) 4 and 5 |
 
 Two rules of the merge:
 
@@ -553,7 +553,7 @@ PR 19 adds the builtins:
   instead of the animation's (`cs_getframestate`).
 - `getmodeleventidx` and `processmodelevents` read an IQM's animation events.
 - FTE's ragdoll builtins (`skel_ragupdate`) need its rigid-body physics, so
-  they belong with Open 5.
+  they belong with Decision 5.
 
 ## Networking
 
@@ -694,7 +694,7 @@ Icaro ports FTE's behaviour over its own connection (PR 21, needs PR 3):
   `csprogsvers/` folder. It never goes into a game directory or the search
   path. The cache keeps the 8 most recently used programs.
 - **Cvar.** `cl_download_csprogs`, FTE's name, is a user setting that is never
-  `URL_SAFE` and never settable by `stuffcmd`. Its default is Open 6.
+  `URL_SAFE` and never settable by `stuffcmd`. Its default is 1 (Decision 6).
 - **Origin.** A downloaded program is the server's code. The VM is the sandbox
   (no `eval`, no DOM, builtins only), and the builtins that reach outside the
   VM check the program's origin (next section).
@@ -827,7 +827,7 @@ These rows are added:
 | `setlocaluserinfo` (PR 26) | keys the player could `setinfo`; never `*` keys | also never `name`, colours, `team` or any key holding a password |
 | `clipboard_set` (PR 26) | only inside an input event (the browser needs a user gesture) | same |
 | `setwindowcaption` (PR 26) | `document.title`, capped at 64 characters, restored at unload | same |
-| `js_run_script` | refused (Open 4) | refused |
+| `js_run_script` | refused (Decision 4) | refused |
 | VM version 7, pointers (PR 27) | every pointer an offset into the VM's own memory, bounds-checked | same |
 | Downloading (PR 21) | | only the file the server hashed, at most 8 MB, checked against the hello, cached by hash outside the search path |
 | Edicts, zone strings, skeletons, render targets, fonts | capped (above); past the cap is a run error or a dropped call | same |
@@ -944,32 +944,34 @@ case in the data folder, so they need synthetic programs (Testing).
 | Client edicts                 | `max_edicts` allocated at load               | grown in chunks                                           | memory on low-end devices                                  |
 | `runstandardplayerphysics`    | its NetQuake-shaped pmove                    | QuakeWorld `pmove`                                         | the client's prediction is QW's                            |
 | `InputEvent`                  | any key in game                              | never Escape, console or menu keys                        | a program must not trap the player                         |
-| `cmd` from the program        | sent as it is queued                         | held until signon ends (PR 2, proposed)                    | AD's `csqcping` must survive `spawn`                       |
+| `cmd` from the program        | sent as it is queued                         | held until signon ends (PR 2, Decision 1)                    | AD's `csqcping` must survive `spawn`                       |
 | Download                      | none (FTE downloads to `csprogsvers/`)       | FTE's, over the game connection, cached by hash in IndexedDB (PR 21) | no file system; the cache stays outside the search path |
 | `sendpacket` (FTE)            | out-of-band UDP to any address               | a client message to the connected server only (PR 25)     | browsers have no UDP; a program must not reach other hosts |
 | `uri_get` (FTE; QSS stub)     | any URL                                      | `fetch` without credentials or redirects; other origins, or any for a downloaded program, need the player's approval (PR 24) | the page's origin carries the player's session |
 | `setkeybind` (QSS)            | changes the player's binds                   | a bind layer of the program's own, never saved (PR 22)     | a program must not rebind the player's keys for good       |
 | Polygons (FTE; QSS 2D only)   | 3D polygons in a dynamic scene list          | a fixed dynamic buffer; vertices past it dropped (PR 12)   | Golden Rule #4                                             |
 
-## Open for the maintainer
+## Decisions
+
+The maintainer decided these on 2026-12-11, each as recommended.
 
 1. **PR 2.** Hold `cmd` lines a client program queues before signon ends and
    send them after `begin`, so AD's `csqcping` survives `Host_Spawn_f`. The
    alternative is to keep QSS's order and leave AD's custom HUDs refused (the
-   player can type `cmd csqcping` after spawning, as now). Recommended: hold.
+   player can type `cmd csqcping` after spawning, as now). Decided: hold.
 2. **Revision 9** for the identity and sized CSQC entities, rather than a
-   required capability bit. Recommended: a revision, as revisions 2 to 8 were.
+   required capability bit. Decided: a revision, as revisions 2 to 8 were.
 3. **MD4** as the hash, for QSS's values. The alternative is the CRC-16 Icaro
    already has (`src/core/common/crc.ts`, id's `crc.c`), simpler but weaker
    and a different `*csprogs` from QSS's.
-   Recommended: MD4.
+   Decided: MD4.
 4. **`js_run_script`** (FTE, web build only: `pr_bgcmd.c PF_js_run_script`
    runs a string as page JavaScript, with a FIXME about trusting the module).
-   Recommended: refuse, for any program. It would hand the page's own
+   Decided: refuse, for any program. It would hand the page's own
    privileges, the player's session included, to a program, and from PR 21 to a
    server.
 5. **FTE subsystems Icaro has none of.** Each would be a project of its own, and
-   none is browser-blocked. Recommended: not planned until a mod needs one:
+   none is browser-blocked. Decided: not planned until a mod needs one:
    - the in-game map editor (`terrain_edit`, `brush_*`, `patch_*`,
      `CSQC_MapEntityEdited`);
    - ODE rigid-body physics (`physics_*`, the joint and damping fields,
@@ -979,11 +981,11 @@ case in the data folder, so they need synthetic programs (Testing).
      `CSQC_GenerateMaterial`);
    - the QC debugger (`breakpoint`, `setwatchpoint`);
    - Half-Life models (`bonecontrol*`, `subblend*`).
-6. **`cl_download_csprogs`'s default.** FTE's is 1. Recommended: 1, because the
+6. **`cl_download_csprogs`'s default.** FTE's is 1. Decided: 1, because the
    origin rules above bound what a downloaded program can do. The alternative
    is 0, with the launcher offering to turn it on when a room needs it.
 7. **The order of the rest.** PRs 11 to 29 are ordered by dependency only.
-   Recommended: let a mod that needs one pull it forward.
+   Decided: let a mod that needs one pull it forward.
 
 ## Not verified
 
@@ -1035,12 +1037,12 @@ own layout, present in every program.
 | `CSQC_Ent_Update` | QSS, FTE, DP | PR 9 |
 | `CSQC_Event` | DP | PR 9 |
 | `CSQC_Event_Sound` | QSS, FTE, DP | PR 7 |
-| `CSQC_GenerateMaterial` | FTE | Open 5: FTE's shader scripts |
+| `CSQC_GenerateMaterial` | FTE | Decision 5: FTE's shader scripts |
 | `CSQC_Init` | QSS, FTE, DP | built |
 | `CSQC_Input_Frame` | QSS, FTE | PR 10 |
 | `CSQC_InputEvent` | QSS, FTE, DP | PR 1 |
 | `CSQC_LoadResource` | FTE | no client meaning (commented out in FTE) |
-| `CSQC_MapEntityEdited` | FTE | Open 5: FTE's in-game map editor |
+| `CSQC_MapEntityEdited` | FTE | Decision 5: FTE's in-game map editor |
 | `CSQC_Parse_CenterPrint` | QSS, FTE, DP | PR 1 |
 | `CSQC_Parse_Damage` | QSS, FTE | PR 1 |
 | `CSQC_Parse_Event` | QSS, FTE | PR 9 |
@@ -1230,14 +1232,14 @@ own layout, present in every program.
 | `baseframe2` | FTE | PR 19 |
 | `baseframe2time` | FTE | PR 19 |
 | `baselerpfrac` | FTE | PR 19 |
-| `basesubblend2frac` | FTE | Open 5: FTE's Half-Life models |
-| `basesubblendfrac` | FTE | Open 5: FTE's Half-Life models |
+| `basesubblend2frac` | FTE | Decision 5: FTE's Half-Life models |
+| `basesubblendfrac` | FTE | Decision 5: FTE's Half-Life models |
 | `blocked` | DP | base (id's layout) |
-| `bonecontrol1` | FTE | Open 5: FTE's Half-Life models |
-| `bonecontrol2` | FTE | Open 5: FTE's Half-Life models |
-| `bonecontrol3` | FTE | Open 5: FTE's Half-Life models |
-| `bonecontrol4` | FTE | Open 5: FTE's Half-Life models |
-| `bonecontrol5` | FTE | Open 5: FTE's Half-Life models |
+| `bonecontrol1` | FTE | Decision 5: FTE's Half-Life models |
+| `bonecontrol2` | FTE | Decision 5: FTE's Half-Life models |
+| `bonecontrol3` | FTE | Decision 5: FTE's Half-Life models |
+| `bonecontrol4` | FTE | Decision 5: FTE's Half-Life models |
+| `bonecontrol5` | FTE | Decision 5: FTE's Half-Life models |
 | `bouncefactor` | FTE | PR 6 |
 | `bouncestop` | FTE | PR 6 |
 | `camera_transform` | FTE | PR 6 |
@@ -1250,8 +1252,8 @@ own layout, present in every program.
 | `colormod` | QSS, FTE | PR 6 |
 | `contentstransition` | FTE | PR 6 |
 | `customphysics` | QSS, FTE | PR 6 |
-| `damp_angular` | FTE | Open 5: FTE's ODE rigid-body physics |
-| `damp_linear` | FTE | Open 5: FTE's ODE rigid-body physics |
+| `damp_angular` | FTE | Decision 5: FTE's ODE rigid-body physics |
+| `damp_linear` | FTE | Decision 5: FTE's ODE rigid-body physics |
 | `dimension_hit` | FTE | PR 6 |
 | `dimension_solid` | FTE | PR 6 |
 | `dphitcontentsmask` | FTE, DP | PR 6 |
@@ -1259,10 +1261,10 @@ own layout, present in every program.
 | `effects` | DP | base (id's layout) |
 | `enemy` | DP | base (id's layout) |
 | `entnum` | QSS, FTE, DP | PR 6 |
-| `erp` | FTE | Open 5: FTE's ODE rigid-body physics |
+| `erp` | FTE | Decision 5: FTE's ODE rigid-body physics |
 | `fatness` | FTE | PR 6 |
 | `flags` | DP | base (id's layout) |
-| `forceshader` | FTE | Open 5: FTE's shader scripts |
+| `forceshader` | FTE | Decision 5: FTE's shader scripts |
 | `frame` | QSS, DP | base (id's layout) |
 | `frame1time` | QSS, FTE, DP | PR 6 |
 | `frame2` | QSS, FTE, DP | PR 6 |
@@ -1271,8 +1273,8 @@ own layout, present in every program.
 | `frame3time` | FTE, DP | PR 6 |
 | `frame4` | FTE, DP | PR 6 |
 | `frame4time` | FTE, DP | PR 6 |
-| `friction` | FTE | Open 5: FTE's ODE rigid-body physics |
-| `geomtype` | FTE | Open 5: FTE's ODE rigid-body physics |
+| `friction` | FTE | Decision 5: FTE's ODE rigid-body physics |
+| `geomtype` | FTE | Decision 5: FTE's ODE rigid-body physics |
 | `glowmod` | FTE | PR 6 |
 | `gravity` | QSS, FTE | PR 6 |
 | `gravitydir` | FTE | PR 6 |
@@ -1280,14 +1282,14 @@ own layout, present in every program.
 | `hitcontentsmaski` | FTE | PR 6 |
 | `hull` | FTE | PR 6 |
 | `idealpitch` | FTE | base (id's layout) |
-| `jointgroup` | FTE | Open 5: FTE's ODE rigid-body physics |
-| `jointtype` | FTE | Open 5: FTE's ODE rigid-body physics |
+| `jointgroup` | FTE | Decision 5: FTE's ODE rigid-body physics |
+| `jointtype` | FTE | Decision 5: FTE's ODE rigid-body physics |
 | `lerpfrac` | QSS, FTE, DP | PR 6 |
 | `lerpfrac3` | FTE, DP | PR 6 |
 | `lerpfrac4` | FTE, DP | PR 6 |
 | `light_lev` | FTE | PR 6 |
-| `mass` | FTE | Open 5: FTE's ODE rigid-body physics |
-| `max_angular` | FTE | Open 5: FTE's ODE rigid-body physics |
+| `mass` | FTE | Decision 5: FTE's ODE rigid-body physics |
+| `max_angular` | FTE | Decision 5: FTE's ODE rigid-body physics |
 | `model` | DP | base (id's layout) |
 | `modelflags` | QSS, FTE | PR 6 |
 | `modelindex` | DP | base (id's layout) |
@@ -1313,8 +1315,8 @@ own layout, present in every program.
 | `skin` | QSS, DP | base (id's layout) |
 | `solid` | DP | base (id's layout) |
 | `style` | FTE | PR 6 |
-| `subblend2frac` | FTE | Open 5: FTE's Half-Life models |
-| `subblendfrac` | FTE | Open 5: FTE's Half-Life models |
+| `subblend2frac` | FTE | Decision 5: FTE's Half-Life models |
+| `subblendfrac` | FTE | Decision 5: FTE's Half-Life models |
 | `tag_entity` | QSS, FTE | PR 6 |
 | `tag_index` | QSS, FTE | PR 6 |
 | `think` | DP | base (id's layout) |
@@ -1331,7 +1333,7 @@ own layout, present in every program.
 | 3 | `setmodel` | QSS, FTE, DP | PR 6 |
 | 4 | `setsize` | QSS, FTE, DP | PR 6 |
 | 5 | `setabssize` | QSS | no client meaning (server only: QSS `PF_Fixme`/`PF_NoCSQC` or FTE `PF_NoCSQC`) |
-| 6 | `break`, `breakpoint`, `break_to_debugger` | QSS, FTE, DP | `break`: built; `breakpoint`: Open 5: FTE's QC debugger |
+| 6 | `break`, `breakpoint`, `break_to_debugger` | QSS, FTE, DP | `break`: built; `breakpoint`: Decision 5: FTE's QC debugger |
 | 7 | `random` | QSS, FTE, DP | built |
 | 8 | `sound`, `sound7` | QSS, FTE, DP | PR 7; DarkPlaces' arguments: PR 28 |
 | 9 | `normalize` | QSS, FTE, DP | built |
@@ -1454,7 +1456,7 @@ own layout, present in every program.
 | 235 | `rotatevectorsbyangle` | FTE | PR 15 |
 | 236 | `rotatevectorsbyvectors` | FTE | PR 15 |
 | 237 | `skinforname` | FTE | PR 6 |
-| 238 | `shaderforname` | FTE | Open 5: FTE's shader scripts |
+| 238 | `shaderforname` | FTE | Decision 5: FTE's shader scripts |
 | 239 | `te_bloodqw` | QSS, FTE | PR 7 |
 | 240 | `checkpvs` | QSS, FTE | PR 6 |
 | 242 | `sendpacket` | FTE | PR 25 |
@@ -1487,7 +1489,7 @@ own layout, present in every program.
 | 275 | `skel_delete` | FTE, DP | PR 19 |
 | 276 | `frameforname` | QSS, FTE, DP | PR 6 |
 | 277 | `frameduration` | QSS, FTE, DP | PR 6 |
-| 278 | `terrain_edit` | FTE | Open 5: FTE's in-game map editor |
+| 278 | `terrain_edit` | FTE | Decision 5: FTE's in-game map editor |
 | 279 | `touchtriggers` | QSS, FTE | PR 6 |
 | 281 | `skel_ragupdate` | FTE | PR 19 |
 | 282 | `skel_mmap` | FTE | PR 19 |
@@ -1719,9 +1721,9 @@ own layout, present in every program.
 | 535 | `buf_loadfile` | QSS, FTE | PR 15 |
 | 536 | `buf_writefile` | QSS, FTE | PR 15 |
 | 537 | `bufstr_find` | FTE | PR 15 |
-| 540 | `physics_enable` | FTE | Open 5: FTE's ODE rigid-body physics |
-| 541 | `physics_addforce` | FTE | Open 5: FTE's ODE rigid-body physics |
-| 542 | `physics_addtorque` | FTE | Open 5: FTE's ODE rigid-body physics |
+| 540 | `physics_enable` | FTE | Decision 5: FTE's ODE rigid-body physics |
+| 541 | `physics_addforce` | FTE | Decision 5: FTE's ODE rigid-body physics |
+| 542 | `physics_addtorque` | FTE | Decision 5: FTE's ODE rigid-body physics |
 | 566 | `findbox`, `findbox_tofield` | DP | PR 6 |
 | 567 | `nudgeoutofsolid` | DP | PR 6 |
 | 603 | `setmousetarget` | FTE | PR 26 |
@@ -1778,13 +1780,13 @@ own layout, present in every program.
 | by name | `argc` | QSS, FTE | built |
 | by name | `base64decode` | FTE | PR 15 |
 | by name | `base64encode` | FTE | PR 15 |
-| by name | `brush_calcfacepoints` | FTE | Open 5: FTE's in-game map editor |
-| by name | `brush_create` | FTE | Open 5: FTE's in-game map editor |
-| by name | `brush_delete` | FTE | Open 5: FTE's in-game map editor |
-| by name | `brush_findinvolume` | FTE | Open 5: FTE's in-game map editor |
-| by name | `brush_get` | FTE | Open 5: FTE's in-game map editor |
-| by name | `brush_getfacepoints` | FTE | Open 5: FTE's in-game map editor |
-| by name | `brush_selected` | FTE | Open 5: FTE's in-game map editor |
+| by name | `brush_calcfacepoints` | FTE | Decision 5: FTE's in-game map editor |
+| by name | `brush_create` | FTE | Decision 5: FTE's in-game map editor |
+| by name | `brush_delete` | FTE | Decision 5: FTE's in-game map editor |
+| by name | `brush_findinvolume` | FTE | Decision 5: FTE's in-game map editor |
+| by name | `brush_get` | FTE | Decision 5: FTE's in-game map editor |
+| by name | `brush_getfacepoints` | FTE | Decision 5: FTE's in-game map editor |
+| by name | `brush_selected` | FTE | Decision 5: FTE's in-game map editor |
 | by name | `checkbuiltin` | QSS, FTE | PR 15 |
 | by name | `clipboard_set` | FTE | PR 26 |
 | by name | `createbuffer` | FTE | PR 15 |
@@ -1835,7 +1837,7 @@ own layout, present in every program.
 | by name | `gp_setledcolor` | FTE | browser: the Gamepad API has no LED or adaptive-trigger control |
 | by name | `gp_settriggerfx` | FTE | browser: the Gamepad API has no LED or adaptive-trigger control |
 | by name | `itof` | QSS, FTE | built |
-| by name | `js_run_script` | FTE | Open 4: refuse (runs page JavaScript) |
+| by name | `js_run_script` | FTE | Decision 4: refused (runs page JavaScript) |
 | by name | `json_find_object_child` | FTE | PR 15 |
 | by name | `json_free` | FTE | PR 15 |
 | by name | `json_get_child_at_index` | FTE | PR 15 |
@@ -1851,10 +1853,10 @@ own layout, present in every program.
 | by name | `memrealloc` | FTE | PR 27 |
 | by name | `memstrsize` | FTE | PR 27 |
 | by name | `modelframecount` | FTE | PR 6 |
-| by name | `patch_create` | FTE | Open 5: FTE's in-game map editor |
-| by name | `patch_evaluate` | FTE | Open 5: FTE's in-game map editor |
-| by name | `patch_getcp` | FTE | Open 5: FTE's in-game map editor |
-| by name | `patch_getmesh` | FTE | Open 5: FTE's in-game map editor |
+| by name | `patch_create` | FTE | Decision 5: FTE's in-game map editor |
+| by name | `patch_evaluate` | FTE | Decision 5: FTE's in-game map editor |
+| by name | `patch_getcp` | FTE | Decision 5: FTE's in-game map editor |
+| by name | `patch_getmesh` | FTE | Decision 5: FTE's in-game map editor |
 | by name | `pointcontentsmask` | FTE | PR 6 |
 | by name | `processmodelevents` | FTE | PR 19 |
 | by name | `pushmove` | FTE | PR 6 |
@@ -1867,10 +1869,10 @@ own layout, present in every program.
 | by name | `readint64` | QSS, FTE | PR 9 |
 | by name | `readuint` | QSS | PR 9 |
 | by name | `readuint64` | QSS, FTE | PR 9 |
-| by name | `remapshader` | FTE | Open 5: FTE's shader scripts |
+| by name | `remapshader` | FTE | Decision 5: FTE's shader scripts |
 | by name | `removeentity` | FTE | PR 6 |
 | by name | `removeinstant` | FTE | PR 6 |
-| by name | `route_calculate` | FTE | Open 5: FTE's navmesh |
+| by name | `route_calculate` | FTE | Decision 5: FTE's navmesh |
 | by name | `search_fopen` | FTE | PR 23 |
 | by name | `search_getfilemtime` | QSS, FTE | PR 23 |
 | by name | `search_getfilesize` | QSS, FTE | PR 23 |
@@ -1881,7 +1883,7 @@ own layout, present in every program.
 | by name | `setlocaluserinfoblob` | FTE | PR 26 |
 | by name | `setmousepos` | FTE | PR 10 |
 | by name | `setup_reverb` | FTE | PR 16 |
-| by name | `setwatchpoint` | FTE | Open 5: FTE's QC debugger |
+| by name | `setwatchpoint` | FTE | Decision 5: FTE's QC debugger |
 | by name | `setwindowcaption` | QSS, FTE | PR 26 |
 | by name | `skel_build_ptr` | FTE | PR 27 |
 | by name | `skel_postmul_bone` | FTE | PR 19 |
