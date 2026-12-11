@@ -45,43 +45,43 @@ const LIST_WIDTH = 176;
 const LIST_ROW = 10;
 const LIST_TOP = 48;
 
-// gfx.wad's pictures, loaded once by HUD_Init
+// gfx.wad's pictures, loaded once by hudInit
 const digits: ClientPic[] = new Array(10).fill(null);
-const low_digits: ClientPic[] = new Array(10).fill(null);
+const lowDigits: ClientPic[] = new Array(10).fill(null);
 /** from the healthiest to the weakest */
 const faces: ClientPic[] = new Array(5).fill(null);
-const pain_faces: ClientPic[] = new Array(5).fill(null);
-let complete_pic: ClientPic = null;
-let finale_pic: ClientPic = null;
+const painFaces: ClientPic[] = new Array(5).fill(null);
+let completePic: ClientPic = null;
+let finalePic: ClientPic = null;
 
 let showscores = false;
 
-// the players' numbers, most frags first (HUD_SortPlayers)
+// the players' numbers, most frags first (hudSortPlayers)
 const players = new Uint8Array(MAX_SCOREBOARD);
 
 /** GameClient.initScreen */
-export function HUD_InitScreen(): void {
+export function hudInitScreen(): void {
   cvarRegisterVariable(scr_sbarscale);
 }
 
 // drawCachePic prints each time it misses, so a game without the picture is
 // found out here
-function HUD_LoadPic(path: string): ClientPic {
+function hudLoadPic(path: string): ClientPic {
   return comFindFile(path) !== null ? qcServices.drawCachePic(path) : null;
 }
 
 /** GameClient.initHud */
-export function HUD_Init(): void {
+export function hudInit(): void {
   for (let i = 0; i < 10; i++) {
     digits[i] = qcServices.drawPicFromWad("num_" + i);
-    low_digits[i] = qcServices.drawPicFromWad("anum_" + i);
+    lowDigits[i] = qcServices.drawPicFromWad("anum_" + i);
   }
   for (let i = 0; i < 5; i++) {
     faces[i] = qcServices.drawPicFromWad("face" + (i + 1));
-    pain_faces[i] = qcServices.drawPicFromWad("face_p" + (i + 1));
+    painFaces[i] = qcServices.drawPicFromWad("face_p" + (i + 1));
   }
-  complete_pic = HUD_LoadPic("gfx/complete.lmp");
-  finale_pic = HUD_LoadPic("gfx/finale.lmp");
+  completePic = hudLoadPic("gfx/complete.lmp");
+  finalePic = hudLoadPic("gfx/finale.lmp");
 
   cmdAddCommand("+showscores", () => {
     showscores = true;
@@ -89,32 +89,32 @@ export function HUD_Init(): void {
   cmdAddCommand("-showscores", () => {
     showscores = false;
   });
-  inputRegisterPort({ sbarGetFootprint: HUD_Footprint });
+  inputRegisterPort({ sbarGetFootprint: hudFootprint });
 }
 
 /** GameClient.hudLines: the HUD is drawn over the view. */
-export function HUD_Lines(_size: number, _vrectScale: number): number {
+export function hudLines(_size: number, _vrectScale: number): number {
   return 0;
 }
 
 /** Whether the health is on screen. Viewsize 120 hides it, as it does Quake's. */
-function HUD_HealthShown(): boolean {
+function hudHealthShown(): boolean {
   return !clHasCSQCHud() && !cl.intermission && scr_viewsize.value < 120;
 }
 
-function HUD_DrawHealth() {
+function hudDrawHealth() {
   let health = cl.stats[STAT_HEALTH];
   if (health < 0) health = 0;
   if (health > MAX_HEALTH_SHOWN) health = MAX_HEALTH_SHOWN;
 
   let face = 4 - Math.floor(health / 20);
   if (face < 0) face = 0;
-  const pics = cl.time <= cl.faceanimtime ? pain_faces : faces;
+  const pics = cl.time <= cl.faceanimtime ? painFaces : faces;
   const y = drawGetVirtualHeight() - MARGIN - PIC_SIZE;
   let x = MARGIN;
   if (pics[face] !== null) qcServices.drawTransPic(x, y, pics[face]);
 
-  const nums = health <= LOW_HEALTH ? low_digits : digits;
+  const nums = health <= LOW_HEALTH ? lowDigits : digits;
   let unit = health >= 100 ? 100 : health >= 10 ? 10 : 1;
   for (; unit >= 1; unit /= 10) {
     x += PIC_SIZE;
@@ -124,7 +124,7 @@ function HUD_DrawHealth() {
 }
 
 /** Fills `players` and returns how many there are. */
-function HUD_SortPlayers(): number {
+function hudSortPlayers(): number {
   const scores = cl.scores;
   if (scores.length === 0) return 0;
 
@@ -142,7 +142,7 @@ function HUD_SortPlayers(): number {
 }
 
 // A whole number that ends left of `right`, in the console's characters
-function HUD_DrawSmallNumber(right: number, y: number, value: number) {
+function hudDrawSmallNumber(right: number, y: number, value: number) {
   let left = Math.abs(Math.trunc(value));
   let x = right;
   do {
@@ -154,9 +154,9 @@ function HUD_DrawSmallNumber(right: number, y: number, value: number) {
 }
 
 /** Each player's colours, frags and name. */
-function HUD_DrawPlayers() {
+function hudDrawPlayers() {
   const scores = cl.scores;
-  const count = HUD_SortPlayers();
+  const count = hudSortPlayers();
   if (scores.length === 0) return;
 
   const left = (drawGetVirtualWidth() - LIST_WIDTH) >> 1;
@@ -166,60 +166,60 @@ function HUD_DrawPlayers() {
     // the shirt and pants ramps' middle shade
     qcServices.drawFill(left, y, 8, 4, (s.colors & 0xf0) + 8);
     qcServices.drawFill(left, y + 4, 8, 4, ((s.colors & 15) << 4) + 8);
-    HUD_DrawSmallNumber(left + 40, y, s.frags);
+    hudDrawSmallNumber(left + 40, y, s.frags);
     qcServices.drawString(left + 48, y, s.name);
   }
 }
 
-function HUD_DrawTitle(pic: ClientPic) {
+function hudDrawTitle(pic: ClientPic) {
   if (pic === null) return;
   qcServices.drawTransPic((drawGetVirtualWidth() - pic.width) >> 1, 16, pic);
 }
 
-function HUD_DrawContents() {
+function hudDrawContents() {
   // before the intermission test: the program draws at a cutscene too
   if (clCanDrawCSQCHud()) {
     const hasScores = clDrawCSQCHud(
       showscores,
       keyState.keyDest === key_menu,
     );
-    if (hasScores === false && showscores) HUD_DrawPlayers();
+    if (hasScores === false && showscores) hudDrawPlayers();
     return;
   }
   if (cl.intermission !== 0) return;
 
-  if (HUD_HealthShown()) HUD_DrawHealth();
-  if (showscores) HUD_DrawPlayers();
+  if (hudHealthShown()) hudDrawHealth();
+  if (showscores) hudDrawPlayers();
 }
 
 /** GameClient.drawHud, on the HUD's own canvas (scr_sbarscale) */
-export function HUD_Draw(): void {
+export function hudDraw(): void {
   drawSetCanvasScale(scr_sbarscale.value);
   try {
-    HUD_DrawContents();
+    hudDrawContents();
   } finally {
     drawSetCanvasScale(0);
   }
 }
 
 /** GameClient.drawIntermission: the level is over. */
-export function HUD_DrawIntermission(): void {
+export function hudDrawIntermission(): void {
   drawSetCanvasScale(scr_sbarscale.value);
   try {
     if (clCanDrawCSQCScores()) {
       clDrawCSQCIntermission(showscores);
       return;
     }
-    HUD_DrawTitle(complete_pic);
-    if (cl.maxclients > 1) HUD_DrawPlayers();
+    hudDrawTitle(completePic);
+    if (cl.maxclients > 1) hudDrawPlayers();
   } finally {
     drawSetCanvasScale(0);
   }
 }
 
 /** GameClient.drawFinale: a title; the engine prints the QuakeC's text. */
-export function HUD_DrawFinale(): void {
-  HUD_DrawTitle(finale_pic);
+export function hudDrawFinale(): void {
+  hudDrawTitle(finalePic);
 }
 
 // THE TOUCH CONTROLS
@@ -231,9 +231,9 @@ const footprint: FootprintRect[] = [{ x: 0, y: 0, w: 0, h: 0 }];
  * reused rectangle in CSS pixels from the canvas's top left, 0 by 0 when the
  * health is hidden. Called every frame.
  */
-export function HUD_Footprint(): FootprintRect[] {
+export function hudFootprint(): FootprintRect[] {
   const r = footprint[0];
-  if (!HUD_HealthShown()) {
+  if (!hudHealthShown()) {
     r.x =
       r.y =
       r.w =

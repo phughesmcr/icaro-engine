@@ -235,7 +235,7 @@ This is a web-only addition, like `in_web.js`.
   tests can load it.
 - It holds all agent logic. The ported files get only small hooks: an event
   push, an action-merge call, a clock override. Hooks follow AGENTS.md rules:
-  - C names stay.
+  - Names follow `AGENTS.md`.
   - No allocation in per-frame paths. Use ring buffers and preallocated scratch.
   - A hook costs a single `null` check when no agent is attached.
 

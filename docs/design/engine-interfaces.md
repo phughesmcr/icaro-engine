@@ -1200,10 +1200,8 @@ go the same way.
 Names follow `AGENTS.md` ("Names", under "Compatibility and fidelity"): code,
 state objects' fields included, takes TypeScript names that cite their C
 originals with `@see`; what players or content see, and file-format and protocol
-constants, keep the reference's spelling; and an area not yet renamed keeps its
-C names until its own rename PR. So the port has `vBlend` and `rFrameCount`
-beside `rOrigin`, `vpn` and `drawviewmodel`. The port methods stay thin and
-cite the function they call in a comment, as the blocks above do.
+constants, keep the reference's spelling. The port methods stay thin and cite
+the function they call in a comment, as the blocks above do.
 
 ### 4.3 Warm-up and fog (#346)
 
