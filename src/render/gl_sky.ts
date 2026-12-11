@@ -10,7 +10,7 @@
 // box on the sky surfaces themselves.
 //
 // Deliberate deviations from Ironwail:
-// - The faces are fetched on demand (pak.ts defers .tga files), so the box
+// - The faces are fetched on demand (pak.ts defers image files), so the box
 //   appears once they arrive; the scrolling sky shows until then.
 // - Ironwail draws faces that aren't all square and the same size as six
 //   separate box sides. The rerelease add-ons ship only square, same-size
@@ -30,9 +30,12 @@ import {
 } from "../core/common/mathlib.ts";
 import { cmdAddCommand, cmdArgc, cmdArgv } from "../core/console/cmd.ts";
 import {} from "../core/console/cvar.ts";
-import { COM_EnsureFile } from "../core/pak/pak.ts";
 import { URLCfg_AssetPathIsSafe } from "../platform/sys.ts";
-import { Image_LoadImage, type image_t } from "../core/draw/image.ts";
+import {
+  Image_FindExternal,
+  Image_LoadExternal,
+  type image_t,
+} from "../core/draw/image.ts";
 
 const suf = ["rt", "bk", "lf", "ft", "up", "dn"];
 
@@ -70,20 +73,20 @@ function skySkyBoxFilename(name: string, i: number): string {
 }
 
 /**
- * The image part of skyLoadSkyBox, from files already fetched. Returns
+ * The image part of skyLoadSkyBox, from the faces already read. Returns
  * { size, faces } with faces the six RGBA faces in cubemapOrder (null for a
  * missing one, which is drawn black), or null when no face loaded or they
  * aren't all square and the same size.
  */
-export function skyLoadSkyBoxFaces(name: string): SkyBoxFaces | null {
-  const data: (image_t | null)[] = new Array(6);
+export function skyLoadSkyBoxFaces(
+  name: string,
+  data: readonly (image_t | null)[],
+): SkyBoxFaces | null {
   let numloaded = 0;
   let samesize = 0;
 
   for (let i = 0; i < 6; i++) {
-    const filename = skySkyBoxFilename(name, i);
-    const image = Image_LoadImage(filename);
-    data[i] = image;
+    const image = data[i];
     if (image !== null) {
       numloaded++;
       if (image.width !== image.height) {
@@ -94,7 +97,7 @@ export function skyLoadSkyBoxFaces(name: string): SkyBoxFaces | null {
         samesize = -1;
       }
     } else {
-      conPrintf("Couldn't load " + filename + "\n");
+      conPrintf("Couldn't load " + skySkyBoxFilename(name, i) + "\n");
     }
   }
 
@@ -149,8 +152,11 @@ function skyFreeSkyBox(sky: SkyBox | null): void {
 }
 
 /** The end of skyLoadSkyBox, once the faces are available */
-function skyInstallSkyBox(name: string): void {
-  const loaded = skyLoadSkyBoxFaces(name);
+function skyInstallSkyBox(
+  name: string,
+  images: readonly (image_t | null)[],
+): void {
+  const loaded = skyLoadSkyBoxFaces(name, images);
   if (loaded === null) {
     skybox = null;
     skyboxName = ""; // so asking again retries, as Ironwail does
@@ -201,14 +207,16 @@ export function skyLoadSkyBox(name: string): Promise<void> {
   skybox = null;
 
   const serial = skyboxSerial;
-  const fetches: Promise<boolean>[] = new Array(6);
+  const reads: Promise<image_t | null>[] = new Array(6);
   for (let i = 0; i < 6; i++) {
-    fetches[i] = COM_EnsureFile(skySkyBoxFilename(name, i) + ".tga");
+    const stem = skySkyBoxFilename(name, i);
+    // a targa the search path doesn't know of is still asked for by name
+    reads[i] = Image_LoadExternal(Image_FindExternal(stem) ?? stem + ".tga");
   }
 
-  return Promise.all(fetches).then(() => {
+  return Promise.all(reads).then((images) => {
     if (serial === skyboxSerial) {
-      skyInstallSkyBox(name);
+      skyInstallSkyBox(name, images);
     }
   });
 }

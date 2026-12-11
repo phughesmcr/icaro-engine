@@ -27,7 +27,8 @@ particles follow Quakespasm-Spiked's `r_part_fte.c` in full.
 | Skyrooms | QSS, FTE | done | #868 |
 | `r_softemu`, `r_scale`, `r_showtris`, `r_showbboxes` | IW | done | #289 |
 | Alpha edge fix on `MF_HOLEY` skins, 8-bit sprites and replacement textures | QS, IW | partial | only world fences and 32-bit sprites have it |
-| `.pcx` and `.lmp` images; skybox faces other than `.tga` | IW | missing | |
+| `.pcx` and `.jpeg` images, and skybox faces in any image format | QS, IW, QSS | done | |
+| `.lmp` and `.dds` images | IW, QSS | missing | |
 | `r_skyalpha`, `r_fastsky` | QS, IW | missing | |
 | `skywind` | IW | missing | |
 | `r_oldskyleaf` | QS, IW | missing | |
@@ -64,8 +65,6 @@ Client QuakeC's particle builtins are on [quakec](quakec.md).
 
 ## Open issues
 
-- A particle texture is looked for as `.png` before `.tga`, and not as
-  `.jpeg`, `.pcx` or `.dds`; Quakespasm-Spiked tries `.tga` first.
 - Trails while paused, particles against water and fog, decal clipping and rain
   on submodels haven't been compared with Quakespasm-Spiked.
 - `r_part_adaptive` doesn't limit id's own particles.
@@ -108,6 +107,9 @@ when it loaded (its lightmaps are then RGB), else grey.
 - `^` colour markup is drawn as written, as in Ironwail.
 - Skyrooms aren't drawn in WebXR.
 - A map's own sky layers aren't replaced by external images.
+- Where the references disagree on which image wins, each loader follows its own:
+  external textures and skyboxes take `.png` before `.tga` (Ironwail), particle
+  textures `.tga` first (Quakespasm-Spiked).
 - As Quakespasm-Spiked: no clipped-decal surface mask, and
   `DP_SV_POINTPARTICLES` isn't offered.
 - The software renderer is not ported, and `r_lightmapwide` has nothing to
