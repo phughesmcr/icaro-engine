@@ -3,15 +3,15 @@
 // (gl_rmisc.c).
 //
 // Split out of gl_rsurf.ts: the world's mirror surfaces, collected by
-// R_BuildWorldMeshes (gl_world_meshes.ts), disposed by R_ClearMirrors and
+// rBuildWorldMeshes (gl_world_meshes.ts), disposed by rClearMirrors and
 // drawn by gl_rmirror.ts.
 
 import * as THREE from "three";
-import { r_state } from "./r_state.ts";
+import { rState } from "./r_state.ts";
 import type { msurface_t, texture_t } from "../core/model/mod_types.ts";
 import type { QuakeTexture } from "./glquake.ts";
 
-/** A world mirror surface (R_BuildWorldMeshes), drawn by gl_rmirror.ts. */
+/** A world mirror surface (rBuildWorldMeshes), drawn by gl_rmirror.ts. */
 export interface MirrorItem {
   surf: msurface_t;
   geom: THREE.BufferGeometry;
@@ -22,26 +22,27 @@ export interface MirrorItem {
 
 // Mirror surfaces of the world: surf -> { surf, geom, texture, batch, instanceId }.
 // Rebuilt with the world meshes. mirrorItems is the visible subset on the
-// mirror plane, filled by R_MirrorChain each frame.
+// mirror plane, filled by rMirrorChain each frame.
 export const worldMirrors = new Map<msurface_t, MirrorItem>();
 const mirrorItems: MirrorItem[] = [];
 
-// R_MirrorChain
+// rMirrorChain
 
 // GLQuake's R_NewMap picks the mirror texture by this name prefix.
-export function R_IsMirrorTexture(t: texture_t | null | undefined): boolean {
+export function rIsMirrorTexture(t: texture_t | null | undefined): boolean {
   return t != null && typeof t.name === "string" &&
     t.name.substring(0, 10) === "window02_1";
 }
 
-export function R_MirrorChain(s: msurface_t | null): void {
-  if (r_state.mirror) {
+/** @see WinQuake/gl_rsurf.c R_MirrorChain */
+export function rMirrorChain(s: msurface_t | null): void {
+  if (rState.mirror) {
     return;
   }
 
-  const plane = s!.plane; // DrawTextureChains passes a non-empty chain
-  r_state.mirror = true;
-  r_state.mirror_plane = plane;
+  const plane = s!.plane; // drawTextureChains passes a non-empty chain
+  rState.mirror = true;
+  rState.mirrorPlane = plane;
 
   // GLQuake draws every surface in the chain with the first one's plane.
   // Only the coplanar ones are mirrored here; any others stay as ordinary
@@ -59,12 +60,12 @@ export function R_MirrorChain(s: msurface_t | null): void {
   }
 }
 
-// The mirror surfaces on mirror_plane that R_MirrorChain found this frame.
-export function R_GetMirrorItems(): MirrorItem[] {
+// The mirror surfaces on mirrorPlane that rMirrorChain found this frame.
+export function rGetMirrorItems(): MirrorItem[] {
   return mirrorItems;
 }
 
-export function R_ClearMirrors(): void {
+export function rClearMirrors(): void {
   for (const item of worldMirrors.values()) {
     item.geom.dispose();
   }

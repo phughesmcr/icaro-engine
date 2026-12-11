@@ -977,7 +977,7 @@ function modelEmit(key: number, ent: Entity): boolean {
 function clEmitStatics(): void {
   const renderer = clState.clRenderer;
   if (renderer === null) return;
-  const frame = renderer.feedback.r_framecount;
+  const frame = renderer.feedback.rFrameCount;
   for (let i = 0; i < cl.numStatics; i++) {
     const ent = clStaticEntities[i];
     if (ent.model === null || ent.visframe !== frame) continue;
@@ -1157,7 +1157,7 @@ function clLinkPacketEntities(frac: number): void {
       // No LERP_RESETANIM here (QS sets it at a model change): the
       // loop in clRelinkEntities clears ent.model whenever a packet
       // arrives, so this runs for every packet. gl_mesh.ts
-      // R_SetupAliasFrame resets the lerp when the model really changes.
+      // rSetupAliasFrame resets the lerp when the model really changes.
     }
 
     ent.frame = s1.frame;
@@ -1415,7 +1415,7 @@ function clLinkPlayers(frac: number): void {
     const pplayer = clGetPredictedPlayer(j);
     if (pplayer == null) {
       if (isView) {
-        ent.model = null; // nothing for R_Mirror to draw
+        ent.model = null; // nothing for rMirror to draw
       }
       ent.lerpflags |= LERP_RESETMOVE | LERP_RESETANIM; //johnfitz -- reset the lerp when it comes back
       continue;
@@ -1541,7 +1541,7 @@ function clLinkPlayers(frac: number): void {
     }
 
     // object list is full. QW breaks here; continue so a view entity in
-    // a later slot is still filled in for R_Mirror.
+    // a later slot is still filled in for rMirror.
     if (clState.clNumvisedicts >= MAX_VISEDICTS) {
       continue;
     }

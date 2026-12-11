@@ -211,7 +211,7 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
 
     clearMemory: () => {
       clShutdownCSProgs(); // host.c Host_ClearMemory
-      if (renderer !== null) renderer.session.clearMemory(); // D_FlushCaches
+      if (renderer !== null) renderer.session.clearMemory(); // dFlushCaches
     },
 
     initPreLocal: () => {
@@ -269,7 +269,7 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
       // Fog_Init was in R_Init (Ironwail gl_rmisc.c); fog is client state
       // since the Renderer port, kept by hosts with no renderer too.
       Fog_Init(clFrame);
-      // R_Init, which also registers the model uploader (ModelUploader)
+      // rInit, which also registers the model uploader (ModelUploader)
       if (renderer !== null) await renderer.init();
       sInit();
       CDAudio_Init();
@@ -324,7 +324,7 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
     renderFrame: (maxfpsValue, now) => {
       // web-only: an agent step that draws nothing
       if (scr_state.scr_skipdraw === true) return;
-      // R_CheckQuality and VID_DynResFrame
+      // rCheckQuality and vidDynResFrame
       if (renderer !== null) {
         renderer.beginFrame(maxfpsValue, cls.timedemo === true, now);
       }

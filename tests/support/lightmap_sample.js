@@ -1,11 +1,11 @@
 // What the world shader computes for a luxel, in JS, for headless tests: the
 // formula of gl_materials.ts _quakeLightNode over the planes' data and the
-// current uniforms. R_BlendLightmaps sets those, as in a frame.
+// current uniforms. rBlendLightmaps sets those, as in a frame.
 
 await import("../../src/render/gl_rsurf.ts");
 const gl_lightmap = await import("../../src/render/gl_lightmap.ts");
 const mats = await import("../../src/render/gl_materials.ts");
-const { r_state } = await import("../../src/render/r_state.ts");
+const { rState } = await import("../../src/render/r_state.ts");
 const { WORLD_ARRAY_MAX_LAYERS } = await import(
   "../../src/render/gl_world_arrays.ts"
 );
@@ -15,7 +15,7 @@ const DLIGHT_PLANE = 3;
 
 /** The data of block's plane, or null when the map has no such plane. */
 export function TL_PlaneData(block, plane) {
-  const array = gl_lightmap.R_LightmapArray(
+  const array = gl_lightmap.rLightmapArray(
     Math.floor(block / WORLD_ARRAY_MAX_LAYERS),
     plane,
   );
@@ -30,7 +30,7 @@ export function TL_PlaneData(block, plane) {
  * gl_overbright scale. Not rounded: the shader works in floats.
  */
 export function TL_Light(surf, s, t) {
-  const full = mats.GL_GetFullLight();
+  const full = mats.glGetFullLight();
   if (full > 0) return [full * 255, full * 255, full * 255];
 
   const block = surf.lightmaptexturenum;
@@ -47,12 +47,12 @@ export function TL_Light(surf, s, t) {
     end = end || surf.styles[k] === 255;
     styles.push(end ? 255 : surf.styles[k]);
   }
-  const v = styles.map((style) => mats.GL_GetLightstyle(style));
+  const v = styles.map((style) => mats.glGetLightstyle(style));
   const dot = (a) => a[0] * v[0] + a[1] * v[1] + a[2] * v[2] + a[3] * v[3];
   const kind = styles[2] < 255 ? 2 : styles[1] < 255 ? 1 : 0;
 
   let sum;
-  if (r_state.gl_lightmap_format === GL_LUMINANCE) {
+  if (rState.glLightmapFormat === GL_LUMINANCE) {
     const m = dot(planes[0]);
     sum = [m, m, m];
   } else if (planes.length === 1 || kind === 0) {
@@ -63,7 +63,7 @@ export function TL_Light(surf, s, t) {
     sum = planes.map(dot);
   }
 
-  if (mats.GL_GetDynamicLightmaps()) {
+  if (mats.glGetDynamicLightmaps()) {
     const dlight = TL_PlaneData(block, DLIGHT_PLANE);
     sum = sum.map((x, c) => x + dlight[p + c]);
   }

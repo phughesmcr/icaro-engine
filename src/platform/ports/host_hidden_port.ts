@@ -7,7 +7,7 @@ import { Sys_Printf } from "../sys.ts";
 import type { SizeBufLike } from "../net/net_framing.ts";
 import { Port_Register } from "./port_register.ts";
 
-/** The dynamic resolution controller's state (vid_dynres.ts DynRes_NewState) */
+/** The dynamic resolution controller's state (vid_dynres.ts dynresNewState) */
 export interface DynResStateLike {
   /** index into DYNRES_STEPS */
   level: number;

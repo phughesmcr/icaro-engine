@@ -205,7 +205,7 @@ function addSample(
 /**
  * Writes the light at the point into `out`: the eight samples around it,
  * weighted by distance, over the ones the grid has (black with none).
- * `styleValues` is `d_lightstylevalue` (256 is normal).
+ * `styleValues` is `dLightStyleValue` (256 is normal).
  *
  * @see Quakespasm-Spiked Quake/gl_rlight.c BSPX_LightGridValue
  */

@@ -24,8 +24,8 @@ import {
 } from "three/tsl";
 import { r_bound } from "../core/draw/r_bind.ts";
 import { isXRActive, vid_state } from "../platform/vid_state.ts";
-import { r_state } from "./r_state.ts";
-import { R_WarmupPending } from "./gl_warmup.ts";
+import { rState } from "./r_state.ts";
+import { rWarmupPending } from "./gl_warmup.ts";
 import type { Entity } from "../core/common/engine_defs.ts";
 import type { ViewBuffers } from "../core/draw/render_port.ts";
 import type { QuakeObject3D } from "./glquake.ts";
@@ -52,39 +52,39 @@ interface Swap {
 }
 
 let target: RenderTarget | null = null;
-let output_node: Node | null = null;
+let outputNode: Node | null = null;
 // shared by the opaque meshes with plain vertex positions, one per side
 let plain: MeshBasicNodeMaterial[] | null = null;
 // the rest, one per source material, dropped when its source is disposed
 const standins = new WeakMap<THREE.Material, StandIn>();
-const clear_color = new THREE.Color();
+const clearColor = new THREE.Color();
 
 // R = view depth, G = the object's entity number
-function R_BuffersOutput(): Node {
-  if (output_node !== null) return output_node;
+function rBuffersOutput(): Node {
+  if (outputNode !== null) return outputNode;
   const label = uniform(0).onObjectUpdate(
     ({ object }) => (object?.userData.quakeLabel as number | undefined) ?? 0,
   );
-  output_node = vec4(positionView.z.negate(), label, 0, 1);
-  return output_node;
+  outputNode = vec4(positionView.z.negate(), label, 0, 1);
+  return outputNode;
 }
 
-function R_BuffersMaterial(): MeshBasicNodeMaterial {
+function rBuffersMaterial(): MeshBasicNodeMaterial {
   const material = new MeshBasicNodeMaterial({ fog: false });
   material.lights = false;
   material.toneMapped = false;
   material.blending = THREE.NoBlending;
-  material.outputNode = R_BuffersOutput();
+  material.outputNode = rBuffersOutput();
   return material;
 }
 
-function R_StandInMaterial(source: SourceMaterial): MeshBasicNodeMaterial {
+function rStandInMaterial(source: SourceMaterial): MeshBasicNodeMaterial {
   const positionNode = source.positionNode ?? null;
   const cutout = source.alphaTest > 0;
   if (positionNode === null && cutout === false) {
     plain ??= [THREE.FrontSide, THREE.BackSide, THREE.DoubleSide].map(
       (side) => {
-        const material = R_BuffersMaterial();
+        const material = rBuffersMaterial();
         material.side = side;
         return material;
       },
@@ -100,7 +100,7 @@ function R_StandInMaterial(source: SourceMaterial): MeshBasicNodeMaterial {
     standin.colorNode !== colorNode || standin.opacityNode !== opacityNode
   ) {
     standin?.material.dispose();
-    const material = R_BuffersMaterial();
+    const material = rBuffersMaterial();
     material.positionNode = positionNode;
     if (cutout === true) {
       // the source's texel alpha, for its alpha test
@@ -141,7 +141,7 @@ function R_StandInMaterial(source: SourceMaterial): MeshBasicNodeMaterial {
 
 // Gives each drawable under `object` its stand-in and entity number, or hides
 // it. `owner` is the entity an ancestor draws for (_quakeOwner).
-function R_SwapMaterials(
+function rSwapMaterials(
   object: THREE.Object3D,
   owner: Entity | null,
   numbers: Map<Entity, number>,
@@ -169,11 +169,11 @@ function R_SwapMaterials(
       mesh.visible = false;
     } else {
       mesh.userData.quakeLabel = own === null ? 0 : numbers.get(own) ?? 0;
-      mesh.material = R_StandInMaterial(source as SourceMaterial);
+      mesh.material = rStandInMaterial(source as SourceMaterial);
     }
   }
   for (const child of object.children) {
-    R_SwapMaterials(child, own, numbers, viewent, swaps);
+    rSwapMaterials(child, own, numbers, viewent, swaps);
   }
 }
 
@@ -181,7 +181,7 @@ function R_SwapMaterials(
  * Turns the target's RGBA floats (R depth, G label) into the two arrays.
  * `flip` for rows read bottom first.
  */
-export function R_UnpackViewBuffers(
+export function rUnpackViewBuffers(
   rgba: ArrayLike<number>,
   width: number,
   height: number,
@@ -200,17 +200,17 @@ export function R_UnpackViewBuffers(
 }
 
 /** The Renderer port's readViewBuffers. */
-export function R_ReadViewBuffers(
+export function rReadViewBuffers(
   width: number,
   height: number,
 ): Promise<ViewBuffers> | null {
   // three's own renderer, which RendererLike only partly describes
   const renderer = vid_state.renderer as unknown as WebGPURenderer | null;
-  const { scene, camera } = r_state;
+  const { scene, camera } = rState;
   const world = r_bound.r_world;
   if (
     renderer === null || scene === null || camera === null || world === null ||
-    world.worldmodel === null || R_WarmupPending() === true ||
+    world.worldmodel === null || rWarmupPending() === true ||
     isXRActive() === true
   ) {
     return null;
@@ -237,16 +237,16 @@ export function R_ReadViewBuffers(
   }
 
   const swaps: Swap[] = [];
-  const old_target = renderer.getRenderTarget();
-  const old_alpha = renderer.getClearAlpha();
-  const old_background = scene.background;
+  const oldTarget = renderer.getRenderTarget();
+  const oldAlpha = renderer.getClearAlpha();
+  const oldBackground = scene.background;
   renderer.getClearColor(
-    clear_color as unknown as Parameters<
+    clearColor as unknown as Parameters<
       WebGPURenderer["getClearColor"]
     >[0],
   );
   try {
-    R_SwapMaterials(
+    rSwapMaterials(
       scene,
       null,
       numbers,
@@ -263,9 +263,9 @@ export function R_ReadViewBuffers(
       swap.object.material = swap.material;
       swap.object.visible = swap.visible;
     }
-    scene.background = old_background;
-    renderer.setRenderTarget(old_target);
-    renderer.setClearColor(clear_color, old_alpha);
+    scene.background = oldBackground;
+    renderer.setRenderTarget(oldTarget);
+    renderer.setClearColor(clearColor, oldAlpha);
   }
 
   // WebGL reads a target's rows from the bottom up, WebGPU from the top down
@@ -273,7 +273,7 @@ export function R_ReadViewBuffers(
     .isWebGLBackend === true;
   return renderer.readRenderTargetPixelsAsync(target, 0, 0, width, height).then(
     (rgba) =>
-      R_UnpackViewBuffers(
+      rUnpackViewBuffers(
         rgba as unknown as Float32Array,
         width,
         height,

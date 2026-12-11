@@ -354,7 +354,7 @@ Deno.test("scr_showfps and scr_clock format as QuakeSpasm does", () => {
 });
 
 Deno.test("r_waterwarp 1 warps in water, slime, lava or when forced", () => {
-  const active = screenwarp.R_WaterWarpActive;
+  const active = screenwarp.rWaterWarpActive;
   assertEqual(active(1, bspfile.CONTENTS_WATER, false), true, "water");
   assertEqual(active(1, bspfile.CONTENTS_SLIME, false), true, "slime");
   assertEqual(active(1, bspfile.CONTENTS_LAVA, false), true, "lava");

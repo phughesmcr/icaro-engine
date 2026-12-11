@@ -29,7 +29,7 @@ const { MAX_MOD_KNOWN, ModelCache, readString } = await import(
 );
 const bspfile = await import("../../src/core/model/bspfile.ts");
 const { COM_AddPack } = await import("../../src/core/pak/pak.ts");
-const { GL_LoadTexture } = await import("../../src/render/gl_model_upload.ts");
+const { glLoadTexture } = await import("../../src/render/gl_model_upload.ts");
 
 function makeTexture(name) {
   return {
@@ -74,7 +74,7 @@ Deno.test("model clearing disposes only map-owned Three textures", () => {
         particleTexture,
       ]
     ) {
-      glquake.GL_RegisterTexture(texture);
+      glquake.glRegisterTexture(texture);
     }
 
     brush.type = types_mod.mod_brush;
@@ -128,7 +128,7 @@ Deno.test("model clearing disposes only map-owned Three textures", () => {
 
     gl_texfilter.gl_filter_min = gl_texfilter_ns.GL_LINEAR_MIPMAP_LINEAR;
     gl_texfilter.gl_filter_max = gl_texfilter_ns.GL_LINEAR;
-    glquake.GL_UpdateTextureFiltering();
+    glquake.glUpdateTextureFiltering();
     assertEqual(aliasTexture.needsUpdate, true, "alias filtering update");
     assertEqual(
       aliasTexture.minFilter,
@@ -183,7 +183,7 @@ Deno.test("missing textures use the persistent checkerboard", () => {
 
   const material = { map: null, needsUpdate: false };
   assertEqual(
-    gl_surf_anim.R_UpdateAnimatedMaterial(material, fallback, 0),
+    gl_surf_anim.rUpdateAnimatedMaterial(material, fallback, 0),
     true,
     "fallback material update",
   );
@@ -216,8 +216,8 @@ Deno.test("gl_texture_anisotropy is clamped and re-applied to mipmapped textures
     needsUpdate: false,
   };
   const flat = { generateMipmaps: false, anisotropy: 4, needsUpdate: false };
-  glquake.GL_RegisterTexture(mipmapped);
-  glquake.GL_RegisterTexture(flat);
+  glquake.glRegisterTexture(mipmapped);
+  glquake.glRegisterTexture(flat);
 
   try {
     assertEqual(cvar.string, "1", "default");
@@ -225,7 +225,7 @@ Deno.test("gl_texture_anisotropy is clamped and re-applied to mipmapped textures
     // No renderer (Deno), so the driver maximum is 1: TexMgr_Anisotropy_f
     // clamps the cvar back and re-filters the mipmapped textures.
     cvarSet(cvar.name, "8");
-    shared_mod.GL_CheckAnisotropy();
+    shared_mod.glCheckAnisotropy();
     assertEqual(cvar.value, 1, "clamped to the driver maximum");
     assertEqual(mipmapped.anisotropy, 1, "mipmapped texture re-filtered");
     assertEqual(mipmapped.needsUpdate, true, "mipmapped texture re-uploaded");
@@ -237,31 +237,31 @@ Deno.test("gl_texture_anisotropy is clamped and re-applied to mipmapped textures
     );
 
     cvarSet(cvar.name, "0");
-    shared_mod.GL_CheckAnisotropy();
+    shared_mod.glCheckAnisotropy();
     assertEqual(cvar.value, 1, "clamped to at least 1");
 
     // A driver maximum of 16: values within it reach the textures as set.
     cvarSet(cvar.name, "8");
-    shared_mod.GL_CheckAnisotropy(16);
+    shared_mod.glCheckAnisotropy(16);
     assertEqual(cvar.value, 8, "value within the maximum kept");
     assertEqual(mipmapped.anisotropy, 8, "mipmapped texture gets 8");
     assertEqual(flat.anisotropy, 4, "texture without mipmaps still untouched");
 
     cvarSet(cvar.name, "32");
-    shared_mod.GL_CheckAnisotropy(16);
+    shared_mod.glCheckAnisotropy(16);
     assertEqual(cvar.value, 16, "clamped to a maximum of 16");
     assertEqual(mipmapped.anisotropy, 16, "mipmapped texture gets 16");
 
     // Unchanged value: no sweep.
     mipmapped.anisotropy = 2;
     mipmapped.needsUpdate = false;
-    shared_mod.GL_CheckAnisotropy();
+    shared_mod.glCheckAnisotropy();
     assertEqual(mipmapped.needsUpdate, false, "no sweep without a change");
   } finally {
-    glquake.GL_UnregisterTexture(mipmapped);
-    glquake.GL_UnregisterTexture(flat);
+    glquake.glUnregisterTexture(mipmapped);
+    glquake.glUnregisterTexture(flat);
     cvarSet(cvar.name, oldString);
-    shared_mod.GL_CheckAnisotropy();
+    shared_mod.glCheckAnisotropy();
     cvar.archive = oldArchive;
   }
 });
@@ -331,15 +331,15 @@ Deno.test("gl_subdivide_size console cvar controls surface subdivision", () => {
       "subdivision archive flag",
     );
 
-    gl_warp.GL_Warp_SetLoadmodel(makeModel());
+    gl_warp.glWarpSetLoadmodel(makeModel());
     cmdExecuteString('gl_subdivide_size "128"', srcCommand);
     const coarse = makeSurface();
-    gl_warp.GL_SubdivideSurface(coarse);
+    gl_warp.glSubdivideSurface(coarse);
     assertEqual(countPolys(coarse), 4, "128-unit subdivision count");
 
     cmdExecuteString('gl_subdivide_size "64"', srcCommand);
     const fine = makeSurface();
-    gl_warp.GL_SubdivideSurface(fine);
+    gl_warp.glSubdivideSurface(fine);
     assertEqual(countPolys(fine), 16, "64-unit subdivision count");
     assertEqual(
       glquake.gl_subdivide_size.value,
@@ -351,12 +351,12 @@ Deno.test("gl_subdivide_size console cvar controls surface subdivision", () => {
     }
   } finally {
     cvarSet("gl_subdivide_size", oldString);
-    gl_warp.GL_Warp_SetLoadmodel(null);
+    gl_warp.glWarpSetLoadmodel(null);
   }
 });
 
-// gl_model_upload.ts R_InitSky hands the sky texture's size and name to gl_warp.ts
-// R_InitSky (QuakeSpasm Sky_LoadTexture), which splits it at any size and
+// gl_model_upload.ts rInitSky hands the sky texture's size and name to gl_warp.ts
+// rInitSky (QuakeSpasm Sky_LoadTexture), which splits it at any size and
 // returns null when it is too small to split.
 function buildBsp(lumps) {
   const header = 4 + bspfile.HEADER_LUMPS * 8;
@@ -489,8 +489,8 @@ Deno.test("GL_LoadTexture keeps index 255 colour with alpha 0 for alpha textures
   VID_SetPalette(palette);
 
   const data = new Uint8Array([255, 3]);
-  const alphaTex = GL_LoadTexture("tex2_alpha", 2, 1, data, false, true);
-  const solidTex = GL_LoadTexture("tex2_solid", 2, 1, data, false, false);
+  const alphaTex = glLoadTexture("tex2_alpha", 2, 1, data, false, true);
+  const solidTex = glLoadTexture("tex2_solid", 2, 1, data, false, false);
 
   const alphaData = alphaTex.image.data;
   const solidData = solidTex.image.data;

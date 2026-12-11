@@ -3,7 +3,7 @@ import { assert, assertEqual } from "../../support/assert.js";
 import { withInputDom } from "../../support/fake_input_dom.js";
 import { hostTiming } from "../../../src/core/host/host_state.ts";
 import { keyState } from "../../../src/core/keys/key_state.ts";
-import { r_state } from "../../../src/render/r_state.ts";
+import { rState } from "../../../src/render/r_state.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/gl_rsurf.ts");
@@ -296,8 +296,8 @@ Deno.test("webxr: ENTER VR button alongside offerSession, first session wins", a
   }
 });
 
-// WebXR render path. XR-1: R_CullBox culls with the headset's eye frusta,
-// not the body's frustum from r_refdef.viewangles. XR-2: R_PolyBlend draws
+// WebXR render path. XR-1: rCullBox culls with the headset's eye frusta,
+// not the body's frustum from r_refdef.viewangles. XR-2: rPolyBlend draws
 // vBlend in the headset.
 const S = vid_state.XR_SCALE;
 
@@ -373,7 +373,7 @@ function box(origin, dir, dist) {
   return [mins, maxs];
 }
 
-// Runs fn with R_SetFrustum's inputs set to the body's view, then restores them
+// Runs fn with rSetFrustum's inputs set to the body's view, then restores them
 function withBodyView(angles, origin, fov_x, fov_y, fn) {
   const saved = {
     fov_x: render.r_refdef.fov_x,
@@ -389,7 +389,7 @@ function withBodyView(angles, origin, fov_x, fov_y, fn) {
     render.r_refdef.fov_y = fov_y;
     render.r_origin.set(origin);
     angleVectors(angles, render.vpn, render.vright, render.vup);
-    gl_rmain.R_SetFrustum();
+    gl_rmain.rSetFrustum();
     fn();
   } finally {
     render.r_refdef.fov_x = saved.fov_x;
@@ -405,7 +405,7 @@ Deno.test("a symmetric eye frustum matches R_SetFrustum for the same view", () =
   const angles = [-20, 35, 0];
   const origin = [100, -250, 40];
 
-  // 90° (R_SetFrustum's unnormalized branch) and 106.26° x 90°
+  // 90° (rSetFrustum's unnormalized branch) and 106.26° x 90°
   for (
     const [fov_x, fov_y] of [[90, 90], [
       2 * Math.atan(4 / 3) * 180 / Math.PI,
@@ -459,21 +459,21 @@ Deno.test("a head turned from the body keeps what it sees and culls what is behi
   withBodyView([0, 0, 0], origin, 90, 90, () => {
     // The old behaviour: the body's frustum culls what the head is looking at
     assert(
-      gl_frustum.R_CullBox(seenMins, seenMaxs) === true,
+      gl_frustum.rCullBox(seenMins, seenMaxs) === true,
       "body frustum culls the box the head sees",
     );
   });
 
   assert(
-    gl_frustum.R_CullBoxViews(seenMins, seenMaxs, views, 1) === false,
+    gl_frustum.rCullBoxViews(seenMins, seenMaxs, views, 1) === false,
     "eye frustum keeps the box the head sees",
   );
   assert(
-    gl_frustum.R_CullBoxViews(behindMins, behindMaxs, views, 1) === true,
+    gl_frustum.rCullBoxViews(behindMins, behindMaxs, views, 1) === true,
     "eye frustum culls the box behind the head",
   );
   assert(
-    gl_frustum.R_CullBoxViews(aheadMins, aheadMaxs, views, 1) === true,
+    gl_frustum.rCullBoxViews(aheadMins, aheadMaxs, views, 1) === true,
     "eye frustum culls the box the body faces",
   );
 });
@@ -499,46 +499,46 @@ Deno.test("asymmetric eyes keep a box only one eye sees", () => {
   // Forward is +x and left is +y. At tan 1.0 to the left only the left eye sees it.
   const [leftMins, leftMaxs] = box(origin, [1, 1.0, 0], 400);
   assert(
-    gl_frustum.R_CullBoxViews(leftMins, leftMaxs, [views[1]], 1) === true,
+    gl_frustum.rCullBoxViews(leftMins, leftMaxs, [views[1]], 1) === true,
     "right eye alone culls it",
   );
   assert(
-    gl_frustum.R_CullBoxViews(leftMins, leftMaxs, views, 2) === false,
+    gl_frustum.rCullBoxViews(leftMins, leftMaxs, views, 2) === false,
     "both eyes keep it",
   );
 
   const [rightMins, rightMaxs] = box(origin, [1, -1.0, 0], 400);
   assert(
-    gl_frustum.R_CullBoxViews(rightMins, rightMaxs, [views[0]], 1) === true,
+    gl_frustum.rCullBoxViews(rightMins, rightMaxs, [views[0]], 1) === true,
     "left eye alone culls it",
   );
   assert(
-    gl_frustum.R_CullBoxViews(rightMins, rightMaxs, views, 2) === false,
+    gl_frustum.rCullBoxViews(rightMins, rightMaxs, views, 2) === false,
     "both eyes keep the right one",
   );
 
   // Beyond either eye's outer edge (tan 1.5)
   const [farMins, farMaxs] = box(origin, [1, 1.5, 0], 400);
   assert(
-    gl_frustum.R_CullBoxViews(farMins, farMaxs, views, 2) === true,
+    gl_frustum.rCullBoxViews(farMins, farMaxs, views, 2) === true,
     "outside both eyes is culled",
   );
 
   // Up and down use rows 1 and 3
   const [upMins, upMaxs] = box(origin, [1, 0, 1.5], 400);
   assert(
-    gl_frustum.R_CullBoxViews(upMins, upMaxs, views, 2) === true,
+    gl_frustum.rCullBoxViews(upMins, upMaxs, views, 2) === true,
     "above both eyes is culled",
   );
   const [fwdMins, fwdMaxs] = box(origin, [1, 0, 0.5], 400);
   assert(
-    gl_frustum.R_CullBoxViews(fwdMins, fwdMaxs, views, 2) === false,
+    gl_frustum.rCullBoxViews(fwdMins, fwdMaxs, views, 2) === false,
     "in front is kept",
   );
 
   // With no views (no pose yet) nothing is culled
   assert(
-    gl_frustum.R_CullBoxViews(farMins, farMaxs, views, 0) === false,
+    gl_frustum.rCullBoxViews(farMins, farMaxs, views, 0) === false,
     "no views culls nothing",
   );
 });
@@ -587,7 +587,7 @@ Deno.test("R_SetupXRFrustum culls with the posed eyes in XR and with frustum[] o
   // Head pose in the reference space (Three's axes: -z forward, y up):
   // 90° about +y, so -z (forward) turns to -x (left)
   const headLocal = [0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1];
-  const rig = eyeWorld([0, 0, 0], origin); // rig rotation and position, as R_SetupGL sets them
+  const rig = eyeWorld([0, 0, 0], origin); // rig rotation and position, as rSetupGL sets them
   const cameras = [
     {
       matrix: { elements: headLocal },
@@ -617,45 +617,45 @@ Deno.test("R_SetupXRFrustum culls with the posed eyes in XR and with frustum[] o
 
     withBodyView([0, 0, 0], origin, 90, 90, () => {
       // Not in a session: frustum[] (the body) decides
-      gl_frustum.R_SetupXRFrustum();
+      gl_frustum.rSetupXRFrustum();
       assert(
-        gl_frustum.R_CullBox(seenMins, seenMaxs) === true,
+        gl_frustum.rCullBox(seenMins, seenMaxs) === true,
         "outside XR the body frustum culls +y",
       );
       assert(
-        gl_frustum.R_CullBox(aheadMins, aheadMaxs) === false,
+        gl_frustum.rCullBox(aheadMins, aheadMaxs) === false,
         "outside XR the body frustum keeps +x",
       );
 
       fake.fire("sessionstart");
-      gl_frustum.R_SetupXRFrustum();
+      gl_frustum.rSetupXRFrustum();
       assert(
-        gl_frustum.R_CullBox(seenMins, seenMaxs) === false,
+        gl_frustum.rCullBox(seenMins, seenMaxs) === false,
         "in XR the head keeps +y",
       );
       assert(
-        gl_frustum.R_CullBox(aheadMins, aheadMaxs) === true,
+        gl_frustum.rCullBox(aheadMins, aheadMaxs) === true,
         "in XR the head culls +x",
       );
 
       // Before the first pose nothing is culled
       cameras.length = 0;
-      gl_frustum.R_SetupXRFrustum();
+      gl_frustum.rSetupXRFrustum();
       assert(
-        gl_frustum.R_CullBox(aheadMins, aheadMaxs) === false,
+        gl_frustum.rCullBox(aheadMins, aheadMaxs) === false,
         "no pose culls nothing",
       );
 
       fake.fire("sessionend");
-      gl_frustum.R_SetupXRFrustum();
+      gl_frustum.rSetupXRFrustum();
       assert(
-        gl_frustum.R_CullBox(seenMins, seenMaxs) === true,
+        gl_frustum.rCullBox(seenMins, seenMaxs) === true,
         "after XR the body frustum is back",
       );
     });
   } finally {
     if (webxr.isXRActive()) fake.fire("sessionend");
-    gl_frustum.R_SetupXRFrustum();
+    gl_frustum.rSetupXRFrustum();
     webxr.XR_SetTestOverrides();
   }
 });
@@ -763,20 +763,20 @@ Deno.test("R_PolyBlend draws v_blend in XR, under the HUD, with its C gates", ()
 
     // No blend and no HUD upload yet: nothing to draw
     clFrame.vBlend[3] = 0;
-    gl_rmain.R_PolyBlend();
+    gl_rmain.rPolyBlend();
     webxr.XR_RenderHUD(camera);
     assert(renders.length === 0, "no draw with v_blend[ 3 ] 0 and no HUD");
 
     // gl_polyblend 0 draws no blend
     clFrame.vBlend.set([1, 0.5, 0.25, 0.5]);
     glquake.gl_polyblend.value = 0;
-    gl_rmain.R_PolyBlend();
+    gl_rmain.rPolyBlend();
     webxr.XR_RenderHUD(camera);
     assert(renders.length === 0, "no draw with gl_polyblend 0");
 
     // A blend draws even before the HUD's first upload
     glquake.gl_polyblend.value = 1;
-    gl_rmain.R_PolyBlend();
+    gl_rmain.rPolyBlend();
     assert(blend.visible === true, "blend shown");
     assert(
       blend.material.color.rgb.join() === "1,0.5,0.25,srgb",
@@ -872,7 +872,7 @@ Deno.test("R_BeginView uses the head for r_origin and the view leaf only while p
   };
 
   const savedModel = cl.worldmodel;
-  const savedWorldEntity = r_state.r_worldentity;
+  const savedWorldEntity = rState.rWorldEntity;
   const savedOrg = Float32Array.from(render.r_refdef.vieworg);
   const savedAngles = Float32Array.from(render.r_refdef.viewangles);
 
@@ -880,25 +880,25 @@ Deno.test("R_BeginView uses the head for r_origin and the view leaf only while p
 
   try {
     cl.worldmodel = worldmodel;
-    gl_rmain.R_NewMap(); // the world entity R_BeginView checks
+    gl_rmain.rNewMap(); // the world entity rBeginView checks
     render.r_refdef.vieworg.set([64, 32, 0]);
     render.r_refdef.viewangles.set([0, 0, 0]);
 
     // Desktop: the body
-    gl_rmain.R_BeginView(render.r_refdef.vieworg);
+    gl_rmain.rBeginView(render.r_refdef.vieworg);
     assert(
       render.r_origin[0] === 64 && render.r_origin[1] === 32 &&
         render.r_origin[2] === 0,
       "desktop r_origin is vieworg",
     );
     assert(
-      r_state.r_viewleaf === emptyLeaf,
+      rState.rViewLeaf === emptyLeaf,
       "desktop view leaf is the body's",
     );
 
     webxr.XR_Init(null);
     const xrOffset = groups[1];
-    // Rig at the body facing +x, as R_SetupGL poses it: columns right, up, -forward
+    // Rig at the body facing +x, as rSetupGL poses it: columns right, up, -forward
     xrOffset.matrixWorld.elements = [
       0,
       -1,
@@ -928,15 +928,15 @@ Deno.test("R_BeginView uses the head for r_origin and the view leaf only while p
     fire("sessionstart");
 
     // Presenting but no pose yet: still the body
-    gl_rmain.R_BeginView(render.r_refdef.vieworg);
+    gl_rmain.rBeginView(render.r_refdef.vieworg);
     assert(render.r_origin[0] === 64, "no pose yet: r_origin is vieworg");
-    assert(r_state.r_viewleaf === emptyLeaf, "no pose yet: body leaf");
+    assert(rState.rViewLeaf === emptyLeaf, "no pose yet: body leaf");
 
-    // R_SetupGL has posed the rig and the eyes are known
-    gl_frustum.R_SetupXRFrustum();
+    // rSetupGL has posed the rig and the eyes are known
+    gl_frustum.rSetupXRFrustum();
 
     // The next frame uses that head
-    gl_rmain.R_BeginView(render.r_refdef.vieworg);
+    gl_rmain.rBeginView(render.r_refdef.vieworg);
     assert(
       Math.abs(render.r_origin[0] - (64 + S)) < 1e-3,
       `head x: ${render.r_origin[0]}`,
@@ -946,38 +946,38 @@ Deno.test("R_BeginView uses the head for r_origin and the view leaf only while p
         Math.abs(render.r_origin[2]) < 1e-3,
       "head y and z",
     );
-    assert(r_state.r_viewleaf === waterLeaf, "view leaf is the head's");
+    assert(rState.rViewLeaf === waterLeaf, "view leaf is the head's");
 
     // A teleport (view origin jump) drops the stale head for that frame
     render.r_refdef.vieworg.set([64 + 1000, 32, 0]);
-    gl_rmain.R_BeginView(render.r_refdef.vieworg);
+    gl_rmain.rBeginView(render.r_refdef.vieworg);
     assert(
       render.r_origin[0] === 64 + 1000,
       "after a jump r_origin is vieworg",
     );
-    gl_frustum.R_SetupXRFrustum();
-    gl_rmain.R_BeginView(render.r_refdef.vieworg);
+    gl_frustum.rSetupXRFrustum();
+    gl_rmain.rBeginView(render.r_refdef.vieworg);
     assert(
       Math.abs(render.r_origin[0] - (64 + S)) < 1e-3,
       "re-recorded head is used again",
     );
 
     // A new map does the same
-    gl_rmain.R_NewMap();
-    gl_rmain.R_BeginView(render.r_refdef.vieworg);
+    gl_rmain.rNewMap();
+    gl_rmain.rBeginView(render.r_refdef.vieworg);
     assert(render.r_origin[0] === 1064, "after R_NewMap r_origin is vieworg");
     render.r_refdef.vieworg.set([64, 32, 0]);
 
     // Session over: the body again, and no stale head next session
     fire("sessionend");
-    gl_rmain.R_BeginView(render.r_refdef.vieworg);
+    gl_rmain.rBeginView(render.r_refdef.vieworg);
     assert(render.r_origin[0] === 64, "after the session r_origin is vieworg");
     assert(
-      r_state.r_viewleaf === emptyLeaf,
+      rState.rViewLeaf === emptyLeaf,
       "after the session the body leaf",
     );
     fire("sessionstart");
-    gl_rmain.R_BeginView(render.r_refdef.vieworg);
+    gl_rmain.rBeginView(render.r_refdef.vieworg);
     assert(
       render.r_origin[0] === 64,
       "a new session starts without the old head",
@@ -985,7 +985,7 @@ Deno.test("R_BeginView uses the head for r_origin and the view leaf only while p
   } finally {
     if (webxr.isXRActive()) fire("sessionend");
     cl.worldmodel = savedModel;
-    r_state.r_worldentity = savedWorldEntity;
+    rState.rWorldEntity = savedWorldEntity;
     render.r_refdef.vieworg.set(savedOrg);
     render.r_refdef.viewangles.set(savedAngles);
     webxr.XR_SetTestOverrides();

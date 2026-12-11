@@ -57,7 +57,7 @@ export interface RenderFrame {
   readonly forceunderwater: boolean; // accessor: cl.forceunderwater (warp)
   readonly viewent: Entity; // accessor: cl.viewent (replaced by clClearState)
   // Accessor: cls.state === ca_connected && cls.signon === SIGNONS. Read by
-  // R_SoftEmuLookupTable in endFrame, which also runs when vRenderView doesn't.
+  // rSoftEmuLookupTable in endFrame, which also runs when vRenderView doesn't.
   readonly signon: boolean;
   readonly sv_gravity: number; // accessor: sv_gravity.value (particle fall)
   // Written by vRenderView before renderView():
@@ -75,7 +75,7 @@ export interface RenderFrame {
   readonly fog: RenderFog;
 }
 
-/** What a map hands the renderer at signon (R_NewMap, R_WarmupStart). */
+/** What a map hands the renderer at signon (rNewMap, rWarmupStart). */
 export interface RenderWorld {
   readonly worldmodel: model_t | null; // accessor: cl.worldmodel
   readonly modelPrecache: readonly (model_t | null)[]; // accessor
@@ -216,20 +216,20 @@ export interface ModelUploader {
 
 /** Map-lifetime and on-demand calls. */
 export interface RenderSession {
-  /** clParseServerInfo, after the models are precached (R_NewMap). */
+  /** clParseServerInfo, after the models are precached (rNewMap). */
   newMap(world: RenderWorld): void;
-  /** Leaving a map or hostClearMemory (D_FlushCaches). */
+  /** Leaving a map or hostClearMemory (dFlushCaches). */
   clearMemory(): void;
   /**
-   * Compile the first frame's pipelines (R_WarmupStart). `frame` holds the
+   * Compile the first frame's pipelines (rWarmupStart). `frame` holds the
    * state the first real frame will have, fog included (#346).
    */
   warmup(frame: RenderFrame): void;
-  whenWarm(callback: () => void): void; // R_WarmupWhenReady
-  cancelWarmup(): void; // R_WarmupCancel
-  /** svc_updatecolors and friends (R_TranslatePlayerSkin). */
+  whenWarm(callback: () => void): void; // rWarmupWhenReady
+  cancelWarmup(): void; // rWarmupCancel
+  /** svc_updatecolors and friends (rTranslatePlayerSkin). */
   translatePlayerSkin(playernum: number, colors: number): void;
-  loadSkyBox(name: string): void; // Sky_LoadSkyBox ("sky" command, worldspawn)
+  loadSkyBox(name: string): void; // skyLoadSkyBox ("sky" command, worldspawn)
   /** The local server for r_showbboxes, or null. */
   setDebugServer(view: DebugServerView | null): void;
 }
@@ -262,7 +262,7 @@ export interface ParticleSink {
     colour: number,
     effect: "rain" | "snow",
   ): void;
-  clear(): void; // R_ClearParticles
+  clear(): void; // rClearParticles
 }
 
 /** What the renderer computed this frame that the client reads back. */
@@ -271,7 +271,7 @@ export interface RenderFeedback {
   readonly vpn: Float32Array; // [3]
   readonly vright: Float32Array; // [3]
   readonly vup: Float32Array; // [3]
-  readonly r_framecount: number; // 3D frames drawn (scr_showfps)
+  readonly rFrameCount: number; // 3D frames drawn (scr_showfps)
   /** r_gputime: 0 off, 1 timing, 2 on but this device can't time the GPU */
   readonly gpu_status: number;
   /** Frames with a GPU time, and the sum of those times in ms (only grow). */
@@ -298,7 +298,7 @@ export interface Renderer {
    * clHostRegister: binds the client's frame and world once (2.1, 2.2).
    */
   bind(frame: RenderFrame, world: RenderWorld): void;
-  /** hostInit, client only (R_Init, GL_ModelUpload_Init). */
+  /** hostInit, client only (rInit, glModelUploadInit). */
   init(): Promise<void> | void;
   readonly models: ModelUploader;
   readonly session: RenderSession;
@@ -306,19 +306,19 @@ export interface Renderer {
   readonly feedback: RenderFeedback;
   /**
    * Once per frame, after vCalcRefdef. Returns 0 if this frame won't draw
-   * (r_norefresh, or no world yet: R_RenderView's early returns). Otherwise
+   * (r_norefresh, or no world yet: rRenderView's early returns). Otherwise
    * sets r_origin (r_refdef.vieworg, or last frame's XR head) and the view
    * leaf, and returns the leaf's contents (CONTENTS_*, always negative).
    */
   beginView(vieworg: Float32Array): number;
   /**
-   * SCR_UpdateScreen: R_CheckQuality and VID_DynResFrame. `timedemo` is
-   * cls.timedemo, which DynRes_Held needs.
+   * SCR_UpdateScreen: rCheckQuality and vidDynResFrame. `timedemo` is
+   * cls.timedemo, which dynresHeld needs.
    */
   beginFrame(maxfps: number, timedemo: boolean, now: number): void;
-  /** vRenderView: R_PushDlights then R_RenderView. */
+  /** vRenderView: rPushDlights then rRenderView. */
   renderView(frame: RenderFrame): void;
-  /** SCR_UpdateScreen tail: R_WarpScreen then R_GammaCorrect. */
+  /** SCR_UpdateScreen tail: rWarpScreen then rGammaCorrect. */
   endFrame(frame: RenderFrame): void;
   /**
    * Web-only: draws the last view's scene once more, off screen, and reads its
@@ -327,7 +327,7 @@ export interface Renderer {
    * unless called.
    */
   readViewBuffers(width: number, height: number): Promise<ViewBuffers> | null;
-  /** gl_texturemode changed the filter state (GL_UpdateTextureFiltering). */
+  /** gl_texturemode changed the filter state (glUpdateTextureFiltering). */
   textureModeChanged(): void;
   shutdown(): void;
 }

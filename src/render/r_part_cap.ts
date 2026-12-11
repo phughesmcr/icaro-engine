@@ -26,9 +26,9 @@ import {
 } from "../core/client/part_script.ts";
 import { vid_state } from "../platform/vid_state.ts";
 import {
-  DynRes_NewState,
-  DynRes_Sample,
   DYNRES_TOUCH_REFRESH,
+  dynresNewState,
+  dynresSample,
 } from "./vid_dynres.ts";
 
 /**
@@ -47,7 +47,7 @@ export const PARTCAP_MIN = 2048;
 /** Each step down keeps this share of the particles */
 const PARTCAP_STEP = 0.6;
 /** its level counts the steps down not yet undone, 0 with no limit */
-const state = DynRes_NewState();
+const state = dynresNewState();
 let limit = Infinity;
 /** the limit before the last step up, which a failed one goes back to */
 let held = Infinity;
@@ -62,7 +62,7 @@ export function partCapInit(): void {
 }
 
 /**
- * Once a frame, with VID_DynResFrame's arguments: `hold` (DynRes_Held) keeps
+ * Once a frame, with vidDynResFrame's arguments: `hold` (dynresHeld) keeps
  * the full limit, so timedemos draw the same particles every run.
  */
 export function partCapFrame(
@@ -90,7 +90,7 @@ export function partCapFrame(
   const from = state.level;
   // a step up still on trial
   const probing = state.probeAt !== 0;
-  const level = DynRes_Sample(
+  const level = dynresSample(
     state,
     now,
     maxfps,

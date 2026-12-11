@@ -10,10 +10,10 @@ import {
   GPU_UNAVAILABLE,
   gputime,
   r_gputime,
-  R_GPUTime_BeginFrame,
-  R_GPUTime_EndFrame,
+  rGPUTimeBeginFrame,
+  rGPUTimeEndFrame,
 } from "../../src/render/gl_gputime.ts";
-import { r_state } from "../../src/render/r_state.ts";
+import { rState } from "../../src/render/r_state.ts";
 import { SCR_FormatGPU } from "../../src/core/draw/gl_screen.ts";
 
 function stub({ supported }) {
@@ -42,17 +42,17 @@ async function withStub(opts, fn) {
     vid_state.renderer = saved;
     r_gputime.value = 0;
     r_gputime.string = "0";
-    R_GPUTime_BeginFrame(); // status back to off
+    rGPUTimeBeginFrame(); // status back to off
   }
 }
 
 Deno.test("r_gputime 0 never touches the renderer", async () => {
   await withStub({ supported: true }, (renderer, log) => {
-    const frames = r_state.r_framecount;
-    R_GPUTime_BeginFrame();
-    r_state.r_framecount++;
-    R_GPUTime_EndFrame();
-    r_state.r_framecount = frames;
+    const frames = rState.rFrameCount;
+    rGPUTimeBeginFrame();
+    rState.rFrameCount++;
+    rGPUTimeEndFrame();
+    rState.rFrameCount = frames;
     assertEqual(renderer.backend.trackTimestamp, false, "tracking stays off");
     assertEqual(log.resolves, 0, "nothing is resolved");
     assertEqual(gputime.status, GPU_OFF, "status is off");
@@ -61,24 +61,24 @@ Deno.test("r_gputime 0 never touches the renderer", async () => {
 
 Deno.test("r_gputime 1 times one frame and records the value", async () => {
   await withStub({ supported: true }, async (renderer, log) => {
-    const frames = r_state.r_framecount;
+    const frames = rState.rFrameCount;
     const samples = gputime.samples;
     const total = gputime.total_ms;
     r_gputime.value = 1;
-    R_GPUTime_BeginFrame();
+    rGPUTimeBeginFrame();
     assertEqual(gputime.status, GPU_TIMING, "timing");
     assertEqual(renderer.backend.trackTimestamp, true, "on for the frame");
-    r_state.r_framecount++; // a 3D frame drew
-    R_GPUTime_EndFrame();
+    rState.rFrameCount++; // a 3D frame drew
+    rGPUTimeEndFrame();
     assertEqual(log.resolves, 1, "resolved once");
     assertEqual(log.trackAtResolve, true, "tracking was on at the call");
     assertEqual(renderer.backend.trackTimestamp, false, "off again");
 
     // the read-back is out: the next frame isn't timed
-    R_GPUTime_BeginFrame();
+    rGPUTimeBeginFrame();
     assertEqual(renderer.backend.trackTimestamp, false, "no second query");
-    r_state.r_framecount++;
-    R_GPUTime_EndFrame();
+    rState.rFrameCount++;
+    rGPUTimeEndFrame();
     assertEqual(log.resolves, 1, "still one resolve");
 
     await Promise.resolve(); // the value arrives
@@ -86,22 +86,22 @@ Deno.test("r_gputime 1 times one frame and records the value", async () => {
     assertEqual(gputime.total_ms, total + 2.5, "its time");
     assertEqual(gputime.last_ms, 2.5, "the latest");
 
-    R_GPUTime_BeginFrame();
+    rGPUTimeBeginFrame();
     assertEqual(renderer.backend.trackTimestamp, true, "next frame is timed");
-    R_GPUTime_EndFrame(); // no 3D frame drew: nothing to resolve
+    rGPUTimeEndFrame(); // no 3D frame drew: nothing to resolve
     assertEqual(log.resolves, 1, "an undrawn frame isn't resolved");
     assertEqual(renderer.backend.trackTimestamp, false, "off again");
-    r_state.r_framecount = frames;
+    rState.rFrameCount = frames;
   });
 });
 
 Deno.test("r_gputime 1 on a device with no timer queries asks nothing", async () => {
   await withStub({ supported: false }, (renderer, log) => {
     r_gputime.value = 1;
-    R_GPUTime_BeginFrame();
-    r_state.r_framecount++;
-    R_GPUTime_EndFrame();
-    r_state.r_framecount--;
+    rGPUTimeBeginFrame();
+    rState.rFrameCount++;
+    rGPUTimeEndFrame();
+    rState.rFrameCount--;
     assertEqual(gputime.status, GPU_UNAVAILABLE, "unavailable");
     assertEqual(renderer.backend.trackTimestamp, false, "tracking stays off");
     assertEqual(log.resolves, 0, "three is never asked to resolve");

@@ -1,6 +1,6 @@
 // r_part.ts: particles and their limit.
 import { assertEqual, assertNear } from "../support/assert.js";
-import { r_state } from "../../src/render/r_state.ts";
+import { rState } from "../../src/render/r_state.ts";
 import { comArgsState } from "../../src/core/common/com_args_state.ts";
 
 // Load the renderer's module cycle in its safe order.
@@ -13,11 +13,11 @@ const { cvarFindVar, cvarRegisterVariable, cvarSet } = await import(
   "../../src/core/console/cvar.ts"
 );
 const {
-  R_InitParticles,
-  R_SetParticleScene,
-  R_ClearParticles,
-  R_RocketTrail,
-  R_DrawParticles,
+  rInitParticles,
+  rSetParticleScene,
+  rClearParticles,
+  rRocketTrail,
+  rDrawParticles,
 } = await import("../../src/render/r_part.ts");
 const { TR_BindClient } = await import("../support/render_bind.js");
 TR_BindClient();
@@ -31,31 +31,31 @@ Deno.test("particle physics stays frozen at zero client-time delta", () => {
   const scene = new THREE.Scene();
 
   try {
-    R_InitParticles();
-    R_SetParticleScene(scene);
+    rInitParticles();
+    rSetParticleScene(scene);
     cl.time = 10;
     cl.oldtime = 10;
-    R_RocketTrail(
+    rRocketTrail(
       new Float32Array([0, 0, 0]),
       new Float32Array([2, 0, 0]),
       3,
     );
 
-    R_DrawParticles();
+    rDrawParticles();
     assertEqual(scene.children.length, 1, "paused particle remains visible");
     const positions = scene.children[0].userData.positionAttribute.array;
     const pausedX = positions[0];
     const pausedY = positions[1];
     const pausedZ = positions[2];
 
-    R_DrawParticles();
+    rDrawParticles();
     assertEqual(positions[0], pausedX, "paused particle x");
     assertEqual(positions[1], pausedY, "paused particle y");
     assertEqual(positions[2], pausedZ, "paused particle z");
 
     cl.oldtime = 9.9;
-    R_DrawParticles();
-    R_DrawParticles();
+    rDrawParticles();
+    rDrawParticles();
     if (
       positions[0] === pausedX && positions[1] === pausedY &&
       positions[2] === pausedZ
@@ -63,8 +63,8 @@ Deno.test("particle physics stays frozen at zero client-time delta", () => {
       throw new Error("particle did not resume after client time advanced");
     }
   } finally {
-    R_ClearParticles();
-    R_DrawParticles();
+    rClearParticles();
+    rDrawParticles();
     cl.time = oldTime;
     cl.oldtime = oldOldtime;
     glquake._allGameTextures.splice(
@@ -91,39 +91,39 @@ Deno.test("particles read live gravity from the registered cvar", () => {
       "gravity cvar identity",
     );
 
-    R_InitParticles();
-    R_SetParticleScene(scene);
+    rInitParticles();
+    rSetParticleScene(scene);
     cvarSet("sv_gravity", "0");
     cl.time = 10;
     cl.oldtime = 9.9;
-    R_RocketTrail(
+    rRocketTrail(
       new Float32Array([0, 0, 0]),
       new Float32Array([2, 0, 0]),
       2,
     );
 
-    R_DrawParticles();
+    rDrawParticles();
     const positions = scene.children[0].userData.positionAttribute.array;
     const startZ = positions[2];
-    R_DrawParticles();
+    rDrawParticles();
     assertNear(positions[2], startZ, 1e-6, "zero-gravity particle height");
 
     cvarSet("sv_gravity", "200");
-    R_DrawParticles();
+    rDrawParticles();
     assertNear(
       positions[2],
       startZ,
       1e-6,
       "gravity applies after current draw",
     );
-    R_DrawParticles();
+    rDrawParticles();
     assertNear(
       positions[2],
       startZ,
       1e-6,
       "gravity movement renders on the next draw",
     );
-    R_DrawParticles();
+    rDrawParticles();
     assertNear(
       positions[2],
       startZ - 0.1,
@@ -131,8 +131,8 @@ Deno.test("particles read live gravity from the registered cvar", () => {
       "live gravity particle height",
     );
   } finally {
-    R_ClearParticles();
-    R_DrawParticles();
+    rClearParticles();
+    rDrawParticles();
     cvarSet("sv_gravity", oldGravity);
     cl.time = oldTime;
     cl.oldtime = oldOldtime;
@@ -144,7 +144,7 @@ Deno.test("particles read live gravity from the registered cvar", () => {
   }
 });
 
-const { R_ParticleExplosion, R_MarkParticleUpload } = r_part;
+const { rParticleExplosion, rMarkParticleUpload } = r_part;
 
 Deno.test("R_MarkParticleUpload uploads only the live particles", () => {
   const ranges = [];
@@ -159,8 +159,8 @@ Deno.test("R_MarkParticleUpload uploads only the live particles", () => {
     },
   };
 
-  R_MarkParticleUpload(attribute, 10);
-  R_MarkParticleUpload(attribute, 25);
+  rMarkParticleUpload(attribute, 10);
+  rMarkParticleUpload(attribute, 25);
   assertEqual(ranges.length, 1, "one range");
   assertEqual(ranges[0][0], 0, "range start");
   assertEqual(ranges[0][1], 75, "range length in floats");
@@ -168,19 +168,19 @@ Deno.test("R_MarkParticleUpload uploads only the live particles", () => {
 
   // The server shim has no update ranges
   const plain = { itemSize: 3, needsUpdate: false };
-  R_MarkParticleUpload(plain, 5);
+  rMarkParticleUpload(plain, 5);
   assertEqual(plain.needsUpdate, true, "plain attribute needsUpdate");
 });
 
 // Fills the pool with explosions (1024 particles each), draws once and
 // returns the points mesh, or null if nothing was drawn
 function fillAndDraw(scene) {
-  R_SetParticleScene(scene);
+  rSetParticleScene(scene);
   cl.time = 10;
   cl.oldtime = 10;
   const org = new Float32Array(3);
-  for (let i = 0; i < 40; i++) R_ParticleExplosion(org);
-  R_DrawParticles();
+  for (let i = 0; i < 40; i++) rParticleExplosion(org);
+  rDrawParticles();
   return scene.children.length > 0 ? scene.children[0] : null;
 }
 
@@ -193,9 +193,9 @@ Deno.test("-particles sizes the pool like r_part.c R_InitParticles", () => {
   try {
     // Default: MAX_PARTICLES
     common.comInitArgv(["quake"]);
-    R_InitParticles();
+    rInitParticles();
     const small = fillAndDraw(new THREE.Scene());
-    assertEqual(r_state.r_numparticles, 16384, "default size");
+    assertEqual(rState.rNumParticles, 16384, "default size");
     assertEqual(
       small.count,
       16384,
@@ -204,8 +204,8 @@ Deno.test("-particles sizes the pool like r_part.c R_InitParticles", () => {
 
     // Below ABSOLUTE_MIN_PARTICLES: raised to 512
     common.comInitArgv(["quake", "-particles", "100"]);
-    R_InitParticles();
-    assertEqual(r_state.r_numparticles, 512, "clamped to the minimum");
+    rInitParticles();
+    assertEqual(rState.rNumParticles, 512, "clamped to the minimum");
     assertEqual(small.parent, null, "the old mesh left the scene");
     const scene512 = new THREE.Scene();
     const mesh512 = fillAndDraw(scene512);
@@ -219,9 +219,9 @@ Deno.test("-particles sizes the pool like r_part.c R_InitParticles", () => {
 
     // No upper cap; the upload buffers follow the pool
     common.comInitArgv(["quake", "-particles", "20000"]);
-    R_InitParticles();
+    rInitParticles();
     const big = fillAndDraw(new THREE.Scene());
-    assertEqual(r_state.r_numparticles, 20000, "no maximum");
+    assertEqual(rState.rNumParticles, 20000, "no maximum");
     assertEqual(big.count, 20000, "pool fills at 20000");
     assertEqual(
       big.userData.positionAttribute.array.length,
@@ -235,8 +235,8 @@ Deno.test("-particles sizes the pool like r_part.c R_InitParticles", () => {
     );
 
     // Re-initialising at the same size keeps the mesh and its buffers
-    R_InitParticles();
-    R_ClearParticles();
+    rInitParticles();
+    rClearParticles();
     assertEqual(
       fillAndDraw(big.parent) === big,
       true,
@@ -245,13 +245,13 @@ Deno.test("-particles sizes the pool like r_part.c R_InitParticles", () => {
 
     // Ironwail: no number after -particles keeps the default
     common.comInitArgv(["quake", "-particles"]);
-    R_InitParticles();
-    assertEqual(r_state.r_numparticles, 16384, "trailing -particles");
+    rInitParticles();
+    assertEqual(rState.rNumParticles, 16384, "trailing -particles");
   } finally {
     common.comInitArgv(oldArgv);
-    R_InitParticles();
-    R_ClearParticles();
-    R_DrawParticles();
+    rInitParticles();
+    rClearParticles();
+    rDrawParticles();
     cl.time = oldTime;
     cl.oldtime = oldOldtime;
     glquake._allGameTextures.splice(
@@ -271,22 +271,22 @@ Deno.test("blob particles live 1 or 1.4 seconds, as (rand()&8)*0.05", () => {
   // draws one blob explosion's particles `age` seconds after it, returns how
   // many are left
   function left(roll, age) {
-    R_ClearParticles();
+    rClearParticles();
     cl.time = 10;
     cl.oldtime = 10;
     Math.random = () => roll;
-    r_part.R_BlobExplosion(new Float32Array(3));
+    r_part.rBlobExplosion(new Float32Array(3));
     Math.random = oldRandom;
     cl.time = 10 + age;
     cl.oldtime = cl.time;
-    R_DrawParticles();
+    rDrawParticles();
     return scene.children[0]?.count ?? 0;
   }
 
   const scene = new THREE.Scene();
   try {
-    R_InitParticles();
-    R_SetParticleScene(scene);
+    rInitParticles();
+    rSetParticleScene(scene);
     // (8 &) of a low roll is 0 and of a high roll is 8
     assertEqual(left(0.3, 0.99), 1024, "alive before a second");
     assertEqual(left(0.3, 1.01), 0, "short blobs die after a second");
@@ -294,8 +294,8 @@ Deno.test("blob particles live 1 or 1.4 seconds, as (rand()&8)*0.05", () => {
     assertEqual(left(0.99, 1.41), 0, "and no longer");
   } finally {
     Math.random = oldRandom;
-    R_ClearParticles();
-    R_DrawParticles();
+    rClearParticles();
+    rDrawParticles();
     cl.time = oldTime;
     cl.oldtime = oldOldtime;
     glquake._allGameTextures.splice(
@@ -314,27 +314,27 @@ Deno.test("particles move by the whole client time step, however long", () => {
   const scene = new THREE.Scene();
 
   try {
-    R_InitParticles();
-    R_ClearParticles();
-    R_SetParticleScene(scene);
+    rInitParticles();
+    rClearParticles();
+    rSetParticleScene(scene);
     // every blob particle starts at 8 8 8 with velocity 128 128 128
     cl.time = 10;
     cl.oldtime = 10;
     Math.random = () => 0.75;
-    r_part.R_BlobExplosion(new Float32Array(3));
+    r_part.rBlobExplosion(new Float32Array(3));
     Math.random = oldRandom;
 
     // a draw shows the particles where they are, then moves them
     cl.oldtime = 9;
-    R_DrawParticles();
+    rDrawParticles();
     cl.oldtime = 10;
-    R_DrawParticles();
+    rDrawParticles();
     const positions = scene.children[0].userData.positionAttribute.array;
     assertNear(positions[0], 136, 1e-3, "a 1 s step is 1 s of travel");
   } finally {
     Math.random = oldRandom;
-    R_ClearParticles();
-    R_DrawParticles();
+    rClearParticles();
+    rDrawParticles();
     cl.time = oldTime;
     cl.oldtime = oldOldtime;
     glquake._allGameTextures.splice(

@@ -26,7 +26,7 @@ import {
   SPRITE_VERSION,
   type spriteframetype_t,
 } from "./mod_types.ts";
-import { GL_LoadSpriteRGBA, GL_LoadTexture } from "./mod_shared.ts";
+import { glLoadSpriteRGBA, glLoadTexture } from "./mod_shared.ts";
 import { model_state } from "./model_state.ts";
 import { Sys_Error } from "../../platform/sys.ts";
 import { comHostError, conPrintf } from "../common/common.ts";
@@ -93,8 +93,8 @@ function Mod_LoadSpriteFrame(
   const name = mod.name + "_" + framenum;
   const pixelData = bytes.subarray(pixelOffset, nextOffset);
   pspriteframe.gl_texturenum = texelBytes === 4 ?
-    GL_LoadSpriteRGBA(name, width, height, pixelData) :
-    GL_LoadTexture(name, width, height, pixelData, true, true, false);
+    glLoadSpriteRGBA(name, width, height, pixelData) :
+    glLoadTexture(name, width, height, pixelData, true, true, false);
 
   return { frame: pspriteframe, nextOffset };
 }
@@ -222,7 +222,7 @@ export function Mod_LoadSpriteModel(mod: model_t, buffer: ArrayBuffer): void {
     texelBytes: version === SPRITE32_VERSION ? 4 : 1,
   };
 
-  // Keep model_state.loadmodel synchronized for gl_model_upload.ts GL_LoadTexture.
+  // Keep model_state.loadmodel synchronized for gl_model_upload.ts glLoadTexture.
   const prevLoadModel = model_state.loadmodel;
   model_state.loadmodel = mod;
   try {

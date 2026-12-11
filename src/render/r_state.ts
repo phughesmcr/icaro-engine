@@ -1,9 +1,9 @@
-// Origin: WinQuake/glquake.h; WinQuake/gl_rmain.c; WinQuake/gl_rsurf.c; WinQuake/gl_rlight.c; WinQuake/r_part.c
+// Origin: WinQuake/glquake.h; WinQuake/gl_rmain.c; WinQuake/gl_rsurf.c; WinQuake/gl_rlight.c; WinQuake/r_part.c; QuakeSpasm Quake/r_brush.c
 // The renderer's shared state: the globals glquake.h extern's, which
 // gl_rmain.c, gl_rsurf.c, gl_rlight.c and r_part.c define. In C each is a
 // plain global; here they are the fields of one object the renderer owns,
 // under the C names, so the code still reads against the reference. Before
-// this object, r_framecount and mirrortexturenum had a copy in glquake.ts and
+// this object, rFrameCount and mirrortexturenum had a copy in glquake.ts and
 // a re-export with its own setters in gl_rmain.ts; this is the one copy.
 //
 // This module imports only types, so any renderer module can import it
@@ -18,37 +18,52 @@ import type { mleaf_t, mplane_t } from "../core/model/mod_types.ts";
 
 /**
  * r_part.c MAX_PARTICLES: the default particle pool size. R_InitParticles
- * (r_part.ts) resets r_state.r_numparticles to it unless -particles is given.
+ * (r_part.ts) resets rState.rNumParticles to it unless -particles is given.
  */
 // Deliberate deviation, from Ironwail (r_part.c): id's limit is 2048, and
-// one R_ParticleExplosion takes 1024 of them, so two explosions at once used
+// one rParticleExplosion takes 1024 of them, so two explosions at once used
 // up the pool and later effects were dropped. Only the live particles are
-// uploaded each frame (see R_DrawParticles), so the bigger pool costs memory
+// uploaded each frame (see rDrawParticles), so the bigger pool costs memory
 // (about 3 MB) but no per-frame upload.
 export const MAX_PARTICLES = 16384;
 
-interface r_state_t {
+interface RState {
   // gl_rmain.c
 
   /**
-   * The world's entity. Set in R_Init, since Entity may not be available at
+   * The world's entity. Set in rInit, since Entity may not be available at
    * module load time (the gl_rmain/gl_model/gl_mesh/gl_rmisc import cycle).
+   * @see WinQuake/gl_rmain.c r_worldentity
    */
-  r_worldentity: Entity | null;
-  /** compatability */
-  r_cache_thrash: boolean;
-  /** bumped when going to a new PVS */
-  r_visframecount: number;
-  /** used for dlight push checking (glquake.h) */
-  r_framecount: number;
-  c_brush_polys: number;
-  c_alias_polys: number;
+  rWorldEntity: Entity | null;
+  /**
+   * compatability
+   * @see WinQuake/gl_rmain.c r_cache_thrash
+   */
+  rCacheThrash: boolean;
+  /**
+   * bumped when going to a new PVS
+   * @see WinQuake/gl_rmain.c r_visframecount
+   */
+  rVisFrameCount: number;
+  /**
+   * used for dlight push checking (glquake.h)
+   * @see WinQuake/gl_rmain.c r_framecount
+   */
+  rFrameCount: number;
+  /** @see WinQuake/gl_rmain.c c_brush_polys */
+  cBrushPolys: number;
+  /** @see WinQuake/gl_rmain.c c_alias_polys */
+  cAliasPolys: number;
   /** to avoid unnecessary texture sets */
   currenttexture: number;
   mirror: boolean;
-  mirror_plane: mplane_t | null;
-  r_viewleaf: mleaf_t | null;
-  r_oldviewleaf: mleaf_t | null;
+  /** @see WinQuake/gl_rmain.c mirror_plane */
+  mirrorPlane: mplane_t | null;
+  /** @see WinQuake/gl_rmain.c r_viewleaf */
+  rViewLeaf: mleaf_t | null;
+  /** @see WinQuake/gl_rmain.c r_oldviewleaf */
+  rOldViewLeaf: mleaf_t | null;
   gldepthmin: number;
   gldepthmax: number;
   glx: number;
@@ -65,35 +80,45 @@ interface r_state_t {
   skytexturenum: number;
   /** index in cl.loadmodel of the "window02_1" mirror texture */
   mirrortexturenum: number;
-  /** Blocks in use by the current map (QuakeSpasm lightmap_count). */
-  lightmap_count: number;
-  /** GL_LUMINANCE (0x1909) */
-  gl_lightmap_format: number;
+  /**
+   * Blocks in use by the current map (QuakeSpasm lightmap_count).
+   * @see QuakeSpasm Quake/r_brush.c lightmap_count
+   */
+  lightmapCount: number;
+  /**
+   * GL_LUMINANCE (0x1909)
+   * @see QuakeSpasm Quake/r_brush.c gl_lightmap_format
+   */
+  glLightmapFormat: number;
 
   // gl_rlight.c
 
-  r_dlightframecount: number;
+  /** @see WinQuake/gl_rlight.c r_dlightframecount */
+  rDlightFrameCount: number;
   lightplane: mplane_t | null;
 
   // r_part.c
 
-  /** the pool's size, MAX_PARTICLES unless -particles sets it */
-  r_numparticles: number;
+  /**
+   * the pool's size, MAX_PARTICLES unless -particles sets it
+   * @see WinQuake/r_part.c r_numparticles
+   */
+  rNumParticles: number;
 }
 
 /** glquake.h's render state; the renderer modules write it directly. */
-export const r_state: r_state_t = {
-  r_worldentity: null,
-  r_cache_thrash: false,
-  r_visframecount: 0,
-  r_framecount: 0,
-  c_brush_polys: 0,
-  c_alias_polys: 0,
+export const rState: RState = {
+  rWorldEntity: null,
+  rCacheThrash: false,
+  rVisFrameCount: 0,
+  rFrameCount: 0,
+  cBrushPolys: 0,
+  cAliasPolys: 0,
   currenttexture: -1,
   mirror: false,
-  mirror_plane: null,
-  r_viewleaf: null,
-  r_oldviewleaf: null,
+  mirrorPlane: null,
+  rViewLeaf: null,
+  rOldViewLeaf: null,
   gldepthmin: 0,
   gldepthmax: 1,
   glx: 0,
@@ -104,9 +129,9 @@ export const r_state: r_state_t = {
   camera: null,
   skytexturenum: -1,
   mirrortexturenum: -1,
-  lightmap_count: 0,
-  gl_lightmap_format: 0x1909,
-  r_dlightframecount: 0,
+  lightmapCount: 0,
+  glLightmapFormat: 0x1909,
+  rDlightFrameCount: 0,
   lightplane: null,
-  r_numparticles: MAX_PARTICLES,
+  rNumParticles: MAX_PARTICLES,
 };

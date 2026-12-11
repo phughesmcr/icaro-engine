@@ -973,7 +973,7 @@ export function vCalcRefdef(): void {
   }
 
   // QuakeSpasm (also Ironwail) view.c V_CalcRefdef: the gun's frames blend
-  // over the player's think interval (R_SetupAliasFrame)
+  // over the player's think interval (rSetupAliasFrame)
   if ((ent.lerpflags & LERP_FINISH) !== 0) {
     view.lerpflags |= LERP_FINISH;
     view.lerpfinish = ent.lerpfinish;
@@ -1071,17 +1071,17 @@ export function vRenderView(): void {
 
   // gl_rmain.c R_SetupFrame finds the view leaf and calls V_SetContentsColor
   // and vCalcBlend; through the port the renderer returns the leaf's
-  // contents and the client runs them. 0 means R_RenderView will return
+  // contents and the client runs them. 0 means rRenderView will return
   // early (r_norefresh, no world), which left the blend alone before too.
   // Deviation (engine-interfaces 4.5): the two calls now run before
-  // R_AnimateLight and the r_framecount increment, not after.
+  // rAnimateLight and the rFrameCount increment, not after.
   const contents = clState.clRenderer.beginView(r_refdef.vieworg);
   if (contents !== 0) {
     vSetContentsColor(contents);
     vCalcBlend();
   }
 
-  // R_PushDlights then R_RenderView, which returns early on refused frames
+  // rPushDlights then rRenderView, which returns early on refused frames
   clState.clRenderer.renderView(clFrame);
 }
 

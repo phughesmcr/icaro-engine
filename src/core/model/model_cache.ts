@@ -324,7 +324,7 @@ export class ModelCache {
     return this.state.uploader.loadSpriteRGBA(name, width, height, data);
   }
 
-  /** Delegates to the bound uploader's `checkAnisotropy` (`GL_CheckAnisotropy`). */
+  /** Delegates to the bound uploader's `checkAnisotropy` (`glCheckAnisotropy`). */
   checkAnisotropy(maxAnisotropy: number): void {
     if (this.state.uploader === null) return;
     this.state.uploader.checkAnisotropy(maxAnisotropy);

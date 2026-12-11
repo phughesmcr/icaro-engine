@@ -398,7 +398,7 @@ export function rConcatTransforms(
 }
 
 // Scratch for projectPointOnPlane, perpendicularVector and
-// rotatePointAroundVector, which R_SetFrustum calls every frame when fov_x
+// rotatePointAroundVector, which rSetFrustum calls every frame when fov_x
 // isn't 90 (Golden Rule #4). None of the three recurses, and each has its
 // own scratch, so nesting is safe.
 const projectPlaneNormalScratch = new Float32Array(3);

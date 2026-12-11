@@ -476,8 +476,8 @@ without PEXT is open.
 ## Renderer
 
 World and entity drawing on Three.js (WebGPU, WebGL2 fallback). Frame path:
-SCR_UpdateScreen, vRenderView, src/app/render_browser.ts, R_RenderView.
-Lightmaps are built in GL_BuildLightmaps on R_NewMap. gl_softemu.ts is a palette
+SCR_UpdateScreen, vRenderView, src/app/render_browser.ts, rRenderView.
+Lightmaps are built in glBuildLightmaps on rNewMap. gl_softemu.ts is a palette
 post-process, beside the software rasterizer.
 
 ### Where it lives
@@ -489,7 +489,7 @@ Origin headers. December 2026.
 | Folder | Quake pieces |
 | --- | --- |
 | `src/render/` | GLQuake on Three.js. gl_world_*.ts draws the world. Only src/app/ imports this folder. |
-| `src/app/render_browser.ts` | Renderer bridge on the frame path, before R_RenderView. |
+| `src/app/render_browser.ts` | Renderer bridge on the frame path, before rRenderView. |
 | `src/core/draw/gl_draw.ts` | Draw_Pic, Draw_Character, and Draw_Fill on Canvas2D. CSQC draw helpers use this file. |
 | `src/core/draw/gl_fog.ts` | Fog commands and sky fog. |
 | `src/core/draw/image.ts` | PNG, TGA, and external textures. |
@@ -555,7 +555,7 @@ Ironwail, and sezero QuakeSpasm passes.
 | Engine | Status | Where | Gap | In src/ |
 | --- | --- | --- | --- | --- |
 | QuakeSpasm-Spiked | Partial | r_part_fte.c | effectinfo .cfg particle scripts and r_particledesc. Ported: r_part configs named by r_particledesc and the map's particles/map_<name>.cfg, the keys falling and splashing particles use, DarkPlaces rain and snow, DarkPlaces effectinfo.txt (with its particlefont atlas, chains and lights), temp entities and svc_particle drawn by loaded effects, clipping against brush entities, model trails drawn by the loaded TR_* effects, the particleeffectnum, pointparticles and trailparticles builtins, entities' .traileffectnum and .emiteffectnum with their map keys, ramps, beams, clipped decals, rain and snow from surfaces, models' r_effect and r_trail, r_part_maxparticles, lightning and grapple beams' effects, the trails and bursts particles emit, +name chains, uniformcircle, types' sounds, assoc and inwater, the colour keys, and spawnchance, spawntime, perframe, rotation and bounce, and the spawn modes and trail shapes (not syncfield). A full pool frees 256 particles, as QSS's does. Also the older effect names, r_partredirect, r_part namespace and te_explosion2_<start>_<length> recolouring. r_part_adaptive (Icaro's) lowers their limit below r_part_maxparticles while a touch device's frames are slow. Stains and clippeddecal's surface mask are compiled out of QSS. | `src/core/client/part_script.ts, src/core/client/part_effectinfo.ts, src/core/client/part_decal.ts, src/core/client/part_surface.ts, src/render/r_part_script.ts` |
-| FTE | Partial | client/p_script.c, p_classic.c | svc_particle and QC particle() go through the scripted system (pscriptRunParticleEffect): a loaded config's `pe_<colour>` effect, else pe_size3 (count over 130), pe_size2 (over 20) or pe_default, colour & ~7 with 8 random; count 255 runs pt_explosion. With no config, the defaults of a PSET_CLASSIC build (r_particlesystem "script", r_particledesc "classic"; without PSET_CLASSIC r_particledesc is "") hand everything to p_classic.c Classic_RunParticleEffect, id's NQ maths scaled by r_part_density (1). Per-map `particles/map_<name>.cfg`, r_part, particleeffectnum, pointparticles and trailparticles restyle or add effects. | As QSS: a loaded config's `pe_*` effects (`te_explosion` for count 255) take svc_particle, else id's (cl_parse.ts clParseParticleEffect, part_script.ts pscriptRunParticle, r_part.ts R_RunParticleEffect), without r_part_density. No svcfte_particle2/3/4. |
+| FTE | Partial | client/p_script.c, p_classic.c | svc_particle and QC particle() go through the scripted system (pscriptRunParticleEffect): a loaded config's `pe_<colour>` effect, else pe_size3 (count over 130), pe_size2 (over 20) or pe_default, colour & ~7 with 8 random; count 255 runs pt_explosion. With no config, the defaults of a PSET_CLASSIC build (r_particlesystem "script", r_particledesc "classic"; without PSET_CLASSIC r_particledesc is "") hand everything to p_classic.c Classic_RunParticleEffect, id's NQ maths scaled by r_part_density (1). Per-map `particles/map_<name>.cfg`, r_part, particleeffectnum, pointparticles and trailparticles restyle or add effects. | As QSS: a loaded config's `pe_*` effects (`te_explosion` for count 255) take svc_particle, else id's (cl_parse.ts clParseParticleEffect, part_script.ts pscriptRunParticle, r_part.ts rRunParticleEffect), without r_part_density. No svcfte_particle2/3/4. |
 
 ### Already in src/
 
@@ -593,7 +593,7 @@ lightmap upload (set from gl_packed_pixels). gl_lightmap.ts uploads each
 style's raw 8-bit samples and the world shader scales them by the lightstyle
 values and gl_overbright in floating point, so style light never hits the
 8-bit ceiling QuakeSpasm widens. Only the dynamic-light plane is stored as
-clamped bytes (R_BuildDynamicLightmap, R_LightmapByte), as QuakeSpasm's
+clamped bytes (rBuildDynamicLightmap, rLightmapByte), as QuakeSpasm's
 narrow path does, and it adds to the style light in the shader. There is no
 cvar to port.
 

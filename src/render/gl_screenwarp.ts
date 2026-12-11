@@ -12,15 +12,15 @@ import {
   CONTENTS_SLIME,
   CONTENTS_WATER,
 } from "../core/model/bspfile.ts";
-import { GL_CreateScreenWarpMaterial } from "./gl_materials.ts";
+import { glCreateScreenWarpMaterial } from "./gl_materials.ts";
 import {
-  R_PostprocessBeginWarp,
-  R_PostprocessPending,
-  R_PostprocessSource,
-  R_PostprocessWarpDone,
-  R_PostprocessWarped,
+  rPostprocessBeginWarp,
+  rPostprocessPending,
+  rPostprocessSource,
+  rPostprocessWarpDone,
+  rPostprocessWarped,
 } from "./gl_postprocess.ts";
-import { r_state } from "./r_state.ts";
+import { rState } from "./r_state.ts";
 import { vid_state } from "../platform/vid_state.ts";
 import type { ScreenWarpMaterial } from "./gl_materials.ts";
 
@@ -37,12 +37,12 @@ let warpMaterial: ScreenWarpMaterial | null = null;
  * not above 1 (above 1 is the FOV warp), and the eye is in a liquid or the
  * server forces the underwater state
  */
-export function R_WaterWarpActive(
+export function rWaterWarpActive(
   value: number,
   contents: number,
   forceunderwater: boolean,
 ): boolean {
-  if (R_WaterWarpEnabled(value) === false) {
+  if (rWaterWarpEnabled(value) === false) {
     return false;
   }
 
@@ -51,17 +51,17 @@ export function R_WaterWarpActive(
 }
 
 /**
- * r_waterwarp asks for the screen warp (value in (0, 1]). R_RenderView then
+ * r_waterwarp asks for the screen warp (value in (0, 1]). rRenderView then
  * draws the view off-screen (gl_postprocess.ts), as whether the eye is in a
- * liquid is only known once R_MarkLeaves has run.
+ * liquid is only known once rMarkLeaves has run.
  */
-function R_WaterWarpEnabled(value: number): boolean {
+function rWaterWarpEnabled(value: number): boolean {
   return value !== 0 && value <= 1;
 }
 
-function R_WarpCreate(): ScreenWarpMaterial {
+function rWarpCreate(): ScreenWarpMaterial {
   const scene = new THREE.Scene();
-  const material = GL_CreateScreenWarpMaterial(WARP_AMP);
+  const material = glCreateScreenWarpMaterial(WARP_AMP);
 
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
   mesh.frustumCulled = false;
@@ -75,24 +75,24 @@ function R_WarpCreate(): ScreenWarpMaterial {
 
 /**
  * Called by SCR_UpdateScreen right after vRenderView. Warps the 3D view
- * rendered this frame when R_WaterWarpActive says so. time is cl.time, as in
+ * rendered this frame when rWaterWarpActive says so. time is cl.time, as in
  * Ironwail R_WarpScaleView, and forceunderwater is cl.forceunderwater. The
  * view is in gl_postprocess.ts's target (none
  * in WebXR, whose stereo view has no single viewport to warp).
  */
-export function R_WarpScreen(time: number, forceunderwater: boolean): void {
-  if (vid_state.renderer === null || r_state.r_viewleaf === null) {
+export function rWarpScreen(time: number, forceunderwater: boolean): void {
+  if (vid_state.renderer === null || rState.rViewLeaf === null) {
     return;
   }
 
-  if (R_PostprocessPending() === false || R_PostprocessWarped() === true) {
+  if (rPostprocessPending() === false || rPostprocessWarped() === true) {
     return;
   }
 
   if (
-    R_WaterWarpActive(
+    rWaterWarpActive(
       r_waterwarp.value,
-      r_state.r_viewleaf.contents,
+      rState.rViewLeaf.contents,
       forceunderwater,
     ) === false
   ) {
@@ -100,12 +100,12 @@ export function R_WarpScreen(time: number, forceunderwater: boolean): void {
   }
 
   const material = warpScene === null || warpMaterial === null ?
-    R_WarpCreate() :
+    rWarpCreate() :
     warpMaterial;
 
-  const target = R_PostprocessBeginWarp(vid_state.renderer);
+  const target = rPostprocessBeginWarp(vid_state.renderer);
   // the view is pending (checked above), so it has a source texture
-  material.userData.texNode.value = R_PostprocessSource()!;
+  material.userData.texNode.value = rPostprocessSource()!;
   material.userData.uTime.value = time;
   material.userData.uAspect.value = target.width / target.height;
 
@@ -113,5 +113,5 @@ export function R_WarpScreen(time: number, forceunderwater: boolean): void {
   vid_state.renderer.autoClear = false;
   vid_state.renderer.render(warpScene, warpCamera);
   vid_state.renderer.autoClear = autoClear;
-  R_PostprocessWarpDone(vid_state.renderer);
+  rPostprocessWarpDone(vid_state.renderer);
 }

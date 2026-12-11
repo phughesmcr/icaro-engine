@@ -24,9 +24,9 @@ export interface model_state_t {
    * `gl_texture` is attached by the renderer's uploader when present.
    */
   r_notexture_mip: texture_t | null;
-  /** Back opaque sky layer (`R_InitSky`); cleared by `Mod_ClearAll`. */
+  /** Back opaque sky layer (`rInitSky`); cleared by `Mod_ClearAll`. */
   solidskytexture: GpuTexture | null;
-  /** Front alpha-blended sky layer (`R_InitSky`). */
+  /** Front alpha-blended sky layer (`rInitSky`). */
   alphaskytexture: GpuTexture | null;
   /** Number of slots in `mod_known` (`mod_shared.ts`) in use (`Mod_FindName` increments it). */
   mod_numknown: number;

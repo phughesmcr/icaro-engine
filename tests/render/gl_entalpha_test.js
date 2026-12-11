@@ -1,11 +1,11 @@
-// gl_entalpha.ts R_EntAlpha_ApplyMesh: alias model alpha (Ironwail r_alias.c)
+// gl_entalpha.ts rEntAlphaApplyMesh: alias model alpha (Ironwail r_alias.c)
 // swaps the mesh's material for a cached transparent clone, keeps that
 // clone in step with a per-entity material gl_mesh.ts changes in place
 // (the r_lerpmodels material), and swaps the base back when opaque.
 
 import { assertEqual } from "../support/assert.js";
 const THREE = await import("three");
-const { R_EntAlpha_ApplyMesh, R_EntAlpha_IsClone } = await import(
+const { rEntAlphaApplyMesh, rEntAlphaIsClone } = await import(
   "../../src/render/gl_entalpha.ts"
 );
 const { ENTALPHA_DEFAULT, ENTALPHA_ONE, ENTALPHA_ENCODE, ENTALPHA_DECODE } =
@@ -52,17 +52,17 @@ Deno.test("R_EntAlpha_ApplyMesh blends alias models and follows in-place skin ch
   const e = { alpha: ENTALPHA_DEFAULT };
 
   // opaque: untouched
-  R_EntAlpha_ApplyMesh(e, mesh);
+  rEntAlphaApplyMesh(e, mesh);
   assertEqual(mesh.material, base, "opaque keeps the base");
 
   e.alpha = ENTALPHA_ENCODE(0.5);
-  R_EntAlpha_ApplyMesh(e, mesh);
+  rEntAlphaApplyMesh(e, mesh);
   const clone = mesh.material;
   if (clone === base) {
     throw new Error("translucent entity kept the opaque material");
   }
-  assertEqual(R_EntAlpha_IsClone(clone), true, "R_EntAlpha_IsClone");
-  assertEqual(R_EntAlpha_IsClone(base), false, "base is not a clone");
+  assertEqual(rEntAlphaIsClone(clone), true, "R_EntAlpha_IsClone");
+  assertEqual(rEntAlphaIsClone(base), false, "base is not a clone");
   assertEqual(clone.transparent, true, "transparent");
   assertEqual(clone.opacity, ENTALPHA_DECODE(e.alpha), "opacity");
   assertEqual(clone.depthWrite, false, "GLS_NO_ZWRITE");
@@ -76,7 +76,7 @@ Deno.test("R_EntAlpha_ApplyMesh blends alias models and follows in-place skin ch
 
   // gl_mesh.ts sets the base again next frame: the same clone comes back
   mesh.material = base;
-  R_EntAlpha_ApplyMesh(e, mesh);
+  rEntAlphaApplyMesh(e, mesh);
   assertEqual(mesh.material, clone, "cached clone reused");
 
   // the r_lerpmodels material takes another skin in place
@@ -85,7 +85,7 @@ Deno.test("R_EntAlpha_ApplyMesh blends alias models and follows in-place skin ch
   base.fullbrightMap = fullbright;
   base.alphaTest = 0.666;
   mesh.material = base;
-  R_EntAlpha_ApplyMesh(e, mesh);
+  rEntAlphaApplyMesh(e, mesh);
   assertEqual(mesh.material, clone, "same clone after the skin change");
   assertEqual(clone.map, skinB, "clone follows the map");
   assertEqual(
@@ -108,7 +108,7 @@ Deno.test("R_EntAlpha_ApplyMesh blends alias models and follows in-place skin ch
 
   // opaque again, with the clone still on the mesh (no gl_mesh.ts reset)
   e.alpha = ENTALPHA_ONE;
-  R_EntAlpha_ApplyMesh(e, mesh);
+  rEntAlphaApplyMesh(e, mesh);
   assertEqual(mesh.material, base, "opaque swaps the base back");
 
   // disposing the base disposes its clones

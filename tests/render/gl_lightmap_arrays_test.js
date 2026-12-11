@@ -1,5 +1,5 @@
 // A world with more lightmap blocks than a texture array has layers on every
-// device (R_LightmapArray, gl_lightmap.ts): Arcane Dimensions' ad_tears needs
+// device (rLightmapArray, gl_lightmap.ts): Arcane Dimensions' ad_tears needs
 // 297, and a 297-layer texture fails WebGPU's default limit of 256, which
 // makes every draw that samples it invalid.
 
@@ -13,7 +13,7 @@ const { WORLD_ARRAY_MAX_LAYERS } = await import(
   "../../src/render/gl_world_arrays.ts"
 );
 const { cl } = await import("../../src/core/client/client.ts");
-const { r_state } = await import("../../src/render/r_state.ts");
+const { rState } = await import("../../src/render/r_state.ts");
 const THREE = await import("three");
 const { TR_BindClient } = await import("../support/render_bind.js");
 TR_BindClient();
@@ -88,24 +88,24 @@ function bigWorld(count) {
 Deno.test("lightmap blocks past the layer limit go in further arrays", () => {
   const max = WORLD_ARRAY_MAX_LAYERS;
   const count = max + 6;
-  const oldFrame = r_state.r_framecount;
-  const oldScene = r_state.scene;
+  const oldFrame = rState.rFrameCount;
+  const oldScene = rState.scene;
   const oldWorldmodel = cl.worldmodel;
   const oldModels = cl.modelPrecache.slice();
   try {
     const mod = bigWorld(count);
-    r_state.scene = new THREE.Scene();
+    rState.scene = new THREE.Scene();
     cl.worldmodel = mod;
     cl.modelPrecache.fill(null);
     cl.modelPrecache[1] = mod;
-    gl_rsurf.GL_BuildLightmaps();
-    assertEqual(r_state.lightmap_count, count, "blocks in use");
+    gl_rsurf.glBuildLightmaps();
+    assertEqual(rState.lightmapCount, count, "blocks in use");
 
-    const first = gl_lightmap.R_LightmapArray(0);
-    const second = gl_lightmap.R_LightmapArray(1);
+    const first = gl_lightmap.rLightmapArray(0);
+    const second = gl_lightmap.rLightmapArray(1);
     assertEqual(first.image.depth, max, "the first array is full");
     assertEqual(second.image.depth, 6, "the second holds the rest");
-    assertEqual(gl_lightmap.R_LightmapArray(2), null, "and there is no third");
+    assertEqual(gl_lightmap.rLightmapArray(2), null, "and there is no third");
     const block = gl_lightmap.lightmapTextures[max + 2].image.data;
     assertEqual(block.buffer, second.image.data.buffer, "one buffer");
     assertEqual(
@@ -115,7 +115,7 @@ Deno.test("lightmap blocks past the layer limit go in further arrays", () => {
     );
 
     // each batch samples one array, and its vertices name layers of it
-    const batches = r_state.scene.children
+    const batches = rState.scene.children
       .find((c) => c.name === "quake_world").children;
     const layers = batches.map((b) => {
       const pages = b.geometry.attributes.lmPage.array;
@@ -127,8 +127,8 @@ Deno.test("lightmap blocks past the layer limit go in further arrays", () => {
     assertEqual(layers[1].join(), "0,1,2,3,4,5", "layers of the second");
 
     // only the dlight plane changes after the load; it has arrays of its own
-    const firstDlight = gl_lightmap.R_LightmapArray(0, 3);
-    const secondDlight = gl_lightmap.R_LightmapArray(1, 3);
+    const firstDlight = gl_lightmap.rLightmapArray(0, 3);
+    const secondDlight = gl_lightmap.rLightmapArray(1, 3);
     assertEqual(secondDlight.image.depth, 6, "split as the style plane is");
 
     // WebGL2 sends a changed block's rows to its own array and layer
@@ -142,7 +142,7 @@ Deno.test("lightmap blocks past the layer limit go in further arrays", () => {
       },
       initTexture() {},
     };
-    gl_lightmap.R_UploadLightmapRect(
+    gl_lightmap.rUploadLightmapRect(
       max + 2,
       { l: 0, t: 0, w: 1, h: 1 },
       webgl,
@@ -158,8 +158,8 @@ Deno.test("lightmap blocks past the layer limit go in further arrays", () => {
         inits.push(t);
       },
     };
-    gl_lightmap.R_UploadLightmapRect(0, { l: 0, t: 0, w: 1, h: 1 }, webgpu);
-    gl_lightmap.R_UploadLightmapRect(
+    gl_lightmap.rUploadLightmapRect(0, { l: 0, t: 0, w: 1, h: 1 }, webgpu);
+    gl_lightmap.rUploadLightmapRect(
       max + 2,
       { l: 0, t: 0, w: 1, h: 1 },
       webgpu,
@@ -167,7 +167,7 @@ Deno.test("lightmap blocks past the layer limit go in further arrays", () => {
     assertEqual(inits[0], firstDlight, "the first array is initialised");
     assertEqual(inits[1], secondDlight, "and so is the second");
     assertEqual(secondDlight.layerUpdates.size, 0, "with no layer update");
-    gl_lightmap.R_UploadLightmapRect(
+    gl_lightmap.rUploadLightmapRect(
       max + 2,
       { l: 0, t: 0, w: 1, h: 1 },
       webgpu,
@@ -179,7 +179,7 @@ Deno.test("lightmap blocks past the layer limit go in further arrays", () => {
     for (let i = 0; i < oldModels.length; i++) {
       cl.modelPrecache[i] = oldModels[i];
     }
-    r_state.scene = oldScene;
-    r_state.r_framecount = oldFrame;
+    rState.scene = oldScene;
+    rState.rFrameCount = oldFrame;
   }
 });

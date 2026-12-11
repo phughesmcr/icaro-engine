@@ -279,7 +279,7 @@ working directory; the folder is created). A report has `startedAt`, `commit`,
 
 Census fields: `objects` (every object in the scene graph), `visibleObjects`,
 `batchedMeshes` and `visibleBatchedMeshes` (the world's `BatchedMesh`es, and
-those `R_SetWorldBatchVisibility` leaves visible), `meshes` and `visibleMeshes`
+those `rSetWorldBatchVisibility` leaves visible), `meshes` and `visibleMeshes`
 (plain `Mesh`es: entities, water, sky), `sprites`, `lights`, `particles` (the
 live count of `r_part.ts`'s one `Sprite`), `entities` (`cl.numEntities`),
 `drawCalls` and `triangles` (the last frame's), `geometries` and `textures`
@@ -359,7 +359,7 @@ How it differs from the desktop run:
   `main.scriptMs`, `gpu` and `uncapped`.
 - `uncapped` (spin and combat, dev server only) runs the path again with
   `vid_vsync 0`: `meanMs`, `taskMs` and `scriptMs` per engine frame, counted by
-  `r_framecount`; `refreshes` is how many display refreshes passed meanwhile.
+  `rFrameCount`; `refreshes` is how many display refreshes passed meanwhile.
 - `thermals` (after each load) and the report's `device.thermalsBefore` and
   `thermalsAfter` hold Android's thermal status, the HAL's temperatures and the
   battery's. `device` names the model, SoC, Android version and screen.

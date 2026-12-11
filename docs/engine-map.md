@@ -24,7 +24,7 @@ prediction is QuakeWorld, in `src/core/client/pmove.ts` and `cl_pred.ts`.
 `src/render/gl_world_*.ts` draws the world. Collision is
 `src/core/server/world.ts`. Only `src/app/` imports `src/render/`. The frame
 path is `SCR_UpdateScreen`, `vRenderView`, `src/app/render_browser.ts`, then
-`R_RenderView`. Lightmaps are built in `GL_BuildLightmaps` on `R_NewMap`.
+`rRenderView`. Lightmaps are built in `glBuildLightmaps` on `rNewMap`.
 
 ## Not ported is not one bucket
 
@@ -92,11 +92,11 @@ andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
 | `src/core/game/` | The game-module interface (`game_module.ts`) and its client hooks (`game_client.ts`). |
 | `src/core/net/` | net_main, the loopback driver, qsockets. |
 | `src/core/model/` | `ModelCache` (`model_cache.ts`, `model.ts`, `mod_shared.ts`, `model_state.ts`, `mod_types.ts`), BSP (`mod_brush.ts`, `bsp_bspx.ts`, `bsp_external.ts`, `bsp_geometry.ts`, `bsp_tree.ts`), alias (`mod_alias.ts`), and sprite (`mod_sprite.ts`). WinQuake model.c and gl_model.c are merged here. GPU upload is src/render/gl_model_upload.ts. |
-| `src/render/` | GLQuake on Three.js (WebGPU, WebGL2 fallback). gl_world_*.ts draws the world. Lightmaps are built in GL_BuildLightmaps on R_NewMap. Only src/app/ imports this folder. |
+| `src/render/` | GLQuake on Three.js (WebGPU, WebGL2 fallback). gl_world_*.ts draws the world. Lightmaps are built in glBuildLightmaps on rNewMap. Only src/app/ imports this folder. |
 | `src/games/quake/` | Status bar, HUD, menu skins, item bits, default cfg. |
 | `src/games/shared/` | Temp entities (cl_tent.c), protocol re-exports, HUD and menu cvars; the menus are in `menu/`. |
 | `src/platform/` | sys and vid state; the ports core calls (`ports/`) and the net channel and framing (`net/`). `browser/` holds the browser host, with its WebTransport, WebSocket and WebRTC drivers in `net/`, touch controls in `touch/`, and CD and tracker music in `audio/`. |
-| `src/app/` | Boot, renderer bridge (render_browser.ts), net driver registration (net_browser.ts). Frame path: SCR_UpdateScreen, vRenderView, render_browser.ts, R_RenderView. |
+| `src/app/` | Boot, renderer bridge (render_browser.ts), net driver registration (net_browser.ts). Frame path: SCR_UpdateScreen, vRenderView, render_browser.ts, rRenderView. |
 | `server/` | Thin Deno harness that calls the same src/core server loop. Not a second sv_*.c. |
 
 This file lists every row. The canvas filters are the sections below: All,
@@ -197,7 +197,7 @@ DP_SV_ROTATINGBMODEL stays on the shared checkextension row.
 
 | Status | Where | Gap | In src/ |
 | --- | --- | --- | --- |
-| partial | client/p_script.c, p_classic.c | svc_particle and QC particle() go through the scripted system (PScript_RunParticleEffect): a loaded config's `pe_<colour>` effect, else pe_size3 (count over 130), pe_size2 (over 20) or pe_default, colour & ~7 with 8 random; count 255 runs pt_explosion. With no config, the defaults of a PSET_CLASSIC build (r_particlesystem "script", r_particledesc "classic"; without PSET_CLASSIC r_particledesc is "") hand everything to p_classic.c Classic_RunParticleEffect, id's NQ maths scaled by r_part_density (1). Per-map `particles/map_<name>.cfg`, r_part, particleeffectnum, pointparticles and trailparticles restyle or add effects. | As QSS: a loaded config's `pe_*` effects (`te_explosion` for count 255) take svc_particle, else id's (cl_parse.ts clParseParticleEffect, part_script.ts pscriptRunParticle, r_part.ts R_RunParticleEffect), without r_part_density. No svcfte_particle2/3/4. |
+| partial | client/p_script.c, p_classic.c | svc_particle and QC particle() go through the scripted system (PScript_RunParticleEffect): a loaded config's `pe_<colour>` effect, else pe_size3 (count over 130), pe_size2 (over 20) or pe_default, colour & ~7 with 8 random; count 255 runs pt_explosion. With no config, the defaults of a PSET_CLASSIC build (r_particlesystem "script", r_particledesc "classic"; without PSET_CLASSIC r_particledesc is "") hand everything to p_classic.c Classic_RunParticleEffect, id's NQ maths scaled by r_part_density (1). Per-map `particles/map_<name>.cfg`, r_part, particleeffectnum, pointparticles and trailparticles restyle or add effects. | As QSS: a loaded config's `pe_*` effects (`te_explosion` for count 255) take svc_particle, else id's (cl_parse.ts clParseParticleEffect, part_script.ts pscriptRunParticle, r_part.ts rRunParticleEffect), without r_part_density. No svcfte_particle2/3/4. |
 | not ported | pr_cmds.c | addprogs and externcall (FTE_MULTIPROGS), isbackbuffered, uri_get, digest_hex, and sleep, fork, and abort. | Not in the builtin set. |
 | not ported | pr_cmds.c | PF_lightstyle RGB vector (PEXT_LIGHTSTYLECOL). | PF_lightstyle is 2-arg. |
 | not ported | pr_cmds.ts | String clientstat. prCustomStat rejects ev_string. | svWriteStats can send strings. Numeric clientstat is ported. |
@@ -415,8 +415,8 @@ that match WinQuake are in the note above, not missing rows here.
 **Renderer symbols.**
 
 Each row is a draw or model file and the module that holds that symbol. Frame
-path: SCR_UpdateScreen, vRenderView, src/app/render_browser.ts, R_RenderView.
-Lightmaps are built in GL_BuildLightmaps on R_NewMap. gl_draw.c is under
+path: SCR_UpdateScreen, vRenderView, src/app/render_browser.ts, rRenderView.
+Lightmaps are built in glBuildLightmaps on rNewMap. gl_draw.c is under
 Replaced.
 
 | Verdict | C file | Symbol | In this repo | Upstream |

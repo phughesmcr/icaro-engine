@@ -1,7 +1,7 @@
-// gl_rmisc.ts: R_Init's cvars, player skins and the far clip.
+// gl_rmisc.ts: rInit's cvars, player skins and the far clip.
 import { assert, assertEqual } from "../support/assert.js";
 import { clState } from "../../src/core/client/cl_state.ts";
-import { r_state } from "../../src/render/r_state.ts";
+import { rState } from "../../src/render/r_state.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../src/render/gl_rsurf.ts");
@@ -31,17 +31,17 @@ const { cvarFindVar, cvarSet } = await import(
 const { r_refdef } = await import("../../src/core/draw/render.ts");
 
 function captureRendererState() {
-  const worldEntity = r_state.r_worldentity;
+  const worldEntity = rState.rWorldEntity;
   return {
-    frame: r_state.r_framecount,
-    visFrame: r_state.r_visframecount,
-    viewLeaf: r_state.r_viewleaf,
-    oldViewLeaf: r_state.r_oldviewleaf,
+    frame: rState.rFrameCount,
+    visFrame: rState.rVisFrameCount,
+    viewLeaf: rState.rViewLeaf,
+    oldViewLeaf: rState.rOldViewLeaf,
     worldEntity: worldEntity,
     worldEntityDescriptors: worldEntity != null ?
       Object.getOwnPropertyDescriptors(worldEntity) :
       null,
-    mirrorTextureNum: r_state.mirrortexturenum,
+    mirrorTextureNum: rState.mirrortexturenum,
   };
 }
 
@@ -52,18 +52,18 @@ function restoreRendererState(state) {
     }
     Object.defineProperties(state.worldEntity, state.worldEntityDescriptors);
   }
-  r_state.r_worldentity = state.worldEntity;
-  r_state.r_framecount = state.frame;
-  r_state.r_visframecount = state.visFrame;
-  r_state.r_viewleaf = state.viewLeaf;
-  r_state.r_oldviewleaf = state.oldViewLeaf;
-  r_state.mirrortexturenum = state.mirrorTextureNum;
+  rState.rWorldEntity = state.worldEntity;
+  rState.rFrameCount = state.frame;
+  rState.rVisFrameCount = state.visFrame;
+  rState.rViewLeaf = state.viewLeaf;
+  rState.rOldViewLeaf = state.oldViewLeaf;
+  rState.mirrortexturenum = state.mirrorTextureNum;
 }
 
 Deno.test("map setup runs the canonical renderer reset", () => {
   const rendererState = captureRendererState();
-  const oldLightstyles = glquake.d_lightstylevalue.slice();
-  const oldSkyTextureNum = r_state.skytexturenum;
+  const oldLightstyles = glquake.dLightStyleValue.slice();
+  const oldSkyTextureNum = rState.skytexturenum;
   const oldWorldmodel = cl.worldmodel;
   const oldModels = cl.modelPrecache.slice();
   const efrag = {};
@@ -84,21 +84,21 @@ Deno.test("map setup runs the canonical renderer reset", () => {
   try {
     cl.worldmodel = worldmodel;
     cl.modelPrecache.fill(null);
-    r_state.r_framecount = 99;
-    r_state.r_viewleaf = {};
-    r_state.r_oldviewleaf = {};
+    rState.rFrameCount = 99;
+    rState.rViewLeaf = {};
+    rState.rOldViewLeaf = {};
 
-    const result = gl_rmisc.R_NewMap(clWorld);
-    const worldEntity = r_state.r_worldentity;
+    const result = gl_rmisc.rNewMap(clWorld);
+    const worldEntity = rState.rWorldEntity;
 
-    assertEqual(r_state.r_framecount, 1, "renderer frame reset");
-    assertEqual(r_state.r_viewleaf, null, "view leaf reset");
-    assertEqual(r_state.r_oldviewleaf, null, "old view leaf reset");
+    assertEqual(rState.rFrameCount, 1, "renderer frame reset");
+    assertEqual(rState.rViewLeaf, null, "view leaf reset");
+    assertEqual(rState.rOldViewLeaf, null, "old view leaf reset");
     assertEqual(worldmodel.leafs[0].efrags, null, "world efrag reset");
     assertEqual(worldEntity.model, worldmodel, "world entity model");
     assertEqual(result.worldEntity, worldEntity, "published world entity");
     assertEqual(result.mirrortexturenum, 1, "published mirror texture index");
-    assertEqual(r_state.mirrortexturenum, 1, "renderer mirror texture index");
+    assertEqual(rState.mirrortexturenum, 1, "renderer mirror texture index");
     assertEqual(
       worldmodel.textures[1].texturechain,
       null,
@@ -114,10 +114,10 @@ Deno.test("map setup runs the canonical renderer reset", () => {
       textures: [{ name: "stone", texturechain: {} }],
     };
     cl.worldmodel = nextWorldmodel;
-    const nextResult = gl_rmisc.R_NewMap(clWorld);
+    const nextResult = gl_rmisc.rNewMap(clWorld);
 
     assertEqual(
-      r_state.r_worldentity,
+      rState.rWorldEntity,
       worldEntity,
       "stable world entity identity",
     );
@@ -142,15 +142,15 @@ Deno.test("map setup runs the canonical renderer reset", () => {
       -1,
       "published missing mirror index",
     );
-    assertEqual(r_state.mirrortexturenum, -1, "renderer missing mirror index");
+    assertEqual(rState.mirrortexturenum, -1, "renderer missing mirror index");
   } finally {
     restoreRendererState(rendererState);
     cl.worldmodel = oldWorldmodel;
     for (let i = 0; i < oldModels.length; i++) {
       cl.modelPrecache[i] = oldModels[i];
     }
-    glquake.d_lightstylevalue.set(oldLightstyles);
-    r_state.skytexturenum = oldSkyTextureNum;
+    glquake.dLightStyleValue.set(oldLightstyles);
+    rState.skytexturenum = oldSkyTextureNum;
   }
 });
 
@@ -221,7 +221,7 @@ Deno.test("map teardown clears persistent entity mesh caches", () => {
     cl.worldmodel = worldmodel;
     cl.modelPrecache.fill(null);
 
-    gl_rmain.R_NewMap();
+    gl_rmain.rNewMap();
     for (const [name, count] of disposalCounts) {
       assertEqual(count, 1, `${name} disposal`);
     }
@@ -242,7 +242,7 @@ Deno.test("map teardown clears persistent entity mesh caches", () => {
     assertEqual(entity._playerMaterial, null, "player material cache");
     assertEqual(entity._playerSkinTexture, null, "player skin cache");
 
-    gl_rmain.R_NewMap();
+    gl_rmain.rNewMap();
     for (const [name, count] of disposalCounts) {
       assertEqual(count, 1, `idempotent ${name} disposal`);
     }
@@ -304,7 +304,7 @@ Deno.test("map teardown retains owners after entities leave the PVS", () => {
     clVisedicts.fill(null);
     clVisedicts[0] = entity;
     clState.clNumvisedicts = 1;
-    gl_rmain.R_DrawEntitiesOnList();
+    gl_rmain.rDrawEntitiesOnList();
     const mesh = entity._spriteMesh;
     if (mesh == null) throw new Error("sprite owner fixture was not rendered");
     mesh.geometry.dispose = () => {
@@ -318,11 +318,11 @@ Deno.test("map teardown retains owners after entities leave the PVS", () => {
     cl.worldmodel = worldmodel;
     cl.modelPrecache.fill(null);
 
-    gl_rmain.R_NewMap();
+    gl_rmain.rNewMap();
     assertEqual(geometryDisposals, 1, "unreachable sprite geometry disposal");
     assertEqual(entity._spriteMesh, null, "unreachable sprite owner cache");
   } finally {
-    gl_rmain.R_NewMap();
+    gl_rmain.rNewMap();
     restoreRendererState(rendererState);
     for (let i = 0; i < oldVisedicts.length; i++) {
       clVisedicts[i] = oldVisedicts[i];
@@ -337,8 +337,8 @@ Deno.test("map teardown retains owners after entities leave the PVS", () => {
 
 Deno.test("map teardown invalidates cached brush entity groups", () => {
   const rendererState = captureRendererState();
-  const oldFrame = r_state.r_framecount;
-  const oldBrushPolys = r_state.c_brush_polys;
+  const oldFrame = rState.rFrameCount;
+  const oldBrushPolys = rState.cBrushPolys;
   const oldModels = cl.modelPrecache.slice();
   const poly = {
     numverts: 3,
@@ -399,7 +399,7 @@ Deno.test("map teardown invalidates cached brush entity groups", () => {
 
   try {
     cl.modelPrecache.fill(null);
-    gl_brush.R_DrawBrushModel(entity);
+    gl_brush.rDrawBrushModel(entity);
     oldGroup = entity._brushGroup;
     if (oldGroup == null || oldGroup.children.length !== 1) {
       throw new Error("brush cache fixture was not built");
@@ -408,7 +408,7 @@ Deno.test("map teardown invalidates cached brush entity groups", () => {
       disposals++;
     };
 
-    gl_rsurf.GL_BuildLightmaps();
+    gl_rsurf.glBuildLightmaps();
     assertEqual(disposals, 1, "old brush geometry disposal");
     assertEqual(entity._brushGroup, null, "brush group owner invalidation");
     assertEqual(
@@ -422,18 +422,18 @@ Deno.test("map teardown invalidates cached brush entity groups", () => {
       "brush animation owner invalidation",
     );
 
-    gl_brush.R_DrawBrushModel(entity);
+    gl_brush.rDrawBrushModel(entity);
     if (entity._brushGroup === oldGroup) {
       throw new Error("disposed brush group was reused");
     }
   } finally {
-    gl_rsurf.GL_BuildLightmaps();
+    gl_rsurf.glBuildLightmaps();
     restoreRendererState(rendererState);
     for (let i = 0; i < oldModels.length; i++) {
       cl.modelPrecache[i] = oldModels[i];
     }
-    r_state.r_framecount = oldFrame;
-    r_state.c_brush_polys = oldBrushPolys;
+    rState.rFrameCount = oldFrame;
+    rState.cBrushPolys = oldBrushPolys;
   }
 });
 
@@ -444,7 +444,7 @@ Deno.test("timerefresh reports and skips when no map is loaded", () => {
   try {
     cl.worldmodel = null;
     console.log = (...args) => lines.push(args.join(" "));
-    gl_rmisc.R_TimeRefresh_f();
+    gl_rmisc.rTimeRefreshF();
   } finally {
     console.log = savedLog;
     cl.worldmodel = savedWorld;
@@ -482,8 +482,8 @@ Deno.test("player skin translation recolours alias skins and leaves other models
       },
     };
 
-    gl_playerskin.R_TranslatePlayerSkin(0, cl.scores[0].colors);
-    const skin = gl_playerskin.R_GetPlayerSkinTexture(0);
+    gl_playerskin.rTranslatePlayerSkin(0, cl.scores[0].colors);
+    const skin = gl_playerskin.rGetPlayerSkinTexture(0);
     assert(skin !== null, "alias skin translated");
     assertEqual(
       Array.from(skin.image.data).join(),
@@ -502,9 +502,9 @@ Deno.test("player skin translation recolours alias skins and leaves other models
         },
       },
     };
-    gl_playerskin.R_TranslatePlayerSkin(0, cl.scores[0].colors);
+    gl_playerskin.rTranslatePlayerSkin(0, cl.scores[0].colors);
     assertEqual(
-      gl_playerskin.R_GetPlayerSkinTexture(0),
+      gl_playerskin.rGetPlayerSkinTexture(0),
       skin,
       "a sprite leaves the skin alone",
     );
@@ -518,7 +518,7 @@ Deno.test("player skin translation recolours alias skins and leaves other models
 });
 
 Deno.test("gl_doubleeyes keeps the original console spelling", () => {
-  gl_rmisc.R_Init();
+  gl_rmisc.rInit();
   const oldString = glquake.gl_doubleeyes.string;
 
   try {
@@ -542,7 +542,7 @@ Deno.test("gl_doubleeyes keeps the original console spelling", () => {
 
 // QuakeSpasm and Ironwail gl_rmain.c. id's 4096 clips the sky of large maps.
 Deno.test("R_SetupGL takes the far plane from gl_farclip", () => {
-  gl_rmisc.R_Init();
+  gl_rmisc.rInit();
   const oldString = gl_rmain.gl_farclip.string;
   const defaultString = gl_rmain.gl_farclip.defaultString;
   r_refdef.vrect.x = 0;
@@ -553,13 +553,13 @@ Deno.test("R_SetupGL takes the far plane from gl_farclip", () => {
 
   try {
     cvarSet("gl_farclip", defaultString);
-    gl_rmain.R_SetupGL();
-    assertEqual(r_state.camera.near, 4, "near on creation");
-    assertEqual(r_state.camera.far, 65536, "far on creation");
+    gl_rmain.rSetupGL();
+    assertEqual(rState.camera.near, 4, "near on creation");
+    assertEqual(rState.camera.far, 65536, "far on creation");
 
     cvarSet("gl_farclip", "4096");
-    gl_rmain.R_SetupGL();
-    assertEqual(r_state.camera.far, 4096, "far after gl_farclip 4096");
+    gl_rmain.rSetupGL();
+    assertEqual(rState.camera.far, 4096, "far after gl_farclip 4096");
   } finally {
     cvarSet("gl_farclip", oldString);
   }
