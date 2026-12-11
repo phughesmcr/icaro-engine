@@ -38,8 +38,8 @@ export const COM_LAZY_PAK_SIZE = 64 * 1024 * 1024;
 const RANGE_GAP = 256 * 1024;
 
 // Files the engine reads only on demand (music/, read when a track plays;
-// .lit coloured lighting and .ent entity files, fetched with their map by
-// comEnsureFile; skybox .tga faces, fetched by skyLoadSkyBox; .md5mesh and
+// .lit coloured lighting, .ent entity files and the rerelease's .nav bot
+// graphs, fetched with their map by comEnsureFile; skybox .tga faces, fetched by skyLoadSkyBox; .md5mesh and
 // .md5anim, fetched with their .mdl by modLoadMD5Replacement) or never
 // (editor/KEX assets; archive/ is the source/tools tree in the rerelease ctf pak).
 const DEFERRED_EXTENSIONS: readonly string[] = [

@@ -71,6 +71,7 @@ import {
 import { prExecuteProgram } from "../progs/pr_exec.ts";
 import { prParmKey } from "../server/progdefs.ts";
 import {
+  edClearEdict,
   edNewString,
   edParseEdictFromParser,
   edParseGlobalsFromParser,
@@ -2357,8 +2358,18 @@ function hostLoadgameF(ctx: CmdExecutionContext) {
       return;
     }
   } else if (version !== SAVEGAME_VERSION || kexonly) {
+    // Ironwail: a Host_Error, except while autoloading (id: Con_Printf), so
+    // only an autoload's save is invalidated
     const expected = kexonly ? SAVEGAME_VERSION_KEX : SAVEGAME_VERSION;
-    conPrintf("Savegame is version %i, not %i\n", version, expected);
+    if (sv.autoloading) {
+      conPrintf("ERROR: Savegame is version %i, not %i\n", version, expected);
+    } else {
+      serverContext.hostError(
+        "Savegame is version %i, not %i",
+        version,
+        expected,
+      );
+    }
     hostInvalidateSave(name);
     return;
   }
@@ -2441,9 +2452,15 @@ function hostLoadgameF(ctx: CmdExecutionContext) {
       // parse the global vars
       edParseGlobalsFromParser(parser);
     } else {
-      // parse an edict
+      // parse an edict. Ironwail clears one the map spawned, the world
+      // too, and unlinks it; id cleared only its fields. One past them is
+      // zeroed whole.
       const ent = prEdictNum(entnum);
-      ent.free = false;
+      if (entnum < sv.numEdicts) {
+        edClearEdict(ent);
+      } else {
+        ent.reset();
+      }
       edParseEdictFromParser(parser, ent);
 
       // link it into the bsp tree
@@ -2456,6 +2473,12 @@ function hostLoadgameF(ctx: CmdExecutionContext) {
   }
 
   svLoadParticlePrecaches(allLines);
+
+  // Ironwail: clear and unlink the edicts the map spawned past the save's
+  // last one, so none is left in the world (id leaves them linked)
+  for (let i = entnum; i < sv.numEdicts; i++) {
+    edClearEdict(prEdictNum(i));
+  }
 
   sv.numEdicts = entnum;
   sv.time = time;

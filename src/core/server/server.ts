@@ -22,6 +22,7 @@ import type { Edict } from "../progs/progs.ts";
 import type { Model } from "../model/mod_types.ts";
 import { World } from "./world_state.ts";
 import type { NetSocket } from "../net/net.ts";
+import type { ServerNav } from "./sv_nav.ts";
 import { serverContext } from "../host/server_context.ts";
 import { Cvar } from "../console/cvar_registry.ts";
 import { SERVER_OK } from "../../platform/trust.ts";
@@ -176,6 +177,11 @@ export class Server {
    * @see Quakespasm-Spiked Quake/server.h server_t.skyroom_pos
    */
   declare skyroomPos: Float32Array | null;
+  /**
+   * The 2021 rerelease's navigation graph for this map, or null
+   * (sv_nav.ts `svLoadNav`). Not in C: KEX loads one, how is unknown.
+   */
+  declare nav: ServerNav | null;
   /** set while hostAutoLoad runs; the load's svSpawnServer clears it */
   declare autoloading: boolean;
   /** Ironwail server.h: Host_CheckAutosave's state (host.ts) */
@@ -208,6 +214,7 @@ export class Server {
     this.worldmodel = null; // struct model_s *
     this.world = new World(this);
     this.skyroomPos = null;
+    this.nav = null;
     this.modelPrecache = new Array(MAX_MODELS).fill(null); // NULL terminated
     this.models = new Array(MAX_MODELS).fill(null);
     this.particlePrecache = new Array(MAX_PARTICLETYPES).fill(null);

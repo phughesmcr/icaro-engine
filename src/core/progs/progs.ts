@@ -126,7 +126,35 @@ export class Edict {
   clearFields(): void {
     this._fieldAccessor.clearAll();
   }
+
+  /**
+   * Back to a new edict's state, as Ironwail zeroes a whole edict_t (and sets
+   * baseline.scale to ENTSCALE_DEFAULT) when it takes one past num_edicts. A
+   * load (hostLoadgameF) leaves edicts the map spawned there.
+   * @see Ironwail Quake/pr_edict.c ED_Alloc
+   */
+  reset(): void {
+    this.free = false;
+    this.area.prev = this.area;
+    this.area.next = this.area;
+    this.numLeafs = 0;
+    this.leafnums.fill(0);
+    this.baseline.copyFrom(NEW_BASELINE);
+    this.freetime = 0.0;
+    this.alpha = 0;
+    this.traileffectnum = 0;
+    this.emiteffectnum = 0;
+    this.forcewater = false;
+    this.sendforcewater = false;
+    this.sendinterval = false;
+    this.oldframe = 0.0;
+    this.oldthinktime = 0.0;
+    this.clearFields();
+  }
 }
+
+/** A new edict's baseline, for Edict.reset; never written */
+const NEW_BASELINE = new EntityState();
 
 // Temp string buffers for pfFtos/pfVtos, at the end of prStringsData.
 // Deliberate deviation from id (pr_cmds.c pr_string_temp[128], one shared

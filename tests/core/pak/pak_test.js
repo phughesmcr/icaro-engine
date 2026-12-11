@@ -1,6 +1,6 @@
 // pak.ts: game dirs and loose files, lazy paks, .lit rejection and pak
 // order.
-import { assertEqual, assertThrows } from "../../support/assert.js";
+import { assert, assertEqual, assertThrows } from "../../support/assert.js";
 import {
   comAddGameDirectory,
   comAddPack,
@@ -614,7 +614,7 @@ function stubFetchLitRejection(pakurl, body, failing) {
   };
 }
 
-async function run(name, failing, check) {
+async function run(name, failing, check, extra = []) {
   const wasModified = comArgsState.comModified;
   const realFetch = globalThis.fetch;
   const unhandled = [];
@@ -628,6 +628,7 @@ async function run(name, failing, check) {
     const body = makePakLitRejection([
       ["maps/" + name + ".bsp", new Uint8Array(MAP_SIZE)],
       ["maps/" + name + ".lit", new Uint8Array(LIT_SIZE)],
+      ...extra,
     ]);
     const pakurl = "http://pak.test/" + name + "/pak0.pak";
     globalThis.fetch = stubFetchLitRejection(pakurl, body, new Map());
@@ -661,6 +662,18 @@ Deno.test("A .lit fetch that rejects does not fail a map that loaded", async () 
   await run("litrej2", new Map([[LIT_START, 0]]), async () => {
     assertEqual(await comEnsureFile("maps/litrej2.bsp"), true, "map fetched");
   });
+});
+
+Deno.test("comEnsureFile fetches a map's bots/navigation .nav with it", async () => {
+  const nav = new TextEncoder().encode("NAV2 graph");
+  await run("navmap", new Map(), async () => {
+    const navname = "bots/navigation/navmap.nav";
+    assertEqual(comFindFile(navname), null, "a .nav waits for its map");
+    assertEqual(await comEnsureFile("maps/navmap.bsp"), true, "map fetched");
+    const file = comFindFile(navname);
+    assert(file !== null, "the .nav came with its map");
+    assertEqual(new TextDecoder().decode(file.data), "NAV2 graph", "its bytes");
+  }, [["bots/navigation/navmap.nav", nav]]);
 });
 
 // comAddPakSequence: pak0.pak, pak1.pak, ... as comAddGameDirectory loads them
