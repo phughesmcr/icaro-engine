@@ -19,12 +19,12 @@ import {
 
 export interface TLState {
   /** bumped on every layout change, so touch.ts lays the buttons out again */
-  tl_version: number;
+  tlVersion: number;
 }
 
 /** The touch layout state. */
 export const tlState: TLState = {
-  tl_version: 0,
+  tlVersion: 0,
 };
 
 /** A built-in button's override in a profile (fields absent for hide-only ones) */
@@ -335,7 +335,7 @@ export function tlStore(): TLStore {
 /** Replaces the layout set (tests, and tlParse results) */
 export function tlSetStore(s: TLStore | null): void {
   store = s;
-  tlState.tl_version++;
+  tlState.tlVersion++;
 }
 
 /** Writes the layout set to storage */
@@ -358,7 +358,7 @@ export function tlSave(): void {
 }
 
 function tlChanged(): void {
-  tlState.tl_version++;
+  tlState.tlVersion++;
   tlSave();
 }
 
@@ -560,7 +560,7 @@ export function tlSetButton(
     );
   }
   p.buttons[id] = o;
-  if (save === false) tlState.tl_version++;
+  if (save === false) tlState.tlVersion++;
   else tlChanged();
 }
 
@@ -577,7 +577,7 @@ export function tlMoveButton(id: string, cx: number, cy: number): void {
   }
   o.cx = tlClamp(cx, 0, TL_MAX_POS, o.cx);
   o.cy = tlClamp(cy, 0, TL_MAX_POS, o.cy!); // set together with cx
-  tlState.tl_version++;
+  tlState.tlVersion++;
 }
 
 /** Moves custom button i during a drag, in place; not saved */
@@ -586,7 +586,7 @@ export function tlMoveCustom(i: number, cx: number, cy: number): void {
   if (c === undefined) return;
   c.cx = tlClamp(cx, 0, TL_MAX_POS, c.cx);
   c.cy = tlClamp(cy, 0, TL_MAX_POS, c.cy);
-  tlState.tl_version++;
+  tlState.tlVersion++;
 }
 
 /** Changes custom button i of the active profile; undefined fields stay */
@@ -607,7 +607,7 @@ export function tlSetCustom(
     hidden: fields.hidden !== undefined ? fields.hidden : c.hidden,
   });
   p.custom[i] = next;
-  if (save === false) tlState.tl_version++;
+  if (save === false) tlState.tlVersion++;
   else tlChanged();
 }
 

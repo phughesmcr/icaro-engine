@@ -2,7 +2,7 @@
  * Interactive console line editor, command history ring with pluggable storage,
  * clipboard paste sanitization, and chat message prompt (`Key_Console`,
  * `Char_Console`, `Key_Message`, `History_Init`, `History_Shutdown`,
- * `PasteToConsole`). Operates strictly on injected state and callbacks with
+ * `pasteToConsole`). Operates strictly on injected state and callbacks with
  * zero ambient singleton imports.
  *
  * Origin: WinQuake/keys.c; QuakeSpasm Quake/keys.c; Ironwail Quake/keys.c
@@ -145,7 +145,7 @@ export class KeyEditor {
   // QuakeSpasm's static "current" in Key_Console: the line being typed before
   // Up recalled history, restored by Down.
   readonly #currentLine: Uint8Array = new Uint8Array(MAXCMDLINE);
-  // Pre-allocated scratch buffer for PasteToConsole (Golden Rule #4).
+  // Pre-allocated scratch buffer for pasteToConsole (Golden Rule #4).
   readonly #pasteScratch: Uint8Array = new Uint8Array(MAXCMDLINE);
   // undefined selects the default store; null disables persistence.
   #historyStorage: KeyHistoryStorage | null | undefined = undefined;

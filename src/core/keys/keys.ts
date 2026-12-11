@@ -1,6 +1,6 @@
 /**
  * Function facade for keyboard input, bindings, console line editing, and
- * chat prompts (`key*`, `historyInit`, `PasteToConsole`). Owns
+ * chat prompts (`key*`, `historyInit`, `pasteToConsole`). Owns
  * `defaultKeySystem` (`src/core/keys/key_system.ts`) wired to `keyState`,
  * `keyLines`, `keybindings`, console/command ports, storage, and safe
  * structural paste/clipboard access without DOM library globals.

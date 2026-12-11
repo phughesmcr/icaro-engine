@@ -184,7 +184,7 @@ const gyroState: GyroFilter = { x: 0, y: 0, outX: 0, outY: 0 }; // gyroFilter st
 
 // Layout inputs last applied (re-laid out when a cvar changes)
 let layoutKey = "";
-let layoutVersion = -1; // touch_layout.ts's tl_version last applied
+let layoutVersion = -1; // touch_layout.ts's tlVersion last applied
 let stickScale = -1; // touch_size and opacity the stick was built for
 let stickOpacity = -1;
 let stickMirror = false; // touch_lefthanded the stick was built for
@@ -718,7 +718,7 @@ function touchLayout() {
   }
 
   // The built-in buttons, from the active layout profile (touch_layout.ts)
-  layoutVersion = tlState.tl_version;
+  layoutVersion = tlState.tlVersion;
   for (const d of TL_MOVABLE) {
     const b = touchButtonById(d.id);
     if (b === null) continue;
@@ -2072,7 +2072,7 @@ export function touchFrame(): void {
     touch_lefthanded.string;
   if (
     touchMeasureHud() || key !== layoutKey ||
-    tlState.tl_version !== layoutVersion
+    tlState.tlVersion !== layoutVersion
   ) {
     touchLayout();
   }
