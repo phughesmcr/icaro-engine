@@ -6,6 +6,7 @@ import { URL_SAFE } from "../platform/trust.ts";
 import * as THREE from "three";
 import { sysFloatTime } from "../platform/sys.ts";
 import { conPrintf } from "../core/common/common.ts";
+import { rCheckBatchInternals } from "./three_batched_mesh.ts";
 import {
   getXRRig,
   isXRActive,
@@ -1926,6 +1927,7 @@ export function rInit(): void {
   cvarRegisterVariable(r_softemu); // Ironwail registers these in TexMgr_Init
   cvarRegisterVariable(r_softemu_metric);
   vidDynResInit(); // web-only: vid_dynres; Ironwail's r_scale
+  rCheckBatchInternals(); // web-only: three.js BatchedMesh's private members
   partCapInit(); // web-only: r_part_adaptive
 
   // create the Three.js scene

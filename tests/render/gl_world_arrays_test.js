@@ -1,7 +1,7 @@
 // World texture arrays (src/render/gl_world_arrays.ts) and the merged world
 // batches built on them (rMergeWorldBatchGroups, step 6.6b).
 
-import { assertEqual } from "../support/assert.js";
+import { assert, assertEqual } from "../support/assert.js";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 const gl_rsurf = await import("../../src/render/gl_rsurf.ts");
@@ -270,7 +270,7 @@ function triangleBatch(n, sortObjects) {
   }
   batch.sortObjects = sortObjects;
   batch.perObjectFrustumCulled = false;
-  rMergeBatchDraws(batch);
+  assert(rMergeBatchDraws(batch), "BatchedMesh internals match");
   return batch;
 }
 

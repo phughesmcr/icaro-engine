@@ -82,9 +82,14 @@ For netplay, use a script with `runs: 8` and compare the medians in `stable`
 ## Three.js
 
 `three` 0.187.0 from npm. `src/render/` and the browser's video and WebXR
-drivers import it. `gl_world_batch.ts` replaces `BatchedMesh`'s private
-`_updateDrawParameters`, so a version bump has to check it. The deeper pass on
-Three.js is a [renderer](renderer.md) project.
+drivers import it. `three_batched_mesh.ts` is the only code that touches
+`BatchedMesh`'s private members: it replaces `_updateDrawParameters` so
+`gl_world_batch.ts` can merge neighbouring world surfaces into one draw. `rInit`
+probes those members once; if a version changed them, it prints one console
+warning and the batches draw unmerged (correct, with more draw calls).
+`tests/render/three_batched_mesh_test.js` fails on such a version, so a bump
+updates the adapter first. The deeper pass on Three.js is a
+[renderer](renderer.md) project.
 
 ## Open issues
 
