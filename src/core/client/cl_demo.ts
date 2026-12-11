@@ -154,6 +154,19 @@ function demoBufferWriteString(str: string): void {
   }
 }
 
+// One scratch word for demo playback (Golden Rule #4: no DataView per message)
+const _demoReadView = new DataView(new ArrayBuffer(4));
+const _demoReadBytes = new Uint8Array(_demoReadView.buffer);
+
+/** Copies the 4 bytes of `data` at `pos` into the scratch view and returns it. */
+function demoReadWord(data: Uint8Array, pos: number): DataView {
+  _demoReadBytes[0] = data[pos];
+  _demoReadBytes[1] = data[pos + 1];
+  _demoReadBytes[2] = data[pos + 2];
+  _demoReadBytes[3] = data[pos + 3];
+  return _demoReadView;
+}
+
 const _demoWriteView = new DataView(new ArrayBuffer(16));
 const _demoWriteBytes = new Uint8Array(_demoWriteView.buffer);
 
@@ -230,12 +243,7 @@ export function clGetMessage(): number {
       return 0;
     }
 
-    const view = new DataView(
-      cls.demodata.buffer,
-      cls.demodata.byteOffset + cls.demopos,
-      4,
-    );
-    const msgsize = view.getInt32(0, true); // little-endian
+    const msgsize = demoReadWord(cls.demodata, cls.demopos).getInt32(0, true);
     cls.demopos += 4;
 
     // read view angles (3 floats = 12 bytes)
@@ -246,12 +254,8 @@ export function clGetMessage(): number {
         return 0;
       }
 
-      const fview = new DataView(
-        cls.demodata.buffer,
-        cls.demodata.byteOffset + cls.demopos,
-        4,
-      );
-      cl.mviewangles[0][i] = fview.getFloat32(0, true);
+      cl.mviewangles[0][i] = demoReadWord(cls.demodata, cls.demopos)
+        .getFloat32(0, true);
       cls.demopos += 4;
     }
 

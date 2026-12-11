@@ -119,7 +119,7 @@ export interface DebugServerView {
  * What the renderer adds to a GPU texture, in its own types (the port can't
  * name three.js's). src/render/glquake.ts augments this with
  * `extends THREE.Texture` and the fields the renderer hangs on the texture
- * (`_cutout`, `_paliashdr`); core never reads them. Unaugmented, GpuTexture is
+ * (`_cutout`); core never reads them. Unaugmented, GpuTexture is
  * only the brand below.
  */
 export interface GpuTextureSlots {
