@@ -62,7 +62,7 @@ import {
 } from "../core/host/room_clock.ts";
 import { msgWriteByte, msgWriteString } from "../core/common/common.ts";
 import { svc_print } from "../core/common/protocol_defs.ts";
-import { Mod_SetLoadClientAssets } from "../core/model/mod_shared.ts";
+import { modSetLoadClientAssets } from "../core/model/mod_shared.ts";
 import {
   netSetBrowserTransports,
   netSetLocalDriver,
@@ -235,7 +235,7 @@ async function start(init: SWInit): Promise<void> {
   saveMap = map;
   storageRegisterSettings(store);
   // As the dedicated server: no draw data, skins or .lit
-  Mod_SetLoadClientAssets(false);
+  modSetLoadClientAssets(false);
   setLocalClient(pageClient);
   // Acks come only between frames, so a shutdown can't wait for them
   hostSetShutdownNoWait(true);

@@ -1,4 +1,4 @@
-// Cold model-load benchmark: Mod_ForName on brush/alias/sprite models from the
+// Cold model-load benchmark: modForName on brush/alias/sprite models from the
 // repository's data (gamedata/game_data.ts),
 // forcing a reload each run.
 //
@@ -6,11 +6,11 @@
 
 import { comEnsureFile } from "../../src/core/pak/pak.ts";
 import { cmdInit } from "../../src/core/console/cmd.ts";
-import { Mod_FindName } from "../../src/core/model/mod_shared.ts";
+import { modFindName } from "../../src/core/model/mod_shared.ts";
 import {
-  Mod_ForName,
-  Mod_Init,
-  R_InitTextures,
+  modForName,
+  modInit,
+  rInitTextures,
 } from "../../src/core/model/model.ts";
 import { GD_BENCH_MAPS } from "../../gamedata/game_data.ts";
 import { median } from "./args.js";
@@ -24,8 +24,8 @@ globalThis.__ICARO_QUIET_LOGS = true;
 console.log = () => {};
 await bench_mount([], () => {
   cmdInit();
-  Mod_Init();
-  R_InitTextures();
+  modInit();
+  rInitTextures();
 });
 
 const names = [
@@ -40,11 +40,11 @@ for (const n of names) {
   if (await comEnsureFile(n) !== true) continue;
   const t = [];
   for (let r = 0; r < RUNS; r++) {
-    const mod = Mod_FindName(n);
+    const mod = modFindName(n);
     mod.needload = true;
     if (mod.cache !== undefined && mod.cache !== null) mod.cache.data = null;
     const t0 = performance.now();
-    Mod_ForName(n, true);
+    modForName(n, true);
     t.push(performance.now() - t0);
   }
 

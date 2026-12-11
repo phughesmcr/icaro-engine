@@ -2,25 +2,21 @@
 // DrawGLPoly and DrawGLWaterPoly (gl_rsurf.c); the lmStyles attributes are
 // Ironwail's GL_FillSurfaceLightmap (r_brush.c).
 //
-// Split out of gl_rsurf.ts: BufferGeometry from glpoly_t vertices.
+// Split out of gl_rsurf.ts: BufferGeometry from GLPoly vertices.
 
 import * as THREE from "three";
 import { MAXLIGHTMAPS } from "../core/model/bspfile.ts";
-import {
-  glpoly_t,
-  type msurface_t,
-  VERTEXSIZE,
-} from "../core/model/mod_types.ts";
+import { GLPoly, type MSurface, VERTEXSIZE } from "../core/model/mod_types.ts";
 import type { Vec3Read } from "../core/common/mathlib.ts";
 
 // drawGLPoly
 //
-// Draws a polygon. In Three.js, we build BufferGeometry from the glpoly_t
+// Draws a polygon. In Three.js, we build BufferGeometry from the GLPoly
 // vertex data and add it to the scene.
 
 /** @see WinQuake/gl_rsurf.c DrawGLPoly */
 export function drawGLPoly(
-  p: glpoly_t | null,
+  p: GLPoly | null,
   planeNormal: Vec3Read | null,
 ): THREE.BufferGeometry | undefined {
   if (!p || p.numverts < 3) return;
@@ -62,7 +58,7 @@ export function drawGLPoly(
  * (nx, ny, nz) is the flat-shading normal.
  */
 export function rFillPolyArrays(
-  p: glpoly_t,
+  p: GLPoly,
   nx: number,
   ny: number,
   nz: number,
@@ -71,7 +67,7 @@ export function rFillPolyArrays(
   uvs: THREE.TypedArray,
   lmUvs: THREE.TypedArray,
 ): void {
-  // glpoly_t stores verts as flat array: [x,y,z,s,t,ls,lt] per vertex
+  // GLPoly stores verts as flat array: [x,y,z,s,t,ls,lt] per vertex
   // (buildSurfaceDisplayList's; only gl_warp.ts builds per-vertex ones)
   const verts = p.verts as Float32Array;
   const numTriangles = p.numverts - 2;
@@ -132,12 +128,12 @@ export function rFillPolyArrays(
 
 // _mergeGLPolys
 //
-// Merges multiple glpoly_t into a single BufferGeometry. Used to batch
+// Merges multiple GLPoly into a single BufferGeometry. Used to batch
 // brush entity surfaces that share the same material into one draw call.
 
 export function _mergeGLPolys(
-  surfaces: msurface_t[],
-  polys: (glpoly_t | null)[],
+  surfaces: MSurface[],
+  polys: (GLPoly | null)[],
   planeNormals: (Vec3Read | null)[],
 ): THREE.BufferGeometry | null {
   // Count total triangles across all polys
@@ -248,7 +244,7 @@ export function _mergeGLPolys(
 
 /** @see WinQuake/gl_rsurf.c DrawGLWaterPoly */
 export function drawGLWaterPoly(
-  p: glpoly_t | null,
+  p: GLPoly | null,
   planeNormal: Vec3Read | null,
 ): THREE.BufferGeometry | undefined {
   return drawGLPoly(p, planeNormal);
@@ -259,7 +255,7 @@ export function drawGLWaterPoly(
  * attribute: 255 from the first 255 on.
  */
 export function rFillLightStyles(
-  surf: msurface_t,
+  surf: MSurface,
   out: THREE.TypedArray,
   first: number,
   count: number,

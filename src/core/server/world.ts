@@ -45,7 +45,7 @@ import { prExecuteProgram } from "../progs/pr_exec.ts";
 import { EDICT_TO_PROG, PROG_TO_EDICT } from "../progs/progs.ts";
 import { prGlobalStruct } from "../progs/progs_state.ts";
 import type { Edict } from "../progs/progs.ts";
-import type { mleaf_t, mnode_t, model_t } from "../model/mod_types.ts";
+import type { MLeaf, MNode, Model } from "../model/mod_types.ts";
 import { vec3Origin } from "../common/mathlib.ts";
 import type { Vec3Read, Vec3Write } from "../common/mathlib.ts";
 
@@ -148,13 +148,13 @@ class MoveClip {
 
 // HULL BOXES
 
-/** a clipnode as the box hull's objects and mod_types.ts dclipnode_t hold it */
+/** a clipnode as the box hull's objects and mod_types.ts DClipNode hold it */
 interface ClipNodeLike {
   planenum: number;
   children: ArrayLike<number>;
 }
 
-/** a plane as the box hull's objects and mod_types.ts mplane_t hold it */
+/** a plane as the box hull's objects and mod_types.ts MPlane hold it */
 interface PlaneLike {
   normal: ArrayLike<number>;
   dist: number;
@@ -162,7 +162,7 @@ interface PlaneLike {
 }
 
 /**
- * hull_t as svHullForEntity returns it: a loaded model's hull_t, or the box
+ * Hull as svHullForEntity returns it: a loaded model's Hull, or the box
  * hull, whose clipnodes and planes are plain objects.
  */
 export interface HullLike {
@@ -211,7 +211,7 @@ for (let i = 0; i < 6; i++) {
 
 /**
  * Set up the planes and clipnodes so that the six floats of a bounding box
- * can just be stored out and get a proper hull_t structure.
+ * can just be stored out and get a proper Hull structure.
  * @see WinQuake/world.c SV_InitBoxHull
  */
 export function svInitBoxHull(): void {
@@ -299,7 +299,7 @@ export function svHullForEntity(
   // clips as its box, so one QuakeC bug doesn't end a room.
   // (an index past sv.models reads undefined)
   const solid = ent.v.solid;
-  const model: model_t | null | undefined =
+  const model: Model | null | undefined =
     solid === SOLID_BSP || solid === SOLID_BSPTRIGGER ?
       sv.models[ent.v.modelindex | 0] :
       null;
@@ -596,7 +596,7 @@ export function svTouchLinks(ent: Edict): void {
 /** @see WinQuake/world.c SV_FindTouchedLeafs */
 export function svFindTouchedLeafs(
   ent: Edict,
-  node: mnode_t | mleaf_t | null,
+  node: MNode | MLeaf | null,
 ): void {
   svFindTouchedLeafsR(ent, node, ent.v.absmin, ent.v.absmax);
 }
@@ -628,11 +628,11 @@ class LeafTree {
 
 export type { LeafTree };
 
-let leaftreeModel: model_t | null = null;
-let leaftreeRoot: mnode_t | null = null;
+let leaftreeModel: Model | null = null;
+let leaftreeRoot: MNode | null = null;
 let leaftree: LeafTree | null = null;
 
-export function svLeafTree(model: model_t): LeafTree | null {
+export function svLeafTree(model: Model): LeafTree | null {
   const root = model.nodes![0];
   if (model === leaftreeModel && root === leaftreeRoot) {
     return leaftree;
@@ -645,9 +645,9 @@ export function svLeafTree(model: model_t): LeafTree | null {
     return null;
   }
 
-  const nodes: mnode_t[] = [root];
-  const ids = new Map<mnode_t | mleaf_t, number>([[root, 0]]);
-  const leafs: mleaf_t[] = [];
+  const nodes: MNode[] = [root];
+  const ids = new Map<MNode | MLeaf, number>([[root, 0]]);
+  const leafs: MLeaf[] = [];
 
   // number the nodes breadth first
   for (let i = 0; i < nodes.length; i++) {
@@ -655,7 +655,7 @@ export function svLeafTree(model: model_t): LeafTree | null {
       const c = nodes[i].children[side]!;
       if (c.contents >= 0 && !ids.has(c)) {
         ids.set(c, nodes.length);
-        nodes.push(c as mnode_t); // contents >= 0: a node
+        nodes.push(c as MNode); // contents >= 0: a node
       }
     }
   }
@@ -676,10 +676,10 @@ export function svLeafTree(model: model_t): LeafTree | null {
       const c = node.children[side]!;
       if (c.contents < 0) {
         // contents < 0: a leaf
-        tree.child[i * 2 + side] = ~(c as mleaf_t)._leafIndex;
-        leafs.push(c as mleaf_t);
-        if ((c as mleaf_t)._leafIndex > maxleaf) {
-          maxleaf = (c as mleaf_t)._leafIndex;
+        tree.child[i * 2 + side] = ~(c as MLeaf)._leafIndex;
+        leafs.push(c as MLeaf);
+        if ((c as MLeaf)._leafIndex > maxleaf) {
+          maxleaf = (c as MLeaf)._leafIndex;
         }
       } else {
         tree.child[i * 2 + side] = ids.get(c)!;
@@ -764,7 +764,7 @@ export function svFindTouchedLeafsFlat(
 
 function svFindTouchedLeafsR(
   ent: Edict,
-  node: mnode_t | mleaf_t | null,
+  node: MNode | MLeaf | null,
   absmin: Vec3Read,
   absmax: Vec3Read,
 ): void {
@@ -785,8 +785,8 @@ function svFindTouchedLeafsR(
     // leaf = (mleaf_t *)node
     // C: leafnum = leaf - sv.worldmodel->leafs - 1
     // The -1 is because leafs[0] is the solid leaf and PVS bit 0 = leafs[1]
-    const leafnum = ((node as mleaf_t)._leafIndex !== undefined ?
-      (node as mleaf_t)._leafIndex :
+    const leafnum = ((node as MLeaf)._leafIndex !== undefined ?
+      (node as MLeaf)._leafIndex :
       0) - 1;
 
     ent.leafnums[ent.numLeafs] = leafnum;
@@ -795,16 +795,16 @@ function svFindTouchedLeafsR(
   }
 
   // NODE_MIXED
-  const splitplane = (node as mnode_t).plane!;
+  const splitplane = (node as MNode).plane!;
   const sides = boxOnPlaneSide(absmin, absmax, splitplane);
 
   // recurse down the contacted sides
   if (sides & 1) {
-    svFindTouchedLeafsR(ent, (node as mnode_t).children[0], absmin, absmax);
+    svFindTouchedLeafsR(ent, (node as MNode).children[0], absmin, absmax);
   }
 
   if (sides & 2) {
-    svFindTouchedLeafsR(ent, (node as mnode_t).children[1], absmin, absmax);
+    svFindTouchedLeafsR(ent, (node as MNode).children[1], absmin, absmax);
   }
 }
 

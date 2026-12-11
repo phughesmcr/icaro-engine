@@ -71,8 +71,8 @@ import {
 import { sPrecacheSound, sStartSound } from "../../core/sound/snd_dma.ts";
 import { clParticles } from "../../core/client/cl_frame.ts";
 import { clState } from "../../core/client/cl_state.ts";
-import { Mod_ForName } from "../../core/model/model.ts";
-import type { model_t } from "../../core/model/mod_types.ts";
+import { modForName } from "../../core/model/model.ts";
+import type { Model } from "../../core/model/mod_types.ts";
 import type { Sfx } from "../../core/sound/sound.ts";
 import type { TempEntities } from "../../core/game/game_module.ts";
 
@@ -98,7 +98,7 @@ export function clInitTEnts(): void {
 }
 
 function CL_ParseBeam(
-  m: model_t | null,
+  m: Model | null,
   trailName: string,
   impactName: string,
 ) {
@@ -319,7 +319,7 @@ export function CL_ParseTEnt(): void {
 
     case TE_LIGHTNING1: // lightning bolts
       CL_ParseBeam(
-        Mod_ForName("progs/bolt.mdl", true),
+        modForName("progs/bolt.mdl", true),
         "te_lightning1",
         "te_lightning1_end",
       );
@@ -327,7 +327,7 @@ export function CL_ParseTEnt(): void {
 
     case TE_LIGHTNING2: // lightning bolts
       CL_ParseBeam(
-        Mod_ForName("progs/bolt2.mdl", true),
+        modForName("progs/bolt2.mdl", true),
         "te_lightning2",
         "te_lightning2_end",
       );
@@ -335,7 +335,7 @@ export function CL_ParseTEnt(): void {
 
     case TE_LIGHTNING3: // lightning bolts
       CL_ParseBeam(
-        Mod_ForName("progs/bolt3.mdl", true),
+        modForName("progs/bolt3.mdl", true),
         "te_lightning3",
         "te_lightning3_end",
       );
@@ -344,7 +344,7 @@ export function CL_ParseTEnt(): void {
     // PGM 01/21/97
     case TE_BEAM: // grappling hook beam
       CL_ParseBeam(
-        Mod_ForName("progs/beam.mdl", true),
+        modForName("progs/beam.mdl", true),
         "te_beam",
         "te_beam_end",
       );
@@ -385,7 +385,7 @@ export function CL_ParseTEnt(): void {
 
     case TENEH_LIGHTNING4:
       CL_ParseBeam(
-        Mod_ForName(msgReadString(), false),
+        modForName(msgReadString(), false),
         "te_lightning4",
         "te_lightning4_end",
       );

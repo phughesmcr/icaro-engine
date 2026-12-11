@@ -22,7 +22,7 @@ export type Mat3Read = ArrayLike<ArrayLike<number>>;
 /** Writable 3x3 (or 3x4) row-major matrix target. */
 export type Mat3Write = ArrayLike<Float32Array | Float64Array | number[]>;
 
-/** Plane representation accepted by `boxOnPlaneSide` (`mplane_t`-compatible). */
+/** Plane representation accepted by `boxOnPlaneSide` (`MPlane`-compatible). */
 export interface PlaneLike {
   /** Unit plane normal vector. */
   normal: Vec3Read;

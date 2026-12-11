@@ -25,7 +25,7 @@ cmd.cmdInit();
 const zero = new Float32Array(3);
 const leaf = {
   contents: bsp.CONTENTS_EMPTY,
-  ambient_sound_level: [0, 0, 0, 0],
+  ambientSoundLevel: [0, 0, 0, 0],
 };
 
 // Runs fn with a listener in a one-leaf world, from a dry filter

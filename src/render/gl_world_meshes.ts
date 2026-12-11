@@ -27,14 +27,14 @@ import {
   type WorldNodeMaterial,
 } from "./gl_materials.ts";
 import {
-  type mleaf_t,
-  type model_t,
-  type msurface_t,
+  type MLeaf,
+  type Model,
+  type MSurface,
   SURF_DRAWSKY,
   SURF_DRAWTURB,
   SURF_PLANEBACK,
   SURF_UNDERWATER,
-  type texture_t,
+  type Texture,
   VERTEXSIZE,
 } from "../core/model/mod_types.ts";
 import { r_bound } from "../core/draw/r_bind.ts";
@@ -125,8 +125,8 @@ export function createQuakeLightmapMaterial(
 
 /** One surface of a world batch group (rCollectWorldBatchGroups). */
 export interface WorldSurfaceData {
-  leaves: mleaf_t[];
-  surf: msurface_t;
+  leaves: MLeaf[];
+  surf: MSurface;
   /**
    * Where the surface sorts in a batch: its first leaf, then its index in the
    * model. Surfaces of one leaf, which the PVS shows together, sit together.
@@ -152,7 +152,7 @@ let _worldBatchVisibleCount = new Uint32Array(0);
 // Animated materials within the cached world batches.
 const worldAnimatedMeshes: {
   mesh: THREE.BatchedMesh;
-  baseTexture: texture_t;
+  baseTexture: Texture;
 }[] = [];
 
 // rBuildWorldMeshes
@@ -181,7 +181,7 @@ export function rBuildWorldMeshes(): void {
 
   // Build a mapping from surface to ALL leaves that contain it.
   // A surface is visible if ANY of its containing leaves is visible (PVS).
-  const surfaceToLeaves = new Map<msurface_t, mleaf_t[]>();
+  const surfaceToLeaves = new Map<MSurface, MLeaf[]>();
 
   for (let leafIdx = 1; leafIdx <= worldmodel.numleafs; leafIdx++) {
     const leaf = worldmodel.leafs![leafIdx]; // a loaded map has leafs
@@ -256,9 +256,9 @@ export function rBuildWorldMeshes(): void {
   for (const group of merge.rest) {
     const t = group.texture;
     const animTex = rTextureAnimationFrame(t, 0);
-    const diffuse = animTex != null && animTex.gl_texture != null ?
-      animTex.gl_texture :
-      t.gl_texture;
+    const diffuse = animTex != null && animTex.glTexture != null ?
+      animTex.glTexture :
+      t.glTexture;
     const lmTex = lightmapTextures[group.lmNum];
     if (lmTex != null) lightmapGpuUsed[group.lmNum] = 1;
     const material = rCreateWorldMaterial(diffuse, lmTex, group.underwater);
@@ -287,7 +287,7 @@ export function rBuildWorldMeshes(): void {
 
     root.add(batchedMesh);
     worldBatchedMeshes.push(batchedMesh);
-    if (t.anim_total > 0) {
+    if (t.animTotal > 0) {
       worldAnimatedMeshes.push({ mesh: batchedMesh, baseTexture: t });
     }
   }
@@ -319,7 +319,7 @@ function rAddWorldInstance(
     worldMirrors.set(surfData.surf, {
       surf: surfData.surf,
       geom: surfData.mirrorGeom,
-      texture: t.gl_texture,
+      texture: t.glTexture,
       batch: batchedMesh,
       instanceId: instanceId,
     });
@@ -327,8 +327,8 @@ function rAddWorldInstance(
 }
 
 /** The texture of base's animation on the clock rReadFrameClock last read. */
-function rWorldArrayFrame(base: texture_t): QuakeTexture | null {
-  return rTextureAnimationFrame(base, 0).gl_texture;
+function rWorldArrayFrame(base: Texture): QuakeTexture | null {
+  return rTextureAnimationFrame(base, 0).glTexture;
 }
 
 /** A merged world batch: surfaces of many textures, and so of many groups. */
@@ -408,7 +408,7 @@ export function rMergeWorldBatchGroups(
   const byKey = new Map<number, Map<number, WorldMergedBatch>>();
   for (const { group, ref } of kept) {
     const t = group.texture;
-    const diffuse = rTextureAnimationFrame(t, 0).gl_texture ?? t.gl_texture;
+    const diffuse = rTextureAnimationFrame(t, 0).glTexture ?? t.glTexture;
     const cutout = rSurfaceAlphaTest(diffuse) !== 0;
     const lit = lightmapTextures[group.lmNum] != null;
     const lightmapArray = lit ?
@@ -465,7 +465,7 @@ export function rMergeWorldBatchGroups(
 const _regionCenter = new Float32Array(3);
 
 /** The mean of a surface's polygon vertices, into out. */
-function rSurfaceCenter(surf: msurface_t, out: Float32Array): void {
+function rSurfaceCenter(surf: MSurface, out: Float32Array): void {
   const p = surf.polys!; // rCollectWorldBatchGroups kept surfaces with polys
   const verts = p.verts as Float32Array;
   let x = 0;
@@ -488,8 +488,8 @@ function rSurfaceCenter(surf: msurface_t, out: Float32Array): void {
  * warping material.
  */
 export function rCollectWorldBatchGroups(
-  worldmodel: model_t,
-  surfaceToLeaves: Map<msurface_t, mleaf_t[]>,
+  worldmodel: Model,
+  surfaceToLeaves: Map<MSurface, MLeaf[]>,
 ): Map<number, WorldBatchGroup> {
   // Each surface stores its geometry and ALL leaves that contain it
   // Structure: batchGroups: Map<texKey, { texture, lmNum, totalVerts, totalGeoms, surfaceData: Array<{geom, leaves}> }>
@@ -509,7 +509,7 @@ export function rCollectWorldBatchGroups(
     if (!surf.texinfo || !surf.texinfo.texture) continue;
 
     const t: BatchTexture = surf.texinfo.texture;
-    if (!t.gl_texture) continue;
+    if (!t.glTexture) continue;
 
     // Get all leaves that contain this surface
     const leaves = surfaceToLeaves.get(surf);
@@ -575,7 +575,7 @@ const _surfNormal = new Float32Array(3);
  * plane), or null without a plane.
  */
 function rSurfacePlaneNormal(
-  surf: msurface_t,
+  surf: MSurface,
   out: Float32Array,
 ): Vec3Read | null {
   if (!surf.plane) return null;
@@ -601,7 +601,7 @@ const _worldLayerScratchGeoms = new Map<number, THREE.BufferGeometry>();
  * geometry per triangle count serves every surface.
  */
 export function rWorldSurfaceGeometry(
-  surfData: { surf: msurface_t },
+  surfData: { surf: MSurface },
   texLayer: number | null = null,
   lmPage = 0,
 ): THREE.BufferGeometry {

@@ -14,7 +14,7 @@
 
 import type { SizeBuf } from "../common/sizebuf.ts";
 import type { NetSocket } from "../net/net.ts";
-import type { model_t } from "../model/mod_types.ts";
+import type { Model } from "../model/mod_types.ts";
 
 // client.h cactive_t, the connection state (client.ts re-exports them)
 export const ca_dedicated = 0; // a dedicated server with no ability to start a client
@@ -55,14 +55,14 @@ export interface ClientStatic {
  * @see WinQuake/client.h client_state_t
  */
 export interface ClientState {
-  readonly worldmodel: model_t | null;
+  readonly worldmodel: Model | null;
   readonly levelname: string;
   readonly stats: Int32Array;
   intermission: number;
   /** a qboolean: svc_setpause stores the byte it reads (cl_parse.ts) */
   paused: boolean | number;
   /** host_cmd.c's viewthing commands swap a model in */
-  readonly modelPrecache: (model_t | null)[];
+  readonly modelPrecache: (Model | null)[];
 }
 
 /** The page's autosave rules (autosave.ts), which host_cmd.ts calls. */

@@ -100,9 +100,9 @@ import {
   SPR_VP_PARALLEL_UPRIGHT,
 } from "../core/model/mod_types.ts";
 import type {
-  msprite_t,
-  mspriteframe_t,
-  mspritegroup_t,
+  MSprite,
+  MSpriteFrame,
+  MSpriteGroup,
 } from "../core/model/mod_types.ts";
 import type { RenderFog } from "../core/draw/render_port.ts";
 import type {
@@ -119,8 +119,8 @@ import type {
   RenderEntity,
 } from "./glquake.ts";
 import { frustum, rSetupXRFrustum, signbitsForPlane } from "./gl_frustum.ts";
-import { Mod_PointInLeaf } from "../core/model/model.ts";
-import { Mod_EnhancedAliasHeader } from "../core/model/mod_alias.ts";
+import { modPointInLeaf } from "../core/model/model.ts";
+import { modEnhancedAliasHeader } from "../core/model/mod_alias.ts";
 import {
   lightcolor,
   lightspot,
@@ -307,7 +307,7 @@ export function rBeginView(vieworg: Vec3Read): number {
   // current viewleaf
   rState.rOldViewLeaf = rState.rViewLeaf;
   if (r_bound.r_world !== null && r_bound.r_world.worldmodel) {
-    rState.rViewLeaf = Mod_PointInLeaf(r_origin, r_bound.r_world.worldmodel);
+    rState.rViewLeaf = modPointInLeaf(r_origin, r_bound.r_world.worldmodel);
   }
 
   // rSetupFrame passed 0 with no leaf, which vSetContentsColor treats as
@@ -1122,7 +1122,7 @@ function rDrawAliasModel(e: RenderEntity): void {
   // the .mdl, or its MD5 replacement (r_enhancedmodels); C casts
   // Mod_Extradata to aliashdr_t *
   const paliashdr = e.model.cache ?
-    Mod_EnhancedAliasHeader(e.model) as RenderAliasHeader | null :
+    modEnhancedAliasHeader(e.model) as RenderAliasHeader | null :
     null;
   if (!paliashdr || (!paliashdr.posedata && !paliashdr.md5)) return;
 
@@ -1209,10 +1209,10 @@ function rDrawBrushModel(e: RenderEntity): void {
  * Ported from: WinQuake/gl_rmain.c:144-188
  * @see WinQuake/gl_rmain.c R_GetSpriteFrame
  */
-function rGetSpriteFrame(e: RenderEntity): mspriteframe_t {
+function rGetSpriteFrame(e: RenderEntity): MSpriteFrame {
   // model is not null: R_DrawSpriteModel checks it; C reads cache.data as
   // msprite_t *
-  const psprite = e.model!.cache.data as msprite_t;
+  const psprite = e.model!.cache.data as MSprite;
   let frame = e.frame;
 
   if (frame >= psprite.numframes || frame < 0) {
@@ -1222,11 +1222,11 @@ function rGetSpriteFrame(e: RenderEntity): mspriteframe_t {
 
   if (psprite.frames[frame].type === SPR_SINGLE) {
     // C: frameptr is an mspriteframe_t * for a single frame
-    return psprite.frames[frame].frameptr as mspriteframe_t;
+    return psprite.frames[frame].frameptr as MSpriteFrame;
   } else {
     // C casts frameptr to mspritegroup_t *
-    const pspritegroup = psprite.frames[frame].frameptr as mspritegroup_t;
-    // intervals is not null: Mod_LoadSpriteGroup fills it
+    const pspritegroup = psprite.frames[frame].frameptr as MSpriteGroup;
+    // intervals is not null: modLoadSpriteGroup fills it
     const pintervals = pspritegroup.intervals!;
     const numframes = pspritegroup.numframes;
     const fullinterval = pintervals[numframes - 1];
@@ -1234,7 +1234,7 @@ function rGetSpriteFrame(e: RenderEntity): mspriteframe_t {
     const time = (r_bound.r_frame !== null ? r_bound.r_frame.time : 0) +
       e.syncbase;
 
-    // when loading in Mod_LoadSpriteGroup, we guaranteed all interval values
+    // when loading in modLoadSpriteGroup, we guaranteed all interval values
     // are positive, so we don't have to worry about division by 0
     const targettime = time - ((time / fullinterval) | 0) * fullinterval;
 
@@ -1362,7 +1362,7 @@ export function rSpriteMaterial(
 function rDrawSpriteModel(e: RenderEntity): void {
   if (e == null || e.model == null) return;
   // C reads cache.data as msprite_t *
-  const psprite = e.model.cache ? e.model.cache.data as msprite_t | null : null;
+  const psprite = e.model.cache ? e.model.cache.data as MSprite | null : null;
   if (
     psprite == null || psprite.frames == null || psprite.frames.length === 0
   ) return;
@@ -1370,8 +1370,8 @@ function rDrawSpriteModel(e: RenderEntity): void {
   const frame = rGetSpriteFrame(e);
   if (frame == null) return;
 
-  // gl_texturenum is 0 until Mod_LoadSpriteFrame loads it; the cast drops the 0
-  const texture = frame.gl_texturenum as QuakeTexture | null;
+  // glTextureNum is 0 until modLoadSpriteFrame loads it; the cast drops the 0
+  const texture = frame.glTextureNum as QuakeTexture | null;
   if (texture == null) return;
 
   if (rSpriteAxes(psprite.type, e, _spriteVUp, _spriteVRight) === false) {
@@ -1666,7 +1666,7 @@ function rRenderSkyRoom(): THREE.Scene | null {
 
   skySkyRoomView(r_refdef.vieworg, r_refdef.viewangles, cl.time);
   vectorCopy(r_refdef.vieworg, r_origin);
-  rState.rViewLeaf = Mod_PointInLeaf(r_origin, worldmodel);
+  rState.rViewLeaf = modPointInLeaf(r_origin, worldmodel);
   rState.rOldViewLeaf = null; // mark its leaves
 
   rRenderScene(true);
@@ -2038,7 +2038,7 @@ function rAnimateLight() {
   }
 }
 
-// Mod_PointInLeaf: imported from model.ts
+// modPointInLeaf: imported from model.ts
 
 function rMarkLeaves() {
   rMarkLeavesImpl();

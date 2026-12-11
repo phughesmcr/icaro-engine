@@ -9,7 +9,7 @@ import { gl_max_size, gl_playermip } from "./glquake.ts";
 import type { QuakeTexture, RenderAliasHeader } from "./glquake.ts";
 import { MAX_SCOREBOARD } from "../core/common/engine_defs.ts";
 import { mod_alias } from "../core/model/mod_types.ts";
-import { Mod_EnhancedAliasHeader } from "../core/model/mod_alias.ts";
+import { modEnhancedAliasHeader } from "../core/model/mod_alias.ts";
 import { d8to24table } from "../platform/vid_state.ts";
 import { r_bound } from "../core/draw/r_bind.ts";
 
@@ -85,7 +85,7 @@ export function rTranslatePlayerSkin(playernum: number, colors: number): void {
 
   // the skin of the header that is drawn: the .mdl's or its MD5's
   const paliashdr = model.cache != null ?
-    Mod_EnhancedAliasHeader(model) as RenderAliasHeader :
+    modEnhancedAliasHeader(model) as RenderAliasHeader :
     null;
   if (paliashdr == null || paliashdr.numskins === 0) {
     return; // an MD5 can have no skin files

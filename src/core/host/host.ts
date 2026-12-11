@@ -63,7 +63,7 @@ import {
 import { sprintf } from "../console/sprintf.ts";
 import { USER_FILE_PREFIX } from "../console/console_host.ts";
 import { prInit } from "../progs/pr_edict.ts";
-import { Mod_ClearAll, Mod_Init, R_InitTextures } from "../model/model.ts";
+import { modClearAll, modInit, rInitTextures } from "../model/model.ts";
 import {
   netCanSendMessage,
   netGetMessage,
@@ -211,7 +211,7 @@ export function hostClearMemory() {
   conDPrintf("Clearing memory\n");
   const clhost = clientHostState.host;
   if (clhost !== null) clhost.clearMemory();
-  Mod_ClearAll();
+  modClearAll();
 
   // JS doesn't have hunk memory to free (GC handles it)
 
@@ -570,7 +570,7 @@ export async function hostInit(
   const client = game_client_state.client;
   if (clhost !== null && client !== null) client.initMenus();
   prInit(game.progs);
-  Mod_Init();
+  modInit();
   netInit();
   svInit();
 
@@ -581,7 +581,7 @@ export async function hostInit(
     }
   });
 
-  R_InitTextures(); // needed even for dedicated servers
+  rInitTextures(); // needed even for dedicated servers
 
   // Load palette and colormap from pak
   const paletteData = comLoadFile("gfx/palette.lmp");

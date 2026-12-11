@@ -26,15 +26,15 @@ import {
 import { modelorg, rCullBox } from "./gl_frustum.ts";
 import { PLANE_X, PLANE_Y, PLANE_Z } from "../core/model/bspfile.ts";
 import {
-  type mleaf_t,
-  type mnode_t,
-  type model_t,
-  type msurface_t,
+  type MLeaf,
+  type MNode,
+  type Model,
+  type MSurface,
   SURF_DRAWSKY,
   SURF_DRAWTURB,
   SURF_PLANEBACK,
   SURF_UNDERWATER,
-  type texture_t,
+  type Texture,
   VERTEXSIZE,
 } from "../core/model/mod_types.ts";
 import {
@@ -42,7 +42,7 @@ import {
   vectorCopy,
   vectorNormalize,
 } from "../core/common/mathlib.ts";
-import { Mod_LeafPVS } from "../core/model/mod_shared.ts";
+import { modLeafPVS } from "../core/model/mod_shared.ts";
 import { glCheckAnisotropy } from "./gl_model_upload.ts";
 import { rMirrorGate } from "./gl_rmirror.ts";
 import { isXRActive } from "../platform/vid_state.ts";
@@ -110,8 +110,8 @@ const _colinearV2 = new Float32Array(3);
 let _visibilityNeedsUpdate = true;
 
 // For gl_texsort 0
-let skychain: msurface_t | null = null;
-let waterchain: msurface_t | null = null;
+let skychain: MSurface | null = null;
+let waterchain: MSurface | null = null;
 
 // The turbsin table (gl_warp.c) is computed in R_PatchTurbVertexShader.
 
@@ -133,7 +133,7 @@ let currentRenderGroup: THREE.Group | null = null;
 // as it passes with no need to sort
 
 /** @see WinQuake/gl_rsurf.c R_DrawSequentialPoly */
-export function rDrawSequentialPoly(s: msurface_t): void {
+export function rDrawSequentialPoly(s: MSurface): void {
   // normal lightmaped poly
   if (!(s.flags & (SURF_DRAWSKY | SURF_DRAWTURB | SURF_UNDERWATER))) {
     rRenderDynamicLightmaps(s);
@@ -173,7 +173,7 @@ export function rDrawSequentialPoly(s: msurface_t): void {
 // rRenderBrushPoly
 
 /** @see WinQuake/gl_rsurf.c R_RenderBrushPoly */
-export function rRenderBrushPoly(fa: msurface_t): void {
+export function rRenderBrushPoly(fa: MSurface): void {
   ++rState.cBrushPolys;
 
   if (fa.flags & SURF_DRAWSKY) {
@@ -213,7 +213,7 @@ export function rRenderBrushPoly(fa: msurface_t): void {
 // rRecursiveWorldNode
 
 /** @see WinQuake/gl_rsurf.c R_RecursiveWorldNode */
-export function rRecursiveWorldNode(node: mnode_t | mleaf_t | null): void {
+export function rRecursiveWorldNode(node: MNode | MLeaf | null): void {
   if (!node) return;
 
   if (node.contents === -2) { // CONTENTS_SOLID
@@ -234,7 +234,7 @@ export function rRecursiveWorldNode(node: mnode_t | mleaf_t | null): void {
 
   // if a leaf node, draw stuff
   if (node.contents < 0) {
-    const pleaf = node as mleaf_t; // C: pleaf = (mleaf_t *)node
+    const pleaf = node as MLeaf; // C: pleaf = (mleaf_t *)node
 
     const framecount = rState.rFrameCount;
     if (pleaf.firstmarksurface && pleaf.nummarksurfaces) {
@@ -262,7 +262,7 @@ export function rRecursiveWorldNode(node: mnode_t | mleaf_t | null): void {
 
   // find which side of the node we are on
   // not a leaf (C reads node->plane unchecked)
-  const plane = (node as mnode_t).plane!;
+  const plane = (node as MNode).plane!;
   let dot;
 
   switch (plane.type) {
@@ -283,10 +283,10 @@ export function rRecursiveWorldNode(node: mnode_t | mleaf_t | null): void {
   const side = dot >= 0 ? 0 : 1;
 
   // recurse down the children, front side first
-  rRecursiveWorldNode((node as mnode_t).children[side]);
+  rRecursiveWorldNode((node as MNode).children[side]);
 
   // draw stuff
-  const c = (node as mnode_t).numsurfaces;
+  const c = (node as MNode).numsurfaces;
 
   if (c) {
     const clRef = r_bound.r_world;
@@ -304,7 +304,7 @@ export function rRecursiveWorldNode(node: mnode_t | mleaf_t | null): void {
       const mirrortexturenum = rState.mirrortexturenum;
 
       for (let ci = 0; ci < c; ci++) {
-        const surfIdx = (node as mnode_t).firstsurface + ci;
+        const surfIdx = (node as MNode).firstsurface + ci;
         if (surfIdx < worldmodel.firstmodelsurface || surfIdx >= worldSurfEnd) {
           continue;
         }
@@ -351,7 +351,7 @@ export function rRecursiveWorldNode(node: mnode_t | mleaf_t | null): void {
   }
 
   // recurse down the back side
-  rRecursiveWorldNode((node as mnode_t).children[side ? 0 : 1]);
+  rRecursiveWorldNode((node as MNode).children[side ? 0 : 1]);
 }
 
 // rDrawWorld
@@ -478,7 +478,7 @@ export function rDrawWaterSurfaces(): void {
       return;
     }
 
-    for (let s: msurface_t | null = waterchain; s; s = s.texturechain) {
+    for (let s: MSurface | null = waterchain; s; s = s.texturechain) {
       if (s.polys && worldGroup) {
         rDrawTurbSurface(s, s.texinfo?.texture ?? null, worldGroup); // a face
       }
@@ -558,7 +558,7 @@ export function rMarkLeaves(): void {
     _markleavesSolid.fill(0xff, 0, numBytes);
     vis = _markleavesSolid;
   } else {
-    vis = Mod_LeafPVS(rState.rViewLeaf, worldmodel);
+    vis = modLeafPVS(rState.rViewLeaf, worldmodel);
   }
 
   if (!vis) return;
@@ -566,7 +566,7 @@ export function rMarkLeaves(): void {
   for (let i = 0; i < worldmodel.numleafs; i++) {
     if (vis[i >> 3] & (1 << (i & 7))) {
       // a loaded map has leafs
-      let node: mnode_t | mleaf_t | null = worldmodel.leafs![i + 1];
+      let node: MNode | MLeaf | null = worldmodel.leafs![i + 1];
       if (!node) continue;
 
       while (node) {
@@ -631,7 +631,7 @@ function rWarmupMesh(
 }
 
 export function rWarmupMeshes(
-  worldmodel: model_t | null | undefined,
+  worldmodel: Model | null | undefined,
 ): THREE.Mesh[] {
   _warmMeshes.length = 0;
   if (
@@ -639,7 +639,7 @@ export function rWarmupMeshes(
     worldmodel.textures === null || worldmodel.textures === undefined
   ) return _warmMeshes;
 
-  let water: texture_t | null = null;
+  let water: Texture | null = null;
   let hasSky = false;
   for (let i = 0; i < worldmodel.numtextures; i++) {
     const t = worldmodel.textures[i];
@@ -647,8 +647,8 @@ export function rWarmupMeshes(
       t === null || t === undefined || t.name === null || t.name === undefined
     ) continue;
     if (
-      water === null && t.name.charCodeAt(0) === 42 && t.gl_texture !== null &&
-      t.gl_texture !== undefined
+      water === null && t.name.charCodeAt(0) === 42 && t.glTexture !== null &&
+      t.glTexture !== undefined
     ) water = t; // '*'
     if (t.name.substring(0, 3) === "sky") hasSky = true;
   }
@@ -711,16 +711,16 @@ export function rWarmupMeshes(
 // buildSurfaceDisplayList
 //
 // Reconstructs polygon from BSP edges and computes texture coordinates.
-// In Three.js, we build BufferGeometry instead of glpoly_t display lists.
+// In Three.js, we build BufferGeometry instead of GLPoly display lists.
 
 /** @see WinQuake/gl_rsurf.c BuildSurfaceDisplayList */
-export function buildSurfaceDisplayList(fa: msurface_t, model: model_t): void {
+export function buildSurfaceDisplayList(fa: MSurface, model: Model): void {
   // the model, which C reads from currentmodel and r_pcurrentvertbase, is a
   // loaded brush model; Mod_LoadFaces gives every face a texinfo with a texture
   const pedges = model.edges!;
   const vertexes = model.vertexes!;
   const lnumverts = fa.numedges;
-  // create glpoly_t equivalent
+  // create GLPoly equivalent
   const poly = {
     next: fa.polys,
     flags: fa.flags,
@@ -780,14 +780,14 @@ export function buildSurfaceDisplayList(fa: msurface_t, model: model_t): void {
       const step = 1 << fa.lmshift;
       if (lm != null) s = dotProduct(vec, lm[0]) + lm[0][3];
       s -= fa.texturemins[0];
-      s += fa.light_s * step;
+      s += fa.lightS * step;
       s += step / 2;
       s /= BLOCK_WIDTH * step;
 
       t = dotProduct(vec, vecT) + vecT[3];
       if (lm != null) t = dotProduct(vec, lm[1]) + lm[1][3];
       t -= fa.texturemins[1];
-      t += fa.light_t * step;
+      t += fa.lightT * step;
       t += step / 2;
       t /= BLOCK_HEIGHT * step;
 

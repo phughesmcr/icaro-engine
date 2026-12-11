@@ -4,21 +4,21 @@
 import * as THREE from "three";
 import { sysError } from "../platform/sys.ts";
 import { gl_subdivide_size } from "./glquake.ts";
-import { glpoly_t, VERTEXSIZE } from "../core/model/mod_types.ts";
+import { GLPoly, VERTEXSIZE } from "../core/model/mod_types.ts";
 import { conDPrintf, conPrintf } from "../core/common/common.ts";
-import type { model_t, msurface_t } from "../core/model/mod_types.ts";
+import type { Model, MSurface } from "../core/model/mod_types.ts";
 
 // <float.h> FLT_MAX: the largest finite 32-bit float
 const FLT_MAX = 3.4028234663852886e+38;
 
 export const skytexturenum = 0;
 
-let warpface: msurface_t | null = null; // msurface_t *
+let warpface: MSurface | null = null; // MSurface *
 
 // external reference
-let loadmodel: model_t | null = null;
+let loadmodel: Model | null = null;
 
-export function glWarpSetLoadmodel(m: model_t | null): void {
+export function glWarpSetLoadmodel(m: Model | null): void {
   loadmodel = m;
 }
 
@@ -172,11 +172,11 @@ export function subdividePolygon(numverts: number, verts: Float32Array): void {
 
   // No more subdivision needed - create a polygon
   // C reads warpface unchecked: GL_SubdivideSurface set it
-  const poly = new glpoly_t();
+  const poly = new GLPoly();
   poly.next = warpface!.polys;
   warpface!.polys = poly;
   poly.numverts = numverts;
-  // glpoly_t starts with the one-array-per-vertex form this fills
+  // GLPoly starts with the one-array-per-vertex form this fills
   const polyverts = poly.verts;
   if (Array.isArray(polyverts) === false) {
     sysError("SubdividePolygon: glpoly_t.verts is not per-vertex");
@@ -208,7 +208,7 @@ export function subdividePolygon(numverts: number, verts: Float32Array): void {
  * can be done reasonably.
  * @see WinQuake/gl_warp.c GL_SubdivideSurface
  */
-export function glSubdivideSurface(fa: msurface_t): void {
+export function glSubdivideSurface(fa: MSurface): void {
   warpface = fa;
 
   // convert edges back to a normal polygon

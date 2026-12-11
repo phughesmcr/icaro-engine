@@ -273,7 +273,7 @@ Deno.test("map teardown retains owners after entities leave the PVS", () => {
     frames: [{
       type: SPR_SINGLE,
       frameptr: {
-        gl_texturenum: texture,
+        glTextureNum: texture,
         left: -1,
         right: 1,
         up: 1,
@@ -371,12 +371,12 @@ Deno.test("map teardown invalidates cached brush entity groups", () => {
     styles: new Uint8Array([255, 255, 255, 255]),
     dlightframe: -1,
     dlightbits: new Uint32Array(2),
-    cached_dlight: false,
+    cachedDlight: false,
     polys: poly,
     lightmaptexturenum: 0,
     plane: { normal: new Float32Array([0, 0, 1]) },
     texinfo: {
-      texture: { anim_total: 0, alternate_anims: null, gl_texture: null },
+      texture: { animTotal: 0, alternateAnims: null, glTexture: null },
     },
   };
   const model = {

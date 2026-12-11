@@ -243,13 +243,13 @@ function mirrorWorld() {
     plane: p,
     styles: [255],
     dlightframe: -1,
-    cached_dlight: false,
+    cachedDlight: false,
     texturechain: null,
   });
   const surfA = make(plane);
   const surfB = make(plane);
   const other = make({ normal: [1, 0, 0], dist: 0 });
-  const tex = { name: "window02_1", anim_total: 0, texturechain: null };
+  const tex = { name: "window02_1", animTotal: 0, texturechain: null };
   for (const s of [surfA, surfB, other]) s.texinfo = { texture: tex };
   surfA.texturechain = other;
   other.texturechain = surfB;

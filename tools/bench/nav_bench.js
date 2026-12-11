@@ -10,7 +10,7 @@
 
 import { comEnsureFile } from "../../src/core/pak/pak.ts";
 import { cmdInit } from "../../src/core/console/cmd.ts";
-import { Mod_ForName, Mod_Init } from "../../src/core/model/model.ts";
+import { modForName, modInit } from "../../src/core/model/model.ts";
 import { GD_BENCH_MAPS } from "../../gamedata/game_data.ts";
 import { arg, median } from "./args.js";
 import { bench_mount } from "./mount.js";
@@ -32,7 +32,7 @@ const { ca_dedicated } = await import("../../src/core/host/client_host.ts");
 
 await bench_mount(args, () => {
   cmdInit();
-  Mod_Init();
+  modInit();
 });
 cls.state = ca_dedicated; // no textures: as the Deno server loads maps
 
@@ -50,7 +50,7 @@ for (const map of MAPS) {
     continue;
   }
 
-  const world = Mod_ForName("maps/" + map + ".bsp", true);
+  const world = modForName("maps/" + map + ".bsp", true);
   const times = [];
   let graph = null, cold = 0;
   for (let r = 0; r < RUNS + 1; r++) {

@@ -127,7 +127,7 @@ Deno.test("god, notarget and give follow Ironwail on the base's start", async ()
     server.svs.clients = [new server.Client()];
     output(() => {
       pr_edict.prInit(quakeGame.progs);
-      model_mod.Mod_Init();
+      model_mod.modInit();
       sv_main.svInit();
       cmd.cmdExecuteString("map start", cmd_state.srcCommand);
     });
@@ -354,7 +354,7 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
     server.svs.clients = [new server.Client()];
     output(() => {
       pr_edict.prInit(quakeGame.progs);
-      model_mod.Mod_Init();
+      model_mod.modInit();
       sv_main.svInit();
       cmd.cmdExecuteString("map start.bsp", cmd_state.srcCommand);
     });
@@ -472,7 +472,7 @@ Deno.test("a level change asks for the loading plaque while still signed on (sv_
     server.svs.clients = [new server.Client()];
     output(() => {
       pr_edict.prInit(quakeGame.progs);
-      model_mod.Mod_Init();
+      model_mod.modInit();
       sv_main.svInit();
       cmd.cmdExecuteString("map start", cmd_state.srcCommand);
     });

@@ -21,7 +21,7 @@ const { GD_MAPS } = await import("../../../gamedata/game_data.ts");
 const { TD_Mount } = await import("../../support/test_data.js");
 
 // A two-frame, one-triangle MDL with a single 8x8 skin. Scale (2, 1, 0.5)
-// and scale_origin (-10, 4, -24); frame 1's vertices reach further than
+// and scaleOrigin (-10, 4, -24); frame 1's vertices reach further than
 // frame 0's, so the bounds must cover every pose.
 const FRAME_VERTS = [
   [[0, 3, 10], [5, 0, 20], [2, 1, 30]],
@@ -86,8 +86,8 @@ function loadAlias(dedicated) {
       files: [{ name: name, filepos: 0, filelen: bytes.length }],
       data: bytes.buffer,
     });
-    const mod = model_mod.Mod_ForName(name, true);
-    return { mod, hdr: model_mod.Mod_Extradata(mod) };
+    const mod = model_mod.modForName(name, true);
+    return { mod, hdr: model_mod.modExtradata(mod) };
   };
   return dedicated ? TR_AsDedicated(load) : load();
 }
@@ -123,13 +123,13 @@ Deno.test("an alias model loads what the server reads in both modes, and drawing
   assertEqual(ded.hdr.commands, null, "dedicated: no commands");
   assertEqual(ded.hdr.texels[0], 0, "dedicated: no texels");
   // no uploader, so no texture object (docs/design/engine-interfaces.md 2.2)
-  assertEqual(ded.hdr.gl_texturenum[0][0], null, "dedicated: no skin texture");
+  assertEqual(ded.hdr.glTextureNum[0][0], null, "dedicated: no skin texture");
 
   assertEqual(cl.hdr.posedata.length, 2, "client: posedata");
   assertEqual(cl.hdr.commands.length > 0, true, "client: commands");
   assertEqual(cl.hdr.texels[0].length, 64, "client: texels");
   assertEqual(
-    cl.hdr.gl_texturenum[0][0].image.data.length,
+    cl.hdr.glTextureNum[0][0].image.data.length,
     8 * 8 * 4,
     "client: RGBA pixels",
   );
@@ -150,7 +150,7 @@ Deno.test("a brush model keeps its hulls and extents in both modes, and warp pol
         files: [{ name: name, filepos: 0, filelen: bytes.length }],
         data: bytes.buffer,
       });
-      const mod = model_mod.Mod_ForName(name, true);
+      const mod = model_mod.modForName(name, true);
       let polys = 0, extents = 0;
       for (const s of mod.surfaces) {
         if (s.polys != null) polys++;

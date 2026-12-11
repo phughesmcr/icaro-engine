@@ -58,7 +58,7 @@ import {
 } from "../../../src/core/server/world.ts";
 import { qcvm } from "../../../src/core/progs/progs_state.ts";
 import { serverContext } from "../../../src/core/host/server_context.ts";
-import { Mod_ForName, Mod_PointInLeaf } from "../../../src/core/model/model.ts";
+import { modForName, modPointInLeaf } from "../../../src/core/model/model.ts";
 import {
   ICARO_BASELINE_BITS,
   PROTOCOL_ICARO,
@@ -215,7 +215,7 @@ Deno.test("PF_aim filters teammates with the engine teamplay cvar", () => {
   }
 });
 
-// A random BSP of the shape Mod_PointInLeaf walks: node objects with a plane
+// A random BSP of the shape modPointInLeaf walks: node objects with a plane
 // and two children, leaf objects with negative contents and a _leafIndex.
 // About a third of the planes are axial ( type 0-2 ), the rest general with
 // every signbits value; leaf 0 is solid, as in a real map, and so are a few more.
@@ -275,7 +275,7 @@ Deno.test("PF_LeafIndexForPoint picks the leaf Mod_PointInLeaf picks", () => {
       p[0] = (random() - 0.5) * 2000;
       p[1] = (random() - 0.5) * 2000;
       p[2] = (random() - 0.5) * 2000;
-      const want = Mod_PointInLeaf(p, model)._leafIndex;
+      const want = modPointInLeaf(p, model)._leafIndex;
       const got = pfLeafIndexForPoint(p, model, i & 7);
       if (got !== want) {
         throw new Error(`seed ${seed}: leaf ${got}, want ${want}`);
@@ -294,7 +294,7 @@ Deno.test("PF_LeafIndexForPoint remembers a point per entity, not across entitie
     for (const model of [a, b]) {
       for (const ent of [1, 2, 300]) {
         for (const point of [p, q, p]) {
-          const want = Mod_PointInLeaf(point, model)._leafIndex;
+          const want = modPointInLeaf(point, model)._leafIndex;
           const got = pfLeafIndexForPoint(point, model, ent);
           if (got !== want) {
             throw new Error(
@@ -699,7 +699,7 @@ Deno.test("ED_LoadFromFile prefers spawnfunc_ functions and spawns detail entiti
     sv.state = ss_loading;
     sv.nomonsters = false;
     sv.protocol = PROTOCOL_ICARO;
-    sv.worldmodel = Mod_ForName(ROOM, true);
+    sv.worldmodel = modForName(ROOM, true);
     sv.modelPrecache = [""];
     sv.models = [null];
     const signon = new common.SizeBuf();

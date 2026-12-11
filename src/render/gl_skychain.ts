@@ -19,7 +19,7 @@ import {
 import { r_origin } from "../core/draw/render.ts";
 import { type SkySurface } from "./glquake.ts";
 import { VERTEXSIZE } from "../core/model/mod_types.ts";
-import { model_state } from "../core/model/model_state.ts";
+import { modelState } from "../core/model/model_state.ts";
 import { MeshBasicNodeMaterial } from "three/webgpu";
 import { rWarpTime } from "./gl_surf_anim.ts";
 import {
@@ -125,16 +125,16 @@ export let alphaSkyMaterial: MeshBasicNodeMaterial | null = null;
  */
 export function rEnsureSkyMaterials(): void {
   // Create or update sky materials from the sky textures (TSL NodeMaterials)
-  if (model_state.solidskytexture && !solidSkyMaterial) {
+  if (modelState.solidskytexture && !solidSkyMaterial) {
     solidSkyMaterial = glCreateSkyMaterial({
-      map: model_state.solidskytexture,
+      map: modelState.solidskytexture,
       layer: "solid",
     });
   }
 
-  if (model_state.alphaskytexture && !alphaSkyMaterial) {
+  if (modelState.alphaskytexture && !alphaSkyMaterial) {
     alphaSkyMaterial = glCreateSkyMaterial({
-      map: model_state.alphaskytexture,
+      map: modelState.alphaskytexture,
       layer: "alpha",
     });
   }

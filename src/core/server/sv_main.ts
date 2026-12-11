@@ -210,8 +210,8 @@ import { ca_dedicated, clientHostState } from "../host/client_host.ts";
 import { svClearDatagramMarks, svCopyServerDatagram } from "./sv_send.ts";
 import { comLoadFile } from "../pak/pak.ts";
 import { dotProduct, vectorAdd, vectorCopy } from "../common/mathlib.ts";
-import { Mod_ForName } from "../model/model.ts";
-import { Mod_LeafPVS } from "../model/mod_shared.ts";
+import { modForName } from "../model/model.ts";
+import { modLeafPVS } from "../model/mod_shared.ts";
 import {
   edClearEdict,
   edLoadFromFile,
@@ -273,7 +273,7 @@ import type { EntityState } from "../common/engine_defs.ts";
 import { R_SetDebugServerHooks } from "../draw/r_bind.ts";
 import type { PacketEntities } from "../common/protocol_defs.ts";
 import type { Server } from "./server.ts";
-import type { mleaf_t, mnode_t, model_t } from "../model/mod_types.ts";
+import type { MLeaf, MNode, Model } from "../model/mod_types.ts";
 import type { NetSocket } from "../net/net.ts";
 import type { Vec3Read } from "../common/mathlib.ts";
 
@@ -302,7 +302,7 @@ let fatpvs = new Uint8Array(0);
  * Not in C. Grows fatpvs to hold the PVS of the given world model; it never
  * shrinks, so it allocates only when a map has more leafs than any before it.
  */
-export function svAllocFatPVS(worldmodel: model_t): void {
+export function svAllocFatPVS(worldmodel: Model): void {
   const bytes = (worldmodel.numleafs + 31) >> 3;
   if (bytes > fatpvs.length) {
     fatpvs = new Uint8Array(bytes);
@@ -924,12 +924,12 @@ export function svUpdateToReliableMessages() {
  * Recursively accumulates PVS bits from leafs within 8 units of the point.
  * @see WinQuake/sv_main.c SV_AddToFatPVS
  */
-function svAddToFatPVS(org: Vec3Read, node: mnode_t | mleaf_t): void {
+function svAddToFatPVS(org: Vec3Read, node: MNode | MLeaf): void {
   while (true) {
     // if this is a leaf, accumulate the pvs bits
     if (node.contents < 0) {
       if (node.contents !== CONTENTS_SOLID) {
-        const pvs = Mod_LeafPVS(node as mleaf_t, sv.worldmodel!);
+        const pvs = modLeafPVS(node as MLeaf, sv.worldmodel!);
         for (let i = 0; i < fatbytes; i++) {
           fatpvs[i] |= pvs[i];
         }
@@ -938,17 +938,17 @@ function svAddToFatPVS(org: Vec3Read, node: mnode_t | mleaf_t): void {
       return;
     }
 
-    const plane = (node as mnode_t).plane!;
+    const plane = (node as MNode).plane!;
     const d = dotProduct(org, plane.normal) - plane.dist;
 
     if (d > 8) {
-      node = (node as mnode_t).children[0]!;
+      node = (node as MNode).children[0]!;
     } else if (d < -8) {
-      node = (node as mnode_t).children[1]!;
+      node = (node as MNode).children[1]!;
     } else {
       // go down both sides
-      svAddToFatPVS(org, (node as mnode_t).children[0]!);
-      node = (node as mnode_t).children[1]!;
+      svAddToFatPVS(org, (node as MNode).children[0]!);
+      node = (node as MNode).children[1]!;
     }
   }
 }
@@ -2877,7 +2877,7 @@ export function svSpawnServer(server: string): void {
   sv.modelname = "maps/" + server + ".bsp";
 
   perfMark("sv-bsp-start");
-  sv.worldmodel = Mod_ForName(sv.modelname, false);
+  sv.worldmodel = modForName(sv.modelname, false);
   perfMeasure("sv-bsp", "sv-bsp-start");
   if (!sv.worldmodel) {
     conPrintf("Couldn't spawn server " + sv.modelname + "\n");
@@ -2908,7 +2908,7 @@ export function svSpawnServer(server: string): void {
 
   for (let i = 1; i < sv.worldmodel.numsubmodels; i++) {
     sv.modelPrecache[1 + i] = localmodels[i];
-    sv.models[i + 1] = Mod_ForName(localmodels[i], false);
+    sv.models[i + 1] = modForName(localmodels[i], false);
   }
 
   // load the rest of the entities

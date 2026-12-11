@@ -54,7 +54,7 @@ import { keyState } from "../../core/keys/key_state.ts";
 import { quake_args_state } from "./content.ts";
 import { qc_services } from "../shared/qc_services.ts";
 import type { ClientPic } from "../../core/game/game_module.ts";
-import type { model_t } from "../../core/model/mod_types.ts";
+import type { Model } from "../../core/model/mod_types.ts";
 import {
   _vid,
   fragsort,
@@ -678,7 +678,7 @@ let solo_secretsstr = "";
 let solo_skill = -1;
 let solo_skillstr = "";
 let solo_levelname: string | null = null;
-let solo_worldmodel: model_t | null = null;
+let solo_worldmodel: Model | null = null;
 let solo_title = "";
 
 // Sbar_SoloScoreboard -- johnfitz -- new layout

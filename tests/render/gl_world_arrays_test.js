@@ -27,24 +27,24 @@ function makeGlTexture(w, h, fill) {
 function makeTexture(name, w, h, fill) {
   return {
     name,
-    anim_total: 0,
-    anim_min: 0,
-    anim_max: 0,
-    anim_next: null,
-    alternate_anims: null,
-    gl_texture: makeGlTexture(w, h, fill),
+    animTotal: 0,
+    animMin: 0,
+    animMax: 0,
+    animNext: null,
+    alternateAnims: null,
+    glTexture: makeGlTexture(w, h, fill),
   };
 }
 
 function makeAnim(prefix, w, h, fills) {
   const frames = fills.map((f, i) => {
     const t = makeTexture("+" + i + prefix, w, h, f);
-    t.anim_total = fills.length;
-    t.anim_min = i;
-    t.anim_max = i + 1;
+    t.animTotal = fills.length;
+    t.animMin = i;
+    t.animMax = i + 1;
     return t;
   });
-  frames.forEach((t, i) => t.anim_next = frames[(i + 1) % frames.length]);
+  frames.forEach((t, i) => t.animNext = frames[(i + 1) % frames.length]);
   return frames;
 }
 
@@ -62,7 +62,7 @@ Deno.test("WorldArrays: textures of one size share an array, one layer each", ()
   assertEqual(rb.code, 1, "second layer");
   assertEqual(arrays.worldarraysAdd(a), ra, "a texture is added once");
 
-  const bare = { ...a, name: "bare", gl_texture: { image: null } };
+  const bare = { ...a, name: "bare", glTexture: { image: null } };
   assertEqual(arrays.worldarraysAdd(bare), null, "no pixels: no array");
   arrays.worldarraysReset();
 });
@@ -77,7 +77,7 @@ Deno.test("WorldArrays_Build holds the pixels once, as views of the array", () =
   const arr = ra.cls.diffuseArray;
   assertEqual(arr.image.depth, 2, "two layers");
   assertEqual(arr.image.data.length, 8 * 8 * 4 * 2, "array bytes");
-  const src = b.gl_texture.image.data;
+  const src = b.glTexture.image.data;
   assertEqual(src.buffer, arr.image.data.buffer, "the source is a view");
   assertEqual(src.byteOffset, 8 * 8 * 4, "of its own layer");
   assertEqual(src[0], 20, "with its pixels");
@@ -97,10 +97,10 @@ Deno.test("WorldArrays: an animation takes a slot and WorldArrays_Animate moves 
   arrays.worldarraysBuild();
   const map = ra.cls.layerMap;
   for (let i = 0; i < 3; i++) {
-    arrays.worldarraysAnimate(() => frames[i].gl_texture);
+    arrays.worldarraysAnimate(() => frames[i].glTexture);
     assertEqual(
       map.array[0],
-      ra.cls.layerOf.get(frames[i].gl_texture),
+      ra.cls.layerOf.get(frames[i].glTexture),
       "slot follows the frame " + i,
     );
   }
@@ -110,7 +110,7 @@ Deno.test("WorldArrays: an animation takes a slot and WorldArrays_Animate moves 
 Deno.test("WorldArrays: a frame of another size keeps the animation out of the array", () => {
   arrays.worldarraysReset();
   const frames = makeAnim("odd", 8, 8, [1, 2]);
-  frames[1].gl_texture = makeGlTexture(16, 16, 5);
+  frames[1].glTexture = makeGlTexture(16, 16, 5);
   assertEqual(arrays.worldarraysAdd(frames[0]), null, "mixed sizes");
   arrays.worldarraysReset();
 });
@@ -194,7 +194,7 @@ Deno.test("R_MergeWorldBatchGroups merges textures, splits far-apart regions, an
     const a = makeTexture("brick", 8, 8, 10);
     const b = makeTexture("metal", 8, 8, 20);
     const odd = makeTexture("odd", 8, 8, 30);
-    odd.gl_texture = { image: null };
+    odd.glTexture = { image: null };
     const far = gl_world_meshes.WORLD_REGION_MIN_EDGE * 4;
     const surfs = [
       makeSurf(a, 0),
@@ -368,7 +368,7 @@ function litWorld() {
     files: [{ name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
   });
-  return model_mod.Mod_ForName(name, true);
+  return model_mod.modForName(name, true);
 }
 
 function withWorld(fn) {

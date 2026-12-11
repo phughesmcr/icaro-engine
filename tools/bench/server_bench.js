@@ -28,8 +28,8 @@ import {
 import { svPhysics } from "../../src/core/server/sv_phys.ts";
 import { svMove } from "../../src/core/server/world.ts";
 import { coop, deathmatch, skill, sv } from "../../src/core/server/server.ts";
-import { Mod_SetLoadClientAssets } from "../../src/core/model/mod_shared.ts";
-import { Mod_Init, R_InitTextures } from "../../src/core/model/model.ts";
+import { modSetLoadClientAssets } from "../../src/core/model/mod_shared.ts";
+import { modInit, rInitTextures } from "../../src/core/model/model.ts";
 import { GD_BENCH_MAPS } from "../../gamedata/game_data.ts";
 import { hostTiming } from "../../src/core/host/host_state.ts";
 import { arg, median, mulberry32 } from "./args.js";
@@ -42,11 +42,11 @@ const TRACES = Number(arg("-traces", "200000"));
 const MAPS = arg("-maps", GD_BENCH_MAPS.server.join(",")).split(",");
 const JSON_OUT = args.includes("-json");
 // -dedicated skips the client's assets (.lit, MD5 replacements) with
-// Mod_SetLoadClientAssets(false), as game_server.ts does, so loads measure
+// modSetLoadClientAssets(false), as game_server.ts does, so loads measure
 // what the Deno server pays. The bench installs no ClientHost, so the host
 // already runs as a dedicated server either way.
 if (args.includes("-dedicated")) {
-  Mod_SetLoadClientAssets(false);
+  modSetLoadClientAssets(false);
 }
 
 // Quiet the engine's console output
@@ -59,8 +59,8 @@ await bench_mount(args, () => {
   cmdInit(quakeGame.defaultCfg);
   hostInitCommands(quakeGame);
   prInit(quakeGame.progs);
-  Mod_Init();
-  R_InitTextures();
+  modInit();
+  rInitTextures();
   svInit();
   cvarRegisterVariable(campaign);
   cvarRegisterVariable(horde);

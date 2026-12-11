@@ -1,7 +1,7 @@
 /**
- * Thin C-API facade for the Quake model cache (`Mod_Init`, `Mod_ClearAll`,
- * `Mod_LoadModel`, `Mod_ForName`, `Mod_Extradata`, `Mod_PointInLeaf`,
- * `Mod_TouchModel`, `Mod_Print`, `R_InitTextures`, `Mod_RegisterUploader`),
+ * Thin C-API facade for the Quake model cache (`modInit`, `modClearAll`,
+ * `modLoadModel`, `modForName`, `modExtradata`, `modPointInLeaf`,
+ * `modTouchModel`, `modPrint`, `rInitTextures`, `modRegisterUploader`),
  * delegating to `defaultModelCache` (`mod_shared.ts`) and wiring the brush,
  * alias, and sprite loaders.
  *
@@ -13,28 +13,23 @@
 import { URL_SAFE } from "../../platform/trust.ts";
 import type { CvarDesc } from "../../platform/vid_state.ts";
 import { r_lavaalpha, r_slimealpha, r_telealpha } from "./mod_types.ts";
-import type {
-  mleaf_t,
-  model_t,
-  ModelCacheData,
-  texture_t,
-} from "./mod_types.ts";
+import type { MLeaf, Model, ModelCacheData, Texture } from "./mod_types.ts";
 import { comLoadFile } from "../pak/pak.ts";
 import { cvarRegisterVariable } from "../console/cvar.ts";
-import { Mod_LoadBrushModel } from "./mod_brush.ts";
+import { modLoadBrushModel } from "./mod_brush.ts";
 import { external_ents, external_vis } from "./bsp_external.ts";
 import { mod_ignorelmscale } from "./bsp_lightscale.ts";
-import { Mod_LoadAliasModel, r_enhancedmodels } from "./mod_alias.ts";
-import { Mod_LoadSpriteModel } from "./mod_sprite.ts";
+import { modLoadAliasModel, r_enhancedmodels } from "./mod_alias.ts";
+import { modLoadSpriteModel } from "./mod_sprite.ts";
 import type { ModelUploader } from "../draw/render_port.ts";
 import { defaultModelCache } from "./mod_shared.ts";
 
 // Wire the format loaders onto defaultModelCache once model.ts loads.
 defaultModelCache.setLoaders({
   loadFile: comLoadFile,
-  loadAlias: Mod_LoadAliasModel,
-  loadSprite: Mod_LoadSpriteModel,
-  loadBrush: Mod_LoadBrushModel,
+  loadAlias: modLoadAliasModel,
+  loadSprite: modLoadSpriteModel,
+  loadBrush: modLoadBrushModel,
 });
 
 /** QuakeSpasm `gl_texmgr.c` anisotropic filtering cvar (live check runs via uploader hook). */
@@ -50,20 +45,24 @@ export const gl_texture_anisotropy: CvarDesc = {
  * Registers the renderer's GPU upload and mesh-building calls with the model
  * loader (`Renderer.init`). Passing `null` resets to pure CPU mode.
  */
-export function Mod_RegisterUploader(uploader: ModelUploader | null): void {
+export function modRegisterUploader(uploader: ModelUploader | null): void {
   defaultModelCache.registerUploader(uploader);
 }
 
 /**
- * Creates or returns the checkerboard fallback `texture_t` (`R_InitTextures`),
+ * Creates or returns the checkerboard fallback `Texture`,
  * attaching its GPU texture via the bound uploader when present.
+ * @see WinQuake/gl_rmisc.c R_InitTextures
  */
-export function R_InitTextures(): texture_t {
+export function rInitTextures(): Texture {
   return defaultModelCache.initFallbackTexture();
 }
 
-/** Initializes the model cache and registers model-related cvars (`Mod_Init`). */
-export function Mod_Init(): void {
+/**
+ * Initializes the model cache and registers model-related cvars.
+ * @see WinQuake/gl_model.c Mod_Init
+ */
+export function modInit(): void {
   defaultModelCache.init();
   cvarRegisterVariable(gl_texture_anisotropy);
   cvarRegisterVariable(r_lavaalpha);
@@ -75,48 +74,69 @@ export function Mod_Init(): void {
   cvarRegisterVariable(mod_ignorelmscale);
 }
 
-/** Returns cached alias/sprite payload for `mod`, loading it on demand (`Mod_Extradata`). */
-export function Mod_Extradata(
-  mod: model_t,
+/**
+ * Returns cached alias/sprite payload for `mod`, loading it on demand.
+ * @see WinQuake/gl_model.c Mod_Extradata
+ */
+export function modExtradata(
+  mod: Model,
 ): NonNullable<ModelCacheData> {
   return defaultModelCache.extraData(mod);
 }
 
-/** Walks `model`'s BSP tree to return the leaf containing point `p` (`Mod_PointInLeaf`). */
-export function Mod_PointInLeaf(
+/**
+ * Walks `model`'s BSP tree to return the leaf containing point `p`.
+ * @see WinQuake/gl_model.c Mod_PointInLeaf
+ */
+export function modPointInLeaf(
   p: ArrayLike<number>,
-  model: model_t | null,
-): mleaf_t {
+  model: Model | null,
+): MLeaf {
   return defaultModelCache.pointInLeaf(p, model);
 }
 
-/** Marks non-alias models for reload and disposes their GPU textures (`Mod_ClearAll`). */
-export function Mod_ClearAll(): void {
+/**
+ * Marks non-alias models for reload and disposes their GPU textures.
+ * @see WinQuake/gl_model.c Mod_ClearAll
+ */
+export function modClearAll(): void {
   defaultModelCache.clearAll();
 }
 
-/** Ensures a slot exists for `name` and touches its cached alias data if loaded (`Mod_TouchModel`). */
-export function Mod_TouchModel(name: string): void {
+/**
+ * Ensures a slot exists for `name` and touches its cached alias data if loaded.
+ * @see WinQuake/gl_model.c Mod_TouchModel
+ */
+export function modTouchModel(name: string): void {
   defaultModelCache.touchModel(name);
 }
 
-/** Loads a model into the cache, throwing on missing/truncated data when `crash` is `true` (`Mod_LoadModel`). */
-export function Mod_LoadModel(mod: model_t, crash: true): model_t;
-/** Loads a model into the cache, returning `null` when missing/truncated and `crash` is `false` (`Mod_LoadModel`). */
-export function Mod_LoadModel(mod: model_t, crash: boolean): model_t | null;
-export function Mod_LoadModel(mod: model_t, crash: boolean): model_t | null {
+/**
+ * Loads a model into the cache, throwing on missing/truncated data when `crash` is `true`.
+ * @see WinQuake/gl_model.c Mod_LoadModel
+ */
+export function modLoadModel(mod: Model, crash: true): Model;
+/** Loads a model into the cache, returning `null` when missing/truncated and `crash` is `false` (`modLoadModel`). */
+export function modLoadModel(mod: Model, crash: boolean): Model | null;
+export function modLoadModel(mod: Model, crash: boolean): Model | null {
   return defaultModelCache.loadModel(mod, crash);
 }
 
-/** Finds and loads a model by virtual path, throwing when `crash` is `true` (`Mod_ForName`). */
-export function Mod_ForName(name: string, crash: true): model_t;
-/** Finds and loads a model by virtual path, returning `null` when absent and `crash` is `false` (`Mod_ForName`). */
-export function Mod_ForName(name: string, crash: boolean): model_t | null;
-export function Mod_ForName(name: string, crash: boolean): model_t | null {
+/**
+ * Finds and loads a model by virtual path, throwing when `crash` is `true`.
+ * @see WinQuake/gl_model.c Mod_ForName
+ */
+export function modForName(name: string, crash: true): Model;
+/** Finds and loads a model by virtual path, returning `null` when absent and `crash` is `false` (`modForName`). */
+export function modForName(name: string, crash: boolean): Model | null;
+export function modForName(name: string, crash: boolean): Model | null {
   return defaultModelCache.forName(name, crash);
 }
 
-/** Prints every active model slot and its cache status to the console (`Mod_Print`). */
-export function Mod_Print(): void {
+/**
+ * Prints every active model slot and its cache status to the console.
+ * @see WinQuake/gl_model.c Mod_Print
+ */
+export function modPrint(): void {
   defaultModelCache.print();
 }

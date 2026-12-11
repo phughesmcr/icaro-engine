@@ -102,7 +102,7 @@ function loadMap(base, map) {
   const oldFullbright = vid.fullbright;
   try {
     vid.fullbright = 224; // vidSetPalette's value; tests never run it
-    return model_mod.Mod_ForName(name, true);
+    return model_mod.modForName(name, true);
   } finally {
     vid.fullbright = oldFullbright;
   }
@@ -155,20 +155,20 @@ Deno.test("a world texture is replaced from textures/<map>/ before textures/", a
   const wall = textureNamed(mod, "__wall");
   const floor = textureNamed(mod, "__floor");
   const plain = textureNamed(mod, "__plain");
-  const wallTexture = wall.gl_texture;
-  const plainImage = plain.gl_texture.image;
+  const wallTexture = wall.glTexture;
+  const plainImage = plain.glTexture.image;
   const wallVersion = wallTexture.version;
   assertEqual(wallTexture.image.width, 16, "8-bit until the image arrives");
 
   await upload.glWaitExternalTextures();
-  assertEqual(wall.gl_texture, wallTexture, "the same texture object");
+  assertEqual(wall.glTexture, wallTexture, "the same texture object");
   assertEqual(wallTexture.image.width, 4, "textures/<map>/ width");
   assertEqual(wallTexture.image.height, 2, "textures/<map>/ height");
   assertEqual(wallTexture.image.data[0], 255, "textures/<map>/ red");
   assertEqual(wallTexture.version > wallVersion, true, "uploaded again");
-  assertEqual(floor.gl_texture.image.height, 4, "textures/ height");
-  assertEqual(floor.gl_texture.image.data[2], 255, "textures/ blue");
-  assertEqual(plain.gl_texture.image, plainImage, "no replacement");
+  assertEqual(floor.glTexture.image.height, 4, "textures/ height");
+  assertEqual(floor.glTexture.image.data[2], 255, "textures/ blue");
+  assertEqual(plain.glTexture.image, plainImage, "no replacement");
   // texture coordinates are normalised by the miptex size
   assertEqual(wall.width, 16, "miptex width kept");
 });
@@ -187,9 +187,9 @@ Deno.test("the found image's _glow, else _luma, is the fullbright layer", async 
     ["textures/__noglow.tga", tga(2, 2, RED)],
   ]);
   const mod = loadMap(base, map);
-  const glow = textureNamed(mod, "__glow").gl_texture;
-  const luma = textureNamed(mod, "__luma").gl_texture;
-  const noglow = textureNamed(mod, "__noglow").gl_texture;
+  const glow = textureNamed(mod, "__glow").glTexture;
+  const luma = textureNamed(mod, "__luma").glTexture;
+  const noglow = textureNamed(mod, "__noglow").glTexture;
   // the 8-bit pixels (all 0) have no fullbrights: a blank layer for the glow
   if (glow._fullbright === undefined) throw new Error("no fullbright layer");
   assertEqual(glow._fullbright.image.data[3], 0, "blank layer");
@@ -217,11 +217,11 @@ Deno.test("an external image drops the 8-bit fullbrights", async () => {
     vid.fullbright = 0;
     const bytes = writeMap(false, map);
     addFiles([["maps/" + base + ".bsp", bytes]]);
-    mod = model_mod.Mod_ForName("maps/" + base + ".bsp", true);
+    mod = model_mod.modForName("maps/" + base + ".bsp", true);
   } finally {
     vid.fullbright = oldFullbright;
   }
-  const texture = textureNamed(mod, "__bright").gl_texture;
+  const texture = textureNamed(mod, "__bright").glTexture;
   const fullbright = texture._fullbright;
   if (fullbright === undefined) throw new Error("no 8-bit fullbrights");
 
@@ -239,8 +239,8 @@ Deno.test("a liquid is looked for as #name, with no fullbright layer", async () 
     ["textures/" + base + "/#__slime.tga", tga(2, 2, GREEN)],
   ]);
   const mod = loadMap(base, map);
-  const lava = textureNamed(mod, "*__lava").gl_texture;
-  const slime = textureNamed(mod, "!__slime").gl_texture;
+  const lava = textureNamed(mod, "*__lava").glTexture;
+  const slime = textureNamed(mod, "!__slime").glTexture;
 
   await upload.glWaitExternalTextures();
   assertEqual(lava.image.data[0], 255, "*name as #name");
@@ -286,7 +286,7 @@ Deno.test("a replacement in a lazily opened pak is read from the pak", async () 
   const requests = await withRequestLog(async () => {
     const { base, map } = mapWithTextures(["__lazy"]);
     reads = addLazyFiles([["textures/__lazy.tga", tga(2, 2, BLUE)]]);
-    texture = textureNamed(loadMap(base, map), "__lazy").gl_texture;
+    texture = textureNamed(loadMap(base, map), "__lazy").glTexture;
     await upload.glWaitExternalTextures();
   });
   assertEqual(texture.image.data[2], 255, "installed");
@@ -298,9 +298,9 @@ Deno.test("an image arriving after its model was freed is dropped", async () => 
   const { base, map } = mapWithTextures(["__freed"]);
   addFiles([["textures/__freed.tga", tga(2, 2, RED)]]);
   const mod = loadMap(base, map);
-  const texture = textureNamed(mod, "__freed").gl_texture;
+  const texture = textureNamed(mod, "__freed").glTexture;
   const image = texture.image;
-  mod._threeTextures.delete(texture); // as Mod_ClearAll does
+  mod._threeTextures.delete(texture); // as modClearAll does
   await upload.glWaitExternalTextures();
   assertEqual(texture.image, image, "not installed");
 });
@@ -346,7 +346,7 @@ function loadMdl(name, skin) {
   const oldFullbright = vid.fullbright;
   try {
     vid.fullbright = 224;
-    return model_mod.Mod_Extradata(model_mod.Mod_ForName(name, true));
+    return model_mod.modExtradata(model_mod.modForName(name, true));
   } finally {
     vid.fullbright = oldFullbright;
   }
@@ -361,13 +361,13 @@ Deno.test("an alias skin is replaced by <model>_<skin> (QSS), its glow as a mask
     [name + "_0_luma.tga", tga(4, 4, [100, 40, 200, 255])],
   ]);
   const hdr = loadMdl(name, skin);
-  const texture = hdr.gl_texturenum[0][0];
+  const texture = hdr.glTextureNum[0][0];
   const mask = texture._fullbright;
   if (mask === undefined) throw new Error("no fullbright mask");
 
   await upload.glWaitExternalTextures();
   assertEqual(texture.image.width, 4, "skin replaced");
-  assertEqual(hdr.gl_texturenum[0][3], texture, "every frame slot");
+  assertEqual(hdr.glTextureNum[0][3], texture, "every frame slot");
   assertEqual(texture._fullbright, mask, "the same mask object");
   assertEqual(mask.image.width, 4, "the _luma image");
   assertEqual(mask.image.data[3], 200, "alpha: the brightest channel");
@@ -379,7 +379,7 @@ Deno.test("an alias skin without a glow image loses its 8-bit fullbrights", asyn
   const skin = new Uint8Array(64).fill(15);
   skin[9] = 250;
   addFiles([[name + "_0.tga", tga(4, 4, RED)]]);
-  const texture = loadMdl(name, skin).gl_texturenum[0][0];
+  const texture = loadMdl(name, skin).glTextureNum[0][0];
 
   await upload.glWaitExternalTextures();
   assertEqual(texture._fullbright.image.width, 1, "blank mask");

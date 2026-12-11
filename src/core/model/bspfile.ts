@@ -103,7 +103,7 @@ export const BSPVERSION_QUAKE64 = 0x51363420 as const;
 export const BSP2VERSION_2PSB = 0x42535032 as const;
 
 /** Supported BSP format version magic numbers. */
-export type bsp_version_t =
+export type BspVersion =
   | typeof BSPVERSION
   | typeof BSP2VERSION_BSP2
   | typeof BSPVERSION_QUAKE64
@@ -156,14 +156,14 @@ export const LUMP_EDGES = 12 as const;
 /** Signed edge index list (`surfedges`) lump index. */
 export const LUMP_SURFEDGES = 13 as const;
 
-/** Brush submodels (`dmodel_t`) lump index. */
+/** Brush submodels (`DModel`) lump index. */
 export const LUMP_MODELS = 14 as const;
 
 /** Total number of lumps in a BSP header directory. */
 export const HEADER_LUMPS: number = 15;
 
 /** Valid BSP header lump indices (`0..14`). */
-export type bsp_lump_t =
+export type BspLump =
   | typeof LUMP_ENTITIES
   | typeof LUMP_PLANES
   | typeof LUMP_TEXTURES
@@ -204,7 +204,7 @@ export const PLANE_ANYY = 4 as const;
 export const PLANE_ANYZ = 5 as const;
 
 /** BSP plane axial classification (`0..5`). */
-export type plane_type_t =
+export type PlaneType =
   | typeof PLANE_X
   | typeof PLANE_Y
   | typeof PLANE_Z
@@ -259,7 +259,7 @@ export const CONTENTS_CURRENT_UP: number = -13;
 export const CONTENTS_CURRENT_DOWN: number = -14;
 
 /** BSP leaf / point contents classification (`-1..-14`). */
-export type contents_t =
+export type Contents =
   | -1
   | -2
   | -3
@@ -304,7 +304,7 @@ export const AMBIENT_LAVA = 3 as const;
 export const NUM_AMBIENTS: number = 4;
 
 /** BSP leaf ambient sound channel indices (`0..3`). */
-export type ambient_sound_t =
+export type AmbientSound =
   | typeof AMBIENT_WATER
   | typeof AMBIENT_SKY
   | typeof AMBIENT_SLIME

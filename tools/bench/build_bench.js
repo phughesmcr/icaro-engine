@@ -12,9 +12,9 @@
 import { comEnsureFile } from "../../src/core/pak/pak.ts";
 import { cmdInit } from "../../src/core/console/cmd.ts";
 import {
-  Mod_ForName,
-  Mod_Init,
-  R_InitTextures,
+  modForName,
+  modInit,
+  rInitTextures,
 } from "../../src/core/model/model.ts";
 import { GD_BENCH_MAPS } from "../../gamedata/game_data.ts";
 import { rState } from "../../src/render/r_state.ts";
@@ -45,14 +45,14 @@ const { clFrame, clWorld } = await import(
 const { glModelUploader } = await import(
   "../../src/render/gl_model_upload.ts"
 );
-const { Mod_RegisterUploader } = await import("../../src/core/model/model.ts");
+const { modRegisterUploader } = await import("../../src/core/model/model.ts");
 R_BindScene(clFrame, clWorld);
-Mod_RegisterUploader(glModelUploader);
+modRegisterUploader(glModelUploader);
 
 await bench_mount(args, () => {
   cmdInit();
-  Mod_Init();
-  R_InitTextures();
+  modInit();
+  rInitTextures();
 });
 gl_rmain.rInit();
 
@@ -115,11 +115,11 @@ for (const map of MAPS) {
     continue;
   }
 
-  const world = Mod_ForName("maps/" + map + ".bsp", true);
+  const world = modForName("maps/" + map + ".bsp", true);
   cl.worldmodel = world;
   cl.modelPrecache = [null, world];
   for (let i = 1; i < world.numsubmodels; i++) {
-    cl.modelPrecache.push(Mod_ForName("*" + i, true));
+    cl.modelPrecache.push(modForName("*" + i, true));
   }
 
   const times = [];

@@ -30,12 +30,12 @@ TR_BindClient();
 function makeFrame(name, animMin, animMax, diffuse) {
   return {
     name: name,
-    anim_total: 2,
-    anim_min: animMin,
-    anim_max: animMax,
-    anim_next: null,
-    alternate_anims: null,
-    gl_texture: diffuse,
+    animTotal: 2,
+    animMin,
+    animMax,
+    animNext: null,
+    alternateAnims: null,
+    glTexture: diffuse,
   };
 }
 
@@ -51,11 +51,11 @@ Deno.test("cached world materials advance animated textures", () => {
   const alternate0 = makeFrame("+A", 0, 1, diffuseA);
   const alternate1 = makeFrame("+B", 1, 2, diffuseB);
 
-  primary0.anim_next = primary1;
-  primary1.anim_next = primary0;
-  alternate0.anim_next = alternate1;
-  alternate1.anim_next = alternate0;
-  primary0.alternate_anims = alternate0;
+  primary0.animNext = primary1;
+  primary1.animNext = primary0;
+  alternate0.animNext = alternate1;
+  alternate1.animNext = alternate0;
+  primary0.alternateAnims = alternate0;
 
   const emissive = {
     r: 0,
@@ -190,7 +190,7 @@ Deno.test("cached water materials track fractional opacity changes", () => {
     flags: mod_types.SURF_DRAWTURB | mod_types.SURF_DRAWTILED, // unlit (TEX_SPECIAL)
     polys: {},
     texinfo: {
-      texture: { anim_total: 0, gl_texture: { id: 987654 } },
+      texture: { animTotal: 0, glTexture: { id: 987654 } },
     },
     _waterGeoCache: {
       geometry: geometry,
@@ -375,13 +375,13 @@ function makeBlockSizedSurface() {
     lmshift: 4,
     extents: new Int16Array([(FULL_LUXELS - 1) * 16, (FULL_LUXELS - 1) * 16]),
     styles: new Uint8Array([255, 255, 255, 255]),
-    cached_dlight: false,
+    cachedDlight: false,
     dlightframe: -1,
     dlightbits: new Uint32Array(2),
     samples: null,
     lightmaptexturenum: 0,
-    light_s: 0,
-    light_t: 0,
+    lightS: 0,
+    lightT: 0,
   };
 }
 
@@ -475,8 +475,8 @@ Deno.test("lightmap blocks grow past MAX_LIGHTMAPS at map load", () => {
     );
     const last = surfaces[count - 1];
     assertEqual(last.lightmaptexturenum, count - 1, "last surface block");
-    assertEqual(last.light_s, 0, "last surface s");
-    assertEqual(last.light_t, 0, "last surface t");
+    assertEqual(last.lightS, 0, "last surface s");
+    assertEqual(last.lightT, 0, "last surface t");
 
     // The surface's samples are in its own rect of the first style
     // plane; texels outside it stay cleared.
@@ -827,7 +827,7 @@ Deno.test("underwater surfaces get their own unculled world batches", () => {
       0.9,
     ]),
   };
-  const texture = { name: "wbrick1_5", anim_total: 0, gl_texture: { id: 1 } };
+  const texture = { name: "wbrick1_5", animTotal: 0, glTexture: { id: 1 } };
   const plane = { normal: new Float32Array([0, 0, 1]) };
   const makeSurf = (flags) => ({
     flags: flags,
@@ -961,7 +961,7 @@ Deno.test("rebuilding lightmaps disposes water geometry no longer in the scene",
       verts: [[0, 0, 0, 0, 0], [64, 0, 0, 1, 0], [0, 64, 0, 0, 1]],
     },
     texinfo: {
-      texture: { anim_total: 0, gl_texture: { id: 987655 } },
+      texture: { animTotal: 0, glTexture: { id: 987655 } },
     },
   };
 
@@ -1004,8 +1004,8 @@ Deno.test("rebuilding lightmaps disposes water geometry no longer in the scene",
 function waterBatchWorld(count, flagsOf) {
   const texture = (name, id) => ({
     name: name,
-    anim_total: 0,
-    gl_texture: { id: id },
+    animTotal: 0,
+    glTexture: { id: id },
   });
   const textures = [texture("*water1", 880001), texture("*lava1", 880002)];
   const leaf = { contents: -1, visframe: 0 };
@@ -1026,8 +1026,8 @@ function waterBatchWorld(count, flagsOf) {
       },
       texinfo: { texture: tex, vecs: [[1, 0, 0, 0], [0, 1, 0, 0]] },
       texturemins: [0, 0],
-      light_s: 0,
-      light_t: 0,
+      lightS: 0,
+      lightT: 0,
       lightmaptexturenum: 0,
     });
   }

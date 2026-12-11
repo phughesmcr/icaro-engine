@@ -127,7 +127,7 @@ function loadTextures(textures) {
     files: [{ name: name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
   });
-  const mod = model_mod.Mod_ForName(name, true);
+  const mod = model_mod.modForName(name, true);
   const byName = new Map();
   for (let i = 0; i < mod.numtextures; i++) {
     const t = mod.textures[i];
@@ -178,9 +178,9 @@ Deno.test("'{' textures make index 255 transparent and alpha-test it", () => {
       { name: "grate", pixels: fencePixels(255) },
       { name: "{solid", pixels: fencePixels(10) },
     ]);
-    const fence = textures.get("{grate").gl_texture;
-    const plain = textures.get("grate").gl_texture;
-    const solid = textures.get("{solid").gl_texture;
+    const fence = textures.get("{grate").glTexture;
+    const plain = textures.get("grate").glTexture;
+    const solid = textures.get("{solid").glTexture;
     const c10 = rgb(10);
 
     // TexMgr_AlphaEdgeFix: the average RGB of the opaque neighbours. (1, 1)

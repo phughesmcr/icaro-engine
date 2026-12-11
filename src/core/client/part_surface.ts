@@ -13,11 +13,11 @@ import { conDPrintf } from "../common/con_print.ts";
 import type { Entity } from "../common/engine_defs.ts";
 import { angleVectors } from "../common/mathlib.ts";
 import { CONTENTS_SOLID } from "../model/bspfile.ts";
-import { Mod_PointInLeaf } from "../model/model.ts";
+import { modPointInLeaf } from "../model/model.ts";
 import {
   mod_brush,
-  type model_t,
-  type msurface_t,
+  type Model,
+  type MSurface,
   SURF_PLANEBACK,
 } from "../model/mod_types.ts";
 import { cl, clEntities } from "./client.ts";
@@ -44,15 +44,15 @@ interface Emitters {
   readonly corners: Float32Array;
   /** twice the triangle's, as QSS counts it */
   readonly area: Float32Array;
-  readonly surfaces: readonly msurface_t[];
+  readonly surfaces: readonly MSurface[];
   readonly types: readonly ParticleType[];
   /** when each next emits, by the model's clock */
   readonly next: Float64Array;
   time: number;
 }
 
-const emitters = new Map<model_t, Emitters>();
-let builtWorld: model_t | null = null;
+const emitters = new Map<Model, Emitters>();
+let builtWorld: Model | null = null;
 let builtVersion = -1;
 
 const MAX_SURFACE_VERTS = 64;
@@ -76,7 +76,7 @@ function worldspawnEffects(entities: string | null): Map<string, string> {
  * The model's emitting triangles, or null where no texture has an effect
  * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_EmitSkyEffectTris
  */
-function modelEmitters(model: model_t): Emitters | null {
+function modelEmitters(model: Model): Emitters | null {
   const named = worldspawnEffects(model.entities);
   const byTexture = new Map<string, ParticleType>();
   for (const texture of model.textures ?? []) {
@@ -96,7 +96,7 @@ function modelEmitters(model: model_t): Emitters | null {
 
   const corners: number[] = [];
   const area: number[] = [];
-  const surfaces: msurface_t[] = [];
+  const surfaces: MSurface[] = [];
   const types: ParticleType[] = [];
   const end = model.firstmodelsurface + model.nummodelsurfaces;
   for (let i = model.firstmodelsurface; i < end; i++) {
@@ -145,7 +145,7 @@ function modelEmitters(model: model_t): Emitters | null {
  * Finds the emitting surfaces of every brush model the level precached
  * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_RecalculateSkyTris
  */
-function rebuild(world: model_t): void {
+function rebuild(world: Model): void {
   builtWorld = world;
   builtVersion = pscriptTypesVersion();
   emitters.clear();
@@ -177,7 +177,7 @@ function distance(a: Float32Array, b: Float32Array): number {
 
 /** One drop from triangle `k`, if it is near enough to an eye */
 function drop(
-  world: model_t,
+  world: Model,
   from: Emitters,
   k: number,
   ent: Entity,
@@ -202,7 +202,7 @@ function drop(
   for (let j = 0; j < 3; j++) _local[j] = side * surface.plane!.normal[j];
   turn(_local, _dir);
   for (let j = 0; j < 3; j++) _org[j] += 0.5 * _dir[j];
-  if (Mod_PointInLeaf(_org, world).contents === CONTENTS_SOLID) return;
+  if (modPointInLeaf(_org, world).contents === CONTENTS_SOLID) return;
   pscriptRunType(_org, _dir, 1, from.types[k], time);
 }
 
@@ -217,7 +217,7 @@ function drop(
  * @see Quakespasm-Spiked Quake/r_part_fte.c P_AddRainParticles
  */
 export function runSurfaceEmitters(
-  world: model_t,
+  world: Model,
   frametime: number,
   time: number,
   framecount: number,

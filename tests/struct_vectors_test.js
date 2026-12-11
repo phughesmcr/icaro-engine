@@ -1,10 +1,10 @@
-// The vectors of Entity, EntityState and mtexinfo_t are views of a shared
+// The vectors of Entity, EntityState and MTexInfo are views of a shared
 // ArrayBuffer (web-only, for memory): each must still be its own storage.
 
 const { EntityState, Entity } = await import(
   "../src/core/common/engine_defs.ts"
 );
-const { mtexinfo_t } = await import("../src/core/model/mod_types.ts");
+const { MTexInfo } = await import("../src/core/model/mod_types.ts");
 
 function assertSeparate(name, vectors) {
   for (let i = 0; i < vectors.length; i++) {
@@ -44,8 +44,8 @@ Deno.test("entity and texinfo vectors do not overlap", () => {
 
   const slab = new ArrayBuffer(64);
   assertSeparate("mtexinfo_t", [
-    ...new mtexinfo_t(slab, 0).vecs,
-    ...new mtexinfo_t(slab, 32).vecs,
-    ...new mtexinfo_t().vecs,
+    ...new MTexInfo(slab, 0).vecs,
+    ...new MTexInfo(slab, 32).vecs,
+    ...new MTexInfo().vecs,
   ]);
 });

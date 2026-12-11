@@ -8,15 +8,12 @@ import {
   stainChangedSurfaces,
   wipeStains,
 } from "../../../src/core/client/part_stain.ts";
-import {
-  msurface_t,
-  SURF_DRAWTURB,
-} from "../../../src/core/model/mod_types.ts";
+import { MSurface, SURF_DRAWTURB } from "../../../src/core/model/mod_types.ts";
 
 /** A 64x64 floor at z=0, 5x5 luxels 16 apart, under one node */
 function floor(flags = 0) {
   const plane = { normal: new Float32Array([0, 0, 1]), dist: 0 };
-  const surf = Object.assign(new msurface_t(), {
+  const surf = Object.assign(new MSurface(), {
     flags,
     plane,
     texinfo: { vecs: [[1, 0, 0, 0], [0, 1, 0, 0]] },

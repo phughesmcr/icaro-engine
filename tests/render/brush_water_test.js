@@ -51,7 +51,7 @@ function loadLiquidMap() {
     files: [{ name: name, filepos: 0, filelen: bytes.length }],
     data: new Uint8Array(bytes).buffer,
   });
-  return model_mod.Mod_ForName(name, true);
+  return model_mod.modForName(name, true);
 }
 
 /** Runs fn with the map loaded, as the world and as a brush entity's model. */
@@ -153,11 +153,11 @@ Deno.test("a brush entity's frame picks its liquid's alternate texture", () => {
     const alternate = {
       ...water,
       name: "+awater1",
-      gl_texture: new THREE.Texture(),
-      anim_total: 0,
-      alternate_anims: null,
+      glTexture: new THREE.Texture(),
+      animTotal: 0,
+      alternateAnims: null,
     };
-    water.alternate_anims = alternate;
+    water.alternateAnims = alternate;
     const entity = makeEntity(mod);
     const materials = () => liquidMeshes(entity).map((m) => m.material);
 

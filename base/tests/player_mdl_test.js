@@ -72,15 +72,15 @@ Deno.test("base player.mdl: the engine's loader reads the mesh and the skin", ()
     files: [{ name: PLAYER_MDL_NAME, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
   });
-  const mod = model_mod.Mod_ForName(PLAYER_MDL_NAME, true);
+  const mod = model_mod.modForName(PLAYER_MDL_NAME, true);
   assertEqual(mod.type, types_mod.mod_alias, "an alias model");
-  const hdr = model_mod.Mod_Extradata(mod);
+  const hdr = model_mod.modExtradata(mod);
   assertEqual(hdr.numframes, parsed.frames.length, "frames");
   assertEqual(hdr.numverts, parsed.verts.length, "verts");
   assertEqual(hdr.numtris, parsed.tris.length, "tris");
   assertEqual(hdr.skinwidth, PLAYER_SKIN_WIDTH, "skin width");
   assertEqual(hdr.skinheight, PLAYER_SKIN_HEIGHT, "skin height");
-  assert(hdr.gl_texturenum[0][0] !== undefined, "the skin has a texture");
+  assert(hdr.glTextureNum[0][0] !== undefined, "the skin has a texture");
   // the player's hull is -16..16 on x and y and -24..32 on z: standing, the
   // model fits in it, and the wings spread past it only sideways
   for (let f = 0; f < parsed.frames.length; f++) {

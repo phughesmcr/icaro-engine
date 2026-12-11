@@ -545,7 +545,7 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
 - Runs headless as a dedicated server (no `ClientHost`, so no client module
   loads; `src/core/host/client_host.ts`) using the shared engine code in `src/`:
   - Full QuakeC VM (`prInit`, `progs.dat`)
-  - Full server physics and collision (`svPhysics`, `Mod_Init`, BSP hulls)
+  - Full server physics and collision (`svPhysics`, `modInit`, BSP hulls)
   - Full Quake client/server protocol (`svSpawnServer`, `svRunClients`,
     `svSendClientMessages`)
 - Runs a fixed tick of `sys_ticrate` (default 1/60 s, 60 Hz; WinQuake's is

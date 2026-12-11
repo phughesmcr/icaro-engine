@@ -145,8 +145,8 @@ import {
 } from "../pak/pak.ts";
 import { comGameDirArgs, comIsMissionPack } from "../common/com_args.ts";
 import { comArgsState } from "../common/com_args_state.ts";
-import { mod_alias, type model_t } from "../model/mod_types.ts";
-import { Mod_Extradata, Mod_ForName, Mod_Print } from "../model/model.ts";
+import { mod_alias, type Model } from "../model/mod_types.ts";
+import { modExtradata, modForName, modPrint } from "../model/model.ts";
 import { hostCommandClient, hostState } from "./host_state.ts";
 import { localClient } from "./local_client.ts";
 import {
@@ -543,7 +543,7 @@ export function hostInitCommands(game: GameModule): void {
   cmdAddCommand("viewnext", hostViewnextF);
   cmdAddCommand("viewprev", hostViewprevF);
 
-  cmdAddCommand("mcache", Mod_Print);
+  cmdAddCommand("mcache", modPrint);
   cmdAddCommand("spawn", hostSpawnF, CLIENT_OK);
   cmdAddCommand("begin", hostBeginF, CLIENT_OK);
   cmdAddCommand("prespawn", hostPreSpawnF, CLIENT_OK);
@@ -2483,7 +2483,7 @@ export function hostViewmodelF() {
     return;
   }
 
-  const m = Mod_ForName(cmdArgv(1), false);
+  const m = modForName(cmdArgv(1), false);
   if (m === null) {
     conPrintf("Can't load %s\n", cmdArgv(1));
     return;
@@ -2512,16 +2512,16 @@ export function hostViewframeF() {
 
 // cl.modelPrecache[e.v.modelindex]; null with no client, which the
 // commands below dereference as C dereferences the empty slot
-function hostViewthingModel(e: Edict): model_t | null {
+function hostViewthingModel(e: Edict): Model | null {
   const clhost = clientHostState.host;
   return clhost !== null ?
     clhost.cl.modelPrecache[Math.trunc(e.v.modelindex)] :
     null;
 }
 
-function PrintFrameName(m: model_t, frame: number): void {
+function PrintFrameName(m: Model, frame: number): void {
   // C casts any model's extra data to aliashdr_t and reads garbage for a
-  // brush or sprite model; the port's Mod_Extradata would sysError on a
+  // brush or sprite model; the port's modExtradata would sysError on a
   // brush model instead, so only alias models print a name.
   if (m.type !== mod_alias) {
     return;
@@ -2529,9 +2529,9 @@ function PrintFrameName(m: model_t, frame: number): void {
 
   // C's "if (!hdr) return;" is left out: Mod_Extradata returns the data or
   // calls sysError.
-  const hdr = Mod_Extradata(m);
+  const hdr = modExtradata(m);
   const pframedesc = hdr.frames[frame];
-  // always true: m.type is mod_alias, so hdr is an aliashdr_t (this narrows
+  // always true: m.type is mod_alias, so hdr is an AliasHdr (this narrows
   // the type; a missing frame still throws here, as it did before)
   if (!("name" in pframedesc)) return;
 

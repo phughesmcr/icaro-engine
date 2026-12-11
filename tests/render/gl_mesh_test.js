@@ -50,7 +50,7 @@ function buildHeader() {
     numposes: 1,
     numskins: 0,
     scale: [1, 1, 1],
-    scale_origin: [0, 0, 0],
+    scaleOrigin: [0, 0, 0],
   };
 }
 
@@ -137,7 +137,7 @@ function buildHeaderGlAliasIndex() {
     commands,
     posedata: [pose(), pose()],
     scale: [1, 1, 1],
-    scale_origin: [0, 0, 0],
+    scaleOrigin: [0, 0, 0],
   };
 }
 
@@ -182,10 +182,10 @@ Deno.test("GL_AliasLight clamps like glColor3f and stays in display space", () =
 });
 
 // rGetAliasMaterial caches by skin texture: a single-frame skin, whose four
-// gl_texturenum slots hold one texture (Mod_LoadAllSkins), keeps one material
+// glTextureNum slots hold one texture (modLoadAllSkins), keeps one material
 // as cl.time advances; an animated skin still cycles.
 function materialsOverTime(skinGroup, hasLighting) {
-  const paliashdr = { gl_texturenum: [skinGroup] };
+  const paliashdr = { glTextureNum: [skinGroup] };
   const entity = new Entity();
   entity.model = { flags: 0 };
   const result = [];
@@ -217,7 +217,7 @@ Deno.test("an animated alias skin cycles its materials and keeps lit and unlit a
   const oldTime = cl.time;
   try {
     const texs = [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }];
-    const paliashdr = { gl_texturenum: [texs] };
+    const paliashdr = { glTextureNum: [texs] };
     const entity = new Entity();
     entity.model = { flags: 0 };
 
@@ -308,7 +308,7 @@ let pakSerial = 0;
 // [ facesfront, v0, v1, v2 ]. frames: array of either a pose (array of three
 // [ x, y, z ] byte triples) for a single frame, or { group: [ pose, ... ] }.
 function buildMdl(tris, frames, numtrisOverride, numverts = 3) {
-  const poseSize = 24 + numverts * 4; // daliasframe_t + trivertx_t[]
+  const poseSize = 24 + numverts * 4; // daliasframe_t + TriVertx[]
   let size = 84 + 4 + 64 + numverts * 12 + tris.length * 16;
   for (const f of frames) {
     size += f.group !== undefined ?
@@ -380,7 +380,7 @@ function loadMdl(bytes) {
     files: [{ name: name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
   });
-  return model_mod.Mod_Extradata(model_mod.Mod_ForName(name, true));
+  return model_mod.modExtradata(model_mod.modForName(name, true));
 }
 
 const TRI = [1, 0, 1, 2];

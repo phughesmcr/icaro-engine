@@ -10,7 +10,7 @@ import { BSPVERSION_QUAKE64 } from "../core/model/bspfile.ts";
 import * as THREE from "three";
 import {
   gl_texture_anisotropy,
-  Mod_RegisterUploader,
+  modRegisterUploader,
 } from "../core/model/model.ts";
 import { d8to24table, vid, vidState } from "../platform/vid_state.ts";
 import { cvarRegisterVariable, cvarSetValue } from "../core/console/cvar.ts";
@@ -40,12 +40,12 @@ import {
   glUnregisterTexture,
   r_novis,
 } from "./glquake.ts";
-import { model_state } from "../core/model/model_state.ts";
+import { modelState } from "../core/model/model_state.ts";
 import type {
-  aliashdr_t,
-  model_t,
-  msurface_t,
-  texture_t,
+  AliasHdr,
+  Model,
+  MSurface,
+  Texture,
 } from "../core/model/mod_types.ts";
 import type { GpuTexture, ModelUploader } from "../core/draw/render_port.ts";
 import type { QuakeTexture } from "./glquake.ts";
@@ -60,7 +60,7 @@ function _asQuakeTexture(texture: THREE.Texture): QuakeTexture {
 
 // GL_LoadTexture: 8-bit paletted pixels -> THREE.DataTexture. Unlike GLQuake it
 // doesn't dedupe by name: textures are owned per model and disposed in
-// Mod_ClearAll; `name` only labels them for GPU debuggers.
+// modClearAll; `name` only labels them for GPU debuggers.
 // gl_picmip and gl_max_size shrink the upload as GL_Upload32 does; like
 // GLQuake they take effect on the next map load. Texture coordinates are
 // normalised by the miptex size, not the upload size, so they are unaffected.
@@ -87,7 +87,7 @@ export function glLoadTexture(
   keepBase = false,
   fence = false,
 ): QuakeTexture {
-  const loadmodel = model_state.loadmodel;
+  const loadmodel = modelState.loadmodel;
   const scaled = glScaledTextureSize(width, height);
   if (scaled.width !== width || scaled.height !== height) {
     data = glResampleTexture8(
@@ -219,29 +219,29 @@ export function glLoadTexture(
   return texture;
 }
 
-export function glSubdivideSurface(s: msurface_t): void {
-  glWarpSetLoadmodel(model_state.loadmodel);
+export function glSubdivideSurface(s: MSurface): void {
+  glWarpSetLoadmodel(modelState.loadmodel);
   glSubdivideSurfaceWarp(s);
 }
 
 export function glMakeAliasModelDisplayLists(
-  mod: model_t,
-  hdr: aliashdr_t,
+  mod: Model,
+  hdr: AliasHdr,
 ): void {
   glMakeAliasModelDisplayListsMesh(mod, hdr);
 }
 
 // gl_md5.ts parses the rerelease's MD5 replacement and builds its GPU data
 export function modLoadMD5MeshModel(
-  mod: model_t,
+  mod: Model,
   meshText: string,
   animText: string | null,
-): aliashdr_t | null {
+): AliasHdr | null {
   return modLoadMD5MeshModelMd5(mod, meshText, animText);
 }
 
-export function rInitSky(tx: texture_t): void {
-  const loadmodel = model_state.loadmodel;
+export function rInitSky(tx: Texture): void {
+  const loadmodel = modelState.loadmodel;
   // QuakeSpasm Sky_LoadTexture: the solid layer is the right half and the
   // alpha layer the left half, at whatever size the texture is (id assumed
   // 256x128). gl_warp.ts rInitSky warns for other sizes and returns null
@@ -268,8 +268,8 @@ export function rInitSky(tx: texture_t): void {
     loadmodel._threeTextures.add(solidTexture);
     loadmodel._threeTextures.add(alphaTexture);
   }
-  model_state.solidskytexture = solidTexture;
-  model_state.alphaskytexture = alphaTexture;
+  modelState.solidskytexture = solidTexture;
+  modelState.alphaskytexture = alphaTexture;
 }
 
 /** ModelUploader.unregisterTexture: core hands back the handle it was given. */
@@ -366,7 +366,7 @@ export function glLoadExternalTexture(
   glow: string | null,
   mask: boolean,
 ): void {
-  const mod = model_state.loadmodel;
+  const mod = modelState.loadmodel;
   if (glow !== null && texture._fullbright === undefined) {
     const fullbright = _asQuakeTexture(
       new THREE.DataTexture(
@@ -425,7 +425,7 @@ export async function glWaitExternalTextures(): Promise<void> {
 }
 
 async function glInstallExternalTexture(
-  mod: model_t | null,
+  mod: Model | null,
   texture: QuakeTexture,
   base: string,
   glow: string | null,
@@ -439,7 +439,7 @@ async function glInstallExternalTexture(
     const image = images[0];
     const glowImage = images[1];
 
-    // Mod_ClearAll freed the model while the images were fetched
+    // modClearAll freed the model while the images were fetched
     if (mod != null && mod._threeTextures.has(texture) === false) {
       return;
     }
@@ -513,9 +513,9 @@ export function glGlowMask(data: Uint8Array | Uint8ClampedArray): Uint8Array {
   return mask;
 }
 
-// Attach GPU texture to model.ts's fallback r_notexture_mip descriptor
+// Attach GPU texture to model.ts's fallback rNotextureMip descriptor
 
-function glCreateFallbackTexture(fallback: texture_t): void {
+function glCreateFallbackTexture(fallback: Texture): void {
   const rgba = new Uint8Array(16 * 16 * 4);
   for (let y = 0; y < 16; y++) {
     for (let x = 0; x < 16; x++) {
@@ -534,7 +534,7 @@ function glCreateFallbackTexture(fallback: texture_t): void {
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.RepeatWrapping;
   texture.needsUpdate = true;
-  fallback.gl_texture = _asQuakeTexture(texture);
+  fallback.glTexture = _asQuakeTexture(texture);
 }
 
 // A 32-bit sprite frame (QSS gl_model.c, spr32): TexMgr_LoadImage's SRC_RGBA
@@ -561,7 +561,7 @@ export function glLoadSpriteRGBA(
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.needsUpdate = true;
   glRegisterTexture(texture);
-  model_state.loadmodel?._threeTextures.add(texture);
+  modelState.loadmodel?._threeTextures.add(texture);
   return texture;
 }
 
@@ -595,5 +595,5 @@ export const glModelUploader: ModelUploader = {
  * dedicated and headless hosts load models CPU-only.
  */
 export function glModelUploadInit(): void {
-  Mod_RegisterUploader(glModelUploader);
+  modRegisterUploader(glModelUploader);
 }

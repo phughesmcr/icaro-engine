@@ -25,7 +25,7 @@ const { pmHullPointContents } = await import(
   "../../../src/core/client/pmove.ts"
 );
 const { Edict } = await import("../../../src/core/progs/progs.ts");
-const { model_state } = await import(
+const { modelState } = await import(
   "../../../src/core/model/model_state.ts"
 );
 
@@ -37,7 +37,7 @@ function loadBsp(bytes) {
     files: [{ name: name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
   });
-  return model_mod.Mod_ForName(name, true);
+  return model_mod.modForName(name, true);
 }
 
 // Indexes of a loaded model's objects, for comparing two loads
@@ -74,7 +74,7 @@ function describe(mod) {
       Array.from(l.minmaxs),
       l.nummarksurfaces,
       l.firstmarksurface.map((s) => surfIdx.get(s)),
-      Array.from(l.ambient_sound_level),
+      Array.from(l.ambientSoundLevel),
     ]),
     nodes: mod.nodes.map((
       n,
@@ -153,7 +153,7 @@ Deno.test("the same map loads identically from BSP29, 2PSB and BSP2", () => {
   const da = describe(loadBsp(writeMap(false, smallMap())));
   const psb = loadBsp(writeMap("2psb", smallMap()));
   assertEqual(describe(psb), da, "2PSB loaded structures");
-  assertEqual(psb.leafs[2].ambient_sound_level[3], 7, "2PSB ambient level");
+  assertEqual(psb.leafs[2].ambientSoundLevel[3], 7, "2PSB ambient level");
   assertEqual(psb.nodes[1].children[1], psb.leafs[0], "2PSB leaf 0 child");
 
   const b = loadBsp(writeMap(true, smallMap()));
@@ -169,7 +169,7 @@ Deno.test("the same map loads identically from BSP29, 2PSB and BSP2", () => {
   assertEqual(b.surfaces[1].styles[0], 5, "styles");
   assertEqual(b.surfaces[1].sampleOffset, 64, "lightofs");
   assertEqual(b.surfaces[0].numedges, 4, "numedges");
-  assertEqual(b.leafs[2].ambient_sound_level[3], 7, "ambient level");
+  assertEqual(b.leafs[2].ambientSoundLevel[3], 7, "ambient level");
   assertEqual(b.leafs[2].firstmarksurface[0], b.surfaces[1], "marksurface");
   assertEqual(
     b.surfaces[1].flags & types_mod.SURF_UNDERWATER,
@@ -540,7 +540,7 @@ Deno.test("BSP2 faces far out keep their texturemins and extents (Ironwail int t
 
 Deno.test("Mod_LoadBrushModel rejects truncated headers and out-of-range lump bounds", async () => {
   const brushMod = await import("../../../src/core/model/mod_brush.ts");
-  const { model_state } = await import(
+  const { modelState } = await import(
     "../../../src/core/model/model_state.ts"
   );
 
@@ -625,28 +625,28 @@ Deno.test("Mod_LoadBrushModel rejects truncated headers and out-of-range lump bo
     }
   }
 
-  // Direct Mod_LoadBrushModel call restores model_state.loadmodel on success and error
-  const sentinel = new types_mod.model_t();
+  // Direct modLoadBrushModel call restores modelState.loadmodel on success and error
+  const sentinel = new types_mod.Model();
   sentinel.name = "sentinel";
-  const prev = model_state.loadmodel;
-  model_state.loadmodel = sentinel;
+  const prev = modelState.loadmodel;
+  modelState.loadmodel = sentinel;
   try {
-    const directMod = new types_mod.model_t();
+    const directMod = new types_mod.Model();
     directMod.name = "maps/__direct_brush.bsp";
     const okBytes = writeMap(true, smallMap());
-    brushMod.Mod_LoadBrushModel(directMod, okBytes.buffer);
-    assertEqual(model_state.loadmodel, sentinel, "restored after success");
+    brushMod.modLoadBrushModel(directMod, okBytes.buffer);
+    assertEqual(modelState.loadmodel, sentinel, "restored after success");
 
-    const badMod = new types_mod.model_t();
+    const badMod = new types_mod.Model();
     badMod.name = "maps/__direct_bad.bsp";
     assertThrows(
-      () => brushMod.Mod_LoadBrushModel(badMod, truncated.buffer),
+      () => brushMod.modLoadBrushModel(badMod, truncated.buffer),
       /is truncated/,
       "direct truncated",
     );
-    assertEqual(model_state.loadmodel, sentinel, "restored after error");
+    assertEqual(modelState.loadmodel, sentinel, "restored after error");
   } finally {
-    model_state.loadmodel = prev;
+    modelState.loadmodel = prev;
   }
 });
 
@@ -657,8 +657,8 @@ Deno.test("BspFormat constants and RadiusFromBounds preserve format parity and f
   assertEqual(bspxMod.BSP_FORMAT_2PSB, 1, "BSP_FORMAT_2PSB");
   assertEqual(bspxMod.BSP_FORMAT_BSP2, 2, "BSP_FORMAT_BSP2");
 
-  const r1 = brushMod.RadiusFromBounds([-10, -20, -30], [5, 25, 15]);
-  const r2 = brushMod.RadiusFromBounds([-100, 0, 0], [0, 0, 0]);
+  const r1 = brushMod.radiusFromBounds([-10, -20, -30], [5, 25, 15]);
+  const r2 = brushMod.radiusFromBounds([-100, 0, 0], [0, 0, 0]);
   const expected1 = Math.sqrt(10 * 10 + 25 * 25 + 30 * 30);
   assertEqual(r1, expected1, "first bounds radius");
   assertEqual(r2, 100, "second bounds radius unaffected by scratch reuse");
@@ -736,8 +736,8 @@ Deno.test("a Quake 64 sky is its top half over its bottom half", () => {
     [{ name: "sky1", width: 32, height: 64, shift: 0, pixels }],
     new Uint8Array(0),
   ));
-  const solid = model_state.solidskytexture.image;
-  const alpha = model_state.alphaskytexture.image;
+  const solid = modelState.solidskytexture.image;
+  const alpha = modelState.alphaskytexture.image;
   assertEqual([solid.width, solid.height].join(), "32,32", "back layer");
   assertEqual([alpha.width, alpha.height].join(), "32,32", "front layer");
   assertEqual(alpha.data[3], 128, "front is half transparent");
@@ -750,5 +750,5 @@ Deno.test("a Quake 64 animation missing a frame loads unanimated", () => {
     [{ name: "+1light", width: 16, height: 16, shift: 0, pixels }],
     new Uint8Array(0),
   ));
-  assertEqual(mod.textures[0].anim_next, null, "not linked");
+  assertEqual(mod.textures[0].animNext, null, "not linked");
 });

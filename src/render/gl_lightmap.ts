@@ -35,8 +35,8 @@ import {
 } from "./glquake.ts";
 import { MAXLIGHTMAPS } from "../core/model/bspfile.ts";
 import {
-  glpoly_t,
-  type msurface_t,
+  GLPoly,
+  type MSurface,
   SURF_DRAWSKY,
   SURF_DRAWTILED,
   SURF_DRAWTURB,
@@ -141,7 +141,7 @@ class GLRect {
 // least lightmapCount blocks; glGrowLightmaps adds more (QuakeSpasm's
 // realloc of lightmaps[] in AllocBlock).
 /** @see WinQuake/gl_rsurf.c lightmap_polys */
-export const lightmapPolys: (glpoly_t | null)[] = [];
+export const lightmapPolys: (GLPoly | null)[] = [];
 /** @see WinQuake/gl_rsurf.c lightmap_modified */
 const lightmapModified: boolean[] = [];
 /** @see WinQuake/gl_rsurf.c lightmap_rectchange */
@@ -171,7 +171,7 @@ glGrowLightmaps(MAX_LIGHTMAPS);
 // rRenderDynamicLightmaps (multitexture path)
 
 /** @see WinQuake/gl_rsurf.c R_RenderDynamicLightmaps */
-export function rRenderDynamicLightmaps(fa: msurface_t): void {
+export function rRenderDynamicLightmaps(fa: MSurface): void {
   ++rState.cBrushPolys;
 
   if (fa.flags & (SURF_DRAWSKY | SURF_DRAWTURB)) {
@@ -187,33 +187,33 @@ export function rRenderDynamicLightmaps(fa: msurface_t): void {
 }
 
 /** Grows block i's changed rectangle to hold the surface's luxels. */
-function rMarkLightmapRect(fa: msurface_t): void {
+function rMarkLightmapRect(fa: MSurface): void {
   lightmapModified[fa.lightmaptexturenum] = true;
   rGrowRect(lightmapRectChange[fa.lightmaptexturenum], fa);
 }
 
-function rGrowRect(theRect: GLRect, fa: msurface_t): void {
-  if (fa.light_t < theRect.t) {
+function rGrowRect(theRect: GLRect, fa: MSurface): void {
+  if (fa.lightT < theRect.t) {
     if (theRect.h) {
-      theRect.h += theRect.t - fa.light_t;
+      theRect.h += theRect.t - fa.lightT;
     }
-    theRect.t = fa.light_t;
+    theRect.t = fa.lightT;
   }
 
-  if (fa.light_s < theRect.l) {
+  if (fa.lightS < theRect.l) {
     if (theRect.w) {
-      theRect.w += theRect.l - fa.light_s;
+      theRect.w += theRect.l - fa.lightS;
     }
-    theRect.l = fa.light_s;
+    theRect.l = fa.lightS;
   }
 
   const smax = (fa.extents[0] >> fa.lmshift) + 1;
   const tmax = (fa.extents[1] >> fa.lmshift) + 1;
-  if ((theRect.w + theRect.l) < (fa.light_s + smax)) {
-    theRect.w = (fa.light_s - theRect.l) + smax;
+  if ((theRect.w + theRect.l) < (fa.lightS + smax)) {
+    theRect.w = (fa.lightS - theRect.l) + smax;
   }
-  if ((theRect.h + theRect.t) < (fa.light_t + tmax)) {
-    theRect.h = (fa.light_t - theRect.t) + tmax;
+  if ((theRect.h + theRect.t) < (fa.lightT + tmax)) {
+    theRect.h = (fa.lightT - theRect.t) + tmax;
   }
 }
 
@@ -225,8 +225,8 @@ function rGrowRect(theRect: GLRect, fa: msurface_t): void {
  * (rDrawTurbSurface) uses this alone: its polys are warp polygons, not
  * lightmap chain polys.
  */
-export function rUpdateSurfaceLightmap(fa: msurface_t): void {
-  if (fa.dlightframe !== rState.rFrameCount && !fa.cached_dlight) return;
+export function rUpdateSurfaceLightmap(fa: MSurface): void {
+  if (fa.dlightframe !== rState.rFrameCount && !fa.cachedDlight) return;
   if (!r_dynamic.value) return;
   rMarkLightmapRect(fa);
   rBuildDynamicLightmap(fa);
@@ -235,7 +235,7 @@ export function rUpdateSurfaceLightmap(fa: msurface_t): void {
 // rAddDynamicLights
 
 /** @see WinQuake/gl_rsurf.c R_AddDynamicLights */
-export function rAddDynamicLights(surf: msurface_t): void {
+export function rAddDynamicLights(surf: MSurface): void {
   const clDlights = r_bound.r_frame !== null ? r_bound.r_frame.dlights : null;
   if (!clDlights) return;
 
@@ -330,9 +330,9 @@ export function rAddDynamicLights(surf: msurface_t): void {
  * as R_BuildLightMap does (RGB when a model has a .lit), or clears it when no
  * dynamic light is on it this frame.
  */
-export function rBuildDynamicLightmap(surf: msurface_t): void {
+export function rBuildDynamicLightmap(surf: MSurface): void {
   const lit = surf.dlightframe === rState.rFrameCount;
-  surf.cached_dlight = lit;
+  surf.cachedDlight = lit;
   const dest = _lightmapShared[LM_DLIGHT];
   if (dest === null) return;
 
@@ -347,7 +347,7 @@ export function rBuildDynamicLightmap(surf: msurface_t): void {
 
   const overbright = gl_overbright.value !== 0;
   let di = surf.lightmaptexturenum * BLOCK_BYTES +
-    (surf.light_t * BLOCK_WIDTH + surf.light_s) * 4;
+    (surf.lightT * BLOCK_WIDTH + surf.lightS) * 4;
   let bl = 0; // index into blocklights
   for (let t = 0; t < tmax; t++, di += (BLOCK_WIDTH - smax) * 4) {
     for (let s = 0; s < smax; s++, di += 4) {
@@ -381,7 +381,7 @@ function rStain(light: number, stain: number): number {
 }
 
 /** The surface's lightmaps: its styles up to the first 255. */
-function rStyleCount(surf: msurface_t): number {
+function rStyleCount(surf: MSurface): number {
   let count = 0;
   while (count < MAXLIGHTMAPS && surf.styles[count] !== 255) count++;
   return count;
@@ -396,7 +396,7 @@ function rStyleCount(surf: msurface_t): number {
  * with only mono planes (r_stains was 0 as it loaded) takes the stain's mean,
  * where FTE's lightmaps have colour unless r_dynamic is 0 too.
  */
-function rFillSurfaceLightmap(surf: msurface_t): void {
+function rFillSurfaceLightmap(surf: MSurface): void {
   const samples = surf.samples;
   if (samples == null) return;
   const smax = (surf.extents[0] >> surf.lmshift) + 1;
@@ -406,7 +406,7 @@ function rFillSurfaceLightmap(surf: msurface_t): void {
   const styles = rStyleCount(surf);
 
   const first = surf.lightmaptexturenum * BLOCK_BYTES +
-    (surf.light_t * BLOCK_WIDTH + surf.light_s) * 4;
+    (surf.lightT * BLOCK_WIDTH + surf.lightS) * 4;
   const stain = surf.stained ? surf.stain : null;
   for (let i = 0; i < size; i++) {
     const d = first +
@@ -760,7 +760,7 @@ function allocBlock(
 // glCreateSurfaceLightmap
 
 /** @see WinQuake/gl_rsurf.c GL_CreateSurfaceLightmap */
-export function glCreateSurfaceLightmap(surf: msurface_t): void {
+export function glCreateSurfaceLightmap(surf: MSurface): void {
   // QuakeSpasm/Ironwail: SURF_DRAWTILED (sky, TEX_SPECIAL liquids); a lit
   // liquid gets a lightmap (rIsLitTurb)
   if (surf.flags & (SURF_DRAWSKY | SURF_DRAWTILED)) {
@@ -773,10 +773,10 @@ export function glCreateSurfaceLightmap(surf: msurface_t): void {
   const outX = { value: 0 };
   const outY = { value: 0 };
   surf.lightmaptexturenum = allocBlock(smax, tmax, outX, outY);
-  surf.light_s = outX.value;
-  surf.light_t = outY.value;
+  surf.lightS = outX.value;
+  surf.lightT = outY.value;
   // rFillSurfaceLightmap writes it once every block is allocated
-  surf.cached_dlight = false;
+  surf.cachedDlight = false;
 }
 
 // glBuildLightmaps

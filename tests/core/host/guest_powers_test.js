@@ -95,7 +95,7 @@ async function setupOnce() {
 
   printed.length = 0;
   pr_edict.prInit(quakeGame.progs);
-  model_mod.Mod_Init();
+  model_mod.modInit();
   sv_main.svInit();
   cmd.cmdExecuteString("map start", cmd_state.srcCommand);
   assertEqual(server.sv.active, true, "map start ran");

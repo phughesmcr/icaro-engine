@@ -6,12 +6,7 @@
 // importing game code.
 
 import type { DLight, Entity } from "../common/engine_defs.ts";
-import type {
-  aliashdr_t,
-  model_t,
-  msurface_t,
-  texture_t,
-} from "../model/mod_types.ts";
+import type { AliasHdr, Model, MSurface, Texture } from "../model/mod_types.ts";
 
 /** Structural view of `refdef_t` (render.ts); `r_refdef` satisfies it. */
 export interface RefDef {
@@ -77,8 +72,8 @@ export interface RenderFrame {
 
 /** What a map hands the renderer at signon (rNewMap, rWarmupStart). */
 export interface RenderWorld {
-  readonly worldmodel: model_t | null; // accessor: cl.worldmodel
-  readonly modelPrecache: readonly (model_t | null)[]; // accessor
+  readonly worldmodel: Model | null; // accessor: cl.worldmodel
+  readonly modelPrecache: readonly (Model | null)[]; // accessor
   readonly entities: readonly Entity[]; // clEntities (grows in place)
   readonly static_entities: readonly Entity[]; // clStaticEntities
   readonly temp_entities: readonly Entity[]; // clTempEntities
@@ -108,7 +103,7 @@ export interface DebugServerView {
   numEdicts(): number; // sv.numEdicts
   edict(n: number): DebugEdict; // sv.edicts[n]
   player(): DebugEdict | null; // svPlayer
-  model(index: number): model_t | null; // sv.models[index]
+  model(index: number): Model | null; // sv.models[index]
   /** sv_main.ts svFatPVS(org): bytes valid until the next call. */
   fatPVS(org: Float32Array): Uint8Array;
 }
@@ -142,7 +137,7 @@ export declare const gpuTexture: unique symbol;
 /**
  * Brand for GPU objects core stores: the uploader mints it, so a renderer
  * texture only becomes a handle at the upload sites. Core looks inside only
- * in `Mod_ClearAll` (`model.ts`), which disposes a model's textures and drops
+ * in `modClearAll` (`model.ts`), which disposes a model's textures and drops
  * a brush texture's fullbright layer. With `src/render/glquake.ts` in the
  * program, the handle is a three.js texture (`GpuTextureSlots`) the renderer
  * reads without a cast.
@@ -182,7 +177,7 @@ export interface ModelUploader {
   /** Removes a disposed texture from the renderer's global texture registry. */
   unregisterTexture(texture: GpuTexture): void;
   /** Creates and attaches the fallback checkerboard GPU texture on `tx`. */
-  createFallbackTexture(tx: texture_t): void;
+  createFallbackTexture(tx: Texture): void;
   /** Asynchronously replaces a world texture (and optional glow/luma layer) from external images. */
   loadExternalTexture(
     texture: GpuTexture,
@@ -193,17 +188,17 @@ export interface ModelUploader {
   /** Asynchronously replaces an alias model skin texture from an external image. */
   loadExternalSkin(texture: GpuTexture, name: string): void;
   /** Subdivides a turbulent/sky surface into warped GL display polygons. */
-  subdivideSurface(s: msurface_t): void;
+  subdivideSurface(s: MSurface): void;
   /** Builds packed vertex pose streams and triangle-strip/fan command lists for an alias model. */
-  makeAliasModelDisplayLists(mod: model_t, hdr: aliashdr_t): void;
-  /** Parses an `.md5mesh` (and optional `.md5anim`) replacement into an `aliashdr_t`. */
+  makeAliasModelDisplayLists(mod: Model, hdr: AliasHdr): void;
+  /** Parses an `.md5mesh` (and optional `.md5anim`) replacement into an `AliasHdr`. */
   loadMD5MeshModel(
-    mod: model_t,
+    mod: Model,
     meshText: string,
     animText: string | null,
-  ): aliashdr_t | null;
+  ): AliasHdr | null;
   /** Splits and uploads the dual-layer scrolling sky texture from `tx`. */
-  initSky(tx: texture_t): void;
+  initSky(tx: Texture): void;
   /** Re-clamps and applies `gl_texture_anisotropy` against the driver maximum. */
   checkAnisotropy(maxAnisotropy: number): void;
   /** Returns the current value of `r_novis`. */
@@ -339,7 +334,7 @@ export interface SoundListener {
   readonly right: Float32Array; // [3]
   readonly up: Float32Array; // [3]
   readonly viewentity: number; // cl.viewentity: its sounds aren't spatialized
-  readonly worldmodel: model_t | null; // listener's leaf; null unless connected
+  readonly worldmodel: Model | null; // listener's leaf; null unless connected
   readonly frametime: number; // hostFrametime (ambient fade)
   readonly forceunderwater: boolean; // cl.forceunderwater (//v_water)
 }

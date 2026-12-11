@@ -285,7 +285,7 @@ import {
 import { SIGNONS } from "../host/client_host.ts";
 import { vectorCopy } from "../common/mathlib.ts";
 import { vParseDamage, vStopPitchDrift, vUpdatePunchAngles } from "./view.ts";
-import { Mod_ForName } from "../model/model.ts";
+import { modForName } from "../model/model.ts";
 import {
   clAcknowledgeMove,
   clGetEntityFrame,
@@ -897,7 +897,7 @@ function clLoadPrecache(modelPrecache: string[], soundPrecache: string[]) {
   let i;
   perfMark("map-models-start");
   for (i = 1; i < modelPrecache.length; i++) {
-    cl.modelPrecache[i] = Mod_ForName(modelPrecache[i], false);
+    cl.modelPrecache[i] = modForName(modelPrecache[i], false);
     if (cl.modelPrecache[i] === null) {
       hostError("Model " + modelPrecache[i] + " not found"); // QS: was Con_Printf + return
     }
@@ -3029,7 +3029,7 @@ function clParseSvcdpPrecache(_cmd: number) {
   const kind = code >> 14;
   if (index === 0) return;
   if (kind === 0 && index < MAX_MODELS) {
-    cl.modelPrecache[index] = Mod_ForName(name, false);
+    cl.modelPrecache[index] = modForName(name, false);
   } else if (kind === 1 && index < MAX_PARTICLETYPES) {
     cl.particlePrecache[index] = name.toLowerCase();
     pscriptPrecacheEffect(name);

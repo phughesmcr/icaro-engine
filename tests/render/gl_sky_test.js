@@ -645,7 +645,7 @@ function withWorld(textures, fn) {
 Deno.test("every sky texture's chain is drawn, not only the last one's", () => {
   const textures = ["sky1", "sky4"].map((name) => ({
     name,
-    anim_total: 0,
+    animTotal: 0,
     texturechain: null,
   }));
 
@@ -674,7 +674,7 @@ Deno.test("every sky texture's chain is drawn, not only the last one's", () => {
 // QuakeSpasm Sky_ProcessEntities: a brush entity's front-facing sky faces,
 // moved into world space.
 Deno.test("a brush entity's sky faces are drawn in world space", () => {
-  const texture = { name: "sky4", anim_total: 0, texturechain: null };
+  const texture = { name: "sky4", animTotal: 0, texturechain: null };
   const front = makeSkySurface(texture);
   const back = makeSkySurface(texture);
   back.flags |= SURF_PLANEBACK;

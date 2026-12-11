@@ -11,9 +11,9 @@
 import { comEnsureFile } from "../../src/core/pak/pak.ts";
 import { cmdInit } from "../../src/core/console/cmd.ts";
 import {
-  Mod_ForName,
-  Mod_Init,
-  R_InitTextures,
+  modForName,
+  modInit,
+  rInitTextures,
 } from "../../src/core/model/model.ts";
 import { cl } from "../../src/core/client/client.ts";
 import {
@@ -53,14 +53,14 @@ const { clFrame, clWorld } = await import(
 const { glModelUploader } = await import(
   "../../src/render/gl_model_upload.ts"
 );
-const { Mod_RegisterUploader } = await import("../../src/core/model/model.ts");
+const { modRegisterUploader } = await import("../../src/core/model/model.ts");
 R_BindScene(clFrame, clWorld);
-Mod_RegisterUploader(glModelUploader);
+modRegisterUploader(glModelUploader);
 
 await bench_mount([], () => {
   cmdInit();
-  Mod_Init();
-  R_InitTextures();
+  modInit();
+  rInitTextures();
 });
 
 function time(fn) {
@@ -72,7 +72,7 @@ function time(fn) {
 const results = {};
 for (const map of MAPS) {
   if (await comEnsureFile("maps/" + map + ".bsp") !== true) continue;
-  const world = Mod_ForName("maps/" + map + ".bsp", true);
+  const world = modForName("maps/" + map + ".bsp", true);
   cl.worldmodel = world;
 
   // Instances like rBuildWorldMeshes: one per drawn surface with all its leaves

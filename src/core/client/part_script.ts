@@ -73,8 +73,8 @@ import {
 } from "./part_stain.ts";
 import type { Entity } from "../common/engine_defs.ts";
 import { d8to24table } from "../../platform/vid_state.ts";
-import { Mod_PointInLeaf } from "../model/model.ts";
-import { mod_brush, type model_t } from "../model/mod_types.ts";
+import { modPointInLeaf } from "../model/model.ts";
+import { mod_brush, type Model } from "../model/mod_types.ts";
 import { pmRecursiveHullCheck, PmTrace } from "./pmove.ts";
 import {
   CONTENTS_EMPTY,
@@ -1166,7 +1166,7 @@ export function pscriptPrecacheEffect(name: string): void {
 
 /** What the types were loaded for: r_particledesc's value and the map */
 let loadedDesc: string | null = null;
-let loadedWorld: model_t | null = null;
+let loadedWorld: Model | null = null;
 let loadGeneration = 0;
 
 /**
@@ -1220,7 +1220,7 @@ async function loadConfigs(
  * either. The files may arrive later (loose files are fetched on demand).
  * @see Quakespasm-Spiked Quake/r_part_fte.c R_ParticleDesc_Callback
  */
-export function pscriptEnsureConfigs(world: model_t | null): void {
+export function pscriptEnsureConfigs(world: Model | null): void {
   const desc = r_particledesc.string;
   if (desc === loadedDesc && world === loadedWorld) return;
   if (loadedDesc !== null && desc !== loadedDesc) {
@@ -1373,8 +1373,8 @@ const _dir = new Float32Array(3);
  * or a clip's, are water.
  * @see Quakespasm-Spiked Quake/r_part_fte.c CL_PointContentsMask
  */
-function contentsMask(world: model_t, point: Float32Array): number {
-  switch (Mod_PointInLeaf(point, world).contents) {
+function contentsMask(world: Model, point: Float32Array): number {
+  switch (modPointInLeaf(point, world).contents) {
     case CONTENTS_EMPTY:
       return FTECONTENTS_EMPTY;
     case CONTENTS_SOLID:
@@ -1441,7 +1441,7 @@ const _skew = new Float32Array(3).fill(1 / Math.sqrt(3));
  */
 function cutMark(
   t: ParticleType,
-  world: model_t,
+  world: Model,
   entity: Entity | null,
   size: number,
   time: number,
@@ -1583,7 +1583,7 @@ function effectSpawned(
 
 /** A stain on the world and the brush entities of this frame */
 function stain(
-  world: model_t,
+  world: Model,
   org: ArrayLike<number>,
   red: number,
   green: number,
@@ -1599,7 +1599,7 @@ function stain(
  * from the other two channels
  * @see FTEQW engine/client/p_script.c P_DrawParticleTypes
  */
-function stainHit(world: model_t, n: number, size: number): void {
+function stainHit(world: Model, n: number, size: number): void {
   const c = n * 4;
   const r = particles.rgba[c];
   const g = particles.rgba[c + 1];
@@ -1620,7 +1620,7 @@ function stainHit(world: model_t, n: number, size: number): void {
  * @see FTEQW engine/client/p_script.c P_DrawParticleTypes
  */
 function stainsAway(
-  world: model_t,
+  world: Model,
   n: number,
   t: ParticleType,
   mayTrace: boolean,
@@ -2084,7 +2084,7 @@ const PE_COLOUR = Array.from({ length: 256 }, (_, i) => "pe_" + i);
  * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_RunParticleEffect
  */
 export function pscriptRunParticle(
-  world: model_t | null,
+  world: Model | null,
   org: Float32Array,
   dir: Float32Array,
   color: number,
@@ -2111,7 +2111,7 @@ export function pscriptRunParticle(
  * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_RunParticleEffectTypeString
  */
 export function pscriptRunEffect(
-  world: model_t | null,
+  world: Model | null,
   name: string,
   org: Float32Array,
   dir: Float32Array | null,
@@ -2134,7 +2134,7 @@ const _impactNormal = new Float32Array(3);
  * @see Quakespasm-Spiked Quake/cl_tent.c CL_UpdateBeam
  */
 export function pscriptBeamImpact(
-  world: model_t | null,
+  world: Model | null,
   name: string,
   start: Float32Array,
   end: Float32Array,
@@ -2211,7 +2211,7 @@ const emitterWait = new Map<number, number[]>();
  * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_RunParticleEffectState
  */
 export function pscriptEmit(
-  world: model_t | null,
+  world: Model | null,
   name: string,
   key: number,
   org: Float32Array,
@@ -2289,7 +2289,7 @@ const _trailOrg = new Float32Array(3);
  * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_ParticleTrail
  */
 export function pscriptTrail(
-  world: model_t | null,
+  world: Model | null,
   name: string,
   key: number,
   start: Float32Array,
@@ -2467,7 +2467,7 @@ function findWeatherType(
  * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_RunParticleWeather
  */
 export function pscriptRunParticleWeather(
-  world: model_t | null,
+  world: Model | null,
   mins: Float32Array,
   maxs: Float32Array,
   dir: Float32Array,
@@ -2547,7 +2547,7 @@ let flurryTime = 0;
 const brushes: Entity[] = [];
 let brushCount = -1;
 
-function gatherBrushes(world: model_t): void {
+function gatherBrushes(world: Model): void {
   brushCount = 0;
   for (let i = 0; i < clState.clNumvisedicts; i++) {
     const ent = clVisedicts[i];
@@ -2566,7 +2566,7 @@ const _hit = new Float32Array(3);
 
 /** Traces `_start` to `_end` against `model` at `at`; the nearer fraction */
 function traceModel(
-  model: model_t,
+  model: Model,
   at: ArrayLike<number>,
   best: number,
 ): number {
@@ -2612,7 +2612,7 @@ function nearBrush(ent: Entity): boolean {
  * don't turn, as in QSS), leaving the nearest hit in `_hit` and `_normal`.
  * @see Quakespasm-Spiked Quake/r_part_fte.c CL_TraceLine
  */
-function traceBrushes(world: model_t): boolean {
+function traceBrushes(world: Model): boolean {
   if (brushCount < 0) gatherBrushes(world);
   let frac = traceModel(world, vec3Origin, 1);
   hitEntity = null;
@@ -2685,7 +2685,7 @@ let recycle = 0;
  * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_DrawParticleTypes
  */
 export function pscriptUpdateParticles(
-  world: model_t | null,
+  world: Model | null,
   frametime: number,
   time: number,
 ): void {

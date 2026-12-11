@@ -29,12 +29,7 @@ import { glCreateDlightCoronaMaterial } from "./gl_materials.ts";
 import { r_origin } from "../core/draw/render.ts";
 import { rState } from "./r_state.ts";
 import { r_bound } from "../core/draw/r_bind.ts";
-import type {
-  mleaf_t,
-  mnode_t,
-  model_t,
-  msurface_t,
-} from "../core/model/mod_types.ts";
+import type { MLeaf, MNode, Model, MSurface } from "../core/model/mod_types.ts";
 import type {
   LightStyle,
   RenderFrame,
@@ -340,25 +335,25 @@ export function rRemoveDlights(): void {
 export function rMarkLights(
   light: DLight,
   num: number,
-  node: mnode_t | mleaf_t,
-  surfaces: msurface_t[],
+  node: MNode | MLeaf,
+  surfaces: MSurface[],
 ): void {
   if (node.contents < 0) {
     return;
   }
 
   // contents >= 0: a node, with a plane (C passes leaves as mnode_t * too)
-  const splitplane = (node as mnode_t).plane!;
+  const splitplane = (node as MNode).plane!;
   const dist = dotProduct(light.origin, splitplane.normal) - splitplane.dist;
 
   // a node's children are never NULL (Mod_LoadNodes)
   if (dist > light.radius) {
-    rMarkLights(light, num, (node as mnode_t).children[0]!, surfaces);
+    rMarkLights(light, num, (node as MNode).children[0]!, surfaces);
     return;
   }
 
   if (dist < -light.radius) {
-    rMarkLights(light, num, (node as mnode_t).children[1]!, surfaces);
+    rMarkLights(light, num, (node as MNode).children[1]!, surfaces);
     return;
   }
 
@@ -366,9 +361,9 @@ export function rMarkLights(
   // mark the polygons
   const word = num >> 5;
   const bit = 1 << (num & 31);
-  const surfStart = (node as mnode_t).firstsurface;
+  const surfStart = (node as MNode).firstsurface;
   const dlightframecount = rState.rDlightFrameCount;
-  for (let i = 0; i < (node as mnode_t).numsurfaces; i++) {
+  for (let i = 0; i < (node as MNode).numsurfaces; i++) {
     const surf = surfaces[surfStart + i];
     if (!surf) continue;
     const info = surf.texinfo ?? null;
@@ -412,8 +407,8 @@ export function rMarkLights(
     surf.dlightbits[word] |= bit;
   }
 
-  rMarkLights(light, num, (node as mnode_t).children[0]!, surfaces);
-  rMarkLights(light, num, (node as mnode_t).children[1]!, surfaces);
+  rMarkLights(light, num, (node as MNode).children[0]!, surfaces);
+  rMarkLights(light, num, (node as MNode).children[1]!, surfaces);
 }
 
 /**
@@ -447,7 +442,7 @@ export function rPushDlights(
     if (l.die < time || !l.radius) {
       continue;
     }
-    // a world with nodes has surfaces (Mod_LoadBrushModel)
+    // a world with nodes has surfaces (modLoadBrushModel)
     rMarkLights(l, i, worldmodel.nodes[0], worldmodel.surfaces!);
   }
 }
@@ -461,10 +456,10 @@ export const lightspot = new Float32Array(3);
 // Not exported: it reads the trace state that only rLightPoint resets.
 /** @see WinQuake/gl_rlight.c RecursiveLightPoint */
 function recursiveLightPoint(
-  node: mnode_t | mleaf_t | null,
+  node: MNode | MLeaf | null,
   start: Vec3Read,
   end: Vec3Read,
-  surfaces: msurface_t[],
+  surfaces: MSurface[],
   depth = 0,
 ): number {
   if (!node || node.contents < 0) {
@@ -473,7 +468,7 @@ function recursiveLightPoint(
 
   // calculate mid point
   // contents >= 0: a node (C reads node->plane unchecked)
-  const plane = (node as mnode_t).plane;
+  const plane = (node as MNode).plane;
   if (!plane) return -1;
 
   // Optimize for axial planes (very common in Quake maps)
@@ -501,7 +496,7 @@ function recursiveLightPoint(
 
   if ((back < 0) === (front < 0)) {
     return recursiveLightPoint(
-      (node as mnode_t).children[side],
+      (node as MNode).children[side],
       start,
       end,
       surfaces,
@@ -518,7 +513,7 @@ function recursiveLightPoint(
 
   // go down front side
   let r: number = recursiveLightPoint(
-    (node as mnode_t).children[side],
+    (node as MNode).children[side],
     start,
     mid,
     surfaces,
@@ -536,8 +531,8 @@ function recursiveLightPoint(
   vectorCopy(mid, lightspot);
   rState.lightplane = plane;
 
-  const surfStart = (node as mnode_t).firstsurface;
-  for (let i = 0; i < (node as mnode_t).numsurfaces; i++) {
+  const surfStart = (node as MNode).firstsurface;
+  for (let i = 0; i < (node as MNode).numsurfaces; i++) {
     const surf = surfaces[surfStart + i];
     if (!surf) continue;
 
@@ -646,7 +641,7 @@ function recursiveLightPoint(
 
   // go down back side
   return recursiveLightPoint(
-    (node as mnode_t).children[side ? 0 : 1],
+    (node as MNode).children[side ? 0 : 1],
     mid,
     end,
     surfaces,
@@ -663,7 +658,7 @@ function recursiveLightPoint(
 /** @see WinQuake/gl_rlight.c R_LightPoint */
 export function rLightPoint(
   p: Vec3Read,
-  cl: { readonly worldmodel: model_t | null },
+  cl: { readonly worldmodel: Model | null },
   ofs = 0,
   needSpot = false,
 ): number {

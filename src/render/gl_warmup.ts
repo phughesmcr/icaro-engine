@@ -27,7 +27,7 @@ import { perfMark, perfMeasure } from "../platform/perf_marks.ts";
 import { rState } from "./r_state.ts";
 import type { FogScene, QuakeTexture } from "./glquake.ts";
 import type { RenderFog, RenderWorld } from "../core/draw/render_port.ts";
-import type { model_t } from "../core/model/mod_types.ts";
+import type { Model } from "../core/model/mod_types.ts";
 
 export const R_WARMUP_MAX_WAIT_MS = 1500;
 
@@ -60,7 +60,7 @@ export function rWarmupCamera(): THREE.PerspectiveCamera {
 // The sprite, particle, water and sky stand-ins in one Scene so compileAsync
 // compiles them with the live scene's fog node without modifying the live
 // scene.
-function rWarmupExtras(worldmodel: model_t, live: FogScene): FogScene {
+function rWarmupExtras(worldmodel: Model, live: FogScene): FogScene {
   const extrasScene: FogScene = _extrasScene === null ?
     (_extrasScene = new THREE.Scene()) :
     _extrasScene;

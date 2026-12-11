@@ -44,7 +44,7 @@ import {
 } from "./sound.ts";
 import { sLoadSound } from "./snd_mem.ts";
 import { vec3Origin } from "../common/mathlib.ts";
-import { Mod_PointInLeaf } from "../model/model.ts";
+import { modPointInLeaf } from "../model/model.ts";
 import {
   AMBIENT_SKY,
   AMBIENT_WATER,
@@ -795,7 +795,7 @@ function sUpdateAmbientSounds(): void {
     return;
   }
 
-  const leaf = Mod_PointInLeaf(listenerOrigin, listener.worldmodel);
+  const leaf = modPointInLeaf(listenerOrigin, listener.worldmodel);
   // Ironwail: cl.forceunderwater (//v_water) filters in any leaf
   sSetUnderwaterIntensity(
     listener.forceunderwater ?
@@ -826,7 +826,7 @@ function sUpdateAmbientSounds(): void {
       continue;
     }
 
-    let vol = ambient_level.value * leaf.ambient_sound_level[i];
+    let vol = ambient_level.value * leaf.ambientSoundLevel[i];
     if (vol < 8) {
       vol = 0;
     }

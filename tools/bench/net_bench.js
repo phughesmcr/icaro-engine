@@ -49,9 +49,9 @@ import {
 } from "../../src/core/server/server.ts";
 import { MAX_NET_DRIVERS, netDrivers } from "../../src/core/net/net.ts";
 import {
-  Mod_Init,
-  Mod_RegisterUploader,
-  R_InitTextures,
+  modInit,
+  modRegisterUploader,
+  rInitTextures,
 } from "../../src/core/model/model.ts";
 import { GD_BENCH_MAPS } from "../../gamedata/game_data.ts";
 import { hostState, hostTiming } from "../../src/core/host/host_state.ts";
@@ -78,8 +78,8 @@ await bench_mount(args, () => {
   cmdInit(quakeGame.defaultCfg);
   hostInitCommands(quakeGame);
   prInit(quakeGame.progs);
-  Mod_Init();
-  R_InitTextures();
+  modInit();
+  rInitTextures();
   svInit();
   cvarRegisterVariable(campaign);
   cvarRegisterVariable(horde);
@@ -276,7 +276,7 @@ if (CLIENT) {
   await initClient();
   // Keep server spawns CPU-only so Three.js DataTexture UUID generation
   // doesn't consume Math.random() from the seeded PRNG during svSpawnServer.
-  Mod_RegisterUploader(null);
+  modRegisterUploader(null);
 }
 
 const PRED_CALLS = Number(arg("-predcalls", "2000"));
