@@ -205,6 +205,7 @@ import {
   svc_fog,
   svc_foundsecret,
   svc_icaro_ext,
+  svc_icaro_teleport,
   svc_intermission,
   svc_killedmonster,
   svc_lightstyle,
@@ -301,6 +302,7 @@ import {
   clSetServerSequence,
   clSetServerState,
   clSetValidSequence,
+  clTeleportNote,
 } from "./cl_pred.ts";
 
 // QuakeWorld model precache indices (set during clParseServerInfo)
@@ -2712,6 +2714,22 @@ function clParseSvcChokecount(_cmd: number) {
   if (cls.demoplayback === false) netDiagChoked(cls.netcon, count);
 }
 
+// Not in C (revision 9): a turn of the view, repeated until the moves say it
+// was seen (sv_teleport.ts). The first time, the view takes its angles, as
+// svc_setangle sets them, in case that was lost, and the moves made before it
+// are turned for prediction.
+const _teleportCum = new Float32Array(3);
+const _teleportAngles = new Float32Array(3);
+function clParseSvcIcaroTeleport(_cmd: number) {
+  const count = msgReadByte();
+  for (let i = 0; i < 3; i++) _teleportCum[i] = msgReadFloat();
+  for (let i = 0; i < 3; i++) _teleportAngles[i] = msgReadFloat();
+  if (cls.demoplayback) return;
+  if (clTeleportNote(count, _teleportCum)) {
+    vectorCopy(_teleportAngles, cl.viewangles);
+  }
+}
+
 function clParseSvcPacketentities(_cmd: number) {
   clParsePacketEntities(false);
 }
@@ -3290,6 +3308,7 @@ const clReaderIcaro: ClReader = {
     [svc_serversequence, clParseSvcServersequence],
     [svc_moveack, clParseSvcMoveack],
     [svc_chokecount, clParseSvcChokecount],
+    [svc_icaro_teleport, clParseSvcIcaroTeleport],
     [svc_icaro_ext, clParseSvcIcaroExt],
     [svcdp_precache, clParseSvcdpPrecache],
     [svcdp_pointparticles, clParseSvcdpPointparticles],

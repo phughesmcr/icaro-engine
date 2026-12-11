@@ -288,7 +288,8 @@ directions.
 | `svc_icaro_static`        | (new)      | 101            | Delta-from-null static, planned       |
 | `svc_moveack`             | (new)      | 102            | Revision 3: the newest move read      |
 | `svc_chokecount`          | (new)      | 103            | Revision 4: snapshots held back       |
-| (reserved)                |            | 104 to 126     | Allocated here, one row per message   |
+| `svc_icaro_teleport`      | (new)      | 104            | Revision 9: a turn of the view        |
+| (reserved)                |            | 105 to 126     | Allocated here, one row per message   |
 | `svc_icaro_ext`           | (new)      | 127            | Length-prefixed escape                |
 | `svc_achievement`         | 52         | 52             | Quake profile, KEX number             |
 | `svc_localsound`          | 56         | 56             | Quake profile, KEX number             |
@@ -382,6 +383,19 @@ string  sounds[]...   then a 0 byte
   a point, and `svcdp_trailparticles` (62) one along a line, all in
   QuakeSpasm-Spiked's layouts. The server sends them for QuakeC's
   `particleeffectnum`, `pointparticles` and `trailparticles`.
+- **Revision 9 turns moves made before a turn of the view.** When the server
+  sends `svc_setangle` (a teleport, a respawn, any QuakeC `fixangle`), it
+  numbers the turn and adds how far it turned the view from the last move's
+  angles to the turns before. `svc_icaro_teleport` (104: `byte` number,
+  3 `float` turns added up, 3 `float` angles set) goes in every datagram until
+  the client's moves carry that number, as each move in a `clc_move` now ends
+  with a `byte`, the newest turn its client had read. The server turns a move
+  made before the newest turn by the turns since (at most 63), so the moves in
+  flight while the turn reached the client go the new way; the client turns
+  its unacknowledged moves the same way for prediction
+  (`src/core/server/sv_teleport.ts`, `src/core/common/teleport_turn.ts`). Not
+  in id's C, whose moves go the old way for a round trip; MVDSV's
+  `HIGHLAGTELEPORT` turns their forward and side moves instead.
 - **Revision 1 has today's features**, on the new numbers. It includes 32-bit
   coordinates, short model and sound indexes, packet entities, `svc_playerinfo`,
   the SU and SND extension bits, and entity alpha. These are not capabilities.
