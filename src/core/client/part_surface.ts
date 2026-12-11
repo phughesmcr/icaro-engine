@@ -210,6 +210,10 @@ function drop(
  * Emits what the surfaces owe for `frametime`. The world's emit only while
  * they are seen: those with `framecount` for their `visframe`, or
  * `skyframecount` if a skyroom was drawn, from `skyorg`.
+ *
+ * Deliberate deviation: QSS moves particles in the first view drawn, so with a
+ * skyroom on screen only the surfaces its camera sees rain, and the sky
+ * outside stops. Here those of both views do.
  * @see Quakespasm-Spiked Quake/r_part_fte.c P_AddRainParticles
  */
 export function runSurfaceEmitters(
