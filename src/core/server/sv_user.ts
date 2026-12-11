@@ -22,6 +22,16 @@ import { netGetMessage } from "../net/net_main.ts";
 import { serverContext } from "../host/server_context.ts";
 import { vCalcRoll as _vCalcRoll } from "../common/v_roll.ts";
 import {
+  nqAccelerate,
+  nqAirAccelerate,
+  nqDropPunchAngle,
+  nqFriction,
+  nqFrictionProbe,
+  nqNoclipMove,
+  nqWaterMove,
+  nqWishVelocity,
+} from "../common/nq_move.ts";
+import {
   clc_delta,
   clc_disconnect,
   clc_icaro_ext,
@@ -41,17 +51,12 @@ import {
   msgReadString,
 } from "../common/common.ts";
 import {
-  angleVectors,
-  dotProduct,
   M_PI,
   vec3Origin,
   type Vec3Read,
   vectorAdd,
   vectorCopy,
-  vectorLength,
   vectorMA,
-  vectorNormalize,
-  vectorScale,
 } from "../common/mathlib.ts";
 import { ON_EPSILON, PITCH, ROLL, YAW } from "../common/engine_defs.ts";
 import {
@@ -106,19 +111,13 @@ const MAX_FORWARD = 6;
 export const sv_altnoclip = new Cvar("sv_altnoclip", "0", true);
 
 // module-level state (matching C static/global variables)
-const forward = new Float32Array(3);
-const right = new Float32Array(3);
-const up = new Float32Array(3);
-
 const wishdir = new Float32Array(3);
 let wishspeed = 0;
 
 // Cached buffers to avoid per-frame allocations (Golden Rule #4)
-const _airaccelWishvel = new Float32Array(3);
 const _idealpitchZ = new Float32Array(MAX_FORWARD);
 const _idealpitchTop = new Float32Array(3);
 const _idealpitchBottom = new Float32Array(3);
-const _watermoveWishvel = new Float32Array(3);
 const _airmoveWishvel = new Float32Array(3);
 const _clientthinkVAngle = new Float32Array(3);
 const _userfrictionStart = new Float32Array(3);
@@ -310,20 +309,12 @@ export function svSetIdealPitch(ent: Edict): void {
 
 /** @see WinQuake/sv_user.c SV_UserFriction */
 export function svUserFriction(ent: Edict): void {
-  const vel = velocity;
   const start = _userfrictionStart;
   const stop = _userfrictionStop;
-
-  const speed = Math.sqrt(vel[0] * vel[0] + vel[1] * vel[1]);
+  const speed = nqFrictionProbe(origin, velocity, ent.v.mins[2], start, stop);
   if (speed === 0) {
     return;
   }
-
-  // if the leading edge is over a dropoff, increase friction
-  start[0] = stop[0] = origin[0] + vel[0] / speed * 16;
-  start[1] = stop[1] = origin[1] + vel[1] / speed * 16;
-  start[2] = origin[2] + ent.v.mins[2];
-  stop[2] = start[2] - 34;
 
   const trace = svMove(
     start,
@@ -334,156 +325,32 @@ export function svUserFriction(ent: Edict): void {
     ent,
   );
 
-  let friction;
-  if (trace.fraction === 1.0) {
-    friction = sv_friction.value * sv_edgefriction.value;
-  } else {
-    friction = sv_friction.value;
-  }
-
-  // apply friction
-  const control = speed < sv_stopspeed.value ? sv_stopspeed.value : speed;
-  let newspeed = speed - hostTiming.hostFrametime * control * friction;
-
-  if (newspeed < 0) {
-    newspeed = 0;
-  }
-  newspeed /= speed;
-
-  vel[0] = vel[0] * newspeed;
-  vel[1] = vel[1] * newspeed;
-  vel[2] = vel[2] * newspeed;
-}
-
-/** @see WinQuake/sv_user.c SV_Accelerate */
-export function svAccelerate(): void {
-  const currentspeed = dotProduct(velocity, wishdir);
-  const addspeed = wishspeed - currentspeed;
-  if (addspeed <= 0) {
-    return;
-  }
-  let accelspeed = sv_accelerate.value * hostTiming.hostFrametime * wishspeed;
-  if (accelspeed > addspeed) {
-    accelspeed = addspeed;
-  }
-
-  for (let i = 0; i < 3; i++) {
-    velocity[i] += accelspeed * wishdir[i];
-  }
-}
-
-/** @see WinQuake/sv_user.c SV_AirAccelerate */
-function svAirAccelerate(wishveloc: ArrayLike<number>): void {
-  // Use cached buffer instead of allocating per-call
-  _airaccelWishvel[0] = wishveloc[0];
-  _airaccelWishvel[1] = wishveloc[1];
-  _airaccelWishvel[2] = wishveloc[2];
-
-  let wishspd = vectorNormalize(_airaccelWishvel);
-  if (wishspd > 30) {
-    wishspd = 30;
-  }
-  const currentspeed = dotProduct(velocity, _airaccelWishvel);
-  const addspeed = wishspd - currentspeed;
-  if (addspeed <= 0) {
-    return;
-  }
-  // C code intentionally uses module-level wishspeed (not local wishspd)
-  let accelspeed = sv_accelerate.value * wishspeed * hostTiming.hostFrametime;
-  if (accelspeed > addspeed) {
-    accelspeed = addspeed;
-  }
-
-  for (let i = 0; i < 3; i++) {
-    velocity[i] += accelspeed * _airaccelWishvel[i];
-  }
-}
-
-/** @see WinQuake/sv_user.c DropPunchAngle */
-function dropPunchAngle(ent: Edict): void {
-  let len = vectorNormalize(ent.v.punchangle);
-
-  len -= 10 * hostTiming.hostFrametime;
-  if (len < 0) {
-    len = 0;
-  }
-  vectorScale(
-    ent.v.punchangle,
-    len,
-    ent.v.punchangle,
+  nqFriction(
+    velocity,
+    speed,
+    trace.fraction === 1.0,
+    sv_friction.value,
+    sv_edgefriction.value,
+    sv_stopspeed.value,
+    hostTiming.hostFrametime,
   );
 }
 
 /** @see WinQuake/sv_user.c SV_WaterMove */
 export function svWaterMove(ent: Edict, onladder = false): void {
-  // Use cached buffer instead of allocating per-call
-  const wishvel = _watermoveWishvel;
-
-  // user intentions
-  angleVectors(ent.v.v_angle, forward, right, up);
-
-  for (let i = 0; i < 3; i++) {
-    wishvel[i] = forward[i] * cmd.forwardmove + right[i] * cmd.sidemove;
-  }
-
-  // Quakespasm-Spiked sv_user.c SV_WaterMove: climbing
-  if (onladder) {
-    wishvel[2] *= 1 + Math.abs(wishvel[2] / 200) * 9; // exaggerate vertical
-    if (ent.v.button2) {
-      wishvel[2] += 400; // jump climbs (turn around and move off to fall)
-    }
-  }
-
-  if (
-    cmd.forwardmove === 0 && cmd.sidemove === 0 && cmd.upmove === 0 &&
-    !onladder
-  ) {
-    wishvel[2] -= 60; // drift towards bottom
-  } else {
-    wishvel[2] += cmd.upmove;
-  }
-
-  let _wishspeed = vectorLength(wishvel);
-  if (_wishspeed > sv_maxspeed.value) {
-    vectorScale(wishvel, sv_maxspeed.value / _wishspeed, wishvel);
-    _wishspeed = sv_maxspeed.value;
-  }
-
-  _wishspeed *= 0.7;
-
-  // water friction
-  const speed = vectorLength(velocity);
-  let newspeed;
-  if (speed) {
-    newspeed = speed - hostTiming.hostFrametime * speed * sv_friction.value;
-    if (newspeed < 0) {
-      newspeed = 0;
-    }
-    vectorScale(velocity, newspeed / speed, velocity);
-  } else {
-    newspeed = 0;
-  }
-
-  // water acceleration
-  if (_wishspeed === 0) {
-    return;
-  }
-
-  const addspeed = _wishspeed - newspeed;
-  if (addspeed <= 0) {
-    return;
-  }
-
-  vectorNormalize(wishvel);
-  let accelspeed = sv_accelerate.value * _wishspeed *
-    hostTiming.hostFrametime;
-  if (accelspeed > addspeed) {
-    accelspeed = addspeed;
-  }
-
-  for (let i = 0; i < 3; i++) {
-    velocity[i] += accelspeed * wishvel[i];
-  }
+  nqWaterMove(
+    velocity,
+    ent.v.v_angle,
+    cmd.forwardmove,
+    cmd.sidemove,
+    cmd.upmove,
+    onladder,
+    ent.v.button2 !== 0,
+    sv_maxspeed.value,
+    sv_friction.value,
+    sv_accelerate.value,
+    hostTiming.hostFrametime,
+  );
 }
 
 /** @see WinQuake/sv_user.c SV_WaterJump */
@@ -501,65 +368,44 @@ function svWaterJump(ent: Edict): void {
   ent.v.velocity[1] = ent.v.movedir[1];
 }
 
-// svNoclipMove -- johnfitz
-//
-// new, alternate noclip. old noclip is still handled in svAirMove
-/** @see QuakeSpasm Quake/sv_user.c SV_NoclipMove */
-function svNoclipMove(ent: Edict): void {
-  angleVectors(ent.v.v_angle, forward, right, up);
-
-  velocity[0] = forward[0] * cmd.forwardmove + right[0] * cmd.sidemove;
-  velocity[1] = forward[1] * cmd.forwardmove + right[1] * cmd.sidemove;
-  velocity[2] = forward[2] * cmd.forwardmove + right[2] * cmd.sidemove;
-  velocity[2] += cmd.upmove * 2; // doubled to match running speed
-
-  if (vectorLength(velocity) > sv_maxspeed.value) {
-    vectorNormalize(velocity);
-    vectorScale(velocity, sv_maxspeed.value, velocity);
-  }
-}
-
 /** @see WinQuake/sv_user.c SV_AirMove */
 export function svAirMove(ent: Edict): void {
   // Use cached buffer instead of allocating per-call
   const wishvel = _airmoveWishvel;
 
-  angleVectors(ent.v.angles, forward, right, up);
-
-  let fmove = cmd.forwardmove;
-  const smove = cmd.sidemove;
-
-  // hack to not let you back into teleporter
-  if (sv.time < ent.v.teleport_time && fmove < 0) {
-    fmove = 0;
-  }
-
-  for (let i = 0; i < 3; i++) {
-    wishvel[i] = forward[i] * fmove + right[i] * smove;
-  }
-
-  if ((ent.v.movetype | 0) !== MOVETYPE_WALK) {
-    wishvel[2] = cmd.upmove;
-  } else {
-    wishvel[2] = 0;
-  }
-
-  vectorCopy(wishvel, wishdir);
-  wishspeed = vectorNormalize(wishdir);
-  if (wishspeed > sv_maxspeed.value) {
-    vectorScale(wishvel, sv_maxspeed.value / wishspeed, wishvel);
-    wishspeed = sv_maxspeed.value;
-  }
+  wishspeed = nqWishVelocity(
+    ent.v.angles,
+    cmd.forwardmove,
+    cmd.sidemove,
+    cmd.upmove,
+    sv.time < ent.v.teleport_time, // don't let you back into teleporter
+    (ent.v.movetype | 0) === MOVETYPE_WALK,
+    sv_maxspeed.value,
+    wishvel,
+    wishdir,
+  );
 
   if (ent.v.movetype === MOVETYPE_NOCLIP) {
     // noclip
     vectorCopy(wishvel, velocity);
   } else if (onground) {
     svUserFriction(ent);
-    svAccelerate();
+    nqAccelerate(
+      velocity,
+      wishdir,
+      wishspeed,
+      sv_accelerate.value,
+      hostTiming.hostFrametime,
+    );
   } else {
     // not on ground, so little effect on velocity
-    svAirAccelerate(wishvel);
+    nqAirAccelerate(
+      velocity,
+      wishvel,
+      wishspeed,
+      sv_accelerate.value,
+      hostTiming.hostFrametime,
+    );
   }
 }
 
@@ -582,7 +428,7 @@ export function svClientThink(client: Client): void {
   origin = ent.v.origin;
   velocity = ent.v.velocity;
 
-  dropPunchAngle(ent);
+  nqDropPunchAngle(ent.v.punchangle, hostTiming.hostFrametime);
 
   // if dead, behave differently
   if (ent.v.health <= 0) {
@@ -621,7 +467,15 @@ export function svClientThink(client: Client): void {
     ent.v.movetype === MOVETYPE_NOCLIP &&
     sv_altnoclip.value !== 0
   ) {
-    svNoclipMove(ent);
+    // johnfitz SV_NoclipMove
+    nqNoclipMove(
+      velocity,
+      ent.v.v_angle,
+      cmd.forwardmove,
+      cmd.sidemove,
+      cmd.upmove,
+      sv_maxspeed.value,
+    );
     return;
   }
 
