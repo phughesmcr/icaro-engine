@@ -1,4 +1,4 @@
-// Origin: Quakespasm-Spiked Quake/r_part_fte.c
+// Origin: Quakespasm-Spiked Quake/r_part_fte.c; FTEQW engine/client/p_script.c
 /**
  * Scripted particles: FTE's `r_part` types and DarkPlaces's effectinfo ones,
  * loaded from the configs named by `r_particledesc`, and the DarkPlaces rain
@@ -64,6 +64,13 @@ import {
   pscriptUpdateDecals,
   r_part_maxdecals,
 } from "./part_decal.ts";
+import {
+  addStain,
+  lessenStains,
+  r_bloodstains,
+  r_stains,
+  stainRegisterCvars,
+} from "./part_stain.ts";
 import type { Entity } from "../common/engine_defs.ts";
 import { d_8to24table } from "../../platform/vid_state.ts";
 import { Mod_PointInLeaf } from "../model/model.ts";
@@ -276,10 +283,11 @@ function partInfoF(): void {
   let traces = 0;
   conPrintf("Running effects:\n");
   for (const [t, e] of live) {
-    if (t.clipType !== null) traces += e.particles;
+    if (t.clipType !== null || t.stainOnImpact !== 0) traces += e.particles;
     conPrintf(
       "Type " + t.key + "\n\t" + e.particles + " particles" +
-        (t.clipType === null ? "" : "(+traceline)") + ", " + e.decals +
+        (t.clipType === null && t.stainOnImpact === 0 ? "" : "(+traceline)") +
+        ", " + e.decals +
         " decals\n",
     );
   }
@@ -297,6 +305,7 @@ function partInfoF(): void {
 export function pscriptInit(): void {
   cvarRegisterVariable(r_part_density);
   cvarRegisterVariable(r_bouncysparks);
+  stainRegisterCvars();
   cvarRegisterVariable(r_particle_tracelimit);
   cvarRegisterVariable(r_part_maxdecals);
   cvarRegisterVariable(r_part_sparks);
@@ -916,6 +925,14 @@ function parseKey(t: ParticleType, key: string, args: string[]): void {
     case "cliptype":
       t.clipType = typeKey(t.config, args[0] ?? "");
       break;
+    // FTE's: QSS reads `stains` and compiles its use out
+    case "stains":
+      t.stainOnImpact = Number(args[0]) || 0;
+      break;
+    case "spawnstain":
+      t.stainRadius = Number(args[0]) || 0;
+      for (let i = 0; i < 3; i++) t.stainRgb[i] = Number(args[i + 1]) || 0;
+      break;
     case "underwater":
     case "notunderwater":
       parseFluids(t, key === "underwater", args);
@@ -1313,6 +1330,7 @@ export function pscriptClearParticles(): void {
   emitterWait.clear();
   pscriptClearDecals();
   pscriptClearRunList();
+  brushCount = -1;
   types.clear();
   forgetLookups();
   loadedDesc = null;
@@ -1531,6 +1549,88 @@ function effectSpawned(
     spawnLight(org, t, time, key);
   }
   if (t.sounds.length > 0) playSound(org, t.sounds);
+  if (t.stainRadius !== 0 && loadedWorld !== null) {
+    const rgb = t.stainRgb;
+    stain(loadedWorld, org, rgb[0], rgb[1], rgb[2], t.stainRadius);
+  }
+}
+
+/** A stain on the world and the brush entities of this frame */
+function stain(
+  world: model_t,
+  org: ArrayLike<number>,
+  red: number,
+  green: number,
+  blue: number,
+  radius: number,
+): void {
+  if (brushCount < 0) gatherBrushes(world);
+  addStain(world, org, red, green, blue, radius, brushes, brushCount);
+}
+
+/**
+ * The stain particle `n` leaves at `_hit`: a blood colour is what it takes
+ * from the other two channels
+ * @see FTEQW engine/client/p_script.c P_DrawParticleTypes
+ */
+function stainHit(world: model_t, n: number, size: number): void {
+  const c = n * 4;
+  const r = particles.rgba[c];
+  const g = particles.rgba[c + 1];
+  const b = particles.rgba[c + 2];
+  stain(
+    world,
+    _hit,
+    (g + b) * -10,
+    (r + b) * -10,
+    (r + g) * -10,
+    30 * particles.rgba[c + 3] * size * r_bloodstains.value,
+  );
+}
+
+/**
+ * A `stains` type that does not bounce traces as it goes, and its particle
+ * ends in the stain it makes. Past the frame's trace limit it moves on.
+ * @see FTEQW engine/client/p_script.c P_DrawParticleTypes
+ */
+function stainsAway(
+  world: model_t,
+  n: number,
+  t: ParticleType,
+  mayTrace: boolean,
+): void {
+  const p = particles;
+  const o = n * 3;
+  for (let j = 0; j < 3; j++) {
+    _start[j] = p.oldOrg[o + j];
+    _end[j] = p.org[o + j];
+    p.oldOrg[o + j] = p.org[o + j];
+  }
+  if (!mayTrace || !traceBrushes(world)) return;
+  if (t.stainOnImpact > 0) {
+    stainHit(world, n, t.stainOnImpact);
+  } else {
+    // a negative one takes the particle's own colour out of the light
+    const c = n * 4;
+    stain(
+      world,
+      _hit,
+      -p.rgba[c],
+      -p.rgba[c + 1],
+      -p.rgba[c + 2],
+      p.scale[n] * -t.stainOnImpact * r_bloodstains.value,
+    );
+  }
+  remove(n);
+}
+
+/** Whether particle `n` is far enough from its last trace to trace again */
+function movedToTrace(n: number): boolean {
+  const o = n * 3;
+  const dx = particles.org[o] - particles.oldOrg[o];
+  const dy = particles.org[o + 1] - particles.oldOrg[o + 1];
+  const dz = particles.org[o + 2] - particles.oldOrg[o + 2];
+  return dx * dx + dy * dy + dz * dz > 100;
 }
 
 /** One of `sounds`, picked by weight */
@@ -2565,6 +2665,7 @@ export function pscriptUpdateParticles(
   const p = particles;
   if (frametime <= 0) return;
   pscriptUpdateDecals(frametime, time);
+  lessenStains(frametime);
   let traces = r_particle_tracelimit.value;
   const bounces = r_bouncysparks.value !== 0;
   // a full pool gives some up, so that new effects show
@@ -2626,13 +2727,17 @@ export function pscriptUpdateParticles(
     if (emits) emitFrom(n, t, frametime, time);
 
     if (world === null) continue;
-    if (t.clipType === null || !bounces) continue;
+    // with r_stains 0, the default, particles fly as in QSS, which compiles
+    // this out; FTE would still trace and remove them
+    const stains = t.stainOnImpact !== 0 && r_stains.value > 0 &&
+      r_bloodstains.value > 0;
+    if (t.clipType === null || !bounces) {
+      if (stains && movedToTrace(n)) stainsAway(world, n, t, traces-- > 0);
+      continue;
+    }
 
     // trace once the particle has moved far enough to be worth it
-    const dx = p.org[o] - p.oldOrg[o];
-    const dy = p.org[o + 1] - p.oldOrg[o + 1];
-    const dz = p.org[o + 2] - p.oldOrg[o + 2];
-    if (t.clipBounce !== 0 && dx * dx + dy * dy + dz * dz <= 100) continue;
+    if (t.clipBounce !== 0 && !movedToTrace(n)) continue;
     for (let j = 0; j < 3; j++) {
       _start[j] = p.oldOrg[o + j];
       _end[j] = p.org[o + j];
@@ -2640,6 +2745,7 @@ export function pscriptUpdateParticles(
     }
     // past the limit it moves on untraced, as in C
     if (traces-- <= 0 || !traceBrushes(world)) continue;
+    if (stains) stainHit(world, n, 1);
 
     if (t.splat) {
       // as QSS, about where the particle got to, which may be past the surface

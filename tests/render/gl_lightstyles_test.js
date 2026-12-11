@@ -12,6 +12,9 @@ const gl_world_meshes = await import("../../src/render/gl_world_meshes.ts");
 
 await import("../../src/render/gl_rmain.ts");
 const gl_rlight = await import("../../src/render/gl_rlight.ts");
+const { r_stains, stainChangedSurfaces } = await import(
+  "../../src/core/client/part_stain.ts"
+);
 const glquake = await import("../../src/render/glquake.ts");
 const mats = await import("../../src/render/gl_materials.ts");
 const { rState } = await import("../../src/render/r_state.ts");
@@ -353,4 +356,54 @@ Deno.test("lmStyles carries a surface's styles up to the first 255", () => {
     "3,1,255,255,3,1,255,255,3,1,255,255",
     "per vertex",
   );
+});
+
+Deno.test("a stain darkens a surface's planes, and fades back to its light", () => {
+  const saved = r_stains.value;
+  try {
+    r_stains.value = 1;
+    for (const litfile of [true, false]) {
+      // mono samples of a map without a .lit still get colour planes
+      const surf = makeSurface([0, 1], litfile, 43);
+      withWorld(litfile, [surf], (world) => {
+        const planes = () => [0, 1].map((p) => TL_PlaneData(0, p).slice());
+        const before = planes();
+        surf.stain = new Uint8Array(SIZE * 3).fill(255);
+        surf.stain.set([255, 128, 0], 0);
+        surf.stained = true;
+        surf.stainChanged = true;
+        stainChangedSurfaces.push(surf);
+        drawFrame(world, 0.33);
+        const after = planes();
+        for (let p = 0; p < 2; p++) {
+          assertEqual(after[p][0], (127 + before[p][0] * 255) >> 8, "red");
+          assertEqual(after[p][1], (127 + before[p][1] * 128) >> 8, "green");
+          assertEqual(after[p][2], 0, "blue");
+        }
+
+        // faded away: the samples are written as they were
+        surf.stained = false;
+        surf.stainChanged = true;
+        stainChangedSurfaces.push(surf);
+        drawFrame(world, 0.33);
+        assertEqual(planes().join(), before.join());
+      });
+    }
+  } finally {
+    r_stains.value = saved;
+  }
+});
+
+Deno.test("turned on during a mono map, r_stains darkens it in grey", () => {
+  const surf = makeSurface([0], false, 44);
+  withWorld(false, [surf], (world) => {
+    const before = TL_PlaneData(0, 0)[0];
+    surf.stain = new Uint8Array(SIZE * 3).fill(255);
+    surf.stain.set([255, 90, 0], 0);
+    surf.stained = true;
+    surf.stainChanged = true;
+    stainChangedSurfaces.push(surf);
+    drawFrame(world, 0.33);
+    assertEqual(TL_PlaneData(0, 0)[0], (127 + before * 115) >> 8);
+  });
 });

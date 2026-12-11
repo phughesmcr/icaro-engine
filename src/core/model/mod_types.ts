@@ -533,6 +533,12 @@ export class msurface_t {
   lightmaptexturenum = 0;
   /** True if dynamic light contribution is currently baked into the cached lightmap. */
   cached_dlight = false;
+  /** An RGB multiplier of the light a luxel (part_stain.ts), from the first stain on. */
+  stain: Uint8Array | null = null;
+  /** Whether `stain` still darkens anything. */
+  stained = false;
+  /** Whether the renderer has yet to apply `stain`. */
+  stainChanged = false;
   /** Reference to the model's `lightdata` buffer containing this face's lightmap samples. */
   samples: Uint8Array | null = null;
   /** Byte offset into `samples` where this surface's lightmap data begins. */

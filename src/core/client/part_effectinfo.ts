@@ -1,7 +1,7 @@
 // Origin: Quakespasm-Spiked Quake/r_part_fte.c
 /**
  * DarkPlaces `effectinfo.txt`, read into scripted particle types as QSS reads
- * it. Not ported, so those keys do nothing: stains,
+ * it. Not ported, so those keys do nothing: stains (FTE skips them here too),
  * liquidfriction, lightshadow, lightcubemapnum, lightcorona.
  */
 

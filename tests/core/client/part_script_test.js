@@ -3,6 +3,12 @@ import {
   pscriptEnterRunList,
   runList,
 } from "../../../src/core/client/part_type.ts";
+import {
+  r_bloodstains,
+  r_stains,
+  wipeStains,
+} from "../../../src/core/client/part_stain.ts";
+import { msurface_t } from "../../../src/core/model/mod_types.ts";
 import { addFakePack, makeWav, withSound } from "../../support/fake_audio.js";
 import { assert, assertEqual, assertNear } from "../../support/assert.js";
 import {
@@ -1414,4 +1420,131 @@ Deno.test("syncfield spawns around the model normals", () => {
     const r = Math.hypot(...particles.org.subarray(n * 3, n * 3 + 3));
     assert(r > 83.9 && r < 116.1, "particle " + n + " at " + r);
   }
+});
+
+/** floorWorld with a lit surface, 64x64 at the origin, to stain */
+function stainableWorld() {
+  const world = floorWorld();
+  const plane = world.hulls[0].planes[0];
+  const surf = Object.assign(new msurface_t(), {
+    plane,
+    texinfo: { vecs: [[1, 0, 0, 0], [0, 1, 0, 0]] },
+    extents: [64, 64],
+    texturemins: [0, 0],
+    lmshift: 4,
+  });
+  const leaf = { contents: -1 };
+  world.nodes = [{
+    contents: 0,
+    plane,
+    children: [leaf, leaf],
+    firstsurface: 0,
+    numsurfaces: 1,
+  }];
+  world.surfaces = [surf];
+  return { world, surf };
+}
+
+const STAINS = `r_part spray
+{
+  count 1
+  die 10
+  rgb 255 0 0
+  velbias 0 0 -400
+  stains 1
+}
+r_part bounce
+{
+  count 1
+  die 10
+  rgb 255 0 0
+  velbias 0 0 -400
+  stains 1
+  cliptype bounce
+}
+r_part pool
+{
+  count 1
+  die 10
+  spawnstain 30 0 -1 -1
+}
+`;
+
+function withStains(fn) {
+  const saved = r_stains.value;
+  const { world, surf } = stainableWorld();
+  try {
+    r_stains.value = 1;
+    wipeStains();
+    withConfig(world, () => {
+      pscriptParseParticleEffectFile("test", STAINS);
+      particles.count = 0;
+      fn(world, surf, (name) =>
+        pscriptRunEffect(
+          world,
+          name,
+          new Float32Array([32, 32, 20]),
+          null,
+          1,
+          1,
+        ));
+    });
+  } finally {
+    wipeStains();
+    r_stains.value = saved;
+  }
+}
+
+Deno.test("spawnstain stains where an effect starts", () => {
+  withStains((_world, surf, run) => {
+    run("pool");
+    assert(surf.stained);
+    // 30 less the 20 above the floor, times -1
+    assertEqual(surf.stain[(2 * 5 + 2) * 3 + 1], 245);
+    assertEqual(surf.stain[(2 * 5 + 2) * 3], 255);
+  });
+});
+
+Deno.test("a stains particle ends in its stain, or bounces off it", () => {
+  withStains((world, surf, run) => {
+    run("spray");
+    pscriptUpdateParticles(world, 0.06, 1.06);
+    assert(surf.stained, "stained where it hit");
+    assertEqual(particles.count, 0, "and is gone");
+    // a red particle takes the green and blue out of the light
+    const middle = (2 * 5 + 2) * 3;
+    assertEqual(surf.stain[middle], 255);
+    assert(surf.stain[middle + 1] < 255 && surf.stain[middle + 2] < 255);
+
+    wipeStains();
+    run("bounce");
+    pscriptUpdateParticles(world, 0.06, 1.06);
+    assert(surf.stained);
+    assertEqual(particles.count, 1, "a clipped one goes on");
+  });
+});
+
+Deno.test("r_bloodstains 0 leaves a stains particle to fly on", () => {
+  const saved = r_bloodstains.value;
+  try {
+    r_bloodstains.value = 0;
+    withStains((world, surf, run) => {
+      run("spray");
+      pscriptUpdateParticles(world, 0.06, 1.06);
+      assertEqual(surf.stain, null);
+      assertEqual(particles.count, 1);
+    });
+  } finally {
+    r_bloodstains.value = saved;
+  }
+});
+
+Deno.test("r_stains 0 leaves a stains particle to fly on, as QSS does", () => {
+  withStains((world, surf, run) => {
+    r_stains.value = 0;
+    run("spray");
+    pscriptUpdateParticles(world, 0.06, 1.06);
+    assertEqual(surf.stain, null);
+    assertEqual(particles.count, 1);
+  });
 });

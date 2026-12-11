@@ -772,7 +772,7 @@ server still hosts 16.
 
 Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 
-#### N15. Point particles and scripted effects **Fixed (#878, #884, #886, #887, #889, #892, #893, #909, #912, #916, #919, #920, #922, #927, #929, #930, #937, #938, #939, #943, #944, #947, #948, #949, #950, #951, #954, #956, #960, #967, #968, #969)**
+#### N15. Point particles and scripted effects **Fixed (#878, #884, #886, #887, #889, #892, #893, #909, #912, #916, #919, #920, #922, #927, #929, #930, #937, #938, #939, #943, #944, #947, #948, #949, #950, #951, #954, #956, #960, #967, #968, #969, #970)**
 
 - **Area:** QuakeC, Client and Renderer. **Kind:** extension. Merges the
   QuakeC (`FTE_SV_POINTPARTICLES`, `DP_ENT_TRAILEFFECTNUM`) and renderer
@@ -833,7 +833,7 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 - **Part 11 (#919):** clipped decals (`type decal`/`cdecal`, `clippeddecal`,
   `r_decal_noperpendicular`) on the world and brush entities, and the ones
   DarkPlaces blood leaves where it hits. Stains are not ported: QSS compiles
-  them out (`#if UNSUPPORTED`).
+  them out (`#if UNSUPPORTED`). Part 33 adds FTE's.
 - **Part 12 (#920):** rain and snow from surfaces (a `tex_<texture>` effect or the
   worldspawn's `_texpart_<texture>` key, `rainfrequency`, `r_part_rain` and
   `r_part_rain_quantity`). Still unported from `r_part_fte.c`: the trails
@@ -895,6 +895,12 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 - **Part 32 (#969):** QSS's draw order (what darkens, then what covers, then what
   adds; type by type in activation order, decals with them), `spawnmode
   syncfield` and `r_part_maxdecals`.
+- **Part 33 (#970):** lightmap stains, a deliberate addition that follows FTEQW
+  (commit f09ac7c), not QSS: `r_stains` (0, so off), `r_stainfadetime`,
+  `r_stainfadeammount`, `r_bloodstains` and `r_part`'s `stains` and
+  `spawnstain`. Not ported: the temp entities' stains (`cl_legacystains`),
+  CSQC's, and those of one-frame (`die 0`) types, whose trace in FTE starts
+  from an unset point.
 
 #### N16. Rain and snow (`DP_TE_PARTICLERAIN`, `DP_TE_PARTICLESNOW`) **Fixed (#878, #892)**
 
