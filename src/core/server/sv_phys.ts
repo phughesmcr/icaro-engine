@@ -8,7 +8,6 @@ import { Cvar } from "../console/cvar_registry.ts";
 import { sv_gravity } from "../common/phys_cvars.ts";
 import {
   angleVectors,
-  crossProduct,
   dotProduct,
   vec3Origin,
   vectorAdd,
@@ -79,8 +78,14 @@ import {
 import { svStartSound } from "./sv_send.ts";
 import { hostTiming } from "../host/host_state.ts";
 import { prGlobalStruct } from "../progs/progs_state.ts";
+import {
+  nqClipVelocity,
+  nqFlyMove,
+  type NqMover,
+  nqWalkMove,
+} from "../common/nq_phys.ts";
 import type { Edict } from "../progs/progs.ts";
-import type { Vec3Read, Vec3Write } from "../common/mathlib.ts";
+import type { Vec3Read } from "../common/mathlib.ts";
 
 // pushmove objects do not obey gravity, and do not interact with each other or
 // trigger fields, but block normal movement and push normal objects when they move.
@@ -96,21 +101,6 @@ import type { Vec3Read, Vec3Write } from "../common/mathlib.ts";
 // flying/floating monsters are SOLID_SLIDEBOX and MOVETYPE_FLY
 //
 // solid_edge items only clip against bsp models.
-
-const STOP_EPSILON = 0.1;
-const MAX_CLIP_PLANES = 5;
-const STEPSIZE = 18;
-
-// Cached buffers for svFlyMove to avoid per-call allocations (Golden Rule #4)
-const _flymoveOriginalVelocity = new Float32Array(3);
-const _flymovePrimalVelocity = new Float32Array(3);
-const _flymoveNewVelocity = new Float32Array(3);
-const _flymoveDir = new Float32Array(3);
-const _flymoveEnd = new Float32Array(3);
-const _flymovePlanes: Float32Array[] = [];
-for (let i = 0; i < MAX_CLIP_PLANES; i++) {
-  _flymovePlanes[i] = new Float32Array(3);
-}
 
 // Cached buffer for svPushEntity (Golden Rule #4)
 const _pushentityEnd = new Float32Array(3);
@@ -141,45 +131,6 @@ const _checkstuckOrg = new Float32Array(3);
 const _checkwaterPoint = new Float32Array(3);
 const _ladderAhead = new Float32Array(3);
 const _inpusherTrace = new Trace();
-
-// Cached buffers for svWallFriction (Golden Rule #4)
-const _wallfrictionForward = new Float32Array(3);
-const _wallfrictionRight = new Float32Array(3);
-const _wallfrictionUp = new Float32Array(3);
-const _wallfrictionInto = new Float32Array(3);
-const _wallfrictionSide = new Float32Array(3);
-
-// Cached buffers for svTryUnstick (Golden Rule #4)
-const _tryunstickOldorg = new Float32Array(3);
-const _tryunstickDir = new Float32Array(3);
-const _tryunstickSteptrace = svAllocStepTrace();
-
-// Cached buffers for svWalkMove (Golden Rule #4)
-const _walkmoveUpmove = new Float32Array(3);
-const _walkmoveDownmove = new Float32Array(3);
-const _walkmoveOldorg = new Float32Array(3);
-const _walkmoveOldvel = new Float32Array(3);
-const _walkmoveNosteporg = new Float32Array(3);
-const _walkmoveNostepvel = new Float32Array(3);
-// C keeps steptrace on SV_WalkMove's stack and SV_FlyMove copies the trace into
-// it by value, so a second svFlyMove that never hits a wall leaves the first
-// move's trace in place. One persistent Trace does the same here.
-const _walkmoveSteptrace = svAllocStepTrace();
-
-// Same shape as world.ts Trace, written out from when this module could
-// load before world.ts (an import cycle, now gone).
-function svAllocStepTrace(): Trace {
-  return {
-    allsolid: false,
-    startsolid: false,
-    inopen: false,
-    inwater: false,
-    fraction: 1.0,
-    endpos: new Float32Array(3),
-    plane: { normal: new Float32Array(3), dist: 0 },
-    ent: null,
-  };
-}
 
 // Cached buffer for svPhysicsToss (Golden Rule #4)
 const _tossMove = new Float32Array(3);
@@ -462,194 +413,69 @@ export function svImpact(e1: Edict, e2: Edict): void {
 }
 
 /**
- * Slide off of the impacting object
- * returns the blocked flags (1 = floor, 2 = step / wall)
- * @see WinQuake/sv_phys.c ClipVelocity
+ * What SV_FlyMove and SV_WalkMove (nq_phys.ts, shared with the client's
+ * prediction) do with an edict: trace against the world's edicts, run touch
+ * and impact functions, and keep FL_ONGROUND and groundentity
  */
-function clipVelocity(
-  _in: Vec3Read,
-  normal: Vec3Read,
-  out: Vec3Write,
-  overbounce: number,
-): number {
-  let blocked = 0;
-
-  if (normal[2] > 0) {
-    blocked |= 1; // floor
-  }
-  if (normal[2] === 0) {
-    blocked |= 2; // step
-  }
-
-  const backoff = dotProduct(_in, normal) * overbounce;
-
-  for (let i = 0; i < 3; i++) {
-    const change = normal[i] * backoff;
-    out[i] = _in[i] - change;
-    if (out[i] > -STOP_EPSILON && out[i] < STOP_EPSILON) {
-      out[i] = 0;
-    }
-  }
-
-  return blocked;
-}
-
-/**
- * The basic solid body movement clip that slides along multiple planes
- * Returns the clipflags if the velocity was modified (hit something solid)
- * 1 = floor
- * 2 = wall / step
- * 4 = dead stop
- * If steptrace is not null, the trace of any vertical wall hit will be stored
- * @see WinQuake/sv_phys.c SV_FlyMove
- */
-export function svFlyMove(
-  ent: Edict,
-  time: number,
-  steptrace: Trace | null,
-): number {
-  const numbumps = 4;
-
-  let blocked = 0;
-  // Use cached buffers instead of allocating per-call
-  const originalVelocity = _flymoveOriginalVelocity;
-  const primalVelocity = _flymovePrimalVelocity;
-  const newVelocity = _flymoveNewVelocity;
-  const dir = _flymoveDir;
-  const end = _flymoveEnd;
-  const planes = _flymovePlanes;
-
-  vectorCopy(ent.v.velocity, originalVelocity);
-  vectorCopy(ent.v.velocity, primalVelocity);
-  let numplanes = 0;
-
-  let timeLeft = time;
-
-  for (let bumpcount = 0; bumpcount < numbumps; bumpcount++) {
-    if (
-      ent.v.velocity[0] === 0 && ent.v.velocity[1] === 0 &&
-      ent.v.velocity[2] === 0
-    ) {
-      break;
-    }
-
-    for (let i = 0; i < 3; i++) {
-      end[i] = ent.v.origin[i] + timeLeft * ent.v.velocity[i];
-    }
-
-    const trace = svMove(
-      ent.v.origin,
-      ent.v.mins,
-      ent.v.maxs,
-      end,
-      MOVE_NORMAL,
-      ent,
-    );
-
-    if (trace.allsolid) {
-      // entity is trapped in another solid
-      vectorCopy(vec3Origin, ent.v.velocity);
-      return 3;
-    }
-
-    if (trace.fraction > 0) {
-      // actually covered some distance
-      vectorCopy(trace.endpos, ent.v.origin);
-      vectorCopy(ent.v.velocity, originalVelocity);
-      numplanes = 0;
-    }
-
-    if (trace.fraction === 1) {
-      break; // moved the entire distance
-    }
-
+const SV_MOVER: NqMover<Edict, Trace> = {
+  trace(ent, start, end) {
+    return svMove(start, ent.v.mins, ent.v.maxs, end, MOVE_NORMAL, ent);
+  },
+  push(ent, push) {
+    return svPushEntity(ent, push);
+  },
+  hit(ent, trace) {
     if (trace.ent == null) {
       sysError("SV_FlyMove: !trace.ent");
     }
 
-    if (trace.plane.normal[2] > 0.7) {
-      blocked |= 1; // floor
-      if (trace.ent.v.solid === SOLID_BSP) {
-        ent.v.flags = (ent.v.flags | 0) | FL_ONGROUND;
-        ent.v.groundentity = prEdictToProg(trace.ent);
-      }
+    if (trace.plane.normal[2] > 0.7 && trace.ent.v.solid === SOLID_BSP) {
+      ent.v.flags = (ent.v.flags | 0) | FL_ONGROUND;
+      ent.v.groundentity = prEdictToProg(trace.ent);
     }
-
-    if (trace.plane.normal[2] === 0) {
-      blocked |= 2; // step
-      if (steptrace) {
-        // save for player extrafriction (C: *steptrace = trace, a struct copy)
-        steptrace.allsolid = trace.allsolid;
-        steptrace.startsolid = trace.startsolid;
-        steptrace.inopen = trace.inopen;
-        steptrace.inwater = trace.inwater;
-        steptrace.fraction = trace.fraction;
-        vectorCopy(trace.endpos, steptrace.endpos);
-        vectorCopy(trace.plane.normal, steptrace.plane.normal);
-        steptrace.plane.dist = trace.plane.dist;
-        steptrace.ent = trace.ent;
-      }
+  },
+  impact(ent, trace) {
+    svImpact(ent, trace.ent!);
+    return !ent.free;
+  },
+  onGround(ent) {
+    return ((ent.v.flags | 0) & FL_ONGROUND) !== 0;
+  },
+  leaveGround(ent) {
+    ent.v.flags = (ent.v.flags | 0) & ~FL_ONGROUND;
+  },
+  waterlevel(ent) {
+    return ent.v.waterlevel;
+  },
+  canStep(ent) {
+    if (ent.v.movetype !== MOVETYPE_WALK) {
+      return false; // gibbed by a trigger
     }
-
-    // run the impact function
-    svImpact(ent, trace.ent);
-    if (ent.free) {
-      break; // removed by the impact function
+    if (sv_nostep.value) {
+      return false;
     }
-
-    timeLeft -= timeLeft * trace.fraction;
-
-    // cliped to another plane
-    if (numplanes >= MAX_CLIP_PLANES) {
-      // this shouldn't really happen
-      vectorCopy(vec3Origin, ent.v.velocity);
-      return 3;
+    // Deviation from id's WinQuake/sv_phys.c, which tests sv_player, the last
+    // client SV_RunClients ran: as Quakespasm-Spiked, the walker's own flag.
+    // One player's water jump no longer stops another's step-up.
+    return ((ent.v.flags | 0) & FL_WATERJUMP) === 0;
+  },
+  land(ent, trace) {
+    // C tests the walker's own solid, which a player's never is
+    if (ent.v.solid === SOLID_BSP) {
+      ent.v.flags = (ent.v.flags | 0) | FL_ONGROUND;
+      ent.v.groundentity = prEdictToProg(trace.ent!);
     }
+  },
+};
 
-    vectorCopy(trace.plane.normal, planes[numplanes]);
-    numplanes++;
-
-    // modify original_velocity so it parallels all of the clip planes
-    let i, j;
-    for (i = 0; i < numplanes; i++) {
-      clipVelocity(originalVelocity, planes[i], newVelocity, 1);
-      for (j = 0; j < numplanes; j++) {
-        if (j !== i) {
-          if (dotProduct(newVelocity, planes[j]) < 0) {
-            break; // not ok
-          }
-        }
-      }
-
-      if (j === numplanes) {
-        break;
-      }
-    }
-
-    if (i !== numplanes) {
-      // go along this plane
-      vectorCopy(newVelocity, ent.v.velocity);
-    } else {
-      // go along the crease
-      if (numplanes !== 2) {
-        vectorCopy(vec3Origin, ent.v.velocity);
-        return 7;
-      }
-
-      crossProduct(planes[0], planes[1], dir);
-      const d = dotProduct(dir, ent.v.velocity);
-      vectorScale(dir, d, ent.v.velocity);
-    }
-
-    // if original velocity is against the original velocity, stop dead
-    // to avoid tiny occilations in sloping corners
-    if (dotProduct(ent.v.velocity, primalVelocity) <= 0) {
-      vectorCopy(vec3Origin, ent.v.velocity);
-      return blocked;
-    }
-  }
-
-  return blocked;
+/**
+ * The basic solid body movement clip that slides along multiple planes
+ * (nq_phys.ts nqFlyMove). Returns the clipflags if the velocity was modified
+ * (hit something solid): 1 = floor, 2 = wall / step, 4 = dead stop
+ * @see WinQuake/sv_phys.c SV_FlyMove
+ */
+export function svFlyMove(ent: Edict, time: number): number {
+  return nqFlyMove(SV_MOVER, ent, ent.v.origin, ent.v.velocity, time, null);
 }
 
 /** @see WinQuake/sv_phys.c SV_AddGravity */
@@ -1249,211 +1075,19 @@ export function svCheckWater(ent: Edict): boolean {
   return ent.v.waterlevel > 1;
 }
 
-/** @see WinQuake/sv_phys.c SV_WallFriction */
-function svWallFriction(ent: Edict, trace: Trace): void {
-  const forward = _wallfrictionForward;
-  const right = _wallfrictionRight;
-  const up = _wallfrictionUp;
-  const into = _wallfrictionInto;
-  const side = _wallfrictionSide;
-
-  angleVectors(ent.v.v_angle, forward, right, up);
-  let d = dotProduct(trace.plane.normal, forward);
-
-  d += 0.5;
-  if (d >= 0) {
-    return;
-  }
-
-  // cut the tangential velocity
-  const i = dotProduct(trace.plane.normal, ent.v.velocity);
-  vectorScale(trace.plane.normal, i, into);
-  vectorSubtract(ent.v.velocity, into, side);
-
-  ent.v.velocity[0] = side[0] * (1 + d);
-  ent.v.velocity[1] = side[1] * (1 + d);
-}
-
 /**
- * Player has come to a dead stop, possibly due to the problem with limited
- * float precision at some angle joins in the BSP hull.
- *
- * Try fixing by pushing one pixel in each direction.
- *
- * This is a hack, but in the interest of good gameplay...
- * @see WinQuake/sv_phys.c SV_TryUnstick
- */
-function svTryUnstick(ent: Edict, oldvel: Vec3Read): number {
-  const oldorg = _tryunstickOldorg;
-  const dir = _tryunstickDir;
-  const steptrace = _tryunstickSteptrace;
-
-  vectorCopy(ent.v.origin, oldorg);
-  vectorCopy(vec3Origin, dir);
-
-  for (let i = 0; i < 8; i++) {
-    // try pushing a little in an axial direction
-    switch (i) {
-      case 0:
-        dir[0] = 2;
-        dir[1] = 0;
-        break;
-      case 1:
-        dir[0] = 0;
-        dir[1] = 2;
-        break;
-      case 2:
-        dir[0] = -2;
-        dir[1] = 0;
-        break;
-      case 3:
-        dir[0] = 0;
-        dir[1] = -2;
-        break;
-      case 4:
-        dir[0] = 2;
-        dir[1] = 2;
-        break;
-      case 5:
-        dir[0] = -2;
-        dir[1] = 2;
-        break;
-      case 6:
-        dir[0] = 2;
-        dir[1] = -2;
-        break;
-      case 7:
-        dir[0] = -2;
-        dir[1] = -2;
-        break;
-    }
-
-    svPushEntity(ent, dir);
-
-    // retry the original move
-    ent.v.velocity[0] = oldvel[0];
-    ent.v.velocity[1] = oldvel[1];
-    ent.v.velocity[2] = 0;
-    const clip = svFlyMove(ent, 0.1, steptrace);
-
-    if (
-      Math.abs(oldorg[1] - ent.v.origin[1]) > 4 ||
-      Math.abs(oldorg[0] - ent.v.origin[0]) > 4
-    ) {
-      return clip;
-    }
-
-    // go back to the original pos and try again
-    vectorCopy(oldorg, ent.v.origin);
-  }
-
-  vectorCopy(vec3Origin, ent.v.velocity);
-  return 7; // still not moving
-}
-
-/**
- * Only used by players
+ * Only used by players (nq_phys.ts nqWalkMove)
  * @see WinQuake/sv_phys.c SV_WalkMove
  */
 export function svWalkMove(ent: Edict): void {
-  const upmove = _walkmoveUpmove;
-  const downmove = _walkmoveDownmove;
-  const oldorg = _walkmoveOldorg;
-  const oldvel = _walkmoveOldvel;
-  const nosteporg = _walkmoveNosteporg;
-  const nostepvel = _walkmoveNostepvel;
-  const steptrace = _walkmoveSteptrace;
-
-  // C leaves the stack struct uninitialised; a zero normal is the defined
-  // stand-in and makes svWallFriction a no-op if no wall was ever hit.
-  steptrace.plane.normal[0] = 0;
-  steptrace.plane.normal[1] = 0;
-  steptrace.plane.normal[2] = 0;
-
-  // do a regular slide move unless it looks like you ran into a step
-  const oldonground = (ent.v.flags | 0) & FL_ONGROUND;
-  ent.v.flags = (ent.v.flags | 0) & ~FL_ONGROUND;
-
-  vectorCopy(ent.v.origin, oldorg);
-  vectorCopy(ent.v.velocity, oldvel);
-
-  let clip = svFlyMove(ent, hostTiming.hostFrametime, steptrace);
-
-  if (!(clip & 2)) {
-    return; // move didn't block on a step
-  }
-
-  if (!oldonground && ent.v.waterlevel === 0) {
-    return; // don't stair up while jumping
-  }
-
-  if (ent.v.movetype !== MOVETYPE_WALK) {
-    return; // gibbed by a trigger
-  }
-
-  if (sv_nostep.value) {
-    return;
-  }
-
-  // Deviation from id's WinQuake/sv_phys.c, which tests sv_player, the last
-  // client SV_RunClients ran: as Quakespasm-Spiked, the walker's own flag.
-  // One player's water jump no longer stops another's step-up.
-  if ((ent.v.flags | 0) & FL_WATERJUMP) {
-    return;
-  }
-
-  vectorCopy(ent.v.origin, nosteporg);
-  vectorCopy(ent.v.velocity, nostepvel);
-
-  // try moving up and forward to go up a step
-  vectorCopy(oldorg, ent.v.origin); // back to start pos
-
-  vectorCopy(vec3Origin, upmove);
-  vectorCopy(vec3Origin, downmove);
-  upmove[2] = STEPSIZE;
-  downmove[2] = -STEPSIZE + oldvel[2] * hostTiming.hostFrametime;
-
-  // move up
-  svPushEntity(ent, upmove); // FIXME: don't link?
-
-  // move forward
-  ent.v.velocity[0] = oldvel[0];
-  ent.v.velocity[1] = oldvel[1];
-  ent.v.velocity[2] = 0;
-  clip = svFlyMove(ent, hostTiming.hostFrametime, steptrace);
-
-  // check for stuckness, possibly due to the limited precision of floats
-  // in the clipping hulls
-  if (clip) {
-    if (
-      Math.abs(oldorg[1] - ent.v.origin[1]) < 0.03125 &&
-      Math.abs(oldorg[0] - ent.v.origin[0]) < 0.03125
-    ) {
-      // stepping up didn't make any progress
-      clip = svTryUnstick(ent, oldvel);
-    }
-  }
-
-  // extra friction based on view angle
-  if (clip & 2) {
-    svWallFriction(ent, steptrace);
-  }
-
-  // move down
-  const downtrace = svPushEntity(ent, downmove); // FIXME: don't link?
-
-  if (downtrace.plane.normal[2] > 0.7) {
-    if (ent.v.solid === SOLID_BSP) {
-      ent.v.flags = (ent.v.flags | 0) | FL_ONGROUND;
-      ent.v.groundentity = prEdictToProg(downtrace.ent!);
-    }
-  } else {
-    // if the push down didn't end up on good ground, use the move without
-    // the step up. This happens near wall / slope combinations, and can
-    // cause the player to hop up higher on a slope too steep to climb
-    vectorCopy(nosteporg, ent.v.origin);
-    vectorCopy(nostepvel, ent.v.velocity);
-  }
+  nqWalkMove(
+    SV_MOVER,
+    ent,
+    ent.v.origin,
+    ent.v.velocity,
+    ent.v.v_angle,
+    hostTiming.hostFrametime,
+  );
 }
 
 /**
@@ -1522,7 +1156,7 @@ export function svPhysicsClient(ent: Edict, num: number): void {
       if (!svRunThink(ent)) {
         return;
       }
-      svFlyMove(ent, hostTiming.hostFrametime, null);
+      svFlyMove(ent, hostTiming.hostFrametime);
       break;
 
     case MOVETYPE_NOCLIP:
@@ -1756,7 +1390,12 @@ export function svPhysicsToss(ent: Edict): void {
     backoff = 1;
   }
 
-  clipVelocity(ent.v.velocity, trace.plane.normal, ent.v.velocity, backoff);
+  nqClipVelocity(
+    ent.v.velocity,
+    trace.plane.normal,
+    ent.v.velocity,
+    backoff,
+  );
 
   // stop if on ground
   if (trace.plane.normal[2] > 0.7) {
@@ -1826,7 +1465,7 @@ export function svPhysicsStep(ent: Edict): void {
 
     svAddGravity(ent);
     svCheckVelocity(ent);
-    svFlyMove(ent, hostTiming.hostFrametime, null);
+    svFlyMove(ent, hostTiming.hostFrametime);
     svLinkEdict(ent, true);
 
     if ((ent.v.flags | 0) & FL_ONGROUND) {

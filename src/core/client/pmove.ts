@@ -18,6 +18,7 @@ import {
   vectorSubtract,
 } from "../common/mathlib.ts";
 import type { Vec3Read, Vec3Write } from "../common/mathlib.ts";
+import { nqFlyMove, type NqMover, nqWalkMove } from "../common/nq_phys.ts";
 import type { Model } from "../model/mod_types.ts";
 import {
   CONTENTS_CURRENT_0,
@@ -1801,28 +1802,9 @@ const _nqStart = new Float32Array(3);
 const _nqStop = new Float32Array(3);
 const _nqPoint = new Float32Array(3);
 const _nqFlatforward = new Float32Array(3);
-const _nqPlanes: Float32Array[] = [];
-for (let i = 0; i < MAX_CLIP_PLANES; i++) {
-  _nqPlanes[i] = new Float32Array(3);
-}
-const _nqOriginalVelocity = new Float32Array(3);
-const _nqPrimalVelocity = new Float32Array(3);
-const _nqNewVelocity = new Float32Array(3);
 const _nqEnd = new Float32Array(3);
-const _nqDir = new Float32Array(3);
-const _nqSteptraceNormal = new Float32Array(3); // steptrace.plane.normal in svWalkMove
-const _nqOldorg = new Float32Array(3);
-const _nqOldvel = new Float32Array(3);
-const _nqNosteporg = new Float32Array(3);
-const _nqNostepvel = new Float32Array(3);
-const _nqUpmove = new Float32Array(3);
-const _nqDownmove = new Float32Array(3);
-const _nqUnstickOldorg = new Float32Array(3);
-const _nqUnstickDir = new Float32Array(3);
 const _nqAiraccelWishvel = new Float32Array(3);
 const _nqStuckOrg = new Float32Array(3);
-const _nqInto = new Float32Array(3);
-const _nqSide = new Float32Array(3);
 
 /**
  * V_CalcRoll (WinQuake view.c), which SV_ClientThink uses to roll the
@@ -2272,127 +2254,6 @@ function pmNQPointContents(p: Vec3Read): number {
 }
 
 /**
- * SV_FlyMove (WinQuake sv_phys.c). Differs from PM_FlyMove: only allsolid
- * traps, original_velocity is refreshed after progress, a floor hit on a BSP
- * physent sets FL_ONGROUND, and the last vertical-plane hit is saved for
- * svWallFriction when savestep is true.
- */
-function pmNQFlyMove(time: number, savestep: boolean): number {
-  const numbumps = 4;
-  let blocked = 0;
-
-  const originalVelocity = _nqOriginalVelocity;
-  const primalVelocity = _nqPrimalVelocity;
-  const newVelocity = _nqNewVelocity;
-  const planes = _nqPlanes;
-  const end = _nqEnd;
-  vectorCopy(pmove.velocity, originalVelocity);
-  vectorCopy(pmove.velocity, primalVelocity);
-  let numplanes = 0;
-
-  let timeLeft = time;
-
-  for (let bumpcount = 0; bumpcount < numbumps; bumpcount++) {
-    if (
-      pmove.velocity[0] === 0 && pmove.velocity[1] === 0 &&
-      pmove.velocity[2] === 0
-    ) {
-      break;
-    }
-
-    for (let i = 0; i < 3; i++) {
-      end[i] = pmove.origin[i] + timeLeft * pmove.velocity[i];
-    }
-
-    const trace = pmNQMove(pmove.origin, end, false);
-
-    if (trace.allsolid) {
-      // entity is trapped in another solid
-      pmove.velocity.fill(0);
-      return 3;
-    }
-
-    if (trace.fraction > 0) {
-      // actually covered some distance
-      vectorCopy(trace.endpos, pmove.origin);
-      vectorCopy(pmove.velocity, originalVelocity);
-      numplanes = 0;
-    }
-
-    if (trace.fraction === 1) {
-      break; // moved the entire distance
-    }
-
-    if (trace.plane.normal[2] > 0.7) {
-      blocked |= 1; // floor
-      // only SOLID_BSP ground counts: world and brush physents,
-      // not other players (SOLID_SLIDEBOX) or box physents
-      if (trace.ent >= 0 && pmove.physents[trace.ent].model != null) {
-        pmove.onground = true;
-      }
-    }
-    if (trace.plane.normal[2] === 0) {
-      blocked |= 2; // step
-      if (savestep) {
-        vectorCopy(trace.plane.normal, _nqSteptraceNormal);
-      }
-    }
-
-    timeLeft -= timeLeft * trace.fraction;
-
-    // cliped to another plane
-    if (numplanes >= MAX_CLIP_PLANES) {
-      // this shouldn't really happen
-      pmove.velocity.fill(0);
-      return 3;
-    }
-
-    vectorCopy(trace.plane.normal, planes[numplanes]);
-    numplanes++;
-
-    // modify original_velocity so it parallels all of the clip planes
-    let i;
-    for (i = 0; i < numplanes; i++) {
-      pmClipVelocity(originalVelocity, planes[i], newVelocity, 1);
-      let j;
-      for (j = 0; j < numplanes; j++) {
-        if (j !== i) {
-          if (dotProduct(newVelocity, planes[j]) < 0) {
-            break; // not ok
-          }
-        }
-      }
-      if (j === numplanes) {
-        break;
-      }
-    }
-
-    if (i !== numplanes) {
-      // go along this plane
-      vectorCopy(newVelocity, pmove.velocity);
-    } else {
-      // go along the crease
-      if (numplanes !== 2) {
-        pmove.velocity.fill(0);
-        return 7;
-      }
-      crossProduct(planes[0], planes[1], _nqDir);
-      const d = dotProduct(_nqDir, pmove.velocity);
-      vectorScale(_nqDir, d, pmove.velocity);
-    }
-
-    // if original velocity is against the original velocity, stop dead
-    // to avoid tiny occilations in sloping corners
-    if (dotProduct(pmove.velocity, primalVelocity) <= 0) {
-      pmove.velocity.fill(0);
-      return blocked;
-    }
-  }
-
-  return blocked;
-}
-
-/**
  * SV_PushEntity (WinQuake sv_phys.c) for the player: trace the hull by
  * push and take the end position, even when the trace starts in solid.
  */
@@ -2401,95 +2262,6 @@ function pmNQPushEntity(push: Vec3Read): PmTrace {
   const trace = pmNQMove(pmove.origin, _nqEnd, false);
   vectorCopy(trace.endpos, pmove.origin);
   return trace;
-}
-
-/**
- * SV_WallFriction (WinQuake sv_phys.c): extra friction when running into
- * a wall, based on the full-pitch view angle.
- */
-function pmNQWallFriction() {
-  angleVectors(pmove.angles, forward, right, up);
-  let d = dotProduct(_nqSteptraceNormal, forward);
-
-  d += 0.5;
-  if (d >= 0) {
-    return;
-  }
-
-  // cut the tangential velocity
-  const i = dotProduct(_nqSteptraceNormal, pmove.velocity);
-  vectorScale(_nqSteptraceNormal, i, _nqInto);
-  vectorSubtract(pmove.velocity, _nqInto, _nqSide);
-
-  pmove.velocity[0] = _nqSide[0] * (1 + d);
-  pmove.velocity[1] = _nqSide[1] * (1 + d);
-}
-
-/** SV_TryUnstick (WinQuake sv_phys.c) */
-function pmNQTryUnstick(oldvel: Vec3Read): number {
-  const oldorg = _nqUnstickOldorg;
-  const dir = _nqUnstickDir;
-  vectorCopy(pmove.origin, oldorg);
-  dir.fill(0);
-
-  for (let i = 0; i < 8; i++) {
-    // try pushing a little in an axial direction
-    switch (i) {
-      case 0:
-        dir[0] = 2;
-        dir[1] = 0;
-        break;
-      case 1:
-        dir[0] = 0;
-        dir[1] = 2;
-        break;
-      case 2:
-        dir[0] = -2;
-        dir[1] = 0;
-        break;
-      case 3:
-        dir[0] = 0;
-        dir[1] = -2;
-        break;
-      case 4:
-        dir[0] = 2;
-        dir[1] = 2;
-        break;
-      case 5:
-        dir[0] = -2;
-        dir[1] = 2;
-        break;
-      case 6:
-        dir[0] = 2;
-        dir[1] = -2;
-        break;
-      case 7:
-        dir[0] = -2;
-        dir[1] = -2;
-        break;
-    }
-
-    pmNQPushEntity(dir);
-
-    // retry the original move
-    pmove.velocity[0] = oldvel[0];
-    pmove.velocity[1] = oldvel[1];
-    pmove.velocity[2] = 0;
-    const clip = pmNQFlyMove(0.1, false); // C passes its own steptrace
-
-    if (
-      Math.abs(oldorg[1] - pmove.origin[1]) > 4 ||
-      Math.abs(oldorg[0] - pmove.origin[0]) > 4
-    ) {
-      return clip;
-    }
-
-    // go back to the original pos and try again
-    vectorCopy(oldorg, pmove.origin);
-  }
-
-  pmove.velocity.fill(0);
-  return 7; // still not moving
 }
 
 /**
@@ -2527,93 +2299,62 @@ function pmNQCheckStuck() {
   vectorCopy(org, pmove.origin); // player is stuck.
 }
 
-/** SV_WalkMove (WinQuake sv_phys.c) */
-function pmNQWalkMove() {
-  const oldorg = _nqOldorg;
-  const oldvel = _nqOldvel;
-
-  // C leaves steptrace uninitialised; the server port zeroes it, and a
-  // FlyMove trapped in solid returns 2 in its flags without writing it
-  _nqSteptraceNormal.fill(0);
-
-  // do a regular slide move unless it looks like you ran into a step
-  const oldonground = pmove.onground;
-  pmove.onground = false;
-
-  vectorCopy(pmove.origin, oldorg);
-  vectorCopy(pmove.velocity, oldvel);
-
-  let clip = pmNQFlyMove(frametime, true);
-
-  if (!(clip & 2)) {
-    return; // move didn't block on a step
-  }
-
-  if (!oldonground && waterlevel === 0) {
-    return; // don't stair up while jumping
-  }
-
-  if (pmove.movetype !== PM_MOVETYPE_WALK) {
-    return; // gibbed by a trigger
-  }
-
-  // sv_nostep is not known client-side; it defaults to 0
-
-  if (pmove.waterjumptime > 0) {
-    return; // FL_WATERJUMP
-  }
-
-  vectorCopy(pmove.origin, _nqNosteporg);
-  vectorCopy(pmove.velocity, _nqNostepvel);
-
-  // try moving up and forward to go up a step
-  vectorCopy(oldorg, pmove.origin); // back to start pos
-
-  _nqUpmove.fill(0);
-  _nqDownmove.fill(0);
-  _nqUpmove[2] = STEPSIZE;
-  _nqDownmove[2] = -STEPSIZE + oldvel[2] * frametime;
-
-  // move up
-  pmNQPushEntity(_nqUpmove);
-
-  // move forward
-  pmove.velocity[0] = oldvel[0];
-  pmove.velocity[1] = oldvel[1];
-  pmove.velocity[2] = 0;
-  clip = pmNQFlyMove(frametime, true);
-
-  // check for stuckness, possibly due to the limited precision of floats
-  // in the clipping hulls
-  if (clip !== 0) {
+/**
+ * What SV_FlyMove and SV_WalkMove (nq_phys.ts) do with the predicted player:
+ * trace the physents (pmNQMove), ground on a brush physent, and run no touch
+ * or impact functions, which the client doesn't have
+ */
+const PM_NQ_MOVER: NqMover<null, PmTrace> = {
+  trace(_self, start, end) {
+    return pmNQMove(start, end, false);
+  },
+  push(_self, push) {
+    return pmNQPushEntity(push);
+  },
+  hit(_self, trace) {
+    // only SOLID_BSP ground counts: world and brush physents,
+    // not other players (SOLID_SLIDEBOX) or box physents
     if (
-      Math.abs(oldorg[1] - pmove.origin[1]) < 0.03125 &&
-      Math.abs(oldorg[0] - pmove.origin[0]) < 0.03125
+      trace.plane.normal[2] > 0.7 && trace.ent >= 0 &&
+      pmove.physents[trace.ent].model != null
     ) {
-      // stepping up didn't make any progress
-      clip = pmNQTryUnstick(oldvel);
+      pmove.onground = true;
     }
-  }
-
-  // extra friction based on view angle
-  if (clip & 2) {
-    pmNQWallFriction();
-  }
-
-  // move down
-  const downtrace = pmNQPushEntity(_nqDownmove);
-
-  if (downtrace.plane.normal[2] > 0.7) {
+  },
+  impact() {
+    return true;
+  },
+  onGround() {
+    return pmove.onground;
+  },
+  leaveGround() {
+    pmove.onground = false;
+  },
+  waterlevel() {
+    return waterlevel;
+  },
+  canStep() {
+    // sv_nostep is not known client-side; it defaults to 0
+    return pmove.movetype === PM_MOVETYPE_WALK &&
+      !(pmove.waterjumptime > 0); // FL_WATERJUMP
+  },
+  land() {
     // The C sets FL_ONGROUND here only if the *player* is SOLID_BSP,
     // which a player never is, so a step-up leaves the flag as the
     // fly moves left it.
-  } else {
-    // if the push down didn't end up on good ground, use the move without
-    // the step up.  This happens near wall / slope combinations, and can
-    // cause the player to hop up higher on a slope too steep to climb
-    vectorCopy(_nqNosteporg, pmove.origin);
-    vectorCopy(_nqNostepvel, pmove.velocity);
-  }
+  },
+};
+
+/** SV_WalkMove (WinQuake sv_phys.c), nq_phys.ts nqWalkMove */
+function pmNQWalkMove() {
+  nqWalkMove(
+    PM_NQ_MOVER,
+    null,
+    pmove.origin,
+    pmove.velocity,
+    pmove.angles,
+    frametime,
+  );
 }
 
 /**
@@ -2733,7 +2474,15 @@ function pmNQPlayerMove() {
   }
 
   if (pmove.movetype === PM_MOVETYPE_FLY) {
-    pmNQFlyMove(frametime, false);
+    // SV_FlyMove
+    nqFlyMove(
+      PM_NQ_MOVER,
+      null,
+      pmove.origin,
+      pmove.velocity,
+      frametime,
+      null,
+    );
   } else {
     // MOVETYPE_WALK
     if (
