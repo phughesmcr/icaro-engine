@@ -120,7 +120,7 @@ export interface menu_state_t {
   bind_grab_key: number;
   /**
    * not in C: when the last yes/no prompt (SCR_ModalMessage, the quit menu)
-   * opened, for mTouchInput and M_Quit_Touch
+   * opened, for M_TouchInput and M_Quit_Touch
    */
   m_modal_time: number;
 }

@@ -54,9 +54,9 @@ export interface SW_Init {
   /** The game module the page chose (games.ts) */
   readonly game: string;
   readonly mounts: readonly SW_Mount[];
-  /** comSetUserPaks's map, before the mounts */
+  /** COM_SetUserPaks's map, before the mounts */
   readonly userPaks: ReadonlyMap<string, Blob>;
-  /** comSetUserFiles's map */
+  /** COM_SetUserFiles's map */
   readonly userFiles: ReadonlyMap<string, Blob>;
   /** COM_SetLooseFileBasePaths */
   readonly looseDirs: readonly string[];

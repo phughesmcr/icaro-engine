@@ -232,7 +232,7 @@ export const ui_mouse = {
 let m_mousex = 0;
 let m_mousey = 0;
 let m_mouse_valid = false;
-// Set by mMouseButton for the mouse key press that follows it. Other
+// Set by M_MouseButton for the mouse key press that follows it. Other
 // senders of K_MOUSE1 (the gamepad's right trigger) carry no position.
 let m_mouse_click = false;
 

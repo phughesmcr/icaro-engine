@@ -48,7 +48,7 @@ function makeSocket(messages) {
 }
 
 /**
- * Runs one side's wtQGetMessage through both lanes, a stale datagram, a
+ * Runs one side's WT_QGetMessage through both lanes, a stale datagram, a
  * headerless packet and the int32 wrap.
  */
 function exerciseReceiveLanes(getMessage, label) {

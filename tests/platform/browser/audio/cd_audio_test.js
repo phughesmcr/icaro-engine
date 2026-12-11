@@ -428,7 +428,7 @@ function makePak(entries) {
 }
 
 // Search paths can't be removed, so each test mounts directories of its own.
-// Each pak is the player's own (comSetUserPaks), so nothing is on disk.
+// Each pak is the player's own (COM_SetUserPaks), so nothing is on disk.
 async function mountPaks(dirs) {
   const paks = new Map();
   for (const [dir, entries] of Object.entries(dirs)) {
