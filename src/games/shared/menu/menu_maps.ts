@@ -120,6 +120,7 @@ interface ListMenu {
   items: MenuListItem[];
   list: MenuList;
   ticker: MenuTicker;
+  /** @see Ironwail Quake/menu.c prev_cursor */
   prevCursor: number;
   /** columns for the name, its padding included */
   namecols: number;

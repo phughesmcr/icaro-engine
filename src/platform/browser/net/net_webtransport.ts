@@ -1113,7 +1113,7 @@ async function _wtConnectDirect(
     }
 
     // Connected: a later failure no longer returns to the Join menu
-    // (_Datagram_Connect clears mReturnOnerror here).
+    // (_Datagram_Connect clears m_return_onerror here).
     mClearReturnOnError();
     return sock;
   } catch (error) {

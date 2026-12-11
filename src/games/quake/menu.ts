@@ -176,6 +176,7 @@ function M_CheckCustomGfx(path: string, basepath: string) {
   return base === null || custom.pathId >= base.pathId;
 }
 
+/** @see WinQuake/menu.c M_Menu_Main_f */
 export function mMenuMainF(): void {
   mMainOpen();
   m_main_modsgfx = M_CheckCustomGfx("gfx/menumods.lmp", "gfx/mainmenu.lmp");
@@ -312,6 +313,7 @@ function M_Main_Key(key: number) {
 let m_singleplayer_cursor = 0;
 const SINGLEPLAYER_ITEMS = 4; // Ironwail: the fourth is Maps
 
+/** @see WinQuake/menu.c M_Menu_SinglePlayer_f */
 function mMenuSinglePlayerF() {
   setKeyDest(key_menu);
   menuState.mState = m_singleplayer;
@@ -452,6 +454,7 @@ function M_OpenCreditsSource() {
   }
 }
 
+/** @see Ironwail Quake/menu.c M_Menu_Credits_f */
 function mMenuCreditsF() {
   setKeyDest(key_menu);
   menuState.mState = m_credits;

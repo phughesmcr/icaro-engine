@@ -77,6 +77,7 @@ function mCurrentScreen(): MenuScreen {
   return menuGame.screens[menuState.mState] ?? noScreen;
 }
 
+/** @see WinQuake/menu.c m_recursiveDraw */
 let mRecursiveDraw = false;
 
 inputRegisterPort({
@@ -232,7 +233,9 @@ export const ui_mouse = {
 };
 
 // Last mouse position in the 320x200 menu space (Ironwail m_mousex/m_mousey)
+/** @see Ironwail Quake/menu.c m_mousex */
 let mMousex = 0;
+/** @see Ironwail Quake/menu.c m_mousey */
 let mMousey = 0;
 let mMouseValid = false;
 // Set by mMouseButton for the mouse key press that follows it. Other

@@ -105,7 +105,10 @@ export type MState =
   | typeof m_mods;
 
 export interface MenuState {
-  /** the menu showing: m_none, m_main, ... */
+  /**
+   * the menu showing: m_none, m_main, ...
+   * @see WinQuake/menu.c m_state
+   */
   mState: MState;
   /**
    * play the menu-entry sound on the next mDraw

@@ -363,7 +363,9 @@ export function mListUseScrollbar(
 
 /** @see Ironwail Quake/menu.c menuticker_t */
 export interface MenuTicker {
+  /** @see Ironwail Quake/menu.c menuticker_t.scroll_time */
   scrollTime: number;
+  /** @see Ironwail Quake/menu.c menuticker_t.scroll_wait_time */
   scrollWaitTime: number;
 }
 
