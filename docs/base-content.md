@@ -3,11 +3,9 @@
 Built, except where noted; status and what each step built are on the
 [base-content wiki page](wiki/base-content.md).
 
-Icaro runs no game without someone else's data today. The tests, benchmarks,
-servers and the browser smoke test's map run need LibreQuake
-(`deno task fetch-data`, 116 MB zip), and the browser needs LibreQuake or a
-player's own id1 paks before it shows anything past the intro page. This doc
-designs a small basedir of Icaro's own, built from sources in this repository,
+The browser plays Icaro's base on a first visit, with no other data (#503). The
+tests, benchmarks and servers still need LibreQuake (`deno task fetch-data`,
+116 MB zip). This doc designs a small basedir of Icaro's own, built from sources in this repository,
 so that the engine boots, shows its console, menus and HUD, loads a map and runs
 the tests that don't depend on Quake's gameplay, with no LibreQuake or id data
 present.
@@ -86,7 +84,7 @@ from running the engine without each file, except where it says so.
 | `gfx/pop.lmp`                        | `comCheckRegistered` (`src/core/common/common.ts`), from `comInit` in hostInit | **Fatal** without `pop.lmp` once a pak other than id's `pak0.pak` sets `comModified` (`COM_LoadPackDirectory`), unless the base's own pak has `icaro-module.txt` (`comBaseIsOwnData`). See below. |
 | `gfx/palette.lmp` (768 bytes)        | `hostInit` (`host.ts`)                                                    | Warns. In the browser `vidInit` and `drawInit` then have no palette; what that draws was not tried.                                                                                      |
 | `gfx/colormap.lmp`                   | `hostInit`                                                                | Warns. Needed for lit alias models and the player colour translation.                                                                                                                      |
-| `gfx.wad`                            | `loadWad` (`client/cl_host.ts`), client hosts only                         | **Fatal** (`wLoadWadFile: couldn't load gfx.wad`, as in C). Hosts with no client never load it.                                                                                           |
+| `gfx.wad`                            | `loadWad` (`core/client/cl_host.ts`), client hosts only                         | **Fatal** (`wLoadWadFile: couldn't load gfx.wad`, as in C). Hosts with no client never load it.                                                                                           |
 | `conchars` lump (128×128)            | `drawInit` (`gl_draw.ts`)                                                 | **Fatal**, as above.                                                                                                                                                                       |
 | `gfx/conback.lmp` (320×200)          | `drawInit`                                                                | Warns ("Couldn't load gfx/conback.lmp"); the console has no background.                                                                                                                    |
 | `disc`, `backtile` lumps             | `drawInit`                                                                | Warns; `drawPic` skips a null pic.                                                                                                                                                        |
@@ -131,7 +129,7 @@ so.
   ([design/intro-design-2026-12.md](design/intro-design-2026-12.md), "The engine
   pak"). Icaro's game module (`src/games/icaro/menu.ts`) also draws `icaro_main`,
   its main menu's rows, and `ttl_rooms`.
-- **Screen** (`client/gl_screen.ts`): `gfx/loading.lmp`, `gfx/pause.lmp`, and
+- **Screen** (`core/draw/gl_screen.ts`): `gfx/loading.lmp`, `gfx/pause.lmp`, and
   the `net` and `turtle` lumps.
 - **HUD** (`src/games/quake/sbar.ts`, `gfx.wad` lumps): `sbar`, `ibar`,
   `scorebar`, `num_0`–`9`, `num_minus`, `num_colon`, `num_slash`, `anum_*`,

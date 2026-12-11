@@ -90,7 +90,7 @@ built.
   description in `base/maps/` (six planes and nodes, a solid and an empty leaf,
   faces tiled at 128 units, two generated 64×64 textures with four mips from
   `base/gen/maptex.js`, a falloff lightmap, no vis, clip nodes for hulls 1 and
-  2). `tools/formats/synthetic_bsp.js` moved to `tools/formats/synthetic_bsp.js` (and grew
+  2). `synthetic_bsp.js` moved into `tools/formats/` (and grew
   optional planes, texinfos, texture pixels, entities and models). The pak is
   797,776 bytes (39 KB of it maps). `deno task base-render <folder>` also writes
   the textures' mips (`maptex.png`) and a top-down sketch of each room.

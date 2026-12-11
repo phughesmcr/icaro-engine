@@ -5,8 +5,8 @@ Built; status, the files and what was checked live are on the
 
 [LibreQuake](https://github.com/lavenderdotpet/LibreQuake) is a free replacement
 for id1's data: art and maps under the BSD 3-clause licence, QuakeC under the
-GPL-2. A new player in the browser gets it by default, downloaded once and kept
-in the browser's storage. A player's own id1 paks (shareware or registered,
+GPL-2. A new player in the browser starts in Icaro's base and is offered it,
+downloaded once and kept in the browser's storage. A player's own id1 paks (shareware or registered,
 added on the launcher or in Options, Game data) still work and can be chosen
 instead; the site serves no id pak.
 
@@ -228,11 +228,11 @@ install, and neither load was tried under the built CSP or on the deployed site,
 which needs a client redeploy. The next paragraph is as first written;
 `cloudflare/client/build.js` is now `web/build/build.js` (#668).
 
-No change was needed (`cloudflare/client/build.js`, `Client_Headers`).
+No change was needed (`web/build/build.js`, `Client_Headers`).
 `connect-src 'self' https: wss:` covers the download from this origin or any
-`https:` host. zip.js comes from jsDelivr through the import map with an
-integrity hash, which `script-src` already allows, and the import map's own hash
-is computed by the build. `worker-src 'self'` is why zip.js's web workers are
+`https:` host. zip.js is vendored (`web/static/vendor/`) and loads from this
+origin through the import map with an integrity hash, and the import map's own
+hash is computed by the build. `worker-src 'self'` is why zip.js's web workers are
 off. Stored music plays from `blob:` URLs, which `media-src` allows. Checked
 under `wrangler dev` (the `client-worker` preview): zip.js loaded, and the
 download's 404 was reported on the page with no policy violation.

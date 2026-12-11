@@ -8,7 +8,7 @@ It covers both renderers, Arcane Dimensions, the mission packs' HUDs, a
 QuakeSpasm-Spiked demo, the adaptive particle cap and a room hosted in the
 server Worker. A snapshot.
 
-Nothing was fixed in this PR. The one bug found is being fixed separately
+Nothing was fixed in this PR. The one bug found was fixed in #995
 (see [Candidate follow-ups](#candidate-follow-ups)). The screenshot shows
 LibreQuake only.
 

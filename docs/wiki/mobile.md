@@ -40,7 +40,7 @@ comments cite. Items 8 and 9 (manifest, offline play) are on [web](web.md).
 | 21 | Bring your own data | done | on [web](web.md) |
 | 22 | Dynamic resolution (`vid_dynres`) | done | #241, #454, #456 |
 | 23 | Store wrappers (TWA, Capacitor) | later | needs the maintainer's store accounts |
-| 24 | Aim assist slider (`touch_aimassist`, sets `sv_aim`) | partial | #250; vertical only, and nothing in a lobby room |
+| 24 | Aim assist slider (`touch_aimassist`, sets `sv_aim`) | partial | #250, #872; vertical only, and nothing in a lobby room |
 | | WebXR VR with snap turn and turn speed | done | |
 
 The roadmap's confirmed bugs are fixed: B1 #180, B2 #210, B3 #208, B4 and B8
