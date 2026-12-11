@@ -4,7 +4,7 @@
 
 import { comFileExists } from "../../core/pak/pak.ts";
 import { comArgsState } from "../../core/common/com_args_state.ts";
-import { quake_args_state } from "./content.ts";
+import { quakeArgsState } from "./content.ts";
 import type {
   MenuEpisode,
   MenuLevel,
@@ -65,7 +65,7 @@ const episodes = [
   { description: "Welcome to Quake", firstLevel: 0, levels: 1 },
   { description: "Doomed Dimension", firstLevel: 1, levels: 8 },
 
-  // registered only (menu.c episodes[]); see M_NumEpisodes
+  // registered only (menu.c episodes[]); see mNumEpisodes
   { description: "Realm of Black Magic", firstLevel: 9, levels: 7 },
   { description: "Netherworld", firstLevel: 16, levels: 7 },
   { description: "The Elder World", firstLevel: 23, levels: 8 },
@@ -236,18 +236,18 @@ const LQ_EPISODES = [
 // lq_e1m1. Both answers are kept until the game options menu opens again
 // (mMenuGameOptionsF), since the menu draws ask every frame and
 // comFileExists walks every pak's directory.
-let m_lq: { levels: MenuLevel[]; episodes: MenuEpisode[] } | null = null;
-let m_lq_checked = false;
+let mLq: { levels: MenuLevel[]; episodes: MenuEpisode[] } | null = null;
+let mLqChecked = false;
 
-/** Makes M_LibreQuake look again: the mounted data may have changed. */
-function M_LibreQuake_Recheck() {
-  m_lq_checked = false;
+/** Makes mLibreQuake look again: the mounted data may have changed. */
+function mLibreQuakeRecheck() {
+  mLqChecked = false;
 }
 
-function M_LibreQuake() {
-  if (m_lq_checked) return m_lq;
-  m_lq_checked = true;
-  m_lq = null;
+function mLibreQuake() {
+  if (mLqChecked) return mLq;
+  mLqChecked = true;
+  mLq = null;
   if (comFileExists("maps/lq_e0m1.bsp") < 0) return null;
 
   const full = comFileExists("maps/lq_e1m1.bsp") >= 0;
@@ -270,18 +270,18 @@ function M_LibreQuake() {
       });
     }
   }
-  m_lq = { levels: lqlevels, episodes: lqepisodes };
-  return m_lq;
+  mLq = { levels: lqlevels, episodes: lqepisodes };
+  return mLq;
 }
 
 /**
  * The episode list for the running game (menu.c picks hipnotic, then rogue,
  * then id1 at each use; Icaro adds LibreQuake before id1).
  */
-function M_GameEpisodes() {
-  if (quake_args_state.hipnotic) return hipnoticepisodes;
-  if (quake_args_state.rogue) return rogueepisodes;
-  const lq = M_LibreQuake();
+function mGameEpisodes() {
+  if (quakeArgsState.hipnotic) return hipnoticepisodes;
+  if (quakeArgsState.rogue) return rogueepisodes;
+  const lq = mLibreQuake();
   if (lq !== null) return lq.episodes;
   return episodes;
 }
@@ -290,11 +290,11 @@ function M_GameEpisodes() {
  * menu.c M_NetStart_Change: 6 for hipnotic, 4 for rogue, 7 when registered
  * and 2 for shareware.
  */
-export function M_NumEpisodes(): number {
-  if (quake_args_state.hipnotic || quake_args_state.rogue) {
-    return M_GameEpisodes().length;
+export function mNumEpisodes(): number {
+  if (quakeArgsState.hipnotic || quakeArgsState.rogue) {
+    return mGameEpisodes().length;
   }
-  if (M_LibreQuake() !== null) return M_GameEpisodes().length;
+  if (mLibreQuake() !== null) return mGameEpisodes().length;
   return comArgsState.registered !== null &&
       comArgsState.registered.value !== 0 ?
     episodes.length :
@@ -316,25 +316,25 @@ const MOD_TITLES: Record<string, string> = {
 
 /** The Levels and Mods menus' titles (menu_maps.ts). */
 export const quakeMapsMenu: MapsMenuGame = {
-  recheck: M_LibreQuake_Recheck,
+  recheck: mLibreQuakeRecheck,
   baseHeading: () =>
-    M_LibreQuake() !== null ? "LibreQuake levels" : "Original Quake levels",
+    mLibreQuake() !== null ? "LibreQuake levels" : "Original Quake levels",
   // from the game options menu's tables
   levelTitle(name, base) {
     const lower = name.toLowerCase();
-    const lq = M_LibreQuake();
+    const lq = mLibreQuake();
     let table: readonly MenuLevel[] = [];
     if (lq !== null && (base || lower.startsWith("lq"))) table = lq.levels;
     else if (base) table = levels;
-    else if (quake_args_state.hipnotic) table = hipnoticlevels;
-    else if (quake_args_state.rogue) table = roguelevels;
+    else if (quakeArgsState.hipnotic) table = hipnoticlevels;
+    else if (quakeArgsState.rogue) table = roguelevels;
     for (const level of table) {
       if (level.name === lower) return level.description;
     }
     return "";
   },
   dirTitle(dir) {
-    if (dir === "id1") return M_LibreQuake() !== null ? "LibreQuake" : "Quake";
+    if (dir === "id1") return mLibreQuake() !== null ? "LibreQuake" : "Quake";
     return Object.hasOwn(MOD_TITLES, dir) ? MOD_TITLES[dir] : "";
   },
 };
@@ -351,16 +351,16 @@ const rogueteamplaynames = [
 
 /** Quake's episodes, levels and teamplay names for the game options menu. */
 export const quakeRoomMenu: RoomMenuGame = {
-  recheck: M_LibreQuake_Recheck,
-  episodes: M_GameEpisodes,
-  numEpisodes: M_NumEpisodes,
+  recheck: mLibreQuakeRecheck,
+  episodes: mGameEpisodes,
+  numEpisodes: mNumEpisodes,
   level(index) {
-    const lq = quake_args_state.hipnotic || quake_args_state.rogue ?
+    const lq = quakeArgsState.hipnotic || quakeArgsState.rogue ?
       null :
-      M_LibreQuake();
-    const list = quake_args_state.hipnotic ?
+      mLibreQuake();
+    const list = quakeArgsState.hipnotic ?
       hipnoticlevels :
-      quake_args_state.rogue ?
+      quakeArgsState.rogue ?
       roguelevels :
       lq !== null ?
       lq.levels :
@@ -368,5 +368,5 @@ export const quakeRoomMenu: RoomMenuGame = {
     return list[index];
   },
   teamplayNames: () =>
-    quake_args_state.rogue ? rogueteamplaynames : teamplaynames,
+    quakeArgsState.rogue ? rogueteamplaynames : teamplaynames,
 };

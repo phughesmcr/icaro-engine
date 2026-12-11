@@ -7,7 +7,7 @@
 // Every base shares one saved config (host.ts), so what this sets is what
 // Quake's module then starts with: F10 and viewsize are Quake's.
 
-export const default_cfg = `unbindall
+export const defaultCfg = `unbindall
 bind w +forward
 bind s +back
 bind a +moveleft

@@ -59,15 +59,15 @@ import {
   OP_STORE_S,
 } from "../../../src/core/progs/pr_comp.ts";
 import {
-  Sbar_Draw,
-  Sbar_GetFootprint,
-  Sbar_IntermissionOverlay,
+  sbarDraw,
+  sbarGetFootprint,
+  sbarIntermissionOverlay,
 } from "../../../src/games/quake/sbar.ts";
 import {
-  SCR_HudLayoutChanged,
-  SCR_HudLines,
+  scrHudLayoutChanged,
+  scrHudLines,
 } from "../../../src/games/quake/gl_screen_hud.ts";
-import { sbar_state } from "../../../src/games/quake/sbar_state.ts";
+import { sbarState } from "../../../src/games/quake/sbar_state.ts";
 import { STAT_HEALTH } from "../../../src/games/quake/quakedef.ts";
 
 // hostInit runs once per process; the tests share this host and run in order
@@ -212,12 +212,12 @@ function withHud({ health = 0, gametype = 0 }, fn) {
 }
 
 Deno.test("csqc: Sbar_Draw is the program's with one, the engine's without", () => {
-  withHud({}, () => Sbar_Draw());
+  withHud({}, () => sbarDraw());
   assert(engineDraws.includes("char"), "the classic HUD didn't draw");
 
   const g = load({ CSQC_DrawHud: [], CSQC_DrawScores: [] });
   try {
-    withHud({}, () => Sbar_Draw());
+    withHud({}, () => sbarDraw());
     assertEqual(g("n_hud"), 1, "CSQC_DrawHud runs");
     assertEqual(g("n_scores"), 1, "CSQC_DrawScores runs");
     assertEqual(engineDraws.length, 0, "engine draws");
@@ -225,7 +225,7 @@ Deno.test("csqc: Sbar_Draw is the program's with one, the engine's without", () 
 
     keyState.keyDest = key_menu;
     try {
-      withHud({}, () => Sbar_Draw());
+      withHud({}, () => sbarDraw());
     } finally {
       keyState.keyDest = 0;
     }
@@ -248,14 +248,14 @@ Deno.test("csqc: Sbar_Draw is the program's with one, the engine's without", () 
 Deno.test("csqc: without CSQC_DrawScores the engine draws deathmatch scores", () => {
   const g = load({ CSQC_DrawHud: [] });
   try {
-    withHud({ gametype: 1 }, () => Sbar_Draw());
+    withHud({ gametype: 1 }, () => sbarDraw());
     assertEqual(g("n_hud"), 1, "CSQC_DrawHud runs");
     assert(
       engineDraws.includes("gfx/ranking.lmp"),
       "no scores: " + engineDraws,
     );
 
-    withHud({ gametype: 1, health: 100 }, () => Sbar_Draw());
+    withHud({ gametype: 1, health: 100 }, () => sbarDraw());
     assertEqual(engineDraws.length, 0, "scores while alive");
   } finally {
     clShutdownCSProgs();
@@ -263,12 +263,12 @@ Deno.test("csqc: without CSQC_DrawScores the engine draws deathmatch scores", ()
 });
 
 Deno.test("csqc: the intermission is CSQC_DrawScores' only if there is one", () => {
-  withHud({}, () => Sbar_IntermissionOverlay());
+  withHud({}, () => sbarIntermissionOverlay());
   assert(engineDraws.includes("gfx/complete.lmp"), "no engine intermission");
 
   load({ CSQC_DrawHud: [] });
   try {
-    withHud({}, () => Sbar_IntermissionOverlay());
+    withHud({}, () => sbarIntermissionOverlay());
     assert(engineDraws.includes("gfx/complete.lmp"), "no engine intermission");
   } finally {
     clShutdownCSProgs();
@@ -276,7 +276,7 @@ Deno.test("csqc: the intermission is CSQC_DrawScores' only if there is one", () 
 
   const g = load({ CSQC_DrawHud: [], CSQC_DrawScores: [] });
   try {
-    withHud({}, () => Sbar_IntermissionOverlay());
+    withHud({}, () => sbarIntermissionOverlay());
     assertEqual(g("n_scores"), 1, "CSQC_DrawScores runs");
     assertEqual(engineDraws.length, 0, "engine draws");
   } finally {
@@ -285,26 +285,26 @@ Deno.test("csqc: the intermission is CSQC_DrawScores' only if there is one", () 
 });
 
 Deno.test("csqc: the view is full height and the footprint empty with a HUD", () => {
-  const footprint = () => Sbar_GetFootprint().filter((r) => r.w > 0).length;
-  SCR_HudLines(100, 1);
-  const lines = sbar_state.sbLines;
+  const footprint = () => sbarGetFootprint().filter((r) => r.w > 0).length;
+  scrHudLines(100, 1);
+  const lines = sbarState.sbLines;
   assert(lines > 0, "no status bar lines without a program");
   withHud({ health: 100 }, () => assert(footprint() > 0, "no footprint"));
-  SCR_HudLayoutChanged();
+  scrHudLayoutChanged();
 
   load({ CSQC_DrawHud: [] });
   try {
-    assert(SCR_HudLayoutChanged(), "loading didn't change the layout");
-    assert(SCR_HudLayoutChanged() === false, "changed twice");
-    SCR_HudLines(100, 1);
-    assertEqual(sbar_state.sbLines, 0, "status bar lines");
+    assert(scrHudLayoutChanged(), "loading didn't change the layout");
+    assert(scrHudLayoutChanged() === false, "changed twice");
+    scrHudLines(100, 1);
+    assertEqual(sbarState.sbLines, 0, "status bar lines");
     withHud({ health: 100 }, () => assertEqual(footprint(), 0, "footprint"));
   } finally {
     clShutdownCSProgs();
   }
-  assert(SCR_HudLayoutChanged(), "unloading didn't change the layout");
-  SCR_HudLines(100, 1);
-  assertEqual(sbar_state.sbLines, lines, "status bar lines after unload");
+  assert(scrHudLayoutChanged(), "unloading didn't change the layout");
+  scrHudLines(100, 1);
+  assertEqual(sbarState.sbLines, lines, "status bar lines after unload");
 });
 
 Deno.test("csqc: shutdown runs once and unloads", () => {
@@ -580,7 +580,7 @@ for (const where of ["CSQC_Init", "CSQC_DrawHud", "CSQC_Shutdown"]) {
     captured(() => {
       try {
         load(functions);
-        if (where === "CSQC_DrawHud") Sbar_Draw();
+        if (where === "CSQC_DrawHud") sbarDraw();
         else clShutdownCSProgs();
       } catch (e) {
         thrown = e;

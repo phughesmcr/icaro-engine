@@ -360,7 +360,7 @@ Deno.test("advanced menu: Options row, page list, slider taps, wrapping, scrolli
     cmd.cbufInit();
     cmd.cmdInit();
     keys.keyInit();
-    menu.M_Init();
+    menu.mInit();
     for (const item of items) {
       if (
         item.cvar !== "test_adv_missing" &&

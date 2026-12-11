@@ -10,7 +10,7 @@ globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the virtual scr
 
 const sbar = await import("../../../src/games/quake/sbar.ts");
 const common = await import("../../../src/games/quake/sbar_common.ts");
-const { Sbar_SortFrags, fragsort } = common;
+const { sbarSortFrags, fragsort } = common;
 const { cl } = await import("../../../src/core/client/client.ts");
 import { TC_BindClient, TC_StateTest } from "../../support/client_bind.js";
 const host = await import("../../../src/core/host/host.ts");
@@ -79,7 +79,7 @@ stateTest("Sbar_SoloScoreboard draws the Ironwail layout", () => {
     cl.worldmodel = { name: "maps/e1m1.bsp" };
 
     drawn.length = 0;
-    sbar.Sbar_SoloScoreboard();
+    sbar.sbarSoloScoreboard();
 
     // "Kills: 5/12" at 8 (ends at 96); "Secrets: 1/3" ends at 312 (starts at 216);
     // "skill 2" centred between them: ( 96 + 216 ) / 2 - 7 * 4 = 128
@@ -101,7 +101,7 @@ stateTest("Sbar_SoloScoreboard draws the Ironwail layout", () => {
     // Rebuilt when the stats change
     cl.stats[STAT_MONSTERS] = 6;
     drawn.length = 0;
-    sbar.Sbar_SoloScoreboard();
+    sbar.sbarSoloScoreboard();
     assertEqual(row(12).text.startsWith("Kills: 6/12"), true, "kills updated");
   } finally {
     server.skill.value = savedSkill;
@@ -114,7 +114,7 @@ stateTest(
     cl.levelname = "";
     cl.worldmodel = { name: "maps/start.bsp" };
     drawn.length = 0;
-    sbar.Sbar_SoloScoreboard();
+    sbar.sbarSoloScoreboard();
     assertEqual(row(4).text, "start", "map name only");
 
     // Over 40 characters: drawn twice with '///' between, offset by realtime.
@@ -125,7 +125,7 @@ stateTest(
       const name = "An extremely long level name for scrolling";
       cl.levelname = name;
       drawn.length = 0;
-      sbar.Sbar_SoloScoreboard();
+      sbar.sbarSoloScoreboard();
       const str = name + " (start)";
       const len = str.length * 8 + 40;
       const ofs = Math.floor(hostTiming.realtime * 30) % len;
@@ -184,7 +184,7 @@ stateTest(
       for (const gametype of [0, 1]) {
         cl.gametype = gametype;
         calls.length = 0;
-        sbar.Sbar_SoloScoreboard();
+        sbar.sbarSoloScoreboard();
         const xofs = gametype === 1 ? 0 : (drawGetVirtualWidth() - 320) >> 1;
         assertEqual(
           calls.join(","),
@@ -207,7 +207,7 @@ stateTest("the deathmatch ranking title sits above its rows", () => {
   });
   try {
     cl.gametype = 1;
-    sbar.Sbar_IntermissionOverlay();
+    sbar.sbarIntermissionOverlay();
     // WinQuake sbar.c Sbar_DeathmatchOverlay: title at y 8, rows from y 40
     assertEqual(
       JSON.stringify(pics),
@@ -223,8 +223,8 @@ stateTest("the deathmatch ranking title sits above its rows", () => {
 });
 
 stateTest("a negative intermission count keeps its minus sign", async () => {
-  const { sb_nums } = await import("../../../src/games/quake/sbar_common.ts");
-  const saved = sb_nums[0].slice();
+  const { sbNums } = await import("../../../src/games/quake/sbar_common.ts");
+  const saved = sbNums[0].slice();
   const figures = [];
   const bound = {
     drawCharacter: (x, y, c) => drawn.push({ x, y, c }),
@@ -235,9 +235,9 @@ stateTest("a negative intermission count keeps its minus sign", async () => {
     drawTransPic: (x, y, pic) => figures.push({ x, y, pic }),
   });
   try {
-    for (let i = 0; i <= 10; i++) sb_nums[0][i] = "num" + i;
+    for (let i = 0; i <= 10; i++) sbNums[0][i] = "num" + i;
     cl.stats[STAT_SECRETS] = -3;
-    sbar.Sbar_IntermissionOverlay();
+    sbar.sbarIntermissionOverlay();
 
     const yofs = (drawGetVirtualHeight() - 200) >> 1;
     const secrets = figures.filter((f) =>
@@ -250,8 +250,8 @@ stateTest("a negative intermission count keeps its minus sign", async () => {
       "secrets found",
     );
   } finally {
-    sb_nums[0].length = 0;
-    sb_nums[0].push(...saved);
+    sbNums[0].length = 0;
+    sbNums[0].push(...saved);
     TC_BindClient(bound);
   }
 });
@@ -263,7 +263,7 @@ stateTest("Sbar_SortFrags sorts more than 16 players", () => {
     (_, i) => ({ name: "p" + i, frags: i, colors: 0 }),
   );
 
-  Sbar_SortFrags();
+  sbarSortFrags();
   const rows = common.scoreboardlines; // a live binding
   assertEqual(rows, 255, "rows");
   assertEqual(fragsort[0], 254, "most frags first");

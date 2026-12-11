@@ -25,7 +25,7 @@ const { K_DOWNARROW, K_UPARROW, K_ENTER, K_ESCAPE } = await import(
 cmd.cbufInit();
 cmd.cmdInit();
 keys.keyInit();
-menu.M_Init();
+menu.mInit();
 
 const FILE_STATE = {
   cls: { state: 0, demonum: -1, demoplayback: false, signon: 0 },

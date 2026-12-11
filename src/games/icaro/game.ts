@@ -30,7 +30,7 @@ import {
   roomExitRuleValues,
 } from "../shared/room_rules.ts";
 import { icaroAssets } from "./assets.ts";
-import { default_cfg } from "./default_cfg.ts";
+import { defaultCfg } from "./default_cfg.ts";
 
 export const icaroGame: GameModule = {
   name: "icaro",
@@ -42,7 +42,7 @@ export const icaroGame: GameModule = {
     checkextensionCvar: pr_checkextension,
   },
   assets: icaroAssets,
-  defaultCfg: default_cfg,
+  defaultCfg,
   roomRules: {
     applyGameOptions: roomApplyGameOptions,
     exitRuleValues: roomExitRuleValues,

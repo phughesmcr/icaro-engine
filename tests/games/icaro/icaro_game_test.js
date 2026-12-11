@@ -54,7 +54,7 @@ import {
   agentRLSpec,
   agentStep,
 } from "../../../src/core/agent/agent.ts";
-import { default_cfg } from "../../../src/games/icaro/default_cfg.ts";
+import { defaultCfg } from "../../../src/games/icaro/default_cfg.ts";
 import {
   mAgentState,
   mMenuRows,
@@ -141,7 +141,7 @@ Deno.test("icaro: it starts with nothing unknown or missing", () => {
 });
 
 Deno.test("icaro: every command its default config binds exists", () => {
-  for (const m of default_cfg.matchAll(/^bind \S+ "?([^"\n]+)"?$/gm)) {
+  for (const m of defaultCfg.matchAll(/^bind \S+ "?([^"\n]+)"?$/gm)) {
     for (const command of m[1].split(";")) {
       const name = command.trim().split(" ")[0];
       assert(cmdExists(name), name + " is missing");

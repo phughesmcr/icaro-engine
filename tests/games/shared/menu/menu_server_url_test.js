@@ -306,7 +306,7 @@ function initMenu() {
   if (menuReady === false) {
     common.comInit(); // registered cvar, read by the episode list
     keys.keyInit();
-    menu.M_Init();
+    menu.mInit();
     // The lobby helpers net_main.ts injects, as they behave over WebTransport
     TC_BindClient({
       netCreateRoom: fakeCreateRoom,

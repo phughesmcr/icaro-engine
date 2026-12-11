@@ -39,7 +39,7 @@ const screen = await import("../../../../src/core/draw/gl_screen.ts");
 cmd.cbufInit();
 cmd.cmdInit();
 keys.keyInit();
-menu.M_Init();
+menu.mInit();
 TC_BindClient();
 
 Deno.test("customize controls binds printable and named keys", () => {
@@ -49,7 +49,7 @@ Deno.test("customize controls binds printable and named keys", () => {
     cmd.cbufInit();
     cmd.cmdInit();
     keys.keyInit();
-    menu.M_Init();
+    menu.mInit();
     keybindings.fill(null);
 
     cmd.cmdExecuteString("menu_keys");
@@ -78,7 +78,7 @@ Deno.test("customize controls has Ironwail's zoom rows after center view", () =>
     cmd.cbufInit();
     cmd.cmdInit();
     keys.keyInit();
-    menu.M_Init();
+    menu.mInit();
     cmd.cmdExecuteString("menu_keys");
 
     // Bind one key on every row in turn, going once round the list
@@ -111,13 +111,13 @@ Deno.test("the game options menu offers the registered episodes only when regist
   try {
     comArgsState.registered.value = 0;
     assertEqual(
-      menu_levels.M_NumEpisodes(),
+      menu_levels.mNumEpisodes(),
       2,
       "shareware: Welcome, Doomed Dimension",
     );
     comArgsState.registered.value = 1;
     assertEqual(
-      menu_levels.M_NumEpisodes(),
+      menu_levels.mNumEpisodes(),
       7,
       "registered adds E2-E4, the end and the id1 DM maps",
     );
@@ -140,7 +140,7 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
     cmd.cbufInit();
     cmd.cmdInit();
     keys.keyInit();
-    menu.M_Init();
+    menu.mInit();
     if (cvar.cvarFindVar("touch_sensitivity") === null) {
       touch.touchRegisterCvars();
     }
@@ -289,7 +289,7 @@ Deno.test("touch taps on dense menus select first, then act; taps just outside a
     cmd.cbufInit();
     cmd.cmdInit();
     keys.keyInit();
-    menu.M_Init();
+    menu.mInit();
     if (cvar.cvarFindVar("touch_sensitivity") === null) {
       touch.touchRegisterCvars();
     }
@@ -407,7 +407,7 @@ Deno.test("the game options menu offers LibreQuake's levels once it is mounted, 
   comArgsState.registered.value = 1;
   // the virtual maps stay: pak.ts has no way to remove one
   try {
-    menu.M_Init();
+    menu.mInit();
     // id1's list first, with id1's sixth episode (the end) selected
     cmd.cmdExecuteString("menu_gameoptions");
     for (let i = 0; i < 7; i++) menu_dispatch.mKeydown(inputPort.K_DOWNARROW);
@@ -431,7 +431,7 @@ Deno.test("the game options menu offers LibreQuake's levels once it is mounted, 
     // selection back inside LibreQuake's two episodes
     cmd.cmdExecuteString("menu_gameoptions");
     assertEqual(
-      menu_levels.M_NumEpisodes(),
+      menu_levels.mNumEpisodes(),
       2,
       "Start and Episode 0, not id1's",
     );
@@ -500,7 +500,7 @@ Deno.test("load menu discovers and opens browser save slots", () => {
     cmd.cmdAddCommand("load", () => {
       loadedSlot = cmd.cmdArgv(1);
     });
-    menu.M_Init();
+    menu.mInit();
     TC_BindClient({
       drawCachePic: () => ({ width: 0, height: 0 }),
       drawCharacter: (x, y, code) => {

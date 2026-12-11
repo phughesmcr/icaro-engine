@@ -94,7 +94,7 @@ Deno.test("the Touch Controls page's last row is the Aim Assist slider", async (
     cmd.cbufInit();
     cmd.cmdInit();
     keys.keyInit();
-    menu.M_Init();
+    menu.mInit();
     registerCvars();
     sv_aim = cvar.cvarFindVar("sv_aim");
     oldAim = sv_aim.string;

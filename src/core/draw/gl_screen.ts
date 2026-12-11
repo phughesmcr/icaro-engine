@@ -616,7 +616,7 @@ export function scrCalcRefdef(): void {
     size = scr_viewsize.value;
   }
 
-  // The game's status bar lines (Quake: gl_screen_hud.ts SCR_HudLines)
+  // The game's status bar lines (Quake: gl_screen_hud.ts scrHudLines)
   sbLines = client !== null ? client.hudLines(size, _rRefdef.vrectScale) : 0;
 
   let full = false;

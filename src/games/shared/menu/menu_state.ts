@@ -3,8 +3,8 @@
 //
 // The menu states, the globals of menu.c that more than one file uses, and what
 // a menu screen is made of. In C each global is a plain one; here they are the
-// fields of one object, under the C names, so the code still reads against the
-// reference.
+// fields of one object, each citing its C global, so the code still reads against
+// the reference.
 //
 // This module imports only key_state.ts, which imports nothing, so the
 // menu files and the tests can all import it without changing which modules

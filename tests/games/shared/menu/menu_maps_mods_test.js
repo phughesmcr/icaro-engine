@@ -155,7 +155,7 @@ function menuTest(name, fn) {
           ran.push(args.join(" "));
         });
       }
-      menu.M_Init();
+      menu.mInit();
       TC_BindClient(services);
       common.comInitArgv(["quake"]);
       comArgsState.registered = new cvar_registry.Cvar("registered", "1");

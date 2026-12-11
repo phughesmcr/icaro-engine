@@ -406,7 +406,7 @@ export const clSimangles = new Float32Array(3); // Simulated angles
 // Estimated latency for timing
 let clsLatency = 0;
 
-// HUD ping readout (Sbar_DrawPing): the last clCalcPing result, in ms or
+// HUD ping readout (sbarDrawPing): the last clCalcPing result, in ms or
 // -1, and when it was taken. QW's scoreboard asks for new ping times every
 // two seconds (QW/client/sbar.c Sbar_DeathmatchOverlay, cl.last_ping_request).
 let clDisplayping = -1;

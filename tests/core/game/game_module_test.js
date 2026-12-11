@@ -14,7 +14,7 @@ const host_cmd = await import("../../../src/core/host/host_cmd.ts");
 const { quakeGame } = await import("../../../src/games/quake/game.ts");
 const { quakeClientGame } = await import("../../../src/games/quake/cl_game.ts");
 const { PROGHEADER_CRC } = await import("../../../src/core/server/progdefs.ts");
-const { default_cfg } = await import("../../../src/games/quake/default_cfg.ts");
+const { defaultCfg } = await import("../../../src/games/quake/default_cfg.ts");
 const room_rules = await import("../../../src/games/shared/room_rules.ts");
 
 common.conSetPrintFunctions(() => {}, () => {});
@@ -24,7 +24,7 @@ zone.memoryInit();
 
 Deno.test("quakeGame carries Quake's default.cfg, progs CRC and room rules", () => {
   assertEqual(quakeGame.name, "quake", "name");
-  assertEqual(quakeGame.defaultCfg, default_cfg, "defaultCfg");
+  assertEqual(quakeGame.defaultCfg, defaultCfg, "defaultCfg");
   assertEqual(quakeGame.progs.headerCrc, PROGHEADER_CRC, "headerCrc");
   const rules = quakeGame.roomRules;
   if (rules === null) throw new Error("roomRules is null");

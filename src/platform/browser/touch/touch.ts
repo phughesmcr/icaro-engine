@@ -206,7 +206,7 @@ export interface EditTarget {
 }
 
 // The HUD the layout was fitted to (touchMeasureHud): the screen size and
-// Sbar_GetFootprint's rectangles, as numbers to compare each frame
+// sbarGetFootprint's rectangles, as numbers to compare each frame
 const HUD_RECTS = 4;
 const hudSeen = new Float64Array(2 + HUD_RECTS * 4);
 const hudEdges: { near: number; far: number; bottom: number; top: number }[] =
@@ -779,7 +779,7 @@ function touchLayout() {
 }
 
 // Copies the screen size and the HUD's footprint (sbar.ts
-// Sbar_GetFootprint, CSS px from the canvas's top left, which is the
+// sbarGetFootprint, CSS px from the canvas's top left, which is the
 // screen's) into hudSeen; true if any changed since the last call: the
 // screen resized or turned, the HUD style, viewsize or scr_sbarscale
 // changed, a deathmatch began or ended, the scoreboard opened. Runs every

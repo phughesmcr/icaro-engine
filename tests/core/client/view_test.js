@@ -2,7 +2,7 @@
 // its kick, colour shifts and their percentages, the chase camera, efrags and
 // the client's entity limits.
 import { assertEqual, assertNear } from "../../support/assert.js";
-import { sbar_state } from "../../../src/games/quake/sbar_state.ts";
+import { sbarState } from "../../../src/games/quake/sbar_state.ts";
 import { TC_BindClient, TC_Set } from "../../support/client_bind.js";
 import { msgState } from "../../../src/core/common/msg_state.ts";
 
@@ -391,7 +391,7 @@ Deno.test("intermission screen is centred and the status bar is hidden", () => {
       drawCachePic: (name) => ({ name, width: 0, height: 0 }),
     });
 
-    sbar.Sbar_IntermissionOverlay();
+    sbar.sbarIntermissionOverlay();
     const complete = pics.find((p) => p.name === "gfx/complete.lmp");
     assertEqual(
       complete.x,
@@ -405,11 +405,11 @@ Deno.test("intermission screen is centred and the status bar is hidden", () => {
     );
 
     pics.length = 0;
-    sbar_state.sbLines = 48;
-    sbar.Sbar_Draw();
+    sbarState.sbLines = 48;
+    sbar.sbarDraw();
     assertEqual(pics.length, 0, "Sbar_Draw draws nothing during intermission");
   } finally {
-    sbar_state.sbLines = 0;
+    sbarState.sbLines = 0;
     restoreCl();
     TC_BindClient();
     if (!hadWindow) delete globalThis.window;

@@ -175,7 +175,7 @@ Deno.test("an accepted connection clears the Join menu error return", async () =
   try {
     cmd.cbufInit();
     cmd.cmdInit();
-    menu.M_Init();
+    menu.mInit();
     TC_BindClient({
       // The lobby helpers net_main.ts injects, as they behave over WebTransport
       netQueryRooms: () =>

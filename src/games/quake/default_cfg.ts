@@ -14,7 +14,8 @@
 // the 3D view, where QuakeSpasm's covers the HUD as well, so it would split
 // the two.
 
-export const default_cfg = "unbindall\n" +
+/** @see Ironwail Quake/default_cfg.h default_cfg */
+export const defaultCfg = "unbindall\n" +
   'alias zoom_in "togglezoom"\n' +
   'alias zoom_out "togglezoom"\n' +
   "bind ALT +strafe\n" +

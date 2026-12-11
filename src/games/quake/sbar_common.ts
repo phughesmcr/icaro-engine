@@ -38,9 +38,9 @@ import {
   STAT_ACTIVEWEAPON,
   STAT_HEALTH,
 } from "./quakedef.ts";
-import { sbar_state } from "./sbar_state.ts";
+import { sbarState } from "./sbar_state.ts";
 import { cl } from "../../core/client/client.ts";
-import { quake_args_state } from "./content.ts";
+import { quakeArgsState } from "./content.ts";
 import type { ClientPic } from "../../core/game/game_module.ts";
 
 // STATUS BAR CONSTANTS
@@ -80,65 +80,83 @@ export const HUD_MODERN_SIDEAMMO = 2;
 export const HUD_QUAKEWORLD = 3;
 
 /** Ironwail SCR_HUDStyle_f: hudstyle as a style, CLAMP (0, val, 3). */
-export function SCR_HudStyle(): number {
+export function scrHudStyle(): number {
   const val = Math.trunc(scr_hudstyle.value);
   if (!(val > 0)) return HUD_CLASSIC;
   return val < HUD_QUAKEWORLD ? val : HUD_QUAKEWORLD;
 }
 
 /** Whether the modern HUD (hudstyle 1 or 2) draws instead of the status bar */
-export function SCR_ModernHud(): boolean {
-  const style = SCR_HudStyle();
+export function scrModernHud(): boolean {
+  const style = scrHudStyle();
   return style === HUD_MODERN_CENTERAMMO || style === HUD_MODERN_SIDEAMMO;
 }
 
-// PICS, loaded by Sbar_Init (sbar.ts)
+// PICS, loaded by sbarInit (sbar.ts)
 
-export const sb_nums: ClientPic[][] = [
+/** @see WinQuake/sbar.c sb_nums */
+export const sbNums: ClientPic[][] = [
   new Array(11).fill(null),
   new Array(11).fill(null),
 ];
 /**
- * The pics Sbar_Init (sbar.ts) loads that both bars read and that are single
- * values in sbar.c; fields under the C names. draw_disc is gl_draw.ts's own
- * private pic, so sb_disc is a second load of it.
+ * The pics sbarInit (sbar.ts) loads that both bars read and that are single
+ * values in sbar.c; each field cites its C global. draw_disc is gl_draw.ts's own
+ * private pic, so sbDisc is a second load of it.
  */
-export const sb_pics = {
-  sb_ibar: null as ClientPic,
-  sb_disc: null as ClientPic,
-  sb_face_invis: null as ClientPic,
-  sb_face_quad: null as ClientPic,
-  sb_face_invuln: null as ClientPic,
-  sb_face_invis_invuln: null as ClientPic,
+export const sbPics = {
+  /** @see WinQuake/sbar.c sb_ibar */
+  sbIbar: null as ClientPic,
+  sbDisc: null as ClientPic,
+  /** @see WinQuake/sbar.c sb_face_invis */
+  sbFaceInvis: null as ClientPic,
+  /** @see WinQuake/sbar.c sb_face_quad */
+  sbFaceQuad: null as ClientPic,
+  /** @see WinQuake/sbar.c sb_face_invuln */
+  sbFaceInvuln: null as ClientPic,
+  /** @see WinQuake/sbar.c sb_face_invis_invuln */
+  sbFaceInvisInvuln: null as ClientPic,
 };
 
-export const sb_weapons: ClientPic[][] = [];
-for (let i = 0; i < 7; i++) sb_weapons[i] = new Array(8).fill(null);
+/** @see WinQuake/sbar.c sb_weapons */
+export const sbWeapons: ClientPic[][] = [];
+for (let i = 0; i < 7; i++) sbWeapons[i] = new Array(8).fill(null);
 
-export const sb_ammo: ClientPic[] = new Array(4).fill(null);
-export const sb_sigil: ClientPic[] = new Array(4).fill(null);
-export const sb_armor: ClientPic[] = new Array(3).fill(null);
-export const sb_items: ClientPic[] = new Array(32).fill(null);
+/** @see WinQuake/sbar.c sb_ammo */
+export const sbAmmo: ClientPic[] = new Array(4).fill(null);
+/** @see WinQuake/sbar.c sb_sigil */
+export const sbSigil: ClientPic[] = new Array(4).fill(null);
+/** @see WinQuake/sbar.c sb_armor */
+export const sbArmor: ClientPic[] = new Array(3).fill(null);
+/** @see WinQuake/sbar.c sb_items */
+export const sbItems: ClientPic[] = new Array(32).fill(null);
 
-export const sb_faces: ClientPic[][] = [];
-for (let i = 0; i < 7; i++) sb_faces[i] = new Array(2).fill(null);
+/** @see WinQuake/sbar.c sb_faces */
+export const sbFaces: ClientPic[][] = [];
+for (let i = 0; i < 7; i++) sbFaces[i] = new Array(2).fill(null);
 
 // Rogue mission pack
-export const rsb_invbar: ClientPic[] = new Array(2).fill(null);
-export const rsb_weapons: ClientPic[] = new Array(5).fill(null);
-export const rsb_items: ClientPic[] = new Array(2).fill(null);
-export const rsb_ammo: ClientPic[] = new Array(3).fill(null);
+/** @see WinQuake/sbar.c rsb_invbar */
+export const rsbInvbar: ClientPic[] = new Array(2).fill(null);
+/** @see WinQuake/sbar.c rsb_weapons */
+export const rsbWeapons: ClientPic[] = new Array(5).fill(null);
+/** @see WinQuake/sbar.c rsb_items */
+export const rsbItems: ClientPic[] = new Array(2).fill(null);
+/** @see WinQuake/sbar.c rsb_ammo */
+export const rsbAmmo: ClientPic[] = new Array(3).fill(null);
 
 // Hipnotic mission pack
-export const hsb_weapons: ClientPic[][] = [];
-for (let i = 0; i < 7; i++) hsb_weapons[i] = new Array(5).fill(null);
+/** @see WinQuake/sbar.c hsb_weapons */
+export const hsbWeapons: ClientPic[][] = [];
+for (let i = 0; i < 7; i++) hsbWeapons[i] = new Array(5).fill(null);
 export const hipweapons = [
   HIT_LASER_CANNON_BIT,
   HIT_MJOLNIR_BIT,
   4,
   HIT_PROXIMITY_GUN_BIT,
 ];
-export const hsb_items: ClientPic[] = new Array(2).fill(null);
+/** @see WinQuake/sbar.c hsb_items */
+export const hsbItems: ClientPic[] = new Array(2).fill(null);
 
 // Scoreboard state
 export const fragsort = new Array(MAX_SCOREBOARD).fill(0);
@@ -154,7 +172,8 @@ export const _vid = {
   },
 };
 
-export function Sbar_SortFrags(): void {
+/** @see WinQuake/sbar.c Sbar_SortFrags */
+export function sbarSortFrags(): void {
   // sort by frags
   scoreboardlines = 0;
   const maxclients = cl.maxclients || 16;
@@ -181,21 +200,25 @@ export function Sbar_SortFrags(): void {
   }
 }
 
-export function Sbar_ColorForMap(m: number): number {
+/** @see WinQuake/sbar.c Sbar_ColorForMap */
+export function sbarColorForMap(m: number): number {
   return m < 128 ? m + 8 : m + 8;
 }
 
-/** Ironwail Sbar_FacePic: the face for the current items and health */
-export function Sbar_FacePic(): ClientPic {
+/**
+ * Ironwail Sbar_FacePic: the face for the current items and health
+ * @see Ironwail Quake/sbar.c Sbar_FacePic
+ */
+export function sbarFacePic(): ClientPic {
   if (
     (cl.items & (IT_INVISIBILITY | IT_INVULNERABILITY)) ===
       (IT_INVISIBILITY | IT_INVULNERABILITY)
   ) {
-    return sb_pics.sb_face_invis_invuln;
+    return sbPics.sbFaceInvisInvuln;
   }
-  if (cl.items & IT_QUAD) return sb_pics.sb_face_quad;
-  if (cl.items & IT_INVISIBILITY) return sb_pics.sb_face_invis;
-  if (cl.items & IT_INVULNERABILITY) return sb_pics.sb_face_invuln;
+  if (cl.items & IT_QUAD) return sbPics.sbFaceQuad;
+  if (cl.items & IT_INVISIBILITY) return sbPics.sbFaceInvis;
+  if (cl.items & IT_INVULNERABILITY) return sbPics.sbFaceInvuln;
 
   const health = cl.stats[STAT_HEALTH];
   let f = health >= 100 ? 4 : Math.floor(health / 20);
@@ -206,55 +229,64 @@ export function Sbar_FacePic(): ClientPic {
   let anim = 0;
   if (cl.time <= cl.faceanimtime) {
     anim = 1;
-    sbar_state.sb_updates = 0; // make sure the anim gets drawn over
+    sbarState.sbUpdates = 0; // make sure the anim gets drawn over
   }
-  return sb_faces[f][anim];
+  return sbFaces[f][anim];
 }
 
-/** Ironwail Sbar_ArmorPic: the armour icon, the disc when invulnerable */
-export function Sbar_ArmorPic(): ClientPic {
-  if ((cl.items & IT_INVULNERABILITY) !== 0) return sb_pics.sb_disc;
-  if (quake_args_state.rogue) {
-    if ((cl.items & RIT_ARMOR3) !== 0) return sb_armor[2];
-    if ((cl.items & RIT_ARMOR2) !== 0) return sb_armor[1];
-    if ((cl.items & RIT_ARMOR1) !== 0) return sb_armor[0];
+/**
+ * Ironwail Sbar_ArmorPic: the armour icon, the disc when invulnerable
+ * @see Ironwail Quake/sbar.c Sbar_ArmorPic
+ */
+export function sbarArmorPic(): ClientPic {
+  if ((cl.items & IT_INVULNERABILITY) !== 0) return sbPics.sbDisc;
+  if (quakeArgsState.rogue) {
+    if ((cl.items & RIT_ARMOR3) !== 0) return sbArmor[2];
+    if ((cl.items & RIT_ARMOR2) !== 0) return sbArmor[1];
+    if ((cl.items & RIT_ARMOR1) !== 0) return sbArmor[0];
   } else {
-    if ((cl.items & IT_ARMOR3) !== 0) return sb_armor[2];
-    if ((cl.items & IT_ARMOR2) !== 0) return sb_armor[1];
-    if ((cl.items & IT_ARMOR1) !== 0) return sb_armor[0];
+    if ((cl.items & IT_ARMOR3) !== 0) return sbArmor[2];
+    if ((cl.items & IT_ARMOR2) !== 0) return sbArmor[1];
+    if ((cl.items & IT_ARMOR1) !== 0) return sbArmor[0];
   }
   return null;
 }
 
-/** Ironwail Sbar_AmmoPic: the icon of the current ammo type */
-export function Sbar_AmmoPic(): ClientPic {
-  if (quake_args_state.rogue) {
-    if ((cl.items & RIT_SHELLS) !== 0) return sb_ammo[0];
-    if ((cl.items & RIT_NAILS) !== 0) return sb_ammo[1];
-    if ((cl.items & RIT_ROCKETS) !== 0) return sb_ammo[2];
-    if ((cl.items & RIT_CELLS) !== 0) return sb_ammo[3];
-    if ((cl.items & RIT_LAVA_NAILS) !== 0) return rsb_ammo[0];
-    if ((cl.items & RIT_PLASMA_AMMO) !== 0) return rsb_ammo[1];
-    if ((cl.items & RIT_MULTI_ROCKETS) !== 0) return rsb_ammo[2];
+/**
+ * Ironwail Sbar_AmmoPic: the icon of the current ammo type
+ * @see Ironwail Quake/sbar.c Sbar_AmmoPic
+ */
+export function sbarAmmoPic(): ClientPic {
+  if (quakeArgsState.rogue) {
+    if ((cl.items & RIT_SHELLS) !== 0) return sbAmmo[0];
+    if ((cl.items & RIT_NAILS) !== 0) return sbAmmo[1];
+    if ((cl.items & RIT_ROCKETS) !== 0) return sbAmmo[2];
+    if ((cl.items & RIT_CELLS) !== 0) return sbAmmo[3];
+    if ((cl.items & RIT_LAVA_NAILS) !== 0) return rsbAmmo[0];
+    if ((cl.items & RIT_PLASMA_AMMO) !== 0) return rsbAmmo[1];
+    if ((cl.items & RIT_MULTI_ROCKETS) !== 0) return rsbAmmo[2];
   } else {
-    if ((cl.items & IT_SHELLS) !== 0) return sb_ammo[0];
-    if ((cl.items & IT_NAILS) !== 0) return sb_ammo[1];
-    if ((cl.items & IT_ROCKETS) !== 0) return sb_ammo[2];
-    if ((cl.items & IT_CELLS) !== 0) return sb_ammo[3];
+    if ((cl.items & IT_SHELLS) !== 0) return sbAmmo[0];
+    if ((cl.items & IT_NAILS) !== 0) return sbAmmo[1];
+    if ((cl.items & IT_ROCKETS) !== 0) return sbAmmo[2];
+    if ((cl.items & IT_CELLS) !== 0) return sbAmmo[3];
   }
   return null;
 }
 
-/** Ironwail Sbar_InventoryBarPic */
-export function Sbar_InventoryBarPic(): ClientPic {
-  if (quake_args_state.rogue) {
-    return rsb_invbar[cl.stats[STAT_ACTIVEWEAPON] < RIT_LAVA_NAILGUN ? 1 : 0];
+/**
+ * Ironwail Sbar_InventoryBarPic
+ * @see Ironwail Quake/sbar.c Sbar_InventoryBarPic
+ */
+export function sbarInventoryBarPic(): ClientPic {
+  if (quakeArgsState.rogue) {
+    return rsbInvbar[cl.stats[STAT_ACTIVEWEAPON] < RIT_LAVA_NAILGUN ? 1 : 0];
   }
-  return sb_pics.sb_ibar;
+  return sbPics.sbIbar;
 }
 
-/** Sbar_DrawNum through drawPic (the classic or the modern HUD's) */
-export function Sbar_DrawNumWith(
+/** sbarDrawNum through drawPic (the classic or the modern HUD's) */
+export function sbarDrawNumWith(
   drawPic: (x: number, y: number, pic: ClientPic) => void,
   x: number,
   y: number,
@@ -278,7 +310,7 @@ export function Sbar_DrawNumWith(
     const c = str.charCodeAt(ptr);
     const frame = (c === 45) ? STAT_MINUS : c - 48; // '-' : '0'
 
-    drawPic(x, y, sb_nums[color] ? sb_nums[color][frame] : null);
+    drawPic(x, y, sbNums[color] ? sbNums[color][frame] : null);
     x += 24;
     ptr++;
   }

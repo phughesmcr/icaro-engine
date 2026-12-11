@@ -44,7 +44,7 @@ export function mMainOpen(): void {
   menuState.mEntersound = true;
 }
 
-/** M_Main_Key's escape: closes the menu and lets the demo loop go on. */
+/** mMainKey's escape: closes the menu and lets the demo loop go on. */
 export function mMainClose(): void {
   setKeyDest(key_game);
   menuState.mState = m_none;
@@ -70,7 +70,7 @@ function mStartNewGame() {
   cbufAddText("map start\n");
 }
 
-/** M_SinglePlayer_Key's New Game: asks first if a game is running. */
+/** mSinglePlayerKey's New Game: asks first if a game is running. */
 export function mNewGame(): void {
   if (localServer().active) {
     menuState.mModalTime = hostTiming.realtime;

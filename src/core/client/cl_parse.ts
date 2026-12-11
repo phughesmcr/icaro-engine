@@ -1834,7 +1834,7 @@ export function clParseClientdata(
 
   if (cl.items !== i) {
     // set flash times
-    // Sbar_Changed();
+    // sbarChanged();
     for (let j = 0; j < 32; j++) {
       if ((i & (1 << j)) && !(cl.items & (1 << j))) {
         cl.itemGettime[j] = cl.time;
@@ -1860,7 +1860,7 @@ export function clParseClientdata(
   }
   if (cl.stats[STAT_ARMOR] !== i) {
     cl.stats[STAT_ARMOR] = i;
-    // Sbar_Changed();
+    // sbarChanged();
   }
 
   if (bits & SU_WEAPON) { // a short under PROTOCOL_ICARO (MAX_MODELS 4096)
@@ -1870,26 +1870,26 @@ export function clParseClientdata(
   }
   if (cl.stats[STAT_WEAPON] !== i) {
     cl.stats[STAT_WEAPON] = i;
-    // Sbar_Changed();
+    // sbarChanged();
   }
 
   i = msgReadShort();
   if (cl.stats[STAT_HEALTH] !== i) {
     cl.stats[STAT_HEALTH] = i;
-    // Sbar_Changed();
+    // sbarChanged();
   }
 
   i = msgReadByte();
   if (cl.stats[STAT_AMMO] !== i) {
     cl.stats[STAT_AMMO] = i;
-    // Sbar_Changed();
+    // sbarChanged();
   }
 
   for (i = 0; i < 4; i++) {
     const j = msgReadByte();
     if (cl.stats[STAT_SHELLS + i] !== j) {
       cl.stats[STAT_SHELLS + i] = j;
-      // Sbar_Changed();
+      // sbarChanged();
     }
   }
 
@@ -1898,12 +1898,12 @@ export function clParseClientdata(
   if (comArgsState.missionPack === false) {
     if (cl.stats[STAT_ACTIVEWEAPON] !== i) {
       cl.stats[STAT_ACTIVEWEAPON] = i;
-      // Sbar_Changed();
+      // sbarChanged();
     }
   } else {
     if (cl.stats[STAT_ACTIVEWEAPON] !== (1 << i)) {
       cl.stats[STAT_ACTIVEWEAPON] = 1 << i;
-      // Sbar_Changed();
+      // sbarChanged();
     }
   }
 
@@ -2558,7 +2558,7 @@ function clParseSvcStopsound(_cmd: number) {
 }
 
 function clParseSvcUpdatename(_cmd: number) {
-  // Sbar_Changed();
+  // sbarChanged();
   const i = msgReadByte();
   // Deviation: a read past the end is -1, which QuakeSpasm and Ironwail
   // (cl_parse.c) index with before their msg_badread Host_Error
@@ -2571,7 +2571,7 @@ function clParseSvcUpdatename(_cmd: number) {
 }
 
 function clParseSvcUpdatefrags(_cmd: number) {
-  // Sbar_Changed();
+  // sbarChanged();
   const i = msgReadByte();
   if (i < 0 || i >= cl.maxclients) {
     hostError("CL_ParseServerMessage: svc_updatefrags > MAX_SCOREBOARD");
@@ -2581,7 +2581,7 @@ function clParseSvcUpdatefrags(_cmd: number) {
 }
 
 function clParseSvcUpdatecolors(_cmd: number) {
-  // Sbar_Changed();
+  // sbarChanged();
   const i = msgReadByte();
   if (i < 0 || i >= cl.maxclients) {
     hostError("CL_ParseServerMessage: svc_updatecolors > MAX_SCOREBOARD");

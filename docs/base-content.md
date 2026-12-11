@@ -25,13 +25,13 @@ built.
   writer (`tools/formats/wad.js`) that puts `gfx.wad` and `gfx/conback.lmp` into
   the pak: 104 KB of the 2 MiB budget. `deno task base-render <folder>` renders
   them to PNG. A headless client boots on the base alone; the only boot-time
-  lumps still missing are the HUD's (`Sbar_Init`, step 3), which
+  lumps still missing are the HUD's (`sbarInit`, step 3), which
   `base/tests/boot_test.js` lists by name.
 - **Step 3 Done (#442)** (menus and HUD): the base holds every tier-2 picture:
   the menu pics (`ttl_*`, `mainmenu`, `sp_menu`, `mp_menu`, `menudot1`–`6`,
   `qplaque`, `bigbox`, `menuplyr` drawn in the shirt and pants colour ranges,
   the `box_*` tiles), `loading`, `pause`, the intermission pics, six help pages
-  (`help0`–`5`), and every `gfx.wad` lump `Sbar_Init` loads for standard Quake
+  (`help0`–`5`), and every `gfx.wad` lump `sbarInit` loads for standard Quake
   (bars, digits, weapon sets, ammo, armour, keys, powerups, sigils, faces). The
   art is Icaro's own and generated
   (`tools/base/{bigfont,icons,hud,menus,help}.js`); the "large font" is not a
@@ -579,7 +579,7 @@ step 7 wires `?base=`.
 2. **Console and 2D** (about 15 files). The glyph format and `conchars`,
    `conback`, `backtile`, `disc`, `net`, `turtle`, `gfx.wad` writer; a headless
    client boot test on the base (tier 1, and the 2D lumps of tier 2, with no
-   missing-file warnings; the HUD lumps `Sbar_Init` loads at boot are step 3's,
+   missing-file warnings; the HUD lumps `sbarInit` loads at boot are step 3's,
    so the test names them and fails on anything else).
 3. **Menus and HUD** (about 15 files). The large font, menu and screen pics, the
    HUD lumps, intermission pics, help page; the manifest test extended to every

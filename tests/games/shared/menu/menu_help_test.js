@@ -28,7 +28,7 @@ keys.keyInit();
 for (const v of [server.fraglimit, server.timelimit, server.teamplay]) {
   if (cvar.cvarFindVar(v.name) === null) cvar.cvarRegisterVariable(v);
 }
-menu.M_Init();
+menu.mInit();
 
 // Draw stubs: record every pic the menu draws as "name@x,y"
 const drawn = [];
@@ -160,7 +160,7 @@ stateTest(
       const bare = draw();
       assertEqual(characters.includes("CONTINUE"), true, "text row");
       assertEqual(bare.join().includes("continue"), false, "no pic");
-      menu.M_SetContinuePic(pic(menu.M_CONTINUE_PIC));
+      menu.mSetContinuePic(pic(menu.M_CONTINUE_PIC));
       const inGame = draw();
       for (
         const want of [

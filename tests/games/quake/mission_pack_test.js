@@ -10,10 +10,10 @@ const cmd = await import("../../../src/core/console/cmd.ts");
 const cvar = await import("../../../src/core/console/cvar.ts");
 const keys = await import("../../../src/core/keys/keys.ts");
 const inputPort = await import("../../../src/platform/ports/input_port.ts");
-import { sbar_state } from "../../../src/games/quake/sbar_state.ts";
+import { sbarState } from "../../../src/games/quake/sbar_state.ts";
 import { comArgsState } from "../../../src/core/common/com_args_state.ts";
 import {
-  quake_args_state,
+  quakeArgsState,
   quakeContent,
 } from "../../../src/games/quake/content.ts";
 const sbar = await import("../../../src/games/quake/sbar.ts");
@@ -71,7 +71,7 @@ Deno.test("mission_pack is C's !standard_quake for each way to start a pack", ()
     ) {
       common.comInitArgv(["quake", ...args]);
       assertEqual(comArgsState.missionPack, expected, args.join(" "));
-      assertEqual(quake_args_state.standard_quake, !expected, args.join(" "));
+      assertEqual(quakeArgsState.standardQuake, !expected, args.join(" "));
     }
   } finally {
     common.comInitArgv([]);
@@ -83,9 +83,9 @@ Deno.test("COM_InitArgv sets rogue, hipnotic and standard_quake from -rogue and 
     common.comInitArgv(["quake", "-rogue"]);
     assertEqual(
       [
-        quake_args_state.rogue,
-        quake_args_state.hipnotic,
-        quake_args_state.standard_quake,
+        quakeArgsState.rogue,
+        quakeArgsState.hipnotic,
+        quakeArgsState.standardQuake,
       ].join(),
       "true,false,false",
       "-rogue",
@@ -94,9 +94,9 @@ Deno.test("COM_InitArgv sets rogue, hipnotic and standard_quake from -rogue and 
     common.comInitArgv(["quake", "-hipnotic"]);
     assertEqual(
       [
-        quake_args_state.rogue,
-        quake_args_state.hipnotic,
-        quake_args_state.standard_quake,
+        quakeArgsState.rogue,
+        quakeArgsState.hipnotic,
+        quakeArgsState.standardQuake,
       ].join(),
       "false,true,false",
       "-hipnotic",
@@ -104,7 +104,7 @@ Deno.test("COM_InitArgv sets rogue, hipnotic and standard_quake from -rogue and 
 
     common.comInitArgv(["-rogue"]); // argv[0] is the program name, as in C
     assertEqual(
-      quake_args_state.standard_quake,
+      quakeArgsState.standardQuake,
       true,
       "argv[0] is not a parameter",
     );
@@ -112,9 +112,9 @@ Deno.test("COM_InitArgv sets rogue, hipnotic and standard_quake from -rogue and 
     common.comInitArgv([]);
     assertEqual(
       [
-        quake_args_state.rogue,
-        quake_args_state.hipnotic,
-        quake_args_state.standard_quake,
+        quakeArgsState.rogue,
+        quakeArgsState.hipnotic,
+        quakeArgsState.standardQuake,
       ].join(),
       "false,false,true",
       "reset",
@@ -128,9 +128,9 @@ Deno.test("-quoth and -game <mission pack> set the flags as in QuakeSpasm", () =
   const flags = (...args) => {
     common.comInitArgv(["quake", ...args]);
     return [
-      quake_args_state.rogue,
-      quake_args_state.hipnotic,
-      quake_args_state.standard_quake,
+      quakeArgsState.rogue,
+      quakeArgsState.hipnotic,
+      quakeArgsState.standardQuake,
     ].join();
   };
   try {
@@ -286,7 +286,7 @@ function drawSbar(game, clState) {
   const oldAlpha = sbar_common.scr_sbaralpha.value;
   sbar_common.scr_sbaralpha.value = 1;
   const restoreCl = TC_Set(client_cl, cl);
-  const restoreArgs = TC_Set(quake_args_state, {
+  const restoreArgs = TC_Set(quakeArgsState, {
     hipnotic: game === "hipnotic",
     rogue: game === "rogue",
   });
@@ -303,22 +303,22 @@ function drawSbar(game, clState) {
       drawCharacter: (x, y, c) => chars.push([x, y - base, c]),
       drawFill: (x, y, w, h, c) => fills.push([x, y - base, w, h, c]),
     });
-    sbar.Sbar_Init();
-    sbar_state.sbLines = 48; // status bar and inventory
+    sbar.sbarInit();
+    sbarState.sbLines = 48; // status bar and inventory
 
-    // Sbar_DrawPic adds vid.height - SBAR_HEIGHT; measure it once
+    // sbarDrawPic adds vid.height - SBAR_HEIGHT; measure it once
     measuring = true;
-    sbar.Sbar_DrawNum(0, 0, 1, 1, 0);
+    sbar.sbarDrawNum(0, 0, 1, 1, 0);
     measuring = false;
 
-    sbar.Sbar_Draw();
+    sbar.sbarDraw();
   } finally {
     if (!hadWindow) delete globalThis.window;
     sbar_common.scr_sbaralpha.value = oldAlpha;
     restoreArgs();
     restoreCl();
     TC_BindClient();
-    sbar_state.sbLines = 0;
+    sbarState.sbLines = 0;
   }
 
   return { pics, chars, fills };
@@ -400,7 +400,7 @@ Deno.test("Sbar: rogue CTF draws the team border and frags instead of the face",
     });
     assertDrawn(pics, ["r_teambord@112,0"], "team border");
     assertNotDrawn(pics, "face", "no face");
-    // (the fills above the status bar are Sbar_DrawFrags')
+    // (the fills above the status bar are sbarDrawFrags')
     assertEqual(
       JSON.stringify(fills.filter((f) => f[1] >= 0).map((f) => f.slice(0, 4))),
       JSON.stringify([[113, 3, 22, 9], [113, 12, 22, 9]]),
@@ -464,8 +464,8 @@ Deno.test("game options menu: hipnotic and rogue episode and level lists, rogue 
   const oldTeamplay = server.teamplay.value;
   try {
     common.comInitArgv(["quake", "-hipnotic"]);
-    menu.M_Init();
-    assertEqual(menu_levels.M_NumEpisodes(), 6, "hipnotic episodes");
+    menu.mInit();
+    assertEqual(menu_levels.mNumEpisodes(), 6, "hipnotic episodes");
     assertEqual(
       menu_gameoptions.mStartLevel().name,
       "start",
@@ -499,8 +499,8 @@ Deno.test("game options menu: hipnotic and rogue episode and level lists, rogue 
     );
 
     common.comInitArgv(["quake", "-rogue"]);
-    menu.M_Init();
-    assertEqual(menu_levels.M_NumEpisodes(), 4, "rogue episodes");
+    menu.mInit();
+    assertEqual(menu_levels.mNumEpisodes(), 4, "rogue episodes");
     menu_dispatch.mKeydown(inputPort.K_LEFTARROW);
     assertEqual(
       menu_gameoptions.mStartLevel().name,

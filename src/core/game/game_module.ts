@@ -232,11 +232,11 @@ export interface ClientMenuState {
 }
 
 export interface GameClient {
-  /** M_Init (hostInit's initMenus step) */
+  /** mInit (hostInit's initMenus step) */
   initMenus(): void;
   /** The HUD's cvars, registered from SCR_Init where gl_screen.c had them */
   initScreen(): void;
-  /** Sbar_Init (clHostRegister's initClient, after sInit) */
+  /** sbarInit (clHostRegister's initClient, after sInit) */
   initHud(): void;
 
   /** mKeydown (Key_Event, key_menu) */
@@ -273,13 +273,13 @@ export interface GameClient {
    * (scrUpdateScreen, every frame), so the refdef must be recalculated
    */
   hudLayoutChanged(): boolean;
-  /** Sbar_Changed: redraw the status bar */
+  /** sbarChanged: redraw the status bar */
   hudChanged(): void;
-  /** Sbar_Draw, on the status bar's canvas */
+  /** sbarDraw, on the status bar's canvas */
   drawHud(): void;
-  /** Sbar_IntermissionOverlay (cl.intermission 1) */
+  /** sbarIntermissionOverlay (cl.intermission 1) */
   drawIntermission(): void;
-  /** Sbar_FinaleOverlay (cl.intermission 2) */
+  /** sbarFinaleOverlay (cl.intermission 2) */
   drawFinale(): void;
   /** mDraw */
   drawMenu(): void;
