@@ -78,14 +78,12 @@ export class Scoreboard {
   declare entertime: number;
   declare frags: number;
   declare colors: number;
-  declare translations: Uint8Array;
 
   constructor() {
     this.name = "";
     this.entertime = 0;
     this.frags = 0;
     this.colors = 0; // two 4 bit fields
-    this.translations = new Uint8Array(256); // VID_GRADES * 256 simplified
   }
 }
 

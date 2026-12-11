@@ -26,10 +26,7 @@ import {
   LERP_RESETANIM2,
   LERP_RESETMOVE,
 } from "../core/common/engine_defs.ts";
-import {
-  rGetPlayerSkinTexture,
-  rRetranslatePlayerSkin,
-} from "./gl_playerskin.ts";
+import { rGetPlayerSkin } from "./gl_playerskin.ts";
 import { glDrawMD5Frame } from "./gl_md5.ts";
 import {
   gl_doubleeyes,
@@ -1129,39 +1126,22 @@ export function rDrawAliasModel(
     sv = _aliasShadeVec;
   }
 
-  // Check if this is a player entity with custom colors
+  // An alias entity whose colormap names a player wears that player's
+  // colours: the player's own entity and the corpses the progs copy it to.
+  // Quakespasm-Spiked's R_DrawAliasModel colours by the entity's colormap
+  // (id, QuakeSpasm and Ironwail only the player slots, so corpses lost
+  // their colours: Quake Info Pool bug #126).
   const cl = rBound.rFrame;
   let playerSkinTexture = null;
-  if (entity != null && entity.colormap != null && gl_nocolors.value === 0) {
-    // Use stored entity index (equivalent to C pointer arithmetic: i = currententity - cl_entities)
-    const entIdx = entity._entityIndex;
-    if (
-      entIdx !== undefined && entIdx >= 1 && cl != null &&
-      entIdx <= cl.maxclients
-    ) {
-      playerSkinTexture = rGetPlayerSkinTexture(entIdx - 1);
-
-      // translated from another header's skin (the .mdl's, before its
-      // MD5 replacement arrived or r_enhancedmodels changed): its
-      // layout doesn't match these uvs, so translate again, once per
-      // header change
-      if (
-        playerSkinTexture != null && playerSkinTexture._paliashdr !== paliashdr
-      ) {
-        if (entity._skinRetranslated !== paliashdr) {
-          entity._skinRetranslated = paliashdr;
-          rRetranslatePlayerSkin(entIdx - 1);
-          playerSkinTexture = rGetPlayerSkinTexture(entIdx - 1);
-        }
-
-        if (
-          playerSkinTexture != null &&
-          playerSkinTexture._paliashdr !== paliashdr
-        ) {
-          playerSkinTexture = null; // no skin to translate: the base skin
-        }
-      }
-    }
+  if (
+    entity != null && entity.colormap >= 1 && cl != null &&
+    entity.colormap <= cl.maxclients && gl_nocolors.value === 0
+  ) {
+    playerSkinTexture = rGetPlayerSkin(
+      entity.colormap - 1,
+      paliashdr,
+      entity.skinnum,
+    );
   }
 
   // Get cached base skin material, then sync this entity's GPU-uniform material

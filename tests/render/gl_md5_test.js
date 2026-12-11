@@ -578,7 +578,8 @@ function buildEntity(mod) {
   return {
     frame: 0,
     lerpflags: 0,
-    colormap: null,
+    colormap: 0,
+    skinnum: 0,
     model: mod,
     origin: new Float32Array(3),
     angles: new Float32Array(3),
@@ -630,7 +631,62 @@ Deno.test("one entity drawn as the .mdl, then the MD5: geometry, frames and shad
     assertEqual(lerpdata.pose2, 0, "past numposes: pose 0");
   }));
 
-Deno.test("a player skin translated from the .mdl is translated again for its MD5, once", async () => {
+Deno.test("an alias entity whose colormap names a player wears that player's skin, shared", () =>
+  withEnhanced(0, () => {
+    const name = addModel({ skins: [[3]] });
+    const mod = model_mod.modForName(name + ".mdl", true);
+    const mdl = model_mod.modExtradata(mod);
+    const old = { scores: cl.scores, maxclients: cl.maxclients };
+    try {
+      cl.scores = [{ colors: 0x4c }, { colors: 0x21 }];
+      cl.maxclients = 2;
+      gl_playerskin.rTranslatePlayerSkin(0, 0x4c);
+      gl_playerskin.rTranslatePlayerSkin(1, 0x21);
+
+      // a corpse the bodyque copied player 2's colormap to
+      const corpse = buildEntity(mod);
+      corpse.colormap = 2;
+      gl_mesh.rDrawAliasModel(corpse, mdl, DOTS, SHADE);
+      const skin = gl_playerskin.rGetPlayerSkin(1, mdl, 0);
+      assertEqual(corpse._playerSkinTexture, skin, "player 2's skin");
+      assertEqual(
+        skin !== gl_playerskin.rGetPlayerSkin(0, mdl, 0),
+        true,
+        "not player 1's",
+      );
+
+      // a second corpse of the same player shares the texture
+      const other = buildEntity(mod);
+      other.colormap = 2;
+      gl_mesh.rDrawAliasModel(other, mdl, DOTS, SHADE);
+      assertEqual(other._playerSkinTexture, skin, "shared per player");
+
+      // no player, or one past maxclients: the skin as it is
+      for (const colormap of [0, 3]) {
+        const plain = buildEntity(mod);
+        plain.colormap = colormap;
+        gl_mesh.rDrawAliasModel(plain, mdl, DOTS, SHADE);
+        assertEqual(
+          plain._playerSkinTexture === undefined,
+          true,
+          "colormap " + colormap + " is not coloured",
+        );
+      }
+
+      // new colours drop the shared skin
+      gl_playerskin.rTranslatePlayerSkin(1, 0x55);
+      assertEqual(
+        gl_playerskin.rGetPlayerSkin(1, mdl, 0) !== skin,
+        true,
+        "translated again for the new colours",
+      );
+    } finally {
+      cl.scores = old.scores;
+      cl.maxclients = old.maxclients;
+    }
+  }));
+
+Deno.test("a player skin is translated for the MD5 header too, once, beside the .mdl's", async () => {
   const name = addModel({ skins: [[3]] });
   const bare = addModel({ skins: [] }); // an MD5 with no skin files
   const ent = clEntities[1];
@@ -667,7 +723,7 @@ Deno.test("a player skin translated from the .mdl is translated again for its MD
         md5 = alias_mod.modEnhancedAliasHeader(mod);
         assertEqual(md5 !== mdl, true, base + ": MD5 loaded");
         gl_mesh.rDrawAliasModel(ent, md5, DOTS, SHADE);
-        const texture = gl_playerskin.rGetPlayerSkinTexture(0);
+        const texture = gl_playerskin.rGetPlayerSkin(0, md5, 0);
         if (translates) {
           assertEqual(
             texture._paliashdr,
@@ -679,15 +735,24 @@ Deno.test("a player skin translated from the .mdl is translated again for its MD
             16,
             base + ": at the MD5 skin width",
           );
+          assertEqual(
+            ent._playerSkinTexture,
+            texture,
+            base + ": drawn with it",
+          );
           gl_mesh.rDrawAliasModel(ent, md5, DOTS, SHADE);
           assertEqual(
-            gl_playerskin.rGetPlayerSkinTexture(0),
+            gl_playerskin.rGetPlayerSkin(0, md5, 0),
             texture,
             base + ": not again",
           );
+          assertEqual(
+            gl_playerskin.rGetPlayerSkin(0, mdl, 0),
+            mdlTexture,
+            base + ": the .mdl's skin is kept",
+          );
         } else {
-          assertEqual(texture, mdlTexture, base + ": no skin to translate");
-          assertEqual(ent._skinRetranslated, md5, base + ": tried once");
+          assertEqual(texture, null, base + ": no skin to translate");
         }
       });
     }

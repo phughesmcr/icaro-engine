@@ -432,11 +432,9 @@ function fteEntitiesDeltaed(): void {
     ent.lerpflags &= ~LERP_FINISH;
     clSetEntityEffects(num, state.trailEffect, state.emitEffect);
 
-    // QSS's renderer reads netstate.colormap; Icaro's reads ent.colormap
-    const slot = state.colormap - 1;
-    ent.colormap = slot >= 0 && slot < cl.maxclients ?
-      cl.scores[slot].translations :
-      null;
+    ent.colormap = state.colormap >= 1 && state.colormap <= cl.maxclients ?
+      state.colormap :
+      0;
 
     if (state.modelindex >= MAX_MODELS) hostError("CL_ParseModel: bad modnum");
     const model = cl.modelPrecache[state.modelindex] ?? null;

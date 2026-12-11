@@ -76,7 +76,7 @@ export function clEntityNum(num: number): Entity {
     }
     clEnsureEntities(num + 1); // clEntities grows on demand (client.ts)
     while (cl.numEntities <= num) {
-      clEntities[cl.numEntities].colormap = null; // vid.colormap
+      clEntities[cl.numEntities].colormap = 0; // vid.colormap
       clEntities[cl.numEntities].lerpflags |= LERP_RESETMOVE | LERP_RESETANIM; //johnfitz
       cl.numEntities++;
     }

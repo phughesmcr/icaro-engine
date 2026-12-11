@@ -168,7 +168,6 @@ import {
   svc_spawnbaseline2,
   svc_stufftext,
   svc_time,
-  svc_updatecolors,
   svc_updatefrags,
   svc_updatename,
   svc_updatestat,
@@ -2640,9 +2639,13 @@ export function svDropClient(client: Client, crash: boolean): void {
     msgWriteByte(other.message, clientnum);
     msgWriteShort(other.message, 0);
 
-    msgWriteByte(other.message, svc_updatecolors);
-    msgWriteByte(other.message, clientnum);
-    msgWriteByte(other.message, 0);
+    // Deviation (Quake Info Pool bug #17): id's SV_DropClient and QuakeSpasm
+    // send svc_updatecolors 0 here, and QW's broadcasts an emptied userinfo.
+    // Either turns the leaver's corpses grey, since a corpse wears the
+    // colours of the slot its colormap names (gl_mesh.ts). They stay in
+    // client.colors, which the signon of a later client reads. The next
+    // player in the slot brings their own colours, and the corpses follow:
+    // a colormap names a slot, not a player.
   }
 }
 

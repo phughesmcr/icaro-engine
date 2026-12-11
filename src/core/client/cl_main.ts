@@ -1130,13 +1130,9 @@ function clLinkPacketEntities(frac: number): void {
     clSetLerpFinish(ent, s1.number);
 
     // set colormap
-    if (s1.colormap === 0) {
-      ent.colormap = null;
-    } else if (
-      s1.colormap > 0 && s1.colormap <= cl.maxclients && cl.scores.length !== 0
-    ) {
-      ent.colormap = cl.scores[s1.colormap - 1].translations;
-    }
+    ent.colormap = s1.colormap > 0 && s1.colormap <= cl.maxclients ?
+      s1.colormap :
+      0;
 
     // Save previous origin for trails
     vectorCopy(ent.origin, _peOldorg);
@@ -1471,8 +1467,8 @@ function clLinkPlayers(frac: number): void {
     clSetLerpFinish(ent, j + 1);
 
     // QW cl_ents.c: ent->colormap = info->translations
-    // (NQ cl_parse.c: ent->colormap = cl.scores[i-1].translations)
-    ent.colormap = cl.scores.length !== 0 ? cl.scores[j].translations : null;
+    // (the number here, not the table: Entity.colormap)
+    ent.colormap = j + 1;
 
     // Set origin from predicted/server position. Unless it is drawn here
     // (chase camera), the view entity keeps the server origin that

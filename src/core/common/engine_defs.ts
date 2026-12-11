@@ -364,8 +364,16 @@ export class Entity {
   frame = 0;
   /** Random animation phase offset for `ST_RAND` models. */
   syncbase = 0;
-  /** Optional translated colourmap table pointer. */
-  colormap: Uint8Array | null = null;
+  /**
+   * Whose shirt and pants colours the alias skin wears: a scoreboard slot
+   * plus one (`1..cl.maxclients`), or `0` for the skin as it is. C holds
+   * `cl.scores[n].translations` here and gl_rmain.c recovers the player
+   * with pointer arithmetic; the number is kept instead, as Quakespasm-Spiked
+   * keeps `netstate.colormap`, so a corpse the progs gave a player's
+   * `colormap` is coloured too.
+   * @see WinQuake/render.h entity_t.colormap
+   */
+  colormap = 0;
   /** Active entity effect flags (`EF_*`). */
   effects = 0;
   /** Active alias skin index. */
