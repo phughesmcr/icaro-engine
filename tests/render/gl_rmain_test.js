@@ -1021,3 +1021,32 @@ Deno.test("R_SetupFrame wobbles the FOV with r_waterwarp 2 in a liquid and reset
     rState.fovScaleY = oldY;
   }
 });
+
+Deno.test("rPolyBlendWarmupMesh shares the material and geometry rPolyBlend draws", async () => {
+  const { vidState } = await import("../../src/platform/vid_state.ts");
+  const scenes = [];
+  const fake = { render: (scene) => scenes.push(scene) };
+  const oldRenderer = vidState.renderer;
+  const oldBlend = glquake.gl_polyblend.value;
+  const oldVBlend = Float32Array.from(clFrame.vBlend);
+  try {
+    vidState.renderer = fake;
+    glquake.gl_polyblend.value = 1;
+    clFrame.vBlend.set([0.5, 0.25, 0, 0.5]);
+
+    const warm = gl_rmain.rPolyBlendWarmupMesh();
+    assertEqual(warm, gl_rmain.rPolyBlendWarmupMesh(), "one warm-up mesh");
+    assertEqual(warm.frustumCulled, false, "never culled");
+
+    gl_rmain.rPolyBlend();
+    assertEqual(scenes.length, 1, "the blend draws");
+    const drawn = scenes[0].children[0];
+    assertEqual(drawn !== warm, true, "the warm-up has its own mesh");
+    assertEqual(warm.material, drawn.material, "the same material");
+    assertEqual(warm.geometry, drawn.geometry, "the same geometry");
+  } finally {
+    vidState.renderer = oldRenderer;
+    glquake.gl_polyblend.value = oldBlend;
+    clFrame.vBlend.set(oldVBlend);
+  }
+});
