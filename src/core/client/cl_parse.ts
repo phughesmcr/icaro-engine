@@ -315,6 +315,7 @@ import {
 // QuakeWorld model precache indices (set during clParseServerInfo)
 import { vid } from "../../platform/vid_state.ts";
 import { clFrame, clParticles, clWorld } from "./cl_frame.ts";
+import { csqcNet } from "./cl_csqc_net.ts";
 import { clState } from "./cl_state.ts";
 import {
   clFte,
@@ -2618,6 +2619,15 @@ function clParseSvcTempEntity(_cmd: number) {
   const te = gameClientState.tempEntities;
   if (te === null) hostError("CL_ParseTEnt: no temp entities");
   clEventCounts.tempents++;
+  // the program may take the message (its own temp entities); if it returns
+  // false the engine reads it from the type byte, which the program may have
+  // read already
+  const hook = clState.csqcParseTempEntity;
+  if (hook !== null) {
+    const start = msgState.msgReadCount;
+    if (hook()) return;
+    msgState.msgReadCount = start;
+  }
   te.parse();
 }
 
@@ -3238,27 +3248,66 @@ function clParseSvcfteVoicechat(_cmd: number) {
   for (let i = msgReadShort() & 0xffff; i > 0; i--) msgReadByte();
 }
 
-// A mod's CSQC entities and events need its client program, which Icaro does
-// not run for these
+/**
+ * svcdp_csqcentities in QSS's form (a 999 demo with FTE's extensions): no
+ * length, so each update is read by CSQC_Ent_Update alone, and a client with
+ * no program (or the HUD set) cannot go on.
+ * @see Quakespasm-Spiked Quake/cl_parse.c CLFTE_ParseCSQCEntitiesUpdate
+ */
 function clParseSvcdpCsqcentities(_cmd: number) {
-  hostError("Received svc_csqcentities but unable to parse");
+  const update = clState.csqcEntUpdate;
+  const remove = clState.csqcEntRemove;
+  if (update === null || remove === null) {
+    hostError("Received svc_csqcentities but unable to parse");
+  }
+  csqcNet.wideEntities = (clFte.pext2 & PEXT2_REPLACEMENTDELTAS) !== 0;
+  for (;;) {
+    let entnum = msgReadShort() & 0xffff;
+    const removeFlag = (entnum & CSQC_ENT_REMOVE) !== 0;
+    if (csqcNet.wideEntities === true && (entnum & CSQC_ENT_LONG) !== 0) {
+      entnum = (entnum & 0x3fff) | (msgReadByte() << 14);
+    } else {
+      entnum &= ~CSQC_ENT_REMOVE;
+    }
+    if (
+      (entnum === 0 && removeFlag === false) || msgState.msgBadRead === true
+    ) {
+      return; // the end of the list
+    }
+    if (removeFlag === true) {
+      if (entnum !== 0) remove(entnum);
+    } else {
+      update(entnum);
+    }
+  }
 }
 
 /**
  * svcdp_csqcentities in PROTOCOL_ICARO (revision 11): the list of entries
- * sv_csqc.ts writes (CSQC_ENT_* in protocol_defs.ts), each with its length.
- * This client has no program to hand them to yet, so it skips them by it.
+ * sv_csqc.ts writes (CSQC_ENT_* in protocol_defs.ts), each update with its
+ * length. A client with no program skips them by it, and one with a program
+ * runs CSQC_Ent_Update on each and goes on from the end of the update
+ * whatever the program read (FTEQW's "sized" form).
  * @see Quakespasm-Spiked Quake/cl_parse.c CLFTE_ParseCSQCEntitiesUpdate
+ * @see FTEQW engine/client/pr_csqc.c CSQC_ParseEntities
  */
 function clParseSvcdpCsqcentitiesSized(_cmd: number) {
+  const update = clState.csqcEntUpdate;
+  const remove = clState.csqcEntRemove;
+  csqcNet.wideEntities = false;
   for (;;) {
     const word = msgReadShort() & 0xffff;
     if (msgState.msgBadRead === true) {
       hostError("CL_ParseServerMessage: svc_csqcentities overruns the message");
     }
     if (word === 0) return; // the end of the list
-    if ((word & CSQC_ENT_LONG) !== 0) msgReadByte(); // a number past 14 bits
-    if ((word & CSQC_ENT_REMOVE) !== 0) continue;
+    let entnum = word & 0x3fff;
+    // a number past 14 bits
+    if ((word & CSQC_ENT_LONG) !== 0) entnum |= msgReadByte() << 14;
+    if ((word & CSQC_ENT_REMOVE) !== 0) {
+      if (remove !== null && entnum !== 0) remove(entnum);
+      continue;
+    }
     const length = msgReadShort() & 0xffff;
     if (
       (msgState.msgBadRead as boolean) === true ||
@@ -3266,12 +3315,35 @@ function clParseSvcdpCsqcentitiesSized(_cmd: number) {
     ) {
       hostError("CL_ParseServerMessage: svc_csqcentities overruns the message");
     }
-    msgState.msgReadCount += length;
+    const end = msgState.msgReadCount + length;
+    if (update !== null && entnum !== 0) update(entnum);
+    if (msgState.msgReadCount !== end && update !== null) {
+      conDPrintf(
+        "CSQC entity %d: the program read %d of %d bytes\n",
+        entnum,
+        msgState.msgReadCount - (end - length),
+        length,
+      );
+    }
+    if ((msgState.msgBadRead as boolean) === true) {
+      hostError("CL_ParseServerMessage: svc_csqcentities overruns the message");
+    }
+    msgState.msgReadCount = end; // an update that was read short or long
   }
 }
 
+/**
+ * svcfte_cgamepacket: the rest is CSQC_Parse_Event's to read. Without the
+ * program's handler the message cannot be skipped, as in QSS.
+ * @see Quakespasm-Spiked Quake/cl_parse.c CL_ParseServerMessage
+ */
 function clParseSvcfteCgamepacket(_cmd: number) {
-  hostError("CSQC_Parse_Event: Missing or incompatible CSQC");
+  const event = clState.csqcParseEvent;
+  if (event === null) {
+    hostError("CSQC_Parse_Event: Missing or incompatible CSQC");
+  }
+  csqcNet.wideEntities = (clFte.pext2 & PEXT2_REPLACEMENTDELTAS) !== 0;
+  event();
 }
 
 function clFteHandlers(): [number, SvcHandler][] {

@@ -294,6 +294,7 @@ directions.
 | `svc_achievement`         | 52         | 52             | Quake profile, KEX number             |
 | `svc_localsound`          | 56         | 56             | Quake profile, KEX number             |
 | `svcdp_csqcentities`      | 58         | 58             | Quake profile, revision 11, sized     |
+| `clcfte_qcrequest`        | 81         | 81             | Quake profile, revision 11            |
 | `clc_delta`               | 5          | 96             | `clc` 96 to 127 are Icaro's           |
 | `clc_icaro_ext`           | (new)      | 127            | Client escape, same layout as the svc |
 
@@ -418,11 +419,22 @@ string  sounds[]...   then a 0 byte
   wrote with `MSG_ENTITY`. Quakespasm-Spiked's form has no length; this one lets
   a client with no program, and a demo played without one, skip them. The list
   is in the client's own datagram, ahead of the packet entities, so
-  `enablecsqc` can differ by client. A client acknowledges each snapshot it
+  `enablecsqc` can differ by  client. A client acknowledges each snapshot it
   reads since its last move with its own `clc_delta` (a byte of the sequence),
   so only a lost one returns its flags. Revision 11 also registers
-  `svcfte_cgamepacket` (83) in the table, which errors until the client runs a
-  program (PR 9).
+  `svcfte_cgamepacket` (83) in the table: a client whose program has
+  `CSQC_Parse_Event` runs it on the rest of the message, which the server's
+  progs wrote itself, and any other ends the connection, as in
+  Quakespasm-Spiked. The client's `sendevent` is `clcfte_qcrequest` (81,
+  Quakespasm-Spiked's and FTEQW's number, so a demo or tool that knows it reads
+  it). It has up to seven typed values (a client's call carries six): a type
+  byte (`ev_string` 3, `ev_float` 1, `ev_vector` 4, `ev_entity` 5 as the
+  server's short number, `ev_ext_integer` 8, or 9 for an unsigned one) and the
+  value, then a byte 0 and the event's name. The server runs
+  `CSEv_<name>_<types>` (`s f v e i u`) with the client's player as `self`,
+  from a spawned client only; a message it cannot read drops the client. A
+  client connects only to a server of its own revision, so it never sends it to
+  a server that lacks it.
 - **Revision 1 has today's features**, on the new numbers. It includes 32-bit
   coordinates, short model and sound indexes, packet entities, `svc_playerinfo`,
   the SU and SND extension bits, and entity alpha. These are not capabilities.

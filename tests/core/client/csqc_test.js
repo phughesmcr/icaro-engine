@@ -37,14 +37,26 @@ import { rRefdef } from "../../../src/core/draw/render.ts";
 import { cl, cls } from "../../../src/core/client/client.ts";
 import { comBlockChecksum } from "../../../src/core/common/mdfour.ts";
 import {
+  clc_stringcmd,
+  clcfte_qcrequest,
+  CSQC_ENT_REMOVE,
+  PEXT2_REPLACEMENTDELTAS,
   PROTOCOL_ICARO,
+  PROTOCOL_RMQ,
   PROTOCOL_VERSION,
+  svc_temp_entity,
+  svcdp_csqcentities,
+  svcfte_cgamepacket,
 } from "../../../src/core/common/protocol_defs.ts";
+import { clFte } from "../../../src/core/client/cl_fte.ts";
+import { msgBeginReading } from "../../../src/core/common/common.ts";
+import { ca_connected } from "../../../src/core/host/client_host.ts";
 import { clState } from "../../../src/core/client/cl_state.ts";
 import {
   clClearStuffText,
   clIcaro,
   clParseStuffText,
+  clSetProtocol,
 } from "../../../src/core/client/cl_parse.ts";
 import {
   cbufExecute,
@@ -59,11 +71,34 @@ import {
   cvarSet,
 } from "../../../src/core/console/cvar.ts";
 import { conSetAgentHook } from "../../../src/core/console/console.ts";
-import { sv } from "../../../src/core/server/server.ts";
+import { Client, sv, svs } from "../../../src/core/server/server.ts";
+import {
+  svCsqcActive,
+  svCsqcSnapshot,
+  svCsqcWriteEntities,
+} from "../../../src/core/server/sv_csqc.ts";
+import {
+  svExecuteUserCommand,
+  svReadQcRequest,
+} from "../../../src/core/server/sv_user.ts";
+import { serverContext } from "../../../src/core/host/server_context.ts";
+import {
+  prAllocEdicts,
+  prExtfields,
+  prLoadProgs,
+} from "../../../src/core/progs/pr_edict.ts";
+import { prInitBuiltins } from "../../../src/core/server/pr_cmds.ts";
+import { prProfile, prSetStringsData } from "../../../src/core/progs/progs.ts";
+import { msgReadByte, SizeBuf } from "../../../src/core/common/common.ts";
 import { comAddVirtualFile, comLoadFile } from "../../../src/core/pak/pak.ts";
 import { pr_checkextension } from "../../../src/core/progs/pr_builtins.ts";
 import { clQcvm, qcvm, svQcvm } from "../../../src/core/progs/progs_state.ts";
 import { PROGHEADER_CRC } from "../../../src/core/server/progdefs.ts";
+import { netMessage } from "../../../src/platform/net/net_framing.ts";
+import { msgState } from "../../../src/core/common/msg_state.ts";
+import { clParseServerMessage } from "../../../src/core/client/cl_parse.ts";
+import { edFree } from "../../../src/core/progs/pr_edict.ts";
+import { prSwitchQCVM } from "../../../src/core/progs/progs_state.ts";
 import {
   K_ALT,
   K_ESCAPE,
@@ -82,12 +117,18 @@ import { keyEvent } from "../../../src/core/keys/keys.ts";
 import { inAttack } from "../../../src/core/client/cl_input.ts";
 import { keyState } from "../../../src/core/keys/key_state.ts";
 import {
+  ev_float,
   ev_function,
+  ev_string,
+  ev_void,
+  OFS_PARM0,
   OFS_RETURN,
   OP_ADD_F,
   OP_CALL0,
+  OP_CALL2,
   OP_DONE,
   OP_RETURN,
+  OP_STORE_ENT,
   OP_STORE_F,
   OP_STORE_S,
   OP_STORE_V,
@@ -129,6 +170,19 @@ const BUILTINS = {
   localcmd: 46,
   cvar_set: 72,
   registercommand: 352,
+  spawn: 14,
+  sendevent: 359,
+  readbyte: 360,
+  readchar: 361,
+  readshort: 362,
+  readlong: 363,
+  readcoord: 364,
+  readangle: 365,
+  readstring: 366,
+  readfloat: 367,
+  readentitynum: 368,
+  num_for_edict: 512,
+  ReadPicture: 501,
   clearscene: 300,
   addentities: 301,
   setproperty: 303,
@@ -150,8 +204,15 @@ const COUNTERS = [
   "n_stuff",
   "n_update",
   "n_loading",
+  "n_ent",
+  "n_entrm",
+  "n_event",
+  "n_spawn",
+  "n_temp",
   "result",
 ];
+// the return value of the nth call of a function, whatever function it is in
+const RESULTS = 8;
 
 /**
  * A program with the given CSQC functions, each a list of builtin calls
@@ -181,9 +242,16 @@ function program(functions, { crc = PROGHEADER_CRC } = {}) {
     CSQC_Parse_StuffCmd: "n_stuff",
     CSQC_UpdateView: "n_update",
     CSQC_UpdateViewLoading: "n_loading",
+    CSQC_Ent_Update: "n_ent",
+    CSQC_Ent_Remove: "n_entrm",
+    CSQC_Parse_Event: "n_event",
+    CSQC_Ent_Spawn: "n_spawn",
+    CSQC_Parse_TempEntity: "n_temp",
   };
+  for (let i = 0; i < RESULTS; i++) ofs["r" + i] = w.global("r" + i, 2, 3);
   // the parms a function is called with, copied before a call overwrites them
   const incoming = w.global(null, 0, 12);
+  ofs.incoming = incoming;
 
   for (const [fname, spec] of Object.entries(functions)) {
     const { calls, returns } = Array.isArray(spec) ? { calls: spec } : spec;
@@ -191,6 +259,7 @@ function program(functions, { crc = PROGHEADER_CRC } = {}) {
     for (let i = 0; i < 4; i++) {
       body.push([OP_STORE_V, parm(i), incoming + i * 3]);
     }
+    let callNumber = 0;
     for (const [name, ...args] of calls) {
       builtins[name] ??= w.builtin(name, BUILTINS[name]);
       args.forEach((arg, i) => {
@@ -201,6 +270,8 @@ function program(functions, { crc = PROGHEADER_CRC } = {}) {
               incoming + arg.arg * 3 + (arg.k ?? 0),
               parm(i),
             ]);
+          } else if ("self" in arg) {
+            body.push([OP_STORE_ENT, 28, parm(i)]);
           } else if ("f" in arg) {
             body.push([OP_STORE_F, w.float(arg.f), parm(i)]);
           } else if ("v" in arg) {
@@ -225,7 +296,13 @@ function program(functions, { crc = PROGHEADER_CRC } = {}) {
       });
       body.push([OP_CALL0 + args.length, builtins[name]]);
       body.push([OP_STORE_F, OFS_RETURN, ofs.result]);
+      if (callNumber < RESULTS) {
+        body.push([OP_STORE_V, OFS_RETURN, ofs["r" + callNumber]]);
+      }
+      callNumber++;
     }
+    // CSQC_Ent_Spawn's entity is self
+    if (spec.selfFromLast === true) body.push([OP_STORE_ENT, OFS_RETURN, 28]);
     // OP_DONE returns what is at global 0: a return value needs OP_RETURN
     body.push(
       returns !== undefined ? [OP_RETURN, w.float(returns)] : [OP_DONE],
@@ -1476,4 +1553,684 @@ Deno.test("csqc view: an error in UpdateView unloads the program and the engine'
       assert(clQcvm.progs === null, "unloaded");
       assert(qcvm === svQcvm && svQcvm.prDepth === 0, "VM state left");
     }));
+});
+
+// CSQC's network side (cl_csqc_net.ts): entity updates, events, sendevent
+
+const SVC_NOP = 1;
+
+/** Bytes of a sized svcdp_csqcentities list, then an svc_nop to resync on */
+function sizedList(entries) {
+  const out = [svcdp_csqcentities];
+  for (const { num, remove, payload = [] } of entries) {
+    const word = num | (remove === true ? CSQC_ENT_REMOVE : 0);
+    out.push(word & 0xff, word >> 8);
+    if (remove !== true) {
+      out.push(payload.length & 0xff, payload.length >> 8, ...payload);
+    }
+  }
+  out.push(0, 0, SVC_NOP);
+  return out;
+}
+
+const text = (s) => [...s].map((c) => c.charCodeAt(0)).concat(0);
+
+/** Parses bytes as a server message; returns how far the reader got */
+function parseMessage(bytes, protocol = PROTOCOL_ICARO, pext2 = 0) {
+  const saved = [netMessage.data, netMessage.maxsize, netMessage.cursize];
+  const savedCommon = msgState.netMessage;
+  try {
+    assert(clSetProtocol(protocol, 0, pext2), "protocol");
+    msgState.netMessage = netMessage;
+    netMessage.data = new Uint8Array(bytes);
+    netMessage.maxsize = bytes.length;
+    netMessage.cursize = bytes.length;
+    msgBeginReading();
+    clParseServerMessage();
+    return msgState.msgReadCount;
+  } finally {
+    [netMessage.data, netMessage.maxsize, netMessage.cursize] = saved;
+    msgState.netMessage = savedCommon;
+    clSetProtocol(PROTOCOL_ICARO, 0);
+  }
+}
+
+/** Loads `functions` as the server's own csprogs.dat (full) and runs body */
+function withFull(functions, body) {
+  const p = program(functions);
+  const bytes = new Uint8Array(p.data);
+  return withIdentity(
+    { hash: comBlockChecksum(bytes), size: bytes.length },
+    () => {
+      assert(
+        clLoadCSProgsFrom((f) => f === "csprogs.dat" ? p.data : null),
+        "the program didn't load",
+      );
+      assert(clCSQCIsFull(), "full");
+      try {
+        return body({
+          f: (name) => clQcvm.prGlobalsFloat[p.ofs[name]],
+          i: (name) => clQcvm.prGlobalsInt[p.ofs[name]],
+          // the first parm CSQC_Ent_Update was last called with
+          isnew: () => clQcvm.prGlobalsFloat[p.ofs.incoming],
+        });
+      } finally {
+        clShutdownCSProgs();
+      }
+    },
+  );
+}
+
+Deno.test("csqc net: a sized update runs CSQC_Ent_Update with isnew and reads what the server wrote", async () => {
+  await headlessMap(GD_BASE_MAPS.hub);
+  const update = [
+    ["readbyte"],
+    ["readshort"],
+    ["readstring"],
+    ["print", { prev: "s" }],
+  ];
+  withFull(
+    { CSQC_Ent_Update: update, CSQC_Init: [], CSQC_DrawHud: [] },
+    (g) => {
+      const payload = [7, 0x34, 0x12, ...text("hi")];
+      const first = sizedList([{ num: 5, payload }]);
+      const out = captured(() =>
+        assertEqual(parseMessage(first), first.length, "read to the end")
+      );
+      assertEqual(g.isnew(), 1, "new");
+      assertEqual(g.f("r0"), 7, "byte");
+      assertEqual(g.f("r1"), 0x1234, "short");
+      assert(out.includes("hi"), "string: " + out);
+      parseMessage(sizedList([{ num: 5, payload }]));
+      assertEqual(g.isnew(), 0, "the second update is not new");
+      assertEqual(g.f("n_ent"), 2, "two updates");
+    },
+  );
+});
+
+Deno.test("csqc net: an update read short or long leaves the next entry and svc intact", async () => {
+  await headlessMap(GD_BASE_MAPS.hub);
+  withFull(
+    { CSQC_Ent_Update: [["readbyte"]], CSQC_Init: [], CSQC_DrawHud: [] },
+    (g) => {
+      const short = sizedList([
+        { num: 5, payload: [1, 2, 3] },
+        { num: 6, payload: [9, 8, 7] },
+      ]);
+      assertEqual(parseMessage(short), short.length, "short");
+      assertEqual(g.f("n_ent"), 2, "both ran");
+      assertEqual(g.f("r0"), 9, "the second began at its own bytes");
+    },
+  );
+  const long = [["readbyte"], ["readshort"], ["readshort"]];
+  withFull({ CSQC_Ent_Update: long, CSQC_Init: [], CSQC_DrawHud: [] }, (g) => {
+    const bytes = sizedList([
+      { num: 5, payload: [1] },
+      { num: 6, payload: [2, 0, 0, 0, 0] },
+    ]);
+    assertEqual(parseMessage(bytes), bytes.length, "long");
+    assertEqual(g.f("n_ent"), 2, "both ran");
+    assertEqual(g.f("r0"), 2, "the second began at its own bytes");
+  });
+});
+
+Deno.test("csqc net: a remove runs CSQC_Ent_Remove once, and the entity is new again afterwards", async () => {
+  await headlessMap(GD_BASE_MAPS.hub);
+  const fns = {
+    CSQC_Ent_Update: [],
+    CSQC_Ent_Remove: [],
+    CSQC_Init: [],
+    CSQC_DrawHud: [],
+  };
+  withFull(fns, (g) => {
+    parseMessage(sizedList([{ num: 5, payload: [] }]));
+    parseMessage(sizedList([{ num: 5, remove: true }]));
+    assertEqual(g.f("n_entrm"), 1, "removed");
+    parseMessage(sizedList([{ num: 5, remove: true }]));
+    parseMessage(sizedList([{ num: 9, remove: true }]));
+    assertEqual(g.f("n_entrm"), 1, "not twice, and not for one never seen");
+    parseMessage(sizedList([{ num: 5, payload: [] }]));
+    assertEqual(g.isnew(), 1, "new again");
+  });
+  // no CSQC_Ent_Remove: the engine frees it, as QSS does
+  withFull({
+    CSQC_Ent_Update: fns.CSQC_Ent_Update,
+    CSQC_Init: [],
+    CSQC_DrawHud: [],
+  }, (g) => {
+    parseMessage(sizedList([{ num: 5, payload: [] }]));
+    parseMessage(sizedList([{ num: 5, remove: true }]));
+    parseMessage(sizedList([{ num: 5, payload: [] }]));
+    assertEqual(g.isnew(), 1, "new again");
+    assertEqual(g.f("n_ent"), 2, "ran twice");
+  });
+});
+
+Deno.test("csqc net: an entity the program freed is new at its next update", async () => {
+  await headlessMap(GD_BASE_MAPS.hub);
+  const fns = {
+    CSQC_Ent_Update: [],
+    CSQC_Init: [],
+    CSQC_DrawHud: [],
+  };
+  withFull(fns, (g) => {
+    parseMessage(sizedList([{ num: 5, payload: [] }]));
+    prSwitchQCVM(clQcvm);
+    try {
+      const table = clQcvm.edictTable;
+      let freed = 0;
+      for (const ed of table.edicts.slice(0, table.numEdicts)) {
+        if (ed.free === false && ed.index > 0) {
+          edFree(ed);
+          freed++;
+        }
+      }
+      assertEqual(freed, 1, "the entity was found");
+    } finally {
+      prSwitchQCVM(null);
+    }
+    parseMessage(sizedList([{ num: 5, payload: [] }]));
+    assertEqual(g.isnew(), 1, "new");
+  });
+});
+
+Deno.test("csqc net: CSQC_Ent_Spawn's entity is the one updated", async () => {
+  await headlessMap(GD_BASE_MAPS.hub);
+  const fns = {
+    CSQC_Ent_Spawn: { calls: [["spawn"]], selfFromLast: true },
+    CSQC_Ent_Update: [],
+    CSQC_Init: [],
+    CSQC_DrawHud: [],
+  };
+  withFull(fns, (g) => {
+    parseMessage(sizedList([{ num: 5, payload: [] }]));
+    assertEqual(g.f("n_spawn"), 1, "spawned");
+    assertEqual(g.f("n_ent"), 1, "updated");
+    parseMessage(sizedList([{ num: 5, payload: [] }]));
+    assertEqual(g.f("n_spawn"), 1, "not spawned again");
+  });
+});
+
+Deno.test("csqc net: a program that is not the server's takes no entities", async () => {
+  await headlessMap(GD_BASE_MAPS.hub);
+  load({ CSQC_Ent_Update: [], CSQC_Init: [], CSQC_DrawHud: [] });
+  try {
+    assert(clState.csqcEntUpdate === null, "no update hook");
+    const bytes = sizedList([{ num: 5, payload: [1, 2] }]);
+    assertEqual(parseMessage(bytes), bytes.length, "the list is skipped");
+    // the unsized form has no length to skip by
+    let thrown = null;
+    try {
+      parseMessage(
+        [svcdp_csqcentities, 5, 0, 1, 0, 0, SVC_NOP],
+        PROTOCOL_RMQ,
+        1,
+      );
+    } catch (e) {
+      thrown = e;
+    }
+    assert(/unable to parse/.test(String(thrown)), "" + thrown);
+  } finally {
+    clShutdownCSProgs();
+  }
+});
+
+Deno.test("csqc net: the unsized form is read by the program alone", async () => {
+  await headlessMap(GD_BASE_MAPS.hub);
+  const update = [["readbyte"], ["readstring"]];
+  withFull(
+    { CSQC_Ent_Update: update, CSQC_Init: [], CSQC_DrawHud: [] },
+    (g) => {
+      const bytes = [
+        svcdp_csqcentities,
+        5,
+        0,
+        42,
+        ...text("ab"),
+        6,
+        0,
+        43,
+        ...text("cd"),
+        0,
+        0,
+        SVC_NOP,
+      ];
+      assertEqual(parseMessage(bytes, PROTOCOL_RMQ, 1), bytes.length, "read");
+      assertEqual(g.f("n_ent"), 2, "two updates");
+      assertEqual(g.f("r0"), 43, "byte");
+
+      // FTE's replacement deltas: a number past 14 bits has a byte more
+      const saved = clFte.pext2;
+      clFte.pext2 = PEXT2_REPLACEMENTDELTAS;
+      try {
+        const wide = [
+          svcdp_csqcentities,
+          0x20,
+          0x0e | 0x40,
+          1,
+          44,
+          ...text("ef"), // 20000
+          0,
+          0,
+          SVC_NOP,
+        ];
+        assertEqual(parseMessage(wide, PROTOCOL_RMQ, 1), wide.length, "wide");
+        assertEqual(g.f("r0"), 44, "wide update");
+      } finally {
+        clFte.pext2 = saved;
+      }
+    },
+  );
+});
+
+Deno.test("csqc net: CSQC_Parse_Event reads its own message, and a client with none can't go on", async () => {
+  await headlessMap(GD_BASE_MAPS.hub);
+  const event = [["readbyte"], ["readstring"]];
+  const bytes = [svcfte_cgamepacket, 42, ...text("ev"), SVC_NOP];
+  const g = load({ CSQC_Parse_Event: event, CSQC_Init: [], CSQC_DrawHud: [] });
+  try {
+    assertEqual(parseMessage(bytes), bytes.length, "read to the end");
+    assertEqual(g("n_event"), 1, "the program's event");
+    assertEqual(g("r0"), 42, "its byte");
+  } finally {
+    clShutdownCSProgs();
+  }
+  let thrown = null;
+  try {
+    parseMessage(bytes);
+  } catch (e) {
+    thrown = e;
+  }
+  assert(/Missing or incompatible CSQC/.test(String(thrown)), "" + thrown);
+});
+
+Deno.test("csqc net: the read builtins are a program error outside an update or event", async () => {
+  await headlessMap(GD_BASE_MAPS.hub);
+  load({ CSQC_DrawHud: [["readbyte"]], CSQC_Init: [] });
+  let thrown = null;
+  const out = captured(() => {
+    try {
+      clDrawCSQCHud(false, false);
+    } catch (e) {
+      thrown = e;
+    }
+  });
+  assert(/Program error/.test(String(thrown)), "" + thrown);
+  assert(/readbyte is not valid at this time/.test(out), out);
+  assert(clQcvm.progs === null, "unloaded");
+});
+
+/** The bytes a call to clLoadCSProgsFrom or fn put in the connection's message */
+function sent(fn) {
+  const before = cls.message.cursize;
+  try {
+    fn();
+    return Array.from(cls.message.data.subarray(before, cls.message.cursize));
+  } finally {
+    cls.message.cursize = before;
+  }
+}
+
+Deno.test("csqc net: sendevent writes the event, and one sent before signon is over waits for begin", async () => {
+  await headlessMap(GD_BASE_MAPS.hub);
+  const calls = [
+    ["sendevent", "say", "sf", "hi", { f: 2 }],
+  ];
+  const saved = [cls.state, cls.signon, cls.demoplayback];
+  cls.state = ca_connected;
+  cls.demoplayback = false;
+  try {
+    load({ CSQC_Init: [], CSQC_DrawHud: calls });
+    cls.signon = SIGNONS;
+    const bytes = sent(() => clDrawCSQCHud(false, false));
+    const want = [
+      clcfte_qcrequest,
+      ev_string,
+      ...text("hi"),
+      ev_float,
+      0,
+      0,
+      0x00,
+      0x40, // 2.0 as a float32
+      ev_void,
+      ...text("say"),
+    ];
+    assertEqual(bytes.join(), want.join(), "the event");
+
+    cls.signon = SIGNONS - 2;
+    assertEqual(sent(() => clDrawCSQCHud(false, false)).length, 0, "held");
+    cls.signon = SIGNONS;
+    assertEqual(sent(() => clCSQCSignonBegun()).join(), want.join(), "sent");
+    assertEqual(sent(() => clCSQCSignonBegun()).length, 0, "once");
+  } finally {
+    [cls.state, cls.signon, cls.demoplayback] = saved;
+    clShutdownCSProgs();
+  }
+});
+
+Deno.test("csqc net: a type this VM has no value for sends nothing", async () => {
+  await headlessMap(GD_BASE_MAPS.hub);
+  const saved = [cls.state, cls.signon, cls.demoplayback];
+  cls.state = ca_connected;
+  cls.demoplayback = false;
+  cls.signon = SIGNONS;
+  try {
+    load({ CSQC_Init: [], CSQC_DrawHud: [["sendevent", "x", "F", { f: 1 }]] });
+    assertEqual(sent(() => clDrawCSQCHud(false, false)).length, 0, "nothing");
+  } finally {
+    [cls.state, cls.signon, cls.demoplayback] = saved;
+    clShutdownCSProgs();
+  }
+});
+
+Deno.test("csqc net: a full program asks for the server's entities after CSQC_Init, and another doesn't", async () => {
+  await headlessMap(GD_BASE_MAPS.hub);
+  const saved = [cls.state, cls.demoplayback];
+  cls.state = ca_connected;
+  cls.demoplayback = false;
+  try {
+    const asked = (identity) =>
+      sent(() => {
+        const p = program({ CSQC_Init: [], CSQC_DrawHud: [] });
+        withIdentity(identity(p), () => {
+          clLoadCSProgsFrom((f) => f === "csprogs.dat" ? p.data : null);
+          clShutdownCSProgs();
+        });
+      });
+    const bytesOf = (p) => new Uint8Array(p.data);
+    const same = (p) => ({
+      hash: comBlockChecksum(bytesOf(p)),
+      size: bytesOf(p).length,
+    });
+    const want = [clc_stringcmd, ...text("enablecsqc")].join();
+    assertEqual(asked(same).join(), want, "full");
+    assertEqual(asked(() => ({ hash: 1, size: 1 })).length, 0, "not full");
+  } finally {
+    [cls.state, cls.demoplayback] = saved;
+  }
+});
+
+Deno.test("csqc net: self is the same edict at each update of an entity, and another entity's is another", async () => {
+  await headlessMap(GD_BASE_MAPS.hub);
+  const fns = {
+    CSQC_Ent_Update: [["num_for_edict", { self: true }]],
+    CSQC_Init: [],
+    CSQC_DrawHud: [],
+  };
+  withFull(fns, (g) => {
+    parseMessage(sizedList([{ num: 5, payload: [] }]));
+    const first = g.f("r0");
+    assert(first > 0, "an edict of its own: " + first);
+    parseMessage(sizedList([{ num: 5, payload: [] }]));
+    assertEqual(g.f("r0"), first, "the same edict");
+    parseMessage(sizedList([{ num: 6, payload: [] }]));
+    assert(g.f("r0") !== first, "another entity, another edict");
+  });
+});
+
+Deno.test("csqc net: a program error in CSQC_Ent_Update unloads the program, and the message is an error", async () => {
+  await headlessMap(GD_BASE_MAPS.hub);
+  const fns = {
+    CSQC_Ent_Update: [["error", "boom"]],
+    CSQC_Init: [],
+    CSQC_DrawHud: [],
+  };
+  let thrown = null;
+  withFull(fns, () => {
+    captured(() => {
+      try {
+        parseMessage(
+          sizedList([{ num: 5, payload: [] }, { num: 6, payload: [] }]),
+        );
+      } catch (e) {
+        thrown = e;
+      }
+    });
+  });
+  assert(/Program error/.test(String(thrown)), "" + thrown);
+  assert(clQcvm.progs === null, "unloaded");
+  assert(qcvm === svQcvm && svQcvm.prDepth === 0, "VM state left");
+  assert(clState.csqcEntUpdate === null, "the hook is gone");
+});
+
+Deno.test("csqc net: a sendevent carries six values, the most a call has", async () => {
+  await headlessMap(GD_BASE_MAPS.hub);
+  const saved = [cls.state, cls.signon, cls.demoplayback];
+  cls.state = ca_connected;
+  cls.demoplayback = false;
+  cls.signon = SIGNONS;
+  try {
+    const call = ["sendevent", "n", "ffffffs"];
+    for (let i = 0; i < 6; i++) call.push({ f: i });
+    load({ CSQC_Init: [], CSQC_DrawHud: [call] });
+    const bytes = sent(() => clDrawCSQCHud(false, false));
+    // the command, six floats of a type byte and four bytes, the end, the name
+    assertEqual(bytes.length, 1 + 6 * 5 + 1 + 2, bytes.join());
+    assertEqual(bytes[bytes.length - 3], ev_void, "ended after six");
+  } finally {
+    [cls.state, cls.signon, cls.demoplayback] = saved;
+    clShutdownCSProgs();
+  }
+});
+
+Deno.test("csqc net: CSQC_Parse_TempEntity takes the message by returning true, and else the engine reads it from the type byte", async () => {
+  await headlessMap(GD_BASE_MAPS.hub);
+  const TE_WIZSPIKE = 0;
+  // the type byte and a position of three 32-bit coordinates
+  const message = [
+    svc_temp_entity,
+    TE_WIZSPIKE,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+  ];
+  const taken = load({
+    CSQC_Parse_TempEntity: { calls: [["readbyte"]], returns: 1 },
+    CSQC_DrawHud: [],
+    CSQC_Init: [],
+  });
+  try {
+    // the program read the type only: what is left is the program's to have read
+    const bytes = [svc_temp_entity, 9, SVC_NOP];
+    assertEqual(parseMessage(bytes), bytes.length, "taken");
+    assertEqual(taken("n_temp"), 1, "the program ran");
+  } finally {
+    clShutdownCSProgs();
+  }
+  const declined = load({
+    CSQC_Parse_TempEntity: { calls: [["readbyte"]], returns: 0 },
+    CSQC_DrawHud: [],
+    CSQC_Init: [],
+  });
+  try {
+    const bytes = [...message, SVC_NOP];
+    assertEqual(parseMessage(bytes), bytes.length, "declined, engine's read");
+    assertEqual(declined("n_temp"), 1, "the program ran first");
+  } finally {
+    clShutdownCSProgs();
+  }
+});
+
+// The whole chain in one process: the client's program asks for entities
+// (enablecsqc), the server's real writer sends a SendEntity entity, the
+// client's CSQC_Ent_Update reads it, and sendevent reaches CSEv_ping_f.
+
+const E2E_CRC = 5927;
+const E2E_FIELDS = 128;
+const E2E_MSG_ENTITY = 5;
+
+/** A server progs: SendEntity writes 7 and 9 to MSG_ENTITY, CSEv_ping_f calls hook #1 */
+function e2eServerProgs() {
+  const p = new ProgsWriter();
+  p.field("SendEntity", ev_function, 110);
+  p.field("SendFlags", ev_float, 111);
+  p.field("pvsflags", ev_float, 112);
+  const hook = p.builtin("hook", 1);
+  const writeByte = p.builtin("WriteByte", 52);
+  const dest = p.float(E2E_MSG_ENTITY);
+  const seven = p.float(7);
+  const nine = p.float(9);
+  const one = p.float(1);
+  const send = p.function("send", {}, () => [
+    [OP_STORE_F, dest, parm(0)],
+    [OP_STORE_F, seven, parm(1)],
+    [OP_CALL2, writeByte],
+    [OP_STORE_F, dest, parm(0)],
+    [OP_STORE_F, nine, parm(1)],
+    [OP_CALL2, writeByte],
+    [OP_RETURN, one],
+  ]);
+  p.function("CSEv_ping_f", {}, () => [[OP_CALL0, hook], [OP_DONE]]);
+  return { data: p.build({ crc: E2E_CRC, entityfields: E2E_FIELDS }), send };
+}
+
+/** Runs body with the headless server's progs and edicts replaced by a synthetic one */
+function withE2eServer(body) {
+  const saved = {
+    sv: serverContext.sv,
+    svs: serverContext.svs,
+    crc: prProfile.headerCrc,
+    fields: Object.assign({}, sv),
+    maxclients: svs.maxclients,
+    clients: svs.clients,
+    builtins: qcvm.prBuiltins,
+  };
+  const pings = [];
+  prProfile.headerCrc = E2E_CRC;
+  try {
+    const progs = e2eServerProgs();
+    prLoadProgs(progs.data);
+    prInitBuiltins();
+    qcvm.prBuiltins = qcvm.prBuiltins.slice();
+    qcvm.prBuiltins[1] = () => pings.push(qcvm.prGlobalsFloat[OFS_PARM0]);
+    sv.edicts = prAllocEdicts(8, E2E_FIELDS);
+    sv.numEdicts = sv.maxEdicts = 8;
+    sv.state = 1;
+    sv.time = 1;
+    svs.maxclients = 1;
+    const client = new Client();
+    client.edict = sv.edicts[1];
+    client.spawned = true;
+    client.message = new SizeBuf();
+    client.message.data = new Uint8Array(512);
+    client.message.maxsize = 512;
+    svs.clients = [client];
+    for (let e = 2; e < 8; e++) {
+      sv.edicts[e].numLeafs = 1;
+      sv.edicts[e].leafnums[0] = 0;
+    }
+    prSetStringsData(new Uint8Array(4096));
+    body({ client, progs, pings });
+  } finally {
+    Object.assign(sv, saved.fields);
+    serverContext.sv = saved.sv;
+    serverContext.svs = saved.svs;
+    svs.maxclients = saved.maxclients;
+    svs.clients = saved.clients;
+    prProfile.headerCrc = saved.crc;
+    qcvm.prBuiltins = saved.builtins;
+    prExtfields.SendEntity = -1;
+    prExtfields.SendFlags = -1;
+    prExtfields.pvsflags = -1;
+  }
+}
+
+Deno.test("csqc net: enablecsqc, a SendEntity entity, CSQC_Ent_Update and a sendevent round trip over the real writers and readers", async () => {
+  await headlessMap(GD_BASE_MAPS.hub);
+  const saved = [cls.state, cls.signon, cls.demoplayback];
+  cls.state = ca_connected;
+  cls.demoplayback = false;
+  cls.signon = SIGNONS;
+  try {
+    withE2eServer(({ client, progs, pings }) => {
+      const csprogs = program({
+        CSQC_Init: [],
+        CSQC_DrawHud: [["sendevent", "ping", "f", { f: 3 }]],
+        CSQC_Ent_Update: [["readbyte"], ["readbyte"]],
+      });
+      const file = new Uint8Array(csprogs.data);
+      withIdentity(
+        { hash: comBlockChecksum(file), size: file.length },
+        () => {
+          try {
+            // the client program loads full and asks for the entities
+            const asked = sent(() =>
+              assert(
+                clLoadCSProgsFrom((f) =>
+                  f === "csprogs.dat" ? csprogs.data : null
+                ),
+                "loaded",
+              )
+            );
+            assertEqual(asked[0], clc_stringcmd, "a stringcmd");
+            const line = String.fromCharCode(...asked.slice(1, -1));
+            assertEqual(line, "enablecsqc", "what it sent");
+            assert(svCsqcActive(client) === false, "not yet");
+            svExecuteUserCommand(client, line, false);
+            assert(svCsqcActive(client), "the server takes it");
+
+            // the server's SendEntity entity, written by its real writer
+            const ent = sv.edicts[2];
+            ent._fieldAccessor.setInt32(110, progs.send.number);
+            ent._fieldAccessor.setFloat(111, 0);
+            svCsqcSnapshot(client, client.edict, new Uint8Array([1]));
+            const out = new SizeBuf();
+            out.data = new Uint8Array(1400);
+            out.maxsize = 1400;
+            svCsqcWriteEntities(client, out);
+            assert(out.cursize > 0, "an update was written");
+
+            // the client's real parser runs CSQC_Ent_Update on it
+            const wire = [...out.data.subarray(0, out.cursize), SVC_NOP];
+            assertEqual(parseMessage(wire), wire.length, "read to the end");
+            const f = (name) => clQcvm.prGlobalsFloat[csprogs.ofs[name]];
+            assertEqual(f("n_ent"), 1, "CSQC_Ent_Update ran");
+            assertEqual(f("r0"), 7, "first byte");
+            assertEqual(f("r1"), 9, "second byte");
+            prSwitchQCVM(clQcvm);
+            try {
+              const table = clQcvm.edictTable;
+              const live = table.edicts
+                .slice(1, table.numEdicts)
+                .filter((e) => e.free === false);
+              assertEqual(live.length, 1, "the client has the entity");
+            } finally {
+              prSwitchQCVM(null);
+            }
+
+            // sendevent, read by the server's real reader
+            const event = sent(() => clDrawCSQCHud(false, false));
+            const msg = new SizeBuf();
+            msg.data = new Uint8Array(event);
+            msg.maxsize = event.length;
+            msg.cursize = event.length;
+            const savedNet = msgState.netMessage;
+            try {
+              msgState.netMessage = msg;
+              msgBeginReading();
+              assertEqual(msgReadByte(), clcfte_qcrequest, "clc 81");
+              assert(svReadQcRequest(client), "the server read it");
+              assertEqual(msgState.msgReadCount, event.length, "all of it");
+            } finally {
+              msgState.netMessage = savedNet;
+            }
+            assertEqual(pings.join(), "3", "CSEv_ping_f got the float");
+          } finally {
+            clShutdownCSProgs();
+          }
+        },
+      );
+    });
+  } finally {
+    [cls.state, cls.signon, cls.demoplayback] = saved;
+  }
 });
