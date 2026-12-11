@@ -65,10 +65,8 @@ import {
 import {
   clCancelMapWait,
   clClearStuffText,
-  clEntityEmitEffect,
   clEntityLerpFinish,
   clEntityScale,
-  clEntityTrailEffect,
   clMapPending,
   clMapWait,
   clParseServerMessage,
@@ -135,6 +133,11 @@ import {
   pscriptTrail,
 } from "./part_script.ts";
 import { clState } from "./cl_state.ts";
+import {
+  clAllocDlight,
+  clEntityEmitEffect,
+  clEntityTrailEffect,
+} from "./cl_slots.ts";
 import { cl_nocsqc, clLoadCSProgs, clShutdownCSProgs } from "./cl_csqc.ts";
 import { gameClientState } from "../game/game_client.ts";
 import {
@@ -684,51 +687,6 @@ function clPrintEntitiesF() {
       ent.angles[2],
     );
   }
-}
-
-/** @see WinQuake/cl_main.c CL_AllocDlight */
-export function clAllocDlight(key: number): DLight {
-  // first look for an exact key match
-  if (key !== 0) {
-    for (let i = 0; i < MAX_DLIGHTS; i++) {
-      if (clDlights[i].key === key) {
-        const dl = clDlights[i];
-        dl.origin.fill(0);
-        dl.radius = 0;
-        dl.die = 0;
-        dl.decay = 0;
-        dl.minlight = 0;
-        dl.key = key;
-        dl.color.fill(1); //johnfitz -- lit support via lordhavoc
-        return dl;
-      }
-    }
-  }
-
-  // then look for anything else
-  for (let i = 0; i < MAX_DLIGHTS; i++) {
-    if (clDlights[i].die < cl.time) {
-      const dl = clDlights[i];
-      dl.origin.fill(0);
-      dl.radius = 0;
-      dl.die = 0;
-      dl.decay = 0;
-      dl.minlight = 0;
-      dl.key = key;
-      dl.color.fill(1); //johnfitz -- lit support via lordhavoc
-      return dl;
-    }
-  }
-
-  const dl = clDlights[0];
-  dl.origin.fill(0);
-  dl.radius = 0;
-  dl.die = 0;
-  dl.decay = 0;
-  dl.minlight = 0;
-  dl.key = key;
-  dl.color.fill(1); //johnfitz -- lit support via lordhavoc
-  return dl;
 }
 
 /**

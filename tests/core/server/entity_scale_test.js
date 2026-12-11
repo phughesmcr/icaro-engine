@@ -64,7 +64,7 @@ const { ICAP_OPT_ENTEFFECTS } = await import(
   "../../../src/core/common/protocol_defs.ts"
 );
 const { clEntityEmitEffect, clEntityTrailEffect } = await import(
-  "../../../src/core/client/cl_parse.ts"
+  "../../../src/core/client/cl_slots.ts"
 );
 const { quakeGame } = await import("../../../src/games/quake/game.ts");
 

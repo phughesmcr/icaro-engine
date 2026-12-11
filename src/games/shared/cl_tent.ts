@@ -55,7 +55,7 @@ import {
   MAX_TEMP_ENTITIES,
 } from "../../core/client/client.ts";
 import { MAX_VISEDICTS } from "../../core/common/engine_defs.ts";
-import { clAllocDlight } from "../../core/client/cl_main.ts";
+import { clAllocDlight } from "../../core/client/cl_slots.ts";
 import {
   pscriptBeamImpact,
   pscriptRunEffect,

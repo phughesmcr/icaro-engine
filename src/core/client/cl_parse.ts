@@ -2,6 +2,12 @@
 // parse a message received from the server
 
 import {
+  clAddEntityEffects,
+  clEntityNum,
+  clResetEntEffects,
+  clTranslatePlayerSkin,
+} from "./cl_slots.ts";
+import {
   pscriptPrecacheEffect,
   pscriptRunEffect,
   pscriptRunParticle,
@@ -11,7 +17,6 @@ import {
   LERP_FINISH,
   LERP_MOVESTEP,
   LERP_RESETANIM,
-  LERP_RESETMOVE,
   MAX_PARTICLETYPES,
 } from "../common/engine_defs.ts";
 import { clLerpAddSnapshot } from "./cl_lerp.ts";
@@ -400,31 +405,6 @@ export const svcStrings = [
   "svc_sellscreen",
   "svc_cutscene",
 ];
-
-/**
- * This error checks and tracks the total number of entities
- * @see WinQuake/cl_parse.c CL_EntityNum
- */
-export function clEntityNum(num: number): Entity {
-  //johnfitz -- check minimum number too (Ironwail cl_parse.c)
-  if (num < 0) {
-    hostError("CL_EntityNum: " + num + " is an invalid number");
-  }
-
-  if (num >= cl.numEntities) {
-    if (num >= MAX_EDICTS) {
-      hostError("CL_EntityNum: " + num + " is an invalid number");
-    }
-    clEnsureEntities(num + 1); // clEntities grows on demand (client.ts)
-    while (cl.numEntities <= num) {
-      clEntities[cl.numEntities].colormap = null; // vid.colormap
-      clEntities[cl.numEntities].lerpflags |= LERP_RESETMOVE | LERP_RESETANIM; //johnfitz
-      cl.numEntities++;
-    }
-  }
-
-  return clEntities[num];
-}
 
 /** @see WinQuake/cl_parse.c CL_ParseStartSoundPacket */
 export function clParseStartSoundPacket(): void {
@@ -2099,21 +2079,6 @@ function clParsePlayerInfo() {
   );
 }
 
-/**
- * rTranslatePlayerSkin through the port (RenderSession.translatePlayerSkin):
- * the client hands over the slot's colours, which the renderer used to read
- * from cl.scores itself.
- */
-export function clTranslatePlayerSkin(slot: number): void {
-  if (clState.clRenderer !== null) {
-    clState.clRenderer.session.translatePlayerSkin(
-      slot,
-      // svc_serverinfo allocates cl.scores; C reads it unchecked
-      cl.scores[slot].colors,
-    );
-  }
-}
-
 // r_part.c R_ParseParticleEffect, client-side since the Renderer port: the
 // client reads the message and hands the effect to the renderer. Every read
 // runs with no renderer too, so the message stays in step. Module scratch
@@ -2909,30 +2874,8 @@ function clParseLerpFinish(length: number) {
 // Particle effects under PROTOCOL_ICARO (ICARO_EXT_ENTEFFECTS): each entity
 // number's trail and emit effect for the latest datagram, kept as entity scale
 // is. clLinkPacketEntities draws them (cl_main.ts).
-const clTrailnum = new Uint16Array(MAX_EDICTS);
-const clEmitnum = new Uint16Array(MAX_EDICTS);
-const clEffectsNums = new Uint16Array(MAX_EDICTS);
-let clEffectsCount = 0;
 let clEffectsFresh = false; // set by the message until the packet entities
 let clStaticEmitter: Entity | null = null;
-
-/** @see Quakespasm-Spiked Quake/quakedef.h entity_state_t.traileffectnum */
-export function clEntityTrailEffect(num: number): number {
-  return num < MAX_EDICTS ? clTrailnum[num] : 0;
-}
-
-/** @see Quakespasm-Spiked Quake/quakedef.h entity_state_t.emiteffectnum */
-export function clEntityEmitEffect(num: number): number {
-  return num < MAX_EDICTS ? clEmitnum[num] : 0;
-}
-
-function clResetEntEffects() {
-  for (let i = 0; i < clEffectsCount; i++) {
-    clTrailnum[clEffectsNums[i]] = 0;
-    clEmitnum[clEffectsNums[i]] = 0;
-  }
-  clEffectsCount = 0;
-}
 
 /** ICARO_EXT_ENTEFFECTS: [short entnum] [short trail] [short emit], all */
 function clParseEntEffects(length: number) {
@@ -2945,29 +2888,9 @@ function clParseEntEffects(length: number) {
     if (num >= MAX_EDICTS) {
       continue;
     }
-    clEffectsNums[clEffectsCount++] = num;
-    clTrailnum[num] = trail;
-    clEmitnum[num] = emit;
+    clAddEntityEffects(num, trail, emit);
   }
   clEffectsFresh = true;
-}
-
-/**
- * One entity's particle effects from an FTE delta (cl_fte.ts), which keeps
- * them in netstate. clResetEntEffects forgets them at the next serverinfo.
- */
-export function clSetEntityEffects(
-  num: number,
-  trail: number,
-  emit: number,
-): void {
-  if (num >= MAX_EDICTS) return;
-  if (clTrailnum[num] === 0 && clEmitnum[num] === 0) {
-    if (trail === 0 && emit === 0) return;
-    clEffectsNums[clEffectsCount++] = num;
-  }
-  clTrailnum[num] = trail;
-  clEmitnum[num] = emit;
 }
 
 /**

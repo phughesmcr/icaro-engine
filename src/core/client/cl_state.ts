@@ -7,11 +7,11 @@
 // client owns, under the C names, so the code still reads against the
 // reference.
 //
-// This module imports only a type, so the client modules (ten of which import
-// each other) can all import it without joining that cycle or changing which
-// modules load, or in which order. The object is plain data, every field
-// initialised here in a fixed order and none behind an accessor: the entity
-// loops read clNumvisedicts for every entity they add.
+// This module imports only a type, so any client module can import it without
+// making an import cycle or changing which modules load, or in which order.
+// The object is plain data, every field initialised here in a fixed order and
+// none behind an accessor: the entity loops read clNumvisedicts for every
+// entity they add.
 
 import type { Renderer } from "../draw/render_port.ts";
 

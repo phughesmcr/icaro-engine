@@ -535,7 +535,7 @@ Deno.test("CL_RelinkEntities (NQ) resets the lerp on teleport and removal", () =
   }));
 
 Deno.test("CL_EntityNum and CL_NoLerpMuzzleFlash set the reset flags", async () => {
-  const { clEntityNum } = await import("../../src/core/client/cl_parse.ts");
+  const { clEntityNum } = await import("../../src/core/client/cl_slots.ts");
   const { clNoLerpMuzzleFlash } = await import(
     "../../src/core/client/cl_main.ts"
   );

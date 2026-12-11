@@ -48,7 +48,7 @@ import {
   pscriptImportEffectInfo,
   pscriptParseParticleFont,
 } from "./part_effectinfo.ts";
-import { clAllocDlight } from "./cl_main.ts";
+import { clAllocDlight } from "./cl_slots.ts";
 import { cl, clVisedicts } from "./client.ts";
 import { clState } from "./cl_state.ts";
 import {

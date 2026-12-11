@@ -95,7 +95,7 @@ import {
   clEntityNum,
   clSetEntityEffects,
   clTranslatePlayerSkin,
-} from "./cl_parse.ts";
+} from "./cl_slots.ts";
 
 /**
  * An entity as the delta stream last left it.

@@ -12,7 +12,6 @@ await import("../../../src/render/gl_rsurf.ts");
 const {
   clCancelMapWait,
   clClearStuffText,
-  clEntityNum,
   clMapPending,
   clMapWait,
   clParseServerMessage,
@@ -20,6 +19,7 @@ const {
   clIcaro,
   clSetProtocol,
 } = await import("../../../src/core/client/cl_parse.ts");
+const { clEntityNum } = await import("../../../src/core/client/cl_slots.ts");
 const { cl, cls } = await import("../../../src/core/client/client.ts");
 const { ca_connected, ca_disconnected } = await import(
   "../../../src/core/host/client_host.ts"
