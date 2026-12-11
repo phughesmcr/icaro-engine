@@ -96,6 +96,17 @@ Spectators are on [client](client.md), the 16-player limit on
   correction beside a moving brush is smoothed up to 128 now (#1007). In 15 runs
   of the door, 15 snapped before and none do; the largest correction drawn
   went from 71.7 to 11.7.
+- At lag 200 the view corrections over 30 units (`scenarios/baseline.js`
+  `move/lqdm7/(4|8)c/lag200/`, measured 2026-12-11: 280 in the runs, up to
+  1257 drawn) are mostly not prediction faults. 112 are a respawn or teleport
+  (wire velocity 0, 200 to 1257 units; the client can't know where a player
+  lands) and snap, as they should. The other 168 (median 65, p90 273) are not
+  classified: the replay spans 200 ms, so any server-side change the client
+  didn't predict (a push, a fall, a wall slide) shows up in full. Some are two
+  frames in a row of the same size and opposite sign (300 to 340 units, a
+  player falling at 700 units a second below the map's floor): the replay lands
+  on one side of something the server's move did not. That cause isn't found;
+  it needs a recorded fall to replay. None had a dead player.
 - A client sees only its own packet loss. Loss toward the server, and other
   players' loss, need a protocol change.
 - TURN usage alerts reach the maintainer only through the `ALERT_WEBHOOK_URL`
