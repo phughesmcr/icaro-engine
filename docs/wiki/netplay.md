@@ -40,7 +40,7 @@ does. The transports, rooms and lobby have no reference.
 | Other players drawn between snapshots | id, IW | done | #620; `cl_predict_players 1` extrapolates, as QuakeWorld does |
 | Lifts and doors predicted where they will be | Icaro | done | #625 |
 | Lag compensation for hitscan (`sv_antilag`) | FTE | done | #797 |
-| The server and prediction run one copy of NetQuake's movement | Icaro | partial | #1026; friction, acceleration, swimming, noclip and the punch angle are shared (`src/core/common/nq_move.ts`); the traced moves (`SV_FlyMove`, `SV_WalkMove`, `SV_TryUnstick`) still have a copy each, kept equal by `cl_pred_nq_test.js` |
+| The server and prediction run one copy of NetQuake's movement | Icaro | done | #1026, #1030; friction, acceleration, swimming, noclip and the punch angle (`src/core/common/nq_move.ts`), and the traced moves (`SV_FlyMove`, `SV_WalkMove`, `SV_TryUnstick`, `ClipVelocity`; `src/core/common/nq_phys.ts`), each side supplying its traces, impacts and ground flag |
 | Moves sent before a teleport turned with the view, so a high-ping player leaves it facing forward | MVDSV | done | #1023 |
 | A client can't rewind shots further back than it draws other players (`cl_interp_ratio` at most 4) | Icaro | done | #1021 |
 | Per-client `rate`, choke and a move flood limit | id | done | #624 |
