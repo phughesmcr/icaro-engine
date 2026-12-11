@@ -19,9 +19,9 @@ import {
 } from "../net/net_framing.ts";
 import { sysPrintf } from "../sys.ts";
 
-export type DesktopRendererOverride = "webgpu" | "webgl" | null;
+type DesktopRendererOverride = "webgpu" | "webgl" | null;
 
-export interface DesktopBootConfig {
+interface DesktopBootConfig {
   argv?: readonly string[];
   startupCommands?: readonly string[];
   base?: string | null;

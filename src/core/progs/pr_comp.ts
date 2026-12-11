@@ -20,7 +20,7 @@ export const ev_pointer = 7;
 export const ev_ext_integer = 8;
 
 /** @see WinQuake/pr_comp.h etype_t */
-export type EType =
+type EType =
   | typeof ev_void
   | typeof ev_string
   | typeof ev_float

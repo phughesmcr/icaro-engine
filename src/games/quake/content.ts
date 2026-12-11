@@ -7,7 +7,7 @@
 import type { GameContent } from "../../core/game/game_module.ts";
 
 /** common.c's mission-pack globals */
-export interface QuakeArgsState {
+interface QuakeArgsState {
   /**
    * neither -rogue nor -hipnotic (or -quoth)
    * @see WinQuake/common.c standard_quake

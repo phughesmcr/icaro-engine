@@ -38,7 +38,7 @@ export const NET_COLUMN_CHOKED = 4;
 export const NET_COLUMN_SKIPPED = 5;
 
 /** A socket's counters, indexed by sequence & (NET_TIMINGS - 1) */
-export class NetDiag {
+class NetDiag {
   /** newest incoming sequence; meaningless while filled is 0 */
   highest = 0;
   /** columns in use, up to NET_TIMINGS */

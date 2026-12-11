@@ -174,7 +174,7 @@ let gyroListening = false;
 let gyroPermission = "unknown"; // 'unknown' | 'pending' | 'granted' | 'denied'
 let gyroLastTime = -1;
 /** gyroFilter's state and result */
-export interface GyroFilter {
+interface GyroFilter {
   x: number;
   y: number;
   outX: number;
@@ -388,7 +388,7 @@ const WHEEL_SLOT = 54; // px, slot diameter
 const WHEEL_INNER = 30; // px, no slot selected closer to the centre than this
 const WHEEL_OUTER = 190; // px, nor farther than this
 /** A weapon wheel slot: whether the player has it, and ammo for it */
-export interface WheelWeapon {
+interface WheelWeapon {
   owned: boolean;
   ammo: boolean;
 }

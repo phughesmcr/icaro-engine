@@ -98,7 +98,7 @@ export function udErrorField(e: unknown, key: "message" | "name"): unknown {
  * `e[key]` as JavaScript reads it from a caught value: null and undefined
  * throw the TypeError the plain read would.
  */
-export function udErrorProp(e: unknown, key: "message" | "name"): unknown {
+function udErrorProp(e: unknown, key: "message" | "name"): unknown {
   if (e === null || e === undefined) {
     throw new TypeError(
       "Cannot read properties of " + e + " (reading '" + key + "')",
@@ -108,7 +108,7 @@ export function udErrorProp(e: unknown, key: "message" | "name"): unknown {
 }
 
 /** What udClassifyPak makes of a pak */
-export interface UDPakClass {
+interface UDPakClass {
   /** the game directory under static/ ("id1/pak0" for id1's pak0.pak) */
   dir: string;
   label: string;
@@ -701,7 +701,7 @@ export async function udImport(
  * Hands a file to the player: the share sheet where the browser can share
  * that file (phones), else a download. Returns how.
  */
-export async function udExport(
+async function udExport(
   name: string,
   data: BlobPart,
 ): Promise<string> {
@@ -988,7 +988,7 @@ async function udFill(body: HTMLElement, status: HTMLElement): Promise<void> {
 }
 
 /** Opens the Game data panel (the menu_gamedata command). */
-export function udOpenPanel(): void {
+function udOpenPanel(): void {
   if (udPanel !== null || typeof document === "undefined") return;
 
   if (document.getElementById("ud-style") === null) {

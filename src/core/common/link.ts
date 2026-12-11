@@ -51,14 +51,3 @@ export function insertLinkBefore(l: Link, before: Link): void {
   l.prev.next = l;
   l.next.prev = l;
 }
-
-/**
- * Inserts `l` immediately after `after` in a circular doubly-linked list.
- * @see WinQuake/common.c InsertLinkAfter
- */
-export function insertLinkAfter(l: Link, after: Link): void {
-  l.next = after.next;
-  l.prev = after;
-  l.prev.next = l;
-  l.next.prev = l;
-}

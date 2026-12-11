@@ -42,7 +42,7 @@ export interface DynResStateLike {
 }
 
 /** What hostHiddenTellJoiners reads of a Client (server.ts). */
-export interface HostHiddenClientLike {
+interface HostHiddenClientLike {
   active: boolean;
   spawned: boolean;
   netconnection: { driver: number } | null;
@@ -50,12 +50,12 @@ export interface HostHiddenClientLike {
 }
 
 /** What hostHiddenTellJoiners reads of svs (server.ts ServerStatic). */
-export interface HostHiddenServerLike {
+interface HostHiddenServerLike {
   maxclients: number;
   clients: HostHiddenClientLike[];
 }
 
-export interface HostHiddenPort {
+interface HostHiddenPort {
   conPrintf: (fmt: string, ...args: unknown[]) => void;
   msgWriteByte: (sb: SizeBufLike, c: number) => void;
   msgWriteString: (sb: SizeBufLike, s: string | null | undefined) => void;

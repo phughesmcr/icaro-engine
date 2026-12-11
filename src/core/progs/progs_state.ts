@@ -45,7 +45,7 @@ export type Builtin = () => void;
  * PrStack: a caller's statement and function, saved by prEnterFunction
  * @see WinQuake/pr_exec.c prstack_t
  */
-export interface PrStack {
+interface PrStack {
   s: number;
   f: DFunction | null;
 }
@@ -155,7 +155,7 @@ export class EdictFieldAccessor {
  * A VM. Its program's tables are empty until one loads.
  * @see Ironwail Quake/progs.h qcvm_t
  */
-export interface Qcvm {
+interface Qcvm {
   /** the loaded progs.dat's header; null until one loads */
   progs: DPrograms | null;
   /** @see WinQuake/pr_edict.c pr_functions */
@@ -363,7 +363,7 @@ export const clQcvm: Qcvm = prNewQCVM(prNewEdictTable());
 /** The active VM (Ironwail's global qcvm). */
 export let qcvm: Qcvm = svQcvm;
 
-export function setQcvm(vm: Qcvm): void {
+function setQcvm(vm: Qcvm): void {
   qcvm = vm;
 }
 

@@ -43,7 +43,7 @@ export interface BatchGeometryRange {
  * `starts` and `counts` are the format's own arrays. Runs each frame the
  * visibility changed, so it must not allocate.
  */
-export type DrawRangesKernel = (
+type DrawRangesKernel = (
   instances: readonly BatchInstanceInfo[],
   ranges: readonly BatchGeometryRange[],
   bytesPerElement: number,
@@ -74,7 +74,7 @@ interface BatchInternals {
 type BatchWithInternals = THREE.BatchedMesh & BatchInternals;
 
 /** The signature of `BatchedMesh._updateDrawParameters`. */
-export type BatchDrawUpdate = (
+type BatchDrawUpdate = (
   this: BatchWithInternals,
   camera: THREE.Camera,
   geometry: THREE.BufferGeometry,

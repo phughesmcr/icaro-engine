@@ -144,7 +144,7 @@ export class Cvar {
 }
 
 /** Command-system hooks supplied to `CvarRegistry` so it reads no module globals. */
-export interface CvarRegistryHooks {
+interface CvarRegistryHooks {
   /** Returns true if a command with the exact name `name` is registered. */
   cmdExists?: (name: string) => boolean;
   /** Returns the active tokenized command line, or null when unbound. */
@@ -168,7 +168,7 @@ export interface CvarStorageAdapter {
 }
 
 /** Construction options for `CvarRegistry`. */
-export interface CvarRegistryOptions {
+interface CvarRegistryOptions {
   /** Backing cvar table state (defaults to a fresh isolated `CvarState`). */
   state?: CvarState;
   /** Command-system hooks for command/cvar overlap checks and console inspection. */
@@ -182,7 +182,7 @@ export interface CvarRegistryOptions {
 }
 
 /** Options for `CvarRegistry.reset`. */
-export interface CvarResetOptions {
+interface CvarResetOptions {
   /** When true, also clears all registered cvars from `state.cvarVars`. */
   clearVars?: boolean;
 }

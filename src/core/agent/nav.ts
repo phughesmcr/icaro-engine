@@ -106,7 +106,7 @@ const CLIP_STATIC = 0; // blocks moves and fits (func_wall)
 const CLIP_MOVER = 1; // a floor only: ignored when a trace starts inside it
 
 /** navBuild options; any left out take DEFAULT_OPTS */
-export interface NavOpts {
+interface NavOpts {
   grid?: number;
   maxdrop?: number;
   jump?: number;
@@ -115,7 +115,7 @@ export interface NavOpts {
 }
 
 /** navBuild options with the defaults filled in */
-export interface NavOptsFull {
+interface NavOptsFull {
   grid: number;
   maxdrop: number;
   jump: number;
@@ -124,7 +124,7 @@ export interface NavOptsFull {
 }
 
 /** How a door or plat is opened (doorOpens) */
-export type NavOpens =
+type NavOpens =
   | "trigger_or_shoot"
   | "trigger"
   | "shoot"
@@ -133,7 +133,7 @@ export type NavOpens =
   | "touch";
 
 /** An entity that targets a door or plat */
-export interface NavActivator {
+interface NavActivator {
   classname: string;
   /** its index in NavGraph.ents, or -1 */
   ent: number;
@@ -168,7 +168,7 @@ export interface NavEnt {
 }
 
 /** The path a query returns, overwritten by the next query on its graph */
-export interface NavPath {
+interface NavPath {
   count: number;
   cost: number;
   node: Int32Array;

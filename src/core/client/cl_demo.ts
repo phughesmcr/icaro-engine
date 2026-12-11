@@ -158,7 +158,7 @@ const _demoWriteView = new DataView(new ArrayBuffer(16));
 const _demoWriteBytes = new Uint8Array(_demoWriteView.buffer);
 
 /** @see WinQuake/cl_demo.c CL_WriteDemoMessage */
-export function clWriteDemoMessage(
+function clWriteDemoMessage(
   data: Uint8Array = msgState.netMessage.data,
   size: number = msgState.netMessage.cursize,
 ): void {

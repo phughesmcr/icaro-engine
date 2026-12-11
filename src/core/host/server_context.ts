@@ -22,7 +22,7 @@ import type { Edict } from "../progs/progs.ts";
 import type { Client, Server, ServerStatic } from "../server/server.ts";
 import { sysError } from "../../platform/sys.ts";
 
-export interface ServerContext {
+interface ServerContext {
   /**
    * Not in C: the game module the host runs (game_module.ts), or null before
    * hostInit (or the dedicated server's Host_Init_Server) sets it

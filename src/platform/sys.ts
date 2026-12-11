@@ -13,8 +13,8 @@ export class SysError extends Error {
 
 /** Console print callback signature (`conPrintf` / `conDPrintf`). */
 export type PrintFn = (fmt: string, ...args: unknown[]) => void;
-export type ErrorDisplayFn = (message: string) => void;
-export type ClockFn = () => number;
+type ErrorDisplayFn = (message: string) => void;
+type ClockFn = () => number;
 
 // SYSTEM IO
 
@@ -368,17 +368,6 @@ function _isDenoRuntime(): boolean {
   return typeof Deno !== "undefined" && Deno.version != null;
 }
 
-/**
- * Not in id's C: fmt with its %s, %d, %i and %f replaced by args, as
- * sysPrintf prints it (common.ts conPrintf's fallback too).
- */
-export function sysFormatPrintf(
-  fmt: unknown,
-  args: readonly unknown[],
-): string {
-  return _formatPrintf(fmt, args);
-}
-
 function _formatPrintf(fmt: unknown, args: readonly unknown[]): string {
   if (args.length === 0) return String(fmt);
 
@@ -419,11 +408,6 @@ export function sysPrintf(fmt: string, ...args: unknown[]): void {
   if (_shouldPrintLine(line) !== true) return;
   // console.log adds its own newline, so drop the one the caller ended with
   console.log(line.endsWith("\n") ? line.slice(0, -1) : line);
-}
-
-/** @see WinQuake/sys_win.c Sys_Quit */
-export function sysQuit(): void {
-  console.log("Sys_Quit");
 }
 
 // DETERMINISM HOOKS

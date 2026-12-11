@@ -63,7 +63,7 @@ export const MAX_MOD_KNOWN: number = 2048;
 const INITIAL_MOD_KNOWN = 512;
 
 /** File reader and format-specific decoders invoked by `ModelCache.loadModel`. */
-export interface ModelLoaders {
+interface ModelLoaders {
   /** Reads a virtual file path into an `ArrayBuffer`, or `null` if absent. */
   loadFile: (name: string) => ArrayBuffer | null;
   /** Decodes a Quake `.mdl` alias model buffer into `mod`. */
@@ -75,7 +75,7 @@ export interface ModelLoaders {
 }
 
 /** Construction options for `ModelCache`. */
-export interface ModelCacheOptions {
+interface ModelCacheOptions {
   /** Backing model-loading state (defaults to a fresh `createModelState()`). */
   state?: ModelState;
   /** Initial client-asset loading flag (defaults to `true`). */

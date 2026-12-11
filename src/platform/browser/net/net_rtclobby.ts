@@ -53,7 +53,7 @@ const conDPrintf = (...args: Parameters<NetPort["conDPrintf"]>) =>
 const cvarSet = (name: string, val: string) => netPort.cvarSet(name, val);
 
 /** The lobby's record of a room (lobby/lobby_rtc.ts); id is its code */
-export interface RTCLobbyRoom {
+interface RTCLobbyRoom {
   readonly [key: string]: unknown;
   id: string;
   /** to a joiner: how long its ICE servers last, in seconds */
@@ -783,7 +783,7 @@ function _rtcLobbyResetRules() {
 }
 
 /** The lobby sessions, for tests (rtcLobbyGetStateForTest). */
-export interface RTCLobbyStateForTest {
+interface RTCLobbyStateForTest {
   host: RTCLobbySession | null;
   join: RTCLobbySession | null;
 }

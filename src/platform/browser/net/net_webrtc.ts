@@ -105,7 +105,7 @@ import {
 } from "../../net/net_channel.ts";
 
 /** A signal's kind (see the header) */
-export type RTCSignalKind = "offer" | "answer" | "candidate";
+type RTCSignalKind = "offer" | "answer" | "candidate";
 
 /** The signaller rtcSetSignaller installs (see the header) */
 export interface RTCSignaller {
@@ -136,7 +136,7 @@ export interface RTCLobbyError extends Error {
  * A relayed signal's data: parsed JSON from an untrusted peer, so every field
  * is checked before use (arrays are objects here too)
  */
-export type RTCSignalData =
+type RTCSignalData =
   | string
   | number
   | boolean
@@ -302,7 +302,7 @@ export interface RTCRelayLink {
 }
 
 /** The relay's side of one joiner, for the page: its channels, in. */
-export interface RTCRelayPeer {
+interface RTCRelayPeer {
   /** A channel is open. */
   opened(reliable: boolean): void;
   /** A message the joiner sent: an ArrayBuffer, or a string. */
@@ -668,7 +668,7 @@ export function rtcSearchForHosts(_xmit: boolean): void {
 }
 
 /** How many of each the driver holds, for tests (rtcGetStatsForTest). */
-export interface RTCStatsForTest {
+interface RTCStatsForTest {
   peers: number;
   handshaking: number;
   pending: number;

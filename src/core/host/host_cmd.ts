@@ -761,7 +761,7 @@ function comPathF(): void {
  * Web-only: restarts the game with the game directory dir, or with id1 alone
  * when null. The browser's reloads the page with ?game= (app/engine_start.ts).
  */
-export type HostGameSwitch = (dirs: readonly string[]) => void;
+type HostGameSwitch = (dirs: readonly string[]) => void;
 
 let hostGameSwitch: HostGameSwitch | null = null;
 
@@ -2456,7 +2456,7 @@ function hostStopdemoF() {
  * no build step that could stamp one, so that line is left out.
  * @see WinQuake/host_cmd.c Host_Version_f
  */
-export function hostVersionF() {
+function hostVersionF() {
   conPrintf("Version " + VERSION.toFixed(2) + "\n");
 }
 
@@ -2466,7 +2466,7 @@ export function hostVersionF() {
  * client's model_precache, so like C they only work in a local game.
  * @see WinQuake/host_cmd.c FindViewthing
  */
-export function findViewthing() {
+function findViewthing() {
   for (let i = 0; i < sv.numEdicts; i++) {
     const e = EDICT_NUM(i);
     if (prGetString(e.v.classname) === "viewthing") {
@@ -2479,7 +2479,7 @@ export function findViewthing() {
 }
 
 /** @see WinQuake/host_cmd.c Host_Viewmodel_f */
-export function hostViewmodelF() {
+function hostViewmodelF() {
   const e = findViewthing();
   if (e === null) {
     return;
@@ -2497,7 +2497,7 @@ export function hostViewmodelF() {
 }
 
 /** @see WinQuake/host_cmd.c Host_Viewframe_f */
-export function hostViewframeF() {
+function hostViewframeF() {
   const e = findViewthing();
   if (e === null) {
     return;
@@ -2542,7 +2542,7 @@ function printFrameName(m: Model, frame: number): void {
 }
 
 /** @see WinQuake/host_cmd.c Host_Viewnext_f */
-export function hostViewnextF() {
+function hostViewnextF() {
   const e = findViewthing();
   if (e === null) {
     return;
@@ -2558,7 +2558,7 @@ export function hostViewnextF() {
 }
 
 /** @see WinQuake/host_cmd.c Host_Viewprev_f */
-export function hostViewprevF() {
+function hostViewprevF() {
   const e = findViewthing();
   if (e === null) {
     return;

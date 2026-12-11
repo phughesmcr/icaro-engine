@@ -90,7 +90,7 @@ export class Scoreboard {
 }
 
 /** @see WinQuake/client.h cshift_t */
-export class CShift {
+class CShift {
   declare destcolor: Int32Array;
   declare _percent: Int32Array;
 

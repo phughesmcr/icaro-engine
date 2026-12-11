@@ -101,7 +101,7 @@ import {
  * An entity as the delta stream last left it.
  * @see Quakespasm-Spiked Quake/protocol.h entity_state_t
  */
-export class FteEntityState extends EntityState {
+class FteEntityState extends EntityState {
   /** `EFLAGS_*` */
   eflags = 0;
   /** The player's velocity in eighths of a unit per second */
@@ -174,7 +174,7 @@ function fteEntity(num: number): FteEntity {
 }
 
 /** @see Quakespasm-Spiked Quake/common.c MSG_ReadEntity */
-export function fteReadEntityNum(): number {
+function fteReadEntityNum(): number {
   let num = msgReadShort() & 0xffff;
   if ((clFte.pext2 & PEXT2_REPLACEMENTDELTAS) !== 0 && (num & 0x8000) !== 0) {
     num = ((num & 0x7fff) << 8) | msgReadByte();

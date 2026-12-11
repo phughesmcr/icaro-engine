@@ -481,7 +481,7 @@ export function clParseStartSoundPacket(): void {
 //
 // Ported from Ironwail's cl_parse.c.
 /** @see QuakeSpasm Quake/cl_parse.c CL_ParseLocalSound */
-export function clParseLocalSound(): void {
+function clParseLocalSound(): void {
   const fieldMask = msgReadByte();
   const soundNum = (fieldMask & SND_LARGESOUND) ?
     (msgReadShort() & 0xFFFF) :
@@ -1713,7 +1713,7 @@ const VERSION_FTE = 6;
  * QuakeSpasm and QSS the byte is read whenever the bit is set.
  * @see WinQuake/cl_parse.c CL_ParseBaseline
  */
-export function clParseBaseline(ent: Entity, version: number): void {
+function clParseBaseline(ent: Entity, version: number): void {
   if (version === VERSION_FTE) {
     const state = fteReadBaseline();
     ent.baseline.copyFrom(state);
@@ -2111,7 +2111,7 @@ function clParseParticleEffect() {
 }
 
 /** @see WinQuake/cl_parse.c CL_NewTranslation */
-export function clNewTranslation(slot: number): void {
+function clNewTranslation(slot: number): void {
   // Deviation: Sys_Error in id's C and Ironwail; Host_Error keeps the page
   if (slot > cl.maxclients) {
     hostError("CL_NewTranslation: slot > cl.maxclients");

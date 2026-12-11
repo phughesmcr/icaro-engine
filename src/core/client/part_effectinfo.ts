@@ -11,7 +11,7 @@ import { conDPrintf } from "../common/con_print.ts";
 import { LEGACY_NAMES, ParticleType } from "./part_type.ts";
 
 /** s1, s2, t1 (bottom), t2 (top) of each of the atlas's 256 pictures */
-export type ParticleFont = Float32Array;
+type ParticleFont = Float32Array;
 
 /**
  * `particles/particlefont.txt`'s "index s1 t1 s2 t2" lines over the default 8

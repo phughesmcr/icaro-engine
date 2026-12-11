@@ -126,7 +126,7 @@ function linkAnimRing(
  * Links `+0..+9` primary and `+A..+J` alternate animated texture rings in place
  * (`WinQuake/gl_model.c` `Mod_LoadTextures` animation sequencing).
  */
-export function sequenceAnimatedTextures(
+function sequenceAnimatedTextures(
   textures: readonly (Texture | null)[],
   nummiptex: number,
   quake64 = false,

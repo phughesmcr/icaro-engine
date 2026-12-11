@@ -69,7 +69,7 @@ export type RTCRelayMessage =
   | { t: "rtc"; k: "close"; id: number };
 
 /** postMessage, or a driver's postControl. */
-export type RTCRelayPost = (
+type RTCRelayPost = (
   message: RTCRelayMessage,
   transfer: Transferable[],
 ) => void;
@@ -192,7 +192,7 @@ const asEvent = relayEvent as unknown as MessageEvent;
  * One of a joiner's channels, in the Worker. As an RTCDataChannel: send
  * throws unless open, and close starts a close that the page finishes.
  */
-export class RTCChannelProxy implements RTCChannelLike {
+class RTCChannelProxy implements RTCChannelLike {
   readonly label: string;
   readyState: RTCDataChannelState = "connecting";
   binaryType: BinaryType = "arraybuffer";

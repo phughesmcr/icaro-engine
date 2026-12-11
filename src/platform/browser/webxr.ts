@@ -41,7 +41,7 @@ const _aimForward = new THREE.Vector3();
 const _eyeWorld = new Float32Array(16); // xrSetupFrusta: eye → world (meters)
 
 /** What webxr.ts uses of the renderer vid.ts creates. */
-export type XRRenderer = Pick<RendererLike, "xr" | "render" | "initTexture">;
+type XRRenderer = Pick<RendererLike, "xr" | "render" | "initTexture">;
 
 // The XR slot of the port's RendererLike, in three's types (the port can't
 // name them): what WebGPURenderer.xr is.
@@ -52,7 +52,7 @@ declare module "../vid_state.ts" {
 }
 
 /** xrSetTestOverrides's stand-ins; a missing one restores the real one. */
-export interface XRTestOverrides {
+interface XRTestOverrides {
   renderer?: XRRenderer | null;
   THREE?: typeof THREE | null;
   overlayCanvas?: HTMLCanvasElement | null;
@@ -64,7 +64,7 @@ export interface XRTestOverrides {
  * One XR frustum plane, as rSetFrustum's MPlane: inward normal and
  * distance in Quake units.
  */
-export interface XRFrustumPlane {
+interface XRFrustumPlane {
   normal: Float32Array | number[];
   dist: number;
 }

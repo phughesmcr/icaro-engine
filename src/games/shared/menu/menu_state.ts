@@ -104,7 +104,7 @@ export type MState =
   | typeof m_maps
   | typeof m_mods;
 
-export interface MenuState {
+interface MenuState {
   /**
    * the menu showing: m_none, m_main, ...
    * @see WinQuake/menu.c m_state
@@ -171,7 +171,7 @@ export function setKeyDest(val: KeyDest): void {
 // caller that polls should not do it every frame.
 
 /** What Enter or left/right does to a row. */
-export type MenuRowKind = "button" | "toggle" | "slider" | "choice" | "binding";
+type MenuRowKind = "button" | "toggle" | "slider" | "choice" | "binding";
 
 /** One row of the open menu. */
 export interface MenuRow {

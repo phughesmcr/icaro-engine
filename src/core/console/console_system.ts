@@ -34,7 +34,7 @@ import {
 import { type ConGameClient, ConsoleHost } from "./console_host.ts";
 
 /** Construction options for `ConsoleSystem`. */
-export interface ConsoleSystemOptions {
+interface ConsoleSystemOptions {
   /** Backing command state (defaults to a fresh isolated `CmdState`). */
   cmdState?: CmdState;
   /** Backing cvar state (defaults to a fresh isolated `CvarState`). */
@@ -68,7 +68,7 @@ export interface ConsoleSystemOptions {
 }
 
 /** Options for `ConsoleSystem.reset`. */
-export interface ConsoleSystemResetOptions {
+interface ConsoleSystemResetOptions {
   /** When true, also clears registered commands, aliases, and cvars from the state tables. */
   clearState?: boolean;
 }

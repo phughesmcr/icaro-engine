@@ -15,7 +15,7 @@
 
 import type { Renderer } from "../draw/render_port.ts";
 
-export interface ClState {
+interface ClState {
   /**
    * Entities in cl_visedicts this frame (cl_main.c). CL_RelinkEntities,
    * clUpdateTEnts and rStoreEfrags append to it, so callers read it afresh.

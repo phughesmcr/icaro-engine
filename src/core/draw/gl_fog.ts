@@ -69,7 +69,7 @@ let _seenSkyFog = 0.5;
 
 // The client's clock (cl.time through the RenderFrame), bound by fogInit.
 /** What the fades read of the client: cl.time */
-export interface FogClock {
+interface FogClock {
   readonly time: number;
 }
 
@@ -81,7 +81,7 @@ export function fogSetClock(clock: FogClock | null): void {
 }
 
 /** What fogGetState returns: the current fog and the fade it is in */
-export interface FogState {
+interface FogState {
   density: number;
   red: number;
   green: number;

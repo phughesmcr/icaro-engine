@@ -135,7 +135,7 @@ interface WSRoom {
 }
 
 /** wsSetTimeouts' settings */
-export interface WSTimeouts {
+interface WSTimeouts {
   connectMs?: number;
   handshakeMs?: number;
   closeFlushMs?: number;
@@ -353,10 +353,6 @@ export function wsSearchForHosts(_xmit: boolean): void {
 /** Browser clients don't accept connections */
 export function wsCheckNewConnections(): null {
   return null;
-}
-
-export function wsGetAnyMessage(): number {
-  return 0;
 }
 
 // Socket helpers

@@ -8,7 +8,7 @@
 // without joining the client import cycle. The object is plain data with no
 // accessor.
 
-export interface SbarState {
+interface SbarState {
   /**
    * Scan lines to draw: 0, 24 or 48 at the 320-wide status-bar scale.
    * gl_screen.ts keeps its own copy, scaled and zeroed for translucent and

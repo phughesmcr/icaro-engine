@@ -25,12 +25,12 @@ export const webmcp = {
 };
 
 /** A tool's arguments as the WebMCP host passes them (checked before use) */
-export interface WebMCPArgs {
+interface WebMCPArgs {
   readonly [key: string]: unknown;
 }
 
 /** The observation options _extractOpts copies from a tool's arguments */
-export interface WebMCPOpts {
+interface WebMCPOpts {
   ents?: number;
   map?: number;
   max_tics?: number;
@@ -56,7 +56,7 @@ export interface WebMCPApi {
 }
 
 /** One tool descriptor, as webMcpBuildTools makes it */
-export interface WebMCPTool {
+interface WebMCPTool {
   name: string;
   description: string;
   inputSchema: object;
@@ -64,7 +64,7 @@ export interface WebMCPTool {
 }
 
 /** The WebMCP draft's document.modelContext, as far as this module uses it */
-export interface WebMCPModelContext {
+interface WebMCPModelContext {
   registerTool?(
     tool: WebMCPTool,
     options: { signal: AbortSignal },
@@ -74,7 +74,7 @@ export interface WebMCPModelContext {
 }
 
 /** A document that may have the WebMCP host (tests pass a stand-in) */
-export interface WebMCPDocument {
+interface WebMCPDocument {
   readonly modelContext?: WebMCPModelContext | null;
 }
 
@@ -133,7 +133,7 @@ function _safeExecute(
 }
 
 /** Builds the WebMCP tool descriptors bound to an Icaro agent API instance. */
-export function webMcpBuildTools(api: WebMCPApi): WebMCPTool[] {
+function webMcpBuildTools(api: WebMCPApi): WebMCPTool[] {
   return [
     {
       name: "icaro_new_game",

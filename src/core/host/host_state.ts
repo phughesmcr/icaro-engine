@@ -23,7 +23,7 @@ export interface QuakeParms {
   [key: string]: unknown;
 }
 
-export interface HostTiming {
+interface HostTiming {
   /** without any filtering or bounding */
   realtime: number;
   /** @see WinQuake/host.c host_frametime */
@@ -64,7 +64,7 @@ export const hostTiming: HostTiming = {
   hostNetaccum: 0,
 };
 
-export interface HostState {
+interface HostState {
   /**
    * host.c: the parms Host_Init was given
    * @see WinQuake/host.c host_parms

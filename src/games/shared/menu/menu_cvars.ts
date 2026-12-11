@@ -9,10 +9,10 @@
 import { urlCfgRegisterMenuPages } from "../../../platform/ports/url_config_port.ts";
 
 /** Where a page or row applies (mCvarWhenApplies); absent: always */
-export type MenuCvarWhen = "local" | "single";
+type MenuCvarWhen = "local" | "single";
 
 /** A slider row: values snap to the grid from min */
-export interface MenuCvarSlider {
+interface MenuCvarSlider {
   readonly label: string;
   readonly cvar: string;
   readonly when?: MenuCvarWhen;
@@ -26,7 +26,7 @@ export interface MenuCvarSlider {
 }
 
 /** A choice row: stepped in order, wrapping */
-export interface MenuCvarChoice {
+interface MenuCvarChoice {
   readonly label: string;
   readonly cvar: string;
   readonly when?: MenuCvarWhen;
@@ -37,7 +37,7 @@ export interface MenuCvarChoice {
 }
 
 /** A toggle row: 0 and 1 */
-export interface MenuCvarToggle {
+interface MenuCvarToggle {
   readonly label: string;
   readonly cvar: string;
   readonly when?: MenuCvarWhen;
@@ -49,7 +49,7 @@ export interface MenuCvarToggle {
 export type MenuCvarItem = MenuCvarSlider | MenuCvarChoice | MenuCvarToggle;
 
 /** An Advanced page */
-export interface MenuCvarPage {
+interface MenuCvarPage {
   readonly title: string;
   /** shown under the title */
   readonly note?: string;

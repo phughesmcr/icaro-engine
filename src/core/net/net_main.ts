@@ -98,10 +98,10 @@ export interface NetRoom {
 }
 
 /** Settings for a new room; netCreateRoom adds the Turnstile token */
-export type NetRoomConfig = Record<string, unknown>;
+type NetRoomConfig = Record<string, unknown>;
 
 /** WebTransport's remote driver and lobby calls (net_webtransport.ts) */
-export interface NetWtTransport {
+interface NetWtTransport {
   available: () => boolean;
   driver: NetDriver;
   queryRooms: (serverUrl: string) => Promise<unknown>;
@@ -112,7 +112,7 @@ export interface NetWtTransport {
 }
 
 /** WebSocket's remote driver and lobby calls (net_websocket.ts) */
-export interface NetWsTransport extends NetWtTransport {
+interface NetWsTransport extends NetWtTransport {
   isWebSocketURL?: (url: string) => boolean;
   toWebSocketURL: (url: string) => string;
   defaultServer: () => string;
@@ -123,7 +123,7 @@ export interface NetWsTransport extends NetWtTransport {
 }
 
 /** WebRTC's driver and browser-hosted rooms (net_webrtc.ts, net_rtclobby.ts) */
-export interface NetRtcTransport {
+interface NetRtcTransport {
   available: () => boolean;
   driver: NetDriver;
   isRoomAddress: (host: string | null) => boolean;
@@ -142,7 +142,7 @@ export interface NetRtcTransport {
 }
 
 /** What the browser entry registers (net_browser.ts) */
-export interface NetBrowserTransports {
+interface NetBrowserTransports {
   wt: NetWtTransport | null;
   ws: NetWsTransport | null;
   rtc: NetRtcTransport | null;
@@ -158,7 +158,7 @@ export interface NetBrowserTransports {
  * tab's server runs in a Worker (docs/design/server-worker.md): one end of
  * the MessagePort connection (src/platform/net/net_msgport.ts).
  */
-export interface NetLocalDriver extends NetDriver {
+interface NetLocalDriver extends NetDriver {
   /** "client" on the page, "server" in the Worker */
   readonly side: "client" | "server";
   /** whether sock is this driver's current connection */
@@ -1173,7 +1173,7 @@ function _netGetTurnstileToken(
 }
 
 /** netLobbyVerifyError's error: the Turnstile challenge to answer */
-export interface NetVerifyError extends Error {
+interface NetVerifyError extends Error {
   turnstile: { sitekey: string; action: string };
 }
 

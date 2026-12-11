@@ -33,7 +33,7 @@ export interface Tab {
 }
 
 /** Lookup, edit-line, and output sources for `TabCompleter`. */
-export interface TabCompleterSources {
+interface TabCompleterSources {
   /** Finds a registered cvar by exact name, or null if absent. */
   findVar: (name: string) => Cvar | null;
   /** Iterates all registered cvars. */

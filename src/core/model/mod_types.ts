@@ -255,7 +255,7 @@ export const mod_ext_invalid = 3 as const;
  * Discriminant union for `Model.type` (`mod_brush`, `mod_sprite`, `mod_alias`).
  * @see WinQuake/gl_model.h modtype_t
  */
-export type ModType =
+type ModType =
   | typeof mod_brush
   | typeof mod_sprite
   | typeof mod_ext_invalid
@@ -273,7 +273,7 @@ export const MD5_PENDING = 1 as const;
 export const MD5_DONE = 2 as const;
 
 /** Lifecycle state of a model's `.md5mesh` replacement lookup. */
-export type MD5State =
+type MD5State =
   | typeof MD5_UNTRIED
   | typeof MD5_PENDING
   | typeof MD5_DONE;

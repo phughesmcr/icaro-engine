@@ -45,10 +45,10 @@ import {
 } from "./pak_readers.ts";
 
 /** Printf-style logging callback injected into `PakFileSystem`. */
-export type PakPrintFn = (fmt: string, ...args: unknown[]) => void;
+type PakPrintFn = (fmt: string, ...args: unknown[]) => void;
 
 /** Mounted pak entry exposed by `PakFileSystem.mounts()`. */
-export interface PakMountInfo {
+interface PakMountInfo {
   /** Mounted pak handle. */
   pack: Pack;
   /** Source URL or filesystem path for `path` output, or `null`. */
@@ -62,7 +62,7 @@ export interface PakMountInfo {
  * directory's loose files (`pack` `null`, `path` the directory with a trailing
  * `/`).
  */
-export interface PakSearchPathInfo {
+interface PakSearchPathInfo {
   /** Mounted pak, or `null` for a game directory's loose files. */
   pack: Pack | null;
   /** The pak's URL or path, or the directory; `null` for a pak added without one. */
@@ -92,7 +92,7 @@ export interface PakModDir {
 }
 
 /** Dependencies and configuration hooks injected into `PakFileSystem`. */
-export interface PakFileSystemOptions {
+interface PakFileSystemOptions {
   /** Console printf sink (`conPrintf`). Defaults to silent no-op. */
   conPrintf?: PakPrintFn;
   /** System stdout/log printf sink (`sysPrintf`). Defaults to silent no-op. */
