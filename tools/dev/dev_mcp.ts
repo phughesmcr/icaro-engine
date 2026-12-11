@@ -9,8 +9,11 @@
  * the writes of a dev module meet guard.ts there, as under dev-run.
  *
  * There is no eval tool, and no tool passes on an op that the caller names. A
- * session runs this checkout (open takes no ref or checkout), and a shot is a
- * file name under tools/dev/out/. server/agent_mcp.ts, which a playing agent
+ * session runs this checkout, or with open's checkout another worktree of this
+ * repository (dev_root, session.ts: no other folder, no ref), and a shot is a
+ * file name under tools/dev/out/. Claude Code starts one server of this file
+ * per session, in the main checkout's folder even for a session in a worktree
+ * (.claude/worktrees/<name>), so a session there passes its own folder. server/agent_mcp.ts, which a playing agent
  * talks to, has none of this.
  *
  * The protocol is as in agent_mcp.ts: the official SDK, its serveStdio, and
@@ -139,6 +142,12 @@ const OPEN_ARGS = z.strictObject({
   size: z.array(z.number().int().positive()).length(2).optional().describe(
     "Viewport [width, height]; browser only",
   ),
+  checkout: z.string().optional().describe(
+    "Absolute path of a git worktree of this repository to run the session " +
+      "from, instead of the checkout this server runs from. A session " +
+      "working in .claude/worktrees/<name> passes its own folder to test its " +
+      "branch.",
+  ),
   headed: z.boolean().optional().describe(
     "Browser only: show the window on this machine's screen, to watch the " +
       "session (default false). Lockstep still holds: it moves only on " +
@@ -165,8 +174,12 @@ export function dev_mcp_server(): McpServer {
       annotations: LOCAL,
     },
     tool(async (options: z.infer<typeof OPEN_ARGS>) => {
+      const { checkout, ...rest } = options;
       const session = await dev_open(
-        options as Parameters<typeof dev_open>[0],
+        {
+          ...rest,
+          root: checkout,
+        } as Parameters<typeof dev_open>[0],
       );
       const id = "s" + next_session++;
       sessions.set(id, session);

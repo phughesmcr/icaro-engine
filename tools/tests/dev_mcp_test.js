@@ -9,6 +9,7 @@ import {
   DEV_READS,
   DEV_WRITES,
 } from "../dev/dev_mcp.ts";
+import { dev_root } from "../dev/session.ts";
 import { GD_BASE_MAPS } from "../../gamedata/game_data.ts";
 import { mcp_session } from "../../tests/support/agent_mcp_client.js";
 import { assert, assertJson } from "../../tests/support/assert.js";
@@ -99,9 +100,14 @@ Deno.test("dev-mcp: no eval tool, and no way to one", async () => {
     assertJson(names(await c.request("tools/list", {})), TOOLS, "the tools");
     await refused(c.call("eval", { fn: "() => 1" }), /eval/, "eval");
     await refused(
-      c.call("open", { backend: "browser", checkout: "/tmp" }),
-      /Unrecognized key.*checkout/s,
-      "another checkout",
+      c.call("open", { checkout: "/tmp" }),
+      /not a git checkout/,
+      "a folder that is no checkout",
+    );
+    await refused(
+      c.call("open", { checkout: "tools/dev" }),
+      /absolute path/,
+      "a relative checkout",
     );
     await refused(
       c.call("open", { backend: "browser", ref: "HEAD" }),
@@ -201,6 +207,71 @@ Deno.test("dev-mcp: a client opens a session, inspects it and closes", async () 
     await refused(c.call("mark", { session }), /no session/, "after close");
   } finally {
     await c.close();
+  }
+});
+
+Deno.test("dev-mcp: open's checkout runs a session from a worktree of this repository", async () => {
+  const c = await connect();
+  try {
+    // this checkout, named: a worktree session passes its own folder
+    const opened = JSON.parse(
+      await c.call("open", { base: "icaro", checkout: ROOT }),
+    );
+    assert(Number.isInteger(opened.mark), "open from the named checkout");
+    await c.call("close", { session: opened.session });
+  } finally {
+    await c.close();
+  }
+});
+
+Deno.test("dev-mcp: dev_root accepts only a worktree of the same repository", async () => {
+  const tmp = await Deno.makeTempDir({ prefix: "icaro-dev-root-test-" });
+  try {
+    const repo = async (name, worktree_of = null) => {
+      const dir = tmp + "/" + name;
+      await Deno.mkdir(dir + "/tools/dev", { recursive: true });
+      await Deno.writeTextFile(dir + "/tools/dev/headless_child.ts", "");
+      if (worktree_of === null) {
+        await Deno.mkdir(dir + "/.git/worktrees/wt", { recursive: true });
+      } else {
+        const gitdir = worktree_of + "/.git/worktrees/" + name;
+        await Deno.mkdir(gitdir, { recursive: true });
+        await Deno.writeTextFile(gitdir + "/commondir", "../..\n");
+        await Deno.writeTextFile(dir + "/.git", "gitdir: " + gitdir + "\n");
+      }
+      return await Deno.realPath(dir);
+    };
+    const main = await repo("main");
+    const wt = await repo("wt", main);
+    const wt2 = await repo("wt2", main);
+    const other = await repo("other");
+
+    const url = (await dev_root(wt, main)).pathname;
+    assert(url === wt + "/", "the worktree's folder, got " + url);
+    assert(
+      (await dev_root(main, wt)).pathname === main + "/",
+      "the main checkout, from a worktree",
+    );
+    assert(
+      (await dev_root(wt2, wt)).pathname === wt2 + "/",
+      "a sibling worktree, from a worktree",
+    );
+    await refused(
+      dev_root(other, main),
+      /not a checkout of this repository/,
+      "another repository",
+    );
+    await refused(dev_root(tmp, main), /not a git checkout/, "no .git");
+    await refused(dev_root(tmp + "/nowhere", main), /no folder/, "no folder");
+    await refused(dev_root("wt", main), /absolute path/, "a relative path");
+    await Deno.remove(wt + "/tools/dev/headless_child.ts");
+    await refused(
+      dev_root(wt, main),
+      /no tools\/dev\/headless_child\.ts/,
+      "an old checkout",
+    );
+  } finally {
+    await Deno.remove(tmp, { recursive: true });
   }
 });
 
