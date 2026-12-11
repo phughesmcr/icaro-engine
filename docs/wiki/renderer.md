@@ -45,16 +45,17 @@ particles follow Quakespasm-Spiked's `r_part_fte.c` in full.
 
 | Feature | From | Status | Notes / PR |
 | --- | --- | --- | --- |
-| `r_part` configs, `effectinfo.txt`, temp entities, rain and snow, trails, beams, decals, ramps, `r_effect` and `r_trail` | QSS | partial | #878 to #950; gaps below |
-| Colour and motion keys, spawn modes and trail shapes | QSS | partial | #948 to #950; no `syncfield` |
-| `texture`, `tcoords`, `atlas`, `blend` in `r_part` | QSS | missing | every `r_part` type is a soft ball: the largest gap |
-| `spark`, `linespark`, `sparkfan` and `normal` types, type inference | QSS | missing | |
-| `lightradius` and the other light keys, `r_lightflicker` | QSS | missing | |
-| Splat decal from `clipbounce -2` | QSS | missing | |
-| A full pool recycles old particles | QSS | in progress | #951 |
-| Legacy effect names, `r_partredirect`, namespaces | QSS | in progress | #954 |
-| `r_part_density`, `r_bouncysparks`, `r_particle_tracelimit`, `r_partinfo` | QSS | in progress | #956 |
-| `r_part_sparks*`, `r_part_maxdecals`, `r_beaminfo` | QSS | missing | |
+| `r_part` configs, `effectinfo.txt`, temp entities, rain and snow, trails, beams, decals, ramps, `r_effect` and `r_trail` | QSS | done | #878 to #960 |
+| Colour and motion keys, spawn modes and trail shapes | QSS | done | #948 to #950, #969 |
+| `texture`, `tcoords`, `atlas`, `blend` in `r_part` | QSS | done | #967 |
+| `spark`, `linespark`, `sparkfan` and `normal` types, type inference, `r_part_sparks*` | QSS | done | #968 |
+| `lightradius` and the other light keys, `r_lightflicker` | QSS | done | #960 |
+| Splat decal from `clipbounce -2` | QSS | done | #960 |
+| A full pool recycles old particles | QSS | done | #951 |
+| Legacy effect names, `r_partredirect`, namespaces | QSS | done | #954 |
+| `r_part_density`, `r_bouncysparks`, `r_particle_tracelimit`, `r_partinfo` | QSS | done | #956 |
+| Draw order, `r_part_maxdecals` | QSS | done | #969 |
+| `r_beaminfo` | QSS | missing | |
 | `.traileffectnum` and `.emiteffectnum` on an entity with no model | FTE | missing | they emit nothing, as in Quakespasm-Spiked |
 | `svcfte_particle2`, `3` and `4` | FTE | missing | |
 | Lower particle limit while a touch device's frames are slow (`r_part_adaptive`) | Icaro | done | #937 |
@@ -63,12 +64,8 @@ Client QuakeC's particle builtins are on [quakec](quakec.md).
 
 ## Open issues
 
-- `effectinfo.txt` and `particlefont.txt` edge cases differ from
-  Quakespasm-Spiked: argument counts aren't checked, an unknown `type` draws
-  additive rather than alpha-blended, a font line with a trailing comment is
-  dropped, and `textures/particles/particlefont` isn't tried.
-- Splat decals that aren't `cdecal` fade from the start and last 20 s less than
-  in Quakespasm-Spiked.
+- A particle texture is looked for as `.png` before `.tga`, and not as
+  `.jpeg`, `.pcx` or `.dds`; Quakespasm-Spiked tries `.tga` first.
 - Trails while paused, particles against water and fog, decal clipping and rain
   on submodels haven't been compared with Quakespasm-Spiked.
 - `r_part_adaptive` doesn't limit id's own particles.
