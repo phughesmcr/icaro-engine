@@ -172,7 +172,8 @@ function addTriangle(
     decals.rgba.set(t.rgb, o);
   }
   addColourVariation(t, age, decals.rgba, o);
-  decals.die[n] = _mark.time + t.die - age;
+  // C: a splat's mark stays 20 s before it fades; a cdecal's fades at once
+  decals.die[n] = _mark.time + t.die - age + (t.decal ? 0 : 20);
   decals.type[n] = t;
   decals.entity[n] = _mark.entity;
 }
@@ -311,6 +312,7 @@ export function pscriptUpdateDecals(frametime: number, time: number): void {
       remove(n);
       continue;
     }
+    if (decals.die[n] - time > t.die) continue;
     if (t.rampMode !== "none" && t.die > 0) {
       const left = decals.die[n] - time;
       applyRamp(t, left, frametime, decals.rgba, n * 4, _scale, 0);

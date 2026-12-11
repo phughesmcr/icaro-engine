@@ -84,3 +84,31 @@ Deno.test("effectinfo blocks of one name make a chain, as QSS imports them", () 
   assertEqual(effects[2].die, 2);
   assertEqual(effects[2].randDie, 1);
 });
+
+Deno.test("effectinfo ignores what QSS ignores and keeps what it keeps", () => {
+  const font = pscriptParseParticleFont("63 0.5 0 1 0.5 // a comment\n");
+  assertEqual(font[63 * 4], 0.5, "a particlefont line with a comment");
+  const [t] = pscriptImportEffectInfo(
+    "effectinfo",
+    `effect T_ROCKET
+type mystery
+count 2 3
+size 4
+type decal
+orientation oriented
+orientation sideways
+`,
+    font,
+  );
+  assertEqual(t.name, "tr_rocket", "the older name");
+  assertEqual(t.blend, "invmod", "type decal");
+  assertEqual(t.decal, true, "a cdecal stays one if oriented or unknown");
+  assertEqual(t.count, 0, "two values for count");
+  const [u, v] = pscriptImportEffectInfo(
+    "effectinfo",
+    "effect a\ntype mystery\neffect b\ntype spark\nstretchfactor 0\n",
+    font,
+  );
+  assertEqual(u.blend, "alpha", "an unknown type");
+  assertEqual(v.stretch, 0.05, "no stretch is the old default");
+});

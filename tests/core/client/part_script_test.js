@@ -196,6 +196,22 @@ Deno.test("r_bouncysparks and the trace limit let rain pass the floor", () => {
   });
 });
 
+Deno.test("the light keys, clipbounce -2 and the older spellings are read", () => {
+  withEffects(
+    "r_part lamp\n{\n lightradius 100 200\n lightrgb 1 0.5 0\n" +
+      " lightradiusfade 300\n offsetspread 3\n offsetspreadvert 4\n up 5\n" +
+      " cliptype other\n clipbounce -2\n}\n",
+    () => {
+      const t = pscriptFindParticleType("lamp");
+      assertEqual([t.lightRadius, t.lightRadiusRand].join(), "100,100");
+      assertEqual(Array.from(t.lightColor).join(), "1,0.5,0");
+      assertNear(t.lightTime, 1 / 3, 1e-6, "radius over fade");
+      assertEqual([t.spawnVel, t.spawnVelVert, t.orgBias[2]].join(), "3,4,5");
+      assertEqual(t.splat, true);
+    },
+  );
+});
+
 Deno.test("r_part_density scales counts and trail spacing", () => {
   const block = (name, ...lines) =>
     `r_part ${name}\n{\n  die 2\n  ${lines.join("\n  ")}\n}\n`;
@@ -1227,7 +1243,7 @@ Deno.test("r_effect and r_trail give models their effects", () => {
     assertEqual(pscriptModelEffects("progs/lamp.mdl")?.replace, false, "lamp");
 
     pscriptClearParticles();
-    assertEqual(pscriptModelEffects("progs/flame.mdl"), undefined, "cleared");
+    assertEqual(pscriptModelEffects("progs/flame.mdl")?.emit, "flame", "kept");
   } finally {
     r_particledesc.string = saved;
     pscriptClearParticles();

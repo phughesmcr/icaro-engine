@@ -45,6 +45,18 @@ export interface ParticleSound {
 export const RAMP_STRIDE = 5;
 
 /**
+ * Names older configs and engines use
+ * @see Quakespasm-Spiked Quake/r_part_fte.c legacynames
+ */
+export const LEGACY_NAMES = new Map([
+  ["t_rocket", "tr_rocket"],
+  ["t_grenade", "tr_grenade"],
+  ["t_gib", "tr_blood"],
+  ["te_plasma", "te_tei_plasmahit"],
+  ["te_smoke", "te_tei_smoke"],
+]);
+
+/**
  * One particle type: an `r_part` block, or an effectinfo `effect` block.
  * @see Quakespasm-Spiked Quake/r_part_fte.c part_type_t
  */
@@ -163,6 +175,8 @@ export class ParticleType {
   readonly sounds: ParticleSound[] = [];
   /** a dynamic light at each spawn, none while the radius is 0 */
   lightRadius = 0;
+  /** added to it, flickering */
+  lightRadiusRand = 0;
   lightDecay = 0;
   lightTime = 0;
   readonly lightColor = new Float32Array([1, 1, 1]);
