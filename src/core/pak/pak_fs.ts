@@ -12,6 +12,7 @@
 
 import { comParse } from "../common/parse.ts";
 import { comSkipPath } from "../common/path.ts";
+import { kexNavFileName } from "../model/kex_nav.ts";
 import {
   BASE_PATH_ID,
   comEntFileCRCName,
@@ -1139,18 +1140,44 @@ export class PakFileSystem {
   /**
    * Ensures `filename` is synchronously readable via `findFile`, fetching
    * deferred lazy-pak entries or loose files on demand. For `maps/<name>.bsp`,
-   * also fetches companion `.lit`, `.ent`, and `.vis` sidecars.
+   * also fetches companion `.lit`, `.ent`, and `.vis` sidecars, and the 2021
+   * rerelease's `bots/navigation/<name>.nav`.
    */
   async ensureFile(filename: string): Promise<boolean> {
     // Attach error handlers immediately so companion failures never become
     // unhandled rejections if the map fetch itself throws first.
     const lit = this.#ensureLitFile(filename).catch(() => {});
     const ents = this.#ensureEntFiles(filename).catch(() => {});
+    const nav = this.#ensureNavFile(filename).catch(() => {});
     const found = await this.#ensureOneFile(filename);
     if (found) await this.#ensureLooseMapFiles(filename).catch(() => {});
     await lit;
     await ents;
+    await nav;
     return found;
+  }
+
+  /**
+   * Fetches a map's `.nav` graph with it, so `svLoadNav` finds it at spawn.
+   * Only a copy the search path knows (a pak entry, a listed or stored loose
+   * file): nothing is probed over HTTP, as most maps have none. Not in C.
+   */
+  async #ensureNavFile(filename: string): Promise<void> {
+    const navname = kexNavFileName(filename);
+    if (navname === null) return;
+    const found = this.#locate(navname, navname);
+    if (found === null) return;
+    if ("gamedir" in found) {
+      if (found.entry === null) return;
+    } else if (
+      found.pack.reader !== null &&
+      found.pack.reader !== undefined &&
+      found.pack.reader.readSync !== null &&
+      found.pack.reader.readSync !== undefined
+    ) {
+      return; // Deno reads from disk when svLoadNav asks
+    }
+    await this.#ensureOneFile(navname);
   }
 
   async #ensureEntFiles(filename: string): Promise<void> {

@@ -275,6 +275,7 @@ import {
   svAntilagRecordPlayer,
   svAntilagRecordTick,
 } from "./sv_antilag.ts";
+import { svLoadNav } from "./sv_nav.ts";
 import { hostState, hostTiming } from "../host/host_state.ts";
 import { perfMark, perfMeasure } from "../../platform/perf_marks.ts";
 import { prGlobalStruct, qcvm } from "../progs/progs_state.ts";
@@ -3002,6 +3003,7 @@ export function svSpawnServer(server: string): void {
   if (sv.worldmodel && sv.worldmodel.entities) {
     edLoadFromFile(sv.worldmodel.entities);
   }
+  svLoadNav(); // not in C: the 2021 rerelease's graph, against the spawned entities
   perfMeasure("sv-entities", "sv-spawn-start");
 
   sv.active = true;

@@ -5,7 +5,8 @@
  * on. The KEX engine reads one per map for its bots and for the monsters'
  * `ex_walkpathtogoal`; see docs/design/rerelease-bots-nav.md.
  *
- * Pure module: parses bytes into typed arrays and knows no file paths.
+ * Pure module: parses bytes into typed arrays; `kexNavFileName` names the
+ * file a map's graph is read from.
  * KEX is closed source. The layout of versions 14 and 15 is documented by
  * jpiolho's QuakeNavSharp (MIT); versions 12, 13 and 16 to 18 were worked
  * out against the files the rerelease ships, all of which parse here. What
@@ -15,6 +16,20 @@
  *
  * @module
  */
+
+/** Where KEX keeps the graphs, as the Quake II rerelease does too. */
+const NAV_DIR = "bots/navigation/";
+
+/**
+ * The `.nav` path for a map's model path (`maps/e1m1.bsp` gives
+ * `bots/navigation/e1m1.nav`; a subdirectory of `maps/` is kept), or null
+ * for a path that isn't a map.
+ */
+export function kexNavFileName(mapPath: string): string | null {
+  const lower = mapPath.toLowerCase();
+  if (!lower.startsWith("maps/") || !lower.endsWith(".bsp")) return null;
+  return NAV_DIR + lower.slice(5, -4) + ".nav";
+}
 
 /** The file's first four bytes. */
 const NAV_MAGIC = 0x3256414e; // "NAV2", little-endian
