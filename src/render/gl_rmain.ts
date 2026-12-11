@@ -1484,7 +1484,17 @@ let polyBlendMesh:
 let polyBlendScene: THREE.Scene | null = null;
 let polyBlendCamera: THREE.OrthographicCamera | null = null;
 
-/** @see WinQuake/gl_rmain.c R_PolyBlend */
+/**
+ * @see WinQuake/gl_rmain.c R_PolyBlend
+ *
+ * Deviation (Quake Info Pool bug list #150): in GLQuake, QuakeSpasm and
+ * Ironwail gl_polyblend 0 drops every v_cshift tint (damage, bonus, powerups,
+ * liquids), where WinQuake's software renderer shifted the palette. Here
+ * gl_polyblend 0 applies the blend as the palette shift did, to display
+ * values in the gamma pass (gl_gamma.ts), not as a quad. Tints are turned
+ * off with gl_cshiftpercent and its per-kind cvars, as in QuakeSpasm. WebXR
+ * has no such pass, so there gl_polyblend 0 still drops the tint.
+ */
 export function rPolyBlend(): void {
   if (gl_polyblend.value === 0) {
     return;
