@@ -215,8 +215,19 @@ async function playBase(page, problems, renderer) {
     }
     await consoleCommand(page, "give h 50");
     await waitFrames(page, 60);
-    if (before.equals(await statusBar(page))) {
-      problems.push("the status bar didn't change with the player's health");
+    const after = await statusBar(page);
+    if (before.equals(after)) {
+      // say what the page saw: a blank frame and a health that did not change
+      // are different faults
+      const seen = await page.evaluate(() => {
+        const text = String(globalThis.icaro.observe());
+        return text.slice(0, text.indexOf(" armor="));
+      });
+      const lit = (strip) => strip.reduce((n, v) => n + (v !== 0 ? 1 : 0), 0);
+      problems.push(
+        "the status bar didn't change with the player's health " +
+          `(${seen}; ${lit(before)} of ${before.length} bytes lit)`,
+      );
     }
   });
 
