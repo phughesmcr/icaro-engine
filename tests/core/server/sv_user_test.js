@@ -345,6 +345,7 @@ function clientCorpus({ FZ_Bytes }, common, protocol, names) {
         msgWriteByte(m, 3);
         msgWriteByte(m, 10);
         msgWriteFloat(m, 0.5); // view time
+        msgWriteByte(m, 0); // turns of the view seen
       }
     });
   const ext = (length, payload) =>
@@ -461,9 +462,9 @@ async function reader() {
 }
 
 /**
- * One clc_move as clSendMove writes it (revision 6): the ping time, then
+ * One clc_move as clSendMove writes it (revision 9): the ping time, then
  * each of `moves`, oldest first, with no look angles and no movement but
- * forward, and its view time (none by default)
+ * forward, its view time (none by default) and the turns of the view seen
  */
 function move(...moves) {
   const bytes = [clc_move, 0, 0, 0, 0, moves.length];
@@ -475,6 +476,7 @@ function move(...moves) {
     bytes.push(forwardmove & 0xff, (forwardmove >> 8) & 0xff, 0, 0, 0, 0);
     bytes.push(m.buttons ?? 0, m.impulse ?? 0);
     bytes.push(...new Uint8Array(new Float32Array([viewtime]).buffer));
+    bytes.push(m.teleports ?? 0);
   }
   return Uint8Array.of(...bytes);
 }

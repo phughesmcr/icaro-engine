@@ -96,6 +96,8 @@ export interface netplay_client_config_t {
   fps: number;
   /** The player slot it faces in the window, where it is drawn; -1 for none */
   aim: number;
+  /** Whether to report the path */
+  path: boolean;
   seconds: number;
   settle: number;
 }
@@ -160,6 +162,8 @@ export interface netplay_client_result_t {
   remoteSteps: netplay_summary_t & { maxGap: number };
   /** The path through the server origins of the acknowledged moves */
   travelled: number;
+  /** Those origins, with the client's realtime when each was parsed, if asked */
+  path: { time: number; origin: number[] }[] | null;
   /** Health at the window's end: a dead player's moves aren't measured */
   health: number;
   /** WebSocket payload bytes at the socket */
@@ -297,6 +301,7 @@ async function measure(
   let max_gap = 0;
   let travelled = 0;
   let last_origin: number[] | null = null;
+  const path: { time: number; origin: number[] }[] = [];
   let cursor = read().next;
 
   const collect = () => {
@@ -319,6 +324,9 @@ async function measure(
         );
       }
       last_origin = record.server;
+      if (config.path) {
+        path.push({ time: record.time, origin: Array.from(record.server) });
+      }
     }
     for (const record of records.moves) {
       steps.push(record.distance);
@@ -436,6 +444,7 @@ async function measure(
     inputs: probe === null ? null : probe.result(),
     remoteSteps: { ...summary(steps, dropped.moves), maxGap: max_gap },
     travelled,
+    path: config.path ? path : null,
     health: cl.stats[STAT_HEALTH],
     bytes: {
       up: socket_bytes.up - bytes.up,

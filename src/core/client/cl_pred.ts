@@ -42,7 +42,9 @@ import {
   PF_TELEPORT,
   PS_BOX,
   PS_BSP,
+  TELEPORT_RING,
 } from "../common/protocol_defs.ts";
+import { teleportOffset } from "../common/teleport_turn.ts";
 import { localServer } from "../host/local_server.ts";
 import { sv } from "../server/server.ts";
 import { isXRActive, xrGetAimAngles } from "../../platform/vid_state.ts";
@@ -278,6 +280,13 @@ export class Frame {
    * clLerpTime), or -1: clc_move sends it with the command
    */
   declare viewtime: number;
+  /**
+   * Revision 9: the angles clc_move sends, and the newest turn of the view
+   * (svc_icaro_teleport) seen when the command was made. cmd.angles are
+   * these turned by the turns since, as the server turns them (clTeleportNote).
+   */
+  declare sentAngles: Float32Array;
+  declare teleports: number;
   declare playerstate: PlayerState;
 
   constructor() {
@@ -294,6 +303,8 @@ export class Frame {
     this.senttime = 0; // Time command was sent
     this.receivedtime = -1; // time the ack for this command arrived, or -1 (QW frame_t)
     this.viewtime = -1;
+    this.sentAngles = new Float32Array(3);
+    this.teleports = 0;
     this.playerstate = new PlayerState();
   }
 }
@@ -395,6 +406,11 @@ const _predictedSequence = new Int32Array(UPDATE_BACKUP).fill(-1);
 // clSetServerState overwrites the frame's before svc_playerinfo is parsed
 const _ackorigin = new Float32Array(3);
 let _acksequence = -1; // -1 = no comparison pending
+
+// Revision 9 (sv_teleport.ts): the newest turn of the view seen, and the
+// turns added up by number
+let _teleports = 0;
+const _teleportCum = new Float32Array(TELEPORT_RING * 3);
 
 // Sequence tracking
 let outgoingSequence = 0; // Next command to send
@@ -615,6 +631,8 @@ export function clStoreCommand(
   frame.senttime = senttime;
   frame.receivedtime = -1; // we haven't gotten a reply yet (QW CL_SendCmd)
   frame.viewtime = viewtime;
+  vectorCopy(cmd.angles, frame.sentAngles);
+  frame.teleports = _teleports;
 
   outgoingSequence++;
 
@@ -2138,9 +2156,43 @@ export function clInitPrediction(): void {
   pmoveInit();
 }
 
+/** The newest turn of the view seen (svc_icaro_teleport), for clc_move */
+export function clTeleportCount(): number {
+  return _teleports;
+}
+
+/**
+ * A turn of the view (svc_icaro_teleport): its number, and the turns added up
+ * (3 floats). The commands made before it are turned by the turns since they
+ * were made, as the server turns them (sv_teleport.ts svTeleportTurn), so
+ * their replay goes the way the server runs them. False if it was seen.
+ */
+export function clTeleportNote(count: number, cum: ArrayLike<number>): boolean {
+  if (count === _teleports) return false;
+  _teleports = count;
+  const now = (count & (TELEPORT_RING - 1)) * 3;
+  for (let i = 0; i < 3; i++) _teleportCum[now + i] = cum[i];
+  let first = outgoingSequence - UPDATE_BACKUP + 1;
+  if (first < 0) first = 0;
+  for (let s = first; s < outgoingSequence; s++) {
+    const frame = frames[s & UPDATE_MASK];
+    const behind = (count - frame.teleports) & 255;
+    const then = (frame.teleports & (TELEPORT_RING - 1)) * 3;
+    for (let i = 0; i < 3; i++) {
+      frame.cmd.angles[i] = behind === 0 || behind >= TELEPORT_RING ?
+        frame.sentAngles[i] :
+        frame.sentAngles[i] +
+        teleportOffset(_teleportCum[now + i], _teleportCum[then + i]);
+    }
+  }
+  return true;
+}
+
 /** Called on level change or disconnect */
 export function clResetPrediction(): void {
   clResetMovers();
+  _teleports = 0;
+  _teleportCum.fill(0);
   outgoingSequence = 0;
   incomingSequence = 0;
   validsequence = 0;

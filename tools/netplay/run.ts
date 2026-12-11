@@ -31,6 +31,8 @@ export interface netplay_client_t {
   moves?: netplay_move_command_t[];
   /** Impulses and jump taps sent in the window, and how many took effect */
   probe?: netplay_probe_t;
+  /** Report the server origin of each acknowledged move in the window */
+  path?: boolean;
   /**
    * Empty moves sent in each frame of the window besides the client's own
    * (72 frames a second): a client that floods the room
@@ -140,7 +142,7 @@ function checkScript(script: netplay_script_t) {
     const keys = Object.keys(unknown);
     if (keys.length > 0) fail("unknown profile key " + keys[0]);
     const { join = [], moves = [], probe, flood = 0, fps = 0 } = client;
-    const { aim = -1 } = client;
+    const { aim = -1, path = false } = client;
     if (!(Number.isInteger(flood) && flood >= 0 && flood <= 32)) {
       fail("flood must be 0 to 32");
     }
@@ -160,6 +162,7 @@ function checkScript(script: netplay_script_t) {
       flood,
       fps,
       aim,
+      path,
     };
   });
   return {
@@ -312,6 +315,7 @@ async function runOnce(
         flood: client.flood,
         fps: client.fps,
         aim: client.aim,
+        path: client.path,
         ticrate: script.ticrate,
         seconds: script.seconds,
         settle: script.settle,
