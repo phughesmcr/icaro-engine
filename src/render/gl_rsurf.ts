@@ -378,6 +378,7 @@ export function rDrawWorld(): void {
 
   // create world group if needed
   const root = rEnsureWorldGroup();
+  root.visible = true; // rHideWorld may have hidden it
 
   // Begin new water/sky frame: clear "this frame" set
   _waterMeshesThisFrame.clear();
@@ -396,6 +397,17 @@ export function rDrawWorld(): void {
   drawTextureChains();
 
   rBlendLightmaps();
+}
+
+/**
+ * A view that doesn't draw the world (CSQC's VF_DRAWWORLD 0): nothing of the
+ * last view stays in the scene. rDrawWorld brings the world back.
+ * @see Quakespasm-Spiked Quake/gl_rmain.c R_RenderScene
+ */
+export function rHideWorld(): void {
+  if (worldGroup !== null) worldGroup.visible = false;
+  _waterMeshesThisFrame.clear(); // rCleanupWaterMeshes removes last frame's
+  rRemoveBrushEntityGroups();
 }
 
 /**

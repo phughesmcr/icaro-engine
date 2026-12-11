@@ -83,6 +83,11 @@ interface ClState {
    * @see Quakespasm-Spiked Quake/cl_parse.c CL_ParseStuffText
    */
   csqcParseStuffCmd: ((line: string) => boolean) | null;
+  /**
+   * scrUpdateScreen's view, in the program (CSQC_UpdateView): draws the frame's
+   * view and returns true, or returns false when the engine has to
+   */
+  csqcUpdateView: (() => boolean) | null;
 }
 
 function clNotInitialised(): void {}
@@ -101,4 +106,5 @@ export const clState: ClState = {
   csqcParseCenterPrint: null,
   csqcParseDamage: null,
   csqcParseStuffCmd: null,
+  csqcUpdateView: null,
 };

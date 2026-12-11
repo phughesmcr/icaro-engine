@@ -57,6 +57,13 @@ export interface RenderFrame {
   readonly sv_gravity: number; // accessor: sv_gravity.value (particle fall)
   // Written by vRenderView before renderView():
   drawviewmodel: boolean; // !chase_active && !IT_INVISIBILITY && health > 0
+  /**
+   * Whether the view draws the world, its sky, water and particles, as
+   * r_refdef.drawworld: false for a CSQC view with VF_DRAWWORLD 0 (entities
+   * only). The blend goes with it.
+   * @see Quakespasm-Spiked Quake/render.h refdef_t.drawworld
+   */
+  drawworld: boolean;
   /** @see WinQuake/view.c v_blend */
   readonly vBlend: Float32Array; // [4] RGBA from vCalcBlend
   v_gamma: number; // gamma cvar (view.ts)
