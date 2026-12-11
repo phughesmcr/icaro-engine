@@ -156,7 +156,7 @@ export type CmdExecFilter = (
 ) => string | null;
 
 /** Construction options for `CommandSystem`. */
-export interface CommandSystemOptions {
+interface CommandSystemOptions {
   /** Backing command/alias state (defaults to a fresh isolated `CmdState`). */
   state?: CmdState;
   /** Output sink for command output and diagnostics (defaults to a no-op). */
@@ -172,7 +172,7 @@ export interface CommandSystemOptions {
 }
 
 /** Options for `CommandSystem.reset`. */
-export interface CommandSystemResetOptions {
+interface CommandSystemResetOptions {
   /** When true, also clears registered commands, aliases, and `CLIENT_OK` names. */
   clearState?: boolean;
 }

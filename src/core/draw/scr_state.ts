@@ -16,7 +16,7 @@
 
 import { URL_SAFE } from "../../platform/trust.ts";
 
-export interface ScrState {
+interface ScrState {
   /**
    * pixel lines of the console on screen; slides towards scrConlines
    * @see WinQuake/gl_screen.c scr_con_current

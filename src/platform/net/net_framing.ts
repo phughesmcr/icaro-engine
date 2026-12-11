@@ -60,13 +60,13 @@ export type NetReceived = -1 | 0 | 1 | 2;
  */
 export type NetSent = -1 | 0 | 1;
 
-export interface HandshakeReply {
+interface HandshakeReply {
   version: number;
   status: number;
   reason: string;
 }
 
-export interface WTCertHash {
+interface WTCertHash {
   algorithm: "sha-256";
   value: Uint8Array<ArrayBuffer>;
 }
@@ -82,7 +82,7 @@ export type WTCertHashInput =
  * The tab's local server as the WebRTC lobby reads it (net_rtclobby.ts):
  * core/host/local_server.ts LocalServer
  */
-export interface NetServerLike {
+interface NetServerLike {
   readonly active: boolean;
   readonly name: string;
   readonly maxClients: number;

@@ -13,7 +13,7 @@ import type {
   RenderWorld,
 } from "./render_port.ts";
 
-export interface RBound {
+interface RBound {
   /** The client's frame (2.1), or null when no client is bound. */
   rFrame: RenderFrame | null;
   /** The client's world (2.2), bound with the frame. */
@@ -47,7 +47,7 @@ export function rSetDebugServer(view: DebugServerView | null): void {
 }
 
 /** What sv_main.ts registers: its live server objects and svFatPVS. */
-export interface DebugServerHooks {
+interface DebugServerHooks {
   getSv: () => {
     active: boolean;
     numEdicts: number;

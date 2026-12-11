@@ -384,7 +384,7 @@ export function edPrintEdicts(): void {
  * For debugging
  * @see WinQuake/pr_edict.c ED_Count
  */
-export function edCount(): void {
+function edCount(): void {
   let active = 0, models = 0, solid = 0, step = 0;
 
   for (let i = 0; i < svServer().numEdicts; i++) {
@@ -1017,7 +1017,7 @@ function prUpdateAutocvar(variable: Cvar): void {
  * active (a QuakeC cvar_set), and is active again afterwards.
  * @see Ironwail Quake/pr_edict.c PR_AutoCvarChanged
  */
-export function prAutoCvarChanged(variable: Cvar): void {
+function prAutoCvarChanged(variable: Cvar): void {
   const active = qcvm;
   if (active !== svQcvm) prSwitchQCVM(null);
   try {

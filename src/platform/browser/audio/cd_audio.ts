@@ -81,7 +81,7 @@ let hiddenPaused = false;
 let soundBlocked = false;
 
 /** Maps a CD track to the candidate URLs of its music file, tried in order */
-export type TrackURLProvider = (track: number) => readonly string[];
+type TrackURLProvider = (track: number) => readonly string[];
 
 /** Safari before 14.1 has only the prefixed constructor */
 interface WebkitAudioWindow {
@@ -106,7 +106,7 @@ const MUSIC_DIRNAME = "music";
 const MEDIA_ERR_NETWORK = 2;
 
 /** One of bgmusic.c's wanted_handlers */
-export interface MusicHandler {
+interface MusicHandler {
   ext: string;
   /** what canPlayType is asked, or null for a tracker format */
   mime: string | null;
@@ -169,7 +169,7 @@ export function cdAudioSetMusicExtensions(exts: string[] | null): void {
 }
 
 /** The music extensions this browser plays, in bgmusic.c order */
-export function cdAudioMusicExtensions(): string[] {
+function cdAudioMusicExtensions(): string[] {
   if (musicExtensions !== null) {
     return musicExtensions;
   }

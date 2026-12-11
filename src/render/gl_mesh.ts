@@ -43,7 +43,7 @@ import {
   glCreateShadowMaterial,
 } from "./gl_materials.ts";
 import { rAvertexNormals } from "./anorm_dots.ts";
-import { vectorCompare, vectorCopy } from "../core/common/mathlib.ts";
+import { clamp, vectorCompare, vectorCopy } from "../core/common/mathlib.ts";
 import {
   cl_gun_fovscale,
   cl_gun_x,
@@ -247,7 +247,7 @@ function fanLength(starttri: number, startv: number): number {
  * for the model, which holds for all frames
  * @see WinQuake/gl_mesh.c BuildTris
  */
-export function buildTris(): void {
+function buildTris(): void {
   // build tristrips
   numorder = 0;
   numcommands = 0;
@@ -620,10 +620,6 @@ export class LerpData {
 // it to GL_DrawAliasShadow for the same entity (QS passes it on the stack).
 export const aliasLerpData = new LerpData();
 
-function CLAMP(min: number, x: number, max: number): number {
-  return x < min ? min : (x > max ? max : x);
-}
-
 // rSetupAliasFrame -- johnfitz -- rewritten to support lerping
 //
 // Ported from: QuakeSpasm r_alias.c. Deliberate deviation for r_lerpmodels
@@ -714,13 +710,13 @@ export function rSetupAliasFrame(
     !((model.flags & MOD_NOLERP) !== 0 && r_lerpmodels.value !== 2)
   ) {
     if ((e.lerpflags & LERP_FINISH) !== 0 && numposes === 1) {
-      lerpdata.blend = CLAMP(
-        0.0,
+      lerpdata.blend = clamp(
         (time - e.lerpstart) / (e.lerpfinish - e.lerpstart),
+        0.0,
         1.0,
       );
     } else {
-      lerpdata.blend = CLAMP(0.0, (time - e.lerpstart) / e.lerptime, 1.0);
+      lerpdata.blend = clamp((time - e.lerpstart) / e.lerptime, 0.0, 1.0);
     }
     if (lerpdata.blend === 1.0) {
       e.previouspose = e.currentpose;
@@ -778,13 +774,13 @@ export function rSetupEntityTransform(
     const time = cl != null ? cl.time : 0;
     let blend: number;
     if ((e.lerpflags & LERP_FINISH) !== 0) {
-      blend = CLAMP(
-        0.0,
+      blend = clamp(
         (time - e.movelerpstart) / (e.lerpfinish - e.movelerpstart),
+        0.0,
         1.0,
       );
     } else {
-      blend = CLAMP(0.0, (time - e.movelerpstart) / 0.1, 1.0);
+      blend = clamp((time - e.movelerpstart) / 0.1, 0.0, 1.0);
     }
 
     //translation

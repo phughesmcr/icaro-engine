@@ -1,20 +1,7 @@
 # LibreQuake as the standard content
 
-Status (checked at `dev` `3603119`, 2026-11-27): built.
-`src/platform/browser/intro.ts` (the launcher),
-`src/platform/librequake_release.ts` (the pinned release and its unpacking, split
-out in #676), `src/platform/browser/librequake.ts` (download, check, install) and
-the hooks in `src/app/main.ts` (#571), `src/platform/browser/userdata.ts`,
-`src/core/pak/pak.ts`, `src/platform/browser/audio/cd_audio.ts` and `sw.js`. The release zips are served from
-R2 by `web/librequake_worker/` (see Hosting). The maintainer reports the live
-site deployed and verified; on 2026-11-27 a range request for `full.zip` on
-`quake.anglezarke.games` answered 206 with its pinned size, and a `HEAD` for
-`lite.zip` answered 200 with its own. The download itself wasn't rerun in a
-browser for this status. The repository ships no pak: id's shareware
-`static/pak0.pak` was removed, and the tests, benchmarks, servers and game-room
-image run LibreQuake too (`deno task fetch-data`, `gamedata/game_data.ts`; local
-data lives in the data folder outside the repository, `gamedata/data_dir.ts`;
-both were in `server/` until #666).
+Built; status, the files and what was checked live are on the
+[games wiki page](wiki/games.md#librequake).
 
 [LibreQuake](https://github.com/lavenderdotpet/LibreQuake) is a free replacement
 for id1's data: art and maps under the BSD 3-clause licence, QuakeC under the
@@ -220,7 +207,7 @@ The desktop app has no Worker in front of it, so its loopback server
 (`desktop/files.js`) answers the same path. Without `-lqmirror` it streams the
 pinned `full.zip` or `lite.zip` from the GitHub release, following the redirect
 and passing the page's `Range` on; the page checks the SHA-256 as everywhere
-else (**Done (#499)**).
+else (#499).
 
 For local testing, put `full.zip` and `lite.zip` in
 `~/.quake/librequake/v0.09-beta/` and run `deno task serve`; Vite's dev server

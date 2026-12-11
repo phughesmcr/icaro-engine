@@ -39,7 +39,7 @@ export interface RoomMenuGame {
 }
 
 /** The pictures' paths. */
-export interface MenuPics {
+interface MenuPics {
   /** the banner at the left of most menus */
   plaque: string;
   /** the titles */

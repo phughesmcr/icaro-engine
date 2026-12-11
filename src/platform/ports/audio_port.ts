@@ -40,7 +40,7 @@ export interface UMXMusic {
 /** Reads one pak entry into its own buffer */
 export type PakFileRead = () => Promise<Uint8Array<ArrayBuffer>>;
 
-export interface AudioPort {
+interface AudioPort {
   conPrintf: (fmt: string, ...args: unknown[]) => void;
   conDPrintf: (fmt: string, ...args: unknown[]) => void;
   cmdAddCommand: (name: string, fn: () => void) => void;
@@ -72,7 +72,7 @@ export interface AudioPort {
  * What the client asks of the music driver. Its start-up, update and shutdown
  * are the host's (ClientPlatform, cl_host.ts).
  */
-export interface AudioDriver {
+interface AudioDriver {
   readonly play: (track: number, looping: boolean) => void;
   readonly pause: () => void;
   readonly resume: () => void;

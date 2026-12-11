@@ -54,7 +54,7 @@ import {
 } from "../ports/url_config_port.ts";
 
 /** A ?cfg. allowlist entry: a cvar's value type and range */
-export type URLCfgCvarSpec =
+type URLCfgCvarSpec =
   | { readonly type: "bool" }
   | {
     readonly type: "int" | "float";
@@ -63,12 +63,12 @@ export type URLCfgCvarSpec =
   };
 
 /** urlCfgParseCvarValue's result: the value to set, or why it was refused */
-export type URLCfgCvarResult =
+type URLCfgCvarResult =
   | { error: string; value?: undefined; clamped?: undefined }
   | { error?: undefined; value: string; clamped: boolean };
 
 /** What ?game= asks for (urlCfgGame) */
-export interface URLCfgGameArg {
+interface URLCfgGameArg {
   readonly dir: string;
   /** true for -rogue, -hipnotic and -quoth */
   readonly mission: boolean;
@@ -91,7 +91,7 @@ export interface URLCfgConfig {
 }
 
 /** urlCfgBaseDirs's result (see there) */
-export interface URLCfgDirs {
+interface URLCfgDirs {
   basedir: string;
   id1dir: string;
   message: string | null;
@@ -374,7 +374,7 @@ function urlCfgExpected(name: string): string {
  * where cvars is [[name, value]] in URL order (the last of a repeated name
  * wins) and messages says what was ignored or clamped.
  */
-export function urlCfgParseCvars(
+function urlCfgParseCvars(
   params: URLSearchParams,
 ): { cvars: [string, string][]; messages: string[] } {
   const found = new Map<string, string>();

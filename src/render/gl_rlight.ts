@@ -367,7 +367,7 @@ export function rMarkLights(
   const dlightframecount = rState.rDlightFrameCount;
   for (let i = 0; i < (node as MNode).numsurfaces; i++) {
     const surf = surfaces[surfStart + i];
-    if (!surf) continue;
+    if (surf === undefined) continue;
     const info = surf.texinfo ?? null;
     if (info === null) continue; // every BSP face has one (loadFaces)
 
@@ -431,7 +431,7 @@ export function rPushDlights(
   // world is not null: the client binds its world before it renders a view
   // (rBindScene); only tests unbind it
   const worldmodel = world!.worldmodel;
-  if (!worldmodel || !worldmodel.nodes) {
+  if (worldmodel === null || worldmodel.nodes === null) {
     return;
   }
 
@@ -440,7 +440,7 @@ export function rPushDlights(
 
   for (let i = 0; i < MAX_DLIGHTS; i++) {
     const l = clDlights[i];
-    if (!l) continue;
+    if (l === undefined) continue;
     if (l.die < time || !l.radius) {
       continue;
     }
@@ -464,14 +464,14 @@ function recursiveLightPoint(
   surfaces: MSurface[],
   depth = 0,
 ): number {
-  if (!node || node.contents < 0) {
+  if (node === null || node.contents < 0) {
     return -1; // didn't hit anything
   }
 
   // calculate mid point
   // contents >= 0: a node (C reads node->plane unchecked)
   const plane = (node as MNode).plane;
-  if (!plane) return -1;
+  if (plane === null) return -1;
 
   // Optimize for axial planes (very common in Quake maps)
   let front, back;
@@ -536,7 +536,7 @@ function recursiveLightPoint(
   const surfStart = (node as MNode).firstsurface;
   for (let i = 0; i < (node as MNode).numsurfaces; i++) {
     const surf = surfaces[surfStart + i];
-    if (!surf) continue;
+    if (surf === undefined) continue;
 
     if (surf.flags & SURF_DRAWTILED) {
       continue; // no lightmaps
@@ -575,7 +575,7 @@ function recursiveLightPoint(
     const dist = sfront / (sfront - sback) *
       Math.sqrt(dx * dx + dy * dy + dz * dz);
 
-    if (!surf.samples) {
+    if (surf.samples === null) {
       _lightMaxDist = Math.min(_lightMaxDist, dist + 8);
       continue;
     }
@@ -664,7 +664,7 @@ export function rLightPoint(
   ofs = 0,
   needSpot = false,
 ): number {
-  if (!cl.worldmodel || !cl.worldmodel.lightdata) {
+  if (cl.worldmodel === null || cl.worldmodel.lightdata === null) {
     lightcolor[0] = lightcolor[1] = lightcolor[2] = 255;
     return 255;
   }

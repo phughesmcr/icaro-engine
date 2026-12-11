@@ -118,7 +118,7 @@ function ensureWorkletModule(ctx: BaseAudioContext): Promise<void> {
  * Loads libopenmpt once. A failed load (offline, blocked) is forgotten, so a
  * later tracker track tries again.
  */
-export function bgmLoadTracker(): Promise<BGMOpenMPT> {
+function bgmLoadTracker(): Promise<BGMOpenMPT> {
   if (libraryPromise === null) {
     libraryPromise = loadLibrary().catch((e) => {
       libraryPromise = null;

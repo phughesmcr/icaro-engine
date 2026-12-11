@@ -28,14 +28,14 @@ export const A11Y_QUEUE_MAX = 4;
 const LINE_MAX = 1024;
 
 /** A menu row as agentMenu reports it. */
-export interface A11yRow {
+interface A11yRow {
   id: string;
   label: string;
   value: string | null;
 }
 
 /** The open menu. */
-export interface A11yMenu {
+interface A11yMenu {
   /** agentMenu's name for it */
   menu: string;
   /** index into rows, or -1 */
@@ -62,7 +62,7 @@ export interface A11yGame {
   totalSecrets: number;
 }
 
-export interface A11ySources {
+interface A11ySources {
   /** whether a menu has the keyboard; must not allocate */
   menuOpen(): boolean;
   /** the open menu; may allocate */
@@ -76,7 +76,7 @@ export interface A11ySources {
 }
 
 /** The slice of an element used here. */
-export interface A11yElementLike {
+interface A11yElementLike {
   id: string;
   textContent: string | null;
   hidden: boolean;
@@ -91,7 +91,7 @@ export interface A11yElementLike {
 }
 
 /** The slice of Document used here. */
-export interface A11yDocumentLike {
+interface A11yDocumentLike {
   body: { appendChild(child: A11yElementLike): unknown };
   activeElement: unknown;
   createElement(tag: string): A11yElementLike;
@@ -130,7 +130,7 @@ export function a11yRowText(row: A11yRow): string {
 }
 
 /** Cleaned Quake text on one line. */
-export function a11yOneLine(text: string): string {
+function a11yOneLine(text: string): string {
   return text.replace(/\s+/g, " ").trim();
 }
 

@@ -51,7 +51,7 @@ import { type KeyBindingCommandArgs, KeyBindings } from "./key_bindings.ts";
 import { KeyEditor, type KeyHistoryDefaultStore } from "./key_editor.ts";
 
 /** Subset of `ClientStatic` read by keyboard dispatch. */
-export interface KeyClientStatic {
+interface KeyClientStatic {
   /** Connection state (`0` = `ca_disconnected`). */
   state: number;
   /** True while playing back a recorded demo. */
@@ -73,7 +73,7 @@ export interface KeyExternals {
 }
 
 /** Subset of `ConState` read and written by keyboard dispatch and scrollback. */
-export interface KeyConsoleState {
+interface KeyConsoleState {
   /** True while the console is forced open (e.g. disconnected). */
   conForcedUp: boolean;
   /** Total lines available in the console scrollback buffer. */
@@ -97,7 +97,7 @@ export interface KeyMenuHooks {
 }
 
 /** Element-like target on a browser paste event. */
-export interface KeyPasteTarget {
+interface KeyPasteTarget {
   /** True when the target is an editable content host. */
   readonly isContentEditable?: boolean;
   /** Uppercase element tag name (e.g. `"INPUT"`, `"TEXTAREA"`, `"CANVAS"`). */
@@ -105,7 +105,7 @@ export interface KeyPasteTarget {
 }
 
 /** Minimal structural subset of a browser `ClipboardEvent` read on paste. */
-export interface KeyPasteEvent {
+interface KeyPasteEvent {
   /** Element receiving the paste event, if any. */
   readonly target?: KeyPasteTarget | null;
   /** Clipboard payload carrier (`text/plain`). */
@@ -143,7 +143,7 @@ export interface KeyClipboardHost {
 }
 
 /** Construction options for `KeySystem`. */
-export interface KeySystemOptions {
+interface KeySystemOptions {
   /** Backing key and line-edit state (defaults to a fresh `createKeyState()`). */
   state?: KeyState;
   /** Backing edit lines and binding array (defaults to a fresh `createKeyTables()`). */

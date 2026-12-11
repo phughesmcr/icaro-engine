@@ -138,7 +138,7 @@ export const PM_MOVETYPE_NOCLIP = 8;
  * QW pmplane_t: a trace's impact plane
  * @see QW/client/pmove.h pmplane_t
  */
-export interface PmPlane {
+interface PmPlane {
   normal: Float32Array;
   dist: number;
 }
@@ -180,7 +180,7 @@ const _pmPointEndL = new Float32Array(3);
 
 // Physics entity (world + other players/entities to collide with)
 /** @see QW/client/pmove.h physent_t */
-export class PhysEnt {
+class PhysEnt {
   declare origin: Float32Array;
   declare model: Model | null; // only for bsp models
   declare mins: Float32Array; // only for non-bsp models
@@ -311,9 +311,6 @@ const up = new Float32Array(3);
 export function pmGetOnGround(): number {
   return onground;
 }
-export function pmGetWaterLevel(): number {
-  return waterlevel;
-}
 export function pmGetWaterType(): number {
   return watertype;
 }
@@ -335,7 +332,7 @@ interface PmPlaneLike {
  * Hull as pmove traces it: a loaded model's Hull, or the box hull, whose
  * clipnodes and planes are plain objects.
  */
-export interface PmHull {
+interface PmHull {
   clipnodes: PmClipNodeLike[] | null;
   planes: PmPlaneLike[] | null;
   firstclipnode: number;

@@ -66,7 +66,7 @@ export const CLR_STALL_POLL_MS = 1000;
 //                    game (signon done), else -1; optional
 //   now()            milliseconds
 //   setTimer( fn, ms ) / clearTimer( id )
-export interface ClrDeps {
+interface ClrDeps {
   connect: (host: string) => Promise<boolean>;
   canReconnect: () => boolean;
   isHidden: () => boolean;
@@ -79,11 +79,11 @@ export interface ClrDeps {
   clearTimer: (id: ClrTimer) => void;
 }
 /** Timer handle returned by ClrDeps.setTimer. */
-export type ClrTimer = ReturnType<typeof setTimeout>;
+type ClrTimer = ReturnType<typeof setTimeout>;
 let deps: ClrDeps | null = null;
 
 /** A retry or stall check ran before clrInit installed the dependencies */
-export class ReconnectNotReadyError extends Error {
+class ReconnectNotReadyError extends Error {
   constructor() {
     super("cl_reconnect used before CLR_Init");
     this.name = "ReconnectNotReadyError";
@@ -178,7 +178,7 @@ function _stallWho() {
  * clears it. Skipped while this page is hidden, and for CLR_STALL_MS after it
  * is shown again, since a hidden page reads no messages of its own.
  */
-export function clrStallCheck(): void {
+function clrStallCheck(): void {
   if (
     deps === null || session === null || phase !== "idle" ||
     typeof deps.messageAge !== "function"

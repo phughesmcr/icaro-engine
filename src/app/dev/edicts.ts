@@ -56,9 +56,9 @@ import { devCheckWrite } from "./guard.ts";
  * A vector is [x, y, z], an entity its number, a function or field its name.
  * A number that JSON can't hold arrives as a string ("NaN", "Infinity").
  */
-export type DevValue = number | string | (number | string)[];
+type DevValue = number | string | (number | string)[];
 
-export interface DevField {
+interface DevField {
   type:
     | "float"
     | "vector"
@@ -70,7 +70,7 @@ export interface DevField {
   value: DevValue;
 }
 
-export interface DevEdictRow {
+interface DevEdictRow {
   num: number;
   classname: string;
   targetname: string;
@@ -79,7 +79,7 @@ export interface DevEdictRow {
   origin: (number | string)[];
 }
 
-export interface DevQuery {
+interface DevQuery {
   /** a classname; * and ? are wildcards */
   classname?: string;
   /** a field name: with no value, edicts where it isn't zero */
@@ -90,7 +90,7 @@ export interface DevQuery {
   limit?: number;
 }
 
-export interface DevFound {
+interface DevFound {
   /** every match, of which edicts holds the first limit */
   total: number;
   /** edicts in use or free: numbers run from 0 to count - 1 */
@@ -98,7 +98,7 @@ export interface DevFound {
   edicts: DevEdictRow[];
 }
 
-export interface DevState {
+interface DevState {
   origin: (number | string)[];
   angles: (number | string)[];
   modelindex: number;
@@ -110,7 +110,7 @@ export interface DevState {
   scale: number;
 }
 
-export interface DevClientEntity {
+interface DevClientEntity {
   model: string | null;
   frame: number;
   skinnum: number;
@@ -144,7 +144,7 @@ export interface DevClientEntity {
   baseline: DevState;
 }
 
-export interface DevEdict {
+interface DevEdict {
   num: number;
   free: boolean;
   /** none for a free edict */
@@ -165,7 +165,7 @@ export interface DevEdict {
 }
 
 /** set's reply: the fields it wrote, read back, and whether the edict is linked */
-export interface DevEdictWritten {
+interface DevEdictWritten {
   num: number;
   fields: Record<string, DevField>;
   server: {

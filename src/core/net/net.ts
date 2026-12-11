@@ -90,7 +90,7 @@ export class NetSocket implements QSocket {
  * C: struct qsockaddr, the driver's own address
  * @see WinQuake/net.h qsockaddr
  */
-export type QSockAddr = unknown;
+type QSockAddr = unknown;
 
 /**
  * net.h net_driver_t: a transport's functions, one entry of netDrivers
@@ -142,7 +142,7 @@ export interface NetDriver {
 // HostCache - server browser cache entry
 
 /** @see WinQuake/net.h hostcache_t */
-export class HostCache {
+class HostCache {
   declare name: string;
   declare map: string;
   declare cname: string;

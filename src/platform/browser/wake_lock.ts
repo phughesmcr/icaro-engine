@@ -9,20 +9,20 @@
 // wakeLockSetPlatform.
 
 /** The slice of WakeLockSentinel used here. */
-export interface WakeLockSentinelLike {
+interface WakeLockSentinelLike {
   release(): Promise<void>;
   addEventListener(type: "release", listener: () => void): void;
 }
 
 /** The slice of Navigator used here. */
-export interface WakeLockNavigatorLike {
+interface WakeLockNavigatorLike {
   wakeLock?: {
     request(type: "screen"): Promise<WakeLockSentinelLike>;
   } | null;
 }
 
 /** The slice of Document used here. */
-export interface WakeLockDocumentLike {
+interface WakeLockDocumentLike {
   visibilityState?: string;
   addEventListener?: (type: "visibilitychange", listener: () => void) => void;
 }

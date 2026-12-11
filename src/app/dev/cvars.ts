@@ -11,7 +11,7 @@ import { type Cvar } from "../../core/console/cvar_registry.ts";
 import { cvarState } from "../../core/console/cvar_state.ts";
 import { CLIENT_OK, SERVER_OK, URL_SAFE } from "../../platform/trust.ts";
 
-export interface DevCvar {
+interface DevCvar {
   name: string;
   /** false: no cvar has this name, or set or seta made it (userDefined) */
   registered: boolean;

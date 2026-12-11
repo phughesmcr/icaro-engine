@@ -348,7 +348,7 @@ export function svStepDirection(ent: Edict, yaw: number, dist: number) {
 }
 
 /** @see WinQuake/sv_move.c SV_FixCheckBottom */
-export function svFixCheckBottom(ent: Edict) {
+function svFixCheckBottom(ent: Edict) {
   ent.v.flags = (ent.v.flags | 0) | FL_PARTIALGROUND;
 }
 
@@ -452,7 +452,7 @@ export function svNewChaseDir(actor: Edict, enemy: Edict, dist: number) {
 }
 
 /** @see WinQuake/sv_move.c SV_CloseEnough */
-export function svCloseEnough(ent: Edict, goal: Edict, dist: number) {
+function svCloseEnough(ent: Edict, goal: Edict, dist: number) {
   for (let i = 0; i < 3; i++) {
     if (goal.v.absmin[i] > ent.v.absmax[i] + dist) {
       return false;

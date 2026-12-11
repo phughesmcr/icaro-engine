@@ -63,7 +63,7 @@ import {
 export const host_serverworker = new Cvar("host_serverworker", "1", true);
 
 /** What else decides whether a page load runs the server in a Worker. */
-export interface ServerWorkerChoice {
+interface ServerWorkerChoice {
   /** ?serverworker=, which overrides host_serverworker for the load */
   readonly url: boolean | null;
   /** ?agent=: the agent API steps the server on the page */
@@ -88,7 +88,7 @@ export function serverWorkerWanted(
 }
 
 /** What the page mounted, for the Worker to mount the same. */
-export interface ServerWorkerMounts {
+interface ServerWorkerMounts {
   /** The page's URL, which relative pak URLs resolve against ("" in Deno) */
   readonly baseURL: string;
   /** comArgv */

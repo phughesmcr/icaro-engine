@@ -18,7 +18,7 @@
  * OffscreenCanvas, whose 2D context is C. Core is checked without the DOM
  * library, so the context type comes from the caller.
  */
-export interface Canvas2D<C> {
+interface Canvas2D<C> {
   getContext(contextId: "2d"): C | null;
   /** absent on headless and test canvases */
   addEventListener?(type: "contextrestored", listener: () => void): void;

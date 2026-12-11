@@ -48,7 +48,7 @@ export const BASE_PATH_ID = 1;
 export type ComProgress = (fraction: number) => void;
 
 /** Validation failure codes returned by `validatePack`. */
-export type PakValidationCode =
+type PakValidationCode =
   | "not_packfile"
   | "bad_directory"
   | "too_many_files"

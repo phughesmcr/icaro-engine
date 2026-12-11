@@ -12,7 +12,7 @@ export const PAK_BASE_URL = "static/icaro/id1/pak0.pak";
 export const PAK_ENGINE_URL = "static/icaro/engine.pak";
 
 /** A download's progress, from 0 to 1 */
-export type PakProgress = (fraction: number) => void;
+type PakProgress = (fraction: number) => void;
 
 interface PakPending {
   readonly done: Promise<ArrayBuffer | null>;

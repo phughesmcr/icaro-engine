@@ -1980,7 +1980,7 @@ const prBuiltinNames = [
 // builtin in Ironwail either, so they stay PF_Fixme: calling them is
 // "unimplemented builtin", as there.
 /** A prExtbuiltins row: name, builtin, number (0: none), extension tag. */
-export type PrExtBuiltin = [
+type PrExtBuiltin = [
   name: string,
   func: Builtin,
   number: number,

@@ -142,7 +142,7 @@ export const r_particle_tracelimit = new Cvar(
 );
 
 /** 0 holds lights at their mean radius. @see Quakespasm-Spiked Quake/r_part_fte.c r_lightflicker */
-export const r_lightflicker = new Cvar("r_lightflicker", "1");
+const r_lightflicker = new Cvar("r_lightflicker", "1");
 
 function density(): number {
   return Math.max(r_part_density.value, 0);
@@ -155,7 +155,7 @@ const types = new Map<string, ParticleType>();
  * The effects `r_effect` and `r_trail` give every entity with a model.
  * @see Quakespasm-Spiked Quake/r_part_fte.c associatedeffect_t
  */
-export interface ModelEffects {
+interface ModelEffects {
   /** drawn in place of the model's id trail and rocket light */
   trail: string | null;
   /** emitted every frame */

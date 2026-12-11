@@ -34,7 +34,7 @@ export type ParticleBlend =
  * nearest step, blending between steps, or adding the step's values a second.
  * @see Quakespasm-Spiked Quake/r_part_fte.c part_type_t.rampmode
  */
-export type RampMode = "none" | "nearest" | "lerp" | "delta";
+type RampMode = "none" | "nearest" | "lerp" | "delta";
 
 /**
  * One of the sounds a type picks from when it spawns
@@ -63,7 +63,7 @@ export const LEGACY_NAMES = new Map([
   ["te_smoke", "te_tei_smoke"],
 ]);
 
-export type ParticleShape =
+type ParticleShape =
   | "normal"
   | "spark"
   | "sparkfan"

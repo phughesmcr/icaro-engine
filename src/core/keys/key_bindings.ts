@@ -24,7 +24,7 @@ export interface KeyBindingCommandArgs {
 }
 
 /** Construction options for `KeyBindings`. */
-export interface KeyBindingsOptions {
+interface KeyBindingsOptions {
   /** Backing 256-slot binding table (defaults to a fresh null-filled array). */
   bindings?: (string | null)[];
   /** Console output sink for command diagnostics (defaults to a no-op). */

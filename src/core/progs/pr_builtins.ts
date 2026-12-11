@@ -797,7 +797,7 @@ export function pfSubstring(): void {
     length = slen - start + (length + 1);
   }
   if (start < 0) {
-    // length += start;
+    // length keeps its value: the clipped part is not taken off it
     start = 0;
   }
 

@@ -9,7 +9,7 @@ import { quakeClientGame } from "../games/quake/cl_game.ts";
 import { chooseGame, gameContent, type GameName, games } from "./games.ts";
 
 /** The client half of each game. */
-export const clientGames: Readonly<Record<GameName, ClientGame>> = {
+const clientGames: Readonly<Record<GameName, ClientGame>> = {
   quake: quakeClientGame,
   icaro: icaroClientGame,
 };

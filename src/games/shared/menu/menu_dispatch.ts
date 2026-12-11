@@ -473,7 +473,7 @@ export function mMenuRows(): MenuRow[] | null {
 }
 
 /** The open menu as the agent sees it (mAgentState). */
-export interface MenuAgentState {
+interface MenuAgentState {
   state: MState;
   cursor: number;
   inGame: boolean;

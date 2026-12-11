@@ -49,7 +49,7 @@ export type MsgAngleMode =
   | typeof MSG_ANGLE_FLOAT;
 
 /** Message-reading state container (WinQuake `common.c` / `net_main.c`). */
-export interface MsgState {
+interface MsgState {
   /**
    * Bytes of `netMessage` read since `msgBeginReading`.
    * @see WinQuake/common.c msg_readcount

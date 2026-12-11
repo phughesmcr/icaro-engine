@@ -302,7 +302,7 @@ let fatpvs = new Uint8Array(0);
  * Not in C. Grows fatpvs to hold the PVS of the given world model; it never
  * shrinks, so it allocates only when a map has more leafs than any before it.
  */
-export function svAllocFatPVS(worldmodel: Model): void {
+function svAllocFatPVS(worldmodel: Model): void {
   const bytes = (worldmodel.numleafs + 31) >> 3;
   if (bytes > fatpvs.length) {
     fatpvs = new Uint8Array(bytes);
@@ -1723,7 +1723,7 @@ function svWriteLerpFinish(msg: SizeBufLike): void {
  * capability ICAP_OPT_ENTSCALE (protocol.ts), and only for a progs that
  * declares the "scale" field, so other streams don't change.
  */
-export function svEntScaleInUse() {
+function svEntScaleInUse() {
   return prExtfields.scale >= 0;
 }
 

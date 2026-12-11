@@ -49,6 +49,7 @@ import {
 } from "../server/world.ts";
 import type { Hull, Model, MSurface } from "../model/mod_types.ts";
 import type { Vec3Read } from "../common/mathlib.ts";
+import { playerMaxs, playerMins } from "../client/pmove.ts";
 import {
   CONTENTS_LAVA,
   CONTENTS_SLIME,
@@ -90,8 +91,6 @@ export const NAV_LINK_EXIT = 256; // passes through a trigger_changelevel
 export const NAV_LINK_JUMP = 512; // needs a jump (up a ledge or over a gap)
 
 const STEPSIZE = 18; // sv_phys.c
-const PLAYER_MINS = [-16, -16, -24]; // VEC_HULL_MIN
-const PLAYER_MAXS = [16, 16, 32]; // VEC_HULL_MAX
 const SUBSTEP = 16; // longest walk simulation step
 const FLOOR_Z = 0.7; // steepest walkable plane, as in svFlyMove
 const MAX_WATER_DROP = 4096; // longest fall or sink into liquid linked
@@ -106,7 +105,7 @@ const CLIP_STATIC = 0; // blocks moves and fits (func_wall)
 const CLIP_MOVER = 1; // a floor only: ignored when a trace starts inside it
 
 /** navBuild options; any left out take DEFAULT_OPTS */
-export interface NavOpts {
+interface NavOpts {
   grid?: number;
   maxdrop?: number;
   jump?: number;
@@ -115,7 +114,7 @@ export interface NavOpts {
 }
 
 /** navBuild options with the defaults filled in */
-export interface NavOptsFull {
+interface NavOptsFull {
   grid: number;
   maxdrop: number;
   jump: number;
@@ -124,7 +123,7 @@ export interface NavOptsFull {
 }
 
 /** How a door or plat is opened (doorOpens) */
-export type NavOpens =
+type NavOpens =
   | "trigger_or_shoot"
   | "trigger"
   | "shoot"
@@ -133,7 +132,7 @@ export type NavOpens =
   | "touch";
 
 /** An entity that targets a door or plat */
-export interface NavActivator {
+interface NavActivator {
   classname: string;
   /** its index in NavGraph.ents, or -1 */
   ent: number;
@@ -168,7 +167,7 @@ export interface NavEnt {
 }
 
 /** The path a query returns, overwritten by the next query on its graph */
-export interface NavPath {
+interface NavPath {
   count: number;
   cost: number;
   node: Int32Array;
@@ -720,8 +719,8 @@ export function navBuild(
     // hull 1 solids grow by the player box: mins - VEC_HULL_MAX, maxs - VEC_HULL_MIN
     const emins = new Float32Array(3), emaxs = new Float32Array(3);
     for (let k = 0; k < 3; k++) {
-      emins[k] = sm.mins[k] + offset[k] - PLAYER_MAXS[k] - 1;
-      emaxs[k] = sm.maxs[k] + offset[k] - PLAYER_MINS[k] + 1;
+      emins[k] = sm.mins[k] + offset[k] - playerMaxs[k] - 1;
+      emaxs[k] = sm.maxs[k] + offset[k] - playerMins[k] + 1;
     }
 
     bClips.push({
@@ -924,8 +923,8 @@ export function navBuild(
     for (let k = 0; k < 3; k++) {
       const p = nodePos[i * 3 + k];
       if (
-        p + PLAYER_MAXS[k] + grow < mins[k] ||
-        p + PLAYER_MINS[k] - grow > maxs[k]
+        p + playerMaxs[k] + grow < mins[k] ||
+        p + playerMins[k] - grow > maxs[k]
       ) {
         return false;
       }
@@ -944,14 +943,14 @@ export function navBuild(
   function canReach(i: number, mins: Vec3Read, maxs: Vec3Read): boolean {
     for (let k = 0; k < 3; k++) {
       const p = nodePos[i * 3 + k];
-      const lo = mins[k] - PLAYER_MAXS[k], hi = maxs[k] - PLAYER_MINS[k];
+      const lo = mins[k] - playerMaxs[k], hi = maxs[k] - playerMins[k];
       tStart[k] = p;
       tEnd[k] = k === 2 ? p : Math.min(Math.max(p, lo), hi);
     }
 
     if (
-      nodePos[i * 3 + 2] < mins[2] - PLAYER_MAXS[2] ||
-      nodePos[i * 3 + 2] > maxs[2] - PLAYER_MINS[2]
+      nodePos[i * 3 + 2] < mins[2] - playerMaxs[2] ||
+      nodePos[i * 3 + 2] > maxs[2] - playerMins[2]
     ) {
       return false;
     }
@@ -1151,17 +1150,17 @@ export function navBuild(
       const nz = tr.endpos[2];
 
       // triggers touched on the way (falling through one, too)
-      const x0 = Math.min(pa[0], tx) + PLAYER_MINS[0],
-        x1 = Math.max(pa[0], tx) + PLAYER_MAXS[0];
-      const y0 = Math.min(pa[1], ty) + PLAYER_MINS[1],
-        y1 = Math.max(pa[1], ty) + PLAYER_MAXS[1];
+      const x0 = Math.min(pa[0], tx) + playerMins[0],
+        x1 = Math.max(pa[0], tx) + playerMaxs[0];
+      const y0 = Math.min(pa[1], ty) + playerMins[1],
+        y1 = Math.max(pa[1], ty) + playerMaxs[1];
       for (const e of sweepTrig) {
         const r = ents[e];
         // triggers are brush entities: mins and maxs are set
         if (
           x1 < r.mins![0] || x0 > r.maxs![0] || y1 < r.mins![1] ||
-          y0 > r.maxs![1] || uz + PLAYER_MAXS[2] < r.mins![2] ||
-          nz + PLAYER_MINS[2] > r.maxs![2]
+          y0 > r.maxs![1] || uz + playerMaxs[2] < r.mins![2] ||
+          nz + playerMins[2] > r.maxs![2]
         ) {
           continue;
         }
@@ -1259,12 +1258,12 @@ export function navBuild(
     const ax = nodePos[a * 3], ay = nodePos[a * 3 + 1];
     const bx = nodePos[b * 3], by = nodePos[b * 3 + 1];
     const z0 = Math.min(nodePos[a * 3 + 2], nodePos[b * 3 + 2]) +
-      PLAYER_MINS[2];
-    const z1 = top + PLAYER_MAXS[2];
-    const x0 = Math.min(ax, bx) + PLAYER_MINS[0],
-      x1 = Math.max(ax, bx) + PLAYER_MAXS[0];
-    const y0 = Math.min(ay, by) + PLAYER_MINS[1],
-      y1 = Math.max(ay, by) + PLAYER_MAXS[1];
+      playerMins[2];
+    const z1 = top + playerMaxs[2];
+    const x0 = Math.min(ax, bx) + playerMins[0],
+      x1 = Math.max(ax, bx) + playerMaxs[0];
+    const y0 = Math.min(ay, by) + playerMins[1],
+      y1 = Math.max(ay, by) + playerMaxs[1];
     for (const e of sweepTrig) {
       const r = ents[e];
       // as in walk(): mins and maxs are set

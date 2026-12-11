@@ -229,7 +229,7 @@ export class Server {
 // Ported from: QW/server/server.h
 
 /** @see QW/server/server.h client_frame_t */
-export class ClientFrame {
+class ClientFrame {
   declare senttime: number;
   declare entities: PacketEntities;
 
@@ -444,7 +444,7 @@ export const MOVETYPE_BOUNCEMISSILE = 11; // QUAKE2
 export const MOVETYPE_FOLLOW = 12; // QUAKE2 - stuck to aiment entity
 
 /** An edict's movetype, one of the MOVETYPE_ values */
-export type MoveType =
+type MoveType =
   | typeof MOVETYPE_NONE
   | typeof MOVETYPE_ANGLENOCLIP
   | typeof MOVETYPE_ANGLECLIP

@@ -25,14 +25,14 @@ export interface CvarDesc {
   flags?: TrustFlags;
 }
 
-export interface VidDriver {
+interface VidDriver {
   getPixelRatio: () => number;
   checkPixelRatio: () => void;
   setDynamicScale: (scale: number) => void;
   setScaleDivisor: (divisor: number) => void;
 }
 
-export interface RendererViewportLike {
+interface RendererViewportLike {
   x: number;
   y: number;
   z: number;
@@ -42,7 +42,7 @@ export interface RendererViewportLike {
   multiplyScalar?: (s: number) => unknown;
 }
 
-export interface RendererSizeLike {
+interface RendererSizeLike {
   x: number;
   y: number;
 }
@@ -53,7 +53,7 @@ export interface RendererSizeLike {
 // without the port naming three's types. Members mirror three r187's
 // declarations (Renderer.d.ts, XRManager.d.ts). The three types are
 // `import type`s, erased at build time, so nothing of three loads here.
-export interface RendererXRLike {
+interface RendererXRLike {
   enabled: boolean;
   readonly isPresenting: boolean;
   setReferenceSpaceType(type: string): void;
@@ -179,7 +179,7 @@ export interface RendererLike {
   dispose(): Promise<void>;
 }
 
-export interface ContextLossDriver {
+interface ContextLossDriver {
   init: (renderer: RendererLike | null) => void;
   isLost: () => boolean;
 }
@@ -188,7 +188,7 @@ export interface ContextLossDriver {
  * The WebXR rig rSetupGL places at the view origin each frame (a
  * THREE.Group in the browser driver, kept out of the scene).
  */
-export interface XRRigLike {
+interface XRRigLike {
   position: { set(x: number, y: number, z: number): unknown };
   quaternion: { setFromRotationMatrix(m: unknown): unknown };
   updateMatrixWorld(force?: boolean): void;
@@ -197,7 +197,7 @@ export interface XRRigLike {
 // Methods, not function-typed properties: their parameters are checked
 // bivariantly, so webxr.ts can register functions that take three's types
 // (Vector3, Camera, ...), which this target-neutral port can't name.
-export interface XRDriver {
+interface XRDriver {
   isXRActive(): boolean;
   getXRRig(): XRRigLike | null;
   xrGetControllerWorldPose(outPos: unknown, outQuat: unknown): boolean;
@@ -226,7 +226,7 @@ export class VRect {
 
 // VidDef -- global video state
 /** @see WinQuake/vid.h viddef_t */
-export class VidDef {
+class VidDef {
   buffer: Uint8Array | null = null; // invisible buffer
   colormap: Uint8Array | null = null; // 256 * VID_GRADES size
   colormap16: Uint16Array | null = null; // 256 * VID_GRADES size
@@ -251,7 +251,7 @@ export const vid = new VidDef();
 
 // palette lookup tables
 /** @see WinQuake/vid.h d_8to16table */
-export const d8to16table = new Uint16Array(256);
+const d8to16table = new Uint16Array(256);
 /** @see WinQuake/vid.h d_8to24table */
 export const d8to24table = new Uint32Array(256);
 
@@ -271,7 +271,7 @@ export const vid_vsync: CvarDesc = {
   archive: true,
 };
 
-export interface VidState {
+interface VidState {
   /** the live renderer (vid.ts creates it), or null before vidInit */
   renderer: RendererLike | null;
   /** the canvas's render scale (vid.ts vidApplyRenderScale) */

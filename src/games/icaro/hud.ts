@@ -231,7 +231,7 @@ const footprint: FootprintRect[] = [{ x: 0, y: 0, w: 0, h: 0 }];
  * reused rectangle in CSS pixels from the canvas's top left, 0 by 0 when the
  * health is hidden. Called every frame.
  */
-export function hudFootprint(): FootprintRect[] {
+function hudFootprint(): FootprintRect[] {
   const r = footprint[0];
   if (!hudHealthShown()) {
     r.x =

@@ -67,7 +67,7 @@ export interface BspLoadContext {
 }
 
 /** Optional diagnostic callback invoked for misaligned standard or BSPX lumps. */
-export type BspxDiagCallback = (fmt: string, ...args: unknown[]) => void;
+type BspxDiagCallback = (fmt: string, ...args: unknown[]) => void;
 
 // Deliberate addition: the BSPX extension lump table. Ironwail and QuakeSpasm
 // do not read it; this follows Quakespasm-Spiked, the community fallback

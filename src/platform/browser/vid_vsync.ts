@@ -25,13 +25,13 @@ export const VSYNC_RAF = 0;
 export const VSYNC_UNCAPPED = 1;
 
 /** VSYNC_RAF or VSYNC_UNCAPPED. */
-export type VSyncMode = typeof VSYNC_RAF | typeof VSYNC_UNCAPPED;
+type VSyncMode = typeof VSYNC_RAF | typeof VSYNC_UNCAPPED;
 
 /**
  * What the frame loop reads of the renderer (three's WebGPURenderer): xr is
  * its WebXR manager.
  */
-export interface FrameLoopRenderer {
+interface FrameLoopRenderer {
   xr?: { isPresenting: boolean };
   setAnimationLoop: (callback: ((time: number) => void) | null) => unknown;
 }
@@ -40,7 +40,7 @@ export interface FrameLoopRenderer {
  * src/app/engine_start.ts's frame function: nowMs on performance.now()'s clock; false when
  * it ran no frame.
  */
-export type FrameLoopFrame = (nowMs: number) => boolean;
+type FrameLoopFrame = (nowMs: number) => boolean;
 
 // The fastest the uncapped loop asks for frames when host_maxfps is 0. It
 // matches host.ts, whose frames are at least 1 ms long (_Host_FilterTime) and

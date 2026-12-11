@@ -839,7 +839,7 @@ export function clShutdownCSProgs(): void {
  * Unloads without running any of the program: after an error in it, or once
  * hostError has cleared its VM.
  */
-export function clClearCSProgs(): void {
+function clClearCSProgs(): void {
   if (csqc.active === false) return;
   csqc.active = false;
 

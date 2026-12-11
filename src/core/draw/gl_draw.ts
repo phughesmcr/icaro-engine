@@ -372,7 +372,7 @@ export interface DrawVid {
 }
 
 /** What drawSetExternals takes; each field it is given replaces the default */
-export interface DrawExternals {
+interface DrawExternals {
   vid?: DrawVid;
   /** @see WinQuake/host.c host_basepal */
   hostBasepal?: Uint8Array | null;
@@ -415,11 +415,9 @@ export function drawSetExternals(externals: DrawExternals): void {
  * conchars is 128x128 pixels, 8-bit indexed (16x16 grid of 8x8 characters).
  */
 function _loadCharset() {
-  const pal = d8to24table || vidD8to24table;
-  if (!pal) return;
+  const pal = d8to24table ?? vidD8to24table;
 
   const lump = wGetLumpName("conchars");
-  if (!lump) return;
 
   let data;
   if (lump.data instanceof Uint8Array) {
@@ -513,9 +511,6 @@ export function drawConbackVersion(
  * conback.lmp is a GLPic: int32 width (320), int32 height (200), then 320*200 palette indices.
  */
 function _loadConback() {
-  const pal = d8to24table || vidD8to24table;
-  if (!pal) return;
-
   const result = comFindFile("gfx/conback.lmp");
   if (result === null) {
     conPrintf("Couldn't load gfx/conback.lmp\n");
@@ -1479,8 +1474,7 @@ function _qpicToCanvas(
   data: Uint8Array,
   alpha: boolean,
 ) {
-  const pal = d8to24table || vidD8to24table;
-  if (!pal) return null;
+  const pal = d8to24table ?? vidD8to24table;
 
   const cs = document.createElement("canvas");
   cs.width = width;
@@ -1613,8 +1607,6 @@ export function drawPicFromWad(name: string): GLPic | null {
     conPrintf("Draw_PicFromWad: " + name + " not found\n");
     return null;
   }
-
-  if (!lump) return null;
 
   // Parse GLPic header from WAD lump data
   const view = new DataView(

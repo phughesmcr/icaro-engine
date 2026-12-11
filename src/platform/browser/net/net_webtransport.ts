@@ -163,7 +163,7 @@ interface WTRoom {
 }
 
 /** wtSetTimeouts' settings */
-export interface WTTimeouts {
+interface WTTimeouts {
   connectMs?: number;
   handshakeMs?: number;
   closeFlushMs?: number;
@@ -1763,10 +1763,4 @@ export function wtClose(sock: QSocket): void {
   wtConnections.delete(sock);
   conn.sock = null;
   sock.driverdata = null;
-}
-
-/** Used for control messages during connection */
-export function wtGetAnyMessage(): number {
-  // Not used for WebTransport
-  return 0;
 }

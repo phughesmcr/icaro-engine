@@ -481,7 +481,7 @@ export function clParseStartSoundPacket(): void {
 //
 // Ported from Ironwail's cl_parse.c.
 /** @see QuakeSpasm Quake/cl_parse.c CL_ParseLocalSound */
-export function clParseLocalSound(): void {
+function clParseLocalSound(): void {
   const fieldMask = msgReadByte();
   const soundNum = (fieldMask & SND_LARGESOUND) ?
     (msgReadShort() & 0xFFFF) :
@@ -905,8 +905,6 @@ function clLoadPrecache(modelPrecache: string[], soundPrecache: string[]) {
     // rNewMap's efrag clear, which a client with no renderer still needs
     rClearLeafEfrags(cl.worldmodel);
   }
-
-  // Hunk_Check();
 
   hostState.noclipAnglehack = false;
 
@@ -1713,7 +1711,7 @@ const VERSION_FTE = 6;
  * QuakeSpasm and QSS the byte is read whenever the bit is set.
  * @see WinQuake/cl_parse.c CL_ParseBaseline
  */
-export function clParseBaseline(ent: Entity, version: number): void {
+function clParseBaseline(ent: Entity, version: number): void {
   if (version === VERSION_FTE) {
     const state = fteReadBaseline();
     ent.baseline.copyFrom(state);
@@ -1804,7 +1802,6 @@ export function clParseClientdata(
 
   if (cl.items !== i) {
     // set flash times
-    // sbarChanged();
     for (let j = 0; j < 32; j++) {
       if ((i & (1 << j)) && !(cl.items & (1 << j))) {
         cl.itemGettime[j] = cl.time;
@@ -1830,7 +1827,6 @@ export function clParseClientdata(
   }
   if (cl.stats[STAT_ARMOR] !== i) {
     cl.stats[STAT_ARMOR] = i;
-    // sbarChanged();
   }
 
   if (bits & SU_WEAPON) { // a short under PROTOCOL_ICARO (MAX_MODELS 4096)
@@ -1840,26 +1836,22 @@ export function clParseClientdata(
   }
   if (cl.stats[STAT_WEAPON] !== i) {
     cl.stats[STAT_WEAPON] = i;
-    // sbarChanged();
   }
 
   i = msgReadShort();
   if (cl.stats[STAT_HEALTH] !== i) {
     cl.stats[STAT_HEALTH] = i;
-    // sbarChanged();
   }
 
   i = msgReadByte();
   if (cl.stats[STAT_AMMO] !== i) {
     cl.stats[STAT_AMMO] = i;
-    // sbarChanged();
   }
 
   for (i = 0; i < 4; i++) {
     const j = msgReadByte();
     if (cl.stats[STAT_SHELLS + i] !== j) {
       cl.stats[STAT_SHELLS + i] = j;
-      // sbarChanged();
     }
   }
 
@@ -1868,12 +1860,10 @@ export function clParseClientdata(
   if (comArgsState.missionPack === false) {
     if (cl.stats[STAT_ACTIVEWEAPON] !== i) {
       cl.stats[STAT_ACTIVEWEAPON] = i;
-      // sbarChanged();
     }
   } else {
     if (cl.stats[STAT_ACTIVEWEAPON] !== (1 << i)) {
       cl.stats[STAT_ACTIVEWEAPON] = 1 << i;
-      // sbarChanged();
     }
   }
 
@@ -2111,7 +2101,7 @@ function clParseParticleEffect() {
 }
 
 /** @see WinQuake/cl_parse.c CL_NewTranslation */
-export function clNewTranslation(slot: number): void {
+function clNewTranslation(slot: number): void {
   // Deviation: Sys_Error in id's C and Ironwail; Host_Error keeps the page
   if (slot > cl.maxclients) {
     hostError("CL_NewTranslation: slot > cl.maxclients");
@@ -2384,7 +2374,7 @@ function clParseFastUpdateFitz(cmd: number) {
 }
 
 function clParseSvcNop(_cmd: number) {
-  // Con_Printf( 'svc_nop\n' );
+  // svc_nop does nothing
 }
 
 function clParseSvcTime(_cmd: number) {
@@ -2513,7 +2503,6 @@ function clParseSvcStopsound(_cmd: number) {
 }
 
 function clParseSvcUpdatename(_cmd: number) {
-  // sbarChanged();
   const i = msgReadByte();
   // Deviation: a read past the end is -1, which QuakeSpasm and Ironwail
   // (cl_parse.c) index with before their msg_badread Host_Error
@@ -2526,7 +2515,6 @@ function clParseSvcUpdatename(_cmd: number) {
 }
 
 function clParseSvcUpdatefrags(_cmd: number) {
-  // sbarChanged();
   const i = msgReadByte();
   if (i < 0 || i >= cl.maxclients) {
     hostError("CL_ParseServerMessage: svc_updatefrags > MAX_SCOREBOARD");
@@ -2536,7 +2524,6 @@ function clParseSvcUpdatefrags(_cmd: number) {
 }
 
 function clParseSvcUpdatecolors(_cmd: number) {
-  // sbarChanged();
   const i = msgReadByte();
   if (i < 0 || i >= cl.maxclients) {
     hostError("CL_ParseServerMessage: svc_updatecolors > MAX_SCOREBOARD");

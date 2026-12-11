@@ -154,7 +154,7 @@ function parseArg(str: string, pos: number, out: ArgParseScratch): boolean {
 }
 
 /** File loader hook returning UTF-8 localization bytes or `null` if absent. */
-export type LocFileLoader = (
+type LocFileLoader = (
   file: string,
 ) => ArrayBuffer | Uint8Array | null;
 
@@ -163,7 +163,7 @@ const noopPreferredLanguages = (): readonly string[] => [];
 const noopPrint: PrintFn = () => {};
 
 /** Optional dependency hooks for an isolated `LocalizationStore` instance. */
-export interface LocalizationStoreOptions {
+interface LocalizationStoreOptions {
   /** Reads a localization file by virtual path (defaults to returning `null`). */
   loadFile?: LocFileLoader;
   /** Returns preferred BCP-47 language tags in priority order (defaults to `[]`). */

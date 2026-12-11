@@ -39,20 +39,20 @@ Icaro follows Ironwail: two `qcvm_t` objects (`sv_qcvm`, `cl_qcvm`) and a
 switch.
 
 - `export let qcvm` is written only by its `set_qcvm` setter in
-  `progs_state.ts`, which `PR_SwitchQCVM` there calls, mirroring Ironwail's
+  `progs_state.ts`, which `prSwitchQCVM` there calls, mirroring Ironwail's
   global `qcvm`. Importers see the new object through the live binding. Both
   objects are built by one function, so they have one shape and the
   interpreter's loads stay monomorphic. This avoids passing a VM argument
   through some 300 call sites.
 - Deviation: Ironwail has no active VM outside a switch. Icaro keeps the
   server's VM active by default, so server code does not change. Every CSQC call
-  is a switch, the call and a switch back in a `finally`, and a `Host_Error`
+  is a switch, the call and a switch back in a `finally`, and a `hostError`
   inside it also resets that VM's stack depth.
 - No CSQC call while server QuakeC is running (its stack depth is above 0); that
   frame draws the classic HUD, as Ironwail's `Sbar_Draw` does when a VM is
-  already active (`!qcvm`). It happens: during signon `Con_Printf` redraws the
+  already active (`!qcvm`). It happens: during signon `conPrintf` redraws the
   screen (`src/core/console/console_host.ts`), a server builtin's print
-  included. `Host_Error` resets
+  included. `hostError` resets
   both depths.
 
 State that is per VM (held in `qcvm`, or reached through it), and what stays
@@ -66,7 +66,7 @@ outside (the client's builtin table is in `cl_csqc.ts`):
 | `pr_edict.ts`            | field, global and function name indexes                                          | keyed on the def tables: every switch would rebuild                |
 | `pr_edict.ts`            | `pr_extfields`                                                                   | server only                                                        |
 | `pr_builtins.ts`         | `qctoken`                                                                        | tokens from one program must not reach the other                   |
-| `pr_cmds.ts`             | the builtin table                                                                | a second table, `csqc` slots; unlisted numbers stay `PF_Fixme`     |
+| `pr_cmds.ts`             | the builtin table                                                                | a second table, `csqc` slots; unlisted numbers stay `pfFixme`     |
 | `pr_cmds.ts`             | `sv_customstats`                                                                 | server only: loading `csprogs.dat` must not clear it               |
 | `progs.ts`, `pr_exec.ts` | `server_context.sv.edicts` in `prEdictNum`, `prProgToEdict` and the edict opcodes | each VM has its own edict table                                    |
 
@@ -81,11 +81,11 @@ outside (the client's builtin table is in `cl_csqc.ts`):
   up: the HUD set never writes them, as in Ironwail.
 - The loader has one parse (`pr_file.ts`), whose result replaces the active
   VM's program in one step, so a bad file never leaves half a program in it. The server's
-  `PR_LoadProgs` adds the server-only steps (`pr_effects_mask`,
-  `sv_customstats`, extension fields). `PR_LoadClientProgs` loads `csprogs.dat`
+  `prLoadProgs` adds the server-only steps (`pr_effects_mask`,
+  `sv_customstats`, extension fields). `prLoadClientProgs` loads `csprogs.dat`
   and is not fatal: a wrong version or CRC, or a malformed file, prints a
   message and leaves the classic HUD.
-- A run error in CSQC is `Host_Error`, as in Ironwail. `cl_nocsqc 1` is the way
+- A run error in CSQC is `hostError`, as in Ironwail. `cl_nocsqc 1` is the way
   out.
 - Console commands (`edicts`, `profile`) keep acting on the server VM.
 
@@ -93,10 +93,10 @@ outside (the client's builtin table is in `cl_csqc.ts`):
 
 Follows `host.c CL_LoadCSProgs`.
 
-- When: in `CL_SignonReply`, before `prespawn` is sent (`cl_main.ts`).
-  `CSQC_Shutdown` and unloading happen in `CL_ClearState`, in `Host_ClearMemory`
-  and (deviation) in `CL_Disconnect` before the server's cvar changes are
-  undone. `Host_Error` drops the program without running more of it, and so does
+- When: in `clSignonReply`, before `prespawn` is sent (`cl_main.ts`).
+  `CSQC_Shutdown` and unloading happen in `clClearState`, in `hostClearMemory`
+  and (deviation) in `clDisconnect` before the server's cvar changes are
+  undone. `hostError` drops the program without running more of it, and so does
   any error thrown inside it. Recalculate the refdef after either.
 - Only if `pr_checkextension` is set, `cl_nocsqc` is not, and the client has a
   renderer. Deviation: the headless host and agents load no client VM, so their
@@ -135,12 +135,12 @@ Nothing new. The code is the player's; only the data is the server's.
   player names and scores, map name, `deathmatch`, `coop`.
 
 Because server data flows into the program, its outputs are gated when the
-server is not the player's own (`CL_StuffTextIsLocal()` false, which includes
+server is not the player's own (`clStuffTextIsLocal()` false, which includes
 demos). On the player's own server they behave as in Ironwail.
 
 | Builtin or feature | Ironwail                      | Icaro, remote server or demo                                                                                      |
 | ------------------ | ----------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `localcmd` #46     | `Cbuf_AddText`                | whole lines through `Cbuf_AddUntrustedQCText` (`SERVER_OK` only), plus `cmd`, whose text goes only to that server |
+| `localcmd` #46     | `Cbuf_AddText`                | whole lines through `cbufAddUntrustedQCText` (`SERVER_OK` only), plus `cmd`, whose text goes only to that server |
 | `cvar_set` #72     | any cvar                      | `SERVER_OK` cvars only, not saved, restored on disconnect, as a stuffed command                                   |
 | `registercommand`  | adds a command, never removed | refuses existing names; capped; removed at shutdown (deviation, local too)                                        |
 | `autocvar_`        | creates the cvar if missing   | the same: an existing cvar is only read; a created one is never saved                                             |
@@ -163,14 +163,14 @@ draws them.
 The transport is Ironwail's, so that its demos on the protocols Icaro reads keep
 working and `PROTOCOL_ICARO` needs no change.
 
-- Server (`SV_CalcStats`, `SV_WriteStats`): only registered stats, from number
+- Server (`svCalcStats`, `svWriteStats`): only registered stats, from number
   11 up, only on change, with each client's last values cleared whenever
   serverinfo is sent. Below 32 an integer goes as `svc_updatestat`; otherwise,
   and for every stat from 32 up, as stuffed text `//st <n> <value>` or
   `//sts <n> "<string>"`. Both mods' stats are all from 32 up. With nothing
   registered the stream is byte-identical. No allocation per frame unless a
   value changes.
-- Deviations: values go only to spawned clients (`Host_Spawn_f` clears the
+- Deviations: values go only to spawned clients (`hostSpawnF` clears the
   message, which would lose a value already recorded as sent); a field outside
   the edict is skipped; in a `//sts` string, `"` is sent as `'` and the string
   is cut at 1000 characters.
@@ -182,9 +182,9 @@ working and `PROTOCOL_ICARO` needs no change.
   mirrored where Ironwail mirrors them, including `stats[STAT_ITEMS]`. That is
   number 15, which the NetQuake server uses for its ping (`STAT_PING`), so the
   client keeps a received ping in `cl.server_ping`.
-- `//st` and `//sts` are data, not commands: `CL_ParseStuffText` parses them
+- `//st` and `//sts` are data, not commands: `clParseStuffText` parses them
   itself and they never reach the command buffer, from any server. An index out
-  of range is a `Host_Error`. Other `//` lines behave as before (comments).
+  of range is a `hostError`. Other `//` lines behave as before (comments).
 - `agent.ts` hashes the first 32 stats and keeps doing so; bench checksums do
   not change.
 
@@ -201,7 +201,7 @@ Ironwail's whole client table (`pr_cmds.c`):
 - Shared with the server: the math, string, cvar, token and `sprintf` builtins
   Ironwail registers for both VMs. Icaro has them in `src/core/progs/pr_builtins.ts`,
   for both tables to use.
-- Everything else, the world and entity builtins included, is `PF_Fixme`.
+- Everything else, the world and entity builtins included, is `pfFixme`.
 
 `getplayerkeyvalue` takes a negative index as a place in frag order; the client
 VM sorts for itself, since core may not import the game's `sbar.ts`.
@@ -263,7 +263,7 @@ Checked with AD 1.81 from the data folder:
 - AD's `CSQC_Init` sends `cmd csqcping`. Its server's `SV_ParseClientCommand`
   sets `self.ext_csqc` for that and passes every other command to
   `clientcommand`.
-- The ping arrives before `spawn`, whose `Host_Spawn_f` clears the player's
+- The ping arrives before `spawn`, whose `hostSpawnF` clears the player's
   fields, flag included. So AD refuses its custom-HUD impulse (178) with "Custom
   HUDS not supported!". From their source (not run), Ironwail and
   Quakespasm-Spiked clear the fields too, and Ironwail loads CSQC just before

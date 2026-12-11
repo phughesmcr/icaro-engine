@@ -364,9 +364,6 @@ export function clDisconnect(retry = false): void {
   sStopAllSounds();
   cdAudioStop(); // QuakeSpasm: the music too
 
-  // bring the console down and fade the colors back to normal
-  // SCR_BringDownConsole();
-
   // if running a local server, shut it down
   if (cls.demoplayback) {
     clStopPlayback();

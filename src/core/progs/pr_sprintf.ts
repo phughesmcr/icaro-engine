@@ -211,7 +211,7 @@ export function qFormatFloat(
 }
 
 /** C printf %d %i (signed) and %o %u %x %X (unsigned) of one 32-bit integer */
-export function qFormatInt(
+function qFormatInt(
   conv: string,
   flags: number,
   width: number,

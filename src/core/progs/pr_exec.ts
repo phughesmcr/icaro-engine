@@ -112,7 +112,7 @@ const prOpnames = [
 ];
 
 /** @see WinQuake/pr_exec.c PR_PrintStatement */
-export function prPrintStatement(s: DStatement): void {
+function prPrintStatement(s: DStatement): void {
   let line = "";
 
   if (s.op < prOpnames.length) {
@@ -145,7 +145,7 @@ export function prPrintStatement(s: DStatement): void {
 }
 
 /** @see WinQuake/pr_exec.c PR_StackTrace */
-export function prStackTrace(): void {
+function prStackTrace(): void {
   const { prStack, prDepth, prXfunction } = qcvm;
   if (prDepth === 0) {
     conPrintf("<NO STACK>\n");
@@ -227,7 +227,7 @@ export function prEnterFunction(f: DFunction): number {
 }
 
 /** @see WinQuake/pr_exec.c PR_LeaveFunction */
-export function prLeaveFunction(): number {
+function prLeaveFunction(): number {
   // id has Sys_Error; Host_Error is Ironwail's (deliberate deviation)
   const vm = qcvm;
   if (vm.prDepth <= 0) {

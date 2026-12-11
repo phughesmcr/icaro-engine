@@ -45,7 +45,7 @@ import {
 } from "./net_framing.ts";
 
 /** What the driver needs of a MessagePort (Deno's and the browser's fit). */
-export interface MsgPortLike {
+interface MsgPortLike {
   postMessage(message: unknown, transfer: Transferable[]): void;
   onmessage: ((event: MessageEvent) => void) | null;
 }
@@ -117,7 +117,7 @@ interface MsgPortConn {
   readBuffers: ArrayBuffer[];
 }
 
-export interface MsgPortDriverOptions {
+interface MsgPortDriverOptions {
   /** "client" connects (the page); "server" accepts (the Worker) */
   side: "client" | "server";
   port: MsgPortLike;

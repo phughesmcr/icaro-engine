@@ -12,7 +12,7 @@ import type { Cvar } from "../../core/console/cvar_registry.ts";
 import type { Model } from "../../core/model/mod_types.ts";
 import { portRegister } from "./port_register.ts";
 
-export interface CvarValueRef {
+interface CvarValueRef {
   value: number;
 }
 
@@ -22,7 +22,7 @@ export interface KButtonLike {
 }
 
 /** The slice of ClientState the browser input modules read and write */
-export interface InputClientLike {
+interface InputClientLike {
   viewangles: Float32Array;
   items: number;
   stats: ArrayLike<number>;
@@ -31,7 +31,7 @@ export interface InputClientLike {
 }
 
 /** The slice of ClientStatic they read */
-export interface InputClientStaticLike {
+interface InputClientStaticLike {
   state: number;
   demoplayback: boolean;
 }
@@ -40,7 +40,7 @@ export interface InputClientStaticLike {
  * The slice of the tab's local server they read (core/host/local_server.ts
  * LocalServer): sv.active and svs.maxclients
  */
-export interface InputServerLike {
+interface InputServerLike {
   readonly active: boolean;
   readonly maxClients: number;
 }
@@ -53,7 +53,7 @@ export interface FootprintRect {
   h: number;
 }
 
-export interface InputPort {
+interface InputPort {
   // keys
   keyEvent: (key: number, down: boolean) => void;
   keyClearStates: () => void;
@@ -125,7 +125,7 @@ export interface InputPort {
   sensitivity: CvarValueRef;
 }
 
-export interface InputDriver {
+interface InputDriver {
   move: (cmd: Usercmd) => void;
   setAgentDriven: (flag: boolean) => void;
   touchExitFullscreen: () => void;

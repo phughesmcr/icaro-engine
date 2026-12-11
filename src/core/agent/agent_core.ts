@@ -227,7 +227,7 @@ export const agentEvents: string[] = new Array(EVENT_MAX).fill("");
  * The agent's own state across calls: its clock, event log and walk graph.
  * (The game's state that agentState reports is AgentState.)
  */
-export interface AgentStore {
+interface AgentStore {
   /** set by agentAttach and agentDetach */
   mode: AgentMode;
   /** tics stepped in lockstep since the first attach (map loads included) */

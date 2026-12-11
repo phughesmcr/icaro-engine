@@ -1,6 +1,6 @@
 /**
  * Path manipulation utilities (`comSkipPath`, `comStripExtension`,
- * `comFileExtension`, `comFileBase`, `comDefaultExtension`).
+ * `comFileBase`, `comDefaultExtension`).
  *
  * Origin: WinQuake/common.c; QuakeSpasm Quake/common.c
  *
@@ -29,16 +29,6 @@ export function comStripExtension(path: string): string {
     if (path[i] === "/" || path[i] === "\\") return path;
   }
   return i > 0 ? path.substring(0, i) : path;
-}
-
-/**
- * Returns the extension after the final `.` in `path`, or `""` if none.
- * @see WinQuake/common.c COM_FileExtension
- */
-export function comFileExtension(path: string): string {
-  const dot = path.lastIndexOf(".");
-  if (dot === -1) return "";
-  return path.substring(dot + 1);
 }
 
 /**

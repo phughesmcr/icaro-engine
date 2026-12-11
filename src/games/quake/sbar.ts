@@ -113,14 +113,14 @@ let rsbTeambord: ClientPic = null;
 //
 // Tab key down/up
 /** @see WinQuake/sbar.c Sbar_ShowScores */
-export function sbarShowScores(): void {
+function sbarShowScores(): void {
   if (sbarState.sbShowscores) return;
   sbarState.sbShowscores = true;
   sbarState.sbUpdates = 0;
 }
 
 /** @see WinQuake/sbar.c Sbar_DontShowScores */
-export function sbarDontShowScores(): void {
+function sbarDontShowScores(): void {
   sbarState.sbShowscores = false;
   sbarState.sbUpdates = 0;
 }
@@ -846,7 +846,7 @@ function sbarDrawFace() {
 // game canvas, so a caller needn't know which canvas scale each style uses.
 const SBAR_FOOTPRINT_MAX = 4;
 /** A screen rectangle the status bar covers (sbarGetFootprint). */
-export interface SbarRect {
+interface SbarRect {
   x: number;
   y: number;
   w: number;
@@ -1192,7 +1192,7 @@ function sbarDrawLoss(x: number, y: number) {
 }
 
 /** @see WinQuake/sbar.c Sbar_MiniDeathmatchOverlay */
-export function sbarMiniDeathmatchOverlay(): void {
+function sbarMiniDeathmatchOverlay(): void {
   if (_vid.width < 512 || sbarState.sbLines === 0) {
     return;
   }

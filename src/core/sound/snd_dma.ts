@@ -55,7 +55,7 @@ import {
 } from "../model/bspfile.ts";
 import type { SoundListener } from "../draw/render_port.ts";
 
-export interface SoundState {
+interface SoundState {
   /**
    * the channels in use: ambients, dynamics, then statics (sStaticSound)
    * @see WinQuake/snd_dma.c total_channels
@@ -972,7 +972,8 @@ function sUpdatePaintedtime(currentTime: number): void {
       continue;
     }
 
-    // ch->pos = sc->loopstart; ch->end = ltime + sc->length - ch->pos;
+    // C sets ch->pos to sc->loopstart and recomputes ch->end; the end here
+    // moves on by whole loops instead
     const looplen = sc.length - sc.loopstart;
     ch.end += Math.ceil((paintedtime - ch.end + 1) / looplen) * looplen;
   }

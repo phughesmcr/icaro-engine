@@ -59,6 +59,29 @@ Content not covered:
 | The engine as a package: a stated interface, exports, a built library | not planned | the interface needs a real second game |
 | A Hexen II game profile | later | needs its own design ([protocol-design](../design/protocol-design.md)) |
 
+## LibreQuake
+
+Built, as of `dev` `3603119` (2026-11-27): the launcher is
+`src/platform/browser/intro.ts`. `src/platform/librequake_release.ts` holds the
+pinned release and its unpacking (split out in #676),
+`src/platform/browser/librequake.ts` downloads, checks and installs it, and the
+hooks are in `src/app/main.ts` (#571), `src/platform/browser/userdata.ts`,
+`src/core/pak/pak.ts`, `src/platform/browser/audio/cd_audio.ts` and `sw.js`.
+`web/librequake_worker/` serves the release zips from R2. The desktop app's
+loopback server (`desktop/files.js`) streams the pinned zip from the GitHub
+release without `-lqmirror` (#499).
+
+The repository ships no pak: id's shareware `static/pak0.pak` was removed, and
+the tests, benchmarks, servers and game-room image run LibreQuake too
+(`deno task fetch-data`, `gamedata/game_data.ts`; local data lives in the data
+folder outside the repository, `gamedata/data_dir.ts`; both were in `server/`
+until #666).
+
+Checked on 2026-11-27: the maintainer reports the live site deployed and
+verified, and a range request for `full.zip` on `quake.anglezarke.games`
+answered 206 with its pinned size, and a `HEAD` for `lite.zip` answered 200 with
+its own. The download itself wasn't rerun in a browser. (unchecked)
+
 ## Decisions
 
 - A game is still Quake-format: QuakeC, BSP maps, Quake's fields. TypeScript

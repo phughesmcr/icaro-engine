@@ -165,7 +165,7 @@ interface PlaneLike {
  * Hull as svHullForEntity returns it: a loaded model's Hull, or the box
  * hull, whose clipnodes and planes are plain objects.
  */
-export interface HullLike {
+interface HullLike {
   clipnodes: ClipNodeLike[] | null;
   planes: PlaneLike[] | null;
   firstclipnode: number;
@@ -435,7 +435,7 @@ export function svClearWorld(): void {
 
 /** @see WinQuake/world.c SV_UnlinkEdict */
 export function svUnlinkEdict(ent: Edict): void {
-  if (!ent.area.prev || ent.area.prev === ent.area) {
+  if (ent.area.prev === null || ent.area.prev === ent.area) {
     return; // not linked in anywhere
   }
   removeLink(ent.area);
@@ -469,7 +469,7 @@ function svAreaTriggerEdicts(
     l = l.next
   ) {
     const touch = l._owner; // EDICT_FROM_AREA(l)
-    if (!touch || touch === ent) {
+    if (touch === undefined || touch === ent) {
       continue;
     }
     const tf = touch._floatView;
@@ -768,7 +768,7 @@ function svFindTouchedLeafsR(
   absmin: Vec3Read,
   absmax: Vec3Read,
 ): void {
-  if (!node) {
+  if (node === null) {
     return;
   }
 
@@ -809,7 +809,7 @@ function svFindTouchedLeafsR(
 }
 
 export function svLinkEdict(ent: Edict, touchTriggers: boolean): void {
-  if (ent.area.prev && ent.area.prev !== ent.area) {
+  if (ent.area.prev !== null && ent.area.prev !== ent.area) {
     svUnlinkEdict(ent); // unlink from old position
   }
 
@@ -1030,15 +1030,6 @@ export function svPointContents(p: Vec3Read): number {
   return cont;
 }
 
-/** @see WinQuake/world.c SV_TruePointContents */
-export function svTruePointContents(p: Vec3Read): number {
-  if (!sv.worldmodel || !sv.worldmodel.hulls) {
-    return CONTENTS_EMPTY;
-  }
-
-  return svHullPointContents(sv.worldmodel.hulls[0], 0, p);
-}
-
 const touchHullTrace = new Trace();
 const contentsTrace = new Trace();
 
@@ -1060,7 +1051,7 @@ function entityContentsInNode(
     l = l.next
   ) {
     const touch = l._owner;
-    if (!touch) continue;
+    if (touch === undefined) continue;
     const tf = touch._floatView;
     // fluids come from brush models only (QSS traces MOVE_NOMONSTERS)
     if (
@@ -1541,7 +1532,7 @@ function svClipToLinks(node: AreaNode, clip: MoveClip): void {
   while (l !== node.solidEdicts) {
     const next = l.next;
     const touch = l._owner; // EDICT_FROM_AREA(l)
-    if (!touch) {
+    if (touch === undefined) {
       l = next;
       continue;
     }
@@ -1778,7 +1769,7 @@ function svClipToLagged(
     if (touch === undefined || touch.free) continue;
     // only what svClipToLinks would have found linked
     const area = touch.area;
-    if (!area.prev || area.prev === area) continue;
+    if (area.prev === null || area.prev === area) continue;
     const tf = touch._floatView;
     const solid = tf[EV_SOLID];
     if (

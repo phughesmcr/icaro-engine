@@ -46,7 +46,7 @@ export interface MenuList {
 }
 
 /** Plays a menu sound (M_ThrottledSound) */
-export type MenuListSound = (name: string) => void;
+type MenuListSound = (name: string) => void;
 
 export function mListNew(
   isactive: (index: number) => boolean,
@@ -82,7 +82,7 @@ export function mListKeepSearchVisible(
 }
 
 /** @see Ironwail Quake/menu.c M_List_AutoScroll */
-export function mListAutoScroll(list: MenuList): void {
+function mListAutoScroll(list: MenuList): void {
   if (list.numitems <= list.viewsize) return;
   if (list.cursor < list.scroll) {
     list.scroll = list.cursor;
@@ -113,7 +113,7 @@ export function mListCenterCursor(list: MenuList): void {
 }
 
 /** @see Ironwail Quake/menu.c M_List_SelectNextMatch */
-export function mListSelectNextMatch(
+function mListSelectNextMatch(
   list: MenuList,
   match: ((index: number) => boolean) | null,
   start: number,

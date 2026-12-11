@@ -25,9 +25,9 @@ culls it, and every PVS instance is drawn.
 ## 6.6b result (implemented)
 
 The world is drawn from texture arrays
-(`src/render/gl_world_arrays.ts`, `GL_CreateWorldArrayMaterial`) in
+(`src/render/gl_world_arrays.ts`, `glCreateWorldArrayMaterial`) in
 merged batches, one per (array, lit, underwater, fence, map region)
-(`R_MergeWorldBatchGroups`). Surfaces whose texture has no RGBA8 pixels, or
+(`rMergeWorldBatchGroups`). Surfaces whose texture has no RGBA8 pixels, or
 whose animation mixes sizes, keep the old per-(texture, lightmap) batch.
 
 How each regression of the prototype was handled:
@@ -43,7 +43,7 @@ How each regression of the prototype was handled:
    test, as before).
 3. **Pixels held twice.** Dropped: the array's buffer is the one copy, and each
    source texture's `image.data` is a view of its layer (brush entities,
-   mirrors, `GL_UpdateTextureFiltering` and context restore still read them).
+   mirrors, `glUpdateTextureFiltering` and context restore still read them).
    The lightmap blocks are views over the lightmap arrays' buffer.
 4. **Lightmap updates.** WebGL2 uploads only the changed rows of a layer
    (`texSubImage3D` with the region's skip rows). WebGPU still uploads the
@@ -70,7 +70,7 @@ after another in its vertex buffer (non-indexed; `addGeometry` gives each the
 next range), so surfaces that are neighbours in instance order are neighbours in
 memory, and one draw covers a run of them.
 
-- `R_MergeBatchDraws` (`gl_world_batch.ts`, through `three_batched_mesh.ts`)
+- `rMergeBatchDraws` (`gl_world_batch.ts`, through `three_batched_mesh.ts`)
   replaces the batch's `_updateDrawParameters` with Three.js's loop plus one
   change: a visible instance whose range starts where the previous visible
   instance's ends grows that draw. It writes the same buffers Three.js does, in

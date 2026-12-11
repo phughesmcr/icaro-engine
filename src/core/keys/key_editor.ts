@@ -58,7 +58,7 @@ export interface KeyHistoryDefaultStore {
 }
 
 /** Construction options for `KeyEditor`. */
-export interface KeyEditorOptions {
+interface KeyEditorOptions {
   /** Shared key and line-edit state mutated by the editor. */
   state: KeyState;
   /** `CMDLINES × MAXCMDLINE` console line ring buffer. */
@@ -86,7 +86,7 @@ export interface KeyEditorOptions {
 }
 
 /** Returns the NUL-terminated length of a `keyLines` row (`strlen` equivalent). */
-export function keyLineLength(line: ArrayLike<number>): number {
+function keyLineLength(line: ArrayLike<number>): number {
   let len = 0;
   while (len < MAXCMDLINE && line[len] !== 0) {
     len++;
@@ -95,7 +95,7 @@ export function keyLineLength(line: ArrayLike<number>): number {
 }
 
 /** Copies a NUL-terminated `keyLines` row into `dst` and returns the copied length. */
-export function keyCopyLine(dst: Uint8Array, src: ArrayLike<number>): number {
+function keyCopyLine(dst: Uint8Array, src: ArrayLike<number>): number {
   const len = keyLineLength(src);
   for (let i = 0; i < len; i++) {
     dst[i] = src[i];
@@ -107,7 +107,7 @@ export function keyCopyLine(dst: Uint8Array, src: ArrayLike<number>): number {
 }
 
 /** Returns true when two NUL-terminated `keyLines` rows contain identical bytes. */
-export function keyLinesEqual(
+function keyLinesEqual(
   a: ArrayLike<number>,
   b: ArrayLike<number>,
 ): boolean {
@@ -120,7 +120,7 @@ export function keyLinesEqual(
 }
 
 /** Returns true when ASCII code `c` separates words for `Ctrl+Arrow` navigation (QuakeSpasm). */
-export function keyIsWordSeparator(c: number): boolean {
+function keyIsWordSeparator(c: number): boolean {
   return c === 32 || c === 95 || c === 9 || c === 59; // ' ', '_', '\t', ';'
 }
 

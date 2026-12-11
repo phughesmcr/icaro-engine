@@ -300,7 +300,7 @@ export function svTestEntityPosition(ent: Edict): Edict | null {
 }
 
 /** The call targets svPhysTestHooks can replace */
-export interface SvPhysHooks {
+interface SvPhysHooks {
   svMove?: typeof _svMove;
   svLinkEdict?: typeof _svLinkEdict;
   svPointContents?: typeof _svPointContents;
@@ -387,7 +387,7 @@ export function svCheckVelocity(ent: Edict): void {
  * Returns false if the entity removed itself.
  * @see WinQuake/sv_phys.c SV_RunThink
  */
-export function svRunThink(ent: Edict): boolean {
+function svRunThink(ent: Edict): boolean {
   let thinktime;
 
   thinktime = ent.v.nextthink;
@@ -466,7 +466,7 @@ export function svImpact(e1: Edict, e2: Edict): void {
  * returns the blocked flags (1 = floor, 2 = step / wall)
  * @see WinQuake/sv_phys.c ClipVelocity
  */
-export function clipVelocity(
+function clipVelocity(
   _in: Vec3Read,
   normal: Vec3Read,
   out: Vec3Write,
@@ -1283,7 +1283,7 @@ function svWallFriction(ent: Edict, trace: Trace): void {
  * This is a hack, but in the interest of good gameplay...
  * @see WinQuake/sv_phys.c SV_TryUnstick
  */
-export function svTryUnstick(ent: Edict, oldvel: Vec3Read): number {
+function svTryUnstick(ent: Edict, oldvel: Vec3Read): number {
   const oldorg = _tryunstickOldorg;
   const dir = _tryunstickDir;
   const steptrace = _tryunstickSteptrace;
@@ -1577,7 +1577,7 @@ export function svPhysicsClient(ent: Edict, num: number): void {
  * Non moving objects can only think
  * @see WinQuake/sv_phys.c SV_Physics_None
  */
-export function svPhysicsNone(ent: Edict): void {
+function svPhysicsNone(ent: Edict): void {
   // regular thinking
   svRunThink(ent);
 }

@@ -1,50 +1,16 @@
 # Mobile roadmap
 
-Built except item 23 (store wrappers); status and open work: [mobile](wiki/mobile.md). Full text with history: `git show fe7b366:docs/mobile-roadmap.md`. The bug table and items are
+Built except item 23 (store wrappers); status, open work and how the built items behave: [mobile](wiki/mobile.md). Full text with history: `git show fe7b366:docs/mobile-roadmap.md`. The bug table and items are
 the review and plan as written, before the fixes.
 
 Goal: make Icaro the most mobile-friendly Quake engine.
 
-## Status
-
-- **Tier 3** (each is web-only):
-  - 18, HUD layout editor: Edit Layout on the Touch Controls page, or
-    `touch_editlayout`, moves, resizes and hides FIRE, JUMP, the two weapon
-    buttons and DOWN. It adds up to 8 custom buttons that run any command (a
-    `+command` is held while pressed), and keeps up to 8 named profiles in
-    `localStorage` (`icaro_touch_layouts`; `touch_layout <name>` switches). The
-    move stick's zone can't be edited, the SAVE, LOAD, CON and CHAT bar buttons
-    can only be hidden, and the menu button can't be hidden or moved.
-  - 19, gyro modes: `touch_gyro` 2 (only while a finger aims) and 3 (only
-    while FIRE is held), with `touch_gyro_deadzone` and `touch_gyro_smooth`
-    (both default 0).
-  - 20, look curve: `touch_look_screen` (default 1) scales drag look by
-    screen size on touch-first devices whose short side is over 430 CSS px, so
-    phones are unchanged; `touch_look_accel` (default 0) adds acceleration.
-  - 21, bring your own data: Options → Game data (or `menu_gamedata`)
-    copies the player's own paks into OPFS, or IndexedDB where OPFS can't be
-    written, and mounts them in place of the fetched URLs. It imports and
-    exports saves, `config.cfg` and demos (`navigator.share` where the browser
-    takes the file, else a download).
-  - 22, dynamic resolution: `vid_dynres` (default 0) steps the 3D view's
-    drawing buffer between 1 and 0.5 times `?scale=` from a frame-time EMA. The
-    2D overlay stays sharp. It times frames on the frame loop's clock, averages
-    blocks of them, believes a faster rate only once about 2 s of blocks agree
-    on it, never expects faster than 60 Hz on touch-primary devices, and gives
-    the full scale back when two or more steps end at a floor that is no faster.
-  - 24, aim assist: the Touch Controls page's Aim Assist slider
-    (`touch_aimassist` 0–4, default 0) sets `sv_aim` (1 to 0.8; level 2 is
-    id's 0.93) and shows the level `sv_aim` is at. `sv_aim` defaults to 1
-    (autoaim off, as QuakeSpasm-Spiked); a saved level is applied at start.
-    Only the browser's own server reads `sv_aim`, so it does
-    nothing in a lobby room, and `pfAim` adjusts only pitch, so the help is
-    vertical.
 ## Confirmed bugs
 
 | #  | Bug                                                                                                                                                                                                                                                                                                                                                     | Evidence                                                                                                                       | Effort     |
 | -- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ---------- |
 | B1 | After a call, Siri or an alarm, iOS leaves the AudioContext `interrupted`. `sUnlockAudio` resumes only `suspended`, so taps never bring sound back. Only a hide/show cycle does (`sUnblockSound` handles every state). No `statechange` listener. Code confirmed; the iOS state is assumed.                                                           | `src/core/snd_dma.js:233`, `:277`                                                                                              | S          |
-| B2 | A dropped connection (iOS freezes a background page, or Wi-Fi changes to cellular) calls `Host_Error` and drops the player to the menu. There is no rejoin. `pagehide` sends `clc_disconnect` and has no `pageshow` counterpart. Code confirmed; iOS socket behaviour assumed.                                                                          | `src/core/client/cl_main.js:1418`, `src/platform/browser/net_websocket.js:243`, `src/platform/browser/net_webtransport.js:257` | M          |
+| B2 | A dropped connection (iOS freezes a background page, or Wi-Fi changes to cellular) calls `hostError` and drops the player to the menu. There is no rejoin. `pagehide` sends `clc_disconnect` and has no `pageshow` counterpart. Code confirmed; iOS socket behaviour assumed.                                                                          | `src/core/client/cl_main.js:1418`, `src/platform/browser/net_websocket.js:243`, `src/platform/browser/net_webtransport.js:257` | M          |
 | B3 | List menus (Options, Load/Save, Touch Controls, Advanced) use 8-unit rows, about 11-12 CSS px on phones: `_uiScale = floor( physH / 240 )` gives 3 at 740x360 DPR 2. `mRowAt` maps a tap to the exact row, so a slightly-off tap selects the neighbour. The Main, Single Player and Multiplayer menus use 20-unit rows (about 30 CSS px) and are fine. | `src/core/gl_draw.js:129`, `src/games/quake/menu.js:3657-3678`                                                                 | M          |
 | B4 | Move-stick speed ramps to 1x, then jumps to 2x (`cl_movespeedkey`) at the run threshold. There is no steady fast walk, and a slight overshoot lurches.                                                                                                                                                                                                  | `src/platform/browser/touch.js:1013-1032`                                                                                      | S          |
 | B5 | The touch overlay stays up while a gamepad (Backbone, Kishi) drives, covering the HUD. Only a mouse pointer switches touch mode off (`handlePointerDown`/`handlePointerMove`); gamepad input doesn't, and there is no `gamepadconnected` listener.                                                                                                      | `src/platform/browser/in_web.js:1339-1365`, `:383`                                                                             | S          |
@@ -116,7 +82,7 @@ Goal: make Icaro the most mobile-friendly Quake engine.
     `src/render/gl_rmain.js:1967` measured 20-250 ms hitches the first time each
     dlight bucket appears.
 17. **Quality and battery presets:** one cvar setting DPR cap, `host_maxfps` (30
-    or 60), dlight bucket cap (`R_DlightBucket`, `src/render/gl_rmain.js:1999`),
+    or 60), dlight bucket cap (`rDlightCap`, `src/render/gl_rmain.js:1999`),
     particle count and anisotropy. Shown in the menu. Deviation.
 
 ### Tier 3: differentiators (L)

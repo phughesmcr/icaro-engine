@@ -87,7 +87,7 @@ export function clMoveAngles(): Float32Array {
 
 // CVars
 export const cl_nopred = new Cvar("cl_nopred", "0");
-export const cl_pushlatency = new Cvar("pushlatency", "-999");
+const cl_pushlatency = new Cvar("pushlatency", "-999");
 export const cl_solid_players = new Cvar("cl_solid_players", "1");
 /**
  * QW's name. Deviation from QW, which defaults it to 1: at 0 other players are
@@ -104,7 +104,7 @@ export const cl_predict_players = new Cvar("cl_predict_players", "0");
 export const cl_nqpmove = new Cvar("cl_nqpmove", "1");
 
 /** QW usercmd_t as svc_playerinfo carries it: pmove's fields and the impulse */
-export interface PlayerUsercmd extends PmUsercmd {
+interface PlayerUsercmd extends PmUsercmd {
   impulse: number;
 }
 
@@ -423,16 +423,6 @@ let clLastPingRequest = 0;
 // in cl.time, but here cl.time stays in server time for clLerpPoint,
 // dlights and the rest of the NQ client (PRED-1).
 let clPredtime = 0;
-
-/** Called when we receive server updates to estimate latency */
-export function clSetLatency(latency: number): void {
-  clsLatency = latency;
-}
-
-/** Returns the current estimated latency in seconds */
-export function clGetLatency(): number {
-  return clsLatency;
-}
 
 // clGetOutgoingSequence / clGetIncomingSequence
 export function clGetOutgoingSequence(): number {

@@ -13,7 +13,7 @@ production client (`deno task client-build`) at `dev` `36aa065`, served from
   JavaScript (the engine, the game and three.js) before the intro page's Play
   button could appear. `main.js` is now the intro half only. It imports
   `src/app/engine_start.js` dynamically, starts that download at once, and
-  awaits it after `Intro_Gate`. The intro needs 25 KB gzip instead of 596 KB.
+  awaits it after `introGate`. The intro needs 25 KB gzip instead of 596 KB.
 - **The game's first frame is not earlier.** It needs the same code, so the
   bytes before the first rendered frame are unchanged (597 KB). Median time to
   first frame is the same unthrottled (1259 ms before, 1218 after) and at 4× CPU

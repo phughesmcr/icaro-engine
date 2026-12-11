@@ -56,7 +56,7 @@ export interface RoomOptions {
 }
 
 /** The rules a multiplayer room applies before its map spawns. */
-export interface RoomRules {
+interface RoomRules {
   /** roomApplyGameOptions */
   applyGameOptions(options: RoomOptions): void;
   /** roomExitRuleValues */
@@ -360,7 +360,7 @@ export interface ClientGame {
 }
 
 /** Both halves of a game, for a host with a client. */
-export interface PlayableGame {
+interface PlayableGame {
   readonly game: GameModule;
   readonly clientGame: ClientGame;
 }

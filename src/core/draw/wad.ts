@@ -10,7 +10,7 @@
 import { sysError } from "../../platform/sys.ts";
 
 /** Directory entry for a single lump inside a WAD2 archive (`lumpinfo_t`). */
-export interface WadLumpInfo {
+interface WadLumpInfo {
   /** Byte offset of the lump's payload from the start of the WAD file. */
   filepos: number;
   /** Stored byte length on disk (may differ from `size` if compressed). */
@@ -26,7 +26,7 @@ export interface WadLumpInfo {
 }
 
 /** Borrowed slice reference to a lump's raw bytes inside a loaded WAD buffer. */
-export interface WadLumpView {
+interface WadLumpView {
   /** Backing WAD2 byte buffer. */
   data: Uint8Array;
   /** Start byte offset of the lump within `data`. */
@@ -36,7 +36,7 @@ export interface WadLumpView {
 }
 
 /** Decoded `GLPic` header and pixel payload view. */
-export interface QPic {
+interface QPic {
   /** Picture width in pixels. */
   width: number;
   /** Picture height in pixels. */
@@ -54,7 +54,7 @@ export const CMP_NONE = 0 as const;
 export const CMP_LZSS = 1 as const;
 
 /** WAD2 lump compression method codes. */
-export type WadCompression = typeof CMP_NONE | typeof CMP_LZSS;
+type WadCompression = typeof CMP_NONE | typeof CMP_LZSS;
 
 // Lump types
 
@@ -83,7 +83,7 @@ export const TYP_SOUND = 67 as const;
 export const TYP_MIPTEX = 68 as const;
 
 /** WAD2 lump type codes. */
-export type WadLumpType =
+type WadLumpType =
   | typeof TYP_NONE
   | typeof TYP_LABEL
   | typeof TYP_LUMPY
