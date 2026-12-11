@@ -68,6 +68,7 @@ export const scr_sbaralpha = {
 // with the ammo counts at the bottom centre, 2 modern with them at the right,
 // 3 QuakeWorld. Deviation: Ironwail defaults it to 2; 0 keeps the classic
 // status bar. 3 draws the classic bar here (the QW layout isn't ported).
+/** @see Ironwail Quake/gl_screen.c scr_hudstyle */
 export const hudstyle = {
   name: "hudstyle",
   string: "0",
