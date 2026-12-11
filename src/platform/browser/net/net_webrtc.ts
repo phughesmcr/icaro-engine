@@ -49,8 +49,9 @@
 // connection closes as before.
 //
 // Peers are untrusted: offers are ignored unless listening, handshaking peers
-// are capped, a peer that sends no hello in time is dropped, and channel
-// messages and queues are capped as in the server drivers.
+// are capped (past the cap a new offer evicts the oldest), a peer that sends
+// no hello in time is dropped, and channel messages and queues are capped as
+// in the server drivers.
 //
 // The host's own tab-close handling and the listen-server rules are not here
 // (design, "Listen-server rules").
@@ -185,10 +186,14 @@ let RTC_CONNECT_TIMEOUT_MS = 25000;
 // Joiner: the wait for the reply to its hello, within the connect deadline
 let RTC_HANDSHAKE_TIMEOUT_MS = 10000;
 // Host: from a joiner's offer to its hello. It matches the joiner's connect
-// deadline, so the host never drops a joiner that is still trying: that
+// deadline, so this deadline never drops a joiner that is still trying: that
 // deadline started before the offer was sent, so it ends first. ICE through a
 // TURN relay on a poor network can take most of it.
 let RTC_HOST_HELLO_TIMEOUT_MS = RTC_CONNECT_TIMEOUT_MS;
+// Host: from the reliable channel's arrival to the hello, within the deadline
+// above. A joiner sends its hello as soon as the channel opens, so only a
+// peer that stalls on purpose (or has gone) needs more than a round trip.
+let RTC_HOST_OPEN_HELLO_TIMEOUT_MS = 5000;
 let RTC_PENDING_ACCEPT_TIMEOUT_MS = 30000;
 let RTC_CLOSE_FLUSH_MS = 1000;
 const RTC_CLOSE_POLL_MS = 20;
@@ -205,8 +210,9 @@ let RTC_ICE_RETRY_MS = 60000;
 // A joiner renews its TURN credentials this far through their life
 const RTC_ICE_RENEW_FRACTION = 0.5;
 
-// Host: peer connections that have offered but not yet sent a valid hello.
-// Each offer costs a peer connection, so a flood of them is refused.
+// Host: peer connections that have offered but not yet been accepted. Each
+// offer costs a peer connection, so they are capped; past the cap a new offer
+// evicts the oldest, so joiners that stall can't lock real ones out.
 const RTC_MAX_HANDSHAKING = 8;
 
 // Remote candidates accepted per peer connection, queued (before the remote
@@ -358,6 +364,10 @@ class RTCConnection {
   declare closeDeadline: number;
   declare closeTimer: ReturnType<typeof setTimeout> | null;
   declare handshakeTimer: ReturnType<typeof setTimeout> | null;
+  /** host: when the wait for the hello ends at the latest (performance.now) */
+  declare handshakeDeadline: number;
+  /** host on a relaying page: the hello went to the server Worker */
+  declare helloRelayed: boolean;
   declare pendingAcceptTimer: ReturnType<typeof setTimeout> | null;
   declare oversizedLogged: boolean;
   declare oversizedSendLogged: boolean;
@@ -419,6 +429,8 @@ class RTCConnection {
     this.closeDeadline = 0;
     this.closeTimer = null;
     this.handshakeTimer = null;
+    this.handshakeDeadline = Infinity;
+    this.helloRelayed = false;
     this.pendingAcceptTimer = null;
 
     this.oversizedLogged = false;
@@ -450,6 +462,7 @@ export function rtcSetTimeouts(
     connectMs,
     handshakeMs,
     hostHelloMs,
+    openHelloMs,
     pendingAcceptMs,
     closeFlushMs,
     iceDisconnectMs,
@@ -464,6 +477,7 @@ export function rtcSetTimeouts(
     connectMs?: number;
     handshakeMs?: number;
     hostHelloMs?: number;
+    openHelloMs?: number;
     pendingAcceptMs?: number;
     closeFlushMs?: number;
   } = {},
@@ -476,6 +490,9 @@ export function rtcSetTimeouts(
   }
   if (hostHelloMs !== undefined && hostHelloMs > 0) {
     RTC_HOST_HELLO_TIMEOUT_MS = hostHelloMs;
+  }
+  if (openHelloMs !== undefined && openHelloMs > 0) {
+    RTC_HOST_OPEN_HELLO_TIMEOUT_MS = openHelloMs;
   }
   if (pendingAcceptMs !== undefined && pendingAcceptMs > 0) {
     RTC_PENDING_ACCEPT_TIMEOUT_MS = pendingAcceptMs;
@@ -1142,6 +1159,12 @@ function _rtcAttachRelayed(
       _rtcOnControl(conn, event.data);
       return;
     }
+    if (reliable && conn.accepted === false && conn.helloRelayed === false) {
+      // The joiner has said hello. What is left is the server's answer, which
+      // can take a while (a map loading), so the offer's deadline applies.
+      conn.helloRelayed = true;
+      _rtcArmHandshake(conn, Infinity);
+    }
     peer.message(reliable, event.data);
   };
   channel.onopen = () => peer.opened(reliable);
@@ -1193,8 +1216,34 @@ function _rtcRelayLink(conn: RTCConnection): RTCRelayLink {
 }
 
 /**
+ * Host: (re)start the wait for conn's hello: ms from now, but never past the
+ * deadline its offer set.
+ */
+function _rtcArmHandshake(conn: RTCConnection, ms: number) {
+  if (conn.handshakeTimer !== null) clearTimeout(conn.handshakeTimer);
+  const left = Math.max(
+    0,
+    Math.min(ms, conn.handshakeDeadline - performance.now()),
+  );
+  conn.handshakeTimer = setTimeout(() => {
+    conn.handshakeTimer = null;
+    if (conn.accepted === true || conn.closing === true) return;
+    conPrintf("WebRTC %s: handshake timed out\n", conn.address);
+    _rtcFinishClose(conn);
+  }, left);
+}
+
+/**
  * Host: a joiner offers a peer connection. It gets RTC_HOST_HELLO_TIMEOUT_MS
- * from now to open the reliable channel and send a valid hello.
+ * from now to open the reliable channel, and RTC_HOST_OPEN_HELLO_TIMEOUT_MS
+ * from then to send a valid hello. With RTC_MAX_HANDSHAKING peers already
+ * waiting, the oldest is dropped to make room: refusing the newcomer let a
+ * few offers that never finish lock every real joiner out until they timed
+ * out. Before ICE completes the host can't tell a stalled joiner from a slow
+ * one, and the lobby's id is one per joiner session (a repeat replaces the
+ * old connection, below), so offer order is all it has to go on. A flood fast
+ * enough to evict a real joiner before its ICE completes is for the lobby's
+ * rate limits.
  */
 function _rtcOnOffer(from: string, data: RTCSignalData) {
   if (rtcListening !== true) return;
@@ -1212,25 +1261,31 @@ function _rtcOnOffer(from: string, data: RTCSignalData) {
     } else _rtcFinishClose(old);
   }
 
+  // Peers still handshaking, the oldest first: a Map iterates in insertion
+  // order, and a replaced id was deleted and set again. One being rejected
+  // holds its peer connection while its reply drains, so it counts, and goes
+  // first if it is the oldest.
   let handshaking = 0;
+  let oldest: RTCConnection | null = null;
   for (const peer of rtcPeers.values()) {
-    if (peer.accepted === false) handshaking++;
+    if (peer.accepted === true) continue;
+    handshaking++;
+    if (oldest === null) oldest = peer;
   }
 
-  if (handshaking >= RTC_MAX_HANDSHAKING) {
-    conDPrintf("WebRTC: too many joiners handshaking, ignoring an offer\n");
-    return;
+  if (handshaking >= RTC_MAX_HANDSHAKING && oldest !== null) {
+    conDPrintf(
+      "WebRTC: too many joiners handshaking, dropping %s\n",
+      oldest.address,
+    );
+    _rtcFinishClose(oldest);
   }
 
   const conn = new RTCConnection("host", from, "rtc:peer" + (rtcNextPeer++));
   rtcPeers.set(from, conn);
 
-  conn.handshakeTimer = setTimeout(() => {
-    conn.handshakeTimer = null;
-    if (conn.accepted === true || conn.closing === true) return;
-    conPrintf("WebRTC %s: handshake timed out\n", conn.address);
-    _rtcFinishClose(conn);
-  }, RTC_HOST_HELLO_TIMEOUT_MS);
+  conn.handshakeDeadline = performance.now() + RTC_HOST_HELLO_TIMEOUT_MS;
+  _rtcArmHandshake(conn, RTC_HOST_HELLO_TIMEOUT_MS);
 
   _rtcAnswerOffer(conn, data).catch((error) => {
     if (conn.closing === true) return;
@@ -1270,6 +1325,14 @@ async function _rtcAnswerOffer(
 
     if (rtcRelay !== null) _rtcAttachRelayed(conn, channel, rtcRelay);
     else _rtcAttachChannel(conn, channel);
+
+    // ICE, DTLS and SCTP are done, and the joiner sends its hello at once
+    if (
+      label === RTC_CHANNEL_RELIABLE && conn.accepted === false &&
+      conn.closing === false
+    ) {
+      _rtcArmHandshake(conn, RTC_HOST_OPEN_HELLO_TIMEOUT_MS);
+    }
   };
 
   // Each await can close the connection; TypeScript keeps the first check's

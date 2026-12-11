@@ -82,11 +82,11 @@ function setup({ maxclients = 2 } = {}) {
     assert(rtcRelayIsMessage(e.data), "a relay message");
     page.handle(e.data);
   };
-  channel.port2.onmessage = (e) => worker.handle(e.data);
-  rtc.rtcSetHostRelay(page.relay);
-  return {
+  // workerDelayMs holds back what reaches the Worker, as a busy one would
+  const t = {
     page,
     worker,
+    workerDelayMs: 0,
     async teardown() {
       rtc.rtcSetHostRelay(null);
       rtc.rtcShutdown();
@@ -98,6 +98,13 @@ function setup({ maxclients = 2 } = {}) {
       restore();
     },
   };
+  channel.port2.onmessage = (e) => {
+    if (t.workerDelayMs > 0) {
+      setTimeout(() => worker.handle(e.data), t.workerDelayMs);
+    } else worker.handle(e.data);
+  };
+  rtc.rtcSetHostRelay(page.relay);
+  return t;
 }
 
 async function connect(joinerId = "joiner1") {
@@ -173,6 +180,22 @@ Deno.test("relay: a joiner's hello is accepted by the server behind the relay, a
       "the page sent the send buffers back",
     );
   } finally {
+    await t.teardown();
+  }
+});
+
+// The page's short wait for a hello whose channel is open times the joiner,
+// not the Worker: once the hello is relayed, the offer's deadline applies
+Deno.test("relay: a Worker slower to answer than the hello deadline still takes the joiner", async () => {
+  const t = setup();
+  try {
+    rtc.rtcSetTimeouts({ openHelloMs: 100 });
+    t.workerDelayMs = 400;
+    const { serverSock } = await connect();
+    assert(serverSock !== null, "the server took the joiner");
+    assertEqual(t.page.joiners, 1, "the page still relays it");
+  } finally {
+    rtc.rtcSetTimeouts({ openHelloMs: 5000 });
     await t.teardown();
   }
 });
