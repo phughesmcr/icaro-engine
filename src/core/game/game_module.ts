@@ -57,11 +57,11 @@ export interface RoomOptions {
 
 /** The rules a multiplayer room applies before its map spawns. */
 export interface RoomRules {
-  /** Room_ApplyGameOptions */
+  /** roomApplyGameOptions */
   applyGameOptions(options: RoomOptions): void;
-  /** Room_ExitRuleValues */
+  /** roomExitRuleValues */
   exitRuleValues(options: RoomOptions): { noexit: number; samelevel: number };
-  /** Room_ApplyExitRules */
+  /** roomApplyExitRules */
   applyExitRules(options: RoomOptions): void;
 }
 
@@ -239,13 +239,13 @@ export interface GameClient {
   /** Sbar_Init (clHostRegister's initClient, after sInit) */
   initHud(): void;
 
-  /** M_Keydown (Key_Event, key_menu) */
+  /** mKeydown (Key_Event, key_menu) */
   keydown(key: number): void;
-  /** Web-only M_KeyRepeats: whether a held key repeats in the menu */
+  /** Web-only mKeyRepeats: whether a held key repeats in the menu */
   keyRepeats(key: number): boolean;
-  /** M_ToggleMenu_f (Key_Event's escape) */
+  /** mToggleMenuF (Key_Event's escape) */
   toggleMenu(): void;
-  /** M_Menu_Main_f (conToggleConsoleF with no map running) */
+  /** mMenuMainF (conToggleConsoleF with no map running) */
   menuMain(): void;
   /** Web-only: the open menu's cursor (the accessibility mirror reads it) */
   menuState(): ClientMenuState;
@@ -281,7 +281,7 @@ export interface GameClient {
   drawIntermission(): void;
   /** Sbar_FinaleOverlay (cl.intermission 2) */
   drawFinale(): void;
-  /** M_Draw */
+  /** mDraw */
   drawMenu(): void;
 
   /**
@@ -312,7 +312,7 @@ export interface GameClient {
 export interface TempEntities {
   /** clInitTEnts: precache the beam models */
   init(): void;
-  /** CL_ParseTEnt: reads svc_temp_entity's payload */
+  /** clParseTEnt: reads svc_temp_entity's payload */
   parse(): void;
   /** clUpdateTEnts: beams into the visedicts */
   update(): void;

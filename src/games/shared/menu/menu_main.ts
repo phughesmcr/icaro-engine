@@ -14,54 +14,55 @@ import {
   key_menu,
   touchExitFullscreen,
 } from "../../../platform/ports/input_port.ts";
-import { M_InGame } from "./menu_dispatch.ts";
+import { mInGame } from "./menu_dispatch.ts";
 import {
   LAUNCHER_COMMAND,
-  M_Menu_Quit_f,
-  M_Menu_QuitToLauncher_f,
+  mMenuQuitF,
+  mMenuQuitToLauncherF,
 } from "./menu_quit.ts";
 import {
   getKeyDest,
   m_main,
   m_none,
-  menu_state,
+  menuState,
   setKeyDest,
 } from "./menu_state.ts";
-import { qc_services } from "../qc_services.ts";
+import { qcServices } from "../qc_services.ts";
 
-let m_save_demonum = 0;
+/** @see WinQuake/menu.c m_save_demonum */
+let mSaveDemonum = 0;
 
-/** M_Menu_Main_f: opens the main menu, and holds the demo loop while it is up. */
-export function M_Main_Open(): void {
+/** mMenuMainF: opens the main menu, and holds the demo loop while it is up. */
+export function mMainOpen(): void {
   if (getKeyDest() !== key_menu) {
-    m_save_demonum = cls.demonum;
+    mSaveDemonum = cls.demonum;
     cls.demonum = -1;
   }
 
   setKeyDest(key_menu);
-  menu_state.m_state = m_main;
-  menu_state.m_entersound = true;
+  menuState.mState = m_main;
+  menuState.mEntersound = true;
 }
 
 /** M_Main_Key's escape: closes the menu and lets the demo loop go on. */
-export function M_Main_Close(): void {
+export function mMainClose(): void {
   setKeyDest(key_game);
-  menu_state.m_state = m_none;
-  cls.demonum = m_save_demonum;
+  menuState.mState = m_none;
+  cls.demonum = mSaveDemonum;
   if (cls.demonum !== -1 && !cls.demoplayback && cls.state !== 2) { // ca_connected
     clNextDemo();
   }
 }
 
 /** Not in C: the Continue row, back to the game. */
-export function M_Main_Continue(): void {
+export function mMainContinue(): void {
   setKeyDest(key_game);
-  menu_state.m_state = m_none;
+  menuState.mState = m_none;
 }
 
-function M_StartNewGame() {
+function mStartNewGame() {
   setKeyDest(key_game);
-  qc_services.inRequestPointerLock();
+  qcServices.inRequestPointerLock();
   if (localServer().active) {
     cbufAddText("disconnect\n");
   }
@@ -70,35 +71,35 @@ function M_StartNewGame() {
 }
 
 /** M_SinglePlayer_Key's New Game: asks first if a game is running. */
-export function M_NewGame(): void {
+export function mNewGame(): void {
   if (localServer().active) {
-    menu_state.m_modal_time = hostTiming.realtime;
+    menuState.mModalTime = hostTiming.realtime;
     scrModalMessage(
       "Are you sure you want to\nstart a new game?\n",
       function (yes) {
         if (yes) {
-          M_StartNewGame();
+          mStartNewGame();
         }
       },
     );
     return;
   }
 
-  M_StartNewGame();
+  mStartNewGame();
 }
 
 /** The Quit row. */
-export function M_Main_Quit(): void {
+export function mMainQuit(): void {
   // Exit fullscreen when entering quit menu
   touchExitFullscreen();
-  M_Menu_Quit_f();
+  mMenuQuitF();
 }
 
 /** Not in C: the Launcher row (LAUNCHER_COMMAND). */
-export function M_Main_Launcher(): void {
+export function mMainLauncher(): void {
   // a game in progress is asked about first, as Quit does
-  if (M_InGame()) {
-    M_Menu_QuitToLauncher_f();
+  if (mInGame()) {
+    mMenuQuitToLauncherF();
   } else {
     cbufAddText(LAUNCHER_COMMAND + "\n");
   }

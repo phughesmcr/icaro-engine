@@ -15,34 +15,41 @@ import {
   key_menu,
 } from "../../../platform/ports/input_port.ts";
 import {
-  M_BuildTranslationTable,
-  M_DrawCharacter,
-  M_DrawPic,
-  M_DrawTextBox,
-  M_DrawTransPic,
-  M_DrawTransPicTranslate,
-  M_Print,
-  M_TableRowAt,
+  mBuildTranslationTable,
+  mDrawCharacter,
+  mDrawPic,
+  mDrawTextBox,
+  mDrawTransPic,
+  mDrawTransPicTranslate,
+  mPrint,
+  mTableRowAt,
 } from "./menu_draw.ts";
-import { menu_game } from "./menu_game.ts";
+import { menuGame } from "./menu_game.ts";
 import {
-  M_Screen,
   m_setup,
-  menu_state,
   type MenuScreen,
+  menuState,
+  mScreen,
   setKeyDest,
 } from "./menu_state.ts";
-import { qc_services } from "../qc_services.ts";
+import { qcServices } from "../qc_services.ts";
 
 // SETUP MENU
 
-let setup_cursor = 3;
-const setup_cursor_table = [40, 64, 88, 124];
-let setup_myname = "player";
-let setup_oldtop = 0;
-let setup_oldbottom = 0;
-let setup_top = 0;
-let setup_bottom = 0;
+/** @see WinQuake/menu.c setup_cursor */
+let setupCursor = 3;
+/** @see WinQuake/menu.c setup_cursor_table */
+const setupCursorTable = [40, 64, 88, 124];
+/** @see WinQuake/menu.c setup_myname */
+let setupMyname = "player";
+/** @see WinQuake/menu.c setup_oldtop */
+let setupOldtop = 0;
+/** @see WinQuake/menu.c setup_oldbottom */
+let setupOldbottom = 0;
+/** @see WinQuake/menu.c setup_top */
+let setupTop = 0;
+/** @see WinQuake/menu.c setup_bottom */
+let setupBottom = 0;
 // Deliberate deviation (MENU-4): C's setup menu has a Hostname row first
 // (NUM_SETUP_CMDS 5, menu.c M_Setup_Draw). The browser can't host a network
 // server: Start Game's room request sends cl_name as the host name, and the
@@ -50,132 +57,135 @@ let setup_bottom = 0;
 // cursor table, Accept and the mouse hit-test use 4 rows.
 const NUM_SETUP_CMDS = 4;
 
-export function M_Menu_Setup_f(): void {
+/** @see WinQuake/menu.c M_Menu_Setup_f */
+export function mMenuSetupF(): void {
   setKeyDest(key_menu);
-  menu_state.m_state = m_setup;
-  menu_state.m_entersound = true;
+  menuState.mState = m_setup;
+  menuState.mEntersound = true;
 
   // Initialize from current values
-  setup_myname = cl_name.string;
-  setup_top = setup_oldtop = (cl_color.value | 0) >> 4;
-  setup_bottom = setup_oldbottom = (cl_color.value | 0) & 15;
+  setupMyname = cl_name.string;
+  setupTop = setupOldtop = (cl_color.value | 0) >> 4;
+  setupBottom = setupOldbottom = (cl_color.value | 0) & 15;
 }
 
-function M_Setup_Draw() {
-  M_DrawTransPic(16, 4, qc_services.drawCachePic(menu_game.pics.plaque));
-  const p = qc_services.drawCachePic(menu_game.pics.multiplayer);
-  M_DrawPic((320 - (p !== null ? p.width : 0)) / 2, 4, p);
+/** @see WinQuake/menu.c M_Setup_Draw */
+function mSetupDraw() {
+  mDrawTransPic(16, 4, qcServices.drawCachePic(menuGame.pics.plaque));
+  const p = qcServices.drawCachePic(menuGame.pics.multiplayer);
+  mDrawPic((320 - (p !== null ? p.width : 0)) / 2, 4, p);
 
-  M_Print(64, 40, "Your name");
-  M_DrawTextBox(160, 32, 16, 1);
-  M_Print(168, 40, setup_myname);
+  mPrint(64, 40, "Your name");
+  mDrawTextBox(160, 32, 16, 1);
+  mPrint(168, 40, setupMyname);
 
-  M_Print(64, 64, "Shirt color");
-  M_Print(64, 88, "Pants color");
+  mPrint(64, 64, "Shirt color");
+  mPrint(64, 88, "Pants color");
 
-  M_DrawTextBox(64, 116, 14, 1);
-  M_Print(72, 124, "Accept Changes");
+  mDrawTextBox(64, 116, 14, 1);
+  mPrint(72, 124, "Accept Changes");
 
   // Draw player color preview (bigbox + menuplyr with color translation)
-  const bigbox = qc_services.drawCachePic("gfx/bigbox.lmp");
-  M_DrawTransPic(160, 48, bigbox);
-  const menuplyr = qc_services.drawCachePic(menu_game.pics.player);
-  M_BuildTranslationTable(setup_top * 16, setup_bottom * 16);
-  M_DrawTransPicTranslate(172, 56, menuplyr);
+  const bigbox = qcServices.drawCachePic("gfx/bigbox.lmp");
+  mDrawTransPic(160, 48, bigbox);
+  const menuplyr = qcServices.drawCachePic(menuGame.pics.player);
+  mBuildTranslationTable(setupTop * 16, setupBottom * 16);
+  mDrawTransPicTranslate(172, 56, menuplyr);
 
-  M_DrawCharacter(
+  mDrawCharacter(
     56,
-    setup_cursor_table[setup_cursor],
+    setupCursorTable[setupCursor],
     12 + ((Math.floor(hostTiming.realtime * 4)) & 1),
   );
 
   // Draw blinking cursor on text field
-  if (setup_cursor === 0) {
-    M_DrawCharacter(
-      168 + 8 * setup_myname.length,
-      setup_cursor_table[setup_cursor],
+  if (setupCursor === 0) {
+    mDrawCharacter(
+      168 + 8 * setupMyname.length,
+      setupCursorTable[setupCursor],
       10 + ((Math.floor(hostTiming.realtime * 4)) & 1),
     );
   }
 }
 
-function M_Setup_Key(key: number) {
+/** @see WinQuake/menu.c M_Setup_Key */
+function mSetupKey(key: number) {
   switch (key) {
     case K_ESCAPE:
-      menu_game.M_Menu_MultiPlayer_f();
+      menuGame.mMenuMultiPlayerF();
       break;
     case K_UPARROW:
-      qc_services.sLocalSound("misc/menu1.wav");
-      setup_cursor--;
-      if (setup_cursor < 0) {
-        setup_cursor = NUM_SETUP_CMDS - 1;
+      qcServices.sLocalSound("misc/menu1.wav");
+      setupCursor--;
+      if (setupCursor < 0) {
+        setupCursor = NUM_SETUP_CMDS - 1;
       }
       break;
     case K_DOWNARROW:
-      qc_services.sLocalSound("misc/menu1.wav");
-      setup_cursor++;
-      if (setup_cursor >= NUM_SETUP_CMDS) {
-        setup_cursor = 0;
+      qcServices.sLocalSound("misc/menu1.wav");
+      setupCursor++;
+      if (setupCursor >= NUM_SETUP_CMDS) {
+        setupCursor = 0;
       }
       break;
     case K_LEFTARROW:
-      if (setup_cursor < 1) {
+      if (setupCursor < 1) {
         return;
       }
-      qc_services.sLocalSound("misc/menu3.wav");
-      if (setup_cursor === 1) {
-        setup_top = setup_top - 1;
+      qcServices.sLocalSound("misc/menu3.wav");
+      if (setupCursor === 1) {
+        setupTop = setupTop - 1;
       }
-      if (setup_cursor === 2) {
-        setup_bottom = setup_bottom - 1;
+      if (setupCursor === 2) {
+        setupBottom = setupBottom - 1;
       }
       break;
     case K_RIGHTARROW:
-      if (setup_cursor < 1) {
+      if (setupCursor < 1) {
         return;
       }
-      qc_services.sLocalSound("misc/menu3.wav");
-      if (setup_cursor === 1) {
-        setup_top = setup_top + 1;
+      qcServices.sLocalSound("misc/menu3.wav");
+      if (setupCursor === 1) {
+        setupTop = setupTop + 1;
       }
-      if (setup_cursor === 2) {
-        setup_bottom = setup_bottom + 1;
+      if (setupCursor === 2) {
+        setupBottom = setupBottom + 1;
       }
       break;
     case K_ENTER:
-      if (setup_cursor === 0) {
+      if (setupCursor === 0) {
         return;
       }
 
-      if (setup_cursor === 1 || setup_cursor === 2) {
+      if (setupCursor === 1 || setupCursor === 2) {
         // ENTER on color items acts as RIGHT arrow (goto forward in C)
-        qc_services.sLocalSound("misc/menu3.wav");
-        if (setup_cursor === 1) {
-          setup_top = setup_top + 1;
+        qcServices.sLocalSound("misc/menu3.wav");
+        if (setupCursor === 1) {
+          setupTop = setupTop + 1;
         }
-        if (setup_cursor === 2) {
-          setup_bottom = setup_bottom + 1;
+        if (setupCursor === 2) {
+          setupBottom = setupBottom + 1;
         }
         break;
       }
 
-      // setup_cursor == 3 (Accept). As in C, send name only when it
+      // setupCursor == 3 (Accept). As in C, send name only when it
       // changed (menu.c M_Setup_Key).
-      if (cl_name.string !== setup_myname) {
-        cbufAddText('name "' + setup_myname + '"\n');
+      if (cl_name.string !== setupMyname) {
+        cbufAddText('name "' + setupMyname + '"\n');
       }
-      if (setup_top !== setup_oldtop || setup_bottom !== setup_oldbottom) {
-        cbufAddText("color " + setup_top + " " + setup_bottom + "\n");
+      if (setupTop !== setupOldtop || setupBottom !== setupOldbottom) {
+        cbufAddText("color " + setupTop + " " + setupBottom + "\n");
       }
-      menu_state.m_entersound = true;
-      menu_game.M_Menu_MultiPlayer_f();
+      menuState.mEntersound = true;
+      menuGame.mMenuMultiPlayerF();
 
       break;
 
     case K_BACKSPACE:
-      if (setup_cursor === 0) {
-        if (setup_myname.length > 0) {
-          setup_myname = setup_myname.substring(0, setup_myname.length - 1);
+      if (setupCursor === 0) {
+        if (setupMyname.length > 0) {
+          setupMyname = setupMyname.substring(0, setupMyname.length - 1);
         }
       }
 
@@ -187,41 +197,41 @@ function M_Setup_Key(key: number) {
         break;
       }
 
-      if (setup_cursor === 0) {
-        if (setup_myname.length < 15) {
-          setup_myname = setup_myname + String.fromCharCode(key);
+      if (setupCursor === 0) {
+        if (setupMyname.length < 15) {
+          setupMyname = setupMyname + String.fromCharCode(key);
         }
       }
 
       break;
   }
 
-  if (setup_top > 13) {
-    setup_top = 0;
+  if (setupTop > 13) {
+    setupTop = 0;
   }
-  if (setup_top < 0) {
-    setup_top = 13;
+  if (setupTop < 0) {
+    setupTop = 13;
   }
-  if (setup_bottom > 13) {
-    setup_bottom = 0;
+  if (setupBottom > 13) {
+    setupBottom = 0;
   }
-  if (setup_bottom < 0) {
-    setup_bottom = 13;
+  if (setupBottom < 0) {
+    setupBottom = 13;
   }
 }
 
-export const setupScreen: MenuScreen = M_Screen({
-  draw: M_Setup_Draw,
-  key: M_Setup_Key,
-  rowAt: (vy) => M_TableRowAt(vy, setup_cursor_table, NUM_SETUP_CMDS),
+export const setupScreen: MenuScreen = mScreen({
+  draw: mSetupDraw,
+  key: mSetupKey,
+  rowAt: (vy) => mTableRowAt(vy, setupCursorTable, NUM_SETUP_CMDS),
   hover: (row) => {
-    setup_cursor = row;
+    setupCursor = row;
   },
   // The name row only takes the cursor: type with the on-screen keyboard
   // button
   click: (row) => {
-    setup_cursor = row;
-    M_Setup_Key(K_ENTER);
+    setupCursor = row;
+    mSetupKey(K_ENTER);
   },
-  cursor: () => setup_cursor,
+  cursor: () => setupCursor,
 });

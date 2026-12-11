@@ -18,35 +18,38 @@ import {
 } from "../../../platform/ports/input_port.ts";
 import { localServer } from "../../../core/host/local_server.ts";
 import { storageGetSetting } from "../../../platform/ports/storage_port.ts";
-import { M_DrawCharacter, M_DrawPic, M_Print, M_RowAt } from "./menu_draw.ts";
-import { menu_game } from "./menu_game.ts";
+import { mDrawCharacter, mDrawPic, mPrint, mRowAt } from "./menu_draw.ts";
+import { menuGame } from "./menu_game.ts";
 import {
   m_load,
   m_none,
   m_save,
-  M_Screen,
-  menu_state,
   type MenuScreen,
+  menuState,
+  mScreen,
   setKeyDest,
 } from "./menu_state.ts";
-import { qc_services } from "../qc_services.ts";
+import { qcServices } from "../qc_services.ts";
 
 // LOAD/SAVE MENU
 
-let load_cursor = 0;
+/** @see WinQuake/menu.c load_cursor */
+let loadCursor = 0;
 const MAX_SAVEGAMES = 20; // QuakeSpasm and Ironwail menu.c (id: 12)
 const SAVE_STORAGE_PREFIX = "quake_save_";
 
-const m_filenames: string[] = [];
+/** @see WinQuake/menu.c m_filenames */
+const mFilenames: string[] = [];
 const loadable: boolean[] = [];
 for (let i = 0; i < MAX_SAVEGAMES; i++) {
-  m_filenames[i] = "--- UNUSED SLOT ---";
+  mFilenames[i] = "--- UNUSED SLOT ---";
   loadable[i] = false;
 }
 
-function M_ScanSaves() {
+/** @see WinQuake/menu.c M_ScanSaves */
+function mScanSaves() {
   for (let i = 0; i < MAX_SAVEGAMES; i++) {
-    m_filenames[i] = "--- UNUSED SLOT ---";
+    mFilenames[i] = "--- UNUSED SLOT ---";
     loadable[i] = false;
   }
 
@@ -57,7 +60,7 @@ function M_ScanSaves() {
     const lines = saveData.split("\n", 2);
     if (lines.length < 2) continue;
 
-    m_filenames[i] = lines[1].substring(0, SAVEGAME_COMMENT_LENGTH).replace(
+    mFilenames[i] = lines[1].substring(0, SAVEGAME_COMMENT_LENGTH).replace(
       /_/g,
       " ",
     );
@@ -65,14 +68,16 @@ function M_ScanSaves() {
   }
 }
 
-export function M_Menu_Load_f(): void {
-  menu_state.m_entersound = true;
-  menu_state.m_state = m_load;
+/** @see WinQuake/menu.c M_Menu_Load_f */
+export function mMenuLoadF(): void {
+  menuState.mEntersound = true;
+  menuState.mState = m_load;
   setKeyDest(key_menu);
-  M_ScanSaves();
+  mScanSaves();
 }
 
-export function M_Menu_Save_f(): void {
+/** @see WinQuake/menu.c M_Menu_Save_f */
+export function mMenuSaveF(): void {
   if (!localServer().active) {
     return;
   }
@@ -83,102 +88,106 @@ export function M_Menu_Save_f(): void {
     return;
   }
 
-  menu_state.m_entersound = true;
-  menu_state.m_state = m_save;
+  menuState.mEntersound = true;
+  menuState.mState = m_save;
   setKeyDest(key_menu);
-  M_ScanSaves();
+  mScanSaves();
 }
 
-function M_Load_Draw() {
-  const p = qc_services.drawCachePic(menu_game.pics.load);
-  M_DrawPic((320 - (p !== null ? p.width : 0)) / 2, 4, p);
+/** @see WinQuake/menu.c M_Load_Draw */
+function mLoadDraw() {
+  const p = qcServices.drawCachePic(menuGame.pics.load);
+  mDrawPic((320 - (p !== null ? p.width : 0)) / 2, 4, p);
 
   for (let i = 0; i < MAX_SAVEGAMES; i++) {
-    M_Print(16, 32 + 8 * i, m_filenames[i]);
+    mPrint(16, 32 + 8 * i, mFilenames[i]);
   }
 
   // line cursor
-  M_DrawCharacter(
+  mDrawCharacter(
     8,
-    32 + load_cursor * 8,
+    32 + loadCursor * 8,
     12 + ((Math.floor(hostTiming.realtime * 4)) & 1),
   );
 }
 
-function M_Save_Draw() {
-  const p = qc_services.drawCachePic(menu_game.pics.save);
-  M_DrawPic((320 - (p !== null ? p.width : 0)) / 2, 4, p);
+/** @see WinQuake/menu.c M_Save_Draw */
+function mSaveDraw() {
+  const p = qcServices.drawCachePic(menuGame.pics.save);
+  mDrawPic((320 - (p !== null ? p.width : 0)) / 2, 4, p);
 
   for (let i = 0; i < MAX_SAVEGAMES; i++) {
-    M_Print(16, 32 + 8 * i, m_filenames[i]);
+    mPrint(16, 32 + 8 * i, mFilenames[i]);
   }
 
-  M_DrawCharacter(
+  mDrawCharacter(
     8,
-    32 + load_cursor * 8,
+    32 + loadCursor * 8,
     12 + ((Math.floor(hostTiming.realtime * 4)) & 1),
   );
 }
 
-function M_Load_Key(k: number) {
+/** @see WinQuake/menu.c M_Load_Key */
+function mLoadKey(k: number) {
   switch (k) {
     case K_ESCAPE:
-      menu_game.M_Menu_SinglePlayer_f();
+      menuGame.mMenuSinglePlayerF();
       break;
     case K_ENTER:
-      qc_services.sLocalSound("misc/menu2.wav");
-      if (!loadable[load_cursor]) {
+      qcServices.sLocalSound("misc/menu2.wav");
+      if (!loadable[loadCursor]) {
         return;
       }
-      menu_state.m_state = m_none;
+      menuState.mState = m_none;
       setKeyDest(key_game);
-      qc_services.inRequestPointerLock();
+      qcServices.inRequestPointerLock();
       scrBeginLoadingPlaque();
-      cbufAddText("load s" + load_cursor + "\n");
+      cbufAddText("load s" + loadCursor + "\n");
       return;
     case K_UPARROW:
     case K_LEFTARROW:
-      qc_services.sLocalSound("misc/menu1.wav");
-      load_cursor--;
-      if (load_cursor < 0) {
-        load_cursor = MAX_SAVEGAMES - 1;
+      qcServices.sLocalSound("misc/menu1.wav");
+      loadCursor--;
+      if (loadCursor < 0) {
+        loadCursor = MAX_SAVEGAMES - 1;
       }
       break;
     case K_DOWNARROW:
     case K_RIGHTARROW:
-      qc_services.sLocalSound("misc/menu1.wav");
-      load_cursor++;
-      if (load_cursor >= MAX_SAVEGAMES) {
-        load_cursor = 0;
+      qcServices.sLocalSound("misc/menu1.wav");
+      loadCursor++;
+      if (loadCursor >= MAX_SAVEGAMES) {
+        loadCursor = 0;
       }
       break;
   }
 }
 
-function M_Save_Key(k: number) {
+/** @see WinQuake/menu.c M_Save_Key */
+function mSaveKey(k: number) {
   switch (k) {
     case K_ESCAPE:
-      menu_game.M_Menu_SinglePlayer_f();
+      menuGame.mMenuSinglePlayerF();
       break;
     case K_ENTER:
-      menu_state.m_state = m_none;
+      menuState.mState = m_none;
       setKeyDest(key_game);
-      cbufAddText("save s" + load_cursor + "\n");
+      cbufAddText("save s" + loadCursor + "\n");
       return;
     case K_UPARROW:
     case K_LEFTARROW:
-      qc_services.sLocalSound("misc/menu1.wav");
-      load_cursor--;
-      if (load_cursor < 0) {
-        load_cursor = MAX_SAVEGAMES - 1;
+      qcServices.sLocalSound("misc/menu1.wav");
+      loadCursor--;
+      if (loadCursor < 0) {
+        loadCursor = MAX_SAVEGAMES - 1;
       }
       break;
     case K_DOWNARROW:
     case K_RIGHTARROW:
-      qc_services.sLocalSound("misc/menu1.wav");
-      load_cursor++;
-      if (load_cursor >= MAX_SAVEGAMES) {
-        load_cursor = 0;
+      qcServices.sLocalSound("misc/menu1.wav");
+      loadCursor++;
+      if (loadCursor >= MAX_SAVEGAMES) {
+        loadCursor = 0;
       }
       break;
   }
@@ -186,30 +195,30 @@ function M_Save_Key(k: number) {
 
 // Load and Save share a cursor and a layout
 const savegameMembers: Partial<MenuScreen> = {
-  rowAt: (vy, slack) => M_RowAt(vy, 32, 8, MAX_SAVEGAMES, slack),
+  rowAt: (vy, slack) => mRowAt(vy, 32, 8, MAX_SAVEGAMES, slack),
   hover: (row) => {
-    load_cursor = row;
+    loadCursor = row;
   },
-  cursor: () => load_cursor,
+  cursor: () => loadCursor,
   dense: true,
 };
 
-export const loadScreen: MenuScreen = M_Screen({
+export const loadScreen: MenuScreen = mScreen({
   ...savegameMembers,
-  draw: M_Load_Draw,
-  key: M_Load_Key,
+  draw: mLoadDraw,
+  key: mLoadKey,
   click: (row) => {
-    load_cursor = row;
-    M_Load_Key(K_ENTER);
+    loadCursor = row;
+    mLoadKey(K_ENTER);
   },
 });
 
-export const saveScreen: MenuScreen = M_Screen({
+export const saveScreen: MenuScreen = mScreen({
   ...savegameMembers,
-  draw: M_Save_Draw,
-  key: M_Save_Key,
+  draw: mSaveDraw,
+  key: mSaveKey,
   click: (row) => {
-    load_cursor = row;
-    M_Save_Key(K_ENTER);
+    loadCursor = row;
+    mSaveKey(K_ENTER);
   },
 });

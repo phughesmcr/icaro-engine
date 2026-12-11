@@ -8,7 +8,7 @@
 
 import { urlCfgRegisterMenuPages } from "../../../platform/ports/url_config_port.ts";
 
-/** Where a page or row applies (M_CvarWhen_Applies); absent: always */
+/** Where a page or row applies (mCvarWhenApplies); absent: always */
 export type MenuCvarWhen = "local" | "single";
 
 /** A slider row: values snap to the grid from min */
@@ -292,7 +292,7 @@ export const advancedPages: MenuCvarPage[] = [
 	}
 ];
 
-// M_CvarWhen_Applies
+// mCvarWhenApplies
 //
 // Some pages and rows apply only in some games, named by their `when`:
 // - 'local': the cvar acts on this browser's own server or clock, so it is
@@ -302,7 +302,7 @@ export const advancedPages: MenuCvarPage[] = [
 //   cl.maxclients > 1), so it is hidden then.
 export const ADV_WHEN: readonly MenuCvarWhen[] = ["local", "single"];
 
-export function M_CvarWhen_Applies(
+export function mCvarWhenApplies(
   when: MenuCvarWhen | undefined,
   remote: boolean,
   multiplayer: boolean,
@@ -316,20 +316,20 @@ export function M_CvarWhen_Applies(
   return true;
 }
 
-export function M_CvarItem_IsSlider(
+export function mCvarItemIsSlider(
   item: MenuCvarItem,
 ): item is MenuCvarSlider {
   return item.min !== undefined;
 }
 
-export function M_CvarItem_IsChoice(
+export function mCvarItemIsChoice(
   item: MenuCvarItem,
 ): item is MenuCvarChoice {
   return item.values !== undefined;
 }
 
 // Drops float noise from step arithmetic (0.1 * 3 = 0.30000000000000004)
-function M_CvarRound(v: number): number {
+function mCvarRound(v: number): number {
   return Math.round(v * 1e6) / 1e6;
 }
 
@@ -337,7 +337,7 @@ function M_CvarRound(v: number): number {
  * A slider value clamped to the range and snapped to the step grid from min,
  * so console values off the grid or out of range land on a reachable step.
  */
-export function M_CvarItem_Snap(item: MenuCvarSlider, v: number): number {
+export function mCvarItemSnap(item: MenuCvarSlider, v: number): number {
   if (!(v >= item.min)) { // also catches NaN
     return item.min;
   }
@@ -346,11 +346,11 @@ export function M_CvarItem_Snap(item: MenuCvarSlider, v: number): number {
   }
 
   const n = Math.round((v - item.min) / item.step);
-  return Math.min(M_CvarRound(item.min + n * item.step), item.max);
+  return Math.min(mCvarRound(item.min + n * item.step), item.max);
 }
 
 // Index of the choice nearest v (the first, on a tie)
-function M_CvarItem_ChoiceIndex(item: MenuCvarChoice, v: number): number {
+function mCvarItemChoiceIndex(item: MenuCvarChoice, v: number): number {
   let best = 0;
   for (let i = 1; i < item.values.length; i++) {
     if (Math.abs(item.values[i] - v) < Math.abs(item.values[best] - v)) {
@@ -366,18 +366,18 @@ function M_CvarItem_ChoiceIndex(item: MenuCvarChoice, v: number): number {
  * ends; choices and toggles wrap, so a tap (which only steps up) reaches every
  * value.
  */
-export function M_CvarItem_Step(
+export function mCvarItemStep(
   item: MenuCvarItem,
   v: number,
   dir: number,
 ): number {
-  if (M_CvarItem_IsSlider(item)) {
-    return M_CvarItem_Snap(item, v + dir * item.step);
+  if (mCvarItemIsSlider(item)) {
+    return mCvarItemSnap(item, v + dir * item.step);
   }
 
-  if (M_CvarItem_IsChoice(item)) {
+  if (mCvarItemIsChoice(item)) {
     const count = item.values.length;
-    const i = M_CvarItem_ChoiceIndex(item, v);
+    const i = mCvarItemChoiceIndex(item, v);
     return item.values[(i + dir + count) % count];
   }
 
@@ -385,36 +385,36 @@ export function M_CvarItem_Step(
 }
 
 // Slider position of v, 0 to 1
-export function M_CvarItem_Fraction(
+export function mCvarItemFraction(
   item: MenuCvarSlider,
   v: number,
 ): number {
-  return (M_CvarItem_Snap(item, v) - item.min) / (item.max - item.min);
+  return (mCvarItemSnap(item, v) - item.min) / (item.max - item.min);
 }
 
 // Slider value at fraction r of the track, snapped to a step
-export function M_CvarItem_FromFraction(
+export function mCvarItemFromFraction(
   item: MenuCvarSlider,
   r: number,
 ): number {
   r = r < 0 ? 0 : (r > 1 ? 1 : r);
-  return M_CvarItem_Snap(item, item.min + r * (item.max - item.min));
+  return mCvarItemSnap(item, item.min + r * (item.max - item.min));
 }
 
 /**
  * The text shown for value v: on/off for toggles, the choice's name, or the
  * number (to 4 decimals, so cl_bob's 0.005 steps show).
  */
-export function M_CvarItem_Format(item: MenuCvarItem, v: number): string {
-  if (M_CvarItem_IsChoice(item)) {
-    const i = M_CvarItem_ChoiceIndex(item, v);
+export function mCvarItemFormat(item: MenuCvarItem, v: number): string {
+  if (mCvarItemIsChoice(item)) {
+    const i = mCvarItemChoiceIndex(item, v);
     if (item.values[i] === v && item.names !== undefined) {
       return item.names[i];
     }
-    return String(M_CvarRound(v));
+    return String(mCvarRound(v));
   }
 
-  if (!M_CvarItem_IsSlider(item)) {
+  if (!mCvarItemIsSlider(item)) {
     return v !== 0 ? "on" : "off";
   }
 

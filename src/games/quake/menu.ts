@@ -19,73 +19,73 @@ import {
 import { comFindFile } from "../../core/pak/pak.ts";
 import { advancedScreen, advPageScreen } from "../shared/menu/menu_advanced.ts";
 import {
-  M_InGame,
-  M_InitMenus,
-  M_ToggleMenu_f,
+  mInGame,
+  mInitMenus,
+  mToggleMenuF,
 } from "../shared/menu/menu_dispatch.ts";
 import {
-  M_DrawPic,
-  M_DrawSubPic,
-  M_DrawTextBox,
-  M_DrawTransPic,
-  M_Print,
-  M_PrintWhite,
-  M_RowAt,
+  mDrawPic,
+  mDrawSubPic,
+  mDrawTextBox,
+  mDrawTransPic,
+  mPrint,
+  mPrintWhite,
+  mRowAt,
 } from "../shared/menu/menu_draw.ts";
 import { type MenuBind, type MenuGame } from "../shared/menu/menu_game.ts";
 import {
   gameOptionsScreen,
-  M_GameOptions_ResetLevel,
-  M_Menu_GameOptions_f,
+  mGameOptionsResetLevel,
+  mMenuGameOptionsF,
 } from "../shared/menu/menu_gameoptions.ts";
 import {
   lanConfigScreen,
-  M_Menu_LanConfig_f,
+  mMenuLanConfigF,
   slistScreen,
 } from "../shared/menu/menu_join.ts";
 import {
   keysScreen,
-  M_Menu_Keys_f,
+  mMenuKeysF,
   moveBindnames,
 } from "../shared/menu/menu_keys.ts";
 import {
-  M_Main_Close,
-  M_Main_Continue,
-  M_Main_Launcher,
-  M_Main_Open,
-  M_Main_Quit,
-  M_NewGame,
+  mMainClose,
+  mMainContinue,
+  mMainLauncher,
+  mMainOpen,
+  mMainQuit,
+  mNewGame,
 } from "../shared/menu/menu_main.ts";
 import {
-  M_Maps_SetGame,
-  M_Menu_Maps_f,
-  M_Menu_Mods_f,
-  M_MenuMaps_Cmd,
   mapsScreen,
+  mMapsSetGame,
+  mMenuMapsCmd,
+  mMenuMapsF,
+  mMenuModsF,
   modsScreen,
 } from "../shared/menu/menu_maps.ts";
 import {
-  M_Menu_MultiPlayer_f,
+  mMenuMultiPlayerF,
   multiplayerScreen,
 } from "../shared/menu/menu_multiplayer.ts";
 import {
-  M_Menu_Options_f,
-  M_Menu_Video_f,
+  mMenuOptionsF,
+  mMenuVideoF,
   optionsScreen,
   videoScreen,
 } from "../shared/menu/menu_options.ts";
 import {
   LAUNCHER_COMMAND,
-  M_Menu_Quit_f,
+  mMenuQuitF,
   quitScreen,
 } from "../shared/menu/menu_quit.ts";
 import {
   loadScreen,
-  M_Menu_Load_f,
-  M_Menu_Save_f,
+  mMenuLoadF,
+  mMenuSaveF,
   saveScreen,
 } from "../shared/menu/menu_save.ts";
-import { M_Menu_Setup_f, setupScreen } from "../shared/menu/menu_setup.ts";
+import { mMenuSetupF, setupScreen } from "../shared/menu/menu_setup.ts";
 import {
   m_advanced,
   m_advpage,
@@ -104,23 +104,23 @@ import {
   m_none,
   m_options,
   m_quit,
-  M_Row,
   m_save,
-  M_Screen,
   m_search,
   m_serialconfig,
   m_setup,
   m_singleplayer,
   m_slist,
-  type m_state_t,
   m_touch,
   m_video,
-  menu_state,
   type MenuScreen,
+  menuState,
+  mRow,
+  mScreen,
+  type MState,
   setKeyDest,
 } from "../shared/menu/menu_state.ts";
 import { touchScreen } from "../shared/menu/menu_touch.ts";
-import { qc_services } from "../shared/qc_services.ts";
+import { qcServices } from "../shared/qc_services.ts";
 import { MENUPLYR_PIC } from "./assets.ts";
 import { quake_args_state } from "./content.ts";
 import { quakeMapsMenu, quakeRoomMenu } from "./menu_levels.ts";
@@ -176,26 +176,27 @@ function M_CheckCustomGfx(path: string, basepath: string) {
   return base === null || custom.pathId >= base.pathId;
 }
 
-export function M_Menu_Main_f(): void {
-  M_Main_Open();
+/** @see WinQuake/menu.c M_Menu_Main_f */
+export function mMenuMainF(): void {
+  mMainOpen();
   m_main_modsgfx = M_CheckCustomGfx("gfx/menumods.lmp", "gfx/mainmenu.lmp");
 }
 
 // mainmenu.lmp with the Mods row in the middle (Ironwail M_Main_Draw)
 function M_Main_DrawRows(y: number, mainPic: ClientPic) {
-  if (mainPic !== null) M_DrawSubPic(72, y, mainPic, 0, MAIN_SPLIT);
+  if (mainPic !== null) mDrawSubPic(72, y, mainPic, 0, MAIN_SPLIT);
   if (m_main_modsgfx) {
-    M_DrawTransPic(
+    mDrawTransPic(
       72,
       y + MAIN_SPLIT,
-      qc_services.drawCachePic("gfx/menumods.lmp"),
+      qcServices.drawCachePic("gfx/menumods.lmp"),
     );
   } else {
-    M_Print(74, y + MAIN_SPLIT + 6, "MODS");
+    mPrint(74, y + MAIN_SPLIT + 6, "MODS");
   }
   // a short strip (no PAK pictures) has no rows below the split
   if (mainPic !== null && mainPic.height > MAIN_SPLIT) {
-    M_DrawSubPic(
+    mDrawSubPic(
       72,
       y + MAIN_SPLIT + 20,
       mainPic,
@@ -206,11 +207,11 @@ function M_Main_DrawRows(y: number, mainPic: ClientPic) {
 }
 
 function M_Main_Draw() {
-  const inGame = M_InGame();
+  const inGame = mInGame();
 
-  M_DrawTransPic(16, 4, qc_services.drawCachePic("gfx/qplaque.lmp"));
-  const p = qc_services.drawCachePic("gfx/ttl_main.lmp");
-  M_DrawPic((320 - (p !== null ? p.width : 0)) / 2, 4, p);
+  mDrawTransPic(16, 4, qcServices.drawCachePic("gfx/qplaque.lmp"));
+  const p = qcServices.drawCachePic("gfx/ttl_main.lmp");
+  mDrawPic((320 - (p !== null ? p.width : 0)) / 2, 4, p);
 
   // menu.c M_Main_Draw draws gfx/mainmenu.lmp. The port adds a Continue row
   // above it while in a game. Only that row comes from Icaro's engine pak
@@ -219,13 +220,13 @@ function M_Main_Draw() {
   // rows always come from the game's data, whose fourth row reads HELP,
   // because it opens M_Menu_Help_f. Ironwail's Mods row splits them after the
   // third.
-  const mainPic = qc_services.drawCachePic("gfx/mainmenu.lmp");
+  const mainPic = qcServices.drawCachePic("gfx/mainmenu.lmp");
 
   if (inGame) {
     if (m_continue_pic !== null) {
-      M_DrawSubPic(72, 32, m_continue_pic, 0, 21);
+      mDrawSubPic(72, 32, m_continue_pic, 0, 21);
     } else {
-      M_Print(74, 32 + 6, "CONTINUE");
+      mPrint(74, 32 + 6, "CONTINUE");
     }
     M_Main_DrawRows(52, mainPic);
   } else {
@@ -233,72 +234,72 @@ function M_Main_Draw() {
   }
 
   if (cmdExists(LAUNCHER_COMMAND)) {
-    M_Print(74, (inGame ? 52 : 32) + MAIN_ITEMS * 20 + 6, "LAUNCHER");
+    mPrint(74, (inGame ? 52 : 32) + MAIN_ITEMS * 20 + 6, "LAUNCHER");
   }
 
   const f = Math.floor(hostTiming.hostTime * 10) % 6;
-  M_DrawTransPic(
+  mDrawTransPic(
     54,
     32 + m_main_cursor * 20,
-    qc_services.drawCachePic("gfx/menudot" + (f + 1) + ".lmp"),
+    qcServices.drawCachePic("gfx/menudot" + (f + 1) + ".lmp"),
   );
 }
 
 function M_Main_Key(key: number) {
-  const inGame = M_InGame();
+  const inGame = mInGame();
   const itemCount = M_Main_Count() + (inGame ? 1 : 0);
 
   switch (key) {
     case K_ESCAPE:
-      M_Main_Close();
+      mMainClose();
       break;
 
     case K_DOWNARROW:
-      qc_services.sLocalSound("misc/menu1.wav");
+      qcServices.sLocalSound("misc/menu1.wav");
       if (++m_main_cursor >= itemCount) {
         m_main_cursor = 0;
       }
       break;
 
     case K_UPARROW:
-      qc_services.sLocalSound("misc/menu1.wav");
+      qcServices.sLocalSound("misc/menu1.wav");
       if (--m_main_cursor < 0) {
         m_main_cursor = itemCount - 1;
       }
       break;
 
     case K_ENTER: {
-      menu_state.m_entersound = true;
+      menuState.mEntersound = true;
 
       // Adjust cursor for menu action - if in-game, cursor 0 is Continue
       const actionCursor = inGame ? m_main_cursor - 1 : m_main_cursor;
 
       if (inGame && m_main_cursor === 0) {
-        M_Main_Continue();
+        mMainContinue();
         break;
       }
 
       switch (actionCursor) {
         case 0:
-          M_Menu_SinglePlayer_f();
+          mMenuSinglePlayerF();
           break;
         case 1:
-          M_Menu_MultiPlayer_f();
+          mMenuMultiPlayerF();
           break;
         case 2:
-          M_Menu_Options_f();
+          mMenuOptionsF();
           break;
         case 3:
-          M_Menu_Mods_f();
+          mMenuModsF();
           break;
         case 4:
           M_Menu_Help_f();
           break;
         case 5:
-          M_Main_Quit();
+          mMainQuit();
           break;
         case 6:
-          M_Main_Launcher();
+          mMainLauncher();
           break;
       }
 
@@ -312,10 +313,11 @@ function M_Main_Key(key: number) {
 let m_singleplayer_cursor = 0;
 const SINGLEPLAYER_ITEMS = 4; // Ironwail: the fourth is Maps
 
-function M_Menu_SinglePlayer_f() {
+/** @see WinQuake/menu.c M_Menu_SinglePlayer_f */
+function mMenuSinglePlayerF() {
   setKeyDest(key_menu);
-  menu_state.m_state = m_singleplayer;
-  menu_state.m_entersound = true;
+  menuState.mState = m_singleplayer;
+  menuState.mEntersound = true;
   m_singleplayer_mapsgfx = M_CheckCustomGfx(
     "gfx/sp_maps.lmp",
     "gfx/sp_menu.lmp",
@@ -323,59 +325,59 @@ function M_Menu_SinglePlayer_f() {
 }
 
 function M_SinglePlayer_Draw() {
-  M_DrawTransPic(16, 4, qc_services.drawCachePic("gfx/qplaque.lmp"));
-  const p = qc_services.drawCachePic("gfx/ttl_sgl.lmp");
-  M_DrawPic((320 - (p !== null ? p.width : 0)) / 2, 4, p);
-  M_DrawTransPic(72, 32, qc_services.drawCachePic("gfx/sp_menu.lmp"));
+  mDrawTransPic(16, 4, qcServices.drawCachePic("gfx/qplaque.lmp"));
+  const p = qcServices.drawCachePic("gfx/ttl_sgl.lmp");
+  mDrawPic((320 - (p !== null ? p.width : 0)) / 2, 4, p);
+  mDrawTransPic(72, 32, qcServices.drawCachePic("gfx/sp_menu.lmp"));
   if (m_singleplayer_mapsgfx) {
-    M_DrawTransPic(72, 92, qc_services.drawCachePic("gfx/sp_maps.lmp"));
+    mDrawTransPic(72, 92, qcServices.drawCachePic("gfx/sp_maps.lmp"));
   } else {
-    M_Print(74, 98, "MAPS");
+    mPrint(74, 98, "MAPS");
   }
 
   const f = Math.floor(hostTiming.hostTime * 10) % 6;
-  M_DrawTransPic(
+  mDrawTransPic(
     54,
     32 + m_singleplayer_cursor * 20,
-    qc_services.drawCachePic("gfx/menudot" + (f + 1) + ".lmp"),
+    qcServices.drawCachePic("gfx/menudot" + (f + 1) + ".lmp"),
   );
 }
 
 function M_SinglePlayer_Key(key: number) {
   switch (key) {
     case K_ESCAPE:
-      M_Menu_Main_f();
+      mMenuMainF();
       break;
 
     case K_DOWNARROW:
-      qc_services.sLocalSound("misc/menu1.wav");
+      qcServices.sLocalSound("misc/menu1.wav");
       if (++m_singleplayer_cursor >= SINGLEPLAYER_ITEMS) {
         m_singleplayer_cursor = 0;
       }
       break;
 
     case K_UPARROW:
-      qc_services.sLocalSound("misc/menu1.wav");
+      qcServices.sLocalSound("misc/menu1.wav");
       if (--m_singleplayer_cursor < 0) {
         m_singleplayer_cursor = SINGLEPLAYER_ITEMS - 1;
       }
       break;
 
     case K_ENTER:
-      menu_state.m_entersound = true;
+      menuState.mEntersound = true;
 
       switch (m_singleplayer_cursor) {
         case 0:
-          M_NewGame();
+          mNewGame();
           break;
         case 1:
-          M_Menu_Load_f();
+          mMenuLoadF();
           break;
         case 2:
-          M_Menu_Save_f();
+          mMenuSaveF();
           break;
         case 3:
-          M_Menu_Maps_f();
+          mMenuMapsF();
           break;
       }
 
@@ -384,17 +386,17 @@ function M_SinglePlayer_Key(key: number) {
 }
 
 function M_MainRows() {
-  const rows = M_InGame() ? [M_Row("main.continue", "Continue")] : [];
+  const rows = mInGame() ? [mRow("main.continue", "Continue")] : [];
   rows.push(
-    M_Row("main.single_player", "Single Player"),
-    M_Row("main.multiplayer", "Multiplayer"),
-    M_Row("main.options", "Options"),
-    M_Row("main.mods", "Mods"),
-    M_Row("main.help", "Help"),
-    M_Row("main.quit", "Quit"),
+    mRow("main.single_player", "Single Player"),
+    mRow("main.multiplayer", "Multiplayer"),
+    mRow("main.options", "Options"),
+    mRow("main.mods", "Mods"),
+    mRow("main.help", "Help"),
+    mRow("main.quit", "Quit"),
   );
   if (cmdExists(LAUNCHER_COMMAND)) {
-    rows.push(M_Row("main.launcher", "Launcher"));
+    rows.push(mRow("main.launcher", "Launcher"));
   }
   return rows;
 }
@@ -409,24 +411,24 @@ const NUM_HELP_PAGES = 6;
 
 function M_Menu_Help_f() {
   setKeyDest(key_menu);
-  menu_state.m_state = m_help;
-  menu_state.m_entersound = true;
+  menuState.mState = m_help;
+  menuState.mEntersound = true;
   help_page = 0;
 }
 
 function M_Help_Draw() {
-  M_DrawPic(0, 0, qc_services.drawCachePic("gfx/help" + help_page + ".lmp"));
+  mDrawPic(0, 0, qcServices.drawCachePic("gfx/help" + help_page + ".lmp"));
 }
 
 function M_Help_Key(key: number) {
   switch (key) {
     case K_ESCAPE:
-      M_Menu_Main_f();
+      mMenuMainF();
       break;
 
     case K_UPARROW:
     case K_RIGHTARROW:
-      menu_state.m_entersound = true;
+      menuState.mEntersound = true;
       if (++help_page >= NUM_HELP_PAGES) {
         help_page = 0;
       }
@@ -434,7 +436,7 @@ function M_Help_Key(key: number) {
 
     case K_DOWNARROW:
     case K_LEFTARROW:
-      menu_state.m_entersound = true;
+      menuState.mEntersound = true;
       if (--help_page < 0) {
         help_page = NUM_HELP_PAGES - 1;
       }
@@ -452,37 +454,38 @@ function M_OpenCreditsSource() {
   }
 }
 
-function M_Menu_Credits_f() {
+/** @see Ironwail Quake/menu.c M_Menu_Credits_f */
+function mMenuCreditsF() {
   setKeyDest(key_menu);
-  menu_state.m_state = m_credits;
-  menu_state.m_entersound = true;
+  menuState.mState = m_credits;
+  menuState.mEntersound = true;
 }
 
 function M_Credits_Draw() {
-  M_DrawTextBox(0, 0, 38, 23);
-  M_PrintWhite(16, 12, "  Quake version 1.09 by id Software\n");
-  M_PrintWhite(16, 28, "Programming        Art \n");
-  M_Print(16, 36, " John Carmack       Adrian Carmack\n");
-  M_Print(16, 44, " Michael Abrash     Kevin Cloud\n");
-  M_Print(16, 52, " John Cash          Paul Steed\n");
-  M_Print(16, 60, " Dave 'Zoid' Kirsch\n");
-  M_PrintWhite(16, 76, "Design             Biz\n");
-  M_Print(16, 84, " John Romero        Jay Wilbur\n");
-  M_Print(16, 92, " Sandy Petersen     Mike Wilson\n");
-  M_Print(16, 100, " American McGee     Donna Jackson\n");
-  M_Print(16, 108, " Tim Willits        Todd Hollenshead\n");
-  M_PrintWhite(16, 124, "Support            Id Mom\n");
-  M_Print(16, 132, " Barrett Alexander  Shawn Green\n");
-  M_PrintWhite(16, 148, "Icaro Engine\n");
-  M_Print(16, 156, " Based on three-quake by mrdoob\n");
-  M_PrintWhite(16, 172, "Source code\n");
-  M_Print(16, 180, " github.com/phughesmcr/icaro-engine\n");
+  mDrawTextBox(0, 0, 38, 23);
+  mPrintWhite(16, 12, "  Quake version 1.09 by id Software\n");
+  mPrintWhite(16, 28, "Programming        Art \n");
+  mPrint(16, 36, " John Carmack       Adrian Carmack\n");
+  mPrint(16, 44, " Michael Abrash     Kevin Cloud\n");
+  mPrint(16, 52, " John Cash          Paul Steed\n");
+  mPrint(16, 60, " Dave 'Zoid' Kirsch\n");
+  mPrintWhite(16, 76, "Design             Biz\n");
+  mPrint(16, 84, " John Romero        Jay Wilbur\n");
+  mPrint(16, 92, " Sandy Petersen     Mike Wilson\n");
+  mPrint(16, 100, " American McGee     Donna Jackson\n");
+  mPrint(16, 108, " Tim Willits        Todd Hollenshead\n");
+  mPrintWhite(16, 124, "Support            Id Mom\n");
+  mPrint(16, 132, " Barrett Alexander  Shawn Green\n");
+  mPrintWhite(16, 148, "Icaro Engine\n");
+  mPrint(16, 156, " Based on three-quake by mrdoob\n");
+  mPrintWhite(16, 172, "Source code\n");
+  mPrint(16, 180, " github.com/phughesmcr/icaro-engine\n");
 }
 
 function M_Credits_Key(key: number) {
   switch (key) {
     case K_ESCAPE:
-      M_Menu_Options_f(); // reached from the Options menu
+      mMenuOptionsF(); // reached from the Options menu
       break;
     case K_ENTER:
       M_OpenCreditsSource();
@@ -502,41 +505,41 @@ function M_Credits_Touch(_vx: number, vy: number) {
 // PUBLIC API
 
 export function M_Init(): void {
-  M_Maps_SetGame(quakeMapsMenu);
-  M_InitMenus(quakeMenus);
+  mMapsSetGame(quakeMapsMenu);
+  mInitMenus(quakeMenus);
 
   // menu.c starts at the first episode. A host that ran M_Init before (the
   // tests do) may have left the selection past a mission pack's lists
-  if (quake_args_state.standard_quake === false) M_GameOptions_ResetLevel();
+  if (quake_args_state.standard_quake === false) mGameOptionsResetLevel();
 
-  cmdAddCommand("togglemenu", M_ToggleMenu_f);
-  cmdAddCommand("menu_main", M_Menu_Main_f);
-  cmdAddCommand("menu_singleplayer", M_Menu_SinglePlayer_f);
-  cmdAddCommand("menu_maps", M_MenuMaps_Cmd);
-  cmdAddCommand("menu_mods", M_Menu_Mods_f);
-  cmdAddCommand("menu_load", M_Menu_Load_f);
-  cmdAddCommand("menu_save", M_Menu_Save_f);
-  cmdAddCommand("menu_multiplayer", M_Menu_MultiPlayer_f);
-  cmdAddCommand("menu_setup", M_Menu_Setup_f);
-  cmdAddCommand("menu_options", M_Menu_Options_f);
-  cmdAddCommand("menu_keys", M_Menu_Keys_f);
-  cmdAddCommand("menu_video", M_Menu_Video_f);
+  cmdAddCommand("togglemenu", mToggleMenuF);
+  cmdAddCommand("menu_main", mMenuMainF);
+  cmdAddCommand("menu_singleplayer", mMenuSinglePlayerF);
+  cmdAddCommand("menu_maps", mMenuMapsCmd);
+  cmdAddCommand("menu_mods", mMenuModsF);
+  cmdAddCommand("menu_load", mMenuLoadF);
+  cmdAddCommand("menu_save", mMenuSaveF);
+  cmdAddCommand("menu_multiplayer", mMenuMultiPlayerF);
+  cmdAddCommand("menu_setup", mMenuSetupF);
+  cmdAddCommand("menu_options", mMenuOptionsF);
+  cmdAddCommand("menu_keys", mMenuKeysF);
+  cmdAddCommand("menu_video", mMenuVideoF);
   cmdAddCommand("help", M_Menu_Help_f);
-  cmdAddCommand("menu_credits", M_Menu_Credits_f);
-  cmdAddCommand("menu_quit", M_Menu_Quit_f);
-  cmdAddCommand("menu_lanconfig", M_Menu_LanConfig_f);
-  cmdAddCommand("menu_gameoptions", M_Menu_GameOptions_f);
+  cmdAddCommand("menu_credits", mMenuCreditsF);
+  cmdAddCommand("menu_quit", mMenuQuitF);
+  cmdAddCommand("menu_lanconfig", mMenuLanConfigF);
+  cmdAddCommand("menu_gameoptions", mMenuGameOptionsF);
 }
 
 // MENU SCREENS
 
-const menuScreens: Record<m_state_t, MenuScreen> = {
-  [m_none]: M_Screen(),
-  [m_main]: M_Screen({
+const menuScreens: Record<MState, MenuScreen> = {
+  [m_none]: mScreen(),
+  [m_main]: mScreen({
     draw: M_Main_Draw,
     key: M_Main_Key,
     rowAt: (vy, slack) =>
-      M_RowAt(vy, 32, 20, M_Main_Count() + (M_InGame() ? 1 : 0), slack),
+      mRowAt(vy, 32, 20, M_Main_Count() + (mInGame() ? 1 : 0), slack),
     hover: (row) => {
       m_main_cursor = row;
     },
@@ -547,10 +550,10 @@ const menuScreens: Record<m_state_t, MenuScreen> = {
     cursor: () => m_main_cursor,
     rows: M_MainRows,
   }),
-  [m_singleplayer]: M_Screen({
+  [m_singleplayer]: mScreen({
     draw: M_SinglePlayer_Draw,
     key: M_SinglePlayer_Key,
-    rowAt: (vy, slack) => M_RowAt(vy, 32, 20, SINGLEPLAYER_ITEMS, slack),
+    rowAt: (vy, slack) => mRowAt(vy, 32, 20, SINGLEPLAYER_ITEMS, slack),
     hover: (row) => {
       m_singleplayer_cursor = row;
     },
@@ -560,34 +563,34 @@ const menuScreens: Record<m_state_t, MenuScreen> = {
     },
     cursor: () => m_singleplayer_cursor,
     rows: () => [
-      M_Row("singleplayer.new_game", "New Game"),
-      M_Row("singleplayer.load", "Load"),
-      M_Row("singleplayer.save", "Save"),
-      M_Row("singleplayer.maps", "Maps"),
+      mRow("singleplayer.new_game", "New Game"),
+      mRow("singleplayer.load", "Load"),
+      mRow("singleplayer.save", "Save"),
+      mRow("singleplayer.maps", "Maps"),
     ],
   }),
   [m_load]: loadScreen,
   [m_save]: saveScreen,
   [m_multiplayer]: multiplayerScreen,
   [m_setup]: setupScreen,
-  [m_net]: M_Screen(),
+  [m_net]: mScreen(),
   [m_options]: optionsScreen,
   [m_video]: videoScreen,
   [m_keys]: keysScreen,
-  [m_help]: M_Screen({
+  [m_help]: mScreen({
     draw: M_Help_Draw,
     key: M_Help_Key,
     // Touch has no arrow keys: a tap on the page turns it
     clickPage: () => M_Help_Key(K_RIGHTARROW),
   }),
   [m_quit]: quitScreen,
-  [m_serialconfig]: M_Screen(),
-  [m_modemconfig]: M_Screen(),
+  [m_serialconfig]: mScreen(),
+  [m_modemconfig]: mScreen(),
   [m_lanconfig]: lanConfigScreen,
   [m_gameoptions]: gameOptionsScreen,
-  [m_search]: M_Screen(),
+  [m_search]: mScreen(),
   [m_slist]: slistScreen,
-  [m_credits]: M_Screen({
+  [m_credits]: mScreen({
     draw: M_Credits_Draw,
     key: M_Credits_Key,
     clickPage: M_Credits_Touch,
@@ -620,11 +623,11 @@ const bindnames: readonly MenuBind[] = [
 /** Quake's menus, for the shared screens. M_Init sets it. */
 const quakeMenus: MenuGame = {
   screens: menuScreens,
-  M_Menu_Main_f,
-  M_Menu_SinglePlayer_f,
-  M_Menu_MultiPlayer_f,
-  M_Menu_Options_f,
-  M_Menu_Credits_f,
+  mMenuMainF,
+  mMenuSinglePlayerF,
+  mMenuMultiPlayerF,
+  mMenuOptionsF,
+  mMenuCreditsF,
   pics: {
     plaque: "gfx/qplaque.lmp",
     options: "gfx/p_option.lmp",
@@ -632,7 +635,7 @@ const quakeMenus: MenuGame = {
     load: "gfx/p_load.lmp",
     save: "gfx/p_save.lmp",
     multiplayer: "gfx/p_multi.lmp",
-    multiplayer_rows: "gfx/mp_menu.lmp",
+    multiplayerRows: "gfx/mp_menu.lmp",
     player: MENUPLYR_PIC,
   },
   bindnames,

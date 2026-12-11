@@ -32,7 +32,7 @@ import {
 import { sbar_state } from "./sbar_state.ts";
 import { cl } from "../../core/client/client.ts";
 import { quake_args_state } from "./content.ts";
-import { qc_services } from "../shared/qc_services.ts";
+import { qcServices } from "../shared/qc_services.ts";
 import type { ClientPic } from "../../core/game/game_module.ts";
 import {
   _vid,
@@ -95,11 +95,11 @@ function Sbar2_SetCanvas() {
 
 function Sbar2_DrawPic(x: number, y: number, pic: ClientPic) {
   if (pic == null) return;
-  qc_services.drawPic(x, y + 24, pic);
+  qcServices.drawPic(x, y + 24, pic);
 }
 
 function Sbar2_DrawCharacter(x: number, y: number, num: number) {
-  qc_services.drawCharacter(x, y + 24, num);
+  qcServices.drawCharacter(x, y + 24, num);
 }
 
 function Sbar2_DrawString(x: number, y: number, str: string) {
@@ -359,14 +359,14 @@ function Sbar2_DrawFrags() {
     const s = cl.scores[fragsort[i]];
     if (s == null || s.name == null || s.name.length === 0) continue;
 
-    qc_services.drawFill(
+    qcServices.drawFill(
       x + 6,
       y + 1,
       28,
       4,
       Sbar_ColorForMap(s.colors & 0xf0),
     );
-    qc_services.drawFill(
+    qcServices.drawFill(
       x + 6,
       y + 5,
       28,
@@ -467,7 +467,7 @@ function Sbar2_DrawPicAlpha(
   const ctx = canvas.getContext("2d")!;
   const oldAlpha = ctx.globalAlpha;
   ctx.globalAlpha = alpha > 0 ? alpha : 0;
-  qc_services.drawPic(
+  qcServices.drawPic(
     x + ((_vid.width - 320) >> 1),
     y + _vid.height - SBAR_HEIGHT,
     pic,

@@ -5,7 +5,7 @@ import { clState } from "../../../src/core/client/cl_state.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/gl_rsurf.ts");
-const { CL_ParseTEnt, CL_TEntSRand, CL_TEntRand, clUpdateTEnts } = await import(
+const { clParseTEnt, clTEntSRand, clTEntRand, clUpdateTEnts } = await import(
   "../../../src/games/shared/cl_tent.ts"
 );
 const client = await import("../../../src/core/client/client.ts");
@@ -20,14 +20,14 @@ const { CONTENTS_EMPTY, CONTENTS_SOLID } = await import(
 );
 
 Deno.test("beam roll is fixed for a given cl.time", () => {
-  CL_TEntSRand(1234);
-  const a = [CL_TEntRand(), CL_TEntRand(), CL_TEntRand()];
-  CL_TEntSRand(1234);
-  const b = [CL_TEntRand(), CL_TEntRand(), CL_TEntRand()];
+  clTEntSRand(1234);
+  const a = [clTEntRand(), clTEntRand(), clTEntRand()];
+  clTEntSRand(1234);
+  const b = [clTEntRand(), clTEntRand(), clTEntRand()];
   assertEqual(a.join(","), b.join(","), "same seed, same rolls");
-  CL_TEntSRand(1235);
+  clTEntSRand(1235);
   assertEqual(
-    CL_TEntRand() !== a[0],
+    clTEntRand() !== a[0],
     true,
     "next millisecond rolls differently",
   );
@@ -111,7 +111,7 @@ Deno.test("the temp entities of Nehahra, FTE and DarkPlaces are read whole", () 
       common.msgWriteByte(sb, type);
       for (const field of fields) field(sb);
       common.msgBeginReading();
-      CL_ParseTEnt();
+      clParseTEnt();
       assertEqual(msgState.msgReadCount, sb.cursize, `type ${type}`);
       assertEqual(msgState.msgBadRead, false, `type ${type} badread`);
     }
@@ -136,7 +136,7 @@ Deno.test("FTE's counted gunshot reads its count, then its origin", () => {
     common.msgWriteByte(sb, 3);
     for (const v of [8, 16, 24]) common.msgWriteCoord(sb, v);
     common.msgBeginReading();
-    CL_ParseTEnt();
+    clParseTEnt();
     assertEqual(calls.join(";"), "8,16,24,0,60", "origin, color, count");
   } finally {
     clParticles.runParticleEffect = run;
@@ -156,7 +156,7 @@ Deno.test("a loaded effect of a temp entity's name draws it", async () => {
     for (let i = 0; i < 3; i++) common.msgWriteCoord(sb, 8);
     common.msgBeginReading();
     const before = script.particles.count;
-    CL_ParseTEnt();
+    clParseTEnt();
     return script.particles.count - before;
   };
   try {
@@ -192,7 +192,7 @@ Deno.test("DarkPlaces temp entities run the effects of their TE_ names", async (
     for (let i = 0; i < 3; i++) common.msgWriteCoord(sb, 8);
     rest(sb);
     common.msgBeginReading();
-    CL_ParseTEnt();
+    clParseTEnt();
     return script.particles.count;
   };
   const bytes = (...values) => (m) => {
@@ -271,7 +271,7 @@ Deno.test("a lightning beam with particle effects marks its impact and is drawn 
     common.msgWriteShort(sb, 1);
     for (const v of [0, 0, 64, 0, 0, -2]) common.msgWriteCoord(sb, v);
     common.msgBeginReading();
-    CL_ParseTEnt();
+    clParseTEnt();
   };
   const names = () =>
     Array.from(

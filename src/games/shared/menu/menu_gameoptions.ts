@@ -32,33 +32,35 @@ import {
 } from "../../../platform/ports/input_port.ts";
 import { sysPageURL } from "../../../platform/sys.ts";
 import {
-  M_DrawCharacter,
-  M_DrawPic,
-  M_DrawTextBox,
-  M_DrawTransPic,
-  M_Print,
-  M_PrintWhite,
-  M_TableRowAt,
+  mDrawCharacter,
+  mDrawPic,
+  mDrawTextBox,
+  mDrawTransPic,
+  mPrint,
+  mPrintWhite,
+  mTableRowAt,
 } from "./menu_draw.ts";
-import { menu_game } from "./menu_game.ts";
+import { menuGame } from "./menu_game.ts";
 import { M_BAD_LOBBY_REASON } from "./menu_join.ts";
 import {
   getKeyDest,
   m_gameoptions,
   m_none,
-  M_Screen,
-  menu_state,
   type MenuScreen,
+  menuState,
+  mScreen,
   setKeyDest,
 } from "./menu_state.ts";
-import { qc_services } from "../qc_services.ts";
-import { Room_ExitRuleValues } from "../room_rules.ts";
+import { qcServices } from "../qc_services.ts";
+import { roomExitRuleValues } from "../room_rules.ts";
 
 // GAME OPTIONS MENU (New Game)
 
-let gameoptions_cursor = 0;
+/** @see WinQuake/menu.c gameoptions_cursor */
+let gameoptionsCursor = 0;
 // Web addition: the last two rows, Host on and Listed
-const gameoptions_cursor_table = [
+/** @see WinQuake/menu.c gameoptions_cursor_table */
+const gameoptionsCursorTable = [
   40,
   56,
   64,
@@ -75,11 +77,11 @@ const NUM_GAMEOPTIONS = 11;
 // Web addition: Start Game hosts the room in this browser over WebRTC
 // (src/platform/browser/net/net_rtclobby.ts) instead of on the lobby server, listed
 // or private
-let m_host_in_browser = false;
+let mHostingInBrowser = false;
 // Host on takes the page's default (netDefaultHostInBrowser) the first time
 // Start Game opens, then keeps the player's choice
-let m_host_default_pending = true;
-let m_host_public = false;
+let mHostDefaultPending = true;
+let mHostPublic = false;
 const M_HOST_HERE_REASON = "Hosting here needs a WebSocket lobby";
 
 let maxplayers = 4;
@@ -88,39 +90,40 @@ let startepisode = 0;
 // Start Game's room request (web only). Enter is ignored while one is in
 // flight, and a reply is acted on only if its token is still current and the
 // player is still on this menu: leaving the menu bumps the token.
-let m_createroom_pending = false;
-let m_createroom_token = 0;
+let mCreateroomPending = false;
+let mCreateroomToken = 0;
 let startlevel = 0;
 
 /** The level the game options menu points at. */
-export function M_StartLevel(): MenuLevel {
-  const rooms = menu_game.rooms;
+export function mStartLevel(): MenuLevel {
+  const rooms = menuGame.rooms;
   return rooms.level(rooms.episodes()[startepisode].firstLevel + startlevel);
 }
 
 /** Points the menu at the first level, as menu.c starts. */
-export function M_GameOptions_ResetLevel(): void {
+export function mGameOptionsResetLevel(): void {
   startepisode = 0;
   startlevel = 0;
 }
 
 // GAME OPTIONS MENU (New Game / Host)
 
-export function M_Menu_GameOptions_f(): void {
-  M_CancelCreateRoom();
-  menu_game.rooms.recheck();
+/** @see WinQuake/menu.c M_Menu_GameOptions_f */
+export function mMenuGameOptionsF(): void {
+  mCancelCreateRoom();
+  menuGame.rooms.recheck();
   // so may the episode list: keep the selection inside it
-  const gameEpisodes = menu_game.rooms.episodes();
+  const gameEpisodes = menuGame.rooms.episodes();
   if (startepisode >= gameEpisodes.length) {
     startepisode = 0;
     startlevel = 0;
   } else if (startlevel >= gameEpisodes[startepisode].levels) {
     startlevel = 0;
   }
-  menu_state.m_return_reason = "";
+  menuState.mReturnReason = "";
   setKeyDest(key_menu);
-  menu_state.m_state = m_gameoptions;
-  menu_state.m_entersound = true;
+  menuState.mState = m_gameoptions;
+  menuState.mEntersound = true;
 
   if (maxplayers === 0) {
     maxplayers = localServer().maxClients;
@@ -130,11 +133,11 @@ export function M_Menu_GameOptions_f(): void {
   }
 
   if (
-    m_host_default_pending === true &&
-    qc_services.netDefaultHostInBrowser !== null
+    mHostDefaultPending === true &&
+    qcServices.netDefaultHostInBrowser !== null
   ) {
-    m_host_default_pending = false;
-    m_host_in_browser = qc_services.netDefaultHostInBrowser();
+    mHostDefaultPending = false;
+    mHostingInBrowser = qcServices.netDefaultHostInBrowser();
   }
 }
 
@@ -142,36 +145,37 @@ export function M_Menu_GameOptions_f(): void {
 // the room request (M_GameOptions_Key sets these cvars before "map" in C);
 // the lobby clamps them and the room process applies them before its map
 // spawns.
-function M_GameOptions_Draw() {
-  M_DrawTransPic(16, 4, qc_services.drawCachePic(menu_game.pics.plaque));
-  const p = qc_services.drawCachePic(menu_game.pics.multiplayer);
-  M_DrawPic((320 - (p !== null ? p.width : 0)) / 2, 4, p);
+/** @see WinQuake/menu.c M_GameOptions_Draw */
+function mGameOptionsDraw() {
+  mDrawTransPic(16, 4, qcServices.drawCachePic(menuGame.pics.plaque));
+  const p = qcServices.drawCachePic(menuGame.pics.multiplayer);
+  mDrawPic((320 - (p !== null ? p.width : 0)) / 2, 4, p);
 
   // Begin game button
-  M_DrawTextBox(152, 32, 10, 1);
-  M_Print(160, 40, "begin game");
+  mDrawTextBox(152, 32, 10, 1);
+  mPrint(160, 40, "begin game");
 
   // Max players
-  M_Print(0, 56, "      Max players");
-  M_Print(160, 56, String(maxplayers));
+  mPrint(0, 56, "      Max players");
+  mPrint(160, 56, String(maxplayers));
 
   // Game type
-  M_Print(0, 64, "        Game Type");
+  mPrint(0, 64, "        Game Type");
   if (coop.value !== 0) {
-    M_Print(160, 64, "Cooperative");
+    mPrint(160, 64, "Cooperative");
   } else {
-    M_Print(160, 64, "Deathmatch");
+    mPrint(160, 64, "Deathmatch");
   }
 
   // Teamplay
-  M_Print(0, 72, "         Teamplay");
-  const teamplayNames = menu_game.rooms.teamplayNames();
+  mPrint(0, 72, "         Teamplay");
+  const teamplayNames = menuGame.rooms.teamplayNames();
   const teamplayMsg = teamplayNames[Math.floor(teamplay.value)] ??
     teamplayNames[0];
-  M_Print(160, 72, teamplayMsg);
+  mPrint(160, 72, teamplayMsg);
 
   // Skill
-  M_Print(0, 80, "            Skill");
+  mPrint(0, 80, "            Skill");
   let skillMsg;
   if (skill.value === 0) {
     skillMsg = "Easy difficulty";
@@ -182,74 +186,75 @@ function M_GameOptions_Draw() {
   } else {
     skillMsg = "Nightmare difficulty";
   }
-  M_Print(160, 80, skillMsg);
+  mPrint(160, 80, skillMsg);
 
   // Frag limit and time limit. The engine reads these cvars only here;
   // QuakeC reads them with cvar(). Like Game Type, Teamplay and Skill, they
   // set the local cvars: the room request carries only map and maxplayers.
   const fraglimit = cvarVariableValue("fraglimit");
-  M_Print(0, 88, "       Frag Limit");
+  mPrint(0, 88, "       Frag Limit");
   if (fraglimit === 0) {
-    M_Print(160, 88, "none");
+    mPrint(160, 88, "none");
   } else {
-    M_Print(160, 88, Math.trunc(fraglimit) + " frags");
+    mPrint(160, 88, Math.trunc(fraglimit) + " frags");
   }
 
   const timelimit = cvarVariableValue("timelimit");
-  M_Print(0, 96, "       Time Limit");
+  mPrint(0, 96, "       Time Limit");
   if (timelimit === 0) {
-    M_Print(160, 96, "none");
+    mPrint(160, 96, "none");
   } else {
-    M_Print(160, 96, Math.trunc(timelimit) + " minutes");
+    mPrint(160, 96, Math.trunc(timelimit) + " minutes");
   }
 
   // Episode
-  M_Print(0, 112, "         Episode");
-  M_Print(160, 112, menu_game.rooms.episodes()[startepisode].description);
+  mPrint(0, 112, "         Episode");
+  mPrint(160, 112, menuGame.rooms.episodes()[startepisode].description);
 
   // Level
-  M_Print(0, 120, "           Level");
-  const level = M_StartLevel();
-  M_Print(160, 120, level.description);
-  M_Print(160, 128, level.name);
+  mPrint(0, 120, "           Level");
+  const level = mStartLevel();
+  mPrint(160, 120, level.description);
+  mPrint(160, 128, level.name);
 
   // Web addition: where the room runs, and whether the lobby lists it
-  M_Print(0, 136, "          Host on");
-  M_Print(160, 136, m_host_in_browser ? "This browser" : "Lobby server");
-  M_Print(0, 144, "           Listed");
-  if (m_host_in_browser) {
-    M_Print(160, 144, m_host_public ? "Public" : "Private (code)");
+  mPrint(0, 136, "          Host on");
+  mPrint(160, 136, mHostingInBrowser ? "This browser" : "Lobby server");
+  mPrint(0, 144, "           Listed");
+  if (mHostingInBrowser) {
+    mPrint(160, 144, mHostPublic ? "Public" : "Private (code)");
   } else {
-    M_Print(160, 144, "Public");
+    mPrint(160, 144, "Public");
   }
 
   // Start Game's room request: progress, or why it failed
-  if (m_createroom_pending === true) {
-    M_PrintWhite(0, 160, "Creating room...");
-  } else if (menu_state.m_return_reason.length !== 0) {
-    M_PrintWhite(0, 160, menu_state.m_return_reason.substring(0, 40));
-  } else if (m_host_in_browser) {
+  if (mCreateroomPending === true) {
+    mPrintWhite(0, 160, "Creating room...");
+  } else if (menuState.mReturnReason.length !== 0) {
+    mPrintWhite(0, 160, menuState.mReturnReason.substring(0, 40));
+  } else if (mHostingInBrowser) {
     // Web addition: a hidden tab slows or stops the room (host_hidden.ts),
     // unless its server runs in a Worker, where only a locked phone does
     if (localServerLink() === null) {
-      M_Print(0, 160, "Keep this tab in front and the screen on");
-      M_Print(0, 168, "while you host, or the game stalls.");
+      mPrint(0, 160, "Keep this tab in front and the screen on");
+      mPrint(0, 168, "while you host, or the game stalls.");
     } else {
-      M_Print(0, 160, "Keep the screen on while you host: a");
-      M_Print(0, 168, "locked phone stops the game.");
+      mPrint(0, 160, "Keep the screen on while you host: a");
+      mPrint(0, 168, "locked phone stops the game.");
     }
   }
 
   // Cursor
-  M_DrawCharacter(
+  mDrawCharacter(
     144,
-    gameoptions_cursor_table[gameoptions_cursor],
+    gameoptionsCursorTable[gameoptionsCursor],
     12 + ((Math.floor(hostTiming.realtime * 4)) & 1),
   );
 }
 
-function M_NetStart_Change(dir: number) {
-  switch (gameoptions_cursor) {
+/** @see WinQuake/menu.c M_NetStart_Change */
+function mNetStartChange(dir: number) {
+  switch (gameoptionsCursor) {
     case 1: // Max players
       // menu.c also shows a "see techinfo.txt" box when the cap is hit.
       // It points at command-line parms the browser has no way to pass,
@@ -268,7 +273,7 @@ function M_NetStart_Change(dir: number) {
       break;
 
     case 3: { // Teamplay
-      const count = menu_game.rooms.teamplayNames().length - 1;
+      const count = menuGame.rooms.teamplayNames().length - 1;
 
       cvarSetValue("teamplay", teamplay.value + dir);
       if (teamplay.value > count) {
@@ -312,7 +317,7 @@ function M_NetStart_Change(dir: number) {
     case 7: { // Episode
       startepisode += dir;
 
-      const numEpisodes = menu_game.rooms.numEpisodes();
+      const numEpisodes = menuGame.rooms.numEpisodes();
       if (startepisode < 0) {
         startepisode = numEpisodes - 1;
       }
@@ -326,7 +331,7 @@ function M_NetStart_Change(dir: number) {
 
     case 8: { // Level
       startlevel += dir;
-      const count = menu_game.rooms.episodes()[startepisode].levels;
+      const count = menuGame.rooms.episodes()[startepisode].levels;
       if (startlevel < 0) {
         startlevel = count - 1;
       }
@@ -337,31 +342,31 @@ function M_NetStart_Change(dir: number) {
     }
 
     case 9: // Web addition: Host on
-      if (m_host_in_browser === false && M_CanHostInBrowser() === false) {
-        menu_state.m_return_reason = M_HOST_HERE_REASON;
+      if (mHostingInBrowser === false && mCanHostInBrowser() === false) {
+        menuState.mReturnReason = M_HOST_HERE_REASON;
         break;
       }
 
-      m_host_in_browser = !m_host_in_browser;
-      menu_state.m_return_reason = "";
+      mHostingInBrowser = !mHostingInBrowser;
+      menuState.mReturnReason = "";
       break;
 
     case 10: // Web addition: Listed (rooms on the lobby server always are)
-      if (m_host_in_browser) {
-        m_host_public = !m_host_public;
+      if (mHostingInBrowser) {
+        mHostPublic = !mHostPublic;
       }
       break;
   }
 }
 
-function M_CanHostInBrowser() {
-  return qc_services.netCanHostInBrowser !== null &&
-    qc_services.netHostRoom !== null &&
-    qc_services.netCanHostInBrowser() === true;
+function mCanHostInBrowser() {
+  return qcServices.netCanHostInBrowser !== null &&
+    qcServices.netHostRoom !== null &&
+    qcServices.netCanHostInBrowser() === true;
 }
 
 // The room options Start Game sends, from the menu's cvars
-function M_GameOptionValues() {
+function mGameOptionValues() {
   return {
     coop: coop.value !== 0 ? 1 : 0,
     teamplay: Math.trunc(teamplay.value),
@@ -384,15 +389,15 @@ interface HostRoomError extends Error {
  * rules when the
  * room ends.
  */
-function M_HostInBrowser(mapName: string) {
-  if (M_CanHostInBrowser() === false) {
-    menu_state.m_return_reason = M_HOST_HERE_REASON;
+function mHostInBrowser(mapName: string) {
+  if (mCanHostInBrowser() === false) {
+    menuState.mReturnReason = M_HOST_HERE_REASON;
     return;
   }
 
-  menu_state.m_return_reason = "";
-  const options = M_GameOptionValues();
-  const rules = Room_ExitRuleValues(options);
+  menuState.mReturnReason = "";
+  const options = mGameOptionValues();
+  const rules = roomExitRuleValues(options);
   const spawnCount = localServer().spawnCount;
 
   if (localServer().active) {
@@ -409,14 +414,14 @@ function M_HostInBrowser(mapName: string) {
   cbufAddText("map " + mapName + "\n");
 
   setKeyDest(key_game);
-  menu_state.m_state = m_none;
+  menuState.mState = m_none;
 
-  // M_CanHostInBrowser checked netHostRoom above
-  qc_services.netHostRoom!(
+  // mCanHostInBrowser checked netHostRoom above
+  qcServices.netHostRoom!(
     {
       map: mapName,
       hostName: cl_name.string,
-      public: m_host_public,
+      public: mHostPublic,
       options,
     },
     spawnCount,
@@ -446,142 +451,143 @@ function M_HostInBrowser(mapName: string) {
  * still creates the room; it is reaped when it stays empty. A Turnstile widget
  * the request is waiting on is removed.
  */
-function M_CancelCreateRoom() {
-  if (m_createroom_pending === false) {
+function mCancelCreateRoom() {
+  if (mCreateroomPending === false) {
     return;
   }
 
-  m_createroom_pending = false;
-  m_createroom_token++;
+  mCreateroomPending = false;
+  mCreateroomToken++;
   turnstileCancel();
   scrEndLoadingPlaque();
 }
 
 // True when the reply for token should still be acted on.
-function M_CreateRoomCurrent(token: number) {
-  return m_createroom_pending === true && token === m_createroom_token &&
-    menu_state.m_state === m_gameoptions && getKeyDest() !== key_game;
+function mCreateRoomCurrent(token: number) {
+  return mCreateroomPending === true && token === mCreateroomToken &&
+    menuState.mState === m_gameoptions && getKeyDest() !== key_game;
 }
 
 // A reply that came after the player left the menu by a path that didn't
 // cancel the request (the console, another menu command): release Enter.
-function M_CreateRoomStale(token: number) {
-  if (token === m_createroom_token) {
-    m_createroom_pending = false;
+function mCreateRoomStale(token: number) {
+  if (token === mCreateroomToken) {
+    mCreateroomPending = false;
     scrEndLoadingPlaque();
   }
 }
 
-function M_CreateRoomFailed(reason: string) {
+function mCreateRoomFailed(reason: string) {
   conPrintf("Failed to create room: " + reason + "\n");
-  m_createroom_pending = false;
-  menu_state.m_return_reason = reason;
+  mCreateroomPending = false;
+  menuState.mReturnReason = reason;
   // No map is coming to take the plaque down, and it hides the menu
   scrEndLoadingPlaque();
   // A lobby that only lists rooms hosted in browsers refuses with this
   // (lobby/worker/src/lobby_core.js): choose the way that works there
-  if (reason.includes("can't start rooms") && M_CanHostInBrowser()) {
-    m_host_in_browser = true;
+  if (reason.includes("can't start rooms") && mCanHostInBrowser()) {
+    mHostingInBrowser = true;
     // Lobby server rooms are listed, as the Listed row said
-    m_host_public = true;
-    menu_state.m_return_reason = "Press begin to host in this browser";
+    mHostPublic = true;
+    menuState.mReturnReason = "Press begin to host in this browser";
   }
 }
 
-function M_GameOptions_Key(key: number) {
+/** @see WinQuake/menu.c M_GameOptions_Key */
+function mGameOptionsKey(key: number) {
   switch (key) {
     case K_ESCAPE:
-      M_CancelCreateRoom();
-      menu_game.M_Menu_MultiPlayer_f();
+      mCancelCreateRoom();
+      menuGame.mMenuMultiPlayerF();
       break;
 
     case K_UPARROW:
-      qc_services.sLocalSound("misc/menu1.wav");
-      gameoptions_cursor--;
-      if (gameoptions_cursor < 0) {
-        gameoptions_cursor = NUM_GAMEOPTIONS - 1;
+      qcServices.sLocalSound("misc/menu1.wav");
+      gameoptionsCursor--;
+      if (gameoptionsCursor < 0) {
+        gameoptionsCursor = NUM_GAMEOPTIONS - 1;
       }
       break;
 
     case K_DOWNARROW:
-      qc_services.sLocalSound("misc/menu1.wav");
-      gameoptions_cursor++;
-      if (gameoptions_cursor >= NUM_GAMEOPTIONS) {
-        gameoptions_cursor = 0;
+      qcServices.sLocalSound("misc/menu1.wav");
+      gameoptionsCursor++;
+      if (gameoptionsCursor >= NUM_GAMEOPTIONS) {
+        gameoptionsCursor = 0;
       }
       break;
 
     case K_LEFTARROW:
-      if (gameoptions_cursor === 0) {
+      if (gameoptionsCursor === 0) {
         break;
       }
-      qc_services.sLocalSound("misc/menu3.wav");
-      M_NetStart_Change(-1);
+      qcServices.sLocalSound("misc/menu3.wav");
+      mNetStartChange(-1);
       break;
 
     case K_RIGHTARROW:
-      if (gameoptions_cursor === 0) {
+      if (gameoptionsCursor === 0) {
         break;
       }
-      qc_services.sLocalSound("misc/menu3.wav");
-      M_NetStart_Change(1);
+      qcServices.sLocalSound("misc/menu3.wav");
+      mNetStartChange(1);
       break;
 
     case K_ENTER:
       // A room request is already in flight: a second Enter would
       // create a second room.
-      if (gameoptions_cursor === 0 && m_createroom_pending === true) {
+      if (gameoptionsCursor === 0 && mCreateroomPending === true) {
         break;
       }
-      qc_services.sLocalSound("misc/menu2.wav");
-      if (gameoptions_cursor === 0) {
+      qcServices.sLocalSound("misc/menu2.wav");
+      if (gameoptionsCursor === 0) {
         // Begin game - create room on server first
-        const mapName = M_StartLevel().name;
+        const mapName = mStartLevel().name;
 
-        if (m_host_in_browser === true) {
-          M_HostInBrowser(mapName);
+        if (mHostingInBrowser === true) {
+          mHostInBrowser(mapName);
           return;
         }
 
         // Create room on the lobby server and connect as client
-        if (qc_services.netCreateRoom !== null) {
+        if (qcServices.netCreateRoom !== null) {
           // Check that the browser has a remote transport before attempting
           if (
-            qc_services.netMultiplayerAvailable === null ||
-            qc_services.netMultiplayerAvailable() === false
+            qcServices.netMultiplayerAvailable === null ||
+            qcServices.netMultiplayerAvailable() === false
           ) {
             alert(
               "Multiplayer requires a browser with WebTransport, WebSocket or WebRTC support.",
             );
-            menu_game.M_Menu_Main_f();
+            menuGame.mMenuMainF();
             return;
           }
 
-          const serverUrl = qc_services.netLobbyServer !== null ?
-            qc_services.netLobbyServer() :
+          const serverUrl = qcServices.netLobbyServer !== null ?
+            qcServices.netLobbyServer() :
             null;
           if (serverUrl === null) {
-            menu_state.m_return_reason = M_BAD_LOBBY_REASON;
+            menuState.mReturnReason = M_BAD_LOBBY_REASON;
             return;
           }
 
-          menu_state.m_return_reason = "";
-          m_createroom_pending = true;
-          const token = ++m_createroom_token;
+          menuState.mReturnReason = "";
+          mCreateroomPending = true;
+          const token = ++mCreateroomToken;
 
           scrBeginLoadingPlaque();
 
-          qc_services.netCreateRoom(serverUrl, {
+          qcServices.netCreateRoom(serverUrl, {
             map: mapName,
             maxPlayers: maxplayers,
             hostName: cl_name.string,
-            options: M_GameOptionValues(),
+            options: mGameOptionValues(),
           }).then((reply) => {
             const room = reply as NetRoom | null | undefined;
-            if (M_CreateRoomCurrent(token) === false) {
+            if (mCreateRoomCurrent(token) === false) {
               // The player left Start Game; don't pull them into the room.
               conPrintf("Ignoring room created after Start Game was left\n");
-              M_CreateRoomStale(token);
+              mCreateRoomStale(token);
               return;
             }
 
@@ -589,7 +595,7 @@ function M_GameOptions_Key(key: number) {
               room == null || typeof room.id !== "string" ||
               room.id.length === 0
             ) {
-              M_CreateRoomFailed("Invalid room response from server");
+              mCreateRoomFailed("Invalid room response from server");
               return;
             }
 
@@ -598,15 +604,15 @@ function M_GameOptions_Key(key: number) {
             // (WebSocket), or through the lobby by room id.
             // netRoomURL encodes the id and checks the port, so
             // neither can end the quoted connect argument.
-            const connectUrl = qc_services.netRoomURL !== null ?
-              qc_services.netRoomURL(serverUrl, room) :
+            const connectUrl = qcServices.netRoomURL !== null ?
+              qcServices.netRoomURL(serverUrl, room) :
               null;
             if (connectUrl === null) {
-              M_CreateRoomFailed("Invalid room response from server");
+              mCreateRoomFailed("Invalid room response from server");
               return;
             }
 
-            m_createroom_pending = false;
+            mCreateroomPending = false;
 
             let roomInfo = room.id;
             if (room.port != null) {
@@ -619,20 +625,20 @@ function M_GameOptions_Key(key: number) {
 
             // Dismiss the menu before connecting (like original Quake)
             setKeyDest(key_game);
-            menu_state.m_state = m_none;
+            menuState.mState = m_none;
 
             // Connect to the remote server as a client (not local game)
             // The remote server is the authoritative game server
             cbufAddText('connect "' + connectUrl + '"\n');
           }).catch((e) => {
             const reason = e instanceof Error ? e.message : String(e);
-            if (M_CreateRoomCurrent(token) === false) {
+            if (mCreateRoomCurrent(token) === false) {
               conPrintf("Failed to create room: " + reason + "\n");
-              M_CreateRoomStale(token);
+              mCreateRoomStale(token);
               return;
             }
 
-            M_CreateRoomFailed(reason);
+            mCreateRoomFailed(reason);
           });
 
           return;
@@ -652,21 +658,21 @@ function M_GameOptions_Key(key: number) {
         return;
       }
 
-      M_NetStart_Change(1);
+      mNetStartChange(1);
       break;
   }
 }
 
-export const gameOptionsScreen: MenuScreen = M_Screen({
-  draw: M_GameOptions_Draw,
-  key: M_GameOptions_Key,
-  rowAt: (vy) => M_TableRowAt(vy, gameoptions_cursor_table, NUM_GAMEOPTIONS),
+export const gameOptionsScreen: MenuScreen = mScreen({
+  draw: mGameOptionsDraw,
+  key: mGameOptionsKey,
+  rowAt: (vy) => mTableRowAt(vy, gameoptionsCursorTable, NUM_GAMEOPTIONS),
   hover: (row) => {
-    gameoptions_cursor = row;
+    gameoptionsCursor = row;
   },
   click: (row) => {
-    gameoptions_cursor = row;
-    M_GameOptions_Key(K_ENTER);
+    gameoptionsCursor = row;
+    mGameOptionsKey(K_ENTER);
   },
-  cursor: () => gameoptions_cursor,
+  cursor: () => gameoptionsCursor,
 });

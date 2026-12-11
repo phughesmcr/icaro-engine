@@ -14,27 +14,27 @@ import {
 import { m_pitch } from "../../../core/client/cl_main.ts";
 import { cvarSetValue, cvarVariableValue } from "../../../core/console/cvar.ts";
 import { hostTiming } from "../../../core/host/host_state.ts";
-import { qc_services } from "../qc_services.ts";
+import { qcServices } from "../qc_services.ts";
 import {
-  M_OnOff,
-  M_Percent,
-  M_Row,
-  M_Screen,
   m_touch,
-  menu_state,
+  menuState,
+  mOnOff,
+  mPercent,
+  mRow,
+  mScreen,
   setKeyDest,
 } from "./menu_state.ts";
-import { menu_game } from "./menu_game.ts";
+import { menuGame } from "./menu_game.ts";
 import {
-  M_DrawCharacter,
-  M_DrawCheckbox,
-  M_DrawPic,
-  M_DrawSlider,
-  M_DrawTransPic,
-  M_Print,
-  M_PrintWhite,
-  M_RowAt,
-  M_SliderTapFraction,
+  mDrawCharacter,
+  mDrawCheckbox,
+  mDrawPic,
+  mDrawSlider,
+  mDrawTransPic,
+  mPrint,
+  mPrintWhite,
+  mRowAt,
+  mSliderTapFraction,
   SLIDER_TAP_LEFT,
 } from "./menu_draw.ts";
 import {
@@ -89,7 +89,7 @@ interface TouchToggle {
 
 /** A Touch Controls toggle stored another way than a cvar */
 interface TouchSetting {
-  /** the row's M_MenuRows id, there being no cvar to name it by */
+  /** the row's mMenuRows id, there being no cvar to name it by */
   id: string;
   label: string;
   cvar?: undefined;
@@ -207,32 +207,32 @@ const touchItems = [
 const TOUCH_ITEMS = touchItems.length;
 
 /** The Touch Controls row that sets cvar, or -1 (for tests). */
-export function M_TouchRow(cvar: string): number {
+export function mTouchRow(cvar: string): number {
   return touchItems.findIndex((item) => item.cvar === cvar);
 }
 const TOUCH_TOP = 48;
-let m_touch_cursor = 0;
+let mTouchCursor = 0;
 
-export function M_Menu_Touch_f(): void {
+export function mMenuTouchF(): void {
   setKeyDest(key_menu);
-  menu_state.m_state = m_touch;
-  menu_state.m_entersound = true;
+  menuState.mState = m_touch;
+  menuState.mEntersound = true;
 }
 
-function M_TouchItem_IsSlider(item: TouchItem): item is TouchSlider {
+function mTouchItemIsSlider(item: TouchItem): item is TouchSlider {
   return item.min !== undefined;
 }
 
-function M_TouchItem_Value(item: TouchSlider): number {
+function mTouchItemValue(item: TouchSlider): number {
   return item.read !== undefined ? item.read() : cvarVariableValue(item.cvar);
 }
 
-function M_TouchItem_Fraction(item: TouchSlider): number {
-  return (M_TouchItem_Value(item) - item.min) / (item.max - item.min);
+function mTouchItemFraction(item: TouchSlider): number {
+  return (mTouchItemValue(item) - item.min) / (item.max - item.min);
 }
 
 // Set a slider to a fraction of its range, snapped to its step
-function M_TouchItem_SetFraction(item: TouchSlider, r: number) {
+function mTouchItemSetFraction(item: TouchSlider, r: number) {
   r = Math.min(Math.max(r, 0), 1);
   const steps = Math.round(r * (item.max - item.min) / item.step);
   const v = item.min + steps * item.step;
@@ -241,12 +241,12 @@ function M_TouchItem_SetFraction(item: TouchSlider, r: number) {
   item.write?.(value);
 }
 
-function M_TouchItem_Adjust(item: TouchItem, dir: number) {
-  qc_services.sLocalSound("misc/menu3.wav");
+function mTouchItemAdjust(item: TouchItem, dir: number) {
+  qcServices.sLocalSound("misc/menu3.wav");
 
-  if (M_TouchItem_IsSlider(item)) {
-    const v = M_TouchItem_Value(item) + dir * item.step;
-    M_TouchItem_SetFraction(item, (v - item.min) / (item.max - item.min));
+  if (mTouchItemIsSlider(item)) {
+    const v = mTouchItemValue(item) + dir * item.step;
+    mTouchItemSetFraction(item, (v - item.min) / (item.max - item.min));
   } else if (item.set !== undefined) {
     item.set();
   } else if (item.names !== undefined) {
@@ -259,26 +259,26 @@ function M_TouchItem_Adjust(item: TouchItem, dir: number) {
   }
 }
 
-function M_Touch_Draw() {
-  M_DrawTransPic(16, 4, qc_services.drawCachePic(menu_game.pics.plaque));
-  const p = qc_services.drawCachePic(menu_game.pics.options);
-  M_DrawPic((320 - (p !== null ? p.width : 0)) / 2, 4, p);
+function mTouchDraw() {
+  mDrawTransPic(16, 4, qcServices.drawCachePic(menuGame.pics.plaque));
+  const p = qcServices.drawCachePic(menuGame.pics.options);
+  mDrawPic((320 - (p !== null ? p.width : 0)) / 2, 4, p);
 
-  M_PrintWhite(112, 32, "Touch Controls");
+  mPrintWhite(112, 32, "Touch Controls");
 
   for (let i = 0; i < TOUCH_ITEMS; i++) {
     const item = touchItems[i];
     const y = TOUCH_TOP + i * 8;
-    M_Print(16, y, item.label);
+    mPrint(16, y, item.label);
 
-    if (M_TouchItem_IsSlider(item)) {
-      M_DrawSlider(220, y, M_TouchItem_Fraction(item));
+    if (mTouchItemIsSlider(item)) {
+      mDrawSlider(220, y, mTouchItemFraction(item));
     } else if (item.names !== undefined) {
       const v = Math.trunc(cvarVariableValue(item.cvar));
-      M_Print(220, y, item.names[v] !== undefined ? item.names[v] : String(v));
+      mPrint(220, y, item.names[v] !== undefined ? item.names[v] : String(v));
     } else {
       if (item.link === true) continue; // opens something: no value
-      M_DrawCheckbox(
+      mDrawCheckbox(
         220,
         y,
         item.get !== undefined ?
@@ -288,86 +288,86 @@ function M_Touch_Draw() {
     }
   }
 
-  M_DrawCharacter(
+  mDrawCharacter(
     200,
-    TOUCH_TOP + m_touch_cursor * 8,
+    TOUCH_TOP + mTouchCursor * 8,
     12 + ((Math.floor(hostTiming.realtime * 4)) & 1),
   );
 }
 
-function M_Touch_Key(key: number) {
+function mTouchKey(key: number) {
   switch (key) {
     case K_ESCAPE:
-      menu_game.M_Menu_Options_f();
+      menuGame.mMenuOptionsF();
       break;
     case K_ENTER:
-      menu_state.m_entersound = true;
-      M_TouchItem_Adjust(touchItems[m_touch_cursor], 1);
+      menuState.mEntersound = true;
+      mTouchItemAdjust(touchItems[mTouchCursor], 1);
       break;
     case K_UPARROW:
-      qc_services.sLocalSound("misc/menu1.wav");
-      m_touch_cursor = (m_touch_cursor + TOUCH_ITEMS - 1) % TOUCH_ITEMS;
+      qcServices.sLocalSound("misc/menu1.wav");
+      mTouchCursor = (mTouchCursor + TOUCH_ITEMS - 1) % TOUCH_ITEMS;
       break;
     case K_DOWNARROW:
-      qc_services.sLocalSound("misc/menu1.wav");
-      m_touch_cursor = (m_touch_cursor + 1) % TOUCH_ITEMS;
+      qcServices.sLocalSound("misc/menu1.wav");
+      mTouchCursor = (mTouchCursor + 1) % TOUCH_ITEMS;
       break;
     case K_LEFTARROW:
-      // Arrows don't open a link row; Enter does (as in M_Options_Key)
-      if (touchItems[m_touch_cursor].link === true) break;
-      M_TouchItem_Adjust(touchItems[m_touch_cursor], -1);
+      // Arrows don't open a link row; Enter does (as in mOptionsKey)
+      if (touchItems[mTouchCursor].link === true) break;
+      mTouchItemAdjust(touchItems[mTouchCursor], -1);
       break;
     case K_RIGHTARROW:
-      if (touchItems[m_touch_cursor].link === true) break;
-      M_TouchItem_Adjust(touchItems[m_touch_cursor], 1);
+      if (touchItems[mTouchCursor].link === true) break;
+      mTouchItemAdjust(touchItems[mTouchCursor], 1);
       break;
   }
 }
 
 // Touch Controls menu: tap or click on row i
-function M_Touch_Touch(vx: number, i: number) {
+function mTouchTouch(vx: number, i: number) {
   const item = touchItems[i];
-  m_touch_cursor = i;
+  mTouchCursor = i;
 
-  if (M_TouchItem_IsSlider(item) && vx >= SLIDER_TAP_LEFT) {
-    qc_services.sLocalSound("misc/menu3.wav");
-    M_TouchItem_SetFraction(item, M_SliderTapFraction(vx));
+  if (mTouchItemIsSlider(item) && vx >= SLIDER_TAP_LEFT) {
+    qcServices.sLocalSound("misc/menu3.wav");
+    mTouchItemSetFraction(item, mSliderTapFraction(vx));
   } else {
-    M_Touch_Key(K_ENTER);
+    mTouchKey(K_ENTER);
   }
 }
 
-function M_TouchMenuRow(item: TouchItem) {
+function mTouchMenuRow(item: TouchItem) {
   const id = "touch." + (item.id ?? item.cvar.replace(/^touch_/, ""));
-  if (M_TouchItem_IsSlider(item)) {
-    return M_Row(
+  if (mTouchItemIsSlider(item)) {
+    return mRow(
       id,
       item.label,
       "slider",
-      M_Percent(M_TouchItem_Fraction(item)),
+      mPercent(mTouchItemFraction(item)),
     );
   }
   if (item.names !== undefined) {
     const v = Math.trunc(cvarVariableValue(item.cvar));
-    return M_Row(id, item.label, "choice", item.names[v] ?? String(v));
+    return mRow(id, item.label, "choice", item.names[v] ?? String(v));
   }
-  if (item.link === true) return M_Row(id, item.label);
+  if (item.link === true) return mRow(id, item.label);
   const on = item.get !== undefined ?
     item.get() :
     cvarVariableValue(item.cvar) !== 0;
-  return M_Row(id, item.label, "toggle", M_OnOff(on));
+  return mRow(id, item.label, "toggle", mOnOff(on));
 }
 
 // The Touch Controls menu in menuScreens
-export const touchScreen = M_Screen({
-  draw: M_Touch_Draw,
-  key: M_Touch_Key,
-  rowAt: (vy, slack) => M_RowAt(vy, TOUCH_TOP, 8, TOUCH_ITEMS, slack),
+export const touchScreen = mScreen({
+  draw: mTouchDraw,
+  key: mTouchKey,
+  rowAt: (vy, slack) => mRowAt(vy, TOUCH_TOP, 8, TOUCH_ITEMS, slack),
   hover: (row) => {
-    m_touch_cursor = row;
+    mTouchCursor = row;
   },
-  click: (row, vx) => M_Touch_Touch(vx, row),
-  cursor: () => m_touch_cursor,
+  click: (row, vx) => mTouchTouch(vx, row),
+  cursor: () => mTouchCursor,
   dense: true,
-  rows: () => touchItems.map(M_TouchMenuRow),
+  rows: () => touchItems.map(mTouchMenuRow),
 });

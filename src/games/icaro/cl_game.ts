@@ -18,18 +18,18 @@ import type {
 } from "../../core/game/game_module.ts";
 import { quakeTempEntities } from "../shared/cl_tent.ts";
 import {
-  M_AgentState,
-  M_Draw,
-  M_Keydown,
-  M_KeyRepeats,
-  M_ToggleMenu_f,
+  mAgentState,
+  mDraw,
+  mKeydown,
+  mKeyRepeats,
+  mToggleMenuF,
 } from "../shared/menu/menu_dispatch.ts";
 import {
   mConnectionError,
   mShouldReturnOnError,
 } from "../shared/menu/menu_join.ts";
 import { ICARO_GAME_QUAKE } from "../shared/protocol.ts";
-import { qc_services } from "../shared/qc_services.ts";
+import { qcServices } from "../shared/qc_services.ts";
 import { icaroAgent } from "./agent_game.ts";
 import { icaroClientAssets } from "./assets.ts";
 import {
@@ -40,18 +40,18 @@ import {
   HUD_InitScreen,
   HUD_Lines,
 } from "./hud.ts";
-import { M_Init, M_Menu_Main_f } from "./menu.ts";
+import { M_Init, mMenuMainF } from "./menu.ts";
 
 /** Every member is bound here once, so the frame loop's calls allocate nothing. */
 const icaroClient: GameClient = {
   initMenus: M_Init,
   initScreen: HUD_InitScreen,
   initHud: HUD_Init,
-  keydown: M_Keydown,
-  keyRepeats: M_KeyRepeats,
-  toggleMenu: M_ToggleMenu_f,
-  menuMain: M_Menu_Main_f,
-  menuState: M_AgentState,
+  keydown: mKeydown,
+  keyRepeats: mKeyRepeats,
+  toggleMenu: mToggleMenuF,
+  menuMain: mMenuMainF,
+  menuState: mAgentState,
   // the menus have no PNG pictures
   loadPics: () => Promise.resolve(),
   shouldReturnOnError: mShouldReturnOnError,
@@ -64,7 +64,7 @@ const icaroClient: GameClient = {
   drawHud: HUD_Draw,
   drawIntermission: HUD_DrawIntermission,
   drawFinale: HUD_DrawFinale,
-  drawMenu: M_Draw,
+  drawMenu: mDraw,
   // no powerups
   powerupCshift(_items: number, cshift: ClientCshift) {
     cshift.percent = 0;
@@ -78,7 +78,7 @@ const icaroClient: GameClient = {
 
 /** ClientGame.createClient: takes the engine's services for the menus and HUD. */
 function createIcaroClient(services: ClientServices): GameClient {
-  Object.assign(qc_services, services);
+  Object.assign(qcServices, services);
   return icaroClient;
 }
 

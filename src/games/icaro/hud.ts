@@ -33,7 +33,7 @@ import {
 } from "../../platform/ports/input_port.ts";
 import { vid, vidGetPixelRatio } from "../../platform/vid_state.ts";
 import { scr_sbarscale } from "../shared/hud_cvars.ts";
-import { qc_services } from "../shared/qc_services.ts";
+import { qcServices } from "../shared/qc_services.ts";
 
 const MARGIN = 8;
 const PIC_SIZE = 24; // the face and each digit
@@ -67,18 +67,18 @@ export function HUD_InitScreen(): void {
 // drawCachePic prints each time it misses, so a game without the picture is
 // found out here
 function HUD_LoadPic(path: string): ClientPic {
-  return comFindFile(path) !== null ? qc_services.drawCachePic(path) : null;
+  return comFindFile(path) !== null ? qcServices.drawCachePic(path) : null;
 }
 
 /** GameClient.initHud */
 export function HUD_Init(): void {
   for (let i = 0; i < 10; i++) {
-    digits[i] = qc_services.drawPicFromWad("num_" + i);
-    low_digits[i] = qc_services.drawPicFromWad("anum_" + i);
+    digits[i] = qcServices.drawPicFromWad("num_" + i);
+    low_digits[i] = qcServices.drawPicFromWad("anum_" + i);
   }
   for (let i = 0; i < 5; i++) {
-    faces[i] = qc_services.drawPicFromWad("face" + (i + 1));
-    pain_faces[i] = qc_services.drawPicFromWad("face_p" + (i + 1));
+    faces[i] = qcServices.drawPicFromWad("face" + (i + 1));
+    pain_faces[i] = qcServices.drawPicFromWad("face_p" + (i + 1));
   }
   complete_pic = HUD_LoadPic("gfx/complete.lmp");
   finale_pic = HUD_LoadPic("gfx/finale.lmp");
@@ -112,14 +112,14 @@ function HUD_DrawHealth() {
   const pics = cl.time <= cl.faceanimtime ? pain_faces : faces;
   const y = drawGetVirtualHeight() - MARGIN - PIC_SIZE;
   let x = MARGIN;
-  if (pics[face] !== null) qc_services.drawTransPic(x, y, pics[face]);
+  if (pics[face] !== null) qcServices.drawTransPic(x, y, pics[face]);
 
   const nums = health <= LOW_HEALTH ? low_digits : digits;
   let unit = health >= 100 ? 100 : health >= 10 ? 10 : 1;
   for (; unit >= 1; unit /= 10) {
     x += PIC_SIZE;
     const pic = nums[Math.floor(health / unit) % 10];
-    if (pic !== null) qc_services.drawTransPic(x, y, pic);
+    if (pic !== null) qcServices.drawTransPic(x, y, pic);
   }
 }
 
@@ -147,10 +147,10 @@ function HUD_DrawSmallNumber(right: number, y: number, value: number) {
   let x = right;
   do {
     x -= 8;
-    qc_services.drawCharacter(x, y, 48 + left % 10); // '0'
+    qcServices.drawCharacter(x, y, 48 + left % 10); // '0'
     left = Math.floor(left / 10);
   } while (left > 0);
-  if (value < 0) qc_services.drawCharacter(x - 8, y, 45); // '-'
+  if (value < 0) qcServices.drawCharacter(x - 8, y, 45); // '-'
 }
 
 /** Each player's colours, frags and name. */
@@ -164,16 +164,16 @@ function HUD_DrawPlayers() {
     const s = scores[players[i]];
     const y = LIST_TOP + i * LIST_ROW;
     // the shirt and pants ramps' middle shade
-    qc_services.drawFill(left, y, 8, 4, (s.colors & 0xf0) + 8);
-    qc_services.drawFill(left, y + 4, 8, 4, ((s.colors & 15) << 4) + 8);
+    qcServices.drawFill(left, y, 8, 4, (s.colors & 0xf0) + 8);
+    qcServices.drawFill(left, y + 4, 8, 4, ((s.colors & 15) << 4) + 8);
     HUD_DrawSmallNumber(left + 40, y, s.frags);
-    qc_services.drawString(left + 48, y, s.name);
+    qcServices.drawString(left + 48, y, s.name);
   }
 }
 
 function HUD_DrawTitle(pic: ClientPic) {
   if (pic === null) return;
-  qc_services.drawTransPic((drawGetVirtualWidth() - pic.width) >> 1, 16, pic);
+  qcServices.drawTransPic((drawGetVirtualWidth() - pic.width) >> 1, 16, pic);
 }
 
 function HUD_DrawContents() {

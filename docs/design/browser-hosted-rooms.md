@@ -316,10 +316,10 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
     spawning [code]. A deathmatch room keeps its map: exits kill, and an
     intermission reloads the same map.
   - Both functions are in `src/games/shared/room_rules.ts`, which marks the
-    room defaults as a deviation from the C. `M_HostInBrowser` sets the same
-    exit rules (`Room_ExitRuleValues`) before `map` [code], only for a
+    room defaults as a deviation from the C. `mHostInBrowser` sets the same
+    exit rules (`roomExitRuleValues`) before `map` [code], only for a
     browser-hosted room, and resets them when it ends.
-- **Menu:** Start Game has _Host on_ and _Listed_ rows (`M_HostInBrowser` in
+- **Menu:** Start Game has _Host on_ and _Listed_ rows (`mHostInBrowser` in
   `src/games/shared/menu/menu_gameoptions.ts`) and Join Game a _Room code_
   field. A lobby that can't start rooms refuses a _Lobby server_ game, and the
   menu then switches to _This browser_, listed. Hosting in the browser needs a

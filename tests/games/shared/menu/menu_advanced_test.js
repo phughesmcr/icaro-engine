@@ -2,19 +2,19 @@
 // the pages driven by keys and taps.
 
 import { assertEqual } from "../../../support/assert.js";
-import { menu_state } from "../../../../src/games/shared/menu/menu_state.ts";
+import { menuState } from "../../../../src/games/shared/menu/menu_state.ts";
 import { TC_RestoreState, TC_SetState } from "../../../support/client_bind.js";
 import {
   ADV_WHEN,
   advancedPages,
-  M_CvarItem_Format,
-  M_CvarItem_Fraction,
-  M_CvarItem_FromFraction,
-  M_CvarItem_IsChoice,
-  M_CvarItem_IsSlider,
-  M_CvarItem_Snap,
-  M_CvarItem_Step,
-  M_CvarWhen_Applies,
+  mCvarItemFormat,
+  mCvarItemFraction,
+  mCvarItemFromFraction,
+  mCvarItemIsChoice,
+  mCvarItemIsSlider,
+  mCvarItemSnap,
+  mCvarItemStep,
+  mCvarWhenApplies,
 } from "../../../../src/games/shared/menu/menu_cvars.ts";
 
 const bob = {
@@ -53,105 +53,105 @@ const clip = {
 const flag = { label: "Shadows", cvar: "r_shadows" };
 
 Deno.test("advanced menu: sliders snap to the step grid from min and clamp", () => {
-  assertEqual(M_CvarItem_Snap(bob, 0.02), 0.02, "on the grid");
+  assertEqual(mCvarItemSnap(bob, 0.02), 0.02, "on the grid");
   assertEqual(
-    M_CvarItem_Snap(bob, 0.013),
+    mCvarItemSnap(bob, 0.013),
     0.015,
     "off the grid snaps to the nearest step",
   );
-  assertEqual(M_CvarItem_Snap(bob, 1), 0.05, "above the range");
-  assertEqual(M_CvarItem_Snap(bob, -1), 0, "below the range");
-  assertEqual(M_CvarItem_Snap(bob, NaN), 0, "NaN");
-  assertEqual(M_CvarItem_Snap(pitch, -70), -70, "negative range");
-  assertEqual(M_CvarItem_Snap(pitch, -71), -70, "negative range, off the grid");
-  assertEqual(M_CvarItem_Snap(pitch, 0), -45, "negative range, above it");
+  assertEqual(mCvarItemSnap(bob, 1), 0.05, "above the range");
+  assertEqual(mCvarItemSnap(bob, -1), 0, "below the range");
+  assertEqual(mCvarItemSnap(bob, NaN), 0, "NaN");
+  assertEqual(mCvarItemSnap(pitch, -70), -70, "negative range");
+  assertEqual(mCvarItemSnap(pitch, -71), -70, "negative range, off the grid");
+  assertEqual(mCvarItemSnap(pitch, 0), -45, "negative range, above it");
   assertEqual(
-    M_CvarItem_Snap(alpha, 0.30000000000000004),
+    mCvarItemSnap(alpha, 0.30000000000000004),
     0.3,
     "float noise dropped",
   );
 });
 
 Deno.test("advanced menu: stepping stops sliders at their ends and wraps choices and toggles", () => {
-  assertEqual(M_CvarItem_Step(bob, 0.02, 1), 0.025, "slider up");
-  assertEqual(M_CvarItem_Step(bob, 0.02, -1), 0.015, "slider down");
-  assertEqual(M_CvarItem_Step(bob, 0.05, 1), 0.05, "slider stops at max");
-  assertEqual(M_CvarItem_Step(bob, 0, -1), 0, "slider stops at min");
+  assertEqual(mCvarItemStep(bob, 0.02, 1), 0.025, "slider up");
+  assertEqual(mCvarItemStep(bob, 0.02, -1), 0.015, "slider down");
+  assertEqual(mCvarItemStep(bob, 0.05, 1), 0.05, "slider stops at max");
+  assertEqual(mCvarItemStep(bob, 0, -1), 0, "slider stops at min");
   assertEqual(
-    M_CvarItem_Step(bob, 0.0124, -1),
+    mCvarItemStep(bob, 0.0124, -1),
     0.005,
     "off-grid value still moves down",
   );
   assertEqual(
-    M_CvarItem_Step(bob, 0.0124, 1),
+    mCvarItemStep(bob, 0.0124, 1),
     0.015,
     "off-grid value still moves up",
   );
-  assertEqual(M_CvarItem_Step(pitch, -70, -1), -75, "negative range down");
+  assertEqual(mCvarItemStep(pitch, -70, -1), -75, "negative range down");
   assertEqual(
-    M_CvarItem_Step(pitch, 10, -1),
+    mCvarItemStep(pitch, 10, -1),
     -45,
     "out of range comes back to the nearest end",
   );
 
   let v = 0.3;
-  for (let i = 0; i < 7; i++) v = M_CvarItem_Step(alpha, v, 1);
+  for (let i = 0; i < 7; i++) v = mCvarItemStep(alpha, v, 1);
   assertEqual(v, 1, "repeated 0.1 steps land on 1 exactly");
 
-  assertEqual(M_CvarItem_Step(kick, 2, 1), 0, "choice wraps up");
-  assertEqual(M_CvarItem_Step(kick, 0, -1), 2, "choice wraps down");
-  assertEqual(M_CvarItem_Step(clip, 4096, 1), 8192, "choice up");
+  assertEqual(mCvarItemStep(kick, 2, 1), 0, "choice wraps up");
+  assertEqual(mCvarItemStep(kick, 0, -1), 2, "choice wraps down");
+  assertEqual(mCvarItemStep(clip, 4096, 1), 8192, "choice up");
   assertEqual(
-    M_CvarItem_Step(clip, 5000, 1),
+    mCvarItemStep(clip, 5000, 1),
     8192,
     "off-list value steps from the nearest choice",
   );
-  assertEqual(M_CvarItem_Step(flag, 0, 1), 1, "toggle on");
-  assertEqual(M_CvarItem_Step(flag, 1, 1), 0, "toggle off");
-  assertEqual(M_CvarItem_Step(flag, 2, -1), 0, "any non-zero toggles off");
+  assertEqual(mCvarItemStep(flag, 0, 1), 1, "toggle on");
+  assertEqual(mCvarItemStep(flag, 1, 1), 0, "toggle off");
+  assertEqual(mCvarItemStep(flag, 2, -1), 0, "any non-zero toggles off");
 });
 
 Deno.test("advanced menu: the Sound page toggles the underwater filter", () => {
   const page = advancedPages.find((p) => p.title === "Sound");
   const item = page.items.find((i) => i.cvar === "snd_waterfx");
   assertEqual(item?.label, "Water muffling", "Ironwail's label");
-  assertEqual(M_CvarItem_IsSlider(item), false, "not a slider");
-  assertEqual(M_CvarItem_IsChoice(item), false, "not a choice");
+  assertEqual(mCvarItemIsSlider(item), false, "not a slider");
+  assertEqual(mCvarItemIsChoice(item), false, "not a choice");
   // Ironwail "toggle snd_waterfx": any nonzero value goes off
-  assertEqual(M_CvarItem_Step(item, 1, 1), 0, "off");
-  assertEqual(M_CvarItem_Step(item, 2, 1), 0, "a stronger value goes off");
-  assertEqual(M_CvarItem_Step(item, 0, 1), 1, "on");
+  assertEqual(mCvarItemStep(item, 1, 1), 0, "off");
+  assertEqual(mCvarItemStep(item, 2, 1), 0, "a stronger value goes off");
+  assertEqual(mCvarItemStep(item, 0, 1), 1, "on");
 });
 
 Deno.test("advanced menu: slider fractions and value text", () => {
-  assertEqual(M_CvarItem_Fraction(pitch, -90), 0, "left end");
-  assertEqual(M_CvarItem_Fraction(pitch, -45), 1, "right end");
+  assertEqual(mCvarItemFraction(pitch, -90), 0, "left end");
+  assertEqual(mCvarItemFraction(pitch, -45), 1, "right end");
   assertEqual(
-    M_CvarItem_Fraction(pitch, 50),
+    mCvarItemFraction(pitch, 50),
     1,
     "out of range draws at the end",
   );
   assertEqual(
-    M_CvarItem_FromFraction(pitch, 0.5),
+    mCvarItemFromFraction(pitch, 0.5),
     -65,
     "middle snaps to a step",
   );
-  assertEqual(M_CvarItem_FromFraction(bob, 2), 0.05, "fraction clamped");
-  assertEqual(M_CvarItem_FromFraction(bob, -1), 0, "fraction clamped below");
+  assertEqual(mCvarItemFromFraction(bob, 2), 0.05, "fraction clamped");
+  assertEqual(mCvarItemFromFraction(bob, -1), 0, "fraction clamped below");
 
-  assertEqual(M_CvarItem_Format(bob, 0.005), "0.005", "small step shows");
-  assertEqual(M_CvarItem_Format(pitch, -70), "-70", "negative");
-  assertEqual(M_CvarItem_Format(alpha, 0), "water", "zero name");
-  assertEqual(M_CvarItem_Format(alpha, 0.5), "0.5", "slider number");
-  assertEqual(M_CvarItem_Format(kick, 2), "smooth", "choice name");
+  assertEqual(mCvarItemFormat(bob, 0.005), "0.005", "small step shows");
+  assertEqual(mCvarItemFormat(pitch, -70), "-70", "negative");
+  assertEqual(mCvarItemFormat(alpha, 0), "water", "zero name");
+  assertEqual(mCvarItemFormat(alpha, 0.5), "0.5", "slider number");
+  assertEqual(mCvarItemFormat(kick, 2), "smooth", "choice name");
   assertEqual(
-    M_CvarItem_Format(kick, 3),
+    mCvarItemFormat(kick, 3),
     "3",
     "a value off the list shows as a number",
   );
-  assertEqual(M_CvarItem_Format(clip, 16384), "16384", "choice without names");
-  assertEqual(M_CvarItem_Format(flag, 1), "on", "toggle on");
-  assertEqual(M_CvarItem_Format(flag, 0), "off", "toggle off");
+  assertEqual(mCvarItemFormat(clip, 16384), "16384", "choice without names");
+  assertEqual(mCvarItemFormat(flag, 1), "on", "toggle on");
+  assertEqual(mCvarItemFormat(flag, 0), "off", "toggle off");
 });
 
 // Every row names a cvar defined in src/ under that console name, and its
@@ -241,18 +241,18 @@ Deno.test("advanced menu: every row is a real cvar whose default the row can rea
       }
 
       const def = defaults.get(item.cvar);
-      if (M_CvarItem_IsSlider(item)) {
+      if (mCvarItemIsSlider(item)) {
         assertEqual(
-          M_CvarItem_Snap(item, def),
+          mCvarItemSnap(item, def),
           def,
           name + ": default on the grid",
         );
         assertEqual(
-          M_CvarItem_Format(item, def).length <= 6,
+          mCvarItemFormat(item, def).length <= 6,
           true,
           name + ": value text fits",
         );
-      } else if (M_CvarItem_IsChoice(item)) {
+      } else if (mCvarItemIsChoice(item)) {
         assertEqual(
           item.values.includes(def),
           true,
@@ -260,7 +260,7 @@ Deno.test("advanced menu: every row is a real cvar whose default the row can rea
         );
         for (const v of item.values) {
           assertEqual(
-            M_CvarItem_Format(item, v).length <= 6,
+            mCvarItemFormat(item, v).length <= 6,
             true,
             name + ": value text fits",
           );
@@ -281,17 +281,17 @@ Deno.test("advanced menu: when hides local rows online and single-player rows in
     for (const multiplayer of [false, true]) {
       const at = ` (remote ${remote}, multiplayer ${multiplayer})`;
       assertEqual(
-        M_CvarWhen_Applies(undefined, remote, multiplayer),
+        mCvarWhenApplies(undefined, remote, multiplayer),
         true,
         "no when: always" + at,
       );
       assertEqual(
-        M_CvarWhen_Applies("local", remote, multiplayer),
+        mCvarWhenApplies("local", remote, multiplayer),
         !remote,
         "local" + at,
       );
       assertEqual(
-        M_CvarWhen_Applies("single", remote, multiplayer),
+        mCvarWhenApplies("single", remote, multiplayer),
         !multiplayer,
         "single" + at,
       );
@@ -380,20 +380,20 @@ Deno.test("advanced menu: Options row, page list, slider taps, wrapping, scrolli
     const w = draw.drawGetVirtualWidth();
     const h = draw.drawGetVirtualHeight();
     const tap = (vx, vy) =>
-      menu_dispatch.M_TouchInput(vx + (w - 320) / 2, vy + (h - 200) / 2, w, h);
+      menu_dispatch.mTouchInput(vx + (w - 320) / 2, vy + (h - 200) / 2, w, h);
     const row = (r) => 48 + r * 8 + 4;
 
     // Options row 15 opens the page list; the test page is its last row
     cmd.cmdExecuteString("menu_options");
     tap(100, 32 + 15 * 8 + 4);
     assertEqual(
-      menu_state.m_state,
+      menuState.mState,
       menu_state_ns.m_advanced,
       "Advanced row opens the page list",
     );
     tap(100, row(advancedPages.length - 1));
     assertEqual(
-      menu_state.m_state,
+      menuState.mState,
       menu_state_ns.m_advpage,
       "a page list row opens the page",
     );
@@ -407,7 +407,7 @@ Deno.test("advanced menu: Options row, page list, slider taps, wrapping, scrolli
     assertEqual(value("test_adv_slider"), -65, "middle snaps to a step");
     tap(100, row(0));
     assertEqual(value("test_adv_slider"), -60, "label tap steps up");
-    menu_dispatch.M_Keydown(inputPort.K_LEFTARROW);
+    menu_dispatch.mKeydown(inputPort.K_LEFTARROW);
     assertEqual(value("test_adv_slider"), -65, "left arrow steps down");
 
     // Choice: taps step up and wrap, so every value is reachable by tap
@@ -425,7 +425,7 @@ Deno.test("advanced menu: Options row, page list, slider taps, wrapping, scrolli
     // below the list pages down, as far as the last row
     tap(100, 48 + 17 * 8 + 4);
     assertEqual(
-      menu_dispatch.M_MenuRowAt(100, row(0)),
+      menu_dispatch.mMenuRowAt(100, row(0)),
       1,
       "scrolled down to the end",
     );
@@ -437,32 +437,32 @@ Deno.test("advanced menu: Options row, page list, slider taps, wrapping, scrolli
     assertEqual(value("test_adv_toggle0"), 0, "Reset restores the toggle");
 
     // The keyboard cursor wraps and scrolls the list with it
-    menu_dispatch.M_Keydown(inputPort.K_DOWNARROW);
+    menu_dispatch.mKeydown(inputPort.K_DOWNARROW);
     assertEqual(
-      menu_dispatch.M_MenuRowAt(100, row(0)),
+      menu_dispatch.mMenuRowAt(100, row(0)),
       0,
       "down from the last row wraps to the top",
     );
-    menu_dispatch.M_Keydown(inputPort.K_UPARROW);
+    menu_dispatch.mKeydown(inputPort.K_UPARROW);
     assertEqual(
-      menu_dispatch.M_MenuRowAt(100, row(0)),
+      menu_dispatch.mMenuRowAt(100, row(0)),
       1,
       "up from the top wraps and scrolls",
     );
 
     // The "more" row above the list pages back up
     tap(100, 48 - 4);
-    assertEqual(menu_dispatch.M_MenuRowAt(100, row(0)), 0, "scrolled back up");
+    assertEqual(menu_dispatch.mMenuRowAt(100, row(0)), 0, "scrolled back up");
 
     // Escape goes back to the page list, then to Options
-    menu_dispatch.M_Keydown(inputPort.K_ESCAPE);
+    menu_dispatch.mKeydown(inputPort.K_ESCAPE);
     assertEqual(
-      menu_state.m_state,
+      menuState.mState,
       menu_state_ns.m_advanced,
       "back to the page list",
     );
-    menu_dispatch.M_Keydown(inputPort.K_ESCAPE);
-    assertEqual(menu_state.m_state, menu_state_ns.m_options, "back to Options");
+    menu_dispatch.mKeydown(inputPort.K_ESCAPE);
+    assertEqual(menuState.mState, menu_state_ns.m_options, "back to Options");
 
     // Connected to an online multiplayer server: the Local game page
     // and a 'local' row are left out
@@ -479,19 +479,19 @@ Deno.test("advanced menu: Options row, page list, slider taps, wrapping, scrolli
     });
     tap(100, 32 + 15 * 8 + 4);
     assertEqual(
-      menu_state.m_state,
+      menuState.mState,
       menu_state_ns.m_advanced,
       "Advanced row opens the page list online",
     );
     assertEqual(
-      menu_dispatch.M_MenuRowAt(100, row(last)),
+      menu_dispatch.mMenuRowAt(100, row(last)),
       -1,
       "online, the list is a page shorter",
     );
     // The cursor was on the test page, and stays on it as it moves up
-    menu_dispatch.M_Keydown(inputPort.K_ENTER);
+    menu_dispatch.mKeydown(inputPort.K_ENTER);
     assertEqual(
-      menu_state.m_state,
+      menuState.mState,
       menu_state_ns.m_advpage,
       "the cursor followed the test page up a row",
     );
@@ -505,47 +505,47 @@ Deno.test("advanced menu: Options row, page list, slider taps, wrapping, scrolli
     assertEqual(value("test_adv_toggle1"), 0, "the single row was not stepped");
 
     // The shorter list wraps at its own end
-    menu_dispatch.M_Keydown(inputPort.K_ESCAPE);
-    menu_dispatch.M_Keydown(inputPort.K_DOWNARROW);
-    menu_dispatch.M_Keydown(inputPort.K_UPARROW);
-    menu_dispatch.M_Keydown(inputPort.K_ENTER);
+    menu_dispatch.mKeydown(inputPort.K_ESCAPE);
+    menu_dispatch.mKeydown(inputPort.K_DOWNARROW);
+    menu_dispatch.mKeydown(inputPort.K_UPARROW);
+    menu_dispatch.mKeydown(inputPort.K_ENTER);
     tap(210, row(0));
     assertEqual(
       value("test_adv_slider"),
       -90,
       "down wrapped to the first page and up back to the test page",
     );
-    menu_dispatch.M_Keydown(inputPort.K_ESCAPE);
+    menu_dispatch.mKeydown(inputPort.K_ESCAPE);
 
     // A cursor on Local game when it is hidden moves to the page before
     // it, so one Down reaches the test page
     TC_SetState({
       cls: { state: 0, demonum: -1, demoplayback: false },
     });
-    menu_dispatch.M_Keydown(inputPort.K_ESCAPE);
+    menu_dispatch.mKeydown(inputPort.K_ESCAPE);
     tap(100, 32 + 15 * 8 + 4);
-    menu_dispatch.M_Keydown(inputPort.K_UPARROW);
-    menu_dispatch.M_Keydown(inputPort.K_ESCAPE);
+    menu_dispatch.mKeydown(inputPort.K_UPARROW);
+    menu_dispatch.mKeydown(inputPort.K_ESCAPE);
     TC_SetState({
       cls: { state: 2, demonum: -1, demoplayback: false },
     });
     tap(100, 32 + 15 * 8 + 4);
-    menu_dispatch.M_Keydown(inputPort.K_DOWNARROW);
-    menu_dispatch.M_Keydown(inputPort.K_ENTER);
+    menu_dispatch.mKeydown(inputPort.K_DOWNARROW);
+    menu_dispatch.mKeydown(inputPort.K_ENTER);
     tap(300, row(0));
     assertEqual(
       value("test_adv_slider"),
       -45,
       "the cursor moved from hidden Local game to Sound",
     );
-    menu_dispatch.M_Keydown(inputPort.K_ESCAPE);
+    menu_dispatch.mKeydown(inputPort.K_ESCAPE);
 
     // A demo playing isn't online: the title screen lists every page
     TC_SetState({ cls: { state: 2, demonum: 0, demoplayback: true } });
-    menu_dispatch.M_Keydown(inputPort.K_ESCAPE);
+    menu_dispatch.mKeydown(inputPort.K_ESCAPE);
     tap(100, 32 + 15 * 8 + 4);
     assertEqual(
-      menu_dispatch.M_MenuRowAt(100, row(last)),
+      menu_dispatch.mMenuRowAt(100, row(last)),
       last,
       "during a demo, every page is listed",
     );

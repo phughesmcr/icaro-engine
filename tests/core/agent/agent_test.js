@@ -239,20 +239,20 @@ Deno.test("agent: menus are described as text", () => {
   TC_BindClient();
   TC_SetState({ sv: { active: false } });
   try {
-    menu.M_Menu_Main_f();
+    menu.mMenuMainF();
     assert(
       agent.agentUIText().startsWith(
         "ui=menu:main items=[>Single Player|Multiplayer|",
       ),
       agent.agentUIText(),
     );
-    menu_dispatch.M_Keydown(inputPort.K_DOWNARROW);
+    menu_dispatch.mKeydown(inputPort.K_DOWNARROW);
     assert(
       agent.agentUIText().includes("[Single Player|>Multiplayer|"),
       agent.agentUIText(),
     );
-    menu_dispatch.M_Keydown(inputPort.K_UPARROW);
-    menu_dispatch.M_Keydown(inputPort.K_ENTER);
+    menu_dispatch.mKeydown(inputPort.K_UPARROW);
+    menu_dispatch.mKeydown(inputPort.K_ENTER);
     assert(
       agent.agentUIText().startsWith(
         "ui=menu:singleplayer items=[>New Game|Load|Save|Maps]",
@@ -277,7 +277,7 @@ Deno.test("agent: menu rows are read and selected by id or label", () => {
   TC_BindClient();
   TC_SetState({ sv: { active: false } });
   try {
-    menu.M_Menu_Main_f();
+    menu.mMenuMainF();
     agent.agentMenuSelect("main.options");
     const open = agent.agentMenu();
     assert(
@@ -298,7 +298,7 @@ Deno.test("agent: menu rows are read and selected by id or label", () => {
       /waiting for a key/,
       "selecting while a key is awaited",
     );
-    menu_dispatch.M_Keydown(inputPort.K_ESCAPE);
+    menu_dispatch.mKeydown(inputPort.K_ESCAPE);
   } finally {
     keyState.keyDest = inputPort.key_game;
     TC_RestoreState();

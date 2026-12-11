@@ -131,7 +131,7 @@ async function unconfirmedLobby() {
   return net.netUnconfirmedLobby() as string | null;
 }
 
-/** As M_HostInBrowser (menu_gameoptions.ts) does for Start Game, and walks off the spawn */
+/** As mHostInBrowser (menu_gameoptions.ts) does for Start Game, and walks off the spawn */
 async function hostRoom(map: string) {
   const page = globalThis as unknown as page_state_t;
   const src = page.__icaroDevSrc;

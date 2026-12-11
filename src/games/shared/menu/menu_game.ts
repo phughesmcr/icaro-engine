@@ -8,9 +8,9 @@
 //
 // The menus call each other in both directions (Options opens Touch, which goes
 // back to Options). A screen imports the ones it opens and goes back through
-// menu_game, so the files don't import each other in a circle.
+// menuGame, so the files don't import each other in a circle.
 
-import type { m_state_t, MenuScreen } from "./menu_state.ts";
+import type { MenuScreen, MState } from "./menu_state.ts";
 
 /** A level of the game options menu (menu.c level_t) */
 export interface MenuLevel {
@@ -49,7 +49,7 @@ export interface MenuPics {
   save: string;
   multiplayer: string;
   /** the multiplayer menu's three rows: join, new game, setup */
-  multiplayer_rows: string;
+  multiplayerRows: string;
   /** the player in the setup menu, recoloured (ClientAssets.translatedPic) */
   player: string;
 }
@@ -59,24 +59,24 @@ export type MenuBind = readonly [command: string, label: string];
 
 export interface MenuGame {
   /** The game's screens, its own and the shared ones. A state without does nothing */
-  screens: Readonly<Partial<Record<m_state_t, MenuScreen>>>;
+  screens: Readonly<Partial<Record<MState, MenuScreen>>>;
   /** Options, Multiplayer, Mods and Quit go back to it */
-  M_Menu_Main_f(): void;
+  mMenuMainF(): void;
   /** Load, Save and Levels go back to it */
-  M_Menu_SinglePlayer_f(): void;
+  mMenuSinglePlayerF(): void;
   /** Join Game, Start Game and Setup go back to it */
-  M_Menu_MultiPlayer_f(): void;
+  mMenuMultiPlayerF(): void;
   /** Keys, Video, Touch and Advanced go back to it */
-  M_Menu_Options_f(): void;
+  mMenuOptionsF(): void;
   /** Options' Credits row opens it */
-  M_Menu_Credits_f(): void;
+  mMenuCreditsF(): void;
   pics: Readonly<MenuPics>;
   /** menu.c bindnames */
   bindnames: readonly MenuBind[];
   rooms: RoomMenuGame;
 }
 
-function M_NoGame(): never {
+function mNoGame(): never {
   throw new Error("menu_game: the game hasn't set its menus (M_InitMenus)");
 }
 
@@ -84,13 +84,13 @@ function M_NoGame(): never {
  * The running game's menus. Until a game sets them there are no screens, so
  * drawing, the mouse and the agent API find nothing to do.
  */
-export let menu_game: MenuGame = {
+export let menuGame: MenuGame = {
   screens: {},
-  M_Menu_Main_f: M_NoGame,
-  M_Menu_SinglePlayer_f: M_NoGame,
-  M_Menu_MultiPlayer_f: M_NoGame,
-  M_Menu_Options_f: M_NoGame,
-  M_Menu_Credits_f: M_NoGame,
+  mMenuMainF: mNoGame,
+  mMenuSinglePlayerF: mNoGame,
+  mMenuMultiPlayerF: mNoGame,
+  mMenuOptionsF: mNoGame,
+  mMenuCreditsF: mNoGame,
   pics: {
     plaque: "",
     options: "",
@@ -98,20 +98,20 @@ export let menu_game: MenuGame = {
     load: "",
     save: "",
     multiplayer: "",
-    multiplayer_rows: "",
+    multiplayerRows: "",
     player: "",
   },
   bindnames: [],
   rooms: {
-    recheck: M_NoGame,
-    episodes: M_NoGame,
-    numEpisodes: M_NoGame,
-    level: M_NoGame,
-    teamplayNames: M_NoGame,
+    recheck: mNoGame,
+    episodes: mNoGame,
+    numEpisodes: mNoGame,
+    level: mNoGame,
+    teamplayNames: mNoGame,
   },
 };
 
-/** M_InitMenus (menu_dispatch.ts) calls it. */
-export function set_menu_game(game: MenuGame): void {
-  menu_game = game;
+/** mInitMenus (menu_dispatch.ts) calls it. */
+export function setMenuGame(game: MenuGame): void {
+  menuGame = game;
 }

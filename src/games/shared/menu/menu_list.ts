@@ -1,6 +1,6 @@
 // Origin: Ironwail Quake/menu.c
 // Ironwail Quake/menu.c (3fa96fe): the list box (menulist_t, M_List_*) and
-// the scrolling ticker (menuticker_t, M_Ticker_*) behind its Levels and Mods
+// the scrolling ticker (MenuTicker, M_Ticker_*) behind its Levels and Mods
 // menus. GPL-2.0.
 //
 // Only the state is here; menu_maps.ts draws it. Differences from Ironwail: the
@@ -29,7 +29,8 @@ const SEARCH_NAV_TIMEOUT = 2.0;
 const SEARCH_ERROR_STATUS_TIMEOUT = 0.25;
 const SEARCH_MAXLEN = 255;
 
-export interface menulist_t {
+/** @see Ironwail Quake/menu.c menulist_t */
+export interface MenuList {
   cursor: number;
   numitems: number;
   viewsize: number;
@@ -40,17 +41,17 @@ export interface menulist_t {
   match: (index: number, text: string) => boolean;
   /** the type-ahead search text and its remaining times, in seconds */
   search: string;
-  search_timeout: number;
-  search_errtimeout: number;
+  searchTimeout: number;
+  searchErrtimeout: number;
 }
 
 /** Plays a menu sound (M_ThrottledSound) */
-export type menulist_sound_t = (name: string) => void;
+export type MenuListSound = (name: string) => void;
 
-export function M_List_New(
+export function mListNew(
   isactive: (index: number) => boolean,
   match: (index: number, text: string) => boolean,
-): menulist_t {
+): MenuList {
   return {
     cursor: 0,
     numitems: 0,
@@ -59,26 +60,29 @@ export function M_List_New(
     isactive,
     match,
     search: "",
-    search_timeout: 0,
-    search_errtimeout: 0,
+    searchTimeout: 0,
+    searchErrtimeout: 0,
   };
 }
 
-export function M_List_ClearSearch(list: menulist_t): void {
+/** @see Ironwail Quake/menu.c M_List_ClearSearch */
+export function mListClearSearch(list: MenuList): void {
   list.search = "";
-  list.search_timeout = 0;
-  list.search_errtimeout = 0;
+  list.searchTimeout = 0;
+  list.searchErrtimeout = 0;
 }
 
-export function M_List_KeepSearchVisible(
-  list: menulist_t,
+/** @see Ironwail Quake/menu.c M_List_KeepSearchVisible */
+export function mListKeepSearchVisible(
+  list: MenuList,
   duration: number,
 ): void {
   if (list.search === "") return;
-  list.search_timeout = Math.max(list.search_timeout, duration);
+  list.searchTimeout = Math.max(list.searchTimeout, duration);
 }
 
-export function M_List_AutoScroll(list: menulist_t): void {
+/** @see Ironwail Quake/menu.c M_List_AutoScroll */
+export function mListAutoScroll(list: MenuList): void {
   if (list.numitems <= list.viewsize) return;
   if (list.cursor < list.scroll) {
     list.scroll = list.cursor;
@@ -94,7 +98,8 @@ export function M_List_AutoScroll(list: menulist_t): void {
   }
 }
 
-export function M_List_CenterCursor(list: menulist_t): void {
+/** @see Ironwail Quake/menu.c M_List_CenterCursor */
+export function mListCenterCursor(list: MenuList): void {
   if (list.cursor < list.viewsize) {
     list.scroll = 0;
     return;
@@ -107,8 +112,9 @@ export function M_List_CenterCursor(list: menulist_t): void {
   list.scroll = Math.max(0, Math.min(scroll, overflow));
 }
 
-export function M_List_SelectNextMatch(
-  list: menulist_t,
+/** @see Ironwail Quake/menu.c M_List_SelectNextMatch */
+export function mListSelectNextMatch(
+  list: MenuList,
   match: ((index: number) => boolean) | null,
   start: number,
   dir: number,
@@ -128,7 +134,7 @@ export function M_List_SelectNextMatch(
     if (!list.isactive(j)) continue;
     if (match === null || match(j)) {
       list.cursor = j;
-      M_List_AutoScroll(list);
+      mListAutoScroll(list);
       return true;
     }
   }
@@ -136,22 +142,24 @@ export function M_List_SelectNextMatch(
   return false;
 }
 
-export function M_List_SelectNextActive(
-  list: menulist_t,
+/** @see Ironwail Quake/menu.c M_List_SelectNextActive */
+export function mListSelectNextActive(
+  list: MenuList,
   start: number,
   dir: number,
   wrap: boolean,
 ): boolean {
-  return M_List_SelectNextMatch(list, null, start, dir, wrap);
+  return mListSelectNextMatch(list, null, start, dir, wrap);
 }
 
-function M_List_SelectNextSearchMatch(
-  list: menulist_t,
+/** @see Ironwail Quake/menu.c M_List_SelectNextSearchMatch */
+function mListSelectNextSearchMatch(
+  list: MenuList,
   start: number,
   dir: number,
 ): boolean {
   const text = list.search.toLowerCase();
-  return M_List_SelectNextMatch(
+  return mListSelectNextMatch(
     list,
     (i) => list.match(i, text),
     start,
@@ -161,37 +169,43 @@ function M_List_SelectNextSearchMatch(
 }
 
 /** The cursor follows the view after it scrolls on its own */
-function M_List_CursorIntoView(list: menulist_t): void {
+function mListCursorIntoView(list: MenuList): void {
   const scroll = list.scroll;
   if (list.cursor < scroll) {
-    M_List_SelectNextActive(list, scroll, 1, false);
+    mListSelectNextActive(list, scroll, 1, false);
   } else if (list.cursor >= scroll + list.viewsize) {
-    M_List_SelectNextActive(list, scroll + list.viewsize - 1, -1, false);
+    mListSelectNextActive(list, scroll + list.viewsize - 1, -1, false);
   }
   list.scroll = scroll;
 }
 
 /** Scrolls by rows (the wheel, or a tap on the rows of dots) */
-export function M_List_Scroll(list: menulist_t, rows: number): void {
+export function mListScroll(list: MenuList, rows: number): void {
   const overflow = Math.max(0, list.numitems - list.viewsize);
   list.scroll = Math.max(0, Math.min(list.scroll + rows, overflow));
-  M_List_CursorIntoView(list);
+  mListCursorIntoView(list);
 }
 
-/** Counts the search's times down by the seconds since the last frame */
-export function M_List_Update(list: menulist_t, frametime: number): void {
-  list.search_errtimeout = Math.max(0, list.search_errtimeout - frametime);
-  if (list.search_timeout > 0) {
-    list.search_timeout -= frametime;
-    if (list.search_timeout <= 0) M_List_ClearSearch(list);
+/**
+ * Counts the search's times down by the seconds since the last frame
+ * @see Ironwail Quake/menu.c M_List_Update
+ */
+export function mListUpdate(list: MenuList, frametime: number): void {
+  list.searchErrtimeout = Math.max(0, list.searchErrtimeout - frametime);
+  if (list.searchTimeout > 0) {
+    list.searchTimeout -= frametime;
+    if (list.searchTimeout <= 0) mListClearSearch(list);
   }
 }
 
-/** Handles a list navigation key; false when the menu should */
-export function M_List_Key(
-  list: menulist_t,
+/**
+ * Handles a list navigation key; false when the menu should
+ * @see Ironwail Quake/menu.c M_List_Key
+ */
+export function mListKey(
+  list: MenuList,
   key: number,
-  sound: menulist_sound_t,
+  sound: MenuListSound,
 ): boolean {
   const overflow = list.numitems - list.viewsize > 0;
   const searching = list.search !== "";
@@ -200,18 +214,18 @@ export function M_List_Key(
     case K_BACKSPACE:
       if (!searching) return false;
       list.search = list.search.slice(0, -1);
-      list.search_timeout = SEARCH_ERASE_TIMEOUT;
+      list.searchTimeout = SEARCH_ERASE_TIMEOUT;
       return true;
 
     case K_ESCAPE:
       if (!searching) return false;
-      M_List_ClearSearch(list);
+      mListClearSearch(list);
       return true;
 
     case K_MWHEELUP:
     case K_MWHEELDOWN:
       if (!overflow) return false;
-      M_List_Scroll(list, key === K_MWHEELUP ? -3 : 3);
+      mListScroll(list, key === K_MWHEELUP ? -3 : 3);
       return true;
 
     case K_HOME:
@@ -235,26 +249,26 @@ export function M_List_Key(
       key === K_END ?
       list.numitems - 1 :
       list.cursor + (down ? 1 : -1);
-    M_List_SelectNextSearchMatch(list, start, down ? 1 : -1);
-    list.search_timeout = SEARCH_NAV_TIMEOUT;
+    mListSelectNextSearchMatch(list, start, down ? 1 : -1);
+    list.searchTimeout = SEARCH_NAV_TIMEOUT;
     return true;
   }
 
   switch (key) {
     case K_HOME:
-      M_List_SelectNextActive(list, 0, 1, false);
+      mListSelectNextActive(list, 0, 1, false);
       list.scroll = 0;
-      M_List_AutoScroll(list);
+      mListAutoScroll(list);
       break;
     case K_END:
-      M_List_SelectNextActive(list, list.numitems - 1, -1, false);
+      mListSelectNextActive(list, list.numitems - 1, -1, false);
       break;
     case K_PGDN: {
       const last = list.cursor - list.scroll < list.viewsize - 1 ?
         list.scroll + list.viewsize - 1 :
         list.cursor + list.viewsize - 1;
-      if (!M_List_SelectNextActive(list, last, 1, false)) {
-        M_List_SelectNextActive(list, list.numitems - 1, -1, false);
+      if (!mListSelectNextActive(list, last, 1, false)) {
+        mListSelectNextActive(list, list.numitems - 1, -1, false);
       }
       break;
     }
@@ -262,27 +276,30 @@ export function M_List_Key(
       const first = list.cursor > list.scroll ?
         list.scroll :
         list.cursor - list.viewsize + 1;
-      if (!M_List_SelectNextActive(list, first, -1, false)) {
-        M_List_SelectNextActive(list, 0, 1, false);
+      if (!mListSelectNextActive(list, first, -1, false)) {
+        mListSelectNextActive(list, 0, 1, false);
       }
       break;
     }
     case K_UPARROW:
-      M_List_SelectNextActive(list, list.cursor - 1, -1, true);
+      mListSelectNextActive(list, list.cursor - 1, -1, true);
       break;
     case K_DOWNARROW:
-      M_List_SelectNextActive(list, list.cursor + 1, 1, true);
+      mListSelectNextActive(list, list.cursor + 1, 1, true);
       break;
   }
 
   return true;
 }
 
-/** A typed character extends the search, if something matches it */
-export function M_List_Char(
-  list: menulist_t,
+/**
+ * A typed character extends the search, if something matches it
+ * @see Ironwail Quake/menu.c M_List_Char
+ */
+export function mListChar(
+  list: MenuList,
   key: number,
-  sound: menulist_sound_t,
+  sound: MenuListSound,
 ): void {
   if (list.numitems <= 0) return;
   // don't allow starting with a space
@@ -291,82 +308,94 @@ export function M_List_Char(
   const previous = list.search;
   if (previous.length < SEARCH_MAXLEN) {
     list.search = previous + String.fromCharCode(key);
-    list.search_timeout = SEARCH_TYPE_TIMEOUT;
+    list.searchTimeout = SEARCH_TYPE_TIMEOUT;
     const start = list.cursor + (previous === "" ? 1 : 0);
-    if (M_List_SelectNextSearchMatch(list, start, 1)) return;
+    if (mListSelectNextSearchMatch(list, start, 1)) return;
   }
 
   list.search = previous;
-  list.search_timeout = SEARCH_ERASE_TIMEOUT;
-  list.search_errtimeout = SEARCH_ERROR_STATUS_TIMEOUT;
+  list.searchTimeout = SEARCH_ERASE_TIMEOUT;
+  list.searchErrtimeout = SEARCH_ERROR_STATUS_TIMEOUT;
   sound("misc/menu2.wav");
 }
 
 /** The scrollbar thumb: its top in pixels and its height in rows */
-export const m_list_thumb = { y: 0, height: 0 };
+export const mListThumb = { y: 0, height: 0 };
 
 /**
- * Fills m_list_thumb; false when the list fits. track is the scrollbar's
+ * Fills mListThumb; false when the list fits. track is the scrollbar's
  * height in 8 pixel cells: the number of rows shown, unless (not in Ironwail)
  * the rows are taller than 8 pixels.
+ * @see Ironwail Quake/menu.c M_List_GetScrollbar
  */
-export function M_List_GetScrollbar(
-  list: menulist_t,
+export function mListGetScrollbar(
+  list: MenuList,
   track: number = list.viewsize,
 ): boolean {
   const { numitems, viewsize, scroll } = list;
   if (numitems <= viewsize) return false;
   const height = Math.max(2, Math.floor(track * viewsize / numitems + 0.5));
-  m_list_thumb.height = height;
-  m_list_thumb.y = Math.floor(
+  mListThumb.height = height;
+  mListThumb.y = Math.floor(
     scroll * 8 / (numitems - viewsize) * (track - height) + 0.5,
   );
   return true;
 }
 
-/** Puts the thumb's middle at yrel, in pixels below the first row */
-export function M_List_UseScrollbar(
-  list: menulist_t,
+/**
+ * Puts the thumb's middle at yrel, in pixels below the first row
+ * @see Ironwail Quake/menu.c M_List_UseScrollbar
+ */
+export function mListUseScrollbar(
+  list: MenuList,
   yrel: number,
   track: number = list.viewsize,
 ): void {
-  if (!M_List_GetScrollbar(list, track)) return;
+  if (!mListGetScrollbar(list, track)) return;
   const overflow = list.numitems - list.viewsize;
-  const range = Math.max(1, (track - m_list_thumb.height) * 8);
+  const range = Math.max(1, (track - mListThumb.height) * 8);
   const scroll = Math.floor(
-    (yrel - m_list_thumb.height * 4) * overflow / range + 0.5,
+    (yrel - mListThumb.height * 4) * overflow / range + 0.5,
   );
   list.scroll = Math.max(0, Math.min(scroll, overflow));
-  M_List_CursorIntoView(list);
+  mListCursorIntoView(list);
 }
 
-export interface menuticker_t {
-  scroll_time: number;
-  scroll_wait_time: number;
+/** @see Ironwail Quake/menu.c menuticker_t */
+export interface MenuTicker {
+  /** @see Ironwail Quake/menu.c menuticker_t.scroll_time */
+  scrollTime: number;
+  /** @see Ironwail Quake/menu.c menuticker_t.scroll_wait_time */
+  scrollWaitTime: number;
 }
 
-export function M_Ticker_Init(ticker: menuticker_t): void {
-  ticker.scroll_time = 0;
-  ticker.scroll_wait_time = 1;
+/** @see Ironwail Quake/menu.c M_Ticker_Init */
+export function mTickerInit(ticker: MenuTicker): void {
+  ticker.scrollTime = 0;
+  ticker.scrollWaitTime = 1;
 }
 
-export function M_Ticker_Update(ticker: menuticker_t, frametime: number): void {
-  if (ticker.scroll_wait_time <= 0) {
-    ticker.scroll_time += frametime;
+/** @see Ironwail Quake/menu.c M_Ticker_Update */
+export function mTickerUpdate(ticker: MenuTicker, frametime: number): void {
+  if (ticker.scrollWaitTime <= 0) {
+    ticker.scrollTime += frametime;
   } else {
-    ticker.scroll_wait_time = Math.max(0, ticker.scroll_wait_time - frametime);
+    ticker.scrollWaitTime = Math.max(0, ticker.scrollWaitTime - frametime);
   }
 }
 
-/** Left and right nudge the scrolling description */
-export function M_Ticker_Key(
-  ticker: menuticker_t,
+/**
+ * Left and right nudge the scrolling description
+ * @see Ironwail Quake/menu.c M_Ticker_Key
+ */
+export function mTickerKey(
+  ticker: MenuTicker,
   key: number,
-  sound: menulist_sound_t,
+  sound: MenuListSound,
 ): boolean {
   if (key !== K_LEFTARROW && key !== K_RIGHTARROW) return false;
-  ticker.scroll_time += key === K_RIGHTARROW ? 0.25 : -0.25;
-  ticker.scroll_wait_time = 1.5;
+  ticker.scrollTime += key === K_RIGHTARROW ? 0.25 : -0.25;
+  ticker.scrollWaitTime = 1.5;
   sound("misc/menu3.wav");
   return true;
 }

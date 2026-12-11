@@ -9,7 +9,7 @@ import {
   drawGetVirtualWidth,
   drawSetCanvasScale,
 } from "../../../core/draw/gl_draw.ts";
-import { qc_services } from "../qc_services.ts";
+import { qcServices } from "../qc_services.ts";
 import type { ClientPic } from "../../../core/game/game_module.ts";
 
 // The virtual screen the menus are laid out on (the UI canvas)
@@ -42,7 +42,7 @@ export const scr_menuscale = {
  * than the whole-number UI scale. A 740x360 phone at DPR 2 gets 3.6
  * instead of 3, so menu rows are a fifth taller under the finger.
  */
-export function M_MenuCanvasScale(): number {
+export function mMenuCanvasScale(): number {
   const touchFit = !(scr_menuscale.value > 0);
   if (touchFit && !touchMenuShown()) {
     return 0;
@@ -62,32 +62,38 @@ export function M_MenuCanvasScale(): number {
 
 // DRAWING HELPERS
 
-/** Draws one solid graphics character */
-export function M_DrawCharacter(cx: number, line: number, num: number): void {
-  qc_services.drawCharacter(
+/**
+ * Draws one solid graphics character
+ * @see WinQuake/menu.c M_DrawCharacter
+ */
+export function mDrawCharacter(cx: number, line: number, num: number): void {
+  qcServices.drawCharacter(
     cx + ((_vid.width - 320) >> 1),
     line + ((_vid.height - 200) >> 1),
     num,
   );
 }
 
-export function M_Print(cx: number, cy: number, str: string): void {
+/** @see WinQuake/menu.c M_Print */
+export function mPrint(cx: number, cy: number, str: string): void {
   for (let i = 0; i < str.length; i++) {
-    M_DrawCharacter(cx, cy, str.charCodeAt(i) + 128);
+    mDrawCharacter(cx, cy, str.charCodeAt(i) + 128);
     cx += 8;
   }
 }
 
-export function M_PrintWhite(cx: number, cy: number, str: string): void {
+/** @see WinQuake/menu.c M_PrintWhite */
+export function mPrintWhite(cx: number, cy: number, str: string): void {
   for (let i = 0; i < str.length; i++) {
-    M_DrawCharacter(cx, cy, str.charCodeAt(i));
+    mDrawCharacter(cx, cy, str.charCodeAt(i));
     cx += 8;
   }
 }
 
-export function M_DrawTransPic(x: number, y: number, pic: ClientPic): void {
+/** @see WinQuake/menu.c M_DrawTransPic */
+export function mDrawTransPic(x: number, y: number, pic: ClientPic): void {
   if (pic !== null) {
-    qc_services.drawTransPic(
+    qcServices.drawTransPic(
       x + ((_vid.width - 320) >> 1),
       y + ((_vid.height - 200) >> 1),
       pic,
@@ -95,7 +101,7 @@ export function M_DrawTransPic(x: number, y: number, pic: ClientPic): void {
   }
 }
 
-export function M_DrawSubPic(
+export function mDrawSubPic(
   x: number,
   y: number,
   pic: ClientPic,
@@ -103,7 +109,7 @@ export function M_DrawSubPic(
   srcH: number,
 ): void {
   if (pic !== null) {
-    qc_services.drawSubPic(
+    qcServices.drawSubPic(
       x + ((_vid.width - 320) >> 1),
       y + ((_vid.height - 200) >> 1),
       pic,
@@ -113,9 +119,10 @@ export function M_DrawSubPic(
   }
 }
 
-export function M_DrawPic(x: number, y: number, pic: ClientPic): void {
+/** @see WinQuake/menu.c M_DrawPic */
+export function mDrawPic(x: number, y: number, pic: ClientPic): void {
   if (pic !== null) {
-    qc_services.drawPic(
+    qcServices.drawPic(
       x + ((_vid.width - 320) >> 1),
       y + ((_vid.height - 200) >> 1),
       pic,
@@ -123,13 +130,14 @@ export function M_DrawPic(x: number, y: number, pic: ClientPic): void {
   }
 }
 
-export function M_DrawTransPicTranslate(
+/** @see WinQuake/menu.c M_DrawTransPicTranslate */
+export function mDrawTransPicTranslate(
   x: number,
   y: number,
   pic: ClientPic,
 ): void {
   if (pic != null) {
-    qc_services.drawTransPicTranslate(
+    qcServices.drawTransPicTranslate(
       x + ((_vid.width - 320) >> 1),
       y + ((_vid.height - 200) >> 1),
       pic,
@@ -138,7 +146,8 @@ export function M_DrawTransPicTranslate(
   }
 }
 
-export function M_DrawTextBox(
+/** @see WinQuake/menu.c M_DrawTextBox */
+export function mDrawTextBox(
   x: number,
   y: number,
   width: number,
@@ -150,50 +159,50 @@ export function M_DrawTextBox(
   // draw left side
   cx = x;
   cy = y;
-  p = qc_services.drawCachePic("gfx/box_tl.lmp");
-  M_DrawTransPic(cx, cy, p);
-  p = qc_services.drawCachePic("gfx/box_ml.lmp");
+  p = qcServices.drawCachePic("gfx/box_tl.lmp");
+  mDrawTransPic(cx, cy, p);
+  p = qcServices.drawCachePic("gfx/box_ml.lmp");
   for (n = 0; n < lines; n++) {
     cy += 8;
-    M_DrawTransPic(cx, cy, p);
+    mDrawTransPic(cx, cy, p);
   }
 
-  p = qc_services.drawCachePic("gfx/box_bl.lmp");
-  M_DrawTransPic(cx, cy + 8, p);
+  p = qcServices.drawCachePic("gfx/box_bl.lmp");
+  mDrawTransPic(cx, cy + 8, p);
 
   // draw middle
   cx += 8;
   while (width > 0) {
     cy = y;
-    p = qc_services.drawCachePic("gfx/box_tm.lmp");
-    M_DrawTransPic(cx, cy, p);
-    p = qc_services.drawCachePic("gfx/box_mm.lmp");
+    p = qcServices.drawCachePic("gfx/box_tm.lmp");
+    mDrawTransPic(cx, cy, p);
+    p = qcServices.drawCachePic("gfx/box_mm.lmp");
     for (n = 0; n < lines; n++) {
       cy += 8;
       if (n === 1) {
-        p = qc_services.drawCachePic("gfx/box_mm2.lmp");
+        p = qcServices.drawCachePic("gfx/box_mm2.lmp");
       }
-      M_DrawTransPic(cx, cy, p);
+      mDrawTransPic(cx, cy, p);
     }
 
-    p = qc_services.drawCachePic("gfx/box_bm.lmp");
-    M_DrawTransPic(cx, cy + 8, p);
+    p = qcServices.drawCachePic("gfx/box_bm.lmp");
+    mDrawTransPic(cx, cy + 8, p);
     width -= 2;
     cx += 16;
   }
 
   // draw right side
   cy = y;
-  p = qc_services.drawCachePic("gfx/box_tr.lmp");
-  M_DrawTransPic(cx, cy, p);
-  p = qc_services.drawCachePic("gfx/box_mr.lmp");
+  p = qcServices.drawCachePic("gfx/box_tr.lmp");
+  mDrawTransPic(cx, cy, p);
+  p = qcServices.drawCachePic("gfx/box_mr.lmp");
   for (n = 0; n < lines; n++) {
     cy += 8;
-    M_DrawTransPic(cx, cy, p);
+    mDrawTransPic(cx, cy, p);
   }
 
-  p = qc_services.drawCachePic("gfx/box_br.lmp");
-  M_DrawTransPic(cx, cy + 8, p);
+  p = qcServices.drawCachePic("gfx/box_br.lmp");
+  mDrawTransPic(cx, cy + 8, p);
 }
 
 // TRANSLATION TABLE (for player color)
@@ -204,7 +213,8 @@ const BOTTOM_RANGE = 96;
 const identityTable = new Uint8Array(256);
 const translationTable = new Uint8Array(256);
 
-export function M_BuildTranslationTable(top: number, bottom: number): void {
+/** @see WinQuake/menu.c M_BuildTranslationTable */
+export function mBuildTranslationTable(top: number, bottom: number): void {
   for (let j = 0; j < 256; j++) {
     identityTable[j] = j;
   }
@@ -236,7 +246,8 @@ export function M_BuildTranslationTable(top: number, bottom: number): void {
 
 const SLIDER_RANGE = 10;
 
-export function M_DrawSlider(x: number, y: number, range: number): void {
+/** @see WinQuake/menu.c M_DrawSlider */
+export function mDrawSlider(x: number, y: number, range: number): void {
   if (range < 0) {
     range = 0;
   }
@@ -244,29 +255,31 @@ export function M_DrawSlider(x: number, y: number, range: number): void {
     range = 1;
   }
 
-  M_DrawCharacter(x - 8, y, 128);
+  mDrawCharacter(x - 8, y, 128);
   for (let i = 0; i < SLIDER_RANGE; i++) {
-    M_DrawCharacter(x + i * 8, y, 129);
+    mDrawCharacter(x + i * 8, y, 129);
   }
-  M_DrawCharacter(x + SLIDER_RANGE * 8, y, 130);
-  M_DrawCharacter(x + Math.floor((SLIDER_RANGE - 1) * 8 * range), y, 131);
+  mDrawCharacter(x + SLIDER_RANGE * 8, y, 130);
+  mDrawCharacter(x + Math.floor((SLIDER_RANGE - 1) * 8 * range), y, 131);
 }
 
-export function M_DrawCheckbox(
+/** @see WinQuake/menu.c M_DrawCheckbox */
+export function mDrawCheckbox(
   x: number,
   y: number,
   on: boolean,
 ): void {
   if (on) {
-    M_Print(x, y, "on");
+    mPrint(x, y, "on");
   } else {
-    M_Print(x, y, "off");
+    mPrint(x, y, "off");
   }
 }
 
-export function M_DrawEllipsisBar(x: number, y: number, cols: number): void {
+/** @see Ironwail Quake/menu.c M_DrawEllipsisBar */
+export function mDrawEllipsisBar(x: number, y: number, cols: number): void {
   while (cols > 0) {
-    M_DrawCharacter(x, y, 46 | 128); // '.'
+    mDrawCharacter(x, y, 46 | 128); // '.'
     cols -= 2;
     x += 16;
   }
@@ -274,7 +287,7 @@ export function M_DrawEllipsisBar(x: number, y: number, cols: number): void {
 
 // Row of an evenly spaced list under menu y, or -1. Within slack units
 // above or below the list, the nearest end row.
-export function M_RowAt(
+export function mRowAt(
   vy: number,
   top: number,
   height: number,
@@ -295,7 +308,7 @@ export function M_RowAt(
 }
 
 // Row of a cursor table (setup, game options) under menu y, or -1
-export function M_TableRowAt(
+export function mTableRowAt(
   vy: number,
   table: readonly number[],
   count: number,
@@ -313,6 +326,6 @@ export function M_TableRowAt(
 // 72px. Taps from the left cap on map to a position along it.
 export const SLIDER_TAP_LEFT = 208;
 
-export function M_SliderTapFraction(vx: number): number {
+export function mSliderTapFraction(vx: number): number {
   return Math.min(Math.max((vx - 220) / ((SLIDER_RANGE - 1) * 8), 0), 1);
 }

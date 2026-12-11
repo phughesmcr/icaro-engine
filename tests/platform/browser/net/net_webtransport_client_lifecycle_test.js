@@ -151,7 +151,7 @@ Deno.test("client and server complete the handshake and exchange messages", asyn
 });
 
 Deno.test("an accepted connection clears the Join menu error return", async () => {
-  // Set m_return_onerror the way the player does: Join on a room list.
+  // Set mReturnOnerror the way the player does: Join on a room list.
   const cmd = await import("../../../../src/core/console/cmd.ts");
   const menu = await import("../../../../src/games/quake/menu.ts");
   const menu_dispatch = await import(
@@ -192,7 +192,7 @@ Deno.test("an accepted connection clears the Join menu error return", async () =
     });
     cmd.cmdExecuteString("menu_lanconfig");
     await delay(0);
-    menu_dispatch.M_Keydown(inputPort.K_ENTER);
+    menu_dispatch.mKeydown(inputPort.K_ENTER);
     assert(
       menu_join.mShouldReturnOnError() === true,
       "Join sets the error return",

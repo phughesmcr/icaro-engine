@@ -47,9 +47,9 @@ import {
 import { default_cfg } from "./default_cfg.ts";
 import { ICARO_GAME_QUAKE } from "../shared/protocol.ts";
 import {
-  Room_ApplyExitRules,
-  Room_ApplyGameOptions,
-  Room_ExitRuleValues,
+  roomApplyExitRules,
+  roomApplyGameOptions,
+  roomExitRuleValues,
 } from "../shared/room_rules.ts";
 import { hostCheatAllowed } from "../../core/host/host_cmd.ts";
 import { hostState } from "../../core/host/host_state.ts";
@@ -67,9 +67,9 @@ export const quakeGame: GameModule = {
   assets: quakeAssets,
   defaultCfg: default_cfg,
   roomRules: {
-    applyGameOptions: Room_ApplyGameOptions,
-    exitRuleValues: Room_ExitRuleValues,
-    applyExitRules: Room_ApplyExitRules,
+    applyGameOptions: roomApplyGameOptions,
+    exitRuleValues: roomExitRuleValues,
+    applyExitRules: roomApplyExitRules,
   },
   initCommands() {
     cmdAddCommand("give", Host_Give_f, CLIENT_OK);

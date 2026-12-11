@@ -10,13 +10,13 @@ import {
   IT_QUAD,
   IT_SUIT,
 } from "./quakedef.ts";
-import { M_Init, M_LoadPics, M_Menu_Main_f } from "./menu.ts";
+import { M_Init, M_LoadPics, mMenuMainF } from "./menu.ts";
 import {
-  M_AgentState,
-  M_Draw,
-  M_Keydown,
-  M_KeyRepeats,
-  M_ToggleMenu_f,
+  mAgentState,
+  mDraw,
+  mKeydown,
+  mKeyRepeats,
+  mToggleMenuF,
 } from "../shared/menu/menu_dispatch.ts";
 import {
   mConnectionError,
@@ -40,7 +40,7 @@ import {
   scrModalMessage,
   scrUpdateScreen,
 } from "../../core/draw/gl_screen.ts";
-import { qc_services } from "../shared/qc_services.ts";
+import { qcServices } from "../shared/qc_services.ts";
 import { quakeTempEntities } from "../shared/cl_tent.ts";
 import { ICARO_GAME_QUAKE } from "../shared/protocol.ts";
 import { quakeAgent } from "./agent_game.ts";
@@ -99,11 +99,11 @@ const quakeClient: GameClient = {
   initMenus: M_Init,
   initScreen: SCR_InitHud,
   initHud: Sbar_Init,
-  keydown: M_Keydown,
-  keyRepeats: M_KeyRepeats,
-  toggleMenu: M_ToggleMenu_f,
-  menuMain: M_Menu_Main_f,
-  menuState: M_AgentState,
+  keydown: mKeydown,
+  keyRepeats: mKeyRepeats,
+  toggleMenu: mToggleMenuF,
+  menuMain: mMenuMainF,
+  menuState: mAgentState,
   loadPics: M_LoadPics,
   shouldReturnOnError: mShouldReturnOnError,
   connectionError: mConnectionError,
@@ -113,7 +113,7 @@ const quakeClient: GameClient = {
   drawHud: SCR_DrawSbar,
   drawIntermission: Sbar_IntermissionOverlay,
   drawFinale: Sbar_FinaleOverlay,
-  drawMenu: M_Draw,
+  drawMenu: mDraw,
   powerupCshift: vCalcPowerupCshift,
   hidesViewModel: V_HidesViewModel,
   updateScreen: scrUpdateScreen,
@@ -131,7 +131,7 @@ const quakeClient: GameClient = {
 export function createQuakeClient(
   services: Partial<ClientServices>,
 ): GameClient {
-  Object.assign(qc_services, services);
+  Object.assign(qcServices, services);
   return quakeClient;
 }
 

@@ -3,7 +3,7 @@ import {
   makeInputDom,
   withFakeGlobals,
 } from "../../../support/fake_input_dom.js";
-import { menu_state } from "../../../../src/games/shared/menu/menu_state.ts";
+import { menuState } from "../../../../src/games/shared/menu/menu_state.ts";
 import { cmdState } from "../../../../src/core/console/cmd_state.ts";
 import { cvarState } from "../../../../src/core/console/cvar_state.ts";
 import { tlState } from "../../../../src/platform/browser/touch/touch_layout.ts";
@@ -441,12 +441,12 @@ Deno.test("Touch Controls menu: Enter on Edit Layout opens the editor, the arrow
 
     // Options row 14 opens Touch Controls
     cmd.cmdExecuteString("menu_options");
-    for (let i = 0; i < 64 && menu_dispatch.M_AgentState().cursor !== 14; i++) {
-      menu_dispatch.M_Keydown(inputPort.K_DOWNARROW);
+    for (let i = 0; i < 64 && menu_dispatch.mAgentState().cursor !== 14; i++) {
+      menu_dispatch.mKeydown(inputPort.K_DOWNARROW);
     }
-    menu_dispatch.M_Keydown(inputPort.K_ENTER);
+    menu_dispatch.mKeydown(inputPort.K_ENTER);
     assertEqual(
-      menu_state.m_state,
+      menuState.mState,
       menu_state_ns.m_touch,
       "Touch Controls open",
     );
@@ -458,27 +458,27 @@ Deno.test("Touch Controls menu: Enter on Edit Layout opens the editor, the arrow
     }
     let row = -1;
     for (let i = 0; i < 64 && row < 0; i++) {
-      menu_dispatch.M_Keydown(inputPort.K_ENTER);
+      menu_dispatch.mKeydown(inputPort.K_ENTER);
       cmd.cbufExecute();
-      if (opened > 0) row = menu_dispatch.M_AgentState().cursor;
-      else menu_dispatch.M_Keydown(inputPort.K_DOWNARROW);
+      if (opened > 0) row = menu_dispatch.mAgentState().cursor;
+      else menu_dispatch.mKeydown(inputPort.K_DOWNARROW);
     }
     assertEqual(opened, 1, "a row opens the editor");
     assertEqual(
-      menu_state.m_state,
+      menuState.mState,
       menu_state_ns.m_touch,
       "still in Touch Controls",
     );
-    menu_dispatch.M_Keydown(inputPort.K_LEFTARROW);
-    menu_dispatch.M_Keydown(inputPort.K_RIGHTARROW);
+    menu_dispatch.mKeydown(inputPort.K_LEFTARROW);
+    menu_dispatch.mKeydown(inputPort.K_RIGHTARROW);
     cmd.cbufExecute();
     assertEqual(opened, 1, "arrows don't open it");
     assertEqual(
-      menu_dispatch.M_AgentState().cursor,
+      menu_dispatch.mAgentState().cursor,
       row,
       "arrows don't move the row",
     );
-    menu_dispatch.M_Keydown(inputPort.K_ENTER);
+    menu_dispatch.mKeydown(inputPort.K_ENTER);
     cmd.cbufExecute();
     assertEqual(opened, 2, "Enter opens it again");
   } finally {

@@ -15,7 +15,7 @@ const sprintf_ns = await import("../src/core/console/sprintf.ts");
 const sbar = await import("../src/games/quake/sbar.ts");
 const gl_screen = await import("../src/core/draw/gl_screen.ts");
 const scrState = await import("../src/core/draw/scr_state.ts");
-import { menu_state } from "../src/games/shared/menu/menu_state.ts";
+import { menuState } from "../src/games/shared/menu/menu_state.ts";
 const menu = await import("../src/games/quake/menu.ts");
 const menu_dispatch = await import("../src/games/shared/menu/menu_dispatch.ts");
 const menu_state_ns = await import("../src/games/shared/menu/menu_state.ts");
@@ -232,7 +232,7 @@ Deno.test("New Game asks for confirmation while a server is active", () => {
   try {
     // answer no: nothing happens, menu stays up
     cmd.cmdExecuteString("menu_singleplayer");
-    menu_dispatch.M_Keydown(inputPort.K_ENTER);
+    menu_dispatch.mKeydown(inputPort.K_ENTER);
     assertEqual(keys.keyModalActive(), true, "dialog shown");
     keys.keyEvent(97, true); // 'a' is ignored
     keys.keyEvent(97, false);
@@ -245,7 +245,7 @@ Deno.test("New Game asks for confirmation while a server is active", () => {
     assertEqual(keyState.keyDest, inputPort.key_menu, "menu still up");
 
     // answer yes: the new game starts
-    menu_dispatch.M_Keydown(inputPort.K_ENTER);
+    menu_dispatch.mKeydown(inputPort.K_ENTER);
     keys.keyEvent(121, true); // 'y'
     keys.keyEvent(121, false);
     cmd.cbufExecute();
@@ -263,7 +263,7 @@ Deno.test("Escape cancels the New Game confirmation", () => {
   const restore = serverActive();
   try {
     cmd.cmdExecuteString("menu_singleplayer");
-    menu_dispatch.M_Keydown(inputPort.K_ENTER);
+    menu_dispatch.mKeydown(inputPort.K_ENTER);
     keys.keyEvent(inputPort.K_ESCAPE, true);
     keys.keyEvent(inputPort.K_ESCAPE, false);
     cmd.cbufExecute();
@@ -284,13 +284,13 @@ function modalChoiceY() {
 function tapModal(dx) {
   const w = draw.drawGetVirtualWidth();
   const h = draw.drawGetVirtualHeight();
-  menu_dispatch.M_TouchInput((w >> 1) + dx, modalChoiceY(), w, h);
+  menu_dispatch.mTouchInput((w >> 1) + dx, modalChoiceY(), w, h);
 }
 
 function tapQuit(vx, vy) {
   const w = draw.drawGetVirtualWidth();
   const h = draw.drawGetVirtualHeight();
-  menu_dispatch.M_TouchInput(vx + (w - 320) / 2, vy + (h - 200) / 2, w, h);
+  menu_dispatch.mTouchInput(vx + (w - 320) / 2, vy + (h - 200) / 2, w, h);
 }
 
 function withNewGameMenu(fn) {
@@ -329,7 +329,7 @@ function withNewGameMenu(fn) {
 Deno.test("touch answers the dialog on YES or NO, but not straight after it opens", () => {
   withNewGameMenu((clock) => {
     cmd.cmdExecuteString("menu_singleplayer");
-    menu_dispatch.M_Keydown(inputPort.K_ENTER);
+    menu_dispatch.mKeydown(inputPort.K_ENTER);
 
     clock.now += 0.1; // second click of a double click
     tapModal(-30);
@@ -338,8 +338,8 @@ Deno.test("touch answers the dialog on YES or NO, but not straight after it open
     clock.now += 1;
     const w = draw.drawGetVirtualWidth();
     const h = draw.drawGetVirtualHeight();
-    menu_dispatch.M_TouchInput(w >> 1, 2, w, h); // top of the screen
-    menu_dispatch.M_TouchInput(w >> 1, h - 2, w, h); // bottom
+    menu_dispatch.mTouchInput(w >> 1, 2, w, h); // top of the screen
+    menu_dispatch.mTouchInput(w >> 1, h - 2, w, h); // bottom
     tapModal(-100); // left of YES
     assertEqual(
       keys.keyModalActive(),
@@ -352,7 +352,7 @@ Deno.test("touch answers the dialog on YES or NO, but not straight after it open
     assertEqual(keys.keyModalActive(), false, "NO tap answers");
     assertEqual(issued.length, 0, "no new game on NO");
 
-    menu_dispatch.M_Keydown(inputPort.K_ENTER);
+    menu_dispatch.mKeydown(inputPort.K_ENTER);
     clock.now += 1;
     tapModal(-30); // YES
     cmd.cbufExecute();
@@ -409,29 +409,29 @@ Deno.test("quit menu: NO by default, arrows and Enter, y disconnects, touch on Y
   withNewGameMenu((clock) => {
     // Enter on the default NO: back to the main menu, nothing issued
     cmd.cmdExecuteString("menu_quit");
-    assertEqual(menu_state.m_state, menu_state_ns.m_quit, "quit menu up");
-    menu_dispatch.M_Keydown(inputPort.K_ENTER);
+    assertEqual(menuState.mState, menu_state_ns.m_quit, "quit menu up");
+    menu_dispatch.mKeydown(inputPort.K_ENTER);
     cmd.cbufExecute();
-    assertEqual(menu_state.m_state, menu_state_ns.m_main, "NO: main menu");
+    assertEqual(menuState.mState, menu_state_ns.m_main, "NO: main menu");
     assertEqual(issued.length, 0, "NO: no disconnect");
 
     // An arrow selects YES: Enter disconnects and shows the main menu
     cmd.cmdExecuteString("menu_quit");
-    menu_dispatch.M_Keydown(inputPort.K_DOWNARROW);
-    menu_dispatch.M_Keydown(inputPort.K_ENTER);
+    menu_dispatch.mKeydown(inputPort.K_DOWNARROW);
+    menu_dispatch.mKeydown(inputPort.K_ENTER);
     cmd.cbufExecute();
     assertEqual(issued.join(","), "disconnect", "YES disconnects");
-    assertEqual(menu_state.m_state, menu_state_ns.m_main, "YES: main menu");
+    assertEqual(menuState.mState, menu_state_ns.m_main, "YES: main menu");
     assertEqual(keyState.keyDest, inputPort.key_menu, "menu still up");
 
     // 'y' answers yes and 'n' no, as in C
     issued.length = 0;
     cmd.cmdExecuteString("menu_quit");
-    menu_dispatch.M_Keydown(110);
+    menu_dispatch.mKeydown(110);
     cmd.cbufExecute();
     assertEqual(issued.length, 0, "n: no disconnect");
     cmd.cmdExecuteString("menu_quit");
-    menu_dispatch.M_Keydown(89); // 'Y'
+    menu_dispatch.mKeydown(89); // 'Y'
     cmd.cbufExecute();
     assertEqual(issued.join(","), "disconnect", "Y disconnects");
 
@@ -440,18 +440,18 @@ Deno.test("quit menu: NO by default, arrows and Enter, y disconnects, touch on Y
     cmd.cmdExecuteString("menu_quit");
     clock.now += 0.1;
     tapQuit(130, 112); // YES, too soon
-    assertEqual(menu_state.m_state, menu_state_ns.m_quit, "early tap ignored");
+    assertEqual(menuState.mState, menu_state_ns.m_quit, "early tap ignored");
     clock.now += 1;
     tapQuit(160, 20); // top half
     tapQuit(160, 180); // bottom half
     assertEqual(
-      menu_state.m_state,
+      menuState.mState,
       menu_state_ns.m_quit,
       "taps away from the choices ignored",
     );
     tapQuit(180, 112); // NO
     cmd.cbufExecute();
-    assertEqual(menu_state.m_state, menu_state_ns.m_main, "NO tap: main menu");
+    assertEqual(menuState.mState, menu_state_ns.m_main, "NO tap: main menu");
     assertEqual(issued.length, 0, "NO tap: no disconnect");
 
     cmd.cmdExecuteString("menu_quit");
@@ -471,31 +471,31 @@ Deno.test("yes/no prompts: the mouse selects YES or NO, the wheel does not", () 
       const w = draw.drawGetVirtualWidth();
       const h = draw.drawGetVirtualHeight();
       const moveQuit = (vx, vy) =>
-        menu_dispatch.M_Mousemove(vx + (w - 320) / 2, vy + (h - 200) / 2, w, h);
+        menu_dispatch.mMousemove(vx + (w - 320) / 2, vy + (h - 200) / 2, w, h);
 
       // Quit menu: hovering YES selects it, the wheel doesn't toggle it
       cmd.cmdExecuteString("menu_quit");
-      menu_dispatch.M_Keydown(inputPort.K_MWHEELDOWN);
-      menu_dispatch.M_Keydown(inputPort.K_ENTER);
+      menu_dispatch.mKeydown(inputPort.K_MWHEELDOWN);
+      menu_dispatch.mKeydown(inputPort.K_ENTER);
       cmd.cbufExecute();
       assertEqual(issued.length, 0, "wheel left NO selected");
 
       cmd.cmdExecuteString("menu_quit");
       moveQuit(130, 112); // YES
-      menu_dispatch.M_Keydown(inputPort.K_ENTER);
+      menu_dispatch.mKeydown(inputPort.K_ENTER);
       cmd.cbufExecute();
       assertEqual(issued.join(","), "disconnect", "hovered YES taken");
 
       // scrModalMessage: hovering moves the choice both ways
       issued.length = 0;
       cmd.cmdExecuteString("menu_singleplayer");
-      menu_dispatch.M_Keydown(inputPort.K_ENTER);
+      menu_dispatch.mKeydown(inputPort.K_ENTER);
       clock.now += 1;
-      menu_dispatch.M_Mousemove((w >> 1) - 30, modalChoiceY(), w, h);
+      menu_dispatch.mMousemove((w >> 1) - 30, modalChoiceY(), w, h);
       assertEqual(keys.keyModalYes(), true, "hover YES");
-      menu_dispatch.M_Mousemove((w >> 1) + 20, modalChoiceY(), w, h);
+      menu_dispatch.mMousemove((w >> 1) + 20, modalChoiceY(), w, h);
       assertEqual(keys.keyModalYes(), false, "hover NO");
-      menu_dispatch.M_Mousemove((w >> 1) - 30, 2, w, h);
+      menu_dispatch.mMousemove((w >> 1) - 30, 2, w, h);
       assertEqual(
         keys.keyModalYes(),
         false,
@@ -513,14 +513,14 @@ Deno.test("quit YES on the title screen leaves the demo loop alone", () => {
     const restoreSv = TC_Set(sv, { active: false });
     try {
       cmd.cmdExecuteString("menu_quit");
-      menu_dispatch.M_Keydown(121); // 'y'
+      menu_dispatch.mKeydown(121); // 'y'
       cmd.cbufExecute();
       assertEqual(issued.length, 0, "no disconnect during the demo");
-      assertEqual(menu_state.m_state, menu_state_ns.m_main, "main menu");
+      assertEqual(menuState.mState, menu_state_ns.m_main, "main menu");
 
       cls.demoplayback = false; // a client in a remote game
       cmd.cmdExecuteString("menu_quit");
-      menu_dispatch.M_Keydown(121);
+      menu_dispatch.mKeydown(121);
       cmd.cbufExecute();
       assertEqual(issued.join(","), "disconnect", "remote game: disconnect");
     } finally {
@@ -541,15 +541,15 @@ Deno.test("the Options menu has a CD Music Volume slider", () => {
 
     cmd.cmdExecuteString("menu_options");
     for (let i = 0; i < 7; i++) {
-      menu_dispatch.M_Keydown(inputPort.K_DOWNARROW);
+      menu_dispatch.mKeydown(inputPort.K_DOWNARROW);
     }
-    menu_dispatch.M_Keydown(inputPort.K_RIGHTARROW);
+    menu_dispatch.mKeydown(inputPort.K_RIGHTARROW);
     assertEqual(Math.round(sound.bgmvolume.value * 10), 6, "bgmvolume up");
-    menu_dispatch.M_Keydown(inputPort.K_LEFTARROW);
-    menu_dispatch.M_Keydown(inputPort.K_LEFTARROW);
+    menu_dispatch.mKeydown(inputPort.K_LEFTARROW);
+    menu_dispatch.mKeydown(inputPort.K_LEFTARROW);
     assertEqual(Math.round(sound.bgmvolume.value * 10), 4, "bgmvolume down");
   } finally {
-    menu_dispatch.M_Keydown(inputPort.K_ESCAPE);
+    menu_dispatch.mKeydown(inputPort.K_ESCAPE);
     cvar.cvarSet("bgmvolume", old);
   }
 });
@@ -562,8 +562,8 @@ Deno.test("the Keys menu refuses to bind backtick", () => {
     keybindings.fill(null);
 
     cmd.cmdExecuteString("menu_keys");
-    menu_dispatch.M_Keydown(inputPort.K_ENTER);
-    menu_dispatch.M_Keydown(96); // '`'
+    menu_dispatch.mKeydown(inputPort.K_ENTER);
+    menu_dispatch.mKeydown(96); // '`'
     cmd.cbufExecute();
     assertEqual(keybindings[96], null, "backtick unbound");
   } finally {

@@ -56,10 +56,10 @@ import {
 } from "../../../src/core/agent/agent.ts";
 import { default_cfg } from "../../../src/games/icaro/default_cfg.ts";
 import {
-  M_AgentState,
-  M_MenuRows,
+  mAgentState,
+  mMenuRows,
 } from "../../../src/games/shared/menu/menu_dispatch.ts";
-import { menu_game } from "../../../src/games/shared/menu/menu_game.ts";
+import { menuGame } from "../../../src/games/shared/menu/menu_game.ts";
 import {
   m_credits,
   m_gameoptions,
@@ -70,9 +70,9 @@ import {
   m_options,
   m_quit,
   m_save,
-  menu_state,
+  menuState,
 } from "../../../src/games/shared/menu/menu_state.ts";
-import { qc_services } from "../../../src/games/shared/qc_services.ts";
+import { qcServices } from "../../../src/games/shared/qc_services.ts";
 
 const printed = [];
 conSetAgentHook((txt) => printed.push(txt));
@@ -88,25 +88,25 @@ function press(key) {
   keyEvent(key, false);
 }
 
-const labels = () => M_MenuRows().map((row) => row.label).join(", ");
+const labels = () => mMenuRows().map((row) => row.label).join(", ");
 
 /** Opens the main menu and chooses the row with this label. */
 function choose(label) {
   cmdExecuteString("menu_main", srcCommand);
-  const target = M_MenuRows().findIndex((row) => row.label === label);
+  const target = mMenuRows().findIndex((row) => row.label === label);
   assert(target >= 0, "no row " + label + " in " + labels());
-  for (let i = 0; i < 10 && M_AgentState().cursor !== target; i++) {
+  for (let i = 0; i < 10 && mAgentState().cursor !== target; i++) {
     press(K_DOWNARROW);
   }
-  assertEqual(M_AgentState().cursor, target, "the cursor reaches " + label);
+  assertEqual(mAgentState().cursor, target, "the cursor reaches " + label);
   press(K_ENTER);
 }
 
 /** What fn draws: how many pictures, and the characters and strings. */
 function drawn(fn) {
-  const saved = { ...qc_services };
+  const saved = { ...qcServices };
   const out = { pics: 0, subpics: [], text: "", strings: [] };
-  Object.assign(qc_services, {
+  Object.assign(qcServices, {
     drawPic: () => out.pics++,
     drawTransPic: () => out.pics++,
     drawSubPic: (_x, _y, _pic, srcY) => out.subpics.push(srcY),
@@ -116,7 +116,7 @@ function drawn(fn) {
   try {
     fn();
   } finally {
-    Object.assign(qc_services, saved);
+    Object.assign(qcServices, saved);
   }
   return out;
 }
@@ -229,24 +229,24 @@ Deno.test("icaro: each main menu row opens its screen, and escape leaves it", ()
     ]
   ) {
     choose(label);
-    assertEqual(menu_state.m_state, state, label + "'s screen");
+    assertEqual(menuState.mState, state, label + "'s screen");
     drawn(() => client.drawMenu());
     press(K_ESCAPE);
-    assertEqual(menu_state.m_state, m_main, "escape from " + label);
+    assertEqual(menuState.mState, m_main, "escape from " + label);
   }
 
   choose("Continue");
-  assertEqual(menu_state.m_state, m_none, "Continue closes the menu");
+  assertEqual(menuState.mState, m_none, "Continue closes the menu");
   assertEqual(keyState.keyDest, key_game, "and goes back to the game");
 
   cmdExecuteString("menu_credits", srcCommand);
-  assertEqual(menu_state.m_state, m_credits, "credits");
+  assertEqual(menuState.mState, m_credits, "credits");
   assert(
     drawn(() => client.drawMenu()).text.includes("Icaro Engine"),
     "the credits name the engine",
   );
   press(K_ESCAPE);
-  assertEqual(menu_state.m_state, m_options, "credits go back to Options");
+  assertEqual(menuState.mState, m_options, "credits go back to Options");
   press(K_ESCAPE);
   press(K_ESCAPE);
   assertEqual(keyState.keyDest, key_game, "escape closes the main menu");
@@ -272,8 +272,8 @@ Deno.test("icaro: the main menu draws the rows that show, from the base's art", 
 
 Deno.test("icaro: a room can start on any mounted map", () => {
   cmdExecuteString("menu_gameoptions", srcCommand);
-  assertEqual(menu_state.m_state, m_gameoptions, "screen");
-  const { rooms } = menu_game;
+  assertEqual(menuState.mState, m_gameoptions, "screen");
+  const { rooms } = menuGame;
   const [episode] = rooms.episodes();
   const names = [];
   for (let i = 0; i < episode.levels; i++) names.push(rooms.level(i).name);
