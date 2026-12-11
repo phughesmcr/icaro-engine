@@ -876,6 +876,8 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 - **Part 27 (#954):** the older effect names (`t_rocket` and the rest),
   `r_partredirect`, `r_part namespace` with weak configs, and
   `te_explosion2_<start>_<length>` recoloured from `te_explosion2`.
+- **Part 28:** `r_part_density`, `r_bouncysparks`,
+  `r_particle_tracelimit` and `r_partinfo`.
 
 #### N16. Rain and snow (`DP_TE_PARTICLERAIN`, `DP_TE_PARTICLESNOW`) **Fixed (#878, #892)**
 

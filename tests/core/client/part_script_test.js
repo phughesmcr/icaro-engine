@@ -14,9 +14,12 @@ import {
   pscriptSetParticleLimit,
   pscriptTrail,
   pscriptUpdateParticles,
+  r_bouncysparks,
   r_part_beams,
   r_part_contentswitch,
+  r_part_density,
   r_part_maxparticles,
+  r_particle_tracelimit,
   r_particledesc,
 } from "../../../src/core/client/part_script.ts";
 import {
@@ -171,6 +174,58 @@ Deno.test("rain that reaches the world turns into its splash", () => {
     pscriptUpdateParticles(world, 0.5, 2);
     assertEqual(particles.count, 0, "the splash dies");
   });
+});
+
+Deno.test("r_bouncysparks and the trace limit let rain pass the floor", () => {
+  const world = floorWorld();
+  withConfig(world, () => {
+    for (const cvar of [r_bouncysparks, r_particle_tracelimit]) {
+      const saved = cvar.value;
+      cvar.value = 0;
+      try {
+        particles.count = 0;
+        rain(world, 1, { z: 20 });
+        pscriptUpdateParticles(world, 0.1, 1.1);
+        assertEqual(particles.count, 1, cvar.name);
+        assertEqual(particles.type[0]?.name, "te_rain", cvar.name);
+        assert(particles.org[2] < 0, cvar.name + " " + particles.org[2]);
+      } finally {
+        cvar.value = saved;
+      }
+    }
+  });
+});
+
+Deno.test("r_part_density scales counts and trail spacing", () => {
+  const block = (name, ...lines) =>
+    `r_part ${name}\n{\n  die 2\n  ${lines.join("\n  ")}\n}\n`;
+  withEffects(
+    block("burst", "count 10") + block("spaced", "step 1"),
+    (world, run) => {
+      const saved = r_part_density.value;
+      const trail = () => {
+        particles.count = 0;
+        const origin = new Float32Array(3);
+        pscriptTrail(world, "spaced", 9, origin, [40, 0, 0], 1, 1);
+        return particles.count;
+      };
+      try {
+        particles.count = 0;
+        run("burst", 4);
+        assertEqual(particles.count, 40);
+        const full = trail();
+        r_part_density.value = 0.5;
+        particles.count = 0;
+        run("burst", 4);
+        assertEqual(particles.count, 20);
+        assertNear(trail(), full / 2, 1, "twice as far apart");
+        r_part_density.value = 0;
+        assertEqual(trail(), 0);
+      } finally {
+        r_part_density.value = saved;
+      }
+    },
+  );
 });
 
 // a chain of three, the first of which draws nothing

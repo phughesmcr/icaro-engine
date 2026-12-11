@@ -24,6 +24,7 @@ import { comParse } from "../common/common.ts";
 import { createParseState } from "../common/parse_state.ts";
 import { conDPrintf, conPrintf } from "../common/con_print.ts";
 import { Cvar } from "../console/cvar_registry.ts";
+import { cvarRegisterVariable } from "../console/cvar.ts";
 import { cmdAddCommand, cmdArgc, cmdArgv } from "../console/cmd.ts";
 import {
   addColourVariation,
@@ -53,6 +54,8 @@ import {
   vectorNormalize,
 } from "../common/mathlib.ts";
 import {
+  decals,
+  MAX_SCRIPT_DECALS,
   pscriptClearDecals,
   pscriptClipDecal,
   pscriptUpdateDecals,
@@ -108,6 +111,22 @@ export const r_part_beams = new Cvar("r_part_beams", "1");
  */
 export const r_part_maxparticles = new Cvar("r_part_maxparticles", "65536");
 const MAX_POOL = 1 << 18;
+
+/** Scales each effect's count. @see Quakespasm-Spiked Quake/r_part_fte.c r_part_density */
+export const r_part_density = new Cvar("r_part_density", "1");
+
+/** 0 lets particles pass through walls. @see Quakespasm-Spiked Quake/r_part_fte.c r_bouncysparks */
+export const r_bouncysparks = new Cvar("r_bouncysparks", "1");
+
+/** Clip traces a frame at most. @see Quakespasm-Spiked Quake/r_part_fte.c r_particle_tracelimit */
+export const r_particle_tracelimit = new Cvar(
+  "r_particle_tracelimit",
+  "0x7fffffff",
+);
+
+function density(): number {
+  return Math.max(r_part_density.value, 0);
+}
 
 /** Loaded types by "config.name" in lower case, in load order */
 const types = new Map<string, ParticleType>();
@@ -238,7 +257,47 @@ function partRedirectF(): void {
   partRedirect(args);
 }
 
+/**
+ * What is live, by type
+ * @see Quakespasm-Spiked Quake/r_part_fte.c P_PartInfo_f
+ */
+function partInfoF(): void {
+  const live = new Map<ParticleType, { particles: number; decals: number }>();
+  const entry = (t: ParticleType) => {
+    let e = live.get(t);
+    if (e === undefined) live.set(t, e = { particles: 0, decals: 0 });
+    return e;
+  };
+  for (let i = 0; i < particles.count; i++) {
+    entry(particles.type[i]!).particles++;
+  }
+  for (let i = 0; i < decals.count; i++) entry(decals.type[i]!).decals++;
+  let traces = 0;
+  conPrintf("Running effects:\n");
+  for (const [t, e] of live) {
+    if (t.clipType !== null) traces += e.particles;
+    conPrintf(
+      "Type " + t.key + "\n\t" + e.particles + " particles" +
+        (t.clipType === null ? "" : "(+traceline)") + ", " + e.decals +
+        " decals\n",
+    );
+  }
+  conPrintf("End of list\n");
+  conPrintf(
+    particles.count + " particles, " + (room() - particles.count) +
+      " free, " + traces + " traces.\n",
+  );
+  conPrintf(
+    decals.count + " decals, " + (MAX_SCRIPT_DECALS - decals.count) +
+      " free.\n",
+  );
+}
+
 export function pscriptInit(): void {
+  cvarRegisterVariable(r_part_density);
+  cvarRegisterVariable(r_bouncysparks);
+  cvarRegisterVariable(r_particle_tracelimit);
+  cmdAddCommand("r_partinfo", partInfoF);
   cmdAddCommand("r_partredirect", partRedirectF);
 }
 
@@ -1670,7 +1729,7 @@ function spawn(
   time: number,
 ): void {
   let pcount = t.countExtra +
-    count * (t.count + t.countRand * Math.random());
+    density() * count * (t.count + t.countRand * Math.random());
   // C: host_frametime is never 0; the guard is for a call before any frame
   const frametime = hostTiming.hostFrametime;
   if (t.perFrame && frametime > 0) pcount /= frametime;
@@ -1874,7 +1933,7 @@ export function pscriptEmit(
     }
     if (t.spawnChance < 1 && t.spawnChance < Math.random()) break;
     let count = t.countExtra +
-      frametime * (t.count + t.countRand * Math.random());
+      density() * frametime * (t.count + t.countRand * Math.random());
     if (t.perFrame) count /= frametime;
     if (!stateless) count += owed[i] ?? 0;
     setFrame(dir, dirLength);
@@ -1990,13 +2049,16 @@ function drawTrail(
     let count = 0;
     let step = 0;
     if (t.countSpacing > 0) {
-      step = t.countSpacing;
+      step = t.countSpacing / density();
       if (t.countExtra !== 0) step = length / (t.countExtra + length / step);
       const pending = (fresh ? 0 : owed[i] ?? 0) + length;
       if (pending > 0 && step > 0) count = Math.ceil(pending / step);
-      owed[i] = pending - count * step;
+      // at density 0 the step is infinite, and nothing is owed
+      owed[i] = count > 0 ? pending - count * step : 0;
+      if (count === 0 && Number.isFinite(step)) owed[i] = pending;
     } else {
-      const due = t.count * frametime + t.countExtra + (owed[i] ?? 0);
+      const due = t.count * density() * frametime + t.countExtra +
+        (owed[i] ?? 0);
       count = Math.max(Math.floor(due), 0);
       owed[i] = due - count;
       if (count > 0) step = length / count;
@@ -2305,6 +2367,8 @@ export function pscriptUpdateParticles(
   const p = particles;
   if (frametime <= 0) return;
   pscriptUpdateDecals(frametime, time);
+  let traces = r_particle_tracelimit.value;
+  const bounces = r_bouncysparks.value !== 0;
   // a full pool gives some up, so that new effects show
   if (p.count > 0 && p.count >= room()) {
     for (let i = 0; i < 256; i++) {
@@ -2364,7 +2428,7 @@ export function pscriptUpdateParticles(
     if (emits) emitFrom(n, t, frametime, time);
 
     if (world === null) continue;
-    if (t.clipType === null) continue;
+    if (t.clipType === null || !bounces) continue;
 
     // trace once the particle has moved far enough to be worth it
     const dx = p.org[o] - p.oldOrg[o];
@@ -2376,7 +2440,8 @@ export function pscriptUpdateParticles(
       _end[j] = p.org[o + j];
       p.oldOrg[o + j] = p.org[o + j];
     }
-    if (!traceBrushes(world)) continue;
+    // past the limit it moves on untraced, as in C
+    if (traces-- <= 0 || !traceBrushes(world)) continue;
 
     if (t.splat) {
       // as QSS, about where the particle got to, which may be past the surface
