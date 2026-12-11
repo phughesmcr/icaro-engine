@@ -41,7 +41,7 @@ transports, rooms and lobby have no reference.
 | Per-client `rate`, choke and a move flood limit | id | done | #624 |
 | `showpackets`, `showdrop`, netgraph and packet loss | id | done | #616, #1000; inbound only |
 | Guests can't act as the host; name, chat and color floods are limited | Icaro | done | #294, #322 |
-| Joiners that stall their handshake can't lock others out of a browser-hosted room | Icaro | done | past 8 the oldest is dropped, and a joiner with its channel open has 5 s to say hello |
+| Joiners that stall their handshake can't lock others out of a browser-hosted room | Icaro | done | #1002; past 8 the oldest is dropped, and a joiner with its channel open has 5 s to say hello |
 | Fake lag and loss, and a headless multi-client harness | Icaro | done | #597, #603 |
 
 Spectators are on [client](client.md), the 16-player limit on
