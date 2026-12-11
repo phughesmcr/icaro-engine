@@ -93,12 +93,12 @@ import {
   MAX_PENDING_MESSAGES_SERVER,
   MAX_QUEUED_UNRELIABLE_CLIENT,
   MAX_UNRELIABLE_RUN_SERVER,
-  NetChannel_Sequencer,
   netChannelBuildHandshakeReply,
   netChannelBuildHello,
   netChannelEnsureSequencer,
   netChannelInitSocketSequence,
   netChannelParseHandshakeReply,
+  NetChannelSequencer,
   netChannelValidateClientHello,
   type PendingPacket,
 } from "../../net/net_channel.ts";
@@ -350,7 +350,7 @@ class RTCConnection {
   /** null, or why the connection failed */
   declare error: unknown;
   declare sock: QSocket | null;
-  declare sequencer: NetChannel_Sequencer;
+  declare sequencer: NetChannelSequencer;
   declare pendingMessages: PendingPacket[];
   declare closing: boolean;
   declare closeFinished: boolean;
@@ -402,7 +402,7 @@ class RTCConnection {
     this.connected = false;
     this.error = null;
     this.sock = null;
-    this.sequencer = new NetChannel_Sequencer({
+    this.sequencer = new NetChannelSequencer({
       maxPendingMessages: role === "host" ?
         RTC_MAX_PENDING_MESSAGES_HOST :
         RTC_MAX_PENDING_MESSAGES_CLIENT,
@@ -1829,8 +1829,8 @@ export function rtcQGetMessage(sock: QSocket): NetReceived {
     const next = seq.nextPacket(sock);
     if (next === null) break;
 
-    // Never let a peer-sized payload overflow net_message (szWrite
-    // would call Sys_Error and kill the tab)
+    // Never let a peer-sized payload overflow netMessage (szWrite
+    // would call sysError and kill the tab)
     if (next.payload.length > netMessage.maxsize) {
       if (next.reliable === false) {
         if (conn.oversizedLogged !== true) {

@@ -16,9 +16,9 @@ import { HostError } from "../host/host_error.ts";
 export interface SizeBufOptions {
   /** Initial capacity in bytes; when provided, allocates backing storage immediately. */
   size?: number;
-  /** If false, overflow raises `onHostError`/`hostError`/`Sys_Error` instead of clearing. */
+  /** If false, overflow raises `onHostError`/`hostError`/`sysError` instead of clearing. */
   allowoverflow?: boolean;
-  /** Custom error handler invoked on overflow without `allowoverflow` (defaults to global `comSetHostError` / `Sys_Error`). */
+  /** Custom error handler invoked on overflow without `allowoverflow` (defaults to global `comSetHostError` / `sysError`). */
   onHostError?: (msg: string) => never;
 }
 
@@ -86,7 +86,7 @@ const EMPTY_BYTES = new Uint8Array(0);
  * @see WinQuake/common.h sizebuf_t
  */
 export class SizeBuf implements SizeBufLike {
-  /** If false, overflow raises `onHostError`/`hostError`/`Sys_Error` instead of clearing. */
+  /** If false, overflow raises `onHostError`/`hostError`/`sysError` instead of clearing. */
   allowoverflow = false;
   /** Set to true when an overflow occurred with `allowoverflow` enabled. */
   overflowed = false;
@@ -121,7 +121,7 @@ export class SizeBuf implements SizeBufLike {
 
   /**
    * Reserves `length` bytes at the end of the buffer and returns the starting
-   * byte offset, invoking `onHostError` (or the global hook / `Sys_Error`) on
+   * byte offset, invoking `onHostError` (or the global hook / `sysError`) on
    * overflow without `allowoverflow` (WinQuake `SZ_GetSpace`).
    */
   getSpace(length: number): number {

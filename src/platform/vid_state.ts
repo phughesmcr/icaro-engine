@@ -214,7 +214,7 @@ export interface XRDriver {
 export const VID_CBITS = 6;
 export const VID_GRADES = 1 << VID_CBITS;
 
-// vrect_t
+// VRect
 /** @see WinQuake/vid.h vrect_t */
 export class VRect {
   x = 0;
@@ -224,7 +224,7 @@ export class VRect {
   pnext: VRect | null = null;
 }
 
-// viddef_t -- global video state
+// VidDef -- global video state
 /** @see WinQuake/vid.h viddef_t */
 export class VidDef {
   buffer: Uint8Array | null = null; // invisible buffer
@@ -302,10 +302,10 @@ export function vidSetPalette(
     const g = palette[i * 3 + 1];
     const b = palette[i * 3 + 2];
 
-    // d_8to24table: RGBA packed as 32-bit unsigned (ABGR on little-endian)
+    // d8to24table: RGBA packed as 32-bit unsigned (ABGR on little-endian)
     d8to24table[i] = (255 << 24) | (b << 16) | (g << 8) | r;
 
-    // d_8to16table: RGB565 format
+    // d8to16table: RGB565 format
     d8to16table[i] = ((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3);
   }
 

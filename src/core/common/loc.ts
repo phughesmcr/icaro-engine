@@ -1,7 +1,7 @@
 /**
  * Thin C-API facade for 2021 rerelease localization (`LOC_*`), owning
  * `defaultLocalization` (`src/core/common/loc_store.ts`) wired to `COM_LoadFile`,
- * `Sys_GetPreferredLanguages`, `cvarRegisterVariable`, and console printers.
+ * `sysGetPreferredLanguages`, `cvarRegisterVariable`, and console printers.
  *
  * Origin: Ironwail Quake/common.c
  *

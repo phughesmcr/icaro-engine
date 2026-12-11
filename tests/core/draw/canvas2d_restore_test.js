@@ -128,7 +128,7 @@ Deno.test("the charset, conback and WAD pics come back after a lost context", as
     assertEqual(overlay.patterns, 1, "the tile pattern is cached");
 
     // a redraw must not depend on the lump or the palette staying as they
-    // were: VID_ShiftPalette rewrites the palette in place
+    // were: vidShiftPalette rewrites the palette in place
     gfx.fill(0, 12);
     palette.fill(7);
     vidSetPalette(palette);

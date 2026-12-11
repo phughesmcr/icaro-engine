@@ -2,7 +2,7 @@
 // synthetic
 // frame times: no renderer, no browser.
 
-// vid.ts alone hits a pre-existing import cycle (render.ts vrect_t TDZ)
+// vid.ts alone hits a pre-existing import cycle (render.ts VRect TDZ)
 await import("../../src/render/gl_rsurf.ts");
 const {
   dynresExpected,

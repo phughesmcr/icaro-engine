@@ -205,7 +205,7 @@ export interface NextSequencedPacket {
  * Shared sequencing, ack tracking, and bounded receive queue for a single
  * connection across reliable and unreliable lanes.
  */
-export class NetChannel_Sequencer {
+export class NetChannelSequencer {
   readonly pendingMessages: PendingPacket[];
   readonly maxPendingMessages: number;
   readonly maxUnreliableRun: number;
@@ -456,13 +456,13 @@ export class NetChannel_Sequencer {
  */
 export function netChannelEnsureSequencer(
   conn: {
-    sequencer?: NetChannel_Sequencer;
+    sequencer?: NetChannelSequencer;
     pendingMessages?: PendingPacket[];
   },
   maxPendingMessages = 0,
-): NetChannel_Sequencer {
+): NetChannelSequencer {
   if (conn.sequencer === undefined) {
-    conn.sequencer = new NetChannel_Sequencer({
+    conn.sequencer = new NetChannelSequencer({
       maxPendingMessages,
       queue: conn.pendingMessages,
     });

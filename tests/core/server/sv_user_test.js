@@ -785,7 +785,7 @@ Deno.test("a move over the flood limit changes nothing", async () => {
   );
   // a dedicated server prints only the lines its quiet filter lets through
   const printed = [];
-  const log = console.log; // Sys_Printf
+  const log = console.log; // sysPrintf
   const quiet = globalThis.__ICARO_QUIET_LOGS;
   console.log = (line) => printed.push(line);
   globalThis.__ICARO_QUIET_LOGS = true;

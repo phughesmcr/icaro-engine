@@ -616,7 +616,7 @@ Deno.test("HUD: the least lift that clears every rectangle", () => {
 
 // The fake screen at w x h, pixel ratio 2 (a touch screen's cap), for the
 // HUD sweep: sbar.ts and gl_draw.ts size the HUD from vid (sbar.ts reads
-// vid_state's), 640x480 for the other HUD tests
+// vidState's), 640x480 for the other HUD tests
 const hudVid = vid;
 hudVid.width = 640;
 hudVid.height = 480;

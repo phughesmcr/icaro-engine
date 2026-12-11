@@ -24,7 +24,7 @@ export function conSetPrintFunctions(
 }
 
 /**
- * Prints formatted text to the console, falling back to `Sys_Printf` before init.
+ * Prints formatted text to the console, falling back to `sysPrintf` before init.
  * @see WinQuake/console.c Con_Printf
  */
 export function conPrintf(fmt: string, ...args: unknown[]): void {

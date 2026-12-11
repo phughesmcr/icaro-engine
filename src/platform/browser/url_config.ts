@@ -11,7 +11,7 @@
 // The parameters:
 //   ?game=<dir>          a mission pack (-rogue, -hipnotic, -quoth) or any
 //                        other game directory (-game <dir>) whose name
-//                        common.ts COM_GameDirIsValid accepts
+//                        common.ts comGameDirIsValid accepts
 //   ?base=<name>         data layout (static/, rerelease, librequake, icaro)
 //   ?particles=<n>       -particles <n>
 //   ?listen[=<n>]        -listen [n]
@@ -33,8 +33,8 @@
 // sys.js, net_main.ts and the net drivers). urlCfgLobbyServer below is the
 // check net_main.ts runs on ?server=, and urlCfgLobbyPrompt the question
 // engine_start.ts asks before one that isn't the page's default is used
-// (netUnconfirmedLobby). URLCfg_MapPathIsSafe is the check cl_parse.ts runs
-// on the map a server names before fetching it, and URLCfg_AssetPathIsSafe
+// (netUnconfirmedLobby). urlCfgMapPathIsSafe is the check cl_parse.ts runs
+// on the map a server names before fetching it, and urlCfgAssetPathIsSafe
 // (sys.ts) the one on skybox and model names that are fetched.
 //
 // The design is docs/audit/multiplayer-security.md, "URL-param config
@@ -100,7 +100,7 @@ export interface URLCfgDirs {
 /**
  * Engine-owned ?base= names and their directories. ?base=icaro is Icaro's own
  * base (docs/base-content.md), static/icaro/id1/pak0.pak. Game-specific bases
- * (rerelease, librequake) come from Products_Get().baseDirs. Without any of
+ * (rerelease, librequake) come from productsGet().baseDirs. Without any of
  * them (?base=id1), id1's paks are static/pak*.pak and game directories are
  * static/<game>. The intro page (src/platform/browser/intro.ts) picks the base
  * when the URL doesn't.
@@ -781,9 +781,9 @@ function urlCfgHostIsDnsName(hostname: string): boolean {
 }
 
 /**
- * The lobby a page's ?server= names, as Sys_ParseLobbyURL returns it
+ * The lobby a page's ?server= names, as sysParseLobbyURL returns it
  * ('https://host[:port]', or 'wss://host[:port]/path' or ws://), or null
- * when the link's lobby is refused. On top of Sys_ParseLobbyURL's syntax:
+ * when the link's lobby is refused. On top of sysParseLobbyURL's syntax:
  * - the host is a public DNS name (two or more labels, no underscores) or
  *   this machine or a private network (urlCfgHostIsLocal); not a public
  *   IP address or a single-label intranet name

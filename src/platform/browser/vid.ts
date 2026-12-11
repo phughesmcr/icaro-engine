@@ -25,7 +25,7 @@ export const vidMenuDrawFn = null;
 export const vidMenuKeyFn = null;
 
 // The Three.js renderer (WebGPURenderer with automatic WebGL2 fallback) is
-// vid_state.renderer (vid_state.ts), so target-neutral modules can read it.
+// vidState.renderer (vid_state.ts), so target-neutral modules can read it.
 
 let canvas: HTMLCanvasElement | null = null;
 
@@ -135,7 +135,7 @@ export function vidResetPixelRatio(): void {
 // WebGL drawing-buffer pixels per 2D overlay pixel: ?scale= (set once by
 // vidInit) times the dynamic resolution step (vidSetDynamicScale), divided
 // by r_scale (vidSetScaleDivisor). rSetupGL scales the view rectangle by it.
-// It is vid_state.vid_renderscale.
+// It is vidState.vidRenderScale.
 let vidBaseScale = 1; // ?scale=
 let vidDynScale = 1; // vid_dynres step
 let vidScaleDiv = 1; // r_scale
@@ -149,7 +149,7 @@ export function vidSetTestRenderer(r: RendererLike, basescale: number): void {
   vidState.vidRenderScale = basescale;
 }
 
-// Recomputes vid_renderscale and resizes the drawing buffer. The canvas's CSS
+// Recomputes vidRenderScale and resizes the drawing buffer. The canvas's CSS
 // size and the 2D overlay are unchanged.
 function vidApplyRenderScale() {
   vidState.vidRenderScale = vidBaseScale * vidDynScale / vidScaleDiv;

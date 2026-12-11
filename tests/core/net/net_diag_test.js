@@ -25,7 +25,7 @@ const driver = {
   searchForHosts: () => {},
   connect: () => net_qsocket.netNewQSocket(1),
   checkNewConnections: () => null,
-  // numbers the socket as NetChannel_Sequencer.parseIncoming does
+  // numbers the socket as NetChannelSequencer.parseIncoming does
   qGetMessage: (sock) => {
     const message = inbox.shift();
     if (message === undefined) return 0;

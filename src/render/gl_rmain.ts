@@ -907,7 +907,7 @@ function rViewBufferSize(): void {
  * Port-only helper for rSetupGL's glViewport. Writes the Three.js viewport
  * (x, y, width, height in CSS pixels, top-left origin) for a view rectangle
  * in virtual 2D coordinates. vrectScale maps those to 2D overlay pixels;
- * renderScale (vid_renderscale, from ?scale=) is the WebGL buffer's size
+ * renderScale (vidRenderScale, from ?scale=) is the WebGL buffer's size
  * relative to the overlay, so the result is the same at every render scale.
  */
 export function rVrectToViewport(
@@ -1266,7 +1266,7 @@ const _spriteVUp = new Float32Array(3);
  * QuakeSpasm and Ironwail also port. Like the software renderer, the two
  * upright types aren't drawn when the view is within 1 degree of straight up
  * or down. Deliberate deviation: an unknown type is skipped, as in QuakeSpasm,
- * rather than a Sys_Error.
+ * rather than a sysError.
  */
 export function rSpriteAxes(
   type: number,

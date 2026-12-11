@@ -1,6 +1,6 @@
 import { assertEqual } from "../../support/assert.js";
 import { msgState } from "../../../src/core/common/msg_state.ts";
-// hostError, hostEndGame and Sys_Error take printf-style arguments, as in
+// hostError, hostEndGame and sysError take printf-style arguments, as in
 // C. A lone message is left as it is, whatever % it holds.
 
 // Bootstrap the client renderer graph in its established safe import order.

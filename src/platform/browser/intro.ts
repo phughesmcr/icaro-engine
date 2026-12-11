@@ -40,8 +40,8 @@ import {
   type StorageStore,
 } from "../ports/storage_port.ts";
 import {
-  type LQ_Release,
   LQ_RELEASES,
+  type LQRelease,
   UD_LQ_PREFIX,
 } from "../librequake_release.ts";
 import {
@@ -106,7 +106,7 @@ export interface IntroEnv {
   openStore(): Promise<StorageStore | null>;
   readonly localPaks?: (() => Promise<IntroPaks>) | undefined;
   readonly localLibreQuake?: (() => Promise<boolean>) | undefined;
-  install(release: LQ_Release, opts: LQInstallOpts): Promise<unknown>;
+  install(release: LQRelease, opts: LQInstallOpts): Promise<unknown>;
   /** Copies the player's own paks into the store (userdata.ts udImport) */
   importPaks(
     files: File[],
@@ -924,7 +924,7 @@ function introShow(
       small(productsGet().intro.libreQuakeLicence, section);
 
       const download = async (
-        release: LQ_Release,
+        release: LQRelease,
         pressed: HTMLButtonElement,
       ) => {
         busy(true);
@@ -1007,7 +1007,7 @@ function introShow(
       } else {
         const full = LQ_RELEASES.full;
         const lite = LQ_RELEASES.lite;
-        const held = (release: LQ_Release) =>
+        const held = (release: LQRelease) =>
           introMB(release.size) + ", " + introMB(release.unpacked) +
           " stored";
         first = button(

@@ -55,11 +55,11 @@ import type { PendingPacket } from "../../net/net_channel.ts";
 import {
   MAX_PENDING_MESSAGES_CLIENT,
   MAX_QUEUED_UNRELIABLE_CLIENT,
-  NetChannel_Sequencer,
   netChannelBuildHello,
   netChannelEnsureSequencer,
   netChannelInitSocketSequence,
   netChannelParseHandshakeReply,
+  NetChannelSequencer,
 } from "../../net/net_channel.ts";
 
 const conPrintf = (...args: Parameters<NetPort["conPrintf"]>) =>
@@ -165,7 +165,7 @@ const wsSendview = new DataView(wsSendbuf.buffer);
  */
 class WebSocketConnection {
   declare socket: WebSocket;
-  declare sequencer: NetChannel_Sequencer;
+  declare sequencer: NetChannelSequencer;
   declare pendingMessages: PendingPacket[];
   declare connected: boolean;
   declare error: unknown;
@@ -180,7 +180,7 @@ class WebSocketConnection {
 
     // Every server update is kept for clReadFromServer, up to the newest
     // MAX_QUEUED_UNRELIABLE_CLIENT, so none of their events is skipped
-    this.sequencer = new NetChannel_Sequencer({
+    this.sequencer = new NetChannelSequencer({
       maxPendingMessages: WS_MAX_PENDING_MESSAGES,
       maxUnreliableRun: 0,
       maxQueuedUnreliable: MAX_QUEUED_UNRELIABLE_CLIENT,
@@ -893,8 +893,8 @@ export function wsQGetMessage(sock: QSocket): NetReceived {
     const next = seq.nextPacket(sock);
     if (next === null) break;
 
-    // Never let a server-sized payload overflow net_message (szWrite
-    // would call Sys_Error and kill the tab).
+    // Never let a server-sized payload overflow netMessage (szWrite
+    // would call sysError and kill the tab).
     if (next.payload.length > netMessage.maxsize) {
       if (next.reliable === false) {
         if (conn.oversizedLogged !== true) {

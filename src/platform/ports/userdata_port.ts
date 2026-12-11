@@ -1,7 +1,7 @@
 // Origin: Icaro
 // Userdata port: core hooks for userdata.ts and the demo driver for
 // cl_demo.ts (docs/archive/architecture-plan-2026-11.md step 11, P5).
-// Registered hooks live on storage_port and _userdataDriver, once.
+// Registered hooks live on storagePort and _userdataDriver, once.
 // UserdataDriver.openStore names StorageStore. That type stays in
 // storage_port.ts with the opener, so this import is type-only.
 

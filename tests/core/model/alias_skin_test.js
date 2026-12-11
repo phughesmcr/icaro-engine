@@ -67,7 +67,7 @@ function loadMdl(bytes) {
   });
   const oldFullbright = vid.fullbright;
   try {
-    vid.fullbright = 224; // VID_SetPalette's value; tests never run it
+    vid.fullbright = 224; // vidSetPalette's value; tests never run it
     const mod = model_mod.Mod_ForName(name, true);
     const hdr = model_mod.Mod_Extradata(mod);
     return { mod, hdr };

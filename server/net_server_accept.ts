@@ -13,8 +13,8 @@ import {
   type QSocket,
 } from "../src/platform/net/net_framing.ts";
 import {
-  type NetChannel_Sequencer,
   netChannelEnsureSequencer,
+  type NetChannelSequencer,
   type PendingPacket,
 } from "../src/platform/net/net_channel.ts";
 import { createSessionSlots } from "./session_slots.ts";
@@ -25,7 +25,7 @@ export interface ServerConnection {
   /** Game-facing state: false once the connection is dead or closing. */
   connected: boolean;
   sock: QSocket | null;
-  sequencer?: NetChannel_Sequencer;
+  sequencer?: NetChannelSequencer;
   pendingMessages?: PendingPacket[];
   pendingAcceptTimer: ReturnType<typeof setTimeout> | null;
   oversizedInboundLogged: boolean;
@@ -178,7 +178,7 @@ export class ServerAccept<C extends ServerConnection> {
   }
 
   /**
-   * The next message into net_message: 0 = none, 1 = reliable,
+   * The next message into netMessage: 0 = none, 1 = reliable,
    * 2 = unreliable, -1 = dead. An oversized unreliable message is dropped
    * (the next update supersedes it); an oversized reliable one can't be
    * resynchronised, so the client is dropped.

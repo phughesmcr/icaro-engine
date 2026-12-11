@@ -75,7 +75,7 @@ export function productsSet(products: PlatformProducts | null): void {
   _products = products;
 }
 
-/** Returns the installed product facts, or throws if Products_Set wasn't called. */
+/** Returns the installed product facts, or throws if productsSet wasn't called. */
 export function productsGet(): PlatformProducts {
   if (_products === null) {
     throw new Error(

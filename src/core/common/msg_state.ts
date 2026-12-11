@@ -1,9 +1,9 @@
 /**
- * Shared message-reading state (`msgReadCount`, `msgBadRead`, `net_message`)
+ * Shared message-reading state (`msgReadCount`, `msgBadRead`, `netMessage`)
  * and protocol coordinate/angle encoding mode constants (`MSG_COORD_*`,
  * `MSG_ANGLE_*`).
  *
- * Its only runtime import is `net_framing.ts` for the initial `net_message`
+ * Its only runtime import is `net_framing.ts` for the initial `netMessage`
  * buffer, keeping this module outside every core import cycle.
  *
  * Origin: WinQuake/common.c; WinQuake/net_main.c; Ironwail Quake/common.c
@@ -51,12 +51,12 @@ export type MsgAngleMode =
 /** Message-reading state container (WinQuake `common.c` / `net_main.c`). */
 export interface MsgState {
   /**
-   * Bytes of `net_message` read since `msgBeginReading`.
+   * Bytes of `netMessage` read since `msgBeginReading`.
    * @see WinQuake/common.c msg_readcount
    */
   msgReadCount: number;
   /**
-   * Set when a read ran past `net_message.cursize`.
+   * Set when a read ran past `netMessage.cursize`.
    * @see WinQuake/common.c msg_badread
    */
   msgBadRead: boolean;

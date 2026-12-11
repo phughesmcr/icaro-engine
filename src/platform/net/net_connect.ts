@@ -128,7 +128,7 @@ export function netErrorMessage(e: unknown): unknown {
 }
 
 /**
- * Clear the room from the URL so a refresh doesn't retry. Sys_PageURL keeps
+ * Clear the room from the URL so a refresh doesn't retry. sysPageURL keeps
  * game= and server=, so the menus still reach the same lobby afterwards.
  */
 function _netClearRoomFromUrl(): void {

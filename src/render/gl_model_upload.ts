@@ -112,7 +112,7 @@ export function glLoadTexture(
     const palIdx = data[i];
 
     // gl_draw.c GL_Upload8 copies d_8to24table[ p ] for every texel; the
-    // table's entry 255 has alpha 0 (VID_SetPalette), so a transparent
+    // table's entry 255 has alpha 0 (vidSetPalette), so a transparent
     // texel (MF_HOLEY skins, sprites) keeps the palette RGB for the filter
     // and mipmaps to blend, not black. Fence textures replace it below
     // (TexMgr_AlphaEdgeFix).

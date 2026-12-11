@@ -151,7 +151,7 @@ function runAs(c, text) {
   hostState.hostClient = c;
   hostState.svPlayer = c.edict;
   printed.length = 0;
-  const log = console.log; // hostSay echoes chat with Sys_Printf
+  const log = console.log; // hostSay echoes chat with sysPrintf
   console.log = () => {};
   try {
     cmd.cmdExecuteString(text, cmd_state.srcClient);

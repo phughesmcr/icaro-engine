@@ -1,7 +1,7 @@
 // Origin: Icaro
 // Host-hidden port: core and game hooks for browser host_hidden.ts
 // (docs/archive/architecture-plan-2026-11.md step 11, P5).
-// The registered hooks live on host_hidden_port, once.
+// The registered hooks live on hostHiddenPort, once.
 
 import { sysPrintf } from "../sys.ts";
 import type { SizeBufLike } from "../net/net_framing.ts";

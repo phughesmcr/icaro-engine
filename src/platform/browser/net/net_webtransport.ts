@@ -33,12 +33,12 @@ import type { PendingPacket } from "../../net/net_channel.ts";
 
 import {
   MAX_QUEUED_UNRELIABLE_CLIENT,
-  NetChannel_Sequencer,
   netChannelBuildHello,
   netChannelEnsureSequencer,
   netChannelFramePacket,
   netChannelInitSocketSequence,
   netChannelParseHandshakeReply,
+  NetChannelSequencer,
 } from "../../net/net_channel.ts";
 
 const conPrintf = (...args: Parameters<NetPort["conPrintf"]>) =>
@@ -184,7 +184,7 @@ class WebTransportConnection {
   declare datagramWriter: WTWriter | null;
   declare datagramReader: WTReader | null;
   declare maxDatagramSize: number;
-  declare sequencer: NetChannel_Sequencer;
+  declare sequencer: NetChannelSequencer;
   declare pendingMessages: PendingPacket[];
   declare connected: boolean;
   declare error: unknown;
@@ -208,7 +208,7 @@ class WebTransportConnection {
     // - Reliable bidirectional stream: signon messages, stringcmds
     // - Unreliable datagrams: entity updates, movement
     // - The first reliable frame in each direction is the connect
-    //   handshake (WT_BuildHelloFrame in src/platform/net/net_framing.ts)
+    //   handshake (wtBuildHelloFrame in src/platform/net/net_framing.ts)
     this.reliableStream = null;
     this.reliableWriter = null;
     this.reliableReader = null;
@@ -218,7 +218,7 @@ class WebTransportConnection {
 
     // Every server update is kept for clReadFromServer, up to the newest
     // MAX_QUEUED_UNRELIABLE_CLIENT, so none of their events is skipped
-    this.sequencer = new NetChannel_Sequencer({
+    this.sequencer = new NetChannelSequencer({
       maxUnreliableRun: 0,
       maxQueuedUnreliable: MAX_QUEUED_UNRELIABLE_CLIENT,
     });
@@ -257,7 +257,7 @@ function _wtBuildSequencedPacket(
 ): Uint8Array {
   const conn = _wtConnection(sock);
   const seq = conn == null ?
-    new NetChannel_Sequencer() :
+    new NetChannelSequencer() :
     netChannelEnsureSequencer(conn);
   return seq.buildPacket(sock, data, dataLength);
 }
@@ -991,7 +991,7 @@ async function _wtConnectViaLobby(
  * - Unreliable datagrams: transport_packet
  *   transport_packet: [magic:1][sequence:4][ack:4][quake_payload...]
  * - The first reliable frame each way is the connect handshake
- *   (WT_BuildHelloFrame / WT_BuildHandshakeReplyFrame in
+ *   (wtBuildHelloFrame / wtBuildHandshakeReplyFrame in
  * src/platform/net/net_framing.ts)
  */
 async function _wtConnectDirect(
@@ -1454,8 +1454,8 @@ export function wtQGetMessage(sock: QSocket): NetReceived {
     const next = seq.nextPacket(sock, _wtResumeAfterShift, conn);
     if (next === null) break;
 
-    // Never let a server-sized payload overflow net_message (szWrite
-    // would call Sys_Error and kill the tab).
+    // Never let a server-sized payload overflow netMessage (szWrite
+    // would call sysError and kill the tab).
     if (next.payload.length > netMessage.maxsize) {
       if (next.reliable === false) {
         if (conn.oversizedLogged !== true) {
@@ -1477,7 +1477,7 @@ export function wtQGetMessage(sock: QSocket): NetReceived {
       return -1;
     }
 
-    // Copy to net_message
+    // Copy to netMessage
     szClear(netMessage);
     szWrite(netMessage, next.payload, next.payload.length);
 

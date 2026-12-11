@@ -23,11 +23,11 @@ names is still going on, one area per PR.
 | `core/` server, client, host and net | done | #925, #933, #942, #946 |
 | `render/` | done | #952 |
 | `platform/browser/` | done | #961 |
-| `core/` model, draw, pak and agent; `games/`, the rest of `platform/`, `app/` | missing | |
+| the rest of `platform/` (`net/`, `ports/`, `desktop/`, `sys.ts`, `vid_state.ts`) | done | |
+| `core/` model, draw, pak and agent; `games/`, `app/` | missing | |
 
-Some C names in done areas wait for the area that owns them (`d_8to24table`,
-`VID_*`, `net_message`, `sv_spawn_notice`), and `cd_audio.ts` keeps its file
-name.
+One C name in a done area is left (`sv_spawn_notice`), and `cd_audio.ts` keeps
+its file name.
 
 ## Rules for a refactor
 

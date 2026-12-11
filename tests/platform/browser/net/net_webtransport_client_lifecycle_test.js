@@ -673,7 +673,7 @@ Deno.test(
       await teardown();
     }
 
-    // Payloads larger than net_message: unreliable dropped, reliable disconnects.
+    // Payloads larger than netMessage: unreliable dropped, reliable disconnects.
     netMessage.data = new Uint8Array(16);
     netMessage.maxsize = 16;
     const socket = new NetSocket();

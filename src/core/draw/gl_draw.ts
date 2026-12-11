@@ -72,7 +72,7 @@ let draw_backtile: qpic_t | null = null;
 /** @see WinQuake/host.c host_basepal */
 let hostBasepal: Uint8Array | null = null;
 
-// d_8to24table for palette conversion
+// d8to24table for palette conversion
 let d8to24table: Uint32Array | null = null;
 
 // Renderer.textureModeChanged (glUpdateTextureFiltering): re-filters the
@@ -790,7 +790,7 @@ export function Draw_TransPicTranslate(
 
       // C tests the source pixel before translating (gl_draw.c
       // Draw_TransPicTranslate): dest[u] = p for 255, i.e. the bytes
-      // ( 255, 0, 0, 0 ), alpha 0; otherwise d_8to24table[ translation[ p ] ]
+      // ( 255, 0, 0, 0 ), alpha 0; otherwise d8to24table[ translation[ p ] ]
       if (p === 255) {
         dest[(v * 64 + u) * 4] = 255;
         dest[(v * 64 + u) * 4 + 1] = 0;
@@ -871,7 +871,7 @@ let _tile_pattern_canvas: HTMLCanvasElement | null = null;
 /**
  * Puts imageData on a canvas that is drawn once, and again after a lost
  * context. imageData is kept for that: the lumps it was made from may not be
- * there later, and VID_ShiftPalette rewrites the palette in place.
+ * there later, and vidShiftPalette rewrites the palette in place.
  */
 function _putPixels(canvas: HTMLCanvasElement, imageData: ImageData) {
   Canvas2D_DrawRestorable<CanvasRenderingContext2D>(canvas, function (ctx) {
@@ -933,7 +933,7 @@ export function Draw_Fill(
     const g = hostBasepal[c * 3 + 1];
     const b = hostBasepal[c * 3 + 2];
     // colour strings cached per palette index. The palette is rewritten in
-    // place (VID_ShiftPalette), so the rgb values are the cache key.
+    // place (vidShiftPalette), so the rgb values are the cache key.
     const key = (r << 16 | g << 8 | b) + 1;
     if (_fill_keys[c] !== key) {
       _fill_keys[c] = key;
@@ -1457,7 +1457,7 @@ function _qpicToCanvas(
   const pixels = imageData.data;
 
   for (let i = 0; i < width * height; i++) {
-    // GL_Upload8 copies d_8to24table[ p ] for every texel: index 255
+    // GL_Upload8 copies d8to24table[ p ] for every texel: index 255
     // keeps its palette RGB and has alpha 0 (alpha textures only)
     const palIdx = data[i];
     const rgba = pal[palIdx];

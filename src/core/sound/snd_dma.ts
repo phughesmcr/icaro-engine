@@ -384,7 +384,7 @@ export function sSetListener(to: SoundListener | null): void {
 }
 
 /**
- * Binds the music driver's callbacks (audio_port.setSoundCallbacks), or null to
+ * Binds the music driver's callbacks (audioPort.setSoundCallbacks), or null to
  * unbind (tests).
  */
 export function sSetCallbacks(callbacks: SoundCallbacks | null): void {
@@ -522,7 +522,7 @@ function sClearFilteredLevels(): void {
   sndHiFreqLevel = 0;
 }
 
-// The references end the game with Sys_Error for all three refusals
+// The references end the game with sysError for all three refusals
 /** @see WinQuake/snd_dma.c S_FindName */
 function sFindName(name: string): Sfx | null {
   if (name.length === 0) {

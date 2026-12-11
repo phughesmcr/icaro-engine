@@ -1,5 +1,5 @@
-// Determinism hooks (src/platform/sys.ts): Sys_SetRandomSeed makes the server's
-// gameplay randomness reproducible, and Sys_SetClockOverride replaces the wall
+// Determinism hooks (src/platform/sys.ts): sysSetRandomSeed makes the server's
+// gameplay randomness reproducible, and sysSetClockOverride replaces the wall
 // clock. A seeded headless e1m1 run must end in the same state every time,
 // and a different seed must give a different one.
 
@@ -147,7 +147,7 @@ function stateHash() {
 // Spawns e1m1 with the given seed, sets two monsters on each other so the AI
 // moves (SV_MoveToGoal, SV_NewChaseDir) and fights (QuakeC random()), and
 // runs FRAMES server frames. Math.random throws meanwhile, so any gameplay
-// randomness that bypasses Sys_Random fails the test.
+// randomness that bypasses sysRandom fails the test.
 async function runSeeded(seed) {
   await initEngine();
   const realLog = console.log;

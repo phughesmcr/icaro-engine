@@ -1,4 +1,4 @@
-// src/platform/sys.ts: Sys_Printf and its quiet-log filter.
+// src/platform/sys.ts: sysPrintf and its quiet-log filter.
 
 import { assertJson } from "../support/assert.js";
 import { sysPrintf } from "../../src/platform/sys.ts";

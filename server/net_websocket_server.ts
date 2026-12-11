@@ -46,10 +46,10 @@ import {
 import {
   MAX_PENDING_MESSAGES_SERVER,
   MAX_UNRELIABLE_RUN_SERVER,
-  NetChannel_Sequencer,
   netChannelBuildHandshakeReply,
   netChannelEnsureSequencer,
   netChannelInitSocketSequence,
+  NetChannelSequencer,
   netChannelValidateClientHello,
   type PendingPacket,
 } from "../src/platform/net/net_channel.ts";
@@ -95,7 +95,7 @@ interface ClientConnection {
   address: string;
   ip: string;
   sock: QSocket | null;
-  sequencer: NetChannel_Sequencer;
+  sequencer: NetChannelSequencer;
   pendingMessages: PendingPacket[];
   // The hello has been answered with an accept.
   accepted: boolean;
@@ -312,7 +312,7 @@ function _acceptSocket(
 ): void {
   socket.binaryType = "arraybuffer";
 
-  const sequencer = new NetChannel_Sequencer({
+  const sequencer = new NetChannelSequencer({
     maxPendingMessages: MAX_PENDING_MESSAGES,
     maxUnreliableRun: MAX_UNRELIABLE_RUN_SERVER,
   });

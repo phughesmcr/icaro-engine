@@ -1,7 +1,7 @@
 /**
  * Thin C-API facade for the Quake PACK virtual filesystem (`COM_*`), owning
  * `defaultPakFs` (`src/core/pak/pak_fs.ts`) wired to `comArgsState`,
- * `pak_prefetch`, `sys`, `audio_port`, and `userdata_port`.
+ * `pak_prefetch`, `sys`, `audioPort`, and `userdata_port`.
  *
  * Origin: Icaro; WinQuake/common.c; QuakeSpasm Quake/common.c; QuakeSpasm Quake/host_cmd.c; Ironwail Quake/common.c; Ironwail Quake/host_cmd.c
  *
@@ -63,7 +63,7 @@ export const defaultPakFs: PakFileSystem = new PakFileSystem({
   wildPaks: () => comCheckParm("-nowildpaks") === 0,
 });
 
-/** Parses an in-memory `.pak` buffer and returns a `pack_t` (or throws via `Sys_Error`). */
+/** Parses an in-memory `.pak` buffer and returns a `pack_t` (or throws via `sysError`). */
 export function COM_LoadPackFile(
   filename: string,
   buffer: ArrayBufferLike,

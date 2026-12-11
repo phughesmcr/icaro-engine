@@ -1,4 +1,4 @@
-// src/platform/ports/products_port.ts: reading product facts before Products_Set
+// src/platform/ports/products_port.ts: reading product facts before productsSet
 // throws rather than falling back to an empty set.
 
 import { assert, assertThrows } from "../../support/assert.js";

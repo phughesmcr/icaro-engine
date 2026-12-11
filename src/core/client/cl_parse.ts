@@ -528,7 +528,7 @@ export function clParseLocalSound(): void {
 // When the client is taking a long time to load stuff, send keepalive messages
 // so the server doesn't disconnect.
 let _keepaliveLastmsg = 0;
-// net_message is saved here while the queued messages are read (C's olddata)
+// netMessage is saved here while the queued messages are read (C's olddata)
 let _keepaliveOlddata: Uint8Array | null = null;
 
 /** @see WinQuake/cl_parse.c CL_KeepaliveMessage */

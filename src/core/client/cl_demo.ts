@@ -264,7 +264,7 @@ export function clGetMessage(): number {
     if (msgsize < 0) {
       hostError("Demo message size " + msgsize + " is negative");
     }
-    // Nothing below repoints net_message before the copy (clStopPlayback
+    // Nothing below repoints netMessage before the copy (clStopPlayback
     // returns straight away)
     const msg = msgState.netMessage;
     msg.cursize = msgsize;
@@ -275,7 +275,7 @@ export function clGetMessage(): number {
       return 0;
     }
 
-    // Ensure net_message.data is large enough
+    // Ensure netMessage.data is large enough
     if (!msg.data || msg.data.length < msg.cursize) {
       msg.data = new Uint8Array(MAX_MSGLEN);
     }

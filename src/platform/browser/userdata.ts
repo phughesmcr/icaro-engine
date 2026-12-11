@@ -143,7 +143,7 @@ function udIsTrack(key: string): boolean {
  * { dir, label } where dir is the game directory under static/ ("id1" for
  * id1's pak1.pak and "id1/pak0" for id1's pak0.pak, both of which sit in
  * static/ itself), or null for a pak this can't place.
- * Walks the ordered rules installed by Products_Set.
+ * Walks the ordered rules installed by productsSet.
  */
 export function udClassifyPak(names: ReadonlySet<string>): UDPakClass | null {
   const { pakRules } = productsGet();
@@ -215,7 +215,7 @@ export async function udReadPakNames(blob: Blob): Promise<Set<string> | null> {
 
 /**
  * A mod's folder name as a person typed it, lower-cased as the stored keys
- * are, or null when it can't be a game directory (COM_GameDirIsValid).
+ * are, or null when it can't be a game directory (comGameDirIsValid).
  */
 export function udModName(name: string): string | null {
   const dir = name.trim().toLowerCase();

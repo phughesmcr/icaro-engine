@@ -2521,14 +2521,14 @@ function hostViewthingModel(e: Edict): model_t | null {
 
 function PrintFrameName(m: model_t, frame: number): void {
   // C casts any model's extra data to aliashdr_t and reads garbage for a
-  // brush or sprite model; the port's Mod_Extradata would Sys_Error on a
+  // brush or sprite model; the port's Mod_Extradata would sysError on a
   // brush model instead, so only alias models print a name.
   if (m.type !== mod_alias) {
     return;
   }
 
   // C's "if (!hdr) return;" is left out: Mod_Extradata returns the data or
-  // calls Sys_Error.
+  // calls sysError.
   const hdr = Mod_Extradata(m);
   const pframedesc = hdr.frames[frame];
   // always true: m.type is mod_alias, so hdr is an aliashdr_t (this narrows

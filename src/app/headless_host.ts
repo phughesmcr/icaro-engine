@@ -59,7 +59,7 @@
 // loads, or those promises never run. headless_map and headless_wait_signon
 // do that (a macrotask between frames) and give up after max_frames.
 //
-// Console output goes to console.log (Sys_Printf), so stdout is not free for
+// Console output goes to console.log (sysPrintf), so stdout is not free for
 // a protocol: a stdio server has to redirect console.log.
 //
 // The process holds one host: hostInit can't run twice.

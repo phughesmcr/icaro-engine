@@ -236,8 +236,8 @@ function pfVectorAnglesUp(
 // random()
 /** @see WinQuake/pr_cmds.c PF_random */
 export function pfRandom(): void {
-  // The C returns ( rand() & 0x7fff ) / (float)0x7fff; Sys_Random keeps the
-  // port's 0 <= num < 1 and can be seeded (see Sys_SetRandomSeed)
+  // The C returns ( rand() & 0x7fff ) / (float)0x7fff; sysRandom keeps the
+  // port's 0 <= num < 1 and can be seeded (see sysSetRandomSeed)
   G_FLOAT_SET(OFS_RETURN, sysRandom());
 }
 

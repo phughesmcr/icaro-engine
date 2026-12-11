@@ -26,7 +26,7 @@ export function message(bytes) {
 }
 
 /**
- * Captures console output (conPrintf, Sys_Printf) while `fn` runs, with
+ * Captures console output (conPrintf, sysPrintf) while `fn` runs, with
  * conPrintf's %s and %d filled in as the console formats them.
  */
 export async function captureOutput(fn) {
@@ -50,7 +50,7 @@ export async function captureOutput(fn) {
 
 /**
  * Installs `sockets` free sockets, `maxclients` free client slots, a fresh
- * `net_message` and a listening driver in slot 1. Returns the function that
+ * `netMessage` and a listening driver in slot 1. Returns the function that
  * puts the previous state back; call it after shutting the driver down.
  */
 export function setupNetServer(
@@ -105,7 +105,7 @@ export function setupNetServer(
 
 /**
  * What svCheckForNewClients does, minus svConnectClient. Throws where the
- * real one would call Sys_Error.
+ * real one would call sysError.
  */
 export function svCheckForNewClients() {
   const accepted = [];

@@ -274,7 +274,7 @@ export function Mod_FloodFillSkin(
 
   const fillcolor = skin[0];
   const filledcolor = 0;
-  // attempt to find opaque black (simplified; Quake uses d_8to24table)
+  // attempt to find opaque black (simplified; Quake uses d8to24table)
   // For now just use 0
 
   if (fillcolor === filledcolor || fillcolor === 255) {

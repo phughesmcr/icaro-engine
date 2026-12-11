@@ -438,7 +438,7 @@ Deno.test("URLCfg_LobbyServer: public lobbies need a DNS name and TLS", () => {
     ["wss://-bad.example/mp", null],
     ["wss://bad-.example/mp", null],
     ["wss://example.123/mp", null],
-    // Sys_ParseLobbyURL's own refusals still hold
+    // sysParseLobbyURL's own refusals still hold
     ["wss://a.example/mp%22;bind%20w%20quit;%22", null],
     ["wss://user:pw@a.example/mp", null],
     ["javascript:alert(1)", null],

@@ -31,7 +31,7 @@ import type { MirrorItem } from "./gl_mirrorchain.ts";
 /** A column-major matrix, vector or plane: plain, Float32 or Float64 array. */
 type NumArray = number[] | Float32Array | Float64Array;
 
-/** vid_state's renderer, which three's WebGPURenderer also gives a depth range. */
+/** vidState's renderer, which three's WebGPURenderer also gives a depth range. */
 interface MirrorRenderer extends RendererLike {
   coordinateSystem?: number;
 }

@@ -48,7 +48,7 @@ export interface QSocket {
 
 /**
  * What receiving returns: -1 the connection is dead, 0 nothing is waiting,
- * 1 net_message holds a reliable message, 2 an unreliable one.
+ * 1 netMessage holds a reliable message, 2 an unreliable one.
  */
 export type NetReceived = -1 | 0 | 1 | 2;
 
@@ -160,7 +160,7 @@ const WT_HANDSHAKE_MAGIC = [0x49, 0x43, 0x41, 0x52, 0x4f] as const; // "ICARO"
 const WT_HANDSHAKE_MAGIC_BYTES = 5;
 const WT_HANDSHAKE_MAX_REASON = 200;
 
-function _WT_FrameBytes(payload: Uint8Array): Uint8Array<ArrayBuffer> {
+function _wtFrameBytes(payload: Uint8Array): Uint8Array<ArrayBuffer> {
   const frame = new Uint8Array(2 + payload.length);
   frame[0] = payload.length & 0xff;
   frame[1] = (payload.length >> 8) & 0xff;
@@ -189,7 +189,7 @@ export function wtBuildHelloFrame(): Uint8Array<ArrayBuffer> {
   const payload = new Uint8Array(WT_HANDSHAKE_MAGIC_BYTES + 1);
   payload.set(WT_HANDSHAKE_MAGIC, 0);
   payload[WT_HANDSHAKE_MAGIC_BYTES] = WT_PROTOCOL_VERSION;
-  return _WT_FrameBytes(payload);
+  return _wtFrameBytes(payload);
 }
 
 /**
@@ -227,7 +227,7 @@ export function wtBuildHandshakeReplyFrame(
   payload[WT_HANDSHAKE_MAGIC_BYTES] = WT_PROTOCOL_VERSION;
   payload[WT_HANDSHAKE_MAGIC_BYTES + 1] = status;
   payload.set(reasonBytes, WT_HANDSHAKE_MAGIC_BYTES + 2);
-  return _WT_FrameBytes(payload);
+  return _wtFrameBytes(payload);
 }
 
 /** Parse a server handshake reply payload (the frame body). */
@@ -310,7 +310,7 @@ const WT_HEX_COLON = /^[0-9a-fA-F]{2}(?::[0-9a-fA-F]{2}){31}$/;
 const WT_BASE64_32 = /^[A-Za-z0-9+/]{43}=?$/;
 const WT_BASE64URL_32 = /^[A-Za-z0-9_-]{43}=?$/;
 
-function _WT_DecodeCertHashString(raw: string): Uint8Array<ArrayBuffer> {
+function _wtDecodeCertHashString(raw: string): Uint8Array<ArrayBuffer> {
   const s = raw.trim();
   if (WT_HEX_64.test(s) || WT_HEX_COLON.test(s)) {
     const hex = s.includes(":") ? s.replaceAll(":", "") : s;
@@ -391,7 +391,7 @@ export function wtParseCertHash(entry: WTCertHashInput): WTCertHash {
     }
     bytes = new Uint8Array(rawValue.slice(0));
   } else if (typeof rawValue === "string") {
-    bytes = _WT_DecodeCertHashString(rawValue);
+    bytes = _wtDecodeCertHashString(rawValue);
   } else {
     throw new Error("Invalid WebTransport certificate hash value");
   }
@@ -440,7 +440,7 @@ export function wtGetTrustedCertHashes(): WTCertHash[] {
 
 /**
  * Registers core/game callbacks for platform network drivers. Throws on a key
- * net_port doesn't have, so a misspelt hook fails at import instead of never
+ * netPort doesn't have, so a misspelt hook fails at import instead of never
  * being called.
  */
 export function netRegisterPort(hooks: Partial<NetPort>): void {

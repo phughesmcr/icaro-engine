@@ -266,7 +266,7 @@ let slistPollTime = Infinity;
 
 // QW/server/sv_main.c timeout (65 s); WinQuake's net_main.c has 300
 const net_messagetimeout = new Cvar("net_messagetimeout", "65");
-// hostname is net.ts's (net.h extern's it), with net_message
+// hostname is net.ts's (net.h extern's it), with netMessage
 
 // Fake network conditions (Icaro; no reference in id, QuakeSpasm or Ironwail).
 // They act only on the connection this client made with netConnect to another
@@ -1243,7 +1243,7 @@ export function netLobbyVerifyError(
  * The connect address that joins room roomId through the lobby (which
  * re-creates a room that has expired). The result is quoted into a `connect`
  * command, so the lobby is checked and the room id encoded: null when either
- * could end the quoted argument (see Sys_ConnectURL).
+ * could end the quoted argument (see sysConnectURL).
  */
 export function netLobbyJoinURL(
   serverUrl: string | null,
@@ -1369,7 +1369,7 @@ export function netRoomURL(
 export function netCheckNewConnections(): NetSocket | null {
   setNetTime();
 
-  // svCheckForNewClients calls Sys_Error when it gets a connection with no
+  // svCheckForNewClients calls sysError when it gets a connection with no
   // free client slot. Leave connections queued in their driver until a slot
   // frees up (the driver times out ones that wait too long).
   if (netHasFreeClientSlot() === false) {
@@ -1433,7 +1433,7 @@ export function netClose(sock: NetSocket | null): void {
 }
 
 /**
- * If there is a complete message, return it in net_message
+ * If there is a complete message, return it in netMessage
  *
  * returns 0 if no data is waiting
  * returns 1 if a message was received
@@ -1729,7 +1729,7 @@ export function netInit(): void {
   // allocate space for network message buffer
   szAlloc(netMessage, NET_MAXMESSAGE);
 
-  // Share the canonical net_message with common.ts (MSG_Read* functions)
+  // Share the canonical netMessage with common.ts (MSG_Read* functions)
   msgState.netMessage = netMessage;
 
   cvarRegisterVariable(net_messagetimeout);

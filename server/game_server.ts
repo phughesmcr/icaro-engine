@@ -328,7 +328,7 @@ export function wsTrustConfig(config: GameServerConfig) {
 
 /**
  * A -game directory name the browser would take too (common.ts
- * COM_GameDirIsValid: one path component, not id1 or a base).
+ * comGameDirIsValid: one path component, not id1 or a base).
  */
 export function isGameDirName(dir: string): boolean {
   return comGameDirIsValid(dir);
@@ -375,7 +375,7 @@ let lastStatusActive: boolean | null = null;
 let lastStatusTime = 0;
 
 /**
- * Write a status line for the lobby. Bypasses Sys_Printf (and so the quiet
+ * Write a status line for the lobby. Bypasses sysPrintf (and so the quiet
  * log filter): the lobby relies on these to know player counts.
  */
 function Room_ReportStatus(force?: boolean) {
@@ -765,7 +765,7 @@ function hostServerFrame(step: number) {
  * hostError (or a failed level change) shuts the server down and nothing
  * restarts it, so the room exits rather than linger as a dead room.
  *
- * Any other throw (Sys_Error, a JavaScript error) leaves sv.active set
+ * Any other throw (sysError, a JavaScript error) leaves sv.active set
  * after a half-run frame: QuakeC may have stopped mid-function and edicts
  * may be half-updated. Running more frames on that state is not
  * deterministic, and restarting the map would carry it into the next level

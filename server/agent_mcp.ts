@@ -33,8 +33,8 @@
 // and run one at a time, in arrival order.
 //
 // Determinism: start with a seed seeds the server's gameplay randomness
-// (Sys_SetRandomSeed) and replaces the clock with a virtual one that
-// advances one tic per frame (Sys_SetClockOverride). The same seed, map,
+// (sysSetRandomSeed) and replaces the clock with a virtual one that
+// advances one tic per frame (sysSetClockOverride). The same seed, map,
 // skill and calls then give the same state: every result ends with the tic
 // count and a hash of the server's state (Agent_StateHash) to compare.
 //
@@ -144,7 +144,7 @@ export const AGENT_MCP_USAGE = `arguments: [--http [--port <n>]] [-base ${
  * -gamedir <name>: mounts <data>/<name> over those, whatever the base
  *   (headless_init's game_dirs). It sets no mission-pack flags.
  *
- * A <name> must pass common.ts COM_GameDirIsValid, so no argument can name a
+ * A <name> must pass common.ts comGameDirIsValid, so no argument can name a
  * path.
  */
 export async function agent_mcp_parse_args(

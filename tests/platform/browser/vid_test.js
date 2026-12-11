@@ -139,7 +139,7 @@ Deno.test("VID_GetPixelRatio detects touch-primary devices", () => {
 
 // vidParseRenderScale: the web-only ?scale= option for weak GPUs.
 
-// vid.ts alone hits a pre-existing import cycle (render.ts vrect_t TDZ);
+// vid.ts alone hits a pre-existing import cycle (render.ts VRect TDZ);
 // load the renderer graph in its safe order first.
 Deno.test("VID_ParseRenderScale reads ?scale=, clamps it, and defaults to full resolution", () => {
   assertEqual(vidParseRenderScale(""), 1, "no query");
@@ -235,7 +235,7 @@ Deno.test("R_VrectToViewport gives the same viewport at every render scale", () 
   }
 });
 
-// TEX-2: VID_SetPalette clears only the alpha of index 255, as gl_vidnt.c
+// TEX-2: vidSetPalette clears only the alpha of index 255, as gl_vidnt.c
 // does. XR-3: the resize handler leaves the drawing buffer alone while an XR
 // session is presenting.
 

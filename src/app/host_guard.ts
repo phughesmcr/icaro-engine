@@ -22,7 +22,7 @@
 // - At HOSTGUARD_MAX_FAILURES the guard calls hostError once, which shuts
 //   down the server and disconnects, as for any other unrecoverable game
 //   error. It then stays quiet, and keeps running frames, until a clean run.
-// - Sys_Error is fatal, as in C: it has replaced the page with its message,
+// - sysError is fatal, as in C: it has replaced the page with its message,
 //   so it is rethrown and no more frames run.
 
 import { conSafePrintf } from "../core/console/console.ts";
@@ -73,7 +73,7 @@ export interface hostguard_externals_t {
 
 /**
  * Returns the guarded hostFrame: frame( time ) is true after a frame, also
- * one that threw (the loop should carry on), and false once a Sys_Error has
+ * one that threw (the loop should carry on), and false once a sysError has
  * ended the game. externals replaces the engine functions in tests: frame,
  * framecount (rises with each completed frame), hostError, print and now.
  */

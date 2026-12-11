@@ -14,12 +14,12 @@ import {
 import {
   MAX_PENDING_MESSAGES_WT_SERVER,
   MAX_UNRELIABLE_RUN_SERVER,
-  NetChannel_Sequencer,
   netChannelBuildAcceptReply,
   netChannelBuildRejectReply,
   netChannelEnsureSequencer,
   netChannelFramePacket,
   netChannelInitSocketSequence,
+  NetChannelSequencer,
   netChannelValidateClientHello,
   type PendingPacket,
 } from "../src/platform/net/net_channel.ts";
@@ -67,7 +67,7 @@ interface ClientConnection {
   // The session's datagram stream, for its live maxDatagramSize
   datagramStream: { maxDatagramSize?: number } | null;
   maxDatagramSize: number;
-  sequencer: NetChannel_Sequencer;
+  sequencer: NetChannelSequencer;
   pendingMessages: PendingPacket[];
   // Game-facing state: false once the connection is dead or being closed.
   connected: boolean;
@@ -155,7 +155,7 @@ function _buildSequencedPacket(
 ): Uint8Array {
   const conn = accept.conn(sock);
   const seq = conn === null ?
-    new NetChannel_Sequencer() :
+    new NetChannelSequencer() :
     netChannelEnsureSequencer(conn);
   return seq.buildPacket(sock, data, dataLength);
 }
@@ -441,7 +441,7 @@ function _newConnection(
   address: string,
   ip: string,
 ): ClientConnection {
-  const sequencer = new NetChannel_Sequencer({
+  const sequencer = new NetChannelSequencer({
     maxUnreliableRun: MAX_UNRELIABLE_RUN_SERVER,
   });
   return {

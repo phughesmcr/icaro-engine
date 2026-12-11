@@ -106,7 +106,7 @@ export interface ClientPlatform {
   renderer?: Renderer | null;
   /** The game's client half */
   game?: ClientGame | null;
-  /** vid_state.ts d_8to24table, once vidInit has filled it */
+  /** vid_state.ts d8to24table, once vidInit has filled it */
   getPaletteTable?: () => Uint32Array | null;
   vidInit?: (
     palette: Uint8Array | null,

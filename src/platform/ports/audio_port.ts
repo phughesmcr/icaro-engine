@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 /**
  * Target-neutral music port. The core's sound, command, cvar and pak functions
- * register into audio_port; the browser's music driver (cd_audio.ts) calls them
+ * register into audioPort; the browser's music driver (cd_audio.ts) calls them
  * there and registers itself, so cl_parse.ts never imports browser code.
  * in_web.ts reads the sound levels for gamepad rumble here too.
  *

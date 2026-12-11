@@ -5,7 +5,7 @@
  * @module
  */
 
-/** Thrown by Port_Register for a hook its port has no field for. */
+/** Thrown by portRegister for a hook its port has no field for. */
 export class UnknownPortHookError extends Error {
   constructor(port: string, key: string) {
     super(port + ": unknown hook " + key);

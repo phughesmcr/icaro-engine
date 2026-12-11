@@ -62,7 +62,7 @@ globalThis.WebSocket = class extends NativeWebSocket {
   }
 };
 
-// Client-side sockets and net_message, as tests/platform/browser/net/net_websocket_test.js sets them
+// Client-side sockets and netMessage, as tests/platform/browser/net/net_websocket_test.js sets them
 netState.netNumSockets = opts.bots + 2;
 netState.netActiveConnections = 0;
 svs.maxclients = opts.bots + 2;

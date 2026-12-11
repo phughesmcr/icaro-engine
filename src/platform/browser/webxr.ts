@@ -93,7 +93,7 @@ let _overlayCanvasOverride: HTMLCanvasElement | null = null;
 let _nowOverride: (() => number) | null = null; // test clock, in seconds
 let T: typeof THREE = THREE; // THREE, or a test stub
 // The renderer, or a test stub. vid.ts puts a WebGPURenderer in
-// vid_state.renderer, typed there as the port's RendererLike, whose xr slot
+// vidState.renderer, typed there as the port's RendererLike, whose xr slot
 // the augmentation above gives three's XRManager. It is null only before
 // vidInit (and headless), when xrInit returns at its R() == null check and
 // nothing else here runs: the rest needs a session, or runs from xrInit's

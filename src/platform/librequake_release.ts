@@ -8,13 +8,13 @@
 
 import type { StorageStore } from "./ports/storage_port.ts";
 // @ts-types="./zipjs.d.ts"
-import type * as LQ_ZipModule from "@zip.js/zip.js";
+import type * as LQZipModule from "@zip.js/zip.js";
 
 /** Store keys of LibreQuake's files: the URLs ?base=librequake fetches. */
 export const UD_LQ_PREFIX = "static/librequake/id1/";
 
 /** A pinned release (LQ_RELEASES) */
-export interface LQ_Release {
+export interface LQRelease {
   readonly variant: string;
   readonly version: string;
   readonly file: string;
@@ -24,8 +24,8 @@ export interface LQ_Release {
   readonly root: string;
 }
 
-/** The zip.js module LQ_Extract unpacks with */
-export type LQ_Zip = typeof LQ_ZipModule;
+/** The zip.js module lqExtract unpacks with */
+export type LQZip = typeof LQZipModule;
 
 /**
  * Where the release zips are served from: the one setting to change when the
@@ -78,7 +78,7 @@ const LQ_SAFE_PATH = /^[a-z0-9_-][a-z0-9_.-]*(\/[a-z0-9_-][a-z0-9_.-]*)*$/;
  */
 export function lqEntryPath(
   name: string,
-  release: LQ_Release,
+  release: LQRelease,
 ): string | null {
   if (name.startsWith(release.root) === false) return null;
   const rel = name.slice(release.root.length).toLowerCase();
@@ -90,15 +90,15 @@ export function lqEntryPath(
 
 /**
  * Unpacks a verified release zip into the store: each kept entry (see
- * LQ_EntryPath) under UD_LQ_PREFIX. zip is the zip.js module. Returns the
+ * lqEntryPath) under UD_LQ_PREFIX. zip is the zip.js module. Returns the
  * stored keys. Workers are off: the CSP's worker-src allows only this
  * origin, and the browser's own DecompressionStream inflates on the page.
  */
 export async function lqExtract(
   blob: Blob,
-  release: LQ_Release,
+  release: LQRelease,
   store: StorageStore,
-  zip: LQ_Zip,
+  zip: LQZip,
   onProgress?: (done: number, total: number) => void,
 ): Promise<string[]> {
   zip.configure({ useWebWorkers: false });

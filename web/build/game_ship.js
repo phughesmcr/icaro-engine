@@ -41,7 +41,7 @@ export function Client_GamePakPath(game, index) {
 
 /**
  * Why game can't be deployed as a game directory, or null if it may be: a
- * name the engine takes as a game directory (COM_GameDirIsValid, which also
+ * name the engine takes as a game directory (comGameDirIsValid, which also
  * refuses the reserved ones), and none of CLIENT_DATA_DIRS or the mission packs'
  * ?game= reads as a flag (quakeProducts.missionPacks), in any case.
  */

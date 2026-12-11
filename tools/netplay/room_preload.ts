@@ -174,7 +174,7 @@ function install() {
 }
 
 /**
- * Seeds the room's gameplay randomness (Sys_Random: QuakeC random(), which
+ * Seeds the room's gameplay randomness (sysRandom: QuakeC random(), which
  * picks deathmatch spawn points) when it is started with -netplayseed, so two
  * runs of a script put the same clients on the same spawn points. game_server.ts
  * ignores the argument.

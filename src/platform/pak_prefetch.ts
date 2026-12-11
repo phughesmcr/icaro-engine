@@ -12,17 +12,17 @@ export const PAK_BASE_URL = "static/icaro/id1/pak0.pak";
 export const PAK_ENGINE_URL = "static/icaro/engine.pak";
 
 /** A download's progress, from 0 to 1 */
-export type Pak_Progress = (fraction: number) => void;
+export type PakProgress = (fraction: number) => void;
 
-interface Pak_Pending {
+interface PakPending {
   readonly done: Promise<ArrayBuffer | null>;
   fraction: number;
-  listener: Pak_Progress | null;
+  listener: PakProgress | null;
 }
 
 // started and not yet taken, by URL
-const pending = new Map<string, Pak_Pending>();
-// every URL that has arrived, taken or not (Pak_OnPrefetched)
+const pending = new Map<string, PakPending>();
+// every URL that has arrived, taken or not (pakOnPrefetched)
 const arrived = new Set<string>();
 let onArrived: ((url: string) => void) | null = null;
 
@@ -49,7 +49,7 @@ function pakDirectoryEnd(header: Uint8Array): number {
  */
 export async function pakReadBody(
   response: Response,
-  onProgress?: Pak_Progress,
+  onProgress?: PakProgress,
 ): Promise<ArrayBuffer> {
   if (onProgress === undefined || response.body === null) {
     const buffer = await response.arrayBuffer();
@@ -95,13 +95,13 @@ export async function pakReadBody(
 
 /**
  * Starts fetching url, whole and without Range so it can come compressed, and
- * holds the bytes for Pak_TakePrefetched. Never rejects: a failure, or an
+ * holds the bytes for pakTakePrefetched. Never rejects: a failure, or an
  * answer that is not a pak, leaves the loader to ask for it again.
  */
 export function pakPrefetch(url: string): void {
   if (pending.has(url) || arrived.has(url)) return;
 
-  const entry: Pak_Pending = {
+  const entry: PakPending = {
     fraction: 0,
     listener: null,
     done: (async () => {
@@ -134,7 +134,7 @@ export function pakPrefetch(url: string): void {
  */
 export function pakTakePrefetched(
   url: string,
-  onProgress?: Pak_Progress,
+  onProgress?: PakProgress,
 ): Promise<ArrayBuffer | null> | null {
   const entry = pending.get(url);
   if (entry === undefined) return null;

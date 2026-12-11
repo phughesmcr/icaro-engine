@@ -137,7 +137,7 @@ function loadTextures(textures) {
 }
 
 // A palette where every entry has its own colour: (i, 255 - i, 7i), opaque
-// but for 255 (VID_SetPalette's d_8to24table)
+// but for 255 (vidSetPalette's d8to24table)
 function withPalette(fn) {
   const saved = d8to24table.slice();
   const savedFullbright = vid.fullbright;

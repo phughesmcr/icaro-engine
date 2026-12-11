@@ -192,7 +192,7 @@ export function storageGetStoreOpener():
   return _customStoreOpener;
 }
 
-/** Monotonic version incremented when Storage_RegisterStoreOpener is called. */
+/** Monotonic version incremented when storageRegisterStoreOpener is called. */
 export function storageGetStoreOpenerVersion(): number {
   return _customStoreOpenerVersion;
 }

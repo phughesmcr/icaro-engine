@@ -111,7 +111,7 @@ Deno.test("svc_achievement is read and ignored, and the next message still parse
 
 /**
  * Connects the client over a fake driver, parses the message `write` puts in
- * net_message and checks that the client stayed connected to wait for the
+ * netMessage and checks that the client stayed connected to wait for the
  * map. Then runs `check({ sent })` and restores the state it touched.
  */
 async function lazyMapCase(write, check, prepare = null) {
@@ -466,7 +466,7 @@ function expectHostError(fn, prefix) {
   );
 }
 
-// Runs fn with net_message holding the bytes write() puts there.
+// Runs fn with netMessage holding the bytes write() puts there.
 function withServerMessage(write, fn) {
   const saved = {
     data: net_framing.netMessage.data,

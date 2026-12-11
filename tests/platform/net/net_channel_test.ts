@@ -1,7 +1,6 @@
 import {
   MAX_PENDING_MESSAGES_CLIENT,
   MAX_PENDING_MESSAGES_SERVER,
-  NetChannel_Sequencer,
   netChannelBuildAcceptReply,
   netChannelBuildHandshakeReply,
   netChannelBuildHello,
@@ -11,6 +10,7 @@ import {
   netChannelInitSocketSequence,
   netChannelIsNewerSequence,
   netChannelParseHandshakeReply,
+  NetChannelSequencer,
   netChannelValidateClientHello,
   type SequencedSocket,
 } from "../../../src/platform/net/net_channel.ts";
@@ -141,10 +141,10 @@ Deno.test("NetChannel_Sequencer handles sequence wrap, stale drops, ack tracking
 
   const clientSock = makeSocket();
   const serverSock = makeSocket();
-  const clientSeq = new NetChannel_Sequencer({
+  const clientSeq = new NetChannelSequencer({
     maxPendingMessages: MAX_PENDING_MESSAGES_CLIENT,
   });
-  const serverSeq = new NetChannel_Sequencer({
+  const serverSeq = new NetChannelSequencer({
     maxPendingMessages: MAX_PENDING_MESSAGES_SERVER,
   });
 
@@ -214,7 +214,7 @@ Deno.test("NetChannel_Sequencer handles sequence wrap, stale drops, ack tracking
 });
 
 Deno.test("NetChannel_Sequencer keeps a run of unreliables up to maxUnreliableRun", () => {
-  const seq = new NetChannel_Sequencer({ maxUnreliableRun: 3 });
+  const seq = new NetChannelSequencer({ maxUnreliableRun: 3 });
   const push = (reliable: boolean, byte: number) =>
     assert(seq.push(reliable, new Uint8Array([byte])), "push " + byte);
   for (let byte = 1; byte <= 5; byte++) push(false, byte);
@@ -231,7 +231,7 @@ Deno.test("NetChannel_Sequencer keeps a run of unreliables up to maxUnreliableRu
 });
 
 Deno.test("a client sequencer delivers every unreliable in order, the newest past its cap", () => {
-  const seq = new NetChannel_Sequencer({
+  const seq = new NetChannelSequencer({
     maxUnreliableRun: 0,
     maxQueuedUnreliable: 3,
   });
@@ -274,7 +274,7 @@ Deno.test("a client sequencer delivers every unreliable in order, the newest pas
 });
 
 Deno.test("a client sequencer's cap keeps the queue under maxPendingMessages", () => {
-  const seq = new NetChannel_Sequencer({
+  const seq = new NetChannelSequencer({
     maxPendingMessages: 4,
     maxUnreliableRun: 0,
     maxQueuedUnreliable: 3,
@@ -288,13 +288,13 @@ Deno.test("a client sequencer's cap keeps the queue under maxPendingMessages", (
 });
 
 Deno.test("NetChannel_Sequencer enforces maxPendingMessages cap and wraps plain fixtures", () => {
-  const seq = new NetChannel_Sequencer({ maxPendingMessages: 2 });
+  const seq = new NetChannelSequencer({ maxPendingMessages: 2 });
   assert(seq.push(true, new Uint8Array([1])), "1st fits");
   assert(seq.push(true, new Uint8Array([2])), "2nd fits");
   assert(!seq.push(true, new Uint8Array([3])), "3rd overflows cap");
 
   // Consecutive unreliable still coalesces at capacity when tail is unreliable
-  const seq2 = new NetChannel_Sequencer({ maxPendingMessages: 2 });
+  const seq2 = new NetChannelSequencer({ maxPendingMessages: 2 });
   assert(seq2.push(true, new Uint8Array([1])), "reliable");
   assert(seq2.push(false, new Uint8Array([2])), "unreliable");
   assert(
@@ -306,7 +306,7 @@ Deno.test("NetChannel_Sequencer enforces maxPendingMessages cap and wraps plain 
   // NetChannel_EnsureSequencer wraps plain driverdata.pendingMessages in place
   const fixture: {
     pendingMessages: Array<{ reliable: boolean; data: Uint8Array }>;
-    sequencer?: NetChannel_Sequencer;
+    sequencer?: NetChannelSequencer;
   } = {
     pendingMessages: [{ reliable: true, data: new Uint8Array([9]) }],
   };
@@ -340,8 +340,8 @@ Deno.test("NetChannel_Sequencer.nextPacket reuses its result object", () => {
     unreliableReceiveSequence: 0,
     ackSequence: 0,
   };
-  const tx = new NetChannel_Sequencer();
-  const rx = new NetChannel_Sequencer();
+  const tx = new NetChannelSequencer();
+  const rx = new NetChannelSequencer();
   const txSock = { ...sock };
   rx.push(true, tx.buildPacket(txSock, new Uint8Array([1]), 1));
   rx.push(true, tx.buildPacket(txSock, new Uint8Array([2]), 1));

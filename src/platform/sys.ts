@@ -2,12 +2,12 @@
 // system interface (browser)
 
 /**
- * Fatal engine error thrown by `Sys_Error` in the browser (the server exits
+ * Fatal engine error thrown by `sysError` in the browser (the server exits
  * instead). Marked with `sysError = true` so `host_guard.ts` can let it unwind.
  * `name` stays `"Error"` for exact `String(e)` compatibility.
  */
 export class SysError extends Error {
-  /** Discriminator tag recognized by `Sys_IsFatalError`. */
+  /** Discriminator tag recognized by `sysIsFatalError`. */
   readonly sysError = true as const;
 }
 
@@ -58,7 +58,7 @@ export function sysSetConPrintFunctions(
   _conDPrintf = dprintf;
 }
 
-/** Prints via the registered console printer, falling back to Sys_Printf. */
+/** Prints via the registered console printer, falling back to sysPrintf. */
 export function sysConPrintf(fmt: string, ...args: unknown[]): void {
   if (_conPrintf !== null) {
     _conPrintf(fmt, ...args);
@@ -146,7 +146,7 @@ const ASSET_PATH_FORBIDDEN = /[\\:%?#\p{Cc}]/u;
  * Whether a name that a map or a server gave (a skybox, a model) is safe to
  * put in the path of a file this client fetches or reads: a relative path
  * with no "." or ".." segment, no scheme and no other origin. Wider than
- * URLCfg_MapPathIsSafe, since mods name these files freely.
+ * urlCfgMapPathIsSafe, since mods name these files freely.
  */
 export function urlCfgAssetPathIsSafe(name: string): boolean {
   if (ASSET_PATH_FORBIDDEN.test(name)) return false;
@@ -155,7 +155,7 @@ export function urlCfgAssetPathIsSafe(name: string): boolean {
   );
 }
 
-/** True for what Sys_Error throws (the browser's; the server's exits). */
+/** True for what sysError throws (the browser's; the server's exits). */
 export function sysIsFatalError(error: unknown): error is SysError {
   return error instanceof SysError;
 }
@@ -195,7 +195,7 @@ export function sysParseLobbyURL(raw: unknown): string | null {
   let url = raw;
   const scheme = /^([a-z][a-z0-9+.-]*):\/\//i.exec(url);
   if (scheme !== null && /^wss?$/i.test(scheme[1])) {
-    return _Sys_ParseWebSocketLobbyURL(raw);
+    return _sysParseWebSocketLobbyURL(raw);
   }
   if (scheme === null) {
     url = "https://" + url;
@@ -225,7 +225,7 @@ export function sysParseLobbyURL(raw: unknown): string | null {
   return "https://" + u.host;
 }
 
-function _Sys_ParseWebSocketLobbyURL(raw: string): string | null {
+function _sysParseWebSocketLobbyURL(raw: string): string | null {
   let u: URL;
   try {
     u = new URL(raw);
@@ -275,7 +275,7 @@ export function sysLobbyURL(): string | null {
 
 /**
  * The argument for a `connect` command: 'wts://host[:port]' for lobby (a
- * Sys_LobbyURL result), with the port replaced by port when it is not null and
+ * sysLobbyURL result), with the port replaced by port when it is not null and
  * '?room=<id>' added when roomId is not null. The room id is percent-encoded.
  * Returns null if lobby or port is invalid, so the caller never quotes an
  * unchecked string into the command buffer.
@@ -370,7 +370,7 @@ function _isDenoRuntime(): boolean {
 
 /**
  * Not in id's C: fmt with its %s, %d, %i and %f replaced by args, as
- * Sys_Printf prints it (common.ts Con_Printf's fallback too).
+ * sysPrintf prints it (common.ts Con_Printf's fallback too).
  */
 export function sysFormatPrintf(
   fmt: unknown,
@@ -436,7 +436,7 @@ export function sysQuit(): void {
 let _clockOverride: ClockFn | null = null;
 
 /**
- * Makes Sys_FloatTime and Sys_DoubleTime return fn() (seconds) instead of the
+ * Makes sysFloatTime and sysDoubleTime return fn() (seconds) instead of the
  * wall clock; null restores the wall clock. A lockstep driver keeps its own
  * time and passes the matching frame time to hostFrame.
  */
@@ -465,7 +465,7 @@ export function sysDoubleTime(): number {
 
 // sfc32 state (four 32-bit words); _randomSeeded false means Math.random
 let _randomSeeded = false;
-let _rand_a = 0, _rand_b = 0, _rand_c = 0, _rand_d = 0;
+let _randA = 0, _randB = 0, _randC = 0, _randD = 0;
 
 /**
  * Server-side gameplay randomness, 0 <= num < 1: QuakeC random() (PF_random)
@@ -473,7 +473,7 @@ let _rand_a = 0, _rand_b = 0, _rand_c = 0, _rand_d = 0;
  *
  * Deliberate deviation: Quake drew these from the C library's rand(), which
  * nothing outside the engine could seed. The port used Math.random; it still
- * does unless Sys_SetRandomSeed has been called. Math.random is looked up on
+ * does unless sysSetRandomSeed has been called. Math.random is looked up on
  * each call, so code that swaps it (tools/bench) still controls the default.
  */
 export function sysRandom(): number {
@@ -482,17 +482,17 @@ export function sysRandom(): number {
   }
 
   // sfc32 (Chris Doty-Humphrey's Small Fast Counting generator)
-  const t = (_rand_a + _rand_b | 0) + _rand_d | 0;
-  _rand_d = _rand_d + 1 | 0;
-  _rand_a = _rand_b ^ _rand_b >>> 9;
-  _rand_b = _rand_c + (_rand_c << 3) | 0;
-  _rand_c = _rand_c << 21 | _rand_c >>> 11;
-  _rand_c = _rand_c + t | 0;
+  const t = (_randA + _randB | 0) + _randD | 0;
+  _randD = _randD + 1 | 0;
+  _randA = _randB ^ _randB >>> 9;
+  _randB = _randC + (_randC << 3) | 0;
+  _randC = _randC << 21 | _randC >>> 11;
+  _randC = _randC + t | 0;
   return (t >>> 0) / 4294967296;
 }
 
 /**
- * Seeds Sys_Random with a 32-bit integer (other numbers are truncated to one);
+ * Seeds sysRandom with a 32-bit integer (other numbers are truncated to one);
  * null goes back to Math.random. The same seed gives the same sequence.
  */
 export function sysSetRandomSeed(seed: number | null): void {
@@ -515,10 +515,10 @@ export function sysSetRandomSeed(seed: number | null): void {
     return z ^ z >>> 15;
   };
 
-  _rand_a = next();
-  _rand_b = next();
-  _rand_c = next();
-  _rand_d = 1;
+  _randA = next();
+  _randB = next();
+  _randC = next();
+  _randD = 1;
   _randomSeeded = true;
 
   // discard the first outputs, as sfc32's reference seeding does

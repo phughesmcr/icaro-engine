@@ -11,7 +11,7 @@
 // with a time need lockstep, as a dev session is (tools/dev/).
 //
 // freeze makes the picture independent of the wall clock and of how many
-// random numbers the level's load drew: it seeds Sys_Random and swaps
+// random numbers the level's load drew: it seeds sysRandom and swaps
 // Math.random for a seeded one (a new stream at each freeze), removes the particles, puts every entity's
 // animation phase (syncbase) at 0 and then runs the game to a given cl.time.
 // Frozen draws hold the clocks: realtime is cl.time, so the underwater warp

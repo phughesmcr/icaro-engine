@@ -206,14 +206,14 @@ export class WadFile {
   /**
    * Finds a lump directory record by name, or returns `null` when missing.
    * Used for names coming from untrusted content (such as CSQC pics) where
-   * `Sys_Error` should not be raised.
+   * `sysError` should not be raised.
    */
   findLumpInfo(name: string): WadLumpInfo | null {
     const clean = W_CleanupName(name);
     return this.lumpByName.get(clean) ?? null;
   }
 
-  /** Returns the lump directory record for `name`, calling `Sys_Error` if absent. */
+  /** Returns the lump directory record for `name`, calling `sysError` if absent. */
   getLumpInfo(name: string): WadLumpInfo {
     const lump = this.findLumpInfo(name);
     if (lump === null) {
@@ -260,13 +260,13 @@ export function W_LoadWadFile(data: ArrayBuffer): void {
 
 /**
  * `W_GetLumpinfo` variant that returns `null` for a missing lump, for names
- * that come from content (CSQC pics) where `Sys_Error` would halt the client.
+ * that come from content (CSQC pics) where `sysError` would halt the client.
  */
 export function W_FindLumpinfo(name: string): WadLumpInfo | null {
   return defaultWad.findLumpInfo(name);
 }
 
-/** Returns the lump directory entry for `name` from `defaultWad`, or raises `Sys_Error`. */
+/** Returns the lump directory entry for `name` from `defaultWad`, or raises `sysError`. */
 export function W_GetLumpinfo(name: string): WadLumpInfo {
   return defaultWad.getLumpInfo(name);
 }

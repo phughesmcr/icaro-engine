@@ -465,7 +465,7 @@ function vCheckGamma() {
   _oldgammavalue = v_gamma.value;
 
   buildGammaTable(v_gamma.value);
-  // vid.recalc_refdef = 1;  // force a surface cache flush
+  // vid.recalcRefdef = 1;  // force a surface cache flush
 
   return true;
 }

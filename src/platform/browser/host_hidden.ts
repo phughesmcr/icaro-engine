@@ -27,7 +27,7 @@
 // A room whose server runs in the server Worker (server_worker_link.ts) keeps
 // its own clock there; the ticker still runs the page's frames, which the
 // host's own client needs to read what the server sends it, and the notices
-// to the joiners are sent there (host_hidden_port.tellJoiners).
+// to the joiners are sent there (hostHiddenPort.tellJoiners).
 //
 // Phones freeze a hidden page, Workers and all, so nothing here keeps a room
 // alive on a locked phone. For those this module holds a Screen Wake Lock
