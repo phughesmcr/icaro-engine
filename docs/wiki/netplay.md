@@ -28,7 +28,7 @@ transports, rooms and lobby have no reference.
 | Dedicated rooms over WebTransport or WebSocket | Icaro | done | [server README](../../server/README.md) |
 | Browser-hosted rooms over WebRTC, listed by a lobby | Icaro | done | [design](../design/browser-hosted-rooms.md) |
 | A hosted room keeps running in a hidden tab | Icaro | partial | #304, #321 |
-| TURN relay, credential refresh, ICE restart and a usage cap | Icaro | done | #618, #643 |
+| TURN relay, credential refresh, ICE restart and a usage cap | Icaro | done | #618, #643, #1005 |
 | Relay-only connections, so peers don't see each other's IP | Icaro | missing | |
 | Lobby sharding, and reporting or banning a host | Icaro | missing | one Durable Object; a name filter and a blocked-hosts list (#609) |
 | Joining stays connected while a map downloads | Icaro | done | #931 |
