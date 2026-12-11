@@ -355,6 +355,27 @@ Deno.test("gl_subdivide_size console cvar controls surface subdivision", () => {
   }
 });
 
+Deno.test("a sky face gets one polygon however small gl_subdivide_size is", () => {
+  const oldString = glquake.gl_subdivide_size.string;
+  try {
+    gl_warp.glWarpSetLoadmodel(makeModel());
+    cmdExecuteString('gl_subdivide_size "64"', srcCommand);
+    const water = makeSurface();
+    gl_warp.glSubdivideSurface(water);
+    assertEqual(countPolys(water), 16, "a liquid face is cut");
+
+    const sky = makeSurface();
+    gl_warp.glPolyForUnlitSurface(sky);
+    assertEqual(countPolys(sky), 1, "a sky face is not");
+    assertEqual(sky.polys.numverts, 4, "with the face's own vertices");
+    assertEqual(sky.polys.verts[2][0], 96, "in edge order");
+    assertEqual(sky.polys.verts[2][3], 96, "and the texinfo's s");
+  } finally {
+    cvarSet("gl_subdivide_size", oldString);
+    gl_warp.glWarpSetLoadmodel(null);
+  }
+});
+
 // gl_model_upload.ts rInitSky hands the sky texture's size and name to gl_warp.ts
 // rInitSky (QuakeSpasm Sky_LoadTexture), which splits it at any size and
 // returns null when it is too small to split.
