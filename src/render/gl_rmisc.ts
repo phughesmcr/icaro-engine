@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { conPrintf } from "../core/common/common.ts";
 import { cmdAddCommand } from "../core/console/cmd.ts";
-import { Sys_FloatTime } from "../platform/sys.ts";
+import { sysFloatTime } from "../platform/sys.ts";
 import { r_refdef } from "../core/draw/render.ts";
 import { cvarRegisterVariable } from "../core/console/cvar.ts";
 import {
@@ -53,7 +53,7 @@ import { glModelUploadInit } from "./gl_model_upload.ts";
 import { rReadPointFileF } from "./r_part.ts";
 import { skyInit, skyNewMap } from "./gl_sky.ts";
 import { R_ClearLeafEfrags } from "../core/draw/gl_refrag.ts";
-import { type RendererContextLike, vid_state } from "../platform/vid_state.ts";
+import { type RendererContextLike, vidState } from "../platform/vid_state.ts";
 import { rState } from "./r_state.ts";
 import { r_bound } from "../core/draw/r_bind.ts";
 import type { Entity } from "../core/common/engine_defs.ts";
@@ -117,8 +117,8 @@ export function rTimeRefreshF(): void {
   // WebGL is asynchronous; finish() plus a 1-pixel readback stands in for
   // glFinish() when running on a WebGL backend.
   const gl =
-    vid_state.renderer && typeof vid_state.renderer.getContext === "function" ?
-      vid_state.renderer.getContext() as RendererContextLike | null :
+    vidState.renderer && typeof vidState.renderer.getContext === "function" ?
+      vidState.renderer.getContext() as RendererContextLike | null :
       null;
   const pixel = new Uint8Array(4);
   const finish = () => {
@@ -132,7 +132,7 @@ export function rTimeRefreshF(): void {
 
   finish();
 
-  const start = Sys_FloatTime();
+  const start = sysFloatTime();
   for (let i = 0; i < 128; i++) {
     r_refdef.viewangles[1] = i / 128.0 * 360.0;
     // rSetupFrame no longer sets r_origin and the view leaf; rBeginView
@@ -143,7 +143,7 @@ export function rTimeRefreshF(): void {
   }
 
   finish();
-  const stop = Sys_FloatTime();
+  const stop = sysFloatTime();
   const time = stop - start;
   conPrintf(
     time.toFixed(6) + " seconds (" + (128 / time).toFixed(6) + " fps)\n",

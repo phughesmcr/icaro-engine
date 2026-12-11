@@ -2,24 +2,24 @@
 // WebTransport network driver for multiplayer support
 // New module for browser-based WebTransport client connections
 
-import { Sys_PageURL } from "../../sys.ts";
+import { sysPageURL } from "../../sys.ts";
 import {
   ConnectTimeoutError,
-  NET_ErrorMessage,
-  NET_FailCaughtConnect,
-  NET_FailConnect,
-  NET_WithTimeout,
   NetClosingSet,
   NetConnectAttempt,
+  netErrorMessage,
+  netFailCaughtConnect,
+  netFailConnect,
+  netWithTimeout,
 } from "../../net/net_connect.ts";
 import {
   NET_MAXMESSAGE,
-  net_message,
-  net_port,
-  WT_GetTrustedCertHashes,
+  netMessage,
+  netPort,
   WT_MAX_FRAME_PAYLOAD,
   WT_PACKET_HEADER_BYTES,
   WT_PROTOCOL_VERSION,
+  wtGetTrustedCertHashes,
 } from "../../net/net_framing.ts";
 
 import type {
@@ -33,31 +33,31 @@ import type { PendingPacket } from "../../net/net_channel.ts";
 
 import {
   MAX_QUEUED_UNRELIABLE_CLIENT,
-  NetChannel_BuildHello,
-  NetChannel_EnsureSequencer,
-  NetChannel_FramePacket,
-  NetChannel_InitSocketSequence,
-  NetChannel_ParseHandshakeReply,
   NetChannel_Sequencer,
+  netChannelBuildHello,
+  netChannelEnsureSequencer,
+  netChannelFramePacket,
+  netChannelInitSocketSequence,
+  netChannelParseHandshakeReply,
 } from "../../net/net_channel.ts";
 
 const conPrintf = (...args: Parameters<NetPort["conPrintf"]>) =>
-  net_port.conPrintf(...args);
+  netPort.conPrintf(...args);
 const conDPrintf = (...args: Parameters<NetPort["conDPrintf"]>) =>
-  net_port.conDPrintf(...args);
-const szClear = (buf: SizeBufLike) => net_port.szClear(buf);
+  netPort.conDPrintf(...args);
+const szClear = (buf: SizeBufLike) => netPort.szClear(buf);
 const szWrite = (buf: SizeBufLike, data: ArrayLike<number>, len: number) =>
-  net_port.szWrite(buf, data, len);
+  netPort.szWrite(buf, data, len);
 const netLobbyVerifyError = (data: Uint8Array) =>
-  net_port.lobbyVerifyError(data);
+  netPort.lobbyVerifyError(data);
 const netNewQSocket = (driver: number, pending?: number) =>
-  net_port.newQSocket(driver, pending);
-const netQuietConnect = () => net_port.quietConnect();
+  netPort.newQSocket(driver, pending);
+const netQuietConnect = () => netPort.quietConnect();
 const netSetTransportUnreachable = (v: boolean) =>
-  net_port.setTransportUnreachable(v);
+  netPort.setTransportUnreachable(v);
 const netWebSocketFallbackAvailable = () =>
-  net_port.webSocketFallbackAvailable();
-const mClearReturnOnError = () => net_port.clearReturnOnError();
+  netPort.webSocketFallbackAvailable();
+const mClearReturnOnError = () => netPort.clearReturnOnError();
 
 // WebTransport connection state
 let wtInitialized = false;
@@ -258,7 +258,7 @@ function _wtBuildSequencedPacket(
   const conn = _wtConnection(sock);
   const seq = conn == null ?
     new NetChannel_Sequencer() :
-    NetChannel_EnsureSequencer(conn);
+    netChannelEnsureSequencer(conn);
   return seq.buildPacket(sock, data, dataLength);
 }
 
@@ -304,7 +304,7 @@ export function wtInit(level: number): boolean {
 
 // Reused for the page-hide clc_disconnect
 const _pageHideMessage = {
-  data: new Uint8Array([net_port.clcDisconnect]),
+  data: new Uint8Array([netPort.clcDisconnect]),
   cursize: 1,
 };
 
@@ -368,7 +368,7 @@ const LOBBY_ERROR = 0x82;
 const LOBBY_VERIFY = 0x86;
 
 function _wtCreateTransport(url: string): WebTransport {
-  const hashes = WT_GetTrustedCertHashes();
+  const hashes = wtGetTrustedCertHashes();
   if (hashes.length > 0) {
     return new WebTransport(url, { serverCertificateHashes: hashes });
   }
@@ -478,7 +478,7 @@ export async function wtQueryRooms(serverUrl: string): Promise<unknown[]> {
     conDPrintf("Got " + rooms.length + " rooms\n");
     return rooms;
   } catch (e) {
-    conPrintf("WT_QueryRooms error: " + NET_ErrorMessage(e) + "\n");
+    conPrintf("WT_QueryRooms error: " + netErrorMessage(e) + "\n");
     if (transport !== null) {
       try {
         transport.close();
@@ -520,7 +520,7 @@ export async function wtCreateRoom(
     // Create the WebTransport connection. transport.ready has no timeout
     // of its own, and Start Game waits on this promise (menu_gameoptions.ts).
     transport = _wtCreateTransport(url);
-    const ready = await NET_WithTimeout(
+    const ready = await netWithTimeout(
       transport.ready.then(() => true),
       WT_CONNECT_TIMEOUT_MS,
       false,
@@ -625,7 +625,7 @@ export async function wtCreateRoom(
     conPrintf("Created room: " + room.id + "\n");
     return room;
   } catch (e) {
-    conPrintf("WT_CreateRoom error: " + NET_ErrorMessage(e) + "\n");
+    conPrintf("WT_CreateRoom error: " + netErrorMessage(e) + "\n");
     if (transport !== null) {
       try {
         transport.close();
@@ -898,7 +898,7 @@ async function _wtConnectViaLobby(
 
     // Read first framed message - could be LOBBY_ERROR, LOBBY_ROOMS (redirect), or game data
     // Use a race with timeout in case server is slow
-    const firstMsg = await attempt.wait(NET_WithTimeout(
+    const firstMsg = await attempt.wait(netWithTimeout(
       _wtReadFramedMessageWithType(reader),
       ROOM_JOIN_TIMEOUT_MS,
       null,
@@ -914,7 +914,7 @@ async function _wtConnectViaLobby(
         "Room join timed out after %d seconds\n",
         ROOM_JOIN_TIMEOUT_MS / 1000,
       );
-      return NET_FailConnect(
+      return netFailConnect(
         "Connection timed out - server may be offline",
         attempt.quiet,
         true,
@@ -924,7 +924,7 @@ async function _wtConnectViaLobby(
     if (firstMsg.type === LOBBY_ERROR) {
       const errMsg = new TextDecoder().decode(firstMsg.data);
       conPrintf("Join failed: " + errMsg + "\n");
-      return NET_FailConnect(errMsg, attempt.quiet, true);
+      return netFailConnect(errMsg, attempt.quiet, true);
     }
 
     // Check if lobby is redirecting us to a room server
@@ -940,7 +940,7 @@ async function _wtConnectViaLobby(
         }
       } catch (e) {
         conPrintf(
-          "Failed to parse room redirect: " + NET_ErrorMessage(e) + "\n",
+          "Failed to parse room redirect: " + netErrorMessage(e) + "\n",
         );
       }
     }
@@ -958,7 +958,7 @@ async function _wtConnectViaLobby(
     // port speaks the lobby protocol, so reconnecting there as a game client
     // can't work.
     conPrintf("Lobby reply had no room port\n");
-    return NET_FailConnect(
+    return netFailConnect(
       "Server sent an invalid room reply",
       attempt.quiet,
       true,
@@ -972,7 +972,7 @@ async function _wtConnectViaLobby(
       return null;
     }
 
-    return NET_FailCaughtConnect(
+    return netFailCaughtConnect(
       attempt,
       error,
       WT_CONNECT_TIMEOUT_MS,
@@ -1040,8 +1040,8 @@ async function _wtConnectDirect(
     conPrintf("Datagram channel ready\n");
 
     // Connect handshake: the server assigns a client slot or says why not
-    await attempt.wait(conn.reliableWriter.write(NetChannel_BuildHello(true)));
-    const reply = await attempt.wait(NET_WithTimeout(
+    await attempt.wait(conn.reliableWriter.write(netChannelBuildHello(true)));
+    const reply = await attempt.wait(netWithTimeout(
       _wtReadHandshakeReply(conn.reliableReader),
       WT_HANDSHAKE_TIMEOUT_MS,
       null,
@@ -1055,7 +1055,7 @@ async function _wtConnectDirect(
       conPrintf("Server refused connection: " + reply.reason + "\n");
       attempt.untrack(transport);
       _wtCloseConnection(conn);
-      return NET_FailConnect(reply.reason, attempt.quiet, true);
+      return netFailConnect(reply.reason, attempt.quiet, true);
     }
 
     if (attempt.aborted === true) {
@@ -1070,7 +1070,7 @@ async function _wtConnectDirect(
     }
 
     sock.address = originalHost;
-    NetChannel_InitSocketSequence(sock);
+    netChannelInitSocketSequence(sock);
 
     conn.connected = true;
     conn.sock = sock;
@@ -1109,7 +1109,7 @@ async function _wtConnectDirect(
 
     // Update URL with room parameter for easy sharing
     if (roomId != null && typeof window !== "undefined") {
-      history.replaceState(null, "", Sys_PageURL(roomId));
+      history.replaceState(null, "", sysPageURL(roomId));
     }
 
     // Connected: a later failure no longer returns to the Join menu
@@ -1131,7 +1131,7 @@ async function _wtConnectDirect(
       return null;
     }
 
-    return NET_FailCaughtConnect(
+    return netFailCaughtConnect(
       attempt,
       error,
       WT_CONNECT_TIMEOUT_MS,
@@ -1160,7 +1160,7 @@ async function _wtReadHandshakeReply(reader: WTReader) {
     throw new Error("server closed the connection during the handshake");
   }
 
-  const reply = NetChannel_ParseHandshakeReply(
+  const reply = netChannelParseHandshakeReply(
     payload,
     "invalid handshake reply (server may be running an older version)",
   );
@@ -1297,7 +1297,7 @@ function _wtStartBackgroundReaders(
       }
     } catch (error) {
       if (conn.connected) {
-        conPrintf("Reliable reader error: " + NET_ErrorMessage(error) + "\n");
+        conPrintf("Reliable reader error: " + netErrorMessage(error) + "\n");
         conn.error = error;
       }
     }
@@ -1338,7 +1338,7 @@ function _wtStartBackgroundReaders(
       }
     } catch (error) {
       if (conn.connected) {
-        conDPrintf("Datagram reader error: " + NET_ErrorMessage(error) + "\n");
+        conDPrintf("Datagram reader error: " + netErrorMessage(error) + "\n");
       }
     }
   })();
@@ -1445,7 +1445,7 @@ export function wtQGetMessage(sock: QSocket): NetReceived {
     return -1;
   }
 
-  const seq = NetChannel_EnsureSequencer(conn);
+  const seq = netChannelEnsureSequencer(conn);
   if (conn.connected !== true && seq.pendingCount === 0) {
     return -1;
   }
@@ -1456,7 +1456,7 @@ export function wtQGetMessage(sock: QSocket): NetReceived {
 
     // Never let a server-sized payload overflow net_message (szWrite
     // would call Sys_Error and kill the tab).
-    if (next.payload.length > net_message.maxsize) {
+    if (next.payload.length > netMessage.maxsize) {
       if (next.reliable === false) {
         if (conn.oversizedLogged !== true) {
           conn.oversizedLogged = true;
@@ -1478,8 +1478,8 @@ export function wtQGetMessage(sock: QSocket): NetReceived {
     }
 
     // Copy to net_message
-    szClear(net_message);
-    szWrite(net_message, next.payload, next.payload.length);
+    szClear(netMessage);
+    szWrite(netMessage, next.payload, next.payload.length);
 
     sock.lastMessageTime = performance.now() / 1000;
 
@@ -1551,7 +1551,7 @@ export function wtQSendMessage(sock: QSocket, data: WTMessage): NetSent {
 
   // Frame the message: [length:2][data...]
   const packet = _wtBuildSequencedPacket(sock, data.data, data.cursize);
-  const frame = NetChannel_FramePacket(packet);
+  const frame = netChannelFramePacket(packet);
 
   // Send asynchronously - QUIC handles reliability
   _wtWriteReliableFrame(conn, conn.reliableWriter, frame);

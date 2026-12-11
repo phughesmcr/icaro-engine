@@ -23,7 +23,7 @@ import {
   vec4,
 } from "three/tsl";
 import { r_bound } from "../core/draw/r_bind.ts";
-import { isXRActive, vid_state } from "../platform/vid_state.ts";
+import { isXRActive, vidState } from "../platform/vid_state.ts";
 import { rState } from "./r_state.ts";
 import { rWarmupPending } from "./gl_warmup.ts";
 import type { Entity } from "../core/common/engine_defs.ts";
@@ -205,7 +205,7 @@ export function rReadViewBuffers(
   height: number,
 ): Promise<ViewBuffers> | null {
   // three's own renderer, which RendererLike only partly describes
-  const renderer = vid_state.renderer as unknown as WebGPURenderer | null;
+  const renderer = vidState.renderer as unknown as WebGPURenderer | null;
   const { scene, camera } = rState;
   const world = r_bound.r_world;
   if (

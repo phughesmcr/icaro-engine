@@ -6,7 +6,7 @@
 // game.
 
 import process from "node:process";
-import { Sys_SetRandomSeed } from "../../src/platform/sys.ts";
+import { sysSetRandomSeed } from "../../src/platform/sys.ts";
 
 /** The line prefix of the report: the room's console shares the pipe */
 export const ROOM_PREFIX = "@room ";
@@ -181,7 +181,7 @@ function install() {
  */
 function seedRandom() {
   const at = Deno.args.indexOf("-netplayseed");
-  if (at !== -1) Sys_SetRandomSeed(Number(Deno.args[at + 1]));
+  if (at !== -1) sysSetRandomSeed(Number(Deno.args[at + 1]));
 }
 
 /**

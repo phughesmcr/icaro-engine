@@ -1,21 +1,21 @@
 import {
   MAX_PENDING_MESSAGES_CLIENT,
   MAX_PENDING_MESSAGES_SERVER,
-  NetChannel_BuildAcceptReply,
-  NetChannel_BuildHandshakeReply,
-  NetChannel_BuildHello,
-  NetChannel_BuildRejectReply,
-  NetChannel_EnsureSequencer,
-  NetChannel_FramePacket,
-  NetChannel_InitSocketSequence,
-  NetChannel_IsNewerSequence,
-  NetChannel_ParseHandshakeReply,
   NetChannel_Sequencer,
-  NetChannel_ValidateClientHello,
+  netChannelBuildAcceptReply,
+  netChannelBuildHandshakeReply,
+  netChannelBuildHello,
+  netChannelBuildRejectReply,
+  netChannelEnsureSequencer,
+  netChannelFramePacket,
+  netChannelInitSocketSequence,
+  netChannelIsNewerSequence,
+  netChannelParseHandshakeReply,
+  netChannelValidateClientHello,
   type SequencedSocket,
 } from "../../../src/platform/net/net_channel.ts";
 import {
-  NET_RegisterPort,
+  netRegisterPort,
   WT_HANDSHAKE_ACCEPT,
   WT_HANDSHAKE_REJECT,
   WT_PACKET_HEADER_BYTES,
@@ -31,30 +31,30 @@ function makeSocket(): SequencedSocket {
     unreliableReceiveSequence: 99,
     ackSequence: 99,
   };
-  NetChannel_InitSocketSequence(sock);
+  netChannelInitSocketSequence(sock);
   return sock;
 }
 
 Deno.test("NetChannel handshake builders and validators preserve exact wire bytes", () => {
-  const framedHello = NetChannel_BuildHello(true);
-  const bareHello = NetChannel_BuildHello(false);
+  const framedHello = netChannelBuildHello(true);
+  const bareHello = netChannelBuildHello(false);
   assertEqual(framedHello.length, 8, "framed hello length");
   assertEqual(framedHello[0], 6, "framed hello len low");
   assertEqual(framedHello[1], 0, "framed hello len high");
   assertEqual(bareHello.length, 6, "bare hello length");
   assertEqual(bareHello[5], WT_PROTOCOL_VERSION, "hello version byte");
 
-  const valid = NetChannel_ValidateClientHello(bareHello);
+  const valid = netChannelValidateClientHello(bareHello);
   assert(valid.ok, "valid Uint8Array hello accepted");
   assertEqual(valid.version, WT_PROTOCOL_VERSION, "validated version");
 
   const abCopy = bareHello.slice().buffer;
-  const validAb = NetChannel_ValidateClientHello(abCopy);
+  const validAb = netChannelValidateClientHello(abCopy);
   assert(validAb.ok, "valid ArrayBuffer hello accepted");
 
   const stale = bareHello.slice();
   stale[5] = WT_PROTOCOL_VERSION + 1;
-  const badVer = NetChannel_ValidateClientHello(stale);
+  const badVer = netChannelValidateClientHello(stale);
   assert(!badVer.ok, "wrong version rejected");
   if (!badVer.ok) {
     assertEqual(
@@ -68,7 +68,7 @@ Deno.test("NetChannel handshake builders and validators preserve exact wire byte
     );
   }
 
-  const garbage = NetChannel_ValidateClientHello(new Uint8Array([1, 2, 3]));
+  const garbage = netChannelValidateClientHello(new Uint8Array([1, 2, 3]));
   assert(!garbage.ok, "garbage hello rejected");
   if (!garbage.ok) {
     assertEqual(garbage.logReason, "no handshake", "garbage log reason");
@@ -79,38 +79,38 @@ Deno.test("NetChannel handshake builders and validators preserve exact wire byte
     );
   }
 
-  const nonBinary = NetChannel_ValidateClientHello("ICARO");
+  const nonBinary = netChannelValidateClientHello("ICARO");
   assert(!nonBinary.ok, "string hello rejected");
 });
 
 Deno.test("NetChannel handshake reply builders and parser handle accept, reject, and invalid", () => {
-  const acceptBare = NetChannel_BuildAcceptReply(false);
-  const acceptFramed = NetChannel_BuildAcceptReply(true);
+  const acceptBare = netChannelBuildAcceptReply(false);
+  const acceptFramed = netChannelBuildAcceptReply(true);
   assertEqual(acceptFramed.length, acceptBare.length + 2, "framed +2 bytes");
   assertEqual(acceptBare[6], WT_HANDSHAKE_ACCEPT, "accept status byte");
 
-  const parsedAccept = NetChannel_ParseHandshakeReply(acceptBare);
+  const parsedAccept = netChannelParseHandshakeReply(acceptBare);
   assert(parsedAccept.ok, "accept parsed");
   if (parsedAccept.ok) {
     assertEqual(parsedAccept.accepted, true, "accepted flag");
     assertEqual(parsedAccept.versionMismatch, false, "matching version");
   }
 
-  const rejectBare = NetChannel_BuildRejectReply("Server is full", false);
+  const rejectBare = netChannelBuildRejectReply("Server is full", false);
   assertEqual(rejectBare[6], WT_HANDSHAKE_REJECT, "reject status byte");
-  const parsedReject = NetChannel_ParseHandshakeReply(rejectBare);
+  const parsedReject = netChannelParseHandshakeReply(rejectBare);
   assert(parsedReject.ok, "reject parsed");
   if (parsedReject.ok) {
     assertEqual(parsedReject.accepted, false, "rejected flag");
     assertEqual(parsedReject.reason, "Server is full", "reject reason");
   }
 
-  const emptyReject = NetChannel_BuildHandshakeReply(
+  const emptyReject = netChannelBuildHandshakeReply(
     WT_HANDSHAKE_REJECT,
     "",
     false,
   );
-  const parsedEmptyReject = NetChannel_ParseHandshakeReply(emptyReject);
+  const parsedEmptyReject = netChannelParseHandshakeReply(emptyReject);
   assert(parsedEmptyReject.ok, "empty reject parsed");
   if (parsedEmptyReject.ok) {
     assertEqual(
@@ -120,7 +120,7 @@ Deno.test("NetChannel handshake reply builders and parser handle accept, reject,
     );
   }
 
-  const invalid = NetChannel_ParseHandshakeReply(
+  const invalid = netChannelParseHandshakeReply(
     new Uint8Array([0, 1, 2]),
     "custom invalid",
   );
@@ -131,11 +131,11 @@ Deno.test("NetChannel handshake reply builders and parser handle accept, reject,
 });
 
 Deno.test("NetChannel_Sequencer handles sequence wrap, stale drops, ack tracking, and coalescing", () => {
-  assert(NetChannel_IsNewerSequence(1, 0), "1 > 0");
-  assert(!NetChannel_IsNewerSequence(0, 0), "0 !> 0");
-  assert(NetChannel_IsNewerSequence(0, -1), "0 > -1");
+  assert(netChannelIsNewerSequence(1, 0), "1 > 0");
+  assert(!netChannelIsNewerSequence(0, 0), "0 !> 0");
+  assert(netChannelIsNewerSequence(0, -1), "0 > -1");
   assert(
-    NetChannel_IsNewerSequence(-2147483648, 2147483647),
+    netChannelIsNewerSequence(-2147483648, 2147483647),
     "32-bit wrap-around",
   );
 
@@ -310,11 +310,11 @@ Deno.test("NetChannel_Sequencer enforces maxPendingMessages cap and wraps plain 
   } = {
     pendingMessages: [{ reliable: true, data: new Uint8Array([9]) }],
   };
-  const ensured = NetChannel_EnsureSequencer(fixture);
+  const ensured = netChannelEnsureSequencer(fixture);
   assertEqual(ensured.pendingCount, 1, "sees pre-populated messages");
 
   // NetChannel_FramePacket prefixes the 16-bit length
-  const framed = NetChannel_FramePacket(new Uint8Array([10, 20, 30]));
+  const framed = netChannelFramePacket(new Uint8Array([10, 20, 30]));
   assertEqual(framed.length, 5, "framed length");
   assertEqual(framed[0], 3, "frame len low");
   assertEqual(framed[1], 0, "frame len high");
@@ -323,9 +323,9 @@ Deno.test("NetChannel_Sequencer enforces maxPendingMessages cap and wraps plain 
 Deno.test("NET_RegisterPort rejects a hook net_port doesn't have", () => {
   assertThrows(
     () =>
-      NET_RegisterPort(
+      netRegisterPort(
         { noSuchHook: () => {} } as unknown as Parameters<
-          typeof NET_RegisterPort
+          typeof netRegisterPort
         >[0],
       ),
     /unknown hook noSuchHook/,

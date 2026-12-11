@@ -4,7 +4,7 @@
 
 import { resolve as resolvePath } from "node:path";
 import { fileURLToPath as fromFileUrl } from "node:url";
-import { COM_GameDirIsValid, Sys_Printf } from "../src/platform/sys.ts";
+import { comGameDirIsValid, sysPrintf } from "../src/platform/sys.ts";
 import {
   GAME_OPTION_RANGES,
   Room_ClampMaxPlayers,
@@ -124,7 +124,7 @@ export function RoomManager_SetConfig(config: {
   }
   if (config.wsEnabled !== undefined) wsEnabled = config.wsEnabled === true;
   if (config.gameDir !== undefined) {
-    gameDir = config.gameDir !== null && COM_GameDirIsValid(config.gameDir) ?
+    gameDir = config.gameDir !== null && comGameDirIsValid(config.gameDir) ?
       config.gameDir :
       null;
   }
@@ -277,7 +277,7 @@ function applyRoomStatus(
 ): void {
   const players = Math.min(status.players, room.maxPlayers);
   if (players !== room.playerCount) {
-    Sys_Printf(
+    sysPrintf(
       "Room %s players: %d -> %d\n",
       room.id,
       room.playerCount,
@@ -306,7 +306,7 @@ function killRoomProcess(room: RoomProcess): void {
     room.killTimer = setTimeout(() => {
       room.killTimer = null;
       if (room.exited) return;
-      Sys_Printf(
+      sysPrintf(
         "Room %s did not exit after SIGTERM, sending SIGKILL\n",
         room.id,
       );
@@ -339,7 +339,7 @@ export async function RoomManager_CreateRoom(config: {
 
   // Check room limit
   if (roomProcesses.size >= MAX_ROOMS) {
-    Sys_Printf("Room limit reached (%d), rejecting room creation\n", MAX_ROOMS);
+    sysPrintf("Room limit reached (%d), rejecting room creation\n", MAX_ROOMS);
     return null;
   }
 
@@ -347,7 +347,7 @@ export async function RoomManager_CreateRoom(config: {
   // last line of defence before the values reach a child's argv)
   const safeMap = Room_SanitizeMapName(config.map);
   if (safeMap === null) {
-    Sys_Printf(
+    sysPrintf(
       "Invalid map name: %s\n",
       JSON.stringify(String(config.map).slice(0, 64)),
     );
@@ -361,7 +361,7 @@ export async function RoomManager_CreateRoom(config: {
   // Find available port
   const port = findAvailablePort();
   if (port === null) {
-    Sys_Printf("No available ports for new room\n");
+    sysPrintf("No available ports for new room\n");
     return null;
   }
 
@@ -370,7 +370,7 @@ export async function RoomManager_CreateRoom(config: {
   if (config.specificId != null && config.specificId.length > 0) {
     // Check if specific ID is already in use
     if (roomProcesses.has(config.specificId.toUpperCase())) {
-      Sys_Printf("Room ID %s already exists\n", config.specificId);
+      sysPrintf("Room ID %s already exists\n", config.specificId);
       return null;
     }
     id = config.specificId.toUpperCase();
@@ -384,7 +384,7 @@ export async function RoomManager_CreateRoom(config: {
   // Mark port as used (released by the exit handler, or below if spawn fails)
   usedPorts.add(port);
 
-  Sys_Printf(
+  sysPrintf(
     "Creating room %s on port %d (map: %s, maxPlayers: %d)\n",
     id,
     port,
@@ -473,7 +473,7 @@ export async function RoomManager_CreateRoom(config: {
 
     process = command.spawn();
   } catch (error) {
-    Sys_Printf("Failed to create room: %s\n", (error as Error).message);
+    sysPrintf("Failed to create room: %s\n", (error as Error).message);
     usedPorts.delete(port);
     return null;
   }
@@ -537,12 +537,12 @@ export async function RoomManager_CreateRoom(config: {
       return; // Don't relay status lines to the lobby log
     }
 
-    Sys_Printf("[Room %s] %s\n", id, line);
+    sysPrintf("[Room %s] %s\n", id, line);
   });
 
   const stderrSplitter = createLineSplitter((line) => {
     if (line.trim() === "") return;
-    Sys_Printf("[Room %s ERR] %s\n", id, line);
+    sysPrintf("[Room %s ERR] %s\n", id, line);
   });
 
   const pump = async (
@@ -564,7 +564,7 @@ export async function RoomManager_CreateRoom(config: {
 
   // Monitor process exit
   process.status.then((status) => {
-    Sys_Printf("Room %s process exited with code %d\n", id, status.code);
+    sysPrintf("Room %s process exited with code %d\n", id, status.code);
     roomInfo.exited = true;
     if (roomInfo.killTimer !== null) {
       clearTimeout(roomInfo.killTimer);
@@ -593,7 +593,7 @@ export async function RoomManager_CreateRoom(config: {
     await Promise.race([readyPromise, timeoutPromise]);
   } catch (startupError) {
     settled = true;
-    Sys_Printf(
+    sysPrintf(
       "Room %s failed to start: %s\n",
       id,
       (startupError as Error).message,
@@ -608,7 +608,7 @@ export async function RoomManager_CreateRoom(config: {
   }
 
   roomInfo.ready = true;
-  Sys_Printf("Room %s created successfully on port %d\n", id, port);
+  sysPrintf("Room %s created successfully on port %d\n", id, port);
 
   return { id, port };
 }
@@ -710,7 +710,7 @@ export function RoomManager_CleanupUnhealthyRooms(): number {
 
     const statusGapMs = now - room.lastStatusTime;
     if (statusGapMs > ROOM_STATUS_TIMEOUT_MS) {
-      Sys_Printf(
+      sysPrintf(
         "Room %s has sent no status for %ds, terminating stuck process\n",
         id,
         Math.floor(statusGapMs / 1000),
@@ -731,7 +731,7 @@ export function RoomManager_TerminateRoom(id: string): boolean {
   const room = roomProcesses.get(id);
   if (room == null) return false;
 
-  Sys_Printf("Terminating room %s\n", id);
+  sysPrintf("Terminating room %s\n", id);
 
   roomProcesses.delete(id);
   killRoomProcess(room);
@@ -756,7 +756,7 @@ export function RoomManager_CleanupIdleRooms(
     // Uses lastActiveTime which tracks when room last had players
     const idleTime = now - room.lastActiveTime;
     if (room.playerCount === 0 && idleTime > maxIdleMs) {
-      Sys_Printf(
+      sysPrintf(
         "Room %s idle for %ds, terminating\n",
         id,
         Math.floor(idleTime / 1000),
@@ -789,7 +789,7 @@ export function RoomManager_GetRoomCount(): number {
  * end of their stdin pipe closes.
  */
 export function RoomManager_ShutdownAll(): void {
-  Sys_Printf("Shutting down all room processes...\n");
+  sysPrintf("Shutting down all room processes...\n");
 
   roomProcesses.clear();
   for (const room of liveRooms) {

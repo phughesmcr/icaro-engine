@@ -54,8 +54,8 @@ const driver = {
   qGetMessage: (_sock) => {
     const message = inbox.shift();
     if (message === undefined) return remoteClosed ? -1 : 0;
-    common.szClear(net_framing.net_message);
-    common.szWrite(net_framing.net_message, message.data, message.data.length);
+    common.szClear(net_framing.netMessage);
+    common.szWrite(net_framing.netMessage, message.data, message.data.length);
     return message.type;
   },
   qSendMessage: (sock, data) => record(sock, 1, data),
@@ -107,7 +107,7 @@ if (serverContext.svs !== null) {
   serverContext.svs.maxclients = 4;
   serverContext.svs.maxclientslimit = 4;
 }
-sys.Sys_SetClockOverride(() => now);
+sys.sysSetClockOverride(() => now);
 netMain.netSetBrowserTransports({
   ws: {
     driver,
@@ -149,7 +149,7 @@ function drain(sock) {
   for (;;) {
     const type = netMain.netGetMessage(sock);
     if (type !== 1 && type !== 2) return got;
-    got.push({ type, id: id(net_framing.net_message.data), time: now });
+    got.push({ type, id: id(net_framing.netMessage.data), time: now });
   }
 }
 
@@ -284,12 +284,12 @@ Deno.test("delayed messages of any size arrive whole as the queue wraps", () => 
       data.data[sizes[i] - 1] ^= 0x5a;
       inbox.push({ type: 2, data: data.data });
       for (const m of drain(sock)) {
-        const size = net_framing.net_message.cursize;
+        const size = net_framing.netMessage.cursize;
         assertEqual(size, sizes[m.id], "size of " + m.id);
         const expected = message(m.id, size).data;
         expected[size - 1] ^= 0x5a;
         assertEqual(
-          net_framing.net_message.data[size - 1],
+          net_framing.netMessage.data[size - 1],
           expected[size - 1],
           "end",
         );

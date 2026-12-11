@@ -23,9 +23,9 @@ import type { StorageStore } from "../ports/storage_port.ts";
 import type * as LQZipModule from "@zip.js/zip.js";
 import {
   LQ_DOWNLOAD_BASE,
-  LQ_Extract,
   type LQ_Release,
   type LQ_Zip,
+  lqExtract,
   UD_LQ_PREFIX,
 } from "../librequake_release.ts";
 import {
@@ -372,7 +372,7 @@ export async function lqInstall(
   const zip: typeof LQZipModule = opts.zip ?? await import("@zip.js/zip.js");
   let keys: string[];
   try {
-    keys = await LQ_Extract(
+    keys = await lqExtract(
       zipBlob,
       release,
       store,

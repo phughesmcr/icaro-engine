@@ -51,7 +51,7 @@ import {
   CONTENTS_SOLID,
   CONTENTS_WATER,
 } from "../../../src/core/model/bspfile.ts";
-import { d_8to24table } from "../../../src/platform/vid_state.ts";
+import { d8to24table } from "../../../src/platform/vid_state.ts";
 
 // Rain and its splash, as Arcane Dimensions' particles/fte_weather.cfg
 const RAIN = `// a comment
@@ -157,8 +157,8 @@ Deno.test("rain spawns nothing until a config defines it", () => {
 });
 
 Deno.test("rain spawns its count along the velocity, in palette colour", () => {
-  const saved = d_8to24table[12];
-  d_8to24table[12] = 0xff0000ff; // red
+  const saved = d8to24table[12];
+  d8to24table[12] = 0xff0000ff; // red
   try {
     withConfig(null, () => {
       rain(null, 3, { colour: 12 });
@@ -170,7 +170,7 @@ Deno.test("rain spawns its count along the velocity, in palette colour", () => {
       assertEqual(particles.rgba[3], 0.5, "alpha");
     });
   } finally {
-    d_8to24table[12] = saved;
+    d8to24table[12] = saved;
   }
 });
 
@@ -564,10 +564,10 @@ Deno.test("spawn modes and trail shapes place particles as QSS does", () => {
       assertEqual([at(0, 0), at(0, 1)].join(), "0,0", "no spread at the start");
       assertNear(at(4, 0), 10, 5, "one on the end");
 
-      const saved = [d_8to24table[52], d_8to24table[60]];
+      const saved = [d8to24table[52], d8to24table[60]];
       try {
-        d_8to24table[52] = 10;
-        d_8to24table[60] = 20;
+        d8to24table[52] = 10;
+        d8to24table[60] = 20;
         trail("tracer", 24, 8);
         const reds = Array.from(
           { length: particles.count },
@@ -575,7 +575,7 @@ Deno.test("spawn modes and trail shapes place particles as QSS does", () => {
         );
         assertEqual(reds.join(), "10,10,10,20,20,20,20,10", "by fours");
       } finally {
-        [d_8to24table[52], d_8to24table[60]] = saved;
+        [d8to24table[52], d8to24table[60]] = saved;
       }
     },
   );

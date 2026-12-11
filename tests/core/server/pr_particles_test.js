@@ -101,11 +101,11 @@ function pointparticles(effect, org, vel, count) {
 
 /** The client reads what the server wrote */
 function parse(message) {
-  net_framing.net_message.data = new Uint8Array(1024);
-  net_framing.net_message.maxsize = 1024;
-  szClear(net_framing.net_message);
-  szWrite(net_framing.net_message, message.data, message.cursize);
-  msgState.net_message = net_framing.net_message;
+  net_framing.netMessage.data = new Uint8Array(1024);
+  net_framing.netMessage.maxsize = 1024;
+  szClear(net_framing.netMessage);
+  szWrite(net_framing.netMessage, message.data, message.cursize);
+  msgState.netMessage = net_framing.netMessage;
   clParseServerMessage();
 }
 

@@ -12,7 +12,7 @@ import {
   gl_texture_anisotropy,
   Mod_RegisterUploader,
 } from "../core/model/model.ts";
-import { d_8to24table, vid, vid_state } from "../platform/vid_state.ts";
+import { d8to24table, vid, vidState } from "../platform/vid_state.ts";
 import { cvarRegisterVariable, cvarSetValue } from "../core/console/cvar.ts";
 import {
   glSubdivideSurface as glSubdivideSurfaceWarp,
@@ -116,7 +116,7 @@ export function glLoadTexture(
     // texel (MF_HOLEY skins, sprites) keeps the palette RGB for the filter
     // and mipmaps to blend, not black. Fence textures replace it below
     // (TexMgr_AlphaEdgeFix).
-    const color = d_8to24table[palIdx];
+    const color = d8to24table[palIdx];
     rgba[i * 4] = color & 0xff;
     rgba[i * 4 + 1] = (color >> 8) & 0xff;
     rgba[i * 4 + 2] = (color >> 16) & 0xff;
@@ -257,7 +257,7 @@ export function rInitSky(tx: texture_t): void {
     // QuakeSpasm Mod_LoadTextures: Sky_LoadTextureQ64 for a Quake 64 map
     quake64: loadmodel !== null && loadmodel.bspversion === BSPVERSION_QUAKE64,
   };
-  const result = rInitSkyWarp(mt, d_8to24table);
+  const result = rInitSkyWarp(mt, d8to24table);
   if (result === null) {
     return; // as QuakeSpasm: no sky (Mod_ClearAll already cleared the last map's)
   }
@@ -291,15 +291,15 @@ function glUnregisterGpuTexture(texture: GpuTexture): void {
 let _appliedAnisotropy = 1;
 
 function glMaxAnisotropy(): number {
-  if (vid_state.renderer === null) return 1;
-  if (typeof vid_state.renderer.getMaxAnisotropy === "function") {
-    return Math.max(vid_state.renderer.getMaxAnisotropy(), 1);
+  if (vidState.renderer === null) return 1;
+  if (typeof vidState.renderer.getMaxAnisotropy === "function") {
+    return Math.max(vidState.renderer.getMaxAnisotropy(), 1);
   }
   if (
-    vid_state.renderer.capabilities != null &&
-    typeof vid_state.renderer.capabilities.getMaxAnisotropy === "function"
+    vidState.renderer.capabilities != null &&
+    typeof vidState.renderer.capabilities.getMaxAnisotropy === "function"
   ) {
-    return Math.max(vid_state.renderer.capabilities.getMaxAnisotropy(), 1);
+    return Math.max(vidState.renderer.capabilities.getMaxAnisotropy(), 1);
   }
   return 1;
 }

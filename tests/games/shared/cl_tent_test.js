@@ -100,12 +100,12 @@ Deno.test("the temp entities of Nehahra, FTE and DarkPlaces are read whole", () 
     [te.TEDP_FLAMEJET, c(6), b(1)],
     [te.TEDP_CUSTOMFLASH, c(3), b(5)],
   ];
-  const saved = msgState.net_message;
+  const saved = msgState.netMessage;
   const dlights = client.clDlights.map((dl) => dl.die);
   try {
     const sb = new common.SizeBuf();
     common.szAlloc(sb, 256);
-    msgState.net_message = sb;
+    msgState.netMessage = sb;
     for (const [type, ...fields] of layouts) {
       common.szClear(sb);
       common.msgWriteByte(sb, type);
@@ -116,14 +116,14 @@ Deno.test("the temp entities of Nehahra, FTE and DarkPlaces are read whole", () 
       assertEqual(msgState.msgBadRead, false, `type ${type} badread`);
     }
   } finally {
-    msgState.net_message = saved;
+    msgState.netMessage = saved;
     client.clDlights.forEach((dl, i) => dl.die = dlights[i]);
   }
 });
 
 // Quakespasm-Spiked cl_tent.c: the count comes before the origin
 Deno.test("FTE's counted gunshot reads its count, then its origin", () => {
-  const saved = msgState.net_message;
+  const saved = msgState.netMessage;
   const run = clParticles.runParticleEffect;
   const calls = [];
   try {
@@ -131,7 +131,7 @@ Deno.test("FTE's counted gunshot reads its count, then its origin", () => {
       calls.push([...org, color, count].join());
     const sb = new common.SizeBuf();
     common.szAlloc(sb, 32);
-    msgState.net_message = sb;
+    msgState.netMessage = sb;
     common.msgWriteByte(sb, te.TEFTE_GUNSHOT_COUNT);
     common.msgWriteByte(sb, 3);
     for (const v of [8, 16, 24]) common.msgWriteCoord(sb, v);
@@ -140,14 +140,14 @@ Deno.test("FTE's counted gunshot reads its count, then its origin", () => {
     assertEqual(calls.join(";"), "8,16,24,0,60", "origin, color, count");
   } finally {
     clParticles.runParticleEffect = run;
-    msgState.net_message = saved;
+    msgState.netMessage = saved;
   }
 });
 
 Deno.test("a loaded effect of a temp entity's name draws it", async () => {
   const script = await import("../../../src/core/client/part_script.ts");
   const desc = script.r_particledesc.string;
-  const saved = msgState.net_message;
+  const saved = msgState.netMessage;
   const sb = new common.SizeBuf();
   common.szAlloc(sb, 64);
   const spawned = (type) => {
@@ -160,7 +160,7 @@ Deno.test("a loaded effect of a temp entity's name draws it", async () => {
     return script.particles.count - before;
   };
   try {
-    msgState.net_message = sb;
+    msgState.netMessage = sb;
     script.pscriptClearParticles();
     script.r_particledesc.string = "classic";
     // the first temp entity settles what is loaded
@@ -173,7 +173,7 @@ Deno.test("a loaded effect of a temp entity's name draws it", async () => {
     assertEqual(spawned(te.TE_GUNSHOT), 3);
     assertEqual(spawned(te.TE_SPIKE), 0, "no effect of that name");
   } finally {
-    msgState.net_message = saved;
+    msgState.netMessage = saved;
     script.r_particledesc.string = desc;
     script.pscriptClearParticles();
   }
@@ -182,7 +182,7 @@ Deno.test("a loaded effect of a temp entity's name draws it", async () => {
 Deno.test("DarkPlaces temp entities run the effects of their TE_ names", async () => {
   const script = await import("../../../src/core/client/part_script.ts");
   const desc = script.r_particledesc.string;
-  const saved = msgState.net_message;
+  const saved = msgState.netMessage;
   const sb = new common.SizeBuf();
   common.szAlloc(sb, 64);
   const spawned = (type, rest) => {
@@ -199,7 +199,7 @@ Deno.test("DarkPlaces temp entities run the effects of their TE_ names", async (
     for (const v of values) common.msgWriteByte(m, v);
   };
   try {
-    msgState.net_message = sb;
+    msgState.netMessage = sb;
     script.pscriptClearParticles();
     script.r_particledesc.string = "classic";
     // the first one settles what is loaded
@@ -222,7 +222,7 @@ Deno.test("DarkPlaces temp entities run the effects of their TE_ names", async (
     assertEqual(spawned(te.TEDP_FLAMEJET, jet), 4);
     assertEqual(spawned(te.TEDP_PLASMABURN, bytes()), 5);
   } finally {
-    msgState.net_message = saved;
+    msgState.netMessage = saved;
     script.r_particledesc.string = desc;
     script.pscriptClearParticles();
   }
@@ -255,7 +255,7 @@ Deno.test("a lightning beam with particle effects marks its impact and is drawn 
   await TD_MountBase();
   const desc = script.r_particledesc.string;
   const saved = {
-    message: msgState.net_message,
+    message: msgState.netMessage,
     world: cl.worldmodel,
     time: cl.time,
     oldtime: cl.oldtime,
@@ -286,7 +286,7 @@ Deno.test("a lightning beam with particle effects marks its impact and is drawn 
     return clState.clNumvisedicts;
   };
   try {
-    msgState.net_message = sb;
+    msgState.netMessage = sb;
     cl.viewentity = 2;
     cl.time = 20;
     for (const b of client.clBeams) b.model = null;
@@ -325,7 +325,7 @@ r_part te_lightning4
     client.clBeams[0].trailName = "te_none";
     assertEqual(update() > 0, true, "bolt models");
   } finally {
-    msgState.net_message = saved.message;
+    msgState.netMessage = saved.message;
     cl.worldmodel = saved.world;
     cl.time = saved.time;
     cl.oldtime = saved.oldtime;

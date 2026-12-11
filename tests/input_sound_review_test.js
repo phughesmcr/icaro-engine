@@ -6,7 +6,7 @@ import { keyState } from "../src/core/keys/key_state.ts"; // Tests for the input
 
 const cmd = await import("../src/core/console/cmd.ts");
 const keys = await import("../src/core/keys/keys.ts");
-const input_port = await import("../src/platform/ports/input_port.ts");
+const inputPort = await import("../src/platform/ports/input_port.ts");
 const { keybindings } = await import("../src/core/keys/key_tables.ts");
 import { menu_state } from "../src/games/shared/menu/menu_state.ts";
 const menu = await import("../src/games/quake/menu.ts");
@@ -64,7 +64,7 @@ stateTest("keyEvent drops key-ups for keys that were never down", () => {
 
   try {
     keys.keyClearStates();
-    keyState.keyDest = input_port.key_game;
+    keyState.keyDest = inputPort.key_game;
     keys.keySetBinding(119, "+trace"); // 'w'
     runBuffer();
 
@@ -115,7 +115,7 @@ stateTest("a stray key-up does not answer a modal prompt", () => {
 stateTest("menus let held arrow keys repeat but not Enter", () => {
   keys.keyClearStates();
   menu.M_Menu_Main_f();
-  assertEqual(keyState.keyDest, input_port.key_menu, "main menu open");
+  assertEqual(keyState.keyDest, inputPort.key_menu, "main menu open");
 
   try {
     localSounds = 0;
@@ -142,7 +142,7 @@ stateTest("menus let held arrow keys repeat but not Enter", () => {
     );
   } finally {
     keys.keyClearStates();
-    keyState.keyDest = input_port.key_game;
+    keyState.keyDest = inputPort.key_game;
   }
 });
 
@@ -180,7 +180,7 @@ stateTest(
     } finally {
       keybindings.splice(0, keybindings.length, ...oldBindings);
       keys.keyClearStates();
-      keyState.keyDest = input_port.key_game;
+      keyState.keyDest = inputPort.key_game;
     }
   },
 );

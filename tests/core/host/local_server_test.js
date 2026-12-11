@@ -18,11 +18,11 @@ const {
 const { cmdTokenizeString } = await import(
   "../../../src/core/console/cmd.ts"
 );
-const { input_port } = await import(
+const { inputPort } = await import(
   "../../../src/platform/ports/input_port.ts"
 );
 await import("../../../src/core/net/net.ts");
-const { net_port } = await import("../../../src/platform/net/net_framing.ts");
+const { netPort } = await import("../../../src/platform/net/net_framing.ts");
 
 function withServer(fn) {
   const saved = {
@@ -85,14 +85,14 @@ Deno.test("an installed view replaces the in-thread server everywhere", () => {
     };
     setLocalServer(worker);
     assertEqual(localServer(), worker);
-    assertEqual(input_port.server.active, true);
-    assertEqual(input_port.server.maxClients, 4);
-    assertEqual(net_port.getServer(), worker);
+    assertEqual(inputPort.server.active, true);
+    assertEqual(inputPort.server.maxClients, 4);
+    assertEqual(netPort.getServer(), worker);
 
     setLocalServer(null);
     assertEqual(localServer().active, false);
-    assertEqual(input_port.server.active, false);
-    assertEqual(input_port.server.maxClients, 1);
+    assertEqual(inputPort.server.active, false);
+    assertEqual(inputPort.server.maxClients, 1);
   });
 });
 

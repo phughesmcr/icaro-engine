@@ -28,7 +28,7 @@ import {
 } from "./mod_types.ts";
 import { glLoadSpriteRGBA, glLoadTexture } from "./mod_shared.ts";
 import { model_state } from "./model_state.ts";
-import { Sys_Error } from "../../platform/sys.ts";
+import { sysError } from "../../platform/sys.ts";
 import { comHostError, conPrintf } from "../common/common.ts";
 
 const SIZEOF_DSPRITE = 36;
@@ -135,7 +135,7 @@ function Mod_LoadSpriteGroup(
     const interval = view.getFloat32(intervalOfs, true);
     pspritegroup.intervals[i] = interval;
     if (interval <= 0.0 || Number.isNaN(interval)) {
-      Sys_Error("Mod_LoadSpriteGroup: interval<=0");
+      sysError("Mod_LoadSpriteGroup: interval<=0");
     }
     intervalOfs += SIZEOF_DSPRITEINTERVAL;
   }
@@ -192,7 +192,7 @@ export function Mod_LoadSpriteModel(mod: model_t, buffer: ArrayBuffer): void {
 
   const numframes = view.getInt32(24, true);
   if (numframes < 1) {
-    Sys_Error("Mod_LoadSpriteModel: Invalid # of frames: " + numframes);
+    sysError("Mod_LoadSpriteModel: Invalid # of frames: " + numframes);
   }
 
   const psprite = new msprite_t();
@@ -266,7 +266,7 @@ export function Mod_LoadSpriteModel(mod: model_t, buffer: ArrayBuffer): void {
         }
         default: {
           const exhaustive: never = frametype;
-          Sys_Error("Mod_LoadSpriteModel: invalid frame type " + exhaustive);
+          sysError("Mod_LoadSpriteModel: invalid frame type " + exhaustive);
         }
       }
 

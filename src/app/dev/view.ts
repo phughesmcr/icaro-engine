@@ -29,7 +29,7 @@ import { r_refdef } from "../../core/draw/render.ts";
 import { FL_ONGROUND, MOVETYPE_NOCLIP, svs } from "../../core/server/server.ts";
 import { svLinkEdict, svPointContents } from "../../core/server/world.ts";
 import { Agent_Lockstep, Agent_Step } from "../../core/agent/agent.ts";
-import { Sys_SetRandomSeed } from "../../platform/sys.ts";
+import { sysSetRandomSeed } from "../../platform/sys.ts";
 import { Dev_CheckWrite } from "./guard.ts";
 
 export interface dev_view_t {
@@ -231,7 +231,7 @@ export async function freeze(
     }
   }
 
-  Sys_SetRandomSeed(seed);
+  sysSetRandomSeed(seed);
   real_random ??= Math.random;
   Math.random = seeded(Math.imul(++freezes, 0x9e3779b9) ^ seed);
   renderer?.particles.clear();
@@ -253,7 +253,7 @@ export async function freeze(
 /** Releases the clocks and random numbers; the view stays where set put it */
 export function thaw(): void {
   frozen = null;
-  Sys_SetRandomSeed(null);
+  sysSetRandomSeed(null);
   if (real_random !== null) Math.random = real_random;
   real_random = null;
 }

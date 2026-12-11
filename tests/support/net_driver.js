@@ -17,7 +17,7 @@ export const { svs } = await import("../../src/core/server/server.ts");
 export const { delay, waitFor } = await import("./fake_webtransport.js");
 const { useSockets } = await import("./net_sockets.js");
 
-export const { net_message } = await import(
+export const { netMessage } = await import(
   "../../src/platform/net/net_framing.ts"
 );
 
@@ -59,9 +59,9 @@ export function setupNetServer(
   const saved = {
     maxclients: svs.maxclients,
     clients: svs.clients,
-    data: net_message.data,
-    maxsize: net_message.maxsize,
-    cursize: net_message.cursize,
+    data: netMessage.data,
+    maxsize: netMessage.maxsize,
+    cursize: netMessage.cursize,
     numdrivers: netState.netNumDrivers,
     drivers: net.netDrivers.slice(0, 2),
     activeconnections: netState.netActiveConnections,
@@ -76,9 +76,9 @@ export function setupNetServer(
     svs.clients.push({ active: false, netconnection: null });
   }
 
-  net_message.data = new Uint8Array(net_framing.NET_MAXMESSAGE);
-  net_message.maxsize = net_framing.NET_MAXMESSAGE;
-  net_message.cursize = 0;
+  netMessage.data = new Uint8Array(net_framing.NET_MAXMESSAGE);
+  netMessage.maxsize = net_framing.NET_MAXMESSAGE;
+  netMessage.cursize = 0;
 
   netState.netNumDrivers = 2;
   net.netDrivers[0] = { initialized: false };
@@ -97,9 +97,9 @@ export function setupNetServer(
     restoreSockets();
     svs.maxclients = saved.maxclients;
     svs.clients = saved.clients;
-    net_message.data = saved.data;
-    net_message.maxsize = saved.maxsize;
-    net_message.cursize = saved.cursize;
+    netMessage.data = saved.data;
+    netMessage.maxsize = saved.maxsize;
+    netMessage.cursize = saved.cursize;
   };
 }
 

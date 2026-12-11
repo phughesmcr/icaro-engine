@@ -66,8 +66,8 @@ globalThis.WebSocket = class extends NativeWebSocket {
 netState.netNumSockets = opts.bots + 2;
 netState.netActiveConnections = 0;
 svs.maxclients = opts.bots + 2;
-net_framing.net_message.data = new Uint8Array(net_framing.NET_MAXMESSAGE);
-net_framing.net_message.maxsize = net_framing.NET_MAXMESSAGE;
+net_framing.netMessage.data = new Uint8Array(net_framing.NET_MAXMESSAGE);
+net_framing.netMessage.maxsize = net_framing.NET_MAXMESSAGE;
 const quietLog = console.log;
 console.log = () => {}; // the client driver's conPrintf
 if (client.wsInit(1) === false) throw new Error("WS_Init failed");
@@ -182,8 +182,8 @@ function botFrame(now) {
     if (bot.dead) continue;
     let r;
     while ((r = client.wsQGetMessage(bot.sock)) > 0) {
-      const d = net_framing.net_message.data;
-      const len = net_framing.net_message.cursize;
+      const d = net_framing.netMessage.data;
+      const len = net_framing.netMessage.cursize;
       if (r === 1) {
         const want = bot.signon + 1;
         if (want <= 3 && findSignon(d, len, want)) {

@@ -3,8 +3,8 @@
 
 import { assert, assertThrows } from "../../support/assert.js";
 import {
-  Products_Get,
-  Products_Set,
+  productsGet,
+  productsSet,
 } from "../../../src/platform/ports/products_port.ts";
 import {
   urlCfgBaseDirs,
@@ -18,7 +18,7 @@ import { introDescribe } from "../../../src/platform/browser/intro.ts";
 import { quakeProducts } from "../../../src/games/quake/products.ts";
 
 Deno.test("Products_Get and platform readers throw before Products_Set", () => {
-  assertThrows(() => Products_Get(), /Products_Set/);
+  assertThrows(() => productsGet(), /Products_Set/);
   assertThrows(() => urlCfgGame("rogue"), /Products_Set/);
   assertThrows(() => urlCfgBaseDirs("rerelease"), /Products_Set/);
   assertThrows(() => udClassifyPak(new Set(["mapdb.json"])), /Products_Set/);
@@ -28,11 +28,11 @@ Deno.test("Products_Get and platform readers throw before Products_Set", () => {
 
 Deno.test("Products_Set installs product facts and null clears them", () => {
   try {
-    Products_Set(quakeProducts);
-    assert(Products_Get() === quakeProducts, "returns installed products");
+    productsSet(quakeProducts);
+    assert(productsGet() === quakeProducts, "returns installed products");
     assert(urlCfgGame("rogue")?.mission === true, "mission pack recognised");
   } finally {
-    Products_Set(null);
+    productsSet(null);
   }
-  assertThrows(() => Products_Get(), /Products_Set/);
+  assertThrows(() => productsGet(), /Products_Set/);
 });

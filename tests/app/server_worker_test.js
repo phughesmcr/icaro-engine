@@ -22,7 +22,7 @@ import { hostAutoSave } from "../../src/core/host/host_cmd.ts";
 import { STAT_HEALTH } from "../../src/core/common/engine_defs.ts";
 import { AUTOSAVE_META_KEY } from "../../src/platform/browser/autosave.ts";
 import { sv } from "../../src/core/server/server.ts";
-import { Storage_GetSetting } from "../../src/platform/ports/storage_port.ts";
+import { storageGetSetting } from "../../src/platform/ports/storage_port.ts";
 import { GD_BASE_MAPS } from "../../gamedata/game_data.ts";
 import { TD_WithBasePak } from "../support/test_data.js";
 
@@ -90,11 +90,11 @@ Deno.test("a server in a Worker runs single player for the page's client", async
     // save: the Worker writes the slot, the page keeps it
     cbufAddText("save sw_test\n");
     await framesUntil(
-      () => Storage_GetSetting("quake_save_sw_test") !== null,
+      () => storageGetSetting("quake_save_sw_test") !== null,
       2000,
       "no save",
     );
-    const saved = Storage_GetSetting("quake_save_sw_test");
+    const saved = storageGetSetting("quake_save_sw_test");
     assert(saved.includes(GD_BASE_MAPS.next), "the save's map");
 
     // load it back from the hub
@@ -136,7 +136,7 @@ Deno.test("a server in a Worker runs single player for the page's client", async
 
     // the page's hide autosave: the Worker saves, the page keeps the record
     assertEqual(
-      Storage_GetSetting(AUTOSAVE_META_KEY),
+      storageGetSetting(AUTOSAVE_META_KEY),
       null,
       "a record already",
     );
@@ -146,13 +146,13 @@ Deno.test("a server in a Worker runs single player for the page's client", async
     await framesUntil(
       () => {
         if (frame++ % 20 === 0 && cls.signon === SIGNONS) hostAutoSave();
-        return Storage_GetSetting(AUTOSAVE_META_KEY) !== null;
+        return storageGetSetting(AUTOSAVE_META_KEY) !== null;
       },
       1000,
       "no autosave record",
     );
     assert(
-      Storage_GetSetting("quake_save_autosave") !== null,
+      storageGetSetting("quake_save_autosave") !== null,
       "no autosave slot",
     );
 

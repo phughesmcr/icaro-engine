@@ -32,11 +32,11 @@
 
 /// <reference lib="dom" />
 
-import { PAK_BASE_URL, PAK_ENGINE_URL, Pak_Prefetch } from "../pak_prefetch.ts";
-import { Products_Get } from "../ports/products_port.ts";
+import { PAK_BASE_URL, PAK_ENGINE_URL, pakPrefetch } from "../pak_prefetch.ts";
+import { productsGet } from "../ports/products_port.ts";
 import {
-  Storage_GetSetting,
-  Storage_SetSetting,
+  storageGetSetting,
+  storageSetSetting,
   type StorageStore,
 } from "../ports/storage_port.ts";
 import {
@@ -427,7 +427,7 @@ export function introDecide(
 
 /** What a URL that names its content starts, in words. */
 export function introDescribe(params: URLSearchParams): string {
-  const { intro } = Products_Get();
+  const { intro } = productsGet();
   // the last directory is the one on top
   const game = urlCfgGames(params).at(-1) ?? null;
   const label = game !== null && Object.hasOwn(intro.gameLabels, game.dir) ?
@@ -527,9 +527,9 @@ function introMB(bytes: number): string {
 function introBrowserEnv(): IntroEnv {
   return {
     document: globalThis.document,
-    get: (key) => Storage_GetSetting(key),
+    get: (key) => storageGetSetting(key),
     set: (key, value) => {
-      Storage_SetSetting(key, value);
+      storageSetSetting(key, value);
     },
     remember: udRememberChoice,
     openStore: udOpenStore,
@@ -548,7 +548,7 @@ function introBrowserEnv(): IntroEnv {
     persist: () => globalThis.navigator?.storage?.persist?.().catch(() => {}),
     afterPaint: introAfterPaint,
     saveData: introSaveData,
-    prefetch: Pak_Prefetch,
+    prefetch: pakPrefetch,
     gamepads: () => {
       try {
         return globalThis.navigator?.getGamepads?.() ?? [];
@@ -921,7 +921,7 @@ function introShow(
       padBack = () => {
         if (cancel.hidden === false) cancel.click();
       };
-      small(Products_Get().intro.libreQuakeLicence, section);
+      small(productsGet().intro.libreQuakeLicence, section);
 
       const download = async (
         release: LQ_Release,

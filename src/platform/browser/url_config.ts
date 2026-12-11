@@ -45,12 +45,12 @@
 // imports are pure tables and functions used only after import, so vid.ts can
 // import it without an import-cycle problem.
 
-import { COM_GameDirIsValid, Sys_ParseLobbyURL } from "../sys.ts";
-import { Products_Get } from "../ports/products_port.ts";
+import { comGameDirIsValid, sysParseLobbyURL } from "../sys.ts";
+import { productsGet } from "../ports/products_port.ts";
 import {
-  URLCfg_OnMenuPages,
   type URLCfgMenuPage,
   type URLCfgMenuRow,
+  urlCfgOnMenuPages,
 } from "../ports/url_config_port.ts";
 
 /** A ?cfg. allowlist entry: a cvar's value type and range */
@@ -329,7 +329,7 @@ export const URLCFG_CVARS: Record<string, URLCfgCvarSpec> = Object.create(
 for (const name of Object.keys(OWN_CVARS)) {
   URLCFG_CVARS[name] = Object.freeze({ ...OWN_CVARS[name] });
 }
-URLCfg_OnMenuPages((pages) => {
+urlCfgOnMenuPages((pages) => {
   urlCfgPopulateMenuCvars(URLCFG_CVARS, pages);
 });
 
@@ -463,10 +463,10 @@ export function urlCfgGame(gameArg: string | null): URLCfgGameArg | null {
   if (gameArg === null) return null;
   // Mission packs match in any case, as in QuakeSpasm's q_strcasecmp
   const mission = gameArg.toLowerCase();
-  if (Products_Get().missionPacks.includes(mission)) {
+  if (productsGet().missionPacks.includes(mission)) {
     return Object.freeze({ dir: mission, mission: true });
   }
-  if (COM_GameDirIsValid(gameArg)) {
+  if (comGameDirIsValid(gameArg)) {
     return Object.freeze({ dir: gameArg, mission: false });
   }
   return null;
@@ -681,7 +681,7 @@ export function urlCfgArgv(
  * was ignored (and static/ is used, as for id's data).
  */
 export function urlCfgBaseDirs(base: string | null): URLCfgDirs {
-  const productDirs = Products_Get().baseDirs;
+  const productDirs = productsGet().baseDirs;
   if (base !== null) {
     if (Object.hasOwn(productDirs, base)) {
       const basedir = productDirs[base];
@@ -718,7 +718,7 @@ export function urlCfgGameSwitchSearch(
 ): string {
   const old = new URLSearchParams(search);
   const cfg = urlCfgParse(old);
-  const productDirs = Products_Get().baseDirs;
+  const productDirs = productsGet().baseDirs;
   const knownBase = base !== null &&
     (Object.hasOwn(productDirs, base) || Object.hasOwn(URLCFG_BASE_DIRS, base));
   const out = new URLSearchParams();
@@ -793,7 +793,7 @@ function urlCfgHostIsDnsName(hostname: string): boolean {
  * lobby on a real domain from a friendly one.
  */
 export function urlCfgLobbyServer(raw: unknown): string | null {
-  const lobby = Sys_ParseLobbyURL(raw);
+  const lobby = sysParseLobbyURL(raw);
   if (lobby === null) return null;
   let u;
   try {

@@ -1,7 +1,7 @@
 // Origin: WinQuake/sv_user.c; QuakeSpasm Quake/sv_user.c; Ironwail Quake/sv_user.c; Quakespasm-Spiked Quake/sv_user.c; QW/server/sv_user.c
 // server code for moving users
 
-import { Sys_Printf } from "../../platform/sys.ts";
+import { sysPrintf } from "../../platform/sys.ts";
 import { MOVE_NOMONSTERS, svMoveInto, Trace } from "./world.ts";
 import { ANTILAG_NONE, svAntilagBegin, svAntilagEnd } from "./sv_antilag.ts";
 import { Cvar } from "../console/cvar_registry.ts";
@@ -877,7 +877,7 @@ export function svReadClientMove(client: Client): void {
     !svMoveAllowed(client, netState.netTime)
   ) {
     if (client.movesLimited++ === 0) {
-      Sys_Printf("%s is flooding moves; ignoring the excess\n", client.name);
+      sysPrintf("%s is flooding moves; ignoring the excess\n", client.name);
     }
     return;
   }
@@ -974,7 +974,7 @@ export function svReadClientMessage(client: Client): boolean {
   for (;;) {
     _msgLoopCount++;
     if (_msgLoopCount > MAX_MSG_LOOP_WARN) {
-      Sys_Printf(
+      sysPrintf(
         "SV_ReadClientMessage: RUNAWAY loop count %d (msgProcessed=%d, ret=%d)\n",
         _msgLoopCount,
         reliableProcessed + unreliableProcessed,
@@ -994,7 +994,7 @@ export function svReadClientMessage(client: Client): boolean {
     ret = netGetMessage(client.netconnection);
 
     if (ret === -1) {
-      Sys_Printf("SV_ReadClientMessage: NET_GetMessage failed\n");
+      sysPrintf("SV_ReadClientMessage: NET_GetMessage failed\n");
       return false;
     }
 
@@ -1020,7 +1020,7 @@ export function svReadClientMessage(client: Client): boolean {
       }
 
       if (msgState.msgBadRead) {
-        Sys_Printf("SV_ReadClientMessage: badread\n");
+        sysPrintf("SV_ReadClientMessage: badread\n");
         return false;
       }
 
@@ -1032,7 +1032,7 @@ export function svReadClientMessage(client: Client): boolean {
           break; // end of message (goto nextmsg)
 
         default:
-          Sys_Printf(
+          sysPrintf(
             "SV_ReadClientMessage: unknown command char %d\n",
             cmdByte,
           );
@@ -1053,9 +1053,9 @@ export function svReadClientMessage(client: Client): boolean {
           const length = msgReadShort() & 0xffff;
           if (
             msgState.msgBadRead ||
-            msgState.msgReadCount + length > msgState.net_message.cursize
+            msgState.msgReadCount + length > msgState.netMessage.cursize
           ) {
-            Sys_Printf("SV_ReadClientMessage: bad clc_icaro_ext\n");
+            sysPrintf("SV_ReadClientMessage: bad clc_icaro_ext\n");
             return false;
           }
           for (let i = 0; i < length; i++) {

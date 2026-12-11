@@ -159,7 +159,7 @@ const { COM_AddPakSequence, COM_LoadFile } = await import(
   "../../src/core/pak/pak.ts"
 );
 const { W_LoadWadFile } = await import("../../src/core/draw/wad.ts");
-const { VID_SetPalette } = await import("../../src/platform/vid_state.ts");
+const { vidSetPalette } = await import("../../src/platform/vid_state.ts");
 const realLog = console.log;
 console.log = () => {};
 const paks = await COM_AddPakSequence(GD_PAK_PATH);
@@ -174,7 +174,7 @@ if (wadData === null || palData === null) {
 }
 W_LoadWadFile(wadData);
 const pal = new Uint8Array(palData);
-VID_SetPalette(pal);
+vidSetPalette(pal);
 draw.Draw_SetExternals({ hostBasepal: pal });
 const overlay = stubCanvas();
 draw.Draw_Init(overlay);

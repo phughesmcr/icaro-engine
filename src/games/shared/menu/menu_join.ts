@@ -14,8 +14,8 @@ import {
   key_game,
   key_menu,
 } from "../../../platform/ports/input_port.ts";
-import { NET_RegisterPort } from "../../../platform/net/net_framing.ts";
-import { Sys_PageURL } from "../../../platform/sys.ts";
+import { netRegisterPort } from "../../../platform/net/net_framing.ts";
+import { sysPageURL } from "../../../platform/sys.ts";
 import {
   M_DrawCharacter,
   M_DrawPic,
@@ -194,7 +194,7 @@ export function M_ClearReturnOnError(): void {
   menu_state.m_return_onerror = false;
 }
 
-NET_RegisterPort({
+netRegisterPort({
   clearReturnOnError: M_ClearReturnOnError,
   connectionError: mConnectionError,
   openMainMenu: () => menu_game.M_Menu_Main_f(),
@@ -394,7 +394,7 @@ function M_LanConfig_Join(roomId: string) {
   menu_state.m_entersound = true;
 
   // Update browser URL so user can share it
-  history.replaceState(null, "", Sys_PageURL(roomId));
+  history.replaceState(null, "", sysPageURL(roomId));
 
   // Set up error return
   menu_state.m_return_state = menu_state.m_state;

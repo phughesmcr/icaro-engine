@@ -21,22 +21,22 @@
 // them on restarts (https://developers.cloudflare.com/network/websockets/);
 // a dropped connection ends like any lost connection.
 
-import { Sys_PageURL } from "../../sys.ts";
+import { sysPageURL } from "../../sys.ts";
 import {
   ConnectTimeoutError,
   LobbyTimeoutError,
-  NET_ErrorMessage,
-  NET_FailCaughtConnect,
-  NET_FailConnect,
-  NET_FailConnectToMainMenu,
-  NET_WithTimeout,
   NetClosingSet,
   NetConnectAttempt,
+  netErrorMessage,
+  netFailCaughtConnect,
+  netFailConnect,
+  netFailConnectToMainMenu,
+  netWithTimeout,
 } from "../../net/net_connect.ts";
 import {
   NET_MAXMESSAGE,
-  net_message,
-  net_port,
+  netMessage,
+  netPort,
   WS_CHANNEL_BYTES,
   WS_CHANNEL_RELIABLE,
   WS_CHANNEL_UNRELIABLE,
@@ -55,26 +55,26 @@ import type { PendingPacket } from "../../net/net_channel.ts";
 import {
   MAX_PENDING_MESSAGES_CLIENT,
   MAX_QUEUED_UNRELIABLE_CLIENT,
-  NetChannel_BuildHello,
-  NetChannel_EnsureSequencer,
-  NetChannel_InitSocketSequence,
-  NetChannel_ParseHandshakeReply,
   NetChannel_Sequencer,
+  netChannelBuildHello,
+  netChannelEnsureSequencer,
+  netChannelInitSocketSequence,
+  netChannelParseHandshakeReply,
 } from "../../net/net_channel.ts";
 
 const conPrintf = (...args: Parameters<NetPort["conPrintf"]>) =>
-  net_port.conPrintf(...args);
+  netPort.conPrintf(...args);
 const conDPrintf = (...args: Parameters<NetPort["conDPrintf"]>) =>
-  net_port.conDPrintf(...args);
-const szClear = (buf: SizeBufLike) => net_port.szClear(buf);
+  netPort.conDPrintf(...args);
+const szClear = (buf: SizeBufLike) => netPort.szClear(buf);
 const szWrite = (buf: SizeBufLike, data: ArrayLike<number>, len: number) =>
-  net_port.szWrite(buf, data, len);
+  netPort.szWrite(buf, data, len);
 const netLobbyVerifyError = (data: Uint8Array) =>
-  net_port.lobbyVerifyError(data);
+  netPort.lobbyVerifyError(data);
 const netNewQSocket = (driver: number, pending?: number) =>
-  net_port.newQSocket(driver, pending);
-const netQuietConnect = () => net_port.quietConnect();
-const mClearReturnOnError = () => net_port.clearReturnOnError();
+  netPort.newQSocket(driver, pending);
+const netQuietConnect = () => netPort.quietConnect();
+const mClearReturnOnError = () => netPort.clearReturnOnError();
 
 let wsInitialized = false;
 
@@ -306,7 +306,7 @@ export function wsInit(level: number): boolean {
 
 // Reused for the page-hide clc_disconnect
 const _pageHideMessage = {
-  data: new Uint8Array([net_port.clcDisconnect]),
+  data: new Uint8Array([netPort.clcDisconnect]),
   cursize: 1,
 };
 
@@ -448,7 +448,7 @@ async function _wsLobbyRequest(
 
   try {
     const opened = await guard(
-      NET_WithTimeout(
+      netWithTimeout(
         _wsWaitOpen(socket).then(() => true),
         WS_LOBBY_TIMEOUT_MS,
         false,
@@ -461,7 +461,7 @@ async function _wsLobbyRequest(
     const reply = _wsNextMessage(socket);
     socket.send(_wsEncodeLobbyFrame(type, data));
     const message = await guard(
-      NET_WithTimeout(reply, WS_LOBBY_TIMEOUT_MS, undefined),
+      netWithTimeout(reply, WS_LOBBY_TIMEOUT_MS, undefined),
     );
     if (message === undefined) {
       throw new LobbyTimeoutError("Lobby request timed out");
@@ -509,7 +509,7 @@ export async function wsQueryRooms(serverUrl: string): Promise<unknown[]> {
         JSON.parse(new TextDecoder().decode(reply.data)) :
         [];
     } catch (e) {
-      throw new Error("Failed to parse room list: " + NET_ErrorMessage(e));
+      throw new Error("Failed to parse room list: " + netErrorMessage(e));
     }
 
     if (Array.isArray(rooms) === false) {
@@ -519,7 +519,7 @@ export async function wsQueryRooms(serverUrl: string): Promise<unknown[]> {
     conDPrintf("Got " + rooms.length + " rooms\n");
     return rooms;
   } catch (e) {
-    conPrintf("WS_QueryRooms error: " + NET_ErrorMessage(e) + "\n");
+    conPrintf("WS_QueryRooms error: " + netErrorMessage(e) + "\n");
     throw e;
   }
 }
@@ -557,7 +557,7 @@ export async function wsCreateRoom(
       room = JSON.parse(new TextDecoder().decode(reply.data));
     } catch (e) {
       throw new Error(
-        "Failed to parse room create response: " + NET_ErrorMessage(e),
+        "Failed to parse room create response: " + netErrorMessage(e),
       );
     }
 
@@ -571,7 +571,7 @@ export async function wsCreateRoom(
     conPrintf("Created room: " + room.id + "\n");
     return room;
   } catch (e) {
-    conPrintf("WS_CreateRoom error: " + NET_ErrorMessage(e) + "\n");
+    conPrintf("WS_CreateRoom error: " + netErrorMessage(e) + "\n");
     throw e;
   }
 }
@@ -614,7 +614,7 @@ export async function wsConnect(host: string | null): Promise<QSocket | null> {
     }
   } catch {
     conPrintf("WebSocket: bad address " + host + "\n");
-    return NET_FailConnectToMainMenu(netQuietConnect());
+    return netFailConnectToMainMenu(netQuietConnect());
   }
 
   conPrintf(
@@ -661,7 +661,7 @@ async function _wsConnectViaLobby(
       error instanceof LobbyTimeoutError
     ) {
       conPrintf("WebSocket connect timed out\n");
-      return NET_FailConnect(
+      return netFailConnect(
         "Connection timed out - server may be offline",
         attempt.quiet,
         true,
@@ -669,15 +669,15 @@ async function _wsConnectViaLobby(
     }
 
     conPrintf(
-      "WebSocket lobby join failed: " + NET_ErrorMessage(error) + "\n",
+      "WebSocket lobby join failed: " + netErrorMessage(error) + "\n",
     );
-    return NET_FailConnectToMainMenu(attempt.quiet);
+    return netFailConnectToMainMenu(attempt.quiet);
   }
 
   if (reply.type === LOBBY_ERROR) {
     const errMsg = _wsLobbyErrorText(reply.data);
     conPrintf("Join failed: " + errMsg + "\n");
-    return NET_FailConnect(errMsg, attempt.quiet, true);
+    return netFailConnect(errMsg, attempt.quiet, true);
   }
 
   let room: WSRoom | null = null;
@@ -685,7 +685,7 @@ async function _wsConnectViaLobby(
     try {
       room = JSON.parse(new TextDecoder().decode(reply.data));
     } catch (e) {
-      conPrintf("Failed to parse room reply: " + NET_ErrorMessage(e) + "\n");
+      conPrintf("Failed to parse room reply: " + netErrorMessage(e) + "\n");
     }
   }
 
@@ -694,7 +694,7 @@ async function _wsConnectViaLobby(
     room.id.length === 0
   ) {
     conPrintf("Lobby reply had no room\n");
-    return NET_FailConnect(
+    return netFailConnect(
       "Server sent an invalid room reply",
       attempt.quiet,
       true,
@@ -731,9 +731,9 @@ async function _wsConnectDirect(
 
     // Connect handshake: the server assigns a client slot or says why not
     const replyPromise = _wsNextMessage(socket);
-    socket.send(NetChannel_BuildHello(false));
+    socket.send(netChannelBuildHello(false));
     const payload = await attempt.wait(
-      NET_WithTimeout(replyPromise, WS_HANDSHAKE_TIMEOUT_MS, undefined),
+      netWithTimeout(replyPromise, WS_HANDSHAKE_TIMEOUT_MS, undefined),
     );
 
     if (payload === undefined) {
@@ -743,7 +743,7 @@ async function _wsConnectDirect(
       throw new Error("server closed the connection during the handshake");
     }
 
-    const reply = NetChannel_ParseHandshakeReply(
+    const reply = netChannelParseHandshakeReply(
       payload,
       "invalid handshake reply (server may be running an older version)",
     );
@@ -762,7 +762,7 @@ async function _wsConnectDirect(
       conPrintf("Server refused connection: " + reply.reason + "\n");
       _wsCloseSocket(socket, attempt);
       socket = null;
-      return NET_FailConnect(reply.reason, attempt.quiet, true);
+      return netFailConnect(reply.reason, attempt.quiet, true);
     }
 
     if (attempt.aborted === true) {
@@ -779,7 +779,7 @@ async function _wsConnectDirect(
     attempt.untrack(socket);
 
     sock.address = originalHost;
-    NetChannel_InitSocketSequence(sock);
+    netChannelInitSocketSequence(sock);
 
     const conn = new WebSocketConnection(socket);
     conn.connected = true;
@@ -808,7 +808,7 @@ async function _wsConnectDirect(
 
     // Update URL with room parameter for easy sharing
     if (roomId !== null && typeof window !== "undefined") {
-      history.replaceState(null, "", Sys_PageURL(roomId));
+      history.replaceState(null, "", sysPageURL(roomId));
     }
 
     // Connected: a later failure no longer returns to the Join menu
@@ -821,7 +821,7 @@ async function _wsConnectDirect(
       _wsCloseSocket(socket, attempt);
     }
 
-    return NET_FailCaughtConnect(
+    return netFailCaughtConnect(
       attempt,
       error,
       WS_CONNECT_TIMEOUT_MS,
@@ -884,7 +884,7 @@ export function wsQGetMessage(sock: QSocket): NetReceived {
   const conn = _wsConnection(sock);
   if (conn == null) return -1;
 
-  const seq = NetChannel_EnsureSequencer(conn);
+  const seq = netChannelEnsureSequencer(conn);
   if (conn.connected !== true && seq.pendingCount === 0) {
     return -1;
   }
@@ -895,7 +895,7 @@ export function wsQGetMessage(sock: QSocket): NetReceived {
 
     // Never let a server-sized payload overflow net_message (szWrite
     // would call Sys_Error and kill the tab).
-    if (next.payload.length > net_message.maxsize) {
+    if (next.payload.length > netMessage.maxsize) {
       if (next.reliable === false) {
         if (conn.oversizedLogged !== true) {
           conn.oversizedLogged = true;
@@ -915,8 +915,8 @@ export function wsQGetMessage(sock: QSocket): NetReceived {
       return -1;
     }
 
-    szClear(net_message);
-    szWrite(net_message, next.payload, next.payload.length);
+    szClear(netMessage);
+    szWrite(netMessage, next.payload, next.payload.length);
 
     sock.lastMessageTime = performance.now() / 1000;
 
@@ -944,7 +944,7 @@ function _wsSendPacket(
 ): void {
   const length = data.cursize;
   wsSendbuf[0] = channel;
-  NetChannel_EnsureSequencer(conn).writePacketInto(
+  netChannelEnsureSequencer(conn).writePacketInto(
     sock,
     wsSendbuf,
     wsSendview,
@@ -995,7 +995,7 @@ export function wsQSendMessage(sock: QSocket, data: WSMessage): NetSent {
   try {
     _wsSendPacket(sock, conn, WS_CHANNEL_RELIABLE, data);
   } catch (error) {
-    conPrintf("WS_QSendMessage error: " + NET_ErrorMessage(error) + "\n");
+    conPrintf("WS_QSendMessage error: " + netErrorMessage(error) + "\n");
     conn.connected = false;
     conn.error = error;
     return -1;

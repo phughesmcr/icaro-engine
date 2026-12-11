@@ -76,7 +76,7 @@ const LQ_SAFE_PATH = /^[a-z0-9_-][a-z0-9_.-]*(\/[a-z0-9_-][a-z0-9_.-]*)*$/;
  * isn't kept: outside the release's id1 folder, a folder, branding, or a
  * name that isn't a plain relative path.
  */
-export function LQ_EntryPath(
+export function lqEntryPath(
   name: string,
   release: LQ_Release,
 ): string | null {
@@ -94,7 +94,7 @@ export function LQ_EntryPath(
  * stored keys. Workers are off: the CSP's worker-src allows only this
  * origin, and the browser's own DecompressionStream inflates on the page.
  */
-export async function LQ_Extract(
+export async function lqExtract(
   blob: Blob,
   release: LQ_Release,
   store: StorageStore,
@@ -106,12 +106,12 @@ export async function LQ_Extract(
   const keys: string[] = [];
   try {
     const entries = (await reader.getEntries()).filter((e) =>
-      e.directory === false && LQ_EntryPath(e.filename, release) !== null
+      e.directory === false && lqEntryPath(e.filename, release) !== null
     );
     const total = entries.reduce((n, e) => n + e.uncompressedSize, 0);
     let done = 0;
     for (const entry of entries) {
-      const key = UD_LQ_PREFIX + LQ_EntryPath(entry.filename, release);
+      const key = UD_LQ_PREFIX + lqEntryPath(entry.filename, release);
       // a pak at a time in memory: BlobWriter keeps the entry as one Blob
       const data = await entry.getData(new zip.BlobWriter());
       await store.put(key, data);

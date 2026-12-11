@@ -18,7 +18,7 @@ export class UnknownPortHookError extends Error {
  * skipped, or throws UnknownPortHookError when name is given (the error says
  * which port).
  */
-export function Port_Register<T extends object>(
+export function portRegister<T extends object>(
   port: T,
   hooks: Partial<T>,
   name: string | null = null,

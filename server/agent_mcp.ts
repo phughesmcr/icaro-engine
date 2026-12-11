@@ -150,7 +150,7 @@ export const AGENT_MCP_USAGE = `arguments: [--http [--port <n>]] [-base ${
 export async function agent_mcp_parse_args(
   args: string[],
 ): Promise<AgentMcpContent> {
-  const { COM_GameDirIsValid } = await import("../src/platform/sys.ts");
+  const { comGameDirIsValid } = await import("../src/platform/sys.ts");
   const content: AgentMcpContent = { base: null, argv: [], gamedirs: [] };
 
   for (let i = 0; i < args.length; i++) {
@@ -170,7 +170,7 @@ export async function agent_mcp_parse_args(
       content.base = base;
     } else if (arg === "-game" || arg === "-gamedir") {
       const name = args[++i];
-      if (name === undefined || COM_GameDirIsValid(name) === false) {
+      if (name === undefined || comGameDirIsValid(name) === false) {
         throw new Error(
           arg + " takes a game directory name, not " +
             JSON.stringify(name ?? ""),
@@ -488,14 +488,14 @@ async function agent_mcp_start(
   e.cmd.cmdExecuteString("disconnect", e.cmdState.srcCommand);
   game_origin = e.agent.Agent_Tics();
   if (args.seed !== undefined) {
-    e.sys.Sys_SetRandomSeed(args.seed);
+    e.sys.sysSetRandomSeed(args.seed);
     const origin = game_origin;
-    e.sys.Sys_SetClockOverride(() =>
+    e.sys.sysSetClockOverride(() =>
       CLOCK_BASE + (e.agent.Agent_Tics() - origin) * e.agent.AGENT_TIC
     );
   } else {
-    e.sys.Sys_SetRandomSeed(null);
-    e.sys.Sys_SetClockOverride(null);
+    e.sys.sysSetRandomSeed(null);
+    e.sys.sysSetClockOverride(null);
   }
 
   return await e.agent.Agent_NewGame(map, args.skill ?? 1);

@@ -18,7 +18,7 @@ const { HostEndGame, HostError } = await import(
 const { cbufAddText, cbufInit, cmdAddCommand, cmdRemoveCommand } = await import(
   "../../../src/core/console/cmd.ts"
 );
-const { Sys_Error, Sys_IsFatalError, SysError } = await import(
+const { sysError, sysIsFatalError, SysError } = await import(
   "../../../src/platform/sys.ts"
 );
 await import("../../../src/platform/browser/sys_browser.ts");
@@ -55,26 +55,26 @@ function capture(fn) {
 /** Parses a server message holding the bytes write() puts there */
 function parseServerMessage(write) {
   const saved = {
-    data: net_framing.net_message.data,
-    maxsize: net_framing.net_message.maxsize,
-    cursize: net_framing.net_message.cursize,
-    common: msgState.net_message,
+    data: net_framing.netMessage.data,
+    maxsize: net_framing.netMessage.maxsize,
+    cursize: net_framing.netMessage.cursize,
+    common: msgState.netMessage,
     state: cls.state,
     signon: cls.signon,
   };
   try {
-    msgState.net_message = net_framing.net_message; // hostInit does this
-    net_framing.net_message.data = new Uint8Array(64);
-    net_framing.net_message.maxsize = 64;
-    common.szClear(net_framing.net_message);
-    write(net_framing.net_message);
+    msgState.netMessage = net_framing.netMessage; // hostInit does this
+    net_framing.netMessage.data = new Uint8Array(64);
+    net_framing.netMessage.maxsize = 64;
+    common.szClear(net_framing.netMessage);
+    write(net_framing.netMessage);
     cls.signon = 4;
     return capture(() => clParseServerMessage());
   } finally {
-    net_framing.net_message.data = saved.data;
-    net_framing.net_message.maxsize = saved.maxsize;
-    net_framing.net_message.cursize = saved.cursize;
-    msgState.net_message = saved.common;
+    net_framing.netMessage.data = saved.data;
+    net_framing.netMessage.maxsize = saved.maxsize;
+    net_framing.netMessage.cursize = saved.cursize;
+    msgState.netMessage = saved.common;
     cls.state = saved.state;
     cls.signon = saved.signon;
   }
@@ -148,7 +148,7 @@ Deno.test("Host_Frame catches HostError and HostEndGame only", () => {
   host_maxfps.value = 72;
   let thrown = null;
   cmdAddCommand("hosterr_probe", () => {
-    if (thrown === "sys") Sys_Error("still fatal");
+    if (thrown === "sys") sysError("still fatal");
     throw thrown;
   });
   const run = () => {
@@ -188,7 +188,7 @@ Deno.test("Host_Frame catches HostError and HostEndGame only", () => {
     } catch (e) {
       escaped = e;
     }
-    assertEqual(Sys_IsFatalError(escaped), true, "Sys_Error still fatal");
+    assertEqual(sysIsFatalError(escaped), true, "Sys_Error still fatal");
     assertEqual(escaped.message, "still fatal", "Sys_Error message");
   } finally {
     host_maxfps.value = savedMaxfps;
@@ -224,8 +224,8 @@ Deno.test("Sys_Error shows markup in its message as text", () => {
       value: document,
     });
     const name = '<b>&amp;</b><img src=x onerror="alert(1)">';
-    const { error } = capture(() => Sys_Error("%s not found", name));
-    assertEqual(Sys_IsFatalError(error), true, "fatal");
+    const { error } = capture(() => sysError("%s not found", name));
+    assertEqual(sysIsFatalError(error), true, "fatal");
     assertEqual(error.message, name + " not found", "thrown");
     assertEqual(children.length, 1, "body children");
     assertEqual(children[0].tag, "pre", "element");
@@ -253,19 +253,19 @@ Deno.test("Sys_Error formats its arguments, and only then", () => {
       [["100%s.pak is not a packfile"], "100%s.pak is not a packfile"],
     ]
   ) {
-    const { error, printed } = capture(() => Sys_Error(...args));
+    const { error, printed } = capture(() => sysError(...args));
     assertEqual(error instanceof SysError, true, "instanceof SysError");
     assertEqual(error instanceof Error, true, "instanceof Error");
     assertEqual(error.name, "Error", "name stays Error");
     assertEqual(error.sysError, true, "sysError flag");
     assertEqual(error.message, expected, "thrown");
     assertEqual(printed, "Sys_Error: " + expected, "printed");
-    assertEqual(Sys_IsFatalError(error), true, "fatal");
+    assertEqual(sysIsFatalError(error), true, "fatal");
   }
   assertEqual(
-    Sys_IsFatalError(new SysError("direct")),
+    sysIsFatalError(new SysError("direct")),
     true,
     "direct SysError",
   );
-  assertEqual(Sys_IsFatalError(new Error("plain")), false, "plain Error");
+  assertEqual(sysIsFatalError(new Error("plain")), false, "plain Error");
 });

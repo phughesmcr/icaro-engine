@@ -4,15 +4,15 @@
 // and WebTransport network drivers (platform layer, target-neutral).
 
 import {
-  WT_BuildHandshakeReplyFrame,
-  WT_BuildHelloFrame,
   WT_HANDSHAKE_ACCEPT,
   WT_HANDSHAKE_REJECT,
   WT_PACKET_HEADER_BYTES,
   WT_PACKET_MAGIC,
-  WT_ParseHandshakeReply,
-  WT_ParseHello,
   WT_PROTOCOL_VERSION,
+  wtBuildHandshakeReplyFrame,
+  wtBuildHelloFrame,
+  wtParseHandshakeReply,
+  wtParseHello,
 } from "./net_framing.ts";
 
 /** Narrow byte-packet channel implemented by browser/server/worker transports. */
@@ -77,7 +77,7 @@ export const MAX_UNRELIABLE_RUN_SERVER = 32;
 export const MAX_QUEUED_UNRELIABLE_CLIENT = 24;
 
 /** Signed 32-bit wrap-safe sequence comparison (sequence > current). */
-export function NetChannel_IsNewerSequence(
+export function netChannelIsNewerSequence(
   sequence: number,
   current: number,
 ): boolean {
@@ -85,7 +85,7 @@ export function NetChannel_IsNewerSequence(
 }
 
 /** Initializes sequence counters on a newly accepted/connected qsocket. */
-export function NetChannel_InitSocketSequence(sock: SequencedSocket): void {
+export function netChannelInitSocketSequence(sock: SequencedSocket): void {
   sock.sendSequence = 0;
   sock.receiveSequence = -1;
   sock.unreliableReceiveSequence = -1;
@@ -93,45 +93,45 @@ export function NetChannel_InitSocketSequence(sock: SequencedSocket): void {
 }
 
 /** Builds a client hello, length-prefixed for streams or bare for message transports. */
-export function NetChannel_BuildHello(framed = false): Uint8Array<ArrayBuffer> {
-  const frame = WT_BuildHelloFrame();
+export function netChannelBuildHello(framed = false): Uint8Array<ArrayBuffer> {
+  const frame = wtBuildHelloFrame();
   return framed ? frame : frame.subarray(2);
 }
 
 /** Builds a server handshake reply, length-prefixed or bare. */
-export function NetChannel_BuildHandshakeReply(
+export function netChannelBuildHandshakeReply(
   status: number,
   reason = "",
   framed = false,
 ): Uint8Array<ArrayBuffer> {
-  const frame = WT_BuildHandshakeReplyFrame(status, reason);
+  const frame = wtBuildHandshakeReplyFrame(status, reason);
   return framed ? frame : frame.subarray(2);
 }
 
 /** Builds an accept reply frame or bare payload. */
-export function NetChannel_BuildAcceptReply(
+export function netChannelBuildAcceptReply(
   framed = false,
 ): Uint8Array<ArrayBuffer> {
-  return NetChannel_BuildHandshakeReply(WT_HANDSHAKE_ACCEPT, "", framed);
+  return netChannelBuildHandshakeReply(WT_HANDSHAKE_ACCEPT, "", framed);
 }
 
 /** Builds a reject reply frame or bare payload. */
-export function NetChannel_BuildRejectReply(
+export function netChannelBuildRejectReply(
   reason: string,
   framed = false,
 ): Uint8Array<ArrayBuffer> {
-  return NetChannel_BuildHandshakeReply(WT_HANDSHAKE_REJECT, reason, framed);
+  return netChannelBuildHandshakeReply(WT_HANDSHAKE_REJECT, reason, framed);
 }
 
 /** Validates an incoming client hello (Uint8Array, ArrayBuffer, or invalid input). */
-export function NetChannel_ValidateClientHello(raw: unknown): HelloValidation {
+export function netChannelValidateClientHello(raw: unknown): HelloValidation {
   let bytes: Uint8Array | null = null;
   if (raw instanceof Uint8Array) {
     bytes = raw;
   } else if (raw instanceof ArrayBuffer) {
     bytes = new Uint8Array(raw);
   }
-  const version = bytes !== null ? WT_ParseHello(bytes) : -1;
+  const version = bytes !== null ? wtParseHello(bytes) : -1;
   if (version === WT_PROTOCOL_VERSION) {
     return { ok: true, version };
   }
@@ -147,11 +147,11 @@ export function NetChannel_ValidateClientHello(raw: unknown): HelloValidation {
 }
 
 /** Parses and validates a server handshake reply payload on the client. */
-export function NetChannel_ParseHandshakeReply(
+export function netChannelParseHandshakeReply(
   payload: Uint8Array | null | undefined,
   invalidMessage = "invalid handshake reply",
 ): HandshakeReplyCheck {
-  const reply = WT_ParseHandshakeReply(payload);
+  const reply = wtParseHandshakeReply(payload);
   if (reply === null) {
     return { ok: false, error: invalidMessage };
   }
@@ -167,7 +167,7 @@ export function NetChannel_ParseHandshakeReply(
 }
 
 /** Prefixes a packet with a 16-bit little-endian length for stream transports. */
-export function NetChannel_FramePacket(packet: Uint8Array): Uint8Array {
+export function netChannelFramePacket(packet: Uint8Array): Uint8Array {
   const frame = new Uint8Array(2 + packet.length);
   frame[0] = packet.length & 0xff;
   frame[1] = (packet.length >> 8) & 0xff;
@@ -337,7 +337,7 @@ export class NetChannel_Sequencer {
 
     if (
       !this.peerSequenced ||
-      NetChannel_IsNewerSequence(acknowledged, sock.ackSequence | 0)
+      netChannelIsNewerSequence(acknowledged, sock.ackSequence | 0)
     ) {
       sock.ackSequence = acknowledged;
     }
@@ -346,7 +346,7 @@ export class NetChannel_Sequencer {
     if (reliable) {
       if (
         this.reliableSequenceValid &&
-        !NetChannel_IsNewerSequence(sequence, sock.receiveSequence | 0)
+        !netChannelIsNewerSequence(sequence, sock.receiveSequence | 0)
       ) {
         return null;
       }
@@ -355,7 +355,7 @@ export class NetChannel_Sequencer {
     } else {
       if (
         this.unreliableSequenceValid &&
-        !NetChannel_IsNewerSequence(
+        !netChannelIsNewerSequence(
           sequence,
           sock.unreliableReceiveSequence | 0,
         )
@@ -368,7 +368,7 @@ export class NetChannel_Sequencer {
 
     if (
       !this.hasReceivedSequence ||
-      NetChannel_IsNewerSequence(sequence, this.highestReceivedSequence | 0)
+      netChannelIsNewerSequence(sequence, this.highestReceivedSequence | 0)
     ) {
       this.highestReceivedSequence = sequence;
     }
@@ -454,7 +454,7 @@ export class NetChannel_Sequencer {
  * Returns conn.sequencer, lazily creating one backed by conn.pendingMessages
  * for minimal synthetic test fixtures that construct plain driverdata objects.
  */
-export function NetChannel_EnsureSequencer(
+export function netChannelEnsureSequencer(
   conn: {
     sequencer?: NetChannel_Sequencer;
     pendingMessages?: PendingPacket[];

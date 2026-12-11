@@ -4,14 +4,14 @@
 
 import { URL_SAFE } from "../platform/trust.ts";
 import * as THREE from "three";
-import { Sys_FloatTime } from "../platform/sys.ts";
+import { sysFloatTime } from "../platform/sys.ts";
 import { conPrintf } from "../core/common/common.ts";
 import {
   getXRRig,
   isXRActive,
   vid,
-  vid_state,
   vidCheckPixelRatio,
+  vidState,
   XR_SCALE,
   xrGetControllerWorldPose,
   xrGetHeadOrigin,
@@ -108,7 +108,7 @@ import type { RenderFog } from "../core/draw/render_port.ts";
 import type {
   CvarDesc,
   RendererContextLike,
-  vrect_t,
+  VRect,
 } from "../platform/vid_state.ts";
 import type { MeshBasicNodeMaterial } from "three/webgpu";
 import type {
@@ -532,18 +532,18 @@ export function rSetupGL(): void {
   // Recreate Quake's physical-pixel viewport, then convert back to the logical,
   // top-left coordinates Three.js expects before it reapplies the renderer
   // pixel ratio.
-  if (isXRActive() === false && vid_state.renderer !== null) {
-    vid_state.renderer.getDrawingBufferSize(_setupGLDrawingBufferSize);
+  if (isXRActive() === false && vidState.renderer !== null) {
+    vidState.renderer.getDrawingBufferSize(_setupGLDrawingBufferSize);
     rVrectToViewport(
       _setupGLViewport,
       r_refdef.vrect,
       r_refdef.vrectScale,
-      vid_state.vid_renderscale,
+      vidState.vidRenderScale,
       _setupGLDrawingBufferSize.x,
       _setupGLDrawingBufferSize.y,
-      vid_state.renderer.getPixelRatio(),
+      vidState.renderer.getPixelRatio(),
     );
-    vid_state.renderer.setViewport(
+    vidState.renderer.setViewport(
       _setupGLViewport[0],
       _setupGLViewport[1],
       _setupGLViewport[2],
@@ -565,16 +565,16 @@ const _xrBackground = new THREE.Color(0x000000);
 
 /** @see WinQuake/gl_rmain.c R_Clear */
 export function rClear(): void {
-  if (!vid_state.renderer) return;
+  if (!vidState.renderer) return;
 
   // In Three.js, clearing is handled by renderer.clear()
   // We configure the clear behavior based on cvars
 
   if (gl_clear.value) {
-    vid_state.renderer.setClearColor(0x000000, 1);
-    vid_state.renderer.clear(true, true, false);
+    vidState.renderer.setClearColor(0x000000, 1);
+    vidState.renderer.clear(true, true, false);
   } else {
-    vid_state.renderer.clear(false, true, false); // depth only
+    vidState.renderer.clear(false, true, false); // depth only
   }
 
   rState.gldepthmin = 0;
@@ -888,13 +888,13 @@ const _postViewSize = new Int32Array(2);
  */
 function rViewBufferSize(): void {
   // renderer is not null: rRenderView checks it before calling this
-  vid_state.renderer!.getDrawingBufferSize(_setupGLDrawingBufferSize);
-  const pixelRatio = vid_state.renderer!.getPixelRatio();
+  vidState.renderer!.getDrawingBufferSize(_setupGLDrawingBufferSize);
+  const pixelRatio = vidState.renderer!.getPixelRatio();
   rVrectToViewport(
     _setupGLViewport,
     r_refdef.vrect,
     r_refdef.vrectScale,
-    vid_state.vid_renderscale,
+    vidState.vidRenderScale,
     _setupGLDrawingBufferSize.x,
     _setupGLDrawingBufferSize.y,
     pixelRatio,
@@ -912,7 +912,7 @@ function rViewBufferSize(): void {
  */
 export function rVrectToViewport(
   out: Float64Array,
-  vrect: vrect_t,
+  vrect: VRect,
   vrectScale: number,
   renderScale: number,
   bufferWidth: number,
@@ -1488,7 +1488,7 @@ export function rPolyBlend(): void {
     return;
   }
 
-  if (vid_state.renderer == null) {
+  if (vidState.renderer == null) {
     return;
   }
 
@@ -1515,7 +1515,7 @@ export function rPolyBlend(): void {
   );
   polyBlendMesh!.material.opacity = vBlend[3];
 
-  vid_state.renderer.render(polyBlendScene, polyBlendCamera);
+  vidState.renderer.render(polyBlendScene, polyBlendCamera);
 }
 
 // rSetupFog
@@ -1633,7 +1633,7 @@ const _skyroomSavedOrigin = new Float32Array(3);
  * @see Quakespasm-Spiked Quake/gl_rmain.c R_RenderView
  */
 function rRenderSkyRoom(): THREE.Scene | null {
-  const renderer = vid_state.renderer;
+  const renderer = vidState.renderer;
   const cl = r_bound.r_frame;
   const worldmodel = r_bound.r_world?.worldmodel ?? null;
   if (
@@ -1699,7 +1699,7 @@ export function rRenderView(): void {
   }
 
   if (r_speeds.value) {
-    time1 = Sys_FloatTime();
+    time1 = sysFloatTime();
     rState.cBrushPolys = 0;
     rState.cAliasPolys = 0;
   }
@@ -1707,9 +1707,9 @@ export function rRenderView(): void {
   rState.mirror = false;
 
   // glFinish blocks until the GPU is done when on a WebGL backend.
-  if (gl_finish.value && vid_state.renderer !== null) {
-    const gl = typeof vid_state.renderer.getContext === "function" ?
-      vid_state.renderer.getContext() as RendererContextLike | null :
+  if (gl_finish.value && vidState.renderer !== null) {
+    const gl = typeof vidState.renderer.getContext === "function" ?
+      vidState.renderer.getContext() as RendererContextLike | null :
       null;
     if (gl !== null && typeof gl.finish === "function") {
       gl.finish();
@@ -1718,16 +1718,16 @@ export function rRenderView(): void {
 
   // Web-only: with a full-screen pass to run, draw the view off-screen
   // (gl_postprocess.ts); rGammaCorrect draws it to the canvas
-  if (vid_state.renderer !== null && rPostprocessWanted()) {
+  if (vidState.renderer !== null && rPostprocessWanted()) {
     rViewBufferSize();
     rPostprocessBeginView(
-      vid_state.renderer,
+      vidState.renderer,
       true,
       _postViewSize[0],
       _postViewSize[1],
     );
   } else {
-    rPostprocessBeginView(vid_state.renderer, false, 0, 0);
+    rPostprocessBeginView(vidState.renderer, false, 0, 0);
   }
 
   rClear();
@@ -1747,16 +1747,16 @@ export function rRenderView(): void {
   rMirror();
 
   // Present the frame via Three.js
-  if (vid_state.renderer && rState.scene && rState.camera) {
+  if (vidState.renderer && rState.scene && rState.camera) {
     // GL_BeginRendering and rClear have already cleared the canvas, so
     // the scene has no background, which would make render() clear it a
     // third time. In XR those clears don't reach the headset's eye
     // buffers, so the background does that.
     rState.scene.background = isXRActive() ? _xrBackground : null;
     if (skyMask !== null) {
-      vid_state.renderer.render(skyMask, rState.camera);
+      vidState.renderer.render(skyMask, rState.camera);
     }
-    vid_state.renderer.render(rState.scene, rState.camera);
+    vidState.renderer.render(rState.scene, rState.camera);
 
     // johnfitz debug views (Ironwail R_RenderScene); not drawn in WebXR
     if (isXRActive() === false) {
@@ -1772,7 +1772,7 @@ export function rRenderView(): void {
   // In XR this only hands vBlend to xrRenderHUD, which draws it.
   rPolyBlend();
 
-  rPostprocessEndView(vid_state.renderer);
+  rPostprocessEndView(vidState.renderer);
 
   if (isXRActive() && rState.camera) {
     // The blend, then the 2D overlay quad, on top of the world and particles
@@ -1783,7 +1783,7 @@ export function rRenderView(): void {
   rCleanupWaterMeshesRsurf();
 
   if (r_speeds.value) {
-    time2 = Sys_FloatTime();
+    time2 = sysFloatTime();
     conPrintf(
       (((time2 - time1!) * 1000) | 0) + " ms  " + rState.cBrushPolys +
         " wpoly " +
@@ -1811,7 +1811,7 @@ function rMirror() {
   }
 
   if (
-    vid_state.renderer == null || rState.scene == null ||
+    vidState.renderer == null || rState.scene == null ||
     rState.camera == null
   ) {
     return;
@@ -1849,7 +1849,7 @@ function rMirror() {
   }
 
   rMirrorPass(
-    vid_state.renderer,
+    vidState.renderer,
     rState.scene,
     rState.camera,
     rState.mirrorPlane,

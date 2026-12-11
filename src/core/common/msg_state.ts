@@ -12,7 +12,7 @@
  */
 
 import {
-  net_message,
+  netMessage,
   type SizeBufLike,
 } from "../../platform/net/net_framing.ts";
 
@@ -61,7 +61,7 @@ export interface MsgState {
    */
   msgBadRead: boolean;
   /** The buffer `MSG_Read*` reads from. */
-  net_message: SizeBufLike;
+  netMessage: SizeBufLike;
   /** Active coordinate encoding mode (`MSG_COORD_*`). */
   msgCoordMode: MsgCoordMode;
   /** Active angle encoding mode (`MSG_ANGLE_*`). */
@@ -84,11 +84,11 @@ export function createMsgState(
   return {
     msgReadCount: 0,
     msgBadRead: false,
-    net_message: netMessage,
+    netMessage,
     msgCoordMode: MSG_COORD_INT32_8,
     msgAngleMode: MSG_ANGLE_8,
   };
 }
 
 /** The message-reading state (WinQuake `common.c` globals). */
-export const msgState: MsgState = createMsgState(net_message);
+export const msgState: MsgState = createMsgState(netMessage);

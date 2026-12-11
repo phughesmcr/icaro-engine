@@ -20,7 +20,7 @@ import {
   MIPLEVELS,
   TEX_SPECIAL,
 } from "./bspfile.ts";
-import { Sys_Error } from "../../platform/sys.ts";
+import { sysError } from "../../platform/sys.ts";
 import {
   comHostError,
   conDPrintf,
@@ -111,7 +111,7 @@ function linkAnimRing(
   for (let j = 0; j < count; j++) {
     const tx = frames[j];
     if (tx === null) {
-      Sys_Error("Missing frame " + j + " of " + baseName);
+      sysError("Missing frame " + j + " of " + baseName);
     }
     tx.anim_total = count * ANIM_CYCLE;
     tx.anim_min = j * ANIM_CYCLE;
@@ -170,7 +170,7 @@ export function sequenceAnimatedTextures(
           altmax = num + 1;
         }
       } else {
-        Sys_Error("Bad animating texture " + tx.name);
+        sysError("Bad animating texture " + tx.name);
       }
     }
 
@@ -212,11 +212,11 @@ export function loadTextures(ctx: BspLoadContext, lump: lump_t): void {
   // reads undefined instead, so reject a lump too short for its own
   // directory and drop miptexes whose header lies outside the lump.
   if (filelen < 4) {
-    Sys_Error("Mod_LoadTextures: funny lump size in " + loadmodel.name);
+    sysError("Mod_LoadTextures: funny lump size in " + loadmodel.name);
   }
   const nummiptex = view.getInt32(fileofs, true);
   if (nummiptex < 0 || 4 + nummiptex * 4 > filelen) {
-    Sys_Error(
+    sysError(
       "Mod_LoadTextures: bad miptex count " + nummiptex + " in " +
         loadmodel.name,
     );
@@ -366,7 +366,7 @@ export function loadVertexes(ctx: BspLoadContext, lump: lump_t): void {
   const fileofs = lump.fileofs;
   const filelen = lump.filelen;
   if (filelen % SIZEOF_DVERTEX !== 0) {
-    Sys_Error("MOD_LoadBmodel: funny lump size in " + loadmodel.name);
+    sysError("MOD_LoadBmodel: funny lump size in " + loadmodel.name);
   }
 
   const count = filelen / SIZEOF_DVERTEX;
@@ -411,7 +411,7 @@ export function loadEdges(ctx: BspLoadContext, lump: lump_t): void {
   const fileofs = lump.fileofs;
   const filelen = lump.filelen;
   if (filelen % size !== 0) {
-    Sys_Error("MOD_LoadBmodel: funny lump size in " + loadmodel.name);
+    sysError("MOD_LoadBmodel: funny lump size in " + loadmodel.name);
   }
 
   const count = filelen / size;
@@ -458,7 +458,7 @@ export function loadSurfedges(ctx: BspLoadContext, lump: lump_t): void {
   const fileofs = lump.fileofs;
   const filelen = lump.filelen;
   if (filelen % 4 !== 0) {
-    Sys_Error("MOD_LoadBmodel: funny lump size in " + loadmodel.name);
+    sysError("MOD_LoadBmodel: funny lump size in " + loadmodel.name);
   }
 
   const count = filelen / 4;
@@ -481,7 +481,7 @@ export function loadTexinfo(ctx: BspLoadContext, lump: lump_t): void {
   const fileofs = lump.fileofs;
   const filelen = lump.filelen;
   if (filelen % SIZEOF_TEXINFO !== 0) {
-    Sys_Error("MOD_LoadBmodel: funny lump size in " + loadmodel.name);
+    sysError("MOD_LoadBmodel: funny lump size in " + loadmodel.name);
   }
 
   const count = filelen / SIZEOF_TEXINFO;
@@ -528,7 +528,7 @@ export function loadTexinfo(ctx: BspLoadContext, lump: lump_t): void {
       ti.flags = 0;
     } else {
       if (miptex >= loadmodel.numtextures) {
-        Sys_Error("miptex >= loadmodel->numtextures");
+        sysError("miptex >= loadmodel->numtextures");
       }
       const tex = miptex >= 0 ? textures[miptex] : null;
       if (tex === null || tex === undefined) {
@@ -575,7 +575,7 @@ export function calcSurfaceExtents(
     edges === null ||
     vertexes === null
   ) {
-    Sys_Error(
+    sysError(
       "CalcSurfaceExtents: missing surface geometry in " + loadmodel.name,
     );
   }
@@ -628,7 +628,7 @@ export function calcSurfaceExtents(
     if ((tex.flags & TEX_SPECIAL) !== 0) continue;
     if (s.lmshift === 4) {
       if (s.extents[i] > MAX_SURFACE_EXTENTS) {
-        Sys_Error("Bad surface extents");
+        sysError("Bad surface extents");
       }
     } else if (bmaxs - bmins >= MAX_LIGHTMAP_SAMPLES) {
       // Quakespasm-Spiked shrinks the face's lightmap and carries on
@@ -665,7 +665,7 @@ export function loadFaces(ctx: BspLoadContext, lump: lump_t): void {
   const fileofs = lump.fileofs;
   const filelen = lump.filelen;
   if (filelen % size !== 0) {
-    Sys_Error("MOD_LoadBmodel: funny lump size in " + loadmodel.name);
+    sysError("MOD_LoadBmodel: funny lump size in " + loadmodel.name);
   }
 
   const count = filelen / size;
@@ -680,7 +680,7 @@ export function loadFaces(ctx: BspLoadContext, lump: lump_t): void {
   const planes = loadmodel.planes;
   const texinfos = loadmodel.texinfo;
   if (count > 0 && (planes === null || texinfos === null)) {
-    Sys_Error("Mod_LoadFaces: missing planes or texinfo in " + loadmodel.name);
+    sysError("Mod_LoadFaces: missing planes or texinfo in " + loadmodel.name);
   }
   const numplanes = loadmodel.numplanes;
   const numtexinfo = texinfos !== null ? texinfos.length : 0;

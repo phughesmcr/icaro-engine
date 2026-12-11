@@ -17,7 +17,7 @@ const { TR_BindClient } = await import("../support/render_bind.js");
 TR_BindClient();
 const { cvarFindVar, cvarRegisterVariable, cvarSet, cvarWriteVariables } =
   await import("../../src/core/console/cvar.ts");
-const { VID_SetPalette } = await import("../../src/platform/vid_state.ts");
+const { vidSetPalette } = await import("../../src/platform/vid_state.ts");
 const gl_warp = await import("../../src/render/gl_warp.ts");
 const { cmdExecuteString } = await import("../../src/core/console/cmd.ts");
 const { srcCommand } = await import("../../src/core/console/cmd_state.ts");
@@ -486,7 +486,7 @@ Deno.test("GL_LoadTexture keeps index 255 colour with alpha 0 for alpha textures
   palette[765] = 159;
   palette[766] = 91;
   palette[767] = 83;
-  VID_SetPalette(palette);
+  vidSetPalette(palette);
 
   const data = new Uint8Array([255, 3]);
   const alphaTex = glLoadTexture("tex2_alpha", 2, 1, data, false, true);

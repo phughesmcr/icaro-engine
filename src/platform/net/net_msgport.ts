@@ -36,8 +36,8 @@
 
 import {
   NET_MAXMESSAGE,
-  net_message,
-  net_port,
+  netMessage,
+  netPort,
   type NetReceived,
   type NetSent,
   type QSocket,
@@ -379,9 +379,9 @@ export function createMsgPortDriver(
         release(conn);
         conn.closed = true;
       }
-      const sock = net_port.newQSocket(level);
+      const sock = netPort.newQSocket(level);
       if (sock === null) {
-        net_port.conPrintf("Loop_Connect: no qsocket available\n");
+        netPort.conPrintf("Loop_Connect: no qsocket available\n");
         return null;
       }
       sock.address = "localhost";
@@ -395,9 +395,9 @@ export function createMsgPortDriver(
 
     checkNewConnections(): QSocket | null {
       if (isClient === true || pending === null) return null;
-      const sock = net_port.newQSocket(level);
+      const sock = netPort.newQSocket(level);
       if (sock === null) {
-        net_port.conPrintf("Loop_CheckNewConnections: no qsocket\n");
+        netPort.conPrintf("Loop_CheckNewConnections: no qsocket\n");
         return null;
       }
       if (conn !== null) release(conn);
@@ -426,8 +426,8 @@ export function createMsgPortDriver(
       }
 
       const buffer = env.b as ArrayBuffer;
-      net_port.szClear(net_message);
-      net_port.szWrite(net_message, new Uint8Array(buffer, 0, env.n), env.n);
+      netPort.szClear(netMessage);
+      netPort.szWrite(netMessage, new Uint8Array(buffer, 0, env.n), env.n);
       c.readBuffers.push(buffer);
       c.readBytes += queuedBytes(env.n);
       if (env.r === 1) c.readReliable++;

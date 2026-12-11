@@ -24,10 +24,10 @@ import { qAtof } from "../common/common.ts";
 import { COM_GetLooseFileBasePaths } from "../pak/pak.ts";
 import { umxFindMusic } from "./snd_umx.ts";
 import {
-  AUDIO_RegisterPort,
+  audioRegisterPort,
   type SoundCallbacks,
 } from "../../platform/ports/audio_port.ts";
-import { INPUT_RegisterPort } from "../../platform/ports/input_port.ts";
+import { inputRegisterPort } from "../../platform/ports/input_port.ts";
 import {
   bgmvolume,
   type Channel,
@@ -1251,7 +1251,7 @@ function sGetAudioContext(): AudioContext | null {
   return output !== null ? output.context : null;
 }
 
-AUDIO_RegisterPort({
+audioRegisterPort({
   conPrintf,
   conDPrintf,
   cmdAddCommand,
@@ -1271,7 +1271,7 @@ AUDIO_RegisterPort({
   umxFindMusic,
 });
 
-INPUT_RegisterPort({
+inputRegisterPort({
   sBlockSound,
   sUnblockSound,
   sUnlockAudio,

@@ -49,11 +49,11 @@ function connect() {
 }
 
 function parse(write) {
-  msgState.net_message = net_framing.net_message; // hostInit does this
-  net_framing.net_message.data = new Uint8Array(1024);
-  net_framing.net_message.maxsize = 1024;
-  common.szClear(net_framing.net_message);
-  write(net_framing.net_message);
+  msgState.netMessage = net_framing.netMessage; // hostInit does this
+  net_framing.netMessage.data = new Uint8Array(1024);
+  net_framing.netMessage.maxsize = 1024;
+  common.szClear(net_framing.netMessage);
+  write(net_framing.netMessage);
   clParseServerMessage();
 }
 

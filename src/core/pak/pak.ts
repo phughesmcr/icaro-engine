@@ -9,21 +9,17 @@
  */
 
 import {
-  AUDIO_RegisterPort,
+  audioRegisterPort,
   type PakFileRead,
 } from "../../platform/ports/audio_port.ts";
 import {
   PAK_BASE_URL,
   PAK_ENGINE_URL,
-  Pak_ReadBody,
-  Pak_TakePrefetched,
+  pakReadBody,
+  pakTakePrefetched,
 } from "../../platform/pak_prefetch.ts";
-import {
-  COM_GameDirIsValid,
-  Sys_Error,
-  Sys_Printf,
-} from "../../platform/sys.ts";
-import { STORAGE_RegisterPort } from "../../platform/ports/userdata_port.ts";
+import { comGameDirIsValid, sysError, sysPrintf } from "../../platform/sys.ts";
+import { storageRegisterPort } from "../../platform/ports/userdata_port.ts";
 import { comCheckParm } from "../common/com_args.ts";
 import { comArgsState } from "../common/com_args_state.ts";
 import { conPrintf } from "../common/con_print.ts";
@@ -54,12 +50,12 @@ export function COM_IsBasePakURL(url: string): boolean {
  */
 export const defaultPakFs: PakFileSystem = new PakFileSystem({
   conPrintf,
-  sysPrintf: Sys_Printf,
-  fatalError: (message: string) => Sys_Error(message),
-  takePrefetched: Pak_TakePrefetched,
-  readBody: Pak_ReadBody,
+  sysPrintf,
+  fatalError: (message: string) => sysError(message),
+  takePrefetched: pakTakePrefetched,
+  readBody: pakReadBody,
   isBasePakUrl: COM_IsBasePakURL,
-  isValidGameDir: COM_GameDirIsValid,
+  isValidGameDir: comGameDirIsValid,
   getModified: () => comArgsState.comModified,
   setModified: (modified: boolean) => {
     comArgsState.comModified = modified;
@@ -325,12 +321,12 @@ export function COM_AddPakSequence(
   return defaultPakFs.addPakSequence(pak0Url, onProgress);
 }
 
-AUDIO_RegisterPort({
+audioRegisterPort({
   gameDirPakFile: COM_GameDirPakFile,
   gameDirHasLoose: COM_GameDirHasLoose,
 });
 
-STORAGE_RegisterPort({
+storageRegisterPort({
   comAddVirtualFile: COM_AddVirtualFile,
   comSetUserFiles: COM_SetUserFiles,
   comSetUserPaks: COM_SetUserPaks,

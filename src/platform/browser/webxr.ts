@@ -7,9 +7,9 @@ import * as THREE from "three";
 import { MeshBasicNodeMaterial, type WebGPURenderer } from "three/webgpu";
 import {
   type RendererLike,
-  VID_GetOverlayCanvas,
-  VID_RegisterXR,
-  vid_state,
+  vidGetOverlayCanvas,
+  vidRegisterXR,
+  vidState,
   XR_SCALE,
 } from "../vid_state.ts";
 
@@ -99,7 +99,7 @@ let T: typeof THREE = THREE; // THREE, or a test stub
 // nothing else here runs: the rest needs a session, or runs from xrInit's
 // listeners.
 function R(): XRRenderer {
-  return _rendererOverride != null ? _rendererOverride : vid_state.renderer!;
+  return _rendererOverride != null ? _rendererOverride : vidState.renderer!;
 }
 
 let xrSessionActive = false;
@@ -499,7 +499,7 @@ export function xrUpdateHUD(): void {
 
   const canvas = _overlayCanvasOverride != null ?
     _overlayCanvasOverride :
-    VID_GetOverlayCanvas();
+    vidGetOverlayCanvas();
   if (canvas == null || canvas.width === 0 || canvas.height === 0) return;
 
   // A resized canvas needs a new GPU texture
@@ -898,7 +898,7 @@ async function _onSessionStarted(session: XRSession): Promise<void> {
   }
 }
 
-VID_RegisterXR({
+vidRegisterXR({
   isXRActive,
   getXRRig,
   xrGetControllerWorldPose,

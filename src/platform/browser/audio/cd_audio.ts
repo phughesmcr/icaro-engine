@@ -13,8 +13,8 @@
  */
 
 import {
-  audio_port,
-  AUDIO_RegisterDriver,
+  audioPort,
+  audioRegisterDriver,
   type PakFileRead,
 } from "../../ports/audio_port.ts";
 import type { CvarDesc } from "../../vid_state.ts";
@@ -22,11 +22,11 @@ import { bgmCreateTrackerPlayer, type MusicPlayer } from "./bgm_tracker.ts";
 
 // The port is filled in as the core modules load, so each call reads it
 const conPrintf = (fmt: string, ...args: unknown[]) =>
-  audio_port.conPrintf(fmt, ...args);
+  audioPort.conPrintf(fmt, ...args);
 const conDPrintf = (fmt: string, ...args: unknown[]) =>
-  audio_port.conDPrintf(fmt, ...args);
-const cmdArgc = () => audio_port.cmdArgc();
-const cmdArgv = (i: number) => audio_port.cmdArgv(i);
+  audioPort.conDPrintf(fmt, ...args);
+const cmdArgc = () => audioPort.cmdArgc();
+const cmdArgv = (i: number) => audioPort.cmdArgv(i);
 
 /** bgmusic.c: whether CD tracks play from music files */
 export const bgm_extmusic: CvarDesc = {
@@ -261,12 +261,12 @@ function cdAudioAddCandidates(
 ): void {
   const path = MUSIC_DIRNAME + "/" + name;
   const loose = cdAudioStoredOr(dir + "/" + path);
-  const read = audio_port.gameDirPakFile(dir, path);
+  const read = audioPort.gameDirPakFile(dir, path);
   if (read === null) {
     urls.push(loose);
     return;
   }
-  const known = audio_port.gameDirHasLoose(dir, path);
+  const known = audioPort.gameDirHasLoose(dir, path);
   if (known) urls.push(loose);
   const url = "pak:" + dir + "/" + path;
   pakFiles.set(url, read);
@@ -335,7 +335,7 @@ export function cdAudioMusicURLs(
 
 /** The game directories, highest priority first, from the loose-file paths */
 function cdAudioGameDirs(): string[] {
-  return audio_port.getLooseFileBasePaths().map((path) =>
+  return audioPort.getLooseFileBasePaths().map((path) =>
     path.endsWith("/") ? path.slice(0, -1) : path
   );
 }
@@ -348,12 +348,12 @@ function cdAudioGameDirs(): string[] {
  * the element volume does. Tracker music always plays through the gain node.
  */
 function cdAudioApplyVolume(): void {
-  if (audio_port.bgmvolume.value < 0) {
-    audio_port.cvarSetValue("bgmvolume", 0);
-  } else if (audio_port.bgmvolume.value > 1) {
-    audio_port.cvarSetValue("bgmvolume", 1);
+  if (audioPort.bgmvolume.value < 0) {
+    audioPort.cvarSetValue("bgmvolume", 0);
+  } else if (audioPort.bgmvolume.value > 1) {
+    audioPort.cvarSetValue("bgmvolume", 1);
   }
-  oldVolume = audio_port.bgmvolume.value;
+  oldVolume = audioPort.bgmvolume.value;
 
   if (output === null) {
     return;
@@ -476,7 +476,7 @@ function cdAudioOpenOutput(): MusicOutput {
     output = cdAudioCreateOutput();
   }
 
-  const context = audio_port.getAudioContext();
+  const context = audioPort.getAudioContext();
   if (context === null) {
     return output;
   }
@@ -656,7 +656,7 @@ async function cdAudioPlayBytes(
   let mime = MUSIC_HANDLERS.find((h) => h.ext === ext)?.mime ?? null;
 
   if (ext === "umx") {
-    const music = audio_port.umxFindMusic(bytes);
+    const music = audioPort.umxFindMusic(bytes);
     if (music === null) {
       conDPrintf("%s: unrecognized umx\n", url);
       next(true);
@@ -684,7 +684,7 @@ async function cdAudioPlayBytes(
     return;
   }
 
-  const ctx = audio_port.getAudioContext();
+  const ctx = audioPort.getAudioContext();
   if (ctx === null || out.gain === null) {
     conDPrintf("CDAudio: tracker music needs Web Audio\n");
     next(false);
@@ -847,7 +847,7 @@ export function cdAudioUpdate(): void {
     return;
   }
 
-  if (audio_port.bgmvolume.value !== oldVolume) {
+  if (audioPort.bgmvolume.value !== oldVolume) {
     cdAudioApplyVolume();
   }
 
@@ -963,8 +963,8 @@ export function cdAudioInit(): void {
   initialized = true;
 
   // Web-only guard: cdAudioInit can run again after a shutdown
-  if (audio_port.cvarFindVar(bgm_extmusic.name) !== bgm_extmusic) {
-    audio_port.cvarRegisterVariable(bgm_extmusic);
+  if (audioPort.cvarFindVar(bgm_extmusic.name) !== bgm_extmusic) {
+    audioPort.cvarRegisterVariable(bgm_extmusic);
   }
 
   // Deliberate deviation: there is no cd command or -nocdaudio. They drive a
@@ -979,12 +979,12 @@ export function cdAudioInit(): void {
     ["music_jump", bgmJumpF],
   ];
   for (const [name, fn] of commands) {
-    if (!audio_port.cmdExists(name)) {
-      audio_port.cmdAddCommand(name, fn);
+    if (!audioPort.cmdExists(name)) {
+      audioPort.cmdAddCommand(name, fn);
     }
   }
 
-  audio_port.setSoundCallbacks({
+  audioPort.setSoundCallbacks({
     onUnlockAudio: cdAudioGestureRetry,
     onBlockSound: cdAudioBlockSound,
     onUnblockSound: cdAudioUnblockSound,
@@ -1016,7 +1016,7 @@ export function cdAudioShutdown(): void {
   initialized = false;
 }
 
-AUDIO_RegisterDriver({
+audioRegisterDriver({
   play: cdAudioPlay,
   pause: cdAudioPause,
   resume: cdAudioResume,

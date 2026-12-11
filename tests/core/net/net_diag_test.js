@@ -31,8 +31,8 @@ const driver = {
     if (message === undefined) return 0;
     if (message.reliable) sock.receiveSequence = message.sequence;
     else sock.unreliableReceiveSequence = message.sequence;
-    common.szClear(net_framing.net_message);
-    common.szWrite(net_framing.net_message, new Uint8Array(8), 8);
+    common.szClear(net_framing.netMessage);
+    common.szWrite(net_framing.netMessage, new Uint8Array(8), 8);
     return message.reliable ? 1 : 2;
   },
   qSendMessage: (sock) => number(sock),

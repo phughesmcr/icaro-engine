@@ -7,7 +7,7 @@
  * @module
  */
 
-import { HOSTHIDDEN_RegisterPort } from "../../platform/ports/host_hidden_port.ts";
+import { hostHiddenRegisterPort } from "../../platform/ports/host_hidden_port.ts";
 import {
   MSG_ANGLE_16,
   MSG_ANGLE_8,
@@ -51,7 +51,7 @@ export function msgBeginReading(): void {
  * @see WinQuake/common.c MSG_ReadChar
  */
 export function msgReadChar(): number {
-  const msg = msgState.net_message;
+  const msg = msgState.netMessage;
   const rc = msgState.msgReadCount;
   if (rc + 1 > msg.cursize) {
     msgState.msgBadRead = true;
@@ -70,7 +70,7 @@ export function msgReadChar(): number {
  * @see WinQuake/common.c MSG_ReadByte
  */
 export function msgReadByte(): number {
-  const msg = msgState.net_message;
+  const msg = msgState.netMessage;
   const rc = msgState.msgReadCount;
   if (rc + 1 > msg.cursize) {
     msgState.msgBadRead = true;
@@ -88,7 +88,7 @@ export function msgReadByte(): number {
  * @see WinQuake/common.c MSG_ReadShort
  */
 export function msgReadShort(): number {
-  const msg = msgState.net_message;
+  const msg = msgState.netMessage;
   const rc = msgState.msgReadCount;
   if (rc + 2 > msg.cursize) {
     msgState.msgBadRead = true;
@@ -109,7 +109,7 @@ export function msgReadShort(): number {
  * @see WinQuake/common.c MSG_ReadLong
  */
 export function msgReadLong(): number {
-  const msg = msgState.net_message;
+  const msg = msgState.netMessage;
   const rc = msgState.msgReadCount;
   if (rc + 4 > msg.cursize) {
     msgState.msgBadRead = true;
@@ -132,7 +132,7 @@ export function msgReadLong(): number {
  * @see WinQuake/common.c MSG_ReadFloat
  */
 export function msgReadFloat(): number {
-  const msg = msgState.net_message;
+  const msg = msgState.netMessage;
   const rc = msgState.msgReadCount;
   if (rc + 4 > msg.cursize) {
     msgState.msgBadRead = true;
@@ -161,7 +161,7 @@ export function msgReadFloat(): number {
  * @see WinQuake/common.c MSG_ReadString
  */
 export function msgReadString(): string {
-  const msg = msgState.net_message;
+  const msg = msgState.netMessage;
   const data = msg.data;
   const cursize = msg.cursize;
   let rc = msgState.msgReadCount;
@@ -248,7 +248,7 @@ export function msgReadAngle16(): number {
   return msgReadShort() * (360.0 / 65536);
 }
 
-HOSTHIDDEN_RegisterPort({
+hostHiddenRegisterPort({
   msgWriteByte,
   msgWriteString,
 });

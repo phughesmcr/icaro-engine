@@ -8,7 +8,7 @@
  * @module
  */
 
-import { Sys_Error } from "../../platform/sys.ts";
+import { sysError } from "../../platform/sys.ts";
 import { ComParser, conDPrintf, conPrintf, qAtof } from "../common/common.ts";
 import { cmdAddCommand, cmdArgv } from "../console/cmd.ts";
 import {
@@ -847,7 +847,7 @@ function prInstallProgs(file: ProgsFile): void {
 export function prLoadProgs(fileData: ArrayBuffer | null): void {
   // fileData is an ArrayBuffer of progs.dat
   if (fileData === null) {
-    Sys_Error("PR_LoadProgs: couldn't load progs.dat");
+    sysError("PR_LoadProgs: couldn't load progs.dat");
   }
 
   conDPrintf("Programs occupy %iK.\n", (fileData.byteLength / 1024) | 0);

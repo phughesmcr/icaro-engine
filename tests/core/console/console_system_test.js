@@ -5,7 +5,7 @@ import {
   key_game,
   key_message,
 } from "../../../src/platform/ports/input_port.ts";
-import { Storage_RegisterSettings } from "../../../src/platform/ports/storage_port.ts";
+import { storageRegisterSettings } from "../../../src/platform/ports/storage_port.ts";
 import { comArgsState } from "../../../src/core/common/com_args_state.ts";
 import { SizeBuf } from "../../../src/core/common/sizebuf.ts";
 import { ca_connected } from "../../../src/core/host/client_host.ts";
@@ -47,7 +47,7 @@ Deno.test("ConsoleSystem: isolated instance never reads or writes global storage
     },
   };
 
-  Storage_RegisterSettings(spyBackend);
+  storageRegisterSettings(spyBackend);
   try {
     const sys = new ConsoleSystem();
     sys.con.init();
@@ -78,7 +78,7 @@ Deno.test("ConsoleSystem: isolated instance never reads or writes global storage
       "dump reports failure cleanly when setSetting is unconfigured",
     );
   } finally {
-    Storage_RegisterSettings(null);
+    storageRegisterSettings(null);
   }
 });
 

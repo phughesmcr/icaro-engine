@@ -28,7 +28,7 @@
 //   whether close() flushes queued sends, or TCP_NODELAY, so the close path
 //   below waits for bufferedAmount to reach 0 itself, bounded by a deadline.
 
-import { Sys_Printf } from "../src/platform/sys.ts";
+import { sysPrintf } from "../src/platform/sys.ts";
 import { WS_ClientAddress } from "./client_address.ts";
 import {
   NET_MAXMESSAGE,
@@ -46,11 +46,11 @@ import {
 import {
   MAX_PENDING_MESSAGES_SERVER,
   MAX_UNRELIABLE_RUN_SERVER,
-  NetChannel_BuildHandshakeReply,
-  NetChannel_EnsureSequencer,
-  NetChannel_InitSocketSequence,
   NetChannel_Sequencer,
-  NetChannel_ValidateClientHello,
+  netChannelBuildHandshakeReply,
+  netChannelEnsureSequencer,
+  netChannelInitSocketSequence,
+  netChannelValidateClientHello,
   type PendingPacket,
 } from "../src/platform/net/net_channel.ts";
 import {
@@ -181,12 +181,12 @@ export function WS_GetPendingConnectionCount(): number {
 }
 
 export function WS_Init(): boolean {
-  Sys_Printf("WebSocket server driver initialized\n");
+  sysPrintf("WebSocket server driver initialized\n");
   return true;
 }
 
 export function WS_Shutdown(): void {
-  Sys_Printf("WebSocket server driver shutting down\n");
+  sysPrintf("WebSocket server driver shutting down\n");
   _stopListening();
   for (const conn of Array.from(liveConnections)) {
     conn.connected = false;
@@ -211,7 +211,7 @@ export async function WS_Listen(state: boolean): Promise<boolean> {
   if (!state) {
     if (listenAbort !== null) {
       _stopListening();
-      Sys_Printf("WebSocket server stopped listening\n");
+      sysPrintf("WebSocket server stopped listening\n");
     }
     return true;
   }
@@ -225,14 +225,14 @@ export async function WS_Listen(state: boolean): Promise<boolean> {
       hostname: serverHostname,
       signal: abort.signal,
       onListen: ({ hostname, port }) => {
-        Sys_Printf(
+        sysPrintf(
           "WebSocket server listening on " + (useTls ? "wss" : "ws") + "://" +
             (hostname.includes(":") ? "[" + hostname + "]" : hostname) + ":" +
             port + "\n",
         );
       },
       onError: (error) => {
-        Sys_Printf("WebSocket request error: %s\n", (error as Error).message);
+        sysPrintf("WebSocket request error: %s\n", (error as Error).message);
         return new Response("Internal Server Error", { status: 500 });
       },
     };
@@ -244,7 +244,7 @@ export async function WS_Listen(state: boolean): Promise<boolean> {
     listenAbort = abort;
     return true;
   } catch (error) {
-    Sys_Printf(
+    sysPrintf(
       "Failed to start WebSocket listener: " + (error as Error).message + "\n",
     );
     return false;
@@ -286,7 +286,7 @@ export function WS_HandleRequest(
     upgraded = Deno.upgradeWebSocket(req);
   } catch (error) {
     slot.release();
-    Sys_Printf(
+    sysPrintf(
       "WebSocket upgrade failed for %s: %s\n",
       address,
       (error as Error).message,
@@ -294,7 +294,7 @@ export function WS_HandleRequest(
     return new Response("Bad Request\n", { status: 400 });
   }
 
-  Sys_Printf("Connection from " + address + "\n");
+  sysPrintf("Connection from " + address + "\n");
   _acceptSocket(
     upgraded.socket as unknown as WebSocketLike,
     address,
@@ -343,7 +343,7 @@ function _acceptSocket(
   conn.handshakeTimer = setTimeout(() => {
     conn.handshakeTimer = null;
     if (conn.accepted || conn.closing) return;
-    Sys_Printf("Session error for %s: handshake timed out\n", address);
+    sysPrintf("Session error for %s: handshake timed out\n", address);
     _closeConnection(conn);
   }, WS_HANDSHAKE_TIMEOUT_MS);
 
@@ -364,7 +364,7 @@ function _sendHandshakeReply(
   reason: string,
 ): void {
   try {
-    conn.socket.send(NetChannel_BuildHandshakeReply(status, reason, false));
+    conn.socket.send(netChannelBuildHandshakeReply(status, reason, false));
   } catch { /* the close event reports a dead socket */ }
 }
 
@@ -389,9 +389,9 @@ function _onHello(
     conn.handshakeTimer = null;
   }
 
-  const hello = NetChannel_ValidateClientHello(raw);
+  const hello = netChannelValidateClientHello(raw);
   if (!hello.ok) {
-    Sys_Printf("Rejecting %s: %s\n", conn.address, hello.logReason);
+    sysPrintf("Rejecting %s: %s\n", conn.address, hello.logReason);
     _rejectConnection(conn, hello.rejectReason);
     return;
   }
@@ -400,7 +400,7 @@ function _onHello(
   // hands out more sockets than there are free client slots (NET-1).
   const sock = accept.newSocket();
   if (sock === null) {
-    Sys_Printf("No free client slots for %s\n", conn.address);
+    sysPrintf("No free client slots for %s\n", conn.address);
     _rejectConnection(conn, "Server is full");
     return;
   }
@@ -413,7 +413,7 @@ function _onHello(
   sock.driverdata = conn;
   sock.connecttime = performance.now() / 1000;
   sock.lastMessageTime = performance.now() / 1000;
-  NetChannel_InitSocketSequence(sock);
+  netChannelInitSocketSequence(sock);
   // No path MTU on a TCP stream: svClientDatagramSize clamps this to
   // DATAGRAM_MTU (1400), what Ironwail's SV_SendClientDatagram (sv_main.c,
   // from FitzQuake) gives every nonlocal client.
@@ -426,7 +426,7 @@ function _onHello(
 }
 
 function _protocolError(conn: ClientConnection, reason: string): void {
-  Sys_Printf("WebSocket %s: %s, disconnecting\n", conn.address, reason);
+  sysPrintf("WebSocket %s: %s, disconnecting\n", conn.address, reason);
   conn.connected = false;
   conn.pendingMessages.length = 0;
 }
@@ -453,7 +453,7 @@ function _onMessage(conn: ClientConnection, raw: unknown): void {
     if (channel === WS_CHANNEL_UNRELIABLE) {
       if (!conn.oversizedInboundLogged) {
         conn.oversizedInboundLogged = true;
-        Sys_Printf(
+        sysPrintf(
           "Dropping oversized message (%d bytes) from %s\n",
           bytes.length,
           conn.address,
@@ -580,7 +580,7 @@ function _finishClose(conn: ClientConnection): void {
   const release = conn.releaseSession;
   conn.releaseSession = null;
   if (release !== null) release();
-  Sys_Printf("Connection closed: " + conn.address + "\n");
+  sysPrintf("Connection closed: " + conn.address + "\n");
 }
 
 export function WS_SearchForHosts(_xmit: boolean): void {
@@ -614,7 +614,7 @@ function _checkSendable(conn: ClientConnection): boolean {
     return false;
   }
   if (_bufferedAmount(conn) >= WS_HARD_BUFFERED) {
-    Sys_Printf(
+    sysPrintf(
       "WebSocket %s: send buffer stalled, disconnecting\n",
       conn.address,
     );
@@ -632,7 +632,7 @@ function _sendPacket(
 ): void {
   const length = data.cursize;
   ws_sendbuf[0] = channel;
-  const sequence = NetChannel_EnsureSequencer(conn).writePacketInto(
+  const sequence = netChannelEnsureSequencer(conn).writePacketInto(
     sock,
     ws_sendbuf,
     ws_sendview,
@@ -658,7 +658,7 @@ export function WS_QSendMessage(
   if (conn === null || !_checkSendable(conn)) return -1;
 
   if (data.cursize > NET_MAXMESSAGE) {
-    Sys_Printf(
+    sysPrintf(
       "WS_QSendMessage: message too large (%d bytes) for %s\n",
       data.cursize,
       conn.address,
@@ -669,7 +669,7 @@ export function WS_QSendMessage(
   try {
     _sendPacket(sock, conn, WS_CHANNEL_RELIABLE, data);
   } catch (error) {
-    Sys_Printf(
+    sysPrintf(
       "WS_QSendMessage error for %s: %s\n",
       conn.address,
       (error as Error).message,
@@ -683,7 +683,7 @@ export function WS_QSendMessage(
 // True while unreliable sends should be dropped (see WS_MAX_UNACKED_PACKETS)
 function _unreliableBlocked(sock: QSocket, conn: ClientConnection): boolean {
   if (_bufferedAmount(conn) >= WS_MAX_UNRELIABLE_BUFFERED) return true;
-  if (!NetChannel_EnsureSequencer(conn).peerSequenced) return false;
+  if (!netChannelEnsureSequencer(conn).peerSequenced) return false;
   return ((conn.lastWrittenSequence - (sock.ackSequence | 0)) | 0) >
     WS_MAX_UNACKED_PACKETS;
 }

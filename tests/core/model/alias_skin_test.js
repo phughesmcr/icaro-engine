@@ -12,7 +12,7 @@ const gl_mesh = await import("../../../src/render/gl_mesh.ts");
 const gl_materials = await import("../../../src/render/gl_materials.ts");
 const { Entity } = await import("../../../src/core/common/engine_defs.ts");
 const { COM_AddPack } = await import("../../../src/core/pak/pak.ts");
-const { d_8to24table, vid } = await import(
+const { d8to24table, vid } = await import(
   "../../../src/platform/vid_state.ts"
 );
 const { TR_BindClient } = await import("../../support/render_bind.js");
@@ -93,7 +93,7 @@ Deno.test("alias skins keep fullbright pixels and get a fullbright mask", () => 
   const fullbright = texture._fullbright;
   if (fullbright == null) throw new Error("no fullbright texture");
 
-  const color = d_8to24table[FULLBRIGHT];
+  const color = d8to24table[FULLBRIGHT];
   assertEqual(
     texture.image.data[9 * 4],
     color & 0xff,
@@ -239,7 +239,7 @@ Deno.test("world textures still black out their fullbright pixels by default", (
     assertEqual(world._fullbright.image.data[9 * 4 + 3], 255, "world mask");
     assertEqual(
       skin.image.data[9 * 4],
-      d_8to24table[FULLBRIGHT] & 0xff,
+      d8to24table[FULLBRIGHT] & 0xff,
       "keepBase keeps the colour",
     );
   } finally {

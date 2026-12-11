@@ -7,9 +7,9 @@
 
 import { isIP } from "node:net";
 import {
-  COM_GameDirIsValid,
-  Sys_FloatTime,
-  Sys_Printf,
+  comGameDirIsValid,
+  sysFloatTime,
+  sysPrintf,
 } from "../src/platform/sys.ts";
 import {
   COM_AddGameDirectory,
@@ -331,7 +331,7 @@ export function wsTrustConfig(config: GameServerConfig) {
  * COM_GameDirIsValid: one path component, not id1 or a base).
  */
 export function isGameDirName(dir: string): boolean {
-  return COM_GameDirIsValid(dir);
+  return comGameDirIsValid(dir);
 }
 
 /**
@@ -404,7 +404,7 @@ async function Room_WatchParent() {
   try {
     while ((await Deno.stdin.read(buf)) !== null) { /* discard */ }
   } catch { /* treat errors as EOF */ }
-  Sys_Printf("Room %s exiting: lobby stdin closed\n", CONFIG.roomId ?? "-");
+  sysPrintf("Room %s exiting: lobby stdin closed\n", CONFIG.roomId ?? "-");
   Deno.exit(0);
 }
 
@@ -430,19 +430,19 @@ export function Room_RegisterRuleCvars(): void {
 }
 
 async function Host_Init_Server() {
-  Sys_Printf("========================================\n");
+  sysPrintf("========================================\n");
   if (CONFIG.roomId !== null) {
-    Sys_Printf("Icaro Room Server [%s]\n", CONFIG.roomId);
+    sysPrintf("Icaro Room Server [%s]\n", CONFIG.roomId);
   } else {
-    Sys_Printf("Icaro Game Server v1.0\n");
+    sysPrintf("Icaro Game Server v1.0\n");
   }
-  Sys_Printf("========================================\n\n");
+  sysPrintf("========================================\n\n");
 
   // Only the game arguments go to comInitArgv (see gameArgv)
   comSetContent(gameContent);
   comInitArgv(gameArgv(CONFIG));
   // The paks come first: they may name the game (icaro-module.txt)
-  Sys_Printf("Loading game data...\n");
+  sysPrintf("Loading game data...\n");
   // pak0.pak plus any pak1.pak, pak2.pak... next to it
   if (await COM_AddPakSequence(CONFIG.pakPath) === 0) {
     throw new Error("Failed to load " + CONFIG.pakPath);
@@ -464,7 +464,7 @@ async function Host_Init_Server() {
   }
 
   const gameName = chooseGame();
-  Sys_Printf("Game module: %s\n", gameName);
+  sysPrintf("Game module: %s\n", gameName);
   const game = games[gameName];
   serverContext.game = game;
 
@@ -489,9 +489,9 @@ async function Host_Init_Server() {
   }
 
   // Initialize network
-  Sys_Printf("Configuring network...\n");
+  sysPrintf("Configuring network...\n");
   if (CONFIG.noWebTransport) {
-    Sys_Printf("WebTransport listener off (-nowt): WebSocket only\n");
+    sysPrintf("WebTransport listener off (-nowt): WebSocket only\n");
   } else {
     WT_SetConfig({
       port: CONFIG.port,
@@ -591,7 +591,7 @@ async function Host_Init_Server() {
     sys_ticrate.value = CONFIG.ticrate;
     sys_ticrate.string = String(CONFIG.ticrate);
   }
-  Sys_Printf("Deathmatch mode enabled (deathmatch=%d)\n", deathmatch.value);
+  sysPrintf("Deathmatch mode enabled (deathmatch=%d)\n", deathmatch.value);
 
   // Ironwail host.c Host_Init: LOC_Init, once the game data is mounted. The
   // server resolves the 2021 rerelease's "$key" strings, so this process
@@ -632,7 +632,7 @@ async function Host_Init_Server() {
   // Ensure the default map file is available, then spawn. maxclients comes
   // from -maxclients (set on svs above, before svSpawnServer, so clients
   // receive it in svc_serverinfo).
-  Sys_Printf("Spawning server for map: " + CONFIG.defaultMap + "\n");
+  sysPrintf("Spawning server for map: " + CONFIG.defaultMap + "\n");
   if (await COM_EnsureFile("maps/" + CONFIG.defaultMap + ".bsp") !== true) {
     throw new Error("Map not found: maps/" + CONFIG.defaultMap + ".bsp");
   }
@@ -646,16 +646,16 @@ async function Host_Init_Server() {
     throw new Error("Could not spawn map " + CONFIG.defaultMap);
   }
 
-  Sys_Printf("\nServer initialized!\n");
-  Sys_Printf(
+  sysPrintf("\nServer initialized!\n");
+  sysPrintf(
     "  Port: " +
       (CONFIG.noWebTransport ?
         "off (WebSocket " + CONFIG.wsPort + ")" :
         CONFIG.port) +
       "\n",
   );
-  Sys_Printf("  Max clients: " + CONFIG.maxClients + "\n");
-  Sys_Printf("  Map: " + CONFIG.defaultMap + "\n\n");
+  sysPrintf("  Max clients: " + CONFIG.maxClients + "\n");
+  sysPrintf("  Map: " + CONFIG.defaultMap + "\n\n");
 }
 
 /**
@@ -694,7 +694,7 @@ function hostServerFrame(step: number) {
   if (realtime - lastHeartbeat >= HEARTBEAT_INTERVAL) {
     const playerCount = countActivePlayers();
     const maxPW = WT_GetMaxPendingWrites();
-    Sys_Printf(
+    sysPrintf(
       "[Heartbeat] time=" + Math.floor(realtime) + " frames=" + frameCount +
         " players=" + playerCount + " sv.active=" + sv.active +
         " maxPendingWrites=" + maxPW + " droppedTicks=" + room_clock.dropped +
@@ -709,7 +709,7 @@ function hostServerFrame(step: number) {
     if (countActivePlayers() > 0) {
       lastActiveTime = realtime;
     } else if (realtime - lastActiveTime > CONFIG.idleTimeout) {
-      Sys_Printf(
+      sysPrintf(
         "Room %s idle for %d seconds, shutting down\n",
         CONFIG.roomId,
         Math.floor(realtime - lastActiveTime),
@@ -751,7 +751,7 @@ function hostServerFrame(step: number) {
   // Debug: log ticks that take longer than the tick
   const total = t3 - t0;
   if (total > step * 1000 || frameCount <= 5) {
-    Sys_Printf(
+    sysPrintf(
       "[FrameTiming] RunClients=" + (t1 - t0).toFixed(1) + "ms Physics=" +
         (t2 - t1).toFixed(1) + "ms Send=" + (t3 - t2).toFixed(1) + "ms total=" +
         total.toFixed(1) + "ms\n",
@@ -786,12 +786,12 @@ export function Room_RunFrame(
   try {
     frame(step);
   } catch (error) {
-    Sys_Printf("Host_ServerFrame error: %s\n", String(error));
+    sysPrintf("Host_ServerFrame error: %s\n", String(error));
     if (sv.active === true) {
       try {
         hostShutdownServer(true);
       } catch (shutdownError) {
-        Sys_Printf(
+        sysPrintf(
           "Host_ServerFrame error: Host_ShutdownServer: %s\n",
           String(shutdownError),
         );
@@ -822,11 +822,11 @@ type room_tick_timer_t = (run: () => boolean) => () => boolean;
 async function runServerLoop() {
   roomClockStart(
     room_clock,
-    Sys_FloatTime(),
+    sysFloatTime(),
     roomTickLength(sys_ticrate.value),
   );
 
-  Sys_Printf(
+  sysPrintf(
     "Starting server loop at " + Math.round(1 / room_clock.step) +
       " Hz (sys_ticrate " + room_clock.step + ")...\n",
   );
@@ -837,7 +837,7 @@ async function runServerLoop() {
     // Log the first ticks and then every 20 seconds or so, to detect when the
     // game loop stops
     if (ticks <= 10 || ticks % 1200 === 0) {
-      Sys_Printf("[GameLoop] Tick #%d\n", ticks);
+      sysPrintf("[GameLoop] Tick #%d\n", ticks);
     }
     return Room_RunFrame(hostServerFrame, room_clock.step);
   };
@@ -846,7 +846,7 @@ async function runServerLoop() {
   const run = timer === undefined ? tick : timer(tick);
 
   const wake = () => {
-    const now = Sys_FloatTime();
+    const now = sysFloatTime();
     const step = roomTickLength(sys_ticrate.value);
     const before = room_clock.dropped;
     const due = roomTicksDue(room_clock, now, step);
@@ -857,7 +857,7 @@ async function runServerLoop() {
       // The lobby frees the port and id when the process exits.
       if (run()) {
         Room_ReportStatus(true);
-        Sys_Printf("Host_Error: server is no longer active, exiting\n");
+        sysPrintf("Host_Error: server is no longer active, exiting\n");
         Deno.exit(1);
       }
     }
@@ -865,7 +865,7 @@ async function runServerLoop() {
     Room_ReportStatus(false);
     // Timers take whole milliseconds: round up, so the wake isn't early
     const delay = Math.ceil(
-      roomNextTickIn(room_clock, Sys_FloatTime()) * 1000,
+      roomNextTickIn(room_clock, sysFloatTime()) * 1000,
     );
     setTimeout(wake, delay);
   };
@@ -884,7 +884,7 @@ async function main() {
 
   // Global unhandled rejection handler - prevent server crashes from async errors
   globalThis.addEventListener("unhandledrejection", (event) => {
-    Sys_Printf("Unhandled promise rejection: %s\n", String(event.reason));
+    sysPrintf("Unhandled promise rejection: %s\n", String(event.reason));
     event.preventDefault(); // Prevent default crash behavior
   });
 

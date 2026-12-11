@@ -158,9 +158,9 @@ import {
   scrEndLoadingPlaque,
 } from "../draw/gl_screen.ts";
 import { sStopAllSounds } from "../sound/snd_dma.ts";
-import { CDAudio_Stop } from "../../platform/ports/audio_port.ts";
+import { cdAudioStop } from "../../platform/ports/audio_port.ts";
 import { vResetEffects, vResetPunchAngles, vUsePrediction } from "./view.ts";
-import { Sys_FloatTime, Sys_PageURL } from "../../platform/sys.ts";
+import { sysFloatTime, sysPageURL } from "../../platform/sys.ts";
 import {
   clGetEntityFrame,
   clGetPredictedPlayer,
@@ -359,7 +359,7 @@ export function clDisconnect(retry = false): void {
 
   // stop sounds (especially looping!)
   sStopAllSounds();
-  CDAudio_Stop(); // QuakeSpasm: the music too
+  cdAudioStop(); // QuakeSpasm: the music too
 
   // bring the console down and fade the colors back to normal
   // SCR_BringDownConsole();
@@ -425,7 +425,7 @@ export function clDisconnectF(): void {
   if (
     typeof window !== "undefined" && window.location.search.includes("room=")
   ) {
-    history.replaceState(null, "", Sys_PageURL(null));
+    history.replaceState(null, "", sysPageURL(null));
   }
 }
 
@@ -462,7 +462,7 @@ export async function clEstablishConnection(
     host === "local" && typeof window !== "undefined" &&
     window.location.search.includes("room=")
   ) {
-    history.replaceState(null, "", Sys_PageURL(null));
+    history.replaceState(null, "", sysPageURL(null));
   }
 
   let connectedSock: NetSocket | null = null;
@@ -567,7 +567,7 @@ export async function clEstablishConnection(
       const url = new URL(host);
       const roomId = url.searchParams.get("room");
       if (roomId) {
-        history.replaceState(null, "", Sys_PageURL(roomId));
+        history.replaceState(null, "", sysPageURL(roomId));
       }
     } catch {
       // Ignore URL parsing errors
@@ -1960,7 +1960,7 @@ export function clInit(): void {
     notify: (str: string) => SCR_CenterPrint(str),
     messageAge: () =>
       cls.signon === SIGNONS && cls.netcon != null ?
-        Sys_FloatTime() - cls.netcon.lastMessageTime :
+        sysFloatTime() - cls.netcon.lastMessageTime :
         -1,
     giveUp: (reason: string) => {
       conPrintf("%s\n", reason);
@@ -2076,13 +2076,13 @@ import {
 } from "./cl_input.ts";
 import {
   inMove,
-  INPUT_RegisterPort,
+  inputRegisterPort,
   key_menu,
 } from "../../platform/ports/input_port.ts";
 import { hostTiming } from "../host/host_state.ts";
 import { keyState } from "../keys/key_state.ts";
 
-INPUT_RegisterPort({
+inputRegisterPort({
   freelook,
   lookstrafe,
   m_forward,

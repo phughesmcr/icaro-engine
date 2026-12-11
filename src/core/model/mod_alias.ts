@@ -52,7 +52,7 @@ import {
   Mod_MakeAliasModelDisplayListsHook,
 } from "./mod_shared.ts";
 import { readString } from "./model_cache.ts";
-import { Sys_Error, URLCfg_AssetPathIsSafe } from "../../platform/sys.ts";
+import { sysError, urlCfgAssetPathIsSafe } from "../../platform/sys.ts";
 import { comHostError, conDPrintf, conPrintf } from "../common/common.ts";
 import { comStripExtension } from "../common/path.ts";
 import { COM_EnsureFile, COM_FileExists, COM_FindFile } from "../pak/pak.ts";
@@ -184,7 +184,7 @@ function Mod_LoadAliasFrame(
 
   // Deliberate deviation (QuakeSpasm): the C has no check
   if (ctx.posenum >= MAXALIASFRAMES) {
-    Sys_Error("posenum >= MAXALIASFRAMES");
+    sysError("posenum >= MAXALIASFRAMES");
   }
 
   // trivertx_t data follows the header
@@ -243,7 +243,7 @@ function Mod_LoadAliasGroup(
   for (let i = 0; i < numframes; i++) {
     // Deliberate deviation (QuakeSpasm): the C has no check
     if (ctx.posenum >= MAXALIASFRAMES) {
-      Sys_Error("posenum >= MAXALIASFRAMES");
+      sysError("posenum >= MAXALIASFRAMES");
     }
 
     poseOffsets[ctx.posenum] = ptemp + SIZEOF_DALIASFRAME;
@@ -360,7 +360,7 @@ function Mod_LoadAllSkins(
   const { mod, view, bytes, byteLength, header } = ctx;
   const numskins = header.numskins;
   if (numskins < 1 || numskins > MAX_SKINS) {
-    Sys_Error("Mod_LoadAliasModel: Invalid # of skins: " + numskins);
+    sysError("Mod_LoadAliasModel: Invalid # of skins: " + numskins);
   }
 
   const s = header.skinwidth * header.skinheight;
@@ -496,7 +496,7 @@ function Mod_LoadAllSkins(
 
       default: {
         const exhaustive: never = skintype;
-        Sys_Error("Mod_LoadAllSkins: invalid skin type " + exhaustive);
+        sysError("Mod_LoadAllSkins: invalid skin type " + exhaustive);
       }
     }
   }
@@ -529,7 +529,7 @@ export function Mod_LoadAliasModel(mod: model_t, buffer: ArrayBuffer): void {
   //   68: numframes, 72: synctype, 76: flags, 80: size
   const version = view.getInt32(4, true);
   if (version !== ALIAS_VERSION) {
-    Sys_Error(
+    sysError(
       mod.name + " has wrong version number (" + version + " should be " +
         ALIAS_VERSION + ")",
     );
@@ -558,10 +558,10 @@ export function Mod_LoadAliasModel(mod: model_t, buffer: ArrayBuffer): void {
     );
   }
   if (header.numverts <= 0) {
-    Sys_Error("model " + mod.name + " has no vertices");
+    sysError("model " + mod.name + " has no vertices");
   }
   if (header.numverts > MAXALIASVERTS) {
-    Sys_Error("model " + mod.name + " has too many vertices");
+    sysError("model " + mod.name + " has too many vertices");
   }
   if (header.numverts > MAXALIASVERTS_QS) {
     conDPrintf(
@@ -570,7 +570,7 @@ export function Mod_LoadAliasModel(mod: model_t, buffer: ArrayBuffer): void {
     );
   }
   if (header.numtris <= 0) {
-    Sys_Error("model " + mod.name + " has no triangles");
+    sysError("model " + mod.name + " has no triangles");
   }
   // Ironwail: no triangle limit. The file's length bounds it (checked before
   // the buffers grow).
@@ -584,7 +584,7 @@ export function Mod_LoadAliasModel(mod: model_t, buffer: ArrayBuffer): void {
   // takes a pose and more than MAXALIASFRAMES poses is its Sys_Error. Checked
   // here, before the frames are allocated, not after millions of them.
   if (header.numframes < 1 || header.numframes > MAXALIASFRAMES) {
-    Sys_Error("Mod_LoadAliasModel: Invalid # of frames: " + header.numframes);
+    sysError("Mod_LoadAliasModel: Invalid # of frames: " + header.numframes);
   }
 
   header.size = view.getFloat32(80, true) * ALIAS_BASE_SIZE_RATIO;
@@ -691,7 +691,7 @@ export function Mod_LoadAliasModel(mod: model_t, buffer: ArrayBuffer): void {
           break;
         default: {
           const exhaustive: never = frametype;
-          Sys_Error("Mod_LoadAliasModel: invalid frame type " + exhaustive);
+          sysError("Mod_LoadAliasModel: invalid frame type " + exhaustive);
         }
       }
     }
@@ -793,7 +793,7 @@ export function Mod_LoadMD5Replacement(mod: model_t): void {
   }
 
   // Deviation: a server names the model, and these names are fetched
-  if (URLCfg_AssetPathIsSafe(mod.name) === false) {
+  if (urlCfgAssetPathIsSafe(mod.name) === false) {
     return;
   }
 

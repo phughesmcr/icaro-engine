@@ -8,7 +8,7 @@
  * @module
  */
 
-import { Sys_ConPrintf, Sys_Error } from "../../platform/sys.ts";
+import { sysConPrintf, sysError } from "../../platform/sys.ts";
 import type { SizeBufLike } from "../../platform/net/net_framing.ts";
 import { HostError } from "../host/host_error.ts";
 
@@ -49,7 +49,7 @@ function getSpaceWithHandler(
   onHostError: ((msg: string) => never) | null,
 ): number {
   if (length < 0) {
-    Sys_Error("SZ_GetSpace: negative length " + length);
+    sysError("SZ_GetSpace: negative length " + length);
   }
 
   const dataLen = buf.data.byteLength;
@@ -61,15 +61,15 @@ function getSpaceWithHandler(
       } else if (szHooks.hostError !== null) {
         szHooks.hostError("SZ_GetSpace: overflow without allowoverflow set");
       }
-      Sys_Error("SZ_GetSpace: overflow without allowoverflow set");
+      sysError("SZ_GetSpace: overflow without allowoverflow set");
     }
 
     if (length > limit) {
-      Sys_Error("SZ_GetSpace: " + length + " is > full buffer size");
+      sysError("SZ_GetSpace: " + length + " is > full buffer size");
     }
 
     buf.overflowed = true;
-    Sys_ConPrintf("SZ_GetSpace: overflow\n");
+    sysConPrintf("SZ_GetSpace: overflow\n");
     szClear(buf);
   }
 

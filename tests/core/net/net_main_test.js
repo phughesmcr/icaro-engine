@@ -87,7 +87,7 @@ Deno.test("a dead connection flags the socket lost", () => {
     sock.driverdata = conn;
     sock.lost = false;
     assertEqual(
-      netSendMessage(sock, net_framing.net_message),
+      netSendMessage(sock, net_framing.netMessage),
       -1,
       "the failed send returns -1",
     );
@@ -99,7 +99,7 @@ Deno.test("a dead connection flags the socket lost", () => {
 
     conn.connected = false;
     assertEqual(
-      netSendUnreliableMessage(sock, net_framing.net_message),
+      netSendUnreliableMessage(sock, net_framing.netMessage),
       -1,
       "unreliable send fails",
     );
@@ -109,7 +109,7 @@ Deno.test("a dead connection flags the socket lost", () => {
     conn.connected = true;
     conn.error = new Error("reset");
     assertEqual(
-      netSendMessage(sock, net_framing.net_message),
+      netSendMessage(sock, net_framing.netMessage),
       -1,
       "send fails",
     );
@@ -203,7 +203,7 @@ common.conSetPrintFunctions(
 
 let now = 1000;
 
-sys.Sys_SetClockOverride(() => now);
+sys.sysSetClockOverride(() => now);
 
 const savedTransports = {};
 

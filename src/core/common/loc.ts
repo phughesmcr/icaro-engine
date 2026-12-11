@@ -8,7 +8,7 @@
  * @module
  */
 
-import { Sys_GetPreferredLanguages } from "../../platform/sys.ts";
+import { sysGetPreferredLanguages } from "../../platform/sys.ts";
 import { conDPrintf, conPrintf } from "./con_print.ts";
 import { LocalizationStore } from "./loc_store.ts";
 import { cvarRegisterVariable } from "../console/cvar.ts";
@@ -20,7 +20,7 @@ import { COM_LoadFile } from "../pak/pak.ts";
  */
 export const defaultLocalization: LocalizationStore = new LocalizationStore({
   loadFile: COM_LoadFile,
-  preferredLanguages: Sys_GetPreferredLanguages,
+  preferredLanguages: sysGetPreferredLanguages,
   registerCvar: cvarRegisterVariable,
   conPrintf,
   conDPrintf,

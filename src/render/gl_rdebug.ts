@@ -29,7 +29,7 @@ import { mod_alias, mod_brush, mod_sprite } from "../core/model/mod_types.ts";
 import { glCreateShowTrisMaterial } from "./gl_materials.ts";
 import type { ShowTrisMaterial } from "./gl_materials.ts";
 import type { DebugEdict } from "../core/draw/render_port.ts";
-import { vid_state } from "../platform/vid_state.ts";
+import { vidState } from "../platform/vid_state.ts";
 import { r_bound } from "../core/draw/r_bind.ts";
 
 /** Ironwail r_showtris (gl_rmain.c): 0 off, 1 through walls, 2 visible only */
@@ -119,7 +119,7 @@ export function rShowTris(
     cl !== null ? cl.maxclients : 0,
   );
   if (
-    mode === 0 || vid_state.renderer === null || scene === null ||
+    mode === 0 || vidState.renderer === null || scene === null ||
     camera === null
   ) {
     return;
@@ -129,7 +129,7 @@ export function rShowTris(
   const background = scene.background;
   scene.background = null;
   scene.overrideMaterial = _trisMaterial[mode - 1];
-  vid_state.renderer.render(scene, camera);
+  vidState.renderer.render(scene, camera);
   scene.overrideMaterial = null;
   scene.background = background;
 }
@@ -317,7 +317,7 @@ export function rShowBoundingBoxes(camera: THREE.Camera | null): void {
     mode === 0 || (cl !== null && cl.maxclients > 1) ||
     r_drawentities.value === 0 ||
     sv === null || sv.active() !== true ||
-    vid_state.renderer === null || camera === null
+    vidState.renderer === null || camera === null
   ) {
     return;
   }
@@ -383,5 +383,5 @@ export function rShowBoundingBoxes(camera: THREE.Camera | null): void {
   geometry.setDrawRange(0, _bboxVerts);
   geometry.attributes.position.needsUpdate = true;
   geometry.attributes.color.needsUpdate = true;
-  vid_state.renderer.render(_bboxScene, camera);
+  vidState.renderer.render(_bboxScene, camera);
 }

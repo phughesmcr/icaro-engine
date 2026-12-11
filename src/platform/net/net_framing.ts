@@ -1,12 +1,12 @@
-// Origin: Icaro
+// Origin: Icaro; WinQuake/net_main.c
 // Wire framing constants/helpers and target-neutral network driver port
 // (docs/archive/architecture-plan-2026-11.md step 11, P1).
 // Shared by Deno server drivers (server/net_*_server.ts), browser client
 // drivers (src/platform/browser/net_web*.ts, net_rtclobby.ts), and core
 // networking (src/core/net/net.ts).
 
-import { Sys_Printf } from "../sys.ts";
-import { Port_Register } from "../ports/port_register.ts";
+import { sysPrintf } from "../sys.ts";
+import { portRegister } from "../ports/port_register.ts";
 
 /** Structural shape of a Quake `sizebuf_t` buffer shared across platform and core. */
 export interface SizeBufLike {
@@ -123,8 +123,9 @@ export const NET_MAXMESSAGE = 64000;
  * Shared incoming network message buffer (sizebuf_t layout, allocated by
  * netInit via SZ_Alloc). Owned here so target-specific drivers write into it
  * without importing core/net/net.ts.
+ * @see WinQuake/net_main.c net_message
  */
-export const net_message: SizeBufLike = {
+export const netMessage: SizeBufLike = {
   allowoverflow: false,
   overflowed: false,
   data: new Uint8Array(0),
@@ -167,7 +168,7 @@ function _WT_FrameBytes(payload: Uint8Array): Uint8Array<ArrayBuffer> {
   return frame;
 }
 
-function _WT_HasHandshakeMagic(
+function _wtHasHandshakeMagic(
   payload: Uint8Array | null | undefined,
 ): payload is Uint8Array {
   if (payload == null || payload.length < WT_HANDSHAKE_MAGIC_BYTES + 1) {
@@ -184,7 +185,7 @@ function _WT_HasHandshakeMagic(
 }
 
 /** Client hello, already framed for the reliable stream. */
-export function WT_BuildHelloFrame(): Uint8Array<ArrayBuffer> {
+export function wtBuildHelloFrame(): Uint8Array<ArrayBuffer> {
   const payload = new Uint8Array(WT_HANDSHAKE_MAGIC_BYTES + 1);
   payload.set(WT_HANDSHAKE_MAGIC, 0);
   payload[WT_HANDSHAKE_MAGIC_BYTES] = WT_PROTOCOL_VERSION;
@@ -195,10 +196,10 @@ export function WT_BuildHelloFrame(): Uint8Array<ArrayBuffer> {
  * Parse a client hello payload (the frame body, without the length prefix).
  * Returns the client's protocol version, or -1 if it is not a hello.
  */
-export function WT_ParseHello(
+export function wtParseHello(
   payload: Uint8Array | null | undefined,
 ): number {
-  if (_WT_HasHandshakeMagic(payload) === false) {
+  if (_wtHasHandshakeMagic(payload) === false) {
     return -1;
   }
 
@@ -210,7 +211,7 @@ export function WT_ParseHello(
  * status is WT_HANDSHAKE_ACCEPT or WT_HANDSHAKE_REJECT; reason is shown to
  * the player on reject.
  */
-export function WT_BuildHandshakeReplyFrame(
+export function wtBuildHandshakeReplyFrame(
   status: number,
   reason = "",
 ): Uint8Array<ArrayBuffer> {
@@ -230,11 +231,11 @@ export function WT_BuildHandshakeReplyFrame(
 }
 
 /** Parse a server handshake reply payload (the frame body). */
-export function WT_ParseHandshakeReply(
+export function wtParseHandshakeReply(
   payload: Uint8Array | null | undefined,
 ): HandshakeReply | null {
   if (
-    _WT_HasHandshakeMagic(payload) === false ||
+    _wtHasHandshakeMagic(payload) === false ||
     payload.length < WT_HANDSHAKE_MAGIC_BYTES + 2
   ) {
     return null;
@@ -265,8 +266,8 @@ export const WS_MAX_MESSAGE_BYTES = WS_CHANNEL_BYTES + WT_MAX_FRAME_PAYLOAD;
  * register callbacks here so browser/Deno drivers never import core or game
  * modules directly.
  */
-export const net_port: NetPort = {
-  conPrintf: (fmt: string, ...args: unknown[]) => Sys_Printf(fmt, ...args),
+export const netPort: NetPort = {
+  conPrintf: (fmt: string, ...args: unknown[]) => sysPrintf(fmt, ...args),
   conDPrintf: (_fmt: string, ..._args: unknown[]) => {},
   szClear: (buf: SizeBufLike | null | undefined) => {
     if (buf !== null && buf !== undefined) buf.cursize = 0;
@@ -349,7 +350,7 @@ function _WT_DecodeCertHashString(raw: string): Uint8Array<ArrayBuffer> {
 /**
  * Validates and normalizes one trusted WebTransport SHA-256 certificate hash.
  */
-export function WT_ParseCertHash(entry: WTCertHashInput): WTCertHash {
+export function wtParseCertHash(entry: WTCertHashInput): WTCertHash {
   let algorithm = "sha-256";
   let rawValue: Uint8Array | ArrayBuffer | string;
 
@@ -405,7 +406,7 @@ let _wtTrustedCertHashes: WTCertHash[] = [];
  * player, or lobby source. Never populate from untrusted URL parameters.
  * Pass null or [] to clear.
  */
-export function WT_SetTrustedCertHashes(
+export function wtSetTrustedCertHashes(
   hashes: readonly WTCertHashInput[] | null | undefined,
 ): void {
   if (hashes === null || hashes === undefined) {
@@ -422,7 +423,7 @@ export function WT_SetTrustedCertHashes(
   }
   const parsed: WTCertHash[] = [];
   for (let i = 0; i < hashes.length; i++) {
-    parsed.push(WT_ParseCertHash(hashes[i]));
+    parsed.push(wtParseCertHash(hashes[i]));
   }
   _wtTrustedCertHashes = parsed;
 }
@@ -430,7 +431,7 @@ export function WT_SetTrustedCertHashes(
 /**
  * Returns defensive copies of the trusted WebTransport SHA-256 cert hashes.
  */
-export function WT_GetTrustedCertHashes(): WTCertHash[] {
+export function wtGetTrustedCertHashes(): WTCertHash[] {
   return _wtTrustedCertHashes.map((h) => ({
     algorithm: h.algorithm,
     value: new Uint8Array(h.value),
@@ -442,6 +443,6 @@ export function WT_GetTrustedCertHashes(): WTCertHash[] {
  * net_port doesn't have, so a misspelt hook fails at import instead of never
  * being called.
  */
-export function NET_RegisterPort(hooks: Partial<NetPort>): void {
-  Port_Register(net_port, hooks, "NET_RegisterPort");
+export function netRegisterPort(hooks: Partial<NetPort>): void {
+  portRegister(netPort, hooks, "NET_RegisterPort");
 }

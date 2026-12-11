@@ -8,7 +8,7 @@ const clientTransport = await import(
   "../../../../src/platform/browser/net/net_webtransport.ts"
 );
 const { NetSocket } = await import("../../../../src/core/net/net.ts");
-const { net_message } = await import(
+const { netMessage } = await import(
   "../../../../src/platform/net/net_framing.ts"
 );
 const { server, openSession, setupServer, drainMessages } = await import(
@@ -58,11 +58,11 @@ function exerciseReceiveLanes(getMessage, label) {
   ]);
 
   assertEqual(getMessage(socket), 2, `${label} datagram result`);
-  assertEqual(net_message.cursize, 1, `${label} datagram size`);
-  assertEqual(net_message.data[0], 0x22, `${label} datagram payload`);
+  assertEqual(netMessage.cursize, 1, `${label} datagram size`);
+  assertEqual(netMessage.data[0], 0x22, `${label} datagram payload`);
   assertEqual(getMessage(socket), 1, `${label} reliable result`);
-  assertEqual(net_message.cursize, 1, `${label} reliable size`);
-  assertEqual(net_message.data[0], 0x11, `${label} reliable payload`);
+  assertEqual(netMessage.cursize, 1, `${label} reliable size`);
+  assertEqual(netMessage.data[0], 0x11, `${label} reliable payload`);
   assertEqual(
     socket.unreliableReceiveSequence,
     1,
@@ -129,19 +129,19 @@ function exerciseReceiveLanes(getMessage, label) {
 }
 
 Deno.test("client and server WebTransport keep reliable and datagram receive sequences separate", () => {
-  const oldData = net_message.data;
-  const oldMaxsize = net_message.maxsize;
-  const oldCursize = net_message.cursize;
+  const oldData = netMessage.data;
+  const oldMaxsize = netMessage.maxsize;
+  const oldCursize = netMessage.cursize;
   try {
-    net_message.data = new Uint8Array(256);
-    net_message.maxsize = 256;
-    net_message.cursize = 0;
+    netMessage.data = new Uint8Array(256);
+    netMessage.maxsize = 256;
+    netMessage.cursize = 0;
     exerciseReceiveLanes(clientTransport.wtQGetMessage, "client");
     exerciseReceiveLanes(server.WT_QGetMessage, "server");
   } finally {
-    net_message.data = oldData;
-    net_message.maxsize = oldMaxsize;
-    net_message.cursize = oldCursize;
+    netMessage.data = oldData;
+    netMessage.maxsize = oldMaxsize;
+    netMessage.cursize = oldCursize;
   }
 });
 

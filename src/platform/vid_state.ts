@@ -215,16 +215,18 @@ export const VID_CBITS = 6;
 export const VID_GRADES = 1 << VID_CBITS;
 
 // vrect_t
-export class vrect_t {
+/** @see WinQuake/vid.h vrect_t */
+export class VRect {
   x = 0;
   y = 0;
   width = 0;
   height = 0;
-  pnext: vrect_t | null = null;
+  pnext: VRect | null = null;
 }
 
 // viddef_t -- global video state
-export class viddef_t {
+/** @see WinQuake/vid.h viddef_t */
+export class VidDef {
   buffer: Uint8Array | null = null; // invisible buffer
   colormap: Uint8Array | null = null; // 256 * VID_GRADES size
   colormap16: Uint16Array | null = null; // 256 * VID_GRADES size
@@ -234,7 +236,7 @@ export class viddef_t {
   height = 0;
   aspect = 0; // width / height -- < 0 is taller than wide
   numpages = 0;
-  recalc_refdef: number | boolean = 0; // if true, recalc vid-based stuff
+  recalcRefdef: number | boolean = 0; // if true, recalc vid-based stuff
   conbuffer: Uint8Array | null = null;
   conrowbytes = 0;
   conwidth = 0;
@@ -245,11 +247,13 @@ export class viddef_t {
 }
 
 // Globals
-export const vid = new viddef_t();
+export const vid = new VidDef();
 
 // palette lookup tables
-export const d_8to16table = new Uint16Array(256);
-export const d_8to24table = new Uint32Array(256);
+/** @see WinQuake/vid.h d_8to16table */
+export const d8to16table = new Uint16Array(256);
+/** @see WinQuake/vid.h d_8to24table */
+export const d8to24table = new Uint32Array(256);
 
 // vid_dprcap and vid_vsync cvar descriptors (registered by core/game init)
 export const vid_dprcap: CvarDesc = {
@@ -267,27 +271,28 @@ export const vid_vsync: CvarDesc = {
   archive: true,
 };
 
-export interface vid_state_t {
+export interface VidState {
   /** the live renderer (vid.ts creates it), or null before vidInit */
   renderer: RendererLike | null;
   /** the canvas's render scale (vid.ts VID_UpdateRenderScale) */
-  vid_renderscale: number;
+  vidRenderScale: number;
   /** vidIsTouchPrimary's answer (vid.ts vidGetPixelRatio sets it) */
-  touch_primary: boolean;
+  touchPrimary: boolean;
 }
 
 /** The video driver's live state; vid.ts writes it, the rest read it. */
-export const vid_state: vid_state_t = {
+export const vidState: VidState = {
   renderer: null,
-  vid_renderscale: 1,
-  touch_primary: false,
+  vidRenderScale: 1,
+  touchPrimary: false,
 };
 
 /**
  * Called at startup and after any gamma correction.
  * Takes 256 entries of RGB byte triplets (768 bytes total).
+ * @see WinQuake/vid.h VID_SetPalette
  */
-export function VID_SetPalette(
+export function vidSetPalette(
   palette: ArrayLike<number> | null | undefined,
 ): void {
   if (palette == null) return;
@@ -298,27 +303,28 @@ export function VID_SetPalette(
     const b = palette[i * 3 + 2];
 
     // d_8to24table: RGBA packed as 32-bit unsigned (ABGR on little-endian)
-    d_8to24table[i] = (255 << 24) | (b << 16) | (g << 8) | r;
+    d8to24table[i] = (255 << 24) | (b << 16) | (g << 8) | r;
 
     // d_8to16table: RGB565 format
-    d_8to16table[i] = ((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3);
+    d8to16table[i] = ((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3);
   }
 
   // index 255 is transparent (alpha 0, palette color preserved)
-  d_8to24table[255] &= 0xffffff;
+  d8to24table[255] &= 0xffffff;
 }
 
-export function VID_ShiftPalette(
+/** @see WinQuake/vid.h VID_ShiftPalette */
+export function vidShiftPalette(
   palette: ArrayLike<number> | null | undefined,
 ): void {
-  VID_SetPalette(palette);
+  vidSetPalette(palette);
 }
 
 /**
  * Ironwail vid.maxscale (gl_vidsdl.c VID_Init: q_max( 4, vid.height / 240 ))
  * for a screen physicalHeight device pixels tall.
  */
-export function VID_MaxScale(physicalHeight: number): number {
+export function vidMaxScale(physicalHeight: number): number {
   return Math.max(4, Math.floor(physicalHeight / 240));
 }
 
@@ -330,7 +336,7 @@ const _vidDriver: VidDriver = {
   setScaleDivisor: (_divisor: number) => {},
 };
 
-export function VID_RegisterDriver(driver: Partial<VidDriver>): void {
+export function vidRegisterDriver(driver: Partial<VidDriver>): void {
   if (driver.getPixelRatio !== undefined) {
     _vidDriver.getPixelRatio = driver.getPixelRatio;
   }
@@ -369,13 +375,13 @@ export function vidPhysicalHeight(): number {
 // not import gl_draw.ts directly.
 let _getOverlayCanvas: () => HTMLCanvasElement | null = () => null;
 
-export function VID_SetOverlayCanvasGetter(
+export function vidSetOverlayCanvasGetter(
   fn: () => HTMLCanvasElement | null,
 ): void {
   _getOverlayCanvas = fn;
 }
 
-export function VID_GetOverlayCanvas(): HTMLCanvasElement | null {
+export function vidGetOverlayCanvas(): HTMLCanvasElement | null {
   return _getOverlayCanvas();
 }
 
@@ -387,20 +393,20 @@ const _contextLossDriver: ContextLossDriver = {
 };
 const _contextRestoredHooks: (() => void)[] = [];
 
-export function VID_RegisterContextLoss(
+export function vidRegisterContextLoss(
   driver: Partial<ContextLossDriver>,
 ): void {
   if (driver.init !== undefined) _contextLossDriver.init = driver.init;
   if (driver.isLost !== undefined) _contextLossDriver.isLost = driver.isLost;
 }
 
-export function VID_RegisterContextRestoredHook(fn: () => void): void {
+export function vidRegisterContextRestoredHook(fn: () => void): void {
   if (!_contextRestoredHooks.includes(fn)) {
     _contextRestoredHooks.push(fn);
   }
 }
 
-export function VID_NotifyContextRestored(): void {
+export function vidNotifyContextRestored(): void {
   for (let i = 0; i < _contextRestoredHooks.length; i++) {
     _contextRestoredHooks[i]();
   }
@@ -430,7 +436,7 @@ const _xrDriver: XRDriver = {
   xrSetupFrusta: (_views: unknown) => 0,
 };
 
-export function VID_RegisterXR(driver: Partial<XRDriver>): void {
+export function vidRegisterXR(driver: Partial<XRDriver>): void {
   if (driver.isXRActive !== undefined) _xrDriver.isXRActive = driver.isXRActive;
   if (driver.getXRRig !== undefined) _xrDriver.getXRRig = driver.getXRRig;
   if (driver.xrGetControllerWorldPose !== undefined) {

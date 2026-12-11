@@ -8,9 +8,9 @@
 import { conPrintf } from "../console/console.ts";
 import { TYP_QPIC, W_FindLumpinfo, W_GetLumpName } from "./wad.ts";
 import {
-  d_8to24table as vid_d_8to24table,
-  VID_SetOverlayCanvasGetter,
+  d8to24table as vid_d_8to24table,
   vidGetPixelRatio,
+  vidSetOverlayCanvasGetter,
 } from "../../platform/vid_state.ts";
 import { COM_EnsureFile, COM_FindFile } from "../pak/pak.ts";
 import { Canvas2D_DrawRestorable } from "./canvas2d.ts";
@@ -73,7 +73,7 @@ let draw_backtile: qpic_t | null = null;
 let hostBasepal: Uint8Array | null = null;
 
 // d_8to24table for palette conversion
-let d_8to24table: Uint32Array | null = null;
+let d8to24table: Uint32Array | null = null;
 
 // Renderer.textureModeChanged (glUpdateTextureFiltering): re-filters the
 // loaded textures after gl_texturemode. Null until the client sets it.
@@ -151,7 +151,7 @@ export function SCR_SetConHeight(height: number): void {
   // Clamp to reasonable range
   scr_conheight = Math.max(200, Math.min(height, physicalHeight));
   _calculateUIScale();
-  _realVid.recalc_refdef = 1;
+  _realVid.recalcRefdef = 1;
 }
 
 /** Get the current target virtual height. */
@@ -363,7 +363,7 @@ export interface DrawVid {
   width: number;
   height: number;
   numpages?: number;
-  recalc_refdef?: number | boolean;
+  recalcRefdef?: number | boolean;
 }
 
 /** What Draw_SetExternals takes; each field it is given replaces the default */
@@ -371,7 +371,7 @@ export interface DrawExternals {
   vid?: DrawVid;
   /** @see WinQuake/host.c host_basepal */
   hostBasepal?: Uint8Array | null;
-  d_8to24table?: Uint32Array | null;
+  d8to24table?: Uint32Array | null;
   Sbar_Changed?: (() => void) | null;
   textureModeChanged?: (() => void) | null;
 }
@@ -396,11 +396,10 @@ export function Draw_SetExternals(externals: DrawExternals): void {
     _textureModeChanged = externals.textureModeChanged;
   }
   // A null palette or Sbar_Changed keeps the one already set
-  const { vid, hostBasepal: pal, d_8to24table: table, Sbar_Changed } =
-    externals;
+  const { vid, hostBasepal: pal, d8to24table: table, Sbar_Changed } = externals;
   if (vid !== undefined) _realVid = vid;
   if (pal !== undefined && pal !== null) hostBasepal = pal;
-  if (table !== undefined && table !== null) d_8to24table = table;
+  if (table !== undefined && table !== null) d8to24table = table;
   if (Sbar_Changed !== undefined && Sbar_Changed !== null) {
     _Sbar_Changed = Sbar_Changed;
   }
@@ -411,7 +410,7 @@ export function Draw_SetExternals(externals: DrawExternals): void {
  * conchars is 128x128 pixels, 8-bit indexed (16x16 grid of 8x8 characters).
  */
 function _loadCharset() {
-  const pal = d_8to24table || vid_d_8to24table;
+  const pal = d8to24table || vid_d_8to24table;
   if (!pal) return;
 
   const lump = W_GetLumpName("conchars");
@@ -508,7 +507,7 @@ export function Draw_ConbackVersion(
  * conback.lmp is a qpic_t: int32 width (320), int32 height (200), then 320*200 palette indices.
  */
 function _loadConback() {
-  const pal = d_8to24table || vid_d_8to24table;
+  const pal = d8to24table || vid_d_8to24table;
   if (!pal) return;
 
   const result = COM_FindFile("gfx/conback.lmp");
@@ -596,7 +595,7 @@ export function Draw_GetOverlayCanvas(): HTMLCanvasElement | null {
   return overlayCanvas;
 }
 
-VID_SetOverlayCanvasGetter(Draw_GetOverlayCanvas);
+vidSetOverlayCanvasGetter(Draw_GetOverlayCanvas);
 
 /**
  * Clear the overlay for a new frame of 2D drawing.
@@ -763,7 +762,7 @@ export function Draw_TransPicTranslate(
   if (menuplyr_pixels == null || pic == null) return;
   if (overlayCtx == null) return;
 
-  const pal = d_8to24table || vid_d_8to24table;
+  const pal = d8to24table || vid_d_8to24table;
   if (pal == null) return;
 
   // Create or reuse cached canvas
@@ -1447,7 +1446,7 @@ function _qpicToCanvas(
   data: Uint8Array,
   alpha: boolean,
 ) {
-  const pal = d_8to24table || vid_d_8to24table;
+  const pal = d8to24table || vid_d_8to24table;
   if (!pal) return null;
 
   const cs = document.createElement("canvas");

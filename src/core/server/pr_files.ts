@@ -12,8 +12,8 @@ import { conPrintf, conWarning } from "../common/common.ts";
 import { USER_FILE_PREFIX } from "../console/console_host.ts";
 import { COM_FindFile, COM_ModDirs } from "../pak/pak.ts";
 import {
-  Storage_GetSetting,
-  Storage_SetSetting,
+  storageGetSetting,
+  storageSetSetting,
 } from "../../platform/ports/storage_port.ts";
 import { OFS_PARM0, OFS_PARM1, OFS_RETURN } from "../progs/pr_comp.ts";
 import { pfVarString } from "../progs/pr_builtins.ts";
@@ -78,7 +78,7 @@ function prReadFile(path: string, written: boolean): string | null {
   const found = COM_FindFile(path);
   if (written === true) {
     for (const dir of COM_ModDirs()) {
-      const stored = Storage_GetSetting(prFileKey(dir.name, path));
+      const stored = storageGetSetting(prFileKey(dir.name, path));
       if (stored !== null) return stored;
       if (found !== null && found.path_id === dir.path_id) break;
     }
@@ -90,12 +90,12 @@ function prReadFile(path: string, written: boolean): string | null {
     }
     return text;
   }
-  return written === true ? Storage_GetSetting(prFileKey(null, path)) : null;
+  return written === true ? storageGetSetting(prFileKey(null, path)) : null;
 }
 
 function prWriteFile(file: QcFile): void {
   if (file.key === null) return;
-  if (Storage_SetSetting(file.key, file.data) === false) {
+  if (storageSetSetting(file.key, file.data) === false) {
     conWarning("PF_fclose: couldn't save " + file.key + "\n");
   }
 }
@@ -132,7 +132,7 @@ export function pfFopen(): void {
     file = { key: null, data, offset: 0 };
   } else if (mode === FRIK_FILE_APPEND || mode === FRIK_FILE_WRITE) {
     const key = prFileKey(COM_ModDirs()[0]?.name ?? null, fixed.path);
-    const data = mode === FRIK_FILE_APPEND ? Storage_GetSetting(key) ?? "" : "";
+    const data = mode === FRIK_FILE_APPEND ? storageGetSetting(key) ?? "" : "";
     file = { key, data, offset: 0 };
     prWriteFile(file); // the file exists from now, as fopen makes it
   } else {

@@ -7,7 +7,7 @@
 
 import { Cvar } from "../console/cvar_registry.ts";
 import type { Entity } from "../common/engine_defs.ts";
-import { d_8to24table } from "../../platform/vid_state.ts";
+import { d8to24table } from "../../platform/vid_state.ts";
 import {
   type mnode_t,
   type model_t,
@@ -186,7 +186,7 @@ function addTriangle(
     const index = t.colorIndex + rand;
     // Hexen II's transparency
     if (index > 255) decals.rgba[o + 3] /= 2;
-    const rgb = d_8to24table[index & 255];
+    const rgb = d8to24table[index & 255];
     decals.rgba[o] = (rgb & 255) / 255;
     decals.rgba[o + 1] = ((rgb >>> 8) & 255) / 255;
     decals.rgba[o + 2] = ((rgb >>> 16) & 255) / 255;

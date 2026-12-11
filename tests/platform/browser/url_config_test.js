@@ -28,8 +28,8 @@ import {
   urlCfgRenderScale,
 } from "../../../src/platform/browser/url_config.ts";
 import {
-  URLCfg_AssetPathIsSafe,
-  URLCfg_MapPathIsSafe,
+  urlCfgAssetPathIsSafe,
+  urlCfgMapPathIsSafe,
 } from "../../../src/platform/sys.ts";
 import {
   cvarFindVar,
@@ -45,10 +45,10 @@ import {
   cbufIsEmpty,
 } from "../../../src/core/console/cmd.ts";
 import { hostSetConfigDoneCallback } from "../../../src/core/host/host.ts";
-import { Products_Set } from "../../../src/platform/ports/products_port.ts";
+import { productsSet } from "../../../src/platform/ports/products_port.ts";
 import { quakeProducts } from "../../../src/games/quake/products.ts";
 
-Products_Set(quakeProducts);
+productsSet(quakeProducts);
 
 Deno.test("URLCfg_Parse: no parameters means nothing to pass", () => {
   const cfg = urlCfgParse("");
@@ -472,7 +472,7 @@ Deno.test("URLCfg_AssetPathIsSafe: relative paths that stay put", () => {
     "..hidden/a..b",
   ];
   for (const name of good) {
-    if (URLCfg_AssetPathIsSafe(name) !== true) throw new Error(name);
+    if (urlCfgAssetPathIsSafe(name) !== true) throw new Error(name);
   }
   const bad = [
     "",
@@ -495,7 +495,7 @@ Deno.test("URLCfg_AssetPathIsSafe: relative paths that stay put", () => {
     "a\0b",
   ];
   for (const name of bad) {
-    if (URLCfg_AssetPathIsSafe(name) !== false) {
+    if (urlCfgAssetPathIsSafe(name) !== false) {
       throw new Error(JSON.stringify(name));
     }
   }
@@ -513,7 +513,7 @@ Deno.test("URLCfg_MapPathIsSafe: only plain maps/*.bsp paths", () => {
       "maps/lq.e1m1.bsp",
     ]
   ) {
-    if (URLCfg_MapPathIsSafe(name) !== true) throw new Error(name);
+    if (urlCfgMapPathIsSafe(name) !== true) throw new Error(name);
   }
   for (
     const name of [
@@ -540,7 +540,7 @@ Deno.test("URLCfg_MapPathIsSafe: only plain maps/*.bsp paths", () => {
       undefined,
     ]
   ) {
-    if (URLCfg_MapPathIsSafe(name) !== false) {
+    if (urlCfgMapPathIsSafe(name) !== false) {
       throw new Error("accepted " + JSON.stringify(name));
     }
   }

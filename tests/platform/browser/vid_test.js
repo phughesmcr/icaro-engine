@@ -11,7 +11,7 @@ const {
   vidParseRenderScale,
   vidResize,
 } = await import("../../../src/platform/browser/vid.ts");
-const { VID_SetPalette, vid, d_8to24table } = await import(
+const { vidSetPalette, vid, d8to24table } = await import(
   "../../../src/platform/vid_state.ts"
 );
 const { rVrectToViewport } = await import("../../../src/render/gl_rmain.ts");
@@ -253,12 +253,12 @@ Deno.test("palette index 255 keeps its colour and loses only its alpha", () => {
   palette[766] = 91;
   palette[767] = 83;
 
-  VID_SetPalette(palette);
+  vidSetPalette(palette);
 
-  assertEqual(d_8to24table[255], (83 << 16) | (91 << 8) | 159, "index 255");
-  assertEqual(d_8to24table[255] >>> 24, 0, "index 255 alpha");
-  assertEqual(d_8to24table[254] >>> 24, 255, "index 254 alpha");
-  assertEqual(d_8to24table[0] >>> 24, 255, "index 0 alpha");
+  assertEqual(d8to24table[255], (83 << 16) | (91 << 8) | 159, "index 255");
+  assertEqual(d8to24table[255] >>> 24, 0, "index 255 alpha");
+  assertEqual(d8to24table[254] >>> 24, 255, "index 254 alpha");
+  assertEqual(d8to24table[0] >>> 24, 255, "index 0 alpha");
 
   // rInitSky reads alpha from the table: the front layer's 255 texels are
   // still transparent, now with the palette colour under them. The back
@@ -266,7 +266,7 @@ Deno.test("palette index 255 keeps its colour and loses only its alpha", () => {
   const width = 256, height = 128;
   const data = new Uint8Array(width * height);
   data.fill(255);
-  const sky = rInitSky({ data, offsets: [0], width, height }, d_8to24table);
+  const sky = rInitSky({ data, offsets: [0], width, height }, d8to24table);
   assertEqual(
     sky.alphaTexture.image.data[3],
     0,

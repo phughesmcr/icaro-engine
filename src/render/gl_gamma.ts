@@ -16,8 +16,8 @@ import * as THREE from "three";
 import type { NodeMaterial } from "three/webgpu";
 import {
   isXRActive,
-  VID_RegisterContextRestoredHook,
-  vid_state,
+  vidRegisterContextRestoredHook,
+  vidState,
 } from "../platform/vid_state.ts";
 import { gl_polyblend } from "./glquake.ts";
 import { r_waterwarp } from "../core/draw/render.ts";
@@ -116,7 +116,7 @@ export function rPostprocessWanted(): boolean {
     (r_waterwarp.value !== 0 && r_waterwarp.value <= 1);
 }
 
-VID_RegisterContextRestoredHook(rGammaContextRestored);
+vidRegisterContextRestoredHook(rGammaContextRestored);
 
 /**
  * Ironwail R_WarpScaleView: with r_softemu the view blend is applied to the
@@ -135,7 +135,7 @@ export function rPostprocessOwnsBlend(): boolean {
  */
 export function rGammaCorrect(): void {
   if (
-    vid_state.renderer === null || r_bound.r_frame === null ||
+    vidState.renderer === null || r_bound.r_frame === null ||
     rPostprocessPending() === false
   ) {
     return;
@@ -156,7 +156,7 @@ export function rGammaCorrect(): void {
   pass.mesh.material = pass.materials[softemu < 2 ? softemu : 2];
   if (softemu !== 0) {
     gammaUniforms.paletteLutTexNode.value = rSoftEmuLookupTable(
-      vid_state.renderer,
+      vidState.renderer,
       softemu,
     );
     gammaUniforms.uDither.value = softemu === SOFTEMU_FINE ?
@@ -175,9 +175,9 @@ export function rGammaCorrect(): void {
     }
   }
 
-  const autoClear = vid_state.renderer.autoClear;
-  vid_state.renderer.autoClear = false;
-  vid_state.renderer.render(pass.scene, pass.camera);
-  vid_state.renderer.autoClear = autoClear;
+  const autoClear = vidState.renderer.autoClear;
+  vidState.renderer.autoClear = false;
+  vidState.renderer.render(pass.scene, pass.camera);
+  vidState.renderer.autoClear = autoClear;
   rPostprocessPresented();
 }

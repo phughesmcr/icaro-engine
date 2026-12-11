@@ -2,7 +2,7 @@
 // msgWriteCoord.
 import { assert, assertEqual, assertThrows } from "../../support/assert.js";
 import { FZ_BoundReads } from "../../support/fuzz.js";
-import { net_message } from "../../../src/platform/net/net_framing.ts";
+import { netMessage } from "../../../src/platform/net/net_framing.ts";
 import {
   createParseState,
   parseState,
@@ -293,13 +293,13 @@ Deno.test("SZ_GetSpace rejects negative length and enforces backing byteLength c
 });
 
 Deno.test("MSG_ReadCoord and MSG_ReadAngle handle all protocol modes, and MSG_WriteString handles null/undefined/empty", () => {
-  const savedNet = msgState.net_message;
+  const savedNet = msgState.netMessage;
   const savedCoord = msgState.msgCoordMode;
   const savedAngle = msgState.msgAngleMode;
   try {
     const sb = new common.SizeBuf();
     common.szAlloc(sb, 256);
-    msgState.net_message = sb;
+    msgState.netMessage = sb;
 
     // Coords: 16, INT32_8, 24, FLOAT, INT32_16
     common.msgWriteCoord16(sb, 12.5);
@@ -349,19 +349,19 @@ Deno.test("MSG_ReadCoord and MSG_ReadAngle handle all protocol modes, and MSG_Wr
     assertEqual(common.msgReadString(), "hi", "non-empty string");
     assertEqual(msgState.msgBadRead, false, "no badread");
   } finally {
-    msgState.net_message = savedNet;
+    msgState.netMessage = savedNet;
     msgState.msgCoordMode = savedCoord;
     msgState.msgAngleMode = savedAngle;
   }
 });
 
 Deno.test("MSG_WriteString and MSG_ReadString preserve high-bit bytes including 0xFF, EOF, and 2047-byte cap", () => {
-  const savedNet = msgState.net_message;
+  const savedNet = msgState.netMessage;
   try {
     // ASCII + empty round-trip
     const sb = new common.SizeBuf();
     common.szAlloc(sb, 4096);
-    msgState.net_message = sb;
+    msgState.netMessage = sb;
 
     common.msgWriteString(sb, "");
     common.msgWriteString(sb, "hello quake");
@@ -430,7 +430,7 @@ Deno.test("MSG_WriteString and MSG_ReadString preserve high-bit bytes including 
     assertEqual(common.msgReadFloat(), -1, "float EOF");
     assertEqual(msgState.msgBadRead, true, "float EOF sets badread");
   } finally {
-    msgState.net_message = savedNet;
+    msgState.netMessage = savedNet;
   }
 });
 
@@ -572,18 +572,18 @@ Deno.test("state factories create fresh isolated state objects", () => {
   common.szAlloc(customBuf, 256);
   const m1 = createMsgState(customBuf);
   const m2 = createMsgState();
-  assertEqual(m1.net_message, customBuf, "createMsgState binds custom buffer");
+  assertEqual(m1.netMessage, customBuf, "createMsgState binds custom buffer");
   assertEqual(m1.msgReadCount, 0, "msg_readcount default");
   assertEqual(m1.msgBadRead, false, "msg_badread default");
   assertEqual(m1.msgCoordMode, MSG_COORD_INT32_8, "default coordmode");
   assertEqual(m1.msgAngleMode, MSG_ANGLE_8, "default anglemode");
   assertEqual(
-    m2.net_message === customBuf,
+    m2.netMessage === customBuf,
     false,
     "default msg state does not reuse customBuf",
   );
   assertEqual(
-    m2.net_message !== net_message,
+    m2.netMessage !== netMessage,
     true,
     "createMsgState() does not alias global net_message",
   );
@@ -744,11 +744,11 @@ Deno.test("scanComToken writes into caller-owned scratch and interleaved ComPars
 });
 
 Deno.test("MSG_ReadString handles 512-byte chunk boundaries and high-bit bytes across chunks", () => {
-  const savedNet = msgState.net_message;
+  const savedNet = msgState.netMessage;
   try {
     const sb = new common.SizeBuf();
     common.szAlloc(sb, 4096);
-    msgState.net_message = sb;
+    msgState.netMessage = sb;
 
     for (const length of [511, 512, 513, 1024, 1025]) {
       common.szClear(sb);
@@ -775,7 +775,7 @@ Deno.test("MSG_ReadString handles 512-byte chunk boundaries and high-bit bytes a
       }
     }
   } finally {
-    msgState.net_message = savedNet;
+    msgState.netMessage = savedNet;
   }
 });
 
@@ -844,14 +844,14 @@ Deno.test("SizeBuf instances operate independently with isolated onHostError wit
 });
 
 Deno.test("FZ_BoundReads property traps on msg_state observe MSG_Read*", () => {
-  const savedNet = msgState.net_message;
+  const savedNet = msgState.netMessage;
   const guard = FZ_BoundReads(msgState, 4);
   try {
     const sb = new SizeBuf({ size: 256 });
     common.msgWriteByte(sb, 10);
     common.msgWriteByte(sb, 20);
     common.msgWriteByte(sb, 30);
-    msgState.net_message = sb;
+    msgState.netMessage = sb;
 
     guard.reset();
     // beginReading does 2 writes (msgReadCount + msgBadRead);
@@ -873,7 +873,7 @@ Deno.test("FZ_BoundReads property traps on msg_state observe MSG_Read*", () => {
     assertEqual(msgState.msgBadRead, true, "msg_badread set via trap");
   } finally {
     guard.restore();
-    msgState.net_message = savedNet;
+    msgState.netMessage = savedNet;
   }
 });
 

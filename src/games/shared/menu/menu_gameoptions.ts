@@ -30,7 +30,7 @@ import {
   key_menu,
   turnstileCancel,
 } from "../../../platform/ports/input_port.ts";
-import { Sys_PageURL } from "../../../platform/sys.ts";
+import { sysPageURL } from "../../../platform/sys.ts";
 import {
   M_DrawCharacter,
   M_DrawPic,
@@ -430,7 +430,7 @@ function M_HostInBrowser(mapName: string) {
     );
     SCR_CenterPrint("Room code: " + room.id);
     // The address to share
-    history.replaceState(null, "", Sys_PageURL(room.id));
+    history.replaceState(null, "", sysPageURL(room.id));
   }).catch((e: HostRoomError) => {
     // A newer Start Game, or the game ending first, isn't a failure
     if (e instanceof Error && e.cancelled === true) return;
@@ -615,7 +615,7 @@ function M_GameOptions_Key(key: number) {
 
             conPrintf("Room created: " + roomInfo + "\n");
             // Update browser URL so user can share it
-            history.replaceState(null, "", Sys_PageURL(room.id));
+            history.replaceState(null, "", sysPageURL(room.id));
 
             // Dismiss the menu before connecting (like original Quake)
             setKeyDest(key_game);

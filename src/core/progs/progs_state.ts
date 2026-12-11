@@ -24,7 +24,7 @@
 // prSetStringsData (progs.ts), which keep prCode and prStringsSize in step
 // with them. Every other field is written directly.
 
-import { Sys_Error } from "../../platform/sys.ts";
+import { sysError } from "../../platform/sys.ts";
 import { PROTOCOL_ICARO } from "../common/protocol_defs.ts";
 import type { DDef, DFunction, DPrograms, DStatement } from "./pr_comp.ts";
 import type { Edict } from "./progs.ts";
@@ -383,7 +383,7 @@ export function prGlobalStruct(): GlobalVars {
  */
 export function prSwitchQCVM(nvm: Qcvm | null): void {
   if (nvm !== null && qcvm !== svQcvm) {
-    Sys_Error("PR_SwitchQCVM: A qcvm was already active");
+    sysError("PR_SwitchQCVM: A qcvm was already active");
   }
 
   setQcvm(nvm !== null ? nvm : svQcvm);
@@ -396,7 +396,7 @@ export function prSwitchQCVM(nvm: Qcvm | null): void {
  */
 export function prClearProgs(vm: Qcvm): void {
   if (vm === svQcvm) {
-    Sys_Error("PR_ClearProgs: the server's qcvm");
+    sysError("PR_ClearProgs: the server's qcvm");
   }
 
   Object.assign(vm, prNewQCVM(prNewEdictTable()));

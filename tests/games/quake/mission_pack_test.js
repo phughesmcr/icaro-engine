@@ -9,7 +9,7 @@ const pak = await import("../../../src/core/pak/pak.ts");
 const cmd = await import("../../../src/core/console/cmd.ts");
 const cvar = await import("../../../src/core/console/cvar.ts");
 const keys = await import("../../../src/core/keys/keys.ts");
-const input_port = await import("../../../src/platform/ports/input_port.ts");
+const inputPort = await import("../../../src/platform/ports/input_port.ts");
 import { sbar_state } from "../../../src/games/quake/sbar_state.ts";
 import { comArgsState } from "../../../src/core/common/com_args_state.ts";
 import {
@@ -174,7 +174,7 @@ Deno.test("COM_GameDirIsValid: one safe path component, not id1, a base or icaro
   for (
     const ok of ["mg1", "quoth", "My-Mod_2", "_x", "a".repeat(32), "icaro2"]
   ) {
-    assertEqual(sys.COM_GameDirIsValid(ok), true, ok);
+    assertEqual(sys.comGameDirIsValid(ok), true, ok);
   }
   for (
     const bad of [
@@ -198,7 +198,7 @@ Deno.test("COM_GameDirIsValid: one safe path component, not id1, a base or icaro
       undefined,
     ]
   ) {
-    assertEqual(sys.COM_GameDirIsValid(bad), false, String(bad));
+    assertEqual(sys.comGameDirIsValid(bad), false, String(bad));
   }
 });
 
@@ -474,25 +474,25 @@ Deno.test("game options menu: hipnotic and rogue episode and level lists, rogue 
     );
     // cursor to Episode (row 7), one episode on, then one level on
     gameOptionsKeys(
-      input_port.K_DOWNARROW,
-      input_port.K_DOWNARROW,
-      input_port.K_DOWNARROW,
-      input_port.K_DOWNARROW,
-      input_port.K_DOWNARROW,
-      input_port.K_DOWNARROW,
-      input_port.K_DOWNARROW,
-      input_port.K_RIGHTARROW,
-      input_port.K_DOWNARROW,
-      input_port.K_RIGHTARROW,
+      inputPort.K_DOWNARROW,
+      inputPort.K_DOWNARROW,
+      inputPort.K_DOWNARROW,
+      inputPort.K_DOWNARROW,
+      inputPort.K_DOWNARROW,
+      inputPort.K_DOWNARROW,
+      inputPort.K_DOWNARROW,
+      inputPort.K_RIGHTARROW,
+      inputPort.K_DOWNARROW,
+      inputPort.K_RIGHTARROW,
     );
     assertEqual(
       menu_gameoptions.M_StartLevel().name,
       "hip1m2",
       "Fortress of the Dead, second level",
     );
-    menu_dispatch.M_Keydown(input_port.K_UPARROW);
-    menu_dispatch.M_Keydown(input_port.K_LEFTARROW);
-    menu_dispatch.M_Keydown(input_port.K_LEFTARROW);
+    menu_dispatch.M_Keydown(inputPort.K_UPARROW);
+    menu_dispatch.M_Keydown(inputPort.K_LEFTARROW);
+    menu_dispatch.M_Keydown(inputPort.K_LEFTARROW);
     assertEqual(
       menu_gameoptions.M_StartLevel().name,
       "hipdm1",
@@ -502,7 +502,7 @@ Deno.test("game options menu: hipnotic and rogue episode and level lists, rogue 
     common.comInitArgv(["quake", "-rogue"]);
     menu.M_Init();
     assertEqual(menu_levels.M_NumEpisodes(), 4, "rogue episodes");
-    menu_dispatch.M_Keydown(input_port.K_LEFTARROW);
+    menu_dispatch.M_Keydown(inputPort.K_LEFTARROW);
     assertEqual(
       menu_gameoptions.M_StartLevel().name,
       "ctf1",
@@ -511,17 +511,17 @@ Deno.test("game options menu: hipnotic and rogue episode and level lists, rogue 
 
     // up to Teamplay (row 3); one step left from Off wraps to the last mode
     cvar.cvarSetValue("teamplay", 0);
-    for (let i = 0; i < 4; i++) menu_dispatch.M_Keydown(input_port.K_UPARROW);
-    menu_dispatch.M_Keydown(input_port.K_LEFTARROW);
+    for (let i = 0; i < 4; i++) menu_dispatch.M_Keydown(inputPort.K_UPARROW);
+    menu_dispatch.M_Keydown(inputPort.K_LEFTARROW);
     assertEqual(server.teamplay.value, 6, "rogue wraps to Three Team CTF");
 
     common.comInitArgv([]);
     cvar.cvarSetValue("teamplay", 0);
-    menu_dispatch.M_Keydown(input_port.K_LEFTARROW);
+    menu_dispatch.M_Keydown(inputPort.K_LEFTARROW);
     assertEqual(server.teamplay.value, 2, "id1 wraps to Friendly Fire");
   } finally {
     common.comInitArgv([]);
     cvar.cvarSetValue("teamplay", oldTeamplay);
-    keyState.keyDest = input_port.key_game;
+    keyState.keyDest = inputPort.key_game;
   }
 });

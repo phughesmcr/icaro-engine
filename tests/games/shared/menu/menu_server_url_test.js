@@ -7,7 +7,7 @@ import { keyState } from "../../../../src/core/keys/key_state.ts"; // The web mu
 const cmd = await import("../../../../src/core/console/cmd.ts");
 const common = await import("../../../../src/core/common/common.ts");
 const keys = await import("../../../../src/core/keys/keys.ts");
-const input_port = await import("../../../../src/platform/ports/input_port.ts");
+const inputPort = await import("../../../../src/platform/ports/input_port.ts");
 import { menu_state } from "../../../../src/games/shared/menu/menu_state.ts";
 const menu = await import("../../../../src/games/quake/menu.ts");
 const menu_dispatch = await import(
@@ -72,37 +72,37 @@ function resetExecuted() {
 
 Deno.test("Sys_ParseLobbyURL accepts wts://, https:// and wt:// hosts with an optional port", () => {
   assertEqual(
-    sys.Sys_ParseLobbyURL("wts://lobby.example:4433"),
+    sys.sysParseLobbyURL("wts://lobby.example:4433"),
     "https://lobby.example:4433",
     "wts",
   );
   assertEqual(
-    sys.Sys_ParseLobbyURL("https://lobby.example:4433/"),
+    sys.sysParseLobbyURL("https://lobby.example:4433/"),
     "https://lobby.example:4433",
     "https, trailing slash",
   );
   assertEqual(
-    sys.Sys_ParseLobbyURL("wt://Lobby.Example"),
+    sys.sysParseLobbyURL("wt://Lobby.Example"),
     "https://lobby.example",
     "wt, no port",
   );
   assertEqual(
-    sys.Sys_ParseLobbyURL("lobby.example:4433"),
+    sys.sysParseLobbyURL("lobby.example:4433"),
     "https://lobby.example:4433",
     "bare host",
   );
   assertEqual(
-    sys.Sys_ParseLobbyURL("https://[::1]:4433"),
+    sys.sysParseLobbyURL("https://[::1]:4433"),
     "https://[::1]:4433",
     "IPv6",
   );
   assertEqual(
-    sys.Sys_ParseLobbyURL("https://127.0.0.1:4433"),
+    sys.sysParseLobbyURL("https://127.0.0.1:4433"),
     "https://127.0.0.1:4433",
     "IPv4",
   );
   assertEqual(
-    sys.Sys_ParseLobbyURL("wts://my_lobby.example"),
+    sys.sysParseLobbyURL("wts://my_lobby.example"),
     "https://my_lobby.example",
     "underscore",
   );
@@ -131,23 +131,23 @@ Deno.test("Sys_ParseLobbyURL refuses anything that is not a plain lobby host", (
     "",
   ];
   for (const raw of bad) {
-    assertEqual(sys.Sys_ParseLobbyURL(raw), null, JSON.stringify(raw));
+    assertEqual(sys.sysParseLobbyURL(raw), null, JSON.stringify(raw));
   }
 });
 
 Deno.test("Sys_ParseLobbyURL accepts a WebSocket lobby with a plain path, and nothing unsafe", () => {
   assertEqual(
-    sys.Sys_ParseLobbyURL("wss://quake.example/mp"),
+    sys.sysParseLobbyURL("wss://quake.example/mp"),
     "wss://quake.example/mp",
     "tunnel prefix",
   );
   assertEqual(
-    sys.Sys_ParseLobbyURL("wss://quake.example/mp/"),
+    sys.sysParseLobbyURL("wss://quake.example/mp/"),
     "wss://quake.example/mp",
     "trailing slash",
   );
   assertEqual(
-    sys.Sys_ParseLobbyURL("WS://127.0.0.1:4433"),
+    sys.sysParseLobbyURL("WS://127.0.0.1:4433"),
     "ws://127.0.0.1:4433",
     "ws, no path",
   );
@@ -163,24 +163,24 @@ Deno.test("Sys_ParseLobbyURL accepts a WebSocket lobby with a plain path, and no
     "wss://a.example\\mp",
   ];
   for (const raw of bad) {
-    assertEqual(sys.Sys_ParseLobbyURL(raw), null, JSON.stringify(raw));
+    assertEqual(sys.sysParseLobbyURL(raw), null, JSON.stringify(raw));
   }
 });
 
 Deno.test("Sys_LobbyURL falls back to localhost only when ?server= is absent", async () => {
   await withGlobals({ location: fakeLocation("?room=AB12") }, () => {
-    assertEqual(sys.Sys_LobbyURL(), sys.SYS_DEFAULT_LOBBY, "no server");
+    assertEqual(sys.sysLobbyURL(), sys.SYS_DEFAULT_LOBBY, "no server");
   });
   await withGlobals({
     location: fakeLocation("?room=x&server=%22;bind%20w%20quit;%22"),
   }, () => {
-    assertEqual(sys.Sys_LobbyURL(), null, "crafted server");
+    assertEqual(sys.sysLobbyURL(), null, "crafted server");
   });
   await withGlobals({
     location: fakeLocation("?server=wts%3A%2F%2Flobby.example%3A4433"),
   }, () => {
     assertEqual(
-      sys.Sys_LobbyURL(),
+      sys.sysLobbyURL(),
       "https://lobby.example:4433",
       "encoded wts server",
     );
@@ -193,7 +193,7 @@ Deno.test("Sys_ConnectURL output stays one connect argument through the command 
 
   const lobby = "https://lobby.example:4433";
   const room = 'x";bind w quit;"\nbind a quit';
-  const connectUrl = sys.Sys_ConnectURL(lobby, room, null);
+  const connectUrl = sys.sysConnectURL(lobby, room, null);
   cmd.cbufAddText('connect "' + connectUrl + '"\n');
   cmd.cbufExecute();
 
@@ -209,19 +209,19 @@ Deno.test("Sys_ConnectURL output stays one connect argument through the command 
   );
 
   assertEqual(
-    sys.Sys_ConnectURL(lobby, "AB12CD", null),
+    sys.sysConnectURL(lobby, "AB12CD", null),
     "wts://lobby.example:4433?room=AB12CD",
     "lobby join",
   );
   assertEqual(
-    sys.Sys_ConnectURL(lobby, null, 4434),
+    sys.sysConnectURL(lobby, null, 4434),
     "wts://lobby.example:4434",
     "room server port",
   );
-  assertEqual(sys.Sys_ConnectURL(lobby, null, 0), null, "port 0");
-  assertEqual(sys.Sys_ConnectURL(lobby, null, NaN), null, "port NaN");
+  assertEqual(sys.sysConnectURL(lobby, null, 0), null, "port 0");
+  assertEqual(sys.sysConnectURL(lobby, null, NaN), null, "port NaN");
   assertEqual(
-    sys.Sys_ConnectURL('https://a";bind w quit;"', "AB12CD", null),
+    sys.sysConnectURL('https://a";bind w quit;"', "AB12CD", null),
     null,
     "crafted lobby",
   );
@@ -234,12 +234,12 @@ Deno.test("Sys_PageURL keeps game=, a valid server= and transport=, adds room= a
     ),
   }, () => {
     assertEqual(
-      sys.Sys_PageURL("AB12"),
+      sys.sysPageURL("AB12"),
       "https://example.test/play/?room=AB12&game=rogue&server=wts%3A%2F%2Flobby.example%3A4433",
       "room, game and server",
     );
     assertEqual(
-      sys.Sys_PageURL(null),
+      sys.sysPageURL(null),
       "https://example.test/play/?game=rogue&server=wts%3A%2F%2Flobby.example%3A4433",
       "cleared room keeps server",
     );
@@ -248,14 +248,14 @@ Deno.test("Sys_PageURL keeps game=, a valid server= and transport=, adds room= a
     location: fakeLocation("?server=%22;bind%20w%20quit;%22&room=OLD1"),
   }, () => {
     assertEqual(
-      sys.Sys_PageURL("AB12"),
+      sys.sysPageURL("AB12"),
       "https://example.test/play/?room=AB12",
       "invalid server dropped",
     );
   });
   await withGlobals({ location: fakeLocation("?room=OLD1") }, () => {
     assertEqual(
-      sys.Sys_PageURL(null),
+      sys.sysPageURL(null),
       "https://example.test/play/",
       "nothing kept",
     );
@@ -267,7 +267,7 @@ Deno.test("Sys_PageURL keeps game=, a valid server= and transport=, adds room= a
     ),
   }, () => {
     assertEqual(
-      sys.Sys_PageURL("AB12"),
+      sys.sysPageURL("AB12"),
       "https://example.test/play/?room=AB12&server=wss%3A%2F%2Fexample.test%2Fmp&transport=ws",
       "server and transport",
     );
@@ -311,11 +311,11 @@ function initMenu() {
     TC_BindClient({
       netCreateRoom: fakeCreateRoom,
       netMultiplayerAvailable: () => true,
-      netLobbyServer: () => sys.Sys_LobbyURL(),
+      netLobbyServer: () => sys.sysLobbyURL(),
       netRoomURL: (lobby, room) =>
         room.port != null ?
-          sys.Sys_ConnectURL(lobby, null, Number(room.port)) :
-          sys.Sys_ConnectURL(lobby, room.id, null),
+          sys.sysConnectURL(lobby, null, Number(room.port)) :
+          sys.sysConnectURL(lobby, room.id, null),
     });
     menuReady = true;
   }
@@ -336,8 +336,8 @@ Deno.test("Start Game ignores a second Enter while the room request is in flight
   await withGlobals(startGameGlobals(), async () => {
     try {
       initMenu();
-      menu_dispatch.M_Keydown(input_port.K_ENTER);
-      menu_dispatch.M_Keydown(input_port.K_ENTER);
+      menu_dispatch.M_Keydown(inputPort.K_ENTER);
+      menu_dispatch.M_Keydown(inputPort.K_ENTER);
       assertEqual(createCalls.length, 1, "one create request");
       assertEqual(
         createCalls[0].serverUrl,
@@ -356,14 +356,14 @@ Deno.test("Start Game ignores a second Enter while the room request is in flight
         "connect to the room server",
       );
       assertEqual(menu_state.m_state, menu_state_ns.m_none, "menu closed");
-      assertEqual(keyState.keyDest, input_port.key_game, "in game");
+      assertEqual(keyState.keyDest, inputPort.key_game, "in game");
       assertEqual(
         pageUrls[0],
         "https://example.test/play/?room=AB12CD&server=wts%3A%2F%2Flobby.example%3A4433",
         "share link keeps server",
       );
     } finally {
-      keyState.keyDest = input_port.key_game;
+      keyState.keyDest = inputPort.key_game;
     }
   });
 });
@@ -372,8 +372,8 @@ Deno.test("Start Game drops a room reply that arrives after Escape", async () =>
   await withGlobals(startGameGlobals(), async () => {
     try {
       initMenu();
-      menu_dispatch.M_Keydown(input_port.K_ENTER);
-      menu_dispatch.M_Keydown(input_port.K_ESCAPE);
+      menu_dispatch.M_Keydown(inputPort.K_ENTER);
+      menu_dispatch.M_Keydown(inputPort.K_ESCAPE);
       assertEqual(
         menu_state.m_state,
         menu_state_ns.m_multiplayer,
@@ -391,14 +391,14 @@ Deno.test("Start Game drops a room reply that arrives after Escape", async () =>
         menu_state_ns.m_multiplayer,
         "still on the multiplayer menu",
       );
-      assertEqual(keyState.keyDest, input_port.key_menu, "still in the menu");
+      assertEqual(keyState.keyDest, inputPort.key_menu, "still in the menu");
 
       // Back on Start Game, Enter sends a new request.
       cmd.cmdExecuteString("menu_gameoptions");
-      menu_dispatch.M_Keydown(input_port.K_ENTER);
+      menu_dispatch.M_Keydown(inputPort.K_ENTER);
       assertEqual(createCalls.length, 2, "new request after returning");
     } finally {
-      keyState.keyDest = input_port.key_game;
+      keyState.keyDest = inputPort.key_game;
     }
   });
 });
@@ -407,7 +407,7 @@ Deno.test("a failed Start Game stays on the menu and lets Enter try again", asyn
   await withGlobals(startGameGlobals(), async () => {
     try {
       initMenu();
-      menu_dispatch.M_Keydown(input_port.K_ENTER);
+      menu_dispatch.M_Keydown(inputPort.K_ENTER);
       createCalls[0].d.reject(new Error("Room creation timed out"));
       await settle();
       cmd.cbufExecute();
@@ -418,12 +418,12 @@ Deno.test("a failed Start Game stays on the menu and lets Enter try again", asyn
         menu_state_ns.m_gameoptions,
         "still on Start Game",
       );
-      assertEqual(keyState.keyDest, input_port.key_menu, "still in the menu");
+      assertEqual(keyState.keyDest, inputPort.key_menu, "still in the menu");
 
-      menu_dispatch.M_Keydown(input_port.K_ENTER);
+      menu_dispatch.M_Keydown(inputPort.K_ENTER);
       assertEqual(createCalls.length, 2, "Enter works again");
     } finally {
-      keyState.keyDest = input_port.key_game;
+      keyState.keyDest = inputPort.key_game;
     }
   });
 });
@@ -446,7 +446,7 @@ Deno.test("Start Game sends the Game Options rows in the room request", async ()
       cvar.cvarSet("skill", "3");
       cvar.cvarSet("fraglimit", "40");
       cvar.cvarSet("timelimit", "15");
-      menu_dispatch.M_Keydown(input_port.K_ENTER);
+      menu_dispatch.M_Keydown(inputPort.K_ENTER);
       assertEqual(createCalls.length, 1, "one create request");
       assertEqual(
         JSON.stringify(createCalls[0].config.options),
@@ -461,7 +461,7 @@ Deno.test("Start Game sends the Game Options rows in the room request", async ()
       );
     } finally {
       for (const [n, v] of saved) cvar.cvarSet(n, v);
-      keyState.keyDest = input_port.key_game;
+      keyState.keyDest = inputPort.key_game;
     }
   });
 });
@@ -472,7 +472,7 @@ Deno.test("Start Game refuses an invalid ?server= without sending a request", as
   await withGlobals(globals, async () => {
     try {
       initMenu();
-      menu_dispatch.M_Keydown(input_port.K_ENTER);
+      menu_dispatch.M_Keydown(inputPort.K_ENTER);
       await settle();
       cmd.cbufExecute();
 
@@ -488,7 +488,7 @@ Deno.test("Start Game refuses an invalid ?server= without sending a request", as
         "still on Start Game",
       );
     } finally {
-      keyState.keyDest = input_port.key_game;
+      keyState.keyDest = inputPort.key_game;
     }
   });
 });
@@ -497,7 +497,7 @@ Deno.test("a refused Start Game takes the loading plaque down", async () => {
   await withGlobals(startGameGlobals(), async () => {
     try {
       initMenu();
-      menu_dispatch.M_Keydown(input_port.K_ENTER);
+      menu_dispatch.M_Keydown(inputPort.K_ENTER);
       // scrBeginLoadingPlaque sets this only in a running game
       scr_state.scr_disabled_for_loading = true;
       createCalls[0].d.reject(new Error("This lobby can't start rooms."));
@@ -505,7 +505,7 @@ Deno.test("a refused Start Game takes the loading plaque down", async () => {
       assertEqual(scr_state.scr_disabled_for_loading, false, "plaque down");
     } finally {
       scr_state.scr_disabled_for_loading = false;
-      keyState.keyDest = input_port.key_game;
+      keyState.keyDest = inputPort.key_game;
     }
   });
 });

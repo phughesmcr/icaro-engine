@@ -6,15 +6,15 @@
 // datagram lane and WebSocket's bufferedAmount and ack-lag gate are different
 // transports.
 
-import { Sys_Printf } from "../src/platform/sys.ts";
+import { sysPrintf } from "../src/platform/sys.ts";
 import {
-  net_message,
+  netMessage,
   type NetReceived,
   type QSocket,
 } from "../src/platform/net/net_framing.ts";
 import {
-  NetChannel_EnsureSequencer,
   type NetChannel_Sequencer,
+  netChannelEnsureSequencer,
   type PendingPacket,
 } from "../src/platform/net/net_channel.ts";
 import { createSessionSlots } from "./session_slots.ts";
@@ -93,7 +93,7 @@ export class ServerAccept<C extends ServerConnection> {
    */
   reserve(ip: string, address: string): SessionReservation | null {
     if (this.handshakes.total() >= this.maxHandshaking) {
-      Sys_Printf(
+      sysPrintf(
         "Rejecting %s: %d sessions already handshaking\n",
         address,
         this.handshakes.total(),
@@ -102,7 +102,7 @@ export class ServerAccept<C extends ServerConnection> {
     }
     const session = this.sessions.reserve(ip);
     if (session === null) {
-      Sys_Printf(
+      sysPrintf(
         "Rejecting %s: %d sessions already open from %s\n",
         address,
         this.sessions.countFor(ip),
@@ -142,7 +142,7 @@ export class ServerAccept<C extends ServerConnection> {
       conn.pendingAcceptTimer = null;
       const idx = this.pending.indexOf(sock);
       if (idx === -1 || sock.driverdata !== conn) return;
-      Sys_Printf("Connection %s was never accepted, closing\n", conn.address);
+      sysPrintf("Connection %s was never accepted, closing\n", conn.address);
       this.pending.splice(idx, 1);
       sock.driverdata = null;
       conn.sock = null;
@@ -159,7 +159,7 @@ export class ServerAccept<C extends ServerConnection> {
       const conn = this.conn(sock);
       if (conn === null || !conn.connected) {
         // Died before the server took it: free the socket here
-        Sys_Printf("Skipped disconnected socket in pending queue\n");
+        sysPrintf("Skipped disconnected socket in pending queue\n");
         sock.driverdata = null;
         if (conn !== null) {
           conn.sock = null;
@@ -187,18 +187,18 @@ export class ServerAccept<C extends ServerConnection> {
     const conn = this.conn(sock);
     if (conn === null) return -1;
 
-    const seq = NetChannel_EnsureSequencer(conn);
+    const seq = netChannelEnsureSequencer(conn);
     if (!conn.connected && seq.pendingCount === 0) return -1;
 
     for (;;) {
       const next = seq.nextPacket(sock, this.onAfterShift, conn);
       if (next === null) break;
 
-      if (next.payload.length > net_message.maxsize) {
+      if (next.payload.length > netMessage.maxsize) {
         if (!next.reliable) {
           if (!conn.oversizedInboundLogged) {
             conn.oversizedInboundLogged = true;
-            Sys_Printf(
+            sysPrintf(
               "Dropping oversized message (%d bytes) from %s\n",
               next.payload.length,
               conn.address,
@@ -206,7 +206,7 @@ export class ServerAccept<C extends ServerConnection> {
           }
           continue;
         }
-        Sys_Printf(
+        sysPrintf(
           "Oversized reliable message (%d bytes) from %s, disconnecting\n",
           next.payload.length,
           conn.address,
@@ -216,8 +216,8 @@ export class ServerAccept<C extends ServerConnection> {
         return -1;
       }
 
-      net_message.data.set(next.payload, 0);
-      net_message.cursize = next.payload.length;
+      netMessage.data.set(next.payload, 0);
+      netMessage.cursize = next.payload.length;
       sock.lastMessageTime = performance.now() / 1000;
       return next.reliable ? 1 : 2;
     }

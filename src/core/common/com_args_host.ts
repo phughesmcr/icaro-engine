@@ -7,7 +7,7 @@
  * @module
  */
 
-import { COM_GameDirIsValid } from "../../platform/sys.ts";
+import { comGameDirIsValid } from "../../platform/sys.ts";
 import { type ComArgsState, createComArgsState } from "./com_args_state.ts";
 import type { GameContent, MissionPack } from "../game/game_module.ts";
 
@@ -61,7 +61,7 @@ export class CommandArgs {
     for (let i = 1; i < argv.length - 1; i++) {
       if (argv[i] !== "-game") continue;
       const dir = argv[i + 1];
-      if (COM_GameDirIsValid(dir) === false) continue;
+      if (comGameDirIsValid(dir) === false) continue;
       const lower = dir.toLowerCase();
       if (dirs.some((d) => d.toLowerCase() === lower)) continue;
       dirs.push(dir);
