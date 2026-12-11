@@ -26,6 +26,10 @@ LibreQuake only.
 - A room hosted in the server Worker (`?listen=4`): the host predicts, with a
   mean prediction error of 0.01 units (95th percentile 0.10) over three
   seconds of walking, turning and jumping.
+- On a Galaxy S25 Ultra (Chrome 158, WebGPU), LibreQuake holds 60 frames a
+  second, touch, sound, menus and rotation work, and the phone hosts a room
+  that a laptop joins over WebRTC: ping 19 ms, no loss, both sides predicting.
+  The room kept running for 20 s with the phone on its home screen.
 - One bug: with no audio output, every sound prints
   `CL_ParseStartSoundPacket: sound_num N not precached` on screen.
 
@@ -115,6 +119,37 @@ rename work. It didn't appear here: not while playing on WebGL2, not after
 `icaro.screen_rgba`, and not in the `dev-run` logs. It most likely comes from
 a screen readback by a tool, which Chromium reports as a GPU stall.
 
+## Galaxy S25 Ultra
+
+A Samsung Galaxy S25 Ultra (Android 17, Chrome 158, 8 cores) on USB, with
+`adb reverse` for the `static` server and the lobby and Chrome's remote
+debugging for `window.icaro`. Same commit, LibreQuake.
+
+- **Single player**, `?base=librequake&map=lq_e1m1`: WebGPU, the canvas at
+  1782 x 822 in landscape (`r_scale 1`, `vid_quality 3`). Five seconds of
+  frames: 60 a second, median 16.6 ms, 99th percentile 16.8 ms, none over
+  33 ms. The only console errors were the `pak2.pak` probes. The player played
+  it by touch: moving, looking, FIRE, JUMP, WPN and DOWN, the pause menu,
+  rotating to portrait and back, and sound after the first tap. All worked.
+- **The phone hosts**: Multiplayer, New Game, Host on: This browser, Listed:
+  Private, on the local WebSocket lobby (`?server=ws://localhost:4433/mp`,
+  confirmed at the prompt). The server ran in the server Worker. The desktop
+  pane joined by the room's link over WebRTC on the same Wi-Fi, then both
+  walked, turned and jumped for ten seconds at once:
+
+  | | prediction error mean / p95 | view correction mean | remote step mean / p95 |
+  | --- | --- | --- | --- |
+  | phone, host | 0.05 / 0.13 | 0.01 | 0.51 / 4.48 |
+  | laptop, guest | 0.02 / 0.08 | 0.01 | 1.24 / 4.85 |
+
+  The guest's `ping` was 19 ms, with no loss or choke. The phone held 60 frames
+  a second while hosting, at a battery temperature of 28.5 °C.
+- **Host on the home screen**: the phone was sent to its home screen for 20 s
+  and brought back. The guest, sampling once a second, saw the server's time
+  move 1.00 s each second throughout and stayed connected.
+- The page shows an ENTER VR button on the phone, since Chrome reports
+  `immersive-vr` support there. It was left alone.
+
 ## Candidate follow-ups
 
 - **"not precached" messages with no audio output**
@@ -123,18 +158,18 @@ a screen readback by a tool, which Chromium reports as a GPU stall.
   `src/core/agent/agent_core.ts`). `sPrecacheSound` returns null when there is
   no audio output (`nosound 1`, a muted or headless browser, or before a
   gesture unlocks audio), and the parsers then print a line per sound, which
-  shows in the notify area. id's `cl_parse.c` prints nothing there. A fix is
-  in progress in its own PR.
+  shows in the notify area. id's `cl_parse.c` prints nothing there. Fixed in
+  #995.
 - **LibreQuake's missing `sound/player/slimbrn2.wav`**: `start` prints
   "Couldn't load sound/player/slimbrn2.wav". Content, not engine.
 
 ## Not verified
 
-- A device slow enough for the adaptive cap to step down; real phones and
-  headsets.
-- Safari and Firefox; a GPU other than the Mac's.
-- A room with a second, remote player while the host moves (the
-  `netplay-browser` tool covers a guest, with the host standing still).
-- Live WebTransport, and a lobby other than none.
+- A device slow enough for the adaptive cap to step down: a low or mid-range
+  phone, an iPhone, headsets.
+- Safari and Firefox; GPUs other than the Mac's and the S25 Ultra's.
+- A phone host over cellular or behind a locked screen, or hidden for longer
+  than 20 s; TURN.
+- Live WebTransport, and a deployed lobby.
 - The 2021 rerelease and other mods than AD.
-- Audio: every session here ran muted or without audio output.
+- Audio on the Mac: those sessions ran muted. On the phone, sound was heard.

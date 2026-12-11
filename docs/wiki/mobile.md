@@ -51,8 +51,9 @@ The roadmap's confirmed bugs are fixed: B1 #180, B2 #210, B3 #208, B4 and B8
 - Only a flagship Android phone has been tried (Galaxy S25 Ultra): no low or
   mid-range phone, and no iOS device. (unchecked)
 - Not tried on a phone: installing and a second launch, how vibration feels,
-  audible sound, touch menus, reconnect, context loss, shader warm-up, quality
-  presets, battery, or heat over more than five minutes. (unchecked)
+  reconnect, context loss, shader warm-up, quality presets, battery, or heat
+  over more than five minutes. Sound and the touch menus work on the S25 Ultra
+  ([browser-check-2026-12-11](../browser-check-2026-12-11.md)). (unchecked)
 - Tier 3 items 18 to 21 and 24 were checked only in emulation. (unchecked)
 - Reconnect to a lobby room, a real change of network and an iOS freeze haven't
   been tried. (unchecked)
