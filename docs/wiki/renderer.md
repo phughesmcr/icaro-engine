@@ -28,6 +28,7 @@ particles follow Quakespasm-Spiked's `r_part_fte.c` in full.
 | Scrolling sky computed per pixel (no sky ripples at `gl_subdivide_size` seams) | IW | done | #1041 |
 | `r_softemu`, `r_scale`, `r_showtris`, `r_showbboxes` | IW | done | #289 |
 | Player colours on any alias entity whose `colormap` names a player (corpses), kept when the player leaves | QSS | done | #1045 |
+| Fat PVS of the view origin in a leaf with a liquid surface (no seeing through walls at a waterline) | QS, IW | done | #1047 |
 | Alpha edge fix on `MF_HOLEY` skins, 8-bit sprites and replacement textures | QS, IW | partial | only world fences and 32-bit sprites have it |
 | `.pcx` and `.jpeg` images, and skybox faces in any image format | QS, IW, QSS | done | #973 |
 | `.lmp` and `.dds` images | IW, QSS | missing | |
