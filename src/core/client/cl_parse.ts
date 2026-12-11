@@ -22,7 +22,7 @@ import {
 import { clLerpAddSnapshot } from "./cl_lerp.ts";
 import {
   ENTALPHA_DEFAULT,
-  ENTALPHA_ENCODE,
+  entAlphaEncode,
   Entity,
   EntityState,
   ENTSCALE_DEFAULT,
@@ -1463,7 +1463,7 @@ export function clParseUpdate(bits: number): void {
     const a = msgReadFloat();
     const b = msgReadFloat(); // alpha
     if (a === 2) msgReadFloat(); // fullbright, which QuakeSpasm drops too
-    ent.alpha = ENTALPHA_ENCODE(b);
+    ent.alpha = entAlphaEncode(b);
   }
 
   if (forcelink) {

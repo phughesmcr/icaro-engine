@@ -8,7 +8,7 @@ const THREE = await import("three");
 const { rEntAlphaApplyMesh, rEntAlphaIsClone } = await import(
   "../../src/render/gl_entalpha.ts"
 );
-const { ENTALPHA_DEFAULT, ENTALPHA_ONE, ENTALPHA_ENCODE, ENTALPHA_DECODE } =
+const { ENTALPHA_DEFAULT, ENTALPHA_ONE, entAlphaEncode, entAlphaDecode } =
   await import("../../src/games/shared/protocol.ts");
 
 // The shim's Material has no clone(); this stands in for AliasMaterial
@@ -55,7 +55,7 @@ Deno.test("R_EntAlpha_ApplyMesh blends alias models and follows in-place skin ch
   rEntAlphaApplyMesh(e, mesh);
   assertEqual(mesh.material, base, "opaque keeps the base");
 
-  e.alpha = ENTALPHA_ENCODE(0.5);
+  e.alpha = entAlphaEncode(0.5);
   rEntAlphaApplyMesh(e, mesh);
   const clone = mesh.material;
   if (clone === base) {
@@ -64,7 +64,7 @@ Deno.test("R_EntAlpha_ApplyMesh blends alias models and follows in-place skin ch
   assertEqual(rEntAlphaIsClone(clone), true, "R_EntAlpha_IsClone");
   assertEqual(rEntAlphaIsClone(base), false, "base is not a clone");
   assertEqual(clone.transparent, true, "transparent");
-  assertEqual(clone.opacity, ENTALPHA_DECODE(e.alpha), "opacity");
+  assertEqual(clone.opacity, entAlphaDecode(e.alpha), "opacity");
   assertEqual(clone.depthWrite, false, "GLS_NO_ZWRITE");
   assertEqual(clone.side, THREE.DoubleSide, "no back face culling");
   assertEqual(base.transparent, false, "the shared base is left alone");
@@ -97,7 +97,7 @@ Deno.test("R_EntAlpha_ApplyMesh blends alias models and follows in-place skin ch
   // opacity * texel alpha, so the threshold scales with the opacity
   assertEqual(
     clone.alphaTest,
-    0.666 * ENTALPHA_DECODE(e.alpha),
+    0.666 * entAlphaDecode(e.alpha),
     "clone follows alphaTest, scaled by its opacity",
   );
   assertEqual(

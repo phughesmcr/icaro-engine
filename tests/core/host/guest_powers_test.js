@@ -119,7 +119,7 @@ async function setupOnce() {
     c.message.data = c.msgbuf;
     c.message.maxsize = c.msgbuf.length;
     c.message.allowoverflow = true;
-    c.edict = progs.EDICT_NUM(i + 1);
+    c.edict = progs.prEdictNum(i + 1);
     c.name = names[i];
   }
 }

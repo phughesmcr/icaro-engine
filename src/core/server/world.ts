@@ -42,7 +42,7 @@ import {
 } from "../common/engine_defs.ts";
 import { pr_checkextension } from "../progs/pr_builtins.ts";
 import { prExecuteProgram } from "../progs/pr_exec.ts";
-import { EDICT_TO_PROG, PROG_TO_EDICT } from "../progs/progs.ts";
+import { prEdictToProg, prProgToEdict } from "../progs/progs.ts";
 import { prGlobalStruct } from "../progs/progs_state.ts";
 import type { Edict } from "../progs/progs.ts";
 import type { MLeaf, MNode, Model } from "../model/mod_types.ts";
@@ -578,8 +578,8 @@ export function svTouchLinks(ent: Edict): void {
       const globals = prGlobalStruct();
       const oldSelf = globals.self;
       const oldOther = globals.other;
-      globals.self = EDICT_TO_PROG(touch);
-      globals.other = EDICT_TO_PROG(ent);
+      globals.self = prEdictToProg(touch);
+      globals.other = prEdictToProg(ent);
       globals.time = sv.time;
       prExecuteProgram(touch.v.touch);
       globals.self = oldSelf;
@@ -1615,14 +1615,14 @@ function svClipToLinks(node: AreaNode, clip: MoveClip): void {
       // don't clip against own missiles. As id, no zero test: an owner of 0
       // is the world, so a trace that ignores the world passes every entity
       // with no owner. FTEQW (World_Move) hits them instead.
-      if (PROG_TO_EDICT(touch._intView[EV_OWNER]) === passedict) {
+      if (prProgToEdict(touch._intView[EV_OWNER]) === passedict) {
         l = next;
         continue;
       }
 
       // don't clip against owner
       const passOwner = passedict._intView[EV_OWNER];
-      if (passOwner !== 0 && PROG_TO_EDICT(passOwner) === touch) {
+      if (passOwner !== 0 && prProgToEdict(passOwner) === touch) {
         l = next;
         continue;
       }
@@ -1818,11 +1818,11 @@ function svClipToLagged(
 
     if (passedict) {
       // as svClipToLinks
-      if (PROG_TO_EDICT(touch._intView[EV_OWNER]) === passedict) {
+      if (prProgToEdict(touch._intView[EV_OWNER]) === passedict) {
         continue;
       }
       const passOwner = passedict._intView[EV_OWNER];
-      if (passOwner !== 0 && PROG_TO_EDICT(passOwner) === touch) {
+      if (passOwner !== 0 && prProgToEdict(passOwner) === touch) {
         continue;
       }
     }

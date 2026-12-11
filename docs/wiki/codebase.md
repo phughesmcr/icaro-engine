@@ -113,7 +113,7 @@ updates the adapter first. The deeper pass on Three.js is a
 
 | Project | Status | Notes |
 | --- | --- | --- |
-| Rename the remaining areas to TypeScript names | done | see the table above; C macro names (`G_FLOAT`, `EDICT_NUM`, `BOX_ON_PLANE_SIDE`) keep their capitals (last area: #993) |
+| Rename the remaining areas to TypeScript names | done | see the table above; the progs accessors and entity alpha/scale helpers (`G_FLOAT`, `EDICT_NUM`, `ENTALPHA_ENCODE`) are `prGlobalFloat`, `prEdictNum`, `entAlphaEncode`; protocol constants keep their capitals (last area: #993) |
 
 ## Decisions
 

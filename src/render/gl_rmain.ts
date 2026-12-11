@@ -86,7 +86,7 @@ import {
 import {
   ENTALPHA_ZERO,
   Entity,
-  ENTSCALE_DECODE,
+  entScaleDecode,
   MAX_DLIGHTS,
 } from "../core/common/engine_defs.ts";
 import {
@@ -1422,7 +1422,7 @@ function rDrawSpriteModel(e: RenderEntity): void {
     ry = _spriteVRight[1],
     rz = _spriteVRight[2];
   // QuakeSpasm r_sprite.c: the frame's edges times ENTSCALE_DECODE(e->scale)
-  const scale = ENTSCALE_DECODE(e.scale);
+  const scale = entScaleDecode(e.scale);
   const l = frame.left * scale, r = frame.right * scale;
   const u = frame.up * scale, d = frame.down * scale;
 

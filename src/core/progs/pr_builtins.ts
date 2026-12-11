@@ -33,13 +33,13 @@ import {
   OFS_RETURN,
 } from "./pr_comp.ts";
 import {
-  G_EDICTNUM,
-  G_FLOAT,
-  G_FLOAT_SET,
-  G_INT,
-  G_INT_SET,
-  G_STRING,
-  G_VECTOR,
+  prGlobalEdictNum,
+  prGlobalFloat,
+  prGlobalInt,
+  prGlobalString,
+  prGlobalVector,
+  prSetGlobalFloat,
+  prSetGlobalInt,
   prSetTempString,
   prUnzoneString,
   prZoneString,
@@ -77,7 +77,7 @@ function pfGetStringArg(idx: number, offset: number): string {
   if (idx < 0 || idx >= qcvm.prArgc) {
     return "";
   }
-  return locGetString(G_STRING(OFS_PARM0 + idx * 3));
+  return locGetString(prGlobalString(OFS_PARM0 + idx * 3));
 }
 
 // Ironwail's PF_VarString: resolves 2021 rerelease "$key" strings, and fills
@@ -89,7 +89,7 @@ export function pfVarString(first: number): string {
     return "";
   }
 
-  const format = locGetString(G_STRING(OFS_PARM0 + first * 3));
+  const format = locGetString(prGlobalString(OFS_PARM0 + first * 3));
   if (locHasPlaceholders(format)) {
     return locFormat(format, pfGetStringArg, first + 1);
   }
@@ -97,7 +97,7 @@ export function pfVarString(first: number): string {
   // Use array.join() instead of string concatenation to avoid O(n²) allocations
   const parts = [format];
   for (let i = first + 1; i < qcvm.prArgc; i++) {
-    parts.push(locGetString(G_STRING(OFS_PARM0 + i * 3)));
+    parts.push(locGetString(prGlobalString(OFS_PARM0 + i * 3)));
   }
 
   return parts.join("");
@@ -108,13 +108,13 @@ export function pfVarString(first: number): string {
  * @see WinQuake/pr_cmds.c PF_normalize
  */
 export function pfNormalize(): void {
-  const value1 = G_VECTOR(OFS_PARM0);
+  const value1 = prGlobalVector(OFS_PARM0);
 
   let len = value1[0] * value1[0] + value1[1] * value1[1] +
     value1[2] * value1[2];
   len = Math.sqrt(len);
 
-  const ret = G_VECTOR(OFS_RETURN);
+  const ret = prGlobalVector(OFS_RETURN);
   if (len === 0) {
     ret[0] = ret[1] = ret[2] = 0;
   } else {
@@ -130,13 +130,13 @@ export function pfNormalize(): void {
  * @see WinQuake/pr_cmds.c PF_vlen
  */
 export function pfVlen(): void {
-  const value1 = G_VECTOR(OFS_PARM0);
+  const value1 = prGlobalVector(OFS_PARM0);
 
   let len = value1[0] * value1[0] + value1[1] * value1[1] +
     value1[2] * value1[2];
   len = Math.sqrt(len);
 
-  G_FLOAT_SET(OFS_RETURN, len);
+  prSetGlobalFloat(OFS_RETURN, len);
 }
 
 /**
@@ -144,7 +144,7 @@ export function pfVlen(): void {
  * @see WinQuake/pr_cmds.c PF_vectoyaw
  */
 export function pfVectoyaw(): void {
-  const value1 = G_VECTOR(OFS_PARM0);
+  const value1 = prGlobalVector(OFS_PARM0);
   let yaw;
 
   if (value1[1] === 0 && value1[0] === 0) {
@@ -156,7 +156,7 @@ export function pfVectoyaw(): void {
     }
   }
 
-  G_FLOAT_SET(OFS_RETURN, yaw);
+  prSetGlobalFloat(OFS_RETURN, yaw);
 }
 
 /**
@@ -170,11 +170,15 @@ export function pfVectoyaw(): void {
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_ext_vectoangles
  */
 export function pfVectoangles(): void {
-  const value1 = G_VECTOR(OFS_PARM0);
+  const value1 = prGlobalVector(OFS_PARM0);
   let yaw, pitch;
 
   if (qcvm.prArgc >= 2) {
-    pfVectorAnglesUp(value1, G_VECTOR(OFS_PARM1), G_VECTOR(OFS_RETURN));
+    pfVectorAnglesUp(
+      value1,
+      prGlobalVector(OFS_PARM1),
+      prGlobalVector(OFS_RETURN),
+    );
     return;
   }
 
@@ -198,9 +202,9 @@ export function pfVectoangles(): void {
     }
   }
 
-  G_FLOAT_SET(OFS_RETURN, pitch);
-  G_FLOAT_SET(OFS_RETURN + 1, yaw);
-  G_FLOAT_SET(OFS_RETURN + 2, 0);
+  prSetGlobalFloat(OFS_RETURN, pitch);
+  prSetGlobalFloat(OFS_RETURN + 1, yaw);
+  prSetGlobalFloat(OFS_RETURN + 2, 0);
 }
 
 // Quakespasm-Spiked's VectorAngles, with the pitch negated as
@@ -241,7 +245,7 @@ function pfVectorAnglesUp(
 export function pfRandom(): void {
   // The C returns ( rand() & 0x7fff ) / (float)0x7fff; sysRandom keeps the
   // port's 0 <= num < 1 and can be seeded (see sysSetRandomSeed)
-  G_FLOAT_SET(OFS_RETURN, sysRandom());
+  prSetGlobalFloat(OFS_RETURN, sysRandom());
 }
 
 /**
@@ -262,7 +266,7 @@ export function pfBreak(): void {
  * @see WinQuake/pr_cmds.c PF_localcmd
  */
 export function pfLocalcmd(): void {
-  const str = G_STRING(OFS_PARM0);
+  const str = prGlobalString(OFS_PARM0);
   cbufAddText(str);
 }
 
@@ -271,8 +275,8 @@ export function pfLocalcmd(): void {
  * @see WinQuake/pr_cmds.c PF_cvar
  */
 export function pfCvar(): void {
-  const str = G_STRING(OFS_PARM0);
-  G_FLOAT_SET(OFS_RETURN, cvarVariableValue(str));
+  const str = prGlobalString(OFS_PARM0);
+  prSetGlobalFloat(OFS_RETURN, cvarVariableValue(str));
 }
 
 /**
@@ -280,8 +284,8 @@ export function pfCvar(): void {
  * @see WinQuake/pr_cmds.c PF_cvar_set
  */
 export function pfCvarSet(): void {
-  const varName = G_STRING(OFS_PARM0);
-  const val = G_STRING(OFS_PARM1);
+  const varName = prGlobalString(OFS_PARM0);
+  const val = prGlobalString(OFS_PARM1);
   cvarSet(varName, val);
 }
 
@@ -337,7 +341,7 @@ export function floatToString(bits: number): string {
  * @see WinQuake/pr_cmds.c PF_ftos
  */
 export function pfFtos(): void {
-  const v = G_FLOAT(OFS_PARM0);
+  const v = prGlobalFloat(OFS_PARM0);
   let str;
 
   // C's v == (int)v; x86 gives INT_MIN for a float out of int's range
@@ -346,18 +350,18 @@ export function pfFtos(): void {
   } else if (pr_brokenfloatconvert.value !== 0) {
     str = pfFormat51f(v); // %5.1f
   } else {
-    str = floatToString(G_INT(OFS_PARM0));
+    str = floatToString(prGlobalInt(OFS_PARM0));
   }
 
   // Write into the next pr_string_temp buffer (see prSetTempString)
   const ofs = prSetTempString(str);
-  G_INT_SET(OFS_RETURN, ofs);
+  prSetGlobalInt(OFS_RETURN, ofs);
 }
 
 /** @see WinQuake/pr_cmds.c PF_fabs */
 export function pfFabs(): void {
-  const v = G_FLOAT(OFS_PARM0);
-  G_FLOAT_SET(OFS_RETURN, Math.abs(v));
+  const v = prGlobalFloat(OFS_PARM0);
+  prSetGlobalFloat(OFS_RETURN, Math.abs(v));
 }
 
 /**
@@ -369,18 +373,18 @@ export function pfFabs(): void {
 export function pfVtos(): void {
   let str;
   if (pr_brokenfloatconvert.value !== 0) {
-    const v = G_VECTOR(OFS_PARM0);
+    const v = prGlobalVector(OFS_PARM0);
     str = "'" + pfFormat51f(v[0]) + " " + pfFormat51f(v[1]) + " " +
       pfFormat51f(v[2]) + "'";
   } else {
-    str = "'" + formatFloat32Fixed(G_INT(OFS_PARM0), 6) + " " +
-      formatFloat32Fixed(G_INT(OFS_PARM0 + 1), 6) + " " +
-      formatFloat32Fixed(G_INT(OFS_PARM0 + 2), 6) + "'";
+    str = "'" + formatFloat32Fixed(prGlobalInt(OFS_PARM0), 6) + " " +
+      formatFloat32Fixed(prGlobalInt(OFS_PARM0 + 1), 6) + " " +
+      formatFloat32Fixed(prGlobalInt(OFS_PARM0 + 2), 6) + "'";
   }
 
   // Write into the next pr_string_temp buffer (see prSetTempString)
   const ofs = prSetTempString(str);
-  G_INT_SET(OFS_RETURN, ofs);
+  prSetGlobalInt(OFS_RETURN, ofs);
 }
 
 /** @see WinQuake/pr_cmds.c PF_traceon */
@@ -395,22 +399,22 @@ export function pfTraceoff(): void {
 
 /** @see WinQuake/pr_cmds.c PF_rint */
 export function pfRint(): void {
-  const f = G_FLOAT(OFS_PARM0);
+  const f = prGlobalFloat(OFS_PARM0);
   if (f > 0) {
-    G_FLOAT_SET(OFS_RETURN, (f + 0.5) | 0);
+    prSetGlobalFloat(OFS_RETURN, (f + 0.5) | 0);
   } else {
-    G_FLOAT_SET(OFS_RETURN, (f - 0.5) | 0);
+    prSetGlobalFloat(OFS_RETURN, (f - 0.5) | 0);
   }
 }
 
 /** @see WinQuake/pr_cmds.c PF_floor */
 export function pfFloor(): void {
-  G_FLOAT_SET(OFS_RETURN, Math.floor(G_FLOAT(OFS_PARM0)));
+  prSetGlobalFloat(OFS_RETURN, Math.floor(prGlobalFloat(OFS_PARM0)));
 }
 
 /** @see WinQuake/pr_cmds.c PF_ceil */
 export function pfCeil(): void {
-  G_FLOAT_SET(OFS_RETURN, Math.ceil(G_FLOAT(OFS_PARM0)));
+  prSetGlobalFloat(OFS_RETURN, Math.ceil(prGlobalFloat(OFS_PARM0)));
 }
 
 // Ironwail's Con_Warning and Con_DWarning
@@ -604,14 +608,14 @@ function prExtensionGateOpen(gate: QcExtensionGate): boolean {
  * @see Ironwail Quake/pr_cmds.c PF_checkextension
  */
 export function pfCheckextension(): void {
-  const name = G_STRING(OFS_PARM0);
+  const name = prGlobalString(OFS_PARM0);
   if (name === "DP_SV_ROTATINGBMODEL") {
     qcvm.rotatingBmodel = true;
   }
   if (name === "DP_EF_RED" || name === "DP_EF_BLUE") {
     qcvm.brokenEffects = false;
   }
-  G_FLOAT_SET(OFS_RETURN, prOffersExtension(name) ? 1 : 0);
+  prSetGlobalFloat(OFS_RETURN, prOffersExtension(name) ? 1 : 0);
 }
 
 function prOffersExtension(name: string): boolean {
@@ -630,111 +634,114 @@ function prOffersExtension(name: string): boolean {
 // maths stuff
 /** @see Ironwail Quake/pr_cmds.c PF_Sin */
 export function pfSin(): void {
-  G_FLOAT_SET(OFS_RETURN, Math.sin(G_FLOAT(OFS_PARM0)));
+  prSetGlobalFloat(OFS_RETURN, Math.sin(prGlobalFloat(OFS_PARM0)));
 }
 
 /** @see Ironwail Quake/pr_cmds.c PF_Cos */
 export function pfCos(): void {
-  G_FLOAT_SET(OFS_RETURN, Math.cos(G_FLOAT(OFS_PARM0)));
+  prSetGlobalFloat(OFS_RETURN, Math.cos(prGlobalFloat(OFS_PARM0)));
 }
 
 /** @see Ironwail Quake/pr_cmds.c PF_Sqrt */
 export function pfSqrt(): void {
-  G_FLOAT_SET(OFS_RETURN, Math.sqrt(G_FLOAT(OFS_PARM0)));
+  prSetGlobalFloat(OFS_RETURN, Math.sqrt(prGlobalFloat(OFS_PARM0)));
 }
 
 /** @see Ironwail Quake/pr_cmds.c PF_asin */
 export function pfAsin(): void {
-  G_FLOAT_SET(OFS_RETURN, Math.asin(G_FLOAT(OFS_PARM0)));
+  prSetGlobalFloat(OFS_RETURN, Math.asin(prGlobalFloat(OFS_PARM0)));
 }
 
 /** @see Ironwail Quake/pr_cmds.c PF_acos */
 export function pfAcos(): void {
-  G_FLOAT_SET(OFS_RETURN, Math.acos(G_FLOAT(OFS_PARM0)));
+  prSetGlobalFloat(OFS_RETURN, Math.acos(prGlobalFloat(OFS_PARM0)));
 }
 
 /** @see Ironwail Quake/pr_cmds.c PF_tan */
 export function pfTan(): void {
-  G_FLOAT_SET(OFS_RETURN, Math.tan(G_FLOAT(OFS_PARM0)));
+  prSetGlobalFloat(OFS_RETURN, Math.tan(prGlobalFloat(OFS_PARM0)));
 }
 
 /** @see Ironwail Quake/pr_cmds.c PF_atan */
 export function pfAtan(): void {
-  G_FLOAT_SET(OFS_RETURN, Math.atan(G_FLOAT(OFS_PARM0)));
+  prSetGlobalFloat(OFS_RETURN, Math.atan(prGlobalFloat(OFS_PARM0)));
 }
 
 /** @see Ironwail Quake/pr_cmds.c PF_atan2 */
 export function pfAtan2(): void {
-  G_FLOAT_SET(
+  prSetGlobalFloat(
     OFS_RETURN,
-    Math.atan2(G_FLOAT(OFS_PARM0), G_FLOAT(OFS_PARM1)),
+    Math.atan2(prGlobalFloat(OFS_PARM0), prGlobalFloat(OFS_PARM1)),
   );
 }
 
 /** @see Ironwail Quake/pr_cmds.c PF_pow */
 export function pfPow(): void {
-  G_FLOAT_SET(OFS_RETURN, Math.pow(G_FLOAT(OFS_PARM0), G_FLOAT(OFS_PARM1)));
+  prSetGlobalFloat(
+    OFS_RETURN,
+    Math.pow(prGlobalFloat(OFS_PARM0), prGlobalFloat(OFS_PARM1)),
+  );
 }
 
 /** @see Ironwail Quake/pr_cmds.c PF_mod */
 export function pfMod(): void {
-  const a = G_FLOAT(OFS_PARM0);
-  const n = G_FLOAT(OFS_PARM1);
+  const a = prGlobalFloat(OFS_PARM0);
+  const n = prGlobalFloat(OFS_PARM1);
 
   if (n === 0) {
     pfDWarning("PF_mod: mod by zero\n");
-    G_FLOAT_SET(OFS_RETURN, 0);
+    prSetGlobalFloat(OFS_RETURN, 0);
   } else {
     // because QC is inherantly floaty, lets use floats.
     // C: a - ( n * (int)( a / n ) ), all in single precision
     const q = qFloatToInt(Math.fround(a / n));
-    G_FLOAT_SET(OFS_RETURN, Math.fround(a - Math.fround(n * q)));
+    prSetGlobalFloat(OFS_RETURN, Math.fround(a - Math.fround(n * q)));
   }
 }
 
 /** @see Ironwail Quake/pr_cmds.c PF_min */
 export function pfMin(): void {
-  let r = G_FLOAT(OFS_PARM0);
+  let r = prGlobalFloat(OFS_PARM0);
   for (let i = 1; i < qcvm.prArgc; i++) {
-    if (r > G_FLOAT(OFS_PARM0 + i * 3)) {
-      r = G_FLOAT(OFS_PARM0 + i * 3);
+    if (r > prGlobalFloat(OFS_PARM0 + i * 3)) {
+      r = prGlobalFloat(OFS_PARM0 + i * 3);
     }
   }
 
-  G_FLOAT_SET(OFS_RETURN, r);
+  prSetGlobalFloat(OFS_RETURN, r);
 }
 
 /** @see Ironwail Quake/pr_cmds.c PF_max */
 export function pfMax(): void {
-  let r = G_FLOAT(OFS_PARM0);
+  let r = prGlobalFloat(OFS_PARM0);
   for (let i = 1; i < qcvm.prArgc; i++) {
-    if (r < G_FLOAT(OFS_PARM0 + i * 3)) {
-      r = G_FLOAT(OFS_PARM0 + i * 3);
+    if (r < prGlobalFloat(OFS_PARM0 + i * 3)) {
+      r = prGlobalFloat(OFS_PARM0 + i * 3);
     }
   }
 
-  G_FLOAT_SET(OFS_RETURN, r);
+  prSetGlobalFloat(OFS_RETURN, r);
 }
 
 /** @see Ironwail Quake/pr_cmds.c PF_bound */
 export function pfBound(): void {
-  const minval = G_FLOAT(OFS_PARM0);
-  let curval = G_FLOAT(OFS_PARM1);
-  const maxval = G_FLOAT(OFS_PARM2);
+  const minval = prGlobalFloat(OFS_PARM0);
+  let curval = prGlobalFloat(OFS_PARM1);
+  const maxval = prGlobalFloat(OFS_PARM2);
   if (curval > maxval) {
     curval = maxval;
   }
   if (curval < minval) {
     curval = minval;
   }
-  G_FLOAT_SET(OFS_RETURN, curval);
+  prSetGlobalFloat(OFS_RETURN, curval);
 }
 
 /** @see Ironwail Quake/pr_cmds.c PF_vectorvectors */
 export function pfVectorvectors(): void {
   const forward = prGlobalStruct().v_forward;
   const right = prGlobalStruct().v_right;
-  vectorCopy(G_VECTOR(OFS_PARM0), forward);
+  vectorCopy(prGlobalVector(OFS_PARM0), forward);
   vectorNormalize(forward);
   // C's !x: zero is false, NaN is not
   if (forward[0] === 0 && forward[1] === 0) {
@@ -757,14 +764,14 @@ export function pfVectorvectors(): void {
 /** @see Ironwail Quake/pr_cmds.c PF_strlen */
 export function pfStrlen(): void {
   // FIXME: doesn't try to handle utf-8
-  G_FLOAT_SET(OFS_RETURN, G_STRING(OFS_PARM0).length);
+  prSetGlobalFloat(OFS_RETURN, prGlobalString(OFS_PARM0).length);
 }
 
 /** @see Ironwail Quake/pr_cmds.c PF_strcat */
 export function pfStrcat(): void {
   let out = "";
   for (let i = 0; i < qcvm.prArgc; i++) {
-    out += G_STRING(OFS_PARM0 + i * 3);
+    out += prGlobalString(OFS_PARM0 + i * 3);
     if (out.length >= STRINGTEMP_LENGTH) {
       pfWarning("PF_strcat: overflow (string truncated)\n");
       break;
@@ -772,14 +779,14 @@ export function pfStrcat(): void {
   }
 
   // prSetTempString cuts it to STRINGTEMP_LENGTH - 1, as q_strlcat does
-  G_INT_SET(OFS_RETURN, prSetTempString(out));
+  prSetGlobalInt(OFS_RETURN, prSetTempString(out));
 }
 
 /** @see Ironwail Quake/pr_cmds.c PF_substring */
 export function pfSubstring(): void {
-  const s = G_STRING(OFS_PARM0);
-  let start = qFloatToInt(G_FLOAT(OFS_PARM1));
-  let length = qFloatToInt(G_FLOAT(OFS_PARM2));
+  const s = prGlobalString(OFS_PARM0);
+  let start = qFloatToInt(prGlobalFloat(OFS_PARM1));
+  let length = qFloatToInt(prGlobalFloat(OFS_PARM2));
 
   let slen = s.length; // utf-8 should use chars, not bytes.
 
@@ -795,7 +802,7 @@ export function pfSubstring(): void {
   }
 
   if (start >= slen || length <= 0) {
-    G_INT_SET(OFS_RETURN, prSetTempString(""));
+    prSetGlobalInt(OFS_RETURN, prSetTempString(""));
     return;
   }
 
@@ -809,7 +816,7 @@ export function pfSubstring(): void {
     pfWarning("PF_substring: truncation\n");
   }
 
-  G_INT_SET(OFS_RETURN, prSetTempString(s.substr(start, length)));
+  prSetGlobalInt(OFS_RETURN, prSetTempString(s.substr(start, length)));
 }
 
 /**
@@ -820,15 +827,15 @@ export function pfSubstring(): void {
 export function pfStrzone(): void {
   let s = "";
   for (let i = 0; i < qcvm.prArgc; i++) {
-    s += G_STRING(OFS_PARM0 + i * 3);
+    s += prGlobalString(OFS_PARM0 + i * 3);
   }
 
-  G_INT_SET(OFS_RETURN, prZoneString(s));
+  prSetGlobalInt(OFS_RETURN, prZoneString(s));
 }
 
 /** @see Ironwail Quake/pr_cmds.c PF_strunzone */
 export function pfStrunzone(): void {
-  const ofs = G_INT(OFS_PARM0);
+  const ofs = prGlobalInt(OFS_PARM0);
   if (ofs === 0) {
     return; // don't bug out if they gave a null string
   }
@@ -847,8 +854,8 @@ function qcIsascii(u: number): boolean {
 
 /** @see Ironwail Quake/pr_cmds.c PF_str2chr */
 export function pfStr2chr(): void {
-  const instr = G_STRING(OFS_PARM0);
-  let ofs = qcvm.prArgc > 1 ? qFloatToInt(G_FLOAT(OFS_PARM1)) : 0;
+  const instr = prGlobalString(OFS_PARM0);
+  let ofs = qcvm.prArgc > 1 ? qFloatToInt(prGlobalFloat(OFS_PARM1)) : 0;
 
   if (ofs < 0) {
     ofs = instr.length + ofs;
@@ -857,9 +864,9 @@ export function pfStr2chr(): void {
   // C: if (ofs && (ofs < 0 || ofs > strlen)) '\0' else instr[ofs], and
   // instr[strlen] is the NUL
   if (ofs < 0 || ofs >= instr.length) {
-    G_FLOAT_SET(OFS_RETURN, 0);
+    prSetGlobalFloat(OFS_RETURN, 0);
   } else {
-    G_FLOAT_SET(OFS_RETURN, instr.charCodeAt(ofs));
+    prSetGlobalFloat(OFS_RETURN, instr.charCodeAt(ofs));
   }
 }
 
@@ -868,7 +875,7 @@ export function pfChr2str(): void {
   let out = "";
   for (let i = 0; out.length < STRINGTEMP_LENGTH - 6 && i < qcvm.prArgc; i++) {
     // C converts the float to an unsigned int
-    const u = qFloatToInt(G_FLOAT(OFS_PARM0 + i * 3)) >>> 0;
+    const u = qFloatToInt(prGlobalFloat(OFS_PARM0 + i * 3)) >>> 0;
     if (u >= 0xe000 && u < 0xe100) {
       out += String.fromCharCode(u & 0xff); // quake chars.
     } else if (qcIsascii(u)) {
@@ -878,7 +885,7 @@ export function pfChr2str(): void {
     }
   }
 
-  G_INT_SET(OFS_RETURN, prSetTempString(out));
+  prSetGlobalInt(OFS_RETURN, prSetTempString(out));
 }
 
 // part of pfStrconv
@@ -976,12 +983,12 @@ function chrcharAlpha(
  * @see Ironwail Quake/pr_cmds.c PF_strconv
  */
 export function pfStrconv(): void {
-  const ccase = qFloatToInt(G_FLOAT(OFS_PARM0)); // 0 same, 1 lower, 2 upper
+  const ccase = qFloatToInt(prGlobalFloat(OFS_PARM0)); // 0 same, 1 lower, 2 upper
   // 0 same, 1 white, 2 red, 5 alternate, 6 alternate-alternate
-  const redalpha = qFloatToInt(G_FLOAT(OFS_PARM1));
+  const redalpha = qFloatToInt(prGlobalFloat(OFS_PARM1));
   // 0 same, 1 white, 2 red, 3 redspecial, 4 whitespecial, 5 alternate,
   // 6 alternate-alternate
-  const rednum = qFloatToInt(G_FLOAT(OFS_PARM2));
+  const rednum = qFloatToInt(prGlobalFloat(OFS_PARM2));
   const string = pfVarString(3);
   let len = string.length;
 
@@ -1022,7 +1029,7 @@ export function pfStrconv(): void {
     result += String.fromCharCode(r & 0xff); // C stores an unsigned char
   }
 
-  G_INT_SET(OFS_RETURN, prSetTempString(result));
+  prSetGlobalInt(OFS_RETURN, prSetTempString(result));
 }
 
 // string tokenizing (gah)
@@ -1037,7 +1044,7 @@ export function prClearQCTokens(): void {
 
 /** @see Ironwail Quake/pr_cmds.c PF_ArgC */
 export function pfArgC(): void {
-  G_FLOAT_SET(OFS_RETURN, qcvm.qctoken.length);
+  prSetGlobalFloat(OFS_RETURN, qcvm.qctoken.length);
 }
 
 function tokenizeqc(str: string): number {
@@ -1056,20 +1063,20 @@ function tokenizeqc(str: string): number {
 // match the console
 /** @see Ironwail Quake/pr_cmds.c PF_Tokenize */
 export function pfTokenize(): void {
-  G_FLOAT_SET(OFS_RETURN, tokenizeqc(G_STRING(OFS_PARM0)));
+  prSetGlobalFloat(OFS_RETURN, tokenizeqc(prGlobalString(OFS_PARM0)));
 }
 
 // Ironwail passes tokenizeqc a flag for DP's punctuation rules, but ignores
 // it, so this is the same tokenizer as pfTokenize.
 /** @see Ironwail Quake/pr_cmds.c PF_tokenize_console */
 export function pfTokenizeConsole(): void {
-  G_FLOAT_SET(OFS_RETURN, tokenizeqc(G_STRING(OFS_PARM0)));
+  prSetGlobalFloat(OFS_RETURN, tokenizeqc(prGlobalString(OFS_PARM0)));
 }
 
 /** @see Ironwail Quake/pr_cmds.c PF_ArgV */
 export function pfArgV(): void {
   const qctoken = qcvm.qctoken;
-  let idx = qFloatToInt(G_FLOAT(OFS_PARM0));
+  let idx = qFloatToInt(prGlobalFloat(OFS_PARM0));
 
   // negative indexes are relative to the end
   if (idx < 0) {
@@ -1077,28 +1084,32 @@ export function pfArgV(): void {
   }
 
   if (idx < 0 || idx >= qctoken.length) {
-    G_INT_SET(OFS_RETURN, 0);
+    prSetGlobalInt(OFS_RETURN, 0);
   } else {
-    G_INT_SET(OFS_RETURN, prSetTempString(qctoken[idx]));
+    prSetGlobalInt(OFS_RETURN, prSetTempString(qctoken[idx]));
   }
 }
 
 /** @see Ironwail Quake/pr_cmds.c PF_sprintf */
 export function pfSprintf(): void {
-  const out = pfSprintfInternal(G_STRING(OFS_PARM0), 1, STRINGTEMP_LENGTH);
-  G_INT_SET(OFS_RETURN, prSetTempString(out));
+  const out = pfSprintfInternal(
+    prGlobalString(OFS_PARM0),
+    1,
+    STRINGTEMP_LENGTH,
+  );
+  prSetGlobalInt(OFS_RETURN, prSetTempString(out));
 }
 
 // conversions (mostly string)
 /** @see QW/server/pr_cmds.c PF_stof */
 export function pfStof(): void {
-  G_FLOAT_SET(OFS_RETURN, pfAtof(G_STRING(OFS_PARM0)));
+  prSetGlobalFloat(OFS_RETURN, pfAtof(prGlobalString(OFS_PARM0)));
 }
 
 /** @see Ironwail Quake/pr_cmds.c PF_stov */
 export function pfStov(): void {
-  const parser = new ComParser(G_STRING(OFS_PARM0));
-  const v = G_VECTOR(OFS_RETURN);
+  const parser = new ComParser(prGlobalString(OFS_PARM0));
+  const v = prGlobalVector(OFS_RETURN);
   for (let i = 0; i < 3; i++) {
     parser.next();
     v[i] = pfAtof(parser.token);
@@ -1108,17 +1119,20 @@ export function pfStov(): void {
 /** @see WinQuake/pr_cmds.c PF_etos */
 export function pfEtos(): void {
   // yes, this is lame
-  G_INT_SET(OFS_RETURN, prSetTempString("entity " + G_EDICTNUM(OFS_PARM0)));
+  prSetGlobalInt(
+    OFS_RETURN,
+    prSetTempString("entity " + prGlobalEdictNum(OFS_PARM0)),
+  );
 }
 
 /** @see Ironwail Quake/pr_cmds.c PF_ftoi */
 export function pfFtoi(): void {
-  G_INT_SET(OFS_RETURN, qFloatToInt(G_FLOAT(OFS_PARM0)));
+  prSetGlobalInt(OFS_RETURN, qFloatToInt(prGlobalFloat(OFS_PARM0)));
 }
 
 /** @see Ironwail Quake/pr_cmds.c PF_itof */
 export function pfItof(): void {
-  G_FLOAT_SET(OFS_RETURN, G_INT(OFS_PARM0));
+  prSetGlobalFloat(OFS_RETURN, prGlobalInt(OFS_PARM0));
 }
 
 /**
@@ -1128,15 +1142,15 @@ export function pfItof(): void {
  * @see Ironwail Quake/pr_cmds.c PF_checkcommand
  */
 export function pfCheckcommand(): void {
-  const name = G_STRING(OFS_PARM0);
+  const name = prGlobalString(OFS_PARM0);
   if (cmdFindCommand(name) !== null) {
-    G_FLOAT_SET(OFS_RETURN, 1);
+    prSetGlobalFloat(OFS_RETURN, 1);
   } else if (cmdAliasExists(name)) {
-    G_FLOAT_SET(OFS_RETURN, 2);
+    prSetGlobalFloat(OFS_RETURN, 2);
   } else if (cvarFindVar(name) !== null) {
-    G_FLOAT_SET(OFS_RETURN, 3);
+    prSetGlobalFloat(OFS_RETURN, 3);
   } else {
-    G_FLOAT_SET(OFS_RETURN, 0);
+    prSetGlobalFloat(OFS_RETURN, 0);
   }
 }
 
@@ -1186,7 +1200,7 @@ function prCompareCase(a: string, b: string, len: number): number {
 // the s1 offset of strncmp and strncasecmp: a bad one compares from the end.
 // The C works out the s2 offset too and then ignores it.
 function prCompareOffset(a: string): number {
-  const ofs = qcvm.prArgc > 3 ? qFloatToInt(G_FLOAT(OFS_PARM3)) : 0;
+  const ofs = qcvm.prArgc > 3 ? qFloatToInt(prGlobalFloat(OFS_PARM3)) : 0;
   return ofs < 0 || ofs > a.length ? a.length : ofs;
 }
 
@@ -1195,11 +1209,11 @@ function prCompareOffset(a: string): number {
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_strncmp
  */
 export function pfStrncmp(): void {
-  const a = G_STRING(OFS_PARM0);
-  const b = G_STRING(OFS_PARM1);
+  const a = prGlobalString(OFS_PARM0);
+  const b = prGlobalString(OFS_PARM1);
   let equal: boolean;
   if (qcvm.prArgc > 2) {
-    const len = qFloatToInt(G_FLOAT(OFS_PARM2));
+    const len = qFloatToInt(prGlobalFloat(OFS_PARM2));
     const from = a.substring(prCompareOffset(a));
     equal = len < 0 ?
       from === b :
@@ -1208,7 +1222,7 @@ export function pfStrncmp(): void {
     equal = a === b;
   }
   // Q_strcmp and Q_strncmp answer only 0 or -1
-  G_FLOAT_SET(OFS_RETURN, equal ? 0 : -1);
+  prSetGlobalFloat(OFS_RETURN, equal ? 0 : -1);
 }
 
 /**
@@ -1216,14 +1230,14 @@ export function pfStrncmp(): void {
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_strncasecmp
  */
 export function pfStrncasecmp(): void {
-  const a = G_STRING(OFS_PARM0);
-  const b = G_STRING(OFS_PARM1);
+  const a = prGlobalString(OFS_PARM0);
+  const b = prGlobalString(OFS_PARM1);
   if (qcvm.prArgc > 2) {
-    const len = qFloatToInt(G_FLOAT(OFS_PARM2));
+    const len = qFloatToInt(prGlobalFloat(OFS_PARM2));
     const from = a.substring(prCompareOffset(a));
-    G_FLOAT_SET(OFS_RETURN, prCompareCase(from, b, len));
+    prSetGlobalFloat(OFS_RETURN, prCompareCase(from, b, len));
   } else {
-    G_FLOAT_SET(OFS_RETURN, prCompareCase(a, b, -1));
+    prSetGlobalFloat(OFS_RETURN, prCompareCase(a, b, -1));
   }
 }
 
@@ -1232,11 +1246,11 @@ export function pfStrncasecmp(): void {
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_strstrofs
  */
 export function pfStrstrofs(): void {
-  const str = G_STRING(OFS_PARM0);
-  const sub = G_STRING(OFS_PARM1);
-  const first = qcvm.prArgc > 2 ? qFloatToInt(G_FLOAT(OFS_PARM2)) : 0;
+  const str = prGlobalString(OFS_PARM0);
+  const sub = prGlobalString(OFS_PARM1);
+  const first = qcvm.prArgc > 2 ? qFloatToInt(prGlobalFloat(OFS_PARM2)) : 0;
   const found = first < 0 || first > str.length ? -1 : str.indexOf(sub, first);
-  G_FLOAT_SET(OFS_RETURN, found);
+  prSetGlobalFloat(OFS_RETURN, found);
 }
 
 /**
@@ -1245,12 +1259,15 @@ export function pfStrstrofs(): void {
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_strpad
  */
 export function pfStrpad(): void {
-  let pad = qFloatToInt(G_FLOAT(OFS_PARM0));
+  let pad = qFloatToInt(prGlobalFloat(OFS_PARM0));
   const src = pfVarString(1);
   const left = pad < 0;
   pad = left ? -pad - src.length : Math.min(pad, MAXSTRINGLENGTH) - src.length;
   const spaces = " ".repeat(Math.max(0, Math.min(pad, MAXSTRINGLENGTH)));
-  G_INT_SET(OFS_RETURN, prSetTempString(left ? spaces + src : src + spaces));
+  prSetGlobalInt(
+    OFS_RETURN,
+    prSetTempString(left ? spaces + src : src + spaces),
+  );
 }
 
 /**
@@ -1259,11 +1276,11 @@ export function pfStrpad(): void {
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_infoadd
  */
 export function pfInfoadd(): void {
-  const info = G_STRING(OFS_PARM0);
-  const key = G_STRING(OFS_PARM1);
+  const info = prGlobalString(OFS_PARM0);
+  const key = prGlobalString(OFS_PARM1);
   const value = pfVarString(2);
   if (key === "") {
-    G_INT_SET(OFS_RETURN, G_INT(OFS_PARM0));
+    prSetGlobalInt(OFS_RETURN, prGlobalInt(OFS_PARM0));
     return;
   }
 
@@ -1296,7 +1313,7 @@ export function pfInfoadd(): void {
       out += "\\" + key + "\\" + value;
     }
   }
-  G_INT_SET(OFS_RETURN, prSetTempString(out));
+  prSetGlobalInt(OFS_RETURN, prSetTempString(out));
 }
 
 /**
@@ -1304,8 +1321,8 @@ export function pfInfoadd(): void {
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_infoget
  */
 export function pfInfoget(): void {
-  const info = G_STRING(OFS_PARM0);
-  const key = G_STRING(OFS_PARM1);
+  const info = prGlobalString(OFS_PARM0);
+  const key = prGlobalString(OFS_PARM1);
   let i = 0;
   while (i < info.length) {
     if (info[i++] !== "\\") break;
@@ -1313,14 +1330,14 @@ export function pfInfoget(): void {
       i += key.length + 1;
       const end = info.indexOf("\\", i);
       const value = info.substring(i, end < 0 ? info.length : end);
-      G_INT_SET(OFS_RETURN, prSetTempString(value));
+      prSetGlobalInt(OFS_RETURN, prSetTempString(value));
       return;
     }
     while (i < info.length && info[i] !== "\\") i++;
     if (info[i++] !== "\\") break;
     while (i < info.length && info[i] !== "\\") i++;
   }
-  G_INT_SET(OFS_RETURN, 0);
+  prSetGlobalInt(OFS_RETURN, 0);
 }
 
 /**
@@ -1328,7 +1345,7 @@ export function pfInfoget(): void {
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_stoi
  */
 export function pfStoi(): void {
-  G_INT_SET(OFS_RETURN, prParseInt(G_STRING(OFS_PARM0), 10));
+  prSetGlobalInt(OFS_RETURN, prParseInt(prGlobalString(OFS_PARM0), 10));
 }
 
 /**
@@ -1336,7 +1353,7 @@ export function pfStoi(): void {
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_itos
  */
 export function pfItos(): void {
-  G_INT_SET(OFS_RETURN, prSetTempString(String(G_INT(OFS_PARM0))));
+  prSetGlobalInt(OFS_RETURN, prSetTempString(String(prGlobalInt(OFS_PARM0))));
 }
 
 /**
@@ -1344,7 +1361,7 @@ export function pfItos(): void {
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_stoh
  */
 export function pfStoh(): void {
-  G_INT_SET(OFS_RETURN, prParseInt(G_STRING(OFS_PARM0), 16));
+  prSetGlobalInt(OFS_RETURN, prParseInt(prGlobalString(OFS_PARM0), 16));
 }
 
 /**
@@ -1352,8 +1369,8 @@ export function pfStoh(): void {
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_htos
  */
 export function pfHtos(): void {
-  const hex = (G_INT(OFS_PARM0) >>> 0).toString(16);
-  G_INT_SET(OFS_RETURN, prSetTempString(hex));
+  const hex = (prGlobalInt(OFS_PARM0) >>> 0).toString(16);
+  prSetGlobalInt(OFS_RETURN, prSetTempString(hex));
 }
 
 /**
@@ -1362,7 +1379,7 @@ export function pfHtos(): void {
  */
 export function pfPrint(): void {
   for (let i = 0; i < qcvm.prArgc; i++) {
-    conPrintf("%s", G_STRING(OFS_PARM0 + i * 3));
+    conPrintf("%s", prGlobalString(OFS_PARM0 + i * 3));
   }
 }
 
@@ -1372,15 +1389,15 @@ export function pfPrint(): void {
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_cvar_string
  */
 export function pfCvarString(): void {
-  const name = G_STRING(OFS_PARM0);
+  const name = prGlobalString(OFS_PARM0);
   const variable = cvarFindVar(name);
   if (variable !== null) {
-    G_INT_SET(OFS_RETURN, prSetTempString(variable.string));
+    prSetGlobalInt(OFS_RETURN, prSetTempString(variable.string));
   } else if (name === "game") {
     const dirs = comModDirs().map((dir) => dir.name).reverse();
-    G_INT_SET(OFS_RETURN, prSetTempString(["id1", ...dirs].join(";")));
+    prSetGlobalInt(OFS_RETURN, prSetTempString(["id1", ...dirs].join(";")));
   } else {
-    G_INT_SET(OFS_RETURN, 0);
+    prSetGlobalInt(OFS_RETURN, 0);
   }
 }
 
@@ -1389,8 +1406,8 @@ export function pfCvarString(): void {
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_cvar_defstring
  */
 export function pfCvarDefstring(): void {
-  const value = cvarFindVar(G_STRING(OFS_PARM0))?.defaultString ?? null;
-  G_INT_SET(OFS_RETURN, value === null ? 0 : prSetTempString(value));
+  const value = cvarFindVar(prGlobalString(OFS_PARM0))?.defaultString ?? null;
+  prSetGlobalInt(OFS_RETURN, value === null ? 0 : prSetTempString(value));
 }
 
 /**
@@ -1398,14 +1415,14 @@ export function pfCvarDefstring(): void {
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_cvar_type
  */
 export function pfCvarType(): void {
-  const variable = cvarFindVar(G_STRING(OFS_PARM0));
+  const variable = cvarFindVar(prGlobalString(OFS_PARM0));
   let type = 0;
   if (variable !== null) {
     type = 1;
     if (variable.archive === true || variable.seta === true) type |= 2;
     if (variable.userdefined !== true) type |= 8;
   }
-  G_FLOAT_SET(OFS_RETURN, type);
+  prSetGlobalFloat(OFS_RETURN, type);
 }
 
 /**
@@ -1413,7 +1430,10 @@ export function pfCvarType(): void {
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_strtolower
  */
 export function pfStrtolower(): void {
-  G_INT_SET(OFS_RETURN, prSetTempString(prToLower(G_STRING(OFS_PARM0))));
+  prSetGlobalInt(
+    OFS_RETURN,
+    prSetTempString(prToLower(prGlobalString(OFS_PARM0))),
+  );
 }
 
 /**
@@ -1421,7 +1441,10 @@ export function pfStrtolower(): void {
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_strtoupper
  */
 export function pfStrtoupper(): void {
-  G_INT_SET(OFS_RETURN, prSetTempString(prToUpper(G_STRING(OFS_PARM0))));
+  prSetGlobalInt(
+    OFS_RETURN,
+    prSetTempString(prToUpper(prGlobalString(OFS_PARM0))),
+  );
 }
 
 /**
@@ -1431,10 +1454,10 @@ export function pfStrtoupper(): void {
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_tokenizebyseparator
  */
 export function pfTokenizebyseparator(): void {
-  const str = G_STRING(OFS_PARM0);
+  const str = prGlobalString(OFS_PARM0);
   const separators: string[] = [];
   for (let i = 1; i < qcvm.prArgc && i <= 7; i++) {
-    separators.push(G_STRING(OFS_PARM0 + i * 3));
+    separators.push(prGlobalString(OFS_PARM0 + i * 3));
   }
 
   const qctoken = qcvm.qctoken;
@@ -1448,16 +1471,16 @@ export function pfTokenizebyseparator(): void {
     if (i >= str.length || qctoken.length >= MAXQCTOKENS) break;
     start = i;
   }
-  G_FLOAT_SET(OFS_RETURN, qctoken.length);
+  prSetGlobalFloat(OFS_RETURN, qctoken.length);
 }
 
 // strreplace and strireplace, stopping where the result would no longer fit
 function pfReplace(ignoreCase: boolean): void {
-  const search = G_STRING(OFS_PARM0);
-  const replace = G_STRING(OFS_PARM1);
-  const subject = G_STRING(OFS_PARM2);
+  const search = prGlobalString(OFS_PARM0);
+  const replace = prGlobalString(OFS_PARM1);
+  const subject = prGlobalString(OFS_PARM2);
   if (search === "") {
-    G_INT_SET(OFS_RETURN, prSetTempString(subject));
+    prSetGlobalInt(OFS_RETURN, prSetTempString(subject));
     return;
   }
   const needle = ignoreCase ? prToLower(search) : search;
@@ -1472,7 +1495,7 @@ function pfReplace(ignoreCase: boolean): void {
       out += subject[i++];
     }
   }
-  G_INT_SET(OFS_RETURN, prSetTempString(out));
+  prSetGlobalInt(OFS_RETURN, prSetTempString(out));
 }
 
 /**
@@ -1546,7 +1569,7 @@ function prDecolorize(text: string): string {
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_strlennocol
  */
 export function pfStrlennocol(): void {
-  G_FLOAT_SET(OFS_RETURN, prDecolorize(G_STRING(OFS_PARM0)).length);
+  prSetGlobalFloat(OFS_RETURN, prDecolorize(prGlobalString(OFS_PARM0)).length);
 }
 
 /**
@@ -1554,8 +1577,8 @@ export function pfStrlennocol(): void {
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_strdecolorize
  */
 export function pfStrdecolorize(): void {
-  const text = prDecolorize(G_STRING(OFS_PARM0));
-  G_INT_SET(OFS_RETURN, prSetTempString(text));
+  const text = prDecolorize(prGlobalString(OFS_PARM0));
+  prSetGlobalInt(OFS_RETURN, prSetTempString(text));
 }
 
 const WEEKDAYS = [
@@ -1685,16 +1708,16 @@ export function prStrftime(format: string, date: Date, utc: boolean): string {
  */
 export function pfStrftime(): void {
   const text = prStrftime(
-    G_STRING(OFS_PARM1),
+    prGlobalString(OFS_PARM1),
     new Date(),
-    G_FLOAT(OFS_PARM0) === 0,
+    prGlobalFloat(OFS_PARM0) === 0,
   );
-  G_INT_SET(OFS_RETURN, prSetTempString(text));
+  prSetGlobalInt(OFS_RETURN, prSetTempString(text));
 }
 
 /** vector() randomvec = #91: a point inside the unit sphere */
 export function pfRandomvec(): void {
-  const ret = G_VECTOR(OFS_RETURN);
+  const ret = prGlobalVector(OFS_RETURN);
   let x, y, z;
   do {
     x = sysRandom() * 2 - 1;
@@ -1711,12 +1734,12 @@ export function pfRandomvec(): void {
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_anglemod
  */
 export function pfAnglemod(): void {
-  let v = G_FLOAT(OFS_PARM0);
+  let v = prGlobalFloat(OFS_PARM0);
   // in float32, as the C; stop where a turn is too small to change v (the C
   // would never return)
   while (v >= 360 && Math.fround(v - 360) !== v) v = Math.fround(v - 360);
   while (v < 0 && Math.fround(v + 360) !== v) v = Math.fround(v + 360);
-  G_FLOAT_SET(OFS_RETURN, v);
+  prSetGlobalFloat(OFS_RETURN, v);
 }
 
 /**
@@ -1725,9 +1748,9 @@ export function pfAnglemod(): void {
  */
 export function pfCrossproduct(): void {
   crossProduct(
-    G_VECTOR(OFS_PARM0),
-    G_VECTOR(OFS_PARM1),
-    G_VECTOR(OFS_RETURN),
+    prGlobalVector(OFS_PARM0),
+    prGlobalVector(OFS_PARM1),
+    prGlobalVector(OFS_RETURN),
   );
 }
 

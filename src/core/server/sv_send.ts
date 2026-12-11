@@ -15,7 +15,7 @@ import {
   msgWriteString,
   szWrite,
 } from "../common/common.ts";
-import { NUM_FOR_EDICT } from "../progs/progs.ts";
+import { prNumForEdict } from "../progs/progs.ts";
 import type { Edict } from "../progs/progs.ts";
 import type { SizeBufLike } from "../../platform/net/net_framing.ts";
 import { serverContext } from "../host/server_context.ts";
@@ -213,7 +213,7 @@ export function svStartSound(
   }
 
   // NUM_FOR_EDICT -- entity index in edicts array
-  const ent = NUM_FOR_EDICT(entity);
+  const ent = prNumForEdict(entity);
 
   let fieldMask = 0;
   if (volume !== DEFAULT_SOUND_PACKET_VOLUME) {

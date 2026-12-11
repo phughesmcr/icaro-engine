@@ -11,8 +11,8 @@ import {
 import * as common from "../../../src/core/common/common.ts";
 import {
   Edict,
-  EDICT_TO_PROG,
   MAX_ENT_LEAFS,
+  prEdictToProg,
   prSetStatements,
   prSetStringsData,
 } from "../../../src/core/progs/progs.ts";
@@ -779,8 +779,8 @@ Deno.test("nodrawtoclient and its kin keep an entity or player from a client", (
       lastcmd: { forwardmove: 0, sidemove: 0, upmove: 0, angles: [0, 0, 0] },
     });
     svs.clients = [clientOf(1), clientOf(2)];
-    const viewer = EDICT_TO_PROG(edicts[1]);
-    const other = EDICT_TO_PROG(edicts[2]);
+    const viewer = prEdictToProg(edicts[1]);
+    const other = prEdictToProg(edicts[2]);
 
     const fields = [
       "nodrawtoclient",

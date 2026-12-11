@@ -19,7 +19,7 @@ import { cbufAddText, cmdAddCommand } from "../src/core/console/cmd.ts";
 import { cl, cls } from "../src/core/client/client.ts";
 import { clParseStuffText } from "../src/core/client/cl_parse.ts";
 import * as net from "../src/core/net/net.ts";
-import { EDICT_TO_PROG, prAppendString } from "../src/core/progs/progs.ts";
+import { prAppendString, prEdictToProg } from "../src/core/progs/progs.ts";
 import { edFindField } from "../src/core/progs/pr_edict.ts";
 import {
   ev_entity,
@@ -87,7 +87,7 @@ function setValues() {
   e._floatView[field("max_health")] = 12.5;
   e._floatView[field("ammo_shells")] = 7;
   e._intView[field("ideal_yaw")] = 123456789;
-  e._intView[field("enemy")] = EDICT_TO_PROG(sv.edicts[1]);
+  e._intView[field("enemy")] = prEdictToProg(sv.edicts[1]);
   e._floatView.set([1, -2.5, 3e6], field("avelocity"));
   e._intView[field("noise")] = prAppendString('say "hi"; stats_probe');
 }
@@ -275,7 +275,7 @@ Deno.test("custom stats: an entity stat that names no edict is a Host_Error", ()
     ints[ofs] = oldEnemy;
     svCustomstats.length = 0;
   }
-  assertEqual(errors[0], "NUM_FOR_EDICT: bad pointer", "the error");
+  assertEqual(errors[0], "prNumForEdict: bad pointer", "the error");
 });
 
 // Last: hostError ends the game

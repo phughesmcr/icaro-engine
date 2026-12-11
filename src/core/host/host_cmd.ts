@@ -63,10 +63,10 @@ import {
 } from "../common/engine_defs.ts";
 import {
   type Edict,
-  EDICT_NUM,
-  EDICT_TO_PROG,
-  NUM_FOR_EDICT,
+  prEdictNum,
+  prEdictToProg,
   prGetString,
+  prNumForEdict,
 } from "../progs/progs.ts";
 import { prExecuteProgram } from "../progs/pr_exec.ts";
 import { prParmKey } from "../server/progdefs.ts";
@@ -1554,7 +1554,7 @@ function hostKillF() {
   }
 
   prGlobalStruct().time = sv.time;
-  prGlobalStruct().self = EDICT_TO_PROG(hostState.svPlayer!);
+  prGlobalStruct().self = prEdictToProg(hostState.svPlayer!);
   prExecuteProgram(prGlobalStruct().ClientKill);
 }
 
@@ -2066,7 +2066,7 @@ function hostWriteSave(name: string): boolean {
 
   // write all edicts
   for (let i = 0; i < sv.numEdicts; i++) {
-    edWrite(lines, EDICT_NUM(i));
+    edWrite(lines, prEdictNum(i));
   }
 
   svSaveParticlePrecaches(lines);
@@ -2363,7 +2363,7 @@ function hostLoadgameF() {
       edParseGlobalsFromParser(parser);
     } else {
       // parse an edict
-      const ent = EDICT_NUM(entnum);
+      const ent = prEdictNum(entnum);
       ent.free = false;
       edParseEdictFromParser(parser, ent);
 
@@ -2468,7 +2468,7 @@ export function hostVersionF() {
  */
 export function findViewthing() {
   for (let i = 0; i < sv.numEdicts; i++) {
-    const e = EDICT_NUM(i);
+    const e = prEdictNum(i);
     if (prGetString(e.v.classname) === "viewthing") {
       return e;
     }
@@ -2632,7 +2632,7 @@ function hostSpawnF() {
     ent.clearFields();
 
     // set key fields after clearing
-    const colormap = NUM_FOR_EDICT(ent);
+    const colormap = prNumForEdict(ent);
     const team = (hostClient.colors & 15) + 1;
     ent.v.colormap = colormap;
     ent.v.team = team;
@@ -2646,7 +2646,7 @@ function hostSpawnF() {
 
       // call the spawn function
       qcvm.prGlobalStruct.time = sv.time;
-      qcvm.prGlobalStruct.self = EDICT_TO_PROG(hostState.svPlayer!);
+      qcvm.prGlobalStruct.self = prEdictToProg(hostState.svPlayer!);
       prExecuteProgram(qcvm.prGlobalStruct.ClientConnect);
 
       if (
@@ -2725,7 +2725,7 @@ function hostSpawnF() {
   // Ironwail: a loaded game sends the view angles. The model's angles have
   // the pitch negated and divided by 3 (SV_ClientThink), so id's C left the
   // view pitched the wrong way after a load.
-  const ent = EDICT_NUM(1 + svs.clients.indexOf(hostClient));
+  const ent = prEdictNum(1 + svs.clients.indexOf(hostClient));
   msgWriteByte(hostClient.message, svc_setangle);
   for (let i = 0; i < 2; i++) {
     msgWriteAngle(

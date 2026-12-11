@@ -1,6 +1,7 @@
 /**
  * Edicts, and access to the active VM's globals, strings and edicts: progs.h's
- * macros (G_FLOAT, E_STRING, PROG_TO_EDICT) as functions.
+ * macros (G_FLOAT, E_STRING, PROG_TO_EDICT) as functions (prGlobalFloat,
+ * prEdictString, prProgToEdict).
  *
  * Origin: WinQuake/progs.h; QuakeSpasm Quake/progs.h; Ironwail Quake/progs.h; Ironwail Quake/pr_cmds.c
  *
@@ -170,7 +171,7 @@ export function prSetStatements(s: DStatement[]): void {
 
 // hostError lives in host.ts, above core; the VM raises it through
 // serverContext (server_context.ts), which host.ts fills. Kept in progs.ts so
-// EDICT_NUM and NUM_FOR_EDICT can use it.
+// prEdictNum and prNumForEdict can use it.
 export function prHostError(error: string): never {
   serverContext.hostError(error);
   sysError("PR_HostError: Host_Error returned");
@@ -276,30 +277,35 @@ export function prAppendString(str: string): number {
 }
 
 // Global access helper macros (ported as functions)
-// These match the C macros: G_FLOAT, G_INT, G_VECTOR, G_STRING, etc.
+// These are the C macros G_FLOAT, G_INT, G_VECTOR, G_STRING, etc.
 
-export function G_FLOAT(o: number): number {
+/** @see WinQuake/progs.h G_FLOAT */
+export function prGlobalFloat(o: number): number {
   return qcvm.prGlobalsFloat[o];
 }
 
-export function G_FLOAT_SET(o: number, v: number): void {
+/** @see WinQuake/progs.h G_FLOAT */
+export function prSetGlobalFloat(o: number, v: number): void {
   qcvm.prGlobalsFloat[o] = v;
 }
 
-export function G_INT(o: number): number {
+/** @see WinQuake/progs.h G_INT */
+export function prGlobalInt(o: number): number {
   return qcvm.prGlobalsInt[o];
 }
 
-export function G_INT_SET(o: number, v: number): void {
+/** @see WinQuake/progs.h G_INT */
+export function prSetGlobalInt(o: number, v: number): void {
   qcvm.prGlobalsInt[o] = v;
 }
 
-// G_VECTOR keeps the views it has made, by slot, for the prGlobalsFloat they
+// prGlobalVector keeps the views it has made, by slot, for the prGlobalsFloat they
 // were made on (qcvm.gVectorViews and gVectorFloats). A view aliases the
 // same bytes every time, so builtins that read a vector parameter get the one
 // view instead of allocating a typed array per call, as
 // EdictFieldAccessor.getVector does.
-export function G_VECTOR(o: number): Float32Array {
+/** @see WinQuake/progs.h G_VECTOR */
+export function prGlobalVector(o: number): Float32Array {
   const vm = qcvm;
   const floats = vm.prGlobalsFloat;
   if (vm.gVectorFloats !== floats) {
@@ -319,11 +325,13 @@ export function G_VECTOR(o: number): Float32Array {
   return v;
 }
 
-export function G_STRING(o: number): string {
+/** @see WinQuake/progs.h G_STRING */
+export function prGlobalString(o: number): string {
   return prGetString(qcvm.prGlobalsInt[o]);
 }
 
-export function G_FUNCTION(o: number): number {
+/** @see WinQuake/progs.h G_FUNCTION */
+export function prGlobalFunction(o: number): number {
   return qcvm.prGlobalsInt[o];
 }
 
@@ -395,11 +403,12 @@ export function prEdicts(): Edict[] {
   return edicts;
 }
 
-export function EDICT_NUM(n: number): Edict {
+/** @see WinQuake/pr_edict.c EDICT_NUM */
+export function prEdictNum(n: number): Edict {
   const sv = prEdictTable();
   // id has Sys_Error; Host_Error is Ironwail's (deliberate deviation)
   if (n < 0 || n >= sv.maxEdicts) {
-    prHostError("EDICT_NUM: bad number " + n);
+    prHostError("prEdictNum: bad number " + n);
   }
 
   const edicts = prEdicts();
@@ -414,7 +423,7 @@ export function EDICT_NUM(n: number): Edict {
  * Not in C, which allocates all sv.max_edicts edicts at map load. With
  * MAX_EDICTS at 32000 (quakedef.ts) that would cost tens of megabytes per
  * map, so sv.edicts starts smaller (svSpawnServer) and grows here, up to
- * sv.maxEdicts. edAlloc keeps one edict past sv.numEdicts, so NEXT_EDICT
+ * sv.maxEdicts. edAlloc keeps one edict past sv.numEdicts, so prNextEdict
  * of the last edict is a free one, as with C's fixed array.
  */
 export function edGrowEdicts(count: number): void {
@@ -429,22 +438,25 @@ export function edGrowEdicts(count: number): void {
   }
 }
 
-export function NUM_FOR_EDICT(e: Edict): number {
+/** @see WinQuake/pr_edict.c NUM_FOR_EDICT */
+export function prNumForEdict(e: Edict): number {
   const n = e.index;
 
   // id has Sys_Error; Host_Error is Ironwail's (deliberate deviation)
   if (n < 0 || n >= prEdictTable().numEdicts) {
-    prHostError("NUM_FOR_EDICT: bad pointer");
+    prHostError("prNumForEdict: bad pointer");
   }
 
   return n;
 }
 
-export function NEXT_EDICT(e: Edict): Edict {
+/** @see WinQuake/progs.h NEXT_EDICT */
+export function prNextEdict(e: Edict): Edict {
   return prEdicts()[e.index + 1];
 }
 
-export function EDICT_TO_PROG(e: Edict): number {
+/** @see WinQuake/progs.h EDICT_TO_PROG */
+export function prEdictToProg(e: Edict): number {
   return e.index;
 }
 
@@ -452,12 +464,13 @@ export function EDICT_TO_PROG(e: Edict): number {
  * C's PROG_TO_EDICT is pointer arithmetic into an array of sv.max_edicts
  * edicts, all zeroed at map load. sv.edicts grows on demand here (see
  * edGrowEdicts), so an edict number past the allocated ones but below
- * sv.maxEdicts grows the array, as EDICT_NUM does, and reads a zeroed edict.
+ * sv.maxEdicts grows the array, as prEdictNum does, and reads a zeroed edict.
  * Numbers outside [0, sv.maxEdicts) still return undefined: C reads past the
  * array there. prExecuteProgram turns the TypeError of an edict opcode, and
  * a builtin's PRBadEdictError, into a prRunError.
+ * @see WinQuake/progs.h PROG_TO_EDICT
  */
-export function PROG_TO_EDICT(e: number): Edict {
+export function prProgToEdict(e: number): Edict {
   const edicts = prEdicts();
   const ed = edicts[e];
   if (
@@ -472,33 +485,39 @@ export function PROG_TO_EDICT(e: number): Edict {
 }
 
 // Edict field access helpers (match C macros)
-// E_FLOAT, E_INT, E_VECTOR, E_STRING
+// E_FLOAT, E_INT, E_VECTOR, E_STRING (prEdictFloat, prEdictInt, ...)
 
-export function E_FLOAT(e: Edict, o: number): number {
+/** @see WinQuake/progs.h E_FLOAT */
+export function prEdictFloat(e: Edict, o: number): number {
   return e._fieldAccessor.getFloat(o);
 }
 
-export function E_FLOAT_SET(e: Edict, o: number, v: number): void {
+/** @see WinQuake/progs.h E_FLOAT */
+export function prSetEdictFloat(e: Edict, o: number, v: number): void {
   e._fieldAccessor.setFloat(o, v);
 }
 
-export function E_INT(e: Edict, o: number): number {
+/** @see WinQuake/progs.h E_INT */
+export function prEdictInt(e: Edict, o: number): number {
   return e._fieldAccessor.getInt32(o);
 }
 
-export function E_INT_SET(e: Edict, o: number, v: number): void {
+/** @see WinQuake/progs.h E_INT */
+export function prSetEdictInt(e: Edict, o: number, v: number): void {
   e._fieldAccessor.setInt32(o, v);
 }
 
-export function E_VECTOR(e: Edict, o: number): Float32Array {
+/** @see WinQuake/progs.h E_VECTOR */
+export function prEdictVector(e: Edict, o: number): Float32Array {
   return e._fieldAccessor.getVector(o);
 }
 
-export function E_STRING(e: Edict, o: number): string {
+/** @see WinQuake/progs.h E_STRING */
+export function prEdictString(e: Edict, o: number): string {
   return prGetString(e._fieldAccessor.getInt32(o));
 }
 
-// G_EDICT, G_EDICTNUM - read edict from globals
+// prGlobalEdict, prGlobalEdictNum (G_EDICT, G_EDICTNUM) - read edict from globals
 
 /**
  * A builtin's edict argument or global that names no edict. prExecuteProgram makes it
@@ -515,7 +534,7 @@ export class PRBadEdictError extends Error {
  * msg_entity, an argument).
  */
 export function prBuiltinEdict(n: number): Edict {
-  const ed = PROG_TO_EDICT(n);
+  const ed = prProgToEdict(n);
   // Not in C, which reads past the edicts (FTEQW reads the world instead):
   // a builtin given an edict there is none of is a run error
   if (ed === undefined) {
@@ -524,14 +543,17 @@ export function prBuiltinEdict(n: number): Edict {
   return ed;
 }
 
-export function G_EDICT(o: number): Edict {
+/** @see WinQuake/progs.h G_EDICT */
+export function prGlobalEdict(o: number): Edict {
   return prBuiltinEdict(qcvm.prGlobalsInt[o]);
 }
 
-export function G_EDICTNUM(o: number): number {
-  return NUM_FOR_EDICT(G_EDICT(o));
+/** @see WinQuake/progs.h G_EDICTNUM */
+export function prGlobalEdictNum(o: number): number {
+  return prNumForEdict(prGlobalEdict(o));
 }
 
-export function RETURN_EDICT(e: Edict): void {
-  qcvm.prGlobalsInt[OFS_RETURN] = EDICT_TO_PROG(e);
+/** @see WinQuake/pr_cmds.c RETURN_EDICT */
+export function prReturnEdict(e: Edict): void {
+  qcvm.prGlobalsInt[OFS_RETURN] = prEdictToProg(e);
 }

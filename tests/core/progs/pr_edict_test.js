@@ -22,9 +22,9 @@ import {
   prValueString,
 } from "../../../src/core/progs/pr_print.ts";
 import {
-  EDICT_NUM,
-  NUM_FOR_EDICT,
+  prEdictNum,
   prGetString,
+  prNumForEdict,
   prSetStringsData,
 } from "../../../src/core/progs/progs.ts";
 import * as pr from "../../../src/core/progs/progs.ts";
@@ -415,7 +415,7 @@ Deno.test("ED_ParseGlobals raises a Host_Error on EOF or a } in the value positi
   }
 });
 
-Deno.test("EDICT_NUM and NUM_FOR_EDICT raise Host_Error", () => {
+Deno.test("prEdictNum and prNumForEdict raise Host_Error", () => {
   const oldProgsSV = serverContext.sv;
   const errors = [];
   const oldHostError = serverContext.hostError;
@@ -430,26 +430,26 @@ Deno.test("EDICT_NUM and NUM_FOR_EDICT raise Host_Error", () => {
 
     let threw = false;
     try {
-      EDICT_NUM(2);
+      prEdictNum(2);
     } catch {
       threw = true;
     }
 
-    assertEqual(threw, true, "EDICT_NUM threw");
-    assertEqual(errors[0], "EDICT_NUM: bad number 2", "EDICT_NUM message");
+    assertEqual(threw, true, "prEdictNum threw");
+    assertEqual(errors[0], "prEdictNum: bad number 2", "prEdictNum message");
 
     threw = false;
     try {
-      NUM_FOR_EDICT(edicts[1]);
+      prNumForEdict(edicts[1]);
     } catch {
       threw = true;
     }
 
-    assertEqual(threw, true, "NUM_FOR_EDICT threw");
+    assertEqual(threw, true, "prNumForEdict threw");
     assertEqual(
       errors[1],
-      "NUM_FOR_EDICT: bad pointer",
-      "NUM_FOR_EDICT message",
+      "prNumForEdict: bad pointer",
+      "prNumForEdict message",
     );
   } finally {
     serverContext.hostError = oldHostError;

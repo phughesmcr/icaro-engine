@@ -351,7 +351,7 @@ Deno.test("A bad edict number in an edict opcode is a PR_RunError, not a TypeErr
   }
 });
 
-// G_EDICT is PROG_TO_EDICT in C, which reads past the edicts; FTEQW maps an
+// prGlobalEdict is PROG_TO_EDICT in C, which reads past the edicts; FTEQW maps an
 // edict number out of range to the world
 Deno.test("A builtin given a bad edict number is a PR_RunError, not a TypeError", () => {
   const restore = saveVM();

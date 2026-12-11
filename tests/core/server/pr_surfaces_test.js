@@ -22,7 +22,7 @@ import {
   OFS_RETURN,
 } from "../../../src/core/progs/pr_comp.ts";
 import {
-  EDICT_TO_PROG,
+  prEdictToProg,
   prGetString,
   prSetStringsData,
   STRINGTEMP_BUFFERS,
@@ -85,7 +85,7 @@ function setup() {
     maxEdicts: 2,
     models: [null, twoSquares()],
   };
-  qcvm.prGlobalsInt[OFS_PARM0] = EDICT_TO_PROG(edicts[1]);
+  qcvm.prGlobalsInt[OFS_PARM0] = prEdictToProg(edicts[1]);
   return () => {
     qcvm.prGlobalsFloat = saved.prGlobalsFloat;
     qcvm.prGlobalsInt = saved.prGlobalsInt;

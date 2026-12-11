@@ -38,10 +38,10 @@ import { Cvar } from "../console/cvar_registry.ts";
 import {
   DATAGRAM_MTU,
   ENTALPHA_DEFAULT,
-  ENTALPHA_ENCODE,
   ENTALPHA_ZERO,
+  entAlphaEncode,
   ENTSCALE_DEFAULT,
-  ENTSCALE_ENCODE,
+  entScaleEncode,
   MAX_CL_BASE_STATS,
   MAX_CL_STATS,
   MAX_DATAGRAM,
@@ -223,14 +223,14 @@ import {
   prSetDeathmatch,
 } from "../progs/pr_edict.ts";
 import {
-  EDICT_NUM,
-  EDICT_TO_PROG,
   MAX_ENT_LEAFS,
-  NEXT_EDICT,
-  NUM_FOR_EDICT,
+  prEdictNum,
+  prEdictToProg,
   prGetString,
   prHostError,
-  PROG_TO_EDICT,
+  prNextEdict,
+  prNumForEdict,
+  prProgToEdict,
 } from "../progs/progs.ts";
 import { svClearWorld } from "./world.ts";
 import {
@@ -553,7 +553,7 @@ export function svConnectClient(clientnum: number): void {
   client.active = true;
   client.spawned = false;
   client.knowntoqc = false;
-  client.edict = EDICT_NUM(edictnum);
+  client.edict = prEdictNum(edictnum);
   client.message.data = client.msgbuf;
   client.message.maxsize = MAX_MSGLEN;
   client.message.allowoverflow = true; // we can catch it
@@ -774,11 +774,11 @@ function svCalcStats(client: Client): void {
       case ev_entity: {
         // C's NUM_FOR_EDICT range check: a number past the edicts would
         // otherwise be a TypeError here
-        const e = PROG_TO_EDICT(ints[fld]);
+        const e = prProgToEdict(ints[fld]);
         if (e === undefined) {
-          prHostError("NUM_FOR_EDICT: bad pointer");
+          prHostError("prNumForEdict: bad pointer");
         }
-        svStatsi[idx] = NUM_FOR_EDICT(e);
+        svStatsi[idx] = prNumForEdict(e);
         break;
       }
       case ev_float:
@@ -1172,13 +1172,13 @@ export function svSetStateSolid(
 ): void {
   let solid = 0;
   const s = ent.v.solid;
-  const clprog = EDICT_TO_PROG(clent);
+  const clprog = prEdictToProg(clent);
 
   if (
     (s === SOLID_BSP || s === SOLID_BBOX || s === SOLID_SLIDEBOX) &&
     ent.v.size[0] !== 0 && // points never interact
     ent.v.owner !== clprog && // don't clip against own missiles
-    !(clent.v.owner !== 0 && clent.v.owner === EDICT_TO_PROG(ent))
+    !(clent.v.owner !== 0 && clent.v.owner === prEdictToProg(ent))
   ) { // or owner
     solid = s === SOLID_BSP ? PS_BSP : PS_BOX;
   }
@@ -1325,7 +1325,7 @@ export function svEmitPacketEntities(
     } else if (newnum < oldnum) {
       // this is a new entity, send it from the baseline
       if (newnum >= cursor) {
-        const ent = EDICT_NUM(newnum);
+        const ent = prEdictNum(newnum);
         svWriteDelta(ent.baseline, to.entities[newindex], msg, true);
         if (outindex !== newindex) {
           to.state(outindex).copyFrom(to.entities[newindex]);
@@ -1402,7 +1402,7 @@ function svBuildEntityCandidates() {
 
   // skip player entities (handled by svc_playerinfo), start after maxclients
   for (let e = svs.maxclients + 1; e < sv.numEdicts; e++) {
-    const ent = EDICT_NUM(e);
+    const ent = prEdictNum(e);
 
     // ignore ents without visible models
     if (svHasNoModel(ent) && svCustomizer(ent) === 0) {
@@ -1437,8 +1437,8 @@ function svCustomizeEntity(func: number, ent: Edict, clent: Edict) {
   const globals = prGlobalStruct();
   const saveSelf = globals.self;
   const saveOther = globals.other;
-  globals.self = EDICT_TO_PROG(ent);
-  globals.other = EDICT_TO_PROG(clent);
+  globals.self = prEdictToProg(ent);
+  globals.other = prEdictToProg(clent);
   prExecuteProgram(func);
   const shown = qcvm.prGlobalsFloat![OFS_RETURN] !== 0;
   globals.self = saveSelf;
@@ -1516,7 +1516,7 @@ export function svWriteEntitiesToClient(
     svBuildEntityCandidates();
   }
 
-  const viewer = EDICT_TO_PROG(clent);
+  const viewer = prEdictToProg(clent);
   for (let c = 0; c < svEcCount; c++) {
     const e = svEcNums[c];
     const ent = svEcEnts[c];
@@ -1736,7 +1736,7 @@ export function svEntScale(ent: Edict): number {
   if (prExtfields.scale < 0) {
     return ENTSCALE_DEFAULT;
   }
-  return ENTSCALE_ENCODE(ent._fieldAccessor.getFloat(prExtfields.scale));
+  return entScaleEncode(ent._fieldAccessor.getFloat(prExtfields.scale));
 }
 
 /**
@@ -1791,7 +1791,7 @@ export function svWriteStaticScale(ent: Edict): void {
  */
 function svUpdateEntAlpha(ent: Edict): void {
   if (prExtfields.alpha >= 0) {
-    ent.alpha = ENTALPHA_ENCODE(
+    ent.alpha = entAlphaEncode(
       ent._fieldAccessor.getFloat(prExtfields.alpha),
     );
   }
@@ -1804,7 +1804,7 @@ export function svWriteClientdataToMessage(
 ): void {
   // send a damage message
   if (ent.v.dmg_take || ent.v.dmg_save) {
-    const other = PROG_TO_EDICT(ent.v.dmg_inflictor);
+    const other = prProgToEdict(ent.v.dmg_inflictor);
     // Not in C, which reads stray memory: a Host_Error, not a TypeError
     if (other === undefined) {
       prHostError("bad dmg_inflictor edict number " + ent.v.dmg_inflictor);
@@ -2133,7 +2133,7 @@ export function svWritePlayersToClient(
       // a player always gets their own state, which prediction needs
       const custom = svCustomizer(ent);
       if (custom !== 0 && !svCustomizeEntity(custom, ent, clent)) continue;
-      if (svHiddenFromClient(ent, EDICT_TO_PROG(clent))) continue;
+      if (svHiddenFromClient(ent, prEdictToProg(clent))) continue;
 
       // Check PVS - skip if not visible
       let i;
@@ -2541,8 +2541,8 @@ function svCleanupEnts() {
   }
 
   // clear muzzle flashes from all edicts
-  let ent = NEXT_EDICT(sv.edicts[0]);
-  for (let e = 1; e < sv.numEdicts; e++, ent = NEXT_EDICT(ent)) {
+  let ent = prNextEdict(sv.edicts[0]);
+  for (let e = 1; e < sv.numEdicts; e++, ent = prNextEdict(ent)) {
     ent.v.effects = (ent.v.effects | 0) & ~EF_MUZZLEFLASH;
   }
 }
@@ -2570,7 +2570,7 @@ export function svDropClient(client: Client, crash: boolean): void {
     // call the prog function for removing a client
     // this will set the body to a dead frame, among other things
     const saveSelf = prGlobalStruct().self;
-    prGlobalStruct().self = EDICT_TO_PROG(client.edict);
+    prGlobalStruct().self = prEdictToProg(client.edict);
     prExecuteProgram(prGlobalStruct().ClientDisconnect);
     prGlobalStruct().self = saveSelf;
     svEcValid = false; // QuakeC may have changed any entity; rebuilt per client until the frame ends
@@ -2674,7 +2674,7 @@ export function svSaveSpawnparms() {
     }
 
     // call the progs to get default spawn parms for the new client
-    prGlobalStruct().self = EDICT_TO_PROG(client.edict!);
+    prGlobalStruct().self = prEdictToProg(client.edict!);
     prExecuteProgram(prGlobalStruct().SetChangeParms);
     for (let j = 0; j < NUM_SPAWN_PARMS; j++) {
       client.spawnParms[j] = prGlobalStruct()[prParmKey(j)];
@@ -2719,7 +2719,7 @@ export function svReserveSignonSpace(numbytes: number): void {
 /** @see WinQuake/sv_main.c SV_CreateBaseline */
 function svCreateBaseline() {
   for (let entnum = 0; entnum < sv.numEdicts; entnum++) {
-    const svent = EDICT_NUM(entnum);
+    const svent = prEdictNum(entnum);
     if (!svent || svent.free) {
       continue;
     }
@@ -2839,7 +2839,7 @@ export function svSpawnServer(server: string): void {
   ); //johnfitz -- max_edicts cvar
 
   // Allocate edicts array using entityfields from loaded progs. Unlike C,
-  // only the first SV_INITIAL_EDICTS: EDICT_NUM and edAlloc grow the
+  // only the first SV_INITIAL_EDICTS: prEdictNum and edAlloc grow the
   // array up to sv.maxEdicts (progs.ts edGrowEdicts).
   const entityfields = qcvm.progs ? qcvm.progs.entityfields : 105; // 105 is default for standard Quake
   sv.edicts = prAllocEdicts(
@@ -2864,7 +2864,7 @@ export function svSpawnServer(server: string): void {
   // leave slots at start for clients only
   sv.numEdicts = svs.maxclients + 1;
   for (let i = 0; i < svs.maxclients; i++) {
-    const ent = EDICT_NUM(i + 1);
+    const ent = prEdictNum(i + 1);
     svs.clients[i].edict = ent;
   }
 
@@ -2912,7 +2912,7 @@ export function svSpawnServer(server: string): void {
   }
 
   // load the rest of the entities
-  const ent = EDICT_NUM(0);
+  const ent = prEdictNum(0);
   edClearEdict(ent);
   ent.free = false;
 

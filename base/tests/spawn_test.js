@@ -15,7 +15,7 @@ import { contentGame } from "../../src/app/client_games.ts";
 import { cvarSetValue } from "../../src/core/console/cvar.ts";
 import { conSetAgentHook } from "../../src/core/console/console.ts";
 import { hostState } from "../../src/core/host/host_state.ts";
-import { EDICT_TO_PROG, prGetString } from "../../src/core/progs/progs.ts";
+import { prEdictToProg, prGetString } from "../../src/core/progs/progs.ts";
 import { edNewString } from "../../src/core/progs/pr_edict.ts";
 import { prExecuteProgram } from "../../src/core/progs/pr_exec.ts";
 import { qcvm } from "../../src/core/progs/progs_state.ts";
@@ -70,7 +70,7 @@ function player(i) {
 function run_qc(i, func) {
   hostState.hostClient = svs.clients[i];
   qcvm.prGlobalStruct.time = sv.time;
-  qcvm.prGlobalStruct.self = EDICT_TO_PROG(player(i));
+  qcvm.prGlobalStruct.self = prEdictToProg(player(i));
   prExecuteProgram(func);
 }
 

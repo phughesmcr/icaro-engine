@@ -13,7 +13,7 @@ import {
   prEdicts,
   prGetString,
   prHostError,
-  PROG_TO_EDICT,
+  prProgToEdict,
   prStrcmpOfs,
 } from "./progs.ts";
 import {
@@ -310,7 +310,7 @@ function prCheckBadEdict(): void {
  * or one at or past sv.maxEdicts, sv.edicts[ n ] is undefined and the opcode
  * throws a TypeError, which hostFrame rethrows and the room dies. Turn that
  * into a PR_RunError (a Host_Error, as Ironwail's PARANOID NUM_FOR_EDICT
- * check does). A builtin's edict argument does the same: G_EDICT throws a
+ * check does). A builtin's edict argument does the same: prGlobalEdict throws a
  * PRBadEdictError. The check runs only after a throw, so the interpreter
  * loop pays nothing for it. The loop keeps its statement counter in a local
  * and writes prXstatement only where something reads it (a call, an error,
@@ -331,7 +331,7 @@ export function prExecuteProgram(fnum: number): void {
     // printed, so the hostError below comes out rather than a TypeError
     const self = prGlobalStruct().self;
     if (self !== 0) {
-      const ed = PROG_TO_EDICT(self);
+      const ed = prProgToEdict(self);
       if (ed !== undefined) {
         edPrint(ed);
       }
@@ -577,7 +577,7 @@ export function prExecuteProgram(fnum: number): void {
         }
 
         case 30: { // OP_ADDRESS
-          const ed = PROG_TO_EDICT(gi[stA]);
+          const ed = prProgToEdict(gi[stA]);
           if (
             ed === edicts[0] &&
             sv.state === ss_active
@@ -598,14 +598,14 @@ export function prExecuteProgram(fnum: number): void {
         case 26: // OP_LOAD_S
         case 29: { // OP_LOAD_FNC
           let ed = edicts[gi[stA]];
-          if (ed === undefined) ed = PROG_TO_EDICT(gi[stA]);
+          if (ed === undefined) ed = prProgToEdict(gi[stA]);
           gi[stC] = ed._intView[gi[stB]];
           break;
         }
 
         case 25: { // OP_LOAD_V
           let ed = edicts[gi[stA]];
-          if (ed === undefined) ed = PROG_TO_EDICT(gi[stA]);
+          if (ed === undefined) ed = prProgToEdict(gi[stA]);
           const fieldOfs = gi[stB];
           const fv = ed._floatView;
           gf[stC] = fv[fieldOfs];
@@ -684,7 +684,7 @@ export function prExecuteProgram(fnum: number): void {
           break;
 
         case 60: { // OP_STATE
-          const ed = PROG_TO_EDICT(globalStruct.self);
+          const ed = prProgToEdict(globalStruct.self);
           ed.v.nextthink = globalStruct.time + 0.1;
           if (gf[stA] !== ed.v.frame) {
             ed.v.frame = gf[stA];

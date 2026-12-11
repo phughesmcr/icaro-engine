@@ -33,7 +33,7 @@ import {
   prAllocEdicts,
   prLoadProgs,
 } from "../../../src/core/progs/pr_edict.ts";
-import { EDICT_TO_PROG } from "../../../src/core/progs/progs.ts";
+import { prEdictToProg } from "../../../src/core/progs/progs.ts";
 import {
   prGetString,
   prSetStringsData,
@@ -1484,7 +1484,7 @@ Deno.test("tracetoss follows the toss path and leaves a fraction of 0", () => {
     svClearWorld();
     sv.edicts[1].v.velocity.set([100, 0, 0]);
 
-    qcvm.prGlobalsInt[OFS_PARM0] = EDICT_TO_PROG(sv.edicts[1]);
+    qcvm.prGlobalsInt[OFS_PARM0] = prEdictToProg(sv.edicts[1]);
     qcvm.prGlobalsInt[OFS_PARM1] = 0;
     qcvm.prBuiltins[64]();
 

@@ -27,10 +27,10 @@ import {
   SOLID_TRIGGER,
 } from "../common/engine_defs.ts";
 import {
-  EDICT_TO_PROG,
-  NEXT_EDICT,
+  prEdictToProg,
   prGetString,
-  PROG_TO_EDICT,
+  prNextEdict,
+  prProgToEdict,
 } from "../progs/progs.ts";
 import type { GameModule } from "../game/game_module.ts";
 import { pr_checkextension } from "../progs/pr_builtins.ts";
@@ -333,17 +333,13 @@ export function svPhysTestHooks(hooks: SvPhysHooks): SvPhysHooks {
   return prev;
 }
 
-function IS_NAN(x: number): boolean {
-  return isNaN(x);
-}
-
 /** @see WinQuake/sv_phys.c SV_CheckAllEnts */
 export function svCheckAllEnts(): void {
   let check;
 
   // see if any solid entities are inside the final position
-  check = NEXT_EDICT(sv.edicts![0]);
-  for (let e = 1; e < sv.numEdicts; e++, check = NEXT_EDICT(check)) {
+  check = prNextEdict(sv.edicts![0]);
+  for (let e = 1; e < sv.numEdicts; e++, check = prNextEdict(check)) {
     if (check.free) {
       continue;
     }
@@ -366,12 +362,12 @@ export function svCheckAllEnts(): void {
 export function svCheckVelocity(ent: Edict): void {
   // bound velocity
   for (let i = 0; i < 3; i++) {
-    if (IS_NAN(ent.v.velocity[i])) {
+    if (Number.isNaN(ent.v.velocity[i])) {
       conPrintf("Got a NaN velocity on %s\n", prGetString(ent.v.classname));
       ent.v.velocity[i] = 0;
     }
 
-    if (IS_NAN(ent.v.origin[i])) {
+    if (Number.isNaN(ent.v.origin[i])) {
       conPrintf("Got a NaN origin on %s\n", prGetString(ent.v.classname));
       ent.v.origin[i] = 0;
     }
@@ -412,8 +408,8 @@ export function svRunThink(ent: Edict): boolean {
   ent.v.nextthink = 0;
   const globals = prGlobalStruct();
   globals.time = thinktime;
-  globals.self = EDICT_TO_PROG(ent);
-  globals.other = EDICT_TO_PROG(sv.edicts![0]);
+  globals.self = prEdictToProg(ent);
+  globals.other = prEdictToProg(sv.edicts![0]);
   prExecuteProgram(ent.v.think);
   return !ent.free;
 }
@@ -434,7 +430,7 @@ function svRunCustomPhysics(ent: Edict, field: number): boolean {
   }
   const globals = prGlobalStruct();
   globals.time = sv.time;
-  globals.self = EDICT_TO_PROG(ent);
+  globals.self = prEdictToProg(ent);
   prExecuteProgram(func);
   return true;
 }
@@ -450,14 +446,14 @@ export function svImpact(e1: Edict, e2: Edict): void {
 
   globals.time = sv.time;
   if (e1.v.touch && e1.v.solid !== SOLID_NOT) {
-    globals.self = EDICT_TO_PROG(e1);
-    globals.other = EDICT_TO_PROG(e2);
+    globals.self = prEdictToProg(e1);
+    globals.other = prEdictToProg(e2);
     prExecuteProgram(e1.v.touch);
   }
 
   if (e2.v.touch && e2.v.solid !== SOLID_NOT) {
-    globals.self = EDICT_TO_PROG(e2);
-    globals.other = EDICT_TO_PROG(e1);
+    globals.self = prEdictToProg(e2);
+    globals.other = prEdictToProg(e1);
     prExecuteProgram(e2.v.touch);
   }
 
@@ -575,7 +571,7 @@ export function svFlyMove(
       blocked |= 1; // floor
       if (trace.ent.v.solid === SOLID_BSP) {
         ent.v.flags = (ent.v.flags | 0) | FL_ONGROUND;
-        ent.v.groundentity = EDICT_TO_PROG(trace.ent);
+        ent.v.groundentity = prEdictToProg(trace.ent);
       }
     }
 
@@ -787,8 +783,8 @@ export function svPushRotate(pusher: Edict, movetime: number): void {
 
   // See if any solid entities are inside the final position
   let numMoved = 0;
-  let check = NEXT_EDICT(sv.edicts![0]);
-  for (let e = 1; e < sv.numEdicts; e++, check = NEXT_EDICT(check)) {
+  let check = prNextEdict(sv.edicts![0]);
+  for (let e = 1; e < sv.numEdicts; e++, check = prNextEdict(check)) {
     if (check.free) {
       continue;
     }
@@ -804,7 +800,7 @@ export function svPushRotate(pusher: Edict, movetime: number): void {
     // If the entity is standing on the pusher, it will definitely be moved
     if (
       !(((check.v.flags | 0) & FL_ONGROUND) &&
-        PROG_TO_EDICT(check.v.groundentity) === pusher)
+        prProgToEdict(check.v.groundentity) === pusher)
     ) {
       if (
         check.v.absmin[0] >= pusher.v.absmax[0] ||
@@ -890,8 +886,8 @@ export function svPushRotate(pusher: Edict, movetime: number): void {
       // If the pusher has a "blocked" function, call it
       if (pusher.v.blocked) {
         const globals = prGlobalStruct();
-        globals.self = EDICT_TO_PROG(pusher);
-        globals.other = EDICT_TO_PROG(check);
+        globals.self = prEdictToProg(pusher);
+        globals.other = prEdictToProg(check);
         prExecuteProgram(pusher.v.blocked);
       }
 
@@ -947,8 +943,8 @@ export function svPushMove(pusher: Edict, movetime: number): void {
 
   // see if any solid entities are inside the final position
   let numMoved = 0;
-  let check = NEXT_EDICT(sv.edicts![0]);
-  for (let e = 1; e < sv.numEdicts; e++, check = NEXT_EDICT(check)) {
+  let check = prNextEdict(sv.edicts![0]);
+  for (let e = 1; e < sv.numEdicts; e++, check = prNextEdict(check)) {
     if (check.free) {
       continue;
     }
@@ -964,7 +960,7 @@ export function svPushMove(pusher: Edict, movetime: number): void {
     // if the entity is standing on the pusher, it will definately be moved
     if (
       !(((check.v.flags | 0) & FL_ONGROUND) &&
-        PROG_TO_EDICT(check.v.groundentity) === pusher)
+        prProgToEdict(check.v.groundentity) === pusher)
     ) {
       if (
         check.v.absmin[0] >= maxs[0] ||
@@ -990,7 +986,7 @@ export function svPushMove(pusher: Edict, movetime: number): void {
     if (
       check.v.movetype !== MOVETYPE_WALK &&
       (pr_checkextension.value === 0 ||
-        PROG_TO_EDICT(check.v.groundentity) !== pusher)
+        prProgToEdict(check.v.groundentity) !== pusher)
     ) {
       check.v.flags = (check.v.flags | 0) & ~FL_ONGROUND;
     }
@@ -1052,8 +1048,8 @@ export function svPushMove(pusher: Edict, movetime: number): void {
       // otherwise, just stay in place until the obstacle is gone
       if (pusher.v.blocked) {
         const globals = prGlobalStruct();
-        globals.self = EDICT_TO_PROG(pusher);
-        globals.other = EDICT_TO_PROG(check);
+        globals.self = prEdictToProg(pusher);
+        globals.other = prEdictToProg(check);
         prExecuteProgram(pusher.v.blocked);
       }
 
@@ -1116,8 +1112,8 @@ export function svPhysicsPusher(ent: Edict): void {
     ent.v.nextthink = 0;
     const globals = prGlobalStruct();
     globals.time = sv.time;
-    globals.self = EDICT_TO_PROG(ent);
-    globals.other = EDICT_TO_PROG(sv.edicts![0]);
+    globals.self = prEdictToProg(ent);
+    globals.other = prEdictToProg(sv.edicts![0]);
     prExecuteProgram(ent.v.think);
     if (ent.free) {
       return;
@@ -1449,7 +1445,7 @@ export function svWalkMove(ent: Edict): void {
   if (downtrace.plane.normal[2] > 0.7) {
     if (ent.v.solid === SOLID_BSP) {
       ent.v.flags = (ent.v.flags | 0) | FL_ONGROUND;
-      ent.v.groundentity = EDICT_TO_PROG(downtrace.ent!);
+      ent.v.groundentity = prEdictToProg(downtrace.ent!);
     }
   } else {
     // if the push down didn't end up on good ground, use the move without
@@ -1480,7 +1476,7 @@ export function svPhysicsClient(ent: Edict, num: number): void {
   // call standard client pre-think
   const globals = prGlobalStruct();
   globals.time = sv.time;
-  globals.self = EDICT_TO_PROG(ent);
+  globals.self = prEdictToProg(ent);
   prExecuteProgram(globals.PlayerPreThink);
 
   // do a move
@@ -1565,7 +1561,7 @@ export function svPhysicsClient(ent: Edict, num: number): void {
   const wasunderwater = ent.v.waterlevel >= 3;
 
   globals.time = sv.time;
-  globals.self = EDICT_TO_PROG(ent);
+  globals.self = prEdictToProg(ent);
   prExecuteProgram(globals.PlayerPostThink);
 
   // Ironwail: a mod that raises waterlevel to 3 in PlayerPostThink (a liquid
@@ -1602,7 +1598,7 @@ export function svPhysicsFollow(ent: Edict): void {
     return;
   }
 
-  const aiment = PROG_TO_EDICT(ent.v.aiment);
+  const aiment = prProgToEdict(ent.v.aiment);
   const turned = aiment.v.angles;
   const attached = ent.v.punchangle;
   const offset = ent.v.view_ofs;
@@ -1772,7 +1768,7 @@ export function svPhysicsToss(ent: Edict): void {
       ent.v.velocity[2];
     if (rise < 60 || ent.v.movetype !== MOVETYPE_BOUNCE) {
       ent.v.flags = (ent.v.flags | 0) | FL_ONGROUND;
-      ent.v.groundentity = EDICT_TO_PROG(trace.ent!);
+      ent.v.groundentity = prEdictToProg(trace.ent!);
       vectorCopy(vec3Origin, ent.v.velocity);
       vectorCopy(vec3Origin, ent.v.avelocity);
     }
@@ -1851,8 +1847,8 @@ export function svPhysicsStep(ent: Edict): void {
 export function svPhysics(): void {
   // let the progs know that a new frame has started
   const globals = prGlobalStruct();
-  globals.self = EDICT_TO_PROG(sv.edicts![0]);
-  globals.other = EDICT_TO_PROG(sv.edicts![0]);
+  globals.self = prEdictToProg(sv.edicts![0]);
+  globals.other = prEdictToProg(sv.edicts![0]);
   globals.time = sv.time;
   prExecuteProgram(globals.StartFrame);
 
@@ -1866,7 +1862,7 @@ export function svPhysics(): void {
   const customphysics = edFindFieldOffset("customphysics");
 
   let ent = sv.edicts![0];
-  for (let i = 0; i < entityCap; i++, ent = NEXT_EDICT(ent)) {
+  for (let i = 0; i < entityCap; i++, ent = prNextEdict(ent)) {
     if (ent.free) {
       continue;
     }
@@ -1928,8 +1924,8 @@ export function svPhysics(): void {
 
   // @see Quakespasm-Spiked Quake/sv_phys.c SV_Physics
   if (prExtfuncs.EndFrame !== 0) {
-    globals.self = EDICT_TO_PROG(sv.edicts![0]);
-    globals.other = EDICT_TO_PROG(sv.edicts![0]);
+    globals.self = prEdictToProg(sv.edicts![0]);
+    globals.other = prEdictToProg(sv.edicts![0]);
     globals.time = sv.time;
     prExecuteProgram(prExtfuncs.EndFrame);
   }

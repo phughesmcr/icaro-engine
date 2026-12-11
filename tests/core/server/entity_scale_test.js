@@ -18,9 +18,9 @@ const { MAX_MSGLEN, EntityState } = await import(
   "../../../src/games/quake/quakedef.ts"
 );
 const {
-  ENTSCALE_DECODE,
+  entScaleDecode,
   ENTSCALE_DEFAULT,
-  ENTSCALE_ENCODE,
+  entScaleEncode,
   ICAP_OPT_ENTSCALE,
   ICAP_OPT_LERPFINISH,
   ICARO_EXT_ENTSCALE,
@@ -175,7 +175,7 @@ function writeEmptyPacket(m, seq) {
   common.msgWriteShort(m, 0);
 }
 
-Deno.test("ENTSCALE_ENCODE matches QuakeSpasm's macro, 0 meaning 1", () => {
+Deno.test("entScaleEncode matches QuakeSpasm's macro, 0 meaning 1", () => {
   const cases = [
     [0, 16],
     [1, 16],
@@ -190,11 +190,11 @@ Deno.test("ENTSCALE_ENCODE matches QuakeSpasm's macro, 0 meaning 1", () => {
     [-1, 240],
   ];
   for (const [value, byte] of cases) {
-    assertEqual(ENTSCALE_ENCODE(value), byte, `ENTSCALE_ENCODE(${value})`);
+    assertEqual(entScaleEncode(value), byte, `entScaleEncode(${value})`);
   }
-  assertEqual(ENTSCALE_DECODE(ENTSCALE_DEFAULT), 1, "default decodes to 1");
-  assertEqual(ENTSCALE_DECODE(8), 0.5, "8 decodes to 0.5");
-  assertEqual(ENTSCALE_DECODE(255), 15.9375, "largest scale");
+  assertEqual(entScaleDecode(ENTSCALE_DEFAULT), 1, "default decodes to 1");
+  assertEqual(entScaleDecode(8), 0.5, "8 decodes to 0.5");
+  assertEqual(entScaleDecode(255), 15.9375, "largest scale");
 });
 
 Deno.test("entities and entity states default to ENTSCALE_DEFAULT", () => {

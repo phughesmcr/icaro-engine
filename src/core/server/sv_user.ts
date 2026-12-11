@@ -67,7 +67,7 @@ import {
   prExtfuncs,
 } from "../progs/pr_edict.ts";
 import { prExecuteProgram } from "../progs/pr_exec.ts";
-import { type Edict, EDICT_TO_PROG, G_INT_SET } from "../progs/progs.ts";
+import { type Edict, prEdictToProg, prSetGlobalInt } from "../progs/progs.ts";
 import { prGlobalStruct, qcvm } from "../progs/progs_state.ts";
 import type { Client } from "./server.ts";
 import {
@@ -222,9 +222,9 @@ function svQCParseClientCommand(client: Client, s: string): boolean {
   }
   data[ofs + length] = 0;
 
-  G_INT_SET(OFS_PARM0, ofs);
+  prSetGlobalInt(OFS_PARM0, ofs);
   prGlobalStruct().time = sv.time;
-  prGlobalStruct().self = EDICT_TO_PROG(client.edict!);
+  prGlobalStruct().self = prEdictToProg(client.edict!);
   prExecuteProgram(fnum);
   return true;
 }

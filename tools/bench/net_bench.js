@@ -22,8 +22,8 @@ import { cvarRegisterVariable } from "../../src/core/console/cvar.ts";
 import { prInit } from "../../src/core/progs/pr_edict.ts";
 import { prExecuteProgram } from "../../src/core/progs/pr_exec.ts";
 import {
-  EDICT_NUM,
-  EDICT_TO_PROG,
+  prEdictNum,
+  prEdictToProg,
   prGetString,
 } from "../../src/core/progs/progs.ts";
 import {
@@ -143,7 +143,7 @@ function visibleFrom(x, y, z) {
   const pvs = svFatPVS(_org);
   let n = 0;
   for (let e = svs.maxclients + 1; e < sv.numEdicts; e++) {
-    const ent = EDICT_NUM(e);
+    const ent = prEdictNum(e);
     if (ent.free === true || ent.v.modelindex === 0) {
       continue;
     }
@@ -162,7 +162,7 @@ function visibleFrom(x, y, z) {
 function placeClients() {
   const spots = [];
   for (let e = svs.maxclients + 1; e < sv.numEdicts; e++) {
-    const ent = EDICT_NUM(e);
+    const ent = prEdictNum(e);
     if (
       ent.free !== true && ent.v.modelindex !== 0 &&
       /^(item_|weapon_|monster_|info_player)/.test(
@@ -186,7 +186,7 @@ function placeClients() {
   let placed = 0;
   for (let n = 0; n < spots.length && placed < svs.maxclients; n++) {
     const ent = svs.clients[placed].edict;
-    const s = EDICT_NUM(spots[n].e);
+    const s = prEdictNum(spots[n].e);
     for (let k = 0; k < 3; k++) {
       ent.v.origin[k] = s.v.origin[k] + (k === 2 ? 8 : 0);
     }
@@ -204,7 +204,7 @@ function connectClients() {
     client.active = true;
     client.spawned = true;
     client.name = "bot" + i;
-    client.edict = EDICT_NUM(i + 1);
+    client.edict = prEdictNum(i + 1);
     client.message.data = client.msgbuf;
     client.message.maxsize = client.msgbuf.length;
     client.message.allowoverflow = true;
@@ -232,7 +232,7 @@ function connectClients() {
     ent.v.colormap = i + 1;
     ent.v.team = (i & 3) + 1;
     qcvm.prGlobalStruct.time = sv.time;
-    qcvm.prGlobalStruct.self = EDICT_TO_PROG(ent);
+    qcvm.prGlobalStruct.self = prEdictToProg(ent);
     prExecuteProgram(qcvm.prGlobalStruct.ClientConnect);
     prExecuteProgram(qcvm.prGlobalStruct.PutClientInServer);
   }
@@ -307,7 +307,7 @@ function clientBench(packets) {
       cl.modelPrecache[i] = sv.models[i] ?? null;
     }
     for (let e = 1; e < sv.numEdicts; e++) {
-      slots.clEntityNum(e).baseline.copyFrom(EDICT_NUM(e).baseline);
+      slots.clEntityNum(e).baseline.copyFrom(prEdictNum(e).baseline);
     }
 
     let t = 0;

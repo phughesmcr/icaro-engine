@@ -40,10 +40,10 @@ import {
 } from "../../../src/core/progs/pr_edict.ts";
 import { prExecuteProgram } from "../../../src/core/progs/pr_exec.ts";
 import {
-  EDICT_NUM,
-  G_VECTOR,
+  prEdictNum,
   prEdicts,
   prGetString,
+  prGlobalVector,
   prProfile,
   prUnzoneString,
   prZoneString,
@@ -268,12 +268,12 @@ Deno.test("two progs run alternately with their own stacks, strings and edicts",
       "server edict written",
     );
     assertEqual(sv.edicts[0]._floatView[MARK_FIELD], 0, "server world");
-    assertEqual(EDICT_NUM(3), sv.edicts[3], "server edict 3");
+    assertEqual(prEdictNum(3), sv.edicts[3], "server edict 3");
     inClientVM(() => {
-      const world = EDICT_NUM(0);
+      const world = prEdictNum(0);
       assertEqual(world === sv.edicts[0], false, "client's own world");
       assertEqual(world._floatView[MARK_FIELD], 22, "client world written");
-      assertThrows(() => EDICT_NUM(1), /EDICT_NUM: bad number 1/, "client");
+      assertThrows(() => prEdictNum(1), /prEdictNum: bad number 1/, "client");
     });
   });
 });
@@ -284,7 +284,7 @@ Deno.test("switching back leaves the server VM exactly as it was", () => {
     qcvm.prGlobalStruct.self = 1;
     prExecuteProgram(server.main.number);
 
-    const view = G_VECTOR(server.out.result);
+    const view = prGlobalVector(server.out.result);
     const main = edFindFunction("main");
     const index = qcvm.htFunctions.map;
     const fields = { ...qcvm };
@@ -302,7 +302,7 @@ Deno.test("switching back leaves the server VM exactly as it was", () => {
     inClientVM(() => {
       qcvm.prGlobalStruct.self = 0;
       prExecuteProgram(client.main.number);
-      G_VECTOR(client.out.result);
+      prGlobalVector(client.out.result);
       assertEqual(edFindFunction("main") === main, false, "client index");
     });
 
@@ -314,7 +314,11 @@ Deno.test("switching back leaves the server VM exactly as it was", () => {
     assertEqual(qcvm.prStringsData.join(), strings, "strings");
     assertEqual(kept(), before, "tokens, zones and locals");
     // the views and indexes are kept, not rebuilt
-    assertEqual(G_VECTOR(server.out.result) === view, true, "G_VECTOR view");
+    assertEqual(
+      prGlobalVector(server.out.result) === view,
+      true,
+      "prGlobalVector view",
+    );
     assertEqual(edFindFunction("main"), main, "function");
     assertEqual(qcvm.htFunctions.map === index, true, "function index");
   });

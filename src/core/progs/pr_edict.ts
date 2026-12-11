@@ -19,8 +19,8 @@ import {
 import { Cvar } from "../console/cvar_registry.ts";
 import {
   ENTALPHA_DEFAULT,
-  ENTALPHA_ENCODE,
-  ENTALPHA_TOSAVE,
+  entAlphaEncode,
+  entAlphaToSave,
 } from "../common/engine_defs.ts";
 import {
   DDef,
@@ -42,12 +42,12 @@ import type { ProgsProfile } from "../game/game_module.ts";
 import {
   edGrowEdicts,
   Edict,
-  EDICT_NUM,
-  EDICT_TO_PROG,
   prAppendString,
   prClearZoneStrings,
+  prEdictNum,
   prEdicts,
   prEdictTable,
+  prEdictToProg,
   prGetString,
   prHostError,
   prProfile,
@@ -175,7 +175,7 @@ export function edAlloc(): Edict {
     i < svServer().numEdicts;
     i++
   ) {
-    const e = EDICT_NUM(i);
+    const e = prEdictNum(i);
     // the first couple seconds of server time can involve a lot of
     // freeing and allocating, so relax the replacement policy
     if (
@@ -195,8 +195,8 @@ export function edAlloc(): Edict {
   }
 
   svServer().numEdicts++;
-  edGrowEdicts(svServer().numEdicts + 1); // keep NEXT_EDICT of the last one valid
-  const e = EDICT_NUM(i);
+  edGrowEdicts(svServer().numEdicts + 1); // keep prNextEdict of the last one valid
+  const e = prEdictNum(i);
   edClearEdict(e);
 
   return e;
@@ -335,7 +335,7 @@ export function edWrite(lines: string[], ed: Edict): void {
 
   //johnfitz -- save entity alpha manually when progs.dat doesn't know about alpha
   if (prExtfields.alpha < 0 && ed.alpha !== ENTALPHA_DEFAULT) {
-    lines.push('"alpha" "' + ENTALPHA_TOSAVE(ed.alpha).toFixed(6) + '"');
+    lines.push('"alpha" "' + entAlphaToSave(ed.alpha).toFixed(6) + '"');
   }
   //johnfitz
 
@@ -352,7 +352,7 @@ export function edWrite(lines: string[], ed: Edict): void {
 
 /** @see WinQuake/pr_edict.c ED_PrintNum */
 export function edPrintNum(ent: number): void {
-  edPrint(EDICT_NUM(ent));
+  edPrint(prEdictNum(ent));
 }
 
 /**
@@ -388,7 +388,7 @@ export function edCount(): void {
   let active = 0, models = 0, solid = 0, step = 0;
 
   for (let i = 0; i < svServer().numEdicts; i++) {
-    const ent = EDICT_NUM(i);
+    const ent = prEdictNum(i);
     if (ent.free) {
       continue;
     }
@@ -558,7 +558,7 @@ export function edParseEpair(
 
     case ev_entity:
       // atoi: a key that isn't a number is the world, not NaN
-      accessor.setInt32(ofs, EDICT_TO_PROG(EDICT_NUM(parseInt(s, 10) || 0)));
+      accessor.setInt32(ofs, prEdictToProg(prEdictNum(parseInt(s, 10) || 0)));
       break;
 
     case ev_field: {
@@ -653,7 +653,7 @@ export function edParseEdictFromParser(
 
     //johnfitz -- hack to support .alpha even when progs.dat doesn't know about it
     if (keyname === "alpha") {
-      ent.alpha = ENTALPHA_ENCODE(qAtof(parser.token));
+      ent.alpha = entAlphaEncode(qAtof(parser.token));
     }
     //johnfitz
 
@@ -741,7 +741,7 @@ export function edLoadFromFile(data: string | null): void {
     }
 
     if (ent === null) {
-      ent = EDICT_NUM(0);
+      ent = prEdictNum(0);
     } else {
       ent = edAlloc();
     }
@@ -792,7 +792,7 @@ export function edLoadFromFile(data: string | null): void {
 
     if (func < 0) {
       // not the world, which can't become anything else
-      if (ent !== EDICT_NUM(0)) {
+      if (ent !== prEdictNum(0)) {
         if (serverContext.pfSpawnFallback(ent, classname)) continue;
       }
       conPrintf("No spawn function for:\n");
@@ -805,7 +805,7 @@ export function edLoadFromFile(data: string | null): void {
     // they don't straddle two signon buffers
     serverContext.svReserveSignonSpace(512);
 
-    prGlobalStruct().self = EDICT_TO_PROG(ent);
+    prGlobalStruct().self = prEdictToProg(ent);
     prExecuteProgram(func);
   }
 
