@@ -46,6 +46,34 @@ comments cite. Items 8 and 9 (manifest, offline play) are on [web](web.md).
 The roadmap's confirmed bugs are fixed: B1 #180, B2 #210, B3 #208, B4 and B8
 #187, B5 #185, B6 #214, B7 #188.
 
+### How the tier 3 items behave
+
+- **18, layout editor**: Edit Layout on the Touch Controls page, or
+  `touch_editlayout`, moves, resizes and hides FIRE, JUMP, the two weapon
+  buttons and DOWN. It adds up to 8 custom buttons that run any command (a
+  `+command` is held while pressed) and keeps up to 8 named profiles in
+  `localStorage` (`icaro_touch_layouts`; `touch_layout <name>` switches).
+- **19, gyro**: `touch_gyro` 2 aims only while a finger aims, 3 only while FIRE
+  is held; `touch_gyro_deadzone` and `touch_gyro_smooth` both default to 0.
+- **20, look curve**: `touch_look_screen` (default 1) scales drag look by
+  screen size on touch-first devices whose short side is over 430 CSS px, so
+  phones are unchanged; `touch_look_accel` (default 0) adds acceleration.
+- **21, bring your own data**: Options, Game data (or `menu_gamedata`) copies
+  the player's own paks into OPFS, or IndexedDB where OPFS can't be written, and
+  mounts them in place of the fetched URLs. It imports and exports saves,
+  `config.cfg` and demos (`navigator.share` where the browser takes the file,
+  else a download).
+- **22, dynamic resolution**: `vid_dynres` (default 0) steps the 3D view's
+  drawing buffer between 1 and 0.5 times `?scale=`, and leaves the 2D overlay
+  sharp. It times frames on the frame loop's clock, averages blocks of them,
+  believes a faster rate only once about 2 s of blocks agree, and gives the full
+  scale back when two or more steps end at a floor that is no faster.
+- **24, aim assist**: the slider (`touch_aimassist` 0 to 4, default 0) sets
+  `sv_aim` (1 to 0.8; level 2 is id's 0.93) and shows the level `sv_aim` is at.
+  `sv_aim` defaults to 1 (autoaim off, as QuakeSpasm-Spiked) and a saved level
+  is applied at start. Only the browser's own server reads it, and `pfAim`
+  adjusts only pitch.
+
 ## Open issues
 
 - Only a flagship Android phone has been tried (Galaxy S25 Ultra): no low or

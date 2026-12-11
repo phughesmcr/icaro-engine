@@ -1,15 +1,10 @@
 # The local server in a Worker (design)
 
-Design notes, 2026-12-10, against `dev` at `ed534fa` (the #796 merge). Status:
-approved by the maintainer on 2026-12-10, with option (a) for single-player
+Design notes, 2026-12-10, against `dev` at `ed534fa` (the #796 merge).
+Approved by the maintainer on 2026-12-10, with option (a) for single-player
 timing and a host client that lerps without prediction (see Timing; changed the
-same day to one that predicts, **Done (#941)**). Built:
-the seams (**Done (#799)**), the port driver (**Done (#800)**), the engine
-hooks the Worker needs (**Done (#825)**) and single player in the Worker, off
-by default (**Done (#883)**), the seams rooms need (**Done (#891)**) and
-rooms in the Worker (**Done (#896)**), and the Worker is the default
-(**Done (#898)**).
-Option B of
+same day to one that predicts). Built, and the Worker is the default; what each
+PR did is on the [server wiki page](../wiki/server.md). This is option B of
 `browser-hosted-rooms.md` ("Where the host's server runs"), for single player
 as well as rooms.
 
@@ -83,7 +78,7 @@ play. Restarting it in place is left for later.
 `net_drivers[0]` stays "the local connection", with `net_loop.ts`'s semantics,
 so `connect local`, `Loop_SearchForHosts` and every `sock.driver === 0` check
 keep working. In Worker mode the page and the Worker each put one end of a
-MessagePort driver (`src/platform/net/net_msgport.ts`, **Done (#800)**) in
+MessagePort driver (`src/platform/net/net_msgport.ts`) in
 its place with `NET_SetLocalDriver` (`net_main.ts`), before `NET_Init`;
 `NET_IsLocalClientSocket` and `NET_IsLocalServerSocket` then ask it instead
 of `Loop_IsClientSocket` and `Loop_IsServerSocket`:
@@ -356,10 +351,10 @@ connections stay on the page (`net_rtclobby.ts`, `net_webrtc.ts`). Two steps:
 ## PRs, each on its own
 
 1. **Seams, no behaviour change**: `localServer()` (client side) and
-   `localClient()` (server side); tests. **Done (#799)**
+   `localClient()` (server side); tests.
 2. **Port driver**: `net_msgport.ts`, with Deno tests over a
    `MessageChannel` (connect before accept, reliable/unreliable order, flow,
-   close, buffer reuse, control order). Not wired in. **Done (#800)**
+   close, buffer reuse, control order). Not wired in.
 3. **Single player in the Worker**, in two:
    - **3a, engine hooks, no behaviour change**: `NET_SetLocalDriver` and the
      local-socket checks, `Host_Init`'s `startupConfigs: false`,
@@ -374,12 +369,12 @@ connections stay on the page (`net_rtclobby.ts`, `net_webrtc.ts`). Two steps:
      `src/core/host/room_clock.ts`, `net_webrtc.ts`'s `RTCChannelLike`,
      `RTC_SetHostRelay` and `RTC_AdoptPeer`, and `net_rtcrelay.ts`, with
      Deno tests over a `MessageChannel`. Not wired in.
-   - **4b** (**Done (#896)**): the Worker's own room clock, the relay
+   - **4b**: the Worker's own room clock, the relay
      wired through the server Worker's port, `-listen` and `maxplayers`
      lifted, the room's teardown on the page, `host_hidden.ts`'s notices
      and warning; a two-tab check.
-5. **Default on** (**Done (#898)**): `host_serverworker 1`, docs (this file's status,
-   `browser-hosted-rooms.md`, `architecture-plan.md`).
+5. **Default on**: `host_serverworker 1`, docs
+   (`browser-hosted-rooms.md`, `architecture-plan.md`).
 6. **Later**: transferred data channels.
 
 ## Checked at the default
