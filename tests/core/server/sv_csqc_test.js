@@ -6,14 +6,24 @@
 
 import { assert, assertEqual } from "../../support/assert.js";
 import {
+  msgBeginReading,
   msgWriteByte,
+  msgWriteFloat,
+  msgWriteLong,
+  msgWriteShort,
+  msgWriteString,
   SizeBuf,
   szClear,
 } from "../../../src/core/common/common.ts";
 import { msgState } from "../../../src/core/common/msg_state.ts";
 import {
+  ev_entity,
+  ev_ext_integer,
   ev_float,
   ev_function,
+  ev_string,
+  ev_vector,
+  ev_void,
   OFS_PARM0,
   OFS_PARM1,
   OFS_RETURN,
@@ -60,8 +70,11 @@ import {
 import { svc_nop } from "../../../src/games/shared/protocol.ts";
 import {
   prEdictToProg,
+  prGetString,
   prSetStringsData,
 } from "../../../src/core/progs/progs.ts";
+import { svReadQcRequest } from "../../../src/core/server/sv_user.ts";
+import { QCREQUEST_UINT32 } from "../../../src/core/common/protocol_defs.ts";
 import { parm, ProgsWriter } from "../../support/synthetic_progs.js";
 
 const CRC = 5927;
@@ -593,6 +606,62 @@ Deno.test("PROTOCOL_ICARO's client skips the list by its lengths and reads on", 
   });
 });
 
+Deno.test("the client hands the server's updates and removes to CSQC's hooks, each with its own bytes", async () => {
+  const { clParseServerMessage } = await import(
+    "../../../src/core/client/cl_parse.ts"
+  );
+  const { clState } = await import("../../../src/core/client/cl_state.ts");
+  const { msgReadByte } = await import("../../../src/core/common/common.ts");
+  const net_framing = await import("../../../src/platform/net/net_framing.ts");
+  const seen = [];
+  const savedHooks = [clState.csqcEntUpdate, clState.csqcEntRemove];
+  clState.csqcEntUpdate = (entnum) => {
+    seen.push(["update", entnum, msgReadByte(), msgReadByte(), msgReadByte()]);
+  };
+  clState.csqcEntRemove = (entnum) => seen.push(["remove", entnum]);
+  const savedCommon = msgState.netMessage;
+  const saved = [
+    net_framing.netMessage.data,
+    net_framing.netMessage.maxsize,
+    net_framing.netMessage.cursize,
+  ];
+  const feed = (written) => {
+    msgState.netMessage = net_framing.netMessage;
+    net_framing.netMessage.data = new Uint8Array(written.cursize + 1);
+    net_framing.netMessage.maxsize = written.cursize + 1;
+    net_framing.netMessage.data.set(written.data.subarray(0, written.cursize));
+    net_framing.netMessage.cursize = written.cursize;
+    net_framing.netMessage.data[written.cursize] = svc_nop;
+    net_framing.netMessage.cursize++;
+    msgBeginReading();
+    clParseServerMessage();
+    assertEqual(msgState.msgReadCount, written.cursize + 1, "read it all");
+  };
+  try {
+    withCsqcServer(({ client, progs, edicts }) => {
+      svCsqcEnable(client, true);
+      makeCsqc(progs, edicts[2], 0);
+      plan = () => [4, 5, 6];
+      feed(datagram(client));
+      edicts[2].free = true;
+      plan = () => null;
+      feed(datagram(client));
+    });
+  } finally {
+    [clState.csqcEntUpdate, clState.csqcEntRemove] = savedHooks;
+    msgState.netMessage = savedCommon;
+    [
+      net_framing.netMessage.data,
+      net_framing.netMessage.maxsize,
+      net_framing.netMessage.cursize,
+    ] = saved;
+  }
+  assertEqual(
+    JSON.stringify(seen),
+    JSON.stringify([["update", 2, 4, 5, 6], ["remove", 2]]),
+  );
+});
+
 /**
  * Runs svSendClientMessages for a spawned client over a fake net driver whose
  * canSendUnreliableMessage is `canSend()`. The world is one leaf with no
@@ -744,5 +813,207 @@ Deno.test("a client that acknowledges every second snapshot is sent each flag, a
     calls = [];
     datagram(client);
     assertEqual(calls.length, 0, "nothing left to resend");
+  });
+});
+
+// clcfte_qcrequest: the client program's sendevent, run as CSEv_<name>_<types>
+
+/** The CSEv_ functions that ran: [name, self, parm0 .. parm4 as ints] */
+let events = [];
+
+/** A progs with four CSEv_ functions, each calling its own recording builtin */
+function eventProgs() {
+  const p = new ProgsWriter();
+  p.field("SendEntity", ev_function, SEND_ENTITY);
+  p.field("SendFlags", ev_float, SEND_FLAGS);
+  p.field("pvsflags", ev_float, PVS_FLAGS);
+  const names = ["CSEv_ping", "CSEv_say_s", "CSEv_mix_sfvei", "CSEv_big_u"];
+  names.forEach((name, i) => {
+    const hook = p.builtin("hook" + i, 1 + i);
+    p.function(name, {}, () => [[OP_CALL0, hook], [OP_RETURN, OFS_RETURN]]);
+  });
+  return { data: p.build({ crc: CRC, entityfields: ENTITYFIELDS }), names };
+}
+
+function withEvents(body) {
+  withCsqcServer(({ client, edicts }) => {
+    const progs = eventProgs();
+    prLoadProgs(progs.data);
+    prInitBuiltins();
+    qcvm.prBuiltins = qcvm.prBuiltins.slice();
+    events = [];
+    progs.names.forEach((name, i) => {
+      qcvm.prBuiltins[1 + i] = () => {
+        const ints = [];
+        for (let k = 0; k < 5; k++) {
+          ints.push(qcvm.prGlobalsInt[OFS_PARM0 + k * 3]);
+        }
+        events.push({
+          name,
+          self: qcvm.prGlobalStruct.self,
+          ints,
+          floats: Array.from(
+            qcvm.prGlobalsFloat.subarray(OFS_PARM0, OFS_PARM0 + 15),
+          ),
+        });
+      };
+    });
+    prSetStringsData(new Uint8Array(4096));
+    client.spawned = true;
+    body({ client, edicts });
+  });
+}
+
+/** Reads a request written by `write` as the server does; its result */
+function readRequest(client, write) {
+  const msg = makeMsg(512);
+  write(msg);
+  const saved = msgState.netMessage;
+  msgState.netMessage = msg;
+  try {
+    msgBeginReading();
+    const ok = svReadQcRequest(client);
+    return { ok, read: msgState.msgReadCount, size: msg.cursize };
+  } finally {
+    msgState.netMessage = saved;
+  }
+}
+
+Deno.test("a qcrequest runs CSEv_<name>_<types> with the client as self and its arguments in the parms", () => {
+  withEvents(({ client, edicts }) => {
+    const r = readRequest(client, (m) => {
+      msgWriteByte(m, ev_string);
+      msgWriteString(m, "hi");
+      msgWriteByte(m, ev_float);
+      msgWriteFloat(m, 2.5);
+      msgWriteByte(m, ev_vector);
+      msgWriteFloat(m, 1);
+      msgWriteFloat(m, 2);
+      msgWriteFloat(m, 3);
+      msgWriteByte(m, ev_entity);
+      msgWriteShort(m, 3);
+      msgWriteByte(m, ev_ext_integer);
+      msgWriteLong(m, -7);
+      msgWriteByte(m, ev_void);
+      msgWriteString(m, "mix");
+    });
+    assert(r.ok, "accepted");
+    assertEqual(r.read, r.size, "read it whole");
+    assertEqual(events.length, 1, "one event");
+    const e = events[0];
+    assertEqual(e.name, "CSEv_mix_sfvei", "the name and types");
+    assertEqual(e.self, prEdictToProg(client.edict), "self is the client");
+    assertEqual(prGetString(e.ints[0]), "hi", "string");
+    assertEqual(e.floats[3], 2.5, "float");
+    assertEqual(e.floats.slice(6, 9).join(), "1,2,3", "vector");
+    assertEqual(e.ints[3], prEdictToProg(edicts[3]), "entity");
+    assertEqual(e.ints[4], -7, "integer");
+  });
+});
+
+Deno.test("a qcrequest with no arguments runs CSEv_<name>, and a uint32 one its u function", () => {
+  withEvents(({ client }) => {
+    assert(
+      readRequest(client, (m) => {
+        msgWriteByte(m, ev_void);
+        msgWriteString(m, "ping");
+      }).ok,
+      "no arguments",
+    );
+    assert(
+      readRequest(client, (m) => {
+        msgWriteByte(m, QCREQUEST_UINT32);
+        msgWriteLong(m, 0x7fffffff);
+        msgWriteByte(m, ev_void);
+        msgWriteString(m, "big");
+      }).ok,
+      "uint32",
+    );
+    assertEqual(events.map((e) => e.name).join(), "CSEv_ping,CSEv_big_u");
+    assertEqual(events[1].ints[0], 0x7fffffff, "the value");
+  });
+});
+
+Deno.test("a qcrequest the progs has no function for tells the client and is read whole", () => {
+  withEvents(({ client }) => {
+    client.message = makeMsg(512);
+    const r = readRequest(client, (m) => {
+      msgWriteByte(m, ev_float);
+      msgWriteFloat(m, 1);
+      msgWriteByte(m, ev_void);
+      msgWriteString(m, "nothing");
+    });
+    assert(r.ok && r.read === r.size, "read whole, not a bad client");
+    assertEqual(events.length, 0, "nothing ran");
+    assert(client.message.cursize > 0, "the client was told");
+  });
+});
+
+Deno.test("a qcrequest from a client not yet spawned is read and dropped", () => {
+  withEvents(({ client }) => {
+    client.spawned = false;
+    const r = readRequest(client, (m) => {
+      msgWriteByte(m, ev_string);
+      msgWriteString(m, "x");
+      msgWriteByte(m, ev_void);
+      msgWriteString(m, "say");
+    });
+    assert(r.ok && r.read === r.size, "the stream stays in step");
+    assertEqual(events.length, 0, "nothing ran");
+  });
+});
+
+Deno.test("a bad entity number in a qcrequest is the world, and a bad request is false", () => {
+  withEvents(({ client, edicts }) => {
+    readRequest(client, (m) => {
+      msgWriteByte(m, ev_string);
+      msgWriteString(m, "");
+      msgWriteByte(m, ev_float);
+      msgWriteFloat(m, 0);
+      msgWriteByte(m, ev_vector);
+      for (let i = 0; i < 3; i++) msgWriteFloat(m, 0);
+      msgWriteByte(m, ev_entity);
+      msgWriteShort(m, 9999);
+      msgWriteByte(m, ev_ext_integer);
+      msgWriteLong(m, 0);
+      msgWriteByte(m, ev_void);
+      msgWriteString(m, "mix");
+    });
+    assertEqual(events[0].ints[3], prEdictToProg(edicts[0]), "the world");
+
+    const bad = (write) => readRequest(client, write).ok;
+    assertEqual(
+      bad((m) => {
+        msgWriteByte(m, 77);
+        msgWriteString(m, "x");
+      }),
+      false,
+      "an unknown type",
+    );
+    assertEqual(
+      bad((m) => {
+        for (let i = 0; i < 8; i++) {
+          msgWriteByte(m, ev_float);
+          msgWriteFloat(m, 0);
+        }
+        msgWriteByte(m, ev_void);
+        msgWriteString(m, "x");
+      }),
+      false,
+      "eight arguments",
+    );
+    assertEqual(
+      bad((m) => {
+        msgWriteByte(m, ev_float);
+        msgWriteByte(m, 0);
+      }),
+      false,
+      "truncated",
+    );
+    assertEqual(
+      bad((m) => msgWriteByte(m, ev_void)),
+      false,
+      "no name",
+    );
   });
 });

@@ -118,7 +118,9 @@ import {
   inputRegisterPort,
 } from "../../platform/ports/input_port.ts";
 import { comBlockChecksum } from "../common/mdfour.ts";
-import { PROTOCOL_ICARO } from "../common/protocol_defs.ts";
+import { msgWriteByte, msgWriteString } from "../common/common.ts";
+import { hostError } from "../host/host.ts";
+import { clc_stringcmd, PROTOCOL_ICARO } from "../common/protocol_defs.ts";
 import {
   csqcAddEntities,
   csqcEntRows,
@@ -174,6 +176,17 @@ import {
   VF_SIZE_Y,
   VF_VIEWPORT,
 } from "./cl_csqc_view.ts";
+import {
+  csqcNet,
+  csqcNetClear,
+  csqcNetEntRemove,
+  csqcNetEntUpdate,
+  csqcNetLoad,
+  csqcNetParseEvent,
+  csqcNetParseTempEntity,
+  csqcNetRows,
+  csqcNetSignonBegun,
+} from "./cl_csqc_net.ts";
 import { clFrame } from "./cl_frame.ts";
 import { cl, cls } from "./client.ts";
 import { clIcaro, clStuffTextIsLocal } from "./cl_parse.ts";
@@ -336,6 +349,7 @@ function csqcAddCommandText(text: string, trusted: boolean): void {
  * @see Quakespasm-Spiked Quake/cl_main.c CL_SignonReply
  */
 export function clCSQCSignonBegun(): void {
+  csqcNetSignonBegun(); // sendevent's, after the begin
   const held = csqc.held;
   if (held.length === 0) return;
   csqc.held = [];
@@ -1268,7 +1282,15 @@ function csqcBuiltins(): Builtin[] {
 
   const table = new Array<Builtin>(MAX_BUILTINS).fill(pf.pfFixme);
   let next = MAX_BUILTINS - 2;
-  for (const rows of [csqcRows, csqcEntRows, csqcFxRows, csqcInputRows]) {
+  for (
+    const rows of [
+      csqcRows,
+      csqcEntRows,
+      csqcFxRows,
+      csqcInputRows,
+      csqcNetRows,
+    ]
+  ) {
     for (const [name, func, number] of rows) {
       const n = number !== 0 ? number : next--;
       table[n] = func;
@@ -1422,6 +1444,7 @@ export function clLoadCSProgsFrom(
 
     csqcSetWorld();
     csqcEntsInit();
+    csqcNetLoad(csqcFunction, csqc.full, csqcExecute);
     csqcInputInit();
     csqcSetHooks();
 
@@ -1431,6 +1454,12 @@ export function clLoadCSProgsFrom(
       prSetGlobalInt(OFS_PARM1, prAppendString("Icaro"));
       prSetGlobalFloat(OFS_PARM2, VERSION); // Icaro has no engine version number
       csqcExecute(init);
+    }
+    // the server's entities go to a program that says so, as QSS does after
+    // CSQC_Init (host.c CL_LoadCSProgs); a demo has no server to tell
+    if (csqc.full && cls.demoplayback === false && cls.state === ca_connected) {
+      msgWriteByte(cls.message, clc_stringcmd);
+      msgWriteString(cls.message, "enablecsqc");
     }
     return true;
   } finally {
@@ -1518,6 +1547,7 @@ function clClearCSProgs(): void {
 
   if (clQcvm.progs !== null) prClearProgs(clQcvm);
   csqcEntsClear();
+  csqcNetClear();
   csqcFxClear();
   csqcInputClear();
   for (const name of csqc.commands) cmdRemoveCommand(name);
@@ -1560,8 +1590,60 @@ function csqcSetHooks(): void {
   clState.csqcParseStuffCmd = csqc.parse_stuffcmd !== 0 ?
     csqcParseStuffCmd :
     null;
+  clState.csqcEntUpdate = csqcNet.entUpdate !== 0 ? csqcEntUpdateHook : null;
+  clState.csqcEntRemove = csqcNet.entUpdate !== 0 ? csqcEntRemoveHook : null;
+  clState.csqcParseEvent = csqcNet.parseEvent !== 0 ? csqcParseEventHook : null;
+  clState.csqcParseTempEntity = csqcNet.parseTempEntity !== 0 ?
+    csqcParseTempEntityHook :
+    null;
   clState.csqcUpdateView = csqc.updateview !== 0 ? csqcUpdateView : null;
   keyState.csqcKeyHook = csqc.inputevent !== 0 ? csqcKeyEvent : null;
+}
+
+/** clState.csqcEntUpdate: CSQC_Ent_Update for the server's entity */
+function csqcEntUpdateHook(entnum: number): void {
+  if (csqcCanHook(csqcNet.entUpdate) === false) return;
+  prSwitchQCVM(clQcvm);
+  try {
+    csqcNetEntUpdate(entnum);
+  } finally {
+    prSwitchQCVM(null);
+  }
+}
+
+/** clState.csqcEntRemove: CSQC_Ent_Remove for the server's entity */
+function csqcEntRemoveHook(entnum: number): void {
+  if (csqcCanHook(csqcNet.entUpdate) === false) return;
+  prSwitchQCVM(clQcvm);
+  try {
+    csqcNetEntRemove(entnum);
+  } finally {
+    prSwitchQCVM(null);
+  }
+}
+
+/** clState.csqcParseEvent: CSQC_Parse_Event, which reads its own message */
+function csqcParseEventHook(): void {
+  if (csqcCanHook(csqcNet.parseEvent) === false) {
+    hostError("CSQC_Parse_Event: Missing or incompatible CSQC");
+  }
+  prSwitchQCVM(clQcvm);
+  try {
+    csqcNetParseEvent();
+  } finally {
+    prSwitchQCVM(null);
+  }
+}
+
+/** clState.csqcParseTempEntity: CSQC_Parse_TempEntity */
+function csqcParseTempEntityHook(): boolean {
+  if (csqcCanHook(csqcNet.parseTempEntity) === false) return false;
+  prSwitchQCVM(clQcvm);
+  try {
+    return csqcNetParseTempEntity();
+  } finally {
+    prSwitchQCVM(null);
+  }
 }
 
 /** clState.csqcUpdateView: whether the program drew the frame's view */

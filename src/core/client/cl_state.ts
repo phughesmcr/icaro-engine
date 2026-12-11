@@ -107,6 +107,27 @@ interface ClState {
    */
   csqcParseStuffCmd: ((line: string) => boolean) | null;
   /**
+   * Not in C: CSQC_Ent_Update for the server's entity `entnum`, set when the
+   * program (the server's own) has it. The program reads the update's bytes; the
+   * caller reads on from their end whatever it read.
+   * @see Quakespasm-Spiked Quake/cl_parse.c CLFTE_ParseCSQCEntitiesUpdate
+   */
+  csqcEntUpdate: ((entnum: number) => void) | null;
+  /** Not in C: CSQC_Ent_Remove (or the free it stands for), with csqcEntUpdate */
+  csqcEntRemove: ((entnum: number) => void) | null;
+  /**
+   * Not in C: CSQC_Parse_Event, which reads the rest of its svcfte_cgamepacket
+   * itself
+   * @see Quakespasm-Spiked Quake/cl_parse.c CL_ParseServerMessage
+   */
+  csqcParseEvent: (() => void) | null;
+  /**
+   * Not in C: CSQC_Parse_TempEntity, set when the program has it. True when
+   * the program took the message; false leaves it to the engine.
+   * @see Quakespasm-Spiked Quake/cl_tent.c CL_ParseTEnt
+   */
+  csqcParseTempEntity: (() => boolean) | null;
+  /**
    * scrUpdateScreen's view, in the program (CSQC_UpdateView): draws the frame's
    * view and returns true, or returns false when the engine has to
    */
@@ -131,5 +152,9 @@ export const clState: ClState = {
   csqcInputFrame: null,
   csqcEventSound: null,
   csqcParseStuffCmd: null,
+  csqcEntUpdate: null,
+  csqcEntRemove: null,
+  csqcParseEvent: null,
+  csqcParseTempEntity: null,
   csqcUpdateView: null,
 };

@@ -40,6 +40,9 @@ import {
   CLC_MOVE_BACKUP,
   clc_nop,
   clc_stringcmd,
+  clcfte_qcrequest,
+  QCREQUEST_ARGS,
+  QCREQUEST_UINT32,
 } from "../common/protocol_defs.ts";
 import {
   conDPrintf,
@@ -48,6 +51,7 @@ import {
   msgReadByte,
   msgReadChar,
   msgReadFloat,
+  msgReadLong,
   msgReadShort,
   msgReadString,
 } from "../common/common.ts";
@@ -74,16 +78,33 @@ import {
 import { hostState, hostTiming } from "../host/host_state.ts";
 import { localClient } from "../host/local_client.ts";
 import { msgState } from "../common/msg_state.ts";
-import { OFS_PARM0 } from "../progs/pr_comp.ts";
+import {
+  ev_entity,
+  ev_ext_integer,
+  ev_float,
+  ev_string,
+  ev_vector,
+  ev_void,
+  OFS_PARM0,
+} from "../progs/pr_comp.ts";
 import {
   CLIENT_COMMAND_SIZE,
+  edFindFunctionIndex,
   prExtfields,
   prExtfuncs,
 } from "../progs/pr_edict.ts";
 import { prExecuteProgram } from "../progs/pr_exec.ts";
-import { type Edict, prEdictToProg, prSetGlobalInt } from "../progs/progs.ts";
+import {
+  type Edict,
+  prEdictNum,
+  prEdictToProg,
+  prSetGlobalFloat,
+  prSetGlobalInt,
+  prSetTempString,
+} from "../progs/progs.ts";
 import { prGlobalStruct, qcvm } from "../progs/progs_state.ts";
 import type { Client } from "./server.ts";
+import { svClientPrintf } from "./sv_send.ts";
 import {
   FL_ONGROUND,
   FL_WATERJUMP,
@@ -231,6 +252,84 @@ function svQCParseClientCommand(client: Client, s: string): boolean {
   data[ofs + length] = 0;
 
   prSetGlobalInt(OFS_PARM0, ofs);
+  prGlobalStruct().time = sv.time;
+  prGlobalStruct().self = prEdictToProg(client.edict!);
+  prExecuteProgram(fnum);
+  return true;
+}
+
+/**
+ * clcfte_qcrequest, the client program's sendevent: reads up to seven typed
+ * arguments and an event name, and runs the progs' CSEv_<name>_<types> with
+ * the client's player as self (CSEv_<name> with none). False when the message
+ * is bad, which drops the client; an event the progs has no function for is
+ * a line printed to the client. Only a spawned client's event runs.
+ * Deviations: the 64-bit and double types QSS reads are a bad message here,
+ * the VM having none, and a bad entity number is the world as in QSS.
+ * @see Quakespasm-Spiked Quake/sv_user.c SV_ReadQCRequest
+ */
+export function svReadQcRequest(client: Client): boolean {
+  const types: string[] = [];
+  // the arguments go to the parms as read; a client that is not spawned
+  // has its event read and dropped, so the stream stays in step
+  const run = client.spawned === true && client.edict !== null;
+  const numEdicts = sv.numEdicts;
+  for (let i = 0;;) {
+    const ev = msgReadByte();
+    if ((msgState.msgBadRead as boolean) === true) return false;
+    if (ev === ev_void) break;
+    if (i >= QCREQUEST_ARGS) return false; // more than there is room for
+    const ofs = OFS_PARM0 + i * 3;
+    switch (ev) {
+      case ev_float:
+        types.push("f");
+        if (run) prSetGlobalFloat(ofs, msgReadFloat());
+        else msgReadFloat();
+        break;
+      case ev_vector:
+        types.push("v");
+        for (let c = 0; c < 3; c++) {
+          const value = msgReadFloat();
+          if (run) prSetGlobalFloat(ofs + c, value);
+        }
+        break;
+      case ev_ext_integer:
+      case QCREQUEST_UINT32: {
+        types.push(ev === ev_ext_integer ? "i" : "u");
+        const value = msgReadLong();
+        if (run) prSetGlobalInt(ofs, value);
+        break;
+      }
+      case ev_string: {
+        types.push("s");
+        const value = msgReadString();
+        if (run) prSetGlobalInt(ofs, prSetTempString(value));
+        break;
+      }
+      case ev_entity: {
+        types.push("e");
+        let e = msgReadShort() & 0xffff;
+        if (e >= numEdicts) e = 0;
+        if (run) prSetGlobalInt(ofs, prEdictToProg(prEdictNum(e)));
+        break;
+      }
+      default:
+        return false; // a type this VM has no value for
+    }
+    i++;
+  }
+  const name = msgReadString();
+  if (msgState.msgBadRead === true) return false;
+  if (run === false) return true;
+
+  const fname = types.length > 0 ?
+    "CSEv_" + name + "_" + types.join("") :
+    "CSEv_" + name;
+  const fnum = edFindFunctionIndex(fname);
+  if (fnum <= 0) {
+    svClientPrintf(client, 'qcrequest "%s" not supported\n', fname);
+    return true;
+  }
   prGlobalStruct().time = sv.time;
   prGlobalStruct().self = prEdictToProg(client.edict!);
   prExecuteProgram(fnum);
@@ -938,6 +1037,13 @@ export function svReadClientMessage(client: Client): boolean {
 
         case clc_stringcmd:
           svExecuteUserCommand(client, msgReadString(), false);
+          break;
+
+        case clcfte_qcrequest:
+          if (svReadQcRequest(client) === false) {
+            sysPrintf("SV_ReadClientMessage: bad clcfte_qcrequest\n");
+            return false;
+          }
           break;
 
         case clc_disconnect:

@@ -235,7 +235,7 @@ same rule:
 | `CSQC_Parse_Damage`                             | `view.c V_ParseDamage`             | `view.ts vParseDamage`                                   |
 | `CSQC_InputEvent`                               | `keys.c CSQC_HandleKeyEvent`, `in_sdl.c` | `keys.ts keyEvent`, `in_web.ts`                    |
 | `CSQC_Input_Frame`                              | `cl_input.c CL_SendMove`           | `cl_input.ts clSendMove`                                 |
-| `CSQC_Ent_Update`, `_Remove`                    | `cl_parse.c CLFTE_ParseCSQCEntitiesUpdate` | `cl_parse.ts`, svc 58                            |
+| `CSQC_Ent_Update`, `_Remove`, `_Spawn`          | `cl_parse.c CLFTE_ParseCSQCEntitiesUpdate` | `cl_csqc_net.ts`, from `cl_parse.ts`, svc 58     |
 
 A refused call does what the engine does without a program: a refused
 `CSQC_UpdateView` (the console redraws the screen from a print inside the
@@ -607,12 +607,15 @@ agent) cannot skip them. So:
 | ------------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------ |
 | 15, 666, 999 (demos only)             | no                             | QSS sends them only with FTE's `PEXT2_REPLACEMENTDELTAS` or DP7                                              |
 | 999 with FTE extensions (QSS demos)   | yes, if the demo's server had any | QSS's, unsized; read only with a loaded program, else `hostError` as now                                 |
-| `PROTOCOL_ICARO`, revision 11            | yes, to clients that sent `enablecsqc` | each update has a short length after the entity number (deviation); the client checks that the program read exactly that many bytes, and skips them when it has no program |
+| `PROTOCOL_ICARO`, revision 11            | yes, to clients that sent `enablecsqc` | each update has a short length after the entity number (deviation); the client goes on from the end of the update whatever the program read, and skips it when it has no program |
 
 The length is FTE's "sized" form in spirit (`pr_csqc.c CSQC_ParseEntities`
 takes `sized`), and lets a demo recorded with CSQC entities play back without
-the program. The `Read*` builtins read only inside the current update; reading
-past its end is a run error (`msg_badread` in QSS).
+the program. The `Read*` builtins work only inside `CSQC_Ent_Update` and
+`CSQC_Parse_Event` (a run error elsewhere). An update the program read short or
+long is noted with `developer 1`, and the next entry starts at the end of the
+update, as FTEQW's sized form does; a read past the end of the message is a bad
+message (`msg_badread` in QSS).
 
 `enablecsqc` is sent after `CSQC_Init` when the program is full (QSS
 `host.c`). The capability is per client, which [protocol-design](protocol-design.md)
@@ -626,9 +629,9 @@ shared signon buffers.
   no `CSQC_Parse_Event`). The server's progs writes the number and its payload
   itself with `WriteByte`, so the message is unsized and can't be wrapped.
   From revision 11 the client reads it as QSS does; a mod that sends it to a
-  client without a program breaks that client, as in QSS. AD's handler is
-  empty, so this is late in PR 9. `sendevent` (client to server, QSS
-  `PF_cl_sendevent`) needs reading before it is ported.
+  client without a program breaks that client, as in QSS. `sendevent` (client
+  to server, QSS `PF_cl_sendevent`) is `clcfte_qcrequest` (81): see
+  [protocol-design](protocol-design.md).
 - Stats are as in the HUD set (`//st`, `//sts`, `svc_updatestat`); nothing
   changes.
 
@@ -920,9 +923,9 @@ order within each follows the "Needs" column, not the number.
 | 4   | `CSQC_UpdateView` and `UpdateViewLoading` with the engine's scene; `clearscene`, `addentities` (engine masks), `setproperty`/`getproperty` for QSS's `VF_*`, `renderscene`, `project`, `unproject`; `drawworld` in `RenderFrame`. Arcane Dimensions runs | M | medium (render path; browser check) | 3 |
 | 5   | `world.ts` state per VM (areanodes, world model), passed explicitly; no behaviour change; bench checksums unchanged | L | high (server hot path) | |
 | 6   | Client edicts and id's builtins for the client; client model precache; `addentity`, `drawmask`/`predraw`, `RF_*`; a stable `Entity` per edict; explicit `frame2`/`lerpfrac`; tags and attachments; client traces, `touchtriggers`, `pushmove`; entity-field reflection | L | high | 4, 5 |
-| 7   | Effects and sound: `sound`, `pointsound`, particles and DarkPlaces' particle spawner, dynamic lights, decals, `te_*`, light styles; `Event_Sound`, `Parse_TempEntity` | L | medium | 6 |
+| 7   | Effects and sound: `sound`, `pointsound`, particles and DarkPlaces' particle spawner, dynamic lights, decals, `te_*`, light styles; `Event_Sound` (`Parse_TempEntity` moved to PR 9) | L | medium | 6 |
 | 8   | Server: `SendEntity`/`SendFlags`/`pvsflags`, per-client masks on the delta frames, `enablecsqc`; a revision's sized svc 58 | L | high | 3 |
-| 9   | Client: `CSQC_Ent_Update`/`_Remove`/`_Spawn`, `Read*` builtins, sized and QSS-demo forms; `Parse_Event`, `svcfte_cgamepacket` and `sendevent` | M | high | 6, 8 |
+| 9   | Client: `CSQC_Ent_Update`/`_Remove`/`_Spawn`, `Read*` builtins, sized and QSS-demo forms; `Parse_Event`, `svcfte_cgamepacket`, `CSQC_Parse_TempEntity` and `sendevent` | M | high | 6, 8 |
 | 10  | Input and prediction: `Input_Frame`, `getinputstate`, `runstandardplayerphysics` on `pmove`, the `input_*` and `pmove_*` globals, mouse, gyroscope and axis events, cursor modes, `setsensitivityscaler`, gamepad rumble (Gamepad API `vibrationActuator`) | M | high (prediction) | 6 |
 | 11  | 2D on the GPU: the `Draw2D` port of engine-interfaces decision 6; the Canvas 2D overlay goes | L | high (every screen; low-end profile) | |
 | 12  | Polygons: FTE's 2D and 3D `R_BeginPolygon`, `R_EndPolygonRibbon`, `drawline`, rotated pics | M | medium | 4, 11 |
@@ -957,6 +960,11 @@ case in the data folder, so they need synthetic programs (Testing).
 | Update budget                 | until the datagram is full                   | at most half of what the datagram has left, ahead of the packet entities; one larger than that is dropped with a warning (PR 8) | neither CSQC entities nor packet entities may starve the other |
 | Acknowledgement               | one per snapshot, in the netchan             | a `clc_delta` per snapshot read since the last move, the newest eight (PR 8) | `clc_delta` is one byte and the client sends one move per frame |
 | `disablecsqc`                 | removes are not sent                         | clears the masks without sending removes (PR 8)           | the client has no program to remove them from              |
+| An update the program read short or long | FTEQW (sized) warns and skips; QSS has no length | the same as FTEQW (PR 9)                      | one program's bug must not lose the rest of the message    |
+| A server entity whose client edict the program freed | QSS keeps its table entry     | new again at its next update, `CSQC_Ent_Spawn` again (PR 9) | as FTEQW's `remove` leaves it                  |
+| `sendevent` types             | `s f v e i u` and the 64-bit and double ones  | `F`, `I` and `U` are a warning and nothing is sent (PR 9)  | this VM has no double or 64-bit values                     |
+| `sendevent` before signon is over | sent as called                           | held and sent after `begin`, at most 32 (PR 9)            | as `cmd` (Decision 1)                                      |
+| `ReadPicture` (FTE)           | reads the name and the picture's bytes, and precaches it | reads the name and skips the bytes; nothing is downloaded (PR 9) | the server has no `WritePicture` yet                  |
 | Parent's PVS (`tag_entity`)   | an entity follows its parent's PVS           | an entity's own leafs only (PR 8)                         | the packet entities do the same                            |
 | `renderscene`                 | any number a frame                           | one, until PR 13                                          | the renderer renders one view a frame                      |
 | 2D order                      | GL order, 3D may cover 2D                    | 2D always above, until PR 11                              | the Canvas 2D overlay                                      |
@@ -1071,7 +1079,7 @@ own layout, present in every program.
 | `CSQC_Parse_Print` | QSS, FTE, DP | PR 1 |
 | `CSQC_Parse_SetAngles` | FTE | PR 10 |
 | `CSQC_Parse_StuffCmd` | QSS, FTE, DP | PR 3 |
-| `CSQC_Parse_TempEntity` | QSS, FTE, DP | PR 7 |
+| `CSQC_Parse_TempEntity` | QSS, FTE, DP | PR 9 |
 | `CSQC_PlayerInfoChanged` | FTE | PR 26 |
 | `CSQC_RendererRestarted` | FTE | PR 26 |
 | `CSQC_ServerInfoChanged` | FTE | PR 26 |

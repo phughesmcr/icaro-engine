@@ -68,7 +68,8 @@ export const PROTOCOL_ICARO = 1015;
 // Com_BlockChecksum and its size (two longs, 0 and 0 for none), which the client
 // compares with the program it loads (cl_csqc.ts).
 // Revision 11 sends svcdp_csqcentities (58) to the clients that sent
-// enablecsqc, with a short length after each update (CSQC_ENT_*, below).
+// enablecsqc, with a short length after each update (CSQC_ENT_*, below), and
+// takes clcfte_qcrequest (81), the client program's sendevent.
 export const ICARO_REVISION = 11;
 /** The most moves one clc_move carries: QW's three (clSendCmd) */
 export const CLC_MOVE_BACKUP = 3;
@@ -374,6 +375,20 @@ export const clc_disconnect = 2;
 // [float time] [byte count] and that many moves (ICARO_REVISION, above)
 export const clc_move = 3;
 export const clc_stringcmd = 4; // [string] message
+/**
+ * The client program's sendevent (game layer, revision 11): up to seven
+ * arguments, each a type byte (ev_string, ev_float, ev_vector, ev_entity,
+ * ev_ext_integer or QCREQUEST_UINT32) and its value (a string, a float, three
+ * floats, a short entity number, a long), then a byte 0 and the event's name
+ * as a string. The server runs the function CSEv_<name>_<one letter a
+ * type: s f v e i u> (CSEv_<name> with none) with the client's player as self.
+ * @see Quakespasm-Spiked Quake/sv_user.c SV_ReadQCRequest
+ */
+export const clcfte_qcrequest = 81;
+/** The most arguments a sendevent has */
+export const QCREQUEST_ARGS = 7;
+/** Quakespasm-Spiked's ev_ext_uint32, a type byte only: this VM has no such type */
+export const QCREQUEST_UINT32 = 9;
 
 // Icaro's engine layer (docs/design/protocol-design.md, "Two layers"): svcs and
 // clcs 96 to 127 are Icaro's own, the same for every game profile. 0 to 95

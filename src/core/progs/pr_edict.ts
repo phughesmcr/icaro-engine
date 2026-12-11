@@ -278,7 +278,7 @@ export function edFindGlobal(name: string): DDef | null {
 }
 
 /** Not in the C: the index of the function in pr_functions, or -1. */
-function edFindFunctionIndex(name: string): number {
+export function edFindFunctionIndex(name: string): number {
   const i = edIndex(qcvm.htFunctions, qcvm.prFunctions).get(name);
   return i !== undefined ? i : -1;
 }
