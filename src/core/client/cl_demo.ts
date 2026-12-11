@@ -495,6 +495,12 @@ function clWriteConnectedState(): void {
     clFlushStateMessage(sb, false);
   }
 
+  // the player first, as the server sends it, then a camera (Icaro: the
+  // client takes the first svc_setview for its own player)
+  if (cl.playerentity !== 0 && cl.playerentity !== cl.viewentity) {
+    msgWriteByte(sb, svc_setview);
+    msgWriteShort(sb, cl.playerentity);
+  }
   msgWriteByte(sb, svc_setview);
   msgWriteShort(sb, cl.viewentity);
 
