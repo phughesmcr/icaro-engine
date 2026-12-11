@@ -84,6 +84,24 @@ const _pmWaterjumpFlatforward = new Float32Array(3);
 const _pmWaterjumpSpot = new Float32Array(3);
 const _pmNudgeBase = new Float32Array(3);
 const _pmNudgeSign = [0, -1, 1];
+
+// pmUnroundOrigin's steps along each axis, within half a wire step (1/16)
+// of the origin received, and its candidates, nearest first
+const UNROUND_CLEARANCE = 1 / 32; // SV_RecursiveHullCheck's DIST_EPSILON
+const UNROUND_STEPS = [0, 1, -1, 2, -2];
+const _unroundCandidates: number[][] = [];
+for (const x of UNROUND_STEPS) {
+  for (const y of UNROUND_STEPS) {
+    for (const z of UNROUND_STEPS) {
+      _unroundCandidates.push([x, y, z]);
+    }
+  }
+}
+_unroundCandidates.sort((a, b) =>
+  Math.abs(a[0]) + Math.abs(a[1]) + Math.abs(a[2]) - Math.abs(b[0]) -
+  Math.abs(b[1]) - Math.abs(b[2])
+);
+const _unroundPoint = new Float32Array(3);
 const _pmSpectatorWishvel = new Float32Array(3);
 const _pmSpectatorWishdir = new Float32Array(3);
 
@@ -1648,6 +1666,53 @@ function nudgePosition() {
   }
 
   vectorCopy(base, pmove.origin);
+}
+
+/**
+ * Whether the player's box at pos, and moved UNROUND_CLEARANCE either way
+ * along each axis, is out of solid. Leaves pos as it was.
+ */
+function clearOfSolid(pos: Float32Array): boolean {
+  if (!pmTestPlayerPosition(pos)) {
+    return false;
+  }
+
+  for (let i = 0; i < 3; i++) {
+    const at = pos[i];
+    pos[i] = at - UNROUND_CLEARANCE;
+    const below = pmTestPlayerPosition(pos);
+    pos[i] = at + UNROUND_CLEARANCE;
+    const above = pmTestPlayerPosition(pos);
+    pos[i] = at;
+    if (!below || !above) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+/**
+ * Moves an origin received on the wire, rounded to 1/8 unit, off the
+ * surfaces the rounding put it in or against. The server's own origin stops
+ * 1/32 short of them: replayed from the rounded one, a move can start inside
+ * an angled wall, or too near it to slide along, and stick where the server's
+ * didn't. Takes the nearest point within the rounding (1/16 along each axis)
+ * that is clear, over the physents; leaves the origin if none is.
+ * Deviation: QW's server moves players from the rounded origin too
+ * (QW/client/pmove.c NudgePosition), NetQuake's does not.
+ */
+export function pmUnroundOrigin(origin: Float32Array): void {
+  for (let i = 0; i < _unroundCandidates.length; i++) {
+    const step = _unroundCandidates[i];
+    for (let j = 0; j < 3; j++) {
+      _unroundPoint[j] = origin[j] + step[j] * UNROUND_CLEARANCE;
+    }
+    if (clearOfSolid(_unroundPoint)) {
+      origin.set(_unroundPoint);
+      return;
+    }
+  }
 }
 
 /** @see QW/client/pmove.c SpectatorMove */

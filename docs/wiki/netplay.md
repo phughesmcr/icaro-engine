@@ -49,20 +49,22 @@ Spectators are on [client](client.md), the 16-player limit on
 
 ## Open issues
 
-- Prediction still has single-move outliers (measured 2026-12-11,
-  `scenarios/baseline.js`): the error per acknowledged move has a p95 of 0.13
-  to 0.15 units, with at most 0.7 % over 4, but single acks reach 32 to 35
-  units (once 57; the [baseline](../netplay-baseline-2026-12.md) saw 90). The
-  client replays from the state on the wire (origin to 1/8 unit, velocity to
-  whole units), which likely leaves it stuck against an angled wall where the
-  server isn't. Of 123 errors over 8 units in 12 runs at 20 Hz (lqdm7, 8
-  clients, lag 0 and 100, clean and bad):
-  - 72 had the client take `SV_TryUnstick`'s retry (a 2-unit push and a 0.1 s
-    move, `pmNQTryUnstick`), 63 of them on level ground; the server took it
-    for none of them.
-  - 15 had a replayed move that left the client where it was, with a height
-    difference.
-  - 36 are unexplained, 26 of them with a height difference.
+- Prediction still has a few single-move outliers: 22 and 24 errors over 8
+  units, the largest 27, in two runs of about 24,000 acknowledged moves at 20 Hz
+  (`scenarios/baseline.js`: lqdm7, 8 clients, lag 0 and 100, clean and bad;
+  measured 2026-12-11, with a p95 of 0.13 and at most 0.2 % over 4 units).
+  - 13 of the 22 are a dead player (health 0 or below) in the map's lava:
+    the client doesn't predict the dead, so the view isn't affected. They count
+    as errors because the record is made as the death is parsed.
+  - 9 are a player walking on the map's stairs (x -114 to 102, y 761 to 784),
+    most a 16-unit step the server took and the client didn't. Not explained:
+    other players' stale positions in the client's replay are part of it
+    (without them there were 15), and the origin's rounding is not all of it
+    (3 to 5 with the origin unrounded on the wire).
+
+  The sticking against angled walls was the same rounding putting the client's
+  replay in or against the wall; it now moves the origin clear before
+  replaying (`pmUnroundOrigin`).
 
   Step 9.11's per-move threshold in the [plan](../architecture-plan.md) is met
   since #788: at lag 100 with jitter or the bad profile, p95 0.13 to 0.14 and

@@ -24,6 +24,7 @@ import {
   pmove,
   pmoveInit,
   pmPlayerMove,
+  pmUnroundOrigin,
 } from "./pmove.ts";
 import type { PmUsercmd } from "./pmove.ts";
 import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../model/bspfile.ts";
@@ -397,6 +398,8 @@ let incomingSequence = 0; // Last acknowledged command from server
 let validsequence = 0; // Last valid packet-entity server sequence (0 = no valid data yet)
 let serverSequence = 0; // Latest server frame sequence received (from svc_serversequence)
 let hasServerState = false; // Have authoritative local player state for prediction baseline
+// the command whose state is the server's, as received: see pmUnroundOrigin
+let _roundedSequence = -1;
 
 // Predicted position (used for rendering)
 export const clSimorg = new Float32Array(3); // Simulated/predicted origin
@@ -1964,6 +1967,13 @@ export function clPredictMove(): void {
   clSetupPMove();
   clTrackMovers(_validTime);
   clFindMovers();
+  // before the other players, whose positions here are stale
+  if (_roundedSequence === incomingSequence) {
+    if (_clServermovetype !== PM_MOVETYPE_NOCLIP) {
+      pmUnroundOrigin(from.playerstate.origin);
+    }
+    _roundedSequence = -1;
+  }
   const oldphysent = pmove.numphysent;
   clSetSolidPlayers(cl.viewentity - 1);
 
@@ -2117,6 +2127,7 @@ export function clSetServerState(
   hasServerState = true;
   _viewSnapshot = true;
   frame.playerstate.movertime = 0;
+  _roundedSequence = incomingSequence;
 }
 
 /** @see QW/client/cl_pred.c CL_InitPrediction */
@@ -2140,6 +2151,7 @@ export function clResetPrediction(): void {
   validsequence = 0;
   serverSequence = 0;
   hasServerState = false;
+  _roundedSequence = -1;
   clsLatency = 0;
   clDisplayping = -1;
   clLastPingRequest = 0;
