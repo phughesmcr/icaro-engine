@@ -1397,6 +1397,22 @@ Deno.test("a fast lift is moved on 48 units at most", () => {
   });
 });
 
+Deno.test("a correction beside a moving brush is smoothed up to 128 units", () => {
+  // the snapshot that first shows a lift moving moves its rider by the lift's
+  // speed times the round trip, which is not a teleport
+  for (const [y, offset] of [[100, -100], [140, 0]]) {
+    withBrush(brushModel(2, 24), pit, () => {
+      brushMessage(1, 1, onLift(0), [0, 0, 0]);
+      brushMessage(2, 1.05, onLift(20), [0, 0, 20]);
+      idleThree();
+      const player = onLift(20);
+      clSetServerState([player[0], player[1] + y, player[2]], [0, 0, 0], true);
+      clPredictMove();
+      assertNear(clSimsmooth[1], offset, 1e-3, `${y} units`);
+    });
+  }
+});
+
 Deno.test("a closing door is predicted to push the player", () => {
   // the face is at the brush's x; the player's box reaches 16 to either side
   withBrush(brushModel(0, 16), worldmodel, () => {

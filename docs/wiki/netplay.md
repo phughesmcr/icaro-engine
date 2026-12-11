@@ -68,20 +68,34 @@ Spectators are on [client](client.md), the 16-player limit on
   since #788: at lag 100 with jitter or the bad profile, p95 0.13 to 0.14 and
   at most 0.4 % over 4 units at 20, 60 and 72 Hz.
 - Lifts and doors at speed 400 miss step 9.17's bar (mean at most 1 unit, p95
-  at most 1.5) in every cell at 20 and 60 Hz and in three of four at 72 Hz.
-  Mean / p95 per acknowledged move over 5 runs (`scenarios/movers.js`):
+  at most 1.5) at 20 and 60 Hz, and mostly at 72 Hz. Mean / p95 per
+  acknowledged move over 15 runs (`scenarios/movers.js`, measured 2026-12-11;
+  the door slides toward the player):
 
-  | Tick | Lift, lag 0 | Lift, lag 100 | Door ahead, lag 0 | Door ahead, lag 100 |
+  | Tick | Lift, lag 0 | Lift, lag 100 | Door, lag 0 | Door, lag 100 |
   | --- | --- | --- | --- | --- |
-  | 20 Hz | 3.38 / 20.0 | 1.94 / 5.5 | 2.56 / 11.9 | 2.20 / 13.3 |
-  | 60 Hz | 1.26 / 5.7 | 1.42 / 5.5 | 0.65 / 5.2 | 0.85 / 6.0 |
-  | 72 Hz | 0.84 / 1.8 | 0.76 / 1.54 | 0.72 / 2.2 | 0.65 / 1.48 |
+  | 20 Hz | 3.52 / 20.0 | 2.01 / 5.31 | 2.58 / 11.1 | 2.10 / 6.21 |
+  | 60 Hz | 1.10 / 5.76 | 1.25 / 5.83 | 0.72 / 5.39 | 0.67 / 4.60 |
+  | 72 Hz | 0.74 / 1.33 | 0.92 / 5.55 | 0.69 / 1.97 | 0.63 / 1.56 |
 
-  For the lift, #625 measured 2.24 / 20.5 and 0.27 / 0.57 at 20 Hz (lag 0 and
-  100) and 0.64 / 4.1 and 0.51 / 1.06 at 72 Hz; 60 Hz is a first measurement.
-  At 20 Hz and lag 100 the drawn view still snaps 70 units at the door (all 5
-  runs); the lift's snap is gone (at most 9.8). The 20 Hz cells have only 36
-  to 75 acks each. The cause is not established.
+  It began with #788 (the lift at 20 Hz, from the third acknowledged move:
+  0.22 / 0.50 at lag 0 before it, 2.67 / 4.97 at it). The server now runs each
+  move when it arrives but moves brushes, and the player riding one, only on
+  its tick, while the client moves them by each command's length. The two
+  differ by up to one command's travel (14 ms at 400 units a second is 5.6
+  units), so the errors fall at 0 and a quarter of a tick's travel at 20 Hz,
+  and about a tenth at 0.75 to 1 tick at 60 Hz, where a tick holds one command
+  or two. A client can't fix that: which tick runs a move depends on when it
+  arrives, which no message tells it, and estimating that from the acks is as
+  noisy as the error (a client frame is 14 ms) and would step the rider by a
+  whole tick's travel in the view. Moving brushes per move on the server would.
+  The first two moves of a ride (a lift or door the client hasn't seen move
+  yet) are off by a whole tick's travel, 20 units at 20 Hz.
+- At 20 Hz and lag 100, the view used to snap about 70 units as a door or lift
+  started (a round trip of the brush's speed, over the 64 the view smooths); a
+  correction beside a moving brush is smoothed up to 128 now (#PR). In 15 runs
+  of the door, 15 snapped before and none do; the largest correction drawn
+  went from 71.7 to 11.7.
 - A client sees only its own packet loss. Loss toward the server, and other
   players' loss, need a protocol change.
 - TURN usage alerts reach the maintainer only through the `ALERT_WEBHOOK_URL`
