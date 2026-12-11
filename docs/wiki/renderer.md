@@ -106,7 +106,8 @@ when it loaded (its lightmaps are then RGB), else grey.
 - `r_lerpmodels` and `r_lerpmove` default to 0; QuakeSpasm and Ironwail use 1.
 - `r_waterwarp` defaults to 1, as QuakeSpasm and Ironwail do, but its modes
   follow Ironwail's: 1 warps the finished view (a full-screen pass, only while
-  the eye is in a liquid), 2 wobbles the FOV, which is QuakeSpasm's only mode,
+  the eye is in a liquid; it draws to the canvas itself unless gamma, contrast,
+  `r_softemu` or a `gl_polyblend 0` tint needs the gamma pass too), 2 wobbles the FOV, which is QuakeSpasm's only mode,
   so QuakeSpasm's 1 is 2 here.
 - `gl_polyblend 0` keeps the view tints and applies them in the gamma pass, to
   display values before gamma, as WinQuake's palette shift did; GLQuake,
