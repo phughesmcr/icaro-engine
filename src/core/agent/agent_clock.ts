@@ -227,7 +227,7 @@ export function agentSerial<T>(fn: () => Promise<T> | T): Promise<T> {
 }
 
 // Longest wait in lockstep, in tics: a load that fails (a hostError while
-// spawning) gives up after this, not after timeout_ms of frames run as fast
+// spawning) gives up after this, not after timeoutMs of frames run as fast
 // as they go, which headless is hundreds of thousands of tics
 const AGENT_WAIT_TICS = 72 * 120;
 
