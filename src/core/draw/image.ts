@@ -1,11 +1,9 @@
 /**
- * External image decoding (`.tga` in JS, `.png`/`.jpg` via browser bitmap
- * decoding or an injected decoder) and transparent-edge colour bleeding
- * (`TexMgr_AlphaEdgeFix`).
- *
- * The skyboxes (`gl_sky.ts`) read targa only because the 2021 rerelease
- * add-ons ship their skyboxes as `.tga`. External textures
- * (`Image_FindExternal`, `Image_LoadExternal`) also accept `.png` and `.jpg`.
+ * External image decoding (`.tga` and `.pcx` in JS, `.png`/`.jpg`/`.jpeg` via
+ * browser bitmap decoding or an injected decoder) and transparent-edge colour
+ * bleeding (`TexMgr_AlphaEdgeFix`). External textures, skyboxes and particle
+ * textures are found with `Image_FindExternal` and read with
+ * `Image_LoadExternal`. `.dds` and `.lmp` are not looked for.
  *
  * Origin: QuakeSpasm Quake/image.c; Ironwail Quake/image.c; QuakeSpasm Quake/gl_texmgr.c; Ironwail Quake/gl_texmgr.c
  *
@@ -60,41 +58,38 @@ export type ImageDecoderFn = (
   filename: string,
 ) => Promise<image_t | null>;
 
-/**
- * Loads `<name>.tga` from already-available pak/virtual files and returns
- * `{ data, width, height }` (RGBA, top row first) or `null`.
- *
- * Ironwail tries `name.png`, `.tga` and `.jpg` (through `stb_image`), then
- * `.pcx` and `.lmp`. Only `.tga` is ported synchronously: the browser decodes
- * png and jpg only asynchronously, and each missing name tried is a loose-file
- * request (`COM_EnsureFile`). The caller makes sure the file has been fetched.
- */
-export function Image_LoadImage(name: string): image_t | null {
-  const loadfilename = name + ".tga";
-  const file = COM_FindFile(loadfilename);
-  if (file === null) {
-    return null;
-  }
-
-  return Image_LoadTGA(file.data.subarray(0, file.size), loadfilename);
-}
-
 // External textures (mod_brush.ts Mod_LoadTextures, mod_alias.ts skins,
 // through gl_model_upload.ts glLoadExternalTexture)
 
 /**
- * Ironwail `image.c` `Image_LoadImage` search order for formats a browser can
- * decode: `.png`, `.tga`, `.jpg` (`.pcx` and `.lmp` are not looked for).
+ * Ironwail's search order (`.png`, `.tga`, `.jpg`, then `.pcx`; QuakeSpasm has
+ * only `.tga` then `.pcx`), with Quakespasm-Spiked's `.jpeg`.
+ * @see Ironwail Quake/image.c Image_LoadImage
  */
-export const IMAGE_EXTENSIONS: readonly [".png", ".tga", ".jpg"] = [
+export const IMAGE_EXTENSIONS: readonly string[] = [
   ".png",
   ".tga",
   ".jpg",
-] as const;
+  ".jpeg",
+  ".pcx",
+];
 
 /**
- * Returns the first of `<name>.png`, `<name>.tga`, or `<name>.jpg` present in
- * the pak/virtual search path, or `null` if none exists.
+ * Quakespasm-Spiked's order, for what only it loads (particle textures). It
+ * has `.dds` first, which is not read here.
+ * @see Quakespasm-Spiked Quake/image.c Image_LoadImage
+ */
+export const QSS_IMAGE_EXTENSIONS: readonly string[] = [
+  ".tga",
+  ".png",
+  ".jpeg",
+  ".jpg",
+  ".pcx",
+];
+
+/**
+ * Returns the first of `<name>` with one of `extensions` present in the
+ * pak/virtual search path, or `null` if none exists.
  *
  * Deliberate deviation: Ironwail opens each name in turn; this asks only what
  * the search path already knows (`COM_FileExists`): the paks' directories
@@ -104,9 +99,12 @@ export const IMAGE_EXTENSIONS: readonly [".png", ".tga", ".jpg"] = [
  * replacement costs no request, and a loose image on a server that gives no
  * listing is not found.
  */
-export function Image_FindExternal(name: string): string | null {
-  for (let i = 0; i < IMAGE_EXTENSIONS.length; i++) {
-    const filename = name + IMAGE_EXTENSIONS[i];
+export function Image_FindExternal(
+  name: string,
+  extensions: readonly string[] = IMAGE_EXTENSIONS,
+): string | null {
+  for (let i = 0; i < extensions.length; i++) {
+    const filename = name + extensions[i];
     if (COM_FileExists(filename) >= 0) {
       return filename;
     }
@@ -118,8 +116,8 @@ export function Image_FindExternal(name: string): string | null {
 /**
  * Fetches (from its pak, if deferred) and decodes `filename`, one returned by
  * `Image_FindExternal`. Resolves to `{ data, width, height }` (RGBA, top row
- * first) or `null`. A `.tga` is decoded synchronously by `Image_LoadTGA`;
- * `.png` and `.jpg` are passed to `decoder` (defaulting to
+ * first) or `null`. A `.tga` or `.pcx` is decoded here by `Image_LoadTGA` or
+ * `Image_LoadPCX`; `.png` and `.jpg` are passed to `decoder` (defaulting to
  * `Image_DecodeBrowser`, which returns `null` under Deno).
  */
 export async function Image_LoadExternal(
@@ -139,6 +137,7 @@ export async function Image_LoadExternal(
   if (filename.endsWith(".tga")) {
     return Image_LoadTGA(buf, filename);
   }
+  if (filename.endsWith(".pcx")) return Image_LoadPCX(buf, filename);
 
   return await decoder(
     buf,
@@ -204,6 +203,75 @@ async function Image_DecodeBrowser(
   } finally {
     if (bitmap !== null) bitmap.close();
   }
+}
+
+// PCX
+
+const PCX_HEADER_SIZE = 128;
+const PCX_PALETTE_SIZE = 768;
+
+/**
+ * Reads a version 5, run-length encoded, 8 bit paletted PCX, its palette the
+ * file's last 768 bytes. Returns RGBA data top row first, or `null`.
+ *
+ * Deliberate deviations: C calls `Sys_Error` for a bad file; this warns and
+ * returns `null`, as for a targa. A header that asks for more pixels than the
+ * file could encode is refused.
+ * @see QuakeSpasm Quake/image.c Image_LoadPCX
+ */
+export function Image_LoadPCX(
+  buf: Uint8Array,
+  loadfilename = "",
+): image_t | null {
+  const word = (at: number) => buf[at]! | (buf[at + 1]! << 8);
+  if (
+    buf.length < PCX_HEADER_SIZE + PCX_PALETTE_SIZE || buf[0] !== 0x0a ||
+    buf[1] !== 5 || buf[2] !== 1 || buf[3] !== 8 || buf[65] !== 1
+  ) {
+    conPrintf(
+      "Image_LoadPCX: " + loadfilename + " is not an 8 bit version 5 PCX\n",
+    );
+    return null;
+  }
+
+  const width = word(8) - word(4) + 1;
+  const height = word(10) - word(6) + 1;
+  const bytesPerLine = word(66);
+  // two bytes encode at most 63 pixels
+  const most = buf.length * 63;
+  if (
+    width <= 0 || height <= 0 || width * height > most ||
+    bytesPerLine * height > most
+  ) {
+    conPrintf("Image_LoadPCX: " + loadfilename + " has a bad size\n");
+    return null;
+  }
+
+  const data = new Uint8Array(width * height * 4);
+  const palette = buf.length - PCX_PALETTE_SIZE;
+  let at = PCX_HEADER_SIZE;
+  for (let y = 0; y < height; y++) {
+    // a line may end in a padding byte
+    for (let x = 0; x < bytesPerLine;) {
+      let readbyte = buf[at++] ?? 0;
+      let runlength = 1;
+      if (readbyte >= 0xc0) {
+        runlength = readbyte & 0x3f;
+        readbyte = buf[at++] ?? 0;
+      }
+      const color = palette + readbyte * 3;
+      for (; runlength > 0; runlength--, x++) {
+        if (x >= width) continue;
+        const p = (y * width + x) * 4;
+        data[p] = buf[color]!;
+        data[p + 1] = buf[color + 1]!;
+        data[p + 2] = buf[color + 2]!;
+        data[p + 3] = 255;
+      }
+    }
+  }
+
+  return { data, width, height };
 }
 
 // Targa

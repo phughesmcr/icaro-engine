@@ -24,7 +24,11 @@ import {
 } from "../core/client/part_type.ts";
 import { r_bound } from "../core/draw/r_bind.ts";
 import { glCreateScriptParticleMaterial } from "./gl_materials.ts";
-import { Image_FindExternal, Image_LoadExternal } from "../core/draw/image.ts";
+import {
+  Image_FindExternal,
+  Image_LoadExternal,
+  QSS_IMAGE_EXTENSIONS,
+} from "../core/draw/image.ts";
 import { conDPrintf } from "../core/common/con_print.ts";
 import { r_origin, r_refdef, vpn, vright, vup } from "../core/draw/render.ts";
 import { vid_state } from "../platform/vid_state.ts";
@@ -116,8 +120,9 @@ function pictureOf(name: string, nearest: boolean): Picture | null {
 function loadPicture(picture: Picture): void {
   const { name } = picture;
   const base = name.slice(name.lastIndexOf("/") + 1);
-  const file = Image_FindExternal("textures/" + name) ??
-    Image_FindExternal("textures/" + base) ?? Image_FindExternal(name);
+  const find = (path: string) => Image_FindExternal(path, QSS_IMAGE_EXTENSIONS);
+  const file = find("textures/" + name) ?? find("textures/" + base) ??
+    find(name);
   if (file === null) {
     picture.texture?.dispose();
     picture.texture = null;
