@@ -99,10 +99,6 @@ Software's art.
   font) and the code that draws `conchars`' other glyphs, `conback`, `backtile`,
   `disc`, `net` and `turtle` ([docs/base-content.md](docs/base-content.md)).
   Icaro's own, under the repository's licence ([LICENSE](LICENSE)).
-- **Screenshots: `web/static/screenshots/`.** Icaro playing LibreQuake, for the web
-  app manifest. The captures are Icaro's; the art they show is LibreQuake's,
-  under the BSD 3-clause licence (see LibreQuake under Game data), apart from
-  the Continue row above.
 - **Fonts:** no third-party font is shipped or loaded. The page's own text uses
   the browser's fonts, and the game's lettering comes from the loaded game data
   or, in the base pak, from Icaro's own console font (see above).

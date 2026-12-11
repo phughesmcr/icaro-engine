@@ -29,7 +29,7 @@ the installed app (PWA), and static hosting. Phones and headsets are on
 | One-module bundle with vendored libraries, no CDN | done | #332, #334, #338 |
 | Offline play and repeat launches from a service worker | done | #205, #488, #496 |
 | Music cached once played | done | #232, #537 |
-| Install manifest, icons, splash screens, relaunch | done | #227, #555; relaunch is Chromium only |
+| Install manifest, icons, splash screens, relaunch | done | #227, #555; relaunch is Chromium only; no screenshots (LibreQuake art), link previews use the icon (#1033) |
 | Screen reader mirror of messages and the open menu | done | #559 |
 | Static hosting on Cloudflare, LibreQuake from R2 | done | `deno task client-build` |
 
