@@ -43,8 +43,8 @@ design.
   modern technology: WebRTC, WebSockets, WebTransport, peer to peer.
   - A secure, fast, stand-alone peer-to-peer server: start a match on a phone,
     and a friend joins from a laptop with just a link.
-  - A hosted lobby: a permanent set of servers on Cloudflare, run by the
-    project.
+  - Rooms are hosted in the players' browsers; a lobby only lists them and
+    connects them. A hosted lobby or relay server set is an option for later.
   - Only Icaro clients and servers talk to each other. Joining a native engine's
     server is not a goal.
 - **Configuration through the URL.** `autoexec.cfg`-style settings (see
