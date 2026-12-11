@@ -148,8 +148,9 @@ import {
   rInitParticles,
   rSetParticleLimit,
   rSetParticleScene,
+  rShowParticles,
 } from "./r_part.ts";
-import { rDrawScriptParticles } from "./r_part_script.ts";
+import { rDrawScriptParticles, rShowScriptParticles } from "./r_part_script.ts";
 import {
   r_part_beams,
   r_part_contentswitch,
@@ -1579,7 +1580,8 @@ export function rSetupFog(scene: FogScene | null, fog: RenderFog): void {
 // rRenderScene
 //
 // r_refdef must be set before the first call. A skyroom's view draws no
-// dynamic light coronas and no particles: both move or change once a frame.
+// dynamic light coronas and moves no particles: the main view does, once a
+// frame, so the skyroom's are a frame old.
 
 /** @see WinQuake/gl_rmain.c R_RenderScene */
 function rRenderScene(inSkyRoom = false): void {
@@ -1615,7 +1617,11 @@ function rRenderScene(inSkyRoom = false): void {
     }
   }
 
-  if (inSkyRoom) return;
+  if (inSkyRoom) {
+    rShowParticles();
+    if (rState.scene !== null) rShowScriptParticles(rState.scene);
+    return;
+  }
 
   rRenderDlights();
 
@@ -1628,6 +1634,10 @@ let _skyroomVisible = false;
 const _skyroomSavedVieworg = new Float32Array(3);
 const _skyroomSavedViewangles = new Float32Array(3);
 const _skyroomSavedOrigin = new Float32Array(3);
+// The skyroom drawn this frame, for its rain: its frame count, -1 for none,
+// and its camera
+let _skyroomFrame = -1;
+const _skyroomEye = new Float32Array(3);
 
 /**
  * Draws the world from the skyroom's camera, then restores the view. Returns
@@ -1640,6 +1650,7 @@ function rRenderSkyRoom(): THREE.Scene | null {
   const renderer = vidState.renderer;
   const cl = r_bound.r_frame;
   const worldmodel = r_bound.r_world?.worldmodel ?? null;
+  _skyroomFrame = -1;
   if (
     !skyroom.enabled || !_skyroomVisible || isXRActive() ||
     renderer === null || cl === null || worldmodel === null
@@ -1659,6 +1670,8 @@ function rRenderSkyRoom(): THREE.Scene | null {
   rState.rOldViewLeaf = null; // mark its leaves
 
   rRenderScene(true);
+  _skyroomFrame = rState.rFrameCount;
+  vectorCopy(r_origin, _skyroomEye);
   rDrawWaterSurfaces();
   // rRenderScene made both
   rState.scene!.background = null;
@@ -2146,5 +2159,9 @@ export function rResetQuality(): void {
 
 function rDrawParticles() {
   rDrawParticlesImpl();
-  rDrawScriptParticles(rState.scene);
+  rDrawScriptParticles(
+    rState.scene,
+    _skyroomFrame,
+    _skyroomFrame === -1 ? null : _skyroomEye,
+  );
 }

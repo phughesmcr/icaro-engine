@@ -171,7 +171,11 @@ function turn(v: Float32Array, out: Float32Array): void {
   out[2] = v[0] * _up[0] + v[1] * _up[1] + v[2] * _up[2];
 }
 
-/** One drop from triangle `k`, if it is near enough to the viewer */
+function distance(a: Float32Array, b: Float32Array): number {
+  return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+}
+
+/** One drop from triangle `k`, if it is near enough to an eye */
 function drop(
   world: model_t,
   from: Emitters,
@@ -179,6 +183,7 @@ function drop(
   ent: Entity,
   time: number,
   vieworg: Float32Array,
+  skyorg: Float32Array | null,
 ): void {
   const x = Math.random() * Math.random();
   const y = Math.random() * (1 - x);
@@ -188,11 +193,8 @@ function drop(
   }
   turn(_local, _org);
   for (let j = 0; j < 3; j++) _org[j] += ent.origin[j];
-  const far = Math.hypot(
-    _org[0] - vieworg[0],
-    _org[1] - vieworg[1],
-    _org[2] - vieworg[2],
-  );
+  let far = distance(_org, vieworg);
+  if (skyorg !== null) far = Math.min(far, distance(_org, skyorg));
   if (far > (1024 + 512) * Math.random()) return;
 
   const surface = from.surfaces[k];
@@ -206,7 +208,8 @@ function drop(
 
 /**
  * Emits what the surfaces owe for `frametime`. The world's emit only while
- * they are seen: those with `framecount` for their `visframe`.
+ * they are seen: those with `framecount` for their `visframe`, or
+ * `skyframecount` if a skyroom was drawn, from `skyorg`.
  * @see Quakespasm-Spiked Quake/r_part_fte.c P_AddRainParticles
  */
 export function runSurfaceEmitters(
@@ -215,6 +218,8 @@ export function runSurfaceEmitters(
   time: number,
   framecount: number,
   vieworg: Float32Array,
+  skyframecount = -1,
+  skyorg: Float32Array | null = null,
 ): void {
   if (world !== builtWorld || pscriptTypesVersion() !== builtVersion) {
     rebuild(world);
@@ -233,7 +238,8 @@ export function runSurfaceEmitters(
     from.time += frametime;
     for (let k = 0; k < from.next.length; k++) {
       // no surface but the world's is ever marked as seen
-      if (i === 0 && from.surfaces[k].visframe !== framecount) {
+      const { visframe } = from.surfaces[k];
+      if (i === 0 && visframe !== framecount && visframe !== skyframecount) {
         from.next[k] = from.time;
         continue;
       }
@@ -244,7 +250,7 @@ export function runSurfaceEmitters(
         // no pool yet: the first drop makes it
         if (capacity !== 0 && count >= capacity) continue models;
         from.next[k] += 10000 / rate;
-        drop(world, from, k, ent, time, vieworg);
+        drop(world, from, k, ent, time, vieworg, skyorg);
       }
     }
   }

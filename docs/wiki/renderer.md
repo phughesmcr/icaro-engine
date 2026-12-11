@@ -65,8 +65,6 @@ Client QuakeC's particle builtins are on [quakec](quakec.md).
 
 ## Open issues
 
-- The skyroom view draws no scripted or classic particles, so rain or fire
-  placed there is missing; Quakespasm-Spiked draws them.
 - `r_part_adaptive` doesn't limit id's own particles.
 - Whether the order of alpha passes should follow Ironwail's
   `R_GetEffectiveAlphaMode` is not settled.

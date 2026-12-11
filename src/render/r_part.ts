@@ -1013,3 +1013,13 @@ export function rDrawParticles(): void {
 
   rAddLast(_scene, mesh);
 }
+
+/**
+ * Puts the particles of the last view after what a skyroom's view added to the
+ * scene, to draw them there
+ */
+export function rShowParticles(): void {
+  if (_scene !== null && pointsMesh !== null && pointsMesh.parent !== null) {
+    rAddLast(_scene, pointsMesh);
+  }
+}
