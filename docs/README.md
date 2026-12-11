@@ -45,6 +45,8 @@ Code cites these.
 - [agent-tools-design](design/agent-tools-design-2026-12.md): the tools an
   agent uses to inspect, drive and verify the engine.
 - [csqc-design](design/csqc-design-2026-12.md): the HUD-only CSQC.
+- [csqc-full-design](design/csqc-full-design.md): full CSQC: the view, client
+  entities, CSQC entity networking and input, and the PRs to get there.
 - [intro-design](design/intro-design-2026-12.md): the HTML launcher and first
   run.
 

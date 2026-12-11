@@ -53,9 +53,10 @@ as FTEQW's.
 
 - Arcane Dimensions' custom HUDs are refused: its `CSQC_Init` sends
   `cmd csqcping` before `spawn` clears the player's fields. Typing the command
-  after spawning enables them until the next map. Whether to hold CSQC's
-  commands until signon ends is for the maintainer
-  ([csqc-design](../design/csqc-design-2026-12.md)). (unchecked)
+  after spawning enables them until the next map. Quakespasm-Spiked has the
+  same order (from its source). Holding CSQC's commands until signon ends is
+  proposed as PR 2 of [csqc-full-design](../design/csqc-full-design.md), for
+  the maintainer. (unchecked)
 - Quoth and Copper haven't been run against the current `checkextension`
   answers. (unchecked)
 
@@ -63,13 +64,15 @@ as FTEQW's.
 
 | Project | Status | PR |
 | --- | --- | --- |
-| Full CSQC: the rest of Quakespasm-Spiked's client builtins and entry points, with the view and input functions Arcane Dimensions uses | later | |
+| Full CSQC: the rest of Quakespasm-Spiked's client builtins and entry points, with the view and input functions Arcane Dimensions uses | in progress | |
 
-It covers `renderscene`, `setproperty`, `getentity`, `getinputstate`,
-`runstandardplayerphysics`, `setattachment`, `getentitytoken`, the particle
-builtins in client progs, `CSQC_UpdateView`, `CSQC_InputEvent`,
-`CSQC_ConsoleCommand` and `CSQC_Parse_*`, CSQC entity networking and
-prediction, and csprogs download.
+Designed in [csqc-full-design](../design/csqc-full-design.md), as eleven
+PRs: the console and event hooks, the csprogs identity, `CSQC_UpdateView` with
+the engine's scene (which finishes Arcane Dimensions), then client edicts,
+effects, CSQC entity networking, input and prediction, and 2D polygons after
+the `Draw2D` port. Left for later: more than one `renderscene` a frame, FTE's
+scene polygons and skeletal builtins, `getentity`, programs built against FTE's
+or DarkPlaces' CSQC headers, and csprogs download.
 
 ## Decisions
 
@@ -94,3 +97,7 @@ prediction, and csprogs download.
 
 [csqc-design](../design/csqc-design-2026-12.md): the HUD set, the second VM and
 what a remote server may make a client load.
+
+[csqc-full-design](../design/csqc-full-design.md): what Arcane Dimensions and
+Copper call, the stages after the HUD set, the csprogs identity, drawing through
+the renderer port, CSQC entity networking, and the plan of PRs.
