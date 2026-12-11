@@ -43,8 +43,11 @@ import { serverContext } from "../../../src/core/host/server_context.ts";
 
 // Bootstrap the client renderer graph in its established safe import order.
 await import("../../../src/render/gl_rsurf.ts");
-const { clAllocDlight, clColorEffectLights, clRelinkEntities } = await import(
+const { clColorEffectLights, clRelinkEntities } = await import(
   "../../../src/core/client/cl_main.ts"
+);
+const { clAllocDlight } = await import(
+  "../../../src/core/client/cl_slots.ts"
 );
 const { cl, cls, clDlights } = await import(
   "../../../src/core/client/client.ts"

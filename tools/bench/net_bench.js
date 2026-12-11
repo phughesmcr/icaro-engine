@@ -258,6 +258,7 @@ let C = null;
 async function initClient() {
   C = {
     parse: await import("../../src/core/client/cl_parse.ts"),
+    slots: await import("../../src/core/client/cl_slots.ts"),
     client: await import("../../src/core/client/client.ts"),
     host: await import("../../src/core/host/client_host.ts"),
     pred: await import("../../src/core/client/cl_pred.ts"),
@@ -282,7 +283,7 @@ if (CLIENT) {
 const PRED_CALLS = Number(arg("-predcalls", "2000"));
 
 function clientBench(packets) {
-  const { parse, client, host, pred, protocol } = C;
+  const { parse, slots, client, host, pred, protocol } = C;
   const { cl, cls } = client;
   const parseTimes = [];
   const predTimes = [];
@@ -306,7 +307,7 @@ function clientBench(packets) {
       cl.modelPrecache[i] = sv.models[i] ?? null;
     }
     for (let e = 1; e < sv.numEdicts; e++) {
-      parse.clEntityNum(e).baseline.copyFrom(EDICT_NUM(e).baseline);
+      slots.clEntityNum(e).baseline.copyFrom(EDICT_NUM(e).baseline);
     }
 
     let t = 0;
