@@ -97,6 +97,23 @@ interface InputPort {
   ) => void;
   sbarGetFootprint: () => FootprintRect[];
   vStopPitchDrift: () => void;
+  // the client's program (core/client/cl_csqc_input.ts)
+  /**
+   * CSQC_InputEvent for the mouse: (CSIE_MOUSEDELTA, dx, dy) or
+   * (CSIE_MOUSEABS, x, y, width, height), the latter the cursor's CSS pixels
+   * on the 2D surface of that size. True when the program swallowed it.
+   */
+  csqcMouse: (
+    type: number,
+    a: number,
+    b: number,
+    width?: number,
+    height?: number,
+  ) => boolean;
+  /** `cl.csqc_sensitivity`: what the program scales the look by (1 = not) */
+  csqcSensitivity: () => number;
+  /** The program asked for the cursor (`setcursormode`), and is running */
+  csqcCursor: () => boolean;
   /** gl_screen: how much slower the mouse looks while zoomed (1 unzoomed) */
   scrFovScale: () => number;
   movevars: { maxspeed: number };
@@ -132,6 +149,15 @@ interface InputDriver {
   touchMenuShown: () => boolean;
   turnstileCancel: () => void;
 }
+
+/**
+ * CSQC_InputEvent's types for the mouse (progs.h): its movement, and the
+ * cursor's position while the program holds it
+ * @see Quakespasm-Spiked Quake/progs.h CSIE_MOUSEDELTA
+ */
+export const CSIE_MOUSEDELTA = 2;
+/** @see Quakespasm-Spiked Quake/progs.h CSIE_MOUSEABS */
+export const CSIE_MOUSEABS = 3;
 
 // KEY CONSTANTS (WinQuake/keys.h + QuakeSpasm/Ironwail extensions)
 
@@ -485,6 +511,9 @@ export const inputPort: InputPort = {
   ) => {},
   sbarGetFootprint: () => [],
   vStopPitchDrift: () => {},
+  csqcMouse: () => false,
+  csqcSensitivity: () => 1,
+  csqcCursor: () => false,
   scrFovScale: () => 1,
   movevars: { maxspeed: 320 },
   // cl_input

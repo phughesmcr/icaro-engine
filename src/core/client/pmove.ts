@@ -49,7 +49,7 @@ import { brushBlocks, PITCH, ROLL, YAW } from "../common/engine_defs.ts";
 
 // Movement constants
 const STEPSIZE = 18;
-const BUTTON_JUMP = 2;
+export const BUTTON_JUMP = 2;
 const STOP_EPSILON = 0.1;
 const MAX_CLIP_PLANES = 5;
 const DIST_EPSILON = 0.03125; // 1/32 epsilon for floating point

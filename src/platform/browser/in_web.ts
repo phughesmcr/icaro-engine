@@ -5,6 +5,8 @@
 
 import { URL_SAFE } from "../trust.ts";
 import {
+  CSIE_MOUSEABS,
+  CSIE_MOUSEDELTA,
   gamepadAltKey,
   inputPort,
   inputRegisterDriver,
@@ -438,6 +440,9 @@ function gpReleaseAll(): void {
 
 function requestPointerLock(): void {
   if (pointerLocked || isQuest || touchMode || targetElement == null) return;
+  // the program asked for the cursor (setcursormode); it asks again by
+  // setting the mode back, and the next click locks
+  if (inputPort.csqcCursor()) return;
 
   if (pointerLockUnavailable) {
     // Only reached from a user gesture, which fullscreen also needs
@@ -1031,13 +1036,13 @@ function gpPollSticks(cmd: MoveCmd | null | undefined): void {
   const cl = inputPort.cl;
   if (rx !== 0 && cl !== null) {
     cl.viewangles[YAW] -= rx * cl_yawspeed.value * _hostFrametime() *
-      gp_look_yaw.value;
+      gp_look_yaw.value * inputPort.csqcSensitivity();
   }
 
   if (ry !== 0 && cl !== null) {
     vStopPitchDrift();
     cl.viewangles[PITCH] += ry * cl_pitchspeed.value * _hostFrametime() *
-      gp_look_pitch.value;
+      gp_look_pitch.value * inputPort.csqcSensitivity();
     clClampPitch();
   }
 }
@@ -1479,11 +1484,40 @@ function handleMouseMove(event: MouseEvent): void {
     return;
   }
 
+  // QuakeSpasm-Spiked in_sdl.c: a program that holds the cursor is told
+  // where it is (CSQC_InputEvent's CSIE_MOUSEABS)
+  if (
+    _keyDest() === key_game && !pointerLocked && !touchMode &&
+    inputPort.csqcCursor()
+  ) {
+    const rect = inGetMenuSurface().getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) {
+      inputPort.csqcMouse(
+        CSIE_MOUSEABS,
+        event.clientX - rect.left,
+        event.clientY - rect.top,
+        rect.width,
+        rect.height,
+      );
+    }
+    return;
+  }
+
   if (!mouseactive) return;
 
   // Pointer Lock API gives us movementX/Y directly
-  mxAccum += event.movementX || 0;
-  myAccum += event.movementY || 0;
+  const dx = event.movementX || 0;
+  const dy = event.movementY || 0;
+  // CSIE_MOUSEDELTA: raw counts, before sensitivity; true keeps the move
+  // from turning the view. A move of nothing isn't sent (QSS sends it).
+  if (
+    (dx !== 0 || dy !== 0) && _keyDest() === key_game &&
+    inputPort.csqcMouse(CSIE_MOUSEDELTA, dx, dy)
+  ) {
+    return;
+  }
+  mxAccum += dx;
+  myAccum += dy;
 }
 
 function mouseButtonToKey(button: number): number {
@@ -2109,6 +2143,14 @@ export function inCommands(): void {
     document.exitPointerLock();
   }
 
+  // the same for a program that wants the cursor (setcursormode)
+  if (
+    _keyDest() === key_game && pointerLocked && inputPort.csqcCursor() &&
+    !isXRActive() && typeof document.exitPointerLock === "function"
+  ) {
+    document.exitPointerLock();
+  }
+
   if (isXRActive()) {
     xrPollInput();
     xrUpdateHUD();
@@ -2298,7 +2340,7 @@ export function inMove(cmd: MoveCmd | null | undefined): void {
     if ((touchLook.yaw !== 0 || touchLook.pitch !== 0) && cl !== null) {
       // Slower while zoomed, as Ironwail scales mouse and gyro look
       // (IN_FovScale); sticks aren't scaled there either
-      const fovscale = scrFovScale();
+      const fovscale = scrFovScale() * inputPort.csqcSensitivity();
       cl.viewangles[YAW] += touchLook.yaw * fovscale;
 
       cl.viewangles[PITCH] +=
@@ -2332,7 +2374,7 @@ export function inMove(cmd: MoveCmd | null | undefined): void {
   if ((inStrafe.state & 1) || (lookstrafe.value !== 0 && mlook)) {
     cmd.sidemove += m_side.value * mx;
   } else if (cl !== null) {
-    cl.viewangles[YAW] -= m_yaw.value * mx;
+    cl.viewangles[YAW] -= m_yaw.value * mx * inputPort.csqcSensitivity();
   }
 
   // Ironwail: only motion stops the drift (id: every frame with +mlook)
@@ -2341,7 +2383,9 @@ export function inMove(cmd: MoveCmd | null | undefined): void {
   }
 
   if (mlook && (inStrafe.state & 1) === 0) {
-    if (cl !== null) cl.viewangles[PITCH] += m_pitch.value * my;
+    if (cl !== null) {
+      cl.viewangles[PITCH] += m_pitch.value * my * inputPort.csqcSensitivity();
+    }
     clClampPitch();
   } else if ((inStrafe.state & 1) !== 0 && inputPort.noclipAngleHack()) {
     // WinQuake in_win.c IN_MouseMove: +strafe in noclip climbs and dives
