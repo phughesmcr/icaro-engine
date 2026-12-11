@@ -460,8 +460,8 @@ that frame's snapshot and tells the client with the next one
 a temporary entity) is lost to that client, as with a dropped packet. Reliable
 messages and the signon are never held back, and the player on the host's own
 machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
-8 players on LibreQuake's `lqdm7` take 2.8 to 4.3 KB/s each at 20 Hz (`-ticrate 0.05`); the
-default 60 Hz sends three times the snapshots.
+8 players on LibreQuake's `lqdm7` take 2.8 to 4.3 KB/s each at 20 Hz
+(`-ticrate 0.05`); the default 60 Hz sends three times the snapshots.
 
 ## Limits on a client
 
