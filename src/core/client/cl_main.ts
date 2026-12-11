@@ -60,6 +60,7 @@ import {
   clRecordF,
   clStopF,
   clStopPlayback,
+  clStopRecording,
   clTimeDemoF,
 } from "./cl_demo.ts";
 import {
@@ -369,7 +370,7 @@ export function clDisconnect(retry = false): void {
     clStopPlayback();
   } else if (cls.state === ca_connected) {
     if (cls.demorecording) {
-      clStopF();
+      clStopRecording();
     }
 
     conDPrintf("Sending clc_disconnect\n");

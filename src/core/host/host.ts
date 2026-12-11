@@ -131,9 +131,9 @@ import { comArgsState } from "../common/com_args_state.ts";
 //
 // Memory is cleared / released when a server or client begins, not when they end.
 
-// hostParms, hostInitialized, hostBasepal, hostColormap and hostClient
-// are hostState's fields, and the timing globals hostTiming's
-// (host_state.ts).
+// hostParms, hostInitialized, hostBasepal and hostColormap are hostState's
+// fields, and the timing globals hostTiming's (host_state.ts). C's
+// host_client is the client of the command context (cmd_state.ts).
 
 let oldrealtime = 0;
 

@@ -47,7 +47,7 @@ import { comEnsureFile, comFindFile } from "../pak/pak.ts";
 import { udKeepDemo } from "../../platform/ports/userdata_port.ts";
 import { hostTiming } from "../host/host_state.ts";
 import { clState } from "./cl_state.ts";
-import { cmdState, srcCommand } from "../console/cmd_state.ts";
+import { type CmdExecutionContext, srcCommand } from "../console/cmd_state.ts";
 import { msgState } from "../common/msg_state.ts";
 
 // DEMO CODE
@@ -350,11 +350,20 @@ export function clDemoFetchFile(filename: string): void {
  * stop recording a demo
  * @see WinQuake/cl_demo.c CL_Stop_f
  */
-export function clStopF(): void {
-  if (cmdState.cmdSource !== srcCommand) {
+export function clStopF(ctx: CmdExecutionContext): void {
+  if (ctx.source !== srcCommand) {
     return;
   }
 
+  clStopRecording();
+}
+
+/**
+ * Ends the demo being recorded (CL_Stop_f without its source check), for
+ * clDisconnect and `stop`.
+ * @see WinQuake/cl_demo.c CL_Stop_f
+ */
+export function clStopRecording(): void {
   if (cls.demorecording === false) {
     conPrintf("Not recording a demo.\n");
     return;
@@ -491,8 +500,8 @@ function clWriteConnectedState(): void {
 }
 
 /** @see WinQuake/cl_demo.c CL_Record_f */
-export function clRecordF(): void {
-  if (cmdState.cmdSource !== srcCommand) {
+export function clRecordF(ctx: CmdExecutionContext): void {
+  if (ctx.source !== srcCommand) {
     return;
   }
 
@@ -502,7 +511,7 @@ export function clRecordF(): void {
   }
 
   if (cls.demorecording) {
-    clStopF();
+    clStopRecording();
   }
 
   const c = cmdArgc();
@@ -563,8 +572,8 @@ export function clRecordF(): void {
  * play [demoname]
  * @see WinQuake/cl_demo.c CL_PlayDemo_f
  */
-export function clPlayDemoF(): void {
-  if (cmdState.cmdSource !== srcCommand) {
+export function clPlayDemoF(ctx: CmdExecutionContext): void {
+  if (ctx.source !== srcCommand) {
     return;
   }
 
@@ -650,8 +659,8 @@ function clFinishTimeDemo() {
  * timedemo [demoname]
  * @see WinQuake/cl_demo.c CL_TimeDemo_f
  */
-export function clTimeDemoF(): void {
-  if (cmdState.cmdSource !== srcCommand) {
+export function clTimeDemoF(ctx: CmdExecutionContext): void {
+  if (ctx.source !== srcCommand) {
     return;
   }
 
@@ -660,7 +669,7 @@ export function clTimeDemoF(): void {
     return;
   }
 
-  clPlayDemoF();
+  clPlayDemoF(ctx);
 
   // cls.tdStarttime will be grabbed at the second frame of the demo, so
   // all the loading time doesn't get counted

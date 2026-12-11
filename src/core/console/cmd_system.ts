@@ -27,6 +27,7 @@ import {
   srcCommand,
   type XCommand,
 } from "./cmd_state.ts";
+import type { Client } from "../server/server.ts";
 import { CommandLine } from "./cmd_args.ts";
 import {
   type CbufMark,
@@ -180,6 +181,7 @@ interface CommandSystemResetOptions {
 /** Mutable internal mirror of `CmdExecutionContext` reused as scratch state. */
 interface MutableCmdExecutionContext {
   source: CmdSource;
+  client: Client | null;
   textSource: string;
   fromServer: boolean;
   csqcUntrusted: boolean;
@@ -222,12 +224,14 @@ export class CommandSystem {
   // save and restore primitive fields on the JS call stack.
   readonly #bufCtx: MutableCmdExecutionContext = {
     source: srcCommand,
+    client: null,
     textSource: "console",
     fromServer: false,
     csqcUntrusted: false,
   };
   readonly #execCtx: MutableCmdExecutionContext = {
     source: srcCommand,
+    client: null,
     textSource: "console",
     fromServer: false,
     csqcUntrusted: false,
@@ -475,11 +479,11 @@ export class CommandSystem {
     src: CmdSource = srcCommand,
     ctx?: Partial<CmdExecutionContext>,
   ): void {
-    const prevSource = this.state.cmdSource;
     const prevServerText = this.state.cmdServerText;
     const prevTextSource = this.state.cmdTextSource;
 
     const prevCtxSource = this.#execCtx.source;
+    const prevCtxClient = this.#execCtx.client;
     const prevCtxTextSource = this.#execCtx.textSource;
     const prevCtxFromServer = this.#execCtx.fromServer;
     const prevCtxCsqc = this.#execCtx.csqcUntrusted;
@@ -490,11 +494,11 @@ export class CommandSystem {
     const csqcUntrusted = ctx?.csqcUntrusted ?? false;
 
     this.#execCtx.source = resolvedSource;
+    this.#execCtx.client = ctx?.client ?? null;
     this.#execCtx.textSource = textSource;
     this.#execCtx.fromServer = fromServer;
     this.#execCtx.csqcUntrusted = csqcUntrusted;
 
-    this.state.cmdSource = resolvedSource;
     this.state.cmdServerText = fromServer;
     this.state.cmdTextSource = textSource;
 
@@ -521,7 +525,7 @@ export class CommandSystem {
       // check functions
       const cmd = this.#cmdIndex.getByLower(lower);
       if (cmd !== undefined) {
-        if (cmd.fn !== null) cmd.fn();
+        if (cmd.fn !== null) cmd.fn(this.#execCtx);
         return;
       }
 
@@ -563,10 +567,10 @@ export class CommandSystem {
         this.#printf(`Unknown command "${this.line.argv(0)}"\n`);
       }
     } finally {
-      this.state.cmdSource = prevSource;
       this.state.cmdServerText = prevServerText;
       this.state.cmdTextSource = prevTextSource;
       this.#execCtx.source = prevCtxSource;
+      this.#execCtx.client = prevCtxClient;
       this.#execCtx.textSource = prevCtxTextSource;
       this.#execCtx.fromServer = prevCtxFromServer;
       this.#execCtx.csqcUntrusted = prevCtxCsqc;
@@ -620,14 +624,15 @@ export class CommandSystem {
     this.line.tokenize("");
     this.#gameDefaultCfg = null;
     this.#execFilter = null;
-    this.state.cmdSource = srcCommand;
     this.state.cmdServerText = false;
     this.state.cmdTextSource = "console";
     this.#bufCtx.source = srcCommand;
+    this.#bufCtx.client = null;
     this.#bufCtx.textSource = "console";
     this.#bufCtx.fromServer = false;
     this.#bufCtx.csqcUntrusted = false;
     this.#execCtx.source = srcCommand;
+    this.#execCtx.client = null;
     this.#execCtx.textSource = "console";
     this.#execCtx.fromServer = false;
     this.#execCtx.csqcUntrusted = false;

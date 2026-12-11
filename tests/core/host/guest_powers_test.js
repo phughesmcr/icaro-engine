@@ -148,13 +148,12 @@ function reset() {
 /** Runs text as client c's clc_stringcmd does once it is allowed. */
 function runAs(c, text) {
   assertEqual(sv_user.svClientCommandAllowed(text), true, "allowed " + text);
-  hostState.hostClient = c;
   hostState.svPlayer = c.edict;
   printed.length = 0;
   const log = console.log; // hostSay echoes chat with sysPrintf
   console.log = () => {};
   try {
-    cmd.cmdExecuteString(text, cmd_state.srcClient);
+    cmd.cmdExecuteString(text, cmd_state.srcClient, { client: c });
   } finally {
     console.log = log;
   }
@@ -211,10 +210,12 @@ Deno.test("the host can still kick a guest from the console", async () => {
   await setup();
   reset();
   try {
-    // host_cmd.c's "can't kick yourself" compares with host_client
-    hostState.hostClient = hostClient;
+    // host_cmd.c's "can't kick yourself" compares with host_client; the
+    // console's source doesn't count, whoever the context names
     printed.length = 0;
-    cmd.cmdExecuteString("kick Guest", cmd_state.srcCommand);
+    cmd.cmdExecuteString("kick Guest", cmd_state.srcCommand, {
+      client: hostClient,
+    });
     assertEqual(guestClient.active, false, "guest dropped");
     assertEqual(hostClient.active, true, "host stays");
   } finally {
@@ -227,10 +228,11 @@ Deno.test("the console can kick the client whose messages were read last", async
   await setup();
   reset();
   try {
-    // host_client is null from the console, as C's is past svs.clients; a
-    // leftover client must still not count as the kicker
-    hostState.hostClient = guestClient;
-    cmd.cmdExecuteString("kick Guest", cmd_state.srcCommand);
+    // a command's source decides who kicks: the console is no client, even
+    // with one named in its context
+    cmd.cmdExecuteString("kick Guest", cmd_state.srcCommand, {
+      client: guestClient,
+    });
     assertEqual(guestClient.active, false, "guest dropped");
     assertEqual(hostClient.active, true, "host stays");
   } finally {
@@ -246,22 +248,20 @@ Deno.test("say reaches every player and tell only the one named", async () => {
     runAs(guestClient, "say hello all");
     assert(queued(hostClient).includes("Guest: hello all"), "host hears say");
     assert(queued(guestClient).includes("Guest: hello all"), "guest hears say");
-    assertEqual(hostState.hostClient, guestClient, "host_client after say");
 
     reset();
     runAs(guestClient, "tell Host just you");
     // id's Host_Tell_f sends all of Cmd_Args, the name told included
     assert(queued(hostClient).includes("Guest: Host just you"), "host hears");
     assertEqual(queued(guestClient).includes("just you"), false, "guest");
-    assertEqual(hostState.hostClient, guestClient, "host_client after tell");
   } finally {
     reset();
   }
 });
 
-// Every command that reads hostClient, from the console: hostClient is
-// null there, so a path that reached a client-only read would throw
-// NoCommandClientError and stop the host's frame loop.
+// Every command that reads its client, from the console: it has none, so a
+// path that reached a client-only read would throw and stop the host's frame
+// loop.
 const CONSOLE_SWEEP = [
   "say hi",
   "say_team hi",
@@ -288,14 +288,13 @@ const CONSOLE_SWEEP = [
   "kick Guest",
 ];
 
-Deno.test("no console command reads host_client", async () => {
+Deno.test("no console command reads a command client", async () => {
   await setup();
   if (cvar.cvarFindVar("teamplay") === null) {
     cvar.cvarRegisterVariable(new cvar_registry.Cvar("teamplay", "0"));
   }
   const oldTeamplay = cvar.cvarVariableString("teamplay");
   const oldState = client.cls.state;
-  const savedClient = hostState.hostClient;
   const failures = [];
   try {
     for (
@@ -306,7 +305,6 @@ Deno.test("no console command reads host_client", async () => {
           reset();
           client.cls.state = state;
           cvar.cvarSet("teamplay", teamplay);
-          hostState.hostClient = null;
           try {
             await quietly(() =>
               cmd.cmdExecuteString(text, cmd_state.srcCommand)
@@ -318,16 +316,12 @@ Deno.test("no console command reads host_client", async () => {
           } finally {
             guestClient.netconnection = guestSocket; // kick clears it
           }
-          if (hostState.hostClient !== null) {
-            failures.push(`${text} left host_client set`);
-          }
         }
       }
     }
   } finally {
     client.cls.state = oldState;
     cvar.cvarSet("teamplay", oldTeamplay);
-    hostState.hostClient = savedClient;
     reset();
   }
   assertEqual(failures.join("\n"), "", "console commands");
@@ -628,11 +622,12 @@ Deno.test("a guest's status shows only its own address", async () => {
     out = queued(guestClient);
     assertEqual(shows(out, "LOCAL"), true, "privileged sees all");
 
-    // the host's console, with hostClient left on a guest
+    // the host's console, with a guest named in its context
     reset();
-    hostState.hostClient = guestClient;
     printed.length = 0;
-    cmd.cmdExecuteString("status", cmd_state.srcCommand);
+    cmd.cmdExecuteString("status", cmd_state.srcCommand, {
+      client: guestClient,
+    });
     out = printed.join("");
     assertEqual(shows(out, "LOCAL"), true, "console: host");
     assertEqual(shows(out, "rtc:GUEST"), true, "console: guest");
