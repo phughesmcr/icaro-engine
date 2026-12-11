@@ -14,6 +14,9 @@ const { cl } = await import("../../src/core/client/client.ts");
 const { rDrawScriptParticles } = await import(
   "../../src/render/r_part_script.ts"
 );
+const { glCreateScriptParticleMaterial } = await import(
+  "../../src/render/gl_materials.ts"
+);
 const { TR_BindClient } = await import("../support/render_bind.js");
 TR_BindClient();
 
@@ -77,5 +80,13 @@ Deno.test("a colour a ramp or delta took out of range is clamped, not wrapped", 
     pscriptClearParticles();
     cl.time = time;
     cl.oldtime = oldtime;
+  }
+});
+
+Deno.test("scripted particles are not fogged, in any blend mode", () => {
+  for (const blend of ["blend", "adda", "invmodc", "premul"]) {
+    const material = glCreateScriptParticleMaterial("ball", blend, false);
+    assertEqual(material.fog, false, blend);
+    material.dispose();
   }
 });
