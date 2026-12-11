@@ -143,6 +143,7 @@ config), so one script can hold several.
 | `base`    | `"id1"`, `"rerelease"`, `"librequake"` (default) or `"icaro"`   |
 | `game`    | A game directory name or a list; the mission packs set flags    |
 | `args`    | Headless only: further engine arguments, e.g. `-nomonsters`     |
+| `root`    | Run the session from this worktree of the repository (absolute) |
 | `timeout` | Milliseconds a call may take before the session is killed (2 m) |
 
 `base: "icaro"` is built from the checkout's `base/` when the session opens; the
@@ -448,13 +449,34 @@ deno task dev-mcp
 
 | Tool            | Arguments after `session`                                       |
 | --------------- | --------------------------------------------------------------- |
-| `open`          | no `session`; `open`'s options but `ref`, `checkout`, `timeout` |
+| `open`          | no `session`; `open`'s options but `ref`, `timeout`; `checkout` |
 | `map`, `cmd`    | `name`; `text`                                                  |
 | `step`          | `tics`, `action`, `format`, `ents`, `map`                       |
 | `dev`           | `module`, `fn`, `args` (a list)                                 |
 | `mark`, `log`   | `log` takes `since`                                             |
 | `shot`, `stats` | `file`: a `.png` name without folders, under `tools/dev/out/`   |
 | `close`         |                                                                 |
+
+### In a worktree
+
+Claude Code starts one `icaro-dev` server for each of its sessions, in the
+folder of the main checkout, also for a session working in
+`.claude/worktrees/<name>` (`.mcp.json` has no way to name the session's folder, and
+`CLAUDE_PROJECT_DIR` is the main checkout's too). The server runs that
+checkout's `tools/dev/` and its sessions run its engine, so a session in a
+worktree that calls `open` plain tests `dev`, not its own branch. It passes its
+own folder:
+
+```json
+{ "base": "icaro", "checkout": "/path/to/icaro-engine/.claude/worktrees/<name>" }
+```
+
+`checkout` (`root` in `dev_open`) runs the session's process from that worktree: its `deno.json`,
+`tools/dev/` scripts and engine, for both backends. It must be an absolute path
+to a worktree of this repository (the main checkout included); any other folder
+is refused, since its scripts would run with this server's permissions. Without
+the MCP, `deno task dev-run` from the worktree runs that worktree. `ref` is
+for scripts only (`dev-run`, `dev-compare`), not an MCP option.
 
 `open` returns `{ session, mark }`: the id (`s1`, `s2`, ...) that the others
 take, and the log's position after start-up, for `log`'s `since`. `step`'s
