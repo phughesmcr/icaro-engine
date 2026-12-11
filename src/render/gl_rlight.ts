@@ -23,7 +23,12 @@ import {
   mod_lightgrid,
   r_dynamic,
 } from "./glquake.ts";
-import { MAXLIGHTMAPS } from "../core/model/bspfile.ts";
+import {
+  MAXLIGHTMAPS,
+  PLANE_X,
+  PLANE_Y,
+  PLANE_Z,
+} from "../core/model/bspfile.ts";
 import type { CvarDesc } from "../platform/vid_state.ts";
 import { glCreateDlightCoronaMaterial } from "./gl_materials.ts";
 import { rOrigin } from "../core/draw/render.ts";
@@ -37,9 +42,6 @@ import type {
 } from "../core/draw/render_port.ts";
 
 // Plane types for axial optimization
-const PLANE_X = 0;
-const PLANE_Y = 1;
-const PLANE_Z = 2;
 
 // Scratch vectors for recursiveLightPoint, indexed by the number of planes
 // the trace has crossed. Most maps need fewer than 32; a deeper BSP grows
