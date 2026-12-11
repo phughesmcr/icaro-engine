@@ -456,6 +456,17 @@ async function runRenderer(context, renderer) {
     // scene keeps one fog node, so only its uniforms change. A fog node
     // coming and going changes every render object's cache key, and three.js
     // rebuilding them mid-render is what freed a buffer still in use.
+    // First, let the pipelines of everything the map draws for the first time
+    // a few frames in (particles, sprites) be made: how long they take
+    // depends on the machine, and they are not the fog's
+    let settled = 0;
+    for (let i = 0; i < 20 && settled < 3; i++) {
+      const before = (await pipelineLabels(page)).length;
+      await waitFrames(page, 30);
+      settled = (await pipelineLabels(page)).length === before ?
+        settled + 1 :
+        0;
+    }
     let pipelines = (await pipelineLabels(page)).length;
     const newPipelines = async () => {
       const labels = await pipelineLabels(page);
