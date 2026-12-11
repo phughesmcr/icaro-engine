@@ -23,12 +23,7 @@ import { storageRegisterPort } from "../../platform/ports/userdata_port.ts";
 import { comCheckParm } from "../common/com_args.ts";
 import { comArgsState } from "../common/com_args_state.ts";
 import { conPrintf } from "../common/con_print.ts";
-import type {
-  com_file_t,
-  com_map_t,
-  com_progress_t,
-  pack_t,
-} from "./pak_format.ts";
+import type { ComFile, ComMap, ComProgress, Pack } from "./pak_format.ts";
 import { isPakEntryDeferred } from "./pak_readers.ts";
 import {
   PakFileSystem,
@@ -40,7 +35,7 @@ import {
 export const COM_ENGINE_PAK_URL: string = PAK_ENGINE_URL;
 
 /** Returns true when `url` is Icaro's base pak, relative or on another origin. */
-export function COM_IsBasePakURL(url: string): boolean {
+export function comIsBasePakURL(url: string): boolean {
   return url === PAK_BASE_URL || url.endsWith("/" + PAK_BASE_URL);
 }
 
@@ -54,7 +49,7 @@ export const defaultPakFs: PakFileSystem = new PakFileSystem({
   fatalError: (message: string) => sysError(message),
   takePrefetched: pakTakePrefetched,
   readBody: pakReadBody,
-  isBasePakUrl: COM_IsBasePakURL,
+  isBasePakUrl: comIsBasePakURL,
   isValidGameDir: comGameDirIsValid,
   getModified: () => comArgsState.comModified,
   setModified: (modified: boolean) => {
@@ -63,11 +58,14 @@ export const defaultPakFs: PakFileSystem = new PakFileSystem({
   wildPaks: () => comCheckParm("-nowildpaks") === 0,
 });
 
-/** Parses an in-memory `.pak` buffer and returns a `pack_t` (or throws via `sysError`). */
-export function COM_LoadPackFile(
+/**
+ * Parses an in-memory `.pak` buffer and returns a `Pack` (or throws via `sysError`).
+ * @see WinQuake/common.c COM_LoadPackFile
+ */
+export function comLoadPackFile(
   filename: string,
   buffer: ArrayBufferLike,
-): pack_t | null {
+): Pack | null {
   return defaultPakFs.loadPackFile(filename, buffer);
 }
 
@@ -75,53 +73,59 @@ export function COM_LoadPackFile(
  * Mounts the game directory `dir` (without trailing slash) ahead of existing
  * search paths: its loose files, then its `pak0.pak`, `pak1.pak`, ...
  * (Quakespasm-Spiked `common.c` `COM_AddGameDirectory`). Returns the number of
- * paks; a directory with none is mounted too (see `COM_GameDirPathExists`).
+ * paks; a directory with none is mounted too (see `comGameDirPathExists`).
+ * @see WinQuake/common.c COM_AddGameDirectory
  */
-export function COM_AddGameDirectory(
+export function comAddGameDirectory(
   dir: string,
-  onProgress?: com_progress_t,
+  onProgress?: ComProgress,
 ): Promise<number> {
   return defaultPakFs.addGameDirectory(dir, onProgress);
 }
 
 /**
- * Mounts Icaro's engine pak below every game directory (`path_id: 0`) without
+ * Mounts Icaro's engine pak below every game directory (`pathId: 0`) without
  * altering `comModified` (`Ironwail` `COM_AddEnginePak`).
+ * @see Ironwail Quake/common.c COM_AddEnginePak
  */
-export function COM_AddEnginePak(url: string): Promise<boolean> {
+export function comAddEnginePak(url: string): Promise<boolean> {
   return defaultPakFs.addEnginePak(url);
 }
 
-/** Adds a loaded `pack_t` to the front of the default search path. */
-export function COM_AddPack(
-  pack: pack_t,
-  path_id?: number,
+/** Adds a loaded `Pack` to the front of the default search path. */
+export function comAddPack(
+  pack: Pack,
+  pathId?: number,
   path: string | null = null,
 ): void {
-  defaultPakFs.addPack(pack, path_id, path);
+  defaultPakFs.addPack(pack, pathId, path);
 }
 
 /**
- * Searches the search path for `filename`, returning `{ data, size, path_id }`
+ * Searches the search path for `filename`, returning `{ data, size, pathId }`
  * or `null`: each game directory's loose files, then its paks, the most
- * recently mounted directory first (Quakespasm-Spiked `COM_FindFile`).
+ * recently mounted directory first (Quakespasm-Spiked `comFindFile`).
+ * @see WinQuake/common.c COM_FindFile
  */
-export function COM_FindFile(filename: string): com_file_t | null {
+export function comFindFile(filename: string): ComFile | null {
   return defaultPakFs.findFile(filename);
 }
 
-/** Returns the winning `path_id` for `filename` (`Ironwail` `COM_FileExists`), or `-1` if absent. */
-export function COM_FileExists(filename: string): number {
+/**
+ * Returns the winning `pathId` for `filename` (`Ironwail` `COM_FileExists`), or `-1` if absent.
+ * @see QuakeSpasm Quake/common.c COM_FileExists
+ */
+export function comFileExists(filename: string): number {
   return defaultPakFs.fileExists(filename);
 }
 
 /** Returns the game module name from the highest-priority `GAME_MODULE_FILE`, or `null`. */
-export function COM_GameModuleName(): string | null {
+export function comGameModuleName(): string | null {
   return defaultPakFs.gameModuleName();
 }
 
 /** Returns true when the base `pak0.pak` (`BASE_PATH_ID`) declares its own game data. */
-export function COM_BaseIsOwnData(): boolean {
+export function comBaseIsOwnData(): boolean {
   return defaultPakFs.baseIsOwnData();
 }
 
@@ -129,20 +133,23 @@ export function COM_BaseIsOwnData(): boolean {
  * Whether game directory `gamedir`'s loose file `name` is known to be there
  * without asking for it: on disk, stored, or in the web server's listing.
  */
-export function COM_GameDirHasLoose(gamedir: string, name: string): boolean {
+export function comGameDirHasLoose(gamedir: string, name: string): boolean {
   return defaultPakFs.gameDirHasLoose(gamedir, name);
 }
 
 /** Returns a reader for `name` inside `gamedir`'s paks, or `null` if absent. */
-export function COM_GameDirPakFile(
+export function comGameDirPakFile(
   gamedir: string,
   name: string,
 ): PakFileRead | null {
   return defaultPakFs.gameDirPakFile(gamedir, name);
 }
 
-/** Lists sorted unique base names in `dir` with extension `ext` larger than `minsize`. */
-export function COM_ListFiles(
+/**
+ * Lists sorted unique base names in `dir` with extension `ext` larger than `minsize`.
+ * @see Quakespasm-Spiked Quake/common.c COM_ListFiles
+ */
+export function comListFiles(
   dir: string,
   ext: string,
   minsize: number,
@@ -151,42 +158,45 @@ export function COM_ListFiles(
 }
 
 /** Returns the active game directory's name, or `"id1"` when no mod is mounted. */
-export function COM_GameDirName(): string {
+export function comGameDirName(): string {
   return defaultPakFs.gameDirName();
 }
 
 /** Returns mounted non-base game directories, highest priority first. */
-export function COM_ModDirs(): PakModDir[] {
+export function comModDirs(): PakModDir[] {
   return defaultPakFs.modDirs();
 }
 
 /** Returns formatted `comPathF` search-path lines. */
-export function COM_SearchPathLines(): string[] {
+export function comSearchPathLines(): string[] {
   return defaultPakFs.searchPathLines();
 }
 
 /** Returns a read-only snapshot of mounted paks and loose-file maps for dev tools. */
-export function COM_Mounts(): PakMountsSnapshot {
+export function comMounts(): PakMountsSnapshot {
   return defaultPakFs.mounts();
 }
 
 /** Lists playable maps across mounted paks, virtual files, storage, and disk (`ExtraMaps_Init`). */
-export function COM_ListMaps(min_size?: number): com_map_t[] {
-  return defaultPakFs.listMaps(min_size);
+export function comListMaps(minSize?: number): ComMap[] {
+  return defaultPakFs.listMaps(minSize);
 }
 
 /** Returns `com_basedir` without a trailing slash, or `null` if unmounted. */
-export function COM_BaseDirectory(): string | null {
+export function comBaseDirectory(): string | null {
   return defaultPakFs.baseDirectory();
 }
 
 /** Lists available game directories beside the base directory (`Modlist_Init`). */
-export function COM_ListGameDirs(): string[] {
+export function comListGameDirs(): string[] {
   return defaultPakFs.listGameDirs();
 }
 
-/** Whether `dir`, beside the base directory, is a game directory (`COM_GameDirPathExists`). */
-export function COM_GameDirExists(dir: string): Promise<boolean> {
+/**
+ * Whether `dir`, beside the base directory, is a game directory (`comGameDirPathExists`).
+ * @see Ironwail Quake/common.c COM_GameDirExists
+ */
+export function comGameDirExists(dir: string): Promise<boolean> {
   return defaultPakFs.gameDirExists(dir);
 }
 
@@ -196,7 +206,7 @@ export function COM_GameDirExists(dir: string): Promise<boolean> {
  * listing of loose files or its `progs.dat`, or one the player stored a pak,
  * `progs.dat` or map in.
  */
-export function COM_GameDirPathExists(path: string): Promise<boolean> {
+export function comGameDirPathExists(path: string): Promise<boolean> {
   return defaultPakFs.gameDirPathExists(path);
 }
 
@@ -204,37 +214,37 @@ export function COM_GameDirPathExists(path: string): Promise<boolean> {
  * Where `filename` is found, without reading it: the pak, or the game
  * directory's loose file; `""` for a loose file in memory, `null` if absent.
  */
-export function COM_FileSource(filename: string): string | null {
+export function comFileSource(filename: string): string | null {
   return defaultPakFs.fileSource(filename);
 }
 
 /** Sets a single loose-file base path for on-demand fetching. */
-export function COM_SetLooseFileBasePath(basePath: string): void {
+export function comSetLooseFileBasePath(basePath: string): void {
   defaultPakFs.setLooseFileBasePath(basePath);
 }
 
 /** Sets the ordered list of loose-file base paths (highest priority first). */
-export function COM_SetLooseFileBasePaths(basePaths: string[]): void {
+export function comSetLooseFileBasePaths(basePaths: string[]): void {
   defaultPakFs.setLooseFileBasePaths(basePaths);
 }
 
 /** Returns a copy of the ordered loose-file base paths. */
-export function COM_GetLooseFileBasePaths(): string[] {
+export function comGetLooseFileBasePaths(): string[] {
   return defaultPakFs.getLooseFileBasePaths();
 }
 
 /** Ensures `filename` (plus map sidecars for `.bsp` maps) is loaded into memory. */
-export function COM_EnsureFile(filename: string): Promise<boolean> {
+export function comEnsureFile(filename: string): Promise<boolean> {
   return defaultPakFs.ensureFile(filename);
 }
 
-/** Registers an in-memory loose file outside any game directory, searched after all paks (`path_id: 0`). */
-export function COM_AddVirtualFile(filename: string, data: Uint8Array): void {
+/** Registers an in-memory loose file outside any game directory, searched after all paks (`pathId: 0`). */
+export function comAddVirtualFile(filename: string, data: Uint8Array): void {
   defaultPakFs.addVirtualFile(filename, data);
 }
 
 /** Fetches a loose file from `url` and caches it under `filename`. */
-export function COM_PreloadLooseFile(
+export function comPreloadLooseFile(
   filename: string,
   url: string,
 ): Promise<boolean> {
@@ -242,92 +252,95 @@ export function COM_PreloadLooseFile(
 }
 
 /** Preloads top-level loose `*.cfg` files from every loose base path. */
-export function COM_PreloadLooseConfigs(): Promise<number> {
+export function comPreloadLooseConfigs(): Promise<number> {
   return defaultPakFs.preloadLooseConfigs();
 }
 
 /** Preloads loose `.bsp` maps from `basePath` (defaulting to `"static/maps/"`). */
-export function COM_PreloadMaps(
+export function comPreloadMaps(
   mapList: string[],
   basePath?: string,
 ): Promise<number> {
   return defaultPakFs.preloadMaps(mapList, basePath);
 }
 
-/** Loads `filename` from the VFS as a freshly copied `ArrayBuffer`, or `null`. */
-export function COM_LoadFile(filename: string): ArrayBuffer | null {
+/**
+ * Loads `filename` from the VFS as a freshly copied `ArrayBuffer`, or `null`.
+ * @see WinQuake/common.c COM_LoadFile
+ */
+export function comLoadFile(filename: string): ArrayBuffer | null {
   return defaultPakFs.loadFile(filename);
 }
 
 /** Loads `filename` from the VFS as an exact Latin-1 string, or `null`. */
-export function COM_LoadFileAsString(filename: string): string | null {
+export function comLoadFileAsString(filename: string): string | null {
   return defaultPakFs.loadFileAsString(filename);
 }
 
 /** Sets the byte size threshold above which paks open lazily. */
-export function COM_SetLazyPakSize(size: number): void {
+export function comSetLazyPakSize(size: number): void {
   defaultPakFs.setLazyPakSize(size);
 }
 
-/** Returns true when a lazy pak entry is deferred until `COM_EnsureFile`. */
-export function COM_PakEntryIsDeferred(name: string, filelen: number): boolean {
+/** Returns true when a lazy pak entry is deferred until `comEnsureFile`. */
+export function comPakEntryIsDeferred(name: string, filelen: number): boolean {
   return isPakEntryDeferred(name, filelen);
 }
 
 /** Opens a `.pak` stored in a `Blob` (whole or lazily above `lazyPakSize`). */
-export function COM_OpenBlobPak(
+export function comOpenBlobPak(
   blob: Blob,
   filename: string,
-  onProgress?: com_progress_t,
-): Promise<pack_t | null> {
+  onProgress?: ComProgress,
+): Promise<Pack | null> {
   return defaultPakFs.openBlobPak(blob, filename, onProgress);
 }
 
 /** Sets player-stored paks keyed by lower-case URL. */
-export function COM_SetUserPaks(paks: Map<string, Blob>): void {
+export function comSetUserPaks(paks: Map<string, Blob>): void {
   defaultPakFs.setUserPaks(paks);
 }
 
 /** Sets player-stored loose files keyed by lower-case URL. */
-export function COM_SetUserFiles(files: Map<string, Blob>): void {
+export function comSetUserFiles(files: Map<string, Blob>): void {
   defaultPakFs.setUserFiles(files);
 }
 
 /** The player-stored paks, keyed by lower-case URL (a server Worker's too). */
-export function COM_UserPaks(): ReadonlyMap<string, Blob> {
+export function comUserPaks(): ReadonlyMap<string, Blob> {
   return defaultPakFs.userPaks;
 }
 
 /** The player-stored loose files, keyed by lower-case URL. */
-export function COM_UserFiles(): ReadonlyMap<string, Blob> {
+export function comUserFiles(): ReadonlyMap<string, Blob> {
   return defaultPakFs.userFiles;
 }
 
 /** Fetches a `.pak` from disk (Deno) or HTTP (browser/URL). */
-export function COM_FetchPak(
+export function comFetchPak(
   url: string,
   filename: string,
-  onProgress?: com_progress_t,
+  onProgress?: ComProgress,
   optional = false,
-): Promise<pack_t | null> {
+): Promise<Pack | null> {
   return defaultPakFs.fetchPak(url, filename, onProgress, optional);
 }
 
 /** Mounts `pak0Url`'s game directory: its loose files, then `pak0.pak`, `pak1.pak`, ... */
-export function COM_AddPakSequence(
+export function comAddPakSequence(
   pak0Url: string,
-  onProgress?: com_progress_t,
+  onProgress?: ComProgress,
 ): Promise<number> {
   return defaultPakFs.addPakSequence(pak0Url, onProgress);
 }
 
 audioRegisterPort({
-  gameDirPakFile: COM_GameDirPakFile,
-  gameDirHasLoose: COM_GameDirHasLoose,
+  gameDirPakFile: comGameDirPakFile,
+  gameDirHasLoose: comGameDirHasLoose,
 });
 
 storageRegisterPort({
-  comAddVirtualFile: COM_AddVirtualFile,
-  comSetUserFiles: COM_SetUserFiles,
-  comSetUserPaks: COM_SetUserPaks,
+  comAddVirtualFile,
+  comSetUserFiles,
+  comSetUserPaks,
 });

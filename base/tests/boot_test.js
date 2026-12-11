@@ -14,7 +14,7 @@ import { headlessFrame, headlessInit } from "../../src/app/headless_host.ts";
 import { fixedGame } from "../../src/app/client_games.ts";
 import { conSetAgentHook } from "../../src/core/console/console.ts";
 import { conState } from "../../src/core/console/con_state.ts";
-import { COM_FindFile } from "../../src/core/pak/pak.ts";
+import { comFindFile } from "../../src/core/pak/pak.ts";
 import { getWavInfo } from "../../src/core/sound/snd_mem.ts";
 import { TD_BasePakBytes } from "../../tests/support/test_data.js";
 import { BASE_SOUND_NAMES } from "../gen/sound.js";
@@ -124,7 +124,7 @@ Deno.test("base boot: the HUD and step 2 pictures load through the wad", () => {
       "quake.rc",
     ]
   ) {
-    assertEqual(COM_FindFile(name) !== null, true, name);
+    assertEqual(comFindFile(name) !== null, true, name);
   }
   assertEqual(lines.length, before, "no console lines");
 });
@@ -134,7 +134,7 @@ Deno.test("base boot: every tier 1 to 3 sound is found and read by the engine", 
   // entities' sounds (cl_tent.ts). A sound missing from the base fails here by
   // name, as the engine would warn "Couldn't load" when first playing it.
   for (const name of BASE_SOUND_NAMES) {
-    const file = COM_FindFile(name);
+    const file = comFindFile(name);
     if (file === null) throw new Error(name + " is missing from the base");
     const wav = new Uint8Array(
       file.data.buffer,

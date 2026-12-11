@@ -12,7 +12,7 @@
 // written per client only changes when the wire output does. Not part of the
 // engine or the test suite. Prints median milliseconds per stage.
 
-import { COM_EnsureFile } from "../../src/core/pak/pak.ts";
+import { comEnsureFile } from "../../src/core/pak/pak.ts";
 import { cmdInit } from "../../src/core/console/cmd.ts";
 import { hostInitCommands } from "../../src/core/host/host_cmd.ts";
 import { quakeGame } from "../../src/games/quake/game.ts";
@@ -406,7 +406,7 @@ const results = {};
 for (const spec of MAPS) {
   const [map, mode] = spec.split(":");
   const dm = mode === "dm" || (mode === undefined && /dm/.test(map));
-  if (await COM_EnsureFile("maps/" + map + ".bsp") !== true) {
+  if (await comEnsureFile("maps/" + map + ".bsp") !== true) {
     realLog("skip " + map + " (not found)");
     continue;
   }

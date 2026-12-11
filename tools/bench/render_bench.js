@@ -155,20 +155,20 @@ globalThis.document = { createElement: () => stubCanvas() };
 // The charset and pics come from gfx.wad, the palette from gfx/palette.lmp,
 // as hostInit loads them (gamedata/game_data.ts names the data)
 const { GD_PAK_PATH } = await import("../../gamedata/game_data.ts");
-const { COM_AddPakSequence, COM_LoadFile } = await import(
+const { comAddPakSequence, comLoadFile } = await import(
   "../../src/core/pak/pak.ts"
 );
 const { W_LoadWadFile } = await import("../../src/core/draw/wad.ts");
 const { vidSetPalette } = await import("../../src/platform/vid_state.ts");
 const realLog = console.log;
 console.log = () => {};
-const paks = await COM_AddPakSequence(GD_PAK_PATH);
+const paks = await comAddPakSequence(GD_PAK_PATH);
 console.log = realLog;
 if (paks === 0) {
   throw new Error(GD_PAK_PATH + " missing: run deno task fetch-data");
 }
-const wadData = COM_LoadFile("gfx.wad");
-const palData = COM_LoadFile("gfx/palette.lmp");
+const wadData = comLoadFile("gfx.wad");
+const palData = comLoadFile("gfx/palette.lmp");
 if (wadData === null || palData === null) {
   throw new Error("gfx.wad or gfx/palette.lmp not in the pak");
 }

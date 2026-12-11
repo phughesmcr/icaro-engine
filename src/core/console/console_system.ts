@@ -21,7 +21,7 @@ import { clientHostState } from "../host/client_host.ts";
 import { game_client_state } from "../game/game_client.ts";
 import { type KeyState, keyState } from "../keys/key_state.ts";
 import { keybindings, keyLines } from "../keys/key_tables.ts";
-import { COM_ListFiles, COM_LoadFileAsString } from "../pak/pak.ts";
+import { comListFiles, comLoadFileAsString } from "../pak/pak.ts";
 import { type CmdState, cmdState, createCmdState } from "./cmd_state.ts";
 import { createCvarState, type CvarState, cvarState } from "./cvar_state.ts";
 import { type ConState, conState, createConState } from "./con_state.ts";
@@ -177,13 +177,13 @@ export const defaultConsole: ConsoleSystem = new ConsoleSystem({
   printf: conPrintf,
   dprintf: conDPrintf,
   cvarStorage: defaultCvarStorage,
-  loadFileAsString: COM_LoadFileAsString,
+  loadFileAsString: comLoadFileAsString,
   getClientHost: () => clientHostState.host,
   comArgs: comArgsState,
   keyState,
   keyLines,
   keyBindings: keybindings,
   getGameClient: () => game_client_state.client,
-  listFiles: COM_ListFiles,
+  listFiles: comListFiles,
   setSetting: storageSetSetting,
 });

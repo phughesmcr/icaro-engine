@@ -8,7 +8,7 @@
 // nav.ts first: it must load on its own, as the browser and tools use it
 import { assert } from "../../support/assert.js";
 const nav = await import("../../../src/core/agent/nav.ts");
-const { COM_EnsureFile } = await import("../../../src/core/pak/pak.ts");
+const { comEnsureFile } = await import("../../../src/core/pak/pak.ts");
 const { GD_MAPS } = await import("../../../gamedata/game_data.ts");
 const { TD_Mount } = await import("../../support/test_data.js");
 const { comInitArgv } = await import("../../../src/core/common/common.ts");
@@ -60,7 +60,7 @@ async function load_map(map) {
     Mod_Init();
     // the repository's data alone (TD_Mount)
     await TD_Mount();
-    assert(await COM_EnsureFile(file) === true, map + " present");
+    assert(await comEnsureFile(file) === true, map + " present");
     cls.state = ca_dedicated; // no textures: as the Deno server loads maps
     try {
       worlds.set(map, Mod_ForName(file, true));

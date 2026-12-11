@@ -12,7 +12,7 @@ import {
   vidGetPixelRatio,
   vidSetOverlayCanvasGetter,
 } from "../../platform/vid_state.ts";
-import { COM_EnsureFile, COM_FindFile } from "../pak/pak.ts";
+import { comEnsureFile, comFindFile } from "../pak/pak.ts";
 import { Canvas2D_DrawRestorable } from "./canvas2d.ts";
 import {
   DrawTint_Byte,
@@ -510,7 +510,7 @@ function _loadConback() {
   const pal = d8to24table || vid_d_8to24table;
   if (!pal) return;
 
-  const result = COM_FindFile("gfx/conback.lmp");
+  const result = comFindFile("gfx/conback.lmp");
   if (result === null) {
     conPrintf("Couldn't load gfx/conback.lmp\n");
     return;
@@ -1301,10 +1301,10 @@ function _loadExternalPic(
   const png = filename.endsWith(".png");
   if (png === false && filename.endsWith(".tga") === false) return null;
 
-  const file = COM_FindFile(filename);
+  const file = comFindFile(filename);
   if (file === null) {
     entry.pending = true;
-    COM_EnsureFile(filename).then((found) => {
+    comEnsureFile(filename).then((found) => {
       // not if the pics were cleared meanwhile
       if (_qcpics.get(name) !== entry) return;
       entry.pending = false;
@@ -1379,7 +1379,7 @@ function _loadQCPic(
   if (cached !== undefined) return cached;
 
   // checked first: Draw_CachePic trusts the header
-  const file = COM_FindFile(name);
+  const file = comFindFile(name);
   if (file !== null && _isQPic(file.data, 0, file.size)) {
     return Draw_CachePic(name);
   }
@@ -1518,13 +1518,13 @@ export function Draw_CachePic(path: string): qpic_t | null {
   const cached = cachepics.get(path);
   if (cached !== undefined) return cached;
 
-  const result = COM_FindFile(path);
+  const result = comFindFile(path);
   if (result === null) {
     conPrintf("Draw_CachePic: failed to load " + path + "\n");
     return null;
   }
 
-  // COM_FindFile returns { data: Uint8Array view into pak buffer, size }
+  // comFindFile returns { data: Uint8Array view into pak buffer, size }
   // qpic_t: first 8 bytes are width + height (int32 LE), then pixel data
   const view = new DataView(
     result.data.buffer,

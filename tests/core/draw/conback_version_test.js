@@ -81,8 +81,8 @@ Deno.test("the version string lands in the conback's bottom-right corner", () =>
 
 Deno.test("Draw_Init stamps a copy of gfx/conback.lmp with the loaded conchars", async () => {
   await TD_MountBase();
-  wad.W_LoadWadFile(pak.COM_FindFile("gfx.wad").data.slice().buffer);
-  const cb = pak.COM_FindFile("gfx/conback.lmp");
+  wad.W_LoadWadFile(pak.comFindFile("gfx.wad").data.slice().buffer);
+  const cb = pak.comFindFile("gfx/conback.lmp");
   const before = cb.data.slice();
 
   // An identity palette, so each canvas pixel's red channel is its index

@@ -11,9 +11,9 @@ import {
 } from "../../src/app/headless_host.ts";
 import { contentGame } from "../../src/app/client_games.ts";
 import {
-  COM_EnsureFile,
-  COM_LoadFile,
-  COM_LoadFileAsString,
+  comEnsureFile,
+  comLoadFile,
+  comLoadFileAsString,
 } from "../../src/core/pak/pak.ts";
 import "../../src/core/host/host.ts";
 import { sv } from "../../src/core/server/server.ts";
@@ -218,14 +218,14 @@ Deno.test("headless game dirs: mounted before Host_Init", () => {
 
 Deno.test("headless game dirs: files found in search-path order", () => {
   assert(
-    COM_LoadFileAsString("fixture/a.txt") === "fixa",
+    comLoadFileAsString("fixture/a.txt") === "fixa",
     "fixture-only file not found",
   );
   assert(
-    COM_LoadFileAsString("fixture/shared.txt") === "fixb",
+    comLoadFileAsString("fixture/shared.txt") === "fixb",
     "a later game_dirs entry does not override the -game directory",
   );
-  const quakerc = COM_LoadFileAsString("quake.rc");
+  const quakerc = comLoadFileAsString("quake.rc");
   assert(
     quakerc !== null && quakerc.includes("exec default.cfg"),
     "id1's quake.rc not found under the game directories",
@@ -234,17 +234,17 @@ Deno.test("headless game dirs: files found in search-path order", () => {
 
 Deno.test("headless game dirs: loose files, last game directory first", async () => {
   assert(
-    await COM_EnsureFile("fixture/loose.txt") === true &&
-      COM_LoadFileAsString("fixture/loose.txt") === "fixb loose",
+    await comEnsureFile("fixture/loose.txt") === true &&
+      comLoadFileAsString("fixture/loose.txt") === "fixb loose",
     "loose file not taken from the last game directory",
   );
   assert(
-    await COM_EnsureFile("fixture/loose_a.txt") === true &&
-      COM_LoadFileAsString("fixture/loose_a.txt") === "fixa loose",
+    await comEnsureFile("fixture/loose_a.txt") === true &&
+      comLoadFileAsString("fixture/loose_a.txt") === "fixa loose",
     "loose file in the -game directory not found",
   );
   assert(
-    await COM_EnsureFile("fixture/missing.txt") === false,
+    await comEnsureFile("fixture/missing.txt") === false,
     "a missing loose file was found",
   );
 });
@@ -259,7 +259,7 @@ Deno.test("headless game dirs: an id1 map still loads", async () => {
 
 Deno.test("headless game dirs: the server ran the -game directory's loose progs.dat", () => {
   assert(
-    COM_LoadFile("progs.dat")?.byteLength === FIXTURE_PROGS.length,
+    comLoadFile("progs.dat")?.byteLength === FIXTURE_PROGS.length,
     "id1's pak copy won over the loose progs.dat",
   );
   assert(

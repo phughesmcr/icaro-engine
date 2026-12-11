@@ -26,12 +26,12 @@ const {
   "../../src/core/common/common.ts"
 );
 const {
-  COM_AddPack,
-  COM_AddPakSequence,
-  COM_EnsureFile,
-  COM_FindFile,
-  COM_SetLazyPakSize,
-  COM_SetLooseFileBasePaths,
+  comAddPack,
+  comAddPakSequence,
+  comEnsureFile,
+  comFindFile,
+  comSetLazyPakSize,
+  comSetLooseFileBasePaths,
 } = await import("../../src/core/pak/pak.ts");
 const { COM_LAZY_PAK_SIZE } = await import("../../src/core/pak/pak_readers.ts");
 const { TR_AsDedicated, TR_BindClient } = await import(
@@ -162,7 +162,7 @@ function addPack(entries) {
     pos += body.length;
   }
 
-  COM_AddPack({ files: files, data: data.buffer });
+  comAddPack({ files: files, data: data.buffer });
 }
 
 let serial = 0;
@@ -526,7 +526,7 @@ Deno.test("a model name that could leave its folder loads no MD5", () =>
       const asked = [];
       const mdl = buildMdl();
       // a lazily opened pak: the .mdl is here, the MD5 files are not yet
-      COM_AddPack({
+      comAddPack({
         filename: "__lazy.pak",
         files: [
           { name: name + ".mdl", filepos: 0, filelen: mdl.length, data: mdl },
@@ -765,15 +765,15 @@ async function lazyTest(fail) {
     [name + ".md5anim", encoder.encode(MD5ANIM)],
     ["progs/" + shader + "_00_00.lmp", lmp(16, 8, 3)],
   ]);
-  COM_SetLazyPakSize(0);
+  comSetLazyPakSize(0);
   const url = "http://md5.test/" + (fail ? "b" : "a") + "/pak0.pak";
   const files = new Map([[url, pak]]);
   globalThis.fetch = stubFetch(files, log);
   try {
     await withEnhanced(1, async () => {
-      assertEqual(await COM_AddPakSequence(url), 1, "pak added");
-      assertEqual(COM_FindFile(name + ".md5mesh"), null, ".md5mesh deferred");
-      assertEqual(await COM_EnsureFile(name + ".mdl"), true, ".mdl fetched");
+      assertEqual(await comAddPakSequence(url), 1, "pak added");
+      assertEqual(comFindFile(name + ".md5mesh"), null, ".md5mesh deferred");
+      assertEqual(await comEnsureFile(name + ".mdl"), true, ".mdl fetched");
       if (fail) files.delete(url); // the pak is gone when the MD5 is fetched
       const mod = model_mod.Mod_ForName(name + ".mdl", true);
       assertEqual(mod.md5state, types_mod.MD5_PENDING, "fetching");
@@ -814,8 +814,8 @@ async function lazyTest(fail) {
       );
     });
   } finally {
-    COM_SetLazyPakSize(COM_LAZY_PAK_SIZE);
-    COM_SetLooseFileBasePaths(["static/"]);
+    comSetLazyPakSize(COM_LAZY_PAK_SIZE);
+    comSetLooseFileBasePaths(["static/"]);
     globalThis.fetch = realFetch;
     comArgsState.comModified = wasModified; // test paks are not the original pak0
   }

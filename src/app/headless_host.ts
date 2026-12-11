@@ -52,7 +52,7 @@
 // The room needs the same map data as the client's paks.
 //
 // Waiting for a level: the map, changelevel, load and connect commands fetch
-// a file that isn't mounted yet with COM_EnsureFile and re-issue themselves
+// a file that isn't mounted yet with comEnsureFile and re-issue themselves
 // when the promise resolves (host_cmd.ts, cl_parse.ts). A file in the mounted
 // pak is found at once, so such a map signs on within a few frames, but the
 // caller must still yield to the event loop between frames while a level
@@ -71,14 +71,14 @@ import {
 } from "../core/common/common.ts";
 import { comGameDirIsValid } from "../platform/sys.ts";
 import {
-  COM_AddGameDirectory,
-  COM_AddPack,
-  COM_AddPakSequence,
-  COM_FetchPak,
-  COM_GameDirPathExists,
-  COM_SetLooseFileBasePaths,
-  COM_UserFiles,
-  COM_UserPaks,
+  comAddGameDirectory,
+  comAddPack,
+  comAddPakSequence,
+  comFetchPak,
+  comGameDirPathExists,
+  comSetLooseFileBasePaths,
+  comUserFiles,
+  comUserPaks,
 } from "../core/pak/pak.ts";
 import { type ServerWorker, serverWorkerStart } from "./server_worker_link.ts";
 import type { SWMount } from "./server_worker_protocol.ts";
@@ -441,7 +441,7 @@ export function headlessSearchPaths(
  * are mounted if there). All of them are mounted before hostInit, which loads
  * gfx.wad, the palette and quake.rc from the search path. A game directory's
  * loose files come before its own paks, the last mounted directory first
- * (Quakespasm-Spiked COM_FindFile). Loose files outside them are looked up
+ * (Quakespasm-Spiked comFindFile). Loose files outside them are looked up
  * after every pak: next to the pak when it isn't mounted as a directory, then
  * in the data folder's id1/ when opts.base is set (as src/app/main.ts does
  * with static/).
@@ -466,24 +466,24 @@ export async function headlessInit(
   comInitArgv(argv);
 
   if (pakSequence === true) {
-    if (await COM_AddPakSequence(pak) === 0) {
+    if (await comAddPakSequence(pak) === 0) {
       throw new Error(_pakMissing(pak));
     }
   } else {
-    const pack = await COM_FetchPak(pak, pak.slice(pak.lastIndexOf("/") + 1));
+    const pack = await comFetchPak(pak, pak.slice(pak.lastIndexOf("/") + 1));
     if (pack === null) throw new Error(_pakMissing(pak));
-    COM_AddPack(pack);
+    comAddPack(pack);
   }
   for (const dir of gameDirs) {
     if (
-      await COM_AddGameDirectory(dir) === 0 &&
-      await COM_GameDirPathExists(dir) === false
+      await comAddGameDirectory(dir) === 0 &&
+      await comGameDirPathExists(dir) === false
     ) {
       throw new Error("headless_init: " + dir + " not found");
     }
   }
 
-  COM_SetLooseFileBasePaths(looseDirs);
+  comSetLooseFileBasePaths(looseDirs);
   const { game, clientGame } = choice.choose();
 
   // No renderer (decision 4): no draw data, external skins, .lit or MD5
@@ -524,8 +524,8 @@ export async function headlessInit(
       argv,
       game: game.name,
       mounts,
-      userPaks: COM_UserPaks(),
-      userFiles: COM_UserFiles(),
+      userPaks: comUserPaks(),
+      userFiles: comUserFiles(),
       looseDirs,
     });
     if (typeof serverWorker === "string") {

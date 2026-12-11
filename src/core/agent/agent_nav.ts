@@ -29,7 +29,7 @@ import { FL_MONSTER, sv } from "../server/server.ts";
 import { type Edict, prGetString } from "../progs/progs.ts";
 import { MOVE_NORMAL, svMoveInto, Trace } from "../server/world.ts";
 import { clClampPitch } from "../client/cl_input.ts";
-import { COM_EnsureFile } from "../pak/pak.ts";
+import { comEnsureFile } from "../pak/pak.ts";
 import {
   Nav_FindPath,
   NAV_LINK_DOOR,
@@ -1348,7 +1348,7 @@ async function Agent_NewGameNow(map: string, skill: number, listen: boolean) {
   if (agent_state.mode === "off") Agent_Attach("realtime");
   // A missing map leaves the running game alone (and fails at once, not
   // after the load timeout)
-  if (await COM_EnsureFile("maps/" + map + ".bsp") !== true) {
+  if (await comEnsureFile("maps/" + map + ".bsp") !== true) {
     return 'no map "' + map + '"\n' + Agent_Observe();
   }
   Agent_ReleaseButtons(); // a held step's buttons don't carry into the new game

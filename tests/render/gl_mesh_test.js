@@ -29,7 +29,7 @@ const { r_waterwarp } = await import("../../src/core/draw/render.ts");
 const { cvarFindVar } = await import("../../src/core/console/cvar.ts");
 const types_mod = await import("../../src/core/model/mod_types.ts");
 const model_mod = await import("../../src/core/model/model.ts");
-const { COM_AddPack } = await import("../../src/core/pak/pak.ts");
+const { comAddPack } = await import("../../src/core/pak/pak.ts");
 
 function floatBits(f) {
   const v = new DataView(new ArrayBuffer(4));
@@ -376,7 +376,7 @@ function buildMdl(tris, frames, numtrisOverride, numverts = 3) {
 
 function loadMdl(bytes) {
   const name = "progs/__ironwail_fix_" + (pakSerial++) + ".mdl";
-  COM_AddPack({
+  comAddPack({
     files: [{ name: name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
   });

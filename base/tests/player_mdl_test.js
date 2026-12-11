@@ -11,7 +11,7 @@ await import("../../src/render/gl_rsurf.ts");
 const types_mod = await import("../../src/core/model/mod_types.ts");
 
 const model_mod = await import("../../src/core/model/model.ts");
-const { COM_AddPack } = await import("../../src/core/pak/pak.ts");
+const { comAddPack } = await import("../../src/core/pak/pak.ts");
 const { TR_BindClient } = await import("../../tests/support/render_bind.js");
 TR_BindClient();
 const { Mdl_Parse, Mdl_SignedVolume } = await import(
@@ -68,7 +68,7 @@ Deno.test("base player.mdl: frames, mesh winding and skin ranges", () => {
 Deno.test("base player.mdl: the engine's loader reads the mesh and the skin", () => {
   const bytes = PlayerMdl_Build();
   const parsed = Mdl_Parse(bytes);
-  COM_AddPack({
+  comAddPack({
     files: [{ name: PLAYER_MDL_NAME, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
   });

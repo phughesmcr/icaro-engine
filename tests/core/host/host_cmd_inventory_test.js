@@ -314,9 +314,9 @@ await Deno.writeFile(
 await Deno.writeFile(gamedata + "/other/PAK0.PAK", makePak([["a.txt", 1]]));
 await Deno.writeFile(gamedata + "/music/pak0.pak", makePak([["a.txt", 1]]));
 await Deno.writeFile(gamedata + "/mymod/maps/loose.bsp", new Uint8Array(8));
-await pak.COM_AddPakSequence(gamedata + "/id1/pak0.pak");
-await pak.COM_AddPakSequence(gamedata + "/mymod/pak0.pak");
-pak.COM_SetLooseFileBasePaths([gamedata + "/mymod/", gamedata + "/id1/"]);
+await pak.comAddPakSequence(gamedata + "/id1/pak0.pak");
+await pak.comAddPakSequence(gamedata + "/mymod/pak0.pak");
+pak.comSetLooseFileBasePaths([gamedata + "/mymod/", gamedata + "/id1/"]);
 comArgsState.comModified = modified; // test paks are not id's pak0
 
 const run = (text) =>
@@ -376,7 +376,7 @@ Deno.test("mods and games list the game directories (Host_Mods_f)", () => {
   assertEqual(run("mods oth"), '   other\n1 mod containing "oth"\n', "substr");
   try {
     // the browser's: a pak0.pak the player added
-    pak.COM_SetUserPaks(
+    pak.comSetUserPaks(
       new Map([[
         gamedata.toLowerCase() + "/imported/pak0.pak",
         new Blob([]),
@@ -388,7 +388,7 @@ Deno.test("mods and games list the game directories (Host_Mods_f)", () => {
       "stored pak",
     );
   } finally {
-    pak.COM_SetUserPaks(new Map());
+    pak.comSetUserPaks(new Map());
   }
 });
 
@@ -498,7 +498,7 @@ Deno.test("game refuses shareware, paths, missing directories and the current ga
     await refused("game other -nope", 'No such game directory "nope"\n');
     await refused("gamedir mymod", '"game" is already "mymod"\n');
 
-    // Quakespasm-Spiked COM_AddGameDirectory: a directory needs no pak
+    // Quakespasm-Spiked comAddGameDirectory: a directory needs no pak
     cmd.cmdExecuteString("game empty", cmd_state.srcCommand);
     await host_cmd.hostGameSettled();
     assertEqual(switches.length, 1, "game empty switches");

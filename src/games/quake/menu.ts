@@ -16,7 +16,7 @@ import {
   K_UPARROW,
   key_menu,
 } from "../../platform/ports/input_port.ts";
-import { COM_FindFile } from "../../core/pak/pak.ts";
+import { comFindFile } from "../../core/pak/pak.ts";
 import { advancedScreen, advPageScreen } from "../shared/menu/menu_advanced.ts";
 import {
   M_InGame,
@@ -170,10 +170,10 @@ let m_singleplayer_mapsgfx = false;
  * supplies them); here the row stays, as text.
  */
 function M_CheckCustomGfx(path: string, basepath: string) {
-  const custom = COM_FindFile(path);
+  const custom = comFindFile(path);
   if (custom === null) return false;
-  const base = COM_FindFile(basepath);
-  return base === null || custom.path_id >= base.path_id;
+  const base = comFindFile(basepath);
+  return base === null || custom.pathId >= base.pathId;
 }
 
 export function M_Menu_Main_f(): void {

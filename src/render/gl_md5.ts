@@ -28,7 +28,7 @@
 import * as THREE from "three";
 import { conDPrintf, conPrintf } from "../core/common/common.ts";
 import { rAvertexNormals } from "./anorm_dots.ts";
-import { COM_FindFile } from "../core/pak/pak.ts";
+import { comFindFile } from "../core/pak/pak.ts";
 import { vid } from "../platform/vid_state.ts";
 import {
   aliashdr_t,
@@ -1168,7 +1168,7 @@ function modLoadMD5Skins(
 function md5LoadLMP(
   name: string,
 ): { width: number; height: number; data: Uint8Array } | null {
-  const file = COM_FindFile(name);
+  const file = comFindFile(name);
   if (file === null || file.size < 8) {
     return null;
   }

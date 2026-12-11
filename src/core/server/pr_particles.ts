@@ -10,7 +10,7 @@ import {
   msgWriteShort,
   msgWriteString,
 } from "../common/common.ts";
-import { COM_LoadFileAsString } from "../pak/pak.ts";
+import { comLoadFileAsString } from "../pak/pak.ts";
 import { qAtoi, scanComToken } from "../common/parse.ts";
 import { cvarVariableString } from "../console/cvar.ts";
 import { vec3Origin } from "../common/mathlib.ts";
@@ -166,7 +166,7 @@ export function svEmitEffect(ent: Edict): number {
  * @see Quakespasm-Spiked Quake/common.c COM_Effectinfo_Enumerate
  */
 function precacheEffectInfo(): void {
-  const text = COM_LoadFileAsString("effectinfo.txt");
+  const text = comLoadFileAsString("effectinfo.txt");
   if (text === null) return;
   for (const name of EFFECTINFO_NAMES) precache(name);
   let pos = 0;

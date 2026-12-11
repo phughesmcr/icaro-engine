@@ -14,7 +14,7 @@ const { TR_AsDedicated, TR_BindClient } = await import(
   "../../support/render_bind.js"
 );
 TR_BindClient();
-const { COM_AddPack, COM_EnsureFile, COM_FindFile } = await import(
+const { comAddPack, comEnsureFile, comFindFile } = await import(
   "../../../src/core/pak/pak.ts"
 );
 const { GD_MAPS } = await import("../../../gamedata/game_data.ts");
@@ -82,7 +82,7 @@ function loadAlias(dedicated) {
   const load = () => {
     const bytes = buildMdl();
     const name = "progs/__ded_" + (serial++) + ".mdl";
-    COM_AddPack({
+    comAddPack({
       files: [{ name: name, filepos: 0, filelen: bytes.length }],
       data: bytes.buffer,
     });
@@ -139,14 +139,14 @@ Deno.test("an alias model loads what the server reads in both modes, and drawing
 Deno.test("a brush model keeps its hulls and extents in both modes, and warp polygons only for a client", async () => {
   await TD_Mount();
   const name = "maps/" + GD_MAPS.level + ".bsp";
-  if (await COM_EnsureFile(name) !== true) throw new Error(name + " missing");
-  const found = COM_FindFile(name);
+  if (await comEnsureFile(name) !== true) throw new Error(name + " missing");
+  const found = comFindFile(name);
   const bytes = found.data.slice();
   const results = [];
   for (const dedicated of [true, false]) {
     const load = () => {
       const name = "maps/__ded_" + (serial++) + ".bsp";
-      COM_AddPack({
+      comAddPack({
         files: [{ name: name, filepos: 0, filelen: bytes.length }],
         data: bytes.buffer,
       });

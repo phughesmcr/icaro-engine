@@ -12,7 +12,7 @@
 import { assert } from "./support/assert.js";
 import { analyse } from "../tools/layer_graph.js";
 import { gameChains, reachableFrom } from "./support/import_graph.js";
-import { COM_AddPack, COM_EnsureFile } from "../src/core/pak/pak.ts";
+import { comAddPack, comEnsureFile } from "../src/core/pak/pak.ts";
 import { comInitArgv } from "../src/core/common/common.ts";
 import { locInit } from "../src/core/common/loc.ts";
 import {
@@ -294,7 +294,7 @@ Deno.test({
       locInit();
       // Mounted last, so its progs.dat is found before the base's
       const progs = buildStubProgs();
-      COM_AddPack({
+      comAddPack({
         files: [{ name: "progs.dat", filepos: 0, filelen: progs.bytes.length }],
         data: progs.bytes.buffer,
       });
@@ -307,7 +307,7 @@ Deno.test({
 
       const map = GD_BASE_MAPS.hub;
       assert(
-        await COM_EnsureFile("maps/" + map + ".bsp") === true,
+        await comEnsureFile("maps/" + map + ".bsp") === true,
         "maps/" + map + ".bsp missing",
       );
       svSpawnServer(map);

@@ -12,7 +12,7 @@
 // Not part of the engine or the test suite. Prints median milliseconds per
 // stage so changes can be compared before and after on the same machine.
 
-import { COM_EnsureFile } from "../../src/core/pak/pak.ts";
+import { comEnsureFile } from "../../src/core/pak/pak.ts";
 import { cmdInit } from "../../src/core/console/cmd.ts";
 import { hostInitCommands } from "../../src/core/host/host_cmd.ts";
 import { quakeGame } from "../../src/games/quake/game.ts";
@@ -74,7 +74,7 @@ const mins = new Float32Array([-16, -16, -24]),
 const zero = new Float32Array(3);
 
 for (const map of MAPS) {
-  if (await COM_EnsureFile("maps/" + map + ".bsp") !== true) {
+  if (await comEnsureFile("maps/" + map + ".bsp") !== true) {
     realLog("skip " + map + " (not found)");
     continue;
   }

@@ -9,7 +9,7 @@ const types_mod = await import("../../../src/core/model/mod_types.ts");
 const state_mod = await import("../../../src/core/model/model_state.ts");
 const sprite_mod = await import("../../../src/core/model/mod_sprite.ts");
 const model_mod = await import("../../../src/core/model/model.ts");
-const { COM_AddPack } = await import("../../../src/core/pak/pak.ts");
+const { comAddPack } = await import("../../../src/core/pak/pak.ts");
 const { TR_AsDedicated, TR_BindClient } = await import(
   "../../support/render_bind.js"
 );
@@ -104,7 +104,7 @@ let serial = 0;
 
 function loadSprViaPack(bytes) {
   const name = "progs/__spr_" + (serial++) + ".spr";
-  COM_AddPack({
+  comAddPack({
     files: [{ name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
   });

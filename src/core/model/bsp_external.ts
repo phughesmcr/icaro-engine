@@ -17,8 +17,8 @@ import { BSPVERSION_QUAKE64, MAX_MAP_LEAFS } from "./bspfile.ts";
 import { Image_FindExternal } from "../draw/image.ts";
 import { conDPrintf, conPrintf } from "../common/common.ts";
 import { comSkipPath, comStripExtension } from "../common/path.ts";
-import { COM_FindFile, COM_GameDirName } from "../pak/pak.ts";
-import { COM_EntFileCRCName } from "../pak/pak_format.ts";
+import { comFindFile, comGameDirName } from "../pak/pak.ts";
+import { comEntFileCRCName } from "../pak/pak_format.ts";
 import { serverContext } from "../host/server_context.ts";
 import type { CvarDesc } from "../../platform/vid_state.ts";
 import type { texture_t } from "./mod_types.ts";
@@ -73,8 +73,8 @@ function fromLowerGameDir(
   filename: string,
   pathId: number,
 ): boolean {
-  const map = COM_FindFile(ctx.mod.name);
-  if (map === null || pathId >= map.path_id) return false;
+  const map = comFindFile(ctx.mod.name);
+  if (map === null || pathId >= map.pathId) return false;
   conDPrintf("ignored %s from a gamedir with lower priority\n", filename);
   return true;
 }
@@ -149,7 +149,7 @@ export function loadLightingData(
   // expanded to RGB: it stays one byte a sample and litfile tells the
   // renderer which it is, so maps without a .lit cost nothing extra. A host
   // that loads no client assets (dedicated, headless) does not read the .lit.
-  // COM_EnsureFile fetches the .lit with its map (pak.ts COM_EnsureLitFile).
+  // comEnsureFile fetches the .lit with its map (pak.ts COM_EnsureLitFile).
   // Without a good .lit, a BSPX LIGHTING_E5BGR9 lump, then RGBLIGHTING, is
   // the RGB data, as in Quakespasm-Spiked (litfile then means "lightdata is
   // RGB", whichever source it came from).
@@ -161,10 +161,10 @@ export function loadLightingData(
 
   // LordHavoc: check for a .lit file
   const litfilename = comStripExtension(loadmodel.name) + ".lit";
-  const lit = clientAssets === true ? COM_FindFile(litfilename) : null;
+  const lit = clientAssets === true ? comFindFile(litfilename) : null;
   if (
     lit !== null &&
-    fromLowerGameDir(ctx, litfilename, lit.path_id) === false
+    fromLowerGameDir(ctx, litfilename, lit.pathId) === false
   ) {
     // use lit file only from the same gamedir as the map
     // itself or from a searchpath with higher priority.
@@ -296,13 +296,13 @@ export function loadExternalEntities(
 ): string | null {
   const basename = comStripExtension(ctx.mod.name);
 
-  let filename = COM_EntFileCRCName(basename, lump);
-  let ents = COM_FindFile(filename);
+  let filename = comEntFileCRCName(basename, lump);
+  let ents = comFindFile(filename);
   if (ents === null) {
     filename = basename + ".ent";
-    ents = COM_FindFile(filename);
+    ents = comFindFile(filename);
   }
-  if (ents === null || fromLowerGameDir(ctx, filename, ents.path_id) === true) {
+  if (ents === null || fromLowerGameDir(ctx, filename, ents.pathId) === true) {
     return null;
   }
 
@@ -331,13 +331,13 @@ function findVisibilityExternal(ctx: BspLoadContext): Uint8Array | null {
   const mapfile = comSkipPath(ctx.mod.name);
 
   let visfilename = "maps/" + comStripExtension(mapfile) + ".vis";
-  let file = COM_FindFile(visfilename);
+  let file = comFindFile(visfilename);
   if (file === null) {
-    visfilename = COM_GameDirName() + ".vis";
-    file = COM_FindFile(visfilename);
+    visfilename = comGameDirName() + ".vis";
+    file = comFindFile(visfilename);
   }
   if (
-    file === null || fromLowerGameDir(ctx, visfilename, file.path_id) === true
+    file === null || fromLowerGameDir(ctx, visfilename, file.pathId) === true
   ) {
     return null;
   }

@@ -11,9 +11,9 @@
 import { assert, assertEqual } from "../../tests/support/assert.js";
 import { fileURLToPath } from "node:url";
 import {
-  COM_AddPack,
-  COM_EnsureFile,
-  COM_LoadPackFile,
+  comAddPack,
+  comEnsureFile,
+  comLoadPackFile,
 } from "../../src/core/pak/pak.ts";
 import { comInitArgv } from "../../src/core/common/common.ts";
 import { locInit } from "../../src/core/common/loc.ts";
@@ -384,7 +384,7 @@ try {
   const both = new Uint8Array(progs.length + model.length);
   both.set(progs, 0);
   both.set(model, progs.length);
-  COM_AddPack({
+  comAddPack({
     files: [
       { name: "progs.dat", filepos: 0, filelen: progs.length },
       {
@@ -395,7 +395,7 @@ try {
     ],
     data: both.buffer,
   });
-  COM_AddPack(COM_LoadPackFile("base.pak", pakBytes.buffer.slice(0)));
+  comAddPack(comLoadPackFile("base.pak", pakBytes.buffer.slice(0)));
   hostTiming.hostFrametime = 0.05;
 } finally {
   console.log = realLog;
@@ -408,7 +408,7 @@ async function spawn(name) {
   console.log = () => {};
   try {
     assertEqual(
-      await COM_EnsureFile("maps/" + name + ".bsp"),
+      await comEnsureFile("maps/" + name + ".bsp"),
       true,
       name + " is in the pak",
     );

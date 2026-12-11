@@ -6,7 +6,7 @@
 import { assertEqual, assertThrows } from "../../tests/support/assert.js";
 import { fileURLToPath } from "node:url";
 import { getWavInfo } from "../../src/core/sound/snd_mem.ts";
-import { COM_LoadPackFile } from "../../src/core/pak/pak.ts";
+import { comLoadPackFile } from "../../src/core/pak/pak.ts";
 import { Base_Build } from "../gen/build.js";
 import { BASE_SOUND_NAMES, Sound_Build } from "../gen/sound.js";
 import { Render_Sounds } from "../gen/render.js";
@@ -18,7 +18,7 @@ const BASE_DIR = fileURLToPath(new URL("../", import.meta.url));
 
 const sources = Base_ReadSources(BASE_DIR);
 const pakBytes = Base_Build(sources);
-const pack = COM_LoadPackFile("base.pak", pakBytes.buffer.slice(0));
+const pack = comLoadPackFile("base.pak", pakBytes.buffer.slice(0));
 
 /** A file of the pak, as the engine's COM_LoadFile would give it */
 function packFile(name) {

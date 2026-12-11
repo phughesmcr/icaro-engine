@@ -51,10 +51,10 @@ export interface AudioPort {
   cvarRegisterVariable: (v: CvarDesc) => void;
   cvarSetValue: (name: string, val: number) => void;
   getLooseFileBasePaths: () => readonly string[];
-  /** pak.ts COM_GameDirPakFile: a file in a game directory's paks, or null */
+  /** pak.ts comGameDirPakFile: a file in a game directory's paks, or null */
   gameDirPakFile: (gamedir: string, name: string) => PakFileRead | null;
   /**
-   * pak.ts COM_GameDirHasLoose: whether a game directory's loose file is
+   * pak.ts comGameDirHasLoose: whether a game directory's loose file is
    * known to be there (listed by the web server, stored, or on disk)
    */
   gameDirHasLoose: (gamedir: string, name: string) => boolean;

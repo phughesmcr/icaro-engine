@@ -9,14 +9,14 @@ import { comArgsState } from "../../src/core/common/com_args_state.ts";
 import { comInit, comSetContent } from "../../src/core/common/common.ts";
 import { quakeContent } from "../../src/games/quake/content.ts";
 import {
-  COM_AddEnginePak,
-  COM_AddPack,
-  COM_AddVirtualFile,
   COM_ENGINE_PAK_URL,
-  COM_FindFile,
-  COM_LoadPackFile,
-  COM_ModDirs,
-  COM_SearchPathLines,
+  comAddEnginePak,
+  comAddPack,
+  comAddVirtualFile,
+  comFindFile,
+  comLoadPackFile,
+  comModDirs,
+  comSearchPathLines,
 } from "../../src/core/pak/pak.ts";
 import { M_CONTINUE_PIC } from "../../src/games/quake/menu.ts";
 import { Base_Build, BASE_MODULE_FILE } from "../gen/build.js";
@@ -54,7 +54,7 @@ async function mount(answer) {
   const fetch = globalThis.fetch;
   globalThis.fetch = () => Promise.resolve().then(answer);
   try {
-    return await COM_AddEnginePak(URL_);
+    return await comAddEnginePak(URL_);
   } finally {
     globalThis.fetch = fetch;
   }
@@ -63,7 +63,7 @@ async function mount(answer) {
 const serve = (bytes) => () => new Response(bytes);
 
 const text = (name) => {
-  const file = COM_FindFile(name);
+  const file = comFindFile(name);
   return file === null ? null : new TextDecoder().decode(file.data);
 };
 
@@ -102,7 +102,7 @@ Deno.test("engine pak: the Continue picture is a PNG of its source's pixels", as
   );
   assertEqual(width + "x" + height, "240x21", "size");
 
-  const pack = COM_LoadPackFile("engine.pak", built.slice().buffer);
+  const pack = comLoadPackFile("engine.pak", built.slice().buffer);
   comArgsState.comModified = false;
   const entry = pack.files.find((f) => f.name === M_CONTINUE_PIC);
   const png = new Uint8Array(pack.data, entry.filepos, entry.filelen);
@@ -153,18 +153,18 @@ Deno.test("engine pak: a missing or bad one is a warning, not a Sys_Error", asyn
     "too many files": serve(header(12, 2049 * 64, 12 + 2049 * 64)),
     "a file outside": serve(outside),
   };
-  const before = COM_SearchPathLines().join();
+  const before = comSearchPathLines().join();
   for (const [what, answer] of Object.entries(cases)) {
     assertEqual(await mount(answer), false, what);
   }
   assertEqual(
-    await COM_AddEnginePak("no/such/engine.pak"),
+    await comAddEnginePak("no/such/engine.pak"),
     false,
     "no such file",
   );
-  assertEqual(COM_SearchPathLines().join(), before, "nothing mounted");
+  assertEqual(comSearchPathLines().join(), before, "nothing mounted");
   assertEqual(comArgsState.comModified, false, "com_modified");
-  assertEqual(COM_FindFile(M_CONTINUE_PIC), null, "no picture");
+  assertEqual(comFindFile(M_CONTINUE_PIC), null, "no picture");
 });
 
 // A pak of one file, mounted as a game's would be (its own path_id)
@@ -173,9 +173,9 @@ function gamePak(name, contents) {
     { name, data: new TextEncoder().encode(contents) },
   ]);
   const modified = comArgsState.comModified;
-  const pack = COM_LoadPackFile("game.pak", pak.slice().buffer);
+  const pack = comLoadPackFile("game.pak", pak.slice().buffer);
   comArgsState.comModified = modified;
-  COM_AddPack(pack);
+  comAddPack(pack);
 }
 
 Deno.test("engine pak: mounted below everything, leaving com_modified and path_ids alone", async () => {
@@ -193,23 +193,23 @@ Deno.test("engine pak: mounted below everything, leaving com_modified and path_i
   gamePak(M_CONTINUE_PIC, "a later pak's");
   assertEqual(text(M_CONTINUE_PIC), "a later pak's", "below a later pak");
   // a mod's loose file is not hidden: the engine pak has no gfx/ names
-  COM_AddVirtualFile("gfx/mainmenu.lmp", new TextEncoder().encode("loose"));
+  comAddVirtualFile("gfx/mainmenu.lmp", new TextEncoder().encode("loose"));
   assertEqual(text("gfx/mainmenu.lmp"), "loose", "loose file");
 
   // the first pak added above was the first path_id: id1's stays 1
-  const paths = COM_SearchPathLines();
+  const paths = comSearchPathLines();
   const packs = paths.filter((line) => line.endsWith("files)"));
   assertEqual(packs.at(-1).includes("engine.pak"), true, "last: " + paths);
-  assertEqual(COM_ModDirs().join().includes("icaro"), false, "no game dir");
+  assertEqual(comModDirs().join().includes("icaro"), false, "no game dir");
 });
 
 Deno.test("engine pak: it takes no path_id", () => {
   // the two game paks of the test above, and nothing for the engine's
   const pak = Pak_Write([{ name: "third", data: new Uint8Array(1) }]);
   const modified = comArgsState.comModified;
-  COM_AddPack(COM_LoadPackFile("third.pak", pak.slice().buffer));
+  comAddPack(comLoadPackFile("third.pak", pak.slice().buffer));
   comArgsState.comModified = modified;
-  assertEqual(COM_FindFile("third").path_id, 3, "third game pak");
+  assertEqual(comFindFile("third").pathId, 3, "third game pak");
 });
 
 Deno.test("engine pak: a true com_modified stays true; the same pak mounted as a game's sets it", async () => {
@@ -219,7 +219,7 @@ Deno.test("engine pak: a true com_modified stays true; the same pak mounted as a
     assertEqual(comArgsState.comModified, true, "stays true");
     // the exemption is COM_AddEnginePak's, not the pak's
     comArgsState.comModified = false;
-    COM_LoadPackFile("engine.pak", built.slice().buffer);
+    comLoadPackFile("engine.pak", built.slice().buffer);
     assertEqual(comArgsState.comModified, true, "unmarked pak");
   } finally {
     comArgsState.comModified = false;

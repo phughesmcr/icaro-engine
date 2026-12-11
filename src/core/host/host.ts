@@ -48,10 +48,10 @@ import {
 import { memoryInit } from "../common/zone.ts";
 import { HostEndGame, HostError } from "./host_error.ts";
 import {
-  COM_FindFile,
-  COM_LoadFile,
-  COM_ModDirs,
-  COM_PreloadLooseConfigs,
+  comFindFile,
+  comLoadFile,
+  comModDirs,
+  comPreloadLooseConfigs,
 } from "../pak/pak.ts";
 import { BASE_PATH_ID } from "../pak/pak_format.ts";
 import { keyInit, keyWriteBindings } from "../keys/keys.ts";
@@ -354,12 +354,12 @@ function hostUserFileKeyFor(dir: string | null, name: string): string {
 
 /** The settings key the running game's config is saved under */
 export function hostConfigKey(): string {
-  return hostConfigKeyFor(COM_ModDirs()[0]?.name ?? null);
+  return hostConfigKeyFor(comModDirs()[0]?.name ?? null);
 }
 
 storageRegisterPort({
   configKey: hostConfigKey,
-  gameDirs: () => COM_ModDirs().map((dir) => dir.name),
+  gameDirs: () => comModDirs().map((dir) => dir.name),
 });
 
 /**
@@ -382,7 +382,7 @@ function hostDropUnknownCvars(config: string): string {
  * text, then, if file is true, the game's file when it is that directory's.
  * Deviation from QuakeSpasm, which searches a directory's paks before its
  * loose files: a stored text beats a pak's file of the same directory, as
- * Ironwail's ironwail.cfg does. A loose file has no directory here (path_id
+ * Ironwail's ironwail.cfg does. A loose file has no directory here (pathId
  * 0), so a stored one beats it.
  */
 function hostStoredFile(
@@ -390,11 +390,11 @@ function hostStoredFile(
   file: boolean,
   keyFor: (dir: string | null) => string,
 ): string | null {
-  const found = file ? COM_FindFile(name) : null;
-  for (const dir of COM_ModDirs()) {
+  const found = file ? comFindFile(name) : null;
+  for (const dir of comModDirs()) {
     const stored = storageGetSetting(keyFor(dir.name));
     if (stored !== null) return stored;
-    if (found !== null && found.path_id === dir.path_id) return null;
+    if (found !== null && found.pathId === dir.pathId) return null;
   }
   return storageGetSetting(keyFor(null));
 }
@@ -420,13 +420,13 @@ function hostStoredFile(
 function hostExecFilter(name: string, text: string | null): string | null {
   if (name === "default.cfg" && text !== null) {
     hostWebdefaultsDone = true;
-    const file = COM_FindFile(name);
-    if (file === null || file.path_id <= BASE_PATH_ID) {
+    const file = comFindFile(name);
+    if (file === null || file.pathId <= BASE_PATH_ID) {
       return text + "\n" + WEB_DEFAULTS;
     }
     // by the directory the file is in: a -game directory over a mission pack
     // may have no default.cfg of its own
-    const dir = COM_ModDirs().find((d) => d.path_id === file.path_id);
+    const dir = comModDirs().find((d) => d.pathId === file.pathId);
     return dir !== undefined &&
         comMissionPacks().some((p) => p.stockConfig && p.dir === dir.name) ?
       text + "\n" + WEB_DEFAULTS :
@@ -584,14 +584,14 @@ export async function hostInit(
   R_InitTextures(); // needed even for dedicated servers
 
   // Load palette and colormap from pak
-  const paletteData = COM_LoadFile("gfx/palette.lmp");
+  const paletteData = comLoadFile("gfx/palette.lmp");
   if (paletteData) {
     hostState.hostBasepal = new Uint8Array(paletteData);
   } else {
     conPrintf("Warning: gfx/palette.lmp not found\n");
   }
 
-  const colormapData = COM_LoadFile("gfx/colormap.lmp");
+  const colormapData = comLoadFile("gfx/colormap.lmp");
   if (colormapData) {
     hostState.hostColormap = new Uint8Array(colormapData);
   } else {
@@ -612,7 +612,7 @@ export async function hostInit(
   // Web-only: exec reads synchronously, and loose files are fetched on
   // demand, so the game directories' loose *.cfg files load first (pak.ts)
   if (options.startupConfigs !== false) {
-    await COM_PreloadLooseConfigs();
+    await comPreloadLooseConfigs();
     hostQueueStartupConfigs();
   }
 
@@ -1482,7 +1482,7 @@ function hostWriteConfigF(): void {
     hostWriteConfiguration() :
     lower !== "default.cfg" &&
     storageSetSetting(
-      hostUserFileKeyFor(COM_ModDirs()[0]?.name ?? null, lower),
+      hostUserFileKeyFor(comModDirs()[0]?.name ?? null, lower),
       keyWriteBindings() + cvarWriteVariables(),
     );
   conPrintf(written ? "Wrote %s.\n" : "Couldn't write %s.\n", name);

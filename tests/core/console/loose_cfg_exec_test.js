@@ -1,7 +1,7 @@
 // exec runs loose .cfg files (LibreQuake's style_*.cfg, zoom90.cfg, dev.cfg
 // beside its paks), as Ironwail does from id1/. Cmd_Exec_f reads synchronously,
 // so hostInit loads the loose *.cfg files first (pak.ts
-// COM_PreloadLooseConfigs), and the file's commands still run before the rest
+// comPreloadLooseConfigs), and the file's commands still run before the rest
 // of the command buffer, as in cmd.c.
 
 // Bootstrap the client graph in its established safe import order.
@@ -12,10 +12,10 @@ const common = await import("../../../src/core/common/common.ts");
 const cmd = await import("../../../src/core/console/cmd.ts");
 const sprintf_ns = await import("../../../src/core/console/sprintf.ts");
 const {
-  COM_FindFile,
-  COM_PreloadLooseConfigs,
-  COM_SetLooseFileBasePaths,
-  COM_SetUserFiles,
+  comFindFile,
+  comPreloadLooseConfigs,
+  comSetLooseFileBasePaths,
+  comSetUserFiles,
 } = await import("../../../src/core/pak/pak.ts");
 const { GD_ID1_DIR } = await import("../../../gamedata/game_data.ts");
 
@@ -45,7 +45,7 @@ function text(s) {
 }
 
 function fileText(name) {
-  const found = COM_FindFile(name);
+  const found = comFindFile(name);
   return found === null ? null : new TextDecoder().decode(found.data);
 }
 
@@ -66,7 +66,7 @@ Deno.test("Con_Printf before the console starts formats its arguments", () => {
 
 Deno.test("loose *.cfg files in the browser's storage load before exec", async () => {
   capture();
-  COM_SetUserFiles(
+  comSetUserFiles(
     new Map([
       ["lqtest_mod/one.cfg", text("echo mod-one")],
       ["lqtest_id1/one.cfg", text("echo id1-one")],
@@ -75,29 +75,29 @@ Deno.test("loose *.cfg files in the browser's storage load before exec", async (
       ["lqtest_id1/four.txt", text("echo four")],
     ]),
   );
-  COM_SetLooseFileBasePaths(["lqtest_mod/", "lqtest_id1/"]);
+  comSetLooseFileBasePaths(["lqtest_mod/", "lqtest_id1/"]);
   try {
     assertEqual(fileText("two.cfg"), null, "two.cfg before the preload");
-    assertEqual(await COM_PreloadLooseConfigs(), 2, "files loaded");
+    assertEqual(await comPreloadLooseConfigs(), 2, "files loaded");
     assertEqual(fileText("one.cfg"), "echo mod-one", "game directory first");
     assertEqual(fileText("two.cfg"), "echo id1-two", "id1's");
     assertEqual(fileText("maps/three.cfg"), null, "subdirectories skipped");
     assertEqual(fileText("four.txt"), null, "only .cfg");
-    assertEqual(await COM_PreloadLooseConfigs(), 0, "loaded only once");
+    assertEqual(await comPreloadLooseConfigs(), 0, "loaded only once");
   } finally {
-    COM_SetUserFiles(new Map());
-    COM_SetLooseFileBasePaths(["static/"]);
+    comSetUserFiles(new Map());
+    comSetLooseFileBasePaths(["static/"]);
   }
 });
 
 Deno.test("exec of a loose .cfg runs it before the rest of the buffer", async () => {
   capture();
-  COM_SetUserFiles(
+  comSetUserFiles(
     new Map([["lqtest_order/order.cfg", text("echo inside\necho inside2")]]),
   );
-  COM_SetLooseFileBasePaths(["lqtest_order/"]);
+  comSetLooseFileBasePaths(["lqtest_order/"]);
   try {
-    await COM_PreloadLooseConfigs();
+    await comPreloadLooseConfigs();
     assertEqual(
       exec("exec order.cfg; echo after\n"),
       "execing order.cfg\ninside \ninside2 \nafter \n",
@@ -116,8 +116,8 @@ Deno.test("exec of a loose .cfg runs it before the rest of the buffer", async ()
     );
   } finally {
     exec("unalias lqtest_order\n");
-    COM_SetUserFiles(new Map());
-    COM_SetLooseFileBasePaths(["static/"]);
+    comSetUserFiles(new Map());
+    comSetLooseFileBasePaths(["static/"]);
   }
 });
 
@@ -127,15 +127,15 @@ Deno.test("Deno loads loose *.cfg files from disk", async () => {
   try {
     await Deno.writeTextFile(dir + "/LQTest_Disk.cfg", "echo disk");
     await Deno.writeTextFile(dir + "/lqtest_disk.txt", "echo no");
-    COM_SetLooseFileBasePaths([dir + "/"]);
-    assertEqual(await COM_PreloadLooseConfigs(), 1, "files loaded");
+    comSetLooseFileBasePaths([dir + "/"]);
+    assertEqual(await comPreloadLooseConfigs(), 1, "files loaded");
     assertEqual(
       exec("exec lqtest_disk.cfg\n"),
       "execing lqtest_disk.cfg\ndisk \n",
       "exec, any case",
     );
   } finally {
-    COM_SetLooseFileBasePaths(["static/"]);
+    comSetLooseFileBasePaths(["static/"]);
     await Deno.remove(dir, { recursive: true });
   }
 });
@@ -154,9 +154,9 @@ Deno.test({
   ignore: !haveLibreQuake,
   async fn() {
     capture();
-    COM_SetLooseFileBasePaths([LQ_ID1]);
+    comSetLooseFileBasePaths([LQ_ID1]);
     try {
-      await COM_PreloadLooseConfigs();
+      await comPreloadLooseConfigs();
       for (
         const name of [
           "style_ironwail_modern.cfg",
@@ -166,7 +166,7 @@ Deno.test({
           "dev.cfg",
         ]
       ) {
-        if (COM_FindFile(name) === null) {
+        if (comFindFile(name) === null) {
           throw new Error(name + " was not loaded");
         }
       }
@@ -175,7 +175,7 @@ Deno.test({
         throw new Error("style_ironwail_modern.cfg did not run: " + out);
       }
     } finally {
-      COM_SetLooseFileBasePaths(["static/"]);
+      comSetLooseFileBasePaths(["static/"]);
     }
   },
 });

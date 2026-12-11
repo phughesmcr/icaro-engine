@@ -105,7 +105,7 @@ Deno.test("Canvas2D_DrawRestorable only draws on a canvas without events", () =>
 
 Deno.test("the charset, conback and WAD pics come back after a lost context", async () => {
   await TD_MountBase();
-  const gfx = pak.COM_FindFile("gfx.wad").data.slice();
+  const gfx = pak.comFindFile("gfx.wad").data.slice();
   wad.W_LoadWadFile(gfx.buffer);
 
   await withFakeDocument((made) => {

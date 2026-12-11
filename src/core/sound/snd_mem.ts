@@ -7,7 +7,7 @@
  */
 
 import { conPrintf } from "../console/console.ts";
-import { COM_LoadFile } from "../pak/pak.ts";
+import { comLoadFile } from "../pak/pak.ts";
 import {
   loadas8bit,
   type Sfx,
@@ -281,7 +281,7 @@ export function sLoadSound(s: Sfx): SfxCache | null {
 
   const namebuffer = "sound/" + s.name;
   // Quakespasm-Spiked: then the name as it stands, from the game's root
-  const file = COM_LoadFile(namebuffer) ?? COM_LoadFile(s.name);
+  const file = comLoadFile(namebuffer) ?? comLoadFile(s.name);
   if (file === null) {
     conPrintf("Couldn't load %s\n", namebuffer);
     return null;

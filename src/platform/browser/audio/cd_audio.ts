@@ -251,7 +251,7 @@ function cdAudioStoredOr(url: string): string {
  * Adds the candidates for one file of one game directory: its loose file (or
  * stored one) and its entry in the directory's paks, if there is one. As
  * Quakespasm-Spiked's common.c searches a directory's loose files before its
- * paks, a loose file known to be there (pak.ts COM_GameDirHasLoose) comes
+ * paks, a loose file known to be there (pak.ts comGameDirHasLoose) comes
  * first; one that would have to be asked for comes after the pak's.
  */
 function cdAudioAddCandidates(

@@ -8,7 +8,7 @@
 // Not part of the engine or the test suite. Prints median microseconds per
 // call so changes can be compared before and after on the same machine.
 
-import { COM_EnsureFile } from "../../src/core/pak/pak.ts";
+import { comEnsureFile } from "../../src/core/pak/pak.ts";
 import { cmdInit } from "../../src/core/console/cmd.ts";
 import {
   Mod_ForName,
@@ -71,7 +71,7 @@ function time(fn) {
 
 const results = {};
 for (const map of MAPS) {
-  if (await COM_EnsureFile("maps/" + map + ".bsp") !== true) continue;
+  if (await comEnsureFile("maps/" + map + ".bsp") !== true) continue;
   const world = Mod_ForName("maps/" + map + ".bsp", true);
   cl.worldmodel = world;
 

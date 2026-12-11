@@ -28,7 +28,7 @@ const { MAX_MOD_KNOWN, ModelCache, readString } = await import(
   "../../src/core/model/model_cache.ts"
 );
 const bspfile = await import("../../src/core/model/bspfile.ts");
-const { COM_AddPack } = await import("../../src/core/pak/pak.ts");
+const { comAddPack } = await import("../../src/core/pak/pak.ts");
 const { glLoadTexture } = await import("../../src/render/gl_model_upload.ts");
 
 function makeTexture(name) {
@@ -434,7 +434,7 @@ function skyBsp(width, height) {
 
 function loadSkyBsp(name, width, height) {
   const bytes = skyBsp(width, height);
-  COM_AddPack({
+  comAddPack({
     files: [{ name: name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
   });
@@ -613,7 +613,7 @@ let pakSerial = 0;
 // Puts the BSP in a one-file pack at the front of the search path and loads it.
 function loadBsp(bytes) {
   const name = "maps/__ironwail_fix_" + (pakSerial++) + ".bsp";
-  COM_AddPack({
+  comAddPack({
     files: [{ name: name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
   });

@@ -11,7 +11,7 @@ import {
   utf8ToQuake,
 } from "../../../src/core/common/loc_store.ts";
 import { cvarSet, cvarVariableString } from "../../../src/core/console/cvar.ts";
-import { COM_AddPack } from "../../../src/core/pak/pak.ts";
+import { comAddPack } from "../../../src/core/pak/pak.ts";
 import { prInitBuiltins } from "../../../src/core/server/pr_cmds.ts";
 import { OFS_PARM0 } from "../../../src/core/progs/pr_comp.ts";
 import {
@@ -112,7 +112,7 @@ function addPack(filename, files) {
     pos += bytes.length;
   }
 
-  COM_AddPack({ filename, files: dir, data: data.buffer });
+  comAddPack({ filename, files: dir, data: data.buffer });
 }
 
 // Loads the fixture through locInit; returns a restore function

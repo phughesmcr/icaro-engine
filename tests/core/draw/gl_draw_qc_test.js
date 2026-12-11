@@ -113,7 +113,7 @@ globalThis.document = {
 };
 
 await TD_MountBase();
-wad.W_LoadWadFile(pak.COM_FindFile("gfx.wad").data.slice().buffer);
+wad.W_LoadWadFile(pak.comFindFile("gfx.wad").data.slice().buffer);
 
 const palette = new Uint8Array(768);
 for (let i = 0; i < 768; i++) palette[i] = i % 251;
@@ -130,7 +130,7 @@ function addPic(name, w, h) {
   const view = new DataView(data.buffer);
   view.setInt32(0, w, true);
   view.setInt32(4, h, true);
-  pak.COM_AddVirtualFile(name, data);
+  pak.comAddVirtualFile(name, data);
 }
 
 /** What the overlay recorded while fn ran */
@@ -424,10 +424,10 @@ Deno.test("Draw_CachePicQC refuses what is not a pic", () => {
   const short = new Uint8Array(12);
   new DataView(short.buffer).setInt32(0, 640, true);
   new DataView(short.buffer).setInt32(4, 480, true);
-  pak.COM_AddVirtualFile("gfx/short.lmp", short);
-  pak.COM_AddVirtualFile("gfx/tiny.lmp", new Uint8Array(4));
+  pak.comAddVirtualFile("gfx/short.lmp", short);
+  pak.comAddVirtualFile("gfx/tiny.lmp", new Uint8Array(4));
   // a .png cut short before its size
-  pak.COM_AddVirtualFile(
+  pak.comAddVirtualFile(
     "gfx/image.png",
     new Uint8Array([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10, 0, 0, 0, 13]),
   );
@@ -501,7 +501,7 @@ async function until(done) {
 Deno.test("Draw_CachePicQC reads a .tga, by its name or without extension", () => {
   draw.Draw_ClearCachePicQC();
   const pixels = [[255, 0, 0, 255], [0, 255, 0, 128]];
-  pak.COM_AddVirtualFile("gfx/ext.tga", tga(2, 1, pixels));
+  pak.comAddVirtualFile("gfx/ext.tga", tga(2, 1, pixels));
 
   for (const name of ["gfx/ext.tga", "gfx/ext", "gfx/ext.png"]) {
     const pic = draw.Draw_CachePicQC(name);
@@ -514,7 +514,7 @@ Deno.test("Draw_CachePicQC reads a .tga, by its name or without extension", () =
 
 Deno.test("Draw_CachePicQC: a .png has its size at once and is painted when decoded", async () => {
   draw.Draw_ClearCachePicQC();
-  pak.COM_AddVirtualFile("gfx/shot.png", pngHeader(3, 2));
+  pak.comAddVirtualFile("gfx/shot.png", pngHeader(3, 2));
   const decoded = new Uint8ClampedArray(3 * 2 * 4).fill(9);
   const saved = [globalThis.createImageBitmap, globalThis.OffscreenCanvas];
   globalThis.createImageBitmap = () =>
@@ -573,10 +573,10 @@ Deno.test("Draw_CachePicQC: no pic until a lazy pak's image is fetched", async (
       }),
     );
   };
-  pak.COM_SetLazyPakSize(0);
+  pak.comSetLazyPakSize(0);
   try {
     assertJson(
-      await pak.COM_AddPakSequence("http://pak.test/pics/pak0.pak"),
+      await pak.comAddPakSequence("http://pak.test/pics/pak0.pak"),
       1,
       "pak added",
     );
@@ -589,7 +589,7 @@ Deno.test("Draw_CachePicQC: no pic until a lazy pak's image is fetched", async (
       "loaded",
     );
   } finally {
-    pak.COM_SetLazyPakSize(COM_LAZY_PAK_SIZE);
+    pak.comSetLazyPakSize(COM_LAZY_PAK_SIZE);
     globalThis.fetch = realFetch;
     comArgsState.comModified = modified;
   }

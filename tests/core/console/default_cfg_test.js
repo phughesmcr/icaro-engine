@@ -21,7 +21,7 @@ const { keyStringToKeynum, keybindings } = await import(
 const { clInitInput, inMlook } = await import(
   "../../../src/core/client/cl_input.ts"
 );
-const { COM_AddPack, COM_FindFile } = await import(
+const { comAddPack, comFindFile } = await import(
   "../../../src/core/pak/pak.ts"
 );
 const { quakeGame } = await import("../../../src/games/quake/game.ts");
@@ -88,7 +88,7 @@ Deno.test("exec default.cfg with no default.cfg runs the embedded one without er
 
   try {
     assertEqual(
-      COM_FindFile("default.cfg"),
+      comFindFile("default.cfg"),
       null,
       "no default.cfg in the search path",
     );
@@ -129,7 +129,7 @@ Deno.test("exec default.cfg runs a pak's default.cfg, and other names don't fall
     );
 
     const text = new TextEncoder().encode("gamma 0.5\n");
-    COM_AddPack({
+    comAddPack({
       filename: "zz.pak",
       files: [{ name: "default.cfg", filepos: 0, filelen: text.length }],
       data: text.buffer,
@@ -162,12 +162,12 @@ for (const name of ["cl_forwardspeed", "cl_backspeed"]) {
   }
 }
 
-function addPak(filename, files, path_id) {
+function addPak(filename, files, pathId) {
   const data = new Map();
   for (const [name, text] of Object.entries(files)) {
     data.set(name, new TextEncoder().encode(text));
   }
-  COM_AddPack({
+  comAddPack({
     filename,
     files: [...data].map(([name, bytes]) => ({
       name,
@@ -176,7 +176,7 @@ function addPak(filename, files, path_id) {
       data: bytes,
     })),
     data: null,
-  }, path_id);
+  }, pathId);
 }
 
 const QUAKE_RC = "exec default.cfg\nexec config.cfg\nexec autoexec.cfg\n" +

@@ -13,7 +13,7 @@ import {
   K_UPARROW,
   key_menu,
 } from "../../platform/ports/input_port.ts";
-import { COM_FindFile, COM_ListMaps } from "../../core/pak/pak.ts";
+import { comFindFile, comListMaps } from "../../core/pak/pak.ts";
 import { localServer } from "../../core/host/local_server.ts";
 import { advancedScreen, advPageScreen } from "../shared/menu/menu_advanced.ts";
 import {
@@ -181,7 +181,7 @@ function M_Main_Count(): number {
 export function M_Menu_Main_f(): void {
   M_Main_Open();
   // Draw_CachePic prints each time it misses, so look before drawing
-  m_main_rowspic = COM_FindFile(ROWS_PIC) !== null ?
+  m_main_rowspic = comFindFile(ROWS_PIC) !== null ?
     qc_services.Draw_CachePic(ROWS_PIC) :
     null;
 }
@@ -309,7 +309,7 @@ const teamplayNames = ["Off", "No Friendly Fire", "Friendly Fire"];
 function M_Rooms_ListLevels() {
   // 0: the base's maps are smaller than Quake's item models, which the default
   // size leaves out, so those go by their names here
-  const names = COM_ListMaps(0).map((map) => map.name)
+  const names = comListMaps(0).map((map) => map.name)
     .filter((name) => name !== "start" && /^(?!b_)[\w-]+$/i.test(name));
   levels = ["start", ...names].map((name) => ({ name, description: "" }));
   episode.levels = levels.length;

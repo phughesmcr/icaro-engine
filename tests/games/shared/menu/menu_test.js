@@ -425,7 +425,7 @@ Deno.test("the game options menu offers LibreQuake's levels once it is mounted, 
     const fake = new Uint8Array(4);
     // the lite release: the start map and episode 0
     for (const n of ["start", "lq_e0m1", "lq_e0m2", "lq_e0m8"]) {
-      pak.COM_AddVirtualFile("maps/" + n + ".bsp", fake);
+      pak.comAddVirtualFile("maps/" + n + ".bsp", fake);
     }
     // opening the menu looks again (it cached "not mounted") and brings the
     // selection back inside LibreQuake's two episodes

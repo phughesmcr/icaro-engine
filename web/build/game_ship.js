@@ -64,7 +64,7 @@ export function Client_GameDenyReason(game) {
  * The paks to ship from a game directory's listing, entries as Deno.readDir
  * gives them ({ name, isFile, isDirectory, isSymlink }): { paks, skipped,
  * error }. paks are the names of pak0.pak, pak1.pak, ... in order (in any
- * case, as COM_AddPakSequence tries both), skipped what else is there, which
+ * case, as comAddPakSequence tries both), skipped what else is there, which
  * doesn't ship. error is set for a symlink, a missing pak0.pak, or a pak that
  * would never load because one before it is missing.
  */

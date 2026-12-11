@@ -22,7 +22,7 @@ const { keyStringToKeynum, keybindings } = await import(
   "../../../src/core/keys/key_tables.ts"
 );
 const { clInitInput } = await import("../../../src/core/client/cl_input.ts");
-const { COM_AddGameDirectory } = await import("../../../src/core/pak/pak.ts");
+const { comAddGameDirectory } = await import("../../../src/core/pak/pak.ts");
 const { quakeGame } = await import("../../../src/games/quake/game.ts");
 const {
   hostAddPageListeners,
@@ -86,7 +86,7 @@ async function mount(name, entries) {
   try {
     await Deno.mkdir(root + "/" + name);
     await Deno.writeFile(root + "/" + name + "/pak0.pak", makePak(entries));
-    assertJson(await COM_AddGameDirectory(root + "/" + name), 1, name);
+    assertJson(await comAddGameDirectory(root + "/" + name), 1, name);
   } finally {
     await Deno.remove(root, { recursive: true });
   }

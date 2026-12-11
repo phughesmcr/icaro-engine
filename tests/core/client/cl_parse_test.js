@@ -45,7 +45,7 @@ const { serverContext } = await import(
 );
 const { quakeGame } = await import("../../../src/games/quake/game.ts");
 const { szAlloc } = await import("../../../src/core/common/common.ts");
-const { COM_SetLooseFileBasePath } = await import(
+const { comSetLooseFileBasePath } = await import(
   "../../../src/core/pak/pak.ts"
 );
 const {
@@ -168,7 +168,7 @@ async function lazyMapCase(write, check, prepare = null) {
     cls.demonum = -1;
     cls.demoplayback = false;
     szAlloc(cls.message, 1024); // clInit allocates it
-    COM_SetLooseFileBasePath(tempDir + "/");
+    comSetLooseFileBasePath(tempDir + "/");
 
     msgState.netMessage = net_framing.netMessage; // hostInit does this
     net_framing.netMessage.data = new Uint8Array(1024);
@@ -204,7 +204,7 @@ async function lazyMapCase(write, check, prepare = null) {
     net_framing.netMessage.maxsize = savedMessage.maxsize;
     net_framing.netMessage.cursize = savedMessage.cursize;
     msgState.netMessage = savedCommonMessage;
-    COM_SetLooseFileBasePath("static/");
+    comSetLooseFileBasePath("static/");
     await Deno.remove(tempDir, { recursive: true });
   }
 }

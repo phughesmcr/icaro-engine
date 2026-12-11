@@ -2,20 +2,20 @@
 // order.
 import { assertEqual, assertThrows } from "../../support/assert.js";
 import {
-  COM_AddGameDirectory,
-  COM_AddPack,
-  COM_AddPakSequence,
-  COM_AddVirtualFile,
-  COM_EnsureFile,
-  COM_FileExists,
-  COM_FindFile,
-  COM_LoadFileAsString,
-  COM_LoadPackFile,
-  COM_PakEntryIsDeferred,
-  COM_SetLazyPakSize,
-  COM_SetLooseFileBasePath,
-  COM_SetLooseFileBasePaths,
-  COM_SetUserFiles,
+  comAddGameDirectory,
+  comAddPack,
+  comAddPakSequence,
+  comAddVirtualFile,
+  comEnsureFile,
+  comFileExists,
+  comFindFile,
+  comLoadFileAsString,
+  comLoadPackFile,
+  comPakEntryIsDeferred,
+  comSetLazyPakSize,
+  comSetLooseFileBasePath,
+  comSetLooseFileBasePaths,
+  comSetUserFiles,
   defaultPakFs,
 } from "../../../src/core/pak/pak.ts";
 import {
@@ -100,8 +100,8 @@ async function gameDir(name, packed, loose = {}) {
 /** The search path's progs.dat and csprogs.dat, as text */
 function progs() {
   return [
-    COM_LoadFileAsString("progs.dat"),
-    COM_LoadFileAsString("csprogs.dat"),
+    comLoadFileAsString("progs.dat"),
+    comLoadFileAsString("csprogs.dat"),
   ].join(", ");
 }
 
@@ -118,10 +118,10 @@ Deno.test("search order: a directory's loose file beats its own paks", async () 
     "progs.dat": "id1 loose",
     "other.dat": "id1 other",
   });
-  await COM_AddPakSequence(id1 + "/pak0.pak");
+  await comAddPakSequence(id1 + "/pak0.pak");
   assertEqual(progs(), "id1 loose, ", "id1");
   assertEqual(
-    COM_LoadFileAsString("gfx/palette.lmp"),
+    comLoadFileAsString("gfx/palette.lmp"),
     "id1 pak palette",
     "the pak still has what the directory lacks",
   );
@@ -132,53 +132,53 @@ Deno.test("search order: a mod's loose files beat the paks below", async () => {
     "progs.dat": "mod loose",
     "csprogs.dat": "mod hud",
   });
-  await COM_AddGameDirectory(mod);
+  await comAddGameDirectory(mod);
   assertEqual(progs(), "mod loose, mod hud", "mod");
   assertEqual(
-    COM_FileExists("progs.dat"),
-    COM_FileExists("a.txt"),
+    comFileExists("progs.dat"),
+    comFileExists("a.txt"),
     "the loose file has its directory's path_id",
   );
   // a loose file outside any game directory still comes after every pak
-  COM_AddVirtualFile("a.txt", new TextEncoder().encode("loose"));
-  assertEqual(COM_LoadFileAsString("a.txt"), "mod", "virtual files last");
+  comAddVirtualFile("a.txt", new TextEncoder().encode("loose"));
+  assertEqual(comLoadFileAsString("a.txt"), "mod", "virtual files last");
 });
 
 Deno.test("search order: a higher directory's pak beats a lower loose file", async () => {
   const upper = await gameDir("upper", { "progs.dat": "upper pak" });
-  await COM_AddGameDirectory(upper);
+  await comAddGameDirectory(upper);
   assertEqual(progs(), "upper pak, mod hud", "upper");
 });
 
 Deno.test("search order: a directory with no pak0.pak is mounted with its loose files", async () => {
   const bare = await gameDir("bare", null, { "csprogs.dat": "bare hud" });
-  assertEqual(await COM_AddGameDirectory(bare), 0, "no paks");
+  assertEqual(await comAddGameDirectory(bare), 0, "no paks");
   assertEqual(progs(), "upper pak, bare hud", "bare");
 });
 
 Deno.test("search order: the player's stored file is read first", async () => {
   const stored = await gameDir("stored", { "c.txt": "stored" });
-  COM_SetUserFiles(
+  comSetUserFiles(
     new Map([[
       (stored + "/csprogs.dat").toLowerCase(),
       new Blob(["stored hud"]),
     ]]),
   );
   try {
-    await COM_AddGameDirectory(stored);
+    await comAddGameDirectory(stored);
     assertEqual(progs(), "upper pak, stored hud", "stored");
     assertEqual(
-      COM_FileExists("csprogs.dat"),
-      COM_FileExists("c.txt"),
+      comFileExists("csprogs.dat"),
+      comFileExists("c.txt"),
       "a stored file has its directory's path_id",
     );
   } finally {
-    COM_SetUserFiles(new Map());
+    comSetUserFiles(new Map());
     comArgsState.comModified = wasModified; // the last loose progs test
   }
 });
 
-// Lazily opened paks: COM_FetchPak reads only the directory of a pak bigger
+// Lazily opened paks: comFetchPak reads only the directory of a pak bigger
 // than com_lazypaksize, then reads entries from disk (Deno) or with HTTP
 // Range requests (browser).
 const MAP_SIZE = 40000;
@@ -217,7 +217,7 @@ function testEntries(prefix) {
 }
 
 function text(name) {
-  const file = COM_FindFile(name);
+  const file = comFindFile(name);
   return file === null ? null : new TextDecoder().decode(file.data);
 }
 
@@ -256,72 +256,72 @@ function stubFetch(files, honourRange, log) {
 async function withLazyPaks(fn) {
   const wasModified = comArgsState.comModified;
   const realFetch = globalThis.fetch;
-  COM_SetLazyPakSize(0);
+  comSetLazyPakSize(0);
   try {
     await fn();
   } finally {
-    COM_SetLazyPakSize(COM_LAZY_PAK_SIZE);
+    comSetLazyPakSize(COM_LAZY_PAK_SIZE);
     globalThis.fetch = realFetch;
     comArgsState.comModified = wasModified; // test paks are not the original pak0
   }
 }
 
 Deno.test("COM_PakEntryIsDeferred: maps and unread rerelease files are deferred, engine files are not", () => {
-  assertEqual(COM_PakEntryIsDeferred("maps/e1m1.bsp", 500000), true, "map");
+  assertEqual(comPakEntryIsDeferred("maps/e1m1.bsp", 500000), true, "map");
   assertEqual(
-    COM_PakEntryIsDeferred("maps/b_shell0.bsp", 2000),
+    comPakEntryIsDeferred("maps/b_shell0.bsp", 2000),
     false,
     "item model",
   );
   // LibreQuake's b_bh100.bsp is 42004 bytes
   assertEqual(
-    COM_PakEntryIsDeferred("maps/b_bh100.bsp", 42004),
+    comPakEntryIsDeferred("maps/b_bh100.bsp", 42004),
     false,
     "item model over 32k",
   );
   assertEqual(
-    COM_PakEntryIsDeferred("maps/bigmap.bsp", 42004),
+    comPakEntryIsDeferred("maps/bigmap.bsp", 42004),
     true,
     "map over 32k that isn't an item model",
   );
   assertEqual(
-    COM_PakEntryIsDeferred("maps/ad_brk/rock25.bsp", 89516),
+    comPakEntryIsDeferred("maps/ad_brk/rock25.bsp", 89516),
     false,
     "brush model in a subdirectory",
   );
   assertEqual(
-    COM_PakEntryIsDeferred("maps/test/test_door.bsp", 99580),
+    comPakEntryIsDeferred("maps/test/test_door.bsp", 99580),
     true,
     "rerelease test map",
   );
   assertEqual(
-    COM_PakEntryIsDeferred("maps/vault/tim14.bsp", 5364724),
+    comPakEntryIsDeferred("maps/vault/tim14.bsp", 5364724),
     true,
     "rerelease vault map",
   );
-  assertEqual(COM_PakEntryIsDeferred("maps/e1m1.lit", 100), true, ".lit");
+  assertEqual(comPakEntryIsDeferred("maps/e1m1.lit", 100), true, ".lit");
   assertEqual(
-    COM_PakEntryIsDeferred("gfx/medieval.wad", 100),
+    comPakEntryIsDeferred("gfx/medieval.wad", 100),
     true,
     "texture wad",
   );
-  assertEqual(COM_PakEntryIsDeferred("gfx.wad", 100), false, "gfx.wad");
-  assertEqual(COM_PakEntryIsDeferred("gfx/palette.lmp", 768), false, "palette");
+  assertEqual(comPakEntryIsDeferred("gfx.wad", 100), false, "gfx.wad");
+  assertEqual(comPakEntryIsDeferred("gfx/palette.lmp", 768), false, "palette");
   assertEqual(
-    COM_PakEntryIsDeferred("sound/misc/menu1.wav", 100),
+    comPakEntryIsDeferred("sound/misc/menu1.wav", 100),
     false,
     "sound",
   );
-  assertEqual(COM_PakEntryIsDeferred("progs/player.mdl", 100), false, "model");
-  assertEqual(COM_PakEntryIsDeferred("progs/player.md5mesh", 100), true, "md5");
-  assertEqual(COM_PakEntryIsDeferred("vault/x.png", 100), true, "vault");
+  assertEqual(comPakEntryIsDeferred("progs/player.mdl", 100), false, "model");
+  assertEqual(comPakEntryIsDeferred("progs/player.md5mesh", 100), true, "md5");
+  assertEqual(comPakEntryIsDeferred("vault/x.png", 100), true, "vault");
   assertEqual(
-    COM_PakEntryIsDeferred("archive/Worldcraft/ctf.wad", 100),
+    comPakEntryIsDeferred("archive/Worldcraft/ctf.wad", 100),
     true,
     "ctf archive",
   );
   assertEqual(
-    COM_PakEntryIsDeferred("archive/ctf1.bsp", 100),
+    comPakEntryIsDeferred("archive/ctf1.bsp", 100),
     true,
     "ctf archive map",
   );
@@ -335,19 +335,19 @@ Deno.test("COM_FetchPak in Deno reads a big pak's entries from disk on demand", 
         dir + "/pak0.pak",
         makePakLazy(testEntries("lazyfs")),
       );
-      assertEqual(await COM_AddPakSequence(dir + "/pak0.pak"), 1, "pak added");
+      assertEqual(await comAddPakSequence(dir + "/pak0.pak"), 1, "pak added");
       assertEqual(
         text("lazyfs/progs.dat"),
         "progs",
         "progs read synchronously",
       );
       assertEqual(
-        COM_FindFile("maps/lazyfs.bsp").size,
+        comFindFile("maps/lazyfs.bsp").size,
         MAP_SIZE,
         "map read synchronously too",
       );
       assertEqual(
-        COM_FindFile("maps/lazyfs.bsp").data[MAP_SIZE - 1],
+        comFindFile("maps/lazyfs.bsp").data[MAP_SIZE - 1],
         7,
         "map bytes",
       );
@@ -367,7 +367,7 @@ Deno.test("COM_FetchPak over HTTP with Range: directory and engine files at load
     globalThis.fetch = stubFetch(files, true, log);
 
     assertEqual(
-      await COM_AddPakSequence("http://pak.test/a/pak0.pak"),
+      await comAddPakSequence("http://pak.test/a/pak0.pak"),
       1,
       "pak added",
     );
@@ -379,7 +379,7 @@ Deno.test("COM_FetchPak over HTTP with Range: directory and engine files at load
     );
     assertEqual(text("lazyhttp/sound/a.wav"), "wav", "sound fetched at load");
     assertEqual(
-      COM_FindFile("maps/lazyhttp.bsp"),
+      comFindFile("maps/lazyhttp.bsp"),
       null,
       "map not fetched yet; requests: " + log.join(", "),
     );
@@ -390,9 +390,9 @@ Deno.test("COM_FetchPak over HTTP with Range: directory and engine files at load
     assertEqual(log.length, 8, "requests at load: " + log.join(", "));
     assertEqual(log[1], "bytes=0-11", "header after the listing");
 
-    assertEqual(await COM_EnsureFile("maps/lazyhttp.bsp"), true, "map fetched");
+    assertEqual(await comEnsureFile("maps/lazyhttp.bsp"), true, "map fetched");
     assertEqual(
-      COM_FindFile("maps/lazyhttp.bsp").size,
+      comFindFile("maps/lazyhttp.bsp").size,
       MAP_SIZE,
       "map available",
     );
@@ -409,12 +409,12 @@ Deno.test("COM_FetchPak over HTTP falls back to the whole pak when Range is igno
     globalThis.fetch = stubFetch(files, false, log);
 
     assertEqual(
-      await COM_AddPakSequence("http://pak.test/b/pak0.pak"),
+      await comAddPakSequence("http://pak.test/b/pak0.pak"),
       1,
       "pak added",
     );
     assertEqual(
-      COM_FindFile("maps/norange.bsp").size,
+      comFindFile("maps/norange.bsp").size,
       MAP_SIZE,
       "whole pak loaded, map included",
     );
@@ -440,7 +440,7 @@ Deno.test("COM_FetchPak over HTTP treats an optional non-PACK 206 body as missin
     globalThis.fetch = stubFetch(files, true, log);
 
     assertEqual(
-      await COM_AddPakSequence("http://pak.test/c/pak0.pak"),
+      await comAddPakSequence("http://pak.test/c/pak0.pak"),
       1,
       "only pak0 added",
     );
@@ -462,28 +462,28 @@ Deno.test("A deferred map in a later lazy pak shadows an earlier copy until COM_
     globalThis.fetch = stubFetch(files, true, log);
 
     assertEqual(
-      await COM_AddPakSequence("http://pak.test/d/pak0.pak"),
+      await comAddPakSequence("http://pak.test/d/pak0.pak"),
       1,
       "id1",
     );
     assertEqual(
-      await COM_EnsureFile("maps/shadow.bsp"),
+      await comEnsureFile("maps/shadow.bsp"),
       true,
       "id1 copy fetched",
     );
     assertEqual(
-      await COM_AddGameDirectory("http://pak.test/d/game"),
+      await comAddGameDirectory("http://pak.test/d/game"),
       1,
       "game dir",
     );
     assertEqual(
-      COM_FindFile("maps/shadow.bsp"),
+      comFindFile("maps/shadow.bsp"),
       null,
       "game copy not fetched: no fall-through to id1",
     );
     const [a, b] = await Promise.all([
-      COM_EnsureFile("maps/shadow.bsp"),
-      COM_EnsureFile("maps/shadow.bsp"),
+      comEnsureFile("maps/shadow.bsp"),
+      comEnsureFile("maps/shadow.bsp"),
     ]);
     assertEqual(a && b, true, "both callers succeed");
     assertEqual(
@@ -491,7 +491,7 @@ Deno.test("A deferred map in a later lazy pak shadows an earlier copy until COM_
       2,
       "one fetch per pak, not per caller",
     );
-    assertEqual(COM_FindFile("maps/shadow.bsp").data[0], 2, "game copy wins");
+    assertEqual(comFindFile("maps/shadow.bsp").data[0], 2, "game copy wins");
   });
 });
 
@@ -504,13 +504,13 @@ Deno.test("COM_EnsureFile returns false when the Range fetch fails", async () =>
     ]]);
     globalThis.fetch = stubFetch(files, true, log);
     assertEqual(
-      await COM_AddPakSequence("http://pak.test/e/pak0.pak"),
+      await comAddPakSequence("http://pak.test/e/pak0.pak"),
       1,
       "pak added",
     );
     globalThis.fetch = stubFetch(new Map(), true, log); // the server lost the pak
-    assertEqual(await COM_EnsureFile("maps/gone.bsp"), false, "fetch failed");
-    assertEqual(COM_FindFile("maps/gone.bsp"), null, "still not available");
+    assertEqual(await comEnsureFile("maps/gone.bsp"), false, "fetch failed");
+    assertEqual(comFindFile("maps/gone.bsp"), null, "still not available");
   });
 });
 
@@ -530,7 +530,7 @@ Deno.test("COM_FetchPak splits eager entries farther apart than RANGE_GAP and re
     globalThis.fetch = stubFetch(files, true, log);
 
     assertEqual(
-      await COM_AddPakSequence(
+      await comAddPakSequence(
         "http://pak.test/f/pak0.pak",
         (v) => progress.push(v),
       ),
@@ -540,13 +540,13 @@ Deno.test("COM_FetchPak splits eager entries farther apart than RANGE_GAP and re
     // header, directory, two entry ranges, pak1.pak and PAK1.PAK probes, the
     // listing and the two loose progs
     assertEqual(log.length, 9, "requests: " + log.join(", "));
-    assertEqual(COM_FindFile("gapa/b.wav").size, 10, "second range");
-    assertEqual(COM_FindFile("gapa/empty.cfg").size, 0, "empty entry found");
+    assertEqual(comFindFile("gapa/b.wav").size, 10, "second range");
+    assertEqual(comFindFile("gapa/empty.cfg").size, 0, "empty entry found");
     assertEqual(progress[progress.length - 1], 1, "progress ends at 1");
   });
 });
 
-// COM_EnsureFile starts maps/<name>.lit's fetch before the map's. A failure of
+// comEnsureFile starts maps/<name>.lit's fetch before the map's. A failure of
 // the .lit fetch must never surface as an unhandled rejection, even when the
 // map's own load throws first (not in id's C; web-only fetch).
 const LIT_SIZE = 1000;
@@ -623,7 +623,7 @@ async function run(name, failing, check) {
     unhandled.push(ev.reason);
   };
   globalThis.addEventListener("unhandledrejection", onUnhandled);
-  COM_SetLazyPakSize(0);
+  comSetLazyPakSize(0);
   try {
     const body = makePakLitRejection([
       ["maps/" + name + ".bsp", new Uint8Array(MAP_SIZE)],
@@ -631,7 +631,7 @@ async function run(name, failing, check) {
     ]);
     const pakurl = "http://pak.test/" + name + "/pak0.pak";
     globalThis.fetch = stubFetchLitRejection(pakurl, body, new Map());
-    assertEqual(await COM_AddPakSequence(pakurl), 1, "pak added");
+    assertEqual(await comAddPakSequence(pakurl), 1, "pak added");
     globalThis.fetch = stubFetchLitRejection(pakurl, body, failing);
     await check();
     // let a late rejection settle
@@ -639,7 +639,7 @@ async function run(name, failing, check) {
     assertEqual(unhandled.length, 0, "unhandled rejections");
   } finally {
     globalThis.removeEventListener("unhandledrejection", onUnhandled);
-    COM_SetLazyPakSize(COM_LAZY_PAK_SIZE);
+    comSetLazyPakSize(COM_LAZY_PAK_SIZE);
     globalThis.fetch = realFetch;
     comArgsState.comModified = wasModified;
   }
@@ -649,7 +649,7 @@ Deno.test("A .lit fetch that rejects after the map load threw is not an unhandle
   await run("litrej1", new Map([[MAP_START, 0], [LIT_START, 30]]), async () => {
     let threw = false;
     try {
-      await COM_EnsureFile("maps/litrej1.bsp");
+      await comEnsureFile("maps/litrej1.bsp");
     } catch {
       threw = true;
     }
@@ -659,11 +659,11 @@ Deno.test("A .lit fetch that rejects after the map load threw is not an unhandle
 
 Deno.test("A .lit fetch that rejects does not fail a map that loaded", async () => {
   await run("litrej2", new Map([[LIT_START, 0]]), async () => {
-    assertEqual(await COM_EnsureFile("maps/litrej2.bsp"), true, "map fetched");
+    assertEqual(await comEnsureFile("maps/litrej2.bsp"), true, "map fetched");
   });
 });
 
-// COM_AddPakSequence: pak0.pak, pak1.pak, ... as COM_AddGameDirectory loads them
+// comAddPakSequence: pak0.pak, pak1.pak, ... as comAddGameDirectory loads them
 // A pack with one file: 12-byte header, the file's bytes, then a 64-byte
 // directory entry (56-byte name, filepos, filelen).
 function makePakSequence(name, text) {
@@ -682,7 +682,7 @@ function makePakSequence(name, text) {
 }
 
 function readText(name) {
-  const file = COM_FindFile(name);
+  const file = comFindFile(name);
   return file === null ? null : new TextDecoder().decode(file.data);
 }
 
@@ -703,7 +703,7 @@ Deno.test("COM_AddPakSequence loads pak0 then pak1, pak1 first in the search pat
       makePakSequence("pakseq/b.txt", "after a gap"),
     );
 
-    const count = await COM_AddPakSequence(dir + "/pak0.pak");
+    const count = await comAddPakSequence(dir + "/pak0.pak");
     assertEqual(count, 3, "pak0 and pak1, then pak3 past the gap by name");
     assertEqual(readText("pakseq/a.txt"), "registered", "pak1 overrides pak0");
     assertEqual(readText("pakseq/b.txt"), "after a gap", "pak3 loaded");
@@ -726,7 +726,7 @@ Deno.test("COM_AddPakSequence treats a pak1 that is not a PACK (e.g. an index.ht
       new TextEncoder().encode("<!doctype html><html></html>"),
     );
     assertEqual(
-      await COM_AddPakSequence(dir + "/pak0.pak"),
+      await comAddPakSequence(dir + "/pak0.pak"),
       1,
       "only pak0 added, no Sys_Error",
     );
@@ -750,7 +750,7 @@ Deno.test("COM_AddPakSequence loads a URL not named pak0.pak on its own", async 
       makePakSequence("pakseq/f.txt", "not probed"),
     );
     assertEqual(
-      await COM_AddPakSequence(dir + "/quake.pak"),
+      await comAddPakSequence(dir + "/quake.pak"),
       1,
       "one pak added",
     );
@@ -772,7 +772,7 @@ Deno.test("without a pak0, a pak1 mounts only as a pak by name", async () => {
     );
     // Quakespasm-Spiked: the pakN run ends at pak0; pak1.pak is then found
     // among the folder's other paks
-    assertEqual(await COM_AddPakSequence(dir + "/pak0.pak"), 1, "pak1 added");
+    assertEqual(await comAddPakSequence(dir + "/pak0.pak"), 1, "pak1 added");
     assertEqual(readText("pakseq/c.txt"), "orphan", "pak1 loaded");
   } finally {
     comArgsState.comModified = wasModified;
@@ -793,7 +793,7 @@ Deno.test("COM_AddPakSequence finds upper-case PAK0.PAK and PAK1.PAK, as copied 
       makePakSequence("pakseq/upper1.txt", "upper pak1"),
     );
     assertEqual(
-      await COM_AddPakSequence(dir + "/pak0.pak"),
+      await comAddPakSequence(dir + "/pak0.pak"),
       2,
       "both paks added",
     );
@@ -819,7 +819,7 @@ Deno.test("COM_AddPakSequence does not ask for Icaro's base pak in upper case", 
       return stub(url, init);
     };
 
-    assertEqual(await COM_AddPakSequence(dir + "pak0.pak"), 0, "no pak added");
+    assertEqual(await comAddPakSequence(dir + "pak0.pak"), 0, "no pak added");
     assertEqual(asked.includes(dir + "PAK0.PAK"), false, asked.join(", "));
   });
 });
@@ -833,7 +833,7 @@ Deno.test("COM_AddPakSequence: a pak0.pak that is not a PACK is an error, not a 
     );
     let error = null;
     try {
-      await COM_AddPakSequence(dir + "/pak0.pak");
+      await comAddPakSequence(dir + "/pak0.pak");
     } catch (e) {
       error = e.message;
     }
@@ -856,22 +856,22 @@ Deno.test("COM_EnsureFile looks for loose files in each base path in order", asy
     await Deno.writeTextFile(dir + "/game/maps/loosea.bsp", "game");
     await Deno.writeTextFile(dir + "/id1/maps/loosea.bsp", "id1");
     await Deno.writeTextFile(dir + "/id1/maps/looseb.bsp", "id1 only");
-    COM_SetLooseFileBasePaths([dir + "/game/", dir + "/id1/"]);
-    assertEqual(await COM_EnsureFile("maps/loosea.bsp"), true, "a found");
+    comSetLooseFileBasePaths([dir + "/game/", dir + "/id1/"]);
+    assertEqual(await comEnsureFile("maps/loosea.bsp"), true, "a found");
     assertEqual(readText("maps/loosea.bsp"), "game", "game dir first");
-    assertEqual(await COM_EnsureFile("maps/looseb.bsp"), true, "b found");
+    assertEqual(await comEnsureFile("maps/looseb.bsp"), true, "b found");
     assertEqual(
       readText("maps/looseb.bsp"),
       "id1 only",
       "falls through to id1",
     );
     assertEqual(
-      await COM_EnsureFile("maps/loosec.bsp"),
+      await comEnsureFile("maps/loosec.bsp"),
       false,
       "missing everywhere",
     );
   } finally {
-    COM_SetLooseFileBasePath("static/");
+    comSetLooseFileBasePath("static/");
     await Deno.remove(dir, { recursive: true });
   }
 });
@@ -910,7 +910,7 @@ Deno.test("COM_CheckRegistered sets registered from gfx/pop.lmp", () => {
     comInit(); // shareware: no pop.lmp
     assertEqual(comArgsState.registered.value, 0, "shareware");
 
-    COM_AddPack(pack);
+    comAddPack(pack);
     pack.files = [{ name: "gfx/pop.lmp", filepos: 0, filelen: 256 }];
     comInitArgv(["quake", "-game", "x"]);
     comInit();
@@ -966,7 +966,7 @@ Deno.test("a modified pak is a Sys_Error on shareware (common.c com_modified)", 
     view.setUint32(0, 0x5041434b); // "PACK"
     view.setInt32(4, 12, true);
     view.setInt32(8, 64, true);
-    COM_LoadPackFile("mod.pak", buf);
+    comLoadPackFile("mod.pak", buf);
     assertEqual(comArgsState.comModified, true, "mod pak sets com_modified");
 
     assertThrows(
@@ -1010,7 +1010,7 @@ Deno.test("a pak with id1 pak0's directory is not modified", () => {
   assertEqual(found, true, "a directory with the CRC exists");
   comArgsState.comModified = false;
   try {
-    COM_LoadPackFile("pak0.pak", buf.buffer);
+    comLoadPackFile("pak0.pak", buf.buffer);
     assertEqual(
       comArgsState.comModified,
       false,
@@ -1039,7 +1039,7 @@ Deno.test({
 }, () => {
   comArgsState.comModified = false;
   try {
-    COM_LoadPackFile("pak0.pak", Deno.readFileSync(GD_PAK_PATH).buffer);
+    comLoadPackFile("pak0.pak", Deno.readFileSync(GD_PAK_PATH).buffer);
     assertEqual(
       comArgsState.comModified,
       true,
@@ -1221,7 +1221,7 @@ Deno.test("PakFileSystem: a game directory's loose files of any name come before
     assertEqual(fs.fileExists("loose_only.txt"), 0, "virtual path_id 0");
 
     // A game directory needs no pak0.pak (Quakespasm-Spiked
-    // COM_AddGameDirectory); on disk any directory is one
+    // comAddGameDirectory); on disk any directory is one
     assertEqual(await fs.gameDirPathExists(bare), true, "pak-less directory");
     assertEqual(await fs.gameDirExists("bare"), true, "beside the base");
     assertEqual(await fs.gameDirExists("typo"), false, "missing directory");

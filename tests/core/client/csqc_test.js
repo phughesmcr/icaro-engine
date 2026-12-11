@@ -38,7 +38,7 @@ import {
   cvarSet,
 } from "../../../src/core/console/cvar.ts";
 import { conSetAgentHook } from "../../../src/core/console/console.ts";
-import { COM_AddVirtualFile } from "../../../src/core/pak/pak.ts";
+import { comAddVirtualFile } from "../../../src/core/pak/pak.ts";
 import { pr_checkextension } from "../../../src/core/progs/pr_builtins.ts";
 import { clQcvm, qcvm, svQcvm } from "../../../src/core/progs/progs_state.ts";
 import { PROGHEADER_CRC } from "../../../src/core/server/progdefs.ts";
@@ -514,7 +514,7 @@ Deno.test("csqc trust: break prints, and cvars read", () => {
 });
 
 Deno.test("csqc: a client with no renderer, cl_nocsqc or no extensions loads none", () => {
-  COM_AddVirtualFile(
+  comAddVirtualFile(
     "csprogs.dat",
     new Uint8Array(program({ CSQC_DrawHud: [] }).data),
   );

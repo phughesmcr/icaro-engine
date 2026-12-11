@@ -17,16 +17,16 @@
  */
 
 import {
-  COM_AddEnginePak,
-  COM_AddGameDirectory,
-  COM_AddPack,
-  COM_AddPakSequence,
-  COM_EnsureFile,
-  COM_FetchPak,
-  COM_OpenBlobPak,
-  COM_SetLooseFileBasePaths,
-  COM_SetUserFiles,
-  COM_SetUserPaks,
+  comAddEnginePak,
+  comAddGameDirectory,
+  comAddPack,
+  comAddPakSequence,
+  comEnsureFile,
+  comFetchPak,
+  comOpenBlobPak,
+  comSetLooseFileBasePaths,
+  comSetUserFiles,
+  comSetUserPaks,
 } from "../core/pak/pak.ts";
 import { comInitArgv, comSetContent } from "../core/common/com_args.ts";
 import { conSetPrintFunctions } from "../core/common/con_print.ts";
@@ -182,26 +182,26 @@ let saveMap: Map<string, string> | null = null;
 async function mount(step: SWMount): Promise<void> {
   switch (step.kind) {
     case "engine":
-      await COM_AddEnginePak(step.url);
+      await comAddEnginePak(step.url);
       return;
     case "sequence":
-      await COM_AddPakSequence(step.url);
+      await comAddPakSequence(step.url);
       return;
     case "pak": {
       const name = step.url.slice(step.url.lastIndexOf("/") + 1);
-      const pack = await COM_FetchPak(step.url, name);
+      const pack = await comFetchPak(step.url, name);
       if (pack === null) throw new Error(step.url + " didn't load");
-      COM_AddPack(pack);
+      comAddPack(pack);
       return;
     }
     case "blob": {
-      const pack = await COM_OpenBlobPak(step.blob, step.name);
+      const pack = await comOpenBlobPak(step.blob, step.name);
       if (pack === null) throw new Error(step.name + " didn't open");
-      COM_AddPack(pack);
+      comAddPack(pack);
       return;
     }
     case "gamedir":
-      await COM_AddGameDirectory(step.path);
+      await comAddGameDirectory(step.path);
       return;
   }
 }
@@ -225,10 +225,10 @@ async function start(init: SWInit): Promise<void> {
   const argv = [...init.argv];
   comSetContent(gameContent);
   comInitArgv(argv);
-  COM_SetUserPaks(new Map(init.userPaks));
-  COM_SetUserFiles(new Map(init.userFiles));
+  comSetUserPaks(new Map(init.userPaks));
+  comSetUserFiles(new Map(init.userFiles));
   for (const step of init.mounts) await mount(step);
-  COM_SetLooseFileBasePaths([...init.looseDirs]);
+  comSetLooseFileBasePaths([...init.looseDirs]);
   const game = games[isGameName(init.game) ? init.game : chooseGame()];
 
   const { map, store } = createStore(init.saves);
@@ -383,7 +383,7 @@ function changelevelFetch(filename: string): Promise<boolean> {
   const id = nextFetchId++;
   const page = new Promise<boolean>((resolve) => fetches.set(id, resolve));
   post({ t: "fetch", id, file: filename });
-  return Promise.all([COM_EnsureFile(filename), page]).then(([here, there]) =>
+  return Promise.all([comEnsureFile(filename), page]).then(([here, there]) =>
     here === true && there === true
   );
 }
@@ -476,7 +476,7 @@ async function spawn(
     // the page's copy, which may be newer (imported) than the one sent in init
     saveMap.set(message.save.key, message.save.value);
   }
-  const found = await COM_EnsureFile(message.mapfile);
+  const found = await comEnsureFile(message.mapfile);
   // a later spawn or shutdown replaces this one
   if (message.id !== requestId) return;
   if (found !== true) {

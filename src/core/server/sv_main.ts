@@ -208,7 +208,7 @@ import { netState } from "../net/net_state.ts";
 import { serverContext } from "../host/server_context.ts";
 import { ca_dedicated, clientHostState } from "../host/client_host.ts";
 import { svClearDatagramMarks, svCopyServerDatagram } from "./sv_send.ts";
-import { COM_LoadFile } from "../pak/pak.ts";
+import { comLoadFile } from "../pak/pak.ts";
 import { dotProduct, vectorAdd, vectorCopy } from "../common/mathlib.ts";
 import { Mod_ForName } from "../model/model.ts";
 import { Mod_LeafPVS } from "../model/mod_shared.ts";
@@ -2828,7 +2828,7 @@ export function svSpawnServer(server: string): void {
   sv.modelname = "maps/" + server + ".bsp";
 
   // load progs to get entity field count
-  const progsData = COM_LoadFile("progs.dat");
+  const progsData = comLoadFile("progs.dat");
   prLoadProgs(progsData);
   perfMeasure("sv-progs", "sv-spawn-start");
 

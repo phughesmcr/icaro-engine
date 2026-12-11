@@ -43,7 +43,7 @@ import { cl, clLightstyle, cls } from "./client.ts";
 import { ca_connected, ca_disconnected, SIGNONS } from "../host/client_host.ts";
 import { hostError } from "../host/host.ts";
 import { netGetMessage } from "../net/net_main.ts";
-import { COM_EnsureFile, COM_FindFile } from "../pak/pak.ts";
+import { comEnsureFile, comFindFile } from "../pak/pak.ts";
 import { udKeepDemo } from "../../platform/ports/userdata_port.ts";
 import { hostTiming } from "../host/host_state.ts";
 import { clState } from "./cl_state.ts";
@@ -326,7 +326,7 @@ export function clDemoFetchFile(filename: string): void {
   cls.demopos = demoMsgstart;
   demoHolding = true;
   const id = ++demoHoldid;
-  COM_EnsureFile(filename).catch(() => false).then((success) => {
+  comEnsureFile(filename).catch(() => false).then((success) => {
     if (success !== true) {
       conPrintf("Couldn't fetch %s\n", filename);
     }
@@ -582,14 +582,14 @@ export function clPlayDemoF(): void {
 
   conPrintf("Playing demo from %s.\n", name);
 
-  const result = COM_FindFile(name);
+  const result = comFindFile(name);
   if (result === null) {
     conPrintf("ERROR: couldn't open %s.\n", name);
     cls.demonum = -1;
     return;
   }
 
-  // Copy to standalone ArrayBuffer (COM_FindFile returns a view into PAK)
+  // Copy to standalone ArrayBuffer (comFindFile returns a view into PAK)
   const buf = new ArrayBuffer(result.size);
   new Uint8Array(buf).set(result.data);
   clPlayDemoFromData(buf);

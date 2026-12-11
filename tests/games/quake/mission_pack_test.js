@@ -233,16 +233,15 @@ Deno.test("COM_AddGameDirectory: the game directory's paks are searched before i
       makePak("mptest/progs.dat", "rogue"),
     );
 
-    assertEqual(await pak.COM_AddPakSequence(dir + "/pak0.pak"), 2, "id1 paks");
-    assertEqual(await pak.COM_AddGameDirectory(dir + "/rogue"), 1, "rogue pak");
+    assertEqual(await pak.comAddPakSequence(dir + "/pak0.pak"), 2, "id1 paks");
+    assertEqual(await pak.comAddGameDirectory(dir + "/rogue"), 1, "rogue pak");
     assertEqual(
-      await pak.COM_AddGameDirectory(dir + "/hipnotic"),
+      await pak.comAddGameDirectory(dir + "/hipnotic"),
       0,
       "missing game dir adds nothing",
     );
 
-    const text = (name) =>
-      new TextDecoder().decode(pak.COM_FindFile(name).data);
+    const text = (name) => new TextDecoder().decode(pak.comFindFile(name).data);
     assertEqual(text("mptest/progs.dat"), "rogue", "game dir overrides id1");
     assertEqual(
       text("mptest/only_id1.txt"),

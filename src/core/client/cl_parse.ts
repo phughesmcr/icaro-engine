@@ -73,7 +73,7 @@ import {
   type MsgCoordMode,
 } from "../common/msg_state.ts";
 import { sysFloatTime } from "../../platform/sys.ts";
-import { COM_EnsureFile, COM_FindFile } from "../pak/pak.ts";
+import { comEnsureFile, comFindFile } from "../pak/pak.ts";
 import { urlCfgMapPathIsSafe } from "../../platform/sys.ts";
 import { cbufAddServerText, cbufAddText } from "../console/cmd.ts";
 import { cmdExecuteString } from "../console/cmd.ts";
@@ -851,7 +851,7 @@ export function clParseServerInfo(): void {
 
   // Lazy-load (web-only): if the world BSP isn't cached yet, fetch it on
   // demand and go on when it is here (clMapWait)
-  if (nummodels > 1 && COM_FindFile(modelPrecache[1]) === null) {
+  if (nummodels > 1 && comFindFile(modelPrecache[1]) === null) {
     // The server names the file: fetch only a plain maps/*.bsp path
     if (!urlCfgMapPathIsSafe(modelPrecache[1])) hostError("Bad map name");
     conPrintf("Fetching %s...\n", modelPrecache[1]);
@@ -879,7 +879,7 @@ export function clParseServerInfo(): void {
     };
     clPendingMap = wait;
     msgState.netMessage.cursize = 0;
-    COM_EnsureFile(wait.name).catch(() => false).then((success) => {
+    comEnsureFile(wait.name).catch(() => false).then((success) => {
       wait.arrived = success === true;
     });
     return;

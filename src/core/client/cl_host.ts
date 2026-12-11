@@ -11,7 +11,7 @@
 import { comCheckParm, conPrintf, qAtof } from "../common/common.ts";
 import { cvarRegisterVariable } from "../console/cvar.ts";
 import { vid_dprcap, vid_vsync } from "../../platform/vid_state.ts";
-import { COM_LoadFile } from "../pak/pak.ts";
+import { comLoadFile } from "../pak/pak.ts";
 import { W_LoadWadFile } from "../draw/wad.ts";
 import { sysError } from "../../platform/sys.ts";
 import { keySetExternals } from "../keys/keys.ts";
@@ -221,7 +221,7 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
 
     /** @see WinQuake/wad.c W_LoadWadFile */
     loadWad: () => {
-      const wadData = COM_LoadFile("gfx.wad");
+      const wadData = comLoadFile("gfx.wad");
       // as in C, fatal here: Draw_Init would fail on the first lump instead
       if (wadData === null) {
         sysError(

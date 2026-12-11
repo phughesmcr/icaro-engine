@@ -9,7 +9,7 @@ const { parseLightGrid, sampleLightGrid } = await import(
 const model_mod = await import("../../../src/core/model/model.ts");
 const gl_rlight = await import("../../../src/render/gl_rlight.ts");
 const glquake = await import("../../../src/render/glquake.ts");
-const { COM_AddPack } = await import("../../../src/core/pak/pak.ts");
+const { comAddPack } = await import("../../../src/core/pak/pak.ts");
 const { writeMap, smallMap } = await import(
   "../../../tools/formats/synthetic_bsp.js"
 );
@@ -138,7 +138,7 @@ function loadMap(lump) {
   map.lighting = new Uint8Array(128).fill(30);
   map.bspx = [["LIGHTGRID_OCTREE", lump]];
   const bytes = writeMap(false, map);
-  COM_AddPack({
+  comAddPack({
     files: [{ name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
   });

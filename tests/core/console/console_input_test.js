@@ -32,7 +32,7 @@ const { ConsoleBuffer } = await import(
 );
 const { sprintf } = await import("../../../src/core/console/sprintf.ts");
 const { TabCompleter } = await import("../../../src/core/console/con_tab.ts");
-const { COM_AddPack, COM_ListFiles } = await import(
+const { comAddPack, comListFiles } = await import(
   "../../../src/core/pak/pak.ts"
 );
 globalThis.window = { devicePixelRatio: 1 };
@@ -595,7 +595,7 @@ function setupCompletion() {
     { name: "maps/sub/zze1m9.bsp", filepos: 0, filelen: 40000 },
     { name: "zzdemo1.dem", filepos: 0, filelen: 100 },
   ];
-  COM_AddPack({ files: files, data: new ArrayBuffer(0) });
+  comAddPack({ files: files, data: new ArrayBuffer(0) });
 }
 
 Deno.test("console: Tab lists commands, cvars and aliases and extends to the common prefix", () => {
@@ -1166,7 +1166,7 @@ Deno.test("TabCompleter does not clobber global Cmd_Argc, Cmd_Argv, or Cmd_Args"
     keyState,
     keyLines,
     keyBindings: keybindings,
-    listFiles: COM_ListFiles,
+    listFiles: comListFiles,
   });
   completer.buildList("zze");
   assertEqual(completer.tablist.length, 2, "buildList found maps");

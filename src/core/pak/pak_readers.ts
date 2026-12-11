@@ -9,17 +9,17 @@
  */
 
 import {
-  COM_ErrorMessage,
-  type com_progress_t,
+  comErrorMessage,
+  type ComProgress,
   isPack,
   loadPackDirectory,
   loadPackFile,
   type LoadPackOptions,
-  type pack_t,
-  type packfile_t,
-  type pak_reader_t,
-  type pak_sync_reader_t,
+  type Pack,
+  type Packfile,
   PakError,
+  type PakReader,
+  type PakSyncReader,
 } from "./pak_format.ts";
 
 /** HTTP fetch function signature accepted by `createRangeReader` and `PakFileSystem`. */
@@ -39,7 +39,7 @@ const RANGE_GAP = 256 * 1024;
 
 // Files the engine reads only on demand (music/, read when a track plays;
 // .lit coloured lighting and .ent entity files, fetched with their map by
-// COM_EnsureFile; skybox .tga faces, fetched by skyLoadSkyBox; .md5mesh and
+// comEnsureFile; skybox .tga faces, fetched by skyLoadSkyBox; .md5mesh and
 // .md5anim, fetched with their .mdl by Mod_LoadMD5Replacement) or never
 // (editor/KEX assets; archive/ is the source/tools tree in the rerelease ctf pak).
 const DEFERRED_EXTENSIONS: readonly string[] = [
@@ -70,7 +70,7 @@ const DEFERRED_MAP_DIRS: readonly string[] = ["maps/test/", "maps/vault/"];
 
 /**
  * Returns true when a lazily opened pak's entry is fetched only on demand via
- * `COM_EnsureFile` rather than eagerly at pak mount: maps larger than 32 KiB
+ * `comEnsureFile` rather than eagerly at pak mount: maps larger than 32 KiB
  * (excluding `maps/b_*.bsp` item models and non-deferred subdirectories whose
  * `.bsp` files QuakeC `precache_model` may load synchronously), mapper texture
  * WADs under `gfx/`, `.lit`/`.ent` sidecars, and unread asset directories.
@@ -98,10 +98,10 @@ export function isPakEntryDeferred(name: string, filelen: number): boolean {
 }
 
 /**
- * Creates a `pak_sync_reader_t` over a file on disk under Deno. Each read
+ * Creates a `PakSyncReader` over a file on disk under Deno. Each read
  * opens and closes the handle so no file descriptor stays open between reads.
  */
-export function createFileReader(path: string): pak_sync_reader_t {
+export function createFileReader(path: string): PakSyncReader {
   const readSync = (pos: number, len: number): Uint8Array => {
     const out = new Uint8Array(len);
     const f = Deno.openSync(path, { read: true });
@@ -129,13 +129,13 @@ export function createFileReader(path: string): pak_sync_reader_t {
 }
 
 /**
- * Creates a `pak_reader_t` backed by HTTP `Range` requests. When `fetchFn` is
+ * Creates a `PakReader` backed by HTTP `Range` requests. When `fetchFn` is
  * omitted, calls `globalThis.fetch` dynamically on each request.
  */
 export function createRangeReader(
   url: string,
   fetchFn?: PakFetchFn,
-): pak_reader_t {
+): PakReader {
   const read = async (pos: number, len: number): Promise<Uint8Array> => {
     if (len === 0) return new Uint8Array(0);
     const init: RequestInit = {
@@ -163,10 +163,10 @@ export function createRangeReader(
 }
 
 /**
- * Creates a `pak_reader_t` over a browser `Blob` (such as a stored user pak),
+ * Creates a `PakReader` over a browser `Blob` (such as a stored user pak),
  * slicing only the requested byte range on each read.
  */
-export function createBlobReader(blob: Blob): pak_reader_t {
+export function createBlobReader(blob: Blob): PakReader {
   const read = async (pos: number, len: number): Promise<Uint8Array> => {
     if (len === 0) return new Uint8Array(0);
     const data = new Uint8Array(
@@ -184,7 +184,7 @@ export function createBlobReader(blob: Blob): pak_reader_t {
 /** Options accepted by `openLazyPack`. */
 export interface OpenLazyPackOptions extends LoadPackOptions {
   /** Optional progress callback reporting eager-fetch completion (`0..1`). */
-  onProgress?: com_progress_t;
+  onProgress?: ComProgress;
   /** Optional system log printf sink for summary fetch statistics. */
   sysPrintf?: (fmt: string, ...args: unknown[]) => void;
   /** The pak's size in bytes; entries reaching past it are dropped. */
@@ -192,7 +192,7 @@ export interface OpenLazyPackOptions extends LoadPackOptions {
 }
 
 /**
- * Builds a `pack_t` from its 12-byte `header` and directory read through
+ * Builds a `Pack` from its 12-byte `header` and directory read through
  * `reader`. When `reader.readSync` is `null` (async-only readers), eagerly
  * fetches every non-deferred entry while coalescing nearby ranges within
  * `RANGE_GAP` into single requests.
@@ -200,10 +200,10 @@ export interface OpenLazyPackOptions extends LoadPackOptions {
 export async function openLazyPack(
   url: string,
   filename: string,
-  reader: pak_reader_t,
+  reader: PakReader,
   header: Uint8Array,
   options?: OpenLazyPackOptions,
-): Promise<pack_t> {
+): Promise<Pack> {
   const view = new DataView(header.buffer, header.byteOffset, 12);
   const dirofs = view.getInt32(4, true);
   const dirlen = view.getInt32(8, true);
@@ -223,7 +223,7 @@ export async function openLazyPack(
     return pack;
   }
 
-  const files: packfile_t[] = [];
+  const files: Packfile[] = [];
   for (const f of pack.files) {
     if (isPakEntryDeferred(f.name, f.filelen)) continue;
     if (f.filelen === 0) f.data = new Uint8Array(0);
@@ -293,7 +293,7 @@ export async function openBlobPak(
   blob: Blob,
   filename: string,
   options?: OpenBlobPakOptions,
-): Promise<pack_t | null> {
+): Promise<Pack | null> {
   const lazyPakSize =
     options !== undefined && options.lazyPakSize !== undefined ?
       options.lazyPakSize :
@@ -328,7 +328,7 @@ export async function openBlobPak(
       options.conPrintf(
         "Couldn't read %s: %s\n",
         filename,
-        COM_ErrorMessage(e),
+        comErrorMessage(e),
       );
     }
     return null;

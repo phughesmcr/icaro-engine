@@ -8,11 +8,11 @@
 import { assertJson } from "../support/assert.js";
 import { comArgsState } from "../../src/core/common/com_args_state.ts";
 import {
-  COM_AddEnginePak,
   COM_ENGINE_PAK_URL,
-  COM_FetchPak,
-  COM_FindFile,
-  COM_IsBasePakURL,
+  comAddEnginePak,
+  comFetchPak,
+  comFindFile,
+  comIsBasePakURL,
 } from "../../src/core/pak/pak.ts";
 import { urlCfgBaseDirs } from "../../src/platform/browser/url_config.ts";
 import {
@@ -109,13 +109,13 @@ Deno.test("Icaro's pak URLs are the ones the engine and the site use", () => {
   assertJson(COM_ENGINE_PAK_URL, PAK_ENGINE_URL, "mounted engine pak");
 });
 
-// the browser passes a relative URL, which COM_FetchPak under Deno reads from
+// the browser passes a relative URL, which comFetchPak under Deno reads from
 // disk, so the choice of request is checked by itself
 Deno.test("COM_IsBasePakURL: the base pak, relative or absolute, only", () => {
-  assertJson(COM_IsBasePakURL(PAK_BASE_URL), true, "relative");
-  assertJson(COM_IsBasePakURL(BASE_URL), true, "absolute");
-  assertJson(COM_IsBasePakURL("static/pak0.pak"), false, "id1's");
-  assertJson(COM_IsBasePakURL("x" + PAK_BASE_URL), false, "another folder");
+  assertJson(comIsBasePakURL(PAK_BASE_URL), true, "relative");
+  assertJson(comIsBasePakURL(BASE_URL), true, "absolute");
+  assertJson(comIsBasePakURL("static/pak0.pak"), false, "id1's");
+  assertJson(comIsBasePakURL("x" + PAK_BASE_URL), false, "another folder");
 });
 
 for (const [name, wire] of Object.entries(TRANSFERS)) {
@@ -124,7 +124,7 @@ for (const [name, wire] of Object.entries(TRANSFERS)) {
     async () => {
       await withFetch(() => chunked(PAK, wire), async (log) => {
         const seen = [];
-        const pack = await COM_FetchPak(
+        const pack = await comFetchPak(
           BASE_URL,
           "pak0.pak",
           (v) => seen.push(v),
@@ -140,7 +140,7 @@ for (const [name, wire] of Object.entries(TRANSFERS)) {
 
 Deno.test("COM_FetchPak: any other pak is still asked its size first", async () => {
   await withFetch(() => chunked(PAK, {}), async (log) => {
-    await COM_FetchPak("https://icaro.test/static/pak0.pak", "pak0.pak");
+    await comFetchPak("https://icaro.test/static/pak0.pak", "pak0.pak");
     assertJson(log[0].range, "bytes=0-11", "ranged first request");
   });
 });
@@ -168,7 +168,7 @@ Deno.test("COM_FetchPak takes the launcher's download, even half done", async ()
     pakPrefetch(BASE_URL); // once
     await new Promise((resolve) => setTimeout(resolve, 10));
     const seen = [];
-    const loading = COM_FetchPak(
+    const loading = comFetchPak(
       BASE_URL,
       "pak0.pak",
       (v) => seen.push(v),
@@ -196,7 +196,7 @@ Deno.test("COM_FetchPak asks again when the prefetch failed", async () => {
       (_url, n) => n === 1 ? first() : chunked(PAK, {}),
       async (log) => {
         pakPrefetch(BASE_URL);
-        const pack = await COM_FetchPak(
+        const pack = await comFetchPak(
           BASE_URL,
           "pak0.pak",
           undefined,
@@ -213,8 +213,8 @@ Deno.test("COM_AddEnginePak takes the launcher's download", async () => {
   const url = "https://icaro.test/" + PAK_ENGINE_URL;
   await withFetch(() => chunked(PAK, {}), async (log) => {
     pakPrefetch(url);
-    assertJson(await COM_AddEnginePak(url), true, "mounted");
-    assertJson(COM_FindFile("icaro/prefetch-test.txt") !== null, true, "file");
+    assertJson(await comAddEnginePak(url), true, "mounted");
+    assertJson(comFindFile("icaro/prefetch-test.txt") !== null, true, "file");
     assertJson(log.length, 1, "one request");
   });
 });

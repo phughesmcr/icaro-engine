@@ -2,7 +2,7 @@
 // plays, and WAV files in a pak in memory.
 
 import * as snd_dma from "../../src/core/sound/snd_dma.ts";
-import { COM_AddPack } from "../../src/core/pak/pak.ts";
+import { comAddPack } from "../../src/core/pak/pak.ts";
 
 class FakeParam {
   constructor(value) {
@@ -207,5 +207,5 @@ export function addFakePack(files) {
     pos += f.data.length;
   }
 
-  COM_AddPack({ filename: "test.pak", files: entries, data: data.buffer });
+  comAddPack({ filename: "test.pak", files: entries, data: data.buffer });
 }

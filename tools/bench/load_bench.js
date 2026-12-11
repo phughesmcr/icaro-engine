@@ -4,7 +4,7 @@
 //
 //   deno run --allow-read tools/bench/load_bench.js [-runs N]
 
-import { COM_EnsureFile } from "../../src/core/pak/pak.ts";
+import { comEnsureFile } from "../../src/core/pak/pak.ts";
 import { cmdInit } from "../../src/core/console/cmd.ts";
 import { Mod_FindName } from "../../src/core/model/mod_shared.ts";
 import {
@@ -37,7 +37,7 @@ const names = [
 ];
 const out = {};
 for (const n of names) {
-  if (await COM_EnsureFile(n) !== true) continue;
+  if (await comEnsureFile(n) !== true) continue;
   const t = [];
   for (let r = 0; r < RUNS; r++) {
     const mod = Mod_FindName(n);

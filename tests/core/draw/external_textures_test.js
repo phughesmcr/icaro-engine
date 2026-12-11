@@ -21,7 +21,7 @@ const {
   QSS_IMAGE_EXTENSIONS,
   TexMgr_AlphaEdgeFix,
 } = await import("../../../src/core/draw/image.ts");
-const { COM_AddPack } = await import("../../../src/core/pak/pak.ts");
+const { comAddPack } = await import("../../../src/core/pak/pak.ts");
 const { vid } = await import("../../../src/platform/vid_state.ts");
 const { writeMap, smallMap } = await import(
   "../../../tools/formats/synthetic_bsp.js"
@@ -55,7 +55,7 @@ function addFiles(entries) {
     files.push({ name: name, filepos: pos, filelen: body.length });
     pos += body.length;
   }
-  COM_AddPack({ files: files, data: data.buffer });
+  comAddPack({ files: files, data: data.buffer });
 }
 
 // Adds a pack whose entries are read one at a time, as a lazily opened pak
@@ -68,7 +68,7 @@ function addLazyFiles(entries) {
     files.push({ name: name, filepos: pos, filelen: body.length, data: null });
     pos += body.length;
   }
-  COM_AddPack({
+  comAddPack({
     filename: "lazy.pak",
     files: files,
     data: null,
@@ -249,7 +249,7 @@ Deno.test("a liquid is looked for as #name, with no fullbright layer", async () 
 });
 
 // Runs fn, logging every loose-file request: fetch in the browser,
-// Deno.readFile under Deno (pak.ts COM_PreloadLooseFile)
+// Deno.readFile under Deno (pak.ts comPreloadLooseFile)
 async function withRequestLog(fn) {
   const realFetch = globalThis.fetch;
   const realReadFile = Deno.readFile;

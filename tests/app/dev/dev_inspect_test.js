@@ -27,15 +27,15 @@ import {
 } from "../../../src/core/console/cvar.ts";
 import { cvarStorageKey } from "../../../src/core/console/cvar_registry.ts";
 import {
-  COM_AddGameDirectory,
-  COM_AddPack,
-  COM_AddVirtualFile,
-  COM_FileExists,
-  COM_GetLooseFileBasePaths,
-  COM_LoadFile,
-  COM_LoadPackFile,
-  COM_Mounts,
-  COM_SetLooseFileBasePaths,
+  comAddGameDirectory,
+  comAddPack,
+  comAddVirtualFile,
+  comFileExists,
+  comGetLooseFileBasePaths,
+  comLoadFile,
+  comLoadPackFile,
+  comMounts,
+  comSetLooseFileBasePaths,
 } from "../../../src/core/pak/pak.ts";
 import { comArgsState } from "../../../src/core/common/com_args_state.ts";
 import { CLIENT_OK, SERVER_OK, URL_SAFE } from "../../../src/platform/trust.ts";
@@ -179,7 +179,7 @@ Deno.test("dev cvars: source is the file exec read the command from", () => {
     cvarRegisterVariable({ name: "devsrc_file_" + name, string: "0" });
   }
   const add = (name, text) =>
-    COM_AddVirtualFile(name, new TextEncoder().encode(text));
+    comAddVirtualFile(name, new TextEncoder().encode(text));
   // no newline at the end; an alias, a nested exec and a command after it
   add(
     "devsrc_outer.cfg",
@@ -211,7 +211,7 @@ Deno.test("dev cvars: source is console for the command line's +cvar", () => {
   cbufInit();
   cmdInit();
   cvarRegisterVariable({ name: "devsrc_argv", string: "0" });
-  COM_AddVirtualFile(
+  comAddVirtualFile(
     "devsrc_rc.cfg",
     new TextEncoder().encode("stuffcmds\n"),
   );
@@ -290,7 +290,7 @@ Deno.test("dev commands: commands and aliases with their trust flags", () => {
 
 Deno.test("dev files: places, winner, size and hash, without writing", async () => {
   const base = await TD_MountBase();
-  const loosePaths = COM_GetLooseFileBasePaths();
+  const loosePaths = comGetLooseFileBasePaths();
   const dir = await Deno.makeTempDir({ prefix: "icaro-dev-inspect-" });
   try {
     await Deno.mkdir(dir + "/mod");
@@ -300,7 +300,7 @@ Deno.test("dev files: places, winner, size and hash, without writing", async () 
     await Deno.writeFile(dir + "/mod/progs.dat", progs);
     await Deno.writeFile(dir + "/id1/quake.rc", cfg);
     const loose = [dir + "/mod/", dir + "/id1/"];
-    COM_SetLooseFileBasePaths(loose);
+    comSetLooseFileBasePaths(loose);
 
     // a loose progs.dat the base pak's hides, never loaded
     const found = resultJson(await files.find("progs.dat"));
@@ -312,13 +312,13 @@ Deno.test("dev files: places, winner, size and hash, without writing", async () 
     assertJson(found.places[1].where, loose[0] + "progs.dat", "loose named");
     assertJson(found.places[1].size, progs.length, "loose size");
     assertJson(found.places[1].sha256, await sha256(progs), "loose hash");
-    const bytes = new Uint8Array(COM_LoadFile("progs.dat"));
+    const bytes = new Uint8Array(comLoadFile("progs.dat"));
     assertJson(found.places[0].size, bytes.length, "pak size");
     assertJson(found.places[0].sha256, await sha256(bytes), "pak hash");
-    assert(!COM_Mounts().loaded.has("progs.dat"), "find loaded a file");
+    assert(!comMounts().loaded.has("progs.dat"), "find loaded a file");
 
     // a loose quake.rc, preloaded as configs are, behind the base pak's
-    COM_AddVirtualFile("quake.rc", cfg);
+    comAddVirtualFile("quake.rc", cfg);
     const config = resultJson(await files.find("quake.rc"));
     assertJson(
       config.places.map((p) => p.kind),
@@ -327,15 +327,15 @@ Deno.test("dev files: places, winner, size and hash, without writing", async () 
     );
     assertJson(config.places[2].where, loose[1] + "quake.rc", "disk copy");
     assertJson(config.winner, 0, "the pak wins");
-    assert(COM_FileExists("quake.rc") > 0, "the engine reads the pak's");
+    assert(comFileExists("quake.rc") > 0, "the engine reads the pak's");
 
     // only loose: the engine doesn't find it until something loads it
     await Deno.writeFile(dir + "/mod/devtest.txt", cfg);
     const unloaded = resultJson(await files.find("devtest.txt"));
     assertJson(unloaded.winner, null, "nothing found yet");
     assertJson(unloaded.places.map((p) => p.kind), ["loose"], "kinds");
-    assertJson(COM_FileExists("devtest.txt"), -1, "still not loaded");
-    COM_AddVirtualFile("devtest.txt", cfg);
+    assertJson(comFileExists("devtest.txt"), -1, "still not loaded");
+    comAddVirtualFile("devtest.txt", cfg);
     const loaded = await files.find("devtest.txt");
     assertJson(loaded.winner, 0, "loaded wins");
     assertJson(loaded.places[0].kind, "loaded", "kind");
@@ -344,7 +344,7 @@ Deno.test("dev files: places, winner, size and hash, without writing", async () 
 
     // a pak added later is searched first
     const later = Dev_SyntheticPak("quake.rc", cfg);
-    COM_AddPack(later);
+    comAddPack(later);
     const two = await files.find("quake.rc");
     assertJson(
       two.places.slice(0, 2).map((
@@ -364,14 +364,14 @@ Deno.test("dev files: places, winner, size and hash, without writing", async () 
     assert(path.loaded.includes("quake.rc"), "loaded names");
 
     // a game directory's loose file comes before its own pak (Quakespasm-
-    // Spiked COM_FindFile); the last test here, as the mount stays
+    // Spiked comFindFile); the last test here, as the mount stays
     await Deno.mkdir(dir + "/game");
     await Deno.writeFile(
       dir + "/game/pak0.pak",
       Dev_SyntheticPakBytes("devgame.txt", cfg),
     );
     await Deno.writeFile(dir + "/game/devgame.txt", progs);
-    assertJson(await COM_AddGameDirectory(dir + "/game"), 1, "game mounted");
+    assertJson(await comAddGameDirectory(dir + "/game"), 1, "game mounted");
     const game = resultJson(await files.find("devgame.txt"));
     assertJson(
       game.places.map((p) => [p.kind, p.where]),
@@ -396,14 +396,14 @@ Deno.test("dev files: places, winner, size and hash, without writing", async () 
       "the directory above its pak",
     );
   } finally {
-    COM_SetLooseFileBasePaths(loosePaths);
+    comSetLooseFileBasePaths(loosePaths);
     await Deno.remove(dir, { recursive: true });
   }
 });
 
 /** A pak named later.pak holding one file */
 function Dev_SyntheticPak(name, data) {
-  return COM_LoadPackFile(
+  return comLoadPackFile(
     "later.pak",
     Dev_SyntheticPakBytes(name, data).buffer,
   );
