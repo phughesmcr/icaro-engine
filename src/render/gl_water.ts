@@ -84,7 +84,7 @@ export const r_litwater = { name: "r_litwater", string: "1", value: 1 };
 
 /**
  * A liquid face with a lightmap: SURF_DRAWTURB without SURF_DRAWTILED
- * (mod_brush.ts Mod_LoadFaces, from QuakeSpasm/Ironwail)
+ * (bsp_geometry.ts loadFaces, from QuakeSpasm/Ironwail)
  */
 export function rIsLitTurb(s: MSurface): boolean {
   return (s.flags & (SURF_DRAWTURB | SURF_DRAWTILED)) === SURF_DRAWTURB;
@@ -474,7 +474,7 @@ function emitWaterPolysQuake(
   fa: RenderSurface,
   time: number,
 ): THREE.BufferGeometry | null {
-  // The turbulence runs in the vertex shader (R_PatchTurbVertexShader), so
+  // The turbulence runs in the vertex shader (glCreateTurbMaterial), so
   // the geometry is built once per surface and only the clock changes.
   glSetTurbTime(rWaterWarpTime(time));
 
@@ -667,7 +667,7 @@ export function rUpdateBrushLiquids(e: RenderEntity): void {
       }
     }
 
-    // a drawn surface has a texture (Mod_LoadTexinfo)
+    // a drawn surface has a texture (loadTexinfo)
     const texture = surfaces[0].texinfo?.texture ?? null;
     if (texture === null) continue;
     const material = _getBrushWaterMaterial(

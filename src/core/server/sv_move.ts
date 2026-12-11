@@ -18,9 +18,10 @@ import {
 import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../model/bspfile.ts";
 import { YAW } from "../common/engine_defs.ts";
 import { sysRandom } from "../../platform/sys.ts";
-import { EDICT_TO_PROG, svLinkEdict, svPointContents } from "./sv_phys.ts";
+import { svLinkEdict, svPointContents } from "./sv_phys.ts";
 import { MOVE_NOMONSTERS, MOVE_NORMAL, svMoveInto, Trace } from "./world.ts";
 import {
+  EDICT_TO_PROG,
   G_FLOAT,
   G_FLOAT_SET,
   prBuiltinEdict,
@@ -43,7 +44,7 @@ const _checkbottomStop = new Float32Array(3);
 // Scratch traces for svCheckBottom and svMovestep (Golden Rule #4), made on
 // first use (from when this module could load before world.ts). Each use
 // finishes with its trace before its next svMove and before anything that
-// can run QuakeC ( SV_LinkEdict, a touch function ), so one trace_t each is
+// can run QuakeC ( svLinkEdict, a touch function ), so one trace_t each is
 // enough. svMovestep reads its trace after calling svCheckBottom, hence two.
 let _checkbottomTrace: Trace | null = null;
 let _movestepTrace: Trace | null = null;
@@ -464,6 +465,7 @@ export function svCloseEnough(ent: Edict, goal: Edict, dist: number) {
   return true;
 }
 
+/** @see WinQuake/sv_move.c SV_MoveToGoal */
 export function svMoveToGoal() {
   const globals = prGlobalStruct();
   const ent = prBuiltinEdict(globals.self);

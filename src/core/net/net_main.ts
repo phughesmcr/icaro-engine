@@ -504,7 +504,7 @@ function netFakeFlush(all: boolean): boolean {
   return netFakeSendFailed;
 }
 
-/** NET_Send(Unreliable)Message through the delay queue */
+/** netSend(Unreliable)Message through the delay queue */
 function netFakeSend(
   sock: NetSocket,
   data: SizeBufLike,
@@ -1729,7 +1729,7 @@ export function netInit(): void {
   // allocate space for network message buffer
   szAlloc(netMessage, NET_MAXMESSAGE);
 
-  // Share the canonical netMessage with common.ts (MSG_Read* functions)
+  // Share the canonical netMessage with common.ts (msgRead* functions)
   msgState.netMessage = netMessage;
 
   cvarRegisterVariable(net_messagetimeout);

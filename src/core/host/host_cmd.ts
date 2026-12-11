@@ -300,7 +300,7 @@ export function hostCheatAllowed(): boolean {
 
 // QuakeWorld's chat flood protection (QW/server/sv_ccmds.c): more than
 // fpMessages lines in fpPersecond seconds silences the client for
-// fp_secondsdead seconds. NetQuake has none. Icaro applies it to guests only.
+// fpSecondsdead seconds. NetQuake has none. Icaro applies it to guests only.
 // QW times it with realtime; netTime is the same clock, and netGetMessage
 // refreshes it just before the client's command runs.
 /** @see QW/server/sv_ccmds.c fp_messages */
@@ -782,7 +782,7 @@ export function hostGameName(): string {
 /**
  * COM_Game_f's shareware check: whether `game` needs the registered version
  * here. Deliberate deviation from QuakeSpasm: not over a base that isn't id's
- * data (Icaro's, or a game's own), where COM_CheckRegistered lets a game directory run (common.ts), nor for content
+ * data (Icaro's, or a game's own), where comCheckRegistered lets a game directory run (common.ts), nor for content
  * with no registered version
  */
 function hostGameNeedsRegistered(): boolean {
@@ -820,7 +820,7 @@ function hostGameF(): void {
     return;
   }
 
-  // disable shareware quake (COM_CheckRegistered would stop the new page),
+  // disable shareware quake (comCheckRegistered would stop the new page),
   // except over a base that isn't id's data (hostGameNeedsRegistered)
   if (hostGameNeedsRegistered()) {
     conPrintf("You must have the registered version to use modified games\n");
@@ -1167,9 +1167,9 @@ function hostConnectF() {
     }
   }
 
-  // Use Cmd_Argv(1) to get the server address
-  // When quoted (e.g., connect "wts://host:port"), Cmd_Argv(1) properly returns the unquoted URL
-  // Cmd_Args() would include the quotes which breaks URL parsing
+  // Use cmdArgv(1) to get the server address
+  // When quoted (e.g., connect "wts://host:port"), cmdArgv(1) properly returns the unquoted URL
+  // cmdArgs() would include the quotes which breaks URL parsing
   const name = cmdArgv(1);
   if (!name || name.length === 0) {
     conPrintf("usage: connect <server>\n");
@@ -1359,7 +1359,7 @@ function hostSay(teamonly: boolean): void {
   const save = fromServer ? null : hostCommandClient();
   if (save !== null && hostChatFlooded(save)) return;
 
-  let p = cmdArgs()!; // Cmd_Argc() checked above
+  let p = cmdArgs()!; // cmdArgc() checked above
 
   // remove quotes if present
   let quoted = false;
@@ -1417,7 +1417,7 @@ function hostTellF() {
   // Icaro: tell shares say's flood protection (QW has no tell)
   if (hostChatFlooded(hostCommandClient())) return;
 
-  let p = cmdArgs()!; // Cmd_Argc() checked above
+  let p = cmdArgs()!; // cmdArgc() checked above
 
   // remove quotes if present
   let quoted = false;

@@ -373,7 +373,7 @@ export function pscriptImportEffectInfo(
   const state = createParseState();
   let block: Block | null = null;
 
-  // block comments; COM_Parse takes the line ones
+  // block comments; comParse takes the line ones
   for (const line of text.replace(/\/\*[\s\S]*?\*\//g, " ").split("\n")) {
     const tokens: string[] = [];
     let data: string | null = line;

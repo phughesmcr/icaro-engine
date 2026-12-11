@@ -229,7 +229,7 @@ const optionsRows: readonly OptionsRow[] = [
     on: () => cvarVariableValue("crosshair") !== 0,
   },
   { id: "options.touch", label: "        Touch controls" },
-  // Web-only: the Advanced pages (M_Advanced_*) for cvars that phone and
+  // Web-only: the Advanced pages (mAdvanced*) for cvars that phone and
   // tablet players could otherwise only set from the console
   { id: "options.advanced", label: "              Advanced" },
   // Web-only: the Game data panel (src/platform/browser/userdata.ts), where a
@@ -275,7 +275,7 @@ function mOptionsDraw() {
 
 // QuakeSpasm menu.c OPT_DEFAULTS: asks, then resets the archived cvars and
 // runs default.cfg, which unbinds all. exec adds the web defaults as at first
-// run (host.ts Host_ExecFilter). C's prompt also gives up after 15 s.
+// run (host.ts hostExecFilter). C's prompt also gives up after 15 s.
 function mOptionsResetDefaults() {
   menuState.mModalTime = hostTiming.realtime;
   scrModalMessage(

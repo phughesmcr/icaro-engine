@@ -69,7 +69,7 @@ function think(client, setup = () => {}) {
   const restore = SV_TestState({
     sv: { time: 10, edicts: [], numEdicts: 1 },
     globals: { self: 0, other: 0, time: 0 },
-    phys: { svLinkEdict: () => {}, EDICT_TO_PROG: () => 0 },
+    phys: { svLinkEdict: () => {} },
     user: { vCalcRoll: () => 0 },
     client,
     player: ent,
@@ -131,7 +131,7 @@ function setupServer() {
   return SV_TestState({
     sv: { time: 10, edicts: [], numEdicts: 1 },
     globals: { self: 0, other: 0, time: 0 },
-    phys: { svLinkEdict: () => {}, EDICT_TO_PROG: () => 0 },
+    phys: { svLinkEdict: () => {} },
     user: { vCalcRoll: () => 0 },
     client: hostClient,
   });

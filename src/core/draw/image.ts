@@ -58,7 +58,7 @@ export type ImageDecoderFn = (
   filename: string,
 ) => Promise<DecodedImage | null>;
 
-// External textures (mod_brush.ts Mod_LoadTextures, mod_alias.ts skins,
+// External textures (bsp_geometry.ts loadTextures, mod_alias.ts skins,
 // through gl_model_upload.ts glLoadExternalTexture)
 
 /**

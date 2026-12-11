@@ -193,8 +193,8 @@ export function svClientCommandAllowed(s: string): boolean {
 
   // id's list also names ban (net_dgrm.c NET_Ban_f, built with BAN_TEST),
   // which this port doesn't register, so no command carries its flag. Kept
-  // as id had it: a client's "ban..." line passes here, and Cmd_ExecuteString
-  // then finds no command and, for src_client, runs no alias or cvar
+  // as id had it: a client's "ban..." line passes here, and cmdExecuteString
+  // then finds no command and, for srcClient, runs no alias or cvar
   // (QuakeSpasm).
   return svCommandIs(s, "ban");
 }
@@ -648,7 +648,7 @@ export function svMoveAllowed(client: Client, now: number): boolean {
 // every new one on its own as it reads it, as QW's SV_ExecuteClientMessage and
 // SV_RunCmd do (QW/server/sv_user.c), instead of WinQuake's one SV_ClientThink
 // and svPhysicsClient a frame with the newest. The player's physics are
-// still NetQuake's: each move is one SV_ClientThink and SV_Physics_Client
+// still NetQuake's: each move is one svClientThink and svPhysicsClient
 // with hostFrametime set to its length, which is what the client's
 // prediction (pmove.ts pmNQPlayerMove) runs for it.
 
@@ -700,7 +700,7 @@ export const SV_MOVE_LEAD = 0.25;
  */
 export const SV_MOVE_LAG = 0.25;
 // The longest step a move runs as: longer ones split in halves, as
-// clPredictUsercmd splits them (Host_FilterTime's 0.1 s clamp)
+// clPredictUsercmd splits them (_hostFilterTime's 0.1 s clamp)
 const SV_MOVE_STEP_MSEC = 100;
 // The longest move read, in ms. No 255 cap: host_timescale can make a tick
 // longer (cl_input.ts clSendMove).

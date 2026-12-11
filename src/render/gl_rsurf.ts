@@ -144,7 +144,7 @@ export function rDrawSequentialPoly(s: MSurface): void {
   if (s.flags & SURF_DRAWTURB) {
     const renderGroup = currentRenderGroup || worldGroup;
     if (s.polys && renderGroup) {
-      // a drawn surface has a texture (Mod_LoadTexinfo)
+      // a drawn surface has a texture (loadTexinfo)
       const texture = s.texinfo?.texture ?? null;
       if (texture !== null) {
         rReadFrameClock(); // the engine sends turb surfaces to waterchain
@@ -181,7 +181,7 @@ export function rRenderBrushPoly(fa: MSurface): void {
     return;
   }
 
-  // a drawn surface has a texture (Mod_LoadTexinfo)
+  // a drawn surface has a texture (loadTexinfo)
   // (the clock is the one rDrawWorld read for this frame)
   // only the world draws through here, and its frame is 0 (rDrawWorld)
   const faTexture = fa.texinfo?.texture ?? null;
@@ -326,7 +326,7 @@ export function rRecursiveWorldNode(node: MNode | MLeaf | null): void {
 
         // if sorting by texture, just store it out
         if (gl_texsort.value) {
-          // a world face has a texture (Mod_LoadTexinfo)
+          // a world face has a texture (loadTexinfo)
           const surfTexture = surf.texinfo?.texture ?? null;
           if (surfTexture === null) continue;
           if (
@@ -714,7 +714,7 @@ export function rWarmupMeshes(
 /** @see WinQuake/gl_rsurf.c BuildSurfaceDisplayList */
 export function buildSurfaceDisplayList(fa: MSurface, model: Model): void {
   // the model, which C reads from currentmodel and r_pcurrentvertbase, is a
-  // loaded brush model; Mod_LoadFaces gives every face a texinfo with a texture
+  // loaded brush model; loadFaces gives every face a texinfo with a texture
   const pedges = model.edges!;
   const vertexes = model.vertexes!;
   const lnumverts = fa.numedges;

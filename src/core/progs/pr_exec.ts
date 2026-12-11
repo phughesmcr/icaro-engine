@@ -356,7 +356,7 @@ export function prExecuteProgram(fnum: number): void {
 
   // The VM state the loop reads, in locals (qcvm's fields, progs_state.ts).
   // None of these change while a program runs: prLoadProgs and
-  // SV_SpawnServer, which replace them, can't run from QuakeC. pr_trace and
+  // svSpawnServer, which replace them, can't run from QuakeC. prTrace and
   // prXfunction can, so trace and xf are re-read where they may change.
   const gf = vm.prGlobalsFloat;
   const gi = vm.prGlobalsInt;

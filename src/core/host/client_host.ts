@@ -46,7 +46,7 @@ export interface ClientStatic {
   mapstring: string;
   /** to restart a level */
   spawnparms: string;
-  /** writing buffer to send to server (Cmd_ForwardToServer) */
+  /** writing buffer to send to server (cmdForwardToServer) */
   readonly message: SizeBuf;
 }
 
@@ -114,12 +114,12 @@ export interface ClientHost {
   // host.c
   /** hostClearMemory: dFlushCaches */
   clearMemory(): void;
-  /** hostInit: vInit and chaseInit, before COM_Init */
+  /** hostInit: vInit and chaseInit, before comInit */
   initPreLocal(): void;
   /** hostInit: wLoadWadFile ("gfx.wad") */
   loadWad(): void;
   /**
-   * hostInit: vidInit, drawInit, scrInit, rInit, S_Init, cdAudioInit,
+   * hostInit: vidInit, drawInit, scrInit, rInit, sInit, cdAudioInit,
    * sbarInit, clInit and inInit
    */
   initClient(parms: ClientInitParms): Promise<void>;
@@ -138,13 +138,13 @@ export interface ClientHost {
   isXRActive(): boolean;
   /** scrUpdateScreen (and the renderer's frame start) */
   renderFrame(maxfps: number, now: number): void;
-  /** S_Update, clDecayLights and cdAudioUpdate */
+  /** sUpdate, clDecayLights and cdAudioUpdate */
   updateAudio(): void;
   /** scrEndLoadingPlaque (hostError) */
   endLoadingPlaque(): void;
   /** Web-only: a browser-hosted room's server shut down */
   onServerShutdown(): void;
-  /** hostShutdown: cdAudioShutdown, S_Shutdown, inShutdown, vidShutdown */
+  /** hostShutdown: cdAudioShutdown, sShutdown, inShutdown, vidShutdown */
   shutdownClient(): void;
 
   // cl_main.c and cl_demo.c, for host.c and host_cmd.c

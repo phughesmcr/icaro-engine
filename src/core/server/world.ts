@@ -1440,7 +1440,7 @@ export function svClipMoveToEntity(
   return trace;
 }
 
-// Scratch trace for SV_ClipToLinks. SV_Move never runs QuakeC, so it is not
+// Scratch trace for svClipToLinks. svMove never runs QuakeC, so it is not
 // re-entered while this is in use.
 const clipTouchTrace = new Trace();
 
@@ -1668,7 +1668,7 @@ function svMoveBounds(
 
 // svMove
 
-// SV_Move never runs QuakeC, so one moveclip_t serves every call
+// svMove never runs QuakeC, so one moveclip_t serves every call
 const svMoveClip = new MoveClip();
 
 export function svMove(
@@ -1686,7 +1686,7 @@ export function svMove(
 
 /**
  * svMove filling in a Trace the caller owns, for callers that finish with
- * the trace before their next SV_Move and before anything that can run QuakeC,
+ * the trace before their next svMove and before anything that can run QuakeC,
  * and so can reuse one scratch Trace instead of allocating one per move.
  */
 export function svMoveInto(

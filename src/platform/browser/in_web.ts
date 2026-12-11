@@ -331,7 +331,7 @@ let isQuest = false;
 
 // XR controller state. Each button slot holds the Quake key it sent down
 // (0 = up, -1 = held but mapped to nothing), so a held button keeps its key
-// even if key_dest changes, and sends nothing new until it is pressed again.
+// even if keyDest changes, and sends nothing new until it is pressed again.
 // Buttons that send the same key share it: it goes up when the last is released.
 const _xrKeys: Record<string, number> = {
   leftTrigger: 0,
@@ -1164,7 +1164,7 @@ export function inClearAllStates(): void {
 
   keyForCode.clear();
 
-  // Touch buttons and XR commands bypass Key_Event, release them too.
+  // Touch buttons and XR commands bypass keyEvent, release them too.
   // The loop above already sent the XR keys up.
   touchReleaseButtons();
   inXRReleaseAll(false);
@@ -1273,7 +1273,7 @@ function isDevToolsShortcut(event: KeyboardEvent): boolean {
  *
  * Ctrl is +attack and Alt is +strafe by default, so a chord such as Ctrl+W, Ctrl+R
  * or Alt+D is also a game key. Every chord is sent to the game. The browser's own
- * action is suppressed only while the game owns the keyboard (key_dest is
+ * action is suppressed only while the game owns the keyboard (keyDest is
  * key_game and we hold pointer lock or fullscreen), so Ctrl+R or Ctrl+S cannot
  * reload the page or open a dialog in the middle of a fight. In the menu, the
  * console and with the mouse released the browser keeps its shortcuts (Ctrl+R,
@@ -1755,9 +1755,9 @@ function handleVisibilityChange(): void {
     // Web-only deviation: a single-player game goes to the menu when the
     // page is hidden (tab switch, app switch, screen lock). In NQ the menu
     // halts svPhysics in single player (hostFrame: svs.maxclients > 1 ||
-    // key_dest == key_game), so the game is paused when the player
+    // keyDest == key_game), so the game is paused when the player
     // returns. The same Escape that handlePointerLockChange sends on
-    // desktop; whichever runs first leaves key_dest at key_menu, so the
+    // desktop; whichever runs first leaves keyDest at key_menu, so the
     // other does nothing. Never in multiplayer or demos, or while an
     // agent drives the game (agents often run in a background tab).
     const server = inputPort.server;
@@ -2404,7 +2404,7 @@ export function inIsMobile(): boolean {
 }
 
 /**
- * Update touch control state based on key_dest, and apply the aim assist
+ * Update touch control state based on keyDest, and apply the aim assist
  * level (in every input mode). Should be called each frame.
  */
 export function inUpdateTouch(): void {

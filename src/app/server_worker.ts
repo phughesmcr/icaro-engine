@@ -140,12 +140,12 @@ function print(text: string): void {
   post({ t: "print", text });
 }
 
-/** Con_Printf here: to the page's console. */
+/** conPrintf here: to the page's console. */
 function printf(fmt: string, ...args: unknown[]): void {
   print(sprintf(fmt, ...args));
 }
 
-/** Con_DPrintf here: the developer cvar is the page's, mirrored. */
+/** conDPrintf here: the developer cvar is the page's, mirrored. */
 function dprintf(fmt: string, ...args: unknown[]): void {
   if (cvarVariableValue("developer") !== 0) print(sprintf(fmt, ...args));
 }

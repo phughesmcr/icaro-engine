@@ -112,7 +112,7 @@ export function umxGetFCI(data: Uint8Array, cursor: UMXCursor): number {
   return a | 0;
 }
 
-/** get_objtype: checks the export's data really is the format it claims */
+/** getObjType: checks the export's data really is the format it claims */
 function getObjType(data: Uint8Array, ofs: number, type: number): number {
   for (;;) {
     if (type === UMUSIC_IT) {

@@ -229,7 +229,7 @@ function pfVectorAnglesUp(
   angles[2] = -Math.atan2(left, above) * toDegrees;
 }
 
-// PF_Random
+// pfRandom
 //
 // Returns a number from 0<= num < 1
 //

@@ -36,7 +36,7 @@ export const MAX_STACK_DEPTH = 1024;
 export const LOCALSTACK_SIZE = 16384;
 
 /**
- * A QuakeC builtin: reads its parms from, and returns into, pr_globals.
+ * A QuakeC builtin: reads its parms from, and returns into, prGlobals.
  * @see WinQuake/progs.h builtin_t
  */
 export type Builtin = () => void;

@@ -1028,7 +1028,7 @@ function scrDrawConsole() {
 /**
  * Displays a text string in the center of the screen and waits for a Y or N
  * keypress. C blocks and returns the answer; here the answer goes to callback
- * once Key_Event sees 'y', 'n' or escape.
+ * once keyEvent sees 'y', 'n' or escape.
  * @see WinQuake/gl_screen.c SCR_ModalMessage
  */
 export function scrModalMessage(

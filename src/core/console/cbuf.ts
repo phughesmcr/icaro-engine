@@ -24,7 +24,7 @@ const INITIAL_RING_CAPACITY = 16;
 // cbufExecute carries the mark to every ';'-separated command of the line,
 // and cmdExecuteString runs a marked command only if cmdServerMayRun allows
 // it (the SERVER_OK flag). Text from the player's own local server is not
-// marked and runs as in C (cl_parse.ts CL_ParseStuffText decides).
+// marked and runs as in C (cl_parse.ts clParseStuffText decides).
 
 /** Web-only trust mark for local player, config, and local-server commands. */
 export const CMD_MARK_NONE = 0 as const;

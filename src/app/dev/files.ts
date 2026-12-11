@@ -154,7 +154,7 @@ async function devPakEntry(
   if (file.data !== null) {
     return devPlace("pak", where, path_id, file.data);
   }
-  // a pack with no data has a reader (COM_OpenLazyPack)
+  // a pack with no data has a reader (openLazyPack)
   const reader = pack.reader!;
   if (reader.readSync !== null) {
     const bytes = reader.readSync(file.filepos, file.filelen);

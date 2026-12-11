@@ -239,7 +239,7 @@ export function _mergeGLPolys(
 // Warp the vertex coordinates. GLQuake recomputes the moved vertices on the
 // CPU every frame. The port builds the world once, so this returns the same
 // static geometry as drawGLPoly, and rBuildWorldMeshes gives it a material
-// that does the warp in its vertex shader (R_PatchWaterWarpVertexShader). The lightmap UVs ride
+// that does the warp in its vertex shader. The lightmap UVs ride
 // along, which covers DrawGLWaterPolyLightmap too.
 
 /** @see WinQuake/gl_rsurf.c DrawGLWaterPoly */

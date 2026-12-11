@@ -590,7 +590,7 @@ const XR_BLEND_SIZE = 200 / XR_SCALE;
 export function xrPolyBlend(blend: Float32Array | number[]): void {
   if (xrSessionActive === false || blendMesh == null) return;
 
-  // As R_PolyBlend: Quake's sRGB palette colour, drawn as is (toneMapped false)
+  // As rPolyBlend: Quake's sRGB palette colour, drawn as is (toneMapped false)
   blendMesh.material.color.setRGB(
     blend[0],
     blend[1],

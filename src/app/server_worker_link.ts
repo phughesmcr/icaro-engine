@@ -91,7 +91,7 @@ export function serverWorkerWanted(
 export interface ServerWorkerMounts {
   /** The page's URL, which relative pak URLs resolve against ("" in Deno) */
   readonly baseURL: string;
-  /** com_argv */
+  /** comArgv */
   readonly argv: readonly string[];
   /**
    * The game module the page chose, by its name (GameModule.name, its key

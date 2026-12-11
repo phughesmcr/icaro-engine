@@ -29,7 +29,7 @@ TypeScript names, one area per PR.
 | `core/model/` | done | #986 |
 | `core/draw/` | done | #988 |
 | `core/agent/` | done | #989 |
-| C names left over in done areas (`gameClientState`, error and worklet classes, a few functions) | done | #990 |
+| C names left over in done areas (`gameClientState`, error and worklet classes, a few functions) | done | #990, #994 |
 | `games/shared/` | done | #991 |
 | `games/quake/` | done | #992 |
 | `games/icaro/` | done | #993 |

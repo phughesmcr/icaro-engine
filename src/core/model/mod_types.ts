@@ -701,7 +701,7 @@ export class MLeaf {
 
   /** Parent BSP node, or `null` if detached. */
   parent: MNode | null = null;
-  /** Leaf index assigned by `Mod_LoadLeafs`; declared up front to keep V8 hidden class fixed. */
+  /** Leaf index assigned by `loadLeafs`; declared up front to keep V8 hidden class fixed. */
   _leafIndex = 0;
 
   // leaf specific
@@ -716,7 +716,7 @@ export class MLeaf {
   efrags: Efrag | null = null;
 
   // C: a pointer into marksurfaces; Mod_LoadLeafs stores the leaf's slice
-  /** Slice of surfaces touching this leaf (`0` before `Mod_LoadLeafs` populates it). */
+  /** Slice of surfaces touching this leaf (`0` before `loadLeafs` populates it). */
   firstmarksurface: MSurface[] | 0 = 0;
   /** Number of marksurfaces referenced by this leaf. */
   nummarksurfaces = 0;

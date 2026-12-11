@@ -339,7 +339,7 @@ interface WorldMergedBatch {
   lightmapArray: number;
   underwater: boolean;
   cutout: boolean;
-  /** the map region (R_WorldBatchRegions), 0 for an underwater batch */
+  /** the map region (rMergeWorldBatchGroups), 0 for an underwater batch */
   cell: number;
   totalVerts: number;
   totalGeoms: number;

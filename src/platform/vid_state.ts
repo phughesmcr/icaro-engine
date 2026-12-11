@@ -9,7 +9,7 @@
 import type { ArrayCamera, Group } from "three";
 import { type TrustFlags, URL_SAFE } from "./trust.ts";
 
-/** Plain cvar descriptor accepted by `Cvar_RegisterVariable` when platform modules cannot import `cvar_t`. */
+/** Plain cvar descriptor accepted by `cvarRegisterVariable` when platform modules cannot import `cvar_t`. */
 export interface CvarDesc {
   /** Variable name as entered at the console. */
   name: string;
@@ -274,7 +274,7 @@ export const vid_vsync: CvarDesc = {
 export interface VidState {
   /** the live renderer (vid.ts creates it), or null before vidInit */
   renderer: RendererLike | null;
-  /** the canvas's render scale (vid.ts VID_UpdateRenderScale) */
+  /** the canvas's render scale (vid.ts vidApplyRenderScale) */
   vidRenderScale: number;
   /** vidIsTouchPrimary's answer (vid.ts vidGetPixelRatio sets it) */
   touchPrimary: boolean;

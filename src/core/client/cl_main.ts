@@ -180,7 +180,7 @@ import {
 // these two are not intended to be set directly
 export const cl_name = new Cvar("_cl_name", "player", true);
 export const cl_color = new Cvar("_cl_color", "0", true);
-// QW's rate, as NetQuake keeps name and color (host_cmd.ts Host_Rate_f)
+// QW's rate, as NetQuake keeps name and color (host_cmd.ts hostRateF)
 export const cl_rate = new Cvar("_cl_rate", String(SV_RATE_DEFAULT), true);
 
 export const cl_nolerp = new Cvar("cl_nolerp", "0");
@@ -349,7 +349,7 @@ export function clDisconnect(retry = false): void {
   cvarRestoreServerChanges(); // web-only: a remote server's cvars don't stay
 
   // Deviation (web-only, no C equivalent; see cl_reconnect.ts): tell a lost
-  // connection (the transport died, netGetMessage/NET_Send* flagged the
+  // connection (the transport died, netGetMessage/netSend* flagged the
   // socket) from a deliberate disconnect. A lost one is retried; anything
   // else (the disconnect command, a kick, a new connect, hostError on a live
   // connection) forgets the session so nothing reconnects behind the player.
@@ -1838,7 +1838,7 @@ export function clReadFromServer(): number {
     clPredictMove();
   } else {
     // When prediction is not running, copy NQ velocity to clSimvel
-    // so vCalcBob and V_CalcRoll still work for weapon view bobbing
+    // so vCalcBob and vCalcRoll still work for weapon view bobbing
     vectorCopy(cl.velocity, clSimvel);
     clState.clSimonground = cl.onground ? 0 : -1;
   }
@@ -2026,7 +2026,7 @@ function clInitInput() {
 }
 
 // The game's temp entities (protocol.tempEntities; Quake: cl_tent.ts) and
-// menus (its GameClient; Quake: menu.ts). None before CL_Host_Register.
+// menus (its GameClient; Quake: menu.ts). None before clHostRegister.
 
 /**
  * cl_tent.c CL_InitTEnts

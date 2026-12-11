@@ -60,7 +60,7 @@ export interface InputPort {
   keyModalActive: () => boolean;
   /** True while the keys menu waits for the key to bind. */
   menuBindGrab: () => boolean;
-  /** Returns the current keyboard input destination (`key_state.key_dest`). */
+  /** Returns the current keyboard input destination (`keyState.keyDest`). */
   getKeyDest: () => KeyDest;
   getKeybindings: () => (string | null)[];
   // cmd & cvar & console
@@ -424,7 +424,7 @@ export type KeyDest =
   | typeof key_message
   | typeof key_menu;
 
-/** Helper to create a plain cvar descriptor compatible with Cvar_RegisterVariable. */
+/** Helper to create a plain cvar descriptor compatible with cvarRegisterVariable. */
 export function makeCvarDesc(
   name: string,
   string: string,

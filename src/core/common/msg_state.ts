@@ -60,7 +60,7 @@ export interface MsgState {
    * @see WinQuake/common.c msg_badread
    */
   msgBadRead: boolean;
-  /** The buffer `MSG_Read*` reads from. */
+  /** The buffer `msgRead*` reads from. */
   netMessage: SizeBufLike;
   /** Active coordinate encoding mode (`MSG_COORD_*`). */
   msgCoordMode: MsgCoordMode;

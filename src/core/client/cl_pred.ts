@@ -61,7 +61,7 @@ import {
 const _xrAimAngles = new Float32Array(3);
 
 /**
- * The angle the server gets back from MSG_WriteAngle16 / MSG_ReadAngle16
+ * The angle the server gets back from msgWriteAngle16 / msgReadAngle16
  * in clc_move: truncated to 1/65536 of a turn, as a signed short.
  */
 export function clQuantizeAngle(f: number): number {
@@ -209,7 +209,7 @@ export class PlayerState {
     this.oldbuttons = 0;
     this.waterjumptime = 0;
     this.weaponframe = 0;
-    // NetQuake-physics edict state (see pmove.ts PM_NQ_PlayerMove)
+    // NetQuake-physics edict state (see pmove.ts pmNQPlayerMove)
     this.waterlevel = -1; // -1 = unknown, recomputed from origin
     this.watertype = CONTENTS_EMPTY;
     this.onladder = false;
@@ -1525,7 +1525,7 @@ function clRecordPlayerMove(
  * one temp state across levels, so deeper levels overwrote the outer
  * level's msec. This runs the same steps iteratively with two scratch
  * states. NetQuake mode splits only above 100 ms, the server's longest
- * frame (Host_FilterTime clamps hostFrametime to 0.1), and keeps
+ * frame (_hostFilterTime clamps hostFrametime to 0.1), and keeps
  * fractional msec. A move longer than MAX_PRED_MSEC runs as that long.
  *
  * dead defaults to the local player's health, as in QW.
@@ -1661,7 +1661,7 @@ const movevarsArgs = new Float64Array(13);
  * servers that don't send them leave the WinQuake defaults.
  *
  * Deviation (FTEQW-style hardening): each value is bounded to
- * +-MOVEVARS_LIMIT, and a command with a NaN is ignored. Q_atof returns
+ * +-MOVEVARS_LIMIT, and a command with a NaN is ignored. qAtof returns
  * Infinity for a long number, and a non-finite gravity or speed hung the
  * hull trace in prediction. QW's C trusts the server here.
  */

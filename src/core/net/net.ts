@@ -58,7 +58,7 @@ export class NetSocket implements QSocket {
   lastMessageTime = 0;
   /** set by netFreeQSocket: the socket is closed for good */
   disconnected = false;
-  /** web-only: netGetMessage/NET_Send* saw the connection die */
+  /** web-only: netGetMessage/netSend* saw the connection die */
   lost = false;
   canSend = true;
   /** its driver's index in netDrivers */

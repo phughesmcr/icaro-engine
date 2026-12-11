@@ -7,9 +7,9 @@
 // here writes engine state, and nothing the game or the room server loads may
 // import src/app/dev/.
 //
-// Names match without case, as Cmd_ExecuteString runs them. An alias has no
+// Names match without case, as cmdExecuteString runs them. An alias has no
 // trust flags: neither a remote server nor a remote client can run one
-// (cmd.ts Cmd_ExecuteString).
+// (cmd.ts cmdExecuteString).
 
 import { cmdFindCommand, cmdServerMayRun } from "../../core/console/cmd.ts";
 import { cmdState } from "../../core/console/cmd_state.ts";
@@ -38,7 +38,7 @@ export interface DevName {
   /** a command of the same name runs instead of the alias */
   alias: DevAlias | null;
   /**
-   * Cmd_ServerMayRun: whether a remote server's stuffcmd of this name runs,
+   * cmdServerMayRun: whether a remote server's stuffcmd of this name runs,
    * as a command or by setting a cvar
    */
   serverMayRun: boolean;

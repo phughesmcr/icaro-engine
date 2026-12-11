@@ -52,8 +52,8 @@ import { msgState } from "../common/msg_state.ts";
 
 // DEMO CODE
 //
-// When a demo is playing back, all NET_SendMessages are skipped, and
-// NET_GetMessages are read from the demo file.
+// When a demo is playing back, all netSendMessage calls are skipped, and
+// netGetMessage reads are read from the demo file.
 //
 // Whenever cl.time gets past the last received message, another message is
 // read from the demo file.

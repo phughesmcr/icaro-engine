@@ -200,7 +200,7 @@ function modCheckWaterVis(mod: Model): void {
       ) {
         continue;
       }
-      // Mod_LoadLeafs gave every leaf its slice, so this always passes
+      // loadLeafs gave every leaf its slice, so this always passes
       if (leaf.firstmarksurface !== 0) {
         for (let j = 0; j < leaf.nummarksurfaces; j++) {
           const surf = leaf.firstmarksurface[j];

@@ -1,5 +1,5 @@
 /**
- * Quake lexical helpers (`q_isspace`, `Q_SkipSpace`, `Q_atoi`, `Q_atof`) and
+ * Quake lexical helpers (`qIsSpace`, `qSkipSpace`, `qAtoi`, `qAtof`) and
  * the `comParse` / `ComParser` / `scanComToken` tokenizer.
  *
  * Origin: WinQuake/common.c; QuakeSpasm Quake/common.c; Ironwail Quake/common.c

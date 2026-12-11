@@ -621,9 +621,9 @@ export function clSendMove(cmd: Usercmd): void {
   // Deliberate deviation from WinQuake's MSG_WriteAngle (8 bits, ~1.4 deg
   // steps): 16-bit angles, as FitzQuake's protocol sends them
   // (johnfitz -- 16-bit angles for PROTOCOL_FITZQUAKE). svReadClientMove
-  // reads them with MSG_ReadAngle16.
+  // reads them with msgReadAngle16.
   for (let i = 0; i < 3; i++) {
-    // what the server's MSG_ReadAngle16 will get back
+    // what the server's msgReadAngle16 will get back
     _sendmovePredAngles[i] = clQuantizeAngle(angles[i]);
   }
 
@@ -663,8 +663,8 @@ export function clSendMove(cmd: Usercmd): void {
   // svRunCmd split long moves and run at most a second of one.
   const msec = hostTiming.hostNetframetime * 1000;
   _sendmovePredCmd.msec = Math.fround(msec);
-  // what the server's MSG_ReadShort will get back, as QW's usercmd_t holds
-  // shorts: MSG_WriteShort truncates toward zero and keeps 16 bits
+  // what the server's msgReadShort will get back, as QW's usercmd_t holds
+  // shorts: msgWriteShort truncates toward zero and keeps 16 bits
   _sendmovePredCmd.forwardmove = (cmd.forwardmove << 16) >> 16;
   _sendmovePredCmd.sidemove = (cmd.sidemove << 16) >> 16;
   _sendmovePredCmd.upmove = (cmd.upmove << 16) >> 16;

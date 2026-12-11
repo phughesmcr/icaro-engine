@@ -11,7 +11,7 @@ export class SysError extends Error {
   readonly sysError = true as const;
 }
 
-/** Console print callback signature (`Con_Printf` / `Con_DPrintf`). */
+/** Console print callback signature (`conPrintf` / `conDPrintf`). */
 export type PrintFn = (fmt: string, ...args: unknown[]) => void;
 export type ErrorDisplayFn = (message: string) => void;
 export type ClockFn = () => number;
@@ -49,7 +49,7 @@ export function sysError(format: string, ...args: unknown[]): never {
 let _conPrintf: PrintFn | null = null;
 let _conDPrintf: PrintFn | null = null;
 
-/** Registers real Con_Printf / Con_DPrintf implementations (console.ts). */
+/** Registers real conPrintf / conDPrintf implementations (console.ts). */
 export function sysSetConPrintFunctions(
   printf: PrintFn | null,
   dprintf: PrintFn | null,
@@ -370,7 +370,7 @@ function _isDenoRuntime(): boolean {
 
 /**
  * Not in id's C: fmt with its %s, %d, %i and %f replaced by args, as
- * sysPrintf prints it (common.ts Con_Printf's fallback too).
+ * sysPrintf prints it (common.ts conPrintf's fallback too).
  */
 export function sysFormatPrintf(
   fmt: unknown,
@@ -468,7 +468,7 @@ let _randomSeeded = false;
 let _randA = 0, _randB = 0, _randC = 0, _randD = 0;
 
 /**
- * Server-side gameplay randomness, 0 <= num < 1: QuakeC random() (PF_random)
+ * Server-side gameplay randomness, 0 <= num < 1: QuakeC random() (pfRandom)
  * and monster chase moves (svNewChaseDir, svMoveToGoal).
  *
  * Deliberate deviation: Quake drew these from the C library's rand(), which
