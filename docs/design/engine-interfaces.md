@@ -562,7 +562,7 @@ is null unless connected, as C's `S_UpdateAmbientSounds` does nothing then.
 
 `src/app/` holds composition helpers: `host_guard.ts` (the frame-loop
 guard `engine_start.ts` runs `hostFrame` through) and `net_browser.ts`
-(`NET_RegisterBrowserTransports`, which registers the browser network drivers
+(`netRegisterBrowserTransports`, which registers the browser network drivers
 and which dedicated and headless hosts don't import). The renderer follows the
 same pattern: a new `src/app/render_browser.ts` builds the three.js renderer and
 is imported only by `engine_start.ts`. Today's three hosts become:
@@ -570,12 +570,12 @@ is imported only by `engine_start.ts`. Today's three hosts become:
 ```js
 // src/app/render_browser.ts (new): the only importer of the implementation
 import { createThreeRenderer } from "../render/three_renderer.ts";
-export function R_CreateBrowserRenderer(vid) {
+export function rCreateBrowserRenderer(vid) {
   return createThreeRenderer(vid); // { renderer, camera, scene }
 }
 
 // src/app/engine_start.ts (browser)
-const { renderer, camera, scene } = R_CreateBrowserRenderer(vid);
+const { renderer, camera, scene } = rCreateBrowserRenderer(vid);
 clHostRegister(platform, { renderer }); // Renderer.init registers the uploader
 await hostInit(params);
 xrInit(camera, scene);
@@ -1039,7 +1039,7 @@ Where every measured read goes.
 | `R_Efrag_SetExternals({ cl })`                    | `R_Efrag_Init(cl)`, typed: see below                                               |
 | `r_origin`, `vpn`, `vright`, `vup`, `rFrameCount` | `renderer.feedback`                                                                |
 | the renderer's `v_blend` array                    | `frame.vBlend`                                                                     |
-| `camera`, `scene` imported by `engine_start.ts`   | returned by `R_CreateBrowserRenderer` (2.5)                                        |
+| `camera`, `scene` imported by `engine_start.ts`   | returned by `rCreateBrowserRenderer` (2.5)                                        |
 | `Mod_SetRendererHooks`                            | `renderer.models` (`ModelUploader`)                                                |
 | `sSetCallbacks` `getHostFrametime`                | `SoundListener.frametime`                                                          |
 
