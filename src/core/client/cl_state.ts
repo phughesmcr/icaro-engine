@@ -76,6 +76,13 @@ interface ClState {
       z: number,
     ) => boolean)
     | null;
+  /**
+   * Not in C: CSQC_Parse_StuffCmd, only for a program that is the server's
+   * own (cl_csqc.ts). Takes one stuffed line, newline included, that no
+   * command, cvar or alias answers to; true when the program has it.
+   * @see Quakespasm-Spiked Quake/cl_parse.c CL_ParseStuffText
+   */
+  csqcParseStuffCmd: ((line: string) => boolean) | null;
 }
 
 function clNotInitialised(): void {}
@@ -93,4 +100,5 @@ export const clState: ClState = {
   csqcParsePrint: null,
   csqcParseCenterPrint: null,
   csqcParseDamage: null,
+  csqcParseStuffCmd: null,
 };

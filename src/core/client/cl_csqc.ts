@@ -106,8 +106,10 @@ import {
 import { GAME_COOP, GAME_DEATHMATCH } from "../common/protocol_defs.ts";
 import { qAtof } from "../common/parse.ts";
 import { d8to24table } from "../../platform/vid_state.ts";
+import { comBlockChecksum } from "../common/mdfour.ts";
+import { PROTOCOL_ICARO } from "../common/protocol_defs.ts";
 import { cl, cls } from "./client.ts";
-import { clStuffTextIsLocal } from "./cl_parse.ts";
+import { clIcaro, clStuffTextIsLocal } from "./cl_parse.ts";
 import { clState } from "./cl_state.ts";
 import { MAX_BUILTINS } from "../progs/pr_builtins.ts";
 
@@ -134,6 +136,9 @@ const csqc = {
   active: false,
   /** the server was the player's own when the program loaded */
   trusted: false,
+  /** the program is the server's own (`csqcIsFull`), else the HUD set only */
+  full: false,
+  parse_stuffcmd: 0,
   drawhud: 0,
   drawscores: 0,
   shutdown: 0,
@@ -750,6 +755,14 @@ function csqcServerKey(key: string): string | null {
       return cl.gametype === GAME_COOP && cl.maxclients !== 1 ? "1" : "0";
     case "maxclients":
       return String(cl.maxclients);
+    // the server's csprogs.dat, as Quakespasm-Spiked's serverinfo has them:
+    // the hash printed "%#x", and the size
+    case "*csprogs":
+      return clIcaro.csprogsSize === 0 ?
+        "" :
+        "0x" + clIcaro.csprogsHash.toString(16);
+    case "*csprogssize":
+      return clIcaro.csprogsSize === 0 ? "" : String(clIcaro.csprogsSize);
     default:
       return null;
   }
@@ -1007,11 +1020,13 @@ export function clLoadCSProgsFrom(
   try {
     // only a progs with CSQC_DrawHud is of use: else it is a (misnamed)
     // server progs, or a full csqc one, which isn't supported
-    let usable = prLoadClientProgs(read("csprogs.dat"), "csprogs.dat") &&
+    let data = read("csprogs.dat");
+    let usable = prLoadClientProgs(data, "csprogs.dat") &&
       (csqcFunction("CSQC_DrawHud") !== 0 ||
         csqcFunction("CSQC_DrawScores") !== 0);
     if (usable === false) {
-      usable = prLoadClientProgs(read("progs.dat"), "progs.dat") &&
+      data = read("progs.dat");
+      usable = prLoadClientProgs(data, "progs.dat") &&
         csqcFunction("CSQC_DrawHud") !== 0;
     }
     if (usable === false || csqcFunction("CSQC_DrawHud") === 0) {
@@ -1021,6 +1036,7 @@ export function clLoadCSProgsFrom(
 
     csqc.active = true;
     csqc.trusted = clStuffTextIsLocal();
+    csqc.full = csqcIsFull(data!);
     drawClearCachePicQC();
     csqcInitBuiltins();
     prEnableAutocvars();
@@ -1036,6 +1052,8 @@ export function clLoadCSProgsFrom(
     csqc.parse_centerprint = csqcFunction("CSQC_Parse_CenterPrint");
     csqc.parse_damage = csqcFunction("CSQC_Parse_Damage");
     csqc.inputevent = csqcFunction("CSQC_InputEvent");
+    // runs only for the server's own program: it could hide a server's text
+    csqc.parse_stuffcmd = csqc.full ? csqcFunction("CSQC_Parse_StuffCmd") : 0;
     csqc.cltime = csqcFloatGlobal("cltime");
     csqc.clframetime = csqcFloatGlobal("clframetime");
     csqc.intermission = csqcFloatGlobal("intermission");
@@ -1047,7 +1065,7 @@ export function clLoadCSProgsFrom(
 
     const init = csqcFunction("CSQC_Init");
     if (init !== 0) {
-      prSetGlobalFloat(OFS_PARM0, 0);
+      prSetGlobalFloat(OFS_PARM0, csqc.full ? 1 : 0);
       prSetGlobalInt(OFS_PARM1, prAppendString("Icaro"));
       prSetGlobalFloat(OFS_PARM2, VERSION); // Icaro has no engine version number
       csqcExecute(init);
@@ -1056,6 +1074,21 @@ export function clLoadCSProgsFrom(
   } finally {
     prSwitchQCVM(null);
   }
+}
+
+/**
+ * Whether the loaded program is the server's own, so the parts that can
+ * steer the game run (the identity check, or any 15, 666 or 999 demo, as in
+ * Quakespasm-Spiked, whose streams have no identity to read). Else the HUD set
+ * only.
+ * @see Quakespasm-Spiked Quake/host.c CL_LoadCSProgs
+ */
+function csqcIsFull(data: ArrayBuffer): boolean {
+  if (cls.demoplayback === true && cl.protocol !== PROTOCOL_ICARO) return true;
+  if (clIcaro.csprogsSize === 0) return false;
+  const bytes = new Uint8Array(data);
+  return bytes.length === clIcaro.csprogsSize &&
+    comBlockChecksum(bytes) === clIcaro.csprogsHash;
 }
 
 /** The globals and worldspawn fields set once, before CSQC_Init */
@@ -1129,7 +1162,8 @@ function clClearCSProgs(): void {
   csqc.trusted = false;
   csqc.drawhud = csqc.drawscores = csqc.shutdown = 0;
   csqc.consolecommand = csqc.parse_print = csqc.parse_centerprint = 0;
-  csqc.parse_damage = csqc.inputevent = 0;
+  csqc.parse_damage = csqc.inputevent = csqc.parse_stuffcmd = 0;
+  csqc.full = false;
   csqcSetHooks();
   if (csqc.printbuffer !== "") {
     // text held for a line end that won't come
@@ -1154,6 +1188,9 @@ function csqcSetHooks(): void {
     csqcParseCenterPrint :
     null;
   clState.csqcParseDamage = csqc.parse_damage !== 0 ? csqcParseDamage : null;
+  clState.csqcParseStuffCmd = csqc.parse_stuffcmd !== 0 ?
+    csqcParseStuffCmd :
+    null;
   keyState.csqcKeyHook = csqc.inputevent !== 0 ? csqcKeyEvent : null;
 }
 
@@ -1248,6 +1285,26 @@ function csqcParseCenterPrint(msg: string): boolean {
 }
 
 /**
+ * CSQC_Parse_StuffCmd(text): a stuffed line nothing else answers to, newline
+ * put back. The program is expected to localcmd what it doesn't want. True
+ * when it has the line (a line too long for a temp string goes on).
+ * @see Quakespasm-Spiked Quake/cl_parse.c CL_ParseStuffText
+ */
+function csqcParseStuffCmd(line: string): boolean {
+  if (csqcCanHook(csqc.parse_stuffcmd) === false) return false;
+  if (line.length >= STRINGTEMP_LENGTH) return false;
+
+  prSwitchQCVM(clQcvm);
+  try {
+    prSetGlobalInt(OFS_PARM0, prSetTempString(line));
+    csqcExecute(csqc.parse_stuffcmd);
+  } finally {
+    prSwitchQCVM(null);
+  }
+  return true;
+}
+
+/**
  * CSQC_Parse_Damage(save, take, dir): true when the program took the hit
  * @see Quakespasm-Spiked Quake/view.c V_ParseDamage
  */
@@ -1301,6 +1358,14 @@ function csqcKeyEvent(down: boolean, key: number): boolean {
 }
 
 // the calls -- sbar.c Sbar_Draw and Sbar_IntermissionOverlay
+
+/**
+ * Whether the loaded program is the server's own (`csqcIsFull`), so it runs
+ * as a full CSQC and not as the HUD set
+ */
+export function clCSQCIsFull(): boolean {
+  return csqc.active === true && csqc.full === true && clQcvm.progs !== null;
+}
 
 /** Whether a client program with CSQC_DrawHud is loaded: the HUD is its own */
 export function clHasCSQCHud(): boolean {

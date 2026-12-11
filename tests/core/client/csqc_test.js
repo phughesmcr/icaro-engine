@@ -14,6 +14,7 @@ import {
   cl_nocsqc,
   clCanDrawCSQCHud,
   clCanDrawCSQCScores,
+  clCSQCIsFull,
   clCSQCSignonBegun,
   clDrawCSQCHud,
   clHasCSQCHud,
@@ -22,9 +23,15 @@ import {
   clShutdownCSProgs,
 } from "../../../src/core/client/cl_csqc.ts";
 import { cl, cls } from "../../../src/core/client/client.ts";
+import { comBlockChecksum } from "../../../src/core/common/mdfour.ts";
+import {
+  PROTOCOL_ICARO,
+  PROTOCOL_VERSION,
+} from "../../../src/core/common/protocol_defs.ts";
 import { clState } from "../../../src/core/client/cl_state.ts";
 import {
   clClearStuffText,
+  clIcaro,
   clParseStuffText,
 } from "../../../src/core/client/cl_parse.ts";
 import {
@@ -40,7 +47,8 @@ import {
   cvarSet,
 } from "../../../src/core/console/cvar.ts";
 import { conSetAgentHook } from "../../../src/core/console/console.ts";
-import { comAddVirtualFile } from "../../../src/core/pak/pak.ts";
+import { sv } from "../../../src/core/server/server.ts";
+import { comAddVirtualFile, comLoadFile } from "../../../src/core/pak/pak.ts";
 import { pr_checkextension } from "../../../src/core/progs/pr_builtins.ts";
 import { clQcvm, qcvm, svQcvm } from "../../../src/core/progs/progs_state.ts";
 import { PROGHEADER_CRC } from "../../../src/core/server/progdefs.ts";
@@ -122,6 +130,7 @@ const COUNTERS = [
   "n_center",
   "n_damage",
   "n_input",
+  "n_stuff",
   "result",
 ];
 
@@ -150,6 +159,7 @@ function program(functions, { crc = PROGHEADER_CRC } = {}) {
     CSQC_Parse_CenterPrint: "n_center",
     CSQC_Parse_Damage: "n_damage",
     CSQC_InputEvent: "n_input",
+    CSQC_Parse_StuffCmd: "n_stuff",
   };
   // the parms a function is called with, copied before a call overwrites them
   const incoming = w.global(null, 0, 12);
@@ -556,6 +566,140 @@ Deno.test("csqc trust: a program's cmd lines wait for begin, the rest runs", () 
   }
 });
 
+const withoutSize = (out) => out.replace(/^Programs occupy \d+K\.\n/, "");
+
+/** Runs fn with the server's csprogs.dat identity and the stream's protocol set */
+function withIdentity(
+  { hash, size, demo = false, protocol = PROTOCOL_ICARO },
+  fn,
+) {
+  const saved = [
+    clIcaro.csprogsHash,
+    clIcaro.csprogsSize,
+    cls.demoplayback,
+    cl.protocol,
+  ];
+  clIcaro.csprogsHash = hash;
+  clIcaro.csprogsSize = size;
+  cls.demoplayback = demo;
+  cl.protocol = protocol;
+  try {
+    return fn();
+  } finally {
+    [clIcaro.csprogsHash, clIcaro.csprogsSize, cls.demoplayback, cl.protocol] =
+      saved;
+  }
+}
+
+Deno.test("csqc identity: the program is full only when it is the server's", () => {
+  const init = [["ftos", { arg: 0, f: true }], ["print", { prev: "s" }]];
+  const p = program({
+    CSQC_Init: init,
+    CSQC_DrawHud: [],
+    CSQC_Parse_StuffCmd: [],
+  });
+  const bytes = new Uint8Array(p.data);
+  const hash = comBlockChecksum(bytes);
+  const size = bytes.length;
+  const loaded = (identity) =>
+    withIdentity(identity, () => {
+      try {
+        let out = "";
+        out = captured(() =>
+          clLoadCSProgsFrom((f) => f === "csprogs.dat" ? p.data : null)
+        );
+        assert(
+          clCSQCIsFull() === (clState.csqcParseStuffCmd !== null),
+          "full matches the StuffCmd hook",
+        );
+        return `${withoutSize(out).trim()} ${clCSQCIsFull()}`;
+      } finally {
+        clShutdownCSProgs();
+      }
+    });
+
+  assertEqual(loaded({ hash, size }), "1 true", "same program");
+  assertEqual(loaded({ hash: hash ^ 1, size }), "0 false", "another hash");
+  assertEqual(loaded({ hash, size: size + 1 }), "0 false", "another size");
+  assertEqual(loaded({ hash: 0, size: 0 }), "0 false", "no identity");
+  const demo = { hash: 0, size: 0, demo: true };
+  assertEqual(
+    loaded({ ...demo, protocol: PROTOCOL_VERSION }),
+    "1 true",
+    "a NetQuake demo has none to read",
+  );
+  assertEqual(loaded(demo), "0 false", "an Icaro demo is checked too");
+  assertEqual(
+    loaded({ hash, size, demo: true }),
+    "1 true",
+    "an Icaro demo of the same program",
+  );
+});
+
+Deno.test("csqc identity: serverkey answers *csprogs and *csprogssize", () => {
+  const ask = (
+    key,
+  ) => [["serverkey", key], ["print", { prev: "s" }], ["print", "|"]];
+  const calls = [...ask("*csprogs"), ...ask("*csprogssize")];
+  const run = (identity) =>
+    withIdentity(identity, () => {
+      try {
+        return withoutSize(
+          captured(() => load({ CSQC_Init: calls, CSQC_DrawHud: [] })),
+        );
+      } finally {
+        clShutdownCSProgs();
+      }
+    });
+  assertEqual(run({ hash: 0xdeadbeef, size: 4096 }), "0xdeadbeef|4096|");
+  assertEqual(run({ hash: 0, size: 0 }), "||", "none");
+});
+
+Deno.test("csqc identity: stuffed lines nothing answers go to CSQC_Parse_StuffCmd", () => {
+  const p = program({
+    CSQC_DrawHud: [],
+    CSQC_Parse_StuffCmd: [["print", "<"], ["print", { arg: 0 }], [
+      "print",
+      ">",
+    ]],
+  });
+  const bytes = new Uint8Array(p.data);
+  const identity = { hash: comBlockChecksum(bytes), size: bytes.length };
+  const stuff = (id, text) =>
+    withIdentity(id, () => {
+      try {
+        clLoadCSProgsFrom((f) => f === "csprogs.dat" ? p.data : null);
+        clClearStuffText();
+        const out = captured(() => {
+          clParseStuffText(text);
+          cbufExecute();
+        });
+        return { out, calls: clQcvm.prGlobalsFloat[p.ofs.n_stuff] };
+      } finally {
+        clShutdownCSProgs();
+      }
+    });
+
+  // known commands and cvars stay the engine's, the rest is the program's
+  const full = stuff(
+    identity,
+    "bf\nzz_mod_cmd 1 2\nbf\nsv_gravity\n//zz_other\n",
+  );
+  assertEqual(full.calls, 2, "program calls");
+  assert(full.out.includes("<zz_mod_cmd 1 2\n>"), full.out);
+  assert(full.out.includes("<//zz_other\n>"), full.out);
+  assert(!full.out.includes("<bf"), "a known command went to the program");
+
+  // a program that isn't the server's never sees them
+  const hudOnly = stuff({ hash: 0, size: 0 }, "zz_mod_cmd 1 2\n");
+  assertEqual(hudOnly.calls, 0, "HUD-only program was called");
+  assert(!hudOnly.out.includes("<"), hudOnly.out);
+
+  // a line too long for a temp string goes on
+  const long = stuff(identity, "zz_" + "x".repeat(2000) + "\n");
+  assertEqual(long.calls, 0, "a long line reached the program");
+});
+
 Deno.test("csqc trust: local at load and at the call, or untrusted", () => {
   const binding = keybindings[K_F11];
   const calls = [["localcmd", "bind F11 quit\n"]];
@@ -685,6 +829,14 @@ Deno.test("csqc: a client with no renderer, cl_nocsqc or no extensions loads non
     clShutdownCSProgs();
     clState.clRenderer = null;
   }
+});
+
+Deno.test("csqc identity: a server hashes the csprogs.dat its map spawned with", async () => {
+  // the virtual file above is in the search path, and the map spawns again
+  await headlessMap(GD_BASE_MAPS.hub);
+  const file = new Uint8Array(comLoadFile("csprogs.dat"));
+  assertEqual(sv.csprogsSize, file.length, "size");
+  assertEqual(sv.csprogsHash, comBlockChecksum(file), "hash");
 });
 
 // the join's clLoadCSProgs must not throw before prespawn is sent
