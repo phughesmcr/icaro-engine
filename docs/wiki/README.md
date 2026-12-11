@@ -1,23 +1,21 @@
 # Engine wiki
 
 One page for each area of the engine: what it does, what it has against the
-reference engines, what is open and what is planned. The pages are being
-written from the dated audits and plans in `docs/`; until an area has a page,
-read those.
+reference engines, what is open and what is planned.
 
 ## Pages
 
 | Quake areas | Icaro areas |
 | --- | --- |
 | [console](console.md) | [netplay](netplay.md) |
-| [client](client.md) | web |
-| [server](server.md) | mobile |
+| [client](client.md) | [web](web.md) |
+| [server](server.md) | [mobile](mobile.md) |
 | [quakec](quakec.md) | [desktop](desktop.md) |
-| [net](net.md) | agent |
-| [renderer](renderer.md) | games |
-| [sound](sound.md) | base-content |
-| [model](model.md) | perf |
-| [platform](platform.md) | codebase |
+| [net](net.md) | [agent](agent.md) |
+| [renderer](renderer.md) | [games](games.md) |
+| [sound](sound.md) | [base-content](base-content.md) |
+| [model](model.md) | [perf](perf.md) |
+| [platform](platform.md) | [codebase](codebase.md) |
 
 ## Reading a page
 

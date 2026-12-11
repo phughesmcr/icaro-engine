@@ -1,0 +1,67 @@
+# Web
+
+The browser build: the launcher, how game content is downloaded and stored,
+the installed app (PWA), and static hosting. Phones and headsets are on
+[mobile](mobile.md).
+
+## In the code
+
+- `src/platform/browser/`: `intro.ts` (the launcher), `librequake.ts`
+  (download and install), `userdata.ts` (the player's own data),
+  `url_config.ts`, `pwa_launch.ts`, `a11y_mirror.ts`.
+- `src/platform/librequake_release.ts` and `pak_prefetch.ts`.
+- `web/`: `index.html`, `sw.js`, `manifest.webmanifest`, `build/` (the client
+  build), `worker/` (the site's Worker), `librequake_worker/` (the zips).
+- Tests: `tests/platform/browser/`, `web/tests/`.
+
+## Features
+
+| Feature | Status | Notes / PR |
+| --- | --- | --- |
+| Launcher: Icaro's base in one press; LibreQuake, own data, rooms | done | #503, #526, #534, #546 |
+| Icaro's paks prefetched after first paint, not under Save-Data | done | #513 |
+| LibreQuake lite or full, downloaded once from a pinned release | done | resumes and checks the hash; #264 |
+| Your own paks and mods, added on the launcher or in Options | done | OPFS, else IndexedDB; #240, #526 |
+| Export and import saves, configs and demos | done | #240 |
+| Zips and a mod's loose files in the data pickers | missing | they take paks, saves, configs and demos |
+| `?base=`, `?game=` and `?cfg.<cvar>=`, through an allowlist | done | #276, #277 |
+| Confirm before joining the lobby a link names | done | #610 |
+| One-module bundle with vendored libraries, no CDN | done | #332, #334, #338 |
+| Offline play and repeat launches from a service worker | done | #205, #488, #496 |
+| Music cached once played | done | #232, #537 |
+| Install manifest, icons, splash screens, relaunch | done | #227, #555; relaunch is Chromium only |
+| Screen reader mirror of messages and the open menu | done | #559 |
+| Static hosting on Cloudflare, LibreQuake from R2 | done | `deno task client-build` |
+
+## Open issues
+
+- Safari and Firefox haven't been run. (unchecked)
+- A deployed build's CSP, compression and CDN caching haven't been checked.
+  (unchecked)
+- Offline play hasn't been rechecked on a device since the libraries were
+  vendored and bundled. A track never played isn't cached. (unchecked)
+- The dev server sends no Content Security Policy: the web's is in the built
+  `_headers`, and the desktop host sends its own.
+
+## Projects
+
+None is planned. The bundle's deferred lazy loads are on [perf](perf.md).
+
+## Decisions
+
+- Nothing of LibreQuake's or a player's is fetched before a button is pressed;
+  only Icaro's two paks are.
+- The site serves no id data. A player brings their own, which stays on their
+  device.
+- `connect-src` allows any `https:` or `wss:` host, because `?server=` may name
+  any lobby; styles allow inline.
+- `?room=`, `?server=` and `?transport=` are connection settings, not cvars,
+  and there is no `?bind.` form.
+- No migration code before release: storage keys and cache names stay as they
+  are, `quake_` prefixes included.
+
+## Design notes
+
+[librequake-content](../librequake-content.md) (the launcher's rules, storage,
+hosting, CSP); [intro-design](../design/intro-design-2026-12.md);
+[`web/worker`](../../web/worker/README.md) (hosting and headers).
