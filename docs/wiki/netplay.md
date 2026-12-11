@@ -93,7 +93,7 @@ Spectators are on [client](client.md), the 16-player limit on
   yet) are off by a whole tick's travel, 20 units at 20 Hz.
 - At 20 Hz and lag 100, the view used to snap about 70 units as a door or lift
   started (a round trip of the brush's speed, over the 64 the view smooths); a
-  correction beside a moving brush is smoothed up to 128 now (#PR). In 15 runs
+  correction beside a moving brush is smoothed up to 128 now (#1007). In 15 runs
   of the door, 15 snapped before and none do; the largest correction drawn
   went from 71.7 to 11.7.
 - A client sees only its own packet loss. Loss toward the server, and other
