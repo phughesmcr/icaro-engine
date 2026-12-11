@@ -32,7 +32,7 @@
 //   is registered with no Renderer (docs/design/engine-interfaces.md 2.5, decision
 //   4): SCR_UpdateScreen skips vRenderView (view refdef plus the 3D pass),
 //   so r_refdef is not updated, and models load without GPU data or client
-//   assets (Mod_SetLoadClientAssets). The 2D pass (console, status bar,
+//   assets (modSetLoadClientAssets). The 2D pass (console, status bar,
 //   menus) still runs, into a fake 2D context that ignores every call.
 // - Sound: S_Init finds no AudioContext, so sound stays off.
 // - Input: the browser listeners go on fake elements and never fire.
@@ -86,7 +86,7 @@ import { hostFrame, hostInit } from "../core/host/host.ts";
 import { clHostRegister } from "../core/client/cl_host.ts";
 import type { GameChoice } from "../core/game/game_module.ts";
 import { cbufAddText } from "../core/console/cmd.ts";
-import { Mod_SetLoadClientAssets } from "../core/model/mod_shared.ts";
+import { modSetLoadClientAssets } from "../core/model/mod_shared.ts";
 import { cls } from "../core/client/client.ts";
 import { ca_connected, SIGNONS } from "../core/host/client_host.ts";
 import { netSetBrowserTransports } from "../core/net/net_main.ts";
@@ -487,7 +487,7 @@ export async function headlessInit(
   const { game, clientGame } = choice.choose();
 
   // No renderer (decision 4): no draw data, external skins, .lit or MD5
-  Mod_SetLoadClientAssets(false);
+  modSetLoadClientAssets(false);
   const clhost = clHostRegister({
     vid,
     renderer: null,

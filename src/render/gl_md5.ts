@@ -4,7 +4,7 @@
 //
 // Not in WinQuake. The 2021 rerelease ships an .md5mesh and .md5anim beside
 // most .mdl files; Ironwail draws those instead when r_enhancedmodels is on.
-// mod_alias.ts Mod_LoadMD5Replacement decides when and calls in here.
+// mod_alias.ts modLoadMD5Replacement decides when and calls in here.
 //
 // Deliberate deviations from Ironwail, all in how the model is drawn rather
 // than what is drawn:
@@ -31,13 +31,13 @@ import { rAvertexNormals } from "./anorm_dots.ts";
 import { comFindFile } from "../core/pak/pak.ts";
 import { vid } from "../platform/vid_state.ts";
 import {
-  aliashdr_t,
-  maliasframedesc_t,
+  AliasHdr,
+  MAliasFrameDesc,
   MAX_SKINS,
   MF_HOLEY,
 } from "../core/model/mod_types.ts";
 import { glLoadTexture } from "../core/model/mod_shared.ts";
-import type { model_t } from "../core/model/mod_types.ts";
+import type { Model } from "../core/model/mod_types.ts";
 import type { RenderAliasHeader } from "./glquake.ts";
 
 // Ironwail iqmvert_t: weight[4], idx[4]
@@ -1091,13 +1091,13 @@ function md5CullSphere(hdr: RenderAliasHeader, md5: MD5Model): void {
  * each, until a skin has no frame 0. "MD5 violation: the skin is a single
  * material. adding prefixes/postfixes here is the wrong thing to do. but we
  * do so anyway, because rerelease compat." The textures are made as
- * Mod_LoadAllSkins makes an .mdl's, so fullbrights, MF_HOLEY and the player
+ * modLoadAllSkins makes an .mdl's, so fullbrights, MF_HOLEY and the player
  * colormap (texels) work the same.
  * @see Ironwail Quake/gl_model.c Mod_LoadMD5Skins
  */
 function modLoadMD5Skins(
-  mod: model_t,
-  hdr: aliashdr_t,
+  mod: Model,
+  hdr: AliasHdr,
   shader: string,
 ): void {
   // no palette (the Deno server never runs vidInit): no masks to make
@@ -1106,7 +1106,7 @@ function modLoadMD5Skins(
 
   for (hdr.numskins = 0; hdr.numskins < MAX_SKINS; hdr.numskins++) {
     const s = hdr.numskins;
-    const slots = hdr.gl_texturenum[s];
+    const slots = hdr.glTextureNum[s];
     let f: number;
     for (f = 0; f < 4; f++) {
       const texname = "progs/" + shader + "_" + String(s).padStart(2, "0") +
@@ -1199,15 +1199,15 @@ function md5LoadLMP(
  * bounds from the MD5 (Mod_CalcAliasBounds); the port's alias bounds are
  * WinQuake's fixed 16-unit box, which the server's setmodel uses.
  *
- * The caller (mod_alias.ts Mod_LoadMD5Replacement) sets loadmodel, so the
+ * The caller (mod_alias.ts modLoadMD5Replacement) sets loadmodel, so the
  * skins belong to mod.
  * @see Ironwail Quake/gl_model.c Mod_LoadMD5MeshModel
  */
 export function modLoadMD5MeshModel(
-  mod: model_t,
+  mod: Model,
   meshText: string,
   animText: string | null,
-): aliashdr_t | null {
+): AliasHdr | null {
   let md5: MD5Model;
   try {
     md5 = md5ParseModel(
@@ -1220,7 +1220,7 @@ export function modLoadMD5MeshModel(
     return null;
   }
 
-  const hdr: RenderAliasHeader = new aliashdr_t();
+  const hdr: RenderAliasHeader = new AliasHdr();
   hdr.md5 = md5;
   hdr.scale[0] = hdr.scale[1] = hdr.scale[2] = 1;
   hdr.numverts = md5.numverts;
@@ -1229,7 +1229,7 @@ export function modLoadMD5MeshModel(
   hdr.numframes = md5.numposes;
   hdr.frames = [];
   for (let j = 0; j < md5.numposes; j++) {
-    const frame = new maliasframedesc_t();
+    const frame = new MAliasFrameDesc();
     frame.firstpose = j;
     frame.numposes = 1;
     frame.interval = 0.1;

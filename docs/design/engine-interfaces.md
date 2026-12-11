@@ -205,16 +205,16 @@ What the frame deliberately leaves out:
 
 ```ts
 import type {
-  aliashdr_t,
-  model_t,
-  msurface_t,
-  texture_t,
+  AliasHdr,
+  Model,
+  MSurface,
+  Texture,
 } from "./model/mod_types.ts";
 
 /** What a map hands the renderer at signon (R_NewMap, R_WarmupStart). */
 export interface RenderWorld {
-  readonly worldmodel: model_t | null; // accessor: cl.worldmodel
-  readonly model_precache: readonly (model_t | null)[]; // accessor
+  readonly worldmodel: Model | null; // accessor: cl.worldmodel
+  readonly model_precache: readonly (Model | null)[]; // accessor
   readonly entities: readonly entity_t[]; // cl_entities (grows in place)
   readonly static_entities: readonly entity_t[]; // cl_static_entities
   readonly temp_entities: readonly entity_t[]; // cl_temp_entities
@@ -244,13 +244,13 @@ export interface DebugServerView {
   numEdicts(): number; // sv.num_edicts
   edict(n: number): DebugEdict; // sv.edicts[n]
   player(): DebugEdict | null; // sv_player
-  model(index: number): model_t | null; // sv.models[index]
+  model(index: number): Model | null; // sv.models[index]
   /** sv_main.js SV_FatPVS(org): bytes valid until the next call. */
   fatPVS(org: Float32Array): Uint8Array;
 }
 
 /**
- * Brand for GPU objects core stores. Core looks inside only in Mod_ClearAll
+ * Brand for GPU objects core stores. Core looks inside only in modClearAll
  * (dispose, _fullbright). GpuTextureSlots and EntitySlots are empty slots the
  * renderer fills by `declare module` (src/render/glquake.ts), so it reads its
  * own fields on GpuTexture and entity_t without casts.
@@ -280,7 +280,7 @@ export interface ModelUploader {
     fence: boolean,
   ): GpuTexture | null;
   unregisterTexture(texture: GpuTexture): void;
-  createFallbackTexture(tx: texture_t): void;
+  createFallbackTexture(tx: Texture): void;
   loadExternalTexture(
     texture: GpuTexture,
     base: string,
@@ -288,14 +288,14 @@ export interface ModelUploader {
     mask: boolean,
   ): void;
   loadExternalSkin(texture: GpuTexture, name: string): void;
-  subdivideSurface(s: msurface_t): void;
-  makeAliasModelDisplayLists(mod: model_t, hdr: aliashdr_t): void;
+  subdivideSurface(s: MSurface): void;
+  makeAliasModelDisplayLists(mod: Model, hdr: AliasHdr): void;
   loadMD5MeshModel(
-    mod: model_t,
+    mod: Model,
     meshText: string,
     animText: string | null,
-  ): aliashdr_t | null;
-  initSky(tx: texture_t): void;
+  ): AliasHdr | null;
+  initSky(tx: Texture): void;
   checkAnisotropy(maxAnisotropy: number): void;
   // renderer cvars the loader reads
   novis(): number; // r_novis
@@ -346,23 +346,23 @@ Notes:
   only the branded `GpuTexture`. It hangs off the `Renderer` as `models` (2.3)
   and is registered once by `Renderer.init`, so `Mod_SetRendererHooks` goes away
   as a public setter but keeps its test seam (`net_bench.js:348`) as
-  `Mod_RegisterUploader(null)`.
+  `modRegisterUploader(null)`.
 - **`isDedicated` splits in two.** Its 11 uses ask two different
   questions, and with the headless host passing `null` (decision 4) both answers
   follow from whether the host draws:
   - the 6 draw-data uses (skin flood-fill and texel copies, alias display lists,
-    texture resampling, warp subdivision) ask **`Mod_HasUploader()`**: true once
+    texture resampling, warp subdivision) ask **`modHasUploader()`**: true once
     `Renderer.init` has registered the uploader. It is today's
-    `Mod_HasRendererHooks()` renamed with `Mod_RegisterUploader`;
+    `Mod_HasRendererHooks()` renamed with `modRegisterUploader`;
     `mod_alias.js:490` already checks it. The registration at import
     (`gl_model_upload.js:527`) goes, so only a host with a renderer has one;
   - the 5 client-asset uses (external skins and textures, MD5 replacements,
-    `.lit`) ask **`Mod_LoadClientAssets()`**, a flag in `model.js` set with
-    `Mod_SetLoadClientAssets(boolean)`. It defaults to true, which is today's
+    `.lit`) ask **`modLoadClientAssets()`**, a flag in `model.js` set with
+    `modSetLoadClientAssets(boolean)`. It defaults to true, which is today's
     answer whenever `cls.state` isn't `ca_dedicated`, so tests that load `.lit`
     or MD5 files without a host keep working.
 
-  | host      | `Mod_HasUploader()` | `Mod_LoadClientAssets()` | today                                 |
+  | host      | `modHasUploader()` | `modLoadClientAssets()` | today                                 |
   | --------- | ------------------- | ------------------------ | ------------------------------------- |
   | browser   | true                | true (default)           | same                                  |
   | dedicated | false               | false                    | same                                  |
@@ -480,7 +480,7 @@ The frame, in order (today's calls in brackets):
      `r_norefresh` is set or no world is loaded (`gl_rmain.js:1704–1712`), so
      the contents colour and the blend are not updated on those frames.
      `beginView` makes the same two checks and returns 0, and the client skips
-     the blend. Past those checks a world is loaded, so `Mod_PointInLeaf` always
+     the blend. Past those checks a world is loaded, so `modPointInLeaf` always
      finds a leaf and the contents are negative: today's
      `r_viewleaf ? r_viewleaf.contents : 0` fallback can't be reached there, and
      0 is free to mean "won't draw".
@@ -526,7 +526,7 @@ export interface SoundListener {
   readonly right: Float32Array; // [3]
   readonly up: Float32Array; // [3]
   readonly viewentity: number; // cl.viewentity: its sounds aren't spatialized
-  readonly worldmodel: model_t | null; // ambient sounds from the view's leaf
+  readonly worldmodel: Model | null; // ambient sounds from the view's leaf
   readonly frametime: number; // host_frametime (ambient fade)
   readonly forceunderwater: boolean; // cl.forceunderwater (//v_water)
 }
@@ -578,11 +578,11 @@ await Host_Init(params);
 XR_Init(camera, scene);
 
 // server/game_server.ts (dedicated): where it sets cls.state = ca_dedicated
-Mod_SetLoadClientAssets(false); // no CL_Host_Register, no renderer
+modSetLoadClientAssets(false); // no CL_Host_Register, no renderer
 Host_Init(params);
 
 // src/app/headless_host.ts
-Mod_SetLoadClientAssets(false);
+modSetLoadClientAssets(false);
 CL_Host_Register(platform, { renderer: null });
 ```
 
@@ -608,8 +608,8 @@ CL_Host_Register(platform, { renderer: null });
     browser-only `screen` tier, so nothing they see should change, but 2D must
     check `agent_mcp` and the headless tests. Decision 4 chose this over keeping
     a stub renderer.
-- **`Mod_SetLoadClientAssets(false)`** is called by the dedicated and headless
-  hosts; draw-data work keys on `Mod_HasUploader()` (2.2).
+- **`modSetLoadClientAssets(false)`** is called by the dedicated and headless
+  hosts; draw-data work keys on `modHasUploader()` (2.2).
 
 ### 2.6 Fog state
 
@@ -1024,7 +1024,7 @@ Where every measured read goes.
 | `entities`, `static_entities`, `temp_entities`     | `RenderWorld`                                                                      |
 | `visedicts`, `getNumVisEdicts`, `setNumVisEdicts`  | `frame.visedicts`, `frame.numvisedicts` (get/set over `cl_numvisedicts`)           |
 | `dlights`, `lightstyle`                            | `frame.dlights`, `frame.lightstyles`                                               |
-| `isDedicated`                                      | `Mod_LoadClientAssets()` (5 uses); `Mod_HasUploader()` (6 uses) (2.2, 2.5)         |
+| `isDedicated`                                      | `modLoadClientAssets()` (5 uses); `modHasUploader()` (6 uses) (2.2, 2.5)         |
 | `isConnectedAndSignedOn`, `getRealtime`            | `frame.signon`, `frame.realtime`                                                   |
 | `chase_active`                                     | `frame.drawviewmodel`                                                              |
 | `v_gamma`, `v_contrast`                            | `frame.v_gamma`, `frame.v_contrast`                                                |
@@ -1043,7 +1043,7 @@ Where every measured read goes.
 for the client (C's `r_efrag.c`); it doesn't reach three and runs with or
 without a renderer. It keeps `R_Efrag_SetExternals`, typed with a structural
 view of what it reads:
-`{ free_efrags: efrag_t | null; worldmodel: model_t | null }`. The client passes
+`{ free_efrags: efrag_t | null; worldmodel: Model | null }`. The client passes
 `cl`, which satisfies it. `free_efrags` is a list head the efrag code rewrites,
 so it must be the client's own object, not a copy.
 
@@ -1087,9 +1087,9 @@ Neither 2D nor 2E renames or moves a file; that is 2F.
   the three edge from `gl_draw.js` and `menu.js`.
 - Makes `Mod_SetRendererHooks` the typed `ModelUploader`, registered by
   `Renderer.init`.
-- Replaces `isDedicated` with `Mod_HasUploader()` and `Mod_LoadClientAssets()`
+- Replaces `isDedicated` with `modHasUploader()` and `modLoadClientAssets()`
   (2.2), removes the uploader's registration at import, and makes the dedicated
-  and headless hosts call `Mod_SetLoadClientAssets(false)`.
+  and headless hosts call `modSetLoadClientAssets(false)`.
 
 **2E: untangle the server.**
 

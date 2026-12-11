@@ -4,12 +4,7 @@
 // steps 7-8, G1/G2/G5). Imports nothing from the renderer or game layer so both
 // core and dedicated servers can import it without pulling in Three.js or gl_*.
 
-import type {
-  aliashdr_t,
-  mleaf_t,
-  mnode_t,
-  model_t,
-} from "../model/mod_types.ts";
+import type { AliasHdr, MLeaf, MNode, Model } from "../model/mod_types.ts";
 import type { EntitySlots } from "../draw/render_port.ts";
 import { CONTENTS_CLIP, CONTENTS_SOLID } from "../model/bspfile.ts";
 
@@ -300,7 +295,7 @@ export class DLight {
  */
 export class Efrag {
   /** BSP leaf containing this entity fragment. */
-  leaf: mleaf_t | null = null;
+  leaf: MLeaf | null = null;
   /** Next entity fragment in the same leaf. */
   leafnext: Efrag | null = null;
   /** Owning static entity. */
@@ -347,7 +342,7 @@ export class Entity {
   /** Interpolated Euler angles. */
   angles: Float32Array;
   /** Assigned model (`null` means invisible/unlinked). */
-  model: model_t | null = null;
+  model: Model | null = null;
   /** Linked list of BSP leaf efrags for static entities. */
   efrag: Efrag | null = null;
   /** Current animation frame index. */
@@ -386,7 +381,7 @@ export class Entity {
    */
   trivialAccept = 0;
   /** For brush models, first world BSP node splitting the bmodel (or `null`). */
-  topnode: mnode_t | null = null;
+  topnode: MNode | null = null;
 
   /** Last server sequence that updated this entity from packet entities. */
   _lastPESeq = 0;
@@ -416,7 +411,7 @@ export class Entity {
   /** Current angles for transform lerping. */
   currentangles: Float32Array;
   /** Alias header whose poses `previouspose`/`currentpose` index (port-only guard). */
-  _lerphdr: aliashdr_t | null = null;
+  _lerphdr: AliasHdr | null = null;
   /** `cl_entities` index, set by `CL_EnsureEntities` (C: `ent - cl_entities`). */
   declare _entityIndex?: number;
 

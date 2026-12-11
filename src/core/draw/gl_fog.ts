@@ -27,7 +27,7 @@ import { cmdAddCommand, cmdArgc, cmdArgv } from "../console/cmd.ts";
 import { cvarRegisterVariable } from "../console/cvar.ts";
 import { Cvar } from "../console/cvar_registry.ts";
 import { qFormatFloat } from "../progs/pr_sprintf.ts";
-import type { model_t } from "../model/mod_types.ts";
+import type { Model } from "../model/mod_types.ts";
 import type { RenderFog } from "./render_port.ts";
 
 //  GLOBAL FOG
@@ -409,7 +409,7 @@ export function Fog_FillFrame(): void {
 //  INIT
 
 /** called whenever a map is loaded */
-export function Fog_NewMap(worldmodel: model_t | null | undefined): void {
+export function Fog_NewMap(worldmodel: Model | null | undefined): void {
   const entities = worldmodel !== null && worldmodel !== undefined ?
     worldmodel.entities :
     null;

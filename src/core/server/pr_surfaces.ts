@@ -22,21 +22,21 @@ import {
 } from "../progs/progs.ts";
 import {
   mod_brush,
-  type model_t,
-  type msurface_t,
+  type Model,
+  type MSurface,
   SURF_PLANEBACK,
 } from "../model/mod_types.ts";
 import { serverContext } from "../host/server_context.ts";
 
 // the entity's model, when it is a brush model
-function prBrushModel(): model_t | null {
+function prBrushModel(): Model | null {
   const modelindex = Math.trunc(G_EDICT(OFS_PARM0).v.modelindex);
   const model = serverContext.sv?.models[modelindex] ?? null;
   return model !== null && model.type === mod_brush ? model : null;
 }
 
 // the surface the second parameter numbers in that model, or null
-function prSurface(model: model_t | null): msurface_t | null {
+function prSurface(model: Model | null): MSurface | null {
   const index = Math.trunc(G_FLOAT(OFS_PARM1));
   if (model === null || index < 0 || index >= model.nummodelsurfaces) {
     return null;
@@ -46,8 +46,8 @@ function prSurface(model: model_t | null): msurface_t | null {
 
 // the position of a surface's vertex n (a view, not a copy)
 function prSurfaceVertex(
-  model: model_t,
-  surf: msurface_t,
+  model: Model,
+  surf: MSurface,
   n: number,
 ): Float32Array {
   const edge = model.surfedges![surf.firstedge + n];
@@ -118,8 +118,8 @@ const clipped = new Float32Array(3);
 // than dropped onto it, which gives the same distance.
 // Quakespasm-Spiked pr_ext.c getsurface_clippointpoly
 function prClipPointToSurface(
-  model: model_t,
-  surf: msurface_t,
+  model: Model,
+  surf: MSurface,
   point: Float32Array,
   best: Float32Array,
   bestdist: number,

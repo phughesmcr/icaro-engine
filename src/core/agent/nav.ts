@@ -47,7 +47,7 @@ import {
   svRecursiveHullCheck,
   Trace,
 } from "../server/world.ts";
-import type { hull_t, model_t, msurface_t } from "../model/mod_types.ts";
+import type { Hull, Model, MSurface } from "../model/mod_types.ts";
 import type { Vec3Read } from "../common/mathlib.ts";
 import {
   CONTENTS_LAVA,
@@ -200,7 +200,7 @@ export interface NavGraph {
   cell_h: number;
   cell_start: Int32Array;
   cell_nodes: Int32Array;
-  worldmodel: model_t;
+  worldmodel: Model;
   build_ms: number;
   traces: number;
   _g: Float32Array;
@@ -251,8 +251,8 @@ const t_point = new Float32Array(3);
 
 // Build context: set by Nav_Build for the traces below, which run only
 // inside it (so they read the hulls with !)
-let b_hull1: hull_t | null = null;
-let b_hull0: hull_t | null = null;
+let b_hull1: Hull | null = null;
+let b_hull0: Hull | null = null;
 let b_clips: NavClip[] = [];
 let trace_hit_clip = -1; // clip the last trace stopped on, -1 for the world
 
@@ -497,8 +497,8 @@ const NAV_CLASSES = new Set([
 
 // Vertices of surface s in the xy plane, into xs/ys; returns the count
 function surface_polygon(
-  model: model_t,
-  s: msurface_t,
+  model: Model,
+  s: MSurface,
   xs: Float64Array,
   ys: Float64Array,
 ): number {
@@ -573,7 +573,7 @@ const NUDGES = [
  * deathmatch (false).
  */
 export function Nav_Build(
-  worldmodel: model_t,
+  worldmodel: Model,
   opts: NavOpts = {},
 ): NavGraph {
   const t0 = performance.now();
@@ -761,7 +761,7 @@ export function Nav_Build(
     pclip: number[] = [];
   const xs = new Float64Array(64), ys = new Float64Array(64);
 
-  function sample_surface(s: msurface_t, clip: NavClip | null): void {
+  function sample_surface(s: MSurface, clip: NavClip | null): void {
     const plane = s.plane!; // every loaded surface has one
     let nz = plane.normal[2];
     if ((s.flags & SURF_PLANEBACK) !== 0) {

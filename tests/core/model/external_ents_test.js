@@ -4,8 +4,8 @@
 
 import { assertEqual } from "../../support/assert.js";
 import * as bspfile from "../../../src/core/model/bspfile.ts";
-import { Mod_ForName, Mod_Init } from "../../../src/core/model/model.ts";
-import { Mod_SetLoadClientAssets } from "../../../src/core/model/mod_shared.ts";
+import { modForName, modInit } from "../../../src/core/model/model.ts";
+import { modSetLoadClientAssets } from "../../../src/core/model/mod_shared.ts";
 import {
   comAddPack,
   comEnsureFile,
@@ -18,8 +18,8 @@ import { cvarFindVar, cvarSet } from "../../../src/core/console/cvar.ts";
 import { serverContext } from "../../../src/core/host/server_context.ts";
 import { smallMap, writeMap } from "../../../tools/formats/synthetic_bsp.js";
 
-Mod_SetLoadClientAssets(false);
-Mod_Init();
+modSetLoadClientAssets(false);
+modInit();
 
 const bytes = (text) => new TextEncoder().encode(text);
 
@@ -55,7 +55,7 @@ function addMap(name, pathId = BASE_DIR, bsp2 = false) {
   addFile("maps/" + name + ".bsp", makeBsp(bsp2), pathId);
 }
 
-const load = (name) => Mod_ForName("maps/" + name + ".bsp", true);
+const load = (name) => modForName("maps/" + name + ".bsp", true);
 
 // The CRC-named file of makeBsp's entity lump
 const crcName = (name) =>
@@ -193,16 +193,16 @@ function assertPatched(mod, message) {
   assertEqual(mod.leafs.length, 3, message + ": leafs");
   const leaf = mod.leafs[2];
   assertEqual(leaf.contents, bspfile.CONTENTS_LAVA, message + ": contents");
-  assertEqual(leaf.ambient_sound_level[0], 42, message + ": ambient");
-  assertEqual(leaf.compressed_vis, mod.visdata, message + ": compressed_vis");
-  assertEqual(leaf.compressed_vis_offset, 1, message + ": visofs");
+  assertEqual(leaf.ambientSoundLevel[0], 42, message + ": ambient");
+  assertEqual(leaf.compressedVis, mod.visdata, message + ": compressed_vis");
+  assertEqual(leaf.compressedVisOffset, 1, message + ": visofs");
   assertEqual(mod.nodes[1].children[0], leaf, message + ": node child");
 }
 
 function assertEmbedded(mod, message) {
   assertEqual(mod.visdata, null, message + ": visdata");
   assertEqual(mod.leafs[2].contents, bspfile.CONTENTS_WATER, message);
-  assertEqual(mod.leafs[2].ambient_sound_level[0], 9, message + ": ambient");
+  assertEqual(mod.leafs[2].ambientSoundLevel[0], 9, message + ": ambient");
 }
 
 Deno.test("a .vis replaces the server map's visibility and leafs", () => {

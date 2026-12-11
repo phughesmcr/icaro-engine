@@ -35,7 +35,7 @@ const {
 const { MOD_NOLERP, mod_alias } = await import(
   "../../src/core/model/mod_types.ts"
 );
-const { Mod_SetExtraFlags, nameInList } = await import(
+const { modSetExtraFlags, nameInList } = await import(
   "../../src/core/model/mod_alias.ts"
 );
 const { game_client_state, NO_CLIENT_ASSETS } = await import(
@@ -83,7 +83,7 @@ function makeHdr() {
 
 function makeEntity(name = "progs/ogre.mdl") {
   const e = new Entity();
-  e.model = { name, type: mod_alias, flags: 0, extraflags_list: null };
+  e.model = { name, type: mod_alias, flags: 0, extraFlagsList: null };
   return e;
 }
 
@@ -175,7 +175,7 @@ Deno.test("Mod_SetExtraFlags marks the game's double size and full light models"
   const oldAssets = game_client_state.assets;
   const flags = (name) => {
     const mod = makeEntity(name).model;
-    Mod_SetExtraFlags(mod);
+    modSetExtraFlags(mod);
     return [mod.doublesize, mod.fulllight].join();
   };
   try {

@@ -108,7 +108,7 @@ import {
 } from "./world.ts";
 import type { LeafTree } from "./world.ts";
 import { svAntilagMoveInto, svAntilagOrigin } from "./sv_antilag.ts";
-import { mod_brush, type model_t } from "../model/mod_types.ts";
+import { mod_brush, type Model } from "../model/mod_types.ts";
 import { sysRandom } from "../../platform/sys.ts";
 import { SOLID_BSP } from "../common/engine_defs.ts";
 import {
@@ -153,8 +153,8 @@ import {
   svs,
   teamplay,
 } from "./server.ts";
-import { Mod_ForName, Mod_PointInLeaf } from "../model/model.ts";
-import { Mod_LeafPVS } from "../model/mod_shared.ts";
+import { modForName, modPointInLeaf } from "../model/model.ts";
+import { modLeafPVS } from "../model/mod_shared.ts";
 import {
   ICARO_BASELINE_BITS,
   svc_centerprint,
@@ -719,7 +719,7 @@ const aimBestdir = new Float32Array(3);
 // PF_aim's traces: each is read before the next and no QuakeC runs between
 const aimTrace = new Trace();
 
-// pfCheckclient's per-call leaf lookup, which Mod_PointInLeaf spends a lot of
+// pfCheckclient's per-call leaf lookup, which modPointInLeaf spends a lot of
 // time on over the node objects ( every monster that is looking for a target
 // calls it each frame ). It walks world.ts's flat copy of the BSP tree, which
 // holds the same plane values as doubles and applies the same test, so it
@@ -732,15 +732,15 @@ let leafmemoKey = new Float32Array(0);
 let leafmemoLeaf = new Int32Array(0);
 let leafmemoTree: LeafTree | null = null; // the svLeafTree the memo's leaves belong to
 
-// Mod_PointInLeaf( p, model )._leafIndex, remembering the answer for entnum
+// modPointInLeaf( p, model )._leafIndex, remembering the answer for entnum
 export function pfLeafIndexForPoint(
   p: ArrayLike<number>,
-  model: model_t,
+  model: Model,
   entnum: number,
 ): number {
   const tree = svLeafTree(model);
   if (tree === null) {
-    return Mod_PointInLeaf(p, model)._leafIndex;
+    return modPointInLeaf(p, model)._leafIndex;
   }
 
   if (tree !== leafmemoTree) {
@@ -826,8 +826,8 @@ function pfNewcheckclient(check: number): number {
   if (worldmodel !== null) {
     const org = newcheckOrg;
     vectorAdd(ent.v.origin, ent.v.view_ofs, org);
-    const leaf = Mod_PointInLeaf(org, worldmodel);
-    const pvs = Mod_LeafPVS(leaf, worldmodel);
+    const leaf = modPointInLeaf(org, worldmodel);
+    const pvs = modLeafPVS(leaf, worldmodel);
     const numBytes = (worldmodel.numleafs + 7) >> 3;
     if (!checkpvs || checkpvs.length < numBytes) {
       checkpvs = new Uint8Array(numBytes);
@@ -1042,7 +1042,7 @@ function pfPrecacheModel(): void {
       if (svServer().modelPrecache[i] == null) {
         svServer().modelPrecache[i] = s;
         // Quakespasm-Spiked: only the world (model 1) has to load
-        svServer().models[i] = Mod_ForName(s, i === 1);
+        svServer().models[i] = modForName(s, i === 1);
         if (svServer().models[i] === null) {
           conWarning("Mod_LoadModel: " + s + " not found\n");
         }
@@ -1489,7 +1489,7 @@ function pfSpawnFallback(ent: Edict, classname: string): boolean {
   // one naming a format the model loader would stop on (a map's .md3).
   const name = prGetString(ent.v.model);
   const mod = /^\*|\.(mdl|spr|bsp)$/i.test(name) ?
-    Mod_ForName(name, false) :
+    modForName(name, false) :
     null;
   if (mod === null || (!isStatic && mod.type !== mod_brush)) {
     if (name !== "") conPrintf("%s: can't use model %s\n", classname, name);

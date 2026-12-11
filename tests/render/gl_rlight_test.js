@@ -424,8 +424,8 @@ function buildDynamicBlock() {
 // The surface's dynamic light (red), luxel by luxel, built at the block's corner
 function dynamicLight(surface) {
   surface.lightmaptexturenum = 0;
-  surface.light_s = 0;
-  surface.light_t = 0;
+  surface.lightS = 0;
+  surface.lightT = 0;
   gl_lightmap.rBuildDynamicLightmap(surface);
   const data = TL_PlaneData(0, 3);
   const smax = (surface.extents[0] >> 4) + 1;
@@ -450,7 +450,7 @@ Deno.test("lightmap dynamic lighting reads light 40, not light 8", () => {
       extents: new Int16Array([0, 0]),
       texturemins: new Int16Array([0, 0]),
       styles: new Uint8Array([255, 255, 255, 255]),
-      cached_dlight: false,
+      cachedDlight: false,
       samples: null,
       plane: { normal: new Float32Array([0, 0, 1]), dist: 0 },
       texinfo: {
@@ -587,7 +587,7 @@ Deno.test("surfaces R_PushDlights skips would not have been lit", () => {
           16 * Math.floor(random(1, 17)),
         ]),
         styles: new Uint8Array([255, 255, 255, 255]),
-        cached_dlight: false,
+        cachedDlight: false,
         samples: null,
         dlightframe: -1,
         dlightbits: new Uint32Array(2),

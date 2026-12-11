@@ -155,7 +155,7 @@ Deno.test("gl_texturemode ignores a bad filter name and the old 0/1 values", () 
 });
 
 // gl_draw.c Draw_TextureMode_f walks every mipmapped texture, alias skins
-// included (Mod_LoadAllSkins uploads them with mipmap true).
+// included (modLoadAllSkins uploads them with mipmap true).
 Deno.test("gl_texturemode re-filters a loaded alias model skin", async () => {
   await import("../../../src/core/pak/pak.ts");
   await import("../../../src/core/common/common.ts");
@@ -168,7 +168,7 @@ Deno.test("gl_texturemode re-filters a loaded alias model skin", async () => {
   try {
     glquake._allGameTextures.length = 0;
     await TD_MountBase();
-    const player = model_mod.Mod_ForName("progs/player.mdl", true);
+    const player = model_mod.modForName("progs/player.mdl", true);
     const skin = [...player._threeTextures].find((t) =>
       t.name === "progs/player.mdl_0"
     );

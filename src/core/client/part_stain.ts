@@ -10,9 +10,9 @@ import { cvarRegisterVariable } from "../console/cvar.ts";
 import { angleVectors, dotProduct } from "../common/mathlib.ts";
 import type { Entity } from "../common/engine_defs.ts";
 import {
-  type mnode_t,
-  type model_t,
-  type msurface_t,
+  type MNode,
+  type Model,
+  type MSurface,
   SURF_DRAWBACKGROUND,
   SURF_DRAWSKY,
   SURF_DRAWSPRITE,
@@ -30,9 +30,9 @@ export const r_stainfadeammount = new Cvar("r_stainfadeammount", "1");
 export const r_bloodstains = new Cvar("r_bloodstains", "1", true);
 
 /** Surfaces with a stain still fading */
-const stained: msurface_t[] = [];
+const stained: MSurface[] = [];
 /** Surfaces whose stains the renderer has yet to put in its lightmaps */
-export const stainChangedSurfaces: msurface_t[] = [];
+export const stainChangedSurfaces: MSurface[] = [];
 let fadeClock = 0;
 
 export function stainRegisterCvars(): void {
@@ -42,7 +42,7 @@ export function stainRegisterCvars(): void {
   cvarRegisterVariable(r_bloodstains);
 }
 
-function markChanged(surf: msurface_t): void {
+function markChanged(surf: MSurface): void {
   if (surf.stainChanged) return;
   surf.stainChanged = true;
   stainChangedSurfaces.push(surf);
@@ -55,7 +55,7 @@ const at = new Float32Array(3);
 const tint = new Float32Array(3);
 
 /** @see FTEQW engine/client/r_surf.c Surf_StainSurf */
-function stainSurface(surf: msurface_t): void {
+function stainSurface(surf: MSurface): void {
   const tex = surf.texinfo;
   const plane = surf.plane;
   if (tex === null || plane === null) return;
@@ -108,24 +108,24 @@ const UNSTAINABLE = SURF_DRAWSKY | SURF_DRAWSPRITE | SURF_DRAWTURB |
   SURF_DRAWTILED | SURF_DRAWBACKGROUND;
 
 /** @see FTEQW engine/common/q1bsp.c Q1BSP_StainNode_r */
-function stainNode(world: model_t, node: mnode_t): void {
+function stainNode(world: Model, node: MNode): void {
   if (node.contents < 0) return;
   const plane = node.plane!;
   const dist = dotProduct(at, plane.normal) - plane.dist;
   if (dist > radius) {
-    stainNode(world, node.children[0] as mnode_t);
+    stainNode(world, node.children[0] as MNode);
     return;
   }
   if (dist < -radius) {
-    stainNode(world, node.children[1] as mnode_t);
+    stainNode(world, node.children[1] as MNode);
     return;
   }
   for (let i = 0; i < node.numsurfaces; i++) {
     const surf = world.surfaces![node.firstsurface + i];
     if ((surf.flags & UNSTAINABLE) === 0) stainSurface(surf);
   }
-  stainNode(world, node.children[0] as mnode_t);
-  stainNode(world, node.children[1] as mnode_t);
+  stainNode(world, node.children[0] as MNode);
+  stainNode(world, node.children[1] as MNode);
 }
 
 const _forward = new Float32Array(3);
@@ -139,7 +139,7 @@ const _up = new Float32Array(3);
  * @see FTEQW engine/client/r_surf.c Surf_AddStain
  */
 export function addStain(
-  world: model_t,
+  world: Model,
   org: ArrayLike<number>,
   red: number,
   green: number,

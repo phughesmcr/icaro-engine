@@ -76,8 +76,8 @@ import {
   OP_STOREP_FNC,
   PROG_VERSION,
 } from "../../src/core/progs/pr_comp.ts";
-import { Mod_Init, R_InitTextures } from "../../src/core/model/model.ts";
-import { Mod_SetLoadClientAssets } from "../../src/core/model/mod_shared.ts";
+import { modInit, rInitTextures } from "../../src/core/model/model.ts";
+import { modSetLoadClientAssets } from "../../src/core/model/mod_shared.ts";
 import { qcvm } from "../../src/core/progs/progs_state.ts";
 import { hostState, hostTiming } from "../../src/core/host/host_state.ts";
 import * as bspfile from "../../src/core/model/bspfile.ts";
@@ -366,13 +366,13 @@ try {
   cbufInit();
   cmdInit(stubGame.defaultCfg);
   hostInitCommands(stubGame);
-  Mod_SetLoadClientAssets(false);
+  modSetLoadClientAssets(false);
   svs.maxclients = 1;
   svs.maxclientslimit = 1;
   svs.clients = [new Client()];
   prInit(stubGame.progs);
-  Mod_Init();
-  R_InitTextures();
+  modInit();
+  rInitTextures();
   svInit();
   cvarRegisterVariable(campaign);
   cvarRegisterVariable(horde);
@@ -532,7 +532,7 @@ for (const name of ["start", "next"]) {
     assertEqual(w.leafs[0].contents, bspfile.CONTENTS_SOLID, "leaf 0");
     assertEqual(w.leafs[1].contents, bspfile.CONTENTS_EMPTY, "leaf 1");
     assertEqual(w.leafs[1].nummarksurfaces, w.numsurfaces, "marksurfaces");
-    assertEqual(w.leafs[1].compressed_vis, null, "no vis");
+    assertEqual(w.leafs[1].compressedVis, null, "no vis");
     assertEqual(w.visdata, null, "no visdata");
 
     // the faces: each wall is cut into ROOM_TILE tiles

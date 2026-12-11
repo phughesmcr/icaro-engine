@@ -141,7 +141,7 @@ function withWorld(worldmodel, fn) {
 }
 
 function aliasEntity(z) {
-  // Mod_LoadAliasModel gives every alias model maxs of 16
+  // modLoadAliasModel gives every alias model maxs of 16
   return {
     origin: new Float32Array([0, 0, z]),
     model: { maxs: new Float32Array([16, 16, 16]) },

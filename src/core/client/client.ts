@@ -14,7 +14,7 @@ import {
 } from "../common/engine_defs.ts";
 import { inputRegisterPort } from "../../platform/ports/input_port.ts";
 import { SizeBuf } from "../common/common.ts";
-import type { model_t } from "../model/mod_types.ts";
+import type { Model } from "../model/mod_types.ts";
 import type { NetSocket } from "../net/net.ts";
 import type { Sfx } from "../sound/sound.ts";
 import {
@@ -114,7 +114,7 @@ export class CShift {
 /** @see WinQuake/client.h beam_t */
 export class Beam {
   declare entity: number;
-  declare model: model_t | null;
+  declare model: Model | null;
   declare endtime: number;
   declare start: Float32Array;
   declare end: Float32Array;
@@ -270,7 +270,7 @@ export class ClientState {
   /** @see WinQuake/client.h client_state_t.last_received_message */
   declare lastReceivedMessage: number;
   /** @see WinQuake/client.h client_state_t.model_precache */
-  declare modelPrecache: (model_t | null)[];
+  declare modelPrecache: (Model | null)[];
   /** @see WinQuake/client.h client_state_t.sound_precache */
   declare soundPrecache: (Sfx | null)[];
   /**
@@ -283,7 +283,7 @@ export class ClientState {
   declare maxclients: number;
   declare gametype: number;
   declare protocol: number;
-  declare worldmodel: model_t | null;
+  declare worldmodel: Model | null;
   /** @see WinQuake/client.h client_state_t.free_efrags */
   declare freeEfrags: Efrag | null;
   /** @see WinQuake/client.h client_state_t.num_entities */

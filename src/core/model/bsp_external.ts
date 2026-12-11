@@ -21,10 +21,10 @@ import { comFindFile, comGameDirName } from "../pak/pak.ts";
 import { comEntFileCRCName } from "../pak/pak_format.ts";
 import { serverContext } from "../host/server_context.ts";
 import type { CvarDesc } from "../../platform/vid_state.ts";
-import type { texture_t } from "./mod_types.ts";
+import type { Texture } from "./mod_types.ts";
 import {
-  Mod_LoadClientAssets,
-  Mod_LoadExternalTextureHook,
+  modLoadClientAssets,
+  modLoadExternalTextureHook,
 } from "./mod_shared.ts";
 import { readString } from "./model_cache.ts";
 import { parseLightGrid } from "./bsp_lightgrid.ts";
@@ -87,7 +87,7 @@ function fromLowerGameDir(
  */
 export function loadExternalTexture(
   ctx: BspLoadContext,
-  tx: texture_t,
+  tx: Texture,
 ): void {
   const mapname = comStripExtension(ctx.mod.name.substring(5));
   const c = tx.name.charAt(0);
@@ -112,7 +112,7 @@ export function loadExternalTexture(
     }
   }
 
-  Mod_LoadExternalTextureHook(tx.gl_texture, base, glow, false);
+  modLoadExternalTextureHook(tx.glTexture, base, glow, false);
 }
 
 /**
@@ -123,7 +123,7 @@ export function loadExternalTexture(
  */
 export function loadLightGrid(ctx: BspLoadContext): void {
   ctx.mod.lightgrid = null;
-  if (Mod_LoadClientAssets() === false) return;
+  if (modLoadClientAssets() === false) return;
   const lump = findBspxLump(ctx, "LIGHTGRID_OCTREE");
   if (lump === null) return;
   ctx.mod.lightgrid = parseLightGrid(
@@ -157,7 +157,7 @@ export function loadLightingData(
   loadmodel.lightdata = null;
   loadmodel.litfile = false;
 
-  const clientAssets = Mod_LoadClientAssets();
+  const clientAssets = modLoadClientAssets();
 
   // LordHavoc: check for a .lit file
   const litfilename = comStripExtension(loadmodel.name) + ".lit";

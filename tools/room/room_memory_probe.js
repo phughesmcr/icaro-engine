@@ -61,10 +61,10 @@ const { svInit, svSpawnServer } = await import(
   "../../src/core/server/sv_main.ts"
 );
 const { svs, sv, Client } = await import("../../src/core/server/server.ts");
-const { Mod_SetLoadClientAssets } = await import(
+const { modSetLoadClientAssets } = await import(
   "../../src/core/model/mod_shared.ts"
 );
-const { Mod_Init, R_InitTextures } = await import(
+const { modInit, rInitTextures } = await import(
   "../../src/core/model/model.ts"
 );
 const { netInit } = await import("../../src/core/net/net_main.ts");
@@ -80,15 +80,15 @@ cmdInit(quakeGame.defaultCfg);
 hostInitCommands(quakeGame);
 // as game_server.ts: no client assets (no ClientHost is installed, so the
 // host already runs as a dedicated server)
-Mod_SetLoadClientAssets(false);
+modSetLoadClientAssets(false);
 svs.maxclients = 16;
 svs.maxclientslimit = 16;
 svs.clients = [];
 for (let i = 0; i < 16; i++) svs.clients[i] = new Client();
 netInit();
 prInit(quakeGame.progs);
-Mod_Init();
-R_InitTextures();
+modInit();
+rInitTextures();
 svInit();
 cvarRegisterVariable(campaign);
 cvarRegisterVariable(horde);

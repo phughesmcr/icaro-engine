@@ -31,13 +31,13 @@ import { rMarkLights } from "./gl_rlight.ts";
 import { r_refdef } from "../core/draw/render.ts";
 import { rCullBox } from "./gl_frustum.ts";
 import {
-  glpoly_t,
-  type model_t,
-  type msurface_t,
+  GLPoly,
+  type Model,
+  type MSurface,
   SURF_DRAWSKY,
   SURF_DRAWTURB,
   SURF_PLANEBACK,
-  type texture_t,
+  type Texture,
   VERTEXSIZE,
 } from "../core/model/mod_types.ts";
 import { type Vec3Read, vectorMA } from "../core/common/mathlib.ts";
@@ -65,10 +65,10 @@ import { rDrawSkyChain } from "./gl_skychain.ts";
 
 /** Surfaces of a brush model that rDrawBrushModel merges into one mesh. */
 interface BrushSurfaceGroup {
-  surfaces: msurface_t[];
-  polys: (glpoly_t | null)[];
+  surfaces: MSurface[];
+  polys: (GLPoly | null)[];
   normals: (Vec3Read | null)[];
-  baseTex: texture_t;
+  baseTex: Texture;
   lmTex: THREE.DataTexture;
 }
 
@@ -134,7 +134,7 @@ export function rDrawBrushModel(e: RenderEntity): void {
     clmodel.firstmodelsurface !== 0 && gl_flashblend.value === 0 &&
     cl !== null && clDlights !== null
   ) {
-    // a brush model has nodes and surfaces (Mod_LoadBrushModel)
+    // a brush model has nodes and surfaces (modLoadBrushModel)
     const root = clmodel.nodes![clmodel.hulls[0].firstclipnode];
     for (let k = 0; k < MAX_DLIGHTS; k++) {
       const light = clDlights[k];
@@ -245,9 +245,7 @@ export function rDrawBrushModel(e: RenderEntity): void {
         if (geom == null) continue;
 
         const t = rTextureAnimationFrame(group.baseTex, e.frame);
-        const diffuse = (t != null && t.gl_texture != null) ?
-          t.gl_texture :
-          null;
+        const diffuse = (t != null && t.glTexture != null) ? t.glTexture : null;
         const lmTex = group.lmTex;
 
         // Use cached material to avoid shader recompilation
@@ -273,8 +271,8 @@ export function rDrawBrushModel(e: RenderEntity): void {
         // Track surfaces with time-based animation for per-frame material updates
         if (
           group.baseTex != null &&
-          (group.baseTex.anim_total > 0 ||
-            group.baseTex.alternate_anims != null)
+          (group.baseTex.animTotal > 0 ||
+            group.baseTex.alternateAnims != null)
         ) {
           if (animSurfaces == null) animSurfaces = [];
           animSurfaces.push({ childIdx, baseTex: group.baseTex, lmTex });
@@ -303,7 +301,7 @@ export function rDrawBrushModel(e: RenderEntity): void {
     for (let a = 0; a < e._brushAnimSurfaces.length; a++) {
       const anim = e._brushAnimSurfaces[a];
       const t = rTextureAnimationFrame(anim.baseTex, e.frame);
-      const diffuse = (t && t.gl_texture) ? t.gl_texture : null;
+      const diffuse = (t && t.glTexture) ? t.glTexture : null;
       // the child mesh rDrawBrushModel built with a world material
       const child = children[anim.childIdx] as
         | THREE.Mesh<THREE.BufferGeometry, WorldNodeMaterial>
@@ -381,7 +379,7 @@ const _brushSkyVec = new THREE.Vector3();
 const _brushSkyInverse = new THREE.Quaternion();
 
 function rBuildBrushSky(
-  surfaces: msurface_t[],
+  surfaces: MSurface[],
   first: number,
   count: number,
 ): BrushSky {
@@ -391,10 +389,10 @@ function rBuildBrushSky(
     if (!source || !(source.flags & SURF_DRAWSKY) || !source.polys) continue;
 
     // a copy of the polys to move, with the same vertex counts
-    let polys: glpoly_t | null = null;
-    let tail: glpoly_t | null = null;
-    for (let p: glpoly_t | null = source.polys; p; p = p.next) {
-      const copy = new glpoly_t();
+    let polys: GLPoly | null = null;
+    let tail: GLPoly | null = null;
+    for (let p: GLPoly | null = source.polys; p; p = p.next) {
+      const copy = new GLPoly();
       copy.numverts = p.numverts;
       copy.verts = new Float32Array(p.numverts * VERTEXSIZE);
       if (tail === null) polys = copy;
@@ -420,7 +418,7 @@ function rDisposeBrushSky(sky: BrushSky): void {
 /** Copies moved polys into a geometry emitSkyPolysQuake built from them. */
 function rMoveSkyGeometry(
   geometry: THREE.BufferGeometry,
-  polys: glpoly_t | null,
+  polys: GLPoly | null,
 ): void {
   const position = geometry.getAttribute("position") as THREE.BufferAttribute;
   let out = 0;
@@ -471,7 +469,7 @@ function rMoveBrushSky(
 
 function rDrawBrushSky(
   e: RenderEntity,
-  clmodel: model_t,
+  clmodel: Model,
   rotation: THREE.Quaternion,
   scale: number,
 ): void {

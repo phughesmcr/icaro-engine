@@ -5,7 +5,7 @@
 // tools that load renderer modules without a client keep the same early
 // returns. Three-free, so the renderer modules can share it without a cycle.
 
-import type { model_t } from "../model/mod_types.ts";
+import type { Model } from "../model/mod_types.ts";
 import type {
   DebugEdict,
   DebugServerView,
@@ -52,7 +52,7 @@ export interface DebugServerHooks {
     active: boolean;
     numEdicts: number;
     edicts: DebugEdict[] | null;
-    models: (model_t | null | undefined)[];
+    models: (Model | null | undefined)[];
   };
   getSvPlayer: () => DebugEdict | null;
   svFatPVS: (org: Float32Array) => Uint8Array;

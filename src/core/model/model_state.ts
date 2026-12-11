@@ -1,6 +1,6 @@
 /**
- * Shared model-loading globals (`loadmodel`, `r_notexture_mip`, sky layers,
- * `mod_numknown`, and web `uploader`) owned on one plain state object under
+ * Shared model-loading globals (`loadmodel`, `rNotextureMip`, sky layers,
+ * `modNumKnown`, and web `uploader`) owned on one plain state object under
  * their C names.
  *
  * Imports only types so loaders and the renderer can import it without
@@ -12,44 +12,48 @@
  * @module
  */
 
-import type { model_t, texture_t } from "./mod_types.ts";
+import type { Model, Texture } from "./mod_types.ts";
 import type { GpuTexture, ModelUploader } from "../draw/render_port.ts";
 
 /** Shared model-loading state (GLQuake `gl_model.c`, `gl_rmain.c`, `gl_warp.c`). */
-export interface model_state_t {
-  /** Model currently being loaded (`Mod_LoadModel` and the per-format loaders). */
-  loadmodel: model_t | null;
+export interface ModelState {
+  /** Model currently being loaded (`modLoadModel` and the per-format loaders). */
+  loadmodel: Model | null;
   /**
-   * Checkerboard fallback for missing textures (`R_InitTextures`); its
-   * `gl_texture` is attached by the renderer's uploader when present.
+   * Checkerboard fallback for missing textures (`rInitTextures`); its
+   * `glTexture` is attached by the renderer's uploader when present.
+   * @see WinQuake/gl_rmain.c r_notexture_mip
    */
-  r_notexture_mip: texture_t | null;
-  /** Back opaque sky layer (`rInitSky`); cleared by `Mod_ClearAll`. */
+  rNotextureMip: Texture | null;
+  /** Back opaque sky layer (`rInitSky`); cleared by `modClearAll`. */
   solidskytexture: GpuTexture | null;
   /** Front alpha-blended sky layer (`rInitSky`). */
   alphaskytexture: GpuTexture | null;
-  /** Number of slots in `mod_known` (`mod_shared.ts`) in use (`Mod_FindName` increments it). */
-  mod_numknown: number;
+  /**
+   * Number of slots in `modKnown` (`mod_shared.ts`) in use (`modFindName` increments it).
+   * @see WinQuake/gl_model.c mod_numknown
+   */
+  modNumKnown: number;
   /**
    * Web-only: renderer `ModelUploader` (`docs/design/engine-interfaces.md` 2.2),
-   * registered by `Renderer.init` through `Mod_RegisterUploader`. Dedicated
+   * registered by `Renderer.init` through `modRegisterUploader`. Dedicated
    * servers, the headless host, and renderer-free tests leave it `null` so
    * model loading builds pure CPU data without pulling `three` or `gl_*`.
    */
   uploader: ModelUploader | null;
 }
 
-/** Creates a fresh, zeroed `model_state_t` instance with fixed property order. */
-export function createModelState(): model_state_t {
+/** Creates a fresh, zeroed `ModelState` instance with fixed property order. */
+export function createModelState(): ModelState {
   return {
     loadmodel: null,
-    r_notexture_mip: null,
+    rNotextureMip: null,
     solidskytexture: null,
     alphaskytexture: null,
-    mod_numknown: 0,
+    modNumKnown: 0,
     uploader: null,
   };
 }
 
 /** The engine-wide model-loading state (GLQuake `gl_model.c`, `gl_rmain.c`, `gl_warp.c`). */
-export const model_state: model_state_t = createModelState();
+export const modelState: ModelState = createModelState();

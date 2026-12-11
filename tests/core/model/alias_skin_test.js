@@ -68,8 +68,8 @@ function loadMdl(bytes) {
   const oldFullbright = vid.fullbright;
   try {
     vid.fullbright = 224; // vidSetPalette's value; tests never run it
-    const mod = model_mod.Mod_ForName(name, true);
-    const hdr = model_mod.Mod_Extradata(mod);
+    const mod = model_mod.modForName(name, true);
+    const hdr = model_mod.modExtradata(mod);
     return { mod, hdr };
   } finally {
     vid.fullbright = oldFullbright;
@@ -89,7 +89,7 @@ function skinWithFullbright() {
 
 Deno.test("alias skins keep fullbright pixels and get a fullbright mask", () => {
   const { hdr } = loadMdl(buildMdl(skinWithFullbright()));
-  const texture = hdr.gl_texturenum[0][0];
+  const texture = hdr.glTextureNum[0][0];
   const fullbright = texture._fullbright;
   if (fullbright == null) throw new Error("no fullbright texture");
 
@@ -114,9 +114,9 @@ Deno.test("alias skins keep fullbright pixels and get a fullbright mask", () => 
     files: [{ name: name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
   });
-  const serverHdr = model_mod.Mod_Extradata(model_mod.Mod_ForName(name, true));
+  const serverHdr = model_mod.modExtradata(model_mod.modForName(name, true));
   assertEqual(
-    serverHdr.gl_texturenum[0][0]._fullbright == null,
+    serverHdr.glTextureNum[0][0]._fullbright == null,
     true,
     "no mask without a palette",
   );
@@ -124,7 +124,7 @@ Deno.test("alias skins keep fullbright pixels and get a fullbright mask", () => 
   // a skin with no fullbright pixels gets no mask
   const { hdr: plain } = loadMdl(buildMdl(new Uint8Array(64).fill(NORMAL)));
   assertEqual(
-    plain.gl_texturenum[0][0]._fullbright == null,
+    plain.glTextureNum[0][0]._fullbright == null,
     true,
     "no mask without fullbrights",
   );
@@ -145,7 +145,7 @@ Deno.test("alias TSL materials wire fullbright mask, GPU lighting, and preserve 
   assertEqual(material.positionNode !== null, true, "TSL positionNode");
   assertEqual(
     material.fullbrightMap,
-    hdr.gl_texturenum[0][0]._fullbright,
+    hdr.glTextureNum[0][0]._fullbright,
     "fullbright map",
   );
   assertEqual(
@@ -249,7 +249,7 @@ Deno.test("world textures still black out their fullbright pixels by default", (
 
 Deno.test("player skins and per-entity lerp materials carry the model skin mask", () => {
   const { mod, hdr } = loadMdl(buildMdl(skinWithFullbright()));
-  const mask = hdr.gl_texturenum[0][0]._fullbright;
+  const mask = hdr.glTextureNum[0][0]._fullbright;
 
   // a translated player skin takes the model skin's mask
   const e = new Entity();
@@ -337,8 +337,8 @@ function load(flags) {
     files: [{ name: name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
   });
-  const mod = model_mod.Mod_ForName(name, true);
-  const hdr = model_mod.Mod_Extradata(mod);
+  const mod = model_mod.modForName(name, true);
+  const hdr = model_mod.modExtradata(mod);
   const e = new Entity();
   e.model = mod;
   return { mod, hdr, e };
@@ -353,7 +353,7 @@ Deno.test("MF_HOLEY skins make index 255 transparent and alpha-test it", () => {
     true,
     "flag kept after Mod_SetExtraFlags",
   );
-  const texture = holey.hdr.gl_texturenum[0][0];
+  const texture = holey.hdr.glTextureNum[0][0];
   assertEqual(texture.image.data[9 * 4 + 3], 0, "index 255 is transparent");
   assertEqual(texture.image.data[8 * 4 + 3], 255, "other pixels are opaque");
   assertEqual(
@@ -365,7 +365,7 @@ Deno.test("MF_HOLEY skins make index 255 transparent and alpha-test it", () => {
   // id's models: index 255 stays opaque, no alpha test
   const plain = load(0);
   assertEqual(
-    plain.hdr.gl_texturenum[0][0].image.data[9 * 4 + 3],
+    plain.hdr.glTextureNum[0][0].image.data[9 * 4 + 3],
     255,
     "opaque without the flag",
   );
@@ -415,7 +415,7 @@ Deno.test("Mod_FloodFillSkin reuses module scratch buffers safely across consecu
       large[y * 16 + x] = 42;
     }
   }
-  alias_mod.Mod_FloodFillSkin(large, 16, 16);
+  alias_mod.modFloodFillSkin(large, 16, 16);
   // Interior block untouched
   assertEqual(large[7 * 16 + 7], 42, "large interior preserved");
   // Background pixel above block checks y+1 last and adopts 42
@@ -426,11 +426,11 @@ Deno.test("Mod_FloodFillSkin reuses module scratch buffers safely across consecu
   // Must match an identical run with no stale coordinates from the 16x16 call.
   const smallA = new Uint8Array(4 * 4).fill(9);
   smallA[2 * 4 + 2] = 77;
-  alias_mod.Mod_FloodFillSkin(smallA, 4, 4);
+  alias_mod.modFloodFillSkin(smallA, 4, 4);
 
   const smallB = new Uint8Array(4 * 4).fill(9);
   smallB[2 * 4 + 2] = 77;
-  alias_mod.Mod_FloodFillSkin(smallB, 4, 4);
+  alias_mod.modFloodFillSkin(smallB, 4, 4);
 
   assertEqual(smallA[2 * 4 + 2], 77, "small interior preserved");
   assertEqual(smallA[1 * 4 + 2], 77, "small top border adopts 77");
@@ -446,12 +446,12 @@ Deno.test("Mod_FloodFillSkin reuses module scratch buffers safely across consecu
 
   // Early-return sentinels: background 0 or 255 leaves skin untouched
   const zeroSeed = new Uint8Array([0, 12, 0, 12]);
-  alias_mod.Mod_FloodFillSkin(zeroSeed, 2, 2);
+  alias_mod.modFloodFillSkin(zeroSeed, 2, 2);
   assertEqual(zeroSeed[0], 0, "seed 0 unchanged");
   assertEqual(zeroSeed[1], 12, "seed 0 neighbor unchanged");
 
   const transparentSeed = new Uint8Array([255, 12, 255, 12]);
-  alias_mod.Mod_FloodFillSkin(transparentSeed, 2, 2);
+  alias_mod.modFloodFillSkin(transparentSeed, 2, 2);
   assertEqual(transparentSeed[0], 255, "seed 255 unchanged");
 });
 
@@ -482,34 +482,34 @@ Deno.test("Mod_EnhancedAliasHeader returns aliashdr_t, md5hdr, or null without u
   try {
     alias_mod.r_enhancedmodels.value = 0;
     assertEqual(
-      alias_mod.Mod_EnhancedAliasHeader(mod),
+      alias_mod.modEnhancedAliasHeader(mod),
       hdr,
       "returns .mdl header when r_enhancedmodels is 0",
     );
 
-    const fakeMd5 = new types_mod.aliashdr_t();
+    const fakeMd5 = new types_mod.AliasHdr();
     mod.md5state = types_mod.MD5_DONE;
     mod.md5hdr = fakeMd5;
     alias_mod.r_enhancedmodels.value = 1;
     assertEqual(
-      alias_mod.Mod_EnhancedAliasHeader(mod),
+      alias_mod.modEnhancedAliasHeader(mod),
       fakeMd5,
       "returns md5hdr when r_enhancedmodels is on",
     );
 
-    const emptyMod = new types_mod.model_t();
+    const emptyMod = new types_mod.Model();
     emptyMod.type = types_mod.mod_alias;
     assertEqual(
-      alias_mod.Mod_EnhancedAliasHeader(emptyMod),
+      alias_mod.modEnhancedAliasHeader(emptyMod),
       null,
       "returns null when cache.data is null",
     );
 
-    const spriteMod = new types_mod.model_t();
+    const spriteMod = new types_mod.Model();
     spriteMod.type = types_mod.mod_sprite;
-    spriteMod.cache.data = new types_mod.msprite_t();
+    spriteMod.cache.data = new types_mod.MSprite();
     assertEqual(
-      alias_mod.Mod_EnhancedAliasHeader(spriteMod),
+      alias_mod.modEnhancedAliasHeader(spriteMod),
       null,
       "returns null for non-alias sprite cache data",
     );
@@ -525,9 +525,9 @@ Deno.test("Mod_LoadAliasModel rejects invalid skin dimensions, group counts, and
   console.error = () => {};
 
   function loadRaw(bytes) {
-    const mod = new types_mod.model_t();
+    const mod = new types_mod.Model();
     mod.name = "progs/__bad_alias.mdl";
-    alias_mod.Mod_LoadAliasModel(mod, bytes.buffer);
+    alias_mod.modLoadAliasModel(mod, bytes.buffer);
   }
 
   try {

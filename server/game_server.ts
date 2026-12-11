@@ -69,8 +69,8 @@ import {
   svs,
   teamplay,
 } from "../src/core/server/server.ts";
-import { Mod_Init, R_InitTextures } from "../src/core/model/model.ts";
-import { Mod_SetLoadClientAssets } from "../src/core/model/mod_shared.ts";
+import { modInit, rInitTextures } from "../src/core/model/model.ts";
+import { modSetLoadClientAssets } from "../src/core/model/mod_shared.ts";
 import { netInit } from "../src/core/net/net_main.ts";
 import { netDrivers } from "../src/core/net/net.ts";
 import { netState } from "../src/core/net/net_state.ts";
@@ -478,7 +478,7 @@ async function Host_Init_Server() {
   // connects no local client, and no client module loads
   // No renderer and no client: models load without client assets
   // (docs/design/engine-interfaces.md 2.2; was r_scene.isDedicated)
-  Mod_SetLoadClientAssets(false);
+  modSetLoadClientAssets(false);
 
   // Set max clients BEFORE netInit so that it allows enough sockets
   svs.maxclients = CONFIG.maxClients;
@@ -576,8 +576,8 @@ async function Host_Init_Server() {
 
   // Initialize server systems
   prInit(game.progs);
-  Mod_Init();
-  R_InitTextures();
+  modInit();
+  rInitTextures();
   svInit();
 
   // The 2021 re-release QuakeC reads and writes these every frame. Host_InitLocal

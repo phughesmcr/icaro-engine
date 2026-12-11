@@ -1,6 +1,6 @@
 /**
- * Quake `.spr` sprite model parser (`Mod_LoadSpriteModel`), decoding single
- * sprite frames and animated frame groups into an `msprite_t` with header and
+ * Quake `.spr` sprite model parser (`modLoadSpriteModel`), decoding single
+ * sprite frames and animated frame groups into an `MSprite` with header and
  * buffer bounds validation.
  *
  * Frame textures are uploaded through `mod_shared.ts` (`gl_model_upload.ts`);
@@ -15,19 +15,19 @@
 
 import {
   mod_sprite,
-  type model_t,
-  msprite_t,
-  mspriteframe_t,
-  mspriteframedesc_t,
-  mspritegroup_t,
+  type Model,
+  MSprite,
+  MSpriteFrame,
+  MSpriteFrameDesc,
+  MSpriteGroup,
   SPR_GROUP,
   SPR_SINGLE,
   SPRITE32_VERSION,
   SPRITE_VERSION,
-  type spriteframetype_t,
+  type SpriteFrameType,
 } from "./mod_types.ts";
 import { glLoadSpriteRGBA, glLoadTexture } from "./mod_shared.ts";
-import { model_state } from "./model_state.ts";
+import { modelState } from "./model_state.ts";
 import { sysError } from "../../platform/sys.ts";
 import { comHostError, conPrintf } from "../common/common.ts";
 
@@ -38,7 +38,7 @@ const SIZEOF_DSPRITEGROUP = 4;
 const SIZEOF_DSPRITEINTERVAL = 4;
 
 interface SpriteLoadContext {
-  readonly mod: model_t;
+  readonly mod: Model;
   readonly view: DataView;
   readonly bytes: Uint8Array;
   readonly byteLength: number;
@@ -46,11 +46,12 @@ interface SpriteLoadContext {
   readonly texelBytes: 1 | 4;
 }
 
-function Mod_LoadSpriteFrame(
+/** @see WinQuake/gl_model.c Mod_LoadSpriteFrame */
+function modLoadSpriteFrame(
   ctx: SpriteLoadContext,
   offset: number,
   framenum: number,
-): { frame: mspriteframe_t; nextOffset: number } {
+): { frame: MSpriteFrame; nextOffset: number } {
   const { mod, view, bytes, byteLength, texelBytes } = ctx;
 
   // dspriteframe_t: int origin[2], int width, int height = 16 bytes
@@ -82,7 +83,7 @@ function Mod_LoadSpriteFrame(
     );
   }
 
-  const pspriteframe = new mspriteframe_t();
+  const pspriteframe = new MSpriteFrame();
   pspriteframe.width = width;
   pspriteframe.height = height;
   pspriteframe.up = origin1;
@@ -92,18 +93,19 @@ function Mod_LoadSpriteFrame(
 
   const name = mod.name + "_" + framenum;
   const pixelData = bytes.subarray(pixelOffset, nextOffset);
-  pspriteframe.gl_texturenum = texelBytes === 4 ?
+  pspriteframe.glTextureNum = texelBytes === 4 ?
     glLoadSpriteRGBA(name, width, height, pixelData) :
     glLoadTexture(name, width, height, pixelData, true, true, false);
 
   return { frame: pspriteframe, nextOffset };
 }
 
-function Mod_LoadSpriteGroup(
+/** @see WinQuake/gl_model.c Mod_LoadSpriteGroup */
+function modLoadSpriteGroup(
   ctx: SpriteLoadContext,
   offset: number,
   framenum: number,
-): { frame: mspritegroup_t; nextOffset: number } {
+): { frame: MSpriteGroup; nextOffset: number } {
   const { mod, view, byteLength } = ctx;
 
   // dspritegroup_t: int numframes = 4 bytes
@@ -126,7 +128,7 @@ function Mod_LoadSpriteGroup(
     );
   }
 
-  const pspritegroup = new mspritegroup_t();
+  const pspritegroup = new MSpriteGroup();
   pspritegroup.numframes = numframes;
   pspritegroup.intervals = new Float32Array(numframes);
 
@@ -140,11 +142,11 @@ function Mod_LoadSpriteGroup(
     intervalOfs += SIZEOF_DSPRITEINTERVAL;
   }
 
-  pspritegroup.frames = new Array<mspriteframe_t>(numframes);
+  pspritegroup.frames = new Array<MSpriteFrame>(numframes);
   let ptemp = intervalsEnd;
 
   for (let i = 0; i < numframes; i++) {
-    const result = Mod_LoadSpriteFrame(ctx, ptemp, framenum * 100 + i);
+    const result = modLoadSpriteFrame(ctx, ptemp, framenum * 100 + i);
     pspritegroup.frames[i] = result.frame;
     ptemp = result.nextOffset;
   }
@@ -153,11 +155,12 @@ function Mod_LoadSpriteGroup(
 }
 
 /**
- * Parses a Quake `.spr` binary buffer into an `msprite_t`, attaches it to
+ * Parses a Quake `.spr` binary buffer into an `MSprite`, attaches it to
  * `mod.cache.data`, computes sprite bounds, and uploads frame textures when a
- * renderer uploader is bound (`WinQuake/gl_model.c` `Mod_LoadSpriteModel`).
+ * renderer uploader is bound.
+ * @see WinQuake/gl_model.c Mod_LoadSpriteModel
  */
-export function Mod_LoadSpriteModel(mod: model_t, buffer: ArrayBuffer): void {
+export function modLoadSpriteModel(mod: Model, buffer: ArrayBuffer): void {
   const byteLength = buffer.byteLength;
   if (byteLength < SIZEOF_DSPRITE) {
     comHostError(
@@ -171,7 +174,7 @@ export function Mod_LoadSpriteModel(mod: model_t, buffer: ArrayBuffer): void {
 
   // dsprite_t: int ident, int version, int type, float boundingradius,
   //            int width, int height, int numframes, float beamlength,
-  //            synctype_t synctype = 36 bytes
+  //            SyncType synctype = 36 bytes
   const version = view.getInt32(4, true);
   if (version !== SPRITE_VERSION && version !== SPRITE32_VERSION) {
     // QSS: "Spike -- made this more tolerant": warn and carry on with a
@@ -182,7 +185,7 @@ export function Mod_LoadSpriteModel(mod: model_t, buffer: ArrayBuffer): void {
       version,
       SPRITE_VERSION,
     );
-    mod.cache.data = new msprite_t();
+    mod.cache.data = new MSprite();
     mod.mins.fill(0);
     mod.maxs.fill(0);
     mod.numframes = 0;
@@ -195,7 +198,7 @@ export function Mod_LoadSpriteModel(mod: model_t, buffer: ArrayBuffer): void {
     sysError("Mod_LoadSpriteModel: Invalid # of frames: " + numframes);
   }
 
-  const psprite = new msprite_t();
+  const psprite = new MSprite();
   mod.cache.data = psprite;
 
   psprite.type = view.getInt32(8, true);
@@ -212,7 +215,7 @@ export function Mod_LoadSpriteModel(mod: model_t, buffer: ArrayBuffer): void {
   mod.maxs[2] = (psprite.maxheight / 2) | 0;
 
   mod.numframes = numframes;
-  psprite.frames = new Array<mspriteframedesc_t>(numframes);
+  psprite.frames = new Array<MSpriteFrameDesc>(numframes);
 
   const ctx: SpriteLoadContext = {
     mod,
@@ -222,9 +225,9 @@ export function Mod_LoadSpriteModel(mod: model_t, buffer: ArrayBuffer): void {
     texelBytes: version === SPRITE32_VERSION ? 4 : 1,
   };
 
-  // Keep model_state.loadmodel synchronized for gl_model_upload.ts glLoadTexture.
-  const prevLoadModel = model_state.loadmodel;
-  model_state.loadmodel = mod;
+  // Keep modelState.loadmodel synchronized for gl_model_upload.ts glLoadTexture.
+  const prevLoadModel = modelState.loadmodel;
+  modelState.loadmodel = mod;
   try {
     let pos = SIZEOF_DSPRITE;
 
@@ -236,16 +239,16 @@ export function Mod_LoadSpriteModel(mod: model_t, buffer: ArrayBuffer): void {
       }
 
       const rawFrameType = view.getInt32(pos, true);
-      const frametype: spriteframetype_t = rawFrameType === SPR_SINGLE ?
+      const frametype: SpriteFrameType = rawFrameType === SPR_SINGLE ?
         SPR_SINGLE :
         SPR_GROUP;
 
-      const fdesc = new mspriteframedesc_t();
+      const fdesc = new MSpriteFrameDesc();
       fdesc.type = frametype;
 
       switch (frametype) {
         case SPR_SINGLE: {
-          const result = Mod_LoadSpriteFrame(
+          const result = modLoadSpriteFrame(
             ctx,
             pos + SIZEOF_DSPRITEFRAMETYPE,
             i,
@@ -255,7 +258,7 @@ export function Mod_LoadSpriteModel(mod: model_t, buffer: ArrayBuffer): void {
           break;
         }
         case SPR_GROUP: {
-          const result = Mod_LoadSpriteGroup(
+          const result = modLoadSpriteGroup(
             ctx,
             pos + SIZEOF_DSPRITEFRAMETYPE,
             i,
@@ -275,6 +278,6 @@ export function Mod_LoadSpriteModel(mod: model_t, buffer: ArrayBuffer): void {
 
     mod.type = mod_sprite;
   } finally {
-    model_state.loadmodel = prevLoadModel;
+    modelState.loadmodel = prevLoadModel;
   }
 }

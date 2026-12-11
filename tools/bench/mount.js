@@ -22,7 +22,7 @@ import {
  * Starts the engine and mounts the content args ask for. -base names a folder
  * of the data folder (gamedata/data_dir.ts), else the repository's data is used;
  * -rogue, -hipnotic and -game <dir> mount game directories on top. setup runs
- * after cbufInit, before any pak is added: cmdInit, Mod_Init and whatever
+ * after cbufInit, before any pak is added: cmdInit, modInit and whatever
  * else the benchmark needs. Returns id1's pak0.pak.
  */
 export async function bench_mount(args, setup) {

@@ -1,6 +1,6 @@
 /**
  * BSP format discriminants (`BSP_FORMAT_29`, `BSP_FORMAT_2PSB`,
- * `BSP_FORMAT_BSP2`), lump/load-context descriptors (`lump_t`,
+ * `BSP_FORMAT_BSP2`), lump/load-context descriptors (`Lump`,
  * `BspLoadContext`), and Quakespasm-Spiked BSPX extension lump-table parsing
  * (`parseBspxTable`, `findBspxLump`).
  *
@@ -13,7 +13,7 @@
  */
 
 import { HEADER_LUMPS, LUMP_ENTITIES } from "./bspfile.ts";
-import type { model_t } from "./mod_types.ts";
+import type { Model } from "./mod_types.ts";
 import { readString } from "./model_cache.ts";
 
 /** Standard Quake BSP29 format discriminant (`version === 29`). */
@@ -39,8 +39,11 @@ export function assertNeverFormat(format: never): never {
   throw new Error("Unexpected BSP format: " + String(format));
 }
 
-/** Standard BSP header directory entry (`bspfile.h` `lump_t`) or BSPX lump span. */
-export interface lump_t {
+/**
+ * Standard BSP header directory entry or BSPX lump span.
+ * @see WinQuake/bspfile.h lump_t
+ */
+export interface Lump {
   /** Byte offset of the lump from the start of the `.bsp` buffer. */
   readonly fileofs: number;
   /** Byte length of the lump. */
@@ -49,8 +52,8 @@ export interface lump_t {
 
 /** Explicit context threaded through BSP lump and external-asset loaders. */
 export interface BspLoadContext {
-  /** Target brush `model_t` being populated. */
-  readonly mod: model_t;
+  /** Target brush `Model` being populated. */
+  readonly mod: Model;
   /** Raw `.bsp` file bytes. */
   readonly bytes: Uint8Array;
   /** Little-endian `DataView` over `bytes`. */
@@ -58,9 +61,9 @@ export interface BspLoadContext {
   /** Decoded BSP format (`BSP_FORMAT_29`, `BSP_FORMAT_2PSB`, or `BSP_FORMAT_BSP2`). */
   readonly format: BspFormat;
   /** Standard `HEADER_LUMPS` directory entries from the BSP header. */
-  readonly lumps: readonly lump_t[];
+  readonly lumps: readonly Lump[];
   /** Parsed BSPX extension lump table, or `null` when absent or invalid. */
-  readonly bspxLumps: ReadonlyMap<string, lump_t> | null;
+  readonly bspxLumps: ReadonlyMap<string, Lump> | null;
 }
 
 /** Optional diagnostic callback invoked for misaligned standard or BSPX lumps. */
@@ -84,10 +87,10 @@ const SIZEOF_BSPX_LUMP = 32;
 export function parseBspxTable(
   bytes: Uint8Array,
   view: DataView,
-  lumps: readonly lump_t[],
+  lumps: readonly Lump[],
   modName = "",
   onDiag?: BspxDiagCallback,
-): ReadonlyMap<string, lump_t> | null {
+): ReadonlyMap<string, Lump> | null {
   const filelen = Math.min(bytes.byteLength, view.byteLength);
   if (lumps.length < HEADER_LUMPS) {
     return null;
@@ -136,7 +139,7 @@ export function parseBspxTable(
     return null;
   }
 
-  const table = new Map<string, lump_t>();
+  const table = new Map<string, Lump>();
   for (let i = 0; i < numlumps; i++) {
     const e = alignedOffs + 8 + i * SIZEOF_BSPX_LUMP;
     const name = readString(bytes, e, 24);
@@ -165,7 +168,7 @@ export function parseBspxTable(
 export function findBspxLump(
   ctx: BspLoadContext,
   name: string,
-): lump_t | null {
+): Lump | null {
   if (ctx.bspxLumps === null) {
     return null;
   }

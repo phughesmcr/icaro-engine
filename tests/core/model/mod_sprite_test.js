@@ -108,8 +108,8 @@ function loadSprViaPack(bytes) {
     files: [{ name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
   });
-  const mod = model_mod.Mod_ForName(name, true);
-  return { mod, sprite: model_mod.Mod_Extradata(mod) };
+  const mod = model_mod.modForName(name, true);
+  return { mod, sprite: model_mod.modExtradata(mod) };
 }
 
 Deno.test("Mod_LoadSpriteModel decodes SPR_SINGLE frames, header fields, bounds, and textures", () => {
@@ -162,20 +162,20 @@ Deno.test("Mod_LoadSpriteModel decodes SPR_SINGLE frames, header fields, bounds,
   assertEqual(frame.right, 4, "frame right");
   assertEqual(frame.up, 3, "frame up");
   assertEqual(frame.down, -1, "frame down");
-  assertEqual(frame.gl_texturenum !== null, true, "texture uploaded");
-  assertEqual(frame.gl_texturenum.name, mod.name + "_0", "texture name");
+  assertEqual(frame.glTextureNum !== null, true, "texture uploaded");
+  assertEqual(frame.glTextureNum.name, mod.name + "_0", "texture name");
   assertEqual(
-    frame.gl_texturenum.image.data[3],
+    frame.glTextureNum.image.data[3],
     0,
     "index 255 pixel is transparent",
   );
   assertEqual(
-    frame.gl_texturenum.image.data[7],
+    frame.glTextureNum.image.data[7],
     255,
     "non-255 pixel is opaque",
   );
   assertEqual(
-    mod._threeTextures.has(frame.gl_texturenum),
+    mod._threeTextures.has(frame.glTextureNum),
     true,
     "texture registered on mod._threeTextures",
   );
@@ -221,12 +221,12 @@ Deno.test("Mod_LoadSpriteModel decodes SPR_GROUP multi-frame intervals and mixed
   assertEqual(group.frames[1].width, 6, "subframe 1 width");
   assertEqual(group.frames[2].width, 4, "subframe 2 width");
   assertEqual(
-    group.frames[0].gl_texturenum.name,
+    group.frames[0].glTextureNum.name,
     mod.name + "_100",
     "subframe 0 texture name",
   );
   assertEqual(
-    group.frames[2].gl_texturenum.name,
+    group.frames[2].glTextureNum.name,
     mod.name + "_102",
     "subframe 2 texture name",
   );
@@ -258,8 +258,8 @@ Deno.test("Mod_LoadSpriteModel loads metadata cleanly on dedicated servers witho
   assertEqual(sprite.type, types_mod.SPR_FACING_UPRIGHT, "sprite.type");
   assertEqual(sprite.frames[0].type, types_mod.SPR_GROUP, "group frame");
   const group = sprite.frames[0].frameptr;
-  assertEqual(group.frames[0].gl_texturenum, null, "no texture in dedicated");
-  assertEqual(group.frames[1].gl_texturenum, null, "no texture in dedicated");
+  assertEqual(group.frames[0].glTextureNum, null, "no texture in dedicated");
+  assertEqual(group.frames[1].glTextureNum, null, "no texture in dedicated");
   assertEqual(mod._threeTextures.size, 0, "no GPU textures tracked");
 });
 
@@ -272,34 +272,34 @@ Deno.test("Mod_LoadSpriteModel works when called directly and restores model_sta
       height: 4,
     }],
   });
-  const mod = new types_mod.model_t();
+  const mod = new types_mod.Model();
   mod.name = "progs/direct_sprite.spr";
 
-  const sentinel = new types_mod.model_t();
+  const sentinel = new types_mod.Model();
   sentinel.name = "sentinel";
-  const prev = state_mod.model_state.loadmodel;
-  state_mod.model_state.loadmodel = sentinel;
+  const prev = state_mod.modelState.loadmodel;
+  state_mod.modelState.loadmodel = sentinel;
   try {
-    sprite_mod.Mod_LoadSpriteModel(mod, bytes.buffer);
+    sprite_mod.modLoadSpriteModel(mod, bytes.buffer);
     assertEqual(
-      state_mod.model_state.loadmodel,
+      state_mod.modelState.loadmodel,
       sentinel,
       "loadmodel restored after direct load",
     );
     assertEqual(mod.type, types_mod.mod_sprite, "mod.type set");
     const frame = mod.cache.data.frames[0].frameptr;
     assertEqual(
-      frame.gl_texturenum.name,
+      frame.glTextureNum.name,
       "progs/direct_sprite.spr_0",
       "frame name uses passed mod.name",
     );
     assertEqual(
-      mod._threeTextures.has(frame.gl_texturenum),
+      mod._threeTextures.has(frame.glTextureNum),
       true,
       "texture attached to mod._threeTextures",
     );
   } finally {
-    state_mod.model_state.loadmodel = prev;
+    state_mod.modelState.loadmodel = prev;
   }
 });
 
@@ -326,11 +326,11 @@ Deno.test("Mod_LoadSpriteModel loads a 32-bit sprite's RGBA frames, as Quakespas
   });
   const { sprite } = loadSprViaPack(bytes);
 
-  const red = sprite.frames[0].frameptr.gl_texturenum.image.data;
+  const red = sprite.frames[0].frameptr.glTextureNum.image.data;
   assertEqual([...red.slice(0, 4)].join(), "255,0,0,128", "alpha is kept");
   assertEqual(red[7], 0, "transparent texel");
   assertEqual(red[4], 255, "transparent texel takes its neighbour's colour");
-  const green = sprite.frames[1].frameptr.gl_texturenum.image.data;
+  const green = sprite.frames[1].frameptr.glTextureNum.image.data;
   assertEqual(green[1], 255, "the second frame starts after 4 bytes a texel");
 });
 
@@ -350,21 +350,21 @@ Deno.test("Mod_LoadSpriteModel warns about another version and loads no frames",
 
 Deno.test("Mod_LoadSpriteModel validates header, version, intervals, and buffer bounds", () => {
   const makeMod = (name) => {
-    const m = new types_mod.model_t();
+    const m = new types_mod.Model();
     m.name = name;
     return m;
   };
 
   assertThrows(
     () =>
-      sprite_mod.Mod_LoadSpriteModel(makeMod("short.spr"), new ArrayBuffer(20)),
+      sprite_mod.modLoadSpriteModel(makeMod("short.spr"), new ArrayBuffer(20)),
     /^Host_Error: .*truncated/,
     "header shorter than 36 bytes",
   );
 
   // As in C, the loader takes any type; the renderer skips one it doesn't know
   const oddType = makeMod("oddtype.spr");
-  sprite_mod.Mod_LoadSpriteModel(
+  sprite_mod.modLoadSpriteModel(
     oddType,
     buildSpr({
       type: 99,
@@ -380,7 +380,7 @@ Deno.test("Mod_LoadSpriteModel validates header, version, intervals, and buffer 
 
   assertThrows(
     () =>
-      sprite_mod.Mod_LoadSpriteModel(
+      sprite_mod.modLoadSpriteModel(
         makeMod("zeroframes.spr"),
         buildSpr({ numframesOverride: 0 }).buffer,
       ),
@@ -391,7 +391,7 @@ Deno.test("Mod_LoadSpriteModel validates header, version, intervals, and buffer 
   // Truncated before frame type
   assertThrows(
     () =>
-      sprite_mod.Mod_LoadSpriteModel(
+      sprite_mod.modLoadSpriteModel(
         makeMod("trunc_ft.spr"),
         buildSpr({ numframesOverride: 1 }).buffer,
       ),
@@ -410,7 +410,7 @@ Deno.test("Mod_LoadSpriteModel validates header, version, intervals, and buffer 
   });
   assertThrows(
     () =>
-      sprite_mod.Mod_LoadSpriteModel(
+      sprite_mod.modLoadSpriteModel(
         makeMod("trunc_pix.spr"),
         validSingle.buffer.slice(0, validSingle.byteLength - 4),
       ),
@@ -429,7 +429,7 @@ Deno.test("Mod_LoadSpriteModel validates header, version, intervals, and buffer 
   });
   new DataView(negDim.buffer).setInt32(36 + 4 + 8, -4, true);
   assertThrows(
-    () => sprite_mod.Mod_LoadSpriteModel(makeMod("negdim.spr"), negDim.buffer),
+    () => sprite_mod.modLoadSpriteModel(makeMod("negdim.spr"), negDim.buffer),
     /invalid dimensions/,
     "negative width",
   );
@@ -449,7 +449,7 @@ Deno.test("Mod_LoadSpriteModel validates header, version, intervals, and buffer 
   });
   assertThrows(
     () =>
-      sprite_mod.Mod_LoadSpriteModel(makeMod("badiv.spr"), badInterval.buffer),
+      sprite_mod.modLoadSpriteModel(makeMod("badiv.spr"), badInterval.buffer),
     /interval<=0/,
     "non-positive group interval",
   );
@@ -469,7 +469,7 @@ Deno.test("Mod_LoadSpriteModel validates header, version, intervals, and buffer 
   });
   assertThrows(
     () =>
-      sprite_mod.Mod_LoadSpriteModel(
+      sprite_mod.modLoadSpriteModel(
         makeMod("trunc_grp.spr"),
         validGroup.buffer.slice(0, 36 + 4 + 4 + 4), // stops mid-intervals
       ),

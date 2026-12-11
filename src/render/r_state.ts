@@ -14,7 +14,7 @@
 
 import type { PerspectiveCamera, Scene } from "three";
 import type { Entity } from "../core/common/engine_defs.ts";
-import type { mleaf_t, mplane_t } from "../core/model/mod_types.ts";
+import type { MLeaf, MPlane } from "../core/model/mod_types.ts";
 
 /**
  * r_part.c MAX_PARTICLES: the default particle pool size. R_InitParticles
@@ -59,11 +59,11 @@ interface RState {
   currenttexture: number;
   mirror: boolean;
   /** @see WinQuake/gl_rmain.c mirror_plane */
-  mirrorPlane: mplane_t | null;
+  mirrorPlane: MPlane | null;
   /** @see WinQuake/gl_rmain.c r_viewleaf */
-  rViewLeaf: mleaf_t | null;
+  rViewLeaf: MLeaf | null;
   /** @see WinQuake/gl_rmain.c r_oldviewleaf */
-  rOldViewLeaf: mleaf_t | null;
+  rOldViewLeaf: MLeaf | null;
   gldepthmin: number;
   gldepthmax: number;
   glx: number;
@@ -95,7 +95,7 @@ interface RState {
 
   /** @see WinQuake/gl_rlight.c r_dlightframecount */
   rDlightFrameCount: number;
-  lightplane: mplane_t | null;
+  lightplane: MPlane | null;
 
   // r_part.c
 

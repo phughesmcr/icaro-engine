@@ -18,7 +18,7 @@ import {
 } from "../../platform/ports/input_port.ts";
 import { type Edict, prGetString } from "../progs/progs.ts";
 import { qcvm } from "../progs/progs_state.ts";
-import type { model_t } from "../model/mod_types.ts";
+import type { Model } from "../model/mod_types.ts";
 import type { NavGraph } from "./nav.ts";
 
 // TYPES
@@ -380,7 +380,7 @@ export function Agent_CenterHook(str: string): void {
     Agent_PushEvent("center: " + text);
   }
 }
-let mapname_model: model_t | null = null;
+let mapname_model: Model | null = null;
 let mapname = "";
 export function Agent_MapName(): string {
   if (cl.worldmodel === null || cls.state !== ca_connected) {

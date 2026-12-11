@@ -7,10 +7,10 @@
 import * as THREE from "three";
 import { rState } from "./r_state.ts";
 import type {
-  mleaf_t,
-  model_t,
-  msurface_t,
-  texture_t,
+  MLeaf,
+  Model,
+  MSurface,
+  Texture,
 } from "../core/model/mod_types.ts";
 import type { SkySurface } from "./glquake.ts";
 
@@ -23,9 +23,9 @@ interface TurbGeometryCache {
 /**
  * A surface with what the surface code caches on it: the water and sky geometry
  * built once, and the meshes that draw it. Every field is optional, so an
- * msurface_t assigns to it.
+ * MSurface assigns to it.
  */
-export type RenderSurface = msurface_t & {
+export type RenderSurface = MSurface & {
   _waterGeoCache?: TurbGeometryCache | null;
   _skyGeoCache?: TurbGeometryCache | null;
   _skyGeoCache2?: TurbGeometryCache | null;
@@ -37,14 +37,14 @@ export type RenderSurface = msurface_t & {
 };
 
 /** A world texture with the batch key rCollectWorldBatchGroups gives it. */
-export type BatchTexture = texture_t & { _buildId?: number };
+export type BatchTexture = Texture & { _buildId?: number };
 
 /** A world batch instance and the leaves whose visibility shows it. */
 export interface WorldInstanceVis {
   batch: THREE.BatchedMesh;
   batchIndex: number;
   instanceId: number;
-  leaves: mleaf_t[];
+  leaves: MLeaf[];
 }
 
 // Three.js geometry cache for BSP surfaces
@@ -126,7 +126,7 @@ function rDisposeTurbSkyGeometry(): void {
   _turbSkySurfaces.clear();
 }
 
-// Batch key for each texture_t, assigned on first use (was Math.random())
+// Batch key for each Texture, assigned on first use (was Math.random())
 let _batchBuildId = 0;
 
 /** The batch key of t (rCollectWorldBatchGroups, rCollectWaterBatchGroups). */
@@ -135,10 +135,10 @@ export function rBatchTextureId(t: BatchTexture): number {
 }
 
 // leaf -> its index in the model, for rCollectWorldBatchGroups
-export const _leafNumbers = new Map<mleaf_t, number>();
+export const _leafNumbers = new Map<MLeaf, number>();
 
 /** Fills _leafNumbers for worldmodel (and rSurfaceOrder). */
-export function rNumberLeaves(worldmodel: model_t): void {
+export function rNumberLeaves(worldmodel: Model): void {
   _leafNumbers.clear();
   for (let i = 1; i <= worldmodel.numleafs; i++) {
     _leafNumbers.set(worldmodel.leafs![i], i);
@@ -150,6 +150,6 @@ export function rNumberLeaves(worldmodel: model_t): void {
  * number of the first leaf (rBuildWorldMeshes lists them in leaf order) times
  * 2^24, plus k.
  */
-export function rSurfaceOrder(leaves: mleaf_t[], k: number): number {
+export function rSurfaceOrder(leaves: MLeaf[], k: number): number {
   return (_leafNumbers.get(leaves[0]) ?? 0) * 16777216 + k;
 }

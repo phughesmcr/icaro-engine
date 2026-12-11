@@ -171,7 +171,7 @@ Deno.test("the view* commands step a viewthing through its model frames", () => 
     assertEqual(thing.v.frame, 1, "frame unchanged on failure");
 
     // viewmodel: swaps the viewthing's precache slot and resets its frame
-    const mdl = shared_mod.Mod_FindName("progs/viewtest.mdl");
+    const mdl = shared_mod.modFindName("progs/viewtest.mdl");
     mdl.needload = false;
     mdl.type = types_mod.mod_alias;
     mdl.numframes = 2;

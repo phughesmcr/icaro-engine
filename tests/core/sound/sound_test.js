@@ -102,7 +102,7 @@ Deno.test("ambient_level 0 stops the ambient loops, and they come back at their 
   const oldLevel = cvar.cvarVariableString("ambient_level");
   const leaf = {
     contents: -1,
-    ambient_sound_level: new Uint8Array([255, 0, 0, 0]),
+    ambientSoundLevel: new Uint8Array([255, 0, 0, 0]),
   };
   const v = new Float32Array(3);
   // the client's SoundListener (cl_frame.ts), with a one-leaf world

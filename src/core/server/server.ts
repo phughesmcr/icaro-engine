@@ -18,7 +18,7 @@ import {
 } from "../common/protocol_defs.ts";
 import { SizeBuf } from "../common/common.ts";
 import type { Edict } from "../progs/progs.ts";
-import type { model_t } from "../model/mod_types.ts";
+import type { Model } from "../model/mod_types.ts";
 import type { NetSocket } from "../net/net.ts";
 import { serverContext } from "../host/server_context.ts";
 import { Cvar } from "../console/cvar_registry.ts";
@@ -128,10 +128,10 @@ export class Server {
   declare lastchecktime: number;
   declare name: string;
   declare modelname: string;
-  declare worldmodel: model_t | null;
+  declare worldmodel: Model | null;
   /** @see WinQuake/server.h server_t.model_precache */
   declare modelPrecache: (string | null)[];
-  declare models: (model_t | null)[];
+  declare models: (Model | null)[];
   /** @see WinQuake/server.h server_t.sound_precache */
   declare soundPrecache: (string | null)[];
   /**

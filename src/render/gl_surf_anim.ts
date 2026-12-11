@@ -9,7 +9,7 @@ import * as THREE from "three";
 import { sysError } from "../platform/sys.ts";
 import { glUpdateWorldMaterialTextures } from "./gl_materials.ts";
 import { r_bound } from "../core/draw/r_bind.ts";
-import type { texture_t } from "../core/model/mod_types.ts";
+import type { Texture } from "../core/model/mod_types.ts";
 
 /**
  * rWarpTime: the clock for water turbulence and the sky scroll. id uses
@@ -67,9 +67,9 @@ type AnimatedMaterial = THREE.Material & {
  * @see WinQuake/gl_rsurf.c R_TextureAnimation
  */
 export function rTextureAnimation(
-  base: texture_t,
+  base: Texture,
   entityFrame: number,
-): texture_t {
+): Texture {
   rReadFrameClock();
   return rTextureAnimationFrame(base, entityFrame);
 }
@@ -79,27 +79,27 @@ export function rTextureAnimation(
  * and per-frame loops call this, after one read for the whole frame.
  */
 export function rTextureAnimationFrame(
-  base: texture_t,
+  base: Texture,
   entityFrame: number,
-): texture_t {
+): Texture {
   let count;
 
   if (entityFrame != null && entityFrame !== 0) {
-    if (base.alternate_anims != null) {
-      base = base.alternate_anims;
+    if (base.alternateAnims != null) {
+      base = base.alternateAnims;
     }
   }
 
-  if (base.anim_total === 0) {
+  if (base.animTotal === 0) {
     return base;
   }
 
   // rClock[0] is 0 until a frame is bound
-  const reletive = ((rClock[0] * 10) | 0) % base.anim_total;
+  const reletive = ((rClock[0] * 10) | 0) % base.animTotal;
 
   count = 0;
-  while (base.anim_min > reletive || base.anim_max <= reletive) {
-    base = base.anim_next!; // null is the broken cycle below
+  while (base.animMin > reletive || base.animMax <= reletive) {
+    base = base.animNext!; // null is the broken cycle below
     if (base == null) {
       sysError("R_TextureAnimation: broken cycle");
     }
@@ -113,7 +113,7 @@ export function rTextureAnimationFrame(
 
 export function rUpdateAnimatedMaterial(
   material: AnimatedMaterial,
-  baseTexture: texture_t,
+  baseTexture: Texture,
   entityFrame = 0,
 ): boolean {
   rReadFrameClock();
@@ -123,14 +123,13 @@ export function rUpdateAnimatedMaterial(
 /** rUpdateAnimatedMaterial on the clock rReadFrameClock last read. */
 export function rUpdateAnimatedMaterialFrame(
   material: AnimatedMaterial,
-  baseTexture: texture_t,
+  baseTexture: Texture,
   entityFrame: number,
 ): boolean {
   const animatedTexture = rTextureAnimationFrame(baseTexture, entityFrame);
-  const diffuse =
-    animatedTexture != null && animatedTexture.gl_texture != null ?
-      animatedTexture.gl_texture :
-      baseTexture.gl_texture;
+  const diffuse = animatedTexture != null && animatedTexture.glTexture != null ?
+    animatedTexture.glTexture :
+    baseTexture.glTexture;
 
   if (material.userData?.quakeWorld !== undefined) {
     const fullbright = diffuse != null && diffuse._fullbright != null ?

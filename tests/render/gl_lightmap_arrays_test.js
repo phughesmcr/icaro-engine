@@ -25,10 +25,10 @@ function bigWorld(count) {
     name: "brick",
     width: 8,
     height: 8,
-    anim_total: 0,
-    anim_next: null,
-    alternate_anims: null,
-    gl_texture: glTexture,
+    animTotal: 0,
+    animNext: null,
+    alternateAnims: null,
+    glTexture,
   };
   const texinfo = {
     vecs: [new Float32Array([1, 0, 0, 0]), new Float32Array([0, 1, 0, 0])],
@@ -53,13 +53,13 @@ function bigWorld(count) {
         (gl_lightmap.BLOCK_WIDTH - 6) * 16,
       ]),
       styles: new Uint8Array([255, 255, 255, 255]),
-      cached_dlight: false,
+      cachedDlight: false,
       dlightframe: -1,
       dlightbits: new Uint32Array(2),
       samples: null,
       lightmaptexturenum: 0,
-      light_s: 0,
-      light_t: 0,
+      lightS: 0,
+      lightT: 0,
     });
   }
   const leaf = {

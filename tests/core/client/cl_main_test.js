@@ -17,7 +17,7 @@ const {
 const { mod_brush, mod_alias } = await import(
   "../../../src/core/model/mod_types.ts"
 );
-const { Mod_FindName } = await import(
+const { modFindName } = await import(
   "../../../src/core/model/mod_shared.ts"
 );
 const { sv } = await import("../../../src/core/server/server.ts");
@@ -51,8 +51,8 @@ const { clKeepaliveMessage } = await import(
 );
 
 Deno.test("remote client state changes invalidate map-owned models", () => {
-  const brush = Mod_FindName("__test_remote_clear_brush.bsp");
-  const alias = Mod_FindName("__test_remote_clear_alias.mdl");
+  const brush = modFindName("__test_remote_clear_brush.bsp");
+  const alias = modFindName("__test_remote_clear_alias.mdl");
   const oldActive = sv.active;
   const oldSignon = cls.signon;
   const oldBrushType = brush.type;

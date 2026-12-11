@@ -4,7 +4,7 @@
  * traversal, texture fallback initialization, and format-loader dispatch.
  *
  * Imports no ambient singletons so tests and multi-instance hosts can create
- * isolated caches without touching `defaultModelCache` or global `model_state`.
+ * isolated caches without touching `defaultModelCache` or global `modelState`.
  *
  * Origin: WinQuake/gl_model.c; WinQuake/gl_rmisc.c; QuakeSpasm Quake/gl_model.c; Ironwail Quake/gl_model.c
  *
@@ -14,23 +14,23 @@
 import { MIPLEVELS } from "./bspfile.ts";
 import type { GpuTexture, ModelUploader } from "../draw/render_port.ts";
 import {
-  type aliashdr_t,
+  type AliasHdr,
   IDPOLYHEADER,
   IDSPRITEHEADER,
   isLeafNode,
-  type mleaf_t,
-  type mnode_t,
+  type MLeaf,
+  type MNode,
   mod_alias,
   mod_brush,
   mod_ext_invalid,
   mod_sprite,
-  model_t,
+  Model,
   type ModelCacheData,
-  type mplane_t,
-  type msurface_t,
-  texture_t,
+  type MPlane,
+  type MSurface,
+  Texture,
 } from "./mod_types.ts";
-import { createModelState, type model_state_t } from "./model_state.ts";
+import { createModelState, type ModelState } from "./model_state.ts";
 
 // Model formats Quakespasm-Spiked knows and this engine doesn't load, by
 // their first four bytes (Quake/gl_model.c Mod_LoadModel)
@@ -59,7 +59,7 @@ const UNSUPPORTED_FORMATS = new Map<number, string>(
 /** Maximum number of cached model slots allowed in a `ModelCache`. */
 export const MAX_MOD_KNOWN: number = 2048;
 
-/** Number of `model_t` slots pre-allocated when a `ModelCache` is constructed. */
+/** Number of `Model` slots pre-allocated when a `ModelCache` is constructed. */
 const INITIAL_MOD_KNOWN = 512;
 
 /** File reader and format-specific decoders invoked by `ModelCache.loadModel`. */
@@ -67,17 +67,17 @@ export interface ModelLoaders {
   /** Reads a virtual file path into an `ArrayBuffer`, or `null` if absent. */
   loadFile: (name: string) => ArrayBuffer | null;
   /** Decodes a Quake `.mdl` alias model buffer into `mod`. */
-  loadAlias: (mod: model_t, buf: ArrayBuffer) => void;
+  loadAlias: (mod: Model, buf: ArrayBuffer) => void;
   /** Decodes a Quake `.spr` sprite model buffer into `mod`. */
-  loadSprite: (mod: model_t, buf: ArrayBuffer) => void;
+  loadSprite: (mod: Model, buf: ArrayBuffer) => void;
   /** Decodes a Quake `.bsp` brush model buffer into `mod`. */
-  loadBrush: (mod: model_t, buf: ArrayBuffer) => void;
+  loadBrush: (mod: Model, buf: ArrayBuffer) => void;
 }
 
 /** Construction options for `ModelCache`. */
 export interface ModelCacheOptions {
   /** Backing model-loading state (defaults to a fresh `createModelState()`). */
-  state?: model_state_t;
+  state?: ModelState;
   /** Initial client-asset loading flag (defaults to `true`). */
   loadClientAssets?: boolean;
   /** File reader and format decoders used by `loadModel` / `forName` / `extraData`. */
@@ -123,17 +123,17 @@ export function readString(
 /**
  * Instantiable Quake model cache owning the `known` model table, O(1) name
  * lookup index, grow-only PVS decompression buffers, client-asset flag, and
- * model lifecycle operations (`Mod_Init`, `Mod_FindName`, `Mod_LoadModel`,
- * `Mod_ForName`, `Mod_Extradata`, `Mod_PointInLeaf`, `Mod_ClearAll`,
- * `Mod_TouchModel`, `Mod_Print`, `R_InitTextures`).
+ * model lifecycle operations (`modInit`, `modFindName`, `modLoadModel`,
+ * `modForName`, `modExtradata`, `modPointInLeaf`, `modClearAll`,
+ * `modTouchModel`, `modPrint`, `rInitTextures`).
  */
 export class ModelCache {
-  /** Shared model-loading state backing this cache (`loadmodel`, `mod_numknown`, `uploader`, etc.). */
-  readonly state: model_state_t;
-  /** Pre-allocated `model_t` slot table (`INITIAL_MOD_KNOWN` up front, growing up to `MAX_MOD_KNOWN`). */
-  readonly known: model_t[];
+  /** Shared model-loading state backing this cache (`loadmodel`, `modNumKnown`, `uploader`, etc.). */
+  readonly state: ModelState;
+  /** Pre-allocated `Model` slot table (`INITIAL_MOD_KNOWN` up front, growing up to `MAX_MOD_KNOWN`). */
+  readonly known: Model[];
 
-  #byName: Map<string, model_t> = new Map<string, model_t>();
+  #byName: Map<string, Model> = new Map<string, Model>();
 
   // Deliberate deviation (QuakeSpasm Mod_NoVisPVS / Mod_DecompressVis): the C
   // sizes both PVS rows at MAX_MAP_LEAFS/8. Here they grow to fit the loaded
@@ -149,7 +149,7 @@ export class ModelCache {
   #sysError: (msg: string) => never;
   #hostError: (msg: string) => never;
 
-  /** Creates a `ModelCache` with 512 pre-allocated `model_t` slots and fresh or injected state. */
+  /** Creates a `ModelCache` with 512 pre-allocated `Model` slots and fresh or injected state. */
   constructor(options: ModelCacheOptions = {}) {
     this.state = options.state !== undefined ?
       options.state :
@@ -168,9 +168,9 @@ export class ModelCache {
       options.hostError :
       defaultHostError;
 
-    this.known = new Array<model_t>(INITIAL_MOD_KNOWN);
+    this.known = new Array<Model>(INITIAL_MOD_KNOWN);
     for (let i = 0; i < INITIAL_MOD_KNOWN; i++) {
-      this.known[i] = new model_t();
+      this.known[i] = new Model();
     }
   }
 
@@ -179,7 +179,7 @@ export class ModelCache {
     return this.#loadClientAssets;
   }
 
-  /** Sets whether client-only assets are loaded (`Mod_SetLoadClientAssets`). */
+  /** Sets whether client-only assets are loaded (`modSetLoadClientAssets`). */
   setLoadClientAssets(load: boolean): void {
     this.#loadClientAssets = load;
   }
@@ -206,7 +206,7 @@ export class ModelCache {
   }
 
   /**
-   * Registers the renderer's GPU upload and mesh-building port (`Mod_RegisterUploader`).
+   * Registers the renderer's GPU upload and mesh-building port (`modRegisterUploader`).
    * Passing `null` resets to pure CPU mode.
    */
   registerUploader(uploader: ModelUploader | null): void {
@@ -218,14 +218,14 @@ export class ModelCache {
       uploader.initCvars();
     }
     if (
-      this.state.r_notexture_mip !== null &&
-      this.state.r_notexture_mip.gl_texture === null
+      this.state.rNotextureMip !== null &&
+      this.state.rNotextureMip.glTexture === null
     ) {
-      uploader.createFallbackTexture(this.state.r_notexture_mip);
+      uploader.createFallbackTexture(this.state.rNotextureMip);
     }
   }
 
-  /** Marks the cache initialized, initializes uploader cvars if bound, and fills `#novis` (`Mod_Init`). */
+  /** Marks the cache initialized, initializes uploader cvars if bound, and fills `#novis` (`modInit`). */
   init(): void {
     this.#initialized = true;
     if (this.state.uploader !== null) {
@@ -235,21 +235,21 @@ export class ModelCache {
   }
 
   /**
-   * Creates or returns the 16x16 checkerboard fallback `texture_t` (`R_InitTextures`),
+   * Creates or returns the 16x16 checkerboard fallback `Texture` (`rInitTextures`),
    * attaching its GPU texture via the registered uploader when present.
    */
-  initFallbackTexture(): texture_t {
-    if (this.state.r_notexture_mip !== null) {
+  initFallbackTexture(): Texture {
+    if (this.state.rNotextureMip !== null) {
       if (
-        this.state.r_notexture_mip.gl_texture === null &&
+        this.state.rNotextureMip.glTexture === null &&
         this.state.uploader !== null
       ) {
-        this.state.uploader.createFallbackTexture(this.state.r_notexture_mip);
+        this.state.uploader.createFallbackTexture(this.state.rNotextureMip);
       }
-      return this.state.r_notexture_mip;
+      return this.state.rNotextureMip;
     }
 
-    const fallback = new texture_t();
+    const fallback = new Texture();
     fallback.name = "notexture";
     fallback.width = 16;
     fallback.height = 16;
@@ -273,16 +273,16 @@ export class ModelCache {
       }
     }
 
-    fallback.gl_texture = null;
+    fallback.glTexture = null;
     if (this.state.uploader !== null) {
       this.state.uploader.createFallbackTexture(fallback);
     }
 
-    this.state.r_notexture_mip = fallback;
-    return this.state.r_notexture_mip;
+    this.state.rNotextureMip = fallback;
+    return this.state.rNotextureMip;
   }
 
-  /** Whether a renderer `ModelUploader` is bound to this cache (`Mod_HasUploader`). */
+  /** Whether a renderer `ModelUploader` is bound to this cache (`modHasUploader`). */
   hasUploader(): boolean {
     return this.state.uploader !== null;
   }
@@ -347,30 +347,30 @@ export class ModelCache {
     this.state.uploader.loadExternalSkin(texture, name);
   }
 
-  /** Delegates to the bound uploader's `subdivideSurface` (`Mod_SubdivideSurfaceHook`). */
-  subdivideSurface(s: msurface_t): void {
+  /** Delegates to the bound uploader's `subdivideSurface` (`modSubdivideSurfaceHook`). */
+  subdivideSurface(s: MSurface): void {
     if (this.state.uploader === null) return;
     this.state.uploader.subdivideSurface(s);
   }
 
   /** Delegates to the bound uploader's `makeAliasModelDisplayLists`. */
-  makeAliasModelDisplayLists(mod: model_t, hdr: aliashdr_t): void {
+  makeAliasModelDisplayLists(mod: Model, hdr: AliasHdr): void {
     if (this.state.uploader === null) return;
     this.state.uploader.makeAliasModelDisplayLists(mod, hdr);
   }
 
   /** Delegates to the bound uploader's `loadMD5MeshModel`, or returns `null` when unbound. */
   loadMD5MeshModel(
-    mod: model_t,
+    mod: Model,
     meshText: string,
     animText: string | null,
-  ): aliashdr_t | null {
+  ): AliasHdr | null {
     if (this.state.uploader === null) return null;
     return this.state.uploader.loadMD5MeshModel(mod, meshText, animText);
   }
 
-  /** Delegates to the bound uploader's `initSky` (`Mod_InitSkyHook`). */
-  initSky(tx: texture_t): void {
+  /** Delegates to the bound uploader's `initSky` (`modInitSkyHook`). */
+  initSky(tx: Texture): void {
     if (this.state.uploader === null) return;
     this.state.uploader.initSky(tx);
   }
@@ -390,14 +390,14 @@ export class ModelCache {
     return this.state.uploader !== null ? this.state.uploader.nolerpList() : "";
   }
 
-  /** Fills the all-visible PVS fallback buffer with `0xff` (`Mod_Init`'s memset of `mod_novis`). */
+  /** Fills the all-visible PVS fallback buffer with `0xff` (`modInit`'s memset of `mod_novis`). */
   initNoVis(): void {
     this.#novis.fill(0xff);
   }
 
   /**
    * Grows the reusable `#novis` and `#decompressed` PVS row buffers to hold at
-   * least `numleafs` visibility bits (`Mod_AllocVisBuffers`). Buffers only grow
+   * least `numleafs` visibility bits (`modAllocVisBuffers`). Buffers only grow
    * so rows handed out for earlier models remain valid in length.
    */
   allocVisBuffers(numleafs: number): void {
@@ -413,12 +413,12 @@ export class ModelCache {
 
   /**
    * Decompresses an RLE-encoded PVS row into the reusable `#decompressed`
-   * buffer (`Mod_DecompressVis`). Performs zero allocations once sized.
+   * buffer (`modDecompressVis`). Performs zero allocations once sized.
    */
   decompressVis(
     inVis: Uint8Array | null,
     inOffset: number,
-    model: model_t,
+    model: Model,
     numleafs: number = model.numleafs,
   ): Uint8Array {
     const row = (numleafs + 7) >> 3;
@@ -495,10 +495,10 @@ export class ModelCache {
   }
 
   /**
-   * Returns the decompressed PVS row for `leaf` in `model` (`Mod_LeafPVS`),
+   * Returns the decompressed PVS row for `leaf` in `model` (`modLeafPVS`),
    * returning `#novis` for solid leaf 0. Performs zero allocations once sized.
    */
-  leafPVS(leaf: mleaf_t, model: model_t): Uint8Array {
+  leafPVS(leaf: MLeaf, model: Model): Uint8Array {
     if (
       model.leafs !== null &&
       model.leafs.length > 0 &&
@@ -510,18 +510,18 @@ export class ModelCache {
       return this.#novis;
     }
     return this.decompressVis(
-      leaf.compressed_vis,
-      leaf.compressed_vis_offset,
+      leaf.compressedVis,
+      leaf.compressedVisOffset,
       model,
     );
   }
 
   /**
-   * Finds the `model_t` slot with this exact name, or takes the next free one
-   * (`Mod_FindName`). Only this function names slots or raises `mod_numknown`,
+   * Finds the `Model` slot with this exact name, or takes the next free one
+   * (`modFindName`). Only this function names slots or raises `modNumKnown`,
    * so `#byName` always matches `known`.
    */
-  findName(name: string): model_t {
+  findName(name: string): Model {
     if (typeof name !== "string" || name.length === 0) {
       this.#sysError("Mod_ForName: NULL name");
     }
@@ -529,27 +529,27 @@ export class ModelCache {
     const found = this.#byName.get(name);
     if (found !== undefined) return found;
 
-    const slot = this.state.mod_numknown;
+    const slot = this.state.modNumKnown;
     if (slot === MAX_MOD_KNOWN) {
       this.#sysError("mod_numknown == MAX_MOD_KNOWN");
     }
     if (slot === this.known.length) {
-      this.known.push(new model_t());
+      this.known.push(new Model());
     }
 
     const mod = this.known[slot];
     mod.name = name;
     mod.needload = true;
-    this.state.mod_numknown = slot + 1;
+    this.state.modNumKnown = slot + 1;
     this.#byName.set(name, mod);
     return mod;
   }
 
   /**
    * Walks the BSP tree of `model` from root node `0` to the leaf containing
-   * point `p` (`Mod_PointInLeaf`). Performs zero per-call allocations.
+   * point `p` (`modPointInLeaf`). Performs zero per-call allocations.
    */
-  pointInLeaf(p: ArrayLike<number>, model: model_t | null): mleaf_t {
+  pointInLeaf(p: ArrayLike<number>, model: Model | null): MLeaf {
     if (
       model === null ||
       model === undefined ||
@@ -560,20 +560,20 @@ export class ModelCache {
       return this.#sysError("Mod_PointInLeaf: bad model");
     }
 
-    let node: mnode_t | mleaf_t = model.nodes[0];
+    let node: MNode | MLeaf = model.nodes[0];
 
     while (true) {
       if (isLeafNode(node)) {
         return node;
       }
 
-      const plane: mplane_t | null = node.plane;
+      const plane: MPlane | null = node.plane;
       if (plane === null) {
         return this.#sysError("Mod_PointInLeaf: node without plane");
       }
       const n: Float32Array = plane.normal;
       const d: number = p[0] * n[0] + p[1] * n[1] + p[2] * n[2] - plane.dist;
-      const next: mnode_t | mleaf_t | null = d > 0 ?
+      const next: MNode | MLeaf | null = d > 0 ?
         node.children[0] :
         node.children[1];
       if (next === null) {
@@ -585,11 +585,11 @@ export class ModelCache {
 
   /**
    * Marks non-alias models as needing reload and disposes their GPU textures
-   * (`Mod_ClearAll`). Alias models are retained across map transitions.
+   * (`modClearAll`). Alias models are retained across map transitions.
    */
   clearAll(freeTexture?: (texture: GpuTexture) => void): void {
     const disposedTextures = new Set<GpuTexture>();
-    const limit = Math.min(this.state.mod_numknown, this.known.length);
+    const limit = Math.min(this.state.modNumKnown, this.known.length);
     for (let i = 0; i < limit; i++) {
       const mod = this.known[i];
       if (mod.type === mod_alias) continue;
@@ -619,13 +619,13 @@ export class ModelCache {
           if (
             modelTexture === null ||
             modelTexture === undefined ||
-            modelTexture.gl_texture === null ||
-            modelTexture.gl_texture === undefined
+            modelTexture.glTexture === null ||
+            modelTexture.glTexture === undefined
           ) {
             continue;
           }
-          modelTexture.gl_texture._fullbright = null;
-          modelTexture.gl_texture = null;
+          modelTexture.glTexture._fullbright = null;
+          modelTexture.glTexture = null;
         }
       } else if (mod.type === mod_sprite) {
         mod.cache.data = null;
@@ -638,7 +638,7 @@ export class ModelCache {
     this.state.alphaskytexture = null;
   }
 
-  /** Ensures a slot exists for `name` and touches its cached alias data if loaded (`Mod_TouchModel`). */
+  /** Ensures a slot exists for `name` and touches its cached alias data if loaded (`modTouchModel`). */
   touchModel(name: string): void {
     const mod = this.findName(name);
 
@@ -650,23 +650,23 @@ export class ModelCache {
     }
   }
 
-  /** Loads a model into the cache if needed, throwing on missing/truncated files when `crash` is `true` (`Mod_LoadModel`). */
+  /** Loads a model into the cache if needed, throwing on missing/truncated files when `crash` is `true` (`modLoadModel`). */
   loadModel(
-    mod: model_t,
+    mod: Model,
     crash: true,
     loaders?: Partial<ModelLoaders>,
-  ): model_t;
-  /** Loads a model into the cache if needed, returning `null` when missing/truncated and `crash` is `false` (`Mod_LoadModel`). */
+  ): Model;
+  /** Loads a model into the cache if needed, returning `null` when missing/truncated and `crash` is `false` (`modLoadModel`). */
   loadModel(
-    mod: model_t,
+    mod: Model,
     crash: boolean,
     loaders?: Partial<ModelLoaders>,
-  ): model_t | null;
+  ): Model | null;
   loadModel(
-    mod: model_t,
+    mod: Model,
     crash: boolean,
     loaders?: Partial<ModelLoaders>,
-  ): model_t | null {
+  ): Model | null {
     if (mod.needload === false) {
       if (mod.type === mod_alias) {
         const d = mod.cache.data;
@@ -774,26 +774,26 @@ export class ModelCache {
     return mod;
   }
 
-  /** Finds and loads a model by virtual path, throwing when `crash` is `true` (`Mod_ForName`). */
-  forName(name: string, crash: true, loaders?: Partial<ModelLoaders>): model_t;
-  /** Finds and loads a model by virtual path, returning `null` when absent and `crash` is `false` (`Mod_ForName`). */
+  /** Finds and loads a model by virtual path, throwing when `crash` is `true` (`modForName`). */
+  forName(name: string, crash: true, loaders?: Partial<ModelLoaders>): Model;
+  /** Finds and loads a model by virtual path, returning `null` when absent and `crash` is `false` (`modForName`). */
   forName(
     name: string,
     crash: boolean,
     loaders?: Partial<ModelLoaders>,
-  ): model_t | null;
+  ): Model | null;
   forName(
     name: string,
     crash: boolean,
     loaders?: Partial<ModelLoaders>,
-  ): model_t | null {
+  ): Model | null {
     const mod = this.findName(name);
     return this.loadModel(mod, crash, loaders);
   }
 
-  /** Returns cached alias/sprite payload for `mod`, loading it on demand if evicted (`Mod_Extradata`). */
+  /** Returns cached alias/sprite payload for `mod`, loading it on demand if evicted (`modExtradata`). */
   extraData(
-    mod: model_t,
+    mod: Model,
     loaders?: Partial<ModelLoaders>,
   ): NonNullable<ModelCacheData> {
     const cached = mod.cache.data;
@@ -810,10 +810,10 @@ export class ModelCache {
     return loaded;
   }
 
-  /** Lists all active model slots and their cache status to the console sink (`Mod_Print`). */
+  /** Lists all active model slots and their cache status to the console sink (`modPrint`). */
   print(): void {
     this.#printf("Cached models:\n");
-    const limit = Math.min(this.state.mod_numknown, this.known.length);
+    const limit = Math.min(this.state.modNumKnown, this.known.length);
     for (let i = 0; i < limit; i++) {
       const mod = this.known[i];
       const status = mod.cache.data !== null && mod.cache.data !== undefined ?

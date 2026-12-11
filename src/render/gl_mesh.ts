@@ -11,16 +11,12 @@ import type {
   RenderEntity,
 } from "./glquake.ts";
 import {
-  aliashdr_t,
+  AliasHdr,
   MF_HOLEY,
   MOD_NOLERP,
   POSEVERT_MISSING,
 } from "../core/model/mod_types.ts";
-import type {
-  model_t,
-  mtriangle_t,
-  stvert_t,
-} from "../core/model/mod_types.ts";
+import type { Model, MTriangle, STVert } from "../core/model/mod_types.ts";
 import { conDPrintf, conPrintf } from "../core/common/common.ts";
 import {
   ENTSCALE_DECODE,
@@ -61,11 +57,11 @@ import {
   vright,
   vup,
 } from "../core/draw/render.ts";
-import { Mod_SetExtraFlags } from "../core/model/mod_alias.ts";
+import { modSetExtraFlags } from "../core/model/mod_alias.ts";
 import { r_bound } from "../core/draw/r_bind.ts";
 // ALIAS MODEL DISPLAY LIST GENERATION
 
-let paliashdr: RenderAliasHeader = new aliashdr_t(); // aliashdr_t *
+let paliashdr: RenderAliasHeader = new AliasHdr(); // AliasHdr *
 
 // Deliberate deviation (Ironwail: no triangle limit): the buffers below grow
 // to the largest model meshed. GLQuake's fixed 8192 commands and 128-long
@@ -151,10 +147,10 @@ function nextOnEdge(
 }
 
 // References to model data set during buildTris
-let triangles: mtriangle_t[] = []; // mtriangle_t[]
-let stverts: stvert_t[] = []; // stvert_t[]
-let pheader: aliashdr_t = paliashdr; // aliashdr_t (same as paliashdr)
-let poseverts: Uint8Array[] = []; // per pose: trivertx_t bytes
+let triangles: MTriangle[] = []; // MTriangle[]
+let stverts: STVert[] = []; // STVert[]
+let pheader: AliasHdr = paliashdr; // AliasHdr (same as paliashdr)
+let poseverts: Uint8Array[] = []; // per pose: TriVertx bytes
 
 // rAvertexNormals is imported from anorm_dots.js to avoid circular dependency
 
@@ -345,12 +341,12 @@ export function buildTris(): void {
  * @see WinQuake/gl_mesh.c GL_MakeAliasModelDisplayLists
  */
 export function glMakeAliasModelDisplayLists(
-  m: model_t,
+  m: Model,
   hdr: RenderAliasHeader,
 ): void {
   paliashdr = hdr;
   pheader = hdr;
-  // Mod_LoadAliasModel sets these three when it builds display lists
+  // modLoadAliasModel sets these three when it builds display lists
   triangles = hdr.triangles!;
   stverts = hdr.stverts!;
   poseverts = hdr.poseverts as Uint8Array[];
@@ -405,7 +401,7 @@ export function glMakeAliasModelDisplayLists(
  */
 function glAliasCullSphere(hdr: RenderAliasHeader): void {
   const scale = hdr.scale;
-  const origin = hdr.scale_origin;
+  const origin = hdr.scaleOrigin;
   const posedata = hdr.posedata!; // glMakeAliasModelDisplayLists set it
   let minx = Infinity, miny = Infinity, minz = Infinity;
   let maxx = -Infinity, maxy = -Infinity, maxz = -Infinity;
@@ -522,11 +518,11 @@ export function glDrawAliasFrame(
 
         const vo = vertexCount * 4;
         if (vo + 3 < verts.length && verts[vo + 3] !== POSEVERT_MISSING) {
-          const x = verts[vo] * paliashdr.scale[0] + paliashdr.scale_origin[0];
+          const x = verts[vo] * paliashdr.scale[0] + paliashdr.scaleOrigin[0];
           const y = verts[vo + 1] * paliashdr.scale[1] +
-            paliashdr.scale_origin[1];
+            paliashdr.scaleOrigin[1];
           const z = verts[vo + 2] * paliashdr.scale[2] +
-            paliashdr.scale_origin[2];
+            paliashdr.scaleOrigin[2];
 
           positions.push(x, y, z);
           uvs.push(s, t);
@@ -708,8 +704,8 @@ export function rSetupAliasFrame(
 
   // QS sets MOD_NOLERP from a cvar callback when r_nolerp_list changes
   const model = e.model!; // C: currententity->model, never NULL when drawn
-  if (model.extraflags_list !== r_nolerp_list.string) {
-    Mod_SetExtraFlags(model);
+  if (model.extraFlagsList !== r_nolerp_list.string) {
+    modSetExtraFlags(model);
   }
 
   //set up values
@@ -822,7 +818,7 @@ function _skinAlphaTest(entity: RenderEntity | null): number {
     0;
 }
 
-// A skin's fullbright mask, or null. Unloaded gl_texturenum slots hold 0.
+// A skin's fullbright mask, or null. Unloaded glTextureNum slots hold 0.
 function _skinFullbright(
   texture: QuakeTexture | 0 | null,
 ): QuakeTexture | null {
@@ -839,10 +835,10 @@ function rGetAliasSkinTexture(
   entity: RenderEntity | null,
   anim: number,
 ): QuakeTexture | 0 | null {
-  if (!paliashdr.gl_texturenum) return null;
+  if (!paliashdr.glTextureNum) return null;
   const skinnum = entity && entity.skinnum ? entity.skinnum : 0;
-  const skinGroup = paliashdr.gl_texturenum[skinnum] ||
-    paliashdr.gl_texturenum[0];
+  const skinGroup = paliashdr.glTextureNum[skinnum] ||
+    paliashdr.glTextureNum[0];
   if (!skinGroup) return null;
   // Select animated frame if skin group is an array
   return Array.isArray(skinGroup) ?
@@ -897,8 +893,8 @@ export function rGetAliasMaterial(
   const cl = r_bound.r_frame;
   const anim = cl && cl.time ? (Math.floor(cl.time * 10) & 3) : 0;
 
-  // Cache by the skin texture, not by anim: Mod_LoadAllSkins fills all
-  // four gl_texturenum slots of a single-frame skin with one texture, so
+  // Cache by the skin texture, not by anim: modLoadAllSkins fills all
+  // four glTextureNum slots of a single-frame skin with one texture, so
   // keying by anim built four identical materials and switched between
   // them every 0.1 seconds.
   const texture = rGetAliasSkinTexture(paliashdr, entity, anim) || null;
@@ -982,7 +978,7 @@ const _aliasShadeVec = new Float32Array(3);
  * tan( fov / 2 ), so the gun keeps its shape instead of being stretched. The
  * cvar sets how much of that correction to apply. Ironwail defaults it to 1;
  * this port defaults to 0, GLQuake's unscaled gun. Ironwail registers it in
- * SCR_Init; here model.ts Mod_Init does.
+ * SCR_Init; here model.ts modInit does.
  */
 
 // Ironwail r_alias.c R_DrawAliasModel_Real: fovscale for the view model.
@@ -1230,8 +1226,8 @@ export function rDrawAliasModel(
     // gl_rmain.c R_DrawAliasModel: eyes are drawn at double size, moved
     // down 30 units ("they are really hard to see in gl"). C translates to
     // scale_origin - ( 0, 0, 30 ) and scales by scale * 2. The template
-    // already holds scale * v + scale_origin, so scale it by 2 and move
-    // it by -scale_origin - ( 0, 0, 30 ) in the entity's frame.
+    // already holds scale * v + scaleOrigin, so scale it by 2 and move
+    // it by -scaleOrigin - ( 0, 0, 30 ) in the entity's frame.
     // QuakeSpasm R_RotateForEntity( ..., e->scale ) scales by the entity's
     // scale after the rotation, so the eyes offset below scales with it.
     const entscale = ENTSCALE_DECODE(entity.scale);
@@ -1241,14 +1237,14 @@ export function rDrawAliasModel(
     ) {
       mesh.scale.setScalar(2 * entscale);
       _eyesOffset.set(
-        -paliashdr.scale_origin[0],
-        -paliashdr.scale_origin[1],
-        -paliashdr.scale_origin[2] - (22 + 8),
+        -paliashdr.scaleOrigin[0],
+        -paliashdr.scaleOrigin[1],
+        -paliashdr.scaleOrigin[2] - (22 + 8),
       ).multiplyScalar(entscale).applyQuaternion(mesh.quaternion);
       mesh.position.add(_eyesOffset);
     } else if (cl !== null && entity === cl.viewent) {
       // Ironwail scales the model's y and z, and scale_origin's,
-      // by fovscale. The template holds scale * v + scale_origin,
+      // by fovscale. The template holds scale * v + scaleOrigin,
       // so scaling the mesh's local y and z does both.
       const fovscale = rGunFovScale();
       mesh.scale.set(entscale, fovscale * entscale, fovscale * entscale);

@@ -1,7 +1,7 @@
 /**
- * Quake `.bsp` brush model loader orchestrator (`Mod_LoadBrushModel`),
- * point-hull builder (`Mod_MakeHull0`), liquid-visibility detector
- * (`Mod_CheckWaterVis`), and bounding-sphere helper (`RadiusFromBounds`).
+ * Quake `.bsp` brush model loader orchestrator (`modLoadBrushModel`),
+ * point-hull builder (`modMakeHull0`), liquid-visibility detector
+ * (`modCheckWaterVis`), and bounding-sphere helper (`RadiusFromBounds`).
  *
  * Delegates BSPX directory parsing to `bsp_bspx.ts`, external `.lit`/`.ent`/
  * `.vis`/texture overrides to `bsp_external.ts`, geometry/texture/face lump
@@ -45,27 +45,27 @@ import { sysError } from "../../platform/sys.ts";
 import { comHostError, conDPrintf } from "../common/common.ts";
 import { vectorCopy, vectorLength } from "../common/mathlib.ts";
 import {
-  dclipnode_t,
+  DClipNode,
   isLeafNode,
-  type mleaf_t,
-  type mnode_t,
+  type MLeaf,
+  type MNode,
   mod_brush,
-  type model_t,
-  type mplane_t,
+  type Model,
+  type MPlane,
   SURF_DRAWLAVA,
   SURF_DRAWSLIME,
   SURF_DRAWTELE,
   SURF_DRAWWATER,
 } from "./mod_types.ts";
-import { Mod_DecompressVis, Mod_FindName, Mod_GetNoVis } from "./mod_shared.ts";
-import { model_state } from "./model_state.ts";
+import { modDecompressVis, modFindName, modGetNoVis } from "./mod_shared.ts";
+import { modelState } from "./model_state.ts";
 import {
   BSP_FORMAT_29,
   BSP_FORMAT_2PSB,
   BSP_FORMAT_BSP2,
   type BspFormat,
   type BspLoadContext,
-  type lump_t,
+  type Lump,
   parseBspxTable,
 } from "./bsp_bspx.ts";
 import { loadVisibilityExternal } from "./bsp_external.ts";
@@ -100,10 +100,11 @@ const radiusCorner = new Float32Array(3);
 
 /**
  * Duplicates the BSP drawing tree (`mod.nodes`) as point-collision `hulls[0]`
- * (`WinQuake/gl_model.c` `Mod_MakeHull0`). Uses pre-built index maps instead of
+ * . Uses pre-built index maps instead of
  * quadratic `indexOf` scans.
+ * @see WinQuake/gl_model.c Mod_MakeHull0
  */
-function Mod_MakeHull0(mod: model_t): void {
+function modMakeHull0(mod: Model): void {
   const hull = mod.hulls[0];
   const nodes = mod.nodes;
   const planes = mod.planes;
@@ -112,7 +113,7 @@ function Mod_MakeHull0(mod: model_t): void {
   }
 
   const count = mod.numnodes;
-  const out = new Array<dclipnode_t>(count);
+  const out = new Array<DClipNode>(count);
 
   hull.clipnodes = out;
   hull.firstclipnode = 0;
@@ -122,18 +123,18 @@ function Mod_MakeHull0(mod: model_t): void {
   // C gets these indices by pointer subtraction (in->plane - planes,
   // child - nodes). indexOf per node is quadratic, which a map near the
   // raised limits makes slow, so look them up from maps built once.
-  const planenums = new Map<mplane_t | null, number>();
+  const planenums = new Map<MPlane | null, number>();
   for (let i = 0; i < planes.length; i++) {
     planenums.set(planes[i], i);
   }
-  const nodenums = new Map<mnode_t | mleaf_t, number>();
+  const nodenums = new Map<MNode | MLeaf, number>();
   for (let i = 0; i < count; i++) {
     nodenums.set(nodes[i], i);
   }
 
   const slab = new ArrayBuffer(count * 8);
   for (let i = 0; i < count; i++) {
-    const cn = new dclipnode_t(slab, i * 8);
+    const cn = new DClipNode(slab, i * 8);
     const node = nodes[i];
 
     const planenum = planenums.get(node.plane);
@@ -160,8 +161,9 @@ function Mod_MakeHull0(mod: model_t): void {
  * (`Quakespasm-Spiked` / `Ironwail` `gl_model.c` `Mod_CheckWaterVis`), storing
  * the resulting `SURF_DRAW*` bitmask on `mod.contentstransparent`. Liquid types
  * absent from the world count as transparent so submodel liquids work.
+ * @see Ironwail Quake/gl_model.c Mod_CheckWaterVis
  */
-function Mod_CheckWaterVis(mod: model_t): void {
+function modCheckWaterVis(mod: Model): void {
   const submodels = mod.submodels;
   // clamped to the loaded leafs, so a bad visleafs count can't read past them
   const numclusters = mod.numsubmodels > 0 && submodels !== null ?
@@ -171,7 +173,7 @@ function Mod_CheckWaterVis(mod: model_t): void {
   let contenttransparent = 0;
   let hascontents = 0;
 
-  if (Mod_GetNoVis() !== 0) {
+  if (modGetNoVis() !== 0) {
     // all can be
     mod.contentstransparent = SURF_DRAWLIQUIDS;
     return;
@@ -229,11 +231,11 @@ function Mod_CheckWaterVis(mod: model_t): void {
     // Deliberate deviation: Ironwail runs this before the submodel loop
     // sets numleafs to visleafs, so its rows are sized from every leaf
     // and decoding runs on into the next leaf's data, clamped silently.
-    // Size the row from the vis clusters, as Mod_LeafPVS later does. The
+    // Size the row from the vis clusters, as modLeafPVS later does. The
     // bytes read below are the same either way.
-    const vis = Mod_DecompressVis(
-      leaf.compressed_vis,
-      leaf.compressed_vis_offset,
+    const vis = modDecompressVis(
+      leaf.compressedVis,
+      leaf.compressedVisOffset,
       mod,
       numclusters,
     );
@@ -268,11 +270,12 @@ function Mod_CheckWaterVis(mod: model_t): void {
 
 /**
  * Computes the bounding sphere radius from axis-aligned `mins` and `maxs`
- * (`WinQuake/gl_model.c` `RadiusFromBounds`). Uses a module-level `Float32Array`
+ * . Uses a module-level `Float32Array`
  * scratch vector to avoid per-submodel allocations while preserving float32
  * rounding.
+ * @see WinQuake/gl_model.c RadiusFromBounds
  */
-export function RadiusFromBounds(
+export function radiusFromBounds(
   mins: ArrayLike<number>,
   maxs: ArrayLike<number>,
 ): number {
@@ -308,10 +311,11 @@ function parseBspFormat(version: number, modName: string): BspFormat {
  * Parses a Quake `.bsp` (BSP29, RMQ `2PSB`, `BSP2` or Quake 64) into `mod`
  * and its `*1..*N` brush submodels (`WinQuake/gl_model.c` / `Ironwail`
  * `Mod_LoadBrushModel`). Validates the header and every lump's byte range,
- * synchronizes `model_state.loadmodel` for `gl_model_upload.ts` hooks in a
+ * synchronizes `modelState.loadmodel` for `gl_model_upload.ts` hooks in a
  * `try`/`finally` block, and preserves the exact C lump load order.
+ * @see WinQuake/gl_model.c Mod_LoadBrushModel
  */
-export function Mod_LoadBrushModel(mod: model_t, buffer: ArrayBuffer): void {
+export function modLoadBrushModel(mod: Model, buffer: ArrayBuffer): void {
   if (buffer.byteLength < BSP_HEADER_SIZE) {
     comHostError(
       "Mod_LoadBrushModel: " + mod.name + " is truncated (" +
@@ -331,7 +335,7 @@ export function Mod_LoadBrushModel(mod: model_t, buffer: ArrayBuffer): void {
   mod.bspversion = version;
 
   // Read lump directory: version (4 bytes) + HEADER_LUMPS * 2 ints (fileofs, filelen)
-  const lumps = new Array<lump_t>(HEADER_LUMPS);
+  const lumps = new Array<Lump>(HEADER_LUMPS);
   for (let i = 0; i < HEADER_LUMPS; i++) {
     lumps[i] = {
       fileofs: view.getInt32(4 + i * 8, true),
@@ -342,10 +346,10 @@ export function Mod_LoadBrushModel(mod: model_t, buffer: ArrayBuffer): void {
   const bspxLumps = parseBspxTable(bytes, view, lumps, mod.name, conDPrintf);
   const ctx: BspLoadContext = { mod, bytes, view, format, lumps, bspxLumps };
 
-  // Keep model_state.loadmodel synchronized for gl_model_upload.ts hooks
-  // (glLoadTexture, Mod_InitSkyHook, Mod_SubdivideSurfaceHook, external textures).
-  const prevLoadModel = model_state.loadmodel;
-  model_state.loadmodel = mod;
+  // Keep modelState.loadmodel synchronized for gl_model_upload.ts hooks
+  // (glLoadTexture, modInitSkyHook, modSubdivideSurfaceHook, external textures).
+  const prevLoadModel = modelState.loadmodel;
+  modelState.loadmodel = mod;
   try {
     mod.type = mod_brush;
     mod.viswarn = false;
@@ -387,11 +391,11 @@ export function Mod_LoadBrushModel(mod: model_t, buffer: ArrayBuffer): void {
     loadClipnodes(ctx, lumps[LUMP_CLIPNODES]);
     loadSubmodels(ctx, lumps[LUMP_MODELS]);
 
-    Mod_MakeHull0(mod);
+    modMakeHull0(mod);
 
     mod.numframes = 2; // regular and alternate animation
 
-    Mod_CheckWaterVis(mod);
+    modCheckWaterVis(mod);
 
     // set up the submodels (FIXME: this is confusing)
     const submodels = mod.submodels;
@@ -412,7 +416,7 @@ export function Mod_LoadBrushModel(mod: model_t, buffer: ArrayBuffer): void {
         vectorCopy(bm.maxs, current.maxs);
         vectorCopy(bm.mins, current.mins);
 
-        current.radius = RadiusFromBounds(current.mins, current.maxs);
+        current.radius = radiusFromBounds(current.mins, current.maxs);
 
         // Ironwail: "johnfitz -- correct physics cullboxes so that outlying
         // clip brushes on doors and stuff are handled right": the clip box
@@ -430,7 +434,7 @@ export function Mod_LoadBrushModel(mod: model_t, buffer: ArrayBuffer): void {
         if (i < current.numsubmodels - 1) {
           // duplicate the basic information
           const name = "*" + (i + 1);
-          const nextmodel = Mod_FindName(name);
+          const nextmodel = modFindName(name);
 
           // Copy all properties
           nextmodel.type = current.type;
@@ -500,6 +504,6 @@ export function Mod_LoadBrushModel(mod: model_t, buffer: ArrayBuffer): void {
       }
     }
   } finally {
-    model_state.loadmodel = prevLoadModel;
+    modelState.loadmodel = prevLoadModel;
   }
 }

@@ -62,8 +62,8 @@ import {
   OP_STORE_S,
   PROG_VERSION,
 } from "../src/core/progs/pr_comp.ts";
-import { Mod_Init, R_InitTextures } from "../src/core/model/model.ts";
-import { Mod_SetLoadClientAssets } from "../src/core/model/mod_shared.ts";
+import { modInit, rInitTextures } from "../src/core/model/model.ts";
+import { modSetLoadClientAssets } from "../src/core/model/mod_shared.ts";
 import { qcvm } from "../src/core/progs/progs_state.ts";
 import { hostTiming } from "../src/core/host/host_state.ts";
 import { GD_BASE_MAPS } from "../gamedata/game_data.ts";
@@ -278,13 +278,13 @@ Deno.test({
       cbufInit();
       cmdInit(stubGame.defaultCfg);
       hostInitCommands(stubGame);
-      Mod_SetLoadClientAssets(false);
+      modSetLoadClientAssets(false);
       svs.maxclients = 1;
       svs.maxclientslimit = 1;
       svs.clients = [new Client()];
       prInit(stubGame.progs);
-      Mod_Init();
-      R_InitTextures();
+      modInit();
+      rInitTextures();
       svInit();
       cvarRegisterVariable(campaign);
       cvarRegisterVariable(horde);

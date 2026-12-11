@@ -3,7 +3,7 @@
  * parsers (`loadTextures`, `sequenceAnimatedTextures`, `loadLighting`,
  * `loadVertexes`, `loadEdges`, `loadSurfedges`, `loadTexinfo`,
  * `calcSurfaceExtents`, `loadFaces`, `loadMarksurfaces`), and liquid-flag
- * classification (`Mod_LiquidFlagFromName`).
+ * classification (`modLiquidFlagFromName`).
  *
  * Every parser takes an explicit `BspLoadContext`, validates lump bounds before
  * reading, switches exhaustively on `ctx.format`, and preserves all slab-packed
@@ -31,11 +31,11 @@ import { vectorLength } from "../common/mathlib.ts";
 import {
   MAX_LIGHTMAP_SAMPLES,
   MAX_SURFACE_EXTENTS,
-  medge_t,
+  MEdge,
+  MSurface,
   MSURFACE_SLAB_BYTES,
-  msurface_t,
-  mtexinfo_t,
-  mvertex_t,
+  MTexInfo,
+  MVertex,
   SURF_DRAWLAVA,
   SURF_DRAWSKY,
   SURF_DRAWSLIME,
@@ -44,7 +44,7 @@ import {
   SURF_DRAWTURB,
   SURF_DRAWWATER,
   SURF_PLANEBACK,
-  texture_t,
+  Texture,
 } from "./mod_types.ts";
 import {
   applyFaceLightmaps,
@@ -53,19 +53,19 @@ import {
 } from "./bsp_lightscale.ts";
 import {
   glLoadTexture,
-  Mod_InitSkyHook,
-  Mod_LoadClientAssets,
-  Mod_SubdivideSurfaceHook,
+  modInitSkyHook,
+  modLoadClientAssets,
+  modSubdivideSurfaceHook,
 } from "./mod_shared.ts";
 import { readString } from "./model_cache.ts";
-import { model_state } from "./model_state.ts";
+import { modelState } from "./model_state.ts";
 import {
   assertNeverFormat,
   BSP_FORMAT_29,
   BSP_FORMAT_2PSB,
   BSP_FORMAT_BSP2,
   type BspLoadContext,
-  type lump_t,
+  type Lump,
 } from "./bsp_bspx.ts";
 import {
   loadExternalTexture,
@@ -95,7 +95,7 @@ const FLT_MAX = 3.4028234663852886e+38;
  * Classifies a `*` liquid texture name into its `SURF_DRAW*` bit (`Ironwail`
  * `gl_model.c` `Mod_TextureTypeFromName`, liquids only).
  */
-export function Mod_LiquidFlagFromName(texname: string): number {
+export function modLiquidFlagFromName(texname: string): number {
   if (texname.startsWith("lava", 1)) return SURF_DRAWLAVA;
   if (texname.startsWith("slime", 1)) return SURF_DRAWSLIME;
   if (texname.startsWith("tele", 1)) return SURF_DRAWTELE;
@@ -103,9 +103,9 @@ export function Mod_LiquidFlagFromName(texname: string): number {
 }
 
 function linkAnimRing(
-  frames: readonly (texture_t | null)[],
+  frames: readonly (Texture | null)[],
   count: number,
-  alternate: texture_t | null,
+  alternate: Texture | null,
   baseName: string,
 ): void {
   for (let j = 0; j < count; j++) {
@@ -113,12 +113,12 @@ function linkAnimRing(
     if (tx === null) {
       sysError("Missing frame " + j + " of " + baseName);
     }
-    tx.anim_total = count * ANIM_CYCLE;
-    tx.anim_min = j * ANIM_CYCLE;
-    tx.anim_max = (j + 1) * ANIM_CYCLE;
-    tx.anim_next = frames[(j + 1) % count];
+    tx.animTotal = count * ANIM_CYCLE;
+    tx.animMin = j * ANIM_CYCLE;
+    tx.animMax = (j + 1) * ANIM_CYCLE;
+    tx.animNext = frames[(j + 1) % count];
     if (alternate !== null) {
-      tx.alternate_anims = alternate;
+      tx.alternateAnims = alternate;
     }
   }
 }
@@ -128,7 +128,7 @@ function linkAnimRing(
  * (`WinQuake/gl_model.c` `Mod_LoadTextures` animation sequencing).
  */
 export function sequenceAnimatedTextures(
-  textures: readonly (texture_t | null)[],
+  textures: readonly (Texture | null)[],
   nummiptex: number,
   quake64 = false,
 ): void {
@@ -137,13 +137,13 @@ export function sequenceAnimatedTextures(
     if (tx === null || tx.name.charAt(0) !== "+") {
       continue;
     }
-    if (tx.anim_next !== null) {
+    if (tx.animNext !== null) {
       continue; // already sequenced
     }
 
     // find the number of frames in the animation
-    const anims = new Array<texture_t | null>(10).fill(null);
-    const altanims = new Array<texture_t | null>(10).fill(null);
+    const anims = new Array<Texture | null>(10).fill(null);
+    const altanims = new Array<Texture | null>(10).fill(null);
     let max = 0;
     let altmax = 0;
     const suffix = tx.name.substring(2);
@@ -193,7 +193,7 @@ const MAX_MIPTEX_SIZE = 8192;
  * applying external texture overrides, and linking `+0..+9` / `+A..+J`
  * animated texture rings.
  */
-export function loadTextures(ctx: BspLoadContext, lump: lump_t): void {
+export function loadTextures(ctx: BspLoadContext, lump: Lump): void {
   const loadmodel = ctx.mod;
   validateLumpBounds(ctx.bytes, lump, "Mod_LoadTextures", loadmodel.name);
 
@@ -223,9 +223,9 @@ export function loadTextures(ctx: BspLoadContext, lump: lump_t): void {
   }
 
   loadmodel.numtextures = nummiptex;
-  const textures = new Array<texture_t | null>(nummiptex);
+  const textures = new Array<Texture | null>(nummiptex);
   loadmodel.textures = textures;
-  const loadClientAssets = Mod_LoadClientAssets();
+  const loadClientAssets = modLoadClientAssets();
   const quake64 = loadmodel.bspversion === BSPVERSION_QUAKE64;
   const headerSize = quake64 ? SIZEOF_MIPTEX64 : SIZEOF_MIPTEX;
 
@@ -241,7 +241,7 @@ export function loadTextures(ctx: BspLoadContext, lump: lump_t): void {
         "Mod_LoadTextures: miptex " + i + " offset " + dataofs +
           " outside lump in " + loadmodel.name + "\n",
       );
-      textures[i] = null; // drawn as r_notexture_mip
+      textures[i] = null; // drawn as rNotextureMip
       continue;
     }
 
@@ -257,7 +257,7 @@ export function loadTextures(ctx: BspLoadContext, lump: lump_t): void {
       conPrintf(
         "Zero sized texture " + name + " in " + loadmodel.name + "!\n",
       );
-      textures[i] = null; // drawn as r_notexture_mip
+      textures[i] = null; // drawn as rNotextureMip
       continue;
     }
 
@@ -270,7 +270,7 @@ export function loadTextures(ctx: BspLoadContext, lump: lump_t): void {
         "Texture " + name + " (" + width + " x " + height + ") in " +
           loadmodel.name + " is too large\n",
       );
-      textures[i] = null; // drawn as r_notexture_mip
+      textures[i] = null; // drawn as rNotextureMip
       continue;
     }
 
@@ -287,7 +287,7 @@ export function loadTextures(ctx: BspLoadContext, lump: lump_t): void {
 
     const totalPixels = Math.floor((width * height / 64) * 85);
 
-    const tx = new texture_t();
+    const tx = new Texture();
     textures[i] = tx;
 
     tx.name = name;
@@ -318,7 +318,7 @@ export function loadTextures(ctx: BspLoadContext, lump: lump_t): void {
     }
 
     if (name.substring(0, 3) === "sky") {
-      Mod_InitSkyHook(tx);
+      modInitSkyHook(tx);
     } else {
       // Turbulent ('*') textures are drawn unlit with no emissive map, so
       // splitting out fullbright pixels would black them out (*lava1 is
@@ -327,7 +327,7 @@ export function loadTextures(ctx: BspLoadContext, lump: lump_t): void {
       // QuakeSpasm/Ironwail (ericw): '{' textures are fences, TEXPREF_ALPHA,
       // drawn alpha-tested (Ironwail TEXTYPE_CUTOUT, SURF_DRAWFENCE)
       const fence = name[0] === "{";
-      tx.gl_texture = glLoadTexture(
+      tx.glTexture = glLoadTexture(
         name,
         tx.width,
         tx.height,
@@ -352,14 +352,14 @@ export function loadTextures(ctx: BspLoadContext, lump: lump_t): void {
  * external `.lit`, BSPX `RGBLIGHTING`, or the monochrome BSP lump
  * (`Mod_LoadLighting`).
  */
-export function loadLighting(ctx: BspLoadContext, lump: lump_t): void {
+export function loadLighting(ctx: BspLoadContext, lump: Lump): void {
   validateLumpBounds(ctx.bytes, lump, "MOD_LoadBmodel", ctx.mod.name);
   loadLightingData(ctx, lump.fileofs, lump.filelen);
   loadLightGrid(ctx);
 }
 
-/** Decodes `LUMP_VERTEXES` into slab-packed `mvertex_t` entries (`Mod_LoadVertexes`). */
-export function loadVertexes(ctx: BspLoadContext, lump: lump_t): void {
+/** Decodes `LUMP_VERTEXES` into slab-packed `MVertex` entries (`Mod_LoadVertexes`). */
+export function loadVertexes(ctx: BspLoadContext, lump: Lump): void {
   const loadmodel = ctx.mod;
   validateLumpBounds(ctx.bytes, lump, "MOD_LoadBmodel", loadmodel.name);
 
@@ -371,14 +371,14 @@ export function loadVertexes(ctx: BspLoadContext, lump: lump_t): void {
 
   const count = filelen / SIZEOF_DVERTEX;
   const view = ctx.view;
-  const out = new Array<mvertex_t>(count);
+  const out = new Array<MVertex>(count);
 
   loadmodel.vertexes = out;
   loadmodel.numvertexes = count;
 
   const slab = new ArrayBuffer(count * SIZEOF_DVERTEX);
   for (let i = 0; i < count; i++) {
-    const v = new mvertex_t(slab, i * SIZEOF_DVERTEX);
+    const v = new MVertex(slab, i * SIZEOF_DVERTEX);
     const base = fileofs + i * SIZEOF_DVERTEX;
     v.position[0] = view.getFloat32(base, true);
     v.position[1] = view.getFloat32(base + 4, true);
@@ -388,10 +388,10 @@ export function loadVertexes(ctx: BspLoadContext, lump: lump_t): void {
 }
 
 /**
- * Decodes `LUMP_EDGES` (`Mod_LoadEdges`) into `count + 1` slab-packed `medge_t`
+ * Decodes `LUMP_EDGES` (`Mod_LoadEdges`) into `count + 1` slab-packed `MEdge`
  * entries (16-bit vertex indices for BSP29; 32-bit for `2PSB` / `BSP2`).
  */
-export function loadEdges(ctx: BspLoadContext, lump: lump_t): void {
+export function loadEdges(ctx: BspLoadContext, lump: Lump): void {
   const loadmodel = ctx.mod;
   validateLumpBounds(ctx.bytes, lump, "MOD_LoadBmodel", loadmodel.name);
 
@@ -416,7 +416,7 @@ export function loadEdges(ctx: BspLoadContext, lump: lump_t): void {
 
   const count = filelen / size;
   const view = ctx.view;
-  const out = new Array<medge_t>(count + 1);
+  const out = new Array<MEdge>(count + 1);
 
   loadmodel.edges = out;
   loadmodel.numedges = count;
@@ -425,7 +425,7 @@ export function loadEdges(ctx: BspLoadContext, lump: lump_t): void {
   switch (ctx.format) {
     case BSP_FORMAT_29:
       for (let i = 0; i < count; i++) {
-        const e = new medge_t(slab, i * 8);
+        const e = new MEdge(slab, i * 8);
         const base = fileofs + i * SIZEOF_DEDGE;
         e.v[0] = view.getUint16(base, true);
         e.v[1] = view.getUint16(base + 2, true);
@@ -435,7 +435,7 @@ export function loadEdges(ctx: BspLoadContext, lump: lump_t): void {
     case BSP_FORMAT_2PSB:
     case BSP_FORMAT_BSP2:
       for (let i = 0; i < count; i++) {
-        const e = new medge_t(slab, i * 8);
+        const e = new MEdge(slab, i * 8);
         const base = fileofs + i * SIZEOF_DLEDGE;
         e.v[0] = view.getUint32(base, true);
         e.v[1] = view.getUint32(base + 4, true);
@@ -447,11 +447,11 @@ export function loadEdges(ctx: BspLoadContext, lump: lump_t): void {
   }
 
   // +1 slot (matches C allocation)
-  out[count] = new medge_t(slab, count * 8);
+  out[count] = new MEdge(slab, count * 8);
 }
 
 /** Decodes `LUMP_SURFEDGES` into a signed `Int32Array` (`Mod_LoadSurfedges`). */
-export function loadSurfedges(ctx: BspLoadContext, lump: lump_t): void {
+export function loadSurfedges(ctx: BspLoadContext, lump: Lump): void {
   const loadmodel = ctx.mod;
   validateLumpBounds(ctx.bytes, lump, "MOD_LoadBmodel", loadmodel.name);
 
@@ -473,8 +473,8 @@ export function loadSurfedges(ctx: BspLoadContext, lump: lump_t): void {
   }
 }
 
-/** Decodes `LUMP_TEXINFO` into slab-packed `mtexinfo_t` entries (`Mod_LoadTexinfo`). */
-export function loadTexinfo(ctx: BspLoadContext, lump: lump_t): void {
+/** Decodes `LUMP_TEXINFO` into slab-packed `MTexInfo` entries (`Mod_LoadTexinfo`). */
+export function loadTexinfo(ctx: BspLoadContext, lump: Lump): void {
   const loadmodel = ctx.mod;
   validateLumpBounds(ctx.bytes, lump, "MOD_LoadBmodel", loadmodel.name);
 
@@ -486,7 +486,7 @@ export function loadTexinfo(ctx: BspLoadContext, lump: lump_t): void {
 
   const count = filelen / SIZEOF_TEXINFO;
   const view = ctx.view;
-  const out = new Array<mtexinfo_t>(count);
+  const out = new Array<MTexInfo>(count);
 
   loadmodel.texinfo = out;
   loadmodel.numtexinfo = count;
@@ -495,7 +495,7 @@ export function loadTexinfo(ctx: BspLoadContext, lump: lump_t): void {
   const textures = loadmodel.textures;
 
   for (let i = 0; i < count; i++) {
-    const ti = new mtexinfo_t(vecsSlab, i * 32);
+    const ti = new MTexInfo(vecsSlab, i * 32);
     const base = fileofs + i * SIZEOF_TEXINFO;
 
     // Read vecs[2][4] = 8 floats
@@ -524,7 +524,7 @@ export function loadTexinfo(ctx: BspLoadContext, lump: lump_t): void {
     ti.flags = view.getInt32(base + 36, true);
 
     if (textures === null) {
-      ti.texture = model_state.r_notexture_mip; // checkerboard texture
+      ti.texture = modelState.rNotextureMip; // checkerboard texture
       ti.flags = 0;
     } else {
       if (miptex >= loadmodel.numtextures) {
@@ -532,7 +532,7 @@ export function loadTexinfo(ctx: BspLoadContext, lump: lump_t): void {
       }
       const tex = miptex >= 0 ? textures[miptex] : null;
       if (tex === null || tex === undefined) {
-        ti.texture = model_state.r_notexture_mip; // texture not found
+        ti.texture = modelState.rNotextureMip; // texture not found
         ti.flags = 0;
       } else {
         ti.texture = tex;
@@ -553,7 +553,7 @@ export function loadTexinfo(ctx: BspLoadContext, lump: lump_t): void {
  */
 export function calcSurfaceExtents(
   ctx: BspLoadContext,
-  s: msurface_t,
+  s: MSurface,
 ): boolean {
   const loadmodel = ctx.mod;
   // id seeds 999999 / -99999. Ironwail (gl_model.c CalcSurfaceExtents) uses
@@ -641,11 +641,11 @@ export function calcSurfaceExtents(
 }
 
 /**
- * Decodes `LUMP_FACES` (`Mod_LoadFaces`) into slab-packed `msurface_t` entries,
+ * Decodes `LUMP_FACES` (`Mod_LoadFaces`) into slab-packed `MSurface` entries,
  * computing surface extents, lighting offsets, sky/liquid draw flags, and
  * polygon subdivisions.
  */
-export function loadFaces(ctx: BspLoadContext, lump: lump_t): void {
+export function loadFaces(ctx: BspLoadContext, lump: Lump): void {
   const loadmodel = ctx.mod;
   validateLumpBounds(ctx.bytes, lump, "MOD_LoadBmodel", loadmodel.name);
 
@@ -671,7 +671,7 @@ export function loadFaces(ctx: BspLoadContext, lump: lump_t): void {
   const count = filelen / size;
   const bytes = ctx.bytes;
   const view = ctx.view;
-  const out = new Array<msurface_t>(count);
+  const out = new Array<MSurface>(count);
 
   loadmodel.surfaces = out;
   loadmodel.numsurfaces = count;
@@ -696,7 +696,7 @@ export function loadFaces(ctx: BspLoadContext, lump: lump_t): void {
     0 :
     loadmodel.lightdata.length / (loadmodel.litfile === true ? 3 : 1);
   for (let surfnum = 0; surfnum < count; surfnum++) {
-    const s = new msurface_t(slab, surfnum * slabBytes);
+    const s = new MSurface(slab, surfnum * slabBytes);
     const base = fileofs + surfnum * size;
 
     let planenum: number;
@@ -792,7 +792,7 @@ export function loadFaces(ctx: BspLoadContext, lump: lump_t): void {
     const tex = s.texinfo !== null ? s.texinfo.texture : null;
     if (tex !== null && tex.name.substring(0, 3) === "sky") {
       s.flags |= SURF_DRAWSKY | SURF_DRAWTILED;
-      Mod_SubdivideSurfaceHook(s);
+      modSubdivideSurfaceHook(s);
       out[surfnum] = s;
       continue;
     }
@@ -814,9 +814,9 @@ export function loadFaces(ctx: BspLoadContext, lump: lump_t): void {
         conDPrintf("Map has lit water\n");
         loadmodel.haslitwater = true;
       }
-      s.flags |= Mod_LiquidFlagFromName(tex.name);
+      s.flags |= modLiquidFlagFromName(tex.name);
 
-      Mod_SubdivideSurfaceHook(s);
+      modSubdivideSurfaceHook(s);
       out[surfnum] = s;
       continue;
     }
@@ -826,11 +826,11 @@ export function loadFaces(ctx: BspLoadContext, lump: lump_t): void {
 }
 
 /**
- * Decodes `LUMP_MARKSURFACES` (`Mod_LoadMarksurfaces`) into `msurface_t`
+ * Decodes `LUMP_MARKSURFACES` (`Mod_LoadMarksurfaces`) into `MSurface`
  * references, throwing `comHostError` on misaligned sizes or out-of-range
  * surface indices as in Ironwail.
  */
-export function loadMarksurfaces(ctx: BspLoadContext, lump: lump_t): void {
+export function loadMarksurfaces(ctx: BspLoadContext, lump: Lump): void {
   const loadmodel = ctx.mod;
   // Deliberate deviation (Ironwail Mod_LoadMarksurfaces): Host_Error, not
   // sysError, for both checks
@@ -857,7 +857,7 @@ export function loadMarksurfaces(ctx: BspLoadContext, lump: lump_t): void {
 
   const count = filelen / size;
   const view = ctx.view;
-  const out = new Array<msurface_t>(count);
+  const out = new Array<MSurface>(count);
 
   loadmodel.marksurfaces = out;
   loadmodel.nummarksurfaces = count;

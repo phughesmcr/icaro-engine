@@ -61,7 +61,7 @@ export interface XRTestOverrides {
 }
 
 /**
- * One XR frustum plane, as rSetFrustum's mplane_t: inward normal and
+ * One XR frustum plane, as rSetFrustum's MPlane: inward normal and
  * distance in Quake units.
  */
 export interface XRFrustumPlane {

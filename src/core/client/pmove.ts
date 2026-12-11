@@ -18,7 +18,7 @@ import {
   vectorSubtract,
 } from "../common/mathlib.ts";
 import type { Vec3Read, Vec3Write } from "../common/mathlib.ts";
-import type { model_t } from "../model/mod_types.ts";
+import type { Model } from "../model/mod_types.ts";
 import {
   CONTENTS_CURRENT_0,
   CONTENTS_CURRENT_DOWN,
@@ -164,7 +164,7 @@ const _pmPointEndL = new Float32Array(3);
 /** @see QW/client/pmove.h physent_t */
 export class PhysEnt {
   declare origin: Float32Array;
-  declare model: model_t | null; // only for bsp models
+  declare model: Model | null; // only for bsp models
   declare mins: Float32Array; // only for non-bsp models
   declare maxs: Float32Array;
   declare info: number; // for client or server to identify
@@ -300,13 +300,13 @@ export function pmGetWaterType(): number {
   return watertype;
 }
 
-/** a clipnode as the box hull's objects and mod_types.ts dclipnode_t hold it */
+/** a clipnode as the box hull's objects and mod_types.ts DClipNode hold it */
 interface PmClipNodeLike {
   planenum: number;
   children: ArrayLike<number>;
 }
 
-/** a plane as the box hull's objects and mod_types.ts mplane_t hold it */
+/** a plane as the box hull's objects and mod_types.ts MPlane hold it */
 interface PmPlaneLike {
   normal: ArrayLike<number>;
   dist: number;
@@ -314,7 +314,7 @@ interface PmPlaneLike {
 }
 
 /**
- * hull_t as pmove traces it: a loaded model's hull_t, or the box hull, whose
+ * Hull as pmove traces it: a loaded model's Hull, or the box hull, whose
  * clipnodes and planes are plain objects.
  */
 export interface PmHull {
@@ -349,7 +349,7 @@ for (let i = 0; i < 6; i++) {
 
 /**
  * Set up the planes and clipnodes so that the six floats of a bounding box
- * can just be stored out and get a proper hull_t structure.
+ * can just be stored out and get a proper Hull structure.
  * @see QW/client/pmovetst.c PM_InitBoxHull
  */
 export function pmInitBoxHull(): void {

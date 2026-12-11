@@ -10,7 +10,7 @@ import {
   r_stains,
   wipeStains,
 } from "../../../src/core/client/part_stain.ts";
-import { msurface_t } from "../../../src/core/model/mod_types.ts";
+import { MSurface } from "../../../src/core/model/mod_types.ts";
 import { addFakePack, makeWav, withSound } from "../../support/fake_audio.js";
 import { assert, assertEqual, assertNear } from "../../support/assert.js";
 import {
@@ -1429,7 +1429,7 @@ Deno.test("syncfield spawns around the model normals", () => {
 function stainableWorld() {
   const world = floorWorld();
   const plane = world.hulls[0].planes[0];
-  const surf = Object.assign(new msurface_t(), {
+  const surf = Object.assign(new MSurface(), {
     plane,
     texinfo: { vecs: [[1, 0, 0, 0], [0, 1, 0, 0]] },
     extents: [64, 64],

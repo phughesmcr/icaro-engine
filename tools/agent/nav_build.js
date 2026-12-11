@@ -21,8 +21,8 @@ import {
 } from "../../src/core/pak/pak.ts";
 import { comInitArgv } from "../../src/core/common/common.ts";
 import { memoryInit } from "../../src/core/common/zone.ts";
-import { Mod_SetLoadClientAssets } from "../../src/core/model/mod_shared.ts";
-import { Mod_ForName, Mod_Init } from "../../src/core/model/model.ts";
+import { modSetLoadClientAssets } from "../../src/core/model/mod_shared.ts";
+import { modForName, modInit } from "../../src/core/model/model.ts";
 import {
   Nav_Build,
   Nav_Components,
@@ -52,8 +52,8 @@ console.debug = () => {};
 
 comInitArgv(["nav_build"]);
 memoryInit();
-Mod_Init();
-Mod_SetLoadClientAssets(false); // no .lit or MD5 replacements
+modInit();
+modSetLoadClientAssets(false); // no .lit or MD5 replacements
 if (await comAddPakSequence(GD_PAK_PATH) === 0) {
   throw new Error(GD_PAK_PATH + " missing");
 }
@@ -121,7 +121,7 @@ for (const map of maps) {
   }
 
   const t = performance.now();
-  const model = Mod_ForName(name, true);
+  const model = modForName(name, true);
   const load_ms = performance.now() - t;
 
   const times = [];

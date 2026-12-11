@@ -11,17 +11,17 @@ const { clFrame, clWorld } = await import(
 const { glModelUploader } = await import(
   "../../src/render/gl_model_upload.ts"
 );
-const { Mod_RegisterUploader } = await import(
+const { modRegisterUploader } = await import(
   "../../src/core/model/model.ts"
 );
-const { Mod_SetLoadClientAssets } = await import(
+const { modSetLoadClientAssets } = await import(
   "../../src/core/model/mod_shared.ts"
 );
 
 /** Binds clFrame and clWorld and registers glModelUploader. */
 export function TR_BindClient() {
   R_BindScene(clFrame, clWorld);
-  Mod_RegisterUploader(glModelUploader);
+  modRegisterUploader(glModelUploader);
 }
 
 /**
@@ -30,13 +30,13 @@ export function TR_BindClient() {
  * cls.state = ca_dedicated, which r_scene.isDedicated read.
  */
 export function TR_AsDedicated(fn) {
-  Mod_RegisterUploader(null);
-  Mod_SetLoadClientAssets(false);
+  modRegisterUploader(null);
+  modSetLoadClientAssets(false);
   try {
     return fn();
   } finally {
-    Mod_SetLoadClientAssets(true);
-    Mod_RegisterUploader(glModelUploader);
+    modSetLoadClientAssets(true);
+    modRegisterUploader(glModelUploader);
   }
 }
 

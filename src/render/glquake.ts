@@ -15,10 +15,10 @@ import {
 import type { CvarDesc } from "../platform/vid_state.ts";
 import type { Entity } from "../core/common/engine_defs.ts";
 import type {
-  aliashdr_t,
-  glpoly_t,
-  msurface_t,
-  texture_t,
+  AliasHdr,
+  GLPoly,
+  MSurface,
+  Texture,
 } from "../core/model/mod_types.ts";
 import type { GpuTexture } from "../core/draw/render_port.ts";
 import type { AliasMaterial } from "./gl_materials.ts";
@@ -42,7 +42,7 @@ declare module "../core/draw/render_port.ts" {
    */
   interface GpuTextureSlots extends THREE.Texture {
     _cutout?: boolean;
-    _paliashdr?: aliashdr_t;
+    _paliashdr?: AliasHdr;
   }
 
   /**
@@ -57,13 +57,13 @@ declare module "../core/draw/render_port.ts" {
       | null;
     _aliasGeo?: THREE.BufferGeometry | null;
     _aliasColorArray?: Float32Array | null;
-    _aliasPaliashdr?: aliashdr_t | null;
+    _aliasPaliashdr?: AliasHdr | null;
     _aliasPosenum?: number;
     _aliasPose1?: number;
     _aliasLerpMaterial?: AliasMaterial | null;
     _playerMaterial?: AliasMaterial | null;
     _playerSkinTexture?: GpuTexture | null;
-    _skinRetranslated?: aliashdr_t;
+    _skinRetranslated?: AliasHdr;
     // gl_mesh.ts glDrawAliasShadow
     _aliasShadowMesh?: QuakeObject3D<THREE.Mesh> | null;
     _aliasShadowGeo?: THREE.BufferGeometry | null;
@@ -96,7 +96,7 @@ export type QuakeTexture = GpuTexture;
  * and gl_md5.ts hang on a header (the culling sphere, the pose templates, the
  * shared index and uvs, the materials per skin).
  */
-export type RenderAliasHeader = aliashdr_t & {
+export type RenderAliasHeader = AliasHdr & {
   md5?: MD5Model | null;
   posevertsCount?: number;
   _cullCenter?: number[];
@@ -123,7 +123,7 @@ export type QuakeObject3D<T extends THREE.Object3D = THREE.Object3D> = T & {
 /** gl_brush.ts rDrawBrushModel: a child mesh of a brush group whose texture animates. */
 export interface BrushAnimSurface {
   childIdx: number;
-  baseTex: texture_t;
+  baseTex: Texture;
   lmTex: THREE.Texture | null;
 }
 
@@ -132,7 +132,7 @@ export interface BrushLiquid {
   mesh: THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
   /** The lightmap block of a lit liquid, else -1. */
   lmNum: number;
-  surfaces: msurface_t[];
+  surfaces: MSurface[];
 }
 
 /** A cached sky geometry (gl_skychain.ts emitSkyPolysQuake). */
@@ -143,10 +143,10 @@ interface SkyGeometryCache {
 
 /**
  * What gl_skychain.ts rDrawSkyChain reads of a sky surface, and what it caches
- * on it: a world msurface_t, or a brush entity's face moved into world space.
+ * on it: a world MSurface, or a brush entity's face moved into world space.
  */
 export interface SkySurface {
-  polys: glpoly_t | null;
+  polys: GLPoly | null;
   texturechain: SkySurface | null;
   _skyGeoCache?: SkyGeometryCache | null;
   _skyGeoCache2?: SkyGeometryCache | null;
@@ -157,9 +157,9 @@ export interface SkySurface {
 /** gl_brush.ts rDrawBrushSky: a brush entity's sky faces. */
 export interface BrushSky {
   /** The model's surfaces and first surface the faces were taken from. */
-  surfaces: msurface_t[];
+  surfaces: MSurface[];
   first: number;
-  faces: { source: msurface_t; world: SkySurface }[];
+  faces: { source: MSurface; world: SkySurface }[];
   /** The origin, quaternion and scale the world polys were last moved by. */
   pose: Float64Array;
 }

@@ -8,7 +8,7 @@ await import("../../src/render/gl_rsurf.ts");
 const gl_water = await import("../../src/render/gl_water.ts");
 const types_mod = await import("../../src/core/model/mod_types.ts");
 const model_mod = await import("../../src/core/model/model.ts");
-const { Mod_LiquidFlagFromName } = await import(
+const { modLiquidFlagFromName } = await import(
   "../../src/core/model/bsp_geometry.ts"
 );
 const { cl } = await import("../../src/core/client/client.ts");
@@ -55,27 +55,27 @@ function withWorld(entities, fn) {
 
 Deno.test("liquid textures get their SURF_DRAW* flag by name", () => {
   assertEqual(
-    Mod_LiquidFlagFromName("*lava1"),
+    modLiquidFlagFromName("*lava1"),
     types_mod.SURF_DRAWLAVA,
     "lava",
   );
   assertEqual(
-    Mod_LiquidFlagFromName("*slime0"),
+    modLiquidFlagFromName("*slime0"),
     types_mod.SURF_DRAWSLIME,
     "slime",
   );
   assertEqual(
-    Mod_LiquidFlagFromName("*teleport"),
+    modLiquidFlagFromName("*teleport"),
     types_mod.SURF_DRAWTELE,
     "tele",
   );
   assertEqual(
-    Mod_LiquidFlagFromName("*water1"),
+    modLiquidFlagFromName("*water1"),
     types_mod.SURF_DRAWWATER,
     "water",
   );
   assertEqual(
-    Mod_LiquidFlagFromName("*04water"),
+    modLiquidFlagFromName("*04water"),
     types_mod.SURF_DRAWWATER,
     "other",
   );
@@ -236,7 +236,7 @@ Deno.test("a map without entities drops the last map's worldspawn alpha", () => 
   });
 });
 
-// Mod_CheckWaterVis on a tiny BSP: leaf 1 is slime and sees leaf 2 (empty),
+// modCheckWaterVis on a tiny BSP: leaf 1 is slime and sees leaf 2 (empty),
 // leaves 3 and 4 are lava and see only lava, and there is no water.
 // extraLeafs appends leafs past visleafs (as submodels' leafs are), and vis
 // replaces the vis lump.
@@ -324,7 +324,7 @@ function loadWaterVisBsp(name, extraLeafs = 0, vis = undefined) {
     files: [{ name: name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
   });
-  return model_mod.Mod_ForName(name, true);
+  return model_mod.modForName(name, true);
 }
 
 Deno.test("Mod_CheckWaterVis finds the liquids the vis sees through", () => {

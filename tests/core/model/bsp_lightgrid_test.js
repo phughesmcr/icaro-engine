@@ -142,7 +142,7 @@ function loadMap(lump) {
     files: [{ name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
   });
-  return model_mod.Mod_ForName(name, true);
+  return model_mod.modForName(name, true);
 }
 
 Deno.test("R_LightPoint lights from the map's grid unless mod_lightgrid is 0", () => {

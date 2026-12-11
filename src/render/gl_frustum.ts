@@ -9,29 +9,29 @@
 import { isXRActive, xrSetupFrusta } from "../platform/vid_state.ts";
 import { boxOnPlaneSide, type Vec3Read } from "../core/common/mathlib.ts";
 import { PLANE_ANYZ } from "../core/model/bspfile.ts";
-import { mplane_t } from "../core/model/mod_types.ts";
+import { MPlane } from "../core/model/mod_types.ts";
 
 /** gl_rmain.c modelorg: the view origin in the current model's space. */
 export const modelorg = new Float32Array(3);
 
-/** frustum planes (4 planes for view frustum; mplane_t owned by mod_types.ts) */
-export const frustum: mplane_t[] = [
-  new mplane_t(),
-  new mplane_t(),
-  new mplane_t(),
-  new mplane_t(),
+/** frustum planes (4 planes for view frustum; MPlane owned by mod_types.ts) */
+export const frustum: MPlane[] = [
+  new MPlane(),
+  new MPlane(),
+  new MPlane(),
+  new MPlane(),
 ];
 
 // WebXR: one frustum per eye, built from the headset pose by
 // rSetupXRFrustum. Four views covers stereo and quad-view headsets.
 const MAX_XR_VIEWS = 4;
-const rXRFrustum: mplane_t[][] = [];
+const rXRFrustum: MPlane[][] = [];
 for (let v = 0; v < MAX_XR_VIEWS; v++) {
   rXRFrustum.push([
-    new mplane_t(),
-    new mplane_t(),
-    new mplane_t(),
-    new mplane_t(),
+    new MPlane(),
+    new MPlane(),
+    new MPlane(),
+    new MPlane(),
   ]);
 }
 let rXRViews = -1; // -1: not in XR, rCullBox uses frustum[]
@@ -62,7 +62,7 @@ export function rCullBox(mins: Vec3Read, maxs: Vec3Read): boolean {
 export function rCullBoxViews(
   mins: Vec3Read,
   maxs: Vec3Read,
-  views: mplane_t[][],
+  views: MPlane[][],
   numviews: number,
 ): boolean {
   for (let v = 0; v < numviews; v++) {
@@ -113,7 +113,7 @@ export function rSetupXRFrustum(): void {
 // signbitsForPlane
 
 /** @see WinQuake/gl_rmain.c SignbitsForPlane */
-export function signbitsForPlane(out: mplane_t): number {
+export function signbitsForPlane(out: MPlane): number {
   // for fast box on planeside test
   let bits = 0;
   for (let j = 0; j < 3; j++) {

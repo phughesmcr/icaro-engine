@@ -84,7 +84,7 @@ function loadMap(lit, litFirst = false) {
   if (lit !== null && litFirst) addFile(name + ".lit", lit);
   addFile(name + ".bsp", writeMap(false, map));
   if (lit !== null && !litFirst) addFile(name + ".lit", lit);
-  return model_mod.Mod_ForName(name + ".bsp", true);
+  return model_mod.modForName(name + ".bsp", true);
 }
 
 function assertMono(mod, message) {
@@ -122,7 +122,7 @@ Deno.test("Mod_LoadLighting ignores a .lit from a lower search path than its map
 });
 
 Deno.test("a dedicated server does not read the .lit", () => {
-  // game_server.ts: Mod_SetLoadClientAssets(false), no uploader
+  // game_server.ts: modSetLoadClientAssets(false), no uploader
   TR_AsDedicated(() => {
     assertMono(loadMap(makeLit(LIGHT_LEN)), "dedicated");
   });
@@ -297,7 +297,7 @@ function makeSurface(samples, rgb) {
     texturemins: new Int16Array([0, 0]),
     lmshift: 4,
     styles: new Uint8Array([0, 255, 255, 255]),
-    cached_dlight: false,
+    cachedDlight: false,
     dlightframe: -1,
     dlightbits: new Uint32Array(2),
     samples: samples,
@@ -308,8 +308,8 @@ function makeSurface(samples, rgb) {
       vecs: [new Float32Array([1, 0, 0, 0]), new Float32Array([0, 1, 0, 0])],
     },
     lightmaptexturenum: 0,
-    light_s: 0,
-    light_t: 0,
+    lightS: 0,
+    lightT: 0,
   };
 }
 
@@ -319,7 +319,7 @@ const texel = TL_Texel;
 // The dlight plane's four bytes at luxel (s, t) of the surface
 function dlightTexel(surf, s, t) {
   const data = TL_PlaneData(surf.lightmaptexturenum, 3);
-  const p = ((surf.light_t + t) * gl_lightmap.BLOCK_WIDTH + surf.light_s + s) *
+  const p = ((surf.lightT + t) * gl_lightmap.BLOCK_WIDTH + surf.lightS + s) *
     4;
   return Array.from(data.subarray(p, p + 4)).join(",");
 }
@@ -428,7 +428,7 @@ Deno.test("dynamic lights add their colour to RGB lightmaps", () => {
       const version = array.version;
       gl_lightmap.rUploadLightmapRect(rgb.lightmaptexturenum, {
         l: 0,
-        t: rgb.light_t,
+        t: rgb.lightT,
         w: 2,
         h: 2,
       }, null);
@@ -558,16 +558,16 @@ Deno.test("paks of one game directory share a search path; a .lit from a lower d
     );
 
     assertEqual(
-      model_mod.Mod_ForName("maps/__seq_a.bsp", true).litfile,
+      model_mod.modForName("maps/__seq_a.bsp", true).litfile,
       true,
       ".lit in pak1 for a map in pak0",
     );
     assertMono(
-      model_mod.Mod_ForName("maps/__seq_b.bsp", true),
+      model_mod.modForName("maps/__seq_b.bsp", true),
       ".lit in a lower directory",
     );
     assertEqual(
-      model_mod.Mod_ForName("maps/__seq_c.bsp", true).litfile,
+      model_mod.modForName("maps/__seq_c.bsp", true).litfile,
       true,
       ".lit in a higher directory",
     );
@@ -763,7 +763,7 @@ function loadMapWater(map) {
     files: [{ name: name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
   });
-  return model_mod.Mod_ForName(name, true);
+  return model_mod.modForName(name, true);
 }
 
 Deno.test("a liquid face with samples and no TEX_SPECIAL is lit water", () => {
@@ -864,14 +864,14 @@ Deno.test("r_litwater draws lit water with its lightmap, else fullbright", () =>
     const uv1 = waterBatch.geometry.attributes.uv1;
     if (uv1 === undefined) throw new Error("lit water geometry has no uv1");
     // buildSurfaceDisplayList's formula, with s = x + 24 and t = y - 40:
-    // (s - texturemins + light_s*16 + 8) / (BLOCK_WIDTH*16)
+    // (s - texturemins + lightS*16 + 8) / (BLOCK_WIDTH*16)
     assertEqual(water.texturemins[0], 16, "texturemins with the offset");
     const pos = waterBatch.geometry.attributes.position;
     for (let i = 0; i < uv1.array.length / 2; i++) {
       const s = (pos.array[i * 3] + 24 - water.texturemins[0] +
-        water.light_s * 16 + 8) / (gl_lightmap.BLOCK_WIDTH * 16);
+        water.lightS * 16 + 8) / (gl_lightmap.BLOCK_WIDTH * 16);
       const t = (pos.array[i * 3 + 1] - 40 - water.texturemins[1] +
-        water.light_t * 16 + 8) / (gl_lightmap.BLOCK_HEIGHT * 16);
+        water.lightT * 16 + 8) / (gl_lightmap.BLOCK_HEIGHT * 16);
       if (
         Math.abs(uv1.array[i * 2] - s) > 1e-6 ||
         Math.abs(uv1.array[i * 2 + 1] - t) > 1e-6

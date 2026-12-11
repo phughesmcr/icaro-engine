@@ -24,18 +24,18 @@ TR_BindClient();
 
 Deno.test("a missing model with crash set is a Host_Error, not a Sys_Error", () => {
   assertThrows(
-    () => model_mod.Mod_ForName("progs/__no_such_model.mdl", true),
+    () => model_mod.modForName("progs/__no_such_model.mdl", true),
     /^Host_Error: Mod_LoadModel: progs\/__no_such_model\.mdl not found/,
     "crash true",
   );
   assertEqual(
-    model_mod.Mod_ForName("progs/__no_such_model_2.mdl", false),
+    model_mod.modForName("progs/__no_such_model_2.mdl", false),
     null,
     "crash false",
   );
 });
 
-// A BSP29 with one texture and the lumps Mod_LoadBrushModel needs.
+// A BSP29 with one texture and the lumps modLoadBrushModel needs.
 function buildBspWithTexture(width, height) {
   const lumps = [];
   const numleafs = 2;
@@ -133,7 +133,7 @@ Deno.test("a texture that is not 16 aligned loads with a warning", async () => {
       data: bytes.buffer,
     });
     printed.length = 0;
-    const mod = model_mod.Mod_ForName(name, true);
+    const mod = model_mod.modForName(name, true);
     return { mod: mod, text: printed.join("") };
   };
   conSetPrintFunctions((msg) => printed.push(msg), () => {});
@@ -326,8 +326,8 @@ Deno.test("water turbulence follows cl.time, so it stops while paused", async ()
     polys: {},
     texinfo: {
       texture: {
-        anim_total: 0,
-        gl_texture: new THREE.DataTexture(
+        animTotal: 0,
+        glTexture: new THREE.DataTexture(
           new Uint8Array(4),
           1,
           1,

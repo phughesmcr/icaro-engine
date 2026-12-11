@@ -13,7 +13,7 @@ import { conWarning } from "../common/common.ts";
 import { ComParser } from "../common/parse.ts";
 import { type BspLoadContext, findBspxLump } from "./bsp_bspx.ts";
 import { MAXLIGHTMAPS } from "./bspfile.ts";
-import { MAX_LIGHTMAP_SAMPLES, type msurface_t } from "./mod_types.ts";
+import { MAX_LIGHTMAP_SAMPLES, type MSurface } from "./mod_types.ts";
 
 /**
  * Non-zero loads a map without its BSPX lightmap scale lumps and its
@@ -71,7 +71,7 @@ export function worldspawnKey(
 }
 
 /** The map's `lightmap_scale` (texels a sample) as a shift. */
-function R_WorldspawnShift(entities: string | null): number {
+function rWorldspawnShift(entities: string | null): number {
   const value = worldspawnKey(entities, "lightmap_scale");
   if (value === null || value === "") return VANILLA_LMSHIFT;
   const scale = /^\s*[+-]?\d+$/.test(value) ? parseInt(value, 10) : -1;
@@ -119,7 +119,7 @@ export function parseFaceLightmaps(
     if (offset !== null && offset.filelen === numfaces * 4) {
       offsets = offset.fileofs;
     }
-    defaultShift = R_WorldspawnShift(ctx.mod.entities);
+    defaultShift = rWorldspawnShift(ctx.mod.entities);
   }
 
   let styles: number | null = null;
@@ -164,7 +164,7 @@ export function applyFaceLightmaps(
   ctx: BspLoadContext,
   lumps: FaceLightmaps,
   surfnum: number,
-  s: msurface_t,
+  s: MSurface,
   lightofs: number,
 ): number {
   const view = ctx.view;
@@ -229,7 +229,7 @@ export function applyFaceLightmaps(
 
 /** Whether the face's samples, all its styles', lie inside the light data. */
 export function faceSamplesFit(
-  s: msurface_t,
+  s: MSurface,
   lightofs: number,
   numsamples: number,
 ): boolean {

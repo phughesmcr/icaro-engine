@@ -9,9 +9,9 @@ import { Cvar } from "../console/cvar_registry.ts";
 import type { Entity } from "../common/engine_defs.ts";
 import { d8to24table } from "../../platform/vid_state.ts";
 import {
-  type mnode_t,
-  type model_t,
-  type msurface_t,
+  type MNode,
+  type Model,
+  type MSurface,
   SURF_DRAWSKY,
   SURF_DRAWTURB,
   SURF_PLANEBACK,
@@ -204,7 +204,7 @@ function addTriangle(
  * Cuts one surface to the mark's box
  * @see Quakespasm-Spiked Quake/r_part_fte.c Q1BSP_Fragment_Surface
  */
-function markSurface(model: model_t, surf: msurface_t): void {
+function markSurface(model: Model, surf: MSurface): void {
   // water and sky take no decals
   if ((surf.flags & (SURF_DRAWSKY | SURF_DRAWTURB)) !== 0) return;
   let count = surf.numedges;
@@ -237,7 +237,7 @@ function markSurface(model: model_t, surf: msurface_t): void {
 }
 
 /** @see Quakespasm-Spiked Quake/r_part_fte.c Q1BSP_ClipDecalToNodes */
-function markNode(model: model_t, node: mnode_t): void {
+function markNode(model: Model, node: MNode): void {
   if (node.contents < 0) return;
   const plane = node.plane!;
   const c = _mark.center;
@@ -249,8 +249,8 @@ function markNode(model: model_t, node: mnode_t): void {
       markSurface(model, model.surfaces![node.firstsurface + i]);
     }
   }
-  if (near || dist > 0) markNode(model, node.children[0] as mnode_t);
-  if (near || dist < 0) markNode(model, node.children[1] as mnode_t);
+  if (near || dist > 0) markNode(model, node.children[0] as MNode);
+  if (near || dist < 0) markNode(model, node.children[1] as MNode);
 }
 
 /**
@@ -262,7 +262,7 @@ function markNode(model: model_t, node: mnode_t): void {
  */
 export function pscriptClipDecal(
   t: ParticleType,
-  model: model_t,
+  model: Model,
   entity: Entity | null,
   center: Float32Array,
   normal: Float32Array,

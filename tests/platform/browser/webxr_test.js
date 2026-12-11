@@ -302,7 +302,7 @@ Deno.test("webxr: ENTER VR button alongside offerSession, first session wins", a
 const S = vidState.XR_SCALE;
 
 function newPlanes() {
-  return [0, 1, 2, 3].map(() => new mod_types.mplane_t());
+  return [0, 1, 2, 3].map(() => new mod_types.MPlane());
 }
 
 // Column-major off-axis projection, as THREE.Matrix4.makePerspective. The

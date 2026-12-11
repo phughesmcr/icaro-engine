@@ -1,8 +1,8 @@
 /**
- * Quake `.mdl` alias model parser (`Mod_LoadAliasModel`), background skin
- * flood-fill (`Mod_FloodFillSkin`), Ironwail `.md5mesh` replacement lookup
- * (`Mod_LoadMD5Replacement`, `Mod_EnhancedAliasHeader`, `r_enhancedmodels`),
- * and QuakeSpasm extra-flag assignment (`Mod_SetExtraFlags`, `nameInList`).
+ * Quake `.mdl` alias model parser (`modLoadAliasModel`), background skin
+ * flood-fill (`modFloodFillSkin`), Ironwail `.md5mesh` replacement lookup
+ * (`modLoadMD5Replacement`, `modEnhancedAliasHeader`, `r_enhancedmodels`),
+ * and QuakeSpasm extra-flag assignment (`modSetExtraFlags`, `nameInList`).
  *
  * Skins, display lists, and MD5 meshes are uploaded through `mod_shared.ts`
  * hooks (`gl_model_upload.ts`); this module does not import `three`.
@@ -19,10 +19,10 @@ import {
   ALIAS_SKIN_GROUP,
   ALIAS_SKIN_SINGLE,
   ALIAS_VERSION,
-  type aliasframetype_t,
-  aliashdr_t,
-  type aliasskintype_t,
-  maliasframedesc_t,
+  type AliasFrameType,
+  AliasHdr,
+  type AliasSkinType,
+  MAliasFrameDesc,
   MAX_LBM_HEIGHT,
   MAX_SKINS,
   MAXALIASFRAMES,
@@ -35,21 +35,21 @@ import {
   MF_HOLEY,
   mod_alias,
   MOD_NOLERP,
-  type model_t,
-  msprite_t,
-  mtriangle_t,
-  stvert_t,
+  type Model,
+  MSprite,
+  MTriangle,
+  STVert,
 } from "./mod_types.ts";
 import type { CvarDesc } from "../../platform/vid_state.ts";
 import {
   glLoadTexture,
-  Mod_GetFullbright,
-  Mod_GetNoLerpList,
-  Mod_HasUploader,
-  Mod_LoadClientAssets,
-  Mod_LoadExternalSkinHook,
-  Mod_LoadMD5MeshModelHook,
-  Mod_MakeAliasModelDisplayListsHook,
+  modGetFullbright,
+  modGetNoLerpList,
+  modHasUploader,
+  modLoadClientAssets,
+  modLoadExternalSkinHook,
+  modLoadMD5MeshModelHook,
+  modMakeAliasModelDisplayListsHook,
 } from "./mod_shared.ts";
 import { readString } from "./model_cache.ts";
 import { sysError, urlCfgAssetPathIsSafe } from "../../platform/sys.ts";
@@ -57,7 +57,7 @@ import { comHostError, conDPrintf, conPrintf } from "../common/common.ts";
 import { comStripExtension } from "../common/path.ts";
 import { comEnsureFile, comFileExists, comFindFile } from "../pak/pak.ts";
 import { comErrorMessage } from "../pak/pak_format.ts";
-import { model_state } from "./model_state.ts";
+import { modelState } from "./model_state.ts";
 import { game_client_state } from "../game/game_client.ts";
 
 const SIZEOF_MDL = 84;
@@ -79,18 +79,18 @@ const floodFillFifoY = new Int16Array(FLOODFILL_FIFO_SIZE);
 
 // Module-private scratch buffers reused across alias loads. They start empty
 // and grow to the largest model loaded.
-const scratchStverts: stvert_t[] = [];
-const scratchTriangles: mtriangle_t[] = [];
+const scratchStverts: STVert[] = [];
+const scratchTriangles: MTriangle[] = [];
 let scratchPoseOffsets: Int32Array | null = null;
 
-function getScratchStverts(count: number): stvert_t[] {
-  while (scratchStverts.length < count) scratchStverts.push(new stvert_t());
+function getScratchStverts(count: number): STVert[] {
+  while (scratchStverts.length < count) scratchStverts.push(new STVert());
   return scratchStverts;
 }
 
-function getScratchTriangles(count: number): mtriangle_t[] {
+function getScratchTriangles(count: number): MTriangle[] {
   while (scratchTriangles.length < count) {
-    scratchTriangles.push(new mtriangle_t());
+    scratchTriangles.push(new MTriangle());
   }
   return scratchTriangles;
 }
@@ -103,11 +103,11 @@ function getScratchPoseOffsets(): Int32Array {
 }
 
 interface AliasLoadContext {
-  readonly mod: model_t;
+  readonly mod: Model;
   readonly view: DataView;
   readonly bytes: Uint8Array;
   readonly byteLength: number;
-  readonly header: aliashdr_t;
+  readonly header: AliasHdr;
   readonly poseOffsets: Int32Array;
   posenum: number;
 }
@@ -117,13 +117,13 @@ interface AliasLoadContext {
  * (scale and scale_origin applied, in float32 as the C). Ironwail's yaw and
  * rotate bounds (`ymins`, `rmins`) are not ported: nothing here reads them.
  * The 2021 rerelease's MD5 replacement keeps the `.mdl`'s box
- * (`Mod_LoadMD5Replacement`); Ironwail uses the MD5's.
+ * (`modLoadMD5Replacement`); Ironwail uses the MD5's.
  * @see QuakeSpasm Quake/gl_model.c Mod_CalcAliasBounds
  * @see Ironwail Quake/gl_model.c Mod_CalcAliasBounds
  */
 function calcAliasBounds(
-  mod: model_t,
-  header: aliashdr_t,
+  mod: Model,
+  header: AliasHdr,
   bytes: Uint8Array,
   poseOffsets: Int32Array,
 ): void {
@@ -136,11 +136,11 @@ function calcAliasBounds(
   const numverts = header.numverts;
   for (let k = 0; k < 3; k++) {
     const scale = header.scale[k];
-    const origin = header.scale_origin[k];
+    const origin = header.scaleOrigin[k];
     let lo = mins[k];
     let hi = maxs[k];
     for (let i = 0; i < header.numposes; i++) {
-      // trivertx_t: v[3], lightnormalindex
+      // TriVertx: v[3], lightnormalindex
       let o = poseOffsets[i] + k;
       for (let j = 0; j < numverts; j++, o += SIZEOF_TRIVERTX) {
         const v = Math.fround(Math.fround(bytes[o] * scale) + origin);
@@ -153,10 +153,11 @@ function calcAliasBounds(
   }
 }
 
-function Mod_LoadAliasFrame(
+/** @see WinQuake/gl_model.c Mod_LoadAliasFrame */
+function modLoadAliasFrame(
   ctx: AliasLoadContext,
   offset: number,
-  frame: maliasframedesc_t,
+  frame: MAliasFrameDesc,
 ): number {
   const { mod, bytes, byteLength, header, poseOffsets } = ctx;
 
@@ -187,21 +188,22 @@ function Mod_LoadAliasFrame(
     sysError("posenum >= MAXALIASFRAMES");
   }
 
-  // trivertx_t data follows the header
+  // TriVertx data follows the header
   poseOffsets[ctx.posenum] = pinframe;
   ctx.posenum++;
 
   return nextOffset;
 }
 
-function Mod_LoadAliasGroup(
+/** @see WinQuake/gl_model.c Mod_LoadAliasGroup */
+function modLoadAliasGroup(
   ctx: AliasLoadContext,
   offset: number,
-  frame: maliasframedesc_t,
+  frame: MAliasFrameDesc,
 ): number {
   const { mod, view, bytes, byteLength, header, poseOffsets } = ctx;
 
-  // daliasgroup_t: int numframes, trivertx_t bboxmin, trivertx_t bboxmax = 12 bytes
+  // daliasgroup_t: int numframes, TriVertx bboxmin, TriVertx bboxmax = 12 bytes
   if (offset + SIZEOF_DALIASGROUP > byteLength) {
     comHostError(
       "Mod_LoadAliasGroup: " + mod.name + " is truncated at offset " + offset,
@@ -258,12 +260,13 @@ function Mod_LoadAliasGroup(
 /**
  * Flood-fills background pixels connected to `(0, 0)` with adjacent interior
  * skin colours so mipmapping does not bleed background haloes onto alias
- * polygons (`WinQuake/gl_model.c` `Mod_FloodFillSkin`).
+ * polygons.
  *
  * Uses module-level scratch FIFO arrays so repeated calls perform zero
  * allocations.
+ * @see WinQuake/gl_model.c Mod_FloodFillSkin
  */
-export function Mod_FloodFillSkin(
+export function modFloodFillSkin(
   skin: Uint8Array,
   skinwidth: number,
   skinheight: number,
@@ -352,7 +355,8 @@ export function Mod_FloodFillSkin(
 // Deliberate deviation (QuakeSpasm, gl_fullbrights 1): GLQuake has no
 // fullbright pass on alias models, so glowing eyes and lights went dark in
 // shade. Each skin also gets a fullbright mask (gl_mesh.ts AliasMaterial).
-function Mod_LoadAllSkins(
+/** @see WinQuake/gl_model.c Mod_LoadAllSkins */
+function modLoadAllSkins(
   ctx: AliasLoadContext,
   offset: number,
   hasUploader: boolean,
@@ -365,7 +369,7 @@ function Mod_LoadAllSkins(
 
   const s = header.skinwidth * header.skinheight;
   // no palette (the Deno server never runs vidInit): no masks to make
-  const splitFullbright = Mod_GetFullbright() > 0;
+  const splitFullbright = modGetFullbright() > 0;
   // MF_HOLEY (QuakeSpasm/Ironwail TEXPREF_ALPHA): index 255 is transparent;
   // gl_mesh.ts alpha-tests these skins
   const holey = (mod.flags & MF_HOLEY) !== 0;
@@ -380,7 +384,7 @@ function Mod_LoadAllSkins(
     }
 
     const rawSkinType = view.getInt32(pos, true);
-    const skintype: aliasskintype_t = rawSkinType === ALIAS_SKIN_SINGLE ?
+    const skintype: AliasSkinType = rawSkinType === ALIAS_SKIN_SINGLE ?
       ALIAS_SKIN_SINGLE :
       ALIAS_SKIN_GROUP;
 
@@ -399,7 +403,7 @@ function Mod_LoadAllSkins(
 
         // with no renderer (dedicated, headless) nothing draws or remaps a skin
         if (hasUploader === true) {
-          Mod_FloodFillSkin(skin, header.skinwidth, header.skinheight);
+          modFloodFillSkin(skin, header.skinwidth, header.skinheight);
 
           // Save 8 bit texels for player model remapping
           const texels = new Uint8Array(s);
@@ -418,13 +422,13 @@ function Mod_LoadAllSkins(
           splitFullbright,
           true,
         );
-        header.gl_texturenum[i][0] =
-          header.gl_texturenum[i][1] =
-          header.gl_texturenum[i][2] =
-          header.gl_texturenum[i][3] =
+        header.glTextureNum[i][0] =
+          header.glTextureNum[i][1] =
+          header.glTextureNum[i][2] =
+          header.glTextureNum[i][3] =
             gltexture;
-        if (Mod_LoadClientAssets() === true) { // QSS external skins
-          Mod_LoadExternalSkinHook(gltexture, name);
+        if (modLoadClientAssets() === true) { // QSS external skins
+          modLoadExternalSkinHook(gltexture, name);
         }
 
         pos = nextPos;
@@ -462,7 +466,7 @@ function Mod_LoadAllSkins(
         for (let j = 0; j < groupskins; j++) {
           const skin = bytes.subarray(pos, pos + s);
           if (hasUploader === true) {
-            Mod_FloodFillSkin(skin, header.skinwidth, header.skinheight);
+            modFloodFillSkin(skin, header.skinwidth, header.skinheight);
           }
 
           if (j === 0 && hasUploader === true) {
@@ -472,7 +476,7 @@ function Mod_LoadAllSkins(
           }
 
           const name = mod.name + "_" + i + "_" + j;
-          header.gl_texturenum[i][j & 3] = glLoadTexture(
+          header.glTextureNum[i][j & 3] = glLoadTexture(
             name,
             header.skinwidth,
             header.skinheight,
@@ -488,8 +492,8 @@ function Mod_LoadAllSkins(
 
         // fill remaining texture slots
         for (let j = groupskins; j < 4; j++) {
-          header.gl_texturenum[i][j & 3] =
-            header.gl_texturenum[i][j - groupskins];
+          header.glTextureNum[i][j & 3] =
+            header.glTextureNum[i][j - groupskins];
         }
         break;
       }
@@ -505,12 +509,13 @@ function Mod_LoadAllSkins(
 }
 
 /**
- * Parses a Quake `.mdl` binary buffer into an `aliashdr_t`, attaches it to
+ * Parses a Quake `.mdl` binary buffer into an `AliasHdr`, attaches it to
  * `mod.cache.data`, uploads skins and builds display lists when a renderer
  * uploader is bound, applies QuakeSpasm extra flags, and checks for an
- * Ironwail `.md5mesh` replacement (`WinQuake/gl_model.c` `Mod_LoadAliasModel`).
+ * Ironwail `.md5mesh` replacement.
+ * @see WinQuake/gl_model.c Mod_LoadAliasModel
  */
-export function Mod_LoadAliasModel(mod: model_t, buffer: ArrayBuffer): void {
+export function modLoadAliasModel(mod: Model, buffer: ArrayBuffer): void {
   const byteLength = buffer.byteLength;
   if (byteLength < SIZEOF_MDL) {
     comHostError(
@@ -523,7 +528,7 @@ export function Mod_LoadAliasModel(mod: model_t, buffer: ArrayBuffer): void {
   const bytes = new Uint8Array(buffer);
 
   // mdl_t header (84 bytes):
-  //   0: ident, 4: version, 8: scale[3], 20: scale_origin[3],
+  //   0: ident, 4: version, 8: scale[3], 20: scaleOrigin[3],
   //   32: boundingradius, 36: eyeposition[3], 48: numskins,
   //   52: skinwidth, 56: skinheight, 60: numverts, 64: numtris,
   //   68: numframes, 72: synctype, 76: flags, 80: size
@@ -535,7 +540,7 @@ export function Mod_LoadAliasModel(mod: model_t, buffer: ArrayBuffer): void {
     );
   }
 
-  const header = new aliashdr_t();
+  const header = new AliasHdr();
   header.boundingradius = view.getFloat32(32, true);
   header.numskins = view.getInt32(48, true);
   header.skinwidth = view.getInt32(52, true);
@@ -594,13 +599,13 @@ export function Mod_LoadAliasModel(mod: model_t, buffer: ArrayBuffer): void {
 
   for (let i = 0; i < 3; i++) {
     header.scale[i] = view.getFloat32(8 + i * 4, true);
-    header.scale_origin[i] = view.getFloat32(20 + i * 4, true);
+    header.scaleOrigin[i] = view.getFloat32(20 + i * 4, true);
     header.eyeposition[i] = view.getFloat32(36 + i * 4, true);
   }
 
-  header.frames = new Array<maliasframedesc_t>(header.numframes);
+  header.frames = new Array<MAliasFrameDesc>(header.numframes);
   for (let i = 0; i < header.numframes; i++) {
-    header.frames[i] = new maliasframedesc_t();
+    header.frames[i] = new MAliasFrameDesc();
   }
 
   const ctx: AliasLoadContext = {
@@ -613,18 +618,18 @@ export function Mod_LoadAliasModel(mod: model_t, buffer: ArrayBuffer): void {
     posenum: 0,
   };
 
-  const hasUploader = Mod_HasUploader();
+  const hasUploader = modHasUploader();
 
-  // Keep model_state.loadmodel synchronized for gl_model_upload.ts hooks
+  // Keep modelState.loadmodel synchronized for gl_model_upload.ts hooks
   // (glLoadTexture, glLoadExternalSkin, glMakeAliasModelDisplayLists).
-  const prevLoadModel = model_state.loadmodel;
-  model_state.loadmodel = mod;
+  const prevLoadModel = modelState.loadmodel;
+  modelState.loadmodel = mod;
   try {
     // load the skins
-    let pos = Mod_LoadAllSkins(ctx, SIZEOF_MDL, hasUploader);
+    let pos = modLoadAllSkins(ctx, SIZEOF_MDL, hasUploader);
 
     // load base s and t vertices
-    // stvert_t: int onseam, int s, int t = 12 bytes
+    // STVert: int onseam, int s, int t = 12 bytes
     const stvertsEnd = pos + header.numverts * SIZEOF_STVERT;
     if (stvertsEnd > byteLength) {
       comHostError(
@@ -643,7 +648,7 @@ export function Mod_LoadAliasModel(mod: model_t, buffer: ArrayBuffer): void {
     pos = stvertsEnd;
 
     // load triangle lists
-    // dtriangle_t: int facesfront, int vertindex[3] = 16 bytes
+    // DTriangle: int facesfront, int vertindex[3] = 16 bytes
     const trisEnd = pos + header.numtris * SIZEOF_DTRIANGLE;
     if (trisEnd > byteLength) {
       comHostError(
@@ -670,20 +675,20 @@ export function Mod_LoadAliasModel(mod: model_t, buffer: ArrayBuffer): void {
         );
       }
       const rawFrameType = view.getInt32(pos, true);
-      const frametype: aliasframetype_t = rawFrameType === ALIAS_SINGLE ?
+      const frametype: AliasFrameType = rawFrameType === ALIAS_SINGLE ?
         ALIAS_SINGLE :
         ALIAS_GROUP;
 
       switch (frametype) {
         case ALIAS_SINGLE:
-          pos = Mod_LoadAliasFrame(
+          pos = modLoadAliasFrame(
             ctx,
             pos + SIZEOF_DALIASFRAMETYPE,
             header.frames[i],
           );
           break;
         case ALIAS_GROUP:
-          pos = Mod_LoadAliasGroup(
+          pos = modLoadAliasGroup(
             ctx,
             pos + SIZEOF_DALIASFRAMETYPE,
             header.frames[i],
@@ -708,7 +713,7 @@ export function Mod_LoadAliasModel(mod: model_t, buffer: ArrayBuffer): void {
     // the decoded vertices or the display lists (posedata, commands and the
     // cull sphere are renderer data), so it skips building them
     if (hasUploader === true) {
-      // One view of the trivertx_t bytes (v[3], lightnormalindex) of each pose,
+      // One view of the TriVertx bytes (v[3], lightnormalindex) of each pose,
       // for glMakeAliasModelDisplayLists to index
       const poseByteLen = header.numverts * SIZEOF_TRIVERTX;
       const poseviews = new Array<Uint8Array>(header.numposes);
@@ -723,11 +728,11 @@ export function Mod_LoadAliasModel(mod: model_t, buffer: ArrayBuffer): void {
       header.poseverts = poseviews;
 
       // build the draw lists
-      Mod_MakeAliasModelDisplayListsHook(mod, header);
+      modMakeAliasModelDisplayListsHook(mod, header);
 
       // Meshing is the only reader of these, and the views would keep the
       // model file's bytes alive. Assign undefined rather than delete to keep
-      // aliashdr_t's V8 hidden class stable.
+      // AliasHdr's V8 hidden class stable.
       header.triangles = undefined;
       header.stverts = undefined;
       header.poseverts = 0;
@@ -736,17 +741,17 @@ export function Mod_LoadAliasModel(mod: model_t, buffer: ArrayBuffer): void {
     // move the complete, relocatable alias model to the cache
     mod.cache.data = header;
 
-    Mod_SetExtraFlags(mod); //johnfitz
+    modSetExtraFlags(mod); //johnfitz
 
     // Ironwail: an .md5mesh beside the .mdl replaces it (see
-    // Mod_LoadMD5Replacement for what the .mdl still does)
+    // modLoadMD5Replacement for what the .mdl still does)
     mod.md5state = MD5_UNTRIED;
     mod.md5hdr = null;
     if (r_enhancedmodels.value !== 0) {
-      Mod_LoadMD5Replacement(mod);
+      modLoadMD5Replacement(mod);
     }
   } finally {
-    model_state.loadmodel = prevLoadModel;
+    modelState.loadmodel = prevLoadModel;
   }
 }
 
@@ -756,7 +761,7 @@ export function Mod_LoadAliasModel(mod: model_t, buffer: ArrayBuffer): void {
  * to `1`, and so does this port: only rerelease data has `.md5mesh` files, so it
  * changes nothing for the original game. Ironwail reloads every alias model
  * when it changes; here the `.mdl` is always loaded and the choice is made when
- * an entity is drawn (`Mod_EnhancedAliasHeader`). Ironwail's
+ * an entity is drawn (`modEnhancedAliasHeader`). Ironwail's
  * `r_enhancedmodels_priority` picks between MD3 and MD5; the port has no MD3
  * loader, so it is not ported.
  */
@@ -775,20 +780,20 @@ const md5decoder = new TextDecoder("latin1");
  * one. Unlike Ironwail, which loads the MD5 instead of the `.mdl`, the `.mdl`
  * is loaded as before and stays the model's cache data: the server (`setmodel`,
  * the bounds), the frame names and the flags read it, and the renderer draws
- * `md5hdr` in its place (`Mod_EnhancedAliasHeader`). A host that loads no client
+ * `md5hdr` in its place (`modEnhancedAliasHeader`). A host that loads no client
  * assets (dedicated, headless) never draws, so it does not look.
  *
  * A lazily opened pak (`pak.ts`) defers `.md5mesh` and `.md5anim` entries; they
  * are fetched here with `comEnsureFile`, and the `.mdl` is drawn until they
  * arrive. The skins (`.lmp`) are fetched with the pak.
  */
-export function Mod_LoadMD5Replacement(mod: model_t): void {
+export function modLoadMD5Replacement(mod: Model): void {
   if (mod.md5state !== MD5_UNTRIED) {
     return;
   }
   mod.md5state = MD5_DONE;
   mod.md5hdr = null;
-  if (Mod_LoadClientAssets() === false) {
+  if (modLoadClientAssets() === false) {
     return;
   }
 
@@ -800,8 +805,8 @@ export function Mod_LoadMD5Replacement(mod: model_t): void {
   const base = comStripExtension(mod.name);
   const meshname = base + ".md5mesh";
   const animname = base + ".md5anim";
-  const md5_path_id = comFileExists(meshname);
-  if (md5_path_id < 0 || md5_path_id < comFileExists(mod.name)) {
+  const md5PathId = comFileExists(meshname);
+  if (md5PathId < 0 || md5PathId < comFileExists(mod.name)) {
     return;
   }
 
@@ -816,20 +821,20 @@ export function Mod_LoadMD5Replacement(mod: model_t): void {
       animExists === true ? comEnsureFile(animname) : true,
     ]).then(() => {
       mod.md5state = MD5_DONE;
-      Mod_LoadMD5Files(mod, meshname, animname);
+      modLoadMD5Files(mod, meshname, animname);
     }).catch((e: unknown) =>
       conPrintf("Warning: %s: %s\n", meshname, comErrorMessage(e))
     );
     return;
   }
 
-  Mod_LoadMD5Files(mod, meshname, animname);
+  modLoadMD5Files(mod, meshname, animname);
 }
 
-// Mod_LoadMD5Replacement once the files are in the search path. A missing
+// modLoadMD5Replacement once the files are in the search path. A missing
 // .md5anim fails the load as in Ironwail ("has no poses").
-function Mod_LoadMD5Files(
-  mod: model_t,
+function modLoadMD5Files(
+  mod: Model,
   meshname: string,
   animname: string,
 ): void {
@@ -841,16 +846,16 @@ function Mod_LoadMD5Files(
 
   // glLoadTexture gives the skins to loadmodel, which a fetch may have
   // left on another model
-  const oldloadmodel = model_state.loadmodel;
-  model_state.loadmodel = mod;
+  const oldloadmodel = modelState.loadmodel;
+  modelState.loadmodel = mod;
   try {
-    mod.md5hdr = Mod_LoadMD5MeshModelHook(
+    mod.md5hdr = modLoadMD5MeshModelHook(
       mod,
       md5decoder.decode(mesh.data),
       anim !== null ? md5decoder.decode(anim.data) : null,
     );
   } finally {
-    model_state.loadmodel = oldloadmodel;
+    modelState.loadmodel = oldloadmodel;
   }
 
   if (mod.md5hdr !== null) {
@@ -861,20 +866,20 @@ function Mod_LoadMD5Files(
 /**
  * Not in the C. Returns the `aliashdr_t` to draw `mod` with: its MD5
  * replacement when `r_enhancedmodels` is on and one is loaded, else the `.mdl`'s
- * header (or `null` when `mod` has no cached `aliashdr_t`). Turning
+ * header (or `null` when `mod` has no cached `AliasHdr`). Turning
  * `r_enhancedmodels` on looks for replacements the first time each model is
  * drawn.
  */
-export function Mod_EnhancedAliasHeader(mod: model_t): aliashdr_t | null {
+export function modEnhancedAliasHeader(mod: Model): AliasHdr | null {
   const data = mod.cache.data;
-  const hdr = data === null || data === undefined || data instanceof msprite_t ?
+  const hdr = data === null || data === undefined || data instanceof MSprite ?
     null :
     data;
   if (r_enhancedmodels.value === 0 || mod.type !== mod_alias) {
     return hdr;
   }
   if (mod.md5state === MD5_UNTRIED) {
-    Mod_LoadMD5Replacement(mod);
+    modLoadMD5Replacement(mod);
   }
   return mod.md5hdr !== null && mod.md5hdr !== undefined ? mod.md5hdr : hdr;
 }
@@ -913,10 +918,11 @@ export function nameInList(list: string, name: string): boolean {
  * not ported). QuakeSpasm reruns this from a cvar callback when `r_nolerp_list`
  * changes; because cvars here have no callbacks, `gl_mesh.ts`
  * `rSetupAliasFrame` reruns it when the list string differs from
- * `mod.extraflags_list`. Also sets `mod.doublesize` and `mod.fulllight` from
+ * `mod.extraFlagsList`. Also sets `mod.doublesize` and `mod.fulllight` from
  * `game_client_state.assets` so drawing compares no model names.
+ * @see QuakeSpasm Quake/gl_model.c Mod_SetExtraFlags
  */
-export function Mod_SetExtraFlags(mod: model_t | null | undefined): void {
+export function modSetExtraFlags(mod: Model | null | undefined): void {
   if (mod === null || mod === undefined || mod.type !== mod_alias) {
     return;
   }
@@ -924,12 +930,12 @@ export function Mod_SetExtraFlags(mod: model_t | null | undefined): void {
   mod.flags &= ~MOD_NOLERP; // QS keeps the mdl's first byte (plus MF_HOLEY)
 
   // nolerp flag
-  const nolerpList = Mod_GetNoLerpList();
+  const nolerpList = modGetNoLerpList();
   if (nameInList(nolerpList, mod.name) === true) {
     mod.flags |= MOD_NOLERP;
   }
 
-  mod.extraflags_list = nolerpList;
+  mod.extraFlagsList = nolerpList;
 
   const assets = game_client_state.assets;
   mod.doublesize = assets.doubleSizeModels.includes(mod.name);

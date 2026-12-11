@@ -386,7 +386,7 @@ Deno.test("the influences-per-vertex notice is a developer print", () =>
       (fmt) => developer.push(String(fmt)),
     );
     try {
-      const mod = model_mod.Mod_ForName(name + ".mdl", true);
+      const mod = model_mod.modForName(name + ".mdl", true);
       assertEqual(mod.md5state, types_mod.MD5_DONE, "the MD5 loaded");
     } finally {
       conSetPrintFunctions(null, null);
@@ -399,9 +399,9 @@ Deno.test("the influences-per-vertex notice is a developer print", () =>
 Deno.test("an .md5mesh replaces the .mdl for drawing only", () =>
   withEnhanced(1, () => {
     const name = addModel();
-    const mod = model_mod.Mod_ForName(name + ".mdl", true);
-    const mdl = model_mod.Mod_Extradata(mod);
-    const hdr = alias_mod.Mod_EnhancedAliasHeader(mod);
+    const mod = model_mod.modForName(name + ".mdl", true);
+    const mdl = model_mod.modExtradata(mod);
+    const hdr = alias_mod.modEnhancedAliasHeader(mod);
 
     assertEqual(
       mod.md5state,
@@ -426,7 +426,7 @@ Deno.test("an .md5mesh replaces the .mdl for drawing only", () =>
     assertEqual(hdr.skinwidth, 16, "skinwidth");
     assertEqual(hdr.skinheight, 8, "skinheight");
     assertEqual(hdr.texels[0][0], 3, "texels");
-    const slots = hdr.gl_texturenum[0];
+    const slots = hdr.glTextureNum[0];
     assertEqual(
       slots[0] !== null && slots[0] !== undefined,
       true,
@@ -440,10 +440,10 @@ Deno.test("an .md5mesh replaces the .mdl for drawing only", () =>
 Deno.test("MD5 skins: several skins, and two frames fill four slots", () =>
   withEnhanced(1, () => {
     const name = addModel({ skins: [[1, 2], [4]] });
-    const mod = model_mod.Mod_ForName(name + ".mdl", true);
-    const hdr = alias_mod.Mod_EnhancedAliasHeader(mod);
+    const mod = model_mod.modForName(name + ".mdl", true);
+    const hdr = alias_mod.modEnhancedAliasHeader(mod);
     assertEqual(hdr.numskins, 2, "numskins");
-    const a = hdr.gl_texturenum[0];
+    const a = hdr.glTextureNum[0];
     assertEqual(a[0] !== a[1], true, "two frames");
     assertEqual(a[2], a[0], "slot 2 is frame 0");
     assertEqual(a[3], a[1], "slot 3 is frame 1");
@@ -455,18 +455,18 @@ Deno.test("r_enhancedmodels 0 draws the .mdl, and 1 loads the MD5 when first dra
   let mdl;
   const name = addModel();
   await withEnhanced(0, () => {
-    mod = model_mod.Mod_ForName(name + ".mdl", true);
-    mdl = model_mod.Mod_Extradata(mod);
+    mod = model_mod.modForName(name + ".mdl", true);
+    mdl = model_mod.modExtradata(mod);
     assertEqual(mod.md5state, types_mod.MD5_UNTRIED, "not looked for");
-    assertEqual(alias_mod.Mod_EnhancedAliasHeader(mod), mdl, "off: the .mdl");
+    assertEqual(alias_mod.modEnhancedAliasHeader(mod), mdl, "off: the .mdl");
   });
   await withEnhanced(1, () => {
-    const hdr = alias_mod.Mod_EnhancedAliasHeader(mod);
+    const hdr = alias_mod.modEnhancedAliasHeader(mod);
     assertEqual(hdr !== mdl && hdr.md5 != null, true, "on: the MD5");
   });
   await withEnhanced(
     0,
-    () => assertEqual(alias_mod.Mod_EnhancedAliasHeader(mod), mdl, "off again"),
+    () => assertEqual(alias_mod.modEnhancedAliasHeader(mod), mdl, "off again"),
   );
 });
 
@@ -478,11 +478,11 @@ Deno.test("a bad or incomplete MD5 leaves the .mdl, with a warning", () =>
       }]
     ) {
       const name = addModel(opts);
-      const mod = model_mod.Mod_ForName(name + ".mdl", true);
+      const mod = model_mod.modForName(name + ".mdl", true);
       assertEqual(mod.md5hdr, null, "no md5hdr");
       assertEqual(
-        alias_mod.Mod_EnhancedAliasHeader(mod),
-        model_mod.Mod_Extradata(mod),
+        alias_mod.modEnhancedAliasHeader(mod),
+        model_mod.modExtradata(mod),
         "the .mdl",
       );
     }
@@ -497,15 +497,15 @@ Deno.test("an .md5mesh in a lower search path than the .mdl is not used", () =>
       [name + ".md5anim", encoder.encode(MD5ANIM)],
     ]);
     addPack([[name + ".mdl", buildMdl()]]); // a mod's .mdl
-    const mod = model_mod.Mod_ForName(name + ".mdl", true);
+    const mod = model_mod.modForName(name + ".mdl", true);
     assertEqual(mod.md5hdr, null, "the mod .mdl wins");
   }));
 
 Deno.test("a dedicated server never loads MD5s", () => {
-  // game_server.ts: Mod_SetLoadClientAssets(false), no uploader
+  // game_server.ts: modSetLoadClientAssets(false), no uploader
   TR_AsDedicated(() => {
     const name = addModel();
-    const mod = model_mod.Mod_ForName(name + ".mdl", true);
+    const mod = model_mod.modForName(name + ".mdl", true);
     assertEqual(mod.md5hdr, null, "no md5hdr");
     assertEqual(mod.md5state, types_mod.MD5_DONE, "not looked for again");
   });
@@ -542,7 +542,7 @@ Deno.test("a model name that could leave its folder loads no MD5", () =>
           readSync: null,
         },
       });
-      const mod = model_mod.Mod_ForName(name + ".mdl", true);
+      const mod = model_mod.modForName(name + ".mdl", true);
       await new Promise((resolve) => setTimeout(resolve, 0));
       const fetched = name === "progs/__md5_plain" ? 2 : 0;
       assertEqual(asked.length, fetched, name + ": entries fetched");
@@ -556,8 +556,8 @@ Deno.test("a model name that could leave its folder loads no MD5", () =>
 Deno.test("GL_DrawAliasFrame skins an MD5 pose once and shares the uvs and index", () =>
   withEnhanced(1, () => {
     const name = addModel();
-    const mod = model_mod.Mod_ForName(name + ".mdl", true);
-    const hdr = alias_mod.Mod_EnhancedAliasHeader(mod);
+    const mod = model_mod.modForName(name + ".mdl", true);
+    const hdr = alias_mod.modEnhancedAliasHeader(mod);
 
     const t0 = gl_mesh.glDrawAliasFrame(hdr, 0);
     const t1 = gl_mesh.glDrawAliasFrame(hdr, 1);
@@ -595,9 +595,9 @@ const SHADE = new Float64Array([0.5, 0.5, 0.5]);
 Deno.test("one entity drawn as the .mdl, then the MD5: geometry, frames and shadow follow the header", () =>
   withEnhanced(1, () => {
     const name = addModel();
-    const mod = model_mod.Mod_ForName(name + ".mdl", true);
-    const mdl = model_mod.Mod_Extradata(mod);
-    const md5 = alias_mod.Mod_EnhancedAliasHeader(mod);
+    const mod = model_mod.modForName(name + ".mdl", true);
+    const mdl = model_mod.modExtradata(mod);
+    const md5 = alias_mod.modEnhancedAliasHeader(mod);
     const e = buildEntity(mod);
     const lerpdata = new gl_mesh.LerpData();
     const lightspot = new Float32Array(3);
@@ -655,8 +655,8 @@ Deno.test("a player skin translated from the .mdl is translated again for its MD
       let md5;
       // translated while r_enhancedmodels was 0: the .mdl's skin
       await withEnhanced(0, () => {
-        mod = model_mod.Mod_ForName(base + ".mdl", true);
-        mdl = model_mod.Mod_Extradata(mod);
+        mod = model_mod.modForName(base + ".mdl", true);
+        mdl = model_mod.modExtradata(mod);
         ent.model = mod;
         gl_playerskin.rTranslatePlayerSkin(0);
       });
@@ -664,7 +664,7 @@ Deno.test("a player skin translated from the .mdl is translated again for its MD
       assertEqual(mdlTexture._paliashdr, mdl, base + ": .mdl translation");
 
       await withEnhanced(1, () => {
-        md5 = alias_mod.Mod_EnhancedAliasHeader(mod);
+        md5 = alias_mod.modEnhancedAliasHeader(mod);
         assertEqual(md5 !== mdl, true, base + ": MD5 loaded");
         gl_mesh.rDrawAliasModel(ent, md5, DOTS, SHADE);
         const texture = gl_playerskin.rGetPlayerSkinTexture(0);
@@ -775,11 +775,11 @@ async function lazyTest(fail) {
       assertEqual(comFindFile(name + ".md5mesh"), null, ".md5mesh deferred");
       assertEqual(await comEnsureFile(name + ".mdl"), true, ".mdl fetched");
       if (fail) files.delete(url); // the pak is gone when the MD5 is fetched
-      const mod = model_mod.Mod_ForName(name + ".mdl", true);
+      const mod = model_mod.modForName(name + ".mdl", true);
       assertEqual(mod.md5state, types_mod.MD5_PENDING, "fetching");
       assertEqual(
-        alias_mod.Mod_EnhancedAliasHeader(mod),
-        model_mod.Mod_Extradata(mod),
+        alias_mod.modEnhancedAliasHeader(mod),
+        model_mod.modExtradata(mod),
         ".mdl meanwhile",
       );
 
@@ -790,8 +790,8 @@ async function lazyTest(fail) {
       if (fail) {
         assertEqual(mod.md5hdr, null, "no MD5");
         assertEqual(
-          alias_mod.Mod_EnhancedAliasHeader(mod),
-          model_mod.Mod_Extradata(mod),
+          alias_mod.modEnhancedAliasHeader(mod),
+          model_mod.modExtradata(mod),
           "the .mdl",
         );
         return;

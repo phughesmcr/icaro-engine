@@ -17,16 +17,16 @@ import { CONTENTS_EMPTY, MAX_MAP_HULLS, MAX_MAP_LEAFS } from "./bspfile.ts";
 import { sysError } from "../../platform/sys.ts";
 import { comHostError, conPrintf } from "../common/common.ts";
 import {
-  dclipnode_t,
-  dmodel_t,
+  DClipNode,
+  DModel,
   isLeafNode,
+  MLeaf,
   MLEAF_SLAB_BYTES,
-  mleaf_t,
-  mnode_t,
-  mplane_t,
+  MNode,
+  MPlane,
   SURF_UNDERWATER,
 } from "./mod_types.ts";
-import { Mod_AllocVisBuffers } from "./mod_shared.ts";
+import { modAllocVisBuffers } from "./mod_shared.ts";
 import { readString } from "./model_cache.ts";
 import {
   assertNeverFormat,
@@ -34,7 +34,7 @@ import {
   BSP_FORMAT_2PSB,
   BSP_FORMAT_BSP2,
   type BspLoadContext,
-  type lump_t,
+  type Lump,
 } from "./bsp_bspx.ts";
 import { external_ents, loadExternalEntities } from "./bsp_external.ts";
 
@@ -52,7 +52,7 @@ const SIZEOF_DL1LEAF = 32; // int contents, int visofs, short mins[3], short max
 
 const SIZEOF_DPLANE = 20; // float normal[3], float dist, int type
 
-/** On-disk byte size of a `dmodel_t` entry in `LUMP_MODELS`. */
+/** On-disk byte size of a `DModel` entry in `LUMP_MODELS`. */
 export const SIZEOF_DMODEL: number = 64; // float mins[3], maxs[3], origin[3], int headnode[4], int visleafs, int firstface, int numfaces
 
 /**
@@ -62,7 +62,7 @@ export const SIZEOF_DMODEL: number = 64; // float mins[3], maxs[3], origin[3], i
  */
 export function validateLumpBounds(
   bytes: Uint8Array,
-  lump: lump_t,
+  lump: Lump,
   caller: string,
   modName: string,
 ): void {
@@ -79,7 +79,7 @@ export function validateLumpBounds(
  * Decodes `LUMP_PLANES` (`Mod_LoadPlanes`), allocating `count * 2` slab-packed
  * `mplane_t` entries to match WinQuake's over-allocation.
  */
-export function loadPlanes(ctx: BspLoadContext, lump: lump_t): void {
+export function loadPlanes(ctx: BspLoadContext, lump: Lump): void {
   const loadmodel = ctx.mod;
   validateLumpBounds(ctx.bytes, lump, "MOD_LoadBmodel", loadmodel.name);
 
@@ -91,14 +91,14 @@ export function loadPlanes(ctx: BspLoadContext, lump: lump_t): void {
 
   const count = filelen / SIZEOF_DPLANE;
   const view = ctx.view;
-  const out = new Array<mplane_t>(count * 2); // allocate 2x like C code
+  const out = new Array<MPlane>(count * 2); // allocate 2x like C code
 
   loadmodel.planes = out;
   loadmodel.numplanes = count;
 
   const slab = new ArrayBuffer(count * 2 * 12);
   for (let i = 0; i < count; i++) {
-    const p = new mplane_t(slab, i * 12);
+    const p = new MPlane(slab, i * 12);
     const base = fileofs + i * SIZEOF_DPLANE;
     let bits = 0;
 
@@ -118,12 +118,12 @@ export function loadPlanes(ctx: BspLoadContext, lump: lump_t): void {
 
   // Fill remaining slots (C allocates count*2)
   for (let i = count; i < count * 2; i++) {
-    out[i] = new mplane_t(slab, i * 12);
+    out[i] = new MPlane(slab, i * 12);
   }
 }
 
 /** Decodes `LUMP_VISIBILITY` into `ctx.mod.visdata` (`Mod_LoadVisibility`). */
-export function loadVisibility(ctx: BspLoadContext, lump: lump_t): void {
+export function loadVisibility(ctx: BspLoadContext, lump: Lump): void {
   const loadmodel = ctx.mod;
   validateLumpBounds(ctx.bytes, lump, "MOD_LoadBmodel", loadmodel.name);
 
@@ -145,7 +145,7 @@ export function loadVisibility(ctx: BspLoadContext, lump: lump_t): void {
  */
 export function loadLeafs(
   ctx: BspLoadContext,
-  lump: lump_t,
+  lump: Lump,
   source: Uint8Array = ctx.bytes,
 ): void {
   const loadmodel = ctx.mod;
@@ -192,13 +192,13 @@ export function loadLeafs(
   const view = source === ctx.bytes ?
     ctx.view :
     new DataView(source.buffer, source.byteOffset, source.byteLength);
-  const out = new Array<mleaf_t>(count);
+  const out = new Array<MLeaf>(count);
 
   loadmodel.leafs = out;
   loadmodel.numleafs = count;
 
-  // size the PVS rows now so Mod_LeafPVS never allocates per frame
-  Mod_AllocVisBuffers(count);
+  // size the PVS rows now so modLeafPVS never allocates per frame
+  modAllocVisBuffers(count);
 
   const marksurfaces = loadmodel.marksurfaces;
   const nummarksurfaces = marksurfaces !== null ? marksurfaces.length : 0;
@@ -206,7 +206,7 @@ export function loadLeafs(
   const slab = new ArrayBuffer(count * slabBytes);
 
   for (let i = 0; i < count; i++) {
-    const leaf = new mleaf_t(slab, i * slabBytes);
+    const leaf = new MLeaf(slab, i * slabBytes);
     leaf._leafIndex = i; // store index for PVS checks (C uses pointer arithmetic: leaf - sv.worldmodel->leafs)
     const base = fileofs + i * size;
 
@@ -257,7 +257,7 @@ export function loadLeafs(
     }
 
     // In C: leaf->firstmarksurface = loadmodel->marksurfaces + firstmarksurface;
-    // This is a pointer into the marksurfaces array (which is an array of msurface_t*)
+    // This is a pointer into the marksurfaces array (which is an array of MSurface*)
     // In JS we store the sub-array so leaf.firstmarksurface[j] works like C
     const slice = marksurfaces !== null ?
       marksurfaces.slice(
@@ -269,17 +269,17 @@ export function loadLeafs(
 
     const visofs = view.getInt32(base + 4, true);
     if (visofs < 0) {
-      leaf.compressed_vis = null;
-      leaf.compressed_vis_offset = 0;
+      leaf.compressedVis = null;
+      leaf.compressedVisOffset = 0;
     } else {
-      leaf.compressed_vis = loadmodel.visdata;
-      leaf.compressed_vis_offset = visofs;
+      leaf.compressedVis = loadmodel.visdata;
+      leaf.compressedVisOffset = visofs;
     }
 
     leaf.efrags = null;
 
     for (let j = 0; j < 4; j++) {
-      leaf.ambient_sound_level[j] = source[base + ambientofs + j];
+      leaf.ambientSoundLevel[j] = source[base + ambientofs + j];
     }
 
     // gl underwater warp
@@ -298,8 +298,8 @@ export function loadLeafs(
  * `node` (`Mod_SetParent`). Uses `isLeafNode` narrowing with zero type casts.
  */
 export function setParent(
-  node: mnode_t | mleaf_t,
-  parent: mnode_t | null,
+  node: MNode | MLeaf,
+  parent: MNode | null,
 ): void {
   node.parent = parent;
   if (isLeafNode(node)) {
@@ -317,10 +317,10 @@ export function setParent(
 
 /**
  * Decodes `LUMP_NODES` (`Mod_LoadNodes` / Ironwail `_S`, `_L1`, `_L2`) into
- * slab-packed `mnode_t` entries, resolves child node/leaf references without
+ * slab-packed `MNode` entries, resolves child node/leaf references without
  * mutating hidden classes, and links parent pointers via `setParent`.
  */
-export function loadNodes(ctx: BspLoadContext, lump: lump_t): void {
+export function loadNodes(ctx: BspLoadContext, lump: Lump): void {
   const loadmodel = ctx.mod;
 
   let size: number;
@@ -352,7 +352,7 @@ export function loadNodes(ctx: BspLoadContext, lump: lump_t): void {
 
   const count = filelen / size;
   const view = ctx.view;
-  const out = new Array<mnode_t>(count);
+  const out = new Array<MNode>(count);
 
   loadmodel.nodes = out;
   loadmodel.numnodes = count;
@@ -372,7 +372,7 @@ export function loadNodes(ctx: BspLoadContext, lump: lump_t): void {
   const slab = new ArrayBuffer(count * 24);
 
   for (let i = 0; i < count; i++) {
-    const node = new mnode_t(slab, i * 24);
+    const node = new MNode(slab, i * 24);
     const base = fileofs + i * size;
 
     const planenum = view.getInt32(base, true);
@@ -488,10 +488,10 @@ export function loadNodes(ctx: BspLoadContext, lump: lump_t): void {
 
 /**
  * Decodes `LUMP_CLIPNODES` (`Mod_LoadClipnodes`) into slab-packed
- * `dclipnode_t` entries and binds collision hulls 1 (player) and 2 (shambler)
+ * `DClipNode` entries and binds collision hulls 1 (player) and 2 (shambler)
  * to the shared `clipnodes` array.
  */
-export function loadClipnodes(ctx: BspLoadContext, lump: lump_t): void {
+export function loadClipnodes(ctx: BspLoadContext, lump: Lump): void {
   const loadmodel = ctx.mod;
 
   let size: number;
@@ -520,7 +520,7 @@ export function loadClipnodes(ctx: BspLoadContext, lump: lump_t): void {
 
   const count = filelen / size;
   const view = ctx.view;
-  const out = new Array<dclipnode_t>(count);
+  const out = new Array<DClipNode>(count);
 
   loadmodel.clipnodes = out;
   loadmodel.numclipnodes = count;
@@ -553,7 +553,7 @@ export function loadClipnodes(ctx: BspLoadContext, lump: lump_t): void {
 
   const slab = new ArrayBuffer(count * 8);
   for (let i = 0; i < count; i++) {
-    const cn = new dclipnode_t(slab, i * 8);
+    const cn = new DClipNode(slab, i * 8);
     const base = fileofs + i * size;
 
     cn.planenum = view.getInt32(base, true);
@@ -597,7 +597,7 @@ export function loadClipnodes(ctx: BspLoadContext, lump: lump_t): void {
  * preferring a QuakeSpasm external `.ent` / `@<crc>.ent` file when
  * `external_ents` is non-zero.
  */
-export function loadEntities(ctx: BspLoadContext, lump: lump_t): void {
+export function loadEntities(ctx: BspLoadContext, lump: Lump): void {
   const loadmodel = ctx.mod;
   validateLumpBounds(ctx.bytes, lump, "MOD_LoadBmodel", loadmodel.name);
 
@@ -616,8 +616,8 @@ export function loadEntities(ctx: BspLoadContext, lump: lump_t): void {
     readString(raw, 0, raw.length);
 }
 
-/** Decodes `LUMP_MODELS` into `dmodel_t` submodel headers (`Mod_LoadSubmodels`). */
-export function loadSubmodels(ctx: BspLoadContext, lump: lump_t): void {
+/** Decodes `LUMP_MODELS` into `DModel` submodel headers (`Mod_LoadSubmodels`). */
+export function loadSubmodels(ctx: BspLoadContext, lump: Lump): void {
   const loadmodel = ctx.mod;
   validateLumpBounds(ctx.bytes, lump, "MOD_LoadBmodel", loadmodel.name);
 
@@ -629,14 +629,14 @@ export function loadSubmodels(ctx: BspLoadContext, lump: lump_t): void {
 
   const count = filelen / SIZEOF_DMODEL;
   const view = ctx.view;
-  const out = new Array<dmodel_t>(count);
+  const out = new Array<DModel>(count);
 
   loadmodel.submodels = out;
   loadmodel.numsubmodels = count;
   const numsurfaces = loadmodel.numsurfaces;
 
   for (let i = 0; i < count; i++) {
-    const sm = new dmodel_t();
+    const sm = new DModel();
     const base = fileofs + i * SIZEOF_DMODEL;
 
     for (let j = 0; j < 3; j++) {

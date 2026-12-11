@@ -19,7 +19,7 @@
 
 import * as THREE from "three";
 import { uniformArray } from "three/tsl";
-import type { texture_t } from "../core/model/mod_types.ts";
+import type { Texture } from "../core/model/mod_types.ts";
 import {
   glRegisterTexture,
   glSetTextureFilter,
@@ -48,8 +48,8 @@ interface WorldTextureClass {
   layers: QuakeTexture[];
   layerOf: Map<QuakeTexture, number>;
   /** the base textures of the animations drawn from this array, by slot */
-  anims: texture_t[];
-  animSlotOf: Map<texture_t, number>;
+  anims: Texture[];
+  animSlotOf: Map<Texture, number>;
   /** slot -> the layer the slot's animation is on now; null until built */
   layerMap: UniformArrayNode | null;
   diffuseArray: THREE.DataArrayTexture | null;
@@ -65,7 +65,7 @@ export interface WorldTextureRef {
 
 const _classes: WorldTextureClass[] = [];
 const _open = new Map<string, WorldTextureClass>();
-const _refs = new Map<texture_t, WorldTextureRef | null>();
+const _refs = new Map<Texture, WorldTextureRef | null>();
 
 /** The RGBA8 pixels of a texture glLoadTexture made, else null. */
 function worldarraysPixels(
@@ -80,13 +80,13 @@ function worldarraysPixels(
 }
 
 /** The textures a base texture's animation shows (itself if it is still). */
-function worldarraysFrames(base: texture_t): texture_t[] {
-  const frames: texture_t[] = [base];
-  if (base.anim_total === 0) return frames;
+function worldarraysFrames(base: Texture): Texture[] {
+  const frames: Texture[] = [base];
+  if (base.animTotal === 0) return frames;
   for (
-    let f = base.anim_next;
+    let f = base.animNext;
     f != null && f !== base && frames.length < 100;
-    f = f.anim_next
+    f = f.animNext
   ) {
     frames.push(f);
   }
@@ -99,19 +99,19 @@ function worldarraysFrames(base: texture_t): texture_t[] {
  * another size or mipmap setting, or no RGBA8 pixels (it keeps a batch of its
  * own). Call worldarraysBuild once every texture is in.
  */
-export function worldarraysAdd(t: texture_t): WorldTextureRef | null {
+export function worldarraysAdd(t: Texture): WorldTextureRef | null {
   const known = _refs.get(t);
   if (known !== undefined) return known;
 
   const frames = worldarraysFrames(t);
-  const first = worldarraysPixels(frames[0].gl_texture);
-  let ok = first !== null && frames[0].gl_texture != null;
+  const first = worldarraysPixels(frames[0].glTexture);
+  let ok = first !== null && frames[0].glTexture != null;
   for (let i = 0; ok && i < frames.length; i++) {
-    const g = frames[i].gl_texture;
+    const g = frames[i].glTexture;
     const px = worldarraysPixels(g);
     ok = px !== null && px.width === first!.width &&
       px.height === first!.height &&
-      g!.generateMipmaps === frames[0].gl_texture!.generateMipmaps;
+      g!.generateMipmaps === frames[0].glTexture!.generateMipmaps;
   }
   if (!ok) {
     _refs.set(t, null);
@@ -120,11 +120,11 @@ export function worldarraysAdd(t: texture_t): WorldTextureRef | null {
 
   const w = first!.width;
   const h = first!.height;
-  const mip = frames[0].gl_texture!.generateMipmaps;
+  const mip = frames[0].glTexture!.generateMipmaps;
   const key = w + "x" + h + (mip ? "m" : "");
   let cls = _open.get(key);
   let fresh = 0;
-  for (const f of frames) if (!cls?.layerOf.has(f.gl_texture!)) fresh++;
+  for (const f of frames) if (!cls?.layerOf.has(f.glTexture!)) fresh++;
   if (cls === undefined || cls.layers.length + fresh > WORLD_ARRAY_MAX_LAYERS) {
     cls = {
       id: _classes.length,
@@ -144,7 +144,7 @@ export function worldarraysAdd(t: texture_t): WorldTextureRef | null {
   }
 
   for (const f of frames) {
-    const g = f.gl_texture!;
+    const g = f.glTexture!;
     if (!cls.layerOf.has(g)) {
       cls.layerOf.set(g, cls.layers.length);
       cls.layers.push(g);
@@ -152,13 +152,13 @@ export function worldarraysAdd(t: texture_t): WorldTextureRef | null {
   }
 
   let code: number;
-  if (t.anim_total > 0) {
+  if (t.animTotal > 0) {
     const slot = cls.anims.length;
     cls.anims.push(t);
     cls.animSlotOf.set(t, slot);
     code = -1 - slot;
   } else {
-    code = cls.layerOf.get(t.gl_texture!)!;
+    code = cls.layerOf.get(t.glTexture!)!;
   }
   const ref: WorldTextureRef = { cls, code };
   _refs.set(t, ref);
@@ -235,7 +235,7 @@ export function worldarraysBuild(): void {
  * is the animation's current frame texture (rTextureAnimationFrame).
  */
 export function worldarraysAnimate(
-  frameOf: (base: texture_t) => QuakeTexture | null,
+  frameOf: (base: Texture) => QuakeTexture | null,
 ): void {
   for (let c = 0; c < _classes.length; c++) {
     const cls = _classes[c];

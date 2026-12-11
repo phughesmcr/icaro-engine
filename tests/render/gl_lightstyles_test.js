@@ -55,7 +55,7 @@ function makeSurface(styles, rgb, seed) {
     extents: new Int16Array([(SMAX - 1) * 16, (TMAX - 1) * 16]),
     texturemins: new Int16Array([0, 0]),
     styles: new Uint8Array(all),
-    cached_dlight: false,
+    cachedDlight: false,
     dlightframe: -1,
     dlightbits: new Uint32Array(2),
     samples: noise(SIZE * styles.length * (rgb ? 3 : 1), seed),
@@ -66,8 +66,8 @@ function makeSurface(styles, rgb, seed) {
       vecs: [new Float32Array([1, 0, 0, 0]), new Float32Array([0, 1, 0, 0])],
     },
     lightmaptexturenum: 0,
-    light_s: 0,
-    light_t: 0,
+    lightS: 0,
+    lightT: 0,
   };
 }
 
@@ -326,7 +326,7 @@ Deno.test("dynamic lights go into the dlight plane and leave it", () => {
         // the light has gone: its luxels are cleared
         drawFrame(world, 0.33);
         assertEqual(mats.glGetDynamicLightmaps(), false, "plane not sampled");
-        assertEqual(surf.cached_dlight, false, "no longer cached");
+        assertEqual(surf.cachedDlight, false, "no longer cached");
         const plane = TL_PlaneData(0, 3);
         assertEqual(
           plane.every((v, i) => i % 4 === 3 || v === 0),

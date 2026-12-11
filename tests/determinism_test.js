@@ -36,7 +36,7 @@ import {
   sv,
   svs,
 } from "../src/core/server/server.ts";
-import { Mod_Init, R_InitTextures } from "../src/core/model/model.ts";
+import { modInit, rInitTextures } from "../src/core/model/model.ts";
 import {
   sysDoubleTime,
   sysFloatTime,
@@ -70,8 +70,8 @@ function initEngine() {
       cmdInit();
       hostInitCommands(quakeGame);
       prInit(quakeGame.progs);
-      Mod_Init();
-      R_InitTextures();
+      modInit();
+      rInitTextures();
       svInit();
       cvarRegisterVariable(campaign);
       cvarRegisterVariable(horde);

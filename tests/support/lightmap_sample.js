@@ -34,7 +34,7 @@ export function TL_Light(surf, s, t) {
   if (full > 0) return [full * 255, full * 255, full * 255];
 
   const block = surf.lightmaptexturenum;
-  const p = ((surf.light_t + t) * gl_lightmap.BLOCK_WIDTH + surf.light_s + s) *
+  const p = ((surf.lightT + t) * gl_lightmap.BLOCK_WIDTH + surf.lightS + s) *
     4;
   const planes = [0, 1, 2].map((k) => TL_PlaneData(block, k))
     .filter((data) => data !== null)

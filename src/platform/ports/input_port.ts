@@ -9,7 +9,7 @@ import { sysPrintf } from "../sys.ts";
 import type { CvarDesc } from "../vid_state.ts";
 import type { Usercmd } from "../../core/client/client.ts";
 import type { Cvar } from "../../core/console/cvar_registry.ts";
-import type { model_t } from "../../core/model/mod_types.ts";
+import type { Model } from "../../core/model/mod_types.ts";
 import { portRegister } from "./port_register.ts";
 
 export interface CvarValueRef {
@@ -27,7 +27,7 @@ export interface InputClientLike {
   items: number;
   stats: ArrayLike<number>;
   intermission: number;
-  worldmodel: model_t | null;
+  worldmodel: Model | null;
 }
 
 /** The slice of ClientStatic they read */

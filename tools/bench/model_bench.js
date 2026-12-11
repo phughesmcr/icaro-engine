@@ -1,4 +1,4 @@
-// Headless benchmark of alias and MD5 model loading: Mod_ForName on every
+// Headless benchmark of alias and MD5 model loading: modForName on every
 // progs/*.mdl in a pak (with its .md5mesh/.md5anim when the pak has them, as
 // in the rerelease), forcing a reload each run. Hashes the built pose data
 // and cull spheres so a change can be checked byte for byte.
@@ -8,11 +8,11 @@
 // Not part of the engine or the test suite.
 
 import { cmdInit } from "../../src/core/console/cmd.ts";
-import { Mod_FindName } from "../../src/core/model/mod_shared.ts";
+import { modFindName } from "../../src/core/model/mod_shared.ts";
 import {
-  Mod_ForName,
-  Mod_Init,
-  R_InitTextures,
+  modForName,
+  modInit,
+  rInitTextures,
 } from "../../src/core/model/model.ts";
 import { arg, median } from "./args.js";
 import { bench_mount } from "./mount.js";
@@ -32,13 +32,13 @@ const { md5SkinPose } = await import("../../src/render/gl_md5.ts");
 const { glModelUploader } = await import(
   "../../src/render/gl_model_upload.ts"
 );
-const { Mod_RegisterUploader } = await import("../../src/core/model/model.ts");
-Mod_RegisterUploader(glModelUploader);
+const { modRegisterUploader } = await import("../../src/core/model/model.ts");
+modRegisterUploader(glModelUploader);
 
 const pakPath = await bench_mount(BASE === null ? [] : ["-base", BASE], () => {
   cmdInit();
-  Mod_Init();
-  R_InitTextures();
+  modInit();
+  rInitTextures();
 });
 
 // model names from the pak directory
@@ -115,11 +115,11 @@ for (let r = 0; r < RUNS + 1; r++) {
   count = 0;
   let dt = 0;
   for (const n of names) {
-    const mod = Mod_FindName(n);
+    const mod = modFindName(n);
     mod.needload = true;
     if (mod.cache !== undefined && mod.cache !== null) mod.cache.data = null;
     const t0 = performance.now();
-    const m = Mod_ForName(n, false);
+    const m = modForName(n, false);
     dt += performance.now() - t0;
     if (m !== null) {
       count++;

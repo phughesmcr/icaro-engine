@@ -13,7 +13,7 @@ const { GD_MAPS } = await import("../../../gamedata/game_data.ts");
 const { TD_Mount } = await import("../../support/test_data.js");
 const { comInitArgv } = await import("../../../src/core/common/common.ts");
 const { memoryInit } = await import("../../../src/core/common/zone.ts");
-const { Mod_Init, Mod_ForName } = await import(
+const { modInit, modForName } = await import(
   "../../../src/core/model/model.ts"
 );
 const { cls } = await import("../../../src/core/client/client.ts");
@@ -57,13 +57,13 @@ async function load_map(map) {
   await quietly(async () => {
     comInitArgv(["nav_test"]);
     memoryInit();
-    Mod_Init();
+    modInit();
     // the repository's data alone (TD_Mount)
     await TD_Mount();
     assert(await comEnsureFile(file) === true, map + " present");
     cls.state = ca_dedicated; // no textures: as the Deno server loads maps
     try {
-      worlds.set(map, Mod_ForName(file, true));
+      worlds.set(map, modForName(file, true));
     } finally {
       cls.state = state;
     }

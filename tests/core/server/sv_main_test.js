@@ -910,14 +910,14 @@ Deno.test("SV_FatPVS is sized from the world model, not a fixed MAX_MAP_LEAFS", 
   withSavedServer(() => {
     const leaf = {
       contents: CONTENTS_EMPTY,
-      compressed_vis: null,
-      compressed_vis_offset: 0,
+      compressedVis: null,
+      compressedVisOffset: 0,
     };
     for (const numleafs of [8192, 20000]) {
       sv.worldmodel = { numleafs, leafs: [{}], nodes: [leaf] };
       const pvs = svFatPVS(new Float32Array(3));
       const fatbytes = (numleafs + 31) >> 3;
-      // The bits come from Mod_LeafPVS, whose buffer mod_shared.ts still
+      // The bits come from modLeafPVS, whose buffer mod_shared.ts still
       // sizes from MAX_MAP_LEAFS, so only check fatpvs' own size here.
       assert(
         pvs.length >= fatbytes,
@@ -1051,8 +1051,8 @@ Deno.test("the worldspawn skyroom's PVS is added to the viewer's", () => {
   withSavedServer(() => {
     const leaf = (bits) => ({
       contents: CONTENTS_EMPTY,
-      compressed_vis: new Uint8Array([bits]),
-      compressed_vis_offset: 0,
+      compressedVis: new Uint8Array([bits]),
+      compressedVisOffset: 0,
     });
     // x > 50 is the room, which sees leaf 2; the viewer's side sees leaf 1
     const node = {

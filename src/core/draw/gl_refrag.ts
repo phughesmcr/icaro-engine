@@ -3,23 +3,18 @@
 
 import { CONTENTS_SOLID } from "../model/bspfile.ts";
 import { Efrag, type Entity, ENTSCALE_DECODE } from "../common/engine_defs.ts";
-import type {
-  mleaf_t,
-  mnode_t,
-  model_t,
-  mplane_t,
-} from "../model/mod_types.ts";
+import type { MLeaf, MNode, Model, MPlane } from "../model/mod_types.ts";
 
 // ENTITY FRAGMENT FUNCTIONS
 
-let r_pefragtopnode: mnode_t | null = null;
+let r_pefragtopnode: MNode | null = null;
 let lastlink: Efrag | null = null;
 const r_emins = new Float32Array(3);
 const r_emaxs = new Float32Array(3);
 
 /** The parts of the client's cl the efrag code reads and writes */
 export interface EfragClientState {
-  readonly worldmodel: model_t | null;
+  readonly worldmodel: Model | null;
   /** @see WinQuake/client.h client_state_t.free_efrags */
   freeEfrags: Efrag | null;
 }
@@ -37,7 +32,7 @@ export function R_Efrag_Init(cl: EfragClientState): void {
 function BOX_ON_PLANE_SIDE(
   emins: Float32Array,
   emaxs: Float32Array,
-  p: mplane_t,
+  p: MPlane,
 ) {
   const normal = p.normal;
   const dist = p.dist;
@@ -120,12 +115,12 @@ function BOX_ON_PLANE_SIDE(
 /**
  * gl_rmisc.c R_NewMap: "clear out efrags in case the level hasn't been
  * reloaded". Split out so a client with no renderer (the headless host) still
- * clears them: Mod_ForName keeps the world model across a reload of the same
+ * clears them: modForName keeps the world model across a reload of the same
  * map, and a leaf list left pointing at efrags clClearState has recycled
  * could link an efrag to itself.
  */
 export function R_ClearLeafEfrags(
-  worldmodel: model_t | null | undefined,
+  worldmodel: Model | null | undefined,
 ): void {
   if (worldmodel === null || worldmodel === undefined) return;
   if (worldmodel.leafs === null || worldmodel.leafs === undefined) return;
@@ -197,7 +192,7 @@ function R_GetEfrag(cl: EfragClientState): Efrag {
 
 // C's r_addent global is the ent parameter here, and the client state rides along
 function R_SplitEntityOnNode(
-  node: mnode_t | mleaf_t | null,
+  node: MNode | MLeaf | null,
   ent: Entity,
   cl: EfragClientState,
 ): void {
@@ -207,10 +202,10 @@ function R_SplitEntityOnNode(
   // Add an efrag if the node is a leaf
   if (node.contents < 0) {
     if (r_pefragtopnode == null) {
-      r_pefragtopnode = node as mnode_t; // C stores the leaf as an mnode_t *
+      r_pefragtopnode = node as MNode; // C stores the leaf as an mnode_t *
     }
 
-    const leaf = node as mleaf_t; // contents < 0: a leaf (C casts too)
+    const leaf = node as MLeaf; // contents < 0: a leaf (C casts too)
 
     // Grab an efrag off the free list
     const ef = R_GetEfrag(cl);
@@ -236,23 +231,23 @@ function R_SplitEntityOnNode(
   }
 
   // NODE_MIXED - recurse down the contacted sides
-  const splitplane = (node as mnode_t).plane!; // a node has a plane
+  const splitplane = (node as MNode).plane!; // a node has a plane
   const sides = BOX_ON_PLANE_SIDE(r_emins, r_emaxs, splitplane);
 
   if (sides === 3) {
     // Split on this plane
     if (r_pefragtopnode == null) {
-      r_pefragtopnode = node as mnode_t;
+      r_pefragtopnode = node as MNode;
     }
   }
 
   // Recurse down the contacted sides
   if (sides & 1) {
-    R_SplitEntityOnNode((node as mnode_t).children[0], ent, cl);
+    R_SplitEntityOnNode((node as MNode).children[0], ent, cl);
   }
 
   if (sides & 2) {
-    R_SplitEntityOnNode((node as mnode_t).children[1], ent, cl);
+    R_SplitEntityOnNode((node as MNode).children[1], ent, cl);
   }
 }
 

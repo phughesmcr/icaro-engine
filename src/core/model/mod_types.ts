@@ -1,12 +1,12 @@
 /**
  * Model format constants (`modelgen.h`, `spritegn.h`, `gl_model.h`) and
- * in-memory model structures (`m*_t`, `aliashdr_t`, `msprite_t`, `model_t`)
+ * in-memory model structures (`M*`, `AliasHdr`, `MSprite`, `Model`)
  * shared by the model loaders and model cache.
  *
  * Imports nothing from the loaders or model cache so `model.ts` and
  * `mod_alias.ts` can instantiate these structs at module load.
  *
- * Origin: WinQuake/gl_model.h; WinQuake/modelgen.h; WinQuake/spritegn.h; QuakeSpasm Quake/gl_model.h; QuakeSpasm Quake/gl_rmain.c; Ironwail Quake/gl_model.h; Quakespasm-Spiked Quake/protocol.h
+ * Origin: WinQuake/bspfile.h; WinQuake/gl_model.h; WinQuake/modelgen.h; WinQuake/spritegn.h; QuakeSpasm Quake/gl_model.h; QuakeSpasm Quake/gl_rmain.c; Ironwail Quake/gl_model.h; Quakespasm-Spiked Quake/protocol.h
  *
  * @module
  */
@@ -31,7 +31,7 @@ export const ALIAS_VERSION: number = 6;
 /** Skin-coordinate vertex flag indicating a vertex lies on the back/front seam. */
 export const ALIAS_ONSEAM: number = 0x0020;
 
-// synctype_t
+// SyncType
 
 /** Synchronized animation timing across all entities using the model. */
 export const ST_SYNC = 0 as const;
@@ -39,10 +39,13 @@ export const ST_SYNC = 0 as const;
 /** Randomized animation phase offset per entity. */
 export const ST_RAND = 1 as const;
 
-/** Animation synchronization mode (`ST_SYNC` or `ST_RAND`). */
-export type synctype_t = typeof ST_SYNC | typeof ST_RAND;
+/**
+ * Animation synchronization mode (`ST_SYNC` or `ST_RAND`).
+ * @see WinQuake/modelgen.h synctype_t
+ */
+export type SyncType = typeof ST_SYNC | typeof ST_RAND;
 
-// aliasframetype_t
+// AliasFrameType
 
 /** Single-pose alias frame entry. */
 export const ALIAS_SINGLE = 0 as const;
@@ -50,10 +53,13 @@ export const ALIAS_SINGLE = 0 as const;
 /** Multi-pose animated alias frame group entry. */
 export const ALIAS_GROUP = 1 as const;
 
-/** Alias frame entry discriminant (`ALIAS_SINGLE` or `ALIAS_GROUP`). */
-export type aliasframetype_t = typeof ALIAS_SINGLE | typeof ALIAS_GROUP;
+/**
+ * Alias frame entry discriminant (`ALIAS_SINGLE` or `ALIAS_GROUP`).
+ * @see WinQuake/modelgen.h aliasframetype_t
+ */
+export type AliasFrameType = typeof ALIAS_SINGLE | typeof ALIAS_GROUP;
 
-// aliasskintype_t
+// AliasSkinType
 
 /** Single-frame alias skin entry. */
 export const ALIAS_SKIN_SINGLE = 0 as const;
@@ -61,8 +67,11 @@ export const ALIAS_SKIN_SINGLE = 0 as const;
 /** Multi-frame animated alias skin group entry. */
 export const ALIAS_SKIN_GROUP = 1 as const;
 
-/** Alias skin entry discriminant (`ALIAS_SKIN_SINGLE` or `ALIAS_SKIN_GROUP`). */
-export type aliasskintype_t =
+/**
+ * Alias skin entry discriminant (`ALIAS_SKIN_SINGLE` or `ALIAS_SKIN_GROUP`).
+ * @see WinQuake/modelgen.h aliasskintype_t
+ */
+export type AliasSkinType =
   | typeof ALIAS_SKIN_SINGLE
   | typeof ALIAS_SKIN_GROUP;
 
@@ -105,7 +114,7 @@ export const SPR_ORIENTED = 3 as const;
 /** Sprite parallel to the view plane and rotated by entity roll. */
 export const SPR_VP_PARALLEL_ORIENTED = 4 as const;
 
-// spriteframetype_t
+// SpriteFrameType
 
 /** Single-image sprite frame entry. */
 export const SPR_SINGLE = 0 as const;
@@ -113,8 +122,11 @@ export const SPR_SINGLE = 0 as const;
 /** Multi-image animated sprite frame group entry. */
 export const SPR_GROUP = 1 as const;
 
-/** Sprite frame entry discriminant (`SPR_SINGLE` or `SPR_GROUP`). */
-export type spriteframetype_t = typeof SPR_SINGLE | typeof SPR_GROUP;
+/**
+ * Sprite frame entry discriminant (`SPR_SINGLE` or `SPR_GROUP`).
+ * @see WinQuake/spritegn.h spriteframetype_t
+ */
+export type SpriteFrameType = typeof SPR_SINGLE | typeof SPR_GROUP;
 
 /** Little-endian `"IDSP"` magic header for Quake `.spr` sprite models. */
 export const IDSPRITEHEADER: number = ("P".charCodeAt(0) << 24) +
@@ -219,7 +231,7 @@ export const SIDE_BACK: number = 1;
 /** Point or polygon lies on a splitting plane. */
 export const SIDE_ON: number = 2;
 
-/** Floats per `glpoly_t` vertex: `x, y, z, s, t, lightmap s, lightmap t`. */
+/** Floats per `GLPoly` vertex: `x, y, z, s, t, lightmap s, lightmap t`. */
 export const VERTEXSIZE: number = 7;
 
 // Model types
@@ -239,14 +251,17 @@ export const mod_alias = 2 as const;
  */
 export const mod_ext_invalid = 3 as const;
 
-/** Discriminant union for `model_t.type` (`mod_brush`, `mod_sprite`, `mod_alias`). */
-export type modtype_t =
+/**
+ * Discriminant union for `Model.type` (`mod_brush`, `mod_sprite`, `mod_alias`).
+ * @see WinQuake/gl_model.h modtype_t
+ */
+export type ModType =
   | typeof mod_brush
   | typeof mod_sprite
   | typeof mod_ext_invalid
   | typeof mod_alias;
 
-// MD5 replacement load states (model_t.md5state)
+// MD5 replacement load states (Model.md5state)
 
 /** MD5 replacement has not yet been searched for (`r_enhancedmodels` was `0`). */
 export const MD5_UNTRIED = 0 as const;
@@ -258,7 +273,7 @@ export const MD5_PENDING = 1 as const;
 export const MD5_DONE = 2 as const;
 
 /** Lifecycle state of a model's `.md5mesh` replacement lookup. */
-export type md5state_t =
+export type MD5State =
   | typeof MD5_UNTRIED
   | typeof MD5_PENDING
   | typeof MD5_DONE;
@@ -290,9 +305,9 @@ export const EF_TRACER2: number = 64;
 export const EF_TRACER3: number = 128;
 
 // Deliberate deviation, from FitzQuake/QuakeSpasm (gl_model.h): flags that
-// aren't in the mdl, set by Mod_SetExtraFlags.
+// aren't in the mdl, set by modSetExtraFlags.
 
-/** Extra model flag disabling frame interpolation when animating (`Mod_SetExtraFlags`). */
+/** Extra model flag disabling frame interpolation when animating (`modSetExtraFlags`). */
 export const MOD_NOLERP: number = 256;
 
 // Deliberate deviation, from MarkV/QSS via QuakeSpasm and Ironwail
@@ -340,8 +355,11 @@ export const MAX_LIGHTMAP_SAMPLES = 255;
 // thousands of structs), and each backing store adds GC work. A struct built
 // without a slab allocates its own, as before. Slab offsets are 4-aligned.
 
-/** In-memory BSP vertex position (`gl_model.h`). */
-export class mvertex_t {
+/**
+ * In-memory BSP vertex position (`gl_model.h`).
+ * @see WinQuake/gl_model.h mvertex_t
+ */
+export class MVertex {
   /** 3-component world-space vertex position (`x, y, z`). */
   position: Float32Array;
 
@@ -353,8 +371,11 @@ export class mvertex_t {
   }
 }
 
-/** In-memory BSP splitting plane (`gl_model.h`). */
-export class mplane_t {
+/**
+ * In-memory BSP splitting plane (`gl_model.h`).
+ * @see WinQuake/gl_model.h mplane_t
+ */
+export class MPlane {
   /** Unit surface normal (`x, y, z`). */
   normal: Float32Array;
   /** Plane distance from origin along `normal`. */
@@ -372,8 +393,11 @@ export class mplane_t {
   }
 }
 
-/** In-memory BSP miptex texture descriptor and animation chain (`gl_model.h`). */
-export class texture_t {
+/**
+ * In-memory BSP miptex texture descriptor and animation chain (`gl_model.h`).
+ * @see WinQuake/gl_model.h texture_t
+ */
+export class Texture {
   /** Texture name from the miptex header (up to 16 chars). */
   name = "";
   /** Texture width in texels. */
@@ -383,20 +407,38 @@ export class texture_t {
   /** Quake 64 only: surface texture coordinates are divided by twice this
    * when positive. @see QuakeSpasm Quake/gl_model.h texture_t.shift */
   shift = 0;
-  /** Legacy numeric GL texture identifier slot. */
-  gl_texturenum = 0;
+  /**
+   * Legacy numeric GL texture identifier slot.
+   * @see WinQuake/gl_model.h texture_t.gl_texturenum
+   */
+  glTextureNum = 0;
   /** Head of per-texture surface draw chain (`gl_texsort`). */
-  texturechain: msurface_t | null = null;
-  /** Total tenths of a second in the animation sequence (`0` = non-animated). */
-  anim_total = 0;
-  /** Minimum animation tick (inclusive) for this frame. */
-  anim_min = 0;
-  /** Maximum animation tick (exclusive) for this frame. */
-  anim_max = 0;
-  /** Next texture in the primary animation sequence. */
-  anim_next: texture_t | null = null;
-  /** Alternate animation chain used by brush models in frame 1. */
-  alternate_anims: texture_t | null = null;
+  texturechain: MSurface | null = null;
+  /**
+   * Total tenths of a second in the animation sequence (`0` = non-animated).
+   * @see WinQuake/gl_model.h texture_t.anim_total
+   */
+  animTotal = 0;
+  /**
+   * Minimum animation tick (inclusive) for this frame.
+   * @see WinQuake/gl_model.h texture_t.anim_min
+   */
+  animMin = 0;
+  /**
+   * Maximum animation tick (exclusive) for this frame.
+   * @see WinQuake/gl_model.h texture_t.anim_max
+   */
+  animMax = 0;
+  /**
+   * Next texture in the primary animation sequence.
+   * @see WinQuake/gl_model.h texture_t.anim_next
+   */
+  animNext: Texture | null = null;
+  /**
+   * Alternate animation chain used by brush models in frame 1.
+   * @see WinQuake/gl_model.h texture_t.alternate_anims
+   */
+  alternateAnims: Texture | null = null;
   /** Byte offsets of the four mipmap levels within `pixels`. */
   offsets: Uint32Array = new Uint32Array(MIPLEVELS);
   /** Raw 8-bit palette-indexed mipmap pixel data, if retained. */
@@ -404,11 +446,14 @@ export class texture_t {
   // Not in C: the renderer's texture (GL_LoadTexture in Mod_LoadTextures, or
   // the uploader's createFallbackTexture). Sky textures leave it unset.
   /** Renderer GPU texture handle (`null` when unset or dedicated). */
-  gl_texture: GpuTexture | null = null;
+  glTexture: GpuTexture | null = null;
 }
 
-/** In-memory BSP edge referencing two vertex indices (`gl_model.h`). */
-export class medge_t {
+/**
+ * In-memory BSP edge referencing two vertex indices (`gl_model.h`).
+ * @see WinQuake/gl_model.h medge_t
+ */
+export class MEdge {
   // Deliberate deviation (Ironwail medge_t): unsigned int vertex
   // numbers, so BSP2 maps with more than 65535 vertexes load. The C
   // holds unsigned shorts.
@@ -425,14 +470,17 @@ export class medge_t {
   }
 }
 
-/** In-memory BSP texture projection descriptor (`gl_model.h`). */
-export class mtexinfo_t {
+/**
+ * In-memory BSP texture projection descriptor (`gl_model.h`).
+ * @see WinQuake/gl_model.h mtexinfo_t
+ */
+export class MTexInfo {
   /** S and T projection vectors (`[sVec4, tVec4]`). */
   vecs: [Float32Array, Float32Array];
   /** Mipmap scale adjustment factor. */
   mipadjust = 0;
-  /** Resolved `texture_t` referenced by this texinfo. */
-  texture: texture_t | null = null;
+  /** Resolved `Texture` referenced by this texinfo. */
+  texture: Texture | null = null;
   /** Surface/texinfo flags (`TEX_SPECIAL`, etc.). */
   flags = 0;
 
@@ -447,12 +495,15 @@ export class mtexinfo_t {
   }
 }
 
-/** Subdivided GL polygon vertex list for a BSP surface (`gl_model.h`). */
-export class glpoly_t {
+/**
+ * Subdivided GL polygon vertex list for a BSP surface (`gl_model.h`).
+ * @see WinQuake/gl_model.h glpoly_t
+ */
+export class GLPoly {
   /** Next polygon in the surface's subdivided polygon list. */
-  next: glpoly_t | null = null;
+  next: GLPoly | null = null;
   /** Next polygon in a renderer draw chain. */
-  chain: glpoly_t | null = null;
+  chain: GLPoly | null = null;
   /** Number of vertices in this polygon. */
   numverts = 0;
   /** Polygon flags (such as `SURF_UNDERWATER`). */
@@ -465,7 +516,7 @@ export class glpoly_t {
 }
 
 /**
- * Returns the number of bytes per `msurface_t` slab slot, laid out as
+ * Returns the number of bytes per `MSurface` slab slot, laid out as
  * `texturemins` (`Int32` x 2), `dlightbits` (`Uint32` words),
  * `extents` (`Int32` x 2), and `styles` (`Uint8` x `MAXLIGHTMAPS`, 4-aligned).
  */
@@ -474,13 +525,16 @@ export function MSURFACE_SLAB_BYTES(): number {
     ((MAXLIGHTMAPS + 3) & ~3);
 }
 
-/** In-memory BSP renderable face / surface (`gl_model.h`). */
-export class msurface_t {
+/**
+ * In-memory BSP renderable face / surface (`gl_model.h`).
+ * @see WinQuake/gl_model.h msurface_t
+ */
+export class MSurface {
   /** Frame counter marking when this surface was last marked visible. */
   visframe = 0;
 
   /** Splitting plane on which this surface lies. */
-  plane: mplane_t | null = null;
+  plane: MPlane | null = null;
   /** Surface flags (`SURF_*`). */
   flags = 0;
 
@@ -509,18 +563,24 @@ export class msurface_t {
    */
   lmvecs: Float32Array[] | null = null;
 
-  /** Lightmap atlas S origin in luxels. */
-  light_s = 0;
-  /** Lightmap atlas T origin in luxels. */
-  light_t = 0;
+  /**
+   * Lightmap atlas S origin in luxels.
+   * @see WinQuake/gl_model.h msurface_t.light_s
+   */
+  lightS = 0;
+  /**
+   * Lightmap atlas T origin in luxels.
+   * @see WinQuake/gl_model.h msurface_t.light_t
+   */
+  lightT = 0;
 
   /** Head of polygon list (multiple polygons when subdivided/warped). */
-  polys: glpoly_t | null = null;
+  polys: GLPoly | null = null;
   /** Next surface in the same texture's draw chain. */
-  texturechain: msurface_t | null = null;
+  texturechain: MSurface | null = null;
 
-  /** Texture projection and `texture_t` descriptor for this surface. */
-  texinfo: mtexinfo_t | null = null;
+  /** Texture projection and `Texture` descriptor for this surface. */
+  texinfo: MTexInfo | null = null;
 
   // lighting info
   // Not ported: id's cached_light (gl_model.h), the style values a lightmap
@@ -531,8 +591,11 @@ export class msurface_t {
 
   /** Assigned lightmap atlas page index. */
   lightmaptexturenum = 0;
-  /** True if dynamic light contribution is currently baked into the cached lightmap. */
-  cached_dlight = false;
+  /**
+   * True if dynamic light contribution is currently baked into the cached lightmap.
+   * @see WinQuake/gl_model.h msurface_t.cached_dlight
+   */
+  cachedDlight = false;
   /** An RGB multiplier of the light a luxel (part_stain.ts), from the first stain on. */
   stain: Uint8Array | null = null;
   /** Whether `stain` still darkens anything. */
@@ -578,10 +641,13 @@ export class msurface_t {
   }
 }
 
-/** In-memory internal BSP tree node (`gl_model.h`). */
-export class mnode_t {
+/**
+ * In-memory internal BSP tree node (`gl_model.h`).
+ * @see WinQuake/gl_model.h mnode_t
+ */
+export class MNode {
   // common with leaf
-  /** Always `0` for internal nodes (negative values indicate `mleaf_t`). */
+  /** Always `0` for internal nodes (negative values indicate `MLeaf`). */
   contents = 0;
   /** Frame counter indicating this node must be traversed when equal to current `rVisFrameCount`. */
   visframe = 0;
@@ -590,13 +656,13 @@ export class mnode_t {
   minmaxs: Float32Array;
 
   /** Parent BSP node, or `null` for the tree root. */
-  parent: mnode_t | null = null;
+  parent: MNode | null = null;
 
   // node specific
   /** Splitting plane separating front (`children[0]`) and back (`children[1]`). */
-  plane: mplane_t | null = null;
+  plane: MPlane | null = null;
   /** Front and back child nodes or leafs. */
-  children: [mnode_t | mleaf_t | null, mnode_t | mleaf_t | null] = [null, null];
+  children: [MNode | MLeaf | null, MNode | MLeaf | null] = [null, null];
 
   /** Index of the first surface owned by this node. */
   firstsurface = 0;
@@ -612,17 +678,20 @@ export class mnode_t {
 }
 
 /**
- * Returns the number of bytes per `mleaf_t` slab slot: `minmaxs` (`Float32` x 6)
- * followed by `ambient_sound_level` (`Uint8` x `NUM_AMBIENTS`, 4-aligned).
+ * Returns the number of bytes per `MLeaf` slab slot: `minmaxs` (`Float32` x 6)
+ * followed by `ambientSoundLevel` (`Uint8` x `NUM_AMBIENTS`, 4-aligned).
  */
 export function MLEAF_SLAB_BYTES(): number {
   return 24 + ((NUM_AMBIENTS + 3) & ~3);
 }
 
-/** In-memory BSP tree leaf (`gl_model.h`). */
-export class mleaf_t {
+/**
+ * In-memory BSP tree leaf (`gl_model.h`).
+ * @see WinQuake/gl_model.h mleaf_t
+ */
+export class MLeaf {
   // common with node
-  /** Negative `CONTENTS_*` classification differentiating leafs from `mnode_t`. */
+  /** Negative `CONTENTS_*` classification differentiating leafs from `MNode`. */
   contents = 0;
   /** Frame counter indicating this leaf is visible in the current PVS traversal. */
   visframe = 0;
@@ -631,45 +700,54 @@ export class mleaf_t {
   minmaxs: Float32Array;
 
   /** Parent BSP node, or `null` if detached. */
-  parent: mnode_t | null = null;
+  parent: MNode | null = null;
   /** Leaf index assigned by `Mod_LoadLeafs`; declared up front to keep V8 hidden class fixed. */
   _leafIndex = 0;
 
   // leaf specific
-  /** Model's compressed PVS buffer, or `null` when the leaf has no visibility data. */
-  compressed_vis: Uint8Array | null = null;
-  /** Byte offset into `compressed_vis` where this leaf's RLE PVS row begins. */
-  compressed_vis_offset = 0;
+  /**
+   * Model's compressed PVS buffer, or `null` when the leaf has no visibility data.
+   * @see WinQuake/gl_model.h mleaf_t.compressed_vis
+   */
+  compressedVis: Uint8Array | null = null;
+  /** Byte offset into `compressedVis` where this leaf's RLE PVS row begins. */
+  compressedVisOffset = 0;
   /** Linked list of static entity fragments (`Efrag`) touching this leaf. */
   efrags: Efrag | null = null;
 
   // C: a pointer into marksurfaces; Mod_LoadLeafs stores the leaf's slice
   /** Slice of surfaces touching this leaf (`0` before `Mod_LoadLeafs` populates it). */
-  firstmarksurface: msurface_t[] | 0 = 0;
+  firstmarksurface: MSurface[] | 0 = 0;
   /** Number of marksurfaces referenced by this leaf. */
   nummarksurfaces = 0;
   /** BSP sequence key for leaf contents queries. */
   key = 0;
-  /** Per-channel ambient sound volume levels (`NUM_AMBIENTS` bytes). */
-  ambient_sound_level: Uint8Array;
+  /**
+   * Per-channel ambient sound volume levels (`NUM_AMBIENTS` bytes).
+   * @see WinQuake/gl_model.h mleaf_t.ambient_sound_level
+   */
+  ambientSoundLevel: Uint8Array;
 
   /** Creates a leaf backed by `buffer` at `byteOffset` or its own typed arrays. */
   constructor(buffer: ArrayBuffer | null = null, byteOffset = 0) {
     this.minmaxs = buffer !== null ?
       new Float32Array(buffer, byteOffset, 6) :
       new Float32Array(6);
-    this.ambient_sound_level = buffer !== null ?
+    this.ambientSoundLevel = buffer !== null ?
       new Uint8Array(buffer, byteOffset + 24, NUM_AMBIENTS) :
       new Uint8Array(NUM_AMBIENTS);
   }
 }
 
-/** Collision hull clipnode (`bspfile.h` / QuakeSpasm `mclipnode_t`). */
-export class dclipnode_t {
+/**
+ * Collision hull clipnode (`bspfile.h` / QuakeSpasm `mclipnode_t`).
+ * @see WinQuake/bspfile.h dclipnode_t
+ */
+export class DClipNode {
   /** Index of the splitting plane in `hull.planes`. */
   planenum = 0;
   // Deliberate deviation (QuakeSpasm mclipnode_t): int children, so
-  // clipnode and hull 0 node indices past 32767 don't wrap. dclipnode_t
+  // clipnode and hull 0 node indices past 32767 don't wrap. DClipNode
   // holds short children.
   /** Front/back child clipnode indices (non-negative) or `CONTENTS_*` values (negative). */
   children: Int32Array;
@@ -682,12 +760,15 @@ export class dclipnode_t {
   }
 }
 
-/** BSP collision hull descriptor (`gl_model.h`). */
-export class hull_t {
+/**
+ * BSP collision hull descriptor (`gl_model.h`).
+ * @see WinQuake/gl_model.h hull_t
+ */
+export class Hull {
   /** Clipnode array traversed during hull point/trace tests. */
-  clipnodes: dclipnode_t[] | null = null;
+  clipnodes: DClipNode[] | null = null;
   /** Planes array indexed by `clipnodes[n].planenum`. */
-  planes: mplane_t[] | null = null;
+  planes: MPlane[] | null = null;
   /** Root clipnode index for this hull. */
   firstclipnode = 0;
   /** Inclusive last valid clipnode index for this hull. */
@@ -706,8 +787,11 @@ export class hull_t {
 
 // Sprite model structures
 
-/** Single decoded sprite image frame (`gl_model.h`). */
-export class mspriteframe_t {
+/**
+ * Single decoded sprite image frame (`gl_model.h`).
+ * @see WinQuake/gl_model.h mspriteframe_t
+ */
+export class MSpriteFrame {
   /** Frame width in pixels. */
   width = 0;
   /** Frame height in pixels. */
@@ -720,30 +804,42 @@ export class mspriteframe_t {
   left = 0;
   /** Distance from sprite origin to right edge. */
   right = 0;
-  /** Uploaded GPU texture handle (`0` until `Mod_LoadSpriteFrame`). */
-  gl_texturenum: GpuTexture | null | 0 = 0;
+  /**
+   * Uploaded GPU texture handle (`0` until `modLoadSpriteFrame`).
+   * @see WinQuake/gl_model.h mspriteframe_t.gl_texturenum
+   */
+  glTextureNum: GpuTexture | null | 0 = 0;
 }
 
-/** Animated sequence of sprite frames (`gl_model.h`). */
-export class mspritegroup_t {
+/**
+ * Animated sequence of sprite frames (`gl_model.h`).
+ * @see WinQuake/gl_model.h mspritegroup_t
+ */
+export class MSpriteGroup {
   /** Number of frames in this animated group. */
   numframes = 0;
   /** Cumulative end-time intervals in seconds for each frame. */
   intervals: Float32Array | null = null;
   /** Sprite frames belonging to this group. */
-  frames: mspriteframe_t[] = [];
+  frames: MSpriteFrame[] = [];
 }
 
-/** Tagged frame slot inside `msprite_t.frames` (`gl_model.h`). */
-export class mspriteframedesc_t {
+/**
+ * Tagged frame slot inside `msprite_t.frames` (`gl_model.h`).
+ * @see WinQuake/gl_model.h mspriteframedesc_t
+ */
+export class MSpriteFrameDesc {
   /** Frame kind (`SPR_SINGLE` or `SPR_GROUP`). */
-  type: spriteframetype_t = SPR_SINGLE;
+  type: SpriteFrameType = SPR_SINGLE;
   /** Single frame or animated frame group. */
-  frameptr: mspriteframe_t | mspritegroup_t | null = null;
+  frameptr: MSpriteFrame | MSpriteGroup | null = null;
 }
 
-/** In-memory decoded sprite model header (`gl_model.h`). */
-export class msprite_t {
+/**
+ * In-memory decoded sprite model header (`gl_model.h`).
+ * @see WinQuake/gl_model.h msprite_t
+ */
+export class MSprite {
   /**
    * Billboard orientation mode (`SPR_*`), as the file has it: C loads any
    * value, and `rSpriteAxes` (`gl_rmain.ts`) skips one it doesn't know.
@@ -760,21 +856,27 @@ export class msprite_t {
   /** Unused C cache pointer slot kept for parity. */
   cachespot: unknown = null;
   /** Array of frame descriptors. */
-  frames: mspriteframedesc_t[] = [];
+  frames: MSpriteFrameDesc[] = [];
 }
 
 // Alias model structures
 
-/** Quantized alias model vertex and normal table index (`modelgen.h`). */
-export class trivertx_t {
+/**
+ * Quantized alias model vertex and normal table index (`modelgen.h`).
+ * @see WinQuake/modelgen.h trivertx_t
+ */
+export class TriVertx {
   /** Quantized 8-bit coordinates `[x, y, z]`. */
   v: Uint8Array = new Uint8Array(3);
   /** Index into the 162-entry Quake vertex normal table. */
   lightnormalindex = 0;
 }
 
-/** Alias model skin texture coordinate vertex (`modelgen.h`). */
-export class stvert_t {
+/**
+ * Alias model skin texture coordinate vertex (`modelgen.h`).
+ * @see WinQuake/modelgen.h stvert_t
+ */
+export class STVert {
   /** Non-zero (`ALIAS_ONSEAM`) if this vertex sits on the back/front skin seam. */
   onseam = 0;
   /** Horizontal skin coordinate in pixels. */
@@ -783,34 +885,43 @@ export class stvert_t {
   t = 0;
 }
 
-/** On-disk alias model triangle descriptor (`modelgen.h`). */
-export class dtriangle_t {
+/**
+ * On-disk alias model triangle descriptor (`modelgen.h`).
+ * @see WinQuake/modelgen.h dtriangle_t
+ */
+export class DTriangle {
   /** Non-zero when the triangle faces the front half of the skin. */
   facesfront = 0;
   /** Three vertex indices into the alias vertex list. */
   vertindex: Int32Array = new Int32Array(3);
 }
 
-/** In-memory alias model triangle descriptor (`gl_model.h`). */
-export class mtriangle_t {
+/**
+ * In-memory alias model triangle descriptor (`gl_model.h`).
+ * @see WinQuake/gl_model.h mtriangle_t
+ */
+export class MTriangle {
   /** Non-zero when the triangle faces the front half of the skin. */
   facesfront = 0;
   /** Three vertex indices into the alias vertex list. */
   vertindex: Int32Array = new Int32Array(3);
 }
 
-/** Alias model animation frame or frame-group descriptor (`gl_model.h`). */
-export class maliasframedesc_t {
-  /** Index of the first pose in `aliashdr_t.posedata` for this frame. */
+/**
+ * Alias model animation frame or frame-group descriptor (`gl_model.h`).
+ * @see WinQuake/gl_model.h maliasframedesc_t
+ */
+export class MAliasFrameDesc {
+  /** Index of the first pose in `AliasHdr.posedata` for this frame. */
   firstpose = 0;
   /** Number of poses in this frame (`1` for single frames, `> 1` for groups). */
   numposes = 0;
   /** Duration in seconds per pose for animated frame groups. */
   interval = 0;
   /** Quantized minimum bounding-box corner across this frame. */
-  bboxmin: trivertx_t = new trivertx_t();
+  bboxmin: TriVertx = new TriVertx();
   /** Quantized maximum bounding-box corner across this frame. */
-  bboxmax: trivertx_t = new trivertx_t();
+  bboxmax: TriVertx = new TriVertx();
   /** Legacy frame index slot. */
   frame = 0;
   /** Frame name from the `.mdl` file (up to 16 chars). */
@@ -825,16 +936,22 @@ export class maliasframedesc_t {
  */
 export const POSEVERT_MISSING: number = 255;
 
-/** In-memory decoded alias (`.mdl`) or MD5 replacement model header (`gl_model.h`). */
-export class aliashdr_t {
+/**
+ * In-memory decoded alias (`.mdl`) or MD5 replacement model header (`gl_model.h`).
+ * @see WinQuake/gl_model.h aliashdr_t
+ */
+export class AliasHdr {
   /** Magic header identifier (`IDPOLYHEADER`). */
   ident = 0;
   /** Format version (`ALIAS_VERSION`). */
   version = 0;
-  /** Per-axis scale converting quantized `trivertx_t` coords to model units. */
+  /** Per-axis scale converting quantized `TriVertx` coords to model units. */
   scale: Float32Array = new Float32Array(3);
-  /** Per-axis translation added after scaling quantized vertex coords. */
-  scale_origin: Float32Array = new Float32Array(3);
+  /**
+   * Per-axis translation added after scaling quantized vertex coords.
+   * @see WinQuake/gl_model.h aliashdr_t.scale_origin
+   */
+  scaleOrigin: Float32Array = new Float32Array(3);
   /** Bounding sphere radius around the model origin. */
   boundingradius = 0;
   /** Eye offset vector from the `.mdl` header. */
@@ -861,9 +978,9 @@ export class aliashdr_t {
   /** Total number of vertex poses across all frames and frame groups. */
   numposes = 0;
   // the C's pose vertex count; Mod_LoadAliasModel replaces it, for the
-  // renderer's display lists, with one view of the model file's trivertx_t
+  // renderer's display lists, with one view of the model file's TriVertx
   // bytes (v[3], lightnormalindex) per pose; gl_mesh.ts releases it
-  /** Pose vertex count, or per-pose raw `trivertx_t` views during display-list build. */
+  /** Pose vertex count, or per-pose raw `TriVertx` views during display-list build. */
   poseverts: number | Uint8Array[] = 0;
   // One Uint8Array per pose, four bytes per vertex in display-list order
   // (v[3], lightnormalindex; POSEVERT_MISSING in the last for a vertex the
@@ -875,33 +992,39 @@ export class aliashdr_t {
   /** GL strip/fan display-list command stream with embedded `s`/`t` coordinates. */
   commands: Int32Array | number[] | null = null;
   // [MAX_SKINS][4]; unloaded slots hold 0, as in the C (gl_mesh.ts)
-  /** `[MAX_SKINS][4]` table of uploaded GPU skin textures (`0` when unloaded). */
-  gl_texturenum: (GpuTexture | null | 0)[][] = [];
+  /**
+   * `[MAX_SKINS][4]` table of uploaded GPU skin textures (`0` when unloaded).
+   * @see WinQuake/gl_model.h aliashdr_t.gl_texturenum
+   */
+  glTextureNum: (GpuTexture | null | 0)[][] = [];
   /** `[MAX_SKINS]` raw 8-bit skin pixel arrays retained for recolourable player skins (`0` when unused). */
   texels: (number | Uint8Array | null)[] = [];
   /** Frame descriptors indexed by entity frame number. */
-  frames: maliasframedesc_t[] = [];
+  frames: MAliasFrameDesc[] = [];
   // Not in C: the loader's stverts and triangles, set by Mod_LoadAliasModel
   // only when a renderer will build the display lists
-  /** Temporary loader `stvert_t` array used when building display lists. */
-  stverts: stvert_t[] | undefined = undefined;
-  /** Temporary loader `mtriangle_t` array used when building display lists. */
-  triangles: mtriangle_t[] | undefined = undefined;
+  /** Temporary loader `STVert` array used when building display lists. */
+  stverts: STVert[] | undefined = undefined;
+  /** Temporary loader `MTriangle` array used when building display lists. */
+  triangles: MTriangle[] | undefined = undefined;
 
-  /** Initializes `gl_texturenum` and `texels` slots for all `MAX_SKINS` entries. */
+  /** Initializes `glTextureNum` and `texels` slots for all `MAX_SKINS` entries. */
   constructor() {
-    // Initialize gl_texturenum as 2D array
+    // Initialize glTextureNum as 2D array
     for (let i = 0; i < MAX_SKINS; i++) {
-      this.gl_texturenum[i] = [0, 0, 0, 0];
+      this.glTextureNum[i] = [0, 0, 0, 0];
       this.texels[i] = 0;
     }
   }
 }
 
-// dmodel_t -- on-disk submodel structure
+// DModel -- on-disk submodel structure
 
-/** On-disk BSP brush submodel header (`bspfile.h`). */
-export class dmodel_t {
+/**
+ * On-disk BSP brush submodel header (`bspfile.h`).
+ * @see WinQuake/bspfile.h dmodel_t
+ */
+export class DModel {
   /** Minimum bounding-box corner of the submodel. */
   mins: Float32Array = new Float32Array(3);
   /** Maximum bounding-box corner of the submodel. */
@@ -918,13 +1041,16 @@ export class dmodel_t {
   numfaces = 0;
 }
 
-/** Payload stored in `model_t.cache.data` for cached alias and sprite models. */
-export type ModelCacheData = aliashdr_t | msprite_t | null;
+/** Payload stored in `Model.cache.data` for cached alias and sprite models. */
+export type ModelCacheData = AliasHdr | MSprite | null;
 
 // Whole model
 
-/** Unified in-memory model record for brush, sprite, and alias models (`gl_model.h`). */
-export class model_t {
+/**
+ * Unified in-memory model record for brush, sprite, and alias models (`gl_model.h`).
+ * @see WinQuake/gl_model.h model_t
+ */
+export class Model {
   /** Model path or inline brush submodel name (`"*1"`, `"maps/e1m1.bsp"`, etc.). */
   name = "";
   /** A brush model's file version (0 for other models).
@@ -934,7 +1060,7 @@ export class model_t {
   needload = false;
 
   /** Model kind discriminant (`mod_brush`, `mod_sprite`, or `mod_alias`). */
-  type: modtype_t = mod_brush;
+  type: ModType = mod_brush;
   /** Number of animation frames. */
   numframes = 0;
   /** Animation synchronization mode (`ST_SYNC` or `ST_RAND`). */
@@ -947,13 +1073,13 @@ export class model_t {
   /** True if the active game module lists this model in `fullLightModels`. */
   fulllight = false;
   /** Snapshot of `r_nolerp_list` from which `MOD_NOLERP` was last computed. */
-  extraflags_list: string | null = null;
+  extraFlagsList: string | null = null;
 
-  // alias model: the .md5mesh replacement (Mod_LoadMD5Replacement)
+  // alias model: the .md5mesh replacement (modLoadMD5Replacement)
   /** Lifecycle state of the `.md5mesh` replacement lookup (`MD5_*`). */
-  md5state: md5state_t = MD5_UNTRIED;
-  /** Loaded MD5 replacement `aliashdr_t`, or `null` when unavailable. */
-  md5hdr: aliashdr_t | null = null;
+  md5state: MD5State = MD5_UNTRIED;
+  /** Loaded MD5 replacement `AliasHdr`, or `null` when unavailable. */
+  md5hdr: AliasHdr | null = null;
 
   // volume occupied by the model graphics
   /** Minimum graphical bounding-box corner. */
@@ -979,43 +1105,43 @@ export class model_t {
 
   /** Total number of inline brush submodels in the BSP. */
   numsubmodels = 0;
-  /** Array of `dmodel_t` submodel headers. */
-  submodels: dmodel_t[] | null = null;
+  /** Array of `DModel` submodel headers. */
+  submodels: DModel[] | null = null;
 
   /** Number of BSP planes. */
   numplanes = 0;
   /** Array of BSP planes. */
-  planes: mplane_t[] | null = null;
+  planes: MPlane[] | null = null;
 
   /** Number of visible leafs, not counting solid leaf 0. */
   numleafs = 0;
   /** Array of BSP leafs (`leafs[0]` is the shared solid leaf). */
-  leafs: mleaf_t[] | null = null;
+  leafs: MLeaf[] | null = null;
 
   /** Number of BSP vertices. */
   numvertexes = 0;
   /** Array of BSP vertices. */
-  vertexes: mvertex_t[] | null = null;
+  vertexes: MVertex[] | null = null;
 
   /** Number of BSP edges. */
   numedges = 0;
   /** Array of BSP edges. */
-  edges: medge_t[] | null = null;
+  edges: MEdge[] | null = null;
 
   /** Number of BSP tree nodes. */
   numnodes = 0;
   /** Array of BSP tree nodes. */
-  nodes: mnode_t[] | null = null;
+  nodes: MNode[] | null = null;
 
   /** Number of texinfo entries. */
   numtexinfo = 0;
   /** Array of texinfo descriptors. */
-  texinfo: mtexinfo_t[] | null = null;
+  texinfo: MTexInfo[] | null = null;
 
   /** Number of BSP surfaces. */
   numsurfaces = 0;
   /** Array of BSP surfaces. */
-  surfaces: msurface_t[] | null = null;
+  surfaces: MSurface[] | null = null;
 
   /** Number of signed surfedge entries. */
   numsurfedges = 0;
@@ -1025,20 +1151,20 @@ export class model_t {
   /** Number of BSP clipnodes. */
   numclipnodes = 0;
   /** Array of BSP clipnodes. */
-  clipnodes: dclipnode_t[] | null = null;
+  clipnodes: DClipNode[] | null = null;
 
   /** Number of marksurface entries. */
   nummarksurfaces = 0;
   /** Flat array of surface references indexed by leaf slices. */
-  marksurfaces: msurface_t[] | null = null;
+  marksurfaces: MSurface[] | null = null;
 
   /** Collision hulls (`MAX_MAP_HULLS` entries initialized in the constructor). */
-  hulls: hull_t[] = [];
+  hulls: Hull[] = [];
 
   /** Number of miptex slots in `textures`. */
   numtextures = 0;
-  /** Array of loaded `texture_t` descriptors (`null` for missing miptex entries). */
-  textures: (texture_t | null)[] | null = null;
+  /** Array of loaded `Texture` descriptors (`null` for missing miptex entries). */
+  textures: (Texture | null)[] | null = null;
 
   /** Compressed PVS visibility lump bytes. */
   visdata: Uint8Array | null = null;
@@ -1057,48 +1183,48 @@ export class model_t {
   lightgrid: LightGrid | null = null;
   /** Entity lump text string. */
   entities: string | null = null;
-  /** Bitmask of `SURF_DRAW*` liquid types that vis sees through (`Mod_CheckWaterVis`). */
+  /** Bitmask of `SURF_DRAW*` liquid types that vis sees through (`modCheckWaterVis`). */
   contentstransparent = 0;
 
   // additional model data
   /** `cache_user_t` equivalent storing decoded alias or sprite model headers. */
   cache: { data: ModelCacheData } = { data: null };
-  /** Set of renderer GPU textures owned by this model and disposed on `Mod_ClearAll`. */
+  /** Set of renderer GPU textures owned by this model and disposed on `modClearAll`. */
   _threeTextures: Set<GpuTexture> = new Set<GpuTexture>();
 
   /** Initializes all `MAX_MAP_HULLS` collision hull slots. */
   constructor() {
     for (let i = 0; i < MAX_MAP_HULLS; i++) {
-      this.hulls[i] = new hull_t();
+      this.hulls[i] = new Hull();
     }
   }
 }
 
 /** Zero-cost type guard returning `true` when `mod` is a brush model (`mod_brush`). */
 export function isBrushModel(
-  mod: model_t,
-): mod is model_t & { type: typeof mod_brush } {
+  mod: Model,
+): mod is Model & { type: typeof mod_brush } {
   return mod.type === mod_brush;
 }
 
 /** Zero-cost type guard returning `true` when `mod` is an alias model (`mod_alias`). */
 export function isAliasModel(
-  mod: model_t,
-): mod is model_t & { type: typeof mod_alias } {
+  mod: Model,
+): mod is Model & { type: typeof mod_alias } {
   return mod.type === mod_alias;
 }
 
 /** Zero-cost type guard returning `true` when `mod` is a sprite model (`mod_sprite`). */
 export function isSpriteModel(
-  mod: model_t,
-): mod is model_t & { type: typeof mod_sprite } {
+  mod: Model,
+): mod is Model & { type: typeof mod_sprite } {
   return mod.type === mod_sprite;
 }
 
 /**
- * Zero-cost type guard narrowing a BSP tree entry to `mleaf_t` when its
+ * Zero-cost type guard narrowing a BSP tree entry to `MLeaf` when its
  * `contents` field is negative (matching Quake's `node->contents < 0` test).
  */
-export function isLeafNode(node: mnode_t | mleaf_t): node is mleaf_t {
+export function isLeafNode(node: MNode | MLeaf): node is MLeaf {
   return node.contents < 0;
 }

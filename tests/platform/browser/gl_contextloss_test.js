@@ -45,7 +45,7 @@ function makeSurface() {
     extents: new Int16Array([16, 16]),
     texturemins: new Int16Array([0, 0]),
     styles: new Uint8Array([0, 255, 255, 255]),
-    cached_dlight: false,
+    cachedDlight: false,
     dlightframe: -1,
     dlightbits: new Uint32Array(2),
     samples: new Uint8Array([30, 0, 0, 0]),
@@ -56,8 +56,8 @@ function makeSurface() {
       vecs: [new Float32Array([1, 0, 0, 0]), new Float32Array([0, 1, 0, 0])],
     },
     lightmaptexturenum: 0,
-    light_s: 0,
-    light_t: 0,
+    lightS: 0,
+    lightT: 0,
   };
 }
 
