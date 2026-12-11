@@ -772,7 +772,7 @@ server still hosts 16.
 
 Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 
-#### N15. Point particles and scripted effects **Fixed (#878, #884, #886, #887, #889, #892, #893, #909, #912, #916, #919, #920, #922, #927, #929, #930, #937, #938, #939, #943, #944, #947, #948, #949, #950, #951, #954, #956)**
+#### N15. Point particles and scripted effects **Fixed (#878, #884, #886, #887, #889, #892, #893, #909, #912, #916, #919, #920, #922, #927, #929, #930, #937, #938, #939, #943, #944, #947, #948, #949, #950, #951, #954, #956, #960)**
 
 - **Area:** QuakeC, Client and Renderer. **Kind:** extension. Merges the
   QuakeC (`FTE_SV_POINTPARTICLES`, `DP_ENT_TRAILEFFECTNUM`) and renderer
@@ -878,7 +878,7 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
   `te_explosion2_<start>_<length>` recoloured from `te_explosion2`.
 - **Part 28 (#956):** `r_part_density`, `r_bouncysparks`,
   `r_particle_tracelimit` and `r_partinfo`.
-- **Part 29:** `r_part` light keys and `r_lightflicker`, `clipbounce -2`
+- **Part 29 (#960):** `r_part` light keys and `r_lightflicker`, `clipbounce -2`
   splats, the 20 s hold on splat marks, the deprecated key spellings, and
   effectinfo's unknown types, value counts, orientations, older names,
   `particlefont.txt` comments and zero `stretchfactor`.
