@@ -63,7 +63,7 @@ import {
   glContextLossInit,
   glContextLost,
   vid,
-  vid_state,
+  vidState,
 } from "../../platform/vid_state.ts";
 import {
   cl_gun_fovscale,
@@ -84,7 +84,7 @@ import { hostTiming } from "../host/host_state.ts";
 import { conState } from "../console/con_state.ts";
 import { keyState } from "../keys/key_state.ts";
 import {
-  INPUT_RegisterPort,
+  inputRegisterPort,
   key_console,
   key_game,
   key_message,
@@ -245,11 +245,11 @@ const _vid = {
   set numpages(v) {
     vid.numpages = v;
   },
-  get recalc_refdef() {
-    return vid.recalc_refdef;
+  get recalcRefdef() {
+    return vid.recalcRefdef;
   },
-  set recalc_refdef(v) {
-    vid.recalc_refdef = v;
+  set recalcRefdef(v) {
+    vid.recalcRefdef = v;
   },
 };
 const _r_cache_thrash = false;
@@ -520,7 +520,7 @@ export function SCR_UpdateZoom(): void {
     cl.zoom = 0;
     cl.zoomdir = 0;
   }
-  _vid.recalc_refdef = true;
+  _vid.recalcRefdef = true;
 }
 
 /** Ironwail SCR_CalcRefdef's r_refdef.basefov: fov, eased towards zoom_fov */
@@ -536,14 +536,14 @@ function SCR_FovScale(): number {
     Math.tan(scr_fov.value * Math.PI / 360);
 }
 
-INPUT_RegisterPort({ scrFovScale: SCR_FovScale });
+inputRegisterPort({ scrFovScale: SCR_FovScale });
 
 /**
  * Must be called whenever vid changes
  * Internal use only (exported for tests)
  */
 export function SCR_CalcRefdef(): void {
-  _vid.recalc_refdef = false;
+  _vid.recalcRefdef = false;
   _r_refdef.vrectScale = Draw_GetUIScale();
 
   // force the status bar to redraw
@@ -642,13 +642,13 @@ export function SCR_CalcRefdef(): void {
 /** Keybinding command */
 function SCR_SizeUp_f() {
   cvarSetValue("viewsize", scr_viewsize.value + 10);
-  _vid.recalc_refdef = true;
+  _vid.recalcRefdef = true;
 }
 
 /** Keybinding command */
 function SCR_SizeDown_f() {
   cvarSetValue("viewsize", scr_viewsize.value - 10);
-  _vid.recalc_refdef = true;
+  _vid.recalcRefdef = true;
 }
 
 export function SCR_Init(): void {
@@ -659,7 +659,7 @@ export function SCR_Init(): void {
   });
   conSetExternals({ Draw_GetVirtualWidth, Draw_GetVirtualHeight });
 
-  glContextLossInit(vid_state.renderer); // web-only: context loss and restore
+  glContextLossInit(vidState.renderer); // web-only: context loss and restore
 
   cvarRegisterVariable(scr_fov);
   cvarRegisterVariable(scr_zoomfov);
@@ -1300,12 +1300,12 @@ function SCR_ScreenShot_f() {
 }
 
 function SCR_DoScreenShot() {
-  if (vid_state.renderer == null) {
+  if (vidState.renderer == null) {
     conPrintf("Screenshot: renderer not initialized\n");
     return;
   }
 
-  const canvas = vid_state.renderer.domElement;
+  const canvas = vidState.renderer.domElement;
 
   try {
     // toDataURL is synchronous — reads the buffer before it's cleared
@@ -1390,7 +1390,7 @@ export function SCR_UpdateScreen(): void {
 
   // GL_BeginRendering (gl_vidnt.c): clear the colour buffer so no earlier
   // frame shows through
-  const device = vid_state.renderer;
+  const device = vidState.renderer;
   if (device !== null) device.clear(true, false, false);
 
   // Clear 2D overlay
@@ -1399,29 +1399,29 @@ export function SCR_UpdateScreen(): void {
   // determine size of refresh window
   if (oldfov !== scr_fov.value) {
     oldfov = scr_fov.value;
-    _vid.recalc_refdef = true;
+    _vid.recalcRefdef = true;
   }
 
   // zoom_fov changed, or clClearState dropped a zoom
   const basefov = SCR_BaseFov();
   if (oldbasefov !== basefov) {
     oldbasefov = basefov;
-    _vid.recalc_refdef = true;
+    _vid.recalcRefdef = true;
   }
 
   if (oldscreensize !== scr_viewsize.value) {
     oldscreensize = scr_viewsize.value;
-    _vid.recalc_refdef = true;
+    _vid.recalcRefdef = true;
   }
 
   // The game's HUD settings that size the view (Quake: scr_sbaralpha,
   // scr_sbarscale, hudstyle)
   const client = game_client_state.client;
   if (client !== null && client.hudLayoutChanged()) {
-    _vid.recalc_refdef = true;
+    _vid.recalcRefdef = true;
   }
 
-  if (_vid.recalc_refdef) {
+  if (_vid.recalcRefdef) {
     SCR_CalcRefdef();
   }
 

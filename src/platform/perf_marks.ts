@@ -7,7 +7,7 @@
 // (servers, tests) `performance` has the same two methods.
 
 /** Marks "icaro:<name>" now. */
-export function Perf_Mark(name: string): void {
+export function perfMark(name: string): void {
   performance.mark("icaro:" + name);
 }
 
@@ -16,7 +16,7 @@ export function Perf_Mark(name: string): void {
  * to the mark "icaro:<to>". A missing start mark is ignored, so a measure
  * across a path that did not run (a demo, a reconnect) never throws.
  */
-export function Perf_Measure(name: string, from: string, to?: string): void {
+export function perfMeasure(name: string, from: string, to?: string): void {
   try {
     if (to === undefined) {
       performance.measure("icaro:" + name, "icaro:" + from);

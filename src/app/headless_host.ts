@@ -59,7 +59,7 @@
 // loads, or those promises never run. headless_map and headless_wait_signon
 // do that (a macrotask between frames) and give up after max_frames.
 //
-// Console output goes to console.log (Sys_Printf), so stdout is not free for
+// Console output goes to console.log (sysPrintf), so stdout is not free for
 // a protocol: a stdio server has to redirect console.log.
 //
 // The process holds one host: hostInit can't run twice.
@@ -69,7 +69,7 @@ import {
   comInitArgv,
   comSetContent,
 } from "../core/common/common.ts";
-import { COM_GameDirIsValid } from "../platform/sys.ts";
+import { comGameDirIsValid } from "../platform/sys.ts";
 import {
   COM_AddGameDirectory,
   COM_AddPack,
@@ -114,7 +114,7 @@ import {
   wsToWebSocketURL,
 } from "../platform/browser/net/net_websocket.ts";
 import { vidInit, vidShutdown } from "../platform/browser/vid.ts";
-import { d_8to24table, vid } from "../platform/vid_state.ts";
+import { d8to24table, vid } from "../platform/vid_state.ts";
 import {
   inCommands,
   inInit,
@@ -386,7 +386,7 @@ export function headless_search_paths(
   for (let i = 1; i < argv.length; i++) {
     if (argv[i] !== "-game") continue;
     const name = argv[i + 1];
-    if (name === undefined || COM_GameDirIsValid(name) === false) {
+    if (name === undefined || comGameDirIsValid(name) === false) {
       throw new Error("headless_init: bad -game directory " + name);
     }
   }
@@ -492,7 +492,7 @@ export async function headless_init(
     renderer: null,
     // The game's client half: its menus, HUD and temp entities
     game: clientGame,
-    getPaletteTable: () => d_8to24table,
+    getPaletteTable: () => d8to24table,
     vidInit: (palette, gammaparm) =>
       vidInit(palette, gammaparm, { headless: true }),
     vidShutdown,

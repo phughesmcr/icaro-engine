@@ -20,7 +20,7 @@ import { comHostError } from "../common/sizebuf.ts";
 import type { GameModule } from "../game/game_module.ts";
 import type { Edict } from "../progs/progs.ts";
 import type { Client, Server, ServerStatic } from "../server/server.ts";
-import { Sys_Error } from "../../platform/sys.ts";
+import { sysError } from "../../platform/sys.ts";
 
 export interface ServerContext {
   /**
@@ -81,7 +81,7 @@ export interface ServerContext {
 }
 
 function _notRegistered(name: string): never {
-  Sys_Error(name + ": not registered");
+  sysError(name + ": not registered");
 }
 
 export const serverContext: ServerContext = {

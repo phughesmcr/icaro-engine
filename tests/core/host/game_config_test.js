@@ -17,7 +17,7 @@ const cvar_registry = await import(
   "../../../src/core/console/cvar_registry.ts"
 );
 const keys = await import("../../../src/core/keys/keys.ts");
-const input_port = await import("../../../src/platform/ports/input_port.ts");
+const inputPort = await import("../../../src/platform/ports/input_port.ts");
 const { keyStringToKeynum, keybindings } = await import(
   "../../../src/core/keys/key_tables.ts"
 );
@@ -30,7 +30,7 @@ const {
   hostWriteConfiguration,
 } = await import("../../../src/core/host/host.ts");
 const { hostState } = await import("../../../src/core/host/host_state.ts");
-const { storage_port } = await import(
+const { storagePort } = await import(
   "../../../src/platform/ports/userdata_port.ts"
 );
 const menu = await import("../../../src/games/quake/menu.ts");
@@ -159,7 +159,7 @@ Deno.test("id1 keeps the one saved config there was, and reads no other", () => 
     quake_config_hipnotic: 'bind "w" "impulse 2"\nbind "a" "+lookup"\n',
   };
   startup(stored, () => {
-    assertJson(storage_port.configKey(), "quake_config", "key");
+    assertJson(storagePort.configKey(), "quake_config", "key");
     assertJson(bind("w"), "impulse 1", "the existing saved bind");
     assertJson(bind("a"), "+moveleft", "nothing from hipnotic");
     assertJson(written(hostWriteConfiguration), true, "written");
@@ -184,7 +184,7 @@ Deno.test("a first run in hipnotic keeps WASD over its default.cfg", async () =>
 Deno.test("a mission pack's binds don't reach id1", () => {
   const id1 = 'bind "w" "impulse 1"\n';
   startup({ quake_config: id1 }, () => {
-    assertJson(storage_port.configKey(), "quake_config_hipnotic", "key");
+    assertJson(storagePort.configKey(), "quake_config_hipnotic", "key");
     // with no config of its own, id1's, as exec finds it in C
     assertJson(bind("w"), "impulse 1", "id1's config until it has one");
 
@@ -247,7 +247,7 @@ Deno.test("hiding or leaving the page saves the config, but not before the start
     doc.visibilityState = "hidden";
     doc.dispatchEvent(new Event("visibilitychange"));
   };
-  const saved = () => localStorage.getItem(storage_port.configKey());
+  const saved = () => localStorage.getItem(storagePort.configKey());
   const leave = () => win.dispatchEvent(new Event("pagehide"));
   const initialized = hostState.hostInitialized;
 
@@ -255,7 +255,7 @@ Deno.test("hiding or leaving the page saves the config, but not before the start
     hostState.hostInitialized = true;
     try {
       // queued but not yet run, as between hostInit and the first frame
-      localStorage.setItem(storage_port.configKey(), stored);
+      localStorage.setItem(storagePort.configKey(), stored);
       hostQueueStartupConfigs();
       hide();
       leave();
@@ -264,12 +264,12 @@ Deno.test("hiding or leaving the page saves the config, but not before the start
 
       for (const [name, fire] of [["hidden", hide], ["pagehide", leave]]) {
         keys.keySetBinding("w".charCodeAt(0), "impulse 9");
-        localStorage.removeItem(storage_port.configKey());
+        localStorage.removeItem(storagePort.configKey());
         fire();
         assertJson(saved()?.includes("impulse 9"), true, name);
       }
 
-      localStorage.removeItem(storage_port.configKey());
+      localStorage.removeItem(storagePort.configKey());
       doc.visibilityState = "visible";
       doc.dispatchEvent(new Event("visibilitychange"));
       assertJson(saved(), null, "becoming visible");
@@ -307,14 +307,14 @@ Deno.test("a mod's default.cfg wins, at first run and on reset to defaults", asy
 
   const reset = (answer) => {
     cmd.cmdExecuteString("menu_options");
-    menu_dispatch.M_Keydown(input_port.K_DOWNARROW);
-    menu_dispatch.M_Keydown(input_port.K_DOWNARROW);
-    menu_dispatch.M_Keydown(input_port.K_ENTER); // Reset to defaults
+    menu_dispatch.M_Keydown(inputPort.K_DOWNARROW);
+    menu_dispatch.M_Keydown(inputPort.K_DOWNARROW);
+    menu_dispatch.M_Keydown(inputPort.K_ENTER); // Reset to defaults
     keys.keyEvent(answer.charCodeAt(0), true);
     keys.keyEvent(answer.charCodeAt(0), false);
     run("");
-    menu_dispatch.M_Keydown(input_port.K_UPARROW);
-    menu_dispatch.M_Keydown(input_port.K_UPARROW);
+    menu_dispatch.M_Keydown(inputPort.K_UPARROW);
+    menu_dispatch.M_Keydown(inputPort.K_UPARROW);
   };
 
   startup(

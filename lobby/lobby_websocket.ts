@@ -3,12 +3,12 @@
 // (rtcLobby), and the proxy from a player's WebSocket to a room process's
 // listener on 127.0.0.1. lobby_server.ts starts it with -wsport.
 
-import { Sys_Printf } from "../src/platform/sys.ts";
+import { sysPrintf } from "../src/platform/sys.ts";
 import { WS_ClientAddress } from "../server/client_address.ts";
 import {
   WS_CHANNEL_UNRELIABLE,
-  WT_BuildHandshakeReplyFrame,
   WT_HANDSHAKE_REJECT,
+  wtBuildHandshakeReplyFrame,
 } from "../src/platform/net/net_framing.ts";
 import { RTC_ROOM_CODE_PATTERN } from "./lobby_rtc.ts";
 import {
@@ -166,7 +166,7 @@ export function serveLobbySocket(
     sid = null;
   };
   const timer = setTimeout(() => {
-    Sys_Printf("Message read error from %s: Message read timeout\n", address);
+    sysPrintf("Message read error from %s: Message read timeout\n", address);
     finish();
     try {
       socket.close(1000);
@@ -184,7 +184,7 @@ export function serveLobbySocket(
   const onRtcMessage = async (event: MessageEvent) => {
     const msg = decodeLobbyFrame(event.data);
     if (msg === null) {
-      Sys_Printf(
+      sysPrintf(
         "Message read error from %s: malformed lobby frame\n",
         address,
       );
@@ -205,7 +205,7 @@ export function serveLobbySocket(
     clearTimeout(timer);
     const msg = decodeLobbyFrame(event.data);
     if (msg === null) {
-      Sys_Printf(
+      sysPrintf(
         "Message read error from %s: malformed lobby frame\n",
         address,
       );
@@ -218,7 +218,7 @@ export function serveLobbySocket(
 
     if (isRtcRequest(msg.type, msg.data)) {
       if (rtcLobby.canOpen(ip) === false) {
-        Sys_Printf("Rejecting lobby session from %s: too many open\n", address);
+        sysPrintf("Rejecting lobby session from %s: too many open\n", address);
         socket.send(
           encodeFrame(
             LOBBY_ERROR,
@@ -245,14 +245,14 @@ export function serveLobbySocket(
         );
         sendRtcFrames(frames ?? []);
       } catch (error) {
-        Sys_Printf(
+        sysPrintf(
           "Session error from %s: %s\n",
           address,
           (error as Error).message,
         );
       }
       if (sid !== null && rtcLobby.isLongLived(sid)) {
-        Sys_Printf(
+        sysPrintf(
           "Lobby session %s from %s: %s\n",
           sid,
           address,
@@ -272,7 +272,7 @@ export function serveLobbySocket(
         socket.send(encodeFrame(reply.type, reply.data));
       }
     } catch (error) {
-      Sys_Printf(
+      sysPrintf(
         "Session error from %s: %s\n",
         address,
         (error as Error).message,
@@ -309,7 +309,7 @@ function rejectGameSocket(
     clearTimeout(timer);
     try {
       socket.send(
-        WT_BuildHandshakeReplyFrame(WT_HANDSHAKE_REJECT, reason).subarray(2),
+        wtBuildHandshakeReplyFrame(WT_HANDSHAKE_REJECT, reason).subarray(2),
       );
     } catch { /* ignore */ }
     closeWhenDrained(socket);
@@ -319,7 +319,7 @@ function rejectGameSocket(
 function reserveProxy(ip: string, address: string): (() => void) | null {
   const release = proxySlots.reserve(ip);
   if (release === null) {
-    Sys_Printf(
+    sysPrintf(
       "Rejecting room connection from %s: too many connections (%d total, %d from this IP)\n",
       address,
       proxySlots.total(),
@@ -368,14 +368,14 @@ export function proxyGameSocket(
   };
 
   const connectTimer = setTimeout(() => {
-    Sys_Printf("Room connection for %s timed out\n", address);
+    sysPrintf("Room connection for %s timed out\n", address);
     closeBoth();
   }, WS_PROXY_CONNECT_TIMEOUT_MS);
 
   try {
     upstream = openUpstream(upstreamUrl);
   } catch (error) {
-    Sys_Printf(
+    sysPrintf(
       "Room connection for %s failed: %s\n",
       address,
       (error as Error).message,
@@ -417,7 +417,7 @@ export function proxyGameSocket(
     }
     const buffered = client.bufferedAmount;
     if (buffered >= WS_PROXY_HARD_BUFFERED) {
-      Sys_Printf(
+      sysPrintf(
         "Room connection for %s: client not reading, closing\n",
         address,
       );
@@ -502,7 +502,7 @@ export function handleLobbyHttpRequest(
     RoomManager_GetRoom(route.roomId) :
     null;
   if (room === null) {
-    Sys_Printf(
+    sysPrintf(
       "Room connection %s from %s: room not found\n",
       JSON.stringify(route.roomId),
       address,
@@ -513,7 +513,7 @@ export function handleLobbyHttpRequest(
       release,
     );
   } else {
-    Sys_Printf(
+    sysPrintf(
       "Room connection %s from %s: port %d\n",
       room.id,
       address,
@@ -545,7 +545,7 @@ export async function LobbyWs_Start(opts: LobbyWsOptions): Promise<void> {
     port: opts.port,
     hostname: opts.host,
     onListen: ({ hostname, port }) => {
-      Sys_Printf(
+      sysPrintf(
         "Lobby WebSocket listening on %s://%s:%d\n",
         opts.tls ? "wss" : "ws",
         hostname.includes(":") ? "[" + hostname + "]" : hostname,
@@ -553,7 +553,7 @@ export async function LobbyWs_Start(opts: LobbyWsOptions): Promise<void> {
       );
     },
     onError: (error: unknown) => {
-      Sys_Printf("WebSocket request error: %s\n", (error as Error).message);
+      sysPrintf("WebSocket request error: %s\n", (error as Error).message);
       return new Response("Internal Server Error\n", { status: 500 });
     },
   };

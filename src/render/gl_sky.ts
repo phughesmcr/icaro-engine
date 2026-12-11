@@ -30,7 +30,7 @@ import {
 } from "../core/common/mathlib.ts";
 import { cmdAddCommand, cmdArgc, cmdArgv } from "../core/console/cmd.ts";
 import {} from "../core/console/cvar.ts";
-import { URLCfg_AssetPathIsSafe } from "../platform/sys.ts";
+import { urlCfgAssetPathIsSafe } from "../platform/sys.ts";
 import {
   Image_FindExternal,
   Image_LoadExternal,
@@ -179,7 +179,7 @@ export function skyLoadSkyBox(name: string): Promise<void> {
   // Deviation: the name comes from a map or a server and goes into a fetched
   // path, so one that could leave gfx/env/ turns the box off. A final "/"
   // names a folder of faces
-  if (name !== "" && !URLCfg_AssetPathIsSafe(name.replace(/\/$/, ""))) {
+  if (name !== "" && !urlCfgAssetPathIsSafe(name.replace(/\/$/, ""))) {
     conPrintf("Bad skybox name\n");
     name = "";
   }

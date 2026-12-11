@@ -62,7 +62,7 @@ import {
   PROTOCOL_RMQ,
   PROTOCOL_VERSION,
 } from "../common/protocol_defs.ts";
-import { Sys_Random } from "../../platform/sys.ts";
+import { sysRandom } from "../../platform/sys.ts";
 
 // BUILT-IN FUNCTIONS
 
@@ -236,9 +236,9 @@ function pfVectorAnglesUp(
 // random()
 /** @see WinQuake/pr_cmds.c PF_random */
 export function pfRandom(): void {
-  // The C returns ( rand() & 0x7fff ) / (float)0x7fff; Sys_Random keeps the
-  // port's 0 <= num < 1 and can be seeded (see Sys_SetRandomSeed)
-  G_FLOAT_SET(OFS_RETURN, Sys_Random());
+  // The C returns ( rand() & 0x7fff ) / (float)0x7fff; sysRandom keeps the
+  // port's 0 <= num < 1 and can be seeded (see sysSetRandomSeed)
+  G_FLOAT_SET(OFS_RETURN, sysRandom());
 }
 
 /**
@@ -1694,9 +1694,9 @@ export function pfRandomvec(): void {
   const ret = G_VECTOR(OFS_RETURN);
   let x, y, z;
   do {
-    x = Sys_Random() * 2 - 1;
-    y = Sys_Random() * 2 - 1;
-    z = Sys_Random() * 2 - 1;
+    x = sysRandom() * 2 - 1;
+    y = sysRandom() * 2 - 1;
+    z = sysRandom() * 2 - 1;
   } while (x * x + y * y + z * z >= 1);
   ret[0] = x;
   ret[1] = y;

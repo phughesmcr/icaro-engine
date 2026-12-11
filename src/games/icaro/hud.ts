@@ -28,7 +28,7 @@ import { keyState } from "../../core/keys/key_state.ts";
 import { COM_FindFile } from "../../core/pak/pak.ts";
 import {
   type FootprintRect,
-  INPUT_RegisterPort,
+  inputRegisterPort,
   key_menu,
 } from "../../platform/ports/input_port.ts";
 import { vid, vidGetPixelRatio } from "../../platform/vid_state.ts";
@@ -89,7 +89,7 @@ export function HUD_Init(): void {
   cmdAddCommand("-showscores", () => {
     showscores = false;
   });
-  INPUT_RegisterPort({ sbarGetFootprint: HUD_Footprint });
+  inputRegisterPort({ sbarGetFootprint: HUD_Footprint });
 }
 
 /** GameClient.hudLines: the HUD is drawn over the view. */

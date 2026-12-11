@@ -11,7 +11,7 @@ const cvar_registry = await import(
 );
 const con = await import("../../../src/core/console/console.ts");
 const scr = await import("../../../src/core/draw/gl_screen.ts");
-const input_port = await import("../../../src/platform/ports/input_port.ts");
+const inputPort = await import("../../../src/platform/ports/input_port.ts");
 const menu = await import("../../../src/games/quake/menu.ts");
 const menu_dispatch = await import(
   "../../../src/games/shared/menu/menu_dispatch.ts"
@@ -246,13 +246,13 @@ Deno.test("agent: menus are described as text", () => {
       ),
       agent.Agent_UIText(),
     );
-    menu_dispatch.M_Keydown(input_port.K_DOWNARROW);
+    menu_dispatch.M_Keydown(inputPort.K_DOWNARROW);
     assert(
       agent.Agent_UIText().includes("[Single Player|>Multiplayer|"),
       agent.Agent_UIText(),
     );
-    menu_dispatch.M_Keydown(input_port.K_UPARROW);
-    menu_dispatch.M_Keydown(input_port.K_ENTER);
+    menu_dispatch.M_Keydown(inputPort.K_UPARROW);
+    menu_dispatch.M_Keydown(inputPort.K_ENTER);
     assert(
       agent.Agent_UIText().startsWith(
         "ui=menu:singleplayer items=[>New Game|Load|Save|Maps]",
@@ -266,7 +266,7 @@ Deno.test("agent: menus are described as text", () => {
       "json ui: " + JSON.stringify(ui),
     );
   } finally {
-    keyState.keyDest = input_port.key_game;
+    keyState.keyDest = inputPort.key_game;
     TC_RestoreState();
   }
 
@@ -298,9 +298,9 @@ Deno.test("agent: menu rows are read and selected by id or label", () => {
       /waiting for a key/,
       "selecting while a key is awaited",
     );
-    menu_dispatch.M_Keydown(input_port.K_ESCAPE);
+    menu_dispatch.M_Keydown(inputPort.K_ESCAPE);
   } finally {
-    keyState.keyDest = input_port.key_game;
+    keyState.keyDest = inputPort.key_game;
     TC_RestoreState();
   }
 

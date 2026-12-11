@@ -1,13 +1,13 @@
-// Origin: Icaro; WinQuake/sys.h; WinQuake/sys_win.c
+// Origin: Icaro; WinQuake/sys.h; WinQuake/sys_win.c; QW/client/sys_win.c
 // system interface (browser)
 
 /**
- * Fatal engine error thrown by `Sys_Error` in the browser (the server exits
+ * Fatal engine error thrown by `sysError` in the browser (the server exits
  * instead). Marked with `sysError = true` so `host_guard.ts` can let it unwind.
  * `name` stays `"Error"` for exact `String(e)` compatibility.
  */
 export class SysError extends Error {
-  /** Discriminator tag recognized by `Sys_IsFatalError`. */
+  /** Discriminator tag recognized by `sysIsFatalError`. */
   readonly sysError = true as const;
 }
 
@@ -18,18 +18,20 @@ export type ClockFn = () => number;
 
 // SYSTEM IO
 
-export function Sys_Init(): void {
+/** @see WinQuake/sys_win.c Sys_Init */
+export function sysInit(): void {
   console.log("Icaro Engine initializing...");
 }
 
 let _errorDisplay: ErrorDisplayFn | null = null;
 
 /** Registers a platform-specific fatal error display hook (sys_browser.ts). */
-export function Sys_SetErrorDisplay(fn: ErrorDisplayFn | null): void {
+export function sysSetErrorDisplay(fn: ErrorDisplayFn | null): void {
   _errorDisplay = fn;
 }
 
-export function Sys_Error(format: string, ...args: unknown[]): never {
+/** @see WinQuake/sys_win.c Sys_Error */
+export function sysError(format: string, ...args: unknown[]): never {
   // As C's vsprintf, except that a lone message is left as it is
   const error = _formatPrintf(format, args);
   console.error("Sys_Error: " + error);
@@ -48,7 +50,7 @@ let _conPrintf: PrintFn | null = null;
 let _conDPrintf: PrintFn | null = null;
 
 /** Registers real Con_Printf / Con_DPrintf implementations (console.ts). */
-export function Sys_SetConPrintFunctions(
+export function sysSetConPrintFunctions(
   printf: PrintFn | null,
   dprintf: PrintFn | null,
 ): void {
@@ -56,17 +58,17 @@ export function Sys_SetConPrintFunctions(
   _conDPrintf = dprintf;
 }
 
-/** Prints via the registered console printer, falling back to Sys_Printf. */
-export function Sys_ConPrintf(fmt: string, ...args: unknown[]): void {
+/** Prints via the registered console printer, falling back to sysPrintf. */
+export function sysConPrintf(fmt: string, ...args: unknown[]): void {
   if (_conPrintf !== null) {
     _conPrintf(fmt, ...args);
   } else {
-    Sys_Printf(fmt, ...args);
+    sysPrintf(fmt, ...args);
   }
 }
 
 /** Debug-prints via the registered console printer when available. */
-export function Sys_ConDPrintf(fmt: string, ...args: unknown[]): void {
+export function sysConDPrintf(fmt: string, ...args: unknown[]): void {
   if (_conDPrintf !== null) {
     _conDPrintf(fmt, ...args);
   }
@@ -75,13 +77,13 @@ export function Sys_ConDPrintf(fmt: string, ...args: unknown[]): void {
 // PREFERRED LANGUAGES HOOK (avoids raw navigator access in core/loc)
 let _preferredLanguagesProvider: (() => readonly string[]) | null = null;
 
-export function Sys_SetPreferredLanguagesProvider(
+export function sysSetPreferredLanguagesProvider(
   fn: (() => readonly string[]) | null,
 ): void {
   _preferredLanguagesProvider = fn;
 }
 
-export function Sys_GetPreferredLanguages(): readonly string[] {
+export function sysGetPreferredLanguages(): readonly string[] {
   if (_preferredLanguagesProvider !== null) {
     return _preferredLanguagesProvider();
   }
@@ -117,7 +119,7 @@ export const COM_RESERVED_GAMEDIRS: readonly string[] = Object.freeze([
  * the browser's ?game=): 1 to 32 ASCII letters, digits, _ and -, not starting
  * with -, and not a name in COM_RESERVED_GAMEDIRS.
  */
-export function COM_GameDirIsValid(name: unknown): name is string {
+export function comGameDirIsValid(name: unknown): name is string {
   return typeof name === "string" &&
     /^[A-Za-z0-9_][A-Za-z0-9_-]{0,31}$/.test(name) &&
     COM_RESERVED_GAMEDIRS.includes(name.toLowerCase()) === false;
@@ -131,7 +133,7 @@ const MAP_PATH =
  * precache, "maps/<name>.bsp") is safe to fetch or read when this client
  * doesn't have it yet.
  */
-export function URLCfg_MapPathIsSafe(name: unknown): name is string {
+export function urlCfgMapPathIsSafe(name: unknown): name is string {
   return typeof name === "string" && name.length < MAX_QPATH_LIMIT &&
     MAP_PATH.test(name);
 }
@@ -144,17 +146,17 @@ const ASSET_PATH_FORBIDDEN = /[\\:%?#\p{Cc}]/u;
  * Whether a name that a map or a server gave (a skybox, a model) is safe to
  * put in the path of a file this client fetches or reads: a relative path
  * with no "." or ".." segment, no scheme and no other origin. Wider than
- * URLCfg_MapPathIsSafe, since mods name these files freely.
+ * urlCfgMapPathIsSafe, since mods name these files freely.
  */
-export function URLCfg_AssetPathIsSafe(name: string): boolean {
+export function urlCfgAssetPathIsSafe(name: string): boolean {
   if (ASSET_PATH_FORBIDDEN.test(name)) return false;
   return name.split("/").every((segment) =>
     segment !== "" && segment !== "." && segment !== ".."
   );
 }
 
-/** True for what Sys_Error throws (the browser's; the server's exits). */
-export function Sys_IsFatalError(error: unknown): error is SysError {
+/** True for what sysError throws (the browser's; the server's exits). */
+export function sysIsFatalError(error: unknown): error is SysError {
   return error instanceof SysError;
 }
 
@@ -183,7 +185,7 @@ const _lobbyPathPattern = /^(?:\/[A-Za-z0-9._~-]+)*\/?$/;
  * 'wss://host[:port]/path' (or ws://) without a trailing slash. Returns null
  * for anything else.
  */
-export function Sys_ParseLobbyURL(raw: unknown): string | null {
+export function sysParseLobbyURL(raw: unknown): string | null {
   if (
     typeof raw !== "string" || raw.length === 0 || _unsafeCommandChars.test(raw)
   ) {
@@ -193,7 +195,7 @@ export function Sys_ParseLobbyURL(raw: unknown): string | null {
   let url = raw;
   const scheme = /^([a-z][a-z0-9+.-]*):\/\//i.exec(url);
   if (scheme !== null && /^wss?$/i.test(scheme[1])) {
-    return _Sys_ParseWebSocketLobbyURL(raw);
+    return _sysParseWebSocketLobbyURL(raw);
   }
   if (scheme === null) {
     url = "https://" + url;
@@ -223,7 +225,7 @@ export function Sys_ParseLobbyURL(raw: unknown): string | null {
   return "https://" + u.host;
 }
 
-function _Sys_ParseWebSocketLobbyURL(raw: string): string | null {
+function _sysParseWebSocketLobbyURL(raw: string): string | null {
   let u: URL;
   try {
     u = new URL(raw);
@@ -254,7 +256,7 @@ function _Sys_ParseWebSocketLobbyURL(raw: string): string | null {
  * True when s can be quoted into a command line as one argument: no quote,
  * semicolon, backslash, whitespace or control character.
  */
-export function Sys_CommandArgIsSafe(s: unknown): s is string {
+export function sysCommandArgIsSafe(s: unknown): s is string {
   return typeof s === "string" && _unsafeCommandChars.test(s) === false;
 }
 
@@ -263,27 +265,27 @@ export function Sys_CommandArgIsSafe(s: unknown): s is string {
  * SYS_DEFAULT_LOBBY when there is none, and null when it is not a valid lobby
  * address (callers refuse to connect rather than fall back to localhost).
  */
-export function Sys_LobbyURL(): string | null {
+export function sysLobbyURL(): string | null {
   const server = new URLSearchParams(globalThis.location.search).get("server");
   if (server === null || server === "") {
     return SYS_DEFAULT_LOBBY;
   }
-  return Sys_ParseLobbyURL(server);
+  return sysParseLobbyURL(server);
 }
 
 /**
  * The argument for a `connect` command: 'wts://host[:port]' for lobby (a
- * Sys_LobbyURL result), with the port replaced by port when it is not null and
+ * sysLobbyURL result), with the port replaced by port when it is not null and
  * '?room=<id>' added when roomId is not null. The room id is percent-encoded.
  * Returns null if lobby or port is invalid, so the caller never quotes an
  * unchecked string into the command buffer.
  */
-export function Sys_ConnectURL(
+export function sysConnectURL(
   lobby: unknown,
   roomId: string | number | null,
   port: number | null,
 ): string | null {
-  const host = Sys_ParseLobbyURL(lobby);
+  const host = sysParseLobbyURL(lobby);
   if (host === null) {
     return null;
   }
@@ -318,7 +320,7 @@ export function Sys_ConnectURL(
  * kept only when it is a valid lobby address, and transport= only when it is
  * ws or wt. Other parameters are dropped.
  */
-export function Sys_PageURL(roomId?: string | null): string {
+export function sysPageURL(roomId?: string | null): string {
   const params = new URLSearchParams();
   if (roomId !== null && roomId !== undefined && roomId !== "") {
     params.set("room", roomId);
@@ -326,7 +328,7 @@ export function Sys_PageURL(roomId?: string | null): string {
   const current = new URLSearchParams(globalThis.location.search);
   for (const game of current.getAll("game")) params.append("game", game);
   const server = current.get("server");
-  if (server !== null && Sys_ParseLobbyURL(server) !== null) {
+  if (server !== null && sysParseLobbyURL(server) !== null) {
     params.set("server", server);
   }
   const transport = current.get("transport");
@@ -368,9 +370,9 @@ function _isDenoRuntime(): boolean {
 
 /**
  * Not in id's C: fmt with its %s, %d, %i and %f replaced by args, as
- * Sys_Printf prints it (common.ts Con_Printf's fallback too).
+ * sysPrintf prints it (common.ts Con_Printf's fallback too).
  */
-export function Sys_FormatPrintf(
+export function sysFormatPrintf(
   fmt: unknown,
   args: readonly unknown[],
 ): string {
@@ -411,14 +413,16 @@ function _shouldPrintLine(line: string): boolean {
   return false;
 }
 
-export function Sys_Printf(fmt: string, ...args: unknown[]): void {
+/** @see WinQuake/sys_win.c Sys_Printf */
+export function sysPrintf(fmt: string, ...args: unknown[]): void {
   const line = _formatPrintf(fmt, args);
   if (_shouldPrintLine(line) !== true) return;
   // console.log adds its own newline, so drop the one the caller ended with
   console.log(line.endsWith("\n") ? line.slice(0, -1) : line);
 }
 
-export function Sys_Quit(): void {
+/** @see WinQuake/sys_win.c Sys_Quit */
+export function sysQuit(): void {
   console.log("Sys_Quit");
 }
 
@@ -432,25 +436,27 @@ export function Sys_Quit(): void {
 let _clockOverride: ClockFn | null = null;
 
 /**
- * Makes Sys_FloatTime and Sys_DoubleTime return fn() (seconds) instead of the
+ * Makes sysFloatTime and sysDoubleTime return fn() (seconds) instead of the
  * wall clock; null restores the wall clock. A lockstep driver keeps its own
  * time and passes the matching frame time to hostFrame.
  */
-export function Sys_SetClockOverride(fn: ClockFn | null): void {
+export function sysSetClockOverride(fn: ClockFn | null): void {
   if (fn !== null && typeof fn !== "function") {
     throw new TypeError("Sys_SetClockOverride: expected a function or null");
   }
   _clockOverride = fn;
 }
 
-export function Sys_FloatTime(): number {
+/** @see WinQuake/sys_win.c Sys_FloatTime */
+export function sysFloatTime(): number {
   if (_clockOverride !== null) {
     return _clockOverride();
   }
   return performance.now() / 1000.0;
 }
 
-export function Sys_DoubleTime(): number {
+/** @see QW/client/sys_win.c Sys_DoubleTime */
+export function sysDoubleTime(): number {
   if (_clockOverride !== null) {
     return _clockOverride();
   }
@@ -459,7 +465,7 @@ export function Sys_DoubleTime(): number {
 
 // sfc32 state (four 32-bit words); _randomSeeded false means Math.random
 let _randomSeeded = false;
-let _rand_a = 0, _rand_b = 0, _rand_c = 0, _rand_d = 0;
+let _randA = 0, _randB = 0, _randC = 0, _randD = 0;
 
 /**
  * Server-side gameplay randomness, 0 <= num < 1: QuakeC random() (PF_random)
@@ -467,29 +473,29 @@ let _rand_a = 0, _rand_b = 0, _rand_c = 0, _rand_d = 0;
  *
  * Deliberate deviation: Quake drew these from the C library's rand(), which
  * nothing outside the engine could seed. The port used Math.random; it still
- * does unless Sys_SetRandomSeed has been called. Math.random is looked up on
+ * does unless sysSetRandomSeed has been called. Math.random is looked up on
  * each call, so code that swaps it (tools/bench) still controls the default.
  */
-export function Sys_Random(): number {
+export function sysRandom(): number {
   if (_randomSeeded !== true) {
     return Math.random();
   }
 
   // sfc32 (Chris Doty-Humphrey's Small Fast Counting generator)
-  const t = (_rand_a + _rand_b | 0) + _rand_d | 0;
-  _rand_d = _rand_d + 1 | 0;
-  _rand_a = _rand_b ^ _rand_b >>> 9;
-  _rand_b = _rand_c + (_rand_c << 3) | 0;
-  _rand_c = _rand_c << 21 | _rand_c >>> 11;
-  _rand_c = _rand_c + t | 0;
+  const t = (_randA + _randB | 0) + _randD | 0;
+  _randD = _randD + 1 | 0;
+  _randA = _randB ^ _randB >>> 9;
+  _randB = _randC + (_randC << 3) | 0;
+  _randC = _randC << 21 | _randC >>> 11;
+  _randC = _randC + t | 0;
   return (t >>> 0) / 4294967296;
 }
 
 /**
- * Seeds Sys_Random with a 32-bit integer (other numbers are truncated to one);
+ * Seeds sysRandom with a 32-bit integer (other numbers are truncated to one);
  * null goes back to Math.random. The same seed gives the same sequence.
  */
-export function Sys_SetRandomSeed(seed: number | null): void {
+export function sysSetRandomSeed(seed: number | null): void {
   if (seed === null) {
     _randomSeeded = false;
     return;
@@ -509,14 +515,14 @@ export function Sys_SetRandomSeed(seed: number | null): void {
     return z ^ z >>> 15;
   };
 
-  _rand_a = next();
-  _rand_b = next();
-  _rand_c = next();
-  _rand_d = 1;
+  _randA = next();
+  _randB = next();
+  _randC = next();
+  _randD = 1;
   _randomSeeded = true;
 
   // discard the first outputs, as sfc32's reference seeding does
   for (let i = 0; i < 12; i++) {
-    Sys_Random();
+    sysRandom();
   }
 }

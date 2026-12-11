@@ -109,7 +109,7 @@ import {
 import type { LeafTree } from "./world.ts";
 import { svAntilagMoveInto, svAntilagOrigin } from "./sv_antilag.ts";
 import { mod_brush, type model_t } from "../model/mod_types.ts";
-import { Sys_Random } from "../../platform/sys.ts";
+import { sysRandom } from "../../platform/sys.ts";
 import { SOLID_BSP } from "../common/engine_defs.ts";
 import {
   svCheckBottom,
@@ -1498,7 +1498,7 @@ function pfSpawnFallback(ent: Edict, classname: string): boolean {
   }
 
   if (isStatic && ent.v.angles[1] < 0) {
-    ent.v.angles[1] = Sys_Random() * 360; // as Arcane Dimensions
+    ent.v.angles[1] = sysRandom() * 360; // as Arcane Dimensions
   }
 
   G_INT_SET(OFS_PARM0, ent.v.model);

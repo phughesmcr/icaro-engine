@@ -12,7 +12,7 @@ import {
   MAX_SOUNDS,
   MAX_VISEDICTS,
 } from "../common/engine_defs.ts";
-import { INPUT_RegisterPort } from "../../platform/ports/input_port.ts";
+import { inputRegisterPort } from "../../platform/ports/input_port.ts";
 import { SizeBuf } from "../common/common.ts";
 import type { model_t } from "../model/mod_types.ts";
 import type { NetSocket } from "../net/net.ts";
@@ -454,7 +454,7 @@ export const clVisedicts: (Entity | null)[] = new Array(MAX_VISEDICTS).fill(
   null,
 );
 
-INPUT_RegisterPort({
+inputRegisterPort({
   cl,
   cls,
   ca_connected,

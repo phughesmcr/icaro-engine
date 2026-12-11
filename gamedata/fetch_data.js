@@ -28,8 +28,8 @@
 import * as zip from "@zip.js/zip.js";
 import {
   LQ_DOWNLOAD_BASE,
-  LQ_Extract,
   LQ_RELEASES,
+  lqExtract,
   UD_LQ_PREFIX,
 } from "../src/platform/librequake_release.ts";
 import { DataDir_Get } from "./data_dir.ts";
@@ -175,7 +175,7 @@ export async function FetchData_Run(opts = {}) {
   const tmp = join(out, ID1 + ".tmp");
   await Deno.remove(tmp, { recursive: true }).catch(() => {});
   const blob = new Blob([await Deno.readFile(zipPath)]);
-  const keys = await LQ_Extract(blob, release, directoryStore(tmp), zip);
+  const keys = await lqExtract(blob, release, directoryStore(tmp), zip);
   if (keys.length === 0) throw new Error(release.file + " holds no id1 files");
 
   // The marker goes first so a stop between the two steps leaves no id1 the

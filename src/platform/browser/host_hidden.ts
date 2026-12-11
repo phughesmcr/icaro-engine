@@ -27,7 +27,7 @@
 // A room whose server runs in the server Worker (server_worker_link.ts) keeps
 // its own clock there; the ticker still runs the page's frames, which the
 // host's own client needs to read what the server sends it, and the notices
-// to the joiners are sent there (host_hidden_port.tellJoiners).
+// to the joiners are sent there (hostHiddenPort.tellJoiners).
 //
 // Phones freeze a hidden page, Workers and all, so nothing here keeps a room
 // alive on a locked phone. For those this module holds a Screen Wake Lock
@@ -42,20 +42,20 @@
 import type { SizeBufLike } from "../net/net_framing.ts";
 import {
   type DynResStateLike,
-  host_hidden_port,
+  hostHiddenPort,
 } from "../ports/host_hidden_port.ts";
 import { vidSetDynamicScale } from "./vid.ts";
 import { wakeLockHold, wakeLockRelease } from "./wake_lock.ts";
 import { isXRActive } from "./webxr.ts";
 
 const conPrintf = (...args: [string, ...unknown[]]) =>
-  host_hidden_port.conPrintf(...args);
+  hostHiddenPort.conPrintf(...args);
 const msgWriteByte = (sb: SizeBufLike, c: number) =>
-  host_hidden_port.msgWriteByte(sb, c);
+  hostHiddenPort.msgWriteByte(sb, c);
 const msgWriteString = (sb: SizeBufLike, s: string) =>
-  host_hidden_port.msgWriteString(sb, s);
+  hostHiddenPort.msgWriteString(sb, s);
 const dynresResetTiming = (st: DynResStateLike) =>
-  host_hidden_port.dynresResetTiming(st);
+  hostHiddenPort.dynresResetTiming(st);
 
 /**
  * The hidden host's tick: 20 Hz, WinQuake's sys_ticrate default. Each runs a
@@ -317,7 +317,7 @@ export function hostHiddenSetHosting(on: boolean): void {
     // tellJoiners is set while the server runs in a Worker
     conPrintf(
       "%s",
-      host_hidden_port.tellJoiners !== null ?
+      hostHiddenPort.tellJoiners !== null ?
         HOSTHIDDEN_WORKER_WARNING :
         HOSTHIDDEN_WARNING,
     );
@@ -325,7 +325,7 @@ export function hostHiddenSetHosting(on: boolean): void {
     // from now, so the return is reported as for a hide while hosting
     if (hostHiddenHidden === true) {
       hostHiddenAwaySince = performance.now();
-      hostHiddenDynresLevel = host_hidden_port.dynresState.level;
+      hostHiddenDynresLevel = hostHiddenPort.dynresState.level;
     }
   } else {
     wakeLockRelease(HOSTHIDDEN_WAKE_REASON);
@@ -356,7 +356,7 @@ export function hostHiddenSetHidden(hidden: boolean): void {
   if (hostHiddenHosting === true) {
     if (hidden === true) {
       hostHiddenAwaySince = performance.now();
-      hostHiddenDynresLevel = host_hidden_port.dynresState.level;
+      hostHiddenDynresLevel = hostHiddenPort.dynresState.level;
       hostHiddenTellJoiners(HOSTHIDDEN_AWAY_MESSAGE);
       // A phone may freeze the page as soon as this handler returns: send
       // the notice now rather than on the next tick
@@ -383,12 +383,12 @@ export function hostHiddenSetHidden(hidden: boolean): void {
  * 0 when the server runs in a Worker, which tells them itself.
  */
 export function hostHiddenTellJoiners(msg: string): number {
-  if (host_hidden_port.tellJoiners !== null) {
-    host_hidden_port.tellJoiners(msg);
+  if (hostHiddenPort.tellJoiners !== null) {
+    hostHiddenPort.tellJoiners(msg);
     return 0;
   }
   let told = 0;
-  const svs = host_hidden_port.svs;
+  const svs = hostHiddenPort.svs;
   if (svs === null || svs.clients.length === 0) return 0;
   for (let i = 0; i < svs.maxclients; i++) {
     const client = svs.clients[i];
@@ -397,7 +397,7 @@ export function hostHiddenTellJoiners(msg: string): number {
     }
     const sock = client.netconnection;
     if (sock === null || sock === undefined || sock.driver === 0) continue;
-    msgWriteByte(client.message, host_hidden_port.svcPrint);
+    msgWriteByte(client.message, hostHiddenPort.svcPrint);
     msgWriteString(client.message, msg);
     told++;
   }
@@ -407,8 +407,8 @@ export function hostHiddenTellJoiners(msg: string): number {
 // vid_dynres reads the 20 Hz hidden frames as slow and steps the resolution
 // down: put back the step the page had when it was hidden
 function _hostHiddenRestoreDynRes() {
-  const dynresState = host_hidden_port.dynresState;
-  const DYNRES_STEPS = host_hidden_port.dynresSteps;
+  const dynresState = hostHiddenPort.dynresState;
+  const DYNRES_STEPS = hostHiddenPort.dynresSteps;
   if (dynresState.level === hostHiddenDynresLevel) return;
   dynresState.level = hostHiddenDynresLevel;
   dynresResetTiming(dynresState);
@@ -438,9 +438,9 @@ function _hostHiddenTick() {
   } else {
     // vid_dynres mustn't time a shown host's tick frames: their spacing says
     // nothing about the GPU or the display's refresh interval
-    dynresResetTiming(host_hidden_port.dynresState);
+    dynresResetTiming(hostHiddenPort.dynresState);
     _hostHiddenRunFrame();
-    dynresResetTiming(host_hidden_port.dynresState);
+    dynresResetTiming(hostHiddenPort.dynresState);
   }
   hostStallTickFrame(hostHiddenStall, start, performance.now());
 }

@@ -12,7 +12,7 @@ import {
   partCapFrame,
   r_part_adaptive,
 } from "../../src/render/r_part_cap.ts";
-import { vid_state } from "../../src/platform/vid_state.ts";
+import { vidState } from "../../src/platform/vid_state.ts";
 
 let now = 0;
 
@@ -52,9 +52,9 @@ function measureLimit() {
 }
 
 function withCap(fn) {
-  const touch = vid_state.touch_primary;
+  const touch = vidState.touchPrimary;
   const { value } = r_part_adaptive;
-  vid_state.touch_primary = true;
+  vidState.touchPrimary = true;
   r_part_adaptive.value = 1;
   try {
     partCapFrame(0, true, now); // back to the full limit
@@ -71,7 +71,7 @@ function withCap(fn) {
   } finally {
     partCapFrame(0, true, now);
     particles.count = 0;
-    vid_state.touch_primary = touch;
+    vidState.touchPrimary = touch;
     r_part_adaptive.value = value;
   }
 }
@@ -144,7 +144,7 @@ Deno.test("the particle limit stays full with few particles, uneven frames, a he
     slowFor(3);
     assertEqual(measureLimit(), full, "off");
     r_part_adaptive.value = 1;
-    vid_state.touch_primary = false;
+    vidState.touchPrimary = false;
     slowFor(3);
     assertEqual(measureLimit(), full, "1 is for touch screens");
 

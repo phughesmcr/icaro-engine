@@ -1,7 +1,7 @@
 // Origin: WinQuake/sv_phys.c; QuakeSpasm Quake/sv_phys.c; Ironwail Quake/sv_phys.c; Quakespasm-Spiked Quake/sv_phys.c; FTEQW engine/server/sv_phys.c
 // server physics
 
-import { Sys_Error } from "../../platform/sys.ts";
+import { sysError } from "../../platform/sys.ts";
 import { CONTENTS_EMPTY, CONTENTS_WATER } from "../model/bspfile.ts";
 import { conDPrintf, conPrintf, conWarning } from "../common/common.ts";
 import { Cvar } from "../console/cvar_registry.ts";
@@ -578,7 +578,7 @@ export function svFlyMove(
     }
 
     if (trace.ent == null) {
-      Sys_Error("SV_FlyMove: !trace.ent");
+      sysError("SV_FlyMove: !trace.ent");
     }
 
     if (trace.plane.normal[2] > 0.7) {

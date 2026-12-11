@@ -2,7 +2,7 @@
 // sky and water polygons
 
 import * as THREE from "three";
-import { Sys_Error } from "../platform/sys.ts";
+import { sysError } from "../platform/sys.ts";
 import { gl_subdivide_size } from "./glquake.ts";
 import { glpoly_t, VERTEXSIZE } from "../core/model/mod_types.ts";
 import { conDPrintf, conPrintf } from "../core/common/common.ts";
@@ -94,7 +94,7 @@ const subdivideDist = new Float32Array(65);
 /** @see WinQuake/gl_warp.c SubdividePolygon */
 export function subdividePolygon(numverts: number, verts: Float32Array): void {
   if (numverts > 60) {
-    Sys_Error("numverts = " + numverts);
+    sysError("numverts = " + numverts);
   }
 
   // the scratch is dead before the recursive calls below
@@ -179,7 +179,7 @@ export function subdividePolygon(numverts: number, verts: Float32Array): void {
   // glpoly_t starts with the one-array-per-vertex form this fills
   const polyverts = poly.verts;
   if (Array.isArray(polyverts) === false) {
-    Sys_Error("SubdividePolygon: glpoly_t.verts is not per-vertex");
+    sysError("SubdividePolygon: glpoly_t.verts is not per-vertex");
   }
   for (let i = 0; i < numverts; i++) {
     const vOff = i * 3;
@@ -269,7 +269,7 @@ interface SkyTextures {
  */
 export function rInitSky(
   mt: SkyMiptex,
-  d_8to24table: Uint32Array,
+  d8to24table: Uint32Array,
 ): SkyTextures | null {
   const src = mt.data;
   const srcOffset = mt.offsets[0];
@@ -312,7 +312,7 @@ export function rInitSky(
   for (let i = 0; i < rows; i++) {
     for (let j = 0; j < halfwidth; j++) {
       const p = src[srcOffset + i * width + j + back];
-      const rgba = d_8to24table[p];
+      const rgba = d8to24table[p];
       trans[(i * halfwidth) + j] = rgba;
       r += rgba & 0xff;
       g += (rgba >> 8) & 0xff;
@@ -353,12 +353,12 @@ export function rInitSky(
     for (let j = 0; j < halfwidth; j++) {
       const p = src[srcOffset + i * width + j];
       if (quake64) {
-        trans[(i * halfwidth) + j] = (d_8to24table[p] & 0xffffff) |
+        trans[(i * halfwidth) + j] = (d8to24table[p] & 0xffffff) |
           (128 << 24);
       } else if (p === 0) {
         trans[(i * halfwidth) + j] = transpix;
       } else {
-        trans[(i * halfwidth) + j] = d_8to24table[p];
+        trans[(i * halfwidth) + j] = d8to24table[p];
       }
     }
   }

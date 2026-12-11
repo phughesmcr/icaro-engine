@@ -485,26 +485,26 @@ Deno.test("localsound is dropped when the client message is nearly full", () => 
 
 Deno.test("the client parses svc_localsound and goes on to the next message", () => {
   const saved = {
-    data: net_framing.net_message.data,
-    maxsize: net_framing.net_message.maxsize,
-    cursize: net_framing.net_message.cursize,
+    data: net_framing.netMessage.data,
+    maxsize: net_framing.netMessage.maxsize,
+    cursize: net_framing.netMessage.cursize,
   };
-  const savedCommon = msgState.net_message;
+  const savedCommon = msgState.netMessage;
   const savedPrecache = cl.soundPrecache[2];
   try {
-    msgState.net_message = net_framing.net_message;
-    net_framing.net_message.data = new Uint8Array(64);
-    net_framing.net_message.maxsize = 64;
+    msgState.netMessage = net_framing.netMessage;
+    net_framing.netMessage.data = new Uint8Array(64);
+    net_framing.netMessage.maxsize = 64;
 
     // a precached sound: sLocalSound returns at once, as sound isn't started
     cl.soundPrecache[2] = { name: "items/r_item1.wav" };
-    common.szClear(net_framing.net_message);
-    common.msgWriteByte(net_framing.net_message, svc_localsound);
-    common.msgWriteByte(net_framing.net_message, 0);
-    common.msgWriteByte(net_framing.net_message, 2);
-    common.msgWriteByte(net_framing.net_message, svc_localsound);
-    common.msgWriteByte(net_framing.net_message, 0);
-    common.msgWriteByte(net_framing.net_message, 3);
+    common.szClear(net_framing.netMessage);
+    common.msgWriteByte(net_framing.netMessage, svc_localsound);
+    common.msgWriteByte(net_framing.netMessage, 0);
+    common.msgWriteByte(net_framing.netMessage, 2);
+    common.msgWriteByte(net_framing.netMessage, svc_localsound);
+    common.msgWriteByte(net_framing.netMessage, 0);
+    common.msgWriteByte(net_framing.netMessage, 3);
     printed.length = 0;
     clParseServerMessage();
     assertEqual(msgState.msgReadCount, 6, "read both messages");
@@ -515,10 +515,10 @@ Deno.test("the client parses svc_localsound and goes on to the next message", ()
     );
   } finally {
     cl.soundPrecache[2] = savedPrecache;
-    net_framing.net_message.data = saved.data;
-    net_framing.net_message.maxsize = saved.maxsize;
-    net_framing.net_message.cursize = saved.cursize;
-    msgState.net_message = savedCommon;
+    net_framing.netMessage.data = saved.data;
+    net_framing.netMessage.maxsize = saved.maxsize;
+    net_framing.netMessage.cursize = saved.cursize;
+    msgState.netMessage = savedCommon;
   }
 });
 

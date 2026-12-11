@@ -7,12 +7,9 @@
 // loading at once but runs only after introGate, so the intro is drawn
 // without waiting for them (docs/perf/perf-bundle-2026-12.md).
 
-import { Sys_Error, Sys_Init, Sys_Printf } from "../platform/sys.ts";
+import { sysError, sysInit, sysPrintf } from "../platform/sys.ts";
 import "../platform/browser/sys_browser.ts";
-import {
-  Desktop_Init,
-  Desktop_IsPresent,
-} from "../platform/desktop/adapter.ts";
+import { desktopInit, desktopIsPresent } from "../platform/desktop/adapter.ts";
 import {
   urlCfgArgv,
   urlCfgBaseDirs,
@@ -21,11 +18,11 @@ import {
 } from "../platform/browser/url_config.ts";
 import { introGate } from "../platform/browser/intro.ts";
 import { pwaInitLaunchQueue } from "../platform/browser/pwa_launch.ts";
-import { Pak_OnPrefetched } from "../platform/pak_prefetch.ts";
-import { Products_Set } from "../platform/ports/products_port.ts";
+import { pakOnPrefetched } from "../platform/pak_prefetch.ts";
+import { productsSet } from "../platform/ports/products_port.ts";
 import { quakeProducts } from "../games/quake/products.ts";
 
-Products_Set(quakeProducts);
+productsSet(quakeProducts);
 
 // Web-only: a page built for a fork's game directory (web/build/build.js
 // client-build-game) names it in a <meta>; a URL that names no
@@ -76,7 +73,7 @@ function SW_Register() {
     typeof navigator === "undefined" ||
     !("serviceWorker" in navigator) ||
     !window.isSecureContext ||
-    Desktop_IsPresent()
+    desktopIsPresent()
   ) {
     return;
   }
@@ -96,7 +93,7 @@ function SW_Register() {
         if (reg.active !== null) {
           reg.active.postMessage({ type: "cache-urls", urls });
         }
-        Pak_OnPrefetched((url) => {
+        pakOnPrefetched((url) => {
           reg.active?.postMessage({
             type: "cache-urls",
             urls: [new URL(url, location.href).href],
@@ -112,18 +109,18 @@ SW_Register();
 
 async function main() {
   try {
-    Sys_Init();
+    sysInit();
 
     // Initialize desktop bridge before introGate and udMountPaks so disk
     // settings, disk userdata store, trusted WT cert hashes, and native CLI
     // argv are active from the start. Returns null in a standard browser tab.
-    const desktop = await Desktop_Init();
+    const desktop = await desktopInit();
 
     // Every URL parameter is checked in url_config.ts; the messages say
     // what it ignored
     const urlParams = new URLSearchParams(window.location.search);
     const urlCfg = urlCfgParse(urlParams);
-    for (const message of urlCfg.messages) Sys_Printf("%s\n", message);
+    for (const message of urlCfg.messages) sysPrintf("%s\n", message);
 
     // On desktop, let native CLI -base/-basedir inform introGate without
     // round-tripping untrusted URL parameters.
@@ -147,7 +144,7 @@ async function main() {
       withGame = false;
     }
     const { basedir, id1dir, message: baseMessage } = urlCfgBaseDirs(base);
-    if (baseMessage !== null) Sys_Printf("%s\n", baseMessage);
+    if (baseMessage !== null) sysPrintf("%s\n", baseMessage);
 
     // The desktop's command line picks the game when it has flags (argv[0] is
     // the program's name); without any, the page's ?game= does, as the
@@ -170,7 +167,7 @@ async function main() {
     });
   } catch (e) {
     console.error("Icaro Engine Fatal Error:", e);
-    Sys_Error((e as Error).message);
+    sysError((e as Error).message);
   }
 }
 

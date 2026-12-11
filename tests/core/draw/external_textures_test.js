@@ -101,7 +101,7 @@ function loadMap(base, map) {
   addFiles([[name, bytes]]);
   const oldFullbright = vid.fullbright;
   try {
-    vid.fullbright = 224; // VID_SetPalette's value; tests never run it
+    vid.fullbright = 224; // vidSetPalette's value; tests never run it
     return model_mod.Mod_ForName(name, true);
   } finally {
     vid.fullbright = oldFullbright;

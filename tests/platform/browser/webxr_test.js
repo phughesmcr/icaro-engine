@@ -8,7 +8,7 @@ import { rState } from "../../../src/render/r_state.ts";
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/gl_rsurf.ts");
 const webxr = await import("../../../src/platform/browser/webxr.ts");
-const vid_state = await import("../../../src/platform/vid_state.ts");
+const vidState = await import("../../../src/platform/vid_state.ts");
 const gl_rmain = await import("../../../src/render/gl_rmain.ts");
 const mod_types = await import("../../../src/core/model/mod_types.ts");
 const bspfile = await import("../../../src/core/model/bspfile.ts");
@@ -23,7 +23,7 @@ TR_BindClient();
 const { cl } = await import("../../../src/core/client/client.ts");
 await import("../../../src/core/host/host.ts");
 const cvarModule = await import("../../../src/core/console/cvar.ts");
-const input_port = await import("../../../src/platform/ports/input_port.ts");
+const inputPort = await import("../../../src/platform/ports/input_port.ts");
 const input = await import("../../../src/platform/browser/in_web.ts");
 
 // Entering WebXR: the on-page ENTER VR button is shown alongside Quest
@@ -299,7 +299,7 @@ Deno.test("webxr: ENTER VR button alongside offerSession, first session wins", a
 // WebXR render path. XR-1: rCullBox culls with the headset's eye frusta,
 // not the body's frustum from r_refdef.viewangles. XR-2: rPolyBlend draws
 // vBlend in the headset.
-const S = vid_state.XR_SCALE;
+const S = vidState.XR_SCALE;
 
 function newPlanes() {
   return [0, 1, 2, 3].map(() => new mod_types.mplane_t());
@@ -1260,7 +1260,7 @@ Deno.test("XR session uses local-floor, falling back to local", async () => {
       assertEqual(webxr.isXRActive(), true, "session started");
 
       const offset = webxr.getXRRig().children[0];
-      const expectedY = floorGranted ? -46 / vid_state.XR_SCALE : 0;
+      const expectedY = floorGranted ? -46 / vidState.XR_SCALE : 0;
       assertEqual(
         Math.abs(offset.position.y - expectedY) < 1e-9,
         true,
@@ -1268,7 +1268,7 @@ Deno.test("XR session uses local-floor, falling back to local", async () => {
       );
       assertEqual(
         scene.scale.value,
-        1 / vid_state.XR_SCALE,
+        1 / vidState.XR_SCALE,
         "scene scaled to meters",
       );
     }, {
@@ -1464,7 +1464,7 @@ Deno.test("XR snap turn needs the stick back near centre; smooth turn follows xr
     fake.fire("sessionstart");
 
     withInputDom(input, () => {
-      keyState.keyDest = input_port.key_game;
+      keyState.keyDest = inputPort.key_game;
       const xr = webxr.xrInput;
       const move = () =>
         input.inMove({ forwardmove: 0, sidemove: 0, upmove: 0 });

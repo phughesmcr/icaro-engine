@@ -21,7 +21,7 @@ import {
   rPostprocessWarped,
 } from "./gl_postprocess.ts";
 import { rState } from "./r_state.ts";
-import { vid_state } from "../platform/vid_state.ts";
+import { vidState } from "../platform/vid_state.ts";
 import type { ScreenWarpMaterial } from "./gl_materials.ts";
 
 // Ironwail draws the warp with amplitude 1/256 of the view
@@ -81,7 +81,7 @@ function rWarpCreate(): ScreenWarpMaterial {
  * in WebXR, whose stereo view has no single viewport to warp).
  */
 export function rWarpScreen(time: number, forceunderwater: boolean): void {
-  if (vid_state.renderer === null || rState.rViewLeaf === null) {
+  if (vidState.renderer === null || rState.rViewLeaf === null) {
     return;
   }
 
@@ -103,15 +103,15 @@ export function rWarpScreen(time: number, forceunderwater: boolean): void {
     rWarpCreate() :
     warpMaterial;
 
-  const target = rPostprocessBeginWarp(vid_state.renderer);
+  const target = rPostprocessBeginWarp(vidState.renderer);
   // the view is pending (checked above), so it has a source texture
   material.userData.texNode.value = rPostprocessSource()!;
   material.userData.uTime.value = time;
   material.userData.uAspect.value = target.width / target.height;
 
-  const autoClear = vid_state.renderer.autoClear;
-  vid_state.renderer.autoClear = false;
-  vid_state.renderer.render(warpScene, warpCamera);
-  vid_state.renderer.autoClear = autoClear;
-  rPostprocessWarpDone(vid_state.renderer);
+  const autoClear = vidState.renderer.autoClear;
+  vidState.renderer.autoClear = false;
+  vidState.renderer.render(warpScene, warpCamera);
+  vidState.renderer.autoClear = autoClear;
+  rPostprocessWarpDone(vidState.renderer);
 }

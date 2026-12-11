@@ -8,8 +8,8 @@
  * @module
  */
 
-import { INPUT_RegisterPort } from "../../platform/ports/input_port.ts";
-import { STORAGE_RegisterPort } from "../../platform/ports/userdata_port.ts";
+import { inputRegisterPort } from "../../platform/ports/input_port.ts";
+import { storageRegisterPort } from "../../platform/ports/userdata_port.ts";
 import type { CmdAddCommand, CmdExecutionContext } from "./cmd_state.ts";
 import {
   Cvar,
@@ -201,12 +201,12 @@ export function cvarInit(addCommand: CmdAddCommand): void {
   defaultConsole.cvars.registerCommands(addCommand);
 }
 
-INPUT_RegisterPort({
+inputRegisterPort({
   cvarFindVar,
   cvarRegisterVariable,
   cvarSetValue,
 });
 
-STORAGE_RegisterPort({
+storageRegisterPort({
   cvarWriteVariables,
 });

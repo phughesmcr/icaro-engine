@@ -6,8 +6,8 @@
 import { URL_SAFE } from "../trust.ts";
 import {
   gamepadAltKey,
-  input_port,
-  INPUT_RegisterDriver,
+  inputPort,
+  inputRegisterDriver,
   K_ABUTTON,
   K_ALT,
   K_BACKSPACE,
@@ -70,8 +70,8 @@ import {
   key_game,
   key_menu,
 } from "../ports/input_port.ts";
-import { audio_port } from "../ports/audio_port.ts";
-import { type CvarDesc, VID_GetOverlayCanvas } from "../vid_state.ts";
+import { audioPort } from "../ports/audio_port.ts";
+import { type CvarDesc, vidGetOverlayCanvas } from "../vid_state.ts";
 import {
   touchAimAssistFrame,
   touchDisable,
@@ -103,124 +103,124 @@ import {
 
 const PITCH = 0;
 const YAW = 1;
-const ca_connected = input_port.ca_connected;
-const _keyDest = () => input_port.getKeyDest();
-const _hostFrametime = () => input_port.getHostFrametime();
+const ca_connected = inputPort.ca_connected;
+const _keyDest = () => inputPort.getKeyDest();
+const _hostFrametime = () => inputPort.getHostFrametime();
 const keyEvent = (key: number, down: boolean): void =>
-  input_port.keyEvent(key, down);
-const keyClearStates = () => input_port.keyClearStates();
-const keyModalActive = () => input_port.keyModalActive();
+  inputPort.keyEvent(key, down);
+const keyClearStates = () => inputPort.keyClearStates();
+const keyModalActive = () => inputPort.keyModalActive();
 const cvarRegisterVariable = (v: CvarDesc): void =>
-  input_port.cvarRegisterVariable(v);
-const cbufAddText = (t: string): void => input_port.cbufAddText(t);
+  inputPort.cvarRegisterVariable(v);
+const cbufAddText = (t: string): void => inputPort.cbufAddText(t);
 const cmdAddCommand = (n: string, fn: () => void): void =>
-  input_port.cmdAddCommand(n, fn);
-const conPrintf = (...args: Parameters<typeof input_port.conPrintf>): void =>
-  input_port.conPrintf(...args);
-const clClampPitch = () => input_port.clClampPitch();
-const vStopPitchDrift = () => input_port.vStopPitchDrift();
-const scrFovScale = () => input_port.scrFovScale();
-const hostAutoSave = () => input_port.hostAutoSave();
-const hostAutosaveVisible = () => input_port.hostAutosaveVisible();
+  inputPort.cmdAddCommand(n, fn);
+const conPrintf = (...args: Parameters<typeof inputPort.conPrintf>): void =>
+  inputPort.conPrintf(...args);
+const clClampPitch = () => inputPort.clClampPitch();
+const vStopPitchDrift = () => inputPort.vStopPitchDrift();
+const scrFovScale = () => inputPort.scrFovScale();
+const hostAutoSave = () => inputPort.hostAutoSave();
+const hostAutosaveVisible = () => inputPort.hostAutosaveVisible();
 // The menu maps x, y on a w x h surface to its 320x200 space, so the size
 // must reach it: without it the menu cursor became NaN.
 const mMouseButton = (x: number, y: number, w: number, h: number): void =>
-  input_port.mMouseButton(x, y, w, h);
+  inputPort.mMouseButton(x, y, w, h);
 const mMousemove = (x: number, y: number, w: number, h: number): void =>
-  input_port.mMousemove(x, y, w, h);
+  inputPort.mMousemove(x, y, w, h);
 const mTouchInput = (
   x: number,
   y: number,
   w: number,
   h: number,
   fromTouch?: boolean,
-): void => input_port.mTouchInput(x, y, w, h, fromTouch);
-const drawGetOverlayCanvas = () => VID_GetOverlayCanvas();
-const sBlockSound = () => input_port.sBlockSound();
-const sGetHiFreqLevel = () => audio_port.getHiFreqLevel();
-const sGetLoFreqLevel = () => audio_port.getLoFreqLevel();
-const sUnblockSound = () => input_port.sUnblockSound();
-const sUnlockAudio = () => input_port.sUnlockAudio();
-const sUpdateLevels = () => audio_port.updateLevels();
+): void => inputPort.mTouchInput(x, y, w, h, fromTouch);
+const drawGetOverlayCanvas = () => vidGetOverlayCanvas();
+const sBlockSound = () => inputPort.sBlockSound();
+const sGetHiFreqLevel = () => audioPort.getHiFreqLevel();
+const sGetLoFreqLevel = () => audioPort.getLoFreqLevel();
+const sUnblockSound = () => inputPort.sUnblockSound();
+const sUnlockAudio = () => inputPort.sUnlockAudio();
+const sUpdateLevels = () => audioPort.updateLevels();
 
 const cl_backspeed = {
   get value() {
-    return input_port.cl_backspeed.value;
+    return inputPort.cl_backspeed.value;
   },
 };
 const cl_forwardspeed = {
   get value() {
-    return input_port.cl_forwardspeed.value;
+    return inputPort.cl_forwardspeed.value;
   },
 };
 const cl_movespeedkey = {
   get value() {
-    return input_port.cl_movespeedkey.value;
+    return inputPort.cl_movespeedkey.value;
   },
 };
 const cl_pitchspeed = {
   get value() {
-    return input_port.cl_pitchspeed.value;
+    return inputPort.cl_pitchspeed.value;
   },
 };
 const cl_sidespeed = {
   get value() {
-    return input_port.cl_sidespeed.value;
+    return inputPort.cl_sidespeed.value;
   },
 };
 const cl_yawspeed = {
   get value() {
-    return input_port.cl_yawspeed.value;
+    return inputPort.cl_yawspeed.value;
   },
 };
 const inMlook = {
   get state() {
-    return input_port.inMlook.state;
+    return inputPort.inMlook.state;
   },
 };
 const freelook = {
   get value() {
-    return input_port.freelook.value;
+    return inputPort.freelook.value;
   },
 };
 const inStrafe = {
   get state() {
-    return input_port.inStrafe.state;
+    return inputPort.inStrafe.state;
   },
 };
 const lookstrafe = {
   get value() {
-    return input_port.lookstrafe.value;
+    return inputPort.lookstrafe.value;
   },
 };
 const m_forward = {
   get value() {
-    return input_port.m_forward.value;
+    return inputPort.m_forward.value;
   },
 };
 const m_pitch = {
   get value() {
-    return input_port.m_pitch.value;
+    return inputPort.m_pitch.value;
   },
 };
 const m_side = {
   get value() {
-    return input_port.m_side.value;
+    return inputPort.m_side.value;
   },
 };
 const m_yaw = {
   get value() {
-    return input_port.m_yaw.value;
+    return inputPort.m_yaw.value;
   },
 };
 const sensitivity = {
   get value() {
-    return input_port.sensitivity.value;
+    return inputPort.sensitivity.value;
   },
 };
 const movevars = {
   get maxspeed() {
-    return input_port.movevars.maxspeed;
+    return inputPort.movevars.maxspeed;
   },
 };
 
@@ -723,7 +723,7 @@ function gpKeyEdge(
  * key, unless only the plain key is bound (Ironwail keys.c Key_EventWithKeycode).
  */
 function gpGameKey(padKey: number, fallback: number): number {
-  const bindings = input_port.getKeybindings();
+  const bindings = inputPort.getKeybindings();
   const binding = bindings[padKey];
   const bound = binding !== null && binding.length > 0;
   if (joyAltModifierPressed && binding !== "+altmodifier") {
@@ -856,7 +856,7 @@ function gpPollButtons(): void {
   // (gpGameKey). Menus, the console and SCR_ModalMessage keep the keyboard
   // keys they navigate with, except while the keys menu waits for a key.
   gpInGame = _keyDest() === key_game && !keyModalActive();
-  gpBindGrab = inMenu && input_port.menuBindGrab();
+  gpBindGrab = inMenu && inputPort.menuBindGrab();
 
   // A: Enter in menu, Jump in game
   gpKeyEdge(
@@ -980,7 +980,7 @@ function gpPollButtons(): void {
  * Not in menus or demos, nor without a cmd.
  */
 function gpPollSticks(cmd: MoveCmd | null | undefined): void {
-  const cls = input_port.cls;
+  const cls = inputPort.cls;
   if (
     cmd == null || _keyDest() !== key_game || (cls !== null && cls.demoplayback)
   ) {
@@ -1029,7 +1029,7 @@ function gpPollSticks(cmd: MoveCmd | null | undefined): void {
   cmd.sidemove += cl_sidespeed.value * lx;
 
   // Right stick → look (yaw + pitch), always active (no pointer lock required)
-  const cl = input_port.cl;
+  const cl = inputPort.cl;
   if (rx !== 0 && cl !== null) {
     cl.viewangles[YAW] -= rx * cl_yawspeed.value * _hostFrametime() *
       gp_look_yaw.value;
@@ -1305,7 +1305,7 @@ function gameOwnsKeyboard(): boolean {
  * it are game keys, not browser shortcuts.
  */
 function inCommandPlays(): boolean {
-  const binding = input_port.getKeybindings()[K_COMMAND];
+  const binding = inputPort.getKeybindings()[K_COMMAND];
   return binding !== null && binding.length > 0 && pointerLocked &&
     _keyDest() === key_game;
 }
@@ -1416,7 +1416,7 @@ function handleKeyDown(event: KeyboardEvent): void {
   // Request pointer lock when transitioning into game (e.g. selecting "New Game")
   // This works because we're inside a user gesture (keydown event)
   // Only do this when actually playing, not during demo playback
-  const cls = input_port.cls;
+  const cls = inputPort.cls;
   if (
     _keyDest() === key_game && prevKeyDest !== key_game &&
     (cls === null || !cls.demoplayback)
@@ -1561,7 +1561,7 @@ function handleMouseDown(event: MouseEvent): void {
   }
 
   // Handle mouse clicks in the menu
-  const cls = input_port.cls;
+  const cls = inputPort.cls;
   if (_keyDest() === key_menu && event.button === 0) {
     // Get click position relative to the menu surface
     const rect = inGetMenuSurface().getBoundingClientRect();
@@ -1760,8 +1760,8 @@ function handleVisibilityChange(): void {
     // desktop; whichever runs first leaves key_dest at key_menu, so the
     // other does nothing. Never in multiplayer or demos, or while an
     // agent drives the game (agents often run in a background tab).
-    const server = input_port.server;
-    const cls = input_port.cls;
+    const server = inputPort.server;
+    const cls = inputPort.cls;
     if (
       _keyDest() === key_game && server !== null &&
       server.active === true && server.maxClients === 1 &&
@@ -1840,7 +1840,7 @@ function handleTouchStart(event: TouchEvent): void {
   sUnlockAudio();
 
   // During demo playback, tap to show menu
-  const cls = input_port.cls;
+  const cls = inputPort.cls;
   if (_keyDest() === key_game && cls !== null && cls.demoplayback) {
     event.preventDefault();
     mTouchInput(0, 0, 1, 1); // Coordinates don't matter, just triggers menu toggle
@@ -1852,7 +1852,7 @@ function handleTouchStart(event: TouchEvent): void {
 function handleTouchEnd(): void {
   if (!inInitialized) return;
 
-  const cls = input_port.cls;
+  const cls = inputPort.cls;
   if (
     touchMode && _keyDest() === key_game && cls !== null &&
     cls.state === ca_connected &&
@@ -2156,7 +2156,7 @@ function inXRStickDown(slot: string, value: number): boolean {
  * Exported for tests; inCommands calls it while XR is active.
  */
 export function inXRButtons(): void {
-  const cls = input_port.cls;
+  const cls = inputPort.cls;
   const inGame = _keyDest() === key_game && (cls === null || !cls.demoplayback);
   const inMenu = _keyDest() === key_menu;
   const inDemo = _keyDest() === key_game && cls !== null && cls.demoplayback;
@@ -2286,8 +2286,8 @@ export function inMove(cmd: MoveCmd | null | undefined): void {
   // controls view angles (bypasses mlook checks). Its speed is
   // touch_sensitivity / touch_gyro_sensitivity; a negative m_pitch
   // ("Invert Mouse") inverts it too.
-  const cl = input_port.cl;
-  const cls = input_port.cls;
+  const cl = inputPort.cl;
+  const cls = inputPort.cls;
   if (touchIsEnabled()) {
     const touchLook = touchGetLookDelta();
 
@@ -2339,7 +2339,7 @@ export function inMove(cmd: MoveCmd | null | undefined): void {
   if (mlook && (inStrafe.state & 1) === 0) {
     if (cl !== null) cl.viewangles[PITCH] += m_pitch.value * my;
     clClampPitch();
-  } else if ((inStrafe.state & 1) !== 0 && input_port.noclipAngleHack()) {
+  } else if ((inStrafe.state & 1) !== 0 && inputPort.noclipAngleHack()) {
     // WinQuake in_win.c IN_MouseMove: +strafe in noclip climbs and dives
     cmd.upmove -= m_forward.value * my;
   } else {
@@ -2359,7 +2359,7 @@ export function inMove(cmd: MoveCmd | null | undefined): void {
 }
 
 function inXRMove(cmd: MoveCmd): void {
-  const cl = input_port.cl;
+  const cl = inputPort.cl;
   // Left thumbstick → movement
   // Apply deadzone to avoid drift
   const deadzone = 0.15;
@@ -2415,7 +2415,7 @@ export function inUpdateTouch(): void {
   touchFrame();
 
   // A new game starts with the touch overlay, even if a pad hid it last time
-  const cls = input_port.cls;
+  const cls = inputPort.cls;
   if (cls === null || cls.state !== ca_connected) gamepadHidTouch = false;
 
   if (_keyDest() === key_menu || keyModalActive()) {
@@ -2466,7 +2466,7 @@ export function inUpdateTouch(): void {
   }
 }
 
-INPUT_RegisterDriver({
+inputRegisterDriver({
   move: inMove,
   setAgentDriven: inSetAgentDriven,
 });

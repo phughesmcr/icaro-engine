@@ -58,7 +58,7 @@ import {
 } from "./cl_pred.ts";
 import { PF_NOCLIP } from "../common/protocol_defs.ts";
 import { isXRActive } from "../../platform/vid_state.ts";
-import { INPUT_RegisterPort } from "../../platform/ports/input_port.ts";
+import { inputRegisterPort } from "../../platform/ports/input_port.ts";
 import { clFrame, vBlend } from "./cl_frame.ts";
 import { clState } from "./cl_state.ts";
 
@@ -465,7 +465,7 @@ function vCheckGamma() {
   _oldgammavalue = v_gamma.value;
 
   buildGammaTable(v_gamma.value);
-  // vid.recalc_refdef = 1;  // force a surface cache flush
+  // vid.recalcRefdef = 1;  // force a surface cache flush
 
   return true;
 }
@@ -1142,7 +1142,7 @@ export function vInit(): void {
   });
 }
 
-INPUT_RegisterPort({
+inputRegisterPort({
   vStopPitchDrift,
   noclipAngleHack: () => hostState.noclipAnglehack,
 });

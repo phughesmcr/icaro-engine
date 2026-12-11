@@ -18,7 +18,7 @@ import type {
   texture_t,
 } from "./mod_types.ts";
 import type { GpuTexture } from "../draw/render_port.ts";
-import { Sys_Error } from "../../platform/sys.ts";
+import { sysError } from "../../platform/sys.ts";
 import { comHostError, conPrintf } from "../common/common.ts";
 import { model_state } from "./model_state.ts";
 import { ModelCache } from "./model_cache.ts";
@@ -27,7 +27,7 @@ import { ModelCache } from "./model_cache.ts";
 export const defaultModelCache: ModelCache = new ModelCache({
   state: model_state,
   printf: conPrintf,
-  sysError: Sys_Error,
+  sysError,
   hostError: comHostError,
 });
 

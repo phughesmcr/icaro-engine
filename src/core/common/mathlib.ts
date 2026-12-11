@@ -8,7 +8,7 @@
  */
 
 import { PITCH, ROLL, YAW } from "./engine_defs.ts";
-import { Sys_Error } from "../../platform/sys.ts";
+import { sysError } from "../../platform/sys.ts";
 
 /** Read-only 3-component vector view. */
 export type Vec3Read = ArrayLike<number>;
@@ -286,7 +286,7 @@ export function boxOnPlaneSide(
         p.normal[2] * emaxs[2];
       break;
     default:
-      Sys_Error("BoxOnPlaneSide: Bad signbits");
+      sysError("BoxOnPlaneSide: Bad signbits");
   }
 
   sides = 0;

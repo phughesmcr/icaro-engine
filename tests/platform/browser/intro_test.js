@@ -33,14 +33,14 @@ import {
   UD_LQ_MANIFEST,
 } from "../../../src/platform/browser/userdata.ts";
 import {
-  Pak_ForgetPrefetched,
-  Pak_Prefetch,
+  pakForgetPrefetched,
+  pakPrefetch,
 } from "../../../src/platform/pak_prefetch.ts";
 import { urlCfgDefaultGameSearch } from "../../../src/platform/browser/url_config.ts";
-import { Products_Set } from "../../../src/platform/ports/products_port.ts";
+import { productsSet } from "../../../src/platform/ports/products_port.ts";
 import { quakeProducts } from "../../../src/games/quake/products.ts";
 
-Products_Set(quakeProducts);
+productsSet(quakeProducts);
 
 const GAME_VIEWPORT = "width=device-width, user-scalable=no";
 
@@ -210,7 +210,7 @@ function fakeEnv(
     afterPaint: (fn) => env.painted.push(fn),
     paint: () => env.painted.splice(0).forEach((fn) => fn()),
     saveData: () => saveData,
-    prefetch: Pak_Prefetch,
+    prefetch: pakPrefetch,
     // no pad until a test plugs one in; frames run when a test calls frame()
     pad: null,
     gamepads: () => [env.pad],
@@ -779,7 +779,7 @@ const BASE = "static/icaro/id1/pak0.pak";
 // What a launch of query fetches once the launcher is painted
 async function fetchedAfterPaint(query, options) {
   const env = fakeEnv(options);
-  Pak_ForgetPrefetched();
+  pakForgetPrefetched();
   const calls = await withFetchRecorder(async (calls) => {
     introGate(params(query), env); // left waiting for a person
     await settle();
@@ -788,7 +788,7 @@ async function fetchedAfterPaint(query, options) {
     env.paint();
     await settle();
   });
-  Pak_ForgetPrefetched();
+  pakForgetPrefetched();
   return calls.join(" ");
 }
 
@@ -817,7 +817,7 @@ Deno.test("Intro_Gate fetches no pak under Save-Data", async () => {
 
 Deno.test("Intro_Gate: a press before the paint leaves the fetch to the engine", async () => {
   const env = fakeEnv();
-  Pak_ForgetPrefetched();
+  pakForgetPrefetched();
   const calls = await withFetchRecorder(async () => {
     const gate = introGate(params(""), env);
     await settle();

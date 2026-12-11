@@ -24,7 +24,7 @@ const { svReadClientMessage } = await import(
   "../../../../src/core/server/sv_user.ts"
 );
 const { hostState } = await import("../../../../src/core/host/host_state.ts");
-const input_port = await import("../../../../src/platform/ports/input_port.ts");
+const inputPort = await import("../../../../src/platform/ports/input_port.ts");
 // keys.ts registers the input port, which sets the key destination
 await import("../../../../src/core/keys/keys.ts");
 const { svc_disconnect, clc_disconnect, clc_move, clc_nop } = await import(
@@ -43,7 +43,7 @@ const {
   captureOutput,
   delay,
   message,
-  net_message,
+  netMessage,
   netState,
   setupNetServer,
   svCheckForNewClients,
@@ -178,7 +178,7 @@ function drainServer(sock) {
 
     results.push({
       ret,
-      payload: net_message.data.slice(0, net_message.cursize),
+      payload: netMessage.data.slice(0, netMessage.cursize),
     });
   }
 }
@@ -194,7 +194,7 @@ function drainClient(sock) {
 
     results.push({
       ret,
-      payload: net_message.data.slice(0, net_message.cursize),
+      payload: netMessage.data.slice(0, netMessage.cursize),
     });
   }
 }
@@ -222,11 +222,11 @@ Deno.test("WS: client and server handshake and exchange reliable and unreliable 
     // Wire format: the hello is the WebTransport hello without its length
     assertEqual(
       pair.client.sent[0].length,
-      net_framing.WT_BuildHelloFrame().length - 2,
+      net_framing.wtBuildHelloFrame().length - 2,
       "hello size",
     );
     assertEqual(
-      net_framing.WT_ParseHello(pair.client.sent[0]),
+      net_framing.wtParseHello(pair.client.sent[0]),
       net_framing.WT_PROTOCOL_VERSION,
       "hello version",
     );
@@ -396,7 +396,7 @@ Deno.test("WS: a full server rejects with a reason and the client frees everythi
   try {
     const first = await connectClient();
     const free = freeSocketCount();
-    keyState.keyDest = input_port.key_game;
+    keyState.keyDest = inputPort.key_game;
 
     const pairs = useServerDriver();
     const { result, output } = await captureOutput(() =>
@@ -405,7 +405,7 @@ Deno.test("WS: a full server rejects with a reason and the client frees everythi
     assertEqual(result, null, "connect result");
     assert(output.includes("Server is full"), "reason shown: " + output);
     assertEqual(freeSocketCount(), free, "no socket leaked");
-    assertEqual(keyState.keyDest, input_port.key_menu, "back in the menu");
+    assertEqual(keyState.keyDest, inputPort.key_menu, "back in the menu");
     await waitFor(
       () => pairs[0].client.readyState === CLOSED,
       2000,
@@ -432,7 +432,7 @@ Deno.test("WS: the server rejects a bad hello and an old protocol version", asyn
         1000,
         "reject reply",
       );
-      let reply = net_framing.WT_ParseHandshakeReply(bad.pair.server.sent[0]);
+      let reply = net_framing.wtParseHandshakeReply(bad.pair.server.sent[0]);
       assertEqual(reply.status, net_framing.WT_HANDSHAKE_REJECT, "rejected");
       assert(
         reply.reason.includes("Protocol mismatch"),
@@ -447,7 +447,7 @@ Deno.test("WS: the server rejects a bad hello and an old protocol version", asyn
       // A hello with another version
       const old = openServerSession();
       old.pair.client.readyState = OPEN;
-      const hello = net_framing.WT_BuildHelloFrame().slice(2);
+      const hello = net_framing.wtBuildHelloFrame().slice(2);
       hello[hello.length - 1] = net_framing.WT_PROTOCOL_VERSION + 1;
       old.pair.client.send(hello);
       await waitFor(
@@ -455,7 +455,7 @@ Deno.test("WS: the server rejects a bad hello and an old protocol version", asyn
         1000,
         "version reply",
       );
-      reply = net_framing.WT_ParseHandshakeReply(old.pair.server.sent[0]);
+      reply = net_framing.wtParseHandshakeReply(old.pair.server.sent[0]);
       assertEqual(reply.status, net_framing.WT_HANDSHAKE_REJECT, "rejected");
       assert(reply.reason.includes("not supported"), "reason: " + reply.reason);
 
@@ -909,7 +909,7 @@ Deno.test("WS: a room address joins through the lobby, then connects to /room/<i
 });
 
 Deno.test("WS: a lobby error is shown to the player", async () => {
-  keyState.keyDest = input_port.key_game;
+  keyState.keyDest = inputPort.key_game;
   socketFactory = (url) => {
     const pair = createFakeWebSocketPair(url);
     pair.server.onmessage = () => {
@@ -932,7 +932,7 @@ Deno.test("WS: a lobby error is shown to the player", async () => {
     output.includes("Join failed: Room not found"),
     "reason shown: " + output,
   );
-  assertEqual(keyState.keyDest, input_port.key_menu, "back in the menu");
+  assertEqual(keyState.keyDest, inputPort.key_menu, "back in the menu");
 });
 
 Deno.test("WS: room list over the lobby socket", async () => {

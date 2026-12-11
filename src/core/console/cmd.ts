@@ -9,8 +9,8 @@
  */
 
 import type { TrustFlags } from "../../platform/trust.ts";
-import { INPUT_RegisterPort } from "../../platform/ports/input_port.ts";
-import { STORAGE_RegisterPort } from "../../platform/ports/userdata_port.ts";
+import { inputRegisterPort } from "../../platform/ports/input_port.ts";
+import { storageRegisterPort } from "../../platform/ports/userdata_port.ts";
 import {
   type CmdExecutionContext,
   type CmdFunction,
@@ -246,14 +246,14 @@ export function cmdForwardToServer(): void {
   defaultConsole.cmds.forwardToServer();
 }
 
-INPUT_RegisterPort({
+inputRegisterPort({
   cbufAddText,
   cmdAddCommand,
   cmdArgc,
   cmdArgv,
 });
 
-STORAGE_RegisterPort({
+storageRegisterPort({
   cbufAddText,
   cmdAddCommand,
 });

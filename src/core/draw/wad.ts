@@ -7,7 +7,7 @@
  * @module
  */
 
-import { Sys_Error } from "../../platform/sys.ts";
+import { sysError } from "../../platform/sys.ts";
 
 /** Directory entry for a single lump inside a WAD2 archive (`lumpinfo_t`). */
 export interface WadLumpInfo {
@@ -140,7 +140,7 @@ export class WadFile {
    */
   load(data: ArrayBuffer): void {
     if (data.byteLength < WAD_HEADER_BYTES) {
-      Sys_Error("W_LoadWadFile: WAD2 header truncated");
+      sysError("W_LoadWadFile: WAD2 header truncated");
     }
 
     const base = new Uint8Array(data);
@@ -151,21 +151,21 @@ export class WadFile {
       base[0] !== 0x57 || base[1] !== 0x41 || base[2] !== 0x44 ||
       base[3] !== 0x32
     ) {
-      Sys_Error("W_LoadWadFile: not a WAD2 file");
+      sysError("W_LoadWadFile: not a WAD2 file");
     }
 
     const numlumps = view.getInt32(4, true);
     const infotableofs = view.getInt32(8, true);
 
     if (numlumps < 0) {
-      Sys_Error("W_LoadWadFile: negative lump count: " + numlumps);
+      sysError("W_LoadWadFile: negative lump count: " + numlumps);
     }
 
     if (
       infotableofs < 0 ||
       infotableofs + numlumps * WAD_LUMPINFO_BYTES > data.byteLength
     ) {
-      Sys_Error("W_LoadWadFile: lump table exceeds file size");
+      sysError("W_LoadWadFile: lump table exceeds file size");
     }
 
     // parse lump info table
@@ -206,18 +206,18 @@ export class WadFile {
   /**
    * Finds a lump directory record by name, or returns `null` when missing.
    * Used for names coming from untrusted content (such as CSQC pics) where
-   * `Sys_Error` should not be raised.
+   * `sysError` should not be raised.
    */
   findLumpInfo(name: string): WadLumpInfo | null {
     const clean = W_CleanupName(name);
     return this.lumpByName.get(clean) ?? null;
   }
 
-  /** Returns the lump directory record for `name`, calling `Sys_Error` if absent. */
+  /** Returns the lump directory record for `name`, calling `sysError` if absent. */
   getLumpInfo(name: string): WadLumpInfo {
     const lump = this.findLumpInfo(name);
     if (lump === null) {
-      Sys_Error("W_GetLumpinfo: " + name + " not found");
+      sysError("W_GetLumpinfo: " + name + " not found");
     }
     return lump;
   }
@@ -226,7 +226,7 @@ export class WadFile {
   getLumpName(name: string): WadLumpView {
     const lump = this.getLumpInfo(name);
     if (this.base === null) {
-      Sys_Error("W_GetLumpName: WAD file not loaded");
+      sysError("W_GetLumpName: WAD file not loaded");
     }
     return {
       data: this.base,
@@ -238,7 +238,7 @@ export class WadFile {
   /** Returns a view into the WAD buffer for the lump at directory index `num`. */
   getLumpNum(num: number): WadLumpView {
     if (num < 0 || num >= this.lumps.length || this.base === null) {
-      Sys_Error("W_GetLumpNum: bad number: " + num);
+      sysError("W_GetLumpNum: bad number: " + num);
     }
 
     const lump = this.lumps[num];
@@ -260,13 +260,13 @@ export function W_LoadWadFile(data: ArrayBuffer): void {
 
 /**
  * `W_GetLumpinfo` variant that returns `null` for a missing lump, for names
- * that come from content (CSQC pics) where `Sys_Error` would halt the client.
+ * that come from content (CSQC pics) where `sysError` would halt the client.
  */
 export function W_FindLumpinfo(name: string): WadLumpInfo | null {
   return defaultWad.findLumpInfo(name);
 }
 
-/** Returns the lump directory entry for `name` from `defaultWad`, or raises `Sys_Error`. */
+/** Returns the lump directory entry for `name` from `defaultWad`, or raises `sysError`. */
 export function W_GetLumpinfo(name: string): WadLumpInfo {
   return defaultWad.getLumpInfo(name);
 }

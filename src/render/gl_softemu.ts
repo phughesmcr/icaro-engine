@@ -13,7 +13,7 @@
 import * as THREE from "three";
 import { RenderTarget } from "three/webgpu";
 import type { RendererLike } from "../platform/vid_state.ts";
-import { d_8to24table } from "../platform/vid_state.ts";
+import { d8to24table } from "../platform/vid_state.ts";
 import {
   glCreateSoftEmuLutMaterial,
   type SoftEmuLutMaterial,
@@ -224,15 +224,15 @@ export function rSoftEmuLookupTable(
 
   let same = lutValid === true && metric === lutMetric;
   for (let i = 0; i < 256 && same; i++) {
-    if (lutPaletteCache[i] !== d_8to24table[i]) same = false;
+    if (lutPaletteCache[i] !== d8to24table[i]) same = false;
   }
   if (same) return l.target.texture;
 
   lutMetric = metric;
-  lutPaletteCache.set(d_8to24table);
+  lutPaletteCache.set(d8to24table);
   const data = l.data;
   for (let i = 0; i < 256; i++) {
-    const c = d_8to24table[i];
+    const c = d8to24table[i];
     const r = c & 0xff;
     const g = (c >>> 8) & 0xff;
     const b = (c >>> 16) & 0xff;

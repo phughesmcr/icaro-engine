@@ -14,7 +14,7 @@
 // COM_LoadPackDirectory writes comModified, prints and records the pack.
 
 import { quakeProducts } from "../../src/games/quake/products.ts";
-import { COM_GameDirIsValid } from "../../src/platform/sys.ts";
+import { comGameDirIsValid } from "../../src/platform/sys.ts";
 import { CLIENT_DATA_DIRS, CLIENT_MAX_FILE_BYTES } from "./policy.js";
 
 /**
@@ -41,12 +41,12 @@ export function Client_GamePakPath(game, index) {
 
 /**
  * Why game can't be deployed as a game directory, or null if it may be: a
- * name the engine takes as a game directory (COM_GameDirIsValid, which also
+ * name the engine takes as a game directory (comGameDirIsValid, which also
  * refuses the reserved ones), and none of CLIENT_DATA_DIRS or the mission packs'
  * ?game= reads as a flag (quakeProducts.missionPacks), in any case.
  */
 export function Client_GameDenyReason(game) {
-  if (COM_GameDirIsValid(game) === false) {
+  if (comGameDirIsValid(game) === false) {
     return "not a game directory name (1 to 32 letters, digits, _ and -, " +
       "not a reserved one)";
   }

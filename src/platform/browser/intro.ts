@@ -32,16 +32,16 @@
 
 /// <reference lib="dom" />
 
-import { PAK_BASE_URL, PAK_ENGINE_URL, Pak_Prefetch } from "../pak_prefetch.ts";
-import { Products_Get } from "../ports/products_port.ts";
+import { PAK_BASE_URL, PAK_ENGINE_URL, pakPrefetch } from "../pak_prefetch.ts";
+import { productsGet } from "../ports/products_port.ts";
 import {
-  Storage_GetSetting,
-  Storage_SetSetting,
+  storageGetSetting,
+  storageSetSetting,
   type StorageStore,
 } from "../ports/storage_port.ts";
 import {
-  type LQ_Release,
   LQ_RELEASES,
+  type LQRelease,
   UD_LQ_PREFIX,
 } from "../librequake_release.ts";
 import {
@@ -106,7 +106,7 @@ export interface IntroEnv {
   openStore(): Promise<StorageStore | null>;
   readonly localPaks?: (() => Promise<IntroPaks>) | undefined;
   readonly localLibreQuake?: (() => Promise<boolean>) | undefined;
-  install(release: LQ_Release, opts: LQInstallOpts): Promise<unknown>;
+  install(release: LQRelease, opts: LQInstallOpts): Promise<unknown>;
   /** Copies the player's own paks into the store (userdata.ts udImport) */
   importPaks(
     files: File[],
@@ -427,7 +427,7 @@ export function introDecide(
 
 /** What a URL that names its content starts, in words. */
 export function introDescribe(params: URLSearchParams): string {
-  const { intro } = Products_Get();
+  const { intro } = productsGet();
   // the last directory is the one on top
   const game = urlCfgGames(params).at(-1) ?? null;
   const label = game !== null && Object.hasOwn(intro.gameLabels, game.dir) ?
@@ -527,9 +527,9 @@ function introMB(bytes: number): string {
 function introBrowserEnv(): IntroEnv {
   return {
     document: globalThis.document,
-    get: (key) => Storage_GetSetting(key),
+    get: (key) => storageGetSetting(key),
     set: (key, value) => {
-      Storage_SetSetting(key, value);
+      storageSetSetting(key, value);
     },
     remember: udRememberChoice,
     openStore: udOpenStore,
@@ -548,7 +548,7 @@ function introBrowserEnv(): IntroEnv {
     persist: () => globalThis.navigator?.storage?.persist?.().catch(() => {}),
     afterPaint: introAfterPaint,
     saveData: introSaveData,
-    prefetch: Pak_Prefetch,
+    prefetch: pakPrefetch,
     gamepads: () => {
       try {
         return globalThis.navigator?.getGamepads?.() ?? [];
@@ -921,10 +921,10 @@ function introShow(
       padBack = () => {
         if (cancel.hidden === false) cancel.click();
       };
-      small(Products_Get().intro.libreQuakeLicence, section);
+      small(productsGet().intro.libreQuakeLicence, section);
 
       const download = async (
-        release: LQ_Release,
+        release: LQRelease,
         pressed: HTMLButtonElement,
       ) => {
         busy(true);
@@ -1007,7 +1007,7 @@ function introShow(
       } else {
         const full = LQ_RELEASES.full;
         const lite = LQ_RELEASES.lite;
-        const held = (release: LQ_Release) =>
+        const held = (release: LQRelease) =>
           introMB(release.size) + ", " + introMB(release.unpacked) +
           " stored";
         first = button(

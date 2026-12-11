@@ -13,7 +13,7 @@
 // glCreateSurfaceLightmap and rBuildLightmapPlanes.
 
 import * as THREE from "three";
-import { Sys_Error } from "../platform/sys.ts";
+import { sysError } from "../platform/sys.ts";
 import { WORLD_ARRAY_MAX_LAYERS } from "./gl_world_arrays.ts";
 import {
   glSetDynamicLightmaps,
@@ -45,8 +45,8 @@ import { dotProduct } from "../core/common/mathlib.ts";
 import {
   type RendererBackendLike,
   type RendererLike,
-  VID_RegisterContextRestoredHook,
-  vid_state,
+  vidRegisterContextRestoredHook,
+  vidState,
 } from "../platform/vid_state.ts";
 import { rState } from "./r_state.ts";
 import { stainChangedSurfaces } from "../core/client/part_stain.ts";
@@ -463,7 +463,7 @@ function rUpdateStains(): void {
     const i = _stainBlocks[n];
     const rect = _stainRects[i];
     for (let p = 0; p < lightmapPlanes; p++) {
-      rUploadLightmapRect(i, rect, vid_state.renderer, p);
+      rUploadLightmapRect(i, rect, vidState.renderer, p);
     }
     rect.l = BLOCK_WIDTH;
     rect.t = BLOCK_HEIGHT;
@@ -646,7 +646,7 @@ export function rLightmapsContextRestored(): void {
   );
 }
 
-VID_RegisterContextRestoredHook(rLightmapsContextRestored);
+vidRegisterContextRestoredHook(rLightmapsContextRestored);
 
 /** @see WinQuake/gl_rsurf.c R_BlendLightmaps */
 export function rBlendLightmaps(): void {
@@ -675,7 +675,7 @@ export function rBlendLightmaps(): void {
       lightmapModified[i] = false;
       const theRect = lightmapRectChange[i];
 
-      rUploadLightmapRect(i, theRect, vid_state.renderer);
+      rUploadLightmapRect(i, theRect, vidState.renderer);
       theRect.l = BLOCK_WIDTH;
       theRect.t = BLOCK_HEIGHT;
       theRect.h = 0;
@@ -754,7 +754,7 @@ function allocBlock(
     return texnum;
   }
 
-  Sys_Error("AllocBlock: full");
+  sysError("AllocBlock: full");
 }
 
 // glCreateSurfaceLightmap

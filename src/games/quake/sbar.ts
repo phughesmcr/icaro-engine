@@ -18,7 +18,7 @@ import { comSkipPath, comStripExtension } from "../../core/common/path.ts";
 import { scr_viewsize } from "../../core/draw/scr_state.ts";
 import { vid, vidGetPixelRatio } from "../../platform/vid_state.ts";
 import {
-  INPUT_RegisterPort,
+  inputRegisterPort,
   key_menu,
 } from "../../platform/ports/input_port.ts";
 import { clGetDisplayPing } from "../../core/client/cl_pred.ts";
@@ -126,7 +126,7 @@ export function Sbar_Changed(): void {
 export function Sbar_Init(): void {
   Draw_SetExternals({ Sbar_Changed });
   // not at import: the other games' HUDs are loaded too (client_games.ts)
-  INPUT_RegisterPort({ sbarGetFootprint: Sbar_GetFootprint });
+  inputRegisterPort({ sbarGetFootprint: Sbar_GetFootprint });
 
   for (let i = 0; i < 10; i++) {
     sb_nums[0][i] = qc_services.Draw_PicFromWad("num_" + i);

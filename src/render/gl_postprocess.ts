@@ -17,7 +17,7 @@ import * as THREE from "three";
 import { RenderTarget } from "three/webgpu";
 import {
   type RendererLike,
-  VID_RegisterContextRestoredHook,
+  vidRegisterContextRestoredHook,
 } from "../platform/vid_state.ts";
 
 let viewTarget: RenderTarget | null = null;
@@ -128,4 +128,4 @@ export function rPostprocessContextRestored(): void {
   source = null;
 }
 
-VID_RegisterContextRestoredHook(rPostprocessContextRestored);
+vidRegisterContextRestoredHook(rPostprocessContextRestored);

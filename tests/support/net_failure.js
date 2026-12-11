@@ -1,4 +1,4 @@
-const { net_port } = await import("../../src/platform/net/net_framing.ts");
+const { netPort } = await import("../../src/platform/net/net_framing.ts");
 
 /**
  * Record what a failed connect does to the menus and the page URL, which is
@@ -12,7 +12,7 @@ export function watchConnectFailure(quiet = false) {
     "setKeyDestMenu",
     "quietConnect",
   ];
-  const saved = names.map((name) => net_port[name]);
+  const saved = names.map((name) => netPort[name]);
   const globals = ["history", "window", "location"].map((name) => [
     name,
     Object.getOwnPropertyDescriptor(globalThis, name),
@@ -24,10 +24,10 @@ export function watchConnectFailure(quiet = false) {
       value,
     });
 
-  net_port.connectionError = (reason) => calls.push("error: " + reason);
-  net_port.openMainMenu = () => calls.push("main menu");
-  net_port.setKeyDestMenu = () => calls.push("key_menu");
-  net_port.quietConnect = () => quiet;
+  netPort.connectionError = (reason) => calls.push("error: " + reason);
+  netPort.openMainMenu = () => calls.push("main menu");
+  netPort.setKeyDestMenu = () => calls.push("key_menu");
+  netPort.quietConnect = () => quiet;
   stub("history", { replaceState: () => calls.push("url") });
   stub("window", {});
   stub("location", new URL("http://localhost/?room=ABC"));
@@ -35,7 +35,7 @@ export function watchConnectFailure(quiet = false) {
   return {
     calls,
     restore() {
-      names.forEach((name, i) => net_port[name] = saved[i]);
+      names.forEach((name, i) => netPort[name] = saved[i]);
       for (const [name, descriptor] of globals) {
         if (descriptor === undefined) delete globalThis[name];
         else Object.defineProperty(globalThis, name, descriptor);

@@ -11,17 +11,17 @@
  */
 
 import {
-  INPUT_RegisterPort,
+  inputRegisterPort,
   key_menu,
 } from "../../platform/ports/input_port.ts";
-import { NET_RegisterPort } from "../../platform/net/net_framing.ts";
+import { netRegisterPort } from "../../platform/net/net_framing.ts";
 import {
-  Storage_GetSetting,
-  Storage_HasCustomSettings,
-  Storage_SetSetting,
+  storageGetSetting,
+  storageHasCustomSettings,
+  storageSetSetting,
 } from "../../platform/ports/storage_port.ts";
-import { Sys_Error } from "../../platform/sys.ts";
-import { STORAGE_RegisterPort } from "../../platform/ports/userdata_port.ts";
+import { sysError } from "../../platform/sys.ts";
+import { storageRegisterPort } from "../../platform/ports/userdata_port.ts";
 import {
   cbufAddText,
   cmdAddCommand,
@@ -79,16 +79,16 @@ const defaultHistoryStore: KeyHistoryDefaultStore = {
   read(): string | null {
     // Deno has a built-in localStorage: servers and tests must not persist
     // history on disk unless a custom SettingsStore is registered.
-    if (Storage_HasCustomSettings() === false && typeof Deno !== "undefined") {
+    if (storageHasCustomSettings() === false && typeof Deno !== "undefined") {
       return null;
     }
-    return Storage_GetSetting(HISTORY_STORAGE_KEY);
+    return storageGetSetting(HISTORY_STORAGE_KEY);
   },
   write(text: string): void {
-    if (Storage_HasCustomSettings() === false && typeof Deno !== "undefined") {
+    if (storageHasCustomSettings() === false && typeof Deno !== "undefined") {
       return;
     }
-    Storage_SetSetting(HISTORY_STORAGE_KEY, text);
+    storageSetSetting(HISTORY_STORAGE_KEY, text);
   },
 };
 
@@ -127,7 +127,7 @@ export const defaultKeySystem: KeySystem = new KeySystem({
   tabComplete: conTabComplete,
   resetTabComplete: conResetTabComplete,
   menuHooks: defaultMenuHooks,
-  fatalError: (message: string) => Sys_Error(message),
+  fatalError: (message: string) => sysError(message),
   defaultHistoryStore,
   clipboardHost: {
     getDocument: getGlobalPasteDocument,
@@ -231,13 +231,13 @@ export function keyClearStates(): void {
   defaultKeySystem.clearStates();
 }
 
-NET_RegisterPort({
+netRegisterPort({
   setKeyDestMenu: () => {
     keyState.keyDest = key_menu;
   },
 });
 
-INPUT_RegisterPort({
+inputRegisterPort({
   keyEvent,
   keyClearStates,
   keyModalActive,
@@ -245,7 +245,7 @@ INPUT_RegisterPort({
   getKeybindings: () => keybindings,
 });
 
-STORAGE_RegisterPort({
+storageRegisterPort({
   getKeyDest: () => keyState.keyDest,
   keyWriteBindings,
 });

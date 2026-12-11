@@ -26,7 +26,7 @@ const {
   captureOutput,
   delay,
   message,
-  net_message,
+  netMessage,
   setupNetServer,
   svCheckForNewClients,
   waitFor,
@@ -124,7 +124,7 @@ function drain(sock) {
       out.push(ret);
       return out;
     }
-    out.push(Array.from(net_message.data.slice(0, net_message.cursize)));
+    out.push(Array.from(netMessage.data.slice(0, netMessage.cursize)));
   }
 }
 

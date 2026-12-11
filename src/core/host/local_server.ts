@@ -14,7 +14,7 @@
  * @module
  */
 
-import { INPUT_RegisterPort } from "../../platform/ports/input_port.ts";
+import { inputRegisterPort } from "../../platform/ports/input_port.ts";
 import { cmdArgc, cmdArgv } from "../console/cmd.ts";
 import { serverContext } from "./server_context.ts";
 
@@ -169,7 +169,7 @@ export function localServerCommand(fn: () => void): () => void {
 }
 
 // The browser input modules read whichever view is installed
-INPUT_RegisterPort({
+inputRegisterPort({
   server: {
     get active() {
       return localServerView.active;

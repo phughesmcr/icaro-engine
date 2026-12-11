@@ -1,13 +1,13 @@
 // Origin: Icaro
 // Userdata port: core hooks for userdata.ts and the demo driver for
 // cl_demo.ts (docs/archive/architecture-plan-2026-11.md step 11, P5).
-// Registered hooks live on storage_port and _userdataDriver, once.
+// Registered hooks live on storagePort and _userdataDriver, once.
 // UserdataDriver.openStore names StorageStore. That type stays in
 // storage_port.ts with the opener, so this import is type-only.
 
-import { Sys_Printf } from "../sys.ts";
+import { sysPrintf } from "../sys.ts";
 import type { StorageStore } from "./storage_port.ts";
-import { Port_Register } from "./port_register.ts";
+import { portRegister } from "./port_register.ts";
 
 export interface StoragePort {
   comAddVirtualFile: (name: string, data: Uint8Array) => void;
@@ -32,11 +32,11 @@ export interface UserdataDriver {
 
 // USERDATA PORT (core hooks for userdata.ts + driver hook for cl_demo.ts)
 
-export const storage_port: StoragePort = {
+export const storagePort: StoragePort = {
   comAddVirtualFile: (_name: string, _data: Uint8Array) => {},
   comSetUserFiles: (_files: Map<string, Blob>) => {},
   comSetUserPaks: (_paks: Map<string, Blob>) => {},
-  conPrintf: (fmt: string, ...args: unknown[]) => Sys_Printf(fmt, ...args),
+  conPrintf: (fmt: string, ...args: unknown[]) => sysPrintf(fmt, ...args),
   cbufAddText: (_text: string) => {},
   cmdAddCommand: (_name: string, _fn: () => void) => {},
   getKeyDest: () => 0,
@@ -46,20 +46,20 @@ export const storage_port: StoragePort = {
   gameDirs: () => [],
 };
 
-export function STORAGE_RegisterPort(hooks: Partial<StoragePort>): void {
-  Port_Register(storage_port, hooks);
+export function storageRegisterPort(hooks: Partial<StoragePort>): void {
+  portRegister(storagePort, hooks);
 }
 
 const _userdataDriver: UserdataDriver = {
   keepDemo: (name: string, data: Uint8Array<ArrayBuffer>) => {
     const demo = name.endsWith(".dem") ? name : name + ".dem";
-    storage_port.comAddVirtualFile(name, data);
-    storage_port.comAddVirtualFile(demo, data);
+    storagePort.comAddVirtualFile(name, data);
+    storagePort.comAddVirtualFile(demo, data);
   },
   openStore: null,
 };
 
-export function STORAGE_RegisterUserdata(
+export function storageRegisterUserdata(
   driver: Partial<UserdataDriver>,
 ): void {
   if (driver.keepDemo !== undefined) _userdataDriver.keepDemo = driver.keepDemo;

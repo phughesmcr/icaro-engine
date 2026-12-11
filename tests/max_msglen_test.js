@@ -21,10 +21,7 @@ import { srcCommand } from "../src/core/console/cmd_state.ts";
 import { COM_AddPack } from "../src/core/pak/pak.ts";
 import { conSetAgentHook } from "../src/core/console/console.ts";
 import { MAX_MSGLEN, MAX_SOUNDS } from "../src/games/quake/quakedef.ts";
-import {
-  NET_MAXMESSAGE,
-  net_message,
-} from "../src/platform/net/net_framing.ts";
+import { NET_MAXMESSAGE, netMessage } from "../src/platform/net/net_framing.ts";
 import {
   LOOP_QUEUE_BYTES,
   loopGetMessage,
@@ -71,12 +68,12 @@ Deno.test("loopback: a MAX_MSGLEN reliable message fits behind a full queue of d
 
   for (let i = 0; i < datagrams; i++) {
     assert(loopGetMessage(clientSock) === 2, "datagram " + i);
-    assert(net_message.cursize === 4096, "datagram size");
+    assert(netMessage.cursize === 4096, "datagram size");
   }
   assert(loopGetMessage(clientSock) === 1, "then the reliable message");
-  assert(net_message.cursize === MAX_MSGLEN, "reliable size");
+  assert(netMessage.cursize === MAX_MSGLEN, "reliable size");
   assert(
-    net_message.data[0] === 1 && net_message.data[MAX_MSGLEN - 1] === 1,
+    netMessage.data[0] === 1 && netMessage.data[MAX_MSGLEN - 1] === 1,
     "reliable payload",
   );
   assert(loopGetMessage(clientSock) === 0, "queue empty");

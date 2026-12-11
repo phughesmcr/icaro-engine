@@ -8,16 +8,16 @@
 
 import {
   type SettingsStore,
-  Storage_RegisterSettings,
-  Storage_RegisterStoreOpener,
+  storageRegisterSettings,
+  storageRegisterStoreOpener,
   type StorageStore,
   type StorageStoreItem,
 } from "../ports/storage_port.ts";
 import {
-  WT_SetTrustedCertHashes,
   type WTCertHashInput,
+  wtSetTrustedCertHashes,
 } from "../net/net_framing.ts";
-import { Sys_Printf } from "../sys.ts";
+import { sysPrintf } from "../sys.ts";
 
 export type DesktopRendererOverride = "webgpu" | "webgl" | null;
 
@@ -93,7 +93,7 @@ function _normalizeRenderer(value: unknown): DesktopRendererOverride {
 function _sendSettingsWrite(write: Promise<void>): void {
   _lastSettingsWrite = write.catch((e) => {
     const msg = e instanceof Error ? e.message : String(e);
-    Sys_Printf("Desktop settings write failed: %s\n", msg);
+    sysPrintf("Desktop settings write failed: %s\n", msg);
   });
 }
 
@@ -175,7 +175,7 @@ function _createDesktopStorageStore(bridge: IcaroDesktopBridge): StorageStore {
 }
 
 /** Whether a desktop preload bridge is available on globalThis. */
-export function Desktop_IsPresent(): boolean {
+export function desktopIsPresent(): boolean {
   return _activeBridge !== null || _getGlobalBridge() !== null;
 }
 
@@ -184,7 +184,7 @@ export function Desktop_IsPresent(): boolean {
  * desktop host. Call in src/app/main.ts before introGate and udMountPaks.
  * Returns null when running in a standard browser tab.
  */
-export async function Desktop_Init(
+export async function desktopInit(
   bridgeOverride?: IcaroDesktopBridge | null,
 ): Promise<DesktopSessionConfig | null> {
   const bridge = bridgeOverride !== undefined ?
@@ -211,16 +211,16 @@ export async function Desktop_Init(
     bridge,
     raw?.initialSettings,
   );
-  Storage_RegisterSettings(settingsStore);
+  storageRegisterSettings(settingsStore);
 
   const storageStore = _createDesktopStorageStore(bridge);
-  Storage_RegisterStoreOpener(() => Promise.resolve(storageStore));
+  storageRegisterStoreOpener(() => Promise.resolve(storageStore));
 
   let trustedCertHashesCount = 0;
   if (
     Array.isArray(raw?.trustedCertHashes) && raw.trustedCertHashes.length > 0
   ) {
-    WT_SetTrustedCertHashes(raw.trustedCertHashes);
+    wtSetTrustedCertHashes(raw.trustedCertHashes);
     trustedCertHashesCount = raw.trustedCertHashes.length;
   }
 
@@ -238,21 +238,21 @@ export async function Desktop_Init(
 }
 
 /** Returns the initialized desktop session config, or null in a browser tab. */
-export function Desktop_GetBootConfig(): DesktopSessionConfig | null {
+export function desktopGetBootConfig(): DesktopSessionConfig | null {
   return _bootConfig;
 }
 
 /** Resolves once the host has every settings change sent so far (tests). */
-export function Desktop_FlushSettings(): Promise<void> {
+export function desktopFlushSettings(): Promise<void> {
   return _lastSettingsWrite;
 }
 
 /** Resets desktop adapter registrations (for tests). */
-export function Desktop_Reset(): void {
+export function desktopReset(): void {
   _activeBridge = null;
   _bootConfig = null;
   _lastSettingsWrite = Promise.resolve();
-  Storage_RegisterSettings(null);
-  Storage_RegisterStoreOpener(null);
-  WT_SetTrustedCertHashes(null);
+  storageRegisterSettings(null);
+  storageRegisterStoreOpener(null);
+  wtSetTrustedCertHashes(null);
 }

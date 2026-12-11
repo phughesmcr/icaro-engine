@@ -19,7 +19,7 @@ import {
 } from "../../../core/keys/keys.ts";
 import { localServer } from "../../../core/host/local_server.ts";
 import {
-  INPUT_RegisterPort,
+  inputRegisterPort,
   K_DOWNARROW,
   K_ESCAPE,
   K_LEFTARROW,
@@ -79,7 +79,7 @@ function M_CurrentScreen(): MenuScreen {
 
 let m_recursiveDraw = false;
 
-INPUT_RegisterPort({
+inputRegisterPort({
   mMouseButton: M_MouseButton,
   mMousemove: M_Mousemove,
   mTouchInput: M_TouchInput,

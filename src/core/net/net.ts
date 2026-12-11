@@ -6,8 +6,8 @@ import { szClear, szWrite } from "../common/common.ts";
 import { localServer } from "../host/local_server.ts";
 import { Cvar } from "../console/cvar_registry.ts";
 import {
-  NET_RegisterPort,
   type NetReceived,
+  netRegisterPort,
   type NetSent,
   type QSocket,
   type SizeBufLike,
@@ -193,7 +193,7 @@ for (let i = 0; i < HOSTCACHESIZE; i++) {
   hostcache[i] = new HostCache();
 }
 
-NET_RegisterPort({
+netRegisterPort({
   getServer: localServer,
   szClear,
   szWrite,

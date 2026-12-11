@@ -47,15 +47,15 @@ import { URL_SAFE } from "../platform/trust.ts";
 import { cvarRegisterVariable } from "../core/console/cvar.ts";
 import {
   vid,
-  VID_MaxScale,
-  vid_state,
+  vidMaxScale,
   vidPhysicalHeight,
   vidSetDynamicScale,
   vidSetScaleDivisor,
+  vidState,
 } from "../platform/vid_state.ts";
 import {
   type DynResStateLike,
-  HOSTHIDDEN_RegisterPort,
+  hostHiddenRegisterPort,
 } from "../platform/ports/host_hidden_port.ts";
 
 /** vid_dynres: 0 off (the default), 1 on. Archived. */
@@ -301,7 +301,7 @@ export function dynresSample(
 
 /** The page's controller state (exported for tests). */
 export const dynresState = dynresNewState();
-HOSTHIDDEN_RegisterPort({
+hostHiddenRegisterPort({
   dynresResetTiming,
   dynresState,
   dynresSteps: DYNRES_STEPS,
@@ -341,10 +341,10 @@ export function vidDynResFrame(
   hold: boolean,
   now: number,
 ): void {
-  if (vid_state.renderer === null) return;
+  if (vidState.renderer === null) return;
 
   vidSetScaleDivisor(
-    rScaleDivisor(r_scale.value, VID_MaxScale(vidPhysicalHeight())),
+    rScaleDivisor(r_scale.value, vidMaxScale(vidPhysicalHeight())),
   );
 
   if (vid_dynres.value === 0 || hold === true) {
@@ -368,7 +368,7 @@ export function vidDynResFrame(
     dynresState,
     now,
     maxfps,
-    vid_state.touch_primary === true ? DYNRES_TOUCH_REFRESH : 0,
+    vidState.touchPrimary === true ? DYNRES_TOUCH_REFRESH : 0,
   );
   if (level !== -1) vidSetDynamicScale(DYNRES_STEPS[level]);
 }

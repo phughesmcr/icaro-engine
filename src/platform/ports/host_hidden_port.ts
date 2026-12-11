@@ -1,11 +1,11 @@
 // Origin: Icaro
 // Host-hidden port: core and game hooks for browser host_hidden.ts
 // (docs/archive/architecture-plan-2026-11.md step 11, P5).
-// The registered hooks live on host_hidden_port, once.
+// The registered hooks live on hostHiddenPort, once.
 
-import { Sys_Printf } from "../sys.ts";
+import { sysPrintf } from "../sys.ts";
 import type { SizeBufLike } from "../net/net_framing.ts";
-import { Port_Register } from "./port_register.ts";
+import { portRegister } from "./port_register.ts";
 
 /** The dynamic resolution controller's state (vid_dynres.ts dynresNewState) */
 export interface DynResStateLike {
@@ -73,8 +73,8 @@ export interface HostHiddenPort {
 
 // HOST_HIDDEN PORT (core/game hooks for browser host_hidden.ts)
 
-export const host_hidden_port: HostHiddenPort = {
-  conPrintf: (fmt: string, ...args: unknown[]) => Sys_Printf(fmt, ...args),
+export const hostHiddenPort: HostHiddenPort = {
+  conPrintf: (fmt: string, ...args: unknown[]) => sysPrintf(fmt, ...args),
   msgWriteByte: (_sb: SizeBufLike, _c: number) => {},
   msgWriteString: (_sb: SizeBufLike, _s: string | null | undefined) => {},
   svcPrint: 8,
@@ -103,6 +103,6 @@ export const host_hidden_port: HostHiddenPort = {
   dynresSteps: [1],
 };
 
-export function HOSTHIDDEN_RegisterPort(hooks: Partial<HostHiddenPort>): void {
-  Port_Register(host_hidden_port, hooks);
+export function hostHiddenRegisterPort(hooks: Partial<HostHiddenPort>): void {
+  portRegister(hostHiddenPort, hooks);
 }

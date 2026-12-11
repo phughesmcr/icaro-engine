@@ -6,7 +6,7 @@ import { keyState } from "../../../../src/core/keys/key_state.ts"; // MENU-4 (do
 const cmd = await import("../../../../src/core/console/cmd.ts");
 const common = await import("../../../../src/core/common/common.ts");
 const keys = await import("../../../../src/core/keys/keys.ts");
-const input_port = await import("../../../../src/platform/ports/input_port.ts");
+const inputPort = await import("../../../../src/platform/ports/input_port.ts");
 import { menu_state } from "../../../../src/games/shared/menu/menu_state.ts";
 const menu = await import("../../../../src/games/quake/menu.ts");
 const menu_dispatch = await import(
@@ -91,8 +91,8 @@ menu.M_Init();
 TC_BindClient({
   netQueryRooms: fakeQueryRooms,
   netMultiplayerAvailable: () => true,
-  netLobbyServer: () => sys.Sys_LobbyURL(),
-  netLobbyJoinURL: (lobby, roomId) => sys.Sys_ConnectURL(lobby, roomId, null),
+  netLobbyServer: () => sys.sysLobbyURL(),
+  netLobbyJoinURL: (lobby, roomId) => sys.sysConnectURL(lobby, roomId, null),
   Draw_CachePic: () => ({ width: 0, height: 0 }),
   Draw_Character: (_x, _y, num) => {
     drawn += String.fromCharCode(num & 127);
@@ -139,7 +139,7 @@ const joinGlobals = () => ({
 
 // Press Enter on the room list and return the room id that reached `connect`.
 function joinSelected() {
-  menu_dispatch.M_Keydown(input_port.K_ENTER);
+  menu_dispatch.M_Keydown(inputPort.K_ENTER);
   cmd.cbufExecute();
   if (executed.connect.length === 0) return null;
   const url = executed.connect[executed.connect.length - 1][0];
@@ -172,7 +172,7 @@ stateTest(
         await settle();
         assertEqual(joinSelected(), "NEW1", "joined the newest list");
       } finally {
-        keyState.keyDest = input_port.key_game;
+        keyState.keyDest = inputPort.key_game;
       }
     });
   },
@@ -210,7 +210,7 @@ stateTest(
         );
         assertEqual(joinSelected(), "ROOM1", "latest list live");
       } finally {
-        keyState.keyDest = input_port.key_game;
+        keyState.keyDest = inputPort.key_game;
       }
     });
   },
@@ -249,7 +249,7 @@ stateTest(
         tapRoom(1);
         assertEqual(executed.connect.length, 1, "nine rooms: one tap joins");
       } finally {
-        keyState.keyDest = input_port.key_game;
+        keyState.keyDest = inputPort.key_game;
       }
     });
   },
@@ -264,8 +264,8 @@ stateTest(
         cmd.cmdExecuteString("menu_lanconfig");
         queryCalls[0].d.resolve(rooms("A1", "A2", "A3"));
         await settle();
-        menu_dispatch.M_Keydown(input_port.K_DOWNARROW);
-        menu_dispatch.M_Keydown(input_port.K_DOWNARROW); // cursor on A3
+        menu_dispatch.M_Keydown(inputPort.K_DOWNARROW);
+        menu_dispatch.M_Keydown(inputPort.K_DOWNARROW); // cursor on A3
 
         menu_dispatch.M_Keydown(32);
         queryCalls[1].d.resolve(rooms("B1"));
@@ -273,7 +273,7 @@ stateTest(
         drawMenu();
         assertEqual(joinSelected(), "B1", "Enter joins the one room left");
       } finally {
-        keyState.keyDest = input_port.key_game;
+        keyState.keyDest = inputPort.key_game;
       }
     });
   },
@@ -299,7 +299,7 @@ stateTest("null and malformed room entries are skipped", async () => {
       assertEqual(text.includes("NOMAP"), false, "room with no map skipped");
       assertEqual(joinSelected(), "GOOD", "cursor on the valid room");
     } finally {
-      keyState.keyDest = input_port.key_game;
+      keyState.keyDest = inputPort.key_game;
     }
   });
 });
@@ -314,7 +314,7 @@ stateTest("a reply that is not an array is an empty list", async () => {
       assertEqual(drawMenu().includes("No games found"), true, "no games");
       assertEqual(joinSelected(), null, "nothing to join");
     } finally {
-      keyState.keyDest = input_port.key_game;
+      keyState.keyDest = inputPort.key_game;
     }
   });
 });
@@ -348,7 +348,7 @@ stateTest(
           "multiplayer menu",
         );
       } finally {
-        keyState.keyDest = input_port.key_game;
+        keyState.keyDest = inputPort.key_game;
       }
     });
   },
@@ -362,7 +362,7 @@ stateTest("Setup Accept sends name only when it changed", () => {
     reset();
     cl_name.string = "ranger";
     cmd.cmdExecuteString("menu_setup"); // cursor starts on Accept
-    menu_dispatch.M_Keydown(input_port.K_ENTER);
+    menu_dispatch.M_Keydown(inputPort.K_ENTER);
     cmd.cbufExecute();
     assertEqual(executed.name.length, 0, "unchanged name not sent");
     assertEqual(executed.color.length, 0, "unchanged colours not sent");
@@ -373,19 +373,19 @@ stateTest("Setup Accept sends name only when it changed", () => {
     );
 
     cmd.cmdExecuteString("menu_setup");
-    menu_dispatch.M_Keydown(input_port.K_UPARROW);
-    menu_dispatch.M_Keydown(input_port.K_UPARROW);
-    menu_dispatch.M_Keydown(input_port.K_UPARROW); // name field
+    menu_dispatch.M_Keydown(inputPort.K_UPARROW);
+    menu_dispatch.M_Keydown(inputPort.K_UPARROW);
+    menu_dispatch.M_Keydown(inputPort.K_UPARROW); // name field
     menu_dispatch.M_Keydown("s".charCodeAt(0));
-    menu_dispatch.M_Keydown(input_port.K_DOWNARROW);
-    menu_dispatch.M_Keydown(input_port.K_DOWNARROW);
-    menu_dispatch.M_Keydown(input_port.K_DOWNARROW); // Accept
-    menu_dispatch.M_Keydown(input_port.K_ENTER);
+    menu_dispatch.M_Keydown(inputPort.K_DOWNARROW);
+    menu_dispatch.M_Keydown(inputPort.K_DOWNARROW);
+    menu_dispatch.M_Keydown(inputPort.K_DOWNARROW); // Accept
+    menu_dispatch.M_Keydown(inputPort.K_ENTER);
     cmd.cbufExecute();
     assertEqual(executed.name.length, 1, "changed name sent");
     assertEqual(executed.name[0][0], "rangers", "new name");
   } finally {
     cl_name.string = saved;
-    keyState.keyDest = input_port.key_game;
+    keyState.keyDest = inputPort.key_game;
   }
 });

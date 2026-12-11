@@ -9,7 +9,7 @@
 // Call these before svSpawnServer, while sv.active is false: noexit is a
 // server cvar, and setting it on a running server broadcasts the change.
 
-import { Sys_Printf } from "../../platform/sys.ts";
+import { sysPrintf } from "../../platform/sys.ts";
 import {
   cvarFindVar,
   cvarRegisterVariable,
@@ -87,7 +87,7 @@ export function Room_ApplyExitRules(options: RoomOptions): void {
     cvarSetValue(cvar.name, value);
   }
 
-  Sys_Printf(
+  sysPrintf(
     "Level exits: noexit %d, samelevel %d%s\n",
     noexit.value,
     samelevel.value,

@@ -20,7 +20,7 @@ import { TD_BasePakBytes } from "../../tests/support/test_data.js";
 import { BASE_SOUND_NAMES } from "../gen/sound.js";
 import { W_GetLumpName } from "../../src/core/draw/wad.ts";
 import { Draw_PicFromWad } from "../../src/core/draw/gl_draw.ts";
-import { Sys_SetErrorDisplay } from "../../src/platform/sys.ts";
+import { sysSetErrorDisplay } from "../../src/platform/sys.ts";
 
 // Lines that name a problem, in the engine's own words
 const PROBLEM = /not found|couldn't|can't|cannot|failed|warning|missing|error/i;
@@ -34,7 +34,7 @@ const HEADLESS_ONLY = /^Failed to initialize Web Audio API/;
 const lines = [];
 const sysErrors = [];
 conSetAgentHook((text) => lines.push(text));
-Sys_SetErrorDisplay((message) => sysErrors.push(message));
+sysSetErrorDisplay((message) => sysErrors.push(message));
 
 // The pak is built in memory and written to a temp folder (the layout
 // headless_init takes: <dir>/id1/pak0.pak). opts.pak and not opts.base, so no

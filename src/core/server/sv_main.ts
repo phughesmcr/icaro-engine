@@ -6,7 +6,7 @@ import {
   svSendParticlePrecaches,
   svTrailEffect,
 } from "./pr_particles.ts";
-import { Sys_Error, Sys_Printf } from "../../platform/sys.ts";
+import { sysError, sysPrintf } from "../../platform/sys.ts";
 import type { SizeBufLike } from "../../platform/net/net_framing.ts";
 import { EF_BLUE, EF_MUZZLEFLASH, EF_RED } from "../model/mod_types.ts";
 import {
@@ -265,7 +265,7 @@ import {
   svAntilagRecordTick,
 } from "./sv_antilag.ts";
 import { hostState, hostTiming } from "../host/host_state.ts";
-import { Perf_Mark, Perf_Measure } from "../../platform/perf_marks.ts";
+import { perfMark, perfMeasure } from "../../platform/perf_marks.ts";
 import { prGlobalStruct, qcvm } from "../progs/progs_state.ts";
 import { comArgsState } from "../common/com_args_state.ts";
 import type { Edict } from "../progs/progs.ts";
@@ -592,7 +592,7 @@ export function svCheckForNewClients() {
     }
 
     if (i === svs.maxclients) {
-      Sys_Error("Host_CheckForNewClients: no free clients");
+      sysError("Host_CheckForNewClients: no free clients");
     }
 
     svs.clients[i].netconnection = ret;
@@ -1076,10 +1076,10 @@ function svWriteDelta(
 
   // write the message
   if (to.number === 0) {
-    Sys_Error("SV_WriteDelta: unset entity number");
+    sysError("SV_WriteDelta: unset entity number");
   }
   if (to.number > PE_ENT_MASK) {
-    Sys_Error("SV_WriteDelta: entity number > " + PE_ENT_MASK);
+    sysError("SV_WriteDelta: entity number > " + PE_ENT_MASK);
   }
 
   if (bits === 0 && !force) {
@@ -2579,7 +2579,7 @@ export function svDropClient(client: Client, crash: boolean): void {
   // WinQuake host.c SV_DropClient: Sys_Printf, not the game console. C has it
   // in the !crash block with ClientDisconnect, which the port also runs for a
   // crash, so a server's log names every dropped client
-  Sys_Printf("Client %s removed\n", client.name);
+  sysPrintf("Client %s removed\n", client.name);
 
   // break the net connection
   if (client.netconnection != null) {
@@ -2628,7 +2628,7 @@ export function svModelIndex(name: string): number {
     }
   }
 
-  Sys_Error("SV_ModelIndex: model " + name + " not precached");
+  sysError("SV_ModelIndex: model " + name + " not precached");
   return 0;
 }
 
@@ -2782,7 +2782,7 @@ export function svSetSpawnNotice(notice: (() => void) | null): void {
  */
 export function svSpawnServer(server: string): void {
   if (sv_spawn_notice !== null) sv_spawn_notice();
-  Perf_Mark("sv-spawn-start");
+  perfMark("sv-spawn-start");
   // let's not have any servers with no name
   if (hostname.string.length === 0) {
     cvarSet("hostname", "UNNAMED");
@@ -2830,7 +2830,7 @@ export function svSpawnServer(server: string): void {
   // load progs to get entity field count
   const progsData = COM_LoadFile("progs.dat");
   prLoadProgs(progsData);
-  Perf_Measure("sv-progs", "sv-spawn-start");
+  perfMeasure("sv-progs", "sv-spawn-start");
 
   // allocate server memory
   sv.maxEdicts = Math.min(
@@ -2876,9 +2876,9 @@ export function svSpawnServer(server: string): void {
   sv.name = server;
   sv.modelname = "maps/" + server + ".bsp";
 
-  Perf_Mark("sv-bsp-start");
+  perfMark("sv-bsp-start");
   sv.worldmodel = Mod_ForName(sv.modelname, false);
-  Perf_Measure("sv-bsp", "sv-bsp-start");
+  perfMeasure("sv-bsp", "sv-bsp-start");
   if (!sv.worldmodel) {
     conPrintf("Couldn't spawn server " + sv.modelname + "\n");
     sv.active = false;
@@ -2941,7 +2941,7 @@ export function svSpawnServer(server: string): void {
   if (sv.worldmodel && sv.worldmodel.entities) {
     edLoadFromFile(sv.worldmodel.entities);
   }
-  Perf_Measure("sv-entities", "sv-spawn-start");
+  perfMeasure("sv-entities", "sv-spawn-start");
 
   sv.active = true;
   svs.spawncount++; // QW/server/sv_init.c SV_SpawnServer
@@ -2959,7 +2959,7 @@ export function svSpawnServer(server: string): void {
 
   // create a baseline for more efficient communications
   svCreateBaseline();
-  Perf_Measure("sv-spawn", "sv-spawn-start");
+  perfMeasure("sv-spawn", "sv-spawn-start");
 
   // johnfitz -- warn if signon buffer larger than standard server can handle
   // (Ironwail's Con_DWarning; the port has no Con_DWarning, so Con_DPrintf

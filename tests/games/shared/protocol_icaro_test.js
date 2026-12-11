@@ -202,10 +202,10 @@ function clientParse(
   flags = 0,
 ) {
   const saved = {
-    data: net_framing.net_message.data,
-    maxsize: net_framing.net_message.maxsize,
-    cursize: net_framing.net_message.cursize,
-    common: msgState.net_message,
+    data: net_framing.netMessage.data,
+    maxsize: net_framing.netMessage.maxsize,
+    cursize: net_framing.netMessage.cursize,
+    common: msgState.netMessage,
     protocol: cl.protocol,
     signon: cls.signon,
     numEntities: cl.numEntities,
@@ -216,28 +216,28 @@ function clientParse(
   };
 
   try {
-    msgState.net_message = net_framing.net_message;
-    net_framing.net_message.data = new Uint8Array(net_framing.NET_MAXMESSAGE);
-    net_framing.net_message.maxsize = net_framing.NET_MAXMESSAGE;
-    common.szClear(net_framing.net_message);
+    msgState.netMessage = net_framing.netMessage;
+    net_framing.netMessage.data = new Uint8Array(net_framing.NET_MAXMESSAGE);
+    net_framing.netMessage.maxsize = net_framing.NET_MAXMESSAGE;
+    common.szClear(net_framing.netMessage);
     if (clSetProtocol(protocol, flags) === false) {
       clSetProtocol(PROTOCOL_ICARO, flags);
     }
-    common.msgWriteByte(net_framing.net_message, svc_version);
-    common.msgWriteLong(net_framing.net_message, protocol);
-    write(net_framing.net_message);
+    common.msgWriteByte(net_framing.netMessage, svc_version);
+    common.msgWriteLong(net_framing.netMessage, protocol);
+    write(net_framing.netMessage);
     clParseServerMessage();
     assertEqual(
       msgState.msgReadCount,
-      net_framing.net_message.cursize,
+      net_framing.netMessage.cursize,
       "client read the whole message",
     );
     check();
   } finally {
-    net_framing.net_message.data = saved.data;
-    net_framing.net_message.maxsize = saved.maxsize;
-    net_framing.net_message.cursize = saved.cursize;
-    msgState.net_message = saved.common;
+    net_framing.netMessage.data = saved.data;
+    net_framing.netMessage.maxsize = saved.maxsize;
+    net_framing.netMessage.cursize = saved.cursize;
+    msgState.netMessage = saved.common;
     clSetProtocol(PROTOCOL_ICARO, 0);
     cl.protocol = saved.protocol;
     cls.signon = saved.signon;
@@ -270,9 +270,9 @@ Deno.test("MSG_WriteCoord sends int32 eighths that read back past +-4096", () =>
   for (const f of cases) common.msgWriteCoord(msg, f);
   assertEqual(msg.cursize, cases.length * 4, "four bytes per coord");
 
-  const saved = msgState.net_message;
+  const saved = msgState.netMessage;
   try {
-    msgState.net_message = msg;
+    msgState.netMessage = msg;
     common.msgBeginReading();
     for (const f of cases) {
       assertEqual(common.msgReadCoord(), f, `coord ${f}`);
@@ -291,7 +291,7 @@ Deno.test("MSG_WriteCoord sends int32 eighths that read back past +-4096", () =>
   } finally {
     msgState.msgCoordMode = MSG_COORD_INT32_8;
     msgState.msgAngleMode = MSG_ANGLE_8;
-    msgState.net_message = saved;
+    msgState.netMessage = saved;
   }
 });
 
@@ -477,10 +477,10 @@ Deno.test("svc_icaro_ext is skipped by its length, mid-message", () => {
  */
 function serverRead(write) {
   const saved = {
-    data: net_framing.net_message.data,
-    maxsize: net_framing.net_message.maxsize,
-    cursize: net_framing.net_message.cursize,
-    common: msgState.net_message,
+    data: net_framing.netMessage.data,
+    maxsize: net_framing.netMessage.maxsize,
+    cursize: net_framing.netMessage.cursize,
+    common: msgState.netMessage,
     driver: net.netDrivers[0],
   };
   const sock = {
@@ -504,17 +504,17 @@ function serverRead(write) {
   try {
     // netInit sets this; these tests don't run it
     net.netDrivers[0] = { qGetMessage: net_loop.loopGetMessage };
-    msgState.net_message = net_framing.net_message;
-    net_framing.net_message.data = new Uint8Array(net_framing.NET_MAXMESSAGE);
-    net_framing.net_message.maxsize = net_framing.NET_MAXMESSAGE;
-    common.szClear(net_framing.net_message);
+    msgState.netMessage = net_framing.netMessage;
+    net_framing.netMessage.data = new Uint8Array(net_framing.NET_MAXMESSAGE);
+    net_framing.netMessage.maxsize = net_framing.NET_MAXMESSAGE;
+    common.szClear(net_framing.netMessage);
     return [svReadClientMessage(client), client];
   } finally {
     net.netDrivers[0] = saved.driver;
-    net_framing.net_message.data = saved.data;
-    net_framing.net_message.maxsize = saved.maxsize;
-    net_framing.net_message.cursize = saved.cursize;
-    msgState.net_message = saved.common;
+    net_framing.netMessage.data = saved.data;
+    net_framing.netMessage.maxsize = saved.maxsize;
+    net_framing.netMessage.cursize = saved.cursize;
+    msgState.netMessage = saved.common;
     restoreServer();
   }
 }
@@ -1693,10 +1693,10 @@ async function demoParses(name, protocol, flags) {
   pos++;
 
   const saved = {
-    data: net_framing.net_message.data,
-    maxsize: net_framing.net_message.maxsize,
-    cursize: net_framing.net_message.cursize,
-    common: msgState.net_message,
+    data: net_framing.netMessage.data,
+    maxsize: net_framing.netMessage.maxsize,
+    cursize: net_framing.netMessage.cursize,
+    common: msgState.netMessage,
     demoplayback: cls.demoplayback,
     demonum: cls.demonum,
     message: {
@@ -1716,9 +1716,9 @@ async function demoParses(name, protocol, flags) {
   let messages = 0;
   let ended = null;
   try {
-    msgState.net_message = net_framing.net_message;
-    net_framing.net_message.data = new Uint8Array(65536);
-    net_framing.net_message.maxsize = 65536;
+    msgState.netMessage = net_framing.netMessage;
+    net_framing.netMessage.data = new Uint8Array(65536);
+    net_framing.netMessage.maxsize = 65536;
     cls.demoplayback = true;
     cls.demonum = -1;
     common.szAlloc(cls.message, 8192);
@@ -1735,8 +1735,8 @@ async function demoParses(name, protocol, flags) {
       // and hand the parser svc_version in its place.
       if (messages === 0) msg = replaceServerinfo(msg, protocol, flags);
 
-      net_framing.net_message.data.set(msg, 0);
-      net_framing.net_message.cursize = msg.length;
+      net_framing.netMessage.data.set(msg, 0);
+      net_framing.netMessage.cursize = msg.length;
       try {
         clParseServerMessage();
       } catch (e) {
@@ -1753,10 +1753,10 @@ async function demoParses(name, protocol, flags) {
       messages++;
     }
   } finally {
-    net_framing.net_message.data = saved.data;
-    net_framing.net_message.maxsize = saved.maxsize;
-    net_framing.net_message.cursize = saved.cursize;
-    msgState.net_message = saved.common;
+    net_framing.netMessage.data = saved.data;
+    net_framing.netMessage.maxsize = saved.maxsize;
+    net_framing.netMessage.cursize = saved.cursize;
+    msgState.netMessage = saved.common;
     cls.demoplayback = saved.demoplayback;
     cls.demonum = saved.demonum;
     Object.assign(cls.message, saved.message);

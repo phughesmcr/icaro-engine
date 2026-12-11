@@ -159,8 +159,8 @@ const _demoWriteBytes = new Uint8Array(_demoWriteView.buffer);
 
 /** @see WinQuake/cl_demo.c CL_WriteDemoMessage */
 export function clWriteDemoMessage(
-  data: Uint8Array = msgState.net_message.data,
-  size: number = msgState.net_message.cursize,
+  data: Uint8Array = msgState.netMessage.data,
+  size: number = msgState.netMessage.cursize,
 ): void {
   if (demoBuffer == null) {
     return;
@@ -264,9 +264,9 @@ export function clGetMessage(): number {
     if (msgsize < 0) {
       hostError("Demo message size " + msgsize + " is negative");
     }
-    // Nothing below repoints net_message before the copy (clStopPlayback
+    // Nothing below repoints netMessage before the copy (clStopPlayback
     // returns straight away)
-    const msg = msgState.net_message;
+    const msg = msgState.netMessage;
     msg.cursize = msgsize;
 
     // read message data
@@ -275,7 +275,7 @@ export function clGetMessage(): number {
       return 0;
     }
 
-    // Ensure net_message.data is large enough
+    // Ensure netMessage.data is large enough
     if (!msg.data || msg.data.length < msg.cursize) {
       msg.data = new Uint8Array(MAX_MSGLEN);
     }
@@ -297,8 +297,8 @@ export function clGetMessage(): number {
     }
     // discard nop keepalive message
     if (
-      msgState.net_message.cursize === 1 &&
-      msgState.net_message.data[0] === svc_nop
+      msgState.netMessage.cursize === 1 &&
+      msgState.netMessage.data[0] === svc_nop
     ) {
       conPrintf("<-- server to client keepalive\n");
     } else {
@@ -310,7 +310,7 @@ export function clGetMessage(): number {
     clWriteDemoMessage();
   }
   if (cls.signon < 2) {
-    const msg = msgState.net_message;
+    const msg = msgState.netMessage;
     demoHead.push(msg.data.slice(0, msg.cursize));
   }
   return r;
@@ -361,8 +361,8 @@ export function clStopF(): void {
   }
 
   // write a disconnect message to the demo file
-  szClear(msgState.net_message);
-  msgWriteByte(msgState.net_message, svc_disconnect);
+  szClear(msgState.netMessage);
+  msgWriteByte(msgState.netMessage, svc_disconnect);
   clWriteDemoMessage();
 
   // download the demo file

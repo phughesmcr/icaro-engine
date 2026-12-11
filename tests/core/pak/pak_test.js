@@ -944,7 +944,7 @@ Deno.test("content with no registered version runs modified and stays at 0", () 
     comArgsState.comModified = true;
     for (const content of [null, { ...quakeContent, registeredPic: null }]) {
       comSetContent(content);
-      comInit(); // a Sys_Error with Quake's content
+      comInit(); // a sysError with Quake's content
       assertEqual(comArgsState.registered.value, 0, "registered");
       assertEqual(comArgsState.staticRegistered, 0, "static_registered");
     }

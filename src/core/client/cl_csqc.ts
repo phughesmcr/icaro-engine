@@ -96,7 +96,7 @@ import {
 } from "../progs/progs_state.ts";
 import { GAME_COOP } from "../common/protocol_defs.ts";
 import { qAtof } from "../common/parse.ts";
-import { d_8to24table } from "../../platform/vid_state.ts";
+import { d8to24table } from "../../platform/vid_state.ts";
 import { cl } from "./client.ts";
 import { clStuffTextIsLocal } from "./cl_parse.ts";
 import { clState } from "./cl_state.ts";
@@ -487,7 +487,7 @@ function csqcFormatG(v: number): string {
 
 /** "r g b" in 0..1 of a palette colour */
 function csqcPaletteRGB(index: number): string {
-  const c = d_8to24table[index];
+  const c = d8to24table[index];
   return csqcFormatG((c & 0xff) / 255) + " " +
     csqcFormatG(((c >> 8) & 0xff) / 255) +
     " " + csqcFormatG(((c >> 16) & 0xff) / 255);

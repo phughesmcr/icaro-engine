@@ -5,8 +5,8 @@
 import { assert, assertEqual } from "../../support/assert.js";
 import {
   NET_MAXMESSAGE,
-  net_message,
-  NET_RegisterPort,
+  netMessage,
+  netRegisterPort,
 } from "../../../src/platform/net/net_framing.ts";
 import {
   createMsgPortDriver,
@@ -15,10 +15,10 @@ import {
 } from "../../../src/platform/net/net_msgport.ts";
 
 // netInit allocates it
-net_message.data = new Uint8Array(NET_MAXMESSAGE);
-net_message.maxsize = NET_MAXMESSAGE;
+netMessage.data = new Uint8Array(NET_MAXMESSAGE);
+netMessage.maxsize = NET_MAXMESSAGE;
 
-NET_RegisterPort({
+netRegisterPort({
   newQSocket: (driver) => ({
     connecttime: 0,
     lastMessageTime: 0,
@@ -100,7 +100,7 @@ function buf(bytes) {
 }
 
 function received() {
-  return Array.from(net_message.data.subarray(0, net_message.cursize));
+  return Array.from(netMessage.data.subarray(0, netMessage.cursize));
 }
 
 Deno.test("msgport: a client's messages wait for the server to accept", async () => {
@@ -181,7 +181,7 @@ Deno.test("msgport: unreliable sends wait at loopback's byte limit", async () =>
     assertEqual(p.server.qSendMessage(s, buf([2])), 1, "reliable still goes");
     await p.toClient();
     assertEqual(p.client.qGetMessage(c), 2);
-    assertEqual(net_message.cursize, NET_MAXMESSAGE);
+    assertEqual(netMessage.cursize, NET_MAXMESSAGE);
     assertEqual(p.client.qGetMessage(c), 1);
     await p.toServer();
     assertEqual(p.server.sendUnreliableMessage(s, big), 1, "read, so room");
