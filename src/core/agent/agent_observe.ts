@@ -7,42 +7,42 @@ import { srcCommand } from "../console/cmd_state.ts";
 import { sv } from "../server/server.ts";
 import { qcvm } from "../progs/progs_state.ts";
 import {
-  agent_events,
-  Agent_PushEvent,
-  agent_state,
   type AgentAction,
   type AgentEntities,
+  agentEvents,
   type AgentObservation,
   type AgentObserveOpts,
+  agentPushEvent,
   type AgentStepOpts,
+  agentStore,
   EVENT_MAX,
 } from "./agent_core.ts";
 import {
-  Agent_ApplyLook,
-  Agent_Attach,
-  Agent_Loading,
-  Agent_ParseButtons,
-  Agent_ReleaseButtons,
-  Agent_Rendering,
-  Agent_Serial,
-  Agent_SetButtons,
-  Agent_Settle,
-  Agent_StatEvents,
   AGENT_TIC,
-  Agent_Tic,
+  agentApplyLook,
+  agentAttach,
+  agentLoading,
+  agentParseButtons,
+  agentReleaseButtons,
+  agentRendering,
+  agentSerial,
+  agentSetButtons,
+  agentSettle,
+  agentStatEvents,
+  agentTic,
 } from "./agent_clock.ts";
 import {
-  Agent_Edict,
-  Agent_Entities,
-  Agent_EntityLine,
-  Agent_Level,
-  Agent_Player,
-  Agent_State,
-  Agent_StatusText,
-  Agent_UI,
-  Agent_UIText,
+  agentEdict,
+  agentEntities,
+  agentEntityLine,
+  agentLevel,
+  agentPlayer,
+  agentState,
+  agentStatusText,
+  agentUI,
+  agentUIText,
 } from "./agent_text.ts";
-import { Agent_Map, Agent_MapText } from "./agent_map.ts";
+import { agentMap, agentMapText } from "./agent_map.ts";
 import { MAP_DEFAULT_SIZE } from "./agent_limits.ts";
 
 // OBSERVATIONS
@@ -58,46 +58,46 @@ import { MAP_DEFAULT_SIZE } from "./agent_limits.ts";
  * or with opts.format 'json' its object, whose moved says how far the player
  * got across the floor.
  */
-export function Agent_Step(
+export function agentStep(
   action: AgentAction | undefined,
   tics: number | undefined,
   opts: AgentStepOpts & { format: "json" },
 ): Promise<AgentObservation>;
-export function Agent_Step(
+export function agentStep(
   action?: AgentAction,
   tics?: number,
   opts?: AgentStepOpts & { format?: "text" },
 ): Promise<string>;
-export function Agent_Step(
+export function agentStep(
   action?: AgentAction,
   tics?: number,
   opts?: AgentStepOpts,
 ): Promise<string | AgentObservation>;
-export function Agent_Step(
+export function agentStep(
   action: AgentAction = {},
   tics = 1,
   opts: AgentStepOpts = {},
 ): Promise<string | AgentObservation> {
-  return Agent_Serial(() =>
-    Agent_Rendering(opts.render, () => Agent_StepNow(action, tics, opts))
+  return agentSerial(() =>
+    agentRendering(opts.render, () => agentStepNow(action, tics, opts))
   );
 }
-async function Agent_StepNow(
+async function agentStepNow(
   action: AgentAction,
   tics: number,
   opts: AgentObserveOpts,
 ) {
-  if (agent_state.mode === "off") Agent_Attach("realtime");
+  if (agentStore.mode === "off") agentAttach("realtime");
   tics = Math.max(0, Math.min(72 * 60, Math.floor(Number(tics) || 0)));
 
-  if (Agent_Loading()) await Agent_Settle();
+  if (agentLoading()) await agentSettle();
 
   // A step that names no buttons leaves the held ones as they are: none, or
   // what a held step left down. buttons "" (or [] or null) releases them.
   const names = action.buttons === undefined ?
     null :
-    Agent_ParseButtons(action.buttons);
-  Agent_ApplyLook(action);
+    agentParseButtons(action.buttons);
+  agentApplyLook(action);
   const impulse = Number.isInteger(action.impulse) && action.impulse! > 0 && // isInteger rules out undefined
       action.impulse! < 256 ?
     action.impulse! :
@@ -105,12 +105,12 @@ async function Agent_StepNow(
   // id's CL_SendMove drops a level's first two moves (cl.movemessages), and
   // an impulse goes out in one move only: in lockstep it waits for the first
   // tic whose move is sent, so a step right after a map doesn't lose it
-  let impulse_due = impulse;
-  if (impulse_due !== 0 && agent_state.mode !== "lockstep") {
-    cmdExecuteString("impulse " + impulse_due, srcCommand);
-    impulse_due = 0;
+  let impulseDue = impulse;
+  if (impulseDue !== 0 && agentStore.mode !== "lockstep") {
+    cmdExecuteString("impulse " + impulseDue, srcCommand);
+    impulseDue = 0;
   }
-  if (names !== null) Agent_SetButtons(names);
+  if (names !== null) agentSetButtons(names);
 
   // where the player starts, for a json observation's moved
   const world = cl.worldmodel;
@@ -119,15 +119,15 @@ async function Agent_StepNow(
   const x0 = known ? before.origin[0] : 0;
   const y0 = known ? before.origin[1] : 0;
 
-  if (agent_state.mode === "lockstep") {
+  if (agentStore.mode === "lockstep") {
     for (let i = 0; i < tics; i++) {
-      if (impulse_due !== 0 && cl.movemessages >= 2) {
-        cmdExecuteString("impulse " + impulse_due, srcCommand);
-        impulse_due = 0;
+      if (impulseDue !== 0 && cl.movemessages >= 2) {
+        cmdExecuteString("impulse " + impulseDue, srcCommand);
+        impulseDue = 0;
       }
-      Agent_Tic();
+      agentTic();
       // A level change mid-step: finish loading before counting on
-      if (Agent_Loading()) await Agent_Settle();
+      if (agentLoading()) await agentSettle();
     }
   } else {
     const end = cl.time + tics * AGENT_TIC;
@@ -136,28 +136,28 @@ async function Agent_StepNow(
       cl.time < end && performance.now() - start < tics * 1000 / 72 + 1000
     ) {
       await new Promise((r) => setTimeout(r, 1000 / 72));
-      Agent_StatEvents();
+      agentStatEvents();
     }
   }
 
   // too few tics for a move to go out: it goes with the next one sent
-  if (impulse_due !== 0) {
-    cmdExecuteString("impulse " + impulse_due, srcCommand);
-    Agent_PushEvent("impulse " + impulse_due + ": not sent yet, step on");
+  if (impulseDue !== 0) {
+    cmdExecuteString("impulse " + impulseDue, srcCommand);
+    agentPushEvent("impulse " + impulseDue + ": not sent yet, step on");
   }
-  if (names !== null && action.hold !== true) Agent_ReleaseButtons();
+  if (names !== null && action.hold !== true) agentReleaseButtons();
   // QuakeC clears an impulse once it acts on it (ImpulseCommands): one still
   // on the player's edict was queued and not acted on, as for a weapon the
   // player hasn't got, or while a shot is still cooling down
   if (impulse !== 0 && opts.truth !== false && sv.active === true) {
-    const ed = Agent_Edict(cl.viewentity);
+    const ed = agentEdict(cl.viewentity);
     if (ed !== null && ed.v.impulse === impulse) {
-      Agent_PushEvent(
+      agentPushEvent(
         "impulse " + impulse + ": still queued, the game hasn't acted on it",
       );
     }
   }
-  const obs = Agent_Observe(opts);
+  const obs = agentObserve(opts);
   if (typeof obs !== "string" && known && cl.worldmodel === world) {
     const after = clEntities[cl.viewentity];
     if (after !== undefined && after !== null) {
@@ -167,49 +167,49 @@ async function Agent_StepNow(
   return obs;
 }
 
-export function Agent_EventsSince(seq: number): string[] {
+export function agentEventsSince(seq: number): string[] {
   const out = [];
   for (
-    let i = Math.max(seq, agent_state.event_seq - EVENT_MAX);
-    i < agent_state.event_seq;
+    let i = Math.max(seq, agentStore.eventSeq - EVENT_MAX);
+    i < agentStore.eventSeq;
     i++
   ) {
-    out.push(agent_events[i % EVENT_MAX]);
+    out.push(agentEvents[i % EVENT_MAX]);
   }
   return out;
 }
 
 /**
  * opts: { ents: max entities (default 10, 0 for none), events: true,
- * truth: true, map: false | true | cells across (Agent_Map; true is 21),
+ * truth: true, map: false | true | cells across (agentMap; true is 21),
  * format: 'text' | 'json' }. Text is the compact default; json returns the
  * same facts as fields for programs (AgentObservation), the player's not rounded.
  */
-export function Agent_Observe(
+export function agentObserve(
   opts: AgentObserveOpts & { format: "json" },
 ): AgentObservation;
-export function Agent_Observe(
+export function agentObserve(
   opts?: AgentObserveOpts & { format?: "text" },
 ): string;
-export function Agent_Observe(
+export function agentObserve(
   opts?: AgentObserveOpts,
 ): string | AgentObservation;
-export function Agent_Observe(
+export function agentObserve(
   opts: AgentObserveOpts = {},
 ): string | AgentObservation {
-  Agent_StatEvents();
+  agentStatEvents();
   const max = opts.ents ?? 10;
   const ents: AgentEntities = max > 0 ?
-    Agent_Entities(max, opts.truth !== false) :
+    agentEntities(max, opts.truth !== false) :
     [];
   const events = opts.events === false ?
     [] :
-    Agent_EventsSince(agent_state.event_read);
-  if (opts.events !== false) agent_state.event_read = agent_state.event_seq;
-  const want_map = opts.map === true ||
+    agentEventsSince(agentStore.eventRead);
+  if (opts.events !== false) agentStore.eventRead = agentStore.eventSeq;
+  const wantMap = opts.map === true ||
     (typeof opts.map === "number" && opts.map > 0);
-  const map = want_map ?
-    Agent_Map(
+  const map = wantMap ?
+    agentMap(
       typeof opts.map === "number" ? opts.map : MAP_DEFAULT_SIZE,
       opts.truth !== false,
     ) :
@@ -217,12 +217,12 @@ export function Agent_Observe(
 
   if (opts.format === "json") {
     return {
-      state: Agent_State(),
-      ui: Agent_UI(),
-      mode: agent_state.mode,
-      tics: agent_state.tics,
-      level: Agent_Level(),
-      player: Agent_Player(opts.truth !== false),
+      state: agentState(),
+      ui: agentUI(),
+      mode: agentStore.mode,
+      tics: agentStore.tics,
+      level: agentLevel(),
+      player: agentPlayer(opts.truth !== false),
       moved: null,
       entities: ents,
       more: ents.more ?? 0,
@@ -231,19 +231,19 @@ export function Agent_Observe(
     };
   }
 
-  const status = Agent_StatusText();
-  const ui = Agent_UIText();
+  const status = agentStatusText();
+  const ui = agentUIText();
   let s = status;
   if (ui !== "ui=game") s += "\n" + ui;
-  if (map !== null) s += "\n" + Agent_MapText(map);
-  for (const e of ents) s += "\n" + Agent_EntityLine(e);
+  if (map !== null) s += "\n" + agentMapText(map);
+  for (const e of ents) s += "\n" + agentEntityLine(e);
   if ((ents.more ?? 0) > 0) s += "\n(+" + ents.more + " farther)";
   for (const ev of events) s += "\n" + ev;
   return s;
 }
 const fnv = (h: number, x: number) => Math.imul(h ^ x, 16777619) >>> 0;
-const hash_time = new Float64Array(1);
-const hash_time_bits = new Int32Array(hash_time.buffer);
+const hashTime = new Float64Array(1);
+const hashTimeBits = new Int32Array(hashTime.buffer);
 
 /**
  * FNV-1a over the local server's gameplay state (sv.time, the QuakeC globals
@@ -251,10 +251,10 @@ const hash_time_bits = new Int32Array(hash_time.buffer);
  * Two runs from the same seed and actions give the same hash. '' without a
  * local server.
  */
-export function Agent_StateHash(): string {
+export function agentStateHash(): string {
   if (sv.active !== true) return "";
-  hash_time[0] = sv.time;
-  let h = fnv(fnv(0x811c9dc5, hash_time_bits[0]), hash_time_bits[1]);
+  hashTime[0] = sv.time;
+  let h = fnv(fnv(0x811c9dc5, hashTimeBits[0]), hashTimeBits[1]);
   for (let i = 0; i < qcvm.prGlobalsInt.length; i++) { // loaded with the server
     h = fnv(h, qcvm.prGlobalsInt[i]);
   }

@@ -6,14 +6,14 @@
 import { assert } from "../../support/assert.js";
 import { mcp_session } from "../../support/agent_mcp_client.js";
 import {
-  Agent_Entities,
-  Agent_Map,
-  Agent_StateHash,
+  agentEntities,
+  agentMap,
+  agentStateHash,
   MAP_DEFAULT_SIZE,
   MAP_MAX_SIZE,
 } from "../../../src/core/agent/agent.ts";
 import { cl, clEntities } from "../../../src/core/client/client.ts";
-import { Agent_NavGraph } from "../../../src/core/agent/agent.ts";
+import { agentNavGraph } from "../../../src/core/agent/agent.ts";
 import {
   NAV_NODE_BUTTON,
   NAV_NODE_EXIT,
@@ -44,7 +44,7 @@ function map_at(yaw, size, truth = true) {
   const saved = cl.viewangles[YAW];
   try {
     cl.viewangles[YAW] = yaw;
-    return Agent_Map(size, truth);
+    return agentMap(size, truth);
   } finally {
     cl.viewangles[YAW] = saved;
   }
@@ -76,15 +76,15 @@ Deno.test({
     assert(text.split("\n").some((l) => l.includes("^")), text);
     assert(text.includes("#") && text.includes("."), "walls and floor");
 
-    const m = Agent_Map();
+    const m = agentMap();
     assert(m !== null && m.size === MAP_DEFAULT_SIZE, "default size");
     assert(m.rows.length === m.size, "one row per cell");
     assert(m.rows.every((r) => r.length <= m.size), "rows fit the grid");
     const R = (m.size - 1) / 2;
     assert(cell(m, R, R) === "^", "you are at the centre");
 
-    assert(Agent_Map(4).size === 5, "sizes are odd and at least 5");
-    assert(Agent_Map(1000).size === MAP_MAX_SIZE, "capped");
+    assert(agentMap(4).size === 5, "sizes are odd and at least 5");
+    assert(agentMap(1000).size === MAP_MAX_SIZE, "capped");
 
     const list = await session.request("tools/list", {});
     for (const name of ["step", "goto", "turn_to", "attack", "observe"]) {
@@ -103,10 +103,10 @@ Deno.test({
   ...ENGINE_TEST,
   fn: async () => {
     await call("start", { map: GD_MAPS.level, skill: 1, seed: 1 });
-    const before = Agent_StateHash();
-    Agent_Map(MAP_MAX_SIZE);
+    const before = agentStateHash();
+    agentMap(MAP_MAX_SIZE);
     map_at(37, 21);
-    assert(Agent_StateHash() === before, "state hash changed");
+    assert(agentStateHash() === before, "state hash changed");
   },
 });
 
@@ -143,14 +143,14 @@ Deno.test({
     let monster = null;
     for (let i = 0; i < 4 && monster === null; i++) {
       await call("goto", { pos: HEALTH, ents: 0 });
-      monster = Agent_Entities(64).find((e) =>
+      monster = agentEntities(64).find((e) =>
         e.hp !== null && e.visible === true && e.dist < 300 &&
         Math.abs(e.dz) < 100
       ) ?? null;
     }
     assert(monster !== null, "no monster met on the way to the health");
 
-    const m = Agent_Map(21);
+    const m = agentMap(21);
     const R = (m.size - 1) / 2;
     const flat = Math.sqrt(
       monster.dist * monster.dist - monster.dz * monster.dz,
@@ -176,10 +176,10 @@ Deno.test({
 // moving the game (the client's copy of your origin is put back). The n-th
 // node, or null when there are fewer
 function at_node(flag, fn, nth = 0) {
-  const g = Agent_NavGraph();
+  const g = agentNavGraph();
   let k = -1;
-  for (let i = 0, seen = 0; i < g.node_count && k === -1; i++) {
-    if ((g.node_flags[i] & flag) !== 0 && seen++ === nth) k = i;
+  for (let i = 0, seen = 0; i < g.nodeCount && k === -1; i++) {
+    if ((g.nodeFlags[i] & flag) !== 0 && seen++ === nth) k = i;
   }
   if (k === -1) {
     return null;
@@ -187,9 +187,9 @@ function at_node(flag, fn, nth = 0) {
   const me = clEntities[cl.viewentity].origin;
   const saved = [me[0], me[1], me[2]];
   try {
-    me[0] = g.node_pos[k * 3];
-    me[1] = g.node_pos[k * 3 + 1];
-    me[2] = g.node_pos[k * 3 + 2];
+    me[0] = g.nodePos[k * 3];
+    me[1] = g.nodePos[k * 3 + 1];
+    me[2] = g.nodePos[k * 3 + 2];
     return fn();
   } finally {
     me[0] = saved[0];
@@ -199,7 +199,7 @@ function at_node(flag, fn, nth = 0) {
 }
 
 function map_at_node(flag, truth) {
-  const text = at_node(flag, () => Agent_Map(9, truth).rows.join("\n"));
+  const text = at_node(flag, () => agentMap(9, truth).rows.join("\n"));
   assert(text !== null, "no node with flag " + flag);
   return text;
 }
@@ -259,12 +259,12 @@ Deno.test({
     // lq_e3m1 starts the player among doors, with a lift down the way
     await call("start", { map: "lq_e3m1", skill: 1, seed: 1 });
     await call("step", { tics: 16 }); // the entities arrive
-    const kinds = Agent_Entities(200).map((e) => e.kind);
+    const kinds = agentEntities(200).map((e) => e.kind);
     assert(kinds.includes("door"), "no door in " + kinds);
     assert(kinds.includes("lift"), "no lift in " + kinds);
-    const truth = Agent_Map(MAP_MAX_SIZE).rows.join("\n");
+    const truth = agentMap(MAP_MAX_SIZE).rows.join("\n");
     assert(truth.includes("D"), "D with truth:\n" + truth);
-    const blind = Agent_Map(MAP_MAX_SIZE, false).rows.join("\n");
+    const blind = agentMap(MAP_MAX_SIZE, false).rows.join("\n");
     assert(!blind.includes("D"), "D without truth:\n" + blind);
   },
 });
@@ -277,11 +277,11 @@ Deno.test({
     // the map
     await call("start", { map: "lq_e4m1", skill: 1, seed: 1 });
     await call("step", { tics: 16 }); // the entities arrive
-    const near = Agent_Entities(200).filter((e) => e.dist < 200);
+    const near = agentEntities(200).filter((e) => e.dist < 200);
     const kinds = near.map((e) => e.kind);
     assert(kinds.filter((k) => k === "secret_door").length === 2, "" + kinds);
     assert(!kinds.includes("door"), "" + kinds);
-    const text = Agent_Map(MAP_MAX_SIZE).rows.join("\n");
+    const text = agentMap(MAP_MAX_SIZE).rows.join("\n");
     assert(!text.includes("D"), "a secret door drawn:\n" + text);
   },
 });

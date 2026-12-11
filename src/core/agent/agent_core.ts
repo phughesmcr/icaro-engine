@@ -26,7 +26,7 @@ import type { NavGraph } from "./nav.ts";
 /** 'realtime' leaves the game running; 'lockstep' freezes it between steps. */
 export type AgentMode = "off" | "realtime" | "lockstep";
 
-/** What an observation reports (opts of Agent_Observe and the macros). */
+/** What an observation reports (opts of agentObserve and the macros). */
 export interface AgentObserveOpts {
   /** entities listed (default 10, 0 for none) */
   ents?: number;
@@ -34,12 +34,12 @@ export interface AgentObserveOpts {
   events?: boolean;
   /** with a local server, add its truth (default true) */
   truth?: boolean;
-  /** true or the cells across (Agent_Map), false for none */
+  /** true or the cells across (agentMap), false for none */
   map?: boolean | number;
   format?: "text" | "json";
 }
 
-/** Agent_Step's action: buttons held for the step, and look changes. */
+/** agentStep's action: buttons held for the step, and look changes. */
 export interface AgentStepOpts extends AgentObserveOpts {
   /** false: the step's tics draw nothing (lockstep only) */
   render?: boolean;
@@ -62,20 +62,20 @@ export interface AgentAction {
   hold?: boolean;
 }
 
-/** Agent_Goto's opts. */
+/** agentGoto's opts. */
 export interface AgentGotoOpts extends AgentObserveOpts {
   max_tics?: number;
   stop_on_damage?: boolean;
   stop_on_enemy?: boolean;
 }
 
-/** Agent_Attack's opts. */
+/** agentAttack's opts. */
 export interface AgentAttackOpts extends AgentObserveOpts {
   max_tics?: number;
   stop_on_enemy?: boolean;
 }
 
-/** The open menu (Agent_Menu). */
+/** The open menu (agentMenu). */
 export interface AgentMenu {
   menu: string;
   /** index into rows, or -1 (the quit menu has no cursor) */
@@ -90,7 +90,7 @@ export interface AgentXYZ {
   z: number;
 }
 
-/** One entity line of an observation (Agent_Describe). */
+/** One entity line of an observation (agentDescribe). */
 export interface AgentEntity {
   id: number;
   kind: string | null;
@@ -107,10 +107,10 @@ export interface AgentEntity {
   z: number;
 }
 
-/** Agent_Entities' list; `more` counts the ones left out. */
+/** agentEntities' list; `more` counts the ones left out. */
 export type AgentEntities = AgentEntity[] & { more?: number };
 
-/** Agent_Map's result. */
+/** agentMap's result. */
 export interface AgentMapView {
   size: number;
   cell: number;
@@ -187,7 +187,7 @@ export interface AgentPlayer {
 }
 
 /**
- * Agent_Observe with format 'json': the text observation's facts as fields.
+ * agentObserve with format 'json': the text observation's facts as fields.
  * level and player are null until a game is up.
  */
 export interface AgentObservation {
@@ -198,8 +198,8 @@ export interface AgentObservation {
   level: AgentLevel | null;
   player: AgentPlayer | null;
   /**
-   * Agent_Step: how far the player got across the floor (x and y) during the
-   * step. null from Agent_Observe, and after a level change.
+   * agentStep: how far the player got across the floor (x and y) during the
+   * step. null from agentObserve, and after a level change.
    */
   moved: number | null;
   entities: AgentEntities;
@@ -208,7 +208,7 @@ export interface AgentObservation {
   map: AgentMapView | null;
 }
 
-/** Agent_RLStep's result. */
+/** agentRLStep's result. */
 export interface AgentRLResult {
   obs: Float32Array;
   reward: number;
@@ -221,39 +221,39 @@ export interface AgentRLResult {
 
 // Event log: a ring of short text lines with sequence numbers
 export const EVENT_MAX = 256;
-export const agent_events: string[] = new Array(EVENT_MAX).fill("");
+export const agentEvents: string[] = new Array(EVENT_MAX).fill("");
 
 /**
  * The agent's own state across calls: its clock, event log and walk graph.
- * (The game's state that Agent_State reports is AgentState.)
+ * (The game's state that agentState reports is AgentState.)
  */
-export interface agent_state_t {
-  /** set by Agent_Attach and Agent_Detach */
+export interface AgentStore {
+  /** set by agentAttach and agentDetach */
   mode: AgentMode;
   /** tics stepped in lockstep since the first attach (map loads included) */
   tics: number;
   /** number of events ever pushed */
-  event_seq: number;
-  /** first event not yet returned by Agent_Observe */
-  event_read: number;
+  eventSeq: number;
+  /** first event not yet returned by agentObserve */
+  eventRead: number;
   /** nav.ts walk graph of the current level, or null */
-  nav_graph: NavGraph | null;
-  /** nav_graph.link_cost as built */
-  goto_base_cost: Float32Array | null;
+  navGraph: NavGraph | null;
+  /** navGraph.linkCost as built */
+  gotoBaseCost: Float32Array | null;
 }
 
-export const agent_state: agent_state_t = {
+export const agentStore: AgentStore = {
   mode: "off",
   tics: 0,
-  event_seq: 0,
-  event_read: 0,
-  nav_graph: null,
-  goto_base_cost: null,
+  eventSeq: 0,
+  eventRead: 0,
+  navGraph: null,
+  gotoBaseCost: null,
 };
-let con_partial = ""; // console text since the last newline
+let conPartial = ""; // console text since the last newline
 
-export function set_con_partial(value: string): void {
-  con_partial = value;
+export function setConPartial(value: string): void {
+  conPartial = value;
 }
 
 // TABLES
@@ -294,7 +294,7 @@ export const BRUSH_KINDS: Record<string, string | undefined> = {
 };
 
 /** A brush entity's kind from server truth; undefined to skip it. */
-export function Agent_BrushKind(ed: Edict): string | undefined {
+export function agentBrushKind(ed: Edict): string | undefined {
   const name = prGetString(ed.v.classname);
   // A renamed secret door keeps its use function (doors.qc)
   if (name === "door" && ed.v.use !== 0) {
@@ -325,14 +325,14 @@ export const AGENT_KEYS: Record<string, number> = {
 
 // EVENTS
 
-export function Agent_PushEvent(text: string): void {
-  agent_events[agent_state.event_seq % EVENT_MAX] = text;
-  agent_state.event_seq++;
+export function agentPushEvent(text: string): void {
+  agentEvents[agentStore.eventSeq % EVENT_MAX] = text;
+  agentStore.eventSeq++;
 }
 
 // Quake text: bit 7 picks the gold font, 1 and 2 lead colored lines, 10 is
 // newline. Keep printable ASCII.
-export function Agent_CleanText(txt: string): string {
+export function agentCleanText(txt: string): string {
   let out = "";
   for (let i = 0; i < txt.length; i++) {
     let c = txt.charCodeAt(i) & 127;
@@ -356,38 +356,38 @@ const AGENT_NOISE =
 
 // Exported for tools/dev/headless_child.ts, which takes the console's one hook
 // to keep a log and passes each line on
-export function Agent_ConsoleHook(txt: string): void {
-  con_partial += Agent_CleanText(txt);
+export function agentConsoleHook(txt: string): void {
+  conPartial += agentCleanText(txt);
   let nl;
-  while ((nl = con_partial.indexOf("\n")) >= 0) {
-    const line = con_partial.substring(0, nl).trim();
-    con_partial = con_partial.substring(nl + 1);
-    // Skip blank lines and the console's ruler lines (Agent_CleanText
+  while ((nl = conPartial.indexOf("\n")) >= 0) {
+    const line = conPartial.substring(0, nl).trim();
+    conPartial = conPartial.substring(nl + 1);
+    // Skip blank lines and the console's ruler lines (agentCleanText
     // turned its bar characters into spaces)
     if (
       line.length > 0 && /^[- ]+$/.test(line) === false &&
       AGENT_NOISE.test(line) === false
     ) {
-      Agent_PushEvent("msg: " + line);
+      agentPushEvent("msg: " + line);
     }
   }
 }
-export function Agent_CenterHook(str: string): void {
-  const text = Agent_CleanText(str).split("\n").map((s) => s.trim()).filter((
+export function agentCenterHook(str: string): void {
+  const text = agentCleanText(str).split("\n").map((s) => s.trim()).filter((
     s,
   ) => s.length > 0).join(" / ");
   if (text.length > 0) {
-    Agent_PushEvent("center: " + text);
+    agentPushEvent("center: " + text);
   }
 }
-let mapname_model: Model | null = null;
+let mapnameModel: Model | null = null;
 let mapname = "";
-export function Agent_MapName(): string {
+export function agentMapName(): string {
   if (cl.worldmodel === null || cls.state !== ca_connected) {
     return "";
   }
-  if (cl.worldmodel !== mapname_model) {
-    mapname_model = cl.worldmodel;
+  if (cl.worldmodel !== mapnameModel) {
+    mapnameModel = cl.worldmodel;
     mapname = cl.worldmodel.name.replace(/^maps\//, "").replace(/\.bsp$/, "");
   }
 

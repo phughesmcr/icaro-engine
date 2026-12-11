@@ -27,7 +27,7 @@ export const A11Y_QUEUE_MAX = 4;
 // A server line that never ends is dropped past this length
 const LINE_MAX = 1024;
 
-/** A menu row as Agent_Menu reports it. */
+/** A menu row as agentMenu reports it. */
 export interface A11yRow {
   id: string;
   label: string;
@@ -36,7 +36,7 @@ export interface A11yRow {
 
 /** The open menu. */
 export interface A11yMenu {
-  /** Agent_Menu's name for it */
+  /** agentMenu's name for it */
   menu: string;
   /** index into rows, or -1 */
   cursor: number;

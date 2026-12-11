@@ -8,10 +8,10 @@ import { clState } from "../client/cl_state.ts";
 import { rRefdef } from "../draw/render.ts";
 import type { ViewBuffers } from "../draw/render_port.ts";
 import {
-  Agent_Loading,
-  Agent_Ready,
-  Agent_Serial,
-  Agent_Settle,
+  agentLoading,
+  agentReady,
+  agentSerial,
+  agentSettle,
 } from "./agent_clock.ts";
 
 // RENDER SKIP AND VIEW BUFFERS
@@ -25,26 +25,26 @@ const BUFFERS_WAIT_MS = 10000;
  * 3D view's aspect), row by row from the top left. A label is the entity's id
  * as in observe; 0 is the world, or nothing. Each call returns new arrays.
  */
-export function Agent_ViewBuffers(
+export function agentViewBuffers(
   width = 84,
   height = 0,
 ): Promise<ViewBuffers> {
-  return Agent_Serial(async () => {
+  return agentSerial(async () => {
     const renderer = clState.clRenderer;
     if (renderer === null) {
       throw new Error("view_buffers needs the browser's renderer");
     }
-    if (Agent_Loading()) await Agent_Settle();
+    if (agentLoading()) await agentSettle();
     const start = performance.now();
     for (;;) {
-      if (Agent_Ready() === false) {
+      if (agentReady() === false) {
         throw new Error("view_buffers: no game running");
       }
       scrUpdateScreen(); // the scene the buffers read is the last drawn
-      const w = Agent_ScreenClamp(width, 84);
+      const w = agentScreenClamp(width, 84);
       const h = Number.isFinite(height) && height > 0 ?
-        Agent_ScreenClamp(height, 84) :
-        Agent_ScreenClamp(
+        agentScreenClamp(height, 84) :
+        agentScreenClamp(
           Math.round(w * rRefdef.vrect.height / rRefdef.vrect.width),
           w,
         );
@@ -66,41 +66,41 @@ export const SCREEN_MIN = 16;
 export const SCREEN_MAX = 1920;
 
 /** The canvas the screen tier draws into, reused across calls */
-let screen_canvas: HTMLCanvasElement | null = null;
-let screen_ctx: CanvasRenderingContext2D | null = null;
+let screenCanvas: HTMLCanvasElement | null = null;
+let screenCtx: CanvasRenderingContext2D | null = null;
 
 // A size in pixels, clamped, or def when it isn't a number
-function Agent_ScreenClamp(size: number, def: number): number {
+function agentScreenClamp(size: number, def: number): number {
   if (!Number.isFinite(size)) return def;
   return Math.max(SCREEN_MIN, Math.min(SCREEN_MAX, Math.floor(size)));
 }
 
 // Draws the current view (3D canvas, then the overlay unless null) scaled to
 // w x h into the reused canvas, and returns its context
-function Agent_ScreenDraw(
-  gl_canvas: HTMLCanvasElement,
-  overlay_canvas: HTMLCanvasElement | null,
+function agentScreenDraw(
+  glCanvas: HTMLCanvasElement,
+  overlayCanvas: HTMLCanvasElement | null,
   w: number,
   h: number,
 ): CanvasRenderingContext2D {
   scrUpdateScreen(); // draw now, so the WebGL buffer is still readable
-  if (screen_canvas === null) {
-    screen_canvas = gl_canvas.ownerDocument.createElement("canvas");
-    screen_ctx = screen_canvas.getContext("2d", { willReadFrequently: true });
+  if (screenCanvas === null) {
+    screenCanvas = glCanvas.ownerDocument.createElement("canvas");
+    screenCtx = screenCanvas.getContext("2d", { willReadFrequently: true });
   }
-  if (screen_canvas.width !== w) screen_canvas.width = w;
-  if (screen_canvas.height !== h) screen_canvas.height = h;
-  screen_ctx!.drawImage(gl_canvas, 0, 0, w, h); // set with the canvas above
-  if (overlay_canvas !== null) {
-    screen_ctx!.drawImage(overlay_canvas, 0, 0, w, h);
+  if (screenCanvas.width !== w) screenCanvas.width = w;
+  if (screenCanvas.height !== h) screenCanvas.height = h;
+  screenCtx!.drawImage(glCanvas, 0, 0, w, h); // set with the canvas above
+  if (overlayCanvas !== null) {
+    screenCtx!.drawImage(overlayCanvas, 0, 0, w, h);
   }
-  return screen_ctx!;
+  return screenCtx!;
 }
 
 // The height that keeps the view's aspect at width w, clamped like a width
-function Agent_ScreenHeight(gl_canvas: HTMLCanvasElement, w: number): number {
-  return Agent_ScreenClamp(
-    Math.round(w * gl_canvas.height / gl_canvas.width),
+function agentScreenHeight(glCanvas: HTMLCanvasElement, w: number): number {
+  return agentScreenClamp(
+    Math.round(w * glCanvas.height / glCanvas.width),
     w,
   );
 }
@@ -111,24 +111,24 @@ function Agent_ScreenHeight(gl_canvas: HTMLCanvasElement, w: number): number {
  * cheaper: a data URL comes back as text, which costs far more tokens than an
  * image. This is for adapters (MCP) that return it as an image.
  */
-export function Agent_Screenshot(
-  gl_canvas: HTMLCanvasElement,
-  overlay_canvas: HTMLCanvasElement | null,
+export function agentScreenshot(
+  glCanvas: HTMLCanvasElement,
+  overlayCanvas: HTMLCanvasElement | null,
   width = 320,
   type = "image/jpeg",
   quality = 0.7,
 ): string {
-  const w = Math.max(32, Agent_ScreenClamp(width, 320));
-  Agent_ScreenDraw(
-    gl_canvas,
-    overlay_canvas,
+  const w = Math.max(32, agentScreenClamp(width, 320));
+  agentScreenDraw(
+    glCanvas,
+    overlayCanvas,
     w,
-    Agent_ScreenHeight(gl_canvas, w),
+    agentScreenHeight(glCanvas, w),
   );
-  return screen_canvas!.toDataURL(type, quality); // Agent_ScreenDraw made it
+  return screenCanvas!.toDataURL(type, quality); // agentScreenDraw made it
 }
 
-/** Agent_ScreenRGBA's pixels: RGBA bytes, row by row from the top left. */
+/** agentScreenRGBA's pixels: RGBA bytes, row by row from the top left. */
 export interface AgentScreenRGBA {
   width: number;
   height: number;
@@ -137,21 +137,21 @@ export interface AgentScreenRGBA {
 
 /**
  * The screen tier's pixels for RL programs: the current view (3D canvas, then
- * the 2D overlay unless overlay_canvas is null) scaled to width x height
+ * the 2D overlay unless overlayCanvas is null) scaled to width x height
  * (height 0 keeps the view's aspect), as { width, height, data }, where data
  * is RGBA bytes, row by row from the top left (ImageData's layout). Each call
  * returns a new array (getImageData allocates it).
  */
-export function Agent_ScreenRGBA(
-  gl_canvas: HTMLCanvasElement,
-  overlay_canvas: HTMLCanvasElement | null,
+export function agentScreenRGBA(
+  glCanvas: HTMLCanvasElement,
+  overlayCanvas: HTMLCanvasElement | null,
   width = 84,
   height = 0,
 ): AgentScreenRGBA {
-  const w = Agent_ScreenClamp(width, 84);
+  const w = agentScreenClamp(width, 84);
   const h = Number.isFinite(height) && height > 0 ?
-    Agent_ScreenClamp(height, 84) :
-    Agent_ScreenHeight(gl_canvas, w);
-  const ctx = Agent_ScreenDraw(gl_canvas, overlay_canvas, w, h);
+    agentScreenClamp(height, 84) :
+    agentScreenHeight(glCanvas, w);
+  const ctx = agentScreenDraw(glCanvas, overlayCanvas, w, h);
   return { width: w, height: h, data: ctx.getImageData(0, 0, w, h).data };
 }

@@ -44,15 +44,15 @@ import {
   key_menu,
 } from "../../../src/platform/ports/input_port.ts";
 import {
-  Agent_Attach,
-  Agent_Detach,
-  Agent_Help,
-  Agent_Key,
-  Agent_Menu,
-  Agent_Observe,
-  Agent_RLObserve,
-  Agent_RLSpec,
-  Agent_Step,
+  agentAttach,
+  agentDetach,
+  agentHelp,
+  agentKey,
+  agentMenu,
+  agentObserve,
+  agentRLObserve,
+  agentRLSpec,
+  agentStep,
 } from "../../../src/core/agent/agent.ts";
 import { default_cfg } from "../../../src/games/icaro/default_cfg.ts";
 import {
@@ -172,31 +172,31 @@ Deno.test("icaro: it plays the base's maps", async () => {
 });
 
 Deno.test("icaro: the agent reports health and menus, and the rl spec matches", async () => {
-  Agent_Attach("lockstep");
+  agentAttach("lockstep");
   try {
-    const text = Agent_Observe({ events: false });
+    const text = agentObserve({ events: false });
     assert(text.includes("hp=42"), text);
     assert(!/\bweapon=/.test(text), text);
     assert(!/\barmor=/.test(text), text);
     assert(!/\bkeys=/.test(text), text);
-    const json = Agent_Observe({ format: "json", events: false });
+    const json = agentObserve({ format: "json", events: false });
     assertEqual(json.player.hp, 42, "hp");
     assertEqual(json.player.weapon, undefined, "no weapon");
     assertEqual(json.player.armor, undefined, "no armor");
     assertEqual(json.player.keys, undefined, "no keys");
     assertEqual(json.player.powerups, undefined, "no powerups");
-    const step = await Agent_Step({ buttons: "forward" }, 4, { events: false });
+    const step = await agentStep({ buttons: "forward" }, 4, { events: false });
     assert(step.includes("hp="), step.split("\n")[0]);
-    const help = Agent_Help();
+    const help = agentHelp();
     assert(help.startsWith("Icaro Engine agent API"), help.slice(0, 40));
     assert(!help.includes("axe"), "help names a Quake weapon");
-    Agent_Key("escape");
-    const menu = Agent_Menu();
+    agentKey("escape");
+    const menu = agentMenu();
     assert(menu !== null && menu.menu === "main", JSON.stringify(menu));
     assert(menu.rows.some((row) => row.label === "Options"), "options row");
-    Agent_Key("escape");
-    const spec = Agent_RLSpec({ ents: 2, rays: 4, map: 0 });
-    const obs = Agent_RLObserve({ ents: 2, rays: 4, map: 0 });
+    agentKey("escape");
+    const spec = agentRLSpec({ ents: 2, rays: 4, map: 0 });
+    const obs = agentRLObserve({ ents: 2, rays: 4, map: 0 });
     assertEqual(obs.length, spec.size, "rl size " + obs.length);
     const names = spec.fields.map((field) => field.name);
     assert(names.includes("health") && names.includes("time"), names.join(" "));
@@ -206,8 +206,8 @@ Deno.test("icaro: the agent reports health and menus, and the rl spec matches", 
     );
     assertEqual(spec.action.nvec.at(-1), 1, "weapon action");
   } finally {
-    if (Agent_Menu() !== null) Agent_Key("escape");
-    Agent_Detach();
+    if (agentMenu() !== null) agentKey("escape");
+    agentDetach();
   }
 });
 

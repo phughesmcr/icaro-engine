@@ -7,11 +7,11 @@
 import { assert } from "../../support/assert.js";
 import { mcp_session } from "../../support/agent_mcp_client.js";
 import {
-  Agent_Entities,
-  Agent_Goto,
-  Agent_NavGraph,
-  Agent_Step,
-  Agent_Use,
+  agentEntities,
+  agentGoto,
+  agentNavGraph,
+  agentStep,
+  agentUse,
   GOTO_DEFAULT_TICS,
   GOTO_MAX_TICS,
 } from "../../../src/core/agent/agent.ts";
@@ -67,20 +67,20 @@ Deno.test({
   ...ENGINE_TEST,
   fn: async () => {
     await start(1, false);
-    const g = Agent_NavGraph();
+    const g = agentNavGraph();
     assert(
-      g !== null && g.node_flags.length > 1000,
-      GD_MAPS.level + " graph: " + (g === null ? null : g.node_flags.length),
+      g !== null && g.nodeFlags.length > 1000,
+      GD_MAPS.level + " graph: " + (g === null ? null : g.nodeFlags.length),
     );
     assert(
-      g.node_flags.some((f) => (f & NAV_NODE_EXIT) !== 0),
+      g.nodeFlags.some((f) => (f & NAV_NODE_EXIT) !== 0),
       "the exit is in the graph",
     );
 
     await call("start", { map: GD_MAPS.next, skill: 1, seed: 1 });
-    const g2 = Agent_NavGraph();
+    const g2 = agentNavGraph();
     assert(
-      g2 !== null && g2 !== g && g2.node_flags.length !== g.node_flags.length,
+      g2 !== null && g2 !== g && g2.nodeFlags.length !== g.nodeFlags.length,
       GD_MAPS.next + " has its own graph",
     );
   },
@@ -91,13 +91,13 @@ Deno.test({
   ...ENGINE_TEST,
   fn: async () => {
     await start(1, true, GRUNT_MAP);
-    const still = await Agent_Step({}, 1, { ents: 0, format: "json" });
+    const still = await agentStep({}, 1, { ents: 0, format: "json" });
     assert(still.state === "game", "state: " + still.state);
     assert(still.level.map === GRUNT_MAP, "level: " + still.level.map);
     assert(still.player.hp === 100 && still.player.dead === false, "hp");
     assert(still.moved < 1, "standing still moved " + still.moved);
 
-    const walked = await Agent_Step({ buttons: "forward" }, 36, {
+    const walked = await agentStep({ buttons: "forward" }, 36, {
       ents: 3,
       format: "json",
     });
@@ -112,7 +112,7 @@ Deno.test({
     );
 
     // still holding forward: the client's velocity is the walk's
-    const held = await Agent_Step({ buttons: "forward", hold: true }, 12, {
+    const held = await agentStep({ buttons: "forward", hold: true }, 12, {
       ents: 0,
       format: "json",
     });
@@ -121,14 +121,14 @@ Deno.test({
     assert(held.player.held.join() === "forward", "held: " + held.player.held);
 
     // a step that names no buttons keeps walking; buttons "" stops
-    const kept = await Agent_Step({ yaw: 5 }, 12, { ents: 0, format: "json" });
+    const kept = await agentStep({ yaw: 5 }, 12, { ents: 0, format: "json" });
     assert(kept.moved > 20, "still walking after the hold: " + kept.moved);
-    const stopped = await Agent_Step({ buttons: "" }, 36, {
+    const stopped = await agentStep({ buttons: "" }, 36, {
       ents: 0,
       format: "json",
     });
     assert(stopped.player.held.length === 0, "released");
-    const after = await Agent_Step({}, 12, { ents: 0, format: "json" });
+    const after = await agentStep({}, 12, { ents: 0, format: "json" });
     assert(after.moved < 1, "standing after the release: " + after.moved);
   },
 });
@@ -139,8 +139,8 @@ Deno.test({
   fn: async () => {
     await start(1, true, GRUNT_MAP);
     // a shot: the weapon can't change until attack_finished (W_WeaponFrame)
-    await Agent_Step({ buttons: "attack" }, 2, { ents: 0 });
-    const queued = await Agent_Step({ impulse: 1, buttons: "" }, 1, {
+    await agentStep({ buttons: "attack" }, 2, { ents: 0 });
+    const queued = await agentStep({ impulse: 1, buttons: "" }, 1, {
       ents: 0,
       format: "json",
     });
@@ -149,10 +149,10 @@ Deno.test({
       "events: " + queued.events.join(" | "),
     );
     assert(queued.player.impulse === 1, "impulse " + queued.player.impulse);
-    const later = await Agent_Step({}, 72, { ents: 0, format: "json" });
+    const later = await agentStep({}, 72, { ents: 0, format: "json" });
     assert(later.player.weapon === "axe", "weapon " + later.player.weapon);
     assert(later.player.impulse === 0, "acted on");
-    const hidden = await Agent_Step({}, 1, {
+    const hidden = await agentStep({}, 1, {
       ents: 0,
       format: "json",
       truth: false,
@@ -167,14 +167,14 @@ Deno.test({
   fn: async () => {
     await start(1, false, GRUNT_MAP);
     // clSendMove drops a level's first two moves; the impulse waits them out
-    const first = await Agent_Step({ impulse: 1 }, 18, {
+    const first = await agentStep({ impulse: 1 }, 18, {
       ents: 0,
       format: "json",
     });
     assert(first.player.weapon === "axe", "weapon " + first.player.weapon);
 
     // no tic for it to go out in: said, and sent with the next step
-    const none = await Agent_Step({ impulse: 2 }, 0, {
+    const none = await agentStep({ impulse: 2 }, 0, {
       ents: 0,
       format: "json",
     });
@@ -182,7 +182,7 @@ Deno.test({
       none.events.some((e) => e.startsWith("impulse 2: not sent yet")),
       "events: " + none.events.join(" | "),
     );
-    const next = await Agent_Step({}, 2, { ents: 0, format: "json" });
+    const next = await agentStep({}, 2, { ents: 0, format: "json" });
     assert(next.player.weapon === "shotgun", "weapon " + next.player.weapon);
   },
 });
@@ -205,7 +205,7 @@ Deno.test({
     );
     // It avoids the door now, until the door moves
     assert(
-      Agent_NavGraph().link_cost.some((c) => c >= 1e6),
+      agentNavGraph().linkCost.some((c) => c >= 1e6),
       "no links avoided",
     );
 
@@ -234,7 +234,7 @@ Deno.test({
       "already there",
     );
     assert(
-      Agent_NavGraph().link_cost.every((c) => c < 1e6),
+      agentNavGraph().linkCost.every((c) => c < 1e6),
       "the door moved: nothing is avoided",
     );
   },
@@ -313,7 +313,7 @@ Deno.test({
     const m = met.match(NEW);
     assert(m !== null, met);
     const id = Number(m[1]);
-    const e = Agent_Entities(64).find((x) => x.id === id);
+    const e = agentEntities(64).find((x) => x.id === id);
     assert(e !== undefined && e.visible === true, "#" + id + " not in sight");
 
     // Announced: the next goto walks on past it
@@ -372,13 +372,13 @@ Deno.test({
 
     let threw = false;
     try {
-      await Agent_Goto("abc");
+      await agentGoto("abc");
     } catch (e) {
       threw = e instanceof Error && /goto: target/.test(e.message);
     }
 
     assert(threw, 'Agent_Goto( "abc" ) throws');
-    const typed = first(await Agent_Goto(new Float32Array([99999, 99999, 0])));
+    const typed = first(await agentGoto(new Float32Array([99999, 99999, 0])));
     assert(/: no path/.test(typed), "a Float32Array point: " + typed);
   },
 });
@@ -388,7 +388,7 @@ async function stand(at) {
   const me = sv.edicts[1];
   me.v.origin.set(at);
   svLinkEdict(me, false);
-  await Agent_Step({}, 18, { ents: 0 });
+  await agentStep({}, 18, { ents: 0 });
 }
 const moved = (ed, from) =>
   ed.v.velocity.some((v) => v !== 0) ||
@@ -403,21 +403,21 @@ Deno.test({
     await stand([64, 2144, 57]);
     const button = sv.edicts[146], door = sv.edicts[144];
     const before = button.v.origin.slice(), shut = door.v.origin.slice();
-    const early = await Agent_Use(144, { ents: 0 });
+    const early = await agentUse(144, { ents: 0 });
     assert(
       first(early) ===
         "use #144 door: doesn't open by touch (opened by button #146) (0 tics)",
       first(early),
     );
-    const out = await Agent_Use(146, { ents: 0, stop_on_enemy: false });
+    const out = await agentUse(146, { ents: 0, stop_on_enemy: false });
     assert(
       /^use #146 button: fired \(\d+ tics\)$/.test(first(out)),
       first(out),
     );
     assert(moved(button, before), "the button moved");
-    await Agent_Step({}, 216, { ents: 0 });
+    await agentStep({}, 216, { ents: 0 });
     assert(moved(door, shut), "its door opens");
-    const again = await Agent_Use(146, { ents: 0 });
+    const again = await agentUse(146, { ents: 0 });
     assert(first(again).includes("already"), first(again));
   },
 });
@@ -431,18 +431,18 @@ Deno.test({
     const ed = sv.edicts[19];
     assert(ed.v.takedamage !== 0, "#19 is shot");
     const before = ed.v.origin.slice();
-    const out = await Agent_Use(19, { ents: 0, stop_on_enemy: false });
+    const out = await agentUse(19, { ents: 0, stop_on_enemy: false });
     assert(/^use #19 button: fired /.test(first(out)), first(out));
     assert(moved(ed, before), "the button moved");
 
     await start(1, true, "lq_e1m1");
     await stand([64, 2144, 57]);
-    const picked = await Agent_Use(null, { ents: 0, stop_on_enemy: false });
+    const picked = await agentUse(null, { ents: 0, stop_on_enemy: false });
     assert(/^use #\d+ (button|door): /.test(first(picked)), first(picked));
 
     let refused = "";
     try {
-      await Agent_Use(1);
+      await agentUse(1);
     } catch (e) {
       refused = e.message;
     }

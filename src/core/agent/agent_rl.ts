@@ -29,45 +29,36 @@ import { FL_MONSTER, sv } from "../server/server.ts";
 import { prGetString } from "../progs/progs.ts";
 import { clClampPitch } from "../client/cl_input.ts";
 import {
-  Agent_BrushKind,
-  Agent_MapName,
-  agent_state,
+  agentBrushKind,
+  agentMapName,
   type AgentObserveOpts,
   type AgentRLResult,
+  agentStore,
   TRIGGER_KINDS,
 } from "./agent_core.ts";
 import {
-  Agent_AngleMod,
-  Agent_Loading,
-  Agent_Ready,
-  Agent_ReleaseButtons,
-  Agent_Rendering,
-  Agent_Serial,
-  Agent_SetButtons,
-  Agent_Settle,
-  Agent_Tic,
+  agentAngleMod,
+  agentLoading,
+  agentReady,
+  agentReleaseButtons,
+  agentRendering,
+  agentSerial,
+  agentSetButtons,
+  agentSettle,
+  agentTic,
 } from "./agent_clock.ts";
-import {
-  Agent_Edict,
-  Agent_ModelKind,
-  Agent_WorldTrace,
-} from "./agent_text.ts";
-import {
-  Agent_MapFill,
-  map_glyph,
-  MAP_REACHED,
-  map_state,
-} from "./agent_map.ts";
+import { agentEdict, agentModelKind, agentWorldTrace } from "./agent_text.ts";
+import { agentMapFill, MAP_REACHED, mapGlyph, mapState } from "./agent_map.ts";
 
 // RL TIER
 
-/** Layout version of the rl observation and action (Agent_RLSpec). */
+/** Layout version of the rl observation and action (agentRLSpec). */
 export const RL_VERSION = 1;
 const RL_RANGE = 4096; // ray length, units
 const RL_COORD = 16384; // bound on map coordinates
 const RL_ENT_FIELDS = 8;
 
-/** The rl layout (Agent_RLLayout). */
+/** The rl layout (agentRLLayout). */
 export interface AgentRLOpts extends Omit<AgentObserveOpts, "map"> {
   /** map cells across: 0 or odd, 5-41 */
   map?: number;
@@ -100,7 +91,7 @@ const RL_POSE: [string, number, number][] = [
 ];
 
 /** Health, the game's status fields, then the pose. A new array: spec only. */
-function Agent_RLStatus(): [string, number, number][] {
+function agentRLStatus(): [string, number, number][] {
   const game = game_client_state.agent.rlStatus;
   const out: [string, number, number][] = [RL_HEALTH[0]];
   for (let i = 0; i < game.length; i++) {
@@ -110,7 +101,7 @@ function Agent_RLStatus(): [string, number, number][] {
   for (let i = 0; i < RL_POSE.length; i++) out.push(RL_POSE[i]);
   return out;
 }
-function Agent_RLStatusCount(): number {
+function agentRLStatusCount(): number {
   return 1 + game_client_state.agent.rlStatus.length + RL_POSE.length;
 }
 
@@ -147,9 +138,9 @@ export const RL_CLASSES = [
 // Map tier glyphs to rl map codes: the code is the index in this string
 // (blank, unseen and the player's own cell '^' included)
 const RL_MAP_GLYPHS = " .+-#~!MPkwx*DBLETi^";
-const rl_glyph_code = new Uint8Array(128);
+const rlGlyphCode = new Uint8Array(128);
 for (let i = 0; i < RL_MAP_GLYPHS.length; i++) {
-  rl_glyph_code[RL_MAP_GLYPHS.charCodeAt(i)] = i;
+  rlGlyphCode[RL_MAP_GLYPHS.charCodeAt(i)] = i;
 }
 
 // Action: one integer per component (a MultiDiscrete space)
@@ -178,23 +169,23 @@ export const RL_REWARD = Object.freeze({
   exit: 10, // the level ended: intermission, or a changelevel to another map
   tic: 0, // per tic stepped (a time penalty if negative)
 });
-let rl_obs = new Float32Array(0);
-const rl_d = new Float64Array(RL_MAX_ENTS);
-const rl_id = new Int32Array(RL_MAX_ENTS);
-const rl_cls = new Uint8Array(RL_MAX_ENTS);
-const rl_hp = new Float32Array(RL_MAX_ENTS);
-const rl_pos = new Float32Array(RL_MAX_ENTS * 3);
-let rl_count = 0;
-const rl_eye = new Float32Array(3);
-const rl_end = new Float32Array(3);
+let rlObs = new Float32Array(0);
+const rlD = new Float64Array(RL_MAX_ENTS);
+const rlId = new Int32Array(RL_MAX_ENTS);
+const rlCls = new Uint8Array(RL_MAX_ENTS);
+const rlHp = new Float32Array(RL_MAX_ENTS);
+const rlPos = new Float32Array(RL_MAX_ENTS * 3);
+let rlCount = 0;
+const rlEye = new Float32Array(3);
+const rlEnd = new Float32Array(3);
 
 /** Model name -> rl class (RL_CLASSES index); 0 for models never listed. */
-const rl_model_class = new Map<string, number>();
-const rl_buttons = new Set<string>();
+const rlModelClass = new Map<string, number>();
+const rlButtons = new Set<string>();
 
 // The rl layout for opts { ents, rays, map }: checked, not clamped, so a
 // spec and the vectors it describes always agree
-function Agent_RLLayout(opts: AgentRLOpts): RLLayout {
+function agentRLLayout(opts: AgentRLOpts): RLLayout {
   const ents = opts.ents ?? RL_DEFAULT_ENTS;
   const rays = opts.rays ?? RL_DEFAULT_RAYS;
   const map = opts.map ?? 0;
@@ -212,12 +203,12 @@ function Agent_RLLayout(opts: AgentRLOpts): RLLayout {
   }
   return { ents, rays, map, truth: opts.truth !== false };
 }
-function Agent_RLSize(l: RLLayout): number {
-  return Agent_RLStatusCount() + l.ents * RL_ENT_FIELDS + l.rays +
+function agentRLSize(l: RLLayout): number {
+  return agentRLStatusCount() + l.ents * RL_ENT_FIELDS + l.rays +
     l.map * l.map;
 }
 
-/** The action space in Agent_RLSpec: each slot's name, choices and no-op. */
+/** The action space in agentRLSpec: each slot's name, choices and no-op. */
 export interface AgentRLAction {
   names: string[];
   nvec: number[];
@@ -225,7 +216,7 @@ export interface AgentRLAction {
   noop: number[];
 }
 
-/** The observation's layout, bounds and actions (Agent_RLSpec). */
+/** The observation's layout, bounds and actions (agentRLSpec). */
 export interface AgentRLSpec {
   version: number;
   size: number;
@@ -247,13 +238,13 @@ export interface AgentRLSpec {
  * nvec, and the meaning of each value) and the default reward weights.
  * Adapters build their spaces from it.
  */
-export function Agent_RLSpec(opts: AgentRLOpts = {}): AgentRLSpec {
-  const l = Agent_RLLayout(opts);
-  const size = Agent_RLSize(l);
+export function agentRLSpec(opts: AgentRLOpts = {}): AgentRLSpec {
+  const l = agentRLLayout(opts);
+  const size = agentRLSize(l);
   const fields: Record<string, unknown>[] = [];
   const low: number[] = [], high: number[] = [];
   let off = 0;
-  for (const [name, lo, hi] of Agent_RLStatus()) {
+  for (const [name, lo, hi] of agentRLStatus()) {
     fields.push({ name, offset: off++, size: 1 });
     low.push(lo);
     high.push(hi);
@@ -298,12 +289,12 @@ export function Agent_RLSpec(opts: AgentRLOpts = {}): AgentRLSpec {
     high,
     classes: RL_CLASSES,
     map_glyphs: RL_MAP_GLYPHS,
-    action: Agent_RLAction(),
+    action: agentRLAction(),
     reward: { ...RL_REWARD },
     tics: RL_DEFAULT_TICS,
   };
 }
-function Agent_RLAction(): AgentRLAction {
+function agentRLAction(): AgentRLAction {
   const weapon = game_client_state.agent.rlWeaponValues;
   const values: (readonly (string | number)[])[] = [];
   for (let i = 0; i < RL_ACTION.length; i++) values.push(RL_ACTION[i][1]);
@@ -317,7 +308,7 @@ function Agent_RLAction(): AgentRLAction {
 }
 
 /** The game's content class, else the kinds both QuakeC profiles share. */
-function Agent_RLClassOfKind(kind: string): number {
+function agentRLClassOfKind(kind: string): number {
   const c = game_client_state.agent.rlClass(kind);
   if (c !== 0) return c;
   if (kind === "player") return 2;
@@ -328,19 +319,19 @@ function Agent_RLClassOfKind(kind: string): number {
   if (kind === "teleport") return 15;
   return 16;
 }
-function Agent_RLModelClass(ent: Entity): number {
+function agentRLModelClass(ent: Entity): number {
   const name = ent.model!.name; // callers skip entities with no model
-  let c = rl_model_class.get(name);
+  let c = rlModelClass.get(name);
   if (c === undefined) {
-    const kind = Agent_ModelKind(ent);
-    c = kind === null || kind === "" ? 0 : Agent_RLClassOfKind(kind);
-    rl_model_class.set(name, c);
+    const kind = agentModelKind(ent);
+    c = kind === null || kind === "" ? 0 : agentRLClassOfKind(kind);
+    rlModelClass.set(name, c);
   }
   return c;
 }
 
 // Keeps the k nearest offers, sorted by distance
-function Agent_RLOffer(
+function agentRLOffer(
   k: number,
   id: number,
   cls: number,
@@ -349,31 +340,31 @@ function Agent_RLOffer(
   z: number,
   hp: number,
 ) {
-  const d = Math.hypot(x - rl_eye[0], y - rl_eye[1], z - rl_eye[2]);
-  if (rl_count === k && (k === 0 || d >= rl_d[k - 1])) return;
-  let j = rl_count < k ? rl_count++ : k - 1;
-  for (; j > 0 && rl_d[j - 1] > d; j--) {
-    rl_d[j] = rl_d[j - 1];
-    rl_id[j] = rl_id[j - 1];
-    rl_cls[j] = rl_cls[j - 1];
-    rl_hp[j] = rl_hp[j - 1];
-    rl_pos[j * 3] = rl_pos[j * 3 - 3];
-    rl_pos[j * 3 + 1] = rl_pos[j * 3 - 2];
-    rl_pos[j * 3 + 2] = rl_pos[j * 3 - 1];
+  const d = Math.hypot(x - rlEye[0], y - rlEye[1], z - rlEye[2]);
+  if (rlCount === k && (k === 0 || d >= rlD[k - 1])) return;
+  let j = rlCount < k ? rlCount++ : k - 1;
+  for (; j > 0 && rlD[j - 1] > d; j--) {
+    rlD[j] = rlD[j - 1];
+    rlId[j] = rlId[j - 1];
+    rlCls[j] = rlCls[j - 1];
+    rlHp[j] = rlHp[j - 1];
+    rlPos[j * 3] = rlPos[j * 3 - 3];
+    rlPos[j * 3 + 1] = rlPos[j * 3 - 2];
+    rlPos[j * 3 + 2] = rlPos[j * 3 - 1];
   }
-  rl_d[j] = d;
-  rl_id[j] = id;
-  rl_cls[j] = cls;
-  rl_hp[j] = hp;
-  rl_pos[j * 3] = x;
-  rl_pos[j * 3 + 1] = y;
-  rl_pos[j * 3 + 2] = z;
+  rlD[j] = d;
+  rlId[j] = id;
+  rlCls[j] = cls;
+  rlHp[j] = hp;
+  rlPos[j * 3] = x;
+  rlPos[j * 3 + 1] = y;
+  rlPos[j * 3 + 2] = z;
 }
 
-// The k nearest entities into rl_*: what Agent_Entities lists, without
+// The k nearest entities into rl_*: what agentEntities lists, without
 // allocating
-function Agent_RLGather(k: number, use_truth: boolean) {
-  rl_count = 0;
+function agentRLGather(k: number, useTruth: boolean) {
+  rlCount = 0;
   if (k === 0) return;
   for (let i = 1; i < cl.numEntities; i++) {
     if (i === cl.viewentity) continue;
@@ -381,16 +372,16 @@ function Agent_RLGather(k: number, use_truth: boolean) {
     if (ent === undefined || ent === null || ent.model === null) continue;
     if (ent.msgtime !== cl.mtime[0]) continue; // not in view
     const m = ent.model;
-    const ed = use_truth ? Agent_Edict(i) : null;
+    const ed = useTruth ? agentEdict(i) : null;
     if (m.name.charCodeAt(0) === 42) {
       // '*': a brush entity, known only by its classname
       if (ed === null) continue;
-      const kind = Agent_BrushKind(ed);
+      const kind = agentBrushKind(ed);
       if (kind === undefined) continue;
-      Agent_RLOffer(
+      agentRLOffer(
         k,
         i,
-        Agent_RLClassOfKind(kind),
+        agentRLClassOfKind(kind),
         (ed.v.absmin[0] + ed.v.absmax[0]) / 2,
         (ed.v.absmin[1] + ed.v.absmax[1]) / 2,
         (ed.v.absmin[2] + ed.v.absmax[2]) / 2,
@@ -398,14 +389,14 @@ function Agent_RLGather(k: number, use_truth: boolean) {
       );
       continue;
     }
-    const cls = Agent_RLModelClass(ent);
+    const cls = agentRLModelClass(ent);
     if (cls === 0) continue;
     let hp = -1;
     if (ed !== null && (ed.v.flags & FL_MONSTER) !== 0) {
       if (ed.v.health <= 0) continue; // corpse
       hp = Math.round(ed.v.health);
     }
-    Agent_RLOffer(
+    agentRLOffer(
       k,
       i,
       cls,
@@ -415,16 +406,16 @@ function Agent_RLGather(k: number, use_truth: boolean) {
       hp,
     );
   }
-  if (use_truth) {
+  if (useTruth) {
     for (let i = 1; i < sv.numEdicts; i++) {
-      const ed = Agent_Edict(i);
+      const ed = agentEdict(i);
       if (ed === null) continue;
       const kind = TRIGGER_KINDS[prGetString(ed.v.classname)];
       if (kind === undefined) continue;
-      Agent_RLOffer(
+      agentRLOffer(
         k,
         i,
-        Agent_RLClassOfKind(kind),
+        agentRLClassOfKind(kind),
         (ed.v.absmin[0] + ed.v.absmax[0]) / 2,
         (ed.v.absmin[1] + ed.v.absmax[1]) / 2,
         (ed.v.absmin[2] + ed.v.absmax[2]) / 2,
@@ -434,17 +425,17 @@ function Agent_RLGather(k: number, use_truth: boolean) {
   }
 }
 
-// Fills rl_obs for layout l (zeros before a level is loaded)
-function Agent_RLFill(l: RLLayout): Float32Array {
-  const size = Agent_RLSize(l);
-  if (rl_obs.length !== size) rl_obs = new Float32Array(size);
-  const o = rl_obs;
+// Fills rlObs for layout l (zeros before a level is loaded)
+function agentRLFill(l: RLLayout): Float32Array {
+  const size = agentRLSize(l);
+  if (rlObs.length !== size) rlObs = new Float32Array(size);
+  const o = rlObs;
   o.fill(0);
-  if (Agent_Ready() === false) return o;
+  if (agentReady() === false) return o;
   const me = clEntities[cl.viewentity];
   if (me === undefined || me === null) return o;
   const st = cl.stats;
-  const use_truth = l.truth && sv.active === true;
+  const useTruth = l.truth && sv.active === true;
   const game = game_client_state.agent;
 
   let p = 0;
@@ -472,49 +463,49 @@ function Agent_RLFill(l: RLLayout): Float32Array {
   o[p++] = st[STAT_TOTALSECRETS];
   o[p++] = cl.time;
 
-  rl_eye[0] = me.origin[0];
-  rl_eye[1] = me.origin[1];
-  rl_eye[2] = me.origin[2] + 22; // DEFAULT_VIEWHEIGHT, as Agent_Entities
-  Agent_RLGather(l.ents, use_truth);
+  rlEye[0] = me.origin[0];
+  rlEye[1] = me.origin[1];
+  rlEye[2] = me.origin[2] + 22; // DEFAULT_VIEWHEIGHT, as agentEntities
+  agentRLGather(l.ents, useTruth);
   for (let j = 0; j < l.ents; j++, p += RL_ENT_FIELDS) {
-    if (j >= rl_count) continue; // empty slot: zeros
-    const dx = rl_pos[j * 3] - rl_eye[0];
-    const dy = rl_pos[j * 3 + 1] - rl_eye[1];
-    const dz = rl_pos[j * 3 + 2] - rl_eye[2];
+    if (j >= rlCount) continue; // empty slot: zeros
+    const dx = rlPos[j * 3] - rlEye[0];
+    const dy = rlPos[j * 3 + 1] - rlEye[1];
+    const dz = rlPos[j * 3 + 2] - rlEye[2];
     o[p] = 1;
-    o[p + 1] = rl_cls[j];
+    o[p + 1] = rlCls[j];
     o[p + 2] = dx * cos + dy * sin;
     o[p + 3] = dy * cos - dx * sin;
     o[p + 4] = dz;
-    o[p + 5] = rl_d[j];
+    o[p + 5] = rlD[j];
     // Triggers (exits, teleporters) have no model to see
-    if (rl_cls[j] !== 14 && rl_cls[j] !== 15) {
-      rl_end[0] = rl_pos[j * 3];
-      rl_end[1] = rl_pos[j * 3 + 1];
-      rl_end[2] = rl_pos[j * 3 + 2];
-      o[p + 6] = Agent_WorldTrace(rl_eye, rl_end) === 1 ? 1 : 0;
+    if (rlCls[j] !== 14 && rlCls[j] !== 15) {
+      rlEnd[0] = rlPos[j * 3];
+      rlEnd[1] = rlPos[j * 3 + 1];
+      rlEnd[2] = rlPos[j * 3 + 2];
+      o[p + 6] = agentWorldTrace(rlEye, rlEnd) === 1 ? 1 : 0;
     }
-    o[p + 7] = rl_hp[j];
+    o[p + 7] = rlHp[j];
   }
 
   for (let r = 0; r < l.rays; r++) {
     const a = yaw + r * 2 * Math.PI / l.rays; // counterclockwise: forward, then left
-    rl_end[0] = rl_eye[0] + Math.cos(a) * RL_RANGE;
-    rl_end[1] = rl_eye[1] + Math.sin(a) * RL_RANGE;
-    rl_end[2] = rl_eye[2];
-    o[p++] = Agent_WorldTrace(rl_eye, rl_end) * RL_RANGE;
+    rlEnd[0] = rlEye[0] + Math.cos(a) * RL_RANGE;
+    rlEnd[1] = rlEye[1] + Math.sin(a) * RL_RANGE;
+    rlEnd[2] = rlEye[2];
+    o[p++] = agentWorldTrace(rlEye, rlEnd) * RL_RANGE;
   }
 
   if (l.map > 0) {
-    const n = Agent_MapFill(l.map, l.truth);
+    const n = agentMapFill(l.map, l.truth);
     if (n !== 0) {
       const centre = (n * n - 1) / 2;
       for (let i = 0; i < n * n; i++) {
         o[p + i] = i === centre ?
           RL_MAP_GLYPHS.length - 1 :
-          (map_state[i] & MAP_REACHED) === 0 ?
+          (mapState[i] & MAP_REACHED) === 0 ?
           0 :
-          rl_glyph_code[map_glyph[i]];
+          rlGlyphCode[mapGlyph[i]];
       }
     }
   }
@@ -522,16 +513,16 @@ function Agent_RLFill(l: RLLayout): Float32Array {
 }
 
 /**
- * The rl observation for opts { ents, rays, map, truth } (Agent_RLSpec gives
+ * The rl observation for opts { ents, rays, map, truth } (agentRLSpec gives
  * its layout), without advancing the game or reading the event log. The
  * array is reused by the next rl call: copy it (slice()) to keep it.
  */
-export function Agent_RLObserve(opts: AgentRLOpts = {}): Float32Array {
-  return Agent_RLFill(Agent_RLLayout(opts));
+export function agentRLObserve(opts: AgentRLOpts = {}): Float32Array {
+  return agentRLFill(agentRLLayout(opts));
 }
 
 // Sets the buttons, look and impulse of an rl action vector
-function Agent_RLAct(action: ArrayLike<number>) {
+function agentRLAct(action: ArrayLike<number>) {
   const weapon = game_client_state.agent.rlWeaponValues;
   const n = RL_ACTION.length + 1;
   if (action === null || typeof action !== "object") {
@@ -556,15 +547,15 @@ function Agent_RLAct(action: ArrayLike<number>) {
         (weapon.length - 1),
     );
   }
-  rl_buttons.clear();
-  if (action[0] !== 0) rl_buttons.add(action[0] === 1 ? "forward" : "back");
+  rlButtons.clear();
+  if (action[0] !== 0) rlButtons.add(action[0] === 1 ? "forward" : "back");
   if (action[1] !== 0) {
-    rl_buttons.add(action[1] === 1 ? "moveleft" : "moveright");
+    rlButtons.add(action[1] === 1 ? "moveleft" : "moveright");
   }
-  if (action[4] !== 0) rl_buttons.add("attack");
-  if (action[5] !== 0) rl_buttons.add("jump");
-  if (action[6] !== 0) rl_buttons.add("speed");
-  cl.viewangles[YAW] = Agent_AngleMod(cl.viewangles[YAW] + RL_TURN[action[2]]);
+  if (action[4] !== 0) rlButtons.add("attack");
+  if (action[5] !== 0) rlButtons.add("jump");
+  if (action[6] !== 0) rlButtons.add("speed");
+  cl.viewangles[YAW] = agentAngleMod(cl.viewangles[YAW] + RL_TURN[action[2]]);
   if (RL_LOOK[action[3]] !== 0) {
     cl.viewangles[PITCH] += RL_LOOK[action[3]];
     clClampPitch();
@@ -573,11 +564,11 @@ function Agent_RLAct(action: ArrayLike<number>) {
     const impulses = game_client_state.agent.rlImpulses;
     if (impulses !== null) cmdExecuteString(impulses[chosen], srcCommand);
   }
-  Agent_SetButtons(rl_buttons);
+  agentSetButtons(rlButtons);
 }
 
 /**
- * One rl step (lockstep only): applies an action vector (Agent_RLSpec's
+ * One rl step (lockstep only): applies an action vector (agentRLSpec's
  * action components), runs `tics` tics (default 4) or until the episode
  * ends, and returns { obs, reward, terminated, why, tics }. Buttons stay held
  * between rl steps (the game is frozen between them) and are released when
@@ -585,37 +576,37 @@ function Agent_RLAct(action: ArrayLike<number>) {
  * RL_REWARD) of kills, secrets, health lost, death, the level's end and tics
  * stepped, over this step only, so it never consumes the event log. why says
  * how the episode ended: "died", "level done", "level changed" (to another
- * map) or "level restarted"; "" while it runs. obs is reused (Agent_RLObserve).
+ * map) or "level restarted"; "" while it runs. obs is reused (agentRLObserve).
  */
-export function Agent_RLStep(
+export function agentRLStep(
   action: ArrayLike<number>,
   tics = RL_DEFAULT_TICS,
   opts: AgentRLOpts = {},
 ): Promise<AgentRLResult> {
-  return Agent_Serial(() =>
-    Agent_Rendering(opts.render, () => Agent_RLStepNow(action, tics, opts))
+  return agentSerial(() =>
+    agentRendering(opts.render, () => agentRLStepNow(action, tics, opts))
   );
 }
-async function Agent_RLStepNow(
+async function agentRLStepNow(
   action: ArrayLike<number>,
   tics: number,
   opts: AgentRLOpts,
 ): Promise<AgentRLResult> {
-  if (agent_state.mode !== "lockstep") {
+  if (agentStore.mode !== "lockstep") {
     throw new Error('rl_step needs lockstep mode: attach("lockstep") first');
   }
-  const l = Agent_RLLayout(opts);
+  const l = agentRLLayout(opts);
   if (!Number.isInteger(tics) || tics < 0 || tics > RL_MAX_TICS) {
     throw new Error("rl_step: tics must be an integer 0-" + RL_MAX_TICS);
   }
   const w = opts.reward ?? RL_REWARD;
   const weight = (k: keyof typeof RL_REWARD): number =>
     typeof w[k] === "number" ? w[k] : RL_REWARD[k];
-  if (Agent_Loading()) await Agent_Settle();
-  if (Agent_Ready() === false) throw new Error("rl_step: no game running");
-  Agent_RLAct(action);
+  if (agentLoading()) await agentSettle();
+  if (agentReady() === false) throw new Error("rl_step: no game running");
+  agentRLAct(action);
 
-  const map = Agent_MapName();
+  const map = agentMapName();
   let health = cl.stats[STAT_HEALTH];
   let kills = cl.stats[STAT_MONSTERS];
   let secrets = cl.stats[STAT_SECRETS];
@@ -625,14 +616,14 @@ async function Agent_RLStepNow(
   let why = "";
   let n = 0;
   while (n < tics) {
-    Agent_Tic();
+    agentTic();
     n++;
-    if (Agent_Loading() || Agent_MapName() !== map) {
+    if (agentLoading() || agentMapName() !== map) {
       // The level went away (its stats with it: rewards count to the last
       // tic). A changelevel without intermission (start's exits) ends it
       // too; the same map again is a restart (after death, or a reload).
-      if (Agent_Loading()) await Agent_Settle();
-      if (Agent_MapName() !== map) {
+      if (agentLoading()) await agentSettle();
+      if (agentMapName() !== map) {
         why = "level changed";
         if (intermission === 0) reward += weight("exit");
       } else why = "level restarted";
@@ -658,9 +649,9 @@ async function Agent_RLStepNow(
     if (why !== "") break;
   }
   reward += weight("tic") * n;
-  if (why !== "") Agent_ReleaseButtons();
+  if (why !== "") agentReleaseButtons();
   return {
-    obs: Agent_RLFill(l),
+    obs: agentRLFill(l),
     reward,
     terminated: why !== "",
     why,

@@ -125,30 +125,30 @@ import {
   cdAudioUpdate,
 } from "../platform/browser/audio/cd_audio.ts";
 import {
-  Agent_Attach,
-  Agent_Attack,
-  Agent_CleanText,
-  Agent_Command,
-  Agent_Detach,
-  Agent_Goto,
-  Agent_Help,
-  Agent_Key,
-  Agent_Lockstep,
-  Agent_Menu,
-  Agent_MenuSelect,
-  Agent_Mode,
-  Agent_NewGame,
-  Agent_Observe,
-  Agent_RLObserve,
-  Agent_RLSpec,
-  Agent_RLStep,
-  Agent_ScreenRGBA,
-  Agent_Screenshot,
-  Agent_Step,
-  Agent_TurnTo,
-  Agent_UIText,
-  Agent_Use,
-  Agent_ViewBuffers,
+  agentAttach,
+  agentAttack,
+  agentCleanText,
+  agentCommand,
+  agentDetach,
+  agentGoto,
+  agentHelp,
+  agentKey,
+  agentLockstep,
+  agentMenu,
+  agentMenuSelect,
+  agentMode,
+  agentNewGame,
+  agentObserve,
+  agentRLObserve,
+  agentRLSpec,
+  agentRLStep,
+  agentScreenRGBA,
+  agentScreenshot,
+  agentStep,
+  agentTurnTo,
+  agentUIText,
+  agentUse,
+  agentViewBuffers,
 } from "../core/agent/agent.ts";
 import { d8to24table, vid, vidState } from "../platform/vid_state.ts";
 import type { RendererLike } from "../platform/vid_state.ts";
@@ -208,7 +208,7 @@ export function engineIsPlaying(): boolean {
  */
 function webMcpFrame() {
   // WebMCP checks goto's pos only for its length, so its type is looser than
-  // Agent_Goto's; any page script can pass window.icaro.goto the same
+  // agentGoto's; any page script can pass window.icaro.goto the same
   const result = webMcpSync(window.icaro as WebMCPApi, webmcp.value !== 0);
   if (result === null) return;
   if (result.enabled === false) {
@@ -226,12 +226,12 @@ const a11ySources = {
   menu: () => {
     const client = game_client_state.client;
     const state = client !== null ? client.menuState() : null;
-    const open = Agent_Menu();
+    const open = agentMenu();
     return {
       // A menu without row labels has only its name, in the ui= line
       menu: open !== null ?
         open.menu :
-        /^ui=menu:(\w+)/.exec(Agent_UIText())?.[1] ?? "",
+        /^ui=menu:(\w+)/.exec(agentUIText())?.[1] ?? "",
       cursor: state !== null ? state.cursor : -1,
       grab: state !== null && state.grab,
       rows: open !== null ? open.rows : null,
@@ -251,7 +251,7 @@ const a11ySources = {
     out.totalSecrets = cl.stats[STAT_TOTALSECRETS];
   },
   demo: () => cls.demoplayback === true,
-  clean: Agent_CleanText,
+  clean: agentCleanText,
 };
 
 // The screen reader's view of the game and menus. Set up before the first
@@ -295,40 +295,40 @@ const parms = {
 // window.icaro: the agent API. Always present; it does nothing until called.
 function agentAPI() {
   return Object.freeze({
-    help: () => Agent_Help(),
-    attach: (mode = "lockstep") => Agent_Attach(mode),
-    detach: () => Agent_Detach(),
-    mode: () => Agent_Mode(),
-    new_game: (map = "lq_e1m1", skill = 1) => Agent_NewGame(map, skill),
-    step: (action = {}, tics = 1, opts = {}) => Agent_Step(action, tics, opts),
-    goto: (target: Parameters<typeof Agent_Goto>[0], opts = {}) =>
-      Agent_Goto(target, opts),
-    turn_to: (target: Parameters<typeof Agent_TurnTo>[0], opts = {}) =>
-      Agent_TurnTo(target, opts),
-    attack: (target: Parameters<typeof Agent_Attack>[0], opts = {}) =>
-      Agent_Attack(target, opts),
-    use: (target = null, opts = {}) => Agent_Use(target, opts),
-    observe: (opts = {}) => Agent_Observe(opts),
-    rl_spec: (opts = {}) => Agent_RLSpec(opts),
-    rl_observe: (opts = {}) => Agent_RLObserve(opts),
+    help: () => agentHelp(),
+    attach: (mode = "lockstep") => agentAttach(mode),
+    detach: () => agentDetach(),
+    mode: () => agentMode(),
+    new_game: (map = "lq_e1m1", skill = 1) => agentNewGame(map, skill),
+    step: (action = {}, tics = 1, opts = {}) => agentStep(action, tics, opts),
+    goto: (target: Parameters<typeof agentGoto>[0], opts = {}) =>
+      agentGoto(target, opts),
+    turn_to: (target: Parameters<typeof agentTurnTo>[0], opts = {}) =>
+      agentTurnTo(target, opts),
+    attack: (target: Parameters<typeof agentAttack>[0], opts = {}) =>
+      agentAttack(target, opts),
+    use: (target = null, opts = {}) => agentUse(target, opts),
+    observe: (opts = {}) => agentObserve(opts),
+    rl_spec: (opts = {}) => agentRLSpec(opts),
+    rl_observe: (opts = {}) => agentRLObserve(opts),
     rl_step: (
-      action: Parameters<typeof Agent_RLStep>[0],
-      tics: Parameters<typeof Agent_RLStep>[1],
+      action: Parameters<typeof agentRLStep>[0],
+      tics: Parameters<typeof agentRLStep>[1],
       opts = {},
-    ) => Agent_RLStep(action, tics, opts),
-    cmd: (text: unknown) => Agent_Command(text),
-    key: (name: string, count = 1) => Agent_Key(name, count),
-    menu: (label: unknown) => Agent_MenuSelect(label),
-    menu_rows: () => Agent_Menu(),
+    ) => agentRLStep(action, tics, opts),
+    cmd: (text: unknown) => agentCommand(text),
+    key: (name: string, count = 1) => agentKey(name, count),
+    menu: (label: unknown) => agentMenuSelect(label),
+    menu_rows: () => agentMenu(),
     screenshot: (width = 320) =>
-      Agent_Screenshot(
+      agentScreenshot(
         engineCanvas(),
         drawGetOverlayCanvas(),
         width,
       ),
-    view_buffers: (width = 84, height = 0) => Agent_ViewBuffers(width, height),
+    view_buffers: (width = 84, height = 0) => agentViewBuffers(width, height),
     screen_rgba: (width = 84, height = 0, overlay = true) =>
-      Agent_ScreenRGBA(
+      agentScreenRGBA(
         engineCanvas(),
         overlay === true ? drawGetOverlayCanvas() : null,
         width,
@@ -597,9 +597,9 @@ export async function engineStart(
   window.icaro = agentAPI();
   webMcpFrame();
   a11yStart();
-  if (urlCfg.agent !== null) Agent_Attach(urlCfg.agent);
+  if (urlCfg.agent !== null) agentAttach(urlCfg.agent);
   if (urlCfg.map !== null && roomId === null) {
-    Agent_NewGame(urlCfg.map, urlCfg.skill, urlCfg.listen !== null)
+    agentNewGame(urlCfg.map, urlCfg.skill, urlCfg.listen !== null)
       .catch((e) => console.error(e));
   }
 
@@ -644,8 +644,8 @@ export async function engineStart(
     a11yFrame(timestamp);
 
     // In lockstep the agent runs the frames
-    // (src/core/agent/agent_observe.ts Agent_Step)
-    if (Agent_Lockstep()) return false;
+    // (src/core/agent/agent_observe.ts agentStep)
+    if (agentLockstep()) return false;
 
     return guardedHostFrame(time);
   };

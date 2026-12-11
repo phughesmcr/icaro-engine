@@ -1,4 +1,4 @@
-// Headless benchmark of Nav_Build, the agent API's navigation graph. Also
+// Headless benchmark of navBuild, the agent API's navigation graph. Also
 // hashes the graph (node positions, links and their flags) so a change can be
 // checked byte for byte.
 //
@@ -26,7 +26,7 @@ console.log = () => {};
 console.debug = () => {}; // "backup past 0" from hull traces
 
 // nav.ts first: it must load on its own
-const { Nav_Build } = await import("../../src/core/agent/nav.ts");
+const { navBuild } = await import("../../src/core/agent/nav.ts");
 const { cls } = await import("../../src/core/client/client.ts");
 const { ca_dedicated } = await import("../../src/core/host/client_host.ts");
 
@@ -55,7 +55,7 @@ for (const map of MAPS) {
   let graph = null, cold = 0;
   for (let r = 0; r < RUNS + 1; r++) {
     const t0 = performance.now();
-    graph = Nav_Build(world);
+    graph = navBuild(world);
     const dt = performance.now() - t0;
     if (r === 0) cold = dt;
     else times.push(dt); // the first run is cold (JIT, first allocations)
@@ -64,18 +64,18 @@ for (const map of MAPS) {
   let h = 2166136261;
   for (
     const a of [
-      graph.node_pos.subarray(0, graph.node_count * 3),
-      graph.link_start.subarray(0, graph.node_count + 1),
-      graph.link_to.subarray(0, graph.link_count),
-      graph.link_flags.subarray(0, graph.link_count),
+      graph.nodePos.subarray(0, graph.nodeCount * 3),
+      graph.linkStart.subarray(0, graph.nodeCount + 1),
+      graph.linkTo.subarray(0, graph.linkCount),
+      graph.linkFlags.subarray(0, graph.linkCount),
     ]
   ) h = hashArray(h, a);
 
   results[map] = {
     cold_ms: +cold.toFixed(2),
     build_ms: times.length > 0 ? +median(times).toFixed(2) : 0,
-    nodes: graph.node_count,
-    links: graph.link_count,
+    nodes: graph.nodeCount,
+    links: graph.linkCount,
     hash: h.toString(16),
   };
 }

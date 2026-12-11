@@ -282,7 +282,7 @@ export function scrSetAgentHook(fn: ((str: string) => void) | null): void {
 
 // Web-only: the accessibility mirror's listener, for centerprints and for
 // scrModalMessage's questions (prompt). The agent's hook above is set and
-// cleared by Agent_Attach and Agent_Detach, so it can't be shared
+// cleared by agentAttach and agentDetach, so it can't be shared
 type A11yHook = (str: string, prompt: boolean) => void;
 let scrA11yHook: A11yHook | null = null;
 export function scrSetA11yHook(fn: A11yHook | null): void {

@@ -27,18 +27,18 @@ import { svRecursiveHullCheck, Trace } from "../server/world.ts";
 import { keyState } from "../keys/key_state.ts";
 import type { Vec3Read } from "../common/mathlib.ts";
 import {
-  Agent_BrushKind,
-  Agent_MapName,
+  agentBrushKind,
   type AgentEntities,
   type AgentEntity,
   type AgentLevel,
+  agentMapName,
   type AgentMenu,
   type AgentPlayer,
   type AgentState,
   type AgentUI,
   TRIGGER_KINDS,
 } from "./agent_core.ts";
-import { Agent_Ready, held_buttons } from "./agent_clock.ts";
+import { agentReady, heldButtons } from "./agent_clock.ts";
 
 // OBSERVATIONS
 
@@ -50,7 +50,7 @@ const NO_MENU: ClientMenuState = {
 };
 
 /** The open menu, from the bound game. No game: a menu with nothing in it. */
-export function Agent_MenuState(): ClientMenuState {
+export function agentMenuState(): ClientMenuState {
   const client = game_client_state.client;
   if (client === null) return NO_MENU;
   return client.menuState();
@@ -60,18 +60,18 @@ export function Agent_MenuState(): ClientMenuState {
  * The open menu as text: its name, the cursor and its rows (ids, labels, kinds
  * and values). Null when no menu has the keyboard, or the open one has no rows.
  */
-export function Agent_Menu(): AgentMenu | null {
+export function agentMenu(): AgentMenu | null {
   if (keyState.keyDest !== key_menu) return null;
-  const ms = Agent_MenuState();
+  const ms = agentMenuState();
   if (ms.rows === null) return null;
   return { menu: ms.name, cursor: ms.cursor, rows: ms.rows };
 }
 
 // One line describing what has keyboard focus
-export function Agent_UIText(): string {
+export function agentUIText(): string {
   if (keyState.keyDest === key_menu) {
-    const ms = Agent_MenuState();
-    const open = Agent_Menu();
+    const ms = agentMenuState();
+    const open = agentMenu();
     let s = "ui=menu:" + ms.name;
     if (open !== null) {
       s += " items=[" + open.rows.map((r, i) =>
@@ -90,19 +90,19 @@ export function Agent_UIText(): string {
 }
 
 /** Whether a game is up: what the status line's state= says, or "game" */
-export function Agent_State(): AgentState {
+export function agentState(): AgentState {
   if (cls.demoplayback) return "demo";
   if (cls.state !== ca_connected) return "disconnected";
   if (cls.signon !== SIGNONS || cl.worldmodel === null) return "loading";
   return "game";
 }
 
-/** Agent_UIText's focus and menu, as fields */
-export function Agent_UI(): AgentUI {
+/** agentUIText's focus and menu, as fields */
+export function agentUI(): AgentUI {
   if (keyState.keyDest === key_menu) {
-    // a menu without rows still has its name and cursor, as in Agent_UIText
-    const ms = Agent_MenuState();
-    const menu = Agent_Menu() ??
+    // a menu without rows still has its name and cursor, as in agentUIText
+    const ms = agentMenuState();
+    const menu = agentMenu() ??
       {
         menu: ms.name,
         cursor: ms.cursor,
@@ -118,11 +118,11 @@ export function Agent_UI(): AgentUI {
 }
 
 /** The status line's level facts, as fields; null until a game is up */
-export function Agent_Level(): AgentLevel | null {
-  if (Agent_State() !== "game") return null;
+export function agentLevel(): AgentLevel | null {
+  if (agentState() !== "game") return null;
   const st = cl.stats;
   return {
-    map: Agent_MapName(),
+    map: agentMapName(),
     time: cl.time,
     intermission: cl.intermission !== 0,
     kills: st[STAT_MONSTERS],
@@ -136,13 +136,13 @@ export function Agent_Level(): AgentLevel | null {
  * The status line's player facts, as fields, not rounded; null until a game.
  * With truth and a local server, impulse is the one the game hasn't acted on.
  */
-export function Agent_Player(truth = true): AgentPlayer | null {
-  if (Agent_State() !== "game") return null;
+export function agentPlayer(truth = true): AgentPlayer | null {
+  if (agentState() !== "game") return null;
   const me = clEntities[cl.viewentity];
   if (me === undefined || me === null) return null;
   const st = cl.stats;
   const ed = truth === true && sv.active === true ?
-    Agent_Edict(cl.viewentity) :
+    agentEdict(cl.viewentity) :
     null;
   // impulse and held are filled after the combat fields, so a kept JSON
   // observation lists them last, as it always has. The assertion is the
@@ -175,12 +175,12 @@ export function Agent_Player(truth = true): AgentPlayer | null {
     player.powerups = combat.powerups;
   }
   player.impulse = ed !== null ? ed.v.impulse : null;
-  player.held = [...held_buttons];
+  player.held = [...heldButtons];
   return player;
 }
 
 // Status line: one line of numbers that matter every turn
-export function Agent_StatusText(): string {
+export function agentStatusText(): string {
   if (cls.demoplayback) {
     return 'state=demo (start a game: icaro.new_game("lq_e1m1", 1))';
   }
@@ -192,7 +192,7 @@ export function Agent_StatusText(): string {
   const st = cl.stats;
   const me = clEntities[cl.viewentity];
   const org = me !== undefined && me !== null ? me.origin : null;
-  let s = Agent_MapName() + " t=" + cl.time.toFixed(1);
+  let s = agentMapName() + " t=" + cl.time.toFixed(1);
   if (cl.intermission !== 0) s += " INTERMISSION";
   else if (st[STAT_HEALTH] <= 0) s += " DEAD";
   s += " hp=" + st[STAT_HEALTH];
@@ -212,13 +212,13 @@ export function Agent_StatusText(): string {
 }
 
 // Scratch for the line-of-sight trace (Golden Rule #4)
-const los_trace = new Trace();
-export const los_start = new Float32Array(3);
-const los_end = new Float32Array(3);
-export function Agent_LineOfSight(from: Vec3Read, to: Vec3Read): boolean {
-  return Agent_WorldTrace(from, to) === 1;
+const losTrace = new Trace();
+export const losStart = new Float32Array(3);
+const losEnd = new Float32Array(3);
+export function agentLineOfSight(from: Vec3Read, to: Vec3Read): boolean {
+  return agentWorldTrace(from, to) === 1;
 }
-export function Agent_ModelKind(ent: Entity): string | null {
+export function agentModelKind(ent: Entity): string | null {
   const name = ent.model!.name; // callers skip entities with no model
   if (name.charCodeAt(0) === 42) return null; // '*': brush entity, kind from the server
   const base = name.replace(/^(progs|maps)\//, "").replace(
@@ -229,7 +229,7 @@ export function Agent_ModelKind(ent: Entity): string | null {
 }
 
 // The server's edict for a client entity, when this game runs a local server
-export function Agent_Edict(num: number): Edict | null {
+export function agentEdict(num: number): Edict | null {
   if (sv.active !== true || num >= sv.numEdicts) return null;
   const ed = sv.edicts![num]; // an active server has its edicts
   return ed === undefined || ed === null || ed.free === true ? null : ed;
@@ -237,19 +237,19 @@ export function Agent_Edict(num: number): Edict | null {
 
 /**
  * The nearest entities the client knows about, with the yaw and pitch change
- * that would face each one (so `yaw` can be passed straight to Agent_Step).
+ * that would face each one (so `yaw` can be passed straight to agentStep).
  * With a local server, `truth` adds monster health, brush entity kinds and
  * the level's exits and teleporters.
  */
-export function Agent_Entities(max = 10, truth = true): AgentEntities {
-  if (Agent_Ready() === false) return [];
+export function agentEntities(max = 10, truth = true): AgentEntities {
+  if (agentReady() === false) return [];
   const me = clEntities[cl.viewentity];
   if (me === undefined || me === null) return [];
   const useTruth = truth === true && sv.active === true;
 
-  los_start[0] = me.origin[0];
-  los_start[1] = me.origin[1];
-  los_start[2] = me.origin[2] + 22; // DEFAULT_VIEWHEIGHT
+  losStart[0] = me.origin[0];
+  losStart[1] = me.origin[1];
+  losStart[2] = me.origin[2] + 22; // DEFAULT_VIEWHEIGHT
 
   const list: AgentEntities = [];
   for (let i = 1; i < cl.numEntities; i++) {
@@ -257,26 +257,26 @@ export function Agent_Entities(max = 10, truth = true): AgentEntities {
     const ent = clEntities[i];
     if (ent === undefined || ent === null || ent.model === null) continue;
     if (ent.msgtime !== cl.mtime[0]) continue; // not in the latest update: out of view
-    let kind: string | null | undefined = Agent_ModelKind(ent);
+    let kind: string | null | undefined = agentModelKind(ent);
     if (kind === "") continue;
 
-    const ed = useTruth ? Agent_Edict(i) : null;
+    const ed = useTruth ? agentEdict(i) : null;
     let hp: number | null = null;
     let facing: number | null = null;
     if (kind === null) {
       // Brush entity: report doors, buttons and lifts at their centre
       if (ed === null) continue;
-      kind = Agent_BrushKind(ed);
+      kind = agentBrushKind(ed);
       if (kind === undefined) continue;
-      los_end[0] = (ed.v.absmin[0] + ed.v.absmax[0]) / 2;
-      los_end[1] = (ed.v.absmin[1] + ed.v.absmax[1]) / 2;
-      los_end[2] = (ed.v.absmin[2] + ed.v.absmax[2]) / 2;
+      losEnd[0] = (ed.v.absmin[0] + ed.v.absmax[0]) / 2;
+      losEnd[1] = (ed.v.absmin[1] + ed.v.absmax[1]) / 2;
+      losEnd[2] = (ed.v.absmin[2] + ed.v.absmax[2]) / 2;
     } else {
       // The model's centre: item origins sit on the floor
       const m = ent.model;
-      los_end[0] = ent.origin[0] + (m.mins[0] + m.maxs[0]) / 2;
-      los_end[1] = ent.origin[1] + (m.mins[1] + m.maxs[1]) / 2;
-      los_end[2] = ent.origin[2] + (m.mins[2] + m.maxs[2]) / 2;
+      losEnd[0] = ent.origin[0] + (m.mins[0] + m.maxs[0]) / 2;
+      losEnd[1] = ent.origin[1] + (m.mins[1] + m.maxs[1]) / 2;
+      losEnd[2] = ent.origin[2] + (m.mins[2] + m.maxs[2]) / 2;
       facing = ent.angles[YAW];
       if (ed !== null && (ed.v.flags & FL_MONSTER) !== 0) {
         if (ed.v.health <= 0) continue; // corpse
@@ -284,19 +284,19 @@ export function Agent_Entities(max = 10, truth = true): AgentEntities {
       }
     }
 
-    list.push(Agent_Describe(i, kind, los_end, hp, true, facing));
+    list.push(agentDescribe(i, kind, losEnd, hp, true, facing));
   }
 
   if (useTruth) {
     for (let i = 1; i < sv.numEdicts; i++) {
-      const ed = Agent_Edict(i);
+      const ed = agentEdict(i);
       if (ed === null) continue;
       const kind = TRIGGER_KINDS[prGetString(ed.v.classname)];
       if (kind === undefined) continue;
-      los_end[0] = (ed.v.absmin[0] + ed.v.absmax[0]) / 2;
-      los_end[1] = (ed.v.absmin[1] + ed.v.absmax[1]) / 2;
-      los_end[2] = (ed.v.absmin[2] + ed.v.absmax[2]) / 2;
-      list.push(Agent_Describe(i, kind, los_end, null, false));
+      losEnd[0] = (ed.v.absmin[0] + ed.v.absmax[0]) / 2;
+      losEnd[1] = (ed.v.absmin[1] + ed.v.absmax[1]) / 2;
+      losEnd[2] = (ed.v.absmin[2] + ed.v.absmax[2]) / 2;
+      list.push(agentDescribe(i, kind, losEnd, null, false));
     }
   }
 
@@ -305,17 +305,17 @@ export function Agent_Entities(max = 10, truth = true): AgentEntities {
   if (list.length > max) list.length = max;
   return list;
 }
-export function Agent_Describe(
+export function agentDescribe(
   num: number,
   kind: string | null,
   pos: Vec3Read,
   hp: number | null,
-  check_los: boolean,
+  checkLos: boolean,
   facing: number | null = null,
 ): AgentEntity {
-  const dx = pos[0] - los_start[0];
-  const dy = pos[1] - los_start[1];
-  const dz = pos[2] - los_start[2];
+  const dx = pos[0] - losStart[0];
+  const dy = pos[1] - losStart[1];
+  const dz = pos[2] - losStart[2];
   const flat = Math.hypot(dx, dy);
   let yaw = Math.atan2(dy, dx) * 180 / Math.PI - cl.viewangles[YAW];
   yaw = ((yaw % 360) + 540) % 360 - 180;
@@ -328,7 +328,7 @@ export function Agent_Describe(
     yaw: Math.round(yaw),
     pitch: Math.round(pitch),
     dz: Math.round(dz),
-    visible: check_los ? Agent_LineOfSight(los_start, pos) : null,
+    visible: checkLos ? agentLineOfSight(losStart, pos) : null,
     hp: hp,
     facing: facing === null ? null : (Math.round(facing) % 360 + 360) % 360,
     x: Math.round(pos[0]),
@@ -336,7 +336,7 @@ export function Agent_Describe(
     z: Math.round(pos[2]),
   };
 }
-export function Agent_EntityLine(e: AgentEntity): string {
+export function agentEntityLine(e: AgentEntity): string {
   let s = "#" + e.id + " " + e.kind + " " + e.dist + "u yaw" +
     (e.yaw >= 0 ? "+" : "") + e.yaw;
   if (Math.abs(e.pitch) >= 5) {
@@ -348,18 +348,18 @@ export function Agent_EntityLine(e: AgentEntity): string {
 }
 
 // Fraction of the way from a to b a hull 0 world trace gets (1: clear; 0
-// from inside a wall). Leaves the trace in los_trace.
-export function Agent_WorldTrace(from: Vec3Read, to: Vec3Read): number {
+// from inside a wall). Leaves the trace in losTrace.
+export function agentWorldTrace(from: Vec3Read, to: Vec3Read): number {
   if (cl.worldmodel === null || cl.worldmodel.hulls === undefined) return 1;
-  los_trace.allsolid = false;
-  los_trace.startsolid = false;
-  los_trace.inopen = false;
-  los_trace.inwater = false;
-  los_trace.fraction = 1;
-  los_trace.ent = null;
-  los_trace.endpos[0] = to[0];
-  los_trace.endpos[1] = to[1];
-  los_trace.endpos[2] = to[2];
-  svRecursiveHullCheck(cl.worldmodel.hulls[0], 0, 0, 1, from, to, los_trace);
-  return los_trace.allsolid ? 0 : los_trace.fraction;
+  losTrace.allsolid = false;
+  losTrace.startsolid = false;
+  losTrace.inopen = false;
+  losTrace.inwater = false;
+  losTrace.fraction = 1;
+  losTrace.ent = null;
+  losTrace.endpos[0] = to[0];
+  losTrace.endpos[1] = to[1];
+  losTrace.endpos[2] = to[2];
+  svRecursiveHullCheck(cl.worldmodel.hulls[0], 0, 0, 1, from, to, losTrace);
+  return losTrace.allsolid ? 0 : losTrace.fraction;
 }
