@@ -68,7 +68,6 @@ function player(i) {
 }
 
 function run_qc(i, func) {
-  hostState.hostClient = svs.clients[i];
   qcvm.prGlobalStruct.time = sv.time;
   qcvm.prGlobalStruct.self = prEdictToProg(player(i));
   prExecuteProgram(func);

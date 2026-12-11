@@ -140,11 +140,12 @@ Deno.test("god, notarget and give follow Ironwail on the base's start", async ()
     c.edict = progs.prEdictNum(1);
     // not a guest (hostClientIsGuest): guests get no cheats
     c.privileged = true;
-    hostState.hostClient = c;
     hostState.svPlayer = c.edict;
     const v = c.edict.v;
     const run = (text) =>
-      output(() => cmd.cmdExecuteString(text, cmd_state.srcClient));
+      output(() =>
+        cmd.cmdExecuteString(text, cmd_state.srcClient, { client: c })
+      );
     const has = (flag) => ((v.flags | 0) & flag) !== 0;
 
     v.flags = 0;
@@ -221,7 +222,6 @@ Deno.test("god, notarget and give follow Ironwail on the base's start", async ()
     run("give n 11");
     assertEqual(v.currentammo, 9, "other ammo leaves currentammo");
   } finally {
-    hostState.hostClient = null;
     host.hostShutdownServer(false);
     client.cls.state = oldState;
   }
@@ -419,15 +419,13 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
     c.message.allowoverflow = true;
     c.edict = progs.prEdictNum(1);
     c.netconnection = { connecttime: 0 };
-    hostState.hostClient = c;
     hostState.svPlayer = c.edict;
-    cmd.cmdExecuteString("spawn", cmd_state.srcClient);
+    cmd.cmdExecuteString("spawn", cmd_state.srcClient, { client: c });
     const bytes = Array.from(c.message.data.subarray(0, c.message.cursize))
       .join(",");
     const want = [svc_setangle, 21, 64, 0].join(","); // 30 and 90 degrees
     assertEqual(bytes.includes(want), true, "svc_setangle from v_angle");
   } finally {
-    hostState.hostClient = null;
     host.hostShutdownServer(false);
     client.cls.state = oldState;
     if (oldNavStorage === undefined) {
@@ -519,23 +517,17 @@ Deno.test("game switches on Icaro's base without the registered version", async 
 });
 
 Deno.test("rate sets a client's budget within the clamp (QW SV_Rate_f)", () => {
-  const saved = hostState.hostClient;
   const client = new server.Client();
   client.message.data = client.msgbuf;
   client.message.maxsize = client.msgbuf.length;
-  hostState.hostClient = client;
-  try {
-    assertEqual(client.rate, SV_RATE_DEFAULT, "default");
-    for (
-      const [text, rate] of [["2500", 2500], ["1", 500], ["9999999", 100000]]
-    ) {
-      cmd.cmdExecuteString("rate " + text, cmd_state.srcClient);
-      assertEqual(client.rate, rate, "rate " + text);
-    }
-    assertEqual(client.message.cursize, 0, "setting it says nothing");
-    cmd.cmdExecuteString("rate", cmd_state.srcClient);
-    assert(client.message.cursize > 0, "asking is answered");
-  } finally {
-    hostState.hostClient = saved;
+  assertEqual(client.rate, SV_RATE_DEFAULT, "default");
+  for (
+    const [text, rate] of [["2500", 2500], ["1", 500], ["9999999", 100000]]
+  ) {
+    cmd.cmdExecuteString("rate " + text, cmd_state.srcClient, { client });
+    assertEqual(client.rate, rate, "rate " + text);
   }
+  assertEqual(client.message.cursize, 0, "setting it says nothing");
+  cmd.cmdExecuteString("rate", cmd_state.srcClient, { client });
+  assert(client.message.cursize > 0, "asking is answered");
 });

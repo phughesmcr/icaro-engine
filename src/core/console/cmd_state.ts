@@ -10,6 +10,7 @@
  */
 
 import type { TrustFlags } from "../../platform/trust.ts";
+import type { Client } from "../server/server.ts";
 
 /**
  * Command came in over a net connection as a `clc_stringcmd` (WinQuake `cmd.h`).
@@ -30,10 +31,13 @@ export const srcCommand = 1 as const;
 export type CmdSource = typeof srcClient | typeof srcCommand;
 
 /**
- * Registered console command handler (WinQuake `cmd.h`).
+ * Registered console command handler (WinQuake `cmd.h`). Handlers that need
+ * to know where the command came from, or whose it is, read it from the
+ * context, which stands in for C's `cmd_source` and `host_client` globals. A
+ * handler must not keep the context past its call: it is reused.
  * @see WinQuake/cmd.h xcommand_t
  */
-export type XCommand = () => void;
+export type XCommand = (ctx: CmdExecutionContext) => void;
 
 /** Signature of `cmdAddCommand`, passed into `cvarInit` to avoid an import cycle. */
 export type CmdAddCommand = (
@@ -68,8 +72,20 @@ export interface CmdAlias {
 
 /** Explicit execution context threaded through `cmdExecuteString` and `cvarCommand`. */
 export interface CmdExecutionContext {
-  /** Whether the line came from a remote client (`srcClient`) or local buffer (`srcCommand`). */
+  /**
+   * Whether the line came from a remote client (`srcClient`) or local buffer
+   * (`srcCommand`).
+   * @see WinQuake/cmd.c cmd_source
+   */
   readonly source: CmdSource;
+  /**
+   * The client whose command this is, set when `source` is `srcClient` (the
+   * server's `svExecuteUserCommand`) and null for the console and the
+   * command buffer. A command a client's command runs (an alias, `exec`) has
+   * none.
+   * @see WinQuake/host.c host_client
+   */
+  readonly client: Client | null;
   /** File name or origin label recorded on cvar changes (`"console"`, `"default.cfg"`, etc.). */
   readonly textSource: string;
   /** Web-only: true when the line came from remote `svc_stufftext` or untrusted CSQC. */
@@ -78,18 +94,13 @@ export interface CmdExecutionContext {
   readonly csqcUntrusted: boolean;
 }
 
-/** Shared command and alias tables plus current execution source (WinQuake `cmd.h` / `cmd.c`). */
+/** Shared command and alias tables plus web-only execution state (WinQuake `cmd.h` / `cmd.c`). */
 export interface CmdState {
   /**
    * Aliases keyed by exact name (insertion order is oldest first).
    * @see WinQuake/cmd.c cmd_alias
    */
   cmdAlias: Map<string, CmdAlias>;
-  /**
-   * Where the running command came from: `srcClient` (0) or `srcCommand` (1).
-   * @see WinQuake/cmd.c cmd_source
-   */
-  cmdSource: CmdSource;
   /**
    * Registered commands keyed by exact name (insertion order is oldest first).
    * @see WinQuake/cmd.c cmd_functions
@@ -111,7 +122,6 @@ export interface CmdState {
 export function createCmdState(): CmdState {
   return {
     cmdAlias: new Map(),
-    cmdSource: srcCommand,
     cmdFunctions: new Map(),
     cmdServerText: false,
     cmdTextSource: "console",

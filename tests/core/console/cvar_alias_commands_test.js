@@ -492,32 +492,38 @@ Deno.test("Cvar_Set updates source atomically before autocvar callback and Cvar_
 
 Deno.test("nested Cmd_ExecuteString restores cmd_state cleanly", () => {
   const snapshots = [];
-  cmd.cmdAddCommand("zz_outer_ctx", () => {
+  const outerClient = { name: "outer" };
+  const innerClient = { name: "inner" };
+  cmd.cmdAddCommand("zz_outer_ctx", (ctx) => {
     snapshots.push({
       where: "outer-before",
-      source: cmdState.cmdSource,
+      source: ctx.source,
+      client: ctx.client,
       textSource: cmdState.cmdTextSource,
       fromServer: cmdState.cmdServerText,
       cmdFromServer: cmd.cmdFromServer(),
       cmdTextSource: cmd.cmdTextSource(),
     });
     cmd.cmdExecuteString("zz_inner_ctx", cmd_state.srcClient, {
+      client: innerClient,
       textSource: "inner.cfg",
       fromServer: true,
     });
     snapshots.push({
       where: "outer-after",
-      source: cmdState.cmdSource,
+      source: ctx.source,
+      client: ctx.client,
       textSource: cmdState.cmdTextSource,
       fromServer: cmdState.cmdServerText,
       cmdFromServer: cmd.cmdFromServer(),
       cmdTextSource: cmd.cmdTextSource(),
     });
   });
-  cmd.cmdAddCommand("zz_inner_ctx", () => {
+  cmd.cmdAddCommand("zz_inner_ctx", (ctx) => {
     snapshots.push({
       where: "inner",
-      source: cmdState.cmdSource,
+      source: ctx.source,
+      client: ctx.client,
       textSource: cmdState.cmdTextSource,
       fromServer: cmdState.cmdServerText,
       cmdFromServer: cmd.cmdFromServer(),
@@ -527,6 +533,7 @@ Deno.test("nested Cmd_ExecuteString restores cmd_state cleanly", () => {
 
   try {
     cmd.cmdExecuteString("zz_outer_ctx", cmd_state.srcCommand, {
+      client: outerClient,
       textSource: "outer.cfg",
       fromServer: false,
     });
@@ -554,6 +561,9 @@ Deno.test("nested Cmd_ExecuteString restores cmd_state cleanly", () => {
       "outer-before Cmd_TextSource",
     );
 
+    assertEqual(snapshots[0].client, outerClient, "outer-before client");
+    assertEqual(snapshots[1].client, innerClient, "inner client");
+    assertEqual(snapshots[2].client, outerClient, "outer-after client");
     assertEqual(snapshots[1].source, cmd_state.srcClient, "inner source");
     assertEqual(snapshots[1].textSource, "inner.cfg", "inner textSource");
     assertEqual(snapshots[1].fromServer, true, "inner fromServer");
@@ -590,11 +600,6 @@ Deno.test("nested Cmd_ExecuteString restores cmd_state cleanly", () => {
       "outer-after Cmd_TextSource restored",
     );
 
-    assertEqual(
-      cmdState.cmdSource,
-      cmd_state.srcCommand,
-      "top source restored",
-    );
     assertEqual(
       cmdState.cmdTextSource,
       "console",

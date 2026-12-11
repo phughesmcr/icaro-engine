@@ -539,9 +539,9 @@ export const coop = new Cvar("coop", "0"); // 0 or 1
 export const svs = new ServerStatic(); // persistant server info
 export const sv = new Server(); // local server
 
-// hostClient and svPlayer are hostState's, and the host timing
-// hostTiming's (host_state.ts): those import nothing, so every module can
-// read them.
+// svPlayer is hostState's, and the host timing hostTiming's (host_state.ts):
+// those import nothing, so every module can read them. C's host_client is the
+// client of the command context a handler is given (cmd_state.ts).
 
 serverContext.sv = sv;
 serverContext.svs = svs;
