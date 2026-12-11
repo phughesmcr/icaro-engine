@@ -74,7 +74,7 @@ export function comLoadPackFile(
  * search paths: its loose files, then its `pak0.pak`, `pak1.pak`, ...
  * (Quakespasm-Spiked `common.c` `COM_AddGameDirectory`). Returns the number of
  * paks; a directory with none is mounted too (see `comGameDirPathExists`).
- * @see WinQuake/common.c COM_AddGameDirectory
+ * @see Quakespasm-Spiked Quake/common.c COM_AddGameDirectory
  */
 export function comAddGameDirectory(
   dir: string,
@@ -113,7 +113,7 @@ export function comFindFile(filename: string): ComFile | null {
 
 /**
  * Returns the winning `pathId` for `filename` (`Ironwail` `COM_FileExists`), or `-1` if absent.
- * @see QuakeSpasm Quake/common.c COM_FileExists
+ * @see Ironwail Quake/common.c COM_FileExists
  */
 export function comFileExists(filename: string): number {
   return defaultPakFs.fileExists(filename);
