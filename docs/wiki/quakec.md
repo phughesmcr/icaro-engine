@@ -85,7 +85,8 @@ gives each of the three engines' CSQC symbols a PR or a reason. 29 PRs:
     programs.
 
 MenuQC is a follow-on project. FTE's editor, physics, navmesh, shader scripts
-and debugger, and `js_run_script`, are open questions for the maintainer.
+and debugger are not planned until a mod needs one, and `js_run_script` is
+refused (the design's [Decisions](../design/csqc-full-design.md#decisions)).
 
 ## Decisions
 
