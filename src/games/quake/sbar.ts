@@ -662,6 +662,7 @@ function sbarDrawScrollString(
  * Mirrors Ironwail Mod_SanitizeMapDescription (gl_model.c): removes colors,
  * replaces newlines (and a literal backslash-n) with spaces, collapses runs of
  * spaces and trims both ends.
+ * @see Ironwail Quake/gl_model.c Mod_SanitizeMapDescription
  */
 function sbarSanitizeMapDescription(src: string) {
   let dst = "";

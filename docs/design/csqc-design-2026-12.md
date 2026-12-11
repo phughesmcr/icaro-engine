@@ -242,7 +242,7 @@ The touch controls ask `sbarGetFootprint` where the status bar is; with a
 client program they must not assume the classic one.
 
 Before the calls, set `time`, `frametime`, `cltime`, `clframetime`,
-`player_localentnum` and the other CSQC globals, as `sbarDraw` does in
+`player_localentnum` and the other CSQC globals, as `Sbar_Draw` does in
 Ironwail.
 
 ## Decided on 2026-12-03

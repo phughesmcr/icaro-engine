@@ -1,13 +1,13 @@
 /// <reference lib="dom" />
 // Origin: Ironwail Quake/sbar.c; Ironwail Quake/gl_draw.c
 // the modern HUD (hudstyle 1 and 2):
-// sbarDraw's modern branch, Sbar_DrawInventory2, Sbar_DrawFrags2,
-// sbarDrawSigils and Sbar_DrawSmallNum; drawSubPic and CANVAS_SBAR2 are from
+// Sbar_Draw's modern branch, Sbar_DrawInventory2, Sbar_DrawFrags2,
+// Sbar_DrawSigils and Sbar_DrawSmallNum; drawSubPic and CANVAS_SBAR2 are from
 // Quake/gl_draw.c (Draw_SubPic, GL_SetCanvas).
 //
 // It is laid out on the whole screen (CANVAS_SBAR2), so the sbar2* helpers take
 // canvas coordinates, with Ironwail's +24 on pics and characters (its
-// sbarDrawPic). The scoreboard and the sigils stay on the classic status bar
+// Sbar_DrawPic). The scoreboard and the sigils stay on the classic status bar
 // canvas.
 
 import {
@@ -68,6 +68,7 @@ export const SBAR2_MARGIN_Y = 10;
  * Ironwail CANVAS_SBAR2: CLAMP (1, scr_sbarscale, min (w / 400, h / 225)),
  * in physical pixels per canvas pixel. Deviation: scr_sbarscale 0 (Icaro's
  * automatic default) takes the UI scale, autoScale.
+ * @see Ironwail Quake/gl_draw.c GL_SetCanvas
  */
 export function sbar2CanvasScale(
   sbarscale: number,
@@ -108,7 +109,10 @@ function sbar2DrawString(x: number, y: number, str: string) {
   }
 }
 
-/** Ironwail Sbar_DrawSmallNum: "%3i" of CLAMP (0, num, 999), small digits */
+/**
+ * Ironwail Sbar_DrawSmallNum: "%3i" of CLAMP (0, num, 999), small digits
+ * @see Ironwail Quake/sbar.c Sbar_DrawSmallNum
+ */
 function sbar2DrawSmallNum(x: number, y: number, num: number) {
   const n = num > 0 ? (num < 999 ? Math.trunc(num) : 999) : 0;
   if (n >= 100) sbar2DrawCharacter(x, y, 18 + Math.trunc(n / 100));
@@ -119,6 +123,7 @@ function sbar2DrawSmallNum(x: number, y: number, num: number) {
 /**
  * Ironwail Draw_SubPic: the part of pic at (s, t), sw by th in texture
  * coordinates, drawn into w by h at (x, y), with alpha.
+ * @see Ironwail Quake/gl_draw.c Draw_SubPic
  */
 function sbar2DrawSubPic(
   x: number,
@@ -160,7 +165,10 @@ function sbar2FlashFrame(time: number, active: boolean) {
   return (flashon % 5) + 2;
 }
 
-/** Ironwail Sbar_DrawInventory2 */
+/**
+ * Ironwail Sbar_DrawInventory2
+ * @see Ironwail Quake/sbar.c Sbar_DrawInventory2
+ */
 function sbar2DrawInventory(style: number) {
   const right = _vid.width;
   const bottom = _vid.height;
@@ -345,7 +353,10 @@ function sbar2DrawInventory(style: number) {
   }
 }
 
-/** Ironwail Sbar_DrawFrags2: the frag list down the left side */
+/**
+ * Ironwail Sbar_DrawFrags2: the frag list down the left side
+ * @see Ironwail Quake/sbar.c Sbar_DrawFrags2
+ */
 function sbar2DrawFrags() {
   if (cl.scores.length === 0) return;
   sbarSortFrags();
@@ -479,6 +490,7 @@ function sbar2DrawPicAlpha(
 /**
  * Ironwail Sbar_Draw, modern branch: the HUD itself, for hudstyle 1 and 2.
  * sbarDraw (sbar.ts) calls it, and draws the scoreboard in its place.
+ * @see Ironwail Quake/sbar.c Sbar_Draw
  */
 export function sbar2Draw(style: number): void {
   sbar2SetCanvas();

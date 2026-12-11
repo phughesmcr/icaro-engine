@@ -2,7 +2,7 @@
 // boots on it and reaches the console, with no LibreQuake or id data. Tier 1
 // (pop-less pak, palette, colormap, gfx.wad, conchars, conback, quake.rc), the
 // 2D lumps of step 2 (disc, backtile, net, turtle) and the pictures of step 3
-// (the HUD Sbar_Init loads) must load with nothing missing: any warning or
+// (the HUD sbarInit loads) must load with nothing missing: any warning or
 // Sys_Error fails. The sounds of tiers 1 to 3 (step 4) are found through the
 // booted engine's own search path and read with its getWavInfo; headless has no
 // Web Audio, so none is played. The pak here is booted with Quake's module,

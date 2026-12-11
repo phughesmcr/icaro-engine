@@ -79,7 +79,10 @@ export const HUD_MODERN_CENTERAMMO = 1;
 export const HUD_MODERN_SIDEAMMO = 2;
 export const HUD_QUAKEWORLD = 3;
 
-/** Ironwail SCR_HUDStyle_f: hudstyle as a style, CLAMP (0, val, 3). */
+/**
+ * Ironwail SCR_HUDStyle_f: hudstyle as a style, CLAMP (0, val, 3).
+ * @see Ironwail Quake/gl_screen.c SCR_HUDStyle_f
+ */
 export function scrHudStyle(): number {
   const val = Math.trunc(scr_hudstyle.value);
   if (!(val > 0)) return HUD_CLASSIC;
