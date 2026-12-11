@@ -14,6 +14,7 @@ import {
   cl_nocsqc,
   clCanDrawCSQCHud,
   clCanDrawCSQCScores,
+  clCSQCSignonBegun,
   clDrawCSQCHud,
   clHasCSQCHud,
   clLoadCSProgs,
@@ -46,6 +47,7 @@ import { PROGHEADER_CRC } from "../../../src/core/server/progdefs.ts";
 import {
   K_ALT,
   K_ESCAPE,
+  K_F10,
   K_F11,
   K_F12,
   key_console,
@@ -480,6 +482,78 @@ Deno.test("csqc trust: a remote server's localcmd runs whole lines only", () => 
     true,
   );
   assert(whole.forwarded.includes("say half"), whole.forwarded);
+});
+
+Deno.test("csqc trust: a program's cmd lines wait for begin, the rest runs", () => {
+  const before = cls.message.cursize;
+  const savedSignon = cls.signon;
+  const sent = () => {
+    let text = "";
+    for (let i = before; i < cls.message.cursize; i++) {
+      text += String.fromCharCode(cls.message.data[i]);
+    }
+    return text;
+  };
+  const calls = [
+    ["localcmd", 'bind F10 "impulse 7"\n'],
+    ["localcmd", "cmd csqcping\n"],
+    ["localcmd", "bf;cmd say b\n"],
+  ];
+  try {
+    for (const remote of [false, true]) {
+      cls.signon = 1;
+      cls.message.cursize = before;
+      const at = (fn) => remote ? asRemote(fn) : fn();
+      at(() => {
+        captured(() => {
+          load({ CSQC_Init: calls, CSQC_DrawHud: [] });
+          cbufExecute();
+        });
+        assertEqual(
+          sent(),
+          "",
+          "a cmd line went before begin, remote " + remote,
+        );
+        if (remote === false) {
+          assertEqual(keybindings[K_F10], "impulse 7", "a plain line was held");
+        }
+
+        cls.signon = 3;
+        clCSQCSignonBegun();
+        cbufExecute();
+        const text = sent();
+        const ping = text.indexOf("csqcping");
+        assert(ping >= 0, "csqcping not sent after begin: " + text);
+        assert(
+          text.indexOf("say b") > ping,
+          "held lines out of order: " + text,
+        );
+
+        // sent once; a later cmd goes at once
+        cls.message.cursize = before;
+        clCSQCSignonBegun();
+        cbufExecute();
+        assertEqual(sent(), "", "the held lines were sent twice");
+        clShutdownCSProgs();
+      });
+      cmdExecuteString("unbind F10", srcCommand);
+    }
+
+    // a program unloaded before begin takes its held lines with it
+    cls.signon = 1;
+    cls.message.cursize = before;
+    load({ CSQC_Init: calls, CSQC_DrawHud: [] });
+    clShutdownCSProgs();
+    cls.signon = 3;
+    clCSQCSignonBegun();
+    cbufExecute();
+    assertEqual(sent(), "", "a held line outlived its program");
+  } finally {
+    cls.signon = savedSignon;
+    cls.message.cursize = before;
+    clShutdownCSProgs();
+    cmdExecuteString("unbind F10", srcCommand);
+  }
 });
 
 Deno.test("csqc trust: local at load and at the call, or untrusted", () => {

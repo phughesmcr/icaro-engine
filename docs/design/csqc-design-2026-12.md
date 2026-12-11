@@ -140,7 +140,7 @@ demos). On the player's own server they behave as in Ironwail.
 
 | Builtin or feature | Ironwail                      | Icaro, remote server or demo                                                                                      |
 | ------------------ | ----------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `localcmd` #46     | `Cbuf_AddText`                | whole lines through `cbufAddUntrustedQCText` (`SERVER_OK` only), plus `cmd`, whose text goes only to that server |
+| `localcmd` #46     | `Cbuf_AddText`                | whole lines through `cbufAddUntrustedQCText` (`SERVER_OK` only), plus `cmd`, whose text goes only to that server; a line that runs `cmd` is held until `begin` has been sent, whoever's server it is |
 | `cvar_set` #72     | any cvar                      | `SERVER_OK` cvars only, not saved, restored on disconnect, as a stuffed command                                   |
 | `registercommand`  | adds a command, never removed | refuses existing names; capped; removed at shutdown (deviation, local too); its line goes to `CSQC_ConsoleCommand` |
 | `autocvar_`        | creates the cvar if missing   | the same: an existing cvar is only read; a created one is never saved                                             |
