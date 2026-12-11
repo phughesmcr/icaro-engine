@@ -109,7 +109,7 @@ export function loopConnect(host: string | null): NetSocket | null {
 
   localconnectpending = true;
 
-  if (!loopClient) {
+  if (loopClient === null) {
     loopClient = netNewQSocket(LOOP_DRIVER);
     if (loopClient === null) {
       conPrintf("Loop_Connect: no qsocket available\n");
@@ -123,7 +123,7 @@ export function loopConnect(host: string | null): NetSocket | null {
   loopClient.receiveMessageLength = 0;
   loopClient.canSend = true;
 
-  if (!loopServer) {
+  if (loopServer === null) {
     loopServer = netNewQSocket(LOOP_DRIVER);
     if (loopServer === null) {
       conPrintf("Loop_Connect: no qsocket available\n");
@@ -202,7 +202,7 @@ export function loopGetMessage(sock: NetSocket): NetReceived {
 
 /** @see WinQuake/net_loop.c Loop_SendMessage */
 export function loopSendMessage(sock: NetSocket, data: SizeBufLike): NetSent {
-  if (!sock.driverdata) {
+  if (sock.driverdata === null) {
     return -1;
   }
 
@@ -242,7 +242,7 @@ export function loopSendUnreliableMessage(
   sock: NetSocket,
   data: SizeBufLike,
 ): NetSent {
-  if (!sock.driverdata) {
+  if (sock.driverdata === null) {
     return -1;
   }
 
@@ -276,7 +276,7 @@ export function loopSendUnreliableMessage(
 
 /** @see WinQuake/net_loop.c Loop_CanSendMessage */
 export function loopCanSendMessage(sock: NetSocket): boolean {
-  if (!sock.driverdata) {
+  if (sock.driverdata === null) {
     return false;
   }
   return sock.canSend;

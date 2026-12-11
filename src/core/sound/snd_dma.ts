@@ -972,7 +972,8 @@ function sUpdatePaintedtime(currentTime: number): void {
       continue;
     }
 
-    // ch->pos = sc->loopstart; ch->end = ltime + sc->length - ch->pos;
+    // C sets ch->pos to sc->loopstart and recomputes ch->end; the end here
+    // moves on by whole loops instead
     const looplen = sc.length - sc.loopstart;
     ch.end += Math.ceil((paintedtime - ch.end + 1) / looplen) * looplen;
   }
