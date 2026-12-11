@@ -23,7 +23,7 @@ not inspected (#235 and #238 were not in the list I was given and `gh` shows
 
 Checked at `dev` `eac77a1` (2026-11-28), with the browser notes on findings 7
 and 9 updated at `2e5ee79`, and finding 6's at `8123741`, from
-`../archive/browser-check-2026-11-28.md` (#315, run at `3c2e5e0`), and the notes
+`../browser-check-2026-11-28.md` (#315, run at `3c2e5e0`), and the notes
 on findings 4 and 9 at `409254d`. The rest of this file is the older snapshot.
 
 - Finding 3: Ironwail's builtin set and its `checkextension` answer are ported
@@ -36,14 +36,14 @@ on findings 4 and 9 at `409254d`. The rest of this file is the older snapshot.
   by its PR on one LibreQuake lite map. #315's check compared 0 and 1 on
   `lq_e0m1`, and saw a `lq_e1m1` pool near black with 1. A later comparison of
   the code and map data, with no PR, found that the port matches Ironwail there
-  (follow-up 5 in `../archive/browser-check-2026-11-28.md`'s status; Ironwail
+  (follow-up 5 in `../browser-check-2026-11-28.md`'s status; Ironwail
   wasn't run, and nothing was compared on screen). This changes the matrix's lit
   water row to yes.
 - Finding 4: `headless_host` mounts game directories (#252). `?game=` takes any
   safe directory name and `-quoth` exists (#277). The headless host mounts
   several `-game` directories; a URL names one and the servers take one. Since
   #325 the agent MCP server takes content arguments, several `-game` among them
-  (`../design/agent-interface.md`; no content was played past its first second).
+  (`../../design/agent-interface.md`; no content was played past its first second).
   LibreQuake is the default content as `?base=librequake`, not as an `lq1` game
   directory.
 - LibreQuake section: no pak is tracked (#270). `demo1.dem` (protocol 15),
@@ -221,7 +221,7 @@ moved to 96 to 99 behind a versioned hello.
   `src/gl_model.js` or `src/gl_rsurf.js` at `2798ac9` (searched for `fence`,
   `alphaTest`, name checks; the only `alphaTest` is the sky layer,
   `src/gl_rsurf.js:2524` at `2798ac9`). `r_litwater` is absent (also reported in
-  `docs/audit/client-rendering.md`). `.lit` is done (`src/gl_model.js:1565-1612`
+  `docs/archive/audit/client-rendering.md`). `.lit` is done (`src/gl_model.js:1565-1612`
   at `2798ac9`).
 - Reference: IW `gl_model.c` `Mod_TextureType` (`texname[0] == '{'` returns
   `TEXTYPE_CUTOUT`), `haslitwater` in `Mod_LoadFaces`.

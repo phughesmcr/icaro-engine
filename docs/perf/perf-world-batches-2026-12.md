@@ -4,7 +4,7 @@ A prototype of fewer, larger world batches and what it measured, to decide step
 6.6b of `docs/archive/architecture-phases-2026-12.md` ("Phase 6, decided
 2026-12-02"). It is a snapshot on `dev` `9530f25` (6.4 and 6.5 merged). The
 prototype lives on branch `agent/p6-6a-world-batch-proto-e254aa` (not a PR).
-Baseline numbers are in `docs/perf/perf-baseline-2026-12.md`.
+Baseline numbers are in `docs/archive/perf/perf-baseline-2026-12.md`.
 
 ## Recommendation: go
 

@@ -15,7 +15,7 @@ Reference sources were read at pinned commits. Their citations are
 | `dp`       | `DarkPlacesEngine/DarkPlaces` | `6d754e4372fea51fd97689231ecd2ebcbb4c9ad7` |
 
 The protocol strategy comes from the November audit (PR #251,
-`docs/audit/compat-standard.md` on `agent/audit`), and the engine's direction
+`docs/archive/audit/compat-standard.md` on `agent/audit`), and the engine's direction
 from PR #245 (`docs/vision.md` on `agent/vision-rules`). Neither is on `dev`
 yet.
 

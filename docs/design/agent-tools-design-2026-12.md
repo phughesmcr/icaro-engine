@@ -91,7 +91,7 @@ Outside the window, counted separately:
   headless driver, and its command and cvar diff against Ironwail was one-off
   too.
 - `../archive/rerelease-gaps.md` (throwaway scripts) and
-  `../perf/perf-device-2026-12.md` (one-off probes).
+  `../archive/perf/perf-device-2026-12.md` (one-off probes).
 
 **Limits of the evidence.** No session logged time, so "time saved" below is a
 judgement from counts and from how much each instance had to build. 25 of the

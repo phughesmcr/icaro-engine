@@ -2,7 +2,7 @@
 
 What netplay does before any of 9.8 to 9.15, as measured by the harness
 (`tools/netplay/README.md`) on LibreQuake deathmatch maps. The gaps are the
-design note's (`design/multiplayer-design-2026-12.md`).
+design note's (`archive/multiplayer-design-2026-12.md`).
 
 **Read this first:**
 

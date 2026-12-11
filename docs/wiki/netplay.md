@@ -106,7 +106,7 @@ open questions for the maintainer.
 
 [browser-hosted-rooms](../design/browser-hosted-rooms.md): signalling, NAT
 traversal and listen-server rules.
-[multiplayer-design](../design/multiplayer-design-2026-12.md): the gaps and
+[multiplayer-design](../archive/multiplayer-design-2026-12.md): the gaps and
 audit findings behind the netcode work.
 [netplay-baseline](../netplay-baseline-2026-12.md): method and thresholds; the
 harness is in [its README](../../tools/netplay/README.md).

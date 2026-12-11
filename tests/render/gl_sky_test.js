@@ -1,6 +1,9 @@
 // gl_sky.ts: sky textures, skyboxes and drawing the sky.
 import { assert, assertEqual } from "../support/assert.js";
-import { Image_LoadImage, Image_LoadTGA } from "../../src/core/draw/image.ts";
+import {
+  Image_LoadExternal,
+  Image_LoadTGA,
+} from "../../src/core/draw/image.ts";
 import {
   cubemapOrder,
   skyClearAll,
@@ -391,15 +394,15 @@ addSkyBox("__test_b/b_", 2, { skip: ["up"] });
 
 addSkyBox("__test_c/c_", 2, { sizes: { lf: 1 } });
 
-Deno.test("Image_LoadImage loads name.tga from the search path", () => {
-  const image = Image_LoadImage("gfx/env/__test_a/a_ft");
-  assertEqual(image.width, 2, "width");
-  assertEqual(image.data[0], 4, "ft red");
-  assertEqual(Image_LoadImage("gfx/env/__test_a/a_none"), null, "missing");
-});
+/** The six faces of a box as skyLoadSkyBox reads them */
+function boxFaces(name) {
+  return Promise.all(
+    SUF.map((suf) => Image_LoadExternal("gfx/env/" + name + suf + ".tga")),
+  ).then((images) => skyLoadSkyBoxFaces(name, images));
+}
 
-Deno.test("Sky_LoadSkyBoxFaces orders the faces ft bk up dn rt lf", () => {
-  const loaded = skyLoadSkyBoxFaces("__test_a/a_");
+Deno.test("Sky_LoadSkyBoxFaces orders the faces ft bk up dn rt lf", async () => {
+  const loaded = await boxFaces("__test_a/a_");
   assertEqual(loaded.size, 2, "size");
   const names = ["ft", "bk", "up", "dn", "rt", "lf"];
   for (let i = 0; i < 6; i++) {
@@ -413,11 +416,11 @@ Deno.test("Sky_LoadSkyBoxFaces orders the faces ft bk up dn rt lf", () => {
 
   // a missing face is null (drawn black); none at all, or mixed sizes, give
   // the scrolling sky
-  const partial = skyLoadSkyBoxFaces("__test_b/b_");
+  const partial = await boxFaces("__test_b/b_");
   assertEqual(partial.faces[2], null, "missing up face");
   assertEqual(partial.faces[0][0], 4, "ft still loaded");
-  assertEqual(skyLoadSkyBoxFaces("__test_none/n_"), null, "no faces");
-  assertEqual(skyLoadSkyBoxFaces("__test_c/c_"), null, "mixed sizes");
+  assertEqual(await boxFaces("__test_none/n_"), null, "no faces");
+  assertEqual(await boxFaces("__test_c/c_"), null, "mixed sizes");
 });
 
 Deno.test("Sky_NewMap loads the worldspawn _sky box and resets without one", async () => {

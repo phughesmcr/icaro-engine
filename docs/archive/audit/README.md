@@ -9,7 +9,7 @@ each in its own file:
   strategy.
 - `architecture.md`: layering, build, distribution, TypeScript, code health,
   licensing.
-- `multiplayer-security.md`: netcode, browser hosting, the lobby, the threat
+- `../../audit/multiplayer-security.md`: netcode, browser hosting, the lobby, the threat
   model, and the URL-config design.
 - `client-rendering.md`: rendering, Three.js, performance, input, sound, agent
   access.
@@ -27,9 +27,9 @@ since. An item without one is open or wasn't rechecked. Each PR's limits are in
 its body. Items that are fully done were cut to one line each at `3ab989a`
 (2026-12-02); `git show 3ab989a:docs/audit/README.md` has the full text. This
 status was checked by reading the code; browser results are those of the PRs and
-of `../archive/browser-check-2026-11-27.md`,
-`../archive/browser-check-content-2026-11-27.md` and
-`../archive/browser-check-2026-11-28.md` (#315), and weren't rerun. The last ran
+of `../browser-check-2026-11-27.md`,
+`../browser-check-content-2026-11-27.md` and
+`../browser-check-2026-11-28.md` (#315), and weren't rerun. The last ran
 at `3c2e5e0`: it covers parts of #293–#312, some only with injected, generated
 or faked inputs, and its Not verified section lists gaps. It predates #314,
 #316–#319, #321, #322, #324–#327 and #329–#335; its status lines say what became
@@ -37,7 +37,7 @@ of its follow-ups.
 
 #329–#335 reach the deployed client only with a client redeploy. On 2026-11-29
 the maintainer redeployed both Workers from `dev` `62e731c` (#329–#338) and
-[tested the live site](../archive/live-test-2026-11-29.md): offline start, and a
+[tested the live site](../live-test-2026-11-29.md): offline start, and a
 room between a desktop and a phone on mobile data, with the hidden host, guest
 limits, rejoin and `disconnect` during a rejoin working. TURN use wasn't
 checked. #331's dedicated-server part and #333's headless part run under Deno
@@ -71,7 +71,7 @@ Fixes outside the roadmap:
   model over 32 KiB directly in `maps/` and not named `b_*.bsp` still fails from
   a pak read by HTTP Range or from a Blob.
 - #317 retries a client's rejoin after it leaves to download a map (section 2,
-  and follow-up 1 in `../archive/browser-check-2026-11-28.md`).
+  and follow-up 1 in `../browser-check-2026-11-28.md`).
 - #318 gives `Host_Error`, `Host_EndGame` and `Sys_Error` C-style format
   arguments, so two messages no longer print a literal `%i` and
   `SV_SpawnServer`'s too-many-submodels error gets its numbers; a message with
@@ -86,11 +86,11 @@ Fixes outside the roadmap:
   data (section 1; Ironwail wasn't run).
 
 Decisions so far: 2 (`stuffcmd` trust), 3 (LibreQuake on first run) and 5
-(`THIRD_PARTY.md`) are done. Decision 1 is designed in `../design/protocol-design.md`
+(`THIRD_PARTY.md`) are done. Decision 1 is designed in `../../design/protocol-design.md`
 (#256) and partly built: migration steps 1 to 3 (dispatch tables, the 666 and
 999 demo readers, and the versioned hello with Icaro's svcs moved to 96 to 99;
 #274, #278, #288). Steps 4 to 6, game profiles among them, aren't. Decision 6 is
-planned in `../archive/architecture-plan-2026-11.md` (#260). `gl_model.js` has
+planned in `../architecture-plan-2026-11.md` (#260). `gl_model.js` has
 been split (#280), and the plan's steps 1, a layer checker with a ratchet
 (#295), and 2, deleting unused duplicates (#312), are done, but the three layers
 aren't built.
@@ -218,9 +218,9 @@ days, L a week or more.
 
 - A browser smoke pass on each content set: load, render, a minute of play, save
   and load, a demo. **browser** **Mostly done (#283, #306):**
-  `../archive/browser-check-2026-11-27.md` covers LibreQuake, its download and
+  `../browser-check-2026-11-27.md` covers LibreQuake, its download and
   stored install included, with some checks on retail id1 and Arcane Dimensions.
-  `../archive/browser-check-content-2026-11-27.md` ran retail id1, hipnotic,
+  `../browser-check-content-2026-11-27.md` ran retail id1, hipnotic,
   rogue, Quoth, the rerelease's id1, mg1 and LibreQuake: a minute of agent play
   with `god` on, save and load, any bundled demos (mg1 ships none) and a map
   sweep. All passed; one Quoth map file with no player start stops with a
@@ -233,12 +233,12 @@ days, L a week or more.
   blank 2D canvases (5) by redrawing them on `contextrestored`, but only a
   simulated loss was tested: a real one was never reproduced in Chrome. Agent
   pathing (8) is open. The report wasn't rerun.
-  `../archive/browser-check-2026-11-28.md` (#315) later checked parts of
+  `../browser-check-2026-11-28.md` (#315) later checked parts of
   #293–#312 at `3c2e5e0`, mostly on LibreQuake, with its demos, save and load,
   and a short stretch of play; it didn't load retail id1 or the mission packs.
 - `headless_host` mounts game directories before `Host_Init`, and the MCP server
   takes `-base`, `-rogue`, `-hipnotic`, `-quoth`, `-game` and `-gamedir`
-  (`../design/agent-interface.md`). **Done (#252, #325)**; no content was played past
+  (`../../design/agent-interface.md`). **Done (#252, #325)**; no content was played past
   its first second over MCP.
 - Raise the message and signon limits as QuakeSpasm does. **Done (#262):**
   `MAX_MSGLEN` and `NET_MAXMESSAGE` 64000, `SIGNON_SIZE` 31500; not tried in a
@@ -291,7 +291,7 @@ days, L a week or more.
   - **Done (#303):** lit water (`r_litwater`, default 1), checked in a browser
     on LibreQuake maps only. A near-black `lq_e1m1` pool in #315's check matches
     Ironwail by a code and map-data comparison, not on screen (follow-up 5 in
-    `../archive/browser-check-2026-11-28.md`).
+    `../browser-check-2026-11-28.md`).
   - **Done (#293):** 2PSB, and BSPX's `RGBLIGHTING` lump only; other BSPX lumps
     are ignored. Tested with synthetic maps. #315's check drew a generated
     `RGBLIGHTING` fixture in a browser; no real `RGBLIGHTING` or 2PSB map was
@@ -377,7 +377,7 @@ days, L a week or more.
   disconnect cancels a connect in flight, and a failed connect no longer raises
   the loading plaque. Deno tests with fakes only; #315's dropped guest wasn't
   reproduced and its cause is unknown (follow-up 1 in
-  `../archive/browser-check-2026-11-28.md`).
+  `../browser-check-2026-11-28.md`).
 - TURN credentials last 6 hours, and non-browser clients skip the Origin check.
   S, **read**. **Partly done (#297, #302, #618):** they last 1 hour, a joiner
   renews them and restarts ICE in band, and a live host gets fresh ones for new
@@ -472,7 +472,7 @@ days, L a week or more.
   #368):** at `a04d782` `deno task layers` counts 0 upward imports, 0 imports of
   browser-only modules by core, render or game code, and one static cycle, of 6
   modules in `src/render/` (left for Phase 5 of
-  `../archive/architecture-phases-2026-12.md`). `server/browser_shim.js` is
+  `../architecture-phases-2026-12.md`). `server/browser_shim.js` is
   gone, and `server/game_server.ts`'s module graph has no `three`.
 - `glquake.js` exports `const` copies of live `gl_rmain.js` state; make it
   constants only. M, **read**. **Partly done (#312):** the unused copies, and
@@ -484,7 +484,7 @@ days, L a week or more.
 - Deno Desktop exists from Deno 2.9.0 (the repo pins 2.9.8); CEF is opt-in. A
   one-day spike: how command-line flags reach the app, and whether WebTransport
   works. **read** (docs). **Done (#340):** the spike's verdict is not to ship on
-  Deno 2.9.8 (`../archive/desktop-spike.md`). The desktop host is Electron
+  Deno 2.9.8 (`../desktop-spike.md`). The desktop host is Electron
   instead (`desktop/`, #341).
 - A bundle step. **Done (#332, #334, #338, #341):** the libraries were vendored,
   then `deno task client-build` bundled with `deno bundle` (#338) and then with
@@ -499,7 +499,7 @@ days, L a week or more.
   `<pre>`'s `textContent` (`src/platform/browser/sys_browser.js`), and the
   client has no `innerHTML`; not tried on the deployed client or under its CSP.
 - LibreQuake on first run (decision 3). **Done (#264, #265, #266, #268, #270,
-  #271):** see `../librequake-content.md`; the repository tracks no pak.
+  #271):** see `../../librequake-content.md`; the repository tracks no pak.
 - `THIRD_PARTY.md` (decision 5). S. **Done (#257).**
 
 ## Open PRs this overlaps

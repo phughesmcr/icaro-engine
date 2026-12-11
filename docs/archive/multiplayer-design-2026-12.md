@@ -168,7 +168,7 @@ From `../audit/multiplayer-security.md` (S1 and S4 are done):
   guard are in (#304, #307, #314, #321), measured on desktop Chrome only. No
   phone tried; battery and heat unmeasured.
 - **S3, no permanent servers.** Open by decision ("not now" while on Cloudflare
-  Free, `../audit/README.md`). Options priced in `../archive/always-on-hosting.md`.
+  Free, `audit/README.md`). Options priced in `always-on-hosting.md`.
 - **S5, TURN credentials.** Done (#297, #302, #618) but for the audit's other
   recommendations (one credential per session, a Turnstile token on join, usage
   alerts) and a forged `Origin`, which still gets through.
@@ -184,7 +184,7 @@ From `../audit/multiplayer-security.md` (S1 and S4 are done):
 - **Netcode under loss and latency** was never tested; the audit calls a
   netem-style test "the first thing to do". Nothing has run on a real network,
   NAT or CGNAT, iOS or Safari, a Wi-Fi to cellular switch, or a real phone; no
-  run had more than one real remote client (`../audit/compat-runtime.md`). The
+  run had more than one real remote client (`audit/compat-runtime.md`). The
   guest drop after a `changelevel` download (#315) is unexplained.
 
 Follow-ups left in merged PRs: prefix matching in `SV_ClientCommandAllowed`
@@ -199,17 +199,17 @@ Follow-ups left in merged PRs: prefix matching in `SV_ClientCommandAllowed`
   mobile multiplayer priority 5. No player count or latency target.
 - `../mobile-roadmap.md`: device checks for multiplayer (background for 10 s and
   5 min, Wi-Fi to cellular).
-- `agent-interface.md`: server-only agent tiers would be a wallhack on public
+- `../design/agent-interface.md`: server-only agent tiers would be a wallhack on public
   rooms, so gate them on `sv.active` or a host cvar; bots on the public lobby
   should say they are bots, and the maintainer decides whether to allow them.
-- `agent-tools-design-2026-12.md`: the harness is Phase 9's first step (decision
+- `../design/agent-tools-design-2026-12.md`: the harness is Phase 9's first step (decision
   1). MCP over HTTP is for the play server (`agent_mcp.ts`) only, because it
   listens on the network; the dev server stays on stdio. Its security rules 2, 4
   and 5 constrain the harness: nothing the game or `game_server.ts` reaches
   imports `src/app/dev/`, writes need the process's own server with loopback
   clients only, and nothing listens on the network except Vite and the
   harness's own room, both on `127.0.0.1`.
-- `../archive/always-on-hosting.md` (measured with `tools/room/room_bench.js`): about
+- `always-on-hosting.md` (measured with `tools/room/room_bench.js`): about
   200 MB of memory for 4 players and 350 to 425 MB for 16; 1.3 to 7.3 KB/s down
   per player; a browser host with 7 joiners uploads 30 to 180 KB/s at 20 Hz.
 
@@ -223,7 +223,7 @@ Follow-ups left in merged PRs: prefix matching in `SV_ClientCommandAllowed`
 **Bandwidth, loopback single player.** Through `deno task dev-run`, wrapping the
 loopback driver's sends, walking forward for 720 tics (10 s). This is one
 player, no remote players, with the server ticking every 1/72 s, so it is a
-floor, not a multiplayer number; `../archive/always-on-hosting.md` has the room figures.
+floor, not a multiplayer number; `always-on-hosting.md` has the room figures.
 
 | map                | datagrams | mean B | p50 | p95 | max | reliable | up (moves, B) |
 | ------------------ | --------- | ------ | --- | --- | --- | -------- | ------------- |
@@ -300,7 +300,7 @@ What step 9.5 measures before any fix is chosen (results:
    extrapolation and with drawing one snapshot behind.
 4. **Cost:** bytes per client per second each way and the room's CPU per tick,
    for 2, 4 and 8 clients on a deathmatch map, against
-   `../archive/always-on-hosting.md`.
+   `always-on-hosting.md`.
 
 ## Not checked
 
