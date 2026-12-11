@@ -503,7 +503,10 @@ export function prProgToEdict(e: number): Edict {
   const ed = edicts[e];
   if (
     ed !== undefined || e < edicts.length ||
-    e >= prEdictTable().maxEdicts
+    e >= prEdictTable().maxEdicts ||
+    // not in C: a client program's table grows at spawn only (edAlloc), so a
+    // stray number can't allocate edicts
+    qcvm.edictTable !== null
   ) {
     return ed;
   }

@@ -76,6 +76,7 @@ import {
   OFS_PARM4,
   OFS_PARM5,
   OFS_PARM6,
+  OFS_PARM7,
   OFS_RETURN,
 } from "../progs/pr_comp.ts";
 import {
@@ -109,10 +110,31 @@ import {
   svQcvm,
 } from "../progs/progs_state.ts";
 import { GAME_COOP, GAME_DEATHMATCH } from "../common/protocol_defs.ts";
+import { vectorCopy } from "../common/mathlib.ts";
 import { qAtof } from "../common/parse.ts";
 import { d8to24table } from "../../platform/vid_state.ts";
+import {
+  CSIE_MOUSEABS,
+  inputRegisterPort,
+} from "../../platform/ports/input_port.ts";
 import { comBlockChecksum } from "../common/mdfour.ts";
 import { PROTOCOL_ICARO } from "../common/protocol_defs.ts";
+import {
+  csqcAddEntities,
+  csqcEntRows,
+  csqcEntsClear,
+  csqcEntsInit,
+} from "./cl_csqc_ents.ts";
+import { csqcFxClear, csqcFxRows } from "./cl_csqc_fx.ts";
+import {
+  csqcInputClear,
+  csqcInputFromGlobals,
+  csqcInputInit,
+  csqcInputRows,
+  csqcInputToGlobals,
+  csqcSetCommandFrames,
+  type InputCmd,
+} from "./cl_csqc_input.ts";
 import {
   csqcView,
   csqcViewAddEntities,
@@ -193,6 +215,8 @@ const csqc = {
   parse_print: 0,
   parse_centerprint: 0,
   parse_damage: 0,
+  event_sound: 0,
+  input_frame: 0,
   inputevent: 0,
   cltime: -1,
   clframetime: -1,
@@ -890,7 +914,9 @@ function pfClClearscene(): void {
  */
 function pfClAddentities(): void {
   const mask = prGlobalFloat(OFS_PARM0) | 0;
-  if (mask !== 0) csqcViewAddEntities(mask);
+  if (mask === 0) return;
+  csqcViewAddEntities(mask);
+  csqcAddEntities(mask);
 }
 
 /**
@@ -1242,10 +1268,12 @@ function csqcBuiltins(): Builtin[] {
 
   const table = new Array<Builtin>(MAX_BUILTINS).fill(pf.pfFixme);
   let next = MAX_BUILTINS - 2;
-  for (const [name, func, number] of csqcRows) {
-    const n = number !== 0 ? number : next--;
-    table[n] = func;
-    csqcBuiltinNumbers.set(name, n);
+  for (const rows of [csqcRows, csqcEntRows, csqcFxRows, csqcInputRows]) {
+    for (const [name, func, number] of rows) {
+      const n = number !== 0 ? number : next--;
+      table[n] = func;
+      csqcBuiltinNumbers.set(name, n);
+    }
   }
   csqcBuiltinTable = table;
   return table;
@@ -1378,6 +1406,9 @@ export function clLoadCSProgsFrom(
     csqc.shutdown = csqcFunction("CSQC_Shutdown");
     csqc.consolecommand = csqcFunction("CSQC_ConsoleCommand");
     csqc.parse_print = csqcFunction("CSQC_Parse_Print");
+    csqc.event_sound = csqc.full ? csqcFunction("CSQC_Event_Sound") : 0;
+    // changes a move the server runs: only for the server's own program
+    csqc.input_frame = csqc.full ? csqcFunction("CSQC_Input_Frame") : 0;
     csqc.parse_centerprint = csqcFunction("CSQC_Parse_CenterPrint");
     csqc.parse_damage = csqcFunction("CSQC_Parse_Damage");
     csqc.inputevent = csqcFunction("CSQC_InputEvent");
@@ -1390,6 +1421,8 @@ export function clLoadCSProgsFrom(
     csqc.player_localentnum = csqcFloatGlobal("player_localentnum");
 
     csqcSetWorld();
+    csqcEntsInit();
+    csqcInputInit();
     csqcSetHooks();
 
     const init = csqcFunction("CSQC_Init");
@@ -1484,6 +1517,9 @@ function clClearCSProgs(): void {
   csqc.active = false;
 
   if (clQcvm.progs !== null) prClearProgs(clQcvm);
+  csqcEntsClear();
+  csqcFxClear();
+  csqcInputClear();
   for (const name of csqc.commands) cmdRemoveCommand(name);
   csqc.commands.length = 0;
   csqc.cmdline = "";
@@ -1493,6 +1529,7 @@ function clClearCSProgs(): void {
   csqc.updateview = csqc.updateviewloading = 0;
   csqc.consolecommand = csqc.parse_print = csqc.parse_centerprint = 0;
   csqc.parse_damage = csqc.inputevent = csqc.parse_stuffcmd = 0;
+  csqc.event_sound = csqc.input_frame = 0;
   csqc.full = false;
   csqcSetHooks();
   if (csqc.printbuffer !== "") {
@@ -1518,6 +1555,8 @@ function csqcSetHooks(): void {
     csqcParseCenterPrint :
     null;
   clState.csqcParseDamage = csqc.parse_damage !== 0 ? csqcParseDamage : null;
+  clState.csqcEventSound = csqc.event_sound !== 0 ? csqcEventSound : null;
+  clState.csqcInputFrame = csqc.input_frame !== 0 ? csqcInputFrame : null;
   clState.csqcParseStuffCmd = csqc.parse_stuffcmd !== 0 ?
     csqcParseStuffCmd :
     null;
@@ -1672,6 +1711,47 @@ function csqcParseDamage(
 }
 
 /**
+ * CSQC_Event_Sound(entnum, channel, sample, volume, attenuation, origin,
+ * pitch, flags) for a sound the server sent: true when the program swallowed
+ * it. As in Quakespasm-Spiked the volume is the wire's 0 to 255, the pitch
+ * 100 and the flags the message's mask without its low byte, and `self` is
+ * not set.
+ * @see Quakespasm-Spiked Quake/cl_parse.c CL_ParseStartSoundPacket
+ */
+function csqcEventSound(
+  entnum: number,
+  channel: number,
+  sample: string,
+  volume: number,
+  attenuation: number,
+  origin: Float32Array,
+  flags: number,
+): boolean {
+  if (csqcCanHook(csqc.event_sound) === false) return false;
+
+  prSwitchQCVM(clQcvm);
+  try {
+    prGlobalStruct().time = cl.time;
+    if (csqc.player_localentnum >= 0) {
+      qcvm.prGlobalsFloat[csqc.player_localentnum] = cl.viewentity;
+    }
+    prSetGlobalFloat(OFS_PARM0, entnum);
+    prSetGlobalFloat(OFS_PARM1, channel);
+    prSetGlobalInt(OFS_PARM2, prSetTempString(sample));
+    prSetGlobalFloat(OFS_PARM3, volume);
+    prSetGlobalFloat(OFS_PARM4, attenuation);
+    vectorCopy(origin, prGlobalVector(OFS_PARM5));
+    prSetGlobalFloat(OFS_PARM6, 100);
+    prSetGlobalFloat(OFS_PARM7, flags);
+    prSetGlobalFloat(OFS_RETURN, 0);
+    csqcExecute(csqc.event_sound);
+    return prGlobalFloat(OFS_RETURN) !== 0;
+  } finally {
+    prSwitchQCVM(null);
+  }
+}
+
+/**
  * CSQC_InputEvent(type, key, 0, 0) for a key press or release: true when the
  * program swallowed it
  * @see Quakespasm-Spiked Quake/keys.c CSQC_HandleKeyEvent
@@ -1694,6 +1774,74 @@ function csqcKeyEvent(down: boolean, key: number): boolean {
     prSwitchQCVM(null);
   }
 }
+
+/**
+ * CSQC_Input_Frame: the move the client is about to send, in the program's
+ * `input_*` globals, which it may change; what it leaves is the move. Full
+ * programs only. Quakespasm-Spiked sets no `time` here and sends the view's
+ * angles whatever the program makes of `input_angles`; deviation: both are
+ * set, as FTEQW does, and the program's angles are sent.
+ * @see Quakespasm-Spiked Quake/cl_input.c CL_SendMove
+ * @see FTEQW engine/client/pr_csqc.c CSQC_Input_Frame
+ */
+function csqcInputFrame(cmd: InputCmd): void {
+  if (csqcCanHook(csqc.input_frame) === false) return;
+
+  prSwitchQCVM(clQcvm);
+  try {
+    csqcSetFrame();
+    csqcInputToGlobals(cmd);
+    csqcExecute(csqc.input_frame);
+    csqcInputFromGlobals(cmd);
+  } finally {
+    prSwitchQCVM(null);
+  }
+}
+
+const _cursor = new Float32Array(2);
+
+/**
+ * CSQC_InputEvent for the mouse (types 2 and 3): the move of the mouse in
+ * counts, or the cursor in the 2D surface's own units (width and height are
+ * the CSS size of the pointer's surface). True when the program swallowed it.
+ * @see Quakespasm-Spiked Quake/in_sdl.c IN_MouseMove
+ */
+function csqcMouseEvent(
+  type: number,
+  a: number,
+  b: number,
+  width = 0,
+  height = 0,
+): boolean {
+  if (csqc.full === false || csqcCanHook(csqc.inputevent) === false) {
+    return false;
+  }
+
+  if (type === CSIE_MOUSEABS) {
+    if (width <= 0 || height <= 0) return false;
+    _cursor[0] = (a * drawGetVirtualWidth()) / width;
+    _cursor[1] = (b * drawGetVirtualHeight()) / height;
+    a = _cursor[0];
+    b = _cursor[1];
+  }
+
+  prSwitchQCVM(clQcvm);
+  try {
+    prSetGlobalFloat(OFS_PARM0, type);
+    for (let p = 1; p <= 3; p++) {
+      const v = prGlobalVector(OFS_PARM0 + p * 3);
+      v[0] = p === 1 ? a : p === 2 ? b : 0;
+      v[1] = 0;
+      v[2] = 0;
+    }
+    csqcExecute(csqc.inputevent);
+    return prGlobalFloat(OFS_RETURN) !== 0;
+  } finally {
+    prSwitchQCVM(null);
+  }
+}
+
+inputRegisterPort({ csqcMouse: csqcMouseEvent });
 
 // the calls -- sbar.c Sbar_Draw and Sbar_IntermissionOverlay
 
@@ -1725,6 +1873,7 @@ function csqcSetFrame(): void {
   csqcSetGlobal(csqc.cltime, hostTiming.realtime);
   csqcSetGlobal(csqc.clframetime, hostTiming.hostFrametime);
   csqcSetGlobal(csqc.player_localentnum, cl.viewentity);
+  csqcSetCommandFrames();
   const g = prGlobalStruct();
   g.time = cl.time;
   g.frametime = hostTiming.hostFrametime;

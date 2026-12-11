@@ -14,6 +14,7 @@
 // entity they add.
 
 import type { Renderer } from "../draw/render_port.ts";
+import type { InputCmd } from "./cl_csqc_input.ts";
 
 interface ClState {
   /**
@@ -77,6 +78,28 @@ interface ClState {
     ) => boolean)
     | null;
   /**
+   * Not in C: CSQC_Event_Sound (entity, channel, sample, volume 0 to 255,
+   * attenuation, origin, flags); true when the program swallowed the sound.
+   * @see Quakespasm-Spiked Quake/cl_parse.c CL_ParseStartSoundPacket
+   */
+  /**
+   * Not in C: CSQC_Input_Frame, which sees the move about to be sent and may
+   * change it (cl_input.ts clSendMove).
+   * @see Quakespasm-Spiked Quake/cl_input.c CL_SendMove
+   */
+  csqcInputFrame: ((cmd: InputCmd) => void) | null;
+  csqcEventSound:
+    | ((
+      entnum: number,
+      channel: number,
+      sample: string,
+      volume: number,
+      attenuation: number,
+      origin: Float32Array,
+      flags: number,
+    ) => boolean)
+    | null;
+  /**
    * Not in C: CSQC_Parse_StuffCmd, only for a program that is the server's
    * own (cl_csqc.ts). Takes one stuffed line, newline included, that no
    * command, cvar or alias answers to; true when the program has it.
@@ -105,6 +128,8 @@ export const clState: ClState = {
   csqcParsePrint: null,
   csqcParseCenterPrint: null,
   csqcParseDamage: null,
+  csqcInputFrame: null,
+  csqcEventSound: null,
   csqcParseStuffCmd: null,
   csqcUpdateView: null,
 };

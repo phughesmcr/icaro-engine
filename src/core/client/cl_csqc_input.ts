@@ -1,0 +1,433 @@
+/**
+ * CSQC's input and player physics: the `input_*` globals of the move a
+ * program may change (`CSQC_Input_Frame`) and read back (`getinputstate`),
+ * `runstandardplayerphysics` on the client's own prediction, the cursor
+ * (`setcursormode`, `getcursormode`) and the look's scale
+ * (`setsensitivityscaler`).
+ *
+ * Every builtin runs with the client's VM active (`prSwitchQCVM`). The
+ * hooks that call into the program (the frame, the mouse) are in cl_csqc.ts.
+ * Deviations from Quakespasm-Spiked, each noted where it is: the program's
+ * angles reach the wire, the physics run on the standard player hull, and
+ * the cursor's `effective` mode is its request.
+ *
+ * Origin: Quakespasm-Spiked Quake/pr_ext.c; Quakespasm-Spiked Quake/cl_input.c
+ *
+ * @module
+ */
+import { inputRegisterPort } from "../../platform/ports/input_port.ts";
+import { vectorCopy } from "../common/mathlib.ts";
+import { hostTiming } from "../host/host_state.ts";
+import { CONTENTS_EMPTY } from "../model/bspfile.ts";
+import {
+  DEF_SAVEGLOBAL,
+  ev_ext_integer,
+  ev_float,
+  ev_vector,
+  OFS_PARM0,
+  OFS_RETURN,
+} from "../progs/pr_comp.ts";
+import { edFindGlobal } from "../progs/pr_edict.ts";
+import {
+  prGlobalFloat,
+  prGlobalInt,
+  prGlobalVector,
+  prProgToEdict,
+  prSetGlobalFloat,
+  prSetGlobalInt,
+} from "../progs/progs.ts";
+import { type Builtin, prGlobalStruct, qcvm } from "../progs/progs_state.ts";
+import {
+  FL_ONGROUND,
+  MOVETYPE_BOUNCE,
+  MOVETYPE_FLY,
+  MOVETYPE_NOCLIP,
+  MOVETYPE_TOSS,
+  MOVETYPE_WALK,
+} from "../server/server.ts";
+import { cl } from "./client.ts";
+import {
+  clGetFrame,
+  clGetIncomingSequence,
+  clGetOutgoingSequence,
+  clRunPlayerPhysics,
+  PlayerState,
+} from "./cl_pred.ts";
+import {
+  BUTTON_JUMP,
+  PM_MOVETYPE_FLY,
+  PM_MOVETYPE_NOCLIP,
+  PM_MOVETYPE_WALK,
+  type PmUsercmd,
+} from "./pmove.ts";
+
+/** The slots a frame is kept in (cl_pred.ts UPDATE_BACKUP) */
+const FRAMES = 64;
+
+/** `.pmove_flags`: the jump button is still held from the last move */
+const PMF_JUMP_HELD = 1;
+
+/**
+ * What a program may change in a move: Quakespasm-Spiked's usercmd as the
+ * `input_*` globals hold it
+ * @see Quakespasm-Spiked Quake/client.h usercmd_t
+ */
+export interface InputCmd {
+  /** the move's sequence number, as the server numbers it */
+  sequence: number;
+  /** cl.time when it was made */
+  servertime: number;
+  /** its length in seconds */
+  timelength: number;
+  forwardmove: number;
+  sidemove: number;
+  upmove: number;
+  angles: Float32Array;
+  buttons: number;
+  impulse: number;
+}
+
+export function newInputCmd(): InputCmd {
+  return {
+    sequence: 0,
+    servertime: 0,
+    timelength: 0,
+    forwardmove: 0,
+    sidemove: 0,
+    upmove: 0,
+    angles: new Float32Array(3),
+    buttons: 0,
+    impulse: 0,
+  };
+}
+
+/** What the program asked of the cursor and the look; reset with the program */
+export const csqcInput = {
+  /** `setcursormode`: the program holds the cursor */
+  cursor: false,
+  /** `setsensitivityscaler`: `cl.csqc_sensitivity` */
+  sensitivity: 1,
+};
+
+/** The offsets of the program's `input_*` globals, -1 where it has none */
+const g = {
+  sequence: -1,
+  servertime: -1,
+  timelength: -1,
+  movevalues: -1,
+  angles: -1,
+  buttons: -1,
+  impulse: -1,
+  weapon: -1,
+  weaponIsInt: false,
+  clientcommandframe: -1,
+  servercommandframe: -1,
+};
+
+/** The offset of the active VM's global name when it is one of types, or -1 */
+function globalOfs(name: string, ...types: number[]): number {
+  const d = edFindGlobal(name);
+  return d !== null && types.includes(d.type & ~DEF_SAVEGLOBAL) ? d.ofs : -1;
+}
+
+/** Finds the program's globals; the client's VM is active */
+export function csqcInputInit(): void {
+  g.sequence = globalOfs("input_sequence", ev_float);
+  g.servertime = globalOfs("input_servertime", ev_float);
+  g.timelength = globalOfs("input_timelength", ev_float);
+  g.movevalues = globalOfs("input_movevalues", ev_vector);
+  g.angles = globalOfs("input_angles", ev_vector);
+  g.buttons = globalOfs("input_buttons", ev_float);
+  g.impulse = globalOfs("input_impulse", ev_float);
+  // an int in Quakespasm-Spiked, a float in the others
+  g.weapon = globalOfs("input_weapon", ev_float, ev_ext_integer);
+  g.weaponIsInt = g.weapon >= 0 &&
+    (edFindGlobal("input_weapon")!.type & ~DEF_SAVEGLOBAL) === ev_ext_integer;
+  g.clientcommandframe = globalOfs("clientcommandframe", ev_float);
+  g.servercommandframe = globalOfs("servercommandframe", ev_float);
+  csqcInput.cursor = false;
+  csqcInput.sensitivity = 1;
+}
+
+/** Forgets the program's cursor and look scale: it has gone, or the map has */
+export function csqcInputClear(): void {
+  csqcInput.cursor = false;
+  csqcInput.sensitivity = 1;
+}
+
+/**
+ * Sets clientcommandframe and servercommandframe: the next move's sequence
+ * and the newest the server has acknowledged. The client's VM is active.
+ * @see FTEQW engine/client/pr_csqc.c CSQC_Input_Frame
+ */
+export function csqcSetCommandFrames(): void {
+  const f = qcvm.prGlobalsFloat;
+  if (g.clientcommandframe >= 0) {
+    f[g.clientcommandframe] = clGetOutgoingSequence();
+  }
+  if (g.servercommandframe >= 0) {
+    f[g.servercommandframe] = clGetIncomingSequence();
+  }
+}
+
+/**
+ * The move into the `input_*` globals
+ * @see Quakespasm-Spiked Quake/pr_ext.c PR_GetSetInputs
+ */
+export function csqcInputToGlobals(c: InputCmd): void {
+  const f = qcvm.prGlobalsFloat;
+  if (g.sequence >= 0) f[g.sequence] = c.sequence;
+  if (g.servertime >= 0) f[g.servertime] = c.servertime;
+  if (g.timelength >= 0) f[g.timelength] = c.timelength;
+  if (g.movevalues >= 0) {
+    const v = prGlobalVector(g.movevalues);
+    v[0] = c.forwardmove;
+    v[1] = c.sidemove;
+    v[2] = c.upmove;
+  }
+  if (g.angles >= 0) vectorCopy(c.angles, prGlobalVector(g.angles));
+  if (g.buttons >= 0) f[g.buttons] = c.buttons;
+  if (g.impulse >= 0) f[g.impulse] = c.impulse;
+  // there is no weapon in Icaro's move
+  if (g.weapon >= 0) {
+    if (g.weaponIsInt) prSetGlobalInt(g.weapon, 0);
+    else f[g.weapon] = 0;
+  }
+}
+
+/**
+ * The `input_*` globals back into the move, the program's changes included.
+ * Only what the wire carries is read: the sequence, the server time and the
+ * length are the engine's.
+ * @see Quakespasm-Spiked Quake/pr_ext.c PR_GetSetInputs
+ */
+export function csqcInputFromGlobals(c: InputCmd): void {
+  const f = qcvm.prGlobalsFloat;
+  if (g.movevalues >= 0) {
+    const v = prGlobalVector(g.movevalues);
+    c.forwardmove = v[0];
+    c.sidemove = v[1];
+    c.upmove = v[2];
+  }
+  if (g.angles >= 0) vectorCopy(prGlobalVector(g.angles), c.angles);
+  if (g.buttons >= 0) c.buttons = f[g.buttons] | 0;
+  if (g.impulse >= 0) c.impulse = f[g.impulse] | 0;
+}
+
+// the builtins
+
+/** The edict a parameter holds; the program's own table is the active one */
+function edictParm(ofs: number) {
+  return prProgToEdict(prGlobalInt(ofs));
+}
+
+const _pending = newInputCmd();
+
+/**
+ * getinputstate #345: (sequence) copies the move of that sequence into the
+ * `input_*` globals, 1 if there is one: a move the engine still holds (the
+ * last 64) or the one in the making.
+ *
+ * Icaro takes the move once a tick, so the one in the making is built as
+ * FTEQW does: the newest move's keys, the view's angles and the time since
+ * it was sent.
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_cs_getinputstate
+ * @see FTEQW engine/client/pr_csqc.c PF_cs_getinputstate
+ */
+function pfGetinputstate(): void {
+  const seq = prGlobalFloat(OFS_PARM0) | 0;
+  const out = clGetOutgoingSequence();
+  let valid = false;
+  const c = _pending;
+
+  if (seq === out) {
+    // the move that has not been made
+    const last = clGetFrame(out - 1);
+    if (out > 0 && last.sequence === out - 1) {
+      c.sequence = seq;
+      c.servertime = cl.time;
+      c.timelength = Math.max(0, hostTiming.realtime - last.senttime);
+      c.forwardmove = last.cmd.forwardmove;
+      c.sidemove = last.cmd.sidemove;
+      c.upmove = last.cmd.upmove;
+      vectorCopy(cl.viewangles, c.angles);
+      c.buttons = last.cmd.buttons;
+      c.impulse = 0;
+      valid = true;
+    }
+  } else if (seq < out && out - seq <= FRAMES) {
+    const frame = clGetFrame(seq);
+    if (frame.sequence === seq) {
+      c.sequence = seq;
+      c.servertime = frame.servertime;
+      c.timelength = frame.cmd.msec / 1000;
+      c.forwardmove = frame.cmd.forwardmove;
+      c.sidemove = frame.cmd.sidemove;
+      c.upmove = frame.cmd.upmove;
+      vectorCopy(frame.sentAngles, c.angles);
+      c.buttons = frame.cmd.buttons;
+      c.impulse = frame.impulse;
+      valid = true;
+    }
+  }
+
+  if (valid) csqcInputToGlobals(c);
+  prSetGlobalFloat(OFS_RETURN, valid ? 1 : 0);
+}
+
+const _from = new PlayerState();
+const _to = new PlayerState();
+const _cmd: PmUsercmd = {
+  msec: 0,
+  angles: new Float32Array(3),
+  forwardmove: 0,
+  sidemove: 0,
+  upmove: 0,
+  buttons: 0,
+};
+
+/**
+ * runstandardplayerphysics #347: (entity) runs one move of the client's
+ * player physics, the `input_*` move, on the entity's origin and velocity,
+ * and puts the result back, `.pmove_flags` and the ground flag with it.
+ *
+ * It is the physics the client predicts with (`cl_nqpmove`: NetQuake's by
+ * default), so a program's prediction matches the server's. Deviations from
+ * Quakespasm-Spiked's `PF_both_pmove`: the hull is the standard player's
+ * whatever the entity's box, the program's own entities aren't in the way,
+ * and nothing is touched, nor is the entity linked again (the program
+ * moves it with `setorigin`).
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_cs_pmove
+ */
+function pfRunstandardplayerphysics(): void {
+  const ed = edictParm(OFS_PARM0);
+  const v = ed.v;
+
+  // QSS's mapping of the movetype; nothing else moves
+  let movetype: number;
+  let dead = false;
+  switch (v.movetype) {
+    case MOVETYPE_WALK:
+      movetype = PM_MOVETYPE_WALK;
+      break;
+    case MOVETYPE_TOSS:
+    case MOVETYPE_BOUNCE:
+      movetype = PM_MOVETYPE_WALK;
+      dead = true;
+      break;
+    case MOVETYPE_FLY:
+      movetype = PM_MOVETYPE_FLY;
+      break;
+    case MOVETYPE_NOCLIP:
+      movetype = PM_MOVETYPE_NOCLIP;
+      break;
+    default:
+      return;
+  }
+
+  const flagsField = qcvm.extfields.pmove_flags;
+  const pmoveFlags = flagsField >= 0 ? ed._floatView[flagsField] | 0 : 0;
+  const flags = v.flags | 0;
+
+  const from = _from;
+  vectorCopy(v.origin, from.origin);
+  vectorCopy(v.velocity, from.velocity);
+  from.onground = (flags & FL_ONGROUND) !== 0;
+  // a held jump is not repeated until it is let go
+  from.oldbuttons = (pmoveFlags & PMF_JUMP_HELD) !== 0 ? BUTTON_JUMP : 0;
+  from.waterjumptime = Math.max(0, v.teleport_time - prGlobalStruct().time);
+  from.weaponframe = 0;
+  from.waterlevel = -1; // recomputed from the origin
+  from.watertype = CONTENTS_EMPTY;
+  from.onladder = false;
+  from.entangles.fill(0);
+  from.oldorigin.fill(0);
+  from.nqvalid = false;
+  from.movedir.fill(0);
+  from.teleporttime = 0;
+  from.punchangle.fill(0);
+  from.movertime = 0;
+  vectorCopy(from.origin, from.oldorigin);
+
+  const c = _cmd;
+  const f = qcvm.prGlobalsFloat;
+  c.msec = g.timelength >= 0 ? f[g.timelength] * 1000 : 0;
+  if (g.angles >= 0) vectorCopy(prGlobalVector(g.angles), c.angles);
+  else c.angles.fill(0);
+  if (g.movevalues >= 0) {
+    const m = prGlobalVector(g.movevalues);
+    c.forwardmove = m[0];
+    c.sidemove = m[1];
+    c.upmove = m[2];
+  } else {
+    c.forwardmove = c.sidemove = c.upmove = 0;
+  }
+  c.buttons = g.buttons >= 0 ? f[g.buttons] | 0 : 0;
+
+  // nothing to run, or no length to run it for
+  if (!(c.msec > 0)) return;
+
+  clRunPlayerPhysics(from, _to, c, movetype, dead);
+
+  vectorCopy(_to.origin, v.origin);
+  vectorCopy(_to.velocity, v.velocity);
+  v.flags = _to.onground ? flags | FL_ONGROUND : flags & ~FL_ONGROUND;
+  if (_to.waterlevel >= 0) v.waterlevel = _to.waterlevel;
+  v.watertype = _to.watertype;
+  if (flagsField >= 0) {
+    const held = (_to.oldbuttons & BUTTON_JUMP) !== 0;
+    ed._floatView[flagsField] = held ?
+      pmoveFlags | PMF_JUMP_HELD :
+      pmoveFlags & ~PMF_JUMP_HELD;
+  }
+}
+
+/**
+ * setcursormode #343: (use, [image, [hotspot, [scale]]]) has the program hold
+ * the cursor, shown and unlocked from the game, until it asks otherwise or
+ * unloads. The cursor's image is not drawn (the browser's own is).
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_cl_setcursormode
+ */
+function pfSetcursormode(): void {
+  csqcInput.cursor = prGlobalFloat(OFS_PARM0) !== 0;
+}
+
+/**
+ * getcursormode: (effective) whether the program holds the cursor.
+ * Deviation: `effective` is not told apart. FTEQW answers whether the
+ * mouse is free then; so does the request here, which the browser grants
+ * on the next move.
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_cl_getcursormode
+ */
+function pfGetcursormode(): void {
+  prSetGlobalFloat(OFS_RETURN, csqcInput.cursor ? 1 : 0);
+}
+
+/**
+ * setsensitivityscaler #346: (scale) the look's scale until the program
+ * changes it or the map ends. The mouse, the sticks and a touch's drag are
+ * scaled; the keys are not.
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_cl_setsensitivity
+ */
+function pfSetsensitivityscaler(): void {
+  const scale = prGlobalFloat(OFS_PARM0);
+  // a negative scale would turn the view the other way; QSS trusts the
+  // program, and so does this for a finite one
+  csqcInput.sensitivity = Number.isFinite(scale) ? scale : 1;
+}
+
+// the platform's view of the above
+inputRegisterPort({
+  csqcSensitivity: () => csqcInput.sensitivity,
+  csqcCursor: () => csqcInput.cursor,
+});
+
+/** @see csqcRows in cl_csqc.ts: number 0 binds by name */
+export const csqcInputRows: [string, Builtin, number][] = [
+  ["setcursormode", pfSetcursormode, 343],
+  ["getcursormode", pfGetcursormode, 0],
+  ["getinputstate", pfGetinputstate, 345],
+  ["setsensitivityscaler", pfSetsensitivityscaler, 346],
+  ["setsensitivityscale", pfSetsensitivityscaler, 0],
+  ["runstandardplayerphysics", pfRunstandardplayerphysics, 347],
+];

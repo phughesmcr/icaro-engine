@@ -74,7 +74,10 @@ import { clState } from "../../core/client/cl_state.ts";
 import { modForName } from "../../core/model/model.ts";
 import type { Model } from "../../core/model/mod_types.ts";
 import type { Sfx } from "../../core/sound/sound.ts";
-import type { TempEntities } from "../../core/game/game_module.ts";
+import type {
+  TempEntities,
+  TempEntityArgs,
+} from "../../core/game/game_module.ts";
 
 /** @see WinQuake/cl_tent.c num_temp_entities */
 let numTempEntities = 0;
@@ -105,25 +108,18 @@ export function clInitTEnts(): void {
   clSfxRExp3 = sPrecacheSound("weapons/r_exp3.wav");
 }
 
-/** @see WinQuake/cl_tent.c CL_ParseBeam */
-function clParseBeam(
+/**
+ * Starts or refreshes a beam of this owner.
+ * @see WinQuake/cl_tent.c CL_ParseBeam
+ */
+function clAddBeam(
   m: Model | null,
   trailName: string,
   impactName: string,
+  ent: number,
+  start: Float32Array,
+  end: Float32Array,
 ) {
-  const start = new Float32Array(3);
-  const end = new Float32Array(3);
-
-  const ent = msgReadShort();
-
-  start[0] = msgReadCoord();
-  start[1] = msgReadCoord();
-  start[2] = msgReadCoord();
-
-  end[0] = msgReadCoord();
-  end[1] = msgReadCoord();
-  end[2] = msgReadCoord();
-
   // cl_tent.c CL_ParseBeam: b->endtime = cl.time + 0.2. Prediction runs
   // on its own clock and leaves cl.time alone, so the C timing works.
   const beamTime = cl.time;
@@ -202,257 +198,363 @@ function darkPlaces(
   conPrintf("CL_ParseTEnt: TEDP_" + name.slice(3) + " unavailable\n");
 }
 
+/** A tink or a ricochet at a spike's impact */
+function clSpikeSound(pos: Float32Array) {
+  if (Math.random() * 5 | 0) {
+    sStartSound(-1, 0, clSfxTink1, pos, 1, 1);
+  } else {
+    const rnd = Math.random() * 4 | 0; // rand() & 3: ric3 on 0 and 3
+    if (rnd === 1) {
+      sStartSound(-1, 0, clSfxRic1, pos, 1, 1);
+    } else if (rnd === 2) {
+      sStartSound(-1, 0, clSfxRic2, pos, 1, 1);
+    } else {
+      sStartSound(-1, 0, clSfxRic3, pos, 1, 1);
+    }
+  }
+}
+
+/** A rocket's light */
+function clExplosionLight(a: TempEntityArgs) {
+  const dl = clAllocDlight(0);
+  vectorCopy(a.pos, dl.origin);
+  dl.radius = 350;
+  dl.die = cl.time + 0.5;
+  dl.decay = 300;
+  if (a.hasRgb) {
+    // twice the value, as DarkPlaces expects (Quakespasm-Spiked)
+    for (let i = 0; i < 3; i++) dl.color[i] = a.rgb[i] * 2;
+  }
+}
+
+/**
+ * Draws the temp entity of this `te_*` name, as the wire message of its type
+ * does (the same particles, sound and light); false for a name the game has
+ * none of. The CSQC builtins call it with their arguments.
+ * @see Quakespasm-Spiked Quake/cl_tent.c CL_ParseTEnt
+ */
+export function clSpawnTEnt(name: string, a: TempEntityArgs): boolean {
+  const pos = a.pos;
+  switch (name) {
+    case "te_wizspike": // spike hitting wall
+      if (!scripted(name, pos)) {
+        clParticles.runParticleEffect(pos, vec3Origin, 20, 30);
+      }
+      sStartSound(-1, 0, clSfxWizhit, pos, 1, 1);
+      return true;
+
+    case "te_knightspike": // spike hitting wall
+      if (!scripted(name, pos)) {
+        clParticles.runParticleEffect(pos, vec3Origin, 226, 20);
+      }
+      sStartSound(-1, 0, clSfxKnighthit, pos, 1, 1);
+      return true;
+
+    case "te_spikequad":
+    case "te_spike": // spike hitting wall
+      if (!scripted(name, pos)) {
+        clParticles.runParticleEffect(pos, vec3Origin, 0, 10);
+      }
+      clSpikeSound(pos);
+      return true;
+
+    case "te_superspikequad":
+    case "te_superspike": // super spike hitting wall
+      if (!scripted(name, pos)) {
+        clParticles.runParticleEffect(pos, vec3Origin, 0, 20);
+      }
+      clSpikeSound(pos);
+      return true;
+
+    case "te_gunshotquad":
+    case "te_gunshot": // bullet hitting wall
+      if (!scripted(name, pos, a.count)) {
+        clParticles.runParticleEffect(pos, vec3Origin, 0, a.count);
+      }
+      return true;
+
+    case "te_explosionquad":
+    case "te_explosion": // rocket explosion
+      if (!scripted(name, pos)) clParticles.particleExplosion(pos);
+      clExplosionLight(a);
+      sStartSound(-1, 0, clSfxRExp3, pos, 1, 1);
+      return true;
+
+    case "te_tarexplosion": // tarbaby explosion
+      if (!scripted(name, pos)) clParticles.blobExplosion(pos);
+      sStartSound(-1, 0, clSfxRExp3, pos, 1, 1);
+      return true;
+
+    case "te_lavasplash":
+      if (!scripted(name, pos)) clParticles.lavaSplash(pos);
+      return true;
+
+    case "te_teleport":
+      if (!scripted(name, pos)) clParticles.teleportSplash(pos);
+      return true;
+
+    case "te_explosion2": { // color mapped explosion
+      if (
+        !scripted(`te_explosion2_${a.colorStart}_${a.colorLength}`, pos)
+      ) {
+        clParticles.particleExplosion2(pos, a.colorStart, a.colorLength);
+      }
+      a.hasRgb = false;
+      clExplosionLight(a);
+      sStartSound(-1, 0, clSfxRExp3, pos, 1, 1);
+      return true;
+    }
+
+    case "te_lightning1": // lightning bolts
+    case "te_lightning2":
+    case "te_lightning3":
+    case "te_beam": // grappling hook beam (PGM 01/21/97)
+      clAddBeam(
+        modForName(
+          name === "te_lightning1" ?
+            "progs/bolt.mdl" :
+            name === "te_lightning2" ?
+            "progs/bolt2.mdl" :
+            name === "te_lightning3" ?
+            "progs/bolt3.mdl" :
+            "progs/beam.mdl",
+          true,
+        ),
+        name,
+        name + "_end",
+        a.entity,
+        pos,
+        a.end,
+      );
+      return true;
+
+    case "te_lightning4":
+      clAddBeam(
+        modForName(a.model ?? "", false),
+        name,
+        name + "_end",
+        a.entity,
+        pos,
+        a.end,
+      );
+      return true;
+
+    case "te_customflash": {
+      const dl = clAllocDlight(0);
+      vectorCopy(pos, dl.origin);
+      dl.radius = a.radius;
+      dl.decay = a.radius / a.life;
+      dl.die = cl.time + a.life;
+      vectorCopy(a.rgb, dl.color);
+      return true;
+    }
+
+    // The rest are drawn by a scripted effect of their name, or not at all
+    case "te_particlerain":
+    case "te_particlesnow":
+      // the box is `pos` to `end`, falling along `dir`
+      clParticles.particleWeather(
+        pos,
+        a.end,
+        a.dir,
+        a.count,
+        a.colorStart,
+        name === "te_particlerain" ? "rain" : "snow",
+      );
+      return true;
+
+    case "te_blood":
+    case "te_spark":
+    case "te_flamejet":
+      darkPlaces(name.toUpperCase(), pos, a.count, a.dir);
+      return true;
+
+    case "te_smallflash":
+    case "te_plasmaburn":
+      darkPlaces(name.toUpperCase(), pos);
+      return true;
+
+    default:
+      return false;
+  }
+}
+
+const _args: TempEntityArgs = {
+  pos: new Float32Array(3),
+  dir: new Float32Array(3),
+  end: new Float32Array(3),
+  rgb: new Float32Array(3),
+  count: 1,
+  entity: 0,
+  colorStart: 0,
+  colorLength: 0,
+  radius: 0,
+  life: 0,
+  hasRgb: false,
+  model: null,
+};
+
+/** Clears the arguments' scalars; the vectors are written by their reader */
+function clTEntArgs(): TempEntityArgs {
+  _args.count = 1;
+  _args.entity = 0;
+  _args.colorStart = 0;
+  _args.colorLength = 0;
+  _args.radius = 0;
+  _args.life = 0;
+  _args.hasRgb = false;
+  _args.model = null;
+  return _args;
+}
+
+/** Reads the origin, then draws the effect of this name there */
+function clParsePointTEnt(name: string, a: TempEntityArgs) {
+  clReadCoords(a.pos);
+  clSpawnTEnt(name, a);
+}
+
+/** Reads a beam's owner, start and end, then draws it */
+function clParseBeam(name: string, a: TempEntityArgs) {
+  a.entity = msgReadShort();
+  clReadCoords(a.pos);
+  clReadCoords(a.end);
+  clSpawnTEnt(name, a);
+}
+
 /** @see WinQuake/cl_tent.c CL_ParseTEnt */
 export function clParseTEnt(): void {
-  const pos = new Float32Array(3);
+  const a = clTEntArgs();
 
   const type = msgReadByte();
   switch (type) {
     case TE_WIZSPIKE: // spike hitting wall
-      pos[0] = msgReadCoord();
-      pos[1] = msgReadCoord();
-      pos[2] = msgReadCoord();
-      if (!scripted("te_wizspike", pos)) {
-        clParticles.runParticleEffect(pos, vec3Origin, 20, 30);
-      }
-      sStartSound(-1, 0, clSfxWizhit, pos, 1, 1);
+      clParsePointTEnt("te_wizspike", a);
       break;
 
     case TE_KNIGHTSPIKE: // spike hitting wall
-      pos[0] = msgReadCoord();
-      pos[1] = msgReadCoord();
-      pos[2] = msgReadCoord();
-      if (!scripted("te_knightspike", pos)) {
-        clParticles.runParticleEffect(pos, vec3Origin, 226, 20);
-      }
-      sStartSound(-1, 0, clSfxKnighthit, pos, 1, 1);
+      clParsePointTEnt("te_knightspike", a);
       break;
 
     case TEDP_SPIKEQUAD:
     case TE_SPIKE: // spike hitting wall
-      pos[0] = msgReadCoord();
-      pos[1] = msgReadCoord();
-      pos[2] = msgReadCoord();
-      if (
-        !scripted(type === TE_SPIKE ? "te_spike" : "te_spikequad", pos)
-      ) {
-        clParticles.runParticleEffect(pos, vec3Origin, 0, 10);
-      }
-      if (Math.random() * 5 | 0) {
-        sStartSound(-1, 0, clSfxTink1, pos, 1, 1);
-      } else {
-        const rnd = Math.random() * 4 | 0; // rand() & 3: ric3 on 0 and 3
-        if (rnd === 1) {
-          sStartSound(-1, 0, clSfxRic1, pos, 1, 1);
-        } else if (rnd === 2) {
-          sStartSound(-1, 0, clSfxRic2, pos, 1, 1);
-        } else {
-          sStartSound(-1, 0, clSfxRic3, pos, 1, 1);
-        }
-      }
-
+      clParsePointTEnt(type === TE_SPIKE ? "te_spike" : "te_spikequad", a);
       break;
 
     case TEDP_SUPERSPIKEQUAD:
     case TE_SUPERSPIKE: // super spike hitting wall
-      pos[0] = msgReadCoord();
-      pos[1] = msgReadCoord();
-      pos[2] = msgReadCoord();
-      if (
-        !scripted(
-          type === TE_SUPERSPIKE ? "te_superspike" : "te_superspikequad",
-          pos,
-        )
-      ) {
-        clParticles.runParticleEffect(pos, vec3Origin, 0, 20);
-      }
-      if (Math.random() * 5 | 0) {
-        sStartSound(-1, 0, clSfxTink1, pos, 1, 1);
-      } else {
-        const rnd = Math.random() * 4 | 0; // rand() & 3: ric3 on 0 and 3
-        if (rnd === 1) {
-          sStartSound(-1, 0, clSfxRic1, pos, 1, 1);
-        } else if (rnd === 2) {
-          sStartSound(-1, 0, clSfxRic2, pos, 1, 1);
-        } else {
-          sStartSound(-1, 0, clSfxRic3, pos, 1, 1);
-        }
-      }
-
+      clParsePointTEnt(
+        type === TE_SUPERSPIKE ? "te_superspike" : "te_superspikequad",
+        a,
+      );
       break;
 
     case TEDP_GUNSHOTQUAD:
     case TEFTE_GUNSHOT_COUNT: // a [byte] of shots, before the origin
-    case TE_GUNSHOT: { // bullet hitting wall
-      const count = type === TEFTE_GUNSHOT_COUNT ? 20 * msgReadByte() : 20;
-      pos[0] = msgReadCoord();
-      pos[1] = msgReadCoord();
-      pos[2] = msgReadCoord();
-      const name = type === TEDP_GUNSHOTQUAD ? "te_gunshotquad" : "te_gunshot";
-      if (!scripted(name, pos, count)) {
-        clParticles.runParticleEffect(pos, vec3Origin, 0, count);
-      }
+    case TE_GUNSHOT: // bullet hitting wall
+      a.count = type === TEFTE_GUNSHOT_COUNT ? 20 * msgReadByte() : 20;
+      clParsePointTEnt(
+        type === TEDP_GUNSHOTQUAD ? "te_gunshotquad" : "te_gunshot",
+        a,
+      );
       break;
-    }
+
+    case TENEH_EXPLOSION3: // with its colour after the origin
+      clReadCoords(a.pos);
+      for (let i = 0; i < 3; i++) a.rgb[i] = msgReadCoord();
+      a.hasRgb = true;
+      clSpawnTEnt("te_explosion", a);
+      break;
 
     case TEFTE_EXPLOSION_SPRITE: // without its sprite
     case TEDP_EXPLOSIONQUAD:
-    case TENEH_EXPLOSION3:
-    case TE_EXPLOSION: { // rocket explosion
-      pos[0] = msgReadCoord();
-      pos[1] = msgReadCoord();
-      pos[2] = msgReadCoord();
-      const name = type === TEDP_EXPLOSIONQUAD ?
-        "te_explosionquad" :
-        "te_explosion";
-      if (!scripted(name, pos)) clParticles.particleExplosion(pos);
-      const dl = clAllocDlight(0);
-      vectorCopy(pos, dl.origin);
-      dl.radius = 350;
-      dl.die = cl.time + 0.5;
-      dl.decay = 300;
-      if (type === TENEH_EXPLOSION3) {
-        // twice the value, as DarkPlaces expects (Quakespasm-Spiked)
-        for (let i = 0; i < 3; i++) dl.color[i] = msgReadCoord() * 2;
-      }
-      sStartSound(-1, 0, clSfxRExp3, pos, 1, 1);
+    case TE_EXPLOSION: // rocket explosion
+      clParsePointTEnt(
+        type === TEDP_EXPLOSIONQUAD ? "te_explosionquad" : "te_explosion",
+        a,
+      );
       break;
-    }
 
     case TE_TAREXPLOSION: // tarbaby explosion
-      pos[0] = msgReadCoord();
-      pos[1] = msgReadCoord();
-      pos[2] = msgReadCoord();
-      if (!scripted("te_tarexplosion", pos)) clParticles.blobExplosion(pos);
-      sStartSound(-1, 0, clSfxRExp3, pos, 1, 1);
+      clParsePointTEnt("te_tarexplosion", a);
       break;
 
     case TE_LIGHTNING1: // lightning bolts
-      clParseBeam(
-        modForName("progs/bolt.mdl", true),
-        "te_lightning1",
-        "te_lightning1_end",
-      );
+      clParseBeam("te_lightning1", a);
       break;
 
     case TE_LIGHTNING2: // lightning bolts
-      clParseBeam(
-        modForName("progs/bolt2.mdl", true),
-        "te_lightning2",
-        "te_lightning2_end",
-      );
+      clParseBeam("te_lightning2", a);
       break;
 
     case TE_LIGHTNING3: // lightning bolts
-      clParseBeam(
-        modForName("progs/bolt3.mdl", true),
-        "te_lightning3",
-        "te_lightning3_end",
-      );
+      clParseBeam("te_lightning3", a);
       break;
 
     // PGM 01/21/97
     case TE_BEAM: // grappling hook beam
-      clParseBeam(
-        modForName("progs/beam.mdl", true),
-        "te_beam",
-        "te_beam_end",
-      );
+      clParseBeam("te_beam", a);
       break;
     // PGM 01/21/97
 
     case TE_LAVASPLASH:
-      pos[0] = msgReadCoord();
-      pos[1] = msgReadCoord();
-      pos[2] = msgReadCoord();
-      if (!scripted("te_lavasplash", pos)) clParticles.lavaSplash(pos);
+      clParsePointTEnt("te_lavasplash", a);
       break;
 
     case TE_TELEPORT:
-      pos[0] = msgReadCoord();
-      pos[1] = msgReadCoord();
-      pos[2] = msgReadCoord();
-      if (!scripted("te_teleport", pos)) clParticles.teleportSplash(pos);
+      clParsePointTEnt("te_teleport", a);
       break;
 
-    case TE_EXPLOSION2: { // color mapped explosion
-      pos[0] = msgReadCoord();
-      pos[1] = msgReadCoord();
-      pos[2] = msgReadCoord();
-      const colorStart = msgReadByte();
-      const colorLength = msgReadByte();
-      if (!scripted(`te_explosion2_${colorStart}_${colorLength}`, pos)) {
-        clParticles.particleExplosion2(pos, colorStart, colorLength);
-      }
-      const dl2 = clAllocDlight(0);
-      vectorCopy(pos, dl2.origin);
-      dl2.radius = 350;
-      dl2.die = cl.time + 0.5;
-      dl2.decay = 300;
-      sStartSound(-1, 0, clSfxRExp3, pos, 1, 1);
+    case TE_EXPLOSION2: // color mapped explosion
+      clReadCoords(a.pos);
+      a.colorStart = msgReadByte();
+      a.colorLength = msgReadByte();
+      clSpawnTEnt("te_explosion2", a);
       break;
-    }
 
     case TENEH_LIGHTNING4:
-      clParseBeam(
-        modForName(msgReadString(), false),
-        "te_lightning4",
-        "te_lightning4_end",
-      );
+      a.model = msgReadString();
+      clParseBeam("te_lightning4", a);
       break;
 
-    case TEDP_CUSTOMFLASH: {
-      const dl = clAllocDlight(0);
-      for (let i = 0; i < 3; i++) dl.origin[i] = msgReadCoord();
-      dl.radius = 8 * msgReadByte();
-      const life = (msgReadByte() + 1) / 256;
-      dl.decay = dl.radius / life;
-      dl.die = cl.time + life;
-      for (let i = 0; i < 3; i++) dl.color[i] = msgReadByte() / 127;
+    case TEDP_CUSTOMFLASH:
+      clReadCoords(a.pos);
+      a.radius = 8 * msgReadByte();
+      a.life = (msgReadByte() + 1) / 256;
+      for (let i = 0; i < 3; i++) a.rgb[i] = msgReadByte() / 127;
+      clSpawnTEnt("te_customflash", a);
       break;
-    }
 
-    // The rest are read and not drawn: Quakespasm-Spiked draws them with
-    // scripted particles, or not at all
     case TEDP_PARTICLERAIN:
-    case TEDP_PARTICLESNOW: {
-      clReadCoords(_mins);
-      clReadCoords(_maxs);
-      clReadCoords(_dir);
-      const count = msgReadShort() & 0xffff;
-      const colour = msgReadByte();
-      clParticles.particleWeather(
-        _mins,
-        _maxs,
-        _dir,
-        count,
-        colour,
-        type === TEDP_PARTICLERAIN ? "rain" : "snow",
+    case TEDP_PARTICLESNOW:
+      clReadCoords(a.pos);
+      clReadCoords(a.end);
+      clReadCoords(a.dir);
+      a.count = msgReadShort() & 0xffff;
+      a.colorStart = msgReadByte();
+      clSpawnTEnt(
+        type === TEDP_PARTICLERAIN ? "te_particlerain" : "te_particlesnow",
+        a,
       );
       break;
-    }
 
     case TEDP_BLOOD:
     case TEDP_SPARK:
-      clReadCoords(pos);
-      for (let i = 0; i < 3; i++) _dir[i] = msgReadChar();
-      darkPlaces(
-        type === TEDP_BLOOD ? "TE_BLOOD" : "TE_SPARK",
-        pos,
-        msgReadByte(),
-        _dir,
-      );
+      clReadCoords(a.pos);
+      for (let i = 0; i < 3; i++) a.dir[i] = msgReadChar();
+      a.count = msgReadByte();
+      clSpawnTEnt(type === TEDP_BLOOD ? "te_blood" : "te_spark", a);
       break;
 
     case TEDP_SMALLFLASH:
     case TEDP_PLASMABURN:
-      clReadCoords(pos);
-      darkPlaces(
-        type === TEDP_SMALLFLASH ? "TE_SMALLFLASH" : "TE_PLASMABURN",
-        pos,
+      clParsePointTEnt(
+        type === TEDP_SMALLFLASH ? "te_smallflash" : "te_plasmaburn",
+        a,
       );
       break;
 
+    // These three are read and not drawn: Quakespasm-Spiked draws them with
+    // scripted particles, or not at all
     case TEDP_BLOODSHOWER:
       clSkipCoords(7); // mins, maxs, speed
       msgReadShort(); // count
@@ -472,9 +574,10 @@ export function clParseTEnt(): void {
       break;
 
     case TEDP_FLAMEJET:
-      clReadCoords(pos);
-      clReadCoords(_dir);
-      darkPlaces("TE_FLAMEJET", pos, msgReadByte(), _dir);
+      clReadCoords(a.pos);
+      clReadCoords(a.dir);
+      a.count = msgReadByte();
+      clSpawnTEnt("te_flamejet", a);
       break;
 
     default:
@@ -627,5 +730,6 @@ export function clUpdateTEnts(): void {
 export const quakeTempEntities: TempEntities = {
   init: clInitTEnts,
   parse: clParseTEnt,
+  spawn: clSpawnTEnt,
   update: clUpdateTEnts,
 };

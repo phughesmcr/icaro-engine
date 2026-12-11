@@ -21,6 +21,7 @@ import {
   ENTALPHA_DEFAULT,
   entAlphaEncode,
   entAlphaToSave,
+  MAX_EDICTS,
 } from "../common/engine_defs.ts";
 import {
   DDef,
@@ -63,6 +64,7 @@ import { prExecuteProgram } from "./pr_exec.ts";
 import {
   clQcvm,
   EdictFieldAccessor,
+  type ExtFields,
   prClearProgs,
   prGlobalStruct,
   type PrIndex,
@@ -134,38 +136,20 @@ export function edClearEdict(e: Edict): void {
 }
 
 /**
- * Ironwail's extfields (progs.h): the offsets of the optional fields the server
- * reads, found once per program by PR_LoadProgs, -1 where it has none. Ironwail
- * finds gravity and items2 by name on each read (GetEdictFieldValueByName);
- * the result is the same, as the fields can't change while a program runs.
+ * The server VM's extfields (progs_state.ts ExtFields), found by
+ * PR_LoadProgs (Ironwail's QCEXTFIELD); the client's are clQcvm.extfields.
+ * Ironwail finds gravity and items2 by name on each read
+ * (GetEdictFieldValueByName); the result is the same, as the fields can't
+ * change while a program runs.
+ * @see Ironwail Quake/progs.h qcvm_t.extfields
  */
-export const prExtfields = {
-  alpha: -1,
-  scale: -1,
-  traileffectnum: -1,
-  emiteffectnum: -1,
-  gravity: -1,
-  items2: -1,
-  // a client's extra buttons and move, for QuakeC (sv_user.ts)
-  button3: -1,
-  button4: -1,
-  button5: -1,
-  button6: -1,
-  button7: -1,
-  button8: -1,
-  movement: -1,
-  // which clients an entity is sent to (sv_main.ts)
-  nodrawtoclient: -1,
-  drawonlytoclient: -1,
-  viewmodelforclient: -1,
-  exteriormodeltoclient: -1,
-  customizeentityforclient: -1,
-  // CSQC entities (sv_csqc.ts): the function .SendEntity(entity to, float
-  // changedflags) and the floats .SendFlags and .pvsflags
-  SendEntity: -1,
-  SendFlags: -1,
-  pvsflags: -1,
-};
+export const prExtfields: ExtFields = svQcvm.extfields;
+
+/**
+ * How many edicts the client VM's table grows by (not in C, where
+ * qcvm->edicts is all max_edicts at load; design: memory on low-end devices)
+ */
+export const CLIENT_EDICT_CHUNK = 64;
 
 /**
  * Either finds a free edict, or allocates a new one.
@@ -178,33 +162,42 @@ export const prExtfields = {
 export function edAlloc(): Edict {
   let i: number;
 
+  // The client VM's edicts are its own table, grown in chunks (edGrowEdicts)
+  // and timed by the program's `time`; world is the only one reserved
+  // (Quakespasm-Spiked qcvm_t.reserved_edicts)
+  const table = prEdictTable();
+  const client = qcvm.edictTable !== null;
+  const reserved = client ? 1 : svServerStatic().maxclients + 1;
+  const time = client ? prGlobalStruct().time : svServer().time;
+
   // skip clients + world entity
-  for (
-    i = svServerStatic().maxclients + 1;
-    i < svServer().numEdicts;
-    i++
-  ) {
+  for (i = reserved; i < table.numEdicts; i++) {
     const e = prEdictNum(i);
     // the first couple seconds of server time can involve a lot of
     // freeing and allocating, so relax the replacement policy
-    if (
-      e.free && (e.freetime < 2 || svServer().time - e.freetime > 0.5)
-    ) {
+    if (e.free && (e.freetime < 2 || time - e.freetime > 0.5)) {
       edClearEdict(e);
       return e;
     }
   }
 
   // id compares with MAX_EDICTS; Ironwail with qcvm->max_edicts
-  if (i === svServer().maxEdicts) {
+  if (i === table.maxEdicts) {
     prHostError(
-      "ED_Alloc: no free edicts (max_edicts is " +
-        svServer().maxEdicts + ")",
+      "ED_Alloc: no free edicts (max_edicts is " + table.maxEdicts + ")",
     ); // id: Sys_Error; Ironwail's Host_Error (deliberate deviation)
   }
 
-  svServer().numEdicts++;
-  edGrowEdicts(svServer().numEdicts + 1); // keep prNextEdict of the last one valid
+  table.numEdicts++;
+  if (client) {
+    // chunks of CLIENT_EDICT_CHUNK, one past numEdicts as below
+    edGrowEdicts(
+      Math.ceil((table.numEdicts + 1) / CLIENT_EDICT_CHUNK) *
+        CLIENT_EDICT_CHUNK,
+    );
+  } else {
+    edGrowEdicts(table.numEdicts + 1); // keep prNextEdict of the last one valid
+  }
   const e = prEdictNum(i);
   // Ironwail zeroes the whole edict here (id: ED_ClearEdict): past
   // sv.numEdicts there may be an edict a load left from the map
@@ -241,7 +234,9 @@ export function edFree(ed: Edict): void {
   ed.traileffectnum = 0;
   ed.emiteffectnum = 0;
 
-  ed.freetime = svServer().time;
+  ed.freetime = qcvm.edictTable !== null ?
+    prGlobalStruct().time :
+    svServer().time;
 }
 
 /**
@@ -1121,7 +1116,27 @@ export function prLoadClientProgs(
   const table = prEdictTable();
   prEdicts().push(new Edict(0, header.entityfields));
   table.numEdicts = 1;
-  table.maxEdicts = 1;
+  // as Quakespasm-Spiked's csqc, whose edicts are allocated at load: here
+  // they are grown in chunks (edAlloc), so the table starts with the world
+  table.maxEdicts = MAX_EDICTS;
+
+  const ext = qcvm.extfields;
+  ext.alpha = edFindFieldOffset("alpha");
+  ext.scale = edFindFieldOffset("scale");
+  ext.gravity = edFindFieldOffset("gravity");
+  ext.colormod = edFindFieldOffset("colormod");
+  ext.frame2 = edFindFieldOffset("frame2");
+  ext.lerpfrac = edFindFieldOffset("lerpfrac");
+  ext.frame1time = edFindFieldOffset("frame1time");
+  ext.frame2time = edFindFieldOffset("frame2time");
+  ext.renderflags = edFindFieldOffset("renderflags");
+  ext.entnum = edFindFieldOffset("entnum");
+  ext.drawmask = edFindFieldOffset("drawmask");
+  ext.predraw = edFindFieldOffset("predraw");
+  ext.customphysics = edFindFieldOffset("customphysics");
+  ext.pmove_flags = edFindFieldOffset("pmove_flags");
+  ext.tag_entity = edFindFieldOffset("tag_entity");
+  ext.tag_index = edFindFieldOffset("tag_index");
 
   return true;
 }

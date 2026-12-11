@@ -66,6 +66,96 @@ export interface EdictTable {
 }
 
 /**
+ * Ironwail's extfields (progs.h): the offsets of the optional fields a program
+ * may define, found once per program by name when it loads, -1 where it has
+ * none. A VM has its own, as Ironwail's qcvm->extfields. The server's are read
+ * through pr_edict.ts prExtfields; the client's are filled by
+ * prLoadClientProgs.
+ * @see Ironwail Quake/progs.h qcvm_t.extfields
+ * @see Quakespasm-Spiked Quake/progs.h QCEXTFIELDS_ALL
+ */
+export interface ExtFields {
+  alpha: number;
+  scale: number;
+  traileffectnum: number;
+  emiteffectnum: number;
+  gravity: number;
+  items2: number;
+  // a client's extra buttons and move, for QuakeC (sv_user.ts)
+  button3: number;
+  button4: number;
+  button5: number;
+  button6: number;
+  button7: number;
+  button8: number;
+  movement: number;
+  // which clients an entity is sent to (sv_main.ts)
+  nodrawtoclient: number;
+  drawonlytoclient: number;
+  viewmodelforclient: number;
+  exteriormodeltoclient: number;
+  customizeentityforclient: number;
+  // CSQC entities (sv_csqc.ts): the function .SendEntity(entity to, float
+  // changedflags) and the floats .SendFlags and .pvsflags
+  SendEntity: number;
+  SendFlags: number;
+  pvsflags: number;
+  // what the client's program draws and is drawn with (cl_csqc_ents.ts)
+  colormod: number;
+  frame2: number;
+  lerpfrac: number;
+  frame1time: number;
+  frame2time: number;
+  renderflags: number;
+  entnum: number;
+  drawmask: number;
+  predraw: number;
+  customphysics: number;
+  pmove_flags: number;
+  tag_entity: number;
+  tag_index: number;
+}
+
+function prNewExtfields(): ExtFields {
+  return {
+    alpha: -1,
+    scale: -1,
+    traileffectnum: -1,
+    emiteffectnum: -1,
+    gravity: -1,
+    items2: -1,
+    button3: -1,
+    button4: -1,
+    button5: -1,
+    button6: -1,
+    button7: -1,
+    button8: -1,
+    movement: -1,
+    nodrawtoclient: -1,
+    drawonlytoclient: -1,
+    viewmodelforclient: -1,
+    exteriormodeltoclient: -1,
+    customizeentityforclient: -1,
+    SendEntity: -1,
+    SendFlags: -1,
+    pvsflags: -1,
+    colormod: -1,
+    frame2: -1,
+    lerpfrac: -1,
+    frame1time: -1,
+    frame2time: -1,
+    renderflags: -1,
+    entnum: -1,
+    drawmask: -1,
+    predraw: -1,
+    customphysics: -1,
+    pmove_flags: -1,
+    tag_entity: -1,
+    tag_index: -1,
+  };
+}
+
+/**
  * Not in C (pr_edict.c has hash tables, ht_fields and friends): one def
  * table's names, indexed, and the table they were built from.
  */
@@ -259,6 +349,8 @@ interface Qcvm {
    * (prEdictTable, progs.ts)
    */
   edictTable: EdictTable | null;
+  /** @see Ironwail Quake/progs.h qcvm_t.extfields */
+  extfields: ExtFields;
   /**
    * pr_exec.c's call stack, in qcvm_t as in Ironwail
    * @see WinQuake/pr_exec.c pr_stack
@@ -338,6 +430,7 @@ function prNewQCVM(edictTable: EdictTable | null): Qcvm {
     brokenEffects: false,
     protocol: PROTOCOL_ICARO,
     edictTable,
+    extfields: prNewExtfields(),
     prStack,
     prDepth: 0,
     localstack: new Int32Array(LOCALSTACK_SIZE),

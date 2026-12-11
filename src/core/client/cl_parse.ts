@@ -483,6 +483,13 @@ export function clParseStartSoundPacket(): void {
     );
   }
 
+  // CSQC_Event_Sound; its flags are the mask without its low byte
+  const hook = clState.csqcEventSound;
+  if (
+    sfx !== null && hook !== null &&
+    hook(ent, ch, sfx.name, volume, attenuation, pos, fieldMask >> 8)
+  ) return;
+
   sStartSound(ent, ch, sfx, pos, volume / 255.0, attenuation);
 }
 

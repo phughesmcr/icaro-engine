@@ -217,6 +217,22 @@ export const LERP_RESETANIM = 1 << 1; // disable anim lerping until next anim fr
 export const LERP_RESETANIM2 = 1 << 2; // set this and previous flag to disable anim lerping for two anim frames
 export const LERP_RESETMOVE = 1 << 3; // disable movement lerping until next origin/angles change
 export const LERP_FINISH = 1 << 4; // use lerpfinish time from server update instead of assuming interval of 0.1
+/**
+ * Not in FitzQuake: the poses and blend come from the entity's `frame`,
+ * `frame2`, `lerpfrac`, `frame1time` and `frame2time` (a CSQC program's
+ * `addentity`), not from the server's updates.
+ * @see Quakespasm-Spiked Quake/render.h LERP_EXPLICIT
+ */
+export const LERP_EXPLICIT = 1 << 5;
+
+/**
+ * `entity_t.eflags` of an entity a CSQC program added: drawn with the view's
+ * weapon model, or only in the player's own view.
+ * @see Quakespasm-Spiked Quake/render.h EFLAGS_VIEWMODEL
+ * @see Quakespasm-Spiked Quake/render.h EFLAGS_EXTERIORMODEL
+ */
+export const EFLAGS_VIEWMODEL = 4;
+export const EFLAGS_EXTERIORMODEL = 8;
 
 // The vectors of EntityState and Entity are views of one ArrayBuffer per
 // struct: a small Float32Array with a buffer of its own costs the JS heap about
@@ -419,6 +435,17 @@ export class Entity {
   lerptime = 0;
   /** Server-provided target timestamp for `LERP_FINISH`. */
   lerpfinish = 0;
+  /**
+   * With `LERP_EXPLICIT`, the second frame and the blend towards it, and
+   * the animation time in seconds of each frame (a framegroup's pose).
+   * @see Quakespasm-Spiked Quake/render.h entity_t.lerp.snap
+   */
+  frame2 = 0;
+  lerpfrac = 0;
+  frame1time = 0;
+  frame2time = 0;
+  /** `EFLAGS_VIEWMODEL` and `EFLAGS_EXTERIORMODEL`, of a CSQC entity */
+  eflags = 0;
   /** Previous alias pose index for frame interpolation. */
   previouspose = 0;
   /** Current alias pose index for frame interpolation. */

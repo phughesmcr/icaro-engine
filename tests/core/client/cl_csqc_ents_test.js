@@ -1,0 +1,481 @@
+// CSQC's edicts (cl_csqc_ents.ts): the program's models, id's entity builtins
+// on its own table, its scene entities, attachments and field reflection.
+// The programs are built by synthetic_progs.js and the builtins are called
+// through the client VM's table, as the interpreter does; the engine runs
+// headless.
+
+import { assert, assertEqual } from "../../support/assert.js";
+import { headlessInit, headlessMap } from "../../../src/app/headless_host.ts";
+import { contentGame } from "../../../src/app/client_games.ts";
+import { GD_BASE_MAPS } from "../../../gamedata/game_data.ts";
+import { TD_WithBasePak } from "../../support/test_data.js";
+import { ProgsWriter } from "../../support/synthetic_progs.js";
+import {
+  clLoadCSProgsFrom,
+  clShutdownCSProgs,
+} from "../../../src/core/client/cl_csqc.ts";
+import {
+  csqcAddEntities,
+  csqcModel,
+  csqcPrecacheModel,
+  RF_VIEWMODEL,
+} from "../../../src/core/client/cl_csqc_ents.ts";
+import {
+  csqcViewAddEntities,
+  csqcViewBeginFrame,
+  csqcViewEndFrame,
+} from "../../../src/core/client/cl_csqc_view.ts";
+import { cl, cls, clVisedicts } from "../../../src/core/client/client.ts";
+import { clState } from "../../../src/core/client/cl_state.ts";
+import { clIcaro } from "../../../src/core/client/cl_parse.ts";
+import { PROTOCOL_VERSION } from "../../../src/core/common/protocol_defs.ts";
+import {
+  EFLAGS_VIEWMODEL,
+  entAlphaEncode,
+  Entity,
+  LERP_EXPLICIT,
+} from "../../../src/core/common/engine_defs.ts";
+import { sv } from "../../../src/core/server/server.ts";
+import { PROGHEADER_CRC } from "../../../src/core/server/progdefs.ts";
+import {
+  ev_float,
+  ev_function,
+  ev_string,
+  OFS_PARM0,
+  OFS_RETURN,
+  OP_ADD_F,
+  OP_DONE,
+  OP_RETURN,
+} from "../../../src/core/progs/pr_comp.ts";
+import {
+  prAppendString,
+  prGetString,
+  prGlobalFloat,
+  prGlobalInt,
+  prGlobalVector,
+  prSetGlobalFloat,
+  prSetGlobalInt,
+} from "../../../src/core/progs/progs.ts";
+import {
+  clQcvm,
+  prGlobalStruct,
+  prSwitchQCVM,
+} from "../../../src/core/progs/progs_state.ts";
+
+await TD_WithBasePak((pak) => headlessInit(contentGame, { pak }));
+await headlessMap(GD_BASE_MAPS.hub);
+
+// builtin numbers, as the program binds them
+const N = {
+  makevectors: 1,
+  setorigin: 2,
+  setsize: 4,
+  spawn: 14,
+  remove: 15,
+  traceline: 16,
+  find: 18,
+  findradius: 22,
+  pointcontents: 41,
+  nextent: 47,
+  tracebox: 90,
+  findfloat: 98,
+  touchtriggers: 279,
+  setmodelindex: 333,
+  modelnameforindex: 334,
+  wasfreed: 353,
+  copyentity: 400,
+  findchain: 402,
+  setattachment: 443,
+  findflags: 449,
+  edict_num: 459,
+  numentityfields: 496,
+  entityfieldname: 497,
+  entityfieldtype: 498,
+  getentityfieldstring: 499,
+  putentityfieldstring: 500,
+  num_for_edict: 512,
+};
+
+// the program's own fields, past the stock entvars
+const F = {
+  drawmask: 110,
+  alpha: 111,
+  frame2: 112,
+  lerpfrac: 113,
+  renderflags: 114,
+  predraw: 115,
+  tag_entity: 116,
+  tag: 117,
+  num: 118,
+};
+
+/** Loads a program with the fields of F, `touched` and `predraw_skip` */
+function load() {
+  const w = new ProgsWriter();
+  const touches = w.global("n_touches", 2, 1);
+  const one = w.float(1);
+  for (const name of ["drawmask", "alpha", "frame2", "lerpfrac"]) {
+    w.field(name, ev_float, F[name]);
+  }
+  w.field("renderflags", ev_float, F.renderflags);
+  w.field("predraw", ev_function, F.predraw);
+  w.field("tag_entity", 4, F.tag_entity);
+  w.field("tag", ev_string, F.tag);
+  w.field("num", ev_float, F.num);
+  w.function("CSQC_DrawHud", {}, () => [[OP_DONE]]);
+  const skip = w.function("predraw_skip", {}, () => [[OP_RETURN, w.float(1)]]);
+  const touched = w.function(
+    "touched",
+    {},
+    () => [[OP_ADD_F, touches, one, touches], [OP_DONE]],
+  );
+  const data = w.build({ crc: PROGHEADER_CRC });
+  const saved = [clIcaro.csprogsHash, clIcaro.csprogsSize, cls.demoplayback];
+  const protocol = cl.protocol;
+  // a demo's program is full
+  cls.demoplayback = true;
+  cl.protocol = PROTOCOL_VERSION;
+  try {
+    assert(
+      clLoadCSProgsFrom((f) => f === "csprogs.dat" ? data : null),
+      "the program didn't load",
+    );
+  } finally {
+    [clIcaro.csprogsHash, clIcaro.csprogsSize, cls.demoplayback] = saved;
+    cl.protocol = protocol;
+  }
+  return {
+    touches: () => clQcvm.prGlobalsFloat[touches],
+    skip: skip.number,
+    touched: touched.number,
+  };
+}
+
+function inVM(fn) {
+  prSwitchQCVM(clQcvm);
+  try {
+    return fn();
+  } finally {
+    prSwitchQCVM(null);
+  }
+}
+
+/**
+ * Calls builtin num with parms: a number (float), { i } (int or edict), { v }
+ * (vector) or { s } (string). Returns the return value, read three ways.
+ */
+function bi(num, ...parms) {
+  return inVM(() => {
+    parms.forEach((p, k) => {
+      const ofs = OFS_PARM0 + k * 3;
+      if (typeof p === "number") prSetGlobalFloat(ofs, p);
+      else if ("i" in p) prSetGlobalInt(ofs, p.i);
+      else if ("v" in p) prGlobalVector(ofs).set(p.v);
+      else prSetGlobalInt(ofs, prAppendString(p.s));
+    });
+    clQcvm.prArgc = parms.length;
+    clQcvm.prBuiltins[num]();
+    return {
+      f: prGlobalFloat(OFS_RETURN),
+      i: prGlobalInt(OFS_RETURN),
+      s: prGetString(prGlobalInt(OFS_RETURN)),
+    };
+  });
+}
+
+const edict = (n) => clQcvm.edictTable.edicts[n];
+const spawn = () => edict(bi(N.spawn).i);
+const ref = (ed) => ({ i: ed.index });
+
+function withProgram(fn) {
+  const program = load();
+  try {
+    return fn(program);
+  } finally {
+    clShutdownCSProgs();
+  }
+}
+
+Deno.test("csqc models: the server's list first, then the program's own, negated", () =>
+  withProgram(() => {
+    const i = cl.modelPrecache.findIndex((m, n) => n > 1 && m !== null);
+    assert(i > 1, "the map has a model");
+    const name = cl.modelPrecache[i].name;
+    inVM(() => {
+      assertEqual(csqcPrecacheModel(name), i, "a server's model is its index");
+      assertEqual(csqcPrecacheModel(""), 0);
+      const saved = cl.modelPrecache[i];
+      cl.modelPrecache[i] = null;
+      try {
+        const own = csqcPrecacheModel(name);
+        assert(own < 0, "the program's own model is negative");
+        assertEqual(csqcModel(own).name, name);
+        assertEqual(csqcPrecacheModel(name), own, "once");
+      } finally {
+        cl.modelPrecache[i] = saved;
+      }
+      const none = csqcPrecacheModel("progs/none_such.mdl");
+      assert(none < 0 && csqcModel(none) === null, "a missing model is null");
+      assertEqual(csqcModel(0), null);
+      assertEqual(csqcModel(99999), null);
+    });
+    const e = spawn();
+    bi(N.setmodelindex, ref(e), i);
+    assertEqual(e.v.modelindex, i);
+    assertEqual(bi(N.modelnameforindex, i).s, name);
+    assertEqual(inVM(() => prGetString(e.v.model)), name);
+    bi(N.setmodelindex, ref(e), 99999);
+    assertEqual(e.v.model, 0, "no model, no name");
+  }));
+
+Deno.test("csqc edicts: spawn, remove, find and copy on the program's own table", () =>
+  withProgram(() => {
+    const a = spawn();
+    const b = spawn();
+    assertEqual(a.index, 1, "the world is the only one reserved");
+    assertEqual(b.index, 2);
+    assertEqual(bi(N.num_for_edict, ref(b)).f, 2);
+    assertEqual(bi(N.edict_num, 2).i, 2);
+
+    a._intView[F.tag] = inVM(() => prAppendString("red"));
+    b._intView[F.tag] = a._intView[F.tag];
+    a._floatView[F.num] = 5;
+    b._floatView[F.num] = 6;
+    assertEqual(bi(N.find, ref(edict(0)), { i: F.tag }, { s: "red" }).i, 1);
+    assertEqual(bi(N.find, ref(a), { i: F.tag }, { s: "red" }).i, 2);
+    assertEqual(
+      bi(N.find, ref(b), { i: F.tag }, { s: "red" }).i,
+      0,
+      "the world",
+    );
+    assertEqual(bi(N.findfloat, ref(edict(0)), { i: F.num }, 6).i, 2);
+    assertEqual(bi(N.findflags, ref(edict(0)), { i: F.num }, 4).i, 1, "5 & 4");
+    assertEqual(
+      bi(N.findchain, { i: F.tag }, { s: "red" }).i,
+      2,
+      "the last is first",
+    );
+    assertEqual(a.v.chain, 0);
+    assertEqual(b.v.chain, 1, "chained through .chain");
+    assertEqual(bi(N.nextent, ref(edict(0))).i, 1);
+    assertEqual(bi(N.nextent, ref(b)).i, 0, "the world after the last");
+
+    const c = edict(bi(N.copyentity, ref(a)).i);
+    assertEqual(c.index, 3);
+    assertEqual(c._floatView[F.num], 5, "every field");
+    assertEqual(c._intView[F.tag], a._intView[F.tag]);
+
+    bi(N.remove, ref(a));
+    assertEqual(bi(N.wasfreed, ref(a)).f, 1);
+    assertEqual(bi(N.wasfreed, ref(b)).f, 0);
+    assertEqual(
+      bi(N.find, ref(edict(0)), { i: F.tag }, { s: "red" }).i,
+      2,
+      "not a1",
+    );
+    // the first two seconds of time may reuse a slot at once (ED_Alloc)
+    assertEqual(spawn().index, 1);
+    bi(N.remove, ref(edict(0)));
+    assertEqual(edict(0).free, false, "the world stays");
+  }));
+
+Deno.test("csqc world: setorigin, setsize, traces and pointcontents see the program's edicts", () =>
+  withProgram(() => {
+    const start = Float32Array.from(sv.edicts[1].v.origin);
+    const at = (x) => ({ v: [start[0] + x, start[1], start[2]] });
+    assertEqual(bi(N.pointcontents, at(0)).f, -1, "the map is open here");
+
+    // an entity's owner is 0, the world, so the world as `ignore` skips them all
+    const self = spawn();
+    const e = spawn();
+    bi(N.setsize, ref(e), { v: [-4, -4, -4] }, { v: [4, 4, 4] });
+    assertEqual(e.v.size[0], 8);
+    e.v.solid = 2; // SOLID_BBOX
+    bi(N.setorigin, ref(e), at(8));
+    const trace = () =>
+      inVM(() => {
+        const g = prGlobalStruct();
+        return {
+          fraction: g.trace_fraction,
+          ent: g.trace_ent,
+          end: Float32Array.from(g.trace_endpos),
+        };
+      });
+    bi(N.traceline, at(0), at(16), 0, ref(self));
+    let t = trace();
+    assertEqual(t.ent, e.index, "the entity is hit");
+    assert(Math.abs(t.fraction - 0.25) < 1e-2, "fraction " + t.fraction);
+    bi(N.traceline, at(0), at(16), 0, ref(e));
+    assertEqual(trace().fraction, 1, "the ignored entity is passed");
+    bi(N.traceline, at(0), at(16), 1, ref(self));
+    assertEqual(trace().fraction, 1, "nomonsters passes a non-BSP entity");
+    bi(
+      N.tracebox,
+      at(0),
+      { v: [-1, -1, -1] },
+      { v: [1, 1, 1] },
+      at(16),
+      0,
+      ref(self),
+    );
+    t = trace();
+    assertEqual(t.ent, e.index, "tracebox");
+    assert(Math.abs(t.fraction - 3 / 16) < 1e-2, "fraction " + t.fraction);
+    // a traceline vector with NaN is zeroed, as the server's
+    bi(N.traceline, { v: [NaN, 0, 0] }, at(16), 0, ref(self));
+    assert(!Number.isNaN(trace().fraction));
+    bi(N.remove, ref(e));
+    bi(N.traceline, at(0), at(16), 0, ref(self));
+    assertEqual(trace().fraction, 1, "a freed entity is unlinked");
+  }));
+
+Deno.test("csqc world: touchtriggers runs the touch of the trigger the entity is in", () =>
+  withProgram(({ touches, touched }) => {
+    const start = sv.edicts[1].v.origin;
+    const trigger = spawn();
+    trigger.v.solid = 1; // SOLID_TRIGGER
+    trigger.v.touch = touched;
+    bi(N.setsize, ref(trigger), { v: [-16, -16, -16] }, { v: [16, 16, 16] });
+    bi(N.setorigin, ref(trigger), { v: [...start] });
+    const e = spawn();
+    bi(N.setsize, ref(e), { v: [-1, -1, -1] }, { v: [1, 1, 1] });
+    bi(N.setorigin, ref(e), { v: [...start] });
+    assertEqual(touches(), 0);
+    bi(N.touchtriggers, ref(e));
+    assertEqual(touches(), 1, "touched");
+    bi(N.touchtriggers, ref(e), { v: [start[0] + 4000, start[1], start[2]] });
+    assertEqual(touches(), 1, "moved out of it");
+  }));
+
+// a scene, over three engine entities
+function withScene(fn) {
+  const engine = [new Entity(), new Entity(), new Entity()];
+  const saved = clVisedicts.slice(0, 3);
+  const count = clState.clNumvisedicts;
+  engine.forEach((e, n) => clVisedicts[n] = e);
+  clState.clNumvisedicts = 3;
+  csqcViewBeginFrame();
+  clState.clNumvisedicts = 0; // clearscene
+  try {
+    return fn(engine);
+  } finally {
+    csqcViewEndFrame();
+    saved.forEach((e, n) => clVisedicts[n] = e);
+    clState.clNumvisedicts = count;
+  }
+}
+
+Deno.test("csqc scene: addentities offers the engine's entities, then the edicts of the mask", () =>
+  withProgram(({ skip }) =>
+    withScene((engine) => {
+      const i = cl.modelPrecache.findIndex((m, n) => n > 1 && m !== null);
+      const e = spawn();
+      bi(N.setmodelindex, ref(e), i);
+      bi(N.setorigin, ref(e), { v: [1, 2, 3] });
+      e.v.skin = 2;
+      e.v.frame = 3;
+      e.v.angles.set([0, 90, 0]);
+      e._floatView[F.drawmask] = 1;
+      e._floatView[F.alpha] = 0.5;
+      e._floatView[F.frame2] = 4;
+      e._floatView[F.lerpfrac] = 1.5;
+      e._floatView[F.renderflags] = RF_VIEWMODEL;
+      const other = spawn();
+      bi(N.setmodelindex, ref(other), i);
+      other._floatView[F.drawmask] = 2;
+
+      csqcViewAddEntities(1);
+      assertEqual(clState.clNumvisedicts, 3, "the engine's list");
+      assert(clVisedicts[1] === engine[1]);
+      inVM(() => csqcAddEntities(1));
+      assertEqual(clState.clNumvisedicts, 4, "only the mask's edict");
+      const ent = clVisedicts[3];
+      assertEqual(ent.model.name, cl.modelPrecache[i].name);
+      assertEqual(ent.origin[0] + ent.origin[1] + ent.origin[2], 6);
+      assertEqual(ent.origin[2], 3);
+      assertEqual(ent.angles[1], 90);
+      assertEqual(ent.skinnum, 2);
+      assertEqual(ent.frame, 3);
+      assertEqual(ent.frame2, 4);
+      assertEqual(ent.lerpfrac, 1, "lerpfrac is clamped");
+      assertEqual(ent.alpha, entAlphaEncode(0.5));
+      assertEqual(ent.eflags, EFLAGS_VIEWMODEL);
+      assert((ent.lerpflags & LERP_EXPLICIT) !== 0);
+
+      // the same Entity each frame, for the renderer's state on it
+      inVM(() => csqcAddEntities(1));
+      assert(clVisedicts[4] === ent, "stable");
+
+      // predraw's nonzero return skips the edict
+      e._intView[F.predraw] = skip;
+      const n = clState.clNumvisedicts;
+      inVM(() => csqcAddEntities(1));
+      assertEqual(clState.clNumvisedicts, n, "skipped by predraw");
+      e._intView[F.predraw] = 0;
+      e.free = true;
+      inVM(() => csqcAddEntities(1));
+      assertEqual(clState.clNumvisedicts, n, "a freed edict is not added");
+    })
+  ));
+
+Deno.test("csqc scene: the engine's list is back at the frame's end", () =>
+  withProgram(() => {
+    let engine;
+    withScene((e) => {
+      engine = e;
+      const i = cl.modelPrecache.findIndex((m, n) => n > 1 && m !== null);
+      const ed = spawn();
+      bi(N.setmodelindex, ref(ed), i);
+      ed._floatView[F.drawmask] = 1;
+      inVM(() => csqcAddEntities(1));
+      assert(clVisedicts[0] !== engine[0], "the program's overwrote slot 0");
+      csqcViewEndFrame();
+      assert(clVisedicts[0] === engine[0], "restored");
+      assert(clVisedicts[1] === engine[1] && clVisedicts[2] === engine[2]);
+      assertEqual(clState.clNumvisedicts, 3);
+    });
+  }));
+
+Deno.test("csqc scene: an attached entity is offset in its parent's axes", () =>
+  withProgram(() =>
+    withScene(() => {
+      const i = cl.modelPrecache.findIndex((m, n) => n > 1 && m !== null);
+      const parent = spawn();
+      const child = spawn();
+      parent.v.origin.set([100, 0, 0]);
+      parent.v.angles.set([0, 90, 0]);
+      child.v.origin.set([10, 0, 0]);
+      child.v.angles.set([0, 10, 0]);
+      bi(N.setmodelindex, ref(child), i);
+      child._floatView[F.drawmask] = 1;
+      bi(N.setattachment, ref(child), ref(parent), { s: "" });
+      assertEqual(child._intView[F.tag_entity], parent.index);
+      inVM(() => csqcAddEntities(1));
+      const ent = clVisedicts[0];
+      // the parent faces +y: the child's forward offset is along it
+      assert(Math.abs(ent.origin[0] - 100) < 1e-3, "x " + ent.origin[0]);
+      assert(Math.abs(ent.origin[1] - 10) < 1e-3, "y " + ent.origin[1]);
+      assertEqual(ent.angles[1], 100, "the angles add");
+    })
+  ));
+
+Deno.test("csqc reflection: fields by number, as strings", () =>
+  withProgram(() => {
+    const count = bi(N.numentityfields).f;
+    assert(count > 0);
+    let found = -1;
+    for (let n = 0; n < count; n++) {
+      if (bi(N.entityfieldname, n).s === "num") found = n;
+    }
+    assert(found > 0, "num is a field");
+    assertEqual(bi(N.entityfieldtype, found).f, ev_float);
+    const e = spawn();
+    assertEqual(
+      bi(N.putentityfieldstring, found, ref(e), { s: "7.5" }).f,
+      1,
+    );
+    assertEqual(e._floatView[F.num], 7.5);
+    assert(bi(N.getentityfieldstring, found, ref(e)).s.startsWith("7.5"));
+    assertEqual(bi(N.entityfieldname, count + 5).i, 0, "out of range");
+    assertEqual(bi(N.putentityfieldstring, count + 5, ref(e), { s: "1" }).f, 0);
+  }));
