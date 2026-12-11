@@ -49,14 +49,18 @@ Spectators are on [client](client.md), the 16-player limit on
 
 ## Open issues
 
-- Prediction still has a few single-move outliers: 24 errors over 8 units, the
-  largest 20, in 12 runs of 23,900 acknowledged moves at 20 Hz
+- Prediction still has a few single-move outliers: 22 and 24 errors over 8
+  units, the largest 27, in two runs of about 24,000 acknowledged moves at 20 Hz
   (`scenarios/baseline.js`: lqdm7, 8 clients, lag 0 and 100, clean and bad;
   measured 2026-12-11, with a p95 of 0.13 and at most 0.2 % over 4 units).
-  - 14 are on the map's two lifts.
-  - 8 are one 16-unit stair step: the origin on the wire is rounded to 1/8
-    unit, which at a step's edge doesn't say which side of it the server is on.
-    Only a protocol change would.
+  - 13 of the 22 are a dead player (health 0 or below) in the map's lava:
+    the client doesn't predict the dead, so the view isn't affected. They count
+    as errors because the record is made as the death is parsed.
+  - 9 are a player walking on the map's stairs (x -114 to 102, y 761 to 784),
+    most a 16-unit step the server took and the client didn't. Not explained:
+    other players' stale positions in the client's replay are part of it
+    (without them there were 15), and the origin's rounding is not all of it
+    (3 to 5 with the origin unrounded on the wire).
 
   The sticking against angled walls was the same rounding putting the client's
   replay in or against the wall; it now moves the origin clear before
