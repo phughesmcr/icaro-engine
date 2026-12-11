@@ -1,4 +1,4 @@
-// Origin: WinQuake/sv_phys.c; Quakespasm-Spiked Quake/sv_phys.c
+// Origin: WinQuake/sv_phys.c
 /**
  * NetQuake's traced player moves: one copy run by the server (sv_phys.ts) and
  * by the client's prediction of it (pmove.ts pmNQ*). What only the server
@@ -413,8 +413,7 @@ export function nqWalkMove<M, T extends NqTrace>(
     return; // don't stair up while jumping
   }
 
-  // gibbed by a trigger, sv_nostep, or (Quakespasm-Spiked: the walker's own
-  // flag, not sv_player's) water jumping
+  // gibbed by a trigger, sv_nostep, or water jumping
   if (!mover.canStep(self)) {
     return;
   }

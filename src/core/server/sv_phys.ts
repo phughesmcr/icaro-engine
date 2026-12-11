@@ -425,7 +425,7 @@ const SV_MOVER: NqMover<Edict, Trace> = {
     return svPushEntity(ent, push);
   },
   hit(ent, trace) {
-    if (trace.ent == null) {
+    if (trace.ent === null) {
       sysError("SV_FlyMove: !trace.ent");
     }
 
