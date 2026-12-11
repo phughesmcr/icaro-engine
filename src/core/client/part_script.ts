@@ -523,6 +523,53 @@ function parseKey(t: ParticleType, key: string, args: string[]): void {
       t.decal = args[0] === "decal" || args[0] === "cdecal";
       t.flat = args[0] === "udecal";
       break;
+    case "texture":
+    case "linear_texture":
+    case "nearest_texture":
+    case "nearesttexture":
+      t.texture = args[0] ?? "";
+      t.nearest = key.startsWith("nearest");
+      break;
+    case "shader": // QSS skips the block, and takes the type's name
+      t.texture = t.name;
+      break;
+    case "tcoords": {
+      // s1 t1 s2 t2 tscale count stride
+      const scale = Number(args[4]) > 0 ? Number(args[4]) : 1;
+      t.s1 = a / scale;
+      t.t1 = b / scale;
+      t.s2 = (Number(args[2]) || 0) / scale;
+      t.t2 = (Number(args[3]) || 0) / scale;
+      t.texCount = parseInt(args[5] ?? "") || 0;
+      // C: a stride given is not divided by the scale
+      t.texStride = n > 6 ? Number(args[6]) || 0 : 1 / scale;
+      if (t.texCount < 1 || t.texStride === 0) t.texCount = 1;
+      break;
+    }
+    case "atlas": {
+      // pictures a side, the first, the last
+      const side = Math.max(1, Math.trunc(a));
+      const first = Math.trunc(b);
+      const last = Math.max(first, Math.trunc(Number(args[2]) || 0));
+      t.s1 = (first % side) / side;
+      t.s2 = (first % side + 1) / side;
+      t.t1 = Math.trunc(first / side) / side;
+      t.t2 = (Math.trunc(first / side) + 1) / side;
+      t.texCount = last - first + 1;
+      t.texStride = 1 / side;
+      break;
+    }
+    case "blend":
+      setBlend(t, args[0] ?? "");
+      break;
+    case "beamtexstep":
+      t.spinStart = 1 / a;
+      t.spinStartRand = 0;
+      t.beamTexStep = true;
+      break;
+    case "beamtexspeed":
+      t.spin = a;
+      break;
     case "clippeddecal": // QSS compiles out its mask and match test
       t.decal = true;
       break;
@@ -854,6 +901,36 @@ function parseKey(t: ParticleType, key: string, args: string[]): void {
   }
 }
 
+/** `blend`'s names, as [mode, premul] */
+const BLENDS = new Map<string, [ParticleType["blend"], ParticleType["premul"]]>(
+  [
+    ["adda", ["adda", 0]],
+    ["add", ["adda", 0]],
+    ["addc", ["addc", 0]],
+    ["subtract", ["subtract", 0]],
+    ["invmoda", ["invmoda", 0]],
+    ["invmod", ["invmoda", 0]],
+    ["invmodc", ["invmodc", 0]],
+    ["blendcolour", ["blendcolour", 0]],
+    ["blendcolor", ["blendcolour", 0]],
+    ["blendalpha", ["blend", 0]],
+    ["blend", ["blend", 0]],
+    ["premul_subtract", ["invmodc", 1]],
+    ["premul_add", ["premul", 2]],
+    ["premul_blend", ["premul", 1]],
+  ],
+);
+
+/** @see Quakespasm-Spiked Quake/r_part_fte.c pscriptParseParticleEffectFile */
+function setBlend(t: ParticleType, name: string): void {
+  let blend = BLENDS.get(name);
+  if (blend === undefined) {
+    conDPrintf(t.key + ": unknown blend type '" + name + "'\n");
+    blend = ["blend", 0];
+  }
+  [t.blend, t.premul] = blend;
+}
+
 /** @see Quakespasm-Spiked Quake/r_part_fte.c pscriptParseParticleEffectFile */
 function finishType(t: ParticleType): void {
   if (t.clipCount < 1) t.clipCount = 1;
@@ -867,6 +944,8 @@ function finishType(t: ParticleType): void {
     t.scaleFactor = 1;
   }
   if (t.spark && t.stretch === 0) t.stretch = 0.05;
+  // C: the random part of the angle stays
+  if (t.beam && !t.beamTexStep) t.spinStart = 1 / 128;
   // -2 leaves its mark where it hits
   if (t.clipBounce === -2) t.splat = true;
   if (t.lightDecay !== 0 && t.lightTime === 0) {

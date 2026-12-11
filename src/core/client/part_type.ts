@@ -16,11 +16,18 @@ export const FTECONTENTS_FLUID = FTECONTENTS_WATER | FTECONTENTS_SLIME |
   FTECONTENTS_LAVA | FTECONTENTS_SKY;
 
 /**
- * "alpha" and "add" share a premultiplied blend; "invmod" darkens by the
- * colour (DarkPlaces blood).
+ * QSS's blend modes, by the GL factors in the comments
  * @see Quakespasm-Spiked Quake/r_part_fte.c blendmode_t
  */
-export type ParticleBlend = "alpha" | "add" | "invmod";
+export type ParticleBlend =
+  | "blend" // source alpha, one minus it
+  | "blendcolour" // source colour, one minus it
+  | "adda" // source alpha, one
+  | "addc" // source colour, one
+  | "subtract" // source alpha, one minus source colour
+  | "invmoda" // zero, one minus source alpha
+  | "invmodc" // zero, one minus source colour
+  | "premul"; // one, one minus source alpha
 
 /**
  * How a particle follows its type's ramp over `die`: not at all, taking the
@@ -73,16 +80,22 @@ export class ParticleType {
   rainFrequency = 1;
   /** leaves a decal where it hits, if its bounce clips (DP's blood) */
   splat = false;
-  /** how it is blended; a "ball" type is always "alpha" */
-  blend: ParticleBlend = "alpha";
-  /** textured from particles/particlefont, else a soft ball */
-  atlas = false;
-  /** the atlas rectangle, with t1 the bottom edge */
+  blend: ParticleBlend = "blend";
+  /** 1 multiplies the colour by its alpha, 2 also zeroes the alpha: adds */
+  premul: 0 | 1 | 2 = 0;
+  /** the image it is drawn with, or "" */
+  texture = "";
+  /** drawn with unfiltered texels */
+  nearest = false;
+  /** the picture's rectangle: s1,t1 at the first corner */
   s1 = 0;
-  t1 = 1;
+  t1 = 0;
   s2 = 1;
-  t2 = 0;
-  /** `texCount` pictures, `texStride` apart in s, one picked per particle */
+  t2 = 1;
+  /**
+   * `texCount` pictures, `texStride` apart in s, one picked per particle. Past
+   * s=1 they go on from the next row, a stride further down.
+   */
   texCount = 1;
   texStride = 0;
   readonly rgb = new Float32Array([0, 0, 0]);
@@ -189,6 +202,10 @@ export class ParticleType {
 
   /** "config.name", the key it is stored and referred to by */
   readonly key: string;
+  /** a beam given `beamtexstep`; the others take 1/128 */
+  beamTexStep = false;
+  /** the renderer's index for its texture and blending, or -1 */
+  look = -1;
   /** from a config loaded only because a name asked for it */
   weak = false;
 
