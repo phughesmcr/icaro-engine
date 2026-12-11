@@ -143,11 +143,11 @@ export function agentLevel(): AgentLevel | null {
  */
 export function agentPlayer(truth = true): AgentPlayer | null {
   if (agentState() !== "game") return null;
-  const me = clEntities[cl.viewentity];
+  const me = clEntities[cl.playerentity];
   if (me === undefined || me === null) return null;
   const st = cl.stats;
   const ed = truth === true && sv.active === true ?
-    agentEdict(cl.viewentity) :
+    agentEdict(cl.playerentity) :
     null;
   // impulse and held are filled after the combat fields, so a kept JSON
   // observation lists them last, as it always has. The assertion is the
@@ -195,7 +195,7 @@ export function agentStatusText(): string {
   if (cls.signon !== SIGNONS || cl.worldmodel === null) return "state=loading";
 
   const st = cl.stats;
-  const me = clEntities[cl.viewentity];
+  const me = clEntities[cl.playerentity];
   const org = me !== undefined && me !== null ? me.origin : null;
   let s = agentMapName() + " t=" + cl.time.toFixed(1);
   if (cl.intermission !== 0) s += " INTERMISSION";
@@ -248,7 +248,7 @@ export function agentEdict(num: number): Edict | null {
  */
 export function agentEntities(max = 10, truth = true): AgentEntities {
   if (agentReady() === false) return [];
-  const me = clEntities[cl.viewentity];
+  const me = clEntities[cl.playerentity];
   if (me === undefined || me === null) return [];
   const useTruth = truth === true && sv.active === true;
 
@@ -258,7 +258,7 @@ export function agentEntities(max = 10, truth = true): AgentEntities {
 
   const list: AgentEntities = [];
   for (let i = 1; i < cl.numEntities; i++) {
-    if (i === cl.viewentity) continue;
+    if (i === cl.playerentity) continue;
     const ent = clEntities[i];
     if (ent === undefined || ent === null || ent.model === null) continue;
     if (ent.msgtime !== cl.mtime[0]) continue; // not in the latest update: out of view

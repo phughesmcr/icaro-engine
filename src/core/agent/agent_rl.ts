@@ -367,7 +367,7 @@ function agentRLGather(k: number, useTruth: boolean) {
   rlCount = 0;
   if (k === 0) return;
   for (let i = 1; i < cl.numEntities; i++) {
-    if (i === cl.viewentity) continue;
+    if (i === cl.playerentity) continue;
     const ent = clEntities[i];
     if (ent === undefined || ent === null || ent.model === null) continue;
     if (ent.msgtime !== cl.mtime[0]) continue; // not in view
@@ -432,7 +432,7 @@ function agentRLFill(l: RLLayout): Float32Array {
   const o = rlObs;
   o.fill(0);
   if (agentReady() === false) return o;
-  const me = clEntities[cl.viewentity];
+  const me = clEntities[cl.playerentity];
   if (me === undefined || me === null) return o;
   const st = cl.stats;
   const useTruth = l.truth && sv.active === true;

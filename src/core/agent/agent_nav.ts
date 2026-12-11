@@ -124,9 +124,9 @@ function agentHoldButton(name: string, on: boolean) {
 // lags a frame), else the client entity's
 function agentPlayerOrigin(out: Float32Array) {
   const ed = agentEdict(1);
-  const src = ed !== null && sv.active === true && cl.viewentity === 1 ?
+  const src = ed !== null && sv.active === true && cl.playerentity === 1 ?
     ed.v.origin :
-    clEntities[cl.viewentity].origin;
+    clEntities[cl.playerentity].origin;
   out[0] = src[0];
   out[1] = src[1];
   out[2] = src[2];
@@ -994,7 +994,7 @@ function agentEnemyScan(
   skip: number,
   truth: boolean,
 ): number {
-  const me = clEntities[cl.viewentity];
+  const me = clEntities[cl.playerentity];
   if (me === undefined || me === null) return 0;
   enemyEye[0] = me.origin[0];
   enemyEye[1] = me.origin[1];
@@ -1004,7 +1004,7 @@ function agentEnemyScan(
   enemyNew = 0;
   const n = Math.min(cl.numEntities, MAX_EDICTS);
   for (let i = 1; i < n; i++) {
-    if (i === cl.viewentity || i === skip || enemyKnown[i] !== 0) continue;
+    if (i === cl.playerentity || i === skip || enemyKnown[i] !== 0) continue;
     const ent = clEntities[i];
     if (ent === undefined || ent === null || ent.model === null) continue;
     if (ent.msgtime !== cl.mtime[0]) continue; // not in view
@@ -1152,7 +1152,7 @@ async function agentAttackNow(target: number, opts: AgentAttackOpts) {
   if (Number.isInteger(target) === false || target <= 0) {
     throw new Error("attack: target must be an entity id (#N)");
   }
-  if (target === cl.viewentity || agentAimPoint(target) === false) {
+  if (target === cl.playerentity || agentAimPoint(target) === false) {
     throw new Error("attack: no entity #" + target);
   }
 

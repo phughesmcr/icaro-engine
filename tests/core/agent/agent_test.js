@@ -315,6 +315,7 @@ Deno.test("agent: entities are listed nearest first with the yaw that faces them
     demo: cls.demoplayback,
     world: cl.worldmodel,
     view: cl.viewentity,
+    player: cl.playerentity,
     num: cl.numEntities,
     mtime: cl.mtime[0],
     yaw: cl.viewangles[1],
@@ -340,6 +341,7 @@ Deno.test("agent: entities are listed nearest first with the yaw that faces them
     cls.demoplayback = false;
     cl.worldmodel = { name: "maps/test.bsp" }; // no hulls: everything counts as visible
     cl.viewentity = 1;
+    cl.playerentity = 1;
     cl.numEntities = 4;
     cl.mtime[0] = 5;
     cl.viewangles[1] = 90; // facing +y
@@ -395,6 +397,7 @@ Deno.test("agent: entities are listed nearest first with the yaw that faces them
     cls.demoplayback = saved.demo;
     cl.worldmodel = saved.world;
     cl.viewentity = saved.view;
+    cl.playerentity = saved.player;
     cl.numEntities = saved.num;
     cl.mtime[0] = saved.mtime;
     cl.viewangles[1] = saved.yaw;

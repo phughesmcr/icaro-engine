@@ -1384,8 +1384,9 @@ function clLinkPlayers(frac: number): void {
 
     // clSetUpPlayerPrediction gives the local player clSimorg, which is
     // only valid while clPredictMove runs. Otherwise (clServerInStep, demo
-    // playback) clSetPlayerInfo has already put the server origin on the
-    // view entity, which is what vCalcRefdef uses too.
+    // playback, a camera elsewhere) clSetPlayerInfo has already put the
+    // server origin on the local player's entity, which is what vCalcRefdef
+    // uses when it is the view too.
     if (isLocal && usePrediction === false) {
       clLerpViewOrigin(ent, frac);
     }
@@ -1473,11 +1474,13 @@ function clLinkPlayers(frac: number): void {
     // (the number here, not the table: Entity.colormap)
     ent.colormap = j + 1;
 
-    // Set origin from predicted/server position. Unless it is drawn here
-    // (chase camera), the view entity keeps the server origin that
-    // clSetPlayerInfo gave it: vCalcIntermissionRefdef and the beams in
-    // cl_tent.ts read it.
-    if (origin !== ent.origin && (isView === false || chase)) {
+    // Set origin from predicted/server position. The local player as the
+    // view entity keeps the server origin that clSetPlayerInfo gave it
+    // (unless it is drawn here, with the chase camera): vCalcIntermissionRefdef
+    // and the beams in cl_tent.ts read it. clSetPlayerInfo writes only the
+    // local player's entity, so any other player, a camera on one included,
+    // gets its origin here.
+    if (origin !== ent.origin && (isView === false || chase || !isLocal)) {
       vectorCopy(origin, ent.origin);
     }
 
