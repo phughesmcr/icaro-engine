@@ -104,7 +104,7 @@ function rStandInMaterial(source: SourceMaterial): MeshBasicNodeMaterial {
     material.positionNode = positionNode;
     if (cutout === true) {
       // the source's texel alpha, for its alpha test
-      let alpha = float(1) as unknown as ReturnType<typeof vec3>["x"];
+      let alpha: Node<"float"> = float(1);
       if (colorNode !== null) {
         alpha = alpha.mul(vec4(colorNode as ReturnType<typeof vec4>).a);
       } else if (source.map != null) {
@@ -205,7 +205,7 @@ export function rReadViewBuffers(
   height: number,
 ): Promise<ViewBuffers> | null {
   // three's own renderer, which RendererLike only partly describes
-  const renderer = vidState.renderer as unknown as WebGPURenderer | null;
+  const renderer = vidState.renderer as WebGPURenderer | null;
   const { scene, camera } = rState;
   const world = rBound.rWorld;
   if (
@@ -241,9 +241,7 @@ export function rReadViewBuffers(
   const oldAlpha = renderer.getClearAlpha();
   const oldBackground = scene.background;
   renderer.getClearColor(
-    clearColor as unknown as Parameters<
-      WebGPURenderer["getClearColor"]
-    >[0],
+    clearColor,
   );
   try {
     rSwapMaterials(
@@ -274,7 +272,7 @@ export function rReadViewBuffers(
   return renderer.readRenderTargetPixelsAsync(target, 0, 0, width, height).then(
     (rgba) =>
       rUnpackViewBuffers(
-        rgba as unknown as Float32Array,
+        rgba as Float32Array, // the target is FloatType
         width,
         height,
         flip,

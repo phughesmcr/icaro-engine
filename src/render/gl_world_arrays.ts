@@ -19,6 +19,7 @@
 
 import * as THREE from "three";
 import { uniformArray } from "three/tsl";
+import type { UniformArrayNode } from "three/webgpu";
 import type { Texture } from "../core/model/mod_types.ts";
 import {
   glRegisterTexture,
@@ -35,7 +36,6 @@ import {
 export const WORLD_ARRAY_MAX_LAYERS = 256;
 
 type RgbaImage = { data: Uint8Array; width: number; height: number };
-type UniformArrayNode = ReturnType<typeof uniformArray>;
 
 /** The textures of one size: one array of diffuse layers, one of fullbright. */
 interface WorldTextureClass {
@@ -51,7 +51,7 @@ interface WorldTextureClass {
   anims: Texture[];
   animSlotOf: Map<Texture, number>;
   /** slot -> the layer the slot's animation is on now; null until built */
-  layerMap: UniformArrayNode | null;
+  layerMap: UniformArrayNode<"float"> | null;
   diffuseArray: THREE.DataArrayTexture | null;
   fullbrightArray: THREE.DataArrayTexture | null;
 }
@@ -225,7 +225,7 @@ export function worldarraysBuild(): void {
       );
     }
     cls.layerMap = cls.anims.length > 0 ?
-      uniformArray(new Array(cls.anims.length).fill(0), "float") :
+      uniformArray<"float">(new Array(cls.anims.length).fill(0), "float") :
       null;
   }
 }

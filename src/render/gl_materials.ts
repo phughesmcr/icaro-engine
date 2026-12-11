@@ -14,6 +14,7 @@ import {
   NodeMaterial,
   SpriteNodeMaterial,
   type TextureNode,
+  type UniformArrayNode,
   type UniformNode,
 } from "three/webgpu";
 // @ts-types="npm:@types/three@0.187.0/tsl"
@@ -93,13 +94,13 @@ type Vec3Node = Node<"vec3">;
 type Vec4Node = Node<"vec4">;
 type IVec2Node = Node<"ivec2">;
 
-// Typed sRGB OETF/EOTF wrappers (@types/three returns unparameterized Node)
+// Typed sRGB OETF/EOTF wrappers (@types/three returns a bare Node)
 function _toSRGB(rgb: Parameters<typeof sRGBTransferOETF>[0]): Vec3Node {
-  return sRGBTransferOETF(rgb) as unknown as Vec3Node;
+  return sRGBTransferOETF(rgb) as Vec3Node;
 }
 
 function _fromSRGB(rgb: Parameters<typeof sRGBTransferEOTF>[0]): Vec3Node {
-  return sRGBTransferEOTF(rgb) as unknown as Vec3Node;
+  return sRGBTransferEOTF(rgb) as Vec3Node;
 }
 
 // Fallback 1x1 textures (lazy-allocated once, Golden Rule #4)
@@ -162,7 +163,7 @@ export function glSetFullbrights(value: number): void {
 function _worldTexel(base: Vec3Node, layer: TexNode): Vec3Node {
   return base.add(
     layer.rgb.mul(layer.a).mul(float(1.0).sub(_uFullbrights)),
-  ) as unknown as Vec3Node;
+  );
 }
 
 export function glSetLightmapScale(value: number): void {
@@ -243,7 +244,7 @@ export function glGetSceneFogNode(): Vec4Node {
       _uSceneFogDensity.greaterThan(0),
       vec4(_fromSRGB(mixed), output.a),
       output,
-    ) as unknown as Vec4Node;
+    );
   }
   return _sceneFogNode;
 }
@@ -286,7 +287,7 @@ export interface LightmapTextures {
 // frame, whatever the number of materials.
 const _lightstyleValues: number[] = new Array(256).fill(264 / 256);
 _lightstyleValues[255] = 0;
-const _uLightstyles = uniformArray(_lightstyleValues, "float")
+const _uLightstyles = uniformArray<"float">(_lightstyleValues, "float")
   .setGroup(renderGroup);
 // > 0: every luxel has this light (r_fullbright, a world without light data)
 const _uFullLight: FloatUniform = uniform(0).setGroup(renderGroup);
@@ -342,8 +343,7 @@ function _quakeLightNode(
   // 0.5 over the byte, for int()
   const styles = attribute("lmStyles", "vec4").mul(255.0).add(0.5);
   const value = (style: FloatNode): FloatNode =>
-    (_uLightstyles.element(int(style)) as unknown as Vec4Node)
-      .x as unknown as FloatNode;
+    _uLightstyles.element(int(style)).x;
   const scales = varying(vec4(
     value(styles.x),
     value(styles.y),
@@ -402,7 +402,7 @@ function _quakeLightNode(
       vec3(_uFullLight),
       min(sum, vec3(1.0)),
     );
-  })() as unknown as Vec3Node;
+  })();
 
   return { light: light.mul(_uLightmapScale), base: planes[0] };
 }
@@ -510,7 +510,7 @@ export function glCreateWorldMaterial(
 
     const encodedTexel = mix(
       _toSRGB(
-        _worldTexel(diffuseRgb as unknown as Vec3Node, fullbrightTexNode),
+        _worldTexel(diffuseRgb, fullbrightTexNode),
       ),
       vec3(1.0),
       _uLightmapOnly,
@@ -557,7 +557,7 @@ interface WorldArrayMaterialOptions {
    * The layer an animated slot is on now (an element a vec4's x); null when
    * no texture of the batch's array is animated.
    */
-  layerMap: ReturnType<typeof uniformArray> | null;
+  layerMap: UniformArrayNode<"float"> | null;
   /** lightmap blocks as layers; a vertex names its block's layer (lmPage) */
   lightmapArray?: LightmapTextures | null;
   underwater?: boolean;
@@ -595,7 +595,7 @@ export function glCreateWorldArrayMaterial(
     // a float element is padded to a vec4: its x is the value
     const slot = int(max(texLayer.negate().sub(0.5), 0.0));
     const animated = int(
-      (options.layerMap.element(slot) as unknown as Vec4Node).x,
+      options.layerMap.element(slot).x,
     );
     layerNode = select(texLayer.lessThan(0.0), animated, staticLayer);
   }
@@ -609,8 +609,8 @@ export function glCreateWorldArrayMaterial(
   if (lightmapArray !== null) {
     const page = varying(int(attribute("lmPage", "float").add(0.5)));
     const quakeLight = _quakeLightNode(lightmapArray, page).light;
-    let texel = diffuseRgb as unknown as Vec3Node;
-    let fbEncoded: Vec3Node = vec3(0.0) as unknown as Vec3Node;
+    let texel = diffuseRgb;
+    let fbEncoded: Vec3Node = vec3(0.0);
     if (options.fullbrightArray !== null) {
       const fullbrightTexNode: TexNode = texture(options.fullbrightArray, uv())
         .depth(layer);
@@ -1768,7 +1768,8 @@ export function glCreateShowTrisMaterial(
     "vTrisCorner",
   );
 
-  const clipPos = modelViewProjection as unknown as Vec4Node;
+  // @types/three types it as a bare Node
+  const clipPos = modelViewProjection as Vec4Node;
   material.vertexNode = vec4(
     clipPos.x,
     clipPos.y,

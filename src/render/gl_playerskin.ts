@@ -5,7 +5,7 @@
 // renderer import cycle).
 
 import * as THREE from "three";
-import { gl_max_size, gl_playermip } from "./glquake.ts";
+import { asQuakeTexture, gl_max_size, gl_playermip } from "./glquake.ts";
 import type { QuakeTexture, RenderAliasHeader } from "./glquake.ts";
 import { MAX_SCOREBOARD } from "../core/common/engine_defs.ts";
 import { mod_alias } from "../core/model/mod_types.ts";
@@ -147,12 +147,14 @@ export function rTranslatePlayerSkin(playernum: number, colors: number): void {
     _playerSkinTextures[playernum].dispose();
   }
 
-  const texture = new THREE.DataTexture(
-    pixels,
-    scaledWidth,
-    scaledHeight,
-    THREE.RGBAFormat,
-  ) as unknown as QuakeTexture; // mints the GpuTexture brand (render_port.ts)
+  const texture = asQuakeTexture(
+    new THREE.DataTexture(
+      pixels,
+      scaledWidth,
+      scaledHeight,
+      THREE.RGBAFormat,
+    ),
+  );
   texture.magFilter = THREE.LinearFilter;
   texture.minFilter = THREE.LinearFilter;
   texture.colorSpace = THREE.SRGBColorSpace;

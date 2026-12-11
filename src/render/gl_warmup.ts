@@ -25,7 +25,7 @@ import { rGetParticleMaterial } from "./r_part.ts";
 import { conDPrintf } from "../core/common/common.ts";
 import { perfMark, perfMeasure } from "../platform/perf_marks.ts";
 import { rState } from "./r_state.ts";
-import type { FogScene, QuakeTexture } from "./glquake.ts";
+import { asQuakeTexture, type FogScene, type QuakeTexture } from "./glquake.ts";
 import type { RenderFog, RenderWorld } from "../core/draw/render_port.ts";
 import type { Model } from "../core/model/mod_types.ts";
 
@@ -83,14 +83,10 @@ function rWarmupExtras(worldmodel: Model, live: FogScene): FogScene {
     );
     geometry.setIndex([0, 1, 2, 0, 2, 3]);
     _sprite = {
-      // mints the GpuTexture brand (render_port.ts), which only the
-      // uploader gives; rSpriteMaterial takes a QuakeTexture
-      texture: new THREE.DataTexture(
-        new Uint8Array(4),
-        1,
-        1,
-        THREE.RGBAFormat,
-      ) as unknown as QuakeTexture,
+      // rSpriteMaterial takes a QuakeTexture, as the uploader gives
+      texture: asQuakeTexture(
+        new THREE.DataTexture(new Uint8Array(4), 1, 1, THREE.RGBAFormat),
+      ),
       geometry: geometry,
     };
   }

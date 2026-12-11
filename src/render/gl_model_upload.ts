@@ -32,6 +32,7 @@ import {
 } from "../core/draw/image.ts";
 import {
   _allGameTextures,
+  asQuakeTexture,
   gl_subdivide_size,
   glRegisterTexture,
   glResampleTexture8,
@@ -49,14 +50,6 @@ import type {
 } from "../core/model/mod_types.ts";
 import type { GpuTexture, ModelUploader } from "../core/draw/render_port.ts";
 import type { QuakeTexture } from "./glquake.ts";
-
-/**
- * Mints core's GpuTexture handle (a brand with no runtime form) from a
- * three.js texture; the one cast the uploader needs.
- */
-function _asQuakeTexture(texture: THREE.Texture): QuakeTexture {
-  return texture as QuakeTexture;
-}
 
 // GL_LoadTexture: 8-bit paletted pixels -> THREE.DataTexture. Unlike GLQuake it
 // doesn't dedupe by name: textures are owned per model and disposed in
@@ -169,7 +162,7 @@ export function glLoadTexture(
       texmgrAlphaEdgeFix(fbRgba, width, height);
     }
 
-    fullbrightTexture = _asQuakeTexture(
+    fullbrightTexture = asQuakeTexture(
       new THREE.DataTexture(fbRgba, width, height, THREE.RGBAFormat),
     );
     fullbrightTexture.name = name + ":fullbright";
@@ -191,7 +184,7 @@ export function glLoadTexture(
     texmgrAlphaEdgeFix(rgba, width, height);
   }
 
-  const texture = _asQuakeTexture(
+  const texture = asQuakeTexture(
     new THREE.DataTexture(rgba, width, height, THREE.RGBAFormat),
   );
   texture.name = name;
@@ -262,8 +255,8 @@ export function rInitSky(tx: Texture): void {
     return; // as QuakeSpasm: no sky (Mod_ClearAll already cleared the last map's)
   }
 
-  const solidTexture = _asQuakeTexture(result.solidTexture);
-  const alphaTexture = _asQuakeTexture(result.alphaTexture);
+  const solidTexture = asQuakeTexture(result.solidTexture);
+  const alphaTexture = asQuakeTexture(result.alphaTexture);
   if (loadmodel != null) {
     loadmodel._threeTextures.add(solidTexture);
     loadmodel._threeTextures.add(alphaTexture);
@@ -368,7 +361,7 @@ export function glLoadExternalTexture(
 ): void {
   const mod = modelState.loadmodel;
   if (glow !== null && texture._fullbright === undefined) {
-    const fullbright = _asQuakeTexture(
+    const fullbright = asQuakeTexture(
       new THREE.DataTexture(
         NO_GLOW,
         1,
@@ -534,7 +527,7 @@ function glCreateFallbackTexture(fallback: Texture): void {
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.RepeatWrapping;
   texture.needsUpdate = true;
-  fallback.glTexture = _asQuakeTexture(texture);
+  fallback.glTexture = asQuakeTexture(texture);
 }
 
 // A 32-bit sprite frame (QSS gl_model.c, spr32): TexMgr_LoadImage's SRC_RGBA
@@ -549,7 +542,7 @@ export function glLoadSpriteRGBA(
   const rgba = data.slice(0, width * height * 4);
   texmgrAlphaEdgeFix(rgba, width, height);
 
-  const texture = _asQuakeTexture(
+  const texture = asQuakeTexture(
     new THREE.DataTexture(rgba, width, height, THREE.RGBAFormat),
   );
   texture.name = name;
