@@ -9,7 +9,6 @@
 // order. Both objects are plain data, every field initialised here and none
 // behind an accessor: the frame loop and the physics read them every frame.
 
-import type { Client } from "../server/server.ts";
 import type { Edict } from "../progs/progs.ts";
 
 /**
@@ -80,14 +79,6 @@ interface HostState {
   /** host.c: gfx/colormap.lmp */
   hostColormap: Uint8Array | null;
   /**
-   * host.c: the client whose command is running. Set only by
-   * svExecuteUserCommand (sv_user.ts), and null outside a client's command,
-   * where C leaves it past the end of svs.clients. Read it with
-   * hostCommandClient.
-   * @see WinQuake/host.c host_client
-   */
-  hostClient: Client | null;
-  /**
    * sv_user.c: the edict of host_client, set by SV_RunClients
    * @see WinQuake/sv_user.c sv_player
    */
@@ -105,28 +96,6 @@ export const hostState: HostState = {
   hostInitialized: false,
   hostBasepal: null,
   hostColormap: null,
-  hostClient: null,
   svPlayer: null,
   noclipAnglehack: false,
 };
-
-/**
- * Thrown when code that runs for a client's command (srcClient) finds no
- * client's command running: a console path that reached a client-only read.
- */
-export class NoCommandClientError extends Error {
-  constructor() {
-    super("host_client read outside a client's command");
-    this.name = "NoCommandClientError";
-  }
-}
-
-/**
- * host_client, the client whose command is running. C reads the global
- * unchecked; this throws NoCommandClientError outside a client's command.
- */
-export function hostCommandClient(): Client {
-  const client = hostState.hostClient;
-  if (client === null) throw new NoCommandClientError();
-  return client;
-}

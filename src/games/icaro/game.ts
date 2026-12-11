@@ -12,7 +12,10 @@ import {
   cmdArgv,
   cmdForwardToServer,
 } from "../../core/console/cmd.ts";
-import { cmdState, srcCommand } from "../../core/console/cmd_state.ts";
+import {
+  type CmdExecutionContext,
+  srcCommand,
+} from "../../core/console/cmd_state.ts";
 import type { GameModule } from "../../core/game/game_module.ts";
 import { hostCheatAllowed } from "../../core/host/host_cmd.ts";
 import { hostState } from "../../core/host/host_state.ts";
@@ -57,13 +60,13 @@ export const icaroGame: GameModule = {
  * give h <health>: Quake's cheat, for the one thing this game's player has.
  * @see WinQuake/host_cmd.c Host_Give_f
  */
-function giveF() {
-  if (cmdState.cmdSource === srcCommand) {
+function giveF(ctx: CmdExecutionContext) {
+  if (ctx.source === srcCommand) {
     cmdForwardToServer();
     return;
   }
 
-  if (hostCheatAllowed() === false || cmdArgv(1) !== "h") return;
+  if (hostCheatAllowed(ctx) === false || cmdArgv(1) !== "h") return;
 
   const health = parseInt(cmdArgv(2));
   // only a client's command gets here, so there is a player

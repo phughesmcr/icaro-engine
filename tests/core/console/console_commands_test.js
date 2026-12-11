@@ -142,35 +142,34 @@ Deno.test("ping prints WinQuake's columns", () => {
 Deno.test("name keeps Quake's high characters and drops control ones", () => {
   const client = svs.clients[0];
   const { name } = client;
-  const oldClient = hostState.hostClient;
   try {
     // as the server runs a client's own command
-    hostState.hostClient = client;
     output(() =>
       cmdExecuteString(
         'name "\xd0\x01l\x7fa\u0100\xa0\x8d"',
         srcClient,
+        { client },
       )
     );
     assertJson(client.name, "\xd0la\xa0\x8d", "name");
   } finally {
     client.name = name;
-    hostState.hostClient = oldClient;
   }
 });
 
 Deno.test("setpos follows the cheat commands' deathmatch rule", () => {
   const before = origin();
   const old = qcvm.prGlobalStruct.deathmatch;
-  const oldClient = hostState.hostClient;
   const oldPlayer = hostState.svPlayer;
   try {
     qcvm.prGlobalStruct.deathmatch = 1;
     // run it as the server does a client's command: a frame's QuakeC would
     // put deathmatch back
-    hostState.hostClient = svs.clients[0];
     hostState.svPlayer = svs.clients[0].edict;
-    const command = () => cmdExecuteString("setpos 1 2 300", srcClient);
+    const command = () =>
+      cmdExecuteString("setpos 1 2 300", srcClient, {
+        client: svs.clients[0],
+      });
     output(command);
     assertJson(origin(), before, "refused in deathmatch");
     qcvm.prGlobalStruct.deathmatch = 0;
@@ -178,7 +177,6 @@ Deno.test("setpos follows the cheat commands' deathmatch rule", () => {
     assertJson(origin(), [1, 2, 300], "allowed outside it");
   } finally {
     qcvm.prGlobalStruct.deathmatch = old;
-    hostState.hostClient = oldClient;
     hostState.svPlayer = oldPlayer;
   }
 });

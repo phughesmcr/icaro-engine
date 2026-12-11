@@ -56,7 +56,6 @@ import {
   STRINGTEMP_LENGTH,
 } from "../../../src/core/progs/progs.ts";
 import { qcvm } from "../../../src/core/progs/progs_state.ts";
-import { hostState } from "../../../src/core/host/host_state.ts";
 
 const printed = [];
 const dprinted = [];
@@ -886,7 +885,7 @@ const ran = [];
 cmd.cmdAddCommand("zz_qc_command", () => {});
 cmd.cmdAddCommand(
   "sayzz_qc",
-  () => ran.push([hostState.hostClient, cmd.cmdArgv(1)]),
+  (ctx) => ran.push([ctx.client, cmd.cmdArgv(1)]),
   CLIENT_OK,
 );
 cmd.cmdExecuteString("alias zz_qc_alias echo", cmd_state.srcCommand);
@@ -918,7 +917,6 @@ Deno.test("clientcommand runs a client's command as that client, and refuses oth
   const savedSV = serverContext.sv;
   const savedClients = server.svs.clients;
   const savedMax = server.svs.maxclients;
-  const savedHost = hostState.hostClient;
   const client = { active: true, name: "Ranger" };
   serverContext.sv = {
     edicts: [{ index: 0 }, { index: 1 }, { index: 2 }],
@@ -927,8 +925,6 @@ Deno.test("clientcommand runs a client's command as that client, and refuses oth
   };
   server.svs.clients = [client];
   server.svs.maxclients = 1;
-  const other = { name: "other" };
-  hostState.hostClient = other;
 
   try {
     ran.length = 0;
@@ -936,7 +932,6 @@ Deno.test("clientcommand runs a client's command as that client, and refuses oth
     assertEqual(ran.length, 1, "the command ran");
     assertEqual(ran[0][0], client, "as the client");
     assertEqual(ran[0][1], "hello", "with its arguments");
-    assertEqual(hostState.hostClient, other, "host_client restored");
 
     ran.length = 0;
     dprinted.length = 0;
@@ -946,7 +941,6 @@ Deno.test("clientcommand runs a client's command as that client, and refuses oth
       "%s tried to %s\n|Ranger|zz_qc_command",
       "a command a client may not send",
     );
-    assertEqual(hostState.hostClient, other, "host_client restored");
 
     for (const ent of [0, 2]) {
       printed.length = 0;
@@ -970,7 +964,6 @@ Deno.test("clientcommand runs a client's command as that client, and refuses oth
     serverContext.sv = savedSV;
     server.svs.clients = savedClients;
     server.svs.maxclients = savedMax;
-    hostState.hostClient = savedHost;
     restore();
   }
 });

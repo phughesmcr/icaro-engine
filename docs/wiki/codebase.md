@@ -123,8 +123,9 @@ updates the adapter first. The deeper pass on Three.js is a
   everywhere, and `!` on each read catches nothing.
 - The re-export surfaces of `agent.ts`, `quakedef.ts`, `common.ts` and
   `games/shared/protocol.ts` stay.
-- `host_client` stays the context of a client's commands, and `sv_player` and
-  `qcvm` stay globals, as the C code reads them.
+- `host_client` and `cmd_source` are the command context's `client` and
+  `source` (`cmd_state.ts`), passed to each handler. `sv_player` and `qcvm`
+  stay globals, as the C code reads them.
 - Tools for building the engine are not a goal of their own.
 - The engine is GPL-2.0 and takes GPL-compatible libraries; game data may be
   proprietary ([README](../../README.md#license)).

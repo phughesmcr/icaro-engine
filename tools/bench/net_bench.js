@@ -54,7 +54,7 @@ import {
   rInitTextures,
 } from "../../src/core/model/model.ts";
 import { GD_BENCH_MAPS } from "../../gamedata/game_data.ts";
-import { hostState, hostTiming } from "../../src/core/host/host_state.ts";
+import { hostTiming } from "../../src/core/host/host_state.ts";
 import { qcvm } from "../../src/core/progs/progs_state.ts";
 import { msgState } from "../../src/core/common/msg_state.ts";
 import { arg, median, mulberry32 } from "./args.js";
@@ -226,7 +226,6 @@ function connectClients() {
       impulse: 0,
       msec: 0,
     };
-    hostState.hostClient = client;
     const ent = client.edict;
     ent.clearFields();
     ent.v.colormap = i + 1;

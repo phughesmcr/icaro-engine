@@ -88,8 +88,8 @@ import { netState } from "../net/net_state.ts";
 // they take the client or its edict, as QuakeWorld's server passes the client.
 // SV_RunClients still sets sv_player, which C reads where it isn't the moving
 // edict: svWalkMove's waterjump test, and svSetIdealPitch for
-// svWriteClientdataToMessage. hostClient is set only for a client's
-// commands, by svExecuteUserCommand.
+// svWriteClientdataToMessage. A client's commands get theirs as the command
+// context's client (svExecuteUserCommand), not a global.
 
 const MAX_FORWARD = 6;
 
@@ -963,7 +963,7 @@ const MAX_MSG_LOOP_WARN = 100;
 /** @see WinQuake/sv_user.c SV_ReadClientMessage */
 export function svReadClientMessage(client: Client): boolean {
   // QW sv_user.c SV_ExecuteClientMessage: the client's commands run with its
-  // edict as svPlayer (svExecuteUserCommand sets hostClient)
+  // edict as svPlayer (svExecuteUserCommand passes the client)
   hostState.svPlayer = client.edict;
   let ret;
   let reliableProcessed = 0;
@@ -1086,9 +1086,8 @@ export function svReadClientMessage(client: Client): boolean {
  * Runs s as client's command: sv_user.c SV_ReadClientMessage's clc_stringcmd
  * (from the client, fromProgs false) and Ironwail pr_cmds.c PF_clientcommand
  * (fromProgs true). Named for QW sv_user.c SV_ExecuteUserCommand. The one
- * place host_client is set: to client while the command and Ironwail's
- * SV_ParseClientCommand hook run, then back, so it is null outside a client's
- * command (C leaves it past svs.clients) and clientcommand nests.
+ * place a client's command gets its client: C's host_client global is the
+ * context's client here, so clientcommand nests with no save and restore.
  * @see QW/server/sv_user.c SV_ExecuteUserCommand
  */
 export function svExecuteUserCommand(
@@ -1096,20 +1095,14 @@ export function svExecuteUserCommand(
   s: string,
   fromProgs: boolean,
 ): void {
-  const outer = hostState.hostClient;
-  hostState.hostClient = client;
-  try {
-    if (fromProgs === false && svQCParseClientCommand(client, s)) return;
+  if (fromProgs === false && svQCParseClientCommand(client, s)) return;
 
-    if (svClientCommandAllowed(s)) {
-      cmdExecuteString(s, srcClient);
-    } else if (fromProgs === false && client.privileged) {
-      cbufInsertText(s); // runs later, from the console
-    } else {
-      conDPrintf("%s tried to %s\n", client.name, s);
-    }
-  } finally {
-    hostState.hostClient = outer;
+  if (svClientCommandAllowed(s)) {
+    cmdExecuteString(s, srcClient, { client });
+  } else if (fromProgs === false && client.privileged) {
+    cbufInsertText(s); // runs later, from the console
+  } else {
+    conDPrintf("%s tried to %s\n", client.name, s);
   }
 }
 

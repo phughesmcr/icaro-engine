@@ -45,7 +45,6 @@ import {
 import { Cvar } from "../../../src/core/console/cvar_registry.ts";
 import { cmdState } from "../../../src/core/console/cmd_state.ts";
 import { pr_checkextension } from "../../../src/core/progs/pr_builtins.ts";
-import { hostState } from "../../../src/core/host/host_state.ts";
 import { msgState } from "../../../src/core/common/msg_state.ts";
 import * as net from "../../../src/core/net/net.ts";
 import * as net_framing from "../../../src/platform/net/net_framing.ts";
@@ -138,8 +137,7 @@ function sendCommand(command) {
     privileged: false,
     edict: prEdictNum(1),
   };
-  // hostClient is null outside a client's command
-  const restoreServer = SV_TestState({ client: null, sv: { time: 12.5 } });
+  const restoreServer = SV_TestState({ sv: { time: 12.5 } });
   try {
     net.netDrivers[0] = { qGetMessage: net_loop.loopGetMessage };
     msgState.netMessage = net_framing.netMessage;
@@ -147,7 +145,6 @@ function sendCommand(command) {
     net_framing.netMessage.maxsize = net_framing.NET_MAXMESSAGE;
     common.szClear(net_framing.netMessage);
     assertEqual(svReadClientMessage(client), true, `${command}: read`);
-    assertEqual(hostState.hostClient, null, `${command}: host_client after`);
   } finally {
     net.netDrivers[0] = saved.driver;
     net_framing.netMessage.data = saved.data;

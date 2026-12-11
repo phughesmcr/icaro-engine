@@ -675,45 +675,41 @@ Deno.test("fuzzed client messages never throw, and a bad client is dropped", asy
   }
 });
 
-Deno.test("host_client is the client only while its command runs, and nests", () => {
+Deno.test("a client's command gets its client in the context, and clientcommand nests", () => {
   const guest = { name: "guest", privileged: false };
   const host = { name: "host", privileged: false };
   const seen = [];
-  cmdAddCommand("ctx_outer", () => {
-    seen.push(hostState.hostClient);
+  cmdAddCommand("ctx_outer", (ctx) => {
+    seen.push(ctx.client);
     // clientcommand from QuakeC, run for another client inside this one's
     svExecuteUserCommand(host, "ctx_inner", true);
-    seen.push(hostState.hostClient);
+    seen.push(ctx.client);
   }, CLIENT_OK);
-  cmdAddCommand(
-    "ctx_inner",
-    () => seen.push(hostState.hostClient),
-    CLIENT_OK,
-  );
-  const saved = hostState.hostClient;
-  hostState.hostClient = null;
-  try {
-    svExecuteUserCommand(guest, "ctx_outer", false);
-    assert(seen.length === 3, "ran " + seen.length);
-    assert(seen[0] === guest, "outer sees its client");
-    assert(seen[1] === host, "clientcommand sees the client it runs for");
-    assert(seen[2] === guest, "outer's client is back after clientcommand");
-    assert(hostState.hostClient === null, "null after the command");
+  cmdAddCommand("ctx_inner", (ctx) => seen.push(ctx.client), CLIENT_OK);
+  cmdAddCommand("ctx_console", (ctx) => seen.push(ctx.client));
 
-    cmdAddCommand("ctx_throw", () => {
-      throw new Error("ctx_throw");
-    }, CLIENT_OK);
-    let threw = false;
-    try {
-      svExecuteUserCommand(guest, "ctx_throw", false);
-    } catch {
-      threw = true;
-    }
-    assert(threw, "the error reaches the caller");
-    assert(hostState.hostClient === null, "null after a command throws");
-  } finally {
-    hostState.hostClient = saved;
+  svExecuteUserCommand(guest, "ctx_outer", false);
+  assert(seen.length === 3, "ran " + seen.length);
+  assert(seen[0] === guest, "outer sees its client");
+  assert(seen[1] === host, "clientcommand sees the client it runs for");
+  assert(seen[2] === guest, "outer's client is back after clientcommand");
+
+  // the console, run after a client's command, has no client
+  cmdExecuteString("ctx_console");
+  assert(seen[3] === null, "no client from the console");
+
+  cmdAddCommand("ctx_throw", () => {
+    throw new Error("ctx_throw");
+  }, CLIENT_OK);
+  let threw = false;
+  try {
+    svExecuteUserCommand(guest, "ctx_throw", false);
+  } catch {
+    threw = true;
   }
+  assert(threw, "the error reaches the caller");
+  cmdExecuteString("ctx_console");
+  assert(seen[4] === null, "no client after a command throws");
 });
 
 Deno.test("a client's command must be a listed word, not only start with one", () => {

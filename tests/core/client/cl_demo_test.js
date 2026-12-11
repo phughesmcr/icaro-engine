@@ -142,13 +142,13 @@ Deno.test("demo recording writes each received non-keepalive message", async () 
     };
 
     cmd.cmdTokenizeString("record capture");
-    demo.clRecordF();
+    demo.clRecordF({ source: 1, client: null });
     recordingStarted = true;
     assertEqual(demo.clGetMessage(), 2, "unreliable network message result");
     cl.viewangles.set([-1.5, 2.25, 180]);
     assertEqual(demo.clGetMessage(), 1, "reliable network message result");
     cmd.cmdTokenizeString("stop");
-    demo.clStopF();
+    demo.clStopF({ source: 1, client: null });
     recordingStarted = false;
 
     if (capturedBlob === null) {
@@ -188,7 +188,7 @@ Deno.test("demo recording writes each received non-keepalive message", async () 
   } finally {
     if (recordingStarted === true) {
       cmd.cmdTokenizeString("stop");
-      demo.clStopF();
+      demo.clStopF({ source: 1, client: null });
     }
     net.netDrivers[7] = oldDriver;
     net_framing.netMessage.data = oldNetData;

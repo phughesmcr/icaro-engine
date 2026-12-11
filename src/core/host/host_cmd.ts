@@ -147,7 +147,7 @@ import { comGameDirArgs, comIsMissionPack } from "../common/com_args.ts";
 import { comArgsState } from "../common/com_args_state.ts";
 import { mod_alias, type Model } from "../model/mod_types.ts";
 import { modExtradata, modForName, modPrint } from "../model/model.ts";
-import { hostCommandClient, hostState } from "./host_state.ts";
+import { hostState } from "./host_state.ts";
 import { localClient } from "./local_client.ts";
 import {
   localServerCommandText,
@@ -156,7 +156,11 @@ import {
   localServerLink,
 } from "./local_server.ts";
 import { prGlobalStruct, qcvm } from "../progs/progs_state.ts";
-import { cmdState, srcClient, srcCommand } from "../console/cmd_state.ts";
+import {
+  type CmdExecutionContext,
+  srcClient,
+  srcCommand,
+} from "../console/cmd_state.ts";
 import { sprintf } from "../console/sprintf.ts";
 import { keyState } from "../keys/key_state.ts";
 import { gameClientState } from "../game/game_client.ts";
@@ -271,6 +275,19 @@ const sv_guestcheats = new Cvar("sv_guestcheats", "0");
 export const sv_autoload = new Cvar("sv_autoload", "2", true);
 
 /**
+ * The client whose command is running. A command that came from a client
+ * (`srcClient`) always has one: `svExecuteUserCommand` runs it.
+ * @see WinQuake/host.c host_client
+ */
+function hostCtxClient(ctx: CmdExecutionContext): Client {
+  const client = ctx.client;
+  if (client === null) {
+    throw new Error("Command from a client ran without that client");
+  }
+  return client;
+}
+
+/**
  * Whether client joined over a network driver and isn't privileged: anyone
  * but the player on this machine's loopback connection (net_loop.ts).
  */
@@ -283,8 +300,8 @@ export function hostClientIsGuest(client: Client): boolean {
  * The cheat commands' check: host_cmd.c's, then Icaro's guest rule. Exported
  * for the game's cheat commands (game.ts give).
  */
-export function hostCheatAllowed(): boolean {
-  const hostClient = hostCommandClient();
+export function hostCheatAllowed(ctx: CmdExecutionContext): boolean {
+  const hostClient = hostCtxClient(ctx);
   if (
     prGlobalStruct().deathmatch !== 0 &&
     hostClient.privileged === false
@@ -393,12 +410,11 @@ export function hostChatFlooded(client: Client): boolean {
     return false;
   }
 
-  const hostClient = hostCommandClient();
   if (hostServerPaused() === false && netState.netTime < client.lockedtill) {
     // host.ts svClientPrintf formats only %s
     const left = (client.lockedtill - netState.netTime) | 0;
     svClientPrintf(
-      hostClient,
+      client,
       "You can't talk for %s more seconds\n",
       String(left),
     );
@@ -413,10 +429,10 @@ export function hostChatFlooded(client: Client): boolean {
   ) {
     client.lockedtill = netState.netTime + fpSecondsdead;
     if (fpMsg !== "") {
-      svClientPrintf(hostClient, "FloodProt: %s\n", fpMsg);
+      svClientPrintf(client, "FloodProt: %s\n", fpMsg);
     } else {
       svClientPrintf(
-        hostClient,
+        client,
         "FloodProt: You can't talk for %s seconds.\n",
         String(fpSecondsdead),
       );
@@ -447,7 +463,7 @@ export function hostNameFlooded(client: Client): boolean {
     client.lastnametime = netState.netTime;
   } else if (client.lastnamecount++ > 4) {
     svClientPrintf(
-      hostCommandClient(),
+      client,
       "You can't change your name that often.\n",
     );
     return true;
@@ -470,7 +486,7 @@ export function hostColorFlooded(client: Client): boolean {
     client.lastcolortime = netState.netTime;
   } else if (client.lastcolorcount++ > 4) {
     svClientPrintf(
-      hostCommandClient(),
+      client,
       "You can't change your color that often.\n",
     );
     return true;
@@ -556,35 +572,33 @@ export function hostInitCommands(game: GameModule): void {
 }
 
 /** @see WinQuake/host_cmd.c Host_Status_f */
-function hostStatusF() {
-  let print;
+function hostStatusF(ctx: CmdExecutionContext) {
+  // the client that asked, null from the console
+  let asker: Client | null = null;
 
-  if (cmdState.cmdSource === srcCommand) {
+  if (ctx.source === srcCommand) {
     if (!sv.active) {
       cmdForwardToServer();
       return;
     }
-
-    print = hostStatusConPrint;
   } else {
-    print = hostStatusClientPrint;
+    asker = hostCtxClient(ctx);
   }
 
   // Deliberate deviation from host_cmd.c, which shows every client everyone's
   // address: a guest (see sv_guestcheats above) sees only its own, which says
-  // nothing about anyone else. The console's status doesn't consult
-  // hostClient, which is null there.
-  const hideOthers = cmdState.cmdSource !== srcCommand &&
-    hostClientIsGuest(hostCommandClient());
+  // nothing about anyone else. The console has no asker.
+  const hideOthers = asker !== null && hostClientIsGuest(asker);
 
-  print("host:    " + cvarVariableString("hostname") + "\n");
-  print("version: " + VERSION.toFixed(2) + "\n");
+  hostStatusPrint("host:    " + cvarVariableString("hostname") + "\n", asker);
+  hostStatusPrint("version: " + VERSION.toFixed(2) + "\n", asker);
   // C prints the tcp/ip and ipx addresses here; this port has neither
-  print("map:     " + sv.name + "\n");
-  print(
+  hostStatusPrint("map:     " + sv.name + "\n", asker);
+  hostStatusPrint(
     "players: " + netState.netActiveConnections + " active (" +
       svs.maxclients +
       " max)\n\n",
+    asker,
   );
 
   for (let j = 0; j < svs.maxclients; j++) {
@@ -607,28 +621,27 @@ function hostStatusF() {
     }
 
     // "#%-2u %-16.16s  %3i  %2i:%02i:%02i\n"
-    print(
+    hostStatusPrint(
       "#" + String(j + 1).padEnd(2, " ") +
         " " + client.name.substring(0, 16).padEnd(16, " ") +
         "  " + String(client.edict!.v.frags | 0).padStart(3, " ") +
         "  " + String(hours).padStart(2, " ") +
         ":" + String(minutes).padStart(2, "0") +
         ":" + String(seconds).padStart(2, "0") + "\n",
+      asker,
     );
     // the line stays, so each player is still two lines
-    const address = hideOthers && client !== hostState.hostClient ?
+    const address = hideOthers && client !== asker ?
       "hidden" :
       client.netconnection!.address;
-    print("   " + address + "\n");
+    hostStatusPrint("   " + address + "\n", asker);
   }
 }
 
-function hostStatusConPrint(s: string): void {
-  conPrintf("%s", s);
-}
-
-function hostStatusClientPrint(s: string): void {
-  svClientPrintf(hostCommandClient(), "%s", s);
+/** Prints s to the client that asked for status, or to the console if null. */
+function hostStatusPrint(s: string, asker: Client | null): void {
+  if (asker === null) conPrintf("%s", s);
+  else svClientPrintf(asker, "%s", s);
 }
 
 /** @see WinQuake/host_cmd.c Host_Quit_f */
@@ -734,8 +747,8 @@ function hostMapnameF(): void {
  * (Ironwail also picks id1's.)
  * @see QuakeSpasm Quake/host_cmd.c Host_Randmap_f
  */
-function hostRandmapF(): void {
-  if (cmdState.cmdSource !== srcCommand) return;
+function hostRandmapF(ctx: CmdExecutionContext): void {
+  if (ctx.source !== srcCommand) return;
 
   const maps = hostExtraMaps();
   if (maps.length === 0) {
@@ -815,9 +828,9 @@ export function hostGameSwitchRefusal(): string | null {
  * @see Quakespasm-Spiked Quake/common.c COM_Game_f
  * @see QuakeSpasm Quake/common.c COM_Game_f
  */
-function hostGameF(): void {
+function hostGameF(ctx: CmdExecutionContext): void {
   // not C: a client's or a remote server's command never reloads the page
-  if (cmdState.cmdSource !== srcCommand) return;
+  if (ctx.source !== srcCommand) return;
 
   if (cmdArgc() < 2) {
     conPrintf('"game" is "%s"\n', hostGameName());
@@ -890,7 +903,7 @@ function hostGameF(): void {
 }
 
 /** @see WinQuake/host_cmd.c Host_Map_f */
-function hostMapF() {
+function hostMapF(ctx: CmdExecutionContext) {
   // Ironwail: with no map name, say what is running instead of starting a
   // server for an empty name
   const clhost = clientHostState.host;
@@ -914,7 +927,7 @@ function hostMapF() {
     return;
   }
 
-  if (cmdState.cmdSource !== srcCommand) {
+  if (ctx.source !== srcCommand) {
     return;
   }
 
@@ -1130,13 +1143,13 @@ function hostChangelevelF() {
  * Restarts the current server for a dead player
  * @see WinQuake/host_cmd.c Host_Restart_f
  */
-function hostRestartF() {
+function hostRestartF(ctx: CmdExecutionContext) {
   if (hostDemoPlayback() === false && localServerForward()) return; // web-only
   if (hostDemoPlayback() || !sv.active) {
     return;
   }
 
-  if (cmdState.cmdSource !== srcCommand) {
+  if (ctx.source !== srcCommand) {
     return;
   }
 
@@ -1199,7 +1212,7 @@ function hostConnectF() {
 }
 
 /** @see WinQuake/host_cmd.c Host_Name_f */
-function hostNameF() {
+function hostNameF(ctx: CmdExecutionContext) {
   let newName;
 
   if (cmdArgc() === 1) {
@@ -1223,7 +1236,7 @@ function hostNameF() {
     newName = "player"; // Fallback for empty names
   }
 
-  if (cmdState.cmdSource === srcCommand) {
+  if (ctx.source === srcCommand) {
     // Client-side: update cvar and forward to server
     if (hostClName().string === newName) {
       return;
@@ -1239,7 +1252,7 @@ function hostNameF() {
   }
 
   // Server-side: update the client's name (only if changed)
-  const hostClient = hostCommandClient();
+  const hostClient = hostCtxClient(ctx);
   if (hostClient.name === newName) {
     return; // No change, skip update
   }
@@ -1270,7 +1283,7 @@ function hostNameF() {
 }
 
 /** @see WinQuake/host_cmd.c Host_Pause_f */
-function hostPauseF() {
+function hostPauseF(ctx: CmdExecutionContext) {
   // ericw -- demo pause support (QuakeSpasm, inspired by MarkV)
   const clhost = clientHostState.host;
   if (clhost !== null && clhost.cls.demoplayback) {
@@ -1280,13 +1293,13 @@ function hostPauseF() {
     return;
   }
 
-  if (cmdState.cmdSource === srcCommand) {
+  if (ctx.source === srcCommand) {
     cmdForwardToServer();
     return;
   }
 
   // Icaro: a guest can't pause (see sv_guestcheats above); id's C lets anyone
-  const hostClient = hostCommandClient();
+  const hostClient = hostCtxClient(ctx);
   if (hostClientIsGuest(hostClient)) {
     svClientPrintf(hostClient, "Only the host can pause.\n");
     return;
@@ -1343,10 +1356,10 @@ export function hostChatLine(text: string, quoted: boolean): string {
 }
 
 /** @see WinQuake/host_cmd.c Host_Say */
-function hostSay(teamonly: boolean): void {
+function hostSay(teamonly: boolean, ctx: CmdExecutionContext): void {
   let fromServer = false;
 
-  if (cmdState.cmdSource === srcCommand) {
+  if (ctx.source === srcCommand) {
     if (hostDedicated()) {
       fromServer = true;
       teamonly = false;
@@ -1360,7 +1373,7 @@ function hostSay(teamonly: boolean): void {
 
   // C's save is host_client, past svs.clients from the console, where it
   // is never read
-  const save = fromServer ? null : hostCommandClient();
+  const save = fromServer ? null : hostCtxClient(ctx);
   if (save !== null && hostChatFlooded(save)) return;
 
   let p = cmdArgs()!; // cmdArgc() checked above
@@ -1400,18 +1413,18 @@ function hostSay(teamonly: boolean): void {
 }
 
 /** @see WinQuake/host_cmd.c Host_Say_f */
-function hostSayF() {
-  hostSay(false);
+function hostSayF(ctx: CmdExecutionContext) {
+  hostSay(false, ctx);
 }
 
 /** @see WinQuake/host_cmd.c Host_Say_Team_f */
-function hostSayTeamF() {
-  hostSay(true);
+function hostSayTeamF(ctx: CmdExecutionContext) {
+  hostSay(true, ctx);
 }
 
 /** @see WinQuake/host_cmd.c Host_Tell_f */
-function hostTellF() {
-  if (cmdState.cmdSource === srcCommand) {
+function hostTellF(ctx: CmdExecutionContext) {
+  if (ctx.source === srcCommand) {
     cmdForwardToServer();
     return;
   }
@@ -1419,7 +1432,7 @@ function hostTellF() {
   if (cmdArgc() < 3) return;
 
   // Icaro: tell shares say's flood protection (QW has no tell)
-  if (hostChatFlooded(hostCommandClient())) return;
+  if (hostChatFlooded(hostCtxClient(ctx))) return;
 
   let p = cmdArgs()!; // cmdArgc() checked above
 
@@ -1430,7 +1443,7 @@ function hostTellF() {
     quoted = true;
   }
 
-  const text = hostChatLine(hostCommandClient().name + ": " + p, quoted);
+  const text = hostChatLine(hostCtxClient(ctx).name + ": " + p, quoted);
 
   for (let j = 0; j < svs.maxclients; j++) {
     const client = svs.clients[j];
@@ -1451,13 +1464,13 @@ function hostTellF() {
  * setting it prints nothing, as every signon would.
  * @see QW/server/sv_user.c SV_Rate_f
  */
-function hostRateF() {
-  const clientSide = cmdState.cmdSource === srcCommand;
+function hostRateF(ctx: CmdExecutionContext) {
+  const clientSide = ctx.source === srcCommand;
   if (cmdArgc() !== 2) {
     if (clientSide) {
       conPrintf('"rate" is "%i"\n', hostClRate().value);
     } else {
-      const hostClient = hostCommandClient();
+      const hostClient = hostCtxClient(ctx);
       svClientPrintf(
         hostClient,
         "Current rate is " + hostClient.rate + "\n",
@@ -1478,11 +1491,11 @@ function hostRateF() {
     return;
   }
 
-  hostCommandClient().rate = rate;
+  hostCtxClient(ctx).rate = rate;
 }
 
 /** @see WinQuake/host_cmd.c Host_Color_f */
-function hostColorF() {
+function hostColorF(ctx: CmdExecutionContext) {
   if (cmdArgc() === 1) {
     conPrintf(
       '"color" is "' + ((hostClColor().value | 0) >> 4) + " " +
@@ -1508,7 +1521,7 @@ function hostColorF() {
 
   const playercolor = top * 16 + bottom;
 
-  if (cmdState.cmdSource === srcCommand) {
+  if (ctx.source === srcCommand) {
     cvarSetValue("_cl_color", playercolor);
     if (hostClientConnected()) {
       cmdForwardToServer();
@@ -1521,7 +1534,7 @@ function hostColorF() {
   // Repeats count too, as each is broadcast. They can't be skipped: an empty
   // slot keeps its last player's colors, which hostSpawnF sends, so even a
   // new client's color 0 may be news to others.
-  const hostClient = hostCommandClient();
+  const hostClient = hostCtxClient(ctx);
   if (hostColorFlooded(hostClient)) return;
 
   hostClient.colors = playercolor;
@@ -1537,8 +1550,8 @@ function hostColorF() {
 }
 
 /** @see WinQuake/host_cmd.c Host_Kill_f */
-function hostKillF() {
-  if (cmdState.cmdSource === srcCommand) {
+function hostKillF(ctx: CmdExecutionContext) {
+  if (ctx.source === srcCommand) {
     // always forward, even to a local server, so the server runs it with
     // hostClient / svPlayer set to the client that typed it
     cmdForwardToServer();
@@ -1547,7 +1560,7 @@ function hostKillF() {
 
   if (hostState.svPlayer!.v.health <= 0) {
     svClientPrintf(
-      hostCommandClient(),
+      hostCtxClient(ctx),
       "Can't suicide -- allready dead!\n",
     );
     return;
@@ -1559,18 +1572,18 @@ function hostKillF() {
 }
 
 /** @see WinQuake/host_cmd.c Host_God_f */
-function hostGodF() {
-  if (cmdState.cmdSource === srcCommand) {
+function hostGodF(ctx: CmdExecutionContext) {
+  if (ctx.source === srcCommand) {
     cmdForwardToServer();
     return;
   }
 
-  if (hostCheatAllowed() === false) {
+  if (hostCheatAllowed(ctx) === false) {
     return;
   }
 
   // johnfitz: "god 0" and "god 1" set it explicitly
-  const hostClient = hostCommandClient();
+  const hostClient = hostCtxClient(ctx);
   switch (cmdArgc()) {
     case 1:
       hostState.svPlayer!.v.flags = (hostState.svPlayer!.v.flags | 0) ^
@@ -1600,18 +1613,18 @@ function hostGodF() {
 }
 
 /** @see WinQuake/host_cmd.c Host_Notarget_f */
-function hostNotargetF() {
-  if (cmdState.cmdSource === srcCommand) {
+function hostNotargetF(ctx: CmdExecutionContext) {
+  if (ctx.source === srcCommand) {
     cmdForwardToServer();
     return;
   }
 
-  if (hostCheatAllowed() === false) {
+  if (hostCheatAllowed(ctx) === false) {
     return;
   }
 
   // johnfitz: "notarget 0" and "notarget 1" set it explicitly
-  const hostClient = hostCommandClient();
+  const hostClient = hostCtxClient(ctx);
   switch (cmdArgc()) {
     case 1:
       hostState.svPlayer!.v.flags = (hostState.svPlayer!.v.flags | 0) ^
@@ -1643,13 +1656,13 @@ function hostNotargetF() {
 }
 
 /** @see WinQuake/host_cmd.c Host_Fly_f */
-function hostFlyF() {
-  if (cmdState.cmdSource === srcCommand) {
+function hostFlyF(ctx: CmdExecutionContext) {
+  if (ctx.source === srcCommand) {
     cmdForwardToServer();
     return;
   }
 
-  if (hostCheatAllowed() === false) {
+  if (hostCheatAllowed(ctx) === false) {
     return;
   }
 
@@ -1661,19 +1674,19 @@ function hostFlyF() {
   if (on === null) return;
   player.v.movetype = on ? MOVETYPE_FLY : MOVETYPE_WALK;
   svClientPrintf(
-    hostCommandClient(),
+    hostCtxClient(ctx),
     on ? "flymode ON\n" : "flymode OFF\n",
   );
 }
 
 /** @see WinQuake/host_cmd.c Host_Noclip_f */
-function hostNoclipF() {
-  if (cmdState.cmdSource === srcCommand) {
+function hostNoclipF(ctx: CmdExecutionContext) {
+  if (ctx.source === srcCommand) {
     cmdForwardToServer();
     return;
   }
 
-  if (hostCheatAllowed() === false) {
+  if (hostCheatAllowed(ctx) === false) {
     return;
   }
 
@@ -1685,7 +1698,7 @@ function hostNoclipF() {
   if (on === null) return;
   hostState.noclipAnglehack = on;
   player.v.movetype = on ? MOVETYPE_NOCLIP : MOVETYPE_WALK;
-  svClientPrintf(hostCommandClient(), on ? "noclip ON\n" : "noclip OFF\n");
+  svClientPrintf(hostCtxClient(ctx), on ? "noclip ON\n" : "noclip OFF\n");
 }
 
 /**
@@ -1711,19 +1724,19 @@ function hostCheatArgument(toggled: boolean, usage: string): boolean | null {
  * teleport either.
  * @see QuakeSpasm Quake/host_cmd.c Host_SetPos_f
  */
-function hostSetPosF() {
-  if (cmdState.cmdSource === srcCommand) {
+function hostSetPosF(ctx: CmdExecutionContext) {
+  if (ctx.source === srcCommand) {
     cmdForwardToServer();
     return;
   }
 
-  if (hostCheatAllowed() === false) {
+  if (hostCheatAllowed(ctx) === false) {
     return;
   }
 
   const v = hostState.svPlayer!.v;
   const argc = cmdArgc();
-  const hostClient = hostCommandClient();
+  const hostClient = hostCtxClient(ctx);
   if (argc !== 7 && argc !== 4) {
     svClientPrintf(hostClient, "usage:\n");
     svClientPrintf(hostClient, "   setpos <x> <y> <z>\n");
@@ -1764,8 +1777,8 @@ function hostSetPosF() {
 }
 
 /** @see WinQuake/host_cmd.c Host_Ping_f */
-function hostPingF() {
-  if (cmdState.cmdSource === srcCommand) {
+function hostPingF(ctx: CmdExecutionContext) {
+  if (ctx.source === srcCommand) {
     // web-only: our own loss, which the server can't know without a protocol
     // change (QW sends it in clc_move). Nothing on loopback or in a demo.
     if (hostClientConnected() && !hostDemoPlayback()) {
@@ -1778,7 +1791,7 @@ function hostPingF() {
     return;
   }
 
-  svClientPrintf(hostCommandClient(), "Client ping times:\n");
+  svClientPrintf(hostCtxClient(ctx), "Client ping times:\n");
 
   for (let i = 0; i < svs.maxclients; i++) {
     const client = svs.clients[i];
@@ -1791,33 +1804,33 @@ function hostPingF() {
 
     total /= NUM_PING_TIMES;
     svClientPrintf(
-      hostCommandClient(),
+      hostCtxClient(ctx),
       sprintf("%4i %s\n", (total * 1000) | 0, client.name),
     );
   }
 }
 
 /** @see WinQuake/host_cmd.c Host_Kick_f */
-function hostKickF() {
-  if (cmdState.cmdSource === srcCommand) {
+function hostKickF(ctx: CmdExecutionContext) {
+  if (ctx.source === srcCommand) {
     if (sv.active === false) {
       cmdForwardToServer();
       return;
     }
   } else if (
     prGlobalStruct().deathmatch !== 0 &&
-    hostCommandClient().privileged === false
+    hostCtxClient(ctx).privileged === false
   ) {
     return;
-  } else if (hostClientIsGuest(hostCommandClient())) {
+  } else if (hostClientIsGuest(hostCtxClient(ctx))) {
     // Icaro: a guest can't kick (see sv_guestcheats above)
-    svClientPrintf(hostCommandClient(), "Only the host can kick.\n");
+    svClientPrintf(hostCtxClient(ctx), "Only the host can kick.\n");
     return;
   }
 
   // C sets host_client to the client it kicks; save is the one that asked,
   // null from the console
-  const save = hostState.hostClient;
+  const save = ctx.client;
 
   let i;
   let byNumber = false;
@@ -1839,7 +1852,7 @@ function hostKickF() {
 
   if (i < svs.maxclients) {
     let who;
-    if (cmdState.cmdSource === srcCommand) {
+    if (ctx.source === srcCommand) {
       if (hostDedicated()) {
         who = "Console";
       } else {
@@ -1851,7 +1864,7 @@ function hostKickF() {
 
     // can't kick yourself! From the console save is null, as C's is past
     // svs.clients
-    if (cmdState.cmdSource === srcClient && target === save) {
+    if (ctx.source === srcClient && target === save) {
       return;
     }
 
@@ -1936,8 +1949,8 @@ function hostSavegameComment() {
 }
 
 /** @see WinQuake/host_cmd.c Host_Savegame_f */
-function hostSavegameF() {
-  if (cmdState.cmdSource !== srcCommand) return;
+function hostSavegameF(ctx: CmdExecutionContext) {
+  if (ctx.source !== srcCommand) return;
   if (localServerForward()) return; // web-only: a server in a Worker
 
   const refusal = hostSaveRefusal();
@@ -2236,8 +2249,8 @@ function hostInvalidateSave(name: string): void {
 }
 
 /** @see WinQuake/host_cmd.c Host_Loadgame_f */
-function hostLoadgameF() {
-  if (cmdState.cmdSource !== srcCommand) return;
+function hostLoadgameF(ctx: CmdExecutionContext) {
+  if (ctx.source !== srcCommand) return;
 
   if (cmdArgc() !== 2) {
     conPrintf("load <savename> : load a game\n");
@@ -2586,13 +2599,13 @@ function hostVibrateF() {
 }
 
 /** @see WinQuake/host_cmd.c Host_PreSpawn_f */
-function hostPreSpawnF() {
-  if (cmdState.cmdSource === srcCommand) {
+function hostPreSpawnF(ctx: CmdExecutionContext) {
+  if (ctx.source === srcCommand) {
     conPrintf("prespawn is not valid from the console\n");
     return;
   }
 
-  const hostClient = hostCommandClient();
+  const hostClient = hostCtxClient(ctx);
   if (hostClient.spawned) {
     conPrintf("prespawn not valid -- allready spawned\n");
     return;
@@ -2606,13 +2619,13 @@ function hostPreSpawnF() {
 }
 
 /** @see WinQuake/host_cmd.c Host_Spawn_f */
-function hostSpawnF() {
-  if (cmdState.cmdSource === srcCommand) {
+function hostSpawnF(ctx: CmdExecutionContext) {
+  if (ctx.source === srcCommand) {
     conPrintf("spawn is not valid from the console\n");
     return;
   }
 
-  const hostClient = hostCommandClient();
+  const hostClient = hostCtxClient(ctx);
   if (hostClient.spawned) {
     conPrintf("Spawn not valid -- allready spawned\n");
     return;
@@ -2746,13 +2759,13 @@ function hostSpawnF() {
 }
 
 /** @see WinQuake/host_cmd.c Host_Begin_f */
-function hostBeginF() {
-  if (cmdState.cmdSource === srcCommand) {
+function hostBeginF(ctx: CmdExecutionContext) {
+  if (ctx.source === srcCommand) {
     conPrintf("begin is not valid from the console\n");
     return;
   }
 
-  const client = hostCommandClient();
+  const client = hostCtxClient(ctx);
   client.spawned = true;
   // Not in C: moves of the level before may still arrive after serverinfo,
   // and their sequences would hold back this level's, which start again at 0

@@ -15,7 +15,10 @@ import {
   cmdArgv,
   cmdForwardToServer,
 } from "../../core/console/cmd.ts";
-import { cmdState, srcCommand } from "../../core/console/cmd_state.ts";
+import {
+  type CmdExecutionContext,
+  srcCommand,
+} from "../../core/console/cmd_state.ts";
 import { quakeArgsState } from "./content.ts";
 import { edFindFieldOffset } from "../../core/progs/pr_edict.ts";
 import {
@@ -77,13 +80,13 @@ export const quakeGame: GameModule = {
 };
 
 /** @see WinQuake/host_cmd.c Host_Give_f */
-function hostGiveF() {
-  if (cmdState.cmdSource === srcCommand) {
+function hostGiveF(ctx: CmdExecutionContext) {
+  if (ctx.source === srcCommand) {
     cmdForwardToServer();
     return;
   }
 
-  if (hostCheatAllowed() === false) {
+  if (hostCheatAllowed(ctx) === false) {
     return;
   }
 
