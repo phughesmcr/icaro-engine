@@ -78,13 +78,16 @@ Spectators are on [client](client.md), the 16-player limit on
 - The connect screen doesn't show which lobby host a join link uses.
   (unchecked)
 - The lobby's and WebRTC's framing limits aren't fuzzed.
-- No WebTransport, WebRTC or real network has been measured, and the
-  [baseline's](../netplay-baseline-2026-12.md) gaps have not been play-tested.
-  A phone-and-laptop check passed on 2026-12-05 without numbers. (unchecked)
-- Not tried: a host with its tab hidden on a phone or in Firefox or Safari
-  (measured on desktop Chrome only), Safari data channels, the TURN path in a
-  live room, desktop WebRTC, and recent lobby changes on a deployed lobby.
-  (unchecked)
+- No WebTransport, cellular or other real network than one Wi-Fi has been
+  measured, and the [baseline's](../netplay-baseline-2026-12.md) gaps have not
+  been play-tested. On that Wi-Fi a Galaxy S25 Ultra hosted and a laptop
+  joined over WebRTC (19 ms, no loss, mean prediction error 0.05 units on the
+  host and 0.02 on the guest;
+  [browser-check-2026-12-11](../browser-check-2026-12-11.md)). (unchecked)
+- Not tried: a phone host hidden for more than 20 s, behind a locked screen or
+  on iOS (the S25 Ultra's room kept time for 20 s on its home screen), a host
+  hidden in Firefox or Safari, Safari data channels, the TURN path in a live
+  room, and recent lobby changes on a deployed lobby. (unchecked)
 - Also not tried live: unreliable channels on iOS Safari, 64,000-byte messages
   and loss near the MTU, the Turnstile widget, a full room, and a host
   frame-loop failure (#314). (unchecked)
