@@ -772,7 +772,7 @@ server still hosts 16.
 
 Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 
-#### N15. Point particles and scripted effects **Fixed (#878, #884, #886, #887, #889, #892, #893, #909, #912, #916, #919, #920, #922, #927, #929, #930, #937, #938, #939, #943, #944, #947, #948, #949, #950, #951, #954, #956, #960, #967)**
+#### N15. Point particles and scripted effects **Fixed (#878, #884, #886, #887, #889, #892, #893, #909, #912, #916, #919, #920, #922, #927, #929, #930, #937, #938, #939, #943, #944, #947, #948, #949, #950, #951, #954, #956, #960, #967, #968)**
 
 - **Area:** QuakeC, Client and Renderer. **Kind:** extension. Merges the
   QuakeC (`FTE_SV_POINTPARTICLES`, `DP_ENT_TRAILEFFECTNUM`) and renderer
@@ -889,6 +889,9 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
   `beamtexspeed`, the 1/128 beam scale, pictures that run on to the next row,
   and QSS's stand-ins for a missing picture. Particles and decals are each one
   mesh, drawn in a group per picture and blend.
+- **Part 31 (#968):** the `spark`, `linespark`, `sparkfan` and `texturedspark` shapes,
+  the shape worked out for a type with no `type` or `texture`, and
+  `r_part_sparks`, `r_part_sparks_trifan` and `r_part_sparks_textured`.
 
 #### N16. Rain and snow (`DP_TE_PARTICLERAIN`, `DP_TE_PARTICLESNOW`) **Fixed (#878, #892)**
 

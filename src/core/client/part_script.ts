@@ -102,6 +102,12 @@ export const r_particledesc = new Cvar("r_particledesc", "classic");
  */
 export const r_part_contentswitch = new Cvar("r_part_contentswitch", "1");
 
+/** 0 or less draws no line sparks. @see Quakespasm-Spiked Quake/r_part_fte.c r_part_sparks */
+export const r_part_sparks = new Cvar("r_part_sparks", "1");
+/** 0 draws sparkfans as lines. @see Quakespasm-Spiked Quake/r_part_fte.c r_part_sparks_trifan */
+export const r_part_sparks_trifan = new Cvar("r_part_sparks_trifan", "1");
+/** 0 draws textured sparks as lines. @see Quakespasm-Spiked Quake/r_part_fte.c r_part_sparks_textured */
+export const r_part_sparks_textured = new Cvar("r_part_sparks_textured", "1");
 /** 0 draws no beams. @see Quakespasm-Spiked Quake/r_part_fte.c r_part_beams */
 export const r_part_beams = new Cvar("r_part_beams", "1");
 
@@ -289,6 +295,9 @@ export function pscriptInit(): void {
   cvarRegisterVariable(r_part_density);
   cvarRegisterVariable(r_bouncysparks);
   cvarRegisterVariable(r_particle_tracelimit);
+  cvarRegisterVariable(r_part_sparks);
+  cvarRegisterVariable(r_part_sparks_trifan);
+  cvarRegisterVariable(r_part_sparks_textured);
   cvarRegisterVariable(r_lightflicker);
   cmdAddCommand("r_partinfo", partInfoF);
   cmdAddCommand("r_partredirect", partRedirectF);
@@ -518,7 +527,8 @@ function parseKey(t: ParticleType, key: string, args: string[]): void {
   const b = Number(args[1] ?? 0) || 0;
   switch (key) {
     case "type":
-      t.spark = args[0] === "texturedspark";
+      t.shape = SHAPES.get(args[0] ?? "") ?? "normal";
+      t.typeSet = true;
       t.beam = args[0] === "beam";
       t.decal = args[0] === "decal" || args[0] === "cdecal";
       t.flat = args[0] === "udecal";
@@ -572,9 +582,11 @@ function parseKey(t: ParticleType, key: string, args: string[]): void {
       break;
     case "clippeddecal": // QSS compiles out its mask and match test
       t.decal = true;
+      t.typeSet = true;
       break;
     case "isbeam": // deprecated by QSS for "type beam"
       t.beam = true;
+      t.typeSet = true;
       break;
     case "rgb":
       setChannels(t.rgb, args, 255);
@@ -901,6 +913,15 @@ function parseKey(t: ParticleType, key: string, args: string[]): void {
   }
 }
 
+/** `type`'s names for a free particle's shape; the others are "normal" */
+const SHAPES = new Map<string, ParticleType["shape"]>([
+  ["spark", "spark"],
+  ["linespark", "spark"],
+  ["sparkfan", "sparkfan"],
+  ["trianglefan", "sparkfan"],
+  ["texturedspark", "texturedspark"],
+]);
+
 /** `blend`'s names, as [mode, premul] */
 const BLENDS = new Map<string, [ParticleType["blend"], ParticleType["premul"]]>(
   [
@@ -943,7 +964,19 @@ function finishType(t: ParticleType): void {
     t.scaleRand *= t.scaleFactor;
     t.scaleFactor = 1;
   }
-  if (t.spark && t.stretch === 0) t.stretch = 0.05;
+  // without a type or a picture, a spark of a kind
+  if (!t.typeSet && t.texture === "") {
+    t.shape = t.scale !== 0 ? "sparkfan" : "spark";
+  }
+  if (t.shape === "texturedspark" && t.stretch === 0) t.stretch = 0.05;
+  // as QSS, the cvars take effect when a config is read
+  if (t.shape === "texturedspark" && r_part_sparks_textured.value === 0) {
+    t.shape = "spark";
+  }
+  if (t.shape === "sparkfan" && r_part_sparks_trifan.value === 0) {
+    t.shape = "spark";
+  }
+  if (t.shape === "spark" && r_part_sparks.value <= 0) t.shape = "invisible";
   // C: the random part of the angle stays
   if (t.beam && !t.beamTexStep) t.spinStart = 1 / 128;
   // -2 leaves its mark where it hits

@@ -63,13 +63,26 @@ export const LEGACY_NAMES = new Map([
   ["te_smoke", "te_tei_smoke"],
 ]);
 
+export type ParticleShape =
+  | "normal"
+  | "spark"
+  | "sparkfan"
+  | "texturedspark"
+  | "invisible";
+
 /**
  * One particle type: an `r_part` block, or an effectinfo `effect` block.
  * @see Quakespasm-Spiked Quake/r_part_fte.c part_type_t
  */
 export class ParticleType {
-  /** "texturedspark" draws a streak along the velocity; else a billboard */
-  spark = false;
+  /**
+   * What a free particle draws as: a billboard, a line behind it, a triangle
+   * from it, a streak along its velocity, or nothing
+   * @see Quakespasm-Spiked Quake/r_part_fte.c plooks_t.type
+   */
+  shape: ParticleShape = "normal";
+  /** a key named its type, so none is worked out */
+  typeSet = false;
   /** a strip from each particle to the next of its spawn or trail */
   beam = false;
   /** lies flat in the world (FTE's "udecal"), else faces the view */
