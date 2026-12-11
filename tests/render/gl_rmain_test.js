@@ -849,3 +849,38 @@ Deno.test("R_Init prints whole lines", () => {
     throw new Error("unterminated: " + JSON.stringify(broken));
   }
 });
+
+Deno.test("gl_clear defaults to 1, and an off-screen view clears colour whatever it says", async () => {
+  assertEqual(glquake.gl_clear.value, 1, "QuakeSpasm and Ironwail default");
+
+  const { vidState } = await import("../../src/platform/vid_state.ts");
+  const { rPostprocessBeginView, rPostprocessEndView } = await import(
+    "../../src/render/gl_postprocess.ts"
+  );
+  const calls = [];
+  const fake = {
+    autoClear: true,
+    setClearColor: () => {},
+    setRenderTarget: () => {},
+    clear: (color, depth) => calls.push([color, depth]),
+  };
+  const oldRenderer = vidState.renderer;
+  const oldClear = glquake.gl_clear.value;
+  try {
+    vidState.renderer = fake;
+    glquake.gl_clear.value = 0;
+
+    rPostprocessBeginView(fake, false, 0, 0);
+    gl_rmain.rClear();
+    assertEqual(calls.pop().join(), "false,true", "canvas view: depth only");
+
+    rPostprocessBeginView(fake, true, 8, 8);
+    gl_rmain.rClear();
+    assertEqual(calls.pop().join(), "true,true", "target view: colour too");
+    rPostprocessEndView(fake);
+  } finally {
+    rPostprocessBeginView(fake, false, 0, 0);
+    vidState.renderer = oldRenderer;
+    glquake.gl_clear.value = oldClear;
+  }
+});
