@@ -628,7 +628,7 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
   play. The caller passes it the game; its header shows how to start a map and
   step frames. With the
   `websocket` option the client can also join a room over WebSocket
-  (`headless_connect`)
+  (`headlessConnect`)
 - `agent_mcp.ts` — MCP server (stdio, on the official MCP TypeScript SDK,
   `@modelcontextprotocol/server`) for agents: plays headless through
   `../src/app/headless_host.ts` and exposes `../src/core/agent/agent.ts` as tools (`start`, `step`,

@@ -1,13 +1,13 @@
 // src/app/headless_host.ts with game directories: opts.base, -game in
-// opts.argv and opts.game_dirs mount before Host_Init, in common.c's order,
+// opts.argv and opts.gameDirs mount before Host_Init, in common.c's order,
 // over Icaro's base (docs/base-content.md). The fixture game directories are
 // built in a temp directory at run time: no pak may be tracked.
 
 import { assert, assertThrows } from "../support/assert.js";
 import {
-  headless_init,
-  headless_map,
-  headless_search_paths,
+  headlessInit,
+  headlessMap,
+  headlessSearchPaths,
 } from "../../src/app/headless_host.ts";
 import { contentGame } from "../../src/app/client_games.ts";
 import {
@@ -44,32 +44,32 @@ function same(actual, expected, what) {
 const STATIC = GD_DATA_DIR + "id1/";
 
 Deno.test("headless search paths: the default is the repository's data", () => {
-  const paths = headless_search_paths();
+  const paths = headlessSearchPaths();
   same(paths.pak, GD_PAK_PATH, "pak");
-  same(paths.pak_sequence, GD_PAK_SEQUENCE, "pak_sequence");
+  same(paths.pakSequence, GD_PAK_SEQUENCE, "pak_sequence");
   same(paths.argv, ["quake"], "argv");
-  same(paths.game_dirs, [], "game_dirs");
-  same(paths.loose_dirs, [GD_ID1_DIR], "loose_dirs");
+  same(paths.gameDirs, [], "game_dirs");
+  same(paths.looseDirs, [GD_ID1_DIR], "loose_dirs");
 });
 
 Deno.test("headless search paths: common.c's order, then game_dirs", () => {
-  const paths = headless_search_paths({
+  const paths = headlessSearchPaths({
     pak: "/q/id1/pak0.pak",
     argv: ["-game", "mod", "-hipnotic", "-rogue"],
-    game_dirs: ["/x/a/", "/y/b"],
+    gameDirs: ["/x/a/", "/y/b"],
   });
   // id1's parent is the basedir, as in C
   same(
-    paths.game_dirs,
+    paths.gameDirs,
     ["/q/rogue", "/q/hipnotic", "/q/mod", "/x/a", "/y/b"],
     "game_dirs",
   );
   same(
-    paths.loose_dirs,
+    paths.looseDirs,
     ["/y/b/", "/x/a/", "/q/mod/", "/q/hipnotic/", "/q/rogue/", "/q/id1/"],
     "loose_dirs",
   );
-  same(paths.pak_sequence, false, "pak_sequence");
+  same(paths.pakSequence, false, "pak_sequence");
   same(
     paths.argv,
     ["quake", "-game", "mod", "-hipnotic", "-rogue"],
@@ -78,29 +78,29 @@ Deno.test("headless search paths: common.c's order, then game_dirs", () => {
 });
 
 Deno.test("headless search paths: a pak outside id1 is its own basedir", () => {
-  const paths = headless_search_paths({
+  const paths = headlessSearchPaths({
     pak: "/q/pak0.pak",
     argv: ["-hipnotic"],
   });
-  same(paths.game_dirs, ["/q/hipnotic"], "game_dirs");
-  same(paths.loose_dirs, ["/q/hipnotic/", "/q/"], "loose_dirs");
+  same(paths.gameDirs, ["/q/hipnotic"], "game_dirs");
+  same(paths.looseDirs, ["/q/hipnotic/", "/q/"], "loose_dirs");
 });
 
 Deno.test("headless search paths: base sets the id1 pak sequence", () => {
-  const paths = headless_search_paths({
+  const paths = headlessSearchPaths({
     base: "/r/",
     argv: ["-game", "mg1"],
   });
   same(paths.pak, "/r/id1/pak0.pak", "pak");
-  same(paths.pak_sequence, true, "pak_sequence");
-  same(paths.game_dirs, ["/r/mg1"], "game_dirs");
-  same(paths.loose_dirs, ["/r/mg1/", "/r/id1/", STATIC], "loose_dirs");
+  same(paths.pakSequence, true, "pak_sequence");
+  same(paths.gameDirs, ["/r/mg1"], "game_dirs");
+  same(paths.looseDirs, ["/r/mg1/", "/r/id1/", STATIC], "loose_dirs");
 });
 
 Deno.test("headless search paths: a -game name must be one component", () => {
   for (const argv of [["-game"], ["-game", "../x"], ["-game", "a/b"]]) {
     assertThrows(
-      () => headless_search_paths({ argv }),
+      () => headlessSearchPaths({ argv }),
       /-game/,
       "accepted " + JSON.stringify(argv),
     );
@@ -150,7 +150,7 @@ for (let i = 0; i < FIXTURE_COLORMAP.length; i++) {
 // registered version (no pak here has gfx/pop.lmp).
 // <tmp>/fixa is the -game
 // directory, and <tmp>/elsewhere/fixb, outside the basedir, is in
-// opts.game_dirs
+// opts.gameDirs
 const tmp = await Deno.makeTempDir({ prefix: "headless_game_dirs_" });
 // removed when the file's tests end, whichever of them ran
 globalThis.addEventListener(
@@ -201,10 +201,10 @@ await Deno.writeTextFile(
 
 // hostInit runs once per process, so every test shares this host and they
 // run in order
-await headless_init(contentGame, {
+await headlessInit(contentGame, {
   base: tmp,
   argv: ["-game", "fixa"],
-  game_dirs: [tmp + "/elsewhere/fixb/"],
+  gameDirs: [tmp + "/elsewhere/fixb/"],
 });
 
 Deno.test("headless game dirs: mounted before Host_Init", () => {
@@ -250,7 +250,7 @@ Deno.test("headless game dirs: loose files, last game directory first", async ()
 });
 
 Deno.test("headless game dirs: an id1 map still loads", async () => {
-  await headless_map(GD_BASE_MAPS.hub);
+  await headlessMap(GD_BASE_MAPS.hub);
   assert(
     sv.active === true && sv.name === GD_BASE_MAPS.hub,
     "server map " + sv.name,

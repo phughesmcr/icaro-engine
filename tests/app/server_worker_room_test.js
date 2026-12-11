@@ -12,10 +12,10 @@ globalThis.RTCPeerConnection = FakeRTCPeerConnection;
 
 const {
   HEADLESS_FRAMETIME,
-  headless_frame,
-  headless_init,
-  headless_map,
-  headless_server_worker,
+  headlessFrame,
+  headlessInit,
+  headlessMap,
+  headlessServerWorker,
 } = await import("../../src/app/headless_host.ts");
 const { contentGame } = await import("../../src/app/client_games.ts");
 const { cl, cls } = await import("../../src/core/client/client.ts");
@@ -39,7 +39,7 @@ const ROOM = "ROOM1";
 async function framesUntil(until, max, what) {
   for (let i = 0; i < max; i++) {
     if (until()) return i;
-    headless_frame();
+    headlessFrame();
     await nextTask();
   }
   if (until() === false) throw new Error(what + " after " + max + " frames");
@@ -93,9 +93,9 @@ async function rawHello(joinerId) {
 
 Deno.test("a room's server in a Worker keeps its own time and takes joiners the page relays", async () => {
   await TD_WithBasePak((pak) =>
-    headless_init(contentGame, { pak, server_worker: true })
+    headlessInit(contentGame, { pak, serverWorker: true })
   );
-  const worker = headless_server_worker();
+  const worker = headlessServerWorker();
   assert(worker !== null, "no server Worker");
   // The headless page registers no browser transports: its WebRTC driver
   // is started here, as netInit would
@@ -117,7 +117,7 @@ Deno.test("a room's server in a Worker keeps its own time and takes joiners the 
       "maxplayers didn't reach the Worker, or the page isn't listening",
     );
     rtc.rtcListen(true); // netListenF's, for the driver started here
-    await headless_map(GD_BASE_MAPS.hub, 5000);
+    await headlessMap(GD_BASE_MAPS.hub, 5000);
     assertEqual(cls.signon, SIGNONS, "the host's client signed on");
     assertEqual(localServer().activeClients, 1, "the host alone");
 
@@ -186,11 +186,11 @@ Deno.test("a room's server in a Worker keeps its own time and takes joiners the 
       "maxplayers 1 didn't stop the room",
     );
     assert(roomEnds > endsBefore, "disconnect didn't end the room");
-    await headless_map(GD_BASE_MAPS.hub, 3000);
+    await headlessMap(GD_BASE_MAPS.hub, 3000);
     const before = cl.mtime[0];
     await delay(300);
     for (let i = 0; i < 3; i++) {
-      headless_frame();
+      headlessFrame();
       await nextTask();
     }
     assert(

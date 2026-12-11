@@ -5,7 +5,7 @@
 // played the same file.
 import { assert, assertEqual, assertNear } from "../../support/assert.js";
 
-const { headless_init, headless_frame } = await import(
+const { headlessInit, headlessFrame } = await import(
   "../../../src/app/headless_host.ts"
 );
 const { contentGame } = await import("../../../src/app/client_games.ts");
@@ -20,7 +20,7 @@ const { STAT_AMMO, STAT_HEALTH } = await import(
   "../../../src/core/common/engine_defs.ts"
 );
 
-await headless_init(contentGame);
+await headlessInit(contentGame);
 
 Deno.test("a Quakespasm-Spiked demo at its default settings plays to the end", async () => {
   const bytes = Deno.readFileSync(
@@ -31,7 +31,7 @@ Deno.test("a Quakespasm-Spiked demo at its default settings plays to the end", a
   // what the last frame of playback saw; stopping clears the client
   let last = null;
   for (let i = 0; i < 2000 && cls.demoplayback; i++) {
-    headless_frame();
+    headlessFrame();
     await new Promise((resolve) => setTimeout(resolve, 0));
     if (!cls.demoplayback || cls.signon !== SIGNONS) continue;
     let drawn = 0;

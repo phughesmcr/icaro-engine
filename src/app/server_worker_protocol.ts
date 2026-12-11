@@ -24,13 +24,13 @@ export const SW_READY_TIMEOUT_MS = 10000;
  * files QuakeC writes under data/ (pr_files.ts). Sent with `init`, and each
  * write comes back as `storage`.
  */
-export function SW_IsServerKey(key: string): boolean {
+export function swIsServerKey(key: string): boolean {
   return key.startsWith(SAVE_STORAGE_PREFIX) ||
     (key.startsWith(USER_FILE_PREFIX) && key.includes("data/"));
 }
 
 /** One step of the Worker's mounts, in the page's mount order. */
-export type SW_Mount =
+export type SWMount =
   /** COM_AddEnginePak */
   | { readonly kind: "engine"; readonly url: string }
   /** COM_AddPakSequence */
@@ -43,7 +43,7 @@ export type SW_Mount =
   | { readonly kind: "gamedir"; readonly path: string };
 
 /** The page's first message, to the Worker itself. */
-export interface SW_Init {
+export interface SWInit {
   readonly t: "init";
   /** The Worker's end of the MessageChannel */
   readonly port: MessagePort;
@@ -53,7 +53,7 @@ export interface SW_Init {
   readonly argv: readonly string[];
   /** The game module the page chose (games.ts) */
   readonly game: string;
-  readonly mounts: readonly SW_Mount[];
+  readonly mounts: readonly SWMount[];
   /** COM_SetUserPaks's map, before the mounts */
   readonly userPaks: ReadonlyMap<string, Blob>;
   /** COM_SetUserFiles's map */
@@ -65,7 +65,7 @@ export interface SW_Init {
 }
 
 /** The page's view of the local player, with each tick (local_client.ts). */
-export interface SW_ClientState {
+export interface SWClientState {
   readonly inGame: boolean;
   readonly signedOn: boolean;
   readonly intermission: number;
@@ -75,7 +75,7 @@ export interface SW_ClientState {
 }
 
 /** Page to Worker, over the port. */
-export type SW_PageMessage =
+export type SWPageMessage =
   /** Every cvar the page has, after its hostInit */
   | {
     readonly t: "cvars";
@@ -87,7 +87,7 @@ export type SW_PageMessage =
   | {
     readonly t: "tick";
     readonly frametime: number;
-    readonly client: SW_ClientState;
+    readonly client: SWClientState;
   }
   /** Server command text */
   | { readonly t: "cmd"; readonly text: string }
@@ -114,7 +114,7 @@ export type SW_PageMessage =
   | RTCRelayMessage;
 
 /** The local server as the page reads it (local_server.ts's LocalServer). */
-export interface SW_Status {
+export interface SWStatus {
   readonly active: boolean;
   readonly name: string;
   readonly maxClients: number;
@@ -124,7 +124,7 @@ export interface SW_Status {
 }
 
 /** Worker to page, over the port. */
-export type SW_WorkerMessage =
+export type SWWorkerMessage =
   | { readonly t: "ready" }
   /** The Worker couldn't start: the page runs the server itself */
   | { readonly t: "failed"; readonly message: string }
@@ -136,7 +136,7 @@ export type SW_WorkerMessage =
    * The server after the page's request `id` (spawn and shutdown count), so
    * a status sent before a later request is told apart
    */
-  | { readonly t: "status"; readonly id: number; readonly status: SW_Status }
+  | { readonly t: "status"; readonly id: number; readonly status: SWStatus }
   /** A tick has run; the next may come */
   | { readonly t: "tock" }
   /** A map is about to load, which keeps the Worker from answering */

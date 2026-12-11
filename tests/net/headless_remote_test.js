@@ -7,9 +7,9 @@ import { fileURLToPath } from "node:url";
 import { assertEqual } from "../support/assert.js";
 import { TD_WithBasePak } from "../support/test_data.js";
 import {
-  headless_connect,
-  headless_init,
-  headless_run,
+  headlessConnect,
+  headlessInit,
+  headlessRun,
 } from "../../src/app/headless_host.ts";
 import { contentGame } from "../../src/app/client_games.ts";
 import { cbufAddText } from "../../src/core/console/cmd.ts";
@@ -112,20 +112,20 @@ Deno.test("a headless client joins a room over WebSocket, moves and predicts", a
         "the server takes the game its pak names",
       );
 
-      await headless_init(contentGame, { pak, websocket: true });
-      await headless_connect("ws://127.0.0.1:" + port);
+      await headlessInit(contentGame, { pak, websocket: true });
+      await headlessConnect("ws://127.0.0.1:" + port);
       assertEqual(sv.active, false, "no local server");
       assertEqual(cls.state, ca_connected, "connected");
       assertEqual(cl.levelname.length > 0, true, "has the level's info");
 
       // Land and settle, so only the player's input moves them after this
-      await headless_run(1);
+      await headlessRun(1);
       const start = [...ackedOrigin()];
 
       // The prediction runs ahead of the last move the server acknowledged
       let lead = 0;
       cbufAddText("+forward\n");
-      await headless_run(0.5, () => {
+      await headlessRun(0.5, () => {
         lead = Math.max(lead, distance(clSimorg, ackedOrigin()));
         return false;
       });
@@ -137,7 +137,7 @@ Deno.test("a headless client joins a room over WebSocket, moves and predicts", a
       // Close the client's socket before the room goes, pass or fail
       if (cls.state === ca_connected) {
         cbufAddText("-forward\ndisconnect\n");
-        await headless_run(0.2);
+        await headlessRun(0.2);
       }
       await room.stop();
     }

@@ -14,6 +14,9 @@ const { cl } = await import("../../src/core/client/client.ts");
 const { rDrawScriptParticles } = await import(
   "../../src/render/r_part_script.ts"
 );
+const { glCreateScriptParticleMaterial } = await import(
+  "../../src/render/gl_materials.ts"
+);
 const { TR_BindClient } = await import("../support/render_bind.js");
 TR_BindClient();
 
@@ -73,6 +76,45 @@ Deno.test("a colour a ramp or delta took out of range is clamped, not wrapped", 
     assertEqual(tint !== null, true, "drawn");
     assertEqual(tint[0], 0, "below 0");
     assertEqual(tint[1], 1, "above 1");
+  } finally {
+    pscriptClearParticles();
+    cl.time = time;
+    cl.oldtime = oldtime;
+  }
+});
+
+Deno.test("scripted particles are not fogged, in any blend mode", () => {
+  for (const blend of ["blend", "adda", "invmodc", "premul"]) {
+    const material = glCreateScriptParticleMaterial("ball", blend, false);
+    assertEqual(material.fog, false, blend);
+    material.dispose();
+  }
+});
+
+Deno.test("particles draw after what joined the scene since the last frame", () => {
+  const { time, oldtime } = cl;
+  const scene = new THREE.Scene();
+  const spawn = (count) =>
+    pscriptRunEffect(null, "test.over", new Float32Array(3), null, count, 10);
+  try {
+    spawn(0);
+    pscriptParseParticleEffectFile(
+      "test",
+      "r_part over\n{\ncount 1\ndie 100\n}\n",
+    );
+    cl.oldtime = cl.time = 10;
+    spawn(1);
+    rDrawScriptParticles(scene);
+    const mesh = scene.children[0];
+    // a brush entity is taken out and added again every frame
+    const door = new THREE.Group();
+    const sprite = new THREE.Group();
+    scene.add(door, sprite);
+    rDrawScriptParticles(scene);
+    assertEqual(scene.children.length, 3, "none lost");
+    assertEqual(scene.children[0], door, "door");
+    assertEqual(scene.children[1], sprite, "sprite");
+    assertEqual(scene.children[2], mesh, "particles last");
   } finally {
     pscriptClearParticles();
     cl.time = time;

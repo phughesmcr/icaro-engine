@@ -5,10 +5,7 @@
 // (src/app/headless_host.ts), so the cvars are the real registered ones.
 
 import { assert, assertJson } from "../../support/assert.js";
-import {
-  headless_frame,
-  headless_init,
-} from "../../../src/app/headless_host.ts";
+import { headlessFrame, headlessInit } from "../../../src/app/headless_host.ts";
 import { fixedGame } from "../../../src/app/client_games.ts";
 import { TD_WithBasePak } from "../../support/test_data.js";
 import {
@@ -330,7 +327,7 @@ Deno.test("URLCFG_CVARS entries are well formed", () => {
 });
 
 // The engine, for the checks against real cvars
-await TD_WithBasePak((pak) => headless_init(fixedGame("quake"), { pak }));
+await TD_WithBasePak((pak) => headlessInit(fixedGame("quake"), { pak }));
 // The headless host has no renderer (docs/design/engine-interfaces.md decision 4),
 // so the renderer's cvars and commands (rInit) are registered here, as the
 // browser client's Renderer.init does.
@@ -338,7 +335,7 @@ await (await import("../../../src/render/three_renderer.ts"))
   .createThreeRenderer()
   .renderer.init();
 // the startup configs queued by hostInit run first (they hold a wait)
-for (let i = 0; i < 10 && !cbufIsEmpty(); i++) headless_frame();
+for (let i = 0; i < 10 && !cbufIsEmpty(); i++) headlessFrame();
 
 Deno.test("every URLCFG_CVARS name is a registered client cvar", () => {
   const missing = [];
@@ -399,11 +396,11 @@ Deno.test("Host_SetConfigDoneCallback runs once the command buffer drains", () =
   let calls = 0;
   cbufAddText("wait\necho url_config_test\n");
   hostSetConfigDoneCallback(() => calls++);
-  headless_frame(); // stops at the wait
+  headlessFrame(); // stops at the wait
   assertJson(calls, 0, "not while text waits");
-  headless_frame();
+  headlessFrame();
   assertJson(calls, 1, "once drained");
-  headless_frame();
+  headlessFrame();
   assertJson(calls, 1, "only once");
 });
 

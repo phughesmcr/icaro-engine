@@ -464,7 +464,7 @@ playing, has none of these tools.
 
 ## Writes
 
-`src/app/dev/guard.ts` holds the one write check: `Dev_CheckWrite(what)` throws
+`src/app/dev/guard.ts` holds the one write check: `devCheckWrite(what)` throws
 unless this process runs the server and every client on it is the loopback one.
 Anything that changes engine state calls it. `eval` can change anything, so it
 always does, in the engine or the page: it needs a map loaded, even to read. A
@@ -474,7 +474,7 @@ always does, in the engine or the page: it needs a map loaded, even to read. A
 
 A new tool is a new file, `src/app/dev/<name>.ts` (lowercase letters, digits and
 `_`), with no registry to edit. Its exports take and return JSON, and its writes
-call `Dev_CheckWrite` first.
+call `devCheckWrite` first.
 
 Dev tools are never console commands, cvars, QuakeC builtins or protocol
 messages; nothing `src/app/main.ts`, `server/game_server.ts` or `server/agent_mcp.ts`

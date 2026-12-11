@@ -237,7 +237,9 @@ const CSP_FRAME_HOSTS = ["https://challenges.cloudflare.com"];
 /** The inline <script> bodies in an HTML page, as written. */
 export function Client_InlineScripts(html) {
   const scripts = [];
-  for (const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
+  for (
+    const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi)
+  ) {
     if (/\bsrc\s*=/i.test(m[1])) continue;
     scripts.push(m[2]);
   }

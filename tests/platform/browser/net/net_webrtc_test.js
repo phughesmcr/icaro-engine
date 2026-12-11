@@ -13,10 +13,10 @@ const { watchConnectFailure } = await import("../../../support/net_failure.js");
 const rtc = await import("../../../../src/platform/browser/net/net_webrtc.ts");
 const netMain = await import("../../../../src/core/net/net_main.ts");
 const net_qsocket = await import("../../../../src/core/net/net_qsocket.ts");
-const { NET_RegisterBrowserTransports } = await import(
+const { netRegisterBrowserTransports } = await import(
   "../../../../src/app/net_browser.ts"
 );
-NET_RegisterBrowserTransports();
+netRegisterBrowserTransports();
 const net_framing = await import("../../../../src/platform/net/net_framing.ts");
 const { netState } = await import("../../../../src/core/net/net_state.ts");
 const { svs } = await import("../../../../src/core/server/server.ts");

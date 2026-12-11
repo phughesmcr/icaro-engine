@@ -11,10 +11,10 @@ const zone = await import("../../../src/core/common/zone.ts");
 const host_cmd = await import("../../../src/core/host/host_cmd.ts");
 const { quakeGame } = await import("../../../src/games/quake/game.ts");
 const netMain = await import("../../../src/core/net/net_main.ts");
-const { NET_RegisterBrowserTransports } = await import(
+const { netRegisterBrowserTransports } = await import(
   "../../../src/app/net_browser.ts"
 );
-NET_RegisterBrowserTransports();
+netRegisterBrowserTransports();
 const sprintf_ns = await import("../../../src/core/console/sprintf.ts");
 const { cls } = await import("../../../src/core/client/client.ts");
 const { ca_disconnected } = await import(

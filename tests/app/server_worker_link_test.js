@@ -5,12 +5,12 @@
 import { assert, assertEqual } from "../support/assert.js";
 import {
   host_serverworker,
-  ServerWorker_Wanted,
+  serverWorkerWanted,
 } from "../../src/app/server_worker_link.ts";
 import {
-  headless_frame,
-  headless_init,
-  headless_server_worker,
+  headlessFrame,
+  headlessInit,
+  headlessServerWorker,
 } from "../../src/app/headless_host.ts";
 import { contentGame } from "../../src/app/client_games.ts";
 import { TD_WithBasePak } from "../support/test_data.js";
@@ -30,24 +30,24 @@ function withFlag(value, fn) {
 Deno.test("host_serverworker decides, and ?serverworker= overrides it", () => {
   const none = { url: null, agent: false };
   withFlag("0", () => {
-    assertEqual(ServerWorker_Wanted(none).use, false, "off");
-    assertEqual(ServerWorker_Wanted({ ...none, url: true }).use, true, "?=1");
+    assertEqual(serverWorkerWanted(none).use, false, "off");
+    assertEqual(serverWorkerWanted({ ...none, url: true }).use, true, "?=1");
   });
   withFlag("1", () => {
-    assertEqual(ServerWorker_Wanted(none).use, true, "on");
-    assertEqual(ServerWorker_Wanted({ ...none, url: false }).use, false, "?=0");
-    assertEqual(ServerWorker_Wanted(none).why, null, "nothing to say");
+    assertEqual(serverWorkerWanted(none).use, true, "on");
+    assertEqual(serverWorkerWanted({ ...none, url: false }).use, false, "?=0");
+    assertEqual(serverWorkerWanted(none).why, null, "nothing to say");
   });
 });
 
 Deno.test("the agent API keeps the server on the page, saying why", () => {
   withFlag("1", () => {
-    const agent = ServerWorker_Wanted({ url: null, agent: true });
+    const agent = serverWorkerWanted({ url: null, agent: true });
     assertEqual(agent.use, false, "agent");
     assertEqual(agent.why !== null, true, "agent says why");
   });
   withFlag("0", () => {
-    const off = ServerWorker_Wanted({ url: null, agent: true });
+    const off = serverWorkerWanted({ url: null, agent: true });
     assertEqual(off.why, null, "not asked for, nothing to say");
   });
 });
@@ -79,7 +79,7 @@ const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0));
 async function runFrames(worker, seconds) {
   let frames = 0;
   while (frames < seconds * 10 && worker.terminated === false) {
-    headless_frame(0.1);
+    headlessFrame(0.1);
     await nextTask();
     frames++;
   }
@@ -91,7 +91,7 @@ Deno.test("a Worker that stops answering is ended as one that crashed", async ()
   globalThis.Worker = FakeWorker;
   try {
     await TD_WithBasePak((pak) =>
-      headless_init(contentGame, { pak, server_worker: true })
+      headlessInit(contentGame, { pak, serverWorker: true })
     );
     const worker = FakeWorker.last;
     try {
@@ -108,7 +108,7 @@ Deno.test("a Worker that stops answering is ended as one that crashed", async ()
       assert(worker.terminated, "still waiting after " + ran + " s");
       assert(ran >= 5 && ran < 7, "ended after " + ran + " s");
     } finally {
-      headless_server_worker().stop();
+      headlessServerWorker().stop();
     }
   } finally {
     globalThis.Worker = saved;

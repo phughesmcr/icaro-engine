@@ -8,10 +8,7 @@
 // flags are the ones the real registrations carry.
 
 import { assertJson } from "../../support/assert.js";
-import {
-  headless_frame,
-  headless_init,
-} from "../../../src/app/headless_host.ts";
+import { headlessFrame, headlessInit } from "../../../src/app/headless_host.ts";
 import { fixedGame } from "../../../src/app/client_games.ts";
 import {
   cbufIsEmpty,
@@ -146,7 +143,7 @@ function flagged(flag) {
   return names.sort();
 }
 
-await TD_WithBasePak((pak) => headless_init(fixedGame("quake"), { pak }));
+await TD_WithBasePak((pak) => headlessInit(fixedGame("quake"), { pak }));
 // The headless host has no renderer (docs/design/engine-interfaces.md decision 4),
 // so the renderer's cvars and commands (rInit) are registered here, as the
 // browser client's Renderer.init does.
@@ -154,7 +151,7 @@ await (await import("../../../src/render/three_renderer.ts"))
   .createThreeRenderer()
   .renderer.init();
 // the startup configs queued by hostInit run first (they hold a wait)
-for (let i = 0; i < 10 && !cbufIsEmpty(); i++) headless_frame();
+for (let i = 0; i < 10 && !cbufIsEmpty(); i++) headlessFrame();
 
 Deno.test("SERVER_OK is on exactly the old cmd_server_allowed names", () => {
   assertJson(flagged(SERVER_OK), [...OLD_SERVER_ALLOWED].sort(), "flagged");

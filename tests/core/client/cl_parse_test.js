@@ -979,14 +979,14 @@ let fuzzSession = null;
 function fuzzClient() {
   fuzzSession ??= (async () => {
     const { TD_WithBasePak } = await import("../../support/test_data.js");
-    const { headless_frame, headless_init, headless_map } = await import(
+    const { headlessFrame, headlessInit, headlessMap } = await import(
       "../../../src/app/headless_host.ts"
     );
     const { contentGame } = await import("../../../src/app/client_games.ts");
     const { cbufAddText } = await import("../../../src/core/console/cmd.ts");
     const quiet = (await import("../../support/fuzz.js")).FZ_Quiet();
     const captured = [];
-    await TD_WithBasePak((pak) => headless_init(contentGame, { pak }));
+    await TD_WithBasePak((pak) => headlessInit(contentGame, { pak }));
     const loop = net.netDrivers[0]; // netInit fills it
     const get = loop.qGetMessage;
     try {
@@ -998,15 +998,15 @@ function fuzzClient() {
         }
         return ret;
       };
-      await headless_map("start");
-      for (let i = 0; i < 30; i++) headless_frame();
+      await headlessMap("start");
+      for (let i = 0; i < 30; i++) headlessFrame();
       const level = {
         modelPrecache: cl.modelPrecache.slice(),
         soundPrecache: cl.soundPrecache.slice(),
         worldmodel: cl.worldmodel,
       };
       cbufAddText("disconnect\n");
-      headless_frame();
+      headlessFrame();
       return { captured, level };
     } finally {
       loop.qGetMessage = get;

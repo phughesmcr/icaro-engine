@@ -456,7 +456,7 @@ inside it keeps Quake's search path (`GAMENAME`), so `-game <mod>` and
 
 - **Data folder (#436)**: `deno task base-build` writes
   `<data>/icaro/id1/pak0.pak` (no network; it should take well under a second,
-  not measured). Servers, `headless_init` (`opts.base`), the desktop host and
+  not measured). Servers, `headlessInit` (`opts.base`), the desktop host and
   tools find it there, as they find `<data>/librequake/`.
 - **Tests**: build it in memory and mount it with `COM_OpenBlobPak`
   (`tests/support/test_data.js` gets a `TD_MountBase` beside `TD_Mount`), so they need
@@ -505,7 +505,7 @@ that; it was not measured.
 ### Tests
 
 32 test files read game data (`gamedata/game_data.ts`, `TD_Mount` or
-`headless_init`). Classified by what each names; each is checked again when it
+`headlessInit`). Classified by what each names; each is checked again when it
 moves.
 
 - **Candidates for the base** (boot, commands, protocol, server plumbing; they
@@ -604,7 +604,7 @@ step 7 wires `?base=`.
    one (`spawn_tdeath`) (#605).
 7. **Wiring** (about 12 files). `?base=icaro` (`url_config.ts`), the Vite
    plugin's in-memory build, `gamedata/game_data.ts` and `TD_MountBase`,
-   `headless_init`'s `opts.base` path, `docs/librequake-content.md` and
+   `headlessInit`'s `opts.base` path, `docs/librequake-content.md` and
    AGENTS.md. A browser check with `?base=icaro`.
 8. **Tests onto the base** (two or three PRs of up to 20 files). The candidates
    above, one group at a time.

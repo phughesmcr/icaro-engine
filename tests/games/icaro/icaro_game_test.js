@@ -7,9 +7,9 @@ import { ProgsWriter } from "../../support/synthetic_progs.js";
 import { TD_WithBasePak } from "../../support/test_data.js";
 import { GD_BASE_MAPS } from "../../../gamedata/game_data.ts";
 import {
-  headless_frame,
-  headless_init,
-  headless_map,
+  headlessFrame,
+  headlessInit,
+  headlessMap,
 } from "../../../src/app/headless_host.ts";
 import { contentGame } from "../../../src/app/client_games.ts";
 import {
@@ -76,7 +76,7 @@ import { qc_services } from "../../../src/games/shared/qc_services.ts";
 
 const printed = [];
 conSetAgentHook((txt) => printed.push(txt));
-await TD_WithBasePak((pak) => headless_init(contentGame, { pak }));
+await TD_WithBasePak((pak) => headlessInit(contentGame, { pak }));
 conSetAgentHook(null);
 // vidGetPixelRatio reads it; after hostInit, which adds listeners to a window
 globalThis.window ??= { devicePixelRatio: 1 };
@@ -156,18 +156,18 @@ Deno.test("icaro: the menu before a game has no Continue or Save", () => {
 });
 
 Deno.test("icaro: it plays the base's maps", async () => {
-  await headless_map(GD_BASE_MAPS.hub);
+  await headlessMap(GD_BASE_MAPS.hub);
   assertEqual(cls.state, ca_connected, "cls.state");
   assertEqual(cls.signon, SIGNONS, "cls.signon");
   assertEqual(sv.name, GD_BASE_MAPS.hub, "map");
   assertEqual(cl.stats[STAT_HEALTH], 100, "health");
 
   const time = cl.time;
-  for (let i = 0; i < 72; i++) headless_frame();
+  for (let i = 0; i < 72; i++) headlessFrame();
   assert(cl.time - time > 0.9, "a second of frames ran " + (cl.time - time));
 
   cmdExecuteString("give h 42", srcCommand);
-  for (let i = 0; i < 10; i++) headless_frame();
+  for (let i = 0; i < 10; i++) headlessFrame();
   assertEqual(cl.stats[STAT_HEALTH], 42, "give h");
 });
 

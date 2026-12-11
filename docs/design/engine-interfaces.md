@@ -834,7 +834,7 @@ Both halves come from a table of games: `src/app/games.ts` has the server halves
 and `src/app/client_games.ts` the client halves, so the dedicated server loads
 no client module. The entry points read the tables and name no game: once the
 paks are mounted, `chooseGame` (`games.ts`) reads the module's name from
-`icaro-module.txt`, and content without one gets `quake`. `headless_init` takes a
+`icaro-module.txt`, and content without one gets `quake`. `headlessInit` takes a
 `GameChoice` as its first argument: the content, and a function it calls for both
 halves after mounting.
 

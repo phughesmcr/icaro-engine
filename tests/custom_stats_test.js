@@ -9,10 +9,10 @@ import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  headless_frame,
-  headless_init,
-  headless_map,
-  headless_wait_signon,
+  headlessFrame,
+  headlessInit,
+  headlessMap,
+  headlessWaitSignon,
 } from "../src/app/headless_host.ts";
 import { contentGame } from "../src/app/client_games.ts";
 import { cbufAddText, cmdAddCommand } from "../src/core/console/cmd.ts";
@@ -61,7 +61,7 @@ const quiet = globalThis.__ICARO_QUIET_LOGS;
 globalThis.__ICARO_QUIET_LOGS = true;
 console.log = () => {};
 try {
-  await headless_init(contentGame, { pak: pakPath });
+  await headlessInit(contentGame, { pak: pakPath });
 } finally {
   console.log = realLog;
   globalThis.__ICARO_QUIET_LOGS = quiet;
@@ -71,7 +71,7 @@ let probed = 0;
 cmdAddCommand("stats_probe", () => probed++);
 
 function step(n) {
-  for (let i = 0; i < n; i++) headless_frame();
+  for (let i = 0; i < n; i++) headlessFrame();
 }
 
 const field = (name) => edFindField(name).ofs;
@@ -140,7 +140,7 @@ function reliableMessages(frames) {
 }
 
 Deno.test("custom stats: nothing registered, nothing sent", async () => {
-  await headless_map("start");
+  await headlessMap("start");
   step(30);
   assertEqual(svCustomstats.length, 0, "the base registers none");
   setValues();
@@ -187,7 +187,7 @@ Deno.test("custom stats: a new map gets the same values again", async () => {
   checkValues("before changelevel");
   cbufAddText("changelevel next\n");
   step(2);
-  await headless_wait_signon();
+  await headlessWaitSignon();
   step(5);
   assertEqual(sv.name, "next", "map");
   assertEqual(svCustomstats.length, 0, "new progs clear the registry");

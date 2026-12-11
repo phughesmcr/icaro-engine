@@ -10,10 +10,10 @@ import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  headless_frame,
-  headless_init,
-  headless_map,
-  headless_wait_signon,
+  headlessFrame,
+  headlessInit,
+  headlessMap,
+  headlessWaitSignon,
 } from "../../src/app/headless_host.ts";
 import { contentGame } from "../../src/app/client_games.ts";
 import { cbufAddText } from "../../src/core/console/cmd.ts";
@@ -49,7 +49,7 @@ globalThis.__ICARO_QUIET_LOGS = true;
 console.log = (...args) => lines.push(args.join(" "));
 conSetAgentHook((txt) => lines.push(txt));
 try {
-  await headless_init(contentGame, { pak: pakPath });
+  await headlessInit(contentGame, { pak: pakPath });
 } finally {
   console.log = realLog;
   globalThis.__ICARO_QUIET_LOGS = quiet;
@@ -62,7 +62,7 @@ function player() {
 }
 
 function step(n) {
-  for (let i = 0; i < n; i++) headless_frame();
+  for (let i = 0; i < n; i++) headlessFrame();
 }
 
 function problems() {
@@ -75,7 +75,7 @@ function problems() {
 }
 
 Deno.test("base play: map start spawns the player at info_player_start, standing", async () => {
-  await headless_map("start");
+  await headlessMap("start");
   assertEqual(sv.active, true, "the server is running");
   assertEqual(sv.name, "start", "map name");
   assertEqual(svs.clients[0].spawned, true, "the client has spawned");
@@ -146,7 +146,7 @@ Deno.test("base play: walking into the exit changes the map to next", async () =
   }
   cbufAddText("-forward\n");
   assert(frames < 400, "walking east never changed the map");
-  await headless_wait_signon();
+  await headlessWaitSignon();
   assertEqual(sv.name, "next", "map name after the exit");
   assertEqual(sv.active, true, "the server is running");
 

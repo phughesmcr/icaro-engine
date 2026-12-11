@@ -13,9 +13,9 @@
 
 import { cmdFindCommand, cmdServerMayRun } from "../../core/console/cmd.ts";
 import { cmdState } from "../../core/console/cmd_state.ts";
-import { Dev_Matches, Dev_TrustNames } from "./cvars.ts";
+import { devMatches, devTrustNames } from "./cvars.ts";
 
-export interface dev_command_t {
+export interface DevCommand {
   name: string;
   /**
    * platform/trust.ts: "SERVER_OK", "CLIENT_OK" (which a client's command
@@ -24,7 +24,7 @@ export interface dev_command_t {
   trust: string[];
 }
 
-export interface dev_alias_t {
+export interface DevAlias {
   name: string;
   /** the command text it inserts */
   value: string;
@@ -32,11 +32,11 @@ export interface dev_alias_t {
   trust: string[];
 }
 
-export interface dev_name_t {
+export interface DevName {
   name: string;
-  command: dev_command_t | null;
+  command: DevCommand | null;
   /** a command of the same name runs instead of the alias */
-  alias: dev_alias_t | null;
+  alias: DevAlias | null;
   /**
    * Cmd_ServerMayRun: whether a remote server's stuffcmd of this name runs,
    * as a command or by setting a cvar
@@ -48,10 +48,10 @@ const byName = (a: { name: string }, b: { name: string }) =>
   a.name < b.name ? -1 : 1;
 
 /** The command and the alias with this name */
-export function get(name: string): dev_name_t {
+export function get(name: string): DevName {
   const lower = name.toLowerCase();
   const cmd = cmdFindCommand(name);
-  let alias: dev_alias_t | null = null;
+  let alias: DevAlias | null = null;
   for (const a of cmdState.cmdAlias.values()) {
     if (a.name.toLowerCase() === lower) {
       alias = { name: a.name, value: a.value, trust: [] };
@@ -61,7 +61,7 @@ export function get(name: string): dev_name_t {
     name,
     command: cmd === null ?
       null :
-      { name: cmd.name, trust: Dev_TrustNames(cmd.flags) },
+      { name: cmd.name, trust: devTrustNames(cmd.flags) },
     alias,
     serverMayRun: cmdServerMayRun(name),
   };
@@ -73,17 +73,17 @@ export function get(name: string): dev_name_t {
  */
 export function find(
   pattern = "*",
-): { commands: dev_command_t[]; aliases: dev_alias_t[] } {
+): { commands: DevCommand[]; aliases: DevAlias[] } {
   const lower = pattern.toLowerCase();
-  const commands: dev_command_t[] = [];
+  const commands: DevCommand[] = [];
   for (const c of cmdState.cmdFunctions.values()) {
-    if (Dev_Matches(lower, c.name.toLowerCase())) {
-      commands.push({ name: c.name, trust: Dev_TrustNames(c.flags) });
+    if (devMatches(lower, c.name.toLowerCase())) {
+      commands.push({ name: c.name, trust: devTrustNames(c.flags) });
     }
   }
-  const aliases: dev_alias_t[] = [];
+  const aliases: DevAlias[] = [];
   for (const a of cmdState.cmdAlias.values()) {
-    if (Dev_Matches(lower, a.name.toLowerCase())) {
+    if (devMatches(lower, a.name.toLowerCase())) {
       aliases.push({ name: a.name, value: a.value, trust: [] });
     }
   }

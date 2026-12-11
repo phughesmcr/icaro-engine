@@ -48,12 +48,12 @@ import {
   storageSetSetting,
 } from "../platform/ports/storage_port.ts";
 import {
-  type SW_Init,
-  SW_IsServerKey,
-  type SW_Mount,
-  type SW_PageMessage,
   SW_READY_TIMEOUT_MS,
-  type SW_WorkerMessage,
+  type SWInit,
+  swIsServerKey,
+  type SWMount,
+  type SWPageMessage,
+  type SWWorkerMessage,
 } from "./server_worker_protocol.ts";
 
 /**
@@ -74,7 +74,7 @@ export interface ServerWorkerChoice {
  * Whether this load runs the server in a Worker and, when it was asked for
  * but the agent rules it out, why (for the console).
  */
-export function ServerWorker_Wanted(
+export function serverWorkerWanted(
   choice: ServerWorkerChoice,
 ): { readonly use: boolean; readonly why: string | null } {
   const asked = choice.url !== null ?
@@ -98,7 +98,7 @@ export interface ServerWorkerMounts {
    * in games.ts); the Worker chooses as the page does for one it lacks
    */
   readonly game: string;
-  readonly mounts: readonly SW_Mount[];
+  readonly mounts: readonly SWMount[];
   readonly userPaks: ReadonlyMap<string, Blob>;
   readonly userFiles: ReadonlyMap<string, Blob>;
   readonly looseDirs: readonly string[];
@@ -138,7 +138,7 @@ const workerServer: { -readonly [K in keyof LocalServer]: LocalServer[K] } = {
  * SW_READY_TIMEOUT_MS). Runs before hostInit, whose console would drop a
  * print, so the caller says why once it can.
  */
-export async function ServerWorker_Start(
+export async function serverWorkerStart(
   mounted: ServerWorkerMounts,
 ): Promise<ServerWorker | string> {
   let worker: Worker;
@@ -151,21 +151,21 @@ export async function ServerWorker_Start(
   }
 
   const channel = new MessageChannel();
-  let onWorkerMessage: (message: SW_WorkerMessage) => void = () => {};
+  let onWorkerMessage: (message: SWWorkerMessage) => void = () => {};
   const driver = createMsgPortDriver({
     side: "client",
     port: channel.port1,
-    onControl: (data) => onWorkerMessage(data as SW_WorkerMessage),
+    onControl: (data) => onWorkerMessage(data as SWWorkerMessage),
   });
 
   const saves: [string, string][] = [];
   for (const key of storageListSettingKeys()) {
-    if (SW_IsServerKey(key) === false) continue;
+    if (swIsServerKey(key) === false) continue;
     const value = storageGetSetting(key);
     if (value !== null) saves.push([key, value]);
   }
 
-  const init: SW_Init = {
+  const init: SWInit = {
     t: "init",
     port: channel.port2,
     baseURL: mounted.baseURL,
@@ -194,7 +194,7 @@ export async function ServerWorker_Start(
     };
     // The driver listens from the page's netInit, which replaces this
     channel.port1.onmessage = (event: MessageEvent) => {
-      const message = event.data as SW_WorkerMessage;
+      const message = event.data as SWWorkerMessage;
       if (message.t === "ready") settle(null);
       else if (message.t === "failed") settle(message.message);
     };
@@ -224,7 +224,7 @@ function createServerWorker(
   worker: Worker,
   driver: MsgPortDriver,
   port: MessagePort,
-  listen: (handler: (message: SW_WorkerMessage) => void) => void,
+  listen: (handler: (message: SWWorkerMessage) => void) => void,
 ): ServerWorker {
   // spawn and shutdown requests, counted: a status follows one of them
   let requestId = 0;
@@ -256,7 +256,7 @@ function createServerWorker(
   // one object, posted (copied) each tick
   const tickMessage = { t: "tick" as const, frametime: 0, client: tickClient };
 
-  const post = (message: SW_PageMessage): void => {
+  const post = (message: SWPageMessage): void => {
     driver.postControl(message);
   };
 
@@ -381,7 +381,7 @@ function createServerWorker(
     }
   };
 
-  const onMessage = (message: SW_WorkerMessage): void => {
+  const onMessage = (message: SWWorkerMessage): void => {
     switch (message.t) {
       case "tock":
         tickAwaited = false;

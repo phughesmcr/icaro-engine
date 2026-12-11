@@ -49,16 +49,16 @@ import { type Edict, prGetString } from "../../core/progs/progs.ts";
 import { qcvm } from "../../core/progs/progs_state.ts";
 import { sv } from "../../core/server/server.ts";
 import { svLinkEdict } from "../../core/server/world.ts";
-import { Dev_Matches } from "./cvars.ts";
-import { Dev_CheckWrite } from "./guard.ts";
+import { devMatches } from "./cvars.ts";
+import { devCheckWrite } from "./guard.ts";
 
 /**
  * A vector is [x, y, z], an entity its number, a function or field its name.
  * A number that JSON can't hold arrives as a string ("NaN", "Infinity").
  */
-export type dev_value_t = number | string | (number | string)[];
+export type DevValue = number | string | (number | string)[];
 
-export interface dev_field_t {
+export interface DevField {
   type:
     | "float"
     | "vector"
@@ -67,10 +67,10 @@ export interface dev_field_t {
     | "function"
     | "field"
     | "other";
-  value: dev_value_t;
+  value: DevValue;
 }
 
-export interface dev_edict_row_t {
+export interface DevEdictRow {
   num: number;
   classname: string;
   targetname: string;
@@ -79,7 +79,7 @@ export interface dev_edict_row_t {
   origin: (number | string)[];
 }
 
-export interface dev_query_t {
+export interface DevQuery {
   /** a classname; * and ? are wildcards */
   classname?: string;
   /** a field name: with no value, edicts where it isn't zero */
@@ -90,15 +90,15 @@ export interface dev_query_t {
   limit?: number;
 }
 
-export interface dev_found_t {
+export interface DevFound {
   /** every match, of which edicts holds the first limit */
   total: number;
   /** edicts in use or free: numbers run from 0 to count - 1 */
   count: number;
-  edicts: dev_edict_row_t[];
+  edicts: DevEdictRow[];
 }
 
-export interface dev_state_t {
+export interface DevState {
   origin: (number | string)[];
   angles: (number | string)[];
   modelindex: number;
@@ -110,7 +110,7 @@ export interface dev_state_t {
   scale: number;
 }
 
-export interface dev_client_entity_t {
+export interface DevClientEntity {
   model: string | null;
   frame: number;
   skinnum: number;
@@ -141,14 +141,14 @@ export interface dev_client_entity_t {
   currentorigin: (number | string)[];
   previousangles: (number | string)[];
   currentangles: (number | string)[];
-  baseline: dev_state_t;
+  baseline: DevState;
 }
 
-export interface dev_edict_t {
+export interface DevEdict {
   num: number;
   free: boolean;
   /** none for a free edict */
-  fields: Record<string, dev_field_t>;
+  fields: Record<string, DevField>;
   /** what the server holds outside the progs */
   server: {
     /** in the area grid: solid or a trigger */
@@ -158,16 +158,16 @@ export interface dev_edict_t {
     freetime: number;
     /** the ENTALPHA_* byte */
     alpha: number;
-    baseline: dev_state_t;
+    baseline: DevState;
   };
   /** null until the local client has signed on, or with no such slot */
-  client: dev_client_entity_t | null;
+  client: DevClientEntity | null;
 }
 
 /** set's reply: the fields it wrote, read back, and whether the edict is linked */
-export interface dev_edict_written_t {
+export interface DevEdictWritten {
   num: number;
-  fields: Record<string, dev_field_t>;
+  fields: Record<string, DevField>;
   server: {
     linked: boolean;
     /** the ENTALPHA_* byte */
@@ -177,15 +177,15 @@ export interface dev_edict_written_t {
 
 const DEFAULT_LIMIT = 100;
 
-function Dev_CheckServer(): void {
+function devCheckServer(): void {
   if (sv.active !== true) {
     throw new Error("edicts: this process runs no server (load a map)");
   }
 }
 
 // Not EDICT_NUM, which grows sv.edicts and ends the server on a bad number
-function Dev_Edict(num: number): Edict {
-  Dev_CheckServer();
+function devEdict(num: number): Edict {
+  devCheckServer();
   if (!Number.isInteger(num) || num < 0 || num >= sv.numEdicts) {
     throw new Error(
       "edicts: no edict " + JSON.stringify(num) + " (0 to " +
@@ -195,28 +195,28 @@ function Dev_Edict(num: number): Edict {
   return sv.edicts![num];
 }
 
-function Dev_Field(name: string): DDef {
+function devField(name: string): DDef {
   const def = edFindField(name);
   if (def === null) throw new Error("edicts: the progs has no field " + name);
   return def;
 }
 
-function Dev_Number(n: number): number | string {
+function devNumber(n: number): number | string {
   return Number.isFinite(n) ? n : String(n);
 }
 
-function Dev_Vector(v: ArrayLike<number>): (number | string)[] {
-  return [Dev_Number(v[0]), Dev_Number(v[1]), Dev_Number(v[2])];
+function devVector(v: ArrayLike<number>): (number | string)[] {
+  return [devNumber(v[0]), devNumber(v[1]), devNumber(v[2])];
 }
 
-function Dev_Value(ed: Edict, def: DDef): dev_field_t {
+function devValue(ed: Edict, def: DDef): DevField {
   const a = ed._fieldAccessor;
   const ofs = def.ofs;
   switch (def.type & ~DEF_SAVEGLOBAL) {
     case ev_float:
-      return { type: "float", value: Dev_Number(a.getFloat(ofs)) };
+      return { type: "float", value: devNumber(a.getFloat(ofs)) };
     case ev_vector:
-      return { type: "vector", value: Dev_Vector(a.getVector(ofs)) };
+      return { type: "vector", value: devVector(a.getVector(ofs)) };
     case ev_string:
       return { type: "string", value: prGetString(a.getInt32(ofs)) };
     case ev_entity:
@@ -244,7 +244,7 @@ function Dev_Value(ed: Edict, def: DDef): dev_field_t {
 }
 
 /** Whether every slot of the field is zero, as edWrite tests it */
-function Dev_IsZero(ed: Edict, def: DDef): boolean {
+function devIsZero(ed: Edict, def: DDef): boolean {
   const size = (def.type & ~DEF_SAVEGLOBAL) === ev_vector ? 3 : 1;
   for (let j = 0; j < size; j++) {
     if (ed._fieldAccessor.getInt32(def.ofs + j) !== 0) return false;
@@ -253,22 +253,22 @@ function Dev_IsZero(ed: Edict, def: DDef): boolean {
 }
 
 /** The fields edWrite would save */
-function Dev_SetFields(ed: Edict): Record<string, dev_field_t> {
-  const fields: Record<string, dev_field_t> = {};
+function devSetFields(ed: Edict): Record<string, DevField> {
+  const fields: Record<string, DevField> = {};
   for (let i = 1; i < qcvm.prFielddefs.length; i++) {
     const def = qcvm.prFielddefs[i];
     const name = prGetString(def.sName);
     if (name.length >= 2 && name[name.length - 2] === "_") continue;
 
-    if (!Dev_IsZero(ed, def)) fields[name] = Dev_Value(ed, def);
+    if (!devIsZero(ed, def)) fields[name] = devValue(ed, def);
   }
   return fields;
 }
 
-function Dev_State(s: EntityState): dev_state_t {
+function devState(s: EntityState): DevState {
   return {
-    origin: Dev_Vector(s.origin),
-    angles: Dev_Vector(s.angles),
+    origin: devVector(s.origin),
+    angles: devVector(s.angles),
     modelindex: s.modelindex,
     frame: s.frame,
     colormap: s.colormap,
@@ -279,14 +279,14 @@ function Dev_State(s: EntityState): dev_state_t {
   };
 }
 
-function Dev_Drawn(ent: Entity): boolean {
+function devDrawn(ent: Entity): boolean {
   for (let i = 0; i < clState.clNumvisedicts; i++) {
     if (clVisedicts[i] === ent) return true;
   }
   return false;
 }
 
-function Dev_ClientEntity(num: number): dev_client_entity_t | null {
+function devClientEntity(num: number): DevClientEntity | null {
   if (cls.state !== ca_connected || cls.signon !== SIGNONS) return null;
   if (num >= clEntities.length) return null;
 
@@ -298,13 +298,13 @@ function Dev_ClientEntity(num: number): dev_client_entity_t | null {
     effects: e.effects,
     alpha: e.alpha,
     scale: e.scale,
-    origin: Dev_Vector(e.origin),
-    angles: Dev_Vector(e.angles),
-    msg_origins: e.msgOrigins.map(Dev_Vector),
-    msg_angles: e.msgAngles.map(Dev_Vector),
+    origin: devVector(e.origin),
+    angles: devVector(e.angles),
+    msg_origins: e.msgOrigins.map(devVector),
+    msg_angles: e.msgAngles.map(devVector),
     msgtime: e.msgtime,
     current: e.msgtime === cl.mtime[0],
-    drawn: Dev_Drawn(e),
+    drawn: devDrawn(e),
     forcelink: e.forcelink,
     lerpflags: e.lerpflags,
     lerpstart: e.lerpstart,
@@ -313,26 +313,26 @@ function Dev_ClientEntity(num: number): dev_client_entity_t | null {
     previouspose: e.previouspose,
     currentpose: e.currentpose,
     movelerpstart: e.movelerpstart,
-    previousorigin: Dev_Vector(e.previousorigin),
-    currentorigin: Dev_Vector(e.currentorigin),
-    previousangles: Dev_Vector(e.previousangles),
-    currentangles: Dev_Vector(e.currentangles),
-    baseline: Dev_State(e.baseline),
+    previousorigin: devVector(e.previousorigin),
+    currentorigin: devVector(e.currentorigin),
+    previousangles: devVector(e.previousangles),
+    currentangles: devVector(e.currentangles),
+    baseline: devState(e.baseline),
   };
 }
 
 /** Edict num; with names, just those fields */
-export function get(num: number, names?: string[] | null): dev_edict_t {
-  const ed = Dev_Edict(num);
+export function get(num: number, names?: string[] | null): DevEdict {
+  const ed = devEdict(num);
 
-  let fields: Record<string, dev_field_t> = {};
+  let fields: Record<string, DevField> = {};
   if (names !== undefined && names !== null) {
     for (const name of names) {
-      const def = Dev_Field(name);
-      if (ed.free !== true) fields[name] = Dev_Value(ed, def);
+      const def = devField(name);
+      if (ed.free !== true) fields[name] = devValue(ed, def);
     }
   } else if (ed.free !== true) {
-    fields = Dev_SetFields(ed);
+    fields = devSetFields(ed);
   }
 
   return {
@@ -344,13 +344,13 @@ export function get(num: number, names?: string[] | null): dev_edict_t {
       num_leafs: ed.numLeafs,
       freetime: ed.freetime,
       alpha: ed.alpha,
-      baseline: Dev_State(ed.baseline),
+      baseline: devState(ed.baseline),
     },
-    client: Dev_ClientEntity(num),
+    client: devClientEntity(num),
   };
 }
 
-function Dev_ParseNumber(value: unknown): number | null {
+function devParseNumber(value: unknown): number | null {
   if (typeof value !== "number" && typeof value !== "string") return null;
   if (typeof value === "string" && value.trim() === "") return null;
   const n = Number(value);
@@ -361,7 +361,7 @@ function Dev_ParseNumber(value: unknown): number | null {
  * value as the text edParseEpair reads, or a throw: it reads a bad number as
  * 0, and a bad entity number ends the server.
  */
-function Dev_Text(def: DDef, name: string, value: unknown): string {
+function devText(def: DDef, name: string, value: unknown): string {
   const wants = (what: string) =>
     new Error(
       "edicts: " + name + " wants " + what + ", not " + JSON.stringify(value),
@@ -369,7 +369,7 @@ function Dev_Text(def: DDef, name: string, value: unknown): string {
 
   switch (def.type & ~DEF_SAVEGLOBAL) {
     case ev_float: {
-      const n = Dev_ParseNumber(value);
+      const n = devParseNumber(value);
       if (n === null) throw wants("a number");
       return String(n);
     }
@@ -379,12 +379,12 @@ function Dev_Text(def: DDef, name: string, value: unknown): string {
         typeof value === "string" ?
         value.trim().split(/\s+/) :
         [];
-      const v = parts.map(Dev_ParseNumber);
+      const v = parts.map(devParseNumber);
       if (v.length !== 3 || v.includes(null)) throw wants("three numbers");
       return v.join(" ");
     }
     case ev_entity: {
-      const n = Dev_ParseNumber(value);
+      const n = devParseNumber(value);
       if (n === null || !Number.isInteger(n) || n < 0 || n >= sv.numEdicts) {
         throw wants("an edict number from 0 to " + (sv.numEdicts - 1));
       }
@@ -414,9 +414,9 @@ function Dev_Text(def: DDef, name: string, value: unknown): string {
   }
 }
 
-/** Whether ed's field holds what text (from Dev_Text) would write */
-function Dev_Holds(ed: Edict, def: DDef, text: string): boolean {
-  const { type, value } = Dev_Value(ed, def);
+/** Whether ed's field holds what text (from devText) would write */
+function devHolds(ed: Edict, def: DDef, text: string): boolean {
+  const { type, value } = devValue(ed, def);
   switch (type) {
     case "float":
       return ed._fieldAccessor.getFloat(def.ofs) === Math.fround(Number(text));
@@ -432,8 +432,8 @@ function Dev_Holds(ed: Edict, def: DDef, text: string): boolean {
 }
 
 /** The edicts in use that match every part of the query, in number order */
-export function find(query?: dev_query_t | null): dev_found_t {
-  Dev_CheckServer();
+export function find(query?: DevQuery | null): DevFound {
+  devCheckServer();
   // JSON has no undefined, so a part left empty may arrive as null
   const classname = query?.classname ?? null;
   const field = query?.field ?? null;
@@ -446,9 +446,9 @@ export function find(query?: dev_query_t | null): dev_found_t {
     throw new Error("edicts: limit wants a whole number, 0 or more");
   }
 
-  const def = field !== null ? Dev_Field(field) : null;
+  const def = field !== null ? devField(field) : null;
   const text = def !== null && value !== null ?
-    Dev_Text(def, field!, value) :
+    devText(def, field!, value) :
     null;
 
   // "" with no such field in the progs
@@ -457,17 +457,17 @@ export function find(query?: dev_query_t | null): dev_found_t {
     return d !== null ? prGetString(ed._fieldAccessor.getInt32(d.ofs)) : "";
   };
 
-  const edicts: dev_edict_row_t[] = [];
+  const edicts: DevEdictRow[] = [];
   let total = 0;
   for (let num = 0; num < sv.numEdicts; num++) {
     const ed = sv.edicts![num];
     if (ed.free === true) continue;
 
     const own = stringField(ed, "classname");
-    if (classname !== null && !Dev_Matches(classname, own)) continue;
+    if (classname !== null && !devMatches(classname, own)) continue;
     if (
       def !== null &&
-      (text !== null ? !Dev_Holds(ed, def, text) : Dev_IsZero(ed, def))
+      (text !== null ? !devHolds(ed, def, text) : devIsZero(ed, def))
     ) {
       continue;
     }
@@ -479,7 +479,7 @@ export function find(query?: dev_query_t | null): dev_found_t {
         classname: own,
         targetname: stringField(ed, "targetname"),
         model: stringField(ed, "model"),
-        origin: Dev_Vector(ed.v.origin),
+        origin: devVector(ed.v.origin),
       });
     }
   }
@@ -496,10 +496,10 @@ export function find(query?: dev_query_t | null): dev_found_t {
 export function set(
   num: number,
   values: Record<string, unknown>,
-): dev_edict_written_t {
-  Dev_CheckWrite("edicts set");
+): DevEdictWritten {
+  devCheckWrite("edicts set");
 
-  const ed = Dev_Edict(num);
+  const ed = devEdict(num);
   if (ed.free === true) throw new Error("edicts: edict " + num + " is free");
   if (
     typeof values !== "object" || values === null || Array.isArray(values) ||
@@ -514,12 +514,12 @@ export function set(
   for (const [name, value] of Object.entries(values)) {
     // edParseEdict's alpha, for a progs with no .alpha
     if (name === "alpha") {
-      alpha = Dev_ParseNumber(value);
+      alpha = devParseNumber(value);
       if (alpha === null) throw new Error("edicts: alpha wants a number");
       if (edFindField(name) === null) continue;
     }
-    const def = Dev_Field(name);
-    writes.push({ def, text: Dev_Text(def, name, value) });
+    const def = devField(name);
+    writes.push({ def, text: devText(def, name, value) });
     names.push(name);
   }
 

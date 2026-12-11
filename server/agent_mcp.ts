@@ -45,7 +45,7 @@
 // Fair play: the map tier and truth: true read the server's state or geometry
 // the player can't see, so a call that asks for either is refused unless a
 // local server runs (sv.active); a truth left out is simply off then. No bot
-// joins a public room: headless_init registers no remote transports, and the
+// joins a public room: headlessInit registers no remote transports, and the
 // task allows the network on 127.0.0.1 only.
 
 import { McpServer } from "@modelcontextprotocol/server";
@@ -142,7 +142,7 @@ export const AGENT_MCP_USAGE = `arguments: [--http [--port <n>]] [-base ${
  * -rogue, -hipnotic, -quoth, -game <name>: common.c COM_InitFilesystem's game
  *   directories, <basedir>/<name>, with their mission-pack flags.
  * -gamedir <name>: mounts <data>/<name> over those, whatever the base
- *   (headless_init's game_dirs). It sets no mission-pack flags.
+ *   (headlessInit's gameDirs). It sets no mission-pack flags.
  *
  * A <name> must pass common.ts comGameDirIsValid, so no argument can name a
  * path.
@@ -186,18 +186,18 @@ export async function agent_mcp_parse_args(
   return content;
 }
 
-/** headless_init's options for content; <data> is the game data folder. */
+/** headlessInit's options for content; <data> is the game data folder. */
 export function agent_mcp_headless_options(content: AgentMcpContent) {
   const data_dir = GD_DATA_DIR.slice(0, -1);
   const opts: {
     base?: string;
     pak?: string;
-    pak_sequence?: boolean;
+    pakSequence?: boolean;
     argv: string[];
-    game_dirs: string[];
+    gameDirs: string[];
   } = {
     argv: content.argv.slice(),
-    game_dirs: content.gamedirs.map((name) => data_dir + "/" + name),
+    gameDirs: content.gamedirs.map((name) => data_dir + "/" + name),
   };
 
   if (content.base === "librequake") {
@@ -440,7 +440,7 @@ export function agent_mcp_engine(): Promise<Engine> {
   engine = (async () => {
     const headless = await import("../src/app/headless_host.ts");
     const { contentGame } = await import("../src/app/client_games.ts");
-    await headless.headless_init(
+    await headless.headlessInit(
       contentGame,
       agent_mcp_headless_options(chosen),
     );

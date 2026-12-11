@@ -1,6 +1,6 @@
 // The repository's game data (gamedata/game_data.ts), and Icaro's own base, for
 // tests that set up the engine's modules themselves rather than through
-// headless_init.
+// headlessInit.
 
 import { fileURLToPath } from "node:url";
 import { GD_PAK_PATH, GD_PAK_SEQUENCE } from "../../gamedata/game_data.ts";
@@ -20,8 +20,8 @@ export function TD_BasePakBytes() {
 
 /**
  * Calls fn with the path of the base pak written to a temporary folder, which
- * is removed afterwards: headless_init mounts a file
- * (`TD_WithBasePak((pak) => headless_init(contentGame, { pak }))`) and reads one this small
+ * is removed afterwards: headlessInit mounts a file
+ * (`TD_WithBasePak((pak) => headlessInit(contentGame, { pak }))`) and reads one this small
  * whole.
  */
 export async function TD_WithBasePak(fn) {
@@ -48,7 +48,7 @@ export async function TD_MountBase() {
 
 /**
  * Mounts GD_PAK, and the paks after it when GD_PAK_SEQUENCE is set, as
- * headless_init does by default. Without the sequence a local pak1.pak beside
+ * headlessInit does by default. Without the sequence a local pak1.pak beside
  * the pak isn't mounted, so it can't change what a test sees. Returns the
  * number of paks mounted; throws when there is none.
  */

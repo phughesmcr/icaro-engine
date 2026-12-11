@@ -4,10 +4,10 @@
 
 import { assert } from "../support/assert.js";
 import {
-  headless_frame,
   HEADLESS_FRAMETIME,
-  headless_init,
-  headless_map,
+  headlessFrame,
+  headlessInit,
+  headlessMap,
 } from "../../src/app/headless_host.ts";
 import { fixedGame } from "../../src/app/client_games.ts";
 import { cl, clEntities, cls } from "../../src/core/client/client.ts";
@@ -33,12 +33,12 @@ import {
 
 // hostInit runs once per process, so every test shares this host and they
 // run in order
-await TD_WithBasePak((pak) => headless_init(fixedGame("quake"), { pak }));
+await TD_WithBasePak((pak) => headlessInit(fixedGame("quake"), { pak }));
 
 function stepFrames(count) {
   let ran = 0;
   for (let i = 0; i < count; i++) {
-    if (headless_frame() === true) ran++;
+    if (headlessFrame() === true) ran++;
   }
 
   return ran;
@@ -84,7 +84,7 @@ Deno.test("headless: CL_Host_Register installs Quake's GameClient", () => {
 });
 
 Deno.test("headless: map start signs a loopback client on", async () => {
-  const frames = await headless_map(GD_BASE_MAPS.hub);
+  const frames = await headlessMap(GD_BASE_MAPS.hub);
 
   assert(frames < 20, "signon took " + frames + " frames");
   assert(cls.signon === SIGNONS, "cls.signon " + cls.signon);
@@ -171,7 +171,7 @@ Deno.test("headless: console commands move the player", () => {
 });
 
 Deno.test("headless: a second map waits for the new level", async () => {
-  await headless_map(GD_BASE_MAPS.next);
+  await headlessMap(GD_BASE_MAPS.next);
 
   assert(cls.signon === SIGNONS, "cls.signon " + cls.signon);
   assert(sv.name === GD_BASE_MAPS.next, "server map " + sv.name);
@@ -189,7 +189,7 @@ Deno.test("headless: a second map waits for the new level", async () => {
 Deno.test("headless: a missing map rejects instead of hanging", async () => {
   let error = null;
   try {
-    await headless_map("nosuchmap", 30);
+    await headlessMap("nosuchmap", 30);
   } catch (e) {
     error = e;
   }

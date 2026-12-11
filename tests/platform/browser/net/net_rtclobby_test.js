@@ -10,10 +10,10 @@ await import("../../../../src/render/gl_rsurf.ts");
 const rtc = await import("../../../../src/platform/browser/net/net_webrtc.ts");
 const netMain = await import("../../../../src/core/net/net_main.ts");
 const net_qsocket = await import("../../../../src/core/net/net_qsocket.ts");
-const { NET_RegisterBrowserTransports } = await import(
+const { netRegisterBrowserTransports } = await import(
   "../../../../src/app/net_browser.ts"
 );
-NET_RegisterBrowserTransports();
+netRegisterBrowserTransports();
 const net = await import("../../../../src/core/net/net.ts");
 const { netState } = await import("../../../../src/core/net/net_state.ts");
 const { sv, svs } = await import("../../../../src/core/server/server.ts");
