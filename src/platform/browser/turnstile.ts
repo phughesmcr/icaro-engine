@@ -4,7 +4,7 @@
 //
 // A lobby that checks room creation answers a request without a token with
 // LOBBY_VERIFY { sitekey, action } (lobby/turnstile.ts). netCreateRoom
-// then calls Turnstile_GetToken, which shows the widget over the game,
+// then calls turnstileGetToken, which shows the widget over the game,
 // resolves to a single-use token, and removes the widget again, so every
 // request gets a fresh one. Nothing here touches the DOM until it is called.
 
@@ -161,7 +161,7 @@ function _turnstileBuildOverlay(
 
 /**
  * Show the widget for sitekey and action. Resolves to its token; rejects if
- * the widget fails, expires or times out, or Turnstile_Cancel is called.
+ * the widget fails, expires or times out, or turnstileCancel is called.
  */
 export function turnstileGetToken(
   sitekey: string,

@@ -271,7 +271,7 @@ function createServerWorker(
   /**
    * The room hosted here, if any, ends with the server: hostShutdownServer
    * runs in the Worker, so the page's own (host.ts) doesn't get to
-   * onServerShutdown (net_rtclobby.ts RTCLobby_ServerShutdown). Before the
+   * onServerShutdown (net_rtclobby.ts rtcLobbyServerShutdown). Before the
    * room's map is up, as for the menu's "disconnect" ahead of it, that does
    * nothing.
    */

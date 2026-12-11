@@ -71,7 +71,7 @@ rtcLobbySetTimeouts({
 
 const LOBBY_URL = "ws://lobby.test/lobby";
 
-// The exit rules RTCLobby_HostRoom resets; host.ts registers them in a page
+// The exit rules rtcLobbyHostRoom resets; host.ts registers them in a page
 for (const name of ["noexit", "samelevel"]) {
   if (cvarFindVar(name) === null) cvarRegisterVariable(new Cvar(name, "0"));
 }
@@ -162,7 +162,7 @@ function setup({ maxclients = 2, turnstile = null, iceServers = null } = {}) {
   return { lobbyServer, teardown };
 }
 
-// svSpawnServer, as far as RTCLobby_HostRoom looks
+// svSpawnServer, as far as rtcLobbyHostRoom looks
 function spawn(map = "e1m2") {
   sv.name = map;
   sv.active = true;

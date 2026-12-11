@@ -38,7 +38,7 @@ const XR_HUD_UPLOAD_SLACK = 0.002;
 
 const _controllerWorldQuat = new THREE.Quaternion();
 const _aimForward = new THREE.Vector3();
-const _eyeWorld = new Float32Array(16); // XR_SetupFrusta: eye → world (meters)
+const _eyeWorld = new Float32Array(16); // xrSetupFrusta: eye → world (meters)
 
 /** What webxr.ts uses of the renderer vid.ts creates. */
 export type XRRenderer = Pick<RendererLike, "xr" | "render" | "initTexture">;
@@ -51,7 +51,7 @@ declare module "../vid_state.ts" {
   }
 }
 
-/** XR_SetTestOverrides's stand-ins; a missing one restores the real one. */
+/** xrSetTestOverrides's stand-ins; a missing one restores the real one. */
 export interface XRTestOverrides {
   renderer?: XRRenderer | null;
   THREE?: typeof THREE | null;
@@ -95,8 +95,8 @@ let T: typeof THREE = THREE; // THREE, or a test stub
 // The renderer, or a test stub. vid.ts puts a WebGPURenderer in
 // vid_state.renderer, typed there as the port's RendererLike, whose xr slot
 // the augmentation above gives three's XRManager. It is null only before
-// VID_Init (and headless), when XR_Init returns at its R() == null check and
-// nothing else here runs: the rest needs a session, or runs from XR_Init's
+// vidInit (and headless), when xrInit returns at its R() == null check and
+// nothing else here runs: the rest needs a session, or runs from xrInit's
 // listeners.
 function R(): XRRenderer {
   return _rendererOverride != null ? _rendererOverride : vid_state.renderer!;
@@ -116,7 +116,7 @@ let _onSessionEnd: (() => void) | null = null; // in_web.ts releases held XR but
 let _enterButton: HTMLButtonElement | null = null; // "ENTER VR" button, shown while no session is active
 
 // 2D overlay quad. It lives in its own scene, drawn after the world by
-// XR_RenderHUD (see there).
+// xrRenderHUD (see there).
 let hudScene: THREE.Scene | null = null;
 let hudMesh: XRQuad | null = null;
 let hudTexture: THREE.CanvasTexture | null = null;
@@ -127,7 +127,7 @@ let hudUploadTime = -Infinity; // seconds; -Infinity forces the next upload
 let blendMesh: XRQuad | null = null; // rPolyBlend's vBlend quad, drawn before the HUD quad
 let blendOffset: THREE.Matrix4 | null = null; // head space → blend quad
 
-// Input state — polled each frame by XR_PollInput(), consumed by in_web.ts
+// Input state — polled each frame by xrPollInput(), consumed by in_web.ts
 export const xrInput = {
   moveX: 0, // left thumbstick X (-1 to 1)
   moveY: 0, // left thumbstick Y (-1 to 1, negative = forward)
@@ -192,7 +192,7 @@ export function xrSetSessionEndCallback(
   _onSessionEnd = callback;
 }
 
-// XR_Init
+// xrInit
 //
 // Called after hostInit when renderer and scene are ready.
 // Creates the camera rig, sets up controllers, and offers VR session.
@@ -274,7 +274,7 @@ export function xrInit(scene: THREE.Object3D | null): void {
   _offerSession();
 }
 
-// XR_SetCamera
+// xrSetCamera
 //
 // Parents the camera to the XR rig. Called once when the camera is first
 // created in rSetupGL. In non-XR mode the parent doesn't matter because
@@ -357,7 +357,7 @@ export function xrFrustumFromView(
   }
 }
 
-// Fills views[ i ] (each an array of four planes, see XR_FrustumFromView)
+// Fills views[ i ] (each an array of four planes, see xrFrustumFromView)
 // for each XR view of this frame, and returns how many it filled: 0 outside
 // a session or before the first pose. Call after rSetupGL has posed the rig.
 export function xrSetupFrusta(views: XRFrustumPlane[][]): number {
@@ -412,9 +412,9 @@ export function xrGetHeadOrigin(out: Float32Array | number[]): boolean {
   return true;
 }
 
-// XR_PollInput
+// xrPollInput
 //
-// Reads controller gamepad state each frame. Called from IN_Commands().
+// Reads controller gamepad state each frame. Called from inCommands().
 // Left controller: thumbstick → movement, trigger, squeeze, X, Y
 // Right controller: thumbstick → turn, trigger, squeeze, A, B
 // (xr-standard mapping: buttons 0 trigger, 1 squeeze, 4/5 face buttons)
@@ -488,10 +488,10 @@ export function xrPollInput(): void {
   }
 }
 
-// XR_UpdateHUD
+// xrUpdateHUD
 //
 // Uploads the 2D overlay canvas (menu, console, HUD) to the headset quad.
-// Called from IN_Commands(), before SCR_UpdateScreen clears the canvas, so
+// Called from inCommands(), before SCR_UpdateScreen clears the canvas, so
 // the canvas holds the previous frame's complete 2D drawing.
 
 export function xrUpdateHUD(): void {
@@ -545,7 +545,7 @@ export function xrUpdateHUD(): void {
   hudMesh.visible = true;
 }
 
-// XR_RenderHUD
+// xrRenderHUD
 //
 // Called by rRenderView after the world render, while XR is presenting.
 // The renderer has sortObjects = false (the BSP order is kept), so a
@@ -560,7 +560,7 @@ export function xrUpdateHUD(): void {
 // no background and autoClear is false, so the second render clears nothing.
 //
 // The HUD scene also holds rPolyBlend's quad, ahead of the HUD quad so it
-// draws first (sortObjects is false). XR_PolyBlend shows it for one frame.
+// draws first (sortObjects is false). xrPolyBlend shows it for one frame.
 
 export function xrRenderHUD(camera: THREE.Camera): void {
   if (xrSessionActive === false || hudMesh == null) return;
@@ -570,11 +570,11 @@ export function xrRenderHUD(camera: THREE.Camera): void {
 
   R().render(hudScene!, camera);
 
-  // rPolyBlend calls XR_PolyBlend again each frame there is a blend
+  // rPolyBlend calls xrPolyBlend again each frame there is a blend
   blendMesh!.visible = false;
 }
 
-// XR_PolyBlend
+// xrPolyBlend
 //
 // R_PolyBlend (gl_rmain.c) for WebXR, called by R_PolyBlend after its
 // gl_polyblend and v_blend[ 3 ] checks. GLQuake draws v_blend as a quad in
@@ -639,7 +639,7 @@ function _showHUD() {
     hudMesh.matrixWorldAutoUpdate = false;
     hudMesh.onBeforeRender = _poseHUD;
 
-    // rPolyBlend's quad (see XR_PolyBlend)
+    // rPolyBlend's quad (see xrPolyBlend)
     blendOffset = new T.Matrix4();
     blendOffset.makeScale(XR_BLEND_SIZE, XR_BLEND_SIZE, 1).setPosition(
       0,
@@ -710,7 +710,7 @@ function _pickAimController() {
   }
 }
 
-// XR_GetControllerWorldPose
+// xrGetControllerWorldPose
 //
 // Returns the aim controller's world-space position and quaternion.
 // With scene.scale = 1/XR_SCALE, the position is in meters.
@@ -733,7 +733,7 @@ export function xrGetControllerWorldPose(
   return true;
 }
 
-// XR_GetAimAngles
+// xrGetAimAngles
 //
 // Computes Quake pitch/yaw angles from the controller's aiming direction.
 // The controller's world quaternion (which includes the rig's XR→Quake
@@ -883,7 +883,7 @@ async function _onSessionStarted(session: XRSession): Promise<void> {
 
   try {
     R().xr.setReferenceSpaceType(floor ? "local-floor" : "local");
-    // set: sessions are only offered once XR_Init has made the rig
+    // set: sessions are only offered once xrInit has made the rig
     xrOffset!.position.set(0, floor ? -XR_FLOOR_TO_EYE / XR_SCALE : 0, 0);
     await R().xr.setSession(session);
   } catch (err) {

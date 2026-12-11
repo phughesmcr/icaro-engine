@@ -747,7 +747,7 @@ Deno.test("Intro_Gate: a room link with a bad code shows no code", async () => {
 });
 
 Deno.test("a page built for a game directory starts it unless the URL names other content", () => {
-  // each search, the content Intro_Want then picks: [base, named]
+  // each search, the content introWant then picks: [base, named]
   const cases = [
     // a bare visit, also by someone whose last pick was LibreQuake
     ["", "icaro", true, "mygame"],
@@ -1437,7 +1437,7 @@ Deno.test("Intro_Gate doesn't ask static/ for LibreQuake when it's stored or not
   assert(asked === 0, "asked " + asked + " times");
 });
 
-// ?game= through url_config.ts (URLCfg_Game), as src/app/main.ts reads it: a name
+// ?game= through url_config.ts (urlCfgGame), as src/app/main.ts reads it: a name
 // url_config.ts ignores asks the intro page for nothing, so the page neither
 // says the link needs id's data nor names a pack.
 

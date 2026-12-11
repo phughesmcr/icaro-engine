@@ -12,7 +12,7 @@
 //   (in the browser's storage, else on disk or the web server), then each of
 //   its paks' entries ("pak");
 // - "loaded": a loose file the engine holds in memory outside every game
-//   directory (COM_PreloadLooseFile, COM_AddVirtualFile);
+//   directory (COM_PreloadLooseFile, comAddVirtualFile);
 // - "stored" and "loose" under the other loose base paths (static/, a
 //   server's id1/). COM_FindFile doesn't see those until something loads one
 //   (COM_EnsureFile, or at startup COM_PreloadLooseConfigs for *.cfg), so

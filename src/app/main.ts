@@ -4,7 +4,7 @@
 //
 // This file holds only what the intro page needs: the engine, three.js and
 // the game modules are in src/app/engine_start.ts, which the page starts
-// loading at once but runs only after Intro_Gate, so the intro is drawn
+// loading at once but runs only after introGate, so the intro is drawn
 // without waiting for them (docs/perf/perf-bundle-2026-12.md).
 
 import { Sys_Error, Sys_Init, Sys_Printf } from "../platform/sys.ts";
@@ -30,7 +30,7 @@ Products_Set(quakeProducts);
 // Web-only: a page built for a fork's game directory (web/build/build.js
 // client-build-game) names it in a <meta>; a URL that names no
 // content gets ?base=icaro&game=<game> before anything reads it
-// (URLCfg_DefaultGameSearch), so the launcher, a reload and a shared link all
+// (urlCfgDefaultGameSearch), so the launcher, a reload and a shared link all
 // see the game
 function DefaultGame_Apply() {
   const meta = document.querySelector('meta[name="icaro-game"]');
@@ -114,7 +114,7 @@ async function main() {
   try {
     Sys_Init();
 
-    // Initialize desktop bridge before Intro_Gate and UD_MountPaks so disk
+    // Initialize desktop bridge before introGate and udMountPaks so disk
     // settings, disk userdata store, trusted WT cert hashes, and native CLI
     // argv are active from the start. Returns null in a standard browser tab.
     const desktop = await Desktop_Init();
@@ -125,7 +125,7 @@ async function main() {
     const urlCfg = urlCfgParse(urlParams);
     for (const message of urlCfg.messages) Sys_Printf("%s\n", message);
 
-    // On desktop, let native CLI -base/-basedir inform Intro_Gate without
+    // On desktop, let native CLI -base/-basedir inform introGate without
     // round-tripping untrusted URL parameters.
     const introParams = new URLSearchParams(urlParams);
     if (

@@ -12,10 +12,10 @@
 //     the connect has failed, so a joiner never holds a lobby socket.
 //     Later, renewIce( code ) opens one for LOBBY_RENEW's fresh TURN
 //     credentials and closes it.
-//   - hosting: RTCLobby_HostRoom waits for the listen server the caller has
+//   - hosting: rtcLobbyHostRoom waits for the listen server the caller has
 //     started, then registers it with LOBBY_HOST and keeps that socket open
 //     for joiners' signals and the heartbeat. The room ends (its socket
-//     closes) when hostShutdownServer calls RTCLobby_ServerShutdown.
+//     closes) when hostShutdownServer calls rtcLobbyServerShutdown.
 //
 // Lobby frames are [type:1][length:2 LE][data], one per WebSocket message,
 // as in src/platform/browser/net/net_websocket.ts.
@@ -68,7 +68,7 @@ interface RTCLobbyHostRequest {
   turnstile?: string;
 }
 
-/** A Turnstile token source: Turnstile_GetToken, or a test's */
+/** A Turnstile token source: turnstileGetToken, or a test's */
 type RTCLobbyTokenSource = (
   sitekey: string,
   action: string,
@@ -389,7 +389,7 @@ const rtcLobbySignaller: RTCSignaller = {
     if (url === null) throw _rtcLobbyError("No WebSocket lobby");
     const session = await _rtcLobbyRequest(url, "joiner", LOBBY_RENEW, code);
     _rtcLobbyClose(session);
-    // _RTCLobby_Request resolves once LOBBY_ICE has set them
+    // _rtcLobbyRequest resolves once LOBBY_ICE has set them
     return session.iceServers!;
   },
 
@@ -523,7 +523,7 @@ export async function rtcLobbyHostRoom(
   }
 
   // From here hostShutdownServer ends this room, lobby or not. The awaits
-  // below can clear host_armed (RTCLobby_ServerShutdown), but TypeScript
+  // below can clear hostArmed (rtcLobbyServerShutdown), but TypeScript
   // keeps this assignment's narrowing across them, so the later checks read
   // it as a boolean.
   hostArmed = true;
@@ -565,7 +565,7 @@ export async function rtcLobbyHostRoom(
   hostSession = session;
 
   // Keep the room running while this tab is hidden, hold a wake lock and
-  // warn the host (host_hidden.ts), until RTCLobby_ServerShutdown
+  // warn the host (host_hidden.ts), until rtcLobbyServerShutdown
   hostHiddenSetHosting(true);
 
   // Heartbeat: every RTCLOBBY_HEARTBEAT_MS, and at once when the player
@@ -600,13 +600,13 @@ async function _rtcLobbyRequestHost(
   try {
     return await _rtcLobbyRequest(url, "host", LOBBY_HOST, request);
   } catch (error) {
-    // _RTCLobby_Request rejects with _RTCLobby_Error's errors
+    // _rtcLobbyRequest rejects with _rtcLobbyError's errors
     const lobbyError = error as RTCLobbyError;
     if (lobbyError.turnstile === undefined) throw error;
     challenge = lobbyError.turnstile;
   }
 
-  // The awaits below can clear host_armed; TypeScript keeps this check's
+  // The awaits below can clear hostArmed; TypeScript keeps this check's
   // narrowing across them, so the later checks read it as a boolean
   if (token !== hostToken || hostArmed === false) throw _rtcLobbyCancelled();
 
@@ -684,7 +684,7 @@ function _rtcLobbyResetRules() {
   cvarSet("samelevel", "0");
 }
 
-/** The lobby sessions, for tests (RTCLobby_GetStateForTest). */
+/** The lobby sessions, for tests (rtcLobbyGetStateForTest). */
 export interface RTCLobbyStateForTest {
   host: RTCLobbySession | null;
   join: RTCLobbySession | null;

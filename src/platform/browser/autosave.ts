@@ -39,7 +39,7 @@ export interface AutosaveMeta {
   map: string;
 }
 
-/** What Autosave_OfferDecision decides from (client_host.ts ClientAutosave) */
+/** What autosaveOfferDecision decides from (client_host.ts ClientAutosave) */
 export interface AutosaveOfferState {
   search: string;
   now: number;

@@ -1100,7 +1100,7 @@ function modLoadMD5Skins(
   hdr: aliashdr_t,
   shader: string,
 ): void {
-  // no palette (the Deno server never runs VID_Init): no masks to make
+  // no palette (the Deno server never runs vidInit): no masks to make
   const splitFullbright = vid.fullbright > 0;
   const holey = (mod.flags & MF_HOLEY) !== 0;
 

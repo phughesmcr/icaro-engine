@@ -1,6 +1,6 @@
 // Ironwail's r_scale, r_softemu, r_showtris and r_showbboxes, which
 // LibreQuake's style_ironwail_*.cfg and dev.cfg set (see gl_softemu.ts,
-// gl_rdebug.ts and vid.ts VID_SetScaleDivisor).
+// gl_rdebug.ts and vid.ts vidSetScaleDivisor).
 
 import { assertEqual } from "../support/assert.js";
 import { vid_state } from "../../src/platform/vid_state.ts";

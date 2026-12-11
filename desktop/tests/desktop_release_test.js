@@ -1,5 +1,5 @@
 // The Electron desktop host's LibreQuake fetch (desktop/files.js): the pinned
-// release URL, Range, and the page's install (LQ_Install) through the host,
+// release URL, Range, and the page's install (lqInstall) through the host,
 // with its SHA-256 check. The release site is a stand-in; nothing is fetched.
 
 import { assert } from "../../tests/support/assert.js";
@@ -107,7 +107,7 @@ function memoryStore() {
   };
 }
 
-// LQ_Install as the page runs it, with the host answering its requests
+// lqInstall as the page runs it, with the host answering its requests
 function installThroughHost(release, handler, store) {
   return lqInstall(release, {
     store,

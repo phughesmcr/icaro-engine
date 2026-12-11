@@ -155,7 +155,7 @@ Deno.test("WT cert hashes: passed to WebTransport constructor only when configur
     assertJson(calls.length, 1, "connect call recorded");
     assertJson(calls[0].options, undefined, "no options without hashes");
 
-    // With cert hashes: passes serverCertificateHashes in WT_Connect, WT_QueryRooms, WT_CreateRoom
+    // With cert hashes: passes serverCertificateHashes in wtConnect, wtQueryRooms, wtCreateRoom
     WT_SetTrustedCertHashes([SAMPLE_HEX]);
 
     await wtConnect("https://127.0.0.1:4433");

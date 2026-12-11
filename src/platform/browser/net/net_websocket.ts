@@ -99,7 +99,7 @@ const WS_MAX_PENDING_MESSAGES = MAX_PENDING_MESSAGES_CLIENT;
 // Outbound backpressure, in bytes the browser has queued but not yet handed
 // to TCP. Unreliable messages are dropped past the first limit (each drop
 // still uses up a sequence number, so commands stored for prediction keep
-// distinct sequences), WS_CanSendMessage reports false past the second, and
+// distinct sequences), wsCanSendMessage reports false past the second, and
 // past the third the socket is treated as dead.
 const WS_MAX_UNRELIABLE_BUFFERED = 16 * 1024;
 const WS_MAX_RELIABLE_BUFFERED = 256 * 1024;
@@ -134,7 +134,7 @@ interface WSRoom {
   id?: unknown;
 }
 
-/** WS_SetTimeouts' settings */
+/** wsSetTimeouts' settings */
 export interface WSTimeouts {
   connectMs?: number;
   handshakeMs?: number;
@@ -346,7 +346,7 @@ export function wsShutdown(): void {
 export function wsListen(_state: boolean): void {
 }
 
-/** No broadcast discovery: the menu asks the lobby (WS_QueryRooms) */
+/** No broadcast discovery: the menu asks the lobby (wsQueryRooms) */
 export function wsSearchForHosts(_xmit: boolean): void {
 }
 
@@ -587,7 +587,7 @@ export async function wsCreateRoom(
  *     (it may re-create an expired room), then connect to wss://host/mp/room/ROOMID
  *   - "wss://host/mp/room/ROOMID": connect to the room through the lobby's proxy
  *   - "ws://127.0.0.1:4433": a standalone game server
- * Any WebTransport-style URL is converted first (WS_ToWebSocketURL).
+ * Any WebTransport-style URL is converted first (wsToWebSocketURL).
  */
 export async function wsConnect(host: string | null): Promise<QSocket | null> {
   if (wsInitialized === false) {
@@ -796,7 +796,7 @@ async function _wsConnectDirect(
       }
     };
     // Per original Quake design: don't set sock.disconnected here. A
-    // closed connection makes WS_QGetMessage return -1, which leads to
+    // closed connection makes wsQGetMessage return -1, which leads to
     // hostError -> clDisconnect -> netClose.
     socket.onclose = () => {
       if (conn.closing !== true && conn.connected === true) {
@@ -831,7 +831,7 @@ async function _wsConnectDirect(
   }
 }
 
-/** Queue one received message for WS_QGetMessage. */
+/** Queue one received message for wsQGetMessage. */
 function _wsOnMessage(conn: WebSocketConnection, raw: unknown): void {
   if (conn.connected !== true) return;
 
@@ -893,7 +893,7 @@ export function wsQGetMessage(sock: QSocket): NetReceived {
     const next = seq.nextPacket(sock);
     if (next === null) break;
 
-    // Never let a server-sized payload overflow net_message (SZ_Write
+    // Never let a server-sized payload overflow net_message (szWrite
     // would call Sys_Error and kill the tab).
     if (next.payload.length > net_message.maxsize) {
       if (next.reliable === false) {
@@ -1048,7 +1048,7 @@ export function wsCanSendMessage(sock: QSocket): boolean {
 
 /**
  * True while connected: a message that can't go out now is dropped by
- * WS_SendUnreliableMessage, which still uses up its sequence number.
+ * wsSendUnreliableMessage, which still uses up its sequence number.
  */
 export function wsCanSendUnreliableMessage(sock: QSocket): boolean {
   const conn = _wsConnection(sock);
@@ -1060,7 +1060,7 @@ export function wsCanSendUnreliableMessage(sock: QSocket): boolean {
 /**
  * Graceful close: stop delivering messages and give the server
  * WS_CLOSE_FLUSH_MS to act on the clc_disconnect already sent and close the
- * socket itself (its close is what ws_closing waits for);
+ * socket itself (its close is what wsClosing waits for);
  * then close from this end.
  */
 function _wsCloseConnection(conn: WebSocketConnection): void {

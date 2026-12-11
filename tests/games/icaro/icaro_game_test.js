@@ -78,7 +78,7 @@ const printed = [];
 conSetAgentHook((txt) => printed.push(txt));
 await TD_WithBasePak((pak) => headless_init(contentGame, { pak }));
 conSetAgentHook(null);
-// VID_GetPixelRatio reads it; after hostInit, which adds listeners to a window
+// vidGetPixelRatio reads it; after hostInit, which adds listeners to a window
 globalThis.window ??= { devicePixelRatio: 1 };
 
 const client = game_client_state.client;

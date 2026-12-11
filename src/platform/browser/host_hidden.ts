@@ -118,7 +118,7 @@ export const HOSTHIDDEN_AWAY_MESSAGE =
 /** What the joiners are told when it is shown again. */
 export const HOSTHIDDEN_BACK_MESSAGE = "The host's game is back\n";
 
-/** The ticker that backs up src/app/main.ts's animation loop (HostHidden_ChooseDriver). */
+/** The ticker that backs up src/app/main.ts's animation loop (hostHiddenChooseDriver). */
 export type HostHiddenDriver = "raf" | "worker" | "timer";
 
 /**
@@ -127,7 +127,7 @@ export type HostHiddenDriver = "raf" | "worker" | "timer";
  */
 export type HostHiddenFrame = (timestamp: number) => boolean;
 
-/** The watch on a shown host's animation loop (HostStall_New). */
+/** The watch on a shown host's animation loop (hostStallNew). */
 export interface HostStall {
   /** when the animation loop's last frame began */
   loopStart: number;
@@ -217,7 +217,7 @@ function _hostStallFrame(st: HostStall, start: number, end: number) {
 }
 
 /**
- * After HostStall_TickDue said no at now: how soon to ask the Worker for one
+ * After hostStallTickDue said no at now: how soon to ask the Worker for one
  * more tick (ms), or 0 for none. At most one for each frame.
  */
 export function hostStallRetryDelay(st: HostStall, now: number): number {
@@ -281,7 +281,7 @@ const hostHiddenStall = hostStallNew(0);
 // The frame function as the animation loop runs it: frame, watched
 function _hostHiddenLoopFrame(timestamp: number): boolean {
   const start = performance.now();
-  // set: HostHidden_Init sets it before it hands this function out
+  // set: hostHiddenInit sets it before it hands this function out
   const result = hostHiddenFrame!(timestamp);
   hostStallLoopFrame(hostHiddenStall, start, performance.now());
   return result;
@@ -379,7 +379,7 @@ export function hostHiddenSetHidden(hidden: boolean): void {
 /**
  * svc_print msg to every spawned remote client, as svBroadcastPrintf does
  * but without the host's own player (the loopback connection, driver 0),
- * which gets HostHidden_ReturnMessage instead. Returns how many were told:
+ * which gets hostHiddenReturnMessage instead. Returns how many were told:
  * 0 when the server runs in a Worker, which tells them itself.
  */
 export function hostHiddenTellJoiners(msg: string): number {

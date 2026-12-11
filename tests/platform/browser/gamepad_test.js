@@ -41,7 +41,7 @@ const pad = {
   buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })),
 };
 
-// Runs one IN_Move with the sticks at the given axes; returns the move and
+// Runs one inMove with the sticks at the given axes; returns the move and
 // the yaw change (cl_yawspeed 140, hostFrametime 1, gp_look_yaw 1)
 function poll(axes) {
   pad.axes = axes;
@@ -89,7 +89,7 @@ function withPad(settings, fn) {
   }
 }
 
-// IN_Init registers in_web.ts's cvars
+// inInit registers in_web.ts's cvars
 withInputDom(input, () => {});
 
 Deno.test("gamepad cvars are registered with Ironwail's names and the old feel as default", () => {
@@ -262,7 +262,7 @@ const pad_rumble = {
 // the page, kept for its handlers and for those that read document
 const page = makeInputDom();
 
-/** The input handlers IN_Init registered on the page for `type`. */
+/** The input handlers inInit registered on the page for `type`. */
 function handlersFor(type) {
   return [page.document, page.window, page.body].flatMap((target) =>
     target.listeners.get(type) ?? []
@@ -273,8 +273,8 @@ cmd.cbufInit();
 
 cmd.cmdInit();
 
-// IN_Init registers in_web.ts's cvars and lets IN_Commands run; do it once,
-// with no IN_Shutdown
+// inInit registers in_web.ts's cvars and lets inCommands run; do it once,
+// with no inShutdown
 withInputDom(input, () => {}, { dom: page, shutdown: false });
 
 let connected = true;

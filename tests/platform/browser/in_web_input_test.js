@@ -78,7 +78,7 @@ function run() {
 const dom = makeInputDom();
 const { window: windowTarget, body } = dom;
 
-// Runs fn( dom ) on that page between IN_Init and IN_Shutdown
+// Runs fn( dom ) on that page between inInit and inShutdown
 function withFakeDom(fn) {
   registerTestCommands();
   return withInputDom(input, (page) => {
@@ -492,7 +492,7 @@ Deno.test("menu mouse and touch positions reach the menu with the surface size",
         "mouse move and click carry the 640x480 surface size",
       );
 
-      // A finger tap goes through the callback IN_Init installs
+      // A finger tap goes through the callback inInit installs
       calls.length = 0;
       dom.document.fire("pointerdown", { pointerType: "touch" });
       touch.touchShowMenu();
@@ -2007,7 +2007,7 @@ Deno.test("IN: browser Back sends Escape once the guard is armed, and keeps the 
       }
     });
 
-    // IN_Shutdown stopped listening: a Back now just navigates
+    // inShutdown stopped listening: a Back now just navigates
     now += 1000;
     keyState.keyDest = input_port_ns.key_message;
     h.back();
@@ -2504,7 +2504,7 @@ Deno.test("pad buttons send keys from IN_Commands before signing on, and once wi
   try {
     await withFakeDom(() => {
       unbindAll();
-      // Not signed on, so IN_Move never runs
+      // Not signed on, so inMove never runs
       cls.state = 0;
       cls.signon = 0;
       bind(input_port_ns.K_UPARROW, "+tb");
@@ -2545,7 +2545,7 @@ Deno.test("pad buttons send keys from IN_Commands before signing on, and once wi
       frame();
       assertEqual(run().join(","), "+tc,-tc", "one press");
 
-      // IN_Move alone no longer sends buttons
+      // inMove alone no longer sends buttons
       hold(0, true);
       input.inMove({ forwardmove: 0, sidemove: 0, upmove: 0 });
       assertEqual(run().join(","), "", "buttons are IN_Commands'");

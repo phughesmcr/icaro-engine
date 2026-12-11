@@ -49,7 +49,7 @@ import {
 // CVARS (archived, set from the Touch Controls menu)
 
 // Web-only: how wide the server's autoaim cone is, 0 (off) to 4. See
-// Touch_AimAssistFrame.
+// touchAimAssistFrame.
 export const touch_aimassist = makeCvarDesc("touch_aimassist", "0", true);
 export const touch_sensitivity = makeCvarDesc("touch_sensitivity", "1", true); // drag look speed
 // gyro aiming: 0 off, 1 always, 2 while a finger is aiming (the look area or a
@@ -74,7 +74,7 @@ export const touch_opacity = makeCvarDesc("touch_opacity", "0.6", true);
 export const touch_lefthanded = makeCvarDesc("touch_lefthanded", "0", true); // mirror the layout
 export const touch_haptics = makeCvarDesc("touch_haptics", "1", true); // vibrate on button press (Android)
 // 1: drag look turns as far per screen fraction on a tablet as on a phone
-// (see Touch_LookScreenScale); 0: per pixel, the same on every screen
+// (see touchLookScreenScale); 0: per pixel, the same on every screen
 export const touch_look_screen = makeCvarDesc("touch_look_screen", "1", true);
 // Drag look acceleration: fast flicks turn further than slow drags; 0 = off
 export const touch_look_accel = makeCvarDesc("touch_look_accel", "0", true);
@@ -111,15 +111,15 @@ const LOOK_MIN_DT = 0.004; // seconds: touch events closer than this are batched
 
 // STATE
 
-// UI elements. Each is null until Touch_CreateUI (Touch_Init) makes it, and
-// every use is behind Touch_Init's `initialized` (or its own null check), so
+// UI elements. Each is null until touchCreateUI (touchInit) makes it, and
+// every use is behind touchInit's `initialized` (or its own null check), so
 // they are typed as present: `null!` is C's unchecked pointer (NO_EL).
 const NO_EL: HTMLElement = null!;
 
 let enabled = false;
 let initialized = false;
 let menuOverlay: HTMLElement = NO_EL;
-let menuShown = false; // the menu overlay takes taps (Touch_ShowMenu)
+let menuShown = false; // the menu overlay takes taps (touchShowMenu)
 /** (x, y, surface width, surface height, fromTouch) */
 type MenuTouchCallback = (
   x: number,
@@ -144,7 +144,7 @@ let stickManager: JoystickManager | null = null;
 // Look area (drag to look)
 let lookTouch: number | null = null;
 const lastLookPos = { x: 0, y: 0, t: 0 };
-let lookScale = 1; // Touch_LookScreenScale, set when an aiming touch starts
+let lookScale = 1; // touchLookScreenScale, set when an aiming touch starts
 
 // Menu touch (tap to select, drag to send arrow keys)
 const MENU_DRAG_STEP = 24; // px of drag per arrow key
@@ -158,7 +158,7 @@ const menuTouchStep = { x: 0, y: 0 };
 let portraitPrompt: HTMLElement = NO_EL;
 let portraitDismissed = false;
 
-// Accumulated values for IN_Move
+// Accumulated values for inMove
 let moveForward = 0;
 let moveRight = 0;
 let moveRun = false;
@@ -173,14 +173,14 @@ const _lookDelta = { yaw: 0, pitch: 0 };
 let gyroListening = false;
 let gyroPermission = "unknown"; // 'unknown' | 'pending' | 'granted' | 'denied'
 let gyroLastTime = -1;
-/** Gyro_Filter's state and result */
+/** gyroFilter's state and result */
 export interface GyroFilter {
   x: number;
   y: number;
   outX: number;
   outY: number;
 }
-const gyroState: GyroFilter = { x: 0, y: 0, outX: 0, outY: 0 }; // Gyro_Filter state
+const gyroState: GyroFilter = { x: 0, y: 0, outX: 0, outY: 0 }; // gyroFilter state
 
 // Layout inputs last applied (re-laid out when a cvar changes)
 let layoutKey = "";
@@ -189,32 +189,32 @@ let stickScale = -1; // touch_size and opacity the stick was built for
 let stickOpacity = -1;
 let stickMirror = false; // touch_lefthanded the stick was built for
 let editing = false; // touch_editor.ts is open: show every button, take no input
-/** A button's centre, size and hidden flag (TL_Button's out) */
+/** A button's centre, size and hidden flag (tlButton's out) */
 export interface ButtonState {
   cx: number;
   cy: number;
   size: number;
   hidden: boolean;
 }
-const _tlButton: ButtonState = { cx: 0, cy: 0, size: 0, hidden: false }; // TL_Button's out
+const _tlButton: ButtonState = { cx: 0, cy: 0, size: 0, hidden: false }; // tlButton's out
 
-/** A button the layout editor can pick (Touch_EditTargets) */
+/** A button the layout editor can pick (touchEditTargets) */
 export interface EditTarget {
   id: string;
   el: HTMLElement;
   custom: number;
 }
 
-// The HUD the layout was fitted to (Touch_MeasureHud): the screen size and
+// The HUD the layout was fitted to (touchMeasureHud): the screen size and
 // Sbar_GetFootprint's rectangles, as numbers to compare each frame
 const HUD_RECTS = 4;
 const hudSeen = new Float64Array(2 + HUD_RECTS * 4);
 const hudEdges: { near: number; far: number; bottom: number; top: number }[] =
-  []; // TL_HudEdges of each rectangle
+  []; // tlHudEdges of each rectangle
 for (let i = 0; i < HUD_RECTS; i++) {
   hudEdges.push({ near: 0, far: 0, bottom: 0, top: 0 });
 }
-const liftButtons: { x: number; y: number; size: number }[] = []; // the default buttons, as TL_HudLift takes them
+const liftButtons: { x: number; y: number; size: number }[] = []; // the default buttons, as tlHudLift takes them
 for (let i = 0; i < TL_MOVABLE.length; i++) {
   liftButtons.push({ x: 0, y: 0, size: 0 });
 }
@@ -260,7 +260,7 @@ interface TapButton {
   label: string;
   command: string;
   el: HTMLElement;
-  touches?: undefined; // (Touch_Layout tells a hold button by its touches)
+  touches?: undefined; // (touchLayout tells a hold button by its touches)
 }
 
 /** A tap button in the row beside the menu button */
@@ -327,7 +327,7 @@ const downButton = makeHoldButton(
 );
 
 // Small buttons in a row beside the menu button. They are shown only when
-// Touch_ButtonsVisible says so. The commands are the C ones (save, load,
+// touchButtonsVisible says so. The commands are the C ones (save, load,
 // toggleconsole, messagemode); the buttons are a web-only addition.
 const saveButton: BarButton = {
   id: "touch-quicksave",
@@ -367,7 +367,7 @@ tapButtons.push(...barButtons);
 
 // The player's own buttons (touch_layout.ts profiles), web-only: each runs a
 // command like a key binding, a +command held while the finger stays on it.
-// Rebuilt by Touch_SyncCustom when the profile changes.
+// Rebuilt by touchSyncCustom when the profile changes.
 interface CustomButton {
   id: string;
   el: HTMLElement;
@@ -407,7 +407,7 @@ let wheelOpen = false;
 let wheelSelected: number | null = null; // 1-8 or null
 const wheelCentre = { x: 0, y: 0 };
 
-// What the quick buttons need (set by Touch_Frame)
+// What the quick buttons need (set by touchFrame)
 const QUICK_SAVE_KEY = "quake_save_quick"; // host_cmd.ts: SAVE_STORAGE_PREFIX + 'quick'
 const barVisible: Record<BarKey, boolean> = {
   save: false,
@@ -420,7 +420,7 @@ let quickSaveExists = false;
 let quickSaveChecked = 0;
 
 /**
- * True on touch-first devices (VID_IsTouchPrimary). Touchscreen laptops and
+ * True on touch-first devices (vidIsTouchPrimary). Touchscreen laptops and
  * tablets with a trackpad return false; in_web.ts switches to touch controls
  * when they are actually touched.
  */
@@ -821,7 +821,7 @@ function touchReadInsets() {
   insetBottom = parseFloat(cs.paddingBottom) || 0;
 }
 
-// Touch_LayoutBar
+// touchLayoutBar
 //
 // The row of small buttons (SAVE, LOAD, CON, CHAT) to the inside of the menu
 // button, in the top corner on the stick side. Hidden ones leave no gap. The
@@ -1744,7 +1744,7 @@ function stickLoad(): Promise<void> {
     nipplejs = mod.default ?? mod;
     if (enabled && stickManager === null) stickCreate();
   }).catch((err) => {
-    // Try again on the next Touch_Enable (e.g. back online)
+    // Try again on the next touchEnable (e.g. back online)
     nippleLoad = null;
     console.warn(
       "Touch: could not load the move stick (nipplejs):",
@@ -1798,7 +1798,7 @@ function stickDestroy(): void {
 /**
  * x, y: knob offset as a fraction of the radius (screen axes, y down).
  * Applies the deadzone, then ramps the magnitude linearly from 0 at the
- * deadzone edge to 1 at JOYSTICK_FULL. IN_Move multiplies it by
+ * deadzone edge to 1 at JOYSTICK_FULL. inMove multiplies it by
  * cl_movespeedkey, so the response is continuous: walk speed (1x
  * cl_forwardspeed) lands mid-throw and run speed (cl_movespeedkey x) at full
  * deflection, with no jump between them. `run` only flags full deflection.
@@ -1833,7 +1833,7 @@ function touchResetJoystick(): void {
 
 /**
  * Release FIRE/JUMP if touch is holding them, reset the stick and look
- * tracking. Called by Touch_Disable and on focus loss.
+ * tracking. Called by touchDisable and on focus loss.
  */
 export function touchReleaseButtons(): void {
   for (const b of holdButtons) touchReleaseHold(b);
@@ -2023,7 +2023,7 @@ function gyroUpdate(fromGesture: boolean): void {
 
 /**
  * iOS only: ask for motion sensor access while touch_gyro is on. Must run
- * inside a user activation (touchend). Gyro_Update starts listening once it is
+ * inside a user activation (touchend). gyroUpdate starts listening once it is
  * granted and the game controls are up.
  */
 function gyroRequestPermission(): void {
@@ -2418,7 +2418,7 @@ export function touchMenuShown(): boolean {
   return menuShown;
 }
 
-// Touch_ShowSysBar / Touch_HideSysBar
+// touchShowSysBar / touchHideSysBar
 //
 // The Back / keyboard bar on its own, for the console and chat
 export function touchShowSysBar(): void {
@@ -2567,7 +2567,7 @@ export function touchIsInitialized(): boolean {
   return initialized;
 }
 
-/** touch_size as Touch_Layout uses it, and whether the layout is mirrored */
+/** touch_size as touchLayout uses it, and whether the layout is mirrored */
 export function touchLayoutScale(): number {
   return Math.min(Math.max(touch_size.value || 1, 0.5), 2);
 }
@@ -2578,7 +2578,7 @@ export function touchLayoutMirrored(): boolean {
 
 /**
  * Fills out with built-in button id's centre, size and hidden flag as it is
- * shown: TL_Button's, with Touch_Layout's lift off the status bar added to
+ * shown: tlButton's, with touchLayout's lift off the status bar added to
  * cy. The layout editor drags from here, so a lifted button doesn't jump
  * down when picked up. Returns out.
  */
@@ -2596,7 +2596,7 @@ export function touchShownButton(
 /**
  * The layout editor is open (or closed): show the controls, every button
  * included, and let go of anything held. The controls take no input while it
- * is open. On close the overlay goes back to what Touch_Enable/Disable set.
+ * is open. On close the overlay goes back to what touchEnable/Disable set.
  */
 export function touchSetEditing(on: boolean): void {
   if (!initialized || editing === on) return;

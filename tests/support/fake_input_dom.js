@@ -1,5 +1,5 @@
 // A fake page for the input tests: event-target elements, and the document,
-// window and matchMedia globals that IN_Init and touch.ts read.
+// window and matchMedia globals that inInit and touch.ts read.
 
 /** An element that records its listeners and children; `fire` runs them. */
 export function makeElement(tag = "DIV") {
@@ -122,8 +122,8 @@ export function withFakeGlobals(
 }
 
 /**
- * `withFakeGlobals` around `input.IN_Init( dom.body )`, with `input` the
- * test's in_web.ts. IN_Shutdown follows `fn` unless `shutdown` is false.
+ * `withFakeGlobals` around `input.inInit( dom.body )`, with `input` the
+ * test's in_web.ts. inShutdown follows `fn` unless `shutdown` is false.
  */
 export function withInputDom(
   input,

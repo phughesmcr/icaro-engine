@@ -119,11 +119,11 @@ export interface ClientHost {
   /** hostInit: W_LoadWadFile ("gfx.wad") */
   loadWad(): void;
   /**
-   * hostInit: VID_Init, Draw_Init, SCR_Init, rInit, S_Init, CDAudio_Init,
-   * Sbar_Init, clInit and IN_Init
+   * hostInit: vidInit, Draw_Init, SCR_Init, rInit, S_Init, cdAudioInit,
+   * Sbar_Init, clInit and inInit
    */
   initClient(parms: ClientInitParms): Promise<void>;
-  /** hostFrame: IN_Commands (and touch) */
+  /** hostFrame: inCommands (and touch) */
   beforeFrame(): void;
   /** clSendCmd */
   sendCmd(): void;
@@ -138,13 +138,13 @@ export interface ClientHost {
   isXRActive(): boolean;
   /** SCR_UpdateScreen (and the renderer's frame start) */
   renderFrame(maxfps: number, now: number): void;
-  /** S_Update, clDecayLights and CDAudio_Update */
+  /** S_Update, clDecayLights and cdAudioUpdate */
   updateAudio(): void;
   /** scrEndLoadingPlaque (hostError) */
   endLoadingPlaque(): void;
   /** Web-only: a browser-hosted room's server shut down */
   onServerShutdown(): void;
-  /** hostShutdown: CDAudio_Shutdown, S_Shutdown, IN_Shutdown, VID_Shutdown */
+  /** hostShutdown: cdAudioShutdown, S_Shutdown, inShutdown, vidShutdown */
   shutdownClient(): void;
 
   // cl_main.c and cl_demo.c, for host.c and host_cmd.c

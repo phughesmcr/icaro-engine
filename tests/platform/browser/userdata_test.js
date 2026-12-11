@@ -1,7 +1,7 @@
 // Bring your own data (src/platform/browser/userdata.ts): sorting a player's
 // paks by what they
 // hold, and mounting them from a Blob (pak.ts COM_OpenBlobPak and
-// COM_SetUserPaks). Paks here are built in memory: never registered data.
+// comSetUserPaks). Paks here are built in memory: never registered data.
 
 import { assertEqual } from "../../support/assert.js";
 import {
@@ -303,7 +303,7 @@ Deno.test("COM_AddPakSequence opens the player's paks in place of the server's",
   }
 });
 
-// The store interface of UD_OpenStore, in memory
+// The store interface of udOpenStore, in memory
 function memoryStore(files) {
   const map = new Map(Object.entries(files));
   return {
@@ -380,7 +380,7 @@ Deno.test("UD_LaunchURL and UD_LauncherURL keep what isn't content", () => {
   );
 });
 
-// Runs UD_Import against a store in memory; returns its result and keys
+// Runs udImport against a store in memory; returns its result and keys
 async function importInto(files, mod, keys = []) {
   const map = new Map(keys.map((k) => [k, new Blob(["PACK"])]));
   const saved = Storage_GetStoreOpener();

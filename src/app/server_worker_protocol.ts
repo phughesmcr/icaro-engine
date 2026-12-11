@@ -54,9 +54,9 @@ export interface SW_Init {
   /** The game module the page chose (games.ts) */
   readonly game: string;
   readonly mounts: readonly SW_Mount[];
-  /** COM_SetUserPaks's map, before the mounts */
+  /** comSetUserPaks's map, before the mounts */
   readonly userPaks: ReadonlyMap<string, Blob>;
-  /** COM_SetUserFiles's map */
+  /** comSetUserFiles's map */
   readonly userFiles: ReadonlyMap<string, Blob>;
   /** COM_SetLooseFileBasePaths */
   readonly looseDirs: readonly string[];
@@ -107,7 +107,7 @@ export type SW_PageMessage =
   | { readonly t: "fetched"; readonly id: number; readonly ok: boolean }
   /**
    * svc_print to the room's joiners, not the host's own player
-   * (host_hidden.ts HostHidden_TellJoiners)
+   * (host_hidden.ts hostHiddenTellJoiners)
    */
   | { readonly t: "tell"; readonly text: string }
   /** A joiner's WebRTC channels, which the page holds (net_rtcrelay.ts) */

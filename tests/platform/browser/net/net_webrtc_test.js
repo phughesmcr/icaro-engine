@@ -154,7 +154,7 @@ async function connect(lobby = makeLobby()) {
 }
 
 // A joiner played by hand: its own peer connection, offering through
-// RTC_HandleSignal as the lobby would. The lobby must not relay.
+// rtcHandleSignal as the lobby would. The lobby must not relay.
 async function rawJoiner(id, lobby) {
   const pc = new FakeRTCPeerConnection();
   const reliable = pc.createDataChannel("reliable", { ordered: true });

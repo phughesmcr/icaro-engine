@@ -228,7 +228,7 @@ const movevars = {
 //
 // Maps DOM event.code / event.key values to Quake K_* constants.
 
-let codeToQuakeKey: Record<string, number> = {}; // built in IN_Init to avoid circular dep in Deno
+let codeToQuakeKey: Record<string, number> = {}; // built in inInit to avoid circular dep in Deno
 
 // US-layout characters for the physical punctuation keys. Used when the
 // layout produces a character outside printable ASCII (e.g. 'ö', '²' or a
@@ -257,7 +257,7 @@ let oldMouseX = 0;
 let oldMouseY = 0;
 let mxAccum = 0;
 let myAccum = 0;
-const _mouseMove = { mx: 0, my: 0 }; // returned by IN_MouseMove (no per-frame allocation)
+const _mouseMove = { mx: 0, my: 0 }; // returned by inMouseMove (no per-frame allocation)
 
 let mouseactive = false;
 
@@ -318,7 +318,7 @@ const keyForCode = new Map<string, number>();
 // pointer lock and mouse look. Touchscreen laptops start in mouse mode.
 let touchMode = false;
 // A gamepad drove the game while touch controls were showing: keep the touch
-// overlay hidden (IN_UpdateTouch re-enables it every frame otherwise) until
+// overlay hidden (inUpdateTouch re-enables it every frame otherwise) until
 // the next touch pointerdown. Web-only; there is no C counterpart.
 let gamepadHidTouch = false;
 // Ironwail in_sdl.c lastactivetype === KD_GAMEPAD: the pad was the last
@@ -365,7 +365,7 @@ interface MoveCmd {
   upmove: number;
 }
 
-/** The events IN_Init listens for on eventWindow, and what each handler takes */
+/** The events inInit listens for on eventWindow, and what each handler takes */
 interface EventSinkMap {
   mouseup: MouseEvent;
   blur: FocusEvent;
@@ -403,7 +403,7 @@ let _gpPrev: GamepadEdgeState | null = null;
 // Sony's USB vendor id (Chrome, Firefox) or the product name (Safari)
 const SONY_PAD = /054c|dualsense|dualshock/i;
 
-// The gamepad buttons GP_PollButtons reads, each with the Quake key it sent down
+// The gamepad buttons gpPollButtons reads, each with the Quake key it sent down
 // (0 while up) in _gpPrev
 const GP_BUTTONS = [
   "a",
@@ -482,7 +482,7 @@ function requestRawPointerLock(): void {
 
   if (result == null || typeof result.then !== "function") return;
 
-  // IN_Init and IN_Shutdown drop it. Assumes, as Chrome does, that every
+  // inInit and inShutdown drop it. Assumes, as Chrome does, that every
   // rejection also fires one pointerlockerror.
   const request = { errorSeen: false };
   rawMouseRequest = request;
@@ -535,7 +535,7 @@ function requestFullscreen(): void {
 // skips history entries pushed without user activation; gamepad presses,
 // Escape and modifier keys don't count as activation, so where the browser
 // reports navigator.userActivation we wait until it is active. The entries
-// cannot be removed again, so IN_Shutdown only stops listening, and each page
+// cannot be removed again, so inShutdown only stops listening, and each page
 // load arms once (a reload adds entries under the old ones).
 
 const BACK_GUARD_STATE = "icaro-back-guard";
@@ -634,7 +634,7 @@ const _gpLook = new Float32Array(2);
 /**
  * Ironwail in_sdl.c IN_ApplyDeadzone: a circular inner deadzone and a
  * circular outer threshold. The magnitude is rescaled so the deadzone edge
- * becomes 0 and 1 - outer_threshold becomes 1, then clamped at 1.
+ * becomes 0 and 1 - outerThreshold becomes 1, then clamped at 1.
  */
 function gpApplyDeadzone(
   out: Float32Array,
@@ -734,7 +734,7 @@ function gpGameKey(padKey: number, fallback: number): number {
   return bound ? padKey : fallback;
 }
 
-// Set by GP_PollButtons for GP_Key
+// Set by gpPollButtons for gpKey
 let gpInGame = false;
 let gpBindGrab = false;
 
@@ -759,7 +759,7 @@ function inJoyAltModifierUp(): void {
 }
 
 // Gamepad rumble: Ironwail in_sdl.c, the end of IN_Commands. The strength
-// follows how loud the sound is (snd_dma.ts S_UpdateLevels). Web-only
+// follows how loud the sound is (snd_dma.ts sUpdateLevels). Web-only
 // differences: it goes through the Gamepad API's vibrationActuator (absent in
 // some browsers, where nothing happens), and is sent at most every
 // RUMBLE_INTERVAL_MS rather than every frame. Ironwail's joy_always_active
@@ -853,7 +853,7 @@ function gpPollButtons(): void {
   // 10 LS, 11 RS, 12-15 D-pad.
   const inMenu = _keyDest() === key_menu;
   // In game the buttons send QuakeSpasm's and Ironwail's controller keys
-  // (GP_GameKey). Menus, the console and SCR_ModalMessage keep the keyboard
+  // (gpGameKey). Menus, the console and SCR_ModalMessage keep the keyboard
   // keys they navigate with, except while the keys menu waits for a key.
   gpInGame = _keyDest() === key_game && !keyModalActive();
   gpBindGrab = inMenu && input_port.menuBindGrab();
@@ -1279,7 +1279,7 @@ function isDevToolsShortcut(event: KeyboardEvent): boolean {
  * console and with the mouse released the browser keeps its shortcuts (Ctrl+R,
  * Ctrl+-, Ctrl+F...). Alt+Left and every other browser Back are not shortcuts
  * we can cancel: once armed, the back button guard turns them into Escape (see
- * IN_ArmBackGuard). Plain mapped keys (F1-F11, Tab, Space, Backspace,
+ * inArmBackGuard). Plain mapped keys (F1-F11, Tab, Space, Backspace,
  * arrows, '/' and '\'' for Firefox quick find) are the game's, except as
  * isControlKey says.
  *
@@ -1473,7 +1473,7 @@ function handleMouseMove(event: MouseEvent): void {
   if (!inInitialized) return;
 
   // Ironwail in_sdl.c: SDL_MOUSEMOTION calls M_Mousemove in menus. The
-  // cursor is free there (IN_Commands drops pointer lock), so pass its
+  // cursor is free there (inCommands drops pointer lock), so pass its
   // position on the menu surface.
   if (_keyDest() === key_menu && !pointerLocked && !touchMode) {
     inMenuMousemove(event, false);
@@ -1508,12 +1508,12 @@ function mouseButtonToKey(button: number): number {
 
 // Element whose box the 2D menu is drawn into
 function inGetMenuSurface(): HTMLElement {
-  // only reached once IN_Init has set targetElement
+  // only reached once inInit has set targetElement
   return drawGetOverlayCanvas() ?? targetElement!;
 }
 
-// Pass the cursor position on the menu surface to M_Mousemove, or to
-// M_MouseButton for a button press
+// Pass the cursor position on the menu surface to mMousemove, or to
+// mMouseButton for a button press
 function inMenuMousemove(event: MouseEvent, button: boolean): void {
   const rect = inGetMenuSurface().getBoundingClientRect();
   if (rect.width <= 0 || rect.height <= 0) return;
@@ -1656,7 +1656,7 @@ function handlePointerLockChange(): void {
     mouseactive = touchMode && touchIsEnabled();
 
     // Unless we dropped the lock ourselves to switch to touch controls
-    // (IN_SetTouchMode has already cleared the keys)
+    // (inSetTouchMode has already cleared the keys)
     if (wasLocked && !suppressLockEscape) {
       // Focus moved away from the game (Escape, alt-tab, a browser
       // dialog): nothing may stay held, as on Win32 focus loss
@@ -1803,7 +1803,7 @@ function inSetTouchMode(on: boolean): void {
 
     inInitTouch();
 
-    // IN_UpdateTouch shows the right overlay on the next frame
+    // inUpdateTouch shows the right overlay on the next frame
   } else {
     if (touchIsEnabled()) touchDisable();
     touchHideMenu();
@@ -2069,7 +2069,7 @@ export function inShutdown(): void {
   document.removeEventListener("pointerdown", handlePointerDown, true);
   document.removeEventListener("pointermove", handlePointerMove, true);
   document.removeEventListener("visibilitychange", handleVisibilityChange);
-  eventWindow!.removeEventListener("pagehide", handlePageHide); // set by IN_Init
+  eventWindow!.removeEventListener("pagehide", handlePageHide); // set by inInit
 
   if (pointerLocked && typeof document.exitPointerLock === "function") {
     document.exitPointerLock();
@@ -2087,7 +2087,7 @@ export function inShutdown(): void {
 /**
  * in_win.c reads joystick buttons here. The browser port polls XR controller
  * or gamepad buttons, which must work in menus and on the title console too
- * (IN_Move only runs once signed on).
+ * (inMove only runs once signed on).
  * @see WinQuake/in_win.c IN_Commands
  */
 export function inCommands(): void {
@@ -2116,7 +2116,7 @@ export function inCommands(): void {
   gpUpdateRumble();
 }
 
-// IN_XR_KeyEdge
+// inXRKeyEdge
 //
 // Press quakeKey when the button goes down; release the key that was pressed
 // when it goes up.
@@ -2153,7 +2153,7 @@ function inXRStickDown(slot: string, value: number): boolean {
  * Menu:    either stick navigates, trigger / A select, B / Y back.
  * Demo:    trigger, A, B or Y opens the menu.
  * Console: B / Y opens the menu.
- * Exported for tests; IN_Commands calls it while XR is active.
+ * Exported for tests; inCommands calls it while XR is active.
  */
 export function inXRButtons(): void {
   const cls = input_port.cls;
@@ -2346,7 +2346,7 @@ export function inMove(cmd: MoveCmd | null | undefined): void {
     cmd.forwardmove -= m_forward.value * my;
   }
 
-  // XR controller movement (polled in IN_Commands this frame; buttons are
+  // XR controller movement (polled in inCommands this frame; buttons are
   // handled there). Only while actually playing.
   if (isXRActive()) {
     if (_keyDest() === key_game && (cls === null || !cls.demoplayback)) {
@@ -2446,7 +2446,7 @@ export function inUpdateTouch(): void {
     touchHideMenu();
   } else if (_keyDest() === key_game && cls !== null && cls.demoplayback) {
     // Demo playback - hide game controls, show menu overlay
-    // Tapping calls M_TouchInput, which toggles the menu directly
+    // Tapping calls mTouchInput, which toggles the menu directly
     if (touchIsEnabled()) {
       touchDisable();
       mouseactive = false;

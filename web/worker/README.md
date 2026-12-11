@@ -77,7 +77,7 @@ It builds what `client-build` does, plus:
   `<meta name="icaro-game" content="<game>">`, and a visit whose URL names
   neither `?base=` nor `?game=` (a bare visit, a `?map=` or `?room=` link)
   becomes `?base=icaro&game=<game>` before the page reads it
-  (`URLCfg_DefaultGameSearch`). `?base=` or `?game=` still pick other content. The launcher
+  (`urlCfgDefaultGameSearch`). `?base=` or `?game=` still pick other content. The launcher
   (`?launcher=1`) then offers only the game's card; other content needs a
   link with its `?base=`.
 - **Offline play**: `sw.js`'s `GAME_PAKS` lists the game's paks, which the

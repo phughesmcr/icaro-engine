@@ -269,7 +269,7 @@ const keynames: readonly KeyNameEntry[] = [
   { name: "SEMICOLON", keynum: 59 }, // ';' - because a raw semicolon separates commands
 
   // QuakeSpasm: game controller buttons, and Ironwail's d-pad names. An
-  // unbound d-pad direction sends its arrow key (in_web.ts GP_GameKey).
+  // unbound d-pad direction sends its arrow key (in_web.ts gpGameKey).
   { name: "DPAD_UP", keynum: K_DPAD_UP },
   { name: "DPAD_DOWN", keynum: K_DPAD_DOWN },
   { name: "DPAD_LEFT", keynum: K_DPAD_LEFT },

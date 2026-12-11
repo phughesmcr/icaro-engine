@@ -20,7 +20,7 @@
 
 import type { StorageStore } from "../ports/storage_port.ts";
 // @ts-types="../zipjs.d.ts"
-import type * as LQ_ZipModule from "@zip.js/zip.js";
+import type * as LQZipModule from "@zip.js/zip.js";
 import {
   LQ_DOWNLOAD_BASE,
   LQ_Extract,
@@ -35,7 +35,7 @@ import {
   udOpenStore,
 } from "./userdata.ts";
 
-/** The manifest LQ_Install writes; LQ_Installed checks only its version */
+/** The manifest lqInstall writes; lqInstalled checks only its version */
 export interface LQManifest {
   readonly version: string;
   readonly variant: string;
@@ -50,13 +50,13 @@ export interface LQPart {
   readonly size: number;
 }
 
-/** What LQ_Error explains */
+/** What LQError explains */
 export type LQErrorKind = "http" | "hash" | "quota";
 
-/** The phase LQ_Install's onProgress reports */
+/** The phase lqInstall's onProgress reports */
 export type LQPhase = "download" | "verify" | "unpack";
 
-/** LQ_Download's options */
+/** lqDownload's options */
 export interface LQDownloadOpts {
   readonly fetch?: typeof fetch | undefined;
   readonly signal?: AbortSignal | undefined;
@@ -64,7 +64,7 @@ export interface LQDownloadOpts {
   readonly url: string;
 }
 
-/** LQ_Install's options; store, fetch, zip and freeSpace default to the browser's */
+/** lqInstall's options; store, fetch, zip and freeSpace default to the browser's */
 export interface LQInstallOpts {
   readonly store?: StorageStore | null;
   readonly fetch?: typeof fetch;
@@ -320,10 +320,10 @@ async function lqFreeSpace(): Promise<number> {
 
 /**
  * Downloads, checks and unpacks a release, then writes the manifest that
- * makes UD_MountPaks mount it. opts: { store, fetch, signal, url, zip,
+ * makes udMountPaks mount it. opts: { store, fetch, signal, url, zip,
  * freeSpace, onProgress(phase, done, total) } with phase "download",
  * "verify" or "unpack"; store, fetch, zip and freeSpace default to the
- * browser's. Throws an LQ_Error the intro page explains, or the fetch's
+ * browser's. Throws an LQError the intro page explains, or the fetch's
  * AbortError when cancelled. The download's parts stay for a resume unless
  * the zip fails its hash; unpacked files are removed if unpacking fails.
  */
@@ -369,7 +369,7 @@ export async function lqInstall(
 
   // the old install stops counting before its files are replaced
   await store.remove(UD_LQ_MANIFEST);
-  const zip: typeof LQ_ZipModule = opts.zip ?? await import("@zip.js/zip.js");
+  const zip: typeof LQZipModule = opts.zip ?? await import("@zip.js/zip.js");
   let keys: string[];
   try {
     keys = await LQ_Extract(

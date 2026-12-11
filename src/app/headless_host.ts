@@ -28,7 +28,7 @@
 // Cbuf_AddText (src/core/console/cmd.ts) and run on the next frame.
 //
 // What is turned off, and how:
-// - Video: VID_Init runs in headless mode (no WebGLRenderer), and the client
+// - Video: vidInit runs in headless mode (no WebGLRenderer), and the client
 //   is registered with no Renderer (docs/design/engine-interfaces.md 2.5, decision
 //   4): SCR_UpdateScreen skips vRenderView (view refdef plus the 3D pass),
 //   so r_refdef is not updated, and models load without GPU data or client

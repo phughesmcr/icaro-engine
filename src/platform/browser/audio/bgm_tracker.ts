@@ -14,7 +14,7 @@
  *
  * Rendering runs off the main thread inside an AudioWorkletProcessor
  * (bgm_tracker_worklet.ts) when audioContext.audioWorklet is available, with
- * the main-thread chunk scheduler (BGM_TrackerPlayer) kept as a fallback for
+ * the main-thread chunk scheduler (BGMTrackerPlayer) kept as a fallback for
  * non-secure contexts, which have no AudioWorklet.
  * @module
  */
@@ -146,7 +146,7 @@ class Slot {
 }
 
 /**
- * A playing tracker module. Create with BGM_TrackerPlayer.create; the
+ * A playing tracker module. Create with BGMTrackerPlayer.create; the
  * player starts paused, and resume() starts it.
  */
 export class BGMTrackerPlayer implements MusicPlayer {
@@ -406,7 +406,7 @@ export class BGMTrackerPlayer implements MusicPlayer {
 
 /**
  * Off-thread tracker player backed by BGM_TrackerWorkletProcessor
- * (AudioWorkletNode). Same control surface as BGM_TrackerPlayer; pump() is a
+ * (AudioWorkletNode). Same control surface as BGMTrackerPlayer; pump() is a
  * no-op because the Web Audio rendering thread pulls PCM directly.
  */
 export class BGMWorkletTrackerPlayer implements MusicPlayer {
@@ -545,7 +545,7 @@ export class BGMWorkletTrackerPlayer implements MusicPlayer {
 
 /**
  * Creates a tracker player using AudioWorklet off-thread decoding when
- * available, falling back cleanly to the main-thread BGM_TrackerPlayer when
+ * available, falling back cleanly to the main-thread BGMTrackerPlayer when
  * AudioWorklet is unavailable or fails to load. onError is called if the
  * worklet fails later, while the module is open: the player is then silent.
  */

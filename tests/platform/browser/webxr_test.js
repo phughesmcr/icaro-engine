@@ -543,7 +543,7 @@ Deno.test("asymmetric eyes keep a box only one eye sees", () => {
   );
 });
 
-// Fake WebXR renderer: XR_Init with no scene needs only these
+// Fake WebXR renderer: xrInit with no scene needs only these
 function makeFakeRenderer(cameras) {
   const listeners = {};
   return {
@@ -596,7 +596,7 @@ Deno.test("R_SetupXRFrustum culls with the posed eyes in XR and with frustum[] o
   ];
   const fake = makeFakeRenderer(cameras);
 
-  // Find the fake xrOffset: XR_Init creates the rig, then the offset
+  // Find the fake xrOffset: xrInit creates the rig, then the offset
   const groups = [];
   class Group extends FakeGroupRender {
     constructor() {

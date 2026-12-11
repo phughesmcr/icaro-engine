@@ -6,10 +6,10 @@
 // docs/design/browser-hosted-rooms.md (added with the design PR, #195).
 //
 // One driver serves both roles:
-//   - client: RTC_Connect( 'rtc:<ROOMCODE>' ) offers a peer connection to the
+//   - client: rtcConnect( 'rtc:<ROOMCODE>' ) offers a peer connection to the
 //     room's host and runs the usual ICARO hello on it.
 //   - host: while listening, each offer from a joiner gets a peer connection;
-//     a valid hello gets a qsocket, which RTC_CheckNewConnections hands to
+//     a valid hello gets a qsocket, which rtcCheckNewConnections hands to
 //     svCheckForNewClients like any network client.
 //
 // Each peer connection carries two data channels, as WebTransport has a
@@ -24,7 +24,7 @@
 // src/platform/net/net_framing.ts).
 //
 // Signalling is injected, so this driver knows nothing of the lobby:
-//   RTC_SetSignaller( {
+//   rtcSetSignaller( {
 //     send( to, kind, data ),   // kind: 'offer' | 'answer' | 'candidate'
 //     iceServers(),             // optional: RTCIceServer[] or a Promise of one
 //     iceLifetimeMs(),          // optional: how long a joiner's last, or null
@@ -33,7 +33,7 @@
 //                               // to a session, or rejects (error.lobby: shown)
 //     leave( session )          // optional: the joiner's connect is over
 //   } )
-//   RTC_HandleSignal( from, kind, data )  // every signal the lobby relays here
+//   rtcHandleSignal( from, kind, data )  // every signal the lobby relays here
 // A joiner addresses the host by room code, and the lobby presents the host's
 // signals to the joiner with from = that room code. The host addresses each
 // joiner by the id the lobby gives it. offer and answer data is
@@ -57,10 +57,10 @@
 //
 // A room whose server runs in a Worker (docs/design/server-worker.md, WebRTC
 // joiners) splits the host's side at the data channel, since a Worker has no
-// RTCPeerConnection. The page, with RTC_SetHostRelay, keeps each joiner's
+// RTCPeerConnection. The page, with rtcSetHostRelay, keeps each joiner's
 // peer connection, signalling, ICE restart, hello timeout and closing drain,
 // and hands its channels' messages to the relay. The Worker, with
-// RTC_Init(level, false), takes each joiner through RTC_AdoptPeer and runs
+// rtcInit(level, false), takes each joiner through rtcAdoptPeer and runs
 // the rest over channel proxies (RTCChannelLike, net_rtcrelay.ts): the hello,
 // its socket and reply, the packet sequence and the sends. The page learns
 // of the accept from the reply it relays, and keeps the in-band restart
@@ -106,7 +106,7 @@ import {
 /** A signal's kind (see the header) */
 export type RTCSignalKind = "offer" | "answer" | "candidate";
 
-/** The signaller RTC_SetSignaller installs (see the header) */
+/** The signaller rtcSetSignaller installs (see the header) */
 export interface RTCSignaller {
   send(to: string, kind: RTCSignalKind, data: unknown): void;
   iceServers?(): RTCIceServer[] | Promise<RTCIceServer[]>;
@@ -143,7 +143,7 @@ export type RTCSignalData =
   | undefined
   | { readonly [key: string]: unknown };
 
-/** An offer or answer that passed _RTC_ValidDescription */
+/** An offer or answer that passed _rtcValidDescription */
 interface RTCDescription {
   readonly [key: string]: unknown;
   type: RTCSdpType;
@@ -229,7 +229,7 @@ const RTC_MAX_PENDING_MESSAGES_CLIENT = MAX_PENDING_MESSAGES_CLIENT;
 
 // Outbound backpressure, in bytes a channel has queued but not yet handed to
 // SCTP. Unreliable messages are dropped past the first limit,
-// RTC_CanSendMessage reports false past the second, and past the third the
+// rtcCanSendMessage reports false past the second, and past the third the
 // connection is treated as dead.
 const RTC_MAX_UNRELIABLE_BUFFERED = 16 * 1024;
 const RTC_MAX_RELIABLE_BUFFERED = 256 * 1024;
@@ -251,18 +251,18 @@ const RTC_ROOM_CODE = /^[A-Za-z0-9_-]{1,32}$/;
 
 // Host: every peer by the lobby's id for it (handshaking or connected)
 const rtcPeers = new Map<string, RTCConnection>();
-// Host: sockets that passed the hello, waiting for RTC_CheckNewConnections
+// Host: sockets that passed the hello, waiting for rtcCheckNewConnections
 const rtcPending: QSocket[] = [];
 // Every connection that has a qsocket, both roles
 const rtcConnections = new Map<QSocket, RTCConnection>(); // NetSocket -> RTCConnection
 // Client: the connection being made or in use (one at a time)
 let rtcClient: RTCConnection | null = null;
 let rtcAttempt: RTCConnectAttempt | null = null;
-// Counts RTC_AbortConnect, for a connect that has no attempt yet
+// Counts rtcAbortConnect, for a connect that has no attempt yet
 let rtcAborts = 0;
 
 // Closed client connections whose close has not finished, and the
-// RTC_Connect calls waiting for them (see NetClosingSet)
+// rtcConnect calls waiting for them (see NetClosingSet)
 const rtcClosing = new NetClosingSet<RTCConnection>();
 
 let rtcNextPeer = 1;
@@ -307,14 +307,14 @@ export interface RTCRelayPeer {
   closed(): void;
 }
 
-/** Takes the page's joiners to a server in a Worker (RTC_SetHostRelay). */
+/** Takes the page's joiners to a server in a Worker (rtcSetHostRelay). */
 export interface RTCHostRelay {
   join(address: string, link: RTCRelayLink): RTCRelayPeer;
 }
 
 let rtcRelay: RTCHostRelay | null = null;
 
-/** A joiner a server in a Worker took from the page (RTC_AdoptPeer). */
+/** A joiner a server in a Worker took from the page (rtcAdoptPeer). */
 export interface RTCAdoptedPeer {
   /** One of its channels, as the page's ondatachannel took it. */
   attach(channel: RTCChannelLike): void;
@@ -377,7 +377,7 @@ class RTCConnection {
   declare renewTimer: ReturnType<typeof setTimeout> | null;
   /** host on a page whose server is in a Worker: where its messages go */
   declare relayPeer: RTCRelayPeer | null;
-  /** host in a server Worker (RTC_AdoptPeer): its channels are proxies */
+  /** host in a server Worker (rtcAdoptPeer): its channels are proxies */
   declare adopted: boolean;
 
   constructor(role: "host" | "client", remoteId: string, address: string) {
@@ -513,7 +513,7 @@ export function rtcIsRoomAddress(host: string | null): host is string {
 
 /**
  * `peers` false: a server Worker's driver, which has no RTCPeerConnection
- * and takes its joiners from the page (RTC_AdoptPeer).
+ * and takes its joiners from the page (rtcAdoptPeer).
  */
 export function rtcInit(level: number, peers = true): boolean {
   if (peers === true && typeof RTCPeerConnection === "undefined") {
@@ -650,7 +650,7 @@ export function rtcAdoptPeer(address: string): RTCAdoptedPeer {
 export function rtcSearchForHosts(_xmit: boolean): void {
 }
 
-/** How many of each the driver holds, for tests (RTC_GetStatsForTest). */
+/** How many of each the driver holds, for tests (rtcGetStatsForTest). */
 export interface RTCStatsForTest {
   peers: number;
   handshaking: number;
@@ -1203,7 +1203,7 @@ function _rtcOnOffer(from: string, data: RTCSignalData) {
   // A new offer from a lobby id we already have is that joiner starting
   // over (its old connection may not have failed here yet): the new one
   // replaces it. A socket the server holds reports the loss through
-  // RTC_QGetMessage, as any other dropped connection.
+  // rtcQGetMessage, as any other dropped connection.
   const old = rtcPeers.get(from);
   if (old !== undefined) {
     rtcPeers.delete(from);
@@ -1309,7 +1309,7 @@ function _rtcOnReliable(conn: RTCConnection, raw: unknown) {
   }
 
   // Client: the reply. Mark the handshake done at once, so packets the host
-  // sends straight after it queue before RTC_Connect resumes.
+  // sends straight after it queue before rtcConnect resumes.
   const resolve = conn.replyResolve;
   if (resolve === null) return;
   conn.replyResolve = null;
@@ -1331,7 +1331,7 @@ function _rtcSendHandshakeReply(
 }
 
 /**
- * Host: reply with an accept and queue the socket for RTC_CheckNewConnections,
+ * Host: reply with an accept and queue the socket for rtcCheckNewConnections,
  * or with a reject and close.
  */
 function _rtcOnHello(conn: RTCConnection, raw: unknown) {
@@ -1439,7 +1439,7 @@ export function rtcCheckNewConnections(): QSocket | null {
 // Connect attempt
 //
 // The deadline only rejects what the connect is waiting on: the attempt tracks
-// no pipe, and _RTC_ConnectAttempt closes the peer connection when it throws.
+// no pipe, and _rtcConnectAttempt closes the peer connection when it throws.
 class RTCConnectAttempt extends NetConnectAttempt<RTCPeerConnection> {
   declare conn: RTCConnection | null;
   /** the signaller's join( code ), if it has one */
@@ -1452,7 +1452,7 @@ class RTCConnectAttempt extends NetConnectAttempt<RTCPeerConnection> {
   }
 }
 
-// Client: resolves when the reliable channel opens; _RTC_FinishClose rejects
+// Client: resolves when the reliable channel opens; _rtcFinishClose rejects
 // (called once the client has created its channels)
 function _rtcWaitOpen(conn: RTCConnection): Promise<void> {
   const channel = conn.reliable!;
@@ -1606,7 +1606,7 @@ async function _rtcConnectAttempt(
     const { promise: replyPromise, resolve: replyResolve } = Promise
       .withResolvers<Uint8Array | null>();
     conn.replyResolve = replyResolve;
-    // Created above, and _RTC_WaitOpen saw it open
+    // Created above, and _rtcWaitOpen saw it open
     conn.reliable!.send(NetChannel_BuildHello(false));
     const payload = await attempt.wait(
       NET_WithTimeout(replyPromise, RTC_HANDSHAKE_TIMEOUT_MS, null),
@@ -1669,11 +1669,11 @@ async function _rtcConnectAttempt(
     return sock;
   } catch (caught) {
     // An Error: the attempt's own, a WebRTC call's, or the signaller's
-    // (rtc_lobby_error_t)
+    // (RTCLobbyError)
     const error = caught as RTCLobbyError;
     _rtcFinishClose(conn);
 
-    // A newer RTC_Connect or RTC_AbortConnect took over: skip this driver's
+    // A newer rtcConnect or rtcAbortConnect took over: skip this driver's
     // own error message.
     if (rtcAttempt !== attempt && attempt.aborted === true) {
       conDPrintf("WebRTC connect to " + code + " superseded\n");
@@ -1733,7 +1733,7 @@ function _rtcOnAnswer(conn: RTCConnection, data: RTCSignalData) {
   });
 }
 
-/** Queue one received game packet for RTC_QGetMessage. */
+/** Queue one received game packet for rtcQGetMessage. */
 function _rtcOnMessage(conn: RTCConnection, raw: unknown, reliable: boolean) {
   if (conn.connected !== true && conn.accepted !== true) return;
   if (conn.closing === true || conn.dead === true || conn.error !== null) {
@@ -1782,7 +1782,7 @@ function _rtcProtocolError(conn: RTCConnection, reason: string) {
 
 /**
  * A channel closed or the peer connection failed. A socket the server or
- * client is using is left for RTC_QGetMessage to report: it delivers what is
+ * client is using is left for rtcQGetMessage to report: it delivers what is
  * queued, then -1 (leading to svDropClient, or the client's reconnect or
  * hostError, then netClose). A
  * host socket still pending is freed here.
@@ -1829,7 +1829,7 @@ export function rtcQGetMessage(sock: QSocket): NetReceived {
     const next = seq.nextPacket(sock);
     if (next === null) break;
 
-    // Never let a peer-sized payload overflow net_message (SZ_Write
+    // Never let a peer-sized payload overflow net_message (szWrite
     // would call Sys_Error and kill the tab)
     if (next.payload.length > net_message.maxsize) {
       if (next.reliable === false) {
@@ -1901,7 +1901,7 @@ function _rtcSendPacket(
   channel.send(rtcSendbuf.subarray(0, WT_PACKET_HEADER_BYTES + length));
 }
 
-/** A connection _RTC_CheckSendable passed: its reliable channel is open */
+/** A connection _rtcCheckSendable passed: its reliable channel is open */
 type RTCSendable = RTCConnection & { reliable: RTCChannelLike };
 
 // Common checks before a send; returns false if the connection can't send.
@@ -2030,7 +2030,7 @@ export function rtcCanSendMessage(sock: QSocket): boolean {
 }
 
 /**
- * Client: true while connected, as WS_CanSendUnreliableMessage: a message that
+ * Client: true while connected, as wsCanSendUnreliableMessage: a message that
  * can't go out is dropped and still uses its sequence number. Host: false while
  * the unreliable channel can't take a message, so svSendClientDatagram skips
  * building it (QW-style gating, as the server drivers do).
@@ -2088,10 +2088,10 @@ function _rtcPollClose(conn: RTCConnection) {
     return;
   }
 
-  // _RTC_CloseConnection polls only a connection whose channel was open
+  // _rtcCloseConnection polls only a connection whose channel was open
   const channel = conn.reliable!;
   if (channel.readyState === "open" && _rtcBuffered(channel) === 0) {
-    // The channel's close event (_RTC_OnTransportClosed) finishes
+    // The channel's close event (_rtcOnTransportClosed) finishes
     try {
       channel.close();
     } catch {
@@ -2134,7 +2134,7 @@ function _rtcClearTimers(conn: RTCConnection) {
 
 /**
  * Release the peer connection. Messages already queued stay for
- * RTC_QGetMessage while a socket still points here.
+ * rtcQGetMessage while a socket still points here.
  */
 function _rtcFinishClose(conn: RTCConnection) {
   if (conn.closeFinished === true) return;

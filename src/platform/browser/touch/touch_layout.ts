@@ -65,7 +65,7 @@ export interface TLMovable {
   size: number;
 }
 
-/** A button as TL_Button reports it */
+/** A button as tlButton reports it */
 export interface TLButtonOut {
   cx: number;
   cy: number;
@@ -89,14 +89,14 @@ export interface TLHudEdge {
   top: number;
 }
 
-/** A button circle as TL_HudOverlap takes it */
+/** A button circle as tlHudOverlap takes it */
 export interface TLHudButton {
   x: number;
   y: number;
   size: number;
 }
 
-/** The fields TL_SetCustom may change */
+/** The fields tlSetCustom may change */
 export interface TLCustomFields {
   label?: string;
   command?: string;
@@ -106,7 +106,7 @@ export interface TLCustomFields {
   hidden?: boolean;
 }
 
-/** The localStorage subset TL_SetStorage swaps in (tests) */
+/** The localStorage subset tlSetStorage swaps in (tests) */
 export interface TLStorageLike {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
@@ -135,12 +135,12 @@ export const TL_CUSTOM_KEY_BASE = 1000;
 
 /**
  * The buttons a profile can move and resize, with their default centre and
- * size (what Touch_Layout used before profiles). FIRE is 88 px across, its
+ * size (what touchLayout used before profiles). FIRE is 88 px across, its
  * centre 100 px in from the action edge and 112 px up.
  *
  * Only JUMP sits low in the corner: a phone's status bar (about 480 x 72 px
  * in landscape) leaves just 93 px beside it on a 667 px screen. The rest
- * start above that bar; Touch_Layout lifts them further where the HUD is in
+ * start above that bar; touchLayout lifts them further where the HUD is in
  * the way (tablets, scr_sbarscale, deathmatch, the modern HUD's corners).
  */
 // deno-fmt-ignore -- a table reads better in rows
@@ -183,7 +183,7 @@ function tlText(v: unknown, max: number): string {
   return v.replace(/[\r\n]+/g, " ").slice(0, max);
 }
 
-/** A profile with every button where Touch_Layout always put it */
+/** A profile with every button where touchLayout always put it */
 export function tlNewProfile(name: string): TLProfile {
   return { name, buttons: {}, custom: [] };
 }
@@ -305,7 +305,7 @@ function tlUniqueName(
   }
 }
 
-let storageOverride: TLStorageLike | null | undefined = undefined; // set by tests (TL_SetStorage)
+let storageOverride: TLStorageLike | null | undefined = undefined; // set by tests (tlSetStorage)
 
 /** Uses s ({getItem, setItem}, or null for none) instead of Storage_*Setting */
 export function tlSetStorage(s: TLStorageLike | null | undefined): void {
@@ -332,7 +332,7 @@ export function tlStore(): TLStore {
   return store;
 }
 
-/** Replaces the layout set (tests, and TL_Parse results) */
+/** Replaces the layout set (tests, and tlParse results) */
 export function tlSetStore(s: TLStore | null): void {
   store = s;
   tlState.tl_version++;
@@ -397,7 +397,7 @@ export function tlHidden(id: string): boolean {
 }
 
 /**
- * Is (cx, cy) button id's default centre. Touch_Layout lifts only these
+ * Is (cx, cy) button id's default centre. touchLayout lifts only these
  * clear of the status bar: a centre the player dragged stays where they put
  * it. A hide or resize stores the default centre too, so it still counts.
  */
@@ -408,7 +408,7 @@ export function tlAtDefault(id: string, cx: number, cy: number): boolean {
 
 // The HUD
 //
-// Touch_Layout keeps the default buttons off the HUD (the status bar and its
+// touchLayout keeps the default buttons off the HUD (the status bar and its
 // numbers, or the modern HUD's corners), from sbar.ts's Sbar_GetFootprint.
 // These work in CSS px on the screen, measured from the action-side edge (the
 // right, or the left when mirrored) and up from the bottom edge.
@@ -438,7 +438,7 @@ export function tlHudEdges(
 /**
  * Does a button, a circle (centre x px in from the action-side edge and y px
  * up, safe-area insets included; size: its diameter), come within margin px
- * (TL_HUD_MARGIN if left out) of HUD rectangle e (TL_HudEdges)? An empty
+ * (TL_HUD_MARGIN if left out) of HUD rectangle e (tlHudEdges)? An empty
  * rectangle covers nothing.
  */
 export function tlHudOverlap(
@@ -512,8 +512,8 @@ function tlLeastLift(
 /**
  * How far to raise the default buttons, all together so they keep their
  * spacing, to clear the HUD: the least lift up to maxLift that takes every
- * button (the first n of buttons, { x, y, size } as TL_HudOverlap takes them)
- * off every rectangle (the first m of edges, from TL_HudEdges). Where none
+ * button (the first n of buttons, { x, y, size } as tlHudOverlap takes them)
+ * off every rectangle (the first m of edges, from tlHudEdges). Where none
  * does (a rectangle part way up the screen, like the modern HUD's weapon
  * column, in the way at every height), the least lift that clears those
  * along the bottom edge; failing that, 0.
@@ -566,7 +566,7 @@ export function tlSetButton(
 
 /**
  * Moves a built-in button during a drag, in place: no allocation once the
- * button has an override. Not saved; TL_Save does that when the drag ends.
+ * button has an override. Not saved; tlSave does that when the drag ends.
  */
 export function tlMoveButton(id: string, cx: number, cy: number): void {
   if (tlDefault(id) === null) return;

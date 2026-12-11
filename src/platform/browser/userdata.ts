@@ -5,7 +5,7 @@
 // (id1's pak0.pak and pak1.pak), a mission pack or the 2021 rerelease is
 // copied from a file picker into this browser's storage, on this device only,
 // and mounted at the next start in place of the URL the game would fetch (see
-// COM_SetUserPaks in pak.ts). id's data must never be hosted (the site serves
+// comSetUserPaks in pak.ts). id's data must never be hosted (the site serves
 // LibreQuake alone), so this is the only way to play it from the public site,
 // and on a phone, which has no static/ folder to copy files into. Saves,
 // configs and demos can be exported and imported too, since a phone has no
@@ -83,7 +83,7 @@ export const UD_LQ_PARTS = "librequake/download/";
 
 /**
  * localStorage key of the content a person last picked to play (intro.ts
- * Intro_Decide): "icaro", "librequake" or "id1". Set only by a click.
+ * introDecide): "icaro", "librequake" or "id1". Set only by a click.
  */
 export const UD_CHOICE_KEY = "icaro_content";
 
@@ -110,14 +110,14 @@ export function udErrorProp(e: unknown, key: "message" | "name"): unknown {
   return udErrorField(e, key);
 }
 
-/** What UD_ClassifyPak makes of a pak */
+/** What udClassifyPak makes of a pak */
 export interface UDPakClass {
   /** the game directory under static/ ("id1/pak0" for id1's pak0.pak) */
   dir: string;
   label: string;
 }
 
-/** A game UD_PlayOptions offers */
+/** A game udPlayOptions offers */
 export interface UDPlayOption {
   label: string;
   /** the query string src/app/main.ts starts it with */
@@ -281,7 +281,7 @@ export function udPlayOptions(keys: ReadonlySet<string>): UDPlayOption[] {
 }
 
 /**
- * The page's address for a UD_PlayOptions query, keeping the other parameters
+ * The page's address for a udPlayOptions query, keeping the other parameters
  * (lobby, quality...) but the content's own and ?launcher=1, which would show
  * the launcher again.
  */
@@ -437,7 +437,7 @@ async function udOpenIdb(): Promise<StorageStore | null> {
   };
 }
 
-let udStore: StorageStore | null = null; // the open store, once UD_OpenStore has run
+let udStore: StorageStore | null = null; // the open store, once udOpenStore has run
 let udStorePromise: Promise<StorageStore | null> | null = null;
 let udStoreVersion = -1;
 
@@ -565,7 +565,7 @@ async function udFreeSpace(): Promise<number> {
  * Imports files a player picked: paks into the store (by what they hold, not
  * their names, since every mission pack is a pak0.pak), .sav files into the
  * save slots, .cfg files run as console commands, and .dem files kept as
- * demos. With a mod's folder name (UD_ModName), every pak goes into that
+ * demos. With a mod's folder name (udModName), every pak goes into that
  * folder instead, whatever it holds: a file named pakN.pak keeps its number,
  * any other name is its pak0.pak. Returns one line per file saying what
  * happened (and for a mod, what it still needs), and how many paks were added
@@ -726,7 +726,7 @@ export async function udExport(
   return "downloaded";
 }
 
-/** Why UD_ModName refused a name */
+/** Why udModName refused a name */
 export const UD_MOD_NAME_RULE =
   "A mod's folder name is up to 32 letters, digits, _ and -, and not a name " +
   "Icaro uses (such as id1).";

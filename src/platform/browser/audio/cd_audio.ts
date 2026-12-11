@@ -94,7 +94,7 @@ let getTrackURLs: TrackURLProvider | null = null;
 // left over from an earlier track does nothing.
 let playAttempt = 0;
 // play() was refused by the browser's autoplay policy: retry it on the next
-// user gesture (S_UnlockAudio)
+// user gesture (sUnlockAudio)
 let gestureRetry = false;
 // URLs that failed to load (missing file or a codec the browser can't play),
 // so a track isn't fetched again on every level change. Network errors aren't
@@ -210,8 +210,8 @@ export function cdAudioFileExtension(path: string): string {
 }
 
 /**
- * Sets what maps a track number to its candidate URLs (CDAudio_TrackURLs):
- * CDAudio_Play tries each in turn until one loads.
+ * Sets what maps a track number to its candidate URLs (cdAudioTrackURLs):
+ * cdAudioPlay tries each in turn until one loads.
  */
 export function cdAudioSetTrackURLProvider(
   fn: TrackURLProvider | null,
@@ -220,8 +220,8 @@ export function cdAudioSetTrackURLProvider(
 }
 
 // Tracks kept in the browser's storage (src/platform/browser/userdata.ts
-// UD_MountPaks): the
-// lower-case URL CDAudio_TrackURLs would give, to a blob: URL of the file
+// udMountPaks): the
+// lower-case URL cdAudioTrackURLs would give, to a blob: URL of the file
 let storedTracks = new Map<string, string>();
 // Each stored track's blob: URL to its file, and to the file's extension,
 // which the blob: URL doesn't carry
@@ -365,7 +365,7 @@ function cdAudioApplyVolume(): void {
 }
 
 /**
- * Web only. Hidden tabs suspend the AudioContext (S_BlockSound), which silences
+ * Web only. Hidden tabs suspend the AudioContext (sBlockSound), which silences
  * a routed element and tracker music. An element that isn't routed would keep
  * playing aloud, so it pauses and resumes with the same block and unblock.
  */
@@ -541,7 +541,7 @@ function cdAudioPlayURL(
       conDPrintf("Couldn't find a cdrip for track %d\n", playTrack);
     }
     playing = false;
-    wasPlaying = false; // nothing for CDAudio_Resume to restart
+    wasPlaying = false; // nothing for cdAudioResume to restart
     gestureRetry = false;
     return;
   }
@@ -735,7 +735,7 @@ async function cdAudioPlayBytes(
 }
 
 /**
- * Registered as the S_UnlockAudio callback, so it runs inside the user's
+ * Registered as the sUnlockAudio callback, so it runs inside the user's
  * gesture handler, where the browser allows play().
  */
 function cdAudioGestureRetry(): void {
@@ -750,7 +750,7 @@ function cdAudioStartAttempt(
   looping: boolean,
 ): void {
   // bgmusic.c BGM_PlayCDtrack closes the old stream whatever its state.
-  // A paused player, or one that has ended, is still here: CDAudio_Resume
+  // A paused player, or one that has ended, is still here: cdAudioResume
   // would start it instead of the new track.
   cdAudioReleasePlayer();
 
@@ -962,7 +962,7 @@ function bgmJumpF(): void {
 export function cdAudioInit(): void {
   initialized = true;
 
-  // Web-only guard: CDAudio_Init can run again after a shutdown
+  // Web-only guard: cdAudioInit can run again after a shutdown
   if (audio_port.cvarFindVar(bgm_extmusic.name) !== bgm_extmusic) {
     audio_port.cvarRegisterVariable(bgm_extmusic);
   }
@@ -992,7 +992,7 @@ export function cdAudioInit(): void {
 }
 
 /**
- * Forgets the music, a paused track included, so CDAudio_Init starts clean
+ * Forgets the music, a paused track included, so cdAudioInit starts clean
  * @see WinQuake/cd_win.c CDAudio_Shutdown
  */
 export function cdAudioShutdown(): void {

@@ -1,6 +1,6 @@
 // Origin: Icaro
 // The launcher (web-only, no C source): the first screen, drawn by the entry
-// chunk before the engine. src/app/main.ts waits on Intro_Gate before it loads any
+// chunk before the engine. src/app/main.ts waits on introGate before it loads any
 // game data. Once it is painted it fetches Icaro's own two paks, about 100 kB
 // compressed, so that Play is quick (platform/pak_prefetch.ts), unless the
 // browser asks to save data. LibreQuake and a player's own data are never
@@ -14,7 +14,7 @@
 // card joins a room by its code, through ?room=, and shows the code of a room
 // link; hosting and browsing rooms stay in the game's menus. The site serves no
 // id pak, so id's data is never started without the player's pak0.pak. The one exception is a local development host
-// (Intro_IsDevHost), where the page asks with HEAD whether static/ serves
+// (introIsDevHost), where the page asks with HEAD whether static/ serves
 // id1's paks, so a developer's own copies start without being added, and
 // whether it serves LibreQuake (deno task fetch-data), so it isn't downloaded
 // into each new origin's storage (every dev-server port is one): on any other
@@ -65,20 +65,20 @@ import {
   udRememberChoice,
 } from "./userdata.ts";
 
-/** Whether static/ serves id1's paks (Intro_LocalPaks) */
+/** Whether static/ serves id1's paks (introLocalPaks) */
 export interface IntroPaks {
   readonly pak0: boolean;
   readonly pak1: boolean;
 }
 
-/** The content a launch wants (Intro_Want) */
+/** The content a launch wants (introWant) */
 export interface IntroWanted {
   readonly base: string | null;
   readonly named: boolean;
   readonly missing?: boolean;
 }
 
-/** Intro_Decide's inputs */
+/** introDecide's inputs */
 export interface IntroDecideArgs {
   readonly params: URLSearchParams;
   readonly played: boolean;
@@ -87,17 +87,17 @@ export interface IntroDecideArgs {
   readonly id1?: boolean;
   /**
    * The page may be skipped on a first visit too: a ?map= link on a local
-   * development host that serves LibreQuake (see Intro_Gate)
+   * development host that serves LibreQuake (see introGate)
    */
   readonly devMap?: boolean;
 }
 
-/** Intro_Decide's answer: start at once, or ask */
+/** introDecide's answer: start at once, or ask */
 export type IntroDecision =
   | { readonly start: string | null }
   | { readonly ask: IntroWanted };
 
-/** The browser as Intro_Gate uses it; tests pass their own */
+/** The browser as introGate uses it; tests pass their own */
 export interface IntroEnv {
   readonly document: Document;
   get(key: string): string | null;
@@ -107,12 +107,12 @@ export interface IntroEnv {
   readonly localPaks?: (() => Promise<IntroPaks>) | undefined;
   readonly localLibreQuake?: (() => Promise<boolean>) | undefined;
   install(release: LQ_Release, opts: LQInstallOpts): Promise<unknown>;
-  /** Copies the player's own paks into the store (userdata.ts UD_Import) */
+  /** Copies the player's own paks into the store (userdata.ts udImport) */
   importPaks(
     files: File[],
     mod: string | null,
   ): Promise<{ lines: string[]; paks: number }>;
-  /** Loads the page again to start a UD_PlayOptions query */
+  /** Loads the page again to start a udPlayOptions query */
   navigate(query: string): void;
   /** Whether files can be dragged here (a mouse or trackpad) */
   canDrop(): boolean;
@@ -147,13 +147,13 @@ type IntroControl = HTMLElement & {
   readonly type?: string;
 };
 
-/** Intro_PadStep's actions, as bits */
+/** introPadStep's actions, as bits */
 export const INTRO_PAD_PREV = 1;
 export const INTRO_PAD_NEXT = 2;
 export const INTRO_PAD_PRESS = 4;
 export const INTRO_PAD_BACK = 8;
 
-/** Intro_PadStep's memory, { down: null, armed: 0, polls: 0 } to begin */
+/** introPadStep's memory, { down: null, armed: 0, polls: 0 } to begin */
 export interface IntroPadState {
   /** What was down at the last poll, null when no pad was listed */
   down: number | null;
@@ -278,7 +278,7 @@ const INTRO_VIEWPORT =
 // ignores (?game=../x) asks for nothing here either. Lobby rooms (?room) and
 // links to a map (?map, as agents use) start LibreQuake, which the rooms run.
 
-// The hosts Intro_LocalPaks asks: this machine, as location.hostname writes
+// The hosts introLocalPaks asks: this machine, as location.hostname writes
 // it. Not *.localhost or LAN addresses.
 /** How long a local pak's HEAD may take before it counts as absent. */
 const INTRO_LOCAL_TIMEOUT_MS = 2000;
@@ -335,7 +335,7 @@ export async function introLocalPaks(
  * On a local development host only, whether static/ serves LibreQuake where
  * ?base=librequake fetches it when it isn't stored (its pak0.pak under
  * static/librequake/id1/, which deno task fetch-data and worktree-setup put
- * there): one HEAD request, as Intro_LocalPaks. Any other host gets false
+ * there): one HEAD request, as introLocalPaks. Any other host gets false
  * without a request, so the site's visitors still download it.
  */
 export async function introLocalLibreQuake(
@@ -405,7 +405,7 @@ export function introWant(
 
 /**
  * Whether the launcher must ask: { start: base } to go straight on, or
- * { ask: want } (see Intro_Want). It asks unless a person pressed Play on
+ * { ask: want } (see introWant). It asks unless a person pressed Play on
  * this device before (played), or the URL is a devMap link to LibreQuake,
  * and the content is there without a download; a URL that asked for id's
  * data it can't have always shows its page, as ?launcher=1 does.
@@ -523,7 +523,7 @@ function introMB(bytes: number): string {
   return (bytes / 1e6).toFixed(bytes < 1e7 ? 1 : 0) + " MB";
 }
 
-/** The persistent settings, store and installer, as Intro_Gate uses them. */
+/** The persistent settings, store and installer, as introGate uses them. */
 function introBrowserEnv(): IntroEnv {
   return {
     document: globalThis.document,
@@ -565,8 +565,8 @@ function introBrowserEnv(): IntroEnv {
 
 /**
  * Called by src/app/main.ts before any game data loads: resolves to the ?base value
- * src/app/main.ts should use (see Intro_Want) once a person has picked what to play,
- * or at once when Intro_Decide says the launcher can be skipped. env stands in
+ * src/app/main.ts should use (see introWant) once a person has picked what to play,
+ * or at once when introDecide says the launcher can be skipped. env stands in
  * for the browser in tests.
  */
 export async function introGate(
@@ -601,7 +601,7 @@ export async function introGate(
     if (registered) served.push(udPakKey("id1"));
   }
   // LibreQuake served by a local development host's static/ plays from
-  // there, as if installed (Intro_LocalLibreQuake). Icaro deviation, dev
+  // there, as if installed (introLocalLibreQuake). Icaro deviation, dev
   // hosts only: a ?map= link (as agents use) then starts without the page on
   // a first visit too, since each dev-server port is a new origin with no
   // Play remembered; it writes no "played" state
@@ -649,7 +649,7 @@ async function introStoredKeys(
 }
 
 /**
- * The launcher's library: what the stored keys can start (UD_PlayOptions),
+ * The launcher's library: what the stored keys can start (udPlayOptions),
  * but LibreQuake, which has its own card.
  */
 export function introLibrary(keys: ReadonlySet<string>): UDPlayOption[] {

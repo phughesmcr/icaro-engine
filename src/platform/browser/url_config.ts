@@ -30,8 +30,8 @@
 //                        never written to the saved config
 //
 // Not read here: ?room=, ?server= and ?transport= (connection plumbing in
-// sys.js, net_main.ts and the net drivers). URLCfg_LobbyServer below is the
-// check net_main.ts runs on ?server=, and URLCfg_LobbyPrompt the question
+// sys.js, net_main.ts and the net drivers). urlCfgLobbyServer below is the
+// check net_main.ts runs on ?server=, and urlCfgLobbyPrompt the question
 // engine_start.ts asks before one that isn't the page's default is used
 // (netUnconfirmedLobby). URLCfg_MapPathIsSafe is the check cl_parse.ts runs
 // on the map a server names before fetching it, and URLCfg_AssetPathIsSafe
@@ -62,19 +62,19 @@ export type URLCfgCvarSpec =
     readonly max: number;
   };
 
-/** URLCfg_ParseCvarValue's result: the value to set, or why it was refused */
+/** urlCfgParseCvarValue's result: the value to set, or why it was refused */
 export type URLCfgCvarResult =
   | { error: string; value?: undefined; clamped?: undefined }
   | { error?: undefined; value: string; clamped: boolean };
 
-/** What ?game= asks for (URLCfg_Game) */
+/** What ?game= asks for (urlCfgGame) */
 export interface URLCfgGameArg {
   readonly dir: string;
   /** true for -rogue, -hipnotic and -quoth */
   readonly mission: boolean;
 }
 
-/** URLCfg_Parse's result (see there) */
+/** urlCfgParse's result (see there) */
 export interface URLCfgConfig {
   /** one per ?game=, in mount order */
   readonly games: readonly URLCfgGameArg[];
@@ -90,7 +90,7 @@ export interface URLCfgConfig {
   readonly messages: readonly string[];
 }
 
-/** URLCfg_BaseDirs's result (see there) */
+/** urlCfgBaseDirs's result (see there) */
 export interface URLCfgDirs {
   basedir: string;
   id1dir: string;
@@ -427,14 +427,14 @@ function urlCfgParsePixelRatioValue(
   return Math.min(4, Math.max(0.5, value));
 }
 
-/** The ?dpr= override (vid.ts VID_GetPixelRatio): a number, 'native' or null */
+/** The ?dpr= override (vid.ts vidGetPixelRatio): a number, 'native' or null */
 export function urlCfgPixelRatio(
   params: URLSearchParams,
 ): number | "native" | null {
   return urlCfgParsePixelRatioValue(params.get("dpr"));
 }
 
-/** The ?scale= render scale (vid.ts VID_Init): 0.25 to 1, 1 when absent */
+/** The ?scale= render scale (vid.ts vidInit): 0.25 to 1, 1 when absent */
 export function urlCfgRenderScale(params: URLSearchParams): number {
   // parseFloat(null) is NaN, as the absent case is here
   const raw = params.get("scale");
@@ -445,7 +445,7 @@ export function urlCfgRenderScale(params: URLSearchParams): number {
 
 const RENDERER_BACKENDS = ["webgpu", "webgl"];
 
-/** The ?renderer= backend override (vid.ts VID_Init): 'webgpu', 'webgl', or null (auto) */
+/** The ?renderer= backend override (vid.ts vidInit): 'webgpu', 'webgl', or null (auto) */
 export function urlCfgRenderer(params: URLSearchParams): string | null {
   const raw = params.get("renderer");
   if (raw === null) return null;
@@ -455,7 +455,7 @@ export function urlCfgRenderer(params: URLSearchParams): string | null {
 
 /**
  * What a ?game= value (null when absent) asks for: { dir, mission } as
- * URLCfg_Parse's game, or null when it is absent or not a name a link may
+ * urlCfgParse's game, or null when it is absent or not a name a link may
  * use. The intro page (src/platform/browser/intro.ts) reads ?game= through this
  * too.
  */
@@ -473,7 +473,7 @@ export function urlCfgGame(gameArg: string | null): URLCfgGameArg | null {
 }
 
 /**
- * Every ?game= that URLCfg_Game accepts, in order and each once: the
+ * Every ?game= that urlCfgGame accepts, in order and each once: the
  * directories QSS's `game a b` takes. At most URLCFG_MAX_GAMES of them.
  */
 export function urlCfgGames(params: URLSearchParams): URLCfgGameArg[] {
@@ -525,13 +525,13 @@ export function urlCfgLauncher(params: URLSearchParams): boolean {
  * - game: { dir, mission } or null. mission is true for -rogue, -hipnotic
  *   and -quoth.
  * - base: ?base= as written (null if absent); the intro page decides the
- *   base, and URLCfg_BaseDirs checks it.
+ *   base, and urlCfgBaseDirs checks it.
  * - particles: the -particles count as a string, or null
  * - listen: null, "" (-listen alone) or the count as a string
  * - agent: "lockstep", "realtime" or null; map: a checked map name or null;
  * - serverWorker: ?serverworker= as true (1), false (0) or null
  *   skill: 0-3 (1 when absent or invalid)
- * - cvars: [[name, value]] from ?cfg. (URLCfg_ParseCvars)
+ * - cvars: [[name, value]] from ?cfg. (urlCfgParseCvars)
  * - messages: what was ignored, for the console
  */
 export function urlCfgParse(search: string | URLSearchParams): URLCfgConfig {
@@ -650,7 +650,7 @@ export function urlCfgParse(search: string | URLSearchParams): URLCfgConfig {
 }
 
 /**
- * The command line URLCfg_Parse's result stands for, as COM_InitArgv takes
+ * The command line urlCfgParse's result stands for, as COM_InitArgv takes
  * it: [] when there is nothing to pass, otherwise "quake" and the flags.
  * withGame false leaves ?game= out (src/app/main.ts: the link asked for a pack of
  * id's data that this browser doesn't have, so LibreQuake plays without it).
@@ -676,7 +676,7 @@ export function urlCfgArgv(
 }
 
 /**
- * The directories for a base the intro page settled on (Intro_Gate's result):
+ * The directories for a base the intro page settled on (introGate's result):
  * { basedir, id1dir, message } where message is null, or says an unknown base
  * was ignored (and static/ is used, as for id's data).
  */
@@ -705,9 +705,9 @@ export function urlCfgBaseDirs(base: string | null): URLCfgDirs {
 
 /**
  * The search string `game <dir>` reloads the page with (host_cmd.ts
- * hostGameF; dirs empty for id1 alone): the running base (Intro_Gate's, null
+ * hostGameF; dirs empty for id1 alone): the running base (introGate's, null
  * for id's data), so the intro page doesn't pick another, then ?game= and the
- * parameters of search that still apply, each only as URLCfg_Parse accepts it.
+ * parameters of search that still apply, each only as urlCfgParse accepts it.
  * ?map=, ?skill=, ?room=, ?server= and ?transport= are dropped: they belong to
  * the game being left.
  */
@@ -785,7 +785,7 @@ function urlCfgHostIsDnsName(hostname: string): boolean {
  * ('https://host[:port]', or 'wss://host[:port]/path' or ws://), or null
  * when the link's lobby is refused. On top of Sys_ParseLobbyURL's syntax:
  * - the host is a public DNS name (two or more labels, no underscores) or
- *   this machine or a private network (URLCfg_HostIsLocal); not a public
+ *   this machine or a private network (urlCfgHostIsLocal); not a public
  *   IP address or a single-label intranet name
  * - plain ws:// only to this machine or a private network (LAN play and
  *   local development); a public lobby needs wss://, https:// or wts://

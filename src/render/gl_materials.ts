@@ -1816,7 +1816,7 @@ export function glCreateShowTrisMaterial(
   return material;
 }
 
-/** Fullscreen color blend overlay material (rPolyBlend & XR_PolyBlend). */
+/** Fullscreen color blend overlay material (rPolyBlend & xrPolyBlend). */
 export function glCreatePolyBlendMaterial(): MeshBasicNodeMaterial {
   const material = new MeshBasicNodeMaterial({
     transparent: true,

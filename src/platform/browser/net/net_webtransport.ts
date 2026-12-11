@@ -86,7 +86,7 @@ let WT_CLOSE_FLUSH_MS = 1000;
 const WT_MAX_PENDING_MESSAGES = 1024;
 const WT_RESUME_PENDING_MESSAGES = 512;
 
-// Outbound reliable backpressure. WT_CanSendMessage reports false at the soft
+// Outbound reliable backpressure. wtCanSendMessage reports false at the soft
 // limit; unreliable traffic sent on the reliable stream is dropped past its
 // own lower limit; the hard limit means the stream is stuck and the
 // connection is treated as dead.
@@ -100,7 +100,7 @@ const WT_HARD_PENDING_RELIABLE_WRITES = 256;
 // loopback sessions at 60 moves/s): no starvation, no reordering, acks correct.
 // The reliable stream is the fallback: for sessions without datagram support or
 // moves larger than the datagram, and for everyone through
-// WT_SetClientOutboundDatagrams( false ).
+// wtSetClientOutboundDatagrams( false ).
 let USE_CLIENT_OUTBOUND_DATAGRAMS = true;
 
 // datagrams.outgoingMaxAge, in milliseconds: the browser discards a datagram
@@ -154,7 +154,7 @@ interface WTRoom {
   port?: unknown;
 }
 
-/** WT_SetTimeouts' settings */
+/** wtSetTimeouts' settings */
 export interface WTTimeouts {
   connectMs?: number;
   handshakeMs?: number;
@@ -198,7 +198,7 @@ class WebTransportConnection {
   declare closeTimer: ReturnType<typeof setTimeout> | null;
   declare oversizedLogged: boolean;
   declare oversizedDatagramLogged: boolean;
-  /** set by _WT_StartBackgroundReaders */
+  /** set by _wtStartBackgroundReaders */
   declare readersStarted?: boolean;
 
   constructor(transport: WebTransport) {
@@ -356,7 +356,7 @@ export function wtListen(_state: boolean): void {
 /** Search for available servers */
 export function wtSearchForHosts(_xmit: boolean): void {
   // WebTransport doesn't have broadcast discovery
-  // Use WT_QueryRooms instead for server list
+  // Use wtQueryRooms instead for server list
 }
 
 // Lobby message types (must match server)
@@ -1083,7 +1083,7 @@ async function _wtConnectDirect(
 
     // Handle connection close
     // Per original Quake design: don't set sock.disconnected here
-    // Only set conn.connected = false, which makes WT_QGetMessage return -1
+    // Only set conn.connected = false, which makes wtQGetMessage return -1
     // This triggers proper cleanup via hostError -> clDisconnect -> netClose
     // The handler only touches this connection object, never the (pooled) socket.
     // conn is let, so the closures below read this const
@@ -1215,7 +1215,7 @@ function _wtStartBackgroundReaders(
   // Reliable stream reader
   (async () => {
     const reader = conn.reliableReader;
-    // _WT_ConnectDirect opened both readers before calling this
+    // _wtConnectDirect opened both readers before calling this
     if (reader === null) return;
 
     // Growable receive buffer; [start, end) holds unparsed bytes.
@@ -1367,7 +1367,7 @@ async function _wtReadFramedMessageWithType(
   return { type, data };
 }
 
-// _WT_ReadExact
+// _wtReadExact
 //
 // Read exactly n bytes from a reader, with buffering for leftover bytes
 
@@ -1454,7 +1454,7 @@ export function wtQGetMessage(sock: QSocket): NetReceived {
     const next = seq.nextPacket(sock, _wtResumeAfterShift, conn);
     if (next === null) break;
 
-    // Never let a server-sized payload overflow net_message (SZ_Write
+    // Never let a server-sized payload overflow net_message (szWrite
     // would call Sys_Error and kill the tab).
     if (next.payload.length > net_message.maxsize) {
       if (next.reliable === false) {
@@ -1629,7 +1629,7 @@ export function wtSendUnreliableMessage(
 
   // desiredSize is the writable's high water mark (1) less the writes it holds;
   // null means it has failed, and write() below rejects. A dropped message
-  // still uses up a sequence number, as in _WT_SendUnreliableOnReliable.
+  // still uses up a sequence number, as in _wtSendUnreliableOnReliable.
   const desiredSize = conn.datagramWriter.desiredSize;
   if (desiredSize !== null && 1 - desiredSize >= WT_MAX_PENDING_DATAGRAMS) {
     sock.sendSequence = (sock.sendSequence + 1) | 0;

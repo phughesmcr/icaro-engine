@@ -612,7 +612,7 @@ Origin headers. December 2026.
 | --- | --- |
 | `src/core/sound/snd_dma.ts` | sInit, sStartSound, sStaticSound, and sUpdate. Channel paint is the snd_mix replacement. |
 | `src/core/sound/snd_mem.ts` | sLoadSound and WAV load. |
-| `src/platform/browser/audio/cd_audio.ts` | CDAudio_Play and pause. Music files. There is no CD-ROM. |
+| `src/platform/browser/audio/cd_audio.ts` | cdAudioPlay and pause. Music files. There is no CD-ROM. |
 | `src/platform/browser/audio/bgm_tracker.ts` | Tracker music from bgmusic.c. |
 
 ### Files and status
@@ -679,8 +679,8 @@ Origin headers. December 2026.
 | Folder | Quake pieces |
 | --- | --- |
 | `src/platform/sys.ts` | Sys_Printf, Sys_Error and Sys_FloatTime. The Windows process layer is the browser host. |
-| `src/platform/browser/vid.ts` | VID_Init, the window, and the GL context. Three.js owns the context. |
-| `src/platform/browser/in_web.ts` | IN_Init, IN_Move, mouse, and joystick. Pointer lock replaces the OS input layer. |
+| `src/platform/browser/vid.ts` | vidInit, the window, and the GL context. Three.js owns the context. |
+| `src/platform/browser/in_web.ts` | inInit, inMove, mouse, and joystick. Pointer lock replaces the OS input layer. |
 | `src/core/common/` | comInit (`common.ts`), comParse / `ComParser` (`parse.ts`, `parse_state.ts`), `SizeBuf` (`sizebuf.ts`), `msgRead*` (`msg.ts`), `msgWrite*` (`msg_io.ts`), `msg_state.ts`, `CommandArgs` (`com_args_host.ts`, `com_args.ts`, `com_args_state.ts`). |
 | `src/core/pak/` | Virtual filesystem (`PakFileSystem`, binary `.pak` format/validation, lazy disk/Range/Blob readers) + thin `COM_*` facade (`pak.ts`). Search order as Quakespasm-Spiked's `COM_AddGameDirectory`: each game directory's loose files above its own paks, its paks are those in `pak.lst`, `pakN.pak` and every other `*.pak` (`-nowildpaks`), and a game directory needs no pak; over HTTP a directory's loose files come from its `icaro-files.json` listing. |
 | `src/core/common/mathlib.ts` | angleVectors, boxOnPlaneSide, and anglemod. |

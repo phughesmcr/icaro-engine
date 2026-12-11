@@ -1454,8 +1454,8 @@ function rDrawSpriteModel(e: RenderEntity): void {
 // In Three.js, we use a screen-space overlay.
 //
 // In WebXR a 2D overlay can't cover both eyes, so the blend goes to
-// XR_PolyBlend, which draws it head-locked with GLQuake's quad (see there)
-// when rRenderView calls XR_RenderHUD.
+// xrPolyBlend, which draws it head-locked with GLQuake's quad (see there)
+// when rRenderView calls xrRenderHUD.
 
 let polyBlendMesh:
   | THREE.Mesh<THREE.PlaneGeometry, MeshBasicNodeMaterial>
@@ -1769,7 +1769,7 @@ export function rRenderView(): void {
   rState.mirror = false;
 
   // Draw screen blend overlay AFTER main scene (damage flash, powerups, underwater tint).
-  // In XR this only hands vBlend to XR_RenderHUD, which draws it.
+  // In XR this only hands vBlend to xrRenderHUD, which draws it.
   rPolyBlend();
 
   rPostprocessEndView(vid_state.renderer);

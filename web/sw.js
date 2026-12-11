@@ -130,7 +130,7 @@ const MUSIC_EXTENSIONS = [
   "mod",
   "umx",
 ];
-// CD tracks as cd_audio.ts names them (CDAudio_TrackURLs)
+// CD tracks as cd_audio.ts names them (cdAudioTrackURLs)
 const TRACK_FILE = new RegExp(
   "/music/track\\d{2,}\\.(" + MUSIC_EXTENSIONS.join("|") + ")$",
   "i",

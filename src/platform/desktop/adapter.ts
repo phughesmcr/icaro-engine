@@ -181,7 +181,7 @@ export function Desktop_IsPresent(): boolean {
 
 /**
  * Initializes the desktop platform adapter when running inside the Electron
- * desktop host. Call in src/app/main.ts before Intro_Gate and UD_MountPaks.
+ * desktop host. Call in src/app/main.ts before introGate and udMountPaks.
  * Returns null when running in a standard browser tab.
  */
 export async function Desktop_Init(

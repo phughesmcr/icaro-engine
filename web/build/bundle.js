@@ -27,7 +27,7 @@ const CACHE_NAME_RE = /(const CACHE_NAME = "icaro-v\d+)(";)/;
 /**
  * The built index.html naming game as the one the page plays when its URL
  * names no content (src/platform/browser/url_config.ts
- * URLCfg_DefaultGameSearch). game must have passed Client_GameDenyReason, so
+ * urlCfgDefaultGameSearch). game must have passed Client_GameDenyReason, so
  * it needs no escaping.
  */
 export function Client_GamePage(page, game) {

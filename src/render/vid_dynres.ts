@@ -71,7 +71,7 @@ export const vid_dynres = {
  * Ironwail r_scale (gl_rmain.c, registered in gl_rmisc.c R_Init): draws the
  * 3D view at 1/2, 1/3 or 1/4 (up to vid.maxscale) of the screen's resolution
  * for a pixelated look. Archived. Defined here because it sets the same
- * drawing buffer scale as vid_dynres (see VID_SetScaleDivisor).
+ * drawing buffer scale as vid_dynres (see vidSetScaleDivisor).
  */
 export const r_scale = {
   name: "r_scale",

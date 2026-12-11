@@ -60,7 +60,7 @@ const conPrintf = (fmt: string, ...args: unknown[]) =>
   input_port.conPrintf(fmt, ...args);
 
 let open = false;
-// The editor's elements: null until TE_Build runs, which TE_Open does first
+// The editor's elements: null until teBuild runs, which teOpen does first
 // (`null!`, as C reads a pointer unchecked); only layer and hintLine are tested
 let layer: HTMLElement = null!;
 let toolbar: HTMLElement = null!;

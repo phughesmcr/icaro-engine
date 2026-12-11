@@ -294,7 +294,7 @@ function oldUrlAccepts(name, raw) {
 }
 
 /**
- * The new ?cfg. path: URLCfg_Parse passes it and cvarSetTransient would
+ * The new ?cfg. path: urlCfgParse passes it and cvarSetTransient would
  * take it (a registered URL_SAFE cvar)
  */
 function newUrlAccepts(name, raw) {

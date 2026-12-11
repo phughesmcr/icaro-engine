@@ -262,8 +262,8 @@ const NO_ROOM_CODE = /(?!)/;
 
 /**
  * The WebRTC driver for a room's joiners, with no peer connections of its
- * own (RTC_Init's `peers` false): the page holds those and relays their
- * channels (net_rtcrelay.ts), and RTCRelay_Worker adopts each here. No
+ * own (rtcInit's `peers` false): the page holds those and relays their
+ * channels (net_rtcrelay.ts), and rtcRelayWorker adopts each here. No
  * lobby: the page registers the room.
  */
 function registerRoomDriver(): void {
@@ -297,7 +297,7 @@ function registerRoomDriver(): void {
 
 /**
  * svc_print to every spawned joiner, not the host's own player (the
- * MessagePort connection, driver 0): host_hidden.ts's HostHidden_TellJoiners,
+ * MessagePort connection, driver 0): host_hidden.ts's hostHiddenTellJoiners,
  * for the page whose server runs here.
  */
 function tellJoiners(text: string): void {

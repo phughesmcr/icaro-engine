@@ -228,7 +228,7 @@ function withPointerLock(fn) {
   cmd.cbufExecute();
 }
 
-// Moves the mouse by 10, 10 and runs IN_Move from level, facing yaw 90
+// Moves the mouse by 10, 10 and runs inMove from level, facing yaw 90
 function moveMouse(body) {
   body.fire("mousemove", { movementX: 10, movementY: 10, preventDefault() {} });
   cl.viewangles[PITCH] = 0;

@@ -76,7 +76,7 @@ import {
 // message, and the dots between a name and its title are left out. Mods can't be
 // downloaded.
 //
-// Web-only: while the menu takes taps (Touch_MenuShown) the rows are twice as
+// Web-only: while the menu takes taps (touchMenuShown) the rows are twice as
 // far apart, so fewer show, and the "x-y of n" counter follows the title: at
 // the right, the touch Back button covers it.
 

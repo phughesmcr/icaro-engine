@@ -18,11 +18,11 @@ import type { CvarDesc } from "../vid_state.ts";
  * element the AudioContext doesn't carry while sound is blocked.
  */
 export interface SoundCallbacks {
-  /** S_UnlockAudio, inside a user gesture */
+  /** sUnlockAudio, inside a user gesture */
   onUnlockAudio: () => void;
-  /** S_BlockSound */
+  /** sBlockSound */
   onBlockSound: () => void;
-  /** S_UnblockSound */
+  /** sUnblockSound */
   onUnblockSound: () => void;
 }
 
@@ -61,7 +61,7 @@ export interface AudioPort {
   bgmvolume: { value: number };
   getAudioContext: () => AudioContext | null;
   setSoundCallbacks: (cbs: SoundCallbacks) => void;
-  /** snd_dma.ts S_UpdateLevels and the two levels it filters (gamepad rumble) */
+  /** snd_dma.ts sUpdateLevels and the two levels it filters (gamepad rumble) */
   updateLevels: () => void;
   getHiFreqLevel: () => number;
   getLoFreqLevel: () => number;

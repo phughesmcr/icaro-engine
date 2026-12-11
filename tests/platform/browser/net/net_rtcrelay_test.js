@@ -1,6 +1,6 @@
 // The WebRTC relay for a server in a Worker (net_rtcrelay.ts): the page keeps
 // the joiner's peer connection and relays its channels over a MessageChannel,
-// and the host's side runs on proxies of them (net_webrtc.ts RTC_AdoptPeer).
+// and the host's side runs on proxies of them (net_webrtc.ts rtcAdoptPeer).
 // Here both halves share one module of the driver, as page and Worker would
 // each have their own; the joiner is the same driver's client.
 

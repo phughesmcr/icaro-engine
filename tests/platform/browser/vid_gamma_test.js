@@ -63,7 +63,7 @@ Deno.test("Check_Gamma_Palette matches the C formula at vid_gamma 0.7 and 1", ()
 });
 
 Deno.test("gamma pass: QuakeSpasm's uniforms and when it runs", () => {
-  // GLSLGamma_GammaCorrect passes vid_gamma as is
+  // GLSLGamma_GammaCorrect passes vidGamma as is
   assertEqual(rGammaValue(1), 1, "default");
   assertEqual(rGammaValue(0.6), 0.6, "gamma 0.6");
   assertEqual(rGammaValue(0), 1, "gamma 0 guarded");
@@ -75,7 +75,7 @@ Deno.test("gamma pass: QuakeSpasm's uniforms and when it runs", () => {
   assertEqual(rContrastValue(1.5), 1.5, "contrast 1.5");
   assertEqual(rContrastValue(3), 2, "contrast capped at 2");
   assertEqual(rContrastValue(NaN), 1, "NaN contrast");
-  // "if (vid_gamma.value == 1 && vid_contrast.value == 1) return;"
+  // "if (vidGamma.value == 1 && vid_contrast.value == 1) return;"
   assertEqual(rGammaActive(1, 1), false, "off at the defaults");
   assertEqual(rGammaActive(0.7, 1), true, "gamma alone");
   assertEqual(rGammaActive(1, 1.4), true, "contrast alone");

@@ -10,7 +10,7 @@
 //   keys still reach the game, which listens on the document.
 //
 // The engine is not imported: src/app/engine_start.ts passes what is read
-// (A11ySources) and calls A11y_Frame once per browser frame. That call
+// (A11ySources) and calls a11yFrame once per browser frame. That call
 // allocates nothing and touches no element while nothing changes; the menu,
 // whose reading allocates, is read every A11Y_MENU_POLL_MS while it is open.
 // No browser global is touched at import time.
@@ -523,7 +523,7 @@ function a11yMenu(now: number): void {
 
 /**
  * Once per browser frame, with the frame's time in milliseconds. Does nothing
- * before A11y_Init.
+ * before a11yInit.
  */
 export function a11yFrame(now: number): void {
   if (sources === null) return;

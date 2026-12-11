@@ -434,7 +434,7 @@ Deno.test("Touch Controls menu: Enter on Edit Layout opens the editor, the arrow
     keys.keyInit();
     menu.M_Init();
     if (cvar.cvarFindVar("touch_size") === null) touch.touchRegisterCvars();
-    // Stands in for TE_Init's command, so the test sees what the row runs
+    // Stands in for teInit's command, so the test sees what the row runs
     let opened = 0;
     cmd.cmdAddCommand("touch_editlayout", () => {});
     cmdState.cmdFunctions.get("touch_editlayout").fn = () => opened++;
@@ -560,7 +560,7 @@ Deno.test("layout editor: a mirrored layout drags the other way", () => {
 // THE HUD
 //
 // The default buttons keep off the HUD: sbar.ts's Sbar_GetFootprint, read
-// through TL_HudEdges and TL_HudLift by Touch_Layout.
+// through tlHudEdges and tlHudLift by touchLayout.
 
 const edges = (near, far, bottom, top) => ({ near, far, bottom, top });
 
@@ -717,7 +717,7 @@ Deno.test("default buttons overlap neither each other nor the HUD, on phones and
                     // corners, the ammo strip) stays the margin clear. On
                     // phones the weapon column part way up isn't touched
                     // either; a tablet may have no lift that clears both
-                    // (TL_HudLift then clears the bottom).
+                    // (tlHudLift then clears the bottom).
                     const along = e.bottom < (e.top - e.bottom) / 2;
                     if (!along && vh > 500) continue;
                     const margin = along ? tl.TL_HUD_MARGIN : 0;

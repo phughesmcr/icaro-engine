@@ -7,7 +7,7 @@
 //
 // Opt-in: nothing is registered until the player sets the archived `webmcp`
 // cvar to 1 (console or saved config). src/app/main.ts registers the cvar and calls
-// WebMCP_Sync every frame, so changing it registers or removes the tools
+// webMcpSync every frame, so changing it registers or removes the tools
 // live. A URL can't set it (it has no URL_SAFE flag and no url_config.ts
 // value check) and nor can a remote server (it has no SERVER_OK flag; see
 // platform/trust.ts): icaro_cmd runs any console command, so only the player
@@ -55,7 +55,7 @@ export interface WebMCPApi {
   screenshot?(width: unknown): unknown;
 }
 
-/** One tool descriptor, as WebMCP_BuildTools makes it */
+/** One tool descriptor, as webMcpBuildTools makes it */
 export interface WebMCPTool {
   name: string;
   description: string;
@@ -382,12 +382,12 @@ export function webMcpBuildTools(api: WebMCPApi): WebMCPTool[] {
   ];
 }
 
-// The registration WebMCP_Init made: the signal its tools were registered
+// The registration webMcpInit made: the signal its tools were registered
 // with (aborting it removes them), the host, and the names it accepted
 let webMcpController: AbortController | null = null;
 let webMcpContext: WebMCPModelContext | null = null;
 let webMcpNames: string[] = [];
-// Whether the tools were last asked for (WebMCP_Sync acts on a change only)
+// Whether the tools were last asked for (webMcpSync acts on a change only)
 let webMcpApplied = false;
 
 function webMcpIgnoreRejection() {
@@ -398,7 +398,7 @@ function webMcpIgnoreRejection() {
  * Registers Icaro's agent tools with `doc.modelContext.registerTool` when
  * supported by the browser (Chrome 152+ WebMCP), first removing any this
  * module registered before. Each tool is registered with an AbortSignal that
- * WebMCP_Shutdown aborts.
+ * webMcpShutdown aborts.
  */
 export function webMcpInit(
   api: WebMCPApi | null | undefined,
@@ -443,7 +443,7 @@ export function webMcpInit(
 }
 
 /**
- * Removes the tools WebMCP_Init registered: aborts their signal (the WebMCP
+ * Removes the tools webMcpInit registered: aborts their signal (the WebMCP
  * draft's way) and, where the host also has the older unregisterTool(name),
  * calls that too. Returns how many tools it removed.
  */
@@ -452,7 +452,7 @@ export function webMcpShutdown(): number {
   if (webMcpController === null) return 0;
   const removed = webMcpNames.length;
   webMcpController.abort();
-  const context = webMcpContext!; // set with webmcp_controller
+  const context = webMcpContext!; // set with webMcpController
   if (typeof context.unregisterTool === "function") {
     for (const name of webMcpNames) {
       try {
@@ -468,7 +468,7 @@ export function webMcpShutdown(): number {
   return removed;
 }
 
-/** Whether WebMCP_Init's tools are registered now */
+/** Whether webMcpInit's tools are registered now */
 export function webMcpRegistered(): boolean {
   return webMcpController !== null;
 }

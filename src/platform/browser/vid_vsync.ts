@@ -92,15 +92,15 @@ export function vidUncappedNext(
   return next < now ? now + interval : next;
 }
 
-let vsyncFrame: FrameLoopFrame | null = null; // set by VID_StartFrameLoop
-let vsyncInterval: (() => number) | null = null; // VID_UncappedInterval(...)
+let vsyncFrame: FrameLoopFrame | null = null; // set by vidStartFrameLoop
+let vsyncInterval: (() => number) | null = null; // vidUncappedInterval(...)
 let vsyncRenderer: FrameLoopRenderer | null = null;
 let vsyncChannel: MessageChannel | null = null;
 let vsyncRunning = false; // the uncapped loop has a frame or wait queued
 let vsyncDue = 0; // performance.now() time the next uncapped frame is due
 
-// Only called while the loop runs (vsync_channel is set): VID_StopFrameLoop
-// clears vsync_renderer and vsync_channel together
+// Only called while the loop runs (vsyncChannel is set): vidStopFrameLoop
+// clears vsyncRenderer and vsyncChannel together
 function vidCurrentMode(): VSyncMode {
   return vidFrameMode(
     vid_vsync.value,
@@ -132,7 +132,7 @@ function vidUncappedFrame() {
   const now = performance.now();
   // frame returns false when it didn't run one (the agent's lockstep):
   // stop until the next animation frame, rather than spin. Both are set
-  // while vsync_channel is (VID_StartFrameLoop).
+  // while vsyncChannel is (vidStartFrameLoop).
   if (vsyncFrame!(now) === false) {
     vsyncRunning = false;
     return;
@@ -143,7 +143,7 @@ function vidUncappedFrame() {
 
 function vidAnimationFrame(timestamp: number) {
   if (vsyncChannel === null || vidCurrentMode() === VSYNC_RAF) {
-    // set: renderer.setAnimationLoop runs this only after VID_StartFrameLoop
+    // set: renderer.setAnimationLoop runs this only after vidStartFrameLoop
     vsyncFrame!(timestamp);
     return;
   }
@@ -160,7 +160,7 @@ function vidAnimationFrame(timestamp: number) {
  * vid_vsync 0, starts the uncapped loop if it has stopped. frame gets a
  * timestamp in milliseconds on the performance.now() clock and returns false
  * if it ran no frame; interval returns the uncapped loop's pacing in ms
- * (VID_UncappedInterval).
+ * (vidUncappedInterval).
  */
 export function vidStartFrameLoop(
   renderer: FrameLoopRenderer,
@@ -177,7 +177,7 @@ export function vidStartFrameLoop(
   renderer.setAnimationLoop(vidAnimationFrame);
 }
 
-/** Stops the frame loop VID_StartFrameLoop started. */
+/** Stops the frame loop vidStartFrameLoop started. */
 export function vidStopFrameLoop(): void {
   if (vsyncRenderer !== null) vsyncRenderer.setAnimationLoop(null);
   if (vsyncChannel !== null) {

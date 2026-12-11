@@ -38,7 +38,7 @@ export const scr_menuscale = {
  * that fits 320x200 ), for Draw_SetCanvasScale. 0 is the automatic scale.
  *
  * Deviation (web-only, docs/mobile-roadmap.md B3): while the menu takes
- * taps (Touch_MenuShown), the automatic scale is the most that fits rather
+ * taps (touchMenuShown), the automatic scale is the most that fits rather
  * than the whole-number UI scale. A 740x360 phone at DPR 2 gets 3.6
  * instead of 3, so menu rows are a fifth taller under the finger.
  */

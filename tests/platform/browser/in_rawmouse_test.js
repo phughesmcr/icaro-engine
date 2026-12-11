@@ -29,7 +29,7 @@ cmd.cbufInit();
 
 cmd.cmdInit();
 
-// Installs a fake DOM, runs IN_Init, then fn( dom, requests ); requests
+// Installs a fake DOM, runs inInit, then fn( dom, requests ); requests
 // records the options of each requestPointerLock call. lockResult( options )
 // returns what requestPointerLock returns.
 async function withFakeDom(lockResult, fn) {

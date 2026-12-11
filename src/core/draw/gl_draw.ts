@@ -99,7 +99,7 @@ let _uiScale = 1;
 let _virtualWidth = 640;
 let _virtualHeight = 480;
 
-// Physical (CSS * VID_GetPixelRatio) size, from _calculateUIScale
+// Physical (CSS * vidGetPixelRatio) size, from _calculateUIScale
 let _physicalWidth = 640;
 let _physicalHeight = 480;
 
@@ -109,7 +109,7 @@ let _canvasScale = 0;
 
 /**
  * Calculate the UI scale factor based on physical pixel count and target
- * virtual height. Uses physical pixels (CSS * VID_GetPixelRatio, capped on touch devices) so that
+ * virtual height. Uses physical pixels (CSS * vidGetPixelRatio, capped on touch devices) so that
  * screens with the same physical resolution get the same UI size regardless
  * of OS DPI settings. Also ensures the overlay canvas is crisp on HiDPI.
  *

@@ -6,7 +6,7 @@
 // it is asked for again when the page comes back.
 //
 // No browser global is touched at import time; tests swap the platform with
-// WakeLock_SetPlatform.
+// wakeLockSetPlatform.
 
 /** The slice of WakeLockSentinel used here. */
 export interface WakeLockSentinelLike {
@@ -30,7 +30,7 @@ export interface WakeLockDocumentLike {
 const wakeLockReasons = new Set<string>();
 let wakeLockSentinel: WakeLockSentinelLike | null = null;
 let wakeLockInFlight = false;
-// { nav, doc } from WakeLock_SetPlatform
+// { nav, doc } from wakeLockSetPlatform
 let wakeLockPlatform: {
   nav: WakeLockNavigatorLike | null;
   doc: WakeLockDocumentLike | null;
@@ -52,7 +52,7 @@ export function wakeLockSetPlatform(
   wakeLockListening = false;
 }
 
-/** Keep the screen on for reason (until WakeLock_Release(reason)). */
+/** Keep the screen on for reason (until wakeLockRelease(reason)). */
 export function wakeLockHold(reason: string): void {
   wakeLockReasons.add(reason);
   _wakeLockListen();

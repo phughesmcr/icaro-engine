@@ -29,11 +29,11 @@ export const vidMenuKeyFn = null;
 
 let canvas: HTMLCanvasElement | null = null;
 
-// VID_GetPixelRatio
+// vidGetPixelRatio
 //
 // Web-only deviation, no C equivalent. The device pixel ratio that every
 // canvas size and UI scale is derived from. On touch-primary devices (see
-// VID_IsTouchPrimary) it is capped at VID_TOUCH_DPR_CAP: a DPR-3
+// vidIsTouchPrimary) it is capped at VID_TOUCH_DPR_CAP: a DPR-3
 // phone would otherwise fill about 3M pixels per frame, the biggest battery
 // and thermal cost. ?dpr=<number> sets it explicitly (clamped to 0.5..4) and
 // ?dpr=native removes the cap on any device. Taps are mapped in CSS pixels,
@@ -63,7 +63,7 @@ export function vidParsePixelRatio(search: string): number | "native" | null {
 
 let _appliedDprCap = 0;
 
-// Pure part of VID_GetPixelRatio. override is VID_ParsePixelRatio's result;
+// Pure part of vidGetPixelRatio. override is vidParsePixelRatio's result;
 // cap is vid_dprcap's value (0 = none).
 export function vidComputePixelRatio(
   dpr: number,
@@ -78,8 +78,8 @@ export function vidComputePixelRatio(
   return touchPrimary === true ? Math.min(dpr, VID_TOUCH_DPR_CAP) : dpr;
 }
 
-// Applies a changed vid_dprcap: a 'resize' event reaches VID_Resize and
-// gl_draw's overlay canvas, which both re-read VID_GetPixelRatio. Called
+// Applies a changed vid_dprcap: a 'resize' event reaches vidResize and
+// gl_draw's overlay canvas, which both re-read vidGetPixelRatio. Called
 // once a frame; it only compares numbers.
 export function vidCheckPixelRatio(): void {
   if (vid_dprcap.value === _appliedDprCap) return;
@@ -124,7 +124,7 @@ export function vidResetPixelRatio(): void {
   vid_state.touch_primary = false;
 }
 
-// VID_ParseRenderScale
+// vidParseRenderScale
 //
 // Web-only, no C equivalent. Reads ?scale= from a URL query string: the
 // fraction of the screen's pixels the 3D view is rendered at, which the
@@ -133,14 +133,14 @@ export function vidResetPixelRatio(): void {
 // missing or invalid values give 1 (full resolution).
 
 // WebGL drawing-buffer pixels per 2D overlay pixel: ?scale= (set once by
-// VID_Init) times the dynamic resolution step (VID_SetDynamicScale), divided
-// by r_scale (VID_SetScaleDivisor). rSetupGL scales the view rectangle by it.
+// vidInit) times the dynamic resolution step (vidSetDynamicScale), divided
+// by r_scale (vidSetScaleDivisor). rSetupGL scales the view rectangle by it.
 // It is vid_state.vid_renderscale.
 let vidBaseScale = 1; // ?scale=
 let vidDynScale = 1; // vid_dynres step
 let vidScaleDiv = 1; // r_scale
 
-/** Tests only: a stub renderer and ?scale=, without VID_Init. */
+/** Tests only: a stub renderer and ?scale=, without vidInit. */
 export function vidSetTestRenderer(r: RendererLike, basescale: number): void {
   vid_state.renderer = r;
   vidBaseScale = basescale;
@@ -220,7 +220,7 @@ export function vidParseRenderer(search: string): string | null {
   return urlCfgRenderer(new URLSearchParams(search));
 }
 
-// VID_Init
+// vidInit
 //
 // Called at startup to set up translation tables.
 // Takes 256 8-bit RGB values. The palette data will go away after the call,
@@ -313,8 +313,8 @@ export async function vidInit(
   await vid_state.renderer.init();
 
   // Web-only: ?scale= renders the 3D view below screen resolution (see
-  // VID_ParseRenderScale). The 2D overlay canvas in gl_draw.ts keeps the
-  // same VID_GetPixelRatio, so menus and the HUD stay sharp.
+  // vidParseRenderScale). The 2D overlay canvas in gl_draw.ts keeps the
+  // same vidGetPixelRatio, so menus and the HUD stay sharp.
   vidBaseScale = vidParseRenderScale(search);
   vid_state.vid_renderscale = vidBaseScale * vidDynScale / vidScaleDiv;
   vid_state.renderer.setSize(canvas.width, canvas.height);
@@ -337,7 +337,7 @@ export async function vidInit(
   });
 
   // Web-only: Three.js restores the size it saved when the session began,
-  // and any resize during the session was skipped (see VID_Resize), so
+  // and any resize during the session was skipped (see vidResize), so
   // resync canvas, vid and renderer once it ends.
   if (
     vid_state.renderer.xr != null &&
@@ -357,7 +357,7 @@ export async function vidInit(
   );
 }
 
-// VID_Resize
+// vidResize
 //
 // Web-only, no C equivalent: the window 'resize' handler. While an XR
 // session is presenting, the headset owns the drawing buffer size, so
@@ -387,7 +387,7 @@ export function vidResize(
   r.setPixelRatio(vidGetPixelRatio() * vid_state.vid_renderscale);
 }
 
-// VID_Shutdown
+// vidShutdown
 //
 // Called at shutdown.
 
@@ -406,7 +406,7 @@ export function vidShutdown(): void {
   }
 }
 
-// VID_Update
+// vidUpdate
 //
 // Flushes the given rectangles from the view buffer to the screen.
 // In Three.js, the actual rendering is handled by renderer.render() in
@@ -417,7 +417,7 @@ export function vidUpdate(_rects: unknown): void {
   // Three.js handles buffer swaps internally via renderer.render()
 }
 
-// VID_SetMode
+// vidSetMode
 //
 // Sets the mode; only used by the Quake engine for resetting to mode 0
 // (the base mode) on memory allocation failures.
@@ -437,7 +437,7 @@ export function vidSetMode(
   return 1; // success
 }
 
-// VID_HandlePause
+// vidHandlePause
 //
 // Called only on Win32, when pause happens, so the mouse can be released.
 // In browser, we use Pointer Lock API instead.
@@ -451,7 +451,7 @@ export function vidHandlePause(_pause: boolean): void {
 // Check_Gamma (gl_vidnt.c)
 //
 // GLQuake bakes a gamma curve into the palette once, at VID_Init:
-// pow( ( c + 1 ) / 256, vid_gamma ). vid_gamma is 1 on 3Dfx cards and 0.7 on
+// pow( ( c + 1 ) / 256, vidGamma ). vidGamma is 1 on 3Dfx cards and 0.7 on
 // everything else, or the -gamma command-line value (read by hostInit and
 // passed in, so vid.ts needn't import common.ts). The port takes the non-3Dfx
 // path. Like the C it rewrites the palette in place, so host_basepal

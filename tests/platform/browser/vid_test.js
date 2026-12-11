@@ -17,7 +17,7 @@ const { VID_SetPalette, vid, d_8to24table } = await import(
 const { rVrectToViewport } = await import("../../../src/render/gl_rmain.ts");
 const { rInitSky } = await import("../../../src/render/gl_warp.ts");
 
-// VID_GetPixelRatio: the touch-device DPR cap and the web-only ?dpr= override.
+// vidGetPixelRatio: the touch-device DPR cap and the web-only ?dpr= override.
 Deno.test("VID_ParsePixelRatio reads ?dpr=", () => {
   assertEqual(vidParsePixelRatio(""), null, "none");
   assertEqual(vidParsePixelRatio("?scale=0.5"), null, "other param");
@@ -137,7 +137,7 @@ Deno.test("VID_GetPixelRatio detects touch-primary devices", () => {
   });
 });
 
-// VID_ParseRenderScale: the web-only ?scale= option for weak GPUs.
+// vidParseRenderScale: the web-only ?scale= option for weak GPUs.
 
 // vid.ts alone hits a pre-existing import cycle (render.ts vrect_t TDZ);
 // load the renderer graph in its safe order first.
@@ -309,7 +309,7 @@ Deno.test("the resize handler skips a presenting session and resyncs afterwards"
     assertEqual(canvas.width, 640, "canvas untouched while presenting");
     assertEqual(vid.width, savedWidth, "vid untouched while presenting");
 
-    // The sessionend listener calls VID_Resize again
+    // The sessionend listener calls vidResize again
     renderer.xr.isPresenting = false;
     vidResize(renderer, canvas);
     assertEqual(canvas.width, 1000, "canvas width");

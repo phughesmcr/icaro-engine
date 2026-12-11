@@ -268,11 +268,11 @@ export const vid_vsync: CvarDesc = {
 };
 
 export interface vid_state_t {
-  /** the live renderer (vid.ts creates it), or null before VID_Init */
+  /** the live renderer (vid.ts creates it), or null before vidInit */
   renderer: RendererLike | null;
   /** the canvas's render scale (vid.ts VID_UpdateRenderScale) */
   vid_renderscale: number;
-  /** VID_IsTouchPrimary's answer (vid.ts VID_GetPixelRatio sets it) */
+  /** vidIsTouchPrimary's answer (vid.ts vidGetPixelRatio sets it) */
   touch_primary: boolean;
 }
 

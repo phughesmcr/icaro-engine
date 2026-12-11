@@ -1,7 +1,7 @@
 // Origin: Icaro; WinQuake/sys_win.c
 // The engine half of the browser entry point (main.ts): everything that runs
 // once a person has passed the intro page. main.ts starts loading this module
-// as soon as the page does, but awaits it only after Intro_Gate, so the intro
+// as soon as the page does, but awaits it only after introGate, so the intro
 // page is drawn without waiting for the engine, three.js and the game modules
 // to download, parse and run. Equivalent to the rest of
 // WinQuake/sys_win.c WinMain() + main() after the arguments are known.
@@ -172,20 +172,20 @@ declare global {
 export interface Engine_StartArgs {
   /** what Desktop_Init returned (null in a standard browser tab) */
   desktop: DesktopSessionConfig | null;
-  /** URLCfg_Parse's result */
+  /** urlCfgParse's result */
   urlCfg: URLCfgConfig;
   /** the page's URLSearchParams */
   urlParams: URLSearchParams;
   /** the content base the intro page chose */
   base: string | null;
-  /** URLCfg_BaseDirs(base) */
+  /** urlCfgBaseDirs(base) */
   basedir: string;
   id1dir: string;
   /** the engine's command line */
   argv: string[];
 }
 
-/** The renderer, which VID_Init has made by the time anything asks. */
+/** The renderer, which vidInit has made by the time anything asks. */
 function Engine_Renderer(): RendererLike {
   if (vid_state.renderer === null) throw new Error("no renderer yet");
   return vid_state.renderer;
@@ -619,7 +619,7 @@ export async function Engine_Start(
   let oldtime = performance.now() / 1000;
 
   // The browser's frame loop (agent lockstep runs its own tics, and its
-  // callers get their errors). VID_StartFrameLoop
+  // callers get their errors). vidStartFrameLoop
   // drives it from renderer.setAnimationLoop (requestAnimationFrame, which
   // Three.js swaps for the XR session's during WebXR) or, with vid_vsync 0,
   // from an uncapped loop (src/platform/browser/vid_vsync.ts). While a room's
