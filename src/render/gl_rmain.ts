@@ -32,6 +32,7 @@ import { rPostprocessOwnsBlend, rPostprocessWanted } from "./gl_gamma.ts";
 import {
   rPostprocessBeginView,
   rPostprocessEndView,
+  rPostprocessPending,
 } from "./gl_postprocess.ts";
 import { r_softemu, r_softemu_metric } from "./gl_softemu.ts";
 import {
@@ -582,8 +583,12 @@ export function rClear(): void {
   // In Three.js, clearing is handled by renderer.clear()
   // We configure the clear behavior based on cvars
 
-  // Quakespasm-Spiked: a view without the world keeps what is behind it
-  if (gl_clear.value && rDrawsWorld()) {
+  // Quakespasm-Spiked: a view without the world keeps what is behind it.
+  // The off-screen target (gl_postprocess.ts) is reused from frame to frame
+  // and holds the last frame's pixels, so a view drawn into it always clears
+  // colour, whatever gl_clear says: a pixel the world doesn't cover (out of
+  // the map, past gl_farclip) would otherwise show an earlier frame.
+  if ((gl_clear.value || rPostprocessPending()) && rDrawsWorld()) {
     vidState.renderer.setClearColor(0x000000, 1);
     vidState.renderer.clear(true, true, false);
   } else {
