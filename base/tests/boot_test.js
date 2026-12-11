@@ -18,8 +18,8 @@ import { comFindFile } from "../../src/core/pak/pak.ts";
 import { getWavInfo } from "../../src/core/sound/snd_mem.ts";
 import { TD_BasePakBytes } from "../../tests/support/test_data.js";
 import { BASE_SOUND_NAMES } from "../gen/sound.js";
-import { W_GetLumpName } from "../../src/core/draw/wad.ts";
-import { Draw_PicFromWad } from "../../src/core/draw/gl_draw.ts";
+import { wGetLumpName } from "../../src/core/draw/wad.ts";
+import { drawPicFromWad } from "../../src/core/draw/gl_draw.ts";
 import { sysSetErrorDisplay } from "../../src/platform/sys.ts";
 
 // Lines that name a problem, in the engine's own words
@@ -112,10 +112,10 @@ Deno.test("base boot: the HUD and step 2 pictures load through the wad", () => {
       "turtle",
     ]
   ) {
-    const pic = Draw_PicFromWad(name);
+    const pic = drawPicFromWad(name);
     if (pic === null) throw new Error(name + " did not load");
   }
-  assertEqual(W_GetLumpName("conchars").size, 128 * 128, "conchars");
+  assertEqual(wGetLumpName("conchars").size, 128 * 128, "conchars");
   for (
     const name of [
       "gfx/conback.lmp",

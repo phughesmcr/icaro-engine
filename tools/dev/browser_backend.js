@@ -435,11 +435,11 @@ async function evaluate([source, ...rest]) {
 async function redraw(has_view) {
   const src = globalThis.__icaroDevSrc;
   const warmup = await import(src + "render/gl_warmup.ts");
-  const { scr_state } = await import(src + "core/draw/scr_state.ts");
+  const { scrState } = await import(src + "core/draw/scr_state.ts");
   const deadline = performance.now() + 5000;
   while (
     warmup.rWarmupPending() === true ||
-    (scr_state.scr_disabled_for_loading === true &&
+    (scrState.scrDisabledForLoading === true &&
       performance.now() < deadline)
   ) {
     await new Promise((done) => setTimeout(done, 20));
@@ -452,7 +452,7 @@ async function redraw(has_view) {
     const screen = await import(
       globalThis.__icaroDevSrc + "core/draw/gl_screen.ts"
     );
-    screen.SCR_UpdateScreen();
+    screen.scrUpdateScreen();
   }
 }
 

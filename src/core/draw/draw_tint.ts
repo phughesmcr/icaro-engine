@@ -9,7 +9,7 @@
 // colour never makes more than TINT_SLOTS canvases. Alpha is not part of a
 // copy: it is the context's globalAlpha.
 
-import { Canvas2D_DrawRestorable } from "./canvas2d.ts";
+import { canvas2dDrawRestorable } from "./canvas2d.ts";
 
 /** The most tinted copies kept */
 export const TINT_SLOTS = 64;
@@ -17,7 +17,7 @@ export const TINT_SLOTS = 64;
 /** The most colour strings kept; the cache starts over when it is full */
 const MAX_STYLES = 256;
 
-interface tint_slot_t {
+interface TintSlot {
   canvas: HTMLCanvasElement;
   source: HTMLCanvasElement | null;
   rgb: number;
@@ -27,29 +27,29 @@ interface tint_slot_t {
   used: number;
 }
 
-const _slots: tint_slot_t[] = [];
+const _slots: TintSlot[] = [];
 // source canvas -> packed colour -> slot (no string keys: nothing is
 // allocated to look one up)
-const _bySource = new Map<HTMLCanvasElement, Map<number, tint_slot_t>>();
+const _bySource = new Map<HTMLCanvasElement, Map<number, TintSlot>>();
 const _styles = new Map<number, string>();
 let _clock = 0;
 let _epoch = 0;
 
 /** Ironwail GL_SetCanvasColor: CLAMP( 0.f, v * 255.f + 0.5f, 255.f ) */
-export function DrawTint_Byte(v: number): number {
+export function drawTintByte(v: number): number {
   const b = v * 255 + 0.5;
   if (!(b > 0)) return 0;
   return b < 255 ? Math.trunc(b) : 255;
 }
 
 /** A colour of 0..1 floats as 0xRRGGBB */
-export function DrawTint_Pack(rgb: ArrayLike<number>): number {
-  return (DrawTint_Byte(rgb[0]) << 16) | (DrawTint_Byte(rgb[1]) << 8) |
-    DrawTint_Byte(rgb[2]);
+export function drawTintPack(rgb: ArrayLike<number>): number {
+  return (drawTintByte(rgb[0]) << 16) | (drawTintByte(rgb[1]) << 8) |
+    drawTintByte(rgb[2]);
 }
 
 /** The fillStyle string of a packed colour */
-export function DrawTint_Style(rgb: number): string {
+export function drawTintStyle(rgb: number): string {
   let style = _styles.get(rgb);
   if (style === undefined) {
     if (_styles.size >= MAX_STYLES) _styles.clear();
@@ -66,12 +66,12 @@ export function DrawTint_Style(rgb: number): string {
  * from it may hold the blank it was before. Browsers need not restore canvases
  * in the order they were made: each copy is painted again when next drawn.
  */
-export function DrawTint_Invalidate(): void {
+export function drawTintInvalidate(): void {
   _epoch++;
 }
 
 /** Forgets every copy. The slots keep their canvases, to be given out again. */
-export function DrawTint_Clear(): void {
+export function drawTintClear(): void {
   _bySource.clear();
   for (const slot of _slots) {
     slot.source = null;
@@ -84,7 +84,7 @@ export function DrawTint_Clear(): void {
  * the palette's pics, whose alpha is 0 or 255; a partly transparent texel
  * would come out nearer the colour than GL's product.
  */
-function _paint(slot: tint_slot_t, source: HTMLCanvasElement) {
+function _paint(slot: TintSlot, source: HTMLCanvasElement) {
   const canvas = slot.canvas;
   // setting a size clears the canvas and its state, so only when it changes
   if (canvas.width !== source.width) canvas.width = source.width;
@@ -94,7 +94,7 @@ function _paint(slot: tint_slot_t, source: HTMLCanvasElement) {
   ctx.globalCompositeOperation = "copy";
   ctx.drawImage(source, 0, 0);
   ctx.globalCompositeOperation = "multiply";
-  ctx.fillStyle = DrawTint_Style(slot.rgb);
+  ctx.fillStyle = drawTintStyle(slot.rgb);
   ctx.fillRect(0, 0, source.width, source.height);
   ctx.globalCompositeOperation = "destination-in";
   ctx.drawImage(source, 0, 0);
@@ -103,9 +103,9 @@ function _paint(slot: tint_slot_t, source: HTMLCanvasElement) {
 }
 
 /** A new slot, or once there are TINT_SLOTS the least recently drawn one */
-function _takeSlot(): tint_slot_t {
+function _takeSlot(): TintSlot {
   if (_slots.length < TINT_SLOTS) {
-    const slot: tint_slot_t = {
+    const slot: TintSlot = {
       canvas: document.createElement("canvas"),
       source: null,
       rgb: 0,
@@ -113,7 +113,7 @@ function _takeSlot(): tint_slot_t {
       used: 0,
     };
     // now, and after each lost context: only marks the copy for painting
-    Canvas2D_DrawRestorable<CanvasRenderingContext2D>(slot.canvas, function () {
+    canvas2dDrawRestorable<CanvasRenderingContext2D>(slot.canvas, function () {
       slot.epoch = -1;
     });
     _slots.push(slot);
@@ -135,7 +135,7 @@ function _takeSlot(): tint_slot_t {
 }
 
 /** source multiplied by the packed colour rgb; white is source itself */
-export function DrawTint_Get(
+export function drawTintGet(
   source: HTMLCanvasElement,
   rgb: number,
 ): HTMLCanvasElement {

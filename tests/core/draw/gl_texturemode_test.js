@@ -2,7 +2,7 @@
 
 import { assertEqual, assertThrows } from "../../support/assert.js";
 import { TD_MountBase } from "../../support/test_data.js";
-import { gl_texfilter } from "../../../src/core/draw/gl_texfilter.ts";
+import { glTexFilter } from "../../../src/core/draw/gl_texfilter.ts";
 import { comArgsState } from "../../../src/core/common/com_args_state.ts";
 
 // Bootstrap the renderer's circular module graph in its safe order.
@@ -16,7 +16,7 @@ const THREE = await import("three");
 const { TR_BindClient } = await import("../../support/render_bind.js");
 TR_BindClient();
 // clHostRegister hands gl_texturemode the renderer's textureModeChanged
-gl_draw.Draw_SetExternals({
+gl_draw.drawSetExternals({
   textureModeChanged: glquake.glUpdateTextureFiltering,
 });
 
@@ -31,13 +31,13 @@ function makeTexture(mipmap) {
 
 function run(text) {
   cmd.cmdTokenizeString(text);
-  gl_draw.Draw_TextureMode_f();
+  gl_draw.drawTextureModeF();
 }
 
 function withRegistry(fn) {
   const oldRegistry = glquake._allGameTextures.slice();
-  const oldMin = gl_texfilter.gl_filter_min;
-  const oldMax = gl_texfilter.gl_filter_max;
+  const oldMin = glTexFilter.glFilterMin;
+  const oldMax = glTexFilter.glFilterMax;
   try {
     glquake._allGameTextures.length = 0;
     fn();
@@ -47,19 +47,19 @@ function withRegistry(fn) {
       glquake._allGameTextures.length,
       ...oldRegistry,
     );
-    gl_texfilter.gl_filter_min = oldMin;
-    gl_texfilter.gl_filter_max = oldMax;
+    glTexFilter.glFilterMin = oldMin;
+    glTexFilter.glFilterMax = oldMax;
   }
 }
 
 Deno.test("gl_texturemode defaults to GL_LINEAR_MIPMAP_NEAREST like gl_draw.c", () => {
   assertEqual(
-    gl_texfilter.gl_filter_min,
+    glTexFilter.glFilterMin,
     gl_texfilter_ns.GL_LINEAR_MIPMAP_NEAREST,
     "gl_filter_min",
   );
   assertEqual(
-    gl_texfilter.gl_filter_max,
+    glTexFilter.glFilterMax,
     gl_texfilter_ns.GL_LINEAR,
     "gl_filter_max",
   );
@@ -111,7 +111,7 @@ Deno.test("each gl_texturemode name maps to its Three.js filters", () => {
       assertEqual(flat.minFilter, null, `${name} unmipmapped min untouched`);
 
       // GL_Upload32: new textures take the mode; unmipmapped ones use
-      // gl_filter_max both ways
+      // glFilterMax both ways
       const loaded = makeTexture(false);
       glquake.glSetTextureFilter(loaded, false);
       assertEqual(loaded.minFilter, mag, `${name} unmipmapped load min`);
@@ -131,12 +131,12 @@ Deno.test("gl_texturemode ignores a bad filter name and the old 0/1 values", () 
     for (const bad of ["GL_BOGUS", "0", "1"]) {
       run(`gl_texturemode ${bad}`);
       assertEqual(
-        gl_texfilter.gl_filter_min,
+        glTexFilter.glFilterMin,
         gl_texfilter_ns.GL_NEAREST,
         `${bad} keeps min`,
       );
       assertEqual(
-        gl_texfilter.gl_filter_max,
+        glTexFilter.glFilterMax,
         gl_texfilter_ns.GL_NEAREST,
         `${bad} keeps max`,
       );
@@ -146,7 +146,7 @@ Deno.test("gl_texturemode ignores a bad filter name and the old 0/1 values", () 
     // no argument only prints the current mode
     run("gl_texturemode");
     assertEqual(
-      gl_texfilter.gl_filter_min,
+      glTexFilter.glFilterMin,
       gl_texfilter_ns.GL_NEAREST,
       "query keeps the mode",
     );
@@ -161,8 +161,8 @@ Deno.test("gl_texturemode re-filters a loaded alias model skin", async () => {
   await import("../../../src/core/common/common.ts");
   const model_mod = await import("../../../src/core/model/model.ts");
   const oldRegistry = glquake._allGameTextures.slice();
-  const oldMin = gl_texfilter.gl_filter_min;
-  const oldMax = gl_texfilter.gl_filter_max;
+  const oldMin = glTexFilter.glFilterMin;
+  const oldMax = glTexFilter.glFilterMax;
   const wasModified = comArgsState.comModified;
 
   try {
@@ -200,8 +200,8 @@ Deno.test("gl_texturemode re-filters a loaded alias model skin", async () => {
       glquake._allGameTextures.length,
       ...oldRegistry,
     );
-    gl_texfilter.gl_filter_min = oldMin;
-    gl_texfilter.gl_filter_max = oldMax;
+    glTexFilter.glFilterMin = oldMin;
+    glTexFilter.glFilterMax = oldMax;
     comArgsState.comModified = wasModified;
   }
 });

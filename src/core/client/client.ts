@@ -27,7 +27,7 @@ import {
 // (id: MAX_BEAMS 24, MAX_TEMP_ENTITIES 64, MAX_STATIC_ENTITIES 128,
 // MAX_VISEDICTS 256) so larger maps don't drop entities.
 export const MAX_BEAMS = 32;
-export const MAX_EFRAGS = 640; // more are allocated on demand (gl_refrag.ts R_GetEfrag)
+export const MAX_EFRAGS = 640; // more are allocated on demand (gl_refrag.ts rGetEfrag)
 export const MAX_TEMP_ENTITIES = 256; // lightning bolts, etc
 // torches, etc: made at start; clParseStatic adds more as a map needs them
 export const MAX_STATIC_ENTITIES = 4096;

@@ -5,7 +5,7 @@
 
 import { clNextDemo } from "../../../core/client/cl_main.ts";
 import { cls } from "../../../core/client/client.ts";
-import { SCR_ModalMessage } from "../../../core/draw/gl_screen.ts";
+import { scrModalMessage } from "../../../core/draw/gl_screen.ts";
 import { cbufAddText } from "../../../core/console/cmd.ts";
 import { hostTiming } from "../../../core/host/host_state.ts";
 import { localServer } from "../../../core/host/local_server.ts";
@@ -73,7 +73,7 @@ function M_StartNewGame() {
 export function M_NewGame(): void {
   if (localServer().active) {
     menu_state.m_modal_time = hostTiming.realtime;
-    SCR_ModalMessage(
+    scrModalMessage(
       "Are you sure you want to\nstart a new game?\n",
       function (yes) {
         if (yes) {

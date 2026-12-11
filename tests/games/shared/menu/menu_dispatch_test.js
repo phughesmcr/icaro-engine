@@ -77,7 +77,7 @@ function drawn() {
 
 function setUp() {
   TC_BindClient({
-    Draw_CachePic(name) {
+    drawCachePic(name) {
       pics.add(name);
       return pic;
     },

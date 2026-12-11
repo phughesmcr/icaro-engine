@@ -35,7 +35,7 @@ export interface WadLumpView {
   size: number;
 }
 
-/** Decoded `qpic_t` header and pixel payload view. */
+/** Decoded `GLPic` header and pixel payload view. */
 export interface QPic {
   /** Picture width in pixels. */
   width: number;
@@ -73,7 +73,7 @@ export const TYP_PALETTE = 64 as const;
 /** Legacy Quake texture lump type. */
 export const TYP_QTEX = 65 as const;
 
-/** `qpic_t` 2D picture lump type. */
+/** `GLPic` 2D picture lump type. */
 export const TYP_QPIC = 66 as const;
 
 /** Sound lump type. */
@@ -102,8 +102,9 @@ const WAD_LUMPINFO_BYTES = 32;
 /**
  * Lowercases a lump name and truncates at 16 characters or the first NUL byte,
  * matching WinQuake's `W_CleanupName` lookup normalization.
+ * @see WinQuake/wad.c W_CleanupName
  */
-export function W_CleanupName(inStr: string): string {
+export function wCleanupName(inStr: string): string {
   let out = "";
   for (let i = 0; i < 16; i++) {
     if (i >= inStr.length) break;
@@ -187,7 +188,7 @@ export class WadFile {
         size: view.getInt32(offset + 8, true),
         type: base[offset + 12],
         compression: base[offset + 13],
-        name: W_CleanupName(name),
+        name: wCleanupName(name),
       };
 
       // SwapPic - width and height are already little-endian on browser
@@ -209,7 +210,7 @@ export class WadFile {
    * `sysError` should not be raised.
    */
   findLumpInfo(name: string): WadLumpInfo | null {
-    const clean = W_CleanupName(name);
+    const clean = wCleanupName(name);
     return this.lumpByName.get(clean) ?? null;
   }
 
@@ -253,40 +254,53 @@ export class WadFile {
 /** Default engine-wide WAD2 instance backing the `W_*` facade functions. */
 export const defaultWad: WadFile = new WadFile();
 
-/** Loads a WAD2 archive into `defaultWad` (WinQuake `W_LoadWadFile`). */
-export function W_LoadWadFile(data: ArrayBuffer): void {
+/**
+ * Loads a WAD2 archive into `defaultWad` (WinQuake `W_LoadWadFile`).
+ * @see WinQuake/wad.c W_LoadWadFile
+ */
+export function wLoadWadFile(data: ArrayBuffer): void {
   defaultWad.load(data);
 }
 
 /**
- * `W_GetLumpinfo` variant that returns `null` for a missing lump, for names
+ * `wGetLumpinfo` variant that returns `null` for a missing lump, for names
  * that come from content (CSQC pics) where `sysError` would halt the client.
  */
-export function W_FindLumpinfo(name: string): WadLumpInfo | null {
+export function wFindLumpinfo(name: string): WadLumpInfo | null {
   return defaultWad.findLumpInfo(name);
 }
 
-/** Returns the lump directory entry for `name` from `defaultWad`, or raises `sysError`. */
-export function W_GetLumpinfo(name: string): WadLumpInfo {
+/**
+ * Returns the lump directory entry for `name` from `defaultWad`, or raises `sysError`.
+ * @see WinQuake/wad.c W_GetLumpinfo
+ */
+export function wGetLumpinfo(name: string): WadLumpInfo {
   return defaultWad.getLumpInfo(name);
 }
 
-/** Returns a `WadLumpView` into `defaultWad` at the named lump's position. */
-export function W_GetLumpName(name: string): WadLumpView {
+/**
+ * Returns a `WadLumpView` into `defaultWad` at the named lump's position.
+ * @see WinQuake/wad.c W_GetLumpName
+ */
+export function wGetLumpName(name: string): WadLumpView {
   return defaultWad.getLumpName(name);
 }
 
-/** Returns a `WadLumpView` into `defaultWad` at lump index `num`. */
-export function W_GetLumpNum(num: number): WadLumpView {
+/**
+ * Returns a `WadLumpView` into `defaultWad` at lump index `num`.
+ * @see WinQuake/wad.c W_GetLumpNum
+ */
+export function wGetLumpNum(num: number): WadLumpView {
   return defaultWad.getLumpNum(num);
 }
 
 /**
- * Decodes a little-endian `qpic_t` header (`width`, `height`) and returns a
+ * Decodes a little-endian `GLPic` header (`width`, `height`) and returns a
  * `QPic` view over its pixel data starting at `offset + 8`. Respects
  * `data.byteOffset` when `data` is a subarray view.
+ * @see WinQuake/wad.c SwapPic
  */
-export function SwapPic(data: Uint8Array, offset: number): QPic {
+export function swapPic(data: Uint8Array, offset: number): QPic {
   if (offset < 0 || offset + 8 > data.byteLength) {
     throw new RangeError("SwapPic: offset out of bounds");
   }

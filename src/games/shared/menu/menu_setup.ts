@@ -62,8 +62,8 @@ export function M_Menu_Setup_f(): void {
 }
 
 function M_Setup_Draw() {
-  M_DrawTransPic(16, 4, qc_services.Draw_CachePic(menu_game.pics.plaque));
-  const p = qc_services.Draw_CachePic(menu_game.pics.multiplayer);
+  M_DrawTransPic(16, 4, qc_services.drawCachePic(menu_game.pics.plaque));
+  const p = qc_services.drawCachePic(menu_game.pics.multiplayer);
   M_DrawPic((320 - (p !== null ? p.width : 0)) / 2, 4, p);
 
   M_Print(64, 40, "Your name");
@@ -77,9 +77,9 @@ function M_Setup_Draw() {
   M_Print(72, 124, "Accept Changes");
 
   // Draw player color preview (bigbox + menuplyr with color translation)
-  const bigbox = qc_services.Draw_CachePic("gfx/bigbox.lmp");
+  const bigbox = qc_services.drawCachePic("gfx/bigbox.lmp");
   M_DrawTransPic(160, 48, bigbox);
-  const menuplyr = qc_services.Draw_CachePic(menu_game.pics.player);
+  const menuplyr = qc_services.drawCachePic(menu_game.pics.player);
   M_BuildTranslationTable(setup_top * 16, setup_bottom * 16);
   M_DrawTransPicTranslate(172, 56, menuplyr);
 

@@ -8,7 +8,7 @@
 import * as THREE from "three";
 import { sysError } from "../platform/sys.ts";
 import { glUpdateWorldMaterialTextures } from "./gl_materials.ts";
-import { r_bound } from "../core/draw/r_bind.ts";
+import { rBound } from "../core/draw/r_bind.ts";
 import type { Texture } from "../core/model/mod_types.ts";
 
 /**
@@ -19,7 +19,7 @@ import type { Texture } from "../core/model/mod_types.ts";
  * have it.
  */
 export function rWarpTime(): number {
-  return r_bound.r_frame !== null ? r_bound.r_frame.time : 0;
+  return rBound.rFrame !== null ? rBound.rFrame.time : 0;
 }
 
 /**
@@ -34,7 +34,7 @@ export const rClock = new Float64Array(2);
 
 /** Reads the frame clock into rClock: once per frame entry, never per surface. */
 export function rReadFrameClock(): void {
-  const frame = r_bound.r_frame;
+  const frame = rBound.rFrame;
   if (frame !== null) {
     rClock[0] = frame.time;
     rClock[1] = frame.realtime;

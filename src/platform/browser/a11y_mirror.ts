@@ -290,14 +290,14 @@ function a11yAlert(text: string): void {
   alert!.textContent = text;
 }
 
-/** A centerprint as SCR_CenterPrint takes it. */
+/** A centerprint as scrCenterPrint takes it. */
 export function a11yCenterPrint(text: string): void {
   if (sources === null || sources.demo()) return;
   a11yQueue(a11yOneLine(sources.clean(text)), "event");
 }
 
 /**
- * A y/n question (SCR_ModalMessage), said at once: the game waits for the
+ * A y/n question (scrModalMessage), said at once: the game waits for the
  * answer. Also in a demo, which plays behind the menu that asks. "" once it is
  * answered, so that the same question asked again is a change.
  */

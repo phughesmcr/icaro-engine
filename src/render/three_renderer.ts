@@ -4,7 +4,7 @@
 // renderer modules, which the client reaches only through the port. Only
 // src/app/render_browser.ts imports this module.
 
-import { R_BindScene, r_bound, R_SetDebugServer } from "../core/draw/r_bind.ts";
+import { rBindScene, rBound, rSetDebugServer } from "../core/draw/r_bind.ts";
 import { rBeginView, rCheckQuality, rRenderView } from "./gl_rmain.ts";
 import { dFlushCaches, rInit, rNewMap } from "./gl_rmisc.ts";
 import { rTranslatePlayerSkin } from "./gl_playerskin.ts";
@@ -22,7 +22,7 @@ import {
   rRunParticleEffect,
   rTeleportSplash,
 } from "./r_part.ts";
-import { r_origin, vpn, vright, vup } from "../core/draw/render.ts";
+import { rOrigin, vpn, vright, vup } from "../core/draw/render.ts";
 import { glUpdateTextureFiltering } from "./glquake.ts";
 import { glModelUploader } from "./gl_model_upload.ts";
 import { rWarpScreen } from "./gl_screenwarp.ts";
@@ -49,12 +49,12 @@ import { rParticleWeather } from "./r_part_script.ts";
 const session: RenderSession = {
   newMap: rNewMap,
   clearMemory: dFlushCaches,
-  warmup: (frame) => rWarmupStart(r_bound.r_world, frame.fog),
+  warmup: (frame) => rWarmupStart(rBound.rWorld, frame.fog),
   whenWarm: rWarmupWhenReady,
   cancelWarmup: rWarmupCancel,
   translatePlayerSkin: rTranslatePlayerSkin,
   loadSkyBox: skyLoadSkyBox,
-  setDebugServer: R_SetDebugServer,
+  setDebugServer: rSetDebugServer,
 };
 
 const particles: ParticleSink = {
@@ -71,26 +71,26 @@ const particles: ParticleSink = {
 };
 
 const feedback: RenderFeedback = {
-  r_origin,
+  rOrigin,
   vpn,
   vright,
   vup,
   get rFrameCount() {
     return rState.rFrameCount;
   },
-  get gpu_status() {
+  get gpuStatus() {
     return gputime.status;
   },
-  get gpu_samples() {
+  get gpuSamples() {
     return gputime.samples;
   },
-  get gpu_total_ms() {
+  get gpuTotalMs() {
     return gputime.total_ms;
   },
 };
 
 const renderer: Renderer = {
-  bind: R_BindScene,
+  bind: rBindScene,
   init() {
     // gl_rmisc.c R_Init: registers the model uploader (GL_ModelUpload_Init),
     // the renderer cvars and commands, and builds the scene and camera.
@@ -110,7 +110,7 @@ const renderer: Renderer = {
     partCapFrame(maxfps, hold, now);
   },
   renderView(frame) {
-    rPushDlights(frame, r_bound.r_world);
+    rPushDlights(frame, rBound.rWorld);
     rRenderView();
   },
   endFrame(frame) {

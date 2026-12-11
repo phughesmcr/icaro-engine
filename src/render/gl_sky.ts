@@ -4,7 +4,7 @@
 // gl_rmain.ts draws it behind the sky surfaces.
 //
 // Not in WinQuake: id's GLQuake draws only the scrolling sky (gl_warp.c).
-// The skyfog part of skyNewMap is Sky_ParseSkyfog in gl_fog.ts, and the
+// The skyfog part of skyNewMap is skyParseSkyfog in gl_fog.ts, and the
 // scrolling sky is drawn by rDrawSkyChain in gl_skychain.ts, which also draws
 // the box: Ironwail's cubemap path (R_DrawBrushModels_SkyCubemap) samples the
 // box on the sky surfaces themselves.
@@ -32,9 +32,9 @@ import { cmdAddCommand, cmdArgc, cmdArgv } from "../core/console/cmd.ts";
 import {} from "../core/console/cvar.ts";
 import { urlCfgAssetPathIsSafe } from "../platform/sys.ts";
 import {
-  Image_FindExternal,
-  Image_LoadExternal,
-  type image_t,
+  type DecodedImage,
+  imageFindExternal,
+  imageLoadExternal,
 } from "../core/draw/image.ts";
 
 const suf = ["rt", "bk", "lf", "ft", "up", "dn"];
@@ -80,7 +80,7 @@ function skySkyBoxFilename(name: string, i: number): string {
  */
 export function skyLoadSkyBoxFaces(
   name: string,
-  data: readonly (image_t | null)[],
+  data: readonly (DecodedImage | null)[],
 ): SkyBoxFaces | null {
   let numloaded = 0;
   let samesize = 0;
@@ -154,7 +154,7 @@ function skyFreeSkyBox(sky: SkyBox | null): void {
 /** The end of skyLoadSkyBox, once the faces are available */
 function skyInstallSkyBox(
   name: string,
-  images: readonly (image_t | null)[],
+  images: readonly (DecodedImage | null)[],
 ): void {
   const loaded = skyLoadSkyBoxFaces(name, images);
   if (loaded === null) {
@@ -207,11 +207,11 @@ export function skyLoadSkyBox(name: string): Promise<void> {
   skybox = null;
 
   const serial = skyboxSerial;
-  const reads: Promise<image_t | null>[] = new Array(6);
+  const reads: Promise<DecodedImage | null>[] = new Array(6);
   for (let i = 0; i < 6; i++) {
     const stem = skySkyBoxFilename(name, i);
     // a targa the search path doesn't know of is still asked for by name
-    reads[i] = Image_LoadExternal(Image_FindExternal(stem) ?? stem + ".tga");
+    reads[i] = imageLoadExternal(imageFindExternal(stem) ?? stem + ".tga");
   }
 
   return Promise.all(reads).then((images) => {
@@ -391,7 +391,7 @@ function skyVectorAngles(
 }
 
 /**
- * The skybox part: r_skyfog is registered by Fog_Init (gl_fog.ts)
+ * The skybox part: r_skyfog is registered by fogInit (gl_fog.ts)
  * @see Ironwail Quake/gl_sky.c Sky_Init
  */
 export function skyInit(): void {

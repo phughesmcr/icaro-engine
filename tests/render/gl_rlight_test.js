@@ -15,7 +15,7 @@ const engine_defs = await import("../../src/core/common/engine_defs.ts");
 const cl_frame = await import("../../src/core/client/cl_frame.ts");
 const THREE = await import("three");
 const { cl, clDlights } = await import("../../src/core/client/client.ts");
-const { r_origin } = await import("../../src/core/draw/render.ts");
+const { rOrigin } = await import("../../src/core/draw/render.ts");
 const { TR_BindClient, clFrame, clWorld } = await import(
   "../support/render_bind.js"
 );
@@ -50,7 +50,7 @@ Deno.test("dynamic lights add their proximity blend to the displayed overlay", (
   const oldBlend = new Float32Array(clFrame.vBlend);
   const oldFlashblend = glquake.gl_flashblend.value;
   const oldTime = cl.time;
-  const oldOrigin = new Float32Array(r_origin);
+  const oldOrigin = new Float32Array(rOrigin);
   const oldLights = clDlights.map((light) => ({
     die: light.die,
     radius: light.radius,
@@ -63,7 +63,7 @@ Deno.test("dynamic lights add their proximity blend to the displayed overlay", (
 
     glquake.gl_flashblend.value = 1;
     cl.time = 10;
-    r_origin.fill(0);
+    rOrigin.fill(0);
     clFrame.vBlend.fill(0);
     for (const light of clDlights) {
       light.die = 0;
@@ -114,7 +114,7 @@ Deno.test("dynamic lights add their proximity blend to the displayed overlay", (
     clFrame.vBlend.set(oldBlend);
     glquake.gl_flashblend.value = oldFlashblend;
     cl.time = oldTime;
-    r_origin.set(oldOrigin);
+    rOrigin.set(oldOrigin);
     for (let i = 0; i < clDlights.length; i++) {
       clDlights[i].die = oldLights[i].die;
       clDlights[i].radius = oldLights[i].radius;

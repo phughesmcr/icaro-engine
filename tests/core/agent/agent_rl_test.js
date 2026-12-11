@@ -29,8 +29,8 @@ import { EDICT_NUM, prGetString } from "../../../src/core/progs/progs.ts";
 import { sv } from "../../../src/core/server/server.ts";
 import { svLinkEdict } from "../../../src/core/server/world.ts";
 import { clState } from "../../../src/core/client/cl_state.ts";
-import { scr_state } from "../../../src/core/draw/scr_state.ts";
-import { r_refdef } from "../../../src/core/draw/render.ts";
+import { scrState } from "../../../src/core/draw/scr_state.ts";
+import { rRefdef } from "../../../src/core/draw/render.ts";
 import { GD_MAPS } from "../../../gamedata/game_data.ts";
 import { game_client_state } from "../../../src/core/game/game_client.ts";
 import { quakeClientGame } from "../../../src/games/quake/cl_game.ts";
@@ -486,12 +486,12 @@ function counting_renderer(count) {
     particles: sink,
     session: sink,
     feedback: {
-      r_origin: new Float32Array(3),
+      rOrigin: new Float32Array(3),
       vpn: new Float32Array(3),
       vright: new Float32Array(3),
       vup: new Float32Array(3),
       rFrameCount: 0,
-      gpu_status: 0,
+      gpuStatus: 0,
     },
     beginView: () => 0,
     renderView: () => {},
@@ -519,7 +519,7 @@ Deno.test({
       await Agent_Step({}, 4, { render: false });
       await Agent_RLStep(NOOP, 4, { render: false });
       assert(count.frames === 4, "skipped tics drew: " + count.frames);
-      assert(scr_state.scr_skipdraw === false, "left skipping");
+      assert(scrState.scrSkipdraw === false, "left skipping");
       await Agent_RLStep(NOOP, 2);
       assert(count.frames === 6, "drawing again: " + count.frames);
 
@@ -546,19 +546,19 @@ Deno.test({
     assert(/browser's renderer/.test(error), "headless: " + error);
 
     const count = { frames: 0, reads: [] };
-    const { width, height } = r_refdef.vrect;
+    const { width, height } = rRefdef.vrect;
     clState.clRenderer = counting_renderer(count);
     try {
-      r_refdef.vrect.width = 640;
-      r_refdef.vrect.height = 480;
+      rRefdef.vrect.width = 640;
+      rRefdef.vrect.height = 480;
       const b = await Agent_ViewBuffers();
       assert(b.width === 84 && b.height === 63, "aspect: " + b.height);
       assert(count.reads.length === 2 && count.frames === 2, "retried");
       await Agent_ViewBuffers(1, 1e6);
       assert(count.reads.at(-1).join() === "16,1920", "clamped");
     } finally {
-      r_refdef.vrect.width = width;
-      r_refdef.vrect.height = height;
+      rRefdef.vrect.width = width;
+      rRefdef.vrect.height = height;
       clState.clRenderer = null;
     }
   },

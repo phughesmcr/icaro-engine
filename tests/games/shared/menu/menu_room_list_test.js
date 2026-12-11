@@ -93,8 +93,8 @@ TC_BindClient({
   netMultiplayerAvailable: () => true,
   netLobbyServer: () => sys.sysLobbyURL(),
   netLobbyJoinURL: (lobby, roomId) => sys.sysConnectURL(lobby, roomId, null),
-  Draw_CachePic: () => ({ width: 0, height: 0 }),
-  Draw_Character: (_x, _y, num) => {
+  drawCachePic: () => ({ width: 0, height: 0 }),
+  drawCharacter: (_x, _y, num) => {
     drawn += String.fromCharCode(num & 127);
   },
 });
@@ -134,7 +134,7 @@ const joinGlobals = () => ({
   },
   history: { replaceState: () => {} },
   WebTransport: class {},
-  window: { devicePixelRatio: 1 }, // read by Draw_SetCanvasScale in M_Draw
+  window: { devicePixelRatio: 1 }, // read by drawSetCanvasScale in M_Draw
 });
 
 // Press Enter on the room list and return the room id that reached `connect`.
@@ -220,8 +220,8 @@ stateTest(
 
 // Tap row i of the room list (rows start at menu y 52, 12 apart).
 function tapRoom(i) {
-  const w = draw.Draw_GetVirtualWidth();
-  const h = draw.Draw_GetVirtualHeight();
+  const w = draw.drawGetVirtualWidth();
+  const h = draw.drawGetVirtualHeight();
   const x = 160 + (w - 320) / 2;
   const y = 58 + i * 12 + (h - 200) / 2;
   menu_dispatch.M_TouchInput(x, y, w, h, true);

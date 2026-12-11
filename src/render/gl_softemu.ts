@@ -18,7 +18,7 @@ import {
   glCreateSoftEmuLutMaterial,
   type SoftEmuLutMaterial,
 } from "./gl_materials.ts";
-import { r_bound } from "../core/draw/r_bind.ts";
+import { rBound } from "../core/draw/r_bind.ts";
 
 /** Ironwail r_softemu (gl_texmgr.c): 0 to 3, see above. Archived. */
 export const r_softemu = {
@@ -209,9 +209,9 @@ export function rSoftEmuLookupTable(
   renderer: RendererLike,
   softemu: number,
 ): THREE.Texture {
-  const cl = r_bound.r_world;
-  const inMapWithoutLit = r_bound.r_frame !== null &&
-    r_bound.r_frame.signon === true &&
+  const cl = rBound.rWorld;
+  const inMapWithoutLit = rBound.rFrame !== null &&
+    rBound.rFrame.signon === true &&
     cl !== null && cl.worldmodel !== null &&
     cl.worldmodel.litfile !== true;
   const metric = rSoftEmuMetric(

@@ -3,7 +3,7 @@
 //
 // WebGL context loss/restore and WebGPU device loss handling. The browser may
 // drop the GPU context/device at any time (GPU reset, a phone backgrounding the
-// tab, too many contexts). While lost, SCR_UpdateScreen asks glContextLost()
+// tab, too many contexts). While lost, scrUpdateScreen asks glContextLost()
 // and skips drawing so the engine keeps running (network, sound, game) without
 // calling the renderer on a dead context/device.
 //
@@ -12,7 +12,7 @@
 // registered renderer modules (gl_lightmap, gl_screenwarp, gl_gamma, gl_softemu)
 // to rebuild their render targets and upload state.
 //
-// glContextLossInit is called from SCR_Init. This module touches neither
+// glContextLossInit is called from scrInit. This module touches neither
 // window nor document: it uses the renderer and its canvas.
 
 import {

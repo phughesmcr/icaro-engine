@@ -32,8 +32,8 @@ function withMenu(fn) {
     keys.keyInit();
     menu.M_Init();
 
-    const w = draw.Draw_GetVirtualWidth();
-    const h = draw.Draw_GetVirtualHeight();
+    const w = draw.drawGetVirtualWidth();
+    const h = draw.drawGetVirtualHeight();
     // Move the mouse to a point in the 320x200 menu space
     const move = (vx, vy) =>
       menu_dispatch.M_Mousemove(vx + (w - 320) / 2, vy + (h - 200) / 2, w, h);
@@ -288,8 +288,8 @@ Deno.test("key binding menu scrolls and has the weapon rows", () => {
 
     // Tapping the "more" row below the list scrolls a page
     keysSelect(move, 0);
-    const w = draw.Draw_GetVirtualWidth();
-    const h = draw.Draw_GetVirtualHeight();
+    const w = draw.drawGetVirtualWidth();
+    const h = draw.drawGetVirtualHeight();
     menu_dispatch.M_TouchInput(
       100 + (w - 320) / 2,
       48 + 18 * 8 + 4 + (h - 200) / 2,
@@ -337,20 +337,20 @@ Deno.test("key binding menu scrolls and has the weapon rows", () => {
 
 Deno.test("scr_showfps and scr_clock format as QuakeSpasm does", () => {
   assertEqual(
-    screen.SCR_FormatFPS(59.6),
+    screen.scrFormatFPS(59.6),
     "  60 fps",
     "%4.0f pads to four columns",
   );
-  assertEqual(screen.SCR_FormatFPS(0), "   0 fps", "zero");
+  assertEqual(screen.scrFormatFPS(0), "   0 fps", "zero");
   assertEqual(
-    screen.SCR_FormatFPS(12345.2),
+    screen.scrFormatFPS(12345.2),
     "12345 fps",
     "wider than four columns",
   );
 
-  assertEqual(screen.SCR_FormatClock(0), "0:00", "start of the level");
-  assertEqual(screen.SCR_FormatClock(65.9), "1:05", "seconds are truncated");
-  assertEqual(screen.SCR_FormatClock(3600), "60:00", "minutes keep counting");
+  assertEqual(screen.scrFormatClock(0), "0:00", "start of the level");
+  assertEqual(screen.scrFormatClock(65.9), "1:05", "seconds are truncated");
+  assertEqual(screen.scrFormatClock(3600), "60:00", "minutes keep counting");
 });
 
 Deno.test("r_waterwarp 1 warps in water, slime, lava or when forced", () => {

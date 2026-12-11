@@ -26,7 +26,7 @@ const {
 } = await import("../../../src/core/client/view.ts");
 const { vBlend } = await import("../../../src/core/client/cl_frame.ts");
 const sbar = await import("../../../src/games/quake/sbar.ts");
-const { Draw_GetVirtualWidth, Draw_GetVirtualHeight } = await import(
+const { drawGetVirtualWidth, drawGetVirtualHeight } = await import(
   "../../../src/core/draw/gl_draw.ts"
 );
 const { CSHIFT_DAMAGE, NUM_CSHIFTS } = await import(
@@ -46,7 +46,7 @@ const { cl, cls } = client;
 
 const { sv } = await import("../../../src/core/server/server.ts");
 
-const { r_refdef } = await import("../../../src/core/draw/render.ts");
+const { rRefdef } = await import("../../../src/core/draw/render.ts");
 
 const { cvarFindVar, cvarSet } = await import(
   "../../../src/core/console/cvar.ts"
@@ -62,7 +62,7 @@ const { clSetPlayerInfo, clGetPredictedPlayer } = await import(
   "../../../src/core/client/cl_pred.ts"
 );
 
-const { R_AddEfrags, R_Efrag_Init } = await import(
+const { rAddEfrags, rEfragInit } = await import(
   "../../../src/core/draw/gl_refrag.ts"
 );
 
@@ -125,8 +125,8 @@ Deno.test("Chase_Update stops the camera at a wall", () => {
   const saved = {
     worldmodel: cl.worldmodel,
     viewangles: Float32Array.from(cl.viewangles),
-    vieworg: Float32Array.from(r_refdef.vieworg),
-    refangles: Float32Array.from(r_refdef.viewangles),
+    vieworg: Float32Array.from(rRefdef.vieworg),
+    refangles: Float32Array.from(rRefdef.viewangles),
   };
 
   try {
@@ -134,26 +134,26 @@ Deno.test("Chase_Update stops the camera at a wall", () => {
     cl.viewangles.fill(0);
 
     cl.worldmodel = { hulls: [wallHull(-1000)] };
-    r_refdef.vieworg.fill(0);
+    rRefdef.vieworg.fill(0);
     chaseUpdate();
-    assertNear(r_refdef.vieworg[0], -100, 1e-4, "open camera x");
-    assertNear(r_refdef.vieworg[2], 16, 1e-4, "open camera z");
+    assertNear(rRefdef.vieworg[0], -100, 1e-4, "open camera x");
+    assertNear(rRefdef.vieworg[2], 16, 1e-4, "open camera z");
 
     cl.worldmodel = { hulls: [wallHull(-64)] };
-    r_refdef.vieworg.fill(0);
+    rRefdef.vieworg.fill(0);
     chaseUpdate();
     // svRecursiveHullCheck stops DIST_EPSILON in front of the plane
-    assertNear(r_refdef.vieworg[0], -64 + 0.03125, 1e-3, "walled camera x");
+    assertNear(rRefdef.vieworg[0], -64 + 0.03125, 1e-3, "walled camera x");
     assertEqual(
-      r_refdef.vieworg[2] > 0 && r_refdef.vieworg[2] < 16,
+      rRefdef.vieworg[2] > 0 && rRefdef.vieworg[2] < 16,
       true,
       "walled camera z on the trace",
     );
   } finally {
     cl.worldmodel = saved.worldmodel;
     cl.viewangles.set(saved.viewangles);
-    r_refdef.vieworg.set(saved.vieworg);
-    r_refdef.viewangles.set(saved.refangles);
+    rRefdef.vieworg.set(saved.vieworg);
+    rRefdef.viewangles.set(saved.refangles);
   }
 });
 
@@ -164,8 +164,8 @@ Deno.test("chase_right moves the chase camera to the player's right", () => {
     chaseRight: chase_right.string,
     worldmodel: cl.worldmodel,
     viewangles: Float32Array.from(cl.viewangles),
-    vieworg: Float32Array.from(r_refdef.vieworg),
-    refangles: Float32Array.from(r_refdef.viewangles),
+    vieworg: Float32Array.from(rRefdef.vieworg),
+    refangles: Float32Array.from(rRefdef.viewangles),
   };
 
   try {
@@ -173,15 +173,15 @@ Deno.test("chase_right moves the chase camera to the player's right", () => {
     // looking along +x, where the player's right is -y
     cl.viewangles.fill(0);
     cl.worldmodel = null;
-    r_refdef.vieworg.fill(0);
+    rRefdef.vieworg.fill(0);
     chaseUpdate();
-    assertNear(r_refdef.vieworg[1], -16, 1e-4, "camera y");
+    assertNear(rRefdef.vieworg[1], -16, 1e-4, "camera y");
   } finally {
     cvarSetValue("chase_right", Number(saved.chaseRight));
     cl.worldmodel = saved.worldmodel;
     cl.viewangles.set(saved.viewangles);
-    r_refdef.vieworg.set(saved.vieworg);
-    r_refdef.viewangles.set(saved.refangles);
+    rRefdef.vieworg.set(saved.vieworg);
+    rRefdef.viewangles.set(saved.refangles);
   }
 });
 
@@ -195,11 +195,11 @@ Deno.test("efrags are allocated on demand once the pool is used up", () => {
   };
 
   try {
-    R_Efrag_Init(cl);
+    rEfragInit(cl);
     cl.worldmodel = { nodes: [leaf] };
     cl.freeEfrags = null;
 
-    R_AddEfrags(ent);
+    rAddEfrags(ent);
 
     assertEqual(
       ent.efrag !== null && ent.efrag.entity === ent,
@@ -234,8 +234,8 @@ Deno.test("stair smoothing is skipped in noclip", () => {
     viewheight: cl.viewheight,
     origin: Float32Array.from(ent.origin),
     flags: pplayer !== null ? pplayer.flags : 0,
-    vieworg: Float32Array.from(r_refdef.vieworg),
-    refangles: Float32Array.from(r_refdef.viewangles),
+    vieworg: Float32Array.from(rRefdef.vieworg),
+    refangles: Float32Array.from(rRefdef.viewangles),
   };
   const setNoclip = (flags) =>
     clSetPlayerInfo(
@@ -261,7 +261,7 @@ Deno.test("stair smoothing is skipped in noclip", () => {
     ent.origin[2] = 10;
     cl.onground = true;
     view.vCalcRefdef();
-    return 10 + cl.viewheight - r_refdef.vieworg[2];
+    return 10 + cl.viewheight - rRefdef.vieworg[2];
   };
 
   try {
@@ -285,8 +285,8 @@ Deno.test("stair smoothing is skipped in noclip", () => {
     cl.oldtime = saved.oldtime;
     cl.viewheight = saved.viewheight;
     ent.origin.set(saved.origin);
-    r_refdef.vieworg.set(saved.vieworg);
-    r_refdef.viewangles.set(saved.refangles);
+    rRefdef.vieworg.set(saved.vieworg);
+    rRefdef.viewangles.set(saved.refangles);
   }
 });
 
@@ -307,14 +307,14 @@ Deno.test("QuakeSpasm r_viewmodel_quake 0 drops id's gun height fudge", () => {
     oldtime: cl.oldtime,
     viewheight: cl.viewheight,
     origin: Float32Array.from(ent.origin),
-    vieworg: Float32Array.from(r_refdef.vieworg),
-    refangles: Float32Array.from(r_refdef.viewangles),
+    vieworg: Float32Array.from(rRefdef.vieworg),
+    refangles: Float32Array.from(rRefdef.viewangles),
     viewsize: scr_viewsize.value,
   };
 
   const gunZ = () => {
     view.vCalcRefdef();
-    return cl.viewent.origin[2] - r_refdef.vieworg[2];
+    return cl.viewent.origin[2] - rRefdef.vieworg[2];
   };
 
   try {
@@ -341,8 +341,8 @@ Deno.test("QuakeSpasm r_viewmodel_quake 0 drops id's gun height fudge", () => {
     cl.oldtime = saved.oldtime;
     cl.viewheight = saved.viewheight;
     ent.origin.set(saved.origin);
-    r_refdef.vieworg.set(saved.vieworg);
-    r_refdef.viewangles.set(saved.refangles);
+    rRefdef.vieworg.set(saved.vieworg);
+    rRefdef.viewangles.set(saved.refangles);
   }
 });
 
@@ -384,32 +384,32 @@ Deno.test("intermission screen is centred and the status bar is hidden", () => {
   try {
     restoreCl = TC_Set(cl, fakeCl);
     TC_BindClient({
-      Draw_Pic: record,
-      Draw_TransPic: record,
-      Draw_Character: () => pics.push({ name: "char" }),
-      Draw_Fill: () => pics.push({ name: "fill" }),
-      Draw_CachePic: (name) => ({ name, width: 0, height: 0 }),
+      drawPic: record,
+      drawTransPic: record,
+      drawCharacter: () => pics.push({ name: "char" }),
+      drawFill: () => pics.push({ name: "fill" }),
+      drawCachePic: (name) => ({ name, width: 0, height: 0 }),
     });
 
     sbar.Sbar_IntermissionOverlay();
     const complete = pics.find((p) => p.name === "gfx/complete.lmp");
     assertEqual(
       complete.x,
-      ((Draw_GetVirtualWidth() - 320) >> 1) + 64,
+      ((drawGetVirtualWidth() - 320) >> 1) + 64,
       "complete.lmp x",
     );
     assertEqual(
       complete.y,
-      ((Draw_GetVirtualHeight() - 200) >> 1) + 24,
+      ((drawGetVirtualHeight() - 200) >> 1) + 24,
       "complete.lmp y",
     );
 
     pics.length = 0;
-    sbar_state.sb_lines = 48;
+    sbar_state.sbLines = 48;
     sbar.Sbar_Draw();
     assertEqual(pics.length, 0, "Sbar_Draw draws nothing during intermission");
   } finally {
-    sbar_state.sb_lines = 0;
+    sbar_state.sbLines = 0;
     restoreCl();
     TC_BindClient();
     if (!hadWindow) delete globalThis.window;

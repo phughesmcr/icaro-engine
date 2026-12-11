@@ -8,14 +8,14 @@ import {
   lookstrafe,
 } from "../../../core/client/cl_shared.ts";
 import { m_pitch, sensitivity } from "../../../core/client/cl_main.ts";
-import { SCR_ModalMessage } from "../../../core/draw/gl_screen.ts";
+import { scrModalMessage } from "../../../core/draw/gl_screen.ts";
 import { scr_viewsize } from "../../../core/draw/scr_state.ts";
 import { bgmvolume, volume } from "../../../core/sound/sound.ts";
 import { v_gamma } from "../../../core/client/view.ts";
 import { cbufAddText } from "../../../core/console/cmd.ts";
 import { conToggleConsoleF } from "../../../core/console/console.ts";
 import { cvarSetValue, cvarVariableValue } from "../../../core/console/cvar.ts";
-import { GL_LINEAR, gl_texfilter } from "../../../core/draw/gl_texfilter.ts";
+import { GL_LINEAR, glTexFilter } from "../../../core/draw/gl_texfilter.ts";
 import { hostTiming } from "../../../core/host/host_state.ts";
 import {
   K_DOWNARROW,
@@ -64,7 +64,7 @@ function M_AdjustSliders(dir: number) {
     case 3: // texture filtering (port addition): flips the gl_texturemode
       // command between GLQuake's default and a nearest-texel mode
       cbufAddText(
-        gl_texfilter.gl_filter_max === GL_LINEAR ?
+        glTexFilter.glFilterMax === GL_LINEAR ?
           "gl_texturemode GL_NEAREST_MIPMAP_LINEAR\n" :
           "gl_texturemode GL_LINEAR_MIPMAP_NEAREST\n",
       );
@@ -175,7 +175,7 @@ const optionsRows: readonly OptionsRow[] = [
   {
     id: "options.texture_filtering",
     label: "     Texture Filtering",
-    on: () => gl_texfilter.gl_filter_max === GL_LINEAR,
+    on: () => glTexFilter.glFilterMax === GL_LINEAR,
   },
   {
     id: "options.screen_size",
@@ -250,8 +250,8 @@ export function M_Menu_Options_f(): void {
 }
 
 function M_Options_Draw() {
-  M_DrawTransPic(16, 4, qc_services.Draw_CachePic(menu_game.pics.plaque));
-  const p = qc_services.Draw_CachePic(menu_game.pics.options);
+  M_DrawTransPic(16, 4, qc_services.drawCachePic(menu_game.pics.plaque));
+  const p = qc_services.drawCachePic(menu_game.pics.options);
   M_DrawPic((320 - (p !== null ? p.width : 0)) / 2, 4, p);
 
   for (let i = 0; i < OPTIONS_ITEMS; i++) {
@@ -275,7 +275,7 @@ function M_Options_Draw() {
 // run (host.ts Host_ExecFilter). C's prompt also gives up after 15 s.
 function M_Options_ResetDefaults() {
   menu_state.m_modal_time = hostTiming.realtime;
-  SCR_ModalMessage(
+  scrModalMessage(
     "This will reset all controls\nand stored cvars. Continue? (y/n)\n",
     function (yes) {
       if (yes) {

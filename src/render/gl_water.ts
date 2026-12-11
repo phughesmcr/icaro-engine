@@ -42,7 +42,7 @@ import {
 } from "../core/model/mod_types.ts";
 import { ComParser } from "../core/common/common.ts";
 import { rState } from "./r_state.ts";
-import { r_bound } from "../core/draw/r_bind.ts";
+import { rBound } from "../core/draw/r_bind.ts";
 import type { MeshBasicNodeMaterial } from "three/webgpu";
 import {
   rClock,
@@ -92,7 +92,7 @@ export function rIsLitTurb(s: MSurface): boolean {
 
 /** QuakeSpasm/Ironwail R_DrawBrushModels_Water's choice of program */
 export function rLitWaterActive(): boolean {
-  const cl = r_bound.r_world;
+  const cl = rBound.rWorld;
   return cl !== null && cl.worldmodel != null &&
     cl.worldmodel.haslitwater === true && r_litwater.value !== 0;
 }
@@ -242,9 +242,7 @@ function rParseWorldspawn(worldmodel: Model | null): void {
 }
 
 function rUpdateLiquidAlpha(): void {
-  const worldmodel = r_bound.r_world !== null ?
-    r_bound.r_world.worldmodel :
-    null;
+  const worldmodel = rBound.rWorld !== null ? rBound.rWorld.worldmodel : null;
   if (worldmodel !== _liquidAlphaWorld) {
     _liquidAlphaWorld = worldmodel;
     rParseWorldspawn(worldmodel);

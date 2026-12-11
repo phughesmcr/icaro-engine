@@ -20,8 +20,8 @@ import { type Cvar } from "../console/cvar_registry.ts";
 import { inSetAgentDriven } from "../../platform/ports/input_port.ts";
 import { hostFrame } from "../host/host.ts";
 import { conSetAgentHook } from "../console/console.ts";
-import { SCR_SetAgentHook } from "../draw/gl_screen.ts";
-import { scr_state } from "../draw/scr_state.ts";
+import { scrSetAgentHook } from "../draw/gl_screen.ts";
+import { scrState } from "../draw/scr_state.ts";
 import { sv } from "../server/server.ts";
 import { clClampPitch } from "../client/cl_input.ts";
 import {
@@ -124,7 +124,7 @@ export function Agent_Attach(mode: string = "realtime"): AgentMode {
   }
 
   conSetAgentHook(Agent_ConsoleHook);
-  SCR_SetAgentHook(Agent_CenterHook);
+  scrSetAgentHook(Agent_CenterHook);
 
   if (mode === "lockstep" && agent_state.mode !== "lockstep") {
     // Set the fields directly: cvarSet would save the archived
@@ -160,7 +160,7 @@ export function Agent_Detach(): void {
   Agent_ReleaseButtons();
   if (agent_state.mode === "lockstep") Agent_RestoreCvars();
   conSetAgentHook(null);
-  SCR_SetAgentHook(null);
+  scrSetAgentHook(null);
   agent_state.mode = "off";
   inSetAgentDriven(false);
   set_con_partial("");
@@ -341,10 +341,10 @@ export async function Agent_Rendering<T>(
   if (agent_state.mode !== "lockstep") {
     throw new Error('render: false needs lockstep mode: attach("lockstep")');
   }
-  scr_state.scr_skipdraw = true;
+  scrState.scrSkipdraw = true;
   try {
     return await step();
   } finally {
-    scr_state.scr_skipdraw = false;
+    scrState.scrSkipdraw = false;
   }
 }

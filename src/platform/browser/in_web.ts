@@ -853,7 +853,7 @@ function gpPollButtons(): void {
   // 10 LS, 11 RS, 12-15 D-pad.
   const inMenu = _keyDest() === key_menu;
   // In game the buttons send QuakeSpasm's and Ironwail's controller keys
-  // (gpGameKey). Menus, the console and SCR_ModalMessage keep the keyboard
+  // (gpGameKey). Menus, the console and scrModalMessage keep the keyboard
   // keys they navigate with, except while the keys menu waits for a key.
   gpInGame = _keyDest() === key_game && !keyModalActive();
   gpBindGrab = inMenu && inputPort.menuBindGrab();
@@ -1548,7 +1548,7 @@ function handleMouseDown(event: MouseEvent): void {
   // Ironwail: mouse buttons in menus are keys (MOUSE1 selects, MOUSE2
   // goes back, and both can be bound in Customize Controls). Ironwail's
   // in_sdl.c also calls M_Mousemove on button events, so the click acts on
-  // the row under the cursor. Touch mode and SCR_ModalMessage keep the tap
+  // the row under the cursor. Touch mode and scrModalMessage keep the tap
   // path below. M_Keydown ignores mouse keys when ui_mouse is 0.
   if (
     _keyDest() === key_menu && !touchMode && !pointerLocked &&

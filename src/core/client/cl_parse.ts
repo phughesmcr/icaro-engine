@@ -315,9 +315,9 @@ import {
   fteSyncItems,
 } from "./cl_fte.ts";
 import {
-  R_AddEfrags,
-  R_ClearLeafEfrags,
-  R_RemoveEfrags,
+  rAddEfrags,
+  rClearLeafEfrags,
+  rRemoveEfrags,
 } from "../draw/gl_refrag.ts";
 import { hostEndGame, hostError } from "../host/host.ts";
 import { localServer } from "../host/local_server.ts";
@@ -333,9 +333,9 @@ import { clDemoFetchFile, clGetMessage } from "./cl_demo.ts";
 import { cl_shownet } from "./cl_shared.ts";
 import { game_client_state } from "../game/game_client.ts";
 import {
-  Fog_FillFrame,
-  Fog_NewMap,
-  Fog_ParseServerMessage,
+  fogFillFrame,
+  fogNewMap,
+  fogParseServerMessage,
 } from "../draw/gl_fog.ts";
 import {
   sLocalSound,
@@ -350,9 +350,9 @@ import {
   cdAudioResume,
 } from "../../platform/ports/audio_port.ts";
 import {
-  Con_ClearLastCenterString,
-  Con_LogCenterPrint,
-  SCR_CenterPrint,
+  conClearLastCenterString,
+  conLogCenterPrint,
+  scrCenterPrint,
 } from "../draw/gl_screen.ts";
 import { hostState, hostTiming } from "../host/host_state.ts";
 import { comArgsState } from "../common/com_args_state.ts";
@@ -923,24 +923,24 @@ function clLoadPrecache(modelPrecache: string[], soundPrecache: string[]) {
   // johnfitz -- global fog in worldspawn (Ironwail gl_rmisc.c R_NewMap).
   // Client state since the Renderer port: filled before the warm-up so its
   // frame carries the map's fog (#346).
-  Fog_NewMap(cl.worldmodel);
+  fogNewMap(cl.worldmodel);
   if (clState.clRenderer !== null) {
     perfMark("map-newmap-start");
     clState.clRenderer.session.newMap(clWorld);
     perfMeasure("map-newmap", "map-newmap-start");
     // web-only: compile the level's shaders behind the plaque
-    Fog_FillFrame();
+    fogFillFrame();
     clState.clRenderer.session.warmup(clFrame);
   } else {
     // rNewMap's efrag clear, which a client with no renderer still needs
-    R_ClearLeafEfrags(cl.worldmodel);
+    rClearLeafEfrags(cl.worldmodel);
   }
 
   // Hunk_Check();
 
   hostState.noclipAnglehack = false;
 
-  Con_ClearLastCenterString(); //johnfitz
+  conClearLastCenterString(); //johnfitz
 }
 
 /**
@@ -2190,7 +2190,7 @@ export function clParseStatic(version: number): void { // Ironwail added the arg
 
   vectorCopy(ent.baseline.origin, ent.origin);
   vectorCopy(ent.baseline.angles, ent.angles);
-  R_AddEfrags(ent);
+  rAddEfrags(ent);
 }
 
 /** @see WinQuake/cl_parse.c CL_ParseStaticSound */
@@ -2491,8 +2491,8 @@ function clParseSvcPrint(_cmd: number) {
 function clParseSvcCenterprint(_cmd: number) {
   //johnfitz -- log centerprints to console
   const str = msgReadString();
-  SCR_CenterPrint(str);
-  Con_LogCenterPrint(str);
+  scrCenterPrint(str);
+  conLogCenterPrint(str);
 }
 
 function clParseSvcStufftext(_cmd: number) {
@@ -2689,7 +2689,7 @@ function clParseSvcBf(_cmd: number) {
 }
 
 function clParseSvcFog(_cmd: number) {
-  Fog_ParseServerMessage();
+  fogParseServerMessage();
 }
 
 function clParseSvcSpawnbaseline2(_cmd: number) {
@@ -2728,8 +2728,8 @@ function clParseSvcFinale(_cmd: number) {
   vid.recalcRefdef = true; // go to full screen
   //johnfitz -- log centerprints to console
   const str = msgReadString();
-  SCR_CenterPrint(str);
-  Con_LogCenterPrint(str);
+  scrCenterPrint(str);
+  conLogCenterPrint(str);
 }
 
 function clParseSvcCutscene(_cmd: number) {
@@ -2738,8 +2738,8 @@ function clParseSvcCutscene(_cmd: number) {
   vid.recalcRefdef = true; // go to full screen
   //johnfitz -- log centerprints to console
   const str = msgReadString();
-  SCR_CenterPrint(str);
-  Con_LogCenterPrint(str);
+  scrCenterPrint(str);
+  conLogCenterPrint(str);
 }
 
 function clParseSvcSellscreen(_cmd: number) {
@@ -2990,8 +2990,8 @@ function clParseStaticScale() {
   clStaticScalable = null;
   ent.baseline.scale = msgReadByte();
   ent.scale = ent.baseline.scale;
-  R_RemoveEfrags(ent);
-  R_AddEfrags(ent);
+  rRemoveEfrags(ent);
+  rAddEfrags(ent);
 }
 
 // used by the 2021 re-release (Ironwail cl_parse.c). Ironwail hands the id

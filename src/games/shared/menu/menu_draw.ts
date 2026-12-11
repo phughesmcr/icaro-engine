@@ -5,9 +5,9 @@
 import { URL_SAFE } from "../../../platform/trust.ts";
 import { touchMenuShown } from "../../../platform/ports/input_port.ts";
 import {
-  Draw_GetVirtualHeight,
-  Draw_GetVirtualWidth,
-  Draw_SetCanvasScale,
+  drawGetVirtualHeight,
+  drawGetVirtualWidth,
+  drawSetCanvasScale,
 } from "../../../core/draw/gl_draw.ts";
 import { qc_services } from "../qc_services.ts";
 import type { ClientPic } from "../../../core/game/game_module.ts";
@@ -15,10 +15,10 @@ import type { ClientPic } from "../../../core/game/game_module.ts";
 // The virtual screen the menus are laid out on (the UI canvas)
 export const _vid = {
   get width() {
-    return Draw_GetVirtualWidth();
+    return drawGetVirtualWidth();
   },
   get height() {
-    return Draw_GetVirtualHeight();
+    return drawGetVirtualHeight();
   },
 };
 
@@ -35,7 +35,7 @@ export const scr_menuscale = {
 
 /**
  * Ironwail GL_SetCanvas( CANVAS_MENU ): CLAMP( 1, scr_menuscale, the most
- * that fits 320x200 ), for Draw_SetCanvasScale. 0 is the automatic scale.
+ * that fits 320x200 ), for drawSetCanvasScale. 0 is the automatic scale.
  *
  * Deviation (web-only, docs/mobile-roadmap.md B3): while the menu takes
  * taps (touchMenuShown), the automatic scale is the most that fits rather
@@ -49,12 +49,12 @@ export function M_MenuCanvasScale(): number {
   }
 
   // scale 1: the virtual screen is the physical one
-  Draw_SetCanvasScale(1);
+  drawSetCanvasScale(1);
   const max = Math.min(
-    Draw_GetVirtualWidth() / 320,
-    Draw_GetVirtualHeight() / 200,
+    drawGetVirtualWidth() / 320,
+    drawGetVirtualHeight() / 200,
   );
-  Draw_SetCanvasScale(0);
+  drawSetCanvasScale(0);
 
   const s = touchFit ? max : scr_menuscale.value;
   return s < 1 ? 1 : (s > max ? max : s);
@@ -64,7 +64,7 @@ export function M_MenuCanvasScale(): number {
 
 /** Draws one solid graphics character */
 export function M_DrawCharacter(cx: number, line: number, num: number): void {
-  qc_services.Draw_Character(
+  qc_services.drawCharacter(
     cx + ((_vid.width - 320) >> 1),
     line + ((_vid.height - 200) >> 1),
     num,
@@ -87,7 +87,7 @@ export function M_PrintWhite(cx: number, cy: number, str: string): void {
 
 export function M_DrawTransPic(x: number, y: number, pic: ClientPic): void {
   if (pic !== null) {
-    qc_services.Draw_TransPic(
+    qc_services.drawTransPic(
       x + ((_vid.width - 320) >> 1),
       y + ((_vid.height - 200) >> 1),
       pic,
@@ -103,7 +103,7 @@ export function M_DrawSubPic(
   srcH: number,
 ): void {
   if (pic !== null) {
-    qc_services.Draw_SubPic(
+    qc_services.drawSubPic(
       x + ((_vid.width - 320) >> 1),
       y + ((_vid.height - 200) >> 1),
       pic,
@@ -115,7 +115,7 @@ export function M_DrawSubPic(
 
 export function M_DrawPic(x: number, y: number, pic: ClientPic): void {
   if (pic !== null) {
-    qc_services.Draw_Pic(
+    qc_services.drawPic(
       x + ((_vid.width - 320) >> 1),
       y + ((_vid.height - 200) >> 1),
       pic,
@@ -129,7 +129,7 @@ export function M_DrawTransPicTranslate(
   pic: ClientPic,
 ): void {
   if (pic != null) {
-    qc_services.Draw_TransPicTranslate(
+    qc_services.drawTransPicTranslate(
       x + ((_vid.width - 320) >> 1),
       y + ((_vid.height - 200) >> 1),
       pic,
@@ -150,33 +150,33 @@ export function M_DrawTextBox(
   // draw left side
   cx = x;
   cy = y;
-  p = qc_services.Draw_CachePic("gfx/box_tl.lmp");
+  p = qc_services.drawCachePic("gfx/box_tl.lmp");
   M_DrawTransPic(cx, cy, p);
-  p = qc_services.Draw_CachePic("gfx/box_ml.lmp");
+  p = qc_services.drawCachePic("gfx/box_ml.lmp");
   for (n = 0; n < lines; n++) {
     cy += 8;
     M_DrawTransPic(cx, cy, p);
   }
 
-  p = qc_services.Draw_CachePic("gfx/box_bl.lmp");
+  p = qc_services.drawCachePic("gfx/box_bl.lmp");
   M_DrawTransPic(cx, cy + 8, p);
 
   // draw middle
   cx += 8;
   while (width > 0) {
     cy = y;
-    p = qc_services.Draw_CachePic("gfx/box_tm.lmp");
+    p = qc_services.drawCachePic("gfx/box_tm.lmp");
     M_DrawTransPic(cx, cy, p);
-    p = qc_services.Draw_CachePic("gfx/box_mm.lmp");
+    p = qc_services.drawCachePic("gfx/box_mm.lmp");
     for (n = 0; n < lines; n++) {
       cy += 8;
       if (n === 1) {
-        p = qc_services.Draw_CachePic("gfx/box_mm2.lmp");
+        p = qc_services.drawCachePic("gfx/box_mm2.lmp");
       }
       M_DrawTransPic(cx, cy, p);
     }
 
-    p = qc_services.Draw_CachePic("gfx/box_bm.lmp");
+    p = qc_services.drawCachePic("gfx/box_bm.lmp");
     M_DrawTransPic(cx, cy + 8, p);
     width -= 2;
     cx += 16;
@@ -184,15 +184,15 @@ export function M_DrawTextBox(
 
   // draw right side
   cy = y;
-  p = qc_services.Draw_CachePic("gfx/box_tr.lmp");
+  p = qc_services.drawCachePic("gfx/box_tr.lmp");
   M_DrawTransPic(cx, cy, p);
-  p = qc_services.Draw_CachePic("gfx/box_mr.lmp");
+  p = qc_services.drawCachePic("gfx/box_mr.lmp");
   for (n = 0; n < lines; n++) {
     cy += 8;
     M_DrawTransPic(cx, cy, p);
   }
 
-  p = qc_services.Draw_CachePic("gfx/box_br.lmp");
+  p = qc_services.drawCachePic("gfx/box_br.lmp");
   M_DrawTransPic(cx, cy + 8, p);
 }
 

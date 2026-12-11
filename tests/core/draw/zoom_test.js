@@ -22,7 +22,7 @@ const scr = await import("../../../src/core/draw/gl_screen.ts");
 const view = await import("../../../src/core/client/view.ts");
 const client = await import("../../../src/core/client/client.ts");
 const client_host = await import("../../../src/core/host/client_host.ts");
-const { r_refdef } = await import("../../../src/core/draw/render.ts");
+const { rRefdef } = await import("../../../src/core/draw/render.ts");
 const input = await import("../../../src/platform/browser/in_web.ts");
 const touch = await import("../../../src/platform/browser/touch/touch.ts");
 const { PITCH, YAW } = await import("../../../src/core/common/engine_defs.ts");
@@ -34,7 +34,7 @@ globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts reads it
 cmd.cbufInit();
 cmd.cmdInit();
 cl_main.clInit();
-scr.SCR_Init();
+scr.scrInit();
 
 function exec(text) {
   cmd.cbufAddText(text + "\n");
@@ -102,14 +102,14 @@ function withState(fn) {
 function step(dt) {
   cl.oldtime = cl.time;
   cl.time += dt;
-  scr.SCR_UpdateZoom();
-  scr.SCR_CalcRefdef();
+  scr.scrUpdateZoom();
+  scr.scrCalcRefdef();
 }
 
-// The fov cvar value the refdef was built from: SCR_CalcRefdef keeps
-// fov_y = CalcFov( fov, 4, 3 )
+// The fov cvar value the refdef was built from: scrCalcRefdef keeps
+// fovY = CalcFov( fov, 4, 3 )
 function baseFov() {
-  return 2 * Math.atan(Math.tan(r_refdef.fov_y * Math.PI / 360) * 4 / 3) *
+  return 2 * Math.atan(Math.tan(rRefdef.fovY * Math.PI / 360) * 4 / 3) *
     180 / Math.PI;
 }
 
@@ -361,8 +361,8 @@ Deno.test("releasing +mlook springs the view only without freelook", () => {
 Deno.test("running recentres the view only with lookspring (V_DriftPitch)", () => {
   withState(() => {
     const viewentity = cl.viewentity;
-    const vieworg = Float32Array.from(r_refdef.vieworg);
-    const refangles = Float32Array.from(r_refdef.viewangles);
+    const vieworg = Float32Array.from(rRefdef.vieworg);
+    const refangles = Float32Array.from(rRefdef.viewangles);
     try {
       cl.viewentity = 1;
       for (const [lookspring, drifting] of [["0", false], ["1", true]]) {
@@ -379,8 +379,8 @@ Deno.test("running recentres the view only with lookspring (V_DriftPitch)", () =
       }
     } finally {
       cl.viewentity = viewentity;
-      r_refdef.vieworg.set(vieworg);
-      r_refdef.viewangles.set(refangles);
+      rRefdef.vieworg.set(vieworg);
+      rRefdef.viewangles.set(refangles);
     }
   });
 });
@@ -485,7 +485,7 @@ Deno.test("SCR_UpdateScreen picks up a zoom change with no ramp running", () => 
     // wants a wad
     const frame = () => {
       try {
-        scr.SCR_UpdateScreen();
+        scr.scrUpdateScreen();
       } catch (_e) {
         // only the refdef matters
       }

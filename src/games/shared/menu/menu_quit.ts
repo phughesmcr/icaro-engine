@@ -2,7 +2,7 @@
 // the quit prompt
 
 import { cls } from "../../../core/client/client.ts";
-import { SCR_DrawYesNo, SCR_YesNoHit } from "../../../core/draw/gl_screen.ts";
+import { scrDrawYesNo, scrYesNoHit } from "../../../core/draw/gl_screen.ts";
 import { cbufAddText } from "../../../core/console/cmd.ts";
 import { hostTiming } from "../../../core/host/host_state.ts";
 import {
@@ -36,7 +36,7 @@ export const LAUNCHER_COMMAND = "menu_launcher";
 // QUIT MENU
 
 // Deliberate deviation (web-only input): the quit prompt offers a YES / NO
-// choice like SCR_ModalMessage's (see keys.ts keyBeginModal), so a gamepad
+// choice like scrModalMessage's (see keys.ts keyBeginModal), so a gamepad
 // or touch can answer it. It starts on NO.
 let m_quit_yes = false;
 const QUIT_YESNO_X = 160; // centre and top of the choice, in menu space
@@ -69,7 +69,7 @@ function M_Quit_Draw() {
     M_Print(64, 84, "  Are you sure you want");
     M_Print(64, 92, "  to quit? (Y/N)");
   }
-  SCR_DrawYesNo(
+  scrDrawYesNo(
     QUIT_YESNO_X + ((_vid.width - 320) >> 1),
     QUIT_YESNO_Y + ((_vid.height - 200) >> 1),
     m_quit_yes,
@@ -129,7 +129,7 @@ function M_Quit_Key(key: number) {
 
 // The choice under the mouse takes the selection
 function M_Quit_HoverAt(vx: number, vy: number) {
-  const choice = SCR_YesNoHit(vx, vy, QUIT_YESNO_X, QUIT_YESNO_Y);
+  const choice = scrYesNoHit(vx, vy, QUIT_YESNO_X, QUIT_YESNO_Y);
   if (choice >= 0) m_quit_yes = choice === 1;
 }
 
@@ -140,7 +140,7 @@ function M_Quit_Touch(vx: number, vy: number) {
     return;
   }
 
-  const choice = SCR_YesNoHit(vx, vy, QUIT_YESNO_X, QUIT_YESNO_Y);
+  const choice = scrYesNoHit(vx, vy, QUIT_YESNO_X, QUIT_YESNO_Y);
   if (choice === 1) {
     M_Quit_Key(121); // 'y'
   } else if (choice === 0) {

@@ -28,7 +28,7 @@ import {
 } from "./gl_materials.ts";
 import { ENTSCALE_DECODE, MAX_DLIGHTS } from "../core/common/engine_defs.ts";
 import { rMarkLights } from "./gl_rlight.ts";
-import { r_refdef } from "../core/draw/render.ts";
+import { rRefdef } from "../core/draw/render.ts";
 import { rCullBox } from "./gl_frustum.ts";
 import {
   GLPoly,
@@ -42,7 +42,7 @@ import {
 } from "../core/model/mod_types.ts";
 import { type Vec3Read, vectorMA } from "../core/common/mathlib.ts";
 import { rState } from "./r_state.ts";
-import { r_bound } from "../core/draw/r_bind.ts";
+import { rBound } from "../core/draw/r_bind.ts";
 import {
   rClock,
   rReadFrameClock,
@@ -128,7 +128,7 @@ export function rDrawBrushModel(e: RenderEntity): void {
   const time = rClock[0];
 
   // Calculate dynamic lighting for non-instanced brush models.
-  const cl = r_bound.r_frame;
+  const cl = rBound.rFrame;
   const clDlights = cl !== null ? cl.dlights : null;
   if (
     clmodel.firstmodelsurface !== 0 && gl_flashblend.value === 0 &&
@@ -514,9 +514,9 @@ function rDrawBrushSky(
   // units: the plane's distance is scaled instead)
   _brushSkyInverse.copy(rotation).invert();
   _brushSkyVec.set(
-    r_refdef.vieworg[0] - origin[0],
-    r_refdef.vieworg[1] - origin[1],
-    r_refdef.vieworg[2] - origin[2],
+    rRefdef.vieworg[0] - origin[0],
+    rRefdef.vieworg[1] - origin[1],
+    rRefdef.vieworg[2] - origin[2],
   ).applyQuaternion(_brushSkyInverse);
 
   let chain: SkySurface | null = null;

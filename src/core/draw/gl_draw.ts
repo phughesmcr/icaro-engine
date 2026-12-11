@@ -1,26 +1,26 @@
 /// <reference lib="dom" />
-// Origin: WinQuake/gl_draw.c; Ironwail Quake/gl_draw.c; Ironwail Quake/pr_cmds.c; Quakespasm-Spiked Quake/gl_draw.c
+// Origin: WinQuake/gl_draw.c; WinQuake/wad.h; QW/client/draw.c; Ironwail Quake/gl_draw.c; Ironwail Quake/pr_cmds.c; Quakespasm-Spiked Quake/gl_draw.c
 // GL 2D drawing functions
 // In browser port: uses a canvas 2D overlay context for HUD/menu/console drawing
 // The CSQC drawing functions follow Ironwail (3fa96fe) Quake/gl_draw.c and the
 // drawing builtins of Quake/pr_cmds.c
 
 import { conPrintf } from "../console/console.ts";
-import { TYP_QPIC, W_FindLumpinfo, W_GetLumpName } from "./wad.ts";
+import { TYP_QPIC, wFindLumpinfo, wGetLumpName } from "./wad.ts";
 import {
-  d8to24table as vid_d_8to24table,
+  d8to24table as vidD8to24table,
   vidGetPixelRatio,
   vidSetOverlayCanvasGetter,
 } from "../../platform/vid_state.ts";
 import { comEnsureFile, comFindFile } from "../pak/pak.ts";
-import { Canvas2D_DrawRestorable } from "./canvas2d.ts";
+import { canvas2dDrawRestorable } from "./canvas2d.ts";
 import {
-  DrawTint_Byte,
-  DrawTint_Clear,
-  DrawTint_Get,
-  DrawTint_Invalidate,
-  DrawTint_Pack,
-  DrawTint_Style,
+  drawTintByte,
+  drawTintClear,
+  drawTintGet,
+  drawTintInvalidate,
+  drawTintPack,
+  drawTintStyle,
 } from "./draw_tint.ts";
 import { cmdAddCommand, cmdArgc, cmdArgv } from "../console/cmd.ts";
 import { GLQUAKE_VERSION, VERSION } from "../common/engine_defs.ts";
@@ -31,42 +31,46 @@ import {
   GL_NEAREST,
   GL_NEAREST_MIPMAP_LINEAR,
   GL_NEAREST_MIPMAP_NEAREST,
-  gl_texfilter,
+  glTexFilter,
 } from "./gl_texfilter.ts";
 import { conState } from "../console/con_state.ts";
 import { game_client_state } from "../game/game_client.ts";
-import { Image_FindExternal, Image_LoadExternal } from "./image.ts";
-import { Image_LoadTGA, type image_t } from "./image.ts";
+import { imageFindExternal, imageLoadExternal } from "./image.ts";
+import { type DecodedImage, imageLoadTGA } from "./image.ts";
 
 /**
  * gl_draw.c qpic_t as the port keeps it: the pic's size and the canvas its
  * pixels were drawn to (null when there was no palette to draw them with).
+ * @see WinQuake/wad.h qpic_t
  */
-export interface qpic_t {
+export interface GLPic {
   width: number;
   height: number;
   canvas: HTMLCanvasElement | null;
-  /** No loader sets it; Draw_Pic draws it for a pic that has one */
+  /** No loader sets it; drawPic draws it for a pic that has one */
   imageData?: ImageData;
 }
 
 // Cached pics, by name. A Map: CSQC names the pics, and "constructor" must not
 // find Object's
-const cachepics = new Map<string, qpic_t>();
+const cachepics = new Map<string, GLPic>();
 
 // 2D overlay canvas
 let overlayCanvas: HTMLCanvasElement | null = null;
 let overlayCtx: CanvasRenderingContext2D | null = null;
 
 // Charset
-let char_canvas: HTMLCanvasElement | null = null;
+let charCanvas: HTMLCanvasElement | null = null;
 // gl_draw.c draw_chars: the conchars lump's palette indices, kept for
 // Draw_CharToConback. C turns its 0s into 255 in place; this copy is left
-// as loaded, and Draw_CharToConback skips both.
-let draw_chars: Uint8Array | null = null;
-let conback: qpic_t | null = null;
-let draw_disc: qpic_t | null = null;
-let draw_backtile: qpic_t | null = null;
+// as loaded, and drawCharToConback skips both.
+/** @see WinQuake/gl_draw.c draw_chars */
+let drawChars: Uint8Array | null = null;
+let conback: GLPic | null = null;
+/** @see WinQuake/gl_draw.c draw_disc */
+let drawDisc: GLPic | null = null;
+/** @see WinQuake/gl_draw.c draw_backtile */
+let drawBacktile: GLPic | null = null;
 
 // Quake palette (256 colors, initialized externally)
 /** @see WinQuake/host.c host_basepal */
@@ -90,7 +94,7 @@ let _textureModeChanged: (() => void) | null = null;
 
 // Target virtual height for 2D content (adjustable)
 // 240 gives a classic Quake feel, 480 gives smaller/more modern UI
-let scr_conheight = 240;
+let scrConHeight = 240;
 
 // Calculated scale factor (physical pixels per virtual pixel)
 let _uiScale = 1;
@@ -126,14 +130,14 @@ function _calculateUIScale() {
 
   // Calculate scale from physical pixels
   // Use floor to avoid fractional scaling (sharper pixels)
-  _uiScale = Math.max(1, Math.floor(physicalHeight / scr_conheight));
+  _uiScale = Math.max(1, Math.floor(physicalHeight / scrConHeight));
 
   // Ensure minimum 320px virtual width so Quake's menus fit
   while (_uiScale > 1 && Math.floor(physicalWidth / _uiScale) < 320) {
     _uiScale--;
   }
 
-  // A canvas scale (Draw_SetCanvasScale) sizes the virtual screen while it is set
+  // A canvas scale (drawSetCanvasScale) sizes the virtual screen while it is set
   const scale = _canvasScale > 0 ? _canvasScale : _uiScale;
   _virtualWidth = Math.ceil(physicalWidth / scale);
   _virtualHeight = Math.ceil(physicalHeight / scale);
@@ -144,23 +148,23 @@ function _calculateUIScale() {
  * Lower values = larger UI, higher values = smaller UI.
  * Minimum: 200, Maximum: physical screen height.
  */
-export function SCR_SetConHeight(height: number): void {
+export function scrSetConHeight(height: number): void {
   const dpr = vidGetPixelRatio();
   const physicalHeight = Math.floor(_realVid.height * dpr);
 
   // Clamp to reasonable range
-  scr_conheight = Math.max(200, Math.min(height, physicalHeight));
+  scrConHeight = Math.max(200, Math.min(height, physicalHeight));
   _calculateUIScale();
   _realVid.recalcRefdef = 1;
 }
 
 /** Get the current target virtual height. */
-export function SCR_GetConHeight(): number {
-  return scr_conheight;
+export function scrGetConHeight(): number {
+  return scrConHeight;
 }
 
 /** Get the current UI scale factor. */
-export function Draw_GetUIScale(): number {
+export function drawGetUIScale(): number {
   _calculateUIScale();
   return _uiScale;
 }
@@ -171,7 +175,7 @@ export function Draw_GetUIScale(): number {
  * in Ironwail Draw_GetCanvasTransform. Deviation: Ironwail defaults those cvars
  * to 1; here a value of 0 or less (the default) keeps the automatic _uiScale.
  */
-export function Draw_GetCanvasScale(value: number): number {
+export function drawGetCanvasScale(value: number): number {
   const saved = _canvasScale;
   _canvasScale = 0;
   _calculateUIScale();
@@ -186,16 +190,16 @@ export function Draw_GetCanvasScale(value: number): number {
 }
 
 /**
- * Draws with a canvas scale until reset with 0. Draw_GetVirtualWidth/Height
+ * Draws with a canvas scale until reset with 0. drawGetVirtualWidth/Height
  * and the overlay transform follow it, so code laid out from the virtual size
  * (sbar.ts, console.ts) needs no changes.
  */
-export function Draw_SetCanvasScale(value: number): void {
+export function drawSetCanvasScale(value: number): void {
   // a clip rectangle ends with its canvas: restoring it later would bring that
   // canvas's transform back too
-  Draw_ResetClipping();
+  drawResetClipping();
 
-  _canvasScale = value > 0 ? Draw_GetCanvasScale(value) : 0;
+  _canvasScale = value > 0 ? drawGetCanvasScale(value) : 0;
   _calculateUIScale();
 
   if (overlayCtx !== null) {
@@ -204,33 +208,33 @@ export function Draw_SetCanvasScale(value: number): void {
   }
 }
 
-// Draw_GetVirtualWidth / Draw_GetVirtualHeight
+// drawGetVirtualWidth / drawGetVirtualHeight
 //
 // Get the current virtual dimensions for 2D drawing.
 // Used by other modules instead of computing locally.
-export function Draw_GetVirtualWidth(): number {
+export function drawGetVirtualWidth(): number {
   _calculateUIScale();
   return _virtualWidth;
 }
 
-export function Draw_GetVirtualHeight(): number {
+export function drawGetVirtualHeight(): number {
   _calculateUIScale();
   return _virtualHeight;
 }
 
 /**
  * Console command to set the virtual UI height.
- * Usage: scr_conheight [height]
+ * Usage: scrConHeight [height]
  * Lower values = larger UI (240 = classic Quake size)
  * Higher values = smaller UI (480 = modern size)
  */
-function SCR_ConHeight_f() {
+function scrConHeightF() {
   if (cmdArgc() === 1) {
     // No argument - print current value
     _calculateUIScale();
     conPrintf(
       "scr_conheight is %d (virtual: %dx%d, scale: %dx)\n",
-      scr_conheight,
+      scrConHeight,
       _virtualWidth,
       _virtualHeight,
       _uiScale,
@@ -244,7 +248,7 @@ function SCR_ConHeight_f() {
     return;
   }
 
-  SCR_SetConHeight(val);
+  scrSetConHeight(val);
   _calculateUIScale();
   conPrintf(
     "UI scale: %dx (virtual: %dx%d)\n",
@@ -254,10 +258,10 @@ function SCR_ConHeight_f() {
   );
 }
 
-/** Increase UI size (decrease scr_conheight). */
-function SCR_UIScaleUp_f() {
+/** Increase UI size (decrease scrConHeight). */
+function scrUIScaleUpF() {
   // Decrease conheight by ~40 (makes UI bigger)
-  SCR_SetConHeight(scr_conheight - 40);
+  scrSetConHeight(scrConHeight - 40);
   _calculateUIScale();
   conPrintf(
     "UI scale: %dx (virtual: %dx%d)\n",
@@ -267,10 +271,10 @@ function SCR_UIScaleUp_f() {
   );
 }
 
-/** Decrease UI size (increase scr_conheight). */
-function SCR_UIScaleDown_f() {
+/** Decrease UI size (increase scrConHeight). */
+function scrUIScaleDownF() {
   // Increase conheight by ~40 (makes UI smaller)
-  SCR_SetConHeight(scr_conheight + 40);
+  scrSetConHeight(scrConHeight + 40);
   _calculateUIScale();
   conPrintf(
     "UI scale: %dx (virtual: %dx%d)\n",
@@ -306,12 +310,13 @@ const modes = [
   },
 ];
 
-export function Draw_TextureMode_f(): void {
+/** @see WinQuake/gl_draw.c Draw_TextureMode_f */
+export function drawTextureModeF(): void {
   let i;
 
   if (cmdArgc() === 1) {
     for (i = 0; i < 6; i++) {
-      if (gl_texfilter.gl_filter_min === modes[i].minimize) {
+      if (glTexFilter.glFilterMin === modes[i].minimize) {
         conPrintf("%s\n", modes[i].name);
         return;
       }
@@ -333,31 +338,31 @@ export function Draw_TextureMode_f(): void {
     return;
   }
 
-  gl_texfilter.gl_filter_min = modes[i].minimize;
-  gl_texfilter.gl_filter_max = modes[i].maximize;
+  glTexFilter.glFilterMin = modes[i].minimize;
+  glTexFilter.glFilterMax = modes[i].maximize;
 
   // change all the existing mipmap texture objects (Renderer
-  // .textureModeChanged, set by the client through Draw_SetExternals)
+  // .textureModeChanged, set by the client through drawSetExternals)
   if (_textureModeChanged !== null) _textureModeChanged();
 }
 
 /**
  * Register the 2D drawing console commands. gl_draw.c Draw_Init adds
  * gl_texturemode; the UI scale commands are the port's own.
- * Called from Draw_Init.
+ * Called from drawInit.
  */
-function Draw_InitCommands() {
-  cmdAddCommand("gl_texturemode", Draw_TextureMode_f);
-  cmdAddCommand("scr_conheight", SCR_ConHeight_f);
-  cmdAddCommand("uiscale+", SCR_UIScaleUp_f);
-  cmdAddCommand("uiscale-", SCR_UIScaleDown_f);
+function drawInitCommands() {
+  cmdAddCommand("gl_texturemode", drawTextureModeF);
+  cmdAddCommand("scr_conheight", scrConHeightF);
+  cmdAddCommand("uiscale+", scrUIScaleUpF);
+  cmdAddCommand("uiscale-", scrUIScaleDownF);
 }
 
 // EXTERNAL REFERENCES
 
 /**
  * The parts of vid gl_draw reads: its CSS size and page count, and the flag
- * SCR_SetConHeight raises. A host's default vid has only the size.
+ * scrSetConHeight raises. A host's default vid has only the size.
  */
 export interface DrawVid {
   width: number;
@@ -366,7 +371,7 @@ export interface DrawVid {
   recalcRefdef?: number | boolean;
 }
 
-/** What Draw_SetExternals takes; each field it is given replaces the default */
+/** What drawSetExternals takes; each field it is given replaces the default */
 export interface DrawExternals {
   vid?: DrawVid;
   /** @see WinQuake/host.c host_basepal */
@@ -391,7 +396,7 @@ const _vid = {
 
 let _Sbar_Changed: (() => void) | null = null;
 
-export function Draw_SetExternals(externals: DrawExternals): void {
+export function drawSetExternals(externals: DrawExternals): void {
   if (externals.textureModeChanged !== undefined) {
     _textureModeChanged = externals.textureModeChanged;
   }
@@ -410,10 +415,10 @@ export function Draw_SetExternals(externals: DrawExternals): void {
  * conchars is 128x128 pixels, 8-bit indexed (16x16 grid of 8x8 characters).
  */
 function _loadCharset() {
-  const pal = d8to24table || vid_d_8to24table;
+  const pal = d8to24table || vidD8to24table;
   if (!pal) return;
 
-  const lump = W_GetLumpName("conchars");
+  const lump = wGetLumpName("conchars");
   if (!lump) return;
 
   let data;
@@ -444,15 +449,16 @@ function _loadCharset() {
   }
 
   _putPixels(cs, imageData);
-  char_canvas = cs;
-  draw_chars = data;
+  charCanvas = cs;
+  drawChars = data;
 }
 
 /**
  * gl_draw.c. C's dest is a byte pointer into the conback; here it is the
- * conback's pixels and an offset into them, and chars is draw_chars.
+ * conback's pixels and an offset into them, and chars is drawChars.
+ * @see WinQuake/gl_draw.c Draw_CharToConback
  */
-export function Draw_CharToConback(
+export function drawCharToConback(
   num: number,
   dest: Uint8Array,
   destofs: number,
@@ -484,7 +490,7 @@ export function Draw_CharToConback(
  * 320x200 conback's palette indices. C assumes that size; a conback of any
  * other size is left alone.
  */
-export function Draw_ConbackVersion(
+export function drawConbackVersion(
   pixels: Uint8Array,
   width: number,
   height: number,
@@ -498,16 +504,16 @@ export function Draw_ConbackVersion(
     VERSION.toFixed(2).padStart(4);
   const dest = 320 * 186 + 320 - 11 - 8 * ver.length;
   for (let x = 0; x < ver.length; x++) {
-    Draw_CharToConback(ver.charCodeAt(x), pixels, dest + (x << 3), chars);
+    drawCharToConback(ver.charCodeAt(x), pixels, dest + (x << 3), chars);
   }
 }
 
 /**
  * Loads the console background image from gfx/conback.lmp in the PAK file.
- * conback.lmp is a qpic_t: int32 width (320), int32 height (200), then 320*200 palette indices.
+ * conback.lmp is a GLPic: int32 width (320), int32 height (200), then 320*200 palette indices.
  */
 function _loadConback() {
-  const pal = d8to24table || vid_d_8to24table;
+  const pal = d8to24table || vidD8to24table;
   if (!pal) return;
 
   const result = comFindFile("gfx/conback.lmp");
@@ -531,7 +537,7 @@ function _loadConback() {
     result.data.byteOffset + 8,
     width * height,
   ).slice();
-  Draw_ConbackVersion(pixels, width, height, draw_chars);
+  drawConbackVersion(pixels, width, height, drawChars);
 
   const cs = _qpicToCanvas(width, height, pixels, false);
   if (cs === null) return;
@@ -543,7 +549,8 @@ function _loadConback() {
   };
 }
 
-export function Draw_Init(canvas?: HTMLCanvasElement): void {
+/** @see WinQuake/gl_draw.c Draw_Init */
+export function drawInit(canvas?: HTMLCanvasElement): void {
   if (canvas !== undefined) {
     overlayCanvas = canvas;
     overlayCtx = canvas.getContext("2d");
@@ -562,10 +569,10 @@ export function Draw_Init(canvas?: HTMLCanvasElement): void {
     // Resize overlay when window resizes (use physical pixels)
     window.addEventListener("resize", function () {
       const dpr = vidGetPixelRatio();
-      // set above, and Draw_Init runs once
+      // set above, and drawInit runs once
       overlayCanvas!.width = Math.floor(_realVid.width * dpr);
       overlayCanvas!.height = Math.floor(_realVid.height * dpr);
-      // Scale is applied per-frame in Draw_BeginFrame
+      // Scale is applied per-frame in drawBeginFrame
     });
   }
 
@@ -573,7 +580,7 @@ export function Draw_Init(canvas?: HTMLCanvasElement): void {
   _calculateUIScale();
 
   // Register console commands
-  Draw_InitCommands();
+  drawInitCommands();
 
   // Load charset from WAD for character drawing
   _loadCharset();
@@ -582,8 +589,8 @@ export function Draw_Init(canvas?: HTMLCanvasElement): void {
   _loadConback();
 
   // Load disc and backtile from WAD
-  draw_disc = Draw_PicFromWad("disc");
-  draw_backtile = Draw_PicFromWad("backtile");
+  drawDisc = drawPicFromWad("disc");
+  drawBacktile = drawPicFromWad("backtile");
 
   conPrintf(
     "GL_Draw initialized (canvas 2D overlay, scale=" + _uiScale + "x)\n",
@@ -591,25 +598,25 @@ export function Draw_Init(canvas?: HTMLCanvasElement): void {
 }
 
 /** Returns the overlay canvas for compositing */
-export function Draw_GetOverlayCanvas(): HTMLCanvasElement | null {
+export function drawGetOverlayCanvas(): HTMLCanvasElement | null {
   return overlayCanvas;
 }
 
-vidSetOverlayCanvasGetter(Draw_GetOverlayCanvas);
+vidSetOverlayCanvasGetter(drawGetOverlayCanvas);
 
 /**
  * Clear the overlay for a new frame of 2D drawing.
  * Applies UI scaling transform so all drawing happens in virtual coordinates.
  */
-export function Draw_BeginFrame(): void {
+export function drawBeginFrame(): void {
   // a clip rectangle left set (a CSQC program's drawsetcliparea) would clip the
   // clear below
-  Draw_ResetClipping();
+  drawResetClipping();
 
   if (overlayCtx !== null) {
     // Reset transform and clear
     overlayCtx.setTransform(1, 0, 0, 1, 0, 0);
-    // set with overlayCtx by Draw_Init
+    // set with overlayCtx by drawInit
     overlayCtx.clearRect(0, 0, overlayCanvas!.width, overlayCanvas!.height);
 
     // Apply UI scale transform
@@ -627,8 +634,9 @@ export function Draw_BeginFrame(): void {
  * Draws one 8*8 graphics character with 0 being transparent.
  * It can be clipped to the top of the screen to allow the console to be
  * smoothly scrolled off.
+ * @see WinQuake/gl_draw.c Draw_Character
  */
-export function Draw_Character(x: number, y: number, num: number): void {
+export function drawCharacter(x: number, y: number, num: number): void {
   if (overlayCtx === null) return;
 
   num &= 255;
@@ -642,13 +650,13 @@ export function Draw_Character(x: number, y: number, num: number): void {
   // Draw character using the charset texture
   // The charset is a 16x16 grid of 8x8 characters (256 total)
   // Characters 0-127 are normal, 128-255 are the alternate (brown/gold) set
-  if (char_canvas !== null) {
+  if (charCanvas !== null) {
     // Character sheet is 16x16 grid of 8x8 chars
     const row = num >> 4; // num is 0..255
     const col = num & 15;
 
     overlayCtx.drawImage(
-      char_canvas,
+      charCanvas,
       col * 8,
       row * 8,
       8,
@@ -672,22 +680,27 @@ export function Draw_Character(x: number, y: number, num: number): void {
   }
 }
 
-export function Draw_String(x: number, y: number, str: string): void {
+/** @see WinQuake/gl_draw.c Draw_String */
+export function drawString(x: number, y: number, str: string): void {
   for (let i = 0; i < str.length; i++) {
-    Draw_Character(x, y, str.charCodeAt(i));
+    drawCharacter(x, y, str.charCodeAt(i));
     x += 8;
   }
 }
 
-/** Draw string with alternate (gold) coloring */
-export function Draw_Alt_String(x: number, y: number, str: string): void {
+/**
+ * Draw string with alternate (gold) coloring
+ * @see QW/client/draw.c Draw_Alt_String
+ */
+export function drawAltString(x: number, y: number, str: string): void {
   for (let i = 0; i < str.length; i++) {
-    Draw_Character(x, y, str.charCodeAt(i) | 128);
+    drawCharacter(x, y, str.charCodeAt(i) | 128);
     x += 8;
   }
 }
 
-export function Draw_Pic(x: number, y: number, pic: qpic_t | null): void {
+/** @see WinQuake/gl_draw.c Draw_Pic */
+export function drawPic(x: number, y: number, pic: GLPic | null): void {
   if (overlayCtx === null || pic === null) return;
 
   if (pic.canvas !== null) {
@@ -698,30 +711,32 @@ export function Draw_Pic(x: number, y: number, pic: qpic_t | null): void {
 }
 
 /**
- * Same as Draw_Pic but with transparency (index 255 = transparent)
- * In GL mode this is the same as Draw_Pic since alpha is handled by texture
+ * Same as drawPic but with transparency (index 255 = transparent)
+ * In GL mode this is the same as drawPic since alpha is handled by texture
+ * @see WinQuake/gl_draw.c Draw_TransPic
  */
-export function Draw_TransPic(x: number, y: number, pic: qpic_t | null): void {
+export function drawTransPic(x: number, y: number, pic: GLPic | null): void {
   if (x < 0 || y < 0) return;
 
-  Draw_Pic(x, y, pic);
+  drawPic(x, y, pic);
 }
 
 /**
  * Draws a vertical sub-region of a pic. Used for the extended main menu image
  * where we sometimes need to skip the "Continue" row at the top.
+ * @see Ironwail Quake/gl_draw.c Draw_SubPic
  */
-export function Draw_SubPic(
+export function drawSubPic(
   x: number,
   y: number,
-  pic: qpic_t | null,
+  pic: GLPic | null,
   srcY: number,
   srcH: number,
 ): void {
   if (x < 0 || y < 0 || pic == null) return;
 
   if (pic.canvas !== null) {
-    // read unchecked: menus draw only after Draw_Init
+    // read unchecked: menus draw only after drawInit
     overlayCtx!.drawImage(
       pic.canvas,
       0,
@@ -736,7 +751,7 @@ export function Draw_SubPic(
   }
 }
 
-// Draw_TransPicTranslate
+// drawTransPicTranslate
 //
 // Only used for the player color selection menu.
 // Remaps the pic's palette indices through the translation table,
@@ -744,25 +759,27 @@ export function Draw_SubPic(
 
 // Raw pixels (8-bit palette indices) of the game's translatedPic, C's
 // menuplyr_pixels
-let menuplyr_pixels: Uint8Array | null = null;
-let menuplyr_width = 0;
-let menuplyr_height = 0;
+/** @see WinQuake/gl_draw.c menuplyr_pixels */
+let menuplyrPixels: Uint8Array | null = null;
+let menuplyrWidth = 0;
+let menuplyrHeight = 0;
 
-// Cached canvas/context/imagedata for Draw_TransPicTranslate (Golden Rule #4)
+// Cached canvas/context/imagedata for drawTransPicTranslate (Golden Rule #4)
 let _transCanvas: HTMLCanvasElement | null = null;
 let _transCtx: CanvasRenderingContext2D | null = null;
 let _transImageData: ImageData | null = null;
 
-export function Draw_TransPicTranslate(
+/** @see WinQuake/gl_draw.c Draw_TransPicTranslate */
+export function drawTransPicTranslate(
   x: number,
   y: number,
-  pic: qpic_t | null,
+  pic: GLPic | null,
   translation: Uint8Array,
 ): void {
-  if (menuplyr_pixels == null || pic == null) return;
+  if (menuplyrPixels == null || pic == null) return;
   if (overlayCtx == null) return;
 
-  const pal = d8to24table || vid_d_8to24table;
+  const pal = d8to24table || vidD8to24table;
   if (pal == null) return;
 
   // Create or reuse cached canvas
@@ -776,8 +793,8 @@ export function Draw_TransPicTranslate(
 
   // The original C code resamples the menuplyr pic to 64x64.
   // menuplyr.lmp is typically larger, so we scale down.
-  const srcW = menuplyr_width;
-  const srcH = menuplyr_height;
+  const srcW = menuplyrWidth;
+  const srcH = menuplyrHeight;
   // _transCtx and _transImageData are made with _transCanvas above
   const dest = _transImageData!.data;
 
@@ -786,7 +803,7 @@ export function Draw_TransPicTranslate(
 
     for (let u = 0; u < 64; u++) {
       const srcCol = (u * srcW) >> 6;
-      const p = menuplyr_pixels[srcRow + srcCol];
+      const p = menuplyrPixels[srcRow + srcCol];
 
       // C tests the source pixel before translating (gl_draw.c
       // Draw_TransPicTranslate): dest[u] = p for 255, i.e. the bytes
@@ -816,7 +833,7 @@ export function Draw_TransPicTranslate(
  * FitzQuake/Ironwail (johnfitz): the console background's alpha, 1 while the
  * console is forced up. Deviation: Ironwail defaults it to 0.5; the default
  * here, -1 (any value below 0), keeps id's fade by console height, which no
- * single alpha reproduces. Registered in gl_screen.ts SCR_Init.
+ * single alpha reproduces. Registered in gl_screen.ts scrInit.
  */
 export const scr_conalpha = {
   name: "scr_conalpha",
@@ -829,8 +846,9 @@ export const scr_conalpha = {
  * gl_draw.c: opaque below three quarters of the screen, otherwise blended
  * with alpha 1.2 * lines / y (GL clamps it to 1). scr_conalpha 0 or more
  * uses Ironwail's alpha instead.
+ * @see WinQuake/gl_draw.c Draw_ConsoleBackground
  */
-export function Draw_ConsoleBackground(lines: number): void {
+export function drawConsoleBackground(lines: number): void {
   if (overlayCtx === null) return;
 
   let alpha;
@@ -864,9 +882,9 @@ export function Draw_ConsoleBackground(lines: number): void {
   overlayCtx.globalAlpha = oldAlpha;
 }
 
-let _tile_pattern: CanvasPattern | null = null; // of draw_backtile (Draw_TileClear)
-let _tile_pattern_ctx: CanvasRenderingContext2D | null = null;
-let _tile_pattern_canvas: HTMLCanvasElement | null = null;
+let _tilePattern: CanvasPattern | null = null; // of drawBacktile (drawTileClear)
+let _tilePatternCtx: CanvasRenderingContext2D | null = null;
+let _tilePatternCanvas: HTMLCanvasElement | null = null;
 
 /**
  * Puts imageData on a canvas that is drawn once, and again after a lost
@@ -874,20 +892,21 @@ let _tile_pattern_canvas: HTMLCanvasElement | null = null;
  * there later, and vidShiftPalette rewrites the palette in place.
  */
 function _putPixels(canvas: HTMLCanvasElement, imageData: ImageData) {
-  Canvas2D_DrawRestorable<CanvasRenderingContext2D>(canvas, function (ctx) {
+  canvas2dDrawRestorable<CanvasRenderingContext2D>(canvas, function (ctx) {
     ctx.putImageData(imageData, 0, 0);
     // a pattern copies its source, so one made while a canvas was blank
     // would stay blank; so would a tinted copy
-    _tile_pattern = null;
-    DrawTint_Invalidate();
+    _tilePattern = null;
+    drawTintInvalidate();
   });
 }
 
 /**
  * This repeats a 64*64 tile graphic to fill the screen around a sized down
  * refresh window.
+ * @see WinQuake/gl_draw.c Draw_TileClear
  */
-export function Draw_TileClear(
+export function drawTileClear(
   x: number,
   y: number,
   w: number,
@@ -895,19 +914,19 @@ export function Draw_TileClear(
 ): void {
   if (overlayCtx === null) return;
 
-  if (draw_backtile !== null && draw_backtile.canvas !== null) {
+  if (drawBacktile !== null && drawBacktile.canvas !== null) {
     // the pattern only changes with the context or the tile canvas
     if (
-      _tile_pattern === null || _tile_pattern_ctx !== overlayCtx ||
-      _tile_pattern_canvas !== draw_backtile.canvas
+      _tilePattern === null || _tilePatternCtx !== overlayCtx ||
+      _tilePatternCanvas !== drawBacktile.canvas
     ) {
-      _tile_pattern = overlayCtx.createPattern(draw_backtile.canvas, "repeat");
-      _tile_pattern_ctx = overlayCtx;
-      _tile_pattern_canvas = draw_backtile.canvas;
+      _tilePattern = overlayCtx.createPattern(drawBacktile.canvas, "repeat");
+      _tilePatternCtx = overlayCtx;
+      _tilePatternCanvas = drawBacktile.canvas;
     }
 
     // null only for a 0x0 tile; the canvas ignores a null fill style
-    overlayCtx.fillStyle = _tile_pattern!;
+    overlayCtx.fillStyle = _tilePattern!;
     overlayCtx.fillRect(x, y, w, h);
   } else {
     overlayCtx.fillStyle = "#202020";
@@ -915,11 +934,14 @@ export function Draw_TileClear(
   }
 }
 
-const _fill_keys = new Int32Array(256); // 0 = not built yet
-const _fill_styles = new Array(256).fill("");
+const _fillKeys = new Int32Array(256); // 0 = not built yet
+const _fillStyles = new Array(256).fill("");
 
-/** Fills a box of pixels with a single color */
-export function Draw_Fill(
+/**
+ * Fills a box of pixels with a single color
+ * @see WinQuake/gl_draw.c Draw_Fill
+ */
+export function drawFill(
   x: number,
   y: number,
   w: number,
@@ -935,12 +957,12 @@ export function Draw_Fill(
     // colour strings cached per palette index. The palette is rewritten in
     // place (vidShiftPalette), so the rgb values are the cache key.
     const key = (r << 16 | g << 8 | b) + 1;
-    if (_fill_keys[c] !== key) {
-      _fill_keys[c] = key;
-      _fill_styles[c] = "rgb(" + r + "," + g + "," + b + ")";
+    if (_fillKeys[c] !== key) {
+      _fillKeys[c] = key;
+      _fillStyles[c] = "rgb(" + r + "," + g + "," + b + ")";
     }
 
-    overlayCtx.fillStyle = _fill_styles[c];
+    overlayCtx.fillStyle = _fillStyles[c];
   } else {
     overlayCtx.fillStyle = "#ffffff";
   }
@@ -948,7 +970,8 @@ export function Draw_Fill(
   overlayCtx.fillRect(x, y, w, h);
 }
 
-export function Draw_FadeScreen(): void {
+/** @see WinQuake/gl_draw.c Draw_FadeScreen */
+export function drawFadeScreen(): void {
   if (overlayCtx === null) return;
 
   overlayCtx.fillStyle = "rgba(0, 0, 0, 0.8)";
@@ -960,17 +983,19 @@ export function Draw_FadeScreen(): void {
 /**
  * Draws the little blue disc in the corner of the screen.
  * Call before beginning any disc IO.
+ * @see WinQuake/gl_draw.c Draw_BeginDisc
  */
-export function Draw_BeginDisc(): void {
-  if (draw_disc === null) return;
-  Draw_Pic(_vid.width - 24, 0, draw_disc);
+export function drawBeginDisc(): void {
+  if (drawDisc === null) return;
+  drawPic(_vid.width - 24, 0, drawDisc);
 }
 
 /**
  * Erases the disc icon.
  * Call after completing any disc IO
+ * @see WinQuake/gl_draw.c Draw_EndDisc
  */
-export function Draw_EndDisc(): void {
+export function drawEndDisc(): void {
   // Nothing to do in GL mode
 }
 
@@ -979,7 +1004,7 @@ export function Draw_EndDisc(): void {
  * lines); the caller puts 1 back.
  * @see Ironwail Quake/gl_draw.c GL_SetCanvasColor
  */
-export function Draw_SetAlpha(alpha: number): void {
+export function drawSetAlpha(alpha: number): void {
   if (overlayCtx !== null) overlayCtx.globalAlpha = alpha;
 }
 
@@ -989,7 +1014,8 @@ export function Draw_SetAlpha(alpha: number): void {
 // scissor; the overlay canvas clips its 2D context instead.
 let _clipping = false;
 
-export function Draw_SetClipRect(
+/** @see Ironwail Quake/gl_draw.c Draw_SetClipRect */
+export function drawSetClipRect(
   x: number,
   y: number,
   width: number,
@@ -1006,7 +1032,8 @@ export function Draw_SetClipRect(
 }
 
 // Draw_ResetClipping -- Ironwail
-export function Draw_ResetClipping(): void {
+/** @see Ironwail Quake/gl_draw.c Draw_ResetClipping */
+export function drawResetClipping(): void {
   if (overlayCtx === null || !_clipping) return;
 
   overlayCtx.restore();
@@ -1016,7 +1043,7 @@ export function Draw_ResetClipping(): void {
 // CSQC drawing -- Ironwail
 //
 // What the client's drawing builtins call. Positions and sizes are in the
-// current canvas's virtual pixels (Draw_SetCanvasScale). Colours are three
+// current canvas's virtual pixels (drawSetCanvasScale). Colours are three
 // floats of 0..1 and alpha one, rounded to bytes as GL_SetCanvasColor does.
 // Ironwail ignores the builtins' drawflag, and so do these. The classic HUD and
 // menus keep their own functions above.
@@ -1039,7 +1066,7 @@ function _drawTinted(
   alpha: number,
 ) {
   const oldAlpha = ctx.globalAlpha;
-  ctx.globalAlpha = DrawTint_Byte(alpha) / 255;
+  ctx.globalAlpha = drawTintByte(alpha) / 255;
   ctx.drawImage(source, sx, sy, sw, sh, x, y, w, h);
   ctx.globalAlpha = oldAlpha;
 }
@@ -1052,12 +1079,12 @@ function _drawTinted(
  * Deviations: GL clamps to the edge texels outside 0..1, where a canvas draws
  * nothing; and a negative size does not mirror the picture.
  */
-export function Draw_SubPicScaled(
+export function drawSubPicScaled(
   x: number,
   y: number,
   w: number,
   h: number,
-  pic: qpic_t | null,
+  pic: GLPic | null,
   s1: number,
   t1: number,
   sw: number,
@@ -1070,7 +1097,7 @@ export function Draw_SubPicScaled(
 
   const source = rgb === null ?
     pic.canvas :
-    DrawTint_Get(pic.canvas, DrawTint_Pack(rgb));
+    drawTintGet(pic.canvas, drawTintPack(rgb));
 
   _drawTinted(
     overlayCtx,
@@ -1110,8 +1137,11 @@ function _drawGlyph(
   _drawTinted(ctx, chars, sx, sy, 8, 8, x, y, w, h, alpha);
 }
 
-/** drawcharacter: a character at any size in a colour */
-export function Draw_CharacterEx(
+/**
+ * drawcharacter: a character at any size in a colour
+ * @see Ironwail Quake/gl_draw.c Draw_CharacterEx
+ */
+export function drawCharacterEx(
   x: number,
   y: number,
   w: number,
@@ -1120,10 +1150,10 @@ export function Draw_CharacterEx(
   rgb: ArrayLike<number>,
   alpha: number,
 ): void {
-  if (overlayCtx === null || char_canvas === null) return;
+  if (overlayCtx === null || charCanvas === null) return;
   if (!(alpha > 0) || y <= -h) return; // y: totally off screen
 
-  const chars = DrawTint_Get(char_canvas, DrawTint_Pack(rgb));
+  const chars = drawTintGet(charCanvas, drawTintPack(rgb));
   _drawGlyph(overlayCtx, chars, x, y, w, h, num, alpha);
 }
 
@@ -1139,10 +1169,10 @@ function _drawStringFrom(
   rgb: ArrayLike<number>,
   alpha: number,
 ) {
-  if (overlayCtx === null || char_canvas === null) return;
+  if (overlayCtx === null || charCanvas === null) return;
   if (!(alpha > 0) || y <= -h) return;
 
-  const chars = DrawTint_Get(char_canvas, DrawTint_Pack(rgb));
+  const chars = drawTintGet(charCanvas, drawTintPack(rgb));
   for (let i = start; i < str.length; i++) {
     _drawGlyph(overlayCtx, chars, x, y, w, h, str.charCodeAt(i) | mask, alpha);
     x += w;
@@ -1150,7 +1180,7 @@ function _drawStringFrom(
 }
 
 /** drawrawstring (pr_cmds.c PF_cl_drawrawstring): every byte as it is */
-export function Draw_RawStringEx(
+export function drawRawStringEx(
   x: number,
   y: number,
   w: number,
@@ -1173,7 +1203,7 @@ function _markupPrefix(str: string): number {
  * draws the rest in the alternate (gold) characters. Ironwail compiles the ^
  * codes of FTE's markup out, so they are drawn as written.
  */
-export function Draw_MarkupStringEx(
+export function drawMarkupStringEx(
   x: number,
   y: number,
   w: number,
@@ -1190,7 +1220,7 @@ export function Draw_MarkupStringEx(
  * stringwidth (pr_cmds.c PF_cl_stringwidth): charWidth for each character;
  * usecolours leaves out drawstring's prefix.
  */
-export function Draw_GetStringWidth(
+export function drawGetStringWidth(
   str: string,
   usecolours: boolean,
   charWidth: number,
@@ -1198,8 +1228,11 @@ export function Draw_GetStringWidth(
   return charWidth * (str.length - (usecolours ? _markupPrefix(str) : 0));
 }
 
-/** drawfill (gl_draw.c Draw_FillEx): a box in a colour */
-export function Draw_FillEx(
+/**
+ * drawfill (gl_draw.c Draw_FillEx): a box in a colour
+ * @see Ironwail Quake/gl_draw.c Draw_FillEx
+ */
+export function drawFillEx(
   x: number,
   y: number,
   w: number,
@@ -1210,8 +1243,8 @@ export function Draw_FillEx(
   if (overlayCtx === null || !(alpha > 0)) return;
 
   const oldAlpha = overlayCtx.globalAlpha;
-  overlayCtx.globalAlpha = DrawTint_Byte(alpha) / 255;
-  overlayCtx.fillStyle = DrawTint_Style(DrawTint_Pack(rgb));
+  overlayCtx.globalAlpha = drawTintByte(alpha) / 255;
+  overlayCtx.fillStyle = drawTintStyle(drawTintPack(rgb));
   overlayCtx.fillRect(x, y, w, h);
   overlayCtx.globalAlpha = oldAlpha;
 }
@@ -1228,8 +1261,8 @@ const MAX_QPATH = 64; // quakedef.h
 /** The most names remembered; past it, a new name draws nothing */
 const MAX_QC_PICS = 1024;
 
-interface qcpic_t {
-  pic: qpic_t | null;
+interface QCPic {
+  pic: GLPic | null;
   /** the lookup that missed was PICFLAG_WAD's */
   wad: boolean;
   /** its file is being fetched from a lazily opened pak */
@@ -1237,7 +1270,7 @@ interface qcpic_t {
 }
 
 // pr_cmds.c qcpics
-const _qcpics = new Map<string, qcpic_t>();
+const _qcpics = new Map<string, QCPic>();
 
 /** Whether the bytes hold a whole qpic: int32 width, height, then pixels */
 function _isQPic(data: Uint8Array, offset: number, size: number): boolean {
@@ -1278,7 +1311,7 @@ function _externalPicSize(
 }
 
 /** Draws a decoded image on a pic's canvas */
-function _putImage(canvas: HTMLCanvasElement, image: image_t) {
+function _putImage(canvas: HTMLCanvasElement, image: DecodedImage) {
   const ctx = canvas.getContext("2d")!; // a new canvas has a 2D context
   const imageData = ctx.createImageData(image.width, image.height);
   imageData.data.set(image.data);
@@ -1286,7 +1319,7 @@ function _putImage(canvas: HTMLCanvasElement, image: image_t) {
 }
 
 /**
- * The pic of filename, a .tga or .png that Image_FindExternal returned. A
+ * The pic of filename, a .tga or .png that imageFindExternal returned. A
  * .tga is read at once. A browser decodes a .png only later: its pic has the
  * header's size and stays blank until then. Returns null for a file that can't
  * be read, and undefined while it is fetched from a lazily opened pak: such an
@@ -1296,8 +1329,8 @@ function _putImage(canvas: HTMLCanvasElement, image: image_t) {
 function _loadExternalPic(
   name: string,
   filename: string,
-  entry: qcpic_t,
-): qpic_t | null | undefined {
+  entry: QCPic,
+): GLPic | null | undefined {
   const png = filename.endsWith(".png");
   if (png === false && filename.endsWith(".tga") === false) return null;
 
@@ -1321,7 +1354,7 @@ function _loadExternalPic(
   const size = _externalPicSize(data, png);
   if (size === null) return null;
 
-  const image = png ? null : Image_LoadTGA(data, filename);
+  const image = png ? null : imageLoadTGA(data, filename);
   if (png === false && image === null) return null;
 
   const canvas = document.createElement("canvas");
@@ -1330,7 +1363,7 @@ function _loadExternalPic(
   if (image !== null) {
     _putImage(canvas, image);
   } else {
-    Image_LoadExternal(filename).then((decoded) => {
+    imageLoadExternal(filename).then((decoded) => {
       if (decoded !== null && _qcpics.get(name) === entry) {
         _putImage(canvas, decoded);
       }
@@ -1347,8 +1380,8 @@ function _loadExternalPic(
 function _loadQCPic(
   name: string,
   wad: boolean,
-  entry: qcpic_t,
-): qpic_t | null | undefined {
+  entry: QCPic,
+): GLPic | null | undefined {
   const gfx = name.startsWith("gfx/");
   const dot = name.indexOf(".", name.lastIndexOf("/") + 1);
   const ext = dot < 0 ? "" : name.slice(name.lastIndexOf(".")).toLowerCase();
@@ -1356,11 +1389,11 @@ function _loadQCPic(
   // "gfx/name" with no extension is a wad lump (DarkPlaces' quirk)
   if (wad || (gfx && !name.includes(".", 4))) {
     const lumpname = gfx ? name.slice(4) : name;
-    const info = W_FindLumpinfo(lumpname);
+    const info = wFindLumpinfo(lumpname);
     if (info !== null && info.type === TYP_QPIC) {
-      const lump = W_GetLumpName(lumpname);
+      const lump = wGetLumpName(lumpname);
       if (_isQPic(lump.data, lump.offset, lump.size)) {
-        return Draw_PicFromWad(lumpname);
+        return drawPicFromWad(lumpname);
       }
     }
   }
@@ -1368,7 +1401,7 @@ function _loadQCPic(
   // not a wad pic: an image file, or a .lmp (C tries both whatever the flags)
   if (ext === "" || ext === ".tga" || ext === ".png") {
     const stem = ext === "" ? name : name.slice(0, -ext.length);
-    const filename = Image_FindExternal(stem);
+    const filename = imageFindExternal(stem);
     if (filename !== null) {
       const pic = _loadExternalPic(name, filename, entry);
       if (pic !== null) return pic;
@@ -1378,10 +1411,10 @@ function _loadQCPic(
   const cached = cachepics.get(name);
   if (cached !== undefined) return cached;
 
-  // checked first: Draw_CachePic trusts the header
+  // checked first: drawCachePic trusts the header
   const file = comFindFile(name);
   if (file !== null && _isQPic(file.data, 0, file.size)) {
-    return Draw_CachePic(name);
+    return drawCachePic(name);
   }
 
   conPrintf("Draw_CachePicQC: no pic %s\n", name);
@@ -1397,10 +1430,10 @@ function _loadQCPic(
  * missing wad lump. A .jpg is not read, and a .lmp is not replaced by an image
  * of its name, as Quakespasm-Spiked does.
  */
-export function Draw_CachePicQC(
+export function drawCachePicQC(
   name: string,
   flags: number = PICFLAG_AUTO,
-): qpic_t | null {
+): GLPic | null {
   const wad = (flags & PICFLAG_WAD) !== 0;
   const cached = _qcpics.get(name);
   if (cached !== undefined) {
@@ -1413,7 +1446,7 @@ export function Draw_CachePicQC(
   if ((flags & PICFLAG_NOLOAD) !== 0) return null; // only a query
   if (cached === undefined && _qcpics.size >= MAX_QC_PICS) return null;
 
-  const entry: qcpic_t = { pic: null, wad, pending: false };
+  const entry: QCPic = { pic: null, wad, pending: false };
   _qcpics.set(name, entry);
   entry.pic = _loadQCPic(name, wad, entry) ?? null;
   return entry.pic;
@@ -1423,21 +1456,22 @@ export function Draw_CachePicQC(
  * pr_cmds.c PR_ReloadPics(true): forgets the CSQC pics and the tinted copies,
  * when the client program is loaded or unloaded.
  */
-export function Draw_ClearCachePicQC(): void {
+export function drawClearCachePicQC(): void {
   _qcpics.clear();
-  DrawTint_Clear();
+  drawTintClear();
 }
 
 /**
  * Setup as if the screen was 320*200
  * In canvas 2D overlay mode, this is implicit.
+ * @see WinQuake/gl_draw.c GL_Set2D
  */
-export function GL_Set2D(): void {
+export function glSet2D(): void {
   // Canvas 2D context is always in 2D mode
 }
 
 /**
- * Convert palette-indexed qpic_t pixel data to a canvas.
+ * Convert palette-indexed GLPic pixel data to a canvas.
  * If alpha is true, palette index 255 is treated as transparent.
  */
 function _qpicToCanvas(
@@ -1446,7 +1480,7 @@ function _qpicToCanvas(
   data: Uint8Array,
   alpha: boolean,
 ) {
-  const pal = d8to24table || vid_d_8to24table;
+  const pal = d8to24table || vidD8to24table;
   if (!pal) return null;
 
   const cs = document.createElement("canvas");
@@ -1473,25 +1507,25 @@ function _qpicToCanvas(
 
 /**
  * Preloads a PNG image from a URL and caches it as a pic.
- * Call this during initialization to make custom images available via Draw_CachePic.
+ * Call this during initialization to make custom images available via drawCachePic.
  * Returns a Promise that resolves when the image is loaded.
  */
-export function Draw_CachePicFromPNG(
+export function drawCachePicFromPNG(
   path: string,
   url: string,
-): Promise<qpic_t> {
-  return new Promise<qpic_t>((resolve, reject) => {
+): Promise<GLPic> {
+  return new Promise<GLPic>((resolve, reject) => {
     const img = new Image();
     img.onload = function () {
       const cs = document.createElement("canvas");
       cs.width = img.width;
       cs.height = img.height;
-      Canvas2D_DrawRestorable<CanvasRenderingContext2D>(cs, function (ctx) {
+      canvas2dDrawRestorable<CanvasRenderingContext2D>(cs, function (ctx) {
         ctx.drawImage(img, 0, 0);
-        DrawTint_Invalidate();
+        drawTintInvalidate();
       });
 
-      const pic: qpic_t = {
+      const pic: GLPic = {
         width: img.width,
         height: img.height,
         canvas: cs,
@@ -1512,9 +1546,10 @@ export function Draw_CachePicFromPNG(
 
 /**
  * Loads and caches a pic from the game data (PAK files).
- * qpic_t format: int32 width, int32 height, then width*height palette indices.
+ * GLPic format: int32 width, int32 height, then width*height palette indices.
+ * @see WinQuake/gl_draw.c Draw_CachePic
  */
-export function Draw_CachePic(path: string): qpic_t | null {
+export function drawCachePic(path: string): GLPic | null {
   const cached = cachepics.get(path);
   if (cached !== undefined) return cached;
 
@@ -1525,7 +1560,7 @@ export function Draw_CachePic(path: string): qpic_t | null {
   }
 
   // comFindFile returns { data: Uint8Array view into pak buffer, size }
-  // qpic_t: first 8 bytes are width + height (int32 LE), then pixel data
+  // GLPic: first 8 bytes are width + height (int32 LE), then pixel data
   const view = new DataView(
     result.data.buffer,
     result.data.byteOffset,
@@ -1541,15 +1576,15 @@ export function Draw_CachePic(path: string): qpic_t | null {
 
   // Save the raw pixels Draw_TransPicTranslate recolours (C: menuplyr.lmp)
   if (path === game_client_state.assets.translatedPic) {
-    menuplyr_pixels = new Uint8Array(width * height);
-    menuplyr_pixels.set(pixels);
-    menuplyr_width = width;
-    menuplyr_height = height;
+    menuplyrPixels = new Uint8Array(width * height);
+    menuplyrPixels.set(pixels);
+    menuplyrWidth = width;
+    menuplyrHeight = height;
   }
 
   const cs = _qpicToCanvas(width, height, pixels, true);
 
-  const pic: qpic_t = {
+  const pic: GLPic = {
     width: width,
     height: height,
     canvas: cs,
@@ -1561,19 +1596,20 @@ export function Draw_CachePic(path: string): qpic_t | null {
 
 /**
  * Loads a pic from the gfx.wad file.
- * WAD lumps for qpic_t: int32 width, int32 height, then width*height palette indices.
+ * WAD lumps for GLPic: int32 width, int32 height, then width*height palette indices.
  *
  * As Ironwail's Draw_PicFromWad2, the pic joins the cached pics under its lump
  * name, so a CSQC program finds the status bar's pics by that name (Copper's
  * "ibar").
+ * @see WinQuake/gl_draw.c Draw_PicFromWad
  */
-export function Draw_PicFromWad(name: string): qpic_t | null {
+export function drawPicFromWad(name: string): GLPic | null {
   const cached = cachepics.get(name);
   if (cached !== undefined) return cached;
 
   let lump;
   try {
-    lump = W_GetLumpName(name);
+    lump = wGetLumpName(name);
   } catch {
     conPrintf("Draw_PicFromWad: " + name + " not found\n");
     return null;
@@ -1581,7 +1617,7 @@ export function Draw_PicFromWad(name: string): qpic_t | null {
 
   if (!lump) return null;
 
-  // Parse qpic_t header from WAD lump data
+  // Parse GLPic header from WAD lump data
   const view = new DataView(
     lump.data.buffer,
     lump.data.byteOffset + lump.offset,
@@ -1597,7 +1633,7 @@ export function Draw_PicFromWad(name: string): qpic_t | null {
 
   const cs = _qpicToCanvas(width, height, pixels, true);
 
-  const pic: qpic_t = {
+  const pic: GLPic = {
     width: width,
     height: height,
     canvas: cs,

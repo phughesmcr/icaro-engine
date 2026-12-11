@@ -22,15 +22,15 @@ import {
   pscriptEnterRunList,
   runList,
 } from "../core/client/part_type.ts";
-import { r_bound } from "../core/draw/r_bind.ts";
+import { rBound } from "../core/draw/r_bind.ts";
 import { glCreateScriptParticleMaterial } from "./gl_materials.ts";
 import {
-  Image_FindExternal,
-  Image_LoadExternal,
+  imageFindExternal,
+  imageLoadExternal,
   QSS_IMAGE_EXTENSIONS,
 } from "../core/draw/image.ts";
 import { conDPrintf } from "../core/common/con_print.ts";
-import { r_origin, r_refdef, vpn, vright, vup } from "../core/draw/render.ts";
+import { rOrigin, rRefdef, vpn, vright, vup } from "../core/draw/render.ts";
 import { vidState } from "../platform/vid_state.ts";
 import { rAddLast, srgbToLinear } from "./r_part.ts";
 import { rState } from "./r_state.ts";
@@ -44,10 +44,10 @@ export function rParticleWeather(
   colour: number,
   effect: "rain" | "snow",
 ): void {
-  const cl = r_bound.r_frame;
+  const cl = rBound.rFrame;
   if (cl === null) return;
   pscriptRunParticleWeather(
-    r_bound.r_world?.worldmodel ?? null,
+    rBound.rWorld?.worldmodel ?? null,
     mins,
     maxs,
     dir,
@@ -120,7 +120,7 @@ function pictureOf(name: string, nearest: boolean): Picture | null {
 function loadPicture(picture: Picture): void {
   const { name } = picture;
   const base = name.slice(name.lastIndexOf("/") + 1);
-  const find = (path: string) => Image_FindExternal(path, QSS_IMAGE_EXTENSIONS);
+  const find = (path: string) => imageFindExternal(path, QSS_IMAGE_EXTENSIONS);
   const file = find("textures/" + name) ?? find("textures/" + base) ??
     find(name);
   if (file === null) {
@@ -128,7 +128,7 @@ function loadPicture(picture: Picture): void {
     picture.texture = null;
     return;
   }
-  Image_LoadExternal(file).then((image) => {
+  imageLoadExternal(file).then((image) => {
     if (image === null) return;
     const { data, width, height } = image;
     const old = picture.texture;
@@ -521,7 +521,7 @@ function spark(n: number, v: number): void {
     const y = p.org[o + 1] + vy * inv * s;
     const z = p.org[o + 2] + vz * inv * s;
     // across: perpendicular to the line of sight and the velocity
-    const ex = r_origin[0] - x, ey = r_origin[1] - y, ez = r_origin[2] - z;
+    const ex = rOrigin[0] - x, ey = rOrigin[1] - y, ez = rOrigin[2] - z;
     let cx = ey * vz - ez * vy;
     let cy = ez * vx - ex * vz;
     let cz = ex * vy - ey * vx;
@@ -546,8 +546,8 @@ function billboard(n: number, v: number): void {
   let scale = p.scale[n] * 0.25;
   if (t.scaleFactor !== 1) {
     // grows with distance, by 1 - scalefactor of the way
-    const depth = (ox - r_origin[0]) * vpn[0] + (oy - r_origin[1]) * vpn[1] +
-      (oz - r_origin[2]) * vpn[2];
+    const depth = (ox - rOrigin[0]) * vpn[0] + (oy - rOrigin[1]) * vpn[1] +
+      (oz - rOrigin[2]) * vpn[2];
     const s = depth * p.scale[n] * (1 - t.scaleFactor) +
       p.scale[n] * t.scaleFactor * 250;
     scale = s < 20 ? 0.25 : 0.25 + s * 0.001;
@@ -591,7 +591,7 @@ function lineSpark(n: number, v: number): void {
   const dx = p.vel[o] * -0.1,
     dy = p.vel[o + 1] * -0.1,
     dz = p.vel[o + 2] * -0.1;
-  const ex = r_origin[0] - x, ey = r_origin[1] - y, ez = r_origin[2] - z;
+  const ex = rOrigin[0] - x, ey = rOrigin[1] - y, ez = rOrigin[2] - z;
   let cx = ey * dz - ez * dy;
   let cy = ez * dx - ex * dz;
   let cz = ex * dy - ey * dx;
@@ -619,14 +619,14 @@ function fan(n: number, v: number): void {
   const x = p.org[o], y = p.org[o + 1], z = p.org[o + 2];
   const size = p.scale[n];
 
-  const depth = (x - r_origin[0]) * vpn[0] + (y - r_origin[1]) * vpn[1] +
-    (z - r_origin[2]) * vpn[2];
+  const depth = (x - rOrigin[0]) * vpn[0] + (y - rOrigin[1]) * vpn[1] +
+    (z - rOrigin[2]) * vpn[2];
   const s = depth * size * (1 - t.scaleFactor) + size * t.scaleFactor * 250;
   const back = s < 20 ? 0.05 : 0.05 + s * 0.0001;
 
   const vx = p.vel[o], vy = p.vel[o + 1], vz = p.vel[o + 2];
   const bx = x - back * vx, by = y - back * vy, bz = z - back * vz;
-  const ex = r_origin[0] - bx, ey = r_origin[1] - by, ez = r_origin[2] - bz;
+  const ex = rOrigin[0] - bx, ey = rOrigin[1] - by, ez = rOrigin[2] - bz;
   let cx = ey * vz - ez * vy;
   let cy = ez * vx - ex * vz;
   let cz = ex * vy - ey * vx;
@@ -809,7 +809,7 @@ function beamEnd(v: number, n: number, from: number, side: number): void {
     p.beamDir[o + 2] = dz * k;
   }
   const dx = p.beamDir[o], dy = p.beamDir[o + 1], dz = p.beamDir[o + 2];
-  const ex = r_origin[0] - x, ey = r_origin[1] - y, ez = r_origin[2] - z;
+  const ex = rOrigin[0] - x, ey = rOrigin[1] - y, ez = rOrigin[2] - z;
   const cx = dy * ez - dz * ey;
   const cy = dz * ex - dx * ez;
   const cz = dx * ey - dy * ex;
@@ -872,10 +872,10 @@ export function rDrawScriptParticles(
   skyframecount = -1,
   skyorg: Float32Array | null = null,
 ): void {
-  const cl = r_bound.r_frame;
+  const cl = rBound.rFrame;
   if (cl === null || scene === null) return;
 
-  const world = r_bound.r_world?.worldmodel ?? null;
+  const world = rBound.rWorld?.worldmodel ?? null;
   const frametime = Math.max(0, Math.min(cl.time - oldTime, 1));
   oldTime = cl.time;
   if (world !== null) {
@@ -887,7 +887,7 @@ export function rDrawScriptParticles(
       frametime,
       cl.time,
       rFrameCount,
-      r_origin,
+      rOrigin,
       skyframecount,
       skyorg,
     );
@@ -901,7 +901,7 @@ export function rDrawScriptParticles(
  * them: a skyroom's camera sees them from elsewhere
  */
 export function rShowScriptParticles(scene: THREE.Scene): void {
-  const cl = r_bound.r_frame;
+  const cl = rBound.rFrame;
   if (cl === null) return;
 
   if (pictureGeneration !== pscriptGeneration()) {
@@ -919,7 +919,7 @@ export function rShowScriptParticles(scene: THREE.Scene): void {
   }
   const height = vidState.renderer?.getDrawingBufferSize(_bufferSize).y ?? 0;
   pixelSize = height > 0 ?
-    2 * Math.tan(r_refdef.fov_y * Math.PI / 360) / height :
+    2 * Math.tan(rRefdef.fovY * Math.PI / 360) / height :
     0;
   const quads = quadsNeeded();
   if (batch !== null) fitBatch(batch, quads);

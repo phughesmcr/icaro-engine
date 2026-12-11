@@ -191,8 +191,8 @@ function runInit(calls, remote) {
 // What the engine's HUD draws, by call
 const engineDraws = [];
 TC_BindClient({
-  Draw_Character: () => engineDraws.push("char"),
-  Draw_CachePic: (name) => {
+  drawCharacter: () => engineDraws.push("char"),
+  drawCachePic: (name) => {
     engineDraws.push(name);
     return null;
   },
@@ -287,7 +287,7 @@ Deno.test("csqc: the intermission is CSQC_DrawScores' only if there is one", () 
 Deno.test("csqc: the view is full height and the footprint empty with a HUD", () => {
   const footprint = () => Sbar_GetFootprint().filter((r) => r.w > 0).length;
   SCR_HudLines(100, 1);
-  const lines = sbar_state.sb_lines;
+  const lines = sbar_state.sbLines;
   assert(lines > 0, "no status bar lines without a program");
   withHud({ health: 100 }, () => assert(footprint() > 0, "no footprint"));
   SCR_HudLayoutChanged();
@@ -297,14 +297,14 @@ Deno.test("csqc: the view is full height and the footprint empty with a HUD", ()
     assert(SCR_HudLayoutChanged(), "loading didn't change the layout");
     assert(SCR_HudLayoutChanged() === false, "changed twice");
     SCR_HudLines(100, 1);
-    assertEqual(sbar_state.sb_lines, 0, "status bar lines");
+    assertEqual(sbar_state.sbLines, 0, "status bar lines");
     withHud({ health: 100 }, () => assertEqual(footprint(), 0, "footprint"));
   } finally {
     clShutdownCSProgs();
   }
   assert(SCR_HudLayoutChanged(), "unloading didn't change the layout");
   SCR_HudLines(100, 1);
-  assertEqual(sbar_state.sb_lines, lines, "status bar lines after unload");
+  assertEqual(sbar_state.sbLines, lines, "status bar lines after unload");
 });
 
 Deno.test("csqc: shutdown runs once and unloads", () => {

@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-// Origin: WinQuake/gl_screen.c; QW/client/gl_ngraph.c; QW/client/gl_rmain.c; QuakeSpasm Quake/gl_screen.c; Ironwail Quake/gl_screen.c; Ironwail Quake/in_sdl.c
+// Origin: WinQuake/gl_screen.c; QW/client/gl_ngraph.c; QW/client/gl_rmain.c; QuakeSpasm Quake/gl_screen.c; QuakeSpasm Quake/console.c; Ironwail Quake/gl_screen.c; Ironwail Quake/in_sdl.c
 // GL screen management
 // Master for refresh, status bar, console, chat, notify, etc
 //
@@ -32,21 +32,21 @@ import {
 } from "../net/net_diag.ts";
 
 import {
-  Draw_BeginFrame,
-  Draw_CachePic,
-  Draw_Character,
-  Draw_FadeScreen,
-  Draw_Fill,
-  Draw_GetCanvasScale,
-  Draw_GetUIScale,
-  Draw_GetVirtualHeight,
-  Draw_GetVirtualWidth,
-  Draw_Pic,
-  Draw_PicFromWad,
-  Draw_SetCanvasScale,
-  Draw_TileClear,
-  GL_Set2D,
-  type qpic_t,
+  drawBeginFrame,
+  drawCachePic,
+  drawCharacter,
+  drawFadeScreen,
+  drawFill,
+  drawGetCanvasScale,
+  drawGetUIScale,
+  drawGetVirtualHeight,
+  drawGetVirtualWidth,
+  drawPic,
+  drawPicFromWad,
+  drawSetCanvasScale,
+  drawTileClear,
+  type GLPic,
+  glSet2D,
   scr_conalpha,
 } from "./gl_draw.ts";
 import {
@@ -70,8 +70,8 @@ import {
   cl_gun_x,
   cl_gun_y,
   cl_gun_z,
-  r_refdef as _r_refdef,
   r_waterwarp,
+  rRefdef as _rRefdef,
 } from "./render.ts";
 import { sStopAllSounds } from "../sound/snd_dma.ts";
 import { cl, cls } from "../client/client.ts";
@@ -79,7 +79,7 @@ import { vRenderView, vUpdatePalette } from "../client/view.ts";
 import { game_client_state } from "../game/game_client.ts";
 import { clFrame } from "../client/cl_frame.ts";
 import { clState } from "../client/cl_state.ts";
-import { scr_state, scr_viewsize } from "./scr_state.ts";
+import { scr_viewsize, scrState } from "./scr_state.ts";
 import { hostTiming } from "../host/host_state.ts";
 import { conState } from "../console/con_state.ts";
 import { keyState } from "../keys/key_state.ts";
@@ -92,12 +92,13 @@ import {
 
 // GL SCREEN STATE
 
-let scr_conlines = 0; // lines of console to display
+/** @see WinQuake/gl_screen.c scr_conlines */
+let scrConlines = 0; // lines of console to display
 
 let oldfov = 0;
 let oldbasefov = 0;
 let oldscreensize = 0;
-let oldconscale = 0; // console canvas scale scr_con_current was last measured in
+let oldconscale = 0; // console canvas scale scrConCurrent was last measured in
 
 const scr_fov = {
   name: "fov",
@@ -199,33 +200,46 @@ export const con_logcenterprint = {
 // Ironwail it word-wraps centerprints (SCR_CenterPrint).
 export const scr_usekfont = { name: "scr_usekfont", string: "0", value: 0 };
 
-let scr_net: qpic_t | null = null;
-let scr_turtle: qpic_t | null = null;
+/** @see WinQuake/gl_screen.c scr_net */
+let scrNet: GLPic | null = null;
+/** @see WinQuake/gl_screen.c scr_turtle */
+let scrTurtle: GLPic | null = null;
 
 let clearconsole = 0;
 let clearnotify = 0;
 
-let sb_lines = 0;
+/** @see WinQuake/gl_screen.c sb_lines */
+let sbLines = 0;
 
-const scr_vrect = { x: 0, y: 0, width: 0, height: 0 };
+/** @see WinQuake/gl_screen.c scr_vrect */
+const scrVrect = { x: 0, y: 0, width: 0, height: 0 };
 
-let scr_disabled_time = 0;
+/** @see WinQuake/gl_screen.c scr_disabled_time */
+let scrDisabledTime = 0;
 
-const block_drawing = false;
+/** @see WinQuake/gl_screen.c block_drawing */
+const blockDrawing = false;
 
 // Center print
-let scr_centerstring = "";
-let scr_centertime_start = 0;
-let scr_centertime_off = 0;
-let scr_center_lines = 0;
+/** @see WinQuake/gl_screen.c scr_centerstring */
+let scrCenterstring = "";
+/** @see WinQuake/gl_screen.c scr_centertime_start */
+let scrCentertimeStart = 0;
+/** @see WinQuake/gl_screen.c scr_centertime_off */
+let scrCentertimeOff = 0;
+/** @see WinQuake/gl_screen.c scr_center_lines */
+let scrCenterLines = 0;
 // Widest line SCR_DrawCenterString draws: id's 40, or the wrap limit when the
 // string was word-wrapped (Ironwail draws every line whole)
-let scr_center_linewidth = 40;
-let scr_erase_lines = 0;
+let scrCenterLinewidth = 40;
+/** @see WinQuake/gl_screen.c scr_erase_lines */
+let scrEraseLines = 0;
 
 // Modal dialog
-let scr_notifystring = "";
-let scr_drawdialog = false;
+/** @see WinQuake/gl_screen.c scr_notifystring */
+let scrNotifystring = "";
+/** @see WinQuake/gl_screen.c scr_drawdialog */
+let scrDrawdialog = false;
 
 // SIGNONS constant
 const SIGNONS = 4;
@@ -234,10 +248,10 @@ const SIGNONS = 4;
 // vid's page count and refdef flag
 const _vid = {
   get width() {
-    return Draw_GetVirtualWidth();
+    return drawGetVirtualWidth();
   },
   get height() {
-    return Draw_GetVirtualHeight();
+    return drawGetVirtualHeight();
   },
   get numpages() {
     return vid.numpages;
@@ -252,35 +266,36 @@ const _vid = {
     vid.recalcRefdef = v;
   },
 };
-const _r_cache_thrash = false;
+const _rCacheThrash = false;
 
-// SCR_CenterPrint
+// scrCenterPrint
 //
 // Called for important messages that should stay in the center of the screen
 // for a few moments
 
 // Web-only: src/core/agent/agent_core.ts sees centerprints (null when no
 // agent is attached)
-let scr_agent_hook: ((str: string) => void) | null = null;
-export function SCR_SetAgentHook(fn: ((str: string) => void) | null): void {
-  scr_agent_hook = fn;
+let scrAgentHook: ((str: string) => void) | null = null;
+export function scrSetAgentHook(fn: ((str: string) => void) | null): void {
+  scrAgentHook = fn;
 }
 
 // Web-only: the accessibility mirror's listener, for centerprints and for
-// SCR_ModalMessage's questions (prompt). The agent's hook above is set and
+// scrModalMessage's questions (prompt). The agent's hook above is set and
 // cleared by Agent_Attach and Agent_Detach, so it can't be shared
 type A11yHook = (str: string, prompt: boolean) => void;
-let scr_a11y_hook: A11yHook | null = null;
-export function SCR_SetA11yHook(fn: A11yHook | null): void {
-  scr_a11y_hook = fn;
+let scrA11yHook: A11yHook | null = null;
+export function scrSetA11yHook(fn: A11yHook | null): void {
+  scrA11yHook = fn;
 }
 
 /**
  * Ironwail SCR_GetCenterPrintWrapLimit: the maximum number of chars to be
  * printed on a single line. Ironwail measures the CANVAS_MENU width; the port
  * draws centerprints on the default UI canvas, so its virtual width is used.
+ * @see Ironwail Quake/gl_screen.c SCR_GetCenterPrintWrapLimit
  */
-export function SCR_GetCenterPrintWrapLimit(): number {
+export function scrGetCenterPrintWrapLimit(): number {
   let width = _vid.width;
 
   // avoid overlong lines
@@ -290,29 +305,30 @@ export function SCR_GetCenterPrintWrapLimit(): number {
   return Math.trunc(width) >> 3;
 }
 
-export function SCR_CenterPrint(str: string): void {
-  if (scr_agent_hook !== null) scr_agent_hook(str);
-  if (scr_a11y_hook !== null) scr_a11y_hook(str, false);
+/** @see WinQuake/gl_screen.c SCR_CenterPrint */
+export function scrCenterPrint(str: string): void {
+  if (scrAgentHook !== null) scrAgentHook(str);
+  if (scrA11yHook !== null) scrA11yHook(str, false);
 
   // 2021 rerelease (Ironwail): word-wrap when scr_usekfont is set
-  const cols = scr_usekfont.value !== 0 ? SCR_GetCenterPrintWrapLimit() : 0;
-  scr_centerstring = comWordWrap(str, 1024, cols);
-  scr_center_linewidth = cols > 40 ? cols : 40;
-  scr_centertime_off = scr_centertime.value;
-  scr_centertime_start = cl.time;
+  const cols = scr_usekfont.value !== 0 ? scrGetCenterPrintWrapLimit() : 0;
+  scrCenterstring = comWordWrap(str, 1024, cols);
+  scrCenterLinewidth = cols > 40 ? cols : 40;
+  scrCentertimeOff = scr_centertime.value;
+  scrCentertimeStart = cl.time;
 
   // count the number of lines for centering
-  scr_center_lines = 1;
-  for (let i = 0; i < scr_centerstring.length; i++) {
-    if (scr_centerstring[i] === "\n") {
-      scr_center_lines++;
+  scrCenterLines = 1;
+  for (let i = 0; i < scrCenterstring.length; i++) {
+    if (scrCenterstring[i] === "\n") {
+      scrCenterLines++;
     }
   }
 }
 
 /** The centerprint as last stored and its line count, for tests */
-export function SCR_GetCenterString(): { text: string; lines: number } {
-  return { text: scr_centerstring, lines: scr_center_lines };
+export function scrGetCenterString(): { text: string; lines: number } {
+  return { text: scrCenterstring, lines: scrCenterLines };
 }
 
 // CENTERPRINT LOGGING (johnfitz)
@@ -320,11 +336,13 @@ export function SCR_GetCenterString(): { text: string; lines: number } {
 // Ironwail keeps these in console.c; they live here because console.ts is
 // outside this change.
 
-let con_lastcenterstring = ""; //johnfitz
+/** @see QuakeSpasm Quake/console.c con_lastcenterstring */
+let conLastcenterstring = ""; //johnfitz
 
-// Con_Quakebar -- johnfitz -- returns a bar of the desired length, but never
+// conQuakebar -- johnfitz -- returns a bar of the desired length, but never
 // wider than the console. Includes a newline, unless len >= conLineWidth.
-export function Con_Quakebar(len: number): string {
+/** @see QuakeSpasm Quake/console.c Con_Quakebar */
+export function conQuakebar(len: number): string {
   len = Math.min(len, 40);
   len = Math.min(len, conState.conLineWidth);
 
@@ -341,8 +359,9 @@ export function Con_Quakebar(len: number): string {
   return bar;
 }
 
-// Con_CenterPrintf -- pad each line with spaces to make it appear centered
-function Con_CenterPrintf(linewidth: number, msg: string) {
+// conCenterPrintf -- pad each line with spaces to make it appear centered
+/** @see QuakeSpasm Quake/console.c Con_CenterPrintf */
+function conCenterPrintf(linewidth: number, msg: string) {
   linewidth = Math.min(linewidth, conState.conLineWidth);
   for (let src = 0; src < msg.length;) {
     let end = msg.indexOf("\n", src);
@@ -358,9 +377,10 @@ function Con_CenterPrintf(linewidth: number, msg: string) {
   }
 }
 
-// Con_LogCenterPrint -- johnfitz -- echo centerprint message to the console
-export function Con_LogCenterPrint(str: string): void {
-  if (str === con_lastcenterstring) {
+// conLogCenterPrint -- johnfitz -- echo centerprint message to the console
+/** @see QuakeSpasm Quake/console.c Con_LogCenterPrint */
+export function conLogCenterPrint(str: string): void {
+  if (str === conLastcenterstring) {
     return; // ignore duplicates
   }
 
@@ -368,29 +388,30 @@ export function Con_LogCenterPrint(str: string): void {
     return; // don't log in deathmatch
   }
 
-  con_lastcenterstring = str;
+  conLastcenterstring = str;
 
   if (con_logcenterprint.value !== 0) {
-    const trailing_newline = str.length > 0 && str[str.length - 1] === "\n";
-    conPrintf("%s", Con_Quakebar(40));
-    Con_CenterPrintf(40, trailing_newline ? str : str + "\n");
-    conPrintf("%s", Con_Quakebar(40));
+    const trailingNewline = str.length > 0 && str[str.length - 1] === "\n";
+    conPrintf("%s", conQuakebar(40));
+    conCenterPrintf(40, trailingNewline ? str : str + "\n");
+    conPrintf("%s", conQuakebar(40));
     conClearNotify();
   }
 }
 
 // Ironwail CL_ParseServerInfo: con_lastcenterstring[0] = 0
-export function Con_ClearLastCenterString(): void {
-  con_lastcenterstring = "";
+export function conClearLastCenterString(): void {
+  conLastcenterstring = "";
 }
 
-function SCR_DrawCenterString() {
+/** @see WinQuake/gl_screen.c SCR_DrawCenterString */
+function scrDrawCenterString() {
   let remaining;
 
   // the finale prints the characters one at a time
   if (cl.intermission !== 0) {
     remaining = Math.floor(
-      scr_printspeed.value * (cl.time - scr_centertime_start),
+      scr_printspeed.value * (cl.time - scrCentertimeStart),
     );
   } else {
     remaining = 9999;
@@ -399,19 +420,19 @@ function SCR_DrawCenterString() {
   let start = 0;
   let y;
 
-  if (scr_center_lines <= 4) {
+  if (scrCenterLines <= 4) {
     y = Math.floor(_vid.height * 0.35);
   } else {
     y = 48;
   }
 
-  while (start < scr_centerstring.length) {
+  while (start < scrCenterstring.length) {
     // scan the width of the line
     let l;
-    for (l = 0; l < scr_center_linewidth; l++) {
+    for (l = 0; l < scrCenterLinewidth; l++) {
       if (
-        start + l >= scr_centerstring.length ||
-        scr_centerstring[start + l] === "\n"
+        start + l >= scrCenterstring.length ||
+        scrCenterstring[start + l] === "\n"
       ) {
         break;
       }
@@ -420,7 +441,7 @@ function SCR_DrawCenterString() {
     const x = Math.floor((_vid.width - l * 8) / 2);
 
     for (let j = 0; j < l; j++) {
-      Draw_Character(x + j * 8, y, scr_centerstring.charCodeAt(start + j));
+      drawCharacter(x + j * 8, y, scrCenterstring.charCodeAt(start + j));
       if (remaining-- === 0) {
         return;
       }
@@ -430,12 +451,12 @@ function SCR_DrawCenterString() {
 
     // skip past the line
     while (
-      start < scr_centerstring.length && scr_centerstring[start] !== "\n"
+      start < scrCenterstring.length && scrCenterstring[start] !== "\n"
     ) {
       start++;
     }
 
-    if (start >= scr_centerstring.length) {
+    if (start >= scrCenterstring.length) {
       break;
     }
 
@@ -443,14 +464,15 @@ function SCR_DrawCenterString() {
   }
 }
 
-function SCR_CheckDrawCenterString() {
-  if (scr_center_lines > scr_erase_lines) {
-    scr_erase_lines = scr_center_lines;
+/** @see WinQuake/gl_screen.c SCR_CheckDrawCenterString */
+function scrCheckDrawCenterString() {
+  if (scrCenterLines > scrEraseLines) {
+    scrEraseLines = scrCenterLines;
   }
 
-  scr_centertime_off -= hostTiming.hostFrametime;
+  scrCentertimeOff -= hostTiming.hostFrametime;
 
-  if (scr_centertime_off <= 0 && cl.intermission === 0) {
+  if (scrCentertimeOff <= 0 && cl.intermission === 0) {
     return;
   }
   if (keyState.keyDest !== key_game) {
@@ -462,34 +484,38 @@ function SCR_CheckDrawCenterString() {
     return;
   }
 
-  SCR_DrawCenterString();
+  scrDrawCenterString();
 }
 
-function CalcFov(fov_x: number, width: number, height: number) {
-  if (fov_x < 1 || fov_x > 179) {
-    fov_x = 90;
+/** @see WinQuake/gl_screen.c CalcFov */
+function calcFov(fovX: number, width: number, height: number) {
+  if (fovX < 1 || fovX > 179) {
+    fovX = 90;
   }
 
-  const x = width / Math.tan(fov_x / 360 * Math.PI);
+  const x = width / Math.tan(fovX / 360 * Math.PI);
   let a = Math.atan(height / x);
   a = a * 360 / Math.PI;
   return a;
 }
 
 /** Inverse of CalcFov - given vertical FOV, calculate horizontal FOV */
-function CalcFovX(fov_y: number, width: number, height: number) {
-  if (fov_y < 1 || fov_y > 179) {
-    fov_y = 90;
+function calcFovX(fovY: number, width: number, height: number) {
+  if (fovY < 1 || fovY > 179) {
+    fovY = 90;
   }
 
-  const y = height / Math.tan(fov_y / 360 * Math.PI);
+  const y = height / Math.tan(fovY / 360 * Math.PI);
   let a = Math.atan(width / y);
   a = a * 360 / Math.PI;
   return a;
 }
 
-/** Ironwail gl_screen.c SCR_ToggleZoom_f */
-function SCR_ToggleZoom_f() {
+/**
+ * Ironwail gl_screen.c SCR_ToggleZoom_f
+ * @see Ironwail Quake/gl_screen.c SCR_ToggleZoom_f
+ */
+function scrToggleZoomF() {
   if (cl.zoomdir !== 0) {
     cl.zoomdir = -cl.zoomdir;
   } else {
@@ -497,18 +523,27 @@ function SCR_ToggleZoom_f() {
   }
 }
 
-/** Ironwail gl_screen.c SCR_ZoomDown_f */
-function SCR_ZoomDown_f() {
+/**
+ * Ironwail gl_screen.c SCR_ZoomDown_f
+ * @see Ironwail Quake/gl_screen.c SCR_ZoomDown_f
+ */
+function scrZoomDownF() {
   cl.zoomdir = 1;
 }
 
-/** Ironwail gl_screen.c SCR_ZoomUp_f */
-function SCR_ZoomUp_f() {
+/**
+ * Ironwail gl_screen.c SCR_ZoomUp_f
+ * @see Ironwail Quake/gl_screen.c SCR_ZoomUp_f
+ */
+function scrZoomUpF() {
   cl.zoomdir = -1;
 }
 
-/** Ironwail gl_screen.c SCR_UpdateZoom, run by CL_RelinkEntities */
-export function SCR_UpdateZoom(): void {
+/**
+ * Ironwail gl_screen.c SCR_UpdateZoom, run by CL_RelinkEntities
+ * @see Ironwail Quake/gl_screen.c SCR_UpdateZoom
+ */
+export function scrUpdateZoom(): void {
   const speed = scr_zoomspeed.value > 0 ? scr_zoomspeed.value : 1e6;
   const delta = cl.zoomdir * speed * (cl.time - cl.oldtime);
   if (delta === 0) return;
@@ -524,27 +559,28 @@ export function SCR_UpdateZoom(): void {
 }
 
 /** Ironwail SCR_CalcRefdef's r_refdef.basefov: fov, eased towards zoom_fov */
-function SCR_BaseFov(): number {
+function scrBaseFov(): number {
   const zoom = cl.zoom * cl.zoom * (3 - 2 * cl.zoom); // smoothstep
   return scr_fov.value + (scr_zoomfov.value - scr_fov.value) * zoom;
 }
 
 /** Ironwail in_sdl.c IN_FovScale: look speed while zoomed, 1 unzoomed */
-function SCR_FovScale(): number {
+function scrFovScale(): number {
   if (cl.zoom === 0) return 1;
-  return Math.tan(SCR_BaseFov() * Math.PI / 360) /
+  return Math.tan(scrBaseFov() * Math.PI / 360) /
     Math.tan(scr_fov.value * Math.PI / 360);
 }
 
-inputRegisterPort({ scrFovScale: SCR_FovScale });
+inputRegisterPort({ scrFovScale: scrFovScale });
 
 /**
  * Must be called whenever vid changes
  * Internal use only (exported for tests)
+ * @see WinQuake/gl_screen.c SCR_CalcRefdef
  */
-export function SCR_CalcRefdef(): void {
+export function scrCalcRefdef(): void {
   _vid.recalcRefdef = false;
-  _r_refdef.vrectScale = Draw_GetUIScale();
+  _rRefdef.vrectScale = drawGetUIScale();
 
   // force the status bar to redraw
   const client = game_client_state.client;
@@ -581,7 +617,7 @@ export function SCR_CalcRefdef(): void {
   }
 
   // The game's status bar lines (Quake: gl_screen_hud.ts SCR_HudLines)
-  sb_lines = client !== null ? client.hudLines(size, _r_refdef.vrectScale) : 0;
+  sbLines = client !== null ? client.hudLines(size, _rRefdef.vrectScale) : 0;
 
   let full = false;
   if (scr_viewsize.value >= 100.0) {
@@ -594,70 +630,77 @@ export function SCR_CalcRefdef(): void {
   if (cl.intermission !== 0) {
     full = true;
     size = 100;
-    sb_lines = 0;
+    sbLines = 0;
   }
 
   size /= 100.0;
 
-  const h = _vid.height - sb_lines;
+  const h = _vid.height - sbLines;
 
-  _r_refdef.vrect.width = Math.floor(_vid.width * size);
-  if (_r_refdef.vrect.width < 96) {
-    size = 96.0 / _r_refdef.vrect.width;
-    _r_refdef.vrect.width = 96; // min for icons
+  _rRefdef.vrect.width = Math.floor(_vid.width * size);
+  if (_rRefdef.vrect.width < 96) {
+    size = 96.0 / _rRefdef.vrect.width;
+    _rRefdef.vrect.width = 96; // min for icons
   }
 
-  _r_refdef.vrect.height = Math.floor(_vid.height * size);
-  if (_r_refdef.vrect.height > _vid.height - sb_lines) {
-    _r_refdef.vrect.height = _vid.height - sb_lines;
+  _rRefdef.vrect.height = Math.floor(_vid.height * size);
+  if (_rRefdef.vrect.height > _vid.height - sbLines) {
+    _rRefdef.vrect.height = _vid.height - sbLines;
   }
-  if (_r_refdef.vrect.height > _vid.height) {
-    _r_refdef.vrect.height = _vid.height;
+  if (_rRefdef.vrect.height > _vid.height) {
+    _rRefdef.vrect.height = _vid.height;
   }
 
-  _r_refdef.vrect.x = Math.floor((_vid.width - _r_refdef.vrect.width) / 2);
+  _rRefdef.vrect.x = Math.floor((_vid.width - _rRefdef.vrect.width) / 2);
 
   if (full) {
-    _r_refdef.vrect.y = 0;
+    _rRefdef.vrect.y = 0;
   } else {
-    _r_refdef.vrect.y = Math.floor((h - _r_refdef.vrect.height) / 2);
+    _rRefdef.vrect.y = Math.floor((h - _rRefdef.vrect.height) / 2);
   }
 
   // Hor+ FOV: lock vertical FOV to what the fov cvar (eased towards zoom_fov
   // by +zoom) gives at 4:3, then expand horizontal FOV for the actual aspect
   // ratio.
-  _r_refdef.fov_y = CalcFov(SCR_BaseFov(), 4, 3);
-  _r_refdef.fov_x = CalcFovX(
-    _r_refdef.fov_y,
-    _r_refdef.vrect.width,
-    _r_refdef.vrect.height,
+  _rRefdef.fovY = calcFov(scrBaseFov(), 4, 3);
+  _rRefdef.fovX = calcFovX(
+    _rRefdef.fovY,
+    _rRefdef.vrect.width,
+    _rRefdef.vrect.height,
   );
 
-  scr_vrect.x = _r_refdef.vrect.x;
-  scr_vrect.y = _r_refdef.vrect.y;
-  scr_vrect.width = _r_refdef.vrect.width;
-  scr_vrect.height = _r_refdef.vrect.height;
+  scrVrect.x = _rRefdef.vrect.x;
+  scrVrect.y = _rRefdef.vrect.y;
+  scrVrect.width = _rRefdef.vrect.width;
+  scrVrect.height = _rRefdef.vrect.height;
 }
 
-/** Keybinding command */
-function SCR_SizeUp_f() {
+/**
+ * Keybinding command
+ * @see WinQuake/gl_screen.c SCR_SizeUp_f
+ */
+function scrSizeUpF() {
   cvarSetValue("viewsize", scr_viewsize.value + 10);
   _vid.recalcRefdef = true;
 }
 
-/** Keybinding command */
-function SCR_SizeDown_f() {
+/**
+ * Keybinding command
+ * @see WinQuake/gl_screen.c SCR_SizeDown_f
+ */
+function scrSizeDownF() {
   cvarSetValue("viewsize", scr_viewsize.value - 10);
   _vid.recalcRefdef = true;
 }
 
-export function SCR_Init(): void {
+/** @see WinQuake/gl_screen.c SCR_Init */
+export function scrInit(): void {
   keySetExternals({
     scr_conscale,
-    Draw_GetVirtualHeight,
-    Draw_SetCanvasScale,
+    drawGetVirtualHeight,
+    drawSetCanvasScale,
   });
-  conSetExternals({ Draw_GetVirtualWidth, Draw_GetVirtualHeight });
+  conSetExternals({ drawGetVirtualWidth, drawGetVirtualHeight });
 
   glContextLossInit(vidState.renderer); // web-only: context loss and restore
 
@@ -690,22 +733,23 @@ export function SCR_Init(): void {
   cvarRegisterVariable(cl_gun_z);
 
   // register our commands
-  cmdAddCommand("screenshot", SCR_ScreenShot_f);
+  cmdAddCommand("screenshot", scrScreenShotF);
   // SERVER_OK: progs_dump cutscene.qc
-  cmdAddCommand("sizeup", SCR_SizeUp_f, SERVER_OK);
-  cmdAddCommand("sizedown", SCR_SizeDown_f, SERVER_OK);
+  cmdAddCommand("sizeup", scrSizeUpF, SERVER_OK);
+  cmdAddCommand("sizedown", scrSizeDownF, SERVER_OK);
   // Ironwail. Not SERVER_OK: a remote server's stufftext can't zoom the view
-  cmdAddCommand("togglezoom", SCR_ToggleZoom_f);
-  cmdAddCommand("+zoom", SCR_ZoomDown_f);
-  cmdAddCommand("-zoom", SCR_ZoomUp_f);
+  cmdAddCommand("togglezoom", scrToggleZoomF);
+  cmdAddCommand("+zoom", scrZoomDownF);
+  cmdAddCommand("-zoom", scrZoomUpF);
 
-  scr_net = Draw_PicFromWad("net");
-  scr_turtle = Draw_PicFromWad("turtle");
+  scrNet = drawPicFromWad("net");
+  scrTurtle = drawPicFromWad("turtle");
 
-  scr_state.scr_initialized = true;
+  scrState.scrInitialized = true;
 }
 
-function SCR_DrawRam() {
+/** @see WinQuake/gl_screen.c SCR_DrawRam */
+function scrDrawRam() {
   if (scr_showram.value === 0) {
     return;
   }
@@ -713,28 +757,30 @@ function SCR_DrawRam() {
   // rCacheThrash is not applicable in Three.js port
 }
 
-// SCR_DrawTurtle
-let turtle_count = 0;
+// scrDrawTurtle
+let turtleCount = 0;
 
-function SCR_DrawTurtle() {
+/** @see WinQuake/gl_screen.c SCR_DrawTurtle */
+function scrDrawTurtle() {
   if (scr_showturtle.value === 0) {
     return;
   }
 
   if (hostTiming.hostFrametime < 0.1) {
-    turtle_count = 0;
+    turtleCount = 0;
     return;
   }
 
-  turtle_count++;
-  if (turtle_count < 3) {
+  turtleCount++;
+  if (turtleCount < 3) {
     return;
   }
 
-  Draw_Pic(scr_vrect.x, scr_vrect.y, scr_turtle);
+  drawPic(scrVrect.x, scrVrect.y, scrTurtle);
 }
 
-function SCR_DrawNet() {
+/** @see WinQuake/gl_screen.c SCR_DrawNet */
+function scrDrawNet() {
   if (hostTiming.realtime - cl.lastReceivedMessage < 0.3) {
     return;
   }
@@ -742,7 +788,7 @@ function SCR_DrawNet() {
     return;
   }
 
-  Draw_Pic(scr_vrect.x + 64, scr_vrect.y, scr_net);
+  drawPic(scrVrect.x + 64, scrVrect.y, scrNet);
 }
 
 /** QW/client/gl_rmain.c r_netgraph */
@@ -756,11 +802,11 @@ const NET_COLOR_DROPPED = 0x4f; // red
 const NET_COLOR_INVALID = 0xd0; // blue
 
 // the label is rebuilt only when a figure changes (Golden Rule #4)
-let netgraph_loss = -1;
-let netgraph_choke = -1;
-let netgraph_label = "";
-const netgraph_states = new Uint8Array(NET_TIMINGS);
-const netgraph_latencies = new Float32Array(NET_TIMINGS);
+let netgraphLoss = -1;
+let netgraphChoke = -1;
+let netgraphLabel = "";
+const netgraphStates = new Uint8Array(NET_TIMINGS);
+const netgraphLatencies = new Float32Array(NET_TIMINGS);
 
 /**
  * QW/client/gl_ngraph.c R_NetGraph: the last NET_TIMINGS incoming packets,
@@ -771,27 +817,27 @@ const netgraph_latencies = new Float32Array(NET_TIMINGS);
  * stippled, drawn as runs of equal ones, on a plain box rather than a menu
  * text box.
  */
-function SCR_DrawNetGraph() {
+function scrDrawNetGraph() {
   if (r_netgraph.value === 0 || cls.demoplayback) return;
 
   const diag = netDiagGet(cls.netcon);
   const loss = Math.max(netDiagLoss(cls.netcon), 0);
   const choke = Math.max(netDiagChoke(cls.netcon), 0);
-  if (loss !== netgraph_loss || choke !== netgraph_choke) {
-    netgraph_loss = loss;
-    netgraph_choke = choke;
-    netgraph_label = String(loss).padStart(3, " ") + "% packet loss" +
+  if (loss !== netgraphLoss || choke !== netgraphChoke) {
+    netgraphLoss = loss;
+    netgraphChoke = choke;
+    netgraphLabel = String(loss).padStart(3, " ") + "% packet loss" +
       (choke > 0 ? "  " + choke + "% choke" : "");
   }
 
   const x = 8;
-  const y = _vid.height - sb_lines - 24 - NET_GRAPHHEIGHT - 1;
-  Draw_Fill(x - 4, y - 4, NET_TIMINGS + 8, NET_GRAPHHEIGHT + 16, 0);
-  for (let i = 0; i < netgraph_label.length; i++) {
-    Draw_Character(x + i * 8, y, netgraph_label.charCodeAt(i));
+  const y = _vid.height - sbLines - 24 - NET_GRAPHHEIGHT - 1;
+  drawFill(x - 4, y - 4, NET_TIMINGS + 8, NET_GRAPHHEIGHT + 16, 0);
+  for (let i = 0; i < netgraphLabel.length; i++) {
+    drawCharacter(x + i * 8, y, netgraphLabel.charCodeAt(i));
   }
   if (diag === null) return;
-  netDiagGraph(diag, netgraph_states, netgraph_latencies);
+  netDiagGraph(diag, netgraphStates, netgraphLatencies);
 
   const bottom = y + 8 + NET_GRAPHHEIGHT;
   let runStart = 0;
@@ -801,8 +847,8 @@ function SCR_DrawNetGraph() {
   for (let column = 0; column <= NET_TIMINGS; column++) {
     let height = 0;
     let color = 0;
-    if (column < NET_TIMINGS && netgraph_states[column] !== 0) {
-      const state = netgraph_states[column];
+    if (column < NET_TIMINGS && netgraphStates[column] !== 0) {
+      const state = netgraphStates[column];
       if (state === NET_COLUMN_CHOKED) {
         height = NET_GRAPHHEIGHT;
         color = NET_COLOR_CHOKED;
@@ -814,7 +860,7 @@ function SCR_DrawNetGraph() {
         color = NET_COLOR_INVALID;
       } else {
         height = Math.min(
-          (netgraph_latencies[column] * 20) | 0,
+          (netgraphLatencies[column] * 20) | 0,
           NET_GRAPHHEIGHT,
         );
         color = NET_COLOR_OK;
@@ -822,7 +868,7 @@ function SCR_DrawNetGraph() {
     }
     if (height === runHeight && color === runColor) continue;
     if (runHeight > 0) {
-      Draw_Fill(
+      drawFill(
         x + runStart,
         bottom - runHeight,
         column - runStart,
@@ -848,17 +894,18 @@ function SCR_DrawNetGraph() {
  *   centre, half a character down and right of the aim point.
  * - No crosshair during intermission. In id's C intermission 3
  *   (svc_cutscene) reaches this branch and drew it over the cutscene.
+ * @see QuakeSpasm Quake/gl_screen.c SCR_DrawCrosshair
  */
-export function SCR_DrawCrosshair(): void {
+export function scrDrawCrosshair(): void {
   if (cvarVariableValue("crosshair") === 0 || cl.intermission !== 0) {
     return;
   }
 
-  const cx = scr_vrect.x + Math.floor(scr_vrect.width / 2);
-  const cy = scr_vrect.y + Math.floor(scr_vrect.height / 2);
+  const cx = scrVrect.x + Math.floor(scrVrect.width / 2);
+  const cy = scrVrect.y + Math.floor(scrVrect.height / 2);
 
   if (!(scr_crosshairscale.value > 0)) {
-    Draw_Character(cx - 4, cy - 4, 43); // '+'
+    drawCharacter(cx - 4, cy - 4, 43); // '+'
     return;
   }
 
@@ -866,17 +913,18 @@ export function SCR_DrawCrosshair(): void {
   // canvas of scr_crosshairscale physical pixels per pixel. Deviation: the
   // scale is clamped to width / 320, as the other canvas scales are here,
   // not to Ironwail's 10.
-  const ui = Draw_GetUIScale();
-  const scale = Draw_GetCanvasScale(scr_crosshairscale.value);
-  Draw_SetCanvasScale(scr_crosshairscale.value);
+  const ui = drawGetUIScale();
+  const scale = drawGetCanvasScale(scr_crosshairscale.value);
+  drawSetCanvasScale(scr_crosshairscale.value);
   try {
-    Draw_Character(cx * ui / scale - 4, cy * ui / scale - 4, 43);
+    drawCharacter(cx * ui / scale - 4, cy * ui / scale - 4, 43);
   } finally {
-    Draw_SetCanvasScale(0);
+    drawSetCanvasScale(0);
   }
 }
 
-function SCR_DrawPause() {
+/** @see WinQuake/gl_screen.c SCR_DrawPause */
+function scrDrawPause() {
   if (scr_showpause.value === 0) {
     return;
   }
@@ -885,9 +933,9 @@ function SCR_DrawPause() {
     return;
   }
 
-  const pic = Draw_CachePic("gfx/pause.lmp");
+  const pic = drawCachePic("gfx/pause.lmp");
   if (pic !== null) {
-    Draw_Pic(
+    drawPic(
       (_vid.width - (pic.width || 0)) / 2,
       (_vid.height - 48 - (pic.height || 0)) / 2,
       pic,
@@ -895,14 +943,15 @@ function SCR_DrawPause() {
   }
 }
 
-export function SCR_DrawLoading(): void {
-  if (!scr_state.scr_drawloading) {
+/** @see WinQuake/gl_screen.c SCR_DrawLoading */
+export function scrDrawLoading(): void {
+  if (!scrState.scrDrawloading) {
     return;
   }
 
-  const pic = Draw_CachePic("gfx/loading.lmp");
+  const pic = drawCachePic("gfx/loading.lmp");
   if (pic !== null) {
-    Draw_Pic(
+    drawPic(
       (_vid.width - (pic.width || 0)) / 2,
       (_vid.height - 48 - (pic.height || 0)) / 2,
       pic,
@@ -910,11 +959,14 @@ export function SCR_DrawLoading(): void {
   }
 }
 
-/** (exported for tests) */
-export function SCR_SetUpToDrawConsole(): void {
+/**
+ * (exported for tests)
+ * @see WinQuake/gl_screen.c SCR_SetUpToDrawConsole
+ */
+export function scrSetUpToDrawConsole(): void {
   conCheckResize();
 
-  if (scr_state.scr_drawloading) {
+  if (scrState.scrDrawloading) {
     return; // never a console with loading plaque
   }
 
@@ -923,31 +975,31 @@ export function SCR_SetUpToDrawConsole(): void {
   conState.conForcedUp = forcedup;
 
   if (forcedup) {
-    scr_conlines = _vid.height; // full screen
-    scr_state.scr_con_current = scr_conlines;
+    scrConlines = _vid.height; // full screen
+    scrState.scrConCurrent = scrConlines;
   } else if (keyState.keyDest === key_console) {
-    scr_conlines = _vid.height / 2; // half screen
+    scrConlines = _vid.height / 2; // half screen
   } else {
-    scr_conlines = 0; // none visible
+    scrConlines = 0; // none visible
   }
 
   // johnfitz -- hostFrametime is scaled by host_timescale; undo that so the
   // console slides at the same speed at any timescale
   const timescale = host_timescale.value > 0 ? host_timescale.value : 1;
 
-  if (scr_conlines < scr_state.scr_con_current) {
-    scr_state.scr_con_current -= scr_conspeed.value *
+  if (scrConlines < scrState.scrConCurrent) {
+    scrState.scrConCurrent -= scr_conspeed.value *
       hostTiming.hostFrametime /
       timescale; //johnfitz -- timescale
-    if (scr_conlines > scr_state.scr_con_current) {
-      scr_state.scr_con_current = scr_conlines;
+    if (scrConlines > scrState.scrConCurrent) {
+      scrState.scrConCurrent = scrConlines;
     }
-  } else if (scr_conlines > scr_state.scr_con_current) {
-    scr_state.scr_con_current += scr_conspeed.value *
+  } else if (scrConlines > scrState.scrConCurrent) {
+    scrState.scrConCurrent += scr_conspeed.value *
       hostTiming.hostFrametime /
       timescale; //johnfitz -- timescale
-    if (scr_conlines < scr_state.scr_con_current) {
-      scr_state.scr_con_current = scr_conlines;
+    if (scrConlines < scrState.scrConCurrent) {
+      scrState.scrConCurrent = scrConlines;
     }
   }
 
@@ -961,9 +1013,10 @@ export function SCR_SetUpToDrawConsole(): void {
   }
 }
 
-function SCR_DrawConsole() {
-  if (scr_state.scr_con_current !== 0) {
-    conDrawConsole(scr_state.scr_con_current, true);
+/** @see WinQuake/gl_screen.c SCR_DrawConsole */
+function scrDrawConsole() {
+  if (scrState.scrConCurrent !== 0) {
+    conDrawConsole(scrState.scrConCurrent, true);
     clearconsole = 0;
   } else {
     if (keyState.keyDest === key_game || keyState.keyDest === key_message) {
@@ -976,8 +1029,9 @@ function SCR_DrawConsole() {
  * Displays a text string in the center of the screen and waits for a Y or N
  * keypress. C blocks and returns the answer; here the answer goes to callback
  * once Key_Event sees 'y', 'n' or escape.
+ * @see WinQuake/gl_screen.c SCR_ModalMessage
  */
-export function SCR_ModalMessage(
+export function scrModalMessage(
   text: string,
   callback: (yes: boolean) => void,
 ): void {
@@ -986,29 +1040,30 @@ export function SCR_ModalMessage(
     return;
   }
 
-  if (scr_a11y_hook !== null) scr_a11y_hook(text, true);
-  scr_notifystring = text;
+  if (scrA11yHook !== null) scrA11yHook(text, true);
+  scrNotifystring = text;
 
   // draw a fresh screen
-  scr_drawdialog = true;
+  scrDrawdialog = true;
 
   keyBeginModal(function (yes) {
-    if (scr_a11y_hook !== null) scr_a11y_hook("", true); // answered
-    scr_drawdialog = false;
+    if (scrA11yHook !== null) scrA11yHook("", true); // answered
+    scrDrawdialog = false;
     callback(yes);
   });
 }
 
-function SCR_DrawNotifyString() {
+/** @see WinQuake/gl_screen.c SCR_DrawNotifyString */
+function scrDrawNotifyString() {
   let start = 0;
   let y = Math.floor(_vid.height * 0.35);
 
-  while (start < scr_notifystring.length) {
+  while (start < scrNotifystring.length) {
     let l;
     for (l = 0; l < 40; l++) {
       if (
-        start + l >= scr_notifystring.length ||
-        scr_notifystring[start + l] === "\n"
+        start + l >= scrNotifystring.length ||
+        scrNotifystring[start + l] === "\n"
       ) {
         break;
       }
@@ -1016,30 +1071,30 @@ function SCR_DrawNotifyString() {
 
     const x = Math.floor((_vid.width - l * 8) / 2);
     for (let j = 0; j < l; j++) {
-      Draw_Character(x + j * 8, y, scr_notifystring.charCodeAt(start + j));
+      drawCharacter(x + j * 8, y, scrNotifystring.charCodeAt(start + j));
     }
 
     y += 8;
 
     while (
-      start < scr_notifystring.length && scr_notifystring[start] !== "\n"
+      start < scrNotifystring.length && scrNotifystring[start] !== "\n"
     ) {
       start++;
     }
 
-    if (start >= scr_notifystring.length) {
+    if (start >= scrNotifystring.length) {
       break;
     }
 
     start++; // skip the \n
   }
 
-  SCR_DrawYesNo(_vid.width >> 1, SCR_ModalYesNoTop(), keyModalYes());
+  scrDrawYesNo(_vid.width >> 1, scrModalYesNoTop(), keyModalYes());
 }
 
-// Top of SCR_DrawNotifyString's YES / NO row: a blank line under the text
-function SCR_ModalYesNoTop() {
-  const text = scr_notifystring;
+// Top of scrDrawNotifyString's YES / NO row: a blank line under the text
+function scrModalYesNoTop() {
+  const text = scrNotifystring;
   let lines = 0;
   for (let i = 0; i < text.length; i++) {
     if (text.charCodeAt(i) === 10) lines++; // '\n'
@@ -1052,47 +1107,47 @@ function SCR_ModalYesNoTop() {
 }
 
 /**
- * Which choice of SCR_ModalMessage's YES / NO row is at a point in _vid
+ * Which choice of scrModalMessage's YES / NO row is at a point in _vid
  * pixels: 1 for YES, 0 for NO, -1 for neither
  */
-export function SCR_ModalYesNoAt(x: number, y: number): 1 | 0 | -1 {
-  return SCR_YesNoHit(x, y, _vid.width >> 1, SCR_ModalYesNoTop());
+export function scrModalYesNoAt(x: number, y: number): 1 | 0 | -1 {
+  return scrYesNoHit(x, y, _vid.width >> 1, scrModalYesNoTop());
 }
 
 const YESNO_HIT_WIDTH = 64; // each choice's tap box, either side of x
 
-function SCR_DrawYesNoLabel(
+function scrDrawYesNoLabel(
   x: number,
   y: number,
   label: string,
   selected: boolean,
 ) {
   if (selected) {
-    Draw_Character(x - 12, y, 12 + (Math.floor(hostTiming.realtime * 4) & 1));
+    drawCharacter(x - 12, y, 12 + (Math.floor(hostTiming.realtime * 4) & 1));
   }
 
   for (let i = 0; i < label.length; i++) {
-    Draw_Character(x + i * 8, y, label.charCodeAt(i) + (selected ? 0 : 128));
+    drawCharacter(x + i * 8, y, label.charCodeAt(i) + (selected ? 0 : 128));
   }
 }
 
 /**
  * Deliberate deviation (web-only input): draws the YES / NO choice under a
- * yes/no prompt (SCR_ModalMessage, the quit menu), with the blinking menu
+ * yes/no prompt (scrModalMessage, the quit menu), with the blinking menu
  * cursor and white text on the selected one. x is the centre of the row and
  * y its top, in _vid pixels.
  */
-export function SCR_DrawYesNo(x: number, y: number, yes: boolean): void {
-  SCR_DrawYesNoLabel(x - 44, y, "YES", yes);
-  SCR_DrawYesNoLabel(x + 24, y, "NO", !yes);
+export function scrDrawYesNo(x: number, y: number, yes: boolean): void {
+  scrDrawYesNoLabel(x - 44, y, "YES", yes);
+  scrDrawYesNoLabel(x + 24, y, "NO", !yes);
 }
 
 /**
- * Which choice of a YES / NO row drawn by SCR_DrawYesNo( rowx, rowy ) is at
+ * Which choice of a YES / NO row drawn by scrDrawYesNo( rowx, rowy ) is at
  * the point x, y (same units): 1 for YES, 0 for NO, -1 for neither. Each
  * choice's tap box is a little larger than its text.
  */
-export function SCR_YesNoHit(
+export function scrYesNoHit(
   x: number,
   y: number,
   rowx: number,
@@ -1110,16 +1165,16 @@ export function SCR_YesNoHit(
   return -1;
 }
 
-// SCR_FormatFPS, SCR_FormatClock
+// scrFormatFPS, scrFormatClock
 //
 // The strings QS's SCR_DrawFPS ("%4.0f fps") and SCR_DrawClock ("%i:%i%i")
 // print
-export function SCR_FormatFPS(fps: number): string {
+export function scrFormatFPS(fps: number): string {
   return String(Math.round(fps)).padStart(4, " ") + " fps";
 }
 
 /** "%5.2f ms gpu"; "gpu n/a" when the device can't time, "gpu ..." at first */
-export function SCR_FormatGPU(status: number, ms: number): string {
+export function scrFormatGPU(status: number, ms: number): string {
   if (status === 2) {
     return "gpu n/a";
   }
@@ -1129,7 +1184,7 @@ export function SCR_FormatGPU(status: number, ms: number): string {
   return ms.toFixed(2).padStart(5, " ") + " ms gpu";
 }
 
-export function SCR_FormatClock(time: number): string {
+export function scrFormatClock(time: number): string {
   const minutes = Math.trunc(time / 60);
   const seconds = Math.trunc(time) % 60;
   return minutes + ":" + Math.trunc(seconds / 10) + (seconds % 10);
@@ -1137,169 +1192,173 @@ export function SCR_FormatClock(time: number): string {
 
 // Draws str right-aligned against the bottom-right corner of the screen,
 // line lines up from the bottom (QS draws on CANVAS_BOTTOMRIGHT)
-function SCR_DrawBottomRight(str: string, line: number) {
+function scrDrawBottomRight(str: string, line: number) {
   const x = _vid.width - str.length * 8;
   const y = _vid.height - 8 - line * 8;
   for (let i = 0; i < str.length; i++) {
-    Draw_Character(x + i * 8, y, str.charCodeAt(i));
+    drawCharacter(x + i * 8, y, str.charCodeAt(i));
   }
 }
 
-// SCR_DrawFPS -- johnfitz
+// scrDrawFPS -- johnfitz
 //
 // Ported from QuakeSpasm Quake/gl_screen.c. Frames are counted with
 // rFrameCount, so the rate is of 3D frames, as in QS.
-let fps_oldtime = 0;
-let fps_lastfps = 0;
-let fps_oldframecount = 0;
-let fps_string = "";
-let fps_string_value = -1;
+let fpsOldtime = 0;
+let fpsLastfps = 0;
+let fpsOldframecount = 0;
+let fpsString = "";
+let fpsStringValue = -1;
 
-function SCR_DrawFPS() {
+/** @see QuakeSpasm Quake/gl_screen.c SCR_DrawFPS */
+function scrDrawFPS() {
   const rFrameCount = clState.clRenderer !== null ?
     clState.clRenderer.feedback.rFrameCount :
     0;
-  const elapsed_time = hostTiming.realtime - fps_oldtime;
-  const frames = rFrameCount - fps_oldframecount;
+  const elapsedTime = hostTiming.realtime - fpsOldtime;
+  const frames = rFrameCount - fpsOldframecount;
 
-  if (elapsed_time < 0 || frames < 0) {
-    fps_oldtime = hostTiming.realtime;
-    fps_oldframecount = rFrameCount;
+  if (elapsedTime < 0 || frames < 0) {
+    fpsOldtime = hostTiming.realtime;
+    fpsOldframecount = rFrameCount;
     return;
   }
 
   // update value every 3/4 second
-  if (elapsed_time > 0.75) {
-    fps_lastfps = frames / elapsed_time;
-    fps_oldtime = hostTiming.realtime;
-    fps_oldframecount = rFrameCount;
+  if (elapsedTime > 0.75) {
+    fpsLastfps = frames / elapsedTime;
+    fpsOldtime = hostTiming.realtime;
+    fpsOldframecount = rFrameCount;
   }
 
   if (scr_showfps.value !== 0) {
     // The string only changes every 0.75 s: build it then
-    if (fps_string_value !== fps_lastfps) {
-      fps_string_value = fps_lastfps;
-      fps_string = SCR_FormatFPS(fps_lastfps);
+    if (fpsStringValue !== fpsLastfps) {
+      fpsStringValue = fpsLastfps;
+      fpsString = scrFormatFPS(fpsLastfps);
     }
 
-    SCR_DrawBottomRight(fps_string, scr_clock.value !== 0 ? 1 : 0); // make room for clock
+    scrDrawBottomRight(fpsString, scr_clock.value !== 0 ? 1 : 0); // make room for clock
   }
 }
 
-// SCR_DrawGPU
+// scrDrawGPU
 //
 // Not in QS. With r_gputime on, the GPU's time for a frame, averaged over the
 // same 3/4 s window as the fps, on the line above scr_showfps and scr_clock.
 // It is the time inside the render passes (render/gl_gputime.ts).
-let gpu_oldtime = 0;
-let gpu_oldsamples = 0;
-let gpu_oldtotal = 0;
-let gpu_ms = -1; // the window's mean; -1 until the first one has samples
-let gpu_string = "";
-let gpu_string_value = -2;
-let gpu_string_status = -1;
+let gpuOldtime = 0;
+let gpuOldsamples = 0;
+let gpuOldtotal = 0;
+let gpuMs = -1; // the window's mean; -1 until the first one has samples
+let gpuString = "";
+let gpuStringValue = -2;
+let gpuStringStatus = -1;
 
-function SCR_DrawGPU() {
+function scrDrawGPU() {
   if (clState.clRenderer === null) {
     return;
   }
   const fb = clState.clRenderer.feedback;
-  const status = fb.gpu_status;
+  const status = fb.gpuStatus;
   if (status === 0) {
-    gpu_oldtime = 0; // the next time it is turned on starts a new window
-    gpu_ms = -1;
+    gpuOldtime = 0; // the next time it is turned on starts a new window
+    gpuMs = -1;
     return;
   }
 
-  const samples = fb.gpu_samples;
-  const total = fb.gpu_total_ms;
-  const elapsed_time = hostTiming.realtime - gpu_oldtime;
-  if (gpu_oldtime === 0 || elapsed_time < 0 || samples < gpu_oldsamples) {
-    gpu_oldtime = hostTiming.realtime;
-    gpu_oldsamples = samples;
-    gpu_oldtotal = total;
-  } else if (elapsed_time > 0.75) {
+  const samples = fb.gpuSamples;
+  const total = fb.gpuTotalMs;
+  const elapsedTime = hostTiming.realtime - gpuOldtime;
+  if (gpuOldtime === 0 || elapsedTime < 0 || samples < gpuOldsamples) {
+    gpuOldtime = hostTiming.realtime;
+    gpuOldsamples = samples;
+    gpuOldtotal = total;
+  } else if (elapsedTime > 0.75) {
     // a window with no samples keeps the last mean
-    if (samples > gpu_oldsamples) {
-      gpu_ms = (total - gpu_oldtotal) / (samples - gpu_oldsamples);
+    if (samples > gpuOldsamples) {
+      gpuMs = (total - gpuOldtotal) / (samples - gpuOldsamples);
     }
-    gpu_oldtime = hostTiming.realtime;
-    gpu_oldsamples = samples;
-    gpu_oldtotal = total;
+    gpuOldtime = hostTiming.realtime;
+    gpuOldsamples = samples;
+    gpuOldtotal = total;
   }
 
-  if (gpu_string_value !== gpu_ms || gpu_string_status !== status) {
-    gpu_string_value = gpu_ms;
-    gpu_string_status = status;
-    gpu_string = SCR_FormatGPU(status, gpu_ms);
+  if (gpuStringValue !== gpuMs || gpuStringStatus !== status) {
+    gpuStringValue = gpuMs;
+    gpuStringStatus = status;
+    gpuString = scrFormatGPU(status, gpuMs);
   }
-  SCR_DrawBottomRight(
-    gpu_string,
+  scrDrawBottomRight(
+    gpuString,
     (scr_showfps.value !== 0 ? 1 : 0) + (scr_clock.value !== 0 ? 1 : 0),
   );
 }
 
-// SCR_DrawClock -- johnfitz
+// scrDrawClock -- johnfitz
 //
 // Ported from QuakeSpasm Quake/gl_screen.c
-let clock_string = "";
-let clock_seconds = -1;
+let clockString = "";
+let clockSeconds = -1;
 
-function SCR_DrawClock() {
+/** @see QuakeSpasm Quake/gl_screen.c SCR_DrawClock */
+function scrDrawClock() {
   if (scr_clock.value !== 1) {
     return;
   }
 
   const seconds = Math.trunc(cl.time);
-  if (seconds !== clock_seconds) {
-    clock_seconds = seconds;
-    clock_string = SCR_FormatClock(cl.time);
+  if (seconds !== clockSeconds) {
+    clockSeconds = seconds;
+    clockString = scrFormatClock(cl.time);
   }
 
-  SCR_DrawBottomRight(clock_string, 0);
+  scrDrawBottomRight(clockString, 0);
 }
 
-function SCR_TileClear() {
-  if (_r_refdef.vrect.x > 0) {
+/** @see WinQuake/gl_screen.c SCR_TileClear */
+function scrTileClear() {
+  if (_rRefdef.vrect.x > 0) {
     // left
-    Draw_TileClear(0, 0, _r_refdef.vrect.x, _vid.height - sb_lines);
+    drawTileClear(0, 0, _rRefdef.vrect.x, _vid.height - sbLines);
     // right
-    Draw_TileClear(
-      _r_refdef.vrect.x + _r_refdef.vrect.width,
+    drawTileClear(
+      _rRefdef.vrect.x + _rRefdef.vrect.width,
       0,
-      _vid.width - _r_refdef.vrect.x + _r_refdef.vrect.width,
-      _vid.height - sb_lines,
+      _vid.width - _rRefdef.vrect.x + _rRefdef.vrect.width,
+      _vid.height - sbLines,
     );
   }
 
-  if (_r_refdef.vrect.y > 0) {
+  if (_rRefdef.vrect.y > 0) {
     // top
-    Draw_TileClear(
-      _r_refdef.vrect.x,
+    drawTileClear(
+      _rRefdef.vrect.x,
       0,
-      _r_refdef.vrect.x + _r_refdef.vrect.width,
-      _r_refdef.vrect.y,
+      _rRefdef.vrect.x + _rRefdef.vrect.width,
+      _rRefdef.vrect.y,
     );
     // bottom
-    Draw_TileClear(
-      _r_refdef.vrect.x,
-      _r_refdef.vrect.y + _r_refdef.vrect.height,
-      _r_refdef.vrect.width,
-      _vid.height - sb_lines -
-        (_r_refdef.vrect.height + _r_refdef.vrect.y),
+    drawTileClear(
+      _rRefdef.vrect.x,
+      _rRefdef.vrect.y + _rRefdef.vrect.height,
+      _rRefdef.vrect.width,
+      _vid.height - sbLines -
+        (_rRefdef.vrect.height + _rRefdef.vrect.y),
     );
   }
 }
 
-// SCR_ScreenShot_f
+// scrScreenShotF
 let _screenshotPending = false;
 
-function SCR_ScreenShot_f() {
+/** @see WinQuake/gl_screen.c SCR_ScreenShot_f */
+function scrScreenShotF() {
   _screenshotPending = true;
   conPrintf("Capturing screenshot...\n");
 }
 
-function SCR_DoScreenShot() {
+function scrDoScreenShot() {
   if (vidState.renderer == null) {
     conPrintf("Screenshot: renderer not initialized\n");
     return;
@@ -1336,22 +1395,22 @@ export function scrBeginLoadingPlaque(): void {
 
   // redraw with no console and the loading plaque
   conClearNotify();
-  scr_centertime_off = 0;
-  scr_state.scr_con_current = 0;
+  scrCentertimeOff = 0;
+  scrState.scrConCurrent = 0;
 
-  scr_state.scr_drawloading = true;
+  scrState.scrDrawloading = true;
   const client = game_client_state.client;
   if (client !== null) client.hudChanged();
-  SCR_UpdateScreen();
-  scr_state.scr_drawloading = false;
+  scrUpdateScreen();
+  scrState.scrDrawloading = false;
 
-  scr_state.scr_disabled_for_loading = true;
-  scr_disabled_time = hostTiming.realtime;
+  scrState.scrDisabledForLoading = true;
+  scrDisabledTime = hostTiming.realtime;
 }
 
 /** @see WinQuake/gl_screen.c SCR_EndLoadingPlaque */
 export function scrEndLoadingPlaque(): void {
-  scr_state.scr_disabled_for_loading = false;
+  scrState.scrDisabledForLoading = false;
   conClearNotify();
 }
 
@@ -1361,25 +1420,26 @@ export function scrEndLoadingPlaque(): void {
  *
  * WARNING: be very careful calling this from elsewhere, because the refresh
  * needs almost the entire 256k of stack space!
+ * @see WinQuake/gl_screen.c SCR_UpdateScreen
  */
-export function SCR_UpdateScreen(): void {
-  // scr_skipdraw is web-only: an agent step that draws nothing
-  if (block_drawing || scr_state.scr_skipdraw === true) {
+export function scrUpdateScreen(): void {
+  // scrSkipdraw is web-only: an agent step that draws nothing
+  if (blockDrawing || scrState.scrSkipdraw === true) {
     return;
   }
 
   _vid.numpages = 2 + gl_triplebuffer.value;
 
-  if (scr_state.scr_disabled_for_loading) {
-    if (hostTiming.realtime - scr_disabled_time > 60) {
-      scr_state.scr_disabled_for_loading = false;
+  if (scrState.scrDisabledForLoading) {
+    if (hostTiming.realtime - scrDisabledTime > 60) {
+      scrState.scrDisabledForLoading = false;
       conPrintf("load failed.\n");
     } else {
       return;
     }
   }
 
-  if (!scr_state.scr_initialized || !conState.conInitialized) {
+  if (!scrState.scrInitialized || !conState.conInitialized) {
     return; // not initialized yet
   }
 
@@ -1394,7 +1454,7 @@ export function SCR_UpdateScreen(): void {
   if (device !== null) device.clear(true, false, false);
 
   // Clear 2D overlay
-  Draw_BeginFrame();
+  drawBeginFrame();
 
   // determine size of refresh window
   if (oldfov !== scr_fov.value) {
@@ -1403,7 +1463,7 @@ export function SCR_UpdateScreen(): void {
   }
 
   // zoom_fov changed, or clClearState dropped a zoom
-  const basefov = SCR_BaseFov();
+  const basefov = scrBaseFov();
   if (oldbasefov !== basefov) {
     oldbasefov = basefov;
     _vid.recalcRefdef = true;
@@ -1422,25 +1482,25 @@ export function SCR_UpdateScreen(): void {
   }
 
   if (_vid.recalcRefdef) {
-    SCR_CalcRefdef();
+    scrCalcRefdef();
   }
 
   // do 3D refresh drawing, and then update the screen
   //
-  // The console is laid out on its own canvas (scr_conscale). scr_con_current
+  // The console is laid out on its own canvas (scr_conscale). scrConCurrent
   // is kept in its units, so rescale it when that scale changes.
-  const conscale = Draw_GetCanvasScale(scr_conscale.value);
+  const conscale = drawGetCanvasScale(scr_conscale.value);
   if (oldconscale > 0 && conscale !== oldconscale) {
-    scr_state.scr_con_current = scr_state.scr_con_current * oldconscale /
+    scrState.scrConCurrent = scrState.scrConCurrent * oldconscale /
       conscale;
   }
   oldconscale = conscale;
 
-  Draw_SetCanvasScale(scr_conscale.value);
+  drawSetCanvasScale(scr_conscale.value);
   try {
-    SCR_SetUpToDrawConsole();
+    scrSetUpToDrawConsole();
   } finally {
-    Draw_SetCanvasScale(0);
+    drawSetCanvasScale(0);
   }
 
   // With no renderer (the headless host, decision 4) the view is not
@@ -1454,41 +1514,41 @@ export function SCR_UpdateScreen(): void {
     clState.clRenderer.endFrame(clFrame);
   }
 
-  GL_Set2D();
+  glSet2D();
 
   // draw any areas not covered by the refresh
-  SCR_TileClear();
+  scrTileClear();
 
-  if (scr_drawdialog) {
+  if (scrDrawdialog) {
     if (client !== null) client.drawHud();
-    Draw_FadeScreen();
-    SCR_DrawNotifyString();
-  } else if (scr_state.scr_drawloading) {
-    SCR_DrawLoading();
+    drawFadeScreen();
+    scrDrawNotifyString();
+  } else if (scrState.scrDrawloading) {
+    scrDrawLoading();
     if (client !== null) client.drawHud();
   } else if (cl.intermission === 1 && keyState.keyDest === key_game) {
     if (client !== null) client.drawIntermission();
   } else if (cl.intermission === 2 && keyState.keyDest === key_game) {
     if (client !== null) client.drawFinale();
-    SCR_CheckDrawCenterString();
+    scrCheckDrawCenterString();
   } else {
-    SCR_DrawCrosshair();
+    scrDrawCrosshair();
 
-    SCR_DrawRam();
-    SCR_DrawNet();
-    SCR_DrawTurtle();
-    SCR_DrawPause();
-    SCR_CheckDrawCenterString();
+    scrDrawRam();
+    scrDrawNet();
+    scrDrawTurtle();
+    scrDrawPause();
+    scrCheckDrawCenterString();
     if (client !== null) client.drawHud();
-    SCR_DrawNetGraph();
-    SCR_DrawFPS(); //johnfitz
-    SCR_DrawGPU();
-    SCR_DrawClock(); //johnfitz
-    Draw_SetCanvasScale(scr_conscale.value);
+    scrDrawNetGraph();
+    scrDrawFPS(); //johnfitz
+    scrDrawGPU();
+    scrDrawClock(); //johnfitz
+    drawSetCanvasScale(scr_conscale.value);
     try {
-      SCR_DrawConsole();
+      scrDrawConsole();
     } finally {
-      Draw_SetCanvasScale(0);
+      drawSetCanvasScale(0);
     }
     if (client !== null) client.drawMenu();
   }
@@ -1500,6 +1560,6 @@ export function SCR_UpdateScreen(): void {
   // Capture screenshot after render, while draw buffer is still valid
   if (_screenshotPending) {
     _screenshotPending = false;
-    SCR_DoScreenShot();
+    scrDoScreenShot();
   }
 }

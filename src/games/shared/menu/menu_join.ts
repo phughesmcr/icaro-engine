@@ -224,8 +224,8 @@ export function M_Menu_LanConfig_f(): void {
 }
 
 function M_LanConfig_Draw() {
-  M_DrawTransPic(16, 4, qc_services.Draw_CachePic(menu_game.pics.plaque));
-  const p = qc_services.Draw_CachePic(menu_game.pics.multiplayer);
+  M_DrawTransPic(16, 4, qc_services.drawCachePic(menu_game.pics.plaque));
+  const p = qc_services.drawCachePic(menu_game.pics.multiplayer);
   const basex = (320 - (p !== null ? p.width : 0)) / 2;
   M_DrawPic(basex, 4, p);
 

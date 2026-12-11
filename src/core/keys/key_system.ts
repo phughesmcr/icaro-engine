@@ -65,9 +65,9 @@ export interface KeyExternals {
   /** Client connection and demo-playback state. */
   cls?: KeyClientStatic;
   /** Returns the virtual 2D canvas height in pixels (used for console scroll clamping). */
-  Draw_GetVirtualHeight?: () => number;
+  drawGetVirtualHeight?: () => number;
   /** Temporarily overrides the 2D canvas scale (`0` restores automatic scaling). */
-  Draw_SetCanvasScale?: (scale: number) => void;
+  drawSetCanvasScale?: (scale: number) => void;
   /** Console scale cvar reference (`scr_conscale`). */
   scr_conscale?: { value: number };
 }
@@ -217,7 +217,7 @@ export class KeySystem {
   readonly #clipboardHost: KeyClipboardHost;
   readonly #boundPasteHandler: (event: KeyPasteEvent) => void;
 
-  // SCR_ModalMessage spins on Sys_SendKeyEvents with key_count = -1 until
+  // scrModalMessage spins on Sys_SendKeyEvents with key_count = -1 until
   // key_lastpress is 'y', 'n' or escape. A browser cannot block, so the dialog
   // registers a callback here and keyEvent finishes it asynchronously.
   #modalCallback: ((yes: boolean) => void) | null = null;
@@ -291,11 +291,11 @@ export class KeySystem {
     if (externals.cls !== undefined) {
       this.#cls = externals.cls;
     }
-    if (externals.Draw_GetVirtualHeight !== undefined) {
-      this.#getVirtualHeight = externals.Draw_GetVirtualHeight;
+    if (externals.drawGetVirtualHeight !== undefined) {
+      this.#getVirtualHeight = externals.drawGetVirtualHeight;
     }
-    if (externals.Draw_SetCanvasScale !== undefined) {
-      this.#setCanvasScale = externals.Draw_SetCanvasScale;
+    if (externals.drawSetCanvasScale !== undefined) {
+      this.#setCanvasScale = externals.drawSetCanvasScale;
     }
     if (externals.scr_conscale !== undefined) {
       this.#scrConscale = externals.scr_conscale;
@@ -550,7 +550,7 @@ export class KeySystem {
     this.state.keyCount++;
 
     if (this.state.keyCount <= 0) {
-      // SCR_ModalMessage's wait loop
+      // scrModalMessage's wait loop
       if (this.#modalCallback !== null) {
         // Only a fresh press moves or takes the choice: not key-up, not autorepeat.
         const press = down && !wasDown;

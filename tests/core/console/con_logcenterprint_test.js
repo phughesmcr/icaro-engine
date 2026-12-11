@@ -24,7 +24,7 @@ con.conInit();
 // Console output, read back by drawing the console
 const drawn = new Map();
 con.conSetExternals({
-  Draw_Character: (x, y, c) => {
+  drawCharacter: (x, y, c) => {
     const row = drawn.get(y) ?? [];
     row[(x >> 3) - 1] = c;
     drawn.set(y, row);
@@ -67,9 +67,9 @@ const BAR = "\x1d" + "\x1e".repeat(W - 2) + "\x1f";
 
 stateTest("con_logcenterprint 0 keeps id behaviour: nothing is logged", () => {
   scr.con_logcenterprint.value = 0;
-  scr.Con_ClearLastCenterString();
+  scr.conClearLastCenterString();
   con.conClearF();
-  scr.Con_LogCenterPrint("The Silver Key");
+  scr.conLogCenterPrint("The Silver Key");
   if (consoleText().includes("The Silver Key")) {
     throw new Error("centerprint logged with con_logcenterprint 0");
   }
@@ -81,10 +81,10 @@ stateTest(
     try {
       scr.con_logcenterprint.value = 1;
       cl.gametype = 0;
-      scr.Con_ClearLastCenterString();
+      scr.conClearLastCenterString();
       con.conClearF();
 
-      scr.Con_LogCenterPrint("You got the\nSilver Key");
+      scr.conLogCenterPrint("You got the\nSilver Key");
       let text = consoleText();
       if (count(text, BAR) !== 2) {
         throw new Error(`expected 2 bars, got:\n${text}`);
@@ -97,15 +97,15 @@ stateTest(
       }
 
       // duplicate ignored
-      scr.Con_LogCenterPrint("You got the\nSilver Key");
+      scr.conLogCenterPrint("You got the\nSilver Key");
       text = consoleText();
       if (count(text, "Silver Key") !== 1) {
         throw new Error("duplicate centerprint logged");
       }
 
       // a new server clears the last string, so it logs again
-      scr.Con_ClearLastCenterString();
-      scr.Con_LogCenterPrint("You got the\nSilver Key");
+      scr.conClearLastCenterString();
+      scr.conLogCenterPrint("You got the\nSilver Key");
       if (count(consoleText(), "Silver Key") !== 2) {
         throw new Error("not logged after reset");
       }
@@ -118,17 +118,17 @@ stateTest(
 stateTest("con_logcenterprint skips deathmatch unless set to 2", () => {
   try {
     cl.gametype = GAME_DEATHMATCH;
-    scr.Con_ClearLastCenterString();
+    scr.conClearLastCenterString();
     con.conClearF();
 
     scr.con_logcenterprint.value = 1;
-    scr.Con_LogCenterPrint("Fraglimit hit");
+    scr.conLogCenterPrint("Fraglimit hit");
     if (consoleText().includes("Fraglimit hit")) {
       throw new Error("logged in deathmatch with 1");
     }
 
     scr.con_logcenterprint.value = 2;
-    scr.Con_LogCenterPrint("Fraglimit hit");
+    scr.conLogCenterPrint("Fraglimit hit");
     if (!consoleText().includes("Fraglimit hit")) {
       throw new Error("not logged in deathmatch with 2");
     }
@@ -142,11 +142,11 @@ stateTest(
   "Con_Quakebar caps the bar at 40 columns and the console width",
   () => {
     // no newline when the bar fills the console line
-    const bar = scr.Con_Quakebar(60);
+    const bar = scr.conQuakebar(60);
     if (bar !== BAR + (W < conState.conLineWidth ? "\n" : "")) {
       throw new Error(`unexpected bar ${JSON.stringify(bar)}`);
     }
-    const short = scr.Con_Quakebar(5);
+    const short = scr.conQuakebar(5);
     if (short !== "\x1d\x1e\x1e\x1e\x1f\n") {
       throw new Error(`unexpected short bar ${JSON.stringify(short)}`);
     }
@@ -159,21 +159,21 @@ stateTest(
     try {
       scr.con_logcenterprint.value = 1;
       cl.gametype = 0;
-      scr.Con_ClearLastCenterString();
+      scr.conClearLastCenterString();
       con.conClearF();
 
       // QuakeC clears the centerprint with ""; Ironwail logs it as "\n".
       // Right after a reset "" matches the cleared last string, so log text first.
-      scr.Con_LogCenterPrint("First");
+      scr.conLogCenterPrint("First");
       con.conClearF();
-      scr.Con_LogCenterPrint("");
+      scr.conLogCenterPrint("");
       let text = consoleText();
       if (!text.includes(BAR + "\n\n" + BAR)) {
         throw new Error(`no blank line between bars:\n${text}`);
       }
 
       con.conClearF();
-      scr.Con_LogCenterPrint("Hello\n");
+      scr.conLogCenterPrint("Hello\n");
       text = consoleText();
       if (
         !text.includes(BAR + "\n" + " ".repeat((W - 5) >> 1) + "Hello\n" + BAR)
@@ -189,13 +189,13 @@ stateTest(
 stateTest("con_logcenterprint 0 still records the last string", () => {
   try {
     cl.gametype = 0;
-    scr.Con_ClearLastCenterString();
+    scr.conClearLastCenterString();
     con.conClearF();
 
     scr.con_logcenterprint.value = 0;
-    scr.Con_LogCenterPrint("Recorded");
+    scr.conLogCenterPrint("Recorded");
     scr.con_logcenterprint.value = 1;
-    scr.Con_LogCenterPrint("Recorded");
+    scr.conLogCenterPrint("Recorded");
     if (consoleText().includes("Recorded")) {
       throw new Error("string seen with 0 was not treated as a duplicate");
     }
@@ -208,7 +208,7 @@ stateTest("logging clears the notify lines", () => {
   try {
     scr.con_logcenterprint.value = 1;
     cl.gametype = 0;
-    scr.Con_ClearLastCenterString();
+    scr.conClearLastCenterString();
     realtime = 100; // conPrint stamps notify times with it
 
     const notified = () => {
@@ -221,7 +221,7 @@ stateTest("logging clears the notify lines", () => {
     if (notified() === 0) {
       throw new Error("test setup: Con_Printf drew no notify line");
     }
-    scr.Con_LogCenterPrint("Cleared");
+    scr.conLogCenterPrint("Cleared");
     if (notified() !== 0) throw new Error("notify lines left after logging");
   } finally {
     scr.con_logcenterprint.value = 0;
@@ -240,7 +240,7 @@ stateTest("svc_centerprint, svc_finale and svc_cutscene are logged", () => {
   try {
     scr.con_logcenterprint.value = 1;
     cl.gametype = 0;
-    scr.Con_ClearLastCenterString();
+    scr.conClearLastCenterString();
     con.conClearF();
 
     msgState.netMessage = net_framing.netMessage; // hostInit does this

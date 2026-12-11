@@ -38,7 +38,7 @@ import {
   rPostprocessPresented,
   rPostprocessSource,
 } from "./gl_postprocess.ts";
-import { r_bound } from "../core/draw/r_bind.ts";
+import { rBound } from "../core/draw/r_bind.ts";
 
 interface GammaPass {
   scene: THREE.Scene;
@@ -110,8 +110,8 @@ function rGammaContextRestored(): void {
  */
 export function rPostprocessWanted(): boolean {
   if (isXRActive()) return false;
-  if (r_bound.r_frame === null) return false;
-  return rGammaActive(r_bound.r_frame.v_gamma, r_bound.r_frame.v_contrast) ||
+  if (rBound.rFrame === null) return false;
+  return rGammaActive(rBound.rFrame.v_gamma, rBound.rFrame.v_contrast) ||
     rSoftEmuActive() !== 0 ||
     (r_waterwarp.value !== 0 && r_waterwarp.value <= 1);
 }
@@ -135,7 +135,7 @@ export function rPostprocessOwnsBlend(): boolean {
  */
 export function rGammaCorrect(): void {
   if (
-    vidState.renderer === null || r_bound.r_frame === null ||
+    vidState.renderer === null || rBound.rFrame === null ||
     rPostprocessPending() === false
   ) {
     return;
@@ -146,9 +146,9 @@ export function rGammaCorrect(): void {
 
   // the view is pending (checked above), so it has a source texture
   gammaUniforms.gammaTexNode.value = rPostprocessSource()!;
-  gammaUniforms.uGammaValue.value = rGammaValue(r_bound.r_frame.v_gamma);
+  gammaUniforms.uGammaValue.value = rGammaValue(rBound.rFrame.v_gamma);
   gammaUniforms.uContrastValue.value = rContrastValue(
-    r_bound.r_frame.v_contrast,
+    rBound.rFrame.v_contrast,
   );
 
   // Ironwail R_Postprocess: variant q_min (softemu, 2)
@@ -162,7 +162,7 @@ export function rGammaCorrect(): void {
     gammaUniforms.uDither.value = softemu === SOFTEMU_FINE ?
       SOFTEMU_NOISESCALE :
       0;
-    const vBlend = r_bound.r_frame.vBlend;
+    const vBlend = rBound.rFrame.vBlend;
     if (vBlend[3] !== 0 && gl_polyblend.value !== 0) {
       gammaUniforms.uBlendColor.value.set(
         vBlend[0],

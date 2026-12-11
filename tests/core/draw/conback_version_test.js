@@ -33,7 +33,7 @@ Deno.test("Draw_CharToConback copies a glyph as 0x60 + index, skipping 0 and 255
   chars[glyph + 7 * 128 + 7] = 0xa0; // 0x60 + 0xa0 wraps to 0
 
   const dest = new Uint8Array(320 * 16).fill(7);
-  draw.Draw_CharToConback(65, dest, 320 + 10, chars);
+  draw.drawCharToConback(65, dest, 320 + 10, chars);
 
   assertEqual(dest[320 + 10 + 3 * 320 + 2], 0x65, "opaque pixel");
   assertEqual(dest[320 + 10 + 7 * 320 + 7], 0, "byte wrap");
@@ -44,7 +44,7 @@ Deno.test("Draw_CharToConback copies a glyph as 0x60 + index, skipping 0 and 255
 
 Deno.test("the version string lands in the conback's bottom-right corner", () => {
   const pixels = new Uint8Array(320 * 200);
-  draw.Draw_ConbackVersion(pixels, 320, 200, solidChars());
+  draw.drawConbackVersion(pixels, 320, 200, solidChars());
 
   // "(gl 1.00) 1.09" is 14 characters: columns 197-308, rows 186-193
   const left = 320 - 11 - 8 * 14;
@@ -75,13 +75,13 @@ Deno.test("the version string lands in the conback's bottom-right corner", () =>
 
   // C assumes a 320x200 conback; any other size is left alone
   const other = new Uint8Array(640 * 400);
-  draw.Draw_ConbackVersion(other, 640, 400, solidChars());
+  draw.drawConbackVersion(other, 640, 400, solidChars());
   assertEqual(other.some((v) => v !== 0), false, "640x400 conback untouched");
 });
 
 Deno.test("Draw_Init stamps a copy of gfx/conback.lmp with the loaded conchars", async () => {
   await TD_MountBase();
-  wad.W_LoadWadFile(pak.comFindFile("gfx.wad").data.slice().buffer);
+  wad.wLoadWadFile(pak.comFindFile("gfx.wad").data.slice().buffer);
   const cb = pak.comFindFile("gfx/conback.lmp");
   const before = cb.data.slice();
 
@@ -113,17 +113,17 @@ Deno.test("Draw_Init stamps a copy of gfx/conback.lmp with the loaded conchars",
   globalThis.document = { createElement: fakeCanvas };
   globalThis.window = { devicePixelRatio: 1 };
   try {
-    draw.Draw_SetExternals({ d8to24table: identity });
-    draw.Draw_Init(fakeCanvas());
+    draw.drawSetExternals({ d8to24table: identity });
+    draw.drawInit(fakeCanvas());
 
     const conback = canvases.find((cs) =>
       cs.width === 320 && cs.height === 200
     );
     if (conback === undefined) throw new Error("no 320x200 conback canvas");
 
-    const lump = wad.W_GetLumpName("conchars");
+    const lump = wad.wGetLumpName("conchars");
     const expected = before.slice(8);
-    draw.Draw_ConbackVersion(
+    draw.drawConbackVersion(
       expected,
       320,
       200,

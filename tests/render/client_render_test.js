@@ -11,14 +11,14 @@ const { cl, cls, clDlights } = await import("../../src/core/client/client.ts");
 const { sv } = await import("../../src/core/server/server.ts");
 const { clState } = await import("../../src/core/client/cl_state.ts");
 const { cl_nopred } = await import("../../src/core/client/cl_pred.ts");
-const { r_origin } = await import("../../src/core/draw/render.ts");
+const { rOrigin } = await import("../../src/core/draw/render.ts");
 const { TR_BindClient, clFrame } = await import("../support/render_bind.js");
 TR_BindClient();
 
 Deno.test("dynamic light corona scale comes from radius, not time left, with zero PointLights", () => {
   const oldFlashblend = glquake.gl_flashblend.value;
   const oldTime = cl.time;
-  const oldOrigin = new Float32Array(r_origin);
+  const oldOrigin = new Float32Array(rOrigin);
   const oldLights = clDlights.map((light) => ({
     die: light.die,
     radius: light.radius,
@@ -30,7 +30,7 @@ Deno.test("dynamic light corona scale comes from radius, not time left, with zer
   try {
     glquake.gl_flashblend.value = 1;
     cl.time = 10;
-    r_origin.set([1000, 1000, 1000]);
+    rOrigin.set([1000, 1000, 1000]);
     for (const light of clDlights) {
       light.die = 0;
       light.radius = 0;
@@ -82,7 +82,7 @@ Deno.test("dynamic light corona scale comes from radius, not time left, with zer
   } finally {
     glquake.gl_flashblend.value = oldFlashblend;
     cl.time = oldTime;
-    r_origin.set(oldOrigin);
+    rOrigin.set(oldOrigin);
     clDlights.forEach((light, i) => {
       light.die = oldLights[i].die;
       light.radius = oldLights[i].radius;

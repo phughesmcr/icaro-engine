@@ -1029,7 +1029,7 @@ function hostLoadLastSave(): boolean {
 /**
  * Ironwail host_cmd.c Host_AutoLoad. True if the caller (restart, or
  * changelevel to the same map) has nothing left to do. command is the
- * caller's command line: deviation, SCR_ModalMessage can't block here, so
+ * caller's command line: deviation, scrModalMessage can't block here, so
  * with sv_autoload 1 the game runs on behind the prompt, and "no" clears
  * lastsave and queues the command again.
  * @see Ironwail Quake/host_cmd.c Host_AutoLoad
@@ -2180,7 +2180,7 @@ export function hostAutosaveVisible() {
 //
 // Web-only. Called once per frame by hostFrame until it returns true. On the
 // first page load after an autosave it asks, with the engine's YES/NO prompt
-// (SCR_ModalMessage, which takes touch taps), whether to continue. Yes loads
+// (scrModalMessage, which takes touch taps), whether to continue. Yes loads
 // the autosave; either answer consumes it. Rules: autosave.ts.
 let offerFrames = 0;
 

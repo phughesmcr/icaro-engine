@@ -52,7 +52,7 @@ import {
   serverWorkerWanted,
 } from "./server_worker_link.ts";
 import type { SWMount } from "./server_worker_protocol.ts";
-import { SCR_ModalMessage, SCR_SetA11yHook } from "../core/draw/gl_screen.ts";
+import { scrModalMessage, scrSetA11yHook } from "../core/draw/gl_screen.ts";
 import { clSetPrintHook } from "../core/client/cl_parse.ts";
 import { keyState } from "../core/keys/key_state.ts";
 import { key_menu } from "../platform/ports/input_port.ts";
@@ -93,8 +93,8 @@ import {
   vidUncappedInterval,
 } from "../platform/browser/vid_vsync.ts";
 import {
-  Draw_CachePicFromPNG,
-  Draw_GetOverlayCanvas,
+  drawCachePicFromPNG,
+  drawGetOverlayCanvas,
 } from "../core/draw/gl_draw.ts";
 import "../platform/browser/gl_contextloss.ts";
 import { isXRActive, xrInit } from "../platform/browser/webxr.ts";
@@ -258,7 +258,7 @@ const a11ySources = {
 // frame, so its live regions are in the page before anything is said
 function a11yStart() {
   a11yInit(a11ySources);
-  SCR_SetA11yHook((str, prompt) =>
+  scrSetA11yHook((str, prompt) =>
     prompt ? a11yPrompt(str) : a11yCenterPrint(str)
   );
   clSetPrintHook(a11yServerPrint);
@@ -277,7 +277,7 @@ async function engineLoadPNGPic(path: string): Promise<ClientPic> {
     new Blob([file.data as Uint8Array<ArrayBuffer>], { type: "image/png" }),
   );
   try {
-    return await Draw_CachePicFromPNG(path, url);
+    return await drawCachePicFromPNG(path, url);
   } catch {
     sysPrintf("Warning: Could not decode %s\n", path);
     return null;
@@ -323,14 +323,14 @@ function agentAPI() {
     screenshot: (width = 320) =>
       Agent_Screenshot(
         engineCanvas(),
-        Draw_GetOverlayCanvas(),
+        drawGetOverlayCanvas(),
         width,
       ),
     view_buffers: (width = 84, height = 0) => Agent_ViewBuffers(width, height),
     screen_rgba: (width = 84, height = 0, overlay = true) =>
       Agent_ScreenRGBA(
         engineCanvas(),
-        overlay === true ? Draw_GetOverlayCanvas() : null,
+        overlay === true ? drawGetOverlayCanvas() : null,
         width,
         height,
       ),
@@ -581,7 +581,7 @@ export async function engineStart(
   if (linkLobby === null) {
     autoJoin();
   } else {
-    SCR_ModalMessage(urlCfgLobbyPrompt(linkLobby), (yes) => {
+    scrModalMessage(urlCfgLobbyPrompt(linkLobby), (yes) => {
       if (yes !== true) {
         conPrintf("Not using the link's lobby; reload to be asked again\n");
         return;

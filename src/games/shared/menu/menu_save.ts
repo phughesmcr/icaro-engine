@@ -90,7 +90,7 @@ export function M_Menu_Save_f(): void {
 }
 
 function M_Load_Draw() {
-  const p = qc_services.Draw_CachePic(menu_game.pics.load);
+  const p = qc_services.drawCachePic(menu_game.pics.load);
   M_DrawPic((320 - (p !== null ? p.width : 0)) / 2, 4, p);
 
   for (let i = 0; i < MAX_SAVEGAMES; i++) {
@@ -106,7 +106,7 @@ function M_Load_Draw() {
 }
 
 function M_Save_Draw() {
-  const p = qc_services.Draw_CachePic(menu_game.pics.save);
+  const p = qc_services.drawCachePic(menu_game.pics.save);
   M_DrawPic((320 - (p !== null ? p.width : 0)) / 2, 4, p);
 
   for (let i = 0; i < MAX_SAVEGAMES; i++) {

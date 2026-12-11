@@ -23,11 +23,11 @@ const {
 const draw = await import("../../src/core/draw/gl_draw.ts");
 // What clHostRegister does through Renderer.bind: particles read the clock
 // from the client's frame
-const { R_BindScene } = await import("../../src/core/draw/r_bind.ts");
+const { rBindScene } = await import("../../src/core/draw/r_bind.ts");
 const { clFrame, clWorld } = await import(
   "../../src/core/client/cl_frame.ts"
 );
-R_BindScene(clFrame, clWorld);
+rBindScene(clFrame, clWorld);
 import { median } from "./args.js";
 
 const args = Deno.args;
@@ -148,7 +148,7 @@ function stubCanvas() {
     addEventListener() {},
   };
 }
-// Draw_Init makes the charset, conback and WAD pic canvases with
+// drawInit makes the charset, conback and WAD pic canvases with
 // document.createElement
 globalThis.document = { createElement: () => stubCanvas() };
 
@@ -158,7 +158,7 @@ const { GD_PAK_PATH } = await import("../../gamedata/game_data.ts");
 const { comAddPakSequence, comLoadFile } = await import(
   "../../src/core/pak/pak.ts"
 );
-const { W_LoadWadFile } = await import("../../src/core/draw/wad.ts");
+const { wLoadWadFile } = await import("../../src/core/draw/wad.ts");
 const { vidSetPalette } = await import("../../src/platform/vid_state.ts");
 const realLog = console.log;
 console.log = () => {};
@@ -172,12 +172,12 @@ const palData = comLoadFile("gfx/palette.lmp");
 if (wadData === null || palData === null) {
   throw new Error("gfx.wad or gfx/palette.lmp not in the pak");
 }
-W_LoadWadFile(wadData);
+wLoadWadFile(wadData);
 const pal = new Uint8Array(palData);
 vidSetPalette(pal);
-draw.Draw_SetExternals({ hostBasepal: pal });
+draw.drawSetExternals({ hostBasepal: pal });
 const overlay = stubCanvas();
-draw.Draw_Init(overlay);
+draw.drawInit(overlay);
 
 // Each 2D row must reach the canvas: a bench that draws nothing times a no-op
 function bench2d(name, iters, fn) {
@@ -188,22 +188,22 @@ function bench2d(name, iters, fn) {
   }
 }
 
-bench2d("Draw_BeginFrame", 20000, () => draw.Draw_BeginFrame());
+bench2d("Draw_BeginFrame", 20000, () => draw.drawBeginFrame());
 bench2d(
   "Draw_String 40 chars",
   20000,
-  () => draw.Draw_String(0, 0, "the quick brown fox jumps over the lazy dog!"),
+  () => draw.drawString(0, 0, "the quick brown fox jumps over the lazy dog!"),
 );
 bench2d(
   "Draw_Fill (palette colour)",
   100000,
-  (i) => draw.Draw_Fill(0, 0, 8, 8, i & 255),
+  (i) => draw.drawFill(0, 0, 8, 8, i & 255),
 );
 bench2d("Draw_TileClear x4 (viewsize < 100)", 50000, () => {
-  draw.Draw_TileClear(0, 0, 320, 20);
-  draw.Draw_TileClear(0, 220, 320, 20);
-  draw.Draw_TileClear(0, 20, 20, 200);
-  draw.Draw_TileClear(300, 20, 20, 200);
+  draw.drawTileClear(0, 0, 320, 20);
+  draw.drawTileClear(0, 220, 320, 20);
+  draw.drawTileClear(0, 20, 20, 200);
+  draw.drawTileClear(300, 20, 20, 200);
 });
 
 if (JSON_OUT) console.log(JSON.stringify(results));

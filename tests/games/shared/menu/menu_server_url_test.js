@@ -1,4 +1,4 @@
-import { scr_state } from "../../../../src/core/draw/scr_state.ts";
+import { scrState } from "../../../../src/core/draw/scr_state.ts";
 import { assertEqual } from "../../../support/assert.js";
 import { keyState } from "../../../../src/core/keys/key_state.ts"; // The web multiplayer menus and the page's ?server= link: the lobby address
 // is checked before it reaches the command buffer, it is kept in the page
@@ -499,12 +499,12 @@ Deno.test("a refused Start Game takes the loading plaque down", async () => {
       initMenu();
       menu_dispatch.M_Keydown(inputPort.K_ENTER);
       // scrBeginLoadingPlaque sets this only in a running game
-      scr_state.scr_disabled_for_loading = true;
+      scrState.scrDisabledForLoading = true;
       createCalls[0].d.reject(new Error("This lobby can't start rooms."));
       await settle();
-      assertEqual(scr_state.scr_disabled_for_loading, false, "plaque down");
+      assertEqual(scrState.scrDisabledForLoading, false, "plaque down");
     } finally {
-      scr_state.scr_disabled_for_loading = false;
+      scrState.scrDisabledForLoading = false;
       keyState.keyDest = inputPort.key_game;
     }
   });

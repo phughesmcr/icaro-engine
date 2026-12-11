@@ -20,7 +20,7 @@ const ENTRY_BYTES = 32;
 
 /**
  * lumps: an array of { name, type, data } (data a Uint8Array; name 1-15
- * characters of a-z, 0-9 and _, lowercase because W_CleanupName lowercases
+ * characters of a-z, 0-9 and _, lowercase because wCleanupName lowercases
  * what it looks up; type 0-255). Returns the WAD's bytes. Throws on a bad or
  * duplicate name or a bad type.
  */

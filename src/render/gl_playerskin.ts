@@ -11,7 +11,7 @@ import { MAX_SCOREBOARD } from "../core/common/engine_defs.ts";
 import { mod_alias } from "../core/model/mod_types.ts";
 import { modEnhancedAliasHeader } from "../core/model/mod_alias.ts";
 import { d8to24table } from "../platform/vid_state.ts";
-import { r_bound } from "../core/draw/r_bind.ts";
+import { rBound } from "../core/draw/r_bind.ts";
 
 // rTranslatePlayerSkin
 //
@@ -41,7 +41,7 @@ export function rRetranslatePlayerSkin(playernum: number): void {
  * @see WinQuake/gl_rmisc.c R_TranslatePlayerSkin
  */
 export function rTranslatePlayerSkin(playernum: number, colors: number): void {
-  const clEntities = r_bound.r_world !== null ? r_bound.r_world.entities : null;
+  const clEntities = rBound.rWorld !== null ? rBound.rWorld.entities : null;
   if (clEntities === null) {
     return;
   }

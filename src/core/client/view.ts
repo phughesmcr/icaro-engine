@@ -30,7 +30,7 @@ import {
   vectorSubtract,
 } from "../common/mathlib.ts";
 import type { Vec3Read, Vec3Write } from "../common/mathlib.ts";
-import { r_refdef } from "../draw/render.ts";
+import { rRefdef } from "../draw/render.ts";
 import {
   cl,
   clEntities,
@@ -42,7 +42,7 @@ import {
   NUM_CSHIFTS,
 } from "./client.ts";
 import { cl_forwardspeed, lookspring } from "./cl_shared.ts";
-import { Fog_FillFrame } from "../draw/gl_fog.ts";
+import { fogFillFrame } from "../draw/gl_fog.ts";
 import { conState } from "../console/con_state.ts";
 import { scr_viewsize } from "../draw/scr_state.ts";
 import { game_client_state } from "../game/game_client.ts";
@@ -702,17 +702,17 @@ let _gunOldpitch = 0;
 
 /** @see WinQuake/view.c CalcGunAngle */
 function calcGunAngle() {
-  let yaw = r_refdef.viewangles[YAW];
-  let pitch = -r_refdef.viewangles[PITCH];
+  let yaw = rRefdef.viewangles[YAW];
+  let pitch = -rRefdef.viewangles[PITCH];
 
-  yaw = angledelta(yaw - r_refdef.viewangles[YAW]) * 0.4;
+  yaw = angledelta(yaw - rRefdef.viewangles[YAW]) * 0.4;
   if (yaw > 10) {
     yaw = 10;
   }
   if (yaw < -10) {
     yaw = -10;
   }
-  pitch = angledelta(-pitch - r_refdef.viewangles[PITCH]) * 0.4;
+  pitch = angledelta(-pitch - rRefdef.viewangles[PITCH]) * 0.4;
   if (pitch > 10) {
     pitch = 10;
   }
@@ -743,8 +743,8 @@ function calcGunAngle() {
   _gunOldyaw = yaw;
   _gunOldpitch = pitch;
 
-  cl.viewent.angles[YAW] = r_refdef.viewangles[YAW] + yaw;
-  cl.viewent.angles[PITCH] = -(r_refdef.viewangles[PITCH] + pitch);
+  cl.viewent.angles[YAW] = rRefdef.viewangles[YAW] + yaw;
+  cl.viewent.angles[PITCH] = -(rRefdef.viewangles[PITCH] + pitch);
 
   cl.viewent.angles[ROLL] -= v_idlescale.value *
     Math.sin(cl.time * v_iroll_cycle.value) * v_iroll_level.value;
@@ -759,20 +759,20 @@ function vBoundOffsets(playerorg: Vec3Read): void {
   // absolutely bound refresh reletive to entity clipping hull
   // so the view can never be inside a solid wall
 
-  if (r_refdef.vieworg[0] < playerorg[0] - 14) {
-    r_refdef.vieworg[0] = playerorg[0] - 14;
-  } else if (r_refdef.vieworg[0] > playerorg[0] + 14) {
-    r_refdef.vieworg[0] = playerorg[0] + 14;
+  if (rRefdef.vieworg[0] < playerorg[0] - 14) {
+    rRefdef.vieworg[0] = playerorg[0] - 14;
+  } else if (rRefdef.vieworg[0] > playerorg[0] + 14) {
+    rRefdef.vieworg[0] = playerorg[0] + 14;
   }
-  if (r_refdef.vieworg[1] < playerorg[1] - 14) {
-    r_refdef.vieworg[1] = playerorg[1] - 14;
-  } else if (r_refdef.vieworg[1] > playerorg[1] + 14) {
-    r_refdef.vieworg[1] = playerorg[1] + 14;
+  if (rRefdef.vieworg[1] < playerorg[1] - 14) {
+    rRefdef.vieworg[1] = playerorg[1] - 14;
+  } else if (rRefdef.vieworg[1] > playerorg[1] + 14) {
+    rRefdef.vieworg[1] = playerorg[1] + 14;
   }
-  if (r_refdef.vieworg[2] < playerorg[2] - 22) {
-    r_refdef.vieworg[2] = playerorg[2] - 22;
-  } else if (r_refdef.vieworg[2] > playerorg[2] + 30) {
-    r_refdef.vieworg[2] = playerorg[2] + 30;
+  if (rRefdef.vieworg[2] < playerorg[2] - 22) {
+    rRefdef.vieworg[2] = playerorg[2] - 22;
+  } else if (rRefdef.vieworg[2] > playerorg[2] + 30) {
+    rRefdef.vieworg[2] = playerorg[2] + 30;
   }
 }
 
@@ -781,11 +781,11 @@ function vBoundOffsets(playerorg: Vec3Read): void {
  * @see WinQuake/view.c V_AddIdle
  */
 function vAddIdle() {
-  r_refdef.viewangles[ROLL] += v_idlescale.value *
+  rRefdef.viewangles[ROLL] += v_idlescale.value *
     Math.sin(cl.time * v_iroll_cycle.value) * v_iroll_level.value;
-  r_refdef.viewangles[PITCH] += v_idlescale.value *
+  rRefdef.viewangles[PITCH] += v_idlescale.value *
     Math.sin(cl.time * v_ipitch_cycle.value) * v_ipitch_level.value;
-  r_refdef.viewangles[YAW] += v_idlescale.value *
+  rRefdef.viewangles[YAW] += v_idlescale.value *
     Math.sin(cl.time * v_iyaw_cycle.value) * v_iyaw_level.value;
 }
 
@@ -805,20 +805,20 @@ export function vCalcViewRoll(): void {
     const side = vUsePrediction() ?
       vCalcRoll(clSimangles, clSimvel) :
       vCalcRoll(clEntities[cl.viewentity].angles, cl.velocity);
-    r_refdef.viewangles[ROLL] += side;
+    rRefdef.viewangles[ROLL] += side;
   }
 
   if (vDmgTime > 0) {
     if (xr === false) {
-      r_refdef.viewangles[ROLL] += vDmgTime / v_kicktime.value * vDmgRoll;
-      r_refdef.viewangles[PITCH] += vDmgTime / v_kicktime.value * vDmgPitch;
+      rRefdef.viewangles[ROLL] += vDmgTime / v_kicktime.value * vDmgRoll;
+      rRefdef.viewangles[PITCH] += vDmgTime / v_kicktime.value * vDmgPitch;
     }
 
     vDmgTime -= hostTiming.hostFrametime;
   }
 
   if (xr === false && cl.stats[STAT_HEALTH] <= 0) {
-    r_refdef.viewangles[ROLL] = 80; // dead view angle
+    rRefdef.viewangles[ROLL] = 80; // dead view angle
     return;
   }
 }
@@ -832,7 +832,7 @@ export function vCalcIntermissionRefdef(): void {
   const view = cl.viewent;
 
   // Use entity origin (server moves player to intermission camera position)
-  vectorCopy(ent.origin, r_refdef.vieworg);
+  vectorCopy(ent.origin, rRefdef.vieworg);
   // C uses ent->angles: the server's player angles, which QuakeC sets to the
   // intermission camera's mangle (MOVETYPE_NONE keeps them there).
   // cl.viewangles can't be used: the mouse still moves them.
@@ -842,7 +842,7 @@ export function vCalcIntermissionRefdef(): void {
   // svc_setangle, which QuakeC sends with the same mangle (fixangle).
   vectorCopy(
     clGetValidSequence() === 0 ? ent.angles : cl.setangles,
-    r_refdef.viewangles,
+    rRefdef.viewangles,
   );
   view.model = null;
 
@@ -900,17 +900,17 @@ export function vCalcRefdef(): void {
   const bob = xr ? 0 : vCalcBob();
 
   // refresh position
-  vectorCopy(playerorg, r_refdef.vieworg);
-  r_refdef.vieworg[2] += cl.viewheight + bob;
+  vectorCopy(playerorg, rRefdef.vieworg);
+  rRefdef.vieworg[2] += cl.viewheight + bob;
 
   // never let it sit exactly on a node line, because a water plane can
   // dissapear when viewed with the eye exactly on it.
   // the server protocol only specifies to 1/16 pixel, so add 1/32 in each axis
-  r_refdef.vieworg[0] += 1.0 / 32;
-  r_refdef.vieworg[1] += 1.0 / 32;
-  r_refdef.vieworg[2] += 1.0 / 32;
+  rRefdef.vieworg[0] += 1.0 / 32;
+  rRefdef.vieworg[1] += 1.0 / 32;
+  rRefdef.vieworg[2] += 1.0 / 32;
 
-  vectorCopy(cl.viewangles, r_refdef.viewangles);
+  vectorCopy(cl.viewangles, rRefdef.viewangles);
   vCalcViewRoll();
   if (xr === false) {
     vAddIdle();
@@ -932,7 +932,7 @@ export function vCalcRefdef(): void {
   }
 
   for (let i = 0; i < 3; i++) {
-    r_refdef.vieworg[i] += scr_ofsx.value * forward[i] +
+    rRefdef.vieworg[i] += scr_ofsx.value * forward[i] +
       scr_ofsy.value * right[i] +
       scr_ofsz.value * up[i];
   }
@@ -987,7 +987,7 @@ export function vCalcRefdef(): void {
 
   // set up the refresh position (no weapon kick in WebXR)
   if (xr === false) {
-    vAddPunchAngles(r_refdef.viewangles);
+    vAddPunchAngles(rRefdef.viewangles);
   }
 
   // smooth out stair step ups
@@ -1010,7 +1010,7 @@ export function vCalcRefdef(): void {
     if (playerorg[2] - _oldz > 12) {
       _oldz = playerorg[2] - 12;
     }
-    r_refdef.vieworg[2] += _oldz - playerorg[2];
+    rRefdef.vieworg[2] += _oldz - playerorg[2];
     view.origin[2] += _oldz - playerorg[2];
   } else {
     _oldz = playerorg[2];
@@ -1067,7 +1067,7 @@ export function vRenderView(): void {
   clFrame.drawviewmodel = vDrawViewModel();
   clFrame.v_gamma = v_gamma.value;
   clFrame.v_contrast = v_contrast.value;
-  Fog_FillFrame();
+  fogFillFrame();
 
   // gl_rmain.c R_SetupFrame finds the view leaf and calls V_SetContentsColor
   // and vCalcBlend; through the port the renderer returns the leaf's
@@ -1075,7 +1075,7 @@ export function vRenderView(): void {
   // early (r_norefresh, no world), which left the blend alone before too.
   // Deviation (engine-interfaces 4.5): the two calls now run before
   // rAnimateLight and the rFrameCount increment, not after.
-  const contents = clState.clRenderer.beginView(r_refdef.vieworg);
+  const contents = clState.clRenderer.beginView(rRefdef.vieworg);
   if (contents !== 0) {
     vSetContentsColor(contents);
     vCalcBlend();

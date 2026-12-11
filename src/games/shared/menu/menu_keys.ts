@@ -169,7 +169,7 @@ function M_Keys_ClickScroll(_vx: number, vy: number) {
 }
 
 function M_Keys_Draw() {
-  const p = qc_services.Draw_CachePic(menu_game.pics.keys);
+  const p = qc_services.drawCachePic(menu_game.pics.keys);
   M_DrawPic((320 - (p !== null ? p.width : 0)) / 2, 4, p);
 
   if (menu_state.bind_grab) {

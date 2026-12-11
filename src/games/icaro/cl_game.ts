@@ -5,10 +5,10 @@
 // import: it all starts with the init members.
 
 import {
-  SCR_ModalMessage,
-  SCR_UpdateScreen,
   scrBeginLoadingPlaque,
   scrEndLoadingPlaque,
+  scrModalMessage,
+  scrUpdateScreen,
 } from "../../core/draw/gl_screen.ts";
 import type {
   ClientCshift,
@@ -70,10 +70,10 @@ const icaroClient: GameClient = {
     cshift.percent = 0;
   },
   hidesViewModel: () => false,
-  updateScreen: SCR_UpdateScreen,
+  updateScreen: scrUpdateScreen,
   beginLoadingPlaque: scrBeginLoadingPlaque,
   endLoadingPlaque: scrEndLoadingPlaque,
-  modalMessage: SCR_ModalMessage,
+  modalMessage: scrModalMessage,
 };
 
 /** ClientGame.createClient: takes the engine's services for the menus and HUD. */

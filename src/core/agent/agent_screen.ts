@@ -3,9 +3,9 @@
 // Icaro Engine: agent interface, screen tier
 // Web-only: the view buffers and the view and menu images.
 
-import { SCR_UpdateScreen } from "../draw/gl_screen.ts";
+import { scrUpdateScreen } from "../draw/gl_screen.ts";
 import { clState } from "../client/cl_state.ts";
-import { r_refdef } from "../draw/render.ts";
+import { rRefdef } from "../draw/render.ts";
 import type { ViewBuffers } from "../draw/render_port.ts";
 import {
   Agent_Loading,
@@ -40,12 +40,12 @@ export function Agent_ViewBuffers(
       if (Agent_Ready() === false) {
         throw new Error("view_buffers: no game running");
       }
-      SCR_UpdateScreen(); // the scene the buffers read is the last drawn
+      scrUpdateScreen(); // the scene the buffers read is the last drawn
       const w = Agent_ScreenClamp(width, 84);
       const h = Number.isFinite(height) && height > 0 ?
         Agent_ScreenClamp(height, 84) :
         Agent_ScreenClamp(
-          Math.round(w * r_refdef.vrect.height / r_refdef.vrect.width),
+          Math.round(w * rRefdef.vrect.height / rRefdef.vrect.width),
           w,
         );
       const read = renderer.readViewBuffers(w, h);
@@ -83,7 +83,7 @@ function Agent_ScreenDraw(
   w: number,
   h: number,
 ): CanvasRenderingContext2D {
-  SCR_UpdateScreen(); // draw now, so the WebGL buffer is still readable
+  scrUpdateScreen(); // draw now, so the WebGL buffer is still readable
   if (screen_canvas === null) {
     screen_canvas = gl_canvas.ownerDocument.createElement("canvas");
     screen_ctx = screen_canvas.getContext("2d", { willReadFrequently: true });

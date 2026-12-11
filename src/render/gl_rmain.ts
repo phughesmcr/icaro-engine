@@ -43,8 +43,8 @@ import { vidDynResInit } from "./vid_dynres.ts";
 import { partCapInit } from "./r_part_cap.ts";
 import {
   r_nolerp_list,
-  r_origin,
-  r_refdef,
+  rOrigin,
+  rRefdef,
   vpn,
   vright,
   vup,
@@ -180,7 +180,7 @@ import {
   r_shadows,
   r_speeds,
 } from "./glquake.ts";
-import { r_bound } from "../core/draw/r_bind.ts";
+import { rBound } from "../core/draw/r_bind.ts";
 import { rState } from "./r_state.ts";
 
 // glquake.h constants
@@ -213,7 +213,7 @@ export const gl_farclip: CvarDesc = {
 
 /** @see WinQuake/gl_rmain.c R_SetFrustum */
 export function rSetFrustum(): void {
-  if (r_refdef.fov_x === 90) {
+  if (rRefdef.fovX === 90) {
     // front side is visible
     vectorAdd(vpn, vright, frustum[0].normal);
     vectorSubtract(vpn, vright, frustum[1].normal);
@@ -226,34 +226,34 @@ export function rSetFrustum(): void {
       frustum[0].normal,
       vup,
       vpn,
-      -(90 - r_refdef.fov_x / 2),
+      -(90 - rRefdef.fovX / 2),
     );
     // rotate VPN left by FOV_X/2 degrees
     rotatePointAroundVector(
       frustum[1].normal,
       vup,
       vpn,
-      90 - r_refdef.fov_x / 2,
+      90 - rRefdef.fovX / 2,
     );
     // rotate VPN up by FOV_Y/2 degrees
     rotatePointAroundVector(
       frustum[2].normal,
       vright,
       vpn,
-      90 - r_refdef.fov_y / 2,
+      90 - rRefdef.fovY / 2,
     );
     // rotate VPN down by FOV_Y/2 degrees
     rotatePointAroundVector(
       frustum[3].normal,
       vright,
       vpn,
-      -(90 - r_refdef.fov_y / 2),
+      -(90 - rRefdef.fovY / 2),
     );
   }
 
   for (let i = 0; i < 4; i++) {
     frustum[i].type = PLANE_ANYZ;
-    frustum[i].dist = dotProduct(r_origin, frustum[i].normal);
+    frustum[i].dist = dotProduct(rOrigin, frustum[i].normal);
     frustum[i].signbits = signbitsForPlane(frustum[i]);
   }
 }
@@ -265,10 +265,10 @@ export function rSetFrustum(): void {
  * R_SetupFrame that the client needs back before it draws. Returns 0 when
  * rRenderView would draw nothing (r_norefresh, or no world yet), so
  * vRenderView skips vSetContentsColor and vCalcBlend as rSetupFrame did.
- * Otherwise sets r_origin and the view leaf and returns the leaf's contents,
+ * Otherwise sets rOrigin and the view leaf and returns the leaf's contents,
  * which vRenderView hands to vSetContentsColor before vCalcBlend.
  *
- * Behaviour change (§4.5): the view leaf and r_origin are set before
+ * Behaviour change (§4.5): the view leaf and rOrigin are set before
  * rPushDlights, rAnimateLight and the rFrameCount increment rather than
  * after; none of those reads them.
  */
@@ -279,13 +279,13 @@ export function rBeginView(vieworg: Vec3Read): number {
   // rWorldEntity is not null: rInit creates it before any view
   if (
     !rState.rWorldEntity!.model ||
-    (r_bound.r_world !== null && !r_bound.r_world.worldmodel)
+    (rBound.rWorld !== null && !rBound.rWorld.worldmodel)
   ) {
     return 0; // worldmodel not loaded yet
   }
 
   // Deviation (web-only): C's camera is r_refdef.vieworg. In an XR session
-  // the camera is the head, which leans away from the body, so r_origin,
+  // the camera is the head, which leans away from the body, so rOrigin,
   // the view leaf (PVS) and the contents colour use the previous frame's
   // head position (the pose is only known inside render()).
   if (isXRActive()) {
@@ -300,14 +300,14 @@ export function rBeginView(vieworg: Vec3Read): number {
     }
   }
 
-  if (isXRActive() === false || xrGetHeadOrigin(r_origin) === false) {
-    vectorCopy(vieworg, r_origin);
+  if (isXRActive() === false || xrGetHeadOrigin(rOrigin) === false) {
+    vectorCopy(vieworg, rOrigin);
   }
 
   // current viewleaf
   rState.rOldViewLeaf = rState.rViewLeaf;
-  if (r_bound.r_world !== null && r_bound.r_world.worldmodel) {
-    rState.rViewLeaf = modPointInLeaf(r_origin, r_bound.r_world.worldmodel);
+  if (rBound.rWorld !== null && rBound.rWorld.worldmodel) {
+    rState.rViewLeaf = modPointInLeaf(rOrigin, rBound.rWorld.worldmodel);
   }
 
   // rSetupFrame passed 0 with no leaf, which vSetContentsColor treats as
@@ -317,7 +317,7 @@ export function rBeginView(vieworg: Vec3Read): number {
 
 /** @see WinQuake/gl_rmain.c R_SetupFrame */
 export function rSetupFrame(): void {
-  const cl = r_bound.r_frame;
+  const cl = rBound.rFrame;
   // don't allow cheats in multiplayer
   if (cl !== null && cl.maxclients > 1) {
     r_fullbright.value = 0;
@@ -328,9 +328,9 @@ export function rSetupFrame(): void {
 
   ++rState.rFrameCount;
 
-  // build the transformation matrix for the given view angles; r_origin
+  // build the transformation matrix for the given view angles; rOrigin
   // and the view leaf were set by rBeginView
-  angleVectors(r_refdef.viewangles, vpn, vright, vup);
+  angleVectors(rRefdef.viewangles, vpn, vright, vup);
 
   rState.rCacheThrash = false;
 
@@ -345,7 +345,7 @@ export function rSetupFrame(): void {
 
 /** @see WinQuake/gl_rmain.c R_SetupGL */
 export function rSetupGL(): void {
-  const screenaspect = r_refdef.vrect.width / r_refdef.vrect.height;
+  const screenaspect = rRefdef.vrect.width / rRefdef.vrect.height;
 
   // set drawing parms: glEnable/glDisable(GL_CULL_FACE) from gl_cull
   glUpdateCull();
@@ -353,7 +353,7 @@ export function rSetupGL(): void {
   // set up Three.js camera to match Quake's perspective
   if (rState.camera == null) {
     rState.camera = new THREE.PerspectiveCamera(
-      r_refdef.fov_y,
+      rRefdef.fovY,
       screenaspect,
       4, // zNear
       gl_farclip.value, // zFar
@@ -364,7 +364,7 @@ export function rSetupGL(): void {
     // In XR: Three.js composes rig.matrixWorld × camera.matrix (headset pose).
     xrSetCamera(rState.camera);
   } else {
-    rState.camera.fov = r_refdef.fov_y;
+    rState.camera.fov = rRefdef.fovY;
     rState.camera.aspect = screenaspect;
 
     // In XR mode, scene is in meters (1/XR_SCALE). Three.js XR uses
@@ -412,9 +412,9 @@ export function rSetupGL(): void {
 
   // Set camera position directly in Quake coordinates
   rState.camera.position.set(
-    r_refdef.vieworg[0],
-    r_refdef.vieworg[1],
-    r_refdef.vieworg[2],
+    rRefdef.vieworg[0],
+    rRefdef.vieworg[1],
+    rRefdef.vieworg[2],
   );
 
   // Build orientation using angleVectors to get forward/right/up
@@ -424,8 +424,8 @@ export function rSetupGL(): void {
   // would tilt the world around the player.
   if (isXRActive()) {
     _setupGLAngles[0] = 0;
-    _setupGLAngles[1] = r_refdef.viewangles[1];
-    _setupGLAngles[2] = r_refdef.viewangles[2];
+    _setupGLAngles[1] = rRefdef.viewangles[1];
+    _setupGLAngles[2] = rRefdef.viewangles[2];
     angleVectors(
       _setupGLAngles,
       _setupGLForward,
@@ -434,7 +434,7 @@ export function rSetupGL(): void {
     );
   } else {
     angleVectors(
-      r_refdef.viewangles,
+      rRefdef.viewangles,
       _setupGLForward,
       _setupGLRight,
       _setupGLUp,
@@ -464,9 +464,9 @@ export function rSetupGL(): void {
     if (rig != null) {
       const s = 1 / XR_SCALE;
       rig.position.set(
-        r_refdef.vieworg[0] * s,
-        r_refdef.vieworg[1] * s,
-        r_refdef.vieworg[2] * s,
+        rRefdef.vieworg[0] * s,
+        rRefdef.vieworg[1] * s,
+        rRefdef.vieworg[2] * s,
       );
 
       // Build rotation-only matrix (coord conversion + viewangles)
@@ -504,15 +504,15 @@ export function rSetupGL(): void {
       right[0],
       up[0],
       -forward[0],
-      r_refdef.vieworg[0],
+      rRefdef.vieworg[0],
       right[1],
       up[1],
       -forward[1],
-      r_refdef.vieworg[1],
+      rRefdef.vieworg[1],
       right[2],
       up[2],
       -forward[2],
-      r_refdef.vieworg[2],
+      rRefdef.vieworg[2],
       0,
       0,
       0,
@@ -538,8 +538,8 @@ export function rSetupGL(): void {
     vidState.renderer.getDrawingBufferSize(_setupGLDrawingBufferSize);
     rVrectToViewport(
       _setupGLViewport,
-      r_refdef.vrect,
-      r_refdef.vrectScale,
+      rRefdef.vrect,
+      rRefdef.vrectScale,
       vidState.vidRenderScale,
       _setupGLDrawingBufferSize.x,
       _setupGLDrawingBufferSize.y,
@@ -591,7 +591,7 @@ export function rDrawEntitiesOnList(): void {
     return;
   }
 
-  const cl = r_bound.r_frame;
+  const cl = rBound.rFrame;
   if (cl === null) return;
   const clVisedicts = cl.visedicts;
   const clNumvisedicts = cl.numvisedicts;
@@ -688,11 +688,11 @@ export function rDrawViewModel(): void {
 
   // Decision 7: the client decides (vRenderView: !chase_active, no
   // IT_INVISIBILITY, STAT_HEALTH > 0), as C reads cl.items and cl.stats here.
-  if (r_bound.r_frame === null || r_bound.r_frame.drawviewmodel === false) {
+  if (rBound.rFrame === null || rBound.rFrame.drawviewmodel === false) {
     return;
   }
 
-  const e = r_bound.r_frame.viewent; // Ironwail R_DrawViewModel: &cl.viewent
+  const e = rBound.rFrame.viewent; // Ironwail R_DrawViewModel: &cl.viewent
   if (e == null || e.model == null) {
     return;
   }
@@ -897,8 +897,8 @@ function rViewBufferSize(): void {
   const pixelRatio = vidState.renderer!.getPixelRatio();
   rVrectToViewport(
     _setupGLViewport,
-    r_refdef.vrect,
-    r_refdef.vrectScale,
+    rRefdef.vrect,
+    rRefdef.vrectScale,
     vidState.vidRenderScale,
     _setupGLDrawingBufferSize.x,
     _setupGLDrawingBufferSize.y,
@@ -954,8 +954,8 @@ export function rVrectToViewport(
  * model's maxs are its vertices' bounds, as Ironwail (Mod_LoadAliasModel).
  */
 export function rAliasLightPoint(e: Entity): number {
-  // r_world is not null: rSetupAliasLighting checks it before calling this
-  const cl = r_bound.r_world!;
+  // rWorld is not null: rSetupAliasLighting checks it before calling this
+  const cl = rBound.rWorld!;
   const shadow = r_shadows.value !== 0;
   const light = rLightPoint(e.origin, cl, 0, shadow);
   if (light !== 0) return light;
@@ -1012,10 +1012,10 @@ function rShadeSumFloor(floor: number): void {
 export function rSetupAliasLighting(
   e: Entity,
 ): readonly number[] | null {
-  const cl = r_bound.r_frame;
-  if (cl === null || r_bound.r_world === null || !e.origin) return null;
+  const cl = rBound.rFrame;
+  if (cl === null || rBound.rWorld === null || !e.origin) return null;
   const clDlights = cl.dlights;
-  const clEntities = r_bound.r_world.entities;
+  const clEntities = rBound.rWorld.entities;
 
   let ambientlight, shadelight;
   ambientlight = shadelight = rAliasLightPoint(e);
@@ -1169,7 +1169,7 @@ function rDrawAliasModel(e: RenderEntity): void {
   // Draw shadow (Ported from WinQuake/gl_rmain.c:579-591)
   if (
     r_shadows.value !== 0 &&
-    (r_bound.r_frame === null || e !== r_bound.r_frame.viewent) &&
+    (rBound.rFrame === null || e !== rBound.rFrame.viewent) &&
     mesh != null && rState.scene != null
   ) {
     const shadowMesh = glDrawAliasShadow(
@@ -1231,7 +1231,7 @@ function rGetSpriteFrame(e: RenderEntity): MSpriteFrame {
     const numframes = pspritegroup.numframes;
     const fullinterval = pintervals[numframes - 1];
 
-    const time = (r_bound.r_frame !== null ? r_bound.r_frame.time : 0) +
+    const time = (rBound.rFrame !== null ? rBound.rFrame.time : 0) +
       e.syncbase;
 
     // when loading in modLoadSpriteGroup, we guaranteed all interval values
@@ -1284,7 +1284,7 @@ export function rSpriteAxes(
       // vup straight up in worldspace, vright perpendicular to the
       // line from the viewer to the sprite
       const tvec = _spriteVForward;
-      vectorSubtract(e.origin, r_origin, tvec);
+      vectorSubtract(e.origin, rOrigin, tvec);
       vectorNormalize(tvec);
       const dot = tvec[2];
       if ((dot > 0.999848) || (dot < -0.999848)) { // cos(1 degree) = 0.999848
@@ -1480,10 +1480,10 @@ export function rPolyBlend(): void {
     return;
   }
 
-  if (r_bound.r_frame === null) {
+  if (rBound.rFrame === null) {
     return;
   }
-  const vBlend = r_bound.r_frame.vBlend;
+  const vBlend = rBound.rFrame.vBlend;
   if (vBlend[3] === 0) {
     return;
   }
@@ -1526,7 +1526,7 @@ export function rPolyBlend(): void {
 // rSetupFog
 //
 // Ironwail Fog_SetupFrame, step 3: applies the frame's resolved fog
-// (gl_fog.ts Fog_FillFrame fills it client-side).
+// (gl_fog.ts fogFillFrame fills it client-side).
 //
 // Ironwail's shaders compute exp2( -Fog.w * dist * dist ) with
 // Fog.w = ( density * DensityScale )^2, DensityScale = sqrt( log2( e ) ) * 0.85 / 64,
@@ -1579,7 +1579,7 @@ export function rSetupFog(scene: FogScene | null, fog: RenderFog): void {
 
 // rRenderScene
 //
-// r_refdef must be set before the first call. A skyroom's view draws no
+// rRefdef must be set before the first call. A skyroom's view draws no
 // dynamic light coronas and moves no particles: the main view does, once a
 // frame, so the skyroom's are a frame old.
 
@@ -1599,8 +1599,8 @@ function rRenderScene(inSkyRoom = false): void {
 
   rSetupXRFrustum(); // WebXR: cull with the headset's eyes, not frustum[]
 
-  if (r_bound.r_frame !== null) {
-    rSetupFog(rState.scene, r_bound.r_frame.fog); // johnfitz (Ironwail R_SetupView)
+  if (rBound.rFrame !== null) {
+    rSetupFog(rState.scene, rBound.rFrame.fog); // johnfitz (Ironwail R_SetupView)
   }
 
   rMarkLeaves(); // done here so we know if we're in water
@@ -1648,8 +1648,8 @@ const _skyroomEye = new Float32Array(3);
  */
 function rRenderSkyRoom(): THREE.Scene | null {
   const renderer = vidState.renderer;
-  const cl = r_bound.r_frame;
-  const worldmodel = r_bound.r_world?.worldmodel ?? null;
+  const cl = rBound.rFrame;
+  const worldmodel = rBound.rWorld?.worldmodel ?? null;
   _skyroomFrame = -1;
   if (
     !skyroom.enabled || !_skyroomVisible || isXRActive() ||
@@ -1658,29 +1658,29 @@ function rRenderSkyRoom(): THREE.Scene | null {
     return null;
   }
 
-  vectorCopy(r_refdef.vieworg, _skyroomSavedVieworg);
-  vectorCopy(r_refdef.viewangles, _skyroomSavedViewangles);
-  vectorCopy(r_origin, _skyroomSavedOrigin);
+  vectorCopy(rRefdef.vieworg, _skyroomSavedVieworg);
+  vectorCopy(rRefdef.viewangles, _skyroomSavedViewangles);
+  vectorCopy(rOrigin, _skyroomSavedOrigin);
   const viewleaf = rState.rViewLeaf;
   const numvisedicts = cl.numvisedicts;
 
-  skySkyRoomView(r_refdef.vieworg, r_refdef.viewangles, cl.time);
-  vectorCopy(r_refdef.vieworg, r_origin);
-  rState.rViewLeaf = modPointInLeaf(r_origin, worldmodel);
+  skySkyRoomView(rRefdef.vieworg, rRefdef.viewangles, cl.time);
+  vectorCopy(rRefdef.vieworg, rOrigin);
+  rState.rViewLeaf = modPointInLeaf(rOrigin, worldmodel);
   rState.rOldViewLeaf = null; // mark its leaves
 
   rRenderScene(true);
   _skyroomFrame = rState.rFrameCount;
-  vectorCopy(r_origin, _skyroomEye);
+  vectorCopy(rOrigin, _skyroomEye);
   rDrawWaterSurfaces();
   // rRenderScene made both
   rState.scene!.background = null;
   renderer.render(rState.scene!, rState.camera!);
   renderer.clear(false, true, false); // depth only: the view goes over it
 
-  vectorCopy(_skyroomSavedVieworg, r_refdef.vieworg);
-  vectorCopy(_skyroomSavedViewangles, r_refdef.viewangles);
-  vectorCopy(_skyroomSavedOrigin, r_origin);
+  vectorCopy(_skyroomSavedVieworg, rRefdef.vieworg);
+  vectorCopy(_skyroomSavedViewangles, rRefdef.viewangles);
+  vectorCopy(_skyroomSavedOrigin, rOrigin);
   rState.rViewLeaf = viewleaf;
   rState.rOldViewLeaf = null; // and the view's again
   rState.mirror = false;
@@ -1690,14 +1690,14 @@ function rRenderSkyRoom(): THREE.Scene | null {
   // static entities are added by each world walk
   cl.numvisedicts = numvisedicts;
   // each view is a frame to the dynamic lights' marks
-  rPushDlights(cl, r_bound.r_world);
+  rPushDlights(cl, rBound.rWorld);
 
   return rSetSkyMask(true);
 }
 
 // rRenderView
 //
-// r_refdef must be set before the first call
+// rRefdef must be set before the first call
 
 /** @see WinQuake/gl_rmain.c R_RenderView */
 export function rRenderView(): void {
@@ -1710,7 +1710,7 @@ export function rRenderView(): void {
   // rWorldEntity is not null: rInit creates it before any view
   if (
     !rState.rWorldEntity!.model ||
-    (r_bound.r_world !== null && !r_bound.r_world.worldmodel)
+    (rBound.rWorld !== null && !rBound.rWorld.worldmodel)
   ) {
     return; // worldmodel not loaded yet
   }
@@ -1838,8 +1838,8 @@ function rMirror() {
     return;
   }
 
-  const cl = r_bound.r_frame;
-  const clEntities = r_bound.r_world !== null ? r_bound.r_world.entities : null;
+  const cl = rBound.rFrame;
+  const clEntities = rBound.rWorld !== null ? rBound.rWorld.entities : null;
   const alpha = Math.max(0, r_mirroralpha.value);
   _mirrorHide[0] = cl && cl.viewent ? cl.viewent._aliasMesh : null;
 
@@ -1963,10 +1963,10 @@ export function rNewMap(): void {
     }
     Object.assign(rState.rWorldEntity, resetWorldEntity);
   }
-  const cl = r_bound.r_world;
+  const cl = rBound.rWorld;
   const clEntities = cl !== null ? cl.entities : null;
-  const clStaticEntities = cl !== null ? cl.static_entities : null;
-  const clTempEntities = cl !== null ? cl.temp_entities : null;
+  const clStaticEntities = cl !== null ? cl.staticEntities : null;
+  const clTempEntities = cl !== null ? cl.tempEntities : null;
   rState.rWorldEntity.model = cl !== null ? cl.worldmodel : null;
 
   // reset framecount
@@ -2000,8 +2000,8 @@ export function rNewMap(): void {
       _clearEntityMeshCache(clTempEntities[i], geometries, materials);
     }
   }
-  if (r_bound.r_frame !== null) {
-    _clearEntityMeshCache(r_bound.r_frame.viewent, geometries, materials);
+  if (rBound.rFrame !== null) {
+    _clearEntityMeshCache(rBound.rFrame.viewent, geometries, materials);
   }
 
   for (const mesh of _entityMeshesInScene) {
@@ -2033,8 +2033,8 @@ export function rNewMap(): void {
 // These will be connected to real implementations later
 
 function rAnimateLight() {
-  if (r_bound.r_frame !== null) {
-    rAnimateLightImpl(r_bound.r_frame, r_bound.r_frame.lightstyles);
+  if (rBound.rFrame !== null) {
+    rAnimateLightImpl(rBound.rFrame, rBound.rFrame.lightstyles);
   }
 }
 
@@ -2053,14 +2053,14 @@ function rDrawWaterSurfaces() {
 }
 
 function rRenderDlights() {
-  if (r_bound.r_frame !== null) {
+  if (rBound.rFrame !== null) {
     rSetDlightLimit(rDlightCap());
-    rRenderDlightsImpl(r_bound.r_frame, rState.scene);
+    rRenderDlightsImpl(rBound.rFrame, rState.scene);
   }
 }
 
 export function rCountRenderedDlights(): number {
-  const cl = r_bound.r_frame;
+  const cl = rBound.rFrame;
   if (gl_flashblend.value === 0 || cl === null) {
     return 0;
   }

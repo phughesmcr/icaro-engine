@@ -7,10 +7,11 @@ import type { MLeaf, MNode, Model, MPlane } from "../model/mod_types.ts";
 
 // ENTITY FRAGMENT FUNCTIONS
 
-let r_pefragtopnode: MNode | null = null;
+/** @see WinQuake/gl_refrag.c r_pefragtopnode */
+let rPefragtopnode: MNode | null = null;
 let lastlink: Efrag | null = null;
-const r_emins = new Float32Array(3);
-const r_emaxs = new Float32Array(3);
+const rEmins = new Float32Array(3);
+const rEmaxs = new Float32Array(3);
 
 /** The parts of the client's cl the efrag code reads and writes */
 export interface EfragClientState {
@@ -19,9 +20,9 @@ export interface EfragClientState {
   freeEfrags: Efrag | null;
 }
 
-/** The client state, set once by R_Efrag_Init; efrags are skipped until then */
+/** The client state, set once by rEfragInit; efrags are skipped until then */
 let _cl: EfragClientState | null = null;
-export function R_Efrag_Init(cl: EfragClientState): void {
+export function rEfragInit(cl: EfragClientState): void {
   _cl = cl;
 }
 
@@ -119,7 +120,7 @@ function BOX_ON_PLANE_SIDE(
  * map, and a leaf list left pointing at efrags clClearState has recycled
  * could link an efrag to itself.
  */
-export function R_ClearLeafEfrags(
+export function rClearLeafEfrags(
   worldmodel: Model | null | undefined,
 ): void {
   if (worldmodel === null || worldmodel === undefined) return;
@@ -131,8 +132,9 @@ export function R_ClearLeafEfrags(
 
 /**
  * Call when removing an object from the world or moving it to another position
+ * @see WinQuake/gl_refrag.c R_RemoveEfrags
  */
-export function R_RemoveEfrags(ent: Entity): void {
+export function rRemoveEfrags(ent: Entity): void {
   if (_cl == null) return;
 
   let ef = ent.efrag;
@@ -166,7 +168,7 @@ export function R_RemoveEfrags(ent: Entity): void {
   ent.efrag = null;
 }
 
-// R_GetEfrag
+// rGetEfrag
 //
 // Deliberate deviation, from QuakeSpasm (gl_refrag.c R_GetEfrag): id stops
 // with "Too many efrags!" once its MAX_EFRAGS pool is used up. With
@@ -175,7 +177,8 @@ export function R_RemoveEfrags(ent: Entity): void {
 // efrags last until the next map, as QuakeSpasm's hunk allocations do.
 const EXTRA_EFRAGS = 128;
 
-function R_GetEfrag(cl: EfragClientState): Efrag {
+/** @see QuakeSpasm Quake/gl_refrag.c R_GetEfrag */
+function rGetEfrag(cl: EfragClientState): Efrag {
   let ef = cl.freeEfrags;
   if (ef === null) {
     ef = new Efrag();
@@ -191,7 +194,8 @@ function R_GetEfrag(cl: EfragClientState): Efrag {
 }
 
 // C's r_addent global is the ent parameter here, and the client state rides along
-function R_SplitEntityOnNode(
+/** @see WinQuake/gl_refrag.c R_SplitEntityOnNode */
+function rSplitEntityOnNode(
   node: MNode | MLeaf | null,
   ent: Entity,
   cl: EfragClientState,
@@ -201,14 +205,14 @@ function R_SplitEntityOnNode(
 
   // Add an efrag if the node is a leaf
   if (node.contents < 0) {
-    if (r_pefragtopnode == null) {
-      r_pefragtopnode = node as MNode; // C stores the leaf as an mnode_t *
+    if (rPefragtopnode == null) {
+      rPefragtopnode = node as MNode; // C stores the leaf as an mnode_t *
     }
 
     const leaf = node as MLeaf; // contents < 0: a leaf (C casts too)
 
     // Grab an efrag off the free list
-    const ef = R_GetEfrag(cl);
+    const ef = rGetEfrag(cl);
 
     ef.entity = ent;
 
@@ -232,26 +236,27 @@ function R_SplitEntityOnNode(
 
   // NODE_MIXED - recurse down the contacted sides
   const splitplane = (node as MNode).plane!; // a node has a plane
-  const sides = BOX_ON_PLANE_SIDE(r_emins, r_emaxs, splitplane);
+  const sides = BOX_ON_PLANE_SIDE(rEmins, rEmaxs, splitplane);
 
   if (sides === 3) {
     // Split on this plane
-    if (r_pefragtopnode == null) {
-      r_pefragtopnode = node as MNode;
+    if (rPefragtopnode == null) {
+      rPefragtopnode = node as MNode;
     }
   }
 
   // Recurse down the contacted sides
   if (sides & 1) {
-    R_SplitEntityOnNode((node as MNode).children[0], ent, cl);
+    rSplitEntityOnNode((node as MNode).children[0], ent, cl);
   }
 
   if (sides & 2) {
-    R_SplitEntityOnNode((node as MNode).children[1], ent, cl);
+    rSplitEntityOnNode((node as MNode).children[1], ent, cl);
   }
 }
 
-export function R_AddEfrags(ent: Entity): void {
+/** @see WinQuake/gl_refrag.c R_AddEfrags */
+export function rAddEfrags(ent: Entity): void {
   const cl = _cl;
   if (cl === null) return;
   // undefined too: a model index past cl.modelPrecache, as a bad message sends
@@ -259,15 +264,15 @@ export function R_AddEfrags(ent: Entity): void {
 
   // Initialize the entity's efrag chain
   lastlink = null;
-  r_pefragtopnode = null;
+  rPefragtopnode = null;
 
   const entmodel = ent.model;
 
   // QuakeSpasm gl_refrag.c: the bounds times ENTSCALE_DECODE(ent->scale)
   const scalefactor = ENTSCALE_DECODE(ent.scale);
   for (let i = 0; i < 3; i++) {
-    r_emins[i] = ent.origin[i] + scalefactor * entmodel.mins[i];
-    r_emaxs[i] = ent.origin[i] + scalefactor * entmodel.maxs[i];
+    rEmins[i] = ent.origin[i] + scalefactor * entmodel.mins[i];
+    rEmaxs[i] = ent.origin[i] + scalefactor * entmodel.maxs[i];
   }
 
   // undefined too: cl.modelPrecache[1] when the server sent no models
@@ -275,14 +280,17 @@ export function R_AddEfrags(ent: Entity): void {
   if (
     worldmodel !== null && worldmodel !== undefined && worldmodel.nodes !== null
   ) {
-    R_SplitEntityOnNode(worldmodel.nodes[0], ent, cl);
+    rSplitEntityOnNode(worldmodel.nodes[0], ent, cl);
   }
 
-  ent.topnode = r_pefragtopnode;
+  ent.topnode = rPefragtopnode;
 }
 
-/** Add efrags to the visible entity list */
-export function R_StoreEfrags(
+/**
+ * Add efrags to the visible entity list
+ * @see WinQuake/gl_refrag.c R_StoreEfrags
+ */
+export function rStoreEfrags(
   ppefrag: Efrag | null,
   clVisedicts: (Entity | null)[],
   clNumvisedicts: number,

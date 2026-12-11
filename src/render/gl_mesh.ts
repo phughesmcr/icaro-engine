@@ -52,13 +52,13 @@ import {
   r_lerpmodels,
   r_lerpmove,
   r_nolerp_list,
-  r_refdef,
+  rRefdef,
   vpn,
   vright,
   vup,
 } from "../core/draw/render.ts";
 import { modSetExtraFlags } from "../core/model/mod_alias.ts";
-import { r_bound } from "../core/draw/r_bind.ts";
+import { rBound } from "../core/draw/r_bind.ts";
 // ALIAS MODEL DISPLAY LIST GENERATION
 
 let paliashdr: RenderAliasHeader = new AliasHdr(); // AliasHdr *
@@ -638,7 +638,7 @@ export function rSetupAliasFrame(
   frame: number,
   lerpdata: LerpData,
 ): void {
-  const cl = r_bound.r_frame;
+  const cl = rBound.rFrame;
   const time = cl != null ? cl.time : 0;
 
   if (frame >= paliashdr.numframes || frame < 0) {
@@ -760,7 +760,7 @@ export function rSetupEntityTransform(
     !vectorCompare(e.origin, e.currentorigin) ||
     !vectorCompare(e.angles, e.currentangles)
   ) {
-    const cl = r_bound.r_frame;
+    const cl = rBound.rFrame;
     // origin/angles changed, start new lerp
     e.movelerpstart = cl != null ? cl.time : 0;
     vectorCopy(e.currentorigin, e.previousorigin);
@@ -769,7 +769,7 @@ export function rSetupEntityTransform(
     vectorCopy(e.angles, e.currentangles);
   }
 
-  const cl = r_bound.r_frame;
+  const cl = rBound.rFrame;
   //set up values
   if (
     r_lerpmove.value !== 0 && (cl == null || e !== cl.viewent) &&
@@ -890,7 +890,7 @@ export function rGetAliasMaterial(
 
   // Animated skins cycle through frames 0-3 every 0.1 seconds
   // Original: anim = (int)(cl.time*10) & 3
-  const cl = r_bound.r_frame;
+  const cl = rBound.rFrame;
   const anim = cl && cl.time ? (Math.floor(cl.time * 10) & 3) : 0;
 
   // Cache by the skin texture, not by anim: modLoadAllSkins fills all
@@ -983,15 +983,15 @@ const _aliasShadeVec = new Float32Array(3);
 
 // Ironwail r_alias.c R_DrawAliasModel_Real: fovscale for the view model.
 // Ironwail reads r_refdef.basefov, the fov cvar before the "Hor+" widening.
-// The port keeps fov_y = CalcFov( fov, 4, 3 ) (gl_screen.ts SCR_CalcRefdef),
-// so tan( basefov / 2 ) = tan( fov_y / 2 ) * 4 / 3, and basefov > 90 exactly
+// The port keeps fovY = CalcFov( fov, 4, 3 ) (gl_screen.ts scrCalcRefdef),
+// so tan( basefov / 2 ) = tan( fovY / 2 ) * 4 / 3, and basefov > 90 exactly
 // when that is above 1.
 export function rGunFovScale(): number {
   if (cl_gun_fovscale.value === 0) {
     return 1;
   }
 
-  const fovscale = Math.tan(r_refdef.fov_y * (Math.PI / 360)) * (4 / 3);
+  const fovscale = Math.tan(rRefdef.fovY * (Math.PI / 360)) * (4 / 3);
   if (fovscale <= 1) {
     return 1;
   }
@@ -1134,7 +1134,7 @@ export function rDrawAliasModel(
   }
 
   // Check if this is a player entity with custom colors
-  const cl = r_bound.r_frame;
+  const cl = rBound.rFrame;
   let playerSkinTexture = null;
   if (entity != null && entity.colormap != null && gl_nocolors.value === 0) {
     // Use stored entity index (equivalent to C pointer arithmetic: i = currententity - cl_entities)

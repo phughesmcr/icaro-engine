@@ -107,11 +107,11 @@ function drawn(fn) {
   const saved = { ...qc_services };
   const out = { pics: 0, subpics: [], text: "", strings: [] };
   Object.assign(qc_services, {
-    Draw_Pic: () => out.pics++,
-    Draw_TransPic: () => out.pics++,
-    Draw_SubPic: (_x, _y, _pic, srcY) => out.subpics.push(srcY),
-    Draw_Character: (_x, _y, c) => out.text += String.fromCharCode(c & 127),
-    Draw_String: (_x, _y, str) => out.strings.push(str),
+    drawPic: () => out.pics++,
+    drawTransPic: () => out.pics++,
+    drawSubPic: (_x, _y, _pic, srcY) => out.subpics.push(srcY),
+    drawCharacter: (_x, _y, c) => out.text += String.fromCharCode(c & 127),
+    drawString: (_x, _y, str) => out.strings.push(str),
   });
   try {
     fn();

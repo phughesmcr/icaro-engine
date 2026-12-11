@@ -15,7 +15,7 @@ commands in `agent_nav.ts`, the `rl` tier in `agent_rl.ts` and screenshots in
 (`icaro.help()` prints the usage). How it differs from the design below:
 
 - Events come from two hooks, `Con_SetAgentHook` (`src/core/console/console.ts`) and
-  `SCR_SetAgentHook` (`src/core/draw/gl_screen.ts`), plus stat changes
+  `scrSetAgentHook` (`src/core/draw/gl_screen.ts`), plus stat changes
   compared after each tic. There is no hook in `cl_parse.js`.
 - `cmd( text )` returns its own call's output. It runs the text at once;
   in a game it then runs one tic in lockstep (or waits for a host frame in
@@ -257,7 +257,7 @@ This is a web-only addition, like `in_web.js`.
     hidden pane or tab.
   - Rendering can be skipped on non-final tics (ViZDoom's
     `update_state =
-    false`) with a flag checked around `SCR_UpdateScreen`
+    false`) with a flag checked around `scrUpdateScreen`
     (`src/core/host/host.ts`).
 - **Determinism**, for RL and reproducible bug reports:
   - Gameplay determinism only needs the server-side calls seeded. The
@@ -277,7 +277,7 @@ and skip rereading.
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------ |
 | `status` | map, time, health, armour, ammo, weapon, keys and powerups (`cl.stats`, `cl.items`), facing, on-ground or in-water, intermission                                                                                    | ~20 tokens             | `src/core/client/client.ts`                                                                              |
 | `ents`   | nearest N entities, egocentric: id, kind, distance, bearing L/R, up/down, visible flag, hp if known                                                                                                                 | ~5 to 10 tokens each   | `cl_entities` and `cl.model_precache` names, plus a line-of-sight trace                                      |
-| `events` | damage taken (from `svc_damage`), pickups, centerprints (`SCR_CenterPrint`, `src/core/draw/gl_screen.ts`), console and notify lines (`Con_Printf`, `src/core/console/console.ts`), deaths and kills, level change | varies                 | ring buffer with a cursor                                                                                    |
+| `events` | damage taken (from `svc_damage`), pickups, centerprints (`scrCenterPrint`, `src/core/draw/gl_screen.ts`), console and notify lines (`Con_Printf`, `src/core/console/console.ts`), deaths and kills, level change | varies                 | ring buffer with a cursor                                                                                    |
 | `map`    | egocentric ASCII grid (for example 21x21 cells of 32 units, player at centre and facing up), with walls from hull traces and entity glyphs                                                                          | ~150 to 250 tokens     | world model hull traces (`SV_Move`, `src/core/server/world.ts`, or pmove traces)                       |
 | `ui`     | current menu name, items as text, cursor; console visible or not; last N console lines                                                                                                                              | ~30 tokens             | `menu_state.m_state` (`src/games/shared/menu/menu_state.ts`), plus the cursor getter `M_AgentState` (`src/games/shared/menu/menu_dispatch.ts`) |
 | `screen` | PNG or JPEG of the composited 3D canvas and 2D overlay at a chosen size                                                                                                                                             | ~100 tokens at 320x240 | read back right after render, since there is no `preserveDrawingBuffer` (`src/platform/browser/vid.ts`)  |

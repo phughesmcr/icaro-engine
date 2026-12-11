@@ -35,19 +35,19 @@ export function defaultViewportHeightCss(): number {
 /** Drawing callbacks read by `con_draw.ts` on each frame. */
 export interface ConDrawExternals {
   /** Returns the virtual 2D canvas height in Quake pixels. */
-  Draw_GetVirtualHeight: () => number;
+  drawGetVirtualHeight: () => number;
   /** Returns the browser viewport height in CSS pixels (0 when headless). */
   getViewportHeightCss: () => number;
   /** Returns current engine realtime in seconds for cursor blink and notify aging. */
   getRealtime: () => number;
   /** Draws a single 8x8 console font glyph, or null when headless. */
-  Draw_Character: ((x: number, y: number, num: number) => void) | null;
+  drawCharacter: ((x: number, y: number, num: number) => void) | null;
   /** Draws a string at `(x, y)` in 2D coordinates, or null when headless. */
-  Draw_String: ((x: number, y: number, str: string) => void) | null;
+  drawString: ((x: number, y: number, str: string) => void) | null;
   /** Draws the console background pic down to `lines` pixels, or null when headless. */
-  Draw_ConsoleBackground: ((lines: number) => void) | null;
+  drawConsoleBackground: ((lines: number) => void) | null;
   /** Sets the alpha of the 2D drawing that follows, or null when headless. */
-  Draw_SetAlpha: ((alpha: number) => void) | null;
+  drawSetAlpha: ((alpha: number) => void) | null;
 }
 
 /**
@@ -68,7 +68,7 @@ export function conDrawInput(
     return; // don't draw anything
   }
 
-  const drawChar = ext.Draw_Character;
+  const drawChar = ext.drawCharacter;
   if (drawChar === null) return;
 
   const text = keyLines[keyState.editLine];
@@ -128,7 +128,7 @@ export function conDrawNotify(
   fadeTime = 0,
   center = false,
 ): void {
-  const drawChar = ext.Draw_Character;
+  const drawChar = ext.drawCharacter;
   if (drawChar === null) return;
 
   // Deviation from the C: the touch controls' top buttons would hide the
@@ -138,7 +138,7 @@ export function conDrawNotify(
     const viewportHeight = ext.getViewportHeightCss();
     if (viewportHeight > 0) {
       notifyY = Math.ceil(
-        topCss * ext.Draw_GetVirtualHeight() / viewportHeight,
+        topCss * ext.drawGetVirtualHeight() / viewportHeight,
       );
     }
   }
@@ -171,7 +171,7 @@ export function conDrawNotify(
     const textStart = (i % totallines) * linewidth;
 
     if (fadeTime > 0 && left < fadeTime) {
-      ext.Draw_SetAlpha?.(left / fadeTime);
+      ext.drawSetAlpha?.(left / fadeTime);
     }
     if (center) {
       let len = linewidth;
@@ -189,13 +189,13 @@ export function conDrawNotify(
         drawChar((x + 1) << 3, notifyY, text[textStart + x]);
       }
     }
-    ext.Draw_SetAlpha?.(1);
+    ext.drawSetAlpha?.(1);
 
     notifyY += 8;
   }
 
   if (keyState.keyDest === key_message) {
-    if (ext.Draw_String !== null) ext.Draw_String(8, notifyY, "say:");
+    if (ext.drawString !== null) ext.drawString(8, notifyY, "say:");
 
     let x = 0;
     for (; x < keyState.chatBuffer.length; x++) {
@@ -234,7 +234,7 @@ export function conDrawConsole(
   }
 
   // draw the background
-  if (ext.Draw_ConsoleBackground !== null) ext.Draw_ConsoleBackground(lines);
+  if (ext.drawConsoleBackground !== null) ext.drawConsoleBackground(lines);
 
   // draw the text
   state.conVisLines = lines;
@@ -244,7 +244,7 @@ export function conDrawConsole(
   const linewidth = state.conLineWidth;
   const totallines = state.conTotalLines;
   const backscroll = state.conBackscroll;
-  const drawChar = ext.Draw_Character;
+  const drawChar = ext.drawCharacter;
   const text = buf.text;
 
   if (drawChar !== null) {

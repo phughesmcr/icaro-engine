@@ -10,7 +10,7 @@ import {
   GL_NEAREST,
   GL_NEAREST_MIPMAP_LINEAR,
   GL_NEAREST_MIPMAP_NEAREST,
-  gl_texfilter,
+  glTexFilter,
 } from "../core/draw/gl_texfilter.ts";
 import type { CvarDesc } from "../platform/vid_state.ts";
 import type { Entity } from "../core/common/engine_defs.ts";
@@ -175,8 +175,8 @@ export const BACKFACE_EPSILON = 0.01;
 // RENDER STATE VARIABLES
 
 // glquake.h's render state is r_state (r_state.ts), apart from what lives
-// with the code that writes it, mostly gl_rmain.ts and render.ts (r_refdef,
-// r_origin, vpn, vright, vup).
+// with the code that writes it, mostly gl_rmain.ts and render.ts (rRefdef,
+// rOrigin, vpn, vright, vup).
 
 /** @see WinQuake/gl_rmain.c d_lightstylevalue */
 export const dLightStyleValue = new Int32Array(256);
@@ -386,7 +386,7 @@ export const gl_subdivide_size: CvarDesc = {
 // gl_texfilter.ts (docs/design/engine-interfaces.md 3.1, 2D).
 
 // The GL filter enum as the matching Three.js filter constant. Only the
-// modes[] values reach here (Draw_TextureMode_f rejects any other name).
+// modes[] values reach here (drawTextureModeF rejects any other name).
 export function glThreeFilter(
   filter: number,
 ): THREE.MinificationTextureFilter {
@@ -412,19 +412,19 @@ export function glThreeFilter(
 
 /**
  * gl_draw.c GL_Upload32: a mipmapped texture gets gl_filter_min / gl_filter_max,
- * any other texture gets gl_filter_max both ways.
+ * any other texture gets glFilterMax both ways.
  */
 export function glSetTextureFilter(
   texture: THREE.Texture,
   mipmap: boolean,
 ): void {
   texture.minFilter = glThreeFilter(
-    mipmap ? gl_texfilter.gl_filter_min : gl_texfilter.gl_filter_max,
+    mipmap ? glTexFilter.glFilterMin : glTexFilter.glFilterMax,
   );
-  // gl_filter_max is only ever GL_NEAREST or GL_LINEAR (Draw_TextureMode_f
+  // glFilterMax is only ever GL_NEAREST or GL_LINEAR (drawTextureModeF
   // modes[].maximize), a magnification filter
   texture.magFilter = glThreeFilter(
-    gl_texfilter.gl_filter_max,
+    glTexFilter.glFilterMax,
   ) as THREE.MagnificationTextureFilter;
 }
 

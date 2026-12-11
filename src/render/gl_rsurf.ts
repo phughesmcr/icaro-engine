@@ -12,8 +12,8 @@ import * as THREE from "three";
 import { skyGetSkyBox } from "./gl_sky.ts";
 import { glSetWaterWarpTime } from "./gl_materials.ts";
 import { MAX_MODELS, MAX_VISEDICTS } from "../core/common/engine_defs.ts";
-import { R_StoreEfrags } from "../core/draw/gl_refrag.ts";
-import { r_refdef } from "../core/draw/render.ts";
+import { rStoreEfrags } from "../core/draw/gl_refrag.ts";
+import { rRefdef } from "../core/draw/render.ts";
 // gl_rmain.c globals from their owners, not gl_rmain.ts, which imports this
 // module: the cvars and glquake.h constants from glquake.ts, frustum culling
 // and modelorg from gl_frustum.ts
@@ -47,7 +47,7 @@ import { glCheckAnisotropy } from "./gl_model_upload.ts";
 import { rMirrorGate } from "./gl_rmirror.ts";
 import { isXRActive } from "../platform/vid_state.ts";
 import { rState } from "./r_state.ts";
-import { r_bound } from "../core/draw/r_bind.ts";
+import { rBound } from "../core/draw/r_bind.ts";
 import {
   rClock,
   rReadFrameClock,
@@ -244,9 +244,9 @@ export function rRecursiveWorldNode(node: MNode | MLeaf | null): void {
     }
 
     // deal with model fragments in this leaf
-    const cl = r_bound.r_frame;
+    const cl = rBound.rFrame;
     if (pleaf.efrags && cl !== null) {
-      cl.numvisedicts = R_StoreEfrags(
+      cl.numvisedicts = rStoreEfrags(
         pleaf.efrags,
         cl.visedicts,
         cl.numvisedicts,
@@ -289,7 +289,7 @@ export function rRecursiveWorldNode(node: MNode | MLeaf | null): void {
   const c = (node as MNode).numsurfaces;
 
   if (c) {
-    const clRef = r_bound.r_world;
+    const clRef = rBound.rWorld;
     const worldmodel = clRef ? clRef.worldmodel : null;
 
     if (worldmodel && worldmodel.surfaces) {
@@ -358,13 +358,13 @@ export function rRecursiveWorldNode(node: MNode | MLeaf | null): void {
 
 /** @see WinQuake/gl_rsurf.c R_DrawWorld */
 export function rDrawWorld(): void {
-  const clRef = r_bound.r_world;
+  const clRef = rBound.rWorld;
   if (!clRef || !clRef.worldmodel) return;
   // rInit creates the world entity before any frame
   rState.rWorldEntity!.model = clRef.worldmodel;
   rState.rWorldEntity!.frame = 0;
 
-  vectorCopy(r_refdef.vieworg, modelorg);
+  vectorCopy(rRefdef.vieworg, modelorg);
   glCheckAnisotropy();
   rUpdateWorldTextureAnimations(); // reads the frame clock into rClock
   glSetWaterWarpTime(rWaterWarpTime(rClock[1]));
@@ -415,7 +415,7 @@ export function rCleanupWaterMeshes(): void {
 
 /** @see WinQuake/gl_rsurf.c DrawTextureChains */
 export function drawTextureChains(): void {
-  const clRef = r_bound.r_world;
+  const clRef = rBound.rWorld;
   if (!clRef || !clRef.worldmodel) return;
 
   if (!gl_texsort.value) {
@@ -466,7 +466,7 @@ export function drawTextureChains(): void {
 
 /** @see WinQuake/gl_rsurf.c R_DrawWaterSurfaces */
 export function rDrawWaterSurfaces(): void {
-  const clRef = r_bound.r_world;
+  const clRef = rBound.rWorld;
   rReadFrameClock();
 
   if (!rAnyLiquidTranslucent() && gl_texsort.value) {
@@ -486,7 +486,7 @@ export function rDrawWaterSurfaces(): void {
 
     waterchain = null;
   } else {
-    // r_world.worldmodel is a getter: read it once, not per texture
+    // rWorld.worldmodel is a getter: read it once, not per texture
     const worldmodel = clRef !== null ? clRef.worldmodel : null;
     if (worldmodel === null || worldmodel === undefined) return;
 
@@ -525,11 +525,9 @@ let _markleavesSolid = new Uint8Array(4096);
 
 /** @see WinQuake/gl_rsurf.c R_MarkLeaves */
 export function rMarkLeaves(): void {
-  // r_world.worldmodel is a getter (cl_frame.ts clWorld): read it once, not
+  // rWorld.worldmodel is a getter (cl_frame.ts clWorld): read it once, not
   // twice per leaf in the loop below.
-  const worldmodel = r_bound.r_world !== null ?
-    r_bound.r_world.worldmodel :
-    null;
+  const worldmodel = rBound.rWorld !== null ? rBound.rWorld.worldmodel : null;
   if (worldmodel === null || worldmodel === undefined) return;
 
   if (rState.rOldViewLeaf === rState.rViewLeaf && !r_novis.value) {
@@ -861,7 +859,7 @@ export function glBuildLightmaps(): void {
   // a new map: reparse its worldspawn's liquid alpha (QS R_NewMap)
   rResetLiquidAlpha();
 
-  const clRef = r_bound.r_world;
+  const clRef = rBound.rWorld;
   if (!clRef) return;
 
   rDisposeWorldBatches();

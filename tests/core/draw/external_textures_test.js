@@ -14,12 +14,12 @@ const types_mod = await import("../../../src/core/model/mod_types.ts");
 const model_mod = await import("../../../src/core/model/model.ts");
 const upload = await import("../../../src/render/gl_model_upload.ts");
 const {
-  Image_FindExternal,
-  Image_LoadExternal,
-  Image_LoadPCX,
-  Image_LoadTGA,
+  imageFindExternal,
+  imageLoadExternal,
+  imageLoadPCX,
+  imageLoadTGA,
   QSS_IMAGE_EXTENSIONS,
-  TexMgr_AlphaEdgeFix,
+  texmgrAlphaEdgeFix,
 } = await import("../../../src/core/draw/image.ts");
 const { comAddPack } = await import("../../../src/core/pak/pak.ts");
 const { vid } = await import("../../../src/platform/vid_state.ts");
@@ -127,21 +127,21 @@ Deno.test("Image_FindExternal takes png, tga, jpg, then pcx (Ironwail)", () => {
     ["textures/__order_c.jpg", new Uint8Array(4)],
   ]);
   assertEqual(
-    Image_FindExternal("textures/__order_a"),
+    imageFindExternal("textures/__order_a"),
     "textures/__order_a.png",
     "png",
   );
   assertEqual(
-    Image_FindExternal("textures/__order_b"),
+    imageFindExternal("textures/__order_b"),
     "textures/__order_b.tga",
     "tga",
   );
   assertEqual(
-    Image_FindExternal("TEXTURES/__Order_C"),
+    imageFindExternal("TEXTURES/__Order_C"),
     "TEXTURES/__Order_C.jpg",
     "jpg, any case",
   );
-  assertEqual(Image_FindExternal("textures/__order_d"), null, "none");
+  assertEqual(imageFindExternal("textures/__order_d"), null, "none");
 });
 
 Deno.test("a world texture is replaced from textures/<map>/ before textures/", async () => {
@@ -401,14 +401,14 @@ Deno.test("Image_LoadTGA decodes types 1, 2, 3, and 10 and rejects zero dimensio
   zeroW[2] = 2;
   zeroW[14] = 2;
   zeroW[16] = 24;
-  assertEqual(Image_LoadTGA(zeroW, "zero_w.tga"), null, "width === 0 rejected");
+  assertEqual(imageLoadTGA(zeroW, "zero_w.tga"), null, "width === 0 rejected");
 
   const zeroH = new Uint8Array(18);
   zeroH[2] = 2;
   zeroH[12] = 2;
   zeroH[16] = 24;
   assertEqual(
-    Image_LoadTGA(zeroH, "zero_h.tga"),
+    imageLoadTGA(zeroH, "zero_h.tga"),
     null,
     "height === 0 rejected",
   );
@@ -423,7 +423,7 @@ Deno.test("Image_LoadTGA decodes types 1, 2, 3, and 10 and rejects zero dimensio
   badPal[14] = 1;
   badPal[16] = 8;
   assertEqual(
-    Image_LoadTGA(badPal, "bad_pal.tga"),
+    imageLoadTGA(badPal, "bad_pal.tga"),
     null,
     "type 1 requires colormap_type === 1",
   );
@@ -441,7 +441,7 @@ Deno.test("Image_LoadTGA decodes types 1, 2, 3, and 10 and rejects zero dimensio
   pal.set([0, 0, 255, 0, 255, 0], 18);
   // Pixel indices: 0, 1
   pal.set([0, 1], 18 + 6);
-  const img1 = Image_LoadTGA(pal, "pal.tga");
+  const img1 = imageLoadTGA(pal, "pal.tga");
   assertEqual(img1 !== null, true, "type 1 decoded");
   assertEqual(img1.width, 2, "type 1 width");
   assertEqual(img1.height, 1, "type 1 height");
@@ -460,7 +460,7 @@ Deno.test("Image_LoadTGA decodes types 1, 2, 3, and 10 and rejects zero dimensio
   rgb24[17] = 0; // bottom-up
   // Bottom row: blue (255, 0, 0 BGR), Top row: red (0, 0, 255 BGR)
   rgb24.set([255, 0, 0, 0, 0, 255], 18);
-  const img2 = Image_LoadTGA(rgb24, "rgb24.tga");
+  const img2 = imageLoadTGA(rgb24, "rgb24.tga");
   assertEqual(img2 !== null, true, "type 2 decoded");
   assertJson(
     Array.from(img2.data),
@@ -476,7 +476,7 @@ Deno.test("Image_LoadTGA decodes types 1, 2, 3, and 10 and rejects zero dimensio
   gray[16] = 8;
   gray[17] = 0x20;
   gray.set([42, 200], 18);
-  const img3 = Image_LoadTGA(gray, "gray.tga");
+  const img3 = imageLoadTGA(gray, "gray.tga");
   assertEqual(img3 !== null, true, "type 3 decoded");
   assertJson(
     Array.from(img3.data),
@@ -495,7 +495,7 @@ Deno.test("Image_LoadTGA decodes types 1, 2, 3, and 10 and rejects zero dimensio
   rle.set([0x82, 10, 20, 30, 128], 18);
   // Raw packet: 1 - 1 = 0x00, BGRA = [255, 0, 0, 255]
   rle.set([0x00, 255, 0, 0, 255], 18 + 5);
-  const img10 = Image_LoadTGA(rle, "rle.tga");
+  const img10 = imageLoadTGA(rle, "rle.tga");
   assertEqual(img10 !== null, true, "type 10 decoded");
   assertJson(
     Array.from(img10.data),
@@ -539,8 +539,8 @@ Deno.test("Image_LoadExternal supports an injectable ImageDecoderFn for png and 
     });
   };
 
-  const png = await Image_LoadExternal("textures/__inj_a.png", fakeDecoder);
-  const jpg = await Image_LoadExternal("textures/__inj_b.jpg", fakeDecoder);
+  const png = await imageLoadExternal("textures/__inj_a.png", fakeDecoder);
+  const jpg = await imageLoadExternal("textures/__inj_b.jpg", fakeDecoder);
 
   assertEqual(png !== null && png.data[0] === 1, true, "png decoded");
   assertEqual(jpg !== null && jpg.data[2] === 3, true, "jpg decoded");
@@ -554,7 +554,7 @@ Deno.test("Image_LoadExternal supports an injectable ImageDecoderFn for png and 
 Deno.test("TexMgr_AlphaEdgeFix replaces transparent fringe RGB with opaque neighbour", () => {
   // 2x1: left texel transparent with pink fringe, right texel opaque green
   const a = new Uint8Array([255, 0, 255, 0, 20, 200, 40, 255]);
-  TexMgr_AlphaEdgeFix(a, 2, 1);
+  texmgrAlphaEdgeFix(a, 2, 1);
 
   assertJson(Array.from(a), [20, 200, 40, 0, 20, 200, 40, 255], "image.ts");
 });
@@ -589,7 +589,7 @@ function pcx() {
 }
 
 Deno.test("Image_LoadPCX reads runs, padded lines and the end palette", () => {
-  const image = Image_LoadPCX(pcx(), "a.pcx");
+  const image = imageLoadPCX(pcx(), "a.pcx");
   assertEqual(image.width, 3, "width");
   assertEqual(image.height, 2, "height");
   assertJson(
@@ -602,15 +602,15 @@ Deno.test("Image_LoadPCX reads runs, padded lines and the end palette", () => {
 Deno.test("Image_LoadPCX refuses a bad header or an impossible size", () => {
   const version = pcx();
   version[1] = 3;
-  assertEqual(Image_LoadPCX(version), null, "version");
+  assertEqual(imageLoadPCX(version), null, "version");
   const huge = pcx();
   huge.set([0xff, 0xff, 0xff, 0xff], 8);
-  assertEqual(Image_LoadPCX(huge), null, "size");
+  assertEqual(imageLoadPCX(huge), null, "size");
   const lines = pcx();
   lines.set([0xff, 0xff], 66);
   lines.set([0xff, 0xff], 10);
-  assertEqual(Image_LoadPCX(lines), null, "line length");
-  assertEqual(Image_LoadPCX(new Uint8Array(100)), null, "short");
+  assertEqual(imageLoadPCX(lines), null, "line length");
+  assertEqual(imageLoadPCX(new Uint8Array(100)), null, "short");
 });
 
 Deno.test("a .pcx and a .jpeg are found, in each caller's order", async () => {
@@ -621,7 +621,7 @@ Deno.test("a .pcx and a .jpeg are found, in each caller's order", async () => {
     ["textures/__more_c.png", new Uint8Array(4)],
     ["textures/__more_c.tga", new Uint8Array(4)],
   ]);
-  const found = (name, order) => Image_FindExternal("textures/" + name, order);
+  const found = (name, order) => imageFindExternal("textures/" + name, order);
   assertEqual(found("__more_a"), "textures/__more_a.pcx", "pcx");
   assertEqual(found("__more_b"), "textures/__more_b.jpeg", "jpeg before pcx");
   assertEqual(
@@ -629,6 +629,6 @@ Deno.test("a .pcx and a .jpeg are found, in each caller's order", async () => {
     "textures/__more_c.tga",
     "Quakespasm-Spiked takes tga before png",
   );
-  const image = await Image_LoadExternal("textures/__more_a.pcx");
+  const image = await imageLoadExternal("textures/__more_a.pcx");
   assertEqual(image.width, 3, "decoded without the browser");
 });

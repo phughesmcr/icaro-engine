@@ -25,7 +25,7 @@ const { vectorSubtract, vectorLength } = await import(
 const gl_rlight = await import("../../src/render/gl_rlight.ts");
 const THREE = await import("three");
 const types_mod = await import("../../src/core/model/mod_types.ts");
-const { r_origin, vpn, vright, vup } = await import(
+const { rOrigin, vpn, vright, vup } = await import(
   "../../src/core/draw/render.ts"
 );
 const { conSetPrintFunctions } = await import(
@@ -664,18 +664,18 @@ function assertVec(actual, expected, message) {
 // Runs fn with the view looking along +x (forward), right = -y, up = +z,
 // or with the given vectors, and restores the view afterwards.
 function withView(forward, right, up, origin, fn) {
-  const saved = [vpn, vright, vup, r_origin].map((v) => new Float32Array(v));
+  const saved = [vpn, vright, vup, rOrigin].map((v) => new Float32Array(v));
   vpn.set(forward);
   vright.set(right);
   vup.set(up);
-  r_origin.set(origin);
+  rOrigin.set(origin);
   try {
     fn();
   } finally {
     vpn.set(saved[0]);
     vright.set(saved[1]);
     vup.set(saved[2]);
-    r_origin.set(saved[3]);
+    rOrigin.set(saved[3]);
   }
 }
 

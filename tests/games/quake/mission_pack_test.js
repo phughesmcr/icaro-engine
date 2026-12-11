@@ -295,16 +295,16 @@ function drawSbar(game, clState) {
     let base = 0;
     let measuring = false;
     TC_BindClient({
-      Draw_PicFromWad: (name) => ({ name }),
-      Draw_Pic: (x, y, pic) => {
+      drawPicFromWad: (name) => ({ name }),
+      drawPic: (x, y, pic) => {
         if (measuring) base = y;
         else pics.push(pic.name + "@" + x + "," + (y - base));
       },
-      Draw_Character: (x, y, c) => chars.push([x, y - base, c]),
-      Draw_Fill: (x, y, w, h, c) => fills.push([x, y - base, w, h, c]),
+      drawCharacter: (x, y, c) => chars.push([x, y - base, c]),
+      drawFill: (x, y, w, h, c) => fills.push([x, y - base, w, h, c]),
     });
     sbar.Sbar_Init();
-    sbar_state.sb_lines = 48; // status bar and inventory
+    sbar_state.sbLines = 48; // status bar and inventory
 
     // Sbar_DrawPic adds vid.height - SBAR_HEIGHT; measure it once
     measuring = true;
@@ -318,7 +318,7 @@ function drawSbar(game, clState) {
     restoreArgs();
     restoreCl();
     TC_BindClient();
-    sbar_state.sb_lines = 0;
+    sbar_state.sbLines = 0;
   }
 
   return { pics, chars, fills };

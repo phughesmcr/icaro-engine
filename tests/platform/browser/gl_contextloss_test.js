@@ -170,9 +170,9 @@ Deno.test("SCR_UpdateScreen draws nothing while the context is lost", () => {
   cmd.cbufInit();
   cmd.cmdInit();
   console_.conInit();
-  gl_screen.SCR_Init();
+  gl_screen.scrInit();
 
-  // SCR_UpdateScreen's GL_BeginRendering clears the renderer's colour buffer
+  // scrUpdateScreen's GL_BeginRendering clears the renderer's colour buffer
   let begun = 0;
   const restoreRenderer = TC_Set(vidState, {
     renderer: {
@@ -196,12 +196,12 @@ Deno.test("SCR_UpdateScreen draws nothing while the context is lost", () => {
     });
 
     canvas.fire("webglcontextlost");
-    gl_screen.SCR_UpdateScreen();
+    gl_screen.scrUpdateScreen();
     assertEqual(begun, 0, "no GL_BeginRendering while lost");
 
     canvas.fire("webglcontextrestored");
     try {
-      gl_screen.SCR_UpdateScreen();
+      gl_screen.scrUpdateScreen();
     } catch (_e) {
       // the rest of the frame may need a full engine; only the gate matters
     }
