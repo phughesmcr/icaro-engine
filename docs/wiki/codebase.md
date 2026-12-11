@@ -22,12 +22,12 @@ names is still going on, one area per PR.
 | `core/` console, keys, common, sound and progs | done | #895, #803, #899, #897, #907 |
 | `core/` server, client, host and net | done | #925, #933, #942, #946 |
 | `render/` | done | #952 |
-| `platform/browser/` | in progress | #961 |
+| `platform/browser/` | done | #961 |
 | `core/` model, draw, pak and agent; `games/`, the rest of `platform/`, `app/` | missing | |
 
 Some C names in done areas wait for the area that owns them (`d_8to24table`,
-`VID_*`, `IN_*`, `net_message`, `sv_spawn_notice`), and `cd_audio.ts` keeps
-its file name.
+`VID_*`, `net_message`, `sv_spawn_notice`), and `cd_audio.ts` keeps its file
+name.
 
 ## Rules for a refactor
 
