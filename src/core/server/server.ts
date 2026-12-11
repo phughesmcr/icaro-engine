@@ -20,6 +20,7 @@ import {
 import { SizeBuf } from "../common/common.ts";
 import type { Edict } from "../progs/progs.ts";
 import type { Model } from "../model/mod_types.ts";
+import { World } from "./world_state.ts";
 import type { NetSocket } from "../net/net.ts";
 import type { ServerNav } from "./sv_nav.ts";
 import { serverContext } from "../host/server_context.ts";
@@ -134,6 +135,11 @@ export class Server {
   declare csprogsHash: number;
   declare csprogsSize: number;
   declare worldmodel: Model | null;
+  /**
+   * Not in C (world.c's file statics): the areanodes this server's edicts are
+   * linked into, which read the members above
+   */
+  declare world: World;
   /** @see WinQuake/server.h server_t.model_precache */
   declare modelPrecache: (string | null)[];
   declare models: (Model | null)[];
@@ -198,6 +204,7 @@ export class Server {
     this.csprogsHash = 0;
     this.csprogsSize = 0;
     this.worldmodel = null; // struct model_s *
+    this.world = new World(this);
     this.skyroomPos = null;
     this.nav = null;
     this.modelPrecache = new Array(MAX_MODELS).fill(null); // NULL terminated
@@ -559,6 +566,18 @@ export const coop = new Cvar("coop", "0"); // 0 or 1
 
 export const svs = new ServerStatic(); // persistant server info
 export const sv = new Server(); // local server
+
+/**
+ * C's `memset(&sv, 0, sizeof(sv))`: resets the server to a fresh Server's
+ * state, but not its world, whose source is sv itself (svClearWorld rebuilds
+ * the areanodes)
+ * @see WinQuake/sv_main.c SV_SpawnServer
+ */
+export function svClearServer(): void {
+  const world = sv.world;
+  Object.assign(sv, new Server());
+  sv.world = world;
+}
 
 // svPlayer is hostState's, and the host timing hostTiming's (host_state.ts):
 // those import nothing, so every module can read them. C's host_client is the

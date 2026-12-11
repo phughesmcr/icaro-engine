@@ -105,21 +105,21 @@ function withLedgeWorld(below, fn) {
   });
   try {
     serverContext.sv = sv;
-    svClearWorld();
+    svClearWorld(sv.world);
 
     const other = edicts[2];
     placeBox(other, [32, 0, -50], [-32, -32, -24], [32, 32, 40]);
     other.v.solid = SOLID_SLIDEBOX;
     other.v.movetype = MOVETYPE_STEP;
     if (below === true) {
-      svLinkEdict(other, false);
+      svLinkEdict(sv.world, other, false);
     }
 
     fn(edicts[1]);
   } finally {
     restore();
     serverContext.sv = oldProgsSV;
-    svClearWorld();
+    svClearWorld(sv.world);
   }
 }
 
@@ -129,7 +129,7 @@ function checkBottomAt(origin, below) {
     placeBox(monster, origin, MONSTER_MINS, MONSTER_MAXS);
     monster.v.solid = SOLID_SLIDEBOX;
     monster.v.movetype = MOVETYPE_STEP;
-    svLinkEdict(monster, false);
+    svLinkEdict(sv.world, monster, false);
     result = svCheckBottom(monster);
   });
   return result;
@@ -148,7 +148,7 @@ Deno.test("SV_NewChaseDir compares whole units, so near-equal axes don't swap", 
       monster.v.movetype = MOVETYPE_STEP;
       monster.v.flags = FL_FLY;
       monster.v.ideal_yaw = 225; // so the direct route, 45, is the turnaround
-      svLinkEdict(monster, false);
+      svLinkEdict(sv.world, monster, false);
 
       const enemy = sv.edicts[2];
       placeBox(enemy, [300.2, 100.8, 200], MONSTER_MINS, MONSTER_MAXS);
@@ -189,7 +189,7 @@ function frictionSpeedAt(originX, below) {
     player.v.health = 100;
     player.v.flags = FL_ONGROUND;
     player.v.velocity[0] = 200;
-    svLinkEdict(player, false);
+    svLinkEdict(sv.world, player, false);
 
     const cmd = { forwardmove: 0, sidemove: 0, upmove: 0 };
     const client = { edict: player, cmd };

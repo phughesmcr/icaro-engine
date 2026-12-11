@@ -322,7 +322,7 @@ function pfSetorigin(): void {
   const e = prGlobalEdict(OFS_PARM0);
   const org = prGlobalVector(OFS_PARM1);
   vectorCopy(org, e.v.origin);
-  svLinkEdict(e, false);
+  svLinkEdict(svServer().world, e, false);
 }
 
 /**
@@ -346,7 +346,7 @@ function pfSetsize(): void {
   vectorCopy(max, e.v.maxs);
   vectorSubtract(max, min, e.v.size);
 
-  svLinkEdict(e, false);
+  svLinkEdict(svServer().world, e, false);
 }
 
 /**
@@ -394,7 +394,7 @@ function pfSetmodel(): void {
     vectorCopy(vec3Origin, e.v.size);
   }
 
-  svLinkEdict(e, false);
+  svLinkEdict(svServer().world, e, false);
 }
 
 /**
@@ -681,7 +681,15 @@ function pfTracetoss(): void {
     velocity[2] -= gravity;
     vectorScale(velocity, 0.05, move);
     vectorAdd(origin, move, end);
-    trace = svMove(origin, ent.v.mins, ent.v.maxs, end, MOVE_NORMAL, ent);
+    trace = svMove(
+      svServer().world,
+      origin,
+      ent.v.mins,
+      ent.v.maxs,
+      end,
+      MOVE_NORMAL,
+      ent,
+    );
     vectorCopy(trace.endpos, origin);
     if (trace.fraction < 1 && trace.ent !== null && trace.ent !== ignore) break;
 
@@ -1110,6 +1118,7 @@ function pfDroptofloor(): void {
   end[2] -= 256;
 
   const trace = svMove(
+    svServer().world,
     ent.v.origin,
     ent.v.mins,
     ent.v.maxs,
@@ -1122,7 +1131,7 @@ function pfDroptofloor(): void {
     prSetGlobalFloat(OFS_RETURN, 0);
   } else {
     vectorCopy(trace.endpos, ent.v.origin);
-    svLinkEdict(ent, false);
+    svLinkEdict(svServer().world, ent, false);
     ent.v.flags = (ent.v.flags | 0) | FL_ONGROUND;
     // the trace hit something (fraction < 1), so it has an ent; C reads it
     ent.v.groundentity = prEdictToProg(trace.ent!);
@@ -1176,7 +1185,7 @@ function pfCheckbottom(): void {
 /** @see WinQuake/pr_cmds.c PF_pointcontents */
 function pfPointcontents(): void {
   const v = prGlobalVector(OFS_PARM0);
-  prSetGlobalFloat(OFS_RETURN, svPointContents(v));
+  prSetGlobalFloat(OFS_RETURN, svPointContents(svServer().world, v));
 }
 
 /**

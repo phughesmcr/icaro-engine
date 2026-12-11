@@ -788,6 +788,7 @@ function agentUseInLine(ed: Edict): boolean {
     useAt[k] = (ed.v.absmin[k] + ed.v.absmax[k]) / 2;
   }
   svMoveInto(
+    sv.world,
     useEye,
     useZero,
     useZero,

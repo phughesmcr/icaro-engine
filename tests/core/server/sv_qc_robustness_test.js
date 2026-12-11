@@ -114,7 +114,7 @@ function setupWorld(numEdicts) {
   sv.worldmodel = worldmodel;
   sv.time = 1;
   serverContext.sv = sv;
-  svClearWorld();
+  svClearWorld(sv.world);
 }
 
 function setupGlobals() {
@@ -508,25 +508,26 @@ Deno.test("SV_Move returns its own trace, clipped to the nearest entity", () => 
       ent.v.origin[0] = x;
       ent.v.mins.fill(-8);
       ent.v.maxs.fill(8);
-      svLinkEdict(ent, false);
+      svLinkEdict(sv.world, ent, false);
     }
 
     const zero = new Float32Array(3);
     const start = new Float32Array([0, 0, 0]);
     const end = new Float32Array([300, 0, 0]);
-    const first = svMove(start, zero, zero, end, MOVE_NORMAL, null);
+    const first = svMove(sv.world, start, zero, zero, end, MOVE_NORMAL, null);
     assertEqual(first.ent, near, "hit the near box");
     assertEqual(first.endpos[0] < 100, true, "stopped before the near box");
     assertEqual(first.plane.normal[0], -1, "plane normal");
 
     const back = new Float32Array([150, 0, 0]);
-    const second = svMove(back, zero, zero, end, MOVE_NORMAL, null);
+    const second = svMove(sv.world, back, zero, zero, end, MOVE_NORMAL, null);
     assertEqual(second.ent, far, "second trace hit the far box");
     assertEqual(second !== first, true, "new trace object");
     assertEqual(first.ent, near, "first trace unchanged");
     assertEqual(first.endpos[0] < 100, true, "first endpos unchanged");
 
     const clear = svMove(
+      sv.world,
       start,
       zero,
       zero,

@@ -195,6 +195,7 @@ import {
   ss_active,
   ss_loading,
   sv,
+  svClearServer,
   svCustomstats,
   svs,
 } from "./server.ts";
@@ -284,7 +285,6 @@ import type { Edict } from "../progs/progs.ts";
 import type { EntityState } from "../common/engine_defs.ts";
 import { rSetDebugServerHooks } from "../draw/r_bind.ts";
 import type { PacketEntities } from "../common/protocol_defs.ts";
-import type { Server } from "./server.ts";
 import type { MLeaf, MNode, Model } from "../model/mod_types.ts";
 import type { NetSocket } from "../net/net.ts";
 import type { Vec3Read } from "../common/mathlib.ts";
@@ -2872,7 +2872,7 @@ export function svSpawnServer(server: string): void {
   serverContext.hostClearMemory();
 
   // clear the server struct
-  Object.assign(sv, new (sv.constructor as typeof Server)());
+  svClearServer();
 
   // Ensure progs.ts has references to the canonical server objects
   serverContext.sv = sv;
@@ -2951,7 +2951,7 @@ export function svSpawnServer(server: string): void {
   svAllocFatPVS(sv.worldmodel);
 
   // clear world interaction links
-  svClearWorld();
+  svClearWorld(sv.world);
 
   sv.soundPrecache[0] = "";
   sv.modelPrecache[0] = "";
