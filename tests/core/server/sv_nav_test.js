@@ -4,8 +4,8 @@
 // the map is Icaro's base's. No id data.
 import { assert, assertEqual, assertJson } from "../../support/assert.js";
 import { writeNav } from "../../support/kex_nav_writer.js";
-import { TD_MountBase } from "../../support/test_data.js";
-import { GD_BASE_MAPS } from "../../../gamedata/game_data.ts";
+import { TD_Mount, TD_MountBase } from "../../support/test_data.js";
+import { GD_BASE_MAPS, GD_MAPS } from "../../../gamedata/game_data.ts";
 import { parseKexNav } from "../../../src/core/model/kex_nav.ts";
 import {
   buildNavGrid,
@@ -59,6 +59,7 @@ Deno.test("nav edicts match by size, then place, footprint or nearness", () => {
       [7, 6, [2000, 0, 0], [2008, 32, 32]], // the button's size, far
       [8, 7, [900, 1000, 0], [908, 1032, 32]], // and near
       [9, 0, [512, 0, 0], [576, 6, 64]], // a trigger: no model
+      [10, 0, [990, 1000, 0], [998, 1032, 32]], // a trigger, nearer still
     ]),
   );
   assertJson([...match.entity], [4, 5, 8, -1, 9], "entities");
@@ -154,10 +155,11 @@ Deno.test("the nav grid stays small for a broken file's far and NaN nodes", () =
   assertEqual(navNearestNode(nav, 0, 0, 0, 1000, null), 2, "the real node");
 });
 
-// Spawning Icaro's base's start map with graphs beside it, as a dedicated
-// server does (stub_game_test.js), quietly
+// Spawning Icaro's base's maps, then LibreQuake's level, with graphs beside
+// them, as a dedicated server does (stub_game_test.js), quietly
 Deno.test({
-  name: "a map's graph loads at spawn and goes with the next map",
+  name:
+    "a map's graph loads at spawn, finds its entities and goes with the next map",
   async fn() {
     const { comInitArgv, conSetPrintFunctions } = await import(
       "../../../src/core/common/common.ts"
@@ -221,6 +223,24 @@ Deno.test({
       });
       comAddPack({ files: entries, data: data.buffer }, pathId);
     };
+    // a two-node graph whose link waits on edict `i`, where it is now
+    const navWaitingOn = (i) => {
+      const { origin, mins, maxs } = prEdictNum(i).v;
+      return writeNav(16, [
+        { origin: [0, 0, 0], links: [{ to: 1 }] },
+        {
+          origin: [128, 0, 0],
+          links: [{
+            to: 0,
+            edict: {
+              mins: [0, 1, 2].map((k) => origin[k] + mins[k] - 2),
+              maxs: [0, 1, 2].map((k) => origin[k] + maxs[k] + 2),
+              keys: [0],
+            },
+          }],
+        },
+      ]);
+    };
     try {
       comInitArgv(["sv_nav_test"]);
       serverContext.game = quakeGame;
@@ -259,23 +279,7 @@ Deno.test({
         }
       }
       assert(door !== -1, hub + " has no exit");
-      const { origin, mins, maxs } = prEdictNum(door).v;
-      const box = [0, 1, 2].map((i) => origin[i] + mins[i]);
-      const boxMax = [0, 1, 2].map((i) => origin[i] + maxs[i]);
-      const nav = writeNav(16, [
-        { origin: [0, 0, 0], links: [{ to: 1 }] },
-        {
-          origin: [128, 0, 0],
-          links: [{
-            to: 0,
-            edict: {
-              mins: box.map((v) => v - 2),
-              maxs: boxMax.map((v) => v + 2),
-              keys: [0],
-            },
-          }],
-        },
-      ]);
+      const nav = navWaitingOn(door);
 
       // below the map's game directory: ignored, as a .lit would be
       const mapPathId = comFindFile("maps/" + hub + ".bsp").pathId;
@@ -316,6 +320,35 @@ Deno.test({
       const said = printed.filter((line) => line.includes(navName));
       assertEqual(said.length, 1, "said once: " + printed.join(""));
       assert(said[0].includes("truncated"), said[0]);
+
+      // a door, on LibreQuake's level: an entity with a brush model
+      await TD_Mount();
+      const level = GD_MAPS.level;
+      svSpawnServer(level);
+      assert(sv.active === true, "could not spawn " + level);
+      let brush = -1;
+      for (let i = svs.maxclients + 1; i < sv.numEdicts; i++) {
+        const ent = prEdictNum(i);
+        const index = ent.v.modelindex | 0;
+        if (ent.free === false && index > 0) {
+          if (sv.models[index].name.charAt(0) === "*") {
+            brush = i;
+            break;
+          }
+        }
+      }
+      assert(brush !== -1, level + " has no brush entity");
+      const levelNav = "bots/navigation/" + level + ".nav";
+      mount([[levelNav, navWaitingOn(brush)]]);
+      svSpawnServer(level);
+      assert(sv.nav !== null, "no graph for " + level);
+      assertEqual(sv.nav.entity[0], brush, "the brush entity");
+      assertEqual(sv.nav.match[0], NAV_MATCH_EXACT, "matched in place");
+      assertEqual(
+        sv.models[sv.nav.model[0]].name.charAt(0),
+        "*",
+        "its brush model",
+      );
     } finally {
       console.log = realLog;
       globalThis.__ICARO_QUIET_LOGS = quiet;

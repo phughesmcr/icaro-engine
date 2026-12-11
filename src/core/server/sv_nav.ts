@@ -39,8 +39,11 @@ export const NAV_MATCH_NEAREST = 3;
 const BOX_MARGIN = 2;
 /** Per axis, how far a box's size may differ from the entity's. */
 const SIZE_TOLERANCE = 2.5;
-/** Per coordinate, how far a box may sit from the entity's and still match. */
-const POSITION_TOLERANCE = 1;
+/**
+ * Per coordinate, how far a box may sit from the entity's and still match.
+ * A trigger's boxes are widened by 1, not `BOX_MARGIN`.
+ */
+const POSITION_TOLERANCE = 1.5;
 /** Grid cell size, in world units. */
 const NAV_CELL = 256;
 /**
@@ -99,8 +102,8 @@ export interface ServerNav extends NavEdictMatch {
  * Ties each graph edict to a candidate whose box is the edict's box less
  * `BOX_MARGIN` (within `SIZE_TOLERANCE` per axis): the one at the same
  * place, else one with the same horizontal footprint, else the nearest by
- * centre. Ties go to the lowest candidate. An edict with no same-sized
- * candidate gets -1. (inferred: the boxes are KEX's, at some position the
+ * centre. Ties go to the lowest candidate. A candidate with no model (a
+ * trigger) matches only in place. An edict with no such candidate gets -1. (inferred: the boxes are KEX's, at some position the
  * entity takes)
  */
 export function resolveNavEdicts(
@@ -143,6 +146,10 @@ export function resolveNavEdicts(
         footprint === true ?
         NAV_MATCH_FOOTPRINT :
         NAV_MATCH_NEAREST;
+      // A model-less candidate (a trigger) doesn't move, so it matches only
+      // in place: elsewhere its box is a moving entity's of the same size
+      // (a secret door's, beside its trigger_secret)
+      if (kind !== NAV_MATCH_EXACT && candidates.model[c] === 0) continue;
       let dist = 0;
       for (let i = 0; i < 3; i++) {
         const d = (box[b + i] + box[b + 3 + i]) -

@@ -157,19 +157,24 @@ Loading for a map (PR 2, `src/core/server/sv_nav.ts`):
   model once `setmodel` has sized them, and which the graphs tie links to
   (shootable `trigger_once`s and `trigger_multiple`s). A candidate's box is
   its origin plus `mins` and `maxs`; it must be the edict's box, less 2
-  units a side, within 2.5 units per axis. Of those: the one at the same
-  place (every coordinate within 1 unit), else one with the same horizontal
+  units a side, within 2.5 units per axis (a trigger's are widened by 1,
+  which the tolerances take in). Of those: the one at the same place
+  (every coordinate within 1.5 units), else one with the same horizontal
   footprint, else the nearest by centre, the first in edict order on a tie.
-  An edict with no same-sized entity is left unresolved (-1) and its link
-  usable. Each resolved edict keeps the entity's edict number and
-  `modelindex`, so a reader can check the slot after a loaded game has
-  replaced the entities. (**inferred**) Against all 67 shipped map graphs,
-  spawned at the default skill: of 478 edicts, 348 match in place, 36 by
-  footprint, 91 by nearness (53 of those had more than one same-sized
-  candidate, so the nearest is a guess) and 3 not at all: two whose
-  submodel (a plat, a button) has no entity once the map has spawned, and
-  one (in e2m6) that no submodel fits. Matching after the first physics
-  frames instead does no better.
+  A trigger doesn't move, so it matches only in place: elsewhere a box of
+  its size is a moving entity's (a secret door slides away from the
+  `trigger_secret` in its opening). An edict with no candidate left is
+  unresolved (-1) and its link usable. Each resolved edict keeps the
+  entity's edict number and `modelindex`, so a reader can check the slot
+  after a loaded game has replaced the entities (for a trigger, whose
+  `modelindex` is 0, that checks nothing). (**inferred**) Against all 67
+  shipped map graphs, spawned at the default skill: of 478 edicts, 348
+  match in place (28 of them triggers), 36 by footprint, 90 by nearness
+  (53 of those had more than one same-sized candidate, so the
+  nearest is a guess) and 4 not at all: two whose submodel (a plat, a
+  button) has no entity once the map has spawned, and two in e2m6 that no
+  entity fits. Matching after the first physics frames instead does no
+  better.
 - A grid of node indices over x and y (cells of 256 units) answers
   "nearest node within a distance, among those a test accepts" by rings of
   cells, without a scan or an allocation; it is built once per map.
@@ -288,9 +293,9 @@ remote client's command or a `stuffcmd`. (**proposal**)
 
 1. **The `.nav` parser** (this PR): `kex_nav.ts`, tests from hand-written
    graphs of every version, this design, the wiki rows.
-2. **Load the map's graph on the server**: the companion fetch, `svNav` at
-   spawn, edict matching, the node grid. Tests with a synthetic BSP and
-   graph.
+2. **Load the map's graph on the server**: the companion fetch, `sv.nav` at
+   spawn, edict matching, the node grid. Tests with hand-written graphs
+   beside Icaro's base's and LibreQuake's maps.
 3. **`ex_walkpathtogoal`**: the search, steering and per-monster cache.
    Tests on a synthetic map; a headless tour of the rerelease's maps checked
    by hand (not in CI: id data).
