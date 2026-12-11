@@ -84,7 +84,7 @@ export const r_scale = {
  * Ironwail SCR_UpdateScreen: r_refdef.scale = CLAMP (1, (int)r_scale.value,
  * vid.maxscale).
  */
-export function R_ScaleDivisor(value: number, maxscale: number): number {
+export function rScaleDivisor(value: number, maxscale: number): number {
   const n = Math.trunc(value);
   if (!(n > 1)) return 1;
   return n < maxscale ? n : maxscale;
@@ -111,7 +111,7 @@ const DYNRES_GAIN = 1.1; // the floor must be this much faster to be worth it
 export const DYNRES_TOUCH_REFRESH = 1 / 60;
 
 /** A fresh controller state (one per page; tests make their own). */
-export function DynRes_NewState(): DynResStateLike {
+export function dynresNewState(): DynResStateLike {
   return {
     level: 0, // index into DYNRES_STEPS
     last: 0, // time of the previous sample, 0 = none
@@ -137,7 +137,7 @@ export function DynRes_NewState(): DynResStateLike {
  * Forgets the timing, keeping the level, the probe back-off and the refresh
  * interval.
  */
-export function DynRes_ResetTiming(st: DynResStateLike): void {
+export function dynresResetTiming(st: DynResStateLike): void {
   st.last = 0;
   st.ema = 0;
   st.slow = 0;
@@ -145,18 +145,18 @@ export function DynRes_ResetTiming(st: DynResStateLike): void {
   st.fast = 0;
   st.settle = DYNRES_SETTLE;
   st.from = 0; // the frames to come may be a different size
-  DynRes_ResetBlocks(st);
+  dynresResetBlocks(st);
 }
 
 /** Drops the unfinished run of blocks: its frames weren't consecutive. */
-function DynRes_ResetBlocks(st: DynResStateLike): void {
+function dynresResetBlocks(st: DynResStateLike): void {
   st.blockTime = 0;
   st.blockFrames = 0;
   st.held = 0;
 }
 
 /** Adds one frame interval to the refresh estimate (see the file header). */
-function DynRes_Refresh(st: DynResStateLike, dt: number): void {
+function dynresRefresh(st: DynResStateLike, dt: number): void {
   st.blockTime += dt;
   st.blockFrames++;
   if (st.blockTime < DYNRES_BLOCK) return;
@@ -184,7 +184,7 @@ function DynRes_Refresh(st: DynResStateLike, dt: number): void {
 }
 
 /** Moves to a level and starts the next decision afresh. */
-function DynRes_SetLevel(st: DynResStateLike, level: number): number {
+function dynresSetLevel(st: DynResStateLike, level: number): number {
   st.level = level;
   st.slow = 0;
   st.slowFrames = 0;
@@ -198,7 +198,7 @@ function DynRes_SetLevel(st: DynResStateLike, level: number): number {
  * The interval a frame should take: the host_maxfps interval (0 = no cap)
  * rounded up to whole refresh intervals.
  */
-export function DynRes_Expected(maxfps: number, vsync: number): number {
+export function dynresExpected(maxfps: number, vsync: number): number {
   const cap = maxfps > 0 ? 1 / maxfps : 0;
   if (!(vsync < Infinity)) return cap;
   // 5% slack: a 72 fps cap on a 72 Hz screen is one interval, not two
@@ -211,7 +211,7 @@ export function DynRes_Expected(maxfps: number, vsync: number): number {
  * shorter than minRefresh is expected (0 = no limit). floor is the lowest
  * level, for a controller with steps of its own (r_part_cap.ts).
  */
-export function DynRes_Sample(
+export function dynresSample(
   st: DynResStateLike,
   now: number,
   maxfps: number,
@@ -222,11 +222,11 @@ export function DynRes_Sample(
   const first = st.last === 0;
   st.last = now;
   if (first || dt > DYNRES_MAX_GAP || dt <= 0) {
-    DynRes_ResetBlocks(st);
+    dynresResetBlocks(st);
     return -1;
   }
 
-  DynRes_Refresh(st, dt);
+  dynresRefresh(st, dt);
   st.ema = st.ema === 0 ? dt : st.ema + (dt - st.ema) * DYNRES_EMA;
 
   // a probe that held long enough: the next one waits the base delay again
@@ -242,7 +242,7 @@ export function DynRes_Sample(
   if (st.vsync === Infinity) return -1;
 
   const ratio = st.ema /
-    DynRes_Expected(maxfps, Math.max(st.vsync, minRefresh));
+    dynresExpected(maxfps, Math.max(st.vsync, minRefresh));
   if (ratio > DYNRES_SLOW) {
     st.slow += dt;
     st.slowFrames++;
@@ -272,7 +272,7 @@ export function DynRes_Sample(
         st.from = mean;
         st.fromLevel = st.level;
       }
-      return DynRes_SetLevel(st, st.level + 1);
+      return dynresSetLevel(st, st.level + 1);
     }
     // at the floor: judge the steps that led here, once. One step is too
     // little to tell: vsync can hide what it gained.
@@ -287,30 +287,30 @@ export function DynRes_Sample(
       st.vsync = mean;
       st.upDelay = DYNRES_UP_DELAY;
       st.probeAt = 0;
-      return DynRes_SetLevel(st, 0);
+      return dynresSetLevel(st, 0);
     }
   }
 
   if (st.fast >= st.upDelay && st.level > 0) {
     st.probeAt = now;
-    return DynRes_SetLevel(st, st.level - 1);
+    return dynresSetLevel(st, st.level - 1);
   }
 
   return -1;
 }
 
 /** The page's controller state (exported for tests). */
-export const dynres_state = DynRes_NewState();
+export const dynresState = dynresNewState();
 HOSTHIDDEN_RegisterPort({
-  dynresResetTiming: DynRes_ResetTiming,
-  dynresState: dynres_state,
+  dynresResetTiming,
+  dynresState,
   dynresSteps: DYNRES_STEPS,
 });
-let dynres_width = 0;
-let dynres_height = 0;
+let dynresWidth = 0;
+let dynresHeight = 0;
 
-/** Registers vid_dynres and r_scale (R_Init). */
-export function VID_DynResInit(): void {
+/** Registers vid_dynres and r_scale (rInit). */
+export function vidDynResInit(): void {
   cvarRegisterVariable(vid_dynres);
   cvarRegisterVariable(r_scale);
 }
@@ -322,7 +322,7 @@ export function VID_DynResInit(): void {
  * host_maxfps at a cost no one sees, and take their short intervals for the
  * refresh interval after vid_vsync goes back to 1.
  */
-export function DynRes_Held(
+export function dynresHeld(
   timedemo: boolean,
   xr: boolean,
   vsync: number,
@@ -333,10 +333,10 @@ export function DynRes_Held(
 /**
  * Once a frame, before the screen is drawn (hostFrame), so a new buffer size
  * never clears a drawn frame. Does nothing without a renderer (the server and
- * the headless host); hold (DynRes_Held) puts the full scale back. now is
+ * the headless host); hold (dynresHeld) puts the full scale back. now is
  * hostTiming.realtime (see the file header).
  */
-export function VID_DynResFrame(
+export function vidDynResFrame(
   maxfps: number,
   hold: boolean,
   now: number,
@@ -344,28 +344,28 @@ export function VID_DynResFrame(
   if (vid_state.renderer === null) return;
 
   VID_SetScaleDivisor(
-    R_ScaleDivisor(r_scale.value, VID_MaxScale(VID_PhysicalHeight())),
+    rScaleDivisor(r_scale.value, VID_MaxScale(VID_PhysicalHeight())),
   );
 
   if (vid_dynres.value === 0 || hold === true) {
-    if (dynres_state.level !== 0) {
-      dynres_state.level = 0;
+    if (dynresState.level !== 0) {
+      dynresState.level = 0;
       VID_SetDynamicScale(1);
     }
-    dynres_state.last = 0;
+    dynresState.last = 0;
     return;
   }
 
   // a resize (rotation, a new window size) changes the work and maybe the
   // screen: start the timing again, keeping the current step
-  if (vid.width !== dynres_width || vid.height !== dynres_height) {
-    dynres_width = vid.width;
-    dynres_height = vid.height;
-    DynRes_ResetTiming(dynres_state);
+  if (vid.width !== dynresWidth || vid.height !== dynresHeight) {
+    dynresWidth = vid.width;
+    dynresHeight = vid.height;
+    dynresResetTiming(dynresState);
   }
 
-  const level = DynRes_Sample(
-    dynres_state,
+  const level = dynresSample(
+    dynresState,
     now,
     maxfps,
     vid_state.touch_primary === true ? DYNRES_TOUCH_REFRESH : 0,

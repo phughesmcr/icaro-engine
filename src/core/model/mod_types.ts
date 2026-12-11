@@ -328,7 +328,7 @@ export const MAXALIASTRIS_QS: number = 4096;
 export const MAX_SURFACE_EXTENTS: number = 2000;
 
 /**
- * The most lightmap samples a side a BSPX-scaled face may have: AllocBlock
+ * The most lightmap samples a side a BSPX-scaled face may have: allocBlock
  * places nothing as wide as a lightmap block (256).
  */
 export const MAX_LIGHTMAP_SAMPLES = 255;
@@ -458,8 +458,8 @@ export class glpoly_t {
   /** Polygon flags (such as `SURF_UNDERWATER`). */
   flags = 0;
   // VERTEXSIZE floats a vertex (xyz s1t1 s2t2): one flat array from
-  // gl_rsurf.ts BuildSurfaceDisplayList, or one array per vertex from
-  // gl_warp.ts SubdividePolygon
+  // gl_rsurf.ts buildSurfaceDisplayList, or one array per vertex from
+  // gl_warp.ts subdividePolygon
   /** Vertex data (`VERTEXSIZE` floats per vertex, flat or per-vertex array). */
   verts: Float32Array | Float32Array[] = [];
 }
@@ -577,7 +577,7 @@ export class mnode_t {
   // common with leaf
   /** Always `0` for internal nodes (negative values indicate `mleaf_t`). */
   contents = 0;
-  /** Frame counter indicating this node must be traversed when equal to current `r_visframecount`. */
+  /** Frame counter indicating this node must be traversed when equal to current `rVisFrameCount`. */
   visframe = 0;
 
   /** Axis-aligned bounding box (`minx, miny, minz, maxx, maxy, maxz`) for frustum culling. */
@@ -740,7 +740,7 @@ export class mspriteframedesc_t {
 export class msprite_t {
   /**
    * Billboard orientation mode (`SPR_*`), as the file has it: C loads any
-   * value, and `R_SpriteAxes` (`gl_rmain.ts`) skips one it doesn't know.
+   * value, and `rSpriteAxes` (`gl_rmain.ts`) skips one it doesn't know.
    */
   type: number = SPR_VP_PARALLEL_UPRIGHT;
   /** Maximum frame width across all frames. */
@@ -813,7 +813,7 @@ export class maliasframedesc_t {
 
 /**
  * Sentinel `lightnormalindex` byte marking a vertex referenced by a display
- * list that is missing from a malformed pose: `GL_DrawAliasFrame` places it
+ * list that is missing from a malformed pose: `glDrawAliasFrame` places it
  * at the origin, matching C's null-vertex behavior. Real normal indices are
  * under 162.
  */
@@ -861,7 +861,7 @@ export class aliashdr_t {
   poseverts: number | Uint8Array[] = 0;
   // One Uint8Array per pose, four bytes per vertex in display-list order
   // (v[3], lightnormalindex; POSEVERT_MISSING in the last for a vertex the
-  // pose lacks), which GL_MakeAliasModelDisplayLists fills from poseverts.
+  // pose lacks), which glMakeAliasModelDisplayLists fills from poseverts.
   // Not objects: a model's vertexes as {v: [x, y, z], lightnormalindex}
   // were 70 bytes each, about 20 MB on lq_e1m1.
   /** Per-pose packed 4-byte vertex streams in display-list order. */

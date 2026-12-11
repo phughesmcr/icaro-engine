@@ -138,7 +138,7 @@ const { LERP_FINISH } = await import("../../../src/core/common/engine_defs.ts");
 const { Fog_GetState, Fog_Update } = await import(
   "../../../src/core/draw/gl_fog.ts"
 );
-const { Sky_GetSkyBox, Sky_LoadSkyBox } = await import(
+const { skyGetSkyBox, skyLoadSkyBox } = await import(
   "../../../src/render/gl_sky.ts"
 );
 const { vInit } = await import("../../../src/core/client/view.ts");
@@ -944,12 +944,12 @@ Deno.test("svc_fog, svc_bf and svc_skybox under PROTOCOL_FITZQUAKE", async () =>
       assertEqual(fog.blue, 102 / 255, "fog blue");
       assertEqual(fog.fade_time, 2.5, "fog time");
       assertEqual(bonus.percent, 50, "bf");
-      assertEqual(Sky_GetSkyBox(), null, "skybox off");
+      assertEqual(skyGetSkyBox(), null, "skybox off");
     });
   } finally {
     bonus.percent = savedPercent;
     Fog_Update(0, 0.3, 0.3, 0.3, 0);
-    await Sky_LoadSkyBox("");
+    await skyLoadSkyBox("");
   }
 });
 

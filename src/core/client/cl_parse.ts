@@ -932,7 +932,7 @@ function clLoadPrecache(modelPrecache: string[], soundPrecache: string[]) {
     Fog_FillFrame();
     clState.clRenderer.session.warmup(clFrame);
   } else {
-    // R_NewMap's efrag clear, which a client with no renderer still needs
+    // rNewMap's efrag clear, which a client with no renderer still needs
     R_ClearLeafEfrags(cl.worldmodel);
   }
 
@@ -2110,7 +2110,7 @@ function clParsePlayerInfo() {
 }
 
 /**
- * R_TranslatePlayerSkin through the port (RenderSession.translatePlayerSkin):
+ * rTranslatePlayerSkin through the port (RenderSession.translatePlayerSkin):
  * the client hands over the slot's colours, which the renderer used to read
  * from cl.scores itself.
  */

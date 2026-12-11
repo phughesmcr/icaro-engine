@@ -80,7 +80,7 @@ export function Image_LoadImage(name: string): image_t | null {
 }
 
 // External textures (mod_brush.ts Mod_LoadTextures, mod_alias.ts skins,
-// through gl_model_upload.ts GL_LoadExternalTexture)
+// through gl_model_upload.ts glLoadExternalTexture)
 
 /**
  * Ironwail `image.c` `Image_LoadImage` search order for formats a browser can

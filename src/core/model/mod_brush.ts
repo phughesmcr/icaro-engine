@@ -343,7 +343,7 @@ export function Mod_LoadBrushModel(mod: model_t, buffer: ArrayBuffer): void {
   const ctx: BspLoadContext = { mod, bytes, view, format, lumps, bspxLumps };
 
   // Keep model_state.loadmodel synchronized for gl_model_upload.ts hooks
-  // (GL_LoadTexture, Mod_InitSkyHook, Mod_SubdivideSurfaceHook, external textures).
+  // (glLoadTexture, Mod_InitSkyHook, Mod_SubdivideSurfaceHook, external textures).
   const prevLoadModel = model_state.loadmodel;
   model_state.loadmodel = mod;
   try {

@@ -438,7 +438,7 @@ async function redraw(has_view) {
   const { scr_state } = await import(src + "core/draw/scr_state.ts");
   const deadline = performance.now() + 5000;
   while (
-    warmup.R_WarmupPending() === true ||
+    warmup.rWarmupPending() === true ||
     (scr_state.scr_disabled_for_loading === true &&
       performance.now() < deadline)
   ) {

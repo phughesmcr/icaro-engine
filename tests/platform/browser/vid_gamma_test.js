@@ -14,18 +14,18 @@ const { VID_SetTestRenderer } = await import(
   "../../../src/platform/browser/vid.ts"
 );
 const {
-  R_ContrastValue,
-  R_GammaActive,
-  R_GammaCorrect,
-  R_GammaValue,
-  R_PostprocessWanted,
+  rContrastValue,
+  rGammaActive,
+  rGammaCorrect,
+  rGammaValue,
+  rPostprocessWanted,
 } = await import("../../../src/render/gl_gamma.ts");
 const {
-  R_PostprocessBeginView,
-  R_PostprocessContextRestored,
-  R_PostprocessEndView,
-  R_PostprocessPending,
-  R_PostprocessSource,
+  rPostprocessBeginView,
+  rPostprocessContextRestored,
+  rPostprocessEndView,
+  rPostprocessPending,
+  rPostprocessSource,
 } = await import("../../../src/render/gl_postprocess.ts");
 const { v_contrast } = await import("../../../src/core/client/view.ts");
 const { r_waterwarp } = await import("../../../src/core/draw/render.ts");
@@ -64,22 +64,22 @@ Deno.test("Check_Gamma_Palette matches the C formula at vid_gamma 0.7 and 1", ()
 
 Deno.test("gamma pass: QuakeSpasm's uniforms and when it runs", () => {
   // GLSLGamma_GammaCorrect passes vid_gamma as is
-  assertEqual(R_GammaValue(1), 1, "default");
-  assertEqual(R_GammaValue(0.6), 0.6, "gamma 0.6");
-  assertEqual(R_GammaValue(0), 1, "gamma 0 guarded");
-  assertEqual(R_GammaValue(-1), 1, "negative gamma guarded");
-  assertEqual(R_GammaValue(NaN), 1, "NaN guarded");
+  assertEqual(rGammaValue(1), 1, "default");
+  assertEqual(rGammaValue(0.6), 0.6, "gamma 0.6");
+  assertEqual(rGammaValue(0), 1, "gamma 0 guarded");
+  assertEqual(rGammaValue(-1), 1, "negative gamma guarded");
+  assertEqual(rGammaValue(NaN), 1, "NaN guarded");
   // q_min( 2.0f, q_max( 1.0f, vid_contrast.value ) )
-  assertEqual(R_ContrastValue(1), 1, "default contrast");
-  assertEqual(R_ContrastValue(0.5), 1, "contrast can't darken");
-  assertEqual(R_ContrastValue(1.5), 1.5, "contrast 1.5");
-  assertEqual(R_ContrastValue(3), 2, "contrast capped at 2");
-  assertEqual(R_ContrastValue(NaN), 1, "NaN contrast");
+  assertEqual(rContrastValue(1), 1, "default contrast");
+  assertEqual(rContrastValue(0.5), 1, "contrast can't darken");
+  assertEqual(rContrastValue(1.5), 1.5, "contrast 1.5");
+  assertEqual(rContrastValue(3), 2, "contrast capped at 2");
+  assertEqual(rContrastValue(NaN), 1, "NaN contrast");
   // "if (vid_gamma.value == 1 && vid_contrast.value == 1) return;"
-  assertEqual(R_GammaActive(1, 1), false, "off at the defaults");
-  assertEqual(R_GammaActive(0.7, 1), true, "gamma alone");
-  assertEqual(R_GammaActive(1, 1.4), true, "contrast alone");
-  assertEqual(R_GammaActive(1, 0.5), false, "clamped contrast is 1");
+  assertEqual(rGammaActive(1, 1), false, "off at the defaults");
+  assertEqual(rGammaActive(0.7, 1), true, "gamma alone");
+  assertEqual(rGammaActive(1, 1.4), true, "contrast alone");
+  assertEqual(rGammaActive(1, 0.5), false, "clamped contrast is 1");
 });
 
 Deno.test("contrast is QuakeSpasm's archived cvar, default 1", () => {
@@ -101,7 +101,7 @@ Deno.test("Check_Gamma defaults to 0.7, honours -gamma, and corrects each palett
 });
 
 /**
- * A renderer that records what R_GammaCorrect asks of it, and the render
+ * A renderer that records what rGammaCorrect asks of it, and the render
  * target bound when it draws.
  */
 function gammaRenderer() {
@@ -130,10 +130,10 @@ function gammaRenderer() {
   };
 }
 
-/** What R_RenderView does around the view: bind the target, then unbind. */
+/** What rRenderView does around the view: bind the target, then unbind. */
 function renderView(r, width, height) {
-  R_PostprocessBeginView(r, R_PostprocessWanted(), width, height);
-  R_PostprocessEndView(r);
+  rPostprocessBeginView(r, rPostprocessWanted(), width, height);
+  rPostprocessEndView(r);
 }
 
 Deno.test("gamma pass: draws the view off-screen and back once a frame", () => {
@@ -148,25 +148,25 @@ Deno.test("gamma pass: draws the view off-screen and back once a frame", () => {
     // QuakeSpasm skips the pass at gamma 1 and contrast 1
     clFrame.v_gamma = 1;
     clFrame.v_contrast = 1;
-    assertEqual(R_PostprocessWanted(), false, "not wanted at the defaults");
+    assertEqual(rPostprocessWanted(), false, "not wanted at the defaults");
     renderView(r, 150, 85);
-    assertEqual(R_PostprocessPending(), false, "nothing pending");
-    R_GammaCorrect();
+    assertEqual(rPostprocessPending(), false, "nothing pending");
+    rGammaCorrect();
     assertEqual(r.renders.length, 0, "off at the defaults");
 
     clFrame.v_gamma = 0.7;
     clFrame.v_contrast = 3;
-    assertEqual(R_PostprocessWanted(), true, "wanted");
-    R_PostprocessBeginView(r, true, 150, 85);
+    assertEqual(rPostprocessWanted(), true, "wanted");
+    rPostprocessBeginView(r, true, 150, 85);
     const view = r.target;
     assertEqual(view !== null, true, "the view draws into a target");
     assertEqual(view.width, 150, "width");
     assertEqual(view.height, 85, "height");
-    R_PostprocessEndView(r);
+    rPostprocessEndView(r);
     assertEqual(r.target, null, "unbound after the view");
-    assertEqual(R_PostprocessSource(), view.texture, "the view is the source");
+    assertEqual(rPostprocessSource(), view.texture, "the view is the source");
 
-    R_GammaCorrect();
+    rGammaCorrect();
     assertEqual(r.renders.length, 1, "one draw");
     const draw = r.renders[0];
     assertEqual(draw.target, null, "onto the canvas");
@@ -175,36 +175,36 @@ Deno.test("gamma pass: draws the view off-screen and back once a frame", () => {
     assertEqual(draw.contrast, 2, "ContrastValue clamped");
     assertEqual(draw.autoClear, false, "draws over the canvas");
     assertEqual(r.autoClear, true, "autoClear restored");
-    assertEqual(R_PostprocessPending(), false, "presented");
+    assertEqual(rPostprocessPending(), false, "presented");
 
     // no new 3D view: nothing to correct
-    R_GammaCorrect();
+    rGammaCorrect();
     assertEqual(r.renders.length, 1, "once per view");
 
     // same size: the target is kept
     renderView(r, 150, 85);
-    R_GammaCorrect();
+    rGammaCorrect();
     assertEqual(r.renders[1].texture, view.texture, "target reused");
 
     // a new size makes a new one
     renderView(r, 160, 90);
-    R_GammaCorrect();
+    rGammaCorrect();
     const resized = r.renders[2].texture;
     assertEqual(resized !== view.texture, true, "resized target");
     assertEqual(resized.image.width, 160, "resized width");
 
     // a context restore drops it, and the next view makes a new one
     renderView(r, 160, 90);
-    R_PostprocessContextRestored();
-    assertEqual(R_PostprocessPending(), false, "restore drops the view");
-    R_GammaCorrect();
+    rPostprocessContextRestored();
+    assertEqual(rPostprocessPending(), false, "restore drops the view");
+    rGammaCorrect();
     assertEqual(r.renders.length, 3, "nothing to draw after a restore");
     renderView(r, 160, 90);
-    R_GammaCorrect();
+    rGammaCorrect();
     assertEqual(r.renders[3].texture !== resized, true, "new target");
   } finally {
     VID_SetTestRenderer(null, 1);
-    R_PostprocessContextRestored();
+    rPostprocessContextRestored();
     clFrame.v_gamma = oldGamma;
     clFrame.v_contrast = oldContrast;
     r_waterwarp.value = oldWarp;
@@ -222,19 +222,19 @@ Deno.test("gamma pass: r_waterwarp alone presents the view unchanged", () => {
     clFrame.v_contrast = 1;
     r_waterwarp.value = 1;
     // the warp needs the view off-screen even out of a liquid
-    assertEqual(R_PostprocessWanted(), true, "wanted for the warp");
+    assertEqual(rPostprocessWanted(), true, "wanted for the warp");
     renderView(r, 64, 48);
-    R_GammaCorrect();
+    rGammaCorrect();
     assertEqual(r.renders.length, 1, "drawn to the canvas");
     assertEqual(r.renders[0].gamma, 1, "gamma 1");
     assertEqual(r.renders[0].contrast, 1, "contrast 1");
 
     // Ironwail's r_waterwarp 2 warps the world's texture coordinates instead
     r_waterwarp.value = 2;
-    assertEqual(R_PostprocessWanted(), false, "not for r_waterwarp 2");
+    assertEqual(rPostprocessWanted(), false, "not for r_waterwarp 2");
   } finally {
     VID_SetTestRenderer(null, 1);
-    R_PostprocessContextRestored();
+    rPostprocessContextRestored();
     clFrame.v_gamma = oldGamma;
     clFrame.v_contrast = oldContrast;
     r_waterwarp.value = oldWarp;
@@ -249,7 +249,7 @@ Deno.test("gamma pass: an empty view draws nothing", () => {
     clFrame.v_gamma = 0.7;
     renderView(r, 0, 48);
     assertEqual(r.target, null, "no target bound");
-    R_GammaCorrect();
+    rGammaCorrect();
     assertEqual(r.renders.length, 0, "nothing drawn");
   } finally {
     VID_SetTestRenderer(null, 1);

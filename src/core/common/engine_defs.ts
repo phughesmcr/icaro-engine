@@ -154,7 +154,7 @@ export class QuakeParms {
 
 // Deliberate deviation: 64 as in QuakeSpasm/Ironwail (id: 32). msurface_t
 // dlightbits is a word array sized from this (mod_types.ts), so lights 32 and
-// up get their own bits (gl_rlight.ts R_MarkLights).
+// up get their own bits (gl_rlight.ts rMarkLights).
 export const MAX_DLIGHTS = 64;
 // Deliberate deviation: raised to Ironwail's value (id: 256).
 export const MAX_VISEDICTS = 16384;

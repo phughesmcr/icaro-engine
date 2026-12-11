@@ -185,7 +185,7 @@ export interface ContextLossDriver {
 }
 
 /**
- * The WebXR rig R_SetupGL places at the view origin each frame (a
+ * The WebXR rig rSetupGL places at the view origin each frame (a
  * THREE.Group in the browser driver, kept out of the scene).
  */
 export interface XRRigLike {

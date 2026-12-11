@@ -1,5 +1,5 @@
 // Origin: Ironwail Quake/gl_sky.c
-// The worldspawn's keys, as Sky_NewMap reads them, for the client's sky and
+// The worldspawn's keys, as skyNewMap reads them, for the client's sky and
 // the server's skyroom.
 
 import { ComParser } from "./common.ts";

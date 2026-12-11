@@ -112,14 +112,14 @@ export interface ClientHost {
   readonly autosave: ClientAutosave | null;
 
   // host.c
-  /** hostClearMemory: D_FlushCaches */
+  /** hostClearMemory: dFlushCaches */
   clearMemory(): void;
   /** hostInit: vInit and chaseInit, before COM_Init */
   initPreLocal(): void;
   /** hostInit: W_LoadWadFile ("gfx.wad") */
   loadWad(): void;
   /**
-   * hostInit: VID_Init, Draw_Init, SCR_Init, R_Init, S_Init, CDAudio_Init,
+   * hostInit: VID_Init, Draw_Init, SCR_Init, rInit, S_Init, CDAudio_Init,
    * Sbar_Init, clInit and IN_Init
    */
   initClient(parms: ClientInitParms): Promise<void>;

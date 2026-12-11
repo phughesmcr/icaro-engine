@@ -46,7 +46,7 @@ function makeSky(width, height) {
 Deno.test("R_InitSky splits a 256x128 sky into two 128x128 layers", () => {
   let sky = null;
   const printed = capturePrints(() => {
-    sky = gl_warp.R_InitSky({
+    sky = gl_warp.rInitSky({
       data: makeSky(256, 128),
       offsets: [0],
       width: 256,
@@ -71,7 +71,7 @@ Deno.test("R_InitSky uses width/2 layers for other sizes, as QuakeSpasm does", (
   const width = 64, height = 32;
   let sky = null;
   const printed = capturePrints(() => {
-    sky = gl_warp.R_InitSky({
+    sky = gl_warp.rInitSky({
       data: makeSky(width, height),
       offsets: [0],
       width,
@@ -97,7 +97,7 @@ Deno.test("R_InitSky uses width/2 layers for other sizes, as QuakeSpasm does", (
 Deno.test("R_InitSky gives no sky for a texture too small to split", () => {
   let sky;
   capturePrints(() => {
-    sky = gl_warp.R_InitSky({
+    sky = gl_warp.rInitSky({
       data: new Uint8Array(1),
       offsets: [0],
       width: 1,
@@ -121,12 +121,12 @@ Deno.test("BoundPoly bounds vertices beyond 9999 units", () => {
   ]);
   const mins = new Float32Array(3);
   const maxs = new Float32Array(3);
-  gl_warp.BoundPoly(3, verts, mins, maxs);
+  gl_warp.boundPoly(3, verts, mins, maxs);
   assertEqual(mins[0], 20000, "mins");
   assertEqual(maxs[2], 30000, "maxs");
 
   verts.fill(-20000);
-  gl_warp.BoundPoly(3, verts, mins, maxs);
+  gl_warp.boundPoly(3, verts, mins, maxs);
   assertEqual(mins[1], -20000, "negative mins");
   assertEqual(maxs[1], -20000, "negative maxs");
 });

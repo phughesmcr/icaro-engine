@@ -13,12 +13,13 @@ import {
 } from "../core/model/mod_types.ts";
 import type { Vec3Read } from "../core/common/mathlib.ts";
 
-// DrawGLPoly
+// drawGLPoly
 //
 // Draws a polygon. In Three.js, we build BufferGeometry from the glpoly_t
 // vertex data and add it to the scene.
 
-export function DrawGLPoly(
+/** @see WinQuake/gl_rsurf.c DrawGLPoly */
+export function drawGLPoly(
   p: glpoly_t | null,
   planeNormal: Vec3Read | null,
 ): THREE.BufferGeometry | undefined {
@@ -35,7 +36,7 @@ export function DrawGLPoly(
   const lmUvs = new Float32Array(slab, numTriangles * 96, numTriangles * 6);
 
   // Use plane normal for flat shading (BSP surfaces are planar)
-  R_FillPolyArrays(
+  rFillPolyArrays(
     p,
     planeNormal ? planeNormal[0] : 0,
     planeNormal ? planeNormal[1] : 0,
@@ -56,11 +57,11 @@ export function DrawGLPoly(
 }
 
 /**
- * Writes DrawGLPoly's non-indexed triangle list for p (numverts >= 3) into
+ * Writes drawGLPoly's non-indexed triangle list for p (numverts >= 3) into
  * the four attribute arrays, which hold at least (numverts - 2) * 3 vertices.
  * (nx, ny, nz) is the flat-shading normal.
  */
-export function R_FillPolyArrays(
+export function rFillPolyArrays(
   p: glpoly_t,
   nx: number,
   ny: number,
@@ -71,7 +72,7 @@ export function R_FillPolyArrays(
   lmUvs: THREE.TypedArray,
 ): void {
   // glpoly_t stores verts as flat array: [x,y,z,s,t,ls,lt] per vertex
-  // (BuildSurfaceDisplayList's; only gl_warp.ts builds per-vertex ones)
+  // (buildSurfaceDisplayList's; only gl_warp.ts builds per-vertex ones)
   const verts = p.verts as Float32Array;
   const numTriangles = p.numverts - 2;
 
@@ -168,7 +169,7 @@ export function _mergeGLPolys(
     const nz = planeNormal != null ? planeNormal[2] : 1;
 
     const numverts = poly.numverts;
-    // BuildSurfaceDisplayList's flat array (see R_FillPolyArrays)
+    // buildSurfaceDisplayList's flat array (see rFillPolyArrays)
     const verts = poly.verts as Float32Array;
     const numTriangles = numverts - 2;
 
@@ -223,7 +224,7 @@ export function _mergeGLPolys(
       lmUvs[uvBase + 5] = verts[i2 * VERTEXSIZE + 6];
     }
 
-    R_FillLightStyles(surfaces[p], lmStyles, triOffset * 3, numTriangles * 3);
+    rFillLightStyles(surfaces[p], lmStyles, triOffset * 3, numTriangles * 3);
     triOffset += numTriangles;
   }
 
@@ -232,31 +233,32 @@ export function _mergeGLPolys(
   geometry.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
   geometry.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
   geometry.setAttribute("uv1", new THREE.BufferAttribute(lmUvs, 2));
-  geometry.setAttribute("lmStyles", R_LightStylesAttribute(lmStyles));
+  geometry.setAttribute("lmStyles", rLightStylesAttribute(lmStyles));
 
   return geometry;
 }
 
-// DrawGLWaterPoly
+// drawGLWaterPoly
 //
 // Warp the vertex coordinates. GLQuake recomputes the moved vertices on the
 // CPU every frame. The port builds the world once, so this returns the same
-// static geometry as DrawGLPoly, and R_BuildWorldMeshes gives it a material
+// static geometry as drawGLPoly, and rBuildWorldMeshes gives it a material
 // that does the warp in its vertex shader (R_PatchWaterWarpVertexShader). The lightmap UVs ride
 // along, which covers DrawGLWaterPolyLightmap too.
 
-export function DrawGLWaterPoly(
+/** @see WinQuake/gl_rsurf.c DrawGLWaterPoly */
+export function drawGLWaterPoly(
   p: glpoly_t | null,
   planeNormal: Vec3Read | null,
 ): THREE.BufferGeometry | undefined {
-  return DrawGLPoly(p, planeNormal);
+  return drawGLPoly(p, planeNormal);
 }
 
 /**
  * The surface's four style bytes, for count vertices from first of a lmStyles
  * attribute: 255 from the first 255 on.
  */
-export function R_FillLightStyles(
+export function rFillLightStyles(
   surf: msurface_t,
   out: THREE.TypedArray,
   first: number,
@@ -271,7 +273,7 @@ export function R_FillLightStyles(
 }
 
 /** An lmStyles attribute: the bytes arrive in the shader over 255. */
-export function R_LightStylesAttribute(
+export function rLightStylesAttribute(
   array: Uint8Array,
 ): THREE.BufferAttribute {
   return new THREE.BufferAttribute(array, 4, true);

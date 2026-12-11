@@ -8,29 +8,29 @@ import { assert, assertEqual } from "../support/assert.js";
 import * as THREE from "three";
 import {
   AliasMaterial,
-  GL_CreateAliasMaterial,
-  GL_CreateDlightCoronaMaterial,
-  GL_CreateGammaMaterial,
-  GL_CreateGammaUniforms,
-  GL_CreateMD5Material,
-  GL_CreateMirrorMaterial,
-  GL_CreateParticleMaterial,
-  GL_CreatePolyBlendMaterial,
-  GL_CreateScreenWarpMaterial,
-  GL_CreateShadowMaterial,
-  GL_CreateShowTrisMaterial,
-  GL_CreateSkyBoxMaterial,
-  GL_CreateSkyMaterial,
-  GL_CreateSoftEmuLutMaterial,
-  GL_CreateSpriteMaterial,
-  GL_CreateTurbMaterial,
-  GL_CreateWorldMaterial,
-  GL_GetLightstyle,
-  GL_SetLightstyles,
-  GL_SetParticleMaterialSize,
-  GL_SetParticleMaterialTexture,
-  GL_SetSkyBoxCubemap,
-  GL_UpdateWorldMaterialTextures,
+  glCreateAliasMaterial,
+  glCreateDlightCoronaMaterial,
+  glCreateGammaMaterial,
+  glCreateGammaUniforms,
+  glCreateMD5Material,
+  glCreateMirrorMaterial,
+  glCreateParticleMaterial,
+  glCreatePolyBlendMaterial,
+  glCreateScreenWarpMaterial,
+  glCreateShadowMaterial,
+  glCreateShowTrisMaterial,
+  glCreateSkyBoxMaterial,
+  glCreateSkyMaterial,
+  glCreateSoftEmuLutMaterial,
+  glCreateSpriteMaterial,
+  glCreateTurbMaterial,
+  glCreateWorldMaterial,
+  glGetLightstyle,
+  glSetLightstyles,
+  glSetParticleMaterialSize,
+  glSetParticleMaterialTexture,
+  glSetSkyBoxCubemap,
+  glUpdateWorldMaterialTextures,
 } from "../../src/render/gl_materials.ts";
 import {
   GL_ContextLoss_Init,
@@ -55,7 +55,7 @@ Deno.test("gl_materials: world BSP material variants (lit, unlit, fullbright, cu
   const lm = makeTex();
   const fb = makeTex();
 
-  const lit = GL_CreateWorldMaterial({
+  const lit = glCreateWorldMaterial({
     diffuseMap: diffuse,
     lightmap: { mono: true, styles: [lm], dlight: null },
     fullbrightMap: fb,
@@ -75,7 +75,7 @@ Deno.test("gl_materials: world BSP material variants (lit, unlit, fullbright, cu
   const diffuse2 = makeTex();
   const v0 = lit.version;
   assertEqual(
-    GL_UpdateWorldMaterialTextures(lit, diffuse2, null),
+    glUpdateWorldMaterialTextures(lit, diffuse2, null),
     true,
     "changed",
   );
@@ -92,13 +92,13 @@ Deno.test("gl_materials: world BSP material variants (lit, unlit, fullbright, cu
   );
   assertEqual(lit.version, v0, "no recompile on texture swap");
   assertEqual(
-    GL_UpdateWorldMaterialTextures(lit, diffuse2, null),
+    glUpdateWorldMaterialTextures(lit, diffuse2, null),
     false,
     "no-op on identical textures",
   );
 
   // Unlit dry world material
-  const unlit = GL_CreateWorldMaterial({ diffuseMap: diffuse });
+  const unlit = glCreateWorldMaterial({ diffuseMap: diffuse });
   assertEqual(unlit.positionNode, null, "no vertex warp when dry");
   assertEqual(unlit.lightMap, null, "no lightMap when unlit");
 });
@@ -107,18 +107,18 @@ Deno.test("gl_materials: lightstyle values, full light and dlight uniforms", () 
   const values = new Int32Array(256).fill(264);
   values[1] = 128;
   values[255] = 999;
-  GL_SetLightstyles(values, 256);
-  assertEqual(GL_GetLightstyle(1), 0.5, "value over the divisor");
-  assertEqual(GL_GetLightstyle(255), 0, "255 is no style");
-  GL_SetLightstyles(values, 128);
-  assertEqual(GL_GetLightstyle(1), 1, "without gl_overbright");
+  glSetLightstyles(values, 256);
+  assertEqual(glGetLightstyle(1), 0.5, "value over the divisor");
+  assertEqual(glGetLightstyle(255), 0, "255 is no style");
+  glSetLightstyles(values, 128);
+  assertEqual(glGetLightstyle(1), 1, "without gl_overbright");
   values.fill(264);
-  GL_SetLightstyles(values, 256);
+  glSetLightstyles(values, 256);
 
   // every layout and plane count builds
   for (const mono of [true, false]) {
     for (let planes = 1; planes <= (mono ? 1 : 3); planes++) {
-      const material = GL_CreateWorldMaterial({
+      const material = glCreateWorldMaterial({
         diffuseMap: makeTex(),
         lightmap: {
           mono,
@@ -138,7 +138,7 @@ Deno.test("gl_materials: turb liquid materials (unlit and r_litwater 1)", () => 
   const diffuse = makeTex();
   const lm = makeTex();
 
-  const unlit = GL_CreateTurbMaterial({ diffuseMap: diffuse, opacity: 0.5 });
+  const unlit = glCreateTurbMaterial({ diffuseMap: diffuse, opacity: 0.5 });
   assertEqual(unlit.isMeshBasicNodeMaterial, true, "unlit NodeMaterial");
   assertEqual(unlit.transparent, true, "translucent");
   assertEqual(unlit.opacity, 0.5, "opacity");
@@ -146,7 +146,7 @@ Deno.test("gl_materials: turb liquid materials (unlit and r_litwater 1)", () => 
   assertEqual(unlit.userData.quakeKind, "turb", "turb kind");
   assertEqual(unlit.fog, true, "liquids take the scene fog");
 
-  const lit = GL_CreateTurbMaterial({
+  const lit = glCreateTurbMaterial({
     diffuseMap: diffuse,
     lightmap: { mono: false, styles: [lm], dlight: makeTex() },
     opacity: 1.0,
@@ -156,15 +156,15 @@ Deno.test("gl_materials: turb liquid materials (unlit and r_litwater 1)", () => 
   assertEqual(lit.userData.quakeKind, "turb-lit", "turb-lit kind");
 
   // Fallback color when no diffuse texture
-  const fallback = GL_CreateTurbMaterial({ diffuseMap: null });
+  const fallback = glCreateTurbMaterial({ diffuseMap: null });
   assert(fallback.colorNode?.isNode === true, "fallback colorNode");
 });
 
 Deno.test("gl_materials: sky scrolling layers and cubemap skybox", () => {
   const tex = makeTex();
-  const solid = GL_CreateSkyMaterial({ map: tex, layer: "solid" });
-  const alpha = GL_CreateSkyMaterial({ map: tex, layer: "alpha" });
-  const fallback = GL_CreateSkyMaterial({ map: null, layer: "solid" });
+  const solid = glCreateSkyMaterial({ map: tex, layer: "solid" });
+  const alpha = glCreateSkyMaterial({ map: tex, layer: "alpha" });
+  const fallback = glCreateSkyMaterial({ map: null, layer: "solid" });
 
   assertEqual(solid.isMeshBasicNodeMaterial, true, "sky NodeMaterial");
   assertEqual(solid.fog, false, "solid sky uses flat skyfog");
@@ -176,23 +176,23 @@ Deno.test("gl_materials: sky scrolling layers and cubemap skybox", () => {
 
   const cube1 = new THREE.CubeTexture();
   const cube2 = new THREE.CubeTexture();
-  const box = GL_CreateSkyBoxMaterial(cube1);
+  const box = glCreateSkyBoxMaterial(cube1);
   assertEqual(box.userData.quakeKind, "skybox", "skybox kind");
   assertEqual(box.userData.cubeTexNode.value, cube1, "initial cubemap");
-  GL_SetSkyBoxCubemap(box, cube2);
+  glSetSkyBoxCubemap(box, cube2);
   assertEqual(box.userData.cubeTexNode.value, cube2, "updated cubemap");
 });
 
 Deno.test("gl_materials: alias & MD5 GPU-lit materials, pose lerp, viewmodel depth, and cloning", () => {
   const skin = makeTex();
   const fb = makeTex();
-  const alias = GL_CreateAliasMaterial({
+  const alias = glCreateAliasMaterial({
     map: skin,
     fullbrightMap: fb,
     alphaTest: 0.666,
     hasLighting: true,
   });
-  const md5 = GL_CreateMD5Material({ map: skin });
+  const md5 = glCreateMD5Material({ map: skin });
 
   assert(alias instanceof AliasMaterial, "AliasMaterial instance");
   assert(md5 instanceof AliasMaterial, "MD5 shares AliasMaterial pipeline");
@@ -224,12 +224,12 @@ Deno.test("gl_materials: alias & MD5 GPU-lit materials, pose lerp, viewmodel dep
 
 Deno.test("gl_materials: sprites, particles, dlight coronas, postprocess, mirror, and debug materials", () => {
   const tex = makeTex();
-  const sprite = GL_CreateSpriteMaterial(tex, false);
-  const decal = GL_CreateSpriteMaterial(tex, true);
+  const sprite = glCreateSpriteMaterial(tex, false);
+  const decal = glCreateSpriteMaterial(tex, true);
   assertEqual(sprite.polygonOffset, false, "plain sprite no polygonOffset");
   assertEqual(decal.polygonOffset, true, "decal uses polygonOffset");
 
-  const part = GL_CreateParticleMaterial(tex, 1.5);
+  const part = glCreateParticleMaterial(tex, 1.5);
   assertEqual(part.isSpriteNodeMaterial, true, "SpriteNodeMaterial");
   assert(part.scaleNode?.isNode === true, "particle scaleNode");
   assert(part.opacityNode?.isNode === true, "particle opacityNode");
@@ -237,18 +237,18 @@ Deno.test("gl_materials: sprites, particles, dlight coronas, postprocess, mirror
   assertEqual(part.transparent, true, "particles are transparent");
   assertEqual(part.depthWrite, false, "particles don't write depth");
   const tex2 = makeTex();
-  GL_SetParticleMaterialTexture(part, tex2);
+  glSetParticleMaterialTexture(part, tex2);
   assertEqual(part.map, tex2, "particle texture swapped");
-  GL_SetParticleMaterialSize(part, 0.05);
+  glSetParticleMaterialSize(part, 0.05);
   assertEqual(part.userData.uSize.value, 0.05, "particle size updated");
 
-  const corona = GL_CreateDlightCoronaMaterial(0xffaa44);
+  const corona = glCreateDlightCoronaMaterial(0xffaa44);
   assertEqual(corona.isSpriteNodeMaterial, true, "SpriteNodeMaterial corona");
   assertEqual(corona.blending, THREE.AdditiveBlending, "additive blending");
 
-  const gammaUniforms = GL_CreateGammaUniforms();
+  const gammaUniforms = glCreateGammaUniforms();
   for (const mode of [0, 1, 2]) {
-    const g = GL_CreateGammaMaterial(mode, gammaUniforms);
+    const g = glCreateGammaMaterial(mode, gammaUniforms);
     assertEqual(g.isNodeMaterial, true, `gamma mode ${mode} NodeMaterial`);
     assert(g.vertexNode?.isNode === true, `gamma mode ${mode} vertexNode`);
     assert(g.fragmentNode?.isNode === true, `gamma mode ${mode} fragmentNode`);
@@ -261,26 +261,26 @@ Deno.test("gl_materials: sprites, particles, dlight coronas, postprocess, mirror
     THREE.RGBAFormat,
     THREE.FloatType,
   );
-  const lut = GL_CreateSoftEmuLutMaterial(palTex);
+  const lut = glCreateSoftEmuLutMaterial(palTex);
   assertEqual(lut.isNodeMaterial, true, "softemu LUT NodeMaterial");
   assert(lut.fragmentNode?.isNode === true, "softemu LUT fragmentNode");
 
-  const warp = GL_CreateScreenWarpMaterial(1 / 256);
+  const warp = glCreateScreenWarpMaterial(1 / 256);
   assertEqual(warp.isNodeMaterial, true, "screenwarp NodeMaterial");
   assert(warp.fragmentNode?.isNode === true, "screenwarp fragmentNode");
 
-  const mirror = GL_CreateMirrorMaterial(new THREE.Matrix4());
+  const mirror = glCreateMirrorMaterial(new THREE.Matrix4());
   assertEqual(mirror.isMeshBasicNodeMaterial, true, "mirror NodeMaterial");
   assert(mirror.colorNode?.isNode === true, "mirror colorNode");
 
-  const tris = GL_CreateShowTrisMaterial(true, 0.0005);
+  const tris = glCreateShowTrisMaterial(true, 0.0005);
   assertEqual(tris.isNodeMaterial, true, "showtris NodeMaterial");
   assert(
     tris.vertexNode?.isNode === true && tris.fragmentNode?.isNode === true,
     "showtris nodes",
   );
 
-  const polyblend = GL_CreatePolyBlendMaterial();
+  const polyblend = glCreatePolyBlendMaterial();
   assertEqual(
     polyblend.isMeshBasicNodeMaterial,
     true,
@@ -288,7 +288,7 @@ Deno.test("gl_materials: sprites, particles, dlight coronas, postprocess, mirror
   );
   assertEqual(polyblend.toneMapped, false, "polyblend un-tonemapped");
 
-  const shadow = GL_CreateShadowMaterial();
+  const shadow = glCreateShadowMaterial();
   assertEqual(shadow.isMeshBasicNodeMaterial, true, "shadow NodeMaterial");
 });
 

@@ -8,7 +8,7 @@
 // This module is the client-side fog state (docs/design/engine-interfaces.md 2.6,
 // decision 3) and does not import three: Fog_FillFrame resolves this frame's
 // density, colour and sky fog into cl_fog, the RenderFrame's fog, and the
-// renderer applies it (gl_rmain.ts R_SetupFog). Fog_Init binds the client's
+// renderer applies it (gl_rmain.ts rSetupFog). Fog_Init binds the client's
 // clock; until then the fades run against time 0, as with no client before.
 // The rerelease QuakeC sets fog with stuffcmd, which reaches the client's
 // command buffer. svc_fog (Fog_ParseServerMessage) comes only from FitzQuake
@@ -301,7 +301,7 @@ export function Fog_ParseWorldspawn(entities: string | null | undefined): void {
 // Sky_NewMap (gl_sky.c), the skyfog part
 //
 // The worldspawn "skyfog" key overrides r_skyfog for this map. The skybox
-// part ("sky") is Sky_NewMap in gl_sky.ts.
+// part ("sky") is skyNewMap in gl_sky.ts.
 export function Sky_ParseSkyfog(entities: string | null | undefined): void {
   skyfog = r_skyfog.value;
   _seenSkyFog = r_skyfog.value;
@@ -393,7 +393,7 @@ export const cl_fog: RenderFog = { density: 0, color: _fogColor, skyfog: 0.5 };
  * frame's density and colour, into cl_fog. vRenderView calls it before
  * renderView, and clParseServerInfo before the warm-up, so the warm-up
  * compiles with the first frame's fog. The renderer applies cl_fog
- * (gl_rmain.ts R_SetupFog: GL_SetSkyFog and the scene's FogExp2).
+ * (gl_rmain.ts rSetupFog: glSetSkyFog and the scene's FogExp2).
  */
 export function Fog_FillFrame(): void {
   if (r_skyfog.value !== _seenSkyFog) {
@@ -419,7 +419,7 @@ export function Fog_NewMap(worldmodel: model_t | null | undefined): void {
 
 /**
  * called when quake initializes. Web port: the client calls it (it was in
- * R_Init) with its clock, so hosts without a renderer keep the fog state.
+ * rInit) with its clock, so hosts without a renderer keep the fog state.
  */
 export function Fog_Init(clock: FogClock | null = null): void {
   _clock = clock;

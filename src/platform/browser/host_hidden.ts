@@ -54,7 +54,7 @@ const MSG_WriteByte = (sb: SizeBufLike, c: number) =>
   host_hidden_port.msgWriteByte(sb, c);
 const MSG_WriteString = (sb: SizeBufLike, s: string) =>
   host_hidden_port.msgWriteString(sb, s);
-const DynRes_ResetTiming = (st: DynResStateLike) =>
+const dynresResetTiming = (st: DynResStateLike) =>
   host_hidden_port.dynresResetTiming(st);
 
 /**
@@ -407,11 +407,11 @@ export function HostHidden_TellJoiners(msg: string): number {
 // vid_dynres reads the 20 Hz hidden frames as slow and steps the resolution
 // down: put back the step the page had when it was hidden
 function _HostHidden_RestoreDynRes() {
-  const dynres_state = host_hidden_port.dynresState;
+  const dynresState = host_hidden_port.dynresState;
   const DYNRES_STEPS = host_hidden_port.dynresSteps;
-  if (dynres_state.level === hosthidden_dynres_level) return;
-  dynres_state.level = hosthidden_dynres_level;
-  DynRes_ResetTiming(dynres_state);
+  if (dynresState.level === hosthidden_dynres_level) return;
+  dynresState.level = hosthidden_dynres_level;
+  dynresResetTiming(dynresState);
   VID_SetDynamicScale(DYNRES_STEPS[hosthidden_dynres_level]);
 }
 
@@ -438,9 +438,9 @@ function _HostHidden_Tick() {
   } else {
     // vid_dynres mustn't time a shown host's tick frames: their spacing says
     // nothing about the GPU or the display's refresh interval
-    DynRes_ResetTiming(host_hidden_port.dynresState);
+    dynresResetTiming(host_hidden_port.dynresState);
     _HostHidden_RunFrame();
-    DynRes_ResetTiming(host_hidden_port.dynresState);
+    dynresResetTiming(host_hidden_port.dynresState);
   }
   HostStall_TickFrame(hosthidden_stall, start, performance.now());
 }

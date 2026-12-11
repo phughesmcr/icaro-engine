@@ -1,5 +1,5 @@
-// Headless benchmark of the CPU side of world rendering: R_MarkLeaves, the
-// BSP walk (R_RecursiveWorldNode) and the PVS-to-batch visibility pass, on
+// Headless benchmark of the CPU side of world rendering: rMarkLeaves, the
+// BSP walk (rRecursiveWorldNode) and the PVS-to-batch visibility pass, on
 // the repository's data (gamedata/game_data.ts). No GPU: BatchedMesh is replaced by a stub that counts
 // setVisibleAt calls.
 //
@@ -25,7 +25,7 @@ import {
 } from "../../src/core/draw/render.ts";
 import { angleVectors } from "../../src/core/common/mathlib.ts";
 import { GD_BENCH_MAPS } from "../../gamedata/game_data.ts";
-import { r_state } from "../../src/render/r_state.ts";
+import { rState } from "../../src/render/r_state.ts";
 import { arg, median } from "./args.js";
 import { bench_mount } from "./mount.js";
 
@@ -50,12 +50,12 @@ const { R_BindScene } = await import("../../src/core/draw/r_bind.ts");
 const { clFrame, clWorld } = await import(
   "../../src/core/client/cl_frame.ts"
 );
-const { GL_ModelUploader } = await import(
+const { glModelUploader } = await import(
   "../../src/render/gl_model_upload.ts"
 );
 const { Mod_RegisterUploader } = await import("../../src/core/model/model.ts");
 R_BindScene(clFrame, clWorld);
-Mod_RegisterUploader(GL_ModelUploader);
+Mod_RegisterUploader(glModelUploader);
 
 await bench_mount([], () => {
   cmdInit();
@@ -75,7 +75,7 @@ for (const map of MAPS) {
   const world = Mod_ForName("maps/" + map + ".bsp", true);
   cl.worldmodel = world;
 
-  // Instances like R_BuildWorldMeshes: one per drawn surface with all its leaves
+  // Instances like rBuildWorldMeshes: one per drawn surface with all its leaves
   const surfaceToLeaves = new Map();
   for (let li = 1; li <= world.numleafs; li++) {
     const leaf = world.leafs[li];
@@ -113,10 +113,10 @@ for (const map of MAPS) {
     if (world.leafs[li].contents !== -2) spots.push(world.leafs[li]);
   }
 
-  // The world's liquids as R_BuildWaterBatches groups them: one draw call a
+  // The world's liquids as rBuildWaterBatches groups them: one draw call a
   // group with a surface in the PVS
   const waterBatches = [
-    ...gl_water.R_CollectWaterBatchGroups(world, surfaceToLeaves).values(),
+    ...gl_water.rCollectWaterBatchGroups(world, surfaceToLeaves).values(),
   ];
 
   // open frustum so the walk is not cut by the (unset) view planes
@@ -124,7 +124,7 @@ for (const map of MAPS) {
   // water_now: one Mesh per visible water surface (before 6.5); water_groups:
   // one per water texture with a visible surface (the walk's chains);
   // water_batched: the water batches with a surface in the PVS (a draw call
-  // each, as R_UpdateWaterBatches leaves them). sky_now: two per visible sky surface; sky_groups: 2.
+  // each, as rUpdateWaterBatches leaves them). sky_now: two per visible sky surface; sky_groups: 2.
   const angles = new Float32Array(3);
   let views = 0, waterNow = 0, waterGroups = 0, skyNow = 0, skyGroups = 0;
   let waterBatched = 0;
@@ -138,17 +138,17 @@ for (const map of MAPS) {
     for (let yaw = 0; yaw < 360; yaw += 90) {
       angles[1] = yaw;
       angleVectors(angles, vpn, vright, vup);
-      gl_rmain.R_SetFrustum();
-      r_state.r_viewleaf = leaf;
-      r_state.r_oldviewleaf = null;
-      gl_rsurf.R_MarkLeaves();
+      gl_rmain.rSetFrustum();
+      rState.rViewLeaf = leaf;
+      rState.rOldViewLeaf = null;
+      gl_rsurf.rMarkLeaves();
       gl_frustum.modelorg.set(r_origin);
-      ++r_state.r_framecount;
-      gl_rsurf.R_RecursiveWorldNode(world.nodes[0]);
+      ++rState.rFrameCount;
+      gl_rsurf.rRecursiveWorldNode(world.nodes[0]);
       views++;
       for (const group of waterBatches) {
         const hit = group.surfaceData.some((d) =>
-          d.leaves.some((l) => l.visframe === r_state.r_visframecount)
+          d.leaves.some((l) => l.visframe === rState.rVisFrameCount)
         );
         if (hit) waterBatched++;
       }
@@ -175,27 +175,27 @@ for (const map of MAPS) {
   const mark = [], walk = [], vis = [];
   for (let run = 0; run < RUNS; run++) {
     mark.push(time((i) => {
-      r_state.r_viewleaf = spots[i % spots.length];
-      r_state.r_oldviewleaf = null;
-      gl_rsurf.R_MarkLeaves();
+      rState.rViewLeaf = spots[i % spots.length];
+      rState.rOldViewLeaf = null;
+      gl_rsurf.rMarkLeaves();
     }));
-    r_state.r_viewleaf = spots[0];
-    r_state.r_oldviewleaf = null;
-    gl_rsurf.R_MarkLeaves();
+    rState.rViewLeaf = spots[0];
+    rState.rOldViewLeaf = null;
+    gl_rsurf.rMarkLeaves();
     vis.push(
       time(() =>
-        gl_world_meshes.R_SetWorldBatchVisibility(
+        gl_world_meshes.rSetWorldBatchVisibility(
           visInfo,
           batches,
           counts,
-          r_state.r_visframecount,
+          rState.rVisFrameCount,
         )
       ),
     );
 
     walk.push(time(() => {
-      ++r_state.r_framecount;
-      gl_rsurf.R_RecursiveWorldNode(world.nodes[0]);
+      ++rState.rFrameCount;
+      gl_rsurf.rRecursiveWorldNode(world.nodes[0]);
     }));
   }
 

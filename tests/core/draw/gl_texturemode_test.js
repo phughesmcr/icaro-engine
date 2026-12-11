@@ -17,7 +17,7 @@ const { TR_BindClient } = await import("../../support/render_bind.js");
 TR_BindClient();
 // clHostRegister hands gl_texturemode the renderer's textureModeChanged
 gl_draw.Draw_SetExternals({
-  textureModeChanged: glquake.GL_UpdateTextureFiltering,
+  textureModeChanged: glquake.glUpdateTextureFiltering,
 });
 
 function makeTexture(mipmap) {
@@ -95,8 +95,8 @@ Deno.test("each gl_texturemode name maps to its Three.js filters", () => {
     for (const [name, min, mag] of table) {
       const mipmapped = makeTexture(true);
       const flat = makeTexture(false);
-      glquake.GL_RegisterTexture(mipmapped);
-      glquake.GL_RegisterTexture(flat);
+      glquake.glRegisterTexture(mipmapped);
+      glquake.glRegisterTexture(flat);
 
       run(`gl_texturemode ${name.toLowerCase()}`); // Q_strcasecmp
       assertEqual(mipmapped.minFilter, min, `${name} min`);
@@ -113,7 +113,7 @@ Deno.test("each gl_texturemode name maps to its Three.js filters", () => {
       // GL_Upload32: new textures take the mode; unmipmapped ones use
       // gl_filter_max both ways
       const loaded = makeTexture(false);
-      glquake.GL_SetTextureFilter(loaded, false);
+      glquake.glSetTextureFilter(loaded, false);
       assertEqual(loaded.minFilter, mag, `${name} unmipmapped load min`);
       assertEqual(loaded.magFilter, mag, `${name} unmipmapped load mag`);
 
@@ -126,7 +126,7 @@ Deno.test("gl_texturemode ignores a bad filter name and the old 0/1 values", () 
   withRegistry(() => {
     run("gl_texturemode GL_NEAREST");
     const texture = makeTexture(true);
-    glquake.GL_RegisterTexture(texture);
+    glquake.glRegisterTexture(texture);
 
     for (const bad of ["GL_BOGUS", "0", "1"]) {
       run(`gl_texturemode ${bad}`);
@@ -208,7 +208,7 @@ Deno.test("gl_texturemode re-filters a loaded alias model skin", async () => {
 
 Deno.test("GL_ThreeFilter rejects a value outside gl_draw.c modes[]", () => {
   assertThrows(
-    () => glquake.GL_ThreeFilter(0x1234),
+    () => glquake.glThreeFilter(0x1234),
     /0x1234/,
     "unknown GL filter throws",
   );

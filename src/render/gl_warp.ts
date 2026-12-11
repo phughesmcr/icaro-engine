@@ -18,7 +18,7 @@ let warpface: msurface_t | null = null; // msurface_t *
 // external reference
 let loadmodel: model_t | null = null;
 
-export function GL_Warp_SetLoadmodel(m: model_t | null): void {
+export function glWarpSetLoadmodel(m: model_t | null): void {
   loadmodel = m;
 }
 
@@ -61,7 +61,8 @@ export const turbsin = new Float32Array( [
 	- 1.56072, - 1.3677, - 1.17384, - 0.979285, - 0.784137, - 0.588517, - 0.392541, - 0.19633,
 ] );
 
-export function BoundPoly(
+/** @see WinQuake/gl_warp.c BoundPoly */
+export function boundPoly(
   numverts: number,
   verts: Float32Array,
   mins: Float32Array,
@@ -85,20 +86,21 @@ export function BoundPoly(
   }
 }
 
-// SubdividePolygon
-const subdivide_mins = new Float32Array(3);
-const subdivide_maxs = new Float32Array(3);
-const subdivide_dist = new Float32Array(65);
+// subdividePolygon
+const subdivideMins = new Float32Array(3);
+const subdivideMaxs = new Float32Array(3);
+const subdivideDist = new Float32Array(65);
 
-export function SubdividePolygon(numverts: number, verts: Float32Array): void {
+/** @see WinQuake/gl_warp.c SubdividePolygon */
+export function subdividePolygon(numverts: number, verts: Float32Array): void {
   if (numverts > 60) {
     Sys_Error("numverts = " + numverts);
   }
 
   // the scratch is dead before the recursive calls below
-  const mins = subdivide_mins;
-  const maxs = subdivide_maxs;
-  BoundPoly(numverts, verts, mins, maxs);
+  const mins = subdivideMins;
+  const maxs = subdivideMaxs;
+  boundPoly(numverts, verts, mins, maxs);
 
   for (let i = 0; i < 3; i++) {
     let m = (mins[i] + maxs[i]) * 0.5;
@@ -111,7 +113,7 @@ export function SubdividePolygon(numverts: number, verts: Float32Array): void {
     }
 
     // cut it
-    const dist = subdivide_dist;
+    const dist = subdivideDist;
     for (let j = 0; j < numverts; j++) {
       dist[j] = verts[j * 3 + i] - m;
     }
@@ -163,8 +165,8 @@ export function SubdividePolygon(numverts: number, verts: Float32Array): void {
     for (let fi = 0; fi < f * 3; fi++) frontArr[fi] = front[fi];
     const backArr = new Float32Array((b + 1) * 3);
     for (let bi = 0; bi < b * 3; bi++) backArr[bi] = back[bi];
-    SubdividePolygon(f, frontArr);
-    SubdividePolygon(b, backArr);
+    subdividePolygon(f, frontArr);
+    subdividePolygon(b, backArr);
     return;
   }
 
@@ -204,8 +206,9 @@ export function SubdividePolygon(numverts: number, verts: Float32Array): void {
  * Breaks a polygon up along axial 64 unit
  * boundaries so that turbulent and sky warps
  * can be done reasonably.
+ * @see WinQuake/gl_warp.c GL_SubdivideSurface
  */
-export function GL_SubdivideSurface(fa: msurface_t): void {
+export function glSubdivideSurface(fa: msurface_t): void {
   warpface = fa;
 
   // convert edges back to a normal polygon
@@ -229,10 +232,10 @@ export function GL_SubdivideSurface(fa: msurface_t): void {
   // Allocate extra room for the wrap vertex (numverts+1) * 3
   const arr = new Float32Array((numverts + 1) * 3);
   for (let i = 0; i < numverts * 3; i++) arr[i] = verts[i];
-  SubdividePolygon(numverts, arr);
+  subdividePolygon(numverts, arr);
 }
 
-/** What R_InitSky reads of the sky miptex (gl_model_upload.ts builds it). */
+/** What rInitSky reads of the sky miptex (gl_model_upload.ts builds it). */
 interface SkyMiptex {
   data: Uint8Array;
   offsets: ArrayLike<number>;
@@ -262,8 +265,9 @@ interface SkyTextures {
  *
  * A Quake 64 sky (QuakeSpasm Sky_LoadTextureQ64) is 32x64: the front layer on
  * top, drawn at alpha 128 all over, and the opaque back layer below it.
+ * @see WinQuake/gl_warp.c R_InitSky
  */
-export function R_InitSky(
+export function rInitSky(
   mt: SkyMiptex,
   d_8to24table: Uint32Array,
 ): SkyTextures | null {

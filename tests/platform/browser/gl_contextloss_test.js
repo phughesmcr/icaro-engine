@@ -1,5 +1,5 @@
 import { assertEqual } from "../../support/assert.js";
-import { r_state } from "../../../src/render/r_state.ts";
+import { rState } from "../../../src/render/r_state.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 const gl_rsurf = await import("../../../src/render/gl_rsurf.ts");
@@ -63,7 +63,7 @@ function makeSurface() {
 
 Deno.test("context loss pauses drawing; restore re-sends the lightmaps", () => {
   const warn = console.warn;
-  const oldFrame = r_state.r_framecount;
+  const oldFrame = rState.rFrameCount;
   const oldModel = cl.modelPrecache[1];
   const oldNext = cl.modelPrecache[2];
   const oldWorldmodel = cl.worldmodel;
@@ -83,7 +83,7 @@ Deno.test("context loss pauses drawing; restore re-sends the lightmaps", () => {
     cl.worldmodel = world;
     cl.modelPrecache[1] = world;
     cl.modelPrecache[2] = null;
-    gl_rsurf.GL_BuildLightmaps();
+    gl_rsurf.glBuildLightmaps();
 
     const tex = gl_lightmap.lightmapTextures[0];
     const dlight = gl_lightmap.lightmapDlightTextures[0];
@@ -91,7 +91,7 @@ Deno.test("context loss pauses drawing; restore re-sends the lightmaps", () => {
 
     // nothing pending: a blend pass uploads nothing
     const idle = dlight.version;
-    gl_lightmap.R_BlendLightmaps();
+    gl_lightmap.rBlendLightmaps();
     assertEqual(dlight.version, idle, "no pending rows before the loss");
 
     loss.GL_ContextLoss_Reset();
@@ -125,7 +125,7 @@ Deno.test("context loss pauses drawing; restore re-sends the lightmaps", () => {
 
     // and the next blend pass sends the whole dlight block
     const queued = dlight.version;
-    gl_lightmap.R_BlendLightmaps();
+    gl_lightmap.rBlendLightmaps();
     assertEqual(
       dlight.version > queued,
       true,
@@ -137,8 +137,8 @@ Deno.test("context loss pauses drawing; restore re-sends the lightmaps", () => {
     cl.modelPrecache[1] = oldModel;
     cl.modelPrecache[2] = oldNext;
     cl.worldmodel = oldWorldmodel;
-    gl_rsurf.GL_BuildLightmaps();
-    r_state.r_framecount = oldFrame;
+    gl_rsurf.glBuildLightmaps();
+    rState.rFrameCount = oldFrame;
   }
 });
 
@@ -151,9 +151,9 @@ Deno.test("GL_ContextLoss_Init ignores a missing renderer and a canvas without l
 });
 
 Deno.test("R_PostprocessContextRestored is safe before a target exists", () => {
-  postprocess.R_PostprocessContextRestored();
-  assertEqual(postprocess.R_PostprocessPending(), false, "nothing pending");
-  assertEqual(postprocess.R_PostprocessSource(), null, "no source");
+  postprocess.rPostprocessContextRestored();
+  assertEqual(postprocess.rPostprocessPending(), false, "nothing pending");
+  assertEqual(postprocess.rPostprocessSource(), null, "no source");
 });
 
 Deno.test("SCR_UpdateScreen draws nothing while the context is lost", () => {

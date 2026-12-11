@@ -1,6 +1,6 @@
 // Origin: Ironwail Quake/gl_rmain.c
-// johnfitz's debug views: R_ShowTris, R_ShowBoundingBoxes, R_EmitWireBox and
-// R_EmitWirePoint.
+// johnfitz's debug views: rShowTris, rShowBoundingBoxes, rEmitWireBox and
+// rEmitWirePoint.
 //
 // r_showtris draws every triangle of the 3D view as white lines; 1 shows
 // them through walls, 2 only where visible. r_showbboxes draws the local
@@ -23,10 +23,10 @@
 import * as THREE from "three";
 import { LineBasicNodeMaterial } from "three/webgpu";
 import { r_drawentities } from "./glquake.ts";
-import { R_CullBox } from "./gl_frustum.ts";
+import { rCullBox } from "./gl_frustum.ts";
 import { MAX_ENT_LEAFS } from "../core/progs/progs.ts";
 import { mod_alias, mod_brush, mod_sprite } from "../core/model/mod_types.ts";
-import { GL_CreateShowTrisMaterial } from "./gl_materials.ts";
+import { glCreateShowTrisMaterial } from "./gl_materials.ts";
 import type { ShowTrisMaterial } from "./gl_materials.ts";
 import type { DebugEdict } from "../core/draw/render_port.ts";
 import { vid_state } from "../platform/vid_state.ts";
@@ -42,7 +42,7 @@ export const r_showtris = { name: "r_showtris", string: "0", value: 0 };
 export const r_showbboxes = { name: "r_showbboxes", string: "0", value: 0 };
 
 /** Ironwail R_ShowTris: whether r_showtris draws this frame. */
-export function R_ShowTrisMode(value: number, maxclients: number): 0 | 1 | 2 {
+export function rShowTrisMode(value: number, maxclients: number): 0 | 1 | 2 {
   if (value < 1 || value > 2 || maxclients > 1) return 0;
   return value === 1 ? 1 : 2;
 }
@@ -51,7 +51,7 @@ export function R_ShowTrisMode(value: number, maxclients: number): 0 | 1 | 2 {
  * Ironwail R_ShowBoundingBoxes: the box colour, as its little-endian RGBA
  * uint32 (red in the low byte). modeltype is the edict's model type, or -1.
  */
-export function R_BBoxColor(
+export function rBBoxColor(
   showbboxes: number,
   modeltype: number,
   health: number,
@@ -77,7 +77,7 @@ type TrisMaterial = ShowTrisMaterial & { wireframe: boolean };
 let _trisMaterial: TrisMaterial[] | null = null; // [ through walls, depth tested ]
 
 /** Per draw: edge pixels for unindexed geometry, lines for indexed. */
-function R_TrisBeforeRender(
+function rTrisBeforeRender(
   this: TrisMaterial,
   _renderer: unknown,
   _scene: unknown,
@@ -91,14 +91,14 @@ function R_TrisBeforeRender(
   }
 }
 
-function R_TrisCreate(): TrisMaterial[] {
+function rTrisCreate(): TrisMaterial[] {
   const materials: TrisMaterial[] = [];
   for (let i = 0; i < 2; i++) {
-    const material = GL_CreateShowTrisMaterial(
+    const material = glCreateShowTrisMaterial(
       i === 1,
       i === 1 ? 0.0005 : 0,
     ) as TrisMaterial;
-    material.onBeforeRender = R_TrisBeforeRender;
+    material.onBeforeRender = rTrisBeforeRender;
     materials.push(material);
   }
   return materials;
@@ -107,13 +107,14 @@ function R_TrisCreate(): TrisMaterial[] {
 /**
  * Ironwail R_ShowTris, called by R_RenderView once the scene is drawn: draws
  * the scene again in white lines.
+ * @see Ironwail Quake/gl_rmain.c R_ShowTris
  */
-export function R_ShowTris(
+export function rShowTris(
   scene: THREE.Scene | null,
   camera: THREE.Camera | null,
 ): void {
   const cl = r_bound.r_frame;
-  const mode = R_ShowTrisMode(
+  const mode = rShowTrisMode(
     r_showtris.value,
     cl !== null ? cl.maxclients : 0,
   );
@@ -123,7 +124,7 @@ export function R_ShowTris(
   ) {
     return;
   }
-  if (_trisMaterial === null) _trisMaterial = R_TrisCreate();
+  if (_trisMaterial === null) _trisMaterial = rTrisCreate();
 
   const background = scene.background;
   scene.background = null;
@@ -155,7 +156,7 @@ for (let i = 0; i < 256; i++) {
     Math.pow((s + 0.055) / 1.055, 2.4);
 }
 
-function R_BBoxAlloc(boxes: number): void {
+function rBBoxAlloc(boxes: number): void {
   _bboxCapacity = boxes;
   _bboxPositions = new Float32Array(boxes * BOX_VERTS * 3);
   _bboxColors = new Float32Array(boxes * BOX_VERTS * 4);
@@ -191,7 +192,8 @@ function R_BBoxAlloc(boxes: number): void {
   }
 }
 
-function R_EmitLine(
+/** @see Ironwail Quake/gl_rmain.c R_EmitLine */
+function rEmitLine(
   ax: number,
   ay: number,
   az: number,
@@ -221,14 +223,17 @@ function R_EmitLine(
   _bboxVerts += 2;
 }
 
-/** Ironwail R_EmitWirePoint: a 16-unit cross for a point entity. */
-function R_EmitWirePoint(org: Float32Array, color: number): void {
+/**
+ * Ironwail R_EmitWirePoint: a 16-unit cross for a point entity.
+ * @see Ironwail Quake/gl_rmain.c R_EmitWirePoint
+ */
+function rEmitWirePoint(org: Float32Array, color: number): void {
   const x = org[0];
   const y = org[1];
   const z = org[2];
-  R_EmitLine(x - 8, y, z, x + 8, y, z, color);
-  R_EmitLine(x, y - 8, z, x, y + 8, z, color);
-  R_EmitLine(x, y, z - 8, x, y, z + 8, color);
+  rEmitLine(x - 8, y, z, x + 8, y, z, color);
+  rEmitLine(x, y - 8, z, x, y + 8, z, color);
+  rEmitLine(x, y, z - 8, x, y, z + 8, color);
 }
 
 // Ironwail boxidx: corner i has x = i & 1 ? mins : maxs, y = i & 2, z = i & 4
@@ -260,8 +265,11 @@ const BOXIDX = [
 ];
 const _boxCorners = new Float32Array(24);
 
-/** Ironwail R_EmitWireBox: the 12 edges of an axis-aligned box. */
-function R_EmitWireBox(
+/**
+ * Ironwail R_EmitWireBox: the 12 edges of an axis-aligned box.
+ * @see Ironwail Quake/gl_rmain.c R_EmitWireBox
+ */
+function rEmitWireBox(
   mins: Float32Array,
   maxs: Float32Array,
   color: number,
@@ -274,7 +282,7 @@ function R_EmitWireBox(
   for (let i = 0; i < BOXIDX.length; i += 2) {
     const a = BOXIDX[i] * 3;
     const b = BOXIDX[i + 1] * 3;
-    R_EmitLine(
+    rEmitLine(
       _boxCorners[a],
       _boxCorners[a + 1],
       _boxCorners[a + 2],
@@ -286,7 +294,7 @@ function R_EmitWireBox(
   }
 }
 
-function R_EdictInPVS(ed: DebugEdict, pvs: Uint8Array): boolean {
+function rEdictInPVS(ed: DebugEdict, pvs: Uint8Array): boolean {
   if (ed.numLeafs === 0 || ed.numLeafs >= MAX_ENT_LEAFS) return true;
   for (let i = 0; i < ed.numLeafs; i++) {
     const leafnum = ed.leafnums[i];
@@ -298,8 +306,9 @@ function R_EdictInPVS(ed: DebugEdict, pvs: Uint8Array): boolean {
 /**
  * Ironwail R_ShowBoundingBoxes, called by R_RenderView once the scene is
  * drawn: the local server's entity boxes, over everything.
+ * @see Ironwail Quake/gl_rmain.c R_ShowBoundingBoxes
  */
-export function R_ShowBoundingBoxes(camera: THREE.Camera | null): void {
+export function rShowBoundingBoxes(camera: THREE.Camera | null): void {
   const cl = r_bound.r_frame;
   // the local server, through the DebugServerView sv_main.ts registers
   const sv = r_bound.r_debugserver;
@@ -312,7 +321,7 @@ export function R_ShowBoundingBoxes(camera: THREE.Camera | null): void {
   ) {
     return;
   }
-  if (_bboxLines === null) R_BBoxAlloc(256);
+  if (_bboxLines === null) rBBoxAlloc(256);
 
   let pvs: Uint8Array | null = null;
   const svPlayer = sv.player();
@@ -338,39 +347,39 @@ export function R_ShowBoundingBoxes(camera: THREE.Camera | null): void {
       _bboxMins[j] = v.origin[j] + v.mins[j] - extend;
       _bboxMaxs[j] = v.origin[j] + v.maxs[j] + extend;
     }
-    if (R_CullBox(_bboxMins, _bboxMaxs)) continue;
-    if (pvs !== null && R_EdictInPVS(ed, pvs) === false) continue;
+    if (rCullBox(_bboxMins, _bboxMaxs)) continue;
+    if (pvs !== null && rEdictInPVS(ed, pvs) === false) continue;
 
     if (_bboxVerts + BOX_VERTS > _bboxCapacity * BOX_VERTS) {
       // keep what is filled so far
       const positions = _bboxPositions;
       const colors = _bboxColors;
-      R_BBoxAlloc(_bboxCapacity * 2);
+      rBBoxAlloc(_bboxCapacity * 2);
       _bboxPositions.set(positions);
       _bboxColors.set(colors);
     }
 
     const modelindex = v.modelindex | 0;
     const model = sv.model(modelindex);
-    const color = R_BBoxColor(
+    const color = rBBoxColor(
       r_showbboxes.value,
       model !== null && model !== undefined ? model.type : -1,
       v.health,
     );
 
     if (point) {
-      R_EmitWirePoint(v.origin, color);
+      rEmitWirePoint(v.origin, color);
     } else {
       for (let j = 0; j < 3; j++) {
         _bboxMins[j] = v.origin[j] + v.mins[j];
         _bboxMaxs[j] = v.origin[j] + v.maxs[j];
       }
-      R_EmitWireBox(_bboxMins, _bboxMaxs, color);
+      rEmitWireBox(_bboxMins, _bboxMaxs, color);
     }
   }
 
   if (_bboxVerts === 0) return;
-  const geometry = _bboxLines!.geometry; // R_BBoxAlloc above set it
+  const geometry = _bboxLines!.geometry; // rBBoxAlloc above set it
   geometry.setDrawRange(0, _bboxVerts);
   geometry.attributes.position.needsUpdate = true;
   geometry.attributes.color.needsUpdate = true;

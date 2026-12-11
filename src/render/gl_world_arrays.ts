@@ -21,16 +21,16 @@ import * as THREE from "three";
 import { uniformArray } from "three/tsl";
 import type { texture_t } from "../core/model/mod_types.ts";
 import {
-  GL_RegisterTexture,
-  GL_SetTextureFilter,
-  GL_UnregisterTexture,
+  glRegisterTexture,
+  glSetTextureFilter,
+  glUnregisterTexture,
   type QuakeTexture,
 } from "./glquake.ts";
 
 /**
  * Layers per array. WebGL2 guarantees 256 (MAX_ARRAY_TEXTURE_LAYERS) and so
  * does WebGPU's default maxTextureArrayLayers; a size with more frames than
- * this gets another array, as do lightmap blocks past it (R_LightmapArray).
+ * this gets another array, as do lightmap blocks past it (rLightmapArray).
  */
 export const WORLD_ARRAY_MAX_LAYERS = 256;
 
@@ -67,8 +67,8 @@ const _classes: WorldTextureClass[] = [];
 const _open = new Map<string, WorldTextureClass>();
 const _refs = new Map<texture_t, WorldTextureRef | null>();
 
-/** The RGBA8 pixels of a texture GL_LoadTexture made, else null. */
-function WorldArrays_Pixels(
+/** The RGBA8 pixels of a texture glLoadTexture made, else null. */
+function worldarraysPixels(
   t: QuakeTexture | null | undefined,
 ): RgbaImage | null {
   if (t == null) return null;
@@ -80,7 +80,7 @@ function WorldArrays_Pixels(
 }
 
 /** The textures a base texture's animation shows (itself if it is still). */
-function WorldArrays_Frames(base: texture_t): texture_t[] {
+function worldarraysFrames(base: texture_t): texture_t[] {
   const frames: texture_t[] = [base];
   if (base.anim_total === 0) return frames;
   for (
@@ -97,18 +97,18 @@ function WorldArrays_Frames(base: texture_t): texture_t[] {
  * Puts the world texture t, and every frame of its animation, into an array
  * of its size and returns where it is, or null when it can't be: a frame has
  * another size or mipmap setting, or no RGBA8 pixels (it keeps a batch of its
- * own). Call WorldArrays_Build once every texture is in.
+ * own). Call worldarraysBuild once every texture is in.
  */
-export function WorldArrays_Add(t: texture_t): WorldTextureRef | null {
+export function worldarraysAdd(t: texture_t): WorldTextureRef | null {
   const known = _refs.get(t);
   if (known !== undefined) return known;
 
-  const frames = WorldArrays_Frames(t);
-  const first = WorldArrays_Pixels(frames[0].gl_texture);
+  const frames = worldarraysFrames(t);
+  const first = worldarraysPixels(frames[0].gl_texture);
   let ok = first !== null && frames[0].gl_texture != null;
   for (let i = 0; ok && i < frames.length; i++) {
     const g = frames[i].gl_texture;
-    const px = WorldArrays_Pixels(g);
+    const px = worldarraysPixels(g);
     ok = px !== null && px.width === first!.width &&
       px.height === first!.height &&
       g!.generateMipmaps === frames[0].gl_texture!.generateMipmaps;
@@ -166,7 +166,7 @@ export function WorldArrays_Add(t: texture_t): WorldTextureRef | null {
 }
 
 /** The array texture for layers of one size, filtered like its textures. */
-function WorldArrays_Make(
+function worldarraysMake(
   data: Uint8Array,
   cls: WorldTextureClass,
   like: QuakeTexture,
@@ -176,23 +176,23 @@ function WorldArrays_Make(
   tex.name = name;
   tex.format = THREE.RGBAFormat;
   tex.type = THREE.UnsignedByteType;
-  GL_SetTextureFilter(tex, cls.mip);
+  glSetTextureFilter(tex, cls.mip);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.generateMipmaps = cls.mip;
   if (cls.mip) tex.anisotropy = like.anisotropy;
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.needsUpdate = true;
-  GL_RegisterTexture(tex);
+  glRegisterTexture(tex);
   return tex;
 }
 
 /**
- * Builds the arrays of the textures WorldArrays_Add took. Each layer's pixels
+ * Builds the arrays of the textures worldarraysAdd took. Each layer's pixels
  * are copied into the array's buffer once and the source texture's image.data
  * is repointed at that layer, so the pixels exist once.
  */
-export function WorldArrays_Build(): void {
+export function worldarraysBuild(): void {
   for (const cls of _classes) {
     if (cls.diffuseArray !== null) continue;
     const n = cls.layers.length;
@@ -201,13 +201,13 @@ export function WorldArrays_Build(): void {
     let fullbright: Uint8Array | null = null;
     for (let i = 0; i < n; i++) {
       const src = cls.layers[i];
-      const px = WorldArrays_Pixels(src)!;
+      const px = worldarraysPixels(src)!;
       const at = i * layerBytes;
       diffuse.set(px.data, at);
       px.data = diffuse.subarray(at, at + layerBytes);
 
       const fbTex = src._fullbright ?? null;
-      const fb = WorldArrays_Pixels(fbTex);
+      const fb = worldarraysPixels(fbTex);
       if (fb !== null && fb.width === cls.w && fb.height === cls.h) {
         if (fullbright === null) fullbright = new Uint8Array(layerBytes * n);
         fullbright.set(fb.data, at);
@@ -215,9 +215,9 @@ export function WorldArrays_Build(): void {
       }
     }
     const name = "world_" + cls.w + "x" + cls.h + (cls.mip ? "" : "_nomip");
-    cls.diffuseArray = WorldArrays_Make(diffuse, cls, cls.layers[0], name);
+    cls.diffuseArray = worldarraysMake(diffuse, cls, cls.layers[0], name);
     if (fullbright !== null) {
-      cls.fullbrightArray = WorldArrays_Make(
+      cls.fullbrightArray = worldarraysMake(
         fullbright,
         cls,
         cls.layers[0],
@@ -232,9 +232,9 @@ export function WorldArrays_Build(): void {
 
 /**
  * Points each animated slot at the layer of the frame it shows now. frameOf
- * is the animation's current frame texture (R_TextureAnimationFrame).
+ * is the animation's current frame texture (rTextureAnimationFrame).
  */
-export function WorldArrays_Animate(
+export function worldarraysAnimate(
   frameOf: (base: texture_t) => QuakeTexture | null,
 ): void {
   for (let c = 0; c < _classes.length; c++) {
@@ -250,11 +250,11 @@ export function WorldArrays_Animate(
 }
 
 /** Frees the arrays (a map change). The source textures keep their views. */
-export function WorldArrays_Reset(): void {
+export function worldarraysReset(): void {
   for (const cls of _classes) {
     for (const t of [cls.diffuseArray, cls.fullbrightArray]) {
       if (t === null) continue;
-      GL_UnregisterTexture(t);
+      glUnregisterTexture(t);
       t.dispose();
     }
   }
