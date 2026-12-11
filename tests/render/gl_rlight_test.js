@@ -948,7 +948,7 @@ Deno.test("r_dlightpvs finds an entity standing on the floor plane", () => {
 // twoRoomWorld with a water surface in each room's leaf: leaf 1 (+x) is air
 // and leaf 2 (-x) is water, and neither sees the other (a map that wasn't
 // vised for transparent water).
-function waterRoomWorld(transparent) {
+function waterRoomWorld() {
   const made = twoRoomWorld(0b01);
   const { world, surfaces } = made;
   const water = nodeSurface(0, {
@@ -962,45 +962,81 @@ function waterRoomWorld(transparent) {
     leaf.nummarksurfaces = 2;
   }
   world.leafs[2].contents = -3;
-  world.contentstransparent = transparent;
   surfaces.forEach((s) => s.flags = 0);
   return made;
 }
 
-Deno.test("r_dlightpvs lights across a water surface the map's vis can't see through", () => {
+Deno.test("r_dlightpvs leaves a light and an entity unfiltered at a water surface", () => {
   const oldPvs = gl_rlight.r_dlightpvs.value;
   try {
     gl_rlight.r_dlightpvs.value = 1;
-    const opaque = waterRoomWorld(0);
-    // within 8 units of the surface: the fat PVS reaches the water leaf
-    const near = { origin: new Float32Array([5, 0, 0]), radius: 50 };
-    const row = gl_rlight.rDlightPvs(3, near, opaque.world);
-    assertEqual(row !== null && row[0], 0b11, "fat PVS of the light");
-    // an entity in the water leaf is not filtered, wherever the light is
-    const far = { origin: new Float32Array([40, 0, 0]), radius: 50 };
-    const bit = gl_rlight.rDlightLeafBit([-10, 0, 0], opaque.world);
-    assertEqual(bit, -1, "water leaf unfiltered");
+    const { world } = waterRoomWorld();
+    // well over 8 units from the surface: a quad glow 16 units under it, a
+    // rocket bursting 20 above
+    for (const x of [40, 16, -16]) {
+      const light = { origin: new Float32Array([x, 0, 0]), radius: 50 };
+      assertEqual(
+        gl_rlight.rDlightPvs(3, light, world),
+        null,
+        `light at ${x}`,
+      );
+    }
     assertEqual(
-      gl_rlight.rDlightSeesLeaf(4, far, opaque.world, bit),
-      true,
-      "entity in the water",
+      gl_rlight.rDlightLeafBit([-10, 0, 0], world),
+      -1,
+      "entity in the water leaf",
     );
-
-    // the same map vised for transparent water filters as usual
-    const clear = waterRoomWorld(mod_types.SURF_DRAWWATER);
-    const row2 = gl_rlight.rDlightPvs(5, near, clear.world);
-    assertEqual(row2 !== null && row2[0], 0b01, "leaf PVS only");
     assertEqual(
-      gl_rlight.rDlightLeafBit([-10, 0, 0], clear.world),
-      1,
-      "water leaf filtered",
+      gl_rlight.rDlightLeafBit([10, 0, 0], world),
+      -1,
+      "entity in the air leaf",
+    );
+    // no water: the same rooms filter
+    const dry = twoRoomWorld(0b01).world;
+    assertEqual(
+      gl_rlight.rDlightPvs(
+        3,
+        { origin: new Float32Array([40, 0, 0]), radius: 50 },
+        dry,
+      ) !== null,
+      true,
+      "dry rooms filter",
     );
   } finally {
     gl_rlight.r_dlightpvs.value = oldPvs;
   }
 });
 
-Deno.test("r_dlightpvs marks the far side of a water surface from a light beside it", () => {
+Deno.test("r_dlightpvs filters a brush box only when it lies in one leaf", () => {
+  const oldPvs = gl_rlight.r_dlightpvs.value;
+  try {
+    gl_rlight.r_dlightpvs.value = 1;
+    const { world } = twoRoomWorld(0b01);
+    const box = (x0, x1) => [[x0, -5, -5], [x1, -5 + 10, 5]];
+    const [aMin, aMax] = box(10, 20);
+    assertEqual(gl_rlight.rDlightBoxLeafBit(aMin, aMax, world), 0, "leaf 1");
+    const [bMin, bMax] = box(-20, -10);
+    assertEqual(gl_rlight.rDlightBoxLeafBit(bMin, bMax, world), 1, "leaf 2");
+    const [sMin, sMax] = box(-10, 10);
+    assertEqual(
+      gl_rlight.rDlightBoxLeafBit(sMin, sMax, world),
+      -1,
+      "spans both rooms",
+    );
+    const water = waterRoomWorld().world;
+    assertEqual(
+      gl_rlight.rDlightBoxLeafBit(aMin, aMax, water),
+      -1,
+      "leaf with water",
+    );
+    gl_rlight.r_dlightpvs.value = 0;
+    assertEqual(gl_rlight.rDlightBoxLeafBit(aMin, aMax, world), -1, "cvar off");
+  } finally {
+    gl_rlight.r_dlightpvs.value = oldPvs;
+  }
+});
+
+Deno.test("r_dlightpvs marks the far side of a water surface from a light well above it", () => {
   const oldFrame = rState.rFrameCount;
   const oldFlashblend = glquake.gl_flashblend.value;
   const oldPvs = gl_rlight.r_dlightpvs.value;
@@ -1017,8 +1053,8 @@ Deno.test("r_dlightpvs marks the far side of a water surface from a light beside
     }
     clDlights[0].die = 11;
     clDlights[0].radius = 50;
-    clDlights[0].origin.set([5, 0, 0]);
-    const { world, surfaces } = waterRoomWorld(0);
+    clDlights[0].origin.set([20, 0, 0]);
+    const { world, surfaces } = waterRoomWorld();
     cl.worldmodel = world;
     rState.rFrameCount = 20;
     gl_rlight.rPushDlights(clFrame, clWorld);
@@ -1045,6 +1081,8 @@ Deno.test("r_dlightpvs keeps a light off a brush model in the next room", () => 
 
   try {
     const { world } = twoRoomWorld(0b01);
+    // the rooms split at x = 5, so the model's box (x -1 to 1) lies in leaf 2
+    world.nodes[0].plane = { normal: new Float32Array([1, 0, 0]), dist: 5 };
     const brushSurface = nodeSurface(0, {
       flags: mod_types.SURF_DRAWSKY,
       dlightframe: -7,
@@ -1068,7 +1106,7 @@ Deno.test("r_dlightpvs keeps a light off a brush model in the next room", () => 
       surfaces: [null, brushSurface],
     };
     const entity = {
-      origin: new Float32Array(3), // on the plane: leaf 2, the next room
+      origin: new Float32Array(3), // in leaf 2, the next room
       angles: new Float32Array(3),
       frame: 0,
       scale: 16, // ENTSCALE_DEFAULT
