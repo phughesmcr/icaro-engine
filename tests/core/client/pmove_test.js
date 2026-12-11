@@ -19,6 +19,7 @@ import {
   pmPlayerMove,
   pmRecursiveHullCheck,
   PmTrace,
+  pmUnroundOrigin,
 } from "../../../src/core/client/pmove.ts";
 
 const { svRecursiveHullCheck, Trace } = await import(
@@ -363,5 +364,53 @@ Deno.test("PM_RecursiveHullCheck stops at the start for a NaN end instead of han
   assertEqual(trace.fraction, 0, "fraction");
   for (let i = 0; i < 3; i++) {
     assertEqual(trace.endpos[i], start[i], `endpos axis ${i} is the start`);
+  }
+});
+
+Deno.test("a rounded origin against an angled wall is moved clear of it", () => {
+  // solid where x + y < 0
+  const side = Math.SQRT1_2;
+  const hull = {
+    firstclipnode: 0,
+    lastclipnode: 0,
+    clipnodes: [
+      {
+        planenum: 0,
+        children: new Int16Array([CONTENTS_EMPTY, CONTENTS_SOLID]),
+      },
+    ],
+    planes: [{ type: 3, dist: 0, normal: new Float32Array([side, side, 0]) }],
+  };
+  const pe = pmove.physents[0];
+  const oldNumPhysent = pmove.numphysent;
+  const oldModel = pe.model;
+  const oldOrigin = pe.origin.slice();
+
+  try {
+    pmove.numphysent = 1;
+    pe.origin.fill(0);
+    pe.model = { hulls: [null, hull] };
+
+    // the server's origin 1/32 off the wall can round onto it
+    const origin = new Float32Array([10, -10, 0]);
+    pmUnroundOrigin(origin);
+    assertNear(origin[0], 10, 1 / 16, "x stays within the rounding");
+    assertNear(origin[1], -10, 1 / 16, "y stays within the rounding");
+    if ((origin[0] + origin[1]) * side < side / 32 - 1e-6) {
+      throw new Error(`still against the wall: ${origin}`);
+    }
+
+    const open = new Float32Array([10, 10, 0]);
+    pmUnroundOrigin(open);
+    assertEqual([...open].join(), "10,10,0", "a clear origin stays");
+
+    // further in than the rounding reaches: left for NudgePosition
+    const deep = new Float32Array([10, -10.125, 0]);
+    pmUnroundOrigin(deep);
+    assertEqual([...deep].join(), "10,-10.125,0", "too deep to move");
+  } finally {
+    pmove.numphysent = oldNumPhysent;
+    pe.model = oldModel;
+    pe.origin.set(oldOrigin);
   }
 });
