@@ -118,8 +118,8 @@ function matrix() {
     }
   }
   cells.push(reference("reference-middle"));
-  // G4: jitter and loss apart
-  for (const ticrate of TICRATES) {
+  // G4: jitter and loss apart, also at the room's own 60 Hz tick
+  for (const ticrate of [...TICRATES, 1 / 60]) {
     for (const lag of LAGS) {
       for (const profile of ["jitter", "loss"]) {
         cells.push(cell("move", { count: 4, lag, profile, ticrate }));

@@ -48,12 +48,39 @@ Spectators are on [client](client.md), the 16-player limit on
 
 ## Open issues
 
-- Three results predate the 60 Hz tick (#790) and haven't been measured again:
-  error per acknowledged move stayed over the threshold of step 9.11 in the
-  [plan](../architecture-plan.md) (the step passed on the drawn view); lifts at
-  speed 400 missed in 2 cells at 20 Hz, where the view can snap about 70 units
-  as a lift starts; and the baseline's 30 to 90 unit error outliers were never
-  explained.
+- Prediction still has single-move outliers (measured 2026-12-11,
+  `scenarios/baseline.js`): the error per acknowledged move has a p95 of 0.13
+  to 0.15 units, with at most 0.7 % over 4, but single acks reach 32 to 35
+  units (once 57; the [baseline](../netplay-baseline-2026-12.md) saw 90). The
+  client replays from the state on the wire (origin to 1/8 unit, velocity to
+  whole units), which likely leaves it stuck against an angled wall where the
+  server isn't. Of 123 errors over 8 units in 12 runs at 20 Hz (lqdm7, 8
+  clients, lag 0 and 100, clean and bad):
+  - 72 had the client take `SV_TryUnstick`'s retry (a 2-unit push and a 0.1 s
+    move, `pmNQTryUnstick`), 63 of them on level ground; the server took it
+    for none of them.
+  - 15 had a replayed move that left the client where it was, with a height
+    difference.
+  - 36 are unexplained, 26 of them with a height difference.
+
+  Step 9.11's per-move threshold in the [plan](../architecture-plan.md) is met
+  since #788: at lag 100 with jitter or the bad profile, p95 0.13 to 0.14 and
+  at most 0.4 % over 4 units at 20, 60 and 72 Hz.
+- Lifts and doors at speed 400 miss step 9.17's bar (mean at most 1 unit, p95
+  at most 1.5) in every cell at 20 and 60 Hz and in three of four at 72 Hz.
+  Mean / p95 per acknowledged move over 5 runs (`scenarios/movers.js`):
+
+  | Tick | Lift, lag 0 | Lift, lag 100 | Door ahead, lag 0 | Door ahead, lag 100 |
+  | --- | --- | --- | --- | --- |
+  | 20 Hz | 3.38 / 20.0 | 1.94 / 5.5 | 2.56 / 11.9 | 2.20 / 13.3 |
+  | 60 Hz | 1.26 / 5.7 | 1.42 / 5.5 | 0.65 / 5.2 | 0.85 / 6.0 |
+  | 72 Hz | 0.84 / 1.8 | 0.76 / 1.54 | 0.72 / 2.2 | 0.65 / 1.48 |
+
+  For the lift, #625 measured 2.24 / 20.5 and 0.27 / 0.57 at 20 Hz (lag 0 and
+  100) and 0.64 / 4.1 and 0.51 / 1.06 at 72 Hz; 60 Hz is a first measurement.
+  At 20 Hz and lag 100 the drawn view still snaps 70 units at the door (all 5
+  runs); the lift's snap is gone (at most 9.8). The 20 Hz cells have only 36
+  to 75 acks each. The cause is not established.
 - A client sees only its own packet loss. Loss toward the server, and other
   players' loss, need a protocol change.
 - TURN: credentials are minted for each host, join and renewal rather than one
