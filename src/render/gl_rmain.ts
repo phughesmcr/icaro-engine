@@ -92,6 +92,8 @@ import {
   PLANE_ANYZ,
 } from "../core/model/bspfile.ts";
 import {
+  EFLAGS_EXTERIORMODEL,
+  EFLAGS_VIEWMODEL,
   ENTALPHA_ZERO,
   Entity,
   entScaleDecode,
@@ -663,6 +665,13 @@ export function rDrawEntitiesOnList(): void {
       continue;
     }
 
+    // drawn with the weapon model (rDrawViewModel), or only in the player's
+    // own view from outside (never drawn: Icaro has no mirrors, and QSS draws
+    // them in the chase camera's only)
+    if ((ent.eflags & (EFLAGS_VIEWMODEL | EFLAGS_EXTERIORMODEL)) !== 0) {
+      continue;
+    }
+
     // Ironwail R_SortEntities: entities at ENTALPHA_ZERO are not drawn
     if (ent.alpha === ENTALPHA_ZERO) {
       continue;
@@ -745,17 +754,38 @@ export function rDrawViewModel(): void {
     return;
   }
 
-  // Decision 7: the client decides (vRenderView: !chase_active, no
-  // IT_INVISIBILITY, STAT_HEALTH > 0), as C reads cl.items and cl.stats here.
-  if (rBound.rFrame === null || rBound.rFrame.drawviewmodel === false) {
+  const frame = rBound.rFrame;
+  if (frame === null) {
     return;
   }
 
-  const e = rBound.rFrame.viewent; // Ironwail R_DrawViewModel: &cl.viewent
+  // The weapon models of a CSQC program's scene (RF_VIEWMODEL); the program
+  // decides what it adds, so drawviewmodel (below) does not hide them
+  for (let i = 0; i < frame.numvisedicts; i++) {
+    const ent = frame.visedicts[i];
+    if (
+      ent !== null && ent.model !== null &&
+      (ent.eflags & EFLAGS_VIEWMODEL) !== 0
+    ) {
+      rDrawViewModelEntity(ent);
+    }
+  }
+
+  // Decision 7: the client decides (vRenderView: !chase_active, no
+  // IT_INVISIBILITY, STAT_HEALTH > 0), as C reads cl.items and cl.stats here.
+  if (frame.drawviewmodel === false) {
+    return;
+  }
+
+  const e = frame.viewent; // Ironwail R_DrawViewModel: &cl.viewent
   if (e == null || e.model == null) {
     return;
   }
+  rDrawViewModelEntity(e);
+}
 
+// The weapon model e, in front of the world
+function rDrawViewModelEntity(e: RenderEntity): void {
   // Ironwail r_alias.c R_DrawAliasModel: "if (entalpha == 0) return;"
   if (e.alpha === ENTALPHA_ZERO) {
     return;

@@ -26,6 +26,7 @@ const { r_lerpmodels, r_lerpmove, r_nolerp_list } = await import(
   "../../src/core/draw/render.ts"
 );
 const {
+  LERP_EXPLICIT,
   LERP_FINISH,
   LERP_MOVESTEP,
   LERP_RESETANIM,
@@ -1031,3 +1032,30 @@ Deno.test("the view weapon blends over the time to the player's lerpfinish", asy
   );
   assertEqual(runs, 2, "both clients checked");
 });
+
+Deno.test("R_SetupAliasFrame with LERP_EXPLICIT takes its poses and blend from the entity", () =>
+  withLerp(1, 0, () => {
+    const hdr = makeHdr();
+    const e = makeEntity();
+    const ld = new LerpData();
+    e.lerpflags = LERP_EXPLICIT | LERP_RESETANIM | LERP_RESETMOVE;
+    e.frame2 = 2; // the group of two poses, 0.2 s each
+    e.lerpfrac = 0.25;
+    e.frame1time = 0;
+    e.frame2time = 0.25; // the second pose of the group
+    frame(e, hdr, 1, 10.0, ld);
+    assertEqual(ld.pose1, 1, "frame 1's pose");
+    assertEqual(ld.pose2, 3, "the group's second pose at 0.25 s");
+    assertEqual(ld.blend, 0.25, "lerpfrac");
+    assertEqual(
+      e.lerpflags & LERP_RESETANIM,
+      LERP_RESETANIM,
+      "left to the program",
+    );
+
+    e.frame2 = 9; // out of range is frame 0
+    e.frame2time = 0;
+    frame(e, hdr, 7, 10.0, ld);
+    assertEqual(ld.pose1, 0, "an out-of-range frame is 0");
+    assertEqual(ld.pose2, 0);
+  }));

@@ -31,7 +31,7 @@ export class AreaNode {
 /**
  * What a world's queries read of the VM that owns it, live, because the owner
  * replaces its edict array and model list when it loads a map. The server's
- * `Server` has these members as they are; the client's is made in PR 6.
+ * `Server` has these members as they are; the client's is `csqcWorldSource` (cl_csqc_ents.ts).
  * Not in C: there the one server's `sv` is the only world.
  */
 export interface WorldSource {
@@ -42,10 +42,12 @@ export interface WorldSource {
   /** @see WinQuake/server.h server_t.num_edicts */
   readonly numEdicts: number;
   /**
-   * By `modelindex`: an index past the list reads undefined
+   * The model a `modelindex` names, or null or undefined for none. A method,
+   * not the server's list, as the client's indices of a program's own models
+   * are negative (cl_csqc_ents.ts).
    * @see WinQuake/server.h server_t.models
    */
-  readonly models: readonly (Model | null | undefined)[];
+  model(index: number): Model | null | undefined;
   /** @see WinQuake/server.h server_t.time */
   readonly time: number;
 }

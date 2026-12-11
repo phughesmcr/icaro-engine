@@ -273,7 +273,13 @@ Deno.test("two progs run alternately with their own stacks, strings and edicts",
       const world = prEdictNum(0);
       assertEqual(world === sv.edicts[0], false, "client's own world");
       assertEqual(world._floatView[MARK_FIELD], 22, "client world written");
-      assertThrows(() => prEdictNum(1), /prEdictNum: bad number 1/, "client");
+      assertEqual(prEdictNum(1).index, 1, "the client's table grows on demand");
+      assertEqual(prEdictNum(1) === sv.edicts[1], false, "client's own edict");
+      assertThrows(
+        () => prEdictNum(clQcvm.edictTable.maxEdicts),
+        /prEdictNum: bad number/,
+        "client",
+      );
     });
   });
 });
