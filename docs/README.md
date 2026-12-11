@@ -110,22 +110,14 @@ status sections and done-lists (`port-review.md`, `rerelease-gaps.md`,
 - `fidelity-baseline-2026-12.md`: single-player Quake and mod compatibility
   measured on `dev` `0f2f05b`.
 - `port-review.md`: a fidelity review of the port against the C source.
-- `port-inventory.md`: every C function, cvar and command in the GLQuake build
-  checked for a counterpart, with the ranked gaps. `deno task ref` looks up
-  one name.
 - `rerelease-gaps.md`: what blocked the 2021 rerelease and how each item was
   done; all are done or not needed.
 - `style-cleanup-plan.md`: adopting `deno fmt` and collapsing the C banners;
   tiers 0 to 3 done, tier 4 file by file.
-- `threejs-review.md`: a review of the Three.js code against r183, not
-  rechecked against 0.187's `WebGPURenderer`.
 - `always-on-hosting.md`: hosting multiplayer without the home Mac
   (Containers, Durable Objects, VMs), with room memory, CPU and bandwidth
   measurements. Its recommendation (Containers) wasn't built; the project went
   with browser-hosted rooms.
-- `cloudflare-multiplayer.md`: earlier research on hosting behind Cloudflare,
-  superseded by `always-on-hosting.md`; its status note says how
-  `quake.anglezarke.games` is served.
 - `desktop-spike.md`: why the desktop build is Electron, not Deno Desktop
   2.9.8.
 - `browser-check-2026-11-27.md`, `browser-check-content-2026-11-27.md`,
