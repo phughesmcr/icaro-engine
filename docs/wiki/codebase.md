@@ -27,7 +27,7 @@ names is still going on, one area per PR.
 | `app/` | done | #978 |
 | `core/pak/` | done | #982 |
 | `core/model/` | done | #986 |
-| `core/draw/` | done | |
+| `core/draw/` | done | #988 |
 | `core/agent/`, leftovers in `core/common/`, `core/game/` and `core/keys/`; `games/` | missing | |
 
 One C name in a done area is left (`sv_spawn_notice`), and `cd_audio.ts` keeps
