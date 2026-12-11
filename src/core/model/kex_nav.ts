@@ -17,7 +17,7 @@
  */
 
 /** The file's first four bytes. */
-const MAGIC = 0x3256414e; // "NAV2", little-endian
+const NAV_MAGIC = 0x3256414e; // "NAV2", little-endian
 /** Oldest version read: the oldest of the rerelease's map graphs. */
 export const KEXNAV_MIN_VERSION = 12;
 /** Newest version read (the ctf and Dawn of the Machine files). */
@@ -50,13 +50,13 @@ export const KEXNAV_LINK_MANUAL_JUMP = 8;
 export const KEXNAV_NO_TRAVERSAL = 0xffff;
 
 /** Bytes of a node: flags, link count, first link, radius (all u16). */
-const NODE_BYTES = 8;
+const NAV_NODE_BYTES = 8;
 /** Bytes of a node origin: three floats. */
-const ORIGIN_BYTES = 12;
+const NAV_ORIGIN_BYTES = 12;
 /** Bytes of a link: target node, type, traversal (all u16). */
-const LINK_BYTES = 6;
+const NAV_LINK_BYTES = 6;
 /** Bytes of a traversal: three points. */
-const TRAVERSAL_BYTES = 36;
+const NAV_TRAVERSAL_BYTES = 36;
 
 /** Why a `.nav` file was refused. */
 export type KexNavErrorCode =
@@ -176,7 +176,7 @@ export function parseKexNav(data: Uint8Array): KexNav {
   const view = new DataView(data.buffer, data.byteOffset, size);
 
   needBytes(8, size, "header");
-  if (view.getUint32(0, true) !== MAGIC) {
+  if (view.getUint32(0, true) !== NAV_MAGIC) {
     throw new KexNavError("magic", "not a .nav file (no NAV2 magic)");
   }
   const version = view.getInt32(4, true);
@@ -196,13 +196,13 @@ export function parseKexNav(data: Uint8Array): KexNav {
 
   let offset = headerBytes;
   const nodesAt = offset;
-  offset += nodeCount * NODE_BYTES;
+  offset += nodeCount * NAV_NODE_BYTES;
   const originsAt = offset;
-  offset += nodeCount * ORIGIN_BYTES;
+  offset += nodeCount * NAV_ORIGIN_BYTES;
   const linksAt = offset;
-  offset += linkCount * LINK_BYTES;
+  offset += linkCount * NAV_LINK_BYTES;
   const traversalsAt = offset;
-  offset += traversalCount * TRAVERSAL_BYTES;
+  offset += traversalCount * NAV_TRAVERSAL_BYTES;
   needBytes(offset + 4, size, "graph");
   const edictCount = readCount(view, offset, "edict");
   offset += 4;
@@ -222,7 +222,7 @@ export function parseKexNav(data: Uint8Array): KexNav {
   const nodeFirstLink = new Uint16Array(nodeCount);
   const nodeRadius = new Uint16Array(nodeCount);
   for (let i = 0; i < nodeCount; i++) {
-    const at = nodesAt + i * NODE_BYTES;
+    const at = nodesAt + i * NAV_NODE_BYTES;
     nodeFlags[i] = view.getUint16(at, true);
     nodeLinkCount[i] = view.getUint16(at + 2, true);
     nodeFirstLink[i] = view.getUint16(at + 4, true);
@@ -246,7 +246,7 @@ export function parseKexNav(data: Uint8Array): KexNav {
   const linkExtra = new Uint8Array(linkCount);
   const linkTraversal = new Uint16Array(linkCount);
   for (let i = 0; i < linkCount; i++) {
-    const at = linksAt + i * LINK_BYTES;
+    const at = linksAt + i * NAV_LINK_BYTES;
     linkTarget[i] = view.getUint16(at, true);
     if (version >= 18) {
       linkType[i] = view.getUint8(at + 2);
