@@ -545,21 +545,115 @@ Deno.test("load refuses a version 6 save of another game, and a wrong version un
       false,
       "id1 in any case is the running game",
     );
+    // Ironwail: a wrong version is a Host_Error, except while autoloading
+    const load = (text) => () =>
+      cmd.cmdExecuteString(text, cmd_state.srcCommand);
     localStorage.setItem("quake_save_kex", KEX_SAVE.replace(/^6/, "7"));
-    assertEqual(
-      exec("load kex\n").includes("Savegame is version 7, not 5\n"),
-      true,
-      "version 7",
+    output(() =>
+      assertThrows(
+        load("load kex"),
+        /^Host_Error: Savegame is version 7, not 5$/,
+        "version 7",
+      )
     );
     localStorage.setItem("quake_save_kex", KEX_SAVE.replace(/^6\nid1/, "5"));
-    assertEqual(
-      exec("load kex kex\n").includes("Savegame is version 5, not 6\n"),
-      true,
-      "version 5 under kex",
+    output(() =>
+      assertThrows(
+        load("load kex kex"),
+        /^Host_Error: Savegame is version 5, not 6$/,
+        "version 5 under kex",
+      )
     );
   } finally {
     localStorage.removeItem("quake_save_kex");
     host.hostShutdownServer(false);
+  }
+});
+
+Deno.test("an autoload of a save of the wrong version prints an error and forgets the save", () => {
+  try {
+    localStorage.setItem("quake_save_kex", KEX_SAVE.replace(/^6/, "7"));
+    server.sv.autoloading = true;
+    server.sv.lastsave = "kex";
+    printed.length = 0;
+    cmd.cmdExecuteString("load kex", cmd_state.srcCommand);
+    assertEqual(
+      printed.join("").includes("ERROR: Savegame is version 7, not 5\n"),
+      true,
+      printed.join(""),
+    );
+    assertEqual(server.sv.lastsave, "", "invalidated");
+  } finally {
+    server.sv.autoloading = false;
+    server.sv.lastsave = "";
+    localStorage.removeItem("quake_save_kex");
+  }
+});
+
+Deno.test("load clears the world, and clears and unlinks the map's edicts past the save's last one (Ironwail)", async () => {
+  const oldState = client.cls.state;
+  const oldSkill = server.skill.value;
+  cvar_ns.cvarRegisterVariable(server.skill);
+  const linked = (e) => e.area.prev !== null && e.area.prev !== e.area;
+  try {
+    await TD_MountBase();
+    client.cls.state = client_host.ca_dedicated; // no local client connects
+    server.svs.maxclients = 1;
+    server.svs.maxclientslimit = 1;
+    server.svs.clients = [new server.Client()];
+    output(() => {
+      pr_edict.prInit(quakeGame.progs);
+      model_mod.modInit();
+      sv_main.svInit();
+      cmd.cmdExecuteString("map start", cmd_state.srcCommand);
+    });
+    // control: the load spawns the same map, which has more edicts than the
+    // save's two, some of them linked
+    const mapEdicts = server.sv.numEdicts;
+    const leftovers = () => server.sv.edicts.slice(2, mapEdicts);
+    assert(mapEdicts > 2, "start spawns more than the save's edicts");
+    assert(leftovers().some(linked), "some are linked");
+    assertEqual(progs.prEdictNum(0).v.solid, 4, "world solid (SOLID_BSP)");
+
+    // a world that saved no solid, which only a cleared world keeps
+    localStorage.setItem(
+      "quake_save_kex",
+      KEX_SAVE.replace('"solid" "4"\n', ""),
+    );
+    output(() => cmd.cmdExecuteString("load kex kex", cmd_state.srcCommand));
+    assertEqual(server.sv.loadgame, true, "loaded");
+    assertEqual(server.sv.numEdicts, 2, "world and player");
+    assertEqual(progs.prEdictNum(0).v.solid, 0, "world cleared");
+    assertEqual(
+      progs.prGetString(progs.prEdictNum(0).v.classname),
+      "worldspawn",
+      "world parsed",
+    );
+    assertEqual(leftovers().length, mapEdicts - 2, "the same map spawned");
+    for (const e of leftovers()) {
+      assertEqual(linked(e), false, "edict " + e.index + " unlinked");
+      assertEqual(e.v.classname, 0, "edict " + e.index + " cleared");
+      assertEqual(e.v.solid, 0, "edict " + e.index + " solid");
+    }
+
+    // and one taken from past them again is zeroed whole, as Ironwail's
+    // ED_Alloc does: what the map left outside its fields goes too
+    const left = server.sv.edicts[2];
+    left.baseline.modelindex = 5;
+    left.baseline.origin[0] = 64;
+    left.alpha = 3;
+    left.sendinterval = true;
+    const e = pr_edict.edAlloc();
+    assertEqual(e, left, "the first leftover");
+    assertEqual(e.baseline.modelindex, 0, "baseline model");
+    assertEqual(e.baseline.origin[0], 0, "baseline origin");
+    assertEqual(e.alpha, 0, "alpha");
+    assertEqual(e.sendinterval, false, "sendinterval");
+  } finally {
+    localStorage.removeItem("quake_save_kex");
+    host.hostShutdownServer(false);
+    client.cls.state = oldState;
+    cvar_ns.cvarSetValue("skill", oldSkill);
   }
 });
 

@@ -121,10 +121,14 @@ export function prSetDeathmatch(dm: { value: number }): void {
 }
 
 /**
- * Sets everything to NULL
+ * Sets everything to NULL. Ironwail also unlinks an edict still in use, as a
+ * load clears the map's edicts (hostLoadgameF); id's callers only pass free
+ * or new edicts, which aren't linked. Icaro has no free list to leave.
  * @see WinQuake/pr_edict.c ED_ClearEdict
+ * @see Ironwail Quake/pr_edict.c ED_ClearEdict
  */
 export function edClearEdict(e: Edict): void {
+  if (e.free === false) serverContext.svUnlinkEdict(e);
   e.clearFields();
   e.free = false;
 }
@@ -197,7 +201,9 @@ export function edAlloc(): Edict {
   svServer().numEdicts++;
   edGrowEdicts(svServer().numEdicts + 1); // keep prNextEdict of the last one valid
   const e = prEdictNum(i);
-  edClearEdict(e);
+  // Ironwail zeroes the whole edict here (id: ED_ClearEdict): past
+  // sv.numEdicts there may be an edict a load left from the map
+  e.reset();
 
   return e;
 }
