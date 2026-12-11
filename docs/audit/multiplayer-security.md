@@ -68,7 +68,7 @@ are in `lobby/worker/README.md`, "Abuse limits").
 - A hostile host names the files a joiner fetches. The world model's path is
   checked before it's fetched, and skybox names and model names whose MD5 files
   would be fetched are refused if they could leave their folder or name a scheme
-  or origin (`URLCfg_AssetPathIsSafe`).
+  or origin (`urlCfgAssetPathIsSafe`).
 - Not done: the lobby host isn't shown on the connect screen itself, and the
   other names a server gives that are fetched aren't checked this way.
 
@@ -117,7 +117,7 @@ bounded range):
   family, `cl_maxpitch`, `cl_minpitch`, `joy_*`, `gp_look_*`, `xr_*`, `touch_*`,
   `invert` (as negative `m_pitch`).
 - Identity: `name` and `color` (length and character limits already in
-  `Host_Name_f`), `_cl_name`, `_cl_color`.
+  `hostNameF`), `_cl_name`, `_cl_color`.
 - Debug display only: `scr_showfps`, `cl_shownet` 0 only.
 - Binds: `bind <key> <button>` where the target is in a fixed list of `+action`
   commands and `impulse 1-8`, `impulse 10`, `toggleconsole`, `togglemenu`,
@@ -137,7 +137,7 @@ outside the list, `rcon`-style anything, `net_*` and `*server*` cvars,
 `cmdline`, `registered`, `gamecfg`, `max_edicts`, `sys_ticrate`, `pausable`
 (room rule), any command that writes a file or sends a message, and any
 free-text value containing `;`, `"`, `\`, a newline or control characters (reuse
-`Sys_CommandArgIsSafe`, `src/platform/sys.ts`).
+`sysCommandArgIsSafe`, `src/platform/sys.ts`).
 
 From the quakestarter annotated autoexec example: `host_maxfps`, `crosshair`,
 `scr_crosshairscale`, `gl_texturemode`, `gl_texture_anisotropy`,

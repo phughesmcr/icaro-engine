@@ -95,7 +95,7 @@ and debugger, and `js_run_script`, are open questions for the maintainer.
 - `ftos` and `vtos` print as FTEQW; `pr_brokenfloatconvert 1` brings back id's
   `%5.1f` (D8, #806).
 - The runaway-loop limit is Quakespasm-Spiked's, not id's 100000 (#809).
-- A broken `progs.dat` or entity string is a `Host_Error`, as in Ironwail,
+- A broken `progs.dat` or entity string is a `hostError`, as in Ironwail,
   where id calls `Sys_Error`. Bad edict, function and field numbers are QuakeC
   run errors (#779).
 - `remove` refuses the world and client entities, as FTEQW does (#785).

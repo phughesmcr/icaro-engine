@@ -62,7 +62,7 @@ Ironwail's. Prediction is `QW/client/pmove.c` and `cl_pred.c`.
   Ironwail; id's moves it left (#959).
 - `svc_cdtrack 0` stops the music (D5).
 - `clc_move` always sends 16-bit angles, where id sends 8-bit ones.
-- A bad server message is a `Host_Error` where C calls `Sys_Error`, and
+- A bad server message is a `hostError` where C calls `Sys_Error`, and
   `svc_setview` is bounds-checked.
 - The quit prompt is YES / NO, for gamepads and touch, without id's messages.
 - The Setup menu has no Hostname row: a room takes `cl_name` as its host

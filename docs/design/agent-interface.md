@@ -14,7 +14,7 @@ commands in `agent_nav.ts`, the `rl` tier in `agent_rl.ts` and screenshots in
 `agent_screen.ts`. It is exposed as `window.icaro` by `src/app/engine_start.ts`
 (`icaro.help()` prints the usage). How it differs from the design below:
 
-- Events come from two hooks, `Con_SetAgentHook` (`src/core/console/console.ts`) and
+- Events come from two hooks, `conSetAgentHook` (`src/core/console/console.ts`) and
   `scrSetAgentHook` (`src/core/draw/gl_screen.ts`), plus stat changes
   compared after each tic. There is no hook in `cl_parse.js`.
 - `cmd( text )` returns its own call's output. It runs the text at once;
@@ -25,7 +25,7 @@ commands in `agent_nav.ts`, the `rl` tier in `agent_rl.ts` and screenshots in
   tic, or two for a command a local server runs. The wait for a remote server's
   reply is a heuristic.
 - Lockstep pins `host_framerate` to 1/72 (and `host_maxfps` to 72,
-  `host_timescale` to 0), restoring them on detach. Each `Host_Frame` therefore
+  `host_timescale` to 0), restoring them on detach. Each `hostFrame` therefore
   advances exactly one tic.
 - With a local server, the entity list adds monster health, door, button and
   lift kinds, and the level's exits and teleporters. Secret triggers are left
@@ -82,7 +82,7 @@ commands in `agent_nav.ts`, the `rl` tier in `agent_rl.ts` and screenshots in
 - MCP content: with no arguments the server mounts the repository's LibreQuake
   (`gamedata/game_data.ts`). Arguments choose other local data in the data folder
   (`$ICARO_DATA`, else `~/.quake/`; `gamedata/data_dir.ts`). They belong to the
-  process, not to `start`, because content mounts before `Host_Init`, which runs
+  process, not to `start`, because content mounts before `hostInit`, which runs
   once; to change content, restart the server.
   - `-base id1|rerelease|librequake|icaro`: as the browser's `?base=`. `id1`
     mounts `<data>/id1/pak*.pak`, with game directories in `<data>/`. The others
@@ -95,7 +95,7 @@ commands in `agent_nav.ts`, the `rl` tier in `agent_rl.ts` and screenshots in
   - `-gamedir <name>` (repeatable): also mounts `<data>/<name>`, over the
     others, whatever the base. It sets no mission-pack flags.
 
-  A name must pass `COM_GameDirIsValid`, so no argument can name a path. An
+  A name must pass `comGameDirIsValid`, so no argument can name a path. An
   unknown argument or bad name exits with status 2; a missing pak is the first
   tool call's error. With anything but LibreQuake alone, `start`'s default map
   is `start`, and the instructions and tool descriptions name that content.
@@ -105,7 +105,7 @@ commands in `agent_nav.ts`, the `rl` tier in `agent_rl.ts` and screenshots in
   deno task agent-mcp -base id1 -hipnotic
   claude mcp add icaro-mg1 -- deno run --no-prompt --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE server/agent_mcp.ts -base rerelease -game mg1
   ```
-- Determinism: `Sys_SetRandomSeed` and `Sys_SetClockOverride` in
+- Determinism: `sysSetRandomSeed` and `sysSetClockOverride` in
   `src/platform/sys.ts` seed the gameplay randomness and override the clock,
   both opt-in. `tests/determinism_test.js` checks them.
 - `turn_to( id | { yaw }, { ents, map } )` and
@@ -247,7 +247,7 @@ This is a web-only addition, like `in_web.js`.
   - `step( action, tics )` runs `tics` host frames, then returns the
     observation. Each must be exactly one tic, so `step` sets the frame time
     itself (`host_framerate`, or a bypass of `_Host_FilterTime`) rather than
-    relying on `Host_Frame( 1 / 72 )` passing the `host_maxfps` gate.
+    relying on `hostFrame( 1 / 72 )` passing the `host_maxfps` gate.
   - `step` must be async. Map loads fetch files with promises (`comEnsureFile`
     in `src/core/host/host_cmd.ts` and `src/core/client/cl_parse.ts`), so
     `map` and `changelevel` finish across event-loop turns. `step` should wait
@@ -277,8 +277,8 @@ and skip rereading.
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------ |
 | `status` | map, time, health, armour, ammo, weapon, keys and powerups (`cl.stats`, `cl.items`), facing, on-ground or in-water, intermission                                                                                    | ~20 tokens             | `src/core/client/client.ts`                                                                              |
 | `ents`   | nearest N entities, egocentric: id, kind, distance, bearing L/R, up/down, visible flag, hp if known                                                                                                                 | ~5 to 10 tokens each   | `cl_entities` and `cl.model_precache` names, plus a line-of-sight trace                                      |
-| `events` | damage taken (from `svc_damage`), pickups, centerprints (`scrCenterPrint`, `src/core/draw/gl_screen.ts`), console and notify lines (`Con_Printf`, `src/core/console/console.ts`), deaths and kills, level change | varies                 | ring buffer with a cursor                                                                                    |
-| `map`    | egocentric ASCII grid (for example 21x21 cells of 32 units, player at centre and facing up), with walls from hull traces and entity glyphs                                                                          | ~150 to 250 tokens     | world model hull traces (`SV_Move`, `src/core/server/world.ts`, or pmove traces)                       |
+| `events` | damage taken (from `svc_damage`), pickups, centerprints (`scrCenterPrint`, `src/core/draw/gl_screen.ts`), console and notify lines (`conPrintf`, `src/core/console/console.ts`), deaths and kills, level change | varies                 | ring buffer with a cursor                                                                                    |
+| `map`    | egocentric ASCII grid (for example 21x21 cells of 32 units, player at centre and facing up), with walls from hull traces and entity glyphs                                                                          | ~150 to 250 tokens     | world model hull traces (`svMove`, `src/core/server/world.ts`, or pmove traces)                       |
 | `ui`     | current menu name, items as text, cursor; console visible or not; last N console lines                                                                                                                              | ~30 tokens             | `menuState.mState` (`src/games/shared/menu/menu_state.ts`), plus the cursor getter `mAgentState` (`src/games/shared/menu/menu_dispatch.ts`) |
 | `screen` | PNG or JPEG of the composited 3D canvas and 2D overlay at a chosen size                                                                                                                                             | ~100 tokens at 320x240 | read back right after render, since there is no `preserveDrawingBuffer` (`src/platform/browser/vid.ts`)  |
 | `rl`     | typed arrays: RGB, depth, per-pixel entity-id labels, automap                                                                                                                                                       | binary                 | RGB is `screen_rgba`, depth and labels `view_buffers` (Adapters); no automap                                 |
@@ -310,7 +310,7 @@ Points about the tiers:
   - **Buttons:** through the client's own `+forward`/`-forward` commands with a
     reserved key number.
   - **Look and impulse:** look changes write `cl.viewangles`, so there is no
-    hook in `CL_SendCmd`. `CL_SendMove` drops a level's first two moves, as id's
+    hook in `clSendCmd`. `clSendMove` drops a level's first two moves, as id's
     does, so in lockstep a step's impulse waits for the first tic whose move is
     sent. A step too short for that says so in an event, and the impulse goes
     with the next move.
@@ -354,7 +354,7 @@ document it. A useful `goto` needs a graph. Options, in order:
    rerelease data is present. The format must be reverse-engineered, and it only
    covers id1 maps. (Not built.)
 3. **Fallback.** Steer straight toward the target with stuck detection, using
-   the monster logic in `sv_move.js` (`SV_StepDirection`) as a model. This is
+   the monster logic in `sv_move.ts` (`svStepDirection`) as a model. This is
    enough for "go to that visible item" with no graph.
 
 ### Adapters
@@ -388,7 +388,7 @@ document it. A useful `goto` needs a graph. Options, in order:
   - `step` and `rl_step` take `{ render: false }`, in lockstep only: the step's
     tics draw nothing, 3D or 2D, and the screen keeps its last picture. A level
     change inside the step still loads and warms up. As on the headless host,
-    the view isn't computed for a skipped tic (`V_CalcRefdef`), so the client's
+    the view isn't computed for a skipped tic (`vCalcRefdef`), so the client's
     view effects that advance with it (idle pitch drift, fading damage and
     pickup flashes) wait for the next drawn one.
   - `use( id, opts )` (lockstep, this page's own game): presses a button or

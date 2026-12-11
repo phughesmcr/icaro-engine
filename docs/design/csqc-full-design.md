@@ -125,7 +125,7 @@ declares none of `view_angles`, `input_*`, `clframetime`,
 AD's server progs answers `cmd csqcping` in `SV_ParseClientCommand` by setting
 `self.ext_csqc`, and refuses its custom-HUD impulse without it. The open issue
 on the wiki stands: `CSQC_Init`'s `localcmd("cmd csqcping\n")` runs on the frame
-after `prespawn` is sent, and `Host_Spawn_f` then clears the player's fields.
+after `prespawn` is sent, and `hostSpawnF` then clears the player's fields.
 QSS loads the program at the same point (`host.c`, just before writing
 `prespawn`) and clears the fields the same way (`host_cmd.c Host_Spawn_f`), so
 from its source AD's custom HUDs are refused there too (not run). PR 2 below
@@ -206,7 +206,7 @@ them meaning.
   QSS's set (2D polygons, binding writes, files, the server list, custom
   skins) and what FTE and DarkPlaces add.
 
-Each PR's numbers stay `PF_Fixme` until it lands, so a program that calls one
+Each PR's numbers stay `pfFixme` until it lands, so a program that calls one
 stops with QuakeC's "unimplemented builtin" error, which `cl_nocsqc 1` gets
 round, as today.
 
@@ -364,7 +364,7 @@ program's properties:
    (`addentities`, `addentity`) instead of `clRelinkEntities`'s list. `VF_DRAWWORLD`
    needs a `RenderFrame` field (`drawworld`, true by default); the renderer
    skips the world model when it is false.
-3. The view blend (`V_PolyBlend`) when the world was drawn.
+3. The view blend (`rPolyBlend`) when the world was drawn.
 4. If `VF_DRAWENGINESBAR`, the game client's `drawHud()`; if
    `VF_DRAWCROSSHAIR`, `scrDrawCrosshair()`; neither during intermission. The
    call goes through `gameClientState.client` (`src/core/game/game_client.ts`),
@@ -591,7 +591,7 @@ agent) cannot skip them. So:
 | Stream                                | Carries CSQC entities          | Form                                                                                                         |
 | ------------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------ |
 | 15, 666, 999 (demos only)             | no                             | QSS sends them only with FTE's `PEXT2_REPLACEMENTDELTAS` or DP7                                              |
-| 999 with FTE extensions (QSS demos)   | yes, if the demo's server had any | QSS's, unsized; read only with a loaded program, else `Host_Error` as now                                 |
+| 999 with FTE extensions (QSS demos)   | yes, if the demo's server had any | QSS's, unsized; read only with a loaded program, else `hostError` as now                                 |
 | `PROTOCOL_ICARO`, revision 9          | yes, to clients that sent `enablecsqc` | each update has a short length after the entity number (deviation); the client checks that the program read exactly that many bytes, and skips them when it has no program |
 
 The length is FTE's "sized" form in spirit (`pr_csqc.c CSQC_ParseEntities`
@@ -833,7 +833,7 @@ These rows are added:
 | Edicts, zone strings, skeletons, render targets, fonts | capped (above); past the cap is a run error or a dropped call | same |
 | Time | each call is bounded by the runaway-loop limit | same |
 
-A run error in the client program is `Host_Error`, as now, and `cl_nocsqc 1`
+A run error in the client program is `hostError`, as now, and `cl_nocsqc 1`
 is the way out. URL parameters stay out of it: `cl_nocsqc` is not `URL_SAFE`
 ([multiplayer-security](../audit/multiplayer-security.md)).
 
@@ -891,7 +891,7 @@ PR's **Not verified**.
 ## Plan of PRs
 
 Each lands on its own and leaves the engine working: a PR's builtins stay
-`PF_Fixme` until it lands. The groups are the [milestones](#milestones). The
+`pfFixme` until it lands. The groups are the [milestones](#milestones). The
 order within each follows the "Needs" column, not the number.
 
 | #   | PR | Size | Risk | Needs |
@@ -954,7 +954,7 @@ case in the data folder, so they need synthetic programs (Testing).
 ## Open for the maintainer
 
 1. **PR 2.** Hold `cmd` lines a client program queues before signon ends and
-   send them after `begin`, so AD's `csqcping` survives `Host_Spawn_f`. The
+   send them after `begin`, so AD's `csqcping` survives `hostSpawnF`. The
    alternative is to keep QSS's order and leave AD's custom HUDs refused (the
    player can type `cmd csqcping` after spawning, as now). Recommended: hold.
 2. **Revision 9** for the identity and sized CSQC entities, rather than a
