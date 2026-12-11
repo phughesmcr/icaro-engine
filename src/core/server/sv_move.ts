@@ -93,7 +93,7 @@ export function svCheckBottom(ent: Edict) {
     for (let y = 0; y <= 1; y++) {
       start[0] = x ? maxs[0] : mins[0];
       start[1] = y ? maxs[1] : mins[1];
-      if (svPointContents(start) !== CONTENTS_SOLID) {
+      if (svPointContents(sv.world, start) !== CONTENTS_SOLID) {
         doRealCheck = true;
         break;
       }
@@ -116,6 +116,7 @@ export function svCheckBottom(ent: Edict) {
   start[1] = stop[1] = (mins[1] + maxs[1]) * 0.5;
   stop[2] = start[2] - 2 * STEPSIZE;
   let trace = svMoveInto(
+    sv.world,
     start,
     vec3Origin,
     vec3Origin,
@@ -138,6 +139,7 @@ export function svCheckBottom(ent: Edict) {
       start[1] = stop[1] = y ? maxs[1] : mins[1];
 
       trace = svMoveInto(
+        sv.world,
         start,
         vec3Origin,
         vec3Origin,
@@ -202,6 +204,7 @@ export function svMovestep(
       }
 
       const trace = svMoveInto(
+        sv.world,
         ent.v.origin,
         ent.v.mins,
         ent.v.maxs,
@@ -214,14 +217,14 @@ export function svMovestep(
       if (trace.fraction === 1) {
         if (
           ((ent.v.flags | 0) & FL_SWIM) &&
-          svPointContents(trace.endpos) === CONTENTS_EMPTY
+          svPointContents(sv.world, trace.endpos) === CONTENTS_EMPTY
         ) {
           return false; // swim monster left water
         }
 
         vectorCopy(trace.endpos, ent.v.origin);
         if (relink) {
-          svLinkEdict(ent, true);
+          svLinkEdict(sv.world, ent, true);
         }
         return true;
       }
@@ -240,6 +243,7 @@ export function svMovestep(
   end[2] -= STEPSIZE * 2;
 
   let trace = svMoveInto(
+    sv.world,
     neworg,
     ent.v.mins,
     ent.v.maxs,
@@ -256,6 +260,7 @@ export function svMovestep(
   if (trace.startsolid) {
     neworg[2] -= STEPSIZE;
     trace = svMoveInto(
+      sv.world,
       neworg,
       ent.v.mins,
       ent.v.maxs,
@@ -274,7 +279,7 @@ export function svMovestep(
     if ((ent.v.flags | 0) & FL_PARTIALGROUND) {
       vectorAdd(ent.v.origin, move, ent.v.origin);
       if (relink) {
-        svLinkEdict(ent, true);
+        svLinkEdict(sv.world, ent, true);
       }
       ent.v.flags = (ent.v.flags | 0) & ~FL_ONGROUND;
       return true;
@@ -291,7 +296,7 @@ export function svMovestep(
       // entity had floor mostly pulled out from underneath it
       // and is trying to correct
       if (relink) {
-        svLinkEdict(ent, true);
+        svLinkEdict(sv.world, ent, true);
       }
       return true;
     }
@@ -308,7 +313,7 @@ export function svMovestep(
 
   // the move is ok
   if (relink) {
-    svLinkEdict(ent, true);
+    svLinkEdict(sv.world, ent, true);
   }
   return true;
 }
@@ -338,11 +343,11 @@ export function svStepDirection(ent: Edict, yaw: number, dist: number) {
       vectorCopy(oldorigin, ent.v.origin);
     }
 
-    svLinkEdict(ent, true);
+    svLinkEdict(sv.world, ent, true);
     return true;
   }
 
-  svLinkEdict(ent, true);
+  svLinkEdict(sv.world, ent, true);
 
   return false;
 }

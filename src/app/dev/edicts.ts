@@ -527,7 +527,7 @@ export function set(
   for (const { def, text } of writes) {
     edParseEpair(ed._fieldAccessor, def, text);
   }
-  svLinkEdict(ed, false);
+  svLinkEdict(sv.world, ed, false);
 
   const written = get(num, names);
   return {

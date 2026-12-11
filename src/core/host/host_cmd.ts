@@ -1774,7 +1774,7 @@ function hostSetPosF(ctx: CmdExecutionContext) {
     v.fixangle = 1;
   }
 
-  svLinkEdict(hostState.svPlayer!, false);
+  svLinkEdict(sv.world, hostState.svPlayer!, false);
 }
 
 /** @see WinQuake/host_cmd.c Host_Ping_f */
@@ -2448,7 +2448,7 @@ function hostLoadgameF(ctx: CmdExecutionContext) {
 
       // link it into the bsp tree
       if (ent.free === false) {
-        svLinkEdict(ent, false);
+        svLinkEdict(sv.world, ent, false);
       }
     }
 

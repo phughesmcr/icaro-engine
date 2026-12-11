@@ -166,9 +166,9 @@ Deno.test("PF_aim filters teammates with the engine teamplay cvar", () => {
     configureTarget(teammate, [128, 0, 0], 1);
     configureTarget(enemy, [128, 16, 64], 2);
 
-    svClearWorld();
-    svLinkEdict(teammate, false);
-    svLinkEdict(enemy, false);
+    svClearWorld(sv.world);
+    svLinkEdict(sv.world, teammate, false);
+    svLinkEdict(sv.world, enemy, false);
 
     qcvm.prGlobalStruct = qcGlobals;
     qcvm.prGlobalsFloat = globalsFloat;
@@ -207,7 +207,7 @@ Deno.test("PF_aim filters teammates with the engine teamplay cvar", () => {
     sv.maxEdicts = oldMaxEdicts;
     sv.models = oldModels;
     sv.worldmodel = oldWorldmodel;
-    svClearWorld();
+    svClearWorld(sv.world);
     teamplay.string = oldTeamplayString;
     teamplay.value = oldTeamplayValue;
     sv_aim.string = oldAimString;
@@ -703,7 +703,7 @@ Deno.test("ED_LoadFromFile prefers spawnfunc_ functions and spawns detail entiti
     sv.signon = signon;
     sv.signonBuffers = [signon];
     sv.numSignonBuffers = 1;
-    svClearWorld();
+    svClearWorld(sv.world);
     printed.length = 0;
 
     edLoadFromFile(`
@@ -882,7 +882,7 @@ Deno.test("PF_traceline zeroes NaN start and end vectors", () => {
     sv.edicts[0].v.solid = SOLID_BSP;
     sv.edicts[0].v.movetype = MOVETYPE_PUSH;
     sv.edicts[0].v.modelindex = 1;
-    svClearWorld();
+    svClearWorld(sv.world);
 
     const gf = qcvm.prGlobalsFloat;
 
@@ -924,7 +924,7 @@ Deno.test("PF_traceline zeroes NaN start and end vectors", () => {
     sv.maxEdicts = oldMaxEdicts;
     sv.models = oldModels;
     sv.worldmodel = oldWorldmodel;
-    svClearWorld();
+    svClearWorld(sv.world);
     restore();
   }
 });
@@ -1097,7 +1097,7 @@ function setmodel(name, models) {
     sv.models = [null, worldmodel, ...Object.values(models)];
     sv.worldmodel = worldmodel;
     serverContext.sv = sv;
-    svClearWorld();
+    svClearWorld(sv.world);
     prSetStringsData(new TextEncoder().encode("\0" + name + "\0"));
 
     qcvm.prGlobalsInt[OFS_PARM0] = 1;
@@ -1113,7 +1113,7 @@ function setmodel(name, models) {
     sv.models = oldModels;
     sv.modelPrecache = oldPrecache;
     sv.worldmodel = oldWorldmodel;
-    svClearWorld();
+    svClearWorld(sv.world);
     restore();
   }
 }
@@ -1481,7 +1481,7 @@ Deno.test("tracetoss follows the toss path and leaves a fraction of 0", () => {
     sv.edicts[0].v.solid = SOLID_BSP;
     sv.edicts[0].v.movetype = MOVETYPE_PUSH;
     sv.edicts[0].v.modelindex = 1;
-    svClearWorld();
+    svClearWorld(sv.world);
     sv.edicts[1].v.velocity.set([100, 0, 0]);
 
     qcvm.prGlobalsInt[OFS_PARM0] = prEdictToProg(sv.edicts[1]);
@@ -1504,7 +1504,7 @@ Deno.test("tracetoss follows the toss path and leaves a fraction of 0", () => {
     sv.maxEdicts = oldMaxEdicts;
     sv.models = oldModels;
     sv.worldmodel = oldWorldmodel;
-    svClearWorld();
+    svClearWorld(sv.world);
     restore();
   }
 });

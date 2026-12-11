@@ -64,7 +64,7 @@ async function withPlayers(fn) {
     ent.v.maxs.set([16, 16, 32]);
     ent.v.size.set([32, 32, 56]);
     ent.v.origin.set(origin);
-    s.svLinkEdict(ent, false);
+    s.svLinkEdict(sv.world, ent, false);
   };
   const then = [start[0] + AHEAD, start[1], start[2]];
   const now = [start[0] + AHEAD, start[1] + SIDESTEP, start[2]];
@@ -79,6 +79,7 @@ async function withPlayers(fn) {
     // the world leaves both places open to the shooter
     for (const end of [then, now]) {
       const tr = s.svMove(
+        sv.world,
         start,
         [0, 0, 0],
         [0, 0, 0],
@@ -109,7 +110,7 @@ async function withPlayers(fn) {
       svs.clients[i].spawned = saved[i].spawned;
       const ent = sv.edicts[i + 1];
       ent.v.solid = s.SOLID_NOT;
-      s.svLinkEdict(ent, false);
+      s.svLinkEdict(sv.world, ent, false);
     }
   }
 }

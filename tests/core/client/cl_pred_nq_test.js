@@ -214,7 +214,7 @@ let worldmodel = dryWorld;
 const worldEdict = new Edict(0, 106);
 worldEdict.v.solid = SOLID_BSP;
 
-function testSV_Move(start, mins, maxs, end) {
+function testSV_Move(_world, start, mins, maxs, end) {
   const point = mins[0] === 0 && mins[1] === 0 && mins[2] === 0 &&
     maxs[0] === 0 && maxs[1] === 0 && maxs[2] === 0;
   const hull = worldmodel.hulls[point ? 0 : 1];
@@ -230,7 +230,7 @@ function testSV_Move(start, mins, maxs, end) {
   return trace;
 }
 
-function testSV_PointContents(p) {
+function testSV_PointContents(_world, p) {
   let num = 0;
   while (num >= 0) {
     const hull = worldmodel.hulls[0];
@@ -242,8 +242,14 @@ function testSV_PointContents(p) {
   return num;
 }
 
-function testSV_TestEntityPosition(ent) {
-  const trace = testSV_Move(ent.v.origin, ent.v.mins, ent.v.maxs, ent.v.origin);
+function testSV_TestEntityPosition(world, ent) {
+  const trace = testSV_Move(
+    world,
+    ent.v.origin,
+    ent.v.mins,
+    ent.v.maxs,
+    ent.v.origin,
+  );
   return trace.startsolid ? worldEdict : null;
 }
 
@@ -345,7 +351,7 @@ function qcCheckWaterJump(ent) {
   for (let i = 0; i < 3; i++) {
     _qc_end[i] = _qc_start[i] + f32(_qc_forward[i] * 24);
   }
-  let trace = testSV_Move(_qc_start, vec3Origin, vec3Origin, _qc_end);
+  let trace = testSV_Move(null, _qc_start, vec3Origin, vec3Origin, _qc_end);
   if (f32(trace.fraction) < 1) {
     // solid at waist
     _qc_start[2] = f32(_qc_start[2] + ent.v.maxs[2]) - 8;
@@ -353,7 +359,7 @@ function qcCheckWaterJump(ent) {
       _qc_end[i] = _qc_start[i] + f32(_qc_forward[i] * 24);
       ent.v.movedir[i] = trace.plane.normal[i] * -50;
     }
-    trace = testSV_Move(_qc_start, vec3Origin, vec3Origin, _qc_end);
+    trace = testSV_Move(null, _qc_start, vec3Origin, vec3Origin, _qc_end);
     if (f32(trace.fraction) === 1) {
       // open at eye level
       ent.v.flags |= FL_WATERJUMP;
