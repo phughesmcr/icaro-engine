@@ -1,0 +1,75 @@
+# Server
+
+The server frame, entity physics and movement, player think, world collision,
+and the host commands that load, save and change maps.
+
+## In the code
+
+- `src/core/server/`: `sv_main.ts`, `sv_phys.ts`, `sv_move.ts`, `sv_user.ts`,
+  `sv_send.ts`, `world.ts`.
+- `src/core/host/`: `host.ts` (the frame), `host_cmd.ts`.
+- Hosts: `server/` (Deno), `src/app/server_worker.ts` (the browser's local
+  server), `src/app/headless_host.ts`.
+- Tests: `tests/core/server/`, `tests/core/host/`.
+
+## References
+
+`WinQuake/sv_*.c`, `world.c` and `host*.c`, with fixes and limits from
+QuakeSpasm and Ironwail and physics extensions from Quakespasm-Spiked. The
+server runs NetQuake physics.
+
+## Features
+
+| Feature | From | Status | Notes / PR |
+| --- | --- | --- | --- |
+| Local server in a Worker | Icaro | done | #898; [design](../design/server-worker.md) |
+| Autosave, and loading it on death | IW | done | #467 |
+| `MOVETYPE_FOLLOW`, `SOLID_CORPSE`, `.customphysics`, skin contents | QSS, FTE | done | #849, #847, #858, #876 |
+| Physics fix cvars (`sv_gameplayfix_spawnbeforethinks`, `_bouncedownslopes`) | QSS | done | #854 |
+| Per-client entity visibility fields | QSS, FTE | partial | #867; a `viewmodelforclient` entity isn't drawn on its view (N25) |
+| More than 16 player slots | QSS | partial | the client reads 255 (#913); the server hosts 16 |
+| Clipping against rotated brush models | QSS, FTE | missing | so `checkextension` says no to `DP_SV_ROTATINGBMODEL` |
+| 2021 rerelease saves (version 6) | IW | missing | only version 5 loads; the rest of a version 6 file hasn't been compared |
+| `sv_netsort`: nearest entities first past the client's cap | IW | missing | |
+| `map_checks` | IW | missing | |
+| `sv_gameplayfix_elevators` | IW | missing | the lift is blocked instead of nudging its rider up |
+| Level titles in the `maps` command's list | IW | missing | the Maps menu takes titles from the game module |
+| `maps <gamedir>` and `maps_mod` | QS | missing | |
+| `sv_nqplayerphysics`, `sv_airaccelerate`, `pm_bunny*`, `pm_slidefix` | QSS, FTE | missing | id's QuakeWorld has `sv_airaccelerate` |
+| `sv_gameplayfix_stepdown`, `_trappedwithin`, `_multiplethinks`, `_honest_tracelines` | FTE | missing | |
+| `EXT_DIMENSION_*` visibility layers | FTE | missing | |
+| Spawning entities from external BSPs | FTE | missing | |
+
+## Open issues
+
+- Version 5 saves haven't been exchanged with QuakeSpasm or Ironwail, and
+  saves in browser storage haven't been tried. (unchecked)
+- The `sv_user.c` movement functions, `SV_movestep`, `kill`, `pause`, `status`
+  and `color` were audited from memory of the C, not against its source.
+
+## Decisions
+
+- `sys_ticrate` defaults to 1/60; id, QuakeSpasm and Ironwail use 0.05 (#790).
+- `sv_aim` defaults to 1, so vertical autoaim is off, as in QuakeSpasm and
+  Ironwail (D2, #806).
+- `sv_altnoclip` defaults to 0; QuakeSpasm and Ironwail use 1.
+- A pusher rotates only when the progs asked `checkextension` for
+  `DP_SV_ROTATINGBMODEL`, as in Quakespasm-Spiked (D9, #806). id never rotates
+  one; FTEQW rotates any, except under the rerelease's progs.
+- One QuakeC mistake doesn't end a room where id calls `Sys_Error`: any
+  movetype clips with brush hulls, a `SOLID_BSP` without a brush model clips
+  as its box, and an entity with an unknown movetype sits out the frame.
+- `SV_WalkMove` tests the walker's own water jump, as Quakespasm-Spiked does;
+  id tests the last client that ran.
+- `SV_PushMove` restores the pusher's own `solid`; id sets `SOLID_BSP`.
+- A hull trace with a non-finite end stops at its start instead of looping
+  forever (#778).
+- Collision and PVS ignore an entity's `.scale`, as in the references.
+- As in the references: clipnode children aren't checked for range or cycles,
+  so a cyclic hull hangs, and the physics loop fixes the entity count before it
+  runs.
+
+## Design notes
+
+[server-worker](../design/server-worker.md);
+[engine-interfaces](../design/engine-interfaces.md) §6 (the `ServerContext`).

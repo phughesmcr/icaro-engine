@@ -1,0 +1,76 @@
+# Client
+
+Client state, server message parsing, input and key bindings, the view, the
+screen, the HUD, menus and demos. Drawing the world is the renderer's, and
+client QuakeC is on [quakec](quakec.md).
+
+## In the code
+
+- `src/core/client/`: `cl_*.ts`, `view.ts`, `chase.ts`, and QuakeWorld's
+  `pmove.ts` and `cl_pred.ts`.
+- `src/core/keys/`, `src/core/host/client_host.ts`,
+  `src/core/draw/gl_screen.ts`.
+- `src/games/quake/` (status bars, HUD, menu skins), `src/games/shared/`
+  (`menu/`, `cl_tent.ts`).
+- Tests: `tests/core/client/`, `tests/core/host/`, `tests/games/`.
+
+## References
+
+`WinQuake/cl_*.c`, `view.c`, `keys.c`, `menu.c` and `sbar.c`, with
+QuakeSpasm's and Ironwail's additions; the modern HUD and menus are
+Ironwail's. Prediction is `QW/client/pmove.c` and `cl_pred.c`.
+
+## Features
+
+| Feature | From | Status | Notes / PR |
+| --- | --- | --- | --- |
+| Draw every frame on fast displays (`host_maxfps` 250) | QS, IW | done | #279 |
+| Zoom and `freelook` | IW | done | #476; `z` is `+zoom` (#505) |
+| Modern HUD (`hudstyle` 1 and 2) | IW | done | |
+| Chase camera that stops at walls | IW | done | |
+| Gun offsets (`cl_gun_x`, `_y`, `_z`) and `tracepos` | IW | done | #866 |
+| 20 save slots in the menus | QS, IW | done | #819 |
+| Demo pause, and `record` while connected | QS, IW | done | #863 |
+| The references' key names | QS, IW | done | #869 |
+| D-pad keys and the Alt modifier row | IW | done | #906, #911 |
+| Demo speed and rewind (`demospeed`, its keys and on-screen controls) | IW | missing | demos play forward at 1x |
+| Menu cvars | IW | partial | `ui_mouse` only; no `ui_live_preview`, `ui_mouse_sound`, `ui_sound_throttle` or `ui_search_timeout` |
+| `fov_adapt` | QS, IW | missing | Hor+ always applies |
+| Spectator cameras (`cl_cam.c`) and spectator movement | id | later | `pmove.ts` has `spectatorMove`; no caller asks for it |
+| In-game reduced motion, captions and colour-blind aids | Icaro | missing | only the intro page honours reduced motion |
+
+## Open issues
+
+- `chase_right` moves the chase camera the opposite way from QuakeSpasm and
+  Ironwail: `chase.ts` has id's sign.
+- `ctfscores`, which CTF maps send, is an unknown command. FTEQW has it and
+  Ironwail doesn't; whether to make it a no-op or a scoreboard is undecided.
+- In XR the HUD upload cost is unmeasured, and the view model without a tracked
+  controller was left as it is. (unchecked)
+- Playback of demos recorded in a browser hasn't been tried. (unchecked)
+- The fidelity audit didn't cover the mission-pack HUDs, most of `cl_pred.c`
+  and `menu.c`, gamma or pitch drift.
+
+## Decisions
+
+- Pitch is held to 80 and -70 by default (`cl_maxpitch`, `cl_minpitch`), as in
+  id; QuakeSpasm and Ironwail default to 90 and -90.
+- `cl_alwaysrun` defaults to 0, as in QuakeSpasm; Ironwail has 1.
+- `r_viewmodel_quake` defaults to 1 (QuakeSpasm and Ironwail: 0) and
+  `v_gunkick` to 1 (Ironwail: 2), which keep id's view.
+- Unlike id: `cl_bobcycle 0` turns bob off, sky brushes don't tint the view,
+  and stair steps aren't smoothed in noclip.
+- `svc_cdtrack 0` stops the music (D5).
+- `clc_move` always sends 16-bit angles, where id sends 8-bit ones.
+- A bad server message is a `Host_Error` where C calls `Sys_Error`, and
+  `svc_setview` is bounds-checked.
+- The quit prompt is YES / NO, for gamepads and touch, without id's messages.
+- The Setup menu has no Hostname row: a room takes `cl_name` as its host
+  name.
+- `cl_crossx`, `cl_crossy` and the software renderer's screen code are not
+  ported; GLQuake doesn't use the cvars either.
+
+## Design notes
+
+[engine-interfaces](../design/engine-interfaces.md) §2.1, §2.2 and §2.6 (what
+the client hands the renderer, and fog state).

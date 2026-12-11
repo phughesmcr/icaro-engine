@@ -1,0 +1,94 @@
+# QuakeC
+
+The progs VM (the interpreter, edicts and `progs.dat`), the builtins, the QC
+extensions, and the client's second VM for CSQC.
+
+## In the code
+
+- `src/core/progs/`: `pr_exec.ts`, `pr_edict.ts`, `pr_builtins.ts` (builtins
+  both VMs use, and `checkextension`).
+- `src/core/server/`: `pr_cmds.ts`, `pr_files.ts`, `pr_particles.ts`,
+  `pr_surfaces.ts`, `progdefs.ts`.
+- `src/core/client/cl_csqc.ts`: the CSQC HUD.
+- Tests: `tests/core/progs/`, `tests/core/server/pr_*`,
+  `tests/core/client/csqc_test.js`.
+
+## References
+
+`WinQuake/pr_*.c`; extension builtins and `checkextension` as
+Quakespasm-Spiked's `pr_ext.c`; the CSQC HUD as Ironwail's; `ftos` and `vtos`
+as FTEQW's.
+
+## Features
+
+| Feature | From | Status | Notes / PR |
+| --- | --- | --- | --- |
+| id's opcodes and builtins | id | done | |
+| Ironwail's extension builtins | IW | done | #255 |
+| `checkextension` answers | QSS | partial | #808; no to `EXT_CSQC`, `DP_QC_TOKENIZE_CONSOLE` and names with unported builtins |
+| String, cvar and maths builtins; `FRIK_FILE` | QSS | done | #857, #861 |
+| Surface queries (`DP_QC_GETSURFACE`) | QSS, FTE | done | #864 |
+| `spawnfunc_<classname>` | QSS, FTE | done | #816 |
+| `.button3` to `.button8`, `.movement` | QSS, FTE | done | #873 |
+| `EndFrame` | QSS, FTE | done | #877 |
+| Particle effect, rain and snow builtins in the server's progs | QSS, FTE | done | #878, #892 |
+| CSQC HUD | IW | done | #510, #521 |
+| MenuQC | QSS, FTE | missing | |
+| Precache or `setmodel` during play | QSS, FTE | partial | a name already precached works (#871); a new one ends the map (N4) |
+| `tracebox`, and `traceline`'s extra `MOVE_*` flags and forms | QSS, FTE | missing | `traceline` takes id's four arguments; the flags are FTE's |
+| `findfloat`, `findchain`, `findflags`, `copyentity` | QSS, FTE | missing | also FTE's `findradius_list` |
+| `bitshift`, `whichpack`, `search_begin`, string buffers (`buf_*`) | QSS, FTE | missing | |
+| `te_*` temp entity builtins, other than rain and snow | QSS, FTE | missing | |
+| `multicast`, `registercvar`, `forceinfokey`, `globalstat` | QSS, FTE | missing | id's QuakeWorld has `multicast` |
+| `checkbuiltin`, `builtin_find` | QSS, FTE | missing | |
+| `uri_get`, `digest_hex`, `isbackbuffered` | QSS, FTE | missing | |
+| `addprogs`, `externcall`, `sleep`, `fork`, `abort` | FTE | missing | |
+| `skel_*`, `shaderforname`, RGB `lightstyle` | FTE | missing | |
+| `calltimeofday`, `stuffcmdflags`, `pointcontentsmask` | FTE | missing | |
+| `SV_PausedTic` | FTE | missing | |
+| `sv_gameplayfix_random` | IW | missing | `random()` can return 0, which Ironwail's default never does |
+
+## Open issues
+
+- Arcane Dimensions' custom HUDs are refused: its `CSQC_Init` sends
+  `cmd csqcping` before `spawn` clears the player's fields. Typing the command
+  after spawning enables them until the next map. Whether to hold CSQC's
+  commands until signon ends is for the maintainer
+  ([csqc-design](../design/csqc-design-2026-12.md)). (unchecked)
+- Quoth and Copper haven't been run against the current `checkextension`
+  answers. (unchecked)
+
+## Projects
+
+| Project | Status | PR |
+| --- | --- | --- |
+| Full CSQC: the rest of Quakespasm-Spiked's client builtins and entry points, with the view and input functions Arcane Dimensions uses | later | |
+
+It covers `renderscene`, `setproperty`, `getentity`, `getinputstate`,
+`runstandardplayerphysics`, `setattachment`, `getentitytoken`, the particle
+builtins in client progs, and `CSQC_UpdateView`, `CSQC_InputEvent` and
+`CSQC_Parse_*`.
+
+## Decisions
+
+- #80 is `infokey`, as in Quakespasm-Spiked and FTEQW; the rerelease's
+  `finaleFinished` and `localsound` bind by name. Ironwail gives them #79 and
+  #80 (D7, #806).
+- `ftos` and `vtos` print as FTEQW; `pr_brokenfloatconvert 1` brings back id's
+  `%5.1f` (D8, #806).
+- The runaway-loop limit is Quakespasm-Spiked's, not id's 100000 (#809).
+- A broken `progs.dat` or entity string is a `Host_Error`, as in Ironwail,
+  where id calls `Sys_Error`. Bad edict, function and field numbers are QuakeC
+  run errors (#779).
+- `remove` refuses the world and client entities, as FTEQW does (#785).
+- `traceline` zeroes NaN vectors and `lightstyle` ignores an out-of-range
+  style, as QuakeSpasm and Ironwail do.
+- `clientstat` refuses strings, as QuakeSpasm, Quakespasm-Spiked and Ironwail
+  do, though Arcane Dimensions asks for them.
+- `SV_RunClientCommand` and `SV_PlayerPhysics` aren't called, and the temporary
+  string ring stays, both as QuakeSpasm (#882).
+
+## Design notes
+
+[csqc-design](../design/csqc-design-2026-12.md): the HUD set, the second VM and
+what a remote server may make a client load.
