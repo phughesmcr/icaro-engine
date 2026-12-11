@@ -47,7 +47,7 @@ Ironwail's. Prediction is `QW/client/pmove.c` and `cl_pred.c`.
   controller was left as it is. (unchecked)
 - Playback of demos recorded in a browser hasn't been tried. (unchecked)
 - The fidelity audit didn't cover the mission-pack HUDs, most of `cl_pred.c`
-  and `menu.c`, gamma or pitch drift.
+  and `menu.c`, gamma, pitch drift or `V_RestoreAngles` at intermission.
 
 ## Decisions
 

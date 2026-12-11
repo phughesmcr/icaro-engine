@@ -56,8 +56,20 @@ Spectators are on [client](client.md), the 16-player limit on
   explained.
 - A client sees only its own packet loss. Loss toward the server, and other
   players' loss, need a protocol change.
-- TURN: no usage alerts and no Turnstile check on joining; a forged `Origin`
-  gets through.
+- TURN: credentials are minted for each host, join and renewal rather than one
+  per session; there are no usage alerts and no Turnstile check on joining; and
+  a forged `Origin` gets through.
+- With the server on the page (`host_serverworker 0`), the hidden-tab ticks
+  don't run while the host is in WebXR, and a shown host stalled by real window
+  occlusion hasn't been tried. (unchecked)
+- A joiner that gives up or never says hello holds one of the host's 8
+  handshaking slots for up to 25 s (#329), so a flood blocks new joiners.
+- How often connections need TURN is unknown, the bandwidth figures are
+  estimates, and the escape message's 4 extra bytes are unmeasured. (unchecked)
+- Snapshots to joiners at the host's rate, up to 72 Hz, haven't been
+  play-tested. (unchecked)
+- Whether every single-player start path runs `maxplayers 1` hasn't been
+  checked. (unchecked)
 - The lobby's per-minute limits are approximate: the Durable Object's reset
   when it hibernates and Cloudflare's count per location. A WAF rule is an
   optional dashboard step.
@@ -69,11 +81,16 @@ Spectators are on [client](client.md), the 16-player limit on
 - No WebTransport, WebRTC or real network has been measured, and the
   [baseline's](../netplay-baseline-2026-12.md) gaps have not been play-tested.
   A phone-and-laptop check passed on 2026-12-05 without numbers. (unchecked)
-- Not tried: a phone host with its tab hidden (measured on desktop Chrome
-  only), Safari data channels, the TURN path in a live room, desktop WebRTC,
-  and recent lobby changes on a deployed lobby. (unchecked)
-- The stuffcmd allowlist and the guest limits haven't been tried in a live
-  room. (unchecked)
+- Not tried: a host with its tab hidden on a phone or in Firefox or Safari
+  (measured on desktop Chrome only), Safari data channels, the TURN path in a
+  live room, desktop WebRTC, and recent lobby changes on a deployed lobby.
+  (unchecked)
+- Also not tried live: unreliable channels on iOS Safari, 64,000-byte messages
+  and loss near the MTU, the Turnstile widget, a full room, and a host
+  frame-loop failure (#314). (unchecked)
+- The stuffcmd allowlist hasn't been tried in a live room, nor have the guest
+  limits against `floodprot`, `say_team`, `tell` or a mod that forces `color`.
+  (unchecked)
 
 ## Projects
 
@@ -83,8 +100,15 @@ Spectators are on [client](client.md), the 16-player limit on
 | The rest of the protocol design: game profiles and delta baselines (migration steps 4 to 6) | later | |
 
 Steps 1 to 3 of [protocol-design](../design/protocol-design.md) are built
-(#274, #278, #288); the hello already carries a profile id. The note ends with
-open questions for the maintainer.
+(#274, #278, #288); the hello already carries a profile id.
+
+Undecided: whether a client may answer the hello with the optional
+capabilities it wants, whether Hexen II is passed through or translated and its
+protocol 19 demos are read, whether to publish the protocol as a standalone
+spec, whether to reclaim opcodes 128 to 255 (recommended: not now), whether a
+demo should skip the rerelease's messages instead of ending on them, and
+whether the netplay harness keeps adding lag at the socket instead of with
+`net_fakelag`.
 
 ## Decisions
 

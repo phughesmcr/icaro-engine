@@ -22,6 +22,7 @@ external skins follow Quakespasm-Spiked.
 | BSP29, MDL, SPR | id | done | |
 | BSP2 and RMQ 2PSB maps | QS, IW | done | |
 | Quake 64 maps | QS | done | #820 |
+| Half-Life BSP30 maps | FTE | missing | |
 | Alias models past QuakeSpasm's limits | IW | done | #813 |
 | Alias bounds from every pose, so `setmodel` gets the real box | IW | done | D4, #806 |
 | 32-bit sprites | QSS | done | #818 |
@@ -42,6 +43,8 @@ external skins follow Quakespasm-Spiked.
   large. (unchecked)
 - BSP2 maps with more than 32767 leafs haven't been checked in a browser;
   2PSB and `RGBLIGHTING` have only synthetic test data. (unchecked)
+- External alias skins haven't been tried with a real replacement skin.
+  (unchecked)
 - Which shipped maps need `LMSHIFT` rather than `RGBLIGHTING` is not known.
   (unchecked)
 
@@ -64,5 +67,4 @@ that needs them.
 
 ## Design notes
 
-[engine-interfaces](../design/engine-interfaces.md) §2.2 and §6 (the model
-uploader).
+[engine-interfaces](../design/engine-interfaces.md) §2.2 (the model uploader).

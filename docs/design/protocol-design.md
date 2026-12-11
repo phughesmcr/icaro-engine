@@ -1,8 +1,6 @@
 # Icaro protocol design
 
-Status: migration steps 1 to 3 are built (PRs #274, #278 and #288); steps 4 to 6
-are design only. Icaro citations are `file:line` on `dev` at `bbcb183`
-(2026-11-26), before step 1, so "Where Icaro is now" describes that commit.
+Built (migration steps 1 to 3; steps 4 to 6 are design only); status and open work: [netplay](../wiki/netplay.md). Full text with history: `git show fe7b366:docs/design/protocol-design.md`.
 
 Reference sources were read at pinned commits. Their citations are
 `repo/path:line` at these commits:
@@ -14,19 +12,13 @@ Reference sources were read at pinned commits. Their citations are
 | `ironwail` | `andrei-drexler/ironwail`     | `3fa96fe3a2119b17c7be4f7b747ea3e7c3c455aa` |
 | `dp`       | `DarkPlacesEngine/DarkPlaces` | `6d754e4372fea51fd97689231ecd2ebcbb4c9ad7` |
 
-The protocol strategy comes from the November audit (PR #251,
-`docs/archive/audit/compat-standard.md` on `agent/audit`), and the engine's direction
-from PR #245 (`docs/vision.md` on `agent/vision-rules`). Neither is on `dev`
-yet.
+Icaro citations are `file:line` on `dev` at `bbcb183` (2026-11-26).
 
 ## Already decided
 
 - Keep `PROTOCOL_ICARO` (1015, `src/core/common/protocol_defs.ts:26`) as the base.
 - Add a capability word to the server hello.
-- Move Icaro's private svcs into a reserved range. Today `svc_playerinfo` 42 is
-  Fitz `svc_spawnbaseline2`, and 47 to 49 are KEX `svc_updatesocial`,
-  `svc_updateplinfo` and `svc_rawprint` (`ironwail/Quake/protocol.h:205`,
-  `:215-217`).
+- Move Icaro's private svcs into a reserved range.
 - The client dispatches per protocol, with readers for NetQuake 15, FitzQuake
   666 and RMQ 999 for other engines' demos. Servers never send 666 or 999.
 - Only Icaro clients and servers talk to each other.
@@ -63,61 +55,6 @@ as Hexen II and custom Icaro games.
 - The client parser becomes a table per (protocol, revision, game profile). 15,
   666 and 999 are tables for other engines' demos. 1015 has one table: the
   client reads only the server's revision.
-
-## Where Icaro is now
-
-- **Hello.** `SV_SendServerinfo` writes `svc_serverinfo`, then `PROTOCOL_ICARO`,
-  then `maxclients`, the game type, the level name, the model list and the sound
-  list (`src/core/server/sv_main.ts`). Nothing describes the features in
-  use.
-- **Client check.** `CL_ParseServerInfo` accepts 15 or 1015 and errors otherwise
-  (`src/core/client/cl_parse.ts`). It then switches coordinate width
-  with `MSG_SetCoord32` (`src/core/client/cl_parse.ts`,
-  `src/core/common/common.ts` at `bbcb183`). Any `maxclients` below 1 is a
-  `Host_Error` (`src/core/client/cl_parse.ts`). `svc_version` repeats
-  the check mid-stream (`src/core/client/cl_parse.ts`).
-- **Dispatch.** One `switch (cmd)` covers both protocols
-  (`src/core/client/cl_parse.ts`), with
-  `cl.protocol === PROTOCOL_ICARO` tests inside the shared parsers (for example
-  `src/core/client/cl_parse.ts`, `:1199-1200`, `:1453-1454`). A command
-  byte with the high bit set is a NetQuake fast update
-  (`src/core/client/cl_parse.ts`).
-- **Private numbers.** `svc_playerinfo` 42 (`src/core/common/protocol_defs.ts:162`),
-  `svc_packetentities` 47, `svc_deltapacketentities` 48 and `svc_serversequence`
-  49 (`src/core/common/protocol_defs.ts:208-210`). There is also `clc_delta` 5
-  (`src/core/common/protocol_defs.ts:212`, repeated in
-  `src/core/server/sv_user.ts`).
-- **KEX numbers already used.** `svc_achievement` 52 and `svc_localsound` 56
-  (`src/core/common/protocol_defs.ts:132`, `:135`) match Ironwail
-  (`ironwail/Quake/protocol.h:221`, `:225`).
-- **Extension room is nearly gone.**
-  - Packet entities use a byte of `PE_*` bits, then a second byte when
-    `PE_MOREBITS` is set. Bits 8 to 14 are taken, so only bit 15 is free
-    (`src/core/common/protocol_defs.ts:220-244`, writer
-    `src/core/server/sv_main.ts`).
-  - `svc_playerinfo` sends its `PF_*` flags as a short
-    (`src/core/server/sv_main.ts`). Bits 0 to 14 are taken, so only
-    bit 15 is free (`src/core/common/protocol_defs.ts:167-186`).
-  - `svc_spawnbaseline2` is sent with a fixed layout: short entity, the three
-    `B_*` bits, short model, short frame, colormap, skin, coords and angles,
-    and alpha
-    (`src/core/server/sv_main.ts`). A new entity field can't get a
-    baseline without a new layout.
-- **The server never sends fast updates.** No `src/core/server/sv_*` file writes
-  `U_SIGNAL` or a command byte with the high bit set. The client's fast-update
-  path is reached only by protocol 15 demos.
-- **Transports.** WebTransport, WebSocket and WebRTC open with an `"ICARO"`
-  hello carrying `WT_PROTOCOL_VERSION` 1 (`src/core/net/net.ts` at `bbcb183`). On
-  a version mismatch the host rejects the client with "Protocol version N not
-  supported (server uses M)" before any game data
-  (`src/platform/browser/net/net_webrtc.ts`; the WebSocket and WebTransport
-  servers do the same). `NET_PROTOCOL_VERSION` and `CCREQ_CONNECT`
-  (`src/core/net/net.ts`, `:26`) are defined but nothing uses them. Loopback
-  games and demos have no transport hello at all.
-- **Demos.** A demo always starts with the signon: `record` while connected
-  heads it with the signon messages the client kept and what has changed
-  since (`src/core/client/cl_demo.ts`). Demos from builds before 1015 stopped playing when 1015
-  arrived (`src/core/common/protocol_defs.ts:24-25`).
 
 ## What other engines do
 
@@ -196,7 +133,7 @@ incomplete.
   - FTE defines them locally in the client, 34 to 53: `svch2_particle2` 34
     through `svch2_soundpos` 53 (`fteqw/engine/client/cl_parse.c:9089-9110`).
   - They overlap Fitz 37 and 40 to 44, KEX 38 and 45 to 53, DP 50 to 53 and QW
-    35 to 53. They also overlap Icaro's 42 and 47 to 49.
+    35 to 53. They also overlap Icaro's pre-versioned 42 and 47 to 49.
   - The demo reader runs an H2 pre-pass, `CLH2_ParseServerSubMessage`
     (`fteqw/engine/client/cl_parse.c:9111`). It falls back to the NetQuake
     switch for anything the pre-pass doesn't take (`:9424-9431`).
@@ -341,7 +278,7 @@ directions.
 
 ### Number mapping
 
-| Message                   | 1015 today | Versioned 1015 | Note                                  |
+| Message                   | Old 1015   | Versioned 1015 | Note                                  |
 | ------------------------- | ---------- | -------------- | ------------------------------------- |
 | `svc_playerinfo`          | 42         | 96             | 42 is Fitz `svc_spawnbaseline2`       |
 | `svc_packetentities`      | 47         | 97             | 47 is KEX `svc_updatesocial`          |
@@ -357,8 +294,6 @@ directions.
 | `svc_localsound`          | 56         | 56             | Quake profile, KEX number             |
 | `clc_delta`               | 5          | 96             | `clc` 96 to 127 are Icaro's           |
 | `clc_icaro_ext`           | (new)      | 127            | Client escape, same layout as the svc |
-
-The renumbered messages keep their payloads. Only the opcode changes.
 
 ### The hello
 
@@ -407,7 +342,7 @@ string  sounds[]...   then a 0 byte
   separately. A capability is one or the other, for good.
 - **Revision 2 has revision 1's layout.** Its `svc_playerinfo` usercmd also
   carries the jump button (`CM_BUTTONS`, bit 2), set while a held button can
-  still act (not yet used on the ground, or swimming). Revision 1 never set it.
+  still act (not yet used on the ground, or swimming).
 - **Revision 3 numbers the moves.** `clc_move` ends with a `short`, the low 16
   bits of the move's sequence, and `svc_moveack` (102, `short`) names the newest
   one the server has read, before `svc_clientdata` (reference:
@@ -436,10 +371,9 @@ string  sounds[]...   then a 0 byte
   at most 0.5 s back, for that move's hitscan traces (`sv_antilag`,
   `src/core/server/sv_antilag.ts`), so a modified client can pick its rewind
   within that window.
-- **Revision 7 gives three signon messages back id's layout.** Revisions 1 to 6
-  widened `svc_spawnbaseline`, `svc_spawnstatic` and `svc_spawnstaticsound` in
-  place, so QuakeC that writes them byte by byte misparsed. Revision 7 reads
-  them as id's (with Icaro's 32-bit coordinates), and the server sends its own
+- **Revision 7 gives three signon messages back id's layout.**
+  `svc_spawnbaseline`, `svc_spawnstatic` and `svc_spawnstaticsound` are read as
+  id's (with Icaro's 32-bit coordinates), and the server sends its own
   as `svc_spawnbaseline2`, `svc_spawnstatic2` and `svc_spawnstaticsound2` (42
   to 44), always with `B_LARGEMODEL`, `B_LARGEFRAME` and `B_ALPHA`, as
   QuakeSpasm's new numbers do.
@@ -452,8 +386,7 @@ string  sounds[]...   then a 0 byte
   coordinates, short model and sound indexes, packet entities, `svc_playerinfo`,
   the SU and SND extension bits, and entity alpha. These are not capabilities.
   The server has no path without them, so a bit for them could only ever be set.
-  The audit suggested turning today's features into bits; this design keeps bits
-  for features the server can turn off.
+  This design keeps bits for features the server can turn off.
 - **No per-client tailoring.** The hello itself goes to each client's own
   message buffer (`src/core/server/sv_main.ts`), but the signon buffers
   that follow it are built once per map and shared by every client
@@ -461,7 +394,7 @@ string  sounds[]...   then a 0 byte
   that changes how signon messages are laid out therefore has to be the same for
   every client, so the stream's capabilities are per server, not per client.
 
-Proposed first allocations (to be confirmed in the PRs that add them):
+Allocations (the required bits are proposed, not built):
 
 | Space    | Bit | Name                  | Meaning                                          |
 | -------- | --- | --------------------- | ------------------------------------------------ |
@@ -657,14 +590,13 @@ adds escape ids from `0x8000`, or registers its own profile id.
 
 ### Transports, loopback and demos
 
-- **Network clients.** `WT_PROTOCOL_VERSION` (`src/core/net/net.ts` at `bbcb183`)
+- **Network clients.** `WT_PROTOCOL_VERSION` (`src/platform/net/net_framing.ts`)
   gates WebTransport, WebSocket and WebRTC before any game data. Bumping it
   turns a stale client (for example a cached PWA joining a newer
   browser-hosted room) away with "Protocol version N not supported"
-  (`src/platform/browser/net/net_webrtc.ts`) before the hello. Revisions 1
-  and 2 bumped it. Revisions 3 and 4 left it alone, as the transport hello
-  didn't change: a stale client is refused by the `svc_serverinfo` revision
-  instead.
+  (`src/platform/browser/net/net_webrtc.ts`) before the hello. After a
+  revision that leaves the transport hello alone, a stale client is refused by
+  the `svc_serverinfo` revision instead.
 - **Loopback and demos.** These have no transport hello. The hello is their only
   source of truth, and the capability check is the backstop for everyone.
 - **Unused constants.** `NET_PROTOCOL_VERSION` and `CCREQ_CONNECT` belong to
@@ -708,51 +640,9 @@ adds escape ids from `0x8000`, or registers its own profile id.
 Each step is one PR. "Wire break" means a client and server from either side of
 the PR can't play together, and a demo recorded before it may stop playing.
 
-1. **Table-driven client dispatch.** No wire break.
-   - Turn the `switch` in `CL_ParseServerMessage` into a handler table per
-     reader.
-   - Replace `MSG_SetCoord32` with a reader's coordinate and angle modes.
-   - 15 and 1015 behave as before; the net bench checksum must not change.
-   - Files: `src/core/client/cl_parse.ts`, `src/core/common/msg.ts`,
-     `src/core/common/msg_io.ts`; tests in `tests/games/shared/protocol_icaro_test.js`.
-2. **666 and 999 demo readers.** Client only, no wire break.
-   - Add the Fitz `U_*`, `B_*` and `PRFL_*` constants.
-   - Add the 666/999 `CL_ParseUpdate`, baseline, static, static-sound and
-     clientdata variants, the `PRFL_*` coordinate and angle modes, and handlers
-     for 37, 40, 41 and 42 to 44.
-   - Files: `src/core/common/protocol_defs.ts`, `src/core/client/cl_parse.ts`,
-     `src/core/common/msg.ts`, `src/core/common/msg_io.ts`, `src/core/draw/gl_fog.ts`
-     (41), `src/render/gl_sky.ts` (37), `src/core/client/view.ts` (40); new
-     tests with hand-built 666 and 999 messages. The audit's finding 1 (PR #251)
-     is this step.
-3. **The versioned hello and the renumber.** Wire break. The hello and the
-   renumber go in together so the wire breaks once.
-   - Write the hello with revision 1, `"quake"` and empty capability words.
-   - Move 42 and 47 to 49 to 96 to 99, and `clc_delta` to 96.
-   - Add `svc_icaro_ext` and `clc_icaro_ext` with the skip rule.
-   - Bump `WT_PROTOCOL_VERSION`.
-   - Files:
-     - `src/core/common/protocol_defs.ts`;
-     - `src/core/server/sv_main.ts` (`SV_SendServerinfo`, the playerinfo,
-       packet-entity and sequence writers);
-     - `src/core/client/cl_parse.ts` (hello reader, revision 1 table);
-     - `src/core/server/sv_user.ts` (its copy of the `clc_*` constants, lines
-       99-105, and the `clc_delta` case at 613);
-     - `src/core/client/cl_input.ts` (`clc_delta`);
-     - `src/platform/net/net_framing.ts` (`WT_PROTOCOL_VERSION`).
-   - Tests that build or read these messages:
-     - `tests/games/shared/protocol_icaro_test.js`
-     - `tests/core/server/sv_signon_test.js`
-     - `tests/core/server/sv_packetentities_test.js`
-     - `tests/core/client/cl_pred_nq_test.js`
-     - `tests/core/client/cl_main_test.js`
-     - `tests/core/client/cl_parse_test.js`
-     - `tests/games/shared/cl_tent_test.js`
-   - Tools:
-     - `tools/room/room_bench.js` checks for `svc_serversequence` (49)
-       in each bot's unreliable messages.
-     - `tools/bench/net_bench.js` prints a checksum of the bytes sent, which
-       changes. Record the new value in the PR.
+1. **Table-driven client dispatch.** No wire break. Built.
+2. **666 and 999 demo readers.** Client only, no wire break. Built.
+3. **The versioned hello and the renumber.** Wire break. Built.
 4. **Game profile registry.** No wire break.
    - Move the Quake-specific tables (game-layer svcs, TEs, stats, clientdata)
      behind a `"quake"` profile object that the reader and the server both look
@@ -776,9 +666,6 @@ the PR can't play together, and a demo recorded before it may stop playing.
    - The game itself (progs, BSP, models, physics, HUD) is far larger, and needs
      its own design.
 
-Steps 2 and 4 build on the tables from step 1, and can go in either order after
-it. Step 3 also comes after step 1, and before step 5.
-
 ## Not verified
 
 - Hexen II facts come only from FTE's code. Raven's Hexen II source and uHexen2
@@ -787,38 +674,5 @@ it. Step 3 also comes after step 1, and before step 5.
   `:9368-9371`).
 - KEX (the 2021 rerelease) was read only through Ironwail's and QSS's
   definitions, not from a KEX server or a rerelease demo.
-- No 666, 999 or Hexen II demo file was parsed. No engine was run.
 - The free range 95 to 127 is free in the four engines read. vkQuake, JoeQuake,
   ezQuake and other ports were not checked.
-- The skip rule for escape messages assumes `MSG_ReadShort` lengths fit inside
-  one message. No measurement was made of how much the 4 extra bytes per escape
-  message cost.
-
-## Open questions for the maintainer
-
-1. **Old 1015 demos.** Decided: no reader for
-   them. Icaro is pre-release, so the client reads only the current revision.
-2. **A client reply.** Should the client be able to answer the hello with the
-   optional capabilities it wants (for example voice), FTE- and QSS-style? That
-   needs per-client data outside the shared signon buffers. The design doesn't
-   need it yet.
-3. **128 to 255.** Icaro's server never sends fast updates, so 1015 could
-   reclaim the high half of the byte. Recommendation: not now. 96 to 127 plus
-   the escape is enough, and a mistake there would be hard to spot.
-4. **Hexen II: pass-through or translation?** This design passes H2 QuakeC
-   writes to the client with an H2 table. FTE translates them on the server into
-   one wire format. Pass-through matches how Icaro works today.
-5. **Protocol 19 demos.** Should the client also read NetQuake-protocol Hexen II
-   demos, as FTE does? Only useful once the H2 profile exists.
-6. **The profile id.** A string (proposed: readable, and custom games can pick
-   one) or a registered number?
-7. **`clc_delta`.** Move it to 96 for one rule in both directions (proposed), or
-   leave it at QW's 5, where nothing collides?
-8. **Delta baseline timing.** Ship the delta baselines with the renumber (one wire
-   break) or separately (smaller PRs, two breaks)? This plan separates them.
-9. **Rerelease svcs in demos.** End the demo on 38, 45 to 51 and 53 to 55, as
-   Ironwail does, or skip them? Skipping needs their payload layouts, which were
-   not read.
-10. **Publishing the standard.** Should the svc tables, the hello and the
-    capability list move to a standalone spec once step 3 lands, for other
-    engines or tools that want to read Icaro demos?
