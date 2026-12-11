@@ -36,6 +36,27 @@ export interface SequencedSocket {
   receiveSequence: number;
   unreliableReceiveSequence: number;
   ackSequence: number;
+  /** nextPacket's copy of the sequencer's unreliableDropped, for showdrop */
+  unreliableSkipped: number;
+}
+
+/**
+ * Told of each packet parseIncoming discards as stale or duplicated, so that
+ * showpackets and showdrop can print it as QW's Netchan_Process does.
+ * net_diag.ts is in core, which this layer can't import.
+ */
+export type StalePacketHandler = (
+  sock: SequencedSocket,
+  sequence: number,
+  reliable: boolean,
+  size: number,
+) => void;
+
+let staleHandler: StalePacketHandler | null = null;
+
+/** Sets the handler netInit gives the stale packets to */
+export function netChannelSetStaleHandler(handler: StalePacketHandler): void {
+  staleHandler = handler;
 }
 
 /** Server-side validation result for a client ICARO hello payload. */
@@ -90,6 +111,7 @@ export function netChannelInitSocketSequence(sock: SequencedSocket): void {
   sock.receiveSequence = -1;
   sock.unreliableReceiveSequence = -1;
   sock.ackSequence = -1;
+  sock.unreliableSkipped = 0;
 }
 
 /** Builds a client hello, length-prefixed for streams or bare for message transports. */
@@ -210,7 +232,7 @@ export class NetChannelSequencer {
   readonly maxPendingMessages: number;
   readonly maxUnreliableRun: number;
   readonly maxQueuedUnreliable: number;
-  /** Unreliables maxQueuedUnreliable has dropped */
+  /** Unreliables dropped or replaced before they were read */
   unreliableDropped = 0;
   peerSequenced = false;
   reliableSequenceValid = false;
@@ -268,6 +290,7 @@ export class NetChannelSequencer {
       for (let i = queue.length - 1; i >= 0 && !queue[i].reliable; i--) {
         if (++run === this.maxUnreliableRun) {
           queue[queue.length - 1].data = data;
+          this.unreliableDropped++;
           return true;
         }
       }
@@ -293,6 +316,7 @@ export class NetChannelSequencer {
     if (!msg.reliable && this.maxUnreliableRun === 1) {
       while (queue.length > 0 && !queue[0].reliable) {
         msg = queue.shift()!;
+        this.unreliableDropped++;
       }
     }
     return msg;
@@ -348,6 +372,7 @@ export class NetChannelSequencer {
         this.reliableSequenceValid &&
         !netChannelIsNewerSequence(sequence, sock.receiveSequence | 0)
       ) {
+        this.stale(sock, sequence, reliable, packet.length);
         return null;
       }
       sock.receiveSequence = sequence;
@@ -360,6 +385,7 @@ export class NetChannelSequencer {
           sock.unreliableReceiveSequence | 0,
         )
       ) {
+        this.stale(sock, sequence, reliable, packet.length);
         return null;
       }
       sock.unreliableReceiveSequence = sequence;
@@ -375,6 +401,16 @@ export class NetChannelSequencer {
     this.hasReceivedSequence = true;
 
     return packet.subarray(WT_PACKET_HEADER_BYTES);
+  }
+
+  private stale(
+    sock: SequencedSocket,
+    sequence: number,
+    reliable: boolean,
+    length: number,
+  ): void {
+    if (staleHandler === null) return;
+    staleHandler(sock, sequence, reliable, length - WT_PACKET_HEADER_BYTES);
   }
 
   /**
@@ -398,6 +434,7 @@ export class NetChannelSequencer {
         msg.reliable,
       );
       if (payload === null) continue;
+      sock.unreliableSkipped = this.unreliableDropped;
       const next = this.next;
       next.reliable = msg.reliable;
       next.payload = payload;

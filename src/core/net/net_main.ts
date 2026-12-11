@@ -21,7 +21,10 @@ import {
   netMessage,
   netRegisterPort,
 } from "../../platform/net/net_framing.ts";
-import { netChannelIsNewerSequence } from "../../platform/net/net_channel.ts";
+import {
+  netChannelIsNewerSequence,
+  netChannelSetStaleHandler,
+} from "../../platform/net/net_channel.ts";
 import {
   cbufAddText,
   cmdAddCommand,
@@ -48,6 +51,7 @@ import { netState } from "./net_state.ts";
 import {
   netDiagIncoming,
   netDiagSent,
+  netDiagStale,
   showdrop,
   showpackets,
 } from "./net_diag.ts";
@@ -1740,6 +1744,9 @@ export function netInit(): void {
   cvarRegisterVariable(net_fakeseed);
   cvarRegisterVariable(showpackets);
   cvarRegisterVariable(showdrop);
+  netChannelSetStaleHandler((sock, sequence, reliable, size) =>
+    netDiagStale(sock as NetSocket, sequence, reliable, size)
+  );
 
   cmdAddCommand("slist", netSlistF);
   cmdAddCommand("listen", netListenF);

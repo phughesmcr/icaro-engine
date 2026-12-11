@@ -410,7 +410,7 @@ sees loopback (single player, or a host's own client) or demos.
 | cvar          | default | effect                                                      |
 | ------------- | ------- | ----------------------------------------------------------- |
 | `showpackets` | `0`     | Prints each packet sent (`-->`) and received (`<--`)        |
-| `showdrop`    | `0`     | Prints packets that never arrived, late ones and held ones   |
+| `showdrop`    | `0`     | Prints packets lost, late, held back or dropped unread       |
 | `r_netgraph`  | `0`     | Client only: a graph of the last 256 packets from the server |
 
 In the netgraph each column is a packet the server sent, newest on the right: a
@@ -421,11 +421,11 @@ figures above it are the percentage lost and, if any, held back. The lost one is
 also on your own row of the deathmatch scoreboard, and `ping` prints both.
 
 The loss is server to you only: the protocol carries no figure for the other
-direction or for other players. A packet also counts as lost when the receiver
-read too slowly and the transport dropped it: a client keeps the newest 24
-unreliable messages between two frames, so a stall of over 0.4 s at 60 Hz, or a
-background tab, reads high. A server does that to most moves, so `showdrop` on
-a server isn't a measure of network loss.
+direction or for other players. A packet that arrived but was dropped unread
+isn't loss: a client keeps the newest 24 unreliable messages between two frames,
+so a stall of over 0.4 s at 60 Hz, or a background tab, drops the older ones.
+Those are left out of the figure and the graph, and `showdrop` prints them as
+skipped.
 
 `netstats` (Icaro; not `net_stats`, which counts messages) prints the client's
 netcode metrics, in Quake units: the count, mean, 95th percentile (`p95`) and
