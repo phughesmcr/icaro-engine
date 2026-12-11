@@ -50,7 +50,7 @@ Tags, as in [always-on-hosting.md](../archive/always-on-hosting.md):
    the answer and the ICE candidates between joiner and host.
 3. **Connection:** once the data channels open, the joiner's engine runs the
    usual `ICARO` hello. The host's WebRTC driver hands the new socket to
-   `NET_CheckNewConnections`, and `SV_CheckForNewClients` connects the client as
+   `netCheckNewConnections`, and `svCheckForNewClients` connects the client as
    for any network player [code: `src/core/server/sv_main.ts`].
 4. **During play:** game traffic goes peer to peer, or through TURN when NAT
    blocks a direct path. The lobby only sees the host's heartbeat.
@@ -95,7 +95,7 @@ built. The desktop app is Electron (`desktop/`).
 
 - A C listen server ticks once per host frame. Here that is up to 72 Hz
   (`host_maxfps`), and isolation runs the network at `HOST_NETINTERVAL`, also
-  1/72 s [code: `src/core/host/host.ts`, `Host_UpdateNetInterval`].
+  1/72 s [code: `src/core/host/host.ts`, `hostUpdateNetInterval`].
 - Forcing the server to 20 Hz on the main thread would make the host's own view
   step at 20 Hz, since the host doesn't lerp under `sv.active`. So v1 keeps the
   C's per-frame server tick.
@@ -110,14 +110,14 @@ built. The desktop app is Electron (`desktop/`).
 ## Transport
 
 A new `src/platform/browser/net/net_webrtc.ts` implements both roles: joining as a
-client, and listening as a host. It is registered in `NET_Init` after the
+client, and listening as a host. It is registered in `netInit` after the
 WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
-`src/core/net/net_main.ts` `NET_Init`].
+`src/core/net/net_main.ts` `netInit`].
 
 - **Channels:** each peer connection gets two data channels.
-  - `reliable` (ordered, reliable) carries `QSendMessage`.
+  - `reliable` (ordered, reliable) carries `qSendMessage`.
   - `unreliable` (`ordered: false`, `maxRetransmits: 0`) carries
-    `SendUnreliableMessage`.
+    `sendUnreliableMessage`.
 
   This mirrors WebTransport's stream and datagrams.
 - **Framing:** one data-channel message is one game packet, with no length
@@ -127,7 +127,7 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
   - The `ICARO` hello and the handshake reply go first, on the reliable channel,
     as `net_websocket.js` sends them.
 - **Datagram size:** set `sock.maxdatagram` to 1,191 bytes (1,200 less the
-  9-byte packet header). `SV_ClientDatagramSize` clamps it to 1,024–1,400
+  9-byte packet header). `svClientDatagramSize` clamps it to 1,024–1,400
   [code].
   - An unreliable message bigger than the path MTU (about 1,200 bytes of payload
     after DTLS and SCTP) gets fragmented. Losing one fragment then loses the
@@ -135,13 +135,13 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
   - `sctp.maxMessageSize` (reportedly at least 64 KiB in current browsers
     [unverified]; the spike records it) is no guide for unreliable messages.
 - **Address:** `sock.address` is a synthetic peer id such as `rtc:peer7`, not a
-  room code. It must never be `LOCAL`, which `SV_ClientDatagramSize` treats as
+  room code. It must never be `LOCAL`, which `svClientDatagramSize` treats as
   loopback [code].
-- **Selection:** `NET_Connect` takes a new `rtc:<ROOMCODE>` host form, next to
+- **Selection:** `netConnect` takes a new `rtc:<ROOMCODE>` host form, next to
   its WebTransport and WebSocket branches [code: `src/core/net/net_main.ts`
-  `NET_Connect`].
+  `netConnect`].
 - **Server-side slots:** the host driver allocates through
-  `NET_NewQSocket(driver, pending)`, counting its own pending peers as the server
+  `netNewQSocket(driver, pending)`, counting its own pending peers as the server
   drivers do, so slots aren't oversubscribed [code: `server/game_server.ts`
   socket allocators].
 - **Untrusted peers:**
@@ -236,7 +236,7 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
   hostName, options }`. A
   Deno room's record has no `transport`: the client treats `transport: 'rtc'` as
   browser-hosted and uses the page's own transport otherwise. An 8-character
-  room code also selects WebRTC (`NET_LobbyJoinURL`).
+  room code also selects WebRTC (`netLobbyJoinURL`).
   - The DO lobby lists browser-hosted rooms. The Deno lobby lists its own rooms
     and, through the shared module, any browser-hosted rooms registered with it.
   - The two lobbies don't share a room table. A deployment points its
@@ -323,7 +323,7 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
 ## Listen-server rules
 
 - **Player limit:** the client slots are allocated once, at start-up, by
-  `Host_FindMaxClients`. In the C, `-listen [n]` sets `maxclients` and the slot
+  `hostFindMaxClients`. In the C, `-listen [n]` sets `maxclients` and the slot
   count to `n` (8 if omitted, capped at `MAX_SCOREBOARD`) and sets
   `deathmatch 1` [C: `WinQuake/host.c`]. The port restores that, and `main.js`
   passes `?listen=N` as `-listen N` [code: `src/core/host/host.ts`,
@@ -331,7 +331,7 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
   - The listen flag changes start-up defaults (`maxclients` N, `deathmatch 1`).
     Single player still works, because the menu's new game runs `maxplayers 1`,
     which drops `listen` and sets `deathmatch 0` [code:
-    `src/games/quake/menu.ts`, `MaxPlayers_f` in `src/core/net/net_main.ts`].
+    `src/games/quake/menu.ts`, `maxPlayersF` in `src/core/net/net_main.ts`].
   - Slots can't grow after start-up, so Start Game's _Max players_ is capped at
     `svs.maxclientslimit` [code: `src/games/shared/menu/menu_gameoptions.ts`]. To host more
     players, open the page with `?listen=N`. Loading every page with
@@ -351,21 +351,21 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
   menu then switches to _This browser_, listed. Hosting in the browser needs a
   WebSocket lobby, which a page that isn't local uses by default (a local page
   with both drivers needs `?server=ws://…` or `wss://…`, or `?transport=ws`).
-  `NET_MultiplayerAvailable` counts the WebRTC driver too
+  `netMultiplayerAvailable` counts the WebRTC driver too
   (`tests/core/net/net_main_test.js`).
 - **Reconnect:** `src/core/client/cl_reconnect.ts` retries `rtc:<code>`
   addresses as it does lobby rooms. Each retry joins the room by code through
   the lobby again and offers the host a new peer connection, with no menu page
   on a quiet retry's failure. When the lobby answers "Room not found" (the host
-  has left), `CLR_GiveUp` ends the retries at once with "The host has left the
+  has left), `clrGiveUp` ends the retries at once with "The host has left the
   room"; other lobby errors, "Room is full" included (the host may still hold
   the dropped slot), stay retryable. A graceful host exit still sends
   `svc_disconnect` and ends without retries.
-- **Ending the game:** when the host quits or hits `Host_Error`,
-  `Host_ShutdownServer( false )` runs, as in the C, so joiners get
-  `svc_disconnect`. Then `RTCLobby_ServerShutdown` closes the lobby socket,
+- **Ending the game:** when the host quits or hits `hostError`,
+  `hostShutdownServer( false )` runs, as in the C, so joiners get
+  `svc_disconnect`. Then `rtcLobbyServerShutdown` closes the lobby socket,
   which removes the room [code].
-- **Tab closing:** `pagehide` (`Host_PageHide`) sends the disconnects without
+- **Tab closing:** `pagehide` (`hostPageHide`) sends the disconnects without
   waiting and closes the lobby socket, as the WebSocket driver does for its own
   sockets [code].
   - `pagehide` also fires when a phone switches apps and when a page enters the

@@ -639,7 +639,7 @@ await hostInit(parms, game, clhost);
   three; the implementation lives in `src/render/` (moved there by 2F); `games/`
   reaches the renderer only through the port it is handed.
 - **The headless host passes `null`**, which replaces its
-  `SCR_SetExternals({ V_RenderView: noop })` stub (`headless_host.ts`). It
+  `SCR_SetExternals({ vRenderView: noop })` stub (`headless_host.ts`). It
   still calls `vidInit(…, { headless: true })`, which returns before creating a
   canvas or a three.js renderer.
   - **With no renderer, `scrUpdateScreen` skips `vRenderView` entirely**,
@@ -983,7 +983,7 @@ export interface ClientHost {
   updateAudio(): void; // sUpdate, clDecayLights, cdAudioUpdate
   endLoadingPlaque(): void; // scrEndLoadingPlaque (hostError)
   onServerShutdown(): void; // web-only: a browser-hosted room shut down
-  shutdownClient(): void; // cdAudioShutdown, S_Shutdown, inShutdown, vidShutdown
+  shutdownClient(): void; // cdAudioShutdown, sShutdown, inShutdown, vidShutdown
 
   // cl_main.c and cl_demo.c, for host.c and host_cmd.c
   clDisconnect(): void;

@@ -127,7 +127,7 @@ play-tested these.
    recorded with the sequence the driver sends it with, and each ack is held
    back with the snapshot it came on; the cvar numbers in the table below
    predate the fix). It queues a move above the driver,
-   but `CL_SendMove` records `cls.netcon.sendSequence` before the driver
+   but `clSendMove` records `cls.netcon.sendSequence` before the driver
    advances it, so acks map to newer moves. 4 clients, clean:
 
    | room, impairment | error p95 at lag 0 / 100 / 200 | client ping, ms, at lag 100 |

@@ -53,7 +53,7 @@ without prediction; it predicts since #941.
 
 - Version 5 saves haven't been exchanged with QuakeSpasm or Ironwail, and
   saves in browser storage haven't been tried. (unchecked)
-- The `sv_user.c` movement functions, `SV_movestep`, `kill`, `pause`, `status`
+- The `sv_user.c` movement functions, `svMovestep`, `kill`, `pause`, `status`
   and `color` were audited from memory of the C, not against its source.
 - `sv_nostep` and the water-jump fix weren't compared with the reference
   engines. (unchecked)
@@ -72,9 +72,9 @@ without prediction; it predicts since #941.
 - One QuakeC mistake doesn't end a room where id calls `Sys_Error`: any
   movetype clips with brush hulls, a `SOLID_BSP` without a brush model clips
   as its box, and an entity with an unknown movetype sits out the frame.
-- `SV_WalkMove` tests the walker's own water jump, as Quakespasm-Spiked does;
+- `svWalkMove` tests the walker's own water jump, as Quakespasm-Spiked does;
   id tests the last client that ran.
-- `SV_PushMove` restores the pusher's own `solid`; id sets `SOLID_BSP`.
+- `svPushMove` restores the pusher's own `solid`; id sets `SOLID_BSP`.
 - A hull trace with a non-finite end stops at its start instead of looping
   forever (#778).
 - Collision and PVS ignore an entity's `.scale`, as in the references.
