@@ -169,6 +169,15 @@ export class ParticleType {
   clipCount = 1;
   /** the type this one turns into where it hits the world, or itself */
   clipType: string | null = null;
+  /**
+   * The `stains` key: scales the stain a particle leaves where it hits; a
+   * negative one stains with the particle's own colour. @see FTEQW
+   * engine/client/p_script.c part_type_t.stainonimpact
+   */
+  stainOnImpact = 0;
+  /** `spawnstain`'s radius, and what it adds to the light's multiplier a unit */
+  stainRadius = 0;
+  readonly stainRgb = new Float32Array(3);
   notUnderwater = false;
   /** the contents the two flags look for, `FTECONTENTS_*` bits */
   fluidMask = FTECONTENTS_FLUID;

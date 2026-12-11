@@ -69,8 +69,6 @@ Client QuakeC's particle builtins are on [quakec](quakec.md).
   dropped, and `textures/particles/particlefont` isn't tried.
 - Splat decals that aren't `cdecal` fade from the start and last 20 s less than
   in Quakespasm-Spiked.
-- Decals draw first and particles are grouped by blend, where Quakespasm-Spiked
-  draws type by type, so overlapping effects can composite differently.
 - Trails while paused, particles against water and fog, decal clipping and rain
   on submodels haven't been compared with Quakespasm-Spiked.
 - `r_part_adaptive` doesn't limit id's own particles.
@@ -85,12 +83,14 @@ Client QuakeC's particle builtins are on [quakec](quakec.md).
 
 | Project | Status | PR |
 | --- | --- | --- |
-| Scripted particles as Quakespasm-Spiked's, in full | in progress | #951, #954, #956 |
-| FTE's stains on world surfaces (`r_stains`) | later | |
+| Scripted particles as Quakespasm-Spiked's, in full | in progress | #951, #954, #956, #960, #967, #968, #969 |
+| FTE's stains on world surfaces (`r_stains`) | done | |
 | A deeper pass on Three.js (instanced world and particles, GPU lighting) | later | |
 
-Stains are not in the code: `effectinfo.txt`'s stain keys are ignored.
-Quakespasm-Spiked compiles them out, so FTEQW is the reference.
+Stains follow FTEQW, because Quakespasm-Spiked compiles them out. They are off
+by default (`r_stains 0`); `effectinfo.txt`'s stain keys are ignored, as FTE
+ignores them. On a map without a `.lit` they are coloured if `r_stains` was on
+when it loaded (its lightmaps are then RGB), else grey.
 
 ## Decisions
 

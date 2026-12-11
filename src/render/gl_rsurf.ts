@@ -74,6 +74,7 @@ import {
   rUpdateLightmapUniforms,
   rUpdateSurfaceLightmap,
 } from "./gl_lightmap.ts";
+import { r_stains, wipeStains } from "../core/client/part_stain.ts";
 import { rMirrorChain } from "./gl_mirrorchain.ts";
 import {
   rBuildWorldMeshes,
@@ -889,7 +890,11 @@ export function glBuildLightmaps(): void {
     }
   }
 
-  rSetLightmapFormat(litfile);
+  // a new map's lightmaps carry no stain. With stains on, a map without
+  // colour gets RGB planes, as FTE gives it one, so that they keep theirs
+  wipeStains();
+  const coloured = litfile || r_stains.value > 0;
+  rSetLightmapFormat(coloured);
 
   // build lightmaps for all brush models
   for (let j = 1; j < MAX_MODELS; j++) {
@@ -919,7 +924,7 @@ export function glBuildLightmaps(): void {
     }
   }
 
-  rBuildLightmapPlanes(clRef, litfile);
+  rBuildLightmapPlanes(clRef, coloured);
 
   rUpdateLightmapUniforms();
 
