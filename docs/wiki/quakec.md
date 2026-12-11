@@ -64,15 +64,28 @@ as FTEQW's.
 
 | Project | Status | PR |
 | --- | --- | --- |
-| Full CSQC: the rest of Quakespasm-Spiked's client builtins and entry points, with the view and input functions Arcane Dimensions uses | in progress | #1010 |
+| Full CSQC: every client entry point, global, field and builtin of Quakespasm-Spiked, with FTEQW's and DarkPlaces' where QSS lacks them | in progress | #1010 |
 
-Designed in [csqc-full-design](../design/csqc-full-design.md), as eleven
-PRs: the console and event hooks, the csprogs identity, `CSQC_UpdateView` with
-the engine's scene (which finishes Arcane Dimensions), then client edicts,
-effects, CSQC entity networking, input and prediction, and 2D polygons after
-the `Draw2D` port. Left for later: more than one `renderscene` a frame, FTE's
-scene polygons and skeletal builtins, `getentity`, programs built against FTE's
-or DarkPlaces' CSQC headers, and csprogs download.
+Designed in [csqc-full-design](../design/csqc-full-design.md), whose appendix
+gives each of the three engines' CSQC symbols a PR or a reason. 29 PRs:
+
+- **Arcane Dimensions runs (PRs 1 to 4):** the console and event hooks,
+  `csqcping`, the csprogs identity, and `CSQC_UpdateView` with the engine's
+  scene.
+- **The core (PRs 5 to 10 and 15):** client edicts, effects, CSQC entity
+  networking, input and prediction, and the common builtins.
+- **The rest:**
+  - renderer work: 2D on the GPU, several scenes a frame, 3D over 2D, render
+    targets, fonts, GPU skinning and IQM;
+  - 2D and FTE's 3D polygons, `skel_*` and `deltalisten`;
+  - downloading the server's `csprogs.dat`;
+  - binding writes, files, `uri_get` and `sendpacket`, with rules for a
+    downloaded program;
+  - progs version 7 with FTE's opcodes, and FTE- and DarkPlaces-header
+    programs.
+
+MenuQC is a follow-on project. FTE's editor, physics, navmesh, shader scripts
+and debugger, and `js_run_script`, are open questions for the maintainer.
 
 ## Decisions
 
@@ -98,6 +111,7 @@ or DarkPlaces' CSQC headers, and csprogs download.
 [csqc-design](../design/csqc-design-2026-12.md): the HUD set, the second VM and
 what a remote server may make a client load.
 
-[csqc-full-design](../design/csqc-full-design.md): what Arcane Dimensions and
-Copper call, the stages after the HUD set, the csprogs identity, drawing through
-the renderer port, CSQC entity networking, and the plan of PRs.
+[csqc-full-design](../design/csqc-full-design.md): every CSQC symbol of QSS,
+FTE and DarkPlaces with its PR or reason, the test mods, the csprogs identity
+and download, the renderer work, networking, security by program origin, and
+the plan of PRs.
