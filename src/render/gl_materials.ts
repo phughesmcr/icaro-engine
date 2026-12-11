@@ -83,6 +83,7 @@ import type { ParticleBlend } from "../core/client/part_type.ts";
 
 type FloatUniform = UniformNode<"float", number>;
 type Vec3Uniform = UniformNode<"vec3", THREE.Vector3>;
+type Vec2Uniform = UniformNode<"vec2", THREE.Vector2>;
 type Vec4Uniform = UniformNode<"vec4", THREE.Vector4>;
 type ColorUniform = UniformNode<"color", THREE.Color>;
 type Mat4Uniform = UniformNode<"mat4", THREE.Matrix4>;
@@ -1807,6 +1808,43 @@ export function glCreatePolyBlendMaterial(): MeshBasicNodeMaterial {
   });
   material.lights = false;
   material.userData = { quakeKind: "polyblend" };
+  return material;
+}
+
+/**
+ * The 2D pass's material (gl_draw2d.ts): a page's texels times the vertex
+ * colour, positions in 2D screen pixels placed by uSize, the screen's size.
+ *
+ * Canvas 2D drew sRGB bytes and blended them as they were. This does the same:
+ * the page holds the bytes as they are and the pass draws them to the canvas
+ * with no colour conversion (gl_draw2d.ts), so the blend unit works on the
+ * encoded values, as GLQuake's did.
+ */
+export function glCreateDraw2DMaterial(
+  map: THREE.Texture,
+  uSize: Vec2Uniform,
+): NodeMaterial {
+  const material = new NodeMaterial();
+  material.transparent = true;
+  material.depthTest = false;
+  material.depthWrite = false;
+  material.toneMapped = false;
+  material.fog = false;
+  material.side = THREE.DoubleSide;
+
+  const p = attribute("position", "vec2");
+  material.vertexNode = vec4(
+    p.x.div(uSize.x).mul(2.0).sub(1.0),
+    float(1.0).sub(p.y.div(uSize.y).mul(2.0)),
+    0.0,
+    1.0,
+  );
+
+  const texel: TexNode = texture(map, attribute("uv", "vec2"));
+  const c = texel.mul(attribute("color", "vec4"));
+  material.fragmentNode = c;
+
+  material.userData = { quakeKind: "draw2d" };
   return material;
 }
 
