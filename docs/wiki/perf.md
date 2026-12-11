@@ -31,6 +31,10 @@ What has been measured, and the performance work still open. Each report in
   phone is unmeasured. (unchecked)
 - `demo3`'s map failed to load in one `timedemo` attempt (#326), cause unknown.
   (unchecked)
+- Water draws weren't cut as the world's were: there is a batch per texture,
+  and lit water has one per lightmap block too.
+- The world's texture arrays haven't been checked pixel for pixel with a mirror
+  or a separate `.lit` file. (unchecked)
 
 ## Projects
 
@@ -41,6 +45,7 @@ What has been measured, and the performance work still open. Each report in
 | Smaller heap: the world model's typed-array views | missing | about 11 MB (2026-12-03) |
 | Drop textures' CPU copies after upload | missing | 19 MB native; context loss and `gl_picmip` need them re-read |
 | A GPU time readout | missing | `scr_showfps` has none |
+| Record intro-ready and first-frame times in `deno task perf` | missing | it records only the engine's load marks |
 
 ## Decisions
 

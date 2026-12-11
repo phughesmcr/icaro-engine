@@ -32,7 +32,7 @@ import {
 import { conDPrintf } from "../core/common/con_print.ts";
 import { r_origin, r_refdef, vpn, vright, vup } from "../core/draw/render.ts";
 import { vidState } from "../platform/vid_state.ts";
-import { srgbToLinear } from "./r_part.ts";
+import { rAddLast, srgbToLinear } from "./r_part.ts";
 import { rState } from "./r_state.ts";
 
 /** ParticleSink.particleWeather */
@@ -942,5 +942,6 @@ function show(scene: THREE.Scene, batch: Batch): void {
   upload(batch.position, corners * 3);
   upload(batch.tint, corners * 4);
   upload(batch.uv, corners * 2);
-  if (batch.mesh.parent !== scene) scene.add(batch.mesh);
+  // after this frame's entities, as QSS draws particles
+  rAddLast(scene, batch.mesh);
 }
