@@ -2,7 +2,6 @@
 import { assert, assertEqual, assertNear } from "../../support/assert.js";
 import {
   Edict,
-  prEdictToProg,
   prSetStatements,
   prSetStringsData,
 } from "../../../src/core/progs/progs.ts";
