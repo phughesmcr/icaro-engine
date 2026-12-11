@@ -1576,6 +1576,42 @@ let polyBlendMesh:
   | null = null;
 let polyBlendScene: THREE.Scene | null = null;
 let polyBlendCamera: THREE.OrthographicCamera | null = null;
+// The same material for gl_warmup.ts to compile (a mesh has one parent)
+let polyBlendWarmupMesh: THREE.Mesh | null = null;
+
+/** Creates rPolyBlend's scene, camera and overlay mesh on first use. */
+function rPolyBlendCreate(): void {
+  if (polyBlendScene !== null) {
+    return;
+  }
+  polyBlendScene = new THREE.Scene();
+  polyBlendCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+  const geometry = new THREE.PlaneGeometry(2, 2);
+  // toneMapped: false draws R_PolyBlend's glColor4fv( vBlend ) as is, as
+  // GLQuake does. (The gamma cvar is gl_gamma.ts's pass, which runs after.)
+  const material = glCreatePolyBlendMaterial();
+  polyBlendMesh = new THREE.Mesh(geometry, material);
+  polyBlendScene.add(polyBlendMesh);
+}
+
+/**
+ * A mesh of rPolyBlend's material for gl_warmup.ts to compile with the
+ * level's pipelines, so the first tint (the first dive's liquid tint, the
+ * first damage or pickup flash) doesn't.
+ */
+export function rPolyBlendWarmupMesh(): THREE.Mesh {
+  rPolyBlendCreate();
+  if (polyBlendWarmupMesh === null) {
+    // polyBlendMesh is not null: rPolyBlendCreate made it
+    polyBlendWarmupMesh = new THREE.Mesh(
+      polyBlendMesh!.geometry,
+      polyBlendMesh!.material,
+    );
+    polyBlendWarmupMesh.frustumCulled = false;
+  }
+  return polyBlendWarmupMesh;
+}
 
 /**
  * @see WinQuake/gl_rmain.c R_PolyBlend
@@ -1616,21 +1652,10 @@ export function rPolyBlend(): void {
     return;
   }
 
-  // create overlay geometry on first use
-  if (polyBlendScene == null) {
-    polyBlendScene = new THREE.Scene();
-    polyBlendCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-
-    const geometry = new THREE.PlaneGeometry(2, 2);
-    // toneMapped: false draws R_PolyBlend's glColor4fv( vBlend ) as is, as
-    // GLQuake does. (The gamma cvar is gl_gamma.ts's pass, which runs after.)
-    const material = glCreatePolyBlendMaterial();
-    polyBlendMesh = new THREE.Mesh(geometry, material);
-    polyBlendScene.add(polyBlendMesh);
-  }
+  rPolyBlendCreate();
 
   // update blend color (values are sRGB from Quake's palette, tell Three.js to convert)
-  // polyBlendMesh is not null: created with polyBlendScene above
+  // polyBlendMesh is not null: rPolyBlendCreate made it
   polyBlendMesh!.material.color.setRGB(
     vBlend[0],
     vBlend[1],

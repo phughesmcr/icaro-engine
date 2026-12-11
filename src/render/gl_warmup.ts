@@ -19,7 +19,11 @@ import {
   type RendererLike,
   vidState,
 } from "../platform/vid_state.ts";
-import { rSetupFog, rSpriteMaterial } from "./gl_rmain.ts";
+import {
+  rPolyBlendWarmupMesh,
+  rSetupFog,
+  rSpriteMaterial,
+} from "./gl_rmain.ts";
 import { rWarmupMeshes } from "./gl_rsurf.ts";
 import { rWarpWarmupMesh } from "./gl_screenwarp.ts";
 import { rGetParticleMaterial } from "./r_part.ts";
@@ -116,6 +120,9 @@ function rWarmupExtras(worldmodel: Model, live: FogScene): FogScene {
 
   // the screen warp's material, so the first dive doesn't compile it
   extrasScene.add(rWarpWarmupMesh());
+  // and the view blend's (rPolyBlend), first drawn by the dive's liquid tint
+  // or the first damage or pickup flash
+  extrasScene.add(rPolyBlendWarmupMesh());
 
   const level = rWarmupMeshes(worldmodel);
   for (let i = 0; i < level.length; i++) extrasScene.add(level[i]);

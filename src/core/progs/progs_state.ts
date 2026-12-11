@@ -111,6 +111,7 @@ export interface ExtFields {
   drawmask: number;
   predraw: number;
   customphysics: number;
+  pmove_flags: number;
   tag_entity: number;
   tag_index: number;
 }
@@ -148,6 +149,7 @@ function prNewExtfields(): ExtFields {
     drawmask: -1,
     predraw: -1,
     customphysics: -1,
+    pmove_flags: -1,
     tag_entity: -1,
     tag_index: -1,
   };

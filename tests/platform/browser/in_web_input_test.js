@@ -518,6 +518,43 @@ Deno.test("menu mouse and touch positions reach the menu with the surface size",
   }
 });
 
+// A program that holds the cursor (setcursormode) is told where it is, in the
+// pointer's CSS pixels on the surface, and the game does not look with it
+Deno.test("a client program holding the cursor gets its position on the surface", () => {
+  const calls = [];
+  const saved = {
+    csqcMouse: inputPort.csqcMouse,
+    csqcCursor: inputPort.csqcCursor,
+  };
+  const savedDest = keyState.keyDest;
+  let cursor = true;
+  inputRegisterPort({
+    csqcMouse: (...args) => {
+      calls.push(args);
+      return false;
+    },
+    csqcCursor: () => cursor,
+  });
+  try {
+    withFakeDom((dom) => {
+      keyState.keyDest = input_port_ns.key_game;
+      dom.body.fire("mousemove", makeEvent({ clientX: 100, clientY: 50 }));
+      assertEqual(
+        JSON.stringify(calls),
+        "[[3,100,50,640,480]]",
+        "CSIE_MOUSEABS with the surface's size",
+      );
+      calls.length = 0;
+      cursor = false;
+      dom.body.fire("mousemove", makeEvent({ clientX: 100, clientY: 50 }));
+      assertEqual(calls.length, 0, "nothing once the program lets go");
+    });
+  } finally {
+    inputRegisterPort(saved);
+    keyState.keyDest = savedDest;
+  }
+});
+
 // The sv_autoload 1 prompt comes up over a game, where only the menu overlay
 // delivers a tap on YES / NO
 Deno.test("touch: a yes/no prompt over the game gets the menu overlay", () => {

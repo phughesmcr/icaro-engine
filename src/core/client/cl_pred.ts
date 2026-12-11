@@ -274,6 +274,8 @@ export class Frame {
   declare impulse: number;
   declare sequence: number;
   declare senttime: number;
+  /** cl.time when the command was made: a program's input_servertime */
+  declare servertime: number;
   declare receivedtime: number;
   /**
    * The server time the frame drew other players at (cl_lerp.ts
@@ -301,6 +303,7 @@ export class Frame {
     this.impulse = 0;
     this.sequence = -1; // Absolute client command sequence stored in this slot
     this.senttime = 0; // Time command was sent
+    this.servertime = 0;
     this.receivedtime = -1; // time the ack for this command arrived, or -1 (QW frame_t)
     this.viewtime = -1;
     this.sentAngles = new Float32Array(3);
@@ -642,6 +645,7 @@ export function clStoreCommand(
   senttime: number,
   impulse: number = 0,
   viewtime: number = -1,
+  servertime: number = 0,
 ): number {
   const sequence = outgoingSequence;
   const framenum = outgoingSequence & UPDATE_MASK;
@@ -657,6 +661,7 @@ export function clStoreCommand(
   frame.impulse = impulse;
   frame.sequence = sequence;
   frame.senttime = senttime;
+  frame.servertime = servertime;
   frame.receivedtime = -1; // we haven't gotten a reply yet (QW CL_SendCmd)
   frame.viewtime = viewtime;
   vectorCopy(cmd.angles, frame.sentAngles);
@@ -1603,6 +1608,36 @@ export function clPredictUsercmd(
     const dst = (i === steps - 1) ? to : _splitTemp[i & 1];
     clPredictUsercmdStep(src, dst, cmd, msec, spectator, dead, nq);
     src = dst;
+  }
+}
+
+/**
+ * Runs one move of player physics for a program's entity, the way prediction
+ * runs the view player's: on the world and the solid brush entities of the
+ * last packet, whatever state the entity has. The movetype is pmove's
+ * (PM_MOVETYPE_*); dead entities don't jump or swim up.
+ *
+ * Deviation: the hull is the standard player's, as in prediction. Quakespasm-
+ * Spiked's PF_both_pmove sizes it from the entity's mins and maxs, but the
+ * BSP hulls here are fixed (pmove.ts).
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_both_pmove
+ */
+export function clRunPlayerPhysics(
+  from: PlayerState,
+  to: PlayerState,
+  cmd: PmUsercmd,
+  movetype: number,
+  dead: boolean,
+): void {
+  const oldphysent = pmove.numphysent;
+  const oldmovetype = _clPredmovetype;
+  clSetPhysentsWorld();
+  _clPredmovetype = movetype;
+  try {
+    clPredictUsercmd(from, to, cmd, false, dead);
+  } finally {
+    _clPredmovetype = oldmovetype;
+    pmove.numphysent = oldphysent;
   }
 }
 

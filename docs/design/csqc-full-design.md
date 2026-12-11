@@ -234,7 +234,7 @@ same rule:
 | `CSQC_Parse_Print`, `_CenterPrint`, `_StuffCmd` | `cl_parse.c`                       | `cl_parse.ts` (`svc_print`, `svc_centerprint`, `clParseStuffText`) |
 | `CSQC_Parse_Damage`                             | `view.c V_ParseDamage`             | `view.ts vParseDamage`                                   |
 | `CSQC_InputEvent`                               | `keys.c CSQC_HandleKeyEvent`, `in_sdl.c` | `keys.ts keyEvent`, `in_web.ts`                    |
-| `CSQC_Input_Frame`                              | `cl_main.c CL_SendCmd`             | `cl_main.ts clSendCmd`                                   |
+| `CSQC_Input_Frame`                              | `cl_input.c CL_SendMove`           | `cl_input.ts clSendMove`                                 |
 | `CSQC_Ent_Update`, `_Remove`, `_Spawn`          | `cl_parse.c CLFTE_ParseCSQCEntitiesUpdate` | `cl_csqc_net.ts`, from `cl_parse.ts`, svc 58     |
 
 A refused call does what the engine does without a program: a refused
@@ -673,16 +673,18 @@ number.
   offered: Escape, the console key and the menu's keys, so a program cannot trap
   the player. Mouse and touch events (`CSIE_MOUSEDELTA`, `CSIE_MOUSEABS`) come
   in PR 10 with `setcursormode`.
-- `CSQC_Input_Frame` and `getinputstate` (`cl_main.c CL_SendCmd`,
+- `CSQC_Input_Frame` and `getinputstate` (`cl_input.c CL_SendMove`,
   `PF_cs_getinputstate`): the move is copied into the `input_*` globals, the
   program may change it, and it is copied back before `clSendMove`. Full
   programs only. `getinputstate(seq)` reads Icaro's own move history (the moves
   `clc_move` repeats, revision 5).
-- `runstandardplayerphysics(e)` (`PF_cs_pmove`): Icaro's client predicts with
-  QuakeWorld's `pmove` (`pmove.ts`), not QSS's. The builtin runs `pmove` on the
-  edict's origin, velocity and `pmove_flags` with the current move, so a
-  program's prediction matches the engine's own. A deliberate deviation: QSS
-  runs its NetQuake-shaped `PF_both_pmove`.
+- `runstandardplayerphysics(e)` (`PF_cs_pmove`): the builtin runs the client's
+  own prediction (`clPredictUsercmd`: NetQuake's player physics unless
+  `cl_nqpmove` is 0, then QuakeWorld's `pmove`) on the edict's origin,
+  velocity and `pmove_flags` with the current move, so a program's
+  prediction matches the engine's own. Deviations from QSS's `PF_both_pmove`:
+  the hull is the standard player's (the BSP hulls are fixed), and the
+  program's own entities are not in the way.
 - `setcursormode(1)` releases pointer lock and shows the cursor; it cannot
   take pointer lock back without a user gesture (the browser's rule), so
   `setcursormode(0)` asks on the next click. `setsensitivityscaler` scales
@@ -969,7 +971,7 @@ case in the data folder, so they need synthetic programs (Testing).
 | `addentity`                   | a temp entity per call                       | a stable `Entity` per edict                                | the renderer keeps state on the object                     |
 | `visedicts`                   | grows                                        | fixed capacity                                            | Golden Rule #4                                             |
 | Client edicts                 | `max_edicts` allocated at load               | grown in chunks                                           | memory on low-end devices                                  |
-| `runstandardplayerphysics`    | its NetQuake-shaped pmove                    | QuakeWorld `pmove`                                         | the client's prediction is QW's                            |
+| `runstandardplayerphysics`    | `PM_PlayerMove` with the hull of the entity's box | the client's prediction (`cl_nqpmove`) on the standard hull | the program's prediction matches the engine's; the hulls are fixed |
 | `InputEvent`                  | any key in game                              | never Escape, console or menu keys                        | a program must not trap the player                         |
 | `cmd` from the program        | sent as it is queued                         | held until signon ends (PR 2, Decision 1)                    | AD's `csqcping` must survive `spawn`                       |
 | Download                      | none (FTE downloads to `csprogsvers/`)       | FTE's, over the game connection, cached by hash in IndexedDB (PR 21) | no file system; the cache stays outside the search path |

@@ -32,11 +32,13 @@ import {
   lookstrafe,
 } from "./cl_shared.ts";
 import { clState } from "./cl_state.ts";
+import type { InputCmd } from "./cl_csqc_input.ts";
 import { inMove, inputRegisterPort } from "../../platform/ports/input_port.ts";
 import { netSendUnreliableMessage } from "../net/net_main.ts";
 import {
   clAckedSequences,
   clGetFrame,
+  clGetOutgoingSequence,
   clGetServerSequence,
   clGetValidSequence,
   clMoveAngles,
@@ -67,6 +69,19 @@ const _sendmovePredCmd = {
   sidemove: 0,
   upmove: 0,
   buttons: 0,
+};
+
+// The move a client program's CSQC_Input_Frame sees, and may change
+const _inputFrame: InputCmd = {
+  sequence: 0,
+  servertime: 0,
+  timelength: 0,
+  forwardmove: 0,
+  sidemove: 0,
+  upmove: 0,
+  angles: new Float32Array(3),
+  buttons: 0,
+  impulse: 0,
 };
 
 // Scratch command for clAccumulateCmd; its moves are thrown away
@@ -651,11 +666,9 @@ export function clSendMove(cmd: Usercmd): void {
     button.state &= ~2;
   }
 
-  const impulse = inImpulseNum;
+  let impulse = inImpulseNum;
   inImpulseNum = 0;
 
-  // Store command for client-side prediction (QuakeWorld style)
-  //
   // The move's length is the tick's (with renderer/network isolation;
   // hostNetframetime equals hostFrametime without it), fraction and all:
   // it is sent as a float, which prediction uses as the server reads it;
@@ -665,12 +678,47 @@ export function clSendMove(cmd: Usercmd): void {
   // e.g. a 0.2 s hitch at host_timescale 4. clPredictUsercmd and
   // svRunCmd split long moves and run at most a second of one.
   const msec = hostTiming.hostNetframetime * 1000;
+
+  let forwardmove = cmd.forwardmove;
+  let sidemove = cmd.sidemove;
+  let upmove = cmd.upmove;
+
+  // The client's program sees the move, and what it leaves is sent
+  // (QuakeSpasm-Spiked CL_SendMove runs CSQC_Input_Frame here). Deviation:
+  // QSS sends the view's angles, so a program's change of them is lost; here
+  // they are sent, as FTEQW does.
+  const inputFrame = clState.csqcInputFrame;
+  if (inputFrame !== null) {
+    const f = _inputFrame;
+    f.sequence = clGetOutgoingSequence();
+    f.servertime = cl.time;
+    f.timelength = Math.fround(msec) / 1000;
+    f.forwardmove = forwardmove;
+    f.sidemove = sidemove;
+    f.upmove = upmove;
+    f.angles[0] = angles[0];
+    f.angles[1] = angles[1];
+    f.angles[2] = angles[2];
+    f.buttons = bits;
+    f.impulse = impulse;
+    inputFrame(f);
+    forwardmove = f.forwardmove;
+    sidemove = f.sidemove;
+    upmove = f.upmove;
+    for (let i = 0; i < 3; i++) {
+      _sendmovePredAngles[i] = clQuantizeAngle(f.angles[i]);
+    }
+    bits = f.buttons & 0xff;
+    impulse = f.impulse & 0xff;
+  }
+
+  // Store command for client-side prediction (QuakeWorld style)
   _sendmovePredCmd.msec = Math.fround(msec);
   // what the server's msgReadShort will get back, as QW's usercmd_t holds
   // shorts: msgWriteShort truncates toward zero and keeps 16 bits
-  _sendmovePredCmd.forwardmove = (cmd.forwardmove << 16) >> 16;
-  _sendmovePredCmd.sidemove = (cmd.sidemove << 16) >> 16;
-  _sendmovePredCmd.upmove = (cmd.upmove << 16) >> 16;
+  _sendmovePredCmd.forwardmove = (forwardmove << 16) >> 16;
+  _sendmovePredCmd.sidemove = (sidemove << 16) >> 16;
+  _sendmovePredCmd.upmove = (upmove << 16) >> 16;
   _sendmovePredCmd.buttons = bits;
   // the time the frame on screen drew the other players at
   // (clSendCmd runs before this frame's clLerpUpdate), which the server
@@ -682,6 +730,7 @@ export function clSendMove(cmd: Usercmd): void {
     hostTiming.realtime,
     impulse,
     viewtime,
+    cl.time,
   );
 
   // send the movement message

@@ -350,6 +350,9 @@ export const r_dlightpvs: CvarDesc = {
 const _pvsRows: Uint8Array[] = [];
 const _pvsOrigin: Float32Array[] = [];
 const _pvsWorld: (Model | null)[] = [];
+// The radius the slot's answer was taken at: a light that grows is judged
+// again (its box may reach a water leaf now), one that shrinks keeps it.
+const _pvsRadius = new Float64Array(MAX_DLIGHTS);
 // 1: the row filters (0: the light is unfiltered: solid leaf)
 const _pvsFilters = new Uint8Array(MAX_DLIGHTS);
 for (let i = 0; i < MAX_DLIGHTS; i++) {
@@ -392,6 +395,33 @@ function leafHasWater(leaf: MLeaf): boolean {
 }
 
 /**
+ * Whether a light at `origin` with `radius` reaches a leaf below `node` that
+ * holds a liquid surface (leafHasWater). Walks the nodes as rMarkLights does,
+ * so the leaves tried are the ones the light could mark. Stops at the first.
+ */
+function dlightReachesWater(
+  node: MNode | MLeaf,
+  origin: ArrayLike<number>,
+  radius: number,
+): boolean {
+  while (node.contents >= 0) {
+    const plane = (node as MNode).plane!;
+    const n = plane.normal;
+    const dist = origin[0] * n[0] + origin[1] * n[1] + origin[2] * n[2] -
+      plane.dist;
+    if (dist > radius) node = (node as MNode).children[0]!;
+    else if (dist < -radius) node = (node as MNode).children[1]!;
+    else {
+      if (dlightReachesWater((node as MNode).children[0]!, origin, radius)) {
+        return true;
+      }
+      node = (node as MNode).children[1]!;
+    }
+  }
+  return leafHasWater(node as MLeaf);
+}
+
+/**
  * Whether `r_dlightpvs` applies to `world`: it needs leafs and PVS data, and
  * not `r_novis` (which draws every leaf).
  */
@@ -409,7 +439,9 @@ function dlightPvsApplies(world: Model | null): world is Model {
  * Mod_LeafPVS). A light in a leaf with a liquid surface is unfiltered too: the
  * PVS of a map not vised for transparent water doesn't cross the surface, so a
  * quad glow on a waist-deep player or a rocket bursting over a pool would light
- * only one side (leafHasWater).
+ * only one side (leafHasWater). So is a light whose radius reaches a leaf with
+ * a liquid surface from a dry one (dlightReachesWater), or the surface and
+ * what lies beyond it would stay dark from the light's side.
  */
 export function rDlightPvs(
   slot: number,
@@ -421,11 +453,15 @@ export function rDlightPvs(
   const cached = _pvsOrigin[slot];
   if (
     _pvsWorld[slot] !== world || cached[0] !== origin[0] ||
-    cached[1] !== origin[1] || cached[2] !== origin[2]
+    cached[1] !== origin[1] || cached[2] !== origin[2] ||
+    light.radius > _pvsRadius[slot]
   ) {
     const leaf = modPointInLeaf(origin, world);
     const bytes = (world.numleafs + 7) >> 3;
-    if (leaf === world.leafs![0] || leafHasWater(leaf)) {
+    if (
+      leaf === world.leafs![0] || leafHasWater(leaf) ||
+      dlightReachesWater(world.nodes![0], origin, light.radius)
+    ) {
       _pvsFilters[slot] = 0;
     } else {
       let row = _pvsRows[slot];
@@ -437,6 +473,7 @@ export function rDlightPvs(
     cached[0] = origin[0];
     cached[1] = origin[1];
     cached[2] = origin[2];
+    _pvsRadius[slot] = light.radius;
     _pvsWorld[slot] = world;
   }
   return _pvsFilters[slot] !== 0 ? _pvsRows[slot] : null;
@@ -448,9 +485,10 @@ const _leafProbe = new Float32Array(3);
  * The PVS bit number of the leaf holding `origin` in `world`, for
  * rDlightSeesLeaf; -1 when nothing is filtered (r_dlightpvs 0, r_novis 1,
  * `origin` is inside solid, or its leaf holds a liquid surface: a light on
- * the other side of it would be rejected, leafHasWater). `lift` is how far above `origin` to try again when it is in solid
- * leaf 0, which an entity standing on a floor plane is (pointInLeaf sends a
- * point on a plane to the back): half the model's height, as rAliasLightPoint.
+ * the other side of it would be rejected, leafHasWater). `lift` is how far
+ * above `origin` to try again when it is in solid leaf 0, which an entity
+ * standing on a floor plane is (pointInLeaf sends a point on a plane to the
+ * back): half the model's height, as rAliasLightPoint.
  */
 export function rDlightLeafBit(
   origin: ArrayLike<number>,

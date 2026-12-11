@@ -1070,6 +1070,60 @@ Deno.test("r_dlightpvs marks the far side of a water surface from a light well a
   }
 });
 
+Deno.test("r_dlightpvs leaves a light unfiltered when its radius reaches a water leaf", () => {
+  const oldFrame = rState.rFrameCount;
+  const oldFlashblend = glquake.gl_flashblend.value;
+  const oldPvs = gl_rlight.r_dlightpvs.value;
+  const oldTime = cl.time;
+  const oldWorldmodel = cl.worldmodel;
+  const oldLights = saveLights();
+  try {
+    gl_rlight.r_dlightpvs.value = 1;
+    // the water surface is only in leaf 2 (-x), which dry leaf 1 doesn't see
+    const { world, surfaces } = waterRoomWorld();
+    const dryLeaf = world.leafs[1];
+    dryLeaf.firstmarksurface = [surfaces[0]];
+    dryLeaf.nummarksurfaces = 1;
+    dryLeaf.contents = -1;
+    const light = { origin: new Float32Array([20, 0, 0]), radius: 10 };
+    assertEqual(
+      gl_rlight.rDlightPvs(4, light, world) !== null,
+      true,
+      "short of the water leaf",
+    );
+    // the same slot and origin: a light that grows is judged again
+    light.radius = 50;
+    assertEqual(gl_rlight.rDlightPvs(4, light, world), null, "reaches it");
+    assertEqual(
+      gl_rlight.rDlightSeesLeaf(4, light, world, 1),
+      true,
+      "entity in the water leaf",
+    );
+
+    cl.time = 10;
+    glquake.gl_flashblend.value = 0;
+    for (const l of clDlights) {
+      l.die = 0;
+      l.radius = 0;
+    }
+    clDlights[0].die = 11;
+    clDlights[0].radius = 50;
+    clDlights[0].origin.set([20, 0, 0]);
+    cl.worldmodel = world;
+    rState.rFrameCount = 20;
+    gl_rlight.rPushDlights(clFrame, clWorld);
+    assertEqual(surfaces[0].dlightframe, 21, "dry side");
+    assertEqual(surfaces[1].dlightframe, 21, "water side");
+  } finally {
+    rState.rFrameCount = oldFrame;
+    glquake.gl_flashblend.value = oldFlashblend;
+    gl_rlight.r_dlightpvs.value = oldPvs;
+    cl.time = oldTime;
+    cl.worldmodel = oldWorldmodel;
+    restoreLights(oldLights);
+  }
+});
+
 Deno.test("r_dlightpvs keeps a light off a brush model in the next room", () => {
   const oldFrame = rState.rFrameCount;
   const oldBrushPolys = rState.cBrushPolys;
