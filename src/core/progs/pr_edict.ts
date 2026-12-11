@@ -1131,6 +1131,7 @@ export function prLoadClientProgs(
   ext.drawmask = edFindFieldOffset("drawmask");
   ext.predraw = edFindFieldOffset("predraw");
   ext.customphysics = edFindFieldOffset("customphysics");
+  ext.pmove_flags = edFindFieldOffset("pmove_flags");
   ext.tag_entity = edFindFieldOffset("tag_entity");
   ext.tag_index = edFindFieldOffset("tag_index");
 

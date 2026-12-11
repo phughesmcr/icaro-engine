@@ -1,0 +1,344 @@
+// CSQC's input and player physics (cl_csqc_input.ts): CSQC_Input_Frame
+// changing the move that is sent, getinputstate, runstandardplayerphysics on
+// the client's prediction, the cursor, the look's scale and the mouse's
+// events. The programs are built by synthetic_progs.js and the builtins are
+// called through the client VM's table, as the interpreter does; the engine
+// runs headless.
+
+import { assert, assertEqual } from "../../support/assert.js";
+import { headlessInit, headlessMap } from "../../../src/app/headless_host.ts";
+import { contentGame } from "../../../src/app/client_games.ts";
+import { GD_BASE_MAPS } from "../../../gamedata/game_data.ts";
+import { TD_WithBasePak } from "../../support/test_data.js";
+import { ProgsWriter } from "../../support/synthetic_progs.js";
+import {
+  clLoadCSProgsFrom,
+  clShutdownCSProgs,
+} from "../../../src/core/client/cl_csqc.ts";
+import { clSendMove } from "../../../src/core/client/cl_input.ts";
+import {
+  clGetFrame,
+  clGetOutgoingSequence,
+} from "../../../src/core/client/cl_pred.ts";
+import { cl, cls } from "../../../src/core/client/client.ts";
+import { clIcaro } from "../../../src/core/client/cl_parse.ts";
+import { PROTOCOL_VERSION } from "../../../src/core/common/protocol_defs.ts";
+import { drawGetVirtualWidth } from "../../../src/core/draw/gl_draw.ts";
+import { MAX_NET_DRIVERS, netDrivers } from "../../../src/core/net/net.ts";
+import { inputPort } from "../../../src/platform/ports/input_port.ts";
+import { sv } from "../../../src/core/server/server.ts";
+import { PROGHEADER_CRC } from "../../../src/core/server/progdefs.ts";
+import {
+  FL_ONGROUND,
+  MOVETYPE_NONE,
+  MOVETYPE_WALK,
+} from "../../../src/core/server/server.ts";
+import {
+  ev_float,
+  ev_vector,
+  OFS_PARM0,
+  OFS_RETURN,
+  OP_DONE,
+  OP_RETURN,
+  OP_STORE_F,
+  OP_STORE_V,
+} from "../../../src/core/progs/pr_comp.ts";
+import {
+  prAppendString,
+  prGlobalFloat,
+  prGlobalInt,
+  prGlobalVector,
+  prSetGlobalFloat,
+  prSetGlobalInt,
+} from "../../../src/core/progs/progs.ts";
+import { clQcvm, prSwitchQCVM } from "../../../src/core/progs/progs_state.ts";
+
+await TD_WithBasePak((pak) => headlessInit(contentGame, { pak }));
+await headlessMap(GD_BASE_MAPS.hub);
+
+// builtin numbers, as the program binds them
+const N = {
+  spawn: 14,
+  setcursormode: 343,
+  getinputstate: 345,
+  setsensitivityscaler: 346,
+  runstandardplayerphysics: 347,
+};
+
+const PMOVE_FLAGS = 119; // the program's field, past the stock entvars
+
+/**
+ * Loads a full program: CSQC_Input_Frame sets the move to forward 100, buttons
+ * 5 and impulse 7 and takes note of what it was given; CSQC_InputEvent keeps
+ * its arguments and answers 1.
+ */
+function load() {
+  const w = new ProgsWriter();
+  w.field("pmove_flags", ev_float, PMOVE_FLAGS);
+  const vec = (a, b, c) => {
+    const ofs = w.global(null, 0, 3);
+    w.globals.push({ ofs, float: a }, { ofs: ofs + 1, float: b }, {
+      ofs: ofs + 2,
+      float: c,
+    });
+    return ofs;
+  };
+  const movevalues = w.global("input_movevalues", ev_vector, 3);
+  const buttons = w.global("input_buttons", ev_float, 1);
+  const impulse = w.global("input_impulse", ev_float, 1);
+  const angles = w.global("input_angles", ev_vector, 3);
+  const timelength = w.global("input_timelength", ev_float, 1);
+  const seen = w.global("seen_sequence", ev_float, 1);
+  w.global("input_sequence", ev_float, 1);
+  const seenBy = w.global("input_servertime", ev_float, 1);
+  const clientframe = w.global("clientcommandframe", ev_float, 1);
+  const eventType = w.global("event_type", ev_float, 1);
+  const eventPos = w.global("event_pos", ev_vector, 3);
+  const move = vec(100, 0, 0);
+  const five = w.float(5);
+  const seven = w.float(7);
+  const one = w.float(1);
+  w.function("CSQC_DrawHud", {}, () => [[OP_DONE]]);
+  w.function("CSQC_Input_Frame", {}, () => [
+    [OP_STORE_V, move, movevalues],
+    [OP_STORE_F, five, buttons],
+    [OP_STORE_F, seven, impulse],
+    [OP_STORE_F, clientframe, seen],
+    [OP_STORE_F, seenBy, seenBy],
+    [OP_DONE],
+  ]);
+  w.function("CSQC_InputEvent", {}, () => [
+    [OP_STORE_F, OFS_PARM0, eventType],
+    [OP_STORE_F, OFS_PARM0 + 3, eventPos],
+    [OP_STORE_F, OFS_PARM0 + 6, eventPos + 1],
+    [OP_RETURN, one],
+  ]);
+  const data = w.build({ crc: PROGHEADER_CRC });
+  const saved = [clIcaro.csprogsHash, clIcaro.csprogsSize, cls.demoplayback];
+  const protocol = cl.protocol;
+  // a demo's program is full
+  cls.demoplayback = true;
+  cl.protocol = PROTOCOL_VERSION;
+  try {
+    assert(
+      clLoadCSProgsFrom((f) => f === "csprogs.dat" ? data : null),
+      "the program didn't load",
+    );
+  } finally {
+    [clIcaro.csprogsHash, clIcaro.csprogsSize, cls.demoplayback] = saved;
+    cl.protocol = protocol;
+  }
+  const g = (ofs) => clQcvm.prGlobalsFloat[ofs];
+  return {
+    seenFrame: () => g(seen),
+    eventType: () => g(eventType),
+    eventPos: () => [g(eventPos), g(eventPos + 1)],
+    buttons: () => g(buttons),
+    movevalues: () => g(movevalues),
+    /** the move runstandardplayerphysics runs */
+    setInput: (move, buttonBits, view, seconds) =>
+      inVM(() => {
+        prGlobalVector(movevalues).set(move);
+        clQcvm.prGlobalsFloat[buttons] = buttonBits;
+        prGlobalVector(angles).set(view);
+        clQcvm.prGlobalsFloat[timelength] = seconds;
+      }),
+  };
+}
+
+function inVM(fn) {
+  prSwitchQCVM(clQcvm);
+  try {
+    return fn();
+  } finally {
+    prSwitchQCVM(null);
+  }
+}
+
+/**
+ * Calls builtin num with parms: a number (float), { i } (int or edict) or
+ * { v } (vector). Returns the float and int return values.
+ */
+function bi(num, ...parms) {
+  return inVM(() => {
+    parms.forEach((p, k) => {
+      const ofs = OFS_PARM0 + k * 3;
+      if (typeof p === "number") prSetGlobalFloat(ofs, p);
+      else if ("i" in p) prSetGlobalInt(ofs, p.i);
+      else if ("v" in p) prGlobalVector(ofs).set(p.v);
+      else prSetGlobalInt(ofs, prAppendString(p.s));
+    });
+    clQcvm.prArgc = parms.length;
+    clQcvm.prBuiltins[num]();
+    return { f: prGlobalFloat(OFS_RETURN), i: prGlobalInt(OFS_RETURN) };
+  });
+}
+
+function withProgram(fn) {
+  const program = load();
+  try {
+    return fn(program);
+  } finally {
+    clShutdownCSProgs();
+  }
+}
+
+/** Runs fn(sent) with clSendMove's message caught and no server to receive it */
+function withSendMove(fn) {
+  const DRIVER = MAX_NET_DRIVERS - 1;
+  const oldDriver = netDrivers[DRIVER];
+  const oldNetcon = cls.netcon;
+  const oldDemo = cls.demoplayback;
+  const oldMoves = cl.movemessages;
+  try {
+    netDrivers[DRIVER] = { sendUnreliableMessage: () => 1 };
+    cls.netcon = { driver: DRIVER, disconnected: false, sendSequence: 0 };
+    cls.demoplayback = false;
+    cl.movemessages = 10;
+    fn();
+  } finally {
+    netDrivers[DRIVER] = oldDriver;
+    cls.netcon = oldNetcon;
+    cls.demoplayback = oldDemo;
+    cl.movemessages = oldMoves;
+  }
+}
+
+Deno.test("CSQC_Input_Frame changes the move that is sent and kept for prediction", () =>
+  withProgram((program) =>
+    withSendMove(() => {
+      const seq = clGetOutgoingSequence();
+      clSendMove({ forwardmove: 200, sidemove: -100, upmove: 0 });
+      const frame = clGetFrame(seq);
+      assertEqual(frame.sequence, seq);
+      assertEqual(frame.cmd.forwardmove, 100, "the program's move");
+      assertEqual(frame.cmd.sidemove, 0);
+      assertEqual(frame.cmd.buttons, 5);
+      assertEqual(frame.impulse, 7);
+      assertEqual(frame.servertime, cl.time, "when it was made");
+      assertEqual(program.seenFrame(), seq, "clientcommandframe is its own");
+    })
+  ));
+
+Deno.test("without the program a move goes as it was", () =>
+  withSendMove(() => {
+    const seq = clGetOutgoingSequence();
+    clSendMove({ forwardmove: 200, sidemove: -100, upmove: 3 });
+    const frame = clGetFrame(seq);
+    assertEqual(frame.cmd.forwardmove, 200);
+    assertEqual(frame.cmd.sidemove, -100);
+    assertEqual(frame.cmd.upmove, 3);
+  }));
+
+Deno.test("getinputstate gives a move that was sent, the one in the making, and refuses others", () =>
+  withProgram((program) =>
+    withSendMove(() => {
+      const seq = clGetOutgoingSequence();
+      clSendMove({ forwardmove: 200, sidemove: 0, upmove: 0 });
+      assertEqual(bi(N.getinputstate, seq).f, 1, "a move that was sent");
+      assertEqual(program.buttons(), 5);
+      assertEqual(program.movevalues(), 100);
+      assertEqual(
+        bi(N.getinputstate, clGetOutgoingSequence()).f,
+        1,
+        "the move in the making",
+      );
+      assertEqual(bi(N.getinputstate, seq + 5).f, 0, "one not made yet");
+      assertEqual(bi(N.getinputstate, seq - 70).f, 0, "one long gone");
+    })
+  ));
+
+Deno.test("setsensitivityscaler and setcursormode reach the platform, and go with the program", () => {
+  withProgram(() => {
+    assertEqual(inputPort.csqcSensitivity(), 1);
+    assertEqual(inputPort.csqcCursor(), false);
+    bi(N.setsensitivityscaler, 0.25);
+    bi(N.setcursormode, 1);
+    assertEqual(inputPort.csqcSensitivity(), 0.25);
+    assertEqual(inputPort.csqcCursor(), true);
+    // not a number: the look stays as it was
+    bi(N.setsensitivityscaler, Infinity);
+    assertEqual(inputPort.csqcSensitivity(), 1);
+    bi(N.setcursormode, 0);
+    assertEqual(inputPort.csqcCursor(), false);
+    bi(N.setcursormode, 1);
+  });
+  assertEqual(inputPort.csqcCursor(), false, "gone with the program");
+  assertEqual(inputPort.csqcSensitivity(), 1);
+});
+
+Deno.test("the mouse's events reach CSQC_InputEvent: its move, its cursor in 2D units, and a swallow", () =>
+  withProgram((program) => {
+    assertEqual(inputPort.csqcMouse(2, 5, -3), true, "swallowed");
+    assertEqual(program.eventType(), 2);
+    assertEqual(program.eventPos().join(), "5,-3");
+
+    const width = drawGetVirtualWidth();
+    assertEqual(inputPort.csqcMouse(3, 640, 360, 1280, 720), true);
+    assertEqual(program.eventType(), 3);
+    assertEqual(program.eventPos()[0], width / 2, "in the surface's units");
+  }));
+
+Deno.test("runstandardplayerphysics runs the client's physics on the entity and puts the state back", () =>
+  withProgram((program) => {
+    const start = Float32Array.from(sv.edicts[1].v.origin);
+    start[2] += 120; // in the air
+    const spawned = bi(N.spawn).i;
+    const ed = inVM(() => {
+      const e = clQcvm.edictTable.edicts[spawned];
+      e.v.movetype = MOVETYPE_WALK;
+      e.v.origin.set(start);
+      e.v.velocity.fill(0);
+      e.v.flags = 0;
+      return e;
+    });
+    program.setInput([0, 0, 0], 0, [0, 0, 0], 0.05);
+    for (let i = 0; i < 4; i++) bi(N.runstandardplayerphysics, { i: ed.index });
+    assert(ed.v.velocity[2] < 0, "falls: " + ed.v.velocity[2]);
+    assert(ed.v.origin[2] < start[2], "lower: " + ed.v.origin[2]);
+    assertEqual((ed.v.flags | 0) & FL_ONGROUND, 0, "not on the ground");
+    assertEqual(ed.v.origin[0], start[0], "straight down");
+
+    // fall on to the floor, and stand there
+    for (let i = 0; i < 200; i++) {
+      bi(N.runstandardplayerphysics, { i: ed.index });
+    }
+    assert(((ed.v.flags | 0) & FL_ONGROUND) !== 0, "on the ground");
+    assertEqual(ed.v.velocity[2], 0);
+    assert(ed.v.origin[2] < start[2] - 60, "on the floor");
+
+    // it runs on the move's keys
+    const x = ed.v.origin[0];
+    program.setInput([200, 0, 0], 0, [0, 0, 0], 0.05);
+    for (let i = 0; i < 5; i++) bi(N.runstandardplayerphysics, { i: ed.index });
+    assert(ed.v.origin[0] > x + 1, "runs along x: " + (ed.v.origin[0] - x));
+
+    // other movetypes stay where they are
+    ed.v.movetype = MOVETYPE_NONE;
+    const was = Float32Array.from(ed.v.origin);
+    bi(N.runstandardplayerphysics, { i: ed.index });
+    assertEqual(ed.v.origin.join(), was.join());
+  }));
+
+Deno.test("runstandardplayerphysics keeps a held jump in .pmove_flags", () =>
+  withProgram((program) => {
+    const start = Float32Array.from(sv.edicts[1].v.origin);
+    const spawned = bi(N.spawn).i;
+    const ed = inVM(() => {
+      const e = clQcvm.edictTable.edicts[spawned];
+      e.v.movetype = MOVETYPE_WALK;
+      e.v.origin.set(start);
+      e.v.velocity.fill(0);
+      e.v.flags = FL_ONGROUND;
+      return e;
+    });
+    const flags = () => ed._floatView[PMOVE_FLAGS] | 0;
+    program.setInput([0, 0, 0], 2, [0, 0, 0], 0.05);
+    bi(N.runstandardplayerphysics, { i: ed.index });
+    assert(ed.v.velocity[2] > 0, "jumps: " + ed.v.velocity[2]);
+    assertEqual(flags() & 1, 1, "jump held");
+    // let go
+    program.setInput([0, 0, 0], 0, [0, 0, 0], 0.05);
+    bi(N.runstandardplayerphysics, { i: ed.index });
+    assertEqual(flags() & 1, 0, "jump let go");
+  }));

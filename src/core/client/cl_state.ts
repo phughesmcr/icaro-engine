@@ -14,6 +14,7 @@
 // entity they add.
 
 import type { Renderer } from "../draw/render_port.ts";
+import type { InputCmd } from "./cl_csqc_input.ts";
 
 interface ClState {
   /**
@@ -81,6 +82,12 @@ interface ClState {
    * attenuation, origin, flags); true when the program swallowed the sound.
    * @see Quakespasm-Spiked Quake/cl_parse.c CL_ParseStartSoundPacket
    */
+  /**
+   * Not in C: CSQC_Input_Frame, which sees the move about to be sent and may
+   * change it (cl_input.ts clSendMove).
+   * @see Quakespasm-Spiked Quake/cl_input.c CL_SendMove
+   */
+  csqcInputFrame: ((cmd: InputCmd) => void) | null;
   csqcEventSound:
     | ((
       entnum: number,
@@ -121,6 +128,7 @@ export const clState: ClState = {
   csqcParsePrint: null,
   csqcParseCenterPrint: null,
   csqcParseDamage: null,
+  csqcInputFrame: null,
   csqcEventSound: null,
   csqcParseStuffCmd: null,
   csqcUpdateView: null,
