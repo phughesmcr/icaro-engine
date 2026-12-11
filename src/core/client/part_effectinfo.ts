@@ -8,7 +8,7 @@
 import { comParse } from "../common/common.ts";
 import { createParseState } from "../common/parse_state.ts";
 import { conDPrintf } from "../common/con_print.ts";
-import { ParticleType } from "./part_type.ts";
+import { LEGACY_NAMES, ParticleType } from "./part_type.ts";
 
 /** s1, s2, t1 (bottom), t2 (top) of each of the atlas's 256 pictures */
 export type ParticleFont = Float32Array;
@@ -27,7 +27,8 @@ export function pscriptParseParticleFont(text: string | null): ParticleFont {
     font[i * 4 + 3] = (i >> 3) / 8;
   }
   for (const line of text?.split("\n") ?? []) {
-    const v = line.trim().split(/\s+/).map(Number);
+    // what follows the five numbers, such as a comment, is not read
+    const v = line.trim().split(/\s+/).slice(0, 5).map(Number);
     if (v.length < 5 || v.some(Number.isNaN)) continue;
     const [i, s1, t1, s2, t2] = v;
     if (i < 0 || i > 255) continue;
@@ -102,7 +103,9 @@ function finishBlock(b: Block): void {
     size = 2 * b.stretch;
     t.scaleDelta *= 4 * b.stretch;
   } else {
-    t.stretch = Math.max(b.stretch * 0.04, 0.000001) || 0.05;
+    // 0 is the old default, below it next to nothing
+    const stretch = b.stretch * 0.04;
+    t.stretch = stretch < 0 ? 0.000001 : stretch || 0.05;
     t.minStretch = 0.5;
   }
   // and QSS's scalefactor of 2, taken into the size
@@ -118,6 +121,11 @@ function setVec(out: Float32Array, a: number, b: number, c: number): void {
 
 /** `type`: the shape and blend DarkPlaces gives each particle type */
 function setKind(t: ParticleType, kind: string): void {
+  // C: an unknown type changes nothing, so stays alpha blended
+  if (!KINDS.has(kind)) {
+    conDPrintf("effectinfo type %s not supported\n", kind);
+    return;
+  }
   t.spark = false;
   t.flat = false;
   t.decal = false;
@@ -154,10 +162,54 @@ function setKind(t: ParticleType, kind: string): void {
     case "beam":
       t.beam = true;
       break;
-    default:
-      conDPrintf("effectinfo type %s not supported\n", kind);
   }
 }
+
+const KINDS = new Set([
+  "static",
+  "smoke",
+  "bubble",
+  "alphastatic",
+  "spark",
+  "snow",
+  "blood",
+  "udecal",
+  "decal",
+  "cdecal",
+  "beam",
+]);
+
+/** The values each key takes: with any other number of them C ignores it */
+const VALUES = new Map([
+  ["countabsolute", 1],
+  ["count", 1],
+  ["type", 1],
+  ["tex", 2],
+  ["size", 2],
+  ["sizeincrease", 1],
+  ["color", 2],
+  ["alpha", 3],
+  ["velocityoffset", 3],
+  ["velocityjitter", 3],
+  ["originoffset", 3],
+  ["originjitter", 3],
+  ["gravity", 1],
+  ["bounce", 1],
+  ["airfriction", 1],
+  ["underwater", 0],
+  ["notunderwater", 0],
+  ["velocitymultiplier", 1],
+  ["trailspacing", 1],
+  ["time", 2],
+  ["stretchfactor", 1],
+  ["blend", 1],
+  ["orientation", 1],
+  ["lightradius", 1],
+  ["lightradiusfade", 1],
+  ["lightcolor", 3],
+  ["lighttime", 1],
+  ["rotate", 4],
+]);
 
 function parseKey(
   b: Block,
@@ -170,6 +222,7 @@ function parseKey(
   const a = Number(args[0] ?? 0) || 0;
   const c = Number(args[1] ?? 0) || 0;
   const d = Number(args[2] ?? 0) || 0;
+  if (VALUES.get(key) !== n) return;
   switch (key) {
     case "countabsolute":
       t.countExtra = a;
@@ -261,10 +314,21 @@ function parseKey(
       else if (args[0] === "add") t.blend = "add";
       break;
     case "orientation":
-      t.spark = args[0] === "spark";
-      t.flat = args[0] === "oriented" && !t.decal;
-      t.beam ||= args[0] === "beam";
-      if (t.spark || t.beam) t.decal = false;
+      // C has one shape, and a cdecal stays one if "oriented"
+      if (args[0] === "oriented") {
+        if (!t.decal) {
+          t.flat = true;
+          t.spark = t.beam = false;
+        }
+      } else if (
+        args[0] === "billboard" || args[0] === "spark" || args[0] === "beam"
+      ) {
+        t.spark = args[0] === "spark";
+        t.beam = args[0] === "beam";
+        t.flat = t.decal = false;
+      } else {
+        conDPrintf("effectinfo orientation %s not supported\n", args[0]);
+      }
       break;
     case "lightradius":
       t.lightRadius = a;
@@ -317,7 +381,8 @@ export function pscriptImportEffectInfo(
     const key = tokens[0];
     if (key === "effect") {
       if (block !== null) finishBlock(block);
-      const name = (tokens[1] ?? "").toLowerCase();
+      const asked = (tokens[1] ?? "").toLowerCase();
+      const name = LEGACY_NAMES.get(asked) ?? asked;
       block = newBlock(config.toLowerCase(), name, font);
       const tail = tails.get(name);
       if (tail === undefined) heads.set(name, block.type);

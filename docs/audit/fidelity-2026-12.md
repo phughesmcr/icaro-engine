@@ -878,6 +878,10 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
   `te_explosion2_<start>_<length>` recoloured from `te_explosion2`.
 - **Part 28 (#956):** `r_part_density`, `r_bouncysparks`,
   `r_particle_tracelimit` and `r_partinfo`.
+- **Part 29:** `r_part` light keys and `r_lightflicker`, `clipbounce -2`
+  splats, the 20 s hold on splat marks, the deprecated key spellings, and
+  effectinfo's unknown types, value counts, orientations, older names,
+  `particlefont.txt` comments and zero `stretchfactor`.
 
 #### N16. Rain and snow (`DP_TE_PARTICLERAIN`, `DP_TE_PARTICLESNOW`) **Fixed (#878, #892)**
 

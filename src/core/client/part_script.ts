@@ -37,6 +37,7 @@ import {
   FTECONTENTS_SLIME,
   FTECONTENTS_SOLID,
   FTECONTENTS_WATER,
+  LEGACY_NAMES,
   type ParticleSound,
   ParticleType,
 } from "./part_type.ts";
@@ -124,6 +125,9 @@ export const r_particle_tracelimit = new Cvar(
   "0x7fffffff",
 );
 
+/** 0 holds lights at their mean radius. @see Quakespasm-Spiked Quake/r_part_fte.c r_lightflicker */
+export const r_lightflicker = new Cvar("r_lightflicker", "1");
+
 function density(): number {
   return Math.max(r_part_density.value, 0);
 }
@@ -201,18 +205,6 @@ const weatherTypes = new Map<
   number,
   { type: ParticleType | null; palette: boolean }
 >();
-
-/**
- * Names older configs and engines use
- * @see Quakespasm-Spiked Quake/r_part_fte.c legacynames
- */
-const LEGACY_NAMES = new Map([
-  ["t_rocket", "tr_rocket"],
-  ["t_grenade", "tr_grenade"],
-  ["t_gib", "tr_blood"],
-  ["te_plasma", "te_tei_plasmahit"],
-  ["te_smoke", "te_tei_smoke"],
-]);
 
 /** "config.name", where a dotted name carries its own config */
 function typeKey(config: string, name: string): string {
@@ -297,6 +289,7 @@ export function pscriptInit(): void {
   cvarRegisterVariable(r_part_density);
   cvarRegisterVariable(r_bouncysparks);
   cvarRegisterVariable(r_particle_tracelimit);
+  cvarRegisterVariable(r_lightflicker);
   cmdAddCommand("r_partinfo", partInfoF);
   cmdAddCommand("r_partredirect", partRedirectF);
 }
@@ -812,6 +805,29 @@ function parseKey(t: ParticleType, key: string, args: string[]): void {
     case "flurry":
       t.flurry = a;
       break;
+    case "lightradius":
+      t.lightRadius = a;
+      t.lightRadiusRand = n > 1 ? b - a : 0;
+      break;
+    case "lightradiusfade":
+      t.lightDecay = a;
+      break;
+    case "lightrgb":
+      setVec3(t.lightColor, args);
+      break;
+    case "lighttime":
+      t.lightTime = a;
+      break;
+    // C: deprecated spellings
+    case "offsetspread":
+      t.spawnVel = a;
+      break;
+    case "offsetspreadvert":
+      t.spawnVelVert = a;
+      break;
+    case "up":
+      t.orgBias[2] = a;
+      break;
     case "clipbounce":
       t.clipBounce = a;
       if (a < 0 && t.clipType === null) t.clipType = t.key;
@@ -848,6 +864,11 @@ function finishType(t: ParticleType): void {
     t.scaleFactor = 1;
   }
   if (t.spark && t.stretch === 0) t.stretch = 0.05;
+  // -2 leaves its mark where it hits
+  if (t.clipBounce === -2) t.splat = true;
+  if (t.lightDecay !== 0 && t.lightTime === 0) {
+    t.lightTime = t.lightRadius / t.lightDecay;
+  }
   // the ramps' scales stay as parsed: C doesn't scale them by scalefactor
   if (t.rampMode !== "none" && t.ramp.length === 0) {
     conDPrintf(t.key + ": Particle has a ramp mode but no ramp\n");
@@ -1381,7 +1402,9 @@ function effectSpawned(
   time: number,
   key: number,
 ): void {
-  if (t.lightRadius > 0) spawnLight(org, t, time, key);
+  if (t.lightRadius !== 0 || t.lightRadiusRand !== 0) {
+    spawnLight(org, t, time, key);
+  }
   if (t.sounds.length > 0) playSound(org, t.sounds);
 }
 
@@ -1408,6 +1431,10 @@ function playSound(org: Float32Array, sounds: ParticleSound[]): void {
   }
 }
 
+/** C's rand() of the flicker, new twenty times a second */
+let flicker = 0;
+let flickerTime = -1;
+
 /** `key` is the entity's, so that its trail keeps to one light; else 0 */
 function spawnLight(
   org: Float32Array,
@@ -1417,7 +1444,15 @@ function spawnLight(
 ): void {
   const light = clAllocDlight(key);
   light.origin.set(org);
-  light.radius = t.lightRadius;
+  const tick = Math.floor(hostTiming.realtime * 20);
+  if (tick !== flickerTime) {
+    flickerTime = tick;
+    flicker = (Math.random() * 0x10000) | 0;
+  }
+  const share = r_lightflicker.value !== 0 ?
+    ((flicker + key * 2000) & 0xffff) / 0xffff :
+    0.5;
+  light.radius = t.lightRadius + share * t.lightRadiusRand;
   light.minlight = 0;
   light.die = time + t.lightTime;
   light.decay = t.lightDecay;
