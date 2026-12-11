@@ -16,11 +16,18 @@ export const FTECONTENTS_FLUID = FTECONTENTS_WATER | FTECONTENTS_SLIME |
   FTECONTENTS_LAVA | FTECONTENTS_SKY;
 
 /**
- * "alpha" and "add" share a premultiplied blend; "invmod" darkens by the
- * colour (DarkPlaces blood).
+ * QSS's blend modes, by the GL factors in the comments
  * @see Quakespasm-Spiked Quake/r_part_fte.c blendmode_t
  */
-export type ParticleBlend = "alpha" | "add" | "invmod";
+export type ParticleBlend =
+  | "blend" // source alpha, one minus it
+  | "blendcolour" // source colour, one minus it
+  | "adda" // source alpha, one
+  | "addc" // source colour, one
+  | "subtract" // source alpha, one minus source colour
+  | "invmoda" // zero, one minus source alpha
+  | "invmodc" // zero, one minus source colour
+  | "premul"; // one, one minus source alpha
 
 /**
  * How a particle follows its type's ramp over `die`: not at all, taking the
@@ -45,12 +52,37 @@ export interface ParticleSound {
 export const RAMP_STRIDE = 5;
 
 /**
+ * Names older configs and engines use
+ * @see Quakespasm-Spiked Quake/r_part_fte.c legacynames
+ */
+export const LEGACY_NAMES = new Map([
+  ["t_rocket", "tr_rocket"],
+  ["t_grenade", "tr_grenade"],
+  ["t_gib", "tr_blood"],
+  ["te_plasma", "te_tei_plasmahit"],
+  ["te_smoke", "te_tei_smoke"],
+]);
+
+export type ParticleShape =
+  | "normal"
+  | "spark"
+  | "sparkfan"
+  | "texturedspark"
+  | "invisible";
+
+/**
  * One particle type: an `r_part` block, or an effectinfo `effect` block.
  * @see Quakespasm-Spiked Quake/r_part_fte.c part_type_t
  */
 export class ParticleType {
-  /** "texturedspark" draws a streak along the velocity; else a billboard */
-  spark = false;
+  /**
+   * What a free particle draws as: a billboard, a line behind it, a triangle
+   * from it, a streak along its velocity, or nothing
+   * @see Quakespasm-Spiked Quake/r_part_fte.c plooks_t.type
+   */
+  shape: ParticleShape = "normal";
+  /** a key named its type, so none is worked out */
+  typeSet = false;
   /** a strip from each particle to the next of its spawn or trail */
   beam = false;
   /** lies flat in the world (FTE's "udecal"), else faces the view */
@@ -61,16 +93,22 @@ export class ParticleType {
   rainFrequency = 1;
   /** leaves a decal where it hits, if its bounce clips (DP's blood) */
   splat = false;
-  /** how it is blended; a "ball" type is always "alpha" */
-  blend: ParticleBlend = "alpha";
-  /** textured from particles/particlefont, else a soft ball */
-  atlas = false;
-  /** the atlas rectangle, with t1 the bottom edge */
+  blend: ParticleBlend = "blend";
+  /** 1 multiplies the colour by its alpha, 2 also zeroes the alpha: adds */
+  premul: 0 | 1 | 2 = 0;
+  /** the image it is drawn with, or "" */
+  texture = "";
+  /** drawn with unfiltered texels */
+  nearest = false;
+  /** the picture's rectangle: s1,t1 at the first corner */
   s1 = 0;
-  t1 = 1;
+  t1 = 0;
   s2 = 1;
-  t2 = 0;
-  /** `texCount` pictures, `texStride` apart in s, one picked per particle */
+  t2 = 1;
+  /**
+   * `texCount` pictures, `texStride` apart in s, one picked per particle. Past
+   * s=1 they go on from the next row, a stride further down.
+   */
   texCount = 1;
   texStride = 0;
   readonly rgb = new Float32Array([0, 0, 0]);
@@ -131,6 +169,15 @@ export class ParticleType {
   clipCount = 1;
   /** the type this one turns into where it hits the world, or itself */
   clipType: string | null = null;
+  /**
+   * The `stains` key: scales the stain a particle leaves where it hits; a
+   * negative one stains with the particle's own colour. @see FTEQW
+   * engine/client/p_script.c part_type_t.stainonimpact
+   */
+  stainOnImpact = 0;
+  /** `spawnstain`'s radius, and what it adds to the light's multiplier a unit */
+  stainRadius = 0;
+  readonly stainRgb = new Float32Array(3);
   notUnderwater = false;
   /** the contents the two flags look for, `FTECONTENTS_*` bits */
   fluidMask = FTECONTENTS_FLUID;
@@ -163,6 +210,8 @@ export class ParticleType {
   readonly sounds: ParticleSound[] = [];
   /** a dynamic light at each spawn, none while the radius is 0 */
   lightRadius = 0;
+  /** added to it, flickering */
+  lightRadiusRand = 0;
   lightDecay = 0;
   lightTime = 0;
   readonly lightColor = new Float32Array([1, 1, 1]);
@@ -175,6 +224,16 @@ export class ParticleType {
 
   /** "config.name", the key it is stored and referred to by */
   readonly key: string;
+  /** a beam given `beamtexstep`; the others take 1/128 */
+  beamTexStep = false;
+  /** the renderer's index for its texture and blending, or -1 */
+  look = -1;
+  /** it is in `runList` */
+  running = false;
+  /** the renderer's: how many it draws this frame, then where its next goes */
+  draws = 0;
+  /** from a config loaded only because a name asked for it */
+  weak = false;
 
   constructor(readonly config: string, readonly name: string) {
     this.key = config + "." + name;
@@ -238,4 +297,29 @@ export function addColourVariation(
     }
     rgba[at + j] += own * range + t.rgbChange[j] * age;
   }
+}
+
+/**
+ * The types with something to draw, in the order they are drawn in
+ * @see Quakespasm-Spiked Quake/r_part_fte.c part_run_list
+ */
+export const runList: ParticleType[] = [];
+
+/**
+ * Puts a type that isn't in the run list at its head, as for a trail or a
+ * decal, or second, as for a spawn at a point
+ * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_RunParticleEffectState
+ */
+export function pscriptEnterRunList(t: ParticleType, atHead: boolean): void {
+  if (t.running) return;
+  t.running = true;
+  runList.push(t);
+  const at = atHead ? 0 : Math.min(1, runList.length - 1);
+  for (let i = runList.length - 1; i > at; i--) runList[i] = runList[i - 1];
+  runList[at] = t;
+}
+
+export function pscriptClearRunList(): void {
+  for (let i = 0; i < runList.length; i++) runList[i].running = false;
+  runList.length = 0;
 }

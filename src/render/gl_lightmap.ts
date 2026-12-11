@@ -1,4 +1,4 @@
-// Origin: WinQuake/gl_rsurf.c; QuakeSpasm Quake/r_brush.c; Ironwail Quake/r_brush.c; QuakeSpasm Quake/r_world.c; Ironwail Quake/gl_shaders.h
+// Origin: WinQuake/gl_rsurf.c; QuakeSpasm Quake/r_brush.c; Ironwail Quake/r_brush.c; QuakeSpasm Quake/r_world.c; Ironwail Quake/gl_shaders.h; FTEQW engine/client/r_surf.c
 // the lightmap blocks: allocBlock,
 // glCreateSurfaceLightmap, rAddDynamicLights, R_BuildLightMap,
 // rRenderDynamicLightmaps, rBlendLightmaps
@@ -49,6 +49,7 @@ import {
   vid_state,
 } from "../platform/vid_state.ts";
 import { rState } from "./r_state.ts";
+import { stainChangedSurfaces } from "../core/client/part_stain.ts";
 import { r_bound } from "../core/draw/r_bind.ts";
 
 /** three's WebGLBackend, whose copyTextureToTexture rUploadLightmapRect calls. */
@@ -188,7 +189,10 @@ export function rRenderDynamicLightmaps(fa: msurface_t): void {
 /** Grows block i's changed rectangle to hold the surface's luxels. */
 function rMarkLightmapRect(fa: msurface_t): void {
   lightmapModified[fa.lightmaptexturenum] = true;
-  const theRect = lightmapRectChange[fa.lightmaptexturenum];
+  rGrowRect(lightmapRectChange[fa.lightmaptexturenum], fa);
+}
+
+function rGrowRect(theRect: GLRect, fa: msurface_t): void {
   if (fa.light_t < theRect.t) {
     if (theRect.h) {
       theRect.h += theRect.t - fa.light_t;
@@ -361,8 +365,19 @@ export function rBuildDynamicLightmap(surf: msurface_t): void {
         dest[di + 2] = r;
       }
       bl += channels;
+      if (surf.stain !== null && surf.stained) {
+        const i = (t * smax + s) * 3;
+        dest[di] = rStain(dest[di], surf.stain[i]);
+        dest[di + 1] = rStain(dest[di + 1], surf.stain[i + 1]);
+        dest[di + 2] = rStain(dest[di + 2], surf.stain[i + 2]);
+      }
     }
   }
+}
+
+/** @see FTEQW engine/client/r_surf.c Surf_StoreLightmap_RGB "merge in stain" */
+function rStain(light: number, stain: number): number {
+  return (127 + light * stain) >> 8;
 }
 
 /** The surface's lightmaps: its styles up to the first 255. */
@@ -377,7 +392,9 @@ function rStyleCount(surf: msurface_t): number {
  * layouts gl_materials.ts documents (Ironwail r_brush.c
  * GL_FillSurfaceLightmap). A surface without samples stays dark. A map with
  * RGB samples adds a surface's mono samples to all three channels, as
- * QuakeSpasm's R_BuildLightMap does.
+ * QuakeSpasm's R_BuildLightMap does. A stain darkens them (rStain); a map
+ * with only mono planes (r_stains was 0 as it loaded) takes the stain's mean,
+ * where FTE's lightmaps have colour unless r_dynamic is 0 too.
  */
 function rFillSurfaceLightmap(surf: msurface_t): void {
   const samples = surf.samples;
@@ -390,19 +407,24 @@ function rFillSurfaceLightmap(surf: msurface_t): void {
 
   const first = surf.lightmaptexturenum * BLOCK_BYTES +
     (surf.light_t * BLOCK_WIDTH + surf.light_s) * 4;
+  const stain = surf.stained ? surf.stain : null;
   for (let i = 0; i < size; i++) {
     const d = first +
       (((i / smax) | 0) * BLOCK_WIDTH + i % smax) * 4;
     for (let m = 0; m < styles; m++) {
       const sample = offset + m * size + i;
       if (lightmapBytes === 1) {
-        _lightmapShared[0]![d + m] = samples[sample];
+        _lightmapShared[0]![d + m] = stain === null ? samples[sample] : rStain(
+          samples[sample],
+          ((stain[i * 3] + stain[i * 3 + 1] + stain[i * 3 + 2]) / 3) | 0,
+        );
         continue;
       }
       for (let c = 0; c < 3; c++) {
-        const value = surf.rgbsamples === true ?
+        let value = surf.rgbsamples === true ?
           samples[offset + (m * size + i) * 3 + c] :
           samples[sample];
+        if (stain !== null) value = rStain(value, stain[i * 3 + c]);
         if (styles <= 2) _lightmapShared[m]![d + c] = value;
         else _lightmapShared[c]![d + m] = value;
       }
@@ -411,6 +433,45 @@ function rFillSurfaceLightmap(surf: msurface_t): void {
 }
 
 // rBlendLightmaps
+
+// by block: the style planes' rectangle that a stain changed
+const _stainRects: GLRect[] = [];
+const _stainBlocks: number[] = [];
+
+/**
+ * Rewrites the surfaces whose stains changed in the style planes (the dlight
+ * plane takes its stain as it is built) and uploads what moved.
+ */
+function rUpdateStains(): void {
+  const changed = stainChangedSurfaces;
+  if (changed.length === 0) return;
+  for (let n = 0; n < changed.length; n++) {
+    const surf = changed[n];
+    surf.stainChanged = false;
+    rFillSurfaceLightmap(surf);
+    const i = surf.lightmaptexturenum;
+    let rect = _stainRects[i];
+    if (rect === undefined) {
+      rect = _stainRects[i] = { l: BLOCK_WIDTH, t: BLOCK_HEIGHT, w: 0, h: 0 };
+    }
+    if (rect.h === 0) _stainBlocks.push(i);
+    rGrowRect(rect, surf);
+  }
+  changed.length = 0;
+
+  for (let n = 0; n < _stainBlocks.length; n++) {
+    const i = _stainBlocks[n];
+    const rect = _stainRects[i];
+    for (let p = 0; p < lightmapPlanes; p++) {
+      rUploadLightmapRect(i, rect, vid_state.renderer, p);
+    }
+    rect.l = BLOCK_WIDTH;
+    rect.t = BLOCK_HEIGHT;
+    rect.w = 0;
+    rect.h = 0;
+  }
+  _stainBlocks.length = 0;
+}
 
 // R_CheckLightmapCvars
 //
@@ -511,8 +572,9 @@ export function rUploadLightmapRect(
   i: number,
   theRect: GLRect,
   r: RendererLike | null,
+  plane = LM_DLIGHT,
 ): void {
-  const tex = lightmapDlightTextures[i];
+  const tex = _planeTextures[plane][i];
   if (tex == null || tex.image == null || tex.image.data == null) {
     return;
   }
@@ -522,20 +584,20 @@ export function rUploadLightmapRect(
 
   const webgl = r !== null && r.backend?.isWebGLBackend === true;
   const n = Math.floor(i / WORLD_ARRAY_MAX_LAYERS);
-  const array = _lightmapArrays[LM_DLIGHT][n];
+  const array = _lightmapArrays[plane][n];
   if (array !== undefined) {
     const layer = i % WORLD_ARRAY_MAX_LAYERS;
     if (r === null) {
       array.needsUpdate = true;
     } else if (webgl) {
       rUploadLightmapRows(tex, array, layer, theRect, r);
-    } else if (_lightmapArrayFresh[n]) {
+    } else if (_lightmapArrayFresh[plane][n]) {
       // not yet sent whole by us (a layer update would send only that layer).
       // The renderer may have drawn it already, and initTexture alone skips a
       // texture whose version it has.
       array.needsUpdate = true;
       r.initTexture!(array);
-      _lightmapArrayFresh[n] = false;
+      _lightmapArrayFresh[plane][n] = false;
     } else {
       array.addLayerUpdate(layer);
       array.needsUpdate = true;
@@ -579,7 +641,9 @@ export function rLightmapsContextRestored(): void {
   for (const arrays of _lightmapArrays) {
     arrays.forEach((array) => array!.needsUpdate = true);
   }
-  _lightmapArrays[LM_DLIGHT].forEach((_, n) => _lightmapArrayFresh[n] = true);
+  _lightmapArrays.forEach((arrays, p) =>
+    arrays.forEach((_, n) => _lightmapArrayFresh[p][n] = true)
+  );
 }
 
 VID_RegisterContextRestoredHook(rLightmapsContextRestored);
@@ -587,6 +651,7 @@ VID_RegisterContextRestoredHook(rLightmapsContextRestored);
 /** @see WinQuake/gl_rsurf.c R_BlendLightmaps */
 export function rBlendLightmaps(): void {
   rUpdateLightmapUniforms();
+  rUpdateStains();
 
   // GLQuake returns here when gl_texsort is 0 (gl_rsurf.c R_BlendLightmaps:
   // "if (!gl_texsort.value) return;"), because rDrawSequentialPoly then
@@ -752,9 +817,9 @@ const _lightmapArrays: (THREE.DataArrayTexture | undefined)[][] = [
 // by plane: the data every block texture and array views, one RGBA block a
 // layer; null for a plane the map doesn't have
 const _lightmapShared: (Uint8Array | null)[] = [null, null, null, null];
-// by dlight array: not yet uploaded whole by the renderer (a layer update would
-// send only one layer of it)
-const _lightmapArrayFresh: boolean[] = [];
+// by plane and array: not yet uploaded whole by us (a layer update would send
+// only one layer of it)
+const _lightmapArrayFresh: boolean[][] = [[], [], [], []];
 // 1 for a block something other than the array samples (rUploadLightmapRect)
 export const lightmapGpuUsed: number[] = [];
 
@@ -823,7 +888,7 @@ export function rLightmapArray(
   );
   arr.name = plane === LM_DLIGHT ? "world_dlightmaps" : "world_lightmaps";
   rSetLightmapSampling(arr);
-  if (plane === LM_DLIGHT) _lightmapArrayFresh[n] = true;
+  _lightmapArrayFresh[plane][n] = true;
   _lightmapArrays[plane][n] = arr;
   return arr;
 }
@@ -841,7 +906,8 @@ export function rDisposeLightmapAtlas(): void {
     _lightmapArrays[p].length = 0;
     _lightmapShared[p] = null;
   }
-  _lightmapArrayFresh.length = 0;
+  for (const fresh of _lightmapArrayFresh) fresh.length = 0;
+  _stainRects.length = 0;
   _dlightWriteFrame = -1;
   lightmapGpuUsed.length = 0;
 

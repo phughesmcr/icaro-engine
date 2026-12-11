@@ -78,6 +78,7 @@ import {
   viewportCoordinate,
   viewZToPerspectiveDepth,
 } from "three/tsl";
+import type { ParticleBlend } from "../core/client/part_type.ts";
 
 type FloatUniform = UniformNode<"float", number>;
 type Vec3Uniform = UniformNode<"vec3", THREE.Vector3>;
@@ -1200,90 +1201,76 @@ export type ParticleNodeMaterial = SpriteNodeMaterial & {
 };
 
 /**
- * Scripted particles (r_part_script.ts): quads in Quake units with an RGBA
- * "tint" per vertex, shaped by Quakespasm-Spiked's ball texture, whose alpha
- * is 1 - r^2, worked out here instead.
- * @see Quakespasm-Spiked Quake/r_part_fte.c P_LoadTexture
+ * A scripted particle's material: a picture, or the soft ball or beam QSS
+ * makes up for one without, times the corners' colour, blended as its type
+ * says.
+ * @see Quakespasm-Spiked Quake/r_part_fte.c P_LoadTexture, PScript_DrawParticleTypes
  */
-export function glCreateScriptParticleMaterial(): MeshBasicNodeMaterial {
+export function glCreateScriptParticleMaterial(
+  source: THREE.Texture | "ball" | "beam",
+  blend: ParticleBlend,
+  premultiply: boolean,
+): MeshBasicNodeMaterial {
   const material = new MeshBasicNodeMaterial({
     depthWrite: false,
     transparent: true,
     side: THREE.DoubleSide,
-    fog: true,
+    fog: blend === "blend",
   });
   const tint = attribute("tint", "vec4");
-  const centred = uv().mul(2.0).sub(1.0);
-  material.colorNode = tint.rgb;
-  material.opacityNode = clamp(
-    float(1.0).sub(centred.dot(centred)),
-    0.0,
-    1.0,
-  ).mul(tint.a);
-  return material;
-}
+  let colour: Vec3Node, alpha;
+  if (typeof source === "string") {
+    const out = uv().mul(2.0).sub(1.0);
+    const square = source === "ball" ? out.dot(out) : out.y.mul(out.y);
+    const shape = clamp(float(1.0).sub(square), 0.0, 1.0);
+    // premultiplied as a loaded picture is, which QSS doesn't do to these:
+    // its additive particles come out square without a picture
+    colour = premultiply ? tint.rgb.mul(shape) : tint.rgb;
+    alpha = shape.mul(tint.a);
+  } else {
+    const picture = texture(source, uv());
+    colour = premultiply ?
+      picture.rgb.mul(picture.a).mul(tint.rgb) :
+      picture.rgb.mul(tint.rgb);
+    alpha = picture.a.mul(tint.a);
+  }
+  if (blend === "blend") {
+    material.colorNode = colour;
+    material.opacityNode = alpha;
+    return material;
+  }
 
-/**
- * Untextured beams: solid along their length, fading to their edges
- * @see Quakespasm-Spiked Quake/r_part_fte.c P_LoadTexture
- */
-export function glCreateBeamParticleMaterial(): MeshBasicNodeMaterial {
-  const material = new MeshBasicNodeMaterial({
-    depthWrite: false,
-    transparent: true,
-    side: THREE.DoubleSide,
-    fog: true,
-  });
-  const tint = attribute("tint", "vec4");
-  const across = uv().y.mul(2.0).sub(1.0);
-  material.colorNode = tint.rgb;
-  material.opacityNode = clamp(
-    float(1.0).sub(across.mul(across)),
-    0.0,
-    1.0,
-  ).mul(tint.a);
-  return material;
-}
-
-/**
- * The scripted particles textured from DarkPlaces's atlas, with the colour
- * already multiplied by the particle's alpha. Alpha and additive types share
- * ONE, ONE_MINUS_SRC_ALPHA (an alpha of 0 adds); "invmod" ones darken by the
- * colour with ZERO, ONE_MINUS_SRC_COLOR. The scene's fog would paint an added
- * quad's corners, so these fade into it themselves.
- * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_DrawParticles
- */
-export function glCreateAtlasParticleMaterial(
-  map: THREE.Texture,
-  invmod: boolean,
-): { material: MeshBasicNodeMaterial; setMap: (map: THREE.Texture) => void } {
-  const material = new MeshBasicNodeMaterial({
-    depthWrite: false,
-    transparent: true,
-    side: THREE.DoubleSide,
-    fog: false,
-    blending: THREE.CustomBlending,
-    blendSrc: invmod ? THREE.ZeroFactor : THREE.OneFactor,
-    blendDst: invmod ?
-      THREE.OneMinusSrcColorFactor :
-      THREE.OneMinusSrcAlphaFactor,
-  });
-  const picture = texture(map, uv());
-  const tint = attribute("tint", "vec4");
-  const colour = picture.rgb.mul(picture.a).mul(tint.rgb);
-  const alpha = picture.a.mul(tint.a);
+  const [src, dst] = SCRIPT_BLEND_FACTORS[blend];
+  material.blending = THREE.CustomBlending;
+  material.blendSrc = src;
+  material.blendDst = dst;
+  // QSS's factors cover alpha too, which nothing reads there; here the
+  // canvas does, so what's behind keeps its own
+  material.blendSrcAlpha = THREE.ZeroFactor;
+  material.blendDstAlpha = THREE.OneFactor;
+  // fog turns a premultiplied colour into its own, and fades what any other
+  // mode would add to or take from what's behind
   const fog = densityFogFactor(_uSceneFogDensity);
-  const fogged = invmod ?
-    colour.mul(float(1.0).sub(fog)) :
-    mix(colour, _fromSRGB(_uSceneFogColor).mul(alpha), fog);
-  material.colorNode = vec4(fogged, alpha);
-  return {
-    material,
-    setMap: (next) => {
-      picture.value = next;
-    },
-  };
+  const clear = float(1.0).sub(fog);
+  if (blend === "premul") {
+    colour = mix(colour, _fromSRGB(_uSceneFogColor).mul(alpha), fog);
+  } else if (blend === "adda" || blend === "invmoda") {
+    alpha = alpha.mul(clear);
+  } else colour = colour.mul(clear);
+  material.colorNode = vec4(colour, alpha);
+  return material;
 }
+
+/** GL's factors for each mode but "blend", which is three's normal blending */
+const SCRIPT_BLEND_FACTORS = {
+  blendcolour: [THREE.SrcColorFactor, THREE.OneMinusSrcColorFactor],
+  adda: [THREE.SrcAlphaFactor, THREE.OneFactor],
+  addc: [THREE.SrcColorFactor, THREE.OneFactor],
+  subtract: [THREE.SrcAlphaFactor, THREE.OneMinusSrcColorFactor],
+  invmoda: [THREE.ZeroFactor, THREE.OneMinusSrcAlphaFactor],
+  invmodc: [THREE.ZeroFactor, THREE.OneMinusSrcColorFactor],
+  premul: [THREE.OneFactor, THREE.OneMinusSrcAlphaFactor],
+} as const;
 
 /**
  * Creates a TSL SpriteNodeMaterial for instanced Quake particle billboards

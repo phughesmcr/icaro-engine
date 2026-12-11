@@ -296,7 +296,7 @@ can be DOM/CSS or SVG with real text rendering. **Needs a phone.**
 
 `webxr.js` (798 lines): HUD quad rendered after the world only while presenting,
 30 Hz uploads, `antialias: false` (so no multisample XR target,
-`docs/archive/threejs-review.md` #135), controller weapon alignment
+the removed `threejs-review.md` #135), controller weapon alignment
 (`gl_rmain.js:853-861`). The design review says it was never verified on a
 headset. Foveation, `XRWebGLLayer` framebuffer scale and hand tracking are not
 set; those are the XR performance levers. **Needs a headset.**
@@ -326,7 +326,7 @@ browser path rather than adding rendering to Deno.
   (`gl_rsurf.js:225`). Warp/water grouping (water 10 calls against 0.8 grouped
   on e1m1 in `world_bench`) is a ready draw-call saving: group warp surfaces by
   texture as sky is.
-- `docs/archive/threejs-review.md` lists as not done: brush entity group re-adds
+- the removed `threejs-review.md` lists as not done: brush entity group re-adds
   and shutdown disposal. Not re-checked here.
 
 ## What would make it "elite Three.js" (social-worthy)

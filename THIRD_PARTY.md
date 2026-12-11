@@ -169,6 +169,7 @@ rg -il 'ironwail|quakespasm|fitzquake|johnfitz' src server
   [Shpoike/Quakespasm](https://github.com/Shpoike/Quakespasm).
 - **FTEQW, the FTE team.** `pr_builtins.ts` ports its `Q_ftoa` and the
   `ftos` and `vtos` number formats, with the `pr_brokenfloatconvert` cvar.
+  `part_stain.ts` and the particle code port its lightmap stains.
   Licence:
   [GPL version 2 or later](https://github.com/fte-team/fteqw/blob/f09ac7cccd2d713ddf881d3f1324703082c2cfe4/engine/common/common.c#L1-L19)
   (file headers). Source:

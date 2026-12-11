@@ -1,3 +1,14 @@
+import {
+  ParticleType,
+  pscriptEnterRunList,
+  runList,
+} from "../../../src/core/client/part_type.ts";
+import {
+  r_bloodstains,
+  r_stains,
+  wipeStains,
+} from "../../../src/core/client/part_stain.ts";
+import { msurface_t } from "../../../src/core/model/mod_types.ts";
 import { addFakePack, makeWav, withSound } from "../../support/fake_audio.js";
 import { assert, assertEqual, assertNear } from "../../support/assert.js";
 import {
@@ -11,11 +22,18 @@ import {
   pscriptRunEffect,
   pscriptRunParticle,
   pscriptRunParticleWeather,
+  pscriptSetParticleLimit,
   pscriptTrail,
   pscriptUpdateParticles,
+  r_bouncysparks,
   r_part_beams,
   r_part_contentswitch,
+  r_part_density,
   r_part_maxparticles,
+  r_part_sparks,
+  r_part_sparks_textured,
+  r_part_sparks_trifan,
+  r_particle_tracelimit,
   r_particledesc,
 } from "../../../src/core/client/part_script.ts";
 import {
@@ -120,7 +138,7 @@ Deno.test("r_part blocks become particle types, dotted names too", () => {
   withConfig(null, () => {
     const t = pscriptFindParticleType("TE_RAIN");
     assert(t !== null, "te_rain");
-    assert(t.spark, "texturedspark");
+    assertEqual(t.shape, "texturedspark");
     assertEqual(t.count, 1, "the +te_rain chain is not ported");
     assertEqual(t.stretch, -40, "stretchfactor");
     assertEqual(t.clipType, "weather.rainsplash", "cliptype");
@@ -172,6 +190,74 @@ Deno.test("rain that reaches the world turns into its splash", () => {
   });
 });
 
+Deno.test("r_bouncysparks and the trace limit let rain pass the floor", () => {
+  const world = floorWorld();
+  withConfig(world, () => {
+    for (const cvar of [r_bouncysparks, r_particle_tracelimit]) {
+      const saved = cvar.value;
+      cvar.value = 0;
+      try {
+        particles.count = 0;
+        rain(world, 1, { z: 20 });
+        pscriptUpdateParticles(world, 0.1, 1.1);
+        assertEqual(particles.count, 1, cvar.name);
+        assertEqual(particles.type[0]?.name, "te_rain", cvar.name);
+        assert(particles.org[2] < 0, cvar.name + " " + particles.org[2]);
+      } finally {
+        cvar.value = saved;
+      }
+    }
+  });
+});
+
+Deno.test("the light keys, clipbounce -2 and the older spellings are read", () => {
+  withEffects(
+    "r_part lamp\n{\n lightradius 100 200\n lightrgb 1 0.5 0\n" +
+      " lightradiusfade 300\n offsetspread 3\n offsetspreadvert 4\n up 5\n" +
+      " cliptype other\n clipbounce -2\n}\n",
+    () => {
+      const t = pscriptFindParticleType("lamp");
+      assertEqual([t.lightRadius, t.lightRadiusRand].join(), "100,100");
+      assertEqual(Array.from(t.lightColor).join(), "1,0.5,0");
+      assertNear(t.lightTime, 1 / 3, 1e-6, "radius over fade");
+      assertEqual([t.spawnVel, t.spawnVelVert, t.orgBias[2]].join(), "3,4,5");
+      assertEqual(t.splat, true);
+    },
+  );
+});
+
+Deno.test("r_part_density scales counts and trail spacing", () => {
+  const block = (name, ...lines) =>
+    `r_part ${name}\n{\n  die 2\n  ${lines.join("\n  ")}\n}\n`;
+  withEffects(
+    block("burst", "count 10") + block("spaced", "step 1"),
+    (world, run) => {
+      const saved = r_part_density.value;
+      const trail = () => {
+        particles.count = 0;
+        const origin = new Float32Array(3);
+        pscriptTrail(world, "spaced", 9, origin, [40, 0, 0], 1, 1);
+        return particles.count;
+      };
+      try {
+        particles.count = 0;
+        run("burst", 4);
+        assertEqual(particles.count, 40);
+        const full = trail();
+        r_part_density.value = 0.5;
+        particles.count = 0;
+        run("burst", 4);
+        assertEqual(particles.count, 20);
+        assertNear(trail(), full / 2, 1, "twice as far apart");
+        r_part_density.value = 0;
+        assertEqual(trail(), 0);
+      } finally {
+        r_part_density.value = saved;
+      }
+    },
+  );
+});
+
 // a chain of three, the first of which draws nothing
 const GUNSHOT = `effect TE_GUNSHOT
 type decal
@@ -197,7 +283,7 @@ Deno.test("a loaded effect spawns its whole chain, else the caller draws id's", 
     pscriptAddEffectInfo("effectinfo", GUNSHOT, null);
     assertEqual(pscriptRunEffect(null, "te_gunshot", org, null, 1, 10), true);
     assertEqual(particles.count, 5, "3 sparks and 2 smoke");
-    assertEqual(particles.type[0].spark, true);
+    assertEqual(particles.type[0].shape, "texturedspark");
     assertEqual(particles.vel[3 * 3 + 2], -5, "veladd down, without a dir");
 
     const scale = particles.scale[3], angle = particles.angle[3];
@@ -558,6 +644,54 @@ Deno.test("circle, telebox, nospreadlast and countrand place particles", () => {
 
       trail("jitter", 43, 400);
       assert(at(99, 0) > 396, `pushed ahead: ${at(99, 0)}`);
+    },
+  );
+});
+
+Deno.test("a full pool gives up 256 particles for new ones", () => {
+  withEffects("r_part mote\n{\n  count 1\n  die 60\n}\n", (_world, run) => {
+    try {
+      pscriptSetParticleLimit(300);
+      run("mote", 400);
+      assertEqual(particles.count, 300);
+      pscriptUpdateParticles(null, 0.1, 1.1);
+      assertEqual(particles.count, 44);
+      pscriptUpdateParticles(null, 0.1, 1.2);
+      assertEqual(particles.count, 44, "only when full");
+    } finally {
+      pscriptSetParticleLimit(Infinity);
+    }
+  });
+});
+
+Deno.test("old names, redirects and namespaces find their effects", () => {
+  const block = (name, ...lines) =>
+    `r_part ${name}\n{\n  count 1\n  die 2\n  ${lines.join("\n  ")}\n}\n`;
+  withEffects(
+    block("t_rocket") + block("te_explosion2", "colorindex 0 1") +
+      "r_part namespace other\n" + block("spark") +
+      "r_partredirect te_gunshot other.spark\n" +
+      "r_partredirect loop1 loop2\nr_partredirect loop2 loop1\n",
+    () => {
+      const key = (name) => pscriptFindParticleType(name)?.key;
+      assertEqual(key("tr_rocket"), "test.tr_rocket");
+      assertEqual(key("t_rocket"), "test.tr_rocket");
+      assertEqual(key("other.spark"), "other.spark");
+      assertEqual(key("TE_GUNSHOT"), "other.spark");
+      assertEqual(key("loop1"), undefined, "a loop finds nothing");
+      const tinted = pscriptFindParticleType("te_explosion2_64_8");
+      assertEqual([tinted.colorIndex, tinted.colorRand].join(), "64,8");
+      assertEqual(pscriptFindParticleType("te_explosion2").colorIndex, 0);
+      pscriptParseParticleEffectFile(
+        "test",
+        block("t_rocket", "die 9"),
+        true,
+      );
+      assertEqual(pscriptFindParticleType("tr_rocket").die, 2, "weak");
+      pscriptParseParticleEffectFile("test", "r_partredirect te_gunshot\n");
+      assertEqual(key("te_gunshot"), "other.spark", "only says where it goes");
+      pscriptParseParticleEffectFile("test", 'r_partredirect te_gunshot ""\n');
+      assertEqual(key("te_gunshot"), undefined);
     },
   );
 });
@@ -1123,9 +1257,294 @@ Deno.test("r_effect and r_trail give models their effects", () => {
     assertEqual(pscriptModelEffects("progs/lamp.mdl")?.replace, false, "lamp");
 
     pscriptClearParticles();
-    assertEqual(pscriptModelEffects("progs/flame.mdl"), undefined, "cleared");
+    assertEqual(pscriptModelEffects("progs/flame.mdl")?.emit, "flame", "kept");
   } finally {
     r_particledesc.string = saved;
     pscriptClearParticles();
   }
+});
+
+/** The type a one-block config defines */
+function typeOf(keys) {
+  pscriptClearParticles();
+  pscriptParseParticleEffectFile("looks", `r_part look\n{\n${keys}\n}\n`);
+  return pscriptFindParticleType("looks.look");
+}
+
+const rect = (t) => [t.s1, t.t1, t.s2, t.t2, t.texCount, t.texStride].join(" ");
+
+Deno.test("a type takes its picture and how it is filtered", () => {
+  const plain = typeOf("");
+  assertEqual(plain.texture, "");
+  assertEqual(rect(plain), "0 0 1 1 1 0");
+  const sharp = typeOf("nearesttexture particles/dot");
+  assertEqual(sharp.texture, "particles/dot");
+  assert(sharp.nearest);
+  assert(!typeOf("linear_texture dot").nearest);
+  // the name, and the block that follows is skipped
+  const shader = typeOf("shader\n{\n{\nmap x\n}\n}\nalpha 0.5");
+  assertEqual(shader.texture, "look");
+  assertEqual(shader.alpha, 0.5);
+});
+
+Deno.test("tcoords divide by their scale, and a stride given is not", () => {
+  assertEqual(
+    rect(typeOf("tcoords 32 0 64 32 256")),
+    "0.125 0 0.25 0.125 1 0.00390625",
+  );
+  // four pictures, a texel's 1/scale apart without a stride
+  assertEqual(
+    rect(typeOf("tcoords 0 0 32 32 256 4")),
+    "0 0 0.125 0.125 4 0.00390625",
+  );
+  assertEqual(
+    rect(typeOf("tcoords 0 0 32 32 256 4 0.125")),
+    "0 0 0.125 0.125 4 0.125",
+  );
+  assertEqual(rect(typeOf("tcoords 0 0 1 1 -1 0")).split(" ")[4], "1");
+});
+
+Deno.test("atlas takes cells of a square sheet, first to last", () => {
+  assertEqual(rect(typeOf("atlas 4 5 6")), "0.25 0.25 0.5 0.5 2 0.25");
+  // a last before the first is the first, and one may be left out
+  assertEqual(rect(typeOf("atlas 4 5 1")), "0.25 0.25 0.5 0.5 1 0.25");
+  assertEqual(rect(typeOf("atlas 2 3")), "0.5 0.5 1 1 1 0.5");
+  // a run goes on to the next row
+  assertEqual(typeOf("atlas 4 2 9").texCount, 8);
+});
+
+Deno.test("blend names a mode and whether the colour is premultiplied", () => {
+  const modes = {
+    blend: "blend 0",
+    blendalpha: "blend 0",
+    blendcolor: "blendcolour 0",
+    add: "adda 0",
+    adda: "adda 0",
+    addc: "addc 0",
+    subtract: "subtract 0",
+    invmod: "invmoda 0",
+    invmoda: "invmoda 0",
+    invmodc: "invmodc 0",
+    premul_add: "premul 2",
+    premul_blend: "premul 1",
+    premul_subtract: "invmodc 1",
+    nonsense: "blend 0",
+  };
+  for (const [name, expected] of Object.entries(modes)) {
+    const t = typeOf("blend " + name);
+    assertEqual(`${t.blend} ${t.premul}`, expected, name);
+  }
+});
+
+Deno.test("a beam's picture repeats every 128 units unless told", () => {
+  assertEqual(typeOf("type beam").spinStart, 1 / 128);
+  const stepped = typeOf("type beam\nbeamtexstep 64\nbeamtexspeed 2");
+  assertEqual(stepped.spinStart, 1 / 64);
+  assertEqual(stepped.spinStartRand, 0);
+  assertEqual(stepped.spin, 2);
+});
+
+Deno.test("type names a free particle's shape", () => {
+  const shapes = {
+    spark: "spark",
+    linespark: "spark",
+    sparkfan: "sparkfan",
+    trianglefan: "sparkfan",
+    texturedspark: "texturedspark",
+    normal: "normal",
+    nonsense: "normal",
+  };
+  for (const [name, shape] of Object.entries(shapes)) {
+    assertEqual(typeOf("type " + name).shape, shape, name);
+  }
+});
+
+Deno.test("a type without a type or a picture is a spark of a kind", () => {
+  assertEqual(typeOf("scale 4").shape, "sparkfan");
+  assertEqual(typeOf("alpha 1").shape, "spark");
+  assertEqual(typeOf("texture ball\nscale 4").shape, "normal");
+  assertEqual(typeOf("type normal").shape, "normal");
+});
+
+Deno.test("the spark cvars turn shapes into lines, or draw nothing", () => {
+  try {
+    r_part_sparks_trifan.value = 0;
+    r_part_sparks_textured.value = 0;
+    assertEqual(typeOf("type sparkfan").shape, "spark");
+    assertEqual(typeOf("type texturedspark").shape, "spark");
+    r_part_sparks.value = 0;
+    assertEqual(typeOf("type texturedspark").shape, "invisible");
+    r_part_sparks.value = -1;
+    assertEqual(typeOf("type spark").shape, "invisible");
+  } finally {
+    r_part_sparks.value = 1;
+    r_part_sparks_trifan.value = 1;
+    r_part_sparks_textured.value = 1;
+  }
+});
+
+/** Spawns one particle of each effect named, of the config `keys` */
+function spawnAll(keys, ...names) {
+  pscriptClearParticles();
+  r_particledesc.string = "classic";
+  rain(null, 1);
+  pscriptParseParticleEffectFile("test", keys);
+  for (const name of names) {
+    pscriptRunEffect(null, name, new Float32Array(3), null, 1, 1);
+  }
+}
+
+const dots = ["a", "b", "c"].map((name) =>
+  `r_part ${name}\n{\ncount 1\ndie 9\n}\n`
+).join("");
+
+Deno.test("a type joins the run list second at a point, as its first does", () => {
+  spawnAll(dots, "test.a", "test.b", "test.c", "test.b");
+  assertEqual(runList.map((t) => t.name).join(" "), "a c b");
+  const first = new ParticleType("test", "mark");
+  pscriptEnterRunList(first, true);
+  assertEqual(runList[0], first, "decals and trails go first");
+  pscriptClearParticles();
+  assertEqual(runList.length, 0);
+  assert(!first.running);
+});
+
+Deno.test("syncfield spawns around the model normals", () => {
+  const keys = "r_part field\n{\ncount 200\ndie 9\n" +
+    "spawnmode syncfield\nareaspread 100\nareaspreadvert 100\n}\n";
+  spawnAll(keys, "test.field");
+  assertEqual(particles.type[0].spawnParam1, 16, "the arm's length");
+  assertEqual(particles.count, 200);
+  for (let n = 0; n < particles.count; n++) {
+    // on a ball of the spread, give or take the arm
+    const r = Math.hypot(...particles.org.subarray(n * 3, n * 3 + 3));
+    assert(r > 83.9 && r < 116.1, "particle " + n + " at " + r);
+  }
+});
+
+/** floorWorld with a lit surface, 64x64 at the origin, to stain */
+function stainableWorld() {
+  const world = floorWorld();
+  const plane = world.hulls[0].planes[0];
+  const surf = Object.assign(new msurface_t(), {
+    plane,
+    texinfo: { vecs: [[1, 0, 0, 0], [0, 1, 0, 0]] },
+    extents: [64, 64],
+    texturemins: [0, 0],
+    lmshift: 4,
+  });
+  const leaf = { contents: -1 };
+  world.nodes = [{
+    contents: 0,
+    plane,
+    children: [leaf, leaf],
+    firstsurface: 0,
+    numsurfaces: 1,
+  }];
+  world.surfaces = [surf];
+  return { world, surf };
+}
+
+const STAINS = `r_part spray
+{
+  count 1
+  die 10
+  rgb 255 0 0
+  velbias 0 0 -400
+  stains 1
+}
+r_part bounce
+{
+  count 1
+  die 10
+  rgb 255 0 0
+  velbias 0 0 -400
+  stains 1
+  cliptype bounce
+}
+r_part pool
+{
+  count 1
+  die 10
+  spawnstain 30 0 -1 -1
+}
+`;
+
+function withStains(fn) {
+  const saved = r_stains.value;
+  const { world, surf } = stainableWorld();
+  try {
+    r_stains.value = 1;
+    wipeStains();
+    withConfig(world, () => {
+      pscriptParseParticleEffectFile("test", STAINS);
+      particles.count = 0;
+      fn(world, surf, (name) =>
+        pscriptRunEffect(
+          world,
+          name,
+          new Float32Array([32, 32, 20]),
+          null,
+          1,
+          1,
+        ));
+    });
+  } finally {
+    wipeStains();
+    r_stains.value = saved;
+  }
+}
+
+Deno.test("spawnstain stains where an effect starts", () => {
+  withStains((_world, surf, run) => {
+    run("pool");
+    assert(surf.stained);
+    // 30 less the 20 above the floor, times -1
+    assertEqual(surf.stain[(2 * 5 + 2) * 3 + 1], 245);
+    assertEqual(surf.stain[(2 * 5 + 2) * 3], 255);
+  });
+});
+
+Deno.test("a stains particle ends in its stain, or bounces off it", () => {
+  withStains((world, surf, run) => {
+    run("spray");
+    pscriptUpdateParticles(world, 0.06, 1.06);
+    assert(surf.stained, "stained where it hit");
+    assertEqual(particles.count, 0, "and is gone");
+    // a red particle takes the green and blue out of the light
+    const middle = (2 * 5 + 2) * 3;
+    assertEqual(surf.stain[middle], 255);
+    assert(surf.stain[middle + 1] < 255 && surf.stain[middle + 2] < 255);
+
+    wipeStains();
+    run("bounce");
+    pscriptUpdateParticles(world, 0.06, 1.06);
+    assert(surf.stained);
+    assertEqual(particles.count, 1, "a clipped one goes on");
+  });
+});
+
+Deno.test("r_bloodstains 0 leaves a stains particle to fly on", () => {
+  const saved = r_bloodstains.value;
+  try {
+    r_bloodstains.value = 0;
+    withStains((world, surf, run) => {
+      run("spray");
+      pscriptUpdateParticles(world, 0.06, 1.06);
+      assertEqual(surf.stain, null);
+      assertEqual(particles.count, 1);
+    });
+  } finally {
+    r_bloodstains.value = saved;
+  }
+});
+
+Deno.test("r_stains 0 leaves a stains particle to fly on, as QSS does", () => {
+  withStains((world, surf, run) => {
+    r_stains.value = 0;
+    run("spray");
+    pscriptUpdateParticles(world, 0.06, 1.06);
+    assertEqual(surf.stain, null);
+    assertEqual(particles.count, 1);
+  });
 });

@@ -1,4 +1,4 @@
-// Origin: Quakespasm-Spiked Quake/r_part_fte.c
+// Origin: Quakespasm-Spiked Quake/r_part_fte.c; FTEQW engine/client/p_script.c
 /**
  * Scripted particles: FTE's `r_part` types and DarkPlaces's effectinfo ones,
  * loaded from the configs named by `r_particledesc`, and the DarkPlaces rain
@@ -24,6 +24,8 @@ import { comParse } from "../common/common.ts";
 import { createParseState } from "../common/parse_state.ts";
 import { conDPrintf, conPrintf } from "../common/con_print.ts";
 import { Cvar } from "../console/cvar_registry.ts";
+import { cvarRegisterVariable } from "../console/cvar.ts";
+import { cmdAddCommand, cmdArgc, cmdArgv } from "../console/cmd.ts";
 import {
   addColourVariation,
   applyRamp,
@@ -35,9 +37,13 @@ import {
   FTECONTENTS_SLIME,
   FTECONTENTS_SOLID,
   FTECONTENTS_WATER,
+  LEGACY_NAMES,
   type ParticleSound,
   ParticleType,
+  pscriptClearRunList,
+  pscriptEnterRunList,
 } from "./part_type.ts";
+import { rAvertexNormals } from "../common/anorms.ts";
 import {
   pscriptImportEffectInfo,
   pscriptParseParticleFont,
@@ -52,10 +58,19 @@ import {
   vectorNormalize,
 } from "../common/mathlib.ts";
 import {
+  decals,
   pscriptClearDecals,
   pscriptClipDecal,
   pscriptUpdateDecals,
+  r_part_maxdecals,
 } from "./part_decal.ts";
+import {
+  addStain,
+  lessenStains,
+  r_bloodstains,
+  r_stains,
+  stainRegisterCvars,
+} from "./part_stain.ts";
 import type { Entity } from "../common/engine_defs.ts";
 import { d_8to24table } from "../../platform/vid_state.ts";
 import { Mod_PointInLeaf } from "../model/model.ts";
@@ -97,6 +112,12 @@ export const r_particledesc = new Cvar("r_particledesc", "classic");
  */
 export const r_part_contentswitch = new Cvar("r_part_contentswitch", "1");
 
+/** 0 or less draws no line sparks. @see Quakespasm-Spiked Quake/r_part_fte.c r_part_sparks */
+export const r_part_sparks = new Cvar("r_part_sparks", "1");
+/** 0 draws sparkfans as lines. @see Quakespasm-Spiked Quake/r_part_fte.c r_part_sparks_trifan */
+export const r_part_sparks_trifan = new Cvar("r_part_sparks_trifan", "1");
+/** 0 draws textured sparks as lines. @see Quakespasm-Spiked Quake/r_part_fte.c r_part_sparks_textured */
+export const r_part_sparks_textured = new Cvar("r_part_sparks_textured", "1");
 /** 0 draws no beams. @see Quakespasm-Spiked Quake/r_part_fte.c r_part_beams */
 export const r_part_beams = new Cvar("r_part_beams", "1");
 
@@ -107,6 +128,25 @@ export const r_part_beams = new Cvar("r_part_beams", "1");
  */
 export const r_part_maxparticles = new Cvar("r_part_maxparticles", "65536");
 const MAX_POOL = 1 << 18;
+
+/** Scales each effect's count. @see Quakespasm-Spiked Quake/r_part_fte.c r_part_density */
+export const r_part_density = new Cvar("r_part_density", "1");
+
+/** 0 lets particles pass through walls. @see Quakespasm-Spiked Quake/r_part_fte.c r_bouncysparks */
+export const r_bouncysparks = new Cvar("r_bouncysparks", "1");
+
+/** Clip traces a frame at most. @see Quakespasm-Spiked Quake/r_part_fte.c r_particle_tracelimit */
+export const r_particle_tracelimit = new Cvar(
+  "r_particle_tracelimit",
+  "0x7fffffff",
+);
+
+/** 0 holds lights at their mean radius. @see Quakespasm-Spiked Quake/r_part_fte.c r_lightflicker */
+export const r_lightflicker = new Cvar("r_lightflicker", "1");
+
+function density(): number {
+  return Math.max(r_part_density.value, 0);
+}
 
 /** Loaded types by "config.name" in lower case, in load order */
 const types = new Map<string, ParticleType>();
@@ -126,7 +166,7 @@ export interface ModelEffects {
   forwards: boolean;
 }
 
-/** By model name */
+/** By model name. As in QSS they outlast the configs that gave them. */
 const modelEffects = new Map<string, ModelEffects>();
 
 /** Models that take none, as a large effect would show them through walls */
@@ -184,8 +224,96 @@ const weatherTypes = new Map<
 
 /** "config.name", where a dotted name carries its own config */
 function typeKey(config: string, name: string): string {
-  const n = name.toLowerCase();
-  return n.includes(".") ? n : config.toLowerCase() + "." + n;
+  let n = name.toLowerCase();
+  let space = config.toLowerCase();
+  const dot = n.indexOf(".");
+  if (dot >= 0) {
+    space = n.slice(0, dot);
+    n = n.slice(dot + 1);
+  }
+  return space + "." + (LEGACY_NAMES.get(n) ?? n);
+}
+
+/** `r_partredirect`'s: a name looked up, and the one to take for it */
+const redirects = new Map<string, string>();
+
+/**
+ * `r_partredirect [from [to]]`, typed or in a config: lists them all, says
+ * where `from` goes, or sets that (`""`, or `from` itself, drops it)
+ * @see Quakespasm-Spiked Quake/r_part_fte.c P_PartRedirect_f
+ */
+function partRedirect(args: string[]): void {
+  const from = (args[0] ?? "").toLowerCase();
+  if (from === "") {
+    for (const [a, b] of redirects) conPrintf(a + " -> " + b + "\n");
+    return;
+  }
+  const old = redirects.get(from);
+  if (args.length === 1 && old !== undefined) {
+    conPrintf("particle " + from + " is currently remapped to " + old + "\n");
+    return;
+  }
+  const to = (args[1] ?? "").toLowerCase();
+  if (to !== "" && to !== from) redirects.set(from, to);
+  else redirects.delete(from);
+  forgetLookups();
+}
+
+function partRedirectF(): void {
+  const args: string[] = [];
+  for (let i = 1; i < cmdArgc(); i++) args.push(cmdArgv(i));
+  partRedirect(args);
+}
+
+/**
+ * What is live, by type
+ * @see Quakespasm-Spiked Quake/r_part_fte.c P_PartInfo_f
+ */
+function partInfoF(): void {
+  const live = new Map<ParticleType, { particles: number; decals: number }>();
+  const entry = (t: ParticleType) => {
+    let e = live.get(t);
+    if (e === undefined) live.set(t, e = { particles: 0, decals: 0 });
+    return e;
+  };
+  for (let i = 0; i < particles.count; i++) {
+    entry(particles.type[i]!).particles++;
+  }
+  for (let i = 0; i < decals.count; i++) entry(decals.type[i]!).decals++;
+  let traces = 0;
+  conPrintf("Running effects:\n");
+  for (const [t, e] of live) {
+    if (t.clipType !== null || t.stainOnImpact !== 0) traces += e.particles;
+    conPrintf(
+      "Type " + t.key + "\n\t" + e.particles + " particles" +
+        (t.clipType === null && t.stainOnImpact === 0 ? "" : "(+traceline)") +
+        ", " + e.decals +
+        " decals\n",
+    );
+  }
+  conPrintf("End of list\n");
+  conPrintf(
+    particles.count + " particles, " + (room() - particles.count) +
+      " free, " + traces + " traces.\n",
+  );
+  conPrintf(
+    decals.count + " decals, " + (decals.capacity - decals.count) +
+      " free.\n",
+  );
+}
+
+export function pscriptInit(): void {
+  cvarRegisterVariable(r_part_density);
+  cvarRegisterVariable(r_bouncysparks);
+  stainRegisterCvars();
+  cvarRegisterVariable(r_particle_tracelimit);
+  cvarRegisterVariable(r_part_maxdecals);
+  cvarRegisterVariable(r_part_sparks);
+  cvarRegisterVariable(r_part_sparks_trifan);
+  cvarRegisterVariable(r_part_sparks_textured);
+  cvarRegisterVariable(r_lightflicker);
+  cmdAddCommand("r_partinfo", partInfoF);
+  cmdAddCommand("r_partredirect", partRedirectF);
 }
 
 /**
@@ -211,24 +339,67 @@ function assocKey(t: ParticleType, name: string): string | null {
 }
 
 /**
- * The first loaded type of this name, in any config.
+ * The type of this name: from the config before its dot, else the first loaded
+ * of any
  * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_FindParticleType
  */
 export function pscriptFindParticleType(name: string): ParticleType | null {
-  const n = name.toLowerCase();
-  if (n.includes(".")) return types.get(n) ?? null;
-  let found = named.get(n);
+  const asked = name.toLowerCase();
+  let found = named.get(asked);
   if (found === undefined) {
-    found = null;
-    for (const t of types.values()) {
-      if (t.name === n) {
-        found = t;
-        break;
-      }
-    }
-    named.set(n, found);
+    found = resolveName(asked);
+    named.set(asked, found);
   }
   return found;
+}
+
+function resolveName(asked: string): ParticleType | null {
+  let n = asked;
+  for (let hops = 0; redirects.has(n); hops++) {
+    if (hops >= 5) return null;
+    n = redirects.get(n)!;
+  }
+  const dot = n.indexOf(".");
+  const config = dot < 0 ? "" : n.slice(0, dot);
+  const rest = dot < 0 ? n : n.slice(dot + 1);
+  const base = LEGACY_NAMES.get(rest) ?? rest;
+  if (config !== "") {
+    const t = types.get(config + "." + base);
+    if (t !== undefined) return t;
+  } else {
+    for (const t of types.values()) {
+      if (t.name === base) return t;
+    }
+  }
+  if (base.startsWith("te_explosion2_")) return recolour(config, base);
+  // the config before the dot may not be loaded yet
+  if (config !== "") pscriptPrecacheEffect(n);
+  return null;
+}
+
+/**
+ * `te_explosion2_<start>_<length>`: `te_explosion2` in those palette colours,
+ * made when first asked for
+ * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_RetintEffect
+ */
+function recolour(config: string, name: string): ParticleType | null {
+  const codes = name.match(/^te_explosion2_(\d*)_?(\d*)/)!;
+  const from = pscriptFindParticleType(
+    config === "" ? "te_explosion2" : config + ".te_explosion2",
+  );
+  if (from === null) return null;
+  const key = config + "." + name;
+  // the rest of what it holds is not written after parsing, so is shared
+  const t: ParticleType = Object.assign(new ParticleType(config, name), from, {
+    config,
+    name,
+    key,
+    colorIndex: Number(codes[1]),
+    colorRand: Number(codes[2]),
+    running: false,
+  });
+  types.set(key, t);
+  return t;
 }
 
 let typesVersion = 0;
@@ -248,7 +419,6 @@ function setVec3(out: Float32Array, args: string[]): void {
   for (let i = 0; i < 3; i++) out[i] = Number(args[i] ?? 0) || 0;
 }
 
-/** The `spawnmode`s drawn apart from the box, in `spawnMode`'s order from 1 */
 /** by `spawnMode`, from 1; 0 is the box */
 const SPAWN_MODES = [
   "circle",
@@ -259,6 +429,7 @@ const SPAWN_MODES = [
   "telebox",
   "lavasplash",
   "distball",
+  "syncfield",
 ];
 const BOX = 0,
   CIRCLE = 1,
@@ -268,7 +439,8 @@ const BOX = 0,
   TRACER = 5,
   TELEBOX = 6,
   LAVASPLASH = 7,
-  DISTBALL = 8;
+  DISTBALL = 8,
+  FIELD = 9;
 
 /**
  * `sound name [volume attenuation pitch delay weight]`, or `name=value` for
@@ -370,16 +542,66 @@ function parseKey(t: ParticleType, key: string, args: string[]): void {
   const b = Number(args[1] ?? 0) || 0;
   switch (key) {
     case "type":
-      t.spark = args[0] === "texturedspark";
+      t.shape = SHAPES.get(args[0] ?? "") ?? "normal";
+      t.typeSet = true;
       t.beam = args[0] === "beam";
       t.decal = args[0] === "decal" || args[0] === "cdecal";
       t.flat = args[0] === "udecal";
       break;
+    case "texture":
+    case "linear_texture":
+    case "nearest_texture":
+    case "nearesttexture":
+      t.texture = args[0] ?? "";
+      t.nearest = key.startsWith("nearest");
+      break;
+    case "shader": // QSS skips the block, and takes the type's name
+      t.texture = t.name;
+      break;
+    case "tcoords": {
+      // s1 t1 s2 t2 tscale count stride
+      const scale = Number(args[4]) > 0 ? Number(args[4]) : 1;
+      t.s1 = a / scale;
+      t.t1 = b / scale;
+      t.s2 = (Number(args[2]) || 0) / scale;
+      t.t2 = (Number(args[3]) || 0) / scale;
+      t.texCount = parseInt(args[5] ?? "") || 0;
+      // C: a stride given is not divided by the scale
+      t.texStride = n > 6 ? Number(args[6]) || 0 : 1 / scale;
+      if (t.texCount < 1 || t.texStride === 0) t.texCount = 1;
+      break;
+    }
+    case "atlas": {
+      // pictures a side, the first, the last
+      const side = Math.max(1, Math.trunc(a));
+      const first = Math.trunc(b);
+      const last = Math.max(first, Math.trunc(Number(args[2]) || 0));
+      t.s1 = (first % side) / side;
+      t.s2 = (first % side + 1) / side;
+      t.t1 = Math.trunc(first / side) / side;
+      t.t2 = (Math.trunc(first / side) + 1) / side;
+      t.texCount = last - first + 1;
+      t.texStride = 1 / side;
+      break;
+    }
+    case "blend":
+      setBlend(t, args[0] ?? "");
+      break;
+    case "beamtexstep":
+      t.spinStart = 1 / a;
+      t.spinStartRand = 0;
+      t.beamTexStep = true;
+      break;
+    case "beamtexspeed":
+      t.spin = a;
+      break;
     case "clippeddecal": // QSS compiles out its mask and match test
       t.decal = true;
+      t.typeSet = true;
       break;
     case "isbeam": // deprecated by QSS for "type beam"
       t.beam = true;
+      t.typeSet = true;
       break;
     case "rgb":
       setChannels(t.rgb, args, 255);
@@ -536,6 +758,10 @@ function parseKey(t: ParticleType, key: string, args: string[]): void {
       break;
     case "spawnmode":
       t.spawnMode = SPAWN_MODES.indexOf(args[0] ?? "") + 1;
+      if (t.spawnMode === FIELD) {
+        t.spawnParam1 = 16;
+        t.spawnParam2 = 0;
+      }
       if (n > 1) t.spawnParam1 = b;
       if (n > 2) t.spawnParam2 = Number(args[2]) || 0;
       break;
@@ -657,6 +883,32 @@ function parseKey(t: ParticleType, key: string, args: string[]): void {
     case "flurry":
       t.flurry = a;
       break;
+    case "lightradius":
+      t.lightRadius = a;
+      t.lightRadiusRand = n > 1 ? b - a : 0;
+      break;
+    case "lightradiusfade":
+      t.lightDecay = a;
+      break;
+    case "lightrgb":
+      setVec3(t.lightColor, args);
+      break;
+    case "lighttime":
+      t.lightTime = a;
+      break;
+    // C: deprecated spellings
+    case "diesubrand":
+      t.randDie = a;
+      break;
+    case "offsetspread":
+      t.spawnVel = a;
+      break;
+    case "offsetspreadvert":
+      t.spawnVelVert = a;
+      break;
+    case "up":
+      t.orgBias[2] = a;
+      break;
     case "clipbounce":
       t.clipBounce = a;
       if (a < 0 && t.clipType === null) t.clipType = t.key;
@@ -673,11 +925,58 @@ function parseKey(t: ParticleType, key: string, args: string[]): void {
     case "cliptype":
       t.clipType = typeKey(t.config, args[0] ?? "");
       break;
+    // FTE's: QSS reads `stains` and compiles its use out
+    case "stains":
+      t.stainOnImpact = Number(args[0]) || 0;
+      break;
+    case "spawnstain":
+      t.stainRadius = Number(args[0]) || 0;
+      for (let i = 0; i < 3; i++) t.stainRgb[i] = Number(args[i + 1]) || 0;
+      break;
     case "underwater":
     case "notunderwater":
       parseFluids(t, key === "underwater", args);
       break;
   }
+}
+
+/** `type`'s names for a free particle's shape; the others are "normal" */
+const SHAPES = new Map<string, ParticleType["shape"]>([
+  ["spark", "spark"],
+  ["linespark", "spark"],
+  ["sparkfan", "sparkfan"],
+  ["trianglefan", "sparkfan"],
+  ["texturedspark", "texturedspark"],
+]);
+
+/** `blend`'s names, as [mode, premul] */
+const BLENDS = new Map<string, [ParticleType["blend"], ParticleType["premul"]]>(
+  [
+    ["adda", ["adda", 0]],
+    ["add", ["adda", 0]],
+    ["addc", ["addc", 0]],
+    ["subtract", ["subtract", 0]],
+    ["invmoda", ["invmoda", 0]],
+    ["invmod", ["invmoda", 0]],
+    ["invmodc", ["invmodc", 0]],
+    ["blendcolour", ["blendcolour", 0]],
+    ["blendcolor", ["blendcolour", 0]],
+    ["blendalpha", ["blend", 0]],
+    ["blend", ["blend", 0]],
+    ["premul_subtract", ["invmodc", 1]],
+    ["premul_add", ["premul", 2]],
+    ["premul_blend", ["premul", 1]],
+  ],
+);
+
+/** @see Quakespasm-Spiked Quake/r_part_fte.c pscriptParseParticleEffectFile */
+function setBlend(t: ParticleType, name: string): void {
+  let blend = BLENDS.get(name);
+  if (blend === undefined) {
+    conDPrintf(t.key + ": unknown blend type '" + name + "'\n");
+    blend = ["blend", 0];
+  }
+  [t.blend, t.premul] = blend;
 }
 
 /** @see Quakespasm-Spiked Quake/r_part_fte.c pscriptParseParticleEffectFile */
@@ -692,7 +991,26 @@ function finishType(t: ParticleType): void {
     t.scaleRand *= t.scaleFactor;
     t.scaleFactor = 1;
   }
-  if (t.spark && t.stretch === 0) t.stretch = 0.05;
+  // without a type or a picture, a spark of a kind
+  if (!t.typeSet && t.texture === "") {
+    t.shape = t.scale !== 0 ? "sparkfan" : "spark";
+  }
+  if (t.shape === "texturedspark" && t.stretch === 0) t.stretch = 0.05;
+  // as QSS, the cvars take effect when a config is read
+  if (t.shape === "texturedspark" && r_part_sparks_textured.value === 0) {
+    t.shape = "spark";
+  }
+  if (t.shape === "sparkfan" && r_part_sparks_trifan.value === 0) {
+    t.shape = "spark";
+  }
+  if (t.shape === "spark" && r_part_sparks.value <= 0) t.shape = "invisible";
+  // C: the random part of the angle stays
+  if (t.beam && !t.beamTexStep) t.spinStart = 1 / 128;
+  // -2 leaves its mark where it hits
+  if (t.clipBounce === -2) t.splat = true;
+  if (t.lightDecay !== 0 && t.lightTime === 0) {
+    t.lightTime = t.lightRadius / t.lightDecay;
+  }
   // the ramps' scales stay as parsed: C doesn't scale them by scalefactor
   if (t.rampMode !== "none" && t.ramp.length === 0) {
     conDPrintf(t.key + ": Particle has a ramp mode but no ramp\n");
@@ -739,11 +1057,14 @@ function defineType(config: string, name: string): ParticleType {
 export function pscriptParseParticleEffectFile(
   config: string,
   text: string,
+  weak = false,
 ): void {
   const state = createParseState();
   let pending: string | null = null; // the name of a block awaiting "{"
   let type: ParticleType | null = null;
   let depth = 0;
+  // `r_part namespace` names the config the blocks that follow are in
+  let space = config;
 
   for (const line of text.split("\n")) {
     const tokens: string[] = [];
@@ -757,7 +1078,14 @@ export function pscriptParseParticleEffectFile(
     if (first === "{") {
       depth++;
       if (depth === 1 && pending !== null) {
-        type = defineType(config, pending);
+        // a weak config's block leaves a strong one's type alone
+        const old = types.get(
+          typeKey(space, pending.startsWith("+") ? pending.slice(1) : pending),
+        );
+        if (!weak || old === undefined || old.weak) {
+          type = defineType(space, pending);
+          type.weak = weak;
+        }
       }
       pending = null;
     } else if (first === "}") {
@@ -773,6 +1101,13 @@ export function pscriptParseParticleEffectFile(
       pending = block ? tokens[1] : null;
       if (first === "r_effect" || first === "r_trail") {
         associateEffect(first, tokens.slice(1));
+      } else if (first === "r_partredirect") {
+        partRedirect(tokens.slice(1));
+      } else if (
+        first === "r_part" && tokens[1] === "namespace" && tokens.length > 2
+      ) {
+        space = tokens[2];
+        if (tokens.length > 3) weak = (parseInt(tokens[3]) || 0) !== 0;
       }
     }
   }
@@ -798,7 +1133,7 @@ export function pscriptPrecacheEffect(name: string): void {
   implicit.add(config);
   // else pscriptEnsureConfigs takes it with the rest
   if (loadedDesc === null || loadedDesc.split(/\s+/).includes(config)) return;
-  loadConfigs([config], loadGeneration).catch((e) =>
+  loadConfigs([config], loadGeneration, () => true).catch((e) =>
     conDPrintf("particle configs: %s\n", String(e))
   );
 }
@@ -835,6 +1170,7 @@ export function pscriptAddEffectInfo(
 async function loadConfigs(
   names: string[],
   generation: number,
+  weak: (name: string) => boolean,
 ): Promise<void> {
   for (const name of names) {
     // "classic" is id's particles, which r_part.ts draws
@@ -843,7 +1179,7 @@ async function loadConfigs(
       await readFile(`${name}.cfg`);
     if (generation !== loadGeneration) return;
     if (text !== null) {
-      pscriptParseParticleEffectFile(name, text);
+      pscriptParseParticleEffectFile(name, text, weak(name));
     } else if (name === "effectinfo" || name.startsWith("effectinfo_")) {
       text = await readFile(`${name}.txt`);
       const font = await readFile("particles/particlefont.txt");
@@ -877,10 +1213,12 @@ export function pscriptEnsureConfigs(world: model_t | null): void {
     world.name.slice(world.name.lastIndexOf("/") + 1).replace(/\.\w+$/, "");
   const names = r_particledesc.string.split(/\s+/).filter((n) => n !== "");
   if (map !== "") names.push("map_" + map);
+  const chosen = names.length;
   for (const config of implicit) {
     if (!names.includes(config)) names.push(config);
   }
-  loadConfigs(names, loadGeneration).catch((e) =>
+  const weak = (name: string) => names.indexOf(name) >= chosen;
+  loadConfigs(names, loadGeneration, weak).catch((e) =>
     conDPrintf("particle configs: %s\n", String(e))
   );
 }
@@ -991,7 +1329,8 @@ export function pscriptClearParticles(): void {
   emitters.clear();
   emitterWait.clear();
   pscriptClearDecals();
-  modelEffects.clear();
+  pscriptClearRunList();
+  brushCount = -1;
   types.clear();
   forgetLookups();
   loadedDesc = null;
@@ -1206,8 +1545,92 @@ function effectSpawned(
   time: number,
   key: number,
 ): void {
-  if (t.lightRadius > 0) spawnLight(org, t, time, key);
+  if (t.lightRadius !== 0 || t.lightRadiusRand !== 0) {
+    spawnLight(org, t, time, key);
+  }
   if (t.sounds.length > 0) playSound(org, t.sounds);
+  if (t.stainRadius !== 0 && loadedWorld !== null) {
+    const rgb = t.stainRgb;
+    stain(loadedWorld, org, rgb[0], rgb[1], rgb[2], t.stainRadius);
+  }
+}
+
+/** A stain on the world and the brush entities of this frame */
+function stain(
+  world: model_t,
+  org: ArrayLike<number>,
+  red: number,
+  green: number,
+  blue: number,
+  radius: number,
+): void {
+  if (brushCount < 0) gatherBrushes(world);
+  addStain(world, org, red, green, blue, radius, brushes, brushCount);
+}
+
+/**
+ * The stain particle `n` leaves at `_hit`: a blood colour is what it takes
+ * from the other two channels
+ * @see FTEQW engine/client/p_script.c P_DrawParticleTypes
+ */
+function stainHit(world: model_t, n: number, size: number): void {
+  const c = n * 4;
+  const r = particles.rgba[c];
+  const g = particles.rgba[c + 1];
+  const b = particles.rgba[c + 2];
+  stain(
+    world,
+    _hit,
+    (g + b) * -10,
+    (r + b) * -10,
+    (r + g) * -10,
+    30 * particles.rgba[c + 3] * size * r_bloodstains.value,
+  );
+}
+
+/**
+ * A `stains` type that does not bounce traces as it goes, and its particle
+ * ends in the stain it makes. Past the frame's trace limit it moves on.
+ * @see FTEQW engine/client/p_script.c P_DrawParticleTypes
+ */
+function stainsAway(
+  world: model_t,
+  n: number,
+  t: ParticleType,
+  mayTrace: boolean,
+): void {
+  const p = particles;
+  const o = n * 3;
+  for (let j = 0; j < 3; j++) {
+    _start[j] = p.oldOrg[o + j];
+    _end[j] = p.org[o + j];
+    p.oldOrg[o + j] = p.org[o + j];
+  }
+  if (!mayTrace || !traceBrushes(world)) return;
+  if (t.stainOnImpact > 0) {
+    stainHit(world, n, t.stainOnImpact);
+  } else {
+    // a negative one takes the particle's own colour out of the light
+    const c = n * 4;
+    stain(
+      world,
+      _hit,
+      -p.rgba[c],
+      -p.rgba[c + 1],
+      -p.rgba[c + 2],
+      p.scale[n] * -t.stainOnImpact * r_bloodstains.value,
+    );
+  }
+  remove(n);
+}
+
+/** Whether particle `n` is far enough from its last trace to trace again */
+function movedToTrace(n: number): boolean {
+  const o = n * 3;
+  const dx = particles.org[o] - particles.oldOrg[o];
+  const dy = particles.org[o + 1] - particles.oldOrg[o + 1];
+  const dz = particles.org[o + 2] - particles.oldOrg[o + 2];
+  return dx * dx + dy * dy + dz * dz > 100;
 }
 
 /** One of `sounds`, picked by weight */
@@ -1233,6 +1656,10 @@ function playSound(org: Float32Array, sounds: ParticleSound[]): void {
   }
 }
 
+/** C's rand() of the flicker, new twenty times a second */
+let flicker = 0;
+let flickerTime = -1;
+
 /** `key` is the entity's, so that its trail keeps to one light; else 0 */
 function spawnLight(
   org: Float32Array,
@@ -1242,7 +1669,15 @@ function spawnLight(
 ): void {
   const light = clAllocDlight(key);
   light.origin.set(org);
-  light.radius = t.lightRadius;
+  const tick = Math.floor(hostTiming.realtime * 20);
+  if (tick !== flickerTime) {
+    flickerTime = tick;
+    flicker = (Math.random() * 0x10000) | 0;
+  }
+  const share = r_lightflicker.value !== 0 ?
+    ((flicker + key * 2000) & 0xffff) / 0xffff :
+    0.5;
+  light.radius = t.lightRadius + share * t.lightRadiusRand;
   light.minlight = 0;
   light.die = time + t.lightTime;
   light.decay = t.lightDecay;
@@ -1372,6 +1807,38 @@ function gridShape(t: ParticleType, i: number): void {
   _shape[5] = vz * speed * t.spawnVelVert;
 }
 
+/** each normal's two turning speeds, made for the first `syncfield` */
+const _avelocities = new Float32Array(rAvertexNormals.length * 2);
+
+/**
+ * `syncfield`: a ball of the 162 model normals, each with an arm turning at
+ * its own speeds
+ * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_ApplyOrgVel
+ */
+function fieldShape(t: ParticleType, i: number, time: number): void {
+  if (_avelocities[0] === 0 && _avelocities[1] === 0) {
+    for (let n = 0; n < _avelocities.length; n++) {
+      _avelocities[n] = Math.floor(Math.random() * 256) * 0.01;
+    }
+  }
+  const j = i % rAvertexNormals.length;
+  const m = Math.floor(i / rAvertexNormals.length);
+  const yaw = time * _avelocities[j * 2] + m;
+  const pitch = time * _avelocities[j * 2 + 1] + m;
+  const x = Math.cos(pitch) * Math.cos(yaw);
+  const y = Math.cos(pitch) * Math.sin(yaw);
+  const z = -Math.sin(pitch);
+  const pulse = t.spawnParam2 * Math.sin(time + j + m);
+  const out = t.areaSpread + pulse;
+  const normal = rAvertexNormals[j];
+  _shape[0] = normal[0] * out + x * t.spawnParam1;
+  _shape[1] = normal[1] * out + y * t.spawnParam1;
+  _shape[2] = normal[2] * (t.areaSpreadVert + pulse) + z * t.spawnParam1;
+  _shape[3] = x * t.spawnVel;
+  _shape[4] = y * t.spawnVel;
+  _shape[5] = z * t.spawnVelVert;
+}
+
 /**
  * `_shape` for particle `i` of a spawn at a point; `angle` is its place on a
  * `uniformcircle`
@@ -1382,6 +1849,7 @@ function pointShape(
   i: number,
   angle: number | null,
   velScale: number,
+  time: number,
 ): void {
   _shape[6] = t.orgAdd + Math.random() * t.randomOrgAdd;
   _shape[7] = (t.velAdd + Math.random() * t.randomVelAdd) * velScale;
@@ -1390,6 +1858,8 @@ function pointShape(
     gridShape(t, i);
   } else if (mode === DISTBALL) {
     distBallShape(t, t.areaSpreadVert === 0);
+  } else if (mode === FIELD) {
+    fieldShape(t, i, time);
   } else if (angle !== null) {
     setShape(t, Math.cos(angle), Math.sin(angle), 0);
   } else if (mode === BOX || mode === UNICIRCLE) {
@@ -1554,7 +2024,7 @@ function spawn(
   time: number,
 ): void {
   let pcount = t.countExtra +
-    count * (t.count + t.countRand * Math.random());
+    density() * count * (t.count + t.countRand * Math.random());
   // C: host_frametime is never 0; the guard is for a call before any frame
   const frametime = hostTiming.hostFrametime;
   if (t.perFrame && frametime > 0) pcount /= frametime;
@@ -1567,8 +2037,9 @@ function spawn(
   const step = circleStep(t, pcount);
   for (let i = 0; i < pcount && p.count < room(); i++) {
     const angle = step === null ? null : step * i;
-    pointShape(t, i, angle, velScale);
+    pointShape(t, i, angle, velScale, time);
     spawnOne(org, t, colorIndex, time);
+    pscriptEnterRunList(t, false);
     if (t.beam) {
       p.beamS[p.count - 1] = i;
       if (i > 0) linkBeam(p.count - 2, p.count - 1);
@@ -1758,7 +2229,7 @@ export function pscriptEmit(
     }
     if (t.spawnChance < 1 && t.spawnChance < Math.random()) break;
     let count = t.countExtra +
-      frametime * (t.count + t.countRand * Math.random());
+      density() * frametime * (t.count + t.countRand * Math.random());
     if (t.perFrame) count /= frametime;
     if (!stateless) count += owed[i] ?? 0;
     setFrame(dir, dirLength);
@@ -1767,8 +2238,9 @@ export function pscriptEmit(
     let n = 0;
     for (; n < count && p.count < room(); n++) {
       const angle = step === null ? null : step * n;
-      pointShape(t, n, angle, dirLength);
+      pointShape(t, n, angle, dirLength, time);
       spawnOne(org, t, t.colorIndex, time);
+      pscriptEnterRunList(t, false);
       if (t.beam) {
         p.beamS[p.count - 1] = n;
         if (n > 0) linkBeam(p.count - 2, p.count - 1);
@@ -1874,13 +2346,16 @@ function drawTrail(
     let count = 0;
     let step = 0;
     if (t.countSpacing > 0) {
-      step = t.countSpacing;
+      step = t.countSpacing / density();
       if (t.countExtra !== 0) step = length / (t.countExtra + length / step);
       const pending = (fresh ? 0 : owed[i] ?? 0) + length;
       if (pending > 0 && step > 0) count = Math.ceil(pending / step);
-      owed[i] = pending - count * step;
+      // at density 0 the step is infinite, and nothing is owed
+      owed[i] = count > 0 ? pending - count * step : 0;
+      if (count === 0 && Number.isFinite(step)) owed[i] = pending;
     } else {
-      const due = t.count * frametime + t.countExtra + (owed[i] ?? 0);
+      const due = t.count * density() * frametime + t.countExtra +
+        (owed[i] ?? 0);
       count = Math.max(Math.floor(due), 0);
       owed[i] = due - count;
       if (count > 0) step = length / count;
@@ -1913,6 +2388,7 @@ function drawTrail(
         t.colorIndex + ((turns & 4) << 1) :
         t.colorIndex;
       spawnOne(_trailOrg, t, colour, time);
+      pscriptEnterRunList(t, true);
       if (t.countRand !== 0) {
         const jitter = Math.random() / t.countRand;
         ahead += jitter;
@@ -2171,6 +2647,9 @@ function emitFrom(
   }
 }
 
+/** the next particle a full pool gives up */
+let recycle = 0;
+
 /**
  * Moves the particles on by `frametime`, and bounces or splashes those whose
  * type clips against the world and its brush entities.
@@ -2186,6 +2665,16 @@ export function pscriptUpdateParticles(
   const p = particles;
   if (frametime <= 0) return;
   pscriptUpdateDecals(frametime, time);
+  lessenStains(frametime);
+  let traces = r_particle_tracelimit.value;
+  const bounces = r_bouncysparks.value !== 0;
+  // a full pool gives some up, so that new effects show
+  if (p.count > 0 && p.count >= room()) {
+    for (let i = 0; i < 256; i++) {
+      if (recycle >= p.count) recycle = 0;
+      p.die[recycle++] = -1;
+    }
+  }
 
   brushCount = -1;
   flurryTime -= frametime;
@@ -2238,19 +2727,25 @@ export function pscriptUpdateParticles(
     if (emits) emitFrom(n, t, frametime, time);
 
     if (world === null) continue;
-    if (t.clipType === null) continue;
+    // with r_stains 0, the default, particles fly as in QSS, which compiles
+    // this out; FTE would still trace and remove them
+    const stains = t.stainOnImpact !== 0 && r_stains.value > 0 &&
+      r_bloodstains.value > 0;
+    if (t.clipType === null || !bounces) {
+      if (stains && movedToTrace(n)) stainsAway(world, n, t, traces-- > 0);
+      continue;
+    }
 
     // trace once the particle has moved far enough to be worth it
-    const dx = p.org[o] - p.oldOrg[o];
-    const dy = p.org[o + 1] - p.oldOrg[o + 1];
-    const dz = p.org[o + 2] - p.oldOrg[o + 2];
-    if (t.clipBounce !== 0 && dx * dx + dy * dy + dz * dz <= 100) continue;
+    if (t.clipBounce !== 0 && !movedToTrace(n)) continue;
     for (let j = 0; j < 3; j++) {
       _start[j] = p.oldOrg[o + j];
       _end[j] = p.org[o + j];
       p.oldOrg[o + j] = p.org[o + j];
     }
-    if (!traceBrushes(world)) continue;
+    // past the limit it moves on untraced, as in C
+    if (traces-- <= 0 || !traceBrushes(world)) continue;
+    if (stains) stainHit(world, n, 1);
 
     if (t.splat) {
       // as QSS, about where the particle got to, which may be past the surface

@@ -579,3 +579,19 @@ settings (10.8), and the agent (10.9a, 10.9b). Still there:
 None of these is planned. The first is useful to forks by itself. The second
 needs a real second game: Icaro's module was written beside the interface, so it
 can't show which parts are stable.
+
+## Later: full CSQC
+
+Decided 2026-12-11. Icaro runs the HUD-only set Ironwail has
+([design/csqc-design-2026-12.md](design/csqc-design-2026-12.md)). The rest of
+Quakespasm-Spiked's CSQC is a project for later:
+
+- the entry points `CSQC_UpdateView`, `CSQC_InputEvent`,
+  `CSQC_ConsoleCommand` and `CSQC_Parse_*`;
+- the scene builtins (`clearscene`, `addentities`, `renderscene` and the rest);
+- CSQC entity networking;
+- CSQC prediction, with the server entry points `SV_RunClientCommand` and
+  `SV_PlayerPhysics` (N31);
+- csprogs download;
+- the client particle builtins (`particleeffectnum`, `trailparticles`,
+  `pointparticles`, `particle` and `te_*`).

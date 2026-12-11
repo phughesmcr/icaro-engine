@@ -90,9 +90,12 @@ export const cl_pushlatency = new Cvar("pushlatency", "-999");
 export const cl_solid_players = new Cvar("cl_solid_players", "1");
 /**
  * QW's name. Deviation from QW, which defaults it to 1: at 0 other players are
- * drawn one snapshot behind, between the last two (Ironwail cl_main.c
- * CL_LerpPoint), since Icaro's server sends only 20 a second. At 1 they are
- * extrapolated from the newest, as QW's CL_LinkPlayers does.
+ * drawn smoothly, a little in the past, between two snapshots they were sent
+ * in (cl_lerp.ts, or Ironwail cl_main.c CL_LerpPoint where that has no render
+ * time). At 1 they are extrapolated from the newest, as QW's CL_LinkPlayers
+ * does. A snapshot goes out each server tick: 60 a second from a dedicated
+ * server (sys_ticrate), 72 from a browser-hosted room at the default
+ * host_maxfps.
  */
 export const cl_predict_players = new Cvar("cl_predict_players", "0");
 // 1 = predict with pmove's NetQuake-physics mode, which mirrors what the
