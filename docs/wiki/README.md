@@ -9,15 +9,15 @@ read those.
 
 | Quake areas | Icaro areas |
 | --- | --- |
-| console | netplay |
+| [console](console.md) | netplay |
 | client | web |
 | server | mobile |
-| quakec | desktop |
+| quakec | [desktop](desktop.md) |
 | net | agent |
 | renderer | games |
 | [sound](sound.md) | base-content |
 | [model](model.md) | perf |
-| platform | codebase |
+| [platform](platform.md) | codebase |
 
 ## Reading a page
 

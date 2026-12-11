@@ -1,0 +1,45 @@
+# Desktop
+
+An Electron app that serves the built client from a loopback server and shows it
+in a sandboxed window. `deno task desktop` builds and opens it.
+
+## In the code
+
+- `desktop/`: `main.js` and `host.js` (the app), `files.js` (the server),
+  `store.js` (settings and saves), `args.js`, `security.js`, `preload.cjs`.
+- `src/platform/desktop/adapter.ts`: the client's side of the bridge.
+- Tests: `desktop/tests/`, `tests/platform/desktop/`.
+
+## Features
+
+| Feature | From | Status | Notes / PR |
+| --- | --- | --- | --- |
+| Sandboxed single-instance window over the built client | Icaro | done | #341 |
+| Settings and saves as files in the app's data folder | Icaro | done | #341, #637 |
+| LibreQuake fetched by the app, or read from `-lqmirror` | Icaro | done | #499 |
+| Your own Quake folder, `-basedir` (read-only) | id | done | |
+| Command-line flags and `+` commands | id | partial | a fixed list of flags; others are ignored with a message |
+| `game <dir>` while running | QS, IW | missing | says to restart with `-game` |
+| `-renderer`, `-certhash` | Icaro | done | |
+| Installers or packaged builds | Icaro | missing | no packager is set up |
+
+## Open issues
+
+- `args.js` parses the command line on its own, not through a parser shared with
+  the web and the servers.
+- CI runs on Ubuntu only and never starts Electron, so macOS and Windows are
+  untested there.
+- Load time of the built client in Electron is unmeasured. (unchecked)
+
+## Decisions
+
+- Electron, not Deno Desktop: the spike (#340) advised against shipping on Deno
+  2.9.8, and #341 built the Electron host.
+- No service worker: the app reads from disk, on a new loopback port each
+  launch.
+- A desktop build that is distributed must offer the engine's source (GPL-2.0).
+
+## Design notes
+
+[desktop-spike](../archive/desktop-spike.md);
+[intro-design](../design/intro-design-2026-12.md), the launcher.
