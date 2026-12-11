@@ -17,6 +17,7 @@ import {
   svRecursiveHullCheck,
   Trace,
 } from "../../../src/core/server/world.ts";
+import { World } from "../../../src/core/server/world_state.ts";
 import { OP_CALL0, OP_DONE } from "../../../src/core/progs/pr_comp.ts";
 import { edFree, prAllocEdicts } from "../../../src/core/progs/pr_edict.ts";
 import { prSetStatements } from "../../../src/core/progs/progs.ts";
@@ -417,7 +418,7 @@ function setupWorld(numEdicts) {
   sv.worldmodel = worldmodel;
   sv.time = 1;
   serverContext.sv = sv;
-  svClearWorld();
+  svClearWorld(sv.world);
   return sv.edicts;
 }
 
@@ -502,7 +503,7 @@ function makeTrigger(ent, origin, size, touchFunction) {
   setBox(ent, origin, size);
   ent.v.solid = SOLID_TRIGGER;
   ent.v.touch = touchFunction;
-  svLinkEdict(ent, false);
+  svLinkEdict(sv.world, ent, false);
 }
 
 Deno.test("SV_TouchLinks skips a trigger that an earlier touch removed", () => {
@@ -524,7 +525,7 @@ Deno.test("SV_TouchLinks skips a trigger that an earlier touch removed", () => {
       makeTrigger(b, [0, 0, 0], 32, 2);
       setBox(player, [0, 0, 0], 16);
       player.v.solid = SOLID_SLIDEBOX;
-      svLinkEdict(player, true);
+      svLinkEdict(sv.world, player, true);
     });
 
     // insertLinkBefore the list head appends, so a, linked first, runs
@@ -546,7 +547,7 @@ Deno.test("SV_TouchLinks survives a touch that moves the next trigger to another
     // and never get back to this node's head.
     const moveAway = (ent) => {
       setBox(ent, [3000, 3000, 3000], 32);
-      svLinkEdict(ent, false);
+      svLinkEdict(sv.world, ent, false);
     };
 
     withTouchFunctions([
@@ -563,7 +564,7 @@ Deno.test("SV_TouchLinks survives a touch that moves the next trigger to another
       makeTrigger(b, [0, 0, 0], 32, 2);
       setBox(player, [0, 0, 0], 16);
       player.v.solid = SOLID_SLIDEBOX;
-      svLinkEdict(player, true);
+      svLinkEdict(sv.world, player, true);
     });
 
     assert(touched.length === 1, `touched ${touched.join()}`);
@@ -586,7 +587,7 @@ Deno.test("SV_TouchLinks keeps its list across a nested SV_TouchLinks", () => {
       () => {
         touched.push("near:" + qcvm.prGlobalStruct.self);
         if (touched.length === 1) {
-          svLinkEdict(monster, true);
+          svLinkEdict(sv.world, monster, true);
         }
       },
       () => touched.push("far"),
@@ -598,7 +599,7 @@ Deno.test("SV_TouchLinks keeps its list across a nested SV_TouchLinks", () => {
       monster.v.solid = SOLID_SLIDEBOX;
       setBox(player, [0, 0, 0], 16);
       player.v.solid = SOLID_SLIDEBOX;
-      svLinkEdict(player, true);
+      svLinkEdict(sv.world, player, true);
     });
 
     assert(touched.length === 3, `touched ${touched.join()}`);
@@ -655,6 +656,7 @@ Deno.test("SV_RecursiveHullCheck stops at the start for a NaN end instead of han
 function traceAlongX(passedict = null) {
   const zero = new Float32Array(3);
   return svMove(
+    sv.world,
     zero,
     zero,
     zero,
@@ -675,7 +677,7 @@ function setupBspEntity(movetype, model) {
   ent.v.movetype = movetype;
   ent.v.modelindex = 2;
   sv.models[2] = model;
-  svLinkEdict(ent, false);
+  svLinkEdict(sv.world, ent, false);
   return ent;
 }
 
@@ -721,7 +723,7 @@ Deno.test("slideboxes and corpses pass through a corpse, boxes don't", () => {
     const mover = edicts[2];
     setBox(corpse, [108, 0, 0], 8);
     corpse.v.solid = SOLID_CORPSE;
-    svLinkEdict(corpse, false);
+    svLinkEdict(sv.world, corpse, false);
 
     for (
       const [solid, hit] of [[SOLID_SLIDEBOX, false], [SOLID_CORPSE, false], [
@@ -746,7 +748,7 @@ Deno.test("a trace that ignores the world passes entities with no owner", () => 
     const ent = edicts[1];
     setBox(ent, [108, 0, 0], 8);
     ent.v.solid = SOLID_BBOX;
-    svLinkEdict(ent, false);
+    svLinkEdict(sv.world, ent, false);
 
     assertEqual(traceAlongX(edicts[0]).ent, null, "owner is the world");
     ent.v.owner = edicts[2].index;
@@ -760,7 +762,7 @@ Deno.test("a solid made a trigger without relinking is skipped by traces", () =>
     const ent = setupWorld(4)[1];
     setBox(ent, [108, 0, 0], 8);
     ent.v.solid = SOLID_BBOX;
-    svLinkEdict(ent, false);
+    svLinkEdict(sv.world, ent, false);
     assert(traceAlongX().ent === ent, "linked as a solid: hit");
 
     // QuakeC sets solid without setorigin: still in the solid list
@@ -790,25 +792,25 @@ Deno.test("SV_EntityContents gives a skin volume's contents inside its brushes o
     const ent = setupBspEntity(MOVETYPE_PUSH, halfSpaceModel());
     const inside = new Float32Array([120, 0, 0]);
     const outside = new Float32Array([50, 0, 0]);
-    assertEqual(svEntityContents(inside), null, "a plain brush");
+    assertEqual(svEntityContents(sv.world, inside), null, "a plain brush");
 
     ent.v.skin = -4;
-    assertEqual(svEntityContents(inside), -4, "slime");
-    assertEqual(svEntityContents(outside), null, "outside");
+    assertEqual(svEntityContents(sv.world, inside), -4, "slime");
+    assertEqual(svEntityContents(sv.world, outside), null, "outside");
 
     ent.v.skin = -9; // a current is water
-    assertEqual(svEntityContents(inside), CONTENTS_WATER, "current");
+    assertEqual(svEntityContents(sv.world, inside), CONTENTS_WATER, "current");
 
     ent.v.skin = -16; // a ladder is not a fluid
-    assertEqual(svEntityContents(inside), null, "ladder");
+    assertEqual(svEntityContents(sv.world, inside), null, "ladder");
     sv.models[2].hulls[1].clipMins.set([-16, -16, -24]); // a player's hull
     const player = sv.edicts[2];
     player.v.origin.set([110, 0, 0]);
     player.v.mins.set([-16, -16, -24]);
     player.v.maxs.set([16, 16, 32]);
-    assert(inLadder(player), "inside the ladder");
+    assert(inLadder(sv.world, player), "inside the ladder");
     player.v.origin.set([20, 0, 0]);
-    assert(!inLadder(player), "the box is clear of it");
+    assert(!inLadder(sv.world, player), "the box is clear of it");
   });
 });
 
@@ -826,19 +828,51 @@ Deno.test("a SOLID_BSPTRIGGER is touched only inside its brushes and blocks noth
       makeTrigger(trigger, [100, 0, 0], 64, 1);
       trigger.v.modelindex = 2;
       trigger.v.solid = SOLID_BSPTRIGGER;
-      svLinkEdict(trigger, false);
+      svLinkEdict(sv.world, trigger, false);
       player.v.solid = SOLID_SLIDEBOX;
 
       setBox(player, [60, 0, 0], 16);
-      svLinkEdict(player, true);
+      svLinkEdict(sv.world, player, true);
       assertEqual(touched, 0, "in the box, outside the brushes");
 
       setBox(player, [110, 0, 0], 16);
-      svLinkEdict(player, true);
+      svLinkEdict(sv.world, player, true);
       assertEqual(touched, 1, "inside the brushes");
     });
     player.v.solid = SOLID_NOT; // or the trace stops at the player
-    svLinkEdict(player, false);
+    svLinkEdict(sv.world, player, false);
     assertEqual(traceAlongX().ent, null, "not clipped against");
+  });
+});
+
+Deno.test("two worlds link their own edicts: a trace in one never meets the other's", () => {
+  withSavedServer(() => {
+    const edicts = setupWorld(4);
+    const other = new World({
+      worldmodel: sv.worldmodel,
+      edicts: prAllocEdicts(4, 105),
+      numEdicts: 4,
+      model: (i) => sv.models[i],
+      time: 1,
+    });
+    svClearWorld(other);
+
+    const ent = edicts[1];
+    setBox(ent, [100, 0, 0], 16);
+    ent.v.solid = SOLID_SLIDEBOX;
+    svLinkEdict(sv.world, ent, false);
+
+    const zero = new Float32Array(3);
+    const end = new Float32Array([200, 0, 0]);
+    const here = svMove(sv.world, zero, zero, zero, end, 0, null);
+    assertEqual(here.ent, ent, "the server's world meets it");
+    const there = svMove(other, zero, zero, zero, end, 0, null);
+    assertEqual(there.ent, null, "the other world doesn't");
+    assertEqual(there.fraction, 1, "and the move runs its length");
+    assertEqual(
+      svEntityContents(other, new Float32Array([100, 0, 0])),
+      null,
+      "its area queries find nothing either",
+    );
   });
 });

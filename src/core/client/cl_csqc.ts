@@ -114,6 +114,12 @@ import { d8to24table } from "../../platform/vid_state.ts";
 import { comBlockChecksum } from "../common/mdfour.ts";
 import { PROTOCOL_ICARO } from "../common/protocol_defs.ts";
 import {
+  csqcAddEntities,
+  csqcEntRows,
+  csqcEntsClear,
+  csqcEntsInit,
+} from "./cl_csqc_ents.ts";
+import {
   csqcView,
   csqcViewAddEntities,
   csqcViewBeginFrame,
@@ -890,7 +896,9 @@ function pfClClearscene(): void {
  */
 function pfClAddentities(): void {
   const mask = prGlobalFloat(OFS_PARM0) | 0;
-  if (mask !== 0) csqcViewAddEntities(mask);
+  if (mask === 0) return;
+  csqcViewAddEntities(mask);
+  csqcAddEntities(mask);
 }
 
 /**
@@ -1242,10 +1250,12 @@ function csqcBuiltins(): Builtin[] {
 
   const table = new Array<Builtin>(MAX_BUILTINS).fill(pf.pfFixme);
   let next = MAX_BUILTINS - 2;
-  for (const [name, func, number] of csqcRows) {
-    const n = number !== 0 ? number : next--;
-    table[n] = func;
-    csqcBuiltinNumbers.set(name, n);
+  for (const rows of [csqcRows, csqcEntRows]) {
+    for (const [name, func, number] of rows) {
+      const n = number !== 0 ? number : next--;
+      table[n] = func;
+      csqcBuiltinNumbers.set(name, n);
+    }
   }
   csqcBuiltinTable = table;
   return table;
@@ -1390,6 +1400,7 @@ export function clLoadCSProgsFrom(
     csqc.player_localentnum = csqcFloatGlobal("player_localentnum");
 
     csqcSetWorld();
+    csqcEntsInit();
     csqcSetHooks();
 
     const init = csqcFunction("CSQC_Init");
@@ -1484,6 +1495,7 @@ function clClearCSProgs(): void {
   csqc.active = false;
 
   if (clQcvm.progs !== null) prClearProgs(clQcvm);
+  csqcEntsClear();
   for (const name of csqc.commands) cmdRemoveCommand(name);
   csqc.commands.length = 0;
   csqc.cmdline = "";

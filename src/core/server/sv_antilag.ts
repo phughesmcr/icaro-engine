@@ -257,10 +257,11 @@ export function svAntilagMoveInto(
   if (
     _shooter === null || passedict !== _shooter || type === MOVE_NOMONSTERS
   ) {
-    return svMoveInto(start, mins, maxs, end, type, passedict, trace);
+    return svMoveInto(sv.world, start, mins, maxs, end, type, passedict, trace);
   }
   if (_prepared === false) svAntilagPrepare();
   return svMoveLaggedInto(
+    sv.world,
     start,
     mins,
     maxs,

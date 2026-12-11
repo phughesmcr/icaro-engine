@@ -92,9 +92,9 @@ import {
   fraglimit,
   MOVETYPE_NOCLIP,
   MOVETYPE_NONE,
-  Server,
   skill,
   sv,
+  svClearServer,
   svs,
   teamplay,
   timelimit,
@@ -1398,7 +1398,7 @@ export function hostShutdownServer(crash: boolean): void {
   }
 
   // clear structures
-  Object.assign(sv, new Server());
+  svClearServer();
 
   // Web addition: a room hosted in this browser ends with its server
   if (clhost !== null) {

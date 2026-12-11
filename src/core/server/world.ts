@@ -20,7 +20,8 @@ import {
   vectorCopy,
   vectorSubtract,
 } from "../common/mathlib.ts";
-import { FL_ITEM, FL_MONSTER, sv } from "./server.ts";
+import { FL_ITEM, FL_MONSTER } from "./server.ts";
+import { AREA_NODES, AreaNode, type World } from "./world_state.ts";
 import {
   CONTENTS_CURRENT_0,
   CONTENTS_CURRENT_DOWN,
@@ -129,6 +130,8 @@ class MoveClip {
   declare passedict: Edict | null;
   /** Not in C: edicts 1 to this, the players, are left to SV_ClipToLagged */
   declare skipclients: number;
+  /** Not in C: the world being moved in, which svMoveInto sets */
+  declare world: World;
 
   constructor() {
     this.boxmins = new Float32Array(3); // enclose the test object along entire move
@@ -283,6 +286,7 @@ const hullHullmaxs = new Float32Array(3);
 
 /** @see WinQuake/world.c SV_HullForEntity */
 export function svHullForEntity(
+  world: World,
   ent: Edict,
   mins: Vec3Read,
   maxs: Vec3Read,
@@ -297,11 +301,11 @@ export function svHullForEntity(
   // Quakespasm-Spiked SV_HullForEntity and FTEQW World_ClipMoveToEntity: any
   // movetype clips with the model's hulls, and a SOLID_BSP with no brush model
   // clips as its box, so one QuakeC bug doesn't end a room.
-  // (an index past sv.models reads undefined)
+  // (an index past the model list reads undefined)
   const solid = ent.v.solid;
   const model: Model | null | undefined =
     solid === SOLID_BSP || solid === SOLID_BSPTRIGGER ?
-      sv.models[ent.v.modelindex | 0] :
+      world.source.model(ent.v.modelindex | 0) :
       null;
 
   if (model !== null && model !== undefined && model.type === 0) { // mod_brush
@@ -336,44 +340,16 @@ export function svHullForEntity(
 // ENTITY AREA CHECKING
 
 const AREA_DEPTH = 4;
-const AREA_NODES = 32;
-
-/** @see WinQuake/world.c areanode_t */
-class AreaNode {
-  declare axis: number;
-  declare dist: number;
-  declare children: (AreaNode | null)[];
-  /** @see WinQuake/world.c areanode_t.trigger_edicts */
-  declare triggerEdicts: Link;
-  /** @see WinQuake/world.c areanode_t.solid_edicts */
-  declare solidEdicts: Link;
-
-  constructor() {
-    this.axis = -1; // -1 = leaf node
-    this.dist = 0;
-    this.children = [null, null];
-    this.triggerEdicts = new Link();
-    this.solidEdicts = new Link();
-  }
-}
-
-/** @see WinQuake/world.c sv_areanodes */
-const svAreanodes: AreaNode[] = new Array(AREA_NODES);
-for (let i = 0; i < AREA_NODES; i++) {
-  svAreanodes[i] = new AreaNode();
-}
-
-/** @see WinQuake/world.c sv_numareanodes */
-let svNumareanodes = 0;
 
 /** @see WinQuake/world.c SV_CreateAreaNode */
 function svCreateAreaNode(
+  world: World,
   depth: number,
   mins: Vec3Read,
   maxs: Vec3Read,
 ): AreaNode {
-  const anode = svAreanodes[svNumareanodes];
-  svNumareanodes++;
+  const anode = world.areanodes[world.numAreanodes];
+  world.numAreanodes++;
 
   clearLink(anode.triggerEdicts);
   clearLink(anode.solidEdicts);
@@ -407,29 +383,30 @@ function svCreateAreaNode(
   maxs1[anode.axis] = anode.dist;
   mins2[anode.axis] = anode.dist;
 
-  anode.children[0] = svCreateAreaNode(depth + 1, mins2, maxs2);
-  anode.children[1] = svCreateAreaNode(depth + 1, mins1, maxs1);
+  anode.children[0] = svCreateAreaNode(world, depth + 1, mins2, maxs2);
+  anode.children[1] = svCreateAreaNode(world, depth + 1, mins1, maxs1);
 
   return anode;
 }
 
 /** @see WinQuake/world.c SV_ClearWorld */
-export function svClearWorld(): void {
+export function svClearWorld(world: World): void {
   svInitBoxHull();
 
   for (let i = 0; i < AREA_NODES; i++) {
-    svAreanodes[i] = new AreaNode();
+    world.areanodes[i] = new AreaNode();
   }
 
-  svNumareanodes = 0;
+  world.numAreanodes = 0;
 
-  if (sv.worldmodel && sv.worldmodel.mins && sv.worldmodel.maxs) {
-    svCreateAreaNode(0, sv.worldmodel.mins, sv.worldmodel.maxs);
+  const worldmodel = world.source.worldmodel;
+  if (worldmodel && worldmodel.mins && worldmodel.maxs) {
+    svCreateAreaNode(world, 0, worldmodel.mins, worldmodel.maxs);
   } else {
     // fallback: create with large bounds
     const mins = new Float32Array([-4096, -4096, -4096]);
     const maxs = new Float32Array([4096, 4096, 4096]);
-    svCreateAreaNode(0, mins, maxs);
+    svCreateAreaNode(world, 0, mins, maxs);
   }
 }
 
@@ -526,13 +503,13 @@ let touchBase = 0;
  * removed or moved it.
  * @see WinQuake/world.c SV_TouchLinks
  */
-export function svTouchLinks(ent: Edict): void {
+export function svTouchLinks(world: World, ent: Edict): void {
   const oldBase = touchBase;
   const start = touchCount;
   touchBase = start;
 
   try {
-    svAreaTriggerEdicts(ent, svAreanodes[0], sv.numEdicts);
+    svAreaTriggerEdicts(ent, world.areanodes[0], world.source.numEdicts);
     const end = touchCount;
 
     for (let i = start; i < end; i++) {
@@ -564,6 +541,7 @@ export function svTouchLinks(ent: Edict): void {
       if (
         solid === SOLID_BSPTRIGGER &&
         !svClipMoveToEntity(
+          world,
           touch,
           ent.v.origin,
           ent.v.mins,
@@ -580,7 +558,7 @@ export function svTouchLinks(ent: Edict): void {
       const oldOther = globals.other;
       globals.self = prEdictToProg(touch);
       globals.other = prEdictToProg(ent);
-      globals.time = sv.time;
+      globals.time = world.source.time;
       prExecuteProgram(touch.v.touch);
       globals.self = oldSelf;
       globals.other = oldOther;
@@ -808,12 +786,16 @@ function svFindTouchedLeafsR(
   }
 }
 
-export function svLinkEdict(ent: Edict, touchTriggers: boolean): void {
+export function svLinkEdict(
+  world: World,
+  ent: Edict,
+  touchTriggers: boolean,
+): void {
   if (ent.area.prev !== null && ent.area.prev !== ent.area) {
     svUnlinkEdict(ent); // unlink from old position
   }
 
-  if (ent === sv.edicts![0]) {
+  if (ent === world.source.edicts![0]) {
     return; // don't add the world
   }
 
@@ -845,12 +827,13 @@ export function svLinkEdict(ent: Edict, touchTriggers: boolean): void {
 
   // link to PVS leafs
   ent.numLeafs = 0;
-  if (ent.v.modelindex && sv.worldmodel && sv.worldmodel.nodes) {
-    const tree = svLeafTree(sv.worldmodel);
+  const worldmodel = world.source.worldmodel;
+  if (ent.v.modelindex && worldmodel && worldmodel.nodes) {
+    const tree = svLeafTree(worldmodel);
     if (tree !== null) {
       svFindTouchedLeafsFlat(ent, tree, 0, ent.v.absmin, ent.v.absmax);
     } else {
-      svFindTouchedLeafs(ent, sv.worldmodel.nodes[0]);
+      svFindTouchedLeafs(ent, worldmodel.nodes[0]);
     }
   }
 
@@ -859,7 +842,7 @@ export function svLinkEdict(ent: Edict, touchTriggers: boolean): void {
   }
 
   // find the first node that the ent's box crosses
-  let node = svAreanodes[0];
+  let node = world.areanodes[0];
   while (true) {
     if (node.axis === -1) {
       break;
@@ -884,7 +867,7 @@ export function svLinkEdict(ent: Edict, touchTriggers: boolean): void {
 
   // if touch_triggers, touch all entities at this node and descend for more
   if (touchTriggers) {
-    svTouchLinks(ent);
+    svTouchLinks(world, ent);
   }
 }
 
@@ -1018,12 +1001,13 @@ export function svHullPointContents(
   );
 }
 
-export function svPointContents(p: Vec3Read): number {
-  if (!sv.worldmodel || !sv.worldmodel.hulls) {
+export function svPointContents(world: World, p: Vec3Read): number {
+  const worldmodel = world.source.worldmodel;
+  if (!worldmodel || !worldmodel.hulls) {
     return CONTENTS_EMPTY;
   }
 
-  let cont = svHullPointContents(sv.worldmodel.hulls[0], 0, p);
+  let cont = svHullPointContents(worldmodel.hulls[0], 0, p);
   if (cont <= CONTENTS_CURRENT_0 && cont >= CONTENTS_CURRENT_DOWN) {
     cont = CONTENTS_WATER;
   }
@@ -1039,6 +1023,7 @@ const contentsTrace = new Trace();
  * Returns its contents (currents as water), or null.
  */
 function entityContentsInNode(
+  world: World,
   node: AreaNode,
   origin: Vec3Read,
   mins: Vec3Read,
@@ -1085,7 +1070,15 @@ function entityContentsInNode(
     }
 
     if (
-      svClipMoveToEntity(touch, origin, mins, maxs, origin, contentsTrace)
+      svClipMoveToEntity(
+        world,
+        touch,
+        origin,
+        mins,
+        maxs,
+        origin,
+        contentsTrace,
+      )
         .startsolid
     ) {
       return contents;
@@ -1097,6 +1090,7 @@ function entityContentsInNode(
   let found: number | null = null;
   if (origin[node.axis] + maxs[node.axis] > node.dist) {
     found = entityContentsInNode(
+      world,
       node.children[0]!,
       origin,
       mins,
@@ -1106,6 +1100,7 @@ function entityContentsInNode(
   }
   if (found === null && origin[node.axis] + mins[node.axis] < node.dist) {
     found = entityContentsInNode(
+      world,
       node.children[1]!,
       origin,
       mins,
@@ -1122,9 +1117,10 @@ function entityContentsInNode(
  * SV_CheckWater, which counts only fluids).
  * @see Quakespasm-Spiked Quake/world.c SV_PointContentsAllBsps
  */
-export function svEntityContents(p: Vec3Read): number | null {
+export function svEntityContents(world: World, p: Vec3Read): number | null {
   return entityContentsInNode(
-    svAreanodes[0],
+    world,
+    world.areanodes[0],
     p,
     vec3Origin,
     vec3Origin,
@@ -1133,9 +1129,10 @@ export function svEntityContents(p: Vec3Read): number | null {
 }
 
 /** Whether `ent`'s box is inside a ladder volume (skin CONTENTS_LADDER) */
-export function inLadder(ent: Edict): boolean {
+export function inLadder(world: World, ent: Edict): boolean {
   return entityContentsInNode(
-    svAreanodes[0],
+    world,
+    world.areanodes[0],
     ent.v.origin,
     ent.v.mins,
     ent.v.maxs,
@@ -1144,8 +1141,9 @@ export function inLadder(ent: Edict): boolean {
 }
 
 /** This could be a lot more efficient... */
-export function svTestEntityPosition(ent: Edict): Edict | null {
+export function svTestEntityPosition(world: World, ent: Edict): Edict | null {
   const trace = svMove(
+    world,
     ent.v.origin,
     ent.v.mins,
     ent.v.maxs,
@@ -1155,7 +1153,7 @@ export function svTestEntityPosition(ent: Edict): Edict | null {
   );
 
   if (trace.startsolid) {
-    return sv.edicts![0];
+    return world.source.edicts![0];
   }
 
   return null;
@@ -1385,6 +1383,7 @@ const clipEndL = new Float32Array(3);
 
 /** @see WinQuake/world.c SV_ClipMoveToEntity */
 export function svClipMoveToEntity(
+  world: World,
   ent: Edict,
   start: Vec3Read,
   mins: Vec3Read,
@@ -1408,7 +1407,7 @@ export function svClipMoveToEntity(
 
   // get the clipping hull
   const offset = clipOffset;
-  const hull = svHullForEntity(ent, mins, maxs, offset, origin);
+  const hull = svHullForEntity(world, ent, mins, maxs, offset, origin);
 
   const startL = clipStartL;
   const endL = clipEndL;
@@ -1461,6 +1460,7 @@ function svClipToTouch(
   const trace = clipTouchTrace;
   if ((touch._floatView[EV_FLAGS] | 0) & FL_MONSTER) {
     svClipMoveToEntity(
+      clip.world,
       touch,
       clip.start,
       clip.mins2,
@@ -1471,6 +1471,7 @@ function svClipToTouch(
     );
   } else {
     svClipMoveToEntity(
+      clip.world,
       touch,
       clip.start,
       clip.mins,
@@ -1663,6 +1664,7 @@ function svMoveBounds(
 const svMoveClip = new MoveClip();
 
 export function svMove(
+  world: World,
   start: Vec3Read,
   mins: Vec3Read,
   maxs: Vec3Read,
@@ -1672,7 +1674,16 @@ export function svMove(
 ): Trace {
   // C returns the trace by value, and callers keep it across later SV_Move
   // calls, so this one Trace is still new each call.
-  return svMoveInto(start, mins, maxs, end, type, passedict, new Trace());
+  return svMoveInto(
+    world,
+    start,
+    mins,
+    maxs,
+    end,
+    type,
+    passedict,
+    new Trace(),
+  );
 }
 
 /**
@@ -1681,6 +1692,7 @@ export function svMove(
  * and so can reuse one scratch Trace instead of allocating one per move.
  */
 export function svMoveInto(
+  world: World,
   start: Vec3Read,
   mins: Vec3Read,
   maxs: Vec3Read,
@@ -1692,8 +1704,10 @@ export function svMoveInto(
   const clip = svMoveClip;
 
   // clip to world
+  clip.world = world;
   clip.trace = svClipMoveToEntity(
-    sv.edicts![0],
+    world,
+    world.source.edicts![0],
     start,
     mins,
     maxs,
@@ -1722,7 +1736,7 @@ export function svMoveInto(
   svMoveBounds(start, clip.mins2, clip.maxs2, end, clip.boxmins, clip.boxmaxs);
 
   // clip to entities
-  svClipToLinks(svAreanodes[0], clip);
+  svClipToLinks(world.areanodes[0], clip);
 
   return clip.trace;
 }
@@ -1733,6 +1747,7 @@ export function svMoveInto(
  * the edicts are clipped as svMoveInto does.
  */
 export function svMoveLaggedInto(
+  world: World,
   start: Vec3Read,
   mins: Vec3Read,
   maxs: Vec3Read,
@@ -1746,7 +1761,7 @@ export function svMoveLaggedInto(
   const clip = svMoveClip;
   clip.skipclients = count;
   try {
-    svMoveInto(start, mins, maxs, end, type, passedict, trace);
+    svMoveInto(world, start, mins, maxs, end, type, passedict, trace);
   } finally {
     clip.skipclients = 0;
   }
@@ -1763,7 +1778,7 @@ function svClipToLagged(
   const passedict = clip.passedict;
   const boxmins = clip.boxmins;
   const boxmaxs = clip.boxmaxs;
-  const edicts = sv.edicts!;
+  const edicts = clip.world.source.edicts!;
   for (let n = 1; n <= count; n++) {
     const touch = edicts[n];
     if (touch === undefined || touch.free) continue;

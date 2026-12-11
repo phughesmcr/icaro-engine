@@ -300,7 +300,7 @@ Deno.test("sv_gameplayfix_bouncedownslopes keeps a grenade bouncing down a slope
       globals: { self: 0, other: 0, time: 0 },
       frametime: 0,
       phys: {
-        svMove: (start) => ({
+        svMove: (_world, start) => ({
           fraction: 0.5,
           endpos: start,
           plane: { normal: [0.6, 0, 0.8] },
@@ -363,7 +363,7 @@ Deno.test("movetype 11 bounces off walls, but is tossed for the rerelease's prog
       globals: { self: 0, other: 0, time: 0 },
       frametime: 0.1,
       phys: {
-        svMove: (start) => ({
+        svMove: (_world, start) => ({
           fraction: 0.5,
           endpos: start,
           plane: { normal: [-1, 0, 0] },
@@ -430,7 +430,7 @@ Deno.test("an entity's .customphysics runs instead of its movetype", () => {
 Deno.test("a MOVETYPE_WALK non-client thinks, falls and moves", () => {
   const ends = [];
   const hooks = svPhysTestHooks({
-    svMove: (_start, _mins, _maxs, end) => {
+    svMove: (_world, _start, _mins, _maxs, end) => {
       ends.push(end[2]);
       return { fraction: 1, allsolid: false, endpos: end, ent: null };
     },
@@ -714,7 +714,7 @@ Deno.test("sv_gameplayfix_spawnbeforethinks holds PreThink until the spawn", () 
 Deno.test("a player with movetype 11 is tossed, as in Ironwail", () => {
   withServer(({ player, frame }) => {
     const hooks = svPhysTestHooks({
-      svMove: (_start, _mins, _maxs, end) => ({
+      svMove: (_world, _start, _mins, _maxs, end) => ({
         fraction: 1,
         endpos: end,
         ent: null,
@@ -794,7 +794,7 @@ function setupWorld(numEdicts) {
   sv.worldmodel = worldmodel;
   sv.time = 1;
   serverContext.sv = sv;
-  svClearWorld();
+  svClearWorld(sv.world);
   return sv.edicts;
 }
 
@@ -839,7 +839,7 @@ Deno.test("SV_PushMove and SV_PushRotate leave a pusher with its own solid", () 
             pusher.v.avelocity[1] = 900; // 90 degrees of yaw
           }
           pusher.v.ltime = 0;
-          svLinkEdict(pusher, false);
+          svLinkEdict(sv.world, pusher, false);
 
           // off the rotation axis, so a rotation moves it too
           setBox(rider, [20, 0, 40], 8);
@@ -847,7 +847,7 @@ Deno.test("SV_PushMove and SV_PushRotate leave a pusher with its own solid", () 
           rider.v.movetype = MOVETYPE_WALK;
           rider.v.flags = FL_ONGROUND;
           rider.v.groundentity = pusher.index;
-          svLinkEdict(rider, false);
+          svLinkEdict(sv.world, rider, false);
 
           push(pusher, 0.1);
 
@@ -884,14 +884,14 @@ Deno.test("a rotating pusher with a velocity also travels, with its rider", () =
       pusher.v.movetype = MOVETYPE_NONE; // not skipped as a pusher is
       pusher.v.velocity[0] = 100;
       pusher.v.avelocity[1] = 900; // 90 degrees of yaw
-      svLinkEdict(pusher, false);
+      svLinkEdict(sv.world, pusher, false);
 
       setBox(rider, [20, 0, 40], 8);
       rider.v.solid = SOLID_SLIDEBOX;
       rider.v.movetype = MOVETYPE_WALK;
       rider.v.flags = FL_ONGROUND;
       rider.v.groundentity = pusher.index;
-      svLinkEdict(rider, false);
+      svLinkEdict(sv.world, rider, false);
 
       svPushRotate(pusher, 0.1);
 
@@ -919,14 +919,14 @@ Deno.test("a rider on a pusher keeps FL_ONGROUND unless pr_checkextension is 0",
         pusher.v.solid = SOLID_BBOX;
         pusher.v.movetype = MOVETYPE_NONE; // not skipped as a pusher is
         pusher.v.velocity[0] = 100;
-        svLinkEdict(pusher, false);
+        svLinkEdict(sv.world, pusher, false);
 
         setBox(rider, [20, 0, 40], 8);
         rider.v.solid = SOLID_TRIGGER; // as an item
         rider.v.movetype = MOVETYPE_TOSS;
         rider.v.flags = FL_ONGROUND;
         rider.v.groundentity = pusher.index;
-        svLinkEdict(rider, false);
+        svLinkEdict(sv.world, rider, false);
 
         svPushMove(pusher, 0.1);
 
@@ -970,7 +970,7 @@ Deno.test("a pusher's avelocity turns it only once the progs asked for DP_SV_ROT
         pusher.v.avelocity.set([0, 900, 0]);
         pusher.v.ltime = 0;
         pusher.v.nextthink = 100;
-        svLinkEdict(pusher, false);
+        svLinkEdict(sv.world, pusher, false);
         svPhysicsPusher(pusher);
         return [pusher.v.angles[1], pusher.v.origin[0], pusher.v.ltime];
       };
@@ -1053,7 +1053,7 @@ Deno.test("physics plays the game's landing and splash sounds, or none", () => {
       svPointContents: () => contents,
       svLinkEdict: () => {},
       // a floor under the entity
-      svMove: (start) => ({
+      svMove: (_world, start) => ({
         allsolid: false,
         startsolid: false,
         inopen: true,
@@ -1114,7 +1114,7 @@ Deno.test("SV_WalkMove's water jump is the walker's own, with or without an sv_p
     step.v.origin.set([65, 0, -19]);
     step.v.mins.set([-35, -64, -5]);
     step.v.maxs.set([35, 64, 5]);
-    svLinkEdict(step, false);
+    svLinkEdict(sv.world, step, false);
 
     const walk = (flags, player) => {
       walker.v.origin.set([0, 0, 0]);
@@ -1124,7 +1124,7 @@ Deno.test("SV_WalkMove's water jump is the walker's own, with or without an sv_p
       walker.v.solid = SOLID_SLIDEBOX;
       walker.v.movetype = MOVETYPE_WALK;
       walker.v.flags = FL_ONGROUND | flags;
-      svLinkEdict(walker, false);
+      svLinkEdict(sv.world, walker, false);
       const restore = SV_TestState({
         globals: { self: 0, other: 0, time: 0 },
         player,
@@ -1175,7 +1175,7 @@ function brushVolume(ent, origin, mins, maxs, skin) {
   ent.v.solid = SOLID_BSP;
   ent.v.modelindex = 2;
   ent.v.skin = skin;
-  svLinkEdict(ent, false);
+  svLinkEdict(sv.world, ent, false);
 }
 
 Deno.test("a water brush entity is swum in, and a ladder one with a wall ahead stops gravity", () => {
@@ -1226,7 +1226,7 @@ Deno.test("a water brush entity is swum in, and a ladder one with a wall ahead s
         wall.v.maxs.set([10, 64, 64]);
         wall.v.solid = SOLID_BSP;
         wall.v.modelindex = 3;
-        svLinkEdict(wall, false);
+        svLinkEdict(sv.world, wall, false);
         player.v.velocity.fill(0);
         svPhysicsClient(player, 1);
         assert(client.onladder, "a wall ahead");
@@ -1234,7 +1234,7 @@ Deno.test("a water brush entity is swum in, and a ladder one with a wall ahead s
 
         edicts[2].v.skin = -3;
         edicts[2].v.solid = SOLID_NOT;
-        svLinkEdict(edicts[2], false);
+        svLinkEdict(sv.world, edicts[2], false);
         player.v.velocity.fill(0);
         svPhysicsClient(player, 1);
         assert(player.v.velocity[2] < 0, "falls without the ladder");
@@ -1259,7 +1259,7 @@ Deno.test("a moving water brush carries the swimmer inside it", () => {
       setBox(swimmer, [0, 0, 0], 8);
       swimmer.v.solid = SOLID_SLIDEBOX;
       swimmer.v.movetype = MOVETYPE_WALK;
-      svLinkEdict(swimmer, false);
+      svLinkEdict(sv.world, swimmer, false);
 
       svPushMove(water, 0.1);
 
@@ -1305,7 +1305,7 @@ Deno.test("sv_gameplayfix_entityground grounds a player on a monster or box, not
       globals: { self: 0, other: 0, time: 0 },
       frametime: 0.1,
       phys: {
-        svMove: (start) => ({
+        svMove: (_world, start) => ({
           allsolid: false,
           fraction: 0.5,
           endpos: start,
@@ -1353,7 +1353,7 @@ Deno.test("sv_gameplayfix_tosssplash splashes a grenade that crosses the waterli
       svPointContents: () => contents,
       svLinkEdict: () => {},
       // nothing in the way
-      svMove: (_start, _mins, _maxs, end) => ({
+      svMove: (_world, _start, _mins, _maxs, end) => ({
         allsolid: false,
         startsolid: false,
         inopen: true,

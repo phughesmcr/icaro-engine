@@ -124,7 +124,7 @@ function place(i, x, y) {
   e.v.origin[0] = x;
   e.v.origin[1] = y;
   e.v.origin[2] = start.start.origin[2];
-  svLinkEdict(e, false);
+  svLinkEdict(sv.world, e, false);
 }
 
 /** The pairs of active players whose hulls (32 x 32 x 56) overlap */

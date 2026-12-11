@@ -262,14 +262,7 @@ export function svSetIdealPitch(ent: Edict): void {
     bottom[1] = top[1];
     bottom[2] = top[2] - 160;
 
-    const tr = svMove(
-      top,
-      vec3Origin,
-      vec3Origin,
-      bottom,
-      1,
-      ent,
-    );
+    const tr = svMove(sv.world, top, vec3Origin, vec3Origin, bottom, 1, ent);
     if (tr.allsolid) {
       return; // looking at a wall, leave ideal the way is was
     }
@@ -319,6 +312,7 @@ export function svUserFriction(ent: Edict): void {
   }
 
   const trace = svMove(
+    sv.world,
     start,
     vec3Origin,
     vec3Origin,
@@ -1071,6 +1065,7 @@ export function svPlayerTickOrigin(client: Client): Vec3Read {
     return out;
   }
   const trace = svMoveInto(
+    sv.world,
     ent.v.origin,
     ent.v.mins,
     ent.v.maxs,

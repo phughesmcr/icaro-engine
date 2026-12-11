@@ -422,7 +422,7 @@ Deno.test({
     for (let k = 0; k < 3; k++) {
       player.v.origin[k] = (exit.v.absmin[k] + exit.v.absmax[k]) / 2;
     }
-    svLinkEdict(player, true);
+    svLinkEdict(sv.world, player, true);
 
     const reward = { exit: 3, tic: 0 };
     let d = null;

@@ -190,8 +190,8 @@ function placeClients() {
     for (let k = 0; k < 3; k++) {
       ent.v.origin[k] = s.v.origin[k] + (k === 2 ? 8 : 0);
     }
-    svLinkEdict(ent, false);
-    if (svTestEntityPosition(ent) === null) {
+    svLinkEdict(sv.world, ent, false);
+    if (svTestEntityPosition(sv.world, ent) === null) {
       placed++;
     }
   }

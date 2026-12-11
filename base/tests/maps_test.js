@@ -465,7 +465,7 @@ function place(player, x, y, z) {
   player.v.velocity[1] = 0;
   player.v.velocity[2] = 0;
   player.v.flags = (player.v.flags | 0) & ~FL_ONGROUND;
-  svLinkEdict(player, false);
+  svLinkEdict(sv.world, player, false);
 }
 
 function frames(n) {
@@ -618,9 +618,13 @@ for (const name of ["start", "next"]) {
 
     // the room is empty inside and solid out, in all three hulls
     const mid = [W / 2, D / 2, H / 2];
-    assertEqual(svPointContents(mid), bspfile.CONTENTS_EMPTY, "inside");
     assertEqual(
-      svPointContents([-1, mid[1], mid[2]]),
+      svPointContents(sv.world, mid),
+      bspfile.CONTENTS_EMPTY,
+      "inside",
+    );
+    assertEqual(
+      svPointContents(sv.world, [-1, mid[1], mid[2]]),
       bspfile.CONTENTS_SOLID,
       "outside",
     );
@@ -679,7 +683,7 @@ for (const name of ["start", "next"]) {
     // where QuakeC's PutClientInServer puts a player: one unit above the spot
     place(player, start.v.origin[0], start.v.origin[1], start.v.origin[2] + 1);
     assertEqual(
-      svTestEntityPosition(player),
+      svTestEntityPosition(sv.world, player),
       null,
       "stuck in a wall at the start",
     );
@@ -698,7 +702,11 @@ for (const name of ["start", "next"]) {
         "rests at z " + rest + ", not " + -hull.mins[2],
       );
       assertEqual(player.v.velocity[2], 0, "stopped");
-      assertEqual(svTestEntityPosition(player), null, "stuck on the floor");
+      assertEqual(
+        svTestEntityPosition(sv.world, player),
+        null,
+        "stuck on the floor",
+      );
     }
   });
 

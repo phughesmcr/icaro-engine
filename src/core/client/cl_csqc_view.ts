@@ -14,7 +14,8 @@ import { scrDrawCrosshair } from "../draw/gl_screen.ts";
 import { rRefdef } from "../draw/render.ts";
 import { gameClientState } from "../game/game_client.ts";
 import { vid } from "../../platform/vid_state.ts";
-import { cl } from "./client.ts";
+import { cl, clVisedicts } from "./client.ts";
+import { type Entity, MAX_VISEDICTS } from "../common/engine_defs.ts";
 import { clFrame } from "./cl_frame.ts";
 import { clState } from "./cl_state.ts";
 import { vCalcViewRefdef, vDrawViewModel, vRenderScene } from "./view.ts";
@@ -101,13 +102,32 @@ export function csqcViewScale(): number {
   return drawGetCanvasScale(cvarVariableValue("scr_sbarscale"));
 }
 
+// the engine's list as the relink made it, which a scene's own entities
+// overwrite in clVisedicts
+const engineList: (Entity | null)[] = new Array(MAX_VISEDICTS).fill(null);
+
 /**
- * Start of the frame's scene: remembers the engine's entity list, which
+ * Start of the frame's scene: keeps the engine's entity list, which
  * `addentities` offers, and allows one `renderscene`.
  */
 export function csqcViewBeginFrame(): void {
-  csqcView.engineCount = clState.clNumvisedicts;
+  const count = clState.clNumvisedicts;
+  csqcView.engineCount = count;
+  for (let i = 0; i < count; i++) engineList[i] = clVisedicts[i];
   csqcView.rendered = false;
+}
+
+/**
+ * An entity of the program's, to the scene.
+ * @returns false when the list is full
+ * @see Quakespasm-Spiked Quake/cl_tent.c CL_NewTempEntity
+ */
+export function csqcViewAdd(ent: Entity): boolean {
+  const n = clState.clNumvisedicts;
+  if (n >= MAX_VISEDICTS) return false;
+  clVisedicts[n] = ent;
+  clState.clNumvisedicts = n + 1;
+  return true;
 }
 
 /**
@@ -116,7 +136,11 @@ export function csqcViewBeginFrame(): void {
  * says otherwise.
  */
 export function csqcViewEndFrame(): void {
-  clState.clNumvisedicts = csqcView.engineCount;
+  const used = clState.clNumvisedicts;
+  const count = csqcView.engineCount;
+  for (let i = 0; i < count; i++) clVisedicts[i] = engineList[i];
+  for (let i = count; i < used; i++) clVisedicts[i] = null;
+  clState.clNumvisedicts = count;
   clFrame.drawworld = true;
 }
 
@@ -156,10 +180,9 @@ export function csqcViewClearScene(width: number, height: number): void {
  */
 export function csqcViewAddEntities(mask: number): void {
   if ((mask & MASK_ENGINE) !== 0) {
-    // nothing else writes the list yet (PR 6 keeps the engine's apart), so
-    // the entities are still where the relink put them
-    if (clState.clNumvisedicts === 0) {
-      clState.clNumvisedicts = csqcView.engineCount;
+    const count = csqcView.engineCount;
+    for (let i = 0; i < count; i++) {
+      if (csqcViewAdd(engineList[i]!) === false) break;
     }
   }
   if ((mask & MASK_VIEWMODEL) !== 0) csqcView.viewmodel = true;

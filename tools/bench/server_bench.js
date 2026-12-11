@@ -121,6 +121,7 @@ for (const map of MAPS) {
       }
 
       const tr = svMove(
+        sv.world,
         start,
         (i & 1) !== 0 ? mins : zero,
         (i & 1) !== 0 ? maxs : zero,
