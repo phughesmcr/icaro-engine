@@ -26,7 +26,7 @@ server runs NetQuake physics.
 | Autosave, and loading it on death | IW | done | #467 |
 | `MOVETYPE_FOLLOW`, `SOLID_CORPSE`, `.customphysics`, skin contents | QSS, FTE | done | #849, #847, #858, #876 |
 | Physics fix cvars (`sv_gameplayfix_spawnbeforethinks`, `_bouncedownslopes`) | QSS | done | #854 |
-| Opt-in fixes for Quake Info Pool's physics bugs: `sv_gameplayfix_maxvelocitylength` (#31), `_entityground` (#73), `_creasevelocity` (#10), `pm_bunnyspeedcap` (#5), `_tosssplash` (#2) | Icaro, QSS, DP | done | all default 0; all but the last reach the client's prediction in `_movevars` arguments 14 and 15 |
+| Opt-in fixes for Quake Info Pool's physics bugs: `sv_gameplayfix_maxvelocitylength` (#31), `_entityground` (#73), `_creasevelocity` (#10), `pm_bunnyspeedcap` (#5), `_tosssplash` (#2) | Icaro, QSS, DP | done | #1049; all default 0; all but the last reach the client's prediction in `_movevars` arguments 14 and 15 |
 | Per-client entity visibility fields | QSS, FTE | partial | #867; a `viewmodelforclient` entity isn't drawn on its view (N25) |
 | A dropped client's body stays visible (`svc_playerinfo` as a dead player) | QS, IW | done | #1044 |
 | More than 16 player slots | QSS | partial | the client reads 255 (#913); the server hosts 16 |
