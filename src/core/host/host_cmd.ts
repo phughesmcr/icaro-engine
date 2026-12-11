@@ -1853,7 +1853,7 @@ function hostKickF() {
 
     let message = null;
     if (cmdArgc() > 2) {
-      // message = comParse( cmdArgs() ): skip the first token (the
+      // message = COM_Parse( Cmd_Args() ): skip the first token (the
       // player name, or the '#')
       const parser = new ComParser(cmdArgs() ?? "");
       let args = parser.next() ? parser.text.substring(parser.pos) : "";

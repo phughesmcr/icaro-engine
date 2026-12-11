@@ -30,7 +30,7 @@ export interface QSocket {
   connecttime: number;
   lastMessageTime: number;
   disconnected: boolean;
-  /** web-only: netGetMessage/NET_Send* saw the connection die */
+  /** web-only: netGetMessage/netSend* saw the connection die */
   lost: boolean;
   canSend: boolean;
   driver: number;

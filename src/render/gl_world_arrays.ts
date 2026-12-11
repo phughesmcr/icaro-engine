@@ -10,7 +10,7 @@
 //
 // A texture animation (+0name, +1name...) is a set of layers. A static texture
 // writes its layer to the vertices; an animated one writes -1 - slot, and the
-// material reads layer = layerMap[slot], which R_UpdateWorldArrayAnimations
+// material reads layer = layerMap[slot], which worldarraysAnimate
 // rewrites when the animation advances (no material swap, no recompile).
 //
 // The pixels are held once: the array's buffer is the only copy, and each

@@ -209,7 +209,7 @@ export class PlayerState {
     this.oldbuttons = 0;
     this.waterjumptime = 0;
     this.weaponframe = 0;
-    // NetQuake-physics edict state (see pmove.ts PM_NQ_PlayerMove)
+    // NetQuake-physics edict state (see pmove.ts pmNQPlayerMove)
     this.waterlevel = -1; // -1 = unknown, recomputed from origin
     this.watertype = CONTENTS_EMPTY;
     this.onladder = false;
@@ -1525,7 +1525,7 @@ function clRecordPlayerMove(
  * one temp state across levels, so deeper levels overwrote the outer
  * level's msec. This runs the same steps iteratively with two scratch
  * states. NetQuake mode splits only above 100 ms, the server's longest
- * frame (Host_FilterTime clamps hostFrametime to 0.1), and keeps
+ * frame (_hostFilterTime clamps hostFrametime to 0.1), and keeps
  * fractional msec. A move longer than MAX_PRED_MSEC runs as that long.
  *
  * dead defaults to the local player's health, as in QW.

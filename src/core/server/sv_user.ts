@@ -700,7 +700,7 @@ export const SV_MOVE_LEAD = 0.25;
  */
 export const SV_MOVE_LAG = 0.25;
 // The longest step a move runs as: longer ones split in halves, as
-// clPredictUsercmd splits them (Host_FilterTime's 0.1 s clamp)
+// clPredictUsercmd splits them (_hostFilterTime's 0.1 s clamp)
 const SV_MOVE_STEP_MSEC = 100;
 // The longest move read, in ms. No 255 cap: host_timescale can make a tick
 // longer (cl_input.ts clSendMove).

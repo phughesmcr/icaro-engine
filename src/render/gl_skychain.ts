@@ -53,7 +53,7 @@ function emitSkyPolysQuake(
   fa: SkySurface,
   layer: number,
 ): THREE.BufferGeometry | null {
-  // The UVs are computed in the vertex shader (R_PatchSkyVertexShader) from
+  // The UVs are computed in the vertex shader (glCreateSkyMaterial) from
   // rOrigin and speedscale, so the geometry is static and built once.
 
   // We use two caches per surface: _skyGeoCache (solid layer) and _skyGeoCache2 (alpha layer)

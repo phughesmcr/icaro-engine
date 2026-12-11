@@ -137,7 +137,7 @@ export class ModelCache {
 
   // Deliberate deviation (QuakeSpasm Mod_NoVisPVS / Mod_DecompressVis): the C
   // sizes both PVS rows at MAX_MAP_LEAFS/8. Here they grow to fit the loaded
-  // model's leaf count in Mod_LoadLeafs (allocVisBuffers), never per frame.
+  // model's leaf count in loadLeafs (allocVisBuffers), never per frame.
   #novis: Uint8Array = new Uint8Array(0);
   #decompressed: Uint8Array = new Uint8Array(0);
 
@@ -425,7 +425,7 @@ export class ModelCache {
     let outIdx = 0;
 
     if (row > this.#decompressed.length) {
-      this.allocVisBuffers(numleafs); // model built without Mod_LoadLeafs
+      this.allocVisBuffers(numleafs); // model built without loadLeafs
     }
 
     const decompressed = this.#decompressed;
@@ -505,7 +505,7 @@ export class ModelCache {
       leaf === model.leafs[0]
     ) {
       if (((model.numleafs + 7) >> 3) > this.#novis.length) {
-        this.allocVisBuffers(model.numleafs); // model built without Mod_LoadLeafs
+        this.allocVisBuffers(model.numleafs); // model built without loadLeafs
       }
       return this.#novis;
     }

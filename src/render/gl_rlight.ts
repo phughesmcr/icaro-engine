@@ -346,7 +346,7 @@ export function rMarkLights(
   const splitplane = (node as MNode).plane!;
   const dist = dotProduct(light.origin, splitplane.normal) - splitplane.dist;
 
-  // a node's children are never NULL (Mod_LoadNodes)
+  // a node's children are never NULL (loadNodes)
   if (dist > light.radius) {
     rMarkLights(light, num, (node as MNode).children[0]!, surfaces);
     return;
@@ -367,7 +367,7 @@ export function rMarkLights(
     const surf = surfaces[surfStart + i];
     if (!surf) continue;
     const info = surf.texinfo ?? null;
-    if (info === null) continue; // every BSP face has one (Mod_LoadFaces)
+    if (info === null) continue; // every BSP face has one (loadFaces)
 
     // clamp center of light to corner and check brightness
     const normal = surf.plane!.normal; // every BSP face has a plane
@@ -541,7 +541,7 @@ function recursiveLightPoint(
     }
 
     const tex = surf.texinfo ?? null;
-    if (tex === null) continue; // every BSP face has one (Mod_LoadFaces)
+    if (tex === null) continue; // every BSP face has one (loadFaces)
 
     // r_light.c RecursiveLightPoint declares s, t, ds and dt as int, so the
     // assignment truncates toward zero (`| 0`), as Ironwail's (int) casts do.
@@ -564,7 +564,7 @@ function recursiveLightPoint(
     // returns black at the first lightmapped surface without samples.
     // Overlapping surfaces with mixed lighting data made models pitch
     // black in lit areas, so look on for a lit surface within 8 units.
-    const sp = surf.plane!; // and a plane (Mod_LoadFaces)
+    const sp = surf.plane!; // and a plane (loadFaces)
     const sfront = dotProduct(_lightRayOrg, sp.normal) - sp.dist;
     const sback = dotProduct(end, sp.normal) - sp.dist;
     const dx = end[0] - _lightRayOrg[0];

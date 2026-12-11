@@ -1,7 +1,7 @@
 /**
  * Interactive console line editor, command history ring with pluggable storage,
- * clipboard paste sanitization, and chat message prompt (`Key_Console`,
- * `Char_Console`, `Key_Message`, `History_Init`, `History_Shutdown`,
+ * clipboard paste sanitization, and chat message prompt (`handleConsoleKey`,
+ * `handleConsoleChar`, `handleMessageKey`, `historyInit`, `historyShutdown`,
  * `pasteToConsole`). Operates strictly on injected state and callbacks with
  * zero ambient singleton imports.
  *

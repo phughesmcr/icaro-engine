@@ -349,7 +349,7 @@ export function clDisconnect(retry = false): void {
   cvarRestoreServerChanges(); // web-only: a remote server's cvars don't stay
 
   // Deviation (web-only, no C equivalent; see cl_reconnect.ts): tell a lost
-  // connection (the transport died, netGetMessage/NET_Send* flagged the
+  // connection (the transport died, netGetMessage/netSend* flagged the
   // socket) from a deliberate disconnect. A lost one is retried; anything
   // else (the disconnect command, a kick, a new connect, hostError on a live
   // connection) forgets the session so nothing reconnects behind the player.

@@ -229,7 +229,7 @@ const optionsRows: readonly OptionsRow[] = [
     on: () => cvarVariableValue("crosshair") !== 0,
   },
   { id: "options.touch", label: "        Touch controls" },
-  // Web-only: the Advanced pages (M_Advanced_*) for cvars that phone and
+  // Web-only: the Advanced pages (mAdvanced*) for cvars that phone and
   // tablet players could otherwise only set from the console
   { id: "options.advanced", label: "              Advanced" },
   // Web-only: the Game data panel (src/platform/browser/userdata.ts), where a

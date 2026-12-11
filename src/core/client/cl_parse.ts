@@ -2210,7 +2210,7 @@ export function clParseStaticSound(version: number): void { // Ironwail added th
 //
 // QuakeSpasm/Ironwail: svc_stufftext text is held until a whole line has
 // arrived, then each complete line goes to the command buffer. In id's C the
-// text went straight to cbufAddText, and cbufExecute ran whatever was there,
+// text went straight to Cbuf_AddText, and Cbuf_Execute ran whatever was there,
 // so a command split across two messages ran half-way. Ironwail's "//" and
 // ProQuake handling is not ported: lines go to Cbuf_AddText as in id.
 // The exceptions are Ironwail's "//st", "//sts" and "//v_water"

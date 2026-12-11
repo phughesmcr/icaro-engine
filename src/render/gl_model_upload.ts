@@ -248,7 +248,7 @@ export function rInitSky(tx: Texture): void {
   // when the texture is too small to split (width < 2 or height < 1).
   // tx.pixels starts at the mip level 0 data, so the offset is 0.
   const mt = {
-    // Mod_LoadTextures sets pixels for every texture it loads
+    // loadTextures sets pixels for every texture it loads
     data: tx.pixels!,
     offsets: [0],
     width: tx.width,

@@ -522,7 +522,7 @@ function rDrawBrushSky(
   let chain: SkySurface | null = null;
   for (let i = 0; i < sky.faces.length; i++) {
     const { source, world } = sky.faces[i];
-    const plane = source.plane!; // Mod_LoadFaces sets every surface's plane
+    const plane = source.plane!; // loadFaces sets every surface's plane
     const dot = _brushSkyVec.x * plane.normal[0] +
       _brushSkyVec.y * plane.normal[1] + _brushSkyVec.z * plane.normal[2] -
       plane.dist * scale;

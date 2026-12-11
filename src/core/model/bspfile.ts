@@ -36,7 +36,7 @@ export const MAX_MAP_CLIPNODES: number = 32767;
 
 // Deliberate deviation: QuakeSpasm's BSP29 leaf limit (Mod_ProcessLeafs_S),
 // was 8192. Leafs past 8192 are reachable because node children are read
-// unsigned (Mod_LoadNodes); PVS buffers are sized from the loaded model.
+// unsigned (loadNodes); PVS buffers are sized from the loaded model.
 /** Maximum number of BSP29 leafs (raised from 8192 per QuakeSpasm `Mod_ProcessLeafs_S`). */
 export const MAX_MAP_LEAFS: number = 32767;
 

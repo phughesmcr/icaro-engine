@@ -85,7 +85,7 @@ let wsDriverlevel = -1;
 const WS_OPEN = 1;
 
 // Timeouts, as in net_webtransport.ts. The connect deadline is shorter than
-// CL_Connect's 30 s so a connect never completes after its caller gave up.
+// clEstablishConnection's 60 s so a connect never completes after its caller gave up.
 let WS_CONNECT_TIMEOUT_MS = 25000;
 let WS_HANDSHAKE_TIMEOUT_MS = 10000;
 let WS_CLOSE_FLUSH_MS = 1000;

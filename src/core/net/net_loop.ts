@@ -25,7 +25,7 @@ let loopServer: NetSocket | null = null;
 
 /**
  * Deliberate deviation: C's loopback queue is NET_MAXMESSAGE bytes, and
- * loopSendMessage calls sysError when a reliable message doesn't fit behind
+ * loopSendMessage calls Sys_Error when a reliable message doesn't fit behind
  * the datagrams already queued (QuakeSpasm and Ironwail too, where a
  * MAX_MSGLEN message plus one datagram can exceed it). Here the queue has
  * room for one more full message: unreliable messages stop at

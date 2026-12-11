@@ -70,8 +70,8 @@ let wtDriverlevel = -1;
 const ROOM_JOIN_TIMEOUT_MS = 10000; // 10 seconds
 const LOBBY_IO_TIMEOUT_MS = 10000; // 10 seconds
 
-// Whole-connect deadline enforced by the driver. It is shorter than the 30 s
-// CL_Connect timeout, so a connect never completes after its caller has given
+// Whole-connect deadline enforced by the driver. It is shorter than the 60 s
+// clEstablishConnection timeout, so a connect never completes after its caller has given
 // up on it (which would leave an unowned socket and a ghost server client).
 let WT_CONNECT_TIMEOUT_MS = 25000;
 // Wait for the server's handshake reply after sending the hello.

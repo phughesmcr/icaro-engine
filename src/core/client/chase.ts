@@ -51,7 +51,7 @@ const _chaseDest = new Float32Array(3);
 const _chaseStop = new Float32Array(3);
 
 // chase.c traces with SV_RecursiveHullCheck; the client has no server, so
-// this uses pmove.ts's PM_RecursiveHullCheck, the same walk (QW pmovetst.c).
+// this uses pmove.ts's pmRecursiveHullCheck, the same walk (QW pmovetst.c).
 // It differs only on a bad node number (SV calls sysError, PM logs and
 // treats the node as empty) and lacks SV's "backup past 0" conDPrintf.
 const _chaseTrace = new PmTrace();

@@ -235,7 +235,7 @@ export const pmove: PlayerMove = {
   dead: false,
   spectator: false,
 
-  // NetQuake-physics mode (see PM_NQ_PlayerMove). When true, PlayerMove
+  // NetQuake-physics mode (see pmNQPlayerMove). When true, PlayerMove
   // runs one NetQuake server frame for the player instead of QW pmove.
   // These fields carry the edict state NQ keeps between frames:
   nqphysics: false,
