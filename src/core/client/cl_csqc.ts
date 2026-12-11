@@ -123,6 +123,10 @@ export const cl_nocsqc = new Cvar("cl_nocsqc", "0");
 const MAX_CSQC_COMMANDS = 128;
 /** The longest unfinished localcmd line held for a server that isn't ours */
 const MAX_CSQC_CMD_LINE = 4096;
+/** Deviation: the most `cmd` lines held until signon ends */
+const MAX_CSQC_HELD_CMDS = 64;
+/** A line with a `cmd` command in it; quotes are not told apart, so a `cmd` inside one is held too, which only delays it */
+const CSQC_CMD_LINE = /(?:^|;)\s*cmd(?:\s|;|$)/i;
 
 // the loaded program: function numbers and global offsets, 0 and -1 for none
 const csqc = {
@@ -145,8 +149,10 @@ const csqc = {
   player_localentnum: -1,
   /** registercommand's, removed at unload */
   commands: [] as string[],
-  /** localcmd text with no newline yet (a server that isn't ours) */
+  /** localcmd text with no newline yet */
   cmdline: "",
+  /** `cmd` lines held until signon ends, and whether each was trusted */
+  held: [] as { text: string; trusted: boolean }[],
   /** svc_print text with no line end yet, held for CSQC_Parse_Print */
   printbuffer: "",
 };
@@ -195,23 +201,69 @@ function pfClBreak(): void {
 /**
  * localcmd #46. A server that isn't the player's own gets whole lines only,
  * run as its stuffed text is, with "cmd" allowed.
+ * Deviation: until signon's last reply a line that runs "cmd" is held, and
+ * sent after "begin" (`clCSQCSignonBegun`). Quakespasm-Spiked runs it at once,
+ * before "spawn" clears the player's fields, and Arcane Dimensions' `cmd
+ * csqcping` is lost (`docs/design/csqc-full-design.md`, decision 1).
  * @see Ironwail Quake/pr_cmds.c PF_localcmd
  */
 function pfClLocalcmd(): void {
   const str = prGlobalString(OFS_PARM0);
-  if (csqcIsTrusted()) {
-    cbufAddText(str);
+  const trusted = csqcIsTrusted();
+  const hold = cls.signon < SIGNONS - 1;
+  if (trusted === true && hold === false) {
+    // a line left over from the holding is finished first
+    cbufAddText(csqc.cmdline + str);
+    csqc.cmdline = "";
     return;
   }
 
   const text = csqc.cmdline + str;
   const end = text.lastIndexOf("\n") + 1;
-  if (end > 0) cbufAddUntrustedQCText(text.substring(0, end));
+  if (end > 0) csqcQueueLines(text.substring(0, end), trusted, hold);
   csqc.cmdline = text.substring(end);
   if (csqc.cmdline.length > MAX_CSQC_CMD_LINE) {
     conDPrintf("CSQC: localcmd line too long\n");
     csqc.cmdline = "";
   }
+}
+
+/** Queues whole lines of the program's command text, holding the `cmd` ones */
+function csqcQueueLines(text: string, trusted: boolean, hold: boolean): void {
+  if (hold === false) {
+    csqcAddCommandText(text, trusted);
+    return;
+  }
+
+  let from = 0;
+  while (from < text.length) {
+    const end = text.indexOf("\n", from) + 1;
+    const line = text.substring(from, end);
+    from = end;
+    if (CSQC_CMD_LINE.test(line) === false) {
+      csqcAddCommandText(line, trusted);
+    } else if (csqc.held.length >= MAX_CSQC_HELD_CMDS) {
+      conDPrintf("CSQC: too many held cmd lines\n");
+    } else {
+      csqc.held.push({ text: line, trusted });
+    }
+  }
+}
+
+function csqcAddCommandText(text: string, trusted: boolean): void {
+  if (trusted === true) cbufAddText(text);
+  else cbufAddUntrustedQCText(text);
+}
+
+/**
+ * `begin` has been sent: the program's held `cmd` lines go after it, in order
+ * @see Quakespasm-Spiked Quake/cl_main.c CL_SignonReply
+ */
+export function clCSQCSignonBegun(): void {
+  const held = csqc.held;
+  if (held.length === 0) return;
+  csqc.held = [];
+  for (const line of held) csqcAddCommandText(line.text, line.trusted);
 }
 
 /**
@@ -1073,6 +1125,7 @@ function clClearCSProgs(): void {
   for (const name of csqc.commands) cmdRemoveCommand(name);
   csqc.commands.length = 0;
   csqc.cmdline = "";
+  csqc.held.length = 0;
   csqc.trusted = false;
   csqc.drawhud = csqc.drawscores = csqc.shutdown = 0;
   csqc.consolecommand = csqc.parse_print = csqc.parse_centerprint = 0;
