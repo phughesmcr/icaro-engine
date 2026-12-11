@@ -53,9 +53,10 @@ as FTEQW's.
 
 - Arcane Dimensions' custom HUDs are refused: its `CSQC_Init` sends
   `cmd csqcping` before `spawn` clears the player's fields. Typing the command
-  after spawning enables them until the next map. Whether to hold CSQC's
-  commands until signon ends is for the maintainer
-  ([csqc-design](../design/csqc-design-2026-12.md)). (unchecked)
+  after spawning enables them until the next map. Quakespasm-Spiked has the
+  same order (from its source). Holding CSQC's commands until signon ends is
+  proposed as PR 2 of [csqc-full-design](../design/csqc-full-design.md), for
+  the maintainer. (unchecked)
 - Quoth and Copper haven't been run against the current `checkextension`
   answers. (unchecked)
 
@@ -63,13 +64,28 @@ as FTEQW's.
 
 | Project | Status | PR |
 | --- | --- | --- |
-| Full CSQC: the rest of Quakespasm-Spiked's client builtins and entry points, with the view and input functions Arcane Dimensions uses | later | |
+| Full CSQC: every client entry point, global, field and builtin of Quakespasm-Spiked, with FTEQW's and DarkPlaces' where QSS lacks them | in progress | #1010 |
 
-It covers `renderscene`, `setproperty`, `getentity`, `getinputstate`,
-`runstandardplayerphysics`, `setattachment`, `getentitytoken`, the particle
-builtins in client progs, `CSQC_UpdateView`, `CSQC_InputEvent`,
-`CSQC_ConsoleCommand` and `CSQC_Parse_*`, CSQC entity networking and
-prediction, and csprogs download.
+Designed in [csqc-full-design](../design/csqc-full-design.md), whose appendix
+gives each of the three engines' CSQC symbols a PR or a reason. 29 PRs:
+
+- **Arcane Dimensions runs (PRs 1 to 4):** the console and event hooks,
+  `csqcping`, the csprogs identity, and `CSQC_UpdateView` with the engine's
+  scene.
+- **The core (PRs 5 to 10 and 15):** client edicts, effects, CSQC entity
+  networking, input and prediction, and the common builtins.
+- **The rest:**
+  - renderer work: 2D on the GPU, several scenes a frame, 3D over 2D, render
+    targets, fonts, GPU skinning and IQM;
+  - 2D and FTE's 3D polygons, `skel_*` and `deltalisten`;
+  - downloading the server's `csprogs.dat`;
+  - binding writes, files, `uri_get` and `sendpacket`, with rules for a
+    downloaded program;
+  - progs version 7 with FTE's opcodes, and FTE- and DarkPlaces-header
+    programs.
+
+MenuQC is a follow-on project. FTE's editor, physics, navmesh, shader scripts
+and debugger, and `js_run_script`, are open questions for the maintainer.
 
 ## Decisions
 
@@ -94,3 +110,8 @@ prediction, and csprogs download.
 
 [csqc-design](../design/csqc-design-2026-12.md): the HUD set, the second VM and
 what a remote server may make a client load.
+
+[csqc-full-design](../design/csqc-full-design.md): every CSQC symbol of QSS,
+FTE and DarkPlaces with its PR or reason, the test mods, the csprogs identity
+and download, the renderer work, networking, security by program origin, and
+the plan of PRs.

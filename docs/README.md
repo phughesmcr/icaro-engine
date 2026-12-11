@@ -45,6 +45,9 @@ Code cites these.
 - [agent-tools-design](design/agent-tools-design-2026-12.md): the tools an
   agent uses to inspect, drive and verify the engine.
 - [csqc-design](design/csqc-design-2026-12.md): the HUD-only CSQC.
+- [csqc-full-design](design/csqc-full-design.md): full CSQC: every client
+  symbol of QSS, FTE and DarkPlaces with its PR or reason, and the PRs to get
+  there.
 - [intro-design](design/intro-design-2026-12.md): the HTML launcher and first
   run.
 
