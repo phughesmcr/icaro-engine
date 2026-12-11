@@ -1022,7 +1022,7 @@ Deno.test("R_SetupFrame wobbles the FOV with r_waterwarp 2 in a liquid and reset
   }
 });
 
-Deno.test("the warm-up compiles the material rPolyBlend draws with", async () => {
+Deno.test("rPolyBlendWarmupMesh shares the material and geometry rPolyBlend draws", async () => {
   const { vidState } = await import("../../src/platform/vid_state.ts");
   const scenes = [];
   const fake = { render: (scene) => scenes.push(scene) };
