@@ -223,8 +223,8 @@ already does for the status bar. `drawsetcliparea` has `drawSetClipRect`.
 `gl_draw.ts` has the rest: `drawSubPicScaled` (a pic or part of one at any
 size, in a colour with alpha), `drawCharacterEx`, `drawRawStringEx`,
 `drawMarkupStringEx`, `drawGetStringWidth`, `drawFillEx` and
-`drawCachePicQC`. Tinted copies are cached in a fixed number of slots
-(`draw_tint.ts`), never made each frame; a missing pic is remembered, not
+`drawCachePicQC`. A colour is a vertex colour of the 2D command list, so
+nothing is tinted or copied; a missing pic is remembered, not
 retried or printed each frame. `gfx/name` with no extension is a `gfx.wad` lump,
 as in `DrawQC_CachePic`. A bare name also finds a wad pic the engine has already
 loaded (the status bar's `ibar`), as Ironwail's one cache of pics does. A name

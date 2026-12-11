@@ -959,7 +959,7 @@ function sbarFootprintEnd(n: number) {
 
 /** @see WinQuake/sbar.c Sbar_Draw */
 export function sbarDraw(): void {
-  // Force redraw every frame — canvas overlay is cleared each frame
+  // Force redraw every frame: the 2D list is rebuilt each frame
   sbarState.sbUpdates = 0;
 
   // Ironwail: a client program's CSQC_DrawHud replaces all of this, drawn on

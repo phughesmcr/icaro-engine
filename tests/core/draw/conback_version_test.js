@@ -9,6 +9,9 @@ await import("../../../src/render/gl_rsurf.ts");
 const draw = await import("../../../src/core/draw/gl_draw.ts");
 const pak = await import("../../../src/core/pak/pak.ts");
 const wad = await import("../../../src/core/draw/wad.ts");
+const { d2dGetTexture, d2dPageCount } = await import(
+  "../../../src/core/draw/draw2d.ts"
+);
 
 // A 128x128 conchars sheet where every glyph is solid colour 1, except
 // pixel ( 0, 0 ) of each, which is 0 (transparent), and pixel ( 1, 0 ),
@@ -89,37 +92,20 @@ Deno.test("Draw_Init stamps a copy of gfx/conback.lmp with the loaded conchars",
   const identity = new Uint32Array(256);
   for (let i = 0; i < 256; i++) identity[i] = i;
 
-  // Fake canvases record the pixels put into them
-  const canvases = [];
-  const fakeCanvas = () => {
-    const cs = { width: 0, height: 0, pixels: null };
-    cs.getContext = () => ({
-      createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
-      putImageData: (img) => {
-        cs.pixels = img.data;
-      },
-      setTransform: () => {},
-      clearRect: () => {},
-      drawImage: () => {},
-      fillRect: () => {},
-      fillText: () => {},
-    });
-    canvases.push(cs);
-    return cs;
-  };
-
-  const oldDocument = globalThis.document;
   const oldWindow = globalThis.window;
-  globalThis.document = { createElement: fakeCanvas };
   globalThis.window = { devicePixelRatio: 1 };
   try {
+    const pagesBefore = d2dPageCount();
     draw.drawSetExternals({ d8to24table: identity });
-    draw.drawInit(fakeCanvas());
+    draw.drawInit();
 
-    const conback = canvases.find((cs) =>
-      cs.width === 320 && cs.height === 200
-    );
-    if (conback === undefined) throw new Error("no 320x200 conback canvas");
+    // the conback is bigger than an atlas takes, so it has a page of its own
+    let conback;
+    for (let id = pagesBefore; id < d2dPageCount(); id++) {
+      const page = d2dGetTexture(id);
+      if (page.width === 320 && page.height === 200) conback = page;
+    }
+    if (conback === undefined) throw new Error("no 320x200 conback page");
 
     const lump = wad.wGetLumpName("conchars");
     const expected = before.slice(8);
@@ -148,7 +134,6 @@ Deno.test("Draw_Init stamps a copy of gfx/conback.lmp with the loaded conchars",
       "the PAK's conback bytes are unchanged",
     );
   } finally {
-    globalThis.document = oldDocument;
     globalThis.window = oldWindow;
   }
 });

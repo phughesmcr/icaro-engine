@@ -3,6 +3,7 @@
 // during demo playback.
 
 import { assertEqual } from "../../support/assert.js";
+import { TD_MountBase } from "../../support/test_data.js";
 await import("../../../src/render/gl_rsurf.ts");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the virtual screen from it
 
@@ -13,26 +14,18 @@ const view = await import("../../../src/core/client/view.ts");
 const cvar = await import("../../../src/core/console/cvar.ts");
 const sbar_common = await import("../../../src/games/quake/sbar_common.ts");
 const client = await import("../../../src/core/client/client.ts");
+const pak = await import("../../../src/core/pak/pak.ts");
+const wad = await import("../../../src/core/draw/wad.ts");
+const { d2dList } = await import("../../../src/core/draw/draw2d.ts");
 const { rRefdef } = await import("../../../src/core/draw/render.ts");
 import { TC_BindClient, TC_Set } from "../../support/client_bind.js";
 
 // scrCalcRefdef asks the GameClient for the status bar lines
 TC_BindClient();
 
-// With no WAD loaded, drawCharacter falls back to fillText at ( x, y )
-const drawn = [];
-const ctx = {
-  setTransform: () => {},
-  clearRect: () => {},
-  drawImage: () => {},
-  fillRect: () => {},
-  fillText: (text, x, y) => drawn.push([text, x, y]),
-};
-try {
-  draw.drawInit({ width: 640, height: 480, getContext: () => ctx });
-} catch {
-  // no WAD in tests; only the overlay context matters here
-}
+await TD_MountBase();
+wad.wLoadWadFile(pak.comFindFile("gfx.wad").data.slice().buffer);
+draw.drawInit();
 
 for (const v of [view.crosshair, view.cl_crossx, view.cl_crossy]) {
   if (cvar.cvarFindVar(v.name) === null) cvar.cvarRegisterVariable(v);
@@ -43,13 +36,21 @@ function crosshairAt(cl, cls) {
   const restoreCl = TC_Set(client.cl, cl);
   const restoreCls = TC_Set(client.cls, cls);
   try {
-    drawn.length = 0;
+    draw.drawBeginFrame();
     scr.scrDrawCrosshair();
   } finally {
     restoreCls();
     restoreCl();
   }
-  return drawn.map(([text, x, y]) => text + "@" + x + "," + y).join(" ");
+  // each glyph's top left, in physical pixels
+  const round = (v) => Math.round(v * 100) / 100;
+  const out = [];
+  for (let q = 0; q < d2dList.quads; q++) {
+    out.push(
+      "+@" + round(d2dList.pos[q * 8]) + "," + round(d2dList.pos[q * 8 + 1]),
+    );
+  }
+  return out.join(" ");
 }
 
 Deno.test("the crosshair is centred on scr_vrect, ignores cl_crossx/y and shows in demos", () => {
@@ -72,19 +73,19 @@ Deno.test("the crosshair is centred on scr_vrect, ignores cl_crossx/y and shows 
     cvar.cvarSet("crosshair", "1");
     scr.scrCalcRefdef();
     assertEqual(rRefdef.vrect.height, 192, "test setup: view height");
-    assertEqual(crosshairAt(cl, cls), "+@156,92", "centre of scr_vrect");
+    assertEqual(crosshairAt(cl, cls), "+@312,184", "centre of scr_vrect");
 
     cvar.cvarSet("cl_crossx", "20");
     cvar.cvarSet("cl_crossy", "-10");
     assertEqual(
       crosshairAt(cl, cls),
-      "+@156,92",
+      "+@312,184",
       "cl_crossx/y are software-only",
     );
 
     assertEqual(
       crosshairAt(cl, { ...cls, demoplayback: true }),
-      "+@156,92",
+      "+@312,184",
       "drawn during demo playback",
     );
 
@@ -101,7 +102,7 @@ Deno.test("the crosshair is centred on scr_vrect, ignores cl_crossx/y and shows 
       );
       assertEqual(
         crosshairAt(cl, cls),
-        "+@156,92",
+        "+@312,184",
         "offset by scr_vrect.x and .y",
       );
     } finally {
@@ -140,16 +141,16 @@ Deno.test("Ironwail scr_crosshairscale draws on its own canvas, centred as befor
     cvar.cvarSet("crosshair", "1");
     scr.scrCalcRefdef();
     assertEqual(scr.scr_crosshairscale.string, "0", "default: the UI scale");
-    assertEqual(crosshairAt(cl, cls), "+@156,92", "UI scale (2)");
+    assertEqual(crosshairAt(cl, cls), "+@312,184", "UI scale (2)");
 
     // The centre ( 160, 96 ) is ( 320, 192 ) physical pixels on 640x480
     cvar.cvarSet("scr_crosshairscale", "1");
     assertEqual(crosshairAt(cl, cls), "+@316,188", "scale 1");
     cvar.cvarSet("scr_crosshairscale", "1.6");
-    assertEqual(crosshairAt(cl, cls), "+@196,116", "scale 1.6");
+    assertEqual(crosshairAt(cl, cls), "+@313.6,185.6", "scale 1.6");
     // Clamped to width / 320, as the other canvas scales are
     cvar.cvarSet("scr_crosshairscale", "3");
-    assertEqual(crosshairAt(cl, cls), "+@156,92", "scale 3 clamps to 2");
+    assertEqual(crosshairAt(cl, cls), "+@312,184", "scale 3 clamps to 2");
     assertEqual(draw.drawGetVirtualWidth(), 320, "canvas scale reset");
   } finally {
     sbar_common.scr_sbaralpha.value = oldAlpha;

@@ -247,31 +247,17 @@ Deno.test("cl_alwaysrun runs without +speed and walks with it", () => {
   }
 });
 
-Deno.test("scr_conalpha: id's fade by default, Ironwail's alpha when set", () => {
-  const alphas = [];
-  const ctx = {
-    globalAlpha: 1,
-    setTransform: () => {},
-    clearRect: () => {},
-    drawImage: () => {},
-    fillRect() {
-      alphas.push(this.globalAlpha);
-    },
-    fillText: () => {},
-  };
-  try {
-    draw.drawInit({ width: 640, height: 480, getContext: () => ctx });
-  } catch {
-    // no WAD in tests; only the overlay context matters here
-  }
+Deno.test("scr_conalpha: id's fade by default, Ironwail's alpha when set", async () => {
+  const { d2dList } = await import("../../../src/core/draw/draw2d.ts");
   if (cvar.cvarFindVar("scr_conalpha") === null) {
     cvar.cvarRegisterVariable(draw.scr_conalpha);
   }
 
+  // the alpha of the background's quad, or null when it draws none
   const bg = (lines) => {
-    alphas.length = 0;
+    draw.drawBeginFrame();
     draw.drawConsoleBackground(lines);
-    return alphas.length === 0 ? null : alphas[0];
+    return d2dList.quads === 0 ? null : d2dList.color[3] / 255;
   };
   const h = draw.drawGetVirtualHeight();
   const y = (h * 3) >> 2;
@@ -279,11 +265,11 @@ Deno.test("scr_conalpha: id's fade by default, Ironwail's alpha when set", () =>
   try {
     assertEqual(draw.scr_conalpha.string, "-1", "default keeps id's fade");
     assertEqual(bg(h), 1, "full console is opaque");
-    assertEqual(bg(y / 2), Math.min(1, 0.6), "half way down fades");
+    assertEqual(bg(y / 2), 153 / 255, "half way down fades (0.6, as a byte)");
 
     cvar.cvarSet("scr_conalpha", "0.5");
-    assertEqual(bg(h), 0.5, "Ironwail alpha, full console");
-    assertEqual(bg(y / 2), 0.5, "Ironwail alpha, half console");
+    assertEqual(bg(h), 128 / 255, "Ironwail alpha, full console");
+    assertEqual(bg(y / 2), 128 / 255, "Ironwail alpha, half console");
 
     conState.conForcedUp = true;
     assertEqual(bg(h), 1, "forced up is opaque");
@@ -291,7 +277,7 @@ Deno.test("scr_conalpha: id's fade by default, Ironwail's alpha when set", () =>
 
     cvar.cvarSet("scr_conalpha", "0");
     assertEqual(bg(h), null, "0 draws no background");
-    assertEqual(ctx.globalAlpha, 1, "alpha left alone");
+    assertEqual(draw.drawGetAlpha(), 1, "alpha left alone");
   } finally {
     conState.conForcedUp = false;
     cvar.cvarSet("scr_conalpha", "-1");

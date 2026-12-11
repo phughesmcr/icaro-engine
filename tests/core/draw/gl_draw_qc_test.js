@@ -1,5 +1,5 @@
 // The CSQC drawing functions (gl_draw.ts, after Ironwail's gl_draw.c and
-// pr_cmds.c), against canvases that record what is drawn on them.
+// pr_cmds.c), against the 2D command list they append to.
 
 import { assertJson } from "../../support/assert.js";
 import { comArgsState } from "../../../src/core/common/com_args_state.ts";
@@ -8,7 +8,15 @@ import { TD_MountBase } from "../../support/test_data.js";
 await import("../../../src/render/gl_rsurf.ts");
 
 const draw = await import("../../../src/core/draw/gl_draw.ts");
-const { TINT_SLOTS } = await import("../../../src/core/draw/draw_tint.ts");
+const {
+  D2D_B_CLIP,
+  D2D_B_COUNT,
+  D2D_B_START,
+  D2D_B_TEX,
+  D2D_BATCH_INTS,
+  d2dGetTexture,
+  d2dList,
+} = await import("../../../src/core/draw/draw2d.ts");
 const pak = await import("../../../src/core/pak/pak.ts");
 const { COM_LAZY_PAK_SIZE } = await import(
   "../../../src/core/pak/pak_readers.ts"
@@ -18,99 +26,7 @@ const { vidSetPalette, d8to24table } = await import(
   "../../../src/platform/vid_state.ts"
 );
 
-// Every canvas the document made, in order; "source" arguments are logged as
-// their ids
-const made = [];
-let nextId = 0;
-
-function recordingCanvas() {
-  const id = "c" + nextId++;
-  const log = [];
-  const listeners = [];
-  const state = {
-    globalAlpha: 1,
-    globalCompositeOperation: "source-over",
-    fillStyle: "#000000",
-  };
-  const stack = [];
-  const ctx = {
-    get globalAlpha() {
-      return state.globalAlpha;
-    },
-    set globalAlpha(v) {
-      state.globalAlpha = v;
-    },
-    get globalCompositeOperation() {
-      return state.globalCompositeOperation;
-    },
-    set globalCompositeOperation(v) {
-      state.globalCompositeOperation = v;
-    },
-    get fillStyle() {
-      return state.fillStyle;
-    },
-    set fillStyle(v) {
-      state.fillStyle = v;
-    },
-    createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
-    createPattern: () => ({}),
-    putImageData(image) {
-      canvas.pixels = Array.from(image.data);
-    },
-    setTransform: (a) => log.push(["setTransform", a]),
-    clearRect: () => log.push(["clearRect"]),
-    save() {
-      stack.push({ ...state });
-      log.push(["save"]);
-    },
-    restore() {
-      Object.assign(state, stack.pop());
-      log.push(["restore"]);
-    },
-    beginPath() {},
-    rect: (...args) => log.push(["rect", ...args]),
-    clip: () => log.push(["clip"]),
-    drawImage(source, ...args) {
-      log.push([
-        "drawImage",
-        source.id,
-        args,
-        state.globalAlpha,
-        state.globalCompositeOperation,
-      ]);
-    },
-    fillRect(...args) {
-      log.push([
-        "fillRect",
-        args,
-        state.fillStyle,
-        state.globalAlpha,
-        state.globalCompositeOperation,
-      ]);
-    },
-  };
-  const canvas = {
-    id,
-    log,
-    pixels: null, // the last putImageData
-    width: 0,
-    height: 0,
-    style: {},
-    getContext: () => ctx,
-    addEventListener: (_type, fn) => listeners.push(fn),
-    restoreContext: () => listeners.forEach((fn) => fn()),
-  };
-  return canvas;
-}
-
 globalThis.window ??= { devicePixelRatio: 1 }; // gl_draw.ts sizes the UI from it
-globalThis.document = {
-  createElement() {
-    const canvas = recordingCanvas();
-    made.push(canvas);
-    return canvas;
-  },
-};
 
 await TD_MountBase();
 wad.wLoadWadFile(pak.comFindFile("gfx.wad").data.slice().buffer);
@@ -120,9 +36,90 @@ for (let i = 0; i < 768; i++) palette[i] = i % 251;
 vidSetPalette(palette);
 draw.drawSetExternals({ d8to24table });
 
-const overlay = recordingCanvas();
-draw.drawInit(overlay);
-const charset = made[0]; // _loadCharset makes the first canvas
+draw.drawInit();
+
+const round = (v) => Math.round(v * 1000) / 1000;
+
+/** The page a quad of the list is drawn from */
+function pageOf(q) {
+  for (let b = 0; b < d2dList.batchCount; b++) {
+    const o = b * D2D_BATCH_INTS;
+    const start = d2dList.batches[o + D2D_B_START];
+    if (q >= start && q < start + d2dList.batches[o + D2D_B_COUNT]) {
+      return d2dGetTexture(d2dList.batches[o + D2D_B_TEX]);
+    }
+  }
+  throw new Error("quad " + q + " is in no batch");
+}
+
+/**
+ * The quads the list holds: the box in virtual pixels, the source rectangle in
+ * texels of the page, the colour of the first vertex and the page
+ */
+function listed() {
+  const scale = draw.drawGetUIScale();
+  const { pos, uv, color } = d2dList;
+  const out = [];
+  for (let q = 0; q < d2dList.quads; q++) {
+    const page = pageOf(q);
+    out.push({
+      box: [
+        pos[q * 8] / scale,
+        pos[q * 8 + 1] / scale,
+        (pos[q * 8 + 4] - pos[q * 8]) / scale,
+        (pos[q * 8 + 5] - pos[q * 8 + 1]) / scale,
+      ].map(round),
+      texels: [
+        uv[q * 8] * page.width,
+        uv[q * 8 + 1] * page.height,
+        (uv[q * 8 + 4] - uv[q * 8]) * page.width,
+        (uv[q * 8 + 5] - uv[q * 8 + 1]) * page.height,
+      ].map(round),
+      rgba: Array.from(color.subarray(q * 16, q * 16 + 4)),
+      page,
+    });
+  }
+  return out;
+}
+
+/** What the list holds after fn drew a frame */
+function drawn(fn) {
+  draw.drawBeginFrame();
+  fn();
+  return listed();
+}
+
+/** A quad's source rectangle in the picture's own texels */
+function within(quad, image) {
+  const [x, y, w, h] = quad.texels;
+  return [round(x - image.x), round(y - image.y), w, h];
+}
+
+/** A picture's RGBA bytes, row by row */
+function pixelsOf(image) {
+  const out = [];
+  const page = image.tex;
+  for (let y = 0; y < image.height; y++) {
+    const from = ((image.y + y) * page.width + image.x) * 4;
+    out.push(...page.pixels.subarray(from, from + image.width * 4));
+  }
+  return out;
+}
+
+// The charset is in a page too: its origin is found from the glyph 'A', which
+// sits at column 1, row 4 of the 16 x 16 grid
+const charsetAt = (() => {
+  const [x, y] = drawn(() => draw.drawCharacter(0, 0, 65))[0].texels;
+  return [x - 8, y - 32];
+})();
+
+/** A glyph's source rectangle in the charset's grid, from a quad's */
+function glyphOf(quad) {
+  return [
+    round(quad.texels[0] - charsetAt[0]),
+    round(quad.texels[1] - charsetAt[1]),
+  ];
+}
 
 /** A .lmp of w x h in the loose files */
 function addPic(name, w, h) {
@@ -133,51 +130,25 @@ function addPic(name, w, h) {
   pak.comAddVirtualFile(name, data);
 }
 
-/** What the overlay recorded while fn ran */
-function drawn(fn) {
-  overlay.log.length = 0;
-  fn();
-  return overlay.log.slice();
-}
-
 const white = [1, 1, 1];
 const red = [1, 0, 0];
 
 Deno.test("Draw_SubPicScaled draws a fraction of the pic into a box with alpha", () => {
   addPic("gfx/sub.lmp", 16, 8);
   const pic = draw.drawCachePicQC("gfx/sub.lmp");
-  const before = made.length;
+
+  const [quad] = drawn(() =>
+    draw.drawSubPicScaled(10, 20, 64, 32, pic, 0.25, 0.5, 0.5, 0.5, white, 0.5)
+  );
+  assertJson(quad.box, [10, 20, 64, 32], "box");
+  assertJson(within(quad, pic.image), [4, 4, 8, 4], "source");
+  // GL_SetCanvasColor rounds to a byte
+  assertJson(quad.rgba, [255, 255, 255, 128], "white at half alpha");
 
   assertJson(
-    drawn(() =>
-      draw.drawSubPicScaled(
-        10,
-        20,
-        64,
-        32,
-        pic,
-        0.25,
-        0.5,
-        0.5,
-        0.5,
-        white,
-        0.5,
-      )
-    ),
-    [[
-      "drawImage",
-      pic.canvas.id,
-      [4, 4, 8, 4, 10, 20, 64, 32],
-      128 / 255, // GL_SetCanvasColor rounds to a byte
-      "source-over",
-    ]],
-    "white",
-  );
-  assertJson(
-    drawn(() =>
-      draw.drawSubPicScaled(0, 0, 16, 8, pic, 0, 0, 1, 1, null, 7)
-    )[0][3],
-    1,
+    drawn(() => draw.drawSubPicScaled(0, 0, 16, 8, pic, 0, 0, 1, 1, null, 7))[0]
+      .rgba,
+    [255, 255, 255, 255],
     "alpha is clamped",
   );
   for (const alpha of [0, -1, NaN]) {
@@ -194,89 +165,46 @@ Deno.test("Draw_SubPicScaled draws a fraction of the pic into a box with alpha",
     [],
     "no pic",
   );
-  assertJson(overlay.getContext().globalAlpha, 1, "globalAlpha put back");
-  assertJson(made.length, before, "no canvas made for white");
+  assertJson(draw.drawGetAlpha(), 1, "alpha put back");
 });
 
-Deno.test("a colour draws from a tinted copy, made once", () => {
+Deno.test("a colour is the vertex colour: the pic's texels are not copied", () => {
   addPic("gfx/tint.lmp", 4, 4);
   const pic = draw.drawCachePicQC("gfx/tint.lmp");
-  const before = made.length;
-  const frame = () =>
-    draw.drawSubPicScaled(
-      0,
-      0,
-      4,
-      4,
-      pic,
-      0,
-      0,
-      1,
-      1,
-      [1, 0.5, 0],
-      1,
-    );
+  const frame = (rgb) => () =>
+    draw.drawSubPicScaled(0, 0, 4, 4, pic, 0, 0, 1, 1, rgb, 1);
 
-  const first = drawn(frame);
-  assertJson(made.length, before + 1, "one copy");
-  const copy = made[before];
-  assertJson(first[0][1], copy.id, "drawn from the copy");
-  assertJson([copy.width, copy.height], [4, 4], "the pic's size");
-  assertJson(
-    copy.log,
-    [
-      ["drawImage", pic.canvas.id, [0, 0], 1, "copy"],
-      ["fillRect", [0, 0, 4, 4], "rgb(255,128,0)", 1, "multiply"],
-      ["drawImage", pic.canvas.id, [0, 0], 1, "destination-in"],
-    ],
-    "multiplied, alpha kept",
-  );
-
-  copy.log.length = 0;
-  drawn(frame);
-  drawn(frame);
-  assertJson(made.length, before + 1, "no new canvas");
-  assertJson(copy.log, [], "not painted again");
-
-  copy.restoreContext(); // the copy was lost
-  drawn(frame);
-  assertJson(copy.log.length, 3, "painted again");
-
-  copy.log.length = 0;
-  pic.canvas.restoreContext(); // the source was lost
-  drawn(frame);
-  assertJson(copy.log.length, 3, "painted again from the restored source");
-  assertJson(made.length, before + 1, "still one canvas");
+  const [plain] = drawn(frame(null));
+  const [tinted] = drawn(frame([1, 0.5, 0]));
+  assertJson(tinted.rgba, [255, 128, 0, 255], "multiplied, alpha kept");
+  assertJson(tinted.page === plain.page, true, "the same page");
+  assertJson(tinted.texels, plain.texels, "the same texels");
 });
 
-Deno.test("animating a colour never makes more than TINT_SLOTS canvases", () => {
+Deno.test("animating a colour adds nothing but quads", () => {
   draw.drawClearCachePicQC();
   addPic("gfx/many.lmp", 2, 2);
   const pic = draw.drawCachePicQC("gfx/many.lmp");
   const rgb = [0, 0, 0];
-  const frame = (i) => {
-    rgb[0] = i / 255;
+
+  draw.drawBeginFrame();
+  for (let i = 0; i < 300; i++) {
+    rgb[0] = (i % 256) / 255;
     draw.drawSubPicScaled(0, 0, 2, 2, pic, 0, 0, 1, 1, rgb, 1);
-  };
-
-  for (let i = 0; i < TINT_SLOTS; i++) frame(i);
-  const count = made.length;
-  for (let i = 0; i < 255; i++) frame(i);
-  for (let i = 0; i < 255; i++) frame(i);
-  assertJson(made.length, count, "slots are reused");
-
-  // a reused slot holds the colour it was given
-  const last = drawn(() => frame(3))[0][1];
-  const copy = made.find((c) => c.id === last);
-  assertJson(copy.log.at(-2)[2], "rgb(3,0,0)", "its colour");
+  }
+  assertJson(d2dList.quads, 300, "a quad each");
+  assertJson(d2dList.batchCount, 1, "one batch");
+  const last = listed().at(-1);
+  assertJson(last.rgba, [43, 0, 0, 255], "the last colour"); // 299 % 256 = 43
 });
 
 Deno.test("Draw_CharacterEx draws a glyph at any size and skips spaces", () => {
-  assertJson(
-    drawn(() => draw.drawCharacterEx(5, 6, 16, 24, 0x41, white, 1)),
-    [["drawImage", charset.id, [8, 32, 8, 8, 5, 6, 16, 24], 1, "source-over"]],
-    "A",
-  );
+  const [a] = drawn(() => draw.drawCharacterEx(5, 6, 16, 24, 0x41, white, 1));
+  assertJson(a.box, [5, 6, 16, 24], "A's box");
+  assertJson(glyphOf(a), [8, 32], "A");
+  assertJson(a.texels.slice(2), [8, 8], "an 8 x 8 glyph");
+  assertJson(a.rgba, [255, 255, 255, 255], "white");
+
   assertJson(
     drawn(() => {
       draw.drawCharacterEx(0, 0, 8, 8, 32, white, 1);
@@ -291,12 +219,12 @@ Deno.test("Draw_CharacterEx draws a glyph at any size and skips spaces", () => {
     draw.drawCharacterEx(0, -8, 16, 16, 256 + 65, red, 1)
   );
   assertJson(high.length, 1, "partly on screen");
-  assertJson(high[0][2].slice(0, 4), [8, 32, 8, 8], "the code's low byte");
-  assertJson(high[0][1] === charset.id, false, "a tinted charset");
+  assertJson(glyphOf(high[0]), [8, 32], "the code's low byte");
+  assertJson(high[0].rgba, [255, 0, 0, 255], "red");
 });
 
 Deno.test("strings: raw bytes, drawstring's gold prefix, and stringwidth", () => {
-  const glyphs = (log) => log.map((op) => [op[2][0], op[2][1], op[2][4]]);
+  const glyphs = (quads) => quads.map((q) => [...glyphOf(q), q.box[0]]);
 
   assertJson(
     glyphs(drawn(() => draw.drawRawStringEx(10, 0, 12, 12, "A B", white, 1))),
@@ -327,20 +255,18 @@ Deno.test("strings: raw bytes, drawstring's gold prefix, and stringwidth", () =>
 });
 
 Deno.test("Draw_FillEx fills in a colour with alpha", () => {
-  assertJson(
-    drawn(() => draw.drawFillEx(1, 2, 3, 4, [0.5, 2, -1], 0.25)),
-    [["fillRect", [1, 2, 3, 4], "rgb(128,255,0)", 64 / 255, "source-over"]],
-    "fill",
-  );
+  const [fill] = drawn(() => draw.drawFillEx(1, 2, 3, 4, [0.5, 2, -1], 0.25));
+  assertJson(fill.box, [1, 2, 3, 4], "box");
+  assertJson(fill.rgba, [128, 255, 0, 64], "colour and alpha as bytes");
   assertJson(
     drawn(() => draw.drawFillEx(0, 0, 1, 1, red, 0)),
     [],
     "alpha 0",
   );
-  assertJson(overlay.getContext().globalAlpha, 1, "globalAlpha put back");
+  assertJson(draw.drawGetAlpha(), 1, "alpha put back");
 });
 
-Deno.test("a repeated frame of CSQC draws makes no canvas", () => {
+Deno.test("a repeated frame of CSQC draws gives the same list", () => {
   addPic("gfx/frame.lmp", 8, 8);
   const frame = () => {
     const pic = draw.drawCachePicQC("gfx/frame.lmp");
@@ -351,11 +277,9 @@ Deno.test("a repeated frame of CSQC draws makes no canvas", () => {
     draw.drawMarkupStringEx(0, 0, 8, 8, "health", [0, 1, 0], 1);
     draw.drawFillEx(0, 0, 8, 8, red, 0.5);
   };
-  drawn(frame);
-  const count = made.length;
-  drawn(frame);
-  drawn(frame);
-  assertJson(made.length, count, "canvases");
+  const first = drawn(frame);
+  assertJson(first.length, 1 + 1 + 1 + 6 + 1, "a quad a draw and glyph");
+  assertJson(drawn(frame), first, "the same again");
 });
 
 Deno.test("Draw_CachePicQC: wad pics, flags, and a miss looked up once", () => {
@@ -363,18 +287,12 @@ Deno.test("Draw_CachePicQC: wad pics, flags, and a miss looked up once", () => {
 
   const disc = draw.drawCachePicQC("gfx/disc");
   assertJson(disc !== null && disc.width > 0, true, "gfx/name is a lump");
-  const count = made.length;
-  assertJson(
-    draw.drawCachePicQC("gfx/disc").canvas === disc.canvas,
-    true,
-    "cached",
-  );
-  assertJson(made.length, count, "loaded once");
+  assertJson(draw.drawCachePicQC("gfx/disc") === disc, true, "cached");
 
   // drawInit loaded the disc, so its bare name finds it; no one loaded "num_0"
   assertJson(
-    draw.drawCachePicQC("disc").canvas,
-    draw.drawPicFromWad("disc").canvas,
+    draw.drawCachePicQC("disc").image,
+    draw.drawPicFromWad("disc").image,
     "a wad pic already loaded, by its lump name",
   );
   assertJson(draw.drawCachePicQC("num_0"), null, "no such file");
@@ -436,34 +354,40 @@ Deno.test("Draw_CachePicQC refuses what is not a pic", () => {
   }
 });
 
+/** Whether the batches of the list after fn are clipped, in order */
+function clips(fn) {
+  draw.drawBeginFrame();
+  fn();
+  const out = [];
+  for (let b = 0; b < d2dList.batchCount; b++) {
+    out.push(d2dList.batches[b * D2D_BATCH_INTS + D2D_B_CLIP] === 1);
+  }
+  return out;
+}
+
 Deno.test("a clip rectangle ends with the frame and with its canvas", () => {
-  const log = drawn(() => {
-    draw.drawSetClipRect(1, 2, 3, 4);
-    draw.drawBeginFrame();
-  });
   assertJson(
-    log.map((op) => op[0]),
-    [
-      "save",
-      "rect",
-      "clip",
-      "restore",
-      "setTransform",
-      "clearRect",
-      "setTransform",
-    ],
-    "unclipped before the clear",
+    clips(() => {
+      draw.drawSetClipRect(1, 2, 3, 4);
+      draw.drawFillEx(0, 0, 1, 1, red, 1);
+      draw.drawBeginFrame();
+      draw.drawFillEx(0, 0, 1, 1, red, 1);
+    }),
+    [false],
+    "unclipped after the new frame",
   );
 
-  const scaled = drawn(() => {
-    draw.drawSetClipRect(1, 2, 3, 4);
-    draw.drawSetCanvasScale(0);
-    draw.drawResetClipping(); // already reset
-  });
   assertJson(
-    scaled.map((op) => op[0]),
-    ["save", "rect", "clip", "restore", "setTransform"],
-    "unclipped before the new transform",
+    clips(() => {
+      draw.drawSetClipRect(1, 2, 3, 4);
+      draw.drawFillEx(0, 0, 1, 1, red, 1);
+      draw.drawSetCanvasScale(0);
+      draw.drawFillEx(0, 0, 1, 1, red, 1);
+      draw.drawResetClipping(); // already reset
+      draw.drawFillEx(0, 0, 1, 1, red, 1);
+    }),
+    [true, false],
+    "unclipped by the new canvas scale",
   );
 });
 
@@ -506,7 +430,7 @@ Deno.test("Draw_CachePicQC reads a .tga, by its name or without extension", () =
   for (const name of ["gfx/ext.tga", "gfx/ext", "gfx/ext.png"]) {
     const pic = draw.drawCachePicQC(name);
     assertJson([pic?.width, pic?.height], [2, 1], name + ": size");
-    assertJson(pic.canvas.pixels, pixels.flat(), name + ": pixels");
+    assertJson(pixelsOf(pic.image), pixels.flat(), name + ": pixels");
   }
   // a name that asks for a .lmp gets no image
   assertJson(draw.drawCachePicQC("gfx/ext.lmp"), null, "gfx/ext.lmp");
@@ -530,9 +454,13 @@ Deno.test("Draw_CachePicQC: a .png has its size at once and is painted when deco
   try {
     const pic = draw.drawCachePicQC("gfx/shot.png");
     assertJson([pic?.width, pic?.height], [3, 2], "size");
-    assertJson(pic.canvas.pixels, null, "blank until decoded");
-    await until(() => pic.canvas.pixels !== null);
-    assertJson(pic.canvas.pixels, Array.from(decoded), "painted");
+    assertJson(
+      pixelsOf(pic.image).every((v) => v === 0),
+      true,
+      "blank until decoded",
+    );
+    await until(() => pixelsOf(pic.image).some((v) => v !== 0));
+    assertJson(pixelsOf(pic.image), Array.from(decoded), "painted");
   } finally {
     [globalThis.createImageBitmap, globalThis.OffscreenCanvas] = saved;
   }
@@ -584,7 +512,7 @@ Deno.test("Draw_CachePicQC: no pic until a lazy pak's image is fetched", async (
     assertJson(draw.drawCachePicQC("gfx/lazy.tga"), null, "still not");
     await until(() => draw.drawCachePicQC("gfx/lazy.tga") !== null);
     assertJson(
-      draw.drawCachePicQC("gfx/lazy.tga")?.canvas.pixels,
+      pixelsOf(draw.drawCachePicQC("gfx/lazy.tga").image),
       [1, 2, 3, 4],
       "loaded",
     );

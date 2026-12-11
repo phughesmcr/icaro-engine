@@ -1,5 +1,5 @@
 // CPU-side benchmark of the client's per-frame render paths: particles, the
-// rocket trail, and the 2D overlay draw calls into a stub canvas context. The
+// rocket trail, and the 2D drawing calls that record the command list. The
 // 2D rows run on the repository's real gfx.wad and palette (gamedata/game_data.ts,
 // run deno task fetch-data first), so the charset and pics are really built.
 //
@@ -116,41 +116,7 @@ bench("alloc/free churn: trail + draw (4 rockets)", 500, (i) => {
 
 //--------------------------------------------------------------------- 2D layer
 
-let calls = 0;
-// A stub canvas whose 2D context counts the draw calls it is given
-function stubCanvas() {
-  const ctx = new Proxy({}, {
-    get(t, k) {
-      if (k in t) return t[k];
-      return () => {
-        calls++;
-      };
-    },
-    set(t, k, v) {
-      t[k] = v;
-      return true;
-    },
-  });
-  ctx.drawImage = () => {
-    calls++;
-  };
-  ctx.fillRect = () => {
-    calls++;
-  };
-  ctx.createPattern = () => ({ pattern: true });
-  ctx.createImageData = (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) });
-  ctx.putImageData = () => {};
-  return {
-    width: 1280,
-    height: 960,
-    style: {},
-    getContext: () => ctx,
-    addEventListener() {},
-  };
-}
-// drawInit makes the charset, conback and WAD pic canvases with
-// document.createElement
-globalThis.document = { createElement: () => stubCanvas() };
+// drawInit puts the charset, conback and WAD pics in the 2D pages
 
 // The charset and pics come from gfx.wad, the palette from gfx/palette.lmp,
 // as hostInit loads them (gamedata/game_data.ts names the data)
@@ -176,19 +142,29 @@ wLoadWadFile(wadData);
 const pal = new Uint8Array(palData);
 vidSetPalette(pal);
 draw.drawSetExternals({ hostBasepal: pal });
-const overlay = stubCanvas();
-draw.drawInit(overlay);
+draw.drawInit();
+const { d2dList, D2D_MAX_QUADS } = await import(
+  "../../src/core/draw/draw2d.ts"
+);
 
-// Each 2D row must reach the canvas: a bench that draws nothing times a no-op
+// Each 2D row must reach the command list: a bench that draws nothing times a
+// no-op. The list holds D2D_MAX_QUADS and then drops quads, so it starts over
+// before it is full, as a frame does.
 function bench2d(name, iters, fn) {
-  const before = calls;
-  bench(name, iters, fn);
-  if (calls === before) {
-    throw new Error(name + ": no draw calls reached the canvas");
+  let quads = 0;
+  bench(name, iters, (i) => {
+    if (d2dList.quads > D2D_MAX_QUADS - 64) {
+      quads += d2dList.quads;
+      draw.drawBeginFrame();
+    }
+    fn(i);
+  });
+  if (quads + d2dList.quads === 0) {
+    throw new Error(name + ": no quads reached the command list");
   }
 }
 
-bench2d("Draw_BeginFrame", 20000, () => draw.drawBeginFrame());
+bench("Draw_BeginFrame", 20000, () => draw.drawBeginFrame());
 bench2d(
   "Draw_String 40 chars",
   20000,

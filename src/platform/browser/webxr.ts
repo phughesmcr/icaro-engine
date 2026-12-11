@@ -6,11 +6,19 @@
 import * as THREE from "three";
 import { MeshBasicNodeMaterial, type WebGPURenderer } from "three/webgpu";
 import {
+  colorSpaceToWorking,
+  max,
+  texture as textureNode,
+  uv,
+  vec4,
+} from "three/tsl";
+import {
   type RendererLike,
-  vidGetOverlayCanvas,
+  vidGetXRHud,
   vidRegisterXR,
   vidState,
   XR_SCALE,
+  type XRHudSource,
 } from "../vid_state.ts";
 
 // Floor to eye height of a standing Quake player: hull mins[2] (-24) to the
@@ -19,20 +27,9 @@ import {
 // much and the rig position (vieworg, set by gl_rmain.ts) stays at eye level.
 const XR_FLOOR_TO_EYE = 46;
 
-// 2D overlay (menu, console, HUD) quad in front of the headset, in meters
+// 2D layer (menu, console, HUD) quad in front of the headset, in meters
 const XR_HUD_DISTANCE = 1.5;
 const XR_HUD_WIDTH = 1.6;
-
-// Shortest time between HUD texture uploads, in seconds: at most 30 Hz
-// (every 3rd frame at 90 Hz, every 4th at 120 Hz, 24 Hz at 72 Hz). The
-// overlay canvas is window size times DPR and is redrawn every frame, so
-// uploading it at the headset's 72-120 Hz costs far more than the 2D view
-// needs. A new texture after a canvas resize and the first frame after the
-// HUD is shown always upload at once. The slack keeps frame timing jitter
-// from alternating between N and N+1 frames when the interval is a whole
-// number of frames.
-const XR_HUD_UPLOAD_INTERVAL = 1 / 30;
-const XR_HUD_UPLOAD_SLACK = 0.002;
 
 // Pre-allocated temp objects (Golden Rule #4)
 
@@ -55,7 +52,8 @@ declare module "../vid_state.ts" {
 interface XRTestOverrides {
   renderer?: XRRenderer | null;
   THREE?: typeof THREE | null;
-  overlayCanvas?: HTMLCanvasElement | null;
+  /** The 2D layer, in place of vidGetXRHud's */
+  hud?: XRHudSource | null;
   /** clock in seconds */
   now?: (() => number) | null;
 }
@@ -89,7 +87,7 @@ type XRQuad = THREE.Mesh<THREE.PlaneGeometry, XRQuadMaterial>;
 // State
 
 let _rendererOverride: XRRenderer | null = null;
-let _overlayCanvasOverride: HTMLCanvasElement | null = null;
+let _hudOverride: XRHudSource | null = null;
 let _nowOverride: (() => number) | null = null; // test clock, in seconds
 let T: typeof THREE = THREE; // THREE, or a test stub
 // The renderer, or a test stub. vid.ts puts a WebGPURenderer in
@@ -115,15 +113,14 @@ let _scene: THREE.Object3D | null = null; // scene reference for scale toggling
 let _onSessionEnd: (() => void) | null = null; // in_web.ts releases held XR buttons
 let _enterButton: HTMLButtonElement | null = null; // "ENTER VR" button, shown while no session is active
 
-// 2D overlay quad. It lives in its own scene, drawn after the world by
+// 2D layer quad. It lives in its own scene, drawn after the world by
 // xrRenderHUD (see there).
 let hudScene: THREE.Scene | null = null;
 let hudMesh: XRQuad | null = null;
-let hudTexture: THREE.CanvasTexture | null = null;
+let hudTexture: THREE.Texture | null = null; // the render side's, not ours to dispose
 let hudCanvasWidth = 0;
 let hudCanvasHeight = 0;
 let hudOffset: THREE.Matrix4 | null = null; // head space → quad
-let hudUploadTime = -Infinity; // seconds; -Infinity forces the next upload
 let blendMesh: XRQuad | null = null; // rPolyBlend's vBlend quad, drawn before the HUD quad
 let blendOffset: THREE.Matrix4 | null = null; // head space → blend quad
 
@@ -153,7 +150,7 @@ export function getXRRig(): THREE.Group | null {
   return xrRig;
 }
 
-// Test seam: lets tests supply a fake renderer, THREE, overlay canvas and
+// Test seam: lets tests supply a fake renderer, THREE, 2D layer and
 // clock (under Deno `three` is the real npm package, but there is no GPU or
 // WebGL context for its renderer). Call with no argument to restore.
 export function xrSetTestOverrides(
@@ -163,10 +160,9 @@ export function xrSetTestOverrides(
     overrides.renderer :
     null;
   T = overrides != null && overrides.THREE != null ? overrides.THREE : THREE;
-  _overlayCanvasOverride =
-    overrides != null && overrides.overlayCanvas != null ?
-      overrides.overlayCanvas :
-      null;
+  _hudOverride = overrides != null && overrides.hud != null ?
+    overrides.hud :
+    null;
   _nowOverride = overrides != null && overrides.now != null ?
     overrides.now :
     null;
@@ -490,40 +486,31 @@ export function xrPollInput(): void {
 
 // xrUpdateHUD
 //
-// Uploads the 2D overlay canvas (menu, console, HUD) to the headset quad.
-// Called from inCommands(), before scrUpdateScreen clears the canvas, so
-// the canvas holds the previous frame's complete 2D drawing.
+// Points the headset quad at the 2D layer (menu, console, HUD). The 2D pass
+// draws it into a render target while a session is presenting (gl_draw2d.ts),
+// so there is nothing to upload: the quad only needs the target's texture, and
+// a new one when the target's size changed. Called from inCommands(), before
+// scrUpdateScreen draws this frame's layer, so the quad shows the previous
+// frame's complete 2D drawing.
 
 export function xrUpdateHUD(): void {
   if (xrSessionActive === false || hudMesh == null) return;
 
-  const canvas = _overlayCanvasOverride != null ?
-    _overlayCanvasOverride :
-    vidGetOverlayCanvas();
-  if (canvas == null || canvas.width === 0 || canvas.height === 0) return;
+  const source = _hudOverride != null ? _hudOverride : vidGetXRHud();
+  if (source == null || source.width === 0 || source.height === 0) return;
 
-  // A resized canvas needs a new GPU texture
+  const texture = source.texture as THREE.Texture;
   if (
-    hudTexture == null || canvas !== hudTexture.image ||
-    canvas.width !== hudCanvasWidth || canvas.height !== hudCanvasHeight
+    texture !== hudTexture || source.width !== hudCanvasWidth ||
+    source.height !== hudCanvasHeight
   ) {
-    if (hudTexture != null) hudTexture.dispose();
+    hudTexture = texture;
+    _setHUDMap(hudMesh.material, texture);
 
-    hudTexture = new T.CanvasTexture(canvas);
-    hudTexture.colorSpace = T.SRGBColorSpace;
-    hudTexture.minFilter = T.LinearFilter;
-    hudTexture.generateMipmaps = false;
+    hudCanvasWidth = source.width;
+    hudCanvasHeight = source.height;
 
-    // Only going from no map to a map changes the shader program. Swapping
-    // one map for another needs no recompile.
-    if (hudMesh.material.map == null) hudMesh.material.needsUpdate = true;
-    hudMesh.material.map = hudTexture;
-    hudUploadTime = -Infinity;
-
-    hudCanvasWidth = canvas.width;
-    hudCanvasHeight = canvas.height;
-
-    const height = XR_HUD_WIDTH * canvas.height / canvas.width;
+    const height = XR_HUD_WIDTH * source.height / source.width;
     // set: _showHUD makes hudOffset with hudMesh
     hudOffset!.makeScale(XR_HUD_WIDTH, height, 1).setPosition(
       0,
@@ -532,17 +519,32 @@ export function xrUpdateHUD(): void {
     );
   }
 
-  // The canvas is redrawn every frame, but upload it at a capped rate
-  const now = _now();
-  if (now - hudUploadTime >= XR_HUD_UPLOAD_INTERVAL - XR_HUD_UPLOAD_SLACK) {
-    hudUploadTime = now;
-    hudTexture.needsUpdate = true;
-    if (typeof R().initTexture === "function") {
-      R().initTexture(hudTexture);
-    }
-  }
-
   hudMesh.visible = true;
+}
+
+/**
+ * The quad shows the layer's texture. The target holds what the 2D pass wrote:
+ * sRGB bytes, premultiplied by alpha, as Canvas 2D mixed them, rows from the
+ * top of the layer (the quad samples it upside down for that). The quad's
+ * colour is the straight alpha colour decoded to the working space, as the
+ * overlay canvas texture it replaces gave it, and three's output step encodes
+ * it again: opaque pixels come out as the bytes went in (checked against the
+ * canvas on both renderers), translucent ones as the old quad's did.
+ */
+function _setHUDMap(material: XRQuadMaterial, map: THREE.Texture): void {
+  if (material instanceof MeshBasicNodeMaterial) {
+    // the pass wrote the layer top row first: the target is read upside down
+    const texel = textureNode(map, uv().flipY());
+    const straight = texel.rgb.div(max(texel.a, 1 / 255));
+    material.colorNode = colorSpaceToWorking(
+      vec4(straight, texel.a),
+      THREE.SRGBColorSpace,
+    );
+    material.needsUpdate = true;
+  } else {
+    material.map = map;
+    material.needsUpdate = true;
+  }
 }
 
 // xrRenderHUD
@@ -664,10 +666,9 @@ function _showHUD() {
     blendMesh.onBeforeRender = _poseBlend;
   }
 
-  // Hidden until the first upload, which happens at once. set: blendMesh
-  // and hudScene are made with hudMesh, above
+  // Hidden until xrUpdateHUD finds a layer. set: blendMesh and hudScene are
+  // made with hudMesh, above
   hudMesh.visible = false;
-  hudUploadTime = -Infinity;
   blendMesh!.visible = false;
 
   // Draw order is child order: the blend, then the HUD over it
@@ -682,11 +683,8 @@ function _hideHUD() {
   if (hudMesh.parent != null) hudMesh.parent.remove(hudMesh);
   if (blendMesh!.parent != null) blendMesh!.parent.remove(blendMesh!);
 
-  if (hudTexture != null) {
-    hudTexture.dispose();
-    hudTexture = null;
-    hudMesh.material.map = null;
-  }
+  // the texture is the render side's; the next session finds it again
+  hudTexture = null;
 }
 
 // Aim controller

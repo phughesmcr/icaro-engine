@@ -1,4 +1,4 @@
-// gl_draw.ts: fills and the console notify lines.
+// gl_draw.ts: fills, clips and the console notify lines.
 
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/gl_rsurf.ts");
@@ -13,47 +13,36 @@ cmd.cbufInit();
 cmd.cmdInit();
 con.conInit();
 
-// drawFill caches one colour string per palette index. The palette is
-// rewritten in place (gamma shifts), so the cache must follow its values.
-Deno.test("Draw_Fill sets the palette colour and follows in-place palette changes", () => {
-  const styles = [];
-  const ctx = {
-    set fillStyle(v) {
-      styles.push(v);
-    },
-    fillRect() {},
-    setTransform() {},
-    clearRect() {},
-    getContext() {
-      return this;
-    },
-  };
-  try {
-    draw.drawInit({ width: 640, height: 480, getContext: () => ctx });
-  } catch { /* no WAD here: the context is set before the pics load */ }
-
+// drawFill reads the palette when it draws, and the palette is rewritten in
+// place (gamma shifts), so a fill follows the values it has now.
+Deno.test("Draw_Fill uses the palette colour and follows in-place palette changes", async () => {
+  const { d2dList } = await import("../../../src/core/draw/draw2d.ts");
   const pal = new Uint8Array(768);
   pal.set([10, 20, 30], 5 * 3);
   pal.set([255, 0, 1], 255 * 3);
   draw.drawSetExternals({ hostBasepal: pal });
 
-  draw.drawFill(0, 0, 1, 1, 5);
+  draw.drawBeginFrame();
   draw.drawFill(0, 0, 1, 1, 5);
   draw.drawFill(0, 0, 1, 1, 255);
   pal.set([11, 21, 31], 5 * 3); // vidShiftPalette rewrites in place
   draw.drawFill(0, 0, 1, 1, 5);
   draw.drawFill(0, 0, 1, 1, 256); // out of range
 
-  const expected = [
-    "rgb(10,20,30)",
-    "rgb(10,20,30)",
-    "rgb(255,0,1)",
-    "rgb(11,21,31)",
-    "#ffffff",
-  ];
-  if (JSON.stringify(styles) !== JSON.stringify(expected)) {
-    throw new Error("fillStyle sequence " + JSON.stringify(styles));
+  const colors = [];
+  for (let q = 0; q < d2dList.quads; q++) {
+    colors.push(Array.from(d2dList.color.subarray(q * 16, q * 16 + 4)));
   }
+  const expected = [
+    [10, 20, 30, 255],
+    [255, 0, 1, 255],
+    [11, 21, 31, 255],
+    [255, 255, 255, 255],
+  ];
+  if (JSON.stringify(colors) !== JSON.stringify(expected)) {
+    throw new Error("fill colours " + JSON.stringify(colors));
+  }
+  draw.drawBeginFrame();
 });
 
 // Tests for conSetNotifyTop: the notify lines start below the touch controls'
@@ -105,15 +94,12 @@ Deno.test("Con_SetNotifyTop moves the notify lines below the buttons", () => {
   }
 });
 
-// r_draw2d 1: the drawing goes to the 2D command list instead of the overlay
-Deno.test("r_draw2d 1 appends fills, fades and clips to the command list", async () => {
+// The HUD, menus and console draw into the 2D command list
+Deno.test("fills, fades and clips go to the command list", async () => {
   const { d2dList } = await import("../../../src/core/draw/draw2d.ts");
   const pal = new Uint8Array(768);
   pal.set([10, 20, 30], 5 * 3);
   draw.drawSetExternals({ hostBasepal: pal });
-  const { vidState } = await import("../../../src/platform/vid_state.ts");
-  const renderer = vidState.renderer;
-  vidState.renderer = {}; // only its presence is read
   try {
     draw.drawBeginFrame();
     const scale = draw.drawGetUIScale();
@@ -144,40 +130,6 @@ Deno.test("r_draw2d 1 appends fills, fades and clips to the command list", async
     draw.drawBeginFrame();
     if (d2dList.quads !== 0) throw new Error("not emptied");
   } finally {
-    vidState.renderer = renderer;
-    draw.drawBeginFrame(); // back to the overlay for the rest of the file
-  }
-});
-
-// With no renderer there is no pass to draw the list
-Deno.test("2D stays on the overlay with no renderer and with r_draw2d 0", async () => {
-  const { d2dList } = await import("../../../src/core/draw/draw2d.ts");
-  const { vidState } = await import("../../../src/platform/vid_state.ts");
-  const renderer = vidState.renderer;
-  const renderScale = vidState.vidRenderScale;
-  const quadsAfterFill = (setup) => {
-    setup();
-    draw.drawBeginFrame();
-    draw.drawFill(0, 0, 4, 4, 0);
-    return d2dList.quads;
-  };
-  try {
-    vidState.renderer = {};
-    vidState.vidRenderScale = 1;
-    if (quadsAfterFill(() => {}) !== 1) throw new Error("not on the list");
-    if (quadsAfterFill(() => (vidState.vidRenderScale = 0.5)) !== 1) {
-      throw new Error("render scale 0.5 left the list");
-    }
-    draw.r_draw2d.value = 0;
-    if (quadsAfterFill(() => {}) !== 0) throw new Error("r_draw2d 0");
-    draw.r_draw2d.value = 1;
-    if (quadsAfterFill(() => (vidState.renderer = null)) !== 0) {
-      throw new Error("no renderer drew on the list");
-    }
-  } finally {
-    draw.r_draw2d.value = 1;
-    vidState.renderer = renderer;
-    vidState.vidRenderScale = renderScale;
     draw.drawBeginFrame();
   }
 });

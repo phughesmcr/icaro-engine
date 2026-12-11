@@ -29,8 +29,7 @@ Goal: make Icaro the most mobile-friendly Quake engine.
    player comes back straight into live action, often mid-fight after a
    notification. Deviation.
 3. **Cap DPR on touch devices.** Set `min( devicePixelRatio, 2 )` by default
-   with a cvar, and apply the same cap to the 2D overlay canvas
-   (`src/platform/browser/vid.js:224`, `:286`, `src/core/gl_draw.js:607`). A
+   with a cvar (`src/platform/browser/vid.js:224`, `:286`). A
    DPR-3 phone currently renders about 3M pixels per frame. This is likely the
    biggest battery and thermal cost. Deviation, like `?scale=`.
 4. **Hide touch controls when a gamepad connects (B5)** and show them on the

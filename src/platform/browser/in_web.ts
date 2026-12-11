@@ -71,7 +71,7 @@ import {
   key_menu,
 } from "../ports/input_port.ts";
 import { audioPort } from "../ports/audio_port.ts";
-import { type CvarDesc, vidGetOverlayCanvas } from "../vid_state.ts";
+import { type CvarDesc, vidState } from "../vid_state.ts";
 import {
   touchAimAssistFrame,
   touchDisable,
@@ -135,7 +135,6 @@ const mTouchInput = (
   h: number,
   fromTouch?: boolean,
 ): void => inputPort.mTouchInput(x, y, w, h, fromTouch);
-const drawGetOverlayCanvas = () => vidGetOverlayCanvas();
 const sBlockSound = () => inputPort.sBlockSound();
 const sGetHiFreqLevel = () => audioPort.getHiFreqLevel();
 const sGetLoFreqLevel = () => audioPort.getLoFreqLevel();
@@ -1506,10 +1505,15 @@ function mouseButtonToKey(button: number): number {
   }
 }
 
-// Element whose box the 2D menu is drawn into
+// Element whose box the 2D menu is drawn into: the game canvas, which the 2D
+// pass draws over (gl_draw2d.ts)
 function inGetMenuSurface(): HTMLElement {
+  const canvas = vidState.renderer?.domElement;
+  if (canvas != null && "getBoundingClientRect" in canvas) {
+    return canvas as HTMLElement;
+  }
   // only reached once inInit has set targetElement
-  return drawGetOverlayCanvas() ?? targetElement!;
+  return targetElement!;
 }
 
 // Pass the cursor position on the menu surface to mMousemove, or to

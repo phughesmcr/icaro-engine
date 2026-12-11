@@ -234,7 +234,7 @@ Deno.test("palette index 255 keeps its colour and loses only its alpha", () => {
   assertEqual(sky.solidTexture.image.data[3], 255, "back layer is opaque");
 });
 
-Deno.test("the resize handler skips a presenting session and resyncs afterwards", () => {
+Deno.test("the resize handler skips a presenting session and resyncs afterwards", async () => {
   const calls = [];
   const renderer = {
     xr: { isPresenting: true },
@@ -270,6 +270,19 @@ Deno.test("the resize handler skips a presenting session and resyncs afterwards"
     assertEqual(vid.height, 500, "vid.height");
     assertEqual(calls.length, 2, "setSize and setPixelRatio");
     assertEqual(calls[0][1], 1000, "setSize width");
+    assertEqual(calls[1][1], vidGetPixelRatio(), "setPixelRatio");
+
+    // The render scale sizes the 3D target only, not the canvas
+    const { vidState } = await import("../../../src/platform/vid_state.ts");
+    const savedScale = vidState.vidRenderScale;
+    try {
+      vidState.vidRenderScale = 0.5;
+      calls.length = 0;
+      vidResize(renderer, canvas);
+      assertEqual(calls[1][1], vidGetPixelRatio(), "ratio ignores the scale");
+    } finally {
+      vidState.vidRenderScale = savedScale;
+    }
 
     // A renderer without WebXR resizes as before
     calls.length = 0;

@@ -92,10 +92,7 @@ import {
   vidStartFrameLoop,
   vidUncappedInterval,
 } from "../platform/browser/vid_vsync.ts";
-import {
-  drawCachePicFromPNG,
-  drawGetOverlayCanvas,
-} from "../core/draw/gl_draw.ts";
+import { drawCachePicFromPNG } from "../core/draw/gl_draw.ts";
 import "../platform/browser/gl_contextloss.ts";
 import { isXRActive, xrInit } from "../platform/browser/webxr.ts";
 import {
@@ -320,20 +317,10 @@ function agentAPI() {
     key: (name: string, count = 1) => agentKey(name, count),
     menu: (label: unknown) => agentMenuSelect(label),
     menu_rows: () => agentMenu(),
-    screenshot: (width = 320) =>
-      agentScreenshot(
-        engineCanvas(),
-        drawGetOverlayCanvas(),
-        width,
-      ),
+    screenshot: (width = 320) => agentScreenshot(engineCanvas(), width),
     view_buffers: (width = 84, height = 0) => agentViewBuffers(width, height),
     screen_rgba: (width = 84, height = 0, overlay = true) =>
-      agentScreenRGBA(
-        engineCanvas(),
-        overlay === true ? drawGetOverlayCanvas() : null,
-        width,
-        height,
-      ),
+      agentScreenRGBA(engineCanvas(), overlay === true, width, height),
   });
 }
 

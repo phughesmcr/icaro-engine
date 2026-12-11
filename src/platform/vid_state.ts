@@ -147,6 +147,7 @@ export interface RendererLike {
   ): Promise<unknown>;
   clear(color?: boolean, depth?: boolean, stencil?: boolean): void;
   setClearColor(color: number, alpha?: number): void;
+  getClearAlpha(): number;
   setSize(width: number, height: number, updateStyle?: boolean): void;
   setPixelRatio(value: number): void;
   getPixelRatio(): number;
@@ -373,18 +374,28 @@ export function vidPhysicalHeight(): number {
   return Math.floor(vid.height * vidGetPixelRatio());
 }
 
-// Overlay canvas getter registered by gl_draw.ts so webxr.ts / in_web.ts do
-// not import gl_draw.ts directly.
-let _getOverlayCanvas: () => HTMLCanvasElement | null = () => null;
-
-export function vidSetOverlayCanvasGetter(
-  fn: () => HTMLCanvasElement | null,
-): void {
-  _getOverlayCanvas = fn;
+/**
+ * The 2D layer as WebXR shows it: the render target the 2D pass draws into
+ * while a session is presenting (gl_draw2d.ts). Its texture holds the layer's
+ * sRGB bytes, premultiplied by alpha, and is `width` by `height` pixels.
+ */
+export interface XRHudSource {
+  /** A three.js Texture */
+  texture: unknown;
+  width: number;
+  height: number;
 }
 
-export function vidGetOverlayCanvas(): HTMLCanvasElement | null {
-  return _getOverlayCanvas();
+// Registered by gl_draw2d.ts so webxr.ts does not import src/render/.
+let _getXRHud: () => XRHudSource | null = () => null;
+
+export function vidSetXRHudGetter(fn: () => XRHudSource | null): void {
+  _getXRHud = fn;
+}
+
+/** The 2D layer for the headset quad, or null before the pass has drawn it */
+export function vidGetXRHud(): XRHudSource | null {
+  return _getXRHud();
 }
 
 // WebGL/WebGPU context-loss driver registered by gl_contextloss.ts, and restore

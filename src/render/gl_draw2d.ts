@@ -13,10 +13,14 @@
  *
  * Pages become DataTextures the first time a batch uses them, sampled
  * unfiltered, and are uploaded again when the page's version moves.
+ *
+ * In WebXR the canvas is not what the player sees: the pass draws into a render
+ * target the size of the window instead, and webxr.ts shows its texture on the
+ * HUD quad (vidSetXRHudGetter).
  */
 
 import * as THREE from "three";
-import type { NodeMaterial } from "three/webgpu";
+import { type NodeMaterial, RenderTarget } from "three/webgpu";
 import { uniform } from "three/tsl";
 import {
   D2D_B_CH,
@@ -38,6 +42,7 @@ import {
   isXRActive,
   type RendererLike,
   vidRegisterContextRestoredHook,
+  vidSetXRHudGetter,
   vidState,
 } from "../platform/vid_state.ts";
 import { glCreateDraw2DMaterial } from "./gl_materials.ts";
@@ -201,20 +206,32 @@ let _gy0 = 0;
 let _gx1 = 0;
 let _gy1 = 0;
 let _scissored = false;
+// The render target the pass draws into (WebXR), or null for the canvas
+let _target: RenderTarget | null = null;
 
 /** Renders the group's meshes, in one call, under the group's clip */
 function flushGroup(r: RendererLike, p: Draw2DPass, ratio: number): void {
   if (_groupClip) {
-    r.setScissor(
-      (_gx0 + 0.25) / ratio,
-      (_gy0 + 0.25) / ratio,
-      (_gx1 - _gx0 + 0.25) / ratio,
-      (_gy1 - _gy0 + 0.25) / ratio,
-    );
-    r.setScissorTest(true);
+    if (_target !== null) {
+      // a target's scissor is in its pixels, from its top left
+      _target.scissor.set(_gx0, _gy0, _gx1 - _gx0, _gy1 - _gy0);
+      _target.scissorTest = true;
+    } else {
+      r.setScissor(
+        (_gx0 + 0.25) / ratio,
+        (_gy0 + 0.25) / ratio,
+        (_gx1 - _gx0 + 0.25) / ratio,
+        (_gy1 - _gy0 + 0.25) / ratio,
+      );
+      r.setScissorTest(true);
+    }
     _scissored = true;
   } else if (_scissored) {
-    r.setScissorTest(false);
+    if (_target !== null) {
+      _target.scissorTest = false;
+    } else {
+      r.setScissorTest(false);
+    }
     _scissored = false;
   }
   r.render(p.scene, p.camera);
@@ -222,36 +239,97 @@ function flushGroup(r: RendererLike, p: Draw2DPass, ratio: number): void {
   _groupCount = 0;
 }
 
+// WebXR: what the pass draws into (the size of the list, so one pixel is one
+// pixel of the old overlay canvas), and whether a frame is in it
+let hudTarget: RenderTarget | null = null;
+let hudDrawn = false;
+
+/** The target for a list of this size, made again when the size changed */
+function hudTargetFor(width: number, height: number): RenderTarget {
+  if (hudTarget !== null) {
+    if (hudTarget.width === width && hudTarget.height === height) {
+      return hudTarget;
+    }
+    hudTarget.dispose();
+  }
+  // The pass writes the bytes it was given (no output conversion), so the
+  // texture has no colour space: the HUD quad decodes them (webxr.ts)
+  hudTarget = new RenderTarget(width, height, {
+    type: THREE.UnsignedByteType,
+    format: THREE.RGBAFormat,
+    depthBuffer: false,
+    stencilBuffer: false,
+    generateMipmaps: false,
+    minFilter: THREE.LinearFilter,
+    magFilter: THREE.LinearFilter,
+  });
+  hudDrawn = false;
+  return hudTarget;
+}
+
+// the target is its own source: it has the texture, width and height
+vidSetXRHudGetter(() =>
+  hudTarget === null || hudDrawn === false ? null : hudTarget
+);
+
 /**
- * Draws the frame's 2D command list into the canvas, over the 3D view. Call it
- * once the view is finished (after endFrame: gamma and the water warp are the
- * 3D view's only). Does nothing in WebXR, where the list goes to the HUD quad.
+ * Draws the frame's 2D command list over the finished 3D view: into the canvas,
+ * or in WebXR into the HUD target. Call it once the view is finished (after
+ * endFrame: gamma and the water warp are the 3D view's only).
  */
 export function rDraw2D(): void {
   const r = vidState.renderer;
-  if (r === null || isXRActive()) return;
+  if (r === null) return;
 
   dropReleased();
+
+  const xr = isXRActive();
+  if (xr === false && hudTarget !== null) {
+    hudTarget.dispose();
+    hudTarget = null;
+    hudDrawn = false;
+  }
   if (d2dPassSkipped()) return;
 
   const quads = d2dList.quads;
   const batchCount = d2dList.batchCount;
-  if (quads === 0 || batchCount === 0) return;
+  if (xr === false && (quads === 0 || batchCount === 0)) return;
+  if (xr && !(d2dList.width > 0 && d2dList.height > 0)) return;
 
   const p = pass === null ? createPass() : pass;
   p.uSize.value.set(d2dList.width, d2dList.height);
-  upload(p.pos, p.posRange, quads * 8);
-  upload(p.uv, p.uvRange, quads * 8);
-  upload(p.color, p.colorRange, quads * 16);
+  if (quads > 0) {
+    upload(p.pos, p.posRange, quads * 8);
+    upload(p.uv, p.uvRange, quads * 8);
+    upload(p.color, p.colorRange, quads * 16);
+  }
 
-  // the whole canvas: rSetupGL left the 3D view's viewport set. Three takes
-  // logical pixels and floors the product with the pixel ratio; the quarter
-  // keeps a whole number of pixels from falling to the one below.
-  r.getDrawingBufferSize(_bufferSize);
-  const ratio = r.getPixelRatio();
-  const bufW = _bufferSize.x;
-  const bufH = _bufferSize.y;
-  r.setViewport(0, 0, (bufW + 0.25) / ratio, (bufH + 0.25) / ratio);
+  let bufW: number;
+  let bufH: number;
+  let ratio = 1;
+  const oldTarget = r.getRenderTarget();
+  if (xr) {
+    // The HUD target holds the whole layer: transparent where nothing was drawn
+    // (an empty list too: the last frame must not stay on the quad)
+    _target = hudTargetFor(d2dList.width, d2dList.height);
+    bufW = _target.width;
+    bufH = _target.height;
+    r.setRenderTarget(_target);
+    const clearAlpha = r.getClearAlpha();
+    r.setClearColor(0x000000, 0);
+    r.clear(true, false, false);
+    r.setClearColor(0x000000, clearAlpha);
+  } else {
+    _target = null;
+    // the whole canvas: rSetupGL left the 3D view's viewport set. Three takes
+    // logical pixels and floors the product with the pixel ratio; the quarter
+    // keeps a whole number of pixels from falling to the one below.
+    r.getDrawingBufferSize(_bufferSize);
+    ratio = r.getPixelRatio();
+    bufW = _bufferSize.x;
+    bufH = _bufferSize.y;
+    r.setViewport(0, 0, (bufW + 0.25) / ratio, (bufH + 0.25) / ratio);
+  }
 
   const sx = bufW / d2dList.width;
   const sy = bufH / d2dList.height;
@@ -314,7 +392,18 @@ export function rDraw2D(): void {
   }
   if (_groupCount > 0) flushGroup(r, p, ratio);
 
-  if (_scissored) r.setScissorTest(false);
+  if (_scissored) {
+    if (_target !== null) {
+      _target.scissorTest = false;
+    } else {
+      r.setScissorTest(false);
+    }
+  }
+  if (_target !== null) {
+    r.setRenderTarget(oldTarget);
+    hudDrawn = true;
+    _target = null;
+  }
   r.autoClear = autoClear;
   r.outputColorSpace = colorSpace;
   r.toneMapping = toneMapping;

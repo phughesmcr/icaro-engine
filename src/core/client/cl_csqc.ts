@@ -871,7 +871,7 @@ function pfClFreepic(): void {}
 
 // the view -- Quakespasm-Spiked pr_ext.c
 
-/** puts the program's canvas on the 2D overlay, as CSQC_DrawHud's */
+/** puts the program's canvas on the 2D layer, as CSQC_DrawHud's */
 function csqcSetCanvas(): void {
   drawSetCanvasScale(cvarVariableValue("scr_sbarscale"));
 }

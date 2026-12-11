@@ -63,7 +63,7 @@ export function agentViewBuffers(
 // SCREEN TIER
 
 // Browser only: the headless host has no renderer, so these need the page's
-// WebGL canvas (and the 2D overlay canvas: HUD, menus, console)
+// game canvas, which has the 2D layer (HUD, menus, console) drawn over the view
 export const SCREEN_MIN = 16;
 export const SCREEN_MAX = 1920;
 
@@ -77,17 +77,18 @@ function agentScreenClamp(size: number, def: number): number {
   return clamp(Math.floor(size), SCREEN_MIN, SCREEN_MAX);
 }
 
-// Draws the current view (3D canvas, then the overlay unless null) scaled to
-// w x h into the reused canvas, and returns its context
+// Draws the current view (the game canvas, with the 2D layer over it when
+// overlay is true) scaled to w x h into the reused canvas, and returns its
+// context
 function agentScreenDraw(
   glCanvas: HTMLCanvasElement,
-  overlayCanvas: HTMLCanvasElement | null,
+  overlay: boolean,
   w: number,
   h: number,
 ): CanvasRenderingContext2D {
-  // draw now, so the WebGL buffer is still readable; with no overlay the 3D
-  // view alone is wanted, which the renderer's 2D pass would otherwise cover
-  d2dSetPassSkipped(overlayCanvas === null);
+  // draw now, so the WebGL buffer is still readable; without the overlay the
+  // 3D view alone is wanted, which the renderer's 2D pass would otherwise cover
+  d2dSetPassSkipped(overlay === false);
   try {
     scrUpdateScreen();
   } finally {
@@ -100,9 +101,6 @@ function agentScreenDraw(
   if (screenCanvas.width !== w) screenCanvas.width = w;
   if (screenCanvas.height !== h) screenCanvas.height = h;
   screenCtx!.drawImage(glCanvas, 0, 0, w, h); // set with the canvas above
-  if (overlayCanvas !== null) {
-    screenCtx!.drawImage(overlayCanvas, 0, 0, w, h);
-  }
   return screenCtx!;
 }
 
@@ -115,14 +113,13 @@ function agentScreenHeight(glCanvas: HTMLCanvasElement, w: number): number {
 }
 
 /**
- * Draws the current view (3D canvas and 2D overlay) into a small image and
+ * Draws the current view (the 3D view and the 2D layer) into a small image and
  * returns a data URL. In a browser with its own screenshot tool, that tool is
  * cheaper: a data URL comes back as text, which costs far more tokens than an
  * image. This is for adapters (MCP) that return it as an image.
  */
 export function agentScreenshot(
   glCanvas: HTMLCanvasElement,
-  overlayCanvas: HTMLCanvasElement | null,
   width = 320,
   type = "image/jpeg",
   quality = 0.7,
@@ -130,7 +127,7 @@ export function agentScreenshot(
   const w = Math.max(32, agentScreenClamp(width, 320));
   agentScreenDraw(
     glCanvas,
-    overlayCanvas,
+    true,
     w,
     agentScreenHeight(glCanvas, w),
   );
@@ -145,15 +142,15 @@ interface AgentScreenRGBA {
 }
 
 /**
- * The screen tier's pixels for RL programs: the current view (3D canvas, then
- * the 2D overlay unless overlayCanvas is null) scaled to width x height
+ * The screen tier's pixels for RL programs: the current view (the 3D view, with
+ * the 2D layer unless overlay is false) scaled to width x height
  * (height 0 keeps the view's aspect), as { width, height, data }, where data
  * is RGBA bytes, row by row from the top left (ImageData's layout). Each call
  * returns a new array (getImageData allocates it).
  */
 export function agentScreenRGBA(
   glCanvas: HTMLCanvasElement,
-  overlayCanvas: HTMLCanvasElement | null,
+  overlay: boolean,
   width = 84,
   height = 0,
 ): AgentScreenRGBA {
@@ -161,6 +158,6 @@ export function agentScreenRGBA(
   const h = Number.isFinite(height) && height > 0 ?
     agentScreenClamp(height, 84) :
     agentScreenHeight(glCanvas, w);
-  const ctx = agentScreenDraw(glCanvas, overlayCanvas, w, h);
+  const ctx = agentScreenDraw(glCanvas, overlay, w, h);
   return { width: w, height: h, data: ctx.getImageData(0, 0, w, h).data };
 }
