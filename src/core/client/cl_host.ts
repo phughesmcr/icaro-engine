@@ -108,21 +108,21 @@ export interface ClientPlatform {
   game?: ClientGame | null;
   /** vid_state.ts d_8to24table, once VID_Init has filled it */
   getPaletteTable?: () => Uint32Array | null;
-  VID_Init?: (
+  vidInit?: (
     palette: Uint8Array | null,
     gammaparm: number | null,
   ) => Promise<void> | void;
-  VID_Shutdown?: () => void;
-  IN_Init?: () => void;
-  IN_Commands?: () => void;
-  IN_UpdateTouch?: () => void;
-  IN_RequestPointerLock?: () => void;
-  IN_Shutdown?: () => void;
-  CDAudio_Init?: () => void;
-  CDAudio_Update?: () => void;
-  CDAudio_Shutdown?: () => void;
+  vidShutdown?: () => void;
+  inInit?: () => void;
+  inCommands?: () => void;
+  inUpdateTouch?: () => void;
+  inRequestPointerLock?: () => void;
+  inShutdown?: () => void;
+  cdAudioInit?: () => void;
+  cdAudioUpdate?: () => void;
+  cdAudioShutdown?: () => void;
   isXRActive?: () => boolean;
-  RTCLobby_ServerShutdown?: () => void;
+  rtcLobbyServerShutdown?: () => void;
   autosave?: ClientAutosave | null;
 }
 
@@ -141,18 +141,18 @@ export interface ClientPlatform {
 export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
   const vid = platform.vid ?? { width: 640, height: 480, fullbright: 0 };
   const getPaletteTable = platform.getPaletteTable ?? (() => null);
-  const VID_Init = platform.VID_Init ?? noop;
-  const VID_Shutdown = platform.VID_Shutdown ?? noop;
-  const IN_Init = platform.IN_Init ?? noop;
-  const IN_Commands = platform.IN_Commands ?? noop;
-  const IN_UpdateTouch = platform.IN_UpdateTouch ?? noop;
-  const IN_RequestPointerLock = platform.IN_RequestPointerLock ?? noop;
-  const IN_Shutdown = platform.IN_Shutdown ?? noop;
-  const CDAudio_Init = platform.CDAudio_Init ?? noop;
-  const CDAudio_Update = platform.CDAudio_Update ?? noop;
-  const CDAudio_Shutdown = platform.CDAudio_Shutdown ?? noop;
+  const vidInit = platform.vidInit ?? noop;
+  const vidShutdown = platform.vidShutdown ?? noop;
+  const inInit = platform.inInit ?? noop;
+  const inCommands = platform.inCommands ?? noop;
+  const inUpdateTouch = platform.inUpdateTouch ?? noop;
+  const inRequestPointerLock = platform.inRequestPointerLock ?? noop;
+  const inShutdown = platform.inShutdown ?? noop;
+  const cdAudioInit = platform.cdAudioInit ?? noop;
+  const cdAudioUpdate = platform.cdAudioUpdate ?? noop;
+  const cdAudioShutdown = platform.cdAudioShutdown ?? noop;
   const isXRActive = platform.isXRActive ?? (() => false);
-  const RTCLobby_ServerShutdown = platform.RTCLobby_ServerShutdown ?? noop;
+  const rtcLobbyServerShutdown = platform.rtcLobbyServerShutdown ?? noop;
   const autosave = platform.autosave ?? null;
   const renderer = platform.renderer ?? null;
   const game = platform.game ?? null;
@@ -188,7 +188,7 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
       Draw_FadeScreen,
       Draw_ConsoleBackground,
       sLocalSound,
-      IN_RequestPointerLock,
+      inRequestPointerLock,
       netMultiplayerAvailable,
       netLobbyServer,
       netQueryRooms,
@@ -248,7 +248,7 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
         0;
       cvarRegisterVariable(vid_dprcap);
       cvarRegisterVariable(vid_vsync);
-      await VID_Init(hostBasepal, gammaval > 0 ? gammaval : null);
+      await vidInit(hostBasepal, gammaval > 0 ? gammaval : null);
 
       // Wire Draw externals before Draw_Init so overlay canvas gets correct size
       Draw_SetExternals({
@@ -272,12 +272,12 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
       // rInit, which also registers the model uploader (ModelUploader)
       if (renderer !== null) await renderer.init();
       sInit();
-      CDAudio_Init();
+      cdAudioInit();
       // Sbar_Init
       const client = game_client_state.client;
       if (client !== null) client.initHud();
       clInit();
-      IN_Init();
+      inInit();
 
       // Wire cross-module externals
       conSetExternals({
@@ -305,8 +305,8 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
     },
 
     beforeFrame: () => {
-      IN_Commands();
-      IN_UpdateTouch();
+      inCommands();
+      inUpdateTouch();
     },
 
     sendCmd: () => {
@@ -353,7 +353,7 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
       } else {
         sUpdate(vec3Origin, vec3Origin, vec3Origin, vec3Origin);
       }
-      CDAudio_Update();
+      cdAudioUpdate();
     },
 
     endLoadingPlaque: () => {
@@ -361,15 +361,15 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
     },
 
     onServerShutdown: () => {
-      RTCLobby_ServerShutdown();
+      rtcLobbyServerShutdown();
     },
 
     shutdownClient: () => {
-      CDAudio_Shutdown();
+      cdAudioShutdown();
       sShutdown();
-      IN_Shutdown();
+      inShutdown();
       if (renderer !== null) renderer.shutdown();
-      VID_Shutdown();
+      vidShutdown();
     },
 
     clDisconnect,

@@ -9,13 +9,13 @@ import {
   WT_SetTrustedCertHashes,
 } from "../../../../src/platform/net/net_framing.ts";
 import {
-  WT_Connect,
-  WT_CreateRoom,
-  WT_Init,
-  WT_QueryRooms,
-  WT_Shutdown,
+  wtConnect,
+  wtCreateRoom,
+  wtInit,
+  wtQueryRooms,
+  wtShutdown,
 } from "../../../../src/platform/browser/net/net_webtransport.ts";
-import { URLCfg_Parse } from "../../../../src/platform/browser/url_config.ts";
+import { urlCfgParse } from "../../../../src/platform/browser/url_config.ts";
 
 const SAMPLE_BYTES = new Uint8Array(32);
 for (let i = 0; i < 32; i++) SAMPLE_BYTES[i] = (i * 7 + 3) & 0xff;
@@ -147,18 +147,18 @@ Deno.test("WT cert hashes: passed to WebTransport constructor only when configur
 
   globalThis.WebTransport = SpyWebTransport;
   try {
-    WT_Init(1);
+    wtInit(1);
 
     // Without cert hashes: 1-arg constructor (options === undefined)
     WT_SetTrustedCertHashes(null);
-    await WT_Connect("https://127.0.0.1:4433");
+    await wtConnect("https://127.0.0.1:4433");
     assertJson(calls.length, 1, "connect call recorded");
     assertJson(calls[0].options, undefined, "no options without hashes");
 
     // With cert hashes: passes serverCertificateHashes in WT_Connect, WT_QueryRooms, WT_CreateRoom
     WT_SetTrustedCertHashes([SAMPLE_HEX]);
 
-    await WT_Connect("https://127.0.0.1:4433");
+    await wtConnect("https://127.0.0.1:4433");
     assertJson(calls.length, 2, "second connect recorded");
     assert(
       Array.isArray(calls[1].options?.serverCertificateHashes),
@@ -170,7 +170,7 @@ Deno.test("WT cert hashes: passed to WebTransport constructor only when configur
       "connect hash bytes match",
     );
 
-    await WT_QueryRooms("https://127.0.0.1:4433").catch(() => {});
+    await wtQueryRooms("https://127.0.0.1:4433").catch(() => {});
     assertJson(calls.length, 3, "queryRooms call recorded");
     assertJson(
       calls[2].options?.serverCertificateHashes?.length,
@@ -178,7 +178,7 @@ Deno.test("WT cert hashes: passed to WebTransport constructor only when configur
       "queryRooms passed serverCertificateHashes",
     );
 
-    await WT_CreateRoom("https://127.0.0.1:4433", { map: "e1m1" }).catch(
+    await wtCreateRoom("https://127.0.0.1:4433", { map: "e1m1" }).catch(
       () => {},
     );
     assertJson(calls.length, 4, "createRoom call recorded");
@@ -188,7 +188,7 @@ Deno.test("WT cert hashes: passed to WebTransport constructor only when configur
       "createRoom passed serverCertificateHashes",
     );
   } finally {
-    WT_Shutdown();
+    wtShutdown();
     WT_SetTrustedCertHashes(null);
     globalThis.WebTransport = originalWT;
   }
@@ -200,7 +200,7 @@ Deno.test("url_config.ts never accepts certificate hashes from untrusted URLs", 
     const search = `?certhash=${SAMPLE_HEX}&cert_hash=${SAMPLE_HEX}` +
       `&serverCertificateHashes=${SAMPLE_B64}` +
       `&cfg.certhash=${SAMPLE_HEX}&cfg.serverCertificateHashes=${SAMPLE_B64}`;
-    const parsed = URLCfg_Parse(search);
+    const parsed = urlCfgParse(search);
 
     assertJson(parsed.cvars, [], "no cfg.* cvar accepted");
     assert(

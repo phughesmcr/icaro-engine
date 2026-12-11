@@ -3,7 +3,7 @@
 // Also where a row is under the mouse or a finger, for the screens' rowAt.
 
 import { URL_SAFE } from "../../../platform/trust.ts";
-import { Touch_MenuShown } from "../../../platform/ports/input_port.ts";
+import { touchMenuShown } from "../../../platform/ports/input_port.ts";
 import {
   Draw_GetVirtualHeight,
   Draw_GetVirtualWidth,
@@ -44,7 +44,7 @@ export const scr_menuscale = {
  */
 export function M_MenuCanvasScale(): number {
   const touchFit = !(scr_menuscale.value > 0);
-  if (touchFit && !Touch_MenuShown()) {
+  if (touchFit && !touchMenuShown()) {
     return 0;
   }
 

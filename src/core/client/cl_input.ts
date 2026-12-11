@@ -31,10 +31,7 @@ import {
   lookstrafe,
 } from "./cl_shared.ts";
 import { clState } from "./cl_state.ts";
-import {
-  IN_Move,
-  INPUT_RegisterPort,
-} from "../../platform/ports/input_port.ts";
+import { inMove, INPUT_RegisterPort } from "../../platform/ports/input_port.ts";
 import { netSendUnreliableMessage } from "../net/net_main.ts";
 import {
   clGetFrame,
@@ -606,7 +603,7 @@ export function clAccumulateCmd(): boolean {
   cmd.forwardmove = 0;
   cmd.sidemove = 0;
   cmd.upmove = 0;
-  IN_Move(cmd);
+  inMove(cmd);
   return true;
 }
 

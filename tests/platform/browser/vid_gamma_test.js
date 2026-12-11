@@ -7,10 +7,10 @@
 import { assertEqual } from "../../support/assert.js";
 await import("../../../src/render/gl_rsurf.ts");
 
-const { Check_Gamma, Check_Gamma_Palette } = await import(
+const { checkGamma, checkGammaPalette } = await import(
   "../../../src/platform/browser/vid.ts"
 );
-const { VID_SetTestRenderer } = await import(
+const { vidSetTestRenderer } = await import(
   "../../../src/platform/browser/vid.ts"
 );
 const {
@@ -49,7 +49,7 @@ Deno.test("Check_Gamma_Palette matches the C formula at vid_gamma 0.7 and 1", ()
   for (const gamma of [0.7, 1.0]) {
     const pal = new Uint8Array(768);
     for (let i = 0; i < 768; i++) pal[i] = i & 255;
-    Check_Gamma_Palette(pal, gamma);
+    checkGammaPalette(pal, gamma);
     for (let i = 0; i < 768; i++) {
       assertEqual(pal[i], cCheckGamma(i & 255, gamma), `${gamma}: entry ${i}`);
     }
@@ -90,13 +90,13 @@ Deno.test("contrast is QuakeSpasm's archived cvar, default 1", () => {
 
 Deno.test("Check_Gamma defaults to 0.7, honours -gamma, and corrects each palette once", () => {
   const pal = new Uint8Array([0, 128, 255]);
-  Check_Gamma(pal);
+  checkGamma(pal);
   assertEqual(pal[1], cCheckGamma(128, 0.7), "default 0.7");
-  Check_Gamma(pal);
+  checkGamma(pal);
   assertEqual(pal[1], cCheckGamma(128, 0.7), "not applied twice");
 
   const pal2 = new Uint8Array([0, 128, 255]);
-  Check_Gamma(pal2, 1.0);
+  checkGamma(pal2, 1.0);
   assertEqual(pal2[1], cCheckGamma(128, 1.0), "-gamma 1 on a fresh palette");
 });
 
@@ -142,7 +142,7 @@ Deno.test("gamma pass: draws the view off-screen and back once a frame", () => {
   const oldWarp = r_waterwarp.value;
   const r = gammaRenderer();
   try {
-    VID_SetTestRenderer(r, 1);
+    vidSetTestRenderer(r, 1);
     r_waterwarp.value = 0;
 
     // QuakeSpasm skips the pass at gamma 1 and contrast 1
@@ -203,7 +203,7 @@ Deno.test("gamma pass: draws the view off-screen and back once a frame", () => {
     rGammaCorrect();
     assertEqual(r.renders[3].texture !== resized, true, "new target");
   } finally {
-    VID_SetTestRenderer(null, 1);
+    vidSetTestRenderer(null, 1);
     rPostprocessContextRestored();
     clFrame.v_gamma = oldGamma;
     clFrame.v_contrast = oldContrast;
@@ -217,7 +217,7 @@ Deno.test("gamma pass: r_waterwarp alone presents the view unchanged", () => {
   const oldWarp = r_waterwarp.value;
   const r = gammaRenderer();
   try {
-    VID_SetTestRenderer(r, 1);
+    vidSetTestRenderer(r, 1);
     clFrame.v_gamma = 1;
     clFrame.v_contrast = 1;
     r_waterwarp.value = 1;
@@ -233,7 +233,7 @@ Deno.test("gamma pass: r_waterwarp alone presents the view unchanged", () => {
     r_waterwarp.value = 2;
     assertEqual(rPostprocessWanted(), false, "not for r_waterwarp 2");
   } finally {
-    VID_SetTestRenderer(null, 1);
+    vidSetTestRenderer(null, 1);
     rPostprocessContextRestored();
     clFrame.v_gamma = oldGamma;
     clFrame.v_contrast = oldContrast;
@@ -245,14 +245,14 @@ Deno.test("gamma pass: an empty view draws nothing", () => {
   const oldGamma = clFrame.v_gamma;
   const r = gammaRenderer();
   try {
-    VID_SetTestRenderer(r, 1);
+    vidSetTestRenderer(r, 1);
     clFrame.v_gamma = 0.7;
     renderView(r, 0, 48);
     assertEqual(r.target, null, "no target bound");
     rGammaCorrect();
     assertEqual(r.renders.length, 0, "nothing drawn");
   } finally {
-    VID_SetTestRenderer(null, 1);
+    vidSetTestRenderer(null, 1);
     clFrame.v_gamma = oldGamma;
   }
 });

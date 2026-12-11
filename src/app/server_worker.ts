@@ -74,18 +74,18 @@ import {
   type MsgPortDriver,
 } from "../platform/net/net_msgport.ts";
 import {
-  RTC_CanSendMessage,
-  RTC_CanSendUnreliableMessage,
-  RTC_CheckNewConnections,
-  RTC_Close,
-  RTC_Init,
-  RTC_Listen,
-  RTC_QGetMessage,
-  RTC_QSendMessage,
-  RTC_SendUnreliableMessage,
-  RTC_Shutdown,
+  rtcCanSendMessage,
+  rtcCanSendUnreliableMessage,
+  rtcCheckNewConnections,
+  rtcClose,
+  rtcInit,
+  rtcListen,
+  rtcQGetMessage,
+  rtcQSendMessage,
+  rtcSendUnreliableMessage,
+  rtcShutdown,
 } from "../platform/browser/net/net_webrtc.ts";
-import { RTCRelay_Worker } from "../platform/browser/net/net_rtcrelay.ts";
+import { rtcRelayWorker } from "../platform/browser/net/net_rtcrelay.ts";
 import {
   type SettingsStore,
   Storage_RegisterSettings,
@@ -111,7 +111,7 @@ const scope = globalThis as unknown as WorkerScope;
 
 let driver: MsgPortDriver | null = null;
 /** The room's joiners, whose channels the page holds */
-let relay: ReturnType<typeof RTCRelay_Worker> | null = null;
+let relay: ReturnType<typeof rtcRelayWorker> | null = null;
 let ready = false;
 // the page's last spawn or shutdown request: a status says which it follows
 let requestId = 0;
@@ -273,18 +273,18 @@ function registerRoomDriver(): void {
       driver: {
         name: "WebRTC",
         initialized: false,
-        init: (level: number) => RTC_Init(level, false),
-        listen: RTC_Listen,
+        init: (level: number) => rtcInit(level, false),
+        listen: rtcListen,
         searchForHosts: () => {},
         connect: () => null,
-        checkNewConnections: RTC_CheckNewConnections,
-        qGetMessage: RTC_QGetMessage,
-        qSendMessage: RTC_QSendMessage,
-        sendUnreliableMessage: RTC_SendUnreliableMessage,
-        canSendMessage: RTC_CanSendMessage,
-        canSendUnreliableMessage: RTC_CanSendUnreliableMessage,
-        close: RTC_Close,
-        shutdown: RTC_Shutdown,
+        checkNewConnections: rtcCheckNewConnections,
+        qGetMessage: rtcQGetMessage,
+        qSendMessage: rtcQSendMessage,
+        sendUnreliableMessage: rtcSendUnreliableMessage,
+        canSendMessage: rtcCanSendMessage,
+        canSendUnreliableMessage: rtcCanSendUnreliableMessage,
+        close: rtcClose,
+        shutdown: rtcShutdown,
       },
       isRoomAddress: () => false,
       initLobby: () => {},
@@ -573,7 +573,7 @@ scope.onmessage = (event: MessageEvent) => {
   });
   netSetLocalDriver(driver);
   const port = driver;
-  relay = RTCRelay_Worker((message, transfer) =>
+  relay = rtcRelayWorker((message, transfer) =>
     port.postControl(message, transfer)
   );
   start(init).catch((e) => {

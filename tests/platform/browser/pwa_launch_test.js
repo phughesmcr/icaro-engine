@@ -2,7 +2,7 @@
 // (src/platform/browser/pwa_launch.ts).
 
 import { assertEqual } from "../../support/assert.js";
-const { PWA_InitLaunchQueue, PWA_LaunchURL } = await import(
+const { pwaInitLaunchQueue, pwaLaunchURL } = await import(
   "../../../src/platform/browser/pwa_launch.ts"
 );
 
@@ -13,12 +13,12 @@ const idle = () => false;
 
 Deno.test("an icon launch keeps the running game", () => {
   assertEqual(
-    PWA_LaunchURL(BASE, BASE + "?map=e1m1", true),
+    pwaLaunchURL(BASE, BASE + "?map=e1m1", true),
     null,
     "start URL",
   );
   assertEqual(
-    PWA_LaunchURL(BASE + "index.html", BASE + "?room=abc", false),
+    pwaLaunchURL(BASE + "index.html", BASE + "?room=abc", false),
     null,
     "index.html",
   );
@@ -26,14 +26,14 @@ Deno.test("an icon launch keeps the running game", () => {
 
 Deno.test("a link that asks for something new is loaded", () => {
   const link = BASE + "?room=xyz";
-  assertEqual(PWA_LaunchURL(link, BASE, true), link, "from the menu");
+  assertEqual(pwaLaunchURL(link, BASE, true), link, "from the menu");
   assertEqual(
-    PWA_LaunchURL(link, BASE + "?room=abc", true),
+    pwaLaunchURL(link, BASE + "?room=abc", true),
     link,
     "other room",
   );
   assertEqual(
-    PWA_LaunchURL(link, BASE + "index.html?room=xyz", true),
+    pwaLaunchURL(link, BASE + "index.html?room=xyz", true),
     link,
     "other path",
   );
@@ -41,18 +41,18 @@ Deno.test("a link that asks for something new is loaded", () => {
 
 Deno.test("the page's own link reloads only when no game is running", () => {
   const link = BASE + "?room=xyz";
-  assertEqual(PWA_LaunchURL(link, link, true), null, "playing");
-  assertEqual(PWA_LaunchURL(link, link, false), link, "game over");
+  assertEqual(pwaLaunchURL(link, link, true), null, "playing");
+  assertEqual(pwaLaunchURL(link, link, false), link, "game over");
 });
 
 Deno.test("another origin or a bad URL is ignored", () => {
   assertEqual(
-    PWA_LaunchURL("https://evil.example/?room=a", BASE, false),
+    pwaLaunchURL("https://evil.example/?room=a", BASE, false),
     null,
     "origin",
   );
-  assertEqual(PWA_LaunchURL("not a url", BASE, false), null, "bad target");
-  assertEqual(PWA_LaunchURL(undefined, BASE, false), null, "no target");
+  assertEqual(pwaLaunchURL("not a url", BASE, false), null, "bad target");
+  assertEqual(pwaLaunchURL(undefined, BASE, false), null, "no target");
 });
 
 function fakeWindow(href, navigationType = "navigate") {
@@ -76,7 +76,7 @@ function fakeWindow(href, navigationType = "navigate") {
 Deno.test("the launch that opened the page doesn't reload it", () => {
   const opened = BASE + "?room=abc";
   const win = fakeWindow(opened);
-  PWA_InitLaunchQueue(win, idle);
+  pwaInitLaunchQueue(win, idle);
   // the game dropped ?room= before the launch was delivered
   win.location.href = BASE;
   win.consumer({ targetURL: opened });
@@ -89,14 +89,14 @@ Deno.test("the launch that opened the page doesn't reload it", () => {
 
 Deno.test("a first launch that differs from the page's URL is followed", () => {
   const win = fakeWindow(BASE);
-  PWA_InitLaunchQueue(win, playing);
+  pwaInitLaunchQueue(win, playing);
   win.consumer({ targetURL: BASE + "?room=new" });
   assertEqual(win.assigned.join(), BASE + "?room=new", "followed");
 });
 
 Deno.test("a reload doesn't go back to the launch it came from", () => {
   const win = fakeWindow(BASE, "reload");
-  PWA_InitLaunchQueue(win, idle);
+  pwaInitLaunchQueue(win, idle);
   win.consumer({ targetURL: BASE + "?room=old" });
   assertEqual(win.assigned.length, 0, "first launch after a reload");
   win.consumer({ targetURL: BASE + "?room=new" });
@@ -107,7 +107,7 @@ Deno.test("the game state is read at each launch", () => {
   const link = BASE + "?room=abc";
   const win = fakeWindow(BASE);
   let connected = true;
-  PWA_InitLaunchQueue(win, () => connected);
+  pwaInitLaunchQueue(win, () => connected);
   win.location.href = link;
   win.consumer({ targetURL: link });
   assertEqual(win.assigned.length, 0, "while playing");
@@ -117,5 +117,5 @@ Deno.test("the game state is read at each launch", () => {
 });
 
 Deno.test("a browser without launchQueue is left alone", () => {
-  PWA_InitLaunchQueue({ location: { href: BASE } }, idle); // would throw
+  pwaInitLaunchQueue({ location: { href: BASE } }, idle); // would throw
 });

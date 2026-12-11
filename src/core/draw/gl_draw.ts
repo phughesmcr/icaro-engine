@@ -9,8 +9,8 @@ import { conPrintf } from "../console/console.ts";
 import { TYP_QPIC, W_FindLumpinfo, W_GetLumpName } from "./wad.ts";
 import {
   d_8to24table as vid_d_8to24table,
-  VID_GetPixelRatio,
   VID_SetOverlayCanvasGetter,
+  vidGetPixelRatio,
 } from "../../platform/vid_state.ts";
 import { COM_EnsureFile, COM_FindFile } from "../pak/pak.ts";
 import { Canvas2D_DrawRestorable } from "./canvas2d.ts";
@@ -118,7 +118,7 @@ let _canvasScale = 0;
  * allocating a result object.
  */
 function _calculateUIScale() {
-  const dpr = VID_GetPixelRatio();
+  const dpr = vidGetPixelRatio();
   const physicalWidth = Math.floor(_realVid.width * dpr);
   const physicalHeight = Math.floor(_realVid.height * dpr);
   _physicalWidth = physicalWidth;
@@ -145,7 +145,7 @@ function _calculateUIScale() {
  * Minimum: 200, Maximum: physical screen height.
  */
 export function SCR_SetConHeight(height: number): void {
-  const dpr = VID_GetPixelRatio();
+  const dpr = vidGetPixelRatio();
   const physicalHeight = Math.floor(_realVid.height * dpr);
 
   // Clamp to reasonable range
@@ -551,7 +551,7 @@ export function Draw_Init(canvas?: HTMLCanvasElement): void {
   } else {
     // Create an overlay canvas positioned on top of the WebGL canvas
     // Size to physical pixels (CSS * dpr) for crisp HiDPI rendering
-    const dpr = VID_GetPixelRatio();
+    const dpr = vidGetPixelRatio();
     overlayCanvas = document.createElement("canvas");
     overlayCanvas.width = Math.floor((_realVid.width || 640) * dpr);
     overlayCanvas.height = Math.floor((_realVid.height || 480) * dpr);
@@ -562,7 +562,7 @@ export function Draw_Init(canvas?: HTMLCanvasElement): void {
 
     // Resize overlay when window resizes (use physical pixels)
     window.addEventListener("resize", function () {
-      const dpr = VID_GetPixelRatio();
+      const dpr = vidGetPixelRatio();
       // set above, and Draw_Init runs once
       overlayCanvas!.width = Math.floor(_realVid.width * dpr);
       overlayCanvas!.height = Math.floor(_realVid.height * dpr);

@@ -329,16 +329,16 @@ Deno.test("mouse input reads cl_main's sensitivity cvar", () => {
 
   try {
     cvar.cvarSet("sensitivity", "7");
-    input.IN_Init(inputTarget);
+    input.inInit(inputTarget);
     documentTarget.pointerLockElement = inputTarget;
     documentTarget.listeners.get("pointerlockchange")();
     inputTarget.listeners.get("mousemove")({ movementX: 2, movementY: -1 });
 
-    const movement = input.IN_MouseMove();
+    const movement = input.inMouseMove();
     assertEqual(movement.mx, 14, "horizontal mouse sensitivity");
     assertEqual(movement.my, -7, "vertical mouse sensitivity");
   } finally {
-    input.IN_Shutdown();
+    input.inShutdown();
     cvar.cvarSet("sensitivity", oldSensitivity);
     if (oldDocumentDescriptor === undefined) {
       delete globalThis.document;

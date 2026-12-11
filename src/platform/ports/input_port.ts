@@ -538,23 +538,23 @@ export function INPUT_RegisterDriver(driver: Partial<InputDriver>): void {
   }
 }
 
-export function IN_Move(cmd: Usercmd): void {
+export function inMove(cmd: Usercmd): void {
   _driver.move(cmd);
 }
 
-export function IN_SetAgentDriven(flag: boolean): void {
+export function inSetAgentDriven(flag: boolean): void {
   _driver.setAgentDriven(flag);
 }
 
-export function Touch_ExitFullscreen(): void {
+export function touchExitFullscreen(): void {
   _driver.touchExitFullscreen();
 }
 
 /** True while the touch menu overlay is up (menu_draw.ts touch-fit scale). */
-export function Touch_MenuShown(): boolean {
+export function touchMenuShown(): boolean {
   return _driver.touchMenuShown();
 }
 
-export function Turnstile_Cancel(): void {
+export function turnstileCancel(): void {
   _driver.turnstileCancel();
 }

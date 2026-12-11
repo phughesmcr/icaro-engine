@@ -130,20 +130,20 @@ Deno.test("webxr: ENTER VR button alongside offerSession, first session wins", a
     writable: true,
   });
   console.log = () => {};
-  webxr.XR_SetTestOverrides({
+  webxr.xrSetTestOverrides({
     renderer: renderer,
     THREE: { Group: FakeGroup },
   });
 
   try {
     // The button is created once per module, so the unsupported case is first
-    webxr.XR_Init(null);
+    webxr.xrInit(null);
     await flush();
     assert(doc.appended.length === 0, "no button without support");
 
     supported = true;
     offers.length = 0;
-    webxr.XR_Init(null);
+    webxr.xrInit(null);
     await flush();
 
     assert(
@@ -281,12 +281,12 @@ Deno.test("webxr: ENTER VR button alongside offerSession, first session wins", a
     renderer.xr.setSession = realSetSession;
 
     // Only one button however many times XR is initialised
-    webxr.XR_Init(null);
+    webxr.xrInit(null);
     await flush();
     assert(doc.appended.length === 1, "one button after XR_Init again");
   } finally {
     if (webxr.isXRActive()) renderer.xr.endSession();
-    webxr.XR_SetTestOverrides();
+    webxr.xrSetTestOverrides();
     console.log = oldLog;
     if (hadXR !== undefined) Object.defineProperty(navigator, "xr", hadXR);
     else delete navigator.xr;
@@ -415,7 +415,7 @@ Deno.test("a symmetric eye frustum matches R_SetFrustum for the same view", () =
     const tx = Math.tan(fov_x / 2 * Math.PI / 180),
       ty = Math.tan(fov_y / 2 * Math.PI / 180);
     const planes = newPlanes();
-    webxr.XR_FrustumFromView(
+    webxr.xrFrustumFromView(
       projection(-tx, tx, -ty, ty),
       eyeWorld(angles, origin),
       planes,
@@ -445,7 +445,7 @@ Deno.test("a head turned from the body keeps what it sees and culls what is behi
   const origin = [0, 0, 0];
   const views = [finalize(newPlanes())];
   // Body faces +x (yaw 0); the head looks left, +y (yaw 90)
-  webxr.XR_FrustumFromView(
+  webxr.xrFrustumFromView(
     projection(-1, 1, -1, 1),
     eyeWorld([0, 90, 0], origin),
     views[0],
@@ -483,12 +483,12 @@ Deno.test("asymmetric eyes keep a box only one eye sees", () => {
   // Each eye sees further to its own side: tan 1.2 outwards, 0.8 inwards,
   // with the eyes 1 unit either side of the head
   const views = [newPlanes(), newPlanes()];
-  webxr.XR_FrustumFromView(
+  webxr.xrFrustumFromView(
     projection(-1.2, 0.8, -1, 1),
     eyeWorld([0, 0, 0], origin, -1),
     views[0],
   );
-  webxr.XR_FrustumFromView(
+  webxr.xrFrustumFromView(
     projection(-0.8, 1.2, -1, 1),
     eyeWorld([0, 0, 0], origin, 1),
     views[1],
@@ -605,13 +605,13 @@ Deno.test("R_SetupXRFrustum culls with the posed eyes in XR and with frustum[] o
     }
   }
 
-  webxr.XR_SetTestOverrides({ renderer: fake, THREE: { Group } });
+  webxr.xrSetTestOverrides({ renderer: fake, THREE: { Group } });
 
   const [seenMins, seenMaxs] = box(origin, [0, 1, 0], 300); // +y: where the head looks
   const [aheadMins, aheadMaxs] = box(origin, [1, 0, 0], 300); // +x: where the body faces
 
   try {
-    webxr.XR_Init(null);
+    webxr.xrInit(null);
     const xrOffset = groups[1];
     xrOffset.matrixWorld.elements = rig;
 
@@ -656,7 +656,7 @@ Deno.test("R_SetupXRFrustum culls with the posed eyes in XR and with frustum[] o
   } finally {
     if (webxr.isXRActive()) fake.fire("sessionend");
     gl_frustum.rSetupXRFrustum();
-    webxr.XR_SetTestOverrides();
+    webxr.xrSetTestOverrides();
   }
 });
 
@@ -731,19 +731,19 @@ Deno.test("R_PolyBlend draws v_blend in XR, under the HUD, with its C gates", ()
   const renders = [];
   fake.render = (scene, camera) =>
     renders.push({ scene, camera, blendVisible: three.meshes[1].visible });
-  webxr.XR_SetTestOverrides({ renderer: fake, THREE: three.THREE });
+  webxr.xrSetTestOverrides({ renderer: fake, THREE: three.THREE });
 
   const savedBlend = Float32Array.from(clFrame.vBlend);
   const savedPolyblend = glquake.gl_polyblend.value;
   const camera = {};
 
   try {
-    webxr.XR_Init(new three.THREE.Group());
+    webxr.xrInit(new three.THREE.Group());
 
     // Outside a session nothing is drawn
     clFrame.vBlend.set([1, 0, 0, 0.5]);
-    webxr.XR_PolyBlend(clFrame.vBlend);
-    webxr.XR_RenderHUD(camera);
+    webxr.xrPolyBlend(clFrame.vBlend);
+    webxr.xrRenderHUD(camera);
     assert(renders.length === 0, "no draw outside a session");
 
     fake.fire("sessionstart");
@@ -764,14 +764,14 @@ Deno.test("R_PolyBlend draws v_blend in XR, under the HUD, with its C gates", ()
     // No blend and no HUD upload yet: nothing to draw
     clFrame.vBlend[3] = 0;
     gl_rmain.rPolyBlend();
-    webxr.XR_RenderHUD(camera);
+    webxr.xrRenderHUD(camera);
     assert(renders.length === 0, "no draw with v_blend[ 3 ] 0 and no HUD");
 
     // gl_polyblend 0 draws no blend
     clFrame.vBlend.set([1, 0.5, 0.25, 0.5]);
     glquake.gl_polyblend.value = 0;
     gl_rmain.rPolyBlend();
-    webxr.XR_RenderHUD(camera);
+    webxr.xrRenderHUD(camera);
     assert(renders.length === 0, "no draw with gl_polyblend 0");
 
     // A blend draws even before the HUD's first upload
@@ -783,7 +783,7 @@ Deno.test("R_PolyBlend draws v_blend in XR, under the HUD, with its C gates", ()
       "blend colour, sRGB",
     );
     assert(blend.material.opacity === 0.5, "blend alpha");
-    webxr.XR_RenderHUD(camera);
+    webxr.xrRenderHUD(camera);
     assert(
       renders.length === 1 && renders[0].scene === hudScene &&
         renders[0].camera === camera,
@@ -793,7 +793,7 @@ Deno.test("R_PolyBlend draws v_blend in XR, under the HUD, with its C gates", ()
     assert(blend.visible === false, "blend lasts one frame");
 
     // The next frame without a blend draws nothing
-    webxr.XR_RenderHUD(camera);
+    webxr.xrRenderHUD(camera);
     assert(renders.length === 1, "no draw once the blend is gone");
 
     // A new session re-adds both quads, blend first, hidden
@@ -812,7 +812,7 @@ Deno.test("R_PolyBlend draws v_blend in XR, under the HUD, with its C gates", ()
     if (webxr.isXRActive()) fake.fire("sessionend");
     clFrame.vBlend.set(savedBlend);
     glquake.gl_polyblend.value = savedPolyblend;
-    webxr.XR_SetTestOverrides();
+    webxr.xrSetTestOverrides();
   }
 });
 
@@ -876,7 +876,7 @@ Deno.test("R_BeginView uses the head for r_origin and the view leaf only while p
   const savedOrg = Float32Array.from(render.r_refdef.vieworg);
   const savedAngles = Float32Array.from(render.r_refdef.viewangles);
 
-  webxr.XR_SetTestOverrides({ renderer: fake, THREE: { Group } });
+  webxr.xrSetTestOverrides({ renderer: fake, THREE: { Group } });
 
   try {
     cl.worldmodel = worldmodel;
@@ -896,7 +896,7 @@ Deno.test("R_BeginView uses the head for r_origin and the view leaf only while p
       "desktop view leaf is the body's",
     );
 
-    webxr.XR_Init(null);
+    webxr.xrInit(null);
     const xrOffset = groups[1];
     // Rig at the body facing +x, as rSetupGL poses it: columns right, up, -forward
     xrOffset.matrixWorld.elements = [
@@ -988,7 +988,7 @@ Deno.test("R_BeginView uses the head for r_origin and the view leaf only while p
     rState.rWorldEntity = savedWorldEntity;
     render.r_refdef.vieworg.set(savedOrg);
     render.r_refdef.viewangles.set(savedAngles);
-    webxr.XR_SetTestOverrides();
+    webxr.xrSetTestOverrides();
   }
 });
 
@@ -1167,7 +1167,7 @@ async function withFakeXR(fn, navigatorXR) {
     configurable: true,
     value: navigatorXR ? { xr: navigatorXR } : {},
   });
-  webxr.XR_SetTestOverrides({
+  webxr.xrSetTestOverrides({
     renderer: fake.renderer,
     THREE: fakeThree.THREE,
   });
@@ -1176,7 +1176,7 @@ async function withFakeXR(fn, navigatorXR) {
     await fn({ fake, scene, three: fakeThree });
   } finally {
     if (webxr.isXRActive()) fake.fire("sessionend");
-    webxr.XR_SetTestOverrides();
+    webxr.xrSetTestOverrides();
     if (savedNav) Object.defineProperty(globalThis, "navigator", savedNav);
     else delete globalThis.navigator;
   }
@@ -1184,13 +1184,13 @@ async function withFakeXR(fn, navigatorXR) {
 
 Deno.test("XR handedness decides the aim controller, not the slot order", async () => {
   await withFakeXR(({ fake, scene }) => {
-    webxr.XR_Init(scene);
+    webxr.xrInit(scene);
     fake.fire("sessionstart");
 
     const pos = {};
     const quat = {};
     assertEqual(
-      webxr.XR_GetControllerWorldPose(pos, quat),
+      webxr.xrGetControllerWorldPose(pos, quat),
       false,
       "no controller connected",
     );
@@ -1198,29 +1198,29 @@ Deno.test("XR handedness decides the aim controller, not the slot order", async 
     // Left hand sits in slot 1, right hand in slot 0
     fake.controllers[1].dispatch("connected", { handedness: "left" });
     assertEqual(
-      webxr.XR_GetControllerWorldPose(pos, quat),
+      webxr.xrGetControllerWorldPose(pos, quat),
       true,
       "a lone left controller aims",
     );
     assertEqual(pos.from, "slot1", "lone left controller");
 
     fake.controllers[0].dispatch("connected", { handedness: "right" });
-    webxr.XR_GetControllerWorldPose(pos, quat);
+    webxr.xrGetControllerWorldPose(pos, quat);
     assertEqual(pos.from, "slot0", "the right hand wins whatever its slot");
     assertEqual(quat.from, "slot0", "quaternion from the same controller");
 
     fake.controllers[0].dispatch("disconnected");
-    webxr.XR_GetControllerWorldPose(pos, quat);
+    webxr.xrGetControllerWorldPose(pos, quat);
     assertEqual(pos.from, "slot1", "falls back to the remaining controller");
 
     fake.controllers[1].dispatch("connected", null);
     assertEqual(
-      webxr.XR_GetControllerWorldPose(pos, quat),
+      webxr.xrGetControllerWorldPose(pos, quat),
       true,
       "connected without data still aims",
     );
     fake.controllers[1].dispatch("disconnected");
-    assertEqual(webxr.XR_GetControllerWorldPose(pos, quat), false, "both gone");
+    assertEqual(webxr.xrGetControllerWorldPose(pos, quat), false, "both gone");
   });
 });
 
@@ -1241,7 +1241,7 @@ Deno.test("XR session uses local-floor, falling back to local", async () => {
     let init = null;
 
     await withFakeXR(async ({ fake, scene }) => {
-      webxr.XR_Init(scene);
+      webxr.xrInit(scene);
       await flush();
       assertEqual(offers, 1, "session offered");
       assertEqual(init.requiredFeatures.join(), "local", "local is required");
@@ -1296,23 +1296,23 @@ Deno.test("HUD quad texture is re-created on resize and released with the sessio
         return {};
       },
     };
-    webxr.XR_SetTestOverrides({
+    webxr.xrSetTestOverrides({
       renderer: fake.renderer,
       THREE: three.THREE,
       overlayCanvas: canvas,
       now: () => clock,
     });
-    webxr.XR_SetSessionEndCallback(() => {
+    webxr.xrSetSessionEndCallback(() => {
       ended++;
     });
-    webxr.XR_Init(scene);
+    webxr.xrInit(scene);
     const hud = () =>
       three.created.meshes.find((c) => c.parent != null && c.material != null);
     const camera = {};
 
     // Not in a session: nothing happens
-    webxr.XR_UpdateHUD();
-    webxr.XR_RenderHUD(camera);
+    webxr.xrUpdateHUD();
+    webxr.xrRenderHUD(camera);
     assertEqual(
       three.created.textures.length,
       0,
@@ -1333,14 +1333,14 @@ Deno.test("HUD quad texture is re-created on resize and released with the sessio
       "quad not in the world scene",
     );
     assertEqual(hud().visible, false, "hidden until the first upload");
-    webxr.XR_RenderHUD(camera);
+    webxr.xrRenderHUD(camera);
     assertEqual(
       fake.renderer.renders.length,
       0,
       "nothing to draw before the first upload",
     );
 
-    webxr.XR_UpdateHUD();
+    webxr.xrUpdateHUD();
     assertEqual(three.created.textures.length, 1, "texture created");
     assertEqual(hud().visible, true, "visible after upload");
     assertEqual(
@@ -1355,7 +1355,7 @@ Deno.test("HUD quad texture is re-created on resize and released with the sessio
     );
     assertEqual(fake.renderer.initialized, 1, "uploaded to the GPU");
 
-    webxr.XR_RenderHUD(camera);
+    webxr.xrRenderHUD(camera);
     assertEqual(fake.renderer.renders.length, 1, "HUD rendered");
     assertEqual(
       fake.renderer.renders[0].scene,
@@ -1369,7 +1369,7 @@ Deno.test("HUD quad texture is re-created on resize and released with the sessio
     );
 
     clock += 0.01;
-    webxr.XR_UpdateHUD();
+    webxr.xrUpdateHUD();
     assertEqual(
       three.created.textures.length,
       1,
@@ -1378,7 +1378,7 @@ Deno.test("HUD quad texture is re-created on resize and released with the sessio
     assertEqual(fake.renderer.initialized, 1, "no upload within the interval");
 
     clock += 0.03;
-    webxr.XR_UpdateHUD();
+    webxr.xrUpdateHUD();
     assertEqual(
       fake.renderer.initialized,
       2,
@@ -1388,7 +1388,7 @@ Deno.test("HUD quad texture is re-created on resize and released with the sessio
     hud().material.needsUpdate = false;
     canvas.width = 1280;
     clock += 0.001;
-    webxr.XR_UpdateHUD();
+    webxr.xrUpdateHUD();
     assertEqual(
       three.created.textures.length,
       2,
@@ -1424,7 +1424,7 @@ Deno.test("HUD quad texture is re-created on resize and released with the sessio
     assertEqual(scene.scale.value, 1, "scene scale restored");
     assertEqual(webxr.isXRActive(), false, "inactive");
 
-    webxr.XR_UpdateHUD();
+    webxr.xrUpdateHUD();
     assertEqual(
       three.created.textures.length,
       2,
@@ -1435,7 +1435,7 @@ Deno.test("HUD quad texture is re-created on resize and released with the sessio
     quad.material.needsUpdate = false;
     fake.fire("sessionstart");
     assertEqual(hud(), quad, "same quad shown again");
-    webxr.XR_UpdateHUD();
+    webxr.xrUpdateHUD();
     assertEqual(
       fake.renderer.initialized,
       4,
@@ -1443,7 +1443,7 @@ Deno.test("HUD quad texture is re-created on resize and released with the sessio
     );
     assertEqual(quad.material.needsUpdate, true, "null to map recompiles");
     fake.fire("sessionend");
-    webxr.XR_SetSessionEndCallback(null);
+    webxr.xrSetSessionEndCallback(null);
   }, {
     offerSession() {
       offers++;
@@ -1460,14 +1460,14 @@ Deno.test("HUD quad texture is re-created on resize and released with the sessio
 
 Deno.test("XR snap turn needs the stick back near centre; smooth turn follows xr_turnspeed", async () => {
   await withFakeXR(({ fake, scene }) => {
-    webxr.XR_Init(scene);
+    webxr.xrInit(scene);
     fake.fire("sessionstart");
 
     withInputDom(input, () => {
       keyState.keyDest = input_port.key_game;
       const xr = webxr.xrInput;
       const move = () =>
-        input.IN_Move({ forwardmove: 0, sidemove: 0, upmove: 0 });
+        input.inMove({ forwardmove: 0, sidemove: 0, upmove: 0 });
       const yaw = () => cl.viewangles[1];
       const savedYaw = yaw();
       const savedFrametime = hostTiming.hostFrametime;

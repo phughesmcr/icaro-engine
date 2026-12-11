@@ -28,7 +28,7 @@ import {
   K_UPARROW,
   key_game,
   key_menu,
-  Turnstile_Cancel,
+  turnstileCancel,
 } from "../../../platform/ports/input_port.ts";
 import { Sys_PageURL } from "../../../platform/sys.ts";
 import {
@@ -453,7 +453,7 @@ function M_CancelCreateRoom() {
 
   m_createroom_pending = false;
   m_createroom_token++;
-  Turnstile_Cancel();
+  turnstileCancel();
   scrEndLoadingPlaque();
 }
 

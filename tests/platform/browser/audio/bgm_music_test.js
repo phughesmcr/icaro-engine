@@ -46,7 +46,7 @@ Deno.test("the music handlers keep bgmusic.c's order", () => {
     "wanted_handlers order",
   );
   assertEqual(
-    cd_audio.CDAudio_DetectMusicExtensions(() => "maybe", true).join(" "),
+    cd_audio.cdAudioDetectMusicExtensions(() => "maybe", true).join(" "),
     ALL.join(" "),
     "everything available",
   );
@@ -56,18 +56,18 @@ Deno.test("a format the browser can't play is skipped for the next one", () => {
   // Safari without Ogg: no ogg or opus
   const safari = (mime) => mime.startsWith("audio/ogg") ? "" : "maybe";
   assertEqual(
-    cd_audio.CDAudio_DetectMusicExtensions(safari, true).join(" "),
+    cd_audio.cdAudioDetectMusicExtensions(safari, true).join(" "),
     "mp3 flac wav it s3m xm mod umx",
     "no Ogg",
   );
   const noOpus = (mime) => mime.includes("opus") ? "" : "probably";
   assertEqual(
-    cd_audio.CDAudio_DetectMusicExtensions(noOpus, false).join(" "),
+    cd_audio.cdAudioDetectMusicExtensions(noOpus, false).join(" "),
     "ogg mp3 flac wav",
     "no Opus, no Web Audio for trackers",
   );
   assertEqual(
-    cd_audio.CDAudio_DetectMusicExtensions(null, false).join(" "),
+    cd_audio.cdAudioDetectMusicExtensions(null, false).join(" "),
     "ogg opus mp3 flac wav",
     "no canPlayType: every streamed format is tried",
   );
@@ -75,8 +75,8 @@ Deno.test("a format the browser can't play is skipped for the next one", () => {
 
 Deno.test("CD tracks search each game directory in extension order", () => {
   try {
-    cd_audio.CDAudio_SetMusicExtensions(ALL);
-    const urls = cd_audio.CDAudio_TrackURLs(7, ["static/hipnotic", "static"]);
+    cd_audio.cdAudioSetMusicExtensions(ALL);
+    const urls = cd_audio.cdAudioTrackURLs(7, ["static/hipnotic", "static"]);
     assertEqual(urls.length, 20, "count");
     assertEqual(urls[0], "static/hipnotic/music/track07.ogg", "first");
     assertEqual(urls[1], "static/hipnotic/music/track07.opus", "opus second");
@@ -84,47 +84,47 @@ Deno.test("CD tracks search each game directory in extension order", () => {
     assertEqual(urls[9], "static/hipnotic/music/track07.umx", "umx last");
     assertEqual(urls[10], "static/music/track07.ogg", "then id1's");
   } finally {
-    cd_audio.CDAudio_SetMusicExtensions(null);
+    cd_audio.cdAudioSetMusicExtensions(null);
   }
 });
 
 Deno.test("music <name> URLs: with an extension, without one, and unhandled", () => {
   try {
-    cd_audio.CDAudio_SetMusicExtensions(["ogg", "mp3", "it"]);
+    cd_audio.cdAudioSetMusicExtensions(["ogg", "mp3", "it"]);
     const dirs = ["static/mod", "static"];
     assertEqual(
-      cd_audio.CDAudio_MusicURLs("boss.IT", dirs).join(" "),
+      cd_audio.cdAudioMusicURLs("boss.IT", dirs).join(" "),
       "static/mod/music/boss.IT static/music/boss.IT",
       "an extension is matched in any case",
     );
     // BGM_Play_noext: each extension, each in every directory
     assertEqual(
-      cd_audio.CDAudio_MusicURLs("boss", dirs).join(" "),
+      cd_audio.cdAudioMusicURLs("boss", dirs).join(" "),
       "static/mod/music/boss.ogg static/music/boss.ogg " +
         "static/mod/music/boss.mp3 static/music/boss.mp3 " +
         "static/mod/music/boss.it static/music/boss.it",
       "no extension",
     );
     assertEqual(
-      cd_audio.CDAudio_MusicURLs("boss.flac", dirs),
+      cd_audio.cdAudioMusicURLs("boss.flac", dirs),
       null,
       "an unavailable handler is unhandled",
     );
     assertEqual(
-      cd_audio.CDAudio_MusicURLs("boss.mid", dirs),
+      cd_audio.cdAudioMusicURLs("boss.mid", dirs),
       null,
       "an unknown extension is unhandled",
     );
   } finally {
-    cd_audio.CDAudio_SetMusicExtensions(null);
+    cd_audio.cdAudioSetMusicExtensions(null);
   }
 });
 
 Deno.test("COM_FileGetExtension: the last component's extension only", () => {
-  assertEqual(cd_audio.CDAudio_FileExtension("a/b.OGG"), "ogg", "ext");
-  assertEqual(cd_audio.CDAudio_FileExtension("a.d/b"), "", "dotted dir");
-  assertEqual(cd_audio.CDAudio_FileExtension("track02"), "", "none");
-  assertEqual(cd_audio.CDAudio_FileExtension("x.tar.umx"), "umx", "last dot");
+  assertEqual(cd_audio.cdAudioFileExtension("a/b.OGG"), "ogg", "ext");
+  assertEqual(cd_audio.cdAudioFileExtension("a.d/b"), "", "dotted dir");
+  assertEqual(cd_audio.cdAudioFileExtension("track02"), "", "none");
+  assertEqual(cd_audio.cdAudioFileExtension("x.tar.umx"), "umx", "last dot");
 });
 
 Deno.test("FCompactIndex decodes signs and multi-byte values", () => {
@@ -313,7 +313,7 @@ Deno.test("tracker player: renders ahead, ends once after the last chunk", () =>
   const ctx = new FakeContext();
   const lib = fakeLibopenmpt(48000); // a one-second song
   let ended = 0;
-  const player = bgm_tracker.BGM_TrackerPlayer.create(
+  const player = bgm_tracker.BGMTrackerPlayer.create(
     lib,
     ctx,
     {},
@@ -348,7 +348,7 @@ Deno.test("tracker player: renders ahead, ends once after the last chunk", () =>
 Deno.test("tracker player: pause winds back to what was heard", () => {
   const ctx = new FakeContext();
   const lib = fakeLibopenmpt(48000 * 60);
-  const player = bgm_tracker.BGM_TrackerPlayer.create(
+  const player = bgm_tracker.BGMTrackerPlayer.create(
     lib,
     ctx,
     {},
@@ -386,7 +386,7 @@ Deno.test("tracker player: pause winds back to what was heard", () => {
 Deno.test("an unreadable module gives no player", () => {
   const ctx = new FakeContext();
   const lib = fakeLibopenmpt(100);
-  const player = bgm_tracker.BGM_TrackerPlayer.create(
+  const player = bgm_tracker.BGMTrackerPlayer.create(
     lib,
     ctx,
     {},
@@ -457,28 +457,28 @@ async function withMusic(files, fn) {
   let blobs = 0;
   URL.createObjectURL = () => "blob:music/" + (++blobs);
   URL.revokeObjectURL = () => {};
-  bgm_tracker.BGM_SetTrackerLoader(() => {
+  bgm_tracker.bgmSetTrackerLoader(() => {
     loads.count++;
     return Promise.resolve(lib);
   });
   const oldDirs = pak.COM_GetLooseFileBasePaths();
 
   try {
-    cd_audio.CDAudio_SetMusicExtensions(ALL);
+    cd_audio.cdAudioSetMusicExtensions(ALL);
     snd_dma.sInit();
-    cd_audio.CDAudio_Init();
+    cd_audio.cdAudioInit();
     pak.COM_SetLooseFileBasePaths(["g/mod/", "g/id1/"]);
-    cd_audio.CDAudio_SetTrackURLProvider((track) =>
-      cd_audio.CDAudio_TrackURLs(track, ["g/mod", "g/id1"])
+    cd_audio.cdAudioSetTrackURLProvider((track) =>
+      cd_audio.cdAudioTrackURLs(track, ["g/mod", "g/id1"])
     );
     await fn({ ctx, lib, loads, fetched });
   } finally {
-    cd_audio.CDAudio_Shutdown();
+    cd_audio.cdAudioShutdown();
     snd_dma.sShutdown();
     soundState.sndBlocked = 0;
-    cd_audio.CDAudio_SetTrackURLProvider(null);
-    cd_audio.CDAudio_SetMusicExtensions(null);
-    bgm_tracker.BGM_SetTrackerLoader(null);
+    cd_audio.cdAudioSetTrackURLProvider(null);
+    cd_audio.cdAudioSetMusicExtensions(null);
+    bgm_tracker.bgmSetTrackerLoader(null);
     pak.COM_SetLooseFileBasePaths(oldDirs);
     globalThis.Audio = saved.Audio;
     if (saved.window === undefined) delete globalThis.window;
@@ -497,7 +497,7 @@ function failElement(el) {
 
 Deno.test("a CD track falls through streamed formats to a tracker module", async () => {
   await withMusic({ "g/mod/music/track02.xm": makeMOD() }, async (t) => {
-    cd_audio.CDAudio_Play(2, true);
+    cd_audio.cdAudioPlay(2, true);
     const el = FakeAudio.last;
     for (const ext of ["ogg", "opus", "mp3", "flac", "wav"]) {
       assertEqual(el.src, "g/mod/music/track02." + ext, ext + " tried");
@@ -519,9 +519,9 @@ Deno.test("a CD track falls through streamed formats to a tracker module", async
 
     // pause and resume reach the tracker; a resume doesn't replay the element
     const plays = el.plays.length;
-    cd_audio.CDAudio_Pause();
+    cd_audio.cdAudioPause();
     assertEqual(t.lib.seeks.length, 1, "paused");
-    cd_audio.CDAudio_Resume();
+    cd_audio.cdAudioResume();
     assertEqual(el.plays.length, plays, "element left alone");
 
     // music_loop reaches the playing module
@@ -530,7 +530,7 @@ Deno.test("a CD track falls through streamed formats to a tracker module", async
     cmd.cmdExecuteString("music_loop 1", 0);
 
     // a new track destroys the module
-    cd_audio.CDAudio_Play(3, true);
+    cd_audio.cdAudioPlay(3, true);
     assertEqual(t.lib.destroyed, 1, "destroyed on the next track");
   });
 });
@@ -547,23 +547,23 @@ Deno.test("a new track replaces a tracker module that is paused or has ended", a
       if (state === "ended") {
         cmd.cmdExecuteString("music_loop 0", 0);
         for (let i = 0; i < 200; i++) {
-          cd_audio.CDAudio_Update();
+          cd_audio.cdAudioUpdate();
           advance(t.ctx, 0.25);
         }
         cmd.cmdExecuteString("music_loop 1", 0);
       } else {
-        cd_audio.CDAudio_Pause();
+        cd_audio.cdAudioPause();
       }
 
-      cd_audio.CDAudio_Play(3, true);
+      cd_audio.cdAudioPlay(3, true);
       const el = FakeAudio.last;
       assertEqual(el.src, "g/mod/music/track03.ogg", state + ": new track");
       assertEqual(t.lib.destroyed, 1, state + ": the module is destroyed");
 
-      cd_audio.CDAudio_Pause();
+      cd_audio.cdAudioPause();
       const plays = el.plays.length;
       const chunks = t.ctx.sources.length;
-      cd_audio.CDAudio_Resume();
+      cd_audio.cdAudioResume();
       assertEqual(el.plays.length, plays + 1, state + ": new track resumes");
       assertEqual(
         t.ctx.sources.length,
@@ -576,7 +576,7 @@ Deno.test("a new track replaces a tracker module that is paused or has ended", a
 
 Deno.test("music_pause, music_resume and music_loop act on the element", async () => {
   await withMusic({}, () => {
-    cd_audio.CDAudio_Play(2, true);
+    cd_audio.cdAudioPlay(2, true);
     const el = FakeAudio.last;
     assertEqual(el.loop, true, "a CD track loops");
     const plays = el.plays.length;
@@ -620,12 +620,12 @@ Deno.test("music_pause, music_resume and music_jump act on a module", async () =
 Deno.test("a module paused while it loads waits for Resume", async () => {
   await withMusic({ "g/mod/music/boss.xm": makeMOD() }, async (t) => {
     cmd.cmdExecuteString("music boss.xm", 0);
-    cd_audio.CDAudio_Pause();
+    cd_audio.cdAudioPause();
     await settle();
     await settle();
     assertEqual(t.lib.modules, 1, "loaded");
     assertEqual(t.ctx.sources.length, 0, "but silent");
-    cd_audio.CDAudio_Resume();
+    cd_audio.cdAudioResume();
     assertEqual(t.ctx.sources.length > 0, true, "Resume starts it");
   });
 });
@@ -636,7 +636,7 @@ Deno.test("music_stop while a module loads keeps it from starting", async () => 
     cmd.cmdExecuteString("music_stop", 0);
     await settle();
     await settle();
-    cd_audio.CDAudio_Resume();
+    cd_audio.cdAudioResume();
     assertEqual(t.ctx.sources.length, 0, "silent");
   });
 });
@@ -648,14 +648,14 @@ Deno.test("a module that ended without looping does not come back on unpause", a
       cmd.cmdExecuteString("music boss.xm", 0);
       await settle();
       await settle();
-      cd_audio.CDAudio_Pause();
-      cd_audio.CDAudio_Resume();
+      cd_audio.cdAudioPause();
+      cd_audio.cdAudioResume();
       for (let i = 0; i < 200; i++) {
-        cd_audio.CDAudio_Update();
+        cd_audio.cdAudioUpdate();
         advance(t.ctx, 0.25);
       }
-      cd_audio.CDAudio_Pause();
-      cd_audio.CDAudio_Resume();
+      cd_audio.cdAudioPause();
+      cd_audio.cdAudioResume();
       // music_loop acts on music that is playing or paused
       cmd.cmdExecuteString("music_loop 1", 0);
       assertEqual(t.lib.repeat, 0, "no music left to loop");
@@ -703,8 +703,8 @@ Deno.test("a tracker worklet that fails while playing stops the music and says s
         "Stream read error, stopping.\n",
         "says so",
       );
-      cd_audio.CDAudio_Pause();
-      cd_audio.CDAudio_Resume();
+      cd_audio.cdAudioPause();
+      cd_audio.cdAudioResume();
       assertEqual(
         sent.join(" "),
         "load loop resume destroy",
@@ -738,8 +738,8 @@ Deno.test("music <name> plays a umx's module; music_stop stops it", async () => 
 Deno.test("a WAV inside a umx plays in the element", async () => {
   const umx = makeUMX(makeWAV(), "WAV").bytes;
   await withMusic({ "g/mod/music/track04.umx": umx }, async (t) => {
-    cd_audio.CDAudio_SetMusicExtensions(["umx"]);
-    cd_audio.CDAudio_Play(4, true);
+    cd_audio.cdAudioSetMusicExtensions(["umx"]);
+    cd_audio.cdAudioPlay(4, true);
     await settle();
     await settle();
     const el = FakeAudio.last;
@@ -753,7 +753,7 @@ Deno.test("bgm_extmusic 0 plays no CD track; music_stop stops a paused one", asy
   await withMusic({}, () => {
     cd_audio.bgm_extmusic.value = 0;
     try {
-      cd_audio.CDAudio_Play(2, true);
+      cd_audio.cdAudioPlay(2, true);
       assertEqual(
         FakeAudio.last === null || FakeAudio.last.src === "",
         true,
@@ -763,19 +763,19 @@ Deno.test("bgm_extmusic 0 plays no CD track; music_stop stops a paused one", asy
       cd_audio.bgm_extmusic.value = 1;
     }
 
-    cd_audio.CDAudio_Play(5, true);
+    cd_audio.cdAudioPlay(5, true);
     const el = FakeAudio.last;
-    cd_audio.CDAudio_Pause();
+    cd_audio.cdAudioPause();
     cmd.cmdExecuteString("music_stop", 0);
     const plays = el.plays.length;
-    cd_audio.CDAudio_Resume();
+    cd_audio.cdAudioResume();
     assertEqual(el.plays.length, plays, "nothing to resume after music_stop");
   });
 });
 
 Deno.test("music with an unhandled extension stops the music and says so", async () => {
   await withMusic({}, () => {
-    cd_audio.CDAudio_Play(2, true);
+    cd_audio.cdAudioPlay(2, true);
     const el = FakeAudio.last;
     const printed = [];
     const oldPrintf = audio_port.conPrintf;
@@ -794,8 +794,8 @@ Deno.test("music with an unhandled extension stops the music and says so", async
     );
     // a pause and resume would start the track again if it were still on
     const plays = el.plays.length;
-    cd_audio.CDAudio_Pause();
-    cd_audio.CDAudio_Resume();
+    cd_audio.cdAudioPause();
+    cd_audio.cdAudioResume();
     assertEqual(el.plays.length, plays, "stopped first, as BGM_Play");
   });
 });
@@ -804,11 +804,11 @@ Deno.test("a tracker library that won't load moves on to the next candidate", as
   await withMusic({ "g/mod/music/track02.mod": makeMOD() }, async (t) => {
     // as under a CSP without 'wasm-unsafe-eval', or offline
     let loads = 0;
-    bgm_tracker.BGM_SetTrackerLoader(() => {
+    bgm_tracker.bgmSetTrackerLoader(() => {
       loads++;
       return Promise.reject(new Error("blocked"));
     });
-    cd_audio.CDAudio_Play(2, true);
+    cd_audio.cdAudioPlay(2, true);
     const el = FakeAudio.last;
     for (const ext of ["ogg", "opus", "mp3", "flac", "wav"]) {
       assertEqual(el.src, "g/mod/music/track02." + ext, ext + " tried");
@@ -825,7 +825,7 @@ Deno.test("a tracker library that won't load moves on to the next candidate", as
     assertEqual(t.ctx.sources.length, 0, "nothing scheduled");
 
     // a later streamed track still plays
-    cd_audio.CDAudio_Play(3, true);
+    cd_audio.cdAudioPlay(3, true);
     assertEqual(
       FakeAudio.last.plays[FakeAudio.last.plays.length - 1],
       "g/mod/music/track03.ogg",
@@ -837,18 +837,18 @@ Deno.test("a tracker library that won't load moves on to the next candidate", as
 // the client build's CSP connect-src doesn't allow fetch() of a blob: URL
 Deno.test("a stored tracker track is read from its file, not fetched", async () => {
   await withMusic({}, async (t) => {
-    cd_audio.CDAudio_SetStoredTracks(
+    cd_audio.cdAudioSetStoredTracks(
       new Map([["g/mod/music/track02.mod", new Blob([makeMOD()])]]),
     );
     try {
-      cd_audio.CDAudio_SetMusicExtensions(["mod"]);
-      cd_audio.CDAudio_Play(2, true);
+      cd_audio.cdAudioSetMusicExtensions(["mod"]);
+      cd_audio.cdAudioPlay(2, true);
       await settle();
       await settle();
       assertEqual(t.fetched.length, 0, "nothing fetched");
       assertEqual(t.lib.modules, 1, "the stored module opened");
     } finally {
-      cd_audio.CDAudio_SetStoredTracks(new Map());
+      cd_audio.cdAudioSetStoredTracks(new Map());
     }
   });
 });

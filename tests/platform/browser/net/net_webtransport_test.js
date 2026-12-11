@@ -136,7 +136,7 @@ Deno.test("client and server WebTransport keep reliable and datagram receive seq
     net_message.data = new Uint8Array(256);
     net_message.maxsize = 256;
     net_message.cursize = 0;
-    exerciseReceiveLanes(clientTransport.WT_QGetMessage, "client");
+    exerciseReceiveLanes(clientTransport.wtQGetMessage, "client");
     exerciseReceiveLanes(server.WT_QGetMessage, "server");
   } finally {
     net_message.data = oldData;
@@ -157,11 +157,11 @@ globalThis.WebTransport = function (url) {
   return transportFactory(url);
 };
 
-clientTransport.WT_Init(1);
+clientTransport.wtInit(1);
 
 delete globalThis.window;
 
-clientTransport.WT_SetTimeouts({
+clientTransport.wtSetTimeouts({
   connectMs: 3000,
   handshakeMs: 2000,
   closeFlushMs: 100,
@@ -180,13 +180,13 @@ async function runLoad({ clients: count, ticks, datagrams }) {
     sockets: count * 2 + 2,
     config: { maxSessionsPerIp: count + 1, maxHandshakingSessions: count + 1 },
   });
-  clientTransport.WT_SetClientOutboundDatagrams(datagrams);
+  clientTransport.wtSetClientOutboundDatagrams(datagrams);
 
   try {
     // connect everyone
     const peers = [];
     for (let i = 0; i < count; i++) {
-      const sock = await clientTransport.WT_Connect("localhost:4433");
+      const sock = await clientTransport.wtConnect("localhost:4433");
       assert(sock != null, "client " + i + " connected");
       peers.push({
         n: i,
@@ -213,7 +213,7 @@ async function runLoad({ clients: count, ticks, datagrams }) {
       5000,
       "hello replies",
     );
-    for (const p of peers) clientTransport.WT_QGetMessage(p.sock);
+    for (const p of peers) clientTransport.wtQGetMessage(p.sock);
 
     const start = performance.now();
     let lost = 0;
@@ -223,7 +223,7 @@ async function runLoad({ clients: count, ticks, datagrams }) {
       for (const p of peers) {
         p.sentSeq[tick] = p.sock.sendSequence | 0;
         assertEqual(
-          clientTransport.WT_SendUnreliableMessage(
+          clientTransport.wtSendUnreliableMessage(
             p.sock,
             movePayload(p.n, tick),
           ),
@@ -276,7 +276,7 @@ async function runLoad({ clients: count, ticks, datagrams }) {
       );
 
       for (const p of peers) {
-        while (clientTransport.WT_QGetMessage(p.sock) > 0) { /* drain */ }
+        while (clientTransport.wtQGetMessage(p.sock) > 0) { /* drain */ }
         // the ack is the transport sequence of the newest move the server read
         assertEqual(
           p.sock.ackSequence,
@@ -305,10 +305,10 @@ async function runLoad({ clients: count, ticks, datagrams }) {
       }
     }
 
-    for (const p of peers) clientTransport.WT_Close(p.sock);
+    for (const p of peers) clientTransport.wtClose(p.sock);
     return { moves, lost, elapsed };
   } finally {
-    clientTransport.WT_SetClientOutboundDatagrams(true); // the default
+    clientTransport.wtSetClientOutboundDatagrams(true); // the default
     await teardown();
   }
 }

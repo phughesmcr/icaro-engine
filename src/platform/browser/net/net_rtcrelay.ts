@@ -25,10 +25,10 @@
  */
 
 import {
-  RTC_AdoptPeer,
   RTC_CHANNEL_RELIABLE,
   RTC_CHANNEL_UNRELIABLE,
   type RTCAdoptedPeer,
+  rtcAdoptPeer,
   type RTCChannelLike,
   type RTCHostRelay,
   type RTCRelayLink,
@@ -75,7 +75,7 @@ export type RTCRelayPost = (
 ) => void;
 
 /** True for a message RTCRelay_Page or RTCRelay_Worker takes. */
-export function RTCRelay_IsMessage(data: unknown): data is RTCRelayMessage {
+export function rtcRelayIsMessage(data: unknown): data is RTCRelayMessage {
   return data !== null && typeof data === "object" &&
     (data as { t?: unknown }).t === "rtc";
 }
@@ -87,7 +87,7 @@ type RelayAck = Extract<RTCRelayMessage, { k: "ack" }>;
 type RelaySend = Extract<RTCRelayMessage, { k: "send" }>;
 
 /** The page's half: hand RTC_SetHostRelay its `relay`. */
-export function RTCRelay_Page(post: RTCRelayPost): {
+export function rtcRelayPage(post: RTCRelayPost): {
   relay: RTCHostRelay;
   handle(message: RTCRelayMessage): void;
   /**
@@ -242,9 +242,9 @@ interface RelayJoiner {
 }
 
 /** The Worker's half: hand it the page's messages. */
-export function RTCRelay_Worker(
+export function rtcRelayWorker(
   post: RTCRelayPost,
-  adopt: (address: string) => RTCAdoptedPeer = RTC_AdoptPeer,
+  adopt: (address: string) => RTCAdoptedPeer = rtcAdoptPeer,
 ): {
   handle(message: RTCRelayMessage): void;
   /** Joiners the page hasn't said are gone. */

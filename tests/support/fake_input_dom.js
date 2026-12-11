@@ -131,9 +131,9 @@ export function withInputDom(
   { dom = makeInputDom(), shutdown = true } = {},
 ) {
   return withFakeGlobals(dom, () => {
-    input.IN_Init(dom.body);
+    input.inInit(dom.body);
     return settle(() => fn(dom), () => {
-      if (shutdown) input.IN_Shutdown();
+      if (shutdown) input.inShutdown();
     });
   });
 }

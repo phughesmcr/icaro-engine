@@ -31,8 +31,8 @@ import { CLIENT_OK, SERVER_OK, URL_SAFE } from "../../../src/platform/trust.ts";
 import { svClientCommandAllowed } from "../../../src/core/server/sv_user.ts";
 import {
   URLCFG_CVARS,
-  URLCfg_Parse,
-  URLCfg_ParseCvarValue,
+  urlCfgParse,
+  urlCfgParseCvarValue,
 } from "../../../src/platform/browser/url_config.ts";
 import { TD_WithBasePak } from "../../support/test_data.js";
 import { cmdState } from "../../../src/core/console/cmd_state.ts";
@@ -290,7 +290,7 @@ Deno.test("URL_SAFE cvars and url_config.ts value checks are the same names", ()
 /** The old ?cfg. path: on the old list, and its value passes the check */
 function oldUrlAccepts(name, raw) {
   return OLD_URL_CVARS.includes(name) &&
-    URLCfg_ParseCvarValue(name, raw).error === undefined;
+    urlCfgParseCvarValue(name, raw).error === undefined;
 }
 
 /**
@@ -298,7 +298,7 @@ function oldUrlAccepts(name, raw) {
  * take it (a registered URL_SAFE cvar)
  */
 function newUrlAccepts(name, raw) {
-  const cfg = URLCfg_Parse(new URLSearchParams([["cfg." + name, raw]]));
+  const cfg = urlCfgParse(new URLSearchParams([["cfg." + name, raw]]));
   if (cfg.cvars.length !== 1) return false;
   const v = cvarFindVar(name);
   return v !== null && (v.flags & URL_SAFE) !== 0;

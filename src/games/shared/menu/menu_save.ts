@@ -132,7 +132,7 @@ function M_Load_Key(k: number) {
       }
       menu_state.m_state = m_none;
       setKeyDest(key_game);
-      qc_services.IN_RequestPointerLock();
+      qc_services.inRequestPointerLock();
       scrBeginLoadingPlaque();
       cbufAddText("load s" + load_cursor + "\n");
       return;

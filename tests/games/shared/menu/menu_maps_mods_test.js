@@ -54,7 +54,7 @@ const services = {
     screen.get(y).set(x, code);
   },
   sLocalSound: (name) => sounds.push(name),
-  IN_RequestPointerLock: () => {},
+  inRequestPointerLock: () => {},
 };
 
 // The menu is centred in the 2D screen

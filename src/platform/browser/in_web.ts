@@ -73,32 +73,32 @@ import {
 import { audio_port } from "../ports/audio_port.ts";
 import { type CvarDesc, VID_GetOverlayCanvas } from "../vid_state.ts";
 import {
-  Touch_AimAssistFrame,
-  Touch_Disable,
-  Touch_Enable,
-  Touch_Frame,
-  Touch_GetLookDelta,
-  Touch_GetMoveInput,
-  Touch_HideMenu,
-  Touch_HideSysBar,
-  Touch_Init,
-  Touch_IsEnabled,
-  Touch_IsMobile,
-  Touch_IsTouchCapable,
-  Touch_RegisterCvars,
-  Touch_ReleaseButtons,
-  Touch_RequestFullscreen,
-  Touch_SetMenuCallback,
-  Touch_ShowMenu,
-  Touch_ShowSysBar,
+  touchAimAssistFrame,
+  touchDisable,
+  touchEnable,
+  touchFrame,
+  touchGetLookDelta,
+  touchGetMoveInput,
+  touchHideMenu,
+  touchHideSysBar,
+  touchInit,
+  touchIsEnabled,
+  touchIsMobile,
+  touchIsTouchCapable,
+  touchRegisterCvars,
+  touchReleaseButtons,
+  touchRequestFullscreen,
+  touchSetMenuCallback,
+  touchShowMenu,
+  touchShowSysBar,
 } from "./touch/touch.ts";
-import { TE_Init } from "./touch/touch_editor.ts";
+import { teInit } from "./touch/touch_editor.ts";
 import {
   isXRActive,
-  XR_PollInput,
-  XR_SetSessionEndCallback,
-  XR_UpdateHUD,
   xrInput,
+  xrPollInput,
+  xrSetSessionEndCallback,
+  xrUpdateHUD,
 } from "./webxr.ts";
 
 const PITCH = 0;
@@ -119,29 +119,29 @@ const conPrintf = (...args: Parameters<typeof input_port.conPrintf>): void =>
   input_port.conPrintf(...args);
 const clClampPitch = () => input_port.clClampPitch();
 const vStopPitchDrift = () => input_port.vStopPitchDrift();
-const SCR_FovScale = () => input_port.scrFovScale();
+const scrFovScale = () => input_port.scrFovScale();
 const hostAutoSave = () => input_port.hostAutoSave();
 const hostAutosaveVisible = () => input_port.hostAutosaveVisible();
 // The menu maps x, y on a w x h surface to its 320x200 space, so the size
 // must reach it: without it the menu cursor became NaN.
-const M_MouseButton = (x: number, y: number, w: number, h: number): void =>
+const mMouseButton = (x: number, y: number, w: number, h: number): void =>
   input_port.mMouseButton(x, y, w, h);
-const M_Mousemove = (x: number, y: number, w: number, h: number): void =>
+const mMousemove = (x: number, y: number, w: number, h: number): void =>
   input_port.mMousemove(x, y, w, h);
-const M_TouchInput = (
+const mTouchInput = (
   x: number,
   y: number,
   w: number,
   h: number,
   fromTouch?: boolean,
 ): void => input_port.mTouchInput(x, y, w, h, fromTouch);
-const Draw_GetOverlayCanvas = () => VID_GetOverlayCanvas();
-const S_BlockSound = () => input_port.sBlockSound();
-const S_GetHiFreqLevel = () => audio_port.getHiFreqLevel();
-const S_GetLoFreqLevel = () => audio_port.getLoFreqLevel();
-const S_UnblockSound = () => input_port.sUnblockSound();
-const S_UnlockAudio = () => input_port.sUnlockAudio();
-const S_UpdateLevels = () => audio_port.updateLevels();
+const drawGetOverlayCanvas = () => VID_GetOverlayCanvas();
+const sBlockSound = () => input_port.sBlockSound();
+const sGetHiFreqLevel = () => audio_port.getHiFreqLevel();
+const sGetLoFreqLevel = () => audio_port.getLoFreqLevel();
+const sUnblockSound = () => input_port.sUnblockSound();
+const sUnlockAudio = () => input_port.sUnlockAudio();
+const sUpdateLevels = () => audio_port.updateLevels();
 
 const cl_backspeed = {
   get value() {
@@ -251,12 +251,12 @@ const codeToUSChar: Record<string, string> = {
 // INPUT STATE
 
 // Mouse state (replaces DirectInput mouse in in_win.c)
-let mouse_x = 0;
-let mouse_y = 0;
-let old_mouse_x = 0;
-let old_mouse_y = 0;
-let mx_accum = 0;
-let my_accum = 0;
+let mouseX = 0;
+let mouseY = 0;
+let oldMouseX = 0;
+let oldMouseY = 0;
+let mxAccum = 0;
+let myAccum = 0;
 const _mouseMove = { mx: 0, my: 0 }; // returned by IN_MouseMove (no per-frame allocation)
 
 let mouseactive = false;
@@ -264,7 +264,7 @@ let mouseactive = false;
 // Mouse buttons we have sent down, one bit per browser button number
 // (MouseEvent.button: 0 K_MOUSE1, 1 K_MOUSE3, 2 K_MOUSE2, 3 K_MOUSE4,
 // 4 K_MOUSE5). Replaces mouse_oldbuttonstate from in_win.c.
-let mouse_buttonstate = 0;
+let mouseButtonState = 0;
 
 // Pointer lock state
 let pointerLocked = false;
@@ -426,7 +426,7 @@ const GP_BUTTONS = [
 ];
 
 // Only called while _gpPrev is set (hence the !)
-function GP_ReleaseAll(): void {
+function gpReleaseAll(): void {
   // If a controller disconnects mid-press, make sure nothing gets "stuck" down.
   for (const name of GP_BUTTONS) {
     const sent = _gpPrev![name];
@@ -500,7 +500,7 @@ function requestRawPointerLock(): void {
       conPrintf(
         "in_rawmouse: raw mouse input not supported, using normal pointer lock\n",
       );
-      if (in_initialized && targetElement === element) requestPointerLock();
+      if (inInitialized && targetElement === element) requestPointerLock();
       return;
     }
 
@@ -512,7 +512,7 @@ function requestRawPointerLock(): void {
 function requestFullscreen(): void {
   if (isQuest) return;
 
-  Touch_RequestFullscreen();
+  touchRequestFullscreen();
 }
 
 // BROWSER BACK BUTTON (web-only)
@@ -546,7 +546,7 @@ const BACK_GUARD_DEDUP_MS = 500;
 let backGuardArmed = false;
 let lastEscapeTime = -Infinity;
 
-function IN_Now(): number {
+function inNow(): number {
   return typeof performance !== "undefined" ? performance.now() : Date.now();
 }
 
@@ -564,8 +564,8 @@ function isModifierKey(event: { key?: string }): boolean {
   }
 }
 
-function IN_ArmBackGuard(event: Event & { key?: string } | null): void {
-  if (backGuardArmed || !in_initialized) return;
+function inArmBackGuard(event: Event & { key?: string } | null): void {
+  if (backGuardArmed || !inInitialized) return;
   if (typeof history === "undefined" || history.pushState == null) return;
   // Escape and modifier keys are not user activation in Chrome
   if (event != null && (event.key === "Escape" || isModifierKey(event))) return;
@@ -588,31 +588,31 @@ function IN_ArmBackGuard(event: Event & { key?: string } | null): void {
   }
 }
 
-function GP_EscapeHeld(): boolean {
-  const gp = GP_GetPrimary();
+function gpEscapeHeld(): boolean {
+  const gp = gpGetPrimary();
   if (gp == null) return false;
-  return GP_ButtonDown(gp, 1) || GP_ButtonDown(gp, 8) || GP_ButtonDown(gp, 9);
+  return gpButtonDown(gp, 1) || gpButtonDown(gp, 8) || gpButtonDown(gp, 9);
 }
 
 function handlePopState(event: PopStateEvent): void {
-  if (!in_initialized || event.state !== BACK_GUARD_STATE) return;
+  if (!inInitialized || event.state !== BACK_GUARD_STATE) return;
 
   history.forward();
 
   // The gamepad poll sends (or already sent) Escape for a held B/Back/Start.
   // Our own Escape counts too: after a double Back, forward() lands on the
   // middle marked entry again, and that is not a new press.
-  if (IN_Now() - lastEscapeTime < BACK_GUARD_DEDUP_MS || GP_EscapeHeld()) {
+  if (inNow() - lastEscapeTime < BACK_GUARD_DEDUP_MS || gpEscapeHeld()) {
     return;
   }
 
-  lastEscapeTime = IN_Now();
+  lastEscapeTime = inNow();
   keyEvent(K_ESCAPE, true);
   keyEvent(K_ESCAPE, false);
   updateKeyboardLock();
 }
 
-function GP_GetPrimary(): Gamepad | null {
+function gpGetPrimary(): Gamepad | null {
   if (typeof navigator === "undefined" || navigator.getGamepads == null) {
     return null;
   }
@@ -636,12 +636,12 @@ const _gpLook = new Float32Array(2);
  * circular outer threshold. The magnitude is rescaled so the deadzone edge
  * becomes 0 and 1 - outer_threshold becomes 1, then clamped at 1.
  */
-function GP_ApplyDeadzone(
+function gpApplyDeadzone(
   out: Float32Array,
   x: number,
   y: number,
   deadzone: number,
-  outer_threshold: number,
+  outerThreshold: number,
 ): void {
   const magnitude = Math.sqrt(x * x + y * y);
 
@@ -650,11 +650,11 @@ function GP_ApplyDeadzone(
   if (magnitude > deadzone && magnitude > 0) {
     // Ironwail expects deadzone + outer_threshold < 1; if they meet, any
     // push past the deadzone is full scale rather than a division by 0
-    const range = 1 - deadzone - outer_threshold;
-    const new_magnitude = range > 0 ?
+    const range = 1 - deadzone - outerThreshold;
+    const newMagnitude = range > 0 ?
       Math.min(1, (magnitude - deadzone) / range) :
       1;
-    const scale = new_magnitude / magnitude;
+    const scale = newMagnitude / magnitude;
     out[0] = x * scale;
     out[1] = y * scale;
   } else {
@@ -667,7 +667,7 @@ function GP_ApplyDeadzone(
  * Ironwail in_sdl.c IN_ApplyEasing: raises the magnitude (at most 1) to the
  * given exponent, keeping the direction
  */
-function GP_ApplyEasing(v: Float32Array, exponent: number): void {
+function gpApplyEasing(v: Float32Array, exponent: number): void {
   const magnitude = Math.sqrt(v[0] * v[0] + v[1] * v[1]);
   if (magnitude === 0) return;
 
@@ -676,13 +676,13 @@ function GP_ApplyEasing(v: Float32Array, exponent: number): void {
   v[1] *= scale;
 }
 
-function GP_ButtonDown(gp: Gamepad, index: number): boolean {
+function gpButtonDown(gp: Gamepad, index: number): boolean {
   const b = gp.buttons?.[index];
   if (!b) return false;
   return typeof b === "object" ? !!b.pressed : !!b;
 }
 
-function GP_ButtonValue(gp: Gamepad, index: number): number {
+function gpButtonValue(gp: Gamepad, index: number): number {
   const b = gp.buttons?.[index];
   if (!b) return 0;
   return typeof b === "object" ? (b.value ?? (b.pressed ? 1 : 0)) : (b ? 1 : 0);
@@ -691,7 +691,7 @@ function GP_ButtonValue(gp: Gamepad, index: number): number {
 // Sends quakeKey down when the button goes down, and on release sends up
 // the key that went down, even if the mapping changed in between (a menu
 // opened while it was held)
-function GP_KeyEdge(
+function gpKeyEdge(
   quakeKey: number,
   isDown: boolean,
   prev: GamepadEdgeState,
@@ -701,7 +701,7 @@ function GP_KeyEdge(
   if (isDown) {
     if (sent !== 0 || quakeKey === 0) return;
     gamepadLastActive = true;
-    if (quakeKey === K_ESCAPE) lastEscapeTime = IN_Now();
+    if (quakeKey === K_ESCAPE) lastEscapeTime = inNow();
     prev[storeKey] = quakeKey;
     keyEvent(quakeKey, true);
   } else if (sent !== 0) {
@@ -722,7 +722,7 @@ function GP_KeyEdge(
  * While +altmodifier is held, a button bound to something else sends its _ALT
  * key, unless only the plain key is bound (Ironwail keys.c Key_EventWithKeycode).
  */
-function GP_GameKey(padKey: number, fallback: number): number {
+function gpGameKey(padKey: number, fallback: number): number {
   const bindings = input_port.getKeybindings();
   const binding = bindings[padKey];
   const bound = binding !== null && binding.length > 0;
@@ -740,19 +740,21 @@ let gpBindGrab = false;
 
 // The key a pad button sends now: its own while a key is being bound, its
 // game key in game, else the key menus and the console know
-function GP_Key(padKey: number, gameKey: number, menuKey: number): number {
+function gpKey(padKey: number, gameKey: number, menuKey: number): number {
   if (gpBindGrab) return padKey;
-  return gpInGame ? GP_GameKey(padKey, gameKey) : menuKey;
+  return gpInGame ? gpGameKey(padKey, gameKey) : menuKey;
 }
 
 // Ironwail in_sdl.c joy_altmodifier_pressed
 let joyAltModifierPressed = false;
 
-function IN_JoyAltModifierDown(): void {
+/** @see Ironwail Quake/in_sdl.c IN_JoyAltModifierDown */
+function inJoyAltModifierDown(): void {
   joyAltModifierPressed = true;
 }
 
-function IN_JoyAltModifierUp(): void {
+/** @see Ironwail Quake/in_sdl.c IN_JoyAltModifierUp */
+function inJoyAltModifierUp(): void {
   joyAltModifierPressed = false;
 }
 
@@ -773,40 +775,40 @@ const _rumbleEffect = {
 let rumbleLastTime = -Infinity;
 let rumbleActuator: GamepadHapticActuator | null = null; // set while an effect may still be playing
 
-function GP_ClampedFraction(value: number, min: number, max: number): number {
+function gpClampedFraction(value: number, min: number, max: number): number {
   return Math.min(1, Math.max(0, (value - min) / (max - min)));
 }
 
-function GP_IgnoreRumbleError(): void {}
+function gpIgnoreRumbleError(): void {}
 
-function GP_StopRumble(): void {
+function gpStopRumble(): void {
   if (rumbleActuator === null) return;
   // reset() is missing in some browsers; the effect then ends by itself
-  rumbleActuator.reset?.()?.catch(GP_IgnoreRumbleError);
+  rumbleActuator.reset?.()?.catch(gpIgnoreRumbleError);
   rumbleActuator = null;
 }
 
-function GP_UpdateRumble(): void {
+function gpUpdateRumble(): void {
   if (joy_rumble.value <= 0 || !gamepadLastActive) {
-    GP_StopRumble();
+    gpStopRumble();
     return;
   }
 
   // every frame, so the envelopes see all the samples
-  S_UpdateLevels();
+  sUpdateLevels();
 
-  const time = IN_Now();
+  const time = inNow();
   if (time - rumbleLastTime < RUMBLE_INTERVAL_MS) return;
 
-  const actuator = GP_GetPrimary()?.vibrationActuator;
+  const actuator = gpGetPrimary()?.vibrationActuator;
   if (actuator == null || typeof actuator.playEffect !== "function") return;
 
   const strength = Math.min(1, joy_rumble.value);
-  const lofreq = GP_ClampedFraction(S_GetLoFreqLevel(), 0.067, 0.45);
-  let hifreq = GP_ClampedFraction(S_GetHiFreqLevel(), 0.061, 0.45);
+  const lofreq = gpClampedFraction(sGetLoFreqLevel(), 0.067, 0.45);
+  let hifreq = gpClampedFraction(sGetHiFreqLevel(), 0.061, 0.45);
   hifreq *= hifreq;
   if (lofreq === 0 && hifreq === 0) {
-    GP_StopRumble();
+    gpStopRumble();
     return;
   }
 
@@ -816,12 +818,12 @@ function GP_UpdateRumble(): void {
   _rumbleEffect.weakMagnitude = hifreq * strength;
   // rejects when the pad has no dual-rumble motors
   actuator.playEffect("dual-rumble", _rumbleEffect)
-    ?.catch(GP_IgnoreRumbleError);
+    ?.catch(gpIgnoreRumbleError);
 }
 
 // QuakeSpasm in_sdl.c: joy_enable 0 ignores the controller
-function GP_GetEnabled(): Gamepad | null {
-  return joy_enable.value !== 0 ? GP_GetPrimary() : null;
+function gpGetEnabled(): Gamepad | null {
+  return joy_enable.value !== 0 ? gpGetPrimary() : null;
 }
 
 /**
@@ -829,19 +831,19 @@ function GP_GetEnabled(): Gamepad | null {
  * events. Every frame, signed on or not, so the menu opens from the title
  * console.
  */
-function GP_PollButtons(): void {
-  const gp = GP_GetEnabled();
+function gpPollButtons(): void {
+  const gp = gpGetEnabled();
   if (gp === null) {
     // The pad went away: the touch overlay comes back
     gamepadHidTouch = false;
     gamepadLastActive = false;
-    if (_gpPrev != null) GP_ReleaseAll();
+    if (_gpPrev != null) gpReleaseAll();
     _gpPrev = null;
     return;
   }
 
   if (_gpPrev == null || _gpPrev.index !== gp.index) {
-    if (_gpPrev != null) GP_ReleaseAll();
+    if (_gpPrev != null) gpReleaseAll();
     _gpPrev = { index: gp.index };
     for (const name of GP_BUTTONS) _gpPrev[name] = 0;
   }
@@ -857,79 +859,79 @@ function GP_PollButtons(): void {
   gpBindGrab = inMenu && input_port.menuBindGrab();
 
   // A: Enter in menu, Jump in game
-  GP_KeyEdge(
-    GP_Key(K_ABUTTON, K_SPACE, inMenu ? K_ENTER : K_SPACE),
-    GP_ButtonDown(gp, 0),
+  gpKeyEdge(
+    gpKey(K_ABUTTON, K_SPACE, inMenu ? K_ENTER : K_SPACE),
+    gpButtonDown(gp, 0),
     _gpPrev,
     "a",
   );
   // B: Escape
-  GP_KeyEdge(
-    GP_Key(K_BBUTTON, K_ESCAPE, K_ESCAPE),
-    GP_ButtonDown(gp, 1),
+  gpKeyEdge(
+    gpKey(K_BBUTTON, K_ESCAPE, K_ESCAPE),
+    gpButtonDown(gp, 1),
     _gpPrev,
     "b",
   );
   // X: Reload (default 'r')
   const keyR = "r".charCodeAt(0);
-  GP_KeyEdge(
-    GP_Key(K_XBUTTON, keyR, keyR),
-    GP_ButtonDown(gp, 2),
+  gpKeyEdge(
+    gpKey(K_XBUTTON, keyR, keyR),
+    gpButtonDown(gp, 2),
     _gpPrev,
     "x",
   );
   // Y: Toggle score (default Tab)
-  GP_KeyEdge(
-    GP_Key(K_YBUTTON, K_TAB, K_TAB),
-    GP_ButtonDown(gp, 3),
+  gpKeyEdge(
+    gpKey(K_YBUTTON, K_TAB, K_TAB),
+    gpButtonDown(gp, 3),
     _gpPrev,
     "y",
   );
 
   // LB/RB: Shift/Ctrl (often bound to run/crouch in configs; harmless if unbound)
-  GP_KeyEdge(
-    GP_Key(K_LSHOULDER, K_SHIFT, K_SHIFT),
-    GP_ButtonDown(gp, 4),
+  gpKeyEdge(
+    gpKey(K_LSHOULDER, K_SHIFT, K_SHIFT),
+    gpButtonDown(gp, 4),
     _gpPrev,
     "lb",
   );
-  GP_KeyEdge(
-    GP_Key(K_RSHOULDER, K_CTRL, K_CTRL),
-    GP_ButtonDown(gp, 5),
+  gpKeyEdge(
+    gpKey(K_RSHOULDER, K_CTRL, K_CTRL),
+    gpButtonDown(gp, 5),
     _gpPrev,
     "rb",
   );
 
   // Triggers: jump/attack (in-game), Enter/attack (menu)
-  const ltDown = GP_ButtonValue(gp, 6) > 0.5;
-  const rtDown = GP_ButtonValue(gp, 7) > 0.5;
-  GP_KeyEdge(
-    GP_Key(K_LTRIGGER, K_SPACE, inMenu ? K_ENTER : K_SPACE),
+  const ltDown = gpButtonValue(gp, 6) > 0.5;
+  const rtDown = gpButtonValue(gp, 7) > 0.5;
+  gpKeyEdge(
+    gpKey(K_LTRIGGER, K_SPACE, inMenu ? K_ENTER : K_SPACE),
     ltDown,
     _gpPrev,
     "lt",
   );
-  GP_KeyEdge(
-    GP_Key(K_RTRIGGER, K_MOUSE1, K_MOUSE1),
+  gpKeyEdge(
+    gpKey(K_RTRIGGER, K_MOUSE1, K_MOUSE1),
     rtDown,
     _gpPrev,
     "rt",
   );
 
   // Back/Start: Escape
-  GP_KeyEdge(K_ESCAPE, GP_ButtonDown(gp, 8), _gpPrev, "back");
-  GP_KeyEdge(K_ESCAPE, GP_ButtonDown(gp, 9), _gpPrev, "start");
+  gpKeyEdge(K_ESCAPE, gpButtonDown(gp, 8), _gpPrev, "back");
+  gpKeyEdge(K_ESCAPE, gpButtonDown(gp, 9), _gpPrev, "start");
 
   // Stick clicks: only their controller keys, in game
-  GP_KeyEdge(
-    GP_Key(K_LTHUMB, K_LTHUMB, 0),
-    GP_ButtonDown(gp, 10),
+  gpKeyEdge(
+    gpKey(K_LTHUMB, K_LTHUMB, 0),
+    gpButtonDown(gp, 10),
     _gpPrev,
     "ls",
   );
-  GP_KeyEdge(
-    GP_Key(K_RTHUMB, K_RTHUMB, 0),
-    GP_ButtonDown(gp, 11),
+  gpKeyEdge(
+    gpKey(K_RTHUMB, K_RTHUMB, 0),
+    gpButtonDown(gp, 11),
     _gpPrev,
     "rs",
   );
@@ -939,35 +941,35 @@ function GP_PollButtons(): void {
   // Xbox Series and Capture on Switch Pro, which SDL calls MISC1. No browser
   // reports paddles, so PADDLE1-4 are never sent.
   const extraKey = SONY_PAD.test(gp.id) ? K_TOUCHPAD : K_MISC1;
-  GP_KeyEdge(
-    gp.mapping === "standard" ? GP_Key(extraKey, extraKey, 0) : 0,
-    GP_ButtonDown(gp, 17),
+  gpKeyEdge(
+    gp.mapping === "standard" ? gpKey(extraKey, extraKey, 0) : 0,
+    gpButtonDown(gp, 17),
     _gpPrev,
     "extra",
   );
 
   // D-pad: Ironwail's DPAD_* keys in game where bound, else the arrow keys
-  GP_KeyEdge(
-    GP_Key(K_DPAD_UP, K_UPARROW, K_UPARROW),
-    GP_ButtonDown(gp, 12),
+  gpKeyEdge(
+    gpKey(K_DPAD_UP, K_UPARROW, K_UPARROW),
+    gpButtonDown(gp, 12),
     _gpPrev,
     "du",
   );
-  GP_KeyEdge(
-    GP_Key(K_DPAD_DOWN, K_DOWNARROW, K_DOWNARROW),
-    GP_ButtonDown(gp, 13),
+  gpKeyEdge(
+    gpKey(K_DPAD_DOWN, K_DOWNARROW, K_DOWNARROW),
+    gpButtonDown(gp, 13),
     _gpPrev,
     "dd",
   );
-  GP_KeyEdge(
-    GP_Key(K_DPAD_LEFT, K_LEFTARROW, K_LEFTARROW),
-    GP_ButtonDown(gp, 14),
+  gpKeyEdge(
+    gpKey(K_DPAD_LEFT, K_LEFTARROW, K_LEFTARROW),
+    gpButtonDown(gp, 14),
     _gpPrev,
     "dl",
   );
-  GP_KeyEdge(
-    GP_Key(K_DPAD_RIGHT, K_RIGHTARROW, K_RIGHTARROW),
-    GP_ButtonDown(gp, 15),
+  gpKeyEdge(
+    gpKey(K_DPAD_RIGHT, K_RIGHTARROW, K_RIGHTARROW),
+    gpButtonDown(gp, 15),
     _gpPrev,
     "dr",
   );
@@ -977,7 +979,7 @@ function GP_PollButtons(): void {
  * Ironwail in_sdl.c IN_JoyMove: the sticks, from IN_Move (signed on only).
  * Not in menus or demos, nor without a cmd.
  */
-function GP_PollSticks(cmd: MoveCmd | null | undefined): void {
+function gpPollSticks(cmd: MoveCmd | null | undefined): void {
   const cls = input_port.cls;
   if (
     cmd == null || _keyDest() !== key_game || (cls !== null && cls.demoplayback)
@@ -985,26 +987,26 @@ function GP_PollSticks(cmd: MoveCmd | null | undefined): void {
     return;
   }
 
-  const gp = GP_GetEnabled();
+  const gp = gpGetEnabled();
   if (gp === null) return;
 
   // Ironwail IN_JoyMove: radial deadzone, then easing, per stick
-  GP_ApplyDeadzone(
+  gpApplyDeadzone(
     _gpMove,
     gp.axes?.[0] ?? 0,
     gp.axes?.[1] ?? 0,
     joy_deadzone_move.value,
     joy_outer_threshold_move.value,
   );
-  GP_ApplyDeadzone(
+  gpApplyDeadzone(
     _gpLook,
     gp.axes?.[2] ?? 0,
     gp.axes?.[3] ?? 0,
     joy_deadzone_look.value,
     joy_outer_threshold_look.value,
   );
-  GP_ApplyEasing(_gpMove, joy_exponent_move.value);
-  GP_ApplyEasing(_gpLook, joy_exponent.value);
+  gpApplyEasing(_gpMove, joy_exponent_move.value);
+  gpApplyEasing(_gpLook, joy_exponent.value);
 
   const lx = _gpMove[0];
   const ly = _gpMove[1];
@@ -1017,8 +1019,8 @@ function GP_PollSticks(cmd: MoveCmd | null | undefined): void {
   // Real pad input (past the deadzone) while the touch overlay is up hides it
   if (touchMode && !gamepadHidTouch && stickMoved) {
     gamepadHidTouch = true;
-    Touch_ReleaseButtons();
-    Touch_Disable();
+    touchReleaseButtons();
+    touchDisable();
     mouseactive = false;
   }
 
@@ -1134,16 +1136,17 @@ const xr_turnspeed = {
   flags: URL_SAFE,
 };
 
-let in_initialized = false;
+let inInitialized = false;
 
 // STATE CLEARING (vid_win.c ClearAllStates / in_win.c IN_ClearStates)
 
-function IN_ClearStates(): void {
-  mx_accum = 0;
-  my_accum = 0;
-  old_mouse_x = 0;
-  old_mouse_y = 0;
-  mouse_buttonstate = 0;
+/** @see WinQuake/in_win.c IN_ClearStates */
+function inClearStates(): void {
+  mxAccum = 0;
+  myAccum = 0;
+  oldMouseX = 0;
+  oldMouseY = 0;
+  mouseButtonState = 0;
 }
 
 /**
@@ -1151,26 +1154,26 @@ function IN_ClearStates(): void {
  * vid_win.c ClearAllStates: send an up event for each key, to make sure
  * the server clears them all, then clear key and mouse state.
  */
-export function IN_ClearAllStates(): void {
+export function inClearAllStates(): void {
   for (let i = 0; i < 256; i++) {
     keyEvent(i, false);
   }
 
   keyClearStates();
-  IN_ClearStates();
+  inClearStates();
 
   keyForCode.clear();
 
   // Touch buttons and XR commands bypass Key_Event, release them too.
   // The loop above already sent the XR keys up.
-  Touch_ReleaseButtons();
-  IN_XR_ReleaseAll(false);
+  touchReleaseButtons();
+  inXRReleaseAll(false);
 
   // The gamepad edge state now matches "everything up"
   _gpPrev = null;
 
   // the frame loop that would update the rumble may be about to stop
-  GP_StopRumble();
+  gpStopRumble();
 }
 
 // BROWSER EVENT HANDLERS
@@ -1301,7 +1304,7 @@ function gameOwnsKeyboard(): boolean {
  * COMMAND is bound and the game has the locked pointer, so keys pressed with
  * it are game keys, not browser shortcuts.
  */
-function IN_CommandPlays(): boolean {
+function inCommandPlays(): boolean {
   const binding = input_port.getKeybindings()[K_COMMAND];
   return binding !== null && binding.length > 0 && pointerLocked &&
     _keyDest() === key_game;
@@ -1336,7 +1339,7 @@ function updateKeyboardLock(): void {
   const nav: NavigatorKeyboard = navigator;
   if (nav.keyboard == null) return;
 
-  const want = in_initialized && !isQuest && _keyDest() === key_game &&
+  const want = inInitialized && !isQuest && _keyDest() === key_game &&
     gameOwnsKeyboard();
   if (want === keyboardLocked) return;
   keyboardLocked = want;
@@ -1362,12 +1365,12 @@ function updateKeyboardLock(): void {
 }
 
 function handleKeyDown(event: KeyboardEvent): void {
-  if (!in_initialized) return;
+  if (!inInitialized) return;
   if (isEditableTarget(event.target)) return;
   if (isControlKey(event)) return;
 
   // Unlock audio on first user gesture
-  S_UnlockAudio();
+  sUnlockAudio();
   gamepadLastActive = false;
 
   // Cmd/Windows is COMMAND (Ironwail). macOS does not send keyup for keys
@@ -1376,14 +1379,14 @@ function handleKeyDown(event: KeyboardEvent): void {
   if (isMetaKey(event)) {
     const code = event.code || "Meta";
     if (keyForCode.has(code)) return;
-    if (!IN_CommandPlays()) IN_ClearAllStates();
+    if (!inCommandPlays()) inClearAllStates();
     keyForCode.set(code, K_COMMAND);
     keyEvent(K_COMMAND, true);
     return;
   }
 
   // Cmd+key is a browser/OS shortcut: don't press the key in the game
-  if (event.metaKey && !IN_CommandPlays()) {
+  if (event.metaKey && !inCommandPlays()) {
     if (shouldPreventDefault(event, 0)) event.preventDefault();
     return;
   }
@@ -1406,7 +1409,7 @@ function handleKeyDown(event: KeyboardEvent): void {
   }
 
   if (qkey !== 0) {
-    if (qkey === K_ESCAPE && !event.repeat) lastEscapeTime = IN_Now();
+    if (qkey === K_ESCAPE && !event.repeat) lastEscapeTime = inNow();
     keyEvent(qkey, true);
   }
 
@@ -1419,7 +1422,7 @@ function handleKeyDown(event: KeyboardEvent): void {
     (cls === null || !cls.demoplayback)
   ) {
     if (touchMode) {
-      Touch_Enable();
+      touchEnable();
       mouseactive = true;
     } else {
       requestPointerLock();
@@ -1435,7 +1438,7 @@ function handleKeyDown(event: KeyboardEvent): void {
 }
 
 function handleKeyUp(event: KeyboardEvent): void {
-  if (!in_initialized) return;
+  if (!inInitialized) return;
   if (isEditableTarget(event.target)) return;
   // A key the game saw go down is still released, wherever focus went
   if (isControlKey(event) && !keyForCode.has(event.code)) return;
@@ -1467,21 +1470,21 @@ function handleKeyUp(event: KeyboardEvent): void {
 }
 
 function handleMouseMove(event: MouseEvent): void {
-  if (!in_initialized) return;
+  if (!inInitialized) return;
 
   // Ironwail in_sdl.c: SDL_MOUSEMOTION calls M_Mousemove in menus. The
   // cursor is free there (IN_Commands drops pointer lock), so pass its
   // position on the menu surface.
   if (_keyDest() === key_menu && !pointerLocked && !touchMode) {
-    IN_MenuMousemove(event, false);
+    inMenuMousemove(event, false);
     return;
   }
 
   if (!mouseactive) return;
 
   // Pointer Lock API gives us movementX/Y directly
-  mx_accum += event.movementX || 0;
-  my_accum += event.movementY || 0;
+  mxAccum += event.movementX || 0;
+  myAccum += event.movementY || 0;
 }
 
 function mouseButtonToKey(button: number): number {
@@ -1504,30 +1507,30 @@ function mouseButtonToKey(button: number): number {
 }
 
 // Element whose box the 2D menu is drawn into
-function IN_GetMenuSurface(): HTMLElement {
+function inGetMenuSurface(): HTMLElement {
   // only reached once IN_Init has set targetElement
-  return Draw_GetOverlayCanvas() ?? targetElement!;
+  return drawGetOverlayCanvas() ?? targetElement!;
 }
 
 // Pass the cursor position on the menu surface to M_Mousemove, or to
 // M_MouseButton for a button press
-function IN_MenuMousemove(event: MouseEvent, button: boolean): void {
-  const rect = IN_GetMenuSurface().getBoundingClientRect();
+function inMenuMousemove(event: MouseEvent, button: boolean): void {
+  const rect = inGetMenuSurface().getBoundingClientRect();
   if (rect.width <= 0 || rect.height <= 0) return;
   const x = event.clientX - rect.left;
   const y = event.clientY - rect.top;
   if (button) {
-    M_MouseButton(x, y, rect.width, rect.height);
+    mMouseButton(x, y, rect.width, rect.height);
   } else {
-    M_Mousemove(x, y, rect.width, rect.height);
+    mMousemove(x, y, rect.width, rect.height);
   }
 }
 
 function handleMouseDown(event: MouseEvent): void {
-  if (!in_initialized) return;
+  if (!inInitialized) return;
 
   // Unlock audio on first user gesture
-  S_UnlockAudio();
+  sUnlockAudio();
   gamepadLastActive = false;
 
   const qkey = mouseButtonToKey(event.button);
@@ -1537,7 +1540,7 @@ function handleMouseDown(event: MouseEvent): void {
   // are only keys: no menu click, pointer lock or touch handling.
   if (qkey === K_MOUSE4 || qkey === K_MOUSE5) {
     event.preventDefault();
-    mouse_buttonstate |= 1 << event.button;
+    mouseButtonState |= 1 << event.button;
     keyEvent(qkey, true);
     return;
   }
@@ -1551,8 +1554,8 @@ function handleMouseDown(event: MouseEvent): void {
     _keyDest() === key_menu && !touchMode && !pointerLocked &&
     !keyModalActive()
   ) {
-    IN_MenuMousemove(event, true);
-    mouse_buttonstate |= 1 << event.button;
+    inMenuMousemove(event, true);
+    mouseButtonState |= 1 << event.button;
     keyEvent(qkey, true);
     return;
   }
@@ -1561,11 +1564,11 @@ function handleMouseDown(event: MouseEvent): void {
   const cls = input_port.cls;
   if (_keyDest() === key_menu && event.button === 0) {
     // Get click position relative to the menu surface
-    const rect = IN_GetMenuSurface().getBoundingClientRect();
+    const rect = inGetMenuSurface().getBoundingClientRect();
     const x = event.clientX - rect.left;
     const y = event.clientY - rect.top;
 
-    M_TouchInput(x, y, rect.width, rect.height);
+    mTouchInput(x, y, rect.width, rect.height);
     return;
   }
 
@@ -1574,7 +1577,7 @@ function handleMouseDown(event: MouseEvent): void {
     _keyDest() === key_game && cls !== null && cls.demoplayback &&
     event.button === 0
   ) {
-    M_TouchInput(0, 0, 1, 1); // Coordinates don't matter, just triggers menu toggle
+    mTouchInput(0, 0, 1, 1); // Coordinates don't matter, just triggers menu toggle
     return;
   }
 
@@ -1592,9 +1595,9 @@ function handleMouseDown(event: MouseEvent): void {
 
     if (
       _keyDest() === key_game && (cls === null || !cls.demoplayback) &&
-      !Touch_IsEnabled()
+      !touchIsEnabled()
     ) {
-      Touch_Enable();
+      touchEnable();
       mouseactive = true;
     }
   } else {
@@ -1604,13 +1607,13 @@ function handleMouseDown(event: MouseEvent): void {
     }
   }
 
-  mouse_buttonstate |= 1 << event.button;
+  mouseButtonState |= 1 << event.button;
   keyEvent(qkey, true);
 }
 
 // Bound on window so a button released outside the canvas is still seen
 function handleMouseUp(event: MouseEvent): void {
-  if (!in_initialized) return;
+  if (!inInitialized) return;
   gamepadLastActive = false;
 
   const qkey = mouseButtonToKey(event.button);
@@ -1620,14 +1623,14 @@ function handleMouseUp(event: MouseEvent): void {
   if (qkey === K_MOUSE4 || qkey === K_MOUSE5) event.preventDefault();
 
   const bit = 1 << event.button;
-  if ((mouse_buttonstate & bit) === 0) return; // went down in a menu, or before a clear
+  if ((mouseButtonState & bit) === 0) return; // went down in a menu, or before a clear
 
-  mouse_buttonstate &= ~bit;
+  mouseButtonState &= ~bit;
   keyEvent(qkey, false);
 }
 
 function handleWheel(event: WheelEvent): void {
-  if (!in_initialized) return;
+  if (!inInitialized) return;
   gamepadLastActive = false;
 
   // Stop page scrolling and Ctrl+wheel page zoom
@@ -1650,14 +1653,14 @@ function handlePointerLockChange(): void {
     pointerLockWorked = true;
     mouseactive = true;
   } else {
-    mouseactive = touchMode && Touch_IsEnabled();
+    mouseactive = touchMode && touchIsEnabled();
 
     // Unless we dropped the lock ourselves to switch to touch controls
     // (IN_SetTouchMode has already cleared the keys)
     if (wasLocked && !suppressLockEscape) {
       // Focus moved away from the game (Escape, alt-tab, a browser
       // dialog): nothing may stay held, as on Win32 focus loss
-      IN_ClearAllStates();
+      inClearAllStates();
 
       // Show the menu when pointer lock is lost while in-game
       if (_keyDest() === key_game) {
@@ -1704,9 +1707,9 @@ function handleContextMenu(event: Event): void {
 }
 
 function handleBlur(): void {
-  if (!in_initialized) return;
+  if (!inInitialized) return;
 
-  IN_ClearAllStates();
+  inClearAllStates();
 }
 
 // gl_vidnt.c AppActivate: enable/disable sound on focus gain/loss. The port
@@ -1714,22 +1717,22 @@ function handleBlur(): void {
 // another window is in front but stops when the tab is hidden. C starts
 // sound_active false and unblocks on the first activation, which drives the
 // wave-out snd_blocked to -1; the port starts it true instead.
-let sound_active = true;
+let soundActive = true;
 
-export function IN_SoundActivate(active: boolean): void {
-  if (active === false && sound_active === true) {
-    S_BlockSound();
-    sound_active = false;
-  } else if (active === true && sound_active === false) {
-    S_UnblockSound();
-    sound_active = true;
+export function inSoundActivate(active: boolean): void {
+  if (active === false && soundActive === true) {
+    sBlockSound();
+    soundActive = false;
+  } else if (active === true && soundActive === false) {
+    sUnblockSound();
+    soundActive = true;
   }
 }
 
 // Set by src/core/agent/agent_clock.ts while an agent drives the game
-let in_agent_driven = false;
-export function IN_SetAgentDriven(driven: boolean): void {
-  in_agent_driven = driven;
+let inAgentDriven = false;
+export function inSetAgentDriven(driven: boolean): void {
+  inAgentDriven = driven;
 }
 
 // Web-only deviation: save a single-player game into the reserved autosave
@@ -1738,16 +1741,16 @@ export function IN_SetAgentDriven(driven: boolean): void {
 // refusals as `save` without printing, and writes synchronously. Not while an
 // agent drives the game.
 function handlePageHide(): void {
-  if (in_agent_driven === false) hostAutoSave();
+  if (inAgentDriven === false) hostAutoSave();
 }
 
 function handleVisibilityChange(): void {
-  if (!in_initialized) return;
+  if (!inInitialized) return;
 
   if (document.visibilityState === "hidden") {
     handlePageHide();
 
-    IN_ClearAllStates();
+    inClearAllStates();
 
     // Web-only deviation: a single-player game goes to the menu when the
     // page is hidden (tab switch, app switch, screen lock). In NQ the menu
@@ -1762,7 +1765,7 @@ function handleVisibilityChange(): void {
     if (
       _keyDest() === key_game && server !== null &&
       server.active === true && server.maxClients === 1 &&
-      in_agent_driven === false &&
+      inAgentDriven === false &&
       cls !== null && cls.state === ca_connected && !cls.demoplayback
     ) {
       keyEvent(K_ESCAPE, true);
@@ -1773,17 +1776,17 @@ function handleVisibilityChange(): void {
   // Visible again with the page alive: the game in memory is the live one
   if (document.visibilityState !== "hidden") hostAutosaveVisible();
 
-  IN_SoundActivate(document.visibilityState !== "hidden");
+  inSoundActivate(document.visibilityState !== "hidden");
 }
 
-function IN_InitTouch(): void {
+function inInitTouch(): void {
   // Always append touch UI to document.body for consistent positioning
-  Touch_Init(document.body);
-  Touch_SetMenuCallback(M_TouchInput, IN_GetMenuSurface);
+  touchInit(document.body);
+  touchSetMenuCallback(mTouchInput, inGetMenuSurface);
 }
 
 /** Switch between touch controls and mouse/pointer-lock controls. */
-function IN_SetTouchMode(on: boolean): void {
+function inSetTouchMode(on: boolean): void {
   if (on === touchMode) return;
 
   touchMode = on;
@@ -1793,61 +1796,61 @@ function IN_SetTouchMode(on: boolean): void {
     // what the mouse held now: the lock change arrives later, when a
     // finger may already be on the touch controls.
     if (pointerLocked && typeof document.exitPointerLock === "function") {
-      IN_ClearAllStates();
+      inClearAllStates();
       suppressLockEscape = true;
       document.exitPointerLock();
     }
 
-    IN_InitTouch();
+    inInitTouch();
 
     // IN_UpdateTouch shows the right overlay on the next frame
   } else {
-    if (Touch_IsEnabled()) Touch_Disable();
-    Touch_HideMenu();
-    Touch_HideSysBar();
+    if (touchIsEnabled()) touchDisable();
+    touchHideMenu();
+    touchHideSysBar();
     mouseactive = pointerLocked;
   }
 }
 
 // Decide touch vs mouse per input event (IN-2)
 function handlePointerDown(event: PointerEvent): void {
-  if (!in_initialized) return;
+  if (!inInitialized) return;
 
   if (event.pointerType === "touch" || event.pointerType === "pen") {
     gamepadHidTouch = false;
     gamepadLastActive = false;
-    IN_SetTouchMode(true);
+    inSetTouchMode(true);
   } else if (event.pointerType === "mouse") {
-    IN_SetTouchMode(false);
+    inSetTouchMode(false);
   }
 }
 
 function handlePointerMove(event: PointerEvent): void {
-  if (!in_initialized || !touchMode) return;
+  if (!inInitialized || !touchMode) return;
 
   if (event.pointerType === "mouse" && (event.movementX || event.movementY)) {
-    IN_SetTouchMode(false);
+    inSetTouchMode(false);
   }
 }
 
 function handleTouchStart(event: TouchEvent): void {
-  if (!in_initialized) return;
+  if (!inInitialized) return;
 
   // Unlock audio on first user gesture
-  S_UnlockAudio();
+  sUnlockAudio();
 
   // During demo playback, tap to show menu
   const cls = input_port.cls;
   if (_keyDest() === key_game && cls !== null && cls.demoplayback) {
     event.preventDefault();
-    M_TouchInput(0, 0, 1, 1); // Coordinates don't matter, just triggers menu toggle
+    mTouchInput(0, 0, 1, 1); // Coordinates don't matter, just triggers menu toggle
   }
 }
 
 // touchend is a user activation (touchstart is not in Chrome), so request
 // fullscreen here. Only when actually playing a map.
 function handleTouchEnd(): void {
-  if (!in_initialized) return;
+  if (!inInitialized) return;
 
   const cls = input_port.cls;
   if (
@@ -1861,7 +1864,8 @@ function handleTouchEnd(): void {
 
 // PUBLIC API (matching in_win.c interface)
 
-export function IN_Init(element?: HTMLElement | null): void {
+/** @see WinQuake/in_win.c IN_Init */
+export function inInit(element?: HTMLElement | null): void {
   targetElement = element ?? document.body;
   eventWindow = typeof window !== "undefined" ? window : targetElement;
 
@@ -1946,14 +1950,14 @@ export function IN_Init(element?: HTMLElement | null): void {
   cvarRegisterVariable(joy_enable);
   cvarRegisterVariable(xr_snapturn);
   cvarRegisterVariable(xr_turnspeed);
-  Touch_RegisterCvars();
+  touchRegisterCvars();
   cvarRegisterVariable(in_rawmouse);
 
   // Register commands
-  cmdAddCommand("force_centerview", IN_ForceCenterView);
-  cmdAddCommand("+altmodifier", IN_JoyAltModifierDown);
-  cmdAddCommand("-altmodifier", IN_JoyAltModifierUp);
-  TE_Init(); // touch_editlayout, touch_layout (web-only)
+  cmdAddCommand("force_centerview", inForceCenterView);
+  cmdAddCommand("+altmodifier", inJoyAltModifierDown);
+  cmdAddCommand("-altmodifier", inJoyAltModifierUp);
+  teInit(); // touch_editlayout, touch_layout (web-only)
 
   // Set up event listeners
   document.addEventListener("keydown", handleKeyDown);
@@ -1995,13 +1999,13 @@ export function IN_Init(element?: HTMLElement | null): void {
   backGuardArmed = false;
   lastEscapeTime = -Infinity;
   eventWindow.addEventListener("popstate", handlePopState);
-  document.addEventListener("keydown", IN_ArmBackGuard, true);
-  document.addEventListener("mousedown", IN_ArmBackGuard, true);
-  document.addEventListener("touchend", IN_ArmBackGuard, true);
+  document.addEventListener("keydown", inArmBackGuard, true);
+  document.addEventListener("mousedown", inArmBackGuard, true);
+  document.addEventListener("touchend", inArmBackGuard, true);
   // Web-only: Chrome counts a touch as a user gesture only when the finger
   // lifts, so the unlocks on touchstart and pointerdown can't start audio on
   // the first tap.
-  document.addEventListener("touchend", S_UnlockAudio, true);
+  document.addEventListener("touchend", sUnlockAudio, true);
 
   // Initialize touch controls. Start in touch mode only on touch-first
   // devices; touchscreen laptops start with the mouse and switch on touch.
@@ -2009,30 +2013,31 @@ export function IN_Init(element?: HTMLElement | null): void {
     (navigator.userAgent ?? "") :
     "";
   isQuest = /OculusBrowser|Quest/i.test(ua);
-  const touchCapable = Touch_IsTouchCapable();
-  touchMode = Touch_IsMobile();
+  const touchCapable = touchIsTouchCapable();
+  touchMode = touchIsMobile();
 
   if (touchCapable || touchMode) {
-    IN_InitTouch();
+    inInitTouch();
     if (touchMode) {
       conPrintf("Mobile device detected - touch controls available\n");
     }
   }
 
-  XR_SetSessionEndCallback(IN_XR_ReleaseAll);
+  xrSetSessionEndCallback(inXRReleaseAll);
 
-  in_initialized = true;
+  inInitialized = true;
 
   // a page opened in a background tab starts blocked
   if (document.visibilityState === "hidden") {
-    IN_SoundActivate(false);
+    inSoundActivate(false);
   }
 
   conPrintf("Browser input initialized\n");
 }
 
-export function IN_Shutdown(): void {
-  if (!in_initialized) return;
+/** @see WinQuake/in_win.c IN_Shutdown */
+export function inShutdown(): void {
+  if (!inInitialized) return;
 
   document.removeEventListener("keydown", handleKeyDown);
   document.removeEventListener("keyup", handleKeyUp);
@@ -2052,10 +2057,10 @@ export function IN_Shutdown(): void {
     eventWindow.removeEventListener("popstate", handlePopState);
   }
 
-  document.removeEventListener("keydown", IN_ArmBackGuard, true);
-  document.removeEventListener("mousedown", IN_ArmBackGuard, true);
-  document.removeEventListener("touchend", IN_ArmBackGuard, true);
-  document.removeEventListener("touchend", S_UnlockAudio, true);
+  document.removeEventListener("keydown", inArmBackGuard, true);
+  document.removeEventListener("mousedown", inArmBackGuard, true);
+  document.removeEventListener("touchend", inArmBackGuard, true);
+  document.removeEventListener("touchend", sUnlockAudio, true);
 
   document.removeEventListener("pointerlockchange", handlePointerLockChange);
   document.removeEventListener("pointerlockerror", handlePointerLockError);
@@ -2070,10 +2075,10 @@ export function IN_Shutdown(): void {
     document.exitPointerLock();
   }
 
-  XR_SetSessionEndCallback(null);
+  xrSetSessionEndCallback(null);
 
   mouseactive = false;
-  in_initialized = false;
+  inInitialized = false;
   rawMouseRequest = null;
   rawLockErrorsToSkip = 0;
   updateKeyboardLock();
@@ -2083,9 +2088,10 @@ export function IN_Shutdown(): void {
  * in_win.c reads joystick buttons here. The browser port polls XR controller
  * or gamepad buttons, which must work in menus and on the title console too
  * (IN_Move only runs once signed on).
+ * @see WinQuake/in_win.c IN_Commands
  */
-export function IN_Commands(): void {
-  if (!in_initialized) return;
+export function inCommands(): void {
+  if (!inInitialized) return;
 
   // Ironwail IN_DeactivateForMenu: free the cursor while a menu is up, so
   // it can point at menu items. The menu requests the lock again when it
@@ -2100,21 +2106,21 @@ export function IN_Commands(): void {
   }
 
   if (isXRActive()) {
-    XR_PollInput();
-    XR_UpdateHUD();
-    IN_XR_Buttons();
+    xrPollInput();
+    xrUpdateHUD();
+    inXRButtons();
   } else {
-    GP_PollButtons();
+    gpPollButtons();
   }
 
-  GP_UpdateRumble();
+  gpUpdateRumble();
 }
 
 // IN_XR_KeyEdge
 //
 // Press quakeKey when the button goes down; release the key that was pressed
 // when it goes up.
-function IN_XR_KeyHeldByOther(slot: string, quakeKey: number): boolean {
+function inXRKeyHeldByOther(slot: string, quakeKey: number): boolean {
   for (const other in _xrKeys) {
     if (other !== slot && _xrKeys[other] === quakeKey) return true;
   }
@@ -2122,22 +2128,22 @@ function IN_XR_KeyHeldByOther(slot: string, quakeKey: number): boolean {
   return false;
 }
 
-function IN_XR_KeyEdge(slot: string, isDown: boolean, quakeKey: number): void {
+function inXRKeyEdge(slot: string, isDown: boolean, quakeKey: number): void {
   const held = _xrKeys[slot];
 
   if (isDown && held === 0) {
     _xrKeys[slot] = quakeKey !== 0 ? quakeKey : -1;
-    if (quakeKey !== 0 && !IN_XR_KeyHeldByOther(slot, quakeKey)) {
+    if (quakeKey !== 0 && !inXRKeyHeldByOther(slot, quakeKey)) {
       keyEvent(quakeKey, true);
     }
   } else if (!isDown && held !== 0) {
     _xrKeys[slot] = 0;
-    if (held > 0 && !IN_XR_KeyHeldByOther(slot, held)) keyEvent(held, false);
+    if (held > 0 && !inXRKeyHeldByOther(slot, held)) keyEvent(held, false);
   }
 }
 
 // Stick direction as a button, with hysteresis
-function IN_XR_StickDown(slot: string, value: number): boolean {
+function inXRStickDown(slot: string, value: number): boolean {
   return _xrKeys[slot] !== 0 ? value > 0.3 : value > 0.6;
 }
 
@@ -2149,7 +2155,7 @@ function IN_XR_StickDown(slot: string, value: number): boolean {
  * Console: B / Y opens the menu.
  * Exported for tests; IN_Commands calls it while XR is active.
  */
-export function IN_XR_Buttons(): void {
+export function inXRButtons(): void {
   const cls = input_port.cls;
   const inGame = _keyDest() === key_game && (cls === null || !cls.demoplayback);
   const inMenu = _keyDest() === key_menu;
@@ -2162,11 +2168,11 @@ export function IN_XR_Buttons(): void {
   if (inMenu) selectKey = K_ENTER;
   else if (inDemo) selectKey = K_ESCAPE;
 
-  IN_XR_KeyEdge("rightTrigger", rightDown, inGame ? K_MOUSE1 : selectKey);
-  IN_XR_KeyEdge("leftTrigger", leftDown, inGame ? K_SPACE : selectKey);
-  IN_XR_KeyEdge("a", xrInput.buttonA, inGame ? K_SPACE : selectKey);
-  IN_XR_KeyEdge("b", xrInput.buttonB, inGame ? 0 : K_ESCAPE);
-  IN_XR_KeyEdge("y", xrInput.buttonY, K_ESCAPE);
+  inXRKeyEdge("rightTrigger", rightDown, inGame ? K_MOUSE1 : selectKey);
+  inXRKeyEdge("leftTrigger", leftDown, inGame ? K_SPACE : selectKey);
+  inXRKeyEdge("a", xrInput.buttonA, inGame ? K_SPACE : selectKey);
+  inXRKeyEdge("b", xrInput.buttonB, inGame ? 0 : K_ESCAPE);
+  inXRKeyEdge("y", xrInput.buttonY, K_ESCAPE);
 
   // Weapon switch: impulse 10 / 12 (cycle next / previous)
   if (inGame && xrInput.buttonB && !_xrWeaponNext) cbufAddText("impulse 10\n");
@@ -2188,22 +2194,22 @@ export function IN_XR_Buttons(): void {
   const sy = Math.abs(xrInput.moveY) > Math.abs(xrInput.lookY) ?
     xrInput.moveY :
     xrInput.lookY;
-  IN_XR_KeyEdge("up", inMenu && IN_XR_StickDown("up", -sy), K_UPARROW);
-  IN_XR_KeyEdge("down", inMenu && IN_XR_StickDown("down", sy), K_DOWNARROW);
-  IN_XR_KeyEdge("left", inMenu && IN_XR_StickDown("left", -sx), K_LEFTARROW);
-  IN_XR_KeyEdge("right", inMenu && IN_XR_StickDown("right", sx), K_RIGHTARROW);
+  inXRKeyEdge("up", inMenu && inXRStickDown("up", -sy), K_UPARROW);
+  inXRKeyEdge("down", inMenu && inXRStickDown("down", sy), K_DOWNARROW);
+  inXRKeyEdge("left", inMenu && inXRStickDown("left", -sx), K_LEFTARROW);
+  inXRKeyEdge("right", inMenu && inXRStickDown("right", sx), K_RIGHTARROW);
 }
 
 /**
  * Release everything the XR controllers hold. Called when the XR session ends
  * (webxr.ts) and on focus loss.
  */
-function IN_XR_ReleaseAll(sendKeyUps: boolean = true): void {
+function inXRReleaseAll(sendKeyUps: boolean = true): void {
   for (const slot in _xrKeys) {
     const held = _xrKeys[slot];
     if (held !== 0) {
       _xrKeys[slot] = 0;
-      if (sendKeyUps && held > 0 && !IN_XR_KeyHeldByOther(slot, held)) {
+      if (sendKeyUps && held > 0 && !inXRKeyHeldByOther(slot, held)) {
         keyEvent(held, false);
       }
     }
@@ -2219,7 +2225,7 @@ function IN_XR_ReleaseAll(sendKeyUps: boolean = true): void {
   _xrSnapArmed = true;
 }
 
-function IN_ForceCenterView(): void {
+function inForceCenterView(): void {
   // cl.viewangles[PITCH] = 0 -- set by the caller
   // In browser, we just need to reset accumulated mouse
 }
@@ -2227,48 +2233,50 @@ function IN_ForceCenterView(): void {
 /**
  * Called every frame to get mouse movement.
  * Returns accumulated movement since last call.
+ * @see WinQuake/in_win.c IN_MouseMove
  */
-export function IN_MouseMove(): { mx: number; my: number } {
+export function inMouseMove(): { mx: number; my: number } {
   if (!mouseactive) {
     _mouseMove.mx = 0;
     _mouseMove.my = 0;
     return _mouseMove;
   }
 
-  const currentMx = mx_accum;
-  const currentMy = my_accum;
+  const currentMx = mxAccum;
+  const currentMy = myAccum;
 
-  mx_accum = 0;
-  my_accum = 0;
+  mxAccum = 0;
+  myAccum = 0;
 
   if (m_filter.value !== 0) {
     // average with last frame for smoothing
-    mouse_x = (currentMx + old_mouse_x) * 0.5;
-    mouse_y = (currentMy + old_mouse_y) * 0.5;
+    mouseX = (currentMx + oldMouseX) * 0.5;
+    mouseY = (currentMy + oldMouseY) * 0.5;
   } else {
-    mouse_x = currentMx;
-    mouse_y = currentMy;
+    mouseX = currentMx;
+    mouseY = currentMy;
   }
 
-  old_mouse_x = currentMx;
-  old_mouse_y = currentMy;
+  oldMouseX = currentMx;
+  oldMouseY = currentMy;
 
   // Ironwail in_sdl.c IN_MouseMove: slower while zoomed
-  const sens = sensitivity.value * SCR_FovScale();
-  mouse_x *= sens;
-  mouse_y *= sens;
+  const sens = sensitivity.value * scrFovScale();
+  mouseX *= sens;
+  mouseY *= sens;
 
-  _mouseMove.mx = mouse_x;
-  _mouseMove.my = mouse_y;
+  _mouseMove.mx = mouseX;
+  _mouseMove.my = mouseY;
   return _mouseMove;
 }
 
 /**
  * Process all input movement for the current frame.
  * In the original, this called IN_MouseMove and IN_JoyMove.
+ * @see WinQuake/in_win.c IN_Move
  */
-export function IN_Move(cmd: MoveCmd | null | undefined): void {
-  const mouseMove = IN_MouseMove();
+export function inMove(cmd: MoveCmd | null | undefined): void {
+  const mouseMove = inMouseMove();
   const mx = mouseMove.mx;
   const my = mouseMove.my;
 
@@ -2280,13 +2288,13 @@ export function IN_Move(cmd: MoveCmd | null | undefined): void {
   // ("Invert Mouse") inverts it too.
   const cl = input_port.cl;
   const cls = input_port.cls;
-  if (Touch_IsEnabled()) {
-    const touchLook = Touch_GetLookDelta();
+  if (touchIsEnabled()) {
+    const touchLook = touchGetLookDelta();
 
     if ((touchLook.yaw !== 0 || touchLook.pitch !== 0) && cl !== null) {
       // Slower while zoomed, as Ironwail scales mouse and gyro look
       // (IN_FovScale); sticks aren't scaled there either
-      const fovscale = SCR_FovScale();
+      const fovscale = scrFovScale();
       cl.viewangles[YAW] += touchLook.yaw * fovscale;
 
       cl.viewangles[PITCH] +=
@@ -2300,7 +2308,7 @@ export function IN_Move(cmd: MoveCmd | null | undefined): void {
     // capped at the server's maxspeed: the server clamps past it anyway,
     // so capping keeps the whole throw useful with Always Run (web-only;
     // the C has no touch stick).
-    const touchMove = Touch_GetMoveInput();
+    const touchMove = touchGetMoveInput();
     const key = cl_movespeedkey.value;
     const maxspeed = movevars.maxspeed > 0 ? movevars.maxspeed : Infinity;
     const forwardspeed = touchMove.forward >= 0 ?
@@ -2342,15 +2350,15 @@ export function IN_Move(cmd: MoveCmd | null | undefined): void {
   // handled there). Only while actually playing.
   if (isXRActive()) {
     if (_keyDest() === key_game && (cls === null || !cls.demoplayback)) {
-      IN_XR_Move(cmd);
+      inXRMove(cmd);
     }
   } else {
     // Standard Gamepad API input (non-XR)
-    GP_PollSticks(cmd);
+    gpPollSticks(cmd);
   }
 }
 
-function IN_XR_Move(cmd: MoveCmd): void {
+function inXRMove(cmd: MoveCmd): void {
   const cl = input_port.cl;
   // Left thumbstick → movement
   // Apply deadzone to avoid drift
@@ -2384,14 +2392,14 @@ function IN_XR_Move(cmd: MoveCmd): void {
  * Request pointer lock from a user gesture context (e.g. menu selection).
  * Only applies with mouse controls; touch mode uses fullscreen instead.
  */
-export function IN_RequestPointerLock(): void {
+export function inRequestPointerLock(): void {
   if (!touchMode) {
     requestPointerLock();
   }
 }
 
 /** Returns true while touch controls are in use */
-export function IN_IsMobile(): boolean {
+export function inIsMobile(): boolean {
   return touchMode;
 }
 
@@ -2399,12 +2407,12 @@ export function IN_IsMobile(): boolean {
  * Update touch control state based on key_dest, and apply the aim assist
  * level (in every input mode). Should be called each frame.
  */
-export function IN_UpdateTouch(): void {
-  Touch_AimAssistFrame();
+export function inUpdateTouch(): void {
+  touchAimAssistFrame();
 
   if (!touchMode) return;
 
-  Touch_Frame();
+  touchFrame();
 
   // A new game starts with the touch overlay, even if a pad hid it last time
   const cls = input_port.cls;
@@ -2413,12 +2421,12 @@ export function IN_UpdateTouch(): void {
   if (_keyDest() === key_menu || keyModalActive()) {
     // In menu, or a yes/no prompt over the game (sv_autoload 1), which is
     // answered by tapping it - hide game controls, show menu controls
-    if (Touch_IsEnabled()) {
-      Touch_Disable();
+    if (touchIsEnabled()) {
+      touchDisable();
       mouseactive = false;
     }
 
-    Touch_ShowMenu();
+    touchShowMenu();
   } else if (
     _keyDest() === key_game && cls !== null && cls.state === ca_connected &&
     !cls.demoplayback
@@ -2426,39 +2434,39 @@ export function IN_UpdateTouch(): void {
     // In game (not demo, actually connected) - show game controls, hide menu controls
     // unless a gamepad took over (gamepadHidTouch)
     if (gamepadHidTouch) {
-      if (Touch_IsEnabled()) {
-        Touch_Disable();
+      if (touchIsEnabled()) {
+        touchDisable();
         mouseactive = false;
       }
-    } else if (!Touch_IsEnabled()) {
-      Touch_Enable();
+    } else if (!touchIsEnabled()) {
+      touchEnable();
       mouseactive = true;
     }
 
-    Touch_HideMenu();
+    touchHideMenu();
   } else if (_keyDest() === key_game && cls !== null && cls.demoplayback) {
     // Demo playback - hide game controls, show menu overlay
     // Tapping calls M_TouchInput, which toggles the menu directly
-    if (Touch_IsEnabled()) {
-      Touch_Disable();
+    if (touchIsEnabled()) {
+      touchDisable();
       mouseactive = false;
     }
 
-    Touch_ShowMenu();
+    touchShowMenu();
   } else {
     // Console or chat - hide the game controls, keep Back and the
     // on-screen keyboard button (there is no other way out or to type)
-    if (Touch_IsEnabled()) {
-      Touch_Disable();
+    if (touchIsEnabled()) {
+      touchDisable();
       mouseactive = false;
     }
 
-    Touch_HideMenu();
-    Touch_ShowSysBar();
+    touchHideMenu();
+    touchShowSysBar();
   }
 }
 
 INPUT_RegisterDriver({
-  move: IN_Move,
-  setAgentDriven: IN_SetAgentDriven,
+  move: inMove,
+  setAgentDriven: inSetAgentDriven,
 });

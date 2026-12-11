@@ -3,11 +3,11 @@
 
 import { assertEqual, assertNear } from "../../support/assert.js";
 import {
-  VID_FrameMode,
-  VID_StartFrameLoop,
-  VID_StopFrameLoop,
-  VID_UncappedInterval,
-  VID_UncappedNext,
+  vidFrameMode,
+  vidStartFrameLoop,
+  vidStopFrameLoop,
+  vidUncappedInterval,
+  vidUncappedNext,
   VSYNC_RAF,
   VSYNC_UNCAPPED,
 } from "../../../src/platform/browser/vid_vsync.ts";
@@ -18,46 +18,46 @@ await import("../../../src/render/gl_rsurf.ts");
 const { dynresHeld } = await import("../../../src/render/vid_dynres.ts");
 
 Deno.test("vid_vsync: the uncapped loop only with 0, visible and outside XR", () => {
-  assertEqual(VID_FrameMode(0, false, false), VSYNC_UNCAPPED, "0, visible");
-  assertEqual(VID_FrameMode(1, false, false), VSYNC_RAF, "1");
+  assertEqual(vidFrameMode(0, false, false), VSYNC_UNCAPPED, "0, visible");
+  assertEqual(vidFrameMode(1, false, false), VSYNC_RAF, "1");
   // Ironwail's swap intervals and adaptive vsync all mean on
-  assertEqual(VID_FrameMode(2, false, false), VSYNC_RAF, "interval 2");
-  assertEqual(VID_FrameMode(-1, false, false), VSYNC_RAF, "adaptive");
-  assertEqual(VID_FrameMode(0, true, false), VSYNC_RAF, "hidden tab");
-  assertEqual(VID_FrameMode(0, false, true), VSYNC_RAF, "WebXR session");
-  assertEqual(VID_FrameMode(0, true, true), VSYNC_RAF, "hidden and XR");
+  assertEqual(vidFrameMode(2, false, false), VSYNC_RAF, "interval 2");
+  assertEqual(vidFrameMode(-1, false, false), VSYNC_RAF, "adaptive");
+  assertEqual(vidFrameMode(0, true, false), VSYNC_RAF, "hidden tab");
+  assertEqual(vidFrameMode(0, false, true), VSYNC_RAF, "WebXR session");
+  assertEqual(vidFrameMode(0, true, true), VSYNC_RAF, "hidden and XR");
 });
 
 Deno.test("vid_vsync: uncapped frames are paced by host_maxfps", () => {
-  assertNear(VID_UncappedInterval(250, false), 4, 1e-9, "250 fps");
-  assertNear(VID_UncappedInterval(120, false), 1000 / 120, 1e-9, "120 fps");
-  assertNear(VID_UncappedInterval(60, false), 1000 / 60, 1e-9, "60 fps");
+  assertNear(vidUncappedInterval(250, false), 4, 1e-9, "250 fps");
+  assertNear(vidUncappedInterval(120, false), 1000 / 120, 1e-9, "120 fps");
+  assertNear(vidUncappedInterval(60, false), 1000 / 60, 1e-9, "60 fps");
   // 0 (no cap) and caps above it stop at 1000 fps, as host.ts does
-  assertNear(VID_UncappedInterval(0, false), 1, 1e-9, "no cap");
-  assertNear(VID_UncappedInterval(5000, false), 1, 1e-9, "over 1000");
+  assertNear(vidUncappedInterval(0, false), 1, 1e-9, "no cap");
+  assertNear(vidUncappedInterval(5000, false), 1, 1e-9, "over 1000");
   // a timedemo runs as fast as it can, as in _Host_FilterTime
-  assertEqual(VID_UncappedInterval(250, true), 0, "timedemo");
-  assertEqual(VID_UncappedInterval(0, true), 0, "timedemo, no cap");
+  assertEqual(vidUncappedInterval(250, true), 0, "timedemo");
+  assertEqual(vidUncappedInterval(0, true), 0, "timedemo, no cap");
 });
 
 Deno.test("vid_vsync: the schedule makes up for late timers and resets after a hitch", () => {
   // on time: one interval on
-  assertEqual(VID_UncappedNext(100, 100, 4), 104, "on time");
+  assertEqual(vidUncappedNext(100, 100, 4), 104, "on time");
   // 1.5 ms late: the next is still due on the grid, so it comes sooner
-  assertEqual(VID_UncappedNext(100, 101.5, 4), 104, "a little late");
+  assertEqual(vidUncappedNext(100, 101.5, 4), 104, "a little late");
   // more than an interval behind: start again from now
-  assertEqual(VID_UncappedNext(100, 110, 4), 114, "a hitch");
+  assertEqual(vidUncappedNext(100, 110, 4), 114, "a hitch");
   // the loop starts with nothing due
-  assertEqual(VID_UncappedNext(0, 5000, 4), 5004, "first frame");
+  assertEqual(vidUncappedNext(0, 5000, 4), 5004, "first frame");
   // a timedemo (interval 0) is always due
-  assertEqual(VID_UncappedNext(5000, 5003, 0), 5003, "timedemo");
+  assertEqual(vidUncappedNext(5000, 5003, 0), 5003, "timedemo");
 
   // 1000 frames whose timers each fire 0.7 ms late still average 250 fps
   let due = 0;
   let now = 1000;
   let first = 0;
   for (let i = 0; i < 1000; i++) {
-    due = VID_UncappedNext(due, now, 4);
+    due = vidUncappedNext(due, now, 4);
     if (i === 0) first = now;
     now = Math.max(now + 0.2, due + 0.7); // the frame, then a late wake
   }
@@ -114,7 +114,7 @@ Deno.test("vid_vsync: the frame loop switches between animation frames and the u
   }
 
   try {
-    VID_StartFrameLoop(renderer, frame, () => 0);
+    vidStartFrameLoop(renderer, frame, () => 0);
     assertEqual(typeof renderer.loop, "function", "animation loop set");
 
     // vid_vsync 1: each animation frame is a frame
@@ -176,7 +176,7 @@ Deno.test("vid_vsync: the frame loop switches between animation frames and the u
     assertEqual(stamps[stamps.length - 1], 700, "animation frames again");
   } finally {
     vid_vsync.value = oldVsync;
-    VID_StopFrameLoop();
+    vidStopFrameLoop();
     if (hadDocument) globalThis.document = oldDocument;
     else delete globalThis.document;
   }

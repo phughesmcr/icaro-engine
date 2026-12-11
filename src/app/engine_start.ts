@@ -21,8 +21,8 @@ import {
 import { clHostRegister } from "../core/client/cl_host.ts";
 import { hostSetGameSwitcher } from "../core/host/host_cmd.ts";
 import {
-  URLCfg_GameSwitchSearch,
-  URLCfg_LobbyPrompt,
+  urlCfgGameSwitchSearch,
+  urlCfgLobbyPrompt,
 } from "../platform/browser/url_config.ts";
 import { game_client_state } from "../core/game/game_client.ts";
 import type { ClientPic } from "../core/game/game_module.ts";
@@ -65,11 +65,11 @@ import {
   STAT_TOTALSECRETS,
 } from "../core/common/engine_defs.ts";
 import {
-  A11y_CenterPrint,
-  A11y_Frame,
-  A11y_Init,
-  A11y_Prompt,
-  A11y_ServerPrint,
+  a11yCenterPrint,
+  a11yFrame,
+  a11yInit,
+  a11yPrompt,
+  a11yServerPrint,
 } from "../platform/browser/a11y_mirror.ts";
 import type { A11yGame } from "../platform/browser/a11y_mirror.ts";
 import { cbufAddText } from "../core/console/cmd.ts";
@@ -84,45 +84,45 @@ import { cl, cls } from "../core/client/client.ts";
 import { sv } from "../core/server/server.ts";
 import { R_CreateBrowserRenderer } from "./render_browser.ts";
 import {
-  VID_Init,
-  VID_SetRendererOverride,
-  VID_Shutdown,
+  vidInit,
+  vidSetRendererOverride,
+  vidShutdown,
 } from "../platform/browser/vid.ts";
 import {
-  VID_StartFrameLoop,
-  VID_UncappedInterval,
+  vidStartFrameLoop,
+  vidUncappedInterval,
 } from "../platform/browser/vid_vsync.ts";
 import {
   Draw_CachePicFromPNG,
   Draw_GetOverlayCanvas,
 } from "../core/draw/gl_draw.ts";
 import "../platform/browser/gl_contextloss.ts";
-import { isXRActive, XR_Init } from "../platform/browser/webxr.ts";
+import { isXRActive, xrInit } from "../platform/browser/webxr.ts";
 import {
-  IN_Commands,
-  IN_Init,
-  IN_RequestPointerLock,
-  IN_Shutdown,
-  IN_UpdateTouch,
+  inCommands,
+  inInit,
+  inRequestPointerLock,
+  inShutdown,
+  inUpdateTouch,
 } from "../platform/browser/in_web.ts";
-import { RTCLobby_ServerShutdown } from "../platform/browser/net/net_rtclobby.ts";
+import { rtcLobbyServerShutdown } from "../platform/browser/net/net_rtclobby.ts";
 import {
-  Autosave_Consume,
-  Autosave_OfferDecision,
-  Autosave_ReadMeta,
   AUTOSAVE_SLOT,
-  Autosave_WriteMeta,
+  autosaveConsume,
+  autosaveOfferDecision,
+  autosaveReadMeta,
+  autosaveWriteMeta,
 } from "../platform/browser/autosave.ts";
-import { HostHidden_Init } from "../platform/browser/host_hidden.ts";
-import { UD_Init, UD_MountPaks } from "../platform/browser/userdata.ts";
-import { webmcp, WebMCP_Sync } from "../platform/browser/webmcp.ts";
-import type { WebMCP_Api } from "../platform/browser/webmcp.ts";
+import { hostHiddenInit } from "../platform/browser/host_hidden.ts";
+import { udInit, udMountPaks } from "../platform/browser/userdata.ts";
+import { webmcp, webMcpSync } from "../platform/browser/webmcp.ts";
+import type { WebMCPApi } from "../platform/browser/webmcp.ts";
 import {
-  CDAudio_Init,
-  CDAudio_SetTrackURLProvider,
-  CDAudio_Shutdown,
-  CDAudio_TrackURLs,
-  CDAudio_Update,
+  cdAudioInit,
+  cdAudioSetTrackURLProvider,
+  cdAudioShutdown,
+  cdAudioTrackURLs,
+  cdAudioUpdate,
 } from "../platform/browser/audio/cd_audio.ts";
 import {
   Agent_Attach,
@@ -153,7 +153,7 @@ import {
 import { d_8to24table, vid, vid_state } from "../platform/vid_state.ts";
 import type { RendererLike } from "../platform/vid_state.ts";
 import type { DesktopSessionConfig } from "../platform/desktop/adapter.ts";
-import type { URLCfg_Config } from "../platform/browser/url_config.ts";
+import type { URLCfgConfig } from "../platform/browser/url_config.ts";
 
 declare global {
   interface Window {
@@ -173,7 +173,7 @@ export interface Engine_StartArgs {
   /** what Desktop_Init returned (null in a standard browser tab) */
   desktop: DesktopSessionConfig | null;
   /** URLCfg_Parse's result */
-  urlCfg: URLCfg_Config;
+  urlCfg: URLCfgConfig;
   /** the page's URLSearchParams */
   urlParams: URLSearchParams;
   /** the content base the intro page chose */
@@ -209,7 +209,7 @@ export function Engine_IsPlaying(): boolean {
 function WebMCP_Frame() {
   // WebMCP checks goto's pos only for its length, so its type is looser than
   // Agent_Goto's; any page script can pass window.icaro.goto the same
-  const result = WebMCP_Sync(window.icaro as WebMCP_Api, webmcp.value !== 0);
+  const result = webMcpSync(window.icaro as WebMCPApi, webmcp.value !== 0);
   if (result === null) return;
   if (result.enabled === false) {
     conPrintf("WebMCP: %d agent tools removed\n", result.registered);
@@ -257,11 +257,11 @@ const a11ySources = {
 // The screen reader's view of the game and menus. Set up before the first
 // frame, so its live regions are in the page before anything is said
 function A11y_Start() {
-  A11y_Init(a11ySources);
+  a11yInit(a11ySources);
   SCR_SetA11yHook((str, prompt) =>
-    prompt ? A11y_Prompt(str) : A11y_CenterPrint(str)
+    prompt ? a11yPrompt(str) : a11yCenterPrint(str)
   );
-  clSetPrintHook(A11y_ServerPrint);
+  clSetPrintHook(a11yServerPrint);
 }
 
 /**
@@ -346,7 +346,7 @@ export async function Engine_Start(
   { desktop, urlCfg, urlParams, base, basedir, id1dir, argv }: Engine_StartArgs,
 ): Promise<void> {
   if (desktop !== null && desktop.renderer !== null) {
-    VID_SetRendererOverride(desktop.renderer);
+    vidSetRendererOverride(desktop.renderer);
   }
 
   // Time since navigation (module download and parse) is this mark's start
@@ -385,7 +385,7 @@ export async function Engine_Start(
   // rerelease), copied into this browser's storage from the Game data
   // panel, load in place of the URL the game would fetch: the site serves
   // no pak of id's (see src/platform/browser/userdata.ts)
-  await UD_MountPaks();
+  await udMountPaks();
   Perf_Mark("paks-start");
 
   // Icaro's own files, below every game's (a missing one only warns)
@@ -453,7 +453,7 @@ export async function Engine_Start(
   // BGM_PlayCDtrack), looked up in the game directory first, then in
   // id1's (static/, or static/rerelease/id1)
   const musicDirs = [...gameDirs, id1dir];
-  CDAudio_SetTrackURLProvider((track) => CDAudio_TrackURLs(track, musicDirs));
+  cdAudioSetTrackURLProvider((track) => cdAudioTrackURLs(track, musicDirs));
 
   // docs/design/server-worker.md: host_serverworker 1 (or ?serverworker=1)
   // runs the local server in a Worker that mounts what this page did.
@@ -506,24 +506,24 @@ export async function Engine_Start(
     // The game's client half: its menus, HUD and temp entities
     game: clientGame,
     getPaletteTable: () => d_8to24table,
-    VID_Init,
-    VID_Shutdown,
-    IN_Init,
-    IN_Commands,
-    IN_UpdateTouch,
-    IN_RequestPointerLock,
-    IN_Shutdown,
-    CDAudio_Init,
-    CDAudio_Update,
-    CDAudio_Shutdown,
+    vidInit,
+    vidShutdown,
+    inInit,
+    inCommands,
+    inUpdateTouch,
+    inRequestPointerLock,
+    inShutdown,
+    cdAudioInit,
+    cdAudioUpdate,
+    cdAudioShutdown,
     isXRActive,
-    RTCLobby_ServerShutdown,
+    rtcLobbyServerShutdown,
     autosave: {
-      Autosave_Consume,
-      Autosave_OfferDecision,
-      Autosave_ReadMeta,
+      autosaveConsume,
+      autosaveOfferDecision,
+      autosaveReadMeta,
       AUTOSAVE_SLOT,
-      Autosave_WriteMeta,
+      autosaveWriteMeta,
     },
   });
 
@@ -531,7 +531,7 @@ export async function Engine_Start(
   // its command line, not the URL, picks the game (main.ts).
   if (desktop === null) {
     hostSetGameSwitcher((dirs) => {
-      location.assign(URLCfg_GameSwitchSearch(location.search, base, dirs));
+      location.assign(urlCfgGameSwitchSearch(location.search, base, dirs));
     });
   }
 
@@ -546,7 +546,7 @@ export async function Engine_Start(
     conPrintf("The server runs on the page: %s\n", serverWorkerNote);
   }
   Perf_Measure("host-init", "host-init-start");
-  UD_Init();
+  udInit();
 
   // Remove loading overlay
   if (loadingOverlay) {
@@ -581,7 +581,7 @@ export async function Engine_Start(
   if (linkLobby === null) {
     autoJoin();
   } else {
-    SCR_ModalMessage(URLCfg_LobbyPrompt(linkLobby), (yes) => {
+    SCR_ModalMessage(urlCfgLobbyPrompt(linkLobby), (yes) => {
       if (yes !== true) {
         conPrintf("Not using the link's lobby; reload to be asked again\n");
         return;
@@ -592,7 +592,7 @@ export async function Engine_Start(
   }
 
   // Initialize WebXR (creates rig, offers VR session — must be after hostInit)
-  XR_Init(browserRenderer.scene);
+  xrInit(browserRenderer.scene);
 
   window.icaro = Agent_API();
   WebMCP_Frame();
@@ -641,7 +641,7 @@ export async function Engine_Start(
     // Before the lockstep check, so the webmcp cvar applies in lockstep too
     WebMCP_Frame();
     // Before it too: the menu is mirrored while an agent drives
-    A11y_Frame(timestamp);
+    a11yFrame(timestamp);
 
     // In lockstep the agent runs the frames
     // (src/core/agent/agent_observe.ts Agent_Step)
@@ -649,10 +649,10 @@ export async function Engine_Start(
 
     return guardedHostFrame(time);
   };
-  const loopFrame = HostHidden_Init(frame);
-  VID_StartFrameLoop(
+  const loopFrame = hostHiddenInit(frame);
+  vidStartFrameLoop(
     Engine_Renderer(),
     loopFrame,
-    () => VID_UncappedInterval(host_maxfps.value, cls.timedemo === true),
+    () => vidUncappedInterval(host_maxfps.value, cls.timedemo === true),
   );
 }

@@ -45,41 +45,41 @@ import {
   UD_LQ_PREFIX,
 } from "../librequake_release.ts";
 import {
-  LQ_Error,
-  LQ_Install,
-  LQ_Installed,
-  type LQ_InstallOpts,
+  LQError,
+  lqInstall,
+  lqInstalled,
+  type LQInstallOpts,
 } from "./librequake.ts";
-import { URLCfg_Games, URLCfg_Launcher } from "./url_config.ts";
+import { urlCfgGames, urlCfgLauncher } from "./url_config.ts";
 import {
   UD_CHOICE_KEY,
-  UD_ErrorField,
-  UD_Import,
-  UD_LaunchURL,
   UD_MOD_NAME_RULE,
-  UD_ModName,
-  UD_OpenStore,
-  UD_PakKey,
-  type UD_PlayOption,
-  UD_PlayOptions,
-  UD_RememberChoice,
+  udErrorField,
+  udImport,
+  udLaunchURL,
+  udModName,
+  udOpenStore,
+  udPakKey,
+  type UDPlayOption,
+  udPlayOptions,
+  udRememberChoice,
 } from "./userdata.ts";
 
 /** Whether static/ serves id1's paks (Intro_LocalPaks) */
-export interface Intro_Paks {
+export interface IntroPaks {
   readonly pak0: boolean;
   readonly pak1: boolean;
 }
 
 /** The content a launch wants (Intro_Want) */
-export interface Intro_Wanted {
+export interface IntroWanted {
   readonly base: string | null;
   readonly named: boolean;
   readonly missing?: boolean;
 }
 
 /** Intro_Decide's inputs */
-export interface Intro_DecideArgs {
+export interface IntroDecideArgs {
   readonly params: URLSearchParams;
   readonly played: boolean;
   readonly choice: string | null;
@@ -93,20 +93,20 @@ export interface Intro_DecideArgs {
 }
 
 /** Intro_Decide's answer: start at once, or ask */
-export type Intro_Decision =
+export type IntroDecision =
   | { readonly start: string | null }
-  | { readonly ask: Intro_Wanted };
+  | { readonly ask: IntroWanted };
 
 /** The browser as Intro_Gate uses it; tests pass their own */
-export interface Intro_Env {
+export interface IntroEnv {
   readonly document: Document;
   get(key: string): string | null;
   set(key: string, value: string): void;
   remember(base: string): void;
   openStore(): Promise<StorageStore | null>;
-  readonly localPaks?: (() => Promise<Intro_Paks>) | undefined;
+  readonly localPaks?: (() => Promise<IntroPaks>) | undefined;
   readonly localLibreQuake?: (() => Promise<boolean>) | undefined;
-  install(release: LQ_Release, opts: LQ_InstallOpts): Promise<unknown>;
+  install(release: LQ_Release, opts: LQInstallOpts): Promise<unknown>;
   /** Copies the player's own paks into the store (userdata.ts UD_Import) */
   importPaks(
     files: File[],
@@ -124,7 +124,7 @@ export interface Intro_Env {
   /** Fetches one of Icaro's own paks ahead of Play */
   prefetch(url: string): void;
   /** The gamepads, as navigator.getGamepads() lists them */
-  gamepads(): ArrayLike<Intro_Pad | null>;
+  gamepads(): ArrayLike<IntroPad | null>;
   /** Calls fn on the next animation frame */
   frame(fn: () => void): void;
   /**
@@ -135,14 +135,14 @@ export interface Intro_Env {
 }
 
 /** What the launcher reads of a Gamepad */
-export interface Intro_Pad {
+export interface IntroPad {
   readonly connected: boolean;
   readonly buttons: ArrayLike<{ readonly pressed: boolean } | undefined>;
   readonly axes: ArrayLike<number | undefined>;
 }
 
 // A button, link or field of the launcher
-type Intro_Control = HTMLElement & {
+type IntroControl = HTMLElement & {
   readonly disabled?: boolean;
   readonly type?: string;
 };
@@ -154,7 +154,7 @@ export const INTRO_PAD_PRESS = 4;
 export const INTRO_PAD_BACK = 8;
 
 /** Intro_PadStep's memory, { down: null, armed: 0, polls: 0 } to begin */
-export interface Intro_PadState {
+export interface IntroPadState {
   /** What was down at the last poll, null when no pad was listed */
   down: number | null;
   /** PRESS and BACK seen going down, which act when let go */
@@ -171,7 +171,7 @@ export const INTRO_PAD_SETTLE = 60;
 // Standard mapping, as in_web.ts reads it (the entry chunk carries no engine
 // code): 0 A, 1 B, 9 Start, 12-15 D-pad up, down, left, right; axes 0 and 1
 // the left stick. A stick counts past 0.6 and until it is back under 0.3.
-function Intro_PadDown(pad: Intro_Pad, was: number): number {
+function introPadDown(pad: IntroPad, was: number): number {
   const down = (i: number) => pad.buttons[i]?.pressed === true;
   const x = pad.axes[0] ?? 0;
   const y = pad.axes[1] ?? 0;
@@ -196,9 +196,9 @@ function Intro_PadDown(pad: Intro_Pad, was: number): number {
 }
 
 /** The first connected pad, as the game picks it, or null. */
-export function Intro_FirstPad(
-  pads: ArrayLike<Intro_Pad | null>,
-): Intro_Pad | null {
+export function introFirstPad(
+  pads: ArrayLike<IntroPad | null>,
+): IntroPad | null {
   for (let i = 0; i < pads.length; i++) {
     const pad = pads[i];
     if (pad !== null && pad !== undefined && pad.connected) return pad;
@@ -215,13 +215,13 @@ export function Intro_FirstPad(
  * nothing, since it may be held since before the launcher (the menu's
  * Launcher row). Later, a pad turns up because a button was pressed.
  */
-export function Intro_PadStep(
-  state: Intro_PadState,
-  pad: Intro_Pad | null,
+export function introPadStep(
+  state: IntroPadState,
+  pad: IntroPad | null,
 ): number {
   state.polls++;
   const was = state.down;
-  const down = pad === null ? null : Intro_PadDown(pad, was ?? 0);
+  const down = pad === null ? null : introPadDown(pad, was ?? 0);
   state.down = down;
   // a pad that goes away lets nothing go
   if (down === null || (was === null && state.polls <= INTRO_PAD_SETTLE)) {
@@ -239,7 +239,7 @@ export function Intro_PadStep(
  * The control one step (1 or -1) from current in controls, or null past either
  * end. From anywhere else, the first or the last.
  */
-export function Intro_NextFocus<T>(
+export function introNextFocus<T>(
   controls: readonly T[],
   current: T | null,
   step: 1 | -1,
@@ -252,13 +252,13 @@ export function Intro_NextFocus<T>(
 }
 
 /** Calls fn after the next paint: never in a tab that isn't shown. */
-export function Intro_AfterPaint(fn: () => void): void {
+export function introAfterPaint(fn: () => void): void {
   // a frame's callbacks run before its paint, and a task they queue after it
   globalThis.requestAnimationFrame(() => setTimeout(fn, 0));
 }
 
 /** Whether the browser's Save-Data setting is on (Network Information API). */
-export function Intro_SaveData(): boolean {
+export function introSaveData(): boolean {
   const nav = globalThis.navigator as
     | (Navigator & { readonly connection?: { readonly saveData?: boolean } })
     | undefined;
@@ -286,13 +286,13 @@ const INTRO_LOCAL_TIMEOUT_MS = 2000;
 const INTRO_DEV_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 /** Whether hostname (location.hostname) is a local development host. */
-export function Intro_IsDevHost(hostname: string): boolean {
+export function introIsDevHost(hostname: string): boolean {
   return INTRO_DEV_HOSTS.has(hostname);
 }
 
 // Whether a local server answers a HEAD for path with a file: a 2xx that
 // isn't HTML (a server's fallback page for a missing file)
-async function Intro_Served(
+async function introServed(
   path: string,
   doFetch: typeof fetch,
 ): Promise<boolean> {
@@ -319,15 +319,15 @@ async function Intro_Served(
  * that is HTML (a server's fallback page) doesn't count. Any other host gets
  * { pak0: false, pak1: false } without a request.
  */
-export async function Intro_LocalPaks(
+export async function introLocalPaks(
   hostname: string,
   doFetch: typeof fetch = globalThis.fetch,
-): Promise<Intro_Paks> {
-  if (Intro_IsDevHost(hostname) === false || typeof doFetch !== "function") {
+): Promise<IntroPaks> {
+  if (introIsDevHost(hostname) === false || typeof doFetch !== "function") {
     return { pak0: false, pak1: false };
   }
-  const pak0 = await Intro_Served(UD_PakKey("id1/pak0"), doFetch);
-  const pak1 = pak0 && await Intro_Served(UD_PakKey("id1"), doFetch);
+  const pak0 = await introServed(udPakKey("id1/pak0"), doFetch);
+  const pak1 = pak0 && await introServed(udPakKey("id1"), doFetch);
   return { pak0, pak1 };
 }
 
@@ -338,14 +338,14 @@ export async function Intro_LocalPaks(
  * there): one HEAD request, as Intro_LocalPaks. Any other host gets false
  * without a request, so the site's visitors still download it.
  */
-export async function Intro_LocalLibreQuake(
+export async function introLocalLibreQuake(
   hostname: string,
   doFetch: typeof fetch = globalThis.fetch,
 ): Promise<boolean> {
-  if (Intro_IsDevHost(hostname) === false || typeof doFetch !== "function") {
+  if (introIsDevHost(hostname) === false || typeof doFetch !== "function") {
     return false;
   }
-  return await Intro_Served(UD_LQ_PREFIX + "pak0.pak", doFetch);
+  return await introServed(UD_LQ_PREFIX + "pak0.pak", doFetch);
 }
 
 // A room's code as the lobby gives it: 6 characters for its own rooms
@@ -361,7 +361,7 @@ const INTRO_ROOM_CODE_RULE = "A room code is 6 or 8 letters and digits; " +
  * The room code in raw (typed, or a link's ?room=), upper-cased as the lobby
  * writes it, or null when it can't be one.
  */
-export function Intro_RoomCode(raw: string | null): string | null {
+export function introRoomCode(raw: string | null): string | null {
   const code = (raw ?? "").trim().toUpperCase();
   return INTRO_ROOM_CODE.test(code) ? code : null;
 }
@@ -381,15 +381,15 @@ export function Intro_RoomCode(raw: string | null): string | null {
  * A pick of id's data with none stored counts as no pick by someone who has
  * played.
  */
-export function Intro_Want(
+export function introWant(
   params: URLSearchParams,
   choice: string | null,
   id1 = false,
   played = false,
-): Intro_Wanted {
+): IntroWanted {
   const base = params.get("base");
   if (base !== null && base !== "id1") return { base, named: true };
-  if (base === "id1" || URLCfg_Games(params).length > 0) {
+  if (base === "id1" || urlCfgGames(params).length > 0) {
     if (id1) return { base: null, named: true, missing: false };
     return { base: "librequake", named: true, missing: true };
   }
@@ -410,15 +410,15 @@ export function Intro_Want(
  * and the content is there without a download; a URL that asked for id's
  * data it can't have always shows its page, as ?launcher=1 does.
  */
-export function Intro_Decide(
-  { params, played, choice, installed, id1, devMap }: Intro_DecideArgs,
-): Intro_Decision {
-  const want = Intro_Want(params, choice, id1 === true, played);
+export function introDecide(
+  { params, played, choice, installed, id1, devMap }: IntroDecideArgs,
+): IntroDecision {
+  const want = introWant(params, choice, id1 === true, played);
   const download = want.base === "librequake" && installed === false;
   const known = played || (devMap === true && want.base === "librequake");
   if (
     known && download === false && want.missing !== true &&
-    URLCfg_Launcher(params) === false
+    urlCfgLauncher(params) === false
   ) {
     return { start: want.base };
   }
@@ -426,10 +426,10 @@ export function Intro_Decide(
 }
 
 /** What a URL that names its content starts, in words. */
-export function Intro_Describe(params: URLSearchParams): string {
+export function introDescribe(params: URLSearchParams): string {
   const { intro } = Products_Get();
   // the last directory is the one on top
-  const game = URLCfg_Games(params).at(-1) ?? null;
+  const game = urlCfgGames(params).at(-1) ?? null;
   const label = game !== null && Object.hasOwn(intro.gameLabels, game.dir) ?
     intro.gameLabels[game.dir] :
     null;
@@ -519,35 +519,35 @@ const INTRO_STYLE = `
 }
 `;
 
-function Intro_MB(bytes: number): string {
+function introMB(bytes: number): string {
   return (bytes / 1e6).toFixed(bytes < 1e7 ? 1 : 0) + " MB";
 }
 
 /** The persistent settings, store and installer, as Intro_Gate uses them. */
-function Intro_BrowserEnv(): Intro_Env {
+function introBrowserEnv(): IntroEnv {
   return {
     document: globalThis.document,
     get: (key) => Storage_GetSetting(key),
     set: (key, value) => {
       Storage_SetSetting(key, value);
     },
-    remember: UD_RememberChoice,
-    openStore: UD_OpenStore,
-    localPaks: () => Intro_LocalPaks(globalThis.location?.hostname ?? ""),
+    remember: udRememberChoice,
+    openStore: udOpenStore,
+    localPaks: () => introLocalPaks(globalThis.location?.hostname ?? ""),
     localLibreQuake: () =>
-      Intro_LocalLibreQuake(globalThis.location?.hostname ?? ""),
-    install: LQ_Install,
-    importPaks: UD_Import,
+      introLocalLibreQuake(globalThis.location?.hostname ?? ""),
+    install: lqInstall,
+    importPaks: udImport,
     navigate: (query) => {
       const page = globalThis.location;
-      page.href = UD_LaunchURL(page.pathname, page.search, query);
+      page.href = udLaunchURL(page.pathname, page.search, query);
     },
     canDrop: () =>
       globalThis.matchMedia?.("(any-pointer: fine)").matches ===
         true,
     persist: () => globalThis.navigator?.storage?.persist?.().catch(() => {}),
-    afterPaint: Intro_AfterPaint,
-    saveData: Intro_SaveData,
+    afterPaint: introAfterPaint,
+    saveData: introSaveData,
     prefetch: Pak_Prefetch,
     gamepads: () => {
       try {
@@ -569,9 +569,9 @@ function Intro_BrowserEnv(): Intro_Env {
  * or at once when Intro_Decide says the launcher can be skipped. env stands in
  * for the browser in tests.
  */
-export async function Intro_Gate(
+export async function introGate(
   params: URLSearchParams,
-  env: Intro_Env = Intro_BrowserEnv(),
+  env: IntroEnv = introBrowserEnv(),
 ): Promise<string | null> {
   let store: StorageStore | null = null;
   try {
@@ -579,12 +579,12 @@ export async function Intro_Gate(
   } catch {
     // no storage: LibreQuake can't be kept, id's data still plays
   }
-  let installed = (await LQ_Installed(store)) !== null;
+  let installed = (await lqInstalled(store)) !== null;
   // id1's pak0.pak is what a player adds, here or in Options, Game data;
   // pak1.pak makes it registered Quake
-  const stored = await Intro_StoredKeys(store);
-  let id1 = stored.has(UD_PakKey("id1/pak0"));
-  let registered = id1 && stored.has(UD_PakKey("id1"));
+  const stored = await introStoredKeys(store);
+  let id1 = stored.has(udPakKey("id1/pak0"));
+  let registered = id1 && stored.has(udPakKey("id1"));
   // id's paks that a development host's static/ serves, not stored
   const served: string[] = [];
   // a developer's own paks in static/, on a local development host only
@@ -597,8 +597,8 @@ export async function Intro_Gate(
     const local = await env.localPaks();
     id1 = local.pak0 === true;
     registered = id1 && local.pak1 === true;
-    if (id1) served.push(UD_PakKey("id1/pak0"));
-    if (registered) served.push(UD_PakKey("id1"));
+    if (id1) served.push(udPakKey("id1/pak0"));
+    if (registered) served.push(udPakKey("id1"));
   }
   // LibreQuake served by a local development host's static/ plays from
   // there, as if installed (Intro_LocalLibreQuake). Icaro deviation, dev
@@ -613,7 +613,7 @@ export async function Intro_Gate(
     installed = await env.localLibreQuake();
     devMap = installed && params.has("map");
   }
-  const decision = Intro_Decide({
+  const decision = introDecide({
     params,
     played: env.get(INTRO_PLAYED_KEY) === "1",
     choice: env.get(UD_CHOICE_KEY),
@@ -623,7 +623,7 @@ export async function Intro_Gate(
   });
   if ("start" in decision) return decision.start;
 
-  return await Intro_Show(
+  return await introShow(
     env,
     params,
     decision.ask,
@@ -637,7 +637,7 @@ export async function Intro_Gate(
 }
 
 /** The keys in the store: none without one, or when it can't be listed. */
-async function Intro_StoredKeys(
+async function introStoredKeys(
   store: StorageStore | null,
 ): Promise<Set<string>> {
   if (store === null) return new Set();
@@ -652,11 +652,11 @@ async function Intro_StoredKeys(
  * The launcher's library: what the stored keys can start (UD_PlayOptions),
  * but LibreQuake, which has its own card.
  */
-export function Intro_Library(keys: ReadonlySet<string>): UD_PlayOption[] {
-  return UD_PlayOptions(keys).filter((o) => o.query !== "?base=librequake");
+export function introLibrary(keys: ReadonlySet<string>): UDPlayOption[] {
+  return udPlayOptions(keys).filter((o) => o.query !== "?base=librequake");
 }
 
-function Intro_El<K extends keyof HTMLElementTagNameMap>(
+function introEl<K extends keyof HTMLElementTagNameMap>(
   doc: Document,
   tag: K,
   text: string | null,
@@ -669,7 +669,7 @@ function Intro_El<K extends keyof HTMLElementTagNameMap>(
 }
 
 // What a link that names its content starts, and why, above its card
-function Intro_Why(params: URLSearchParams, want: Intro_Wanted): string {
+function introWhy(params: URLSearchParams, want: IntroWanted): string {
   if (params.has("base") === false && want.base === "librequake") {
     if (params.has("room")) {
       return "This link starts a multiplayer game, which runs LibreQuake: " +
@@ -679,15 +679,15 @@ function Intro_Why(params: URLSearchParams, want: Intro_Wanted): string {
       return "This link starts a map by name. LibreQuake runs it.";
     }
   }
-  return "This link starts " + Intro_Describe(params) + ".";
+  return "This link starts " + introDescribe(params) + ".";
 }
 
 // The launcher itself; resolves with the base to start once a person picks.
 // A bare launch shows every card; a link shows only what can start it.
-function Intro_Show(
-  env: Intro_Env,
+function introShow(
+  env: IntroEnv,
   params: URLSearchParams,
-  want: Intro_Wanted,
+  want: IntroWanted,
   store: StorageStore | null,
   installed: boolean,
   id1: boolean,
@@ -698,7 +698,7 @@ function Intro_Show(
   const doc = env.document;
   return new Promise<string | null>((resolve) => {
     if (doc.getElementById("intro-style") === null) {
-      const style = Intro_El(doc, "style", INTRO_STYLE, doc.head);
+      const style = introEl(doc, "style", INTRO_STYLE, doc.head);
       style.id = "intro-style";
     }
     const viewport = doc.querySelector('meta[name="viewport"]');
@@ -709,16 +709,16 @@ function Intro_Show(
     // covered, so it leaves the tree until the launcher does.
     const loading = doc.getElementById("loading");
     if (loading !== null) loading.setAttribute("aria-hidden", "true");
-    const page = Intro_El(doc, "div", null, doc.body);
+    const page = introEl(doc, "div", null, doc.body);
     page.id = "intro";
     page.setAttribute("role", "dialog");
     page.setAttribute("aria-labelledby", "intro-title");
     page.setAttribute("aria-describedby", "intro-about");
-    const box = Intro_El(doc, "main", null, page);
+    const box = introEl(doc, "main", null, page);
     box.className = "intro-box";
 
-    Intro_El(doc, "h1", "Icaro", box).id = "intro-title";
-    Intro_El(
+    introEl(doc, "h1", "Icaro", box).id = "intro-title";
+    introEl(
       doc,
       "p",
       "Quake in the browser. Play LibreQuake, or add your own pak files. " +
@@ -731,40 +731,40 @@ function Intro_Show(
     const link = want.named === true;
     let why: HTMLParagraphElement | null = null;
     if (link) {
-      why = Intro_El(
+      why = introEl(
         doc,
         "p",
         want.missing === true ?
           "This link starts Quake from id Software's own files, which aren't " +
           "in this browser. Add them below, or play LibreQuake." :
-          Intro_Why(params, want),
+          introWhy(params, want),
         box,
       );
       why.id = "intro-why";
       page.setAttribute("aria-describedby", "intro-about intro-why");
     }
 
-    const cards = Intro_El(doc, "div", null, box);
+    const cards = introEl(doc, "div", null, box);
     cards.className = "intro-cards";
     // each card is a region named by its heading
     let headings = 0;
     const card = (title: string) => {
-      const section = Intro_El(doc, "section", null, cards);
-      const heading = Intro_El(doc, "h2", title, section);
+      const section = introEl(doc, "section", null, cards);
+      const heading = introEl(doc, "h2", title, section);
       heading.id = "intro-card-" + ++headings;
       section.setAttribute("aria-labelledby", heading.id);
       return section;
     };
     // a line a screen reader reads out when it changes
     const statusLine = (parent: Node | null) => {
-      const p = Intro_El(doc, "p", null, parent);
+      const p = introEl(doc, "p", null, parent);
       p.className = "intro-status";
       p.setAttribute("role", "status");
       p.setAttribute("aria-live", "polite");
       return p;
     };
     const small = (text: string, parent: Node) => {
-      const p = Intro_El(doc, "p", text, parent);
+      const p = introEl(doc, "p", text, parent);
       p.className = "intro-small";
       return p;
     };
@@ -814,7 +814,7 @@ function Intro_Show(
     };
 
     const button = (parent: Node, label: string, onClick: () => void) => {
-      const b = Intro_El(doc, "button", label, parent);
+      const b = introEl(doc, "button", label, parent);
       b.type = "button";
       b.addEventListener("click", onClick);
       buttons.push(b);
@@ -849,11 +849,11 @@ function Intro_Show(
     if (link === false || want.base !== "librequake") {
       const base = link ? want.base : "icaro";
       // Icaro's base alone; a game directory over it goes by its own name
-      const game = link ? URLCfg_Games(params).at(-1) ?? null : null;
+      const game = link ? urlCfgGames(params).at(-1) ?? null : null;
       const own = base === "icaro" && (game === null || game.mission);
-      const section = card(own ? "Icaro" : Intro_Describe(params));
+      const section = card(own ? "Icaro" : introDescribe(params));
       if (own) {
-        Intro_El(
+        introEl(
           doc,
           "p",
           "A few small rooms, included with the page.",
@@ -868,14 +868,14 @@ function Intro_Show(
 
     if (want.base === "librequake" || link === false) {
       const section = card("LibreQuake");
-      const about = Intro_El(
+      const about = introEl(
         doc,
         "p",
         "Quake's game data, free to download. " +
           (installed ? "" : "It downloads once and stays in this browser. "),
         section,
       );
-      const more = Intro_El(doc, "a", "About LibreQuake", about);
+      const more = introEl(doc, "a", "About LibreQuake", about);
       more.href = "https://github.com/lavenderdotpet/LibreQuake";
       more.rel = "noopener";
       more.target = "_blank";
@@ -884,8 +884,8 @@ function Intro_Show(
       const aside = statusLine(section);
       aside.className = ""; // no height held while it is empty
 
-      const actions = Intro_El(doc, "div", null, section);
-      const bar = Intro_El(doc, "div", null, section);
+      const actions = introEl(doc, "div", null, section);
+      const bar = introEl(doc, "div", null, section);
       bar.className = "intro-bar";
       bar.hidden = true;
       bar.setAttribute("role", "progressbar");
@@ -893,10 +893,10 @@ function Intro_Show(
       bar.setAttribute("aria-valuemin", "0");
       bar.setAttribute("aria-valuemax", "100");
       bar.setAttribute("tabindex", "-1");
-      const fill = Intro_El(doc, "div", null, bar);
+      const fill = introEl(doc, "div", null, bar);
       // the progress text changes up to ten times a second, so what is read
       // out is a coarser line of its own, off screen
-      const status = Intro_El(doc, "p", null, section);
+      const status = introEl(doc, "p", null, section);
       status.className = "intro-status";
       const spoken = statusLine(section);
       spoken.className = "intro-sr";
@@ -914,7 +914,7 @@ function Intro_Show(
       };
       needsPress(more, (text) => aside.textContent = text, "open that page");
       let controller: AbortController | null = null;
-      const cancel = Intro_El(doc, "button", "Pause download", section);
+      const cancel = introEl(doc, "button", "Pause download", section);
       cancel.type = "button";
       cancel.hidden = true;
       cancel.addEventListener("click", () => controller?.abort());
@@ -952,8 +952,8 @@ function Intro_Show(
               last = now;
               if (phase === "download") {
                 mark(
-                  "Downloading LibreQuake: " + Intro_MB(done) + " of " +
-                    Intro_MB(total),
+                  "Downloading LibreQuake: " + introMB(done) + " of " +
+                    introMB(total),
                   "Downloading LibreQuake: " + Math.floor(percent / 25) * 25 +
                     "%",
                   value,
@@ -977,12 +977,12 @@ function Intro_Show(
           cancel.hidden = true;
           busy(false);
           pressed.focus?.();
-          if (UD_ErrorField(e, "name") === "AbortError") {
+          if (udErrorField(e, "name") === "AbortError") {
             tell(
               "Paused. Press the download button again to carry on where it " +
                 "stopped.",
             );
-          } else if (e instanceof LQ_Error) {
+          } else if (e instanceof LQError) {
             tell(
               "Couldn't get LibreQuake: " + e.message +
                 ". Press the download button again to retry.",
@@ -990,7 +990,7 @@ function Intro_Show(
           } else {
             tell(
               "Couldn't get LibreQuake: " +
-                (UD_ErrorField(e, "message") ?? String(e)) +
+                (udErrorField(e, "message") ?? String(e)) +
                 ". Press the download button again to retry.",
             );
           }
@@ -1008,7 +1008,7 @@ function Intro_Show(
         const full = LQ_RELEASES.full;
         const lite = LQ_RELEASES.lite;
         const held = (release: LQ_Release) =>
-          Intro_MB(release.size) + ", " + Intro_MB(release.unpacked) +
+          introMB(release.size) + ", " + introMB(release.unpacked) +
           " stored";
         first = button(
           actions,
@@ -1032,20 +1032,20 @@ function Intro_Show(
       section: Node,
       added: (keys: Set<string>) => void,
     ): HTMLInputElement => {
-      Intro_El(
+      introEl(
         doc,
         "p",
         "Add .pak files: your copy's pak0.pak and pak1.pak, a mission " +
           "pack's, the 2021 rerelease's or a mod's. They stay on this device.",
         section,
       ).id = "intro-paks-help";
-      const modLabel = Intro_El(
+      const modLabel = introEl(
         doc,
         "label",
         "Mod folder name (only for a mod) ",
         section,
       );
-      const mod = Intro_El(doc, "input", null, modLabel);
+      const mod = introEl(doc, "input", null, modLabel);
       mod.type = "text";
       mod.maxLength = 32;
       mod.autocomplete = "off";
@@ -1055,10 +1055,10 @@ function Intro_Show(
         mod.removeAttribute("aria-invalid");
         mod.removeAttribute("aria-errormessage");
       });
-      const fileLabel = Intro_El(doc, "label", "Pak files ", section);
+      const fileLabel = introEl(doc, "label", "Pak files ", section);
       // no accept attribute: some phones grey out files whose type they
       // don't know
-      const input = Intro_El(doc, "input", null, fileLabel);
+      const input = introEl(doc, "input", null, fileLabel);
       input.type = "file";
       input.multiple = true;
       input.setAttribute("aria-describedby", "intro-paks-help");
@@ -1090,7 +1090,7 @@ function Intro_Show(
           return;
         }
         const name = (mod.value ?? "").trim();
-        const bad = name !== "" && UD_ModName(name) === null;
+        const bad = name !== "" && udModName(name) === null;
         mod.setAttribute("aria-invalid", String(bad));
         if (bad) {
           mod.setAttribute("aria-errormessage", status.id);
@@ -1108,7 +1108,7 @@ function Intro_Show(
             name !== "" ? name : null,
           );
           status.textContent = lines.join("\n");
-          const keys = await Intro_StoredKeys(store);
+          const keys = await introStoredKeys(store);
           for (const key of served) keys.add(key);
           busy(false);
           input.focus?.(); // it lost the focus while disabled
@@ -1116,7 +1116,7 @@ function Intro_Show(
         } catch (e) {
           busy(false);
           status.textContent = "Couldn't add them: " +
-            (UD_ErrorField(e, "message") ?? String(e));
+            (udErrorField(e, "message") ?? String(e));
           input.focus?.(); // it lost the focus while disabled
         }
       };
@@ -1138,7 +1138,7 @@ function Intro_Show(
     if (want.missing === true) {
       const section = card("Your Quake data");
       // the link's mission pack or mod needs its own pak0.pak too
-      const games = URLCfg_Games(params);
+      const games = urlCfgGames(params);
       const mod = games.findLast((g) => g.mission === false)?.dir ?? null;
       if (mod !== null) {
         small("For this link's mod, the folder name is " + mod + ".", section);
@@ -1147,14 +1147,14 @@ function Intro_Show(
       const missing = statusLine(section);
       adder(section, (keys) => {
         missing.textContent = "";
-        const base = keys.has(UD_PakKey("id1/pak0"));
+        const base = keys.has(udPakKey("id1/pak0"));
         // the page's own game directory, as the store's keys spell it
         const needed = games.some((g) =>
-            keys.has(UD_PakKey(g.dir.toLowerCase())) === false
+            keys.has(udPakKey(g.dir.toLowerCase())) === false
           ) ?
-          "the pak for " + Intro_Describe(params) :
+          "the pak for " + introDescribe(params) :
           null;
-        const full = mod !== null && keys.has(UD_PakKey("id1")) === false ?
+        const full = mod !== null && keys.has(udPakKey("id1")) === false ?
           "id1's pak1.pak (a mod needs the registered Quake)" :
           null;
         if (base === false || needed !== null || full !== null) {
@@ -1165,11 +1165,10 @@ function Intro_Show(
         }
         if (why !== null) {
           why.textContent = "Added. This link starts " +
-            Intro_Describe(params) + ".";
+            introDescribe(params) + ".";
         }
-        play ??= button(section, "", () =>
-          finish(null));
-        play.textContent = keys.has(UD_PakKey("id1")) ?
+        play ??= button(section, "", () => finish(null));
+        play.textContent = keys.has(udPakKey("id1")) ?
           "Play Quake (registered)" :
           "Play Quake";
         setMain(play);
@@ -1179,7 +1178,7 @@ function Intro_Show(
       // id's data from the library starts in this page; the rest name their
       // game in the address, which src/app/main.ts read before the launcher, so the
       // page loads again
-      const start = (option: UD_PlayOption) => {
+      const start = (option: UDPlayOption) => {
         if (option.query === "?base=id1") {
           finish(null);
           return;
@@ -1188,8 +1187,8 @@ function Intro_Show(
         env.set(INTRO_PLAYED_KEY, "1");
         env.navigate(option.query);
       };
-      Intro_El(doc, "h3", "Your games", section).id = "intro-games";
-      const list = Intro_El(doc, "ul", null, section);
+      introEl(doc, "h3", "Your games", section).id = "intro-games";
+      const list = introEl(doc, "ul", null, section);
       // list-style: none alone takes the list away from VoiceOver
       list.setAttribute("role", "list");
       list.setAttribute("aria-labelledby", "intro-games");
@@ -1201,8 +1200,8 @@ function Intro_Show(
         listed = [];
         list.replaceChildren();
         const fresh: HTMLButtonElement[] = [];
-        const options = Intro_Library(keys);
-        const item = () => Intro_El(doc, "li", null, list);
+        const options = introLibrary(keys);
+        const item = () => introEl(doc, "li", null, list);
         if (options.length === 0) {
           small("None yet.", item());
         }
@@ -1229,10 +1228,10 @@ function Intro_Show(
     }
 
     // Multiplayer: a code to join by, or the room a link names
-    const room = Intro_RoomCode(params.get("room"));
+    const room = introRoomCode(params.get("room"));
     if (link === false) {
       const section = card("Multiplayer");
-      Intro_El(
+      introEl(
         doc,
         "p",
         "Join a room by its code, or host and browse rooms from the game's " +
@@ -1242,8 +1241,8 @@ function Intro_Show(
             ", which isn't here yet: joining offers the download first."),
         section,
       );
-      const label = Intro_El(doc, "label", "Room code ", section);
-      const input = Intro_El(doc, "input", null, label);
+      const label = introEl(doc, "label", "Room code ", section);
+      const input = introEl(doc, "input", null, label);
       input.type = "text";
       input.className = "intro-code";
       input.maxLength = 12;
@@ -1262,7 +1261,7 @@ function Intro_Show(
       // read before the launcher, so the page loads again
       const join = () => {
         if (working) return;
-        const code = Intro_RoomCode(input.value);
+        const code = introRoomCode(input.value);
         input.setAttribute("aria-invalid", String(code === null));
         if (code === null) {
           status.textContent = INTRO_ROOM_CODE_RULE;
@@ -1291,7 +1290,7 @@ function Intro_Show(
       // browser-hosted room's code in upper case only
       room !== null && (room.length === 6 || params.get("room") === room)
     ) {
-      Intro_El(
+      introEl(
         doc,
         "p",
         "Room code: " + room + ". The game joins it as soon as you start it " +
@@ -1309,10 +1308,10 @@ function Intro_Show(
 
     // What the keys and the pad move through, in the page's order
     const controls = () =>
-      [...page.querySelectorAll<Intro_Control>("a, button, input")]
+      [...page.querySelectorAll<IntroControl>("a, button, input")]
         .filter((el) => el.disabled !== true && el.hidden !== true);
     // a focus moved by a key or the pad shows its ring even after a click
-    const focusOn = (el: Intro_Control) => {
+    const focusOn = (el: IntroControl) => {
       page.className = "intro-nav";
       el.focus?.({ focusVisible: true } as FocusOptions);
     };
@@ -1321,7 +1320,7 @@ function Intro_Show(
       if (e.defaultPrevented || e.isComposing) return;
       if (e.ctrlKey || e.metaKey) return;
       const list = controls();
-      const at = e.target as Intro_Control;
+      const at = e.target as IntroControl;
       if (e.key === "Tab") {
         // the focus stays in the launcher: round from either end
         const [from, to] = e.shiftKey ?
@@ -1340,25 +1339,25 @@ function Intro_Show(
       if (forward === false && back === false) return;
       // in a text field, left and right move the caret
       if (along && at.tagName === "INPUT" && at.type === "text") return;
-      const next = Intro_NextFocus(list, at, forward ? 1 : -1);
+      const next = introNextFocus(list, at, forward ? 1 : -1);
       if (next === null) return; // past the end, the page scrolls
       e.preventDefault();
       focusOn(next);
     });
 
-    const pad: Intro_PadState = { down: null, armed: 0, polls: 0 };
+    const pad: IntroPadState = { down: null, armed: 0, polls: 0 };
     // Polled while the page is up, a navigation included: coming back with
     // the Back button may show this same page again, with no new gate
     const poll = () => {
       if (up === false) return;
-      const actions = Intro_PadStep(pad, Intro_FirstPad(env.gamepads()));
+      const actions = introPadStep(pad, introFirstPad(env.gamepads()));
       if (actions !== 0) {
         const list = controls();
-        const focused = doc.activeElement as Intro_Control | null;
+        const focused = doc.activeElement as IntroControl | null;
         const at = focused !== null && list.includes(focused) ? focused : null;
         if (actions & (INTRO_PAD_PREV | INTRO_PAD_NEXT)) {
           const step = actions & INTRO_PAD_NEXT ? 1 : -1;
-          const next = Intro_NextFocus(list, at, step);
+          const next = introNextFocus(list, at, step);
           // past the end there may be text left to read
           if (next !== null) focusOn(next);
           else page.scrollBy?.(0, step * page.clientHeight / 2);

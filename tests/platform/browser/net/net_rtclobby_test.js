@@ -22,13 +22,13 @@ const { cvarFindVar, cvarRegisterVariable, cvarSet } = await import(
 );
 const { Cvar } = await import("../../../../src/core/console/cvar_registry.ts");
 const {
-  RTCLobby_Init,
-  RTCLobby_CanHost,
-  RTCLobby_HostRoom,
-  RTCLobby_ServerShutdown,
-  RTCLobby_SetTimeouts,
-  RTCLobby_GetStateForTest,
-  RTCLobby_SetTurnstileTokenSource,
+  rtcLobbyInit,
+  rtcLobbyCanHost,
+  rtcLobbyHostRoom,
+  rtcLobbyServerShutdown,
+  rtcLobbySetTimeouts,
+  rtcLobbyGetStateForTest,
+  rtcLobbySetTurnstileTokenSource,
   RTCLOBBY_ROOM_CODE,
 } = await import("../../../../src/platform/browser/net/net_rtclobby.ts");
 const { RtcLobby } = await import("../../../../lobby/lobby_rtc.ts");
@@ -55,14 +55,14 @@ const {
 } = await import("../../../support/net_driver.js");
 
 globalThis.RTCPeerConnection = FakeRTCPeerConnection;
-assertEqual(rtc.RTC_Init(1), true, "RTC_Init");
-rtc.RTC_SetTimeouts({
+assertEqual(rtc.rtcInit(1), true, "RTC_Init");
+rtc.rtcSetTimeouts({
   connectMs: 1500,
   handshakeMs: 300,
   pendingAcceptMs: 400,
   closeFlushMs: 300,
 });
-RTCLobby_SetTimeouts({
+rtcLobbySetTimeouts({
   requestMs: 1000,
   spawnMs: 1000,
   pollMs: 5,
@@ -131,22 +131,22 @@ function setup({ maxclients = 2, turnstile = null, iceServers = null } = {}) {
     name: sv.name,
   };
   const restore = setupNetServer({
-    checkNewConnections: rtc.RTC_CheckNewConnections,
+    checkNewConnections: rtc.rtcCheckNewConnections,
     maxclients,
   });
   sv.active = false;
-  rtc.RTC_Listen(true);
+  rtc.rtcListen(true);
   FakeRTCPeerConnection.instances.length = 0;
 
   const lobbyServer = makeLobbyServer(turnstile, iceServers);
-  RTCLobby_Init(() => LOBBY_URL, () => true); // net_main.ts passes its "listening"
+  rtcLobbyInit(() => LOBBY_URL, () => true); // net_main.ts passes its "listening"
   cvarSet("noexit", "0");
   cvarSet("samelevel", "0");
 
   const teardown = async function () {
-    rtc.RTC_Shutdown();
-    assertEqual(rtc.RTC_Init(1), true, "RTC_Init again");
-    rtc.RTC_SetSignaller(null);
+    rtc.rtcShutdown();
+    assertEqual(rtc.rtcInit(1), true, "RTC_Init again");
+    rtc.rtcSetSignaller(null);
     // Let the fakes' delivery and close timers run out
     await delay(30);
     delete globalThis.WebSocket;
@@ -171,7 +171,7 @@ function spawn(map = "e1m2") {
 
 // Host a room from this tab and join it, as the first test does by hand
 async function hostAndJoin() {
-  const hosting = RTCLobby_HostRoom(
+  const hosting = rtcLobbyHostRoom(
     { hostName: "Tester" },
     svs.spawncount,
     false,
@@ -179,7 +179,7 @@ async function hostAndJoin() {
   spawn();
   const room = await hosting;
   const address = "rtc:" + room.id;
-  const sock = await rtc.RTC_Connect(address);
+  const sock = await rtc.rtcConnect(address);
   assert(sock !== null, "joiner connected");
   const [serverSock] = svCheckForNewClients();
   assert(serverSock !== undefined, "host accepted the joiner");
@@ -195,7 +195,7 @@ function makeReconnect() {
   clr.clrInit({
     connect: async (host) => {
       netMain.netSetQuietConnect(true);
-      const pending = rtc.RTC_Connect(host); // reads the flag at once
+      const pending = rtc.rtcConnect(host); // reads the flag at once
       netMain.netSetQuietConnect(false);
       const sock = await pending;
       if (sock !== null) env.socks.push(sock);
@@ -233,17 +233,17 @@ async function joinerLosesConnection(sock) {
     1000,
     "the joiner sees the drop",
   );
-  net.netDrivers[1].qGetMessage = rtc.RTC_QGetMessage;
+  net.netDrivers[1].qGetMessage = rtc.rtcQGetMessage;
   assertEqual(netMain.netGetMessage(sock), -1, "the read fails");
   assertEqual(sock.lost, true, "flagged lost, not a deliberate disconnect");
-  rtc.RTC_Close(sock);
+  rtc.rtcClose(sock);
   net_qsocket.netFreeQSocket(sock);
   assertEqual(clr.clrConnectionLost(), true, "a reconnect starts");
 }
 
 // What svDropClient does for the host's side of a dead joiner
 function hostDropsClient(serverSock) {
-  rtc.RTC_Close(serverSock);
+  rtc.rtcClose(serverSock);
   net_qsocket.netFreeQSocket(serverSock);
   const client = svs.clients.find((c) => c.netconnection === serverSock);
   client.active = false;
@@ -256,9 +256,9 @@ function hostDropsClient(serverSock) {
 Deno.test("RTC lobby: host a room once the map is up, join it by code, heartbeat and end it", async () => {
   const { lobbyServer, teardown } = setup();
   try {
-    assertEqual(RTCLobby_CanHost(), true, "a WebSocket lobby can host");
+    assertEqual(rtcLobbyCanHost(), true, "a WebSocket lobby can host");
 
-    const hosting = RTCLobby_HostRoom(
+    const hosting = rtcLobbyHostRoom(
       { hostName: "Tester", public: true, options: { coop: 0 } },
       svs.spawncount,
       false,
@@ -282,12 +282,12 @@ Deno.test("RTC lobby: host a room once the map is up, join it by code, heartbeat
 
     // Join it from this tab: the driver asks the lobby, signals through it,
     // then drops its lobby socket
-    const sock = await rtc.RTC_Connect("rtc:" + room.id);
+    const sock = await rtc.rtcConnect("rtc:" + room.id);
     assert(sock !== null, "joiner connected");
     assertEqual(svCheckForNewClients().length, 1, "host accepted the joiner");
     await waitFor(
       () =>
-        RTCLobby_GetStateForTest().join === null &&
+        rtcLobbyGetStateForTest().join === null &&
         roles(lobbyServer.lobby).length === 1,
       1000,
       "the joiner leaves the lobby",
@@ -303,8 +303,8 @@ Deno.test("RTC lobby: host a room once the map is up, join it by code, heartbeat
     );
 
     // The server shuts down: the room goes
-    RTCLobby_ServerShutdown();
-    assertEqual(RTCLobby_GetStateForTest().host, null, "host session ended");
+    rtcLobbyServerShutdown();
+    assertEqual(rtcLobbyGetStateForTest().host, null, "host session ended");
     await waitFor(
       () => lobbyServer.lobby.hasRoom(room.id) === false,
       1000,
@@ -329,11 +329,11 @@ Deno.test("RTC lobby: a host's fresh ICE servers from a heartbeat go to joiners 
   const { lobbyServer, teardown } = setup({ maxclients: 3, iceServers });
   try {
     const { room } = await hostAndJoin();
-    const host = RTCLobby_GetStateForTest().host;
+    const host = rtcLobbyGetStateForTest().host;
     const first = host.iceServers[0].username;
     assert(first.startsWith("host"), "the host's own credentials: " + first);
     await waitFor(
-      () => RTCLobby_GetStateForTest().join === null,
+      () => rtcLobbyGetStateForTest().join === null,
       1000,
       "the joiner leaves the lobby",
     );
@@ -396,7 +396,7 @@ Deno.test("RTC lobby: a host's fresh ICE servers from a heartbeat go to joiners 
     );
     ws.close();
   } finally {
-    RTCLobby_ServerShutdown();
+    rtcLobbyServerShutdown();
     await teardown();
   }
 });
@@ -432,7 +432,7 @@ Deno.test("RTC lobby: a joiner renews its TURN credentials through the lobby and
       1000,
       "the renewal's socket closes",
     );
-    rtc.RTC_Close(sock);
+    rtc.rtcClose(sock);
   } finally {
     await teardown();
   }
@@ -442,7 +442,7 @@ Deno.test("RTC lobby: a lobby error ends the join and closes its socket", async 
   const { lobbyServer, teardown } = setup();
   try {
     const { result, output } = await captureOutput(() =>
-      rtc.RTC_Connect("rtc:ABCDEFGH")
+      rtc.rtcConnect("rtc:ABCDEFGH")
     );
     assertEqual(result, null, "connect failed");
     assert(
@@ -459,7 +459,7 @@ Deno.test("RTC lobby: a lobby error ends the join and closes its socket", async 
       1000,
       "the joiner's socket closed",
     );
-    assertEqual(RTCLobby_GetStateForTest().join, null, "no join session");
+    assertEqual(rtcLobbyGetStateForTest().join, null, "no join session");
   } finally {
     await teardown();
   }
@@ -510,7 +510,7 @@ Deno.test("RTC lobby: a reconnect to a room whose host left gives up at once, wi
     clr.clrConnected(address);
 
     // The host's tab goes: its room leaves the lobby and its peers close
-    RTCLobby_ServerShutdown();
+    rtcLobbyServerShutdown();
     hostDropsClient(serverSock);
     await waitFor(
       () => lobbyServer.lobby.hasRoom(room.id) === false,
@@ -582,11 +582,11 @@ Deno.test("RTC lobby: a reconnect the lobby turns away as full keeps retrying", 
 Deno.test("RTC lobby: without a WebSocket lobby, joining and hosting fail and the exit rules reset", async () => {
   const { lobbyServer, teardown } = setup();
   try {
-    RTCLobby_Init(() => null, () => true);
-    assertEqual(RTCLobby_CanHost(), false, "can't host");
+    rtcLobbyInit(() => null, () => true);
+    assertEqual(rtcLobbyCanHost(), false, "can't host");
 
     const { result, output } = await captureOutput(() =>
-      rtc.RTC_Connect("rtc:ABCDEFGH")
+      rtc.rtcConnect("rtc:ABCDEFGH")
     );
     assertEqual(result, null, "connect failed");
     assert(
@@ -597,7 +597,7 @@ Deno.test("RTC lobby: without a WebSocket lobby, joining and hosting fail and th
     cvarSet("noexit", "1");
     cvarSet("samelevel", "2");
     let error = null;
-    await RTCLobby_HostRoom({ hostName: "Tester" }, svs.spawncount, true).catch(
+    await rtcLobbyHostRoom({ hostName: "Tester" }, svs.spawncount, true).catch(
       (e) => error = e,
     );
     assert(
@@ -620,17 +620,17 @@ Deno.test("RTC lobby: the room's own disconnect doesn't end it, a new room repla
     const spawnCount = svs.spawncount;
 
     let firstError = null;
-    const first = RTCLobby_HostRoom({ hostName: "Tester" }, spawnCount, true)
+    const first = rtcLobbyHostRoom({ hostName: "Tester" }, spawnCount, true)
       .catch((e) => firstError = e);
 
     // The "disconnect" queued ahead of the room's "map"
-    RTCLobby_ServerShutdown();
+    rtcLobbyServerShutdown();
     await delay(20);
     assertEqual(firstError, null, "still waiting for the map");
     assertEqual(cvarFindVar("noexit").value, 1, "rules kept");
 
     // Start Game again before the map is up: the first gives way
-    const second = RTCLobby_HostRoom({ hostName: "Tester" }, spawnCount, true);
+    const second = rtcLobbyHostRoom({ hostName: "Tester" }, spawnCount, true);
     await first;
     assert(
       firstError !== null && firstError.message === "Hosting was cancelled",
@@ -646,7 +646,7 @@ Deno.test("RTC lobby: the room's own disconnect doesn't end it, a new room repla
       "rules kept while the room runs",
     );
 
-    RTCLobby_ServerShutdown();
+    rtcLobbyServerShutdown();
     assertEqual(cvarFindVar("noexit").value, 0, "noexit reset");
     assertEqual(cvarFindVar("samelevel").value, 0, "samelevel reset");
     await waitFor(
@@ -662,7 +662,7 @@ Deno.test("RTC lobby: the room's own disconnect doesn't end it, a new room repla
 Deno.test("RTC lobby: the host is told when the lobby drops it", async () => {
   const { lobbyServer, teardown } = setup();
   try {
-    const hosting = RTCLobby_HostRoom(
+    const hosting = rtcLobbyHostRoom(
       { hostName: "Tester" },
       svs.spawncount,
       false,
@@ -673,7 +673,7 @@ Deno.test("RTC lobby: the host is told when the lobby drops it", async () => {
     const { output } = await captureOutput(async () => {
       lobbyServer.sockets.get("s1").close(1001);
       await waitFor(
-        () => RTCLobby_GetStateForTest().host === null,
+        () => rtcLobbyGetStateForTest().host === null,
         1000,
         "host session ended",
       );
@@ -684,7 +684,7 @@ Deno.test("RTC lobby: the host is told when the lobby drops it", async () => {
     );
 
     // The server still runs; its shutdown later is quiet
-    RTCLobby_ServerShutdown();
+    rtcLobbyServerShutdown();
   } finally {
     await teardown();
   }
@@ -693,10 +693,10 @@ Deno.test("RTC lobby: the host is told when the lobby drops it", async () => {
 Deno.test("RTC lobby: a map that never spawns gives up and resets the rules", async () => {
   const { teardown } = setup();
   try {
-    RTCLobby_SetTimeouts({ spawnMs: 50 });
+    rtcLobbySetTimeouts({ spawnMs: 50 });
     cvarSet("noexit", "1");
     let error = null;
-    await RTCLobby_HostRoom({ hostName: "Tester" }, svs.spawncount, true).catch(
+    await rtcLobbyHostRoom({ hostName: "Tester" }, svs.spawncount, true).catch(
       (e) => error = e,
     );
     assert(
@@ -710,7 +710,7 @@ Deno.test("RTC lobby: a map that never spawns gives up and resets the rules", as
     svs.maxclients = 1;
     cvarSet("noexit", "1");
     error = null;
-    const hosting = RTCLobby_HostRoom(
+    const hosting = rtcLobbyHostRoom(
       { hostName: "Tester" },
       svs.spawncount,
       true,
@@ -727,7 +727,7 @@ Deno.test("RTC lobby: a map that never spawns gives up and resets the rules", as
       "noexit reset with the server up",
     );
   } finally {
-    RTCLobby_SetTimeouts({ spawnMs: 1000 });
+    rtcLobbySetTimeouts({ spawnMs: 1000 });
     await teardown();
   }
 });
@@ -738,7 +738,7 @@ Deno.test("RTC lobby: another game replacing the room before it is listed resets
     // The room's game ended before its map spawned, and another map started
     cvarSet("noexit", "1");
     let error = null;
-    let hosting = RTCLobby_HostRoom(
+    let hosting = rtcLobbyHostRoom(
       { map: "e1m2", hostName: "Tester" },
       svs.spawncount,
       true,
@@ -756,7 +756,7 @@ Deno.test("RTC lobby: another game replacing the room before it is listed resets
     // The same map, but spawned twice: the room's game, then another
     cvarSet("noexit", "1");
     error = null;
-    hosting = RTCLobby_HostRoom(
+    hosting = rtcLobbyHostRoom(
       { map: "e1m2", hostName: "Tester" },
       svs.spawncount,
       true,
@@ -774,12 +774,12 @@ Deno.test("RTC lobby: another game replacing the room before it is listed resets
 
     // A newer Start Game cancels the older one without calling it a failure
     error = null;
-    const first = RTCLobby_HostRoom(
+    const first = rtcLobbyHostRoom(
       { map: "e1m2", hostName: "Tester" },
       svs.spawncount,
       true,
     ).catch((e) => error = e);
-    const second = RTCLobby_HostRoom(
+    const second = rtcLobbyHostRoom(
       { map: "e1m2", hostName: "Tester" },
       svs.spawncount,
       true,
@@ -799,12 +799,12 @@ Deno.test("RTC lobby: another game replacing the room before it is listed resets
 Deno.test("RTC lobby: a registration the lobby never answers leaves the shutdown to reset the rules", async () => {
   const { lobbyServer, teardown } = setup();
   try {
-    RTCLobby_SetTimeouts({ requestMs: 50 });
+    rtcLobbySetTimeouts({ requestMs: 50 });
     lobbyServer.delays.push(500);
     cvarSet("noexit", "1");
     cvarSet("samelevel", "1");
     let error = null;
-    const hosting = RTCLobby_HostRoom(
+    const hosting = rtcLobbyHostRoom(
       { map: "e1m2", hostName: "Tester" },
       svs.spawncount,
       true,
@@ -819,11 +819,11 @@ Deno.test("RTC lobby: a registration the lobby never answers leaves the shutdown
     );
 
     // hostShutdownServer ends the unlisted game
-    RTCLobby_ServerShutdown();
+    rtcLobbyServerShutdown();
     assertEqual(cvarFindVar("noexit").value, 0, "noexit reset");
     assertEqual(cvarFindVar("samelevel").value, 0, "samelevel reset");
   } finally {
-    RTCLobby_SetTimeouts({ requestMs: 1000 });
+    rtcLobbySetTimeouts({ requestMs: 1000 });
     await teardown();
   }
 });
@@ -846,11 +846,11 @@ Deno.test("RTC lobby: a lobby that wants Turnstile gets a token from the widget,
   const widget = [];
   const { lobbyServer, teardown } = setup({ turnstile: fakeTurnstile(calls) });
   try {
-    RTCLobby_SetTurnstileTokenSource((sitekey, action) => {
+    rtcLobbySetTurnstileTokenSource((sitekey, action) => {
       widget.push(sitekey + "/" + action);
       return Promise.resolve("good");
     });
-    const hosting = RTCLobby_HostRoom(
+    const hosting = rtcLobbyHostRoom(
       { hostName: "Tester", public: true },
       svs.spawncount,
       false,
@@ -870,9 +870,9 @@ Deno.test("RTC lobby: a lobby that wants Turnstile gets a token from the widget,
       1000,
       "the first socket closes",
     );
-    RTCLobby_ServerShutdown();
+    rtcLobbyServerShutdown();
   } finally {
-    RTCLobby_SetTurnstileTokenSource(null);
+    rtcLobbySetTurnstileTokenSource(null);
     await teardown();
   }
 });
@@ -880,9 +880,9 @@ Deno.test("RTC lobby: a lobby that wants Turnstile gets a token from the widget,
 Deno.test("RTC lobby: a refused Turnstile token, or a failed widget, fails the host", async () => {
   const { teardown } = setup({ turnstile: fakeTurnstile([]) });
   try {
-    RTCLobby_SetTurnstileTokenSource(() => Promise.resolve("bad"));
+    rtcLobbySetTurnstileTokenSource(() => Promise.resolve("bad"));
     let error = null;
-    const refused = RTCLobby_HostRoom(
+    const refused = rtcLobbyHostRoom(
       { hostName: "Tester" },
       svs.spawncount,
       false,
@@ -894,13 +894,13 @@ Deno.test("RTC lobby: a refused Turnstile token, or a failed widget, fails the h
       "refused: " + error?.message,
     );
     assert(error.cancelled !== true, "a failure, not a cancel");
-    RTCLobby_ServerShutdown();
+    rtcLobbyServerShutdown();
 
-    RTCLobby_SetTurnstileTokenSource(() =>
+    rtcLobbySetTurnstileTokenSource(() =>
       Promise.reject(new Error("Verification cancelled"))
     );
     error = null;
-    const closed = RTCLobby_HostRoom(
+    const closed = rtcLobbyHostRoom(
       { hostName: "Tester" },
       svs.spawncount,
       false,
@@ -912,9 +912,9 @@ Deno.test("RTC lobby: a refused Turnstile token, or a failed widget, fails the h
         error.cancelled !== true,
       "widget closed: " + error?.message,
     );
-    RTCLobby_ServerShutdown();
+    rtcLobbyServerShutdown();
   } finally {
-    RTCLobby_SetTurnstileTokenSource(null);
+    rtcLobbySetTurnstileTokenSource(null);
     await teardown();
   }
 });
@@ -924,13 +924,13 @@ Deno.test("RTC lobby: the server stopping while the widget is up cancels the hos
   const { lobbyServer, teardown } = setup({ turnstile: fakeTurnstile(calls) });
   try {
     let answer = null;
-    RTCLobby_SetTurnstileTokenSource(() =>
+    rtcLobbySetTurnstileTokenSource(() =>
       new Promise((resolve) => answer = resolve)
     );
     cvarSet("noexit", "1");
     cvarSet("samelevel", "1");
     let error = null;
-    const hosting = RTCLobby_HostRoom(
+    const hosting = rtcLobbyHostRoom(
       { map: "e1m2", hostName: "Tester" },
       svs.spawncount,
       true,
@@ -938,7 +938,7 @@ Deno.test("RTC lobby: the server stopping while the widget is up cancels the hos
     spawn("e1m2");
     await waitFor(() => answer !== null, 1000, "the widget");
 
-    RTCLobby_ServerShutdown();
+    rtcLobbyServerShutdown();
     assertEqual(cvarFindVar("noexit").value, 0, "noexit reset");
     assertEqual(cvarFindVar("samelevel").value, 0, "samelevel reset");
     answer("good");
@@ -951,7 +951,7 @@ Deno.test("RTC lobby: the server stopping while the widget is up cancels the hos
     assertEqual(calls.length, 1, "no token sent");
     assertEqual(lobbyServer.lobby.rooms.size, 0, "no room");
   } finally {
-    RTCLobby_SetTurnstileTokenSource(null);
+    rtcLobbySetTurnstileTokenSource(null);
     await teardown();
   }
 });
@@ -960,11 +960,11 @@ Deno.test("RTC lobby: a newer Start Game while the widget is up cancels the firs
   const { lobbyServer, teardown } = setup({ turnstile: fakeTurnstile([]) });
   try {
     const answers = [];
-    RTCLobby_SetTurnstileTokenSource(() =>
+    rtcLobbySetTurnstileTokenSource(() =>
       new Promise((resolve) => answers.push(resolve))
     );
     let error = null;
-    const first = RTCLobby_HostRoom(
+    const first = rtcLobbyHostRoom(
       { hostName: "First" },
       svs.spawncount,
       false,
@@ -972,7 +972,7 @@ Deno.test("RTC lobby: a newer Start Game while the widget is up cancels the firs
     spawn("e1m2");
     await waitFor(() => answers.length === 1, 1000, "the first widget");
 
-    const second = RTCLobby_HostRoom(
+    const second = rtcLobbyHostRoom(
       { hostName: "Second" },
       svs.spawncount,
       false,
@@ -990,9 +990,9 @@ Deno.test("RTC lobby: a newer Start Game while the widget is up cancels the firs
     const room = await second;
     assertEqual(room.hostName, "Second", "the newer host is listed");
     assertEqual(lobbyServer.lobby.rooms.size, 1, "one room");
-    RTCLobby_ServerShutdown();
+    rtcLobbyServerShutdown();
   } finally {
-    RTCLobby_SetTurnstileTokenSource(null);
+    rtcLobbySetTurnstileTokenSource(null);
     await teardown();
   }
 });
@@ -1000,10 +1000,10 @@ Deno.test("RTC lobby: a newer Start Game while the widget is up cancels the firs
 Deno.test("RTC lobby: a host cancelled while the lobby refuses its token stays a cancel", async () => {
   const { lobbyServer, teardown } = setup({ turnstile: fakeTurnstile([]) });
   try {
-    RTCLobby_SetTurnstileTokenSource(() => Promise.resolve("bad"));
+    rtcLobbySetTurnstileTokenSource(() => Promise.resolve("bad"));
     lobbyServer.delays.push(1, 100); // the second LOBBY_HOST's refusal comes late
     let error = null;
-    const hosting = RTCLobby_HostRoom(
+    const hosting = rtcLobbyHostRoom(
       { hostName: "Tester" },
       svs.spawncount,
       false,
@@ -1014,14 +1014,14 @@ Deno.test("RTC lobby: a host cancelled while the lobby refuses its token stays a
       1000,
       "the request with the token",
     );
-    RTCLobby_ServerShutdown();
+    rtcLobbyServerShutdown();
     await hosting;
     assert(
       error !== null && error.cancelled === true,
       "cancelled: " + error?.message,
     );
   } finally {
-    RTCLobby_SetTurnstileTokenSource(null);
+    rtcLobbySetTurnstileTokenSource(null);
     await teardown();
   }
 });
@@ -1032,12 +1032,12 @@ Deno.test("RTC lobby: a malformed LOBBY_VERIFY fails the host without the widget
   });
   try {
     let shown = false;
-    RTCLobby_SetTurnstileTokenSource(() => {
+    rtcLobbySetTurnstileTokenSource(() => {
       shown = true;
       return Promise.resolve("good");
     });
     let error = null;
-    const hosting = RTCLobby_HostRoom(
+    const hosting = rtcLobbyHostRoom(
       { hostName: "Tester" },
       svs.spawncount,
       false,
@@ -1051,9 +1051,9 @@ Deno.test("RTC lobby: a malformed LOBBY_VERIFY fails the host without the widget
     );
     assertEqual(shown, false, "no widget");
     assertEqual(lobbyServer.opened, 1, "one request");
-    RTCLobby_ServerShutdown();
+    rtcLobbyServerShutdown();
   } finally {
-    RTCLobby_SetTurnstileTokenSource(null);
+    rtcLobbySetTurnstileTokenSource(null);
     await teardown();
   }
 });
@@ -1061,7 +1061,7 @@ Deno.test("RTC lobby: a malformed LOBBY_VERIFY fails the host without the widget
 Deno.test("RTC lobby: a join whose lobby answers after a newer one gives way to it", async () => {
   const { lobbyServer, teardown } = setup();
   try {
-    const hosting = RTCLobby_HostRoom(
+    const hosting = rtcLobbyHostRoom(
       { hostName: "Tester" },
       svs.spawncount,
       false,
@@ -1071,9 +1071,9 @@ Deno.test("RTC lobby: a join whose lobby answers after a newer one gives way to 
 
     // The first join's lobby socket is slow, the second's quick
     lobbyServer.delays.push(40, 1);
-    const first = captureOutput(() => rtc.RTC_Connect("rtc:" + room.id));
+    const first = captureOutput(() => rtc.rtcConnect("rtc:" + room.id));
     await delay(5);
-    const sock = await rtc.RTC_Connect("rtc:" + room.id);
+    const sock = await rtc.rtcConnect("rtc:" + room.id);
     assert(sock !== null, "the second connect succeeded");
     const { result, output } = await first;
     assertEqual(result, null, "the first gave way");
@@ -1084,13 +1084,13 @@ Deno.test("RTC lobby: a join whose lobby answers after a newer one gives way to 
     assertEqual(svCheckForNewClients().length, 1, "host accepted one joiner");
     await waitFor(
       () =>
-        RTCLobby_GetStateForTest().join === null &&
+        rtcLobbyGetStateForTest().join === null &&
         roles(lobbyServer.lobby).length === 1,
       1000,
       "both joiners' lobby sockets closed",
     );
 
-    RTCLobby_ServerShutdown();
+    rtcLobbyServerShutdown();
   } finally {
     await teardown();
   }

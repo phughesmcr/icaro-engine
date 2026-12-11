@@ -55,7 +55,7 @@ export const VSYNC_MIN_WAIT = 1;
  * visible tab outside WebXR (an XR session has to draw on its own frames,
  * and a hidden tab shouldn't spin).
  */
-export function VID_FrameMode(
+export function vidFrameMode(
   vsync: number,
   hidden: boolean,
   xr: boolean,
@@ -69,7 +69,7 @@ export function VID_FrameMode(
  * at VSYNC_MAX_FPS). A timedemo isn't paced (0), as _Host_FilterTime doesn't
  * cap it either.
  */
-export function VID_UncappedInterval(
+export function vidUncappedInterval(
   maxfps: number,
   timedemo: boolean,
 ): number {
@@ -83,7 +83,7 @@ export function VID_UncappedInterval(
  * so the average holds host_maxfps; a frame more than an interval behind
  * (a hitch, a slow frame) starts the schedule again from now.
  */
-export function VID_UncappedNext(
+export function vidUncappedNext(
   due: number,
   now: number,
   interval: number,
@@ -92,65 +92,65 @@ export function VID_UncappedNext(
   return next < now ? now + interval : next;
 }
 
-let vsync_frame: FrameLoopFrame | null = null; // set by VID_StartFrameLoop
-let vsync_interval: (() => number) | null = null; // VID_UncappedInterval(...)
-let vsync_renderer: FrameLoopRenderer | null = null;
-let vsync_channel: MessageChannel | null = null;
-let vsync_running = false; // the uncapped loop has a frame or wait queued
-let vsync_due = 0; // performance.now() time the next uncapped frame is due
+let vsyncFrame: FrameLoopFrame | null = null; // set by VID_StartFrameLoop
+let vsyncInterval: (() => number) | null = null; // VID_UncappedInterval(...)
+let vsyncRenderer: FrameLoopRenderer | null = null;
+let vsyncChannel: MessageChannel | null = null;
+let vsyncRunning = false; // the uncapped loop has a frame or wait queued
+let vsyncDue = 0; // performance.now() time the next uncapped frame is due
 
 // Only called while the loop runs (vsync_channel is set): VID_StopFrameLoop
 // clears vsync_renderer and vsync_channel together
-function VID_CurrentMode(): VSyncMode {
-  return VID_FrameMode(
+function vidCurrentMode(): VSyncMode {
+  return vidFrameMode(
     vid_vsync.value,
     document.visibilityState === "hidden",
     // what makes Three.js run the animation loop on the XR session's frames
     // (webxr.ts isXRActive, without the import cycle back to vid.ts)
-    vsync_renderer!.xr !== undefined &&
-      vsync_renderer!.xr.isPresenting === true,
+    vsyncRenderer!.xr !== undefined &&
+      vsyncRenderer!.xr.isPresenting === true,
   );
 }
 
 // A message runs the next frame, or waits for it. The wait's setTimeout is
 // set from a message task, not a timer, so the browser's 4 ms clamp on
 // nested timers doesn't apply to it.
-function VID_UncappedMessage() {
-  const wait = vsync_due - performance.now();
+function vidUncappedMessage() {
+  const wait = vsyncDue - performance.now();
   if (wait >= VSYNC_MIN_WAIT) {
-    setTimeout(VID_UncappedFrame, wait);
+    setTimeout(vidUncappedFrame, wait);
     return;
   }
-  VID_UncappedFrame();
+  vidUncappedFrame();
 }
 
-function VID_UncappedFrame() {
-  if (vsync_channel === null || VID_CurrentMode() !== VSYNC_UNCAPPED) {
-    vsync_running = false; // requestAnimationFrame takes over
+function vidUncappedFrame() {
+  if (vsyncChannel === null || vidCurrentMode() !== VSYNC_UNCAPPED) {
+    vsyncRunning = false; // requestAnimationFrame takes over
     return;
   }
   const now = performance.now();
   // frame returns false when it didn't run one (the agent's lockstep):
   // stop until the next animation frame, rather than spin. Both are set
   // while vsync_channel is (VID_StartFrameLoop).
-  if (vsync_frame!(now) === false) {
-    vsync_running = false;
+  if (vsyncFrame!(now) === false) {
+    vsyncRunning = false;
     return;
   }
-  vsync_due = VID_UncappedNext(vsync_due, now, vsync_interval!());
-  vsync_channel.port2.postMessage(null);
+  vsyncDue = vidUncappedNext(vsyncDue, now, vsyncInterval!());
+  vsyncChannel.port2.postMessage(null);
 }
 
-function VID_AnimationFrame(timestamp: number) {
-  if (vsync_channel === null || VID_CurrentMode() === VSYNC_RAF) {
+function vidAnimationFrame(timestamp: number) {
+  if (vsyncChannel === null || vidCurrentMode() === VSYNC_RAF) {
     // set: renderer.setAnimationLoop runs this only after VID_StartFrameLoop
-    vsync_frame!(timestamp);
+    vsyncFrame!(timestamp);
     return;
   }
-  if (vsync_running === false) {
-    vsync_running = true;
-    vsync_due = 0;
-    vsync_channel.port2.postMessage(null);
+  if (vsyncRunning === false) {
+    vsyncRunning = true;
+    vsyncDue = 0;
+    vsyncChannel.port2.postMessage(null);
   }
 }
 
@@ -162,29 +162,29 @@ function VID_AnimationFrame(timestamp: number) {
  * if it ran no frame; interval returns the uncapped loop's pacing in ms
  * (VID_UncappedInterval).
  */
-export function VID_StartFrameLoop(
+export function vidStartFrameLoop(
   renderer: FrameLoopRenderer,
   frame: FrameLoopFrame,
   interval: () => number,
 ): void {
-  vsync_frame = frame;
-  vsync_interval = interval;
-  vsync_renderer = renderer;
+  vsyncFrame = frame;
+  vsyncInterval = interval;
+  vsyncRenderer = renderer;
   if (typeof MessageChannel === "function") {
-    vsync_channel = new MessageChannel();
-    vsync_channel.port1.onmessage = VID_UncappedMessage;
+    vsyncChannel = new MessageChannel();
+    vsyncChannel.port1.onmessage = vidUncappedMessage;
   }
-  renderer.setAnimationLoop(VID_AnimationFrame);
+  renderer.setAnimationLoop(vidAnimationFrame);
 }
 
 /** Stops the frame loop VID_StartFrameLoop started. */
-export function VID_StopFrameLoop(): void {
-  if (vsync_renderer !== null) vsync_renderer.setAnimationLoop(null);
-  if (vsync_channel !== null) {
-    vsync_channel.port1.close();
-    vsync_channel.port2.close();
+export function vidStopFrameLoop(): void {
+  if (vsyncRenderer !== null) vsyncRenderer.setAnimationLoop(null);
+  if (vsyncChannel !== null) {
+    vsyncChannel.port1.close();
+    vsyncChannel.port2.close();
   }
-  vsync_renderer = null;
-  vsync_channel = null;
-  vsync_running = false;
+  vsyncRenderer = null;
+  vsyncChannel = null;
+  vsyncRunning = false;
 }

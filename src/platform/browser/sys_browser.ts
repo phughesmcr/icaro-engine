@@ -7,7 +7,7 @@
 import { Sys_SetErrorDisplay } from "../sys.ts";
 
 /** Displays a fatal Sys_Error message on the page as plain text. */
-export function Sys_BrowserErrorDisplay(error: string): void {
+export function sysBrowserErrorDisplay(error: string): void {
   if (typeof document === "undefined" || document.body === null) return;
   const pre = document.createElement("pre");
   pre.style.cssText = "color:red;padding:20px;font-size:16px;";
@@ -16,4 +16,4 @@ export function Sys_BrowserErrorDisplay(error: string): void {
   document.body.replaceChildren(pre);
 }
 
-Sys_SetErrorDisplay(Sys_BrowserErrorDisplay);
+Sys_SetErrorDisplay(sysBrowserErrorDisplay);

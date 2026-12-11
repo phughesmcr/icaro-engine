@@ -1857,7 +1857,7 @@ export function clSendCmd(): void {
     clBaseMove(cmd);
 
     // allow mice or other external controllers to add to the move
-    IN_Move(cmd);
+    inMove(cmd);
 
     // send the unreliable message
     clSendMove(cmd);
@@ -2073,7 +2073,7 @@ import {
   clSendMove,
 } from "./cl_input.ts";
 import {
-  IN_Move,
+  inMove,
   INPUT_RegisterPort,
   key_menu,
 } from "../../platform/ports/input_port.ts";

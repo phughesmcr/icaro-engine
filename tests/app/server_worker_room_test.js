@@ -51,15 +51,15 @@ function lobby(joinerId) {
   return {
     send(to, kind, data) {
       const from = to === ROOM ? joinerId : ROOM;
-      setTimeout(() => rtc.RTC_HandleSignal(from, kind, data), 1);
+      setTimeout(() => rtc.rtcHandleSignal(from, kind, data), 1);
     },
     iceServers: () => Promise.resolve([]),
   };
 }
 
 async function join(joinerId) {
-  rtc.RTC_SetSignaller(lobby(joinerId));
-  return await captureOutput(() => rtc.RTC_Connect("rtc:" + ROOM));
+  rtc.rtcSetSignaller(lobby(joinerId));
+  return await captureOutput(() => rtc.rtcConnect("rtc:" + ROOM));
 }
 
 /**
@@ -68,7 +68,7 @@ async function join(joinerId) {
  */
 async function rawHello(joinerId) {
   const answers = [];
-  rtc.RTC_SetSignaller({
+  rtc.rtcSetSignaller({
     send(to, kind, data) {
       if (to === joinerId && kind === "answer") answers.push(data);
     },
@@ -82,7 +82,7 @@ async function rawHello(joinerId) {
   reliable.onmessage = (event) => received.push(new Uint8Array(event.data));
   const offer = await pc.createOffer();
   await pc.setLocalDescription(offer);
-  rtc.RTC_HandleSignal(joinerId, "offer", offer);
+  rtc.rtcHandleSignal(joinerId, "offer", offer);
   await waitFor(() => answers.length > 0, 1000, "answer to " + joinerId);
   await pc.setRemoteDescription(answers[0]);
   await waitFor(() => reliable.readyState === "open", 1000, "channel open");
@@ -99,7 +99,7 @@ Deno.test("a room's server in a Worker keeps its own time and takes joiners the 
   assert(worker !== null, "no server Worker");
   // The headless page registers no browser transports: its WebRTC driver
   // is started here, as netInit would
-  assertEqual(rtc.RTC_Init(5), true, "the page's WebRTC driver");
+  assertEqual(rtc.rtcInit(5), true, "the page's WebRTC driver");
   // The page ends a lobby room through onServerShutdown; count the calls
   const clhost = clientHostState.host;
   assert(clhost !== null, "no client host");
@@ -116,7 +116,7 @@ Deno.test("a room's server in a Worker keeps its own time and takes joiners the 
       200,
       "maxplayers didn't reach the Worker, or the page isn't listening",
     );
-    rtc.RTC_Listen(true); // netListenF's, for the driver started here
+    rtc.rtcListen(true); // netListenF's, for the driver started here
     await headless_map(GD_BASE_MAPS.hub, 5000);
     assertEqual(cls.signon, SIGNONS, "the host's client signed on");
     assertEqual(localServer().activeClients, 1, "the host alone");
@@ -158,7 +158,7 @@ Deno.test("a room's server in a Worker keeps its own time and takes joiners the 
     assertEqual(localServer().activeClients, 2, "the first stays");
 
     // The joiner leaves: the Worker's server drops it
-    rtc.RTC_Close(sock);
+    rtc.rtcClose(sock);
     await waitFor(
       () => localServer().activeClients === 1,
       5000,
@@ -200,8 +200,8 @@ Deno.test("a room's server in a Worker keeps its own time and takes joiners the 
   } finally {
     clhost.onServerShutdown = onServerShutdown;
     worker.stop();
-    rtc.RTC_SetSignaller(null);
-    rtc.RTC_Shutdown();
+    rtc.rtcSetSignaller(null);
+    rtc.rtcShutdown();
     await delay(30);
   }
 });

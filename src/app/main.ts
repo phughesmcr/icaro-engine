@@ -14,13 +14,13 @@ import {
   Desktop_IsPresent,
 } from "../platform/desktop/adapter.ts";
 import {
-  URLCfg_Argv,
-  URLCfg_BaseDirs,
-  URLCfg_DefaultGameSearch,
-  URLCfg_Parse,
+  urlCfgArgv,
+  urlCfgBaseDirs,
+  urlCfgDefaultGameSearch,
+  urlCfgParse,
 } from "../platform/browser/url_config.ts";
-import { Intro_Gate } from "../platform/browser/intro.ts";
-import { PWA_InitLaunchQueue } from "../platform/browser/pwa_launch.ts";
+import { introGate } from "../platform/browser/intro.ts";
+import { pwaInitLaunchQueue } from "../platform/browser/pwa_launch.ts";
 import { Pak_OnPrefetched } from "../platform/pak_prefetch.ts";
 import { Products_Set } from "../platform/ports/products_port.ts";
 import { quakeProducts } from "../games/quake/products.ts";
@@ -34,7 +34,7 @@ Products_Set(quakeProducts);
 // see the game
 function DefaultGame_Apply() {
   const meta = document.querySelector('meta[name="icaro-game"]');
-  const search = URLCfg_DefaultGameSearch(
+  const search = urlCfgDefaultGameSearch(
     location.search,
     meta !== null ? meta.getAttribute("content") : null,
   );
@@ -59,7 +59,7 @@ enginePromise.then((module) => {
 
 // web-only: set up before the game can rewrite the page's URL. No game runs
 // until the engine has loaded.
-PWA_InitLaunchQueue(
+pwaInitLaunchQueue(
   window,
   () => engine !== null && engine.Engine_IsPlaying(),
 );
@@ -122,7 +122,7 @@ async function main() {
     // Every URL parameter is checked in url_config.ts; the messages say
     // what it ignored
     const urlParams = new URLSearchParams(window.location.search);
-    const urlCfg = URLCfg_Parse(urlParams);
+    const urlCfg = urlCfgParse(urlParams);
     for (const message of urlCfg.messages) Sys_Printf("%s\n", message);
 
     // On desktop, let native CLI -base/-basedir inform Intro_Gate without
@@ -137,7 +137,7 @@ async function main() {
 
     // No game starts, and neither LibreQuake nor a player's data is fetched,
     // before a person presses Play on the intro page
-    const base = await Intro_Gate(introParams);
+    const base = await introGate(introParams);
     let withGame = true;
     if (
       base === "librequake" && urlCfg.games.length > 0 && urlCfg.base === null
@@ -146,13 +146,13 @@ async function main() {
       // (the intro page said so): play LibreQuake without the pack
       withGame = false;
     }
-    const { basedir, id1dir, message: baseMessage } = URLCfg_BaseDirs(base);
+    const { basedir, id1dir, message: baseMessage } = urlCfgBaseDirs(base);
     if (baseMessage !== null) Sys_Printf("%s\n", baseMessage);
 
     // The desktop's command line picks the game when it has flags (argv[0] is
     // the program's name); without any, the page's ?game= does, as the
     // launcher's and the Game data panel's Play buttons set it
-    const urlArgv = URLCfg_Argv(urlCfg, withGame);
+    const urlArgv = urlCfgArgv(urlCfg, withGame);
     const argv = desktop !== null && desktop.argv.length > 0 &&
         (desktop.argv.length > 1 || urlArgv.length === 0) ?
       [...desktop.argv] :

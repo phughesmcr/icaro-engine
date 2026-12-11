@@ -8,7 +8,7 @@
  * (libopenmpt.h) and the runtime's heap and stack helpers. Pointers and
  * module handles are numbers; 0 is NULL.
  */
-export interface BGM_OpenMPT {
+export interface BGMOpenMPT {
   readonly HEAPU8: Uint8Array;
   readonly HEAPF32: Float32Array<ArrayBuffer>;
   stackAlloc(size: number): number;
@@ -49,4 +49,4 @@ export interface BGM_OpenMPT {
 }
 
 /** The Emscripten factory: resolves once the wasm is instantiated */
-export default function libopenmpt(moduleArg?: object): Promise<BGM_OpenMPT>;
+export default function libopenmpt(moduleArg?: object): Promise<BGMOpenMPT>;

@@ -156,7 +156,7 @@ export function getXRRig(): THREE.Group | null {
 // Test seam: lets tests supply a fake renderer, THREE, overlay canvas and
 // clock (under Deno `three` is the real npm package, but there is no GPU or
 // WebGL context for its renderer). Call with no argument to restore.
-export function XR_SetTestOverrides(
+export function xrSetTestOverrides(
   overrides?: XRTestOverrides | null,
 ): void {
   _rendererOverride = overrides != null && overrides.renderer != null ?
@@ -186,7 +186,7 @@ function _now(): number {
 }
 
 // Called with no arguments when the XR session ends
-export function XR_SetSessionEndCallback(
+export function xrSetSessionEndCallback(
   callback: (() => void) | null,
 ): void {
   _onSessionEnd = callback;
@@ -202,7 +202,7 @@ export function XR_SetSessionEndCallback(
 // The rig (also in meter space) is positioned at vieworg / XR_SCALE.
 // This way the XR camera and scene content are in the same units.
 
-export function XR_Init(scene: THREE.Object3D | null): void {
+export function xrInit(scene: THREE.Object3D | null): void {
   if (R() == null) return;
 
   _scene = scene;
@@ -281,7 +281,7 @@ export function XR_Init(scene: THREE.Object3D | null): void {
 // camera.matrixAutoUpdate is false and matrixWorld is set directly.
 // In XR mode, Three.js composes: rig.matrixWorld × camera.matrix (headset pose).
 
-export function XR_SetCamera(camera: THREE.Object3D | null): void {
+export function xrSetCamera(camera: THREE.Object3D | null): void {
   if (xrOffset != null && camera != null && camera.parent !== xrOffset) {
     xrOffset.add(camera);
   }
@@ -326,7 +326,7 @@ function _mul4(
 // world scene is scaled by 1 / XR_SCALE). In eye space each plane is row 3
 // of the projection plus or minus row 0 (left, right) or row 1 (bottom,
 // top), inside where n · v + d >= 0.
-export function XR_FrustumFromView(
+export function xrFrustumFromView(
   proj: ArrayLike<number>,
   world: ArrayLike<number>,
   planes: XRFrustumPlane[],
@@ -360,7 +360,7 @@ export function XR_FrustumFromView(
 // Fills views[ i ] (each an array of four planes, see XR_FrustumFromView)
 // for each XR view of this frame, and returns how many it filled: 0 outside
 // a session or before the first pose. Call after rSetupGL has posed the rig.
-export function XR_SetupFrusta(views: XRFrustumPlane[][]): number {
+export function xrSetupFrusta(views: XRFrustumPlane[][]): number {
   if (xrSessionActive === false || xrOffset == null) return 0;
 
   const cameras = R().xr.getCamera().cameras;
@@ -372,7 +372,7 @@ export function XR_SetupFrusta(views: XRFrustumPlane[][]): number {
 
   for (let i = 0; i < n; i++) {
     _mul4(parent, cameras[i].matrix.elements, _eyeWorld);
-    XR_FrustumFromView(
+    xrFrustumFromView(
       cameras[i].projectionMatrix.elements,
       _eyeWorld,
       views[i],
@@ -396,7 +396,7 @@ export function XR_SetupFrusta(views: XRFrustumPlane[][]): number {
 
 // Forget the recorded head so rSetupFrame falls back to the body until the
 // next posed frame: called on a new map and when the view origin jumps.
-export function XR_ResetHeadOrigin(): void {
+export function xrResetHeadOrigin(): void {
   xrHeadValid = false;
 }
 
@@ -404,7 +404,7 @@ export function XR_ResetHeadOrigin(): void {
 // the previous posed frame, into out and returns true; false outside a
 // presenting session or before the first pose. R_SetupFrame uses it where C
 // uses the camera (gl_rmain.c R_SetupFrame: r_origin = r_refdef.vieworg).
-export function XR_GetHeadOrigin(out: Float32Array | number[]): boolean {
+export function xrGetHeadOrigin(out: Float32Array | number[]): boolean {
   if (xrSessionActive === false || xrHeadValid === false) return false;
   out[0] = xrHeadOrigin[0];
   out[1] = xrHeadOrigin[1];
@@ -444,7 +444,7 @@ function _buttonPressed(gp: Gamepad, index: number): boolean {
   return b != null && b.pressed === true;
 }
 
-export function XR_PollInput(): void {
+export function xrPollInput(): void {
   _resetInput();
 
   if (xrSessionActive === false) return;
@@ -494,7 +494,7 @@ export function XR_PollInput(): void {
 // Called from IN_Commands(), before SCR_UpdateScreen clears the canvas, so
 // the canvas holds the previous frame's complete 2D drawing.
 
-export function XR_UpdateHUD(): void {
+export function xrUpdateHUD(): void {
   if (xrSessionActive === false || hudMesh == null) return;
 
   const canvas = _overlayCanvasOverride != null ?
@@ -562,7 +562,7 @@ export function XR_UpdateHUD(): void {
 // The HUD scene also holds rPolyBlend's quad, ahead of the HUD quad so it
 // draws first (sortObjects is false). XR_PolyBlend shows it for one frame.
 
-export function XR_RenderHUD(camera: THREE.Camera): void {
+export function xrRenderHUD(camera: THREE.Camera): void {
   if (xrSessionActive === false || hudMesh == null) return;
 
   // set: _showHUD makes blendMesh and hudScene with hudMesh
@@ -587,7 +587,7 @@ export function XR_RenderHUD(camera: THREE.Camera): void {
 const XR_BLEND_DISTANCE = 10 / XR_SCALE;
 const XR_BLEND_SIZE = 200 / XR_SCALE;
 
-export function XR_PolyBlend(blend: Float32Array | number[]): void {
+export function xrPolyBlend(blend: Float32Array | number[]): void {
   if (xrSessionActive === false || blendMesh == null) return;
 
   // As R_PolyBlend: Quake's sRGB palette colour, drawn as is (toneMapped false)
@@ -718,7 +718,7 @@ function _pickAimController() {
 //
 // Returns false if controller or XR is not available.
 
-export function XR_GetControllerWorldPose(
+export function xrGetControllerWorldPose(
   outPos: THREE.Vector3,
   outQuat: THREE.Quaternion,
 ): boolean {
@@ -745,7 +745,7 @@ export function XR_GetControllerWorldPose(
 //
 // Returns false if XR is not active.
 
-export function XR_GetAimAngles(outAngles: Float32Array | number[]): boolean {
+export function xrGetAimAngles(outAngles: Float32Array | number[]): boolean {
   if (xrSessionActive === false) return false;
   if (aimController == null) return false;
   if (xrRig == null) return false;
@@ -901,12 +901,12 @@ async function _onSessionStarted(session: XRSession): Promise<void> {
 VID_RegisterXR({
   isXRActive,
   getXRRig,
-  XR_GetControllerWorldPose,
-  XR_GetHeadOrigin,
-  XR_GetAimAngles,
-  XR_PolyBlend,
-  XR_RenderHUD,
-  XR_ResetHeadOrigin,
-  XR_SetCamera,
-  XR_SetupFrusta,
+  xrGetControllerWorldPose,
+  xrGetHeadOrigin,
+  xrGetAimAngles,
+  xrPolyBlend,
+  xrRenderHUD,
+  xrResetHeadOrigin,
+  xrSetCamera,
+  xrSetupFrusta,
 });

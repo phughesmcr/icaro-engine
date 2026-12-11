@@ -68,8 +68,8 @@ export interface ClientState {
 /** The page's autosave rules (autosave.ts), which host_cmd.ts calls. */
 export interface ClientAutosave {
   readonly AUTOSAVE_SLOT: string;
-  Autosave_Consume(): void;
-  Autosave_OfferDecision(info: {
+  autosaveConsume(): void;
+  autosaveOfferDecision(info: {
     search: string;
     now: number;
     metaText: string | null;
@@ -79,8 +79,8 @@ export interface ClientAutosave {
     modalActive: boolean;
     ready: boolean;
   }): "wait" | "skip" | "offer";
-  Autosave_ReadMeta(): string | null;
-  Autosave_WriteMeta(time: number, mapname: string): void;
+  autosaveReadMeta(): string | null;
+  autosaveWriteMeta(time: number, mapname: string): void;
 }
 
 /** What hostInit hands the client's initClient step. */

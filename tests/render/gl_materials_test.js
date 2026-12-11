@@ -33,16 +33,16 @@ import {
   glUpdateWorldMaterialTextures,
 } from "../../src/render/gl_materials.ts";
 import {
-  GL_ContextLoss_Init,
-  GL_ContextLoss_Reset,
-  GL_ContextLost,
-  GL_ContextRestored,
+  glContextLossInit,
+  glContextLossReset,
+  glContextLost,
+  glContextRestored,
 } from "../../src/platform/browser/gl_contextloss.ts";
 import {
-  URLCfg_Parse,
-  URLCfg_Renderer,
+  urlCfgParse,
+  urlCfgRenderer,
 } from "../../src/platform/browser/url_config.ts";
-import { VID_ParseRenderer } from "../../src/platform/browser/vid.ts";
+import { vidParseRenderer } from "../../src/platform/browser/vid.ts";
 
 function makeTex() {
   const t = new THREE.DataTexture(new Uint8Array(4), 1, 1, THREE.RGBAFormat);
@@ -294,28 +294,28 @@ Deno.test("gl_materials: sprites, particles, dlight coronas, postprocess, mirror
 
 Deno.test("WebGPU onDeviceLost and ?renderer=webgl URL override", () => {
   assertEqual(
-    URLCfg_Renderer(new URLSearchParams("?renderer=webgl")),
+    urlCfgRenderer(new URLSearchParams("?renderer=webgl")),
     "webgl",
     "webgl override",
   );
   assertEqual(
-    URLCfg_Renderer(new URLSearchParams("?renderer=WebGPU")),
+    urlCfgRenderer(new URLSearchParams("?renderer=WebGPU")),
     "webgpu",
     "case-insensitive webgpu",
   );
   assertEqual(
-    URLCfg_Renderer(new URLSearchParams("?renderer=invalid")),
+    urlCfgRenderer(new URLSearchParams("?renderer=invalid")),
     null,
     "unknown renderer ignored",
   );
-  assertEqual(VID_ParseRenderer("?renderer=webgl"), "webgl", "VID helper");
-  const parsed = URLCfg_Parse("?renderer=bogus");
+  assertEqual(vidParseRenderer("?renderer=webgl"), "webgl", "VID helper");
+  const parsed = urlCfgParse("?renderer=bogus");
   assert(
     parsed.messages.some((m) => m.includes('Ignoring renderer "bogus"')),
     "unknown renderer warns",
   );
 
-  GL_ContextLoss_Reset();
+  glContextLossReset();
   let chained = 0;
   const fakeWebGPU = {
     domElement: null,
@@ -324,12 +324,12 @@ Deno.test("WebGPU onDeviceLost and ?renderer=webgl URL override", () => {
     },
   };
   try {
-    GL_ContextLoss_Init(fakeWebGPU);
-    assertEqual(GL_ContextLost(), false, "initially active");
+    glContextLossInit(fakeWebGPU);
+    assertEqual(glContextLost(), false, "initially active");
 
     // Explicit dispose ("destroyed") does not trigger lost pause
     fakeWebGPU.onDeviceLost({ api: "WebGPU", reason: "destroyed" });
-    assertEqual(GL_ContextLost(), false, "destroyed ignored");
+    assertEqual(glContextLost(), false, "destroyed ignored");
     assertEqual(chained, 1, "existing handler chained");
 
     // Unexpected device loss marks lost
@@ -338,14 +338,14 @@ Deno.test("WebGPU onDeviceLost and ?renderer=webgl URL override", () => {
       reason: "unknown",
       message: "GPU reset",
     });
-    assertEqual(GL_ContextLost(), true, "unexpected device loss marks lost");
+    assertEqual(glContextLost(), true, "unexpected device loss marks lost");
     assertEqual(chained, 2, "existing handler chained again");
 
     // Restoring works without WebGL getContext()
-    GL_ContextRestored(fakeWebGPU);
-    assertEqual(GL_ContextLost(), false, "restored cleanly");
+    glContextRestored(fakeWebGPU);
+    assertEqual(glContextLost(), false, "restored cleanly");
   } finally {
-    GL_ContextLoss_Reset();
+    glContextLossReset();
   }
 });
 

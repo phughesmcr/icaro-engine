@@ -64,7 +64,7 @@ globalThis.WebSocket = function (url) {
   return socketFactory(url);
 };
 
-assertEqual(client.WS_Init(1), true, "WS_Init");
+assertEqual(client.wsInit(1), true, "WS_Init");
 delete globalThis.window;
 assert(
   typeof pageHandlers.pagehide === "function",
@@ -76,7 +76,7 @@ assert(
   "no beforeunload handler",
 );
 
-client.WS_SetTimeouts({
+client.wsSetTimeouts({
   connectMs: 2000,
   handshakeMs: 1000,
   closeFlushMs: 300,
@@ -160,7 +160,7 @@ function useServerDriver() {
 
 async function connectClient(host = "ws://127.0.0.1:4433") {
   const pairs = useServerDriver();
-  const sock = await client.WS_Connect(host);
+  const sock = await client.wsConnect(host);
   assert(sock != null, "client connected");
   const [serverSock] = svCheckForNewClients();
   assert(serverSock != null, "server accepted the client");
@@ -186,7 +186,7 @@ function drainServer(sock) {
 function drainClient(sock) {
   const results = [];
   while (true) {
-    const ret = client.WS_QGetMessage(sock);
+    const ret = client.wsQGetMessage(sock);
     if (ret <= 0) {
       results.push(ret);
       return results;
@@ -217,7 +217,7 @@ Deno.test("WS: client and server handshake and exchange reliable and unreliable 
       net_framing.NET_MAXMESSAGE,
       "server maxdatagram",
     );
-    assertEqual(client.WS_QGetMessage(sock), 0, "client idle");
+    assertEqual(client.wsQGetMessage(sock), 0, "client idle");
 
     // Wire format: the hello is the WebTransport hello without its length
     assertEqual(
@@ -262,8 +262,8 @@ Deno.test("WS: client and server handshake and exchange reliable and unreliable 
     assertEqual(messageSequence(sent[1]), 1, "second sequence");
 
     // Client -> server: acknowledges the newest sequence on either channel
-    client.WS_QSendMessage(sock, message([clc_nop]));
-    client.WS_SendUnreliableMessage(sock, message([9, 9]));
+    client.wsQSendMessage(sock, message([clc_nop]));
+    client.wsSendUnreliableMessage(sock, message([9, 9]));
     await waitFor(
       () => serverSock.driverdata.pendingMessages.length === 2,
       1000,
@@ -279,7 +279,7 @@ Deno.test("WS: client and server handshake and exchange reliable and unreliable 
     assertEqual(serverSock.receiveSequence, 0, "reliable sequence");
     assertEqual(serverSock.unreliableReceiveSequence, 1, "unreliable sequence");
 
-    client.WS_Close(sock);
+    client.wsClose(sock);
   } finally {
     await teardown();
   }
@@ -324,9 +324,9 @@ Deno.test("WS: a client reads every unreliable message in order and drops stale 
       1000,
       "stale message queued",
     );
-    assertEqual(client.WS_QGetMessage(sock), 0, "stale unreliable dropped");
+    assertEqual(client.wsQGetMessage(sock), 0, "stale unreliable dropped");
 
-    client.WS_Close(sock);
+    client.wsClose(sock);
   } finally {
     await teardown();
   }
@@ -371,8 +371,8 @@ Deno.test("WS: a server reads every queued move, so an impulse survives", async 
     // netGetMessage reads through the socket's driver
     net.netDrivers[serverSock.driver].qGetMessage = server.WS_QGetMessage;
 
-    client.WS_SendUnreliableMessage(sock, move(1, 2, 7));
-    client.WS_SendUnreliableMessage(sock, move(2, 0, 0));
+    client.wsSendUnreliableMessage(sock, move(1, 2, 7));
+    client.wsSendUnreliableMessage(sock, move(2, 0, 0));
     await waitFor(
       () => serverSock.driverdata.pendingMessages.length === 2,
       1000,
@@ -384,7 +384,7 @@ Deno.test("WS: a server reads every queued move, so an impulse survives", async 
     assertEqual(hostState.hostClient.moveSequence, 2, "newest move");
     assertEqual(serverSock.driverdata.pendingMessages.length, 0, "all read");
 
-    client.WS_Close(sock);
+    client.wsClose(sock);
   } finally {
     hostState.hostClient = savedClient;
     await teardown();
@@ -400,7 +400,7 @@ Deno.test("WS: a full server rejects with a reason and the client frees everythi
 
     const pairs = useServerDriver();
     const { result, output } = await captureOutput(() =>
-      client.WS_Connect("ws://127.0.0.1:4433")
+      client.wsConnect("ws://127.0.0.1:4433")
     );
     assertEqual(result, null, "connect result");
     assert(output.includes("Server is full"), "reason shown: " + output);
@@ -412,7 +412,7 @@ Deno.test("WS: a full server rejects with a reason and the client frees everythi
       "rejected socket closed",
     );
 
-    client.WS_Close(first.sock);
+    client.wsClose(first.sock);
   } finally {
     await teardown();
   }
@@ -576,7 +576,7 @@ Deno.test("WS: the server drops unreliable sends while the client is far behind 
       "open before the client is sequenced",
     );
 
-    client.WS_QSendMessage(sock, message([clc_nop]));
+    client.wsQSendMessage(sock, message([clc_nop]));
     await waitFor(
       () => serverSock.driverdata.pendingMessages.length === 1,
       1000,
@@ -626,7 +626,7 @@ Deno.test("WS: the server drops unreliable sends while the client is far behind 
       "server messages",
     );
     drainClient(sock);
-    client.WS_SendUnreliableMessage(sock, message([1]));
+    client.wsSendUnreliableMessage(sock, message([1]));
     await waitFor(
       () => serverSock.driverdata.pendingMessages.length === 1,
       1000,
@@ -640,7 +640,7 @@ Deno.test("WS: the server drops unreliable sends while the client is far behind 
       "gate open again",
     );
 
-    client.WS_Close(sock);
+    client.wsClose(sock);
   } finally {
     await teardown();
   }
@@ -692,28 +692,28 @@ Deno.test("WS: send buffer thresholds on both sides", async () => {
     const seq = sock.sendSequence;
     const sentBefore = clientSocket.sent.length;
     assertEqual(
-      client.WS_SendUnreliableMessage(sock, message([1])),
+      client.wsSendUnreliableMessage(sock, message([1])),
       1,
       "client drop",
     );
     assertEqual(sock.sendSequence, seq + 1, "client drop uses a sequence");
     assertEqual(clientSocket.sent.length, sentBefore, "nothing written");
     assertEqual(
-      client.WS_CanSendMessage(sock),
+      client.wsCanSendMessage(sock),
       true,
       "client reliable allowed",
     );
     clientSocket.bufferedAmount = 256 * 1024;
-    assertEqual(client.WS_CanSendMessage(sock), false, "client reliable gated");
+    assertEqual(client.wsCanSendMessage(sock), false, "client reliable gated");
     clientSocket.bufferedAmount = 1024 * 1024;
     const stalled = await captureOutput(() =>
-      client.WS_QSendMessage(sock, message([1]))
+      client.wsQSendMessage(sock, message([1]))
     );
     assertEqual(stalled.result, -1, "stalled client socket fails");
-    assertEqual(client.WS_QGetMessage(sock), -1, "client reads as dead");
+    assertEqual(client.wsQGetMessage(sock), -1, "client reads as dead");
     clientSocket.bufferedAmount = 0;
 
-    client.WS_Close(sock);
+    client.wsClose(sock);
     server.WS_Close(serverSock);
   } finally {
     await teardown();
@@ -739,7 +739,7 @@ Deno.test("WS: a server close delivers the queued disconnect before the socket c
     assertEqual(results[1], -1, "then the connection reads as closed");
     assert(pair.server.closeCalls.includes(1000), "server closed normally");
 
-    client.WS_Close(sock);
+    client.wsClose(sock);
   } finally {
     await teardown();
   }
@@ -750,8 +750,8 @@ Deno.test("WS: a client close lets the server see the disconnect, and a reconnec
   try {
     const { sock, serverSock, pair } = await connectClient();
 
-    client.WS_QSendMessage(sock, message([clc_disconnect]));
-    client.WS_Close(sock);
+    client.wsQSendMessage(sock, message([clc_disconnect]));
+    client.wsClose(sock);
     assertEqual(sock.driverdata, null, "client socket detached at once");
 
     // The server reads the clc_disconnect, then drops the client
@@ -766,7 +766,7 @@ Deno.test("WS: a client close lets the server see the disconnect, and a reconnec
     // A reconnect started now waits until the old socket has closed
     let reconnected = null;
     const pairs = useServerDriver();
-    const pending = client.WS_Connect("ws://127.0.0.1:4433").then((s) => {
+    const pending = client.wsConnect("ws://127.0.0.1:4433").then((s) => {
       reconnected = s;
     });
     await delay(20);
@@ -783,7 +783,7 @@ Deno.test("WS: a client close lets the server see the disconnect, and a reconnec
     assertEqual(pairs.length, 1, "one new socket");
 
     svCheckForNewClients();
-    client.WS_Close(reconnected);
+    client.wsClose(reconnected);
   } finally {
     await teardown();
   }
@@ -797,13 +797,13 @@ Deno.test("WS: a connect keeps its driver when another driver loop runs meanwhil
     net.netDrivers[2] = { initialized: false };
     netState.netNumDrivers = 3;
 
-    const connecting = client.WS_Connect("ws://127.0.0.1:4433");
+    const connecting = client.wsConnect("ws://127.0.0.1:4433");
     netMain.netCheckNewConnections(); // as slist, listen and SV_Frame loop
     const sock = await connecting;
 
     assertEqual(sock.driver, 1, "the index WS_Init was given");
     svCheckForNewClients();
-    client.WS_Close(sock);
+    client.wsClose(sock);
   } finally {
     net.netDrivers[2] = saved;
     await teardown();
@@ -843,10 +843,10 @@ Deno.test("WS: protocol errors from the server disconnect the client", async () 
       1000,
       "protocol error",
     );
-    const { result } = await captureOutput(() => client.WS_QGetMessage(sock));
+    const { result } = await captureOutput(() => client.wsQGetMessage(sock));
     assertEqual(result, -1, "unknown channel is fatal");
 
-    client.WS_Close(sock);
+    client.wsClose(sock);
   } finally {
     await captureOutput(() => teardown());
   }
@@ -885,7 +885,7 @@ Deno.test("WS: a room address joins through the lobby, then connects to /room/<i
       return pair.client;
     };
 
-    const sock = await client.WS_Connect("wss://quake.example/mp?room=ABC123");
+    const sock = await client.wsConnect("wss://quake.example/mp?room=ABC123");
     assert(sock !== null, "connected");
     assertEqual(urls[0], "wss://quake.example/mp/lobby", "lobby URL");
     assertEqual(urls[1], "wss://quake.example/mp/room/ABC123", "room URL");
@@ -902,7 +902,7 @@ Deno.test("WS: a room address joins through the lobby, then connects to /room/<i
     );
     svCheckForNewClients();
 
-    client.WS_Close(sock);
+    client.wsClose(sock);
   } finally {
     await teardown();
   }
@@ -925,7 +925,7 @@ Deno.test("WS: a lobby error is shown to the player", async () => {
   };
 
   const { result, output } = await captureOutput(() =>
-    client.WS_Connect("ws://127.0.0.1:4433?room=NOPE")
+    client.wsConnect("ws://127.0.0.1:4433?room=NOPE")
   );
   assertEqual(result, null, "no connection");
   assert(
@@ -962,7 +962,7 @@ Deno.test("WS: room list over the lobby socket", async () => {
   };
 
   const { result: rooms } = await captureOutput(() =>
-    client.WS_QueryRooms("https://quake.example/mp/")
+    client.wsQueryRooms("https://quake.example/mp/")
   );
   assertEqual(request.url, "wss://quake.example/mp/lobby", "lobby URL");
   assertEqual(request.bytes[0], 0x01, "LOBBY_LIST");
@@ -1082,7 +1082,7 @@ Deno.test("NET_CreateRoom: a lobby that asks again, or a cancelled widget, fails
 });
 
 Deno.test("WS: the connect deadline closes a socket that never opens", async () => {
-  client.WS_SetTimeouts({ connectMs: 150 });
+  client.wsSetTimeouts({ connectMs: 150 });
   try {
     let pair = null;
     socketFactory = (url) => {
@@ -1091,18 +1091,18 @@ Deno.test("WS: the connect deadline closes a socket that never opens", async () 
     };
 
     const { result, output } = await captureOutput(() =>
-      client.WS_Connect("ws://127.0.0.1:4433")
+      client.wsConnect("ws://127.0.0.1:4433")
     );
     assertEqual(result, null, "connect result");
     assert(output.includes("timed out"), "timeout reported: " + output);
     assert(pair.client.closeCalls.length > 0, "socket closed by the deadline");
   } finally {
-    client.WS_SetTimeouts({ connectMs: 2000 });
+    client.wsSetTimeouts({ connectMs: 2000 });
   }
 });
 
 Deno.test("WS: a lobby that never answers a JOIN fails the connect as a timeout", async () => {
-  client.WS_SetTimeouts({ lobbyMs: 100 });
+  client.wsSetTimeouts({ lobbyMs: 100 });
   try {
     socketFactory = (url) => {
       const pair = createFakeWebSocketPair(url);
@@ -1111,7 +1111,7 @@ Deno.test("WS: a lobby that never answers a JOIN fails the connect as a timeout"
     };
 
     const { result, output } = await captureOutput(() =>
-      client.WS_Connect("wss://quake.example/mp?room=ABC123")
+      client.wsConnect("wss://quake.example/mp?room=ABC123")
     );
     assertEqual(result, null, "connect result");
     assert(
@@ -1119,12 +1119,12 @@ Deno.test("WS: a lobby that never answers a JOIN fails the connect as a timeout"
       "reported as a timeout: " + output,
     );
   } finally {
-    client.WS_SetTimeouts({ lobbyMs: 10000 });
+    client.wsSetTimeouts({ lobbyMs: 10000 });
   }
 });
 
 Deno.test("WS: a connect past its deadline closes its lobby socket and returns to the Join menu", async () => {
-  client.WS_SetTimeouts({ connectMs: 150 });
+  client.wsSetTimeouts({ connectMs: 150 });
   try {
     for (const quiet of [false, true]) {
       let pair = null;
@@ -1136,7 +1136,7 @@ Deno.test("WS: a connect past its deadline closes its lobby socket and returns t
       const watch = watchConnectFailure(quiet);
       try {
         const { result } = await captureOutput(() =>
-          client.WS_Connect("ws://127.0.0.1:4433?room=ABC")
+          client.wsConnect("ws://127.0.0.1:4433?room=ABC")
         );
         assertEqual(result, null, "connect result");
       } finally {
@@ -1153,7 +1153,7 @@ Deno.test("WS: a connect past its deadline closes its lobby socket and returns t
       );
     }
   } finally {
-    client.WS_SetTimeouts({ connectMs: 2000 });
+    client.wsSetTimeouts({ connectMs: 2000 });
   }
 });
 
@@ -1168,7 +1168,7 @@ Deno.test("WS: a socket that fails returns to the main menu unless the connect i
     const watch = watchConnectFailure(quiet);
     try {
       const { result } = await captureOutput(() =>
-        client.WS_Connect("ws://127.0.0.1:4433")
+        client.wsConnect("ws://127.0.0.1:4433")
       );
       assertEqual(result, null, "connect result");
     } finally {
@@ -1185,55 +1185,55 @@ Deno.test("WS: a socket that fails returns to the main menu unless the connect i
 
 Deno.test("WS: URL helpers", () => {
   assertEqual(
-    client.WS_ToWebSocketURL("https://a.example/mp"),
+    client.wsToWebSocketURL("https://a.example/mp"),
     "wss://a.example/mp",
     "https",
   );
   assertEqual(
-    client.WS_ToWebSocketURL("http://a.example:8080"),
+    client.wsToWebSocketURL("http://a.example:8080"),
     "ws://a.example:8080",
     "http",
   );
   assertEqual(
-    client.WS_ToWebSocketURL("wts://a.example:4433?room=X"),
+    client.wsToWebSocketURL("wts://a.example:4433?room=X"),
     "wss://a.example:4433?room=X",
     "wts",
   );
   assertEqual(
-    client.WS_ToWebSocketURL("wt://a.example"),
+    client.wsToWebSocketURL("wt://a.example"),
     "wss://a.example",
     "wt",
   );
   assertEqual(
-    client.WS_ToWebSocketURL("a.example:4433"),
+    client.wsToWebSocketURL("a.example:4433"),
     "wss://a.example:4433",
     "bare host",
   );
   assertEqual(
-    client.WS_ToWebSocketURL("ws://127.0.0.1:4433"),
+    client.wsToWebSocketURL("ws://127.0.0.1:4433"),
     "ws://127.0.0.1:4433",
     "ws kept",
   );
-  assertEqual(client.WS_IsWebSocketURL("WSS://x"), true, "case-insensitive");
-  assertEqual(client.WS_IsWebSocketURL("https://x"), false, "https is not ws");
+  assertEqual(client.wsIsWebSocketURL("WSS://x"), true, "case-insensitive");
+  assertEqual(client.wsIsWebSocketURL("https://x"), false, "https is not ws");
 
   assertEqual(
-    client.WS_ServerBase("wss://a.example/mp/?room=X#y"),
+    client.wsServerBase("wss://a.example/mp/?room=X#y"),
     "wss://a.example/mp",
     "base strips query and slash",
   );
   assertEqual(
-    client.WS_LobbyURL("wss://a.example"),
+    client.wsLobbyURL("wss://a.example"),
     "wss://a.example/lobby",
     "lobby at root",
   );
   assertEqual(
-    client.WS_LobbyURL("wss://a.example/mp"),
+    client.wsLobbyURL("wss://a.example/mp"),
     "wss://a.example/mp/lobby",
     "lobby under a path",
   );
   assertEqual(
-    client.WS_RoomURL("wss://a.example/mp", "A B"),
+    client.wsRoomURL("wss://a.example/mp", "A B"),
     "wss://a.example/mp/room/A%20B",
     "room id encoded",
   );
@@ -1288,7 +1288,7 @@ Deno.test("WS: URL helpers", () => {
       search: "",
     };
     assertEqual(
-      client.WS_DefaultServer(),
+      client.wsDefaultServer(),
       "ws://127.0.0.1:4433",
       "local page uses the local lobby",
     );
@@ -1299,7 +1299,7 @@ Deno.test("WS: URL helpers", () => {
       search: "",
     };
     assertEqual(
-      client.WS_DefaultServer(),
+      client.wsDefaultServer(),
       "wss://quake.example/mp",
       "hosted page uses /mp on the same host",
     );
@@ -1489,17 +1489,17 @@ Deno.test("NET: page locality and default lobbies", () => {
     };
 
     delete globalThis.location;
-    assertEqual(client.WS_PageIsLocal(), true, "no page is local");
+    assertEqual(client.wsPageIsLocal(), true, "no page is local");
     for (
       const host of ["localhost", "LOCALHOST", "127.0.0.1", "::1", "[::1]", ""]
     ) {
       page(host);
-      assertEqual(client.WS_PageIsLocal(), true, "local: " + host);
+      assertEqual(client.wsPageIsLocal(), true, "local: " + host);
     }
 
     for (const host of ["quake.example", "192.168.1.5", "localhost.example"]) {
       page(host);
-      assertEqual(client.WS_PageIsLocal(), false, "public: " + host);
+      assertEqual(client.wsPageIsLocal(), false, "public: " + host);
     }
 
     // The public page's default WebSocket lobby is /mp on its own host ("WS:
@@ -1541,13 +1541,13 @@ Deno.test("WS: WS_Init fails without WebSocket", async () => {
     const original = console.log;
     console.log = () => {};
     try {
-      assertEqual(client.WS_Init(1), false, "no WebSocket");
+      assertEqual(client.wsInit(1), false, "no WebSocket");
     } finally {
       console.log = original;
     }
   } finally {
     globalThis.WebSocket = saved;
-    await captureOutput(() => client.WS_Init(1));
+    await captureOutput(() => client.wsInit(1));
   }
 });
 
@@ -1589,7 +1589,7 @@ Deno.test("WS: a NET_MAXMESSAGE (64000-byte) reliable message crosses both ways;
     assertPattern(drainClient(sock)[0], size, "server -> client");
 
     assertEqual(
-      client.WS_QSendMessage(sock, patternMessage(size)),
+      client.wsQSendMessage(sock, patternMessage(size)),
       1,
       "client sends",
     );
@@ -1605,7 +1605,7 @@ Deno.test("WS: a NET_MAXMESSAGE (64000-byte) reliable message crosses both ways;
     );
     assertEqual(result, -1, "server refuses NET_MAXMESSAGE + 1");
 
-    client.WS_Close(sock);
+    client.wsClose(sock);
   } finally {
     await teardown();
   }

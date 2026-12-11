@@ -14,7 +14,7 @@ const scope = globalThis as unknown as {
   addEventListener(type: "message", listener: (e: MessageEvent) => void): void;
   postMessage(message: unknown): void;
 };
-let tick_timer: ReturnType<typeof setInterval> | null = null;
+let tickTimer: ReturnType<typeof setInterval> | null = null;
 
 scope.addEventListener("message", (e: MessageEvent) => {
   const ms = e.data;
@@ -22,11 +22,11 @@ scope.addEventListener("message", (e: MessageEvent) => {
     setTimeout(() => scope.postMessage(0), ms.once);
     return;
   }
-  if (tick_timer !== null) {
-    clearInterval(tick_timer);
-    tick_timer = null;
+  if (tickTimer !== null) {
+    clearInterval(tickTimer);
+    tickTimer = null;
   }
   if (typeof ms === "number" && ms > 0) {
-    tick_timer = setInterval(() => scope.postMessage(0), ms);
+    tickTimer = setInterval(() => scope.postMessage(0), ms);
   }
 });

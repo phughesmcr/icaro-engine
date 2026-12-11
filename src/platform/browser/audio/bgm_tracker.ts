@@ -20,9 +20,9 @@
  */
 
 // @ts-types="./libopenmpt.d.ts"
-import type { BGM_OpenMPT } from "libopenmpt";
+import type { BGMOpenMPT } from "libopenmpt";
 
-export type { BGM_OpenMPT };
+export type { BGMOpenMPT };
 
 /** Seconds rendered ahead of the audio clock (main-thread fallback) */
 const LOOKAHEAD = 4.0;
@@ -53,7 +53,7 @@ export interface MusicPlayer {
 const WORKLET_PROCESSOR_NAME = "icaro-tracker-processor";
 
 /** What the worklet posts back once it has tried to open a module */
-interface BGM_LoadedMessage {
+interface BGMLoadedMessage {
   readonly type: "loaded";
   readonly ok?: boolean;
   readonly loadError?: unknown;
@@ -61,11 +61,11 @@ interface BGM_LoadedMessage {
 
 const workletModulePromises = new WeakMap<BaseAudioContext, Promise<void>>();
 
-let loadLibrary: () => Promise<BGM_OpenMPT> = defaultLoader;
-let libraryPromise: Promise<BGM_OpenMPT> | null = null;
+let loadLibrary: () => Promise<BGMOpenMPT> = defaultLoader;
+let libraryPromise: Promise<BGMOpenMPT> | null = null;
 let workletEnabled = true;
 
-function defaultLoader(): Promise<BGM_OpenMPT> {
+function defaultLoader(): Promise<BGMOpenMPT> {
   return import("libopenmpt").then((m) => m.default());
 }
 
@@ -77,20 +77,20 @@ function getWorkletModuleURL(): string {
  * Tests: sets the function that loads libopenmpt (returns a promise of the
  * Emscripten module), or null for the import map's.
  */
-export function BGM_SetTrackerLoader(
-  fn: (() => Promise<BGM_OpenMPT>) | null,
+export function bgmSetTrackerLoader(
+  fn: (() => Promise<BGMOpenMPT>) | null,
 ): void {
   loadLibrary = fn !== null ? fn : defaultLoader;
   libraryPromise = null;
 }
 
 /** Tests: enable or disable the AudioWorklet path (defaults to enabled). */
-export function BGM_SetWorkletEnabled(enabled: boolean): void {
+export function bgmSetWorkletEnabled(enabled: boolean): void {
   workletEnabled = enabled;
 }
 
 /** True when ctx supports AudioWorklet off-thread decoding. */
-export function BGM_WorkletSupported(
+export function bgmWorkletSupported(
   ctx: BaseAudioContext | null | undefined,
 ): boolean {
   return workletEnabled &&
@@ -118,7 +118,7 @@ function ensureWorkletModule(ctx: BaseAudioContext): Promise<void> {
  * Loads libopenmpt once. A failed load (offline, blocked) is forgotten, so a
  * later tracker track tries again.
  */
-export function BGM_LoadTracker(): Promise<BGM_OpenMPT> {
+export function bgmLoadTracker(): Promise<BGMOpenMPT> {
   if (libraryPromise === null) {
     libraryPromise = loadLibrary().catch((e) => {
       libraryPromise = null;
@@ -149,8 +149,8 @@ class Slot {
  * A playing tracker module. Create with BGM_TrackerPlayer.create; the
  * player starts paused, and resume() starts it.
  */
-export class BGM_TrackerPlayer implements MusicPlayer {
-  declare lib: BGM_OpenMPT;
+export class BGMTrackerPlayer implements MusicPlayer {
+  declare lib: BGMOpenMPT;
   declare ctx: BaseAudioContext;
   declare output: AudioNode;
   /** libopenmpt's openmpt_module pointer; 0 once destroyed */
@@ -168,7 +168,7 @@ export class BGM_TrackerPlayer implements MusicPlayer {
   declare slots: Slot[];
 
   constructor(
-    lib: BGM_OpenMPT,
+    lib: BGMOpenMPT,
     ctx: BaseAudioContext,
     output: AudioNode,
     mod: number,
@@ -206,13 +206,13 @@ export class BGM_TrackerPlayer implements MusicPlayer {
    * output is the node the music plays through.
    */
   static create(
-    lib: BGM_OpenMPT,
+    lib: BGMOpenMPT,
     ctx: BaseAudioContext,
     output: AudioNode,
     bytes: Uint8Array,
     loop: boolean,
     onEnded: (() => void) | null,
-  ): BGM_TrackerPlayer | null {
+  ): BGMTrackerPlayer | null {
     const ptr = lib._malloc(bytes.length);
     if (ptr === 0) return null;
     lib.HEAPU8.set(bytes, ptr);
@@ -230,7 +230,7 @@ export class BGM_TrackerPlayer implements MusicPlayer {
     );
     lib._free(ptr);
     if (mod === 0) return null;
-    return new BGM_TrackerPlayer(lib, ctx, output, mod, loop, onEnded);
+    return new BGMTrackerPlayer(lib, ctx, output, mod, loop, onEnded);
   }
 
   /** music_loop: -1 repeats forever (from the module's restart position) */
@@ -409,7 +409,7 @@ export class BGM_TrackerPlayer implements MusicPlayer {
  * (AudioWorkletNode). Same control surface as BGM_TrackerPlayer; pump() is a
  * no-op because the Web Audio rendering thread pulls PCM directly.
  */
-export class BGM_WorkletTrackerPlayer implements MusicPlayer {
+export class BGMWorkletTrackerPlayer implements MusicPlayer {
   declare node: AudioWorkletNode;
   declare onEnded: (() => void) | null;
   declare destroyed: boolean;
@@ -450,7 +450,7 @@ export class BGM_WorkletTrackerPlayer implements MusicPlayer {
     loop: boolean,
     onEnded: (() => void) | null,
     onError: () => void,
-  ): Promise<BGM_WorkletTrackerPlayer | null> {
+  ): Promise<BGMWorkletTrackerPlayer | null> {
     await ensureWorkletModule(ctx);
     const node = new globalThis.AudioWorkletNode(ctx, WORKLET_PROCESSOR_NAME, {
       numberOfInputs: 0,
@@ -462,7 +462,7 @@ export class BGM_WorkletTrackerPlayer implements MusicPlayer {
     const copy = new Uint8Array(bytes.length);
     copy.set(bytes);
 
-    const loaded = await new Promise<BGM_LoadedMessage>((resolve) => {
+    const loaded = await new Promise<BGMLoadedMessage>((resolve) => {
       const prev = node.port.onmessage;
       node.port.onmessage = (event) => {
         const msg = event?.data;
@@ -503,7 +503,7 @@ export class BGM_WorkletTrackerPlayer implements MusicPlayer {
       return null;
     }
 
-    return new BGM_WorkletTrackerPlayer(node, onEnded, onError);
+    return new BGMWorkletTrackerPlayer(node, onEnded, onError);
   }
 
   setLoop(loop: boolean): void {
@@ -549,7 +549,7 @@ export class BGM_WorkletTrackerPlayer implements MusicPlayer {
  * AudioWorklet is unavailable or fails to load. onError is called if the
  * worklet fails later, while the module is open: the player is then silent.
  */
-export async function BGM_CreateTrackerPlayer(
+export async function bgmCreateTrackerPlayer(
   ctx: BaseAudioContext,
   output: AudioNode,
   bytes: Uint8Array,
@@ -557,9 +557,9 @@ export async function BGM_CreateTrackerPlayer(
   onEnded: (() => void) | null,
   onError: () => void,
 ): Promise<MusicPlayer | null> {
-  if (BGM_WorkletSupported(ctx)) {
+  if (bgmWorkletSupported(ctx)) {
     try {
-      return await BGM_WorkletTrackerPlayer.create(
+      return await BGMWorkletTrackerPlayer.create(
         ctx,
         output,
         bytes,
@@ -572,6 +572,6 @@ export async function BGM_CreateTrackerPlayer(
     }
   }
 
-  const lib = await BGM_LoadTracker();
-  return BGM_TrackerPlayer.create(lib, ctx, output, bytes, loop, onEnded);
+  const lib = await bgmLoadTracker();
+  return BGMTrackerPlayer.create(lib, ctx, output, bytes, loop, onEnded);
 }

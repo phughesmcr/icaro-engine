@@ -4,12 +4,12 @@
 
 import { assertEqual } from "../../support/assert.js";
 import {
-  WakeLock_Held,
-  WakeLock_Hold,
-  WakeLock_IsHeldFor,
-  WakeLock_Pending,
-  WakeLock_Release,
-  WakeLock_SetPlatform,
+  wakeLockHeld,
+  wakeLockHold,
+  wakeLockIsHeldFor,
+  wakeLockPending,
+  wakeLockRelease,
+  wakeLockSetPlatform,
 } from "../../../src/platform/browser/wake_lock.ts";
 
 // A fake navigator.wakeLock whose requests resolve when the test says so
@@ -60,7 +60,7 @@ function makePlatform() {
       if (l.type === "visibilitychange") l.fn();
     }
   };
-  WakeLock_SetPlatform(env.nav, env.doc);
+  wakeLockSetPlatform(env.nav, env.doc);
   return env;
 }
 
@@ -70,37 +70,37 @@ async function settle() {
 
 Deno.test("WakeLock: one lock for every reason, released by the last", async () => {
   const env = makePlatform();
-  WakeLock_Hold("touch");
-  WakeLock_Hold("host");
+  wakeLockHold("touch");
+  wakeLockHold("host");
   assertEqual(env.requests.length, 1, "one request");
-  assertEqual(WakeLock_Pending(), true, "pending");
+  assertEqual(wakeLockPending(), true, "pending");
   const lock = await env.grant();
-  assertEqual(WakeLock_Held(), true, "held");
+  assertEqual(wakeLockHeld(), true, "held");
 
-  WakeLock_Release("touch");
+  wakeLockRelease("touch");
   assertEqual(lock.released, false, "host still holds it");
-  assertEqual(WakeLock_IsHeldFor("host"), true, "host reason");
-  WakeLock_Release("host");
+  assertEqual(wakeLockIsHeldFor("host"), true, "host reason");
+  wakeLockRelease("host");
   assertEqual(lock.released, true, "released with the last reason");
-  assertEqual(WakeLock_Held(), false, "not held");
+  assertEqual(wakeLockHeld(), false, "not held");
 
-  WakeLock_Release("host");
+  wakeLockRelease("host");
   assertEqual(env.requests.length, 0, "releasing twice does nothing");
 });
 
 Deno.test("WakeLock: a grant after every reason went is released", async () => {
   const env = makePlatform();
-  WakeLock_Hold("host");
-  WakeLock_Release("host");
+  wakeLockHold("host");
+  wakeLockRelease("host");
   const lock = await env.grant();
   assertEqual(lock.released, true, "released at once");
-  assertEqual(WakeLock_Held(), false, "not held");
+  assertEqual(wakeLockHeld(), false, "not held");
 });
 
 Deno.test("WakeLock: hidden pages wait, and the lock comes back on show", async () => {
   const env = makePlatform();
   env.doc.visibilityState = "hidden";
-  WakeLock_Hold("host");
+  wakeLockHold("host");
   assertEqual(env.requests.length, 0, "no request while hidden");
 
   env.setVisible(true);
@@ -111,35 +111,35 @@ Deno.test("WakeLock: hidden pages wait, and the lock comes back on show", async 
   env.doc.visibilityState = "hidden";
   lock.drop();
   env.setVisible(false);
-  assertEqual(WakeLock_Held(), false, "dropped");
+  assertEqual(wakeLockHeld(), false, "dropped");
   assertEqual(env.requests.length, 0, "no request while hidden");
 
   env.setVisible(true);
   assertEqual(env.requests.length, 1, "asked for again");
   await env.grant();
-  assertEqual(WakeLock_Held(), true, "held again");
+  assertEqual(wakeLockHeld(), true, "held again");
   assertEqual(
     env.listeners.filter((l) => l.type === "visibilitychange").length,
     1,
     "one listener",
   );
-  WakeLock_Release("host");
+  wakeLockRelease("host");
 });
 
 Deno.test("WakeLock: no retake once released, and no request when unsupported", async () => {
   const env = makePlatform();
-  WakeLock_Hold("touch");
+  wakeLockHold("touch");
   await env.grant();
-  WakeLock_Release("touch");
+  wakeLockRelease("touch");
   env.setVisible(false);
   env.setVisible(true);
   assertEqual(env.requests.length, 0, "nothing wants it");
 
-  WakeLock_SetPlatform({}, env.doc);
-  WakeLock_Hold("host");
-  assertEqual(WakeLock_Pending(), false, "no wakeLock: no request");
-  assertEqual(WakeLock_IsHeldFor("host"), true, "the reason is kept");
-  WakeLock_Release("host");
+  wakeLockSetPlatform({}, env.doc);
+  wakeLockHold("host");
+  assertEqual(wakeLockPending(), false, "no wakeLock: no request");
+  assertEqual(wakeLockIsHeldFor("host"), true, "the reason is kept");
+  wakeLockRelease("host");
 });
 
 Deno.test("WakeLock: a refused request is retried on the next show", async () => {
@@ -147,17 +147,17 @@ Deno.test("WakeLock: a refused request is retried on the next show", async () =>
   const log = console.log;
   console.log = () => {};
   try {
-    WakeLock_Hold("host");
+    wakeLockHold("host");
     env.requests.shift().reject(new Error("NotAllowedError"));
     await settle();
-    assertEqual(WakeLock_Held(), false, "refused");
-    assertEqual(WakeLock_Pending(), false, "not pending");
+    assertEqual(wakeLockHeld(), false, "refused");
+    assertEqual(wakeLockPending(), false, "not pending");
     env.setVisible(false);
     env.setVisible(true);
     assertEqual(env.requests.length, 1, "retried");
     await env.grant();
-    assertEqual(WakeLock_Held(), true, "held");
-    WakeLock_Release("host");
+    assertEqual(wakeLockHeld(), true, "held");
+    wakeLockRelease("host");
   } finally {
     console.log = log;
   }

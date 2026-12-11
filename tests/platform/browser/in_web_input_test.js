@@ -418,24 +418,24 @@ Deno.test("a phone with a stylus counts as touch-first, a tablet with a trackpad
       configurable: true,
       value: (q) => ({ matches: attached.has(q) }),
     });
-    assertEqual(touch.Touch_IsMobile(), true, "stylus phone");
+    assertEqual(touch.touchIsMobile(), true, "stylus phone");
 
     attached.add("(any-hover: hover)");
-    assertEqual(touch.Touch_IsMobile(), false, "trackpad");
+    assertEqual(touch.touchIsMobile(), false, "trackpad");
   });
 });
 
 Deno.test("touchscreen laptop starts with the mouse and switches per pointer", () => {
   withFakeDom((dom) => {
     assertEqual(
-      touch.Touch_IsMobile(),
+      touch.touchIsMobile(),
       false,
       "coarse + fine pointer is not mobile",
     );
-    assertEqual(input.IN_IsMobile(), false, "starts in mouse mode");
+    assertEqual(input.inIsMobile(), false, "starts in mouse mode");
 
     dom.document.fire("pointerdown", { pointerType: "touch" });
-    assertEqual(input.IN_IsMobile(), true, "touch switches to touch controls");
+    assertEqual(input.inIsMobile(), true, "touch switches to touch controls");
 
     dom.document.fire("pointermove", {
       pointerType: "mouse",
@@ -443,7 +443,7 @@ Deno.test("touchscreen laptop starts with the mouse and switches per pointer", (
       movementY: 0,
     });
     assertEqual(
-      input.IN_IsMobile(),
+      input.inIsMobile(),
       true,
       "a mouse event without movement does not switch",
     );
@@ -453,7 +453,7 @@ Deno.test("touchscreen laptop starts with the mouse and switches per pointer", (
       movementX: 3,
       movementY: 0,
     });
-    assertEqual(input.IN_IsMobile(), false, "mouse movement switches back");
+    assertEqual(input.inIsMobile(), false, "mouse movement switches back");
   });
 });
 
@@ -495,7 +495,7 @@ Deno.test("menu mouse and touch positions reach the menu with the surface size",
       // A finger tap goes through the callback IN_Init installs
       calls.length = 0;
       dom.document.fire("pointerdown", { pointerType: "touch" });
-      touch.Touch_ShowMenu();
+      touch.touchShowMenu();
       const overlay = byId("touch-menu-controls");
       overlay.fire("touchstart", touchEvent("touchstart", 1, 110, 70));
       overlay.fire("touchend", touchEvent("touchend", 1, 110, 70));
@@ -504,7 +504,7 @@ Deno.test("menu mouse and touch positions reach the menu with the surface size",
         '[["tap",110,70,640,480,true]]',
         "a menu tap carries the surface size and the finger flag",
       );
-      touch.Touch_HideMenu();
+      touch.touchHideMenu();
       dom.document.fire("pointermove", {
         pointerType: "mouse",
         movementX: 3,
@@ -528,13 +528,13 @@ Deno.test("touch: a yes/no prompt over the game gets the menu overlay", () => {
     withFakeDom((dom) => {
       keyState.keyDest = input_port_ns.key_game;
       dom.document.fire("pointerdown", { pointerType: "touch" });
-      input.IN_UpdateTouch();
+      input.inUpdateTouch();
       assertEqual(
         byId("touch-menu-controls").style.display,
         "block",
         "overlay",
       );
-      touch.Touch_HideMenu();
+      touch.touchHideMenu();
       dom.document.fire("pointermove", {
         pointerType: "mouse",
         movementX: 3,
@@ -569,8 +569,8 @@ const touchEvent = (type, id, x, y, extra) =>
 
 Deno.test("Touch_Disable releases FIRE/JUMP; joystick deadzone and run threshold", () => {
   withFakeDom(() => {
-    touch.Touch_Init(document.body);
-    touch.Touch_Enable();
+    touch.touchInit(document.body);
+    touch.touchEnable();
 
     const fireButton = byId("touch-fire");
     const jumpButton = byId("touch-jump");
@@ -583,14 +583,14 @@ Deno.test("Touch_Disable releases FIRE/JUMP; joystick deadzone and run threshold
     assertEqual(cl_input.inJump.state & 1, 1, "JUMP held");
 
     // Stick (nipplejs reports the knob offset as a fraction of the radius)
-    touch.Touch_SetJoystick(0, -0.1);
-    let move = touch.Touch_GetMoveInput();
+    touch.touchSetJoystick(0, -0.1);
+    let move = touch.touchGetMoveInput();
     assertEqual(move.forward, 0, "deadzone forward");
     assertEqual(move.run, false, "deadzone run");
 
     // Half deflection: walking, rescaled past the deadzone
-    touch.Touch_SetJoystick(0, -0.5);
-    move = touch.Touch_GetMoveInput();
+    touch.touchSetJoystick(0, -0.5);
+    move = touch.touchGetMoveInput();
     assertEqual(
       Math.abs(move.forward - (0.5 - 0.15) / 0.75) < 1e-9,
       true,
@@ -599,15 +599,15 @@ Deno.test("Touch_Disable releases FIRE/JUMP; joystick deadzone and run threshold
     assertEqual(move.run, false, "half deflection walks");
 
     // Full deflection backwards: running
-    touch.Touch_SetJoystick(0, 1);
-    move = touch.Touch_GetMoveInput();
+    touch.touchSetJoystick(0, 1);
+    move = touch.touchGetMoveInput();
     assertEqual(move.forward, -1, "full deflection backwards");
     assertEqual(move.run, true, "full deflection runs");
 
-    touch.Touch_Disable();
+    touch.touchDisable();
     assertEqual(cl_input.inAttack.state & 1, 0, "FIRE released");
     assertEqual(cl_input.inJump.state & 1, 0, "JUMP released");
-    assertEqual(touch.Touch_GetMoveInput().forward, 0, "joystick reset");
+    assertEqual(touch.touchGetMoveInput().forward, 0, "joystick reset");
 
     cl_input.inAttack.state = 0;
     cl_input.inJump.state = 0;
@@ -620,27 +620,27 @@ Deno.test("touch: look curve scales with screen size and drag speed", () => {
 
   // Phones (short side up to LOOK_SCREEN_REF) are unchanged; bigger screens
   // turn as far per screen fraction
-  near(touch.Touch_LookScreenScale(844, 390), 1, "phone");
-  near(touch.Touch_LookScreenScale(932, 430), 1, "largest phone");
+  near(touch.touchLookScreenScale(844, 390), 1, "phone");
+  near(touch.touchLookScreenScale(932, 430), 1, "largest phone");
   near(
-    touch.Touch_LookScreenScale(1180, 820),
+    touch.touchLookScreenScale(1180, 820),
     820 / touch.LOOK_SCREEN_REF,
     "tablet",
   );
   near(
-    touch.Touch_LookScreenScale(3840, 2160),
+    touch.touchLookScreenScale(3840, 2160),
     touch.LOOK_SCREEN_MAX,
     "capped",
   );
 
   // Acceleration: off is 1; speed adds accel * speed / LOOK_ACCEL_SPEED,
   // up to LOOK_ACCEL_MAX; a zero or missing gap counts as the shortest
-  near(touch.Touch_LookGain(100, 0, 0.01, 0), 1, "off");
-  near(touch.Touch_LookGain(3, 4, 0.01, 1), 1.5, "500 px/s at 1");
-  near(touch.Touch_LookGain(3, 4, 0.01, 2), 2, "500 px/s at 2");
-  near(touch.Touch_LookGain(500, 0, 0.01, 1), touch.LOOK_ACCEL_MAX, "capped");
-  near(touch.Touch_LookGain(4, 0, 0, 1), 2, "zero gap");
-  near(touch.Touch_LookGain(4, 0, undefined, 1), 2, "missing timestamp");
+  near(touch.touchLookGain(100, 0, 0.01, 0), 1, "off");
+  near(touch.touchLookGain(3, 4, 0.01, 1), 1.5, "500 px/s at 1");
+  near(touch.touchLookGain(3, 4, 0.01, 2), 2, "500 px/s at 2");
+  near(touch.touchLookGain(500, 0, 0.01, 1), touch.LOOK_ACCEL_MAX, "capped");
+  near(touch.touchLookGain(4, 0, 0, 1), 2, "zero gap");
+  near(touch.touchLookGain(4, 0, undefined, 1), 2, "missing timestamp");
 
   // Wired into drag look: a touch-first 1024x768 screen (a tablet), accel 1
   const accel = touch.touch_look_accel.value;
@@ -656,9 +656,9 @@ Deno.test("touch: look curve scales with screen size and drag speed", () => {
     });
     try {
       touch.touch_look_accel.value = 1;
-      touch.Touch_Init(document.body);
-      touch.Touch_Enable();
-      touch.Touch_GetLookDelta();
+      touch.touchInit(document.body);
+      touch.touchEnable();
+      touch.touchGetLookDelta();
       const look = byId("touch-look");
       const sens = touch.touch_sensitivity.value;
       look.fire(
@@ -672,7 +672,7 @@ Deno.test("touch: look curve scales with screen size and drag speed", () => {
       const scale = 768 / touch.LOOK_SCREEN_REF;
       const gain = 1 + (10 * scale / 0.02) / touch.LOOK_ACCEL_SPEED;
       near(
-        touch.Touch_GetLookDelta().yaw,
+        touch.touchGetLookDelta().yaw,
         -10 * scale * 0.4 * sens * gain,
         "scaled and accelerated",
       );
@@ -689,7 +689,7 @@ Deno.test("touch: look curve scales with screen size and drag speed", () => {
         touchEvent("touchmove", 2, 110, 100, { timeStamp: 2020 }),
       );
       near(
-        touch.Touch_GetLookDelta().yaw,
+        touch.touchGetLookDelta().yaw,
         -10 * scale * 0.4 * sens * gain,
         "FIRE drag scaled and accelerated",
       );
@@ -706,7 +706,7 @@ Deno.test("touch: look curve scales with screen size and drag speed", () => {
         "touchmove",
         touchEvent("touchmove", 3, 310, 100, { timeStamp: 3020 }),
       );
-      near(touch.Touch_GetLookDelta().yaw, -10 * 0.4 * sens, "per pixel");
+      near(touch.touchGetLookDelta().yaw, -10 * 0.4 * sens, "per pixel");
       look.fire("touchend", touchEvent("touchend", 3, 310, 100));
 
       // A desktop touchscreen (a fine pointer too) isn't scaled
@@ -723,9 +723,9 @@ Deno.test("touch: look curve scales with screen size and drag speed", () => {
         "touchmove",
         touchEvent("touchmove", 4, 310, 100, { timeStamp: 4020 }),
       );
-      near(touch.Touch_GetLookDelta().yaw, -10 * 0.4 * sens, "desktop");
+      near(touch.touchGetLookDelta().yaw, -10 * 0.4 * sens, "desktop");
       look.fire("touchend", touchEvent("touchend", 4, 310, 100));
-      touch.Touch_Disable();
+      touch.touchDisable();
     } finally {
       Object.defineProperty(globalThis, "matchMedia", {
         configurable: true,
@@ -741,9 +741,9 @@ Deno.test("touch: look curve scales with screen size and drag speed", () => {
 
 Deno.test("touch: dragging from FIRE aims while it stays held; a second finger keeps it down", () => {
   withFakeDom(() => {
-    touch.Touch_Init(document.body);
-    touch.Touch_Enable();
-    touch.Touch_GetLookDelta();
+    touch.touchInit(document.body);
+    touch.touchEnable();
+    touch.touchGetLookDelta();
 
     const fireButton = byId("touch-fire");
     const sens = touch.touch_sensitivity.value;
@@ -751,7 +751,7 @@ Deno.test("touch: dragging from FIRE aims while it stays held; a second finger k
     cl_input.inAttack.state = 0;
     fireButton.fire("touchstart", touchEvent("touchstart", 1, 100, 100));
     fireButton.fire("touchmove", touchEvent("touchmove", 1, 110, 95));
-    const look = touch.Touch_GetLookDelta();
+    const look = touch.touchGetLookDelta();
     assertEqual(
       Math.abs(look.yaw - (-10 * 0.4 * sens)) < 1e-9,
       true,
@@ -778,15 +778,15 @@ Deno.test("touch: dragging from FIRE aims while it stays held; a second finger k
       "released with the last finger",
     );
 
-    touch.Touch_Disable();
+    touch.touchDisable();
     cl_input.inAttack.state = 0;
   });
 });
 
 Deno.test("touch: weapon buttons queue impulse 10 / 12", () => {
   withFakeDom(() => {
-    touch.Touch_Init(document.body);
-    touch.Touch_Enable();
+    touch.touchInit(document.body);
+    touch.touchEnable();
     const impulses = [];
     cmd.cmdAddCommand("impulse", () => impulses.push(cmd.cmdArgv(1)));
 
@@ -803,32 +803,32 @@ Deno.test("touch: weapon buttons queue impulse 10 / 12", () => {
     run();
     assertEqual(impulses.join(","), "10,12", "next then previous weapon");
 
-    touch.Touch_Disable();
+    touch.touchDisable();
   });
 });
 
 Deno.test("touch: touch_lefthanded mirrors the layout", () => {
   const { string, value } = touch.touch_lefthanded;
   withFakeDom(() => {
-    touch.Touch_Init(document.body);
+    touch.touchInit(document.body);
     const fire = byId("touch-fire");
     const zone = byId("touch-move");
     try {
       touch.touch_lefthanded.string = "0";
       touch.touch_lefthanded.value = 0;
-      touch.Touch_Frame();
+      touch.touchFrame();
       assertEqual(fire.style.left, "", "FIRE on the right");
       assertEqual(zone.style.left, "0", "stick on the left");
 
       touch.touch_lefthanded.string = "1";
       touch.touch_lefthanded.value = 1;
-      touch.Touch_Frame();
+      touch.touchFrame();
       assertEqual(fire.style.right, "", "FIRE on the left");
       assertEqual(zone.style.right, "0", "stick on the right");
     } finally {
       touch.touch_lefthanded.string = string;
       touch.touch_lefthanded.value = value;
-      touch.Touch_Frame();
+      touch.touchFrame();
     }
   });
 });
@@ -852,11 +852,11 @@ Deno.test("touch: gyro integrates rotationRate in screen axes", () => {
 
   try {
     withFakeDom(() => {
-      touch.Touch_Init(document.body);
+      touch.touchInit(document.body);
       touch.touch_gyro.value = 1;
       touch.touch_gyro.string = "1";
-      touch.Touch_Enable();
-      touch.Touch_GetLookDelta();
+      touch.touchEnable();
+      touch.touchGetLookDelta();
 
       const motion = (t, alpha, beta, gamma) =>
         windowTarget.fire("devicemotion", {
@@ -868,7 +868,7 @@ Deno.test("touch: gyro integrates rotationRate in screen axes", () => {
       // short edge (beta) is pitch. The first event only sets the clock.
       motion(1000, 0, 0, 0);
       motion(1100, 0, 10, 20);
-      let look = touch.Touch_GetLookDelta();
+      let look = touch.touchGetLookDelta();
       assertEqual(
         Math.abs(look.yaw - 2) < 1e-9,
         true,
@@ -883,7 +883,7 @@ Deno.test("touch: gyro integrates rotationRate in screen axes", () => {
       // Landscape (top edge on the left): beta is yaw, gamma is pitch
       orientation.angle = 90;
       motion(1200, 0, 10, 20);
-      look = touch.Touch_GetLookDelta();
+      look = touch.touchGetLookDelta();
       assertEqual(
         Math.abs(look.yaw - 1) < 1e-9,
         true,
@@ -898,7 +898,7 @@ Deno.test("touch: gyro integrates rotationRate in screen axes", () => {
       // Roll (alpha, about the screen normal) also turns: the phone is
       // usually tilted back, so turning the body rolls it too
       motion(1300, 30, 0, 0);
-      look = touch.Touch_GetLookDelta();
+      look = touch.touchGetLookDelta();
       assertEqual(
         Math.abs(look.yaw - 3) < 1e-9,
         true,
@@ -908,20 +908,20 @@ Deno.test("touch: gyro integrates rotationRate in screen axes", () => {
 
       // A long gap is skipped rather than integrated
       motion(5000, 0, 10, 20);
-      look = touch.Touch_GetLookDelta();
+      look = touch.touchGetLookDelta();
       assertEqual(look.yaw, 0, "gap skipped");
 
       touch.touch_gyro.value = 0;
       touch.touch_gyro.string = "0";
-      touch.Touch_Frame();
+      touch.touchFrame();
       motion(5100, 0, 10, 20);
       assertEqual(
-        touch.Touch_GetLookDelta().yaw,
+        touch.touchGetLookDelta().yaw,
         0,
         "off when touch_gyro is 0",
       );
 
-      touch.Touch_Disable();
+      touch.touchDisable();
     });
   } finally {
     [touch.touch_gyro.value, touch.touch_gyro.string] = savedGyro;
@@ -959,10 +959,10 @@ Deno.test("touch: gyro modes turn the view always, while touching or while firin
 
   try {
     withFakeDom(() => {
-      touch.Touch_Init(document.body);
+      touch.touchInit(document.body);
       setGyro(2);
-      touch.Touch_Enable();
-      touch.Touch_GetLookDelta();
+      touch.touchEnable();
+      touch.touchGetLookDelta();
       let t = 1000;
       // 20 degrees per second of yaw for 0.1 s: 2 degrees
       const turn = () => {
@@ -971,7 +971,7 @@ Deno.test("touch: gyro modes turn the view always, while touching or while firin
           timeStamp: t,
           rotationRate: { alpha: 0, beta: 0, gamma: 20 },
         });
-        return touch.Touch_GetLookDelta().yaw;
+        return touch.touchGetLookDelta().yaw;
       };
       const near = (a, b, m) =>
         assertEqual(Math.abs(a - b) < 1e-9, true, `${m}: ${a}`);
@@ -1023,8 +1023,8 @@ Deno.test("touch: gyro modes turn the view always, while touching or while firin
       }
 
       setGyro(0);
-      touch.Touch_Frame();
-      touch.Touch_Disable();
+      touch.touchFrame();
+      touch.touchDisable();
     });
   } finally {
     setGyro(savedGyro);
@@ -1046,22 +1046,22 @@ Deno.test("touch: gyro dead zone tightens slow rates and smoothing lags", () => 
     assertEqual(Math.abs(a - b) < 1e-9, true, `${m}: ${a} vs ${b}`);
 
   // off: unchanged
-  touch.Gyro_Filter(f, 3, -4, 0.01, 0, 0);
+  touch.gyroFilter(f, 3, -4, 0.01, 0, 0);
   near(f.outX, 3, "no filter yaw");
   near(f.outY, -4, "no filter pitch");
 
   // dead zone 10: speed 5 is scaled by 5 / 10, speed 20 passes
-  touch.Gyro_Filter(f, 3, -4, 0.01, 10, 0);
+  touch.gyroFilter(f, 3, -4, 0.01, 10, 0);
   near(f.outX, 1.5, "tightened yaw");
   near(f.outY, -2, "tightened pitch");
-  touch.Gyro_Filter(f, 12, -16, 0.01, 10, 0);
+  touch.gyroFilter(f, 12, -16, 0.01, 10, 0);
   near(f.outX, 12, "fast yaw untouched");
   near(f.outY, -16, "fast pitch untouched");
 
   // smoothing: a step reaches 1 - 1/e of the way after one time constant
   f.x = 0;
   f.y = 0;
-  for (let i = 0; i < 5; i++) touch.Gyro_Filter(f, 10, 0, 0.01, 0, 0.05);
+  for (let i = 0; i < 5; i++) touch.gyroFilter(f, 10, 0, 0.01, 0, 0.05);
   near(f.outX, 10 * (1 - Math.exp(-1)), "one time constant");
 
   for (
@@ -1075,7 +1075,7 @@ Deno.test("touch: gyro dead zone tightens slow rates and smoothing lags", () => 
     ]
   ) {
     assertEqual(
-      touch.Gyro_ModeActive(mode, aiming, firing),
+      touch.gyroModeActive(mode, aiming, firing),
       want,
       `mode ${mode} aiming ${aiming} firing ${firing}`,
     );
@@ -1105,7 +1105,7 @@ Deno.test("touch: iOS motion permission is asked once, from a menu tap", async (
 
   try {
     await withFakeDom(async () => {
-      touch.Touch_Init(document.body);
+      touch.touchInit(document.body);
       const menu = byId("touch-menu-controls");
       const tap = (id, type = "touchend") => {
         const ev = (t) => ({
@@ -1126,8 +1126,8 @@ Deno.test("touch: iOS motion permission is asked once, from a menu tap", async (
         touch.touch_gyro.string = String(v);
       };
 
-      touch.Touch_SetMenuCallback(() => {}, () => null);
-      touch.Touch_ShowMenu();
+      touch.touchSetMenuCallback(() => {}, () => null);
+      touch.touchShowMenu();
 
       // Off: a tap asks nothing
       setGyro(0);
@@ -1136,12 +1136,12 @@ Deno.test("touch: iOS motion permission is asked once, from a menu tap", async (
 
       // On, but outside a gesture: entering the game does not ask
       setGyro(1);
-      touch.Touch_HideMenu();
-      touch.Touch_Enable();
-      touch.Touch_Frame();
+      touch.touchHideMenu();
+      touch.touchEnable();
+      touch.touchFrame();
       assertEqual(asked, 0, "not asked outside a gesture");
-      touch.Touch_Disable();
-      touch.Touch_ShowMenu();
+      touch.touchDisable();
+      touch.touchShowMenu();
 
       // A cancelled touch is not a user activation
       tap(2, "touchcancel");
@@ -1149,7 +1149,7 @@ Deno.test("touch: iOS motion permission is asked once, from a menu tap", async (
 
       // The tap that turns gyro aiming on asks, once; later taps do not
       setGyro(0);
-      touch.Touch_SetMenuCallback(() => setGyro(1), () => null);
+      touch.touchSetMenuCallback(() => setGyro(1), () => null);
       tap(3);
       assertEqual(asked, 1, "asked by the tap that turned it on");
       tap(4);
@@ -1159,20 +1159,20 @@ Deno.test("touch: iOS motion permission is asked once, from a menu tap", async (
       assertEqual(asked, 1, "not asked again once granted");
 
       // Granted: the game controls listen to the gyro
-      touch.Touch_HideMenu();
-      touch.Touch_Enable();
-      touch.Touch_GetLookDelta();
+      touch.touchHideMenu();
+      touch.touchEnable();
+      touch.touchGetLookDelta();
       motion(1000);
       motion(1100);
       assertEqual(
-        Math.abs(touch.Touch_GetLookDelta().yaw - 2) < 1e-9,
+        Math.abs(touch.touchGetLookDelta().yaw - 2) < 1e-9,
         true,
         "gyro on after permission",
       );
 
       setGyro(0);
-      touch.Touch_Frame();
-      touch.Touch_Disable();
+      touch.touchFrame();
+      touch.touchDisable();
     });
   } finally {
     for (
@@ -1189,7 +1189,7 @@ Deno.test("touch: iOS motion permission is asked once, from a menu tap", async (
 
 Deno.test("touch: on-screen keyboard input is forwarded as Quake keys", () => {
   withFakeDom(() => {
-    touch.Touch_Init(document.body);
+    touch.touchInit(document.body);
     const field = byId("touch-keyboard-input");
     keys.keyInit(); // console key table
     keyState.keyDest = input_port_ns.key_console;
@@ -1249,15 +1249,15 @@ Deno.test("Touch_Enable holds the wake lock and Touch_Disable releases it", asyn
 
   try {
     withFakeDom(() => {
-      touch.Touch_Init(document.body);
-      touch.Touch_Enable();
+      touch.touchInit(document.body);
+      touch.touchEnable();
     });
     await flush();
     assertEqual(requests.length, 1, "requested on enable");
     assertEqual(requests[0].released, false, "lock kept while enabled");
 
     withFakeDom(() => {
-      touch.Touch_Disable();
+      touch.touchDisable();
     });
     await flush();
     assertEqual(requests[0].released, true, "released on disable");
@@ -1276,47 +1276,47 @@ Deno.test("XR buttons sharing a Quake key keep it held until all are released", 
 
     // Hold A, tap the left trigger: jump stays down while A is held
     xr.buttonA = true;
-    input.IN_XR_Buttons();
+    input.inXRButtons();
     xr.leftTrigger = 1;
-    input.IN_XR_Buttons();
+    input.inXRButtons();
     xr.leftTrigger = 0;
-    input.IN_XR_Buttons();
+    input.inXRButtons();
     assertEqual(run().join(","), "+ta", "jump held while A is down");
     xr.buttonA = false;
-    input.IN_XR_Buttons();
+    input.inXRButtons();
     assertEqual(run().join(","), "-ta", "jump released with A");
 
     // Attack held when the session ends is released
     xr.rightTrigger = 1;
-    input.IN_XR_Buttons();
-    input.IN_ClearAllStates();
+    input.inXRButtons();
+    input.inClearAllStates();
     assertEqual(
       run().join(","),
       "+tb,-tb",
       "attack released once on clear (stray key-ups dropped)",
     );
     xr.rightTrigger = 0;
-    input.IN_XR_Buttons();
+    input.inXRButtons();
     assertEqual(run().join(","), "", "no second release");
 
     // A button held across a key_dest change sends nothing new until
     // it is pressed again (no key in the console, attack in game)
     keyState.keyDest = input_port_ns.key_console;
     xr.rightTrigger = 1;
-    input.IN_XR_Buttons();
+    input.inXRButtons();
     keyState.keyDest = input_port_ns.key_game;
-    input.IN_XR_Buttons();
+    input.inXRButtons();
     assertEqual(
       run().join(","),
       "",
       "held trigger does not fire after leaving the console",
     );
     xr.rightTrigger = 0;
-    input.IN_XR_Buttons();
+    input.inXRButtons();
     xr.rightTrigger = 1;
-    input.IN_XR_Buttons();
+    input.inXRButtons();
     xr.rightTrigger = 0;
-    input.IN_XR_Buttons();
+    input.inXRButtons();
     assertEqual(run().join(","), "+tb,-tb", "a new press fires");
 
     unbindAll();
@@ -1342,7 +1342,7 @@ Deno.test("switching to touch under pointer lock clears keys now, not on the lat
     assertEqual(run().join(","), "+ta,-ta", "W released at the switch");
 
     // A finger lands on JUMP before the lock change arrives
-    touch.Touch_Enable();
+    touch.touchEnable();
     const overlay = document.body.children.find((c) =>
       c.id === "touch-controls"
     );
@@ -1364,7 +1364,7 @@ Deno.test("switching to touch under pointer lock clears keys now, not on the lat
     );
     assertEqual(keyState.keyDest, input_port_ns.key_game, "no menu opened");
 
-    touch.Touch_Disable();
+    touch.touchDisable();
     delete dom.document.exitPointerLock;
     dom.document.fire("pointermove", {
       pointerType: "mouse",
@@ -1547,13 +1547,13 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
 
 Deno.test("menu overlay taps select; drags send arrow keys and never tap", () => {
   withFakeDom(() => {
-    touch.Touch_Init(document.body);
+    touch.touchInit(document.body);
     const menu = document.body.children.find((c) =>
       c.id === "touch-menu-controls"
     );
     assertEqual(menu != null, true, "menu overlay exists");
 
-    touch.Touch_ShowMenu();
+    touch.touchShowMenu();
     assertEqual(menu.style.display, "block", "shown");
 
     unbindAll();
@@ -1569,7 +1569,7 @@ Deno.test("menu overlay taps select; drags send arrow keys and never tap", () =>
         return { left: 10, top: 20, width: 300, height: 200 };
       },
     };
-    touch.Touch_SetMenuCallback((...args) => taps.push(args), () => surface);
+    touch.touchSetMenuCallback((...args) => taps.push(args), () => surface);
 
     let prevented = 0;
     const ev = (type, touches) => ({
@@ -1640,7 +1640,7 @@ Deno.test("menu overlay taps select; drags send arrow keys and never tap", () =>
     menu.fire("touchend", ev("touchend", [[7, 3, 0]]));
 
     // Without a surface the window size is used
-    touch.Touch_SetMenuCallback((...args) => taps.push(args));
+    touch.touchSetMenuCallback((...args) => taps.push(args));
     menu.fire("touchstart", ev("touchstart", [[8, 5, 6]]));
     menu.fire("touchend", ev("touchend", [[8, 5, 6]]));
     assertEqual(
@@ -1649,12 +1649,12 @@ Deno.test("menu overlay taps select; drags send arrow keys and never tap", () =>
       "window-relative fallback",
     );
 
-    touch.Touch_SetMenuCallback(null);
+    touch.touchSetMenuCallback(null);
     menu.fire("touchstart", ev("touchstart", [[9, 5, 6]]));
     menu.fire("touchend", ev("touchend", [[9, 5, 6]]));
     assertEqual(taps.length, 4, "no callback, no tap");
 
-    touch.Touch_HideMenu();
+    touch.touchHideMenu();
     assertEqual(menu.style.display, "none", "hidden");
     unbindAll();
     run();
@@ -1670,7 +1670,7 @@ Deno.test("fullscreen request has a pending guard and does not latch after a mid
   });
 
   await withFakeDom(async (dom) => {
-    touch.Touch_Init(document.body);
+    touch.touchInit(document.body);
     dom.document.fullscreenElement = null;
     dom.document.fire("fullscreenchange", {}); // reset state left by other tests
 
@@ -1687,8 +1687,8 @@ Deno.test("fullscreen request has a pending guard and does not latch after a mid
 
     try {
       // Two taps while the first request is pending: one request
-      const first = touch.Touch_RequestFullscreen();
-      await touch.Touch_RequestFullscreen();
+      const first = touch.touchRequestFullscreen();
+      await touch.touchRequestFullscreen();
       assertEqual(requests, 1, "pending guard");
 
       // Fullscreen is granted, the orientation lock is still pending, and the
@@ -1703,19 +1703,19 @@ Deno.test("fullscreen request has a pending guard and does not latch after a mid
 
       entered = deferred();
       entered.resolve();
-      await touch.Touch_RequestFullscreen();
+      await touch.touchRequestFullscreen();
       assertEqual(requests, 2, "a later tap can enter fullscreen again");
 
       // Now stay in fullscreen: no more requests
       dom.document.fullscreenElement = root;
-      await touch.Touch_RequestFullscreen();
-      await touch.Touch_RequestFullscreen();
+      await touch.touchRequestFullscreen();
+      await touch.touchRequestFullscreen();
       assertEqual(requests, 2, "already fullscreen");
 
       // Leaving resets the guard
       dom.document.fullscreenElement = null;
       dom.document.fire("fullscreenchange", {});
-      await touch.Touch_RequestFullscreen();
+      await touch.touchRequestFullscreen();
       assertEqual(requests, 3, "requestable again after leaving fullscreen");
     } finally {
       dom.document.fullscreenElement = null;
@@ -1741,7 +1741,7 @@ Deno.test("IN: a browser that refuses pointer lock gets fullscreen from clicks i
     dom.window.fire("mouseup", makeEvent({ button: 0 }));
   };
   const setup = (dom) => {
-    touch.Touch_Init(document.body);
+    touch.touchInit(document.body);
     dom.document.fullscreenElement = null;
     dom.document.fire("fullscreenchange", {}); // reset state left by other tests
     lockRequests = 0;
@@ -2029,14 +2029,14 @@ Deno.test("touch joystick run speed in IN_Move", async () => {
   const oldFwd = cl_shared.cl_forwardspeed.value;
 
   withFakeDom(() => {
-    touch.Touch_Init(document.body);
-    touch.Touch_Enable();
+    touch.touchInit(document.body);
+    touch.touchEnable();
     const key = cl_input.cl_movespeedkey.value;
     const near = (a, b, m) =>
       assertEqual(Math.abs(a - b) < 1e-6, true, m + ": " + a + " vs " + b);
     const move = () => {
       const cmd = { forwardmove: 0, sidemove: 0, upmove: 0 };
-      input.IN_Move(cmd);
+      input.inMove(cmd);
       return cmd;
     };
 
@@ -2053,24 +2053,24 @@ Deno.test("touch joystick run speed in IN_Move", async () => {
 
         // Continuous ramp: stick magnitude (0..1 past the deadzone)
         // times run speed, capped at maxspeed
-        touch.Touch_SetJoystick(0, -0.5);
+        touch.touchSetJoystick(0, -0.5);
         near(
           move().forwardmove,
           top * (0.5 - 0.15) / 0.75,
           "half deflection" + tag,
         );
 
-        touch.Touch_SetJoystick(0, -0.9);
+        touch.touchSetJoystick(0, -0.9);
         near(
           move().forwardmove,
           top,
           "full speed at the outer threshold" + tag,
         );
 
-        touch.Touch_SetJoystick(0, -1);
+        touch.touchSetJoystick(0, -1);
         near(move().forwardmove, top, "full deflection forward" + tag);
 
-        touch.Touch_SetJoystick(0, 1);
+        touch.touchSetJoystick(0, 1);
         near(
           move().forwardmove,
           -Math.min(back * key, movevars.maxspeed),
@@ -2080,7 +2080,7 @@ Deno.test("touch joystick run speed in IN_Move", async () => {
         // Monotonic with no jump: a small step in deflection is a small step in speed
         let prev = 0;
         for (let d = 0.15; d <= 1; d += 0.005) {
-          touch.Touch_SetJoystick(0, -d);
+          touch.touchSetJoystick(0, -d);
           const f = move().forwardmove;
           assertEqual(f >= prev - 1e-9, true, "monotonic at " + d + tag);
           assertEqual(f - prev < top * 0.02, true, "no jump at " + d + tag);
@@ -2091,13 +2091,13 @@ Deno.test("touch joystick run speed in IN_Move", async () => {
       // Walk speed is reached mid-throw at default speeds
       cl_shared.cl_forwardspeed.value = 200;
       const top = Math.min(200 * key, movevars.maxspeed);
-      touch.Touch_SetJoystick(0, -(0.15 + 0.75 * 200 / top));
+      touch.touchSetJoystick(0, -(0.15 + 0.75 * 200 / top));
       near(move().forwardmove, 200, "mid-throw walks at cl_forwardspeed");
     } finally {
       cl_shared.cl_forwardspeed.value = oldFwd;
     }
 
-    touch.Touch_Disable();
+    touch.touchDisable();
     near(move().forwardmove, 0, "released");
   });
 });
@@ -2127,66 +2127,66 @@ Deno.test("gamepad stick input hides the touch overlay until the next touch", as
       keyState.keyDest = input_port_ns.key_game;
       cls.state = ca_connected;
       cls.demoplayback = false;
-      touch.Touch_Init(document.body);
+      touch.touchInit(document.body);
 
       dom.document.fire("pointerdown", { pointerType: "touch" });
-      input.IN_UpdateTouch();
-      assertEqual(touch.Touch_IsEnabled(), true, "touch overlay is up in game");
+      input.inUpdateTouch();
+      assertEqual(touch.touchIsEnabled(), true, "touch overlay is up in game");
 
       // Stick inside the deadzone changes nothing
       pad.axes = [0.05, 0, 0, 0];
-      input.IN_Move({ forwardmove: 0, sidemove: 0, upmove: 0 });
-      input.IN_UpdateTouch();
+      input.inMove({ forwardmove: 0, sidemove: 0, upmove: 0 });
+      input.inUpdateTouch();
       assertEqual(
-        touch.Touch_IsEnabled(),
+        touch.touchIsEnabled(),
         true,
         "a resting stick keeps the overlay",
       );
 
       // Stick past the deadzone hides it, and the per-frame update keeps it hidden
       pad.axes = [0, -1, 0, 0];
-      input.IN_Move({ forwardmove: 0, sidemove: 0, upmove: 0 });
-      input.IN_UpdateTouch();
-      input.IN_UpdateTouch();
+      input.inMove({ forwardmove: 0, sidemove: 0, upmove: 0 });
+      input.inUpdateTouch();
+      input.inUpdateTouch();
       assertEqual(
-        touch.Touch_IsEnabled(),
+        touch.touchIsEnabled(),
         false,
         "pad input hides the overlay",
       );
-      assertEqual(input.IN_IsMobile(), true, "touch mode itself stays on");
+      assertEqual(input.inIsMobile(), true, "touch mode itself stays on");
 
       // A touch brings it back
       pad.axes = [0, 0, 0, 0];
       dom.document.fire("pointerdown", { pointerType: "touch" });
-      input.IN_UpdateTouch();
+      input.inUpdateTouch();
       assertEqual(
-        touch.Touch_IsEnabled(),
+        touch.touchIsEnabled(),
         true,
         "touch shows the overlay again",
       );
 
       // Hidden again, then a disconnect: the next game starts with the overlay
       pad.axes = [0, -1, 0, 0];
-      input.IN_Move({ forwardmove: 0, sidemove: 0, upmove: 0 });
-      input.IN_UpdateTouch();
-      assertEqual(touch.Touch_IsEnabled(), false, "pad input hides it again");
+      input.inMove({ forwardmove: 0, sidemove: 0, upmove: 0 });
+      input.inUpdateTouch();
+      assertEqual(touch.touchIsEnabled(), false, "pad input hides it again");
       cls.state = 0;
-      input.IN_UpdateTouch();
+      input.inUpdateTouch();
       cls.state = ca_connected;
       pad.axes = [0, 0, 0, 0];
-      input.IN_UpdateTouch();
+      input.inUpdateTouch();
       assertEqual(
-        touch.Touch_IsEnabled(),
+        touch.touchIsEnabled(),
         true,
         "a new game shows the overlay",
       );
 
       // Hidden again, then the pad is unplugged: the overlay comes back
       pad.axes = [0, -1, 0, 0];
-      input.IN_Move({ forwardmove: 0, sidemove: 0, upmove: 0 });
-      input.IN_UpdateTouch();
+      input.inMove({ forwardmove: 0, sidemove: 0, upmove: 0 });
+      input.inUpdateTouch();
       assertEqual(
-        touch.Touch_IsEnabled(),
+        touch.touchIsEnabled(),
         false,
         "pad input hides it once more",
       );
@@ -2194,10 +2194,10 @@ Deno.test("gamepad stick input hides the touch overlay until the next touch", as
         configurable: true,
         value: { getGamepads: () => [] },
       });
-      input.IN_Commands();
-      input.IN_UpdateTouch();
+      input.inCommands();
+      input.inUpdateTouch();
       assertEqual(
-        touch.Touch_IsEnabled(),
+        touch.touchIsEnabled(),
         true,
         "unplugging the pad shows the overlay",
       );
@@ -2302,14 +2302,14 @@ Deno.test("touch: portrait prompt shows in game only, and a tap dismisses it for
 
   try {
     withFakeDom((dom) => {
-      touch.Touch_Init(document.body);
+      touch.touchInit(document.body);
       const prompt = byId("touch-portrait");
       assertEqual(prompt !== null, true, "prompt exists");
 
       // Landscape, in game: hidden
       dom.window.innerWidth = 800;
       dom.window.innerHeight = 400;
-      touch.Touch_Enable();
+      touch.touchEnable();
       assertEqual(prompt.style.display, "none", "landscape hides it");
 
       // Rotate to portrait
@@ -2319,9 +2319,9 @@ Deno.test("touch: portrait prompt shows in game only, and a tap dismisses it for
       assertEqual(prompt.style.display, "flex", "portrait in game shows it");
 
       // Menus (touch controls disabled) hide it
-      touch.Touch_Disable();
+      touch.touchDisable();
       assertEqual(prompt.style.display, "none", "menu hides it");
-      touch.Touch_Enable();
+      touch.touchEnable();
       assertEqual(prompt.style.display, "flex", "back in game shows it");
 
       // Rotating back hides it
@@ -2340,12 +2340,12 @@ Deno.test("touch: portrait prompt shows in game only, and a tap dismisses it for
       dom.window.fire("resize", {});
       prompt.fire("click", {});
       assertEqual(prompt.style.display, "none", "tap dismisses");
-      touch.Touch_Disable();
-      touch.Touch_Enable();
+      touch.touchDisable();
+      touch.touchEnable();
       dom.window.fire("resize", {});
       assertEqual(prompt.style.display, "none", "stays dismissed");
 
-      touch.Touch_Disable();
+      touch.touchDisable();
     });
   } finally {
     windowTarget.innerWidth = oldW;
@@ -2367,7 +2367,7 @@ Deno.test("audio is unlocked when a finger lifts, which browsers count as a gest
       dom.document.fire("touchend", makeEvent({}));
       assertEqual(unlocks, 1, "touchend");
 
-      input.IN_Shutdown();
+      input.inShutdown();
       dom.document.fire("touchend", makeEvent({}));
       assertEqual(unlocks, 1, "listener removed");
     } finally {
@@ -2423,7 +2423,7 @@ Deno.test("QuakeSpasm: in game, pad buttons send the controller keys while they 
   });
   const press = (i, down) => {
     pad.buttons[i] = { pressed: down, value: down ? 1 : 0 };
-    input.IN_Commands();
+    input.inCommands();
   };
 
   try {
@@ -2514,19 +2514,19 @@ Deno.test("pad buttons send keys from IN_Commands before signing on, and once wi
       // Start sends Escape, which leaves message mode
       keyState.keyDest = input_port_ns.key_message;
       hold(9, true);
-      input.IN_Commands();
+      input.inCommands();
       assertEqual(keyState.keyDest, input_port_ns.key_game, "Start");
       hold(9, false);
-      input.IN_Commands();
+      input.inCommands();
 
       // The d-pad, one down and one up over several frames
       hold(12, true);
-      input.IN_Commands();
-      input.IN_Commands();
+      input.inCommands();
+      input.inCommands();
       assertEqual(run().join(","), "+tb", "d-pad down");
       hold(12, false);
-      input.IN_Commands();
-      input.IN_Commands();
+      input.inCommands();
+      input.inCommands();
       assertEqual(run().join(","), "-tb", "d-pad up");
       assertEqual(cl.viewangles[1], oldYaw, "IN_Commands leaves the view");
 
@@ -2535,8 +2535,8 @@ Deno.test("pad buttons send keys from IN_Commands before signing on, and once wi
       cls.signon = 4;
       pad.axes = [0, 0, 0, 0];
       const frame = () => {
-        input.IN_Commands();
-        input.IN_Move({ forwardmove: 0, sidemove: 0, upmove: 0 });
+        input.inCommands();
+        input.inMove({ forwardmove: 0, sidemove: 0, upmove: 0 });
       };
       hold(0, true);
       frame();
@@ -2547,19 +2547,19 @@ Deno.test("pad buttons send keys from IN_Commands before signing on, and once wi
 
       // IN_Move alone no longer sends buttons
       hold(0, true);
-      input.IN_Move({ forwardmove: 0, sidemove: 0, upmove: 0 });
+      input.inMove({ forwardmove: 0, sidemove: 0, upmove: 0 });
       assertEqual(run().join(","), "", "buttons are IN_Commands'");
 
       // joy_enable 0 releases what the pad holds
-      input.IN_Commands();
+      input.inCommands();
       cvarSet("joy_enable", "0");
-      input.IN_Commands();
+      input.inCommands();
       assertEqual(run().join(","), "+tc,-tc", "released");
     });
   } finally {
     cvarSet("joy_enable", "1");
     pad.buttons = pad.buttons.map(() => ({ pressed: false, value: 0 }));
-    input.IN_Commands();
+    input.inCommands();
     unbindAll();
     run();
     keyState.keyDest = oldDest;

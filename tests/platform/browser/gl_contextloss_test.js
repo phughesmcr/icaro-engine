@@ -94,10 +94,10 @@ Deno.test("context loss pauses drawing; restore re-sends the lightmaps", () => {
     gl_lightmap.rBlendLightmaps();
     assertEqual(dlight.version, idle, "no pending rows before the loss");
 
-    loss.GL_ContextLoss_Reset();
+    loss.glContextLossReset();
     const canvas = makeCanvas();
     const depthCalls = [];
-    loss.GL_ContextLoss_Init({
+    loss.glContextLossInit({
       domElement: canvas,
       getContext() {
         return {
@@ -108,14 +108,14 @@ Deno.test("context loss pauses drawing; restore re-sends the lightmaps", () => {
       },
     });
 
-    assertEqual(loss.GL_ContextLost(), false, "not lost at start");
+    assertEqual(loss.glContextLost(), false, "not lost at start");
     const lostEvent = canvas.fire("webglcontextlost");
     assertEqual(lostEvent.prevented, true, "preventDefault on lost");
-    assertEqual(loss.GL_ContextLost(), true, "lost flag set");
+    assertEqual(loss.glContextLost(), true, "lost flag set");
 
     const versionBeforeRestore = tex.version;
     canvas.fire("webglcontextrestored");
-    assertEqual(loss.GL_ContextLost(), false, "lost flag cleared");
+    assertEqual(loss.glContextLost(), false, "lost flag cleared");
     assertEqual(depthCalls.join(" "), "0,1", "depthRange reset to 0..1");
     assertEqual(
       tex.version > versionBeforeRestore,
@@ -133,7 +133,7 @@ Deno.test("context loss pauses drawing; restore re-sends the lightmaps", () => {
     );
   } finally {
     console.warn = warn;
-    loss.GL_ContextLoss_Reset();
+    loss.glContextLossReset();
     cl.modelPrecache[1] = oldModel;
     cl.modelPrecache[2] = oldNext;
     cl.worldmodel = oldWorldmodel;
@@ -143,11 +143,11 @@ Deno.test("context loss pauses drawing; restore re-sends the lightmaps", () => {
 });
 
 Deno.test("GL_ContextLoss_Init ignores a missing renderer and a canvas without listeners", () => {
-  loss.GL_ContextLoss_Reset();
-  loss.GL_ContextLoss_Init(null);
-  loss.GL_ContextLoss_Init({ domElement: null });
-  loss.GL_ContextLoss_Init({ domElement: {} });
-  assertEqual(loss.GL_ContextLost(), false, "still not lost");
+  loss.glContextLossReset();
+  loss.glContextLossInit(null);
+  loss.glContextLossInit({ domElement: null });
+  loss.glContextLossInit({ domElement: {} });
+  assertEqual(loss.glContextLost(), false, "still not lost");
 });
 
 Deno.test("R_PostprocessContextRestored is safe before a target exists", () => {
@@ -187,8 +187,8 @@ Deno.test("SCR_UpdateScreen draws nothing while the context is lost", () => {
 
   try {
     const canvas = makeCanvas();
-    loss.GL_ContextLoss_Reset();
-    loss.GL_ContextLoss_Init({
+    loss.glContextLossReset();
+    loss.glContextLossInit({
       domElement: canvas,
       getContext() {
         return null;
@@ -210,7 +210,7 @@ Deno.test("SCR_UpdateScreen draws nothing while the context is lost", () => {
   } finally {
     console.warn = warn;
     restoreRenderer();
-    loss.GL_ContextLoss_Reset();
+    loss.glContextLossReset();
     if (!hadWindow) delete globalThis.window;
   }
 });

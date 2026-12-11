@@ -17,7 +17,7 @@ const TURNSTILE_SCRIPT_URL =
 const TURNSTILE_Z_INDEX = 300;
 
 /** The options api.js's turnstile.render takes, as used here */
-interface turnstile_render_options_t {
+interface TurnstileRenderOptions {
   sitekey: string;
   action: string;
   theme: "dark";
@@ -28,11 +28,11 @@ interface turnstile_render_options_t {
 }
 
 /** The part of api.js's window.turnstile used here */
-interface turnstile_api_t {
+interface TurnstileApi {
   /** the widget's id, or undefined if it didn't render */
   render(
     container: HTMLElement,
-    options: turnstile_render_options_t,
+    options: TurnstileRenderOptions,
   ): string | undefined;
   remove(widgetId: string | undefined): void;
 }
@@ -40,12 +40,12 @@ interface turnstile_api_t {
 declare global {
   interface Window {
     /** set by Cloudflare's api.js once it loads */
-    turnstile?: turnstile_api_t;
+    turnstile?: TurnstileApi;
   }
 }
 
 /** One request's widget on screen */
-interface turnstile_request_t {
+interface TurnstileRequest {
   overlay: HTMLDialogElement;
   box: HTMLDivElement;
   widgetId: string | null | undefined;
@@ -53,14 +53,14 @@ interface turnstile_request_t {
   finish: (error: Error | null, token?: string) => void;
 }
 
-let turnstile_script: Promise<turnstile_api_t> | null = null; // Promise of window.turnstile, once loading starts
-let turnstile_active: turnstile_request_t | null = null; // The widget on screen
+let turnstileScript: Promise<TurnstileApi> | null = null; // Promise of window.turnstile, once loading starts
+let turnstileActive: TurnstileRequest | null = null; // The widget on screen
 
 /** Load Cloudflare's api.js once, for explicit rendering. */
-function _Turnstile_LoadScript(): Promise<turnstile_api_t> {
-  if (turnstile_script !== null) return turnstile_script;
+function _turnstileLoadScript(): Promise<TurnstileApi> {
+  if (turnstileScript !== null) return turnstileScript;
 
-  turnstile_script = new Promise<turnstile_api_t>((resolve, reject) => {
+  turnstileScript = new Promise<TurnstileApi>((resolve, reject) => {
     if (window.turnstile != null) {
       resolve(window.turnstile);
       return;
@@ -79,11 +79,11 @@ function _Turnstile_LoadScript(): Promise<turnstile_api_t> {
   });
 
   // Let a later request try again after a failed load
-  turnstile_script.catch(() => {
-    turnstile_script = null;
+  turnstileScript.catch(() => {
+    turnstileScript = null;
   });
 
-  return turnstile_script;
+  return turnstileScript;
 }
 
 const TURNSTILE_STYLE = `
@@ -97,7 +97,7 @@ const TURNSTILE_STYLE = `
  * The overlay is a modal <dialog> where the browser has showModal, and a
  * dialog by role elsewhere (older headset and TV browsers).
  */
-function _Turnstile_BuildOverlay(
+function _turnstileBuildOverlay(
   onCancel: () => void,
 ): { overlay: HTMLDialogElement; box: HTMLDivElement } {
   if (document.getElementById("turnstile-style") === null) {
@@ -163,24 +163,24 @@ function _Turnstile_BuildOverlay(
  * Show the widget for sitekey and action. Resolves to its token; rejects if
  * the widget fails, expires or times out, or Turnstile_Cancel is called.
  */
-export function Turnstile_GetToken(
+export function turnstileGetToken(
   sitekey: string,
   action: string,
 ): Promise<string> {
-  Turnstile_Cancel();
+  turnstileCancel();
 
   return new Promise<string>((resolve, reject) => {
-    const built = _Turnstile_BuildOverlay(() =>
+    const built = _turnstileBuildOverlay(() =>
       state.finish(new Error("Verification cancelled"))
     );
     const opener = document.activeElement;
-    const state: turnstile_request_t = {
+    const state: TurnstileRequest = {
       overlay: built.overlay,
       box: built.box,
       widgetId: null,
       finish: (error, token) => {
-        if (turnstile_active !== state) return;
-        turnstile_active = null;
+        if (turnstileActive !== state) return;
+        turnstileActive = null;
 
         if (state.widgetId !== null && window.turnstile != null) {
           try {
@@ -198,7 +198,7 @@ export function Turnstile_GetToken(
         else resolve(token!);
       },
     };
-    turnstile_active = state;
+    turnstileActive = state;
 
     // The widget needs the mouse
     if (
@@ -215,8 +215,8 @@ export function Turnstile_GetToken(
     // the dialog, not Cancel: a repeating Enter from the menu would cancel
     state.overlay.focus();
 
-    _Turnstile_LoadScript().then((turnstile) => {
-      if (turnstile_active !== state) return;
+    _turnstileLoadScript().then((turnstile) => {
+      if (turnstileActive !== state) return;
       let widgetId: string | undefined;
       try {
         widgetId = turnstile.render(state.box, {
@@ -241,7 +241,7 @@ export function Turnstile_GetToken(
         return;
       }
 
-      if (turnstile_active === state) {
+      if (turnstileActive === state) {
         state.widgetId = widgetId;
       } else if (widgetId != null) {
         // A callback already finished the request during render
@@ -254,10 +254,10 @@ export function Turnstile_GetToken(
 }
 
 /** Remove the widget, if one is on screen, and reject its request. */
-export function Turnstile_Cancel(): void {
-  if (turnstile_active !== null) {
-    turnstile_active.finish(new Error("Verification cancelled"));
+export function turnstileCancel(): void {
+  if (turnstileActive !== null) {
+    turnstileActive.finish(new Error("Verification cancelled"));
   }
 }
 
-INPUT_RegisterDriver({ turnstileCancel: Turnstile_Cancel });
+INPUT_RegisterDriver({ turnstileCancel: turnstileCancel });

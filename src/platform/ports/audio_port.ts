@@ -120,15 +120,15 @@ export function AUDIO_RegisterDriver(music: AudioDriver): void {
   driver = music;
 }
 
-export function CDAudio_Play(track: number, looping: boolean): void {
+export function cdAudioPlay(track: number, looping: boolean): void {
   if (driver !== null) driver.play(track, looping);
 }
 
-export function CDAudio_Pause(): void {
+export function cdAudioPause(): void {
   if (driver !== null) driver.pause();
 }
 
-export function CDAudio_Resume(): void {
+export function cdAudioResume(): void {
   if (driver !== null) driver.resume();
 }
 

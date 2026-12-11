@@ -44,7 +44,7 @@ import { ca_connected, ca_disconnected, SIGNONS } from "../host/client_host.ts";
 import { hostError } from "../host/host.ts";
 import { netGetMessage } from "../net/net_main.ts";
 import { COM_EnsureFile, COM_FindFile } from "../pak/pak.ts";
-import { UD_KeepDemo } from "../../platform/ports/userdata_port.ts";
+import { udKeepDemo } from "../../platform/ports/userdata_port.ts";
 import { hostTiming } from "../host/host_state.ts";
 import { clState } from "./cl_state.ts";
 import { cmdState, srcCommand } from "../console/cmd_state.ts";
@@ -371,7 +371,7 @@ export function clStopF(): void {
     // web-only: also keep it in memory, so playdemo finds it, and in the
     // browser's storage for the Game data panel
     // (src/platform/browser/userdata.ts)
-    UD_KeepDemo(demoName, data);
+    udKeepDemo(demoName, data);
     const blob = new Blob([data], {
       type: "application/octet-stream",
     });

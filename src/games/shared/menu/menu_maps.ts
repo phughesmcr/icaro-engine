@@ -12,7 +12,7 @@ import {
   K_MWHEELUP,
   key_game,
   key_menu,
-  Touch_MenuShown,
+  touchMenuShown,
 } from "../../../platform/ports/input_port.ts";
 import { COM_ListGameDirs, COM_ListMaps } from "../../../core/pak/pak.ts";
 import {
@@ -219,7 +219,7 @@ function M_ListMenu_Start(menu: ListMenu, cursor: number) {
 // Sizes the box for how it is being used, which can change while it is up
 // (the touch overlay appears a frame after a command opens the menu)
 function M_ListMenu_Layout(menu: ListMenu) {
-  const rowheight = Touch_MenuShown() ? LIST_TOUCH_ROW : LIST_ROW;
+  const rowheight = touchMenuShown() ? LIST_TOUCH_ROW : LIST_ROW;
   if (rowheight === menu.rowheight) return;
 
   const list = menu.list;
@@ -390,7 +390,7 @@ function M_ListMenu_Draw() {
 
   const range = (first + 1) + "-" + (first + visible) + " of " + menu.count;
   const shown = visible > 0 ? range : "0 of " + menu.count;
-  const countcol = Touch_MenuShown() ?
+  const countcol = touchMenuShown() ?
     menu.title.length + 2 :
     LIST_COLS - shown.length;
   M_Print(LIST_X + countcol * 8, top + 8, shown);
@@ -564,7 +564,7 @@ export function M_MenuMaps_Cmd(): void {
 function M_Maps_Launch(name: string) {
   setKeyDest(key_game);
   menu_state.m_state = m_none;
-  qc_services.IN_RequestPointerLock();
+  qc_services.inRequestPointerLock();
   if (localServer().active) {
     cbufAddText("disconnect\n");
   }

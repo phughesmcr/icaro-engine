@@ -17,23 +17,23 @@ import {
 } from "../../../src/core/pak/pak.ts";
 import { COM_LAZY_PAK_SIZE } from "../../../src/core/pak/pak_readers.ts";
 import {
-  CDAudio_SetMusicExtensions,
-  CDAudio_SetStoredTracks,
-  CDAudio_TrackURLs,
+  cdAudioSetMusicExtensions,
+  cdAudioSetStoredTracks,
+  cdAudioTrackURLs,
   MUSIC_HANDLERS,
 } from "../../../src/platform/browser/audio/cd_audio.ts";
 import {
-  UD_ClassifyPak,
-  UD_DemoName,
-  UD_Import,
-  UD_LauncherURL,
-  UD_LaunchURL,
-  UD_ModName,
-  UD_MountPaks,
-  UD_PakKey,
-  UD_PlayOptions,
-  UD_ReadPakNames,
-  UD_SaveSlot,
+  udClassifyPak,
+  udDemoName,
+  udImport,
+  udLauncherURL,
+  udLaunchURL,
+  udModName,
+  udMountPaks,
+  udPakKey,
+  udPlayOptions,
+  udReadPakNames,
+  udSaveSlot,
 } from "../../../src/platform/browser/userdata.ts";
 import {
   Storage_GetStoreOpener,
@@ -93,22 +93,22 @@ const KINDS = [
 
 Deno.test("UD_ClassifyPak places each pak by its contents, not its name", () => {
   for (const [names, dir] of KINDS) {
-    const what = UD_ClassifyPak(new Set(names));
+    const what = udClassifyPak(new Set(names));
     assertEqual(what === null ? null : what.dir, dir, names.join(" "));
   }
 });
 
 Deno.test("UD_PakKey is the URL src/app/main.ts fetches", () => {
-  assertEqual(UD_PakKey("id1"), "static/pak1.pak", "registered");
-  assertEqual(UD_PakKey("id1/pak0"), "static/pak0.pak", "id1's pak0");
-  assertEqual(UD_PakKey("hipnotic"), "static/hipnotic/pak0.pak", "hipnotic");
+  assertEqual(udPakKey("id1"), "static/pak1.pak", "registered");
+  assertEqual(udPakKey("id1/pak0"), "static/pak0.pak", "id1's pak0");
+  assertEqual(udPakKey("hipnotic"), "static/hipnotic/pak0.pak", "hipnotic");
   assertEqual(
-    UD_PakKey("rerelease/id1"),
+    udPakKey("rerelease/id1"),
     "static/rerelease/id1/pak0.pak",
     "rerelease",
   );
   assertEqual(
-    UD_PakKey("rerelease/mg1"),
+    udPakKey("rerelease/mg1"),
     "static/rerelease/mg1/pak0.pak",
     "mg1",
   );
@@ -116,20 +116,20 @@ Deno.test("UD_PakKey is the URL src/app/main.ts fetches", () => {
 
 Deno.test("UD_ReadPakNames reads the directory and refuses what isn't a pak", async () => {
   const pak = makePak([["MAPS/E2M1.BSP", "x"], ["gfx/pop.lmp", "y"]]);
-  const names = await UD_ReadPakNames(new Blob([pak]));
+  const names = await udReadPakNames(new Blob([pak]));
   assertEqual(names.has("maps/e2m1.bsp"), true, "lower-cased name");
   assertEqual(names.size, 2, "both entries");
 
   assertEqual(
-    await UD_ReadPakNames(new Blob(["<html>not a pak</html>"])),
+    await udReadPakNames(new Blob(["<html>not a pak</html>"])),
     null,
     "HTML",
   );
-  assertEqual(await UD_ReadPakNames(new Blob(["PACK"])), null, "too short");
+  assertEqual(await udReadPakNames(new Blob(["PACK"])), null, "too short");
   const bad = pak.slice();
   new DataView(bad.buffer).setInt32(4, 1 << 30, true);
   assertEqual(
-    await UD_ReadPakNames(new Blob([bad])),
+    await udReadPakNames(new Blob([bad])),
     null,
     "directory past the end",
   );
@@ -205,24 +205,24 @@ Deno.test("UD_PlayOptions offers the games whose paks are stored, and mods with 
       ],
     ]
   ) {
-    const got = UD_PlayOptions(new Set(keys))
+    const got = udPlayOptions(new Set(keys))
       .map((o) => o.label + " " + o.query).join(" | ");
     assertEqual(got, want, message);
   }
 });
 
 Deno.test("UD_SaveSlot takes a version 5 save with a plain slot name", () => {
-  assertEqual(UD_SaveSlot("s0.sav", "5\nkills\n"), "s0", "slot s0");
-  assertEqual(UD_SaveSlot("S3.SAV", "5\r\nx"), "S3", "upper case, CRLF");
-  assertEqual(UD_SaveSlot("s0.sav", "4\nold"), null, "old version");
-  assertEqual(UD_SaveSlot("../x.sav", "5\n"), null, "path");
-  assertEqual(UD_SaveSlot("s0.txt", "5\n"), null, "not .sav");
+  assertEqual(udSaveSlot("s0.sav", "5\nkills\n"), "s0", "slot s0");
+  assertEqual(udSaveSlot("S3.SAV", "5\r\nx"), "S3", "upper case, CRLF");
+  assertEqual(udSaveSlot("s0.sav", "4\nold"), null, "old version");
+  assertEqual(udSaveSlot("../x.sav", "5\n"), null, "path");
+  assertEqual(udSaveSlot("s0.txt", "5\n"), null, "not .sav");
 });
 
 Deno.test("UD_DemoName keeps a demo name safe to quote in playdemo", () => {
-  assertEqual(UD_DemoName("My Run.DEM"), "my_run.dem", "spaces");
-  assertEqual(UD_DemoName('a"b;quit'), "a_b_quit.dem", "quote and semicolon");
-  assertEqual(UD_DemoName("dir/x.dem"), "x.dem", "directory dropped");
+  assertEqual(udDemoName("My Run.DEM"), "my_run.dem", "spaces");
+  assertEqual(udDemoName('a"b;quit'), "a_b_quit.dem", "quote and semicolon");
+  assertEqual(udDemoName("dir/x.dem"), "x.dem", "directory dropped");
 });
 
 Deno.test("COM_OpenBlobPak opens a small pak whole and a big one lazily", async () => {
@@ -324,9 +324,9 @@ Deno.test("UD_MountPaks mounts LibreQuake's loose files and music only once its 
     [lq + "maps/ud_test.bsp"]: new Blob([new Uint8Array([29, 0, 0, 0])]),
     [lq + "music/track02.ogg"]: new Blob(["OggS"]),
   };
-  const track = (dirs) => CDAudio_TrackURLs(2, dirs)[0];
+  const track = (dirs) => cdAudioTrackURLs(2, dirs)[0];
   try {
-    await UD_MountPaks(memoryStore(files));
+    await udMountPaks(memoryStore(files));
     assertEqual(
       await COM_PreloadLooseFile("maps/ud_test.bsp", lq + "maps/ud_test.bsp"),
       false,
@@ -334,7 +334,7 @@ Deno.test("UD_MountPaks mounts LibreQuake's loose files and music only once its 
     );
     assertEqual(track([lq.slice(0, -1)]), lq + "music/track02.ogg", "url");
 
-    await UD_MountPaks(memoryStore({
+    await udMountPaks(memoryStore({
       ...files,
       "librequake/manifest.json": new Blob(['{"version":"v0.09-beta"}']),
     }));
@@ -352,25 +352,25 @@ Deno.test("UD_MountPaks mounts LibreQuake's loose files and music only once its 
   } finally {
     COM_SetUserPaks(new Map());
     COM_SetUserFiles(new Map());
-    CDAudio_SetStoredTracks(new Map());
+    cdAudioSetStoredTracks(new Map());
   }
 });
 
 Deno.test("UD_ModName is a game directory's name, lower-cased", () => {
-  assertEqual(UD_ModName(" MyMod "), "mymod", "trimmed");
+  assertEqual(udModName(" MyMod "), "mymod", "trimmed");
   for (const bad of ["", "id1", "Rerelease", "a/b", "..", "-x", "a b"]) {
-    assertEqual(UD_ModName(bad), null, bad);
+    assertEqual(udModName(bad), null, bad);
   }
 });
 
 Deno.test("UD_LaunchURL and UD_LauncherURL keep what isn't content", () => {
   assertEqual(
-    UD_LaunchURL("/", "?launcher=1&base=id1&renderer=webgl", "?game=mymod"),
+    udLaunchURL("/", "?launcher=1&base=id1&renderer=webgl", "?game=mymod"),
     "/?renderer=webgl&game=mymod",
     "a library pick",
   );
   assertEqual(
-    UD_LauncherURL(
+    udLauncherURL(
       "/",
       "?base=rerelease&game=mg1&map=e1m1&skill=2&room=a&server=b" +
         "&transport=c&listen=4&renderer=webgl",
@@ -401,7 +401,7 @@ async function importInto(files, mod, keys = []) {
     })
   );
   try {
-    const result = await UD_Import(files, mod);
+    const result = await udImport(files, mod);
     return { ...result, keys: [...map.keys()].sort().join(" ") };
   } finally {
     Storage_RegisterStoreOpener(saved);
@@ -465,19 +465,19 @@ Deno.test("UD_MountPaks plays stored tracks in every music format", async () => 
     ]),
   );
   try {
-    await UD_MountPaks(memoryStore(files));
-    CDAudio_SetMusicExtensions([...exts, "txt"]);
+    await udMountPaks(memoryStore(files));
+    cdAudioSetMusicExtensions([...exts, "txt"]);
     assertEqual(
-      CDAudio_TrackURLs(2, ["static"]).map((url) =>
+      cdAudioTrackURLs(2, ["static"]).map((url) =>
         url.startsWith("blob:") ? "stored" : url
       ).join(" "),
       exts.map(() => "stored").join(" ") + " static/music/track02.txt",
       "every format is a stored track; other files aren't",
     );
   } finally {
-    CDAudio_SetMusicExtensions(null);
+    cdAudioSetMusicExtensions(null);
     COM_SetUserPaks(new Map());
     COM_SetUserFiles(new Map());
-    CDAudio_SetStoredTracks(new Map());
+    cdAudioSetStoredTracks(new Map());
   }
 });

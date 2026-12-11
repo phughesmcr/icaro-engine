@@ -125,7 +125,7 @@ Deno.test("r_scale divides the drawing buffer with ?scale= and vid_dynres", () =
   const hadWindow = "window" in globalThis;
   const oldWindow = globalThis.window;
   globalThis.window = { location: { search: "" }, devicePixelRatio: 2 };
-  vid.VID_ResetPixelRatio();
+  vid.vidResetPixelRatio();
   const calls = [];
   const r = {
     xr: { isPresenting: false },
@@ -135,7 +135,7 @@ Deno.test("r_scale divides the drawing buffer with ?scale= and vid_dynres", () =
   const oldDynres = vid_dynres.value;
   const oldHeight = vid_state_ns.vid.height;
   try {
-    vid.VID_SetTestRenderer(r, 0.5);
+    vid.vidSetTestRenderer(r, 0.5);
     vid_state_ns.vid.height = 540; // 1080 device pixels: maxscale 4
     vid_dynres.value = 0;
 
@@ -151,23 +151,23 @@ Deno.test("r_scale divides the drawing buffer with ?scale= and vid_dynres", () =
     vidDynResFrame(72, false, 1);
     assertEqual(calls.length, 1, "no resize while unchanged");
 
-    vid.VID_SetDynamicScale(0.5);
+    vid.vidSetDynamicScale(0.5);
     if (!near(vid_state.vid_renderscale, 0.0625)) {
       throw new Error("times dynres");
     }
 
-    vid.VID_SetDynamicScale(1);
+    vid.vidSetDynamicScale(1);
     r_scale.value = 16; // clamped to maxscale
     vidDynResFrame(72, true, 1);
     if (!near(vid_state.vid_renderscale, 0.125)) {
       throw new Error(`clamped: ${vid_state.vid_renderscale}`);
     }
   } finally {
-    vid.VID_SetTestRenderer(null, 1);
+    vid.vidSetTestRenderer(null, 1);
     r_scale.value = oldScale;
     vid_dynres.value = oldDynres;
     vid_state_ns.vid.height = oldHeight;
-    vid.VID_ResetPixelRatio();
+    vid.vidResetPixelRatio();
     if (hadWindow) globalThis.window = oldWindow;
     else delete globalThis.window;
   }
@@ -295,7 +295,7 @@ Deno.test("r_softemu: the pass palettizes and takes over the view blend", () => 
     },
   };
   try {
-    vid.VID_SetTestRenderer(r, 1);
+    vid.vidSetTestRenderer(r, 1);
     clFrame.v_gamma = 1;
     clFrame.v_contrast = 1;
     softemu.r_softemu.value = 0;
@@ -331,7 +331,7 @@ Deno.test("r_softemu: the pass palettizes and takes over the view blend", () => 
     assertEqual(renders[2].palettize, 1, "dithered variant");
     assertEqual(u.uDither.value, softemu.SOFTEMU_NOISESCALE, "dither amount");
   } finally {
-    vid.VID_SetTestRenderer(null, 1);
+    vid.vidSetTestRenderer(null, 1);
     pp.rPostprocessContextRestored();
     softemu.r_softemu.value = oldSoftemu;
     clFrame.v_gamma = oldGamma;
