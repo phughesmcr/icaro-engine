@@ -30,7 +30,8 @@ for building the engine itself. All of it is Icaro's own.
 | WebMCP tools (`webmcp 1`) | done | off by default; no URL or remote server can set it |
 | `llms.txt` | done | #556 |
 | Fair-play benchmark profile | missing | `attack` aims for the agent |
-| Rerelease `.nav` loader, MCP App view | missing | |
+| Rerelease `.nav` loader | partial | the parser, `src/core/model/kex_nav.ts`; loading a map's graph is next ([design](../design/rerelease-bots-nav.md)); #1037 |
+| MCP App view | missing | |
 | Scripted dev sessions, headless or browser | done | `deno task dev-run`, `dev-tour`; #516, #523 |
 | Dev MCP server; inspect cvars, edicts and views | done | `deno task dev-mcp`; #514, #542; `open`'s `checkout` runs a worktree's code (#1009) |
 | Compare a build or a benchmark with a commit | done | `dev-compare`, `bench-ab`; #541, #543 |
@@ -83,4 +84,5 @@ them.
 
 [agent-interface](../design/agent-interface.md);
 [agent-tools-design](../design/agent-tools-design-2026-12.md);
+[rerelease-bots-nav](../design/rerelease-bots-nav.md);
 [`tools/dev`](../../tools/dev/README.md).

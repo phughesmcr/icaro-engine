@@ -3,7 +3,8 @@
 // linked where the player can walk or drop between them, with A* queries.
 //
 // Web-only addition: not in id's C. Quake has no navigation mesh (the 2021
-// rerelease's bot .nav files are commercial data and cover only id1), so
+// rerelease's bot .nav files, src/core/model/kex_nav.ts, are commercial
+// data and cover only its own maps), so
 // the graph is generated here from the loaded world model. It runs offline
 // (tools/agent/nav_build.js, under Deno) and at map load in agent games
 // (src/core/agent/agent_nav_graph.ts builds it on the level
