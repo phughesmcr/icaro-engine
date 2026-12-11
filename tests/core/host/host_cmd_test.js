@@ -18,6 +18,7 @@ const pak = await import("../../../src/core/pak/pak.ts");
 const cvar_registry = await import(
   "../../../src/core/console/cvar_registry.ts"
 );
+const cvar_ns = await import("../../../src/core/console/cvar.ts");
 const host = await import("../../../src/core/host/host.ts");
 const { gameClientState } = await import(
   "../../../src/core/game/game_client.ts"
@@ -455,6 +456,143 @@ Deno.test("load refuses a save whose missing map has an unsafe name, before any 
     assertEqual(out.includes("Fetching"), false, "no fetch: " + out);
   } finally {
     localStorage.removeItem("quake_save_evil");
+  }
+});
+
+// A hand-written 2021 rerelease (version 6) save of start: the game directory
+// on the line after the version, a rerelease-only field (fired_weapon), a $
+// string and a } inside a quoted value. Named .txt: .gitignore drops *.sav.
+const KEX_SAVE = Deno.readTextFileSync(
+  new URL("./fixtures/kex_v6_start_sav.txt", import.meta.url),
+);
+
+Deno.test("load reads a 2021 rerelease version 6 save, in LF or CRLF", async () => {
+  const oldState = client.cls.state;
+  const oldSkill = server.skill.value;
+  cvar_ns.cvarRegisterVariable(server.skill); // hostInit's, so load can set it
+  try {
+    await TD_MountBase();
+    client.cls.state = client_host.ca_dedicated; // no local client connects
+    server.svs.maxclients = 1;
+    server.svs.maxclientslimit = 1;
+    server.svs.clients = [new server.Client()];
+    output(() => {
+      pr_edict.prInit(quakeGame.progs);
+      model_mod.modInit();
+      sv_main.svInit();
+    });
+    for (
+      const [label, text] of [
+        ["LF", KEX_SAVE],
+        ["CRLF", KEX_SAVE.replaceAll("\n", "\r\n")],
+      ]
+    ) {
+      localStorage.setItem("quake_save_kex", text);
+      server.sv.loadgame = false;
+      const out = exec("load kex kex\n");
+      assertEqual(out.includes("Savegame is version"), false, label + out);
+      assertEqual(server.sv.active, true, label + ": map spawned");
+      assertEqual(server.sv.loadgame, true, label + ": loaded");
+      assertEqual(server.sv.name, "start", label + ": map name");
+      assertEqual(server.sv.time, 12.5, label + ": time");
+      assertEqual(server.sv.numEdicts, 2, label + ": world and player");
+      assertEqual(server.skill.value, 2, label + ": skill");
+      assertEqual(
+        server.sv.lightstyles[1],
+        "mmnmmommommnonmmonqnmmo",
+        label + ": light style",
+      );
+      assertEqual(
+        progs.prGetString(progs.prEdictNum(1).v.netname),
+        "kex } player",
+        label + ": netname",
+      );
+      assertEqual(progs.prEdictNum(1).v.v_angle[0], 10, label + ": v_angle");
+      assertEqual(
+        server.svs.clients[0].spawnParms[2],
+        4353,
+        label + ": spawn parms after the game line",
+      );
+    }
+  } finally {
+    localStorage.removeItem("quake_save_kex");
+    host.hostShutdownServer(false);
+    client.cls.state = oldState;
+    cvar_ns.cvarSetValue("skill", oldSkill);
+  }
+});
+
+Deno.test("load refuses a version 6 save of another game, and a wrong version under kex", () => {
+  const kex = (game) => KEX_SAVE.replace(/^6\nid1\n/, "6\n" + game + "\n");
+  try {
+    localStorage.setItem("quake_save_kex", kex("mg1"));
+    assertEqual(
+      exec("load kex\n").includes(
+        'Savegame is for game "mg1": switch with "game mg1", then load it\n',
+      ),
+      true,
+      "another game",
+    );
+    localStorage.setItem("quake_save_kex", kex("../x"));
+    assertEqual(
+      exec("load kex\n").includes('ERROR: mod "../x" is not installed.\n'),
+      true,
+      "a name that can't be a game directory",
+    );
+    localStorage.setItem("quake_save_kex", kex("ID1"));
+    assertEqual(
+      exec("load kex\n").includes("Savegame is for game"),
+      false,
+      "id1 in any case is the running game",
+    );
+    localStorage.setItem("quake_save_kex", KEX_SAVE.replace(/^6/, "7"));
+    assertEqual(
+      exec("load kex\n").includes("Savegame is version 7, not 5\n"),
+      true,
+      "version 7",
+    );
+    localStorage.setItem("quake_save_kex", KEX_SAVE.replace(/^6\nid1/, "5"));
+    assertEqual(
+      exec("load kex kex\n").includes("Savegame is version 5, not 6\n"),
+      true,
+      "version 5 under kex",
+    );
+  } finally {
+    localStorage.removeItem("quake_save_kex");
+    host.hostShutdownServer(false);
+  }
+});
+
+Deno.test("load takes a version 6 save of the running game directories, joined by ;", async () => {
+  const argv = comArgsState.comArgv;
+  const { quakeContent } = await import("../../../src/games/quake/content.ts");
+  // an unsafe map name stops the load just after the header
+  const save = (game) =>
+    KEX_SAVE.replace(/^6\nid1\n/, "6\n" + game + "\n")
+      .replace("\nstart\n", "\n../evil\n");
+  const passes = (game) => {
+    localStorage.setItem("quake_save_kex", save(game));
+    const out = exec("load kex\n");
+    if (out.includes("Savegame has a bad map name: ../evil\n")) return true;
+    assertEqual(
+      out.includes('Savegame is for game "' + game + '"'),
+      true,
+      game + ": " + out,
+    );
+    return false;
+  };
+  try {
+    common.comSetContent(quakeContent); // its mission packs
+    common.comInitArgv(["quake", "-game", "mg1"]);
+    assertEqual(passes("mg1"), true, "mg1 running");
+    assertEqual(passes("id1"), false, "id1 under mg1");
+    common.comInitArgv(["quake", "-hipnotic", "-game", "quoth"]);
+    assertEqual(passes("hipnotic;quoth"), true, "a mission pack and a mod");
+    assertEqual(passes("quoth"), false, "the mod alone");
+  } finally {
+    localStorage.removeItem("quake_save_kex");
+    common.comSetContent(null);
+    common.comInitArgv(argv ?? []);
   }
 });
 

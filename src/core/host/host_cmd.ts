@@ -169,6 +169,7 @@ import {
   AUTOSAVE_SLOT,
   SAVE_STORAGE_PREFIX,
   SAVEGAME_VERSION,
+  SAVEGAME_VERSION_KEX,
 } from "../../platform/save_names.ts";
 
 // The engine client is clientHostState.host (client_host.ts), null on a
@@ -2248,14 +2249,35 @@ function hostInvalidateSave(name: string): void {
   if (sv.lastsave === name) sv.lastsave = "";
 }
 
-/** @see WinQuake/host_cmd.c Host_Loadgame_f */
+/**
+ * Whether a 2021 rerelease save's game directory line names the games
+ * running here: Ironwail compares it with com_gamenames, the directories
+ * after id1 joined by ";", or "id1" when there are none. Directory names are
+ * matched without regard to case, as Icaro's game directories are.
+ * @see Ironwail Quake/host_cmd.c Host_Loadgame_f
+ */
+function hostSaveGameIsRunning(game: string): boolean {
+  const running = comGameDirArgs(comArgsState.comArgv).join(";") || "id1";
+  return game.toLowerCase() === running.toLowerCase();
+}
+
+/**
+ * Also loads the 2021 rerelease's version 6 saves, as Ironwail does.
+ * @see WinQuake/host_cmd.c Host_Loadgame_f
+ * @see Ironwail Quake/host_cmd.c Host_Loadgame_f
+ */
 function hostLoadgameF(ctx: CmdExecutionContext) {
   if (ctx.source !== srcCommand) return;
 
-  if (cmdArgc() !== 2) {
+  if (cmdArgc() < 2) {
     conPrintf("load <savename> : load a game\n");
     return;
   }
+
+  // Ironwail: `load <savename> kex` accepts only a rerelease save. Ironwail
+  // also looks for one in the base directories; Icaro keeps every save in
+  // its own storage, so only the argument is ported.
+  const kexonly = cmdArgc() >= 3 && cmdArgv(2).toLowerCase() === "kex";
 
   // Ironwail host_cmd.c Host_Loadgame_f: the loaded game should keep its
   // monsters.
@@ -2273,13 +2295,17 @@ function hostLoadgameF(ctx: CmdExecutionContext) {
   const link = localServerLink();
   if (link === null) conPrintf("Loading game from %s...\n", name);
 
-  const saveData = storageGetSetting(SAVE_STORAGE_PREFIX + name);
+  const stored = storageGetSetting(SAVE_STORAGE_PREFIX + name);
 
-  if (saveData == null) {
+  if (stored == null) {
     conPrintf("ERROR: couldn't open.\n");
     hostInvalidateSave(name);
     return;
   }
+
+  // Ironwail COM_LoadMallocFile_TextMode_OSPath: a save is read in text
+  // mode, so CRLF (the rerelease on Windows writes it) becomes LF
+  const saveData = stored.replaceAll("\r\n", "\n");
 
   // Parse the save file line by line
   const allLines = saveData.split("\n");
@@ -2291,8 +2317,29 @@ function hostLoadgameF(ctx: CmdExecutionContext) {
   }
 
   const version = parseInt(nextLine());
-  if (version !== SAVEGAME_VERSION) {
-    conPrintf("Savegame is version %i, not %i\n", version, SAVEGAME_VERSION);
+  if (version === SAVEGAME_VERSION_KEX) {
+    // Ironwail COM_ParseStringNewline: the game is the line's first word
+    const game = nextLine().trim().split(/\s/, 1)[0];
+    if (hostSaveGameIsRunning(game) === false) {
+      // Deliberate deviation from Ironwail, which switches to an installed
+      // game (COM_SwitchGame) and goes on loading: Icaro switches games by
+      // reloading the page (hostGameF), which would drop this load, so it
+      // says how to switch instead. The name comes from a file and is
+      // checked before it is printed as a command.
+      if (comGameDirIsValid(game) === false && game !== "id1") {
+        conPrintf('ERROR: mod "%s" is not installed.\n', game);
+      } else {
+        conPrintf(
+          'Savegame is for game "%s": switch with "game %s", then load it\n',
+          game,
+          game,
+        );
+      }
+      return;
+    }
+  } else if (version !== SAVEGAME_VERSION || kexonly) {
+    const expected = kexonly ? SAVEGAME_VERSION_KEX : SAVEGAME_VERSION;
+    conPrintf("Savegame is version %i, not %i\n", version, expected);
     hostInvalidateSave(name);
     return;
   }
