@@ -40,6 +40,7 @@ transports, rooms and lobby have no reference.
 | Lifts and doors predicted where they will be | Icaro | done | #625 |
 | Lag compensation for hitscan (`sv_antilag`) | FTE | done | #797 |
 | Moves sent before a teleport turned with the view, so a high-ping player leaves it facing forward | MVDSV | done | #1023 |
+| A client can't rewind shots further back than it draws other players (`cl_interp_ratio` at most 4) | Icaro | done | #1021 |
 | Per-client `rate`, choke and a move flood limit | id | done | #624 |
 | `showpackets`, `showdrop`, netgraph and packet loss | id | done | #616, #1000; inbound only |
 | Guests can't act as the host; name, chat and color floods are limited | Icaro | done | #294, #322 |

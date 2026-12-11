@@ -312,6 +312,13 @@ export class Client {
   declare teleportCum: Float32Array;
   declare teleportAngles: Float32Array;
   /**
+   * Not in C: when the newest snapshot the client acknowledged was sent, or
+   * -1 before one, and the mean interval between those before it
+   * (sv_antilag.ts svAntilagNoteAck)
+   */
+  declare antilagAckTime: number;
+  declare antilagInterval: number;
+  /**
    * Revision 5 (not in C): the client's moves run one by one as they arrive
    * (sv_user.ts svRunCmd), so svPhysics leaves its player alone. False
    * until its first move, and for a client that never sends any.
@@ -420,6 +427,8 @@ export class Client {
     this.teleportSeen = 0;
     this.teleportCum = new Float32Array(TELEPORT_RING * 3);
     this.teleportAngles = new Float32Array(3);
+    this.antilagAckTime = -1;
+    this.antilagInterval = 0;
     this.runsMoves = false;
     this.cmdTime = 0;
     this.moveLead = 0;

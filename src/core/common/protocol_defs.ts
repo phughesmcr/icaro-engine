@@ -522,6 +522,13 @@ export const PS_NOLERP = 1 << 2; // MOVETYPE_STEP: don't interpolate (NQ U_NOLER
 export const MAX_PACKET_ENTITIES = 32000; // MAX_EDICTS
 export const PE_UPDATE_BACKUP = 64; // must be power of 2
 export const PE_UPDATE_MASK = PE_UPDATE_BACKUP - 1;
+/**
+ * Not in C: the most snapshot intervals a client draws other players behind
+ * the server's clock (cl_lerp.ts caps cl_interp_ratio at it), and so the
+ * furthest back the server rewinds its shots past the newest snapshot it has
+ * (sv_antilag.ts svAntilagClampViewtime).
+ */
+export const CL_INTERP_RATIO_MAX = 4;
 
 /**
  * PacketEntities - QW-style delta compressed entity snapshot
