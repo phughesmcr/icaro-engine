@@ -142,6 +142,7 @@ import {
 import { rAvertexNormalDots } from "./anorm_dots.ts";
 import {
   r_particles,
+  rAddLast,
   rClearParticles,
   rDrawParticles as rDrawParticlesImpl,
   rInitParticles,
@@ -773,6 +774,9 @@ export function rDrawViewModel(): void {
     }
     mesh.renderOrder = 999;
   }
+
+  // the particles went last just now; QSS draws the weapon over them
+  if (rState.scene !== null) rAddLast(rState.scene, mesh);
 }
 
 // rDrawAliasModel (stub -- full implementation requires gl_mesh.ts)

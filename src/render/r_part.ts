@@ -48,6 +48,25 @@ export function rGetParticleLimit(): number {
   return Math.min(particleLimit, rState.rNumParticles);
 }
 
+/**
+ * Puts `object` last in `scene`. The renderer draws in child order
+ * (`sortObjects` is false), so a mesh that stays in the scene would otherwise
+ * draw under every translucent thing added after it. Allocates nothing once
+ * `object` is in the scene.
+ */
+export function rAddLast(scene: THREE.Scene, object: THREE.Object3D): void {
+  if (object.parent !== scene) {
+    scene.add(object);
+    return;
+  }
+  const { children } = scene;
+  const last = children.length - 1;
+  if (children[last] === object) return;
+  const at = children.indexOf(object);
+  children.copyWithin(at, at + 1);
+  children[last] = object;
+}
+
 // Precomputed sRGB -> linear lookup table (256 entries)
 // Quake palette values are sRGB; Three.js expects vertex colors in linear space.
 export const srgbToLinear = new Float32Array(256);
@@ -992,7 +1011,5 @@ export function rDrawParticles(): void {
   rMarkParticleUpload(colorAttribute!, count);
   mesh.count = count;
 
-  if (!mesh.parent) {
-    _scene.add(mesh);
-  }
+  rAddLast(_scene, mesh);
 }

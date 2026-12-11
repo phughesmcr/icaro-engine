@@ -79,3 +79,34 @@ Deno.test("a colour a ramp or delta took out of range is clamped, not wrapped", 
     cl.oldtime = oldtime;
   }
 });
+
+Deno.test("particles draw after what joined the scene since the last frame", () => {
+  const { time, oldtime } = cl;
+  const scene = new THREE.Scene();
+  const spawn = (count) =>
+    pscriptRunEffect(null, "test.over", new Float32Array(3), null, count, 10);
+  try {
+    spawn(0);
+    pscriptParseParticleEffectFile(
+      "test",
+      "r_part over\n{\ncount 1\ndie 100\n}\n",
+    );
+    cl.oldtime = cl.time = 10;
+    spawn(1);
+    rDrawScriptParticles(scene);
+    const mesh = scene.children[0];
+    // a brush entity is taken out and added again every frame
+    const door = new THREE.Group();
+    const sprite = new THREE.Group();
+    scene.add(door, sprite);
+    rDrawScriptParticles(scene);
+    assertEqual(scene.children.length, 3, "none lost");
+    assertEqual(scene.children[0], door, "door");
+    assertEqual(scene.children[1], sprite, "sprite");
+    assertEqual(scene.children[2], mesh, "particles last");
+  } finally {
+    pscriptClearParticles();
+    cl.time = time;
+    cl.oldtime = oldtime;
+  }
+});
