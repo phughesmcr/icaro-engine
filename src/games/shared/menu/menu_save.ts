@@ -30,13 +30,13 @@ import {
   setKeyDest,
 } from "./menu_state.ts";
 import { qcServices } from "../qc_services.ts";
+import { SAVE_STORAGE_PREFIX } from "../../../platform/save_names.ts";
 
 // LOAD/SAVE MENU
 
 /** @see WinQuake/menu.c load_cursor */
 let loadCursor = 0;
 const MAX_SAVEGAMES = 20; // QuakeSpasm and Ironwail menu.c (id: 12)
-const SAVE_STORAGE_PREFIX = "quake_save_";
 
 /** @see WinQuake/menu.c m_filenames */
 const mFilenames: string[] = [];

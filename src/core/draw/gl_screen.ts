@@ -89,6 +89,7 @@ import {
   key_game,
   key_message,
 } from "../../platform/ports/input_port.ts";
+import { SIGNONS } from "../host/client_host.ts";
 
 // GL SCREEN STATE
 
@@ -240,9 +241,6 @@ let scrEraseLines = 0;
 let scrNotifystring = "";
 /** @see WinQuake/gl_screen.c scr_drawdialog */
 let scrDrawdialog = false;
-
-// SIGNONS constant
-const SIGNONS = 4;
 
 // The virtual screen the console and HUD are laid out on (the UI canvas), with
 // vid's page count and refdef flag

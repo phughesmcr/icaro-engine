@@ -29,6 +29,18 @@ import {
 } from "./net_webrtc.ts";
 import { turnstileCancel, turnstileGetToken } from "../turnstile.ts";
 import { hostHiddenSetHosting } from "../host_hidden.ts";
+import {
+  LOBBY_ERROR,
+  LOBBY_HEARTBEAT,
+  LOBBY_HOST,
+  LOBBY_ICE,
+  LOBBY_JOIN,
+  LOBBY_RENEW,
+  LOBBY_ROOMS,
+  LOBBY_SIGNAL,
+  LOBBY_SIGNAL_RELAY,
+  LOBBY_VERIFY,
+} from "./lobby_types.ts";
 
 const conPrintf = (...args: Parameters<NetPort["conPrintf"]>) =>
   netPort.conPrintf(...args);
@@ -74,18 +86,7 @@ type RTCLobbyTokenSource = (
   action: string,
 ) => Promise<string>;
 
-// Frame types, as in lobby/lobby_rtc.ts
-const LOBBY_JOIN = 0x02;
-const LOBBY_HOST = 0x04;
-const LOBBY_SIGNAL = 0x05;
-const LOBBY_HEARTBEAT = 0x06;
-const LOBBY_RENEW = 0x07;
 const RTCLOBBY_MAX_ICE_TTL = 60 * 60; // seconds
-const LOBBY_ROOMS = 0x81;
-const LOBBY_ERROR = 0x82;
-const LOBBY_ICE = 0x84;
-const LOBBY_SIGNAL_RELAY = 0x85;
-const LOBBY_VERIFY = 0x86;
 
 // A browser-hosted room's code (lobby/lobby_rtc.ts RTC_ROOM_CODE_PATTERN)
 export const RTCLOBBY_ROOM_CODE = /^[A-HJ-NP-Z2-9]{8}$/;

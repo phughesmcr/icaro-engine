@@ -276,6 +276,7 @@ import type { Server } from "./server.ts";
 import type { MLeaf, MNode, Model } from "../model/mod_types.ts";
 import type { NetSocket } from "../net/net.ts";
 import type { Vec3Read } from "../common/mathlib.ts";
+import { CONTENTS_SOLID } from "../model/bspfile.ts";
 
 // Module-level state
 
@@ -294,7 +295,6 @@ for (let i = 0; i < MAX_MODELS; i++) {
 // C sizes fatpvs from a fixed MAX_MAP_LEAFS. Like Ironwail, the port sizes it
 // from the world model's leaf count instead (svAllocFatPVS at map load), so
 // a map with more leafs than any fixed limit still gets a full PVS.
-const CONTENTS_SOLID = -2;
 let fatbytes = 0;
 let fatpvs = new Uint8Array(0);
 

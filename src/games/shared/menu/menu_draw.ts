@@ -11,6 +11,7 @@ import {
 } from "../../../core/draw/gl_draw.ts";
 import { qcServices } from "../qc_services.ts";
 import type { ClientPic } from "../../../core/game/game_module.ts";
+import { BOTTOM_RANGE, TOP_RANGE } from "../../../core/draw/render.ts";
 
 // The virtual screen the menus are laid out on (the UI canvas)
 export const _vid = {
@@ -206,9 +207,6 @@ export function mDrawTextBox(
 }
 
 // TRANSLATION TABLE (for player color)
-
-const TOP_RANGE = 16;
-const BOTTOM_RANGE = 96;
 
 const identityTable = new Uint8Array(256);
 const translationTable = new Uint8Array(256);

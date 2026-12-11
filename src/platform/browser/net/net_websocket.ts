@@ -61,6 +61,14 @@ import {
   netChannelParseHandshakeReply,
   NetChannelSequencer,
 } from "../../net/net_channel.ts";
+import {
+  LOBBY_CREATE,
+  LOBBY_ERROR,
+  LOBBY_JOIN,
+  LOBBY_LIST,
+  LOBBY_ROOMS,
+  LOBBY_VERIFY,
+} from "./lobby_types.ts";
 
 const conPrintf = (...args: Parameters<NetPort["conPrintf"]>) =>
   netPort.conPrintf(...args);
@@ -111,14 +119,6 @@ const WS_HARD_BUFFERED = 1024 * 1024;
 // /mp, as with a Cloudflare Tunnel ingress rule.
 const WS_DEFAULT_LOCAL_LOBBY = "ws://127.0.0.1:4433";
 const WS_DEFAULT_LOBBY_PATH = "/mp";
-
-// Lobby message types (must match lobby/lobby_server.ts)
-const LOBBY_LIST = 0x01;
-const LOBBY_JOIN = 0x02;
-const LOBBY_CREATE = 0x03;
-const LOBBY_ROOMS = 0x81;
-const LOBBY_ERROR = 0x82;
-const LOBBY_VERIFY = 0x86;
 
 /** A message to send: a sizebuf_t, or just its data and length */
 type WSMessage = Pick<SizeBufLike, "data" | "cursize">;

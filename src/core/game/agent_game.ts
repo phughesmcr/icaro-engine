@@ -91,8 +91,8 @@ export interface AgentGame {
   readonly rlImpulses: readonly string[] | null;
 }
 
-const NO_KINDS: ReadonlySet<string> = new Set();
-const NO_WEAPON_VALUES: readonly number[] = [0];
+export const NO_KINDS: ReadonlySet<string> = new Set();
+export const NO_WEAPON_VALUES: readonly number[] = [0];
 
 const NO_TEXT: AgentText = {
   title: "",

@@ -76,6 +76,7 @@ import {
   MOVETYPE_NOCLIP,
   MOVETYPE_NONE,
   MOVETYPE_WALK,
+  NUM_PING_TIMES,
   sv,
   SV_MOVE_FLOOD_BURST,
   SV_MOVE_FLOOD_RATE,
@@ -96,7 +97,6 @@ const MAX_FORWARD = 6;
 // you look at sv_maxspeed. Deliberate deviation: Ironwail defaults it to 1;
 // the port defaults to 0, id's noclip
 export const sv_altnoclip = new Cvar("sv_altnoclip", "0", true);
-const NUM_PING_TIMES = 16;
 
 // module-level state (matching C static/global variables)
 const forward = new Float32Array(3);

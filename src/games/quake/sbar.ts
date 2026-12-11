@@ -95,8 +95,7 @@ import {
   sbar2Draw,
   sbarDrawSigils,
 } from "./sbar2.ts";
-
-const GAME_DEATHMATCH = 1;
+import { GAME_DEATHMATCH } from "../../core/common/protocol_defs.ts";
 
 // Pic references only the classic bar and the overlays read (sbarInit)
 /** @see WinQuake/sbar.c sb_colon */

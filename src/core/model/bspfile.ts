@@ -315,3 +315,9 @@ export const ANGLE_UP: number = -1;
 
 /** Special entity angle constant meaning straight down (`-2`). */
 export const ANGLE_DOWN: number = -2;
+
+/**
+ * Bytes of a version 29 dleaf_t on disk.
+ * @see WinQuake/bspfile.h dleaf_t
+ */
+export const SIZEOF_DLEAF = 28;

@@ -13,7 +13,12 @@
  * @module
  */
 
-import { CONTENTS_EMPTY, MAX_MAP_HULLS, MAX_MAP_LEAFS } from "./bspfile.ts";
+import {
+  CONTENTS_EMPTY,
+  MAX_MAP_HULLS,
+  MAX_MAP_LEAFS,
+  SIZEOF_DLEAF,
+} from "./bspfile.ts";
 import { sysError } from "../../platform/sys.ts";
 import { comHostError, conPrintf } from "../common/common.ts";
 import {
@@ -40,7 +45,6 @@ import { external_ents, loadExternalEntities } from "./bsp_external.ts";
 
 // On-disk structure sizes (must match the BSP file layout)
 const SIZEOF_DNODE = 24; // int planenum, short children[2], short mins[3], short maxs[3], unsigned short firstface, unsigned short numfaces
-const SIZEOF_DLEAF = 28; // int contents, int visofs, short mins[3], short maxs[3], unsigned short firstmarksurface, unsigned short nummarksurfaces, byte ambient_level[4]
 const SIZEOF_DCLIPNODE = 8; // int planenum, short children[2]
 // BSP2 (Ironwail bspfile.h dl2node_t, dl2leaf_t, dlclipnode_t)
 const SIZEOF_DL2NODE = 44; // int planenum, int children[2], float mins[3], float maxs[3], unsigned int firstface, unsigned int numfaces

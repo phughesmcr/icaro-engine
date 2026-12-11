@@ -79,6 +79,13 @@ const scr_ofsz = new Cvar("scr_ofsz", "0", false);
 
 import { cl_rollangle, cl_rollspeed, vCalcRoll } from "../common/v_roll.ts";
 import { hostState, hostTiming } from "../host/host_state.ts";
+import {
+  CONTENTS_EMPTY,
+  CONTENTS_LAVA,
+  CONTENTS_SKY,
+  CONTENTS_SLIME,
+  CONTENTS_SOLID,
+} from "../model/bspfile.ts";
 
 // Ironwail view.c and gl_screen.c archive cl_bob, the gl_cshiftpercent cvars,
 // cl_rollangle and fov; id and QuakeSpasm do not
@@ -555,11 +562,6 @@ function vBonusFlashF() {
 // vSetContentsColor
 //
 // Underwater, lava, etc each has a color shift
-const CONTENTS_EMPTY = -1;
-const CONTENTS_SOLID = -2;
-const CONTENTS_SLIME = -4;
-const CONTENTS_LAVA = -5;
-const CONTENTS_SKY = -6;
 
 /** @see WinQuake/view.c V_SetContentsColor */
 export function vSetContentsColor(contents: number): void {

@@ -28,8 +28,9 @@ import {
   storageRemoveSetting,
   storageSetSetting,
 } from "../ports/storage_port.ts";
+import { AUTOSAVE_SLOT } from "../save_names.ts";
 
-export const AUTOSAVE_SLOT = "autosave";
+export { AUTOSAVE_SLOT };
 export const AUTOSAVE_META_KEY = "quake_autosave_meta";
 export const AUTOSAVE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 

@@ -138,6 +138,7 @@ import {
 } from "./pr_files.ts";
 import {
   CustomStat,
+  DAMAGE_AIM,
   FL_FLY,
   FL_ONGROUND,
   FL_SWIM,
@@ -168,6 +169,7 @@ import { type Builtin, prGlobalStruct, qcvm } from "../progs/progs_state.ts";
 import { prParmKey } from "./progdefs.ts";
 import { serverContext, svServer } from "../host/server_context.ts";
 import {
+  MAX_BUILTINS,
   pfAcos,
   pfAnglemod,
   pfArgC,
@@ -1203,7 +1205,6 @@ function pfNextent(): void {
 //
 // Pick a vector for the player to shoot along
 // vector aim(entity, missilespeed)
-const DAMAGE_AIM = 2;
 
 /** @see WinQuake/pr_cmds.c PF_aim */
 function pfAim(): void {
@@ -2107,7 +2108,6 @@ export const prExtbuiltins: PrExtBuiltin[] = [
 // Ironwail's MAX_BUILTINS. Every slot is filled (PF_Fixme where nothing is
 // ported), so an unported extension number is "unimplemented builtin" when
 // called, not "Bad builtin call number" when reached.
-const MAX_BUILTINS = 1280;
 
 // name -> builtin number, for every builtin (id's and the extensions)
 const prBuiltinNumbers = new Map<string, number>();

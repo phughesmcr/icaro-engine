@@ -100,12 +100,12 @@ import { d8to24table } from "../../platform/vid_state.ts";
 import { cl } from "./client.ts";
 import { clStuffTextIsLocal } from "./cl_parse.ts";
 import { clState } from "./cl_state.ts";
+import { MAX_BUILTINS } from "../progs/pr_builtins.ts";
 
 /** host.c: blocks the loading of any csqc modules */
 export const cl_nocsqc = new Cvar("cl_nocsqc", "0");
 
 // Ironwail's MAX_BUILTINS: every slot is filled, PF_Fixme where nothing is
-const MAX_BUILTINS = 1280;
 /** Deviation: the most commands a program may register */
 const MAX_CSQC_COMMANDS = 128;
 /** The longest unfinished localcmd line held for a server that isn't ours */

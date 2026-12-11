@@ -64,6 +64,9 @@ import {
 } from "../common/protocol_defs.ts";
 import { sysRandom } from "../../platform/sys.ts";
 
+/** Ironwail's MAX_BUILTINS: the size of a builtin table. */
+export const MAX_BUILTINS = 1280;
+
 // BUILT-IN FUNCTIONS
 
 // Ironwail pr_cmds.c PF_GetStringArg: argument idx after the format string,

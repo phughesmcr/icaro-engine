@@ -40,6 +40,14 @@ import {
   netChannelParseHandshakeReply,
   NetChannelSequencer,
 } from "../../net/net_channel.ts";
+import {
+  LOBBY_CREATE,
+  LOBBY_ERROR,
+  LOBBY_JOIN,
+  LOBBY_LIST,
+  LOBBY_ROOMS,
+  LOBBY_VERIFY,
+} from "./lobby_types.ts";
 
 const conPrintf = (...args: Parameters<NetPort["conPrintf"]>) =>
   netPort.conPrintf(...args);
@@ -358,14 +366,6 @@ export function wtSearchForHosts(_xmit: boolean): void {
   // WebTransport doesn't have broadcast discovery
   // Use wtQueryRooms instead for server list
 }
-
-// Lobby message types (must match server)
-const LOBBY_LIST = 0x01;
-const LOBBY_JOIN = 0x02;
-const LOBBY_CREATE = 0x03;
-const LOBBY_ROOMS = 0x81;
-const LOBBY_ERROR = 0x82;
-const LOBBY_VERIFY = 0x86;
 
 function _wtCreateTransport(url: string): WebTransport {
   const hashes = wtGetTrustedCertHashes();

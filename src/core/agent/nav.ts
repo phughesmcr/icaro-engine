@@ -55,6 +55,17 @@ import {
   CONTENTS_SOLID,
   CONTENTS_WATER,
 } from "../model/bspfile.ts";
+import {
+  SPAWNFLAG_NOT_DEATHMATCH,
+  SPAWNFLAG_NOT_EASY,
+  SPAWNFLAG_NOT_HARD,
+  SPAWNFLAG_NOT_MEDIUM,
+} from "../server/server.ts";
+import {
+  SURF_DRAWSKY,
+  SURF_DRAWTURB,
+  SURF_PLANEBACK,
+} from "../model/mod_types.ts";
 
 // Node flags
 export const NAV_NODE_WATER = 1; // origin is in liquid
@@ -85,21 +96,10 @@ const SUBSTEP = 16; // longest walk simulation step
 const FLOOR_Z = 0.7; // steepest walkable plane, as in svFlyMove
 const MAX_WATER_DROP = 4096; // longest fall or sink into liquid linked
 
-// Spawnflags ED_LoadFromFile filters on (pr_edict.c)
-const SPAWNFLAG_NOT_EASY = 256;
-const SPAWNFLAG_NOT_MEDIUM = 512;
-const SPAWNFLAG_NOT_HARD = 1024;
-const SPAWNFLAG_NOT_DEATHMATCH = 2048;
-
 // doors.qc
 const DOOR_GOLD_KEY = 8;
 const DOOR_SILVER_KEY = 16;
 const SECRET_YES_SHOOT = 16;
-
-// gl_model.h (copied so this module needn't import the renderer)
-const SURF_PLANEBACK = 2;
-const SURF_DRAWSKY = 4;
-const SURF_DRAWTURB = 0x10;
 
 // Clip kinds
 const CLIP_STATIC = 0; // blocks moves and fits (func_wall)
