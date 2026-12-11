@@ -25,7 +25,7 @@ around it. Search paths are on [platform](platform.md), downloads on
 | The rerelease ctf's score HUD (`ctfscores`) | KEX | missing | ctf stuffs `ctfscores <red> <blue> <flags>`, which Ironwail doesn't have either, so the console says "Unknown command" |
 | Dawn of the Machine's Laser Cannon and Mjolnir on the status bar | KEX | missing | `mg3` isn't a mission pack, so the classic bar shows neither, as Ironwail's |
 | `mg3` turns `scr_usekfont` on over original id1 data | IW | missing | `Ironwail Quake/common.c`; the rerelease's `quake.rc` turns it on already, and core can't name `mg3` |
-| The Keys menu's Laser Cannon (hipnotic, `mg3`) and Mjolnir (hipnotic) rows | IW | done | |
+| The Keys menu's Laser Cannon (hipnotic, `mg3`) and Mjolnir (hipnotic) rows | IW | done | #1031 |
 | LibreQuake, the free stand-in for id's data | Icaro | done | #264, #266 |
 | A game chosen by its content's `icaro-module.txt` | Icaro | done | #692, #704 |
 | Icaro's own module and the shared menu screens | Icaro | done | #700, #702 |
