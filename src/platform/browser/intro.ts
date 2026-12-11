@@ -721,8 +721,8 @@ function introShow(
     introEl(
       doc,
       "p",
-      "Quake in the browser. Play LibreQuake, or add your own pak files. " +
-        "A link joins a multiplayer room.",
+      "A web-native indie game engine. Play in the browser, or add your own " +
+        "pak files. A link joins a multiplayer room.",
       box,
     ).id = "intro-about";
 
