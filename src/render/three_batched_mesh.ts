@@ -2,9 +2,11 @@
 /**
  * The one place the renderer touches `THREE.BatchedMesh`'s private members.
  * Written against three.js 0.187.0 (`REVISION` "187"): its
- * `src/objects/BatchedMesh.js` `_updateDrawParameters`, which `onBeforeRender`
- * (WebGL) and `nodes/accessors/Batch.js` (WebGPU) call each frame, and the
- * fields it writes, which `WebGPUBackend.draw` and the WebGL backends read.
+ * `src/objects/BatchedMesh.js` `_updateDrawParameters`, which
+ * `nodes/accessors/Batch.js` calls each frame under `WebGPURenderer` (both its
+ * WebGPU and WebGL2 backends; `onBeforeRender` calls it only for the classic
+ * `WebGLRenderer`), and the fields it writes, which `WebGPUBackend.draw` and
+ * `WebGLBackend._draw` read.
  *
  * rSetBatchDrawUpdate swaps a batch's `_updateDrawParameters` for one that
  * builds the draw list with a DrawRangesKernel (gl_world_batch.ts merges
